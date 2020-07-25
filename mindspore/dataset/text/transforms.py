@@ -108,7 +108,7 @@ class Ngram(cde.NgramOp):
     Refer to https://en.wikipedia.org/wiki/N-gram#Examples for an overview of what n-gram is and how it works.
 
     Args:
-        n (list of int):  n in n-gram, n >= 1. n is a list of positive integers, for e.g. n=[4,3], The result
+        n (list[int]):  n in n-gram, n >= 1. n is a list of positive integers, for e.g. n=[4,3], The result
             would be a 4-gram followed by a 3-gram in the same tensor. If number of words is not enough to make up for
             a n-gram, an empty string would be returned. For e.g. 3 grams on ["mindspore","best"] would result in an
             empty string be produced.
@@ -358,7 +358,7 @@ class SentencePieceTokenizer(cde.SentencePieceTokenizerOp):
 if platform.system().lower() != 'windows':
     class WhitespaceTokenizer(cde.WhitespaceTokenizerOp):
         """
-        Tokenize a scalar tensor of UTF-8 string on ICU defined whitespaces(such as: ' ', '\\\\t', '\\\\r', '\\\\n').
+        Tokenize a scalar tensor of UTF-8 str on ICU defined whitespaces(such as: ' ', '\\\\t', '\\\\r', '\\\\n').
 
         Args:
             with_offsets (bool, optional): If or not output offsets of tokens (default=False).
@@ -383,7 +383,7 @@ if platform.system().lower() != 'windows':
 
     class UnicodeScriptTokenizer(cde.UnicodeScriptTokenizerOp):
         """
-        Tokenize a scalar tensor of UTF-8 string on Unicode script boundaries.
+        Tokenize a scalar tensor of UTF-8 str on Unicode script boundaries.
 
         Args:
             keep_whitespace (bool, optional): If or not emit whitespace tokens (default=False).
@@ -410,7 +410,7 @@ if platform.system().lower() != 'windows':
 
     class CaseFold(cde.CaseFoldOp):
         """
-        Apply case fold operation on utf-8 string tensor.
+        Apply case fold operation on utf-8 str tensor.
         """
 
 
@@ -425,7 +425,7 @@ if platform.system().lower() != 'windows':
 
     class NormalizeUTF8(cde.NormalizeUTF8Op):
         """
-        Apply normalize operation on utf-8 string tensor.
+        Apply normalize operation on utf-8 str tensor.
 
         Args:
             normalize_form (NormalizeForm, optional): Valid values can be any of [NormalizeForm.NONE,
@@ -433,7 +433,7 @@ if platform.system().lower() != 'windows':
                 NormalizeForm.NFKD](default=NormalizeForm.NFKC).
                 And you can see http://unicode.org/reports/tr15/ for details.
 
-                - NormalizeForm.NONE, do nothing for input string tensor.
+                - NormalizeForm.NONE, do nothing for input str tensor.
                 - NormalizeForm.NFC, normalize with Normalization Form C.
                 - NormalizeForm.NFKC, normalize with Normalization Form KC.
                 - NormalizeForm.NFD, normalize with Normalization Form D.
@@ -450,13 +450,13 @@ if platform.system().lower() != 'windows':
 
     class RegexReplace(cde.RegexReplaceOp):
         """
-        Replace utf-8 string tensor with 'replace' according to regular expression 'pattern'.
+        Replace utf-8 str tensor with 'replace' according to regular expression 'pattern'.
 
         See http://userguide.icu-project.org/strings/regexp for support regex pattern.
 
         Args:
             pattern(str): the regex expression patterns.
-            replace(str): the string to replace matched element.
+            replace(str): the str to replace matched element.
             replace_all(bool, optional): If False, only replace first matched element;
                 if True, replace all matched elements(default=True).
         """
@@ -470,14 +470,14 @@ if platform.system().lower() != 'windows':
 
     class RegexTokenizer(cde.RegexTokenizerOp):
         """
-        Tokenize a scalar tensor of UTF-8 string by regex expression pattern.
+        Tokenize a scalar tensor of UTF-8 str by regex expression pattern.
 
         See http://userguide.icu-project.org/strings/regexp for support regex pattern.
 
         Args:
             delim_pattern(str): The pattern of regex delimiters.
-                The original string will be split by matched elements.
-            keep_delim_pattern(str, optional): The string matched by 'delim_pattern' can be kept as a token
+                The original str will be split by matched elements.
+            keep_delim_pattern(str, optional): The str matched by 'delim_pattern' can be kept as a token
                 if it can be matched by 'keep_delim_pattern'. And the default value is empty str(''),
                 in this situation, delimiters will not kept as a output token(default='').
             with_offsets (bool, optional): If or not output offsets of tokens (default=False).
@@ -504,7 +504,7 @@ if platform.system().lower() != 'windows':
 
     class BasicTokenizer(cde.BasicTokenizerOp):
         """
-        Tokenize a scalar tensor of UTF-8 string by specific rules.
+        Tokenize a scalar tensor of UTF-8 str by specific rules.
 
         Args:
             lower_case(bool, optional): If True, apply CaseFold, NormalizeUTF8(NFD mode), RegexReplace operation
@@ -560,7 +560,7 @@ if platform.system().lower() != 'windows':
             vocab(Vocab): a Vocab object.
             suffix_indicator(str, optional): Used to show that the subword is the last part of a word(default='##').
             max_bytes_per_token(int, optional): Tokens exceeding this length will not be further split(default=100).
-            unknown_token(str, optional): When we can not found the token: if 'unknown_token' is empty string,
+            unknown_token(str, optional): When we can not found the token: if 'unknown_token' is empty str,
                 return the token directly, else return 'unknown_token'(default='[UNK]').
             lower_case(bool, optional): If True, apply CaseFold, NormalizeUTF8(NFD mode), RegexReplace operation
                 on input text to make the text to lower case and strip accents characters; If False, only apply
@@ -641,7 +641,7 @@ class TruncateSequencePair(cde.TruncateSequencePairOp):
 
 class ToNumber(cde.ToNumberOp):
     """
-    Tensor operation to convert every element of a string tensor to a number.
+    Tensor operation to convert every element of a str tensor to a number.
 
     Strings are casted according to the rules specified in the following links:
     https://en.cppreference.com/w/cpp/string/basic_string/stof,
@@ -666,7 +666,7 @@ class ToNumber(cde.ToNumberOp):
 
 class PythonTokenizer:
     """
-    Callable class to be used for user-defined string tokenizer.
+    Callable class to be used for user-defined str tokenizer.
     Args:
         tokenizer (Callable): Python function that takes a `str` and returns a list of `str` as tokens.
 
