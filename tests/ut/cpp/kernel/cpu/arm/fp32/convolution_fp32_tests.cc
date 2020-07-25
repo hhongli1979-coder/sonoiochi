@@ -617,7 +617,6 @@ TEST_F(TestConvolutionFp32, ConvWinogradTest1) {
   }
   MS_LOG(INFO) << "Convolution Winograd Test1 Passed";
   delete conv_kernel;
-  delete param;
   delete input_tensor;
   delete weight_tensor;
   delete bias_tensor;

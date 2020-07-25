@@ -32,13 +32,27 @@ class Convolution3x3FP16CPUKernel : public ConvolutionBaseCPUKernel {
                               const std::vector<tensor::Tensor *> &outputs, const Context *ctx)
       : ConvolutionBaseCPUKernel(parameter, inputs, outputs, ctx) {}
   ~Convolution3x3FP16CPUKernel() override {
-    free(fp16_input_);
-    free(fp16_weight_);
-    free(transformed_filter_addr_);
-    free(tile_buffer_);
-    free(block_unit_buffer_);
-    free(tmp_dst_buffer_);
-    free(tmp_out_);
+    if (fp16_input_ != nullptr) {
+      free(fp16_input_);
+    }
+    if (fp16_weight_ != nullptr) {
+      free(fp16_weight_);
+    }
+    if (transformed_filter_addr_ != nullptr) {
+      free(transformed_filter_addr_);
+    }
+    if (tile_buffer_ != nullptr) {
+      free(tile_buffer_);
+    }
+    if (block_unit_buffer_ != nullptr) {
+      free(block_unit_buffer_);
+    }
+    if (tmp_dst_buffer_ != nullptr) {
+      free(tmp_dst_buffer_);
+    }
+    if (tmp_out_ != nullptr) {
+      free(tmp_out_);
+    }
   };
 
   int Init() override;

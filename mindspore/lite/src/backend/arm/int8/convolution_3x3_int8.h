@@ -29,14 +29,7 @@ class Convolution3x3Int8CPUKernel : public ConvolutionBaseCPUKernel {
   Convolution3x3Int8CPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                               const std::vector<tensor::Tensor *> &outputs, const Context *ctx)
       : ConvolutionBaseCPUKernel(parameter, inputs, outputs, ctx) {}
-  ~Convolution3x3Int8CPUKernel() override {
-    free(transformed_filter_addr_);
-    free(input_data_);
-    free(tile_buffer_);
-    free(block_unit_buffer_);
-    free(tmp_dst_buffer_);
-    free(tmp_out_);
-  };
+  ~Convolution3x3Int8CPUKernel() override;
 
   int Init() override;
   int ReSize() override;
