@@ -435,6 +435,27 @@ DeviceAddressPtr AscendKernelRuntime::CreateDeviceAddress(void *device_ptr, size
   return std::make_shared<AscendDeviceAddress>(device_ptr, device_size, format, type_id);
 }
 
+bool AscendKernelRuntime::GenExecutor(const session::KernelGraph *graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  auto cnode_list = graph->execution_order();
+  std::vector<ExecutorPtr> executors;
+  for (auto cnode : cnode_list) {
+    auto kernel_mod = AnfAlgo::GetKernelMod(cnode);
+    AddressPtrList kernel_inputs;
+    AddressPtrList kernel_workspaces;
+    AddressPtrList kernel_outputs;
+    GenLaunchArgs(*kernel_mod, cnode, &kernel_inputs, &kernel_workspaces, &kernel_outputs);
+    auto executor = kernel_mod->GenExecutor(kernel_inputs, kernel_workspaces, kernel_outputs, stream_);
+    executors.emplace_back(executor);
+  }
+  auto ret = graph_executor_map_.try_emplace(graph->graph_id(), executors);
+  if (!ret.second) {
+    MS_LOG(ERROR) << "Graph:" << graph->graph_id() << " already generator executor";
+    return false;
+  }
+  return true;
+}
+
 bool AscendKernelRuntime::GenTask(const session::KernelGraph *graph) {
   if (graph == nullptr) {
     MS_EXCEPTION(NotExistsError) << "session::KernelGraph is NULL!";
@@ -581,6 +602,36 @@ void AscendKernelRuntime::DebugTaskIdName(GraphId graph_id) {
     MS_LOG(WARNING) << "Task name:" << iter.first << " task_id:" << std::get<kTupleTaskId>(*iter.second)
                     << " stream_id:" << std::get<kTupleStreamId>(*iter.second);
   }
+}
+
+bool AscendKernelRuntime::RunExecutorAsync(const session::KernelGraph *graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  MS_LOG(INFO) << "RunExecutorAsync start. GraphId:" << graph->graph_id();
+  auto iter = graph_executor_map_.find(graph->graph_id());
+  if (iter == graph_executor_map_.end()) {
+    MS_LOG(ERROR) << "GraphId:" << graph->graph_id() << " Not Found! Please generator executor first";
+    return false;
+  }
+
+  auto executors = iter->second;
+  for (const auto &executor : executors) {
+    if (executor->IsDynamicShape()) {
+      if (!SyncStream()) {
+        MS_LOG(ERROR) << "SyncStream failed";
+        return false;
+      }
+    }
+    executor->InferShape();
+    executor->UpdateArgs();
+    executor->Execute();
+  }
+
+  if (!SyncStream()) {
+    MS_LOG(ERROR) << "SyncStream failed";
+    return false;
+  }
+
+  return true;
 }
 
 bool AscendKernelRuntime::RunTask(const session::KernelGraph *graph) {

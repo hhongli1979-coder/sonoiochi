@@ -19,6 +19,7 @@
 #include "runtime/rt.h"
 #include "utils/context/ms_context.h"
 #include "graphengine/inc/framework/ge_runtime/task_info.h"
+#include "runtime/device/ascend/executor/ai_core_executor.h"
 
 namespace mindspore {
 namespace kernel {
@@ -103,6 +104,15 @@ std::vector<TaskInfoPtr> TbeKernelMod::GenTask(const std::vector<AddressPtr> &in
     kernel_name_, stream_id, stub_func, block_dim_, args, 0, sm_desc, nullptr, 0, meta_data, input_data_addrs,
     output_data_addrs, workspace_addrs, NeedDump());
   return {task_info_ptr};
+}
+
+device::ExecutorPtr TbeKernelMod::GenExecutor(const std::vector<AddressPtr> &inputs,
+                                              const std::vector<AddressPtr> &workspace,
+                                              const std::vector<AddressPtr> &outputs,
+                                              void *stream_ptr) {
+  auto executor = std::make_shared<device::ascend::AiCoreExecutor>(nullptr, 0, nullptr, 0, stream_ptr);
+
+  return executor;
 }
 
 vector<size_t> TbeKernelMod::GenParameters() {

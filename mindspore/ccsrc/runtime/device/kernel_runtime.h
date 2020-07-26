@@ -35,6 +35,7 @@
 #include "backend/kernel_compiler/kernel.h"
 #include "utils/context/ms_context.h"
 #include "runtime/device/memory_manager.h"
+#include "runtime/device/executor/executor.h"
 
 using mindspore::tensor::Tensor;
 using std::vector;
@@ -63,6 +64,8 @@ class KernelRuntime {
   virtual bool LoadData(session::KernelGraph *graph, Debugger *debugger);
   virtual bool RunTask(const session::KernelGraph *graph);
   virtual bool GenTask(const session::KernelGraph *graph);
+  virtual bool GenExecutor(const session::KernelGraph *graph) = 0;
+  virtual bool RunExecutorAsync(const session::KernelGraph *graph) = 0;
   bool LaunchKernel(const session::KernelGraph *graph);
   bool LaunchTaskBasedOnSingleKernel(kernel::KernelModPtr kernel_mod_ptr, AddressPtrList kernel_inputs,
                                      AddressPtrList kernel_outputs, AddressPtrList kernel_workspaces) const;
@@ -101,8 +104,7 @@ class KernelRuntime {
 
  private:
   void AssignStaticMemoryOutput(session::KernelGraph *graph);
-  void GenLaunchArgs(const mindspore::kernel::KernelMod &kernel_mod, const AnfNodePtr &kernel,
-                     AddressPtrList *kernel_inputs, AddressPtrList *kernel_workspaces, AddressPtrList *kernel_outputs);
+
   bool LaunchKernelMod(const session::KernelGraph &graph);
   void GenAddrCleanLaunchArgs(const CNodePtr &cnode, AddressPtrList *kernel_inputs);
   size_t CountNodeDeviceMemorySize(const AnfNodePtr &node, size_t output_index);
@@ -115,11 +117,14 @@ class KernelRuntime {
 
  protected:
   uint32_t device_id_{0};
+  void GenLaunchArgs(const mindspore::kernel::KernelMod &kernel_mod, const AnfNodePtr &kernel,
+                     AddressPtrList *kernel_inputs, AddressPtrList *kernel_workspaces, AddressPtrList *kernel_outputs);
 #ifdef ENABLE_DUMP_E2E
   DumpConfPtr dump_conf_ptr_;
 #endif
   void *stream_ = nullptr;
   std::shared_ptr<MemoryManager> mem_manager_{nullptr};
+  std::map<uint32_t, std::vector<ExecutorPtr>> graph_executor_map_;
 };
 using KernelRuntimePtr = std::shared_ptr<KernelRuntime>;
 }  // namespace device
