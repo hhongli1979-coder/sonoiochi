@@ -63,6 +63,7 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
 
 add_subdirectory(parser/caffe)
 add_subdirectory(parser/tflite)
+add_subdirectory(parser/anf)
 add_subdirectory(optimizer)
 add_subdirectory(quantizer)
 
@@ -75,6 +76,7 @@ add_executable(converter_lite
 target_link_libraries(converter_lite PRIVATE
         tflite_parser_mid
         caffe_parser_mid
+        anf_parser_mid
         node_mid
         graph_pass_mid
         fusion_mid
