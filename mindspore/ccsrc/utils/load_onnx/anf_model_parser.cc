@@ -96,13 +96,11 @@ bool MSANFModelParser::BuildParameterForFuncGraph(const ParameterPtr &node, cons
   std::vector<int> shape;
   if (!tensor_typeproto.has_elem_type() || !tensor_typeproto.has_shape()) {
     shape.push_back(1);
-  }
-  else
-  {
+  } else {
     tensor_shape = tensor_typeproto.shape();
     for (int i = 0; i < tensor_shape.dim_size(); ++i) {
-    shape.push_back(tensor_shape.dim(i).dim_value());
-  }
+      shape.push_back(tensor_shape.dim(i).dim_value());
+    }
   }
 
   if (kDefaultValueSwitchMap.find(tensor_typeproto.elem_type()) == kDefaultValueSwitchMap.end()) {
@@ -169,9 +167,9 @@ bool MSANFModelParser::ObtainCNodeAttrInTypeForm(const PrimitivePtr &prim, const
     MS_LOG(WARNING) << "Empty attribute name \n";
     return true;
   }
-  if (attr_tensor_type == onnx::TensorProto_DataType_UNDEFINED){
-      MS_LOG(WARNING) << "undefined attribute type for "<< attr_name << "\n";
-      return true; 
+  if (attr_tensor_type == onnx::TensorProto_DataType_UNDEFINED) {
+    MS_LOG(WARNING) << "undefined attribute type for " << attr_name << "\n";
+    return true;
   }
   if (kDefaultValueSwitchMap.find(attr_tensor_type) == kDefaultValueSwitchMap.end()) {
     MS_LOG(ERROR) << "Obtain attr " << attr_name << " in type-form has not support input type:" << attr_tensor_type;
@@ -315,7 +313,8 @@ bool MSANFModelParser::ObtainValueNodeInScalarForm(const std::string &value_node
       break;
     }
     default:
-      MS_LOG(WARNING) << "in "<< value_node_name << " Obtain attr in scalar-form has not support input type: " << attr_tensor_type;
+      MS_LOG(WARNING) << "in " << value_node_name
+                      << " Obtain attr in scalar-form has not support input type: " << attr_tensor_type;
       return true;
   }
   auto new_value_node = NewValueNode(value_ptr);
@@ -329,9 +328,9 @@ bool MSANFModelParser::ObtainValueNodeInScalarForm(const std::string &value_node
 bool MSANFModelParser::ObtainValueNodeInTypeForm(const std::string &value_node_name,
                                                  const onnx::TensorProto &attr_tensor) {
   const int attr_tensor_type = attr_tensor.data_type();
-  if (attr_tensor_type == onnx::TensorProto_DataType_UNDEFINED){
-      MS_LOG(WARNING) << "undefined attribute type for "<< value_node_name << "\n";
-      return true; 
+  if (attr_tensor_type == onnx::TensorProto_DataType_UNDEFINED) {
+    MS_LOG(WARNING) << "undefined attribute type for " << value_node_name << "\n";
+    return true;
   }
   if (kDefaultValueSwitchMap.find(attr_tensor_type) == kDefaultValueSwitchMap.end()) {
     MS_LOG(ERROR) << "Obtain ValueNode attr in type-form has not support input type: " << attr_tensor_type;
