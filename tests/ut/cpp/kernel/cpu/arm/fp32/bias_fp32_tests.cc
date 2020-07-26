@@ -19,6 +19,8 @@
 #include "common/common_test.h"
 #include "common/file_utils.h"
 #include "mindspore/lite/src/backend/arm/fp32/bias.h"
+#include "mindspore/lite/src/kernel_registry.h"
+
 
 namespace mindspore {
 
@@ -61,4 +63,46 @@ TEST_F(TestBiasFp32, test1) {
   delete[] out;
   delete bias_param;
 }
+
+TEST_F(TestBiasFp32, BiasGradFp32) {
+  // prepare stage
+  auto bias_param = new ArithmeticParameter();
+
+
+  size_t input_size;
+  std::string input_path = "./test_data/operators/biasgradfp32_1_dy_10_28_28_7.bin";
+  auto input_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(input_path.c_str(), &input_size));
+  std::vector<int> dim_dy({10,28,28,7});
+  tensor::Tensor dy_tensor( TypeId::kNumberTypeFloat32, dim_dy);
+  dy_tensor.SetData(input_data);
+
+  std::vector<tensor::Tensor *> inputs = {&dy_tensor};
+
+  auto output_data = new float[7];
+  std::vector<int> dim_dw({7});
+  tensor::Tensor dw_tensor( TypeId::kNumberTypeFloat32, dim_dw);
+  dw_tensor.SetData(output_data);
+  std::vector<tensor::Tensor *> outputs = {&dw_tensor};
+
+  kernel::KernelKey desc = { kernel::kCPU , schema::PrimitiveType_BiasGrad };
+
+  auto creator = lite::KernelRegistry::GetInstance()->GetKernelCreator(desc);
+  auto kernel_obj = creator(inputs, outputs, (OpParameter*)bias_param, NULL, desc);
+
+  kernel_obj->Run();
+
+  printf("==================output data=================\n");
+  for (int i = 0; i < 7; i++) {
+    std::cout << output_data[i] << " ,";
+  }
+  std::cout << std::endl;
+  std::string output_path = "./test_data/operators/biasgradfp32_1_db_7.bin";
+  lite::CompareOutput(output_data, output_path);
+
+  //delete input_data;
+  //delete[] output_data;
+  delete bias_param;
+  MS_LOG(INFO) << "BiasGradFp32 passed";
+}
+
 }  // namespace mindspore

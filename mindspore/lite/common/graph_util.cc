@@ -31,13 +31,12 @@ std::vector<size_t> GetGraphInputNodes(const schema::MetaGraph *meta_graph) {
     auto input_index = meta_graph->inputIndex()->GetAs<uint32_t>(i);
     for (size_t j = 0; j < meta_graph->nodes()->size(); j++) {
       auto *cNode = meta_graph->nodes()->GetAs<schema::CNode>(j);
-      MS_ASSERT(nullptr != cNode);
-      for (size_t k = 0; k < cNode->inputIndex()->size(); k++) {
-        if (cNode->inputIndex()->GetAs<uint32_t>(k) == input_index) {
-          ret.emplace_back(j);
-          break;
+        for (size_t k = 0; k < cNode->inputIndex()->size(); k++) {
+          if (cNode->inputIndex()->GetAs<uint32_t>(k) == input_index) {
+            ret.emplace_back(j);
+            break;
+          }
         }
-      }
     }
   }
   return std::move(ret);
@@ -51,10 +50,12 @@ std::vector<size_t> GetGraphOutputNodes(const schema::MetaGraph *meta_graph) {
     for (size_t j = 0; j < meta_graph->nodes()->size(); j++) {
       auto *cNode = meta_graph->nodes()->GetAs<schema::CNode>(j);
       MS_ASSERT(nullptr != cNode);
-      for (size_t k = 0; k < cNode->outputIndex()->size(); k++) {
-        if (cNode->outputIndex()->GetAs<uint32_t>(k) == output_index) {
-          ret.emplace_back(j);
-          break;
+      if (cNode->outputIndex() != nullptr) {
+        for (size_t k = 0; k < cNode->outputIndex()->size(); k++) {
+          if (cNode->outputIndex()->GetAs<uint32_t>(k) == output_index) {
+            ret.emplace_back(j);
+            break;
+          }
         }
       }
     }

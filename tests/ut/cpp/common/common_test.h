@@ -60,7 +60,7 @@ class Common : public testing::Test {
     ASSERT_NE(nullptr, buf);
     std::string path = std::string(file);
     std::ifstream ifs(path);
-    ASSERT_EQ(true, ifs.good());
+    ASSERT_EQ(true, ifs.good()) <<  "file " << file << " not found\n";
     ASSERT_EQ(true, ifs.is_open());
 
     ifs.seekg(0, std::ios::end);

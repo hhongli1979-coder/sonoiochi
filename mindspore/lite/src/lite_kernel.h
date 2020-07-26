@@ -62,7 +62,7 @@ class LiteKernel : public KernelMod {
   LiteKernel() = default;
   explicit LiteKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                       const std::vector<tensor::Tensor *> &outputs)
-      : opParameter(parameter), inputs_(inputs), outputs_(outputs) {
+      : opParameter(parameter), inputs_(inputs), outputs_(outputs) ,train_mode(false){
     this->in_kernel_.clear();
     this->out_kernel_.clear();
   };
@@ -74,11 +74,12 @@ class LiteKernel : public KernelMod {
     return false;
   };
 
-  const std::vector<size_t> &GetInputSizeList() const override { return {}; }
+  static std::vector<size_t> zero_vect;
+  const std::vector<size_t> &GetInputSizeList() const override { return zero_vect; }
 
-  const std::vector<size_t> &GetOutputSizeList() const override { return {}; }
+  const std::vector<size_t> &GetOutputSizeList() const override { return zero_vect; }
 
-  const std::vector<size_t> &GetWorkspaceSizeList() const override { return {}; }
+  const std::vector<size_t> &GetWorkspaceSizeList() const override { return zero_vect; }
 
   virtual int Prepare() { return -1; };
   virtual int Init() { return -1; };
@@ -86,6 +87,10 @@ class LiteKernel : public KernelMod {
   virtual int Run() { return -1; }
 
   std::string Name() { return this->name; }
+  virtual void train() {train_mode=true;}
+  virtual bool is_train() {return train_mode==true;}
+  virtual void eval() { train_mode=false;}
+  virtual bool is_eval() {return train_mode==false;}
 
   void set_name(const std::string &name) { this->name = name; }
 
@@ -126,6 +131,7 @@ class LiteKernel : public KernelMod {
   std::vector<tensor::Tensor *> outputs_;
   std::vector<LiteKernel *> in_kernel_;
   std::vector<LiteKernel *> out_kernel_;
+  bool train_mode;
 };
 
 class SubGraphKernel : public LiteKernel {

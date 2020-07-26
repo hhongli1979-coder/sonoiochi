@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+#include <string.h>
+#include <cassert>
 #include "src/backend/arm/opclib/arithmetic.h"
 
 int ElementMul(float *input0, float *input1, float *output, int element_size) {
@@ -523,3 +525,16 @@ int BroadcastGreaterEqual(float *input0, float *input1, float *tile_input0, floa
   TileDimensions(input0, input1, tile_input0, tile_input1, param);
   return ElementGreaterEqual(tile_input0, tile_input1, output, element_size);
 }
+
+void ElementDivNegSquare(const float* nom, const float* denom, float* output, int element_size) {
+  for (int i = 0; i < element_size; i++) {
+    output[i] = -nom[i] / (denom[i]*denom[i]);
+  }
+}
+
+void ElementMulAndDivNegSquare(const float* a, const float* b, const float* denom, float* output, int element_size) {
+  for (int i = 0; i < element_size; i++) {
+    output[i] = -a[i] *b[i]/ (denom[i]*denom[i]);
+  }
+}
+

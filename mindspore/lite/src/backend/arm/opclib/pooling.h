@@ -46,6 +46,9 @@ struct PoolingParameter {
 
 void AvgPooling(const float *input_ptr, float *output_ptr, PoolingParameter *pooling_param);
 
-void MaxPooling(const float *input_ptr, float *output_ptr, PoolingParameter *pooling_param);
+void MaxPooling(const float *input_ptr, float *output_ptr, PoolingParameter *pooling_param, int* output_max_indices=NULL);
+
+void AvgPoolingGrad(const float *input_ptr, float *output_ptr, PoolingParameter *pooling_param);
+void MaxPoolingGrad(const float *dy, const int *indices_ptr, float *output_ptr, PoolingParameter *pooling_param);
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_POOLING_H_

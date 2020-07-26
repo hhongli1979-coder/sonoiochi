@@ -19,6 +19,7 @@
 #include "mindspore/lite/src/kernel_factory.h"
 #include "mindspore/lite/src/param_value_lite.h"
 #include "common/utils.h"
+#include "mindspore/lite/src/ops/ops.h"
 #include "ir/anf.h"
 #include "mindspore/lite/src/ir/tensor.h"
 #include "abstract/abstract_value.h"
@@ -40,6 +41,16 @@ static std::vector<int> GetAnfNodeOutDims(const AnfNodePtr &anfNodePtr) {
   } else {
     MS_LOG(WARNING) << "abstract is nullptr, return empty dims";
     return {};
+  }
+}
+
+static schema::Format GetAnfNodeFormat(const AnfNodePtr &anfNodePtr) {
+  auto nodeAbstract = anfNodePtr->abstract();
+  if (nodeAbstract != nullptr) {
+    return schema::Format_NHWC; //XXX TODO -- extract Format from AnfNode
+  } else {
+    MS_LOG(WARNING) << "abstract is nullptr, return schema::Format_NHWC";
+    return schema::Format_NHWC;
   }
 }
 
@@ -65,7 +76,7 @@ int TrainSession::BuildKernelInputAndOutputFromFuncGraph(const KernelGraphPtr &k
     kernel_relation.node_full_name = cnode->fullname_with_scope();
     kernel_relation.cnode = cnode;
     auto *out_tensor =
-      new tensor::Tensor(GetAnfNodeOutTypeId(cnode), GetAnfNodeOutDims(cnode), schema::NodeType_Parameter);
+      new tensor::Tensor(GetAnfNodeOutTypeId(cnode), GetAnfNodeOutDims(cnode), GetAnfNodeFormat(cnode), schema::NodeType_Parameter);
     kernel_relation.output_tensor.push_back(out_tensor);
     tensor::Tensor *tensor_ptr = nullptr;
     for (size_t index = 1; index < cnode->inputs().size(); ++index) {
@@ -79,14 +90,14 @@ int TrainSession::BuildKernelInputAndOutputFromFuncGraph(const KernelGraphPtr &k
         auto para = input_parameter->default_param();
         auto param_value = std::dynamic_pointer_cast<ParamValueLite>(para);
         auto dims = param_value->tensor_shape();
-        tensor_ptr = new tensor::Tensor(param_value->tensor_type(), dims, schema::NodeType_ValueNode);
+        tensor_ptr = new tensor::Tensor(param_value->tensor_type(), dims, schema::Format_NHWC, schema::NodeType_ValueNode); //XXX TODO -- extract Format from AnfNode
         if (param_value->tensor_size() != 0) {
           tensor_ptr->SetData(param_value->tensor_addr());
         }
       } else if (cnode->input(index)->isa<ValueNode>()) {
         auto input_valuenode = cnode->input(index)->cast<ValueNodePtr>();
         tensor_ptr = new tensor::Tensor(GetAnfNodeOutTypeId(input_valuenode), GetAnfNodeOutDims(input_valuenode),
-                                        schema::NodeType_Parameter);
+                                        schema::Format_NHWC, schema::NodeType_Parameter); //XXX TODO -- extract Format from AnfNode
         // todo(yankai)
       } else {
         MS_ASSERT(false);
@@ -148,7 +159,7 @@ GraphId TrainSession::CompileGraph(NotNull<FuncGraphPtr> func_graph) {
   return graph_id;
 }
 
-void TrainSession::RunGraph(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs, VectorRef *outputs) {
+void TrainSession::RunGraph(const GraphId &graph_id, const std::vector<tensor::Tensor*> &inputs, std::vector<tensor::Tensor*>& outputs) {
   auto &kernel_graph = graphs_[graph_id];
   MS_EXCEPTION_IF_NULL(kernel_graph);
   MS_LOG(INFO) << "Bind input output address";
@@ -158,7 +169,7 @@ void TrainSession::RunGraph(const GraphId &graph_id, const std::vector<tensor::T
   //  Reorder(&execution_order);
   //  kernel_graph->set_execution_order(execution_order);
   MS_LOG(INFO) << "Run graph start";
-  auto ret = runtime_.Run(kernel_graph.get());
+  auto ret = runtime_.Run(kernel_graph.get(), (std::vector<tensor::Tensor*>&)inputs, outputs);
   if (!ret) {
     MS_LOG(EXCEPTION) << "Run graph failed";
   }
@@ -190,20 +201,22 @@ int TrainSession::BuildKernel(const KernelGraph *kernel_graph) {
     MS_EXCEPTION_IF_NULL(value_node_prim);
     auto prim = GetValueNode<std::shared_ptr<lite::PrimitiveValue>>(value_node_prim);
     MS_EXCEPTION_IF_NULL(prim);
-    auto node_primitive = prim->GetPrimitive();
+    auto node_primitive = (lite::Primitive*)(prim->GetPrimitive());
     MS_EXCEPTION_IF_NULL(node_primitive);
     auto ret = node_primitive->InferShape(anf_register.input_tensor, anf_register.output_tensor);
     if (0 != ret) {
       MS_LOG(ERROR) << "InferShape failed, node : " << kernel_name;
       return ret;
     }
+    kernel::KernelKey desc{kernel::KERNEL_ARCH::kCPU, node_primitive->Type()};
+
     auto *kernel = lite::KernelFactory::GetInstance()->GetKernel(anf_register.input_tensor, anf_register.output_tensor,
-                                                                 anf_register.cnode, &context);
+                                                                 node_primitive, &context, desc);
     if (nullptr == kernel) {
       MS_LOG(ERROR) << "Create kernel return nullptr, name: " << kernel_name;
       return -1;
     }
-
+    kernel->train();
     auto *kernel_info = anf_register.cnode->kernel_info();
     std::shared_ptr<kernel::LiteKernel> kernel_mod(kernel);
     kernel_info->set_kernel_mod(kernel_mod);

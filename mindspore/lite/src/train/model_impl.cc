@@ -39,12 +39,12 @@ std::shared_ptr<ModelImpl> ModelImpl::Import(const char *model_buf, size_t size)
     MS_LOG(ERROR) << "BuildOps failed";
     return nullptr;
   }
-  AnfImporter anfImporter(model);
-  anfImporter.Import();
+  //AnfImporter anfImporter(model); XXX TODO -- no ANF importer
+  //anfImporter.Import();
   return model;
 }
 
-const lite::Primitive *ModelImpl::GetOp(const std::string &name) const {
+lite::Primitive *ModelImpl::GetOp(const std::string &name) const {
   auto iter = ops.find(name);
   if (iter == ops.end()) {
     return nullptr;
@@ -66,12 +66,13 @@ int ModelImpl::BuildOps() {
     auto cNode = meta_graph->nodes()->GetAs<schema::CNode>(i);
     auto name = cNode->name()->str();
     auto srcPrim = cNode->primitive();
-    if (srcPrim->value_type() != schema::PrimitiveType_Conv2D) {
-      continue;
-    }
+    //if (srcPrim->value_type() != schema::PrimitiveType_Conv2D) {
+    //  continue;
+    //}
     // todo hangangqiang copy primitive
-    this->ops[name] = new lite::Conv2D(const_cast<schema::Primitive *>(srcPrim));
-    return 0;
+    //this->ops[name] = new lite::Conv2D(const_cast<schema::Primitive *>(srcPrim));
+    this->ops[name] = Primitive::CreatePrimitive(const_cast<schema::Primitive *>(srcPrim));
+
 //        flatbuffers::FlatBufferBuilder fbb(1024);
 //        schema::Conv2DBuilder conv2DBuilder(fbb);
 //        conv2DBuilder.add_padMode(srcPrim->value_as_Conv2D()->padMode());
@@ -101,5 +102,6 @@ int ModelImpl::BuildOps() {
 //
 //        return const_cast<mindspore::predict::OpDef *>(opDef);
   }
+  return 0;
 }
 }  // namespace mindspore::lite

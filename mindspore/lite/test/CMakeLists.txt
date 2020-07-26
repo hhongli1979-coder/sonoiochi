@@ -211,6 +211,9 @@ if (ENABLE_FP16)
             ${TEST_DIR}/kernel/cpu/arm/fp16/convolution_fp16_tests.cc)
 endif ()
 
+#JB add network test
+list(APPEND TEST_SRC  ${TEST_DIR}/device/cpu/arm/network_test.cc)
+
 
 add_executable(lite-test ${TEST_SRC})
 

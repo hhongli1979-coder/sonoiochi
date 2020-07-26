@@ -35,10 +35,7 @@ class LiteInferKernelRuntime : public device::KernelRuntime {
 
   bool Init() override { return true; }
 
-  void BindInputOutput(const session::KernelGraph *graph, const std::vector<tensor::TensorPtr> &inputs,
-                       VectorRef *outputs);
-
-  bool Run(session::KernelGraph *graph) override;
+  bool Run(session::KernelGraph *graph, std::vector<tensor::Tensor*> &inputs, std::vector<tensor::Tensor*> &outputs);
 
   void AssignKernelAddress(session::KernelGraph *graph) {}
 

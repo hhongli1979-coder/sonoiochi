@@ -39,6 +39,7 @@ class ConvolutionCPUKernel : public ConvolutionBaseCPUKernel {
     if (tmp_output_block_ != nullptr) {
       free(tmp_output_block_);
     }
+    delete [] workspace;
   };
 
   int Init() override;
@@ -48,11 +49,16 @@ class ConvolutionCPUKernel : public ConvolutionBaseCPUKernel {
   int InitWeightBias();
   int InitTmpBuffer();
   void ConfigInputOutput();
+  virtual void eval();
 
  private:
   float *packed_input_;
   float *packed_weight_;
   float *tmp_output_block_;
+  float *workspace;
+  int pack_weight_size;
+  int pack_bias_size;
+
 };
 }  // namespace mindspore::kernel
 

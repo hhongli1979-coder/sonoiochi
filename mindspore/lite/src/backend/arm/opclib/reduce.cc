@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+#include <string.h>
+#include <cassert>
 #include "src/backend/arm/opclib/reduce.h"
 
 // Gets next index to iterate through a multidimensional array.
@@ -99,3 +101,70 @@ float ReduceMeanAll(const float *src, int size) {
   }
   return sum / size;
 }
+
+void ReduceSumByAxes(const float *input, const int *input_dims, float *output, const int *output_dims, int num_dims) {
+  int num_outputs = 1;
+  int same_shape = true;
+  for (int idx = 0; idx < num_dims; ++idx) {
+    num_outputs *= output_dims[idx];
+    if (output_dims[idx] != input_dims[idx]) same_shape = false;
+  }
+  if (same_shape) {
+    memcpy(output, input, num_outputs*sizeof(float));
+    return;
+  }
+
+  for (size_t idx = 0; idx < num_outputs; ++idx) output[idx] = 0; //zero output
+
+  int input_iter[8] = {0};
+  int axes[5]={0};
+  int num_axes=0;
+  for (int i=0; i < num_dims; i++)
+    if (output_dims[i] == 1)
+      axes[num_axes++]=i;
+
+  // Iterate through input_data.
+  do {
+    size_t input_offset = GetInputOffset(num_dims, input_dims, input_iter);
+    size_t output_offset = GetOutputOffset(num_dims, input_dims, input_iter, num_axes, axes);
+    output[output_offset] += input[input_offset];
+  } while (NextIndex(num_dims, input_dims, input_iter));
+}
+
+
+#if 0
+void ReduceSumPrefix(const float* input_data, int input_size, float* output, int output_size) {
+  assert(input_size%output_size == 0);
+
+  if (input_size == output_size)
+    memcpy(output, input_data, output_size*sizeof(float));
+  else {
+    int mult_size = input_size/output_size;
+    for (int i=0; i < output_size; i++) {
+      output[i] = 0.0;
+      for (int j=0; j < mult_size; j++)
+        output[i] += input_data[i + j*output_size];
+    }
+  }
+}
+
+void ReduceNegSumPrefix(const float* input_data, int input_size, float* output, int output_size) {
+  assert(input_size%output_size == 0);
+
+  if (input_size == output_size) {
+    for (int i=0; i < output_size; i++) {
+      output[i] = -input_data[i];
+    }
+  }
+  else {
+    int mult_size = input_size/output_size;
+    for (int i=0; i < output_size; i++) {
+      output[i] = 0.0;
+      for (int j=0; j < mult_size; j++)
+        output[i] -= input_data[i + j*output_size];
+    }
+  }
+}
+
+#endif
+

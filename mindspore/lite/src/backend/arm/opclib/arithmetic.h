@@ -94,4 +94,7 @@ int BroadcastGreater(float *input0, float *input1, float *tile_input0, float *ti
 int ElementGreaterEqual(float *input0, float *input1, float *output, int element_size);
 int BroadcastGreaterEqual(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
                           int element_size, ArithmeticParameter *param);
+
+void ElementDivNegSquare(const float* nom, const float* denom, float* output, int size);
+void ElementMulAndDivNegSquare(const float* a, const float* b, const float* denom, float* output, int size);
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_ARITHMETIC_H_

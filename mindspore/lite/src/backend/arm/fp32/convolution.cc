@@ -18,6 +18,7 @@
 #include "mindspore/lite/src/backend/arm/opclib/fp32/conv.h"
 #include "schema/model_generated.h"
 #include "src/kernel_factory.h"
+#include "src/backend/arm/fp32/gemm.h"
 #include "include/errorcode.h"
 #include "src/runtime/runtime_api.h"
 
@@ -36,7 +37,7 @@ int ConvolutionCPUKernel::InitWeightBias() {
   int oc8 = UP_DIV(out_channel, C8NUM);
   int ic4 = UP_DIV(in_channel, C4NUM);
   int kernel_plane = kernel_h * kernel_w;
-  int pack_weight_size = oc8 * ic4 * C8NUM * C4NUM * kernel_plane;
+  pack_weight_size = oc8 * ic4 * C8NUM * C4NUM * kernel_plane;
 
   // init weight
   auto origin_weight = reinterpret_cast<float *>(inputs_.at(kWeightIndex)->Data());
@@ -49,18 +50,25 @@ int ConvolutionCPUKernel::InitWeightBias() {
   PackWeightFp32(origin_weight, conv_param_, packed_weight_);
 
   // init bias
-  bias_data_ = reinterpret_cast<float *>(malloc(oc8 * C8NUM * sizeof(float)));
+  pack_bias_size = oc8 * C8NUM;
+  bias_data_ = reinterpret_cast<float *>(malloc(pack_bias_size * sizeof(float)));
   if (bias_data_ == nullptr) {
     MS_LOG(ERROR) << "malloc bias failed.";
     return RET_ERROR;
   }
-  memset(bias_data_, 0, oc8 * C8NUM * sizeof(float));
+  memset(bias_data_, 0, pack_bias_size * sizeof(float));
   if (inputs_.size() == kInputSize2) {
     auto ori_bias = reinterpret_cast<float *>(inputs_.at(kBiasIndex)->Data());
     memcpy(bias_data_, ori_bias, out_channel * sizeof(float));
   } else {
     MS_ASSERT(inputs_.size() == kInputSize1);
   }
+
+  int ws_size = conv_param_->output_h_ * conv_param_->output_w_ * conv_param_->kernel_h_ * conv_param_->kernel_w_ *
+                conv_param_->input_channel_ / conv_param_->group_;
+
+  workspace = new float[ws_size];
+
   return RET_OK;
 }
 
@@ -100,6 +108,14 @@ int ConvolutionCPUKernel::InitTmpBuffer() {
     MS_LOG(ERROR) << "malloc tmp output block failed.";
     return RET_ERROR;
   }
+
+  int ws_size = conv_param_->output_h_*conv_param_->output_w_*
+                conv_param_->kernel_h_*conv_param_->kernel_w_*
+                conv_param_->input_channel_/conv_param_->group_;
+
+  workspace = new float [ws_size];
+  
+
   return RET_OK;
 }
 
@@ -128,7 +144,7 @@ int ConvolutionCPUKernel::Init() {
     MS_LOG(ERROR) << "Init weight bias failed.";
     return RET_ERROR;
   }
-  // init tmp input, output
+
   ret = InitTmpBuffer();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init tmp buffer failed.";
@@ -137,6 +153,27 @@ int ConvolutionCPUKernel::Init() {
   // config input output
   ConfigInputOutput();
   return RET_OK;
+
+}
+
+void ConvolutionCPUKernel::eval() {
+
+  auto conv_param = (ConvParameter *)opParameter;
+  
+  
+  //in eval mode - repack weight - they have changed during training
+  ConvolutionBaseCPUKernel::eval();
+
+  auto origin_weight = reinterpret_cast<float *>(inputs_.at(kWeightIndex)->Data());
+  memset(packed_weight_, 0, pack_weight_size * sizeof(float));
+  PackWeightFp32(origin_weight, (ConvParameter *)opParameter, packed_weight_);
+
+  if (inputs_.size() == kInputSize2) {
+    memset(bias_data_, 0, pack_bias_size * sizeof(float));
+    auto ori_bias = reinterpret_cast<float *>(inputs_.at(kBiasIndex)->Data());
+    memcpy(bias_data_, ori_bias, conv_param->output_channel_ * sizeof(float));
+  }
+  return;
 }
 
 int ConvolutionCPUKernel::ReSize() {
@@ -149,7 +186,9 @@ int ConvolutionCPUKernel::ReSize() {
   if (nhwc4_input_ != nullptr) {
     free(nhwc4_input_);
   }
-
+  if (workspace)
+    delete [] workspace; 
+    
   auto ret = ConvolutionBaseCPUKernel::Init();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ConvolutionBase init failed.";
@@ -182,19 +221,59 @@ int ConvolutionImpl(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
 }
 
 int ConvolutionCPUKernel::Run() {
-  auto input_tensor = inputs_.at(kInputIndex);
-  auto ori_input_data = input_tensor->Data();
-  int in_batch = conv_param_->input_batch_;
-  int in_h = conv_param_->input_h_;
-  int in_w = conv_param_->input_w_;
-  int in_channel = conv_param_->input_channel_;
-  convert_func_(ori_input_data, nhwc4_input_, in_batch, in_h * in_w, in_channel);
+  if (is_train()) {
+    auto *input_x = inputs_.at(kInputIndex);
+    auto *input_w = inputs_.at(kWeightIndex);
+    auto *out_y = outputs_.at(kOutputIndex);
 
-  int error_code = LiteBackendParallelLaunch(ConvolutionImpl, this, thread_count_);
-  if (error_code != RET_OK) {
-    MS_LOG(ERROR) << "conv error error_code[" << error_code << "]";
-    return RET_ERROR;
+    auto x_addr = reinterpret_cast<float *>(input_x->Data());
+    auto y_addr = reinterpret_cast<float *>(out_y->Data());
+    auto w_addr = reinterpret_cast<float *>(input_w->Data());
+
+    int i, j;
+    int nweights = input_w->ElementsNum();
+    int in_ch = conv_param_->input_channel_;
+    int in_h = conv_param_->input_h_;
+    int in_w = conv_param_->input_w_;
+    int k_h = conv_param_->kernel_h_;  // out_dw->shape()[1];
+    int k_w = conv_param_->kernel_w_;  // out_dw->shape()[2];
+    int batch = conv_param_->output_batch_;
+    int out_ch = out_y->shape()[3];  // conv_param_->output_channel_;
+    int groups = conv_param_->group_;
+    int out_h = conv_param_->output_h_;
+    int out_w = conv_param_->output_w_;
+
+    int m = out_h * out_w;
+    int n = out_ch / groups;
+    int k = k_h * k_w * in_ch / groups;
+
+    memset(y_addr, 0, out_y->Size());
+    for (int i = 0; i < batch; ++i) {
+      for (int j = 0; j < groups; ++j) {
+        float *mat_a = workspace;
+        float *mat_b = w_addr + j * nweights / groups;
+        float *mat_c = y_addr + (i * groups) * n * m + j * (out_ch / groups);
+        float *im = x_addr + (i * groups) * (in_ch / groups) * in_h * in_w + j * (in_ch / groups);
+
+        im2col_hwc(im, mat_a, conv_param_);
+        gemm(0, 1, m, n, k, 1, mat_a, k, mat_b, k, 1, mat_c, out_ch);
+      }
+    }
+  } else {
+    auto input_tensor = inputs_.at(kInputIndex);
+    auto ori_input_data = input_tensor->Data();
+    int in_batch = conv_param_->input_batch_;
+    int in_h = conv_param_->input_h_;
+    int in_w = conv_param_->input_w_;
+    int in_channel = conv_param_->input_channel_;
+    convert_func_(ori_input_data, nhwc4_input_, in_batch, in_h * in_w, in_channel);
+
+    int error_code = LiteBackendParallelLaunch(ConvolutionImpl, this, thread_count_);
+    if (error_code != RET_OK) {
+      MS_LOG(ERROR) << "conv error error_code[" << error_code << "]";
+      return RET_ERROR;
+    }
+    return RET_OK;
   }
-  return RET_OK;
 }
 }  // namespace mindspore::kernel

@@ -118,6 +118,10 @@ inline void UnpackHwcToChwFp32(float *src_ptr, float *dst_ptr, int channel, int 
   }
 }
 
+void im2col_hwc(const float *in_data, float* data_col, ConvParameter *conv_param);
+void im2row_hwc(const float *in_data, float* data_row, ConvParameter *conv_param);
+void col2im_hwc(const float* data_col, float* data_im, ConvParameter *conv_param);
+
 inline void C8UnpackToHwcFp32(float *src_ptr, float *dst_ptr, int channel, int h, int w) {
   int cur = 0;
   for (int j = 0; j < h * w; j++) {

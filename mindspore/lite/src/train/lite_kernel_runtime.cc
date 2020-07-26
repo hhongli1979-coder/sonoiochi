@@ -34,7 +34,7 @@ std::vector<CNodePtr> LiteInferKernelRuntime::GetGraphInputs(const std::vector<C
 }
 
 void LiteInferKernelRuntime::BindInputOutput(const session::KernelGraph *graph,
-                                             const std::vector<tensor::TensorPtr> &inputs, VectorRef *outputs) {
+                                             std::vector<tensor::Tensor*> &inputs, std::vector<tensor::Tensor*> &outputs) {
   MS_EXCEPTION_IF_NULL(graph);
   auto execution_order = graph->execution_order();
   auto graph_inputs = GetGraphInputs(execution_order);
@@ -56,15 +56,17 @@ void LiteInferKernelRuntime::BindInputOutput(const session::KernelGraph *graph,
       auto liteKernel = dynamic_cast<kernel::LiteKernel *>(AnfAlgo::GetKernelMod(return_input));
       auto output_tensors = liteKernel->GetOutputs();
       for (auto output_tensor : output_tensors) {
-        tensor::TensorPtr output_tensor_ptr(output_tensor);
-        outputs->push_back(output_tensor_ptr);
+        //tensor::Tensor* output_tensor_ptr(output_tensor); XXX TODO -- remove
+        outputs.push_back(output_tensor);
       }
     }
   }
 }
 
-bool LiteInferKernelRuntime::Run(session::KernelGraph *graph) {
+bool LiteInferKernelRuntime::Run(session::KernelGraph *graph, std::vector<tensor::Tensor*> &inputs, std::vector<tensor::Tensor*> &outputs) {
+
   MS_EXCEPTION_IF_NULL(graph);
+  BindInputOutput(graph, inputs, outputs);
   std::vector<kernel::LiteKernel *> kernels;
   auto nodes = graph->execution_order();
   for (const auto &node : nodes) {
@@ -76,7 +78,7 @@ bool LiteInferKernelRuntime::Run(session::KernelGraph *graph) {
   }
   kernel::LiteKernelUtil::TopologicalSortKernels(kernels);
   Executor executor;
-  auto ret = executor.Run(kernels);
+  auto ret = executor.Run(inputs, outputs, kernels); //XXX TODO --we need to provide input and output vectors to executor
   return 0 == ret;
 }
 }  // namespace mindspore::lite

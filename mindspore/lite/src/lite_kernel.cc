@@ -18,6 +18,8 @@
 #include "mindspore/lite/common/utils.h"
 
 namespace mindspore::kernel {
+std::vector<size_t> LiteKernel::zero_vect = std::vector<size_t>();
+
 void LiteKernel::InitOutTensorRefCount() {
   for (auto *tensor : this->outputs_) {
     tensor->SetRefCount(this->out_kernel_.size());

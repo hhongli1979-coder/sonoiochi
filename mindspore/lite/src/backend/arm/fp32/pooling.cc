@@ -63,7 +63,10 @@ int PoolingCPUKernel::Run() {
   auto output_ptr = reinterpret_cast<float *>(outputs_.at(0)->Data());
   auto param = reinterpret_cast<PoolingParameter *>(opParameter);
   if (param->max_pooling_) {
-    MaxPooling(input_ptr, output_ptr, param);
+     int* indices = NULL;
+    if (outputs_.at(1) != NULL)
+      indices = reinterpret_cast<int *>(outputs_.at(1)->Data());
+    MaxPooling(input_ptr, output_ptr, param, indices);;
   } else {
     AvgPooling(input_ptr, output_ptr, param);
   }

@@ -35,6 +35,7 @@ int PowerCPUKernel::Run() {
   auto size = inputs_.at(0)->Size();
 
   Power(input_addr, output_addr, size, power_, scale_, shift_);
+  
   return RET_OK;
 }
 

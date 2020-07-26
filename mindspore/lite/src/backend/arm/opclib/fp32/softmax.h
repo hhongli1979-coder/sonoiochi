@@ -27,6 +27,14 @@ struct SoftmaxParameter {
     int input_shape_[4];
 };
 
+struct SoftmaxCrossEntropyParameter {
+    OpParameter op_parameter;
+    int32_t batch_size_;
+    int number_of_classes_;
+    int n_dim_;
+    int input_shape_[5];
+};
+
 void Softmax(float *input_ptr, float *output_ptr, SoftmaxParameter *parameter);
 
 

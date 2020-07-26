@@ -110,6 +110,26 @@ enum PaddingMode : byte {
     MODE_RESERVED = 3
 }
 
+enum ActivationGradType : byte {
+    NO_ACTIVATION = 0,
+    RELU = 1,
+    SIGMOID = 2,
+    RELU6 = 3,
+    ELU = 4,
+    LEAKY_RELU = 5,
+    ABS = 6,
+    RELU1 = 7,
+    SOFTSIGN = 8,
+    SOFTPLUS = 9,
+    TANH = 10,
+    SELU = 11,
+    HSWISH = 12,
+    HSIGMOID = 13,
+    THRESHOLDRELU = 14,
+    LINEAR = 15,
+    UNKNOW = 16
+}
+
 table Pad {
     paddingmode: PaddingMode;
     paddings: [int];
@@ -696,4 +716,8 @@ table AddFold {
 }
 
 table SquaredDifference {
+}
+
+table ActivationGrad {
+    type: ActivationGradType = 0;
 }

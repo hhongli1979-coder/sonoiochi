@@ -31,4 +31,8 @@ void ReduceMeanByAxes(const float *input_data, int *input_iter, const int *input
 
 float ReduceMeanAll(const float *src, int size);
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_REDUCE_H_
+void ReduceSumByAxes(const float *input, const int *input_dims, float *output, const int *output_dims, int num_dims);
+//void ReduceSumPrefix(const float* input_data, int input_size, float* output, int output_size);
+//void ReduceNegSumPrefix(const float* input_data, int input_size, float* output, int output_size);
+
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_REDUCE_H

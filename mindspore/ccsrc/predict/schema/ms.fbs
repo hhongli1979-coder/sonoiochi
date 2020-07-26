@@ -50,6 +50,7 @@ union OpT {
     Concat,
     SoftMax,
     Activation,
+    ActivationGrad,
     Conv2D,
     FusedBatchNorm,
     CaffeBatchNorm,
