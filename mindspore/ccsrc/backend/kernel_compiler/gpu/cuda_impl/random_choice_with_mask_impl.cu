@@ -36,6 +36,14 @@ __inline__ __device__ void Swap(T *lhs, T *rhs) {
   rhs[0] = tmp;
 }
 
+template <typename T, typename S>
+__global__ void InitArray(const int input_size, const int ceil_power2, const T *input, S *mask_buff, S *rank_buff) {
+  for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < ceil_power2; pos += blockDim.x * gridDim.x) {
+    mask_buff[pos] = (pos < input_size) ? static_cast<S>(input[pos]) : 0;
+    rank_buff[pos] = (pos < input_size) ? pos : std::numeric_limits<T>::max();
+  }
+}
+
 template <size_t blockSize, typename T>
 __device__ void warpReduce(volatile T *sdata, size_t tid) {
   if (blockSize >= 64) sdata[tid] += sdata[tid + 32];
@@ -92,14 +100,6 @@ __global__ void reduce(T *g_idata, T *g_odata, size_t n) {
 }
 
 template <typename T, typename S>
-__global__ void InitArray(const int input_size, const int ceil_power2, const T *input, S *mask_buff, S *rank_buff) {
-  for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < ceil_power2; pos += blockDim.x * gridDim.x) {
-    mask_buff[pos] = (pos < input_size) ? static_cast<S>(input[pos]) : 0;
-    rank_buff[pos] = (pos < input_size) ? pos : std::numeric_limits<T>::max();
-  }
-}
-
-template <typename T, typename S>
 __global__ void Reshape2Index(const int input_size, const int input_shape_size, const int d1, const int d2,
                               const int d3, const int d4, const int d5, const T *input, S *output_index) {
   int pos_array[5];
@@ -127,7 +127,7 @@ __global__ void Reshape2Index(const int input_size, const int input_shape_size, 
 }
 
 template <typename T>
-__global__ void Copy(T *src, T *dst, int n, int value) {
+__global__ void Copy(T *src, T *dst, const int n, int value) {
   if (value == -1){
     for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < n; pos += blockDim.x * gridDim.x) {
       dst[pos] = src[pos];
