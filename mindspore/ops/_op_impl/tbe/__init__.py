@@ -95,6 +95,7 @@ from .bn_training_update import _bn_training_update_tbe
 from .bn_training_update_grad import _bn_training_update_grad_tbe
 from .bn_infer import _bn_infer_tbe
 from .bn_infer_grad import _bn_infer_grad_tbe
+from .bn_inference import _bn_inference_tbe
 from .reciprocal import _reciprocal_tbe
 from .reverse_v2_d import _reverse_v2_d_tbe
 from .rint import _rint_tbe
@@ -195,6 +196,7 @@ from .floor_mod import _floor_mod_tbe
 from .scatter_nd_update import _scatter_nd_update_tbe
 from .avg_pool import _avg_pool_tbe
 from .avg_pool_grad import _avg_pool_grad_tbe
+from .avg_pool_grad_vm import _avg_pool_grad_vm_tbe
 from .ones_like import _ones_like_tbe
 from .batch_to_space import _batch_to_space_tbe
 from .space_to_batch import _space_to_batch_tbe
@@ -245,6 +247,7 @@ from .bitwise_and import _bitwise_and_tbe
 from .bitwise_or import _bitwise_or_tbe
 from .bitwise_xor import _bitwise_xor_tbe
 from .reduce_all import _reduce_all_tbe
+from .reduce_any import _reduce_any_tbe
 from .sparse_apply_adagrad import _sparse_apply_adagrad_tbe
 from .unsorted_segment_min import _unsorted_segment_min_tbe
 from .asin import _asin_tbe

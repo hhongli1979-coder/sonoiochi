@@ -102,18 +102,13 @@ int CsvOp::CsvParser::put_record(char c) {
   std::shared_ptr<Tensor> t;
   switch (column_default_[cur_col_]->type) {
     case CsvOp::INT:
-      Tensor::CreateTensor(&t, TensorImpl::kFlexible, TensorShape::CreateScalar(), DataType(DataType::DE_INT32));
-      t->SetItemAt<int32_t>({0}, std::stoi(s));
+      Tensor::CreateScalar(std::stoi(s), &t);
       break;
     case CsvOp::FLOAT:
-      Tensor::CreateTensor(&t, TensorImpl::kFlexible, TensorShape::CreateScalar(), DataType(DataType::DE_FLOAT32));
-      t->SetItemAt<float>({0}, std::stof(s));
-      break;
-    case CsvOp::STRING:
-      Tensor::CreateTensor(&t, {s}, TensorShape::CreateScalar());
+      Tensor::CreateScalar(std::stof(s), &t);
       break;
     default:
-      Tensor::CreateTensor(&t, {s}, TensorShape::CreateScalar());
+      Tensor::CreateScalar(s, &t);
       break;
   }
   (*tensor_table_)[cur_row_][cur_col_] = std::move(t);
@@ -130,6 +125,7 @@ int CsvOp::CsvParser::put_row(char c) {
   }
 
   if (total_rows_ >= end_offset_) {
+    cur_col_ = 0;
     return 0;
   }
 
@@ -353,7 +349,9 @@ Status CsvOp::CsvParser::initCsvParser() {
         {{State::END_OF_LINE, Message::MS_NORMAL},
          {State::UNQUOTE,
           [this](CsvParser &, char c) -> int {
-            this->tensor_table_->push_back(TensorRow(column_default_.size(), nullptr));
+            if (this->total_rows_ > this->start_offset_ && this->total_rows_ <= this->end_offset_) {
+              this->tensor_table_->push_back(TensorRow(column_default_.size(), nullptr));
+            }
             this->str_buf_[0] = c;
             this->pos_ = 1;
             return 0;
@@ -361,14 +359,18 @@ Status CsvOp::CsvParser::initCsvParser() {
         {{State::END_OF_LINE, Message::MS_DELIM},
          {State::DELIM,
           [this](CsvParser &, char c) -> int {
-            this->tensor_table_->push_back(TensorRow(column_default_.size(), nullptr));
+            if (this->total_rows_ > this->start_offset_ && this->total_rows_ <= this->end_offset_) {
+              this->tensor_table_->push_back(TensorRow(column_default_.size(), nullptr));
+            }
             this->put_record(c);
             return 0;
           }}},
         {{State::END_OF_LINE, Message::MS_QUOTE},
          {State::QUOTE,
           [this](CsvParser &, char c) -> int {
-            this->tensor_table_->push_back(TensorRow(column_default_.size(), nullptr));
+            if (this->total_rows_ > this->start_offset_ && this->total_rows_ <= this->end_offset_) {
+              this->tensor_table_->push_back(TensorRow(column_default_.size(), nullptr));
+            }
             return 0;
           }}},
         {{State::END_OF_LINE, Message::MS_END_OF_LINE}, {State::END_OF_LINE, &CsvParser::null_func}},
@@ -750,6 +752,11 @@ Status CsvOp::ComputeColMap() {
     }
   } else {
     MS_LOG(WARNING) << "Column name map is already set!";
+  }
+  if (column_default_list_.size() < column_name_id_map_.size()) {
+    for (int32_t i = column_default_list_.size(); i < column_name_id_map_.size(); i++) {
+      column_default_list_.push_back(std::make_shared<CsvOp::Record<std::string>>(CsvOp::STRING, ""));
+    }
   }
   return Status::OK();
 }

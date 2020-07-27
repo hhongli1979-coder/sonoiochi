@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-"""Quantization aware."""
+"""Quantization aware training."""
 
 from functools import partial
 import numpy as np
@@ -43,6 +43,7 @@ __all__ = [
     'Conv2dQuant',
     'DenseQuant',
     'ActQuant',
+    'LeakyReLUQuant',
     'HSwishQuant',
     'HSigmoidQuant',
     'TensorAddQuant',
@@ -83,7 +84,7 @@ class Conv2dBnAct(Cell):
             Initializer and string are the same as 'weight_init'. Refer to the values of
             Initializer for more details. Default: 'zeros'.
         has_bn (bool): Specifies to used batchnorm or not. Default: False.
-        activation (string): Specifies activation type. The optional values are as following:
+        activation (Cell): Specifies activation type. The optional values are as following:
             'softmax', 'logsoftmax', 'relu', 'relu6', 'tanh', 'gelu', 'sigmoid',
             'prelu', 'leakyrelu', 'hswish', 'hsigmoid'. Default: None.
 
@@ -170,7 +171,7 @@ class DenseBnAct(Cell):
         bias_init (Union[Tensor, str, Initializer, numbers.Number]): The trainable bias_init parameter. The dtype is
             same as input x. The values of str refer to the function `initializer`. Default: 'zeros'.
         has_bias (bool): Specifies whether the layer uses a bias vector. Default: True.
-        activation (str): Regularizer function applied to the output of the layer, eg. 'relu'. Default: None.
+        activation (Cell): Regularizer function applied to the output of the layer, eg. 'relu'. Default: None.
         has_bn (bool): Specifies to used batchnorm or not. Default: False.
         activation (string): Specifies activation type. The optional values are as following:
             'softmax', 'logsoftmax', 'relu', 'relu6', 'tanh', 'gelu', 'sigmoid',
@@ -349,7 +350,7 @@ class FakeQuantWithMinMax(Cell):
         self.maxq = Parameter(Tensor(max_array), name='quant_max', requires_grad=False)
 
         # init fake quant relative op
-        if per_channel:
+        if self.per_channel:
             quant_fun = partial(Q.FakeQuantPerChannel, channel_axis=self.channel_axis)
             ema_fun = partial(Q.MinMaxUpdatePerChannel, channel_axis=self.channel_axis)
         else:
@@ -369,7 +370,7 @@ class FakeQuantWithMinMax(Cell):
                                 num_bits=self.num_bits,
                                 symmetric=self.symmetric,
                                 narrow_range=self.narrow_range,
-                                quant_delay=quant_delay)
+                                quant_delay=self.quant_delay)
             self.fake_quant_train = quant_fun(training=True)
             self.fake_quant_infer = quant_fun(training=False)
 
@@ -403,8 +404,8 @@ class Conv2dBatchNormQuant(Cell):
         out_channels (int): The number of output channel :math:`C_{out}`.
         kernel_size (Union[int, tuple]): Specifies the height and width of the 2D convolution window.
         stride (int): Specifies stride for all spatial dimensions with the same value.
-        pad_mode: (str): Specifies padding mode. The optional values are "same", "valid", "pad". Default: "same".
-        padding: (int): Implicit paddings on both sides of the input. Default: 0.
+        pad_mode (str): Specifies padding mode. The optional values are "same", "valid", "pad". Default: "same".
+        padding (int): Implicit paddings on both sides of the input. Default: 0.
         eps (float): Parameters for BatchNormal. Default: 1e-5.
         momentum (float): Parameters for BatchNormal op. Default: 0.997.
         weight_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the
@@ -590,8 +591,8 @@ class Conv2dQuant(Cell):
         out_channels (int): The number of output channel :math:`C_{out}`.
         kernel_size (Union[int, tuple]): Specifies the height and width of the 2D convolution window.
         stride (int): Specifies stride for all spatial dimensions with the same value. Default: 1.
-        pad_mode: (str): Specifies padding mode. The optional values are "same", "valid", "pad". Default: "same".
-        padding: (int): Implicit paddings on both sides of the input. Default: 0.
+        pad_mode (str): Specifies padding mode. The optional values are "same", "valid", "pad". Default: "same".
+        padding (int): Implicit paddings on both sides of the input. Default: 0.
         dilation (int): Specifying the dilation rate to use for dilated convolution. Default: 1.
         group (int): Split filter into groups, `in_ channels` and `out_channels` should be
             divisible by the number of groups. Default: 1.
@@ -832,7 +833,7 @@ class ActQuant(_QuantActivation):
         Tensor, with the same type and shape as the `x`.
 
     Examples:
-        >>> act_quant = nn.ActQuant(4, 1)
+        >>> act_quant = nn.ActQuant(nn.ReLU)
         >>> input_x = Tensor(np.array([[1, 2, -1], [-2, 0, -1]]), mindspore.float32)
         >>> result = act_quant(input_x)
     """
@@ -855,7 +856,7 @@ class ActQuant(_QuantActivation):
                                                   symmetric=symmetric,
                                                   narrow_range=narrow_range,
                                                   quant_delay=quant_delay)
-        self.act = activation()
+        self.act = activation
 
     def construct(self, x):
         x = self.act(x)
@@ -864,6 +865,75 @@ class ActQuant(_QuantActivation):
 
     def get_origin(self):
         return self.act
+
+class LeakyReLUQuant(_QuantActivation):
+    r"""
+    LeakyReLUQuant activation function. Add Fake Quant OP after HSwish OP.
+
+    For a more Detailed overview of HSwish op.
+
+    Args:
+        activation (Cell): Activation cell class.
+        ema_decay (float): Exponential Moving Average algorithm parameter. Default: 0.999.
+        per_channel (bool):  Quantization granularity based on layer or on channel. Default: False.
+        num_bits (int): Quantization number bit, support 4 and 8bit. Default: 8.
+        symmetric (bool): Quantization algorithm use symmetric or not. Default: False.
+        narrow_range (bool): Quantization algorithm use narrow range or not. Default: False.
+        quant_delay (int): Quantization delay parameters according by global step. Default: 0.
+
+    Inputs:
+        - **x** (Tensor) - The input of HSwishQuant.
+
+    Outputs:
+        Tensor, with the same type and shape as the `x`.
+
+    Examples:
+        >>> activation = nn.LeakyReLUQuant(nn.LeakyReLU())
+        >>> input = Tensor(np.array([[1, 2, 1], [-2, 0, -1]]), mindspore.float32)
+        >>> result = activation(input)
+    """
+
+    def __init__(self,
+                 activation,
+                 ema_decay=0.999,
+                 per_channel=False,
+                 num_bits=8,
+                 symmetric=False,
+                 narrow_range=False,
+                 quant_delay=0):
+        super(LeakyReLUQuant, self).__init__()
+        self.fake_quant_act_before = FakeQuantWithMinMax(min_init=-6,
+                                                         max_init=6,
+                                                         ema=True,
+                                                         ema_decay=ema_decay,
+                                                         per_channel=per_channel,
+                                                         num_bits=num_bits,
+                                                         symmetric=symmetric,
+                                                         narrow_range=narrow_range,
+                                                         quant_delay=quant_delay)
+        self.fake_quant_act_after = FakeQuantWithMinMax(min_init=-6,
+                                                        max_init=6,
+                                                        ema=True,
+                                                        ema_decay=ema_decay,
+                                                        per_channel=per_channel,
+                                                        num_bits=num_bits,
+                                                        symmetric=symmetric,
+                                                        narrow_range=narrow_range,
+                                                        quant_delay=quant_delay)
+        if issubclass(activation.__class__, nn.LeakyReLU):
+            self.act = activation
+        else:
+            raise ValueError("Activation should be `nn.LeakyReLU`")
+
+    def construct(self, x):
+        x = self.fake_quant_act_before(x)
+        x = self.act(x)
+        x = self.fake_quant_act_after(x)
+        return x
+
+    def get_origin(self):
+        return self.act
+
 
 
 class HSwishQuant(_QuantActivation):
@@ -888,9 +958,9 @@ class HSwishQuant(_QuantActivation):
         Tensor, with the same type and shape as the `x`.
 
     Examples:
-        >>> hswish_quant = nn.HSwishQuant(4, 1)
-        >>> input_x = Tensor(np.array([[1, 2, 1], [-2, 0, -1]]), mindspore.float32)
-        >>> result = hswish_quant(input_x)
+        >>> activation = nn.HSwishQuant(nn.HSwish())
+        >>> input = Tensor(np.array([[1, 2, 1], [-2, 0, -1]]), mindspore.float32)
+        >>> result = activation(input)
     """
 
     def __init__(self,
@@ -920,8 +990,8 @@ class HSwishQuant(_QuantActivation):
                                                         symmetric=symmetric,
                                                         narrow_range=narrow_range,
                                                         quant_delay=quant_delay)
-        if issubclass(activation, nn.HSwish):
-            self.act = activation()
+        if issubclass(activation.__class__, nn.HSwish):
+            self.act = activation
         else:
             raise ValueError("Activation should be `nn.HSwish`")
 
@@ -957,9 +1027,9 @@ class HSigmoidQuant(_QuantActivation):
         Tensor, with the same type and shape as the `x`.
 
     Examples:
-        >>> hsigmoid_quant = nn.HSigmoidQuant(4, 1)
-        >>> input_x = Tensor(np.array([[1, 2, 1], [-2, 0, -1]]), mindspore.float32)
-        >>> result = hsigmoid_quant(input_x)
+        >>> activation = nn.HSigmoidQuant(nn.HSigmoid())
+        >>> input = Tensor(np.array([[1, 2, 1], [-2, 0, -1]]), mindspore.float32)
+        >>> result = activation(input)
     """
 
     def __init__(self,
@@ -989,8 +1059,8 @@ class HSigmoidQuant(_QuantActivation):
                                                         symmetric=symmetric,
                                                         narrow_range=narrow_range,
                                                         quant_delay=quant_delay)
-        if issubclass(activation, nn.HSwish):
-            self.act = activation()
+        if issubclass(activation.__class__, nn.HSigmoid):
+            self.act = activation
         else:
             raise ValueError("Activation should be `nn.HSigmoid`")
 

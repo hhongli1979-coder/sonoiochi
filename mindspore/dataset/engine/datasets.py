@@ -40,7 +40,7 @@ from mindspore import log as logger
 from . import samplers
 from .iterators import DictIterator, TupleIterator, DummyIterator, SaveOp
 from .validators import check_batch, check_shuffle, check_map, check_filter, check_repeat, check_skip, check_zip, \
-    check_rename, check_numpyslicesdataset, \
+    check_rename, check_numpyslicesdataset, check_device_send, \
     check_take, check_project, check_imagefolderdatasetv2, check_mnist_cifar_dataset, check_manifestdataset, \
     check_tfrecorddataset, check_vocdataset, check_cocodataset, check_celebadataset, check_minddataset, \
     check_generatordataset, check_sync_wait, check_zip_dataset, check_add_column, check_textfiledataset, check_concat, \
@@ -135,6 +135,7 @@ class Dataset:
     """
 
     def __init__(self, num_parallel_workers=None):
+        # Note: children and parent are internal variables, not recommand for external using.
         self.children = []
         self.parent = []
         self.num_parallel_workers = num_parallel_workers
@@ -952,6 +953,7 @@ class Dataset:
             raise TypeError("apply_func must return a dataset.")
         return dataset
 
+    @check_device_send
     def device_que(self, prefetch_size=None, send_epoch_end=True):
         """
         Return a transferredDataset that transfer data through device.
@@ -970,6 +972,7 @@ class Dataset:
         """
         return self.to_device(send_epoch_end=send_epoch_end)
 
+    @check_device_send
     def to_device(self, send_epoch_end=True):
         """
         Transfer data through CPU, GPU or Ascend devices.
@@ -1041,12 +1044,61 @@ class Dataset:
         """
         Save the dynamic data processed by dataset pipeline as common dataset format, support: mindrecord.
 
+        Implicit type casting exists when saving data as mindrecord. Table below shows how to do type casting.
+
+        .. list-table:: Implicit Type Casting of Saving as mindrecord
+           :widths: 25 25 50
+           :header-rows: 1
+
+           * - type in 'dataset'
+             - type in 'mindrecord'
+             - detail
+           * - DE_BOOL
+             - None
+             - Not support
+           * - DE_INT8
+             - int32
+             -
+           * - DE_UINT8
+             - bytes(1D uint8)
+             - Drop dimension
+           * - DE_INT16
+             - int32
+             -
+           * - DE_UINT16
+             - int32
+             -
+           * - DE_INT32
+             - int32
+             -
+           * - DE_UINT32
+             - int64
+             -
+           * - DE_INT64
+             - int64
+             -
+           * - DE_UINT64
+             - None
+             - Not support
+           * - DE_FLOAT16
+             - float32
+             -
+           * - DE_FLOAT32
+             - float32
+             -
+           * - DE_FLOAT64
+             - float64
+             -
+           * - DE_STRING
+             - string
+             - Not support multi-dimensional DE_STRING
+
         Note:
             1. To save the samples in order, should set dataset's shuffle false and num_files 1.
             2. Before call the function, do not use batch, repeat operator or data augmentation operators
                with random attribute in map operator.
-            3. Mindreocrd do not support np.uint64, multi-dimensional np.uint8(drop dimension) and
-               multi-dimensional string.
+            3. Mindrecord does not support DE_UINT64, multi-dimensional DE_UINT8(drop dimension) and
+               multi-dimensional DE_STRING.
 
         Args:
             file_name (str): Path to dataset file.
@@ -2094,8 +2146,8 @@ class SkipDataset(DatasetOp):
     The result of applying Skip operator to the input Dataset.
 
     Args:
-        input_dataset (tuple): A tuple of datasets to be skipped.
-        count (int): Number of rows the dataset should be skipped.
+        input_dataset (Dataset): Input dataset to have rows skipped.
+        count (int): Number of rows in the dataset to be skipped.
     """
 
     def __init__(self, input_dataset, count):
@@ -2349,7 +2401,7 @@ class TransferDataset(DatasetOp):
         # need to keep iterator alive so the executionTree is not destroyed
         if self._noop_mode():
             return
-        self.iterator = TupleIterator(self, num_epochs=-1)
+        self.iterator = TupleIterator(self, num_epochs=num_epochs)
 
     def stop_send(self):
         self.iterator.depipeline.StopSend()
