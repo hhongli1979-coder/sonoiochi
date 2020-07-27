@@ -56,7 +56,7 @@ __device__ void warpReduce(volatile T *sdata, size_t tid) {
 
 template <size_t blockSize, typename T>
 __global__ void reduce(T *g_idata, T *g_odata, size_t n) {
-  extern __shared__ T sdata[];
+  __shared__ T sdata[blockSize];
 
   size_t tid = threadIdx.x;
   size_t i = blockIdx.x * (blockSize) + tid;
@@ -132,6 +132,11 @@ __global__ void Copy(const T *src, T *dst, const int n, const int value) {
     for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < n; pos += blockDim.x * gridDim.x) {
       dst[pos] = src[pos];
     }
+    //test fix assignment
+  }else if(value == -2){
+    for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < 1; pos += blockDim.x * gridDim.x) {
+      dst[pos] = static_cast<T>(n);
+    }
   } else {
     for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < value; pos += blockDim.x * gridDim.x) {
       if (pos < n) {
@@ -183,26 +188,24 @@ void CalRandomChoiceWithMask(const int &input_size, const int &input_shape_size,
   int ceil_power2 = RCWM_RoundUpPower2(input_size);
   InitArray<<<GET_BLOCKS(input_size), GET_THREADS, 0, stream>>>(input_size, ceil_power2, input, mask_buff, rank_buff);
   // thread = BLOCKSIZE;
-  int shared_mem = BLOCKSIZE * sizeof(S);
   // Reduce Tnum
   size_t BLOCKNUM;
   size_t n = ceil_power2;
   Copy<<<GET_BLOCKS(input_size), GET_THREADS, 0, stream>>>(mask_buff, tmp_buff, ceil_power2, -1);
   do {
-    BLOCKNUM = std::ceil(n) / BLOCKSIZE;
-    reduce<BLOCKSIZE, S><<<BLOCKNUM, BLOCKSIZE, shared_mem, stream>>>(tmp_buff, Tnum_buff, n);
+    BLOCKNUM = std::ceil(1.0 * n / BLOCKSIZE);
+    reduce<BLOCKSIZE, S><<<BLOCKNUM, BLOCKSIZE, 0, stream>>>(tmp_buff, Tnum_buff, n);
     Copy<<<GET_BLOCKS(input_size), GET_THREADS, 0, stream>>>(Tnum_buff, tmp_buff, BLOCKNUM, -1);
     n = BLOCKNUM;
   } while (n > BLOCKSIZE);
-  if (n > 1) reduce<BLOCKSIZE, S><<<1, BLOCKSIZE, shared_mem, stream>>>(Tnum_buff, Tnum_buff, n);
-  // Tnum_buff[0] is number of Ts
-  // test print
+  if (n > 1) reduce<BLOCKSIZE, S><<<1, BLOCKSIZE, 0, stream>>>(Tnum_buff, Tnum_buff, n);
+
   Reshape2Index<<<GET_BLOCKS(input_size), GET_THREADS, 0, stream>>>(input_size, input_shape_size, d1, d2, d3, d4, d5,
                                                                     input, output_index);
-  Copy<<<GET_BLOCKS(input_size), GET_THREADS, 0, stream>>>(Tnum_buff, output_index, 1, input_size * input_shape_size);
+  // Tnum_buff[0] is number of Ts
+  // test print
+  Copy<<<GET_BLOCKS(input_size), GET_THREADS, 0, stream>>>(Tnum_buff, output_index, 1, -1);
   Copy<<<GET_BLOCKS(input_size), GET_THREADS, 0, stream>>>(input, output_mask, input_size, -1);
-  // ReduceTnum<<<>>>
-
   // Sort<<<1, thread, 0, stream>>>(input_size, ceil_power2, input, mask_buff, rank_buff);
 }
 

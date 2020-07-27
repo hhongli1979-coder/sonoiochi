@@ -108,7 +108,7 @@ class RandomChoiceWithMaskGpuKernel : public GpuKernel {
     workspace_size_list_.push_back(input_size_ * input_shape_size_ * sizeof(S));
     workspace_size_list_.push_back(ceil_power2_ * sizeof(S));
     workspace_size_list_.push_back(ceil_power2_ * sizeof(S));
-    int BLOCKNUM = ceil_power2_ / BLOCKSIZE;
+    int BLOCKNUM = std::ceil(1.0 * ceil_power2_ / BLOCKSIZE);
     workspace_size_list_.push_back(BLOCKNUM * sizeof(S));
     workspace_size_list_.push_back(ceil_power2_ * sizeof(S));
   }
