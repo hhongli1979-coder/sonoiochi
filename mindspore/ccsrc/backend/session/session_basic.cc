@@ -1151,21 +1151,35 @@ void SessionBasic::AssignParamKey(const KernelGraphPtr &kernel_graph) {
   for (auto &node : node_list) {
     if (node != nullptr && node->isa<CNode>()) {
       // Assign key for forward kernel EmbeddingLookup.
-      // The key will be assigned to embedding table ande Push kernel as well.
+      // The key will be assigned to embedding table and Push kernel as well.
       if (AnfAlgo::GetCNodeName(node) == kEmbeddingLookupOpName) {
-        size_t embedding_table_idx = 0;
-        auto embedding_table = AnfAlgo::GetInputNode(node->cast<CNodePtr>(), embedding_table_idx);
-        size_t key = parallel::ps::Worker<float>::GetInstance().SetParamKey(embedding_table->fullname_with_scope());
+        size_t key = UINT64_MAX;
+        auto input_node = AnfAlgo::GetInputNode(node->cast<CNodePtr>(), 0);
+        // If the input is Cast node, get its input as embedding table parameter.
+        if (input_node->isa<CNode>()) {
+          std::string cnode_name = AnfAlgo::GetCNodeName(input_node);
+          if (cnode_name == "Cast") {
+            auto embedding_table = AnfAlgo::GetInputNode(input_node->cast<CNodePtr>(), 0);
+            MS_LOG(INFO) << "Set key for " << embedding_table->fullname_with_scope();
+            key = parallel::ps::Worker<float>::GetInstance().SetParamKey(embedding_table->fullname_with_scope());
+          }
+        } else if (input_node->isa<Parameter>()) {
+          MS_LOG(INFO) << "Set key for " << input_node->fullname_with_scope();
+          key = parallel::ps::Worker<float>::GetInstance().SetParamKey(input_node->fullname_with_scope());
+        } else {
+          MS_LOG(EXCEPTION) << "The parameter input of embedding look up is not expected: "
+                            << input_node->fullname_with_scope();
+        }
         AnfAlgo::SetNodeAttr(kAttrPsKey, MakeValue(key), node);
       } else if (AnfAlgo::GetCNodeName(node) == kPushOpName) {
         auto pull_node = FindPullNode(node, node_list);
         if (!pull_node) {
           MS_LOG(EXCEPTION) << "Assigning parameter key failed: can't find Pull node of the Push node.";
         }
-
         // Second input of Pull node is the trainable parameter.
         size_t parameter_index = 1;
         auto parameter_node = AnfAlgo::GetInputNode(pull_node->cast<CNodePtr>(), parameter_index);
+        MS_LOG(INFO) << "Set key for " << parameter_node->fullname_with_scope();
         size_t key = parallel::ps::Worker<float>::GetInstance().SetParamKey(parameter_node->fullname_with_scope());
         AnfAlgo::SetNodeAttr(kAttrPsKey, MakeValue(key), node);
         AnfAlgo::SetNodeAttr(kAttrPsKey, MakeValue(key), pull_node);
