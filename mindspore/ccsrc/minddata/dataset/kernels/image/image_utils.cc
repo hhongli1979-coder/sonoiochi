@@ -72,7 +72,9 @@ Status Flip(std::shared_ptr<Tensor> input, std::shared_ptr<Tensor> *output, int 
       *output = std::static_pointer_cast<Tensor>(output_cv);
       return Status::OK();
     } catch (const cv::Exception &e) {
-      RETURN_STATUS_UNEXPECTED("Error in flip op.");
+      std::string err_msg = "OpenCV exception in Flip: ";
+      err_msg += e.what();
+      RETURN_STATUS_UNEXPECTED(err_msg);
     }
   } else {
     RETURN_STATUS_UNEXPECTED("Could not convert to CV Tensor, the input data is null");
@@ -117,7 +119,9 @@ Status Resize(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *out
     *output = std::static_pointer_cast<Tensor>(output_cv);
     return Status::OK();
   } catch (const cv::Exception &e) {
-    RETURN_STATUS_UNEXPECTED("Error in image resize.");
+    std::string err_msg = "OpenCV exception in Resize: ";
+    err_msg += e.what();
+    RETURN_STATUS_UNEXPECTED(err_msg);
   }
 }
 
@@ -152,7 +156,9 @@ Status DecodeCv(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *o
     *output = std::static_pointer_cast<Tensor>(output_cv);
     return Status::OK();
   } catch (const cv::Exception &e) {
-    RETURN_STATUS_UNEXPECTED("Error in image Decode");
+    std::string err_msg = "OpenCV exception in Decode: ";
+    err_msg += e.what();
+    RETURN_STATUS_UNEXPECTED(err_msg);
   }
 }
 
@@ -338,7 +344,9 @@ Status Rescale(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *ou
     input_image.convertTo(output_cv->mat(), CV_32F, rescale, shift);
     *output = std::static_pointer_cast<Tensor>(output_cv);
   } catch (const cv::Exception &e) {
-    RETURN_STATUS_UNEXPECTED("Error in image rescale");
+    std::string err_msg = "OpenCV exception in Rescale: ";
+    err_msg += e.what();
+    RETURN_STATUS_UNEXPECTED(err_msg);
   }
   return Status::OK();
 }
@@ -362,7 +370,9 @@ Status Crop(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *outpu
     *output = std::static_pointer_cast<Tensor>(output_cv);
     return Status::OK();
   } catch (const cv::Exception &e) {
-    RETURN_STATUS_UNEXPECTED("Unexpected error in crop.");
+    std::string err_msg = "OpenCV exception in Crop: ";
+    err_msg += e.what();
+    RETURN_STATUS_UNEXPECTED(err_msg);
   }
 }
 
@@ -397,7 +407,9 @@ Status HwcToChw(std::shared_ptr<Tensor> input, std::shared_ptr<Tensor> *output) 
     *output = std::move(output_cv);
     return Status::OK();
   } catch (const cv::Exception &e) {
-    RETURN_STATUS_UNEXPECTED("Unexpected error in ChannelSwap.");
+    std::string err_msg = "OpenCV exception in ChannelSwap: ";
+    err_msg += e.what();
+    RETURN_STATUS_UNEXPECTED(err_msg);
   }
 }
 
@@ -415,7 +427,9 @@ Status SwapRedAndBlue(std::shared_ptr<Tensor> input, std::shared_ptr<Tensor> *ou
     *output = std::static_pointer_cast<Tensor>(output_cv);
     return Status::OK();
   } catch (const cv::Exception &e) {
-    RETURN_STATUS_UNEXPECTED("Unexpected error in ChangeMode.");
+    std::string err_msg = "OpenCV exception in ChangeMode: ";
+    err_msg += e.what();
+    RETURN_STATUS_UNEXPECTED(err_msg);
   }
 }
 
@@ -449,7 +463,9 @@ Status CropAndResize(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tenso
     *output = std::static_pointer_cast<Tensor>(cvt_out);
     return Status::OK();
   } catch (const cv::Exception &e) {
-    RETURN_STATUS_UNEXPECTED("Unexpected error in CropAndResize.");
+    std::string err_msg = "OpenCV exception in CropAndResize: ";
+    err_msg += e.what();
+    RETURN_STATUS_UNEXPECTED(err_msg);
   }
 }
 
@@ -496,7 +512,9 @@ Status Rotate(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *out
     }
     *output = std::static_pointer_cast<Tensor>(output_cv);
   } catch (const cv::Exception &e) {
-    RETURN_STATUS_UNEXPECTED("Error in image rotation");
+    std::string err_msg = "OpenCV exception in ImageRotate: ";
+    err_msg += e.what();
+    RETURN_STATUS_UNEXPECTED(err_msg);
   }
   return Status::OK();
 }
@@ -535,7 +553,9 @@ Status Normalize(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *
     *output = std::static_pointer_cast<Tensor>(output_cv);
     return Status::OK();
   } catch (const cv::Exception &e) {
-    RETURN_STATUS_UNEXPECTED("Unexpected error in Normalize");
+    std::string err_msg = "OpenCV exception in Normalize: ";
+    err_msg += e.what();
+    RETURN_STATUS_UNEXPECTED(err_msg);
   }
 }
 
@@ -555,7 +575,9 @@ Status AdjustBrightness(const std::shared_ptr<Tensor> &input, std::shared_ptr<Te
     output_cv->mat() = input_img * alpha;
     *output = std::static_pointer_cast<Tensor>(output_cv);
   } catch (const cv::Exception &e) {
-    RETURN_STATUS_UNEXPECTED("Error in adjust brightness");
+    std::string err_msg = "OpenCV exception in AdjustBrightness: ";
+    err_msg += e.what();
+    RETURN_STATUS_UNEXPECTED(err_msg);
   }
   return Status::OK();
 }
@@ -582,7 +604,9 @@ Status AdjustContrast(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tens
     output_cv->mat() = output_img * (1.0 - alpha) + input_img * alpha;
     *output = std::static_pointer_cast<Tensor>(output_cv);
   } catch (const cv::Exception &e) {
-    RETURN_STATUS_UNEXPECTED("Error in adjust contrast");
+    std::string err_msg = "OpenCV exception in AdjustContrast: ";
+    err_msg += e.what();
+    RETURN_STATUS_UNEXPECTED(err_msg);
   }
   return Status::OK();
 }
@@ -688,7 +712,9 @@ Status AutoContrast(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor
     (*output) = std::static_pointer_cast<Tensor>(output_cv);
     (*output)->Reshape(input->shape());
   } catch (const cv::Exception &e) {
-    RETURN_STATUS_UNEXPECTED("Error in auto contrast");
+    std::string err_msg = "OpenCV exception in AutoContrast: ";
+    err_msg += e.what();
+    RETURN_STATUS_UNEXPECTED(err_msg);
   }
   return Status::OK();
 }
@@ -713,7 +739,9 @@ Status AdjustSaturation(const std::shared_ptr<Tensor> &input, std::shared_ptr<Te
     output_cv->mat() = output_img * (1.0 - alpha) + input_img * alpha;
     *output = std::static_pointer_cast<Tensor>(output_cv);
   } catch (const cv::Exception &e) {
-    RETURN_STATUS_UNEXPECTED("Error in adjust saturation");
+    std::string err_msg = "OpenCV exception in AdjustSaturation: ";
+    err_msg += e.what();
+    RETURN_STATUS_UNEXPECTED(err_msg);
   }
   return Status::OK();
 }
@@ -749,7 +777,9 @@ Status AdjustHue(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *
     cv::cvtColor(output_img, output_cv->mat(), CV_HSV2RGB_FULL);
     *output = std::static_pointer_cast<Tensor>(output_cv);
   } catch (const cv::Exception &e) {
-    RETURN_STATUS_UNEXPECTED("Error in adjust hue");
+    std::string err_msg = "OpenCV exception in AdjustHue: ";
+    err_msg += e.what();
+    RETURN_STATUS_UNEXPECTED(err_msg);
   }
   return Status::OK();
 }
@@ -790,7 +820,9 @@ Status Equalize(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *o
     (*output) = std::static_pointer_cast<Tensor>(output_cv);
     (*output)->Reshape(input->shape());
   } catch (const cv::Exception &e) {
-    RETURN_STATUS_UNEXPECTED("Error in equalize.");
+    std::string err_msg = "OpenCV exception in Equalize: ";
+    err_msg += e.what();
+    RETURN_STATUS_UNEXPECTED(err_msg);
   }
   return Status::OK();
 }
@@ -852,7 +884,9 @@ Status Erase(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *outp
     *output = std::static_pointer_cast<Tensor>(input);
     return Status::OK();
   } catch (const cv::Exception &e) {
-    RETURN_STATUS_UNEXPECTED("Error in erasing");
+    std::string err_msg = "OpenCV exception in Erase: ";
+    err_msg += e.what();
+    RETURN_STATUS_UNEXPECTED(err_msg);
   }
 }
 
@@ -880,7 +914,9 @@ Status Pad(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output
     *output = std::static_pointer_cast<Tensor>(output_cv);
     return Status::OK();
   } catch (const cv::Exception &e) {
-    RETURN_STATUS_UNEXPECTED("Unexpected error in pad");
+    std::string err_msg = "OpenCV exception in Pad: ";
+    err_msg += e.what();
+    RETURN_STATUS_UNEXPECTED(err_msg);
   }
 }
 // -------- BBOX OPERATIONS -------- //

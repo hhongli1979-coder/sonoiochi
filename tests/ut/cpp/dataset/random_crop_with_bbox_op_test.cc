@@ -96,9 +96,9 @@ TEST_F(MindDataTestRandomCropWithBBoxOp, TestOp3) {
   // Crop params
   unsigned int crop_height = 1280;
   unsigned int crop_width = 1280;
-  std::unique_ptr<RandomCropWithBBoxOp> op(new RandomCropWithBBoxOp(crop_height, crop_width, crop_height * 3 + 1,
-                                                                    crop_height * 3 + 1, crop_width * 3 + 1,
-                                                                    crop_width * 3 + 1, BorderType::kConstant, false));
+  std::unique_ptr<RandomCropWithBBoxOp> op(new RandomCropWithBBoxOp(crop_height, crop_width, 16777216,
+                                                                    16777216, 16777216,
+                                                                    16777216, BorderType::kConstant, false));
 
   for (auto tensor_row_ : images_and_annotations_) {
     Status s = op->Compute(tensor_row_, &output_tensor_row_);
