@@ -26,7 +26,7 @@
 #include "abstract/abstract_value.h"
 #include "utils/any.h"
 #include "utils/misc.h"
-#include "utils/convert_utils.h"
+#include "utils/convert_utils_base.h"
 
 namespace mindspore {
 namespace abstract {

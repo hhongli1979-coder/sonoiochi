@@ -1,0 +1,168 @@
+/**
+ * Copyright 2019 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include "src/backend/opencl/kernel/pooling2d.h"
+#include <set>
+#include "include/errorcode.h"
+#include "src/kernel_registry.h"
+#include "src/backend/opencl/utils.h"
+#include "src/runtime/opencl/opencl_wrapper.h"
+#include "src/runtime/opencl/opencl_runtime.h"
+#include "src/backend/opencl/image_format.h"
+#include "src/backend/opencl/utils.h"
+#ifndef PROGRAM_WITH_IL
+#include "src/backend/opencl/cl/fp32/max_pool2d.cl.inc"
+#include "src/backend/opencl/cl/fp32/avg_pool2d.cl.inc"
+#endif
+
+using mindspore::kernel::KERNEL_ARCH::kGPU;
+using mindspore::lite::KernelRegistrar;
+using mindspore::schema::PrimitiveType_Pooling;
+using mindspore::lite::RET_OK;
+using mindspore::lite::RET_MEMORY_FAILED;
+using mindspore::lite::RET_INVALID_OP_NAME;
+using mindspore::lite::RET_OK;
+
+namespace mindspore {
+namespace kernel {
+int PoolingOpenCLKernel::Init() {
+  std::string kernel_name;
+#ifndef PROGRAM_WITH_IL
+  std::string source;
+  std::string program_name;
+#endif
+  if (parameter_->max_pooling_) {
+    kernel_name = "MaxPooling2dImage2d";
+#ifndef PROGRAM_WITH_IL
+    source = max_pool2d_source_fp32;
+    program_name = "MaxPooling2dImage2d";
+#endif
+  } else if (parameter_->avg_pooling_) {
+    kernel_name = "AvgPooling2dImage2d";
+#ifndef PROGRAM_WITH_IL
+    source = avg_pool2d_source_fp32;
+    program_name = "AvgPooling2dImage2d";
+#endif
+  } else {
+    MS_LOG(ERROR) << "Init `Pooling2d` kernel failed!";
+    return RET_INVALID_OP_NAME;
+  }
+  auto in_format = inputs_[0]->GetFormat();
+  outputs_[0]->SetFormat(in_format);
+  auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
+
+#ifdef PROGRAM_WITH_IL
+  ocl_runtime->CreateKernelFromIL(kernel_(), kernel_name);
+#else
+  std::set<std::string> build_options;
+  ocl_runtime->LoadSource(program_name, source);
+  ocl_runtime->BuildKernel(kernel_, program_name, kernel_name, build_options);
+#endif
+  return RET_OK;
+}
+
+std::vector<size_t> PoolingOpenCLKernel::InitGlobalSize() const {
+  const size_t grid_x = outputs_[0]->Width() * outputs_[0]->Batch();
+  const size_t grid_y = outputs_[0]->Height();
+  const size_t grid_z = UP_ROUND_DIV(outputs_[0]->Channel(), 4);
+  std::vector<size_t> global = {grid_x, grid_y, grid_z};
+  return global;
+}
+
+int PoolingOpenCLKernel::InitBuffer() { return 0; }
+int PoolingOpenCLKernel::ReSize() { return 0; }
+
+int PoolingOpenCLKernel::Run() {
+  auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
+
+  // attribute
+  cl_int2 stride = {parameter_->stride_h_, parameter_->stride_w_};
+  cl_int2 padding = {parameter_->pad_u_, parameter_->pad_l_};
+  cl_int2 kernel_size = {parameter_->window_h_, parameter_->window_w_};
+  cl_int4 input_shape = {inputs_[0]->Height(), inputs_[0]->Width(), inputs_[0]->Channel(),
+                         UP_ROUND_DIV(inputs_[0]->Channel(), 4)};
+  cl_int4 output_shape = {outputs_[0]->Height(), outputs_[0]->Width(), outputs_[0]->Channel(),
+                          UP_ROUND_DIV(outputs_[0]->Channel(), 4)};
+
+  cl::ImageFormat image_format;
+  {
+    image_format.image_channel_order = CL_RGBA;
+    image_format.image_channel_data_type = ToImageChannelType(inputs_[0]->data_type());
+  }
+
+  cl_int in_error_code, out_error_code;
+  int Z = UP_ROUND_DIV(outputs_[0]->Channel(), 4);
+  cl::Image2D in_mem(*ocl_runtime->Context(), CL_MEM_READ_WRITE | CL_MEM_COPY_HOST_PTR, image_format,
+                     inputs_[0]->Width(), inputs_[0]->Height() * Z, 0, inputs_[0]->Data(), &in_error_code);
+  cl::Image2D out_mem(*ocl_runtime->Context(), CL_MEM_READ_WRITE, image_format, outputs_[0]->Width(),
+                      outputs_[0]->Height() * Z, 0, nullptr, &out_error_code);
+  if (in_error_code != CL_SUCCESS) {
+    MS_LOG(ERROR) << "Failed to create Texture2D (clCreateImage) in mem - " << CLErrorCode(in_error_code);
+    return RET_MEMORY_FAILED;
+  }
+  if (out_error_code != CL_SUCCESS) {
+    MS_LOG(ERROR) << "Failed to create Texture2D (clCreateImage) out mem - " << CLErrorCode(out_error_code);
+    return RET_MEMORY_FAILED;
+  }
+
+  // binding parameters
+  int arg_idx = 0;
+  ocl_runtime->SetKernelArg(kernel_, arg_idx++, in_mem);
+  ocl_runtime->SetKernelArg(kernel_, arg_idx++, out_mem);
+  ocl_runtime->SetKernelArg(kernel_, arg_idx++, input_shape);
+  ocl_runtime->SetKernelArg(kernel_, arg_idx++, output_shape);
+  ocl_runtime->SetKernelArg(kernel_, arg_idx++, stride);
+  ocl_runtime->SetKernelArg(kernel_, arg_idx++, kernel_size);
+  ocl_runtime->SetKernelArg(kernel_, arg_idx++, padding);
+
+  // set work group size
+  std::vector<size_t> local_size = {1, 1, 1};
+  std::vector<size_t> global_size = InitGlobalSize();
+  int max_work_group_size = ocl_runtime->GetKernelMaxWorkGroupSize(kernel_(), (*ocl_runtime->Device())());
+  local_size = GetLocalSize(global_size, max_work_group_size);
+  global_size = GetGlobalSize(local_size, global_size);
+
+  // run opengl kernel
+  ocl_runtime->RunKernel(kernel_, global_size, local_size, nullptr);
+
+  auto origin = cl::array<cl::size_type, 3U>{0, 0, 0};
+  auto region = cl::array<cl::size_type, 3U>{(size_t)outputs_[0]->Width(), (size_t)outputs_[0]->Height(),
+                                             (size_t)UP_ROUND_DIV(outputs_[0]->Channel(), 4)};
+  ocl_runtime->GetDefaultCommandQueue()->enqueueReadImage(out_mem, CL_TRUE, origin, region, 0, 0, outputs_[0]->Data());
+
+  return RET_OK;
+}
+
+kernel::LiteKernel *OpenCLPooling2dKernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
+                                                 const std::vector<lite::tensor::Tensor *> &outputs, OpParameter *opParameter,
+                                                 const lite::Context *ctx, const kernel::KernelKey &desc) {
+  auto *kernel = new PoolingOpenCLKernel(reinterpret_cast<OpParameter *>(opParameter), inputs, outputs);
+  if (kernel == nullptr) {
+    MS_LOG(ERROR) << "Create OpenCL Pooling kernel failed!";
+    return nullptr;
+  }
+  auto ret = kernel->Init();
+  if (RET_OK != ret) {
+    MS_LOG(ERROR) << "Init OpenCL Pooling kernel failed!";
+    delete kernel;
+    return nullptr;
+  }
+  return kernel;
+}
+
+REG_KERNEL(kGPU, PrimitiveType_Pooling, OpenCLPooling2dKernelCreator)
+}  // namespace kernel
+}  // namespace mindspore

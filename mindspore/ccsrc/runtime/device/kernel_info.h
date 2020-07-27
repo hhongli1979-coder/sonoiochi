@@ -21,7 +21,7 @@
 #include <memory>
 #include "ir/kernel_info_dev.h"
 #include "backend/kernel_compiler/kernel_build_info.h"
-#include "runtime/device/ascend/ascend_device_address.h"
+#include "runtime/device/device_address.h"
 #include "backend/kernel_compiler/kernel.h"
 
 namespace mindspore {

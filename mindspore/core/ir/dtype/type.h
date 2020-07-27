@@ -69,7 +69,7 @@ class Type : public Value {
   virtual TypeId object_type() const { return kTypeUnknown; }
   virtual TypeId parent_type() const { return kTypeUnknown; }
   virtual TypeId number_type() const { return kTypeUnknown; }
-  virtual TypePtr DeepCopy() const = 0;
+  virtual TypePtr DeepCopy() const { return nullptr; }
   virtual TypePtr Clone() const { return DeepCopy(); }
 
   std::size_t hash() const override { return std::hash<int>{}(static_cast<int>(type_id())); }

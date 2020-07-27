@@ -17,8 +17,11 @@
 #include "utils/log_adapter.h"
 
 #include <unistd.h>
+#include <sys/time.h>
 #include <map>
+#ifndef BUILD_DEVICE
 #include "debug/trace.h"
+#endif
 
 // namespace to support utils module definition
 namespace mindspore {
@@ -184,6 +187,22 @@ static const char *GetSubModuleName(SubModuleId module_id) {
   return sub_module_names[module_id % NUM_SUBMODUES];
 }
 
+const char *EnumStrForMsLogLevel(MsLogLevel level) {
+  if (level == DEBUG) {
+    return "DEBUG";
+  } else if (level == INFO) {
+    return "INFO";
+  } else if (level == WARNING) {
+    return "WARNING";
+  } else if (level == ERROR) {
+    return "ERROR";
+  } else if (level == EXCEPTION) {
+    return "EXCEPTION";
+  } else {
+    return "NO_LEVEL";
+  }
+}
+
 void LogWriter::OutputLog(const std::ostringstream &msg) const {
 #ifdef USE_GLOG
   auto submodule_name = GetSubModuleName(submodule_);
@@ -218,8 +237,10 @@ void LogWriter::operator^(const LogStream &stream) const {
   }
   oss << msg.str();
 
+#ifndef BUILD_DEVICE
   trace::TraceGraphEval();
   trace::GetEvalStackInfo(oss);
+#endif
 
   if (exception_handler_ != nullptr) {
     exception_handler_(exception_type_, oss.str());

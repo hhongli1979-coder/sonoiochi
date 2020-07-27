@@ -17,13 +17,16 @@
 #include "ir/primitive.h"
 
 #include <utility>
+#ifndef BUILD_DEVICE
 #include "abstract/abstract_function.h"
-
+#endif
 
 namespace mindspore {
 
 abstract::AbstractBasePtr Primitive::ToAbstract() {
+#ifndef BUILD_DEVICE
   return std::make_shared<abstract::PrimitiveAbstractClosure>(shared_from_base<Primitive>(), nullptr);
+#endif
 }
 
 bool Primitive::operator==(const Value &other) const {

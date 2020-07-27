@@ -29,7 +29,8 @@ class UserData {
     if (value == nullptr) {
       data_.erase(key);
     } else {
-      data_.insert_or_assign(key, value);
+      // todo hangangqiang
+//      data_.insert_or_assign(key, value);
     }
   }
 
