@@ -83,5 +83,3 @@ test_temp_summary_event_file/
 mindspore/version.py
 mindspore/default_config.py
 mindspore/.commit_id
-onnx.proto
-mindspore/ccsrc/onnx.proto
