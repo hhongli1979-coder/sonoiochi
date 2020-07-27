@@ -37,7 +37,7 @@ struct KernelRelation {
 };
 
 class TrainSession : public SessionBasic {
-public:
+ public:
   TrainSession() : SessionBasic() {}
   ~TrainSession() override = default;
   void Init(uint32_t device_id) override {
@@ -49,7 +49,7 @@ public:
 
   void RunGraph(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs, VectorRef *outputs) override;
 
-private:
+ private:
   GraphId CompileGraph(const AnfNodePtrList &lst, const AnfNodePtrList &outputs) override;
   GraphId CompileGraph(const char *model_buf, size_t size);
   std::shared_ptr<KernelGraph> ConstructKernelGraph(const FuncGraphPtr &func_graph);
