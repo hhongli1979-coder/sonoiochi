@@ -323,9 +323,12 @@ void GPUSession::Dump(const std::shared_ptr<KernelGraph> &kernel_graph) const {
 }
 
 bool GPUSession::DumpDataEnabledIteration() const {
-  auto runtime_instance = device::KernelRuntimeManager::Instance().GetSingleKernelRuntime(kGPUDevice, device_id_);
-  MS_EXCEPTION_IF_NULL(runtime_instance);
-  return runtime_instance->DumpDataEnabledIteration();
+  if (debugger_) {
+    auto runtime_instance = device::KernelRuntimeManager::Instance().GetSingleKernelRuntime(kGPUDevice, device_id_);
+    MS_EXCEPTION_IF_NULL(runtime_instance);
+    return debugger_->dump_enabled() && runtime_instance->DumpDataEnabledIteration();
+  }
+  return false;
 }
 
 void GPUSession::PreIterationDbg(const std::shared_ptr<KernelGraph> &kernel_graph) const {
