@@ -19,16 +19,15 @@ from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
 unsorted_segment_sum_op_info = TBERegOp("UnsortedSegmentSum") \
     .fusion_type("OPAQUE") \
     .async_flag(False) \
-    .binfile_name("unsorted_segment_sum_d.so") \
+    .binfile_name("unsorted_segment_sum.so") \
     .compute_cost(10) \
-    .kernel_name("unsorted_segment_sum_d") \
+    .kernel_name("unsorted_segment_sum") \
     .partial_flag(True) \
-    .attr("num_segments", "required", "int", "all") \
     .input(0, "x", False, "required", "all") \
     .input(1, "segment_ids", False, "required", "all") \
+    .input(2, "num_segments", False, "required", "all") \
     .output(0, "y", False, "required", "all") \
-    .op_pattern("dynamicFormat") \
-    .dtype_format(DataType.None_None, DataType.None_None, DataType.None_None) \
+    .dtype_format(DataType.F32_Default, DataType.I32_Default, DataType.I32_Default, DataType.F32_Default) \
     .get_op_info()
 
 
