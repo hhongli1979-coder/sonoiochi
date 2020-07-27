@@ -54,3 +54,4 @@ class ModelBuilder {
 }  // namespace mindspore
 
 #endif  // MINDSPORE_LITE_INCLUDE_MODEL_H
+

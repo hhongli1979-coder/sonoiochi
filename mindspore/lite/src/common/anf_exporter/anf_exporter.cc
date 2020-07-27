@@ -16,8 +16,11 @@
  * limitations under the License.
  */
 
-#include <memory>
 #include "src/common/anf_exporter/anf_exporter.h"
+#include <memory>
+#include <utility>
+#include <vector>
+#include <string>
 #include "abstract/abstract_value.h"
 #include "src/param_value_lite.h"
 #include "mindspore/core/ir/primitive.h"
@@ -210,3 +213,4 @@ schema::MetaGraphT *Export(const FuncGraphPtr &funcGraph) {
   return anfExporter.Export(funcGraph);
 }
 }  // namespace mindspore::lite
+

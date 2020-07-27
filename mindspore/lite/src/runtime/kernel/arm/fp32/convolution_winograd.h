@@ -71,3 +71,4 @@ void WinogradFilterTransform(const float *weight_data, Matrix *trans_weight, int
                              ConvParameter *conv_param);
 }  // namespace mindspore::kernel
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_CONVOLUTION_WINOGRAD_H_
+

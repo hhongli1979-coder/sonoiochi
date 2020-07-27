@@ -32,3 +32,4 @@ int Unsqueeze(float *input_ptr, float *output_ptr, size_t data_size);
 // void ExpandDims(uint8_t *input_ptr, uint8_t *output_ptr, size_t data_size);
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_UNSQUEEZE_H_
 
+

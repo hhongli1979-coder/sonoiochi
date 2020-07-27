@@ -14,12 +14,12 @@
  * limitations under the License.
  */
 
+#include "src/common/anf_importer/import_from_meta_graph.h"
 #include <string>
 #include <vector>
 #include <memory>
 #include "frontend/operator/ops.h"
 #include "src/param_value_lite.h"
-#include "src/common/anf_importer/import_from_meta_graph.h"
 #include "utils/log_adapter.h"
 #include "abstract/abstract_value.h"
 #include "src/ir/primitive_value.h"
@@ -123,3 +123,4 @@ void AnfImporterFromMetaGraph::AddReturnCNode() {
 }
 FuncGraphPtr AnfImporterFromMetaGraph::GetResult() { return this->model; }
 }  // namespace mindspore::lite
+

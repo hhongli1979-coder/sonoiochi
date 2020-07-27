@@ -25,3 +25,4 @@ int GatherNd(float *input, float *output, int *in_offset, int area, int count) {
   }
   return OPCLIB_OK;
 }
+

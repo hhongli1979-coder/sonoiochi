@@ -15,13 +15,13 @@
  */
 
 #include "src/runtime/kernel/arm/fp32/scale.h"
+#include <string.h>
 #include <vector>
 #include "src/runtime/kernel/arm/opclib/scale.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
 #include "src/runtime/runtime_api.h"
-#include <string.h>
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -29,7 +29,10 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Scale;
 
 namespace mindspore::kernel {
-
+namespace {
+constexpr int kScaleInputNum = 1;
+constexpr int kScaleOutputNum = 1;
+}  // namespace
 int ScaleCPUKernel::Init() {
   auto param = reinterpret_cast<ScaleParameter *>(opParameter);
   auto in_tensor = inputs_.front();
@@ -116,7 +119,7 @@ int ScaleCPUKernel::Scale(int task_id) {
 int ScaleCPUKernel::ReSize() { return RET_OK; }
 
 int ScaleRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
-  auto g_kernel = (ScaleCPUKernel *)cdata;
+  auto g_kernel = reinterpret_cast<ScaleCPUKernel *>(cdata);
   auto ret = g_kernel->Scale(task_id);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ScaleRun error task_id[" << task_id << "] error_code[" << ret << "]";
@@ -136,8 +139,9 @@ int ScaleCPUKernel::Run() {
 }
 
 kernel::LiteKernel *CpuScaleFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                              const std::vector<lite::tensor::Tensor *> &outputs, OpParameter *opParameter,
-                                              const lite::Context *ctx, const kernel::KernelKey &desc) {
+                                              const std::vector<lite::tensor::Tensor *> &outputs,
+                                              OpParameter *opParameter, const lite::Context *ctx,
+                                              const kernel::KernelKey &desc) {
   MS_ASSERT(desc.type == schema::PrimitiveType_Scale);
   if (opParameter == nullptr) {
     MS_LOG(ERROR) << "opParameter is nullptr";

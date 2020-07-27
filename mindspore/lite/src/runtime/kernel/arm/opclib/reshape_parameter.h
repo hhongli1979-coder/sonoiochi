@@ -25,3 +25,4 @@ struct ReshapeParameter {
 };
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_RESHAHPE_PARAMETER_H_
+

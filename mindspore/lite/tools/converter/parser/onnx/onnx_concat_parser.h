@@ -30,3 +30,4 @@ class OnnxConcatParser : public OnnxNodeParser {
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MS_ONNX_CONCAT_PARSER_H
+

@@ -173,3 +173,4 @@ int Flags::Init(int argc, const char **argv) {
 }  // namespace converter
 }  // namespace lite
 }  // namespace mindspore
+

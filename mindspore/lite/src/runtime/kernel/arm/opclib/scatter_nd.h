@@ -25,3 +25,4 @@ struct ScatterNDParameter {
 
 int DoScatterND(float *output_ptr, float *update, int *output_unit_offsets, int unit_size, int num_units);
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_SCATTER_ND_H_
+

@@ -42,3 +42,4 @@ class ConcatInt8CPUKernel : public ConcatBaseCPUKernel {
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_INT8_CONCAT_INT8_H_
+

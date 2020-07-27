@@ -34,3 +34,4 @@ void Pad(const float *input_data, float *output_data, const int *input_shape, co
     }
   }
 }
+

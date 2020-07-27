@@ -30,3 +30,4 @@ class OnnxTileParser : public OnnxNodeParser {
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MS_ONNX_ARGMAX_PARSER_H
+

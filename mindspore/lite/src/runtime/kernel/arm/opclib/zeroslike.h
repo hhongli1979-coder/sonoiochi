@@ -21,3 +21,4 @@
 void ApproximateZerosLike(float *input, float *output, int number);
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_ZEROSLIKE_H_
+

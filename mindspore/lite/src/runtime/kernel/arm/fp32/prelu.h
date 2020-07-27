@@ -51,3 +51,4 @@ class PReluCPUKernel : public LiteKernel {
 };
 }  // namespace mindspore::kernel
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_PRELU_H_
+

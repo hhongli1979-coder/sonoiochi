@@ -94,7 +94,7 @@ int ElementSin(float *input, float *output, int element_size) {
 // logical_not:
 int ElementLogicalNot(float *input, float *output, int element_size) {
   for (int i = 0; i < element_size; i++) {
-    output[i] = (float)(!((bool)input[i]));
+    output[i] = static_cast<float>(!(static_cast<bool>(input[i])));
   }
   return OPCLIB_OK;
 }
@@ -114,3 +114,4 @@ int ElementFloor(float *input, float *output, int element_size) {
   }
   return OPCLIB_OK;
 }
+

@@ -36,13 +36,13 @@ class ConvActivationFusionPass : public FusionPass {
 
   // 1. change attr of conv
   // 2. delete Activation node
-  STATUS DoFusion(MetaGraphT *graph,const std::string &patternName,
+  STATUS DoFusion(schema::MetaGraphT *graph, const std::string &patternName,
                   std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) override;
 
-  STATUS Run(MetaGraphT *graph) override;
+  STATUS Run(schema::MetaGraphT *graph) override;
 
  protected:
-  ActivationType activationType = ActivationType_RELU;
+  schema::ActivationType activationType = schema::ActivationType_RELU;
 };
 }  // namespace lite
 }  // namespace mindspore

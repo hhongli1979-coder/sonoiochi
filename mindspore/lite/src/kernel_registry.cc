@@ -57,3 +57,4 @@ bool KernelRegistry::Merge(const std::unordered_map<KernelKey, KernelCreator> &n
 
 const std::map<KernelKey, KernelCreator> &KernelRegistry::GetKernelCreators() { return creators; }
 }  // namespace mindspore::lite
+

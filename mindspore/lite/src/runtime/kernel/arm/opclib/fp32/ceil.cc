@@ -21,3 +21,4 @@ void ApproximateCeil(float *input, float *output, int number) {
     output[i] = ceil(input[i]);
   }
 }
+

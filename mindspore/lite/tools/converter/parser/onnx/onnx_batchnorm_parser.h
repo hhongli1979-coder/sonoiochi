@@ -30,3 +30,4 @@ class OnnxBatchNormParser : public OnnxNodeParser {
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MS_ONNX_ADD_PARSER_H
+

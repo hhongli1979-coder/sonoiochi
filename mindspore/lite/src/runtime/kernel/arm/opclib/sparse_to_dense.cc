@@ -32,3 +32,4 @@ void SparseToDense(int *input, int *output_shape_, float *snum, float *dnum, int
     output[tempout1] = snum[j];
   }
 }
+

@@ -157,3 +157,4 @@ inline void C4UnpackToHwcInt8(uint8_t *src_ptr, uint8_t *dst_ptr, int channel, i
 }
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_PACK_H_
+

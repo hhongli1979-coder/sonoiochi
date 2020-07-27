@@ -66,8 +66,9 @@ int UnstackCPUKernel::Run() {
 }
 
 kernel::LiteKernel *CpuUnstackFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                                const std::vector<lite::tensor::Tensor *> &outputs, OpParameter *parameter,
-                                                const lite::Context *ctx, const KernelKey &desc) {
+                                                const std::vector<lite::tensor::Tensor *> &outputs,
+                                                OpParameter *parameter, const lite::Context *ctx,
+                                                const KernelKey &desc) {
   MS_ASSERT(parameter != nullptr);
   MS_ASSERT(desc.type == PrimitiveType_Unstack);
   auto *kernel = new (std::nothrow) UnstackCPUKernel(parameter, inputs, outputs);
@@ -87,3 +88,4 @@ kernel::LiteKernel *CpuUnstackFp32KernelCreator(const std::vector<lite::tensor::
 
 REG_KERNEL(kCPU, PrimitiveType_Unstack, CpuUnstackFp32KernelCreator)
 }  // namespace mindspore::kernel
+

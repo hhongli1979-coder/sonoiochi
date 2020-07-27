@@ -39,3 +39,4 @@ struct ReverseSequenceParameter {
 void ReverseSequence(float *input0, int *input1, float *output, ReverseSequenceParameter *para);
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_REVERSE_SEQUENCE_H_
+

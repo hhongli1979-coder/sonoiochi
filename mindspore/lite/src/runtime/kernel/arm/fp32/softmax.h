@@ -39,3 +39,4 @@ class SoftmaxCPUKernel : public LiteKernel {
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SOFTMAX_H_
+

@@ -49,11 +49,11 @@ class OnnxModelParser : public ModelParser {
   STATUS AddTensorCache(const onnx::ValueInfoProto &proto, schema::TensorT *tensor);
   STATUS ParseOnnxNodeToDstOp(const onnx::GraphProto &onnx_graph,
                               const onnx::NodeProto &onnx_node,
-			      schema::CNodeT *dst_op,
+                              schema::CNodeT *dst_op,
                               schema::TensorT *dst_tensor, TensorCache *tensor_cache);
   void ParseOnnxGemmNode(const onnx::GraphProto &onnx_graph,
                          const onnx::NodeProto &onnx_node,
-			 schema::MetaGraphT *graph,
+                         schema::MetaGraphT *graph,
                          TensorCache *tensor_cache);
   STATUS ParseOnnxGivenFillNode(const onnx::NodeProto &onnx_node, TensorCache *tensor_cache);
   STATUS ParseOnnxNodeAttr(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node,
@@ -62,7 +62,7 @@ class OnnxModelParser : public ModelParser {
                         schema::TensorT *dst_tensor, TensorCache *tensor_cache);
   STATUS SetOpInputIndex(const std::vector<string> &node_inputs,
                          schema::CNodeT *dst_op,
-			 const onnx::NodeProto &onnx_node,
+                         const onnx::NodeProto &onnx_node,
                          TensorCache *tensor_cache);
   STATUS SetOpOutputIndex(const std::vector<string> &node_outputs, schema::CNodeT *dst_op, TensorCache *tensor_cache);
   STATUS CopyOnnxTensorData(const onnx::TensorProto &onnx_init_value, schema::TensorT *tensor);
@@ -77,3 +77,4 @@ class OnnxModelParser : public ModelParser {
 }  // namespace mindspore
 
 #endif  // MS_ONNX_MODEL_PARSER_H
+

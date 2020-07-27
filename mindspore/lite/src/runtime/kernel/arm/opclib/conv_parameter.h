@@ -56,3 +56,4 @@ struct ConvParameter {
 };
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CONV_PARAMETER_H_
+

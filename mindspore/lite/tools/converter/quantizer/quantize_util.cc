@@ -160,7 +160,7 @@ bool QuantStrategy::CanMulOpQuantized(const CNodePtr &node) const {
     return true;
 }
 
-void CalFakeNode(AnfNodePtr &inTensor) {
+void CalFakeNode(const AnfNodePtr &inTensor) {
   // MS_ASSERT(inTensor != nullptr);
   // MS_ASSERT(inTensor->dataType == DataType_DT_FLOAT);
   // auto quantParam = GetTensorQuantParams(inTensor);
@@ -193,11 +193,11 @@ STATUS CalQuantizationParams(std::unique_ptr<AnfQuantParam> &quantParam, double 
                                 double mMax, bool narrowRange, int numBits) {
     MS_ASSERT(quantParam != nullptr);
     if (mMin > 0.0f) {
-        MS_LOG(ERROR) <<"min "<< mMin<<" is bigger then 0, set to 0, this may course low precision";
+        MS_LOG(ERROR) << "min " << mMin << " is bigger then 0, set to 0, this may course low precision";
         mMin = 0.0f;
     }
     if (mMax < 0.0f) {
-        MS_LOG(ERROR) <<"mMax "<< mMax<<" is smaller than 0, set to 0, this may course low precision";
+        MS_LOG(ERROR) << "mMax " << mMax << " is smaller than 0, set to 0, this may course low precision";
         mMax = 0.0f;
     }
     if (mMin > mMax) {
@@ -298,7 +298,8 @@ STATUS QuantFilter(ParamValueLitePtr &weightPtr, QuantType quantType, size_t bit
 
         weightPtr->set_quant_param(quantParam);
     }
-    auto ret = memcpy_s(const_cast<float*>(rawDatas), weightPtr->tensor_size(), qDatas.data(), shapeSize * sizeof(uint8_t));
+    auto ret = memcpy_s(const_cast<float*>(rawDatas), weightPtr->tensor_size(),
+                        qDatas.data(), shapeSize * sizeof(uint8_t));
     if (ret != EOK) {
         MS_LOG(ERROR) << "memcpy error: " << ret;
         return RET_ERROR;
@@ -339,3 +340,4 @@ STATUS PostBitPack(float *weight, size_t shapeSize, size_t bitNum) {
 }  // namespace quant
 }  // namespace lite
 }  // namespace mindspore
+

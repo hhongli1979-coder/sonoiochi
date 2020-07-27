@@ -60,3 +60,4 @@ class DeConvInt8CPUKernel : public ConvolutionBaseCPUKernel {
 };
 }  // namespace mindspore::kernel
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_INT8_DECONVOLUTION_INT8_H_
+

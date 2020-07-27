@@ -61,3 +61,4 @@ cl_channel_type ToImageChannelType(TypeId data_type) {
 }  // namespace mindspore
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_OPENCL_IMAGE_FORMAT_H_
+

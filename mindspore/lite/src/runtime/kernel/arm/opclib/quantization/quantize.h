@@ -100,3 +100,4 @@ inline void CalculateActivationRangeQuantized(float fmax, float fmin, float scal
   *imax = qmax > qfmax ? qmax : qfmax;
 }
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_QUANTIZATION_QUANTIZE_H_
+

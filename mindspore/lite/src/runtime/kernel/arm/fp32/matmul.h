@@ -28,7 +28,7 @@ class MatmulCPUKernel : public LiteKernel {
   explicit MatmulCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
                            const std::vector<lite::tensor::Tensor *> &outputs)
       : LiteKernel(parameter, inputs, outputs) {
-    matmul_param_ = (MatMulParameter *)parameter;
+    matmul_param_ = reinterpret_cast<MatMulParameter *>(parameter);
   }
   ~MatmulCPUKernel() override = default;
 
@@ -42,3 +42,4 @@ class MatmulCPUKernel : public LiteKernel {
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_MATMUL_H_
+

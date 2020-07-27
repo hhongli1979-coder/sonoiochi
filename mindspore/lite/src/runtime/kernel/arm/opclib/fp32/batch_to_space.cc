@@ -91,3 +91,4 @@ void BatchToSpaceForNHWC(const float *input, float *output, const int *in_shape,
     }
   }
 }
+

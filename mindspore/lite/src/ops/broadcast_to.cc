@@ -63,3 +63,4 @@ int BroadcastTo::InferShape(std::vector<tensor::Tensor *> inputs, std::vector<te
   return RET_OK;
 }
 }  // namespace mindspore::lite
+

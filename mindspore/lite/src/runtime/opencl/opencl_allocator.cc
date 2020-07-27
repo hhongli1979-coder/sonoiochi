@@ -209,3 +209,4 @@ int OpenCLAllocator::UnmapBuffer(void *host_ptr, void *command_queue) {
 }
 
 }  // namespace mindspore::lite::opencl
+

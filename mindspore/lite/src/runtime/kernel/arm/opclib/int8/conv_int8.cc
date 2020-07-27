@@ -341,3 +341,4 @@ void Conv3x3Int8(int16_t *input_data, int16_t *transed_weight, const int32_t *bi
     C4UnpackToHwcInt8(tmp_out, output_data, output_channel, output_h, output_w);
   }
 }
+

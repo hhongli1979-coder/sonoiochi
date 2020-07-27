@@ -13,8 +13,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <vector>
+#include <memory>
+#include "src/gllo/common/utils.h"
 #include "mindspore/lite/src/ir/primitive_t_value.h"
-#include "utils.h"
 #include "frontend/operator/ops.h"
 
 namespace mindspore {
@@ -22,9 +24,8 @@ namespace opt {
 
 bool AnfEqual(const BaseRef &a, const BaseRef &b) {
   if (utils::isa<Var>(a) && utils::isa<Parameter>(b)) {
-      return true;
-  }
-  else if (utils::isa<AnfNodePtr>(a) && utils::isa<AnfNodePtr>(b)) {
+    return true;
+  } else if (utils::isa<AnfNodePtr>(a) && utils::isa<AnfNodePtr>(b)) {
     auto a_node = utils::cast<AnfNodePtr>(a);
     auto b_node = utils::cast<AnfNodePtr>(b);
     MS_EXCEPTION_IF_NULL(a_node);
@@ -68,7 +69,7 @@ bool AnfEqual(const BaseRef &a, const BaseRef &b) {
         auto a_obj = (lite::PrimitiveTValue *)(a_value_ptr.get());
         auto b_obj = (lite::PrimitiveTValue *)(b_value_ptr.get());
         return (*a_obj) == (*b_obj);
-      } else{
+      } else {
         return (*a_value_ptr) == (*b_value_ptr);
       }
     }
@@ -84,7 +85,6 @@ bool CNodeTypeEqual(const BaseRef &a, const BaseRef &b) {
   }
   return a.type() == b.type();
 }
-
 
 namespace {
 ValueNodePtr CreateValueNodeWithSexp(const BaseRef &sexp) {
@@ -115,11 +115,11 @@ CNodePtr CreateCNodeWithGraph(const std::vector<AnfNodePtr> &input_nodes, const 
 
 VarNodePtr CreateVarNodeWithSexp(const BaseRef &sexp, const BaseRef &graph) {
   if (utils::isa<VarPtr>(graph)) {
-    //MS_LOG(DEBUG) << "make VarPtr " + graph.ToString();
+    // MS_LOG(DEBUG) << "make VarPtr " + graph.ToString();
     return std::make_shared<VarNode>(utils::cast<VarPtr>(sexp), nullptr);
   }
   if (utils::isa<FuncGraphPtr>(graph)) {
-    //MS_LOG(DEBUG) << "VarNode, should input a Var in graph. It's GraphPtr: " + graph.ToString();
+    // MS_LOG(DEBUG) << "VarNode, should input a Var in graph. It's GraphPtr: " + graph.ToString();
     return std::make_shared<VarNode>(utils::cast<VarPtr>(sexp), utils::cast<FuncGraphPtr>(graph));
   }
   MS_LOG(ERROR) << "VarNode, should input a Var in graph. It's " + graph.ToString();
@@ -128,7 +128,7 @@ VarNodePtr CreateVarNodeWithSexp(const BaseRef &sexp, const BaseRef &graph) {
 
 AnfNodePtr HandleSexpVector(const BaseRef &sexp, const BaseRef &graph, PrimitiveVarMap *primitive_vars,
                             bool multigraph) {
-  //MS_LOG(DEBUG) << "HandleSexpVector sexp: " + sexp.ToString() + ", graph " + graph.ToString();
+  // MS_LOG(DEBUG) << "HandleSexpVector sexp: " + sexp.ToString() + ", graph " + graph.ToString();
   std::vector<AnfNodePtr> input_nodes;
   const auto &tuple = utils::cast<VectorRef>(sexp);
   if (multigraph && utils::isa<VarPtr>(graph)) {
@@ -148,9 +148,8 @@ AnfNodePtr HandleSexpVector(const BaseRef &sexp, const BaseRef &graph, Primitive
 }
 }  // namespace
 
-
 AnfNodePtr SexpToNode(const BaseRef &sexp, const BaseRef &graph, PrimitiveVarMap *primitive_vars, bool multigraph) {
-  //MS_LOG(DEBUG) << "SexpToNode sexp: " + sexp.ToString() + ", graph " + graph.ToString();
+  // MS_LOG(DEBUG) << "SexpToNode sexp: " + sexp.ToString() + ", graph " + graph.ToString();
   MS_EXCEPTION_IF_NULL(primitive_vars);
   if (utils::isa<VectorRef>(sexp)) {
     return HandleSexpVector(sexp, graph, primitive_vars, multigraph);
@@ -174,31 +173,31 @@ AnfNodePtr SexpToNode(const BaseRef &sexp, const BaseRef &graph, PrimitiveVarMap
   return value_node;
 }
 
-void CheckIfFuncGraphIsNull(const FuncGraphPtr &graph){
-  if (graph == nullptr){
+void CheckIfFuncGraphIsNull(const FuncGraphPtr &graph) {
+  if (graph == nullptr) {
     MS_LOG(EXCEPTION) << "The graph is null.";
   }
 }
 
-void CheckIfAnfNodeIsNull(const AnfNodePtr &node){
-  if (node == nullptr){
+void CheckIfAnfNodeIsNull(const AnfNodePtr &node) {
+  if (node == nullptr) {
     MS_LOG(EXCEPTION) << "The AnfNode is null.";
   }
 }
 
-void CheckIfCNodeIsNull(const CNodePtr &node){
-  if (node == nullptr){
+void CheckIfCNodeIsNull(const CNodePtr &node) {
+  if (node == nullptr) {
     MS_LOG(EXCEPTION) << "The CNode is null.";
   }
 }
 
 void CheckIfVarIsNull(const VarPtr &var) {
-  if (var == nullptr){
+  if (var == nullptr) {
     MS_LOG(EXCEPTION) << "The Var is null.";
   }
 }
 
-void CheckInputSize(const CNodePtr &node, const int size){
+void CheckInputSize(const CNodePtr &node, const int size) {
   if (node->inputs().size() != size) {
     MS_LOG(EXCEPTION) << "The input size of node must be " << size << ", but it is" << node->inputs().size();
   }

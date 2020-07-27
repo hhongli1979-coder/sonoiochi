@@ -16,3 +16,4 @@
 
 #include "src/runtime/kernel/arm/opclib/quantization/quantize.h"
 
+

@@ -38,3 +38,4 @@ class SubConstFoldPass : public ConstFoldPass {
 }  // namespace mindspore
 
 #endif  // MINDSPORE_PREDICT_SUB_CONST_FOLD_PASS_H
+

@@ -54,3 +54,4 @@ INTERNAL_API_DLL void DoAllThreadBind(bool ifBind, int mode);
 }
 #endif
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_RUNTIME_API_H_
+

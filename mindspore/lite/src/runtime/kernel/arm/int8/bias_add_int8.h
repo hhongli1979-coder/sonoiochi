@@ -39,3 +39,4 @@ class BiasAddInt8CPUKernel : public LiteKernel {
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_INT8_BAIS_ADD_INT8_H_
+

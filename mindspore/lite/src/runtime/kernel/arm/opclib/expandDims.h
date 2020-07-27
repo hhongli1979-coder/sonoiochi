@@ -27,3 +27,4 @@ struct ExpandDimsParameter {
 int ExpandDims(float *input_ptr, float *output_ptr, size_t data_size);
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_EXPANDDIMS_H_
+

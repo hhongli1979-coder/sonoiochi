@@ -67,3 +67,4 @@ void ProcessFilter(float *origin_weight, float *dst_weight, ConvParameter *conv_
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_CONVOLUTION_3X3_H_
+

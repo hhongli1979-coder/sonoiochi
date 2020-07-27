@@ -186,17 +186,17 @@ int ElementLogicalAnd(float *input0, float *input1, float *output, int element_s
     float32x4_t vout = vandq_f32(vin0, vin1);
     vst1q_f32(output, vout);
 #else
-    output[0] = (float)((bool)input0[0] & (bool)input1[0]);
-    output[1] = (float)((bool)input0[1] & (bool)input1[1]);
-    output[2] = (float)((bool)input0[2] & (bool)input1[2]);
-    output[3] = (float)((bool)input0[3] & (bool)input1[3]);
+    output[0] = static_cast<float>(static_cast<bool>(input0[0]) & static_cast<bool>(input1[0]));
+    output[1] = static_cast<float>(static_cast<bool>(input0[1]) & static_cast<bool>(input1[1]));
+    output[2] = static_cast<float>(static_cast<bool>(input0[2]) & static_cast<bool>(input1[2]));
+    output[3] = static_cast<float>(static_cast<bool>(input0[3]) & static_cast<bool>(input1[3]));
 #endif
     input0 += C4NUM;
     input1 += C4NUM;
     output += C4NUM;
   }
   for (int index = 0; index < block_mod; ++index) {
-    output[index] = (float)((bool)input0[index] & (bool)input1[index]);
+    output[index] = static_cast<float>(static_cast<bool>(input0[index]) & static_cast<bool>(input1[index]));
   }
   return OPCLIB_OK;
 }
@@ -229,17 +229,17 @@ int ElementLogicalOr(float *input0, float *input1, float *output, int element_si
     float32x4_t vout = vorrq_f32(vin0, vin1);
     vst1q_f32(output, vout);
 #else
-    output[0] = (float)((bool)input0[0] | (bool)input1[0]);
-    output[1] = (float)((bool)input0[1] | (bool)input1[1]);
-    output[2] = (float)((bool)input0[2] | (bool)input1[2]);
-    output[3] = (float)((bool)input0[3] | (bool)input1[3]);
+    output[0] = static_cast<float>(static_cast<bool>(input0[0]) | static_cast<bool>(input1[0]));
+    output[1] = static_cast<float>(static_cast<bool>(input0[1]) | static_cast<bool>(input1[1]));
+    output[2] = static_cast<float>(static_cast<bool>(input0[2]) | static_cast<bool>(input1[2]));
+    output[3] = static_cast<float>(static_cast<bool>(input0[3]) | static_cast<bool>(input1[3]));
 #endif
     input0 += C4NUM;
     input1 += C4NUM;
     output += C4NUM;
   }
   for (int index = 0; index < block_mod; ++index) {
-    output[index] = (float)((bool)input0[index] | (bool)input1[index]);
+    output[index] = static_cast<float>(static_cast<bool>(input0[index]) | static_cast<bool>(input1[index]));
   }
   return OPCLIB_OK;
 }
@@ -328,17 +328,17 @@ int ElementNotEqual(float *input0, float *input1, float *output, int element_siz
     float32x4_t vout = vbslq_f32(vceqq_fp32(vin0, vin1), vfalse, vtrue);
     vst1q_f32(output, vout);
 #else
-    output[0] = (float)(input0[0] != input1[0]);
-    output[1] = (float)(input0[1] != input1[1]);
-    output[2] = (float)(input0[2] != input1[2]);
-    output[3] = (float)(input0[3] != input1[3]);
+    output[0] = static_cast<float>(input0[0] != input1[0]);
+    output[1] = static_cast<float>(input0[1] != input1[1]);
+    output[2] = static_cast<float>(input0[2] != input1[2]);
+    output[3] = static_cast<float>(input0[3] != input1[3]);
 #endif
     input0 += C4NUM;
     input1 += C4NUM;
     output += C4NUM;
   }
   for (int index = 0; index < block_mod; ++index) {
-    output[index] = (float)(input0[index] != input1[index]);
+    output[index] = static_cast<float>(input0[index] != input1[index]);
   }
   return OPCLIB_OK;
 }
@@ -363,17 +363,17 @@ int ElementEqual(float *input0, float *input1, float *output, int element_size) 
     float32x4_t vout = vbslq_f32(vceqq_fp32(vin0, vin1), vtrue, vfalse);
     vst1q_f32(output, vout);
 #else
-    output[0] = (float)(input0[0] == input1[0]);
-    output[1] = (float)(input0[1] == input1[1]);
-    output[2] = (float)(input0[2] == input1[2]);
-    output[3] = (float)(input0[3] == input1[3]);
+    output[0] = static_cast<float>(input0[0] == input1[0]);
+    output[1] = static_cast<float>(input0[1] == input1[1]);
+    output[2] = static_cast<float>(input0[2] == input1[2]);
+    output[3] = static_cast<float>(input0[3] == input1[3]);
 #endif
     input0 += C4NUM;
     input1 += C4NUM;
     output += C4NUM;
   }
   for (int index = 0; index < block_mod; ++index) {
-    output[index] = (float)(input0[index] == input1[index]);
+    output[index] = static_cast<float>(input0[index] == input1[index]);
   }
   return OPCLIB_OK;
 }
@@ -398,17 +398,17 @@ int ElementLess(float *input0, float *input1, float *output, int element_size) {
     float32x4_t vout = vbslq_f32(vcltq_fp32(vin0, vin1), vtrue, vfalse);
     vst1q_f32(output, vout);
 #else
-    output[0] = (float)(input0[0] < input1[0]);
-    output[1] = (float)(input0[1] < input1[1]);
-    output[2] = (float)(input0[2] < input1[2]);
-    output[3] = (float)(input0[3] < input1[3]);
+    output[0] = static_cast<float>(input0[0] < input1[0]);
+    output[1] = static_cast<float>(input0[1] < input1[1]);
+    output[2] = static_cast<float>(input0[2] < input1[2]);
+    output[3] = static_cast<float>(input0[3] < input1[3]);
 #endif
     input0 += C4NUM;
     input1 += C4NUM;
     output += C4NUM;
   }
   for (int index = 0; index < block_mod; ++index) {
-    output[index] = (float)(input0[index] < input1[index]);
+    output[index] = static_cast<float>(input0[index] < input1[index]);
   }
   return OPCLIB_OK;
 }
@@ -433,17 +433,17 @@ int ElementLessEqual(float *input0, float *input1, float *output, int element_si
     float32x4_t vout = vbslq_f32(vcleq_fp32(vin0, vin1), vtrue, vfalse);
     vst1q_f32(output, vout);
 #else
-    output[0] = (float)(input0[0] <= input1[0]);
-    output[1] = (float)(input0[1] <= input1[1]);
-    output[2] = (float)(input0[2] <= input1[2]);
-    output[3] = (float)(input0[3] <= input1[3]);
+    output[0] = static_cast<float>(input0[0] <= input1[0]);
+    output[1] = static_cast<float>(input0[1] <= input1[1]);
+    output[2] = static_cast<float>(input0[2] <= input1[2]);
+    output[3] = static_cast<float>(input0[3] <= input1[3]);
 #endif
     input0 += C4NUM;
     input1 += C4NUM;
     output += C4NUM;
   }
   for (int index = 0; index < block_mod; ++index) {
-    output[index] = (float)(input0[index] <= input1[index]);
+    output[index] = static_cast<float>(input0[index] <= input1[index]);
   }
   return OPCLIB_OK;
 }
@@ -468,17 +468,17 @@ int ElementGreater(float *input0, float *input1, float *output, int element_size
     float32x4_t vout = vbslq_f32(vcgtq_fp32(vin0, vin1), vtrue, vfalse);
     vst1q_f32(output, vout);
 #else
-    output[0] = (float)(input0[0] > input1[0]);
-    output[1] = (float)(input0[1] > input1[1]);
-    output[2] = (float)(input0[2] > input1[2]);
-    output[3] = (float)(input0[3] > input1[3]);
+    output[0] = static_cast<float>(input0[0] > input1[0]);
+    output[1] = static_cast<float>(input0[1] > input1[1]);
+    output[2] = static_cast<float>(input0[2] > input1[2]);
+    output[3] = static_cast<float>(input0[3] > input1[3]);
 #endif
     input0 += C4NUM;
     input1 += C4NUM;
     output += C4NUM;
   }
   for (int index = 0; index < block_mod; ++index) {
-    output[index] = (float)(input0[index] > input1[index]);
+    output[index] = static_cast<float>(input0[index] > input1[index]);
   }
   return OPCLIB_OK;
 }
@@ -503,17 +503,17 @@ int ElementGreaterEqual(float *input0, float *input1, float *output, int element
     float32x4_t vout = vbslq_f32(vcgeq_fp32(vin0, vin1), vtrue, vfalse);
     vst1q_f32(output, vout);
 #else
-    output[0] = (float)(input0[0] >= input1[0]);
-    output[1] = (float)(input0[1] >= input1[1]);
-    output[2] = (float)(input0[2] >= input1[2]);
-    output[3] = (float)(input0[3] >= input1[3]);
+    output[0] = static_cast<float>(input0[0] >= input1[0]);
+    output[1] = static_cast<float>(input0[1] >= input1[1]);
+    output[2] = static_cast<float>(input0[2] >= input1[2]);
+    output[3] = static_cast<float>(input0[3] >= input1[3]);
 #endif
     input0 += C4NUM;
     input1 += C4NUM;
     output += C4NUM;
   }
   for (int index = 0; index < block_mod; ++index) {
-    output[index] = (float)(input0[index] >= input1[index]);
+    output[index] = static_cast<float>(input0[index] >= input1[index]);
   }
   return OPCLIB_OK;
 }
@@ -523,3 +523,4 @@ int BroadcastGreaterEqual(float *input0, float *input1, float *tile_input0, floa
   TileDimensions(input0, input1, tile_input0, tile_input1, param);
   return ElementGreaterEqual(tile_input0, tile_input1, output, element_size);
 }
+

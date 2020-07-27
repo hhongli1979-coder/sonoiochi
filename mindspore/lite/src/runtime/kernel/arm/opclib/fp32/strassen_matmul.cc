@@ -205,3 +205,4 @@ int StrassenMatmul(const float *a_ptr, const float *b_ptr, float *c_ptr, Strasse
   }
   return CommonMatMul(a_ptr, b_ptr, c_ptr, matmul_param, tmp_a_ptr);
 }
+

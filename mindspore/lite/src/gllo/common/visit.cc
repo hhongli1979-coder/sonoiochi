@@ -20,8 +20,8 @@
 #include <algorithm>
 #include <utility>
 
-#include "visit.h"
-#include "pattern_engine.h"
+#include "src/gllo/common/visit.h"
+#include "src/gllo/common/pattern_engine.h"
 #include "utils/any.h"
 #include "ir/anf.h"
 #include "ir/func_graph.h"
@@ -162,3 +162,4 @@ void DefaultVisitor::Visit(const ValueNodePtr &vnode, const VisitFn &fn, AnfNode
   MS_LOG(EXCEPTION) << "Visit result is not ValuePtr.";
 }
 }  // namespace mindspore
+

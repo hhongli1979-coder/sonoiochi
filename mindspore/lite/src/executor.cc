@@ -122,3 +122,4 @@ int Executor::TransformTensorLayoutUint8(tensor::Tensor *tensor, schema::Format 
 }
 }  // namespace mindspore::lite
 
+

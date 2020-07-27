@@ -21,7 +21,7 @@ namespace mindspore {
 namespace lite {
 STATUS OnnxReduceParser::Parse(const onnx::GraphProto &onnx_graph,
                                const onnx::NodeProto &onnx_node,
-			       schema::CNodeT *op) {
+                               schema::CNodeT *op) {
   unique_ptr<schema::ReduceT> attr(new schema::ReduceT());
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto &attribute_name = onnx_node_attr.name();
@@ -62,3 +62,4 @@ OnnxNodeRegistrar g_onnxReduceSumParser("ReduceSum", new OnnxReduceParser());
 OnnxNodeRegistrar g_onnxReduceSumSquareParser("ReduceSumSquare", new OnnxReduceParser());
 }  // namespace lite
 }  // namespace mindspore
+

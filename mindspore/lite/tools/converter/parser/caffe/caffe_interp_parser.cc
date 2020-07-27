@@ -55,3 +55,4 @@ STATUS CaffeInterpParser::Parse(const caffe::LayerParameter &proto, const caffe:
 CaffeNodeRegistrar g_caffeInterpParser("Interp", new CaffeInterpParser());
 }  // namespace lite
 }  // namespace mindspore
+

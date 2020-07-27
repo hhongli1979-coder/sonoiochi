@@ -32,3 +32,4 @@ void Pad(const float *input_data, float *output_data, const int *input_shape, co
          const int *paddings, const int tid, const int thread_num);
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_PAD_H_
+

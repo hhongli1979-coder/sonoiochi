@@ -74,7 +74,7 @@ STATUS OnnxPowParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::Node
 }
 STATUS OnnxEqualParser::Parse(const onnx::GraphProto &onnx_graph,
                               const onnx::NodeProto &onnx_node,
-			      schema::CNodeT *op) {
+                              schema::CNodeT *op) {
   if (op != nullptr) {
     op->primitive = std::make_unique<schema::PrimitiveT>();
     op->primitive->value.type = schema::PrimitiveType_Equal;
@@ -93,7 +93,7 @@ STATUS OnnxLessParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::Nod
 }
 STATUS OnnxGreaterParser::Parse(const onnx::GraphProto &onnx_graph,
                                 const onnx::NodeProto &onnx_node,
-				schema::CNodeT *op) {
+                                schema::CNodeT *op) {
   if (op != nullptr) {
     op->primitive = std::make_unique<schema::PrimitiveT>();
     op->primitive->value.type = schema::PrimitiveType_Greater;
@@ -113,7 +113,7 @@ STATUS OnnxMinParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::Node
 
 STATUS OnnxEltwiseParser::Parse(const onnx::GraphProto &onnx_graph,
                                 const onnx::NodeProto &onnx_node,
-				schema::CNodeT *op) {
+                                schema::CNodeT *op) {
   std::unique_ptr<schema::EltwiseT> attr(new schema::EltwiseT());
   if (onnx_node.op_type() == "Prod") {
     attr->mode = schema::EltwiseMode_PROD;
@@ -133,7 +133,7 @@ STATUS OnnxEltwiseParser::Parse(const onnx::GraphProto &onnx_graph,
 
 STATUS OnnxFloorParser::Parse(const onnx::GraphProto &onnx_graph,
                               const onnx::NodeProto &onnx_node,
-			      schema::CNodeT *op) {
+                              schema::CNodeT *op) {
   if (op != nullptr) {
     op->primitive = std::make_unique<schema::PrimitiveT>();
     op->primitive->value.type = schema::PrimitiveType_Floor;
@@ -267,3 +267,4 @@ OnnxNodeRegistrar g_onnxAsinParser("Asin", new OnnxAsinParser());
 OnnxNodeRegistrar g_onnxTanhParser("Tanh", new OnnxTanhParser());
 }  // namespace lite
 }  // namespace mindspore
+

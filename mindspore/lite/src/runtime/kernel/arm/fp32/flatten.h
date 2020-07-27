@@ -42,3 +42,4 @@ class FlattenCPUKernel : public LiteKernel {
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_FLATTEN_H_
+

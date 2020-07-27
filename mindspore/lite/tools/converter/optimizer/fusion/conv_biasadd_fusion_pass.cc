@@ -14,8 +14,13 @@
  * limitations under the License.
  */
 
-#include <cfloat>
 #include "tools/converter/optimizer/fusion/conv_biasadd_fusion_pass.h"
+#include <cfloat>
+#include <string>
+#include <unordered_map>
+#include <utility>
+#include <vector>
+#include <memory>
 #include "utils/log_adapter.h"
 #include "securec/include/securec.h"
 // #include "utils/log_adapter.h"
@@ -23,11 +28,6 @@
 #include "include/errorcode.h"
 #include "schema/inner/model_generated.h"
 #include "src/common/op_utils.h"
-#include <string>
-#include <unordered_map>
-#include <utility>
-#include <vector>
-#include <memory>
 
 namespace mindspore {
 namespace lite {
@@ -229,7 +229,7 @@ STATUS ConvBiasAddFusionPass::GenConvBiasTensor(std::shared_ptr<Path> convPath, 
   }
 
   if (biasDims.empty() && biasTensor->data.data() != nullptr) {
-    auto *biasData = (float *)biasTensor->data.data();
+    auto *biasData = reinterpret_cast<float *>(biasTensor->data.data());
     if (0 != memset_s(newBiasData, kernelNum * sizeof(float), *biasData, kernelNum * sizeof(float))) {
       MS_LOG(ERROR) << "memset_s newBiasData failed";
       return RET_ERROR;
@@ -263,7 +263,7 @@ STATUS ConvBiasAddFusionPass::GenConvBiasTensor(std::shared_ptr<Path> convPath, 
 
     auto weightTensor = graph->allTensors.at(convWeightTensorIdxes[CONV_OP_FILTER_INDEX_IN_WEIGHT]).get();
     this->newBiasTensor = std::unique_ptr<TensorT>(new (std::nothrow) TensorT);
-    // TODO biasShape
+    // todo biasShape
     this->newBiasTensor->dims = {kernelNum};
     this->newBiasTensor->dataType = weightTensor->dataType;
     this->newBiasTensor->format = weightTensor->format;

@@ -35,3 +35,4 @@ int Crop::InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::T
   return RET_OK;
 }
 }  // namespace mindspore::lite
+

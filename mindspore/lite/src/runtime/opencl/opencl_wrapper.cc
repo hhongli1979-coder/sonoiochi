@@ -680,3 +680,4 @@ cl_int clSetKernelArgSVMPointer(cl_kernel kernel, cl_uint index, const void *hos
 #endif
 
 #endif  // USE_OPENCL_WRAPPER
+

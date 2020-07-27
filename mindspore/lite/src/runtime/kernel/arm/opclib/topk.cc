@@ -52,3 +52,4 @@ void Topk(float *input_data, float *output_data, float *output_index, TopkParame
     cur_output_index += k;
   }
 }
+

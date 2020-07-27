@@ -27,3 +27,4 @@ inline int offset(const int *shape, const int dim0, const int dim1, const int di
 
 inline int offset4d(const int *shape, const int *dims) { return offset(shape, dims[0], dims[1], dims[2], dims[3]); }
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_OFFSET_UTILS_H_
+

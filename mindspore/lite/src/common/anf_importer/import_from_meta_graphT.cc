@@ -116,3 +116,4 @@ void AnfImporterFromMetaGraphT::AddReturnCNode() {
 
 FuncGraphPtr AnfImporterFromMetaGraphT::GetResult() { return this->func_graph_; }
 }  // namespace mindspore::lite
+

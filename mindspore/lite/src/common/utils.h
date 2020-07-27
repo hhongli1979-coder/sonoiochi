@@ -190,3 +190,4 @@ inline Option<bool> GenericParseValue(const std::string &value) {
 }  // namespace mindspore
 
 #endif  // MINDSPORE_LITE_COMMON_UTILS_H_
+

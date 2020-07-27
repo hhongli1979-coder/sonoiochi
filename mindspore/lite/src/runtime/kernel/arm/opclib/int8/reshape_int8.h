@@ -22,3 +22,4 @@ void Reshape(int8_t *input_ptr, int8_t *output_ptr, size_t data_size, int input_
              QuantArg out_quant_arg);
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_INT8_RESHAHPE_INT8_H_
+

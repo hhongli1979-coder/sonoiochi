@@ -35,7 +35,7 @@
 
 #include "mindspore/lite/schema/inner/model_generated.h"
 
-using namespace tflite;
+// using namespace tflite;
 
 namespace mindspore {
 namespace lite {
@@ -50,8 +50,8 @@ class TfliteModelParser : public ModelParser {
  private:
   std::unique_ptr<tflite::ModelT> ReadTfliteModelFromFlat(const char *buf);
 
-  void SetInputTensor(const unique_ptr<tflite::ModelT> &tflite_model,
-                      const unique_ptr<tflite::SubGraphT> &tflite_subgraph, TensorCache *tensor_cache);
+  void SetInputTensor(const std::unique_ptr<tflite::ModelT> &tflite_model,
+                      const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph, TensorCache *tensor_cache);
 
   void SetGraphTensorIndex(const mindspore::lite::TensorCache &tensorCache,
                            schema::MetaGraphT *subGraphDef);
@@ -70,8 +70,8 @@ class TfliteModelParser : public ModelParser {
 
   STATUS SetOpOutputIdx(const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph,
                         const std::unique_ptr<tflite::OperatorT> &tflite_op,
-			schema::CNodeT *op,
-			TensorCache *tensorCache);
+                        schema::CNodeT *op,
+                        TensorCache *tensorCache);
 
   STATUS SetOpInputIdx(const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph,
                        const std::unique_ptr<tflite::OperatorT> &tflite_op, TensorCache *tensorCache);
@@ -83,3 +83,4 @@ class TfliteModelParser : public ModelParser {
 }  // namespace mindspore
 #endif  // PREDICT_CONV
 // ERTER_PARSER_TFLITE_MODEL_PARSER_H
+

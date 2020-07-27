@@ -59,3 +59,4 @@ int FullConnection::InferShape(std::vector<tensor::Tensor *> inputs_, std::vecto
   return RET_OK;
 }
 }  // namespace mindspore::lite
+

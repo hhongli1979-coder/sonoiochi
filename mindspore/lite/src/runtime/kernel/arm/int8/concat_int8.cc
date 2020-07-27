@@ -142,3 +142,4 @@ int ConcatInt8CPUKernel::Run() {
   return RET_OK;
 }
 }  // namespace mindspore::kernel
+

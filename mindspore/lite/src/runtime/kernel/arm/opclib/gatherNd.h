@@ -27,3 +27,4 @@ struct GatherNdParameter {
 int GatherNd(float *input, float *output, int *in_offset, int area, int count);
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_GATHERND_H_
+

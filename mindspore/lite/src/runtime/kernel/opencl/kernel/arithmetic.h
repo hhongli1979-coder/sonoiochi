@@ -42,3 +42,4 @@ class ArithmeticOpenCLKernel : public ArithmeticCPUKernel {
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_OPENCL_ARITHMETIC_H_
+

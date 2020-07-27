@@ -112,3 +112,4 @@ int ModelImpl::BuildOps() {
   }
 }
 }  // namespace mindspore::lite
+

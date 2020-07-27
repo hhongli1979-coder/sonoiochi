@@ -31,3 +31,4 @@ struct StrassenMatMulParameter {
 };
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_STRASSEN_MATMUL_H_
+

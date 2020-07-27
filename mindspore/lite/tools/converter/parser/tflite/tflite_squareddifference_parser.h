@@ -38,3 +38,4 @@ class TfliteSquaredDifferenceParser : public TfliteNodeParser {
 }  // namespace mindspore
 
 #endif  // PREDICT_TFLITE_SQUAREDDIFFERENCE_PARSER_H
+

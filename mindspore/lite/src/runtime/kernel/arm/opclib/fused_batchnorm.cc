@@ -31,3 +31,4 @@ void FusedBatchNorm(const float *input_ptr, const float *scale_ptr, const float 
     }
   }
 }
+

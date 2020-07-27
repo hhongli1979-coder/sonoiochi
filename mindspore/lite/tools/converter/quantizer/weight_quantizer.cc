@@ -33,7 +33,7 @@ WeightQuantizer::WeightQuantizer(FuncGraphPtr graph, const string &weightSize,
   auto quantSize = static_cast<size_t>(std::stoull(weightSize));
   this->bitNum = static_cast<size_t>(std::stoull(bitNum));
   auto convQuantWeightChannelThreshold = static_cast<size_t>(std::stoull(convWeightChannelThreshold));
-  // TODO update stractory
+  // TODO(...): update stractory
   mStrategy.reset(new QuantStrategy(quantSize, convQuantWeightChannelThreshold));
 }
 
@@ -64,7 +64,7 @@ WeightQuantizer::WeightQuantizer(FuncGraphPtr graph, const string &weightSize,
 //   return channel;
 // }
 
-STATUS WeightQuantizer::DoConvQuantize(std::list<CNodePtr> &nodes) {
+STATUS WeightQuantizer::DoConvQuantize(const std::list<CNodePtr> &nodes) {
     for (auto &cnode : nodes) {
         if (!mStrategy->CanConvOpQuantized(cnode)) {
             continue;
@@ -83,7 +83,7 @@ STATUS WeightQuantizer::DoConvQuantize(std::list<CNodePtr> &nodes) {
         ParamValueLitePtr paramValue = std::static_pointer_cast<ParamValueLite>(paramNode->default_param());
         auto status = QuantFilter(paramValue, QuantType_WeightQuant, bitNum);
         if (status != RET_OK) {
-            MS_LOG(ERROR) << "QuantFilter failed : "<<status;
+            MS_LOG(ERROR) << "QuantFilter failed : " << status;
             return status;
         }
     }
@@ -91,7 +91,7 @@ STATUS WeightQuantizer::DoConvQuantize(std::list<CNodePtr> &nodes) {
     return RET_OK;
 }
 
-STATUS WeightQuantizer::DoMulQuantize(std::list<CNodePtr> &nodes) {
+STATUS WeightQuantizer::DoMulQuantize(const std::list<CNodePtr> &nodes) {
     for (auto &node : nodes) {
         if (!mStrategy->CanMulOpQuantized(node)) {
             continue;
@@ -148,3 +148,4 @@ STATUS WeightQuantizer::DoQuantize(FuncGraphPtr funcGraph) {
 }  // namespace quant
 }  // namespace lite
 }  // namespace mindspore
+

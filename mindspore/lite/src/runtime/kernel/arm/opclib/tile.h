@@ -32,3 +32,4 @@ struct TileParameter {
 void Tile(float *input_data, float *output_data, TileParameter *parameter);
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_TILE_H_
+

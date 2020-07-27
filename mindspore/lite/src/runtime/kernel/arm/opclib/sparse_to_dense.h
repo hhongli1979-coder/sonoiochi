@@ -28,3 +28,4 @@ void SparseToDense(int *input, int *output_shape_, float *snum, float *dnum, int
                    SparseToDenseParameter *s2d_param_, int task_id);
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_SPARSETODENCE_H_
+

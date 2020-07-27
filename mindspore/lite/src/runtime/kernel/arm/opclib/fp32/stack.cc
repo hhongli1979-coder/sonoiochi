@@ -41,3 +41,4 @@ void DoStack(const float * const *inputs, size_t input_num, int *in_shape, size_
     in_offset += copy_num;
   }
 }
+

@@ -33,7 +33,7 @@ class Converter {
  public:
   Converter();
   virtual ~Converter();
-  virtual MetaGraphT *Convert(const lite::converter::Flags *flags);
+  virtual schema::MetaGraphT *Convert(const lite::converter::Flags *flags);
   void CreateQuantizer(FuncGraphPtr funcGraph, const converter::Flags *flags);
 
  protected:
@@ -41,7 +41,7 @@ class Converter {
   AnfImporter *modelImporter = nullptr;
   GraphDefTransform *transform = nullptr;
   std::unique_ptr<quant::Quantizer> mQuantizer = nullptr;
-  //AnfTransform *anfTransform;
+  // AnfTransform *anfTransform;
 };
 
 int RunConverter(int argc, const char **argv);
@@ -49,3 +49,4 @@ int RunConverter(int argc, const char **argv);
 }  // namespace mindspore
 
 #endif
+

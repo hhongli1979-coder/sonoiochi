@@ -139,3 +139,4 @@ int Primitive::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<ten
   return RET_OK;
 }
 }  // namespace mindspore::lite
+

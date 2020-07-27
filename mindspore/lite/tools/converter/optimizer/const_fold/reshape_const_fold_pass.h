@@ -17,8 +17,8 @@
 #ifndef MINDSPORE_PREDICT_RESHAPE_CONST_FOLD_PASS_H
 #define MINDSPORE_PREDICT_RESHAPE_CONST_FOLD_PASS_H
 
-#include "converter/optimizer/const_fold/const_fold_pass.h"
 #include <vector>
+#include "converter/optimizer/const_fold/const_fold_pass.h"
 
 namespace mindspore {
 namespace lite {

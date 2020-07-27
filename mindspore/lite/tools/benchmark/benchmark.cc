@@ -330,7 +330,6 @@ int Benchmark::MarkAccuracy() {
   }
 
   ReadCalibData();
-  status = CompareOutput();
   if (cleanData) {
     for (auto &msOutput : msOutputs) {
       for (auto &outputTensor : msOutput.second) {
@@ -424,8 +423,8 @@ int Benchmark::RunBenchmark(const std::string &deviceType) {
 }
 
 void BenchmarkFlags::InitInputDataList() {
-  char *input_list = new char[this->inDataPath.length()+1];
-  snprintf(input_list, this->inDataPath.length()+1, "%s",this->inDataPath.c_str());
+  char *input_list = new char[this->inDataPath.length() + 1];
+  snprintf(input_list, this->inDataPath.length() + 1, "%s", this->inDataPath.c_str());
   char *cur_input;
   const char *split_c = ",";
   cur_input = strtok(input_list, split_c);
@@ -433,7 +432,7 @@ void BenchmarkFlags::InitInputDataList() {
     input_data_list.emplace_back(cur_input);
     cur_input = strtok(nullptr, split_c);
   }
-  delete [] input_list;
+  delete[] input_list;
 }
 
 void BenchmarkFlags::InitResizeDimsList() {
@@ -529,3 +528,4 @@ int RunBenchmark(int argc, const char **argv) {
 }
 }  // namespace lite
 }  // namespace mindspore
+

@@ -72,3 +72,4 @@ class ConvolutionFP16CPUKernel : public ConvolutionBaseCPUKernel {
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP16_CONVOLUTION_FP16_H_
+

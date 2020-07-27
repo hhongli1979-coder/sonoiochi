@@ -38,8 +38,8 @@ void ArgMax(const float *input, const int *shape, int dims_number, int axis, boo
   GetCalcParameter(shape, dims_number, axis, &pre_axis_count, &axis_count, &after_axis_count);
 
   for (int i = 0; i < pre_axis_count; ++i) {
-    long output_offset = i * after_axis_count;
-    long input_offset = output_offset * axis_count;
+    int64_t output_offset = i * after_axis_count;
+    int64_t input_offset = output_offset * axis_count;
 
     for (int j = 0; j < after_axis_count; ++j) {
       float value = -FLT_MAX;
@@ -63,8 +63,8 @@ void ArgMin(const float *input, const int *shape, int dims_number, int axis, boo
   GetCalcParameter(shape, dims_number, axis, &pre_axis_count, &axis_count, &after_axis_count);
 
   for (int i = 0; i < pre_axis_count; ++i) {
-    long output_offset = i * after_axis_count;
-    long input_offset = output_offset * axis_count;
+    int64_t output_offset = i * after_axis_count;
+    int64_t input_offset = output_offset * axis_count;
     for (int j = 0; j < after_axis_count; ++j) {
       float value = FLT_MAX;
       float index = 0.0f;
@@ -79,3 +79,4 @@ void ArgMin(const float *input, const int *shape, int dims_number, int axis, boo
     }
   }
 }
+

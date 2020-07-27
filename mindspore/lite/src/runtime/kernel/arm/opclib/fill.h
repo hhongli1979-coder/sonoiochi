@@ -33,3 +33,4 @@ struct FillParameter {
 int Fill(float *output, int size, float data);
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FILL_H_
+

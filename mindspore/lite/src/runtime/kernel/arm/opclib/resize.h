@@ -29,8 +29,8 @@ using mindspore::schema::ResizeMethod;
 struct ResizeParameter {
   OpParameter op_parameter_;
   ResizeMethod method_;
-  long new_height_;
-  long new_width_;
+  int64_t new_height_;
+  int64_t new_width_;
   bool align_corners_;
   bool preserve_aspect_ratio_;
 };
@@ -42,3 +42,4 @@ int ResizeNearestNeighbor(const float *input_data, float *output_data, const int
                           int tid, int thread_num);
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_RESIZE_H_
+

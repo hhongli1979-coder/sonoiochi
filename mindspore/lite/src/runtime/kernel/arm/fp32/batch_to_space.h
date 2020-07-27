@@ -39,3 +39,4 @@ class BatchToSpaceCPUKernel : public LiteKernel {
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_BATCH_TO_SPACE_H_
+

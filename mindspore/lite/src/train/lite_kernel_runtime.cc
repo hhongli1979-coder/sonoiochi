@@ -80,3 +80,4 @@ bool LiteInferKernelRuntime::Run(session::KernelGraph *graph) {
   return 0 == ret;
 }
 }  // namespace mindspore::lite
+

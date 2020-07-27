@@ -18,6 +18,8 @@
 #define MINDSPORE_LITE_SRC_MODEL_IMPL_H_
 
 #include <map>
+#include <memory>
+#include <string>
 #include "schema/model_generated.h"
 #include "src/ops/ops.h"
 
@@ -45,3 +47,4 @@ class ModelImpl {
 }  // namespace mindspore
 
 #endif  // MINDSPORE_LITE_INCLUDE_MODEL_H_
+

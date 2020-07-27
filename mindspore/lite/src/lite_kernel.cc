@@ -15,6 +15,7 @@
  */
 
 #include "src/lite_kernel.h"
+#include <algorithm>
 #include "src/common/utils.h"
 
 namespace mindspore::kernel {
@@ -143,3 +144,4 @@ void LiteKernelUtil::InitTensorRefCount(std::vector<kernel::LiteKernel *> &kerne
 
 int LiteKernelUtil::SetInput(LiteKernel &kernelMod, std::vector<lite::tensor::Tensor *> inputs) { return -1; }
 }  // namespace mindspore::kernel
+

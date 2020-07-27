@@ -39,3 +39,4 @@ class TfliteTanhParser : public TfliteNodeParser {
 }  // namespace mindspore
 
 #endif  // PREDICT_TFLITE_TANH_PARSER_H
+

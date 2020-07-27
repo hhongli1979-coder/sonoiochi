@@ -38,3 +38,4 @@ class RangeConstFoldPass : public ConstFoldPass {
 }  // namespace mindspore
 
 #endif  // MINDSPORE_PREDICT_RANGE_CONST_FOLD_PASS_H
+

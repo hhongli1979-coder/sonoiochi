@@ -51,3 +51,4 @@ void ProcessFilterUint8(uint8_t *origin_weight, int16_t *dst_weight, ConvParamet
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_INT8_CONVOLUTION_3X3_INT8_H_
+

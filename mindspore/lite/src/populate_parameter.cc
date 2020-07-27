@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include "src/populate_parameter.h"
 #include <float.h>
 #include "src/ops/ops.h"
 #include "utils/log_adapter.h"
@@ -955,3 +956,4 @@ OpParameter *PopulateParameter(const lite::Primitive *primitive) {
   return nullptr;
 }
 }  // namespace mindspore::kernel
+

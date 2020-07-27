@@ -77,3 +77,4 @@ class ConvolutionInt8CPUKernel : public ConvolutionBaseCPUKernel {
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_INT8_CONVOLUTION_INT8_H_
+

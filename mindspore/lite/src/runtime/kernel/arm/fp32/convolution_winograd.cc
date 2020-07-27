@@ -335,3 +335,4 @@ int ConvolutionWinogradCPUKernel::Run() {
   return RET_OK;
 }
 }  // namespace mindspore::kernel
+

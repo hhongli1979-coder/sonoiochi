@@ -33,7 +33,7 @@ STATUS UnusedNodeRemovePass::Run(schema::MetaGraphT *graph) {
   bool ifChanged = false;
   for (size_t i = 0; i < graph->nodes.size(); i++) {
     auto &node = graph->nodes.at(i);
-    if (node->primitive->value.type == PrimitiveType_TupleGetItem) {
+    if (node->primitive->value.type == schema::PrimitiveType_TupleGetItem) {
       ifChanged = true;
       auto status = IsolateOneWayNode(graph, i);
       if (status != RET_OK) {
@@ -47,3 +47,4 @@ STATUS UnusedNodeRemovePass::Run(schema::MetaGraphT *graph) {
 }
 }  // namespace lite
 }  // namespace mindspore
+

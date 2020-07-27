@@ -684,3 +684,4 @@ inline int32x4_t RoundingDivideByPOTInt32x4(int32x4_t x, int exponent) {
 #endif
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_QUANTIZATION_FIXED_POINT_H_
+

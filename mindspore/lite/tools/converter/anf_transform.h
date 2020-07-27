@@ -40,3 +40,4 @@ class AnfTransform {
 }  // namespace mindspore
 
 #endif
+

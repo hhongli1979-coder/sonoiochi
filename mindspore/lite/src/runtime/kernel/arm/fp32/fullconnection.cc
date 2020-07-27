@@ -63,3 +63,4 @@ int FullconnectionCPUKernel::Init() {
   return RET_OK;
 }
 }  // namespace mindspore::kernel
+

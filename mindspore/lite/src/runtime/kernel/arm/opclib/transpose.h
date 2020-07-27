@@ -36,3 +36,4 @@ void TransposeDim3(float *in_data, float *out_data, int *strides, int *out_strid
 void TransposeDim4(float *in_data, float *out_data, int *strides, int *out_strides, int *perm, int *output_shape);
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_TRANSPOSE_H_
+

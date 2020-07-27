@@ -493,3 +493,4 @@ REG_KERNEL(kCPU, PrimitiveType_DeConv2D, CpuDeConvKernelCreator)
 REG_KERNEL(kCPU, PrimitiveType_DepthwiseConv2D, CpuConvDwKernelCreator)
 REG_KERNEL(kCPU, PrimitiveType_DeDepthwiseConv2D, CpuDeconvDwKernelCreator)
 }  // namespace mindspore::kernel
+

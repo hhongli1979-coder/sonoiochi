@@ -21,7 +21,6 @@
 #include "src/lite_kernel.h"
 
 #include "src/runtime/kernel/arm/opclib/local_response_norm.h"
-#include <vector>
 
 using mindspore::lite::Context;
 
@@ -48,3 +47,4 @@ class LocalResponseNormCPUKernel : public LiteKernel {
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_LOCAL_RESPONSE_NORM_H_
+

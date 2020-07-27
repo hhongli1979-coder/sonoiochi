@@ -53,7 +53,7 @@ void WinogradInputTransform(const float *input_data, float *trans_input, float *
         for (int j = 0; j < (interval_x_e - interval_x_s); j++) {
           int src_x_offset = src_y_offset + j * ic4 * C4NUM;
           int dst_x_offset = dst_y_offset + j * C4NUM;
-          float *src_addr = (float *)input_data + src_x_offset;
+          float *src_addr = (float *)(input_data) + src_x_offset;
           float *dst_addr = tmp_data + dst_x_offset;
 #ifdef ENABLE_NEON
           vst1q_f32(dst_addr, vld1q_f32(src_addr));
@@ -305,7 +305,7 @@ void Conv3x3Fp32InputTransform(const float *input_data, float *trans_input, floa
         for (int j = 0; j < (real_x_end - real_x_start); j++) {
           int src_x_offset = src_y_offset + j * ic4 * C4NUM;
           int dst_x_offset = dst_y_offset + j * C4NUM;
-          float *src_addr = (float *)input_data + src_x_offset;
+          float *src_addr = (float *)(input_data) + src_x_offset;
           float *dst_addr = tmp_data + dst_x_offset;
 #ifdef ENABLE_NEON
           vst1q_f32(dst_addr, vld1q_f32(src_addr));
@@ -881,7 +881,7 @@ void Conv3x3Fp16InputTransform(const float16_t *input_data, float16_t *trans_inp
         for (int j = 0; j < (real_x_end - real_x_start); j++) {
           int src_x_offset = src_y_offset + j * input_channel;
           int dst_x_offset = dst_y_offset + j * C4NUM;
-          float16_t *src_addr = (float16_t *)input_data + src_x_offset;
+          float16_t *src_addr = (float16_t *)(input_data) + src_x_offset;
           float16_t *dst_addr = tmp_data + dst_x_offset;
           dst_addr[0] = src_addr[0];
           dst_addr[1] = src_addr[1];
@@ -1880,3 +1880,4 @@ void Conv3x3Uint8OutputTransform(const int32_t *gemm_out, uint8_t *out_data, con
     }
   }
 }
+

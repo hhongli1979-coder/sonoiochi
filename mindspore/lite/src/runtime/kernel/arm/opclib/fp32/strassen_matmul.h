@@ -37,3 +37,4 @@ int StrassenMatmul(const float *a_ptr, const float *b_ptr, float *c_ptr, Strasse
                    int max_recursion, int cur_recursion, float *tmp_a_ptr);
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_STRASSEN_MATMUL_H_
+

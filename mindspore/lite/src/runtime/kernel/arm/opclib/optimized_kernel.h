@@ -61,3 +61,4 @@ class OptimizeModule {
 };
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_OPTIMIZED_KERNEL_H_
+

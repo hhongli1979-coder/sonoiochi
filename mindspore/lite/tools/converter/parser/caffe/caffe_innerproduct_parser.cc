@@ -72,3 +72,4 @@ STATUS CaffeInnerProductParser::Parse(const caffe::LayerParameter &proto, const 
 CaffeNodeRegistrar g_caffeInnerProductParser("InnerProduct", new CaffeInnerProductParser());
 }  // namespace lite
 }  // namespace mindspore
+

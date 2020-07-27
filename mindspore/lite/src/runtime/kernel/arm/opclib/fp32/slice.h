@@ -31,3 +31,4 @@ struct SliceParameter {
 int DoSlice(const float *input, SliceParameter *param, float *output);
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_SLICE_H_
+

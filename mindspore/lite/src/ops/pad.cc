@@ -60,3 +60,4 @@ int Pad::InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Te
   return RET_OK;
 }
 }  // namespace mindspore::lite
+

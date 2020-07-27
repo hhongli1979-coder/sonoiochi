@@ -21,8 +21,8 @@
 #include <string>
 #include <memory>
 
-#include "pass.h"
-#include "node_pass.h"
+#include "src/gllo/common/pass.h"
+#include "src/gllo/common/node_pass.h"
 
 namespace mindspore {
 namespace opt {

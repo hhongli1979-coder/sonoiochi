@@ -30,7 +30,7 @@ int DoSplit(float *in_data, float **out_data, const int *input_shape, int offset
   int in_stride = strides[split_dim];
 
   float *src;
-  int size_float = (int)sizeof(float);
+  int size_float = static_cast<int>(sizeof(float));
   int in_stride_bytes = in_stride * size_float;
 
   int split_which;
@@ -56,3 +56,4 @@ int DoSplit(float *in_data, float **out_data, const int *input_shape, int offset
 
   return OPCLIB_OK;
 }
+

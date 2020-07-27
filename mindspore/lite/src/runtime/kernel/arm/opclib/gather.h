@@ -29,3 +29,4 @@ int Gather(float *input, int outer_size, int inner_size, int limit, int *indices
            float *output);
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_GATHER_H_
+

@@ -28,3 +28,4 @@ struct PReluParameter {
 void PRelu(float *input, float *output, PReluParameter *prelu_param_, int task_id);
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_PRELU_H_
+

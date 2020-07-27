@@ -133,3 +133,4 @@ int OpenCLExecutor::TransformTensorLayoutUint8(tensor::Tensor *tensor, schema::F
   return RET_ERROR;
 }
 }  // namespace mindspore::lite::opencl
+

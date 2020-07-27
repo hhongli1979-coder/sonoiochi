@@ -99,3 +99,4 @@ float ReduceMeanAll(const float *src, int size) {
   }
   return sum / size;
 }
+

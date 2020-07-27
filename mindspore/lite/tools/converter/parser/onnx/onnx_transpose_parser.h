@@ -30,3 +30,4 @@ class OnnxTransposeParser : public OnnxNodeParser {
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MS_ONNX_TRANSPOSE_PARSER_H
+

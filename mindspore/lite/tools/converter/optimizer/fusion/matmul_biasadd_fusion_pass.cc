@@ -14,6 +14,11 @@
  * limitations under the License.
  */
 
+#include <string>
+#include <unordered_map>
+#include <vector>
+#include <utility>
+#include <memory>
 #include "tools/converter/optimizer/fusion/matmul_biasadd_fusion_pass.h"
 #include "utils/log_adapter.h"
 #include "securec/include/securec.h"
@@ -22,11 +27,6 @@
 #include "include/errorcode.h"
 #include "schema/inner/model_generated.h"
 #include "src/common/op_utils.h"
-#include <string>
-#include <unordered_map>
-#include <vector>
-#include <utility>
-#include <memory>
 
 namespace mindspore {
 namespace lite {
@@ -59,7 +59,7 @@ STATUS MatMulBiasAddFusionPass::DefinePattern() {
   return RET_OK;
 }
 
-STATUS MatMulBiasAddFusionPass::DoFusion(MetaGraphT *graph,const std::string &patternName,
+STATUS MatMulBiasAddFusionPass::DoFusion(MetaGraphT *graph, const std::string &patternName,
                                          std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) {
   MS_ASSERT(graph != nullptr);
   if (matchedPath.size() != MATMUL_BIASADD_MATCH_PATH_LEN) {
@@ -116,23 +116,23 @@ STATUS MatMulBiasAddFusionPass::DoFusion(MetaGraphT *graph,const std::string &pa
   MergeNodeAttrFromPost(matMulNode, baNode);
   status = IsolateOneWayNode(graph, baPath->nodeIdx);
   if (status != RET_OK) {
-    MS_LOG(ERROR) << "IsolateOneWayNode failed, subGraph: %zu, node: %zu, error: %d";  // baPath->subGraphIdx, baPath->nodeIdx,
-           // status);
+    MS_LOG(ERROR) << "IsolateOneWayNode failed, subGraph: %zu, node: %zu, error: %d";
+    // baPath->subGraphIdx, baPath->nodeIdx, status);
     return status;
   }
 
   // 4. addTranspose node
   status = InsertTransposeNode(graph, matMulPath);
   if (status != RET_OK) {
-    MS_LOG(ERROR) << "InsertTransposeNode failed, subGraph: %zu, node: %zu, error: %d";  // matMulPath->subGraphIdx,
-            // matMulPath->nodeIdx, status);
+    MS_LOG(ERROR)
+      << "InsertTransposeNode failed, subGraph: %zu, node: %zu, error: %d";  // matMulPath->subGraphIdx,
+                                                                             // matMulPath->nodeIdx, status);
     return status;
   }
   return RET_OK;
 }
 
-STATUS MatMulBiasAddFusionPass::InsertTransposeNode(MetaGraphT *graph,
-                                                    const std::shared_ptr<Path>& matMulPath) {
+STATUS MatMulBiasAddFusionPass::InsertTransposeNode(MetaGraphT *graph, const std::shared_ptr<Path> &matMulPath) {
   MS_ASSERT(graph != nullptr);
   MS_ASSERT(matMulPath != nullptr);
   auto &matMulNode = graph->nodes.at(matMulPath->nodeIdx);
@@ -180,8 +180,8 @@ STATUS MatMulBiasAddFusionPass::InsertTransposeNode(MetaGraphT *graph,
 #define BIASADD_WEIGHT_SHAPE_SIZE 1
 #define BIASADD_BIAS_DIM_INDEX 0
 
-STATUS MatMulBiasAddFusionPass::AddFullConnectionBiasTensor(const std::shared_ptr<Path>& matMulPath,
-                                                            const std::shared_ptr<Path>& baPath, MetaGraphT *graph) {
+STATUS MatMulBiasAddFusionPass::AddFullConnectionBiasTensor(const std::shared_ptr<Path> &matMulPath,
+                                                            const std::shared_ptr<Path> &baPath, MetaGraphT *graph) {
   MS_ASSERT(matMulPath != nullptr);
   MS_ASSERT(baPath != nullptr);
   MS_ASSERT(graph != nullptr);
@@ -208,8 +208,9 @@ STATUS MatMulBiasAddFusionPass::AddFullConnectionBiasTensor(const std::shared_pt
     return RET_ERROR;
   }
   if (!biasDims.empty() && biasDims.size() != BIASADD_WEIGHT_SHAPE_SIZE) {
-    MS_LOG(ERROR) << "BiasAdd bias tensor should has one dimension, current number of dimension %zu. or bias tensor is a scaler";
-         //   biasDims.size());
+    MS_LOG(ERROR)
+      << "BiasAdd bias tensor should has one dimension, current number of dimension %zu. or bias tensor is a scaler";
+    //   biasDims.size());
     return RET_ERROR;
   }
   // add biasTensor to matmul

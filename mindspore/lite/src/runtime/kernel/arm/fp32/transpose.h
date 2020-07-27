@@ -24,10 +24,6 @@
 #include "backend/session/anf_runtime_algorithm.h"
 
 namespace mindspore::kernel {
-namespace {
-constexpr int kTransposeInputNum = 1;
-constexpr int kTransposeOutputNum = 1;
-}  // namespace
 
 class TransposeCPUKernel : public LiteKernel {
  public:
@@ -45,3 +41,4 @@ class TransposeCPUKernel : public LiteKernel {
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_TRANSPOSE_H_
+

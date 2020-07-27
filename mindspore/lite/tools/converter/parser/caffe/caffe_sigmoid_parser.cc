@@ -21,7 +21,7 @@ namespace mindspore {
 namespace lite {
 STATUS CaffeSigmoidParser::Parse(const caffe::LayerParameter &proto,
                                  const caffe::LayerParameter &weight,
-				 schema::CNodeT *op,
+                                 schema::CNodeT *op,
                                  std::vector<schema::TensorT *> *weightVec) {
   std::unique_ptr<schema::ActivationT> attr(new schema::ActivationT());
   attr->type = schema::ActivationType_SIGMOID;
@@ -34,3 +34,4 @@ STATUS CaffeSigmoidParser::Parse(const caffe::LayerParameter &proto,
 CaffeNodeRegistrar g_caffeSigmoidParser("Sigmoid", new CaffeSigmoidParser());
 }  // namespace lite
 }  // namespace mindspore
+

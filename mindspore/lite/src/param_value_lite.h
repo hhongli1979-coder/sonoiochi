@@ -18,13 +18,15 @@
 #define MINDSPORE_LITE_SRC_PARAM_VALUE_LITE_H_
 
 #include <memory>
+#include <algorithm>
+#include <vector>
 #include <utility>
 
 #include "ir/param_value.h"
 #include "ir/dtype/type_id.h"
 
 namespace mindspore {
-struct AnfQuantParam{
+struct AnfQuantParam {
   double scale;
   int32_t zeroPoint;
   double min;
@@ -32,16 +34,8 @@ struct AnfQuantParam{
   bool narrowRange;
   bool inited;
   int32_t numBits;
-  AnfQuantParam()
-      : scale(1.0),
-        zeroPoint(0),
-        min(0.0),
-        max(0.0),
-        narrowRange(false),
-        numBits(8),
-        inited(false) {
-  }
-};   
+  AnfQuantParam() : scale(1.0), zeroPoint(0), min(0.0), max(0.0), narrowRange(false), numBits(8), inited(false) {}
+};
 class ParamValueLite : public ParamValue {
  public:
   ParamValueLite() : tensor_addr_(nullptr), tensor_size_(0) {}
@@ -49,7 +43,7 @@ class ParamValueLite : public ParamValue {
 
   size_t tensor_size() const { return tensor_size_; }
   void set_tensor_size(size_t size) { tensor_size_ = size; }
-// todo
+  // todo
   void *tensor_addr() const { return tensor_addr_; }
   void set_tensor_addr(void *addr) { tensor_addr_ = addr; }
 
@@ -66,8 +60,10 @@ class ParamValueLite : public ParamValue {
     }
     return size;
   }
-  std::vector<std::unique_ptr<AnfQuantParam>>& quant_param() {return quant_params_;}
-  void set_quant_param(std::unique_ptr<AnfQuantParam> &quant_param) {quant_params_.emplace_back(std::move(quant_param));}
+  std::vector<std::unique_ptr<AnfQuantParam>> &quant_param() { return quant_params_; }
+  void set_quant_param(std::unique_ptr<AnfQuantParam> &quant_param) {
+    quant_params_.emplace_back(std::move(quant_param));
+  }
 
  private:
   void *tensor_addr_;
@@ -80,3 +76,4 @@ class ParamValueLite : public ParamValue {
 using ParamValueLitePtr = std::shared_ptr<ParamValueLite>;
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_PARAM_VALUE_LITE_H_
+

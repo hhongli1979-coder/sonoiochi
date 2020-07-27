@@ -32,15 +32,16 @@ class TfliteDepthwiseConv2DParser : public TfliteNodeParser {
                const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,
                const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
                const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet,
-	       schema::CNodeT *op, TensorCache *tensor_cache, bool quantizedModel) override;
+               schema::CNodeT *op, TensorCache *tensor_cache, bool quantizedModel) override;
 
  private:
   STATUS ParseGroupDepthwiseConv(schema::CNodeT *op,
                                  const std::unique_ptr<schema::DepthwiseConv2DT> &attr,
                                  const std::unique_ptr<tflite::TensorT> &weightTensor,
-				 TensorCache *tensor_cache);
+                                 TensorCache *tensor_cache);
 };
 }  // namespace lite
 }  // namespace mindspore
 
 #endif  // PREDICT_TFLITE_CONV_PARSER_H
+

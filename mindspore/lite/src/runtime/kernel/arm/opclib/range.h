@@ -30,3 +30,4 @@ struct RangeParameter {
 void Range(float *output_ptr, int start, int limit, int delta);
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_RANGE_H_
+

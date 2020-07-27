@@ -38,3 +38,4 @@ class StridedSliceConstFoldPass : public ConstFoldPass {
 }  // namespace mindspore
 
 #endif  // MINDSPORE_PREDICT_STRIDED_SLICE_CONST_FOLD_PASS_H
+

@@ -39,7 +39,7 @@ constexpr const float EPS = 1e-8;
 constexpr const float EPS_DEFAULT_FLOAT = 1e-5;
 constexpr const float POW_NUM = 0.5;
 
-STATUS ConvBNFusionPass::DoFusion(MetaGraphT *graph,const std::string &patternName,
+STATUS ConvBNFusionPass::DoFusion(schema::MetaGraphT *graph, const std::string &patternName,
                                   std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) {
   return ConvScaleBiasFusionPass::DoFusion(graph, patternName, matchedPath);
 }
@@ -67,9 +67,9 @@ STATUS ConvBNFusionPass::DefinePattern() {
   return RET_OK;
 }
 
-STATUS ConvBNFusionPass::Run(MetaGraphT *graph) { return ConvScaleBiasFusionPass::Run(graph); }
+STATUS ConvBNFusionPass::Run(schema::MetaGraphT *graph) { return ConvScaleBiasFusionPass::Run(graph); }
 
-STATUS ConvBNFusionPass::GetTransParam(MetaGraphT *graph, std::shared_ptr<Path> bnPath, int32_t kernelNum) {
+STATUS ConvBNFusionPass::GetTransParam(schema::MetaGraphT *graph, std::shared_ptr<Path> bnPath, int32_t kernelNum) {
   MS_ASSERT(graph != nullptr);
   MS_ASSERT(bnPath != nullptr);
 
@@ -80,10 +80,10 @@ STATUS ConvBNFusionPass::GetTransParam(MetaGraphT *graph, std::shared_ptr<Path> 
     MS_LOG(ERROR) << "GetBnWeightTensors error " << status;
     return status;
   }
-  TensorT *meanTensor = bnWeightTensors.meanTensor;
-  TensorT *varianceTensor = bnWeightTensors.varianceTensor;
-  TensorT *scaleTensor = bnWeightTensors.scaleTensor;
-  TensorT *biasTensor = bnWeightTensors.biasTensor;
+  schema::TensorT *meanTensor = bnWeightTensors.meanTensor;
+  schema::TensorT *varianceTensor = bnWeightTensors.varianceTensor;
+  schema::TensorT *scaleTensor = bnWeightTensors.scaleTensor;
+  schema::TensorT *biasTensor = bnWeightTensors.biasTensor;
 
   auto *meanData = reinterpret_cast<float *>(meanTensor->data.data());
   auto *varianceData = reinterpret_cast<float *>(varianceTensor->data.data());
@@ -141,7 +141,7 @@ STATUS ConvBNFusionPass::GetTransParam(MetaGraphT *graph, std::shared_ptr<Path> 
 //   bias        --1
 //   estimated_mean  --2
 //   estimated_variance  --3
-STATUS ConvBNFusionPass::GetBnWeightTensors(MetaGraphT *graph, std::shared_ptr<Path> bnPath, int32_t kernelNum,
+STATUS ConvBNFusionPass::GetBnWeightTensors(schema::MetaGraphT *graph, std::shared_ptr<Path> bnPath, int32_t kernelNum,
                                             BNWeightTensors &bnWeightTensors) {
   MS_ASSERT(graph != nullptr);
   MS_ASSERT(bnPath != nullptr);
@@ -157,8 +157,8 @@ STATUS ConvBNFusionPass::GetBnWeightTensors(MetaGraphT *graph, std::shared_ptr<P
     bnWeightTensors.meanTensor = graph->allTensors.at(bnWeightTensorIdxes[TF_BATCHNORM_MEAN_INDEX]).get();
     bnWeightTensors.varianceTensor = graph->allTensors.at(bnWeightTensorIdxes[TF_BATCHNORM_VARIANCE_INDEX]).get();
   } else {
-    MS_LOG(ERROR) << "BatchNorm should has " << CAFFE_BATCHNORM_OP_WEIGHT_NUM << " or " << TF_BATCHNORM_OP_WEIGHT_NUM <<
-       " weight tensors, current number of weight tensors " << bnWeightTensorIdxes.size();
+    MS_LOG(ERROR) << "BatchNorm should has " << CAFFE_BATCHNORM_OP_WEIGHT_NUM << " or " << TF_BATCHNORM_OP_WEIGHT_NUM
+                  << " weight tensors, current number of weight tensors " << bnWeightTensorIdxes.size();
     return RET_ERROR;
   }
 
@@ -202,7 +202,7 @@ STATUS ConvBNFusionPass::GetBnWeightTensors(MetaGraphT *graph, std::shared_ptr<P
   return RET_OK;
 }
 
-STATUS ConvBNFusionPass::GetBnEpsilon(MetaGraphT *graph, std::shared_ptr<Path> bnPath, float &eps) {
+STATUS ConvBNFusionPass::GetBnEpsilon(schema::MetaGraphT *graph, std::shared_ptr<Path> bnPath, float &eps) {
   MS_ASSERT(graph != nullptr);
   auto bnNode = graph->nodes.at(bnPath->nodeIdx).get();
   MS_ASSERT(bnNode != nullptr);
@@ -222,4 +222,3 @@ STATUS ConvBNFusionPass::GetBnEpsilon(MetaGraphT *graph, std::shared_ptr<Path> b
 }
 }  // namespace lite
 }  // namespace mindspore
-

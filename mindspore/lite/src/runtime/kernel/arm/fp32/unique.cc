@@ -42,8 +42,9 @@ int UniqueCPUKernel::Run() {
 }
 
 kernel::LiteKernel *CpuUniqueFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                               const std::vector<lite::tensor::Tensor *> &outputs, OpParameter *parameter,
-                                               const lite::Context *ctx, const KernelKey &desc) {
+                                               const std::vector<lite::tensor::Tensor *> &outputs,
+                                               OpParameter *parameter, const lite::Context *ctx,
+                                               const KernelKey &desc) {
   MS_ASSERT(parameter);
   MS_ASSERT(desc.type == PrimitiveType_Unique);
   auto *kernel = new (std::nothrow) UniqueCPUKernel(parameter, inputs, outputs);
@@ -63,3 +64,4 @@ kernel::LiteKernel *CpuUniqueFp32KernelCreator(const std::vector<lite::tensor::T
 
 REG_KERNEL(kCPU, PrimitiveType_Unique, CpuUniqueFp32KernelCreator)
 }  // namespace mindspore::kernel
+

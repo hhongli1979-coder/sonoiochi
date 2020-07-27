@@ -15,11 +15,12 @@
  */
 
 #include "src/runtime/kernel/arm/fp32/scatter_nd.h"
+#include <string.h>
+#include <vector>
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
 #include "src/runtime/runtime_api.h"
-#include <string.h>
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -28,7 +29,13 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_ScatterND;
 
 namespace mindspore::kernel {
-
+namespace {
+    constexpr int kScatterNDInputNum = 3;
+    constexpr int kScatterNDOutputNum = 1;
+    constexpr int kScatterShapeIndex = 0;
+    constexpr int kScatterIndicesIndex = 1;
+    constexpr int kScatterUpdateIndex = 2;
+}  // namespace
 int ScatterNDCPUKernel::Init() {
   auto shape = inputs_.at(kScatterShapeIndex);
   auto indices = inputs_.at(kScatterIndicesIndex);
@@ -129,7 +136,7 @@ int ScatterNDCPUKernel::ScatterND(int task_id) {
 }
 
 int ScatterNDRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
-  auto g_kernel = (ScatterNDCPUKernel *)cdata;
+  auto g_kernel = reinterpret_cast<ScatterNDCPUKernel *>(cdata);
   auto ret = g_kernel->ScatterND(task_id);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ScatterNDRun error task_id[" << task_id << "] error_code[" << ret << "]";
@@ -176,3 +183,4 @@ kernel::LiteKernel *CpuScatterNDFp32KernelCreator(const std::vector<lite::tensor
 
 REG_KERNEL(kCPU, PrimitiveType_ScatterND, CpuScatterNDFp32KernelCreator)
 }  // namespace mindspore::kernel
+

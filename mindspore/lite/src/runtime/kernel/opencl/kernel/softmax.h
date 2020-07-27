@@ -48,3 +48,4 @@ class SoftmaxOpenCLKernel : public LiteKernel {
 }  // namespace mindspore
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_OPENCL_SOFTMAX_H_
+

@@ -453,3 +453,4 @@ ThreadPool::~ThreadPool() {
 }
 }  // namespace predict
 }  // namespace mindspore
+

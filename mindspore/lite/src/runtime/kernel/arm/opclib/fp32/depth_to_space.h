@@ -26,3 +26,4 @@ void DepthToSpaceForNHWC(const float *input, float *output, int *in_shape, int *
             int block_size);
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_DEPTH_TO_SPACE_H_
 
+

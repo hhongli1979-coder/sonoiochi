@@ -39,3 +39,4 @@ class TfliteLogisticParser : public TfliteNodeParser {
 }  // namespace mindspore
 
 #endif  // PREDICT_TFLITE_CONCAT_PARSER_H
+

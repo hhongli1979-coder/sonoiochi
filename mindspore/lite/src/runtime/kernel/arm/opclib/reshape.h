@@ -21,3 +21,4 @@
 void Reshape(float *input_ptr, float *output_ptr, size_t data_size);
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_RESHAHPE_H_
+

@@ -188,3 +188,4 @@ size_t GetShapeSize(const std::vector<int32_t> &shape) {
 }
 }  // namespace lite
 }  // namespace mindspore
+

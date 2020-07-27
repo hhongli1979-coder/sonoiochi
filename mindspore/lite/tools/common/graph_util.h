@@ -104,3 +104,4 @@ class OpGraphT : public OpGraph<OpNode> {
 }  // namespace mindspore
 
 #endif  // MINDSPORE_PREDICT_GRAPH_UTIL_H
+

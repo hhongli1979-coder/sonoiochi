@@ -34,3 +34,4 @@ void Col8x8Major2RowMajor(float *src_ptr, float *dst_ptr, int row, int col);
 #endif
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_MATMUL_H_
+

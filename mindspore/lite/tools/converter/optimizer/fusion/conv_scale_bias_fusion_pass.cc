@@ -6,6 +6,11 @@
  */
 
 #include <cfloat>
+#include <string>
+#include <unordered_map>
+#include <utility>
+#include <vector>
+#include <memory>
 #include "tools/converter/optimizer/fusion/conv_scale_bias_fusion_pass.h"
 #include "securec/include/securec.h"
 #include "utils/log_adapter.h"
@@ -14,22 +19,16 @@
 #include "src/common/op_utils.h"
 #include "tools/common/graph_util.h"
 #include "tools/common/tensor_util.h"
-#include <string>
-#include <unordered_map>
-#include <utility>
-#include <vector>
-#include <memory>
 
 namespace mindspore {
 namespace lite {
-using namespace std;
 
 #define CONV_SCALE_BIAS_MATCH_PATH_LEN 2
 
 // 1. generate biasTensor according to BN weightTensor
 // 2. change attr of conv
 // 3. delete BN node
-STATUS ConvScaleBiasFusionPass::DoFusion(MetaGraphT *graph, const std::string &patternName,
+STATUS ConvScaleBiasFusionPass::DoFusion(schema::MetaGraphT *graph, const std::string &patternName,
                                          std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) {
   MS_ASSERT(graph != nullptr);
   if (matchedPath.size() != CONV_SCALE_BIAS_MATCH_PATH_LEN) {
@@ -90,8 +89,8 @@ STATUS ConvScaleBiasFusionPass::DoFusion(MetaGraphT *graph, const std::string &p
                     << convNode->inputIndex.at(CONV_OP_FILTER_INDEX_IN_INPUT) << ", error: " << status;
       return status;
     }
-    if (convNode->name == "Conv_461") {
-    }
+    // if (convNode->name == "Conv_461") {
+    // }
     // add bias quantParam
     // todo use tensor quant param
     //        if (convNode->quantParam.size() == convNode->inputIndex.size() + convNode->outputIndex.size() - 1) {
@@ -120,9 +119,9 @@ STATUS ConvScaleBiasFusionPass::DoFusion(MetaGraphT *graph, const std::string &p
   }
 
   // 2. change attr of conv
-  if (convNode->primitive->value.type == PrimitiveType_Conv2D) {
+  if (convNode->primitive->value.type == schema::PrimitiveType_Conv2D) {
     convNode->primitive->value.AsConv2D()->hasBias = true;
-  } else if (convNode->primitive->value.type == PrimitiveType_DepthwiseConv2D) {
+  } else if (convNode->primitive->value.type == schema::PrimitiveType_DepthwiseConv2D) {
     convNode->primitive->value.AsDepthwiseConv2D()->hasBias = true;
   } else {
     MS_LOG(ERROR) << "Unsupported opType, " << convNode->primitive->value.type;
@@ -140,7 +139,7 @@ STATUS ConvScaleBiasFusionPass::DoFusion(MetaGraphT *graph, const std::string &p
   return RET_OK;
 }
 
-STATUS ConvScaleBiasFusionPass::GenConvWeightTensors(MetaGraphT *graph, const std::shared_ptr<Path> &convPath,
+STATUS ConvScaleBiasFusionPass::GenConvWeightTensors(schema::MetaGraphT *graph, const std::shared_ptr<Path> &convPath,
                                                      std::shared_ptr<Path> dstPath) {
   MS_ASSERT(graph != nullptr);
   MS_ASSERT(convPath != nullptr);
@@ -149,9 +148,9 @@ STATUS ConvScaleBiasFusionPass::GenConvWeightTensors(MetaGraphT *graph, const st
   auto &convNode = graph->nodes.at(convPath->nodeIdx);
   MS_ASSERT(convNode != nullptr);
   int32_t kernelNum = -1;
-  if (convNode->primitive->value.type == PrimitiveType_Conv2D) {
+  if (convNode->primitive->value.type == schema::PrimitiveType_Conv2D) {
     kernelNum = convNode->primitive->value.AsConv2D()->channelOut;
-  } else if (convNode->primitive->value.type == PrimitiveType_DepthwiseConv2D) {
+  } else if (convNode->primitive->value.type == schema::PrimitiveType_DepthwiseConv2D) {
     kernelNum = convNode->primitive->value.AsDepthwiseConv2D()->channelMultiplier *
                 convNode->primitive->value.AsDepthwiseConv2D()->channelIn;
   } else {
@@ -279,7 +278,7 @@ STATUS ConvScaleBiasFusionPass::CalNewBiasTensor(TensorT *oldWeightTensor, Tenso
     MS_LOG(ERROR) << "new newBiasTensor failed";
     return RET_ERROR;
   }
-  // TODO biasShape
+  // todo biasShape
   this->newBiasTensor->dims = {kernelNum};
   this->newBiasTensor->dataType = oldWeightTensor->dataType;
   this->newBiasTensor->format = oldWeightTensor->format;
@@ -291,7 +290,7 @@ STATUS ConvScaleBiasFusionPass::CalNewBiasTensor(TensorT *oldWeightTensor, Tenso
   return RET_OK;
 }
 
-STATUS ConvScaleBiasFusionPass::CalConvWeightTensors(MetaGraphT *graph, const std::shared_ptr<Path> &convPath,
+STATUS ConvScaleBiasFusionPass::CalConvWeightTensors(schema::MetaGraphT *graph, const std::shared_ptr<Path> &convPath,
                                                      int32_t kernelNum) {
   MS_ASSERT(graph != nullptr);
   MS_ASSERT(convPath != nullptr);
@@ -341,7 +340,7 @@ STATUS ConvScaleBiasFusionPass::CalConvWeightTensors(MetaGraphT *graph, const st
   return RET_OK;
 }
 
-STATUS ConvScaleBiasFusionPass::Run(MetaGraphT *graph) { return FusionPass::Run(graph); }
+STATUS ConvScaleBiasFusionPass::Run(schema::MetaGraphT *graph) { return FusionPass::Run(graph); }
 
 ConvScaleBiasFusionPass::~ConvScaleBiasFusionPass() {
   if (this->transScale != nullptr) {

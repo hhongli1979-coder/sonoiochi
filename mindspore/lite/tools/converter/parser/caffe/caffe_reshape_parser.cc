@@ -21,7 +21,7 @@ namespace mindspore {
 namespace lite {
 STATUS CaffeReshapeParser::Parse(const caffe::LayerParameter &proto,
                                  const caffe::LayerParameter &weight,
-				 schema::CNodeT *op,
+                                 schema::CNodeT *op,
                                  std::vector<schema::TensorT *> *weightVec) {
   std::unique_ptr<schema::ReshapeT> attr(new schema::ReshapeT());
   attr->format = schema::Format_NCHW;
@@ -46,3 +46,4 @@ STATUS CaffeReshapeParser::Parse(const caffe::LayerParameter &proto,
 CaffeNodeRegistrar g_caffeReshapeParser("Reshape", new CaffeReshapeParser());
 }  // namespace lite
 }  // namespace mindspore
+

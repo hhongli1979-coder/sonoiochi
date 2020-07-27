@@ -30,7 +30,7 @@ namespace lite {
 using STATUS = int;
 STATUS CaffeBatchNormParser::Parse(const caffe::LayerParameter &proto,
                                    const caffe::LayerParameter &weight,
-				   schema::CNodeT *op,
+                                   schema::CNodeT *op,
                                    std::vector<schema::TensorT *> *weightVec) {
   op->name = proto.name();
   // caffe batch norm attr
@@ -46,7 +46,8 @@ STATUS CaffeBatchNormParser::Parse(const caffe::LayerParameter &proto,
 
   // check top size
   if (proto.top_size() != CAFFE_BATCHNORMAL_TOP_SIZE) {
-    // MS_LOGE("Layer %s top numbers is error, it must be %d, but is %d", proto.name().c_str(), CAFFE_BATCHNORMAL_TOP_SIZE,
+    // MS_LOGE("Layer %s top numbers is error, it must be %d, but is %d", \
+               proto.name().c_str(), CAFFE_BATCHNORMAL_TOP_SIZE,
     // proto.top_size());
     return RET_ERROR;
   }
@@ -106,4 +107,5 @@ STATUS CaffeBatchNormParser::Parse(const caffe::LayerParameter &proto,
 CaffeNodeRegistrar g_caffeBatchNormParser("BatchNorm", new CaffeBatchNormParser());
 }  // namespace lite
 }  // namespace mindspore
+
 

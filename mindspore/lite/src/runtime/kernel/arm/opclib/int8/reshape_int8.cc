@@ -38,3 +38,4 @@ void Reshape(int8_t *input_ptr, int8_t *output_ptr, size_t data_size, int input_
     }
   }
 }
+

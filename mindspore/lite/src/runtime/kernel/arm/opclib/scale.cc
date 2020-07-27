@@ -50,3 +50,4 @@ int DoScale(float *in_data, float *out_data, float *scale, int units_offset, int
   }
   return OPCLIB_OK;
 }
+

@@ -24,3 +24,4 @@
 void ApproximateCeil(float *input, float *output, int number);
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_CEIL_H_
+

@@ -54,3 +54,4 @@ class ConcatBaseCPUKernel : public LiteKernel {
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_BASE_CONCAT_BASE_H_
+

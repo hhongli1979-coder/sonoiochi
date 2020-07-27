@@ -39,3 +39,4 @@ void GemmInt8(const int8_t *input_data, const int8_t *weights_data, const int8_t
 #endif
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_INT8_MATMUL_H_
+

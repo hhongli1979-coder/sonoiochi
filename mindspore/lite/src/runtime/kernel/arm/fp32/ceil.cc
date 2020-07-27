@@ -44,8 +44,9 @@ int CeilCPUKernel::Run() {
 }
 
 kernel::LiteKernel *CpuCeilFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                             const std::vector<lite::tensor::Tensor *> &outputs, OpParameter *opParameter,
-                                             const lite::Context *ctx, const kernel::KernelKey &desc) {
+                                             const std::vector<lite::tensor::Tensor *> &outputs,
+                                             OpParameter *opParameter, const lite::Context *ctx,
+                                             const kernel::KernelKey &desc) {
   if (opParameter == nullptr) {
     MS_LOG(ERROR) << "input opParameter is nullptr!";
     return nullptr;
@@ -67,4 +68,3 @@ kernel::LiteKernel *CpuCeilFp32KernelCreator(const std::vector<lite::tensor::Ten
 
 REG_KERNEL(kCPU, PrimitiveType_Ceil, CpuCeilFp32KernelCreator)
 }  // namespace mindspore::kernel
-

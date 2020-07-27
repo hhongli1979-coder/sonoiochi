@@ -72,3 +72,4 @@ int Squeeze::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tenso
   return 0;
 }
 }  // namespace mindspore::lite
+

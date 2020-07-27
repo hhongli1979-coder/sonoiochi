@@ -75,3 +75,4 @@ int DeConvPostFp32(const float *src, float *tmp_c4, float *dst, const float *bia
                    conv_param->is_relu6_);
   return OPCLIB_OK;
 }
+

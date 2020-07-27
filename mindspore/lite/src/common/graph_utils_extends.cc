@@ -51,24 +51,24 @@ class DeepFirstSearcher {
     if (node == nullptr) {
       return;
     }
-    if (node->seen_ == seen_){
+    if (node->seen_ == seen_) {
       return;
     }
 
     node->seen_ = seen_;
 
     auto incl = include_(node);
-    if (incl == EXCLUDE){
+    if (incl == EXCLUDE) {
       return;
     }
     if (filter_ == nullptr || !filter_(node)) {
       res_.push_back(node);
     }
-    if (incl == FOLLOW ) {
+    if (incl == FOLLOW) {
       if (node->isa<CNode>()) {
         auto cnode = node->cast<CNodePtr>();
         auto &inputs = cnode->inputs();
-        for (auto iter = inputs.rbegin(); iter != inputs.rend(); ++iter){
+        for (auto iter = inputs.rbegin(); iter != inputs.rend(); ++iter) {
           Visit(*iter);
         }
         return;
@@ -148,3 +148,4 @@ std::vector<AnfNodePtr> DeepLinkedGraphSearch(const AnfNodePtr &root, const Incl
 }
 
 }  // namespace mindspore
+

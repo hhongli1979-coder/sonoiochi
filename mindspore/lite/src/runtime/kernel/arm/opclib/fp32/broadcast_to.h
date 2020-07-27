@@ -38,3 +38,4 @@ struct BroadcastShapeInfo {
 
 int BroadcastTo(const float *input, BroadcastShapeInfo *shape_info, float *output);
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_BROADCAST_TO_H_
+

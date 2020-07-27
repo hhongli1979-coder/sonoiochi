@@ -34,12 +34,12 @@ class GraphDefTransform {
   GraphDefTransform();
   virtual ~GraphDefTransform();
   virtual int Transform(const converter::Flags &ctx);
-  void SetGraphDef(MetaGraphT *dstDef);
-  inline MetaGraphT *GetOutput() { return graphDefT; }
+  void SetGraphDef(schema::MetaGraphT *dstDef);
+  inline schema::MetaGraphT *GetOutput() { return graphDefT; }
   void CreateQuantizer(const converter::Flags *flags);
 
  protected:
-  MetaGraphT *graphDefT = nullptr;
+  schema::MetaGraphT *graphDefT = nullptr;
   Optimizer *optimizer = nullptr;
 
   //  std::unique_ptr<Quantizer> mQuantizer;
@@ -48,3 +48,4 @@ class GraphDefTransform {
 }  // namespace mindspore
 
 #endif
+

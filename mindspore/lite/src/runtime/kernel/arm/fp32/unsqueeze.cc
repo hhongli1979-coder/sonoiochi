@@ -54,7 +54,7 @@ int UnsqueezeCPUKernel::DoUnsqueeze(int task_id) {
 }
 
 int UnsqueezeRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
-  auto g_kernel = (UnsqueezeCPUKernel *)cdata;
+  auto g_kernel = reinterpret_cast<UnsqueezeCPUKernel *>(cdata);
   auto ret = g_kernel->DoUnsqueeze(task_id);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "UnsqueezeRun error task_id[" << task_id << "] error_code[" << ret << "]";
@@ -93,3 +93,4 @@ kernel::LiteKernel *CpuUnsqueezeFp32KernelCreator(const std::vector<lite::tensor
 
 REG_KERNEL(kCPU, PrimitiveType_Unsqueeze, CpuUnsqueezeFp32KernelCreator)
 }  // namespace mindspore::kernel
+

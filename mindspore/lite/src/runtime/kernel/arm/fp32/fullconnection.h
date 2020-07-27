@@ -48,3 +48,4 @@ class FullconnectionCPUKernel : public FullconnectionBaseCPUKernel {
 };
 }  // namespace mindspore::kernel
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_FULLCONNECTION_H_
+

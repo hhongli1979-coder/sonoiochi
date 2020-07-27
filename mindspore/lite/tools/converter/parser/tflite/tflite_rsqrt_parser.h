@@ -38,3 +38,4 @@ class TfliteRsqrtParser : public TfliteNodeParser {
 }  // namespace mindspore
 
 #endif  // PREDICT_TFLITE_RSQRT_PARSER_H
+

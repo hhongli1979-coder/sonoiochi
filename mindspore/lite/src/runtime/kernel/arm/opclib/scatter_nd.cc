@@ -28,3 +28,4 @@ int DoScatterND(float *output_ptr, float *update, int *output_unit_offsets, int 
   }
   return OPCLIB_OK;
 }
+

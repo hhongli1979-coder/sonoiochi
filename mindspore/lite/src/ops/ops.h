@@ -626,3 +626,4 @@ class Flatten : public Primitive {
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_OPS_OPS_H_
+

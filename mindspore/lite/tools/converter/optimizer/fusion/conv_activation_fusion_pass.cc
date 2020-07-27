@@ -15,14 +15,14 @@
  */
 
 #include "tools/converter/optimizer/fusion/conv_activation_fusion_pass.h"
+#include <memory>
+#include <string>
+#include <unordered_map>
 #include "utils/log_adapter.h"
 #include "include/errorcode.h"
 #include "schema/inner/model_generated.h"
 #include "tools/common/graph_util.h"
 #include "src/common/op_utils.h"
-#include <memory>
-#include <string>
-#include <unordered_map>
 
 namespace mindspore {
 namespace lite {
@@ -53,7 +53,7 @@ STATUS ConvActivationFusionPass::DefinePattern() {
 
 // 1. change attr of conv
 // 2. delete Activation node
-STATUS ConvActivationFusionPass::DoFusion(MetaGraphT *graph,const std::string &patternName,
+STATUS ConvActivationFusionPass::DoFusion(schema::MetaGraphT *graph, const std::string &patternName,
                                           std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) {
   MS_ASSERT(graph != nullptr);
   if (matchedPath.size() != CONV_ACTIVATION_MATCH_PATH_LEN) {
@@ -66,14 +66,14 @@ STATUS ConvActivationFusionPass::DoFusion(MetaGraphT *graph,const std::string &p
   auto &convNode = graph->nodes.at(convPath->nodeIdx);
   auto &actNode = graph->nodes.at(actPath->nodeIdx);
 
-  // TODO if combine conv_relu_fusion and conv_relu6_fusion to conv_activation_fusion
+  // todo if combine conv_relu_fusion and conv_relu6_fusion to conv_activation_fusion
   if (actNode->primitive->value.AsActivation()->type != this->activationType) {
     return RET_NO_CHANGE;
   }
 
   if (convNode->primitive->value.type == schema::PrimitiveType_Conv2D) {
     convNode->primitive->value.AsConv2D()->activationType = this->activationType;
-  } else if (convNode->primitive->value.type  == schema::PrimitiveType_DepthwiseConv2D) {
+  } else if (convNode->primitive->value.type == schema::PrimitiveType_DepthwiseConv2D) {
     convNode->primitive->value.AsDepthwiseConv2D()->activationType = this->activationType;
   } else {
     MS_LOG(ERROR) << "Unsupported opType, " << convNode->primitive->value.type;
@@ -84,15 +84,15 @@ STATUS ConvActivationFusionPass::DoFusion(MetaGraphT *graph,const std::string &p
   MergeNodeAttrFromPost(convNode, actNode);
   auto status = IsolateOneWayNode(graph, actPath->nodeIdx);
   if (status != RET_OK) {
-    MS_LOG(ERROR) << "IsolateOneWayNode failed, subGraph: " << actPath->subGraphIdx <<
-                     ", node: " << actPath->nodeIdx << ", error: " << status;
+    MS_LOG(ERROR) << "IsolateOneWayNode failed, subGraph: " << actPath->subGraphIdx << ", node: " << actPath->nodeIdx
+                  << ", error: " << status;
     return status;
   }
 
   return RET_OK;
 }
 
-STATUS ConvActivationFusionPass::Run(MetaGraphT *graph) {
+STATUS ConvActivationFusionPass::Run(schema::MetaGraphT *graph) {
   SetActivationType();
   return FusionPass::Run(graph);
 }

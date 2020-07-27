@@ -17,8 +17,6 @@
 #include <vector>
 #include <memory>
 #include "mindspore/lite/tools/converter/parser/tflite/tflite_fullyconnected_parser.h"
-#include <memory>
-#include <vector>
 
 namespace mindspore {
 namespace lite {
@@ -60,3 +58,4 @@ STATUS TfliteFullyConnectedParser::Parse(const std::unique_ptr<tflite::OperatorT
 TfliteNodeRegister g_tfliteFullyConnectedParser("FullyConnected", new TfliteFullyConnectedParser());
 }  // namespace lite
 }  // namespace mindspore
+

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "common_func.h"
+#include "src/runtime/kernel/arm/opclib/fp32/common_func.h"
 
 #ifndef ENABLE_ARM
 void MatrixAdd(const float *a_ptr, const float *b_ptr, float *dst, size_t a_stride, size_t b_stride, size_t c_stride,
@@ -102,3 +102,4 @@ void PostConvFuncFp32(const float *c4_out_ptr, float *out_ptr, const float *bias
 #endif
   return;
 }
+

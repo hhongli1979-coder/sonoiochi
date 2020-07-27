@@ -34,14 +34,14 @@ void ConvolutionInt8CPUKernel::CheckSupportOptimize() {
   tile_num_ = 24;
 //  gemm_func_ = IndirectGemmInt8_24x4_dp;
 #ifdef ENABLE_ARM
-//#ifdef __aarch64__
+// #ifdef __aarch64__
 //  // todo
 //  tile_num_ = 4;
-//#else
+// #else
 //  // todo
 //  tile_num_ = 2;
 //  support_optimize_ = false;
-//#endif
+// #endif
 #endif
 
 #ifdef __aarch64__
@@ -88,7 +88,8 @@ int ConvolutionInt8CPUKernel::InitWeightBias() {
     return RET_ERROR;
   }
   memset(packed_weight_, 0, pack_weight_size);
-  int32_t weight_sum[out_channel];
+  // int32_t weight_sum[out_channel];
+  int32_t *weight_sum = reinterpret_cast<int32_t *>(malloc(sizeof(int32_t) * out_channel));
   for (int i = 0; i < out_channel; i++) weight_sum[i] = 0;
   PackWeightInt8(origin_weight, conv_param_, packed_weight_, weight_sum);
 
@@ -110,6 +111,8 @@ int ConvolutionInt8CPUKernel::InitWeightBias() {
   for (int i = 0; i < out_channel; i++) {
     bias_data[i] += filter_zp * input_zp * c4_kernel_plane_size - weight_sum[i] * input_zp;
   }
+  free(bias_data_);
+  free(weight_sum);
   return RET_OK;
 }
 
@@ -184,7 +187,7 @@ int ConvolutionInt8CPUKernel::InitWeightBiasOpt() {
     return RET_ERROR;
   }
   memset(packed_weight_, filter_zp, pack_weight_size);
-  int32_t weight_sum[out_channel];
+  int32_t *weight_sum = reinterpret_cast<int32_t *>(malloc(sizeof(int32_t) * out_channel));
   for (int i = 0; i < out_channel; i++) weight_sum[i] = filter_zp * ic4 * C4NUM * kernel_plane;
   PackWeightInt8Opt(origin_weight, conv_param_, packed_weight_, weight_sum);
 
@@ -206,6 +209,8 @@ int ConvolutionInt8CPUKernel::InitWeightBiasOpt() {
   for (int i = 0; i < out_channel; i++) {
     bias_data[i] += filter_zp * input_zp * c4_kernel_plane_size - weight_sum[i] * input_zp;
   }
+  free(bias_data_);
+  free(weight_sum);
   return RET_OK;
 }
 
