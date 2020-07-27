@@ -44,9 +44,11 @@ class RandomChoiceWithMaskGpuKernel : public GpuKernel {
     S *mask_buff = GetDeviceAddress<S>(workspaces, 1);
     S *rank_buff = GetDeviceAddress<S>(workspaces, 2);
     S *Tnum_buff = GetDeviceAddress<S>(workspaces, 3);
+    S *tmp_buff = GetDeviceAddress<S>(workspaces, 4);
     CalRandomChoiceWithMask(input_size_, input_shape_size_, input_shape_5D_[0], input_shape_5D_[1], input_shape_5D_[2],
                             input_shape_5D_[3], input_shape_5D_[4], seedc_, count_, input, output_index, output_mask,
-                            index_buff, mask_buff, rank_buff, Tnum_buff, reinterpret_cast<cudaStream_t>(stream_ptr));
+                            index_buff, mask_buff, rank_buff, Tnum_buff, tmp_buff,
+                            reinterpret_cast<cudaStream_t>(stream_ptr));
     return true;
   }
 
@@ -108,6 +110,7 @@ class RandomChoiceWithMaskGpuKernel : public GpuKernel {
     workspace_size_list_.push_back(ceil_power2_ * sizeof(S));
     int BLOCKNUM = ceil_power2_ / BLOCKSIZE;
     workspace_size_list_.push_back(BLOCKNUM * sizeof(S));
+    workspace_size_list_.push_back(ceil_power2_ * sizeof(S));
   }
 
  private:
