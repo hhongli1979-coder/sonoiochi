@@ -41,7 +41,7 @@ class RandomChoiceWithMaskGpuKernel : public GpuKernel {
     S *output_index = GetDeviceAddress<S>(outputs, 0);
     T *output_mask = GetDeviceAddress<T>(outputs, 1);
     S *index_buff = GetDeviceAddress<S>(workspaces, 0);
-    S *mask_buff = GetDeviceAddress<T>(workspaces, 1);
+    S *mask_buff = GetDeviceAddress<S>(workspaces, 1);
     S *rank_buff = GetDeviceAddress<S>(workspaces, 2);
     S *Tnum_buff = GetDeviceAddress<S>(workspaces, 3);
     CalRandomChoiceWithMask(input_size_, input_shape_size_, input_shape_5D_[0], input_shape_5D_[1], input_shape_5D_[2],
@@ -106,7 +106,7 @@ class RandomChoiceWithMaskGpuKernel : public GpuKernel {
     workspace_size_list_.push_back(input_size_ * input_shape_size_ * sizeof(S));
     workspace_size_list_.push_back(ceil_power2_ * sizeof(S));
     workspace_size_list_.push_back(ceil_power2_ * sizeof(S));
-    int BLOCKNUM = ceil_power2 / BLOCKSIZE;
+    int BLOCKNUM = ceil_power2_ / BLOCKSIZE;
     workspace_size_list_.push_back(BLOCKNUM * sizeof(S));
   }
 
