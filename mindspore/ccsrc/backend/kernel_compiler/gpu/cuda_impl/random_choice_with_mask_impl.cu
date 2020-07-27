@@ -15,6 +15,7 @@
  */
 
 #include "backend/kernel_compiler/gpu/cuda_impl/random_choice_with_mask_impl.cuh"
+#include <stdlib.h>
 #include <algorithm>
 
 int RCWM_RoundUpPower2(int v) {
@@ -54,7 +55,7 @@ __device__ void warpReduce(volatile T *sdata, size_t tid) {
 }
 
 template <size_t blockSize, typename T>
-__global__ void reduce(T *g_idata, T *g_odata, size_t n) {
+__global__ void ReductionSum(T *g_idata, T *g_odata, size_t n) {
   __shared__ T sdata[blockSize];
 
   size_t tid = threadIdx.x;
@@ -109,9 +110,7 @@ __global__ void Reshape2Index(const int input_size, const int input_shape_size, 
     pos_array[2] = pos / (d4 * d5) % d3;
     pos_array[3] = pos / (d5) % d4;
     pos_array[4] = pos % d5;
-    // pass mask
-    // output_mask[pos] = input[pos];
-    // pass index
+
     index_pos = pos * input_shape_size;
     if (input[pos] == false) {
       for (int i = 0; i < MAX_DIMENSION; i++) {
@@ -131,8 +130,8 @@ __global__ void Copy(const T *src, T *dst, const int n, const int value) {
     for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < n; pos += blockDim.x * gridDim.x) {
       dst[pos] = src[pos];
     }
-    //test fix assignment
-  }else if(value == -2){
+    // test fix assignment
+  } else if (value == -2) {
     for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < 1; pos += blockDim.x * gridDim.x) {
       dst[pos] = static_cast<T>(n);
     }
@@ -178,11 +177,32 @@ __global__ void Sort(const int ceil_power2, T *rank_buff) {
   }
 }
 
-template <typename T, typename S>
-void CalRandomChoiceWithMask(const int &input_size, const int &input_shape_size, const int &d1, const int &d2,
-                             const int &d3, const int &d4, const int &d5, const int &seedc, const int &count,
-                             const T *input, S *output_index, T *output_mask, S *index_buff, S *mask_buff, S *rank_buff,
-                             S *Tnum_buff, S *tmp_buff, cudaStream_t stream) {
+template <typename T>
+__global__ void Shuffle(const int ceil_power2, T *rank_buff, const int seedc) {
+  srand(static_cast<int>(threadIdx.x) + seedc);
+  int limit = ceil_power2 + 1;
+  for (size_t i = 2; i <= ceil_power2; i <<= 1) {
+    for (size_t j = (i >> 1); j > 0; j >>= 1) {
+      for (size_t tid = threadIdx.x; tid < ceil_power2; tid += blockDim.x) {
+        size_t tid_comp = tid ^ j;
+        if (tid_comp > tid) {
+          if (rand() & 1) {
+            if (rank_buff[tid] != limit && rank_buff[tid_comp] != limit) {
+              Swap(&rank_buff[tid], &rank_buff[tid_comp]);
+            }
+          }
+        }
+      }
+      __syncthreads();
+    }
+  }
+}
+
+  template <typename T, typename S>
+  void CalRandomChoiceWithMask(const int &input_size, const int &input_shape_size, const int &d1, const int &d2,
+                               const int &d3, const int &d4, const int &d5, const int &seedc, const int &count,
+                               const T *input, S *output_index, T *output_mask, S *index_buff, S *mask_buff,
+                               S *rank_buff, S *Tnum_buff, S *tmp_buff, cudaStream_t stream) {
   int ceil_power2 = RCWM_RoundUpPower2(input_size);
   InitArray<<<GET_BLOCKS(input_size), GET_THREADS, 0, stream>>>(input_size, ceil_power2, input, mask_buff, rank_buff);
   // thread = BLOCKSIZE;
@@ -192,25 +212,28 @@ void CalRandomChoiceWithMask(const int &input_size, const int &input_shape_size,
   Copy<<<GET_BLOCKS(input_size), GET_THREADS, 0, stream>>>(mask_buff, tmp_buff, ceil_power2, -1);
   do {
     BLOCKNUM = std::ceil(1.0 * n / BLOCKSIZE);
-    reduce<BLOCKSIZE, S><<<BLOCKNUM, BLOCKSIZE, 0, stream>>>(tmp_buff, Tnum_buff, n);
+    ReductionSum<BLOCKSIZE, S><<<BLOCKNUM, BLOCKSIZE, 0, stream>>>(tmp_buff, Tnum_buff, n);
     Copy<<<GET_BLOCKS(input_size), GET_THREADS, 0, stream>>>(Tnum_buff, tmp_buff, BLOCKNUM, -1);
     n = BLOCKNUM;
   } while (n > BLOCKSIZE);
-  if (n > 1) reduce<BLOCKSIZE, S><<<1, BLOCKSIZE, 0, stream>>>(Tnum_buff, Tnum_buff, n);
+  if (n > 1) ReductionSum<BLOCKSIZE, S><<<1, BLOCKSIZE, 0, stream>>>(Tnum_buff, Tnum_buff, n);
 
   Reshape2Index<<<GET_BLOCKS(input_size), GET_THREADS, 0, stream>>>(input_size, input_shape_size, d1, d2, d3, d4, d5,
                                                                     input, output_index);
   // Tnum_buff[0] is number of Ts
   // test print
-  //Copy<<<GET_BLOCKS(input_size), GET_THREADS, 0, stream>>>(Tnum_buff, output_index, 1, -1);
+  // Copy<<<GET_BLOCKS(input_size), GET_THREADS, 0, stream>>>(Tnum_buff, output_index, 1, -1);
   Sort<<<1, GET_THREADS, 0, stream>>>(ceil_power2, rank_buff);
-  //test print sorted index
+  // test print sorted index
+  // CopyPtr<<<GET_BLOCKS(input_size), GET_THREADS, 0, stream>>>(rank_buff, output_index, Tnum_buff);
+  Copy<<<GET_BLOCKS(input_size), GET_THREADS, 0, stream>>>(rank_buff, tmp_buff, ceil_power2, -1);
+  Shuffle<<<1, GET_THREADS, 0, stream>>>(ceil_power2, rank_buff, seedc);
   CopyPtr<<<GET_BLOCKS(input_size), GET_THREADS, 0, stream>>>(rank_buff, output_index, Tnum_buff);
   Copy<<<GET_BLOCKS(input_size), GET_THREADS, 0, stream>>>(input, output_mask, input_size, -1);
-
 }
 
 template void CalRandomChoiceWithMask(const int &input_size, const int &input_shape_size, const int &d1, const int &d2,
                                       const int &d3, const int &d4, const int &d5, const int &seedc, const int &count,
                                       const bool *input, int *output_index, bool *output_mask, int *index_buff,
-                                      int *mask_buff, int *rank_buff, int *Tnum_buff, int *tmp_buff, cudaStream_t stream);
+                                      int *mask_buff, int *rank_buff, int *Tnum_buff, int *tmp_buff,
+                                      cudaStream_t stream);
