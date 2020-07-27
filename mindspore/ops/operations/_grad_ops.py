@@ -1462,8 +1462,8 @@ class BasicLSTMCellWeightGrad(PrimitiveWithInfer):
         validator.check("h_shape[0]", h_shape[0], "x_shape[0]", x_shape[0], Rel.EQ, self.name)
         validator.check("dgate_shape[0]", dgate_shape[0], "h_shape[0]", h_shape[0], Rel.EQ, self.name)
         validator.check("dgate_shape[1]", dgate_shape[1], "4*h_shape[1]", 4 * h_shape[1], Rel.EQ, self.name)
-        dw_shape = (dgate_shape[1], x_shape[1] + h_shape[1], 1, 1)
-        db_shape = (dgate_shape[1], 1, 1, 1)
+        dw_shape = (x_shape[1] + h_shape[1], dgate_shape[1])
+        db_shape = (dgate_shape[1],)
         return (dw_shape, db_shape)
 
     def infer_dtype(self, x_dtype, h_dtype, dgate_dtype):
@@ -1486,11 +1486,11 @@ class BasicLSTMCellInputGrad(PrimitiveWithInfer):
 
     def infer_shape(self, dgate_shape, w_shape):
         validator.check_integer("dgate rank", len(dgate_shape), 2, Rel.EQ, self.name)
-        validator.check_integer("w rank", len(w_shape), 4, Rel.EQ, self.name)
+        validator.check_integer("w rank", len(w_shape), 2, Rel.EQ, self.name)
         validator.check("dgate_shape[1]", dgate_shape[1], "w_shape[0]", w_shape[0], Rel.EQ, self.name)
-        dxt_shape = (dgate_shape[0], w_shape[1] - w_shape[0] // 4)
+        dxt_shape = (dgate_shape[0], w_shape[0] - w_shape[1] // 4)
         dht_shape = (dgate_shape[0], dgate_shape[1] // 4)
-        return (dxt_shape, dht_shape)
+        return (dht_shape, dxt_shape)
 
     def infer_dtype(self, dgate_dtype, w_dtype):
         validator.check_subclass("dgate", dgate_dtype, mstype.tensor, self.name)

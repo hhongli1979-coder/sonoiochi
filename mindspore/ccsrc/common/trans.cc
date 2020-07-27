@@ -56,7 +56,7 @@ inline void SetData(size_t size, bool pad_zero, size_t src_idx, size_t dst_idx, 
 template <typename T>
 T DivCeil(T n1, T n2) {
   if (n2 != 0) {
-    return (n1 - 1) / n2 + 1;
+    return (n1 + n2 - 1) / n2;
   }
   return 0;
 }
@@ -445,6 +445,16 @@ std::vector<size_t> TransShapeToDevice(const std::vector<size_t> &shape, const s
     device_shape.push_back(kCubeSize);
     return device_shape;
   }
+  else if (format == KOpFormat_FRACTAL_ZN_LSTM) {
+	  const size_t c0=4;
+	  const size_t h = shape.at(kN) / c0;
+	  const size_t i = shape.at(kC) - h;
+	  const size_t fir = DivCeil(i, kCubeSize) + DivCeil(h, kCubeSize);
+	  cosnt size_t sec = c0 * DivCeil(h, kCubeSize);
+	  device_shape.push_back(fir);
+	  device_shape.push_back(sec);
+	  device_shape.push_back(kCubeSize);
+	  device_shape.push_back(kCubeSize);
   if (shape.size() != kNchwDims) {
     MS_LOG(WARNING) << "Get Device Shape using a shape size is less than 4 ,should be Padding shape by Default firstly";
     temp_shape = PaddingShapeTo4dByDefault(shape);

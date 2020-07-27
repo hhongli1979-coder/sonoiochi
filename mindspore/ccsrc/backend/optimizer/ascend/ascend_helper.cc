@@ -81,9 +81,13 @@ AnfNodePtr AddTransOpNodeToGraph(const FuncGraphPtr &func_graph, const AnfNodePt
     // if need padding & is input need insert a transdata
     // reshape[padding shape] -> transdata[padding shape] -> node
     auto padding_shape =
-      trans::PaddingShapeTo4d(AnfAlgo::GetOutputInferShape(input_node, 0), AnfAlgo::GetInputReshapeType(node, 0));
+      trans::PaddingShapeTo4d(AnfAlgo::GetOutputInferShape(input_node, 0), AnfAlgo::GetInputReshapeType(node, insert_index));
+    if(AnfAlgo:GetCNodeName(node) == "BasicLSTMCell"){
+      auto x = AnfAlgo::GetInputReshapeType(node, insert_index);
+    }
     auto reshape_node = CreateReshapeNode(func_graph, input_node, kernel_select, padding_shape);
     trans_data = NewTransOpNode(func_graph, reshape_node, kernel_select, need_padding, prim::KPrimTransData->name());
+    trans_data->set_abstract(input_node->abstract());
     trans_node = trans_data;
   } else {
     // if need padding & is output need insert a transdata

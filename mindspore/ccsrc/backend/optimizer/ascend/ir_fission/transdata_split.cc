@@ -24,6 +24,7 @@ namespace opt {
 const std::set<std::pair<string, string>> invalid_formats_pair = {{kOpFormat_C1HWNCoC0, kOpFormat_NCHW},
                                                                   {kOpFormat_NCHW, kOpFormat_C1HWNCoC0},
                                                                   {kOpFormat_C1HWNCoC0, kOpFormat_DEFAULT},
+                                                                  {kOpFormat_DEFAULT, kOpFormat_FRACTAL_ZN_LSTM},
                                                                   {kOpFormat_DEFAULT, kOpFormat_C1HWNCoC0}};
 
 bool TransDataSplit::Run(const FuncGraphPtr &func_graph) {
@@ -86,6 +87,7 @@ bool TransDataSplit::DoSplit(const FuncGraphPtr &func_graph, const AnfNodePtr &n
     // trans hwcn to output_format
     new_transdata_node =
       NewTransOpNode(func_graph, new_transpose_node, kernel_select_, false, prim::KPrimTransData->name());
+    new_transdata_node->set_abstract(node->abstract());
     RefreshKernelBuildInfo(kOpFormat_HWCN, output_format, new_transdata_node);
     new_replace_node = new_transdata_node;
   }

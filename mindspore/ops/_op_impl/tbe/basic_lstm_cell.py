@@ -30,7 +30,7 @@ basic_lstm_cell_op_info = TBERegOp("BasicLSTMCell") \
     .input(0, "x", False, "required", "all") \
     .input(1, "h", False, "required", "all") \
     .input(2, "c", False, "required", "all") \
-    .input(3, "w", False, "required", "all") \
+    .input(3, "w", False, "required", "all", reshape_type="CN") \
     .input(4, "b", False, "required", "all") \
     .input(5, "mask", False, "optional", "all") \
     .output(0, "ct", False, "required", "all") \
