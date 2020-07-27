@@ -61,7 +61,7 @@ int DeConvPostInt8(const int32_t *src, const int32_t *bias, int32_t *tmp, int8_t
 
   PostFuncInt8(tmp, bias, out, conv_param->output_channel_, output_plane, UP_ROUND(conv_param->output_channel_, 8),
                UP_ROUND(output_plane, 8), conv_param->conv_quant_arg_.quant_args_[2][0].zp_,
-               conv_param->conv_quant_arg_.real_multiplier_[0], conv_param->conv_quant_arg_.out_act_min_[0],
-               conv_param->conv_quant_arg_.out_act_max_[0]);
+               conv_param->conv_quant_arg_.quant_multiplier_[0], conv_param->conv_quant_arg_.right_shift_[0],
+               conv_param->conv_quant_arg_.out_act_min_[0], conv_param->conv_quant_arg_.out_act_max_[0]);
   return OPCLIB_OK;
 }

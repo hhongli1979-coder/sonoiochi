@@ -14,14 +14,13 @@
  * limitations under the License.
  */
 
-#include <vector>
 #include "src/runtime/kernel/arm/fp32/fullconnection.h"
+#include <vector>
+#include "src/runtime/kernel/arm/opclib/fp32/matmul.h"
+#include "include/errorcode.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
-using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
-using mindspore::schema::PrimitiveType_FullConnection;
 
 namespace mindspore::kernel {
 int FullconnectionCPUKernel::ReSize() { return RET_OK; }
@@ -63,22 +62,4 @@ int FullconnectionCPUKernel::Init() {
   memset(c_c8x8_ptr_, 0, fc_param_->row_8_ * fc_param_->col_8_ * sizeof(float));
   return RET_OK;
 }
-
-kernel::LiteKernel *CpuFullConnectionFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                                       const std::vector<lite::tensor::Tensor *> &outputs,
-                                                       OpParameter *opParameter, const lite::Context *ctx,
-                                                       const kernel::KernelKey &desc) {
-  MS_ASSERT(desc.type == schema::PrimitiveType_FullConnection);
-  auto *kernel = new (std::nothrow) FullconnectionCPUKernel(opParameter, inputs, outputs);
-  auto ret = kernel->Init();
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
-                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
-    delete kernel;
-    return nullptr;
-  }
-  return kernel;
-}
-
-REG_KERNEL(kCPU, PrimitiveType_FullConnection, CpuFullConnectionFp32KernelCreator)
 }  // namespace mindspore::kernel

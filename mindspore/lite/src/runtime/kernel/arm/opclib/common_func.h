@@ -29,8 +29,8 @@ extern "C" {
 
 void ReluFp32(float *data, int ele_num);
 void Relu6Fp32(float *data, int ele_num);
-void PostFuncInt8(const int32_t *in, const int32_t *bias, int8_t *out, size_t oc, size_t plane, int oc8, int plane8,
-                  double multiplier, int32_t zp, int8_t mini, int8_t maxi);
+void PostFuncInt8(const int *in, const int *bias, int8_t *out, int oc, int plane, int oc8, int plane8, int multiplier,
+                  int shift, int zp, int8_t mini, int8_t maxi);
 void IndirectGemmFp32_8x8(float *output, const float *input, const float *weight, const float *bias, size_t step,
                           size_t ic4, size_t output_channel, size_t offset, size_t mode, size_t writeC4, size_t relu,
                           size_t relu6);

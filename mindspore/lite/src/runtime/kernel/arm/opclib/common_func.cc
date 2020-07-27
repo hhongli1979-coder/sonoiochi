@@ -15,6 +15,7 @@
  */
 
 #include "src/runtime/kernel/arm/opclib/common_func.h"
+#include "src/runtime/kernel/arm/opclib/quantization/fixed_point.h"
 
 #ifndef ENABLE_ARM
 void IndirectGemmFp32(float *output, const float *input, const float *weight, const float *bias, size_t step, int ic4,
@@ -142,8 +143,8 @@ void IndirectGemmFp32_Comm(float *output, const float *input, const float *weigh
   return;
 }
 
-void PostFuncInt8(const int32_t *in, const int32_t *bias, int8_t *out, size_t oc, size_t plane, int oc8, int plane8,
-                  double multiplier, int32_t zp, int8_t mini, int8_t maxi) {
+void PostFuncInt8(const int *in, const int *bias, int8_t *out, int oc, int plane, int oc8, int plane8, int multiplier,
+                  int shift, int zp, int8_t mini, int8_t maxi) {
   /*  (int32_t)row8x8-major * multiplier + bias  =>  (int8)relu  =>  (int8_t)row-major  */
   for (int r = 0; r < plane; r++) {
     for (int c = 0; c < oc; c++) {
@@ -152,7 +153,7 @@ void PostFuncInt8(const int32_t *in, const int32_t *bias, int8_t *out, size_t oc
       int dst_index = r * oc + c;
       int32_t value = in[src_index];
       if (bias != nullptr) {
-        value = round((value + bias[c]) * multiplier) + zp;
+        value = MultiplyByQuantizedMultiplier(in[src_index] + bias[c], multiplier, shift) + zp;
       }
       value = MSMIN(maxi, value);
       value = MSMAX(mini, value);

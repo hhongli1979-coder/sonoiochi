@@ -18,35 +18,33 @@
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_FULLCONNECTION_H_
 
 #include <vector>
-#include "src/lite_kernel.h"
+#include "include/context.h"
+#include "src/runtime/kernel/arm/base/fullconnection_base.h"
 
-#include "schema/model_generated.h"
-#include "src/kernel_registry.h"
-#include "include/errorcode.h"
-#include "src/runtime/kernel/arm/opclib/fp32/matmul.h"
+using mindspore::lite::Context;
 
 namespace mindspore::kernel {
-class FullconnectionCPUKernel : public LiteKernel {
+class FullconnectionCPUKernel : public FullconnectionBaseCPUKernel {
  public:
   FullconnectionCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                          const std::vector<lite::tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs) {
-    fc_param_ = (MatMulParameter *)opParameter;
-  };
+                          const std::vector<lite::tensor::Tensor *> &outputs, const Context *ctx)
+      : FullconnectionBaseCPUKernel(parameter, inputs, outputs, ctx) {}
   ~FullconnectionCPUKernel() override {
     free(a_c8_ptr_);
     free(b_r8_ptr_);
     free(c_c8x8_ptr_);
     free(bias_ptr_);
-  };
+  }
 
   int Init() override;
   int ReSize() override;
   int Run() override;
 
  private:
-  MatMulParameter *fc_param_;
-  float *a_c8_ptr_, *b_r8_ptr_, *c_c8x8_ptr_, *bias_ptr_;
+  float *a_c8_ptr_;
+  float *b_r8_ptr_;
+  float *c_c8x8_ptr_;
+  float *bias_ptr_;
 };
 }  // namespace mindspore::kernel
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_FULLCONNECTION_H_

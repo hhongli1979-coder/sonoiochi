@@ -360,6 +360,13 @@ inline IntegerType RoundingDivideByPOT(IntegerType x, ExponentType exponent) {
   return Add(ShiftRight(x, exponent), BitAnd(MaskIfGreaterThan(remainder, threshold), one));
 }
 
+inline int MultiplyByQuantizedMultiplier(int x, int quantized_multiplier, int shift) {
+  int left_shift = shift > 0 ? shift : 0;
+  int right_shift = shift > 0 ? 0 : -shift;
+  return RoundingDivideByPOT(SaturatingRoundingDoublingHighMul(x * (1 << left_shift), quantized_multiplier),
+                             right_shift);
+}
+
 // Returns the product of a run-time integer value by a compile-time power
 // of two, with either a positive exponent (equivalent to an arithmetic
 // left shift, saturating) or a negative exponent (equivalent to an arithmetic
