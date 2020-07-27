@@ -127,7 +127,7 @@ __global__ void Reshape2Index(const int input_size, const int input_shape_size, 
 }
 
 template <typename T>
-__global__ void Copy(T *src, T *dst, const int n, int value) {
+__global__ void Copy(const T *src, T *dst, const int n, const int value) {
   if (value == -1){
     for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < n; pos += blockDim.x * gridDim.x) {
       dst[pos] = src[pos];
@@ -199,11 +199,12 @@ void CalRandomChoiceWithMask(const int &input_size, const int &input_shape_size,
   if (n > 1) reduce<BLOCKSIZE, S><<<1, BLOCKSIZE, shared_mem, stream>>>(Tnum_buff, Tnum_buff, n);
   // Tnum_buff[0] is number of Ts
   // test print
+  Reshape2Index<<<GET_BLOCKS(input_size), GET_THREADS, 0, stream>>>(input_size, input_shape_size, d1, d2, d3, d4, d5,
+                                                                    input, output_index);
   Copy<<<GET_BLOCKS(input_size), GET_THREADS, 0, stream>>>(Tnum_buff, output_index, 1, input_size * input_shape_size);
   Copy<<<GET_BLOCKS(input_size), GET_THREADS, 0, stream>>>(input, output_mask, input_size, -1);
   // ReduceTnum<<<>>>
-  //Reshape2Index<<<GET_BLOCKS(input_size), GET_THREADS, 0, stream>>>(input_size, input_shape_size, d1, d2, d3, d4, d5,
-  //                                                                  input, index_buff);
+
   //Sort<<<1, thread, 0, stream>>>(input_size, ceil_power2, input, mask_buff, rank_buff);
 }
 
