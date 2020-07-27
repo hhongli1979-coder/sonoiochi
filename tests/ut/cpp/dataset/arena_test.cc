@@ -15,9 +15,8 @@
  */
 
 #include <string>
-#include "dataset/util/arena.h"
+#include "minddata/dataset/util/arena.h"
 #include "common/common.h"
-#include "dataset/util/de_error.h"
 #include "utils/log_adapter.h"
 
 using namespace mindspore::dataset;
@@ -45,5 +44,5 @@ TEST_F(MindDataTestArena, TestALLFunction) {
   for (int i = 0; i < 1000; i++) {
     mp->Deallocate(v.at(i));
   }
-  std::cout << *mp;
+  MS_LOG(DEBUG) << *mp;
 }

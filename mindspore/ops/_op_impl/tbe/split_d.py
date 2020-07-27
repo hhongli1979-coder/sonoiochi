@@ -14,71 +14,25 @@
 # ============================================================================
 
 """Add op"""
-from mindspore.ops.op_info_register import op_info_register
+from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
+
+split_d_op_info = TBERegOp("Split") \
+    .fusion_type("ELEMWISE") \
+    .async_flag(False) \
+    .binfile_name("split_d.so") \
+    .compute_cost(10) \
+    .kernel_name("split_d") \
+    .partial_flag(True) \
+    .attr("axis", "required", "int", "all") \
+    .attr("output_num", "required", "int", "all") \
+    .input(0, "value", False, "required", "all") \
+    .output(0, "output", False, "dynamic", "all") \
+    .op_pattern("dynamicFormat") \
+    .dtype_format(DataType.None_None, DataType.None_None) \
+    .get_op_info()
 
 
-@op_info_register("""{
-    "op_name": "Split",
-    "imply_type": "TBE",
-    "fusion_type": "ELEMWISE",
-    "async_flag": false,
-    "binfile_name": "split_d.so",
-    "compute_cost": 10,
-    "kernel_name": "split_d",
-    "partial_flag": true,
-    "attr": [
-        {
-            "name": "axis",
-            "param_type": "required",
-            "type": "int",
-            "value": "all"
-        },
-        {
-            "name": "output_num",
-            "param_type": "required",
-            "type": "int",
-            "value": "all"
-        }
-    ],
-    "inputs": [
-        {
-            "index": 0,
-            "dtype": [
-                "float16", "float16","float32", "float32", "int32", "int32", "int8", "int8",
-                "int16", "int16", "int64", "int64", "uint8", "uint8", "uint16", "uint16",
-                "uint32", "uint32", "uint64", "uint64", "bool", "bool"
-            ],
-            "format": [
-                "DefaultFormat", "NHWC", "DefaultFormat", "NHWC", "DefaultFormat", "NHWC", "DefaultFormat", "NHWC"
-                , "DefaultFormat", "NHWC", "DefaultFormat", "NHWC", "DefaultFormat", "NHWC", "DefaultFormat", "NHWC"
-                , "DefaultFormat", "NHWC", "DefaultFormat", "NHWC", "DefaultFormat", "NHWC"
-            ],
-            "name": "value",
-            "need_compile": false,
-            "param_type": "required",
-            "shape": "all"
-        }
-    ],
-    "outputs": [
-        {
-            "index": 0,
-            "dtype": [
-                "float16", "float16","float32", "float32", "int32", "int32", "int8", "int8",
-                "int16", "int16", "int64", "int64", "uint8", "uint8", "uint16", "uint16",
-                "uint32", "uint32", "uint64", "uint64", "bool", "bool"
-            ],
-            "format": [
-                "DefaultFormat", "NHWC", "DefaultFormat", "NHWC", "DefaultFormat", "NHWC", "DefaultFormat", "NHWC"
-                , "DefaultFormat", "NHWC", "DefaultFormat", "NHWC", "DefaultFormat", "NHWC", "DefaultFormat", "NHWC"
-                , "DefaultFormat", "NHWC", "DefaultFormat", "NHWC", "DefaultFormat", "NHWC"
-            ],
-            "name": "output",
-            "need_compile": false,
-            "param_type": "dynamic",
-            "shape": "all"
-        }
-    ]
-}""")
+@op_info_register(split_d_op_info)
 def _split_d_tbe():
     """Add TBE register"""
     return

@@ -17,9 +17,16 @@ option(ENABLE_DUMP_E2E "Enable dump e2e file, default on" OFF)
 option(ENABLE_DUMP_IR "Enable dump funciton graph ir, default on" ON)
 option(ENABLE_MPI "enable mpi" OFF)
 option(ENABLE_AKG "enable akg" OFF)
+option(ENABLE_DEBUGGER "enable debugger" OFF)
+option(ENABLE_IBVERBS "enable IBVERBS for parameter server" OFF)
+option(ENABLE_PYTHON "Enable python" ON)
 
 if (CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
-    set(OPTION_CXX_FLAGS "${OPTION_CXX_FLAGS} -fstack-protector-all -Wl,-z,relro,-z,now,-z,noexecstack")
+    if (WIN32)
+        set(OPTION_CXX_FLAGS "${OPTION_CXX_FLAGS} -fstack-protector-all")
+    else()
+        set(OPTION_CXX_FLAGS "${OPTION_CXX_FLAGS} -fstack-protector-all -Wl,-z,relro,-z,now,-z,noexecstack")
+    endif()
 endif()
 
 if (CMAKE_SYSTEM_NAME MATCHES "Darwin")
@@ -41,8 +48,8 @@ endif()
 
 if (DEBUG_MODE)
     set(CMAKE_BUILD_TYPE "Debug")
-else()
     add_compile_definitions(MEM_REUSE_DEBUG)
+else()
     set(CMAKE_BUILD_TYPE "Release")
 endif()
 
@@ -60,6 +67,11 @@ endif()
 
 if (ENABLE_GPU)
     set(ENABLE_GPUQUE ON)
+    add_compile_definitions(ENABLE_GPU_COLLECTIVE)
+endif()
+
+if (ENABLE_CPU)
+    add_compile_definitions(ENABLE_CPU)
 endif()
 
 if (ENABLE_GE)
@@ -106,4 +118,8 @@ endif()
 
 if(ENABLE_DUMP_E2E)
     add_compile_definitions(ENABLE_DUMP_E2E)
+endif()
+
+if(ENABLE_DEBUGGER)
+    add_compile_definitions(ENABLE_DEBUGGER)
 endif()

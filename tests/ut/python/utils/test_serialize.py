@@ -16,37 +16,38 @@
 import os
 import stat
 import time
+
 import numpy as np
 import pytest
 
-import mindspore.nn as nn
 import mindspore.common.dtype as mstype
-from mindspore.common.tensor import Tensor
-from mindspore.common.parameter import Parameter
-from mindspore.ops import operations as P
-from mindspore.nn import SoftmaxCrossEntropyWithLogits
-from mindspore.nn.optim.momentum import Momentum
-from mindspore.nn import WithLossCell, TrainOneStepCell
-from mindspore.train.callback import _CheckpointManager
-from mindspore.train.serialization import save_checkpoint, load_checkpoint,load_param_into_net, \
-                                          _exec_save_checkpoint, export, _save_graph
-from ..ut_filter import run_on_onnxruntime
+import mindspore.nn as nn
 from mindspore import context
+from mindspore.common.parameter import Parameter
+from mindspore.common.tensor import Tensor
+from mindspore.nn import SoftmaxCrossEntropyWithLogits
+from mindspore.nn import WithLossCell, TrainOneStepCell
+from mindspore.nn.optim.momentum import Momentum
+from mindspore.ops import operations as P
+from mindspore.train.callback import _CheckpointManager
+from mindspore.train.serialization import save_checkpoint, load_checkpoint, load_param_into_net, \
+    _exec_save_checkpoint, export, _save_graph
+from ..ut_filter import non_graph_engine
 
-
-context.set_context(mode=context.GRAPH_MODE)
+context.set_context(mode=context.GRAPH_MODE, print_file_path="print/print.pb")
 
 
 class Net(nn.Cell):
     """Net definition."""
+
     def __init__(self, num_classes=10):
         super(Net, self).__init__()
         self.conv1 = nn.Conv2d(3, 64, kernel_size=7, stride=2, padding=0, weight_init="zeros")
         self.bn1 = nn.BatchNorm2d(64)
         self.relu = nn.ReLU()
-        self.maxpool = nn.MaxPool2d(kernel_size=3, stride=2, padding=0)
+        self.maxpool = nn.MaxPool2d(kernel_size=3, stride=2)
         self.flatten = nn.Flatten()
-        self.fc = nn.Dense(int(224*224*64/16), num_classes)
+        self.fc = nn.Dense(int(224 * 224 * 64 / 16), num_classes)
 
     def construct(self, x):
         x = self.conv1(x)
@@ -71,16 +72,16 @@ def setup_module():
 def test_save_graph():
     """ test_exec_save_graph """
 
-    class Net(nn.Cell):
+    class Net1(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super(Net1, self).__init__()
             self.add = P.TensorAdd()
 
         def construct(self, x, y):
             z = self.add(x, y)
             return z
 
-    net = Net()
+    net = Net1()
     net.set_train()
     out_me_list = []
     x = Tensor(np.random.rand(2, 1, 2, 3).astype(np.float32))
@@ -110,24 +111,24 @@ def test_save_checkpoint():
         os.chmod('./parameters.ckpt', stat.S_IWRITE)
         os.remove('./parameters.ckpt')
 
-    ckpoint_file_name = os.path.join(_cur_dir, './parameters.ckpt')
-    save_checkpoint(parameter_list, ckpoint_file_name)
+    ckpt_file_name = os.path.join(_cur_dir, './parameters.ckpt')
+    save_checkpoint(parameter_list, ckpt_file_name)
 
 
 def test_load_checkpoint_error_filename():
-    ckpoint_file_name = 1
+    ckpt_file_name = 1
     with pytest.raises(ValueError):
-        load_checkpoint(ckpoint_file_name)
+        load_checkpoint(ckpt_file_name)
 
 
 def test_load_checkpoint():
-    ckpoint_file_name = os.path.join(_cur_dir, './parameters.ckpt')
-    par_dict = load_checkpoint(ckpoint_file_name)
+    ckpt_file_name = os.path.join(_cur_dir, './parameters.ckpt')
+    par_dict = load_checkpoint(ckpt_file_name)
 
     assert len(par_dict) == 3
     assert par_dict['param_test'].name == 'param_test'
-    assert par_dict['param_test'].data.dtype() == mstype.float32
-    assert par_dict['param_test'].data.shape() == (1, 3, 224, 224)
+    assert par_dict['param_test'].data.dtype == mstype.float32
+    assert par_dict['param_test'].data.shape == (1, 3, 224, 224)
     assert isinstance(par_dict, dict)
 
 
@@ -135,17 +136,17 @@ def test_checkpoint_manager():
     """ test_checkpoint_manager """
     ckp_mgr = _CheckpointManager()
 
-    ckpoint_file_name = os.path.join(_cur_dir, './test1.ckpt')
-    with open(ckpoint_file_name, 'w'):
-        os.chmod(ckpoint_file_name, stat.S_IWUSR | stat.S_IRUSR)
+    ckpt_file_name = os.path.join(_cur_dir, './test1.ckpt')
+    with open(ckpt_file_name, 'w'):
+        os.chmod(ckpt_file_name, stat.S_IWUSR | stat.S_IRUSR)
 
     ckp_mgr.update_ckpoint_filelist(_cur_dir, "test")
     assert ckp_mgr.ckpoint_num == 1
 
-    ckp_mgr.remove_ckpoint_file(ckpoint_file_name)
+    ckp_mgr.remove_ckpoint_file(ckpt_file_name)
     ckp_mgr.update_ckpoint_filelist(_cur_dir, "test")
     assert ckp_mgr.ckpoint_num == 0
-    assert not os.path.exists(ckpoint_file_name)
+    assert not os.path.exists(ckpt_file_name)
 
     another_file_name = os.path.join(_cur_dir, './test2.ckpt')
     another_file_name = os.path.realpath(another_file_name)
@@ -197,6 +198,7 @@ def test_load_param_into_net_error_dict():
 
 def test_load_param_into_net_erro_dict_param():
     net = Net(10)
+    net.init_parameters_data()
     assert net.conv1.weight.default_input.asnumpy()[0][0][0][0] == 0
 
     parameter_dict = {}
@@ -209,6 +211,7 @@ def test_load_param_into_net_erro_dict_param():
 def test_load_param_into_net_has_more_param():
     """ test_load_param_into_net_has_more_param """
     net = Net(10)
+    net.init_parameters_data()
     assert net.conv1.weight.default_input.asnumpy()[0][0][0][0] == 0
 
     parameter_dict = {}
@@ -224,6 +227,7 @@ def test_load_param_into_net_has_more_param():
 
 def test_load_param_into_net_param_type_and_shape_error():
     net = Net(10)
+    net.init_parameters_data()
     assert net.conv1.weight.default_input.asnumpy()[0][0][0][0] == 0
 
     parameter_dict = {}
@@ -235,6 +239,7 @@ def test_load_param_into_net_param_type_and_shape_error():
 
 def test_load_param_into_net_param_type_error():
     net = Net(10)
+    net.init_parameters_data()
     assert net.conv1.weight.default_input.asnumpy()[0][0][0][0] == 0
 
     parameter_dict = {}
@@ -247,6 +252,7 @@ def test_load_param_into_net_param_type_error():
 
 def test_load_param_into_net_param_shape_error():
     net = Net(10)
+    net.init_parameters_data()
     assert net.conv1.weight.default_input.asnumpy()[0][0][0][0] == 0
 
     parameter_dict = {}
@@ -259,6 +265,7 @@ def test_load_param_into_net_param_shape_error():
 
 def test_load_param_into_net():
     net = Net(10)
+    net.init_parameters_data()
     assert net.conv1.weight.default_input.asnumpy()[0][0][0][0] == 0
 
     parameter_dict = {}
@@ -276,7 +283,7 @@ def test_exec_save_checkpoint():
 
     loss_net = WithLossCell(net, loss)
     train_network = TrainOneStepCell(loss_net, opt)
-    _exec_save_checkpoint(train_network, ckpoint_file_name="./new_ckpt.ckpt")
+    _exec_save_checkpoint(train_network, ckpt_file_name="./new_ckpt.ckpt")
 
     load_checkpoint("new_ckpt.ckpt")
 
@@ -289,13 +296,14 @@ def test_load_checkpoint_empty_file():
 
 class MYNET(nn.Cell):
     """ NET definition """
+
     def __init__(self):
         super(MYNET, self).__init__()
         self.conv = nn.Conv2d(3, 64, 3, has_bias=False, weight_init='normal', pad_mode='valid')
         self.bn = nn.BatchNorm2d(64)
         self.relu = nn.ReLU()
         self.flatten = nn.Flatten()
-        self.fc = nn.Dense(64*222*222, 3)  # padding=0
+        self.fc = nn.Dense(64 * 222 * 222, 3)  # padding=0
 
     def construct(self, x):
         x = self.conv(x)
@@ -306,100 +314,73 @@ class MYNET(nn.Cell):
         return out
 
 
+@non_graph_engine
 def test_export():
     net = MYNET()
     input_data = Tensor(np.random.randint(0, 255, [1, 3, 224, 224]).astype(np.float32))
-    export(net, input_data,  file_name="./me_export.pb", file_format="GEIR")
+    export(net, input_data, file_name="./me_export.pb", file_format="GEIR")
 
 
-class BatchNormTester(nn.Cell):
-    "used to test exporting network in training mode in onnx format"
-    def __init__(self, num_features):
-        super(BatchNormTester, self).__init__()
-        self.bn = nn.BatchNorm2d(num_features)
-
-    def construct(self, x):
-        return self.bn(x)
+@non_graph_engine
+def test_binary_export():
+    net = MYNET()
+    input_data = Tensor(np.random.randint(0, 255, [1, 3, 224, 224]).astype(np.float32))
+    export(net, input_data, file_name="./me_binary_export.pb", file_format="BINARY")
 
 
-def test_batchnorm_train_onnx_export():
-    input = Tensor(np.ones([1, 3, 32, 32]).astype(np.float32) * 0.01)
-    net = BatchNormTester(3)
-    net.set_train()
-    if not net.training:
-        raise ValueError('netowrk is not in training mode')
-    export(net, input, file_name='batch_norm.onnx', file_format='ONNX')
-    if not net.training:
-        raise ValueError('netowrk is not in training mode')
-
-
-class LeNet5(nn.Cell):
-    """LeNet5 definition"""
+class PrintNet(nn.Cell):
     def __init__(self):
-        super(LeNet5, self).__init__()
-        self.conv1 = nn.Conv2d(1, 6, 5, pad_mode='valid')
-        self.conv2 = nn.Conv2d(6, 16, 5, pad_mode='valid')
-        self.fc1 = nn.Dense(16 * 5 * 5, 120)
-        self.fc2 = nn.Dense(120, 84)
-        self.fc3 = nn.Dense(84, 10)
-        self.relu = nn.ReLU()
-        self.max_pool2d = nn.MaxPool2d(kernel_size=2, stride=2)
-        self.flatten = P.Flatten()
+        super(PrintNet, self).__init__()
+        self.print = P.Print()
 
-    def construct(self, x):
-        x = self.max_pool2d(self.relu(self.conv1(x)))
-        x = self.max_pool2d(self.relu(self.conv2(x)))
-        x = self.flatten(x)
-        x = self.relu(self.fc1(x))
-        x = self.relu(self.fc2(x))
-        x = self.fc3(x)
-        return x
-
-
-def test_lenet5_onnx_export():
-    input = Tensor(np.ones([1, 1, 32, 32]).astype(np.float32) * 0.01)
-    net = LeNet5()
-    export(net, input, file_name='lenet5.onnx', file_format='ONNX')
+    def construct(self, int8, uint8, int16, uint16, int32, uint32, int64, uint64, flt16, flt32, flt64, bool_,
+                  scale1, scale2):
+        self.print('============tensor int8:==============', int8)
+        self.print('============tensor int8:==============', int8)
+        self.print('============tensor uint8:==============', uint8)
+        self.print('============tensor int16:==============', int16)
+        self.print('============tensor uint16:==============', uint16)
+        self.print('============tensor int32:==============', int32)
+        self.print('============tensor uint32:==============', uint32)
+        self.print('============tensor int64:==============', int64)
+        self.print('============tensor uint64:==============', uint64)
+        self.print('============tensor float16:==============', flt16)
+        self.print('============tensor float32:==============', flt32)
+        self.print('============tensor float64:==============', flt64)
+        self.print('============tensor bool:==============', bool_)
+        self.print('============tensor scale1:==============', scale1)
+        self.print('============tensor scale2:==============', scale2)
+        return int8, uint8, int16, uint16, int32, uint32, int64, uint64, flt16, flt32, flt64, bool_, scale1, scale2
 
 
-@run_on_onnxruntime
-def test_lenet5_onnx_load_run():
-    onnx_file = 'lenet5.onnx'
-
-    input = Tensor(np.ones([1, 1, 32, 32]).astype(np.float32) * 0.01)
-    net = LeNet5()
-    export(net, input, file_name=onnx_file, file_format='ONNX')
-
-    import onnx
-    import onnxruntime as ort
-
-    print('--------------------- onnx load ---------------------')
-    # Load the ONNX model
-    model = onnx.load(onnx_file)
-    # Check that the IR is well formed
-    onnx.checker.check_model(model)
-    # Print a human readable representation of the graph
-    g = onnx.helper.printable_graph(model.graph)
-    print(g)
-
-    print('------------------ onnxruntime run ------------------')
-    ort_session = ort.InferenceSession(onnx_file)
-    input_map = {'x' : input.asnumpy()}
-    # provide only input x to run model
-    outputs = ort_session.run(None, input_map)
-    print(outputs[0])
-    # overwrite default weight to run model
-    for item in net.trainable_params():
-        input_map[item.name] = np.ones(item.default_input.asnumpy().shape, dtype=np.float32)
-    outputs = ort_session.run(None, input_map)
-    print(outputs[0])
+def test_print():
+    print_net = PrintNet()
+    int8 = Tensor(np.random.randint(100, size=(10, 10), dtype="int8"))
+    uint8 = Tensor(np.random.randint(100, size=(10, 10), dtype="uint8"))
+    int16 = Tensor(np.random.randint(100, size=(10, 10), dtype="int16"))
+    uint16 = Tensor(np.random.randint(100, size=(10, 10), dtype="uint16"))
+    int32 = Tensor(np.random.randint(100, size=(10, 10), dtype="int32"))
+    uint32 = Tensor(np.random.randint(100, size=(10, 10), dtype="uint32"))
+    int64 = Tensor(np.random.randint(100, size=(10, 10), dtype="int64"))
+    uint64 = Tensor(np.random.randint(100, size=(10, 10), dtype="uint64"))
+    float16 = Tensor(np.random.rand(224, 224).astype(np.float16))
+    float32 = Tensor(np.random.rand(224, 224).astype(np.float32))
+    float64 = Tensor(np.random.rand(224, 224).astype(np.float64))
+    bool_ = Tensor(np.arange(-10, 10, 2).astype(np.bool_))
+    scale1 = Tensor(np.array(1))
+    scale2 = Tensor(np.array(0.1))
+    print_net(int8, uint8, int16, uint16, int32, uint32, int64, uint64, float16, float32, float64, bool_, scale1,
+              scale2)
 
 
 def teardown_module():
-    files = ['parameters.ckpt', 'new_ckpt.ckpt', 'lenet5.onnx', 'batch_norm.onnx', 'empty.ckpt']
+    files = ['parameters.ckpt', 'new_ckpt.ckpt', 'empty.ckpt']
     for item in files:
         file_name = './' + item
         if not os.path.exists(file_name):
             continue
         os.chmod(file_name, stat.S_IWRITE)
         os.remove(file_name)
+    import shutil
+    if os.path.exists('./print'):
+        shutil.rmtree('./print')

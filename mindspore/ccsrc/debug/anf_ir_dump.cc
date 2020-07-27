@@ -14,6 +14,9 @@
  * limitations under the License.
  */
 #include "debug/anf_ir_dump.h"
+#if defined(_WIN32) || defined(_WIN64)
+#include <stdlib.h>
+#endif
 #include <fstream>
 #include <map>
 #include <memory>
@@ -21,9 +24,10 @@
 
 #include "ir/primitive.h"
 #include "ir/func_graph.h"
-#include "device/kernel_info.h"
+#include "runtime/device/kernel_info.h"
 #include "utils/graph_utils.h"
-#include "session/anf_runtime_algorithm.h"
+#include "backend/session/anf_runtime_algorithm.h"
+#include "frontend/parallel/ops_info/operator_info.h"
 
 namespace mindspore {
 const std::string ToShortString(const TypeId &typeId) {
@@ -88,21 +92,35 @@ void PrintNodeInputType(std::ostringstream &buffer, const AnfNodePtr &nd) {
   }
 }
 
+void PrintInputAndOutputInferType(std::ostringstream &buffer, const AnfNodePtr &nd) {
+  buffer << "      : (";
+  PrintNodeInputType(buffer, nd);
+  buffer << ") -> (";
+  PrintNodeOutputType(buffer, nd);
+  buffer << ")";
+}
+
 struct SubGraphIRInfo {
   int32_t local_var;
   std::ostringstream buffer;
   OrderedMap<AnfNodePtr, int32_t> local_var_map;
 };
 
-void DumpGrobalInfoEntry(const FuncGraphPtr &graph, std::ostringstream &buffer) {
+void DumpGlobalInfoEntry(const FuncGraphPtr &graph, std::ostringstream &buffer) {
   if (graph == nullptr) {
     return;
   }
 
   buffer << "#IR entry      : @" << graph->ToString() << "." << graph->debug_info()->get_id() << std::endl;
-  buffer << "#flags         :" << std::endl;
-  for (const auto &flag : graph->flags()) {
-    buffer << flag.first << " : " << flag.second << std::endl;
+  buffer << "#attrs         :" << std::endl;
+  for (const auto &attr : graph->attrs()) {
+    buffer << attr.first << " : ";
+    if (attr.second->isa<BoolImm>()) {
+      buffer << GetValue<bool>(attr.second);
+    } else if (attr.second->isa<StringImm>()) {
+      buffer << GetValue<std::string>(attr.second);
+    }
+    buffer << std::endl;
   }
 }
 
@@ -111,7 +129,7 @@ void DumpKernelInfo(const CNodePtr &node, const std::shared_ptr<SubGraphIRInfo> 
     return;
   }
   auto kernel_info = node->kernel_info();
-  if (kernel_info == nullptr || kernel_info->select_kernel_build_info() == nullptr) {
+  if (kernel_info == nullptr || !kernel_info->has_build_info()) {
     return;
   }
 
@@ -141,7 +159,7 @@ void DumpKernelInfo(const CNodePtr &node, const std::shared_ptr<SubGraphIRInfo> 
 
 void DumpParams(const FuncGraphPtr &graph, std::ostringstream &buffer, OrderedMap<AnfNodePtr, int32_t> *para_map) {
   if (graph == nullptr) {
-    MS_LOG(INFO) << "param graph is nullptr.";
+    MS_LOG(INFO) << "Param graph is nullptr.";
     return;
   }
   std::vector<AnfNodePtr> parameters = graph->parameters();
@@ -162,7 +180,7 @@ void DumpParams(const FuncGraphPtr &graph, std::ostringstream &buffer, OrderedMa
     // print parameters' type and shape
     PrintNodeOutputType(buffer, p);
     auto kernel_info = p->kernel_info();
-    if (kernel_info != nullptr && kernel_info->select_kernel_build_info() != nullptr) {
+    if (kernel_info != nullptr && kernel_info->has_build_info()) {
       buffer << "  :  ";
       auto type = AnfAlgo::GetOutputDeviceDataType(p, 0);
       auto format = AnfAlgo::GetOutputFormat(p, 0);
@@ -175,17 +193,17 @@ void DumpParams(const FuncGraphPtr &graph, std::ostringstream &buffer, OrderedMa
     if (para_map != nullptr) {
       (*para_map)[p] = para++;
     }
-    MS_LOG(DEBUG) << "record param: " << p->ToString() << " graph belong : " << p->func_graph()->ToString();
+    MS_LOG(DEBUG) << "Record param: " << p->ToString() << " graph belong : " << p->func_graph()->ToString();
   }
 }
 
 void DumpOperator(const AnfNodePtr &op, const std::shared_ptr<SubGraphIRInfo> &gsub) {
   if (op == nullptr) {
-    MS_LOG(INFO) << "param op is nullptr";
+    MS_LOG(INFO) << "Param op is nullptr";
     return;
   }
   if (gsub == nullptr) {
-    MS_LOG(INFO) << "param gsub is nullptr";
+    MS_LOG(INFO) << "Param gsub is nullptr";
     return;
   }
 
@@ -249,7 +267,7 @@ void DumpParallelInfo(const CNodePtr &node, const std::shared_ptr<SubGraphIRInfo
     return;
   }
 
-  auto operator_info = node->operator_info();
+  auto operator_info = node->GetUserData<parallel::OperatorInfo>();
   if (operator_info == nullptr) {
     return;
   }
@@ -338,7 +356,7 @@ void DumpCNode(const CNodePtr &nd, const FuncGraphPtr &sub_graph, OrderedMap<Anf
   }
 
   if (nd->inputs().empty()) {
-    MS_LOG(EXCEPTION) << "input of apply node is empty";
+    MS_LOG(EXCEPTION) << "Input of apply node is empty";
   }
 
   // print operator
@@ -376,7 +394,7 @@ void DumpIRInSubgraph(const std::vector<AnfNodePtr> &nodes, OrderedMap<AnfNodePt
     MS_EXCEPTION_IF_NULL(nd);
     FuncGraphPtr sub_graph = nd->func_graph();
     if (sub_graph == nullptr) {
-      MS_LOG(DEBUG) << "node[" << nd->ToString() << "] belongs to no graph!";
+      MS_LOG(DEBUG) << "Node[" << nd->ToString() << "] belongs to no graph!";
       continue;
     }
     std::shared_ptr<SubGraphIRInfo> gsub = (*sub_graphs)[sub_graph];
@@ -406,10 +424,16 @@ void DumpSubgraph(const OrderedMap<FuncGraphPtr, std::shared_ptr<SubGraphIRInfo>
   fout << std::endl;
 
   for (const auto &sg : *sub_graphs) {
-    fout << "subgraph flag:" << std::endl;
+    fout << "subgraph attr:" << std::endl;
     MS_EXCEPTION_IF_NULL(sg.first);
-    for (const auto &flag : sg.first->flags()) {
-      fout << flag.first << " : " << flag.second << std::endl;
+    for (const auto &attr : sg.first->attrs()) {
+      fout << attr.first << " : ";
+      if (attr.second->isa<BoolImm>()) {
+        fout << GetValue<bool>(attr.second);
+      } else if (attr.second->isa<StringImm>()) {
+        fout << GetValue<std::string>(attr.second);
+      }
+      fout << std::endl;
     }
     fout << "subgraph @" << sg.first->ToString() << ".";
     fout << sg.first->debug_info()->get_id() << "(";
@@ -430,13 +454,19 @@ void DumpIR(const std::string &filename, const FuncGraphPtr &graph, bool dump_fu
     return;
   }
   if (filename.size() > PATH_MAX) {
-    MS_LOG(ERROR) << "file path " << filename << " is too long.";
+    MS_LOG(ERROR) << "File path " << filename << " is too long.";
     return;
   }
   char real_path[PATH_MAX] = {0};
-  if (nullptr == realpath(filename.c_str(), real_path)) {
+#if defined(_WIN32) || defined(_WIN64)
+  if (_fullpath(real_path, filename.c_str(), PATH_MAX) == nullptr) {
     MS_LOG(DEBUG) << "dir " << filename << " does not exit.";
   }
+#else
+  if (nullptr == realpath(filename.c_str(), real_path)) {
+    MS_LOG(DEBUG) << "Dir " << filename << " does not exit.";
+  }
+#endif
 
   OrderedMap<AnfNodePtr, int32_t> para_map;
   std::string path_string = real_path;
@@ -452,7 +482,7 @@ void DumpIR(const std::string &filename, const FuncGraphPtr &graph, bool dump_fu
   auto nodes = TopoSort(graph->get_return(), SuccDeeperSimple, AlwaysInclude);
 
   // dump global info
-  DumpGrobalInfoEntry(graph, buffer);
+  DumpGlobalInfoEntry(graph, buffer);
   DumpParams(graph, buffer, &para_map);
 
   OrderedMap<FuncGraphPtr, std::shared_ptr<SubGraphIRInfo>> sub_graphs;

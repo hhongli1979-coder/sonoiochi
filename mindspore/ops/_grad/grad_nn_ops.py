@@ -14,21 +14,25 @@
 # ============================================================================
 
 """Define the grad rules of neural network related operations."""
-
+from mindspore.ops import _selected_grad_ops as SG
+from .grad_base import bprop_getters
 from .. import functional as F
 from .. import operations as P
-from ..operations import _grad_ops as G
 from ..composite.multitype_ops.zeros_like_impl import zeros_like
-from .grad_base import bprop_getters
+from ..operations import _grad_ops as G
+from ..operations import _inner_ops as inner
+from ... import context
+
 
 
 @bprop_getters.register(P.BiasAdd)
 def get_bprop_bias_add(self):
     """Grad definition for `BiasAdd` operation."""
-    bias_grad = G.BiasAddGrad()
+    bias_grad = SG.BiasAddGrad()
 
     def bprop(x, w, out, dout):
         return dout, bias_grad(dout)
+
     return bprop
 
 
@@ -49,6 +53,60 @@ def get_bprop_conv2d(self):
         dx = input_grad(dout, w, get_shape(x))
         dw = filter_grad(dout, x, get_shape(w))
         return dx, dw
+
+    return bprop
+
+
+@bprop_getters.register(inner.ExtractImagePatches)
+def get_bprop_extract_image_patches(self):
+    """Grad definition for `ExtractImagePatches` operation."""
+    get_shape = P.Shape()
+    reshape = P.Reshape()
+    extract_image_patches = inner.ExtractImagePatches(ksizes=self.ksizes,
+                                                      strides=self.strides,
+                                                      rates=self.rates,
+                                                      padding=self.padding)
+    concat = P.Concat(axis=-1)
+    expand_dims = P.ExpandDims()
+    scatter_nd = P.ScatterNd()
+    dtype = P.DType()
+    fill = P.Fill()
+    slice_op = P.Slice()
+    transpose = P.Transpose()
+    matmul = P.MatMul()
+
+    _, ksizes_row, ksizes_col, _ = self.ksizes
+
+    def bprop(x, out, dout):
+        x_shape = get_shape(x)
+        x_batch, x_row, x_col, x_depth = x_shape
+        x_indices_num = x_row * x_col + 1
+        x_idx = F.tuple_to_array(range(1, x_indices_num))
+        x_idx = reshape(x_idx, (1, x_row, x_col, 1))
+        x_idx_patch = extract_image_patches(x_idx)
+
+        out_shape = get_shape(out)
+        _, out_row, out_col, _ = out_shape
+        out_indices_num = out_row * out_col * ksizes_row * ksizes_col
+        out_idx = F.tuple_to_array(range(out_indices_num))
+        out_idx = reshape(out_idx, (1, out_row, out_col, ksizes_row * ksizes_col))
+
+        idx_tensor = concat((expand_dims(x_idx_patch, -1), expand_dims(out_idx, -1)))
+        idx_tensor = reshape(idx_tensor, (-1, 2))
+        sp_shape = (x_indices_num, out_indices_num)
+        sp_tensor = scatter_nd(idx_tensor, fill(dtype(dout), (out_indices_num,), 1), sp_shape)
+        sp_tensor = slice_op(sp_tensor, (1, 0), (x_indices_num - 1, out_indices_num))
+
+        grad = reshape(dout, (x_batch, out_row, out_col, ksizes_row, ksizes_col, x_depth))
+        grad = transpose(grad, (1, 2, 3, 4, 0, 5))
+        grad = reshape(grad, (-1, x_batch * x_depth))
+
+        jac = matmul(sp_tensor, grad)
+        dx = reshape(jac, (x_row, x_col, x_batch, x_depth))
+        dx = transpose(dx, (2, 0, 1, 3))
+
+        return (dx,)
+
     return bprop
 
 
@@ -69,6 +127,7 @@ def get_bprop_depthwise_conv2d_native(self):
         dx = input_grad(get_shape(x), w, dout)
         dw = filter_grad(x, get_shape(w), dout)
         return dx, dw
+
     return bprop
 
 
@@ -76,18 +135,48 @@ def get_bprop_depthwise_conv2d_native(self):
 def get_bprop_max_pool_with_argmax(self):
     """Grad definition for `MaxPoolWithArgmax` operation."""
     maxpool_grad = G.MaxPoolGradWithArgmax(
-        pad_mode=self.pad_mode,
-        window=self.window,
-        pad=self.pad,
-        stride=self.stride,
-        data_mode=self.data_mode,
-        ceil_mode=self.ceil_mode,
-        alpha=self.alpha,
-        beta=self.beta)
+        ksize=self.ksize,
+        strides=self.strides,
+        padding=self.padding)
 
     def bprop(x, out, dout):
         dx = maxpool_grad(x, dout[0], out[1])
         return (dx,)
+
+    return bprop
+
+
+@bprop_getters.register(G.MaxPoolGrad)
+def get_bprop_max_pool_grad_grad(self):
+    """Grad definition for `MaxPoolGrad` operation."""
+    maxpool_grad_grad = G.MaxPoolGradGrad(
+        ksize=self.ksize,
+        strides=self.strides,
+        padding=self.padding)
+
+    def bprop(x1, x2, grad, out, dout):
+        dx1 = zeros_like(x1)
+        dx2 = zeros_like(x2)
+        dgrad = maxpool_grad_grad(x1, x2, dout)
+        return (dx1, dx2, dgrad)
+
+    return bprop
+
+
+@bprop_getters.register(G.MaxPoolGradGrad)
+def get_bprop_max_pool_grad_grad_grad(self):
+    """Grad definition for `MaxPoolGradGrad` operation."""
+    maxpool_grad = G.MaxPoolGrad(
+        ksize=self.ksize,
+        strides=self.strides,
+        padding=self.padding)
+
+    def bprop(x1, x2, grad, out, dout):
+        dx1 = zeros_like(x1)
+        dx2 = zeros_like(x2)
+        dgrad = maxpool_grad(x1, x2, dout)
+        return (dx1, dx2, dgrad)
+
     return bprop
 
 
@@ -102,6 +191,7 @@ def get_bprop_max_pool_grad(self):
     def bprop(x, out, dout):
         dx = maxpool_grad(x, out, dout)
         return (dx,)
+
     return bprop
 
 
@@ -142,6 +232,7 @@ def get_bprop_dropout_gen_mask(self):
 
     def bprop(shape, keep_prob, out, dout):
         return (zeros_like(shape), zeros_like(keep_prob))
+
     return bprop
 
 
@@ -152,6 +243,7 @@ def get_bprop_dropout_do_mask(self):
 
     def bprop(x, y, keep_prob, out, dout):
         return (do_mask(dout, y, keep_prob), zeros_like(y), zeros_like(keep_prob))
+
     return bprop
 
 
@@ -163,6 +255,7 @@ def get_bprop_relu(self):
     def bprop(x, out, dout):
         dx = input_grad(dout, out)
         return (dx,)
+
     return bprop
 
 
@@ -174,6 +267,44 @@ def get_bprop_relu6(self):
     def bprop(x, out, dout):
         dx = input_grad(dout, x)
         return (dx,)
+
+    return bprop
+
+
+@bprop_getters.register(P.ReLUV2)
+def get_bprop_relu_v2(self):
+    """Grad definition for `ReLUV2` operation."""
+    input_grad = G.ReluGradV2()
+
+    def bprop(x, out, dout):
+        mask = out[1]
+        dx = input_grad(dout[0], mask)
+        return (dx,)
+
+    return bprop
+
+
+@bprop_getters.register(P.HSwish)
+def get_bprop_hswish(self):
+    """Grad definition for `HSwish` operation."""
+    input_grad = G.HSwishGrad()
+
+    def bprop(x, out, dout):
+        dx = input_grad(dout, x)
+        return (dx,)
+
+    return bprop
+
+
+@bprop_getters.register(P.HSigmoid)
+def get_bprop_hsigmoid(self):
+    """Grad definition for `HSigmoid` operation."""
+    input_grad = G.HSigmoidGrad()
+
+    def bprop(x, out, dout):
+        dx = input_grad(dout, x)
+        return (dx,)
+
     return bprop
 
 
@@ -183,8 +314,9 @@ def get_bprop_elu(self):
     input_grad = G.EluGrad()
 
     def bprop(x, out, dout):
-        dx = input_grad(dout, x)
+        dx = input_grad(dout, out)
         return (dx,)
+
     return bprop
 
 
@@ -196,6 +328,7 @@ def get_bprop_sigmoid(self):
     def bprop(x, out, dout):
         dx = input_grad(out, dout)
         return (dx,)
+
     return bprop
 
 
@@ -206,10 +339,10 @@ def get_bprop_softmax(self):
     sub = P.Sub()
     mul = P.Mul()
     axis = self.axis
-
     def bprop(x, out, dout):
-        dx = mul(sub(dout, sum_func(mul(dout, out), axis)), out)
+        dx = mul(out, sub(dout, sum_func(mul(out, dout), axis)))
         return (dx,)
+
     return bprop
 
 
@@ -221,17 +354,46 @@ def get_bprop_log_softmax(self):
     def bprop(x, out, dout):
         dx = logsoftmax_grad(out, dout)
         return (dx,)
+
+    return bprop
+
+
+@bprop_getters.register(P.Softplus)
+def get_bprop_softplus(self):
+    """Grad definition for `Softplus` operation."""
+    softplus_grad = G.SoftplusGrad()
+
+    def bprop(x, out, dout):
+        dx = softplus_grad(dout, x)
+        return (dx,)
+
+    return bprop
+
+
+@bprop_getters.register(P.Softsign)
+def get_bprop_softsign(self):
+    """Grad definition for `Softsign` operation."""
+    mul = P.Mul()
+    absolute = P.Abs()
+    div = P.Div()
+    square = P.Square()
+
+    def bprop(x, out, dout):
+        dx = mul(dout, div(1, square(1 + absolute(x))))
+        return (dx,)
+
     return bprop
 
 
 @bprop_getters.register(P.Tanh)
 def get_bprop_tanh(self):
     """Grad definition for `Tanh` operation."""
-    logsoftmax_grad = G.TanhGrad()
+    tanh_grad = SG.TanhGrad()
 
     def bprop(x, out, dout):
-        dx = logsoftmax_grad(out, dout)
+        dx = tanh_grad(out, dout)
         return (dx,)
+
     return bprop
 
 
@@ -243,6 +405,7 @@ def get_bprop_gelu(self):
     def bprop(x, out, dout):
         dx = input_grad(dout, x, out)
         return (dx,)
+
     return bprop
 
 
@@ -259,6 +422,7 @@ def get_bprop_fused_batch_norm(self):
         dscale = out[1]
         dbias = out[2]
         return dx, dscale, dbias, zeros_like(mean), zeros_like(variance)
+
     return bprop
 
 
@@ -272,16 +436,15 @@ def get_bprop_batch_norm(self):
         if is_training:
             saved_reserve_1 = out[3]
             saved_reserve_2 = out[4]
-            saved_reserve_3 = out[5]
         else:
             saved_reserve_1 = mean
             saved_reserve_2 = variance
-            saved_reserve_3 = variance
-        out = input_grad(dout[0], x, scale, saved_reserve_1, saved_reserve_2, saved_reserve_3)
+        out = input_grad(dout[0], x, scale, saved_reserve_1, saved_reserve_2)
         dx = out[0]
         dscale = out[1]
         dbias = out[2]
         return dx, dscale, dbias, zeros_like(mean), zeros_like(variance)
+
     return bprop
 
 
@@ -291,8 +454,10 @@ def get_bprop_layer_norm(self):
     layer_norm_grad = G.LayerNormGrad(self.begin_norm_axis, self.begin_params_axis)
 
     def bprop(x, gamma, beta, out, dout):
-        dx, d_gamma, d_beta = layer_norm_grad(x, dout[0], out[2], out[1], gamma)
+        dx, d_gamma, d_beta = layer_norm_grad(
+            x, dout[0], out[2], out[1], gamma)
         return dx, d_gamma, d_beta
+
     return bprop
 
 
@@ -304,6 +469,7 @@ def get_bprop_l2normalize(self):
     def bprop(x, out, dout):
         dx = input_grad(x, out, dout)
         return (dx,)
+
     return bprop
 
 
@@ -316,6 +482,7 @@ def get_bprop_softmax_cross_entropy_with_logits(self):
         grad = out[1]
         grad = grad * expand(dout[0], -1)
         return grad, zeros_like(labels)
+
     return bprop
 
 
@@ -333,6 +500,7 @@ def get_bprop_sparse_softmax_cross_entropy_with_logits(self):
             grad = F.depend(grad, out)
             grad = grad * dout
         return grad, zeros_like(labels)
+
     return bprop
 
 
@@ -344,6 +512,7 @@ def get_bprop_resize_bilinear(self):
     def bprop(x, out, dout):
         dx = resize_grad(dout, x)
         return (dx,)
+
     return bprop
 
 
@@ -352,7 +521,8 @@ def get_bprop_onehot(self):
     """Grad definition for `OneHot` operation."""
 
     def bprop(indices, depth, on_value, off_value, out, dout):
-        return zeros_like(indices), zeros_like(depth)
+        return zeros_like(indices), zeros_like(depth), zeros_like(on_value), zeros_like(off_value)
+
     return bprop
 
 
@@ -369,6 +539,7 @@ def get_bprop_top_kv2(self):
         updates = dout[0]
         shapes = shape_op(input_x)
         return scatter(indices, updates, shapes), zeros_like(k)
+
     return bprop
 
 
@@ -379,8 +550,30 @@ def get_bprop_smooth_l1_loss(self):
 
     def bprop(prediction, target, out, dout):
         dx = grad(prediction, target, dout)
-        return dx, zeros_like(target)
+        dy = grad(target, prediction, dout)
+        return dx, dy
 
+    return bprop
+
+
+@bprop_getters.register(P.L2Loss)
+def get_bprop_l2_loss(self):
+    """Grad definition for `L2Loss` operation."""
+
+    def bprop(x, out, dout):
+        dx = x * dout
+        return (dx,)
+
+    return bprop
+
+
+@bprop_getters.register(P.RNNTLoss)
+def get_bprop_rnnt_loss(self):
+    """Grad definition for `RNNTLoss` operation."""
+
+    def bprop(acts, labels, act_lens, label_lens, out, dout):
+        grad = out[1]
+        return grad, zeros_like(labels), zeros_like(act_lens), zeros_like(label_lens)
     return bprop
 
 
@@ -416,6 +609,14 @@ def get_bprop_lstm(self):
         bidirectional=self.bidirectional,
         dropout=self.dropout
     )
+    lstm_grad = G.LSTMGrad(
+        input_size=self.input_size,
+        hidden_size=self.hidden_size,
+        num_layers=self.num_layers,
+        has_bias=self.has_bias,
+        bidirectional=self.bidirectional,
+        dropout=self.dropout
+    )
 
     def bprop(x, hx, cx, w, out, dout):
         y, _, _, reserve, state = out
@@ -423,6 +624,17 @@ def get_bprop_lstm(self):
         dx, dhx, dcx = lstm_grad_data(y, dy, dhy, dcy, w, hx, cx, reserve, state)
         dw = lstm_grad_weight(F.depend(x, dx), hx, y, reserve, state)
         return dx, dhx, dcx, dw
+
+    #
+    def bprop_cpu(x, hx, cx, w, out, dout):
+        y, hy, cy, reserve, _ = out
+        dy, dhy, dcy, _, _ = dout
+        dx, dhx, dcx, dw = lstm_grad(x, hx, cx, w, y, hy, cy, dy, dhy, dcy, reserve)
+        return dx, dhx, dcx, dw
+
+    if context.get_context('device_target') == "CPU":
+        return bprop_cpu
+
     return bprop
 
 
@@ -434,6 +646,7 @@ def get_bprop_sigmoid_crossentropy_with_logits(self):
     def bprop(x, y, out, dout):
         dx = op(x, y, dout)
         return (dx, zeros_like(y))
+
     return bprop
 
 
@@ -450,6 +663,19 @@ def get_bprop_pad(self):
         shp = shape_op(x)
         dx = P.Slice()(dout, begin, shp)
         return (dx,)
+
+    return bprop
+
+
+@bprop_getters.register(P.MirrorPad)
+def get_bprop_mirror_pad(self):
+    """Grad definition for `MirrorPad` operation."""
+    mirror_pad_grad = G.MirrorPadGrad(self.mode)
+
+    def bprop(x, paddings, out, dout):
+        dx = mirror_pad_grad(dout, paddings)
+        return (dx, zeros_like(paddings))
+
     return bprop
 
 
@@ -463,7 +689,6 @@ def get_bprop_roi_align(self):
     sample_num = self.sample_num
 
     def bprop(inputs, rois, out, dout):
-        rois_shape = shape_op(rois)
         inputs_shape = shape_op(inputs)
         dx = G.ROIAlignGrad(inputs_shape,
                             pooled_height,
@@ -471,7 +696,7 @@ def get_bprop_roi_align(self):
                             spatial_scale,
                             sample_num,
                             )(dout, rois)
-        return dx, zeros_like(rois_shape)
+        return dx, zeros_like(rois)
 
     return bprop
 
@@ -491,7 +716,7 @@ def get_bprop_conv2d_backprop_input(self):
     def bprop(x, w, f_sizes, out, dout):
         dx = input_grad(dout, w)
         dw = filter_grad(x, dout, F.shape(w))
-        return dx, dw
+        return dx, dw, zeros_like(f_sizes)
 
     return bprop
 
@@ -504,5 +729,79 @@ def get_bprop_binary_cross_entropy(self):
     def bprop(x, y, weight, out, dout):
         dx = grad(x, y, dout, weight)
         return dx, zeros_like(y), zeros_like(weight)
+
+    return bprop
+
+
+@bprop_getters.register(P.Dropout)
+def get_bprop_dropout(self):
+    """Grad definition for `Dropout` operation."""
+    grad = P.DropoutGrad(self.keep_prob)
+
+    def bprop(x, out, dout):
+        _, mask = out
+        dy, _ = dout
+        dx = grad(dy, mask)
+        return (dx,)
+
+    return bprop
+
+
+@bprop_getters.register(P.CTCLoss)
+def get_bprop_ctc_loss(self):
+    """Grad definition for `CTCLoss` operation"""
+    expand = P.ExpandDims()
+
+    def bprop(inputs, labels_indices, labels_values, sequence_length, out, dout):
+        grad_loss = out[1]
+        grad = grad_loss * expand(dout[0], -1)
+        return grad, zeros_like(labels_indices), zeros_like(labels_values), zeros_like(sequence_length)
+
+    return bprop
+
+
+@bprop_getters.register(P.CTCLossV2)
+def get_bprop_ctc_loss_v2(self):
+    """Grad definition for `CTCLossV2` operation"""
+    expand = P.ExpandDims()
+
+    def bprop(inputs, labels, input_lengths, labels_lengths, out, dout):
+        grad_loss = out[1]
+        grad = grad_loss * expand(dout[0], -1)
+        return grad, zeros_like(labels), zeros_like(input_lengths), zeros_like(labels_lengths)
+
+    return bprop
+
+
+@bprop_getters.register(P.BasicLSTMCell)
+def get_bprop_basic_lstm_cell(self):
+    """Grad definition for `BasicLSTMCell` operation."""
+    basic_lstm_cell_cstate_grad = G.BasicLSTMCellCStateGrad(
+        forget_bias=self.forget_bias,
+        activation=self.activation
+    )
+
+    basic_lstm_cell_weight_grad = G.BasicLSTMCellWeightGrad()
+
+    basic_lstm_cell_input_grad = G.BasicLSTMCellInputGrad(keep_prob=self.keep_prob)
+
+    def bprop(x, h, c, w, b, out, dout):
+        _, _, it, jt, ft, ot, tanhct = out
+        dct, dht, _, _, _, _, _ = dout
+        dgate, dct_1 = basic_lstm_cell_cstate_grad(c, dht, dct, it, jt, ft, ot, tanhct)
+        dxt, dht = basic_lstm_cell_input_grad(dgate, w)
+        dw, db = basic_lstm_cell_weight_grad(F.depend(x, dxt), h, dgate)
+        return dxt, dht, dct_1, dw, db
+    return bprop
+
+
+@bprop_getters.register(P.LRN)
+def get_bprop_lrn(self):
+    """Grad definition for `LRN` operation."""
+    grad = G.LRNGrad(self.depth_radius, self.bias, self.alpha, self.beta)
+
+    def bprop(x, out, dout):
+        dx = grad(dout, x, out)
+        return (dx,)
 
     return bprop

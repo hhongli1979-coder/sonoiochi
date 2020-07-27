@@ -16,27 +16,32 @@
 # ============================================================================
 
 """Basic composite operations."""
+from functools import partial
+from types import FunctionType
 
-from ..._c_expression import EnvInstance_, GradOperation_, HyperMap_, MultitypeFuncGraph_, Tail_, TensorSlice_, \
-                             TupleAdd_, TupleSlice_, UnpackCall_, ZipOperation_, ListAppend_
+from mindspore import context
+from ..._c_expression import EnvInstance_, GradOperation_, HyperMap_, Map_, MultitypeFuncGraph_, Tail_, \
+                             TupleAdd_, TupleSlice_, UnpackCall_, ZipOperation_, ListAppend_, TupleGetItemTensor_
 from ...common import dtype as mstype
-from ...common.api import ms_function
+from ...common.api import ms_function, _pynative_exec, _wrap_func
 from .. import functional as F
-from .. import operations as P
+from ...common.parameter import Parameter
+from ...common.tensor import Tensor
 
-__all__ = [EnvInstance_, TensorSlice_, TupleAdd_, TupleSlice_, UnpackCall_]
+
+__all__ = [EnvInstance_, TupleAdd_, TupleSlice_, UnpackCall_, TupleGetItemTensor_]
 
 
-def add_flags(fn, **flags):
+def add_flags(fn=None, **flags):
     """
-    An interface to add flag for a function.
+    An decorator to add flag for a function.
 
     Note:
         Only supports bool value.
 
     Args:
-        fn (Function): Function or cell to add flag.
-        flags (bool): Flags use kwargs.
+        fn (Function): Function or cell to add flag. Default: None.
+        flags (dict): Flags use kwargs. Default: None.
 
     Returns:
         Function, the fn added flags.
@@ -44,11 +49,17 @@ def add_flags(fn, **flags):
     Examples:
         >>> add_flags(net, predit=True)
     """
-    # need set the attr and access on c++
-    if not hasattr(fn, "_mindspore_flags"):
-        fn._mindspore_flags = {}
-    fn._mindspore_flags.update({**flags})
-    return fn
+    def deco(fn):
+        # need set the attr and access on c++
+        if not hasattr(fn, "_mindspore_flags"):
+            fn._mindspore_flags = {}
+
+        fn._mindspore_flags.update({**flags})
+        return fn
+    ret = deco
+    if fn is not None:
+        ret = deco(fn)
+    return ret
 
 
 def core(fn=None, **flags):
@@ -103,18 +114,50 @@ class GradOperation(GradOperation_):
         GradOperation_.__init__(self, name, get_all, get_by_list, sens_param)
         self.grad_fn = None
         self.fn = None
+        self.need_forward = False
+
+    def _pynative_forward_run(self, args, fn):
+        """ Pynative forward run to build grad graph. """
+        if self.sens_param:
+            args = args[:-1]
+        for arg in args:
+            if not isinstance(arg, Tensor):
+                raise TypeError("grad inputs should be tensor in pynative mode")
+        if isinstance(fn, FunctionType):
+            _pynative_exec.set_grad_flag(True)
+            _pynative_exec.new_graph(fn, *args)
+            output = fn(*args)
+            _pynative_exec.end_graph(fn, output, *args)
+        else:
+            if fn.is_run and not fn.requires_grad:
+                raise ValueError("obj must set_grad.")
+            if not fn.is_run:
+                self.need_forward = True
+                print("already has forward run before grad by user")
+            if self.need_forward:
+                fn.set_grad()
+                fn(*args)
 
     def __call__(self, fn, weights=None):
         grad_ = GradOperation('grad', self.get_all, self.get_by_list, self.sens_param)
         if self.grad_fn is None or self.fn != fn:
-            if self.get_by_list:
-                @ms_function(obj=fn)
-                def after_grad(*args):
-                    return grad_(fn, weights)(*args)
+            if context.get_context("mode") == context.GRAPH_MODE:
+                if self.get_by_list:
+                    @ms_function(obj=fn)
+                    def after_grad(*args):
+                        return grad_(fn, weights)(*args)
+                else:
+                    @ms_function(obj=fn)
+                    def after_grad(*args):
+                        return grad_(fn)(*args)
             else:
-                @ms_function(obj=fn)
+                @_wrap_func
                 def after_grad(*args):
-                    return grad_(fn)(*args)
+                    self._pynative_forward_run(args, fn)
+                    _pynative_exec.grad(grad_, fn, weights, *args)
+                    out = _pynative_exec(*args)
+                    _pynative_exec.clear()
+                    return out
             self.grad_fn = after_grad
             self.fn = fn
         return self.grad_fn
@@ -144,7 +187,6 @@ class MultitypeFuncGraph(MultitypeFuncGraph_):
         >>> # `add` is a metagraph object which will add two objects according to
         >>> # input type using ".register" decorator.
         >>> add = MultitypeFuncGraph('add')
-
     """
 
     def __init__(self, name):
@@ -152,8 +194,15 @@ class MultitypeFuncGraph(MultitypeFuncGraph_):
         self.entries = list()
 
     def __call__(self, *args):
-        for sig, fn in self.entries:
-            if len(sig) != len(args):
+        def unwrap(arg):
+            if isinstance(arg, Parameter):
+                return arg.data
+            return arg
+        types = tuple(map(lambda arg: mstype.get_py_obj_dtype(unwrap(arg)), args))
+        for sigs, fn in self.entries:
+            if len(sigs) != len(types):
+                continue
+            if any(not mstype.issubclass_(type_, sig) for sig, type_ in zip(sigs, types)):
                 continue
             output = fn(*args)
             return output
@@ -162,8 +211,9 @@ class MultitypeFuncGraph(MultitypeFuncGraph_):
     def register(self, *type_names):
         """Register a function for the given type string."""
         def deco(fn):
+            types = tuple(map(mstype.typing.str_to_type, type_names))
             self.register_fn(type_names, fn)
-            self.entries.append((type_names, fn))
+            self.entries.append((types, fn))
             return fn
         return deco
 
@@ -198,37 +248,55 @@ class HyperMap(HyperMap_):
             HyperMap_.__init__(self)
 
     def __call__(self, *args):
-        func = args[0]
-        count = 0
-        count_max = 1
-        args_list = args[1:]
-        if self.ops is not None:
-            func = self.ops
-            args_list = args
-        for item in args_list:
-            if isinstance(item, (tuple, list)):
-                count_max = len(item)
-                break
+        func = self.ops
+        args_list = args
+        hypermap = self
+        if self.ops is None:
+            func = args[0]
+            args_list = args[1:]
+            hypermap = partial(self, func)
+        # is leaf
+        if not isinstance(args_list[0], (tuple, list)):
+            return func(*args_list)
+        return tuple(map(hypermap, *args_list))
 
-        def get_item(x):
-            nonlocal count
-            if isinstance(x, (tuple, list)):
-                return x[count]
-            return x
 
-        for i in range(count_max):
-            true_args = tuple(map(get_item, args_list))
-            func(*true_args)
-            count = i + 1
-        return True
+class Map(Map_):
+    """
+    Map will apply the set operation on input sequences.
 
-    def register(self, *type_names):
-        """Register a function for the given type string."""
+    Which will apply the operations of every elements of the sequence.
 
-        def deco(fn):
-            self.register_fn(type_names, fn)
-            return fn
-        return deco
+    Args:
+        ops (Union[MultitypeFuncGraph, None]): `ops` is the operation to apply. If `ops` is `None`,
+            the operations should be putted in the first input of the instance.
+
+    Inputs:
+        - **args** (Tuple[sequence]) - If `ops` is not `None`, all the inputs should be the same length sequences,
+          and each row of the sequences. e.g. If args length is 2, and for `i` in length of each sequence
+          `(args[0][i], args[1][i])` will be the input of the operation.
+
+          If `ops` is not `None`, the first input is the operation, and the other is inputs.
+
+    Outputs:
+        sequence, the output will be same type and same length of sequence from input and the value of each element
+        is the result of operation apply each row of element. e.g. `operation(args[0][i], args[1][i])`.
+    """
+
+    def __init__(self, ops=None):
+        self.ops = ops
+        if ops:
+            Map_.__init__(self, ops)
+        else:
+            Map_.__init__(self)
+
+    def __call__(self, *args):
+        func = self.ops
+        args_list = args
+        if self.ops is None:
+            func = args[0]
+            args_list = args[1:]
+        return tuple(map(func, *args_list))
 
 
 class _ListAppend(ListAppend_):
@@ -286,24 +354,4 @@ env_get = MultitypeFuncGraph("env_get")
 @env_get.register("EnvType", "Tensor")
 def _tensor_env_get(env, parameter):
     """Used to get env."""
-    return F.env_getitem(env, F.ref_to_embed(parameter), F.zeros_like_tensor(parameter))
-
-
-_mp_cast_helper = MultitypeFuncGraph('mixed_precision_cast_helper')
-
-
-@_mp_cast_helper.register("TypeType", "Number")
-@core
-def _mixed_precision_cast_helper_1(type_, x):
-    """if x is float cast to type."""
-    # type_ is place holder
-    return x
-
-
-@_mp_cast_helper.register("TypeType", "Tensor")
-@core
-def _mixed_precision_cast_helper_2(type_, x):
-    """if x is float cast to type."""
-    if F.issubclass_(F.dtype(x), mstype.float_):
-        return P.Cast()(x, type_)
-    return x
+    return F.env_getitem(env, F.ref_to_embed(parameter), F.zeros_like(parameter))

@@ -13,18 +13,24 @@
 # limitations under the License.
 # ============================================================================
 """Record the summary event."""
+import atexit
 import os
+import re
 import threading
-from mindspore import log as logger
-from ._summary_scheduler import WorkerScheduler, SummaryDataManager
-from ._summary_adapter import get_event_file_name, package_graph_event
-from ._event_writer import EventRecord
-from .._utils import _make_directory
-from ..._checkparam import _check_str_by_regular
 
+from mindspore import log as logger
+
+from ..._c_expression import Tensor
+from ..._checkparam import _check_str_by_regular
+from .._utils import _check_lineage_value, _check_to_numpy, _make_directory
+from ._summary_adapter import get_event_file_name, package_graph_event
+from ._writer_pool import WriterPool
+
+# for the moment, this lock is for caution's sake,
+# there are actually no any concurrencies happening.
+_summary_lock = threading.Lock()
 # cache the summary data
 _summary_tensor_cache = {}
-_summary_lock = threading.Lock()
 
 
 def _cache_summary_tensor_data(summary):
@@ -34,55 +40,94 @@ def _cache_summary_tensor_data(summary):
     Args:
          summary (list): [{"name": tag_name, "data": tensor}, {"name": tag_name, "data": tensor},...].
     """
-    _summary_lock.acquire()
-    if "SummaryRecord" in _summary_tensor_cache:
-        for record in summary:
-            _summary_tensor_cache["SummaryRecord"].append(record)
-    else:
-        _summary_tensor_cache["SummaryRecord"] = summary
-    _summary_lock.release()
-    return True
+    with _summary_lock:
+        for item in summary:
+            _summary_tensor_cache[item['name']] = item['data']
+        return True
+
+
+def _get_summary_tensor_data():
+    global _summary_tensor_cache
+    with _summary_lock:
+        data = _summary_tensor_cache
+        _summary_tensor_cache = {}
+        return data
+
+
+def _dictlist():
+    from collections import defaultdict
+    return defaultdict(list)
 
 
 class SummaryRecord:
     """
-    Summary log record.
+    SummaryRecord is used to record the summary data and lineage data.
 
-    SummaryRecord is used to record the summary value.
-    The API will create an event file in a given directory and add summaries and events to it.
+    The API will create a summary file and lineage files lazily in a given directory and writes data to them.
+    It writes the data to files by executing the 'record' method. In addition to record the data bubbled up from
+    the network by defining the summary operators, SummaryRecord also supports to record extra data which
+    can be added by calling add_value.
+
+    Note:
+        1. Make sure to close the SummaryRecord at the end, or the process will not exit.
+           Please see the Example section below on how to properly close with two ways.
+        2. The SummaryRecord instance can only allow one at a time, otherwise it will cause problems with data writes.
 
     Args:
         log_dir (str): The log_dir is a directory location to save the summary.
-        queue_max_size (int): The capacity of event queue.(reserved). Default: 0.
-        flush_time (int): Frequency to flush the summaries to disk, the unit is second. Default: 120.
+        queue_max_size (int): Deprecated. The capacity of event queue.(reserved). Default: 0.
+        flush_time (int): Deprecated. Frequency to flush the summaries to disk, the unit is second. Default: 120.
         file_prefix (str): The prefix of file. Default: "events".
         file_suffix (str): The suffix of file. Default: "_MS".
         network (Cell): Obtain a pipeline through network for saving graph summary. Default: None.
+        max_file_size (Optional[int]): The maximum size in bytes each file can be written to the disk. \
+            Unlimited by default.
 
     Raises:
-        TypeError: If `queue_max_size` and `flush_time` is not int, or `file_prefix` and `file_suffix` is not str.
+        TypeError: If `max_file_size`, `queue_max_size` or `flush_time` is not int, \
+            or `file_prefix` and `file_suffix` is not str.
         RuntimeError: If the log_dir can not be resolved to a canonicalized absolute pathname.
 
     Examples:
-        >>> summary_record = SummaryRecord(log_dir="/opt/log", queue_max_size=50, flush_time=6,
-        >>>                                file_prefix="xxx_", file_suffix="_yyy")
+        >>> # use in with statement to auto close
+        >>> with SummaryRecord(log_dir="./summary_dir") as summary_record:
+        >>>     pass
+        >>>
+        >>> # use in try .. finally .. to ensure closing
+        >>> try:
+        >>>     summary_record = SummaryRecord(log_dir="./summary_dir")
+        >>> finally:
+        >>>     summary_record.close()
     """
+
     def __init__(self,
                  log_dir,
                  queue_max_size=0,
                  flush_time=120,
                  file_prefix="events",
                  file_suffix="_MS",
-                 network=None):
+                 network=None,
+                 max_file_size=None):
+
+        self._closed, self._event_writer = False, None
+        self._mode, self._data_pool = 'train', _dictlist()
 
         _check_str_by_regular(file_prefix)
         _check_str_by_regular(file_suffix)
+
         self.log_path = _make_directory(log_dir)
+
+        if not isinstance(max_file_size, (int, type(None))):
+            raise TypeError("The 'max_file_size' should be int type.")
 
         if not isinstance(queue_max_size, int) or not isinstance(flush_time, int):
             raise TypeError("`queue_max_size` and `flush_time` should be int")
         if not isinstance(file_prefix, str) or not isinstance(file_suffix, str):
             raise TypeError("`file_prefix` and `file_suffix`  should be str.")
+
+        if max_file_size is not None and max_file_size < 0:
+            logger.warning("The 'max_file_size' should be greater than 0.")
+            max_file_size = None
 
         self.queue_max_size = queue_max_size
         if queue_max_size < 0:
@@ -97,99 +142,187 @@ class SummaryRecord:
 
         self.prefix = file_prefix
         self.suffix = file_suffix
-
-        # create the summary writer file
-        self.event_file_name = get_event_file_name(self.prefix, self.suffix)
-        if self.log_path[-1:] == '/':
-            self.full_file_name = self.log_path + self.event_file_name
-        else:
-            self.full_file_name = self.log_path + '/' + self.event_file_name
-
-        try:
-            self.full_file_name = os.path.realpath(self.full_file_name)
-        except Exception as ex:
-            raise RuntimeError(ex)
-        self.event_writer = EventRecord(self.full_file_name, self.flush_time)
-        self.writer_id = SummaryDataManager.summary_file_set(self.event_writer)
-        self.worker_scheduler = WorkerScheduler(self.writer_id)
-
-        self.step = 0
-        self._closed = False
         self.network = network
         self.has_graph = False
 
-    def record(self, step, train_network=None):
+        # create the summary writer file
+        self.event_file_name = get_event_file_name(self.prefix, self.suffix)
+        try:
+            self.full_file_name = os.path.join(self.log_path, self.event_file_name)
+        except Exception as ex:
+            raise RuntimeError(ex)
+
+        self._event_writer = WriterPool(log_dir,
+                                        max_file_size,
+                                        summary=self.full_file_name,
+                                        lineage=get_event_file_name('events', '_lineage'))
+        atexit.register(self.close)
+
+    def __enter__(self):
+        """Enter the context manager."""
+        if self._closed:
+            raise ValueError('SummaryRecord has been closed.')
+        return self
+
+    def __exit__(self, *err):
+        """Exit the context manager."""
+        self.close()
+
+    def set_mode(self, mode):
+        """
+        Set the mode for the recorder to be aware. The mode is set 'train' by default.
+
+        Args:
+            mode (str): The mode to set, which should be 'train' or 'eval'.
+
+        Raises:
+            ValueError: When the mode is not recognized.
+
+        Examples:
+            >>> with SummaryRecord(log_dir="./summary_dir", file_prefix="xxx_", file_suffix="_yyy") as summary_record:
+            >>>     summary_record.set_mode('eval')
+        """
+        mode_spec = 'train', 'eval'
+        if mode not in mode_spec:
+            raise ValueError(f'{repr(mode)} is not a recognized mode.')
+        self._mode = mode
+
+    def add_value(self, plugin, name, value):
+        """
+        Add value to be record later on.
+
+        When the plugin is 'tensor', 'scalar', 'image' or 'histogram',
+        the name should be the tag name, and the value should be a Tensor.
+
+        When the plugin plugin is 'graph', the value should be a GraphProto.
+
+        When the plugin 'dataset_graph', 'train_lineage', 'eval_lineage',
+        or 'custom_lineage_data', the value should be a proto message.
+
+
+        Args:
+            plugin (str): The plugin for the value.
+            name (str): The name for the value.
+            value (Union[Tensor, GraphProto, TrainLineage, EvaluationLineage, DatasetGraph, UserDefinedInfo]): \
+                The value to store.
+
+                - GraphProto: The 'value' should be a serialized string this type when the plugin is 'graph'.
+                - Tensor: The 'value' should be this type when the plugin is 'scalar', 'image', 'tensor' or 'histogram'.
+                - TrainLineage: The 'value' should be this type when the plugin is 'train_lineage'.
+                - EvaluationLineage: The 'value' should be this type when the plugin is 'eval_lineage'.
+                - DatasetGraph: The 'value' should be this type when the plugin is 'dataset_graph'.
+                - UserDefinedInfo: The 'value' should be this type when the plugin is 'custom_lineage_data'.
+
+        Raises:
+            ValueError: When the name is not valid.
+            TypeError: When the value is not a Tensor.
+
+        Examples:
+            >>> with SummaryRecord(log_dir="./summary_dir", file_prefix="xxx_", file_suffix="_yyy") as summary_record:
+            >>>     summary_record.add_value('scalar', 'loss', Tensor(0.1))
+        """
+        if plugin in ('tensor', 'scalar', 'image', 'histogram'):
+            if not name or not isinstance(name, str):
+                raise ValueError(f'{repr(name)} is not a valid tag name.')
+            if not isinstance(value, Tensor):
+                raise TypeError(f'Expect the value to be Tensor, but got {type(value).__name__}')
+            np_value = _check_to_numpy(plugin, value)
+            if name in {item['tag'] for item in self._data_pool[plugin]}:
+                entry = repr(f'{name}/{plugin}')
+                logger.warning(f'{entry} has duplicate values. Only the newest one will be recorded.')
+            self._data_pool[plugin].append(dict(tag=name, value=np_value))
+
+        elif plugin in ('train_lineage', 'eval_lineage', 'dataset_graph', 'custom_lineage_data'):
+            _check_lineage_value(plugin, value)
+            self._data_pool[plugin].append(dict(value=value.SerializeToString()))
+        elif plugin == 'graph':
+            package_graph_event(value)
+            self._data_pool[plugin].append(dict(value=value))
+        else:
+            raise ValueError(f'No such plugin of {repr(plugin)}')
+
+    def record(self, step, train_network=None, plugin_filter=None):
         """
         Record the summary.
 
         Args:
             step (int): Represents training step number.
             train_network (Cell): The network that called the callback.
-
-        Examples:
-            >>> summary_record = SummaryRecord(log_dir="/opt/log", queue_max_size=50, flush_time=6,
-            >>>                                file_prefix="xxx_", file_suffix="_yyy")
-            >>> summary_record.record(step=2)
+            plugin_filter (Optional[Callable[[str], bool]]): The filter function, \
+                which is used to filter out plugins from being written by return False.
 
         Returns:
             bool, whether the record process is successful or not.
+
+        Examples:
+            >>> with SummaryRecord(log_dir="./summary_dir", file_prefix="xxx_", file_suffix="_yyy") as summary_record:
+            >>>     summary_record.record(step=2)
         """
-        logger.info("SummaryRecord step is %r.", step)
+        logger.debug("SummaryRecord step is %r.", step)
         if self._closed:
             logger.error("The record writer is closed.")
             return False
         if not isinstance(step, int) or isinstance(step, bool):
             raise ValueError("`step` should be int")
         # Set the current summary of train step
-        self.step = step
-
-        if self.network is not None and self.has_graph is False:
+        if self.network is not None and not self.has_graph:
             graph_proto = self.network.get_func_graph_proto()
             if graph_proto is None and train_network is not None:
                 graph_proto = train_network.get_func_graph_proto()
             if graph_proto is None:
                 logger.error("Failed to get proto for graph")
             else:
-                self.event_writer.write_event_to_file(
-                    package_graph_event(graph_proto).SerializeToString())
-                self.event_writer.flush()
+                self._event_writer.write({'graph': [{'step': step, 'value': graph_proto}]})
                 self.has_graph = True
+                if not _summary_tensor_cache:
+                    return True
 
-        data = _summary_tensor_cache.get("SummaryRecord")
-        if data is None:
-            logger.error("The step(%r) does not have record data.", self.step)
-            return False
-        if self.queue_max_size > 0 and len(data) > self.queue_max_size:
-            logger.error("The size of data record is %r, which is greater than queue_max_size %r.", len(data),
-                         self.queue_max_size)
+        if self._mode == 'train':
+            self._add_summary_tensor_data()
 
-        # clean the data of cache
-        del _summary_tensor_cache["SummaryRecord"]
-
-        # process the data
-        self.worker_scheduler.dispatch(self.step, data)
-
-        # count & flush
-        self.event_writer.count_event()
-        self.event_writer.flush_cycle()
-
-        logger.debug("Send the summary data to scheduler for saving, step = %d", self.step)
+        if not plugin_filter:
+            self._event_writer.write(self._consume_data_pool(step))
+        else:
+            filtered = {}
+            for plugin, datalist in self._consume_data_pool(step).items():
+                if plugin_filter(plugin):
+                    filtered[plugin] = datalist
+            self._event_writer.write(filtered)
         return True
+
+    def _add_summary_tensor_data(self):
+        summary_data = _get_summary_tensor_data()
+        if not summary_data:
+            logger.debug(f'No summary data bubbled from the network.')
+        for name, tensor in summary_data.items():
+            tag, plugin = SummaryRecord._parse_from(name)
+            if (tag, plugin) == (None, None):
+                logger.warning("The name(%r) is invalid, expected 'TAG[:TYPE]'.", name)
+            else:
+                self.add_value(plugin.lower(), tag, tensor)
+
+    def _consume_data_pool(self, step):
+        try:
+            for values in self._data_pool.values():
+                for value in values:
+                    value['step'] = step
+            return self._data_pool
+        finally:
+            self._data_pool = _dictlist()
 
     @property
     def log_dir(self):
         """
         Get the full path of the log file.
 
-        Examples:
-            >>> summary_record = SummaryRecord(log_dir="/opt/log", queue_max_size=50, flush_time=6,
-            >>>                                file_prefix="xxx_", file_suffix="_yyy")
-            >>> print(summary_record.log_dir)
-
         Returns:
-            String, the full path of log file.
+            str, the full path of log file.
+
+        Examples:
+            >>> with SummaryRecord(log_dir="./summary_dir", file_prefix="xxx_", file_suffix="_yyy") as summary_record:
+            >>>     print(summary_record.log_dir)
         """
-        return self.event_writer.full_file_name
+        return self.full_file_name
 
     def flush(self):
         """
@@ -198,39 +331,37 @@ class SummaryRecord:
         Call it to make sure that all pending events have been written to disk.
 
         Examples:
-            >>> summary_record = SummaryRecord(log_dir="/opt/log", queue_max_size=50, flush_time=6,
-            >>>                                file_prefix="xxx_", file_suffix="_yyy")
-            >>> summary_record.flush()
+            >>> with SummaryRecord(log_dir="./summary_dir", file_prefix="xxx_", file_suffix="_yyy") as summary_record:
+            >>>     summary_record.flush()
         """
         if self._closed:
             logger.error("The record writer is closed and can not flush.")
-        else:
-            self.event_writer.flush()
+        elif self._event_writer:
+            self._event_writer.flush()
 
     def close(self):
         """
-        Flush all events and close summary records.
+        Flush all events and close summary records. Please use with statement to autoclose.
 
         Examples:
-            >>> summary_record = SummaryRecord(log_dir="/opt/log", queue_max_size=50, flush_time=6,
-            >>>                                file_prefix="xxx_", file_suffix="_yyy")
-            >>> summary_record.close()
+            >>> try:
+            >>>     summary_record = SummaryRecord(log_dir="./summary_dir")
+            >>> finally:
+            >>>     summary_record.close()
         """
-        if not self._closed:
-            self._check_data_before_close()
-            self.worker_scheduler.close()
+        if not self._closed and self._event_writer:
             # event writer flush and close
-            self.event_writer.close()
+            logger.info('Please wait it may take quite some time to finish writing and closing.')
+            atexit.unregister(self.close)
+            self._event_writer.close()
             self._closed = True
 
-    def __del__(self):
-        """Process exit is called."""
-        if hasattr(self, "worker_scheduler"):
-            if self.worker_scheduler:
-                self.close()
-
-    def _check_data_before_close(self):
-        "Check whether there is any data in the cache, and if so, call record"
-        data = _summary_tensor_cache.get("SummaryRecord")
-        if data is not None:
-            self.record(self.step)
+    @staticmethod
+    def _parse_from(name: str = None):
+        """Parse the tag and type from name."""
+        if not isinstance(name, str):
+            return None, None
+        match = re.match(r'(.+)\[:(.+)\]', name)
+        if match:
+            return match.groups()
+        return None, None

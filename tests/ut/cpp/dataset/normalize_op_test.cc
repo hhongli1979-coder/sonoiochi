@@ -15,8 +15,8 @@
  */
 #include "common/common.h"
 #include "common/cvop_common.h"
-#include "dataset/kernels/image/normalize_op.h"
-#include "dataset/core/cv_tensor.h"
+#include "minddata/dataset/kernels/image/normalize_op.h"
+#include "minddata/dataset/core/cv_tensor.h"
 #include "utils/log_adapter.h"
 #include <opencv2/opencv.hpp>
 
@@ -51,7 +51,7 @@ TEST_F(MindDataTestNormalizeOP, TestOp) {
   cv::Mat cv_output_image;
   cv_output_image = p->mat();
 
-  std::cout << "Storing output file to : " << output_filename << std::endl;
+  MS_LOG(DEBUG) << "Storing output file to : " << output_filename << std::endl;
   cv::FileStorage file(output_filename, cv::FileStorage::WRITE);
   file << "imageData" << cv_output_image;
 }

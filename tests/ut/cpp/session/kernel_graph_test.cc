@@ -15,10 +15,11 @@
  */
 
 #include "common/common_test.h"
-#include "operator/ops.h"
-#include "session/kernel_graph.h"
-#include "session/anf_runtime_algorithm.h"
-#include "mindspore/ccsrc/device/kernel_info.h"
+#include "ir/param_value.h"
+#include "frontend/operator/ops.h"
+#include "backend/session/kernel_graph.h"
+#include "backend/session/anf_runtime_algorithm.h"
+#include "mindspore/ccsrc/runtime/device/kernel_info.h"
 #include "utils/utils.h"
 
 namespace mindspore {
@@ -41,7 +42,7 @@ TEST_F(KernelGraphTest, NewValueNode) {
   auto x_abstract = std::make_shared<abstract::AbstractTensor>(kFloat32, shape);
   add_value->set_abstract(x_abstract);
   add_value->set_kernel_info(std::make_shared<KernelInfo>());
-  auto mutable_kernel_info = add_value->kernel_info();
+  auto mutable_kernel_info = dynamic_cast<device::KernelInfo *>(add_value->kernel_info());
   MS_EXCEPTION_IF_NULL(mutable_kernel_info);
   std::shared_ptr<KernelBuildInfoBuilder> builder = std::make_shared<KernelBuildInfoBuilder>();
   builder->SetOutputsFormat({kOpFormat_FRAC_Z});
@@ -59,7 +60,7 @@ TEST_F(KernelGraphTest, NewParameter) {
   auto anf_graph = std::make_shared<FuncGraph>();
   auto kernel_graph = std::make_shared<KernelGraph>();
   // test nullptr as input
-  auto new_paramter = kernel_graph->NewParameter(nullptr);
+  auto new_paramter = kernel_graph->NewParameter();
   EXPECT_NE(new_paramter, nullptr);
   EXPECT_TRUE(new_paramter->isa<Parameter>());
   EXPECT_EQ(AnfAlgo::GetOutputFormat(new_paramter, 0), kOpFormat_DEFAULT);
@@ -81,8 +82,8 @@ TEST_F(KernelGraphTest, NewParameter) {
   // test weight parameter node as input
   auto weight_parameter_node = anf_graph->add_parameter();
   MS_EXCEPTION_IF_NULL(weight_parameter_node);
-  py::object obj;
-  weight_parameter_node->set_default_param(obj);
+  auto param_value_new = std::make_shared<ParamValue>();
+  weight_parameter_node->set_default_param(param_value_new);
   weight_parameter_node->set_abstract(x_abstract);
   auto new_weight_parameter_node = kernel_graph->NewParameter(weight_parameter_node);
   EXPECT_NE(new_weight_parameter_node, nullptr);
@@ -140,11 +141,11 @@ TEST_F(KernelGraphTest, SetExecOrderByDefault) {
   std::vector<int> shape = {2, 32, 224, 224};
   auto abstract = std::make_shared<abstract::AbstractTensor>(kFloat32, shape);
 
-  auto x_parameter = kernel_graph->add_parameter();
+  auto x_parameter = kernel_graph->NewParameter();
   MS_EXCEPTION_IF_NULL(x_parameter);
   x_parameter->set_name("x_parameter");
   x_parameter->set_abstract(abstract);
-  auto y_parameter = kernel_graph->add_parameter();
+  auto y_parameter = kernel_graph->NewParameter();
   MS_EXCEPTION_IF_NULL(y_parameter);
   y_parameter->set_name("y_parameter");
   y_parameter->set_abstract(abstract);
@@ -153,7 +154,7 @@ TEST_F(KernelGraphTest, SetExecOrderByDefault) {
   MS_EXCEPTION_IF_NULL(add);
   add->set_abstract(abstract);
 
-  auto z_parameter = kernel_graph->add_parameter();
+  auto z_parameter = kernel_graph->NewParameter();
   MS_EXCEPTION_IF_NULL(z_parameter);
   z_parameter->set_name("z_parameter");
   z_parameter->set_abstract(abstract);

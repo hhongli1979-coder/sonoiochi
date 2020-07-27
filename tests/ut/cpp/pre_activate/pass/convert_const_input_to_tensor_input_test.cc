@@ -15,13 +15,13 @@
  */
 #include "common/backend_common_test.h"
 #include "ir/anf.h"
-#include "ir/meta_tensor.h"
+#include "ir/tensor.h"
 #include "debug/anf_ir_dump.h"
 #include "common/py_func_graph_fetcher.h"
-#include "session/anf_runtime_algorithm.h"
-#include "pre_activate/common/optimizer.h"
-#include "pre_activate/common/pass_manager.h"
-#include "pre_activate/pass/convert_const_input_to_tensor_input.h"
+#include "backend/session/anf_runtime_algorithm.h"
+#include "backend/optimizer/common/optimizer.h"
+#include "backend/optimizer/common/pass_manager.h"
+#include "backend/optimizer/pass/convert_const_input_to_tensor_input.h"
 #include "utils/utils.h"
 
 namespace mindspore {
@@ -99,13 +99,18 @@ TEST_F(TestHWConstInputToTensorInput, test_value_tuple_tensor_input) {
   EXPECT_NE(ret->input(1)->cast<CNodePtr>(), nullptr);
   auto cnode = ret->input(1)->cast<CNodePtr>()->input(1)->cast<CNodePtr>();
   EXPECT_EQ(AnfAlgo::GetCNodeName(cnode), prim::kPrimDropoutGenMask->name());
-  auto input1 = cnode->input(1);
-  ASSERT_TRUE(input1 != nullptr);
-  EXPECT_TRUE(IsValueNode<tensor::Tensor>(input1));
-  auto tensor = input1->cast<ValueNodePtr>()->value()->cast<tensor::TensorPtr>();
-  ASSERT_TRUE(tensor != nullptr);
-  auto data = tensor->data_c(false);
-  EXPECT_EQ(vector<int>((int *)data, (int *)data + 4), vector<int>({2, 4, 2, 2}));
+  std::vector<int> out;
+  for (size_t i = 1; i <= 4; i++) {
+    auto input = cnode->input(i);
+    ASSERT_TRUE(input != nullptr);
+    EXPECT_TRUE(IsValueNode<tensor::Tensor>(input));
+    auto tensor = input->cast<ValueNodePtr>()->value()->cast<tensor::TensorPtr>();
+    ASSERT_TRUE(tensor != nullptr);
+    int *data = (int *)(tensor->data_c());
+    ASSERT_TRUE(data != nullptr);
+    out.push_back(*data);
+  }
+  EXPECT_EQ(out, std::vector<int>({2, 4, 2, 2}));
 }
 }  // namespace opt
 }  // namespace mindspore

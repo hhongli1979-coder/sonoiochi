@@ -19,7 +19,8 @@
 
 #include "common/common_test.h"
 #include "ir/value.h"
-#include "operator/ops.h"
+#include "ir/primitive_py.h"
+#include "frontend/operator/ops.h"
 #include "./common.h"
 
 namespace mindspore {
@@ -340,7 +341,7 @@ TEST_F(TestOps, ResolveTest) {
 }
 
 TEST_F(TestOps, PartialTest) {
-  auto prim = std::make_shared<Primitive>("partial");
+  auto prim = std::make_shared<Primitive>("Partial");
   ASSERT_EQ(prim->name(), kPrimPartial->name());
 }
 
@@ -390,7 +391,7 @@ TEST_F(TestOps, Conv2dAttrTest) {
 }
 
 TEST_F(TestOps, CustomOpAttrTest) {
-  Primitive prim("CustomOp", kPrimTypePyInferShape);
+  Primitive prim("CustomOp", true, kPrimTypePyInferShape);
   prim.SetAttrs({
     {"attr1", MakeValue(3)},
     {"attr2", MakeValue(1)},
@@ -453,8 +454,7 @@ TEST_F(TestOps, GetConv2DPrimPyTest) {
   ASSERT_TRUE(conv2d_ptr);
   if (nullptr != conv2d_ptr) {
     MS_LOG(INFO) << "Get PrimitivePyPtr: " << conv2d_ptr->name();
-    auto func = conv2d_ptr->GetComputeFunction();
-    if (py::isinstance<py::none>(func)) {
+    if(!conv2d_ptr->HasComputeFunction()){
       MS_LOG(EXCEPTION) << "" << conv2d_ptr->name() << "'s compute function is not implemented";
     }
 

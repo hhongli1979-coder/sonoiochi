@@ -14,67 +14,28 @@
 # ============================================================================
 
 """Less op"""
-from mindspore.ops.op_info_register import op_info_register
+from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
+
+less_op_info = TBERegOp("Less") \
+    .fusion_type("OPAQUE") \
+    .async_flag(False) \
+    .binfile_name("less.so") \
+    .compute_cost(10) \
+    .kernel_name("less") \
+    .partial_flag(True) \
+    .input(0, "x1", False, "required", "all") \
+    .input(1, "x2", False, "required", "all") \
+    .output(0, "y", False, "required", "all") \
+    .op_pattern("broadcast") \
+    .dtype_format(DataType.I8_None, DataType.I8_None, DataType.BOOL_None) \
+    .dtype_format(DataType.U8_None, DataType.U8_None, DataType.BOOL_None) \
+    .dtype_format(DataType.I32_None, DataType.I32_None, DataType.BOOL_None) \
+    .dtype_format(DataType.F16_None, DataType.F16_None, DataType.BOOL_None) \
+    .dtype_format(DataType.F32_None, DataType.F32_None, DataType.BOOL_None) \
+    .get_op_info()
 
 
-@op_info_register("""{
-    "op_name": "Less",
-    "imply_type": "TBE",
-    "fusion_type": "OPAQUE",
-    "async_flag": false,
-    "binfile_name": "less.so",
-    "compute_cost": 10,
-    "kernel_name": "less",
-    "partial_flag": true,
-    "attr": [
-
-    ],
-    "inputs": [
-        {
-            "index": 0,
-            "dtype": [
-                "float16","float16","float","float","int32","int32","int8","int8","uint8","uint8"
-            ],
-            "format": [
-                "DefaultFormat","NC1HWC0","DefaultFormat","NC1HWC0","DefaultFormat",
-                "NC1HWC0","DefaultFormat","NC1HWC0","DefaultFormat","NC1HWC0"
-            ],
-            "name": "x1",
-            "need_compile": false,
-            "param_type": "required",
-            "shape": "all"
-        },
-        {
-            "index": 1,
-            "dtype": [
-                "float16","float16","float","float","int32","int32","int8","int8","uint8","uint8"
-            ],
-            "format": [
-                "DefaultFormat","NC1HWC0","DefaultFormat","NC1HWC0","DefaultFormat",
-                "NC1HWC0","DefaultFormat","NC1HWC0","DefaultFormat","NC1HWC0"
-            ],
-            "name": "x2",
-            "need_compile": false,
-            "param_type": "required",
-            "shape": "all"
-        }
-    ],
-    "outputs": [
-         {
-            "index": 0,
-            "dtype": [
-                "bool","bool","bool","bool","bool","bool","bool","bool","bool","bool"
-            ],
-            "format": [
-                "DefaultFormat","NC1HWC0","DefaultFormat","NC1HWC0","DefaultFormat",
-                "NC1HWC0","DefaultFormat","NC1HWC0","DefaultFormat","NC1HWC0"
-            ],
-            "name": "y",
-            "param_type": "required",
-            "shape": "all"
-        }
-    ]
-}""")
+@op_info_register(less_op_info)
 def _less_tbe():
     """Less TBE register"""
     return

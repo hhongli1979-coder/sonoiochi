@@ -17,13 +17,14 @@
 #include <memory>
 #include <vector>
 
+
 #include "common/common.h"
-#include "dataset/core/client.h"
-#include "dataset/core/tensor.h"
-#include "dataset/engine/datasetops/source/image_folder_op.h"
-#include "dataset/kernels/image/decode_op.h"
-#include "dataset/kernels/image/resize_op.h"
-#include "dataset/kernels/tensor_op.h"
+#include "minddata/dataset/core/client.h"
+#include "minddata/dataset/core/tensor.h"
+#include "minddata/dataset/engine/datasetops/source/image_folder_op.h"
+#include "minddata/dataset/kernels/image/decode_op.h"
+#include "minddata/dataset/kernels/image/resize_op.h"
+#include "minddata/dataset/kernels/tensor_op.h"
 #include "utils/log_adapter.h"
 
 using namespace mindspore::dataset;
@@ -35,167 +36,109 @@ namespace dataset {
 namespace test {
 class NoOp : public TensorOp {
  public:
-    NoOp() {};
+  NoOp(){};
 
-    ~NoOp() {};
+  ~NoOp(){};
 
-    Status Compute(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) override {
-      *output = std::move(input);
-      return Status::OK();
-    };
+  Status Compute(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) override {
+    *output = std::move(input);
+    return Status::OK();
+  };
 
-    void Print(std::ostream &out) const override { out << "NoOp"; };
+  void Print(std::ostream &out) const override { out << "NoOp"; };
+
+  std::string Name() const override { return kNoOp; }
 };
 
 class ThreeToOneOp : public TensorOp {
  public:
-    ThreeToOneOp() {};
+  ThreeToOneOp(){};
 
-    ~ThreeToOneOp() {};
+  ~ThreeToOneOp(){};
 
-    uint32_t NumInput() override { return 3; }
-    // Compute function that holds the actual implementation of the operation.
-    Status Compute(const std::vector<std::shared_ptr<Tensor>> &input,
-                   std::vector<std::shared_ptr<Tensor>> *output) override {
-      output->push_back(input[0]);
-      return Status::OK();
-    };
+  uint32_t NumInput() override { return 3; }
+  // Compute function that holds the actual implementation of the operation.
+  Status Compute(const TensorRow &input, TensorRow *output) override {
+    output->push_back(input[0]);
+    return Status::OK();
+  };
 
-    void Print(std::ostream &out) const override { out << "ThreeToOneOp"; };
+  void Print(std::ostream &out) const override { out << "ThreeToOneOp"; };
+
+  std::string Name() const override { return "ThreeToOneOp"; }
 };
 
 class OneToThreeOp : public TensorOp {
  public:
-    OneToThreeOp() {};
+  OneToThreeOp(){};
 
-    ~OneToThreeOp() {};
+  ~OneToThreeOp(){};
 
   uint32_t NumOutput() override { return 3; }
 
-    // Compute function that holds the actual implementation of the operation.
-    // Simply pushing the same shared pointer of the first element of input vector three times.
-    Status Compute(const std::vector<std::shared_ptr<Tensor>> &input,
-                   std::vector<std::shared_ptr<Tensor>> *output) override {
-      output->push_back(input[0]);
-      output->push_back(input[0]);
-      output->push_back(input[0]);
-      return Status::OK();
-    };
+  // Compute function that holds the actual implementation of the operation.
+  // Simply pushing the same shared pointer of the first element of input vector three times.
+  Status Compute(const TensorRow &input, TensorRow *output) override {
+    output->push_back(input[0]);
+    output->push_back(input[0]);
+    output->push_back(input[0]);
+    return Status::OK();
+  };
 
-    void Print(std::ostream &out) const override { out << "OneToThreeOp"; };
+  void Print(std::ostream &out) const override { out << "OneToThreeOp"; };
+
+  std::string Name() const override { return "OneToThreeOp"; };
 };
 }  // namespace test
 }  // namespace dataset
 }  // namespace mindspore
 
-
 class MindDataTestMapOp : public UT::DatasetOpTesting {
  public:
-    void SetUp() override {
-      DatasetOpTesting::SetUp();
-      dataset_path_ = datasets_root_path_ + "" + "/testDataset2";
+  void SetUp() override {
+    DatasetOpTesting::SetUp();
+    dataset_path_ = datasets_root_path_ + "" + "/testDataset2/testDataset2.data";
+    schema_path_ = datasets_root_path_ + "" + "/testDataset2/datasetSchema.json";
 
-      GlobalInit();
+    GlobalInit();
 
-      // Start with an empty execution tree
-      my_tree_ = std::make_shared<ExecutionTree>();
-    }
+    // Start with an empty execution tree
+    my_tree_ = std::make_shared<ExecutionTree>();
+  }
 
-    std::shared_ptr<StorageOp> CreateStorageOp() {
-      std::shared_ptr<StorageOp> my_storage_op;
-      StorageOp::Builder builder;
-      builder.SetDatasetFilesDir(dataset_path_)
-          .SetColumnsToLoad({"image", "label", "A", "B"})
-          .SetRowsPerBuffer(2)
-          .SetWorkerConnectorSize(2)
-          .SetNumWorkers(2);
-      Status rc = builder.Build(&my_storage_op);
-      EXPECT_TRUE(rc.IsOk());
-      return my_storage_op;
-    }
+  std::shared_ptr<TFReaderOp> CreateTFReaderOp() {
+    std::shared_ptr<TFReaderOp> my_tfreader_op;
+    TFReaderOp::Builder builder;
+    builder.SetDatasetFilesList({dataset_path_})
+      .SetColumnsToLoad({"image", "label", "A", "B"})
+      .SetRowsPerBuffer(2)
+      .SetWorkerConnectorSize(2)
+      .SetNumWorkers(2);
 
-    std::shared_ptr<ExecutionTree> my_tree_;
+    std::unique_ptr<DataSchema> schema = std::make_unique<DataSchema>();
+    schema->LoadSchemaFile(schema_path_, {});
+    builder.SetDataSchema(std::move(schema));
+
+    Status rc = builder.Build(&my_tfreader_op);
+    EXPECT_TRUE(rc.IsOk());
+    return my_tfreader_op;
+  }
+
+  std::shared_ptr<ExecutionTree> my_tree_;
+
  private:
-    std::string dataset_path_;
+  std::string dataset_path_;
+  std::string schema_path_;
 };
 
 std::shared_ptr<ImageFolderOp> ImageFolder(int64_t num_works, int64_t rows, int64_t conns, std::string path,
-                                           bool shuf = false, std::unique_ptr<Sampler> sampler = nullptr,
-                                           std::map<std::string, int32_t> map = {}, int64_t num_samples = 0,
-                                           bool decode = false);
+                                           bool shuf = false, std::shared_ptr<Sampler> sampler = nullptr,
+                                           std::map<std::string, int32_t> map = {}, bool decode = false);
 
 std::shared_ptr<ExecutionTree> Build(std::vector<std::shared_ptr<DatasetOp>> ops);
 
-// TestByPosition scenario:
-//    StorageOp reads a dataset that have column ordering |image|label|A|B|.
-//    A TensorOp that does nothing picks the label column and output a column also named label.
-//    Thus, based on the new MapOp behaviour, the column ordering will be |image|label|A|B|.
-//    Verify the column ordering based on the Tensor properties matching to that of in the schema file.
-TEST_F(MindDataTestMapOp, TestByPosition) {
-  Status rc;
-  MS_LOG(INFO) << "Doing TestByPosition.";
-
-  // Note: The above storage config yields 5 buffers, each with 2 rows, for a total
-  // of 10 rows.
-  auto my_storage_op = this->CreateStorageOp();
-  rc = my_tree_->AssociateNode(my_storage_op);
-  EXPECT_TRUE(rc.IsOk());
-  auto my_no_op = std::make_shared<mindspore::dataset::test::NoOp>();
-  std::vector<std::shared_ptr<TensorOp>> my_func_list;
-  my_func_list.push_back(my_no_op);
-  std::shared_ptr<MapOp> my_map_op;
-  MapOp::Builder builder;
-  builder.SetInColNames({"label"})
-      .SetOutColNames({})
-      .SetTensorFuncs(std::move(my_func_list))
-      .SetNumWorkers(100);
-  rc = builder.Build(&my_map_op);
-  EXPECT_TRUE(rc.IsOk());
-  rc = my_tree_->AssociateNode(my_map_op);
-  EXPECT_TRUE(rc.IsOk());
-  rc = my_map_op->AddChild(my_storage_op);
-  EXPECT_TRUE(rc.IsOk());
-  rc = my_tree_->AssignRoot(my_map_op);
-  EXPECT_TRUE(rc.IsOk());
-  rc = my_tree_->Prepare();
-  EXPECT_TRUE(rc.IsOk());
-  rc = my_tree_->Launch();
-  EXPECT_TRUE(rc.IsOk());
-
-
-  // Based on the schema file, create the golden result to compare with.
-  std::vector<DataType::Type> golden_types({
-                                              DataType::Type::DE_UINT8,
-                                              DataType::Type::DE_INT64,
-                                              DataType::Type::DE_FLOAT32,
-                                              DataType::Type::DE_INT64}
-  );
-
-  std::vector<uint64_t> golden_ranks({3, 1, 4, 1});
-
-  std::vector<TensorShape> golden_shapes({
-                                            TensorShape({3, 4, 2}),
-                                            TensorShape({7}),
-                                            TensorShape({1, 13, 14, 12}),
-                                            TensorShape({9})}
-  );
-
-  // Start the loop of reading tensors from our pipeline
-  DatasetIterator di(my_tree_);
-  TensorRow tensor_list;
-  rc = di.FetchNextTensorRow(&tensor_list);
-  EXPECT_TRUE(rc.IsOk());
-  EXPECT_EQ(tensor_list.size(), 4);
-  for (uint32_t i = 0; i < tensor_list.size(); i++) {
-    EXPECT_EQ(tensor_list[i]->type(), golden_types[i]);
-    EXPECT_EQ(tensor_list[i]->Rank(), golden_ranks[i]);
-    EXPECT_EQ(tensor_list[i]->shape(), golden_shapes[i]);
-    EXPECT_NE(tensor_list[i]->StartAddr(), nullptr);
-  }
-}
-
 // TestAsMap scenario:
-//    StorageOp reads a dataset that have column ordering |image|label|A|B|.
+//    TFReaderOp reads a dataset that have column ordering |image|label|A|B|.
 //    A TensorOp that does nothing picks the "image" column and produces a column named "X".
 //    Thus, based on the new MapOp behaviour, the column ordering will be |X|label|A|B|.
 //    Verify that the "image" column is removed and "X" column is added.
@@ -203,23 +146,20 @@ TEST_F(MindDataTestMapOp, TestAsMap) {
   Status rc;
   MS_LOG(INFO) << "Doing TestAsMap.";
 
-  // Note: The above storage config yields 5 buffers, each with 2 rows, for a total of 10 rows.
-  auto my_storage_op = this->CreateStorageOp();
-  rc = my_tree_->AssociateNode(my_storage_op);
+  // Note: The above TFReader config yields 5 buffers, each with 2 rows, for a total of 10 rows.
+  auto my_tfreader_op = this->CreateTFReaderOp();
+  rc = my_tree_->AssociateNode(my_tfreader_op);
   EXPECT_TRUE(rc.IsOk());
   auto my_no_op = std::make_shared<mindspore::dataset::test::NoOp>();
   std::vector<std::shared_ptr<TensorOp>> my_func_list;
   my_func_list.push_back(my_no_op);
   std::shared_ptr<MapOp> my_map_op;
   MapOp::Builder builder;
-  builder.SetInColNames({"image"})
-      .SetOutColNames({"X"})
-      .SetTensorFuncs(std::move(my_func_list))
-      .SetNumWorkers(1);
+  builder.SetInColNames({"image"}).SetOutColNames({"X"}).SetTensorFuncs(std::move(my_func_list)).SetNumWorkers(1);
   rc = builder.Build(&my_map_op);
   rc = my_tree_->AssociateNode(my_map_op);
   EXPECT_TRUE(rc.IsOk());
-  rc = my_map_op->AddChild(my_storage_op);
+  rc = my_map_op->AddChild(my_tfreader_op);
   EXPECT_TRUE(rc.IsOk());
 
   // Assign the tree root
@@ -246,7 +186,7 @@ TEST_F(MindDataTestMapOp, TestAsMap) {
 }
 
 // Test3to1 scenario:
-//    StorageOp reads a dataset that have column ordering |image|label|A|B|.
+//    TFReaderOp reads a dataset that have column ordering |image|label|A|B|.
 //    A 3-to-1 TensorOp picks the columns [image, A, B] and produce a column named "X".
 //    Thus, based on the new MapOp behaviour, the column ordering will be |X|label|.
 //    Verify that the only columns "X" and "label" exist.
@@ -254,9 +194,9 @@ TEST_F(MindDataTestMapOp, Test3to1) {
   Status rc;
   MS_LOG(INFO) << "Doing Test3to1.";
 
-  // Note: The above storage config yields 5 buffers, each with 2 rows, for a total of 10 rows.
-  auto my_storage_op = this->CreateStorageOp();
-  rc = my_tree_->AssociateNode(my_storage_op);
+  // Note: The above TFReader config yields 5 buffers, each with 2 rows, for a total of 10 rows.
+  auto my_tfreader_op = this->CreateTFReaderOp();
+  rc = my_tree_->AssociateNode(my_tfreader_op);
   EXPECT_TRUE(rc.IsOk());
   auto my_op = std::make_shared<mindspore::dataset::test::ThreeToOneOp>();
   std::vector<std::shared_ptr<TensorOp>> my_func_list;
@@ -264,14 +204,14 @@ TEST_F(MindDataTestMapOp, Test3to1) {
   std::shared_ptr<MapOp> my_map_op;
   MapOp::Builder builder;
   builder.SetInColNames({"image", "A", "B"})
-      .SetOutColNames({"X"})
-      .SetTensorFuncs(std::move(my_func_list))
-      .SetNumWorkers(1);
+    .SetOutColNames({"X"})
+    .SetTensorFuncs(std::move(my_func_list))
+    .SetNumWorkers(1);
   rc = builder.Build(&my_map_op);
   EXPECT_TRUE(rc.IsOk());
   rc = my_tree_->AssociateNode(my_map_op);
   EXPECT_TRUE(rc.IsOk());
-  rc = my_map_op->AddChild(my_storage_op);
+  rc = my_map_op->AddChild(my_tfreader_op);
   EXPECT_TRUE(rc.IsOk());
   rc = my_tree_->AssignRoot(my_map_op);
   EXPECT_TRUE(rc.IsOk());
@@ -298,7 +238,7 @@ TEST_F(MindDataTestMapOp, Test3to1) {
 }
 
 // Test1to3 scenario:
-//    StorageOp reads a dataset that have column ordering |image|label|A|B|.
+//    TFReaderOp reads a dataset that have column ordering |image|label|A|B|.
 //    A 1-to-3 TensorOp picks the columns [image] and produce a column named [X, Y, Z].
 //    Thus, based on the new MapOp behaviour, the column ordering will be |X|Y|Z|label|A|B|.
 //    Verify that the only columns X, Y, Z are added (to the front) and followed by columns label, A, B..
@@ -306,9 +246,9 @@ TEST_F(MindDataTestMapOp, Test1to3) {
   Status rc;
   MS_LOG(INFO) << "Doing Test1to3.";
 
-  // Note: The above storage config yields 5 buffers, each with 2 rows, for a total of 10 rows.
-  auto my_storage_op = this->CreateStorageOp();
-  rc = my_tree_->AssociateNode(my_storage_op);
+  // Note: The above TFReader config yields 5 buffers, each with 2 rows, for a total of 10 rows.
+  auto my_tfreader_op = this->CreateTFReaderOp();
+  rc = my_tree_->AssociateNode(my_tfreader_op);
   EXPECT_TRUE(rc.IsOk());
   auto my_op = std::make_shared<mindspore::dataset::test::OneToThreeOp>();
   std::vector<std::shared_ptr<TensorOp>> my_func_list;
@@ -316,15 +256,27 @@ TEST_F(MindDataTestMapOp, Test1to3) {
   std::shared_ptr<MapOp> my_map_op;
   MapOp::Builder builder;
   builder.SetInColNames({"image"})
-      .SetOutColNames({"X", "Y", "Z"})
-      .SetTensorFuncs(std::move(my_func_list))
-      .SetNumWorkers(1);
+    .SetOutColNames({"X", "Y", "Z"})
+    .SetTensorFuncs(std::move(my_func_list))
+    .SetNumWorkers(1);
+
+  // ProjectOp
+  std::vector<std::string> columns_to_project = {"X", "Y", "Z", "label", "A", "B"};
+  std::shared_ptr<ProjectOp> my_project_op = std::make_shared<ProjectOp>(columns_to_project);
+  rc = my_tree_->AssociateNode(my_project_op);
+  ASSERT_TRUE(rc.IsOk());
+
+  rc = my_tree_->AssignRoot(my_project_op);
+  ASSERT_TRUE(rc.IsOk());
+
   rc = builder.Build(&my_map_op);
   rc = my_tree_->AssociateNode(my_map_op);
   EXPECT_TRUE(rc.IsOk());
-  rc = my_map_op->AddChild(my_storage_op);
+
+  rc = my_project_op->AddChild(my_map_op);
   EXPECT_TRUE(rc.IsOk());
-  rc = my_tree_->AssignRoot(my_map_op);
+
+  rc = my_map_op->AddChild(my_tfreader_op);
   EXPECT_TRUE(rc.IsOk());
   rc = my_tree_->Prepare();
   EXPECT_TRUE(rc.IsOk());
@@ -347,26 +299,25 @@ TEST_F(MindDataTestMapOp, Test1to3) {
 
   // Getting the next row as vector (by position).
   TensorRow tensor_list;
-  rc =di.FetchNextTensorRow(&tensor_list);
+  rc = di.FetchNextTensorRow(&tensor_list);
   EXPECT_TRUE(rc.IsOk());
 
   // Based on the schema file, create the golden result to compare with.
   std::vector<DataType::Type> golden_types({DataType::Type::DE_UINT8, DataType::Type::DE_UINT8,
                                             DataType::Type::DE_UINT8, DataType::Type::DE_INT64,
-                                            DataType::Type::DE_FLOAT32, DataType::Type::DE_INT64}
-  );
+                                            DataType::Type::DE_FLOAT32, DataType::Type::DE_INT64});
 
   std::vector<uint64_t> golden_ranks({3, 3, 3, 1, 4, 1});
 
   std::vector<TensorShape> golden_shapes({TensorShape({3, 4, 2}), TensorShape({3, 4, 2}), TensorShape({3, 4, 2}),
-        TensorShape({7}), TensorShape({1, 13, 14, 12}), TensorShape({9})} );
+                                          TensorShape({7}), TensorShape({1, 13, 14, 12}), TensorShape({9})});
 
   while (!tensor_list.empty()) {
     for (uint32_t i = 0; i < tensor_list.size(); i++) {
       EXPECT_EQ(tensor_list[i]->type(), golden_types[i]);
       EXPECT_EQ(tensor_list[i]->Rank(), golden_ranks[i]);
       EXPECT_EQ(tensor_list[i]->shape(), golden_shapes[i]);
-      EXPECT_NE(tensor_list[i]->StartAddr(), nullptr);
+      EXPECT_NE(tensor_list[i]->GetBuffer(), nullptr);
     }
     rc = di.FetchNextTensorRow(&tensor_list);
     EXPECT_TRUE(rc.IsOk());
@@ -374,7 +325,7 @@ TEST_F(MindDataTestMapOp, Test1to3) {
 }
 
 // TestMultiTensorOp scenario:
-//    StorageOp reads a dataset that have column ordering |image|label|A|B|.
+//    TFReaderOp reads a dataset that have column ordering |image|label|A|B|.
 //    A series of 3-to-1 and 1-to-3 TensorOps are applied to [image, A, B] and
 //    produce final output columns [X, Y, Z].
 //    Based on the new MapOp behaviour, the column ordering will be |X|Y|Z|label|.
@@ -382,9 +333,9 @@ TEST_F(MindDataTestMapOp, TestMultiTensorOp) {
   Status rc;
   MS_LOG(INFO) << "Doing TestMultiTensorOp.";
 
-  // Note: The above storage config yields 5 buffers, each with 2 rows, for a total of 10 rows.
-  auto my_storage_op = this->CreateStorageOp();
-  rc = my_tree_->AssociateNode(my_storage_op);
+  // Note: The above TFReader config yields 5 buffers, each with 2 rows, for a total of 10 rows.
+  auto my_tfreader_op = this->CreateTFReaderOp();
+  rc = my_tree_->AssociateNode(my_tfreader_op);
   EXPECT_TRUE(rc.IsOk());
   auto my_op1 = std::make_shared<mindspore::dataset::test::ThreeToOneOp>();
   auto my_op2 = std::make_shared<mindspore::dataset::test::OneToThreeOp>();
@@ -394,14 +345,14 @@ TEST_F(MindDataTestMapOp, TestMultiTensorOp) {
   std::shared_ptr<MapOp> my_map_op;
   MapOp::Builder builder;
   builder.SetInColNames({"image", "A", "B"})
-      .SetOutColNames({"X", "Y", "Z"})
-      .SetTensorFuncs(std::move(my_func_list))
-      .SetNumWorkers(1);
+    .SetOutColNames({"X", "Y", "Z"})
+    .SetTensorFuncs(std::move(my_func_list))
+    .SetNumWorkers(1);
   rc = builder.Build(&my_map_op);
   EXPECT_TRUE(rc.IsOk());
   rc = my_tree_->AssociateNode(my_map_op);
   EXPECT_TRUE(rc.IsOk());
-  rc = my_map_op->AddChild(my_storage_op);
+  rc = my_map_op->AddChild(my_tfreader_op);
   EXPECT_TRUE(rc.IsOk());
   rc = my_tree_->AssignRoot(my_map_op);
   EXPECT_TRUE(rc.IsOk());
@@ -434,15 +385,15 @@ TEST_F(MindDataTestMapOp, TestMultiTensorOp) {
   }
 }
 
-TEST_F(MindDataTestMapOp, TestStorageRepeatMap) {
+TEST_F(MindDataTestMapOp, TestTFReaderRepeatMap) {
   Status rc;
-  MS_LOG(INFO) << "Doing TestStorageRepeatMap.";
+  MS_LOG(INFO) << "Doing TestTFReaderRepeatMap.";
   uint32_t num_repeats = 3;
 
-  // Note: The above storage config yields 5 buffers, each with 2 rows, for a total
+  // Note: The above TFReader config yields 5 buffers, each with 2 rows, for a total
   // of 10 rows.
-  auto my_storage_op = this->CreateStorageOp();
-  rc = my_tree_->AssociateNode(my_storage_op);
+  auto my_tfreader_op = this->CreateTFReaderOp();
+  rc = my_tree_->AssociateNode(my_tfreader_op);
   EXPECT_TRUE(rc.IsOk());
   auto my_no_op = std::make_shared<mindspore::dataset::test::NoOp>();
   std::vector<std::shared_ptr<TensorOp>> my_func_list;
@@ -456,10 +407,7 @@ TEST_F(MindDataTestMapOp, TestStorageRepeatMap) {
 
   std::shared_ptr<MapOp> my_map_op;
   MapOp::Builder builder;
-  builder.SetInColNames({"label"})
-    .SetOutColNames({})
-    .SetTensorFuncs(std::move(my_func_list))
-    .SetNumWorkers(5);
+  builder.SetInColNames({"label"}).SetOutColNames({}).SetTensorFuncs(std::move(my_func_list)).SetNumWorkers(5);
   rc = builder.Build(&my_map_op);
   EXPECT_TRUE(rc.IsOk());
   rc = my_tree_->AssociateNode(my_map_op);
@@ -468,7 +416,7 @@ TEST_F(MindDataTestMapOp, TestStorageRepeatMap) {
   rc = my_map_op->AddChild(my_repeat_op);
   EXPECT_TRUE(rc.IsOk());
 
-  rc = my_repeat_op->AddChild(my_storage_op);
+  rc = my_repeat_op->AddChild(my_tfreader_op);
   EXPECT_TRUE(rc.IsOk());
 
   rc = my_tree_->AssignRoot(my_map_op);
@@ -491,20 +439,19 @@ TEST_F(MindDataTestMapOp, TestStorageRepeatMap) {
     MS_LOG(INFO) << "row_count: " << row_count << ".";
     rc = di.FetchNextTensorRow(&tensor_list);
     EXPECT_TRUE(rc.IsOk());
-
   }
   ASSERT_EQ(row_count, 10 * num_repeats);
 }
 
-TEST_F(MindDataTestMapOp, TestStorageMapRepeat) {
+TEST_F(MindDataTestMapOp, TestTFReaderMapRepeat) {
   Status rc;
-  MS_LOG(INFO) << "Doing TestStorageMapRepeat.";
+  MS_LOG(INFO) << "Doing TestTFReaderMapRepeat.";
   uint32_t num_repeats = 3;
 
-  // Note: The above storage config yields 5 buffers, each with 2 rows, for a total
+  // Note: The above TFReader config yields 5 buffers, each with 2 rows, for a total
   // of 10 rows.
-  auto my_storage_op = this->CreateStorageOp();
-  rc = my_tree_->AssociateNode(my_storage_op);
+  auto my_tfreader_op = this->CreateTFReaderOp();
+  rc = my_tree_->AssociateNode(my_tfreader_op);
   EXPECT_TRUE(rc.IsOk());
   auto my_no_op = std::make_shared<mindspore::dataset::test::NoOp>();
   std::vector<std::shared_ptr<TensorOp>> my_func_list;
@@ -518,10 +465,7 @@ TEST_F(MindDataTestMapOp, TestStorageMapRepeat) {
 
   std::shared_ptr<MapOp> my_map_op;
   MapOp::Builder builder;
-  builder.SetInColNames({"label"})
-    .SetOutColNames({})
-    .SetTensorFuncs(std::move(my_func_list))
-    .SetNumWorkers(50);
+  builder.SetInColNames({"label"}).SetOutColNames({}).SetTensorFuncs(std::move(my_func_list)).SetNumWorkers(50);
   rc = builder.Build(&my_map_op);
   EXPECT_TRUE(rc.IsOk());
   rc = my_tree_->AssociateNode(my_map_op);
@@ -530,7 +474,7 @@ TEST_F(MindDataTestMapOp, TestStorageMapRepeat) {
   rc = my_repeat_op->AddChild(my_map_op);
   EXPECT_TRUE(rc.IsOk());
 
-  rc = my_map_op->AddChild(my_storage_op);
+  rc = my_map_op->AddChild(my_tfreader_op);
   EXPECT_TRUE(rc.IsOk());
 
   rc = my_tree_->AssignRoot(my_repeat_op);
@@ -557,23 +501,23 @@ TEST_F(MindDataTestMapOp, TestStorageMapRepeat) {
   ASSERT_EQ(row_count, 10 * num_repeats);
 }
 
-TEST_F(MindDataTestMapOp, Storage_Decode_Repeat_Resize) {
+TEST_F(MindDataTestMapOp, TFReader_Decode_Repeat_Resize) {
   Status rc;
-  MS_LOG(INFO) << "Doing Storage_Decode_Repeat_Resize.";
+  MS_LOG(INFO) << "Doing TFReader_Decode_Repeat_Resize.";
   uint32_t num_repeats = 2;
 
-  std::string dataset_path_ = datasets_root_path_ + "/" + "test_tf_file_3_images";
-  std::shared_ptr<StorageOp> my_storage_op;
-  StorageOp::Builder sobuilder;
-  sobuilder.SetDatasetFilesDir(dataset_path_)
+  std::string dataset_path_ = datasets_root_path_ + "/" + "test_tf_file_3_images/train-0000-of-0001.data";
+  std::shared_ptr<TFReaderOp> my_tfreader_op;
+  TFReaderOp::Builder sobuilder;
+  sobuilder.SetDatasetFilesList({dataset_path_})
     .SetColumnsToLoad({"image", "label"})
     .SetRowsPerBuffer(2)
     .SetWorkerConnectorSize(2)
     .SetNumWorkers(2);
-  rc = sobuilder.Build(&my_storage_op);
+  rc = sobuilder.Build(&my_tfreader_op);
   EXPECT_TRUE(rc.IsOk());
 
-  rc = my_tree_->AssociateNode(my_storage_op);
+  rc = my_tree_->AssociateNode(my_tfreader_op);
   EXPECT_TRUE(rc.IsOk());
   auto decode_op = std::make_shared<DecodeOp>();
   std::vector<std::shared_ptr<TensorOp>> my_func_list;
@@ -587,31 +531,24 @@ TEST_F(MindDataTestMapOp, Storage_Decode_Repeat_Resize) {
 
   std::shared_ptr<MapOp> my_map_decode_op;
   MapOp::Builder builder;
-  builder.SetInColNames({"image"})
-    .SetOutColNames({})
-    .SetTensorFuncs(std::move(my_func_list))
-    .SetNumWorkers(4);
+  builder.SetInColNames({"image"}).SetOutColNames({}).SetTensorFuncs(std::move(my_func_list)).SetNumWorkers(4);
   rc = builder.Build(&my_map_decode_op);
   EXPECT_TRUE(rc.IsOk());
   rc = my_tree_->AssociateNode(my_map_decode_op);
   EXPECT_TRUE(rc.IsOk());
-
 
   auto resize_op = std::make_shared<ResizeOp>(300, 300);
   std::vector<std::shared_ptr<TensorOp>> my_func_list2;
   my_func_list2.push_back(resize_op);
   std::shared_ptr<MapOp> my_map_resize_op;
   MapOp::Builder builder2;
-  builder2.SetInColNames({"image"})
-    .SetOutColNames({})
-    .SetTensorFuncs(std::move(my_func_list2))
-    .SetNumWorkers(5);
+  builder2.SetInColNames({"image"}).SetOutColNames({}).SetTensorFuncs(std::move(my_func_list2)).SetNumWorkers(5);
   rc = builder2.Build(&my_map_resize_op);
   EXPECT_TRUE(rc.IsOk());
   rc = my_tree_->AssociateNode(my_map_resize_op);
   EXPECT_TRUE(rc.IsOk());
 
-  rc = my_map_decode_op->AddChild(my_storage_op);
+  rc = my_map_decode_op->AddChild(my_tfreader_op);
   EXPECT_TRUE(rc.IsOk());
 
   rc = my_repeat_op->AddChild(my_map_decode_op);
@@ -661,10 +598,7 @@ TEST_F(MindDataTestMapOp, ImageFolder_Decode_Repeat_Resize) {
 
   std::shared_ptr<MapOp> map_decode_map;
   MapOp::Builder map_decode_builder;
-  map_decode_builder.SetInColNames({"image"})
-    .SetOutColNames({})
-    .SetTensorFuncs(func_list)
-    .SetNumWorkers(4);
+  map_decode_builder.SetInColNames({"image"}).SetOutColNames({}).SetTensorFuncs(func_list).SetNumWorkers(4);
   rc = map_decode_builder.Build(&map_decode_map);
   EXPECT_TRUE(rc.IsOk());
 
@@ -673,10 +607,7 @@ TEST_F(MindDataTestMapOp, ImageFolder_Decode_Repeat_Resize) {
   func_list2.push_back(resize_op);
   std::shared_ptr<MapOp> map_resize_op;
   MapOp::Builder map_resize_builder;
-  map_resize_builder.SetInColNames({"image"})
-    .SetOutColNames({})
-    .SetTensorFuncs(func_list2)
-    .SetNumWorkers(5);
+  map_resize_builder.SetInColNames({"image"}).SetOutColNames({}).SetTensorFuncs(func_list2).SetNumWorkers(5);
   rc = map_resize_builder.Build(&map_resize_op);
   EXPECT_TRUE(rc.IsOk());
 
@@ -697,10 +628,10 @@ TEST_F(MindDataTestMapOp, ImageFolder_Decode_Repeat_Resize) {
   std::string result;
   while (tensor_map.size() != 0) {
     tensor_map["label"]->GetItemAt<int32_t>(&label, {});
-    std::cout << "row:" << i << "\tlabel:" << label << "\n";
+    MS_LOG(DEBUG) << "row:" << i << "\tlabel:" << label << "\n";
     EXPECT_TRUE(img_class[(i % 44) / 11] == label);
     // Dump all the image into string, to be used as a comparison later.
-    result.append((char *) tensor_map["image"]->StartAddr(), (int64_t) tensor_map["image"]->Size());
+    result.append((char *)tensor_map["image"]->GetBuffer(), (int64_t)tensor_map["image"]->Size());
     di.GetNextAsMap(&tensor_map);
     i++;
   }
@@ -743,9 +674,9 @@ TEST_F(MindDataTestMapOp, ImageFolder_Decode_Repeat_Resize) {
   std::string result2;
   while (tensor_map.size() != 0) {
     tensor_map["label"]->GetItemAt<int32_t>(&label, {});
-    std::cout << "row:" << i << "\tlabel:" << label << "\n";
+    MS_LOG(DEBUG) << "row:" << i << "\tlabel:" << label << "\n";
     EXPECT_TRUE(img_class[(i % 44) / 11] == label);
-    result2.append((char *) tensor_map["image"]->StartAddr(), (int64_t) tensor_map["image"]->Size());
+    result2.append((char *)tensor_map["image"]->GetBuffer(), (int64_t)tensor_map["image"]->Size());
     di2.GetNextAsMap(&tensor_map);
     i++;
   }
@@ -754,7 +685,6 @@ TEST_F(MindDataTestMapOp, ImageFolder_Decode_Repeat_Resize) {
   EXPECT_EQ(result.size(), result2.size());
   EXPECT_EQ(result, result2);
 }
-
 
 TEST_F(MindDataTestMapOp, ImageFolder_Decode_Repeat_Resize_NoInputColumns) {
   Status rc;
@@ -773,10 +703,7 @@ TEST_F(MindDataTestMapOp, ImageFolder_Decode_Repeat_Resize_NoInputColumns) {
 
   std::shared_ptr<MapOp> map_decode_map;
   MapOp::Builder map_decode_builder;
-  map_decode_builder.SetInColNames({})
-    .SetOutColNames({})
-    .SetTensorFuncs(func_list)
-    .SetNumWorkers(4);
+  map_decode_builder.SetInColNames({}).SetOutColNames({}).SetTensorFuncs(func_list).SetNumWorkers(4);
   rc = map_decode_builder.Build(&map_decode_map);
   EXPECT_TRUE(rc.IsOk());
 
@@ -812,3 +739,5 @@ TEST_F(MindDataTestMapOp, ImageFolder_Decode_Repeat_Resize_NoInputColumns) {
   }
   EXPECT_TRUE(i == 88);
 }
+
+

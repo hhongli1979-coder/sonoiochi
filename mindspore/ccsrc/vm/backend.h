@@ -16,14 +16,17 @@
 #ifndef MINDSPORE_CCSRC_VM_BACKEND_H_
 #define MINDSPORE_CCSRC_VM_BACKEND_H_
 
-#include <string>
+#include <list>
 #include <memory>
+#include <string>
 #include <unordered_map>
+#include <utility>
 
+#include "utils/contract.h"
 #include "ir/anf.h"
 #include "vm/segment_runner.h"
 #include "vm/vm.h"
-#include "session/session_basic.h"
+#include "backend/session/session_basic.h"
 
 namespace mindspore {
 namespace compile {
@@ -40,47 +43,19 @@ class Backend {
 
   LinkFuncType convert_fn() { return convert_fn_; }
   std::string name() { return name_; }
-  virtual void SimulateRun(FinalVMPtr, FuncGraphPtr) {}
-  virtual SwitchCondStatus SetSimuCond(const BaseRef &, bool) { return kCondOk; }
   virtual bool GetCond(const BaseRef &c, bool *value);
-  virtual void SetSwitchGraph() {}
-  virtual void SetSwitchActive(const BaseRef &, bool) {}
-
-  void set_curr_switch(const BaseRef &value) {
-    curr_switch_ = value;
-    is_switch_call_ = true;
-  }
-
-  BaseRef curr_switch() { return curr_switch_; }
+  virtual bool GetIndex(const BaseRef &c, int *value);
+  virtual GraphId CompileGraph(NotNull<FuncGraphPtr> fg) { return kInvalidGraphId; }
   virtual void Link(GraphId) {}
-  virtual LinConvertResult GetMultiGraphRun(const FuncGraphPtr &) { return LinConvertResult(); }
-  virtual void SetSimuCondFlag(const BaseRef &, int) {}
-  virtual int GetSimuCondFlag(const BaseRef &) { return 0; }
+  virtual void SetDebugger() {}
 
-  LinConvertResult multi_result() { return multi_result_; }
-  void set_multi_result(const LinConvertResult &value) { multi_result_ = value; }
-  AnfNodePtr final_output() const { return final_output_; }
   bool is_multi_graph_sink() const { return is_multi_graph_sink_; }
   void set_is_multi_graph_sink(bool flag) { is_multi_graph_sink_ = flag; }
-  bool simu_flag() const { return simu_flag_; }
-  bool is_switch_call() const { return is_switch_call_; }
-  void set_simu_flag(bool simu) { simu_flag_ = simu; }
 
  protected:
   std::string name_;
   LinkFuncType convert_fn_;
-  BaseRef curr_switch_;  // curr switch node
   bool is_multi_graph_sink_;
-  bool is_switch_call_;
-  bool simu_flag_;
-  LinConvertResult multi_result_;
-  AnfNodePtr final_output_;
-};
-
-struct CondGraph {
-  bool curr_cond;
-  int flag;
-  std::unordered_map<bool, GraphId> cond_graph_map;
 };
 
 class MsBackend : public Backend {
@@ -88,23 +63,24 @@ class MsBackend : public Backend {
   MsBackend(const std::string &name, const std::string &target, uint32_t device_id);
   ~MsBackend() override = default;
 
-  LinConvertResult MsConvert(const AnfNodePtrList &lst);
-  VectorRef MsRunGraph(const GraphId &g, const VectorRef &args);
+  LinConvertResult MsConvert(const AnfNodePtrList &lst, const std::string &target = "");
+  VectorRef MsRunGraph(const GraphId &g, const VectorRef &args, const std::string &target = "");
 
   VectorRef MsSimuRunGraph(const GraphId &g, const VectorRef &args);
-  void SimulateRun(FinalVMPtr rt, FuncGraphPtr root) override;
-  SwitchCondStatus SetSimuCond(const BaseRef &c, bool value) override;
-
-  void SetSwitchGraph() override;
-  void SetSwitchActive(const BaseRef &c, bool cond) override;
   void Link(GraphId) override;
-  LinConvertResult GetMultiGraphRun(const FuncGraphPtr &g) override;
-  void SetSimuCondFlag(const BaseRef &c, int flag) override;
-  int GetSimuCondFlag(const BaseRef &c) override;
+  GraphId CompileGraph(NotNull<FuncGraphPtr> fg) override;
+  VectorRef RunGraph(GraphId graph_id, const VectorRef &args);
+  void CreateOtherSession(const std::string &target);
+
+#ifdef ENABLE_DEBUGGER
+  void SetDebugger() override;
+#endif
 
  private:
-  session::SessionPtr sess_;
-  std::unordered_map<BaseRef, CondGraph, BaseRefHash> simu_cond_map_;
+  session::SessionPtr target_sess_;
+  session::SessionPtr other_sess_;
+  std::string target_device_;
+  std::string other_device_;
   std::unordered_map<GraphId, LinConvertResult> graph_id_map_;
 };
 }  // namespace compile

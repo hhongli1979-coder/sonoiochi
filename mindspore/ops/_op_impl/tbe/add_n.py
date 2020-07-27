@@ -14,61 +14,26 @@
 # ============================================================================
 
 """AddN op"""
-from mindspore.ops.op_info_register import op_info_register
+from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
+
+add_n_op_info = TBERegOp("AddN") \
+    .fusion_type("ELEMWISE") \
+    .async_flag(False) \
+    .binfile_name("add_n.so") \
+    .compute_cost(10) \
+    .kernel_name("add_n") \
+    .partial_flag(True) \
+    .attr("n", "required", "int", "all") \
+    .input(0, "x", False, "dynamic", "all") \
+    .output(0, "y", False, "required", "all") \
+    .op_pattern("broadcast") \
+    .dtype_format(DataType.F16_None, DataType.F16_None) \
+    .dtype_format(DataType.F32_None, DataType.F32_None) \
+    .dtype_format(DataType.I32_None, DataType.I32_None) \
+    .get_op_info()
 
 
-@op_info_register("""{
-    "op_name": "AddN",
-    "imply_type": "TBE",
-    "fusion_type": "ELEMWISE",
-    "async_flag": false,
-    "binfile_name": "add_n.so",
-    "compute_cost": 10,
-    "kernel_name": "add_n",
-    "partial_flag": true,
-    "attr": [
-        {
-            "name": "n",
-            "param_type": "required",
-            "type": "int",
-            "value": "all"
-        }
-    ],
-    "inputs": [
-        {
-            "index": 0,
-            "dtype": [
-                "float16","float16","float16","float16",
-                "float","float","float","float","int32","int32","int32"
-            ],
-            "format": [
-                "DefaultFormat","NC1HWC0","FracZ","FRACTAL_NZ",
-                "DefaultFormat","NC1HWC0","FracZ","FRACTAL_NZ","DefaultFormat","NC1HWC0","FracZ"
-            ],
-            "name": "x",
-            "need_compile": false,
-            "param_type": "dynamic",
-            "shape": "all"
-        }
-    ],
-    "outputs": [
-        {
-            "index": 0,
-            "dtype": [
-                "float16","float16","float16","float16",
-                "float","float","float","float","int32","int32","int32"
-            ],
-            "format": [
-                "DefaultFormat","NC1HWC0","FracZ","FRACTAL_NZ",
-                "DefaultFormat","NC1HWC0","FracZ","FRACTAL_NZ","DefaultFormat","NC1HWC0","FracZ"
-            ],
-            "name": "y",
-            "need_compile": false,
-            "param_type": "required",
-            "shape": "all"
-        }
-    ]
-}""")
+@op_info_register(add_n_op_info)
 def _add_n_tbe():
     """AddN TBE register"""
     return

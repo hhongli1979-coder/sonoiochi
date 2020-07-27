@@ -17,6 +17,7 @@
 """Resources for ast tree parse."""
 import ast
 import math
+from mindspore import IndexedSlices, SparseTensor
 from mindspore.ops.composite import multitype_ops
 from mindspore.ops import functional as F, composite as C
 from . import standard_method as M
@@ -83,49 +84,52 @@ convert_object_map = {
     T.mul:          multitype_ops.mul,
     T.truediv:      multitype_ops.div,
     T.getitem:      multitype_ops.getitem,
-    T.floordiv:     NO_IMPLEMENT,
-    T.mod:          F.scalar_mod,
-    T.pow:          F.scalar_pow,
+    T.setitem:      multitype_ops.setitem,
+    T.floordiv:     multitype_ops.floordiv,
+    T.mod:          multitype_ops.mod,
+    T.pow:          multitype_ops.pow_,
     T.matmul:       F.dot,
     T.lshift:       NO_IMPLEMENT,
     T.rshift:       NO_IMPLEMENT,
     T.and_:         multitype_ops.logical_and,
     T.or_:          multitype_ops.logical_or,
     T.xor:          NO_IMPLEMENT,
-    T.pos:          F.scalar_uadd,
+    T.pos:          multitype_ops.uadd,
     T.neg:          multitype_ops.negative,
     T.invert:       NO_IMPLEMENT,
-    T.not_:         F.bool_not,
+    T.not_:         multitype_ops.logical_not,
     T.eq:           multitype_ops.equal,
-    T.ne:           F.scalar_ne,
+    T.ne:           multitype_ops.not_equal,
     T.lt:           multitype_ops.less,
-    T.gt:           F.scalar_gt,
+    T.gt:           multitype_ops.greater,
     T.le:           multitype_ops.less_equal,
-    T.ge:           F.scalar_ge,
+    T.ge:           multitype_ops.greater_equal,
     T.is_:          F.is_,
     T.is_not:       F.is_not,
-    T.contains:     NO_IMPLEMENT,
-    T.not_contains: NO_IMPLEMENT,
+    T.contains:     multitype_ops.in_,
+    T.not_contains: F.not_in_dict,
 
     # system function
     T.len:          M.ms_len,
     T.bool:         M.bool_,
-    T.map:          C.HyperMap(),
+    T.map:          C.Map(),
     T.partial:      F.partial,
     T.zip:          C.zip_operation,
+    T.print:        F.print_,
+    T.enumerate:    M.enumerate_,
+    T.isinstance:   M.isinstance_,
 
     # custom define operation
     T.iter:         M.ms_iter,
     T.next:         M.ms_next,
     T.hasnext:      M.hasnext,
-    T.setitem:      M.setitem,
 
     T.make_tuple:   F.make_tuple,
     T.make_dict:    F.make_dict,
     T.make_list:    F.make_list,
     T.make_slice:   F.make_slice,
     T.range:        F.make_range,
-
+    T.while_cond:   M.while_cond,
     # lib function
     math.floor:     NO_IMPLEMENT,
     math.trunc:     NO_IMPLEMENT,
@@ -134,4 +138,8 @@ convert_object_map = {
     math.sin:       NO_IMPLEMENT,
     math.cos:       NO_IMPLEMENT,
     math.tan:       NO_IMPLEMENT,
+
+    # user defined
+    IndexedSlices:  F.make_indexed_slices,
+    SparseTensor:   F.make_sparse_tensor,
 }

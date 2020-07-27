@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,13 +17,11 @@
  */
 
 #include "vm/vm.h"
-
 #include <algorithm>
-
 #include "vm/vmimpl.h"
 #include "vm/backend.h"
-#include "vm/transform.h"
-#include "pipeline/parse/data_converter.h"
+#include "pipeline/jit/parse/data_converter.h"
+#include "utils/base_ref_extends.h"
 
 namespace mindspore {
 namespace compile {
@@ -32,29 +30,30 @@ namespace compile {
 // Arguments:
 //   fn_: Callable function.
 //   args_: Sequence of function args.
-StructPartial::StructPartial(int fn, const VectorRef& args) : fn_(fn), args_(args) {}
+//   fg_: Graph of function.
+StructPartial::StructPartial(int fn, const VectorRef &args, const FuncGraphPtr &fg) : fn_(fn), args_(args), fg_(fg) {}
 
-std::ostream& operator<<(std::ostream& os, const StructPartial& other) {
+std::ostream &operator<<(std::ostream &os, const StructPartial &other) {
   os << "partial(" << other.fn_ << ", " << other.args_.ToString() << ")";
   return os;
 }
 
-bool operator==(const StructPartial& lhs, const StructPartial& rhs) {
-  return (lhs.fn_ == rhs.fn_ && lhs.args_ == rhs.args_);
+bool operator==(const StructPartial &lhs, const StructPartial &rhs) {
+  return (lhs.fn_ == rhs.fn_ && lhs.args_ == rhs.args_ && lhs.fg_ == rhs.fg_);
 }
 
-StructSimuSwitch::StructSimuSwitch(const BaseRef& fn, const BaseRef& value) : fn_(fn), value_(value) {}
+StructSimuSwitch::StructSimuSwitch(const BaseRef &fn, const BaseRef &value) : fn_(fn), value_(value) {}
 
-std::ostream& operator<<(std::ostream& os, const StructSimuSwitch& other) {
+std::ostream &operator<<(std::ostream &os, const StructSimuSwitch &other) {
   os << "SimulSwitch(" << other.fn_.ToString() << ", " << other.value_.ToString() << ")";
   return os;
 }
 
-bool operator==(const StructSimuSwitch& lhs, const StructSimuSwitch& rhs) {
+bool operator==(const StructSimuSwitch &lhs, const StructSimuSwitch &rhs) {
   return (lhs.fn_ == rhs.fn_ && lhs.value_ == rhs.value_);
 }
 
-std::ostream& operator<<(std::ostream& os, const SwitchCondStatus& other) {
+std::ostream &operator<<(std::ostream &os, const SwitchCondStatus &other) {
   os << "SwitchCondStatus(" << static_cast<int>(other) << ")";
   return os;
 }
@@ -66,13 +65,13 @@ std::ostream& operator<<(std::ostream& os, const SwitchCondStatus& other) {
 //   retp_: The call stack.
 //   pc_: program counter (next instruction)
 //   sp_: stack pointer (for the value stack)
-FinalVM::FinalVM(const InstSet& insts, const BackendPtr& backend) : insts_(insts), pc_(0), sp_(0), backend_(backend) {
+FinalVM::FinalVM(const InstSet &insts, const BackendPtr &backend) : insts_(insts), pc_(0), sp_(0), backend_(backend) {
   MS_LOG(DEBUG) << "InstSet size:" << insts_.size();
   insts_stack_.emplace_back(BaseRef());
   retp_.push(-1);
 }
 
-void FinalVM::Push(const BaseRef& v) {
+void FinalVM::Push(const BaseRef &v) {
   MS_LOG(DEBUG) << "Push " << v.ToString() << " sp_:" << sp_;
   insts_stack_[IntToSize(sp_++)] = v;
 }
@@ -140,19 +139,10 @@ void FinalVM::Popsp() {
   }
 }
 
-void FinalVM::DoJmp(const BaseRef& jmp_orig) {
+void FinalVM::DoJmp(const BaseRef &jmp_orig) {
   MS_LOG(DEBUG) << "Start";
 
   BaseRef jmp = jmp_orig;
-  if (backend_->simu_flag()) {
-    if (utils::isa<StructSimuSwitch>(jmp)) {  // need to inherit from Base
-      MS_LOG(DEBUG) << "Start jump StructSwitch";
-      auto simu_value = utils::cast<std::shared_ptr<StructSimuSwitch>>(jmp);
-      jmp = simu_value->fn_;
-      backend_->set_curr_switch(simu_value->value_);
-    }
-  }
-
   if (utils::isa<StructPartial>(jmp)) {  // need to inherit from Base
     MS_LOG(DEBUG) << "Start jump StructPartial";
     auto new_jmp = utils::cast<std::shared_ptr<StructPartial>>(jmp);
@@ -173,7 +163,7 @@ void FinalVM::DoJmp(const BaseRef& jmp_orig) {
   MS_LOG(DEBUG) << "End do jump pc_:" << pc_;
 }
 
-BaseRef FinalVM::Eval(const VectorRef& args) {
+BaseRef FinalVM::Eval(const VectorRef &args) {
   MS_LOG(DEBUG) << "Start: " << args.size();
   insts_stack_.clear();
   insts_stack_.resize(args.size());
@@ -212,12 +202,12 @@ BaseRef FinalVM::Eval(const VectorRef& args) {
   return insts_stack_[0];
 }
 
-void FinalVM::InstCall(const VectorRef& args) {
+void FinalVM::InstCall(const VectorRef &args) {
   MS_LOG(DEBUG) << "Start";
   const size_t args_size = 1;
   if (args.size() != args_size) {
-    MS_LOG(ERROR) << "" << __FUNCTION__ << " requires " << args_size << " parameter, while the input size is "
-                  << args.size() << ".";
+    MS_LOG(ERROR) << __FUNCTION__ << " requires " << args_size << " parameter, while the input size is " << args.size()
+                  << ".";
     return;
   }
 
@@ -228,12 +218,12 @@ void FinalVM::InstCall(const VectorRef& args) {
   MS_LOG(DEBUG) << "Instcall end sp :" << sp_;
 }
 
-void FinalVM::InstTailCall(const VectorRef& args) {
+void FinalVM::InstTailCall(const VectorRef &args) {
   MS_LOG(DEBUG) << "Start";
   const size_t args_size = 3;
   if (args.size() != args_size) {
-    MS_LOG(ERROR) << "" << __FUNCTION__ << " requires " << args_size << " parameters, while the input size is "
-                  << args.size() << ".";
+    MS_LOG(ERROR) << __FUNCTION__ << " requires " << args_size << " parameters, while the input size is " << args.size()
+                  << ".";
     return;
   }
 
@@ -242,38 +232,28 @@ void FinalVM::InstTailCall(const VectorRef& args) {
   int nargs = utils::cast<int>(args[2]);
 
   auto new_jmp = Ref(jmp);
-
-  if (backend_->simu_flag()) {
-    if (backend_->GetSimuCondFlag(BaseRef()) == 2) {
-      MS_LOG(DEBUG) << "invoke while call tail first";
-      Pop(height);
-      Push(1);
-      Popp();
-      return;
-    }
-  }
   MoveStack(nargs, height);
   MS_LOG(DEBUG) << "TailCall pushp:" << pc_ << ", jmp:" << jmp;
   DoJmp(new_jmp);
   MS_LOG(DEBUG) << "End";
 }
 
-void FinalVM::InstSwitchReturn(const VectorRef& args) {
+void FinalVM::InstSwitchReturn(const VectorRef &args) {
   MS_LOG(DEBUG) << "Start";
   if (args.size() != 1) {
-    MS_LOG(ERROR) << "" << __FUNCTION__ << " requires one parameter, while the input size is " << args.size() << ".";
+    MS_LOG(ERROR) << __FUNCTION__ << " requires one parameter, while the input size is " << args.size() << ".";
     return;
   }
   Pop(1);
   Popsp();
 }
 
-void FinalVM::InstReturn(const VectorRef& args) {
+void FinalVM::InstReturn(const VectorRef &args) {
   MS_LOG(DEBUG) << "Start";
   const size_t args_size = 2;
   if (args.size() != args_size) {
-    MS_LOG(ERROR) << "" << __FUNCTION__ << " requires " << args_size << " parameters, while the input size is "
-                  << args.size() << ".";
+    MS_LOG(ERROR) << __FUNCTION__ << " requires " << args_size << " parameters, while the input size is " << args.size()
+                  << ".";
     return;
   }
 
@@ -281,21 +261,16 @@ void FinalVM::InstReturn(const VectorRef& args) {
   int height = utils::cast<int>(args[1]);
 
   auto rv = Ref(rpos);
-  if (backend_->simu_flag() && backend_->is_switch_call()) {
-    backend_->SetSwitchGraph();
-  }
-
   Pop(height);
   Push(rv);
   Popp();
   MS_LOG(DEBUG) << "End";
 }
 
-void FinalVM::InstPartial(const VectorRef& args) {
-  MS_LOG(DEBUG) << "Start";
+void FinalVM::InstRealPartial(const VectorRef &args) {
   const size_t args_size = 1;
   if (args.size() < args_size) {
-    MS_LOG(ERROR) << "" << __FUNCTION__ << " requires " << args_size << " or more parameters, while the input size is "
+    MS_LOG(ERROR) << __FUNCTION__ << " requires " << args_size << " or more parameters, while the input size is "
                   << args.size() << ".";
     return;
   }
@@ -304,72 +279,22 @@ void FinalVM::InstPartial(const VectorRef& args) {
   auto fn = utils::cast<int>(Ref(fn_));
   MS_LOG(DEBUG) << "Partial argssize:" << args.size();
   std::vector<BaseRef> outs(args.size() - 1);
-
   (void)std::transform(args.begin() + 1, args.end(), outs.begin(),
-                       [&, this](const BaseRef& a) { return Ref(utils::cast<int>(a)); });
+                       [&, this](const BaseRef &a) { return Ref(utils::cast<int>(a)); });
   Push(std::make_shared<StructPartial>(fn, VectorRef(outs)));
+}
+
+void FinalVM::InstPartial(const VectorRef &args) {
+  MS_LOG(DEBUG) << "Start";
+  InstRealPartial(args);
   MS_LOG(DEBUG) << "End";
 }
 
-void FinalVM::InstSimuSwitch(const VectorRef& args) {
-  const size_t args_size = 4;
-  if (args.size() != args_size) {
-    MS_LOG(ERROR) << "" << __FUNCTION__ << " requires " << args_size << " parameters, while the input size is "
-                  << args.size() << ".";
-    return;
-  }
-  bool cond = utils::cast<bool>(args[0]);
-  int cond_node = utils::cast<int>(args[1]);
-  int vtrue = utils::cast<int>(args[2]);
-  int vfalse = utils::cast<int>(args[3]);
-
-  MS_LOG(DEBUG) << "Simu switch cond:" << cond;
-  BaseRef c = Ref(cond_node);
-  bool bool_value = cond;
-  SwitchCondStatus cond_stat = backend_->SetSimuCond(c, bool_value);
-
-  int cond_flag = backend_->GetSimuCondFlag(c);
-  MS_LOG(DEBUG) << "Simu switch cond:" << cond << ", " << cond_flag << ", " << c.cast<AnfNodePtr>()->DebugString();
-  if (cond_flag == 2) {
-    Popp();
-    Popp();
-    backend_->SetSimuCondFlag(c, 0);
-    return;
-  }
-
-  if (cond_stat == kCondAlreadyRun) {
-    MS_LOG(DEBUG) << "switch alreay run bool while true jmp";
-    if (cond_flag == 0) {
-      MS_LOG(DEBUG) << "switch second run bool while true jmp";
-      backend_->SetSwitchActive(c, true);
-      Push(std::make_shared<StructSimuSwitch>(Ref(vtrue), c));
-      Pushsp();
-      backend_->SetSimuCondFlag(c, 1);
-      return;
-    } else if (cond_flag == 1) {
-      MS_LOG(DEBUG) << "switch first run bool while if jmp";
-      Push(std::make_shared<StructSimuSwitch>(Ref(vfalse), c));
-      (void)backend_->SetSimuCond(c, false);
-      backend_->SetSimuCondFlag(c, 2);
-      return;
-    } else {
-      MS_LOG(EXCEPTION) << "error cond not find";
-      return;
-    }
-  }
-  if (bool_value) {
-    Push(std::make_shared<StructSimuSwitch>(Ref(vtrue), c));
-    Pushsp();
-  } else {
-    Push(std::make_shared<StructSimuSwitch>(Ref(vfalse), c));
-  }
-}
-
-void FinalVM::InstRealSwitch(const VectorRef& args) {
+void FinalVM::InstRealSwitch(const VectorRef &args) {
   const size_t args_size = 3;
   if (args.size() != args_size) {
-    MS_LOG(ERROR) << "" << __FUNCTION__ << " requires " << args_size << " parameters, while the input size is "
-                  << args.size() << ".";
+    MS_LOG(ERROR) << __FUNCTION__ << " requires " << args_size << " parameters, while the input size is " << args.size()
+                  << ".";
     return;
   }
 
@@ -378,7 +303,7 @@ void FinalVM::InstRealSwitch(const VectorRef& args) {
   int vfalse = utils::cast<int>(args[2]);
 
   BaseRef c = Ref(cond);
-  MS_LOG(DEBUG) << "" << vtrue << " false:" << vfalse << " InstSwitch: " << c.ToString();
+  MS_LOG(DEBUG) << vtrue << " false:" << vfalse << " InstSwitch: " << c.ToString();
   bool bool_value = false;
   if (backend_->GetCond(c, &bool_value)) {
     MS_LOG(DEBUG) << "Cond:" << bool_value;
@@ -392,16 +317,43 @@ void FinalVM::InstRealSwitch(const VectorRef& args) {
   }
 }
 
-void FinalVM::InstSwitch(const VectorRef& args) {
+void FinalVM::InstSwitch(const VectorRef &args) {
   MS_LOG(DEBUG) << "Start";
-  if (backend_->is_multi_graph_sink()) {
-    InstSimuSwitch(args);
-  } else {
-    InstRealSwitch(args);
-  }
+  InstRealSwitch(args);
+  MS_LOG(DEBUG) << "End";
 }
 
-void FinalVM::InstTuple(const VectorRef& args) {
+void FinalVM::InstSwitchLayer(const VectorRef &args) {
+  MS_LOG(DEBUG) << "Start";
+  const size_t args_size = 2;
+  if (args.size() != args_size) {
+    MS_LOG(ERROR) << __FUNCTION__ << " requires " << args_size << " parameters, while the input size is " << args.size()
+                  << ".";
+    return;
+  }
+
+  int idx = utils::cast<int>(args[0]);
+  VectorRef branches = utils::cast<VectorRef>(Ref(utils::cast<int>(args[1])));
+  int size = static_cast<int>(branches.size());
+
+  BaseRef index = Ref(idx);
+  int idx_value = 0;
+  if (!backend_->GetIndex(index, &idx_value)) {
+    MS_LOG(EXCEPTION) << "Not supported type to be casted to int.";
+  }
+  if (idx_value < 0) {
+    // Add support negative index range [-size, -1].
+    idx_value += size;
+  }
+  if (idx_value < 0 || idx_value >= size) {
+    MS_LOG(EXCEPTION) << __FUNCTION__ << " given index " << idx_value << " out of range. Please make sure the value "
+                      << "of index in [" << -size << ", " << size << "), and the type is int32.";
+  }
+  Push(branches[idx_value]);
+  MS_LOG(DEBUG) << "End";
+}
+
+void FinalVM::InstTuple(const VectorRef &args) {
   MS_LOG(DEBUG) << "Start";
   VectorRef tuple;
   auto iter = args.begin();
@@ -413,12 +365,12 @@ void FinalVM::InstTuple(const VectorRef& args) {
   MS_LOG(DEBUG) << "End";
 }
 
-void FinalVM::InstPush(const VectorRef& args) {
+void FinalVM::InstPush(const VectorRef &args) {
   MS_LOG(DEBUG) << "Start";
   const size_t args_size = 1;
   if (args.size() != args_size) {
-    MS_LOG(ERROR) << "" << __FUNCTION__ << " requires " << args_size << " parameter, while the input size is "
-                  << args.size() << ".";
+    MS_LOG(ERROR) << __FUNCTION__ << " requires " << args_size << " parameter, while the input size is " << args.size()
+                  << ".";
     return;
   }
 
@@ -427,12 +379,12 @@ void FinalVM::InstPush(const VectorRef& args) {
   MS_LOG(DEBUG) << "End";
 }
 
-void FinalVM::InstInput(const VectorRef& args) {
+void FinalVM::InstInput(const VectorRef &args) {
   MS_LOG(DEBUG) << "Start";
   const size_t args_size = 1;
   if (args.size() != args_size) {
-    MS_LOG(ERROR) << "" << __FUNCTION__ << " requires " << args_size << " parameter, while the input size is "
-                  << args.size() << ".";
+    MS_LOG(ERROR) << __FUNCTION__ << " requires " << args_size << " parameter, while the input size is " << args.size()
+                  << ".";
     return;
   }
 
@@ -441,17 +393,17 @@ void FinalVM::InstInput(const VectorRef& args) {
   MS_LOG(DEBUG) << "End";
 }
 
-void FinalVM::InstPadStack(const VectorRef& args) {
+void FinalVM::InstPadStack(const VectorRef &args) {
   MS_LOG(DEBUG) << "Start";
   const size_t args_size = 1;
   if (args.size() != args_size) {
-    MS_LOG(ERROR) << "" << __FUNCTION__ << " requires " << args_size << " parameter, while the input size is "
-                  << args.size() << ".";
+    MS_LOG(ERROR) << __FUNCTION__ << " requires " << args_size << " parameter, while the input size is " << args.size()
+                  << ".";
     return;
   }
 
   int sz = utils::cast<int>(args[0]);
-  MS_LOG(DEBUG) << "" << insts_stack_.size() << " need padstack " << sz << " sp_ " << sp_;
+  MS_LOG(DEBUG) << insts_stack_.size() << " need padstack " << sz << " sp_ " << sp_;
   size_t stack_size = insts_stack_.size();
   int need = sz - (static_cast<int>(stack_size) - sp_);
   if (need > 0) {
@@ -461,7 +413,7 @@ void FinalVM::InstPadStack(const VectorRef& args) {
   MS_LOG(DEBUG) << "End";
 }
 
-void FinalVM::InstExternal(const VectorRef& args) {
+void FinalVM::InstExternal(const VectorRef &args) {
   MS_LOG(DEBUG) << "Start:" << args.size();
 
   if (args.empty()) {
@@ -471,14 +423,6 @@ void FinalVM::InstExternal(const VectorRef& args) {
   VectorRef tuple;
   RunFunctionRef run_ref = utils::cast<RunFunctionRef>(args[0]);
   compile::RunFuncPtr fn = run_ref.func_;
-  if (backend_->simu_flag()) {
-    MS_LOG(DEBUG) << "Simu run";
-    if (args.size() == 1) {
-      MS_LOG(EXCEPTION) << "The number of args should be greater than 1, but got 1";
-    }
-    auto simu_run_ref = utils::cast<RunFunctionRef>(args[1]);
-    fn = simu_run_ref.func_;
-  }
   for (size_t i = 2; i < args.size(); ++i) {
     auto index = utils::cast<int>(args[i]);
     tuple.push_back(Ref(index));
@@ -490,34 +434,57 @@ void FinalVM::InstExternal(const VectorRef& args) {
 
   auto outs = (*fn)(tuple);
   MS_LOG(DEBUG) << "'fn' out size:" << outs.size();
-  for (auto& o : outs) {
+  for (auto &o : outs) {
     MS_LOG(DEBUG) << "InstExternal value:" << o.ToString();
     Push(o);
   }
   MS_LOG(DEBUG) << "End";
 }
 
-void FinalVM::InstPushPrim(const VectorRef& args) {
+void FinalVM::InstPushPrim(const VectorRef &args) {
   MS_LOG(DEBUG) << "Start: " << args.size();
   const size_t args_size = 2;
   if (args.size() < args_size) {
-    MS_LOG(ERROR) << "" << __FUNCTION__ << " requires " << args_size << " or more parameters, while the input size is "
+    MS_LOG(ERROR) << __FUNCTION__ << " requires " << args_size << " or more parameters, while the input size is "
                   << args.size() << ".";
     return;
   }
 
-  VectorRef tuple;
   auto prim = utils::cast<PrimitivePtr>(args[0]);
+  VectorRef tuple;
   for (size_t i = 1; i < args.size(); ++i) {
-    auto index = utils::cast<int>(args[1]);
+    auto index = utils::cast<int>(args[i]);
     tuple.push_back(Ref(index));
   }
 
-  auto outs = RunOperation(prim, tuple);
-  Push(outs);
+  if (prim->name() == "bprop_cut") {
+    auto outs = RunHook(prim, tuple);
+    Push(outs);
+  } else {
+    auto outs = RunOperation(prim, tuple);
+    Push(outs);
+  }
 
   MS_LOG(DEBUG) << "End";
 }
 
+void FinalVM::SyncData(const py::object &arg) {
+  if (py::isinstance<py::tuple>(arg)) {
+    py::tuple arg_list = py::cast<py::tuple>(arg);
+    for (size_t i = 0; i < arg_list.size(); i++) {
+      SyncData(arg_list[i]);
+    }
+  }
+  if (py::isinstance<tensor::Tensor>(arg)) {
+    auto tensor = py::cast<tensor::TensorPtr>(arg);
+    (void)tensor->data_sync();
+  }
+}
+
+BaseRef FinalVM::RunHook(const PrimitivePtr &prim, const VectorRef &args) {
+  MS_LOG(DEBUG) << "input for operation:";
+  MS_EXCEPTION_IF_NULL(prim);
+  return prim->RunHookFunction(args);
+}
 }  // namespace compile
 }  // namespace mindspore

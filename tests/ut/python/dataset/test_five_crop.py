@@ -14,36 +14,20 @@
 """
 Testing FiveCrop in DE
 """
-import matplotlib.pyplot as plt
-import numpy as np
 import pytest
+import numpy as np
 
 import mindspore.dataset as ds
 import mindspore.dataset.transforms.vision.py_transforms as vision
 from mindspore import log as logger
+from util import visualize_list, save_and_check_md5
 
 DATA_DIR = ["../data/dataset/test_tf_file_3_images/train-0000-of-0001.data"]
 SCHEMA_DIR = "../data/dataset/test_tf_file_3_images/datasetSchema.json"
 
+GENERATE_GOLDEN = False
 
-def visualize(image_1, image_2):
-    """
-    visualizes the image using FiveCrop
-    """
-    plt.subplot(161)
-    plt.imshow(image_1)
-    plt.title("Original")
-
-    for i, image in enumerate(image_2):
-        image = (image.transpose(1, 2, 0) * 255).astype(np.uint8)
-        plt.subplot(162 + i)
-        plt.imshow(image)
-        plt.title("image {} in FiveCrop".format(i + 1))
-
-    plt.show()
-
-
-def skip_test_five_crop_op():
+def test_five_crop_op(plot=False):
     """
     Test FiveCrop
     """
@@ -79,8 +63,8 @@ def skip_test_five_crop_op():
 
         logger.info("dtype of image_1: {}".format(image_1.dtype))
         logger.info("dtype of image_2: {}".format(image_2.dtype))
-
-        # visualize(image_1, image_2)
+        if plot:
+            visualize_list(np.array([image_1]*5), (image_2 * 255).astype(np.uint8).transpose(0, 2, 3, 1))
 
         # The output data should be of a 4D tensor shape, a stack of 5 images.
         assert len(image_2.shape) == 4
@@ -103,13 +87,34 @@ def test_five_crop_error_msg():
     data = data.map(input_columns=["image"], operations=transform())
 
     with pytest.raises(RuntimeError) as info:
-        data.create_tuple_iterator().get_next()
+        data.create_tuple_iterator().__next__()
     error_msg = "TypeError: img should be PIL Image or Numpy array. Got <class 'tuple'>"
 
     # error msg comes from ToTensor()
     assert error_msg in str(info.value)
 
 
+def test_five_crop_md5():
+    """
+    Test FiveCrop with md5 check
+    """
+    logger.info("test_five_crop_md5")
+
+    # First dataset
+    data = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
+    transforms = [
+        vision.Decode(),
+        vision.FiveCrop(100),
+        lambda images: np.stack([vision.ToTensor()(image) for image in images])  # 4D stack of 5 images
+    ]
+    transform = vision.ComposeOp(transforms)
+    data = data.map(input_columns=["image"], operations=transform())
+    # Compare with expected md5 from images
+    filename = "five_crop_01_result.npz"
+    save_and_check_md5(data, filename, generate_golden=GENERATE_GOLDEN)
+
+
 if __name__ == "__main__":
-    test_five_crop_op()
+    test_five_crop_op(plot=True)
     test_five_crop_error_msg()
+    test_five_crop_md5()

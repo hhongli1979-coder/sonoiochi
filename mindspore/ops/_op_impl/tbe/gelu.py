@@ -14,51 +14,24 @@
 # ============================================================================
 
 """Gelu op"""
-from mindspore.ops.op_info_register import op_info_register
+from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
+
+gelu_op_info = TBERegOp("Gelu") \
+    .fusion_type("ELEMWISE") \
+    .async_flag(False) \
+    .binfile_name("gelu.so") \
+    .compute_cost(10) \
+    .kernel_name("gelu") \
+    .partial_flag(True) \
+    .input(0, "x", False, "required", "all") \
+    .output(0, "y", False, "required", "all") \
+    .op_pattern("formatAgnostic") \
+    .dtype_format(DataType.F16_None, DataType.F16_None) \
+    .dtype_format(DataType.F32_None, DataType.F32_None) \
+    .get_op_info()
 
 
-@op_info_register("""{
-    "op_name": "Gelu",
-    "imply_type": "TBE",
-    "fusion_type": "ELEMWISE",
-    "async_flag": false,
-    "binfile_name": "gelu.so",
-    "compute_cost": 10,
-    "kernel_name": "gelu",
-    "partial_flag": true,
-    "attr": [
-    ],
-    "inputs": [
-        {
-            "index": 0,
-            "dtype": [
-                "float16","float","float16","float16","float16","float16","float","float","float","float"
-            ],
-            "format": [
-                "FracZ","FracZ","DefaultFormat","NC1HWC0","DefaultFormat","DefaultFormat","DefaultFormat","NC1HWC0","DefaultFormat","DefaultFormat"
-            ],
-            "name": "x",
-            "need_compile": false,
-            "param_type": "required",
-            "shape": "all"
-        }
-    ],
-    "outputs": [
-        {
-            "index": 0,
-            "dtype": [
-                "float16","float","float16","float16","float16","float16","float","float","float","float"
-            ],
-            "format": [
-                "FracZ","FracZ","DefaultFormat","NC1HWC0","DefaultFormat","DefaultFormat","DefaultFormat","NC1HWC0","DefaultFormat","DefaultFormat"
-            ],
-            "name": "y",
-            "need_compile": true,
-            "param_type": "required",
-            "shape": "all"
-        }
-    ]
-}""")
+@op_info_register(gelu_op_info)
 def _gelu_tbe():
     """Gelu TBE register"""
     return

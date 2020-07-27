@@ -13,44 +13,43 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-//
-// Created by jesse on 10/3/19.
-//
 
 #include "common/common.h"
 #include "gtest/gtest.h"
-#include "dataset/util/task_manager.h"
-#include "dataset/util/queue.h"
+#include "minddata/dataset/util/task_manager.h"
+#include "minddata/dataset/util/queue.h"
 #include <atomic>
+#include <chrono>
+#include <random>
 #include "utils/log_adapter.h"
 
 using namespace mindspore::dataset;
-using mindspore::MsLogLevel::INFO;
-using mindspore::ExceptionType::NoExceptionType;
 using mindspore::LogStream;
+using mindspore::ExceptionType::NoExceptionType;
+using mindspore::MsLogLevel::INFO;
 
 class MindDataTestQueue : public UT::Common {
  public:
-    MindDataTestQueue() {}
+  MindDataTestQueue() {}
 
-    void SetUp() {}
+  void SetUp() {}
 };
 
 int gRefCountDestructorCalled;
 
 class RefCount {
  public:
-    RefCount() : v_(nullptr) {}
-    explicit RefCount(int x) : v_(std::make_shared<int>(x)) {}
-    explicit RefCount(const RefCount &o) : v_(o.v_) {}
-    ~RefCount() {
-      std::cout << "Destructor of RefCount called" << std::endl;
-      gRefCountDestructorCalled++;
-    }
-    RefCount& operator=(const RefCount &o) {
-      v_ = o.v_;
-      return *this;
-    }
+  RefCount() : v_(nullptr) {}
+  explicit RefCount(int x) : v_(std::make_shared<int>(x)) {}
+  RefCount(const RefCount &o) : v_(o.v_) {}
+  ~RefCount() {
+    MS_LOG(DEBUG) << "Destructor of RefCount called" << std::endl;
+    gRefCountDestructorCalled++;
+  }
+  RefCount &operator=(const RefCount &o) {
+    v_ = o.v_;
+    return *this;
+  }
 
   std::shared_ptr<int> v_;
 };
@@ -70,22 +69,22 @@ TEST_F(MindDataTestQueue, Test1) {
   // Use count should remain 2. a and b. No copy in the queue.
   ASSERT_EQ(a.use_count(), 2);
   a.reset(new int(5));
-  ASSERT_EQ(a.use_count(),1);
+  ASSERT_EQ(a.use_count(), 1);
   // Push again but expect a is nullptr after push
   rc = que.Add(std::move(a));
   ASSERT_TRUE(rc.IsOk());
-  ASSERT_EQ(a.use_count(),0);
+  ASSERT_EQ(a.use_count(), 0);
   rc = que.PopFront(&b);
   ASSERT_TRUE(rc.IsOk());
   ASSERT_EQ(*b, 5);
-  ASSERT_EQ(b.use_count(),1);
+  ASSERT_EQ(b.use_count(), 1);
   // Test construct in place
   rc = que.EmplaceBack(std::make_shared<int>(100));
   ASSERT_TRUE(rc.IsOk());
   rc = que.PopFront(&b);
   ASSERT_TRUE(rc.IsOk());
   ASSERT_EQ(*b, 100);
-  ASSERT_EQ(b.use_count(),1);
+  ASSERT_EQ(b.use_count(), 1);
   // Test the destructor of the Queue by add an element in the queue without popping it and let the queue go
   // out of scope.
   rc = que.EmplaceBack(std::make_shared<int>(2000));
@@ -127,7 +126,7 @@ TEST_F(MindDataTestQueue, Test3) {
   ASSERT_EQ(*b, 40);
 }
 
-void test4(){
+void test4() {
   gRefCountDestructorCalled = 0;
   // Pass a structure along the queue.
   Queue<RefCount> que(3);
@@ -144,9 +143,7 @@ void test4(){
   ASSERT_TRUE(rc.IsOk());
 }
 
-TEST_F(MindDataTestQueue, Test4) {
- test4();
-}
+TEST_F(MindDataTestQueue, Test4) { test4(); }
 
 TEST_F(MindDataTestQueue, Test5) {
   test4();
@@ -171,4 +168,71 @@ TEST_F(MindDataTestQueue, Test6) {
   ASSERT_TRUE(rc.IsOk());
   MS_LOG(INFO) << "Popped value " << *pepped_value << " from queue index " << chosen_queue_index;
   ASSERT_EQ(*pepped_value, 99);
+}
+using namespace std::chrono;
+template <typename QueueType, typename PayloadType>
+void Perf(int n, int p, std::string name) {
+  auto payload = std::vector<PayloadType>(n, PayloadType(p));
+  auto queue = QueueType(n);
+  auto t0 = high_resolution_clock::now();
+  auto check = 0;
+  for (int i = 0; i < queue.capacity(); i++) {
+    queue.Add(PayloadType(p));
+  }
+  check = queue.size();
+  for (int i = 0; i < queue.capacity(); i++) {
+    queue.PopFront(&payload[i]);
+  }
+  auto t1 = high_resolution_clock::now();
+  std::cout << name << " queue filled size: " << queue.size() << " " << check << std::endl;
+  auto t2 = high_resolution_clock::now();
+  for (int i = 0; i < queue.capacity(); i++) {
+    queue.Add(PayloadType(p));
+  }
+  check = queue.size();
+  for (int i = 0; i < queue.capacity(); i++) {
+    queue.PopFront(&payload[i]);
+  }
+  auto t3 = high_resolution_clock::now();
+  auto d = duration_cast<milliseconds>(t3 - t2 + t1 - t0).count();
+  std::cout << name << " queue emptied size: " << queue.size() << " " << check << std::endl;
+  std::cout << name << " "
+            << " ran in " << d << "ms" << std::endl;
+}
+
+template <typename QueueType, typename PayloadType>
+void Fuzz(int n, int p, std::string name) {
+  std::mt19937 gen(1);
+  auto payload = std::vector<PayloadType>(n, PayloadType(p));
+  auto queue = QueueType(n);
+  auto dist = std::uniform_int_distribution<int>(0, 2);
+  std::cout << "###" << std::endl;
+  for (auto i = 0; i < n; i++) {
+    auto v = dist(gen);
+    if (v == 0 && queue.size() < n - 1) {
+      queue.Add(std::move(payload[i]));
+    }
+    if (v == 1 && queue.size() > 0) {
+      queue.PopFront(&payload[i]);
+    } else {
+      queue.Reset();
+    }
+  }
+  std::cout << name << " fuzz ran " << queue.size() << std::endl;
+}
+TEST_F(MindDataTestQueue, TestPerf) {
+  try {
+    int kSz = 1000000;
+    //  std::cout << "enter size" << std::endl;
+    //  std::cin >> kSz;
+    Perf<Queue<std::vector<int>>, std::vector<int>>(kSz, 1, "old queue, vector of size 1");
+  } catch (const std::exception &e) {
+    std::cout << e.what() << std::endl;
+  }
+
+  std::cout << "Test Reset" << std::endl;
+  std::cout << "Enter fuzz size" << std::endl;
+  int fs = 1000;
+//  std::cin >> fs;
+  Fuzz<Queue<std::vector<int>>, std::vector<int>>(fs, 1, "New queue");
 }

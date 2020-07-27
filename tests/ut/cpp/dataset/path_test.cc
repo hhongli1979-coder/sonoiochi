@@ -13,10 +13,9 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "dataset/util/path.h"
+#include "minddata/dataset/util/path.h"
 #include "common/common.h"
 #include "gtest/gtest.h"
-#include "dataset/util/de_error.h"
 #include "utils/log_adapter.h"
 #include <cstdio>
 
@@ -38,7 +37,7 @@ TEST_F(MindDataTestPath, Test1) {
   int i = 0;
   while (dir_it->hasNext()) {
     Path v = dir_it->next();
-    std::cout << v.toString() << "\n";
+    MS_LOG(DEBUG) << v.toString() << "\n";
     i++;
     if (i == 10) {
       break;
@@ -46,7 +45,7 @@ TEST_F(MindDataTestPath, Test1) {
   }
   // Test extension.
   Path g("file.jpeg");
-  std::cout << g.Extension() << "\n";
+  MS_LOG(DEBUG) << g.Extension() << "\n";
   ASSERT_EQ(g.Extension(), ".jpeg");
 }
 

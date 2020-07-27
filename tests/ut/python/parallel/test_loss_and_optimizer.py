@@ -13,15 +13,15 @@
 # limitations under the License.
 
 import numpy as np
-from mindspore import context
-import mindspore.nn as nn
-from mindspore.ops import operations as P
-from mindspore import Tensor, Parameter
+
 import mindspore as ms
+import mindspore.nn as nn
+from mindspore import Tensor, Parameter
+from mindspore import context
 from mindspore.common.api import _executor
-from mindspore.ops import composite as C
+from mindspore.nn import TrainOneStepCell
 from mindspore.nn.optim import Momentum, LARS
-from mindspore.nn import TrainOneStepCell, WithLossCell
+from mindspore.ops import operations as P
 
 
 class NetWithLoss(nn.Cell):
@@ -33,6 +33,11 @@ class NetWithLoss(nn.Cell):
     def construct(self, x, b):
         predict = self.network(x)
         return self.loss(predict, b)[0]
+
+
+def compile_net(net, x, b):
+    net.set_auto_parallel()
+    _executor.compile(net, x, b)
 
 
 def test_momentum():
@@ -50,7 +55,7 @@ def test_momentum():
 
     context.set_auto_parallel_context(device_num=4, global_rank=0)
     strategy1 = ((2, 1), (2, 1))
-    strategy2 = ((4, 1), )
+    strategy2 = ((4, 1),)
     strategy3 = ((4, 1), (4, 1))
 
     x = Tensor(np.ones([64, 32]), dtype=ms.float32)
@@ -66,7 +71,7 @@ def test_momentum():
     train_net = TrainOneStepCell(net_with_loss, optimizer)
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
 
-    _executor.compile(train_net, x,  b)
+    compile_net(train_net, x, b)
 
 
 def test_momentum_with_loss_scale():
@@ -84,7 +89,7 @@ def test_momentum_with_loss_scale():
 
     context.set_auto_parallel_context(device_num=4, global_rank=0)
     strategy1 = ((2, 1), (2, 1))
-    strategy2 = ((4, 1), )
+    strategy2 = ((4, 1),)
     strategy3 = ((4, 1), (4, 1))
 
     x = Tensor(np.ones([64, 32]), dtype=ms.float32)
@@ -93,14 +98,14 @@ def test_momentum_with_loss_scale():
 
     net = Net(strategy1, strategy2, weight)
 
-    optimizer = Momentum(net.trainable_params(), learning_rate=0.1, momentum=0.9, loss_scale=0.5)
+    optimizer = Momentum(net.trainable_params(), learning_rate=0.1, momentum=0.9, loss_scale=1.0)
 
     net_with_loss = NetWithLoss(net, strategy3)
 
     train_net = TrainOneStepCell(net_with_loss, optimizer)
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
 
-    _executor.compile(train_net, x,  b)
+    compile_net(train_net, x, b)
 
 
 def test_momentum_with_dynamic_lr():
@@ -118,7 +123,7 @@ def test_momentum_with_dynamic_lr():
 
     context.set_auto_parallel_context(device_num=4, global_rank=0)
     strategy1 = ((2, 1), (2, 1))
-    strategy2 = ((4, 1), )
+    strategy2 = ((4, 1),)
     strategy3 = ((4, 1), (4, 1))
 
     x = Tensor(np.ones([64, 32]), dtype=ms.float32)
@@ -135,7 +140,7 @@ def test_momentum_with_dynamic_lr():
     train_net = TrainOneStepCell(net_with_loss, optimizer)
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
 
-    _executor.compile(train_net, x,  b)
+    compile_net(train_net, x, b)
 
 
 def test_momentum_with_loss_scale_and_dynamic_lr():
@@ -152,9 +157,9 @@ def test_momentum_with_loss_scale_and_dynamic_lr():
             return out
 
     context.set_auto_parallel_context(device_num=4, global_rank=0)
-    
+
     strategy1 = ((2, 1), (2, 1))
-    strategy2 = ((4, 1), )
+    strategy2 = ((4, 1),)
     strategy3 = ((4, 1), (4, 1))
 
     x = Tensor(np.ones([64, 32]), dtype=ms.float32)
@@ -164,14 +169,15 @@ def test_momentum_with_loss_scale_and_dynamic_lr():
     net = Net(strategy1, strategy2, weight)
 
     lr = Tensor(np.ones([6]), dtype=ms.float32)
-    optimizer = Momentum(net.trainable_params(), learning_rate=lr, momentum=0.9, loss_scale=0.5)
+    optimizer = Momentum(net.trainable_params(), learning_rate=lr, momentum=0.9, loss_scale=1.0)
 
     net_with_loss = NetWithLoss(net, strategy3)
 
     train_net = TrainOneStepCell(net_with_loss, optimizer)
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
 
-    _executor.compile(train_net, x,  b)
+    compile_net(train_net, x, b)
+
 
 def test_lars():
     class Net(nn.Cell):
@@ -188,7 +194,7 @@ def test_lars():
 
     context.set_auto_parallel_context(device_num=4, global_rank=0)
     strategy1 = ((2, 1), (2, 1))
-    strategy2 = ((4, 1), )
+    strategy2 = ((4, 1),)
     strategy3 = ((4, 1), (4, 1))
 
     x = Tensor(np.ones([64, 32]), dtype=ms.float32)
@@ -198,11 +204,11 @@ def test_lars():
     net = Net(strategy1, strategy2, weight)
 
     lr = Tensor(np.ones([6]), dtype=ms.float32)
-    SGD = Momentum(net.trainable_params(), lr, 0.9)
-    optimizer = LARS(SGD, epsilon=1e-08, hyperpara=0.02, decay_filter=lambda x: 'bn' not in x.name,
+    sgd = Momentum(net.trainable_params(), lr, 0.9)
+    optimizer = LARS(sgd, epsilon=1e-08, coefficient=0.02,
                      lars_filter=lambda x: 'bn' not in x.name)
     net_with_loss = NetWithLoss(net, strategy3)
     train_net = TrainOneStepCell(net_with_loss, optimizer)
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
 
-    _executor.compile(train_net, x,  b)
+    compile_net(train_net, x, b)

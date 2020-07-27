@@ -15,14 +15,14 @@
 """ test_hypermap """
 import numpy as np
 
-from mindspore.common.api import ms_function
 from mindspore import Tensor
-from mindspore import context
+from mindspore.common.api import ms_function
 from mindspore.ops import Primitive
 from mindspore.ops import composite as C
-from mindspore.ops import operations as P
 from mindspore.ops import functional as F
+from mindspore.ops import operations as P
 from ...ut_filter import non_graph_engine
+
 # pylint: disable=W0613
 # W0613: unused-argument
 
@@ -132,7 +132,7 @@ def test_hypermap_add3_easy():
 
 
 add3 = C.MultitypeFuncGraph('add')
-partial = Primitive('partial')
+partial = P.Partial()
 
 
 @add3.register("Number", "Number", "Number")

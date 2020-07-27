@@ -15,13 +15,13 @@
  */
 #include "common/backend_common_test.h"
 #include "common/py_func_graph_fetcher.h"
-#include "device/kernel_info.h"
+#include "runtime/device/kernel_info.h"
 #include "debug/anf_ir_dump.h"
-#include "session/anf_runtime_algorithm.h"
+#include "backend/session/anf_runtime_algorithm.h"
 
 #define private public
 #define protected public
-#include "pre_activate/ascend/ir_fusion/layer_norm_beta_gamma_backprop_fusion.h"
+#include "backend/optimizer/ascend/ir_fusion/layer_norm_beta_gamma_backprop_fusion.h"
 #undef private
 #undef protected
 
@@ -80,6 +80,8 @@ TEST_F(TestHWLayerNormBetaGammaBackpropFusion, layernorm_beta_gamma_backprop_fus
   builder1.SetOutputsDeviceType({kNumberTypeFloat32});
   cast0->set_kernel_info(std::make_shared<device::KernelInfo>());
   cast1->set_kernel_info(std::make_shared<device::KernelInfo>());
+  cast0->set_abstract(x_abstract);
+  cast1->set_abstract(x_abstract);
   AnfAlgo::SetSelectKernelBuildInfo(builder1.Build(), cast0.get());
   AnfAlgo::SetSelectKernelBuildInfo(builder1.Build(), cast1.get());
 

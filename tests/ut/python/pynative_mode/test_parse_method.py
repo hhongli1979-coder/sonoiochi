@@ -19,17 +19,20 @@
 @Desc  : test parse the object's method
 """
 import logging
-import numpy as np
-import mindspore.nn as nn
 from dataclasses import dataclass
+
+import numpy as np
+import pytest
+
+import mindspore.nn as nn
+from mindspore import context
+from mindspore._extends.parse.standard_method import ms_len
 from mindspore.common.api import ms_function
 from mindspore.common.tensor import Tensor
 from mindspore.ops.composite import core
-from mindspore._extends.parse.standard_method import ms_len
+from mindspore.ops.primitive import constexpr
+from mindspore.ops import functional as F
 from ..ut_filter import non_graph_engine
-import pytest
-
-from mindspore import context
 
 
 def setup_module(module):
@@ -90,6 +93,7 @@ def test_var_parameter_case1():
 
 class Net(nn.Cell):
     """ Net definition """
+
     def __init__(self, value1):
         super(Net, self).__init__()
         self.relu = nn.ReLU()
@@ -110,6 +114,7 @@ class Net(nn.Cell):
 
 class ClassTest:
     """ ClassTest definition """
+
     def __init__(self, name, value1):
         self.name = name
         self.value = value1
@@ -147,6 +152,7 @@ def test_call_method_on_construct():
 # Test: call method on parse graph code
 class Net1(nn.Cell):
     """ Net1 definition """
+
     def __init__(self, v1, v2):
         super(Net1, self).__init__()
         self.relu = nn.ReLU()
@@ -188,6 +194,7 @@ TC = ClassTest("test_class", value)
 
 class Net2(nn.Cell):
     """ Net2 definition """
+
     def __init__(self, value1):
         super(Net2, self).__init__()
         self.value = value1
@@ -237,9 +244,11 @@ def vararg1(x, y):
 
 def varargs_main(fn):
     """ varargs_main """
+
     @ms_function
     def t1(*args):
         return fn(*args)
+
     return t1
 
 
@@ -283,6 +292,7 @@ class Access:
             return self.a
         return self.b
 
+
 @ms_function
 def invoke_dataclass(x, y):
     """ invoke_dataclass """
@@ -293,6 +303,29 @@ def invoke_dataclass(x, y):
 def test_access():
     """ test_access """
     invoke_dataclass(1, 2)
+
+@dataclass
+class Access2:
+    a: int
+    b: int
+
+    def max(self):
+        if self.a > self.b:
+            return self.c
+        return self.b
+
+
+@ms_function
+def invoke_dataclass2(x, y):
+    """ invoke_dataclass """
+    acs = Access2(x, y)
+    return acs.max()
+
+
+def test_access_attr_error():
+    """ test_access """
+    with pytest.raises(AttributeError):
+        invoke_dataclass2(1, 2)
 
 
 def myfunc(x):
@@ -410,3 +443,18 @@ def test_range():
     """ test_range """
     res = range_spec(10, 10)
     return res
+
+def test_expr():
+    """ test const expr """
+    a = (1, 2)
+    @constexpr
+    def tuple_len(x):
+        assert len(x) == 2
+    tuple_len(a)
+
+
+def test_tuple_to_array():
+    """ test range tuple to array """
+    range_x = range(10)
+    res = F.tuple_to_array(range_x)
+    print(res)

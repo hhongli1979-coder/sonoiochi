@@ -20,13 +20,14 @@ Pre-defined combination of operators.
 """
 
 
-from .base import GradOperation, HyperMap, MultitypeFuncGraph, add_flags, \
+from .base import GradOperation, HyperMap, Map, MultitypeFuncGraph, add_flags, \
                   grad, grad_all, grad_all_with_sens, grad_by_list, grad_by_list_with_sens, grad_with_sens, \
                   core, env_get, tail, zip_operation
 from .clip_ops import clip_by_value
 from .multitype_ops.add_impl import hyper_add
 from .multitype_ops.ones_like_impl import ones_like
 from .multitype_ops.zeros_like_impl import zeros_like
+from .random_ops import set_seed, normal
 
 
 __all__ = [
@@ -47,4 +48,6 @@ __all__ = [
     'zeros_like',
     'ones_like',
     'zip_operation',
-    'clip_by_value']
+    'set_seed',
+    'normal',
+    'clip_by_value',]
