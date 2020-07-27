@@ -14,6 +14,6 @@
  * limitations under the License.
  */
 
-#include "src/anf_importer/primitive_value.h"
+#include "src/ir/primitive_value.h"
 
 

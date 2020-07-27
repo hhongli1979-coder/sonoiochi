@@ -23,10 +23,10 @@
 #include <unordered_map>
 #include "src/runtime/allocator.h"
 #include "src/executor.h"
-#include "device/kernel_runtime.h"
-#include "device/device_address.h"
+#include "runtime/device/kernel_runtime.h"
+#include "runtime/device/device_address.h"
 #include "src/lite_kernel.h"
-#include "session/kernel_graph.h"
+#include "backend/session/kernel_graph.h"
 namespace mindspore::lite {
 class LiteInferKernelRuntime : public device::KernelRuntime {
  public:
@@ -38,7 +38,7 @@ class LiteInferKernelRuntime : public device::KernelRuntime {
   void BindInputOutput(const session::KernelGraph *graph, const std::vector<tensor::TensorPtr> &inputs,
                        VectorRef *outputs);
 
-  bool Run(session::KernelGraph *graph) override;
+  bool Run(session::KernelGraph *graph);
 
   void AssignKernelAddress(session::KernelGraph *graph) {}
 

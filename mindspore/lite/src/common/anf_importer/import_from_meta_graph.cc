@@ -19,7 +19,7 @@
 #include <memory>
 #include "frontend/operator/ops.h"
 #include "src/param_value_lite.h"
-#include "src/anf_importer/import_from_meta_graph.h"
+#include "src/common/anf_importer/import_from_meta_graph.h"
 #include "utils/log_adapter.h"
 #include "abstract/abstract_value.h"
 #include "src/ir/primitive_value.h"
