@@ -12,14 +12,20 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-
+import mindspore.common.dtype as mstype
 from mindspore.ops import Primitive
 from mindspore.ops import operations as P
+from mindspore.common.tensor import Tensor
 
 batch_norm = P.BatchNorm(is_training=False)
 bn_infer = Primitive('BNInfer')
+bn_inference = Primitive('BNInference')
 make_tuple = Primitive('make_tuple')
 tuple_getitem = Primitive('tuple_getitem')
+scale = Tensor([1, 1, 1, 1], mstype.float32)
+bias = Tensor([1, 1, 1, 1], mstype.float32)
+mean = Tensor([1, 1, 1, 1], mstype.float32)
+variance = Tensor([1, 1, 1, 1], mstype.float32)
 
 
 class FnDict:
@@ -37,22 +43,41 @@ def test_batchnorm_to_bninfer(tag):
     fns = FnDict()
 
     @fns
-    def before(input0, input1, input2, input3, input4):
+    def before1(input0, input1, input2, input3, input4):
         res = batch_norm(input0, input1, input2, input3, input4)
         res = tuple_getitem(res, 0)
         return res
 
     @fns
-    def after(input0, input1, input2, input3, input4):
+    def after1(input0, input1, input2, input3, input4):
         res = bn_infer(input0, input1, input2, input3, input4)
         return make_tuple(res)
 
     @fns
-    def no_fusion(input0, input1, input2, input3, input4):
+    def before2(input0, input1, input2, input3, input4):
         res = batch_norm(input0, input1, input2, input3, input4)
         item0 = tuple_getitem(res, 0)
         item1 = tuple_getitem(res, 1)
         item2 = tuple_getitem(res, 2)
         return make_tuple(item0, item1, item2)
+
+    @fns
+    def after2(input0, input1, input2, input3, input4):
+        res = batch_norm(input0, input1, input2, input3, input4)
+        item0 = tuple_getitem(res, 0)
+        item1 = tuple_getitem(res, 1)
+        item2 = tuple_getitem(res, 2)
+        return make_tuple(make_tuple(item0, item1, item2))
+
+    @fns
+    def before3(input0):
+        res = batch_norm(input0, scale, bias, mean, variance)
+        res = tuple_getitem(res, 0)
+        return res
+
+    @fns
+    def after3(input0):
+        res = bn_inference(input0, scale, bias, mean, variance)
+        return make_tuple(res)
 
     return fns[tag]

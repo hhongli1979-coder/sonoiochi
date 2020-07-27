@@ -23,10 +23,15 @@ namespace mindspore {
 namespace opt {
 class BatchNorm2BNInfer : public PatternProcessPass {
  public:
-  explicit BatchNorm2BNInfer(bool multigraph = true) : PatternProcessPass("batchnorm_to_bninfer", multigraph) {}
+  explicit BatchNorm2BNInfer(bool multigraph = true) : PatternProcessPass("batchnorm_to_bninfer", multigraph) {
+    batch_norm_var_ = std::make_shared<Var>(std::make_shared<Primitive>(prim::kPrimBatchNorm->name()));
+  }
   ~BatchNorm2BNInfer() override = default;
   const BaseRef DefinePattern() const override;
   const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
+
+ private:
+  VarPtr batch_norm_var_;
 };
 }  // namespace opt
 }  // namespace mindspore
