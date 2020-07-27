@@ -18,15 +18,14 @@
 #include <cmath>
 
 // output = exp(input) / reduce_sum(exp(input), axis)
-void Softmax(float *input_ptr, float *output_ptr, SoftmaxParameter *parameter) {
+void Softmax(const float *input_ptr, float *output_ptr, float *sum_data, SoftmaxParameter *parameter) {
   int32_t axis = parameter->axis_;
   int n_dim = parameter->n_dim_;
   int ele_size = parameter->element_size_;
   int *input_shape = parameter->input_shape_;
 
-  float *exp_data = (float *)malloc(ele_size * sizeof(float));
   for (int i = 0; i < ele_size; i++) {
-    exp_data[i] = exp(input_ptr[i]);
+    output_ptr[i] = exp(input_ptr[i]);
   }
   int inner_size = 1, outter_size = 1;
   for (int i = 0; i < axis; i++) {
@@ -37,24 +36,24 @@ void Softmax(float *input_ptr, float *output_ptr, SoftmaxParameter *parameter) {
   }
 
   for (int i = 0; i < outter_size; i++) {
-    int in_outter_offset = i * inner_size * input_shape[axis];
-    for (int j = 0; j < inner_size; j++) {
-      int in_inner_offset = in_outter_offset + j;
-      float reduce_sum = 0;
-      for (int k = 0; k < input_shape[axis]; k++) {
-        int in_reduce_axis_offset = in_inner_offset + k * inner_size;
-        reduce_sum += *(exp_data + in_reduce_axis_offset);
-      }
-      for (int k = 0; k < input_shape[axis]; k++) {
-        int out_reduce_axis_offset = in_inner_offset + k * inner_size;
-        *(output_ptr + out_reduce_axis_offset) = reduce_sum;
+    int outter_offset = i * input_shape[axis] * inner_size;
+    for (int j = 0; j < input_shape[axis]; j++) {
+      int axis_offset = outter_offset + j * inner_size;
+      for (int k = 0; k < inner_size; k++) {
+        int inner_offset = axis_offset + k;
+        sum_data[j] += output_ptr[inner_offset];
       }
     }
   }
 
-  for (int i = 0; i < ele_size; i++) {
-    output_ptr[i] = exp_data[i] / output_ptr[i];
+  for (int i = 0; i < outter_size; i++) {
+    int outter_offset = i * input_shape[axis] * inner_size;
+    for (int j = 0; j < input_shape[axis]; j++) {
+      int axis_offset = outter_offset + j * inner_size;
+      for (int k = 0; k < inner_size; k++) {
+        int inner_offset = axis_offset + k;
+        output_ptr[inner_offset] = output_ptr[inner_offset] / sum_data[j];
+      }
+    }
   }
-
-  free(exp_data);
 }

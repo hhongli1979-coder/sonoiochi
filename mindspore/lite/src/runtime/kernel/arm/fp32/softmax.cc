@@ -15,6 +15,7 @@
  */
 
 #include "src/runtime/kernel/arm/fp32/softmax.h"
+#include <string.h>
 #include <vector>
 #include "src/runtime/kernel/arm/opclib/fp32/softmax.h"
 #include "schema/model_generated.h"
@@ -39,6 +40,11 @@ int SoftmaxCPUKernel::Init() {
     ele_size *= in_shape[i];
   }
   (reinterpret_cast<SoftmaxParameter *>(opParameter))->element_size_ = ele_size;
+
+  // malloc tmp buffer
+  auto axis = reinterpret_cast<SoftmaxParameter *>(opParameter)->axis_;
+  sum_data = reinterpret_cast<float *>(malloc(in_shape[axis] * sizeof(float)));
+  memset(sum_data, 0, in_shape[axis] * sizeof(float));
   return RET_OK;
 }
 
@@ -47,13 +53,14 @@ int SoftmaxCPUKernel::ReSize() { return RET_OK; }
 int SoftmaxCPUKernel::Run() {
   auto input_ptr = reinterpret_cast<float *>(inputs_.at(kInputIndex)->Data());
   auto output_ptr = reinterpret_cast<float *>(outputs_.at(kOutputIndex)->Data());
-  Softmax(input_ptr, output_ptr, reinterpret_cast<SoftmaxParameter *>(opParameter));
+  Softmax(input_ptr, output_ptr, sum_data, reinterpret_cast<SoftmaxParameter *>(opParameter));
   return RET_OK;
 }
 
 kernel::LiteKernel *CpuSoftmaxFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                                const std::vector<lite::tensor::Tensor *> &outputs, OpParameter *opParameter,
-                                                const lite::Context *ctx, const kernel::KernelKey &desc) {
+                                                const std::vector<lite::tensor::Tensor *> &outputs,
+                                                OpParameter *opParameter, const lite::Context *ctx,
+                                                const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_SoftMax);
   auto *kernel = new (std::nothrow) SoftmaxCPUKernel(opParameter, inputs, outputs);

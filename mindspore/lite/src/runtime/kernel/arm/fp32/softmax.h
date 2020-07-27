@@ -32,6 +32,9 @@ class SoftmaxCPUKernel : public LiteKernel {
   int Init() override;
   int ReSize() override;
   int Run() override;
+
+ private:
+  float *sum_data;
 };
 }  // namespace mindspore::kernel
 
