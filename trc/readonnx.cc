@@ -1,0 +1,241 @@
+#include <iostream>
+#include <fstream>
+#include <string>
+#include <getopt.h>
+#include <tuple>
+
+#include "build/mindspore/proto/anf_ir.pb.h"
+#include "build/mindspore/proto/onnx.pb.h"
+
+using namespace google::protobuf;
+
+#define FLAG_TENSORS 0x01
+#define FLAG_INPUT 0x02
+#define FLAG_OUTPUT 0x04
+#define FLAG_NODES 0x08
+#define FLAG_DOT 0x10
+
+enum type {etensor,enode,einput};
+
+
+void printType(onnx::TypeProto const &type) {
+  if (type.has_tensor_type()) {
+    onnx::TypeProto_Tensor const &t = type.tensor_type();
+    if (t.has_elem_type()) std::cout << "type: " << t.elem_type() << "\n";
+    if (t.has_shape()) {
+      std::cout << "shape:";
+      onnx::TensorShapeProto const &shape = t.shape();
+      for (int i = 0; i < shape.dim_size(); i++) {
+        if (shape.dim(i).has_dim_value())
+          std::cout << shape.dim(i).dim_value() << " ";
+        else if (shape.dim(i).has_dim_param())
+          std::cout << shape.dim(i).dim_param() << " ";
+      }
+      std::cout << "\n";
+    }
+  } else
+    std::cout << "* no type\n";
+}
+
+void printTensor(onnx::TensorProto const &tensor) {
+  std::cout << tensor.name();
+  std::cout << " "
+            << "t:" << tensor.data_type() << " ";
+  if (tensor.has_raw_data())
+    std::cout << "(" << tensor.raw_data().size() << ")\n";
+  else
+    switch (tensor.data_type()) {
+      case onnx::TensorProto_DataType_FLOAT:
+        std::cout << "[" << tensor.float_data_size() << "] {";
+        for (int i=0; i< tensor.float_data_size();i++)
+           std::cout << tensor.float_data(i)  << " ";
+        std::cout << "}\n";
+        break;
+      case onnx::TensorProto_DataType_BOOL:
+      case onnx::TensorProto_DataType_INT32:
+        std::cout << "[" << tensor.int32_data_size() << "] {";
+        for (int i=0; i< tensor.int32_data_size();i++)
+           std::cout << tensor.int32_data(i)  << " ";
+        std::cout << "}\n";
+        break;
+      case onnx::TensorProto_DataType_UNDEFINED:
+        std::cout << "[*" << tensor.int32_data_size() << "]\n";
+        break;
+      default:
+        std::cout << "\n";
+    }
+   if (tensor.dims_size() > 0)
+    std::cout << "dims\n";
+   for (int i=0; i< tensor.dims_size(); i++)
+    std::cout << " " << tensor.dims(i);
+   if (tensor.dims_size() > 0)
+   std::cout << "\n";
+}
+
+void printValue(onnx::ValueInfoProto const &val) {
+  if (val.has_name()) {
+    std::cout << val.name() << "\n";
+  } else {
+    std::cout << "*noname\n";
+  }
+
+  if (val.has_type()) {
+    printType(val.type());
+  } else {
+    std::cout << "*notype\n";
+  }
+
+  if (val.has_doc_string()) {
+    std::cout << val.doc_string() << "\n";
+  } else {
+    std::cout << "nodocstring\n";
+  }
+}
+
+void printNode(int idx, onnx::NodeProto const &node) {
+  std::cout << "node " << idx << "\n=========================\n";
+  std::cout << "name:" << node.name() << " op:" << node.op_type() << "\n";
+  std::cout << "print node inputs (" << node.input_size() << ")\n";
+  for (int i = 0; i < node.input_size(); i++) std::cout << node.input(i) << " ";
+  std::cout << "\n";
+  std::cout << "print node outputs (" << node.output_size() << ")\n";
+  for (int i = 0; i < node.output_size(); i++) std::cout << node.output(i) << " ";
+  std::cout << "\n";
+  std::cout << "print node attributes (" << node.attribute_size() << ")\n";
+  for (int i = 0; i < node.attribute_size(); i++) {
+    onnx::AttributeProto const &attr = node.attribute(i);
+    std::cout << i << ":" << attr.name() << " " << "( " << attr.ref_attr_name() << " ) " << attr.type() << "\n";
+    if (attr.has_t()) printTensor(attr.t());
+  }
+}
+
+void createDot(onnx::GraphProto const &graph, std::fstream &outs) {
+  std::map<std::string, std::tuple<int, type>> map;
+
+  outs << "digraph " << '"' << graph.name() << '"' << "{\n";
+  for (int i = 0; i < graph.initializer_size(); i++) {
+    const onnx::TensorProto &tensor = graph.initializer(i);
+    map[tensor.name()] = std::make_tuple(i, etensor);
+    outs << '"' << tensor.name() << '"' << "[label=" << '"' << tensor.name() << '"' << " shape=box]\n";
+  }
+
+  for (int i = 0; i < graph.node_size(); i++) {
+    const onnx::NodeProto &node = graph.node(i);
+    map[node.name()] = std::make_tuple(i, enode);
+    outs << '"' << node.name() << '"' << "[label=" << '"' << node.op_type() << '"' << "]\n";
+  }
+  for (int i=0; i<graph.input_size();i++)
+  {
+     const onnx::ValueInfoProto &val = graph.input(i);
+     map[val.name()] = std::make_tuple(i,einput);
+     outs << '"' << val.name() << '"' << "[label=" << '"' << val.name() << '"' << "shape=box]\n";
+  }
+
+  for (int i = 0; i < graph.node_size(); i++) {
+    const onnx::NodeProto &node = graph.node(i);
+    for (int j = 0; j < node.input_size(); j++) {
+      auto it = map.find(node.input(j));
+      if (it != map.end()) {
+        int id;
+        type t;
+        std::tie(id, t) = it->second;
+        switch (t) {
+          case etensor:
+            outs << '"' << graph.initializer(id).name() << '"' << "->" << '"' << node.name() << "\"\n";
+            break;
+          case enode:
+            outs << '"' << graph.node(id).name() << '"' << "->" << '"' << node.name() << "\"\n";
+            break;
+          case einput:
+            outs << '"' << graph.input(id).name() << '"' << "->" << '"' << node.name() << "\"\n";
+            break;
+        }
+      }
+    }
+    
+  }
+  outs << "}\n";
+}
+
+void printGraph(onnx::GraphProto const &graph, int flags) {
+  if (graph.has_name()) std::cout << "name:" << graph.name() << "\n";
+  if (flags & FLAG_TENSORS) {
+    std::cout << "print Tensors (" << graph.initializer_size() << ")\n";
+    std::cout << "============================= \n";
+    for (int i = 0; i < graph.initializer_size(); i++) {
+      printTensor(graph.initializer(i));
+    }
+  }
+  if (flags & FLAG_INPUT) {
+    std::cout << "print inputs (" << graph.input_size() << ")\n";
+    std::cout << "============================= \n";
+    for (int i = 0; i < graph.input_size(); i++) {
+      printValue(graph.input(i));
+    }
+  }
+  if (flags & FLAG_OUTPUT) {
+    std::cout << "print output (" << graph.output_size() << ")\n";
+    std::cout << "============================= \n";
+    for (int i = 0; i < graph.output_size(); i++) {
+      printValue(graph.output(i));
+    }
+  }
+  if (flags & FLAG_NODES) {
+    std::cout << "print nodes (" << graph.node_size() << ")\n";
+    std::cout << "============================= \n";
+    for (int i = 0; i < graph.node_size(); i++) {
+      printNode(i, graph.node(i));
+    }
+  }
+}
+
+onnx::ModelProto ParseModel(const char *name) {
+  // Read the existing address book.
+  onnx::ModelProto model;
+  std::fstream input(name, std::ios::in | std::ios::binary);
+  if (!model.ParseFromIstream(&input)) {
+    std::cout << "Failed to parse nodes." << std::endl;
+  }
+  return model;
+}
+
+int main(int argc, char *argv[]) {
+  // printNodes(argv[1]);
+  int show_flag = 0;
+  int c;
+  std::string dot_name;
+  while ((c = getopt(argc, argv, "tiond:")) != -1) {
+    switch (c) {
+      case 't':
+        show_flag |= FLAG_TENSORS;
+        break;
+      case 'i':
+        show_flag |= FLAG_INPUT;
+        break;
+      case 'o':
+        show_flag |= FLAG_OUTPUT;
+        break;
+      case 'n':
+        show_flag |= FLAG_NODES;
+        break;
+      case 'd':
+        show_flag = FLAG_DOT;
+        std::string fname(optarg);
+        dot_name = fname;
+        break;
+    }
+  }
+  auto model = ParseModel(argv[optind]);
+  if (show_flag == FLAG_DOT)
+  {
+      std::fstream outs(dot_name,std::ios::out);
+      createDot(model.graph(),outs);
+  }
+  else
+  {
+     if (show_flag == 0) show_flag = FLAG_TENSORS | FLAG_INPUT | FLAG_OUTPUT | FLAG_NODES;
+     printGraph(model.graph(), show_flag);
+
+  }
+  return 0;
+}
