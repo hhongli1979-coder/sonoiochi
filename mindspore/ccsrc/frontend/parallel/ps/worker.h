@@ -187,7 +187,7 @@ size_t Worker<T>::SetParamKey(const std::string &param_name) {
   size_t key = UINT64_MAX;
   if (param_to_key_.count(param_name)) {
     key = param_to_key_[param_name];
-    MS_LOG(INFO) << param_name << " key is already set: key value is " << key;
+    MS_LOG(INFO) << "Key for parameter " << param_name << " is already set: " << key;
   } else {
     key = key_cnt_++;
     param_to_key_[param_name] = key;
