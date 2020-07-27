@@ -19,12 +19,12 @@
 #include <cstring>
 #include "minddata/dataset/kernels/image/soft_dvpp/utils/soft_dp_check.h"
 
-const uint32_t maxPath = 4096;
+const uint32_t kMaxPath = 4096;
 
 std::pair<bool, std::string> GetRealpath(const std::string &path) {
-  char resolvedPath[maxPath];
+  char resolvedPath[kMaxPath];
 #ifndef DVPP_UTST
-  if (path.size() > maxPath) {
+  if (path.size() > kMaxPath) {
     API_LOGD("path size too large.");
     return std::make_pair(false, std::string(strerror(errno)));
   }
