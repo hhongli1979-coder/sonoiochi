@@ -27,7 +27,7 @@ phase1_cfg = edict({
     'optimizer_cfg': edict({
         'AdamWeightDecayDynamicLR': edict({
             'learning_rate': 5e-5,
-            'end_learning_rate': 1e-8,
+            'end_learning_rate': 1e-14,
             'power': 1.0,
             'weight_decay': 1e-4,
             'eps': 1e-6,
@@ -43,7 +43,7 @@ phase2_cfg = edict({
     'optimizer_cfg': edict({
         'AdamWeightDecayDynamicLR': edict({
             'learning_rate': 2e-5,
-            'end_learning_rate': 1e-8,
+            'end_learning_rate': 1e-14,
             'power': 1.0,
             'weight_decay': 1e-4,
             'eps': 1e-6,
@@ -57,6 +57,7 @@ teacher network: The BERT-base network with finetune.
 student network: The model which is producted by GD phase.
 '''
 td_teacher_net_cfg = BertConfig(
+    batch_size=32,
     vocab_size=30522,
     hidden_size=768,
     num_hidden_layers=12,
@@ -76,6 +77,7 @@ td_teacher_net_cfg = BertConfig(
     enable_fused_layernorm=False
 )
 td_student_net_cfg = BertConfig(
+    batch_size=32,
     vocab_size=30522,
     hidden_size=384,
     num_hidden_layers=4,

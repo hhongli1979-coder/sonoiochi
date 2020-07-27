@@ -60,7 +60,6 @@ def parse_args():
                                                                                 "default is 1000.")
     parser.add_argument("--max_ckpt_num", type=int, default=1, help="Save checkpoint max number")
     parser.add_argument("--load_teacher_ckpt_path", type=str, default="", help="Load checkpoint file path")
-    parser.add_argument("--load_student_ckpt_path", type=str, default="", help="Load checkpoint file path")
     parser.add_argument("--load_gd_ckpt_path", type=str, default="", help="Load checkpoint file path")
     parser.add_argument("--load_td1_ckpt_path", type=str, default="", help="Load checkpoint file path")
     parser.add_argument("--train_data_dir", type=str, default="", help="Data path, it is better to use absolute path")
@@ -78,7 +77,7 @@ def run_predistill():
     cfg = phase1_cfg
     context.set_context(mode=context.GRAPH_MODE, device_target=args_opt.device_target, device_id=args_opt.device_id)
     load_teacher_checkpoint_path = args_opt.load_teacher_ckpt_path
-    load_student_checkpoint_path = args_opt.load_student_ckpt_path
+    load_student_checkpoint_path = args_opt.load_gd_ckpt_path
     netwithloss = BertNetworkWithLoss_td(teacher_config=td_teacher_net_cfg, teacher_ckpt=load_teacher_checkpoint_path,
                                          student_config=td_student_net_cfg, student_ckpt=load_student_checkpoint_path,
                                          is_training=True, task_type='classification',
@@ -121,7 +120,7 @@ def run_task_distill(ckpt_file):
         raise ValueError("Student ckpt file should not be None")
     cfg = phase2_cfg
     context.set_context(mode=context.GRAPH_MODE, device_target=args_opt.device_target, device_id=args_opt.device_id)
-    load_teacher_checkpoint_path = args_opt.load_teacher_checkpoint_path
+    load_teacher_checkpoint_path = args_opt.load_teacher_ckpt_path
     load_student_checkpoint_path = ckpt_file
     netwithloss = BertNetworkWithLoss_td(teacher_config=td_teacher_net_cfg, teacher_ckpt=load_teacher_checkpoint_path,
                                          student_config=td_student_net_cfg, student_ckpt=load_student_checkpoint_path,

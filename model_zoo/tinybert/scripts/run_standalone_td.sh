@@ -39,8 +39,6 @@ python ${PROJECT_DIR}/../run_task_distill.py \
     --data_sink_steps=100 \
     --save_ckpt_steps=10000 \
     --max_ckpt_num=1 \
-    --td1_save_ckpt_path="" \
-    --td2_save_ckpt_path="" \
     --load_teacher_ckpt_path="" \
     --load_gd_ckpt_path="" \
     --load_td1_ckpt_path="" \
