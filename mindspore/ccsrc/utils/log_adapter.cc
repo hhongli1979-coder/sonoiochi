@@ -19,12 +19,13 @@
 #include <unistd.h>
 #include <sys/time.h>
 #include <map>
-#ifndef BUILD_DEVICE
+#ifndef USE_ANDROID_LOG
 #include "debug/trace.h"
 #endif
 
 // namespace to support utils module definition
 namespace mindspore {
+#ifndef USE_ANDROID_LOG
 #ifdef USE_GLOG
 static std::string GetTime() {
 #define BUFLEN 80
@@ -128,6 +129,7 @@ static int GetSlogLevel(MsLogLevel level) {
   }
 }
 #endif
+#endif
 
 static std::string ExceptionTypeToString(ExceptionType type) {
 #define _TO_STRING(x) #x
@@ -204,6 +206,7 @@ const char *EnumStrForMsLogLevel(MsLogLevel level) {
 }
 
 void LogWriter::OutputLog(const std::ostringstream &msg) const {
+#ifndef USE_ANDROID_LOG
 #ifdef USE_GLOG
   auto submodule_name = GetSubModuleName(submodule_);
   google::LogMessage("", 0, GetGlogLevel(log_level_)).stream()
@@ -215,6 +218,10 @@ void LogWriter::OutputLog(const std::ostringstream &msg) const {
   auto slog_module_id = (submodule_ == SM_MD ? MD : ME);
   Dlog(static_cast<int>(slog_module_id), GetSlogLevel(log_level_), "[%s:%d] %s] %s", location_.file_, location_.line_,
        location_.func_, str_msg.c_str());
+#endif
+#else
+  printf("%s [%s:%d] %s] %s\n:", EnumStrForMsLogLevel(log_level_), location_.file_, location_.line_, location_.func_,
+         msg.str().c_str());
 #endif
 }
 
@@ -237,7 +244,7 @@ void LogWriter::operator^(const LogStream &stream) const {
   }
   oss << msg.str();
 
-#ifndef BUILD_DEVICE
+#ifndef USE_ANDROID_LOG
   trace::TraceGraphEval();
   trace::GetEvalStackInfo(oss);
 #endif

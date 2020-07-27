@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "src/backend/arm/opclib/flatten.h"
+#include "src/runtime/kernel/arm/opclib/flatten.h"
 #include <string.h>
 
 void Flatten(const float *input, float *output, FlattenParameter *flatten_param) {

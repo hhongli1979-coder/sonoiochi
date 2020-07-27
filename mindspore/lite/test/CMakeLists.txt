@@ -259,8 +259,7 @@ endif ()
 
 add_executable(lite-test ${TEST_SRC})
 
-target_link_libraries(lite-test dl ${SECUREC_LIBRARY} ${GTEST_LIBRARY} protobuf
-        mindspore::glog)
+target_link_libraries(lite-test dl ${SECUREC_LIBRARY} ${GTEST_LIBRARY} protobuf)
 if (BUILD_CONVERTER)
     target_link_libraries(lite-test
             tflite_parser_mid

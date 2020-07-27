@@ -15,7 +15,7 @@
  */
 #ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FLATTEN_H_
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FLATTEN_H_
-#include "src/backend/arm/opclib/op_base.h"
+#include "src/runtime/kernel/arm/opclib/op_base.h"
 
 struct FlattenParameter {
   OpParameter op_parameter_;

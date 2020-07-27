@@ -75,7 +75,6 @@ target_link_libraries(mindspore-lite
         cpu_kernel_mid_
         ops_mid_
         ${SECUREC_LIBRARY}
-        mindspore::glog
         mindspore::json
         mindspore::eigen
         )

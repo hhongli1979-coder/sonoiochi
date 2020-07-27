@@ -22,7 +22,7 @@ include(${TOP_DIR}/cmake/external_libs/json.cmake)
 include(${TOP_DIR}/cmake/external_libs/eigen.cmake)
 include(${TOP_DIR}/cmake/dependency_securec.cmake)
 set(CMAKE_VERBOSE_MAKEFILE on)
-add_compile_definitions(USE_GLOG)
+add_compile_definitions(USE_ANDROID_LOG)
 add_compile_definitions(NO_DLIB)
 add_compile_options(-fPIC)
 
@@ -71,6 +71,7 @@ set(ANF_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/dtype.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/dtype_extends.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/meta_tensor.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/primitive.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/named.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/scope.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/value.cc

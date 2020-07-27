@@ -152,17 +152,6 @@ build_nlohmann() {
     git submodule update --init --recursive third_party/nlohmann
 }
 
-build_glog() {
-    GLOG_LIB="${BASE_DIR}"/third_party/glog/build/lib/libglog.so
-    if [[ ! -f "${GLOG_LIB}" ]]; then
-        git submodule update --init --recursive third_party/glog
-        cd ${BASE_DIR}/third_party/glog
-        rm -rf build && mkdir -pv build && ./autogen.sh
-        ./configure --prefix=${BASE_DIR}/third_party/glog/build
-        make clean && make -j$THREAD_NUM && make install
-    fi
-}
-
 build_gtest() {
     cd ${BASE_DIR}
     git submodule update --init --recursive third_party/googletest
@@ -274,7 +263,6 @@ build_flatbuffer
 if [[ "${ENABLE_CONVERTER}" == "on" ]]; then
   build_protobuf
   build_nlohmann
-  build_glog
 fi
 if [[ "${ENABLE_GPU}" == "on" ]]; then
   build_opencl
