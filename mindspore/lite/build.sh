@@ -148,11 +148,6 @@ build_protobuf() {
     fi
 }
 
-build_nlohmann() {
-    git submodule add https://github.com/nlohmann/json.git third_party/nlohmann
-    git submodule update --init --recursive third_party/nlohmann
-}
-
 build_gtest() {
     cd ${BASE_DIR}
     git submodule update --init --recursive third_party/googletest
@@ -263,7 +258,6 @@ checkopts "$@"
 build_flatbuffer
 if [[ "${ENABLE_CONVERTER}" == "on" ]]; then
   build_protobuf
-  build_nlohmann
 fi
 if [[ "${ENABLE_GPU}" == "on" ]]; then
   build_opencl

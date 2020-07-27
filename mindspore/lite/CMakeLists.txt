@@ -17,7 +17,6 @@ include_directories(${TOP_DIR}/third_party)
 include_directories(${TOP_DIR}/third_party/flatbuffers/include)
 
 include(${TOP_DIR}/cmake/utils.cmake)
-include(${TOP_DIR}/cmake/external_libs/glog.cmake)
 include(${TOP_DIR}/cmake/external_libs/json.cmake)
 include(${TOP_DIR}/cmake/external_libs/eigen.cmake)
 include(${TOP_DIR}/cmake/dependency_securec.cmake)
