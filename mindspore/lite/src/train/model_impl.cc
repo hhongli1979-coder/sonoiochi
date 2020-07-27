@@ -40,17 +40,17 @@ std::shared_ptr<ModelImpl> ModelImpl::Import(const char *model_buf, size_t size)
     MS_LOG(ERROR) << "BuildOps failed";
     return nullptr;
   }
-//  AnfImporter anfImporter(model);
-//  anfImporter.Import();
-//  return model;
-  MS_EXCEPTION_IF_NULL(meta_graph);
-  auto func_graph = std::make_shared<FuncGraph>();
-  auto importer = new AnfImporterFromMetaGraphT((schema::MetaGraphT *) meta_graph, model);
-  auto ret2 = importer->Import();
-  if (0 != ret2) {
-    MS_LOG(ERROR) << "Import anf_graph from meta_graphT failed, ret: " << ret;
-    return nullptr;
-  }
+  AnfImporter anfImporter(model);
+  anfImporter.Import();
+  return model;
+//  MS_EXCEPTION_IF_NULL(meta_graph);
+//  auto func_graph = std::make_shared<FuncGraph>();
+//  auto importer = new AnfImporterFromMetaGraphT((schema::MetaGraphT *) meta_graph, model);
+//  auto ret2 = importer->Import();
+//  if (0 != ret2) {
+//    MS_LOG(ERROR) << "Import anf_graph from meta_graphT failed, ret: " << ret;
+//    return nullptr;
+//  }
 }
 
 const lite::Primitive *ModelImpl::GetOp(const std::string &name) const {
