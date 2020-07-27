@@ -193,9 +193,9 @@ if (SUPPORT_TRAIN)
             #            ${SRC_DIR}/device/kernel_info.cc
             #            ${SRC_DIR}/device/kernel_runtime.cc
             #            ${SRC_DIR}/device/lite/kernel_runtime_extends.cc
-            ${LITE_DIR}/src/anf_importer/anf_importer.cc
-            ${LITE_DIR}/src/anf_importer/import_from_meta_graph.cc
-            ${LITE_DIR}/src/anf_importer/primitive_value.cc
+            ${LITE_DIR}/src/common/anf_importer/anf_importer.cc
+            ${LITE_DIR}/src/common/anf_importer/import_from_meta_graph.cc
+            ${LITE_DIR}/src/ir/primitive_value.cc
             ${LITE_DIR}/src/train/lite_kernel_runtime.cc
             ${LITE_DIR}/src/train/train_session.cc
             ${LITE_DIR}/src/train/model_impl.cc
