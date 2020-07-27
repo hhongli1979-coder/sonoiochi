@@ -19,11 +19,14 @@
 #include <string>
 #include <memory>
 #include <vector>
-#include "session/session_basic.h"
-#include "session/kernel_graph.h"
+#include "backend/session/session_basic.h"
+#include "backend/session/kernel_graph.h"
 #include "mindspore/lite/src/train/lite_kernel_runtime.h"
-#include "session/session_factory.h"
+#include "backend/session/session_factory.h"
 namespace mindspore {
+namespace lite::tensor {
+class Tensor;
+}
 namespace session {
 // todo hangangqiang
 struct KernelRelation {
@@ -49,7 +52,7 @@ class TrainSession : public SessionBasic {
  private:
   GraphId CompileGraph(const AnfNodePtrList &lst, const AnfNodePtrList &outputs) override;
   GraphId CompileGraph(const char *model_buf, size_t size);
-  std::shared_ptr<KernelGraph> ConstructKernelGraph(const FuncGraphPtr &func_graph) override;
+  std::shared_ptr<KernelGraph> ConstructKernelGraph(const FuncGraphPtr &func_graph);
   int BuildKernelInputAndOutputFromFuncGraph(const KernelGraphPtr &kernel_graph);
   void SetKernelInfo(const KernelGraph *kernel_graph);
   int BuildKernel(const KernelGraph *kernel_graph);
