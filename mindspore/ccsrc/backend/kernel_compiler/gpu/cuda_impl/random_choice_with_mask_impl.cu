@@ -147,6 +147,14 @@ __global__ void Copy(const T *src, T *dst, const int n, const int value) {
   }
 }
 
+template <typename T, typename S>
+__global__ void CopyPtr(const T *src, T *dst, S *value) {
+  size_t limit = static_cast<size_t>(value[0]);
+  for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < limit; pos += blockDim.x * gridDim.x) {
+    dst[pos] = src[pos];
+  }
+}
+
 template <typename T>
 __global__ void Sort(const int ceil_power2, T *rank_buff) {
   for (size_t i = 2; i <= ceil_power2; i <<= 1) {
@@ -197,8 +205,7 @@ void CalRandomChoiceWithMask(const int &input_size, const int &input_shape_size,
   //Copy<<<GET_BLOCKS(input_size), GET_THREADS, 0, stream>>>(Tnum_buff, output_index, 1, -1);
   Sort<<<1, GET_THREADS, 0, stream>>>(ceil_power2, rank_buff);
   //test print sorted index
-  int IntTnum = static_cast<int>(Tnum_buff[0]);
-  Copy<<<GET_BLOCKS(input_size), GET_THREADS, 0, stream>>>(rank_buff, output_index, IntTnum, -1);
+  CopyPtr<<<GET_BLOCKS(input_size), GET_THREADS, 0, stream>>>(rank_buff, output_index, Tnum_buff);
   Copy<<<GET_BLOCKS(input_size), GET_THREADS, 0, stream>>>(input, output_mask, input_size, -1);
 
 }
