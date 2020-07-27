@@ -72,7 +72,6 @@ set(ANF_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/dtype_extends.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/meta_tensor.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/named.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/primitive.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/scope.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/value.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/value_extends.cc

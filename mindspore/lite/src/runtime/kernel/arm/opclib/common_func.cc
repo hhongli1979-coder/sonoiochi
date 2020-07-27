@@ -150,7 +150,10 @@ void PostFuncInt8(const int32_t *in, const int32_t *bias, int8_t *out, size_t oc
       int c8div = c / 8, c8mod = c % 8;
       int src_index = c8div * plane8 * 8 + r * 8 + c8mod;
       int dst_index = r * oc + c;
-      int32_t value = round((in[src_index] + bias[c]) * multiplier) + zp;
+      int32_t value = in[src_index];
+      if (bias != nullptr) {
+        value = round((value + bias[c]) * multiplier) + zp;
+      }
       value = MSMIN(maxi, value);
       value = MSMAX(mini, value);
       out[dst_index] = (int8_t)value;

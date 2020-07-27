@@ -52,30 +52,37 @@ ConvolutionBaseCPUKernel::~ConvolutionBaseCPUKernel() {
   if (nhwc4_input_ != nullptr) {
     free(nhwc4_input_);
   }
-  for (int i = 0; i < 3; ++i) {
-    if (*(quant_args_ + i) != nullptr) {
-      free(*(quant_args_ + i));
+}
+
+void ConvolutionBaseCPUKernel::FreeQuantParam() {
+  if (quant_args_ != nullptr) {
+    for (int i = 0; i < 3; ++i) {
+      if (*(quant_args_ + i) != nullptr) {
+        free(*(quant_args_ + i));
+      }
     }
   }
-  if (conv_quant_arg_->real_multiplier_ != nullptr) {
-    free(conv_quant_arg_->real_multiplier_);
+  if (conv_quant_arg_ != nullptr) {
+    if (conv_quant_arg_->real_multiplier_ != nullptr) {
+      free(conv_quant_arg_->real_multiplier_);
+    }
+    if (conv_quant_arg_->left_shift_ != nullptr) {
+      free(conv_quant_arg_->left_shift_);
+    }
+    if (conv_quant_arg_->right_shift_ != nullptr) {
+      free(conv_quant_arg_->right_shift_);
+    }
+    if (conv_quant_arg_->quant_multiplier_ != nullptr) {
+      free(conv_quant_arg_->quant_multiplier_);
+    }
+    if (conv_quant_arg_->out_act_min_ != nullptr) {
+      free(conv_quant_arg_->out_act_min_);
+    }
+    if (conv_quant_arg_->out_act_max_ != nullptr) {
+      free(conv_quant_arg_->out_act_max_);
+    }
+    free(conv_quant_arg_);
   }
-  if (conv_quant_arg_->left_shift_ != nullptr) {
-    free(conv_quant_arg_->left_shift_);
-  }
-  if (conv_quant_arg_->right_shift_ != nullptr) {
-    free(conv_quant_arg_->right_shift_);
-  }
-  if (conv_quant_arg_->quant_multiplier_ != nullptr) {
-    free(conv_quant_arg_->quant_multiplier_);
-  }
-  if (conv_quant_arg_->out_act_min_ != nullptr) {
-    free(conv_quant_arg_->out_act_min_);
-  }
-  if (conv_quant_arg_->out_act_max_ != nullptr) {
-    free(conv_quant_arg_->out_act_max_);
-  }
-  delete conv_quant_arg_;
 }
 
 int ConvolutionBaseCPUKernel::Init() {
@@ -108,10 +115,10 @@ int ConvolutionBaseCPUKernel::CheckLayout(lite::tensor::Tensor *input_tensor) {
 
 void ConvolutionBaseCPUKernel::SetQuantParam() {
   conv_quant_arg_ = new ConvQuantArg();
-  quant_args_ = (QuantArg **)malloc(3 * sizeof(QuantArg *));
+  quant_args_ = reinterpret_cast<QuantArg **>(malloc(3 * sizeof(QuantArg *)));
   // per-tensor init
   for (int j = 0; j < 3; ++j) {
-    quant_args_[j] = (QuantArg *)malloc(sizeof(QuantArg));
+    quant_args_[j] = reinterpret_cast<QuantArg *>(malloc(sizeof(QuantArg)));
   }
   auto input_tensor = inputs_.at(kInputIndex);
   auto weight_tensor = inputs_.at(kWeightIndex);
@@ -130,12 +137,12 @@ void ConvolutionBaseCPUKernel::SetQuantParam() {
   quant_args_[2][0].scale_ = output_quant_arg.scale;
 
   conv_quant_arg_->quant_args_ = quant_args_;
-  conv_quant_arg_->real_multiplier_ = (double *)malloc(sizeof(double));
-  conv_quant_arg_->left_shift_ = (int32_t *)malloc(sizeof(int32_t));
-  conv_quant_arg_->right_shift_ = (int32_t *)malloc(sizeof(int32_t));
-  conv_quant_arg_->quant_multiplier_ = (int32_t *)malloc(sizeof(int32_t));
-  conv_quant_arg_->out_act_min_ = (int32_t *)malloc(sizeof(int32_t));
-  conv_quant_arg_->out_act_max_ = (int32_t *)malloc(sizeof(int32_t));
+  conv_quant_arg_->real_multiplier_ = reinterpret_cast<double *>(malloc(sizeof(double)));
+  conv_quant_arg_->left_shift_ = reinterpret_cast<int32_t *>(malloc(sizeof(int32_t)));
+  conv_quant_arg_->right_shift_ = reinterpret_cast<int32_t *>(malloc(sizeof(int32_t)));
+  conv_quant_arg_->quant_multiplier_ = reinterpret_cast<int32_t *>(malloc(sizeof(int32_t)));
+  conv_quant_arg_->out_act_min_ = reinterpret_cast<int32_t *>(malloc(sizeof(int32_t)));
+  conv_quant_arg_->out_act_max_ = reinterpret_cast<int32_t *>(malloc(sizeof(int32_t)));
   double real_multiplier = weight_quant_arg.scale * input_quant_arg.scale / output_quant_arg.scale;
   conv_param_->conv_quant_arg_.real_multiplier_[0] = real_multiplier;
   int shift;
@@ -168,7 +175,7 @@ void CalculateOutActivationRange(ConvParameter *conv_param) {
     min = min > quantized_zero ? min : quantized_zero;
     max = max < quantized_six ? max : quantized_six;
   } else {
-    //do nothing
+    // do nothing
   }
   conv_param->conv_quant_arg_.out_act_min_[0] = min;
   conv_param->conv_quant_arg_.out_act_max_[0] = max;

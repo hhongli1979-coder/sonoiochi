@@ -39,7 +39,7 @@ void RowMajor2Col8Major(float *src_ptr, float *dst_ptr, int row, int col) {
   return;
 }
 
-void RowCol8x8Major2RowMajor(float *src_ptr, float *dst_ptr, int row, int col) {
+void Col8x8Major2RowMajor(float *src_ptr, float *dst_ptr, int row, int col) {
   int col8 = UP_ROUND(col, 8);
   for (int r = 0; r < row; r++) {
     int rd8 = r / 8;

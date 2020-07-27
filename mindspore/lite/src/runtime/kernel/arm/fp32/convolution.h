@@ -29,9 +29,15 @@ class ConvolutionCPUKernel : public ConvolutionBaseCPUKernel {
                        const std::vector<lite::tensor::Tensor *> &outputs, const Context *ctx)
       : ConvolutionBaseCPUKernel(parameter, inputs, outputs, ctx) {}
   ~ConvolutionCPUKernel() override {
-    free(packed_input_);
-    free(packed_weight_);
-    free(tmp_output_block_);
+    if (packed_input_ != nullptr) {
+      free(packed_input_);
+    }
+    if (packed_weight_ != nullptr) {
+      free(packed_weight_);
+    }
+    if (tmp_output_block_ != nullptr) {
+      free(tmp_output_block_);
+    }
   };
 
   int Init() override;
