@@ -269,7 +269,7 @@ class Dataset:
                 (list[Tensor], list[Tensor], ..., BatchInfo) as input parameters. Each list[Tensor] represent a batch of
                 Tensors on a given column. The number of lists should match with number of entries in input_columns. The
                 last parameter of the callable should always be a BatchInfo object.
-            input_columns (list[str], optional): List[names] of the input columns. The size of the list should
+            input_columns (list[str], optional): List of names of the input columns. The size of the list should
                 match with signature of per_batch_map callable.
             pad_info (dict, optional): Whether to perform padding on selected columns. pad_info={"col1":([224,224],0)}
                 would pad column with name "col1" to a tensor of size [224,224] and fill the missing with 0.
@@ -417,7 +417,7 @@ class Dataset:
                 input columns expected by the first operator. (default=None, the first
                 operation will be passed however many columns that is required, starting from
                 the first column).
-            operations (list[TensorOp] or Python list[functions]): List of operations to be
+            operations (Union[list[TensorOp], list[functions]]): List of operations to be
                 applied on the dataset. Operations are applied in the order they appear in this list.
             output_columns (list[str], optional): List of names assigned to the columns outputted by
                 the last operation. This parameter is mandatory if len(input_columns) !=
@@ -2442,7 +2442,7 @@ def _select_sampler(num_samples, input_sampler, shuffle, num_shards, shard_id, n
 
     Args:
         num_samples (int): Number of samples.
-        input_sampler (Iterable / Sampler): Sampler from user.
+        input_sampler (Union[Iterable, Sampler]): Sampler from user.
         shuffle (bool): Shuffle.
         num_shards (int): Number of shard for sharding.
         shard_id (int): Shard ID.
@@ -3152,7 +3152,7 @@ class GeneratorDataset(MappableDataset):
          - not allowed
 
     Args:
-        source (Callable/Iterable/Random Accessible):
+        source (Union[Callable, Iterable, Random Accessible]):
             A generator callable object, an iterable python object or a random accessible python object.
             Callable source is required to return a tuple of numpy array as a row of the dataset on source().next().
             Iterable source is required to return a tuple of numpy array as a row of the dataset on iter(source).next().
@@ -3162,14 +3162,14 @@ class GeneratorDataset(MappableDataset):
             provide either column_names or schema.
         column_types (list[mindspore.dtype], optional): List of column data types of the dataset (default=None).
             If provided, sanity check will be performed on generator output.
-        schema (Schema/str, optional): Path to the json schema file or schema object (default=None). Users are
+        schema (Union[Schema, str], optional): Path to the json schema file or schema object (default=None). Users are
             required to provide either column_names or schema. If both are provided, schema will be used.
         num_samples (int, optional): The number of samples to be included in the dataset
             (default=None, all images).
         num_parallel_workers (int, optional): Number of subprocesses used to fetch the dataset in parallel (default=1).
         shuffle (bool, optional): Whether or not to perform shuffle on the dataset. Random accessible input is required.
             (default=None, expected order behavior shown in the table).
-        sampler (Sampler/Iterable, optional): Object used to choose samples from the dataset. Random accessible input is
+        sampler (Union[Sampler, Iterable], optional): Object used to choose samples from the dataset. Random accessible input is
             required (default=None, expected order behavior shown in the table).
         num_shards (int, optional): Number of shards that the dataset should be divided into (default=None).
             When this argument is specified, 'num_samples' will not effect. Random accessible input is required.
@@ -3333,7 +3333,7 @@ class TFRecordDataset(SourceDataset):
             If both num_samples and numRows(parsed from schema) are greater than 0, read num_samples rows.
         num_parallel_workers (int, optional): number of workers to read the data
             (default=None, number set in the config).
-        shuffle (bool, Shuffle level, optional): perform reshuffling of the data every epoch (default=Shuffle.GLOBAL).
+        shuffle (Union[bool, Shuffle level], optional): perform reshuffling of the data every epoch (default=Shuffle.GLOBAL).
             If shuffle is False, no shuffling will be performed;
             If shuffle is True, the behavior is the same as setting shuffle to be Shuffle.GLOBAL
             Otherwise, there are two levels of shuffling:
@@ -5213,7 +5213,7 @@ class NumpySlicesDataset(GeneratorDataset):
         num_parallel_workers (int, optional): Number of subprocesses used to fetch the dataset in parallel (default=1).
         shuffle (bool, optional): Whether or not to perform shuffle on the dataset. Random accessible input is required.
             (default=None, expected order behavior shown in the table).
-        sampler (Sampler/Iterable, optional): Object used to choose samples from the dataset. Random accessible input is
+        sampler (Union[Sampler, Iterable], optional): Object used to choose samples from the dataset. Random accessible input is
             required (default=None, expected order behavior shown in the table).
         num_shards (int, optional): Number of shards that the dataset should be divided into (default=None).
             When this argument is specified, 'num_samples' will not effect. Random accessible input is required.
