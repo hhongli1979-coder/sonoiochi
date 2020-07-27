@@ -35,9 +35,21 @@ class ConvolutionFP16CPUKernel : public ConvolutionBaseCPUKernel {
                            const std::vector<lite::tensor::Tensor *> &outputs, const Context *ctx)
       : ConvolutionBaseCPUKernel(parameter, inputs, outputs, ctx) {}
   ~ConvolutionFP16CPUKernel() override {
-    free(packed_input_);
-    free(packed_weight_);
-    free(tmp_output_block_);
+    if (fp16_input_ != nullptr) {
+      free(fp16_input_);
+    }
+    if (fp16_weight_ != nullptr) {
+      free(fp16_weight_);
+    }
+    if (packed_input_ != nullptr) {
+      free(packed_input_);
+    }
+    if (packed_weight_ != nullptr) {
+      free(packed_weight_);
+    }
+    if (tmp_output_block_ != nullptr) {
+      free(tmp_output_block_);
+    }
   };
 
   int Init() override;
@@ -50,6 +62,8 @@ class ConvolutionFP16CPUKernel : public ConvolutionBaseCPUKernel {
 
  private:
   bool support_fp16_ = true;
+  float16_t *fp16_input_;
+  float16_t *fp16_weight_;
   float16_t *packed_input_;
   float16_t *packed_weight_;
   float16_t *tmp_output_block_;

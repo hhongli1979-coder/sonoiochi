@@ -69,39 +69,34 @@ schema::MetaGraphT *AnfExporter::Export(const FuncGraphPtr &funcGraph) {
       auto tensor_input = subGraph->allTensors[activate_index].get();
       auto input_quant_params = primitiveT_value->GetInputQuantParams();
       if (input_quant_params.empty()) {
-        MS_LOG(ERROR) << "node: " << node->name << " input quant params is empty";
-        return nullptr;
+        MS_LOG(WARNING) << "node: " << node->name << " input quant params is empty";
+        continue;
       }
-      auto input_quant_param = input_quant_params[0];
-      auto quantParamInput = std::make_unique<schema::QuantParamT>();
 
-      quantParamInput->max = input_quant_param.max;
-      quantParamInput->min = input_quant_param.min;
-      quantParamInput->scale = input_quant_param.scale;
-      quantParamInput->zeroPoint = input_quant_param.zeroPoint;
-      quantParamInput->narrowRange = input_quant_param.narrowRange;
-      quantParamInput->numBits = input_quant_param.numBits;
-
-      tensor_input->quantParams.emplace_back(std::move(quantParamInput));
+      std::unique_ptr<schema::QuantParamT> input_quant_param =
+        std::make_unique<schema::QuantParamT>(input_quant_params[0]);
+      tensor_input->quantParams.emplace_back(std::move(input_quant_param));
       // output
       auto output_index = node->outputIndex[0];
       auto tensor_output = subGraph->allTensors[output_index].get();
-
       auto output_quant_params = primitiveT_value->GetOutputQuantParams();
       if (output_quant_params.empty()) {
-        MS_LOG(ERROR) << "node: " << node->name << " output quant params is empty";
-        return nullptr;
+        MS_LOG(WARNING) << "node: " << node->name << " output quant params is empty";
+        continue;
       }
-      auto output_quant_param = output_quant_params[0];
-      auto quantParamOutput = std::make_unique<schema::QuantParamT>();
 
-      quantParamOutput->max = output_quant_param.max;
-      quantParamOutput->min = output_quant_param.min;
-      quantParamOutput->scale = output_quant_param.scale;
-      quantParamOutput->zeroPoint = output_quant_param.zeroPoint;
-      quantParamOutput->narrowRange = output_quant_param.narrowRange;
-      quantParamOutput->numBits = output_quant_param.numBits;
-      tensor_output->quantParams.emplace_back(std::move(quantParamOutput));
+      std::unique_ptr<schema::QuantParamT> output_quant_param =
+        std::make_unique<schema::QuantParamT>(output_quant_params[0]);
+      tensor_output->quantParams.emplace_back(std::move(output_quant_param));
+//      // TensorType
+//      valuePtr = primitive->GetAttr(kInputTensorDataType);
+//      if (valuePtr != nullptr) {
+//        MS_LOG(INFO) << "node: " << node->name << " input tensor data type: " << GetValue<int>(valuePtr);
+//        for (auto input : node->inputIndex) {
+//          auto tensor = subGraph->allTensors[input].get();
+//          tensor->dataType = kNumberTypeUInt8;
+//        }
+//      }
     }
 
     subGraph->nodes.emplace_back(std::move(node));
@@ -128,7 +123,7 @@ void AnfExporter::SetOpInputNode(const CNodePtr &cnode, schema::MetaGraphT *meta
   }
   std::string cNodeName = cnode->fullname_with_scope();
   bool isGraphInput = true;
-  for (int i = 1; i < (int)cnode->inputs().size(); i++) {
+  for (int i = 1; i < static_cast<int>(cnode->inputs().size()); i++) {
     auto inputNode = cnode->input(i);
     if (inputNode->isa<CNode>()) {
       isGraphInput = false;

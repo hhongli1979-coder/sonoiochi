@@ -34,8 +34,6 @@ void IndirectGemmFp16_16x8(float16_t *output, float16_t *input, float16_t *weigh
                            size_t ic4, size_t out_channel, size_t offset, size_t mode, size_t writeC4, size_t relu,
                            size_t relu6) {
   int tile_n = 16;
-  int out_channel_block = 8;
-  int oc8 = UP_DIV(out_channel, out_channel_block);
   for (int i = 0; i < out_channel; i++) {
     int oc8_block = i / 8;
     int oc8_res = i % 8;
@@ -134,7 +132,6 @@ void ConvFp16(float16_t *input_data, float16_t *packed_input, float16_t *packed_
   int conv_depth = kernel_h * kernel_w;
   // bytes from one output's i-th channel to the next output's i-th channel
   // we write 32 bytes per st1 instruction, after which the pointer in register will step 32B forward
-  int output_offset = out_channel * sizeof(float16_t);
 
   for (int b = 0; b < in_batch; b++) {
     int in_batch_offset = b * in_channel * in_h * in_w;
@@ -143,7 +140,8 @@ void ConvFp16(float16_t *input_data, float16_t *packed_input, float16_t *packed_
     for (int thread_id = task_id; thread_id < output_tile_count; thread_id += thread_count) {
       int start_index = thread_id * tile_n;
       int real_cal_num = (output_count - start_index) < tile_n ? (output_count - start_index) : tile_n;
-      float16_t *gemm_input = (float16_t *)packed_input + thread_id * unit_size * tile_n + gemm_in_batch_offset;
+      float16_t *gemm_input =
+        reinterpret_cast<float *>(packed_input + thread_id * unit_size * tile_n + gemm_in_batch_offset);
       Im2ColPackUnitFp16(input_data + in_batch_offset, conv_param, gemm_input, real_cal_num, start_index);
 
       int out_offset = thread_id * tile_n * out_channel + out_batch_offset;

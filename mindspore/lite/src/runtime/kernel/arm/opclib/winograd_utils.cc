@@ -190,7 +190,6 @@ void InputTransform4x4Unit(const float *src_data, float *dst_data, int src_step,
 
 void InputTransform8x8Unit(const float *src_data, float *dst_data, int src_step, int dst_step) {
 #ifdef ENABLE_ARM
-  // todo
   float32x4_t src_data_00 = vld1q_f32(src_data + 0 * src_step);
   float32x4_t src_data_01 = vld1q_f32(src_data + 1 * src_step);
   float32x4_t src_data_02 = vld1q_f32(src_data + 2 * src_step);
@@ -490,56 +489,56 @@ void InputTransform8x8Unit(const float *src_data, float *dst_data, int src_step,
     vaddq_f32(
       vsubq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(src_data_10, -0.03333333), vmulq_n_f32(src_data_20, 0.022222222)),
                           vmulq_n_f32(src_data_30, 0.1666666666)),
-                vmulq_n_f32(src_data_40, -0.11111111111)),
+                vmulq_n_f32(src_data_40, 0.11111111111)),
       vmulq_n_f32(src_data_50, -0.133333333)),
     vmulq_n_f32(src_data_60, 0.088888888));
   float32x4_t t61 = vaddq_f32(
     vaddq_f32(
       vsubq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(src_data_11, -0.03333333), vmulq_n_f32(src_data_21, 0.022222222)),
                           vmulq_n_f32(src_data_31, 0.1666666666)),
-                vmulq_n_f32(src_data_41, -0.11111111111)),
+                vmulq_n_f32(src_data_41, 0.11111111111)),
       vmulq_n_f32(src_data_51, -0.133333333)),
     vmulq_n_f32(src_data_61, 0.088888888));
   float32x4_t t62 = vaddq_f32(
     vaddq_f32(
       vsubq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(src_data_12, -0.03333333), vmulq_n_f32(src_data_22, 0.022222222)),
                           vmulq_n_f32(src_data_32, 0.1666666666)),
-                vmulq_n_f32(src_data_42, -0.11111111111)),
+                vmulq_n_f32(src_data_42, 0.11111111111)),
       vmulq_n_f32(src_data_52, -0.133333333)),
     vmulq_n_f32(src_data_62, 0.088888888));
   float32x4_t t63 = vaddq_f32(
     vaddq_f32(
       vsubq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(src_data_13, -0.03333333), vmulq_n_f32(src_data_23, 0.022222222)),
                           vmulq_n_f32(src_data_33, 0.1666666666)),
-                vmulq_n_f32(src_data_43, -0.11111111111)),
+                vmulq_n_f32(src_data_43, 0.11111111111)),
       vmulq_n_f32(src_data_53, -0.133333333)),
     vmulq_n_f32(src_data_63, 0.088888888));
   float32x4_t t64 = vaddq_f32(
     vaddq_f32(
       vsubq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(src_data_14, -0.03333333), vmulq_n_f32(src_data_24, 0.022222222)),
                           vmulq_n_f32(src_data_34, 0.1666666666)),
-                vmulq_n_f32(src_data_44, -0.11111111111)),
+                vmulq_n_f32(src_data_44, 0.11111111111)),
       vmulq_n_f32(src_data_54, -0.133333333)),
     vmulq_n_f32(src_data_64, 0.088888888));
   float32x4_t t65 = vaddq_f32(
     vaddq_f32(
       vsubq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(src_data_15, -0.03333333), vmulq_n_f32(src_data_25, 0.022222222)),
                           vmulq_n_f32(src_data_35, 0.1666666666)),
-                vmulq_n_f32(src_data_45, -0.11111111111)),
+                vmulq_n_f32(src_data_45, 0.11111111111)),
       vmulq_n_f32(src_data_55, -0.133333333)),
     vmulq_n_f32(src_data_65, 0.088888888));
   float32x4_t t66 = vaddq_f32(
     vaddq_f32(
       vsubq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(src_data_16, -0.03333333), vmulq_n_f32(src_data_26, 0.022222222)),
                           vmulq_n_f32(src_data_36, 0.1666666666)),
-                vmulq_n_f32(src_data_46, -0.11111111111)),
+                vmulq_n_f32(src_data_46, 0.11111111111)),
       vmulq_n_f32(src_data_56, -0.133333333)),
     vmulq_n_f32(src_data_66, 0.088888888));
   float32x4_t t67 = vaddq_f32(
     vaddq_f32(
       vsubq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(src_data_17, -0.03333333), vmulq_n_f32(src_data_27, 0.022222222)),
                           vmulq_n_f32(src_data_37, 0.1666666666)),
-                vmulq_n_f32(src_data_47, -0.11111111111)),
+                vmulq_n_f32(src_data_47, 0.11111111111)),
       vmulq_n_f32(src_data_57, -0.133333333)),
     vmulq_n_f32(src_data_67, 0.088888888));
 
@@ -568,77 +567,277 @@ void InputTransform8x8Unit(const float *src_data, float *dst_data, int src_step,
                                         vmulq_n_f32(src_data_57, 3.5)),
                               src_data_77);
 
-  float32x4_t m00 = vsubq_f32(t00, vmulq_n_f32(t02, 4));
-  float32x4_t m01 = vaddq_f32(t01, vmulq_n_f32(t02, 2));
-  float32x4_t m02 = vsubq_f32(vmulq_n_f32(t02, 2), t01);
-  float32x4_t m03 = vsubq_f32(t03, vmulq_n_f32(t01, 0.25));
-  float32x4_t m04 = vsubq_f32(t03, vmulq_n_f32(t01, 0.25));
-  float32x4_t m05 = vsubq_f32(t03, vmulq_n_f32(t01, 0.25));
-  float32x4_t m06 = vsubq_f32(t03, vmulq_n_f32(t01, 0.25));
-  float32x4_t m07 = vsubq_f32(t03, vmulq_n_f32(t01, 0.25));
+  float32x4_t m00 =
+    vsubq_f32(vaddq_f32(vsubq_f32(t00, vmulq_n_f32(t02, 5.444444444444444)), vmulq_n_f32(t04, 6.22222222222)),
+              vmulq_n_f32(t06, 1.77777777777777777778));
+  float32x4_t m01 = vaddq_f32(vaddq_f32(vsubq_f32(vsubq_f32(vaddq_f32(vmulq_n_f32(t01, 1.5), vmulq_n_f32(t02, 3)),
+                                                            vmulq_n_f32(t03, 2.16666666666666667)),
+                                                  vmulq_n_f32(t04, 4.3333333333)),
+                                        vmulq_n_f32(t05, 0.66666666667)),
+                              vmulq_n_f32(t06, 1.333333333333));
+  float32x4_t m02 = vaddq_f32(vsubq_f32(vsubq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(t01, -1.5), vmulq_n_f32(t02, 3)),
+                                                            vmulq_n_f32(t03, 2.16666666666666667)),
+                                                  vmulq_n_f32(t04, 4.3333333333)),
+                                        vmulq_n_f32(t05, 0.66666666667)),
+                              vmulq_n_f32(t06, 1.333333333333));
+  float32x4_t m03 =
+    vaddq_f32(vaddq_f32(vmulq_n_f32(vaddq_f32(t01, t02), -0.3), vmulq_n_f32(vaddq_f32(t03, t04), 1.33333333333)),
+              vmulq_n_f32(vaddq_f32(t05, t06), -0.533333333333));
+  float32x4_t m04 =
+    vaddq_f32(vaddq_f32(vmulq_n_f32(vsubq_f32(t01, t02), 0.3), vmulq_n_f32(vsubq_f32(t03, t04), 1.33333333333)),
+              vmulq_n_f32(vsubq_f32(t05, t06), 0.533333333333));
+  float32x4_t m05 =
+    vaddq_f32(vaddq_f32(vsubq_f32(vsubq_f32(vaddq_f32(vmulq_n_f32(t01, 0.03333333), vmulq_n_f32(t02, 0.0222222)),
+                                            vmulq_n_f32(t03, 0.16666666666666667)),
+                                  vmulq_n_f32(t04, 0.11111111111)),
+                        vmulq_n_f32(t05, 0.1333333333)),
+              vmulq_n_f32(t06, 0.08888888888));
+  float32x4_t m06 =
+    vaddq_f32(vsubq_f32(vsubq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(t01, -0.03333333), vmulq_n_f32(t02, 0.0222222)),
+                                            vmulq_n_f32(t03, 0.16666666666666667)),
+                                  vmulq_n_f32(t04, 0.11111111111)),
+                        vmulq_n_f32(t05, 0.1333333333)),
+              vmulq_n_f32(t06, 0.08888888888));
+  float32x4_t m07 =
+    vaddq_f32(vsubq_f32(vaddq_f32(vmulq_n_f32(t01, -0.5625), vmulq_n_f32(t03, 3.0625)), vmulq_n_f32(t05, 3.5)), t07);
 
-  float32x4_t m10 = vsubq_f32(t10, vmulq_n_f32(t12, 4));
-  float32x4_t m11 = vaddq_f32(t11, vmulq_n_f32(t12, 2));
-  float32x4_t m12 = vsubq_f32(vmulq_n_f32(t12, 2), t11);
-  float32x4_t m13 = vsubq_f32(t13, vmulq_n_f32(t11, 0.25));
-  float32x4_t m14 = vsubq_f32(t13, vmulq_n_f32(t11, 0.25));
-  float32x4_t m15 = vsubq_f32(t13, vmulq_n_f32(t11, 0.25));
-  float32x4_t m16 = vsubq_f32(t13, vmulq_n_f32(t11, 0.25));
-  float32x4_t m17 = vsubq_f32(t13, vmulq_n_f32(t11, 0.25));
+  float32x4_t m10 =
+    vsubq_f32(vaddq_f32(vsubq_f32(t10, vmulq_n_f32(t12, 5.444444444444444)), vmulq_n_f32(t14, 6.22222222222)),
+              vmulq_n_f32(t16, 1.77777777777777777778));
+  float32x4_t m11 = vaddq_f32(vaddq_f32(vsubq_f32(vsubq_f32(vaddq_f32(vmulq_n_f32(t11, 1.5), vmulq_n_f32(t12, 3)),
+                                                            vmulq_n_f32(t13, 2.16666666666666667)),
+                                                  vmulq_n_f32(t14, 4.3333333333)),
+                                        vmulq_n_f32(t15, 0.66666666667)),
+                              vmulq_n_f32(t16, 1.333333333333));
+  float32x4_t m12 = vaddq_f32(vsubq_f32(vsubq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(t11, -1.5), vmulq_n_f32(t12, 3)),
+                                                            vmulq_n_f32(t13, 2.16666666666666667)),
+                                                  vmulq_n_f32(t14, 4.3333333333)),
+                                        vmulq_n_f32(t15, 0.66666666667)),
+                              vmulq_n_f32(t16, 1.333333333333));
+  float32x4_t m13 =
+    vaddq_f32(vaddq_f32(vmulq_n_f32(vaddq_f32(t11, t12), -0.3), vmulq_n_f32(vaddq_f32(t13, t14), 1.33333333333)),
+              vmulq_n_f32(vaddq_f32(t15, t16), -0.533333333333));
+  float32x4_t m14 =
+    vaddq_f32(vaddq_f32(vmulq_n_f32(vsubq_f32(t11, t12), 0.3), vmulq_n_f32(vsubq_f32(t13, t14), 1.33333333333)),
+              vmulq_n_f32(vsubq_f32(t15, t16), 0.533333333333));
+  float32x4_t m15 =
+    vaddq_f32(vaddq_f32(vsubq_f32(vsubq_f32(vaddq_f32(vmulq_n_f32(t11, 0.03333333), vmulq_n_f32(t12, 0.0222222)),
+                                            vmulq_n_f32(t13, 0.16666666666666667)),
+                                  vmulq_n_f32(t14, 0.11111111111)),
+                        vmulq_n_f32(t15, 0.1333333333)),
+              vmulq_n_f32(t16, 0.08888888888));
+  float32x4_t m16 =
+    vaddq_f32(vsubq_f32(vsubq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(t11, -0.03333333), vmulq_n_f32(t12, 0.0222222)),
+                                            vmulq_n_f32(t13, 0.16666666666666667)),
+                                  vmulq_n_f32(t14, 0.11111111111)),
+                        vmulq_n_f32(t15, 0.1333333333)),
+              vmulq_n_f32(t16, 0.08888888888));
+  float32x4_t m17 =
+    vaddq_f32(vsubq_f32(vaddq_f32(vmulq_n_f32(t11, -0.5625), vmulq_n_f32(t13, 3.0625)), vmulq_n_f32(t15, 3.5)), t17);
 
-  float32x4_t m20 = vsubq_f32(t20, vmulq_n_f32(t22, 4));
-  float32x4_t m21 = vaddq_f32(t21, vmulq_n_f32(t22, 2));
-  float32x4_t m22 = vsubq_f32(vmulq_n_f32(t22, 2), t21);
-  float32x4_t m23 = vsubq_f32(t23, vmulq_n_f32(t21, 0.25));
-  float32x4_t m24 = vsubq_f32(t23, vmulq_n_f32(t21, 0.25));
-  float32x4_t m25 = vsubq_f32(t23, vmulq_n_f32(t21, 0.25));
-  float32x4_t m26 = vsubq_f32(t23, vmulq_n_f32(t21, 0.25));
-  float32x4_t m27 = vsubq_f32(t23, vmulq_n_f32(t21, 0.25));
+  float32x4_t m20 =
+    vsubq_f32(vaddq_f32(vsubq_f32(t20, vmulq_n_f32(t22, 5.444444444444444)), vmulq_n_f32(t24, 6.22222222222)),
+              vmulq_n_f32(t26, 1.77777777777777777778));
+  float32x4_t m21 = vaddq_f32(vaddq_f32(vsubq_f32(vsubq_f32(vaddq_f32(vmulq_n_f32(t21, 1.5), vmulq_n_f32(t22, 3)),
+                                                            vmulq_n_f32(t23, 2.16666666666666667)),
+                                                  vmulq_n_f32(t24, 4.3333333333)),
+                                        vmulq_n_f32(t25, 0.66666666667)),
+                              vmulq_n_f32(t26, 1.333333333333));
+  float32x4_t m22 = vaddq_f32(vsubq_f32(vsubq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(t21, -1.5), vmulq_n_f32(t22, 3)),
+                                                            vmulq_n_f32(t23, 2.16666666666666667)),
+                                                  vmulq_n_f32(t24, 4.3333333333)),
+                                        vmulq_n_f32(t25, 0.66666666667)),
+                              vmulq_n_f32(t26, 1.333333333333));
+  float32x4_t m23 =
+    vaddq_f32(vaddq_f32(vmulq_n_f32(vaddq_f32(t21, t22), -0.3), vmulq_n_f32(vaddq_f32(t23, t24), 1.33333333333)),
+              vmulq_n_f32(vaddq_f32(t25, t26), -0.533333333333));
+  float32x4_t m24 =
+    vaddq_f32(vaddq_f32(vmulq_n_f32(vsubq_f32(t21, t22), 0.3), vmulq_n_f32(vsubq_f32(t23, t24), 1.33333333333)),
+              vmulq_n_f32(vsubq_f32(t25, t26), 0.533333333333));
+  float32x4_t m25 =
+    vaddq_f32(vaddq_f32(vsubq_f32(vsubq_f32(vaddq_f32(vmulq_n_f32(t21, 0.03333333), vmulq_n_f32(t22, 0.0222222)),
+                                            vmulq_n_f32(t23, 0.16666666666666667)),
+                                  vmulq_n_f32(t24, 0.11111111111)),
+                        vmulq_n_f32(t25, 0.1333333333)),
+              vmulq_n_f32(t26, 0.08888888888));
+  float32x4_t m26 =
+    vaddq_f32(vsubq_f32(vsubq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(t21, -0.03333333), vmulq_n_f32(t22, 0.0222222)),
+                                            vmulq_n_f32(t23, 0.16666666666666667)),
+                                  vmulq_n_f32(t24, 0.11111111111)),
+                        vmulq_n_f32(t25, 0.1333333333)),
+              vmulq_n_f32(t26, 0.08888888888));
+  float32x4_t m27 =
+    vaddq_f32(vsubq_f32(vaddq_f32(vmulq_n_f32(t21, -0.5625), vmulq_n_f32(t23, 3.0625)), vmulq_n_f32(t25, 3.5)), t27);
 
-  float32x4_t m30 = vsubq_f32(t30, vmulq_n_f32(t32, 4));
-  float32x4_t m31 = vaddq_f32(t31, vmulq_n_f32(t32, 2));
-  float32x4_t m32 = vsubq_f32(vmulq_n_f32(t32, 2), t31);
-  float32x4_t m33 = vsubq_f32(t33, vmulq_n_f32(t31, 0.25));
-  float32x4_t m34 = vsubq_f32(t33, vmulq_n_f32(t31, 0.25));
-  float32x4_t m35 = vsubq_f32(t33, vmulq_n_f32(t31, 0.25));
-  float32x4_t m36 = vsubq_f32(t33, vmulq_n_f32(t31, 0.25));
-  float32x4_t m37 = vsubq_f32(t33, vmulq_n_f32(t31, 0.25));
+  float32x4_t m30 =
+    vsubq_f32(vaddq_f32(vsubq_f32(t30, vmulq_n_f32(t32, 5.444444444444444)), vmulq_n_f32(t34, 6.22222222222)),
+              vmulq_n_f32(t36, 1.77777777777777777778));
+  float32x4_t m31 = vaddq_f32(vaddq_f32(vsubq_f32(vsubq_f32(vaddq_f32(vmulq_n_f32(t31, 1.5), vmulq_n_f32(t32, 3)),
+                                                            vmulq_n_f32(t33, 2.16666666666666667)),
+                                                  vmulq_n_f32(t34, 4.3333333333)),
+                                        vmulq_n_f32(t35, 0.66666666667)),
+                              vmulq_n_f32(t36, 1.333333333333));
+  float32x4_t m32 = vaddq_f32(vsubq_f32(vsubq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(t31, -1.5), vmulq_n_f32(t32, 3)),
+                                                            vmulq_n_f32(t33, 2.16666666666666667)),
+                                                  vmulq_n_f32(t34, 4.3333333333)),
+                                        vmulq_n_f32(t35, 0.66666666667)),
+                              vmulq_n_f32(t36, 1.333333333333));
+  float32x4_t m33 =
+    vaddq_f32(vaddq_f32(vmulq_n_f32(vaddq_f32(t31, t32), -0.3), vmulq_n_f32(vaddq_f32(t33, t34), 1.33333333333)),
+              vmulq_n_f32(vaddq_f32(t35, t36), -0.533333333333));
+  float32x4_t m34 =
+    vaddq_f32(vaddq_f32(vmulq_n_f32(vsubq_f32(t31, t32), 0.3), vmulq_n_f32(vsubq_f32(t33, t34), 1.33333333333)),
+              vmulq_n_f32(vsubq_f32(t35, t36), 0.533333333333));
+  float32x4_t m35 =
+    vaddq_f32(vaddq_f32(vsubq_f32(vsubq_f32(vaddq_f32(vmulq_n_f32(t31, 0.03333333), vmulq_n_f32(t32, 0.0222222)),
+                                            vmulq_n_f32(t33, 0.16666666666666667)),
+                                  vmulq_n_f32(t34, 0.11111111111)),
+                        vmulq_n_f32(t35, 0.1333333333)),
+              vmulq_n_f32(t36, 0.08888888888));
+  float32x4_t m36 =
+    vaddq_f32(vsubq_f32(vsubq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(t31, -0.03333333), vmulq_n_f32(t32, 0.0222222)),
+                                            vmulq_n_f32(t33, 0.16666666666666667)),
+                                  vmulq_n_f32(t34, 0.11111111111)),
+                        vmulq_n_f32(t35, 0.1333333333)),
+              vmulq_n_f32(t36, 0.08888888888));
+  float32x4_t m37 =
+    vaddq_f32(vsubq_f32(vaddq_f32(vmulq_n_f32(t31, -0.5625), vmulq_n_f32(t33, 3.0625)), vmulq_n_f32(t35, 3.5)), t37);
 
-  float32x4_t m40 = vsubq_f32(t30, vmulq_n_f32(t32, 4));
-  float32x4_t m41 = vaddq_f32(t31, vmulq_n_f32(t32, 2));
-  float32x4_t m42 = vsubq_f32(vmulq_n_f32(t32, 2), t31);
-  float32x4_t m43 = vsubq_f32(t33, vmulq_n_f32(t31, 0.25));
-  float32x4_t m44 = vsubq_f32(t33, vmulq_n_f32(t31, 0.25));
-  float32x4_t m45 = vsubq_f32(t33, vmulq_n_f32(t31, 0.25));
-  float32x4_t m46 = vsubq_f32(t33, vmulq_n_f32(t31, 0.25));
-  float32x4_t m47 = vsubq_f32(t33, vmulq_n_f32(t31, 0.25));
+  float32x4_t m40 =
+    vsubq_f32(vaddq_f32(vsubq_f32(t40, vmulq_n_f32(t42, 5.444444444444444)), vmulq_n_f32(t44, 6.22222222222)),
+              vmulq_n_f32(t46, 1.77777777777777777778));
+  float32x4_t m41 = vaddq_f32(vaddq_f32(vsubq_f32(vsubq_f32(vaddq_f32(vmulq_n_f32(t41, 1.5), vmulq_n_f32(t42, 3)),
+                                                            vmulq_n_f32(t43, 2.16666666666666667)),
+                                                  vmulq_n_f32(t44, 4.3333333333)),
+                                        vmulq_n_f32(t45, 0.66666666667)),
+                              vmulq_n_f32(t46, 1.333333333333));
+  float32x4_t m42 = vaddq_f32(vsubq_f32(vsubq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(t41, -1.5), vmulq_n_f32(t42, 3)),
+                                                            vmulq_n_f32(t43, 2.16666666666666667)),
+                                                  vmulq_n_f32(t44, 4.3333333333)),
+                                        vmulq_n_f32(t45, 0.66666666667)),
+                              vmulq_n_f32(t46, 1.333333333333));
+  float32x4_t m43 =
+    vaddq_f32(vaddq_f32(vmulq_n_f32(vaddq_f32(t41, t42), -0.3), vmulq_n_f32(vaddq_f32(t43, t44), 1.33333333333)),
+              vmulq_n_f32(vaddq_f32(t45, t46), -0.533333333333));
+  float32x4_t m44 =
+    vaddq_f32(vaddq_f32(vmulq_n_f32(vsubq_f32(t41, t42), 0.3), vmulq_n_f32(vsubq_f32(t43, t44), 1.33333333333)),
+              vmulq_n_f32(vsubq_f32(t45, t46), 0.533333333333));
+  float32x4_t m45 =
+    vaddq_f32(vaddq_f32(vsubq_f32(vsubq_f32(vaddq_f32(vmulq_n_f32(t41, 0.03333333), vmulq_n_f32(t42, 0.0222222)),
+                                            vmulq_n_f32(t43, 0.16666666666666667)),
+                                  vmulq_n_f32(t44, 0.11111111111)),
+                        vmulq_n_f32(t45, 0.1333333333)),
+              vmulq_n_f32(t46, 0.08888888888));
+  float32x4_t m46 =
+    vaddq_f32(vsubq_f32(vsubq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(t41, -0.03333333), vmulq_n_f32(t42, 0.0222222)),
+                                            vmulq_n_f32(t43, 0.16666666666666667)),
+                                  vmulq_n_f32(t44, 0.11111111111)),
+                        vmulq_n_f32(t45, 0.1333333333)),
+              vmulq_n_f32(t46, 0.08888888888));
+  float32x4_t m47 =
+    vaddq_f32(vsubq_f32(vaddq_f32(vmulq_n_f32(t41, -0.5625), vmulq_n_f32(t43, 3.0625)), vmulq_n_f32(t45, 3.5)), t47);
 
-  float32x4_t m50 = vsubq_f32(t30, vmulq_n_f32(t32, 4));
-  float32x4_t m51 = vaddq_f32(t31, vmulq_n_f32(t32, 2));
-  float32x4_t m52 = vsubq_f32(vmulq_n_f32(t32, 2), t31);
-  float32x4_t m53 = vsubq_f32(t33, vmulq_n_f32(t31, 0.25));
-  float32x4_t m54 = vsubq_f32(t33, vmulq_n_f32(t31, 0.25));
-  float32x4_t m55 = vsubq_f32(t33, vmulq_n_f32(t31, 0.25));
-  float32x4_t m56 = vsubq_f32(t33, vmulq_n_f32(t31, 0.25));
-  float32x4_t m57 = vsubq_f32(t33, vmulq_n_f32(t31, 0.25));
+  float32x4_t m50 =
+    vsubq_f32(vaddq_f32(vsubq_f32(t50, vmulq_n_f32(t52, 5.444444444444444)), vmulq_n_f32(t54, 6.22222222222)),
+              vmulq_n_f32(t56, 1.77777777777777777778));
+  float32x4_t m51 = vaddq_f32(vaddq_f32(vsubq_f32(vsubq_f32(vaddq_f32(vmulq_n_f32(t51, 1.5), vmulq_n_f32(t52, 3)),
+                                                            vmulq_n_f32(t53, 2.16666666666666667)),
+                                                  vmulq_n_f32(t54, 4.3333333333)),
+                                        vmulq_n_f32(t55, 0.66666666667)),
+                              vmulq_n_f32(t56, 1.333333333333));
+  float32x4_t m52 = vaddq_f32(vsubq_f32(vsubq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(t51, -1.5), vmulq_n_f32(t52, 3)),
+                                                            vmulq_n_f32(t53, 2.16666666666666667)),
+                                                  vmulq_n_f32(t54, 4.3333333333)),
+                                        vmulq_n_f32(t55, 0.66666666667)),
+                              vmulq_n_f32(t56, 1.333333333333));
+  float32x4_t m53 =
+    vaddq_f32(vaddq_f32(vmulq_n_f32(vaddq_f32(t51, t52), -0.3), vmulq_n_f32(vaddq_f32(t53, t54), 1.33333333333)),
+              vmulq_n_f32(vaddq_f32(t55, t56), -0.533333333333));
+  float32x4_t m54 =
+    vaddq_f32(vaddq_f32(vmulq_n_f32(vsubq_f32(t51, t52), 0.3), vmulq_n_f32(vsubq_f32(t53, t54), 1.33333333333)),
+              vmulq_n_f32(vsubq_f32(t55, t56), 0.533333333333));
+  float32x4_t m55 =
+    vaddq_f32(vaddq_f32(vsubq_f32(vsubq_f32(vaddq_f32(vmulq_n_f32(t51, 0.03333333), vmulq_n_f32(t52, 0.0222222)),
+                                            vmulq_n_f32(t53, 0.16666666666666667)),
+                                  vmulq_n_f32(t54, 0.11111111111)),
+                        vmulq_n_f32(t55, 0.1333333333)),
+              vmulq_n_f32(t56, 0.08888888888));
+  float32x4_t m56 =
+    vaddq_f32(vsubq_f32(vsubq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(t51, -0.03333333), vmulq_n_f32(t52, 0.0222222)),
+                                            vmulq_n_f32(t53, 0.16666666666666667)),
+                                  vmulq_n_f32(t54, 0.11111111111)),
+                        vmulq_n_f32(t55, 0.1333333333)),
+              vmulq_n_f32(t56, 0.08888888888));
+  float32x4_t m57 =
+    vaddq_f32(vsubq_f32(vaddq_f32(vmulq_n_f32(t51, -0.5625), vmulq_n_f32(t53, 3.0625)), vmulq_n_f32(t55, 3.5)), t57);
 
-  float32x4_t m60 = vsubq_f32(t30, vmulq_n_f32(t32, 4));
-  float32x4_t m61 = vaddq_f32(t31, vmulq_n_f32(t32, 2));
-  float32x4_t m62 = vsubq_f32(vmulq_n_f32(t32, 2), t31);
-  float32x4_t m63 = vsubq_f32(t33, vmulq_n_f32(t31, 0.25));
-  float32x4_t m64 = vsubq_f32(t33, vmulq_n_f32(t31, 0.25));
-  float32x4_t m65 = vsubq_f32(t33, vmulq_n_f32(t31, 0.25));
-  float32x4_t m66 = vsubq_f32(t33, vmulq_n_f32(t31, 0.25));
-  float32x4_t m67 = vsubq_f32(t33, vmulq_n_f32(t31, 0.25));
+  float32x4_t m60 =
+    vsubq_f32(vaddq_f32(vsubq_f32(t60, vmulq_n_f32(t62, 5.444444444444444)), vmulq_n_f32(t64, 6.22222222222)),
+              vmulq_n_f32(t66, 1.77777777777777777778));
+  float32x4_t m61 = vaddq_f32(vaddq_f32(vsubq_f32(vsubq_f32(vaddq_f32(vmulq_n_f32(t61, 1.5), vmulq_n_f32(t62, 3)),
+                                                            vmulq_n_f32(t63, 2.16666666666666667)),
+                                                  vmulq_n_f32(t64, 4.3333333333)),
+                                        vmulq_n_f32(t65, 0.66666666667)),
+                              vmulq_n_f32(t66, 1.333333333333));
+  float32x4_t m62 = vaddq_f32(vsubq_f32(vsubq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(t61, -1.5), vmulq_n_f32(t62, 3)),
+                                                            vmulq_n_f32(t63, 2.16666666666666667)),
+                                                  vmulq_n_f32(t64, 4.3333333333)),
+                                        vmulq_n_f32(t65, 0.66666666667)),
+                              vmulq_n_f32(t66, 1.333333333333));
+  float32x4_t m63 =
+    vaddq_f32(vaddq_f32(vmulq_n_f32(vaddq_f32(t61, t62), -0.3), vmulq_n_f32(vaddq_f32(t63, t64), 1.33333333333)),
+              vmulq_n_f32(vaddq_f32(t65, t66), -0.533333333333));
+  float32x4_t m64 =
+    vaddq_f32(vaddq_f32(vmulq_n_f32(vsubq_f32(t61, t62), 0.3), vmulq_n_f32(vsubq_f32(t63, t64), 1.33333333333)),
+              vmulq_n_f32(vsubq_f32(t65, t66), 0.533333333333));
+  float32x4_t m65 =
+    vaddq_f32(vaddq_f32(vsubq_f32(vsubq_f32(vaddq_f32(vmulq_n_f32(t61, 0.03333333), vmulq_n_f32(t62, 0.0222222)),
+                                            vmulq_n_f32(t63, 0.16666666666666667)),
+                                  vmulq_n_f32(t64, 0.11111111111)),
+                        vmulq_n_f32(t65, 0.1333333333)),
+              vmulq_n_f32(t66, 0.08888888888));
+  float32x4_t m66 =
+    vaddq_f32(vsubq_f32(vsubq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(t61, -0.03333333), vmulq_n_f32(t62, 0.0222222)),
+                                            vmulq_n_f32(t63, 0.16666666666666667)),
+                                  vmulq_n_f32(t64, 0.11111111111)),
+                        vmulq_n_f32(t65, 0.1333333333)),
+              vmulq_n_f32(t66, 0.08888888888));
+  float32x4_t m67 =
+    vaddq_f32(vsubq_f32(vaddq_f32(vmulq_n_f32(t61, -0.5625), vmulq_n_f32(t63, 3.0625)), vmulq_n_f32(t65, 3.5)), t67);
 
-  float32x4_t m70 = vsubq_f32(t30, vmulq_n_f32(t32, 4));
-  float32x4_t m71 = vaddq_f32(t31, vmulq_n_f32(t32, 2));
-  float32x4_t m72 = vsubq_f32(vmulq_n_f32(t32, 2), t31);
-  float32x4_t m73 = vsubq_f32(t33, vmulq_n_f32(t31, 0.25));
-  float32x4_t m74 = vsubq_f32(t33, vmulq_n_f32(t31, 0.25));
-  float32x4_t m75 = vsubq_f32(t33, vmulq_n_f32(t31, 0.25));
-  float32x4_t m76 = vsubq_f32(t33, vmulq_n_f32(t31, 0.25));
-  float32x4_t m77 = vsubq_f32(t33, vmulq_n_f32(t31, 0.25));
+  float32x4_t m70 =
+    vsubq_f32(vaddq_f32(vsubq_f32(t70, vmulq_n_f32(t72, 5.444444444444444)), vmulq_n_f32(t74, 6.22222222222)),
+              vmulq_n_f32(t76, 1.77777777777777777778));
+  float32x4_t m71 = vaddq_f32(vaddq_f32(vsubq_f32(vsubq_f32(vaddq_f32(vmulq_n_f32(t71, 1.5), vmulq_n_f32(t72, 3)),
+                                                            vmulq_n_f32(t73, 2.16666666666666667)),
+                                                  vmulq_n_f32(t74, 4.3333333333)),
+                                        vmulq_n_f32(t75, 0.66666666667)),
+                              vmulq_n_f32(t76, 1.333333333333));
+  float32x4_t m72 = vaddq_f32(vsubq_f32(vsubq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(t71, -1.5), vmulq_n_f32(t72, 3)),
+                                                            vmulq_n_f32(t73, 2.16666666666666667)),
+                                                  vmulq_n_f32(t74, 4.3333333333)),
+                                        vmulq_n_f32(t75, 0.66666666667)),
+                              vmulq_n_f32(t76, 1.333333333333));
+  float32x4_t m73 =
+    vaddq_f32(vaddq_f32(vmulq_n_f32(vaddq_f32(t71, t72), -0.3), vmulq_n_f32(vaddq_f32(t73, t74), 1.33333333333)),
+              vmulq_n_f32(vaddq_f32(t75, t76), -0.533333333333));
+  float32x4_t m74 =
+    vaddq_f32(vaddq_f32(vmulq_n_f32(vsubq_f32(t71, t72), 0.3), vmulq_n_f32(vsubq_f32(t73, t74), 1.33333333333)),
+              vmulq_n_f32(vsubq_f32(t75, t76), 0.533333333333));
+  float32x4_t m75 =
+    vaddq_f32(vaddq_f32(vsubq_f32(vsubq_f32(vaddq_f32(vmulq_n_f32(t71, 0.03333333), vmulq_n_f32(t72, 0.0222222)),
+                                            vmulq_n_f32(t73, 0.16666666666666667)),
+                                  vmulq_n_f32(t74, 0.11111111111)),
+                        vmulq_n_f32(t75, 0.1333333333)),
+              vmulq_n_f32(t76, 0.08888888888));
+  float32x4_t m76 =
+    vaddq_f32(vsubq_f32(vsubq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(t71, -0.03333333), vmulq_n_f32(t72, 0.0222222)),
+                                            vmulq_n_f32(t73, 0.16666666666666667)),
+                                  vmulq_n_f32(t74, 0.11111111111)),
+                        vmulq_n_f32(t75, 0.1333333333)),
+              vmulq_n_f32(t76, 0.08888888888));
+  float32x4_t m77 =
+    vaddq_f32(vsubq_f32(vaddq_f32(vmulq_n_f32(t71, -0.5625), vmulq_n_f32(t73, 3.0625)), vmulq_n_f32(t75, 3.5)), t77);
 
   vst1q_f32(dst_data + 0 * dst_step, m00);
   vst1q_f32(dst_data + 1 * dst_step, m01);
@@ -1295,29 +1494,6 @@ void OutputTransform4x3Unit(const float *src_data, float *dst_data, const float 
 void OutputTransform8x2Unit(const float *src_data, float *dst_data, const float *bias_data, int src_step,
                             int dst_step) {
 #ifdef ENABLE_ARM
-  // todo
-  float32x4_t src_data_0 = vld1q_f32(src_data + 0 * src_step);
-  float32x4_t src_data_1 = vld1q_f32(src_data + 1 * src_step);
-  float32x4_t src_data_2 = vld1q_f32(src_data + 2 * src_step);
-  float32x4_t src_data_3 = vld1q_f32(src_data + 3 * src_step);
-  float32x4_t src_data_4 = vld1q_f32(src_data + 4 * src_step);
-  float32x4_t src_data_5 = vld1q_f32(src_data + 5 * src_step);
-  float32x4_t src_data_6 = vld1q_f32(src_data + 6 * src_step);
-  float32x4_t src_data_7 = vld1q_f32(src_data + 7 * src_step);
-
-  float32x4_t d0 = vdupq_n_f32(5.4444446563720703);
-  float32x4_t d1 = vdupq_n_f32(6.222222328186);
-  float32x4_t d2 = vdupq_n_f32(0.25);
-
-  float32x4_t dst_0 = src_data_0 - src_data_2 * d0;
-  float32x4_t dst_1 = src_data_1 + src_data_2 * d1;
-  float32x4_t dst_2 = src_data_2 * d1 - src_data_1;
-  float32x4_t dst_3 = src_data_3 - src_data_1 * d2;
-
-  vst1q_f32(dst_data + 0 * dst_step, dst_0);
-  vst1q_f32(dst_data + 1 * dst_step, dst_1);
-  vst1q_f32(dst_data + 2 * dst_step, dst_2);
-  vst1q_f32(dst_data + 3 * dst_step, dst_3);
 #else
   for (int i = 0; i < C4NUM; i++) {
     float src_data_00 = src_data[i];
@@ -1492,29 +1668,6 @@ void OutputTransform8x2Unit(const float *src_data, float *dst_data, const float 
 void OutputTransform8x3Unit(const float *src_data, float *dst_data, const float *bias_data, int src_step,
                             int dst_step) {
 #ifdef ENABLE_ARM
-  // todo
-  float32x4_t src_data_0 = vld1q_f32(src_data + 0 * src_step);
-  float32x4_t src_data_1 = vld1q_f32(src_data + 1 * src_step);
-  float32x4_t src_data_2 = vld1q_f32(src_data + 2 * src_step);
-  float32x4_t src_data_3 = vld1q_f32(src_data + 3 * src_step);
-  float32x4_t src_data_4 = vld1q_f32(src_data + 4 * src_step);
-  float32x4_t src_data_5 = vld1q_f32(src_data + 5 * src_step);
-  float32x4_t src_data_6 = vld1q_f32(src_data + 6 * src_step);
-  float32x4_t src_data_7 = vld1q_f32(src_data + 7 * src_step);
-
-  float32x4_t d0 = vdupq_n_f32(5.4444446563720703);
-  float32x4_t d1 = vdupq_n_f32(6.222222328186);
-  float32x4_t d2 = vdupq_n_f32(0.25);
-
-  float32x4_t dst_0 = src_data_0 - src_data_2 * d0;
-  float32x4_t dst_1 = src_data_1 + src_data_2 * d1;
-  float32x4_t dst_2 = src_data_2 * d1 - src_data_1;
-  float32x4_t dst_3 = src_data_3 - src_data_1 * d2;
-
-  vst1q_f32(dst_data + 0 * dst_step, dst_0);
-  vst1q_f32(dst_data + 1 * dst_step, dst_1);
-  vst1q_f32(dst_data + 2 * dst_step, dst_2);
-  vst1q_f32(dst_data + 3 * dst_step, dst_3);
 #else
   for (int i = 0; i < C4NUM; i++) {
     float src_data_00 = src_data[i];
@@ -1717,29 +1870,6 @@ void OutputTransform8x3Unit(const float *src_data, float *dst_data, const float 
 void OutputTransform8x4Unit(const float *src_data, float *dst_data, const float *bias_data, int src_step,
                             int dst_step) {
 #ifdef ENABLE_ARM
-  // todo
-  float32x4_t src_data_0 = vld1q_f32(src_data + 0 * src_step);
-  float32x4_t src_data_1 = vld1q_f32(src_data + 1 * src_step);
-  float32x4_t src_data_2 = vld1q_f32(src_data + 2 * src_step);
-  float32x4_t src_data_3 = vld1q_f32(src_data + 3 * src_step);
-  float32x4_t src_data_4 = vld1q_f32(src_data + 4 * src_step);
-  float32x4_t src_data_5 = vld1q_f32(src_data + 5 * src_step);
-  float32x4_t src_data_6 = vld1q_f32(src_data + 6 * src_step);
-  float32x4_t src_data_7 = vld1q_f32(src_data + 7 * src_step);
-
-  float32x4_t d0 = vdupq_n_f32(5.4444446563720703);
-  float32x4_t d1 = vdupq_n_f32(6.222222328186);
-  float32x4_t d2 = vdupq_n_f32(0.25);
-
-  float32x4_t dst_0 = src_data_0 - src_data_2 * d0;
-  float32x4_t dst_1 = src_data_1 + src_data_2 * d1;
-  float32x4_t dst_2 = src_data_2 * d1 - src_data_1;
-  float32x4_t dst_3 = src_data_3 - src_data_1 * d2;
-
-  vst1q_f32(dst_data + 0 * dst_step, dst_0);
-  vst1q_f32(dst_data + 1 * dst_step, dst_1);
-  vst1q_f32(dst_data + 2 * dst_step, dst_2);
-  vst1q_f32(dst_data + 3 * dst_step, dst_3);
 #else
   for (int i = 0; i < C4NUM; i++) {
     float src_data_00 = src_data[i];
@@ -1973,29 +2103,6 @@ void OutputTransform8x4Unit(const float *src_data, float *dst_data, const float 
 void OutputTransform8x5Unit(const float *src_data, float *dst_data, const float *bias_data, int src_step,
                             int dst_step) {
 #ifdef ENABLE_ARM
-  // todo
-  float32x4_t src_data_0 = vld1q_f32(src_data + 0 * src_step);
-  float32x4_t src_data_1 = vld1q_f32(src_data + 1 * src_step);
-  float32x4_t src_data_2 = vld1q_f32(src_data + 2 * src_step);
-  float32x4_t src_data_3 = vld1q_f32(src_data + 3 * src_step);
-  float32x4_t src_data_4 = vld1q_f32(src_data + 4 * src_step);
-  float32x4_t src_data_5 = vld1q_f32(src_data + 5 * src_step);
-  float32x4_t src_data_6 = vld1q_f32(src_data + 6 * src_step);
-  float32x4_t src_data_7 = vld1q_f32(src_data + 7 * src_step);
-
-  float32x4_t d0 = vdupq_n_f32(5.4444446563720703);
-  float32x4_t d1 = vdupq_n_f32(6.222222328186);
-  float32x4_t d2 = vdupq_n_f32(0.25);
-
-  float32x4_t dst_0 = src_data_0 - src_data_2 * d0;
-  float32x4_t dst_1 = src_data_1 + src_data_2 * d1;
-  float32x4_t dst_2 = src_data_2 * d1 - src_data_1;
-  float32x4_t dst_3 = src_data_3 - src_data_1 * d2;
-
-  vst1q_f32(dst_data + 0 * dst_step, dst_0);
-  vst1q_f32(dst_data + 1 * dst_step, dst_1);
-  vst1q_f32(dst_data + 2 * dst_step, dst_2);
-  vst1q_f32(dst_data + 3 * dst_step, dst_3);
 #else
   for (int i = 0; i < C4NUM; i++) {
     float src_data_00 = src_data[i];
@@ -2264,29 +2371,340 @@ void OutputTransform8x5Unit(const float *src_data, float *dst_data, const float 
 void OutputTransform8x6Unit(const float *src_data, float *dst_data, const float *bias_data, int src_step,
                             int dst_step) {
 #ifdef ENABLE_ARM
-  // todo
-  float32x4_t src_data_0 = vld1q_f32(src_data + 0 * src_step);
-  float32x4_t src_data_1 = vld1q_f32(src_data + 1 * src_step);
-  float32x4_t src_data_2 = vld1q_f32(src_data + 2 * src_step);
-  float32x4_t src_data_3 = vld1q_f32(src_data + 3 * src_step);
-  float32x4_t src_data_4 = vld1q_f32(src_data + 4 * src_step);
-  float32x4_t src_data_5 = vld1q_f32(src_data + 5 * src_step);
-  float32x4_t src_data_6 = vld1q_f32(src_data + 6 * src_step);
-  float32x4_t src_data_7 = vld1q_f32(src_data + 7 * src_step);
+  float32x4_t src_data_00 = vld1q_f32(src_data + 0 * src_step);
+  float32x4_t src_data_01 = vld1q_f32(src_data + 1 * src_step);
+  float32x4_t src_data_02 = vld1q_f32(src_data + 2 * src_step);
+  float32x4_t src_data_03 = vld1q_f32(src_data + 3 * src_step);
+  float32x4_t src_data_04 = vld1q_f32(src_data + 4 * src_step);
+  float32x4_t src_data_05 = vld1q_f32(src_data + 5 * src_step);
+  float32x4_t src_data_06 = vld1q_f32(src_data + 6 * src_step);
+  float32x4_t src_data_07 = vld1q_f32(src_data + 7 * src_step);
+  float32x4_t src_data_10 = vld1q_f32(src_data + 8 * src_step);
+  float32x4_t src_data_11 = vld1q_f32(src_data + 9 * src_step);
+  float32x4_t src_data_12 = vld1q_f32(src_data + 10 * src_step);
+  float32x4_t src_data_13 = vld1q_f32(src_data + 11 * src_step);
+  float32x4_t src_data_14 = vld1q_f32(src_data + 12 * src_step);
+  float32x4_t src_data_15 = vld1q_f32(src_data + 13 * src_step);
+  float32x4_t src_data_16 = vld1q_f32(src_data + 14 * src_step);
+  float32x4_t src_data_17 = vld1q_f32(src_data + 15 * src_step);
+  float32x4_t src_data_20 = vld1q_f32(src_data + 16 * src_step);
+  float32x4_t src_data_21 = vld1q_f32(src_data + 17 * src_step);
+  float32x4_t src_data_22 = vld1q_f32(src_data + 18 * src_step);
+  float32x4_t src_data_23 = vld1q_f32(src_data + 19 * src_step);
+  float32x4_t src_data_24 = vld1q_f32(src_data + 20 * src_step);
+  float32x4_t src_data_25 = vld1q_f32(src_data + 21 * src_step);
+  float32x4_t src_data_26 = vld1q_f32(src_data + 22 * src_step);
+  float32x4_t src_data_27 = vld1q_f32(src_data + 23 * src_step);
+  float32x4_t src_data_30 = vld1q_f32(src_data + 24 * src_step);
+  float32x4_t src_data_31 = vld1q_f32(src_data + 25 * src_step);
+  float32x4_t src_data_32 = vld1q_f32(src_data + 26 * src_step);
+  float32x4_t src_data_33 = vld1q_f32(src_data + 27 * src_step);
+  float32x4_t src_data_34 = vld1q_f32(src_data + 28 * src_step);
+  float32x4_t src_data_35 = vld1q_f32(src_data + 29 * src_step);
+  float32x4_t src_data_36 = vld1q_f32(src_data + 30 * src_step);
+  float32x4_t src_data_37 = vld1q_f32(src_data + 31 * src_step);
+  float32x4_t src_data_40 = vld1q_f32(src_data + 32 * src_step);
+  float32x4_t src_data_41 = vld1q_f32(src_data + 33 * src_step);
+  float32x4_t src_data_42 = vld1q_f32(src_data + 34 * src_step);
+  float32x4_t src_data_43 = vld1q_f32(src_data + 35 * src_step);
+  float32x4_t src_data_44 = vld1q_f32(src_data + 36 * src_step);
+  float32x4_t src_data_45 = vld1q_f32(src_data + 37 * src_step);
+  float32x4_t src_data_46 = vld1q_f32(src_data + 38 * src_step);
+  float32x4_t src_data_47 = vld1q_f32(src_data + 39 * src_step);
+  float32x4_t src_data_50 = vld1q_f32(src_data + 40 * src_step);
+  float32x4_t src_data_51 = vld1q_f32(src_data + 41 * src_step);
+  float32x4_t src_data_52 = vld1q_f32(src_data + 42 * src_step);
+  float32x4_t src_data_53 = vld1q_f32(src_data + 43 * src_step);
+  float32x4_t src_data_54 = vld1q_f32(src_data + 44 * src_step);
+  float32x4_t src_data_55 = vld1q_f32(src_data + 45 * src_step);
+  float32x4_t src_data_56 = vld1q_f32(src_data + 46 * src_step);
+  float32x4_t src_data_57 = vld1q_f32(src_data + 47 * src_step);
+  float32x4_t src_data_60 = vld1q_f32(src_data + 48 * src_step);
+  float32x4_t src_data_61 = vld1q_f32(src_data + 49 * src_step);
+  float32x4_t src_data_62 = vld1q_f32(src_data + 50 * src_step);
+  float32x4_t src_data_63 = vld1q_f32(src_data + 51 * src_step);
+  float32x4_t src_data_64 = vld1q_f32(src_data + 52 * src_step);
+  float32x4_t src_data_65 = vld1q_f32(src_data + 53 * src_step);
+  float32x4_t src_data_66 = vld1q_f32(src_data + 54 * src_step);
+  float32x4_t src_data_67 = vld1q_f32(src_data + 55 * src_step);
+  float32x4_t src_data_70 = vld1q_f32(src_data + 56 * src_step);
+  float32x4_t src_data_71 = vld1q_f32(src_data + 57 * src_step);
+  float32x4_t src_data_72 = vld1q_f32(src_data + 58 * src_step);
+  float32x4_t src_data_73 = vld1q_f32(src_data + 59 * src_step);
+  float32x4_t src_data_74 = vld1q_f32(src_data + 60 * src_step);
+  float32x4_t src_data_75 = vld1q_f32(src_data + 61 * src_step);
+  float32x4_t src_data_76 = vld1q_f32(src_data + 62 * src_step);
+  float32x4_t src_data_77 = vld1q_f32(src_data + 63 * src_step);
 
-  float32x4_t d0 = vdupq_n_f32(5.4444446563720703);
-  float32x4_t d1 = vdupq_n_f32(6.222222328186);
-  float32x4_t d2 = vdupq_n_f32(0.25);
+  float32x4_t d01 = vsubq_f32(src_data_10, src_data_20);
+  float32x4_t d02 = vsubq_f32(src_data_11, src_data_21);
+  float32x4_t d03 = vsubq_f32(src_data_12, src_data_22);
+  float32x4_t d04 = vsubq_f32(src_data_13, src_data_23);
+  float32x4_t d05 = vsubq_f32(src_data_14, src_data_24);
+  float32x4_t d06 = vsubq_f32(src_data_15, src_data_25);
+  float32x4_t d07 = vsubq_f32(src_data_16, src_data_26);
+  float32x4_t d08 = vsubq_f32(src_data_17, src_data_27);
 
-  float32x4_t dst_0 = src_data_0 - src_data_2 * d0;
-  float32x4_t dst_1 = src_data_1 + src_data_2 * d1;
-  float32x4_t dst_2 = src_data_2 * d1 - src_data_1;
-  float32x4_t dst_3 = src_data_3 - src_data_1 * d2;
+  float32x4_t d11 = vsubq_f32(src_data_30, src_data_40);
+  float32x4_t d12 = vsubq_f32(src_data_31, src_data_41);
+  float32x4_t d13 = vsubq_f32(src_data_32, src_data_42);
+  float32x4_t d14 = vsubq_f32(src_data_33, src_data_43);
+  float32x4_t d15 = vsubq_f32(src_data_34, src_data_44);
+  float32x4_t d16 = vsubq_f32(src_data_35, src_data_45);
+  float32x4_t d17 = vsubq_f32(src_data_36, src_data_46);
+  float32x4_t d18 = vsubq_f32(src_data_37, src_data_47);
 
-  vst1q_f32(dst_data + 0 * dst_step, dst_0);
-  vst1q_f32(dst_data + 1 * dst_step, dst_1);
-  vst1q_f32(dst_data + 2 * dst_step, dst_2);
-  vst1q_f32(dst_data + 3 * dst_step, dst_3);
+  float32x4_t d21 = vsubq_f32(src_data_50, src_data_60);
+  float32x4_t d22 = vsubq_f32(src_data_51, src_data_61);
+  float32x4_t d23 = vsubq_f32(src_data_52, src_data_62);
+  float32x4_t d24 = vsubq_f32(src_data_53, src_data_63);
+  float32x4_t d25 = vsubq_f32(src_data_54, src_data_64);
+  float32x4_t d26 = vsubq_f32(src_data_55, src_data_65);
+  float32x4_t d27 = vsubq_f32(src_data_56, src_data_66);
+  float32x4_t d28 = vsubq_f32(src_data_57, src_data_67);
+
+  float32x4_t d31 = vaddq_f32(src_data_10, src_data_20);
+  float32x4_t d32 = vaddq_f32(src_data_11, src_data_21);
+  float32x4_t d33 = vaddq_f32(src_data_12, src_data_22);
+  float32x4_t d34 = vaddq_f32(src_data_13, src_data_23);
+  float32x4_t d35 = vaddq_f32(src_data_14, src_data_24);
+  float32x4_t d36 = vaddq_f32(src_data_15, src_data_25);
+  float32x4_t d37 = vaddq_f32(src_data_16, src_data_26);
+  float32x4_t d38 = vaddq_f32(src_data_17, src_data_27);
+
+  float32x4_t d41 = vaddq_f32(src_data_30, src_data_40);
+  float32x4_t d42 = vaddq_f32(src_data_31, src_data_41);
+  float32x4_t d43 = vaddq_f32(src_data_32, src_data_42);
+  float32x4_t d44 = vaddq_f32(src_data_33, src_data_43);
+  float32x4_t d45 = vaddq_f32(src_data_34, src_data_44);
+  float32x4_t d46 = vaddq_f32(src_data_35, src_data_45);
+  float32x4_t d47 = vaddq_f32(src_data_36, src_data_46);
+  float32x4_t d48 = vaddq_f32(src_data_37, src_data_47);
+
+  float32x4_t d51 = vaddq_f32(src_data_50, src_data_60);
+  float32x4_t d52 = vaddq_f32(src_data_51, src_data_61);
+  float32x4_t d53 = vaddq_f32(src_data_52, src_data_62);
+  float32x4_t d54 = vaddq_f32(src_data_53, src_data_63);
+  float32x4_t d55 = vaddq_f32(src_data_54, src_data_64);
+  float32x4_t d56 = vaddq_f32(src_data_55, src_data_65);
+  float32x4_t d57 = vaddq_f32(src_data_56, src_data_66);
+  float32x4_t d58 = vaddq_f32(src_data_57, src_data_67);
+
+  float32x4_t t00 = vaddq_f32(
+    vaddq_f32(
+      vaddq_f32(vaddq_f32(vaddq_f32(vaddq_f32(src_data_00, src_data_10), src_data_20), src_data_30), src_data_40),
+      src_data_50),
+    src_data_60);
+  float32x4_t t01 = vaddq_f32(
+    vaddq_f32(
+      vaddq_f32(vaddq_f32(vaddq_f32(vaddq_f32(src_data_01, src_data_11), src_data_21), src_data_31), src_data_41),
+      src_data_51),
+    src_data_61);
+  float32x4_t t02 = vaddq_f32(
+    vaddq_f32(
+      vaddq_f32(vaddq_f32(vaddq_f32(vaddq_f32(src_data_02, src_data_12), src_data_22), src_data_32), src_data_42),
+      src_data_52),
+    src_data_62);
+  float32x4_t t03 = vaddq_f32(
+    vaddq_f32(
+      vaddq_f32(vaddq_f32(vaddq_f32(vaddq_f32(src_data_03, src_data_13), src_data_23), src_data_33), src_data_43),
+      src_data_53),
+    src_data_63);
+  float32x4_t t04 = vaddq_f32(
+    vaddq_f32(
+      vaddq_f32(vaddq_f32(vaddq_f32(vaddq_f32(src_data_04, src_data_14), src_data_24), src_data_34), src_data_44),
+      src_data_54),
+    src_data_64);
+  float32x4_t t05 = vaddq_f32(
+    vaddq_f32(
+      vaddq_f32(vaddq_f32(vaddq_f32(vaddq_f32(src_data_05, src_data_15), src_data_25), src_data_35), src_data_45),
+      src_data_55),
+    src_data_65);
+  float32x4_t t06 = vaddq_f32(
+    vaddq_f32(
+      vaddq_f32(vaddq_f32(vaddq_f32(vaddq_f32(src_data_06, src_data_16), src_data_26), src_data_36), src_data_46),
+      src_data_56),
+    src_data_66);
+  float32x4_t t07 = vaddq_f32(
+    vaddq_f32(
+      vaddq_f32(vaddq_f32(vaddq_f32(vaddq_f32(src_data_07, src_data_17), src_data_27), src_data_37), src_data_47),
+      src_data_57),
+    src_data_67);
+
+  float32x4_t t10 = vaddq_f32(vaddq_f32(vmulq_n_f32(d01, 0.5), d11), vmulq_n_f32(d21, 1.5));
+  float32x4_t t11 = vaddq_f32(vaddq_f32(vmulq_n_f32(d02, 0.5), d12), vmulq_n_f32(d22, 1.5));
+  float32x4_t t12 = vaddq_f32(vaddq_f32(vmulq_n_f32(d03, 0.5), d13), vmulq_n_f32(d23, 1.5));
+  float32x4_t t13 = vaddq_f32(vaddq_f32(vmulq_n_f32(d04, 0.5), d14), vmulq_n_f32(d24, 1.5));
+  float32x4_t t14 = vaddq_f32(vaddq_f32(vmulq_n_f32(d05, 0.5), d15), vmulq_n_f32(d25, 1.5));
+  float32x4_t t15 = vaddq_f32(vaddq_f32(vmulq_n_f32(d06, 0.5), d16), vmulq_n_f32(d26, 1.5));
+  float32x4_t t16 = vaddq_f32(vaddq_f32(vmulq_n_f32(d07, 0.5), d17), vmulq_n_f32(d27, 1.5));
+  float32x4_t t17 = vaddq_f32(vaddq_f32(vmulq_n_f32(d08, 0.5), d18), vmulq_n_f32(d28, 1.5));
+
+  float32x4_t t20 = vaddq_f32(vaddq_f32(vmulq_n_f32(d31, 0.25), d41), vmulq_n_f32(d51, 2.25));
+  float32x4_t t21 = vaddq_f32(vaddq_f32(vmulq_n_f32(d32, 0.25), d42), vmulq_n_f32(d52, 2.25));
+  float32x4_t t22 = vaddq_f32(vaddq_f32(vmulq_n_f32(d33, 0.25), d43), vmulq_n_f32(d53, 2.25));
+  float32x4_t t23 = vaddq_f32(vaddq_f32(vmulq_n_f32(d34, 0.25), d44), vmulq_n_f32(d54, 2.25));
+  float32x4_t t24 = vaddq_f32(vaddq_f32(vmulq_n_f32(d35, 0.25), d45), vmulq_n_f32(d55, 2.25));
+  float32x4_t t25 = vaddq_f32(vaddq_f32(vmulq_n_f32(d36, 0.25), d46), vmulq_n_f32(d56, 2.25));
+  float32x4_t t26 = vaddq_f32(vaddq_f32(vmulq_n_f32(d37, 0.25), d47), vmulq_n_f32(d57, 2.25));
+  float32x4_t t27 = vaddq_f32(vaddq_f32(vmulq_n_f32(d38, 0.25), d48), vmulq_n_f32(d58, 2.25));
+
+  float32x4_t t30 = vaddq_f32(vaddq_f32(vmulq_n_f32(d01, 0.125), d11), vmulq_n_f32(d21, 3.375));
+  float32x4_t t31 = vaddq_f32(vaddq_f32(vmulq_n_f32(d02, 0.125), d12), vmulq_n_f32(d22, 3.375));
+  float32x4_t t32 = vaddq_f32(vaddq_f32(vmulq_n_f32(d03, 0.125), d13), vmulq_n_f32(d23, 3.375));
+  float32x4_t t33 = vaddq_f32(vaddq_f32(vmulq_n_f32(d04, 0.125), d14), vmulq_n_f32(d24, 3.375));
+  float32x4_t t34 = vaddq_f32(vaddq_f32(vmulq_n_f32(d05, 0.125), d15), vmulq_n_f32(d25, 3.375));
+  float32x4_t t35 = vaddq_f32(vaddq_f32(vmulq_n_f32(d06, 0.125), d16), vmulq_n_f32(d26, 3.375));
+  float32x4_t t36 = vaddq_f32(vaddq_f32(vmulq_n_f32(d07, 0.125), d17), vmulq_n_f32(d27, 3.375));
+  float32x4_t t37 = vaddq_f32(vaddq_f32(vmulq_n_f32(d08, 0.125), d18), vmulq_n_f32(d28, 3.375));
+
+  float32x4_t t40 = vaddq_f32(vaddq_f32(vmulq_n_f32(d31, 0.0625), d41), vmulq_n_f32(d51, 5.0625));
+  float32x4_t t41 = vaddq_f32(vaddq_f32(vmulq_n_f32(d32, 0.0625), d42), vmulq_n_f32(d52, 5.0625));
+  float32x4_t t42 = vaddq_f32(vaddq_f32(vmulq_n_f32(d33, 0.0625), d43), vmulq_n_f32(d53, 5.0625));
+  float32x4_t t43 = vaddq_f32(vaddq_f32(vmulq_n_f32(d34, 0.0625), d44), vmulq_n_f32(d54, 5.0625));
+  float32x4_t t44 = vaddq_f32(vaddq_f32(vmulq_n_f32(d35, 0.0625), d45), vmulq_n_f32(d55, 5.0625));
+  float32x4_t t45 = vaddq_f32(vaddq_f32(vmulq_n_f32(d36, 0.0625), d46), vmulq_n_f32(d56, 5.0625));
+  float32x4_t t46 = vaddq_f32(vaddq_f32(vmulq_n_f32(d37, 0.0625), d47), vmulq_n_f32(d57, 5.0625));
+  float32x4_t t47 = vaddq_f32(vaddq_f32(vmulq_n_f32(d38, 0.0625), d48), vmulq_n_f32(d58, 5.0625));
+
+  float32x4_t t50 =
+    vaddq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(d01, 0.03125), d11), vmulq_n_f32(d21, 7.59375)), src_data_70);
+  float32x4_t t51 =
+    vaddq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(d02, 0.03125), d12), vmulq_n_f32(d22, 7.59375)), src_data_71);
+  float32x4_t t52 =
+    vaddq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(d03, 0.03125), d13), vmulq_n_f32(d23, 7.59375)), src_data_72);
+  float32x4_t t53 =
+    vaddq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(d04, 0.03125), d14), vmulq_n_f32(d24, 7.59375)), src_data_73);
+  float32x4_t t54 =
+    vaddq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(d05, 0.03125), d15), vmulq_n_f32(d25, 7.59375)), src_data_74);
+  float32x4_t t55 =
+    vaddq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(d06, 0.03125), d16), vmulq_n_f32(d26, 7.59375)), src_data_75);
+  float32x4_t t56 =
+    vaddq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(d07, 0.03125), d17), vmulq_n_f32(d27, 7.59375)), src_data_76);
+  float32x4_t t57 =
+    vaddq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(d08, 0.03125), d18), vmulq_n_f32(d28, 7.59375)), src_data_77);
+
+  float32x4_t s11 = vsubq_f32(t01, t02);
+  float32x4_t s12 = vsubq_f32(t11, t12);
+  float32x4_t s13 = vsubq_f32(t21, t22);
+  float32x4_t s14 = vsubq_f32(t31, t32);
+  float32x4_t s15 = vsubq_f32(t41, t42);
+  float32x4_t s16 = vsubq_f32(t51, t52);
+
+  float32x4_t s21 = vsubq_f32(t03, t04);
+  float32x4_t s22 = vsubq_f32(t13, t14);
+  float32x4_t s23 = vsubq_f32(t23, t24);
+  float32x4_t s24 = vsubq_f32(t33, t34);
+  float32x4_t s25 = vsubq_f32(t43, t44);
+  float32x4_t s26 = vsubq_f32(t53, t54);
+
+  float32x4_t s31 = vsubq_f32(t05, t06);
+  float32x4_t s32 = vsubq_f32(t15, t16);
+  float32x4_t s33 = vsubq_f32(t25, t26);
+  float32x4_t s34 = vsubq_f32(t35, t36);
+  float32x4_t s35 = vsubq_f32(t45, t46);
+  float32x4_t s36 = vsubq_f32(t55, t56);
+
+  float32x4_t s41 = vaddq_f32(t01, t02);
+  float32x4_t s42 = vaddq_f32(t11, t12);
+  float32x4_t s43 = vaddq_f32(t21, t22);
+  float32x4_t s44 = vaddq_f32(t31, t32);
+  float32x4_t s45 = vaddq_f32(t41, t42);
+  float32x4_t s46 = vaddq_f32(t51, t52);
+
+  float32x4_t s51 = vaddq_f32(t03, t04);
+  float32x4_t s52 = vaddq_f32(t13, t14);
+  float32x4_t s53 = vaddq_f32(t23, t24);
+  float32x4_t s54 = vaddq_f32(t33, t34);
+  float32x4_t s55 = vaddq_f32(t43, t44);
+  float32x4_t s56 = vaddq_f32(t53, t54);
+
+  float32x4_t s61 = vaddq_f32(t05, t06);
+  float32x4_t s62 = vaddq_f32(t15, t16);
+  float32x4_t s63 = vaddq_f32(t25, t26);
+  float32x4_t s64 = vaddq_f32(t35, t36);
+  float32x4_t s65 = vaddq_f32(t45, t46);
+  float32x4_t s66 = vaddq_f32(t55, t56);
+
+  float32x4_t m00 = vaddq_f32(vaddq_f32(vaddq_f32(vaddq_f32(vaddq_f32(vaddq_f32(t00, t01), t02), t03), t04), t05), t06);
+  float32x4_t m01 = vaddq_f32(vaddq_f32(vmulq_n_f32(s11, 0.5), s21), vmulq_n_f32(s31, 1.5));
+  float32x4_t m02 = vaddq_f32(vaddq_f32(vmulq_n_f32(s41, 0.25), s51), vmulq_n_f32(s61, 2.25));
+  float32x4_t m03 = vaddq_f32(vaddq_f32(vmulq_n_f32(s11, 0.125), s21), vmulq_n_f32(s31, 3.375));
+  float32x4_t m04 = vaddq_f32(vaddq_f32(vmulq_n_f32(s41, 0.0625), s51), vmulq_n_f32(s61, 5.0625));
+  float32x4_t m05 = vaddq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(s11, 0.03125), s21), vmulq_n_f32(s31, 7.59375)), t07);
+
+  float32x4_t m10 = vaddq_f32(vaddq_f32(vaddq_f32(vaddq_f32(vaddq_f32(vaddq_f32(t10, t11), t12), t13), t14), t15), t16);
+  float32x4_t m11 = vaddq_f32(vaddq_f32(vmulq_n_f32(s12, 0.5), s22), vmulq_n_f32(s32, 1.5));
+  float32x4_t m12 = vaddq_f32(vaddq_f32(vmulq_n_f32(s42, 0.25), s52), vmulq_n_f32(s62, 2.25));
+  float32x4_t m13 = vaddq_f32(vaddq_f32(vmulq_n_f32(s12, 0.125), s22), vmulq_n_f32(s32, 3.375));
+  float32x4_t m14 = vaddq_f32(vaddq_f32(vmulq_n_f32(s42, 0.0625), s52), vmulq_n_f32(s62, 5.0625));
+  float32x4_t m15 = vaddq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(s12, 0.03125), s22), vmulq_n_f32(s32, 7.59375)), t17);
+
+  float32x4_t m20 = vaddq_f32(vaddq_f32(vaddq_f32(vaddq_f32(vaddq_f32(vaddq_f32(t20, t21), t22), t23), t24), t25), t26);
+  float32x4_t m21 = vaddq_f32(vaddq_f32(vmulq_n_f32(s13, 0.5), s23), vmulq_n_f32(s33, 1.5));
+  float32x4_t m22 = vaddq_f32(vaddq_f32(vmulq_n_f32(s43, 0.25), s53), vmulq_n_f32(s63, 2.25));
+  float32x4_t m23 = vaddq_f32(vaddq_f32(vmulq_n_f32(s13, 0.125), s23), vmulq_n_f32(s33, 3.375));
+  float32x4_t m24 = vaddq_f32(vaddq_f32(vmulq_n_f32(s43, 0.0625), s53), vmulq_n_f32(s63, 5.0625));
+  float32x4_t m25 = vaddq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(s13, 0.03125), s23), vmulq_n_f32(s33, 7.59375)), t27);
+
+  float32x4_t m30 = vaddq_f32(vaddq_f32(vaddq_f32(vaddq_f32(vaddq_f32(vaddq_f32(t30, t31), t32), t33), t34), t35), t36);
+  float32x4_t m31 = vaddq_f32(vaddq_f32(vmulq_n_f32(s14, 0.5), s24), vmulq_n_f32(s34, 1.5));
+  float32x4_t m32 = vaddq_f32(vaddq_f32(vmulq_n_f32(s44, 0.25), s54), vmulq_n_f32(s64, 2.25));
+  float32x4_t m33 = vaddq_f32(vaddq_f32(vmulq_n_f32(s14, 0.125), s24), vmulq_n_f32(s34, 3.375));
+  float32x4_t m34 = vaddq_f32(vaddq_f32(vmulq_n_f32(s44, 0.0625), s54), vmulq_n_f32(s64, 5.0625));
+  float32x4_t m35 = vaddq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(s14, 0.03125), s24), vmulq_n_f32(s34, 7.59375)), t37);
+
+  float32x4_t m40 = vaddq_f32(vaddq_f32(vaddq_f32(vaddq_f32(vaddq_f32(vaddq_f32(t40, t41), t42), t43), t44), t45), t46);
+  float32x4_t m41 = vaddq_f32(vaddq_f32(vmulq_n_f32(s15, 0.5), s25), vmulq_n_f32(s35, 1.5));
+  float32x4_t m42 = vaddq_f32(vaddq_f32(vmulq_n_f32(s45, 0.25), s55), vmulq_n_f32(s65, 2.25));
+  float32x4_t m43 = vaddq_f32(vaddq_f32(vmulq_n_f32(s15, 0.125), s25), vmulq_n_f32(s35, 3.375));
+  float32x4_t m44 = vaddq_f32(vaddq_f32(vmulq_n_f32(s45, 0.0625), s55), vmulq_n_f32(s65, 5.0625));
+  float32x4_t m45 = vaddq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(s15, 0.03125), s25), vmulq_n_f32(s35, 7.59375)), t47);
+
+  float32x4_t m50 = vaddq_f32(vaddq_f32(vaddq_f32(vaddq_f32(vaddq_f32(vaddq_f32(t50, t51), t52), t53), t54), t55), t56);
+  float32x4_t m51 = vaddq_f32(vaddq_f32(vmulq_n_f32(s16, 0.5), s26), vmulq_n_f32(s36, 1.5));
+  float32x4_t m52 = vaddq_f32(vaddq_f32(vmulq_n_f32(s46, 0.25), s56), vmulq_n_f32(s66, 2.25));
+  float32x4_t m53 = vaddq_f32(vaddq_f32(vmulq_n_f32(s16, 0.125), s26), vmulq_n_f32(s36, 3.375));
+  float32x4_t m54 = vaddq_f32(vaddq_f32(vmulq_n_f32(s46, 0.0625), s56), vmulq_n_f32(s66, 5.0625));
+  float32x4_t m55 = vaddq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(s16, 0.03125), s26), vmulq_n_f32(s36, 7.59375)), t57);
+
+  float32x4_t bias_ptr = vld1q_f32(bias_data);
+  vst1q_f32(dst_data, vaddq_f32(m00, bias_ptr));
+  vst1q_f32(dst_data + C4NUM, vaddq_f32(m01, bias_ptr));
+  vst1q_f32(dst_data + 2 * C4NUM, vaddq_f32(m02, bias_ptr));
+  vst1q_f32(dst_data + 3 * C4NUM, vaddq_f32(m03, bias_ptr));
+  vst1q_f32(dst_data + 4 * C4NUM, vaddq_f32(m04, bias_ptr));
+  vst1q_f32(dst_data + 5 * C4NUM, vaddq_f32(m05, bias_ptr));
+  vst1q_f32(dst_data + dst_step * C4NUM, vaddq_f32(m10, bias_ptr));
+  vst1q_f32(dst_data + dst_step * C4NUM + C4NUM, vaddq_f32(m11, bias_ptr));
+  vst1q_f32(dst_data + dst_step * C4NUM + 2 * C4NUM, vaddq_f32(m12, bias_ptr));
+  vst1q_f32(dst_data + dst_step * C4NUM + 3 * C4NUM, vaddq_f32(m13, bias_ptr));
+  vst1q_f32(dst_data + dst_step * C4NUM + 4 * C4NUM, vaddq_f32(m14, bias_ptr));
+  vst1q_f32(dst_data + dst_step * C4NUM + 5 * C4NUM, vaddq_f32(m15, bias_ptr));
+  vst1q_f32(dst_data + 2 * dst_step * C4NUM, vaddq_f32(m20, bias_ptr));
+  vst1q_f32(dst_data + 2 * dst_step * C4NUM + C4NUM, vaddq_f32(m21, bias_ptr));
+  vst1q_f32(dst_data + 2 * dst_step * C4NUM + 2 * C4NUM, vaddq_f32(m22, bias_ptr));
+  vst1q_f32(dst_data + 2 * dst_step * C4NUM + 3 * C4NUM, vaddq_f32(m23, bias_ptr));
+  vst1q_f32(dst_data + 2 * dst_step * C4NUM + 4 * C4NUM, vaddq_f32(m24, bias_ptr));
+  vst1q_f32(dst_data + 2 * dst_step * C4NUM + 5 * C4NUM, vaddq_f32(m25, bias_ptr));
+  vst1q_f32(dst_data + 3 * dst_step * C4NUM, vaddq_f32(m30, bias_ptr));
+  vst1q_f32(dst_data + 3 * dst_step * C4NUM + C4NUM, vaddq_f32(m31, bias_ptr));
+  vst1q_f32(dst_data + 3 * dst_step * C4NUM + 2 * C4NUM, vaddq_f32(m32, bias_ptr));
+  vst1q_f32(dst_data + 3 * dst_step * C4NUM + 3 * C4NUM, vaddq_f32(m33, bias_ptr));
+  vst1q_f32(dst_data + 3 * dst_step * C4NUM + 4 * C4NUM, vaddq_f32(m34, bias_ptr));
+  vst1q_f32(dst_data + 3 * dst_step * C4NUM + 5 * C4NUM, vaddq_f32(m35, bias_ptr));
+  vst1q_f32(dst_data + 4 * dst_step * C4NUM, vaddq_f32(m40, bias_ptr));
+  vst1q_f32(dst_data + 4 * dst_step * C4NUM + C4NUM, vaddq_f32(m41, bias_ptr));
+  vst1q_f32(dst_data + 4 * dst_step * C4NUM + 2 * C4NUM, vaddq_f32(m42, bias_ptr));
+  vst1q_f32(dst_data + 4 * dst_step * C4NUM + 3 * C4NUM, vaddq_f32(m43, bias_ptr));
+  vst1q_f32(dst_data + 4 * dst_step * C4NUM + 4 * C4NUM, vaddq_f32(m44, bias_ptr));
+  vst1q_f32(dst_data + 4 * dst_step * C4NUM + 5 * C4NUM, vaddq_f32(m45, bias_ptr));
+  vst1q_f32(dst_data + 5 * dst_step * C4NUM, vaddq_f32(m50, bias_ptr));
+  vst1q_f32(dst_data + 5 * dst_step * C4NUM + C4NUM, vaddq_f32(m51, bias_ptr));
+  vst1q_f32(dst_data + 5 * dst_step * C4NUM + 2 * C4NUM, vaddq_f32(m52, bias_ptr));
+  vst1q_f32(dst_data + 5 * dst_step * C4NUM + 3 * C4NUM, vaddq_f32(m53, bias_ptr));
+  vst1q_f32(dst_data + 5 * dst_step * C4NUM + 4 * C4NUM, vaddq_f32(m54, bias_ptr));
+  vst1q_f32(dst_data + 5 * dst_step * C4NUM + 5 * C4NUM, vaddq_f32(m55, bias_ptr));
 #else
   for (int i = 0; i < C4NUM; i++) {
     float src_data_00 = src_data[i];
@@ -2594,29 +3012,382 @@ void OutputTransform8x6Unit(const float *src_data, float *dst_data, const float 
 void OutputTransform8x7Unit(const float *src_data, float *dst_data, const float *bias_data, int src_step,
                             int dst_step) {
 #ifdef ENABLE_ARM
-  // todo
-  float32x4_t src_data_0 = vld1q_f32(src_data + 0 * src_step);
-  float32x4_t src_data_1 = vld1q_f32(src_data + 1 * src_step);
-  float32x4_t src_data_2 = vld1q_f32(src_data + 2 * src_step);
-  float32x4_t src_data_3 = vld1q_f32(src_data + 3 * src_step);
-  float32x4_t src_data_4 = vld1q_f32(src_data + 4 * src_step);
-  float32x4_t src_data_5 = vld1q_f32(src_data + 5 * src_step);
-  float32x4_t src_data_6 = vld1q_f32(src_data + 6 * src_step);
-  float32x4_t src_data_7 = vld1q_f32(src_data + 7 * src_step);
+  float32x4_t src_data_00 = vld1q_f32(src_data + 0 * src_step);
+  float32x4_t src_data_01 = vld1q_f32(src_data + 1 * src_step);
+  float32x4_t src_data_02 = vld1q_f32(src_data + 2 * src_step);
+  float32x4_t src_data_03 = vld1q_f32(src_data + 3 * src_step);
+  float32x4_t src_data_04 = vld1q_f32(src_data + 4 * src_step);
+  float32x4_t src_data_05 = vld1q_f32(src_data + 5 * src_step);
+  float32x4_t src_data_06 = vld1q_f32(src_data + 6 * src_step);
+  float32x4_t src_data_07 = vld1q_f32(src_data + 7 * src_step);
+  float32x4_t src_data_10 = vld1q_f32(src_data + 8 * src_step);
+  float32x4_t src_data_11 = vld1q_f32(src_data + 9 * src_step);
+  float32x4_t src_data_12 = vld1q_f32(src_data + 10 * src_step);
+  float32x4_t src_data_13 = vld1q_f32(src_data + 11 * src_step);
+  float32x4_t src_data_14 = vld1q_f32(src_data + 12 * src_step);
+  float32x4_t src_data_15 = vld1q_f32(src_data + 13 * src_step);
+  float32x4_t src_data_16 = vld1q_f32(src_data + 14 * src_step);
+  float32x4_t src_data_17 = vld1q_f32(src_data + 15 * src_step);
+  float32x4_t src_data_20 = vld1q_f32(src_data + 16 * src_step);
+  float32x4_t src_data_21 = vld1q_f32(src_data + 17 * src_step);
+  float32x4_t src_data_22 = vld1q_f32(src_data + 18 * src_step);
+  float32x4_t src_data_23 = vld1q_f32(src_data + 19 * src_step);
+  float32x4_t src_data_24 = vld1q_f32(src_data + 20 * src_step);
+  float32x4_t src_data_25 = vld1q_f32(src_data + 21 * src_step);
+  float32x4_t src_data_26 = vld1q_f32(src_data + 22 * src_step);
+  float32x4_t src_data_27 = vld1q_f32(src_data + 23 * src_step);
+  float32x4_t src_data_30 = vld1q_f32(src_data + 24 * src_step);
+  float32x4_t src_data_31 = vld1q_f32(src_data + 25 * src_step);
+  float32x4_t src_data_32 = vld1q_f32(src_data + 26 * src_step);
+  float32x4_t src_data_33 = vld1q_f32(src_data + 27 * src_step);
+  float32x4_t src_data_34 = vld1q_f32(src_data + 28 * src_step);
+  float32x4_t src_data_35 = vld1q_f32(src_data + 29 * src_step);
+  float32x4_t src_data_36 = vld1q_f32(src_data + 30 * src_step);
+  float32x4_t src_data_37 = vld1q_f32(src_data + 31 * src_step);
+  float32x4_t src_data_40 = vld1q_f32(src_data + 32 * src_step);
+  float32x4_t src_data_41 = vld1q_f32(src_data + 33 * src_step);
+  float32x4_t src_data_42 = vld1q_f32(src_data + 34 * src_step);
+  float32x4_t src_data_43 = vld1q_f32(src_data + 35 * src_step);
+  float32x4_t src_data_44 = vld1q_f32(src_data + 36 * src_step);
+  float32x4_t src_data_45 = vld1q_f32(src_data + 37 * src_step);
+  float32x4_t src_data_46 = vld1q_f32(src_data + 38 * src_step);
+  float32x4_t src_data_47 = vld1q_f32(src_data + 39 * src_step);
+  float32x4_t src_data_50 = vld1q_f32(src_data + 40 * src_step);
+  float32x4_t src_data_51 = vld1q_f32(src_data + 41 * src_step);
+  float32x4_t src_data_52 = vld1q_f32(src_data + 42 * src_step);
+  float32x4_t src_data_53 = vld1q_f32(src_data + 43 * src_step);
+  float32x4_t src_data_54 = vld1q_f32(src_data + 44 * src_step);
+  float32x4_t src_data_55 = vld1q_f32(src_data + 45 * src_step);
+  float32x4_t src_data_56 = vld1q_f32(src_data + 46 * src_step);
+  float32x4_t src_data_57 = vld1q_f32(src_data + 47 * src_step);
+  float32x4_t src_data_60 = vld1q_f32(src_data + 48 * src_step);
+  float32x4_t src_data_61 = vld1q_f32(src_data + 49 * src_step);
+  float32x4_t src_data_62 = vld1q_f32(src_data + 50 * src_step);
+  float32x4_t src_data_63 = vld1q_f32(src_data + 51 * src_step);
+  float32x4_t src_data_64 = vld1q_f32(src_data + 52 * src_step);
+  float32x4_t src_data_65 = vld1q_f32(src_data + 53 * src_step);
+  float32x4_t src_data_66 = vld1q_f32(src_data + 54 * src_step);
+  float32x4_t src_data_67 = vld1q_f32(src_data + 55 * src_step);
+  float32x4_t src_data_70 = vld1q_f32(src_data + 56 * src_step);
+  float32x4_t src_data_71 = vld1q_f32(src_data + 57 * src_step);
+  float32x4_t src_data_72 = vld1q_f32(src_data + 58 * src_step);
+  float32x4_t src_data_73 = vld1q_f32(src_data + 59 * src_step);
+  float32x4_t src_data_74 = vld1q_f32(src_data + 60 * src_step);
+  float32x4_t src_data_75 = vld1q_f32(src_data + 61 * src_step);
+  float32x4_t src_data_76 = vld1q_f32(src_data + 62 * src_step);
+  float32x4_t src_data_77 = vld1q_f32(src_data + 63 * src_step);
 
-  float32x4_t d0 = vdupq_n_f32(5.4444446563720703);
-  float32x4_t d1 = vdupq_n_f32(6.222222328186);
-  float32x4_t d2 = vdupq_n_f32(0.25);
+  float32x4_t d01 = vsubq_f32(src_data_10, src_data_20);
+  float32x4_t d02 = vsubq_f32(src_data_11, src_data_21);
+  float32x4_t d03 = vsubq_f32(src_data_12, src_data_22);
+  float32x4_t d04 = vsubq_f32(src_data_13, src_data_23);
+  float32x4_t d05 = vsubq_f32(src_data_14, src_data_24);
+  float32x4_t d06 = vsubq_f32(src_data_15, src_data_25);
+  float32x4_t d07 = vsubq_f32(src_data_16, src_data_26);
+  float32x4_t d08 = vsubq_f32(src_data_17, src_data_27);
 
-  float32x4_t dst_0 = src_data_0 - src_data_2 * d0;
-  float32x4_t dst_1 = src_data_1 + src_data_2 * d1;
-  float32x4_t dst_2 = src_data_2 * d1 - src_data_1;
-  float32x4_t dst_3 = src_data_3 - src_data_1 * d2;
+  float32x4_t d11 = vsubq_f32(src_data_30, src_data_40);
+  float32x4_t d12 = vsubq_f32(src_data_31, src_data_41);
+  float32x4_t d13 = vsubq_f32(src_data_32, src_data_42);
+  float32x4_t d14 = vsubq_f32(src_data_33, src_data_43);
+  float32x4_t d15 = vsubq_f32(src_data_34, src_data_44);
+  float32x4_t d16 = vsubq_f32(src_data_35, src_data_45);
+  float32x4_t d17 = vsubq_f32(src_data_36, src_data_46);
+  float32x4_t d18 = vsubq_f32(src_data_37, src_data_47);
 
-  vst1q_f32(dst_data + 0 * dst_step, dst_0);
-  vst1q_f32(dst_data + 1 * dst_step, dst_1);
-  vst1q_f32(dst_data + 2 * dst_step, dst_2);
-  vst1q_f32(dst_data + 3 * dst_step, dst_3);
+  float32x4_t d21 = vsubq_f32(src_data_50, src_data_60);
+  float32x4_t d22 = vsubq_f32(src_data_51, src_data_61);
+  float32x4_t d23 = vsubq_f32(src_data_52, src_data_62);
+  float32x4_t d24 = vsubq_f32(src_data_53, src_data_63);
+  float32x4_t d25 = vsubq_f32(src_data_54, src_data_64);
+  float32x4_t d26 = vsubq_f32(src_data_55, src_data_65);
+  float32x4_t d27 = vsubq_f32(src_data_56, src_data_66);
+  float32x4_t d28 = vsubq_f32(src_data_57, src_data_67);
+
+  float32x4_t d31 = vaddq_f32(src_data_10, src_data_20);
+  float32x4_t d32 = vaddq_f32(src_data_11, src_data_21);
+  float32x4_t d33 = vaddq_f32(src_data_12, src_data_22);
+  float32x4_t d34 = vaddq_f32(src_data_13, src_data_23);
+  float32x4_t d35 = vaddq_f32(src_data_14, src_data_24);
+  float32x4_t d36 = vaddq_f32(src_data_15, src_data_25);
+  float32x4_t d37 = vaddq_f32(src_data_16, src_data_26);
+  float32x4_t d38 = vaddq_f32(src_data_17, src_data_27);
+
+  float32x4_t d41 = vaddq_f32(src_data_30, src_data_40);
+  float32x4_t d42 = vaddq_f32(src_data_31, src_data_41);
+  float32x4_t d43 = vaddq_f32(src_data_32, src_data_42);
+  float32x4_t d44 = vaddq_f32(src_data_33, src_data_43);
+  float32x4_t d45 = vaddq_f32(src_data_34, src_data_44);
+  float32x4_t d46 = vaddq_f32(src_data_35, src_data_45);
+  float32x4_t d47 = vaddq_f32(src_data_36, src_data_46);
+  float32x4_t d48 = vaddq_f32(src_data_37, src_data_47);
+
+  float32x4_t d51 = vaddq_f32(src_data_50, src_data_60);
+  float32x4_t d52 = vaddq_f32(src_data_51, src_data_61);
+  float32x4_t d53 = vaddq_f32(src_data_52, src_data_62);
+  float32x4_t d54 = vaddq_f32(src_data_53, src_data_63);
+  float32x4_t d55 = vaddq_f32(src_data_54, src_data_64);
+  float32x4_t d56 = vaddq_f32(src_data_55, src_data_65);
+  float32x4_t d57 = vaddq_f32(src_data_56, src_data_66);
+  float32x4_t d58 = vaddq_f32(src_data_57, src_data_67);
+
+  float32x4_t t00 = vaddq_f32(
+    vaddq_f32(
+      vaddq_f32(vaddq_f32(vaddq_f32(vaddq_f32(src_data_00, src_data_10), src_data_20), src_data_30), src_data_40),
+      src_data_50),
+    src_data_60);
+  float32x4_t t01 = vaddq_f32(
+    vaddq_f32(
+      vaddq_f32(vaddq_f32(vaddq_f32(vaddq_f32(src_data_01, src_data_11), src_data_21), src_data_31), src_data_41),
+      src_data_51),
+    src_data_61);
+  float32x4_t t02 = vaddq_f32(
+    vaddq_f32(
+      vaddq_f32(vaddq_f32(vaddq_f32(vaddq_f32(src_data_02, src_data_12), src_data_22), src_data_32), src_data_42),
+      src_data_52),
+    src_data_62);
+  float32x4_t t03 = vaddq_f32(
+    vaddq_f32(
+      vaddq_f32(vaddq_f32(vaddq_f32(vaddq_f32(src_data_03, src_data_13), src_data_23), src_data_33), src_data_43),
+      src_data_53),
+    src_data_63);
+  float32x4_t t04 = vaddq_f32(
+    vaddq_f32(
+      vaddq_f32(vaddq_f32(vaddq_f32(vaddq_f32(src_data_04, src_data_14), src_data_24), src_data_34), src_data_44),
+      src_data_54),
+    src_data_64);
+  float32x4_t t05 = vaddq_f32(
+    vaddq_f32(
+      vaddq_f32(vaddq_f32(vaddq_f32(vaddq_f32(src_data_05, src_data_15), src_data_25), src_data_35), src_data_45),
+      src_data_55),
+    src_data_65);
+  float32x4_t t06 = vaddq_f32(
+    vaddq_f32(
+      vaddq_f32(vaddq_f32(vaddq_f32(vaddq_f32(src_data_06, src_data_16), src_data_26), src_data_36), src_data_46),
+      src_data_56),
+    src_data_66);
+  float32x4_t t07 = vaddq_f32(
+    vaddq_f32(
+      vaddq_f32(vaddq_f32(vaddq_f32(vaddq_f32(src_data_07, src_data_17), src_data_27), src_data_37), src_data_47),
+      src_data_57),
+    src_data_67);
+
+  float32x4_t t10 = vaddq_f32(vaddq_f32(vmulq_n_f32(d01, 0.5), d11), vmulq_n_f32(d21, 1.5));
+  float32x4_t t11 = vaddq_f32(vaddq_f32(vmulq_n_f32(d02, 0.5), d12), vmulq_n_f32(d22, 1.5));
+  float32x4_t t12 = vaddq_f32(vaddq_f32(vmulq_n_f32(d03, 0.5), d13), vmulq_n_f32(d23, 1.5));
+  float32x4_t t13 = vaddq_f32(vaddq_f32(vmulq_n_f32(d04, 0.5), d14), vmulq_n_f32(d24, 1.5));
+  float32x4_t t14 = vaddq_f32(vaddq_f32(vmulq_n_f32(d05, 0.5), d15), vmulq_n_f32(d25, 1.5));
+  float32x4_t t15 = vaddq_f32(vaddq_f32(vmulq_n_f32(d06, 0.5), d16), vmulq_n_f32(d26, 1.5));
+  float32x4_t t16 = vaddq_f32(vaddq_f32(vmulq_n_f32(d07, 0.5), d17), vmulq_n_f32(d27, 1.5));
+  float32x4_t t17 = vaddq_f32(vaddq_f32(vmulq_n_f32(d08, 0.5), d18), vmulq_n_f32(d28, 1.5));
+
+  float32x4_t t20 = vaddq_f32(vaddq_f32(vmulq_n_f32(d31, 0.25), d41), vmulq_n_f32(d51, 2.25));
+  float32x4_t t21 = vaddq_f32(vaddq_f32(vmulq_n_f32(d32, 0.25), d42), vmulq_n_f32(d52, 2.25));
+  float32x4_t t22 = vaddq_f32(vaddq_f32(vmulq_n_f32(d33, 0.25), d43), vmulq_n_f32(d53, 2.25));
+  float32x4_t t23 = vaddq_f32(vaddq_f32(vmulq_n_f32(d34, 0.25), d44), vmulq_n_f32(d54, 2.25));
+  float32x4_t t24 = vaddq_f32(vaddq_f32(vmulq_n_f32(d35, 0.25), d45), vmulq_n_f32(d55, 2.25));
+  float32x4_t t25 = vaddq_f32(vaddq_f32(vmulq_n_f32(d36, 0.25), d46), vmulq_n_f32(d56, 2.25));
+  float32x4_t t26 = vaddq_f32(vaddq_f32(vmulq_n_f32(d37, 0.25), d47), vmulq_n_f32(d57, 2.25));
+  float32x4_t t27 = vaddq_f32(vaddq_f32(vmulq_n_f32(d38, 0.25), d48), vmulq_n_f32(d58, 2.25));
+
+  float32x4_t t30 = vaddq_f32(vaddq_f32(vmulq_n_f32(d01, 0.125), d11), vmulq_n_f32(d21, 3.375));
+  float32x4_t t31 = vaddq_f32(vaddq_f32(vmulq_n_f32(d02, 0.125), d12), vmulq_n_f32(d22, 3.375));
+  float32x4_t t32 = vaddq_f32(vaddq_f32(vmulq_n_f32(d03, 0.125), d13), vmulq_n_f32(d23, 3.375));
+  float32x4_t t33 = vaddq_f32(vaddq_f32(vmulq_n_f32(d04, 0.125), d14), vmulq_n_f32(d24, 3.375));
+  float32x4_t t34 = vaddq_f32(vaddq_f32(vmulq_n_f32(d05, 0.125), d15), vmulq_n_f32(d25, 3.375));
+  float32x4_t t35 = vaddq_f32(vaddq_f32(vmulq_n_f32(d06, 0.125), d16), vmulq_n_f32(d26, 3.375));
+  float32x4_t t36 = vaddq_f32(vaddq_f32(vmulq_n_f32(d07, 0.125), d17), vmulq_n_f32(d27, 3.375));
+  float32x4_t t37 = vaddq_f32(vaddq_f32(vmulq_n_f32(d08, 0.125), d18), vmulq_n_f32(d28, 3.375));
+
+  float32x4_t t40 = vaddq_f32(vaddq_f32(vmulq_n_f32(d31, 0.0625), d41), vmulq_n_f32(d51, 5.0625));
+  float32x4_t t41 = vaddq_f32(vaddq_f32(vmulq_n_f32(d32, 0.0625), d42), vmulq_n_f32(d52, 5.0625));
+  float32x4_t t42 = vaddq_f32(vaddq_f32(vmulq_n_f32(d33, 0.0625), d43), vmulq_n_f32(d53, 5.0625));
+  float32x4_t t43 = vaddq_f32(vaddq_f32(vmulq_n_f32(d34, 0.0625), d44), vmulq_n_f32(d54, 5.0625));
+  float32x4_t t44 = vaddq_f32(vaddq_f32(vmulq_n_f32(d35, 0.0625), d45), vmulq_n_f32(d55, 5.0625));
+  float32x4_t t45 = vaddq_f32(vaddq_f32(vmulq_n_f32(d36, 0.0625), d46), vmulq_n_f32(d56, 5.0625));
+  float32x4_t t46 = vaddq_f32(vaddq_f32(vmulq_n_f32(d37, 0.0625), d47), vmulq_n_f32(d57, 5.0625));
+  float32x4_t t47 = vaddq_f32(vaddq_f32(vmulq_n_f32(d38, 0.0625), d48), vmulq_n_f32(d58, 5.0625));
+
+  float32x4_t t50 = vaddq_f32(vaddq_f32(vmulq_n_f32(d01, 0.03125), d11), vmulq_n_f32(d21, 7.59375));
+  float32x4_t t51 = vaddq_f32(vaddq_f32(vmulq_n_f32(d02, 0.03125), d12), vmulq_n_f32(d22, 7.59375));
+  float32x4_t t52 = vaddq_f32(vaddq_f32(vmulq_n_f32(d03, 0.03125), d13), vmulq_n_f32(d23, 7.59375));
+  float32x4_t t53 = vaddq_f32(vaddq_f32(vmulq_n_f32(d04, 0.03125), d14), vmulq_n_f32(d24, 7.59375));
+  float32x4_t t54 = vaddq_f32(vaddq_f32(vmulq_n_f32(d05, 0.03125), d15), vmulq_n_f32(d25, 7.59375));
+  float32x4_t t55 = vaddq_f32(vaddq_f32(vmulq_n_f32(d06, 0.03125), d16), vmulq_n_f32(d26, 7.59375));
+  float32x4_t t56 = vaddq_f32(vaddq_f32(vmulq_n_f32(d07, 0.03125), d17), vmulq_n_f32(d27, 7.59375));
+  float32x4_t t57 = vaddq_f32(vaddq_f32(vmulq_n_f32(d08, 0.03125), d18), vmulq_n_f32(d28, 7.59375));
+
+  float32x4_t t60 =
+    vaddq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(d31, 0.015625), d41), vmulq_n_f32(d51, 11.390625)), src_data_70);
+  float32x4_t t61 =
+    vaddq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(d32, 0.015625), d42), vmulq_n_f32(d52, 11.390625)), src_data_71);
+  float32x4_t t62 =
+    vaddq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(d33, 0.015625), d43), vmulq_n_f32(d53, 11.390625)), src_data_72);
+  float32x4_t t63 =
+    vaddq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(d34, 0.015625), d44), vmulq_n_f32(d54, 11.390625)), src_data_73);
+  float32x4_t t64 =
+    vaddq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(d35, 0.015625), d45), vmulq_n_f32(d55, 11.390625)), src_data_74);
+  float32x4_t t65 =
+    vaddq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(d36, 0.015625), d46), vmulq_n_f32(d56, 11.390625)), src_data_75);
+  float32x4_t t66 =
+    vaddq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(d37, 0.015625), d47), vmulq_n_f32(d57, 11.390625)), src_data_76);
+  float32x4_t t67 =
+    vaddq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(d38, 0.015625), d48), vmulq_n_f32(d58, 11.390625)), src_data_77);
+
+  float32x4_t s11 = vsubq_f32(t01, t02);
+  float32x4_t s12 = vsubq_f32(t11, t12);
+  float32x4_t s13 = vsubq_f32(t21, t22);
+  float32x4_t s14 = vsubq_f32(t31, t32);
+  float32x4_t s15 = vsubq_f32(t41, t42);
+  float32x4_t s16 = vsubq_f32(t51, t52);
+  float32x4_t s17 = vsubq_f32(t61, t62);
+
+  float32x4_t s21 = vsubq_f32(t03, t04);
+  float32x4_t s22 = vsubq_f32(t13, t14);
+  float32x4_t s23 = vsubq_f32(t23, t24);
+  float32x4_t s24 = vsubq_f32(t33, t34);
+  float32x4_t s25 = vsubq_f32(t43, t44);
+  float32x4_t s26 = vsubq_f32(t53, t54);
+  float32x4_t s27 = vsubq_f32(t63, t64);
+
+  float32x4_t s31 = vsubq_f32(t05, t06);
+  float32x4_t s32 = vsubq_f32(t15, t16);
+  float32x4_t s33 = vsubq_f32(t25, t26);
+  float32x4_t s34 = vsubq_f32(t35, t36);
+  float32x4_t s35 = vsubq_f32(t45, t46);
+  float32x4_t s36 = vsubq_f32(t55, t56);
+  float32x4_t s37 = vsubq_f32(t65, t66);
+
+  float32x4_t s41 = vaddq_f32(t01, t02);
+  float32x4_t s42 = vaddq_f32(t11, t12);
+  float32x4_t s43 = vaddq_f32(t21, t22);
+  float32x4_t s44 = vaddq_f32(t31, t32);
+  float32x4_t s45 = vaddq_f32(t41, t42);
+  float32x4_t s46 = vaddq_f32(t51, t52);
+  float32x4_t s47 = vaddq_f32(t61, t62);
+
+  float32x4_t s51 = vaddq_f32(t03, t04);
+  float32x4_t s52 = vaddq_f32(t13, t14);
+  float32x4_t s53 = vaddq_f32(t23, t24);
+  float32x4_t s54 = vaddq_f32(t33, t34);
+  float32x4_t s55 = vaddq_f32(t43, t44);
+  float32x4_t s56 = vaddq_f32(t53, t54);
+  float32x4_t s57 = vaddq_f32(t63, t64);
+
+  float32x4_t s61 = vaddq_f32(t05, t06);
+  float32x4_t s62 = vaddq_f32(t15, t16);
+  float32x4_t s63 = vaddq_f32(t25, t26);
+  float32x4_t s64 = vaddq_f32(t35, t36);
+  float32x4_t s65 = vaddq_f32(t45, t46);
+  float32x4_t s66 = vaddq_f32(t55, t56);
+  float32x4_t s67 = vaddq_f32(t65, t66);
+
+  float32x4_t m00 = vaddq_f32(vaddq_f32(vaddq_f32(vaddq_f32(vaddq_f32(vaddq_f32(t00, t01), t02), t03), t04), t05), t06);
+  float32x4_t m01 = vaddq_f32(vaddq_f32(vmulq_n_f32(s11, 0.5), s21), vmulq_n_f32(s31, 1.5));
+  float32x4_t m02 = vaddq_f32(vaddq_f32(vmulq_n_f32(s41, 0.25), s51), vmulq_n_f32(s61, 2.25));
+  float32x4_t m03 = vaddq_f32(vaddq_f32(vmulq_n_f32(s11, 0.125), s21), vmulq_n_f32(s31, 3.375));
+  float32x4_t m04 = vaddq_f32(vaddq_f32(vmulq_n_f32(s41, 0.0625), s51), vmulq_n_f32(s61, 5.0625));
+  float32x4_t m05 = vaddq_f32(vaddq_f32(vmulq_n_f32(s11, 0.03125), s21), vmulq_n_f32(s31, 7.59375));
+  float32x4_t m06 = vaddq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(s41, 0.015625), s51), vmulq_n_f32(s61, 11.390625)), t07);
+
+  float32x4_t m10 = vaddq_f32(vaddq_f32(vaddq_f32(vaddq_f32(vaddq_f32(vaddq_f32(t10, t11), t12), t13), t14), t15), t16);
+  float32x4_t m11 = vaddq_f32(vaddq_f32(vmulq_n_f32(s12, 0.5), s22), vmulq_n_f32(s32, 1.5));
+  float32x4_t m12 = vaddq_f32(vaddq_f32(vmulq_n_f32(s42, 0.25), s52), vmulq_n_f32(s62, 2.25));
+  float32x4_t m13 = vaddq_f32(vaddq_f32(vmulq_n_f32(s12, 0.125), s22), vmulq_n_f32(s32, 3.375));
+  float32x4_t m14 = vaddq_f32(vaddq_f32(vmulq_n_f32(s42, 0.0625), s52), vmulq_n_f32(s62, 5.0625));
+  float32x4_t m15 = vaddq_f32(vaddq_f32(vmulq_n_f32(s12, 0.03125), s22), vmulq_n_f32(s32, 7.59375));
+  float32x4_t m16 = vaddq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(s42, 0.015625), s52), vmulq_n_f32(s62, 11.390625)), t17);
+
+  float32x4_t m20 = vaddq_f32(vaddq_f32(vaddq_f32(vaddq_f32(vaddq_f32(vaddq_f32(t20, t21), t22), t23), t24), t25), t26);
+  float32x4_t m21 = vaddq_f32(vaddq_f32(vmulq_n_f32(s13, 0.5), s23), vmulq_n_f32(s33, 1.5));
+  float32x4_t m22 = vaddq_f32(vaddq_f32(vmulq_n_f32(s43, 0.25), s53), vmulq_n_f32(s63, 2.25));
+  float32x4_t m23 = vaddq_f32(vaddq_f32(vmulq_n_f32(s13, 0.125), s23), vmulq_n_f32(s33, 3.375));
+  float32x4_t m24 = vaddq_f32(vaddq_f32(vmulq_n_f32(s43, 0.0625), s53), vmulq_n_f32(s63, 5.0625));
+  float32x4_t m25 = vaddq_f32(vaddq_f32(vmulq_n_f32(s13, 0.03125), s23), vmulq_n_f32(s33, 7.59375));
+  float32x4_t m26 = vaddq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(s43, 0.015625), s53), vmulq_n_f32(s63, 11.390625)), t27);
+
+  float32x4_t m30 = vaddq_f32(vaddq_f32(vaddq_f32(vaddq_f32(vaddq_f32(vaddq_f32(t30, t31), t32), t33), t34), t35), t36);
+  float32x4_t m31 = vaddq_f32(vaddq_f32(vmulq_n_f32(s14, 0.5), s24), vmulq_n_f32(s34, 1.5));
+  float32x4_t m32 = vaddq_f32(vaddq_f32(vmulq_n_f32(s44, 0.25), s54), vmulq_n_f32(s64, 2.25));
+  float32x4_t m33 = vaddq_f32(vaddq_f32(vmulq_n_f32(s14, 0.125), s24), vmulq_n_f32(s34, 3.375));
+  float32x4_t m34 = vaddq_f32(vaddq_f32(vmulq_n_f32(s44, 0.0625), s54), vmulq_n_f32(s64, 5.0625));
+  float32x4_t m35 = vaddq_f32(vaddq_f32(vmulq_n_f32(s14, 0.03125), s24), vmulq_n_f32(s34, 7.59375));
+  float32x4_t m36 = vaddq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(s44, 0.015625), s54), vmulq_n_f32(s64, 11.390625)), t37);
+
+  float32x4_t m40 = vaddq_f32(vaddq_f32(vaddq_f32(vaddq_f32(vaddq_f32(vaddq_f32(t40, t41), t42), t43), t44), t45), t46);
+  float32x4_t m41 = vaddq_f32(vaddq_f32(vmulq_n_f32(s15, 0.5), s25), vmulq_n_f32(s35, 1.5));
+  float32x4_t m42 = vaddq_f32(vaddq_f32(vmulq_n_f32(s45, 0.25), s55), vmulq_n_f32(s65, 2.25));
+  float32x4_t m43 = vaddq_f32(vaddq_f32(vmulq_n_f32(s15, 0.125), s25), vmulq_n_f32(s35, 3.375));
+  float32x4_t m44 = vaddq_f32(vaddq_f32(vmulq_n_f32(s45, 0.0625), s55), vmulq_n_f32(s65, 5.0625));
+  float32x4_t m45 = vaddq_f32(vaddq_f32(vmulq_n_f32(s15, 0.03125), s25), vmulq_n_f32(s35, 7.59375));
+  float32x4_t m46 = vaddq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(s45, 0.015625), s55), vmulq_n_f32(s65, 11.390625)), t47);
+
+  float32x4_t m50 = vaddq_f32(vaddq_f32(vaddq_f32(vaddq_f32(vaddq_f32(vaddq_f32(t50, t51), t52), t53), t54), t55), t56);
+  float32x4_t m51 = vaddq_f32(vaddq_f32(vmulq_n_f32(s16, 0.5), s26), vmulq_n_f32(s36, 1.5));
+  float32x4_t m52 = vaddq_f32(vaddq_f32(vmulq_n_f32(s46, 0.25), s56), vmulq_n_f32(s66, 2.25));
+  float32x4_t m53 = vaddq_f32(vaddq_f32(vmulq_n_f32(s16, 0.125), s26), vmulq_n_f32(s36, 3.375));
+  float32x4_t m54 = vaddq_f32(vaddq_f32(vmulq_n_f32(s46, 0.0625), s56), vmulq_n_f32(s66, 5.0625));
+  float32x4_t m55 = vaddq_f32(vaddq_f32(vmulq_n_f32(s16, 0.03125), s26), vmulq_n_f32(s36, 7.59375));
+  float32x4_t m56 = vaddq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(s46, 0.015625), s56), vmulq_n_f32(s66, 11.390625)), t57);
+
+  float32x4_t m60 = vaddq_f32(vaddq_f32(vaddq_f32(vaddq_f32(vaddq_f32(vaddq_f32(t60, t61), t62), t63), t64), t65), t66);
+  float32x4_t m61 = vaddq_f32(vaddq_f32(vmulq_n_f32(s17, 0.5), s27), vmulq_n_f32(s37, 1.5));
+  float32x4_t m62 = vaddq_f32(vaddq_f32(vmulq_n_f32(s47, 0.25), s57), vmulq_n_f32(s67, 2.25));
+  float32x4_t m63 = vaddq_f32(vaddq_f32(vmulq_n_f32(s17, 0.125), s27), vmulq_n_f32(s37, 3.375));
+  float32x4_t m64 = vaddq_f32(vaddq_f32(vmulq_n_f32(s47, 0.0625), s57), vmulq_n_f32(s67, 5.0625));
+  float32x4_t m65 = vaddq_f32(vaddq_f32(vmulq_n_f32(s17, 0.03125), s27), vmulq_n_f32(s37, 7.59375));
+  float32x4_t m66 = vaddq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(s47, 0.015625), s57), vmulq_n_f32(s67, 11.390625)), t67);
+
+  float32x4_t bias_ptr = vld1q_f32(bias_data);
+  vst1q_f32(dst_data, vaddq_f32(m00, bias_ptr));
+  vst1q_f32(dst_data + C4NUM, vaddq_f32(m01, bias_ptr));
+  vst1q_f32(dst_data + 2 * C4NUM, vaddq_f32(m02, bias_ptr));
+  vst1q_f32(dst_data + 3 * C4NUM, vaddq_f32(m03, bias_ptr));
+  vst1q_f32(dst_data + 4 * C4NUM, vaddq_f32(m04, bias_ptr));
+  vst1q_f32(dst_data + 5 * C4NUM, vaddq_f32(m05, bias_ptr));
+  vst1q_f32(dst_data + 6 * C4NUM, vaddq_f32(m06, bias_ptr));
+  vst1q_f32(dst_data + dst_step * C4NUM, vaddq_f32(m10, bias_ptr));
+  vst1q_f32(dst_data + dst_step * C4NUM + C4NUM, vaddq_f32(m11, bias_ptr));
+  vst1q_f32(dst_data + dst_step * C4NUM + 2 * C4NUM, vaddq_f32(m12, bias_ptr));
+  vst1q_f32(dst_data + dst_step * C4NUM + 3 * C4NUM, vaddq_f32(m13, bias_ptr));
+  vst1q_f32(dst_data + dst_step * C4NUM + 4 * C4NUM, vaddq_f32(m14, bias_ptr));
+  vst1q_f32(dst_data + dst_step * C4NUM + 5 * C4NUM, vaddq_f32(m15, bias_ptr));
+  vst1q_f32(dst_data + dst_step * C4NUM + 6 * C4NUM, vaddq_f32(m16, bias_ptr));
+  vst1q_f32(dst_data + 2 * dst_step * C4NUM, vaddq_f32(m20, bias_ptr));
+  vst1q_f32(dst_data + 2 * dst_step * C4NUM + C4NUM, vaddq_f32(m21, bias_ptr));
+  vst1q_f32(dst_data + 2 * dst_step * C4NUM + 2 * C4NUM, vaddq_f32(m22, bias_ptr));
+  vst1q_f32(dst_data + 2 * dst_step * C4NUM + 3 * C4NUM, vaddq_f32(m23, bias_ptr));
+  vst1q_f32(dst_data + 2 * dst_step * C4NUM + 4 * C4NUM, vaddq_f32(m24, bias_ptr));
+  vst1q_f32(dst_data + 2 * dst_step * C4NUM + 5 * C4NUM, vaddq_f32(m25, bias_ptr));
+  vst1q_f32(dst_data + 2 * dst_step * C4NUM + 6 * C4NUM, vaddq_f32(m26, bias_ptr));
+  vst1q_f32(dst_data + 3 * dst_step * C4NUM, vaddq_f32(m30, bias_ptr));
+  vst1q_f32(dst_data + 3 * dst_step * C4NUM + C4NUM, vaddq_f32(m31, bias_ptr));
+  vst1q_f32(dst_data + 3 * dst_step * C4NUM + 2 * C4NUM, vaddq_f32(m32, bias_ptr));
+  vst1q_f32(dst_data + 3 * dst_step * C4NUM + 3 * C4NUM, vaddq_f32(m33, bias_ptr));
+  vst1q_f32(dst_data + 3 * dst_step * C4NUM + 4 * C4NUM, vaddq_f32(m34, bias_ptr));
+  vst1q_f32(dst_data + 3 * dst_step * C4NUM + 5 * C4NUM, vaddq_f32(m35, bias_ptr));
+  vst1q_f32(dst_data + 3 * dst_step * C4NUM + 6 * C4NUM, vaddq_f32(m36, bias_ptr));
+  vst1q_f32(dst_data + 4 * dst_step * C4NUM, vaddq_f32(m40, bias_ptr));
+  vst1q_f32(dst_data + 4 * dst_step * C4NUM + C4NUM, vaddq_f32(m41, bias_ptr));
+  vst1q_f32(dst_data + 4 * dst_step * C4NUM + 2 * C4NUM, vaddq_f32(m42, bias_ptr));
+  vst1q_f32(dst_data + 4 * dst_step * C4NUM + 3 * C4NUM, vaddq_f32(m43, bias_ptr));
+  vst1q_f32(dst_data + 4 * dst_step * C4NUM + 4 * C4NUM, vaddq_f32(m44, bias_ptr));
+  vst1q_f32(dst_data + 4 * dst_step * C4NUM + 5 * C4NUM, vaddq_f32(m45, bias_ptr));
+  vst1q_f32(dst_data + 4 * dst_step * C4NUM + 6 * C4NUM, vaddq_f32(m46, bias_ptr));
+  vst1q_f32(dst_data + 5 * dst_step * C4NUM, vaddq_f32(m50, bias_ptr));
+  vst1q_f32(dst_data + 5 * dst_step * C4NUM + C4NUM, vaddq_f32(m51, bias_ptr));
+  vst1q_f32(dst_data + 5 * dst_step * C4NUM + 2 * C4NUM, vaddq_f32(m52, bias_ptr));
+  vst1q_f32(dst_data + 5 * dst_step * C4NUM + 3 * C4NUM, vaddq_f32(m53, bias_ptr));
+  vst1q_f32(dst_data + 5 * dst_step * C4NUM + 4 * C4NUM, vaddq_f32(m54, bias_ptr));
+  vst1q_f32(dst_data + 5 * dst_step * C4NUM + 5 * C4NUM, vaddq_f32(m55, bias_ptr));
+  vst1q_f32(dst_data + 5 * dst_step * C4NUM + 6 * C4NUM, vaddq_f32(m56, bias_ptr));
+  vst1q_f32(dst_data + 6 * dst_step * C4NUM, vaddq_f32(m60, bias_ptr));
+  vst1q_f32(dst_data + 6 * dst_step * C4NUM + C4NUM, vaddq_f32(m61, bias_ptr));
+  vst1q_f32(dst_data + 6 * dst_step * C4NUM + 2 * C4NUM, vaddq_f32(m62, bias_ptr));
+  vst1q_f32(dst_data + 6 * dst_step * C4NUM + 3 * C4NUM, vaddq_f32(m63, bias_ptr));
+  vst1q_f32(dst_data + 6 * dst_step * C4NUM + 4 * C4NUM, vaddq_f32(m64, bias_ptr));
+  vst1q_f32(dst_data + 6 * dst_step * C4NUM + 5 * C4NUM, vaddq_f32(m65, bias_ptr));
+  vst1q_f32(dst_data + 6 * dst_step * C4NUM + 6 * C4NUM, vaddq_f32(m66, bias_ptr));
 #else
   for (int i = 0; i < C4NUM; i++) {
     float src_data_00 = src_data[i];

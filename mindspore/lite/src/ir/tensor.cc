@@ -28,10 +28,6 @@ Tensor::Tensor(const TypeId data_type, const std::vector<int> &shape, const sche
                schema::NodeType tensorType)
     : MetaTensor(data_type, shape), format_(format), tensorType(tensorType) {}
 
-Tensor::Tensor(const TypePtr &type_ptr, const std::vector<int> &shape, const schema::Format &format,
-               schema::NodeType tensorType)
-    : MetaTensor(type_ptr, shape), format_(format), tensorType(tensorType) {}
-
 Tensor::Tensor(const Tensor &tensor) : MetaTensor(tensor) {
   auto ret = CopyTensor(tensor, true);
   if (0 != ret) {

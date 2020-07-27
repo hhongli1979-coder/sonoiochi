@@ -51,6 +51,7 @@ class ConvolutionBaseCPUKernel : public LiteKernel {
   int Run() override { return 0; };
   virtual int CheckLayout(lite::tensor::Tensor *input_tensor);
   virtual void SetQuantParam();
+  void FreeQuantParam();
 
  protected:
   int thread_count_;
@@ -59,8 +60,8 @@ class ConvolutionBaseCPUKernel : public LiteKernel {
   void *nhwc4_input_;
   const Context *ctx_;
   ConvParameter *conv_param_;
-  ConvQuantArg *conv_quant_arg_;
-  QuantArg **quant_args_;
+  ConvQuantArg *conv_quant_arg_ = nullptr;
+  QuantArg **quant_args_ = nullptr;
   LayoutConvertor convert_func_;
 };
 void CalculateOutActivationRange(ConvParameter *conv_param);

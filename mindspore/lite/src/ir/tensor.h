@@ -21,7 +21,7 @@
 #include <vector>
 #include "ir/meta_tensor.h"
 #include "include/ms_tensor.h"
-#include "ir/dtype/type.h"
+#include "ir/dtype/type_id.h"
 #include "src/runtime/allocator.h"
 #include "schema/model_generated.h"
 
@@ -39,9 +39,6 @@ class Tensor : public mindspore::tensor::MetaTensor {
   Tensor() : MetaTensor() {}
 
   Tensor(const TypeId data_type, const std::vector<int> &shape, const schema::Format &format = schema::Format_NHWC,
-         schema::NodeType tensorType = schema::NodeType_Parameter);
-
-  Tensor(const TypePtr &type_ptr, const std::vector<int> &shape, const schema::Format &format = schema::Format_NHWC,
          schema::NodeType tensorType = schema::NodeType_Parameter);
 
   Tensor(const Tensor &tensor);
