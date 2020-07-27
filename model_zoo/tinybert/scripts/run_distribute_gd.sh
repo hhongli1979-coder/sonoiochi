@@ -19,6 +19,7 @@ echo "Please run the scipt as: "
 echo "bash scripts/run_distribute_gd.sh DEVICE_NUM EPOCH_SIZE MINDSPORE_HCCL_CONFIG_PATH"
 echo "for example: bash scripts/run_distribute_gd.sh 8 40 /path/hccl.json"
 echo "It is better to use absolute path."
+echo "running....... please see details by LOG{}/log.txt"
 echo "=============================================================================================================="
 
 EPOCH_SIZE=$2
@@ -56,14 +57,16 @@ do
     taskset -c $cmdopt python ${PROJECT_DIR}/../run_general_distill.py  \
     --distribute="true" \
     --device_target="Ascend" \
+    --batch_size=32 \
+    --seq_len=128 \
     --epoch_size=$EPOCH_SIZE \
     --device_id=$DEVICE_ID \
     --device_num=$RANK_SIZE \
     --enable_data_sink="true" \
     --data_sink_steps=100 \
-    --save_checkpoint_steps=10000 \
+    --save_ckpt_steps=10000 \
     --max_ckpt_num=1 \
-    --load_teacher_checkpoint_path="" \
+    --load_teacher_ckpt_path="" \
     --data_dir="" \
     --schema_dir="" > log.txt 2>&1 &
     cd ../

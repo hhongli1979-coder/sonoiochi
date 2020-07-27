@@ -20,10 +20,9 @@ import mindspore.common.dtype as mstype
 import mindspore.dataset.engine.datasets as de
 import mindspore.dataset.transforms.c_transforms as C
 from mindspore import log as logger
-from .config import bert_teacher_net_cfg
 
-def create_tinybert_dataset(task='td', repeat_count=1, device_num=1, rank=0, do_shuffle="true", enable_data_sink="true",
-                            data_sink_steps=1, data_dir=None, schema_dir=None):
+def create_tinybert_dataset(task='td', repeat_count=1, batch_size=32, device_num=1, rank=0, do_shuffle="true",
+                            enable_data_sink="true", data_sink_steps=1, data_dir=None, schema_dir=None):
     """create tinybert dataset"""
     files = os.listdir(data_dir)
     data_files = []
@@ -43,7 +42,7 @@ def create_tinybert_dataset(task='td', repeat_count=1, device_num=1, rank=0, do_
     print('origin dataset size: ', ori_dataset_size)
     new_size = ori_dataset_size
     if enable_data_sink == "true":
-        new_size = data_sink_steps * bert_teacher_net_cfg.batch_size
+        new_size = data_sink_steps * batch_size
     ds.set_dataset_size(new_size)
     new_repeat_count = int(repeat_count * ori_dataset_size // ds.get_dataset_size())
     type_cast_op = C.TypeCast(mstype.int32)
@@ -54,7 +53,7 @@ def create_tinybert_dataset(task='td', repeat_count=1, device_num=1, rank=0, do_
         ds = ds.map(input_columns="label_ids", operations=type_cast_op)
     ds = ds.repeat(max(new_repeat_count, repeat_count))
     # apply batch operations
-    ds = ds.batch(bert_teacher_net_cfg.batch_size, drop_remainder=True)
+    ds = ds.batch(batch_size, drop_remainder=True)
     logger.info("data size: {}".format(ds.get_dataset_size()))
     logger.info("repeatcount: {}".format(ds.get_repeat_count()))
 

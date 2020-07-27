@@ -16,12 +16,11 @@
 
 echo "=============================================================================================================="
 echo "Please run the scipt as: "
-echo "bash scripts/run_standalone_gd.sh DEVICE_ID EPOCH_SIZE"
-echo "for example: bash scripts/run_standalone_gd.sh 0 40"
+echo "bash scripts/run_standalone_gd.sh"
+echo "for example: bash scripts/run_standalone_gd.sh"
+echo "running....... please see details by log.txt"
 echo "=============================================================================================================="
 
-DEVICE_ID=$1
-EPOCH_SIZE=$2
 
 mkdir -p ms_log
 PROJECT_DIR=$(cd "$(dirname "$0")" || exit; pwd)
@@ -31,12 +30,14 @@ export GLOG_logtostderr=0
 python ${PROJECT_DIR}/../run_general_distill.py  \
     --distribute="false" \
     --device_target="Ascend" \
-    --epoch_size=$EPOCH_SIZE \
-    --device_id=$DEVICE_ID \
+    --batch_size=32 \
+    --seq_len=128 \
+    --epoch_size=3 \
+    --device_id=0 \
     --enable_data_sink="true" \
     --data_sink_steps=100 \
-    --save_checkpoint_steps=10000 \
+    --save_ckpt_steps=10000 \
     --max_ckpt_num=1 \
-    --load_teacher_checkpoint_path="" \
+    --load_teacher_ckpt_path="" \
     --data_dir="" \
     --schema_dir="" > log.txt 2>&1 &

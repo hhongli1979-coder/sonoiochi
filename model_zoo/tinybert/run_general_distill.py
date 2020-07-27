@@ -22,14 +22,14 @@ import datetime
 import mindspore.communication.management as D
 from mindspore import context
 from mindspore.train.model import Model
-from mindspore.train.parallel_utils import ParallelMode
 from mindspore.train.callback import TimeMonitor
+from mindspore.train.parallel_utils import ParallelMode
 from mindspore.nn.optim import AdamWeightDecayDynamicLR
 from mindspore.nn.wrap.loss_scale import DynamicLossScaleUpdateCell
-from src.tinybert_for_gd_td import BertTrainWithLossScaleCell, BertNetworkWithLoss_gd
 from src.dataset import create_tinybert_dataset
 from src.utils import LossCallBack, ModelSaveCkpt
-from src.config import optimizer_cfg, bert_teacher_net_cfg, bert_student_net_cfg
+from src.gd_config import common_cfg, bert_teacher_net_cfg, bert_student_net_cfg
+from src.tinybert_for_gd_td import BertTrainWithLossScaleCell, BertNetworkWithLoss_gd
 
 def run_general_distill():
     """
@@ -39,17 +39,18 @@ def run_general_distill():
     parser.add_argument('--device_target', type=str, default='Ascend', choices=['Ascend', 'GPU'],
                         help='device where the code will be implemented. (Default: Ascend)')
     parser.add_argument("--distribute", type=str, default="false", help="Run distribute, default is false.")
-    parser.add_argument("--epoch_size", type=int, default="1", help="Epoch size, default is 1.")
+    parser.add_argument("--epoch_size", type=int, default="3", help="Epoch size, default is 1.")
+    parser.add_argument("--batch_size", type=int, default="32", help="Batch size, default is 32.")
     parser.add_argument("--device_id", type=int, default=0, help="Device id, default is 0.")
     parser.add_argument("--device_num", type=int, default=1, help="Use device nums, default is 1.")
     parser.add_argument("--do_shuffle", type=str, default="true", help="Enable shuffle for dataset, default is true.")
     parser.add_argument("--enable_data_sink", type=str, default="true", help="Enable data sink, default is true.")
     parser.add_argument("--data_sink_steps", type=int, default="1", help="Sink steps for each epoch, default is 1.")
-    parser.add_argument("--save_checkpoint_steps", type=int, default=1000, help="Save checkpoint steps, "
+    parser.add_argument("--save_ckpt_steps", type=int, default=1000, help="Save checkpoint steps, "
                                                                                 "default is 1000.")
     parser.add_argument("--max_ckpt_num", type=int, default=1, help="Save checkpoint max number")
-    parser.add_argument("--save_checkpoint_path", type=str, default="", help="Save checkpoint path")
-    parser.add_argument("--load_teacher_checkpoint_path", type=str, default="", help="Load checkpoint file path")
+    parser.add_argument("--save_ckpt_path", type=str, default="", help="Save checkpoint path")
+    parser.add_argument("--load_teacher_ckpt_path", type=str, default="", help="Load checkpoint file path")
     parser.add_argument("--data_dir", type=str, default="", help="Data path, it is better to use absolute path")
     parser.add_argument("--schema_dir", type=str, default="", help="Schema path, it is better to use absolute path")
     args_opt = parser.parse_args()
@@ -75,31 +76,32 @@ def run_general_distill():
         device_num = 1
 
     netwithloss = BertNetworkWithLoss_gd(teacher_config=bert_teacher_net_cfg,
-                                         teacher_ckpt=args_opt.load_teacher_checkpoint_path,
+                                         teacher_ckpt=args_opt.load_teacher_ckpt_path,
                                          student_config=bert_student_net_cfg,
                                          is_training=True, use_one_hot_embeddings=False)
 
-    dataset = create_tinybert_dataset('gd', args_opt.epoch_size, device_num, rank, args_opt.do_shuffle,
-                                      args_opt.enable_data_sink, args_opt.data_sink_steps,
+    dataset = create_tinybert_dataset('gd', args_opt.epoch_size, args_opt.batch_size, device_num, rank,
+                                      args_opt.do_shuffle, args_opt.enable_data_sink, args_opt.data_sink_steps,
                                       args_opt.data_dir, args_opt.schema_dir)
 
     dataset_size = dataset.get_dataset_size()
     repeat_count = dataset.get_repeat_count()
     optimizer = AdamWeightDecayDynamicLR(netwithloss.trainable_params(), decay_steps=int(dataset_size * repeat_count),
-                                         learning_rate=optimizer_cfg.AdamWeightDecayDynamicLR.learning_rate,
-                                         end_learning_rate=optimizer_cfg.AdamWeightDecayDynamicLR.end_learning_rate,
-                                         power=optimizer_cfg.AdamWeightDecayDynamicLR.power,
+                                         learning_rate=common_cfg.AdamWeightDecayDynamicLR.learning_rate,
+                                         end_learning_rate=common_cfg.AdamWeightDecayDynamicLR.end_learning_rate,
+                                         power=common_cfg.AdamWeightDecayDynamicLR.power,
                                          warmup_steps=int(dataset_size * repeat_count / 10),
-                                         weight_decay=optimizer_cfg.AdamWeightDecayDynamicLR.weight_decay,
-                                         eps=optimizer_cfg.AdamWeightDecayDynamicLR.eps)
+                                         weight_decay=common_cfg.AdamWeightDecayDynamicLR.weight_decay,
+                                         eps=common_cfg.AdamWeightDecayDynamicLR.eps)
 
     callback = [TimeMonitor(dataset_size), LossCallBack(), ModelSaveCkpt(netwithloss.bert,
-                                                                         args_opt.save_checkpoint_steps,
+                                                                         args_opt.save_ckpt_steps,
                                                                          args_opt.max_ckpt_num,
                                                                          save_ckpt_dir)]
-    update_cell = DynamicLossScaleUpdateCell(loss_scale_value=optimizer_cfg.loss_scale_value,
-                                             scale_factor=optimizer_cfg.scale_factor,
-                                             scale_window=optimizer_cfg.scale_window)
+
+    update_cell = DynamicLossScaleUpdateCell(loss_scale_value=common_cfg.loss_scale_value,
+                                             scale_factor=common_cfg.scale_factor,
+                                             scale_window=common_cfg.scale_window)
 
     netwithgrads = BertTrainWithLossScaleCell(netwithloss, optimizer=optimizer, scale_update_cell=update_cell)
     model = Model(netwithgrads)

@@ -29,6 +29,7 @@ class ModelSaveCkpt(Callback):
     Args:
         network (Network): The train network for training.
         save_ckpt_num (int): The number to save checkpoint, default is 1000.
+        max_ckpt_num (int): The max checkpoint number, default is 3.
     """
     def __init__(self, network, save_ckpt_step, max_ckpt_num, output_dir):
         super(ModelSaveCkpt, self).__init__()
@@ -103,3 +104,5 @@ class EvalCallBack(Callback):
             if acc > self.global_acc:
                 self.global_acc = acc
                 print("The best acc is {}".format(acc))
+                _exec_save_checkpoint(self.network, "eval_model.ckpt")
+

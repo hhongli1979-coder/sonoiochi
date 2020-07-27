@@ -25,4 +25,26 @@ PROJECT_DIR=$(cd "$(dirname "$0")" || exit; pwd)
 CUR_DIR=`pwd`
 export GLOG_log_dir=${CUR_DIR}/ms_log
 export GLOG_logtostderr=0
-python ${PROJECT_DIR}/../run_task_distill.py > log.txt 2>&1 &
+python ${PROJECT_DIR}/../run_task_distill.py \
+    --device_target="Ascend" \
+    --device_id=0 \
+    --do_train="true" \
+    --do_eval="true" \
+    --td_phase1_epoch_size=10 \
+    --td_phase2_epoch_size=3 \
+    --batch_size=32 \
+    --num_labels=2 \
+    --do_shuffle="true" \
+    --enable_data_sink="true" \
+    --data_sink_steps=100 \
+    --save_ckpt_steps=10000 \
+    --max_ckpt_num=1 \
+    --td1_save_ckpt_path="" \
+    --td2_save_ckpt_path="" \
+    --load_teacher_ckpt_path="" \
+    --load_gd_ckpt_path="" \
+    --load_td1_ckpt_path="" \
+    --train_data_dir="" \
+    --eval_data_dir="" \
+    --schema_dir="" > log.txt 2>&1 &
+
