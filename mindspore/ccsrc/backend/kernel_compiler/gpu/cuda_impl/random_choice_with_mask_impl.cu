@@ -40,7 +40,7 @@ template <typename T, typename S>
 __global__ void InitArray(const int input_size, const int ceil_power2, const T *input, S *mask_buff, S *rank_buff) {
   for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < ceil_power2; pos += blockDim.x * gridDim.x) {
     mask_buff[pos] = (pos < input_size) ? static_cast<S>(input[pos]) : 0;
-    rank_buff[pos] = (pos < input_size) ? pos : std::numeric_limits<T>::max();
+    rank_buff[pos] = (pos < input_size && input[pos] != false) ? pos : std::numeric_limits<T>::max();
   }
 }
 
