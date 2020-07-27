@@ -15,7 +15,6 @@
  */
 
 #include "backend/kernel_compiler/gpu/cuda_impl/random_choice_with_mask_impl.cuh"
-#include <limits>
 #include <algorithm>
 
 int RCWM_RoundUpPower2(int v) {
@@ -40,7 +39,7 @@ template <typename T, typename S>
 __global__ void InitArray(const int input_size, const int ceil_power2, const T *input, S *mask_buff, S *rank_buff) {
   for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < ceil_power2; pos += blockDim.x * gridDim.x) {
     mask_buff[pos] = (pos < input_size) ? static_cast<S>(input[pos]) : 0;
-    rank_buff[pos] = (pos < input_size && input[pos] != false) ? pos : std::numeric_limits<T>::max();
+    rank_buff[pos] = (pos < input_size && input[pos] != false) ? pos : (ceil_power2 + 1);
   }
 }
 
@@ -198,7 +197,8 @@ void CalRandomChoiceWithMask(const int &input_size, const int &input_shape_size,
   //Copy<<<GET_BLOCKS(input_size), GET_THREADS, 0, stream>>>(Tnum_buff, output_index, 1, -1);
   Sort<<<1, GET_THREADS, 0, stream>>>(ceil_power2, rank_buff);
   //test print sorted index
-  Copy<<<GET_BLOCKS(input_size), GET_THREADS, 0, stream>>>(rank_buff, output_index, input_size, -1);
+  int IntTnum = static_cast<int>(Tnum_buff[0]);
+  Copy<<<GET_BLOCKS(input_size), GET_THREADS, 0, stream>>>(rank_buff, output_index, IntTnum, -1);
   Copy<<<GET_BLOCKS(input_size), GET_THREADS, 0, stream>>>(input, output_mask, input_size, -1);
 
 }
