@@ -92,15 +92,14 @@ bool MSANFModelParser::BuildParameterForFuncGraph(const ParameterPtr &node, cons
     return false;
   }
   const onnx::TypeProto_Tensor &tensor_typeproto = type_proto.tensor_type();
-  onnx::TensorShapeProto tensor_shape;
-  std::vector<int> shape;
   if (!tensor_typeproto.has_elem_type() || !tensor_typeproto.has_shape()) {
-    shape.push_back(1);
-  } else {
-    tensor_shape = tensor_typeproto.shape();
-    for (int i = 0; i < tensor_shape.dim_size(); ++i) {
-      shape.push_back(tensor_shape.dim(i).dim_value());
-    }
+    MS_LOG(ERROR) << "onnx TypeProto_Tensor has no elem_type or shape! ";
+    return false;
+  }
+  const onnx::TensorShapeProto &tensor_shape = tensor_typeproto.shape();
+  std::vector<int> shape;
+  for (int i = 0; i < tensor_shape.dim_size(); ++i) {
+    shape.push_back(tensor_shape.dim(i).dim_value());
   }
 
   if (kDefaultValueSwitchMap.find(tensor_typeproto.elem_type()) == kDefaultValueSwitchMap.end()) {
@@ -163,16 +162,8 @@ bool MSANFModelParser::ObtainCNodeAttrInTypeForm(const PrimitivePtr &prim, const
                                                  const onnx::TensorProto &attr_tensor) {
   MS_EXCEPTION_IF_NULL(prim);
   const int attr_tensor_type = attr_tensor.data_type();
-  if (attr_name == "") {
-    MS_LOG(WARNING) << "Empty attribute name \n";
-    return true;
-  }
-  if (attr_tensor_type == onnx::TensorProto_DataType_UNDEFINED) {
-    MS_LOG(WARNING) << "undefined attribute type for " << attr_name << "\n";
-    return true;
-  }
   if (kDefaultValueSwitchMap.find(attr_tensor_type) == kDefaultValueSwitchMap.end()) {
-    MS_LOG(ERROR) << "Obtain attr " << attr_name << " in type-form has not support input type:" << attr_tensor_type;
+    MS_LOG(ERROR) << "Obtain attr in type-form has not support input type:" << attr_tensor_type;
     return false;
   }
   prim->AddAttr(attr_name, TypeIdToType(kDefaultValueSwitchMap[attr_tensor_type]));
@@ -198,7 +189,6 @@ bool MSANFModelParser::ObtainCNodeAttrInScalarForm(const PrimitivePtr &prim, con
     }
     case onnx::TensorProto_DataType_UINT64: {
       ParseAttrInScalar_uint64_uint64(prim, attr_name, attr_tensor);
-
       break;
     }
     case onnx::TensorProto_DataType_FLOAT: {
@@ -281,7 +271,6 @@ bool MSANFModelParser::ObtainValueNodeInScalarForm(const std::string &value_node
   const int attr_tensor_type = attr_tensor.data_type();
   ValuePtr value_ptr = nullptr;
   switch (attr_tensor_type) {
-    case onnx::TensorProto_DataType_BOOL:
     case onnx::TensorProto_DataType_INT32: {
       std::vector<int32> add_data;
       for (int i = 0; i < attr_tensor.int32_data_size(); ++i) {
@@ -313,9 +302,8 @@ bool MSANFModelParser::ObtainValueNodeInScalarForm(const std::string &value_node
       break;
     }
     default:
-      MS_LOG(WARNING) << "in " << value_node_name
-                      << " Obtain attr in scalar-form has not support input type: " << attr_tensor_type;
-      return true;
+      MS_LOG(ERROR) << "Obtain attr in scalar-form has not support input type: " << attr_tensor_type;
+      return false;
   }
   auto new_value_node = NewValueNode(value_ptr);
   MS_EXCEPTION_IF_NULL(new_value_node);
@@ -328,10 +316,6 @@ bool MSANFModelParser::ObtainValueNodeInScalarForm(const std::string &value_node
 bool MSANFModelParser::ObtainValueNodeInTypeForm(const std::string &value_node_name,
                                                  const onnx::TensorProto &attr_tensor) {
   const int attr_tensor_type = attr_tensor.data_type();
-  if (attr_tensor_type == onnx::TensorProto_DataType_UNDEFINED) {
-    MS_LOG(WARNING) << "undefined attribute type for " << value_node_name << "\n";
-    return true;
-  }
   if (kDefaultValueSwitchMap.find(attr_tensor_type) == kDefaultValueSwitchMap.end()) {
     MS_LOG(ERROR) << "Obtain ValueNode attr in type-form has not support input type: " << attr_tensor_type;
     return false;
@@ -431,9 +415,8 @@ CNodePtr MSANFModelParser::BuildCNodeForFuncGraph(const FuncGraphPtr &outputFunc
   for (int i = 0; i < node_proto.input_size(); ++i) {
     const std::string &input_name = node_proto.input(i);
     if (anfnode_build_map_.find(input_name) == anfnode_build_map_.end()) {
-      MS_LOG(WARNING) << node_name << " input " << i << input_name << "can't find in nodes have parsed";
-      continue;
-      // return false;
+      MS_LOG(ERROR) << node_name << " input " << i << input_name << "can't find in nodes have parsed";
+      return nullptr;
     }
     inputs.push_back(anfnode_build_map_[input_name]);
   }
@@ -491,11 +474,13 @@ bool MSANFModelParser::BuildReturnForFuncGraph(const FuncGraphPtr &outputFuncGra
   } else {
     const onnx::ValueInfoProto &output_node = importProto.output(0);
     const onnx::TypeProto &output_typeproto = output_node.type();
-    //int output_type = output_typeproto.tensor_type().elem_type();
+    int output_type = output_typeproto.tensor_type().elem_type();
     std::vector<int> output_shape;
     for (int i = 0; i < output_typeproto.tensor_type().shape().dim_size(); ++i) {
       output_shape.push_back(output_typeproto.tensor_type().shape().dim(i).dim_value());
     }
+    tensor::TensorPtr tensor_return =
+      std::make_shared<tensor::Tensor>(kDefaultValueSwitchMap[output_type], output_shape);
     inputs.clear();
     inputs.push_back(NewValueNode(prim::kPrimReturn));
     inputs.push_back(cnode_ptr);
