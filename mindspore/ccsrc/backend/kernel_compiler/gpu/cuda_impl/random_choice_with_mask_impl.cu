@@ -148,29 +148,20 @@ __global__ void Copy(const T *src, T *dst, const int n, const int value) {
   }
 }
 
-template <typename T, typename S>
-__global__ void Sort(const int input_size, const int ceil_power2, const T *input, T *mask_buff, S *rank_buff) {
-  T *mask_array = mask_buff;
-  S *index_rank_array = rank_buff;
-  for (int i = threadIdx.x; i < ceil_power2; i += blockDim.x) {
-    mask_array[i] = (i < input_size) ? input[i] : 0;
-    index_rank_array[i] = i;
-  }
-  __syncthreads();
+template <typename T>
+__global__ void Sort(const int ceil_power2, T *rank_buff) {
   for (size_t i = 2; i <= ceil_power2; i <<= 1) {
     for (size_t j = (i >> 1); j > 0; j >>= 1) {
       for (size_t tid = threadIdx.x; tid < ceil_power2; tid += blockDim.x) {
         size_t tid_comp = tid ^ j;
         if (tid_comp > tid) {
           if ((tid & i) == 0) {
-            if (mask_array[tid] == false && mask_array[tid_comp] == true) {
-              Swap(&mask_array[tid], &mask_array[tid_comp]);
-              Swap(&index_rank_array[tid], &index_rank_array[tid_comp]);
+            if (rank_buff[tid] > rank_buff[tid_comp]) {
+              Swap(&rank_buff[tid], &rank_buff[tid_comp]);
             }
           } else {
-            if (mask_array[tid] == true && mask_array[tid_comp] == false) {
-              Swap(&mask_array[tid], &mask_array[tid_comp]);
-              Swap(&index_rank_array[tid], &index_rank_array[tid_comp]);
+            if (rank_buff[tid] < rank_buff[tid_comp]) {
+              Swap(&rank_buff[tid], &rank_buff[tid_comp]);
             }
           }
         }
@@ -204,9 +195,12 @@ void CalRandomChoiceWithMask(const int &input_size, const int &input_shape_size,
                                                                     input, output_index);
   // Tnum_buff[0] is number of Ts
   // test print
-  Copy<<<GET_BLOCKS(input_size), GET_THREADS, 0, stream>>>(Tnum_buff, output_index, 1, -1);
+  //Copy<<<GET_BLOCKS(input_size), GET_THREADS, 0, stream>>>(Tnum_buff, output_index, 1, -1);
+  Sort<<<1, GET_THREADS, 0, stream>>>(ceil_power2, rank_buff);
+  //test print sorted index
+  Copy<<<GET_BLOCKS(input_size), GET_THREADS, 0, stream>>>(rank_buff, output_index, input_size, -1);
   Copy<<<GET_BLOCKS(input_size), GET_THREADS, 0, stream>>>(input, output_mask, input_size, -1);
-  // Sort<<<1, thread, 0, stream>>>(input_size, ceil_power2, input, mask_buff, rank_buff);
+
 }
 
 template void CalRandomChoiceWithMask(const int &input_size, const int &input_shape_size, const int &d1, const int &d2,
