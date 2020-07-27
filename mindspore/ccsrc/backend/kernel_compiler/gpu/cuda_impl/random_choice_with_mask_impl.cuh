@@ -20,6 +20,7 @@
 #include <cuda_runtime.h>
 #include "runtime/device/gpu/cuda_common.h"
 #define BLOCKSIZE 256
+#define MAX_DIMENSION 5
 
 template <typename T, typename S>
 void CalRandomChoiceWithMask(const int &input_size, const int &input_shape_size, const int &d1, const int &d2,

@@ -101,7 +101,7 @@ __global__ void reduce(T *g_idata, T *g_odata, size_t n) {
 template <typename T, typename S>
 __global__ void Reshape2Index(const int input_size, const int input_shape_size, const int d1, const int d2,
                               const int d3, const int d4, const int d5, const T *input, S *output_index) {
-  int pos_array[5];
+  int pos_array[MAX_DIMENSION];
   int index_pos;
   for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < (input_size); pos += blockDim.x * gridDim.x) {
     pos_array[0] = pos / (d2 * d3 * d4 * d5) % d1;
@@ -114,11 +114,11 @@ __global__ void Reshape2Index(const int input_size, const int input_shape_size, 
     // pass index
     index_pos = pos * input_shape_size;
     if (input[pos] == false) {
-      for (int i = 0; i < 5; i++) {
+      for (int i = 0; i < MAX_DIMENSION; i++) {
         output_index[index_pos++] = 0;
       }
     } else {
-      for (int i = 5 - input_shape_size; i < 5; i++) {
+      for (int i = MAX_DIMENSION - input_shape_size; i < MAX_DIMENSION; i++) {
         output_index[index_pos++] = pos_array[i];
       }
     }

@@ -65,7 +65,7 @@ class RandomChoiceWithMaskGpuKernel : public GpuKernel {
     }
     auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
     input_shape_size_ = input_shape.size();
-    if (input_shape_size_ < 1 || input_shape_size_ > 5) {
+    if (input_shape_size_ < 1 || input_shape_size_ > MAX_DIMENSION) {
       MS_LOG(ERROR) << "Input is " << input_shape_size_
                     << "-D, but RandomChoiceWithMask supports only 1-D to 5-D inputs.";
       return false;
@@ -75,7 +75,7 @@ class RandomChoiceWithMaskGpuKernel : public GpuKernel {
       input_shape_5D_.push_back(input_shape[i]);
     }
     // convert shape to 5D
-    while (input_shape_5D_.size() != 5) {
+    while (input_shape_5D_.size() != MAX_DIMENSION) {
       input_shape_5D_.insert(input_shape_5D_.begin(), 1);
     }
     // init seedc_
