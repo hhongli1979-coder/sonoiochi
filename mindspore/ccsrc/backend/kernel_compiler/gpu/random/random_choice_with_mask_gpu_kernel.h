@@ -45,9 +45,11 @@ class RandomChoiceWithMaskGpuKernel : public GpuKernel {
     S *rank_buff = GetDeviceAddress<S>(workspaces, 2);
     S *Tnum_buff = GetDeviceAddress<S>(workspaces, 3);
     S *tmp_buff = GetDeviceAddress<S>(workspaces, 4);
+    void *States = GetDeviceAddress<void *>(workspaces, 5);
+    curandState *devStates = reinterpret_cast<curandState *>(States);
     CalRandomChoiceWithMask(input_size_, input_shape_size_, input_shape_5D_[0], input_shape_5D_[1], input_shape_5D_[2],
                             input_shape_5D_[3], input_shape_5D_[4], seedc_, count_, input, output_index, output_mask,
-                            index_buff, mask_buff, rank_buff, Tnum_buff, tmp_buff,
+                            index_buff, mask_buff, rank_buff, Tnum_buff, tmp_buff, devStates,
                             reinterpret_cast<cudaStream_t>(stream_ptr));
     return true;
   }
@@ -81,14 +83,19 @@ class RandomChoiceWithMaskGpuKernel : public GpuKernel {
     // init seedc_
     int seed = GetAttr<int>(kernel_node, "seed");
     int seed2 = GetAttr<int>(kernel_node, "seed2");
-    seedc_ = seed * 10 + seed2;
+    if (seed2 != 0)
+      seedc_ = seed2;
+    else if (seed != 0)
+      seedc_ = seed;
+    else
+      seedc_ = time(NULL);
     // init memory
     for (size_t i = 0; i < input_shape.size(); i++) {
       input_size_ *= input_shape[i];
     }
     count_ = GetAttr<int>(kernel_node, "count");
     output_size_ = count_ * input_shape_size_;
-    // reduce for ceil_power2
+    // upper ceiling for input for ceil_power2
     ceil_power2_ = RCWM_RoundUpPower2(input_size_);
     InitSizeLists();
     return true;
@@ -111,6 +118,7 @@ class RandomChoiceWithMaskGpuKernel : public GpuKernel {
     int BLOCKNUM = std::ceil(1.0 * ceil_power2_ / BLOCKSIZE);
     workspace_size_list_.push_back(BLOCKNUM * sizeof(S));
     workspace_size_list_.push_back(ceil_power2_ * sizeof(S));
+    workspace_size_list_.push_back(ceil_power2_ * sizeof(curandState));
   }
 
  private:

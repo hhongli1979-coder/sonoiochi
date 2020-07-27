@@ -18,6 +18,7 @@
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_CUDA_IMPL_RANDOM_CHOICE_WITH_MASK_IMPL_CUH_
 
 #include <cuda_runtime.h>
+#include <curand_kernel.h>
 #include "runtime/device/gpu/cuda_common.h"
 #define BLOCKSIZE 256
 #define MAX_DIMENSION 5
@@ -26,7 +27,7 @@ template <typename T, typename S>
 void CalRandomChoiceWithMask(const int &input_size, const int &input_shape_size, const int &d1, const int &d2,
                              const int &d3, const int &d4, const int &d5, const int &seedc, const int &count,
                              const T *input, S *output_index, T *output_mask, S *index_buff, S *mask_buff, S *rank_buff,
-                             S *Tnum_buff, S *tmp_buff, cudaStream_t stream);
+                             S *Tnum_buff, S *tmp_buff, curandState *globalState, cudaStream_t stream);
 
 int RCWM_RoundUpPower2(int v);
 
