@@ -191,7 +191,7 @@ __global__ void Shuffle(const int ceil_power2, curandState *globalState, const i
       for (size_t tid = threadIdx.x; tid < ceil_power2; tid += blockDim.x) {
         size_t tid_comp = tid ^ j;
         if (tid_comp > tid) {
-          value = (int)(curand_normal(&globalState[i]) * 10);
+          value = (int)(curand(&globalState[i]));
           if (value & 1) {
             if (rank_buff[tid] != limit && rank_buff[tid_comp] != limit) {
               Swap(&rank_buff[tid], &rank_buff[tid_comp]);
