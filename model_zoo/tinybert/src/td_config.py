@@ -58,6 +58,7 @@ student network: The model which is producted by GD phase.
 '''
 td_teacher_net_cfg = BertConfig(
     batch_size=32,
+    seq_length=128,
     vocab_size=30522,
     hidden_size=768,
     num_hidden_layers=12,
@@ -78,6 +79,7 @@ td_teacher_net_cfg = BertConfig(
 )
 td_student_net_cfg = BertConfig(
     batch_size=32,
+    seq_length=128,
     vocab_size=30522,
     hidden_size=384,
     num_hidden_layers=4,
