@@ -45,6 +45,7 @@ Debugger::Debugger()
       device_target_(""),
       num_step_(0),
       debugger_enabled_(false),
+      dump_enabled_(false),
       is_dataset_graph_(false),
       partial_memory_(false) {}
 
@@ -62,16 +63,16 @@ void Debugger::EnableDebugger() {
   // reset some of the class members
   num_step_ = 0;
   debugger_enabled_ = false;
+  dump_enabled_ = false;
   partial_memory_ = false;
   grpc_client_ = nullptr;
   debug_services_ = nullptr;
 
   // see if dump is enabled
-  bool dump_enabled = false;
   if (device_target_ == kGPUDevice) {
     auto runtime_instance = device::KernelRuntimeManager::Instance().GetSingleKernelRuntime(kGPUDevice, device_id_);
     MS_EXCEPTION_IF_NULL(runtime_instance);
-    dump_enabled = runtime_instance->DumpDataEnabled();
+    dump_enabled_ = runtime_instance->DumpDataEnabled();
   }
 
   // get env variables to configure debugger
@@ -83,7 +84,7 @@ void Debugger::EnableDebugger() {
     }
   }
 
-  if (!debugger_enabled_ && !dump_enabled) {
+  if (!debugger_enabled_ && !dump_enabled_) {
     MS_LOG(WARNING) << "Not enabling debugger. Set environment variable ENABLE_MS_DEBUGGER=1 to enable debugger.";
     return;
   }
@@ -146,6 +147,7 @@ void Debugger::Reset() {
   device_target_ = "";
   num_step_ = 0;
   debugger_enabled_ = false;
+  dump_enabled_ = false;
   is_dataset_graph_ = false;
   partial_memory_ = false;
   graph_ptr_ = nullptr;
@@ -460,6 +462,8 @@ void Debugger::SendWatchpointsAndSuspend(const std::list<WatchpointHit> &points)
 DebugServices *Debugger::debug_services() const { return debug_services_.get(); }
 
 bool Debugger::debugger_enabled() const { return debugger_enabled_; }
+
+bool Debugger::dump_enabled() const { return dump_enabled_; }
 
 DebuggerCommand GetCommand(const EventReply &reply) {
   DebuggerCommand cmd = DebuggerCommand::kUnknownCMD;

@@ -76,6 +76,8 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
 
   bool debugger_enabled() const;
 
+  bool dump_enabled() const;
+
   bool partial_memory();
 
  private:
@@ -131,6 +133,7 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
   std::string device_target_;
   int32_t num_step_;
   bool debugger_enabled_;
+  bool dump_enabled_;
   bool is_dataset_graph_;
   bool partial_memory_;
   std::mutex access_lock_;
