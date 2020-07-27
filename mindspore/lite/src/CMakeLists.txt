@@ -40,9 +40,9 @@ if (SUPPORT_TRAIN)
             ${LITE_SRC}
             ${ANF_SRC}
             ${PASS_SRC}
-            ${CMAKE_CURRENT_SOURCE_DIR}/anf_importer/anf_importer.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/anf_importer/import_from_meta_graph.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/anf_importer/primitive_value.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/common/anf_importer/anf_importer.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/common/anf_importer/import_from_meta_graph.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/ir/primitive_value.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/train/lite_kernel_runtime.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/train/train_session.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/train/model_impl.cc
