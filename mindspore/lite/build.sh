@@ -149,6 +149,7 @@ build_protobuf() {
 }
 
 build_nlohmann() {
+    git submodule add https://github.com/nlohmann/json.git third_party/nlohmann
     git submodule update --init --recursive third_party/nlohmann
 }
 
