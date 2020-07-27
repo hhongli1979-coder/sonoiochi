@@ -10,6 +10,8 @@ mindspore/lite/tools/converter/parser/caffe/caffe.pb.cc
 mindspore/lite/tools/converter/parser/caffe/caffe.pb.h
 mindspore/lite/tools/converter/parser/onnx/onnx.pb.h
 mindspore/lite/tools/converter/parser/onnx/onnx.pb.h
+mindspore/lite/tools/converter/schema/*.h
+mindspore/lite/tools/converter/schema/inner
 mindspore/lite/schema/*.h
 mindspore/lite/schema/inner
 

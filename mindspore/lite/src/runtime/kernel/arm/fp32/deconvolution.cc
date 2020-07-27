@@ -19,20 +19,17 @@
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
+using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_NULL_PTR;
+using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_DeConv2D;
 
 namespace mindspore::kernel {
-using namespace mindspore::lite;
 DeConvolutionCPUKernel::~DeConvolutionCPUKernel() {
   if (weight_ptr_ != nullptr) {
     free(weight_ptr_);
     weight_ptr_ = nullptr;
   }
-  if (bias_ptr_ != nullptr) {
-    free(bias_ptr_);
-    bias_ptr_ = nullptr;
-  }
-
   if (tmp_output_ != nullptr) {
     free(tmp_output_);
     tmp_output_ = nullptr;
@@ -57,15 +54,15 @@ int DeConvolutionCPUKernel::ReSize() { return 0; }
 
 int DeConvolutionCPUKernel::InitWeightBias() {
   if (inputs_.size() == 3) {
-    bias_ptr_ = reinterpret_cast<float *>(malloc(UP_ROUND(conv_param_->output_channel_, C4NUM) * sizeof(float)));
-    if (bias_ptr_ == nullptr) {
-      MS_LOG(ERROR) << "deconv malloc bias_ptr_ error!";
+    bias_data_ = malloc(UP_ROUND(conv_param_->output_channel_, C4NUM) * sizeof(float));
+    if (bias_data_ == nullptr) {
+      MS_LOG(ERROR) << "deconv malloc bias_data_ error!";
       return RET_ERROR;
     }
-    memset(bias_ptr_, 0, UP_ROUND(conv_param_->output_channel_, C4NUM) * sizeof(float));
-    memcpy(bias_ptr_, inputs_[2]->Data(), conv_param_->output_channel_ * sizeof(float));
+    memset(bias_data_, 0, UP_ROUND(conv_param_->output_channel_, C4NUM) * sizeof(float));
+    memcpy(bias_data_, inputs_[2]->Data(), conv_param_->output_channel_ * sizeof(float));
   } else {
-    bias_ptr_ = nullptr;
+    bias_data_ = nullptr;
   }
 
   size_t weight_pack_size = conv_param_->kernel_w_ * conv_param_->kernel_h_ *
@@ -97,7 +94,8 @@ int DeConvolutionCPUKernel::InitParam() {
   thread_co4_count_ = MSMIN(opParameter->thread_num_, UP_DIV(conv_param_->output_channel_, C4NUM));
   thread_co_stride_ = UP_DIV(UP_DIV(conv_param_->output_channel_, C4NUM), thread_co4_count_) * C4NUM;
 
-  tmp_buffer_ = (float *)(malloc(matmul_param_->a_stride_ * matmul_param_->deep_ * C4NUM * sizeof(float)));
+  tmp_buffer_ =
+    reinterpret_cast<float *>(malloc(matmul_param_->a_stride_ * matmul_param_->deep_ * C4NUM * sizeof(float)));
   if (tmp_buffer_ == nullptr) {
     MS_LOG(ERROR) << "Conv1x1 Malloc tmp_buffer_ error!";
     return RET_ERROR;
@@ -109,13 +107,15 @@ int DeConvolutionCPUKernel::InitParam() {
     return RET_ERROR;
   }
 
-  c4_input_ = (float *)malloc(inputs_[0]->ElementsC4Num() / conv_param_->input_batch_ * sizeof(float));
+  c4_input_ =
+    reinterpret_cast<float *>(malloc(inputs_[0]->ElementsC4Num() / conv_param_->input_batch_ * sizeof(float)));
   if (c4_input_ == nullptr) {
     MS_LOG(ERROR) << "Conv1x1 Malloc c4_input_ error!";
     return RET_NULL_PTR;
   }
 
-  c4_output_ = (float *)malloc(outputs_[0]->ElementsC4Num() / conv_param_->output_batch_ * sizeof(float));
+  c4_output_ =
+    reinterpret_cast<float *>(malloc(outputs_[0]->ElementsC4Num() / conv_param_->output_batch_ * sizeof(float)));
   if (c4_output_ == nullptr) {
     MS_LOG(ERROR) << "Conv1x1 Malloc c4_output_ error!";
     return RET_NULL_PTR;
@@ -124,7 +124,7 @@ int DeConvolutionCPUKernel::InitParam() {
 }
 
 int DeConvFp32Run(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
-  auto deconv = (DeConvolutionCPUKernel *)cdata;
+  auto deconv = reinterpret_cast<DeConvolutionCPUKernel *>(cdata);
   auto error_code = deconv->DoDeconv(task_id);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "DeConvFp32Run error task_id[" << task_id << "] error_code[" << error_code << "]";
@@ -133,7 +133,7 @@ int DeConvFp32Run(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
   return RET_OK;
 }
 int DeConvFp32PostRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
-  auto deconv = (DeConvolutionCPUKernel *)cdata;
+  auto deconv = reinterpret_cast<DeConvolutionCPUKernel *>(cdata);
   auto error_code = deconv->DoPostFunc(task_id);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "DeConvFp32PostRun error task_id[" << task_id << "] error_code[" << error_code << "]";
@@ -171,7 +171,8 @@ int DeConvolutionCPUKernel::DoPostFunc(int task_id) {
 
   DeConvPostFp32(tmp_output_ + thread_co_stride_ * task_id * input_plane * kernel_plane,
                  c4_output_ + thread_co_stride_ * task_id * output_plane, output_ptr_ + thread_co_stride_ * task_id,
-                 bias_ptr_ + thread_co_stride_ * task_id, cur_oc, input_plane, kernel_plane, output_plane, conv_param_);
+                 reinterpret_cast<float *>(bias_data_) + thread_co_stride_ * task_id, cur_oc, input_plane, kernel_plane,
+                 output_plane, conv_param_);
   return RET_OK;
 }
 

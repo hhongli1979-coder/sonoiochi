@@ -50,9 +50,7 @@ class DeConvolutionCPUKernel : public ConvolutionBaseCPUKernel {
   int thread_hw_stride_;
   int thread_co4_count_;
   int thread_co_stride_;
-  float *in_c4_buf_;
   float *weight_ptr_;
-  float *bias_ptr_;
   float *tmp_buffer_;
   float *tmp_output_;
   float *c4_input_;

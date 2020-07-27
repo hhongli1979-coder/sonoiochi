@@ -153,8 +153,9 @@ void PostFuncInt8(const int *in, const int *bias, int8_t *out, int oc, int plane
       int dst_index = r * oc + c;
       int32_t value = in[src_index];
       if (bias != nullptr) {
-        value = MultiplyByQuantizedMultiplier(in[src_index] + bias[c], multiplier, shift) + zp;
+        value = in[src_index] + bias[c];
       }
+      value = MultiplyByQuantizedMultiplier(value, multiplier, shift) + zp;
       value = MSMIN(maxi, value);
       value = MSMAX(mini, value);
       out[dst_index] = (int8_t)value;

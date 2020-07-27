@@ -16,15 +16,16 @@
 
 #include "src/runtime/kernel/arm/opclib/int8/deconv.h"
 
-int DeConvInt8(const int8_t *input, const int8_t *weight, int32_t *output, MatMulParameter *fc_param,
+int DeConvInt8(const int8_t *input, const int8_t *weight, int32_t *output, size_t row8, size_t col8, size_t deep,
                ConvParameter *conv_param) {
-  MatMulInt8(input, weight, output, fc_param->row_8_, fc_param->col_8_, fc_param->deep_,
-             conv_param->conv_quant_arg_.quant_args_[0][0].zp_, conv_param->conv_quant_arg_.quant_args_[1][0].zp_);
+  MatMulInt8(input, weight, output, row8, col8, deep, conv_param->conv_quant_arg_.quant_args_[0][0].zp_,
+             conv_param->conv_quant_arg_.quant_args_[1][0].zp_);
   return OPCLIB_OK;
 }
 
-int DeConvPostInt8(const int32_t *src, const int32_t *bias, int32_t *tmp, int8_t *out, int oc8,
+int DeConvPostInt8(const int32_t *src, const int32_t *bias, int32_t *tmp, int8_t *out, int output_channel,
                    ConvParameter *conv_param) {
+  int oc8 = UP_DIV(output_channel, C8NUM);
   size_t input_plane = conv_param->input_w_ * conv_param->input_h_;
   size_t kernel_plane = conv_param->kernel_w_ * conv_param->kernel_h_;
   size_t output_plane = conv_param->output_w_ * conv_param->output_h_;
@@ -32,7 +33,7 @@ int DeConvPostInt8(const int32_t *src, const int32_t *bias, int32_t *tmp, int8_t
   for (int c = 0; c < oc8; c++) {
     int32_t *dst_ptr = tmp + c * output_plane * C8NUM;
     const int32_t *src_ptr = src + c * input_plane * kernel_plane * C8NUM;
-    memset(dst_ptr, 0, output_plane * C8NUM * sizeof(float));
+    memset(dst_ptr, 0, output_plane * C8NUM * sizeof(int32_t));
 
     for (int ih = 0; ih < conv_param->input_h_; ih++) {
       for (int iw = 0; iw < conv_param->input_w_; iw++) {
