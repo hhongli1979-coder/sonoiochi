@@ -48,7 +48,7 @@ __device__ void warpReduce(volatile T *sdata, size_t tid) {
 
 template <size_t blockSize, typename T>
 __global__ void reduce(T *g_idata, T *g_odata, size_t n) {
-  __shared__ T sdata[];
+  extern __shared__ T sdata[];
 
   size_t tid = threadIdx.x;
   size_t i = blockIdx.x * (blockSize) + tid;
@@ -164,7 +164,7 @@ void CalRandomChoiceWithMask(const int &input_size, const int &input_shape_size,
                              const T *input, S *output_index, T *output_mask, S *index_buff, S *mask_buff, S *rank_buff,
                              S *Tnum_buff, cudaStream_t stream) {
   int ceil_power2 = RCWM_RoundUpPower2(input_size);
-  InitArray<<<GET_BLOCKS(input_size), GET_TREADS, 0, stream>>>(input_size, ceil_power2, input, mask_buff, rank_buff);
+  InitArray<<<GET_BLOCKS(input_size), GET_THREADS, 0, stream>>>(input_size, ceil_power2, input, mask_buff, rank_buff);
   // thread = BLOCKSIZE;
   int shared_mem = BLOCKSIZE * sizeof(S);
   // Reduce Tnum
@@ -173,11 +173,11 @@ void CalRandomChoiceWithMask(const int &input_size, const int &input_shape_size,
   S *start = mask_buff;
   do {
     BLOCKNUM = n / BLOCKSIZE;
-    reduce<BLOCKSIZE><<<BLOCKNUM, BLOCKSIZE, shared_mem, stream>>>(start, Tnum_buff, n);
+    reduce<BLOCKSIZE, S><<<BLOCKNUM, BLOCKSIZE, shared_mem, stream>>>(start, Tnum_buff, n);
     start = Tnum_buff;
     n = BLOCKNUM;
   } while (n > BLOCKSIZE);
-  if (n > 1) reduce<BLOCKSIZE><<<1, BLOCKSIZE, shared_mem, stream>>>(Tnum_buff, Tnum_buff, n);
+  if (n > 1) reduce<BLOCKSIZE, S><<<1, BLOCKSIZE, shared_mem, stream>>>(Tnum_buff, Tnum_buff, n);
   // Tnum_buff[0] is number of Ts
   // test print
   output_index[0] = Tnum_buff[0];
