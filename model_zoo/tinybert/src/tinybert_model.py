@@ -1011,7 +1011,8 @@ class BertModelCLS(nn.Cell):
     i.e. XNLI(num_labels=3), LCQMC(num_labels=2), Chnsenti(num_labels=2).
     The returned output represents the final logits as the results of log_softmax is propotional to that of softmax.
     """
-    def __init__(self, config, is_training, num_labels=2, dropout_prob=0.0, use_one_hot_embeddings=False):
+    def __init__(self, config, is_training, num_labels=2, dropout_prob=0.0,
+                 use_one_hot_embeddings=False, phase_type="teacher"):
         super(BertModelCLS, self).__init__()
         self.bert = BertModel(config, is_training, use_one_hot_embeddings)
         self.cast = P.Cast()
@@ -1019,15 +1020,23 @@ class BertModelCLS(nn.Cell):
         self.log_softmax = P.LogSoftmax(axis=-1)
         self.dtype = config.dtype
         self.num_labels = num_labels
-        self.dense = nn.Dense(config.hidden_size, self.num_labels, weight_init=self.weight_init,
-                              has_bias=True).to_float(config.compute_type)
+        self.phase_type = phase_type
+        if self.phase_type == "teacher":
+            self.dense = nn.Dense(config.hidden_size, self.num_labels, weight_init=self.weight_init,
+                                  has_bias=True).to_float(config.compute_type)
+        else:
+            self.dense_1 = nn.Dense(config.hidden_size, self.num_labels, weight_init=self.weight_init,
+                                  has_bias=True).to_float(config.compute_type)
         self.dropout = nn.ReLU()
 
     def construct(self, input_ids, token_type_id, input_mask):
         _, pooled_output, _, seq_output, att_output = self.bert(input_ids, token_type_id, input_mask)
         cls = self.cast(pooled_output, self.dtype)
         cls = self.dropout(cls)
-        logits = self.dense(cls)
+        if self.phase_type == "teacher":
+            logits = self.dense(cls)
+        else:
+            logits = self.dense_1(cls)
         logits = self.cast(logits, self.dtype)
         log_probs = self.log_softmax(logits)
         return seq_output, att_output, logits, log_probs
