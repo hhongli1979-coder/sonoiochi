@@ -159,10 +159,6 @@ table Activation {
     type: ActivationType = 0;
 }
 
-table ActivationGrad {
-    type: ActivationGradType = 0;
-}
-
 table Conv2D {
     format: Format = 0;
     group: int;
@@ -840,4 +836,8 @@ table OptMomentum {
 }
 
 table Where{
+}
+
+table ActivationGrad {
+    type: ActivationGradType = 0;
 }

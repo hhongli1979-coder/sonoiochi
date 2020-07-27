@@ -53,8 +53,10 @@ int ActivationGradCPUKernel::Run() {
     SigmoidGrad(yt_addr, input_addr, length, output_addr);
   } else if (type_ == schema::ActivationGradType_TANH) {
     TanhGrad(yt_addr, input_addr, length, output_addr);
-  } else if (type_ == schema::ActivationGradType_TANH) {
-    HSwishGrad(yt_addr, input_addr, length, output_addr);  
+  } else if (type_ == schema::ActivationGradType_HSWISH) {
+    HSwishGrad(yt_addr, input_addr, length, output_addr); 
+    } else if (type_ == schema::ActivationGradType_HSIGMOID) {
+    HSigmoidGrad(yt_addr, input_addr, length, output_addr);    
   } else {
     MS_LOG(ERROR) << "Activation type error";
   }
