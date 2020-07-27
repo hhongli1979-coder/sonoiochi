@@ -154,7 +154,7 @@ build_gtest() {
 }
 
 gene_clhpp() {
-    CL_SRC_DIR="${BASE_DIR}/mindspore/lite/src/backend/opencl/cl"
+    CL_SRC_DIR="${BASE_DIR}/mindspore/lite/src/runtime/kernel/opencl/cl"
     for sub_dir in "${CL_SRC_DIR}"/*
     do
         data_type="$(basename ${sub_dir})"
@@ -177,7 +177,7 @@ gene_clhpp() {
 }
 
 gene_ocl_program() {
-    CL_SRC_DIR="${BASE_DIR}/mindspore/lite/src/backend/opencl/cl"
+    CL_SRC_DIR="${BASE_DIR}/mindspore/lite/src/runtime/kernel/opencl/cl"
     SPIRV_DIR=build/spirv
     rm -rf ${SPIRV_DIR}
     mkdir -pv ${SPIRV_DIR}
@@ -203,7 +203,7 @@ gene_ocl_program() {
     llvm-link ${bcs} -o ${SPIRV_DIR}/program.bc
     llvm-spirv -o ${SPIRV_DIR}/program.spv ${SPIRV_DIR}/program.bc
 
-    CL_PROGRAM_PATH="${BASE_DIR}/mindspore/lite/src/backend/opencl/cl/program.inc"
+    CL_PROGRAM_PATH="${BASE_DIR}/mindspore/lite/src/runtime/kernel/opencl/cl/program.inc"
     echo "#include <vector>" > ${CL_PROGRAM_PATH}
     echo "std::vector<unsigned char> g_program_binary = {" >> ${CL_PROGRAM_PATH}
     #hexdump -v -e '16/1 "0x%02x, " "\n"' ${SPIRV_DIR}/program.spv >> ${CL_PROGRAM_PATH}

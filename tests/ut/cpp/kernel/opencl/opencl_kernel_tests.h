@@ -2,7 +2,7 @@
 #include "tests/ut/cpp/common/common_test.h"
 #include "utils/log_adapter.h"
 #include "mindspore/lite/src/runtime/opencl/opencl_runtime.h"
-#include "mindspore/lite/src/backend/opencl/subgraph_opencl_kernel.h"
+#include "mindspore/lite/src/runtime/kernel/opencl/subgraph_opencl_kernel.h"
 
 #ifndef TESTS_UT_OPENCL_KERNLE_TESTS_H
 #define TESTS_UT_OPENCL_KERNLE_TESTS_H

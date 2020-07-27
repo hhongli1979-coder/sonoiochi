@@ -22,12 +22,18 @@
 #include <vector>
 #include <numeric>
 
+#ifndef BUILD_DEVICE
 #include "Eigen/Core"
+#endif
 #include "ir/device_sync.h"
 #include "ir/meta_tensor.h"
 #include "utils/log_adapter.h"
 
+#ifndef BUILD_DEVICE
 using float16 = Eigen::half;
+#else
+using float16 = int16_t;
+#endif
 
 // brief mindspore namespace.
 //

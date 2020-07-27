@@ -83,9 +83,6 @@ target_link_libraries(converter_lite PRIVATE
         pthread
         mindspore-lite
         ${SECUREC_LIBRARY}
-#        ${PYTHON_LIBRARIES}
         mindspore::json
-        mindspore::eigen
-#        mindspore::pybind11_module
         )
 

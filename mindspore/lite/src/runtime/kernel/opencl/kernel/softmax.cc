@@ -14,13 +14,13 @@
  * limitations under the License.
  */
 
-#include "src/backend/opencl/kernel/softmax.h"
+#include "src/runtime/kernel/opencl/kernel/softmax.h"
 #include <string>
 #include <set>
 #include "src/kernel_registry.h"
 #include "src/runtime/opencl/opencl_runtime.h"
 #ifndef PROGRAM_WITH_IL
-#include "src/backend/opencl/cl/fp32/softmax.cl.inc"
+#include "src/runtime/kernel/opencl/cl/fp32/softmax.cl.inc"
 #endif
 
 using mindspore::kernel::KERNEL_ARCH::kGPU;

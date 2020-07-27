@@ -13,8 +13,8 @@ mindspore/lite/tools/converter/parser/onnx/onnx.pb.h
 mindspore/lite/schema/*.h
 mindspore/lite/schema/inner
 
-mindspore/lite/src/backend/opencl/cl/fp16/*.inc
-mindspore/lite/src/backend/opencl/cl/fp32/*.inc
+mindspore/lite/src/runtime/kernel/opencl/cl/fp16/*.inc
+mindspore/lite/src/runtime/kernel/opencl/cl/fp32/*.inc
 
 # Cmake files
 CMakeFiles/

@@ -16,15 +16,15 @@ set(LITE_SRC
         )
 
 if (SUPPORT_GPU)
-  list(APPEND LITE_SRC ${CMAKE_CURRENT_SOURCE_DIR}/backend/opencl/subgraph_opencl_kernel.cc)
-  list(APPEND LITE_SRC ${CMAKE_CURRENT_SOURCE_DIR}/backend/opencl/utils.cc)
+  list(APPEND LITE_SRC ${CMAKE_CURRENT_SOURCE_DIR}/runtime/kernel/opencl/subgraph_opencl_kernel.cc)
+  list(APPEND LITE_SRC ${CMAKE_CURRENT_SOURCE_DIR}/runtime/kernel/opencl/utils.cc)
 endif()
 
 if (SUPPORT_TRAIN)
     set(ANF_SRC
 #            ${CCSRC_DIR}/common/trans.cc
 #            ${CCSRC_DIR}/utils/lite/base_ref_utils.cc
-#            ${CCSRC_DIR}/backend/kernel_compiler/kernel_build_info.cc
+#            ${CCSRC_DIR}/runtime/kernel/kernel_compiler/kernel_build_info.cc
 #            ${CCSRC_DIR}/session/lite/anf_runtime_algorithm_extends.cc
 #            ${CCSRC_DIR}/session/lite/session_basic_extends.cc
 #            ${CCSRC_DIR}/session/anf_runtime_algorithm.cc
@@ -76,7 +76,6 @@ target_link_libraries(mindspore-lite
         ops_mid_
         ${SECUREC_LIBRARY}
         mindspore::json
-        mindspore::eigen
         )
 
 add_subdirectory(runtime/kernel/arm)

@@ -17,9 +17,9 @@
 #include <memory>
 
 #include "common/common_test.h"
-#include "mindspore/lite/common/file_utils.h"
-#include "mindspore/lite/src/backend/opencl/kernel/conv2d_transpose.h"
-#include "mindspore/lite/src/backend/opencl/subgraph_opencl_kernel.h"
+#include "mindspore/lite/src/common/file_utils.h"
+#include "mindspore/lite/src/runtime/kernel/opencl/kernel/conv2d_transpose.h"
+#include "mindspore/lite/src/runtime/kernel/opencl/subgraph_opencl_kernel.h"
 #include "mindspore/lite/src/runtime/opencl/opencl_runtime.h"
 #include "utils/log_adapter.h"
 
@@ -59,17 +59,17 @@ TEST_F(TestConv2dTransposeOpenCL, Conv2dTransposeFp32) {
   std::string bias_path = "./test_data/conv2d_transpose/conv2d_transpose_fp32_bias.bin";
   auto bias_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(bias_path.c_str(), &bias_size));
 
-  tensor::Tensor *tensor_x = new tensor::Tensor(TypeId(kNumberTypeFloat32), {1, h, w, ci});
+  lite::tensor::Tensor *tensor_x = new lite::tensor::Tensor(TypeId(kNumberTypeFloat32), {1, h, w, ci});
 
-  tensor::Tensor *tensor_w = new tensor::Tensor(TypeId(kNumberTypeFloat32), {co, kh, kw, ci});
+  lite::tensor::Tensor *tensor_w = new lite::tensor::Tensor(TypeId(kNumberTypeFloat32), {co, kh, kw, ci});
   tensor_w->SetData(weight_data);
 
-  tensor::Tensor *tensor_bias = new tensor::Tensor(TypeId(kNumberTypeFloat32), {co});
+  lite::tensor::Tensor *tensor_bias = new lite::tensor::Tensor(TypeId(kNumberTypeFloat32), {co});
   tensor_bias->SetData(bias_data);
 
-  tensor::Tensor *tensor_out = new tensor::Tensor(TypeId(kNumberTypeFloat32), {1, oh, ow, co});
-  std::vector<tensor::Tensor *> inputs{tensor_x, tensor_w, tensor_bias};
-  std::vector<tensor::Tensor *> outputs{tensor_out};
+  lite::tensor::Tensor *tensor_out = new lite::tensor::Tensor(TypeId(kNumberTypeFloat32), {1, oh, ow, co});
+  std::vector<lite::tensor::Tensor *> inputs{tensor_x, tensor_w, tensor_bias};
+  std::vector<lite::tensor::Tensor *> outputs{tensor_out};
   ConvParameter *opParameter = new ConvParameter();
   opParameter->kernel_h_ = kh;
   opParameter->kernel_w_ = kw;
