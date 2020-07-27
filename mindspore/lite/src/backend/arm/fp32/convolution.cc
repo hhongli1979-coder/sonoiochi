@@ -230,7 +230,6 @@ int ConvolutionCPUKernel::Run() {
     auto y_addr = reinterpret_cast<float *>(out_y->Data());
     auto w_addr = reinterpret_cast<float *>(input_w->Data());
 
-    int i, j;
     int nweights = input_w->ElementsNum();
     int in_ch = conv_param_->input_channel_;
     int in_h = conv_param_->input_h_;

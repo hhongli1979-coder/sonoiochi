@@ -19,16 +19,23 @@ namespace mindspore::lite {
 std::vector<CNodePtr> LiteInferKernelRuntime::GetGraphInputs(const std::vector<CNodePtr> &execution_order) {
   std::vector<CNodePtr> graph_inputs;
   for (const auto &cnode : execution_order) {
-    bool is_graph_inputs = true;
-    for (const auto &input : cnode->inputs()) {
-      if (input->isa<CNode>()) {
-        is_graph_inputs = false;
-        break;
-      }
-    }
-    if (is_graph_inputs) {
+
+    bool is_not_graph_inputs =  std::any_of(
+      cnode->inputs().begin(), cnode->inputs().end(),
+      [](const std::vector<AnfNodePtr> input) { return (input->isa<CNode>()) });
+    if (!is_not_graph_inputs) {
       graph_inputs.emplace_back(cnode);
     }
+    //bool is_graph_inputs = true;
+    // for (const auto &input : cnode->inputs()) {
+    //   if (input->isa<CNode>()) {
+    //     is_graph_inputs = false;
+    //     break;
+    //   }
+    //}
+    // if (is_graph_inputs) {
+    //   graph_inputs.emplace_back(cnode);
+    // }
   }
   return graph_inputs;
 }
@@ -55,10 +62,12 @@ void LiteInferKernelRuntime::BindInputOutput(const session::KernelGraph *graph,
     if (return_input->isa<CNode>()) {
       auto liteKernel = dynamic_cast<kernel::LiteKernel *>(AnfAlgo::GetKernelMod(return_input));
       auto output_tensors = liteKernel->GetOutputs();
-      for (auto output_tensor : output_tensors) {
-        //tensor::Tensor* output_tensor_ptr(output_tensor); XXX TODO -- remove
-        outputs.push_back(output_tensor);
-      }
+
+      (void)std::copy(output_tensor.begin(), output_tensor.end(), std::outputs.push_back(output_tensor)));
+      // for (auto output_tensor : output_tensors) {
+      //   //tensor::Tensor* output_tensor_ptr(output_tensor); XXX TODO -- remove
+      //   outputs.push_back(output_tensor);
+      // }
     }
   }
 }
