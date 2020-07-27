@@ -17,10 +17,10 @@
 #include <memory>
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
-#include "mindspore/lite/common/file_utils.h"
+#include "mindspore/lite/src/common/file_utils.h"
 #include "mindspore/lite/src/runtime/opencl/opencl_runtime.h"
-#include "mindspore/lite/src/backend/opencl/subgraph_opencl_kernel.h"
-#include "mindspore/lite/src/backend/opencl/kernel/pooling2d.h"
+#include "mindspore/lite/src/runtime/kernel/opencl/subgraph_opencl_kernel.h"
+#include "mindspore/lite/src/runtime/kernel/opencl/kernel/pooling2d.h"
 
 using namespace mindspore::kernel;
 using namespace mindspore::lite;
@@ -80,10 +80,10 @@ TEST_F(TestAvgPoolingOpenCL, AvgPoolFp32) {
   };
   auto data_type = kNumberTypeFloat32;
   auto tensorType = schema::NodeType_ValueNode;
-  tensor::Tensor *tensor_in = new tensor::Tensor(data_type, shape_in, schema::Format_NHWC, tensorType);
-  tensor::Tensor *tensor_out = new tensor::Tensor(data_type, shape_out, schema::Format_NHWC, tensorType);
-  std::vector<tensor::Tensor *> inputs{tensor_in};
-  std::vector<tensor::Tensor *> outputs{tensor_out};
+  lite::tensor::Tensor *tensor_in = new lite::tensor::Tensor(data_type, shape_in, schema::Format_NHWC, tensorType);
+  lite::tensor::Tensor *tensor_out = new lite::tensor::Tensor(data_type, shape_out, schema::Format_NHWC, tensorType);
+  std::vector<lite::tensor::Tensor *> inputs{tensor_in};
+  std::vector<lite::tensor::Tensor *> outputs{tensor_out};
 
   MS_LOG(INFO) << "create OpenCL Kernel";
   auto *pooling_kernel = new PoolingOpenCLKernel(reinterpret_cast<OpParameter *>(param), inputs, outputs);
@@ -95,7 +95,7 @@ TEST_F(TestAvgPoolingOpenCL, AvgPoolFp32) {
   pGraph->Init();
 
   MS_LOG(INFO) << "initialize data";
-  std::vector<tensor::Tensor *> tensor_map = {tensor_in};
+  std::vector<lite::tensor::Tensor *> tensor_map = {tensor_in};
   for (auto &tensor_file : tensor_map) {
     auto tensor = tensor_file;
     size_t size = tensor->Size();

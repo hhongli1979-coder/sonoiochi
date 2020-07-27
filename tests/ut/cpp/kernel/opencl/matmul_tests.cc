@@ -17,10 +17,10 @@
 #include <memory>
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
-#include "mindspore/lite/common/file_utils.h"
+#include "mindspore/lite/src/common/file_utils.h"
 #include "mindspore/lite/src/runtime/opencl/opencl_runtime.h"
-#include "mindspore/lite/src/backend/opencl/subgraph_opencl_kernel.h"
-#include "mindspore/lite/src/backend/opencl/kernel/matmul.h"
+#include "mindspore/lite/src/runtime/kernel/opencl/subgraph_opencl_kernel.h"
+#include "mindspore/lite/src/runtime/kernel/opencl/kernel/matmul.h"
 
 using namespace mindspore::kernel;
 using namespace mindspore::lite;
@@ -45,14 +45,14 @@ TEST_F(TestMatMulOpenCL, MatMulFp32) {
   std::string weight_path = "./test_data/matmul/matmul_fp32_weight.bin";
   auto weight_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(weight_path.c_str(), &weight_size));
 
-  tensor::Tensor *tensor_x = new tensor::Tensor(TypeId(kNumberTypeFloat32), {1, ci});
+  lite::tensor::Tensor *tensor_x = new lite::tensor::Tensor(TypeId(kNumberTypeFloat32), {1, ci});
 
-  tensor::Tensor *tensor_w = new tensor::Tensor(TypeId(kNumberTypeFloat32), {co, ci});
+  lite::tensor::Tensor *tensor_w = new lite::tensor::Tensor(TypeId(kNumberTypeFloat32), {co, ci});
   tensor_w->SetData(weight_data);
 
-  tensor::Tensor *tensor_out = new tensor::Tensor(TypeId(kNumberTypeFloat32), {1, co});
-  std::vector<tensor::Tensor *> inputs{tensor_x, tensor_w};
-  std::vector<tensor::Tensor *> outputs{tensor_out};
+  lite::tensor::Tensor *tensor_out = new lite::tensor::Tensor(TypeId(kNumberTypeFloat32), {1, co});
+  std::vector<lite::tensor::Tensor *> inputs{tensor_x, tensor_w};
+  std::vector<lite::tensor::Tensor *> outputs{tensor_out};
   auto *arith_kernel = new MatMulOpenCLKernel(nullptr, inputs, outputs, false);
   arith_kernel->Init();
 

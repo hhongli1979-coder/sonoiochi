@@ -14,17 +14,17 @@
  * limitations under the License.
  */
 
-#include "src/backend/opencl/kernel/pooling2d.h"
+#include "src/runtime/kernel/opencl/kernel/pooling2d.h"
 #include <set>
 #include "include/errorcode.h"
 #include "src/kernel_registry.h"
-#include "src/backend/opencl/utils.h"
+#include "src/runtime/kernel/opencl/utils.h"
 #include "src/runtime/opencl/opencl_wrapper.h"
 #include "src/runtime/opencl/opencl_runtime.h"
-#include "src/backend/opencl/image_format.h"
+#include "src/runtime/kernel/opencl/image_format.h"
 #ifndef PROGRAM_WITH_IL
-#include "src/backend/opencl/cl/fp32/max_pool2d.cl.inc"
-#include "src/backend/opencl/cl/fp32/avg_pool2d.cl.inc"
+#include "src/runtime/kernel/opencl/cl/fp32/max_pool2d.cl.inc"
+#include "src/runtime/kernel/opencl/cl/fp32/avg_pool2d.cl.inc"
 #endif
 
 using mindspore::kernel::KERNEL_ARCH::kGPU;

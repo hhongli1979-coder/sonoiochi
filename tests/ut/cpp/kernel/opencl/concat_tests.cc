@@ -18,8 +18,8 @@
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
 #include "mindspore/lite/src/runtime/opencl/opencl_runtime.h"
-#include "mindspore/lite/src/backend/opencl/subgraph_opencl_kernel.h"
-#include "mindspore/lite/src/backend/opencl/kernel/concat.h"
+#include "mindspore/lite/src/runtime/kernel/opencl/subgraph_opencl_kernel.h"
+#include "mindspore/lite/src/runtime/kernel/opencl/kernel/concat.h"
 
 using namespace mindspore::kernel;
 using namespace mindspore::lite;
@@ -78,12 +78,12 @@ TEST_F(TestConcatOpenCL, ConcatFp32_2input_dim4_axis3) {
   std::vector<int> output_shape = {10, 10, 10, 12};
   auto data_type = kNumberTypeFloat32;
   auto tensor_type = schema::NodeType_ValueNode;
-  std::vector<tensor::Tensor *> inputs;
+  std::vector<lite::tensor::Tensor *> inputs;
   for (auto &shape : input_shapes) {
-    inputs.push_back(new tensor::Tensor(data_type, shape, schema::Format_NHWC, tensor_type));
+    inputs.push_back(new lite::tensor::Tensor(data_type, shape, schema::Format_NHWC, tensor_type));
   }
-  auto *output_tensor = new tensor::Tensor(data_type, output_shape, schema::Format_NHWC, tensor_type);
-  std::vector<tensor::Tensor *> outputs{output_tensor};
+  auto *output_tensor = new lite::tensor::Tensor(data_type, output_shape, schema::Format_NHWC, tensor_type);
+  std::vector<lite::tensor::Tensor *> outputs{output_tensor};
 
   MS_LOG(INFO) << "initialize tensors";
   auto param = new ConcatParameter();

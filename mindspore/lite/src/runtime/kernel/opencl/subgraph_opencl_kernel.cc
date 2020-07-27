@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "src/backend/opencl/subgraph_opencl_kernel.h"
+#include "src/runtime/kernel/opencl/subgraph_opencl_kernel.h"
 #include "src/runtime/opencl/opencl_executor.h"
 #include "src/runtime/opencl/opencl_runtime.h"
 

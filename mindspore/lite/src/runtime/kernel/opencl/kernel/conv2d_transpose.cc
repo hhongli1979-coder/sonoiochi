@@ -14,14 +14,14 @@
  * limitations under the License.
  */
 
-#include "src/backend/opencl/kernel/conv2d_transpose.h"
+#include "src/runtime/kernel/opencl/kernel/conv2d_transpose.h"
 #include <string>
 #include <set>
 #include "src/kernel_registry.h"
 #include "src/runtime/opencl/opencl_runtime.h"
 #ifndef PROGRAM_WITH_IL
-#include "src/backend/opencl/cl/fp16/conv2d_transpose2x2.cl.inc"
-#include "src/backend/opencl/cl/fp32/conv2d_transpose2x2.cl.inc"
+#include "src/runtime/kernel/opencl/cl/fp16/conv2d_transpose2x2.cl.inc"
+#include "src/runtime/kernel/opencl/cl/fp32/conv2d_transpose2x2.cl.inc"
 #endif
 
 using mindspore::kernel::KERNEL_ARCH::kGPU;

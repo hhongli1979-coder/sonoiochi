@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "src/backend/opencl/utils.h"
+#include "src/runtime/kernel/opencl/utils.h"
 #include <string>
 
 namespace mindspore {

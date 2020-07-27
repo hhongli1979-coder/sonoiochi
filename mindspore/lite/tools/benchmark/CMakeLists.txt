@@ -18,5 +18,5 @@ endif()
 
 target_link_libraries(benchmark
         mindspore::json
-        mindspore::eigen
+#        mindspore::eigen
         )

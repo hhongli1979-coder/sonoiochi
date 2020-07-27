@@ -11,17 +11,14 @@ set(ANF_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/../../core/abstract/abstract_value.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../core/abstract/dshape.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../core/abstract/utils.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../core/abstract/abstract_function.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../core/abstract/analysis_context.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../core/abstract/param_validator.cc
         # core/base
         ${CMAKE_CURRENT_SOURCE_DIR}/../../core/base/base.cc
         # core/ir
         ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/dtype.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/dtype_extends.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/meta_tensor.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/named.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/primitive.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/named.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/scope.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/value.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/value_extends.cc
@@ -31,47 +28,65 @@ set(ANF_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/dtype/ref.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/dtype/type.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/dtype/type_extends.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/anf.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/anf_extends.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/meta_func_graph.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/func_graph.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/func_graph_cloner.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/func_graph_extends.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/manager.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/visitor.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/meta_tensor_extends.cc
         ## ccsrc
         ${CCSRC_DIR}/gvar/typeid_manager.cc
         ${CCSRC_DIR}/gvar/logging_level.cc
         ${CCSRC_DIR}/utils/log_adapter.cc
         ${CCSRC_DIR}/utils/base_ref.cc
         ${CCSRC_DIR}/utils/misc.cc
-        ${CCSRC_DIR}/debug/info.cc
-        ${CCSRC_DIR}/debug/trace_base.cc
-        ${CCSRC_DIR}/debug/trace_info.cc
-        ${CCSRC_DIR}/debug/label.cc
-        ${CCSRC_DIR}/debug/draw.cc
-        ${CCSRC_DIR}/pybind_api/export_flags.cc
-        ${CCSRC_DIR}/utils/any.cc
-        ${CCSRC_DIR}/utils/graph_utils.cc
-        ${CCSRC_DIR}/utils/symbolic.cc
-        ${CCSRC_DIR}/utils/profile.cc
-        ${CCSRC_DIR}/utils/context/ms_context.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../src/common/graph_utils_extends.cc
         )
+if(BUILD_CONVERTER)
+    set(ANF_SRC
+            ${ANF_SRC}
+            # core/abstract
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../core/abstract/abstract_function.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../core/abstract/analysis_context.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../core/abstract/param_validator.cc
+            # core/ir
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/anf.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/anf_extends.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/meta_func_graph.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/func_graph.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/func_graph_cloner.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/func_graph_extends.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/manager.cc
+            #        ${CMAKE_CURRENT_SOURCE_DIR}/../../../core/ir/primitive.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/visitor.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/meta_tensor_extends.cc
+            ## ccsrc
+            ${CCSRC_DIR}/debug/info.cc
+            ${CCSRC_DIR}/debug/trace_base.cc
+            ${CCSRC_DIR}/debug/trace_info.cc
+            ${CCSRC_DIR}/debug/label.cc
+            ${CCSRC_DIR}/debug/draw.cc
+            ${CCSRC_DIR}/pybind_api/export_flags.cc
+            ${CCSRC_DIR}/utils/any.cc
+            ${CCSRC_DIR}/utils/graph_utils.cc
+            ${CCSRC_DIR}/utils/symbolic.cc
+            ${CCSRC_DIR}/utils/profile.cc
+            ${CCSRC_DIR}/utils/context/ms_context.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/../src/common/graph_utils_extends.cc
+            )
+else()
+    set(ANF_SRC
+            ${ANF_SRC}
+            ${CMAKE_CURRENT_SOURCE_DIR}/../src/ir/meta_tensor_extends.cc
+            )
+endif()
 ### cpu kernel
 file(GLOB_RECURSE KERNEL_OP_SRC
         ${LITE_DIR}/src/runtime/kernel/arm/base/*.cc
+        ${LITE_DIR}/src/runtime/kernel/arm/fp32/*.cc
+        ${LITE_DIR}/src/runtime/kernel/arm/int8/*.cc
         ${LITE_DIR}/src/runtime/kernel/arm/opclib/*.cc
         ${LITE_DIR}/src/runtime/kernel/arm/opclib/fp32/*.cc
         ${LITE_DIR}/src/runtime/kernel/arm/opclib/int8/*.cc
-        ${LITE_DIR}/src/runtime/kernel/arm/fp32/*.cc
-        ${LITE_DIR}/src/runtime/kernel/arm/int8/*.cc
+        ${LITE_DIR}/src/runtime/kernel/arm/opclib/quantization/*.cc
         )
 if (PLATFORM_ARM64)
     # assembly
-    file(GLOB_RECURSE TEST_ASSEMBLY_SRC ${LITE_DIR}/src/backend/arm/opclib/assembly/arm64/*.s
-            ${LITE_DIR}/src/backend/arm/opclib/assembly/arm64/*.S)
+    file(GLOB_RECURSE TEST_ASSEMBLY_SRC ${LITE_DIR}/src/runtime/kernel/arm/opclib/assembly/arm64/*.s
+            ${LITE_DIR}/src/runtime/kernel/arm/opclib/assembly/arm64/*.S)
 
     set_property(SOURCE ${TEST_ASSEMBLY_SRC} PROPERTY LANGUAGE C)
     set(KERNEL_OP_SRC
@@ -82,7 +97,7 @@ endif()
 if (PLATFORM_ARM32)
     # assembly
     set(GLOB_RECURSE TEST_ASSEMBLY_SRC
-            ${LITE_DIR}/src/backend/arm/opclib/assembly/arm32/*.S)
+            ${LITE_DIR}/src/runtime/kernel/arm/opclib/assembly/arm32/*.S)
     set_property(SOURCE ${TEST_ASSEMBLY_SRC} PROPERTY LANGUAGE C)
     set(KERNEL_OP_SRC
             ${KERNEL_OP_SRC}
@@ -92,24 +107,24 @@ endif()
 if (ENABLE_FP16)
     set(KERNEL_OP_SRC
             ${KERNEL_OP_SRC}
-            ${LITE_DIR}/src/backend/arm/fp16/convolution_fp16.cc
-            ${LITE_DIR}/src/backend/arm/fp16/convolution_3x3_fp16.cc
+            ${LITE_DIR}/src/runtime/kernel/arm/fp16/convolution_fp16.cc
+            ${LITE_DIR}/src/runtime/kernel/arm/fp16/convolution_3x3_fp16.cc
             )
 endif ()
 ### gpu kernel
 if (SUPPORT_GPU)
     set(KERNEL_OP_SRC
             ${KERNEL_OP_SRC}
-            ${LITE_DIR}/src/backend/opencl/subgraph_opencl_kernel.cc
-            ${LITE_DIR}/src/backend/opencl/utils.cc
-            ${LITE_DIR}/src/backend/opencl/kernel/arithmetic.cc
-            ${LITE_DIR}/src/backend/opencl/kernel/convolution.cc
-            ${LITE_DIR}/src/backend/opencl/kernel/depthwise_conv2d.cc
-            ${LITE_DIR}/src/backend/opencl/kernel/pooling2d.cc
-            ${LITE_DIR}/src/backend/opencl/kernel/matmul.cc
-            ${LITE_DIR}/src/backend/opencl/kernel/softmax.cc
-            ${LITE_DIR}/src/backend/opencl/kernel/concat.cc
-            ${LITE_DIR}/src/backend/opencl/kernel/conv2d_transpose.cc
+            ${LITE_DIR}/src/runtime/kernel/opencl/subgraph_opencl_kernel.cc
+            ${LITE_DIR}/src/runtime/kernel/opencl/utils.cc
+            ${LITE_DIR}/src/runtime/kernel/opencl/kernel/arithmetic.cc
+            ${LITE_DIR}/src/runtime/kernel/opencl/kernel/convolution.cc
+            ${LITE_DIR}/src/runtime/kernel/opencl/kernel/depthwise_conv2d.cc
+            ${LITE_DIR}/src/runtime/kernel/opencl/kernel/pooling2d.cc
+            ${LITE_DIR}/src/runtime/kernel/opencl/kernel/matmul.cc
+            ${LITE_DIR}/src/runtime/kernel/opencl/kernel/softmax.cc
+            ${LITE_DIR}/src/runtime/kernel/opencl/kernel/concat.cc
+            ${LITE_DIR}/src/runtime/kernel/opencl/kernel/conv2d_transpose.cc
             )
 endif()
 ### runtime framework
@@ -259,7 +274,7 @@ endif ()
 
 add_executable(lite-test ${TEST_SRC})
 
-target_link_libraries(lite-test dl ${SECUREC_LIBRARY} ${GTEST_LIBRARY} protobuf)
+target_link_libraries(lite-test dl ${SECUREC_LIBRARY} ${GTEST_LIBRARY} mindspore::json)
 if (BUILD_CONVERTER)
     target_link_libraries(lite-test
             tflite_parser_mid
@@ -269,6 +284,7 @@ if (BUILD_CONVERTER)
             fusion_mid
             quantizer_mid
             pthread
+            protobuf
             )
 endif()
 

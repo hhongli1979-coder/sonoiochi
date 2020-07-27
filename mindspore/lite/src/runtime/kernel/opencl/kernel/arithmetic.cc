@@ -14,14 +14,14 @@
  * limitations under the License.
  */
 
-#include "src/backend/opencl/kernel/arithmetic.h"
+#include "src/runtime/kernel/opencl/kernel/arithmetic.h"
 #include <vector>
 #include <string>
 #include <set>
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #ifndef PROGRAM_WITH_IL
-#include "src/backend/opencl/cl/fp32/arithmetic.cl.inc"
+#include "src/runtime/kernel/opencl/cl/fp32/arithmetic.cl.inc"
 #endif
 
 using mindspore::kernel::KERNEL_ARCH::kGPU;

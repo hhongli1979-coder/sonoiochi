@@ -13,14 +13,14 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "src/backend/opencl/kernel/concat.h"
+#include "src/runtime/kernel/opencl/kernel/concat.h"
 #include <string>
 #include <set>
 #include "src/kernel_registry.h"
 #include "src/runtime/opencl/opencl_runtime.h"
 #include "src/runtime/kernel/arm/opclib/concat_parameter.h"
 #ifndef PROGRAM_WITH_IL
-#include "src/backend/opencl/cl/fp32/concat.cl.inc"
+#include "src/runtime/kernel/opencl/cl/fp32/concat.cl.inc"
 #endif
 
 using mindspore::kernel::KERNEL_ARCH::kGPU;

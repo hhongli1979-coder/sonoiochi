@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "src/backend/opencl/kernel/depthwise_conv2d.h"
+#include "src/runtime/kernel/opencl/kernel/depthwise_conv2d.h"
 #include <string>
 #include <set>
 #include "src/kernel_registry.h"
@@ -22,8 +22,8 @@
 #include "src/runtime/kernel/arm/fp32/convolution_depthwise.h"
 #include "src/runtime/kernel/arm/opclib/pack.h"
 #ifndef PROGRAM_WITH_IL
-#include "src/backend/opencl/cl/fp16/depthwise_conv2d.cl.inc"
-#include "src/backend/opencl/cl/fp32/depthwise_conv2d.cl.inc"
+#include "src/runtime/kernel/opencl/cl/fp16/depthwise_conv2d.cl.inc"
+#include "src/runtime/kernel/opencl/cl/fp32/depthwise_conv2d.cl.inc"
 #endif
 
 using mindspore::kernel::KERNEL_ARCH::kGPU;
