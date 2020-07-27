@@ -28,12 +28,7 @@ template <typename T, typename S>
 class RandomChoiceWithMaskGpuKernel : public GpuKernel {
  public:
   RandomChoiceWithMaskGpuKernel()
-      : input_shape_size_(0),
-        seedc_(0),
-        input_size_(1),
-        count_(0),
-        output_size_(0),
-        ceil_power2_(0){}
+      : input_shape_size_(0), seedc_(0), input_size_(1), count_(0), output_size_(0), ceil_power2_(0) {}
   ~RandomChoiceWithMaskGpuKernel() override = default;
 
   const std::vector<size_t> &GetInputSizeList() const override { return input_size_list_; }
@@ -46,11 +41,12 @@ class RandomChoiceWithMaskGpuKernel : public GpuKernel {
     S *output_index = GetDeviceAddress<S>(outputs, 0);
     T *output_mask = GetDeviceAddress<T>(outputs, 1);
     S *index_buff = GetDeviceAddress<S>(workspaces, 0);
-    T *mask_buff = GetDeviceAddress<T>(workspaces, 1);
-    S *index_rank_buff = GetDeviceAddress<S>(workspaces, 2);
+    S *mask_buff = GetDeviceAddress<T>(workspaces, 1);
+    S *rank_buff = GetDeviceAddress<S>(workspaces, 2);
+    S *Tnum_buff = GetDeviceAddress<S>(workspaces, 3);
     CalRandomChoiceWithMask(input_size_, input_shape_size_, input_shape_5D_[0], input_shape_5D_[1], input_shape_5D_[2],
                             input_shape_5D_[3], input_shape_5D_[4], seedc_, count_, input, output_index, output_mask,
-                            index_buff, mask_buff, index_rank_buff, reinterpret_cast<cudaStream_t>(stream_ptr));
+                            index_buff, mask_buff, rank_buff, Tnum_buff, reinterpret_cast<cudaStream_t>(stream_ptr));
     return true;
   }
 
@@ -90,13 +86,8 @@ class RandomChoiceWithMaskGpuKernel : public GpuKernel {
     }
     count_ = GetAttr<int>(kernel_node, "count");
     output_size_ = count_ * input_shape_size_;
-    // number of allinput to ceil power2 -- later run in 1 block
+    // reduce for ceil_power2
     ceil_power2_ = RCWM_RoundUpPower2(input_size_);
-    //size_t buffer_size = ceil_power2_ * (sizeof(S) + sizeof(T));
-    //if (buffer_size > SHARED_MEM_PER_BLOCK) {
-    //  use_shared_mem = false;
-    //  MS_LOG(WARNING) << "CUDA share memory not enough, sort with RAM";
-    //}
     InitSizeLists();
     return true;
   }
@@ -110,12 +101,13 @@ class RandomChoiceWithMaskGpuKernel : public GpuKernel {
     //***********
     output_size_list_.push_back(input_size_ * input_shape_size_ * sizeof(S));
     output_size_list_.push_back(input_size_ * sizeof(T));
-    // tmp index addr
+    // test end here
+    // S int T bool
     workspace_size_list_.push_back(input_size_ * input_shape_size_ * sizeof(S));
-      // tmp mask addr
-    workspace_size_list_.push_back(ceil_power2_ * sizeof(T));
-      // tmp index rank addr
     workspace_size_list_.push_back(ceil_power2_ * sizeof(S));
+    workspace_size_list_.push_back(ceil_power2_ * sizeof(S));
+    int BLOCKNUM = ceil_power2 / BLOCKSIZE;
+    workspace_size_list_.push_back(BLOCKNUM * sizeof(S));
   }
 
  private:

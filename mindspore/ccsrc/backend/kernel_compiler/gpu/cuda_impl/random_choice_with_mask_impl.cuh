@@ -19,12 +19,13 @@
 
 #include <cuda_runtime.h>
 #include "runtime/device/gpu/cuda_common.h"
+#define BLOCKSIZE 256
 
 template <typename T, typename S>
 void CalRandomChoiceWithMask(const int &input_size, const int &input_shape_size, const int &d1, const int &d2,
                              const int &d3, const int &d4, const int &d5, const int &seedc, const int &count,
-                             const T *input, S *output_index, T *output_mask, S *index_buff, T *mask_buff,
-                             S *index_rank_buff, cudaStream_t stream);
+                             const T *input, S *output_index, T *output_mask, S *index_buff, S *mask_buff,
+                             S *rank_buff, S *Tnum_buff, cudaStream_t stream);
 
 int RCWM_RoundUpPower2(int v);
 
