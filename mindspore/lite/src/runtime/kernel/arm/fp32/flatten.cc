@@ -14,10 +14,10 @@
  * limitations under the License.
  */
 
-#include "src/backend/arm/fp32/flatten.h"
+#include "src/runtime/kernel/arm/fp32/flatten.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "src/backend/arm/opclib/flatten.h"
+#include "src/runtime/kernel/arm/opclib/flatten.h"
 #include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
@@ -45,9 +45,10 @@ int FlattenCPUKernel::Run() {
   return RET_OK;
 }
 
-kernel::LiteKernel *CpuFlattenFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                                const std::vector<tensor::Tensor *> &outputs, OpParameter *opParameter,
-                                                const lite::Context *ctx, const kernel::KernelKey &desc) {
+kernel::LiteKernel *CpuFlattenFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
+                                                const std::vector<lite::tensor::Tensor *> &outputs,
+                                                OpParameter *opParameter, const lite::Context *ctx,
+                                                const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
   if (opParameter == nullptr) {
     MS_LOG(ERROR) << "Create kernel failed, opParameter is nullptr, type: PrimitiveType_Flatten. ";

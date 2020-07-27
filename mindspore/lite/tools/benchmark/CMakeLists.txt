@@ -17,7 +17,6 @@ else()
 endif()
 
 target_link_libraries(benchmark
-        mindspore::glog
         mindspore::json
         mindspore::eigen
         )

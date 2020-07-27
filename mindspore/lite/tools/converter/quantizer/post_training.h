@@ -21,27 +21,22 @@
 #include <memory>
 #include <unordered_map>
 #include <vector>
+#include <cfloat>
 #include <map>
-#include <float.h>
-#include <map>
-#include <vector>
-#include <unordered_map>
-#include <memory>
-#include <string>
-#include "mindspore/lite/src/lite_session.h"
-#include "mindspore/lite/tools/converter/quantizer/quantizer.h"
+#include "src/lite_session.h"
+#include "tools/converter/quantizer/quantizer.h"
 #include "src/ir/primitive_t_value.h"
-#include "../converter.h"
+#include "tools/converter/converter.h"
 
 namespace mindspore {
 namespace lite {
 namespace quant {
 class Calibrator;
 
-struct MaxMin{
-public:
-    float min;
-    float max;
+struct MaxMin {
+ public:
+  float min;
+  float max;
 };
 
 enum ImageFormat {
@@ -58,86 +53,105 @@ struct ConfigParam {
 };
 
 class PostTrainingQuantizer : public Quantizer {
-public:
-    PostTrainingQuantizer(FuncGraphPtr graph, std::string path, int bitNum, TypeId targetType = kNumberTypeInt8);
+ public:
+  PostTrainingQuantizer(FuncGraphPtr graph, std::string path, int bitNum, TypeId targetType = kNumberTypeInt8);
 
-    ~PostTrainingQuantizer() = default;
+  STATUS DoQuantize(FuncGraphPtr funcGraph);
 
-    STATUS DoQuantize(FuncGraphPtr funcGraph) override;
+  size_t bitNum;
+  int quantMax{255};
+  int quantMin{0};
 
-    size_t bitNum;
-    int quantMax{255};
-    int quantMin{0};
+ private:
+  TypeId targetType{kNumberTypeInt8};
 
-private:
-    TypeId targetType{kNumberTypeInt8};
-    std::unique_ptr<Calibrator> mCalibrator;
-    mindspore::lite::LiteSession *    mSession;
+  std::unique_ptr<Calibrator> mCalibrator;
 
-    STATUS PreProcess();
-    STATUS CheckTensorVec(const std::string& nodeName, std::vector<tensor::Tensor *> &tensorVec) const;
-    STATUS DoInference();
-    STATUS UpdateDivergInverval();
-    STATUS CollectDataFrequency();
-    STATUS ComputeThreshold();
-    STATUS QuantNode();
+  mindspore::lite::LiteSession *mSession;
 
-    // STATUS reformatConvWeight(GraphDefT *graph);
+  STATUS PreProcess();
 
-    STATUS DoQuantInput(double scale, int32_t zeropoint, struct MaxMin* maxMin, std::shared_ptr<PrimitiveTValue>);
-    STATUS DoQuantOutput(double scale, int32_t zeropoint, struct MaxMin* maxMin, std::shared_ptr<PrimitiveTValue>);
-    STATUS DoWeightQuant(AnfNodePtr node);
-    STATUS DoBiasQuant(std::shared_ptr<PrimitiveTValue> input, AnfNodePtr weight, AnfNodePtr bias);
+  STATUS CheckTensorVec(const std::string &nodeName, const std::vector<tensor::Tensor *> &tensorVec) const;
+
+  STATUS DoInference();
+
+  STATUS UpdateDivergInverval();
+
+  STATUS CollectDataFrequency();
+
+  STATUS ComputeThreshold();
+
+  STATUS QuantNode();
+
+  //    STATUS reformatConvWeight(GraphDefT *graph);
+
+  STATUS DoQuantInput(double scale, int32_t zeropoint, struct MaxMin *maxMin, std::shared_ptr<PrimitiveTValue>);
+  STATUS DoQuantOutput(double scale, int32_t zeropoint, struct MaxMin *maxMin, std::shared_ptr<PrimitiveTValue>);
+
+  STATUS DoWeightQuant(AnfNodePtr node);
+
+  STATUS DoBiasQuant(std::shared_ptr<PrimitiveTValue> input, AnfNodePtr weight, AnfNodePtr bias);
 };
 
 struct DivergInfo;
 
 class Calibrator {
-public:
-    explicit Calibrator(std::string path, size_t quantSize, int quantMax, int quantMin);
+ public:
+  explicit Calibrator(std::string path, size_t quantSize, int quantMax, int quantMin);
 
-    ~Calibrator() = default;
- 
-    STATUS ReadProtoTxt();
-    STATUS CollectImages();
+  ~Calibrator() = default;
 
-    STATUS GenerateInputData(const int index, mindspore::tensor::MSTensor *tensor) const;
-    const size_t GetBatchNum() const { return mImages.size(); }
-    const uint32_t GetThreadNum() const { return mParam.thread_num; }
-    STATUS AddQuantizedOp(CNodePtr node);
-    STATUS RecordMaxValue(std::string opName, std::vector<float> data,
-                          std::unordered_map<std::string, std::unique_ptr<DivergInfo>>* mDivergInfo);
+  STATUS ReadProtoTxt();
 
-    STATUS UpdateDivergInverval(std::unordered_map<std::string, std::unique_ptr<DivergInfo>>* mDivergInfo);
-    STATUS UpdateDataFrequency(std::string opName,
-                               std::vector<float> data,
-                               std::vector<int> shape,
-                               std::unordered_map<std::string, std::unique_ptr<DivergInfo>>* mDivergInfo);
-    void Dump();
-    STATUS ComputeThreshold();
-    std::unordered_map<CNodePtr, float> GetResult(std::unordered_map<std::string,
-                                                  std::unique_ptr<DivergInfo>>* mDivergInfo);
-    std::unordered_map<CNodePtr, int32_t > GetZeropoint(std::unordered_map<std::string,
-                                                        std::unique_ptr<DivergInfo>>* mDivergInfo);
-    std::map<CNodePtr, MaxMin> GetMinMax(std::unordered_map<std::string,
-                                                                     std::unique_ptr<DivergInfo>>* mDivergInfo);
-    std::unordered_map<std::string, std::unique_ptr<DivergInfo>>* GetInputmDivergInfo();
-    std::unordered_map<std::string, std::unique_ptr<DivergInfo>>* GetOutputmDivergInfo();
+  STATUS CollectImages();
 
-private:
-    std::vector<std::string>     mImages;
-    std::string                  mConfigPath;
-    ConfigParam mParam;
-    std::unordered_map<std::string,
-            std::unique_ptr<DivergInfo>> input_mDivergInfo;
-    std::unordered_map<std::string,
-            std::unique_ptr<DivergInfo>> output_mDivergInfo;
+  STATUS GenerateInputData(int index, mindspore::tensor::MSTensor *tensor) const;
 
-    size_t bitNum;
-    int quantMax;
-    int quantMin;
+  size_t GetBatchNum() const { return mImages.size(); }
 
-    void AddImage(std::string file);
+  uint32_t GetThreadNum() const { return mParam.thread_num; }
+
+  STATUS AddQuantizedOp(CNodePtr node);
+
+  STATUS RecordMaxValue(std::string opName, std::vector<float> data,
+                        std::unordered_map<std::string, std::unique_ptr<DivergInfo>> *mDivergInfo);
+
+  STATUS UpdateDivergInverval(std::unordered_map<std::string, std::unique_ptr<DivergInfo>> *mDivergInfo);
+
+  STATUS UpdateDataFrequency(std::string opName, std::vector<float> data, std::vector<int> shape,
+                             std::unordered_map<std::string, std::unique_ptr<DivergInfo>> *mDivergInfo);
+  void Dump();
+
+  STATUS ComputeThreshold();
+
+  std::unordered_map<CNodePtr, float> GetResult(
+      std::unordered_map<std::string, std::unique_ptr<DivergInfo>> *mDivergInfo);
+
+  std::unordered_map<CNodePtr, int32_t> GetZeropoint(
+      std::unordered_map<std::string, std::unique_ptr<DivergInfo>> *mDivergInfo);
+
+  std::map<CNodePtr, MaxMin> GetMinMax(std::unordered_map<std::string, std::unique_ptr<DivergInfo>> *mDivergInfo);
+
+  std::unordered_map<std::string, std::unique_ptr<DivergInfo>> *GetInputmDivergInfo();
+
+  std::unordered_map<std::string, std::unique_ptr<DivergInfo>> *GetOutputmDivergInfo();
+
+ private:
+  std::vector<std::string> mImages;
+
+  std::string mConfigPath;
+
+  ConfigParam mParam;
+
+  std::unordered_map<std::string, std::unique_ptr<DivergInfo>> input_mDivergInfo;
+
+  std::unordered_map<std::string, std::unique_ptr<DivergInfo>> output_mDivergInfo;
+
+  size_t bitNum;
+  int quantMax;
+  int quantMin;
+
+  void AddImage(std::string file);
 };
 }  // namespace quant
 }  // namespace lite

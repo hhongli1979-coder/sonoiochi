@@ -69,9 +69,10 @@ std::vector<kernel::LiteKernel *> LiteKernelUtil::SubgraphOutputKernels(
   return output_kernels;
 }
 
-std::vector<tensor::Tensor *> LiteKernelUtil::SubgraphInputTensors(const std::vector<kernel::LiteKernel *> &kernels) {
-  std::vector<tensor::Tensor *> input_tensors;
-  std::vector<tensor::Tensor *> all_output_tensors;
+std::vector<lite::tensor::Tensor *> LiteKernelUtil::SubgraphInputTensors(
+  const std::vector<kernel::LiteKernel *> &kernels) {
+  std::vector<lite::tensor::Tensor *> input_tensors;
+  std::vector<lite::tensor::Tensor *> all_output_tensors;
   for (const auto &kernel : kernels) {
     all_output_tensors.insert(all_output_tensors.end(), kernel->GetOutputs().begin(), kernel->GetOutputs().end());
   }
@@ -91,9 +92,10 @@ std::vector<tensor::Tensor *> LiteKernelUtil::SubgraphInputTensors(const std::ve
   return input_tensors;
 }
 
-std::vector<tensor::Tensor *> LiteKernelUtil::SubgraphOutputTensors(const std::vector<kernel::LiteKernel *> &kernels) {
-  std::vector<tensor::Tensor *> output_tensors;
-  std::vector<tensor::Tensor *> all_input_tensors;
+std::vector<lite::tensor::Tensor *> LiteKernelUtil::SubgraphOutputTensors(
+  const std::vector<kernel::LiteKernel *> &kernels) {
+  std::vector<lite::tensor::Tensor *> output_tensors;
+  std::vector<lite::tensor::Tensor *> all_input_tensors;
   for (const auto &kernel : kernels) {
     all_input_tensors.insert(all_input_tensors.end(), kernel->GetInputs().begin(), kernel->GetInputs().end());
   }

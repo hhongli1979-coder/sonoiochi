@@ -20,15 +20,15 @@
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
 #include "include/context.h"
-#include "src/backend/arm/opclib/flatten.h"
+#include "src/runtime/kernel/arm/opclib/flatten.h"
 
 using mindspore::lite::Context;
 
 namespace mindspore::kernel {
 class FlattenCPUKernel : public LiteKernel {
  public:
-  FlattenCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
-                   const std::vector<tensor::Tensor *> &outputs, const Context *ctx)
+  FlattenCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
+                   const std::vector<lite::tensor::Tensor *> &outputs, const Context *ctx)
       : LiteKernel(parameter, inputs, outputs) {}
   ~FlattenCPUKernel() override { delete flatten_param_; };
 
