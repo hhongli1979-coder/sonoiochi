@@ -20,7 +20,7 @@
 #include <vector>
 
 #include "src/lite_kernel.h"
-#include "src/runtime/kernel/arm/opclib/pooling.h"
+#include "src/runtime/kernel/arm/opclib/fp32/pooling.h"
 #include "src/runtime/opencl/opencl_runtime.h"
 
 namespace mindspore::kernel {

@@ -40,10 +40,10 @@ int CastCPUKernel::Run() {
   auto output_data = reinterpret_cast<float *>(outputs_.at(0)->Data());
   switch (input->data_type()) {
     case kNumberTypeUInt8:
-      Uint8ToFloat(reinterpret_cast<uint8_t *>(input->Data()), output_data, input->ElementsNum());
+      Uint8ToFloat32(reinterpret_cast<uint8_t *>(input->Data()), output_data, input->ElementsNum());
       break;
     case kNumberTypeInt32:
-      Int32ToFloat(reinterpret_cast<int32_t *>(input->Data()), output_data, input->ElementsNum());
+      Int32ToFloat32(reinterpret_cast<int32_t *>(input->Data()), output_data, input->ElementsNum());
       break;
     default:
       MS_LOG(ERROR) << "Unsupport input data type " << input->data_type();
@@ -53,8 +53,9 @@ int CastCPUKernel::Run() {
 }
 
 kernel::LiteKernel *CpuCastFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                             const std::vector<lite::tensor::Tensor *> &outputs, OpParameter *opParameter,
-                                             const lite::Context *ctx, const kernel::KernelKey &desc) {
+                                             const std::vector<lite::tensor::Tensor *> &outputs,
+                                             OpParameter *opParameter, const lite::Context *ctx,
+                                             const kernel::KernelKey &desc) {
   if (opParameter == nullptr) {
     MS_LOG(ERROR) << "Input opParameter is nullptr!";
     return nullptr;
@@ -76,4 +77,3 @@ kernel::LiteKernel *CpuCastFp32KernelCreator(const std::vector<lite::tensor::Ten
 
 REG_KERNEL(kCPU, PrimitiveType_Cast, CpuCastFp32KernelCreator)
 }  // namespace mindspore::kernel
-
