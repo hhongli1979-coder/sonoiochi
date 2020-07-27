@@ -161,7 +161,7 @@ __global__ void Sort(const int input_size, const int ceil_power2, const T *input
 template <typename T, typename S>
 void CalRandomChoiceWithMask(const int &input_size, const int &input_shape_size, const int &d1, const int &d2,
                              const int &d3, const int &d4, const int &d5, const int &seedc, const int &count,
-                             const T *input, S *output_index, S *output_mask, S *index_buff, S *mask_buff, S *rank_buff,
+                             const T *input, S *output_index, T *output_mask, S *index_buff, S *mask_buff, S *rank_buff,
                              S *Tnum_buff, cudaStream_t stream) {
   int ceil_power2 = RCWM_RoundUpPower2(input_size);
   InitArray<<<GET_BLOCKS(input_size), GET_TREADS, 0, stream>>>(input_size, ceil_power2, input, mask_buff, rank_buff);
@@ -169,7 +169,7 @@ void CalRandomChoiceWithMask(const int &input_size, const int &input_shape_size,
   int shared_mem = BLOCKSIZE * sizeof(S);
   // Reduce Tnum
   size_t BLOCKNUM;
-  int n = ceil_power2;
+  size_t n = ceil_power2;
   S *start = mask_buff;
   do {
     BLOCKNUM = n / BLOCKSIZE;
