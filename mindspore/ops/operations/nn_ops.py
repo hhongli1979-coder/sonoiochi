@@ -1593,11 +1593,14 @@ class ApplyMomentum(PrimitiveWithInfer):
         gradient_scale (float): The scale of the gradient. Default: 1.0.
 
     Inputs:
-        - **variable** (Tensor) - Weights to be updated.
-        - **accumulation** (Tensor) - Accumulated gradient value by moment weight.
-        - **learning_rate** (float) - Learning rate.
-        - **gradient** (Tensor) - Gradients.
-        - **momentum** (float) - Momentum.
+        - **variable** (Parameter) - Weights to be updated. With float32 or float16 data type.
+          If data type of `variable` is float16, all inputs must have the same data type as `variable`.
+        - **accumulation** (Parameter) - Accumulated gradient value by moment weight.
+          Have the same data type as `variable`.
+        - **learning_rate** (Union[Number, Tensor]) - The learning rate value, should be a scalar.
+          With float32 or float16 data type.
+        - **gradient** (Tensor) - Gradients, have the same data type as `variable`.
+        - **momentum** (Union[Number, Tensor]) - Momentum, should be a scalar. With float32 or float16 data type.
 
     Outputs:
         Tensor, parameters to be updated.
@@ -1610,9 +1613,9 @@ class ApplyMomentum(PrimitiveWithInfer):
         ('accumulation', sig_rw.RW_WRITE, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE,
          sig_dtype.T),
         ('learning_rate', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE,
-         sig_dtype.T1),
+         sig_dtype.T),
         ('gradient', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('momentum', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T2)
+        ('momentum', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T)
     )
 
     @prim_attr_register
