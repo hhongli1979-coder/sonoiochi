@@ -58,23 +58,7 @@ struct FcQuantArg {
   int32_t quant_multiplier;
 };
 
-inline void QuantizeMultiplier(double double_multiplier, int32_t *quantized_multiplier, int *shift) {
-  if (quantized_multiplier == nullptr || shift == nullptr) {
-    return;
-  }
-  if (double_multiplier == 0.) {
-    *quantized_multiplier = 0;
-    *shift = 0;
-    return;
-  }
-  const double q = frexp(double_multiplier, shift);
-  auto q_fixed = (int64_t)(round(q * (1ll << 31)));
-  if (q_fixed == (1ll << 31)) {
-    q_fixed /= 2;
-    ++*shift;
-  }
-  *quantized_multiplier = (int32_t)(q_fixed);
-}
+void QuantizeMultiplier(double double_multiplier, int32_t *quantized_multiplier, int *shift);
 
 inline void QuantizeMultiplierSmallerThanOne(double double_multiplier, int32_t *quantized_multiplier,
                                              int *right_shift) {
