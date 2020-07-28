@@ -14,12 +14,15 @@
  * limitations under the License.
  */
 
-#include "src/runtime/kernel/arm/opclib/expandDims.h"
+#include "src/runtime/kernel/arm/opclib/fp32/gatherNd.h"
 #include <string.h>
 #include "src/runtime/kernel/arm/opclib/errorcode.h"
 
-int ExpandDims(float *input_ptr, float *output_ptr, size_t data_size) {
-  memcpy(output_ptr, input_ptr, data_size);
+int GatherNd(float *input, float *output, int *in_offset, int area, int count) {
+  int i = 0;
+  for (i = 0; i < count; i++) {
+    (void)memcpy(output + area * i, input + in_offset[i], area * sizeof(float));
+  }
   return OPCLIB_OK;
 }
 

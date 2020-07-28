@@ -18,7 +18,7 @@
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_GATHERND_H_
 
 #include <vector>
-#include "src/runtime/kernel/arm/opclib/gatherNd.h"
+#include "src/runtime/kernel/arm/opclib/fp32/gatherNd.h"
 #include "src/lite_kernel.h"
 
 #include "include/context.h"

@@ -14,15 +14,12 @@
  * limitations under the License.
  */
 
-#include "src/runtime/kernel/arm/opclib/gatherNd.h"
+#include "src/runtime/kernel/arm/opclib/fp32/unsqueeze.h"
 #include <string.h>
 #include "src/runtime/kernel/arm/opclib/errorcode.h"
 
-int GatherNd(float *input, float *output, int *in_offset, int area, int count) {
-  int i = 0;
-  for (i = 0; i < count; i++) {
-    (void)memcpy(output + area * i, input + in_offset[i], area * sizeof(float));
-  }
+int Unsqueeze(float *input_ptr, float *output_ptr, size_t data_size) {
+  memcpy(output_ptr, input_ptr, data_size);
   return OPCLIB_OK;
 }
 

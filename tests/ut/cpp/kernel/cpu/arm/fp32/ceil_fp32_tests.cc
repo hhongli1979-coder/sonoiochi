@@ -16,7 +16,7 @@
 #include <iostream>
 #include <memory>
 #include "common/common_test.h"
-#include "mindspore/lite/src/runtime/kernel/arm/opclib/arithmetic_self.h"
+#include "mindspore/lite/src/runtime/kernel/arm/opclib/fp32/arithmetic_self.h"
 
 namespace mindspore {
 namespace {
