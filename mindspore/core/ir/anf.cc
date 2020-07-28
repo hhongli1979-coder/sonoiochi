@@ -143,6 +143,20 @@ PrimitivePtr GetCNodePrimitive(const AnfNodePtr &node) {
   return nullptr;
 }
 
+FuncGraphPtr GetCNodeFuncGraph(const AnfNodePtr &node) {
+  if (node == nullptr) {
+    return nullptr;
+  }
+  auto cnode = node->cast<CNodePtr>();
+  if (cnode != nullptr) {
+    if (cnode->size() > 0) {
+      auto fg = GetValueNode<FuncGraphPtr>(cnode->input(0));
+      return fg;
+    }
+  }
+  return nullptr;
+}
+
 std::string GetCNodeFuncName(const CNodePtr cnode) {
   if (cnode->inputs().empty()) {
     return "";

@@ -173,6 +173,13 @@ AnfNodePtr HyperMap::FullMake(const std::shared_ptr<List> &type, const FuncGraph
   std::vector<AnfNodePtr> inputs;
   inputs.push_back(NewValueNode(prim::kPrimMakeList));
 
+  MS_LOG(ERROR) << "3 Pass flag to hypermap List " << ToString() << " " << fn_rec->ToString();
+  if (has_flags(GRAPH_FLAG_HAS_EFFECT)) {
+    auto hyper_map = GetValueNode<HyperMapPtr>(fn_rec);
+    hyper_map->set_flags(GRAPH_FLAG_HAS_EFFECT, true);
+    MS_LOG(ERROR) << "3 Pass flag to hypermap List: " << hyper_map->ToString();
+  }
+
   for (int i = 0; i < SizeToInt(size); ++i) {
     std::vector<AnfNodePtr> inputs2;
     inputs2.push_back(fn_rec);
@@ -212,6 +219,13 @@ AnfNodePtr HyperMap::FullMake(const std::shared_ptr<Tuple> &type, const FuncGrap
   std::vector<AnfNodePtr> inputs;
   inputs.push_back(NewValueNode(prim::kPrimMakeTuple));
 
+  MS_LOG(ERROR) << "3 Pass flag to hypermap Tuple " << ToString() << " " << fn_rec->ToString();
+  if (has_flags(GRAPH_FLAG_HAS_EFFECT)) {
+    auto hyper_map = GetValueNode<HyperMapPtr>(fn_rec);
+    hyper_map->set_flags(GRAPH_FLAG_HAS_EFFECT, true);
+    MS_LOG(ERROR) << "3 Pass flag to hypermap Tuple: " << hyper_map->ToString();
+  }
+
   for (int i = 0; i < SizeToInt(size); ++i) {
     std::vector<AnfNodePtr> inputs2;
     inputs2.push_back(fn_rec);
@@ -242,6 +256,14 @@ AnfNodePtr HyperMap::FullMake(const std::shared_ptr<Class> &type, const FuncGrap
   // hypermap and graph generated, it will cause memory leak.
   auto fn_rec = NewValueNode(std::make_shared<HyperMap>(*this));
   std::size_t attrSize = type->GetAttributes().size();
+
+  MS_LOG(ERROR) << "3 Pass flag to hypermap Class " << ToString() << " " << fn_rec->ToString();
+  if (has_flags(GRAPH_FLAG_HAS_EFFECT)) {
+    auto hyper_map = GetValueNode<HyperMapPtr>(fn_rec);
+    hyper_map->set_flags(GRAPH_FLAG_HAS_EFFECT, true);
+    MS_LOG(ERROR) << "3 Pass flag to hypermap Class: " << hyper_map->ToString();
+  }
+
   for (std::size_t i = 0; i < attrSize; ++i) {
     std::vector<AnfNodePtr> inputs2;
     inputs2.push_back(fn_rec);
@@ -352,8 +374,15 @@ FuncGraphPtr HyperMap::GenerateFromTypes(const TypePtrList &args_spec_list) {
     argmap.push_back(std::make_pair(ptrGraph->add_parameter(), args_spec_list[i]));
   }
 
+  MS_LOG(ERROR) << "1 Pass flag to hypermap " << ToString() << " " << ptrGraph->ToString();
+  if (has_flags(GRAPH_FLAG_HAS_EFFECT)) {
+    ptrGraph->set_flag(GRAPH_FLAG_HAS_EFFECT, true);
+    MS_LOG(ERROR) << "2 Pass flag to hypermap: " << ptrGraph->ToString();
+  }
+
   argmap2 = Harmonize(ptrGraph, argmap);
   ptrGraph->set_output(Make(ptrGraph, ptrFnArg, argmap2));
+
   return ptrGraph;
 }
 

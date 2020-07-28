@@ -2603,7 +2603,7 @@ class NPUAllocFloatStatus(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """init NPUAllocFloatStatus"""
-        self.add_prim_attr("_side_effect_flag", True)
+        self.add_prim_attr("_io_side_effect_flag", True)
 
     def infer_shape(self):
         return [8]
@@ -2637,7 +2637,7 @@ class NPUGetFloatStatus(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """init NPUGetFloatStatus"""
-        self.add_prim_attr("_side_effect_flag", True)
+        self.add_prim_attr("_io_side_effect_flag", True)
 
     def infer_shape(self, x_shape):
         cls_name = self.name
@@ -2679,7 +2679,7 @@ class NPUClearFloatStatus(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """init NPUClearFloatStatus"""
-        self.add_prim_attr("_side_effect_flag", True)
+        self.add_prim_attr("_io_side_effect_flag", True)
 
     def infer_shape(self, x_shape):
         cls_name = self.name

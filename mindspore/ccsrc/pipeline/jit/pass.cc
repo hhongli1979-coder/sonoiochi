@@ -36,6 +36,7 @@
 #include "frontend/optimizer/clean.h"
 #include "frontend/optimizer/irpass.h"
 #include "frontend/optimizer/control_depend.h"
+#include "frontend/optimizer/merge_effect_depend.h"
 #include "frontend/parallel/step_parallel.h"
 #include "frontend/parallel/step_auto_parallel.h"
 #include "frontend/parallel/allreduce_fusion/step_allreduce_fusion.h"
@@ -300,6 +301,26 @@ bool PrepareGroup(const ResourcePtr &res) { return OptPassGroup(res, "opt_prepar
 
 bool OptPassRNGroup(const ResourcePtr &res) { return OptPassGroup(res, "renormal"); }
 
+bool MergeEffectDependPass(const ResourcePtr &res) {
+  FuncGraphPtr func_graph = res->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
+
+  MS_LOG(ERROR) << func_graph->ToString() << " [effect flag]: " << func_graph->has_flag(GRAPH_FLAG_EFFECT_PATIAL_ORDER);
+  MS_LOG(ERROR) << func_graph->ToString() << " [effect flag]: " << func_graph->has_flag(GRAPH_FLAG_HAS_EFFECT);
+  if (func_graph->has_flag(GRAPH_FLAG_EFFECT_PATIAL_ORDER)) {
+    opt::MergeEffectDepend(func_graph);
+  }
+  for (auto fg : func_graph->func_graphs_used_total()) {
+    MS_EXCEPTION_IF_NULL(fg);
+    MS_LOG(ERROR) << fg->ToString() << " [effect flag]: " << fg->has_flag(GRAPH_FLAG_EFFECT_PATIAL_ORDER);
+    MS_LOG(ERROR) << fg->ToString() << " [effect flag]: " << fg->has_flag(GRAPH_FLAG_HAS_EFFECT);
+    if (fg->has_flag(GRAPH_FLAG_EFFECT_PATIAL_ORDER)) {
+      opt::MergeEffectDepend(fg);
+    }
+  }
+  return true;
+}
+
 bool AddControlDependPass(const ResourcePtr &res) {
   FuncGraphPtr func_graph = res->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
@@ -347,16 +368,18 @@ std::vector<PassItem> kVmPasses = {{"simplify_data_structures", SimplifyDataStru
                                    {"cconv", CconvPass},
                                    {"opt_graph_kernel_a", OptPassGraphKernelGroupA},
                                    {"opt_graph_kernel_b", OptPassGraphKernelGroupB},
+                                   {"merge_effect_depend", MergeEffectDependPass},
                                    {"add_control_depend", AddControlDependPass}};
 
 std::vector<PassItem> kGePasses = {{"simplify_data_structures", SimplifyDataStructuresPass},
                                    {"opt_a", OptPassAGroup},
                                    {"clean_list", CleanListPass},
                                    {"opt_b", OptPassBGroup},
-                                   {"add_control_depend", AddControlDependPass},
                                    {"opt_control", ControlGroup},
                                    {"opt_prepare", PrepareGroup},
-                                   {"cconv", CconvPass}};
+                                   {"cconv", CconvPass},
+                                   {"merge_effect_depend", MergeEffectDependPass},
+                                   {"add_control_depend", AddControlDependPass}};
 
 std::vector<PassItem> kPynativePasses = {{"opt_a", OptPassAGroup}, {"opt_b", OptPassBGroup}, {"cconv", CconvPass}};
 }  // namespace pipeline

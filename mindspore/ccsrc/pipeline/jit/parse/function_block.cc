@@ -36,6 +36,13 @@ FunctionBlock::FunctionBlock(const Parser &parser) : parser_(parser) {
   matured_ = false;
 }
 
+void FunctionBlock::SetFuncGraphFlag(std::string flag, bool status) {
+  MS_LOG(ERROR) << "SetFuncGraphFlag " << flag << " " << status;
+  MS_EXCEPTION_IF_NULL(func_graph_);
+  func_graph_->set_flag(flag, status);
+  MS_LOG(ERROR) << "SetFuncGraphFlag end";
+}
+
 void FunctionBlock::AddPrevBlock(const FunctionBlockPtr &block) { prev_blocks_.push_back(block.get()); }
 
 // write variable records the variable name to corresponding node

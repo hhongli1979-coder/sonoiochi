@@ -38,6 +38,14 @@ namespace mindspore {
 using BaseRefCounterMap = OrderedMap<BaseRef, int, BaseRefHash>;
 using FuncGraphCounterMap = OrderedMap<FuncGraphPtr, int>;
 
+enum EffectStatus {
+  kNoEffect = 0,
+  kIOEffect,
+  kMemEffect,
+  KMixEffect,
+  kDefaultEffect = kNoEffect
+};
+
 struct CNodeIndexHasher {
   std::size_t operator()(const CNodeIndexPairPtr pair) const {
     MS_EXCEPTION_IF_NULL(pair);
@@ -336,14 +344,21 @@ class FuncGraph : public FuncGraphBase {
   std::unordered_map<AnfNodePtr, AnfNodePtr> make_ref_params_;
   size_t seen_;
 
+  void set_order(const CNodePtr &cnode) { order_.emplace_back(cnode); }
   std::list<CNodePtr> GetOrderedCnodes();
   void EraseUnusedNodeInOrder(const AnfNodePtr &n);
   void EraseUnusedNodeInOrder();
   void CheckOrder();
   void DumpCNodeList();
   void ReleaseFullOrderToEffectOrder();
-  void SetEffectDepends(const std::vector<AnfNodePtr> &depend_inputs);
-  bool HasEffect(const CNodePtr &cnode);
+  void SetMemSideEffect();
+  void SetSubMemSideEffect();
+  void SetEffectDepends(const std::vector<AnfNodePtr> &depend_inputs, const std::vector<int> &rw_order,
+                        std::string effect_flag);
+  void SetEffectAndOrder(const CNodePtr &cnode, const std::vector<int> &rw_order, std::string effect_flag, bool status);
+  bool HasEffect(const CNodePtr &cnode, std::string effect_flag);
+  bool HasMetaFuncGraph(const CNodePtr &cnode);
+  bool HasFunctionCall();
 
   bool stub() const { return stub_; }
   void set_stub(bool stub) { stub_ = stub; }

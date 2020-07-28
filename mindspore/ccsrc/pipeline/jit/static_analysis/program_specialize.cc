@@ -106,6 +106,10 @@ FuncGraphSpecializer::FuncGraphSpecializer(ProgramSpecializer *const s, const Fu
   todo_.push_back(fg->get_return());
   auto ps = fg->parameters();
   (void)todo_.insert(todo_.end(), ps.begin(), ps.end());
+//  if (fg->has_flag(GRAPH_FLAG_HAS_EFFECT)) {
+//    MS_LOG(ERROR) << "clone effect and flag: " << GRAPH_FLAG_HAS_EFFECT;
+//    specialized_func_graph_->set_flag(GRAPH_FLAG_HAS_EFFECT, true);
+//  }
 }
 
 AnfNodePtr FuncGraphSpecializer::ReplicateDisconnectedNode(const AnfNodePtr &node) {

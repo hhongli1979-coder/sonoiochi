@@ -22,6 +22,7 @@
 #include "ir/param_value.h"
 #include "base/core_ops.h"
 #include "utils/convert_utils_base.h"
+#include "utils/flags.h"
 #include "utils/log_adapter.h"
 #include "utils/profile.h"
 #include "utils/context/ms_context.h"
@@ -461,6 +462,21 @@ void Cloner::CloneAllNodes(const FuncGraphPtr &func_graph, const FuncGraphPtr &t
   }
 }
 
+void Cloner::CloneOrder(const FuncGraphPtr &func_graph, const FuncGraphPtr &target_func_graph) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  MS_EXCEPTION_IF_NULL(target_func_graph);
+  MS_EXCEPTION_IF_NULL(manager_);
+  auto cnodes = func_graph->GetOrderedCnodes();
+  for (const auto &order : cnodes) {
+    auto iter = repl_node_.find(order);
+    if (iter != repl_node_.end()) {
+      target_func_graph->set_order(repl_node_[order]->cast<CNodePtr>());
+    } else {
+      MS_LOG(ERROR) << "Can't find order: " << order->ToString() << " " << order->type_name();
+    }
+  }
+}
+
 void Cloner::Run() {
   if (todo_.empty()) {
     return;
@@ -506,6 +522,12 @@ void Cloner::CloneNodes() {
       CloneAllNodes(func_graph, target_func_graph);
       CloneFuncGraphValueNodes(func_graph, target_func_graph);
       CloneFuncGraphDefaultValues(func_graph, target_func_graph);
+      if (func_graph->has_flag(GRAPH_FLAG_HAS_EFFECT)) {
+        MS_LOG(ERROR) << "clone effect and flag: " << func_graph->ToString() <<
+                         " to " << target_func_graph->ToString();
+        CloneOrder(func_graph, target_func_graph);
+        //target_func_graph->set_flag(GRAPH_FLAG_HAS_EFFECT, true);
+      }
     }
 
     CloneValueNodes(func_graph);

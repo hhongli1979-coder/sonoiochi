@@ -64,6 +64,9 @@ class MetaFuncGraph : public FuncGraphBase {
   std::string ToString() const override { return name_; }
   std::size_t hash() const override { return tid(); }
 
+  bool has_flags(std::string flag) { return flags_[flag]; }
+  bool set_flags(std::string flag, bool status) { return flags_[flag] = status; }
+
   virtual bool operator==(const MetaFuncGraph &other) const { return &other == this; }
   bool operator==(const Value &other) const override {
     if (other.isa<MetaFuncGraph>()) {
@@ -81,6 +84,7 @@ class MetaFuncGraph : public FuncGraphBase {
   FuncGraphPtr GenerateStubFunc(const TypePtrList &types);
   std::string name_;
   std::vector<Signature> signatures_;
+  std::map<std::string, bool> flags_;
   std::unordered_map<TypePtrList, FuncGraphPtr, TypeListHasher, TypeListEqual> cache_;
 };
 

@@ -24,7 +24,7 @@ from .optimizer import Optimizer
 
 _momentum_opt = C.MultitypeFuncGraph("momentum_opt")
 
-
+@C.add_flags(has_effect=True)
 @_momentum_opt.register("Function", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Bool")
 def _tensor_run_opt_ext(opt, momentum, learning_rate, gradient, weight, moment, ps_parameter):
     """Apply momentum optimizer to the weight parameter using Tensor."""
@@ -123,6 +123,7 @@ class Momentum(Optimizer):
         self.hyper_map = C.HyperMap()
         self.opt = _selected_ops.ApplyMomentum(use_nesterov=self.use_nesterov)
 
+    @C.add_flags(has_effect=True)
     def construct(self, gradients):
         params = self.params
         moments = self.moments

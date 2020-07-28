@@ -82,6 +82,7 @@ class Cloner {
   void AddChildGraphs(const FuncGraphPtr &func_graph);
   void AddTotalGraphs(const FuncGraphPtr &func_graph);
   bool CheckStatus(const FuncGraphPtr &func_graph, bool is_inline);
+  void CloneOrder(const FuncGraphPtr &func_graph, const FuncGraphPtr &target_func_graph);
   void CloneAllNodes(const FuncGraphPtr &func_graph, const FuncGraphPtr &target_func_graph);
   void CloneFuncGraphValueNodes(const FuncGraphPtr &func_graph, const FuncGraphPtr &target_func_graph);
   void CloneFuncGraphDefaultValues(const FuncGraphPtr &func_graph, const FuncGraphPtr &target_func_graph);

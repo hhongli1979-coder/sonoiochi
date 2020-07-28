@@ -34,7 +34,9 @@
 namespace mindspore {
 namespace parse {
 
-FuncGraphPtr ParsePythonCode(const py::object &obj, const std::string &python_mod_get_parse_method) {
+FuncGraphPtr ParsePythonCode(const py::object &obj, const std::string &effect_flag,
+                             const std::string &python_mod_get_parse_method) {
+  MS_LOG(ERROR) << "ParsePythonCode: " << effect_flag;
   (void)python_adapter::set_python_scoped();
 
   if (obj == nullptr || py::isinstance<py::none>(obj)) {
@@ -50,8 +52,7 @@ FuncGraphPtr ParsePythonCode(const py::object &obj, const std::string &python_mo
   }
 
   auto parser = std::make_shared<Parser>(ast);
-
-  FuncGraphPtr func_graph = parser->ParseFuncGraph();
+  FuncGraphPtr func_graph = parser->ParseFuncGraph(effect_flag);
   if (func_graph == nullptr) {
     MS_LOG(ERROR) << "Parse python code failed, errcode = " << parser->errcode();
     return nullptr;
@@ -131,10 +132,10 @@ void Parser::CleanParserResource() {
   ScopeManager::GetInstance().ClearScope();
 }
 
-FuncGraphPtr Parser::ParseFuncGraph() {
+FuncGraphPtr Parser::ParseFuncGraph(const std::string &effect_flag) {
   // get ast FunctionDef node
   py::object node = ast_->GetAstNode();
-  FunctionBlockPtr pFnBlock = ParseFunction(node);
+  FunctionBlockPtr pFnBlock = ParseFunction(node, effect_flag);
   if (errcode() != PARSE_SUCCESS) {
     MS_LOG(ERROR) << "Parse function error, code is " << errcode();
     return nullptr;
@@ -214,7 +215,8 @@ ScopePtr Parser::GetScopeForParseFunction() {
   return scope;
 }
 
-FunctionBlockPtr Parser::ParseFunction(const py::object &node, const FunctionBlockPtr &block) {
+FunctionBlockPtr Parser::ParseFunction(const py::object &node, const std::string &effect_flag,
+                                       const FunctionBlockPtr &block) {
   ScopePtr scope = GetScopeForParseFunction();
   // the node created in the parsefunction context, will inherit the scope created using scope_guard
   ScopeGuard scope_guard(scope);
@@ -225,6 +227,13 @@ FunctionBlockPtr Parser::ParseFunction(const py::object &node, const FunctionBlo
   } else {
     func_graph_ = pFunBlock->func_graph();
   }
+
+  // Infect FuncGraph to have side effect
+  if (!effect_flag.empty()) {
+    func_graph_->set_flag(effect_flag, true);
+    MS_LOG(ERROR) << "Pass flag to: " << func_graph_->ToString();
+  }
+
   pFunBlock->Mature();
   auto current_fg = pFunBlock->func_graph();
   auto function_name = py::cast<std::string>(python_adapter::GetPyObjAttr(node, "name"));
@@ -733,7 +742,7 @@ AnfNodePtr Parser::ParseBoolOp(const FunctionBlockPtr &block, const py::object &
 // Process a function def
 FunctionBlockPtr Parser::ParseFunctionDef(const FunctionBlockPtr &block, const py::object &node) {
   MS_LOG(DEBUG) << "Process ast FunctionDef";
-  FunctionBlockPtr function_block = ParseFunction(node, block);
+  FunctionBlockPtr function_block = ParseFunction(node, "", block);
   MS_EXCEPTION_IF_NULL(function_block);
 
   // get function name

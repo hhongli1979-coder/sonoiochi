@@ -246,6 +246,9 @@ class CNode : public AnfNode {
   void set_in_forward_flag(bool flag) { in_forward_flag_ = flag; }
   bool in_forward_flag() const { return in_forward_flag_; }
 
+  void set_is_barrier(bool flag) { is_barrier_ = flag; }
+  bool is_barrier() const { return is_barrier_; }
+
   VarPtr func_graph_as_var() const { return func_graph_as_var_; }
 
  private:
@@ -253,6 +256,7 @@ class CNode : public AnfNode {
   VarPtr func_graph_as_var_;
   bool stop_gradient_;
   bool in_forward_flag_ = false;
+  bool is_barrier_ = false;
   ValuePtr forward_ = nullptr;
 };
 
@@ -272,7 +276,7 @@ class ANode : public AnfNode {
 class Parameter : public ANode {
  public:
   explicit Parameter(const FuncGraphPtr &func_graph)
-      : ANode(func_graph), name_(""), has_default_(false), default_param_(nullptr) {}
+      : ANode(func_graph), name_(""), has_default_(false), has_side_effect_(false), default_param_(nullptr) {}
   ~Parameter() override = default;
   MS_DECLARE_PARENT(Parameter, ANode);
 
@@ -287,6 +291,10 @@ class Parameter : public ANode {
     default_param_ = param;
     has_default_ = true;
   }
+
+  void set_has_side_effect(bool has_side_effect) { has_side_effect_ = has_side_effect; }
+  bool has_side_effect() const { return has_side_effect_; }
+
   ParamValuePtr default_param() const { return default_param_; }
 
   bool operator==(const AnfNode &other) const override {
@@ -303,6 +311,7 @@ class Parameter : public ANode {
  private:
   std::string name_;
   bool has_default_;
+  bool has_side_effect_;
   ParamValuePtr default_param_;
 };
 using ParameterPtr = std::shared_ptr<Parameter>;
@@ -417,6 +426,9 @@ bool IsPrimitiveCNode(const AnfNodePtr &node, const PrimitivePtr &value = nullpt
 
 // used to get PrimitivePtr from a cnode first input
 PrimitivePtr GetCNodePrimitive(const AnfNodePtr &node);
+
+// used to get FuncGraphPtr from a cnode first input
+FuncGraphPtr GetCNodeFuncGraph(const AnfNodePtr &node);
 
 // used to check whether an AnfNode is a valuenode having some Primitive value
 bool IsPrimitive(const AnfNodePtr &node, const PrimitivePtr &value);

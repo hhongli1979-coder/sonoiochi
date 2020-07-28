@@ -48,6 +48,7 @@ class FunctionBlock : public std::enable_shared_from_this<FunctionBlock> {
   virtual ~FunctionBlock() {}
 
   FuncGraphPtr func_graph() { return func_graph_; }
+  void SetFuncGraphFlag(std::string flag, bool status);
   void WriteVariable(const std::string &var_name, const AnfNodePtr &node);
   AnfNodePtr ReadVariable(const std::string &var_name);
   void AddPrevBlock(const FunctionBlockPtr &block);
@@ -110,6 +111,8 @@ class FunctionBlock : public std::enable_shared_from_this<FunctionBlock> {
   // other depend need to insert before function return nodes.
   // summary or some other node
   std::vector<AnfNodePtr> auto_depends_;
+
+  std::map<std::string, bool> flags_;
 };
 
 }  // namespace parse

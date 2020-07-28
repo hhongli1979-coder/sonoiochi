@@ -262,8 +262,8 @@ bool ConvertSlice(const py::object &obj, ValuePtr *const data) {
   return true;
 }
 
-bool ConvertCellObjToFuncGraph(py::object obj, ValuePtr *const data) {
-  FuncGraphPtr func_graph = ConvertToFuncGraph(obj);
+bool ConvertCellObjToFuncGraph(py::object obj, ValuePtr *const data, bool has_effect) {
+  FuncGraphPtr func_graph = ConvertToFuncGraph(obj, PYTHON_MOD_GET_PARSE_METHOD, has_effect);
   if (func_graph == nullptr) {
     MS_LOG(ERROR) << "Parse resolve function error.";
     return false;
@@ -287,7 +287,9 @@ bool ConvertCellObjToFuncGraph(py::object obj, ValuePtr *const data) {
   return true;
 }
 
-bool ConvertOtherObj(py::object obj, ValuePtr *const data) {
+bool ConvertOtherObj(py::object obj, ValuePtr *const data, bool has_effect) {
+  MS_LOG(ERROR) << "ConvertOtherObj effect flag: " << has_effect;
+
   auto obj_type = data_converter::GetObjType(obj);
   MS_LOG(DEBUG) << "Converting the object(" << ((std::string)py::str(obj)) << ") detail type: " << obj_type << " ";
   if (obj_type == RESOLVE_TYPE_CLASS_TYPE) {
@@ -299,7 +301,7 @@ bool ConvertOtherObj(py::object obj, ValuePtr *const data) {
   }
   if (obj_type == RESOLVE_TYPE_FUNCTION || obj_type == RESOLVE_TYPE_METHOD) {
     MS_LOG(DEBUG) << "Convert the obj to func graph, type is " << obj_type;
-    FuncGraphPtr func_graph = ConvertToFuncGraph(obj);
+    FuncGraphPtr func_graph = ConvertToFuncGraph(obj, PYTHON_MOD_GET_PARSE_METHOD, has_effect);
     if (func_graph == nullptr) {
       MS_LOG(ERROR) << "Parse resolve function error.";
       return false;
@@ -311,7 +313,7 @@ bool ConvertOtherObj(py::object obj, ValuePtr *const data) {
     // Create the namespace for common class instance
     // When the obj is Cell, default parse the 'construct'
     if (data_converter::IsCellInstance(obj)) {
-      return ConvertCellObjToFuncGraph(obj, data);
+      return ConvertCellObjToFuncGraph(obj, data, has_effect);
     }
 
     py::module mod = python_adapter::GetPyModule(PYTHON_MOD_PARSE_MODULE);
@@ -324,7 +326,7 @@ bool ConvertOtherObj(py::object obj, ValuePtr *const data) {
 }
 }  // namespace
 
-bool ConvertData(const py::object &obj, ValuePtr *const data, bool use_signature) {
+bool ConvertData(const py::object &obj, ValuePtr *const data, bool use_signature, bool has_effect) {
   // check parameter valid
   if (data == nullptr) {
     MS_LOG(ERROR) << "Data is null pointer";
@@ -378,7 +380,7 @@ bool ConvertData(const py::object &obj, ValuePtr *const data, bool use_signature
     auto to_convert = py::cast<py::object>(python_adapter::GetPyObjAttr(obj, "default_input"));
     ret = ConvertData(to_convert, &converted);
   } else {
-    ret = ConvertOtherObj(obj, &converted);
+    ret = ConvertOtherObj(obj, &converted, has_effect);
   }
 
   *data = converted;
@@ -386,7 +388,9 @@ bool ConvertData(const py::object &obj, ValuePtr *const data, bool use_signature
 }
 
 // convert data to graph
-FuncGraphPtr ConvertToFuncGraph(const py::object &obj, const std::string &python_mod_get_parse_method) {
+FuncGraphPtr ConvertToFuncGraph(const py::object &obj, const std::string &python_mod_get_parse_method,
+                                bool has_effect) {
+  MS_LOG(ERROR) << "ConvertToFuncGraph effect flag: " << has_effect;
   std::vector<std::string> results = data_converter::GetObjKey(obj);
   std::string obj_id = results[0] + python_mod_get_parse_method;
   std::string obj_key = results[1];
@@ -401,7 +405,8 @@ FuncGraphPtr ConvertToFuncGraph(const py::object &obj, const std::string &python
     }
   }
 
-  func_graph = ParsePythonCode(obj, python_mod_get_parse_method);
+  func_graph = has_effect ? ParsePythonCode(obj, GRAPH_FLAG_HAS_EFFECT, python_mod_get_parse_method) :
+               ParsePythonCode(obj, "", python_mod_get_parse_method);
   if (func_graph == nullptr) {
     MS_LOG(ERROR) << "Parse resolve function error.";
     return nullptr;

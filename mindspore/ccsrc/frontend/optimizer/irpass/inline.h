@@ -121,6 +121,16 @@ class InlinerBase : public AnfVisitor {
       }
     }
 
+    if (fg->has_flag(GRAPH_FLAG_HAS_EFFECT)) {
+      MS_LOG(ERROR) << fg->ToString() << " pass effect 1 to " << node->func_graph()->ToString();
+      node->func_graph()->set_flag(GRAPH_FLAG_HAS_EFFECT, true);
+    }
+
+    if (fg->has_flag(GRAPH_FLAG_EFFECT_PATIAL_ORDER)) {
+      MS_LOG(ERROR) << fg->ToString() << " pass effect 2 to " << node->func_graph()->ToString();
+      node->func_graph()->set_flag(GRAPH_FLAG_EFFECT_PATIAL_ORDER, true);
+    }
+
     Reset();
     bool is_match = false;
     for (auto &criterion : criterions_) {
@@ -150,6 +160,16 @@ class InlinerBase : public AnfVisitor {
       auto out_node = fg->output();
       mng->MoveAllCNodeDropGraph(fg, node->func_graph(), inputs[0]->scope());
       return out_node;
+    }
+
+    if (fg->has_flag(GRAPH_FLAG_HAS_EFFECT)) {
+      MS_LOG(ERROR) << fg->ToString() << " pass effect 3 to " << node->func_graph()->ToString();
+      node->func_graph()->set_flag(GRAPH_FLAG_HAS_EFFECT, true);
+    }
+
+    if (fg->has_flag(GRAPH_FLAG_EFFECT_PATIAL_ORDER)) {
+      MS_LOG(ERROR) << fg->ToString() << " pass effect 4 to " << node->func_graph()->ToString();
+      node->func_graph()->set_flag(GRAPH_FLAG_EFFECT_PATIAL_ORDER, true);
     }
 
     return InlineClone(fg, node->func_graph(), params, inputs[0]->scope());

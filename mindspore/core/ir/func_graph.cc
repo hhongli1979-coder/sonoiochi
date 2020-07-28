@@ -132,9 +132,9 @@ CNodePtr FuncGraph::NewCNodeWithScope(const std::vector<AnfNodePtr> &inputs, con
 }
 
 void FuncGraph::DumpCNodeList() {
-  MS_LOG(INFO) << "FuncGraph " << ToString() << " has following CNode in code order:";
+  MS_LOG(ERROR) << "FuncGraph " << ToString() << " has following CNode in code order:";
   for (const auto &cnode : order_) {
-    MS_LOG(INFO) << cnode->DebugString();
+    MS_LOG(ERROR) << cnode->DebugString();
   }
 }
 
@@ -605,7 +605,7 @@ void FuncGraph::EraseUnusedNodeInOrder(const AnfNodePtr &n) {
 
 void FuncGraph::CheckOrder() {
   if (has_flag(GRAPH_FLAG_HAS_EFFECT)) {
-    MS_LOG(DEBUG) << "Check graph " << ToString();
+    MS_LOG(ERROR) << "Check graph " << ToString();
     for (auto it = order_.begin(); it != order_.end(); (void)it++) {
       for (const auto &input_node : (*it)->inputs()) {
         if (input_node && input_node->isa<CNode>() && input_node->func_graph() == shared_from_base<FuncGraph>()) {

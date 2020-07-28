@@ -20,7 +20,13 @@ namespace mindspore {
 const char GRAPH_FLAG_MIX_PRECISION_FP16[] = "fp16";
 const char GRAPH_FLAG_MIX_PRECISION_FP32[] = "fp32";
 const char GRAPH_FLAG_HAS_EFFECT[] = "has_effect";
-const char GRAPH_FLAG_EFFECT_PATIAL_ORDER[] = "_effect_patial_order";
+const char GRAPH_FLAG_EFFECT_PATIAL_ORDER[] = "_effect_partial_order";
 const char GRAPH_FLAG_RANDOM_EFFECT[] = "_random_effect";
 const char GRAPH_FLAG_SIDE_EFFECT[] = "_side_effect";
+
+const char kPrimHasIOEffect[] = "_io_side_effect_flag";
+const char kPrimHasMemEffect[] = "_mem_side_effect_flag";
+const char kDependHasEffect[] = "_depend_side_effect_flag";
+const char kDependHasMemEffect[] = "_depend_mem_side_effect_flag";
+const char kDependRwOrder[] = "_depend_rw_order_flag";
 }  // namespace mindspore

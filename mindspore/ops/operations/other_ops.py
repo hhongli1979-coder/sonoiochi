@@ -55,6 +55,7 @@ class Assign(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         self.init_prim_io_names(inputs=['ref', 'value'], outputs=['output'])
+        self.add_prim_attr("_mem_side_effect_flag", True)
 
     def infer_shape(self, variable, value):
         return variable

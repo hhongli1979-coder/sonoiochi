@@ -152,8 +152,9 @@ bool ResolveObjectToNode(const FuncGraphPtr &func_graph, const py::object &obj, 
     }
     output = NewCNode(args, func_graph);
   } else {
+    MS_LOG(ERROR) << "ResolveObjectToNode effect flag: " << func_graph->has_flag(GRAPH_FLAG_HAS_EFFECT);
     ValuePtr convert_result = nullptr;
-    bool converted = ConvertData(obj, &convert_result, parse::python_adapter::UseSignatureInResolve());
+    bool converted = ConvertData(obj, &convert_result, parse::python_adapter::UseSignatureInResolve(), func_graph->has_flag(GRAPH_FLAG_HAS_EFFECT));
     if (!converted) {
       MS_LOG(ERROR) << "Convert data failed";
       return false;
@@ -232,6 +233,7 @@ bool TransformVectorFuncValueNode(const FuncGraphManagerPtr &manager, const Func
 // resolve the python obj, and if the resovled node is valuenode with graphs, add the graphs to manager
 AnfNodePtr ResolveObjectAndAddToManager(const FuncGraphManagerPtr &manager, const py::object &obj,
                                         const AnfNodePtr &node) {
+  MS_LOG(ERROR) << "Parse Resolve: " << node->ToString() << " " << node->func_graph()->ToString() << " " << node->func_graph()->has_flag(GRAPH_FLAG_HAS_EFFECT);
   ScopeGuard scope_guard(node->scope());
   AnfNodePtr resolved_node = nullptr;
   TraceManager::DebugTrace(std::make_shared<TraceResolve>(node->debug_info()));

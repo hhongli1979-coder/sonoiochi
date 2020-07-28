@@ -88,7 +88,7 @@ class Parser {
   explicit Parser(const std::shared_ptr<ParseAst> &ast);
 
   ~Parser() {}
-  FuncGraphPtr ParseFuncGraph();
+  FuncGraphPtr ParseFuncGraph(const std::string &effect_flag);
   FuncGraphPtr func_graph() const { return func_graph_; }
   ParseStatusCode errcode() const { return errcode_; }
   std::shared_ptr<ParseAst> ast() const { return ast_; }
@@ -179,7 +179,8 @@ class Parser {
   // generate argument default value for ast  function node
   void GenerateArgsDefaultValueForFunction(const FunctionBlockPtr &block, const py::object &function_node);
   // parse ast function node
-  FunctionBlockPtr ParseFunction(const py::object &function_node, const FunctionBlockPtr &block = nullptr);
+  FunctionBlockPtr ParseFunction(const py::object &function_node, const std::string &effect_flag,
+                                 const FunctionBlockPtr &block = nullptr);
   // parse ast statements
   FunctionBlockPtr ParseStatements(FunctionBlockPtr block, const py::object &stmt_node);
   // parse one ast statement node

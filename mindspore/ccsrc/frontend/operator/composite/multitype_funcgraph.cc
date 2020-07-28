@@ -124,7 +124,9 @@ FuncGraphPtr MultitypeFuncGraph::GenerateFromTypes(const TypePtrList &types) {
   std::ostringstream buffer;
   buffer << types;
   if (py_fn != py::none()) {
-    FuncGraphPtr func_graph = parse::ParsePythonCode(py_fn);
+    MS_LOG(ERROR) << "Multitype FuncGraph: " << ToString() << " flag: " << has_flags(GRAPH_FLAG_HAS_EFFECT);
+    FuncGraphPtr func_graph = has_flags(GRAPH_FLAG_HAS_EFFECT) ? parse::ParsePythonCode(py_fn, GRAPH_FLAG_HAS_EFFECT) :
+                              parse::ParsePythonCode(py_fn);
     if (func_graph == nullptr) {
       MS_LOG(EXCEPTION) << "Fail to parse overload function " << buffer.str();
     }
@@ -141,6 +143,7 @@ FuncGraphPtr MultitypeFuncGraph::GenerateFromTypes(const TypePtrList &types) {
       << "`, corresponding location info:\n";
   int idx = 0;
   for (auto &item : fn_cache_py_) {
+    MS_LOG(ERROR) << "Multitype FuncGraph: cache " << has_flags(GRAPH_FLAG_HAS_EFFECT);
     FuncGraphPtr func_graph = parse::ParsePythonCode(item.second);
     if (func_graph == nullptr) {
       MS_LOG(WARNING) << "Fail to parse Python code for function `" << name_ << "`.";

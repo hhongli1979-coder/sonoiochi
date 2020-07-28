@@ -195,15 +195,26 @@ bool SymbolResolveAction(const ResourcePtr &res) {
     MS_LOG(EXCEPTION) << "SymbolResolve error, graph is null";
   }
   FuncGraphPtr func_graph = res->func_graph();
+  // Remove unused nodes in cnode order list.
+
   auto succ = parse::ResolveFuncGraph(func_graph, res);
 
-  // Remove unused nodes in cnode order list.
+  MS_LOG(ERROR) << "SymbolResolve func_graph: " << func_graph->ToString();
+  MS_LOG(ERROR) << "SymbolResolve effect: " << func_graph->has_flag(GRAPH_FLAG_HAS_EFFECT);
   func_graph->EraseUnusedNodeInOrder();
   func_graph->ReleaseFullOrderToEffectOrder();
+  //func_graph->SetMemSideEffect();
+  //func_graph->set_flag(GRAPH_FLAG_HAS_EFFECT, false);
+
+  MS_LOG(ERROR) << "SymbolResolve func_graphs_used_total size: " << func_graph->func_graphs_used_total().size();
   for (auto fg : func_graph->func_graphs_used_total()) {
     MS_EXCEPTION_IF_NULL(fg);
+    MS_LOG(ERROR) << "SymbolResolve func_graphs_used_total: " << fg->ToString();
+    MS_LOG(ERROR) << "SymbolResolve effect: " << fg->has_flag(GRAPH_FLAG_HAS_EFFECT);
     fg->EraseUnusedNodeInOrder();
     fg->ReleaseFullOrderToEffectOrder();
+    //fg->SetMemSideEffect();
+    //fg->set_flag(GRAPH_FLAG_HAS_EFFECT, false);
   }
   return succ;
 }
@@ -251,6 +262,49 @@ bool AbstractSpecializeAction(const ResourcePtr &res) {
   // Specialize
   FuncGraphPtr new_fg = ProgramSpecialize(res, result.context->func_graph(), result.context);
   res->set_func_graph(new_fg);
+
+  // Add Depend
+  MS_LOG(ERROR) << "AbstractSpecialize func_graph: " << new_fg->ToString();
+  MS_LOG(ERROR) << "AbstractSpecialize effect: " << new_fg->has_flag(GRAPH_FLAG_HAS_EFFECT);
+  MS_LOG(ERROR) << "AbstractSpecialize effect: " << new_fg->has_flag(GRAPH_FLAG_EFFECT_PATIAL_ORDER);
+  new_fg->EraseUnusedNodeInOrder();
+  new_fg->ReleaseFullOrderToEffectOrder();
+
+  auto &cnodes = new_fg->func_graph_cnodes_index();
+  for (auto &cnode : cnodes) {
+    auto parent = cnode.first->first->cast<CNodePtr>();
+    auto valuenode = parent->input(cnode.first->second);
+    MS_LOG(ERROR) << "AbstractSpecialize parent: " << parent->ToString() <<
+                     "fg: " << parent->func_graph()->ToString() <<
+                     " index: " << cnode.first->second << " valuenode: " <<
+                     parent->input(cnode.first->second)->ToString();
+  }
+  auto &used = new_fg->func_graphs_used();
+  for (auto &fg : used) {
+    MS_LOG(ERROR) << "AbstractSpecialize children: " << fg.first->ToString() << " index: " << fg.second;
+  }
+
+  for (auto fg : new_fg->func_graphs_used_total()) {
+    MS_EXCEPTION_IF_NULL(fg);
+    MS_LOG(ERROR) << "AbstractSpecialize func_graphs_used_total: " << fg->ToString();
+    MS_LOG(ERROR) << "AbstractSpecialize effect: " << fg->has_flag(GRAPH_FLAG_HAS_EFFECT);
+    MS_LOG(ERROR) << "AbstractSpecialize effect: " << fg->has_flag(GRAPH_FLAG_EFFECT_PATIAL_ORDER);
+    fg->EraseUnusedNodeInOrder();
+    fg->ReleaseFullOrderToEffectOrder();
+    auto &cnodes = fg->func_graph_cnodes_index();
+    for (auto &cnode : cnodes) {
+      auto parent = cnode.first->first->cast<CNodePtr>();
+      auto valuenode = parent->input(cnode.first->second);
+      MS_LOG(ERROR) << "AbstractSpecialize total parent: " << parent->ToString() <<
+                    "fg: " << parent->func_graph()->ToString() <<
+                    " index: " << cnode.first->second << " valuenode: " <<
+                    parent->input(cnode.first->second)->ToString();
+    }
+    auto &used = fg->func_graphs_used();
+    for (auto &fg : used) {
+      MS_LOG(ERROR) << "AbstractSpecialize total children: " << fg.first->ToString() << " index: " << fg.second;
+    }
+  }
 
   MS_LOG(DEBUG) << "End graph: " << new_fg->ToString() << ", return: " << new_fg->get_return()->DebugString(true);
   return true;

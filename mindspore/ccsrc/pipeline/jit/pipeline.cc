@@ -623,13 +623,13 @@ void Pipeline::Run() {
 #endif
       bool result = true;
       WITH(MsProfile::GetProfile()->Step(action.first))[&result, &action, this]() {
-        MS_LOG(DEBUG) << "Action " << action.first << " start ...";
+        MS_LOG(ERROR) << "Action " << action.first << " start ...";
 #ifdef ENABLE_LOAD_ANF_IR
         RunPipelineAction(action, resource_, &result);
 #else
         result = action.second(resource_);
 #endif
-        MS_LOG(DEBUG) << "Action " << action.first << " end.";
+        MS_LOG(ERROR) << "Action " << action.first << " end.";
       };
       if (!result) {
         MS_LOG(EXCEPTION) << "Pipeline running to end, failed in step:" << action.first;
@@ -647,11 +647,11 @@ void Pipeline::Run() {
           // generate IR file in a heavily commented format, which can also be reloaded
           ExportIR(base_name + ".dat", std::to_string(i), graph);
         }
-#ifdef MS_DEBUG
+//#ifdef MS_DEBUG
         // Dump graph cnode list
         MS_LOG(INFO) << "Show CNode list after " << action.first;
         graph->DumpCNodeList();
-#endif
+//#endif
       }
       if (resource_->func_graph() != nullptr) {
         auto func_graph = resource_->func_graph();
