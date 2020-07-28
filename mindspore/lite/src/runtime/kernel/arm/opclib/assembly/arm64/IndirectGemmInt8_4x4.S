@@ -7,7 +7,7 @@
 .type IndirectGemmInt8_4x4, %function
 #endif
 
-// void IndirectGemmInt8_4x4(uint8_t *output, int8_t *input, int8_t *weight, int32_t *bias, size_t ksize, size_t ic4,
+// void IndirectGemmInt8_4x4(int8_t *output, int8_t *input, int8_t *weight, int32_t *bias, size_t ksize, size_t ic4,
 // size_t oc, size_t offset, int32_t *input_sum, size_t act_min, size_t act_max, size_t out_zp, size_t out_multiplier,
 // size_t shift_before, size_t shift_after);
 // x0: output, x1: input, x2: weight, x3: bias, x4: kSize, x5: ic4, x6: oc, x7: offset
@@ -258,10 +258,10 @@ IndirectGemmInt8_4x4:
 
                 sqxtn v13.4h, v16.4s
                 sqxtn2 v13.8h, v20.4s
-                sqxtun v15.8b, v13.8h
+                sqxtn v15.8b, v13.8h
                 sqxtn v14.4h, v24.4s
                 sqxtn2 v14.8h, v28.4s
-                sqxtun2 v15.16b, v14.8h
+                sqxtn2 v15.16b, v14.8h
 
             // prefetching is not prefered while writing results in spite of cache missings
             // you could try prfm pstl2strm
