@@ -43,7 +43,7 @@ int ResizeBilinear(const float *input_data, float *output_data, const int *input
 
   int o[5];  // n c4 h w 4
   for (o[0] = 0; o[0] < n; o[0]++) {
-    for (o[1] = tid % thread_num; o[1] < c4; o[1] += thread_num) {
+    for (o[1] = tid; o[1] < c4; o[1] += thread_num) {
       for (o[2] = 0; o[2] < new_height; o[2]++) {
         float actual_y = (float)(o[2]) * height_scale;
         int y_left = (int)(floor(actual_y));
@@ -118,7 +118,7 @@ int ResizeNearestNeighbor(const float *input_data, float *output_data, const int
   float width_scale = (float)(input_shape[2]) / (float)(output_shape[2]);
 
   for (batch = 0; batch < output_shape[0]; batch++) {
-    for (y = tid % thread_num; y < output_shape[1]; y += thread_num) {
+    for (y = tid; y < output_shape[1]; y += thread_num) {
       int actual_y = (int)(floor((float)(y) * height_scale));
       int input_y = actual_y < input_shape[1] ? actual_y : input_shape[1] - 1;
       for (x = 0; x < output_shape[2]; x++) {

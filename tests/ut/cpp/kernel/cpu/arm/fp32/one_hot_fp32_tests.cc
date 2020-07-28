@@ -50,7 +50,6 @@ void TestOneHotFp32::SetUp() {
 }
 
 void TestOneHotFp32::TearDown() {
-  MS_LOG(ERROR) << "TEAR DOWN";
   if (param != nullptr) {
     delete (param);
     param = nullptr;

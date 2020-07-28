@@ -20,30 +20,50 @@
 #include "src/ir/tensor.h"
 
 namespace mindspore::lite {
+namespace {
+constexpr size_t kInputSize = 1;
+constexpr size_t kOutputSize = 1;
+}  // namespace
 int Reduce::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) {
-  MS_ASSERT(this->primitive != nullptr);
+  if (inputs_.size() != kInputSize || outputs_.size() != kOutputSize) {
+    return RET_ERROR;
+  }
   auto input = inputs_.front();
-  MS_ASSERT(input != nullptr);
   auto output = outputs_.front();
-  MS_ASSERT(output != nullptr);
+  if (input == nullptr || output == nullptr) {
+    return RET_NULL_PTR;
+  }
+  if (this->primitive == nullptr) {
+    return RET_NULL_PTR;
+  }
   auto reduce_prim = this->primitive->value_as_Reduce();
+  bool keep_dims = static_cast<bool>(reduce_prim->keepDims());
   std::vector<int> in_shape = input->shape();
   std::vector<int> out_shape;
-  auto num_axes = reduce_prim->axes()->size();
-  std::vector<int> axes;
-  axes.insert(axes.begin(), reduce_prim->axes()->begin(), reduce_prim->axes()->end());
-  auto keep_dims = reduce_prim->keepDims();
-  MS_ASSERT(inputs_.size() == kSingleNum);
+  const auto &axes = reduce_prim->axes();
+  auto num_axes = axes->size();
+  // reduce on all axes
+  if (num_axes == 0) {
+    if (keep_dims) {
+      for (auto i = 0; i < in_shape.size(); i++) {
+        out_shape.push_back(1);
+      }
+    }
+    output->set_shape(out_shape);
+    output->set_data_type(input->data_type());
+    return RET_OK;
+  }
+
+  // reduce on selected axes
   for (size_t i = 0; i < in_shape.size(); i++) {
-    bool is_axis = false;
+    bool reduce_axis = false;
     for (int idx = 0; idx < num_axes; ++idx) {
-      int axes_i = axes[idx];
-      if (axes_i == i) {
-        is_axis = true;
+      if (static_cast<size_t>((*axes)[idx]) == i) {
+        reduce_axis = true;
         break;
       }
     }
-    if (is_axis) {
+    if (reduce_axis) {
       if (keep_dims) {
         out_shape.push_back(1);
       }
@@ -56,4 +76,3 @@ int Reduce::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor
   return RET_OK;
 }
 }  // namespace mindspore::lite
-
