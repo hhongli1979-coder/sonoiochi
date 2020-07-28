@@ -164,14 +164,14 @@ int ConvolutionBaseCPUKernel::SetQuantParam() {
 }
 
 void ComputeQuantOutRange(ConvParameter *conv_param) {
-  int32_t min = std::numeric_limits<uint8_t>::min();
-  int32_t max = std::numeric_limits<uint8_t>::max();
+  int32_t min = std::numeric_limits<int8_t>::min();
+  int32_t max = std::numeric_limits<int8_t>::max();
   float scale = conv_param->conv_quant_arg_.quant_args_[2][0].scale_;
   int32_t zp = conv_param->conv_quant_arg_.quant_args_[2][0].zp_;
   bool is_relu = conv_param->is_relu_;
   bool is_relu6 = conv_param->is_relu6_;
-  uint8_t quantized_zero = QuantizeToUint8(0, scale, zp);
-  uint8_t quantized_six = QuantizeToUint8(6, scale, zp);
+  int32_t quantized_zero = QuantizeToInt8(0, scale, zp);
+  int32_t quantized_six = QuantizeToInt8(6, scale, zp);
   if (is_relu) {
     min = min > quantized_zero ? min : quantized_zero;
   } else if (is_relu6) {

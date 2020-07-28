@@ -26,14 +26,16 @@ using mindspore::lite::RET_OK;
 
 namespace mindspore::kernel {
 int PoolingInt8CPUKernel::Init() {
-  MS_ASSERT(inputs_.size() == 1);
-  MS_ASSERT(outputs_.size() == 1);
   auto ret = PoolingBaseCPUKernel::Init();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "PoolingBase Init failed.";
     return RET_ERROR;
   }
-  SetQuantParam();
+  ret = SetQuantParam();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Set pooling quant param failed.";
+    return RET_ERROR;
+  }
   return RET_OK;
 }
 
@@ -45,6 +47,11 @@ int PoolingInt8CPUKernel::ReSize() {
     return RET_ERROR;
   }
   SetQuantParam();
+  ret = SetQuantParam();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Set pooling quant param failed.";
+    return RET_ERROR;
+  }
   return RET_OK;
 }
 

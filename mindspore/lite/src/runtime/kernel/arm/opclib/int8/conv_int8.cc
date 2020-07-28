@@ -24,16 +24,16 @@ void IndirectGemmInt16to32_8x4(int32_t *dst, const int16_t *src, const int16_t *
                                size_t oc4, size_t offset);
 
 #ifdef ENABLE_ARM64
-void IndirectGemmInt8_24x4_dp(uint8_t *dst, const int8_t *src, const int8_t *weight, const int32_t *bias, size_t ksize,
+void IndirectGemmInt8_24x4_dp(int8_t *dst, const int8_t *src, const int8_t *weight, const int32_t *bias, size_t ksize,
                               size_t ic4, size_t output_channel, size_t offset, const int32_t *input_sum,
                               size_t act_min, size_t act_max, size_t out_zp, size_t out_multiplier, size_t shift_before,
                               size_t shift_after);
-void IndirectGemmInt8_4x4(uint8_t *output, const int8_t *input, const int8_t *weight, const int32_t *bias, size_t ksize,
+void IndirectGemmInt8_4x4(int8_t *output, const int8_t *input, const int8_t *weight, const int32_t *bias, size_t ksize,
                           size_t ic4, size_t oc, size_t offset, const int32_t *input_sum, size_t act_min,
                           size_t act_max, size_t out_zp, size_t out_multiplier, size_t shift_before,
                           size_t shift_after);
 #elif defined(ENABLE_ARM32)
-void IndirectGemmInt8_2x4(uint8_t *output, const int8_t *input, const int8_t *weight, const int32_t *bias, size_t ksize,
+void IndirectGemmInt8_2x4(int8_t *output, const int8_t *input, const int8_t *weight, const int32_t *bias, size_t ksize,
                           size_t ic4, size_t oc, size_t offset, const int32_t *input_sum, size_t act_min,
                           size_t act_max, size_t out_zp, size_t out_multiplier, size_t shift_before,
                           size_t shift_after);
@@ -42,13 +42,13 @@ void IndirectGemmInt8_2x4(uint8_t *output, const int8_t *input, const int8_t *we
 }
 
 #ifndef ENABLE_ARM
-void IndirectGemmInt8_24x4_dp(uint8_t *dst, const int8_t *src, const int8_t *weight, const int32_t *bias, size_t ksize,
+void IndirectGemmInt8_24x4_dp(int8_t *dst, const int8_t *src, const int8_t *weight, const int32_t *bias, size_t ksize,
                               size_t ic4, size_t output_channel, size_t offset, const int32_t *input_sum,
                               size_t act_min, size_t act_max, size_t out_zp, size_t out_multiplier, size_t shift_before,
                               size_t shift_after) {}
 #endif
 
-void IndirectGemmInt8(uint8_t *dst, int32_t *tmp_dst, const int8_t *src, const int8_t *weight, const int32_t *bias,
+void IndirectGemmInt8(int8_t *dst, int32_t *tmp_dst, const int8_t *src, const int8_t *weight, const int32_t *bias,
                       int ic4, size_t kernel_plane, size_t output_channel, const int32_t *input_sum,
                       ConvParameter *conv_param) {
   int32_t shift_before = conv_param->conv_quant_arg_.left_shift_[0];
@@ -94,13 +94,13 @@ void IndirectGemmInt8(uint8_t *dst, int32_t *tmp_dst, const int8_t *src, const i
       result += out_zp;
       result = result > act_min ? result : act_min;
       result = result < act_max ? result : act_max;
-      dst[dst_tile_offset] = (uint8_t)result;
+      dst[dst_tile_offset] = (int8_t)result;
     }  // tile_num loop
   }    // output_channel loop
 #endif
 }
 
-void IndirectGemmInt8Opt(uint8_t *dst, int32_t *tmp_dst, const int8_t *src, const int8_t *weight, const int32_t *bias,
+void IndirectGemmInt8Opt(int8_t *dst, int32_t *tmp_dst, const int8_t *src, const int8_t *weight, const int32_t *bias,
                          int ic4, size_t kernel_plane, size_t output_channel, const int32_t *input_sum,
                          ConvParameter *conv_param) {
   int32_t shift_before = conv_param->conv_quant_arg_.left_shift_[0];
@@ -142,7 +142,7 @@ void IndirectGemmInt8Opt(uint8_t *dst, int32_t *tmp_dst, const int8_t *src, cons
       result += out_zp;
       result = result > act_min ? result : act_min;
       result = result < act_max ? result : act_max;
-      dst[dst_tile_offset] = (uint8_t)result;
+      dst[dst_tile_offset] = (int8_t)result;
     }  // tile_num loop
   }    // output_channel loop
 #endif
@@ -192,8 +192,8 @@ void Conv3x3Uint8Gemm(int32_t *dst, const int16_t *src, const int16_t *weight, i
 }
 
 // int8 conv common
-void ConvInt8(uint8_t *input_data, int8_t *packed_input, int8_t *packed_weight, const int32_t *bias_data,
-              int32_t *tmp_dst, uint8_t *tmp_out, uint8_t *output_data, int32_t *input_sum, int task_id,
+void ConvInt8(int8_t *input_data, int8_t *packed_input, int8_t *packed_weight, const int32_t *bias_data,
+              int32_t *tmp_dst, int8_t *tmp_out, int8_t *output_data, int32_t *input_sum, int task_id,
               ConvParameter *conv_param) {
   int kernel_h = conv_param->kernel_h_;
   int kernel_w = conv_param->kernel_w_;
@@ -233,7 +233,7 @@ void ConvInt8(uint8_t *input_data, int8_t *packed_input, int8_t *packed_weight, 
 
       Im2ColPackUnitInt8(input_data + in_batch_offset, gemm_input, real_cal_num, start_index, input_sum, conv_param);
       if (real_cal_num == tile_n) {
-        uint8_t *gemm_output = output_data + out_offset;
+        int8_t *gemm_output = output_data + out_offset;
         IndirectGemmInt8(gemm_output, tmp_dst, gemm_input, packed_weight, bias_data, ic4, kernel_plane, out_channel,
                          input_sum, conv_param);
       } else {
@@ -246,8 +246,8 @@ void ConvInt8(uint8_t *input_data, int8_t *packed_input, int8_t *packed_weight, 
   }
 }
 
-void ConvInt8Opt(uint8_t *input_data, int8_t *packed_input, int8_t *packed_weight, const int32_t *bias_data,
-                 int32_t *tmp_dst, uint8_t *tmp_out, uint8_t *output_data, int32_t *input_sum, int task_id,
+void ConvInt8Opt(int8_t *input_data, int8_t *packed_input, int8_t *packed_weight, const int32_t *bias_data,
+                 int32_t *tmp_dst, int8_t *tmp_out, int8_t *output_data, int32_t *input_sum, int task_id,
                  ConvParameter *conv_param) {
   int kernel_h = conv_param->kernel_h_;
   int kernel_w = conv_param->kernel_w_;
@@ -289,7 +289,7 @@ void ConvInt8Opt(uint8_t *input_data, int8_t *packed_input, int8_t *packed_weigh
 
       Im2ColPackUnitInt8Opt(input_data + in_batch_offset, gemm_input, real_cal_num, start_index, input_sum, conv_param);
       if (real_cal_num == tile_n) {
-        uint8_t *gemm_output = output_data + out_offset;
+        int8_t *gemm_output = output_data + out_offset;
         IndirectGemmInt8Opt(gemm_output, tmp_dst, gemm_input, packed_weight, bias_data, ic4, kernel_plane, out_channel,
                             input_sum, conv_param);
       } else {
@@ -303,8 +303,8 @@ void ConvInt8Opt(uint8_t *input_data, int8_t *packed_input, int8_t *packed_weigh
 }
 
 // int8 convolution 3x3
-void Conv3x3Int8(int16_t *input_data, int16_t *transed_weight, const int32_t *bias_data, uint8_t *output_data,
-                 int16_t *tile_buffer, int16_t *block_unit_buffer, int32_t *tmp_dst_buffer, uint8_t *tmp_out,
+void Conv3x3Int8(int16_t *input_data, int16_t *transed_weight, const int32_t *bias_data, int8_t *output_data,
+                 int16_t *tile_buffer, int16_t *block_unit_buffer, int32_t *tmp_dst_buffer, int8_t *tmp_out,
                  int task_id, ConvParameter *conv_param) {
   // todo
   int thread_count = conv_param->thread_num_;
@@ -336,7 +336,6 @@ void Conv3x3Int8(int16_t *input_data, int16_t *transed_weight, const int32_t *bi
 
   // get real output
   for (int batch = 0; batch < output_batch; batch++) {
-    // todo
     // int batch_size = batch * output_channel * output_h * output_w;
     C4UnpackToHwcInt8(tmp_out, output_data, output_channel, output_h, output_w);
   }

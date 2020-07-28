@@ -38,7 +38,7 @@ class PoolingBaseCPUKernel : public LiteKernel {
   int Init() override;
   int ReSize() override { return RET_OK; };
   int Run() override { return RET_OK; };
-  void SetQuantParam();
+  int SetQuantParam();
   void FreeQuantParam();
 
  protected:

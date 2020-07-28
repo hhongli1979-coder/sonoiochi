@@ -34,8 +34,8 @@ void InitQuantParam(PoolingParameter *pool_param) {
   quant_args[0] = (QuantArg *)malloc(1 * sizeof(QuantArg));
   quant_args[1] = (QuantArg *)malloc(1 * sizeof(QuantArg));
   quant_args[0][0].scale_ = 0.0031228156f;
-  quant_args[0][0].zp_ = -127;
-  quant_args[1][0].scale_ = 0.0053939215686275f;
+  quant_args[0][0].zp_ = -108;
+  quant_args[1][0].scale_ = 0.0031228156f;
   quant_args[1][0].zp_ = -108;
   pool_param->quant_args_ = quant_args;
 }
@@ -147,7 +147,8 @@ TEST_F(TestPoolingInt8, MaxPoolTest1) {
   printf("single thread running time : %f ms\n", time_avg / 1000.0f);
 
   int bias = 0;
-  std::vector<int8_t> ground_truth = {16, 15, 22, 39, 39, 22, 39, 39, 39};
+  // 16, 15, 22, 39, 39, 22, 39, 39, 39
+  std::vector<int8_t> ground_truth = {87, 86, 97, 127, 127, 97, 127, 127, 127};
   std::cout << "==================output data=================" << std::endl;
   for (int i = 0; i < output_data_size; i++) {
     std::cout << (int)output_data[i] << " ,";

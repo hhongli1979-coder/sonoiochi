@@ -81,7 +81,7 @@ int ConvolutionInt8CPUKernel::InitWeightBias() {
   conv_param_->conv_quant_arg_.quant_args_[0][0].zp_ = input_zp;
 
   // init weight
-  auto origin_weight = reinterpret_cast<uint8_t *>(inputs_.at(kWeightIndex)->Data());
+  auto origin_weight = reinterpret_cast<int8_t *>(inputs_.at(kWeightIndex)->Data());
   packed_weight_ = reinterpret_cast<int8_t *>(malloc(pack_weight_size));
   if (packed_weight_ == nullptr) {
     MS_LOG(ERROR) << "malloc packed_weight_ failed.";
@@ -149,7 +149,7 @@ int ConvolutionInt8CPUKernel::InitTmpBuffer() {
   }
   memset(tmp_dst_, 0, tmp_dst_size);
 
-  tmp_out_ = reinterpret_cast<uint8_t *>(malloc(thread_count_ * tile_n * conv_param_->output_channel_));
+  tmp_out_ = reinterpret_cast<int8_t *>(malloc(thread_count_ * tile_n * conv_param_->output_channel_));
   if (tmp_out_ == nullptr) {
     MS_LOG(ERROR) << "malloc tmp_out_ failed.";
     return RET_ERROR;
@@ -180,7 +180,7 @@ int ConvolutionInt8CPUKernel::InitWeightBiasOpt() {
   conv_param_->conv_quant_arg_.quant_args_[0][0].zp_ = input_zp;
 
   // init weight
-  auto origin_weight = reinterpret_cast<uint8_t *>(inputs_.at(kWeightIndex)->Data());
+  auto origin_weight = reinterpret_cast<int8_t *>(inputs_.at(kWeightIndex)->Data());
   packed_weight_ = reinterpret_cast<int8_t *>(malloc(pack_weight_size));
   if (packed_weight_ == nullptr) {
     MS_LOG(ERROR) << "malloc packed_weight_ failed.";
@@ -247,7 +247,7 @@ int ConvolutionInt8CPUKernel::InitTmpBufferOpt() {
   }
   memset(tmp_dst_, 0, tmp_dst_size);
 
-  tmp_out_ = reinterpret_cast<uint8_t *>(malloc(thread_count_ * tile_n * conv_param_->output_channel_));
+  tmp_out_ = reinterpret_cast<int8_t *>(malloc(thread_count_ * tile_n * conv_param_->output_channel_));
   if (tmp_out_ == nullptr) {
     MS_LOG(ERROR) << "malloc tmp_out_ failed.";
     return RET_ERROR;
@@ -361,13 +361,13 @@ int ConvolutionInt8CPUKernel::ReSize() {
 }
 
 int ConvolutionInt8CPUKernel::RunImpl(int task_id) {
-  auto output_addr = reinterpret_cast<uint8_t *>(outputs_.at(kOutputIndex)->Data());
+  auto output_addr = reinterpret_cast<int8_t *>(outputs_.at(kOutputIndex)->Data());
   if (support_optimize_) {
-    ConvInt8Opt(reinterpret_cast<uint8_t *>(nhwc4_input_), packed_input_, packed_weight_,
+    ConvInt8Opt(reinterpret_cast<int8_t *>(nhwc4_input_), packed_input_, packed_weight_,
                 reinterpret_cast<int32_t *>(bias_data_), tmp_dst_, tmp_out_, output_addr, input_sum_, task_id,
                 conv_param_);
   } else {
-    ConvInt8(reinterpret_cast<uint8_t *>(nhwc4_input_), packed_input_, packed_weight_,
+    ConvInt8(reinterpret_cast<int8_t *>(nhwc4_input_), packed_input_, packed_weight_,
              reinterpret_cast<int32_t *>(bias_data_), tmp_dst_, tmp_out_, output_addr, input_sum_, task_id,
              conv_param_);
   }

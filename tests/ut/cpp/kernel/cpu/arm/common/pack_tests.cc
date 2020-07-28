@@ -199,10 +199,6 @@ TEST_F(TestPack, PackInputFp16) {
 #endif
 
 TEST_F(TestPack, PackInputUint8) {
-  // todo
-  size_t input_size;
-  std::string input_path = "./test_data/conv/convuint8_input_1_28_28_3.bin";
-  auto input_data = reinterpret_cast<uint8_t *>(mindspore::lite::ReadFile(input_path.c_str(), &input_size));
   auto conv_param = new ConvParameter;
   InitConvParamPack(conv_param);
   int kernel_h = conv_param->kernel_h_;
@@ -225,6 +221,14 @@ TEST_F(TestPack, PackInputUint8) {
   int unit_size = kernel_plane * channel_block * inchannel_block;
   int packed_input_size = output_tile_count * tile_n * unit_size;
 
+  // input
+  size_t input_size;
+  std::string input_path = "./test_data/conv/convuint8_input_1_28_28_3.bin";
+  auto input_data = reinterpret_cast<uint8_t *>(mindspore::lite::ReadFile(input_path.c_str(), &input_size));
+  auto int8_input = reinterpret_cast<int8_t *>(malloc(input_size));
+  for (int i = 0; i < input_size; i++) {
+    int8_input[i] = (int8_t)(input_data[i] - 128);
+  }
   auto packed_input = reinterpret_cast<int8_t *>(malloc(in_batch * packed_input_size));
   memset(packed_input, 0, in_batch * packed_input_size);
   int32_t *input_sum = (int32_t *)malloc(tile_n * thread_count * sizeof(int32_t));
@@ -237,7 +241,7 @@ TEST_F(TestPack, PackInputUint8) {
       int real_cal_num = (output_count - start_index) < tile_n ? (output_count - tile_n) : tile_n;
       int8_t *gemm_input = (int8_t *)packed_input + thread_id * unit_size * tile_n + gemm_in_batch_offset;
       memset(input_sum, 0, tile_n * thread_count * sizeof(int32_t));
-      Im2ColPackUnitInt8(input_data + in_batch_offset, gemm_input, real_cal_num, start_index, input_sum, conv_param);
+      Im2ColPackUnitInt8(int8_input + in_batch_offset, gemm_input, real_cal_num, start_index, input_sum, conv_param);
     }
   }
 
@@ -249,6 +253,7 @@ TEST_F(TestPack, PackInputUint8) {
 
   delete input_data;
   delete conv_param;
+  free(int8_input);
   free(packed_input);
   free(input_sum);
   MS_LOG(INFO) << "TestPackInputUint8 passed";
@@ -268,11 +273,15 @@ TEST_F(TestPack, PackWeightUint8) {
   size_t weight_size;
   std::string weight_path = "./test_data/conv/convuint8_weight_32_3_3_3.bin";
   auto weight_data = reinterpret_cast<uint8_t *>(mindspore::lite::ReadFile(weight_path.c_str(), &weight_size));
+  auto int8_weight = reinterpret_cast<int8_t*>(malloc(weight_size));
+  for (int i = 0; i < weight_size; i++) {
+    int8_weight[i] = (int8_t)(weight_data[i] - 128);
+  }
   int32_t filter_zp = 20;
   int32_t weight_sum[out_channel];
   for (int i = 0; i < out_channel; i++) weight_sum[i] = filter_zp * ic4 * C4NUM * k_h * k_w;
   auto packed_weight = reinterpret_cast<int8_t *>(malloc(k_h * k_w * ic4 * C4NUM * oc4 * C4NUM));
-  PackWeightInt8(weight_data, conv_param, packed_weight, weight_sum);
+  PackWeightInt8(int8_weight, conv_param, packed_weight, weight_sum);
 
   printf("==================output data=================\n");
   for (int i = 0; i < 20; i++) {
@@ -280,6 +289,7 @@ TEST_F(TestPack, PackWeightUint8) {
   }
   std::cout << std::endl;
 
+  free(int8_weight);
   free(packed_weight);
   delete conv_param;
 

@@ -71,7 +71,7 @@ class ConvolutionInt8CPUKernel : public ConvolutionBaseCPUKernel {
   int8_t *packed_input_ = nullptr;
   int32_t *input_sum_ = nullptr;
   int32_t *tmp_dst_ = nullptr;
-  uint8_t *tmp_out_ = nullptr;
+  int8_t *tmp_out_ = nullptr;
   GEMM_FUNC gemm_func_ = nullptr;
 };
 }  // namespace mindspore::kernel

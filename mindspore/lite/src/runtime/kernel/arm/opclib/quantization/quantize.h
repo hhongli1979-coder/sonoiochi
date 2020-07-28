@@ -88,7 +88,7 @@ inline void QuantizeMultiplierSmallerThanOne(double double_multiplier, int32_t *
 
 inline uint8_t QuantizeToUint8(float real_value, float scale, int32_t zp) { return round(real_value / scale + zp); }
 
-inline uint8_t QuantizeToInt8(float real_value, float scale, int32_t zp) { return round(real_value / scale + zp); }
+inline int32_t QuantizeToInt8(float real_value, float scale, int32_t zp) { return round(real_value / scale + zp); }
 
 inline void CalculateActivationRangeQuantized(float fmax, float fmin, float scale, int zero_point, int *imax,
                                               int *imin) {

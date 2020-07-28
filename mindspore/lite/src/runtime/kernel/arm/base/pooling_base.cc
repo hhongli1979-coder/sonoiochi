@@ -28,7 +28,7 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Pooling;
 
 namespace mindspore::kernel {
-void PoolingBaseCPUKernel::SetQuantParam() {
+int PoolingBaseCPUKernel::SetQuantParam() {
   // per tensor init
   pooling_quant_arg_ = reinterpret_cast<QuantArg **>(malloc(2 * sizeof(QuantArg *)));
   pooling_quant_arg_[0] = reinterpret_cast<QuantArg *>(malloc(sizeof(QuantArg)));
@@ -37,12 +37,16 @@ void PoolingBaseCPUKernel::SetQuantParam() {
   auto in_quant_arg = input_tensor->GetQuantParams();
   auto *out_tensor = outputs_.at(kOutputIndex);
   auto out_quant_arg = out_tensor->GetQuantParams();
-  MS_ASSERT(in_quant_arg.front().scale == out_quant_arg.front().scale);
-  MS_ASSERT(in_quant_arg.front().zeroPoint == out_quant_arg.front().zeroPoint);
+  if (in_quant_arg.front().scale != out_quant_arg.front().scale ||
+      in_quant_arg.front().zeroPoint != out_quant_arg.front().zeroPoint) {
+    MS_LOG(ERROR) << "Scale/ZeroPoint of output must be equal to input's";
+    return RET_ERROR;
+  }
   pooling_quant_arg_[0][0].scale_ = in_quant_arg.front().scale;
   pooling_quant_arg_[0][0].zp_ = in_quant_arg.front().zeroPoint;
   pooling_quant_arg_[1][0].scale_ = out_quant_arg.front().scale;
   pooling_quant_arg_[1][0].zp_ = out_quant_arg.front().zeroPoint;
+  return RET_OK;
 }
 
 void PoolingBaseCPUKernel::FreeQuantParam() {
@@ -56,6 +60,8 @@ void PoolingBaseCPUKernel::FreeQuantParam() {
 }
 
 int PoolingBaseCPUKernel::Init() {
+  MS_ASSERT(inputs_.size() == 1);
+  MS_ASSERT(outputs_.size() == 1);
   pooling_param_->thread_num_ = thread_count_;
   MS_ASSERT(this->opParameter != nullptr);
   auto in_tensor = this->inputs_.front();
