@@ -21,7 +21,6 @@
 #include <vector>
 #include <unordered_map>
 
-#include "abstract/abstract_value.h"
 #include "ir/visitor.h"
 #include "ir/func_graph.h"
 #include "base/core_ops.h"
