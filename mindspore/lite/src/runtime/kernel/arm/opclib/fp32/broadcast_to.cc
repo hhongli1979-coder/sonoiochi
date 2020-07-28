@@ -63,7 +63,7 @@ int BroadcastTo(const float *input, BroadcastShapeInfo *shape_info, float *outpu
   output_dim_offset[1] = output_dim_offset[2] * shape_info->output_shape_[2];
   output_dim_offset[0] = output_dim_offset[1] * shape_info->output_shape_[1];
   uint8_t *in_base = (uint8_t *)input;
-  uint8_t *out_base = reinterpret_cast<uint8_t *>(output);
+  uint8_t *out_base = (uint8_t *)(output);
   for (int32_t dim0 = 0; dim0 < shape_info->input_shape_[0]; ++dim0) {
     for (int32_t dim1 = 0; dim1 < shape_info->input_shape_[1]; ++dim1) {
       for (int32_t dim2 = 0; dim2 < shape_info->input_shape_[2]; ++dim2) {

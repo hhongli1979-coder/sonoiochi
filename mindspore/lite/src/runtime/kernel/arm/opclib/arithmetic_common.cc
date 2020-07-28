@@ -91,9 +91,9 @@ void TileDimensionsUint8(uint8_t *data0, uint8_t *data1, uint8_t *tile_data0, ui
 void TileDimensionsInt8(int8_t *data0, int8_t *data1, int8_t *tile_data0, int8_t *tile_data1,
                         ArithmeticParameter *param) {
   CalcMultiplesAndStrides(param);
-  TileOneDimensionUint8(reinterpret_cast<uint8_t *>(data0), reinterpret_cast<uint8_t *>(tile_data0), 0, param->ndim_,
+  TileOneDimensionUint8((uint8_t *)(data0), (uint8_t *)(tile_data0), 0, param->ndim_,
           param->in_shape0_, param->in_strides0_, param->out_strides_, param->multiples0_);
-  TileOneDimensionUint8(reinterpret_cast<uint8_t *>(data1), reinterpret_cast<uint8_t *>(tile_data1), 0, param->ndim_,
+  TileOneDimensionUint8((uint8_t *)(data1), (uint8_t *)(tile_data1), 0, param->ndim_,
           param->in_shape1_, param->in_strides1_, param->out_strides_, param->multiples1_);
 }
 

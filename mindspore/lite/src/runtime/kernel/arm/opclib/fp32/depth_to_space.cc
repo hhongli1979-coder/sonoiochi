@@ -18,9 +18,9 @@
 
 void DepthToSpaceForNHWC(const float *input, float *output, int *in_shape, int *out_shape, int shape_size,
                          int block_size) {
-  int *in_strides = reinterpret_cast<int *>(malloc(sizeof(int) * shape_size));
+  int *in_strides = (int *)(malloc(sizeof(int) * shape_size));
   ComputeStrides(in_shape, in_strides, shape_size);
-  int *out_strides = reinterpret_cast<int *>(malloc(sizeof(int) * shape_size));
+  int *out_strides = (int *)(malloc(sizeof(int) * shape_size));
   ComputeStrides(out_shape, out_strides, shape_size);
   for (int i = 0; i < in_shape[0]; ++i) {
     size_t in_offset_n = i * in_strides[0];
