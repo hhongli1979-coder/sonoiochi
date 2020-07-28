@@ -23,11 +23,10 @@
 #include <utility>
 
 #include "debug/trace.h"
-#include "abstract/abstract_function.h"
-#include "pybind_api/export_flags.h"
 #include "ir/manager.h"
 #include "utils/ordered_set.h"
 #include "utils/convert_utils_base.h"
+#include "abstract/abstract_function.h"
 
 namespace mindspore {
 /*

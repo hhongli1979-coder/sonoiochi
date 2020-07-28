@@ -291,7 +291,6 @@ class AbstractTensor : public AbstractUndetermined {
     if (value != nullptr) {
       auto tensor = value->cast<tensor::MetaTensorPtr>();
       if (tensor != nullptr) {
-        // todo
 //        hash_sum = hash_combine(hash_sum, IntToSize(tensor->DataSize()));
       }
     }

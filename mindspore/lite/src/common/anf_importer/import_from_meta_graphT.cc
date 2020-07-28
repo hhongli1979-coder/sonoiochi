@@ -103,12 +103,19 @@ int AnfImporterFromMetaGraphT::ConverterCNode() {
 void AnfImporterFromMetaGraphT::AddReturnCNode() {
   MS_EXCEPTION_IF_NULL(meta_graph_);
   MS_EXCEPTION_IF_NULL(func_graph_);
+  std::vector<AnfNodePtr> make_tuple_inputs;
+  auto make_tuple_value_node = NewValueNode(prim::kPrimMakeTuple);
+  make_tuple_inputs.emplace_back(make_tuple_value_node);
+  for (auto tensor_id : meta_graph_->outputIndex) {
+    make_tuple_inputs.emplace_back(GetNode(tensor_id));
+  }
+  auto make_tuple_cnode = func_graph_->NewCNode(make_tuple_inputs);
+  make_tuple_cnode->set_fullname_with_scope("return tuple");
+
   std::vector<AnfNodePtr> op_inputs;
   auto value_node = NewValueNode(prim::kPrimReturn);
-  op_inputs.push_back(value_node);
-  // todo hangangqiang support multi-output
-  auto tensor_id = meta_graph_->outputIndex.front();
-  op_inputs.push_back(GetNode(tensor_id));
+  op_inputs.emplace_back(value_node);
+  op_inputs.emplace_back(make_tuple_cnode);
   auto cnode = func_graph_->NewCNode(op_inputs);
   cnode->set_fullname_with_scope("return");
   func_graph_->set_return(cnode);
