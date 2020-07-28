@@ -234,6 +234,7 @@ set(TEST_SRC
     ${TEST_DIR}/common/test_lite_main.cc
     ${TEST_DIR}/kernel/cpu/arm/common/pack_tests.cc
     ${TEST_DIR}/device/cpu/arm/infer_test.cc
+    ${TEST_DIR}/device/cpu/arm/network_test.cc
 #        ${TEST_DIR}/device/cpu/arm/graph_test.cc
 )
 
