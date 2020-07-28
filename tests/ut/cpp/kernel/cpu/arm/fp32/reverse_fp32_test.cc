@@ -23,7 +23,7 @@
 #include "include/context.h"
 #include "utils/log_adapter.h"
 #include "src/runtime/runtime_api.h"
-#include "mindspore/lite/src/runtime/kernel/arm/opclib/reverse.h"
+#include "mindspore/lite/src/runtime/kernel/arm/opclib/fp32/reverse.h"
 #include "mindspore/lite/src/kernel_registry.h"
 #include "mindspore/lite/src/lite_kernel.h"
 

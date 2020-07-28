@@ -22,7 +22,7 @@
 #include "src/common/file_utils.h"
 #include "mindspore/lite/src/lite_kernel.h"
 #include "mindspore/lite/src/kernel_registry.h"
-#include "mindspore/lite/src/runtime/kernel/arm/opclib/arithmetic_self.h"
+#include "mindspore/lite/src/runtime/kernel/arm/opclib/fp32/arithmetic_self.h"
 #include "mindspore/lite/src/runtime/kernel/arm/opclib/errorcode.h"
 
 using mindspore::lite::Context;

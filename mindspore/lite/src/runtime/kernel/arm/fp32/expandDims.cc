@@ -49,7 +49,7 @@ int ExpandDimsCPUKernel::DoExpandDims(int task_id) {
   int ret = ExpandDims(in_ptr_ + offset, out_ptr_ + offset, size * sizeof(float));
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ExpandDimsRun error task_id[" << task_id << "] error_code[" << ret << "]";
-    return RET_ERROR;
+    return ret;
   }
   return RET_OK;
 }
@@ -59,7 +59,7 @@ int ExpandDimsRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
   auto ret = g_kernel->DoExpandDims(task_id);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ExpandDimsRun error task_id[" << task_id << "] error_code[" << ret << "]";
-    return RET_ERROR;
+    return ret;
   }
   return RET_OK;
 }
@@ -70,7 +70,7 @@ int ExpandDimsCPUKernel::Run() {
   int ret = LiteBackendParallelLaunch(ExpandDimsRun, this, thread_sz_count_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ExpandDimsRun error error_code[" << ret << "]";
-    return RET_ERROR;
+    return ret;
   }
   return RET_OK;
 }

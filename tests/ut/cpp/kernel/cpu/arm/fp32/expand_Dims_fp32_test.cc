@@ -19,7 +19,7 @@
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
 #include "include/context.h"
-#include "mindspore/lite/src/runtime/kernel/arm/opclib/expandDims.h"
+#include "mindspore/lite/src/runtime/kernel/arm/opclib/fp32/expandDims.h"
 #include "mindspore/lite/src/kernel_registry.h"
 #include "mindspore/lite/src/lite_kernel.h"
 
