@@ -46,6 +46,7 @@ class DoSignatureMetaFuncGraph : public MetaFuncGraph {
 
   FuncGraphPtr GenerateFuncGraph(const abstract::AbstractBasePtrList &args_spec_list) override;
   const ValuePtr function() const { return function_; }
+  const std::vector<Signature> GetSignature();
 
   friend bool operator==(const DoSignatureMetaFuncGraph &lhs, const DoSignatureMetaFuncGraph &rhs) {
     return &lhs == &rhs;

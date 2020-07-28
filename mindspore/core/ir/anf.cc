@@ -171,6 +171,27 @@ bool IsPrimitive(const AnfNodePtr &node, const PrimitivePtr &value) {
   return false;
 }
 
+bool IsCNodeHasEffect(const CNodePtr &node, std::string effect_flag) {
+  auto prim = GetCNodePrimitive(node);
+  if (prim != nullptr && prim->isa<prim::DoSignaturePrimitive>()) {
+    auto do_sig = prim->cast<prim::DoSignaturePrimitivePtr>();
+    auto prim_val = do_sig->function();
+    if (prim_val != nullptr && prim_val->isa<Primitive>()) {
+      prim = prim_val->cast<PrimitivePtr>();
+    } else {
+      prim = nullptr;
+    }
+  }
+  if (prim != nullptr) {
+    auto effect_val = prim->GetAttr(effect_flag);
+    if (effect_val && effect_val->isa<BoolImm>()) {
+      auto effect_bool = GetValue<bool>(effect_val);
+      return effect_bool;
+    }
+  }
+  return false;
+}
+
 size_t NewSeenGeneration() {
   static size_t seen_generation = 0;
   return ++seen_generation;

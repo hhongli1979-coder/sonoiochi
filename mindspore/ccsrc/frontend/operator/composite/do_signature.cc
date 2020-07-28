@@ -326,6 +326,16 @@ FuncGraphPtr DoSignatureMetaFuncGraph::GenerateFuncGraph(const AbstractBasePtrLi
   return func_graph;
 }
 
+const std::vector<Signature> DoSignatureMetaFuncGraph::GetSignature() {
+  static const auto empty = std::vector<Signature>();
+  if (function_->isa<Primitive>() && function_->cast<PrimitivePtr>()->has_signature()) {
+    return function_->cast<PrimitivePyPtr>()->signatures();
+  } else if (function_->isa<MetaFuncGraph>()) {
+    return function_->cast<MetaFuncGraphPtr>()->signatures();
+  }
+  return empty;
+}
+
 void RaiseExceptionForConvertRefDtype(const std::string &func_name, const std::string &ref_type,
                                       const std::string &target_type) {
   MS_LOG(EXCEPTION) << "In op '" << func_name << "', \n"

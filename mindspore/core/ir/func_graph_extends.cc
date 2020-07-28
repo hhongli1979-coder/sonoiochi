@@ -279,9 +279,9 @@ FuncGraphPtr FuncGraph::GenerateGraph(const AbstractBasePtrList &args_spec_list)
   return specialized_graph;
 }
 
-const char kPrimHasEffect[] = "_side_effect_flag";
-
-bool FuncGraph::HasEffect(const CNodePtr &cnode) {
+void FuncGraph::SetEffectAndOrder(const CNodePtr &cnode, const std::vector<int> &rw_order,
+                                  std::string effect_flag, bool status) {
+  MS_LOG(ERROR) << "SetEffectAndOrder node:" << cnode->ToString();
   auto prim = GetCNodePrimitive(cnode);
   if (prim != nullptr && prim->isa<prim::DoSignaturePrimitive>()) {
     auto do_sig = prim->cast<prim::DoSignaturePrimitivePtr>();
@@ -293,7 +293,28 @@ bool FuncGraph::HasEffect(const CNodePtr &cnode) {
     }
   }
   if (prim != nullptr) {
-    auto effect_val = prim->GetAttr(kPrimHasEffect);
+    if (!effect_flag.empty()) {
+      prim->set_attr(effect_flag, MakeValue(status));
+    }
+    if (rw_order.size() != 0) {
+      prim->set_attr(kDependRwOrder, MakeValue(rw_order));
+    }
+  }
+}
+
+bool FuncGraph::HasEffect(const CNodePtr &cnode, std::string effect_flag) {
+  auto prim = GetCNodePrimitive(cnode);
+  if (prim != nullptr && prim->isa<prim::DoSignaturePrimitive>()) {
+    auto do_sig = prim->cast<prim::DoSignaturePrimitivePtr>();
+    auto prim_val = do_sig->function();
+    if (prim_val != nullptr && prim_val->isa<Primitive>()) {
+      prim = prim_val->cast<PrimitivePtr>();
+    } else {
+      prim = nullptr;
+    }
+  }
+  if (prim != nullptr) {
+    auto effect_val = prim->GetAttr(effect_flag);
     if (effect_val && effect_val->isa<BoolImm>()) {
       auto effect_bool = GetValue<bool>(effect_val);
       return effect_bool;
@@ -348,6 +369,106 @@ std::shared_ptr<OrderedSet<CNodePtr>> FindLeaves(const std::vector<CNodePtr> &se
   return nodes;
 }
 
+struct MemEffectOrder {
+  AnfNodePtr node;
+  SignatureEnumRW rw;
+  MemEffectOrder() {
+    node = nullptr;
+    rw = kRWDefault;
+  }
+};
+
+void FuncGraph::SetMemSideEffect() {
+  MS_LOG(ERROR) << "Flag has_effect " << has_flag(GRAPH_FLAG_HAS_EFFECT) << ".";
+  std::set<AnfNodePtr> make_ref_set;
+  std::map<AnfNodePtr, std::vector<MemEffectOrder>> memory_effect_map;
+  for (auto it = order_.rbegin(); it != order_.rend(); it++) {
+    auto cnode = (*it);
+    if (IsPrimitiveCNode(cnode, prim::kPrimMakeRef)) {
+      MS_LOG(ERROR) << "CNode: '" << cnode->ToString() << "' is make_ref.";
+      make_ref_set.insert(cnode);
+      continue;
+    } else if (IsPrimitiveCNode(cnode, prim::kPrimReturn)) {
+      MS_LOG(ERROR) << "CNode: '" << cnode->ToString() << "' is return.";
+      continue;
+    }
+    MS_LOG(ERROR) << "CNode: '" << cnode->ToString();
+    if (!IsValueNode<Primitive>(cnode->input(0))) {
+      MS_LOG(ERROR) << "Node: '" << cnode->ToString() << "' is not primitive.";
+      continue;
+    }
+
+    auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
+    MS_LOG(ERROR) << "Prim: '" << prim->ToString();
+    if (!prim->isa<prim::DoSignaturePrimitive>()) {
+      MS_LOG(ERROR) << "Prim: '" << prim->ToString() << "' is not DoSignaturePrimitive.";
+    }
+
+    auto do_signature = dyn_cast<prim::DoSignaturePrimitive>(prim);
+    auto &func = do_signature->function();
+    MS_LOG(ERROR) << "Function: '" << func->ToString();
+    if (!func->isa<Primitive>()) {
+      MS_LOG(ERROR) << "Function: '" << func->ToString() << "' is not Primitive.";
+    }
+    auto sig_prim = dyn_cast<Primitive>(func);
+    MS_LOG(ERROR) << "Sig_prim: '" << sig_prim->ToString();
+    if (!sig_prim->isa<PrimitivePy>() || !sig_prim->has_signature()) {
+      MS_LOG(ERROR) << "Prim: '" << cnode->ToString() << "' has no signature.";
+      continue;
+    }
+
+    auto inputs = cnode->inputs();
+    auto signatures = sig_prim->cast<PrimitivePyPtr>()->signatures();
+    MS_LOG(ERROR) << "Signatures size: " << signatures.size() << " inputs size: " << inputs.size();
+    if (inputs.size() != signatures.size() + 1) {
+      MS_LOG(EXCEPTION) << "Signatures size: " << signatures.size() << " dismatch input size: " << inputs.size();
+    }
+
+    for (auto sig : signatures) {
+      MS_LOG(ERROR) << "signature name: " << sig.name;
+      MS_LOG(ERROR) << "signature rw: " << sig.rw;
+      MS_LOG(ERROR) << "signature rw: " << sig.rw;
+      MS_LOG(ERROR) << "signature kind: " << sig.kind;
+      MS_LOG(ERROR) << "signature value: " << sig.default_value;
+      MS_LOG(ERROR) << "signature dtype: " << sig.dtype;
+    }
+
+    for (size_t i = 1; i < inputs.size(); i++) {
+      if (!inputs[i]->isa<CNode>()) {
+        continue;
+      }
+      MemEffectOrder order;
+      order.node = cnode;
+      order.rw = signatures[i-1].rw;
+
+      auto it = memory_effect_map.find(inputs[i]);
+      if (it == memory_effect_map.end()) {
+        memory_effect_map[inputs[i]] = {order};
+      } else {
+        it->second.emplace_back(order);
+      }
+    }
+  }
+
+  set_flag(GRAPH_FLAG_EFFECT_PATIAL_ORDER, true);
+
+  MS_LOG(ERROR) << "Mem effect order list!!!";
+  for (auto it : memory_effect_map) {
+    MS_LOG(ERROR) << "Node: " << it.first->ToString();
+    std::vector<AnfNodePtr> depend_nodes;
+    std::vector<int> rw_order;
+    for (size_t i = 0; i < it.second.size(); i++) {
+      depend_nodes.emplace_back(it.second[i].node);
+      rw_order.emplace_back(it.second[i].rw);
+      MS_LOG(ERROR) << "order[" << i << "]: " << it.second[i].node->ToString() << " " << it.second[i].rw;
+    }
+    if (it.second.size() > 1) {
+      SetEffectDepends(depend_nodes, rw_order, kDependHasMemEffect);
+    }
+  }
+  MS_LOG(ERROR) << "SetMemSideEffect end.";
+}
+
 void FuncGraph::ReleaseFullOrderToEffectOrder() {
   MS_LOG(DEBUG) << "Flag has_effect " << has_flag(GRAPH_FLAG_HAS_EFFECT) << ".";
   if (has_flag(GRAPH_FLAG_HAS_EFFECT)) {
@@ -385,19 +506,21 @@ void FuncGraph::ReleaseFullOrderToEffectOrder() {
         depend_inputs.push_back(*iter);
       }
     }
-    set_flag(GRAPH_FLAG_HAS_EFFECT, false);
     set_flag(GRAPH_FLAG_EFFECT_PATIAL_ORDER, true);
     if (!depend_inputs.empty()) {
-      SetEffectDepends(depend_inputs);
+      SetEffectDepends(depend_inputs, {}, kDependHasIOEffect);
     }
   }
 }
 
-void FuncGraph::SetEffectDepends(const std::vector<AnfNodePtr> &depend_inputs) {
+void FuncGraph::SetEffectDepends(const std::vector<AnfNodePtr> &depend_inputs,
+                                 const std::vector<int> &rw_order, std::string effect_flag) {
+  MS_LOG(ERROR) << "SetEffectDepends: " << depend_inputs.size();
   auto old_ret = output();
   std::vector<AnfNodePtr> inputs{NewValueNode(prim::kPrimDepend), old_ret};
   (void)inputs.insert(inputs.end(), depend_inputs.begin(), depend_inputs.end());
   auto new_ret = NewCNode(inputs);
+  SetEffectAndOrder(new_ret, rw_order, effect_flag, true);
   auto mng = manager();
   if (mng) {
     (void)mng->Replace(old_ret, new_ret);

@@ -220,6 +220,10 @@ OptPassGroupMap GetOptPassesC(const opt::irpass::OptimizeIRPassLib &irpass) {
   return OptPassGroupMap({{"renormalize", opt::OptPassConfig::Renormalize()}});
 }
 
+OptPassGroupMap GetEffectDependPasses(const opt::irpass::OptimizeIRPassLib &irpass) {
+  return OptPassGroupMap({{"sign_side_effect", opt::OptPassConfig({irpass.sign_side_effect_})}});
+}
+
 OptPassGroupMap GetControlPhases(const opt::irpass::OptimizeIRPassLib &irpass) {
   opt::OptPassConfig control_group = opt::OptPassConfig({irpass.convert_switch_replacement_}, true);
   OptPassGroupMap map({
@@ -256,6 +260,8 @@ void InitOpt(const ResourcePtr &res) {
     g_pass_opts["renormal"] = Optimizer::MakeOptimizer("renormal", res, GetOptPassesC(irpass));
     g_pass_opts["opt_control"] = Optimizer::MakeOptimizer("opt_control", res, GetControlPhases(irpass), false, true);
     g_pass_opts["opt_prepare"] = Optimizer::MakeOptimizer("opt_prepare", res, GetPreparePhases(irpass));
+    g_pass_opts["add_effect_depend"] =
+      Optimizer::MakeOptimizer("add_effect_depend", res, GetEffectDependPasses(irpass));
     auto context_ptr = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(context_ptr);
     if (!(context_ptr->enable_graph_kernel())) {
@@ -299,6 +305,8 @@ bool ControlGroup(const ResourcePtr &res) { return OptPassGroup(res, "opt_contro
 bool PrepareGroup(const ResourcePtr &res) { return OptPassGroup(res, "opt_prepare"); }
 
 bool OptPassRNGroup(const ResourcePtr &res) { return OptPassGroup(res, "renormal"); }
+
+bool AddEffectDependPass(const ResourcePtr &res) { return OptPassGroup(res, "add_effect_depend"); }
 
 bool AddControlDependPass(const ResourcePtr &res) {
   FuncGraphPtr func_graph = res->func_graph();
@@ -347,16 +355,18 @@ std::vector<PassItem> kVmPasses = {{"simplify_data_structures", SimplifyDataStru
                                    {"cconv", CconvPass},
                                    {"opt_graph_kernel_a", OptPassGraphKernelGroupA},
                                    {"opt_graph_kernel_b", OptPassGraphKernelGroupB},
+                                   {"add_effect_depend", AddEffectDependPass},
                                    {"add_control_depend", AddControlDependPass}};
 
 std::vector<PassItem> kGePasses = {{"simplify_data_structures", SimplifyDataStructuresPass},
                                    {"opt_a", OptPassAGroup},
                                    {"clean_list", CleanListPass},
                                    {"opt_b", OptPassBGroup},
-                                   {"add_control_depend", AddControlDependPass},
                                    {"opt_control", ControlGroup},
                                    {"opt_prepare", PrepareGroup},
-                                   {"cconv", CconvPass}};
+                                   {"cconv", CconvPass},
+                                   {"add_effect_depend", AddEffectDependPass},
+                                   {"add_control_depend", AddControlDependPass}};
 
 std::vector<PassItem> kPynativePasses = {{"opt_a", OptPassAGroup}, {"opt_b", OptPassBGroup}, {"cconv", CconvPass}};
 }  // namespace pipeline

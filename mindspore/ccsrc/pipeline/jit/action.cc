@@ -200,10 +200,14 @@ bool SymbolResolveAction(const ResourcePtr &res) {
   // Remove unused nodes in cnode order list.
   func_graph->EraseUnusedNodeInOrder();
   func_graph->ReleaseFullOrderToEffectOrder();
+  func_graph->SetMemSideEffect();
+  func_graph->set_flag(GRAPH_FLAG_HAS_EFFECT, false);
   for (auto fg : func_graph->func_graphs_used_total()) {
     MS_EXCEPTION_IF_NULL(fg);
     fg->EraseUnusedNodeInOrder();
     fg->ReleaseFullOrderToEffectOrder();
+    fg->SetMemSideEffect();
+    fg->set_flag(GRAPH_FLAG_HAS_EFFECT, false);
   }
   return succ;
 }

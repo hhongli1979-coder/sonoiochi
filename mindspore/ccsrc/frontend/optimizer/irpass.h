@@ -74,6 +74,9 @@ class OptimizeIRPassLib {
   SubstitutionPtr merge_addn_;
   SubstitutionPtr addn_zero_filter_;
 
+  // Side effect pass
+  SubstitutionPtr sign_side_effect_;
+
   // Gradient irpasses
   SubstitutionPtr expand_jprim_;
   SubstitutionPtr minmaximum_grad_;
