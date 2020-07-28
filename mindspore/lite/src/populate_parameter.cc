@@ -61,6 +61,7 @@
 #include "src/runtime/kernel/arm/fp32/flatten.h"
 #include "src/runtime/kernel/arm/opclib/fp32/unsqueeze.h"
 #include "src/runtime/kernel/arm/opclib/fp32/one_hot.h"
+#include "src/runtime/kernel/arm/opclib/fp32/strided_slice.h"
 
 namespace mindspore::kernel {
 FillParameter *PopulateFillParam(const lite::Primitive *primitive) {
@@ -881,6 +882,26 @@ FlattenParameter *PopulateFlattenParameter(const lite::Primitive *primitive) {
     MS_LOG(ERROR) << "new FlattenParameter fail!";
     return nullptr;
   }
+    return parameter;
+}
+
+StridedSliceParameter *PopulateStridedSliceParam(const lite::Primitive *primitive) {
+  StridedSliceParameter *parameter = new (std::nothrow) StridedSliceParameter();
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "new StridedSliceParameter failed.";
+    return nullptr;
+  }
+  parameter->op_parameter_.type_ = primitive->Type();
+  auto n_dims = ((lite::StridedSlice *)primitive)->NDims();
+  parameter->num_axes_ = n_dims;
+  auto begin = ((lite::StridedSlice *)primitive)->UpdatedBegins();
+  (void)memcpy(parameter->begins_, (begin.data()), begin.size() * sizeof(int));
+  auto end = ((lite::StridedSlice *)primitive)->UpdatedEnds();
+  (void)memcpy(parameter->ends_, (end.data()), end.size() * sizeof(int));
+  auto stride = ((lite::StridedSlice *)primitive)->UpdatedStrides();
+  (void)memcpy(parameter->strides_, (stride.data()), stride.size() * sizeof(int));
+  auto in_shape = ((lite::StridedSlice *)primitive)->UpdatedInShape();
+  (void)memcpy(parameter->in_shape_, (in_shape.data()), in_shape.size() * sizeof(int));
   return parameter;
 }
 
