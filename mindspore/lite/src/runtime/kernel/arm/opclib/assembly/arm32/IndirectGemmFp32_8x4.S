@@ -145,20 +145,12 @@ IndirectGemmFp32_8x4:
                 vmla.f32 q14, q7, d5[1]
                 vmla.f32 q15, q7, d7[1]
 
-                ldr r10, [sp, #24]
-                cbz r10, WriteStart
-                veor q7, q7, q7
-                vmax.f32 q0, q8, q7
-                vmax.f32 q1, q9, q7
-                vmax.f32 q2, q10, q7
-                vmax.f32 q3, q11, q7
-                vmax.f32 q4, q12, q7
-                vmax.f32 q5, q13, q7
-                vmax.f32 q6, q14, q7
-                vmax.f32 q15, q15, q7
-
                 ldr r10, [sp, #28]
-                cbz x10, WriteStart
+                cbnz r10, Relu6
+                ldr r10, [sp, #24]
+                cbnz x10, Relu
+                b WriteStart
+            Relu6:
                 vmov.i32 q14, #6
                 vcvt.f32.s32 q14, q14
                 vmin.f32 q0, q0, q14
@@ -169,6 +161,16 @@ IndirectGemmFp32_8x4:
                 vmin.f32 q5, q5, q14
                 vmin.f32 q6, q6, q14
                 vmin.f32 q7, q15, q14
+            Relu:
+                veor q7, q7, q7
+                vmax.f32 q0, q8, q7
+                vmax.f32 q1, q9, q7
+                vmax.f32 q2, q10, q7
+                vmax.f32 q3, q11, q7
+                vmax.f32 q4, q12, q7
+                vmax.f32 q5, q13, q7
+                vmax.f32 q6, q14, q7
+                vmax.f32 q15, q15, q7
 
             WriteStart:
                 ldr r10, [sp, #20]
