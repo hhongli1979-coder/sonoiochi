@@ -124,36 +124,6 @@ __global__ void Reshape2Index(const int input_size, const int input_shape_size, 
 }
 
 template <typename T>
-__global__ void Copy(const T *src, T *dst, const int n, const int value) {
-  if (value == -1) {
-    for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < n; pos += blockDim.x * gridDim.x) {
-      dst[pos] = src[pos];
-    }
-    // test fix assignment
-  } else if (value == -2) {
-    for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < 1; pos += blockDim.x * gridDim.x) {
-      dst[pos] = static_cast<T>(n);
-    }
-  } else {
-    for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < value; pos += blockDim.x * gridDim.x) {
-      if (pos < n) {
-        dst[pos] = src[pos];
-      } else {
-        dst[pos] = static_cast<T>(0);
-      }
-    }
-  }
-}
-
-template <typename T, typename S>
-__global__ void CopyPtr(const T *src, T *dst, S *value) {
-  size_t limit = static_cast<size_t>(value[0]);
-  for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < limit; pos += blockDim.x * gridDim.x) {
-    dst[pos] = src[pos];
-  }
-}
-
-template <typename T>
 __global__ void Sort(const int ceil_power2, T *rank_buff) {
   for (size_t i = 2; i <= ceil_power2; i <<= 1) {
     for (size_t j = (i >> 1); j > 0; j >>= 1) {
@@ -255,8 +225,9 @@ void CalRandomChoiceWithMask(const int &input_size, const int &input_shape_size,
                              const T *input, S *output_index, T *output_mask, S *index_buff, S *mask_buff, S *rank_buff,
                              S *Tnum_buff, S *tmp_buff, curandState *globalState, cudaStream_t stream) {
   int ceil_power2 = RCWM_RoundUpPower2(input_size);
+
   InitArray<<<GET_BLOCKS(input_size), GET_THREADS, 0, stream>>>(input_size, ceil_power2, input, mask_buff, rank_buff);
-  // Reduce Tnum
+
   size_t BLOCKNUM;
   size_t n = ceil_power2;
   Copy<<<GET_BLOCKS(input_size), GET_THREADS, 0, stream>>>(mask_buff, tmp_buff, ceil_power2, -1);
@@ -270,16 +241,12 @@ void CalRandomChoiceWithMask(const int &input_size, const int &input_shape_size,
 
   Reshape2Index<<<GET_BLOCKS(input_size), GET_THREADS, 0, stream>>>(input_size, input_shape_size, d1, d2, d3, d4, d5,
                                                                     input, index_buff);
-  // Tnum_buff[0] is number of Ts
-  // test print
-  // Copy<<<GET_BLOCKS(input_size), GET_THREADS, 0, stream>>>(Tnum_buff, output_index, 1, -1);
+
   Sort<<<1, GET_THREADS, 0, stream>>>(ceil_power2, rank_buff);
-  // test print sorted index
-  // CopyPtr<<<GET_BLOCKS(input_size), GET_THREADS, 0, stream>>>(rank_buff, output_index, Tnum_buff);
+
   SrandInit<<<GET_BLOCKS(ceil_power2), GET_THREADS, 0, stream>>>(ceil_power2, globalState, seedc);
   Shuffle<<<1, GET_THREADS, 0, stream>>>(ceil_power2, globalState, seedc, rank_buff);
-  // CopyPtr<<<GET_BLOCKS(input_size), GET_THREADS, 0, stream>>>(rank_buff, output_index, Tnum_buff);
-  // Copy<<<GET_BLOCKS(input_size), GET_THREADS, 0, stream>>>(input, output_mask, input_size, -1);
+
   MoveToOutput<<<GET_BLOCKS(count), GET_THREADS, 0, stream>>>(input_shape_size, count, input, output_index, output_mask,
                                                               index_buff, rank_buff, Tnum_buff);
 }
