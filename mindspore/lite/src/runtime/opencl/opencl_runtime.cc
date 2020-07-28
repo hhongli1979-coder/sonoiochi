@@ -14,16 +14,16 @@
  * limitations under the License.
  */
 
-#include <vector>
-#include "src/runtime/kernel/opencl/utils.h"
 #include "src/runtime/opencl/opencl_runtime.h"
+#include <vector>
+#include <numeric>
+#ifdef SHARING_MEM_WITH_OPENGL
+#include <EGL/egl.h>
+#endif
+#include "src/runtime/kernel/opencl/utils.h"
 #include "src/runtime/opencl/opencl_allocator.h"
 #ifdef PROGRAM_WITH_IL
 #include "src/backend/opencl/cl/program.inc"
-#endif
-
-#ifdef SHARING_MEM_WITH_OPENGL
-#include <EGL/egl.h>
 #endif
 
 #ifndef ROUND_UP
@@ -120,12 +120,17 @@ int OpenCLRuntime::Init() {
 
   device_ = std::make_shared<cl::Device>();
   *device_ = devices[0];
+  max_work_item_sizes_ = device_->getInfo<CL_DEVICE_MAX_WORK_ITEM_SIZES>();
   const std::string device_name = device_->getInfo<CL_DEVICE_NAME>();
   const std::string device_version = device_->getInfo<CL_DEVICE_VERSION>();
   const std::string opencl_version = device_->getInfo<CL_DEVICE_OPENCL_C_VERSION>();
   MS_LOG(INFO) << "Device name:\t" << device_name;
   MS_LOG(INFO) << "Opencl version:\t" << device_version;
   MS_LOG(INFO) << "Highest OpenCL c version:\t" << opencl_version;
+  MS_LOG(INFO) << "Max work item size:\t"
+               << max_work_item_sizes_[0] << " : "
+               << max_work_item_sizes_[1] << " : "
+               << max_work_item_sizes_[2];
 
   gpu_info_ = ParseGpuInfo(device_name, device_version);
 
@@ -284,9 +289,10 @@ int OpenCLRuntime::BuildKernel(cl::Kernel &kernel, const std::string &program_na
       "-DFLOAT=float -DFLOAT4=float4 -DRI_F=read_imagef "
       "-DWI_F=write_imagef";
   }
-  for (auto &option : build_options) {
-    build_options_str += " " + option;
-  }
+
+  build_options_str = std::accumulate(
+    build_options.begin(), build_options.end(), build_options_str,
+    [](const std::string &options, const std::string &option) -> std::string { return options + " " + option; });
   build_options_str += default_build_opts_;
   // program identifier = program_name + build_options
   std::string build_program_key = program_name + build_options_str;
@@ -582,21 +588,26 @@ bool OpenCLRuntime::CreateKernelFromIL(cl_kernel &kernel, const std::string kern
 }
 
 // build program with IL
-// bool OpenCLRuntime::CreateProgramFromIL(const std::vector<u_char> program_binary, const std::string flag) {
-//  size_t program_length = program_binary.size();
-//  cl_int ret = CL_SUCCESS;
-//  il_program_ = clCreateProgramWithIL((*context_)(), program_binary.data(), program_length, &ret);
-//  if (ret != CL_SUCCESS) {
-//    MS_LOG(ERROR) << "Create program with IL failed: " << CLErrorCode(ret);
-//    return false;
-//  }
-//
-//  ret = clBuildProgram(il_program_, 1, &(*device_)(), flag.c_str(), NULL, NULL);
-//  if (ret != CL_SUCCESS) {
-//    MS_LOG(ERROR) << "Build program with IL failed: " << CLErrorCode(ret);
-//  }
-//  return ret == CL_SUCCESS;
-//}
+bool OpenCLRuntime::CreateProgramFromIL(const std::vector<u_char> program_binary, const std::string flag) {
+#if CL_HPP_TARGET_OPENCL_VERSION >= 210
+  size_t program_length = program_binary.size();
+  cl_int ret = CL_SUCCESS;
+  il_program_ = clCreateProgramWithIL((*context_)(), program_binary.data(), program_length, &ret);
+  if (ret != CL_SUCCESS) {
+    MS_LOG(ERROR) << "Create program with IL failed: " << CLErrorCode(ret);
+    return false;
+  }
+
+  ret = clBuildProgram(il_program_, 1, &(*device_)(), flag.c_str(), NULL, NULL);
+  if (ret != CL_SUCCESS) {
+    MS_LOG(ERROR) << "Build program with IL failed: " << CLErrorCode(ret);
+  }
+  return ret == CL_SUCCESS;
+#else
+  MS_LOG(ERROR) << "Create program with IL failed! The compute capabitity of device should be 2.1 and higher.";
+  return false;
+#endif
+}
 
 }  // namespace mindspore::lite::opencl
 
