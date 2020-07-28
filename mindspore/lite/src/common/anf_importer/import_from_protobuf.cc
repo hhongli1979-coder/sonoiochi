@@ -245,8 +245,7 @@ bool AnfImporterFromProtobuf::BuildParameterForFuncGraph(const ParameterPtr &nod
   node->set_abstract(abstractBase);
 
   if (default_para_map_.find(value_proto.name()) != default_para_map_.end()) {
-    tensor::TensorPtr tensor_info =
-      std::make_shared<tensor::Tensor>(kDefaultValueSwitchMap[tensor_typeproto.elem_type()], shape);
+    tensor::Tensor *tensor_info = new tensor::Tensor(kDefaultValueSwitchMap[tensor_typeproto.elem_type()], shape);
     MS_EXCEPTION_IF_NULL(tensor_info);
     tensor_info->MallocData();
     const onnx::TensorProto initialize_proto = default_para_map_[value_proto.name()];

@@ -276,6 +276,7 @@ add_executable(lite-test ${TEST_SRC})
 target_link_libraries(lite-test dl ${SECUREC_LIBRARY} ${GTEST_LIBRARY} mindspore::json)
 if (BUILD_CONVERTER)
     target_link_libraries(lite-test
+            anf_parser_mid
             tflite_parser_mid
             caffe_parser_mid
             node_mid

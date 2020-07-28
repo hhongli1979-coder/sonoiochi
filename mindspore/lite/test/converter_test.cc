@@ -25,6 +25,13 @@ class ConverterTest : public UT::Common {
   ConverterTest() {}
 };
 
+TEST_F(ConverterTest, TestLenet) {
+  const char *argv[] = {"./converter", "--fmk=MS", "--modelFile=./models/lenet_bin.pb",
+                        "--outputFile=./models/lenet_bin"};
+  auto status = RunConverter(4, argv);
+  ASSERT_EQ(status, RET_OK);
+}
+
 TEST_F(ConverterTest, TestVideo) {
   const char *argv[] = {"./converter", "--fmk=TFLITE", "--modelFile=./models/hiai_label_and_video.tflite",
                         "--outputFile=./models/hiai_label_and_video"};

@@ -58,6 +58,7 @@
 #include "src/runtime/kernel/arm/opclib/scatter_nd.h"
 #include "src/runtime/kernel/arm/opclib/fp32/batch_to_space.h"
 #include "src/runtime/kernel/arm/opclib/fp32/crop.h"
+#include "src/runtime/kernel/arm/fp32/flatten.h"
 #include "src/runtime/kernel/arm/opclib/unsqueeze.h"
 
 namespace mindspore::kernel {
@@ -153,6 +154,21 @@ MatMulParameter *PopulateFullconnectionParameter(const lite::Primitive *primitiv
   parameter->b_transpose_ = true;
   parameter->a_transpose_ = false;
   parameter->has_bias_ = param->hasBias();
+  parameter->minf_ = -FLT_MAX;
+  parameter->maxf_ = FLT_MAX;
+  return parameter;
+}
+
+MatMulParameter *PopulateMatMulParameter(const lite::Primitive *primitive) {
+  auto param = primitive->Value()->value_as_MatMul();
+  MatMulParameter *parameter = new (std::nothrow) MatMulParameter();
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "new FullconnectionParameter failed.";
+    return nullptr;
+  }
+  parameter->b_transpose_ = param->transposeB();
+  parameter->a_transpose_ = param->transposeA();
+  parameter->has_bias_ = false;
   parameter->minf_ = -FLT_MAX;
   parameter->maxf_ = FLT_MAX;
   return parameter;
@@ -842,6 +858,15 @@ CropParameter *PopulateCropParameter(const lite::Primitive *primitive) {
   return parameter;
 }
 
+FlattenParameter *PopulateFlattenParameter(const lite::Primitive *primitive) {
+  FlattenParameter *parameter = new (std::nothrow) FlattenParameter();
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "new FlattenParameter fail!";
+    return nullptr;
+  }
+  return parameter;
+}
+
 OpParameter *PopulateParameter(const lite::Primitive *primitive) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_type = primitive->Type();
@@ -950,6 +975,10 @@ OpParameter *PopulateParameter(const lite::Primitive *primitive) {
       return reinterpret_cast<OpParameter *>(PopulateCropParameter(primitive));
     case schema::PrimitiveType_Unsqueeze:
       return reinterpret_cast<OpParameter *>(PopulateUnsqueezeParameter(primitive));
+    case schema::PrimitiveType_Flatten:
+      return reinterpret_cast<OpParameter *>(PopulateFlattenParameter(primitive));
+    case schema::PrimitiveType_MatMul:
+      return reinterpret_cast<OpParameter *>(PopulateMatMulParameter(primitive));
     default:
       break;
   }

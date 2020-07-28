@@ -29,7 +29,9 @@ class FlattenCPUKernel : public LiteKernel {
  public:
   FlattenCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
                    const std::vector<lite::tensor::Tensor *> &outputs, const Context *ctx)
-      : LiteKernel(parameter, inputs, outputs) {}
+      : LiteKernel(parameter, inputs, outputs) {
+    flatten_param_ = reinterpret_cast<FlattenParameter *>(parameter);
+  }
   ~FlattenCPUKernel() override { delete flatten_param_; };
 
   int Init() override;
