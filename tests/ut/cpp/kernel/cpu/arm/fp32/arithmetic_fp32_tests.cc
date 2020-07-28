@@ -17,8 +17,8 @@
 #include <memory>
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
-#include "common/file_utils.h"
-#include "mindspore/lite/src/backend/arm/opclib/arithmetic.h"
+#include "src/common/file_utils.h"
+#include "mindspore/lite/src/runtime/kernel/arm/opclib/arithmetic.h"
 #include "mindspore/lite/src/kernel_registry.h"
 #include "mindspore/lite/src/lite_kernel.h"
 
@@ -442,8 +442,8 @@ TEST_F(TestArithmeticTestFp32, SquaredDifferenceTest) {
 }
 
 TEST_F(TestArithmeticTestFp32, MulFp32) {
-  std::vector<tensor::Tensor *> inputs_tensor;
-  std::vector<tensor::Tensor *> outputs_tensor;
+  std::vector<lite::tensor::Tensor *> inputs_tensor;
+  std::vector<lite::tensor::Tensor *> outputs_tensor;
 
   ArithmeticParameter mul_param;
   mul_param.broadcasting_ = true;
@@ -471,8 +471,8 @@ TEST_F(TestArithmeticTestFp32, MulFp32) {
   std::vector<float> input1 = {0.16771512, 0.7336843, 0.6768286, 0.4453379};
   std::vector<int> input1_shape = {1, 1, 1, 4};
 
-  tensor::Tensor input0_tensor;
-  tensor::Tensor input1_tensor;
+  lite::tensor::Tensor input0_tensor;
+  lite::tensor::Tensor input1_tensor;
   input0_tensor.set_data_type(kNumberTypeFloat32);
   input0_tensor.SetData(input0.data());
   input1_tensor.SetData(input1.data());
@@ -484,7 +484,7 @@ TEST_F(TestArithmeticTestFp32, MulFp32) {
   std::vector<float> output(24);
   std::vector<int> output_shape = {1, 2, 3, 4};
 
-  tensor::Tensor output0_tensor;
+  lite::tensor::Tensor output0_tensor;
   outputs_tensor.push_back(&output0_tensor);
   output0_tensor.SetData(output.data());
   output0_tensor.set_shape(output_shape);
@@ -513,8 +513,8 @@ TEST_F(TestArithmeticTestFp32, MulFp32) {
 }
 
 TEST_F(TestArithmeticTestFp32, EqualFp32) {
-  std::vector<tensor::Tensor *> inputs_tensor;
-  std::vector<tensor::Tensor *> outputs_tensor;
+  std::vector<lite::tensor::Tensor *> inputs_tensor;
+  std::vector<lite::tensor::Tensor *> outputs_tensor;
 
   ArithmeticParameter equal_param;
   equal_param.broadcasting_ = true;
@@ -542,8 +542,8 @@ TEST_F(TestArithmeticTestFp32, EqualFp32) {
   std::vector<float> input1 = {0.16771512, 3.3466918, 0.6768286, 3.2008505};
   std::vector<int> input1_shape = {1, 1, 1, 4};
 
-  tensor::Tensor input0_tensor;
-  tensor::Tensor input1_tensor;
+  lite::tensor::Tensor input0_tensor;
+  lite::tensor::Tensor input1_tensor;
   input0_tensor.set_data_type(kNumberTypeFloat32);
   input0_tensor.SetData(input0.data());
   input1_tensor.SetData(input1.data());
@@ -555,7 +555,7 @@ TEST_F(TestArithmeticTestFp32, EqualFp32) {
   std::vector<float> output(24);
   std::vector<int> output_shape = {1, 2, 3, 4};
 
-  tensor::Tensor output0_tensor;
+  lite::tensor::Tensor output0_tensor;
   outputs_tensor.push_back(&output0_tensor);
   output0_tensor.SetData(output.data());
   output0_tensor.set_shape(output_shape);

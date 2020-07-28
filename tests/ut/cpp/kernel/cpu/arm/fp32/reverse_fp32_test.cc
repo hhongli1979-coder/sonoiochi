@@ -19,11 +19,11 @@
 #include <random>
 #include <ctime>
 #include "common/common_test.h"
-#include "common/file_utils.h"
+#include "src/common/file_utils.h"
 #include "include/context.h"
 #include "utils/log_adapter.h"
 #include "src/runtime/runtime_api.h"
-#include "mindspore/lite/src/backend/arm/opclib/reverse.h"
+#include "mindspore/lite/src/runtime/kernel/arm/opclib/reverse.h"
 #include "mindspore/lite/src/kernel_registry.h"
 #include "mindspore/lite/src/lite_kernel.h"
 
@@ -37,8 +37,8 @@ class TestReverseFp32 : public UT::Common {
 
 TEST_F(TestReverseFp32, ReverseTest1) {
   // prepare stage
-  std::vector<tensor::Tensor *> inputs_tensor;
-  std::vector<tensor::Tensor *> outputs_tensor;
+  std::vector<lite::tensor::Tensor *> inputs_tensor;
+  std::vector<lite::tensor::Tensor *> outputs_tensor;
   ReverseParameter op_param;
   op_param.op_parameter_.type_ = schema::PrimitiveType_Reverse;
 
@@ -60,13 +60,13 @@ TEST_F(TestReverseFp32, ReverseTest1) {
   }
   std::cout << std::endl;
 
-  tensor::Tensor input0_tensor;
+  lite::tensor::Tensor input0_tensor;
   inputs_tensor.push_back(&input0_tensor);
   input0_tensor.SetData(input_data);
   input0_tensor.set_shape(in_shape);
 
   std::vector<float> output(input_size);
-  tensor::Tensor output0_tensor;
+  lite::tensor::Tensor output0_tensor;
   outputs_tensor.push_back(&output0_tensor);
   output0_tensor.set_shape(in_shape);
   output0_tensor.SetData(output.data());
@@ -111,8 +111,8 @@ TEST_F(TestReverseFp32, ReverseTest1) {
 
 TEST_F(TestReverseFp32, ReverseTest2) {
   // prepare stage
-  std::vector<tensor::Tensor *> inputs_tensor;
-  std::vector<tensor::Tensor *> outputs_tensor;
+  std::vector<lite::tensor::Tensor *> inputs_tensor;
+  std::vector<lite::tensor::Tensor *> outputs_tensor;
   ReverseParameter op_param;
   op_param.op_parameter_.type_ = schema::PrimitiveType_Reverse;
 
@@ -131,13 +131,13 @@ TEST_F(TestReverseFp32, ReverseTest2) {
   }
   std::vector<int> in_shape = {10, 28, 1, 128};
 
-  tensor::Tensor input0_tensor;
+  lite::tensor::Tensor input0_tensor;
   inputs_tensor.push_back(&input0_tensor);
   input0_tensor.SetData(input_data);
   input0_tensor.set_shape(in_shape);
 
   std::vector<float> output(input_size);
-  tensor::Tensor output0_tensor;
+  lite::tensor::Tensor output0_tensor;
   outputs_tensor.push_back(&output0_tensor);
   output0_tensor.set_shape(in_shape);
   output0_tensor.SetData(output.data());

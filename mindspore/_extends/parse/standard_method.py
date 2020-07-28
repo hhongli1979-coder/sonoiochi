@@ -17,6 +17,7 @@
 """standard_method"""
 from dataclasses import dataclass
 from mindspore.common import dtype as mstype
+from mindspore.common._register_for_tensor import tensor_operator_registry
 from ...ops import functional as F
 from ...ops import operations as P
 from ...ops.primitive import constexpr
@@ -114,6 +115,12 @@ def enumerate_(x, start=0):
     return ret
 
 
+def isinstance_(x, base_type):
+    """Determine whether x is an instance of base_type."""
+    x_type = F.typeof(x)
+    return check_type_same(x_type, base_type)
+
+
 def while_cond(x):
     """For while condtion, if the condition is a tensor, the loop will not be unrolled"""
     if F.issubclass_(F.typeof(x), F.typeof(mstype.tensor)):
@@ -121,6 +128,12 @@ def while_cond(x):
         if is_cond:
             return F.cast(x, mstype.bool_)
     return x
+
+
+@constexpr
+def check_type_same(x_type, base_type):
+    """Check x_type is same as base_type."""
+    return mstype.issubclass_(x_type, base_type)
 
 
 @constexpr
@@ -141,12 +154,14 @@ def check_is_const_int(x, op_name, arg_name):
     return True
 
 
+
 @constexpr
 def check_is_tensor_bool_cond(shp):
     """check if tensor is a bool condition"""
     if shp in ((), (1,)):
         return True
-    raise ValueError("tensor as bool condition, its shape should be () or (1,), but got ", shp)
+    raise ValueError("The truth value of an array with several elements is ambiguous.")
+
 
 @constexpr
 def const_tensor_to_bool(x):
@@ -155,12 +170,13 @@ def const_tensor_to_bool(x):
         raise ValueError("Only constant tensor bool can be converted to bool")
     x = x.asnumpy()
     if x.shape not in ((), (1,)):
-        raise ValueError("Tensor to bool should input shape () or (1), but got ", x.shape)
+        raise ValueError("The truth value of an array with several elements is ambiguous.")
     if x.shape == ():
         value = bool(x)
     else:
         value = bool(x[0])
     return value
+
 
 def tensor_bool(x):
     """tensor as conditon, if is constant, return immediate bool value"""
@@ -296,3 +312,5 @@ def list_append(self_, item):
 def to_array(x):
     """Implementation of `to_array`."""
     return x.__ms_to_array__()
+
+tensor_operator_registry.register('__bool__', tensor_bool)

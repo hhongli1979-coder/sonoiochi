@@ -17,7 +17,7 @@
 #include <cmath>
 #include <memory>
 #include "mindspore/lite/tools/converter/parser/caffe/caffe_batchnorm_parser.h"
-#include "mindspore/lite/tools/converter/common/tensor_util.h"
+#include "tools/common/tensor_util.h"
 
 #define CAFFE_BATCH_NORM_ESP_DEFAULT_FLOAT 0.00001
 #define CAFFE_BATCH_NORM_ESP_DEFAULT_DIFF_FLOAT 0.000000001

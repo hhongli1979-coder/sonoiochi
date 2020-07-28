@@ -25,7 +25,7 @@
 #include <functional>
 #include "./overload.h"
 #include "./securec.h"
-#ifndef BUILD_DEVICE
+#ifndef USE_ANDROID_LOG
 #ifdef USE_GLOG
 #include "glog/logging.h"
 #else

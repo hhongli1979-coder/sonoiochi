@@ -18,10 +18,10 @@
 #include <memory>
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
-#include "mindspore/lite/common/utils.h"
-#include "common/file_utils.h"
-#include "mindspore/lite/src/backend/arm/fp32/scale.h"
-#include "mindspore/lite/src/backend/arm/opclib/scale.h"
+#include "src/common/utils.h"
+#include "src/common/file_utils.h"
+#include "mindspore/lite/src/runtime/kernel/arm/fp32/scale.h"
+#include "mindspore/lite/src/runtime/kernel/arm/opclib/scale.h"
 #include "mindspore/lite/src/kernel_registry.h"
 #include "mindspore/lite/src/lite_kernel.h"
 
@@ -194,24 +194,24 @@ TEST_F(TestScaleFp32, Scale2_test_0) {
     3.28146267,  3.65405098,  -2.53899778,  -3.11904619,  13.66859514, 15.611732,   -22.67645303, -21.75791726,
   };
   std::vector<int> output_shape = {2, 2, 3, 2};
-  tensor::Tensor input_tensor0;
+  lite::tensor::Tensor input_tensor0;
   input_tensor0.SetData(input_data.data());
   input_tensor0.set_shape(shape0);
 
-  tensor::Tensor scale_tensor;
+  lite::tensor::Tensor scale_tensor;
   scale_tensor.SetData(scale.data());
   scale_tensor.set_shape(shape1);
 
-  tensor::Tensor offset_tensor;
+  lite::tensor::Tensor offset_tensor;
   offset_tensor.SetData(offset.data());
   offset_tensor.set_shape(shape2);
 
-  std::vector<tensor::Tensor *> inputs_tensor(3);
+  std::vector<lite::tensor::Tensor *> inputs_tensor(3);
   inputs_tensor[0] = &input_tensor0;
   inputs_tensor[1] = &scale_tensor;
   inputs_tensor[2] = &offset_tensor;
-  std::vector<tensor::Tensor *> outputs_tensor;
-  tensor::Tensor output0_tensor;
+  std::vector<lite::tensor::Tensor *> outputs_tensor;
+  lite::tensor::Tensor output0_tensor;
   outputs_tensor.push_back(&output0_tensor);
   output0_tensor.SetData(output_data);
   output0_tensor.set_data_type(input_tensor0.data_type());

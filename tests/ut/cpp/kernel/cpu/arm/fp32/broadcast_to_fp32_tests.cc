@@ -16,8 +16,8 @@
 #include <iostream>
 #include <memory>
 #include "common/common_test.h"
-#include "common/file_utils.h"
-#include "mindspore/lite/src/backend/arm/opclib/fp32/broadcast_to.h"
+#include "src/common/file_utils.h"
+#include "mindspore/lite/src/runtime/kernel/arm/opclib/fp32/broadcast_to.h"
 
 namespace mindspore {
 class TestBroadcastToFp32 : public UT::Common {

@@ -19,9 +19,9 @@
 #include <memory>
 #include <vector>
 #include "tools/converter/optimizer/graph/topological_sort_pass.h"
-#include "tools/converter/common/converter_op_utils.h"
+#include "tools/common/converter_op_utils.h"
 #include "utils/log_adapter.h"
-#include "mindspore/lite/common/utils.h"
+#include "src/common/utils.h"
 
 namespace mindspore {
 namespace lite {

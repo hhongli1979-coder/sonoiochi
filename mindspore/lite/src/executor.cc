@@ -15,7 +15,7 @@
  */
 
 #include "mindspore/lite/src/executor.h"
-#include "src/backend/arm/opclib/pack.h"
+#include "src/runtime/kernel/arm/opclib/pack.h"
 #include "include/errorcode.h"
 
 namespace mindspore::lite {

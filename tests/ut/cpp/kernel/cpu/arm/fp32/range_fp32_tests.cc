@@ -18,7 +18,7 @@
 #include <memory>
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
-#include "mindspore/lite/src/backend/arm/opclib/range.h"
+#include "mindspore/lite/src/runtime/kernel/arm/opclib/range.h"
 #include "mindspore/lite/src/kernel_registry.h"
 #include "mindspore/lite/src/lite_kernel.h"
 
@@ -60,8 +60,8 @@ TEST_F(TestRangeFp32, RangeFp32) {
 }
 
 TEST_F(TestRangeFp32, Range_test) {
-  std::vector<tensor::Tensor *> inputs_tensor;
-  std::vector<tensor::Tensor *> outputs_tensor;
+  std::vector<lite::tensor::Tensor *> inputs_tensor;
+  std::vector<lite::tensor::Tensor *> outputs_tensor;
 
   RangeParameter op_param;
   op_param.op_parameter_.type_ = schema::PrimitiveType_Range;
@@ -73,7 +73,7 @@ TEST_F(TestRangeFp32, Range_test) {
   int size = (int)ceil(float(op_param.limit_ - op_param.start_) / op_param.delta_);
   float output[size];
 
-  tensor::Tensor output0_tensor;
+  lite::tensor::Tensor output0_tensor;
   std::vector<int> output_shape = {size};
   outputs_tensor.push_back(&output0_tensor);
   output0_tensor.SetData(output);

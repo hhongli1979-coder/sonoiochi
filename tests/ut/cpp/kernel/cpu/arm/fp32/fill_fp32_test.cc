@@ -19,7 +19,7 @@
 #include "common/common_test.h"
 #include "utils/log_adapter.h"
 #include "include/context.h"
-#include "mindspore/lite/src/backend/arm/opclib/fill.h"
+#include "mindspore/lite/src/runtime/kernel/arm/opclib/fill.h"
 #include "mindspore/lite/src/kernel_registry.h"
 #include "mindspore/lite/src/lite_kernel.h"
 
@@ -50,8 +50,8 @@ TEST_F(TestFillTestFp32, FillTest1) {
 }
 
 TEST_F(TestFillTestFp32, FillTest2) {
-  std::vector<tensor::Tensor *> inputs_tensor;
-  std::vector<tensor::Tensor *> outputs_tensor;
+  std::vector<lite::tensor::Tensor *> inputs_tensor;
+  std::vector<lite::tensor::Tensor *> outputs_tensor;
 
   FillParameter op_param;
   op_param.op_parameter_.type_ = schema::PrimitiveType_Fill;
@@ -61,8 +61,8 @@ TEST_F(TestFillTestFp32, FillTest2) {
   std::vector<float> src = {-1.1, 2, 3, 0, 1, 6};
   std::vector<int> src_shape = {3, 2};
 
-  tensor::Tensor input0_tensor;
-  tensor::Tensor input1_tensor;
+  lite::tensor::Tensor input0_tensor;
+  lite::tensor::Tensor input1_tensor;
   inputs_tensor.push_back(&input0_tensor);
   inputs_tensor.push_back(&input1_tensor);
   input0_tensor.SetData(input.data());
@@ -73,7 +73,7 @@ TEST_F(TestFillTestFp32, FillTest2) {
   std::vector<float> output(18);
   std::vector<int> output_shape = {3, 2, 3};
 
-  tensor::Tensor output0_tensor;
+  lite::tensor::Tensor output0_tensor;
   outputs_tensor.push_back(&output0_tensor);
   output0_tensor.set_shape(output_shape);
   output0_tensor.SetData(output.data());

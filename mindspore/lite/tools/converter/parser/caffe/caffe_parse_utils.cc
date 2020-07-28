@@ -21,7 +21,7 @@
 #include "google/protobuf/text_format.h"
 #include "google/protobuf/io/coded_stream.h"
 #include "securec/include/securec.h"
-#include "common/file_utils.h"
+#include "src/common/file_utils.h"
 
 namespace mindspore {
 namespace lite {

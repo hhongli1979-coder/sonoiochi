@@ -21,9 +21,8 @@
 #include <cmath>
 #include <algorithm>
 #include <utility>
-#include "mindspore/lite/common/common.h"
+#include "src/common/common.h"
 #include "include/ms_tensor.h"
-#include "utils/log_adapter.h"
 #include "include/context.h"
 
 namespace mindspore {

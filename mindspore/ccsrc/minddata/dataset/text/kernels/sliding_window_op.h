@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef DATASET_KERNELS_TEXT_SLIDING_WINDOW_OP_H_
-#define DATASET_KERNELS_TEXT_SLIDING_WINDOW_OP_H_
+#ifndef MINDSPORE_CCSRC_MINDDATA_DATASET_KERNELS_TEXT_SLIDING_WINDOW_OP_H_
+#define MINDSPORE_CCSRC_MINDDATA_DATASET_KERNELS_TEXT_SLIDING_WINDOW_OP_H_
 
 #include <algorithm>
 #include <memory>
@@ -52,10 +52,6 @@ class SlidingWindowOp : public TensorOp {
   /// \return Status return code
   Status OutputShape(const std::vector<TensorShape> &inputs, std::vector<TensorShape> &outputs) override;
 
-  /// \brief Print args for debugging.
-  /// \param[in] out - std::ostream &out.
-  void Print(std::ostream &out) const override { out << "SliceWindowOp"; }
-
   /// \brief Print name of op.
   std::string Name() const override { return kSlidingWindowOp; }
 
@@ -65,4 +61,4 @@ class SlidingWindowOp : public TensorOp {
 };
 }  // namespace dataset
 }  // namespace mindspore
-#endif  // DATASET_KERNELS_TEXT_SLIDING_WINDOW_OP_H_
+#endif  // MINDSPORE_CCSRC_MINDDATA_DATASET_KERNELS_TEXT_SLIDING_WINDOW_OP_H_

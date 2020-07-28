@@ -15,8 +15,8 @@
  */
 
 #include "tools/converter/optimizer/node/weight_format_pass.h"
-#include "tools/converter/common/node_util.h"
-#include "tools/converter/common/tensor_util.h"
+#include "tools/common/node_util.h"
+#include "tools/common/tensor_util.h"
 
 namespace mindspore {
 namespace lite {

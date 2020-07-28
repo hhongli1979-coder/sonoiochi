@@ -17,7 +17,9 @@
 #include "src/scheduler.h"
 #include "include/errorcode.h"
 #include "src/kernel_factory.h"
-#include "src/backend/opencl/subgraph_opencl_kernel.h"
+#if SUPPORT_GPU
+#include "src/runtime/kernel/opencl/subgraph_opencl_kernel.h"
+#endif
 
 namespace mindspore::lite {
 int Scheduler::Schedule(const lite::Model *model, std::vector<tensor::Tensor *> *tensors,
@@ -56,10 +58,8 @@ int Scheduler::InitOp2Kernel(const lite::Model *model, std::vector<tensor::Tenso
       inputs.emplace_back(tensors->at(size_t(inIndexes->GetAs<uint32_t>(j))));
     }
     auto outIndexes = cNode->outputIndex();
-    if (outIndexes != NULL) {
-      for (size_t j = 0; j < outIndexes->size(); j++) {
-        outputs.emplace_back(tensors->at(size_t(outIndexes->GetAs<uint32_t>(j))));
-      }
+    for (size_t j = 0; j < outIndexes->size(); j++) {
+      outputs.emplace_back(tensors->at(size_t(outIndexes->GetAs<uint32_t>(j))));
     }
     auto *primitive = model->GetOp(cNode->name()->str());
     if (primitive == nullptr) {

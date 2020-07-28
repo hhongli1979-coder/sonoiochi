@@ -18,17 +18,17 @@
 #include <vector>
 #include <memory>
 #include "tools/converter/converter_flags.h"
-#include "common/common.h"
-#include "common/file_utils.h"
+#include "src/common/common.h"
+#include "src/common/file_utils.h"
 #include "ir/func_graph.h"
 
 #include "utils/log_adapter.h"
-#include "tools/converter/common/storage.h"
+#include "tools/common/storage.h"
 #include "parser/caffe/caffe_converter.h"
 #include "parser/tflite/tflite_converter.h"
-#include "importer/mindspore_importer.h"
-#include "src/anf_exporter/anf_exporter.h"
-#include "src/anf_importer/import_from_protobuf.h"
+#include "src/common/anf_exporter/anf_exporter.h"
+#include "src/common/anf_importer/import_from_protobuf.h"
+#include "tools/converter/parser/onnx/onnx.pb.h"
 #include "tools/converter/quantizer/weight_quantizer.h"
 #include "tools/converter/quantizer/post_training.h"
 
@@ -54,6 +54,15 @@ Converter::~Converter() {
   //  delete anfTransform;
   //}
 }
+
+class MindsporeImporter : public Converter {
+ public:
+  MindsporeImporter(onnx::ModelProto *onnx_model, FuncGraphPtr func_graph) {
+    modelImporter = new AnfImporterFromProtobuf(onnx_model, std::move(func_graph));
+  }
+
+  ~MindsporeImporter() override = default;
+};
 
 MetaGraphT *Converter::Convert(const converter::Flags *flag) {
   // parse the model and weight file to generate inference data structure

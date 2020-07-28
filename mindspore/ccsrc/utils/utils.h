@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_MINDSPORE_CCSRC_UTILS_UTILS_H_
-#define MINDSPORE_MINDSPORE_CCSRC_UTILS_UTILS_H_
+#ifndef MINDSPORE_CCSRC_UTILS_UTILS_H_
+#define MINDSPORE_CCSRC_UTILS_UTILS_H_
 
 #include <unistd.h>
 #include <fcntl.h>
@@ -31,7 +31,6 @@ namespace mindspore {
 // op name. Op which not exists in operator/ops.h, so define it's name here
 constexpr auto kFour2FiveOpName = "Four2Five";
 constexpr auto kFive2FourOpName = "Five2Four";
-constexpr auto kConvBNOpName = "ConvBN";
 constexpr auto kConvBN1OpName = "ConvBN1";
 constexpr auto kBN2AddReluOpName = "BN2AddRelu";
 constexpr auto kBN2ReLUOpName = "BN2Relu";
@@ -229,6 +228,7 @@ constexpr auto kAttrLabelSwitchList = "label_switch_list";
 constexpr auto kAttrNewAxisMask = "new_axis_mask";
 constexpr auto kAttrShrinkAxisMask = "shrink_axis_mask";
 constexpr auto kAttrDatadumpOriginalNames = "_datadump_original_names";
+constexpr auto kAttrDatadumpIsMultiop = "_datadump_is_multiop";
 constexpr auto kAttrStreamId = "stream_id";
 constexpr auto kAttrRecordEvent = "record_event";
 constexpr auto kAttrWaitEvent = "wait_event";
@@ -318,7 +318,6 @@ const std::set<std::string> kOptOperatorSet = {
   kApplyProximalAdagradOpName,
   kApplyProximalGradientDescentOpName,
   kApplyRMSPropOpName,
-  kPushOpName,
   kPullOpName,
 };
 
@@ -338,4 +337,4 @@ static inline void ChangeFileMode(const std::string &file_name, mode_t mode) {
   }
 }
 }  // namespace mindspore
-#endif  // MINDSPORE_MINDSPORE_CCSRC_UTILS_UTILS_H_
+#endif  // MINDSPORE_CCSRC_UTILS_UTILS_H_

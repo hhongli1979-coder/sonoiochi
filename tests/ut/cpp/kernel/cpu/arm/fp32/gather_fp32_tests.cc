@@ -18,7 +18,7 @@
 #include <memory>
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
-#include "mindspore/lite/src/backend/arm/opclib/gather.h"
+#include "mindspore/lite/src/runtime/kernel/arm/opclib/gather.h"
 #include "mindspore/lite/src/kernel_registry.h"
 #include "mindspore/lite/src/lite_kernel.h"
 
@@ -40,8 +40,8 @@ class TestGatherFp32 : public UT::Common {
 };
 
 TEST_F(TestGatherFp32, GatherFp32) {
-  std::vector<tensor::Tensor *> inputs_tensor;
-  std::vector<tensor::Tensor *> outputs_tensor;
+  std::vector<lite::tensor::Tensor *> inputs_tensor;
+  std::vector<lite::tensor::Tensor *> outputs_tensor;
 
   GatherParameter op_param;
   op_param.op_parameter_.type_ = schema::PrimitiveType_Gather;
@@ -55,8 +55,8 @@ TEST_F(TestGatherFp32, GatherFp32) {
   std::vector<int> indices = {1};
   std::vector<int> indices_shape = {1};
 
-  tensor::Tensor input0_tensor;
-  tensor::Tensor input1_tensor;
+  lite::tensor::Tensor input0_tensor;
+  lite::tensor::Tensor input1_tensor;
   inputs_tensor.push_back(&input0_tensor);
   inputs_tensor.push_back(&input1_tensor);
   input0_tensor.SetData(input.data());
@@ -92,7 +92,7 @@ TEST_F(TestGatherFp32, GatherFp32) {
       break;
   }
 
-  tensor::Tensor output0_tensor;
+  lite::tensor::Tensor output0_tensor;
   outputs_tensor.push_back(&output0_tensor);
   output0_tensor.SetData(output.data());
 
@@ -140,8 +140,8 @@ TEST_F(TestGatherFp32, GatherFp32) {
 }
 
 TEST_F(TestGatherFp32, Gather_indices) {
-  std::vector<tensor::Tensor *> inputs_tensor;
-  std::vector<tensor::Tensor *> outputs_tensor;
+  std::vector<lite::tensor::Tensor *> inputs_tensor;
+  std::vector<lite::tensor::Tensor *> outputs_tensor;
 
   GatherParameter op_param;
   op_param.op_parameter_.type_ = schema::PrimitiveType_Gather;
@@ -153,8 +153,8 @@ TEST_F(TestGatherFp32, Gather_indices) {
   std::vector<int> indices = {0, 1, 3, 4};
   std::vector<int> indices_shape = {2, 2};
 
-  tensor::Tensor input0_tensor;
-  tensor::Tensor input1_tensor;
+  lite::tensor::Tensor input0_tensor;
+  lite::tensor::Tensor input1_tensor;
   inputs_tensor.push_back(&input0_tensor);
   inputs_tensor.push_back(&input1_tensor);
   input0_tensor.SetData(input.data());
@@ -165,7 +165,7 @@ TEST_F(TestGatherFp32, Gather_indices) {
   std::vector<float> output(16);
   std::vector<int> output_shape = {2, 2, 2, 2};
 
-  tensor::Tensor output0_tensor;
+  lite::tensor::Tensor output0_tensor;
   outputs_tensor.push_back(&output0_tensor);
   output0_tensor.SetData(output.data());
 

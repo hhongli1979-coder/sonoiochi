@@ -24,14 +24,16 @@
 #include <string>
 #include <vector>
 #include <fstream>
-#include "src/anf_exporter/anf_exporter.h"
-#include "mindspore/lite/tools/converter/quantizer/post_training.h"
-#include "mindspore/lite/tools/converter/quantizer/quantize_util.h"
-#include "common/common.h"
+#include "schema/inner/model_generated.h"
+#include "src/ir/tensor.h"
+#include "src/common/anf_exporter/anf_exporter.h"
+#include "tools/converter/quantizer/post_training.h"
+#include "tools/converter/quantizer/quantize_util.h"
+#include "src/common/common.h"
 #include "utils/log_adapter.h"
 #include "securec/include/securec.h"
-#include "../common/tensor_util.h"
-#include "common/file_utils.h"
+#include "tools/common/tensor_util.h"
+#include "src/common/file_utils.h"
 
 using std::string;
 using std::vector;
@@ -51,7 +53,7 @@ struct DivergInfo {
   size_t bitNum;
   int quantMax{255};
   int quantMin{0};
-  DivergInfo(CNodePtr op, int numBin, size_t bitNum, int quantMax = 255, int quantMin=0) {
+  DivergInfo(CNodePtr op, int numBin, size_t bitNum, int quantMax = 255, int quantMin = 0) {
     this->mOp = op;
     this->mBinNum = numBin;
     this->bitNum = bitNum;
@@ -63,40 +65,39 @@ struct DivergInfo {
     std::fill(mHistogram.begin(), mHistogram.end(), 1.0e-7);
   }
 
-STATUS RecordMaxValue(std::vector<float> datas) {
+  STATUS RecordMaxValue(std::vector<float> datas) {
     for (float data : datas) {
-        mMax = std::max(data, mMax);
-        mMin = std::min(data, mMin);
+      mMax = std::max(data, mMax);
+      mMin = std::min(data, mMin);
     }
     return RET_OK;
-}
+  }
 
-void UpdateInterval() {this->mInterval = (this->mMax - this->mMin) / static_cast<float>(mBinNum);}
+  void UpdateInterval() { this->mInterval = (this->mMax - 0) / static_cast<float>(mBinNum); }
 
-STATUS UpdateHistogram(std::vector<float> data, std::vector<int> shape) {
+  STATUS UpdateHistogram(std::vector<float> data, std::vector<int> shape) {
     int64_t channel = shape[NCHW_C];
     int64_t size;
     // for input shape op : squeeze
     if (shape.size() < 3) {
-        size = 1;
+      size = 1;
     } else {
-        size = shape[NCHW_W] * shape[NCHW_H];
+      size = shape[NCHW_W] * shape[NCHW_H];
     }
     for (int64_t i = 0; i < channel; i++) {
       for (int64_t j = 0; j < size; j++) {
         int64_t index = j + i * size;
         if (data[index] != 0) {
-          const int binIndex = std::min(static_cast<int>(std::fabs(data[index] - this->mMin) / this->mInterval),
-                                        mBinNum - 1);
+          const int binIndex = std::min(static_cast<int>(std::fabs(data[index]) / this->mInterval), mBinNum - 1);
           this->mHistogram[binIndex]++;
         }
       }
     }
     return RET_OK;
-}
+  }
 
   void DumpHistogram() {
-    MS_LOG(INFO) << "Print node " << GetCNodeFuncName(mOp) << " histogram";
+    MS_LOG(INFO) << "Print node " << mOp->fullname_with_scope() << " histogram";
     for (float item : this->mHistogram) {
       std::cout << item << " ";
     }
@@ -123,7 +124,7 @@ STATUS UpdateHistogram(std::vector<float> data, std::vector<int> shape) {
       candidateHistogram[i - 1] += afterThresholdSum;
       afterThresholdSum -= this->mHistogram[i];
 
-      const float binInterval = (float)i / (float)targetBinNums;
+      const float binInterval = static_cast<float>(i) / static_cast<float>(targetBinNums);
 
       // merge i bins to target bins
       for (int j = 0; j < targetBinNums; ++j) {
@@ -131,19 +132,19 @@ STATUS UpdateHistogram(std::vector<float> data, std::vector<int> shape) {
         const float end = start + binInterval;
         const int leftUpper = static_cast<int>(std::ceil(start));
         if (leftUpper > start) {
-            const double leftScale = leftUpper - start;
-            quantizedHistogram[j] += leftScale * this->mHistogram[leftUpper - 1];
+          const double leftScale = leftUpper - start;
+          quantizedHistogram[j] += leftScale * this->mHistogram[leftUpper - 1];
         }
         const int rightLower = static_cast<int>(std::floor(end));
         if (rightLower < end) {
-            const double rightScale = end - rightLower;
-            quantizedHistogram[j] += rightScale * this->mHistogram[rightLower];
+          const double rightScale = end - rightLower;
+          quantizedHistogram[j] += rightScale * this->mHistogram[rightLower];
         }
         std::for_each(this->mHistogram.begin() + leftUpper, this->mHistogram.begin() + rightLower,
                       [&quantizedHistogram, j](float item) { quantizedHistogram[j] += item; });
-    }
-    // expand target bins to i bins
-    for (int j = 0; j < targetBinNums; ++j) {
+      }
+      // expand target bins to i bins
+      for (int j = 0; j < targetBinNums; ++j) {
         const float start = j * binInterval;
         const float end = start + binInterval;
         float count = 0;
@@ -183,8 +184,10 @@ STATUS UpdateHistogram(std::vector<float> data, std::vector<int> shape) {
             expandedHistogram[k] += toExpandValue;
           }
         }
-    }
-    auto KLDivergence = [candidateHistogram, expandedHistogram]() {
+      }
+      auto KLDivergence = [candidateHistogram, expandedHistogram]() {
+        float candidate_sum = std::accumulate(candidateHistogram.begin(), candidateHistogram.end(), 0.0);
+        float expanded_sum = std::accumulate(expandedHistogram.begin(), expandedHistogram.end(), 0.0);
         float result = 0.0f;
         const int size = candidateHistogram.size();
         for (int i = 0; i < size; ++i) {
@@ -192,7 +195,8 @@ STATUS UpdateHistogram(std::vector<float> data, std::vector<int> shape) {
             if (expandedHistogram[i] == 0) {
               result += 1.0f;
             } else {
-              result += (candidateHistogram[i] * std::log(candidateHistogram[i] / expandedHistogram[i]));
+              result += (candidateHistogram[i] / candidate_sum *
+                         std::log((candidateHistogram[i] / candidate_sum) / (expandedHistogram[i]) / expanded_sum));
             }
           }
         }
@@ -209,19 +213,19 @@ STATUS UpdateHistogram(std::vector<float> data, std::vector<int> shape) {
   }
 
   std::pair<CNodePtr, float> GetScale() {
-    float max = ((static_cast<float>(this->mBestT) + 0.5f) * this->mInterval) + this->mMin;
-    float min = this->mMin;
+    float max = ((static_cast<float>(this->mBestT) + 0.5f) * this->mInterval) + 0;
+    // float min = this->mMin;
     MS_ASSERT(quantMax - quantMin != 0);
-    double scale = (max - min) / (quantMax - quantMin);
+    double scale = (max * 2.0) / (quantMax - quantMin);
     MS_ASSERT(scale != 0);
     return std::make_pair(this->mOp, scale);
   }
 
   std::pair<CNodePtr, int32_t> GetZeropoint() {
-    float max = ((static_cast<float>(this->mBestT) + 0.5f) * this->mInterval) + this->mMin;
+    float max = ((static_cast<float>(this->mBestT) + 0.5f) * this->mInterval) + 0;
     float min = this->mMin;
     MS_ASSERT(quantMax - quantMin != 0);
-    double scale = (max - min) / (quantMax - quantMin);
+    double scale = (max * 2.0) / (quantMax - quantMin);
 
     auto quantMinFloat = static_cast<double>(quantMin);
     auto quantMaxFloat = static_cast<double>(quantMax);
@@ -233,17 +237,17 @@ STATUS UpdateHistogram(std::vector<float> data, std::vector<int> shape) {
     const double zpDouble = zpFromMinError < zpFromMaxError ? zeroPointFromMin : zeroPointFromMax;
     int zeroPoint;
     if (zpDouble < quantMinFloat) {
-        zeroPoint = quantMin;
+      zeroPoint = quantMin;
     } else if (zpDouble > quantMaxFloat) {
-        zeroPoint = quantMax;
+      zeroPoint = quantMax;
     } else {
-        zeroPoint = static_cast<int32_t>(std::round(zpDouble));
+      zeroPoint = static_cast<int32_t>(std::round(zpDouble));
     }
     return std::make_pair(this->mOp, zeroPoint);
   }
 };
-std::unordered_map<CNodePtr, float> Calibrator::GetResult(std::unordered_map<std::string,
-                                                          std::unique_ptr<DivergInfo>>* mDivergInfo) {
+std::unordered_map<CNodePtr, float> Calibrator::GetResult(
+    std::unordered_map<std::string, std::unique_ptr<DivergInfo>> *mDivergInfo) {
   std::unordered_map<CNodePtr, float> result;
   for (auto iter = mDivergInfo->begin(); iter != mDivergInfo->end(); iter++) {
     DivergInfo *info = iter->second.get();
@@ -253,28 +257,28 @@ std::unordered_map<CNodePtr, float> Calibrator::GetResult(std::unordered_map<std
   }
   return result;
 }
-std::unordered_map<CNodePtr, int32_t > Calibrator::GetZeropoint(std::unordered_map<std::string,
-                                                                std::unique_ptr<DivergInfo>> *mDivergInfo) {
-  std::unordered_map<CNodePtr, int32_t > result;
+std::unordered_map<CNodePtr, int32_t> Calibrator::GetZeropoint(
+    std::unordered_map<std::string, std::unique_ptr<DivergInfo>> *mDivergInfo) {
+  std::unordered_map<CNodePtr, int32_t> result;
   for (auto iter = mDivergInfo->begin(); iter != mDivergInfo->end(); iter++) {
-      DivergInfo *info = iter->second.get();
-      auto zeropoint  = info->GetZeropoint();
-      result.insert(zeropoint);
+    DivergInfo *info = iter->second.get();
+    auto zeropoint = info->GetZeropoint();
+    result.insert(zeropoint);
   }
   return result;
 }
 
-std::map<CNodePtr, MaxMin> Calibrator::GetMinMax(std::unordered_map<std::string,
-                                                                            std::unique_ptr<DivergInfo>> *mDivergInfo) {
-    std::map<CNodePtr, MaxMin > result;
-    for (auto iter = mDivergInfo->begin(); iter != mDivergInfo->end(); iter++) {
-        DivergInfo *info = iter->second.get();
-        mindspore::lite::quant::MaxMin input_maxmin;
-        input_maxmin.min = info->mMin;
-        input_maxmin.max = info->mMax;
-        result[info->mOp] = input_maxmin;
-    }
-    return result;
+std::map<CNodePtr, MaxMin> Calibrator::GetMinMax(
+    std::unordered_map<std::string, std::unique_ptr<DivergInfo>> *mDivergInfo) {
+  std::map<CNodePtr, MaxMin> result;
+  for (auto iter = mDivergInfo->begin(); iter != mDivergInfo->end(); iter++) {
+    DivergInfo *info = iter->second.get();
+    mindspore::lite::quant::MaxMin input_maxmin;
+    input_maxmin.min = info->mMin;
+    input_maxmin.max = info->mMax;
+    result[info->mOp] = input_maxmin;
+  }
+  return result;
 }
 
 void Calibrator::Dump() {
@@ -283,11 +287,12 @@ void Calibrator::Dump() {
     info->DumpHistogram();
   }
 }
-std::unordered_map<std::string, std::unique_ptr<DivergInfo>>* Calibrator::GetInputmDivergInfo() {
+
+std::unordered_map<std::string, std::unique_ptr<DivergInfo>> *Calibrator::GetInputmDivergInfo() {
   return &this->input_mDivergInfo;
 }
 
-std::unordered_map<std::string, std::unique_ptr<DivergInfo>>* Calibrator::GetOutputmDivergInfo() {
+std::unordered_map<std::string, std::unique_ptr<DivergInfo>> *Calibrator::GetOutputmDivergInfo() {
   return &this->output_mDivergInfo;
 }
 
@@ -295,7 +300,7 @@ STATUS Calibrator::RecordMaxValue(std::string opName, vector<float> data,
                                   std::unordered_map<std::string, std::unique_ptr<DivergInfo>> *mDivergInfo) {
   auto got = (*mDivergInfo).find(opName);
   if (got != (*mDivergInfo).end()) {
-     ((*got).second)->RecordMaxValue(data);
+    ((*got).second)->RecordMaxValue(data);
   }
   return RET_OK;
 }
@@ -321,7 +326,7 @@ STATUS Calibrator::UpdateDivergInverval(std::unordered_map<std::string, std::uni
 }
 
 STATUS Calibrator::UpdateDataFrequency(std::string opName, vector<float> data, vector<int> shape,
-                                       std::unordered_map<std::string,std::unique_ptr<DivergInfo>>* mDivergInfo) {
+                                       std::unordered_map<std::string, std::unique_ptr<DivergInfo>> *mDivergInfo) {
   auto got = (*mDivergInfo).find(opName);
   if (got != (*mDivergInfo).end()) {
     ((*got).second)->UpdateHistogram(data, shape);
@@ -335,13 +340,13 @@ STATUS Calibrator::AddQuantizedOp(CNodePtr node) {
     return RET_ERROR;
   }
   string node_name = node->fullname_with_scope();
-  std::unique_ptr<DivergInfo> input_diverg = std::unique_ptr<DivergInfo>(new DivergInfo(node, 2048, bitNum, quantMax, quantMin));
-  std::unique_ptr<DivergInfo> output_diverg = std::unique_ptr<DivergInfo>(new DivergInfo(node, 2048, bitNum, quantMax, quantMin));
+  std::unique_ptr<DivergInfo> input_diverg =
+      std::unique_ptr<DivergInfo>(new DivergInfo(node, 2048, bitNum, quantMax, quantMin));
+  std::unique_ptr<DivergInfo> output_diverg =
+      std::unique_ptr<DivergInfo>(new DivergInfo(node, 2048, bitNum, quantMax, quantMin));
 
-  input_mDivergInfo.insert(std::make_pair<string, std::unique_ptr<DivergInfo>>(string(node_name),
-                           std::move(input_diverg)));
-  output_mDivergInfo.insert(std::make_pair<string, std::unique_ptr<DivergInfo>>(string(node_name),
-                            std::move(output_diverg)));
+  input_mDivergInfo.insert(std::make_pair(string(node_name), std::move(input_diverg)));
+  output_mDivergInfo.insert(std::make_pair(string(node_name), std::move(output_diverg)));
   return RET_OK;
 }
 
@@ -358,18 +363,18 @@ void Calibrator::AddImage(const string file) {
   }
 }
 
-STATUS Calibrator::GenerateInputData(const int index, tensor::MSTensor *tensor) const {
+STATUS Calibrator::GenerateInputData(const int index, mindspore::tensor::MSTensor *tensor) const {
   string path = mImages[index];
   MS_LOG(INFO) << "read image: " << path;
-  char *input_list = (char *)path.data();
   size_t size;
-  char *binBuf = ReadFile(input_list, &size);
-  // auto *rawinputDatas = reinterpret_cast<const float *>(binBuf);
-  // auto mobilenet_input = const_cast<float *>(rawinputDatas);
+  char *binBuf = ReadFile(path.c_str(), &size);
+
+  //  auto *rawinputDatas = reinterpret_cast<const float *>(binBuf);
+  //  auto mobilenet_input = const_cast<float *>(rawinputDatas);
   auto data = tensor->MutableData();
   memcpy(data, binBuf, size);
 
-  // tensor->SetData(mobilenet_input);
+  //  tensor->SetData(mobilenet_input);
   return RET_OK;
 }
 
@@ -418,41 +423,43 @@ STATUS Calibrator::ReadProtoTxt() {
   std::ifstream fs(mConfigPath.c_str(), std::ifstream::in);
   if (!fs.is_open()) {
     MS_LOG(ERROR) << "config proto file %s open failed: " << mConfigPath;
-    delete [] resolvedPath;
+    delete[] resolvedPath;
     return RET_PARAM_INVALID;
   }
   std::string line;
-  while(std::getline(fs, line)) {
+  while (std::getline(fs, line)) {
     auto index = line.find("=");
     if (index == std::string::npos) {
       MS_LOG(ERROR) << "the config file is invalid, can not find '=', please check";
-      delete [] resolvedPath;
+      delete[] resolvedPath;
       return RET_PARAM_INVALID;
     }
     auto key = line.substr(0, index);
-    auto value = line.substr(index+1);
+    auto value = line.substr(index + 1);
     if (key == "image_path") {
       mParam.image_path = value;
     } else if (key == "batch_count") {
       mParam.batch_count = std::stoul(value);
     } else if (key == "thread_num") {
       mParam.thread_num = std::stoul(value);
-    }else {
+    } else {
       MS_LOG(WARNING) << "unsupported parameter";
     }
   }
-  MS_LOG(INFO) << "image_path: "  << mParam.image_path << "  "
+  MS_LOG(INFO) << "image_path: " << mParam.image_path << "  "
                << "batch_count: " << mParam.batch_count << "  "
-               << "thread_num: "  << mParam.thread_num;
+               << "thread_num: " << mParam.thread_num;
 
-  delete [] resolvedPath;
+  delete[] resolvedPath;
   fs.close();
   return RET_OK;
 }
 
-Calibrator::Calibrator(string path, size_t bitNum, int quantMax, int quantMin) : mConfigPath(path), bitNum(bitNum), quantMax(quantMax), quantMin(quantMin) {}
+Calibrator::Calibrator(string path, size_t bitNum, int quantMax, int quantMin)
+    : mConfigPath(path), bitNum(bitNum), quantMax(quantMax), quantMin(quantMin) {}
 
-PostTrainingQuantizer::PostTrainingQuantizer(FuncGraphPtr graph, string path, int bitNum, TypeId targetType) : Quantizer(graph) {
+PostTrainingQuantizer::PostTrainingQuantizer(FuncGraphPtr graph, string path, int bitNum, TypeId targetType)
+    : Quantizer(graph) {
   this->bitNum = bitNum;
   mCalibrator = std::unique_ptr<Calibrator>(new Calibrator(path, this->bitNum, quantMax, quantMin));
   if (mCalibrator == nullptr) {
@@ -462,7 +469,7 @@ PostTrainingQuantizer::PostTrainingQuantizer(FuncGraphPtr graph, string path, in
   this->targetType = targetType;
   if (targetType == kNumberTypeInt8) {
     quantMax = (1 << (this->bitNum - 1)) - 1;  // 127
-    quantMin = -(1 << (this->bitNum - 1));  // -128
+    quantMin = -(1 << (this->bitNum - 1));     // -128
   } else if (targetType == kNumberTypeUInt8) {
     quantMax = (1 << this->bitNum) - 1;  // 255
     quantMin = 0;
@@ -471,11 +478,12 @@ PostTrainingQuantizer::PostTrainingQuantizer(FuncGraphPtr graph, string path, in
   }
 }
 
-STATUS PostTrainingQuantizer::DoQuantInput(double scale, int zeropoint, struct MaxMin* maxMin, std::shared_ptr<PrimitiveTValue> lite_primitive) {
+STATUS PostTrainingQuantizer::DoQuantInput(double scale, int zeropoint, struct MaxMin *maxMin,
+                                           std::shared_ptr<PrimitiveTValue> lite_primitive) {
   if (!lite_primitive->GetInputQuantParams().empty()) {
     return RET_OK;
   }
-  QuantParam quant_param;
+  schema::QuantParamT quant_param;
   quant_param.scale = scale;
   quant_param.zeroPoint = zeropoint;
   quant_param.max = maxMin->max;
@@ -487,11 +495,12 @@ STATUS PostTrainingQuantizer::DoQuantInput(double scale, int zeropoint, struct M
   return RET_OK;
 }
 
-STATUS PostTrainingQuantizer::DoQuantOutput(double scale, int zeropoint, struct MaxMin* maxMin, std::shared_ptr<PrimitiveTValue> lite_primitive) {
+STATUS PostTrainingQuantizer::DoQuantOutput(double scale, int zeropoint, struct MaxMin *maxMin,
+                                            std::shared_ptr<PrimitiveTValue> lite_primitive) {
   if (!lite_primitive->GetOutputQuantParams().empty()) {
     return RET_OK;
   }
-  QuantParam quant_param;
+  schema::QuantParamT quant_param;
   quant_param.scale = scale;
   quant_param.zeroPoint = zeropoint;
   quant_param.max = maxMin->max;
@@ -535,7 +544,6 @@ STATUS PostTrainingQuantizer::DoBiasQuant(std::shared_ptr<PrimitiveTValue> input
   auto bias_default_param = biasParameterPtr->default_param();
   auto bias_param = std::dynamic_pointer_cast<ParamValueLite>(bias_default_param);
 
-
   vector<double> inputScales;
   vector<double> filterScales;
   vector<double> biasScales;
@@ -562,11 +570,8 @@ STATUS PostTrainingQuantizer::DoBiasQuant(std::shared_ptr<PrimitiveTValue> input
     biasScales.push_back(scaleX * scaleY);
   }
   MS_ASSERT(!biasScales.empty());
-  auto shapes = bias_param->tensor_shape();
-  size_t bShapeSize = 1;
-  for (auto val : shapes) {
-    bShapeSize *= val;
-  }
+  size_t bShapeSize = bias_param->tensor_shape_size();
+
   // set bias quant param
   bias_param->quant_param().clear();
   for (size_t i = 0; i < biasScales.size(); i++) {
@@ -581,13 +586,13 @@ STATUS PostTrainingQuantizer::DoBiasQuant(std::shared_ptr<PrimitiveTValue> input
     MS_LOG(ERROR) << "null pointer dereferencing.";
     return RET_NULL_PTR;
   }
-  float *rawDatas = (float *)(bias_param->tensor_addr());
+  float *rawDatas = reinterpret_cast<float *>(bias_param->tensor_addr());
   double biasScaleTmp;
   for (size_t i = 0; i < bShapeSize; i++) {
     if (biasScales.size() == 1) {
-        biasScaleTmp = biasScales[0];
+      biasScaleTmp = biasScales[0];
     } else {
-        biasScaleTmp = biasScales[i];
+      biasScaleTmp = biasScales[i];
     }
     auto qData = (int32_t)std::round(rawDatas[i] / biasScaleTmp);
     qDatas[i] = qData;
@@ -602,7 +607,6 @@ STATUS PostTrainingQuantizer::DoBiasQuant(std::shared_ptr<PrimitiveTValue> input
   return RET_OK;
 }
 
-//  TODO
 // STATUS PostTrainingQuantizer::reformatConvWeight(GraphDefT *graph) {
 //   for (auto &subGraph : graphDefT->subgraphs) {
 //      for (auto iter = subGraph->nodes.begin(); iter != subGraph->nodes.end(); iter++) {
@@ -658,10 +662,10 @@ STATUS PostTrainingQuantizer::QuantNode() {
       continue;
     }
     auto inputVec = cnode->inputs();
-    auto opName = GetCNodeFuncName(cnode);
+    auto opName = cnode->fullname_with_scope();
     MS_LOG(INFO) << "OpName: " << opName;
     if (inputVec.size() <= 3 && opName != "Conv2D" && opName != "DepthwiseConv2D") {
-      MS_LOG(INFO) << "todo: ";
+      MS_LOG(INFO) << "todo(x): ";
       // int32_t qnodeOutputZeropoint = outputZeropoint[cnode];
       // p->AddAttr(kInputTensorDataType, MakeValue((int)targetType));
     } else {
@@ -720,30 +724,31 @@ STATUS PostTrainingQuantizer::PreProcess() {
     return status;
   }
   // 3. collect to be quantized operators
-  // TODO from user input
+  // from user input
   QuantStrategy strategy(10);
   auto cnodes = funcGraph->GetOrderedCnodes();
   for (auto cnode : cnodes) {
     AnfNodePtr anf = std::dynamic_pointer_cast<AnfNode>(cnode);
     if (strategy.CanOpPostQuantized(anf)) {
-      MS_LOG(INFO) << "node: " << GetCNodeFuncName(cnode) << " will be quantized";
+      MS_LOG(INFO) << "node: " << cnode->fullname_with_scope() << " will be quantized";
       mCalibrator->AddQuantizedOp(cnode);
     }
   }
   return RET_OK;
 }
 
-STATUS PostTrainingQuantizer::CheckTensorVec(const std::string& nodeName, std::vector<tensor::Tensor *> &tensorVec) const {
-    if (tensorVec.empty()) {
-        MS_LOG(ERROR) << "node: " << nodeName << " input tensors is 0";
-        return RET_ERROR;
-    }
-    tensor::Tensor *tensor = tensorVec[0];
-    if (tensor->data_type() != kNumberTypeFloat) {
-      // && tensor->RefCount() != MSCONST_WEIGHT_REFCOUNT
-      MS_LOG(DEBUG) << "node: " << nodeName << " will not quantize";
-    }
-    return RET_OK;
+STATUS PostTrainingQuantizer::CheckTensorVec(const std::string &nodeName,
+                                             const std::vector<lite::tensor::Tensor *> &tensorVec) const {
+  if (tensorVec.size() < 1) {
+    MS_LOG(ERROR) << "node: " << nodeName << " input tensors is 0";
+    return RET_ERROR;
+  }
+  tensor::Tensor *tensor = tensorVec[0];
+  if (tensor->data_type() != kNumberTypeFloat) {
+    //&& tensor->RefCount() != MSCONST_WEIGHT_REFCOUNT
+    MS_LOG(DEBUG) << "node: " << nodeName << " will not quantize";
+  }
+  return RET_OK;
 }
 
 /**
@@ -753,9 +758,9 @@ STATUS PostTrainingQuantizer::CheckTensorVec(const std::string& nodeName, std::v
  **/
 STATUS PostTrainingQuantizer::DoInference() {
   for (size_t i = 0; i < mCalibrator->GetBatchNum(); i++) {
-    // TODO when model has inputs count > 1
+    // TODO(x) when model has inputs count > 1
     // get input tensor
-    vector<tensor::MSTensor *> inputs = mSession->GetInputs();
+    vector<mindspore::tensor::MSTensor *> inputs = mSession->GetInputs();
     if (inputs.size() > 1) {
       MS_LOG(ERROR) << "model's input tensor size: " << inputs.size() << " >1";
       return RET_ERROR;
@@ -773,11 +778,11 @@ STATUS PostTrainingQuantizer::DoInference() {
          int opExecResult;
        };
     */
-    mindspore::kernel::KernelCallBack beforeCallBack =
-      [&](std::vector<tensor::Tensor *> beforeInputs, const std::vector<tensor::Tensor *>& beforeOutputs,
-          const mindspore::kernel::CallBackParam &callParam) -> bool {
+    mindspore::kernel::KernelCallBack beforeCallBack = [&](const std::vector<lite::tensor::Tensor *> &beforeInputs,
+                                                           const std::vector<lite::tensor::Tensor *> &beforeOutputs,
+                                                           const mindspore::kernel::CallBackParam &callParam) -> bool {
       if (PostTrainingQuantizer::CheckTensorVec(callParam.name_callback_aram, beforeInputs) != RET_OK) {
-          return false;
+        return false;
       }
       auto tensor = beforeInputs[0];
       const float *tData = static_cast<const float *>(tensor->Data());
@@ -787,11 +792,11 @@ STATUS PostTrainingQuantizer::DoInference() {
       return true;
     };
     // func
-    mindspore::kernel::KernelCallBack afterCallBack =
-      [&](const std::vector<tensor::Tensor *>& afterInputs, std::vector<tensor::Tensor *> afterOutputs,
-           const mindspore::kernel::CallBackParam &callParam) -> bool {
+    mindspore::kernel::KernelCallBack afterCallBack = [&](const std::vector<lite::tensor::Tensor *> &afterInputs,
+                                                          const std::vector<lite::tensor::Tensor *> &afterOutputs,
+                                                          const mindspore::kernel::CallBackParam &callParam) -> bool {
       if (PostTrainingQuantizer::CheckTensorVec(callParam.name_callback_aram, afterOutputs) != RET_OK) {
-          return false;
+        return false;
       }
       auto tensor = afterOutputs[0];
       const float *tData = static_cast<const float *>(tensor->Data());
@@ -811,11 +816,11 @@ STATUS PostTrainingQuantizer::DoInference() {
 
 STATUS PostTrainingQuantizer::CollectDataFrequency() {
   for (size_t i = 0; i < mCalibrator->GetBatchNum(); i++) {
-    // TODO when model has inputs count > 1
+    // TODO(x) when model has inputs count > 1
     // get input tensor
-    vector<tensor::MSTensor *> inputs = mSession->GetInputs();
+    vector<mindspore::tensor::MSTensor *> inputs = mSession->GetInputs();
     if (inputs.size() > 1) {
-      MS_LOG(ERROR) << "model's input tensor size: " << inputs.size() <<  " > 1";
+      MS_LOG(ERROR) << "model's input tensor size: " << inputs.size() << " > 1";
       return RET_ERROR;
     }
     STATUS status = mCalibrator->GenerateInputData(i, inputs.front());
@@ -824,11 +829,11 @@ STATUS PostTrainingQuantizer::CollectDataFrequency() {
       return RET_ERROR;
     }
 
-    mindspore::kernel::KernelCallBack beforeCallBack =
-      [&](std::vector<tensor::Tensor *> beforeInputs, const std::vector<tensor::Tensor *>& beforeOutputs,
-                                        const mindspore::kernel::CallBackParam &callParam) {
+    mindspore::kernel::KernelCallBack beforeCallBack = [&](const std::vector<lite::tensor::Tensor *> &beforeInputs,
+                                                           const std::vector<lite::tensor::Tensor *> &beforeOutputs,
+                                                           const mindspore::kernel::CallBackParam &callParam) {
       if (PostTrainingQuantizer::CheckTensorVec(callParam.name_callback_aram, beforeInputs) != RET_OK) {
-           return false;
+        return false;
       }
       auto tensor = beforeInputs[0];
       const float *tData = static_cast<const float *>(tensor->Data());
@@ -839,9 +844,9 @@ STATUS PostTrainingQuantizer::CollectDataFrequency() {
       return true;
     };
 
-    mindspore::kernel::KernelCallBack afterCallBack =
-      [&](const std::vector<tensor::Tensor *>& afterInputs, std::vector<tensor::Tensor *> afterOutputs,
-                                       const mindspore::kernel::CallBackParam &callParam) {
+    mindspore::kernel::KernelCallBack afterCallBack = [&](const std::vector<lite::tensor::Tensor *> &afterInputs,
+                                                          const std::vector<lite::tensor::Tensor *> &afterOutputs,
+                                                          const mindspore::kernel::CallBackParam &callParam) {
       if (PostTrainingQuantizer::CheckTensorVec(callParam.name_callback_aram, afterOutputs) != RET_OK) {
         return false;
       }
@@ -889,7 +894,7 @@ STATUS PostTrainingQuantizer::DoQuantize(FuncGraphPtr funcGraph) {
   ctx.threadNum = mCalibrator->GetThreadNum();
   ctx.cpuBindMode = MID_CPU;
 
-  mSession = dynamic_cast<mindspore::lite::LiteSession * >(session::LiteSession::CreateSession(&ctx));
+  mSession = dynamic_cast<mindspore::lite::LiteSession *>(session::LiteSession::CreateSession(&ctx));
   if (mSession == nullptr) {
     MS_LOG(ERROR) << "create session failed!";
     return RET_ERROR;

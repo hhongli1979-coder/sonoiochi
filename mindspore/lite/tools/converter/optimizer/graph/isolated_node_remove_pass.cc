@@ -20,9 +20,9 @@
 
 #include "tools/converter/optimizer/graph/isolated_node_remove_pass.h"
 #include "utils/log_adapter.h"
-#include "tools/converter/common/converter_op_utils.h"
-#include "common/utils.h"
-#include "tools/converter/common/graph_util.h"
+#include "tools/common/converter_op_utils.h"
+#include "src/common/utils.h"
+#include "tools/common/graph_util.h"
 #include "include/errorcode.h"
 #include "schema/inner/model_generated.h"
 

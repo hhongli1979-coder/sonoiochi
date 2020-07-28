@@ -22,8 +22,8 @@
 #include "src/runtime/runtime_api.h"
 #include "src/runtime/allocator.h"
 #include "src/executor.h"
-#include "mindspore/lite/common/utils.h"
-#include "common/graph_util.h"
+#include "src/common/utils.h"
+#include "src/common/graph_util.h"
 #if SUPPORT_GPU
 #include "src/runtime/opencl/opencl_runtime.h"
 #endif
@@ -191,8 +191,8 @@ int LiteSession::CompileGraph(Model *model) {
   return RET_OK;
 }
 
-std::vector<tensor::MSTensor *> LiteSession::GetInputs() {
-  std::vector<tensor::MSTensor *> ret;
+std::vector<mindspore::tensor::MSTensor *> LiteSession::GetInputs() {
+  std::vector<mindspore::tensor::MSTensor *> ret;
   for (auto &iter : this->input_map) {
     auto &node_input_tensors = iter.second;
     for (auto tensor : node_input_tensors) {
@@ -216,8 +216,8 @@ int LiteSession::RunGraph(const kernel::KernelCallBack &before, const kernel::Ke
   return executor.Run(this->inputs, this->outputs, this->kernels, this->context->allocator.get(), before, after);
 }
 
-std::vector<tensor::MSTensor *> LiteSession::GetOutputs() {
-  std::vector<tensor::MSTensor *> ret;
+std::vector<mindspore::tensor::MSTensor *> LiteSession::GetOutputs() {
+  std::vector<mindspore::tensor::MSTensor *> ret;
   for (auto &iter : this->output_map) {
     auto &node_output_tensors = iter.second;
     for (auto tensor : node_output_tensors) {
@@ -271,10 +271,10 @@ LiteSession::~LiteSession() {
     delete kernel;
   }
 }
-std::vector<tensor::MSTensor *> LiteSession::GetInputsByName(std::string name) {
+std::vector<mindspore::tensor::MSTensor *> LiteSession::GetInputsByName(std::string name) {
   return input_map[name];
 }
-std::vector<tensor::MSTensor *> LiteSession::GetOutputsByName(std::string name) {
+std::vector<mindspore::tensor::MSTensor *> LiteSession::GetOutputsByName(std::string name) {
   return output_map[name];
 }
 }  // namespace lite

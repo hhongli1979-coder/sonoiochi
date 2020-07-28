@@ -18,8 +18,8 @@
 #include <memory>
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
-#include "mindspore/lite/src/backend/arm/opclib/int8/concat_int8.h"
-#include "mindspore/lite/src/backend/arm/opclib/concat_parameter.h"
+#include "mindspore/lite/src/runtime/kernel/arm/opclib/int8/concat_int8.h"
+#include "mindspore/lite/src/runtime/kernel/arm/opclib/concat_parameter.h"
 #include "mindspore/lite/src/kernel_registry.h"
 #include "mindspore/lite/src/lite_kernel.h"
 #include "mindspore/lite/src/ir/tensor.h"
@@ -43,32 +43,32 @@ TEST_F(TestConcatInt8, Concat1_axis0) {
   uint8_t output[input1.size() + input2.size()];
   std::vector<int> output_shape = {6, 2};
 
-  tensor::QuantArg input_quant_arg;
+  lite::tensor::QuantArg input_quant_arg;
   input_quant_arg.scale = 1.0;
   input_quant_arg.zeroPoint = 0;
-  tensor::QuantArg output_quant_arg;
+  lite::tensor::QuantArg output_quant_arg;
   output_quant_arg.scale = 1.0;
   output_quant_arg.zeroPoint = 0;
 
-  tensor::Tensor *input_tensor1 = new tensor::Tensor;
+  lite::tensor::Tensor *input_tensor1 = new lite::tensor::Tensor;
   TypeId tid_uint8 = kNumberTypeUInt8;
   input_tensor1->SetData(input1.data());
   input_tensor1->set_shape(shape1);
   input_tensor1->AddQuantParam(input_quant_arg);
   input_tensor1->set_data_type(tid_uint8);
 
-  tensor::Tensor *input_tensor2 = new tensor::Tensor;
+  lite::tensor::Tensor *input_tensor2 = new lite::tensor::Tensor;
   input_tensor2->SetData(input2.data());
   input_tensor2->set_shape(shape2);
   input_tensor2->AddQuantParam(input_quant_arg);
   input_tensor2->set_data_type(tid_uint8);
 
-  std::vector<tensor::Tensor *> inputs_tensor(2);
+  std::vector<lite::tensor::Tensor *> inputs_tensor(2);
   inputs_tensor[0] = input_tensor1;
   inputs_tensor[1] = input_tensor2;
 
-  std::vector<tensor::Tensor *> outputs_tensor(1);
-  tensor::Tensor *output0_tensor = new tensor::Tensor;
+  std::vector<lite::tensor::Tensor *> outputs_tensor(1);
+  lite::tensor::Tensor *output0_tensor = new lite::tensor::Tensor;
   output0_tensor->SetData(output);
   output0_tensor->set_shape(output_shape);
   output0_tensor->AddQuantParam(output_quant_arg);
@@ -113,32 +113,32 @@ TEST_F(TestConcatInt8, Concat1_axis1) {
   uint8_t output[input1.size() + input2.size()];
   std::vector<int> output_shape = {2, 4, 2};
 
-  tensor::QuantArg input_quant_arg;
+  lite::tensor::QuantArg input_quant_arg;
   input_quant_arg.scale = 1.0;
   input_quant_arg.zeroPoint = 0;
-  tensor::QuantArg output_quant_arg;
+  lite::tensor::QuantArg output_quant_arg;
   output_quant_arg.scale = 1.0;
   output_quant_arg.zeroPoint = 0;
 
-  tensor::Tensor *input_tensor1 = new tensor::Tensor;
+  lite::tensor::Tensor *input_tensor1 = new lite::tensor::Tensor;
   TypeId tid_uint8 = kNumberTypeUInt8;
   input_tensor1->SetData(input1.data());
   input_tensor1->set_shape(shape1);
   input_tensor1->AddQuantParam(input_quant_arg);
   input_tensor1->set_data_type(tid_uint8);
 
-  tensor::Tensor *input_tensor2 = new tensor::Tensor;
+  lite::tensor::Tensor *input_tensor2 = new lite::tensor::Tensor;
   input_tensor2->SetData(input2.data());
   input_tensor2->set_shape(shape2);
   input_tensor2->AddQuantParam(input_quant_arg);
   input_tensor2->set_data_type(tid_uint8);
 
-  std::vector<tensor::Tensor *> inputs_tensor(2);
+  std::vector<lite::tensor::Tensor *> inputs_tensor(2);
   inputs_tensor[0] = input_tensor1;
   inputs_tensor[1] = input_tensor2;
 
-  std::vector<tensor::Tensor *> outputs_tensor(1);
-  tensor::Tensor *output0_tensor = new tensor::Tensor;
+  std::vector<lite::tensor::Tensor *> outputs_tensor(1);
+  lite::tensor::Tensor *output0_tensor = new lite::tensor::Tensor;
   output0_tensor->SetData(output);
   output0_tensor->set_shape(output_shape);
   output0_tensor->AddQuantParam(output_quant_arg);
@@ -184,32 +184,32 @@ TEST_F(TestConcatInt8, Concat1_axis1_int8) {
   int8_t output[input1.size() + input2.size()];
   std::vector<int> output_shape = {2, 4, 2};
 
-  tensor::QuantArg input_quant_arg;
+  lite::tensor::QuantArg input_quant_arg;
   input_quant_arg.scale = 1.0;
   input_quant_arg.zeroPoint = 0;
-  tensor::QuantArg output_quant_arg;
+  lite::tensor::QuantArg output_quant_arg;
   output_quant_arg.scale = 1.0;
   output_quant_arg.zeroPoint = 0;
 
-  tensor::Tensor *input_tensor1 = new tensor::Tensor;
+  lite::tensor::Tensor *input_tensor1 = new lite::tensor::Tensor;
   TypeId tid_int8 = kNumberTypeInt8;
   input_tensor1->SetData(input1.data());
   input_tensor1->set_shape(shape1);
   input_tensor1->AddQuantParam(input_quant_arg);
   input_tensor1->set_data_type(tid_int8);
 
-  tensor::Tensor *input_tensor2 = new tensor::Tensor;
+  lite::tensor::Tensor *input_tensor2 = new lite::tensor::Tensor;
   input_tensor2->SetData(input2.data());
   input_tensor2->set_shape(shape2);
   input_tensor2->AddQuantParam(input_quant_arg);
   input_tensor2->set_data_type(tid_int8);
 
-  std::vector<tensor::Tensor *> inputs_tensor(2);
+  std::vector<lite::tensor::Tensor *> inputs_tensor(2);
   inputs_tensor[0] = input_tensor1;
   inputs_tensor[1] = input_tensor2;
 
-  std::vector<tensor::Tensor *> outputs_tensor(1);
-  tensor::Tensor *output0_tensor = new tensor::Tensor;
+  std::vector<lite::tensor::Tensor *> outputs_tensor(1);
+  lite::tensor::Tensor *output0_tensor = new lite::tensor::Tensor;
   output0_tensor->SetData(output);
   output0_tensor->set_shape(output_shape);
   output0_tensor->AddQuantParam(output_quant_arg);
@@ -254,32 +254,32 @@ TEST_F(TestConcatInt8, Concat1_axis1_int8_quant1) {
   int8_t output[input1.size() + input2.size()];
   std::vector<int> output_shape = {2, 4, 2};
 
-  tensor::QuantArg input_quant_arg;
+  lite::tensor::QuantArg input_quant_arg;
   input_quant_arg.scale = 1.0;
   input_quant_arg.zeroPoint = 0;
-  tensor::QuantArg output_quant_arg;
+  lite::tensor::QuantArg output_quant_arg;
   output_quant_arg.scale = 2.0;
   output_quant_arg.zeroPoint = 0;
 
-  tensor::Tensor *input_tensor1 = new tensor::Tensor;
+  lite::tensor::Tensor *input_tensor1 = new lite::tensor::Tensor;
   TypeId tid_int8 = kNumberTypeInt8;
   input_tensor1->SetData(input1.data());
   input_tensor1->set_shape(shape1);
   input_tensor1->AddQuantParam(input_quant_arg);
   input_tensor1->set_data_type(tid_int8);
 
-  tensor::Tensor *input_tensor2 = new tensor::Tensor;
+  lite::tensor::Tensor *input_tensor2 = new lite::tensor::Tensor;
   input_tensor2->SetData(input2.data());
   input_tensor2->set_shape(shape2);
   input_tensor2->AddQuantParam(input_quant_arg);
   input_tensor2->set_data_type(tid_int8);
 
-  std::vector<tensor::Tensor *> inputs_tensor(2);
+  std::vector<lite::tensor::Tensor *> inputs_tensor(2);
   inputs_tensor[0] = input_tensor1;
   inputs_tensor[1] = input_tensor2;
 
-  std::vector<tensor::Tensor *> outputs_tensor(1);
-  tensor::Tensor *output0_tensor = new tensor::Tensor;
+  std::vector<lite::tensor::Tensor *> outputs_tensor(1);
+  lite::tensor::Tensor *output0_tensor = new lite::tensor::Tensor;
   output0_tensor->SetData(output);
   output0_tensor->set_shape(output_shape);
   output0_tensor->AddQuantParam(output_quant_arg);

@@ -18,7 +18,7 @@
 #define MS_ANF_TRANSFORM_H
 
 #include "schema/inner/model_generated.h"
-#include "tools/converter/common/storage.h"
+#include "tools/common/storage.h"
 #include "tools/converter/converter_flags.h"
 #include "ir/anf.h"
 

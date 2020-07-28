@@ -18,11 +18,11 @@
 #include <memory>
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
-#include "common/file_utils.h"
-#include "mindspore/lite/common/utils.h"
-#include "mindspore/lite/src/backend/arm/int8/convolution_int8.h"
-#include "mindspore/lite/src/backend/arm/int8/convolution_3x3_int8.h"
-#include "mindspore/lite/src/backend/arm/opclib/int8/conv_int8.h"
+#include "src/common/file_utils.h"
+#include "src/common/utils.h"
+#include "mindspore/lite/src/runtime/kernel/arm/int8/convolution_int8.h"
+#include "mindspore/lite/src/runtime/kernel/arm/int8/convolution_3x3_int8.h"
+#include "mindspore/lite/src/runtime/kernel/arm/opclib/int8/conv_int8.h"
 
 namespace mindspore {
 class TestConvolutionInt8 : public UT::Common {

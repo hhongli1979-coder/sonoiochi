@@ -19,7 +19,7 @@
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
 #include "include/context.h"
-#include "mindspore/lite/src/backend/arm/opclib/unsqueeze.h"
+#include "mindspore/lite/src/runtime/kernel/arm/opclib/unsqueeze.h"
 #include "mindspore/lite/src/kernel_registry.h"
 #include "mindspore/lite/src/lite_kernel.h"
 
@@ -33,8 +33,8 @@ class TestUnsqueezeFp32 : public UT::Common {
 };
 
 TEST_F(TestUnsqueezeFp32, UnsqueezeTest) {
-  std::vector<tensor::Tensor *> inputs_tensor;
-  std::vector<tensor::Tensor *> outputs_tensor;
+  std::vector<lite::tensor::Tensor *> inputs_tensor;
+  std::vector<lite::tensor::Tensor *> outputs_tensor;
 
   UnsqueezeParameter op_param;
   op_param.op_parameter_.type_ = schema::PrimitiveType_Unsqueeze;
@@ -42,7 +42,7 @@ TEST_F(TestUnsqueezeFp32, UnsqueezeTest) {
   std::vector<float> input = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24};
   std::vector<int> in_shape = {2, 4, 3};
 
-  tensor::Tensor input0_tensor;
+  lite::tensor::Tensor input0_tensor;
   inputs_tensor.push_back(&input0_tensor);
   input0_tensor.SetData(input.data());
   input0_tensor.set_shape(in_shape);
@@ -50,7 +50,7 @@ TEST_F(TestUnsqueezeFp32, UnsqueezeTest) {
   std::vector<float> output(24);
   std::vector<int> output_shape = {2, 4, 1, 3};
 
-  tensor::Tensor output0_tensor;
+  lite::tensor::Tensor output0_tensor;
   outputs_tensor.push_back(&output0_tensor);
   output0_tensor.set_shape(output_shape);
   output0_tensor.SetData(output.data());

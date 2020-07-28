@@ -18,8 +18,8 @@
 #include <memory>
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
-#include "mindspore/lite/src/backend/arm/fp32/scatter_nd.h"
-#include "mindspore/lite/src/backend/arm/opclib/scatter_nd.h"
+#include "mindspore/lite/src/runtime/kernel/arm/fp32/scatter_nd.h"
+#include "mindspore/lite/src/runtime/kernel/arm/opclib/scatter_nd.h"
 #include "mindspore/lite/src/kernel_registry.h"
 #include "mindspore/lite/src/lite_kernel.h"
 #include "include/errorcode.h"
@@ -34,7 +34,7 @@ constexpr int kScatterShapeIndex = 0;
 constexpr int kScatterIndicesIndex = 1;
 constexpr int kScatterUpdateIndex = 2;
 
-int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) {
+int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) {
   if (inputs_.size() != kScatterNDInputNum) {
     MS_LOG(ERROR) << "inputs number is not equal to " << kScatterNDInputNum;
     return RET_ERROR;
@@ -96,24 +96,24 @@ TEST_F(TestScatterNDFp32, ScatterND_test) {
     0.,        0.,        0.,         0.,         0.,        0.,         0.,        0.,        0.};
   std::vector<int> output_shape = {3, 3, 4};
 
-  tensor::Tensor update_tensor;
+  lite::tensor::Tensor update_tensor;
   update_tensor.SetData(update.data());
   update_tensor.set_shape(update_shape);
 
-  tensor::Tensor shape_tensor;
+  lite::tensor::Tensor shape_tensor;
   shape_tensor.SetData(shape.data());
   shape_tensor.set_shape(shape_shape);
 
-  tensor::Tensor indices_tensor;
+  lite::tensor::Tensor indices_tensor;
   indices_tensor.SetData(indices.data());
   indices_tensor.set_shape(indices_shape);
 
-  std::vector<tensor::Tensor *> inputs_tensor(3);
+  std::vector<lite::tensor::Tensor *> inputs_tensor(3);
   inputs_tensor[kScatterUpdateIndex] = &update_tensor;
   inputs_tensor[kScatterShapeIndex] = &shape_tensor;
   inputs_tensor[kScatterIndicesIndex] = &indices_tensor;
-  std::vector<tensor::Tensor *> outputs_tensor;
-  tensor::Tensor output0_tensor;
+  std::vector<lite::tensor::Tensor *> outputs_tensor;
+  lite::tensor::Tensor output0_tensor;
   output0_tensor.SetData(output);
   outputs_tensor.push_back(&output0_tensor);
 

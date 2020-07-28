@@ -14,22 +14,17 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_IR_PARAM_VALUE_H_
-#define MINDSPORE_CCSRC_IR_PARAM_VALUE_H_
+#ifndef MINDSPORE_CORE_IR_PARAM_VALUE_H_
+#define MINDSPORE_CORE_IR_PARAM_VALUE_H_
 
 #include <atomic>
 #include <memory>
 #include <string>
 #include <vector>
 #include "ir/anf.h"
-#ifndef BUILD_DEVICE
 #include "ir/tensor.h"
-#else
-#include "src/ir/tensor.h"
-#endif
 
 namespace mindspore {
-
 class ParamValue {
  public:
   ParamValue() {}
@@ -86,6 +81,5 @@ class ParamValue {
   std::vector<int32_t> be_cloned_index_;
   int32_t cloned_index_{0};
 };
-
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_IR_PARAM_VALUE_H_
+#endif  // MINDSPORE_CORE_IR_PARAM_VALUE_H_

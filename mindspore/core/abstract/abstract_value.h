@@ -16,8 +16,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_ABSTRACT_ABSTRACT_VALUE_H_
-#define MINDSPORE_CCSRC_ABSTRACT_ABSTRACT_VALUE_H_
+#ifndef MINDSPORE_CORE_ABSTRACT_ABSTRACT_VALUE_H_
+#define MINDSPORE_CORE_ABSTRACT_ABSTRACT_VALUE_H_
 
 #include <utility>
 #include <vector>
@@ -30,11 +30,7 @@
 #include "base/base.h"
 #include "ir/dtype.h"
 #include "ir/value.h"
-#ifndef BUILD_DEVICE
-#include "ir/tensor.h"
-#else
-#include "mindspore/lite/src/ir/tensor.h"
-#endif
+#include "ir/meta_tensor.h"
 #include "abstract/dshape.h"
 
 namespace mindspore {
@@ -197,7 +193,6 @@ class AbstractFunction : public AbstractBase {
 
   static AbstractFunctionPtr MakeAbstractFunction(const AbstractFuncAtomPtrList &func_list);
 
-  virtual EvaluatorPtr GetEvaluator(AnalysisEnginePtr engine) = 0;
   virtual AnfNodePtr tracking_id() const { return nullptr; }
   virtual void set_tracking_id(AnfNodePtr) {}
   virtual AnalysisContextPtr context() const { return nullptr; }
@@ -272,7 +267,10 @@ class AbstractTensor : public AbstractUndetermined {
       : AbstractUndetermined(element, shape) {}
   AbstractTensor(const TypePtr &element_type, const std::vector<int> &shape)
       : AbstractUndetermined(element_type, shape) {}
-  explicit AbstractTensor(const tensor::TensorPtr &tensor) : AbstractUndetermined(tensor->Dtype(), tensor->shape()) {}
+  //  explicit AbstractTensor(const tensor::TensorPtr &tensor) : AbstractUndetermined(tensor->Dtype(), tensor->shape())
+  //  {}
+  explicit AbstractTensor(const tensor::MetaTensorPtr &tensor)
+      : AbstractUndetermined(tensor->Dtype(), tensor->shape()) {}
   ~AbstractTensor() override = default;
   MS_DECLARE_PARENT(AbstractTensor, AbstractUndetermined)
 
@@ -291,9 +289,10 @@ class AbstractTensor : public AbstractUndetermined {
     auto value = GetValueTrack();
     auto hash_sum = hash_combine(tid(), element_->hash());
     if (value != nullptr) {
-      auto tensor = value->cast<tensor::TensorPtr>();
+      auto tensor = value->cast<tensor::MetaTensorPtr>();
       if (tensor != nullptr) {
-        hash_sum = hash_combine(hash_sum, IntToSize(tensor->DataSize()));
+        // todo
+//        hash_sum = hash_combine(hash_sum, IntToSize(tensor->DataSize()));
       }
     }
     return hash_sum;
@@ -656,4 +655,4 @@ class AbstractSparseTensor : public AbstractUndetermined {
 };
 }  // namespace abstract
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_ABSTRACT_ABSTRACT_VALUE_H_
+#endif  // MINDSPORE_CORE_ABSTRACT_ABSTRACT_VALUE_H_

@@ -13,18 +13,16 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CCSRC_KERNEL_KERNEL_H_
-#define MINDSPORE_CCSRC_KERNEL_KERNEL_H_
+#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_KERNEL_H_
+#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_KERNEL_H_
 #include <vector>
 #include <string>
 #include <memory>
-#ifndef BUILD_DEVICE
 #include "nlohmann/json.hpp"
-#endif
 #include "ir/anf.h"
 #include "ir/dtype.h"
 #include "utils/utils.h"
-//#include "ir/tensor.h"
+#include "ir/tensor.h"
 #include "abstract/dshape.h"
 #include "utils/log_adapter.h"
 
@@ -105,9 +103,9 @@ class KernelPack {
 
  private:
   bool ReadFromJsonFileHelper(std::ifstream &kernelbin);
-#ifndef BUILD_DEVICE
+
   void ParseKernelJson(const nlohmann::json &js);
-#endif
+
   KernelJsonInfo kernel_json_info_;
   FlexArray *json_;
   FlexArray *kernel_;
@@ -142,4 +140,4 @@ using KernelModPtr = std::shared_ptr<KernelMod>;
 }  // namespace kernel
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_KERNEL_KERNEL_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_KERNEL_H_

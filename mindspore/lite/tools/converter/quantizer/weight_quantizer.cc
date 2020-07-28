@@ -17,7 +17,7 @@
 #include "tools/converter/quantizer/weight_quantizer.h"
 #include <list>
 #include <string>
-#include "common/common.h"
+#include "src/common/common.h"
 #include "ir/dtype/type_id.h"
 
 using std::string;

@@ -24,7 +24,7 @@
 #include "ir/dtype/type_id.h"
 
 namespace mindspore {
-namespace tensor {
+namespace lite::tensor {
 class Tensor;
 }
 namespace lite {
@@ -43,7 +43,7 @@ class Primitive {
  public:
   explicit Primitive(schema::Primitive *primitive) : primitive(primitive) {}
   static Primitive *CreatePrimitive(schema::Primitive *primitive);
-  virtual ~Primitive() {/* todo delete this->primitive; */}
+  virtual ~Primitive() { /* todo delete this->primitive; */ }
   const schema::Primitive *Value() const { return this->primitive; }
   schema::PrimitiveType Type() const { return this->primitive->value_type(); }
   const void *Attribute() const { return this->primitive->value(); }
@@ -227,7 +227,6 @@ class Arithmetic : public Primitive {
   std::vector<int> InShape1() { return this->in_shape1_; }
   std::vector<int> OutputShape() { return this->out_shape_; }
 
-
  protected:
   bool broadcasting_ = false;
   int ndim_;
@@ -353,7 +352,7 @@ class ExpandDims : public Primitive {
 
 class Unsqueeze : public Primitive {
  public:
-  explicit Unsqueeze(schema::Primitive *primitive) : Primitive(primitive){};
+  explicit Unsqueeze(schema::Primitive *primitive) : Primitive(primitive) {}
   const schema::Unsqueeze *GetAttribute() const { return this->primitive->value_as_Unsqueeze(); }
   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) override;
 };
@@ -551,7 +550,7 @@ class Unique : public Primitive {
 
 class ReverseSequence : public Primitive {
  public:
-  explicit ReverseSequence(schema::Primitive *primitive) : Primitive(primitive){};
+  explicit ReverseSequence(schema::Primitive *primitive) : Primitive(primitive) {}
   const schema::ReverseSequence *GetAttribute() const { return this->primitive->value_as_ReverseSequence(); }
   int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) override;
 };
@@ -638,6 +637,13 @@ class ScatterND : public Primitive {
  public:
   explicit ScatterND(schema::Primitive *primitive) : Primitive(primitive) {}
   const schema::ScatterND *GetAttribute() const { return this->primitive->value_as_ScatterND(); }
+  int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) override;
+};
+
+class Flatten : public Primitive {
+ public:
+  explicit Flatten(schema::Primitive *primitive) : Primitive(primitive) {}
+  const schema::Flatten *GetAttribute() const { return this->primitive->value_as_Flatten(); }
   int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) override;
 };
 }  // namespace lite

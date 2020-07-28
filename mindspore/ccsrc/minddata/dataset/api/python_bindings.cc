@@ -19,6 +19,7 @@
 #include "minddata/dataset/engine/cache/cache_client.h"
 #include "minddata/dataset/engine/datasetops/source/cifar_op.h"
 #include "minddata/dataset/engine/datasetops/source/clue_op.h"
+#include "minddata/dataset/engine/datasetops/source/csv_op.h"
 #include "minddata/dataset/engine/datasetops/source/coco_op.h"
 #include "minddata/dataset/engine/datasetops/source/image_folder_op.h"
 #include "minddata/dataset/engine/datasetops/source/io_block.h"
@@ -53,6 +54,7 @@
 #include "minddata/dataset/kernels/image/center_crop_op.h"
 #include "minddata/dataset/kernels/image/cut_out_op.h"
 #include "minddata/dataset/kernels/image/decode_op.h"
+#include "minddata/dataset/kernels/image/equalize_op.h"
 #include "minddata/dataset/kernels/image/hwc_to_chw_op.h"
 #include "minddata/dataset/kernels/image/image_utils.h"
 #include "minddata/dataset/kernels/image/invert_op.h"
@@ -88,7 +90,9 @@
 #include "minddata/dataset/text/kernels/to_number_op.h"
 #include "minddata/dataset/text/kernels/unicode_char_tokenizer_op.h"
 #include "minddata/dataset/text/kernels/wordpiece_tokenizer_op.h"
+#include "minddata/dataset/text/kernels/sentence_piece_tokenizer_op.h"
 #include "minddata/dataset/text/vocab.h"
+#include "minddata/dataset/text/sentence_piece_vocab.h"
 #include "minddata/dataset/util/random.h"
 #include "minddata/mindrecord/include/shard_distributed_sample.h"
 #include "minddata/mindrecord/include/shard_operator.h"
@@ -159,7 +163,7 @@ void bindDEPipeline(py::module *m) {
          [](DEPipeline &de, const DsOpPtr &dataset_op) { THROW_IF_ERROR(de.AssignRootNode(dataset_op)); })
     .def("SetBatchParameters",
          [](DEPipeline &de, const py::dict &args) { THROW_IF_ERROR(de.SetBatchParameters(args)); })
-    .def("LaunchTreeExec", [](DEPipeline &de) { THROW_IF_ERROR(de.LaunchTreeExec()); })
+    .def("LaunchTreeExec", [](DEPipeline &de, int32_t num_epochs) { THROW_IF_ERROR(de.LaunchTreeExec(num_epochs)); })
     .def("GetNextAsMap",
          [](DEPipeline &de) {
            py::dict out;
@@ -188,6 +192,7 @@ void bindDEPipeline(py::module *m) {
     .def("GetBatchSize", &DEPipeline::GetBatchSize)
     .def("GetNumClasses", &DEPipeline::GetNumClasses)
     .def("GetRepeatCount", &DEPipeline::GetRepeatCount)
+    .def("StopSend", [](DEPipeline &de) { THROW_IF_ERROR(de.StopSend()); })
     .def("SaveDataset", [](DEPipeline &de, const std::vector<std::string> &file_names, const std::string &file_type) {
       THROW_IF_ERROR(de.SaveDataset(file_names, file_type));
       return true;
@@ -274,6 +279,17 @@ void bindDatasetOps(py::module *m) {
       return count;
     });
 
+  (void)py::class_<CsvOp, DatasetOp, std::shared_ptr<CsvOp>>(*m, "CsvOp")
+    .def_static("get_num_rows", [](const py::list &files, bool csv_header) {
+      int64_t count = 0;
+      std::vector<std::string> filenames;
+      for (auto file : files) {
+        file.is_none() ? (void)filenames.emplace_back("") : filenames.push_back(py::str(file));
+      }
+      THROW_IF_ERROR(CsvOp::CountAllFileRows(filenames, csv_header, &count));
+      return count;
+    });
+
   (void)py::class_<VOCOp, DatasetOp, std::shared_ptr<VOCOp>>(*m, "VOCOp")
     .def_static("get_num_rows",
                 [](const std::string &dir, const std::string &task_type, const std::string &task_mode,
@@ -324,7 +340,7 @@ void bindTensor(py::module *m) {
   (void)py::class_<Tensor, std::shared_ptr<Tensor>>(*m, "Tensor", py::buffer_protocol())
     .def(py::init([](py::array arr) {
       std::shared_ptr<Tensor> out;
-      THROW_IF_ERROR(Tensor::CreateTensor(&out, arr));
+      THROW_IF_ERROR(Tensor::CreateFromNpArray(arr, &out));
       return out;
     }))
     .def_buffer([](Tensor &tensor) {
@@ -348,7 +364,18 @@ void bindTensor(py::module *m) {
     });
 
   (void)py::class_<TensorShape>(*m, "TensorShape")
-    .def(py::init<py::list>())
+    .def(py::init([](const py::list &list) {
+      std::vector<dsize_t> list_c;
+      for (auto &i : list) {
+        if (!i.is_none()) {
+          list_c.push_back(i.cast<int>());
+        } else {
+          list_c.push_back(TensorShape::kDimUnknown);
+        }
+      }
+      TensorShape out(list_c);
+      return out;
+    }))
     .def("__str__", &TensorShape::ToString)
     .def("as_list", &TensorShape::AsPyList)
     .def("is_known", &TensorShape::known);
@@ -373,6 +400,10 @@ void bindTensorOps1(py::module *m) {
     *m, "NormalizeOp", "Tensor operation to normalize an image. Takes mean and std.")
     .def(py::init<float, float, float, float, float, float>(), py::arg("meanR"), py::arg("meanG"), py::arg("meanB"),
          py::arg("stdR"), py::arg("stdG"), py::arg("stdB"));
+
+  (void)py::class_<EqualizeOp, TensorOp, std::shared_ptr<EqualizeOp>>(
+    *m, "EqualizeOp", "Tensor operation to apply histogram equalization on images.")
+    .def(py::init<>());
 
   (void)py::class_<InvertOp, TensorOp, std::shared_ptr<InvertOp>>(*m, "InvertOp",
                                                                   "Tensor operation to apply invert on RGB images.")
@@ -405,7 +436,7 @@ void bindTensorOps1(py::module *m) {
 
   (void)py::class_<UniformAugOp, TensorOp, std::shared_ptr<UniformAugOp>>(
     *m, "UniformAugOp", "Tensor operation to apply random augmentation(s).")
-    .def(py::init<std::vector<std::shared_ptr<TensorOp>>, int32_t>(), py::arg("operations"),
+    .def(py::init<std::vector<std::shared_ptr<TensorOp>>, int32_t>(), py::arg("transforms"),
          py::arg("NumOps") = UniformAugOp::kDefNumOps);
 
   (void)py::class_<BoundingBoxAugmentOp, TensorOp, std::shared_ptr<BoundingBoxAugmentOp>>(
@@ -683,6 +714,15 @@ void bindTokenizerOps(py::module *m) {
   (void)py::class_<SlidingWindowOp, TensorOp, std::shared_ptr<SlidingWindowOp>>(
     *m, "SlidingWindowOp", "TensorOp to apply sliding window to a 1-D Tensor.")
     .def(py::init<uint32_t, int32_t>(), py::arg("width"), py::arg("axis"));
+  (void)py::class_<SentencePieceTokenizerOp, TensorOp, std::shared_ptr<SentencePieceTokenizerOp>>(
+    *m, "SentencePieceTokenizerOp", "Tokenize scalar token or 1-D tokens to  tokens by sentence piece.")
+    .def(py::init<std::shared_ptr<SentencePieceVocab> &, const SPieceTokenizerLoadType, const SPieceTokenizerOutType>(),
+         py::arg("vocab"), py::arg("load_type") = SPieceTokenizerLoadType::kModel,
+         py::arg("out_type") = SPieceTokenizerOutType::kString)
+    .def(
+      py::init<const std::string &, const std::string &, const SPieceTokenizerLoadType, const SPieceTokenizerOutType>(),
+      py::arg("model_path"), py::arg("model_filename"), py::arg("load_type") = SPieceTokenizerLoadType::kFile,
+      py::arg("out_type") = SPieceTokenizerOutType::kString);
 }
 
 void bindDependIcuTokenizerOps(py::module *m) {
@@ -838,6 +878,33 @@ void bindVocabObjects(py::module *m) {
       THROW_IF_ERROR(Vocab::BuildFromPyDict(words, &v));
       return v;
     });
+  (void)py::class_<SentencePieceVocab, std::shared_ptr<SentencePieceVocab>>(*m, "SentencePieceVocab")
+    .def(py::init<>())
+    .def_static("from_file",
+                [](const py::list &paths, const int vocab_size, const float character_coverage,
+                   const SentencePieceModel model_type, const py::dict &params) {
+                  std::shared_ptr<SentencePieceVocab> v;
+                  std::vector<std::string> path_list;
+                  for (auto path : paths) {
+                    path_list.emplace_back(py::str(path));
+                  }
+                  std::unordered_map<std::string, std::string> param_map;
+                  for (auto param : params) {
+                    std::string key = py::reinterpret_borrow<py::str>(param.first);
+                    if (key == "input" || key == "vocab_size" || key == "model_prefix" || key == "character_coverage" ||
+                        key == "model_type") {
+                      continue;
+                    }
+                    param_map[key] = py::reinterpret_borrow<py::str>(param.second);
+                  }
+                  THROW_IF_ERROR(SentencePieceVocab::BuildFromFile(path_list, vocab_size, character_coverage,
+                                                                   model_type, param_map, &v));
+                  return v;
+                })
+    .def_static("save_model",
+                [](const std::shared_ptr<SentencePieceVocab> *vocab, std::string path, std::string filename) {
+                  THROW_IF_ERROR(SentencePieceVocab::SaveModel(vocab, path, filename));
+                });
 }
 
 void bindGraphData(py::module *m) {
@@ -997,8 +1064,11 @@ PYBIND11_MODULE(_c_dataengine, m) {
     .value("CIFAR100", OpName::kCifar100)
     .value("RANDOMDATA", OpName::kRandomData)
     .value("BUILDVOCAB", OpName::kBuildVocab)
+    .value("SENTENCEPIECEVOCAB", OpName::kSentencePieceVocab)
     .value("CELEBA", OpName::kCelebA)
     .value("TEXTFILE", OpName::kTextFile)
+    .value("EPOCHCTRL", OpName::kEpochCtrl)
+    .value("CSV", OpName::kCsv)
     .value("CLUE", OpName::kClue);
 
   (void)py::enum_<JiebaMode>(m, "JiebaMode", py::arithmetic())
@@ -1030,6 +1100,24 @@ PYBIND11_MODULE(_c_dataengine, m) {
     .value("DE_BORDER_REFLECT", BorderType::kReflect)
     .value("DE_BORDER_SYMMETRIC", BorderType::kSymmetric)
     .export_values();
+
+  (void)py::enum_<SentencePieceModel>(m, "SentencePieceModel", py::arithmetic())
+    .value("DE_SENTENCE_PIECE_UNIGRAM", SentencePieceModel::kUnigram)
+    .value("DE_SENTENCE_PIECE_BPE", SentencePieceModel::kBpe)
+    .value("DE_SENTENCE_PIECE_CHAR", SentencePieceModel::kChar)
+    .value("DE_SENTENCE_PIECE_WORD", SentencePieceModel::kWord)
+    .export_values();
+
+  (void)py::enum_<SPieceTokenizerOutType>(m, "SPieceTokenizerOutType", py::arithmetic())
+    .value("DE_SPIECE_TOKENIZER_OUTTYPE_KString", SPieceTokenizerOutType::kString)
+    .value("DE_SPIECE_TOKENIZER_OUTTYPE_KINT", SPieceTokenizerOutType::kInt)
+    .export_values();
+
+  (void)py::enum_<SPieceTokenizerLoadType>(m, "SPieceTokenizerLoadType", py::arithmetic())
+    .value("DE_SPIECE_TOKENIZER_LOAD_KFILE", SPieceTokenizerLoadType::kFile)
+    .value("DE_SPIECE_TOKENIZER_LOAD_KMODEL", SPieceTokenizerLoadType::kModel)
+    .export_values();
+
   bindDEPipeline(&m);
   bindTensor(&m);
   bindTensorOps1(&m);

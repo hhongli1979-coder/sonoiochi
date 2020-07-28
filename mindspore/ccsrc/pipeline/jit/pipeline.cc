@@ -42,9 +42,10 @@
 #include "frontend/optimizer/py_pass_manager.h"
 #include "pybind_api/pybind_patch.h"
 
-#if (!_WIN32 && !ENABLE_GE && !ENABLE_TESTCASES)
+#if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
 #include "frontend/parallel/ps/common.h"
 #include "frontend/parallel/ps/util.h"
+#include "frontend/parallel/ps/worker.h"
 #endif
 
 #if (ENABLE_GE || ENABLE_D)
@@ -125,7 +126,7 @@ py::bool_ VerifyInputSignature(const py::list input_signature, const py::tuple i
 
   size_t count = 0;
   for (auto arg_obj : inputs) {
-    if (py::hasattr(arg_obj, PYTHON_TENSOR_FLAG)) {
+    if (py::isinstance<Tensor>(arg_obj)) {
       MS_LOG(DEBUG) << "Verify Tensor";
       std::shared_ptr<Tensor> m_tensor = arg_obj.cast<std::shared_ptr<Tensor>>();
       if (m_tensor == nullptr) {
@@ -395,7 +396,7 @@ void ExecutorPy::GetGeBackendPolicy() const {
 
 bool IsPhaseExportGeir(const std::string &phase_s) {
   auto phase_to_export = "export.geir";
-  return phase_s.rfind(phase_to_export, 0) != std::string::npos;
+  return phase_s.rfind(phase_to_export) != std::string::npos;
 }
 
 std::vector<ActionItem> GetPipline(const ResourcePtr &resource, const std::string &phase_s, bool use_vm) {
@@ -403,7 +404,7 @@ std::vector<ActionItem> GetPipline(const ResourcePtr &resource, const std::strin
 
   std::string backend = MsContext::GetInstance()->backend_policy();
 
-#if (!_WIN32 && !ENABLE_GE && !ENABLE_TESTCASES)
+#if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
   if (mindspore::parallel::ps::Util::IsParamServerMode()) {
     mindspore::parallel::ps::Util::SetInternalEnvVar();
   }
@@ -797,6 +798,9 @@ bool InitExecDataset(const std::string &queue_name, int64_t iter_num, int64_t ba
     (void)InitBackend();
   }
 #endif
+  if (iter_num == -1) {
+    iter_num = INT32_MAX;
+  }
   if (name == kMsConvert || name == kMsVm) {
     return InitExecDatasetVm(queue_name, iter_num, batch_size, types, shapes, input_indexes, need_run);
   }
@@ -946,7 +950,13 @@ void ClearResAtexit() {
   pynative::ClearPyNativeSession();
   session::ClearPythonParasMap();
   device::KernelRuntimeManager::Instance().ClearRuntimeResource();
-
+#if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
+  if (mindspore::parallel::ps::Util::IsParamServerMode()) {
+    if (parallel::ps::Util::IsRoleOfWorker()) {
+      parallel::ps::Worker<float>::GetInstance().Finalize();
+    }
+  }
+#endif
   ad::g_k_prims.clear();
 
   abstract::ClearPrimEvaluatorMap();

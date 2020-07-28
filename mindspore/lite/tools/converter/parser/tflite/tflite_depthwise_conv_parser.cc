@@ -17,7 +17,7 @@
 #include <vector>
 #include <memory>
 #include "mindspore/lite/tools/converter/parser/tflite/tflite_depthwise_conv_parser.h"
-#include "mindspore/lite/tools/converter/common/node_util.h"
+#include "tools/common/node_util.h"
 
 namespace mindspore {
 namespace lite {

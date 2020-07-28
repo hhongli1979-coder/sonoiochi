@@ -21,7 +21,7 @@
 #include "src/ir/primitive_t_value.h"
 #include "mindspore/lite/tools/converter/quantizer/quantize_util.h"
 #include "mindspore/lite/tools/converter/quantizer/general_bitpacking.h"
-#include "mindspore/lite/common/utils.h"
+#include "src/common/utils.h"
 #include "abstract/abstract_value.h"
 
 using std::string;

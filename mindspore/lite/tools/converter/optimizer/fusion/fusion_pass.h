@@ -22,7 +22,7 @@
 #include <memory>
 #include <string>
 #include <vector>
-#include "tools/converter/common/converter_op_utils.h"
+#include "tools/common/converter_op_utils.h"
 #include "tools/converter/optimizer.h"
 #include "tools/converter/optimizer/fusion/fusion_pattern.h"
 

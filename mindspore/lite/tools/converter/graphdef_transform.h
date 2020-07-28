@@ -20,7 +20,7 @@
 #include "tools/converter/optimizer.h"
 // #include "quantizer/quantizer.h"
 #include "schema/inner/model_generated.h"
-#include "tools/converter/common/storage.h"
+#include "tools/common/storage.h"
 #include "tools/converter/converter_flags.h"
 
 namespace mindspore {

@@ -16,11 +16,12 @@
  * limitations under the License.
  */
 
+#include "abstract/abstract_value.h"
+#include <numeric>
 #include <algorithm>
 #include <numeric>
 
 #include "utils/symbolic.h"
-#include "abstract/abstract_value.h"
 #include "abstract/utils.h"
 
 namespace mindspore {

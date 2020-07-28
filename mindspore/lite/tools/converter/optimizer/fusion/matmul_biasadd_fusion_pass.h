@@ -18,7 +18,7 @@
 #define MINDSPORE_PREDICT_MATMUL_BIASADD_FUSION_PASS_H
 
 #include "tools/converter/optimizer/fusion/fusion_pass.h"
-#include "tools/converter/common/graph_util.h"
+#include "tools/common/graph_util.h"
 #include <string>
 #include <unordered_map>
 #include <memory>

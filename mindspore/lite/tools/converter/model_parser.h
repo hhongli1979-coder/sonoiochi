@@ -20,7 +20,7 @@
 #include <memory>
 #include <google/protobuf/message.h>
 #include "schema/inner/model_generated.h"
-#include "src/anf_importer/import_from_meta_graphT.h"
+#include "src/common/anf_importer/import_from_meta_graphT.h"
 #include "ir/anf.h"
 #include "include/errorcode.h"
 

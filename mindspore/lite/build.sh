@@ -106,10 +106,9 @@ gene_flatbuffer() {
     find . -name "*.fbs" -print0 | xargs -0 "${FLATC}" -c -b
     find . -name "*.fbs" -print0 | xargs -0 "${FLATC}" -c -b --reflect-types --gen-mutable --reflect-names --gen-object-api -o "${FLAT_DIR}/inner"
 
-    FLAT_DIR="${BASE_DIR}/mindspore/lite/tools/converter/schema"
-    cd ${FLAT_DIR} && rm -rf "${FLAT_DIR}/inner" && mkdir -p "${FLAT_DIR}/inner"
-    find . -name "*.fbs" -print0 | xargs -0 "${FLATC}" -c -b
-    find . -name "*.fbs" -print0 | xargs -0 "${FLATC}" -c -b --reflect-types --gen-mutable --reflect-names --gen-object-api -o "${FLAT_DIR}/inner"
+    FLAT_DIR="${BASE_DIR}/mindspore/lite/tools/converter/parser/tflite"
+    cd ${FLAT_DIR}
+    find . -name "*.fbs" -print0 | xargs -0 "${FLATC}" -c -b --reflect-types --gen-mutable --reflect-names --gen-object-api -o "${FLAT_DIR}/"
 }
 
 build_flatbuffer() {
@@ -127,7 +126,9 @@ build_flatbuffer() {
 }
 
 gene_protobuf() {
-    PROTO_SRC_DIR="${BASE_DIR}/mindspore/lite/tools/converter/proto"
+    PROTO_SRC_DIR="${BASE_DIR}/mindspore/lite/tools/converter/parser/caffe"
+    find ${PROTO_SRC_DIR} -name "*.proto" -print0 | xargs -0 "${PROTOC}" -I"${PROTO_SRC_DIR}" --cpp_out="${PROTO_SRC_DIR}"
+    PROTO_SRC_DIR="${BASE_DIR}/mindspore/lite/tools/converter/parser/onnx"
     find ${PROTO_SRC_DIR} -name "*.proto" -print0 | xargs -0 "${PROTOC}" -I"${PROTO_SRC_DIR}" --cpp_out="${PROTO_SRC_DIR}"
 }
 
@@ -153,7 +154,7 @@ build_gtest() {
 }
 
 gene_clhpp() {
-    CL_SRC_DIR="${BASE_DIR}/mindspore/lite/src/backend/opencl/cl"
+    CL_SRC_DIR="${BASE_DIR}/mindspore/lite/src/runtime/kernel/opencl/cl"
     for sub_dir in "${CL_SRC_DIR}"/*
     do
         data_type="$(basename ${sub_dir})"
@@ -176,7 +177,7 @@ gene_clhpp() {
 }
 
 gene_ocl_program() {
-    CL_SRC_DIR="${BASE_DIR}/mindspore/lite/src/backend/opencl/cl"
+    CL_SRC_DIR="${BASE_DIR}/mindspore/lite/src/runtime/kernel/opencl/cl"
     SPIRV_DIR=build/spirv
     rm -rf ${SPIRV_DIR}
     mkdir -pv ${SPIRV_DIR}
@@ -202,7 +203,7 @@ gene_ocl_program() {
     llvm-link ${bcs} -o ${SPIRV_DIR}/program.bc
     llvm-spirv -o ${SPIRV_DIR}/program.spv ${SPIRV_DIR}/program.bc
 
-    CL_PROGRAM_PATH="${BASE_DIR}/mindspore/lite/src/backend/opencl/cl/program.inc"
+    CL_PROGRAM_PATH="${BASE_DIR}/mindspore/lite/src/runtime/kernel/opencl/cl/program.inc"
     echo "#include <vector>" > ${CL_PROGRAM_PATH}
     echo "std::vector<unsigned char> g_program_binary = {" >> ${CL_PROGRAM_PATH}
     #hexdump -v -e '16/1 "0x%02x, " "\n"' ${SPIRV_DIR}/program.spv >> ${CL_PROGRAM_PATH}

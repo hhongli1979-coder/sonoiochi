@@ -26,9 +26,9 @@
 #include <string>
 #include <vector>
 #include <memory>
-#include "tools/flag/flag_parser.h"
-#include "common/file_utils.h"
-#include "common/utils.h"
+#include "tools/common/flag_parser.h"
+#include "src/common/file_utils.h"
+#include "src/common/utils.h"
 #include "schema/model_generated.h"
 #include "include/model.h"
 #include "include/lite_session.h"
@@ -134,8 +134,8 @@ class MS_API Benchmark {
  private:
   BenchmarkFlags *_flags;
   session::LiteSession *session;
-  std::vector<tensor::MSTensor *> msInputs;
-  std::unordered_map<std::string, std::vector<tensor::MSTensor *>> msOutputs;
+  std::vector<mindspore::tensor::MSTensor *> msInputs;
+  std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> msOutputs;
   std::unordered_map<std::string, CheckTensor *> calibData;
   bool cleanData = true;
 };

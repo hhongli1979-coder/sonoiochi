@@ -13,13 +13,8 @@
 # limitations under the License.
 # ============================================================================
 
-import numpy as np
-import pytest
-
 import mindspore.context as context
 import mindspore.nn as nn
-from mindspore import Tensor
-from mindspore.common import dtype as mstype
 from mindspore.ops import operations as P
 
 context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
@@ -34,7 +29,7 @@ class Net(nn.Cell):
         self.stdnormal = P.StandardNormal(seed, seed2)
 
     def construct(self):
-        return self.stdnormal(self.shape, self.seed, self.seed2)
+        return self.stdnormal(self.shape)
 
 
 def test_net():
@@ -43,5 +38,4 @@ def test_net():
     shape = (3, 2, 4)
     net = Net(shape, seed, seed2)
     output = net()
-    print(output.asnumpy())
     assert output.shape == (3, 2, 4)

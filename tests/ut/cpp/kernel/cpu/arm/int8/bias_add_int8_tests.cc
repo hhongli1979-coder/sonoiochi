@@ -17,7 +17,7 @@
 #include <iostream>
 #include <memory>
 #include "common/common_test.h"
-#include "mindspore/lite/src/backend/arm/int8/bias_add_int8.h"
+#include "mindspore/lite/src/runtime/kernel/arm/int8/bias_add_int8.h"
 #include "mindspore/lite/src/kernel_registry.h"
 
 using mindspore::lite::DeviceType;
@@ -29,17 +29,17 @@ class TestBiasAddInt8 : public UT::Common {
 };
 
 TEST_F(TestBiasAddInt8, BiasAdd) {
-  tensor::Tensor in_tensor0(kNumberTypeInt8, {1, 2, 3, 2});
-  tensor::Tensor in_tensor1(kNumberTypeInt8, {2});
-  tensor::Tensor out_tensor(kNumberTypeInt8, {1, 2, 3, 2});
+  lite::tensor::Tensor in_tensor0(kNumberTypeInt8, {1, 2, 3, 2});
+  lite::tensor::Tensor in_tensor1(kNumberTypeInt8, {2});
+  lite::tensor::Tensor out_tensor(kNumberTypeInt8, {1, 2, 3, 2});
   int8_t input_data0[] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12};
   int8_t input_data1[] = {1, 1};
   int8_t output_data[12] = {0};
   in_tensor0.SetData(input_data0);
   in_tensor1.SetData(input_data1);
   out_tensor.SetData(output_data);
-  std::vector<tensor::Tensor *> inputs = {&in_tensor0, &in_tensor1};
-  std::vector<tensor::Tensor *> outputs = {&out_tensor};
+  std::vector<lite::tensor::Tensor *> inputs = {&in_tensor0, &in_tensor1};
+  std::vector<lite::tensor::Tensor *> outputs = {&out_tensor};
 
   ArithmeticParameter parameter = {};
   int dims[] = {1, 2, 3, 4};

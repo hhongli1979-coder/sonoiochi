@@ -18,7 +18,7 @@
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
 
-#include "mindspore/lite/src/backend/arm/opclib/where.h"
+#include "mindspore/lite/src/runtime/kernel/arm/opclib/where.h"
 #include "mindspore/lite/src/kernel_registry.h"
 #include "mindspore/lite/src/lite_kernel.h"
 #include "mindspore/lite/src/ir/tensor.h"
@@ -40,30 +40,30 @@ TEST_F(TestWhereFp32, WhereTest1) {
 
   float output[5];
   std::vector<int> output_shape = {5};
-  tensor::Tensor *input_tensor0 = new tensor::Tensor;
+  lite::tensor::Tensor *input_tensor0 = new lite::tensor::Tensor;
   TypeId tid_bool = kNumberTypeBool;
   input_tensor0->SetData(input0);
   input_tensor0->set_shape(shape1);
   input_tensor0->set_data_type(tid_bool);
 
-  tensor::Tensor *input_tensor1 = new tensor::Tensor;
+  lite::tensor::Tensor *input_tensor1 = new lite::tensor::Tensor;
   TypeId tid_float32 = kNumberTypeFloat32;
   input_tensor1->SetData(input1.data());
   input_tensor1->set_shape(shape1);
   input_tensor1->set_data_type(tid_float32);
 
-  tensor::Tensor *input_tensor2 = new tensor::Tensor;
+  lite::tensor::Tensor *input_tensor2 = new lite::tensor::Tensor;
   input_tensor2->SetData(input2.data());
   input_tensor2->set_shape(shape2);
   input_tensor2->set_data_type(tid_float32);
 
-  std::vector<tensor::Tensor *> inputs_tensor(3);
+  std::vector<lite::tensor::Tensor *> inputs_tensor(3);
   inputs_tensor[0] = input_tensor0;
   inputs_tensor[1] = input_tensor1;
   inputs_tensor[2] = input_tensor2;
 
-  std::vector<tensor::Tensor *> outputs_tensor(1);
-  tensor::Tensor *output0_tensor = new tensor::Tensor;
+  std::vector<lite::tensor::Tensor *> outputs_tensor(1);
+  lite::tensor::Tensor *output0_tensor = new lite::tensor::Tensor;
   output0_tensor->SetData(output);
   output0_tensor->set_shape(output_shape);
   outputs_tensor[0] = output0_tensor;

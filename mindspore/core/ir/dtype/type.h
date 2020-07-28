@@ -16,8 +16,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_IR_DTYPE_TYPE_H_
-#define MINDSPORE_CCSRC_IR_DTYPE_TYPE_H_
+#ifndef MINDSPORE_CORE_IR_DTYPE_TYPE_H_
+#define MINDSPORE_CORE_IR_DTYPE_TYPE_H_
 
 #include <cstddef>
 #include <iostream>
@@ -84,8 +84,6 @@ class Type : public Value {
   friend std::ostream &operator<<(std::ostream &os, const Type &type);
   friend std::ostream &operator<<(std::ostream &os, const TypePtr type);
 
-  const bool parse_info_ = true;
-
  private:
   TypeId meta_type_;
   bool is_generic_;
@@ -124,4 +122,4 @@ class Object : public Type {
 std::ostream &operator<<(std::ostream &os, const TypePtrList &types);
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_IR_DTYPE_TYPE_H_
+#endif  // MINDSPORE_CORE_IR_DTYPE_TYPE_H_

@@ -22,8 +22,8 @@
 #include <memory>
 #include <set>
 #include "mindspore/lite/tools/converter/model_parser.h"
-#include "mindspore/lite/tools/converter/proto/caffe.pb.h"
-#include "mindspore/lite/tools/converter/common/tensor_util.h"
+#include "tools/converter/parser/caffe/caffe.pb.h"
+#include "tools/common/tensor_util.h"
 
 namespace mindspore {
 namespace lite {

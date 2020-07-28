@@ -17,10 +17,10 @@
 #include <memory>
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
-#include "common/file_utils.h"
-#include "mindspore/lite/src/backend/arm/opclib/pack.h"
-#include "mindspore/lite/src/backend/arm/opclib/fp32/strassen_matmul.h"
-#include "mindspore/lite/src/backend/arm/opclib/conv_parameter.h"
+#include "src/common/file_utils.h"
+#include "mindspore/lite/src/runtime/kernel/arm/opclib/pack.h"
+#include "mindspore/lite/src/runtime/kernel/arm/opclib/fp32/strassen_matmul.h"
+#include "mindspore/lite/src/runtime/kernel/arm/opclib/conv_parameter.h"
 
 namespace mindspore {
 class TestStrassenFp32 : public UT::Common {

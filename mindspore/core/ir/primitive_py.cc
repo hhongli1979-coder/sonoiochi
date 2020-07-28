@@ -18,7 +18,6 @@
 #include <mutex>
 #include <utility>
 #include "ir/signature.h"
-#include "frontend/operator/ops.h"
 #include "./common.h"
 #include "pipeline/jit/parse/python_adapter.h"
 #include "pipeline/jit/parse/data_converter.h"
@@ -131,7 +130,6 @@ py::function PrimitivePy::GetComputeFunction() const {
   MS_LOG(INFO) << name() << ": get_vm_impl_fn";
   py::function get_fn = parse::python_adapter::GetPyFn(vm_module, get_vm_impl_fn);
   py::function vm_fn = get_fn(python_obj_);
-
   if (py::isinstance<py::none>(vm_fn)) {
     MS_LOG(WARNING) << "Cannot find " << python_obj_.attr("__class__").attr("__name__").cast<std::string>();
     vm_fn = mindspore::GetComputeFunction(Primitive::name());

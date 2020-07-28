@@ -18,7 +18,7 @@
 #include "utils/log_adapter.h"
 #include "securec/include/securec.h"
 // #include "utils/log_adapter.h"
-#include "mindspore/lite/tools/converter/common/graph_util.h"
+#include "tools/common/graph_util.h"
 #include "include/errorcode.h"
 #include "mindspore/lite/schema/inner/model_generated.h"
 #include <string>

@@ -163,26 +163,6 @@ table ActivationGrad {
     type: ActivationGradType = 0;
 }
 
-table Conv2D {
-    format: Format = 0;
-    group: int;
-    channelIn: int;
-    channelOut: int;
-    kernelW: int;
-    kernelH: int;
-    strideW: int;
-    strideH: int;
-    padMode: PadMode;
-    padUp: int;
-    padDown: int;
-    padLeft: int;
-    padRight: int;
-    dilateW: int;
-    dilateH: int;
-    hasBias: bool = false;
-    activationType: ActivationType = 0;
-}
-
 table Conv2DGradFilter {
     format: Format = 0;
     group: int;
@@ -223,6 +203,26 @@ table Conv2DGradInput {
     activationType: ActivationType = 0;
 }
 
+table Conv2D {
+    format: Format = 0;
+    group: int;
+    channelIn: int;
+    channelOut: int;
+    kernelW: int;
+    kernelH: int;
+    strideW: int;
+    strideH: int;
+    padMode: PadMode;
+    padUp: int;
+    padDown: int;
+    padLeft: int;
+    padRight: int;
+    dilateW: int;
+    dilateH: int;
+    hasBias: bool = false;
+    activationType: ActivationType = 0;
+}
+
 table FusedBatchNorm {
     epsilon: float = 0.00001;   // eg. epsilon=0.001
     momentum: float = 0.9;
@@ -232,6 +232,33 @@ table FusedBatchNorm {
 table CaffeBatchNorm {
     epsilon: float;   // eg. epsilon=0.001
 }
+
+table BiasGrad {
+    axis: [int];
+}
+
+
+table SoftmaxCrossEntropy {
+    axis: [int];
+}
+
+
+table PoolingGrad {
+    format: Format = 0;
+    poolingMode: PoolMode;
+    global: bool = false;
+    windowW: int;
+    windowH: int;
+    strideW: int;
+    strideH: int;
+    padMode: PadMode;
+    padUp: int;
+    padDown: int;
+    padLeft: int;
+    padRight: int;
+    roundMode: RoundMode;
+}
+
 
 table Shape {
 }
@@ -253,31 +280,7 @@ table BiasAdd {
     axis: [int];
 }
 
-table BiasGrad {
-    axis: [int];
-}
-
-table SoftmaxCrossEntropy {
-    axis: [int];
-}
-
 table Pooling {
-    format: Format = 0;
-    poolingMode: PoolMode;
-    global: bool = false;
-    windowW: int;
-    windowH: int;
-    strideW: int;
-    strideH: int;
-    padMode: PadMode;
-    padUp: int;
-    padDown: int;
-    padLeft: int;
-    padRight: int;
-    roundMode: RoundMode;
-}
-
-table PoolingGrad {
     format: Format = 0;
     poolingMode: PoolMode;
     global: bool = false;
@@ -838,6 +841,7 @@ table TupleGetItem {
 
 table OptMomentum {
 }
+
 
 table Where{
 }

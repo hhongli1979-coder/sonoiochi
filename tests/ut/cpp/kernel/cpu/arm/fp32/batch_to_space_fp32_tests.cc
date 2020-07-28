@@ -17,8 +17,8 @@
 #include <memory>
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
-#include "common/file_utils.h"
-#include "mindspore/lite/src/backend/arm/opclib/fp32/batch_to_space.h"
+#include "src/common/file_utils.h"
+#include "mindspore/lite/src/runtime/kernel/arm/opclib/fp32/batch_to_space.h"
 
 namespace mindspore {
 

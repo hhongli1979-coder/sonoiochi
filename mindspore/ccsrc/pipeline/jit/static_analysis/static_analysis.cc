@@ -205,7 +205,11 @@ EvalResultPtr AnalysisEngine::Eval(const AnfNodeConfigPtr &conf) {
 AbstractBasePtr AnalysisEngine::EvalValueNode(const ValueNodePtr &value_node, const AnfNodeConfigPtr &conf) {
   MS_EXCEPTION_IF_NULL(conf);
   MS_EXCEPTION_IF_NULL(value_node);
-  return ToAbstract(value_node->value(), conf->context(), conf);
+  auto out = ToAbstract(value_node->value(), conf->context(), conf);
+  if (value_node->has_new_value()) {
+    out = out->Broaden();
+  }
+  return out;
 }
 
 EvalResultPtr AnalysisEngine::EvalCNode(const CNodePtr &cnode, const AnfNodeConfigPtr &conf) {
@@ -434,8 +438,30 @@ EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const std::shared_ptr<TypedPrimiti
 // Forward to specific subclass of FunctionWrapper.
 EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const AbstractFunctionPtr &func) {
   MS_EXCEPTION_IF_NULL(func);
-  EvaluatorPtr evaluator = func->GetEvaluator(shared_from_this());
-  return evaluator;
+  if (func->isa<PrimitiveAbstractClosure>()) {
+    return _GetEvaluatorFor(func->cast<std::shared_ptr<PrimitiveAbstractClosure>>());
+  } else if (func->isa<FuncGraphAbstractClosure>()) {
+    return _GetEvaluatorFor(func->cast<std::shared_ptr<FuncGraphAbstractClosure>>());
+  } else if (func->isa<MetaFuncGraphAbstractClosure>()) {
+    return _GetEvaluatorFor(func->cast<std::shared_ptr<MetaFuncGraphAbstractClosure>>());
+  } else if (func->isa<JTransformedAbstractClosure>()) {
+    return _GetEvaluatorFor(func->cast<std::shared_ptr<JTransformedAbstractClosure>>());
+  } else if (func->isa<VirtualAbstractClosure>()) {
+    return _GetEvaluatorFor(func->cast<std::shared_ptr<VirtualAbstractClosure>>());
+  } else if (func->isa<PartialAbstractClosure>()) {
+    return _GetEvaluatorFor(func->cast<std::shared_ptr<PartialAbstractClosure>>());
+  } else if (func->isa<TypedPrimitiveAbstractClosure>()) {
+    return _GetEvaluatorFor(func->cast<std::shared_ptr<TypedPrimitiveAbstractClosure>>());
+  } else if (func->isa<AbstractFuncAtom>()) {
+    MS_LOG(EXCEPTION) << "Cannot GetEvaluator from AbstractFuncAtom";
+  } else if (func->isa<AbstractFuncUnion>()) {
+    MS_LOG(EXCEPTION) << "Cannot GetEvaluator from AbstractFuncUnion";
+  } else if (func->isa<DummyAbstractClosure>()) {
+    MS_LOG(EXCEPTION) << "A dummy function cannot eval";
+  } else {
+    MS_LOG(EXCEPTION) << "Cannot GetEvaluator from AbstractFunction";
+  }
+  return nullptr;
 }
 
 EvaluatorPtr AnalysisEngine::GetEvaluatorFor(const AbstractFunctionPtr &func) {

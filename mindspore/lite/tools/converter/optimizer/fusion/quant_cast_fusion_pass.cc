@@ -18,7 +18,7 @@
 #include "utils/log_adapter.h"
 #include "securec/include/securec.h"
 #include "utils/log_adapter.h"
-#include "tools/converter/common/graph_util.h"
+#include "tools/common/graph_util.h"
 #include "include/errorcode.h"
 #include "schema/inner/model_generated.h"
 #include <string>

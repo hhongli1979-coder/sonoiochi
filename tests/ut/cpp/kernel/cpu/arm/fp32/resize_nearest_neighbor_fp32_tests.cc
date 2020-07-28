@@ -16,12 +16,12 @@
 #include <iostream>
 #include <vector>
 #include "common/common_test.h"
-#include "common/file_utils.h"
-#include "mindspore/lite/src/backend/arm/opclib/resize.h"
-#include "mindspore/lite/src/backend/arm/opclib/pack.h"
+#include "src/common/file_utils.h"
+#include "mindspore/lite/src/runtime/kernel/arm/opclib/resize.h"
+#include "mindspore/lite/src/runtime/kernel/arm/opclib/pack.h"
 #include "mindspore/lite/src/kernel_registry.h"
 #include "mindspore/lite/src/lite_kernel.h"
-#include "src/backend/arm/opclib/op_base.h"
+#include "src/runtime/kernel/arm/opclib/op_base.h"
 
 namespace mindspore {
 

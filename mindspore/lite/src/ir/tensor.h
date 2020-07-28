@@ -21,11 +21,12 @@
 #include <vector>
 #include "ir/meta_tensor.h"
 #include "include/ms_tensor.h"
-#include "ir/dtype/type.h"
+#include "ir/dtype/type_id.h"
 #include "src/runtime/allocator.h"
 #include "schema/model_generated.h"
 
 namespace mindspore {
+namespace lite {
 namespace tensor {
 
 struct QuantArg {
@@ -33,14 +34,11 @@ struct QuantArg {
   int32_t zeroPoint;
 };
 
-class Tensor : public MetaTensor {
+class Tensor : public mindspore::tensor::MetaTensor {
  public:
   Tensor() : MetaTensor() {}
 
   Tensor(const TypeId data_type, const std::vector<int> &shape, const schema::Format &format = schema::Format_NHWC,
-         schema::NodeType tensorType = schema::NodeType_Parameter);
-
-  Tensor(const TypePtr &type_ptr, const std::vector<int> &shape, const schema::Format &format = schema::Format_NHWC,
          schema::NodeType tensorType = schema::NodeType_Parameter);
 
   Tensor(const Tensor &tensor);
@@ -77,7 +75,7 @@ class Tensor : public MetaTensor {
     return size * GetTypeByte(TypeIdToType(this->data_type_));
   }
 
-  int MallocData(lite::Allocator *allocator = nullptr) {
+  int MallocData(mindspore::lite::Allocator *allocator = nullptr) {
     if (nullptr != this->data_) {
       return 0;
     }
@@ -94,7 +92,7 @@ class Tensor : public MetaTensor {
     return 0;
   }
 
-  int FreeData(lite::Allocator *allocator = nullptr) {
+  int FreeData(mindspore::lite::Allocator *allocator = nullptr) {
     if (nullptr == this->data_) {
       return 0;
     }
@@ -139,7 +137,7 @@ class Tensor : public MetaTensor {
   std::vector<tensor::QuantArg> quant_params_;
 };
 
-class LiteTensor : public MSTensor {
+class LiteTensor : public mindspore::tensor::MSTensor {
  public:
   LiteTensor();
 
@@ -175,8 +173,9 @@ class LiteTensor : public MSTensor {
   tensor::Tensor *tensor_impl_;
 };
 
-using TensorPtr = std::shared_ptr<Tensor>;
+using TensorPtr = std::shared_ptr<tensor::Tensor>;
 }  // namespace tensor
+}  // namespace lite
 }  // namespace mindspore
 
 #endif  // MINDSPORE_LITE_SRC_IR_TENSOR_H_

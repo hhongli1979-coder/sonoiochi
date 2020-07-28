@@ -18,8 +18,8 @@
 #include <memory>
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
-#include "mindspore/lite/src/backend/arm/fp32/squeeze.h"
-#include "mindspore/lite/src/backend/arm/opclib/squeeze.h"
+#include "mindspore/lite/src/runtime/kernel/arm/fp32/squeeze.h"
+#include "mindspore/lite/src/runtime/kernel/arm/opclib/squeeze.h"
 #include "mindspore/lite/src/kernel_registry.h"
 #include "mindspore/lite/src/lite_kernel.h"
 
@@ -42,7 +42,7 @@ void CompareOutput(float *output_data, float *correct_data, int size) {
   }
 }
 
-int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_, std::vector<int> axes_) {
+int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_, std::vector<int> axes_) {
   if (kSqueezeInputNum != inputs_.size()) {
     MS_LOG(ERROR) << "Add should has " << kSqueezeInputNum << " inputs";
     return -1;
@@ -99,15 +99,15 @@ TEST_F(TestSqueezeFp32, Squeeze_test_0) {
   input[0] = input1.data();
   float output[input1.size()];
   std::vector<int> output_shape = {2, 6};
-  tensor::Tensor input_tensor1;
+  lite::tensor::Tensor input_tensor1;
   input_tensor1.SetData(input1.data());
   input_tensor1.set_shape(shape1);
   input_tensor1.set_data_type(kNumberTypeFloat32);
 
-  std::vector<tensor::Tensor *> inputs_tensor(1);
+  std::vector<lite::tensor::Tensor *> inputs_tensor(1);
   inputs_tensor[0] = &input_tensor1;
-  std::vector<tensor::Tensor *> outputs_tensor;
-  tensor::Tensor output0_tensor;
+  std::vector<lite::tensor::Tensor *> outputs_tensor;
+  lite::tensor::Tensor output0_tensor;
   outputs_tensor.push_back(&output0_tensor);
   std::vector<int> axes = {0, 2};
   auto ret_infer = InferShape(inputs_tensor, outputs_tensor, axes);

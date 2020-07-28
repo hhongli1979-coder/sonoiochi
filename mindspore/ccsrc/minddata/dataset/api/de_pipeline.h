@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef DATASET_API_DE_PIPELINE_H_
-#define DATASET_API_DE_PIPELINE_H_
+#ifndef MINDSPORE_CCSRC_MINDDATA_DATASET_API_DE_PIPELINE_H_
+#define MINDSPORE_CCSRC_MINDDATA_DATASET_API_DE_PIPELINE_H_
 
 #include <iostream>
 #include <map>
@@ -70,7 +70,10 @@ enum OpName {
   kRandomData,
   kTextFile,
   kBuildVocab,
-  kClue
+  kClue,
+  kEpochCtrl,
+  kSentencePieceVocab,
+  kCsv
 };
 
 // The C++ binder class that we expose to the python script.
@@ -90,7 +93,7 @@ class DEPipeline {
   Status AssignRootNode(const DsOpPtr &dataset_op);
 
   // Function to launch the tree execution.
-  Status LaunchTreeExec();
+  Status LaunchTreeExec(int32_t num_epochs);
 
   // Get a row of data as dictionary of column name to the value.
   Status GetNextAsMap(py::dict *output);
@@ -143,6 +146,10 @@ class DEPipeline {
   Status ParseBucketBatchByLengthOp(const py::dict &args, std::shared_ptr<DatasetOp> *top,
                                     std::shared_ptr<DatasetOp> *bottom);
 
+  Status ParseEpochCtrlOp(const py::dict &args, std::shared_ptr<DatasetOp> *top, std::shared_ptr<DatasetOp> *bottom);
+
+  Status ParseBatchOp(const py::dict &args, std::shared_ptr<DatasetOp> *ptr);
+
   Status ParseBarrierOp(const py::dict &args, std::shared_ptr<DatasetOp> *top, std::shared_ptr<DatasetOp> *bottom);
 
   Status ParseGeneratorOp(const py::dict &args, std::shared_ptr<DatasetOp> *top, std::shared_ptr<DatasetOp> *bottom);
@@ -189,7 +196,13 @@ class DEPipeline {
 
   Status ParseBuildVocabOp(const py::dict &args, std::shared_ptr<DatasetOp> *top, std::shared_ptr<DatasetOp> *bottom);
 
+  Status StopSend();
+  Status ParseBuildSentencePieceVocabOp(const py::dict &args, std::shared_ptr<DatasetOp> *top,
+                                        std::shared_ptr<DatasetOp> *bottom);
+
   Status ParseClueOp(const py::dict &args, std::shared_ptr<DatasetOp> *top, std::shared_ptr<DatasetOp> *bottom);
+
+  Status ParseCsvOp(const py::dict &args, std::shared_ptr<DatasetOp> *top, std::shared_ptr<DatasetOp> *bottom);
 
  private:
   // Execution tree that links the dataset operators.
@@ -238,4 +251,4 @@ class DEPipeline {
 };
 }  // namespace dataset
 }  // namespace mindspore
-#endif  // DATASET_API_DE_PIPELINE_H_
+#endif  // MINDSPORE_CCSRC_MINDDATA_DATASET_API_DE_PIPELINE_H_

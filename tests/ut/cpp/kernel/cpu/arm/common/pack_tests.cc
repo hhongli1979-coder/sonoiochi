@@ -18,9 +18,9 @@
 #include <memory>
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
-#include "common/file_utils.h"
-#include "mindspore/lite/src/backend/arm/opclib/pack.h"
-#include "mindspore/lite/src/backend/arm/base/convolution_base.h"
+#include "src/common/file_utils.h"
+#include "mindspore/lite/src/runtime/kernel/arm/opclib/pack.h"
+#include "mindspore/lite/src/runtime/kernel/arm/base/convolution_base.h"
 
 namespace mindspore {
 class TestPack : public UT::Common {

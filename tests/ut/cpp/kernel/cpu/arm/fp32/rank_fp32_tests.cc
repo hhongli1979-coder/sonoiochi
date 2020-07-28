@@ -18,7 +18,7 @@
 #include <memory>
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
-#include "mindspore/lite/src/backend/arm/opclib/rank.h"
+#include "mindspore/lite/src/runtime/kernel/arm/opclib/rank.h"
 #include "mindspore/lite/src/kernel_registry.h"
 #include "mindspore/lite/src/lite_kernel.h"
 
@@ -30,8 +30,8 @@ class TestRankFp32 : public UT::Common {
 };
 
 TEST_F(TestRankFp32, RankFp32) {
-  std::vector<tensor::Tensor *> inputs_tensor;
-  std::vector<tensor::Tensor *> outputs_tensor;
+  std::vector<lite::tensor::Tensor *> inputs_tensor;
+  std::vector<lite::tensor::Tensor *> outputs_tensor;
 
   OpParameter op_param;
   op_param.type_ = schema::PrimitiveType_Rank;
@@ -39,7 +39,7 @@ TEST_F(TestRankFp32, RankFp32) {
   std::vector<float> input = {10, 11, 12, 13, 14, 15, 20, 21, 22, 23, 24, 25};
   std::vector<int> in_shape = {2, 3, 2};
 
-  tensor::Tensor input0_tensor;
+  lite::tensor::Tensor input0_tensor;
   inputs_tensor.push_back(&input0_tensor);
   input0_tensor.SetData(input.data());
   input0_tensor.set_shape(in_shape);
@@ -47,7 +47,7 @@ TEST_F(TestRankFp32, RankFp32) {
   std::vector<float> output(1);
   std::vector<int> output_shape = {1};
 
-  tensor::Tensor output0_tensor;
+  lite::tensor::Tensor output0_tensor;
   outputs_tensor.push_back(&output0_tensor);
   output0_tensor.SetData(output.data());
 

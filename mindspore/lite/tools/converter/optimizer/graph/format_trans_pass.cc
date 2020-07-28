@@ -18,11 +18,11 @@
 #include <memory>
 #include <utility>
 #include "tools/converter/optimizer/graph/format_trans_pass.h"
-#include "tools/converter/common/converter_op_utils.h"
-#include "tools/converter/common/node_util.h"
+#include "tools/common/converter_op_utils.h"
+#include "tools/common/node_util.h"
 #include "utils/log_adapter.h"
-#include "common/common.h"
-#include "mindspore/lite/common/utils.h"
+#include "src/common/common.h"
+#include "src/common/utils.h"
 
 namespace mindspore {
 namespace lite {

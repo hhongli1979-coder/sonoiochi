@@ -20,7 +20,7 @@
 #include <string>
 #include <unordered_map>
 #include "mindspore/lite/tools/converter/parser/caffe/caffe_node_parser.h"
-#include "mindspore/lite/tools/converter/proto/caffe.pb.h"
+#include "tools/converter/parser/caffe/caffe.pb.h"
 
 namespace mindspore::lite {
 class CaffeNodeParserRegistry {

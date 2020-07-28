@@ -89,6 +89,13 @@ class AutoContrast(cde.AutoContrastOp):
         super().__init__(cutoff, ignore)
 
 
+class Equalize(cde.EqualizeOp):
+    """
+    Apply histogram equalization on input image.
+    does not have input arguments.
+    """
+
+
 class Invert(cde.InvertOp):
     """
     Apply invert on input image in RGB mode.
@@ -715,7 +722,7 @@ class UniformAugment(cde.UniformAugOp):
     Tensor operation to perform randomly selected augmentation.
 
     Args:
-        operations: list of C++ operations (python OPs are not accepted).
+        transforms: list of C++ operations (python OPs are not accepted).
         num_ops (int, optional): number of OPs to be selected and applied (default=2).
 
     Examples:
@@ -723,7 +730,7 @@ class UniformAugment(cde.UniformAugOp):
         >>>                    c_transforms.RandomVerticalFlip(),
         >>>                    c_transforms.RandomColorAdjust(),
         >>>                    c_transforms.RandomRotation(degrees=45)]
-        >>> uni_aug = c_transforms.UniformAugment(operations=transforms_list, num_ops=2)
+        >>> uni_aug = c_transforms.UniformAugment(transforms=transforms_list, num_ops=2)
         >>> transforms_all = [c_transforms.Decode(), c_transforms.Resize(size=[224, 224]),
         >>>                   uni_aug, F.ToTensor()]
         >>> ds_ua = ds.map(input_columns="image",
@@ -731,13 +738,28 @@ class UniformAugment(cde.UniformAugOp):
     """
 
     @check_uniform_augment_cpp
-    def __init__(self, operations, num_ops=2):
-        self.operations = operations
+    def __init__(self, transforms, num_ops=2):
+        self.transforms = transforms
         self.num_ops = num_ops
-        super().__init__(operations, num_ops)
+        super().__init__(transforms, num_ops)
 
 
 class RandomSelectSubpolicy(cde.RandomSelectSubpolicyOp):
+    """
+    Choose a random sub-policy from a list to be applied on the input image. A sub-policy is a list of tuples
+    (op, prob), where op is a TensorOp operation and prob is the probability that this op will be applied. Once
+    a sub-policy is selected, each op within the subpolicy with be applied in sequence according to its probability
+
+    Args:
+        policy (list(list(tuple(TensorOp,float))): List of sub-policies to choose from.
+
+    Examples:
+        >>> policy = [[(c_vision.RandomRotation((45, 45)), 0.5), (c_transforms.RandomVerticalFlip(), 1),
+        >>>            (c_transforms.RandomColorAdjust(), 0.8)],
+        >>>           [(c_vision.RandomRotation((90, 90)), 1), (c_transforms.RandomColorAdjust(), 0.2)]]
+        >>> ds_policy = ds.map(input_columns=["image"], operations=visions.RandomSelectSubpolicy(policy))
+    """
+
     @check_random_select_subpolicy_op
     def __init__(self, policy):
         super().__init__(policy)

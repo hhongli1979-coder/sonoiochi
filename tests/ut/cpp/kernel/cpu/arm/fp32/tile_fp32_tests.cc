@@ -17,7 +17,7 @@
 #include <iostream>
 #include <memory>
 #include "common/common_test.h"
-#include "mindspore/lite/src/backend/arm/opclib/tile.h"
+#include "mindspore/lite/src/runtime/kernel/arm/opclib/tile.h"
 #include "mindspore/lite/src/kernel_registry.h"
 
 namespace mindspore {
@@ -27,14 +27,14 @@ class TestTileFp32 : public UT::Common {
 };
 
 TEST_F(TestTileFp32, Tile) {
-  tensor::Tensor in_tensor(kNumberTypeFloat32, {2, 2});
-  tensor::Tensor out_tensor(kNumberTypeFloat32, {4, 6});
+  lite::tensor::Tensor in_tensor(kNumberTypeFloat32, {2, 2});
+  lite::tensor::Tensor out_tensor(kNumberTypeFloat32, {4, 6});
   float input_data[] = {1, 2, 3, 4};
   float output_data[24] = {0};
   in_tensor.SetData(input_data);
   out_tensor.SetData(output_data);
-  std::vector<tensor::Tensor *> inputs = {&in_tensor};
-  std::vector<tensor::Tensor *> outputs = {&out_tensor};
+  std::vector<lite::tensor::Tensor *> inputs = {&in_tensor};
+  std::vector<lite::tensor::Tensor *> outputs = {&out_tensor};
 
   TileParameter parameter = {0};
   parameter.in_dim_ = 2;

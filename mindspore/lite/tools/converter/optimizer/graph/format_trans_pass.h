@@ -18,7 +18,7 @@
 #define MINDSPORE_PREDICT_FORMAT_TRANS_PASS_H
 
 #include "tools/converter/optimizer.h"
-#include "tools/converter/common/graph_util.h"
+#include "tools/common/graph_util.h"
 #include "tools/converter/converter_flags.h"
 
 namespace mindspore {

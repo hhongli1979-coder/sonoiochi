@@ -97,10 +97,6 @@ Primitive *Primitive::CreatePrimitive(schema::Primitive *primitive) {
       return new lite::Scale(const_cast<schema::Primitive *>(primitive));
     case schema::PrimitiveType_GatherNd:
       return new lite::GatherNd(const_cast<schema::Primitive *>(primitive));
-    case schema::PrimitiveType_BiasGrad:
-      return new lite::BiasGrad(const_cast<schema::Primitive *>(primitive));
-    case schema::PrimitiveType_SoftmaxCrossEntropy:
-      return new lite::SoftmaxCrossEntropy(const_cast<schema::Primitive *>(primitive));
     case schema::PrimitiveType_Tile:
       return new lite::Tile(const_cast<schema::Primitive *>(primitive));
     case schema::PrimitiveType_TopK:
@@ -125,6 +121,8 @@ Primitive *Primitive::CreatePrimitive(schema::Primitive *primitive) {
       return new lite::ScatterND(const_cast<schema::Primitive *>(primitive));
     case schema::PrimitiveType_Unsqueeze:
       return new lite::Unsqueeze(const_cast<schema::Primitive *>(primitive));
+    case schema::PrimitiveType_Flatten:
+      return new lite::Flatten(const_cast<schema::Primitive *>(primitive));
     default:
       break;
   }

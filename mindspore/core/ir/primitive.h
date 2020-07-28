@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_IR_PRIMITIVE_H_
-#define MINDSPORE_CCSRC_IR_PRIMITIVE_H_
+#ifndef MINDSPORE_CORE_IR_PRIMITIVE_H_
+#define MINDSPORE_CORE_IR_PRIMITIVE_H_
 
 #include <unordered_map>
 #include <vector>
@@ -24,8 +24,6 @@
 #include <tuple>
 
 #include "ir/dtype/type.h"
-#include "abstract/abstract_value.h"
-//#include "frontend/parallel/ops_info/operator_info.h"
 #include "utils/base_ref.h"
 
 namespace mindspore {
@@ -58,7 +56,7 @@ class Primitive : public Named {
         record_evaluate_add_attr_(false) {}
 
   MS_DECLARE_PARENT(Primitive, Named);
-
+  abstract::AbstractBasePtr ToAbstract();
   abstract::AbstractBasePtr ToPrimAbstract(const AnfNodePtr &anf_node);
   std::string ToString() const override { return name(); }
   void BeginRecordAddAttr() {
@@ -151,4 +149,4 @@ struct PrimitiveHasher {
   }
 };
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_IR_PRIMITIVE_H_
+#endif  // MINDSPORE_CORE_IR_PRIMITIVE_H_

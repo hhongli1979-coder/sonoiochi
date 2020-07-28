@@ -5,12 +5,12 @@
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
 
-#include "common/file_utils.h"
+#include "src/common/file_utils.h"
 #include "mindspore/lite/src/kernel_registry.h"
 #include "mindspore/lite/src/ir/tensor.h"
 #include "mindspore/lite/src/lite_kernel.h"
-#include "mindspore/lite/src/backend/arm/fp32/activation_grad.h"
-#include "mindspore/lite/src/backend/arm/opclib/activation_grad.h"
+#include "mindspore/lite/src/runtime/kernel/arm/fp32/activation_grad.h"
+#include "mindspore/lite/src/runtime/kernel/arm/opclib/activation_grad.h"
 
 namespace mindspore {
 class TestActGradFp32 : public UT::Common {

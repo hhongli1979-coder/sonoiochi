@@ -17,8 +17,8 @@
 #include <memory>
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
-#include "common/file_utils.h"
-#include "mindspore/lite/src/backend/arm/base/convolution_base.h"
+#include "src/common/file_utils.h"
+#include "mindspore/lite/src/runtime/kernel/arm/base/convolution_base.h"
 #include "mindspore/lite/src/kernel_registry.h"
 #include "mindspore/lite/src/ops/ops.h"
 
@@ -54,14 +54,14 @@ void InitConvDwParam(ConvParameter *conv_param) {
   conv_param->thread_num_ = 1;
 }
 
-void InitConvDwCreator(std::vector<tensor::Tensor *> *inputs, std::vector<tensor::Tensor *> *outputs,
+void InitConvDwCreator(std::vector<lite::tensor::Tensor *> *inputs, std::vector<lite::tensor::Tensor *> *outputs,
                        const ConvParameter *conv_param) {
   // prepare input, format NHWC
   size_t input_size;
   std::string input_path = "./test_data/convDw/convDwfp32_input.bin";
   auto input_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(input_path.c_str(), &input_size));
 
-  auto *input = new tensor::Tensor;
+  auto *input = new lite::tensor::Tensor;
   input->set_data_type(kNumberTypeFloat32);
   input->SetFormat(schema::Format_NHWC);
   input->set_shape({conv_param->input_batch_, conv_param->input_h_, conv_param->input_w_, conv_param->input_channel_});
@@ -73,14 +73,14 @@ void InitConvDwCreator(std::vector<tensor::Tensor *> *inputs, std::vector<tensor
   std::string weight_path = "./test_data/convDw/convDwfp32_weight.bin";
   auto weight_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(weight_path.c_str(), &weight_size));
 
-  auto *weight = new tensor::Tensor;
+  auto *weight = new lite::tensor::Tensor;
   weight->set_data_type(kNumberTypeFloat32);
   weight->set_shape({conv_param->output_channel_, conv_param->kernel_h_, conv_param->kernel_w_, 1});
   weight->MallocData();
   memcpy(weight->Data(), weight_data, weight_size);
 
   // prepare bias
-  auto *bias = new tensor::Tensor;
+  auto *bias = new lite::tensor::Tensor;
   bias->set_data_type(kNumberTypeFloat32);
   bias->set_shape({conv_param->output_channel_});
   bias->MallocData();
@@ -91,7 +91,7 @@ void InitConvDwCreator(std::vector<tensor::Tensor *> *inputs, std::vector<tensor
   inputs->push_back(bias);
 
   // malloc output buffer, for arm cpu, format: N C4 H W 4
-  auto *output = new tensor::Tensor;
+  auto *output = new lite::tensor::Tensor;
   output->set_data_type(kNumberTypeFloat32);
   output->set_shape(
     {conv_param->output_batch_, conv_param->output_h_, conv_param->output_w_, conv_param->output_channel_});
@@ -111,8 +111,8 @@ TEST_F(TestConvolutionDwFp32, ConvDwFp32Accuracy) {
   ctx->threadNum = 1;
 
   // init tensor
-  std::vector<tensor::Tensor *> inputs;
-  std::vector<tensor::Tensor *> outputs;
+  std::vector<lite::tensor::Tensor *> inputs;
+  std::vector<lite::tensor::Tensor *> outputs;
   InitConvDwCreator(&inputs, &outputs, conv_param);
 
   // register op
@@ -161,8 +161,8 @@ TEST_F(TestConvolutionDwFp32, ConvDwFp32Performance) {
   ctx->threadNum = 1;
 
   // init tensor
-  std::vector<tensor::Tensor *> inputs;
-  std::vector<tensor::Tensor *> outputs;
+  std::vector<lite::tensor::Tensor *> inputs;
+  std::vector<lite::tensor::Tensor *> outputs;
   InitConvDwCreator(&inputs, &outputs, conv_param);
 
   // register op

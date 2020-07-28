@@ -15,11 +15,9 @@
  */
 
 #include "src/lite_kernel.h"
-#include "mindspore/lite/common/utils.h"
+#include "src/common/utils.h"
 
 namespace mindspore::kernel {
-std::vector<size_t> LiteKernel::zero_vect = std::vector<size_t>();
-
 void LiteKernel::InitOutTensorRefCount() {
   for (auto *tensor : this->outputs_) {
     tensor->SetRefCount(this->out_kernel_.size());
@@ -46,11 +44,10 @@ int LiteKernel::DecOutTensorRefCount(lite::Allocator *allocator) {
 std::vector<kernel::LiteKernel *> LiteKernelUtil::SubgraphInputKernels(
   const std::vector<kernel::LiteKernel *> &kernels) {
   std::vector<kernel::LiteKernel *> input_kernels;
-  std::set<kernel::LiteKernel *> subgraph_kernels;
-  subgraph_kernels.insert(kernels.begin(), kernels.end());
   for (const auto kernel : kernels) {
     for (auto input : kernel->GetInKernels()) {
-      if (subgraph_kernels.find(input) == subgraph_kernels.end()) {
+      auto iter = std::find(kernels.begin(), kernels.end(), input);
+      if (iter == kernels.end()) {
         input_kernels.emplace_back(input);
       }
     }
@@ -61,11 +58,10 @@ std::vector<kernel::LiteKernel *> LiteKernelUtil::SubgraphInputKernels(
 std::vector<kernel::LiteKernel *> LiteKernelUtil::SubgraphOutputKernels(
   const std::vector<kernel::LiteKernel *> &kernels) {
   std::vector<kernel::LiteKernel *> output_kernels;
-  std::set<kernel::LiteKernel *> subgraph_kernels;
-  subgraph_kernels.insert(kernels.begin(), kernels.end());
   for (const auto kernel : kernels) {
     for (const auto output : kernel->GetOutKernels()) {
-      if (subgraph_kernels.find(output) == subgraph_kernels.end()) {
+      auto iter = std::find(kernels.begin(), kernels.end(), output);
+      if (iter == kernels.end()) {
         output_kernels.emplace_back(output);
       }
     }
@@ -73,15 +69,22 @@ std::vector<kernel::LiteKernel *> LiteKernelUtil::SubgraphOutputKernels(
   return output_kernels;
 }
 
-std::vector<tensor::Tensor *> LiteKernelUtil::SubgraphInputTensors(const std::vector<kernel::LiteKernel *> &kernels) {
-  std::vector<tensor::Tensor *> input_tensors;
-  std::set<tensor::Tensor *> all_node_output_tensors;
+std::vector<lite::tensor::Tensor *> LiteKernelUtil::SubgraphInputTensors(
+  const std::vector<kernel::LiteKernel *> &kernels) {
+  std::vector<lite::tensor::Tensor *> input_tensors;
+  std::vector<lite::tensor::Tensor *> all_output_tensors;
   for (const auto &kernel : kernels) {
-    all_node_output_tensors.insert(kernel->GetOutputs().begin(), kernel->GetOutputs().end());
+    all_output_tensors.insert(all_output_tensors.end(), kernel->GetOutputs().begin(), kernel->GetOutputs().end());
   }
-  for (const auto &kernel : kernels) {
+  std::sort(all_output_tensors.begin(), all_output_tensors.end());
+  auto end_iter = std::unique(all_output_tensors.begin(), all_output_tensors.end());
+  all_output_tensors.erase(end_iter, all_output_tensors.end());
+
+  std::vector<kernel::LiteKernel *> input_kernels = SubgraphInputKernels(kernels);
+  for (const auto &kernel : input_kernels) {
     for (const auto &tensor : kernel->GetInputs()) {
-      if (all_node_output_tensors.find(tensor) == all_node_output_tensors.end()) {
+      auto iter = std::find(all_output_tensors.begin(), all_output_tensors.end(), tensor);
+      if (iter == all_output_tensors.end() && tensor->Data() == nullptr) {
         input_tensors.emplace_back(tensor);
       }
     }
@@ -89,15 +92,22 @@ std::vector<tensor::Tensor *> LiteKernelUtil::SubgraphInputTensors(const std::ve
   return input_tensors;
 }
 
-std::vector<tensor::Tensor *> LiteKernelUtil::SubgraphOutputTensors(const std::vector<kernel::LiteKernel *> &kernels) {
-  std::vector<tensor::Tensor *> output_tensors;
-  std::set<tensor::Tensor *> all_node_input_tensors;
+std::vector<lite::tensor::Tensor *> LiteKernelUtil::SubgraphOutputTensors(
+  const std::vector<kernel::LiteKernel *> &kernels) {
+  std::vector<lite::tensor::Tensor *> output_tensors;
+  std::vector<lite::tensor::Tensor *> all_input_tensors;
   for (const auto &kernel : kernels) {
-    all_node_input_tensors.insert(kernel->GetInputs().begin(), kernel->GetInputs().end());
+    all_input_tensors.insert(all_input_tensors.end(), kernel->GetInputs().begin(), kernel->GetInputs().end());
   }
-  for (const auto &kernel : kernels) {
+  std::sort(all_input_tensors.begin(), all_input_tensors.end());
+  auto end_iter = std::unique(all_input_tensors.begin(), all_input_tensors.end());
+  all_input_tensors.erase(end_iter, all_input_tensors.end());
+
+  std::vector<kernel::LiteKernel *> output_kernels = SubgraphOutputKernels(kernels);
+  for (const auto &kernel : output_kernels) {
     for (const auto &tensor : kernel->GetOutputs()) {
-      if (all_node_input_tensors.find(tensor) == all_node_input_tensors.end()) {
+      auto iter = std::find(all_input_tensors.begin(), all_input_tensors.end(), tensor);
+      if (iter == all_input_tensors.end()) {
         output_tensors.emplace_back(tensor);
       }
     }
@@ -131,5 +141,5 @@ void LiteKernelUtil::InitTensorRefCount(std::vector<kernel::LiteKernel *> &kerne
   }
 }
 
-int LiteKernelUtil::SetInput(LiteKernel &kernelMod, std::vector<tensor::Tensor *> inputs) { return -1; }
+int LiteKernelUtil::SetInput(LiteKernel &kernelMod, std::vector<lite::tensor::Tensor *> inputs) { return -1; }
 }  // namespace mindspore::kernel

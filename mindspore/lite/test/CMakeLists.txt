@@ -1,16 +1,138 @@
-include(${CMAKE_CURRENT_SOURCE_DIR}/../../../cmake/dependency_gtest.cmake)
-#test src
 set(TEST_DIR ${TOP_DIR}/tests/ut/cpp)
 set(LITE_DIR ${TOP_DIR}/mindspore/lite)
 include_directories(${TEST_DIR})
 include_directories(${LITE_DIR}/tools)
 include_directories(${LITE_DIR}/lite)
-file(GLOB_RECURSE OPS_SRC ${LITE_DIR}/src/ops/*.cc)
+include(${CMAKE_CURRENT_SOURCE_DIR}/../../../cmake/dependency_gtest.cmake)
 
+### anf src
+set(ANF_SRC
+        # core/abstract
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../core/abstract/abstract_value.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../core/abstract/dshape.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../core/abstract/utils.cc
+        # core/base
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../core/base/base.cc
+        # core/ir
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/dtype.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/dtype_extends.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/meta_tensor.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/primitive.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/named.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/scope.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/value.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/value_extends.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/dtype/container.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/dtype/empty.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/dtype/number.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/dtype/ref.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/dtype/type.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/dtype/type_extends.cc
+        ## ccsrc
+        ${CCSRC_DIR}/gvar/typeid_manager.cc
+        ${CCSRC_DIR}/gvar/logging_level.cc
+        ${CCSRC_DIR}/utils/log_adapter.cc
+        ${CCSRC_DIR}/utils/base_ref.cc
+        ${CCSRC_DIR}/utils/misc.cc
+        )
+if(BUILD_CONVERTER)
+    set(ANF_SRC
+            ${ANF_SRC}
+            # core/abstract
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../core/abstract/abstract_function.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../core/abstract/analysis_context.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../core/abstract/param_validator.cc
+            # core/ir
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/anf.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/anf_extends.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/meta_func_graph.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/func_graph.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/func_graph_cloner.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/func_graph_extends.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/manager.cc
+            #        ${CMAKE_CURRENT_SOURCE_DIR}/../../../core/ir/primitive.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/visitor.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/meta_tensor_extends.cc
+            ## ccsrc
+            ${CCSRC_DIR}/debug/info.cc
+            ${CCSRC_DIR}/debug/trace_base.cc
+            ${CCSRC_DIR}/debug/trace_info.cc
+            ${CCSRC_DIR}/debug/label.cc
+            ${CCSRC_DIR}/debug/draw.cc
+            ${CCSRC_DIR}/pybind_api/export_flags.cc
+            ${CCSRC_DIR}/utils/any.cc
+            ${CCSRC_DIR}/utils/graph_utils.cc
+            ${CCSRC_DIR}/utils/symbolic.cc
+            ${CCSRC_DIR}/utils/profile.cc
+            ${CCSRC_DIR}/utils/context/ms_context.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/../src/common/graph_utils_extends.cc
+            )
+else()
+    set(ANF_SRC
+            ${ANF_SRC}
+            ${CMAKE_CURRENT_SOURCE_DIR}/../src/ir/meta_tensor_extends.cc
+            )
+endif()
+### cpu kernel
+file(GLOB_RECURSE KERNEL_OP_SRC
+        ${LITE_DIR}/src/runtime/kernel/arm/base/*.cc
+        ${LITE_DIR}/src/runtime/kernel/arm/fp32/*.cc
+        ${LITE_DIR}/src/runtime/kernel/arm/int8/*.cc
+        ${LITE_DIR}/src/runtime/kernel/arm/opclib/*.cc
+        ${LITE_DIR}/src/runtime/kernel/arm/opclib/fp32/*.cc
+        ${LITE_DIR}/src/runtime/kernel/arm/opclib/int8/*.cc
+        ${LITE_DIR}/src/runtime/kernel/arm/opclib/quantization/*.cc
+        )
+if (PLATFORM_ARM64)
+    # assembly
+    file(GLOB_RECURSE TEST_ASSEMBLY_SRC ${LITE_DIR}/src/runtime/kernel/arm/opclib/assembly/arm64/*.s
+            ${LITE_DIR}/src/runtime/kernel/arm/opclib/assembly/arm64/*.S)
+
+    set_property(SOURCE ${TEST_ASSEMBLY_SRC} PROPERTY LANGUAGE C)
+    set(KERNEL_OP_SRC
+            ${KERNEL_OP_SRC}
+            ${TEST_ASSEMBLY_SRC}
+            )
+endif()
+if (PLATFORM_ARM32)
+    # assembly
+    set(GLOB_RECURSE TEST_ASSEMBLY_SRC
+            ${LITE_DIR}/src/runtime/kernel/arm/opclib/assembly/arm32/*.S)
+    set_property(SOURCE ${TEST_ASSEMBLY_SRC} PROPERTY LANGUAGE C)
+    set(KERNEL_OP_SRC
+            ${KERNEL_OP_SRC}
+            ${TEST_ASSEMBLY_SRC}
+            )
+endif()
+if (ENABLE_FP16)
+    set(KERNEL_OP_SRC
+            ${KERNEL_OP_SRC}
+            ${LITE_DIR}/src/runtime/kernel/arm/fp16/convolution_fp16.cc
+            ${LITE_DIR}/src/runtime/kernel/arm/fp16/convolution_3x3_fp16.cc
+            )
+endif ()
+### gpu kernel
+if (SUPPORT_GPU)
+    set(KERNEL_OP_SRC
+            ${KERNEL_OP_SRC}
+            ${LITE_DIR}/src/runtime/kernel/opencl/subgraph_opencl_kernel.cc
+            ${LITE_DIR}/src/runtime/kernel/opencl/utils.cc
+            ${LITE_DIR}/src/runtime/kernel/opencl/kernel/arithmetic.cc
+            ${LITE_DIR}/src/runtime/kernel/opencl/kernel/convolution.cc
+            ${LITE_DIR}/src/runtime/kernel/opencl/kernel/depthwise_conv2d.cc
+            ${LITE_DIR}/src/runtime/kernel/opencl/kernel/pooling2d.cc
+            ${LITE_DIR}/src/runtime/kernel/opencl/kernel/matmul.cc
+            ${LITE_DIR}/src/runtime/kernel/opencl/kernel/softmax.cc
+            ${LITE_DIR}/src/runtime/kernel/opencl/kernel/concat.cc
+            ${LITE_DIR}/src/runtime/kernel/opencl/kernel/conv2d_transpose.cc
+            )
+endif()
+### runtime framework
+file(GLOB_RECURSE OPS_SRC ${LITE_DIR}/src/ops/*.cc)
 set(TEST_LITE_SRC
+        ${ANF_SRC}
         ${OPS_SRC}
-        ${LITE_DIR}/common/graph_util.cc
-        ${LITE_DIR}/src/backend/arm/opclib/pack.cc
+        ${KERNEL_OP_SRC}
         ${LITE_DIR}/src/runtime/allocator.cc
         ${LITE_DIR}/src/runtime/runtime_api.cc
         ${LITE_DIR}/src/runtime/thread_pool.cc
@@ -26,27 +148,18 @@ set(TEST_LITE_SRC
         ${LITE_DIR}/src/model_impl.cc
         ${LITE_DIR}/src/populate_parameter.cc
         ${LITE_DIR}/src/scheduler.cc
-        ${LITE_DIR}/tools/flag/flag_parser.cc
-        ${LITE_DIR}/common/file_utils.cc
-        ${LITE_DIR}/common/utils.cc
+        ${LITE_DIR}/src/common/graph_util.cc
+        ${LITE_DIR}/src/common/file_utils.cc
+        ${LITE_DIR}/src/common/utils.cc
+        ${LITE_DIR}/tools/common/graph_util.cc
+        ${LITE_DIR}/tools/common/tensor_util.cc
+        ${LITE_DIR}/tools/common/node_util.cc
+        ${LITE_DIR}/tools/common/flag_parser.cc
+        ${LITE_DIR}/tools/common/storage.cc
         ${LITE_DIR}/tools/benchmark/benchmark.cc
         ${LITE_DIR}/test/benchmark_test.cc
         )
-
-if (BUILD_CONVERTER)
-    set(TEST_LITE_SRC
-            ${TEST_LITE_SRC}
-            ${LITE_DIR}/tools/converter/optimizer.cc
-            ${LITE_DIR}/src/anf_importer/anf_importer.cc
-            ${LITE_DIR}/src/anf_importer/import_from_meta_graphT.cc
-            ${LITE_DIR}/src/anf_exporter/anf_exporter.cc
-            ${LITE_DIR}/tools/converter/graphdef_transform.cc
-            ${LITE_DIR}/tools/converter/converter_flags.cc
-            ${LITE_DIR}/tools/converter/converter.cc
-            ${LITE_DIR}/test/converter_test.cc
-            )
-endif()
-
+### gpu runtime
 if (SUPPORT_GPU)
     include_directories(${TOP_DIR}/third_party/OpenCL-Headers)
     include_directories(${TOP_DIR}/third_party/OpenCL-CLHPP/include)
@@ -61,32 +174,43 @@ if (SUPPORT_GPU)
             ${OPENCL_RUNTIME_SRC}
             )
 endif()
-
-if (SUPPORT_TRAIN)
-    set(ANF_SRC
-#            ${SRC_DIR}/common/trans.cc
-#            ${SRC_DIR}/common/lite/trans_extends.cc
-#            ${SRC_DIR}/kernel/kernel_build_info.cc
-#            ${SRC_DIR}/utils/lite/base_ref_utils.cc
-#            ${SRC_DIR}/session/lite/anf_runtime_algorithm_extends.cc
-#            ${SRC_DIR}/session/lite/session_basic_extends.cc
-#            ${SRC_DIR}/session/anf_runtime_algorithm.cc
-#            ${SRC_DIR}/session/anf_runtime_algorithm.cc
-#            ${SRC_DIR}/session/session_basic.cc
-#            ${SRC_DIR}/session/kernel_graph.cc
-#            ${SRC_DIR}/session/session_factory.cc
-#            ${SRC_DIR}/device/kernel_info.cc
-#            ${SRC_DIR}/device/kernel_runtime.cc
-#            ${SRC_DIR}/device/lite/kernel_runtime_extends.cc
-            )
-    set(PASS_SRC )
+### converter
+if(BUILD_CONVERTER)
     set(TEST_LITE_SRC
             ${TEST_LITE_SRC}
-            ${ANF_SRC}
-            ${PASS_SRC}
-            ${LITE_DIR}/src/anf_importer/anf_importer.cc
-            ${LITE_DIR}/src/anf_importer/import_from_meta_graph.cc
-            ${LITE_DIR}/src/anf_importer/primitive_value.cc
+            ${LITE_DIR}/tools/converter/optimizer.cc
+            ${LITE_DIR}/src/common/anf_importer/anf_importer.cc
+            ${LITE_DIR}/src/common/anf_importer/import_from_meta_graphT.cc
+            ${LITE_DIR}/src/common/anf_importer/import_from_protobuf.cc
+            ${LITE_DIR}/src/common/anf_exporter/anf_exporter.cc
+            ${LITE_DIR}/tools/converter/graphdef_transform.cc
+            ${LITE_DIR}/tools/converter/converter_flags.cc
+            ${LITE_DIR}/tools/converter/converter.cc
+            ${LITE_DIR}/tools/converter/parser/onnx/onnx.pb.cc
+            ${LITE_DIR}/test/converter_test.cc
+            )
+endif()
+### train
+if (SUPPORT_TRAIN)
+    set(TEST_LITE_SRC
+            ${TEST_LITE_SRC}
+            #            ${SRC_DIR}/common/trans.cc
+            #            ${SRC_DIR}/common/lite/trans_extends.cc
+            #            ${SRC_DIR}/kernel/kernel_build_info.cc
+            #            ${SRC_DIR}/utils/lite/base_ref_utils.cc
+            #            ${SRC_DIR}/session/lite/anf_runtime_algorithm_extends.cc
+            #            ${SRC_DIR}/session/lite/session_basic_extends.cc
+            #            ${SRC_DIR}/session/anf_runtime_algorithm.cc
+            #            ${SRC_DIR}/session/anf_runtime_algorithm.cc
+            #            ${SRC_DIR}/session/session_basic.cc
+            #            ${SRC_DIR}/session/kernel_graph.cc
+            #            ${SRC_DIR}/session/session_factory.cc
+            #            ${SRC_DIR}/device/kernel_info.cc
+            #            ${SRC_DIR}/device/kernel_runtime.cc
+            #            ${SRC_DIR}/device/lite/kernel_runtime_extends.cc
+            ${LITE_DIR}/src/common/anf_importer/anf_importer.cc
+            ${LITE_DIR}/src/common/anf_importer/import_from_meta_graph.cc
+            ${LITE_DIR}/src/ir/primitive_value.cc
             ${LITE_DIR}/src/train/lite_kernel_runtime.cc
             ${LITE_DIR}/src/train/train_session.cc
             ${LITE_DIR}/src/train/model_impl.cc
@@ -97,67 +221,7 @@ else()
             ${LITE_DIR}/src/lite_session.cc
             )
 endif()
-
-set(TEST_OPENCL_KERNEL_SRC
-        ${LITE_DIR}/src/backend/opencl/subgraph_opencl_kernel.cc
-        ${LITE_DIR}/src/backend/opencl/utils.cc
-        ${LITE_DIR}/src/backend/opencl/kernel/arithmetic.cc
-        ${LITE_DIR}/src/backend/opencl/kernel/convolution.cc
-        ${LITE_DIR}/src/backend/opencl/kernel/depthwise_conv2d.cc
-        ${LITE_DIR}/src/backend/opencl/kernel/pooling2d.cc
-        ${LITE_DIR}/src/backend/opencl/kernel/matmul.cc
-        ${LITE_DIR}/src/backend/opencl/kernel/softmax.cc
-        ${LITE_DIR}/src/backend/opencl/kernel/concat.cc
-        ${LITE_DIR}/src/backend/opencl/kernel/conv2d_transpose.cc
-        )
-
-file(GLOB_RECURSE KERNEL_OP_SRC
-    ${LITE_DIR}/src/backend/arm/base/*.cc
-    ${LITE_DIR}/src/backend/arm/opclib/*.cc
-    ${LITE_DIR}/src/backend/arm/opclib/fp32/*.cc
-    ${LITE_DIR}/src/backend/arm/opclib/int8/*.cc
-    ${LITE_DIR}/src/backend/arm/fp32/*.cc
-    ${LITE_DIR}/src/backend/arm/int8/*.cc
-)
-
-if (SUPPORT_GPU)
-    set(TEST_KERNEL_SRC
-            ${TEST_KERNEL_SRC}
-            ${TEST_OPENCL_KERNEL_SRC}
-            )
-endif()
-
-if (PLATFORM_ARM64)
-    # assembly
-    file(GLOB_RECURSE TEST_ASSEMBLY_SRC ${LITE_DIR}/src/backend/arm/opclib/assembly/arm64/*.s
-            ${LITE_DIR}/src/backend/arm/opclib/assembly/arm64/*.S)
-
-    set_property(SOURCE ${TEST_ASSEMBLY_SRC} PROPERTY LANGUAGE C)
-    set(TEST_KERNEL_SRC
-            ${TEST_KERNEL_SRC}
-            ${TEST_ASSEMBLY_SRC}
-            )
-endif()
-
-if (PLATFORM_ARM32)
-    # assembly
-    set(GLOB_RECURSE TEST_ASSEMBLY_SRC
-            ${LITE_DIR}/src/backend/arm/opclib/assembly/arm32/*.S)
-    set_property(SOURCE ${TEST_ASSEMBLY_SRC} PROPERTY LANGUAGE C)
-    set(TEST_KERNEL_SRC
-            ${TEST_KERNEL_SRC}
-            ${TEST_ASSEMBLY_SRC}
-            )
-endif()
-
-if (ENABLE_FP16)
-    set(TEST_KERNEL_SRC
-            ${TEST_KERNEL_SRC}
-            ${LITE_DIR}/src/backend/arm/fp16/convolution_fp16.cc
-            ${LITE_DIR}/src/backend/arm/fp16/convolution_3x3_fp16.cc
-            )
-endif ()
-
+### test src
 file(GLOB_RECURSE TEST_CASE_KERNEL_SRC
     ${TEST_DIR}/kernel/cpu/arm/fp32/*.cc
     ${TEST_DIR}/kernel/cpu/arm/int8/*.cc
@@ -165,15 +229,11 @@ file(GLOB_RECURSE TEST_CASE_KERNEL_SRC
 
 set(TEST_SRC
     ${TEST_LITE_SRC}
-    ${KERNEL_OP_SRC}
-    ${TEST_KERNEL_SRC}
     ${TEST_CASE_KERNEL_SRC}
     ${TEST_DIR}/common/common_test.cc
     ${TEST_DIR}/common/test_lite_main.cc
     ${TEST_DIR}/kernel/cpu/arm/common/pack_tests.cc
     ${TEST_DIR}/device/cpu/arm/infer_test.cc
-    ${LITE_DIR}/common/file_utils.cc
-    ${LITE_DIR}/common/utils.cc
 #        ${TEST_DIR}/device/cpu/arm/graph_test.cc
 )
 
@@ -211,26 +271,20 @@ if (ENABLE_FP16)
             ${TEST_DIR}/kernel/cpu/arm/fp16/convolution_fp16_tests.cc)
 endif ()
 
-#JB add network test
-list(APPEND TEST_SRC  ${TEST_DIR}/device/cpu/arm/network_test.cc)
-
 
 add_executable(lite-test ${TEST_SRC})
 
+target_link_libraries(lite-test dl ${SECUREC_LIBRARY} ${GTEST_LIBRARY} mindspore::json)
 if (BUILD_CONVERTER)
-    target_link_libraries(lite-test dl anf_mid_ ${SECUREC_LIBRARY} ${GTEST_LIBRARY}
-            converter_common_mid
+    target_link_libraries(lite-test
             tflite_parser_mid
             caffe_parser_mid
-            mindspore_importer_mid
             node_mid
             graph_pass_mid
             fusion_mid
-            protobuf
             quantizer_mid
             pthread
-            mindspore-lite)
-else()
-    target_link_libraries(lite-test dl anf_mid_ ${SECUREC_LIBRARY} ${GTEST_LIBRARY})
+            protobuf
+            )
 endif()
 

@@ -17,14 +17,15 @@
 #include "utils/log_adapter.h"
 
 #include <unistd.h>
+#include <sys/time.h>
 #include <map>
-#ifndef BUILD_DEVICE
+#ifndef USE_ANDROID_LOG
 #include "debug/trace.h"
 #endif
 
 // namespace to support utils module definition
 namespace mindspore {
-#ifndef BUILD_DEVICE
+#ifndef USE_ANDROID_LOG
 #ifdef USE_GLOG
 static std::string GetTime() {
 #define BUFLEN 80
@@ -205,7 +206,7 @@ const char *EnumStrForMsLogLevel(MsLogLevel level) {
 }
 
 void LogWriter::OutputLog(const std::ostringstream &msg) const {
-#ifndef BUILD_DEVICE
+#ifndef USE_ANDROID_LOG
 #ifdef USE_GLOG
   auto submodule_name = GetSubModuleName(submodule_);
   google::LogMessage("", 0, GetGlogLevel(log_level_)).stream()
@@ -243,8 +244,7 @@ void LogWriter::operator^(const LogStream &stream) const {
   }
   oss << msg.str();
 
-  // todo(h00500767)
-#ifndef BUILD_DEVICE
+#ifndef USE_ANDROID_LOG
   trace::TraceGraphEval();
   trace::GetEvalStackInfo(oss);
 #endif

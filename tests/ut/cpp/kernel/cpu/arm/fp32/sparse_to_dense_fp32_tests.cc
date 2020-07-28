@@ -18,7 +18,7 @@
 #include "common/common_test.h"
 #include "schema/ops_generated.h"
 
-#include "mindspore/lite/src/backend/arm/opclib/sparse_to_dense.h"
+#include "mindspore/lite/src/runtime/kernel/arm/opclib/sparse_to_dense.h"
 #include "mindspore/lite/src/kernel_registry.h"
 #include "mindspore/lite/src/lite_kernel.h"
 #include "mindspore/lite/src/ir/tensor.h"
@@ -38,26 +38,26 @@ TEST_F(TestSparseToDenseFp32, SparseToDenseTest) {
   std::vector<float> input4 = {0.0};
 
   std::vector<int> shape1 = {2, 2};
-  tensor::Tensor *input_tensor0 = new tensor::Tensor;
+  lite::tensor::Tensor *input_tensor0 = new lite::tensor::Tensor;
   TypeId tid_int = kNumberTypeInt;
   input_tensor0->SetData(input1.data());
   input_tensor0->set_shape(shape1);
   input_tensor0->set_data_type(tid_int);
 
-  tensor::Tensor *input_tensor1 = new tensor::Tensor;
+  lite::tensor::Tensor *input_tensor1 = new lite::tensor::Tensor;
   input_tensor1->SetData(input2.data());
   input_tensor1->set_data_type(tid_int);
 
-  tensor::Tensor *input_tensor2 = new tensor::Tensor;
+  lite::tensor::Tensor *input_tensor2 = new lite::tensor::Tensor;
   TypeId tid_fp32 = kNumberTypeFloat32;
   input_tensor2->SetData(input3.data());
   input_tensor2->set_data_type(tid_fp32);
 
-  tensor::Tensor *input_tensor3 = new tensor::Tensor;
+  lite::tensor::Tensor *input_tensor3 = new lite::tensor::Tensor;
   input_tensor3->SetData(input4.data());
   input_tensor3->set_data_type(tid_fp32);
 
-  std::vector<tensor::Tensor *> inputs_tensor(4);
+  std::vector<lite::tensor::Tensor *> inputs_tensor(4);
   inputs_tensor[0] = input_tensor0;
   inputs_tensor[1] = input_tensor1;
   inputs_tensor[2] = input_tensor2;
@@ -65,8 +65,8 @@ TEST_F(TestSparseToDenseFp32, SparseToDenseTest) {
 
   float output[12];
   std::vector<int> output_shape = {3, 4};
-  std::vector<tensor::Tensor *> outputs_tensor(1);
-  tensor::Tensor *output0_tensor = new tensor::Tensor;
+  std::vector<lite::tensor::Tensor *> outputs_tensor(1);
+  lite::tensor::Tensor *output0_tensor = new lite::tensor::Tensor;
   output0_tensor->SetData(output);
   output0_tensor->set_shape(output_shape);
   outputs_tensor[0] = output0_tensor;

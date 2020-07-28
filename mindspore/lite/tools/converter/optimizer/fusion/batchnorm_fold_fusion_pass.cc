@@ -17,11 +17,11 @@
 #include <cfloat>
 #include "tools/converter/optimizer/fusion/batchnorm_fold_fusion_pass.h"
 #include "utils/log_adapter.h"
-#include "tools/converter/common/graph_util.h"
-#include "tools/converter/common/tensor_util.h"
+#include "tools/common/graph_util.h"
+#include "tools/common/tensor_util.h"
 #include "include/errorcode.h"
 #include "schema/inner/model_generated.h"
-#include "common/op_utils.h"
+#include "src/common/op_utils.h"
 #include <memory>
 #include <string>
 #include <unordered_map>

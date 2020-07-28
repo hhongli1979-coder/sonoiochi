@@ -16,7 +16,12 @@ include_directories(${CMAKE_CURRENT_SOURCE_DIR})
 include_directories(${TOP_DIR}/third_party)
 include_directories(${TOP_DIR}/third_party/flatbuffers/include)
 
+include(${TOP_DIR}/cmake/utils.cmake)
+include(${TOP_DIR}/cmake/external_libs/json.cmake)
+include(${TOP_DIR}/cmake/dependency_securec.cmake)
 set(CMAKE_VERBOSE_MAKEFILE on)
+add_compile_definitions(USE_ANDROID_LOG)
+add_compile_definitions(NO_DLIB)
 add_compile_options(-fPIC)
 
 option(BUILD_DEVICE "if build device" on)
@@ -28,7 +33,6 @@ option(ENABLE_FP16 "if build fp16 ops" off)
 option(SUPPORT_GPU "if support gpu" off)
 option(OFFLINE_COMPILE "if offline compile OpenCL kernel" off)
 
-include(${TOP_DIR}/cmake/dependency_securec.cmake)
 if (BUILD_DEVICE)
     add_compile_definitions(BUILD_DEVICE)
 endif()
@@ -53,7 +57,60 @@ if (SUPPORT_GPU)
     include_directories(${TOP_DIR}/third_party/OpenCL-CLHPP/include)
 endif()
 
+set(ANF_SRC
+        # core/abstract
+        ${CMAKE_CURRENT_SOURCE_DIR}/../core/abstract/abstract_value.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../core/abstract/dshape.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../core/abstract/utils.cc
+        # core/base
+        ${CMAKE_CURRENT_SOURCE_DIR}/../core/base/base.cc
+        # core/ir
+        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/dtype.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/dtype_extends.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/meta_tensor.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/primitive.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/named.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/scope.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/value.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/value_extends.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/dtype/container.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/dtype/empty.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/dtype/number.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/dtype/ref.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/dtype/type.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/dtype/type_extends.cc
+        ## ccsrc
+        ${CCSRC_DIR}/gvar/typeid_manager.cc
+        ${CCSRC_DIR}/gvar/logging_level.cc
+        ${CCSRC_DIR}/utils/log_adapter.cc
+        ${CCSRC_DIR}/utils/base_ref.cc
+        ${CCSRC_DIR}/utils/misc.cc
+        )
+
 if (BUILD_CONVERTER)
+    find_package(Python3 3.7 COMPONENTS Interpreter Development)
+    if(Python3_FOUND)
+        set(PYTHON_INCLUDE_DIRS "${Python3_INCLUDE_DIRS}")
+        set(PYTHON_LIBRARIES "${Python3_LIBRARIES}")
+        if (WIN32)
+            if (Python3_DIR)
+                message("Python3_DIR set already: " ${Python3_DIR})
+            else()
+                string(LENGTH ${PYTHON_LIBRARIES} PYTHON_LIBRARIES_LEN)
+                string(LENGTH "libpythonxx.a" Python3_NAME_LEN)
+                math(EXPR Python3_DIR_LEN  ${PYTHON_LIBRARIES_LEN}-${Python3_NAME_LEN})
+                string(SUBSTRING ${Python3_LIBRARIES} 0 ${Python3_DIR_LEN} Python3_DIR)
+                message("Python3_DIR: " ${Python3_DIR})
+            endif()
+            link_directories(${Python3_DIR})
+        endif()
+    else()
+        find_python_package(py_inc py_lib)
+        set(PYTHON_INCLUDE_DIRS "${py_inc}")
+        set(PYTHON_LIBRARIES "${py_lib}")
+    endif()
+    include_directories(${PYTHON_INCLUDE_DIRS})
+    include(${TOP_DIR}/cmake/external_libs/pybind11.cmake)
     include_directories(${TOP_DIR}/third_party/protobuf/build/include)
     link_directories(${TOP_DIR}/third_party/protobuf/build/lib)
     add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/tools/converter)
@@ -79,55 +136,3 @@ if (BUILD_DEVICE)
     add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/tools/benchmark)
     add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/test)
 endif()
-
-add_library(anf_mid_ OBJECT
-        # core/abstract
-        ${CMAKE_CURRENT_SOURCE_DIR}/../core/abstract/abstract_value.cc
-#        ${CMAKE_CURRENT_SOURCE_DIR}/../core/abstract/analysis_context.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../core/abstract/dshape.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../core/abstract/param_validator.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../core/abstract/utils.cc
-        # core/base
-        ${CMAKE_CURRENT_SOURCE_DIR}/../core/base/base.cc
-        # core/ir
-        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/anf.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/dtype.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/dtype_extends.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/func_graph.cc
-#        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/func_graph_cloner.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/manager.cc
-#        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/meta_func_graph.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/meta_tensor.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/meta_tensor_extends.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/named.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/primitive.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/scope.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/value.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/value_extends.cc
-#        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/visitor.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/dtype/container.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/dtype/empty.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/dtype/number.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/dtype/ref.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/dtype/type.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/dtype/type_extends.cc
-        ## ccsrc
-        ${CCSRC_DIR}/gvar/typeid_manager.cc
-        ${CCSRC_DIR}/gvar/logging_level.cc
-        ${CCSRC_DIR}/utils/log_adapter.cc
-        ${CCSRC_DIR}/debug/info.cc
-        ${CCSRC_DIR}/debug/trace_base.cc
-        ${CCSRC_DIR}/debug/trace_info.cc
-        ${CCSRC_DIR}/debug/label.cc
-        ${CCSRC_DIR}/frontend/operator/ops.cc
-        ${CCSRC_DIR}/frontend/operator/lite/ops_extends.cc
-        ${CCSRC_DIR}/pybind_api/export_flags.cc
-        ${CORE_DIR}/ir/lite/anf_extends.cc
-        ${CCSRC_DIR}/utils/any.cc
-        ${CCSRC_DIR}/utils/base_ref.cc
-        ${CCSRC_DIR}/utils/graph_utils.cc
-        ${CCSRC_DIR}/utils/misc.cc
-        ${CCSRC_DIR}/utils/symbolic.cc
-        ${CCSRC_DIR}/utils/profile.cc
-        ${CCSRC_DIR}/utils/lite/graph_utils_extends.cc
-        )

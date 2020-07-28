@@ -19,8 +19,8 @@
 #include <algorithm>
 #include <utility>
 #include "mindspore/lite/tools/converter/parser/onnx/onnx_model_parser.h"
-#include "mindspore/lite/tools/converter/common/graph_util.h"
-#include "common/utils.h"
+#include "tools/common/graph_util.h"
+#include "src/common/utils.h"
 
 namespace mindspore {
 namespace lite {

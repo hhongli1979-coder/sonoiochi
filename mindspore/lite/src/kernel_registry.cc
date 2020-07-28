@@ -15,18 +15,12 @@
  */
 
 #include "src/kernel_registry.h"
-#include "mindspore/lite/src/backend/arm/fp32/convolution.h"
 
 using mindspore::kernel::KernelCreator;
 using mindspore::kernel::KernelKey;
 using mindspore::kernel::KERNEL_ARCH;
-using mindspore::schema::PrimitiveType_Conv2D;
 
 namespace mindspore::lite {
-//build in kernel
-//todo hangangqiang
-//REG_OP(kCPU, Primitive_Conv2D, CpuConvFp32KernelCreator)
-
 KernelRegistry::KernelRegistry() {}
 
 KernelRegistry::~KernelRegistry() {}

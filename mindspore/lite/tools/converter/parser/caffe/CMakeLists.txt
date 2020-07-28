@@ -1,6 +1,5 @@
-set(CAFFE_PROTO_SRC ${CMAKE_CURRENT_SOURCE_DIR}/../../proto/caffe.pb.cc)
 add_library(caffe_parser_mid OBJECT
-        ${CAFFE_PROTO_SRC}
+        ${CMAKE_CURRENT_SOURCE_DIR}/caffe.pb.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/caffe_argmax_parser.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/caffe_argmax_parser.h
         ${CMAKE_CURRENT_SOURCE_DIR}/caffe_batchnorm_parser.cc

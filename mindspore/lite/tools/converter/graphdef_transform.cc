@@ -19,7 +19,7 @@
 #include <string>
 #include "schema/model_generated.h"
 #include "utils/log_adapter.h"
-#include "common/op_utils.h"
+#include "src/common/op_utils.h"
 #include "tools/converter/converter_flags.h"
 #include "tools/converter/optimizer/fusion/conv_bn_fusion_pass.h"
 #include "tools/converter/optimizer/fusion/conv_scale_fusion_pass.h"

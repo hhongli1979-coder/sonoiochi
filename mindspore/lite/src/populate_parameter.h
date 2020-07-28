@@ -18,9 +18,8 @@
 #define MINDSPORE_LITE_SRC_POPULATE_PARAMETER_H_
 
 #include "schema/model_generated.h"
-#include "ir/anf.h"
 #include "src/ops/ops.h"
-#include "backend/arm/opclib/op_base.h"
+#include "src/runtime/kernel/arm/opclib/op_base.h"
 
 namespace mindspore::kernel {
 OpParameter *PopulateParameter(const lite::Primitive *primitive);

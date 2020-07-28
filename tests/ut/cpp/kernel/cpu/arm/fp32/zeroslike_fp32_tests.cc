@@ -16,7 +16,7 @@
 #include <iostream>
 #include <memory>
 #include "common/common_test.h"
-#include "mindspore/lite/src/backend/arm/opclib/zeroslike.h"
+#include "mindspore/lite/src/runtime/kernel/arm/opclib/zeroslike.h"
 
 namespace mindspore {
 

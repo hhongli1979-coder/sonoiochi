@@ -39,17 +39,17 @@ class LiteSession : public session::LiteSession {
 
   int CompileGraph(Model *model) override;
 
-  std::vector<tensor::MSTensor *> GetInputs() override;
+  std::vector<mindspore::tensor::MSTensor *> GetInputs() override;
 
-  std::vector<tensor::MSTensor *> GetInputsByName(std::string name) override;
+  std::vector<mindspore::tensor::MSTensor *> GetInputsByName(std::string name) override;
 
   int RunGraph() override;
 
   int RunGraph(const kernel::KernelCallBack &before = nullptr, const kernel::KernelCallBack &after = nullptr);
 
-  std::vector<tensor::MSTensor *> GetOutputs() override;
+  std::vector<mindspore::tensor::MSTensor *> GetOutputs() override;
 
-  std::vector<tensor::MSTensor *> GetOutputsByName(std::string name) override;
+  std::vector<mindspore::tensor::MSTensor *> GetOutputsByName(std::string name) override;
 
  protected:
   void Init(Context *context);
@@ -67,10 +67,10 @@ class LiteSession : public session::LiteSession {
   // graph output tensors
   std::vector<tensor::Tensor *> outputs;
   // graph input node name -- input tensors
-  std::unordered_map<std::string, std::vector<tensor::MSTensor *>> input_map;
+  std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> input_map;
   // graph output node name -- output tensors
-  std::unordered_map<std::string, std::vector<tensor::MSTensor *>> output_map;
+  std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> output_map;
 };
-}
-}  // namespace mindspore::lite
+}  // namespace lite
+}  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_LITE_SESSION_H_

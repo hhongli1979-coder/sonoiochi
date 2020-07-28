@@ -17,7 +17,7 @@
 #include <iostream>
 #include <memory>
 #include "common/common_test.h"
-#include "mindspore/lite/src/backend/arm/opclib/topk.h"
+#include "mindspore/lite/src/runtime/kernel/arm/opclib/topk.h"
 #include "mindspore/lite/src/kernel_registry.h"
 
 namespace mindspore {
@@ -27,17 +27,17 @@ class TestTopKFp32 : public UT::Common {
 };
 
 TEST_F(TestTopKFp32, TopK) {
-  tensor::Tensor in_tensor(kNumberTypeFloat32, {2, 2, 3});
-  tensor::Tensor out_tensor0(kNumberTypeFloat32, {2, 2, 2});
-  tensor::Tensor out_tensor1(kNumberTypeFloat32, {2, 2, 2});
+  lite::tensor::Tensor in_tensor(kNumberTypeFloat32, {2, 2, 3});
+  lite::tensor::Tensor out_tensor0(kNumberTypeFloat32, {2, 2, 2});
+  lite::tensor::Tensor out_tensor1(kNumberTypeFloat32, {2, 2, 2});
   float input_data[] = {1, 2, 3,   6, 5, 4,   9, 8, 7,   10, 12, 11};
   float output_data0[8] = {0};
   float output_data1[8] = {0};
   in_tensor.SetData(input_data);
   out_tensor0.SetData(output_data0);
   out_tensor1.SetData(output_data1);
-  std::vector<tensor::Tensor *> inputs = {&in_tensor};
-  std::vector<tensor::Tensor *> outputs = {&out_tensor0, &out_tensor1};
+  std::vector<lite::tensor::Tensor *> inputs = {&in_tensor};
+  std::vector<lite::tensor::Tensor *> outputs = {&out_tensor0, &out_tensor1};
 
   TopkParameter parameter = {{}, 3, 4, 2, true};
   kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, schema::PrimitiveType_TopK};

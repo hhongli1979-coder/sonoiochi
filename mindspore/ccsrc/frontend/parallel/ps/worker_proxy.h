@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_MINDSPORE_CCSRC_PARALLEL_PS_WORKER_PROXY_H_
-#define MINDSPORE_MINDSPORE_CCSRC_PARALLEL_PS_WORKER_PROXY_H_
+#ifndef MINDSPORE_CCSRC_FRONTEND_PARALLEL_PS_WORKER_PROXY_H_
+#define MINDSPORE_CCSRC_FRONTEND_PARALLEL_PS_WORKER_PROXY_H_
 
 #include <unordered_map>
 #include <algorithm>
@@ -58,6 +58,7 @@ class WorkerProxy : public ::ps::KVWorker<T> {
                          const ::ps::SArray<int> &lens = {}, const Callback &cb = nullptr, int priority = 0);
   void PushData(const ::ps::SArray<::ps::Key> &keys, const ::ps::SArray<T> &vals, const ::ps::SArray<int> &lens = {},
                 int cmd = 0, int priority = 0);
+  void Finalize();
 
  private:
   template <typename C>
@@ -147,6 +148,17 @@ void WorkerProxy<T>::PushData(const ::ps::SArray<::ps::Key> &keys, const ::ps::S
 }
 
 template <typename T>
+void WorkerProxy<T>::Finalize() {
+  int ts = obj_->NewRequest(::ps::kServerGroup);
+  ::ps::KVPairs<T> kvs;
+  kvs.keys.push_back(0);
+  kvs.vals.push_back(0.0f);
+  Send(obj_, ts, true, false, kFinalizeCmd, kvs, broadcast_slicer_);
+  obj_->WaitRequest(ts);
+  ::ps::Finalize(0, true);
+}
+
+template <typename T>
 template <typename C>
 int WorkerProxy<T>::AddLookupCB(const ::ps::SArray<::ps::Key> &keys, const ::ps::SArray<int> &lookup_ids,
                                 C *lookup_result, int cmd, const Callback &cb) {
@@ -156,30 +168,8 @@ int WorkerProxy<T>::AddLookupCB(const ::ps::SArray<::ps::Key> &keys, const ::ps:
     auto &kvs = lookup_results_[ts];
     mutex_.unlock();
 
-    size_t total_len = 0;
-    std::unordered_map<Key, std::shared_ptr<std::pair<T *, int>>> id_addr_map;
-    for (const auto &s : kvs) {
-      int offset = 0;
-      int len = s.vals.size() / s.keys.size();
-      for (size_t i = 0; i < s.keys.size(); i++) {
-        const Key &key = s.keys[i];
-        T *addr = s.vals.data() + offset;
-        offset += len;
-        total_len += len;
-        id_addr_map[key] = std::make_shared<std::pair<T *, int>>(std::make_pair(addr, len));
-      }
-    }
-
-    T *result_addr = lookup_result->data();
-    int offset = 0;
-    for (size_t i = 0; i < lookup_ids.size(); i++) {
-      auto &pair = id_addr_map[static_cast<Key>(lookup_ids[i])];
-      auto ret = memcpy_s(result_addr + offset, pair->second, pair->first, pair->second);
-      if (ret != 0) {
-        MS_LOG(EXCEPTION) << "memcpy_s error, errorno(" << ret << ")";
-      }
-      offset += pair->second;
-    }
+    auto &s = kvs[0];
+    *lookup_result = s.vals;
 
     mutex_.lock();
     lookup_results_.erase(ts);
@@ -201,25 +191,16 @@ void WorkerProxy<T>::LookupIdSlicer(int timestamp, const ::ps::KVPairs<T> &send,
   sliced->resize(ranges.size());
 
   for (size_t i = 0; i < ranges.size(); i++) {
-    const ::ps::Range &range = ranges[i];
-    const auto &begin = range.begin();
-    const auto &end = range.end();
-    std::unordered_set<int> unique_ids;
     auto &kvs = sliced->at(i).second;
 
-    for (size_t j = 0; j < id_size; j++) {
-      auto lookup_id = static_cast<uint64_t>(lookup_ids[j]);
-      if (lookup_id >= begin && lookup_id <= end) {
-        unique_ids.insert(lookup_id);
-      }
-    }
-    for (const auto &lookup_id : unique_ids) {
-      kvs.vals.push_back(lookup_id);
-    }
     kvs.keys.push_back(key);
-    kvs.lens.push_back(kvs.vals.size());
+    kvs.vals.push_back(0.0f);
+    for (size_t j = 0; j < id_size; j++) {
+      kvs.keys.push_back(lookup_ids[j]);
+      kvs.vals.push_back(0.0f);
+    }
 
-    if (kvs.vals.size() == 0) {
+    if (kvs.keys.size() <= 1) {
       sliced->at(i).first = false;
     } else {
       sliced->at(i).first = true;
@@ -294,4 +275,4 @@ void WorkerProxy<T>::Send(::ps::Customer *customer, int timestamp, bool push, bo
 }  // namespace ps
 }  // namespace parallel
 }  // namespace mindspore
-#endif  // MINDSPORE_MINDSPORE_CCSRC_PARALLEL_PS_WORKER_PROXY_H_
+#endif  // MINDSPORE_CCSRC_FRONTEND_PARALLEL_PS_WORKER_PROXY_H_

@@ -17,59 +17,53 @@
 #include <float.h>
 #include "src/ops/ops.h"
 #include "utils/log_adapter.h"
-#include "backend/arm/opclib/op_base.h"
-#include "backend/arm/opclib/fp32/arg_min_max.h"
-#include "backend/arm/opclib/fp32/cast.h"
-#include "backend/arm/opclib/concat_parameter.h"
-#include "backend/arm/opclib/fp32/slice.h"
-#include "backend/arm/opclib/fp32/broadcast_to.h"
-#include "backend/arm/opclib/reshape_parameter.h"
-#include "backend/arm/opclib/fp32/stack.h"
-#include "backend/arm/opclib/unstack.h"
-#include "backend/arm/opclib/fp32/depth_to_space.h"
-#include "backend/arm/opclib/conv_parameter.h"
-#include "backend/arm/opclib/pooling.h"
-#include "backend/arm/opclib/matmul.h"
-#include "mindspore/lite/src/backend/arm/opclib/fp32/softmax.h"
-#include "backend/arm/opclib/tile.h"
-#include "backend/arm/opclib/topk.h"
-#include "backend/arm/opclib/reduce.h"
-#include "backend/arm/opclib/activation.h"
-#include "backend/arm/opclib/arithmetic.h"
-#include "backend/arm/opclib/fused_batchnorm.h"
-#include "backend/arm/opclib/power.h"
-#include "backend/arm/opclib/range.h"
-#include "backend/arm/opclib/local_response_norm.h"
-#include "backend/arm/opclib/expandDims.h"
-#include "backend/arm/opclib/arithmetic_self.h"
-#include "backend/arm/opclib/pad.h"
-#include "backend/arm/opclib/fill.h"
-#include "backend/arm/opclib/matmul.h"
-#include "backend/arm/opclib/transpose.h"
-#include "backend/arm/opclib/split.h"
-#include "backend/arm/opclib/squeeze.h"
-#include "backend/arm/opclib/gather.h"
-#include "backend/arm/opclib/fill.h"
-#include "backend/arm/opclib/transpose.h"
-#include "backend/arm/opclib/split.h"
-#include "backend/arm/opclib/squeeze.h"
-#include "backend/arm/opclib/gather.h"
-#include "backend/arm/opclib/reverse.h"
-#include "backend/arm/opclib/reverse_sequence.h"
-#include "backend/arm/opclib/unique.h"
-#include "backend/arm/opclib/scale.h"
-#include "backend/arm/opclib/gatherNd.h"
-#include "backend/arm/opclib/resize.h"
-#include "backend/arm/opclib/scatter_nd.h"
-#include "backend/arm/opclib/fp32/batch_to_space.h"
-#include "backend/arm/opclib/fp32/crop.h"
-#include "backend/arm/opclib/unsqueeze.h"
+#include "src/runtime/kernel/arm/opclib/op_base.h"
+#include "src/runtime/kernel/arm/opclib/fp32/arg_min_max.h"
+#include "src/runtime/kernel/arm/opclib/fp32/cast.h"
+#include "src/runtime/kernel/arm/opclib/concat_parameter.h"
+#include "src/runtime/kernel/arm/opclib/fp32/slice.h"
+#include "src/runtime/kernel/arm/opclib/fp32/broadcast_to.h"
+#include "src/runtime/kernel/arm/opclib/reshape_parameter.h"
+#include "src/runtime/kernel/arm/opclib/fp32/stack.h"
+#include "src/runtime/kernel/arm/opclib/unstack.h"
+#include "src/runtime/kernel/arm/opclib/fp32/depth_to_space.h"
+#include "src/runtime/kernel/arm/opclib/conv_parameter.h"
+#include "src/runtime/kernel/arm/opclib/pooling.h"
+#include "src/runtime/kernel/arm/opclib/matmul.h"
+#include "src/runtime/kernel/arm/opclib/fp32/softmax.h"
+#include "src/runtime/kernel/arm/opclib/tile.h"
+#include "src/runtime/kernel/arm/opclib/topk.h"
+#include "src/runtime/kernel/arm/opclib/reduce.h"
+#include "src/runtime/kernel/arm/opclib/activation.h"
+#include "src/runtime/kernel/arm/opclib/arithmetic.h"
+#include "src/runtime/kernel/arm/opclib/fused_batchnorm.h"
+#include "src/runtime/kernel/arm/opclib/power.h"
+#include "src/runtime/kernel/arm/opclib/range.h"
+#include "src/runtime/kernel/arm/opclib/local_response_norm.h"
+#include "src/runtime/kernel/arm/opclib/expandDims.h"
+#include "src/runtime/kernel/arm/opclib/arithmetic_self.h"
+#include "src/runtime/kernel/arm/opclib/pad.h"
+#include "src/runtime/kernel/arm/opclib/fill.h"
+#include "src/runtime/kernel/arm/opclib/transpose.h"
+#include "src/runtime/kernel/arm/opclib/split.h"
+#include "src/runtime/kernel/arm/opclib/squeeze.h"
+#include "src/runtime/kernel/arm/opclib/gather.h"
+#include "src/runtime/kernel/arm/opclib/fill.h"
+#include "src/runtime/kernel/arm/opclib/transpose.h"
+#include "src/runtime/kernel/arm/opclib/split.h"
+#include "src/runtime/kernel/arm/opclib/squeeze.h"
+#include "src/runtime/kernel/arm/opclib/gather.h"
+#include "src/runtime/kernel/arm/opclib/reverse.h"
+#include "src/runtime/kernel/arm/opclib/reverse_sequence.h"
+#include "src/runtime/kernel/arm/opclib/unique.h"
+#include "src/runtime/kernel/arm/opclib/scale.h"
+#include "src/runtime/kernel/arm/opclib/gatherNd.h"
+#include "src/runtime/kernel/arm/opclib/resize.h"
+#include "src/runtime/kernel/arm/opclib/scatter_nd.h"
+#include "src/runtime/kernel/arm/opclib/fp32/batch_to_space.h"
+#include "src/runtime/kernel/arm/opclib/fp32/crop.h"
+#include "src/runtime/kernel/arm/opclib/unsqueeze.h"
 
-
-struct EmptyParam
-{
-   OpParameter op_parameter_; 
-};
 namespace mindspore::kernel {
 FillParameter *PopulateFillParam(const lite::Primitive *primitive) {
   auto param = primitive->Value()->value_as_Fill();
@@ -165,15 +159,6 @@ MatMulParameter *PopulateFullconnectionParameter(const lite::Primitive *primitiv
   parameter->has_bias_ = param->hasBias();
   parameter->minf_ = -FLT_MAX;
   parameter->maxf_ = FLT_MAX;
-  return parameter;
-}
-
-
-MatMulParameter *PopulateMatMulParameter(const lite::Primitive *primitive) {
-  auto param = primitive->Value()->value_as_MatMul();
-  MatMulParameter * parameter =new MatMulParameter();
-  parameter->a_transpose_ = param->transposeA();
-  parameter->b_transpose_ = param->transposeB();
   return parameter;
 }
 
@@ -414,7 +399,6 @@ ArithmeticSelfParameter *PopulateArithmeticSelf(const lite::Primitive *primitive
   parameter->op_parameter_.type_ = primitive->Type();
   return parameter;
 }
-
 
 PowerParameter *PopulatePowerParameter(const lite::Primitive *primitive) {
   PowerParameter *parameter = new (std::nothrow) PowerParameter();
@@ -797,14 +781,6 @@ DepthToSpaceParameter *PopulateDepthToSpaceParam(const lite::Primitive *primitiv
   parameter->block_size_ = param->blockSize();
   return parameter;
 }
-// this is for all op that  don't have any attributes.
-EmptyParam *PopulateEmptyParam(const lite::Primitive *primitive) {
-    auto *parameter = new EmptyParam();
-    return parameter;
-}
-
-
-
 
 ResizeParameter *PopulateResizeParameter(const lite::Primitive *primitive) {
   ResizeParameter *parameter = new (std::nothrow) ResizeParameter();
@@ -879,13 +855,10 @@ OpParameter *PopulateParameter(const lite::Primitive *primitive) {
     case schema::PrimitiveType_Activation:
       return reinterpret_cast<OpParameter *>(PopulateActivationParameter(primitive));
     case schema::PrimitiveType_Conv2D:
-    case schema::PrimitiveType_Conv2DGradFilter:
-    case schema::PrimitiveType_Conv2DGradInput:    
       return reinterpret_cast<OpParameter *>(PopulateConvParameter(primitive));
     case schema::PrimitiveType_Reduce:
       return reinterpret_cast<OpParameter *>(PopulateReduceParameter(primitive));
     case schema::PrimitiveType_Pooling:
-    case schema::PrimitiveType_PoolingGrad:
       return reinterpret_cast<OpParameter *>(PopulatePoolingParam(primitive));
     case schema::PrimitiveType_DepthwiseConv2D:
       return reinterpret_cast<OpParameter *>(PopulateConvDwParameter(primitive));
@@ -893,12 +866,9 @@ OpParameter *PopulateParameter(const lite::Primitive *primitive) {
       return reinterpret_cast<OpParameter *>(PopulateDeconvDwParameter(primitive));
     case schema::PrimitiveType_FusedBatchNorm:
       return reinterpret_cast<OpParameter *>(PopulateFusedBatchNorm(primitive));
-    case schema::PrimitiveType_MatMul:
-      return reinterpret_cast<OpParameter *>(PopulateMatMulParameter(primitive));
     case schema::PrimitiveType_FullConnection:
       return reinterpret_cast<OpParameter *>(PopulateFullconnectionParameter(primitive));
     case schema::PrimitiveType_Power:
-    case schema::PrimitiveType_PowerGrad:
       return reinterpret_cast<OpParameter *>(PopulatePowerParameter(primitive));
     case schema::PrimitiveType_LocalResponseNormalization:
       return reinterpret_cast<OpParameter *>(PopulateLocalResponseNormParameter(primitive));
@@ -915,10 +885,7 @@ OpParameter *PopulateParameter(const lite::Primitive *primitive) {
     case schema::PrimitiveType_SquaredDifference:
       return reinterpret_cast<OpParameter *>(PopulateArithmetic(primitive));
     case schema::PrimitiveType_BiasAdd:
-    case schema::PrimitiveType_BiasGrad:
       return reinterpret_cast<OpParameter *>(new ArithmeticParameter());
-    case schema::PrimitiveType_SoftmaxCrossEntropy:
-      return reinterpret_cast<OpParameter *>(new SoftmaxCrossEntropyParameter());
     case schema::PrimitiveType_Eltwise:
       return reinterpret_cast<OpParameter *>(PopulateEltwiseParam(primitive));
     case schema::PrimitiveType_ExpandDims:
@@ -932,7 +899,6 @@ OpParameter *PopulateParameter(const lite::Primitive *primitive) {
     case schema::PrimitiveType_Sqrt:
     case schema::PrimitiveType_Rsqrt:
     case schema::PrimitiveType_LogicalNot:
-    //case schema::PrimitiveType_OptMomentum:
     case schema::PrimitiveType_Floor:
       return reinterpret_cast<OpParameter *>(PopulateArithmeticSelf(primitive));
     case schema::PrimitiveType_ArgMax:
@@ -978,8 +944,6 @@ OpParameter *PopulateParameter(const lite::Primitive *primitive) {
       return reinterpret_cast<OpParameter *>(PopulateNchw2NhwcParameter(primitive));
     case schema::PrimitiveType_Nhwc2Nchw:
       return reinterpret_cast<OpParameter *>(PopulateNhwc2NchwParameter(primitive));
-    case schema::PrimitiveType_OptMomentum:
-      return reinterpret_cast<OpParameter *>(PopulateEmptyParam(primitive));
     case schema::PrimitiveType_Pad:
       return reinterpret_cast<OpParameter *>(PopulatePadParameter(primitive));
     case schema::PrimitiveType_Resize:

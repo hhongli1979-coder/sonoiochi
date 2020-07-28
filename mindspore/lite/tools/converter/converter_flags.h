@@ -18,7 +18,7 @@
 #define CONVERTER_FLAGS_H
 
 #include <string>
-#include "tools/flag/flag_parser.h"
+#include "tools/common/flag_parser.h"
 #include "schema/inner/model_generated.h"
 
 namespace mindspore {

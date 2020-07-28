@@ -596,7 +596,7 @@ class MatMul(PrimitiveWithInfer):
             raise ValueError('MatMul input x, y should be the same dimension size and should be '
                              + f'equal to 2, while x size = {len(x)}, y size= {len(y)}')
 
-    def infer_shape(self, x, y):
+    def infer_shape(self, x, y, bias=None):
         self.check_shape_size(x, y)
         cls_name = self.name
         # expected dimension of x, y, x:[...,a,b] y:[..., c,d], the dim size should be the same except the last two
@@ -621,7 +621,7 @@ class MatMul(PrimitiveWithInfer):
         ret_dims = x[: -2] + [x_last[self.transpose_a], y_last[not self.transpose_b]]
         return ret_dims
 
-    def infer_dtype(self, x, y):
+    def infer_dtype(self, x, y, bias=None):
         args = {"x": x, "y": y}
         validator.check_tensor_type_same(args, mstype.float_type + mstype.int_type, self.name)
         if x.element_type() == mstype.int8:
@@ -2934,7 +2934,8 @@ class Tan(PrimitiveWithInfer):
     Computes tangent of `input_x` element-wise.
 
     Inputs:
-        - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
+        - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`. Data type should be
+          float16, float32 or int32.
 
     Outputs:
         Tensor, has the same shape as `input_x`.
@@ -2953,7 +2954,8 @@ class Tan(PrimitiveWithInfer):
         return x_shape
 
     def infer_dtype(self, x_type):
-        validator.check_tensor_type_same({'x': x_type}, mstype.number_type, self.name)
+        valid_types = [mstype.float16, mstype.float32, mstype.int32]
+        validator.check_tensor_type_same({'x': x_type}, valid_types, self.name)
         return x_type
 
 

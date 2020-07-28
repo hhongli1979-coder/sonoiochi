@@ -18,8 +18,8 @@
 #include <memory>
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
-#include "mindspore/lite/src/backend/arm/fp32/concat.h"
-#include "mindspore/lite/src/backend/arm/opclib/fp32/concat.h"
+#include "mindspore/lite/src/runtime/kernel/arm/fp32/concat.h"
+#include "mindspore/lite/src/runtime/kernel/arm/opclib/fp32/concat.h"
 #include "mindspore/lite/src/kernel_registry.h"
 #include "mindspore/lite/src/lite_kernel.h"
 
@@ -136,18 +136,18 @@ TEST_F(TestConcatFp32, Concat2_test_0) {
   shapes[0] = shape1.data();
   shapes[1] = shape2.data();
   shapes[2] = output_shape.data();
-  tensor::Tensor input_tensor1;
+  lite::tensor::Tensor input_tensor1;
   input_tensor1.SetData(input1.data());
   input_tensor1.set_shape(shape1);
 
-  tensor::Tensor input_tensor2;
+  lite::tensor::Tensor input_tensor2;
   input_tensor2.SetData(input2.data());
   input_tensor2.set_shape(shape2);
-  std::vector<tensor::Tensor *> inputs_tensor(2);
+  std::vector<lite::tensor::Tensor *> inputs_tensor(2);
   inputs_tensor[0] = &input_tensor1;
   inputs_tensor[1] = &input_tensor2;
-  std::vector<tensor::Tensor *> outputs_tensor;
-  tensor::Tensor output0_tensor;
+  std::vector<lite::tensor::Tensor *> outputs_tensor;
+  lite::tensor::Tensor output0_tensor;
   outputs_tensor.push_back(&output0_tensor);
 
   ConcatParameter op_param;

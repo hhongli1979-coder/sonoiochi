@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef DATASET_ENGINE_DATASETOPS_DATASET_OP_H_
-#define DATASET_ENGINE_DATASETOPS_DATASET_OP_H_
+#ifndef MINDSPORE_CCSRC_MINDDATA_DATASET_ENGINE_DATASETOPS_DATASET_OP_H_
+#define MINDSPORE_CCSRC_MINDDATA_DATASET_ENGINE_DATASETOPS_DATASET_OP_H_
 
 #include <memory>
 #include <mutex>
@@ -27,6 +27,31 @@
 
 namespace mindspore {
 namespace dataset {
+
+constexpr char kBarrierOp[] = "BarrierOp";
+constexpr char kBatchOp[] = "BatchOp";
+constexpr char kBucketBatchByLengthOp[] = "BucketBatchByLengthOp";
+constexpr char kBuildSentencePieceVocabOp[] = "BuildSentencePieceVocabOp";
+constexpr char kBuildVocabOp[] = "BuildVocabOp";
+constexpr char kCacheBase[] = "CacheBase";
+constexpr char kCacheLookupOp[] = "CacheLookupOp";
+constexpr char kCacheMergeOp[] = "CacheMergeOp";
+constexpr char kCacheOp[] = "CacheOp";
+constexpr char kConcatOp[] = "ConcatOp";
+constexpr char kDatasetOp[] = "DatasetOp";
+constexpr char kDeviceQueueOp[] = "DeviceQueueOp";
+constexpr char kEpochCtrlOp[] = "EpochCtrlOp";
+constexpr char kFilterOp[] = "FilterOp";
+constexpr char kMapOp[] = "MapOp";
+constexpr char kParallelOp[] = "ParallelOp";
+constexpr char kPipelineOp[] = "PipelineOp";
+constexpr char kProjectOp[] = "ProjectOp";
+constexpr char kRenameOp[] = "RenameOp";
+constexpr char kRepeatOp[] = "RepeatOp";
+constexpr char kShuffleOp[] = "ShuffleOp";
+constexpr char kSkipOp[] = "SkipOp";
+constexpr char kTakeOp[] = "TakeOp";
+constexpr char kZipOp[] = "ZipOp";
 
 // Forward declare
 class ExecutionTree;
@@ -76,6 +101,9 @@ class DatasetOp : public std::enable_shared_from_this<DatasetOp> {
   /// \return Status eerror code returned
   Status Remove();
 
+  // Removes child operator in this operator.
+  Status RemoveChildren();
+
   /// \brief Getter function to get a shared pointer to our child
   /// \param[in] child_index An operator can have n children. Indicates which child to return.
   /// \return The shared pointer to the child.  If there are no children, it returns null regardless of the given index
@@ -85,6 +113,12 @@ class DatasetOp : public std::enable_shared_from_this<DatasetOp> {
   ///     If there are no parents, it returns null regardless of the given index
   /// \param[in] parent_index An operator can have n parents. Indicates which parent to return.
   void Parent(DatasetOp **parent, int32_t parent_index) const;
+
+  // Getter function to get all of our children.
+  std::vector<std::shared_ptr<DatasetOp>> children() const;
+
+  // Getter function to get all of our parents.
+  std::vector<DatasetOp *> parents() const;
 
   // Inserts a operator as the parent current op.
   // Inserted op will become the sole parent of the current op.
@@ -283,7 +317,7 @@ class DatasetOp : public std::enable_shared_from_this<DatasetOp> {
 
   /// Op name getter
   /// \return Name of the current Op
-  virtual std::string Name() const { return "DatasetOp"; }
+  virtual std::string Name() const = 0;
 
   /// Execution Tree getter
   /// \return Pointer to the ExecutionTree the current op belongs to, no ownership
@@ -360,4 +394,4 @@ class DatasetOp : public std::enable_shared_from_this<DatasetOp> {
 }  // namespace dataset
 }  // namespace mindspore
 
-#endif  // DATASET_ENGINE_DATASETOPS_DATASET_OP_H_
+#endif  // MINDSPORE_CCSRC_MINDDATA_DATASET_ENGINE_DATASETOPS_DATASET_OP_H_

@@ -105,7 +105,7 @@ class TimeMonitor(Callback):
         self.epoch_mseconds_list.append(epoch_mseconds)
         self.per_step_mseconds_list.append(epoch_mseconds / self.data_size)
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -120,10 +120,10 @@ def test_transformer():
     batch_size = 96
     epoch_size = 3
     config = get_config(version=version, batch_size=batch_size)
-    dataset, repeat_count = create_transformer_dataset(epoch_count=epoch_size,
-                                                       do_shuffle="false",
-                                                       enable_data_sink="false",
-                                                       dataset_path=DATA_DIR)
+    dataset = create_transformer_dataset(epoch_count=1,
+                                         do_shuffle="false",
+                                         enable_data_sink="false",
+                                         dataset_path=DATA_DIR)
 
     netwithloss = TransformerNetworkWithLoss(config, True)
 
@@ -146,7 +146,7 @@ def test_transformer():
     netwithgrads.set_train(True)
     time_monitor_callback = TimeMonitor(dataset.get_dataset_size())
     model = Model(netwithgrads)
-    model.train(repeat_count, dataset, callbacks=[time_monitor_callback, callback], dataset_sink_mode=False)
+    model.train(epoch_size, dataset, callbacks=[time_monitor_callback, callback], dataset_sink_mode=False)
 
     # assertion occurs while the loss value, overflow state or loss_scale value is wrong
     loss_value = np.array(callback.loss_list)

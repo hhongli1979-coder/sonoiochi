@@ -21,7 +21,7 @@
 #include "mindspore/lite/tools/converter/parser/caffe/caffe_node_parser_registry.h"
 #include "mindspore/lite/tools/converter/parser/caffe/caffe_parse_utils.h"
 #include "mindspore/lite/tools/converter/parser/caffe/caffe_inspector.h"
-#include "mindspore/lite/tools/converter/common/graph_util.h"
+#include "tools/common/graph_util.h"
 
 namespace mindspore {
 namespace lite {

@@ -17,8 +17,8 @@
 #include <memory>
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
-#include "common/file_utils.h"
-#include "mindspore/lite/src/backend/arm/fp32/sparse_softmax_cross_entropy_with_logits.h"
+#include "src/common/file_utils.h"
+#include "mindspore/lite/src/runtime/kernel/arm/fp32/sparse_softmax_cross_entropy_with_logits.h"
 #include "mindspore/lite/src/kernel_registry.h"
 
 
@@ -38,7 +38,7 @@ TEST_F(TestSoftmaxCrossEntropyFp32, SoftmaxCrossEntropyFp32) {
   std::string input_path = "./test_data/operators/sce_fp32_1_y_6_4.bin";
   auto input_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(input_path.c_str(), &input_size));
   std::vector<int> dim_y({6,4});
-  tensor::Tensor y_tensor( TypeId::kNumberTypeFloat32, dim_y);
+  lite::tensor::Tensor y_tensor( TypeId::kNumberTypeFloat32, dim_y);
   y_tensor.SetData(input_data);
 
   std::string label_path = "./test_data/operators/sce_fp32_1_l_6.bin";
@@ -48,19 +48,19 @@ TEST_F(TestSoftmaxCrossEntropyFp32, SoftmaxCrossEntropyFp32) {
     labels[i] = (int)(ll_labels[i]);
 
   std::vector<int> dim_l({6});
-  tensor::Tensor l_tensor( TypeId::kNumberTypeInt32, dim_l);
+  lite::tensor::Tensor l_tensor( TypeId::kNumberTypeInt32, dim_l);
   l_tensor.SetData(labels);
 
-  std::vector<tensor::Tensor *> inputs = {&y_tensor, &l_tensor};
+  std::vector<lite::tensor::Tensor *> inputs = {&y_tensor, &l_tensor};
 
   auto loss = new float[1];
   std::vector<int> dim_dw({1});
-  tensor::Tensor loss_tensor( TypeId::kNumberTypeFloat32, dim_dw);
+  lite::tensor::Tensor loss_tensor( TypeId::kNumberTypeFloat32, dim_dw);
   loss_tensor.SetData(loss);
   auto grad = new float[24];
-  tensor::Tensor grad_tensor( TypeId::kNumberTypeFloat32, dim_y);
+  lite::tensor::Tensor grad_tensor( TypeId::kNumberTypeFloat32, dim_y);
   grad_tensor.SetData(grad);
-  std::vector<tensor::Tensor *> outputs = {&loss_tensor, &grad_tensor};
+  std::vector<lite::tensor::Tensor *> outputs = {&loss_tensor, &grad_tensor};
 
   kernel::KernelKey desc = { kernel::kCPU , schema::PrimitiveType_SoftmaxCrossEntropy };
   auto creator = lite::KernelRegistry::GetInstance()->GetKernelCreator(desc);

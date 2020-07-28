@@ -29,7 +29,7 @@
 #include "securec/include/securec.h"
 #include "mindspore/lite/tools/converter/model_parser.h"
 #include "mindspore/lite/tools/converter/parser/onnx/onnx_node_parser_registry.h"
-#include "mindspore/lite/tools/converter/common/tensor_util.h"
+#include "tools/common/tensor_util.h"
 
 namespace mindspore {
 namespace lite {

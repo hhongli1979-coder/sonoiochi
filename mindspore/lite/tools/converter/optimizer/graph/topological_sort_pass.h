@@ -20,7 +20,7 @@
 #include <memory>
 #include <vector>
 #include "mindspore/lite/tools/converter/optimizer.h"
-#include "mindspore/lite/tools/converter/common/graph_util.h"
+#include "tools/common/graph_util.h"
 
 namespace mindspore {
 namespace lite {

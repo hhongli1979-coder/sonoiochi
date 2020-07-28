@@ -35,7 +35,7 @@ std::shared_ptr<Model> Model::Import(const char *model_buf, size_t size) {
 
 lite::Primitive *Model::GetOp(const std::string &name) const {
   MS_EXCEPTION_IF_NULL(modelImpl);
-  return modelImpl->GetOp(name);
+  return const_cast<Primitive *>(modelImpl->GetOp(name));
 }
 
 void Model::FreeMetaGraph() {

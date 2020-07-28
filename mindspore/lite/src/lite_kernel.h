@@ -21,8 +21,8 @@
 #ifdef ENABLE_FP16
 #include <arm_neon.h>
 #endif
-#include "src/backend/arm/opclib/op_base.h"
-#include "backend/kernel_compiler/kernel.h"
+#include "src/runtime/kernel/arm/opclib/op_base.h"
+//#include "backend/kernel_compiler/kernel.h"
 #include "include/context.h"
 #include "src/ir/tensor.h"
 #include "src/ops/ops.h"
@@ -33,7 +33,7 @@ using FLOAT_t = float16_t;
 using FLOAT_t = float;
 #endif
 
-using mindspore::kernel::AddressPtr;
+//using mindspore::kernel::AddressPtr;
 namespace mindspore::kernel {
 enum KERNEL_ARCH { kCPU, kGPU, kNPU, kInferShape };
 struct KernelKey {
@@ -54,32 +54,32 @@ struct CallBackParam {
   std::string name_callback_aram;
 };
 
-using KernelCallBack = std::function<bool(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs,
-                                          const CallBackParam &opInfo)>;
+using KernelCallBack = std::function<bool(std::vector<lite::tensor::Tensor *> inputs,
+                                          std::vector<lite::tensor::Tensor *> outputs, const CallBackParam &opInfo)>;
 
-class LiteKernel : public KernelMod {
+//class LiteKernel : public KernelMod {
+class LiteKernel {
  public:
   LiteKernel() = default;
-  explicit LiteKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
-                      const std::vector<tensor::Tensor *> &outputs)
-      : opParameter(parameter), inputs_(inputs), outputs_(outputs) ,train_mode(false){
+  explicit LiteKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
+                      const std::vector<lite::tensor::Tensor *> &outputs)
+      : opParameter(parameter), inputs_(inputs), outputs_(outputs) {
     this->in_kernel_.clear();
     this->out_kernel_.clear();
   };
 
-  ~LiteKernel() override { delete opParameter; }
+  virtual ~LiteKernel() { delete opParameter; }
 
-  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-              const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
-    return false;
-  };
-
-  static std::vector<size_t> zero_vect;
-  const std::vector<size_t> &GetInputSizeList() const override { return zero_vect; }
-
-  const std::vector<size_t> &GetOutputSizeList() const override { return zero_vect; }
-
-  const std::vector<size_t> &GetWorkspaceSizeList() const override { return zero_vect; }
+//  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+//              const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
+//    return false;
+//  };
+//
+//  const std::vector<size_t> &GetInputSizeList() const override { return {}; }
+//
+//  const std::vector<size_t> &GetOutputSizeList() const override { return {}; }
+//
+//  const std::vector<size_t> &GetWorkspaceSizeList() const override { return {}; }
 
   virtual int Prepare() { return -1; };
   virtual int Init() { return -1; };
@@ -87,10 +87,12 @@ class LiteKernel : public KernelMod {
   virtual int Run() { return -1; }
 
   std::string Name() { return this->name; }
+  
   virtual void train() {train_mode=true;}
   virtual bool is_train() {return train_mode==true;}
   virtual void eval() { train_mode=false;}
   virtual bool is_eval() {return train_mode==false;}
+
 
   void set_name(const std::string &name) { this->name = name; }
 
@@ -98,13 +100,13 @@ class LiteKernel : public KernelMod {
 
   std::string type_str() { return schema::EnumNamePrimitiveType((schema::PrimitiveType)this->opParameter->type_); }
 
-  void SetInputs(const std::vector<tensor::Tensor *> &inputs) { this->inputs_ = inputs; }
+  void SetInputs(const std::vector<lite::tensor::Tensor *> &inputs) { this->inputs_ = inputs; }
 
-  void SetOutputs(const std::vector<tensor::Tensor *> &outputs) { this->outputs_ = outputs; }
+  void SetOutputs(const std::vector<lite::tensor::Tensor *> &outputs) { this->outputs_ = outputs; }
 
-  std::vector<tensor::Tensor *> &GetInputs() { return this->inputs_; }
+  std::vector<lite::tensor::Tensor *> &GetInputs() { return this->inputs_; }
 
-  std::vector<tensor::Tensor *> &GetOutputs() { return this->outputs_; }
+  std::vector<lite::tensor::Tensor *> &GetOutputs() { return this->outputs_; }
 
   void AddInKernel(LiteKernel *kernel) { this->in_kernel_.emplace_back(kernel); }
 
@@ -127,8 +129,8 @@ class LiteKernel : public KernelMod {
   std::string name;
   OpParameter *opParameter = nullptr;
   // tensor will free in ~lite_session()
-  std::vector<tensor::Tensor *> inputs_;
-  std::vector<tensor::Tensor *> outputs_;
+  std::vector<lite::tensor::Tensor *> inputs_;
+  std::vector<lite::tensor::Tensor *> outputs_;
   std::vector<LiteKernel *> in_kernel_;
   std::vector<LiteKernel *> out_kernel_;
   bool train_mode;
@@ -136,7 +138,8 @@ class LiteKernel : public KernelMod {
 
 class SubGraphKernel : public LiteKernel {
  public:
-  explicit SubGraphKernel(const std::vector<tensor::Tensor *> &inputs, const std::vector<tensor::Tensor *> &outputs,
+  explicit SubGraphKernel(const std::vector<lite::tensor::Tensor *> &inputs,
+                          const std::vector<lite::tensor::Tensor *> &outputs,
                           const std::vector<kernel::LiteKernel *> &inKernels,
                           const std::vector<kernel::LiteKernel *> &outKernels,
                           const std::vector<kernel::LiteKernel *> &nodes)
@@ -153,15 +156,15 @@ class SubGraphKernel : public LiteKernel {
   virtual int Run() { return -1; }
 
  protected:
-  std::vector<tensor::Tensor *> inputs_;
-  std::vector<tensor::Tensor *> outputs_;
+  std::vector<lite::tensor::Tensor *> inputs_;
+  std::vector<lite::tensor::Tensor *> outputs_;
   std::vector<LiteKernel *> inkernels_;
   std::vector<LiteKernel *> outkernels_;
   std::vector<LiteKernel *> nodes_;
 };
 
-typedef LiteKernel *(*KernelCreator)(const std::vector<tensor::Tensor *> &inputs,
-                                     const std::vector<tensor::Tensor *> &outputs, OpParameter *parameter,
+typedef LiteKernel *(*KernelCreator)(const std::vector<lite::tensor::Tensor *> &inputs,
+                                     const std::vector<lite::tensor::Tensor *> &outputs, OpParameter *parameter,
                                      const lite::Context *ctx, const KernelKey &desc);
 
 class LiteKernelUtil {
@@ -172,13 +175,13 @@ class LiteKernelUtil {
 
   static std::vector<kernel::LiteKernel *> SubgraphOutputKernels(const std::vector<kernel::LiteKernel *> &kernels);
 
-  static std::vector<tensor::Tensor *> SubgraphInputTensors(const std::vector<kernel::LiteKernel *> &kernels);
+  static std::vector<lite::tensor::Tensor *> SubgraphInputTensors(const std::vector<kernel::LiteKernel *> &kernels);
 
-  static std::vector<tensor::Tensor *> SubgraphOutputTensors(const std::vector<kernel::LiteKernel *> &kernels);
+  static std::vector<lite::tensor::Tensor *> SubgraphOutputTensors(const std::vector<kernel::LiteKernel *> &kernels);
 
   static void InitTensorRefCount(std::vector<kernel::LiteKernel *> &kernels);
 
-  static int SetInput(LiteKernel &kernelMod, std::vector<tensor::Tensor *> inputs);
+  static int SetInput(LiteKernel &kernelMod, std::vector<lite::tensor::Tensor *> inputs);
 };
 }  // namespace mindspore::kernel
 

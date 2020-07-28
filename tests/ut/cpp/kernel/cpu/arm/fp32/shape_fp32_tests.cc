@@ -18,8 +18,8 @@
 #include <memory>
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
-#include "mindspore/lite/src/backend/arm/fp32/shape.h"
-#include "mindspore/lite/src/backend/arm/opclib/shape.h"
+#include "mindspore/lite/src/runtime/kernel/arm/fp32/shape.h"
+#include "mindspore/lite/src/runtime/kernel/arm/opclib/shape.h"
 #include "mindspore/lite/src/kernel_registry.h"
 #include "mindspore/lite/src/lite_kernel.h"
 #include "include/errorcode.h"
@@ -29,7 +29,7 @@ namespace {
 constexpr int kShapeInputNum = 1;
 constexpr int kShapeOutputNum = 1;
 
-int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) {
+int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) {
   if (inputs_.size() != kShapeInputNum) {
     MS_LOG(ERROR) << "inputs to Shape operator should be 1, but " << inputs_.size() << " is given.";
     return -1;
@@ -78,14 +78,14 @@ TEST_F(TestShapeFp32, Shape_test) {
   float output[3] = {2, 3, 2};
   std::vector<int> output_shape = {3};
 
-  tensor::Tensor input_tensor1;
+  lite::tensor::Tensor input_tensor1;
   input_tensor1.SetData(input1.data());
   input_tensor1.set_shape(shape1);
 
-  std::vector<tensor::Tensor *> inputs_tensor(1);
+  std::vector<lite::tensor::Tensor *> inputs_tensor(1);
   inputs_tensor[0] = &input_tensor1;
-  std::vector<tensor::Tensor *> outputs_tensor;
-  tensor::Tensor output0_tensor;
+  std::vector<lite::tensor::Tensor *> outputs_tensor;
+  lite::tensor::Tensor output0_tensor;
   outputs_tensor.push_back(&output0_tensor);
 
   ShapeParameter op_param;

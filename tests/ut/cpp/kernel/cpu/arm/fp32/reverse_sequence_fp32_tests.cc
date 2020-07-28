@@ -17,7 +17,7 @@
 #include <iostream>
 #include <memory>
 #include "common/common_test.h"
-#include "mindspore/lite/src/backend/arm/opclib/reverse_sequence.h"
+#include "mindspore/lite/src/runtime/kernel/arm/opclib/reverse_sequence.h"
 #include "mindspore/lite/src/kernel_registry.h"
 
 namespace mindspore {
@@ -27,9 +27,9 @@ class TestReverseSequenceFp32 : public UT::Common {
 };
 
 TEST_F(TestReverseSequenceFp32, BatchLessSeq) {
-  tensor::Tensor in_tensor0(kNumberTypeFloat32, {2, 3, 4, 2});
-  tensor::Tensor in_tensor1(kNumberTypeInt32, {3});
-  tensor::Tensor out_tensor(kNumberTypeFloat32, {2, 3, 4, 2});
+  lite::tensor::Tensor in_tensor0(kNumberTypeFloat32, {2, 3, 4, 2});
+  lite::tensor::Tensor in_tensor1(kNumberTypeInt32, {3});
+  lite::tensor::Tensor out_tensor(kNumberTypeFloat32, {2, 3, 4, 2});
   float input_data0[] = {0, 1,   2, 3,   4, 5,   6, 7,
                         8, 9,   10,11,  12,13,  14,15,
                         16,17,  18,19,  20,21,  22,23,
@@ -41,8 +41,8 @@ TEST_F(TestReverseSequenceFp32, BatchLessSeq) {
   in_tensor0.SetData(input_data0);
   in_tensor1.SetData(input_data1);
   out_tensor.SetData(output_data);
-  std::vector<tensor::Tensor *> inputs = {&in_tensor0, &in_tensor1};
-  std::vector<tensor::Tensor *> outputs = {&out_tensor};
+  std::vector<lite::tensor::Tensor *> inputs = {&in_tensor0, &in_tensor1};
+  std::vector<lite::tensor::Tensor *> outputs = {&out_tensor};
 
   ReverseSequenceParameter parameter = {0};
   parameter.batch_axis_ = 1;
@@ -77,9 +77,9 @@ TEST_F(TestReverseSequenceFp32, BatchLessSeq) {
 }
 
 TEST_F(TestReverseSequenceFp32, BatchGreaterSeq) {
-  tensor::Tensor in_tensor0(kNumberTypeFloat32, {2, 3, 4, 2});
-  tensor::Tensor in_tensor1(kNumberTypeInt32, {4});
-  tensor::Tensor out_tensor(kNumberTypeFloat32, {2, 3, 4, 2});
+  lite::tensor::Tensor in_tensor0(kNumberTypeFloat32, {2, 3, 4, 2});
+  lite::tensor::Tensor in_tensor1(kNumberTypeInt32, {4});
+  lite::tensor::Tensor out_tensor(kNumberTypeFloat32, {2, 3, 4, 2});
   float input_data0[] = {0, 1,   2, 3,   4, 5,   6, 7,
                         8, 9,   10,11,  12,13,  14,15,
                         16,17,  18,19,  20,21,  22,23,
@@ -91,8 +91,8 @@ TEST_F(TestReverseSequenceFp32, BatchGreaterSeq) {
   in_tensor0.SetData(input_data0);
   in_tensor1.SetData(input_data1);
   out_tensor.SetData(output_data);
-  std::vector<tensor::Tensor *> inputs = {&in_tensor0, &in_tensor1};
-  std::vector<tensor::Tensor *> outputs = {&out_tensor};
+  std::vector<lite::tensor::Tensor *> inputs = {&in_tensor0, &in_tensor1};
+  std::vector<lite::tensor::Tensor *> outputs = {&out_tensor};
 
   ReverseSequenceParameter parameter = {0};
   parameter.batch_axis_ = 2;
@@ -127,9 +127,9 @@ TEST_F(TestReverseSequenceFp32, BatchGreaterSeq) {
 }
 
 TEST_F(TestReverseSequenceFp32, BatchSeqNotAdjacent) {
-  tensor::Tensor in_tensor0(kNumberTypeFloat32, {2, 3, 4, 2});
-  tensor::Tensor in_tensor1(kNumberTypeInt32, {2});
-  tensor::Tensor out_tensor(kNumberTypeFloat32, {2, 3, 4, 2});
+  lite::tensor::Tensor in_tensor0(kNumberTypeFloat32, {2, 3, 4, 2});
+  lite::tensor::Tensor in_tensor1(kNumberTypeInt32, {2});
+  lite::tensor::Tensor out_tensor(kNumberTypeFloat32, {2, 3, 4, 2});
   float input_data0[] = {0, 1,   2, 3,   4, 5,   6, 7,
                         8, 9,   10,11,  12,13,  14,15,
                         16,17,  18,19,  20,21,  22,23,
@@ -141,8 +141,8 @@ TEST_F(TestReverseSequenceFp32, BatchSeqNotAdjacent) {
   in_tensor0.SetData(input_data0);
   in_tensor1.SetData(input_data1);
   out_tensor.SetData(output_data);
-  std::vector<tensor::Tensor *> inputs = {&in_tensor0, &in_tensor1};
-  std::vector<tensor::Tensor *> outputs = {&out_tensor};
+  std::vector<lite::tensor::Tensor *> inputs = {&in_tensor0, &in_tensor1};
+  std::vector<lite::tensor::Tensor *> outputs = {&out_tensor};
 
   ReverseSequenceParameter parameter = {0};
   parameter.batch_axis_ = 0;

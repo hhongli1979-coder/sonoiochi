@@ -19,11 +19,11 @@
 #include "utils/log_adapter.h"
 #include "include/context.h"
 #include "common/common_test.h"
-#include "common/file_utils.h"
+#include "src/common/file_utils.h"
 #include "mindspore/lite/src/lite_kernel.h"
 #include "mindspore/lite/src/kernel_registry.h"
-#include "mindspore/lite/src/backend/arm/opclib/arithmetic_self.h"
-#include "mindspore/lite/src/backend/arm/opclib/errorcode.h"
+#include "mindspore/lite/src/runtime/kernel/arm/opclib/arithmetic_self.h"
+#include "mindspore/lite/src/runtime/kernel/arm/opclib/errorcode.h"
 
 using mindspore::lite::Context;
 
@@ -259,13 +259,13 @@ TEST_F(TestArithmeticSelfTestFp32, FloorTest) {
   shapes[0] = in_shape.data();
   shapes[1] = out_shape.data();
 
-  tensor::Tensor input_tensor;
+  lite::tensor::Tensor input_tensor;
   input_tensor.SetData(input.data());
   input_tensor.set_shape(in_shape);
-  std::vector<tensor::Tensor *> inputs_tensor(1);
+  std::vector<lite::tensor::Tensor *> inputs_tensor(1);
   inputs_tensor[0] = &input_tensor;
-  std::vector<tensor::Tensor *> outputs_tensor;
-  tensor::Tensor output_tensor;
+  std::vector<lite::tensor::Tensor *> outputs_tensor;
+  lite::tensor::Tensor output_tensor;
   output_tensor.set_shape(in_shape);
   output_tensor.SetData(out);
   outputs_tensor.push_back(&output_tensor);

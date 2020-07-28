@@ -18,7 +18,7 @@
 #include "common/common_test.h"
 #include "schema/ops_generated.h"
 
-#include "mindspore/lite/src/backend/arm/opclib/prelu.h"
+#include "mindspore/lite/src/runtime/kernel/arm/opclib/prelu.h"
 #include "mindspore/lite/src/kernel_registry.h"
 #include "mindspore/lite/src/lite_kernel.h"
 #include "mindspore/lite/src/ir/tensor.h"
@@ -38,17 +38,17 @@ TEST_F(TestPreluFp32, PreluTest1) {
   std::vector<int> output_shape = {3};
   std::vector<int> shape1 = {3};
 
-  tensor::Tensor *input_tensor0 = new tensor::Tensor;
+  lite::tensor::Tensor *input_tensor0 = new lite::tensor::Tensor;
   TypeId tid_float32 = kNumberTypeFloat32;
   input_tensor0->SetData(input1.data());
   input_tensor0->set_shape(shape1);
   input_tensor0->set_data_type(tid_float32);
 
-  std::vector<tensor::Tensor *> inputs_tensor(1);
+  std::vector<lite::tensor::Tensor *> inputs_tensor(1);
   inputs_tensor[0] = input_tensor0;
 
-  std::vector<tensor::Tensor *> outputs_tensor(1);
-  tensor::Tensor *output0_tensor = new tensor::Tensor;
+  std::vector<lite::tensor::Tensor *> outputs_tensor(1);
+  lite::tensor::Tensor *output0_tensor = new lite::tensor::Tensor;
   output0_tensor->SetData(output);
   output0_tensor->set_shape(output_shape);
   outputs_tensor[0] = output0_tensor;

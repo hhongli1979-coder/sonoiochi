@@ -18,11 +18,11 @@
 #include <fstream>
 #include <utility>
 #include <memory>
-#include "mindspore/lite/tools/converter/common/graph_util.h"
-#include "tools/converter/common/storage.h"
+#include "tools/common/graph_util.h"
+#include "tools/common/storage.h"
 #include "flatbuffers/flatbuffers.h"
 #include "utils/log_adapter.h"
-#include "common/file_utils.h"
+#include "src/common/file_utils.h"
 
 namespace mindspore {
 namespace lite {

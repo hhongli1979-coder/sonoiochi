@@ -18,8 +18,8 @@
 #include "utils/log_adapter.h"
 #include "include/errorcode.h"
 #include "schema/inner/model_generated.h"
-#include "tools/converter/common/graph_util.h"
-#include "common/op_utils.h"
+#include "tools/common/graph_util.h"
+#include "src/common/op_utils.h"
 #include <memory>
 #include <string>
 #include <unordered_map>

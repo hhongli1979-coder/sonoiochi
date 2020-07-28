@@ -124,15 +124,6 @@ lite::Primitive *ModelImpl::CopyPrimitive(const schema::Primitive *srcPrim) {
       return new lite::Nchw2Nhwc(const_cast<schema::Primitive *>(srcPrim));
     case schema::PrimitiveType_Nhwc2Nchw:
       return new lite::Nhwc2Nchw(const_cast<schema::Primitive *>(srcPrim));
-    case schema::PrimitiveType_BiasGrad:
-      return new lite::BiasGrad(const_cast<schema::Primitive *>(srcPrim));
-    case schema::PrimitiveType_SoftmaxCrossEntropy:
-      return new lite::SoftmaxCrossEntropy(const_cast<schema::Primitive *>(srcPrim));
-    case schema::PrimitiveType_MatMul:
-      return new lite::MatMul(const_cast<schema::Primitive *>(srcPrim)); 
-    case schema::PrimitiveType_OptMomentum:
-      return new lite::OptMomentum(const_cast<schema::Primitive *>(srcPrim));
-    
     default:
       break;
   }

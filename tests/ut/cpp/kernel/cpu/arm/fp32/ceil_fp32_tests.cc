@@ -16,7 +16,7 @@
 #include <iostream>
 #include <memory>
 #include "common/common_test.h"
-#include "mindspore/lite/src/backend/arm/opclib/fp32/ceil.h"
+#include "mindspore/lite/src/runtime/kernel/arm/opclib/fp32/ceil.h"
 
 namespace mindspore {
 namespace {

@@ -17,10 +17,10 @@
 #include <memory>
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
-#include "mindspore/lite/common/file_utils.h"
+#include "mindspore/lite/src/common/file_utils.h"
 #include "mindspore/lite/src/runtime/opencl/opencl_runtime.h"
-#include "mindspore/lite/src/backend/opencl/subgraph_opencl_kernel.h"
-#include "mindspore/lite/src/backend/opencl/kernel/convolution.h"
+#include "mindspore/lite/src/runtime/kernel/opencl/subgraph_opencl_kernel.h"
+#include "mindspore/lite/src/runtime/kernel/opencl/kernel/convolution.h"
 
 using namespace mindspore::kernel;
 using namespace mindspore::lite;
@@ -39,7 +39,7 @@ void LoadData(void *dst, size_t dst_size, const std::string &file_path) {
   }
 }
 
-void MyCompareOutput(tensor::Tensor *output_tensor, const std::string &file_path) {
+void MyCompareOutput(lite::tensor::Tensor *output_tensor, const std::string &file_path) {
   auto *output_data = reinterpret_cast<float *>(output_tensor->Data());
   printf("output[0:10]:");
   for (int i = 0; i < 10; i++) {
@@ -104,12 +104,12 @@ void TEST_MAIN(ConvParameter *param, schema::Format data_format, const std::stri
   std::vector<int> output_shape = {param->output_batch_, param->output_h_, param->output_w_, param->output_channel_};
   auto data_type = kNumberTypeFloat32;
   auto tensorType = schema::NodeType_ValueNode;
-  auto input_tensor = new tensor::Tensor(data_type, input_shape, data_format, tensorType);
-  auto weight_tensor = new tensor::Tensor(data_type, weight_shape, schema::Format_KCHW, tensorType);
-  auto bias_tensor = new tensor::Tensor(data_type, bias_shape, schema::Format_KCHW, tensorType);
-  auto output_tensor = new tensor::Tensor(data_type, output_shape, data_format, tensorType);
-  std::vector<tensor::Tensor *> inputs{input_tensor, weight_tensor, bias_tensor};
-  std::vector<tensor::Tensor *> outputs{output_tensor};
+  auto input_tensor = new lite::tensor::Tensor(data_type, input_shape, data_format, tensorType);
+  auto weight_tensor = new lite::tensor::Tensor(data_type, weight_shape, schema::Format_KCHW, tensorType);
+  auto bias_tensor = new lite::tensor::Tensor(data_type, bias_shape, schema::Format_KCHW, tensorType);
+  auto output_tensor = new lite::tensor::Tensor(data_type, output_shape, data_format, tensorType);
+  std::vector<lite::tensor::Tensor *> inputs{input_tensor, weight_tensor, bias_tensor};
+  std::vector<lite::tensor::Tensor *> outputs{output_tensor};
 
   MS_LOG(INFO) << "initialize weight Tensors data(framework do)";
   std::vector<float> weight_vec(weight_tensor->ElementsNum());

@@ -18,7 +18,7 @@
 #include <memory>
 #include <string>
 #include "utils/log_adapter.h"
-#include "mindspore/lite/src/pass/fusion/conv_biasadd_fusion.h"
+#include "src/gllo/fusion/conv_biasadd_fusion.h"
 
 
 using std::string;

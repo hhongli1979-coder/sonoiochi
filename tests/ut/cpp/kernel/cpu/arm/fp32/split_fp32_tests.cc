@@ -18,10 +18,10 @@
 #include <memory>
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
-#include "mindspore/lite/common/utils.h"
-#include "common/file_utils.h"
-#include "mindspore/lite/src/backend/arm/fp32/split.h"
-#include "mindspore/lite/src/backend/arm/opclib/split.h"
+#include "src/common/utils.h"
+#include "src/common/file_utils.h"
+#include "mindspore/lite/src/runtime/kernel/arm/fp32/split.h"
+#include "mindspore/lite/src/runtime/kernel/arm/opclib/split.h"
 #include "mindspore/lite/src/kernel_registry.h"
 #include "mindspore/lite/src/lite_kernel.h"
 
@@ -227,21 +227,21 @@ TEST_F(TestSplitFp32, Split2_test_0) {
   std::vector<int> output0_shape = {1, 2, 1, 4};
   std::vector<int> output1_shape = {1, 2, 2, 4};
 
-  tensor::Tensor input_tensor0;
+  lite::tensor::Tensor input_tensor0;
   input_tensor0.SetData(input_data);
   input_tensor0.set_shape(input_shape);
 
-  std::vector<tensor::Tensor *> inputs_tensor(1);
+  std::vector<lite::tensor::Tensor *> inputs_tensor(1);
   inputs_tensor[0] = &input_tensor0;
 
-  std::vector<tensor::Tensor *> outputs_tensor;
-  tensor::Tensor output0_tensor;
+  std::vector<lite::tensor::Tensor *> outputs_tensor;
+  lite::tensor::Tensor output0_tensor;
   outputs_tensor.push_back(&output0_tensor);
   output0_tensor.SetData(output_data[0]);
   output0_tensor.set_data_type(input_tensor0.data_type());
   output0_tensor.set_shape(output0_shape);
 
-  tensor::Tensor output1_tensor;
+  lite::tensor::Tensor output1_tensor;
   outputs_tensor.push_back(&output1_tensor);
   output1_tensor.SetData(output_data[1]);
   output1_tensor.set_data_type(input_tensor0.data_type());

@@ -14,11 +14,8 @@
  * limitations under the License.
  */
 
-#include <climits>
 #include <cmath>
-#include <iostream>
 #include <memory>
-#include "utils/base_ref_utils.h"
 #include "mindspore/lite/schema/inner/model_generated.h"
 #include "mindspore/lite/include/model.h"
 #include "tests/ut/cpp/common/common_test.h"
