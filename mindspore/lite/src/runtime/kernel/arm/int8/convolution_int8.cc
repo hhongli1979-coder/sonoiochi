@@ -75,10 +75,8 @@ int ConvolutionInt8CPUKernel::InitWeightBias() {
   int kernel_plane = kernel_h * kernel_w;
   int plane_c4 = UP_DIV(kernel_plane, C4NUM);
   int pack_weight_size = oc4 * ic4 * C4NUM * C4NUM * plane_c4 * C4NUM;
-  int32_t filter_zp = conv_param_->conv_quant_arg_.quant_args_[1][0].zp_ - 128;
-  int32_t input_zp = conv_param_->conv_quant_arg_.quant_args_[0][0].zp_ - 128;
-  conv_param_->conv_quant_arg_.quant_args_[1][0].zp_ = filter_zp;
-  conv_param_->conv_quant_arg_.quant_args_[0][0].zp_ = input_zp;
+  int32_t filter_zp = conv_param_->conv_quant_arg_.quant_args_[1][0].zp_;
+  int32_t input_zp = conv_param_->conv_quant_arg_.quant_args_[0][0].zp_;
 
   // init weight
   auto origin_weight = reinterpret_cast<int8_t *>(inputs_.at(kWeightIndex)->Data());
@@ -88,7 +86,6 @@ int ConvolutionInt8CPUKernel::InitWeightBias() {
     return RET_ERROR;
   }
   memset(packed_weight_, 0, pack_weight_size);
-  // int32_t weight_sum[out_channel];
   int32_t *weight_sum = reinterpret_cast<int32_t *>(malloc(sizeof(int32_t) * out_channel));
   for (int i = 0; i < out_channel; i++) weight_sum[i] = 0;
   PackWeightInt8(origin_weight, conv_param_, packed_weight_, weight_sum);
@@ -111,7 +108,6 @@ int ConvolutionInt8CPUKernel::InitWeightBias() {
   for (int i = 0; i < out_channel; i++) {
     bias_data[i] += filter_zp * input_zp * c4_kernel_plane_size - weight_sum[i] * input_zp;
   }
-  free(bias_data_);
   free(weight_sum);
   return RET_OK;
 }
@@ -174,10 +170,8 @@ int ConvolutionInt8CPUKernel::InitWeightBiasOpt() {
   int oc4 = UP_DIV(out_channel, C4NUM);
   int kernel_plane = kernel_h * kernel_w;
   int pack_weight_size = oc4 * ic4 * C4NUM * C4NUM * kernel_plane;
-  int32_t filter_zp = conv_param_->conv_quant_arg_.quant_args_[1][0].zp_ - 128;
-  int32_t input_zp = conv_param_->conv_quant_arg_.quant_args_[0][0].zp_ - 128;
-  conv_param_->conv_quant_arg_.quant_args_[1][0].zp_ = filter_zp;
-  conv_param_->conv_quant_arg_.quant_args_[0][0].zp_ = input_zp;
+  int32_t filter_zp = conv_param_->conv_quant_arg_.quant_args_[1][0].zp_;
+  int32_t input_zp = conv_param_->conv_quant_arg_.quant_args_[0][0].zp_;
 
   // init weight
   auto origin_weight = reinterpret_cast<int8_t *>(inputs_.at(kWeightIndex)->Data());
@@ -209,7 +203,6 @@ int ConvolutionInt8CPUKernel::InitWeightBiasOpt() {
   for (int i = 0; i < out_channel; i++) {
     bias_data[i] += filter_zp * input_zp * c4_kernel_plane_size - weight_sum[i] * input_zp;
   }
-  free(bias_data_);
   free(weight_sum);
   return RET_OK;
 }

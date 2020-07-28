@@ -30,7 +30,7 @@ class ConcatInt8CPUKernel : public ConcatBaseCPUKernel {
   ConcatInt8CPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
                       const std::vector<lite::tensor::Tensor *> &outputs, const Context *ctx)
       : ConcatBaseCPUKernel(parameter, inputs, outputs, ctx) {}
-  ~ConcatInt8CPUKernel() override { delete quant_concat_parm_; };
+  ~ConcatInt8CPUKernel() override { delete quant_concat_parm_; }
 
   int Init() override;
   int ReSize() override;

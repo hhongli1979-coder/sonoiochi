@@ -47,8 +47,8 @@ class ConvolutionBaseCPUKernel : public LiteKernel {
   ~ConvolutionBaseCPUKernel() override;
 
   int Init() override;
-  int ReSize() override { return 0; };
-  int Run() override { return 0; };
+  int ReSize() override { return 0; }
+  int Run() override { return 0; }
   virtual int CheckLayout(lite::tensor::Tensor *input_tensor);
   int SetQuantParam();
   void FreeQuantParam();

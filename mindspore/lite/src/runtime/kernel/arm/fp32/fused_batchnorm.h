@@ -29,7 +29,7 @@ class FusedBatchnormCPUKernel : public LiteKernel {
       : LiteKernel(parameter, inputs, outputs) {
     fused_batchnorm_param_ = reinterpret_cast<FusedBatchNormParameter *>(parameter);
   }
-  ~FusedBatchnormCPUKernel() override { delete fused_batchnorm_param_; };
+  ~FusedBatchnormCPUKernel() override { delete fused_batchnorm_param_; }
 
   int Init() override;
   int ReSize() override;

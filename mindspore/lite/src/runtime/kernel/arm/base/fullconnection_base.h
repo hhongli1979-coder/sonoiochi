@@ -35,8 +35,8 @@ class FullconnectionBaseCPUKernel : public LiteKernel {
   ~FullconnectionBaseCPUKernel() = default;
 
   int Init() override;
-  int ReSize() override { return 0; };
-  int Run() override { return 0; };
+  int ReSize() override { return 0; }
+  int Run() override { return 0; }
 
  protected:
   MatMulParameter *fc_param_;

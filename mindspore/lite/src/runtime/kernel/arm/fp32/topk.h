@@ -28,7 +28,7 @@ class TopKCPUKernel : public LiteKernel {
       : LiteKernel(parameter, inputs, outputs) {
     topk_parameter_ = reinterpret_cast<TopkParameter *>(parameter);
   }
-  ~TopKCPUKernel() override{};
+  ~TopKCPUKernel() override {}
 
   int Init() override;
   int ReSize() override;

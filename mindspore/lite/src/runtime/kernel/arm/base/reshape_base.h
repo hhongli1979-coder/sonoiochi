@@ -34,8 +34,8 @@ class ReshapeBaseCPUKernel : public LiteKernel {
   ~ReshapeBaseCPUKernel() = default;
 
   int Init() override;
-  int ReSize() override { return 0; };
-  int Run() override { return 0; };
+  int ReSize() override { return 0; }
+  int Run() override { return 0; }
 
  protected:
   int thread_count_;

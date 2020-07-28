@@ -53,7 +53,7 @@ class Convolution3x3FP16CPUKernel : public ConvolutionBaseCPUKernel {
     if (tmp_out_ != nullptr) {
       free(tmp_out_);
     }
-  };
+  }
 
   int Init() override;
   int ReSize() override;

@@ -31,7 +31,7 @@ class BroadcastToCPUKernel : public LiteKernel {
   int Init() override;
   int ReSize() override {
     return 0;
-  };
+  }
   int Run() override;
  private:
   BroadcastShapeInfo shape_info_;

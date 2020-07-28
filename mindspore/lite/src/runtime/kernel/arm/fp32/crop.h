@@ -35,7 +35,7 @@ class CropCPUKernel : public LiteKernel {
   }
 
   int Init() override;
-  int ReSize() override { return 0; };
+  int ReSize() override { return 0; }
   int Run() override;
 
  private:

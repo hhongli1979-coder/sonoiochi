@@ -36,7 +36,7 @@ class SparseToDenseCPUKernel : public LiteKernel {
   ~SparseToDenseCPUKernel() = default;
 
   int Init() override;
-  int ReSize() override { return 0; };
+  int ReSize() override { return 0; }
   int Run() override;
   int DoExcute(int task_id);
 

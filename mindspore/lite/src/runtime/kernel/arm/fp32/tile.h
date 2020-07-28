@@ -26,7 +26,7 @@ class TileCPUKernel : public LiteKernel {
   explicit TileCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
                          const std::vector<lite::tensor::Tensor *> &outputs)
       : LiteKernel(parameter, inputs, outputs) {}
-  ~TileCPUKernel() override{};
+  ~TileCPUKernel() override {}
 
   int Init() override;
   int ReSize() override;

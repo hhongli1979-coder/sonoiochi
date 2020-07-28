@@ -30,7 +30,7 @@ class DepthToSpaceCPUKernel : public LiteKernel {
   int Init() override;
   int ReSize() override {
     return 0;
-  };
+  }
   int Run() override;
 };
 }  // namespace mindspore::kernel

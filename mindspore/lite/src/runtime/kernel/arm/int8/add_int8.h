@@ -27,7 +27,7 @@ class QuantizedAddCPUKernel : public LiteKernel {
   explicit QuantizedAddCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
                                  const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx)
       : LiteKernel(parameter, inputs, outputs), ctx_(ctx), thread_count_(ctx_->threadNum) {}
-  ~QuantizedAddCPUKernel() override{};
+  ~QuantizedAddCPUKernel() override {}
 
   int Init() override;
   int ReSize() override;

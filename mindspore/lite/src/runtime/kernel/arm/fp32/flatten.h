@@ -32,7 +32,7 @@ class FlattenCPUKernel : public LiteKernel {
       : LiteKernel(parameter, inputs, outputs) {
     flatten_param_ = reinterpret_cast<FlattenParameter *>(parameter);
   }
-  ~FlattenCPUKernel() override { delete flatten_param_; };
+  ~FlattenCPUKernel() override { delete flatten_param_; }
 
   int Init() override;
   int ReSize() override;
