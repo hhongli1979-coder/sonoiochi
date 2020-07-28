@@ -37,7 +37,16 @@ int PoolingInt8CPUKernel::Init() {
   return RET_OK;
 }
 
-int PoolingInt8CPUKernel::ReSize() { return RET_OK; }
+int PoolingInt8CPUKernel::ReSize() {
+  FreeQuantParam();
+  auto ret = PoolingBaseCPUKernel::Init();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "PoolingBase Init failed.";
+    return RET_ERROR;
+  }
+  SetQuantParam();
+  return RET_OK;
+}
 
 int PoolingInt8CPUKernel::RunImpl(int task_id) {
   auto input_data = reinterpret_cast<int8_t *>(inputs_.at(kInputIndex)->Data());

@@ -35,11 +35,12 @@ void PoolingBaseCPUKernel::SetQuantParam() {
   pooling_quant_arg_[1] = reinterpret_cast<QuantArg *>(malloc(sizeof(QuantArg)));
   auto *input_tensor = inputs_.at(kInputIndex);
   auto in_quant_arg = input_tensor->GetQuantParams();
-  pooling_quant_arg_[0][0].scale_ = in_quant_arg.front().scale;
-  pooling_quant_arg_[0][0].zp_ = in_quant_arg.front().zeroPoint;
-
   auto *out_tensor = outputs_.at(kOutputIndex);
   auto out_quant_arg = out_tensor->GetQuantParams();
+  MS_ASSERT(in_quant_arg.front().scale == out_quant_arg.front().scale);
+  MS_ASSERT(in_quant_arg.front().zeroPoint == out_quant_arg.front().zeroPoint);
+  pooling_quant_arg_[0][0].scale_ = in_quant_arg.front().scale;
+  pooling_quant_arg_[0][0].zp_ = in_quant_arg.front().zeroPoint;
   pooling_quant_arg_[1][0].scale_ = out_quant_arg.front().scale;
   pooling_quant_arg_[1][0].zp_ = out_quant_arg.front().zeroPoint;
 }
