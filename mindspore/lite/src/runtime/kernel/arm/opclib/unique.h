@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_UNIQUE_H
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_UNIQUE_H
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_UNIQUE_H
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_UNIQUE_H
 
 #include "src/runtime/kernel/arm/opclib/op_base.h"
 
@@ -25,5 +25,5 @@ struct UniqueParameter {
 
 void Unique(float *input, int input_len, float *output0, int *output0_len, int *output1);
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_UNIQUE_H
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_UNIQUE_H
 

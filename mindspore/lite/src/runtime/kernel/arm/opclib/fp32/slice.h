@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_SLICE_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_SLICE_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_FP32_SLICE_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_FP32_SLICE_H_
 
 #include "src/runtime/kernel/arm/opclib/op_base.h"
 #define SLICE_SHAPE_MAX_SIZE 4
@@ -30,5 +30,5 @@ struct SliceParameter {
 
 int DoSlice(const float *input, SliceParameter *param, float *output);
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_SLICE_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_FP32_SLICE_H_
 

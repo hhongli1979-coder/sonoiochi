@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_RESIZE_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_RESIZE_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_RESIZE_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_RESIZE_H_
 
 #ifdef ENABLE_NEON
 #include <arm_neon.h>
@@ -41,5 +41,5 @@ int ResizeBilinear(const float *input_data, float *output_data, const int *input
 int ResizeNearestNeighbor(const float *input_data, float *output_data, const int *input_shape, const int *output_shape,
                           int tid, int thread_num);
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_RESIZE_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_RESIZE_H_
 

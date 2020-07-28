@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_LOCAL_RESPONSE_NORM_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_LOCAL_RESPONSE_NORM_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_LOCAL_RESPONSE_NORM_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_LOCAL_RESPONSE_NORM_H_
 
 #include <vector>
 #include "src/runtime/kernel/arm/opclib/fp32/local_response_norm.h"
@@ -43,5 +43,5 @@ class LocalResponseNormCPUKernel : public LiteKernel {
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_LOCAL_RESPONSE_NORM_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_LOCAL_RESPONSE_NORM_H_
 

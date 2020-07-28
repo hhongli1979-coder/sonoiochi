@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_CONV_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_CONV_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_FP32_CONV_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_FP32_CONV_H_
 
 #ifdef ENABLE_NEON
 #include <arm_neon.h>
@@ -47,5 +47,5 @@ void Conv3x3Fp32(float *input_data, float *transed_weight, const float *bias_dat
                  TmpBufferAddress *buffer_list, int task_id,
                  ConvParameter *conv_param);
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_CONV_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_FP32_CONV_H_
 

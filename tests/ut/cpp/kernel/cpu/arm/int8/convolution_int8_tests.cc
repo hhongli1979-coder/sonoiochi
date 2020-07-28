@@ -100,8 +100,8 @@ void InitQuantParam(ConvParameter *conv_param) {
   }
 
   //  conv_param->quant_arg_.out_act_min_ = std::max((int32_t)std::numeric_limits<uint8_t>::min(), out_zp);
-  conv_param->conv_quant_arg_.out_act_min_[0] = (int32_t)std::numeric_limits<uint8_t>::min();
-  conv_param->conv_quant_arg_.out_act_max_[0] = (int32_t)std::numeric_limits<uint8_t>::max();
+  conv_param->conv_quant_arg_.out_act_min_[0] = (int32_t)std::numeric_limits<int8_t>::min();
+  conv_param->conv_quant_arg_.out_act_max_[0] = (int32_t)std::numeric_limits<int8_t>::max();
 }
 
 void FreeQuantArgs(ConvParameter *conv_param) {
@@ -236,8 +236,8 @@ void InitConvParamInt83x3Test2(ConvParameter *conv_param) {
     conv_param->conv_quant_arg_.right_shift_[0] = 0;
   }
 
-  conv_param->conv_quant_arg_.out_act_min_[0] = (int32_t)std::numeric_limits<uint8_t>::min();
-  conv_param->conv_quant_arg_.out_act_max_[0] = (int32_t)std::numeric_limits<uint8_t>::max();
+  conv_param->conv_quant_arg_.out_act_min_[0] = (int32_t)std::numeric_limits<int8_t>::min();
+  conv_param->conv_quant_arg_.out_act_max_[0] = (int32_t)std::numeric_limits<int8_t>::max();
 }
 
 TEST_F(TestConvolutionInt8, ConvTest1) {
@@ -293,9 +293,11 @@ TEST_F(TestConvolutionInt8, ConvTest1) {
 
   // input
   auto input_data = reinterpret_cast<int8_t *>(malloc(16 * 4));
-  std::vector<int8_t> in_data = {-50, 0, 0,   0, 18,  0, 0,  0, 14, 0, 0,  0, 41,  0, 0,   0, 87,  0, 0,   0, 86, 0,
-                                 0,   0, -28, 0, 0,   0, 97, 0, 0,  0, 58, 0, 0,   0, 127, 0, 0,   0, -46, 0, 0,  0,
-                                 -78, 0, 0,   0, -80, 0, 0,  0, -3, 0, 0,  0, 127, 0, 0,   0, 104, 0, 0,   0};
+  std::vector<int8_t> in_data = {-50,  -128, -128, -128, 18,   -128, -128, -128, 14,   -128, -128, -128, 41,
+                                 -128, -128, -128, 87,   -128, -128, -128, 86,   -128, -128, -128, -28,  -128,
+                                 -128, -128, 97,   -128, -128, -128, 58,   -128, -128, -128, 127,  -128, -128,
+                                 -128, -46,  -128, -128, -128, -78,  -128, -128, -128, -80,  -128, -128, -128,
+                                 -3,   -128, -128, -128, 127,  -128, -128, -128, 104,  -128, -128, -128};
   memcpy(input_data, in_data.data(), 16 * 4);
 
   size_t output_data_size =
@@ -410,7 +412,7 @@ TEST_F(TestConvolutionInt8, ConvOptTest1) {
   uint64_t time_avg = 0;
   auto time_start = mindspore::lite::GetTimeUs();
   ConvInt8Opt(input_data, packed_input, packed_weight, bias_data, tmp_dst, tmp_out, output_data, input_sum, 0,
-              conv_param);
+              conv_param, nullptr);
   auto time_end = mindspore::lite::GetTimeUs();
   auto cost = time_end - time_start;
   time_avg += cost;
@@ -529,14 +531,14 @@ TEST_F(TestConvolutionInt8, ConvOptTest2) {
   // warm up
   for (int i = 0; i < 3; i++) {
     ConvInt8Opt(new_input_data, packed_input, packed_weight, bias_data, tmp_dst, tmp_out, output_data, input_sum, 0,
-                conv_param);
+                conv_param, nullptr);
   }
 
   int loop_count = 100;
   auto time_start = mindspore::lite::GetTimeUs();
   for (int i = 0; i < loop_count; i++) {
     ConvInt8Opt(new_input_data, packed_input, packed_weight, bias_data, tmp_dst, tmp_out, output_data, input_sum, 0,
-                conv_param);
+                conv_param, nullptr);
   }
   auto time_end = mindspore::lite::GetTimeUs();
   auto cost = time_end - time_start;

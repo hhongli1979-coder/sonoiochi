@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_FUSED_BATCHNORM_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_FUSED_BATCHNORM_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_FUSED_BATCHNORM_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_FUSED_BATCHNORM_H_
 
 #include <vector>
 #include "src/lite_kernel.h"
@@ -29,7 +29,7 @@ class FusedBatchnormCPUKernel : public LiteKernel {
       : LiteKernel(parameter, inputs, outputs) {
     fused_batchnorm_param_ = reinterpret_cast<FusedBatchNormParameter *>(parameter);
   }
-  ~FusedBatchnormCPUKernel() override { delete fused_batchnorm_param_; };
+  ~FusedBatchnormCPUKernel() override { delete fused_batchnorm_param_; }
 
   int Init() override;
   int ReSize() override;
@@ -41,5 +41,5 @@ class FusedBatchnormCPUKernel : public LiteKernel {
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_FUSED_BATCHNORM_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_FUSED_BATCHNORM_H_
 

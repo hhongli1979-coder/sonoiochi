@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP16_CONV_FP16_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP16_CONV_FP16_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_FP16_CONV_FP16_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_FP16_CONV_FP16_H_
 
 #ifdef ENABLE_FP16
 #include <arm_neon.h>
@@ -38,5 +38,5 @@ void Conv3x3Fp16(float16_t *input_data, float16_t *transed_weight, const float16
                  int task_id, ConvParameter *conv_param);
 #endif
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP16_CONV_FP16_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_FP16_CONV_FP16_H_
 

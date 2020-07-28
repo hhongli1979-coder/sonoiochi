@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP16_CONVOLUTION_FP16_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_FP16_CONVOLUTION_FP16_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP16_CONVOLUTION_FP16_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP16_CONVOLUTION_FP16_H_
 
 #include <arm_neon.h>
 #include <vector>
@@ -50,7 +50,7 @@ class ConvolutionFP16CPUKernel : public ConvolutionBaseCPUKernel {
     if (tmp_output_block_ != nullptr) {
       free(tmp_output_block_);
     }
-  };
+  }
 
   int Init() override;
   int ReSize() override;
@@ -71,5 +71,5 @@ class ConvolutionFP16CPUKernel : public ConvolutionBaseCPUKernel {
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP16_CONVOLUTION_FP16_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP16_CONVOLUTION_FP16_H_
 

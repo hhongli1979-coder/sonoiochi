@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_GATHERND_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_GATHERND_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_GATHERND_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_GATHERND_H_
 
 #include "src/runtime/kernel/arm/opclib/op_base.h"
 
@@ -26,5 +26,5 @@ struct GatherNdParameter {
 
 int GatherNd(float *input, float *output, int *in_offset, int area, int count);
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_GATHERND_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_GATHERND_H_
 

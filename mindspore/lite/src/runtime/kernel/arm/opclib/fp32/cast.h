@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CAST_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CAST_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_CAST_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_CAST_H_
 
 #ifdef ENABLE_NEON
 #include <arm_neon.h>
@@ -36,5 +36,5 @@ void Int32ToFloat32(const int32_t *input, float *output, int number);
 void Float32ToFloat16(const float *input, float16_t *output, int number);
 void Float16ToFloat32(const float16_t *input, float *output, int number);
 #endif
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CAST_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_CAST_H_
 

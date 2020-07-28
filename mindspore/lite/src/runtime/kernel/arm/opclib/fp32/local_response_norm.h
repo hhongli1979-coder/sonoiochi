@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_LOCAL_RESPONSE_NORM_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_LOCAL_RESPONSE_NORM_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_LOCAL_RESPONSE_NORM_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_LOCAL_RESPONSE_NORM_H_
 
 #include "src/runtime/kernel/arm/opclib/op_base.h"
 
@@ -30,5 +30,5 @@ struct LocalResponseNormParameter {
 int LocalResponseNorm(float *input_ptr, int out_size, int channel, float *output_ptr, int depth_radius, float bias,
                       float alpha, float beta);
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_LOCAL_RESPONSE_NORM_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_LOCAL_RESPONSE_NORM_H_
 

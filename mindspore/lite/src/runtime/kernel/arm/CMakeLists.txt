@@ -31,3 +31,4 @@ if (ENABLE_FP16)
 endif ()
 
 add_library(cpu_kernel_mid_ OBJECT ${KERNEL_SRC})
+add_subdirectory(opclib)
