@@ -47,10 +47,8 @@ void InitSlidingParam(SlidingWindowParam *sliding, const ConvParameter *conv_par
   sliding->block_channel_ = UP_DIV(conv_param->output_channel_, block) * block;
 
   sliding->out_step_ = conv_param->output_h_ * conv_param->output_w_ * sliding->block_channel_;
-  sliding->out_step_block_ = conv_param->output_h_ * conv_param->output_w_ * sliding->block_channel_;
   sliding->out_h_step_ = conv_param->output_w_ * sliding->block_channel_;
   sliding->in_step_ = conv_param->input_h_ * conv_param->input_w_ * sliding->block_channel_;  // for batch loop
-  sliding->in_step_block_ = conv_param->input_h_ * conv_param->input_w_ * block;              // for channel loop
   sliding->in_h_step_ = conv_param->input_w_ * sliding->block_channel_;
   sliding->in_sh_step_ = conv_param->input_w_ * sliding->block_channel_ * conv_param->stride_h_;    // stride H
   sliding->in_sw_step_ = sliding->block_channel_ * conv_param->stride_h_;                           // stride W
@@ -199,7 +197,6 @@ void ConvDwC4Fp32(float *output_data, const float *input_data, const float *weig
                         conv_param->is_relu_, conv_param->is_relu6_);
       }
     }  // output C4 loop
-    // todo: check bias and relu
     src += sliding->in_step_;
     dst += sliding->out_step_;
   }  // batch loop
@@ -302,6 +299,18 @@ void DeconvDepthwiseCenter(float *dst, const float *src, const float *weight, in
   }  // dst_height loop
 }
 
+void DeconvDepthwisePostFunc(float *dst, const float *bias, int block_channel, const ConvParameter *conv_param) {
+  float *dst_k = dst;
+  for (int k = 0; k < conv_param->output_h_ * conv_param->output_w_; k++) {
+    for (int c = 0; c < C4NUM; c++) {
+      dst_k[c] += bias[c];
+      dst_k[c] = (conv_param->is_relu_) ? (MSMAX(0, dst_k[c])) : (dst_k[c]);
+      dst_k[c] = (conv_param->is_relu6_) ? (MSMIN(6, MSMAX(0, dst_k[c]))) : (dst_k[c]);
+    }
+    dst_k += block_channel;
+  }
+}
+
 // deconv depthwise fp32: sliding window
 void DeconvDwC4Fp32(float *output_data, const float *input_data, const float *weight_data, const float *bias_data,
                     const ConvParameter *conv_param, const SlidingWindowParam *sliding, int task_id) {
@@ -312,6 +321,7 @@ void DeconvDwC4Fp32(float *output_data, const float *input_data, const float *we
       const float *src_data = src + oc * C4NUM;
       float *dst_data = dst + oc * C4NUM;
       const float *weight = weight_data + oc * sliding->kernel_step_;
+      const float *bias = bias_data + oc * C4NUM;
       DeconvDepthwiseBorder(dst_data, src_data, weight, 0, sliding->top_, 0, conv_param->input_w_, conv_param, sliding);
       DeconvDepthwiseBorder(dst_data, src_data, weight, sliding->bottom_, conv_param->input_h_, 0, conv_param->input_w_,
                             conv_param, sliding);
@@ -326,12 +336,12 @@ void DeconvDwC4Fp32(float *output_data, const float *input_data, const float *we
         float *out_t = dst_data + oh_h_start * sliding->in_h_step_ + oh_w_start * sliding->block_channel_;
         const float *in_t = src_data + sliding->top_ * sliding->out_h_step_ + sliding->left_ * sliding->block_channel_;
 
-        // todo yangruoqi: add bias
         DeconvDepthwiseCenter(out_t, in_t, weight, sliding->bottom_ - sliding->top_, sliding->right_ - sliding->left_,
                               conv_param->kernel_h_, conv_param->kernel_w_, sliding->out_h_step_,
                               sliding->block_channel_, sliding->in_sh_step_, sliding->in_sw_step_, sliding->in_kh_step_,
                               sliding->in_kw_step_);
       }
+      DeconvDepthwisePostFunc(dst_data, bias, sliding->block_channel_, conv_param);
     }  // output C4 loop
     src += sliding->in_step_;
     dst += sliding->out_step_;
@@ -339,4 +349,3 @@ void DeconvDwC4Fp32(float *output_data, const float *input_data, const float *we
   // output nc4hwc4
 }
 /*deconv depthwise fp32 end*/
-

@@ -43,7 +43,6 @@ class ConvolutionDepthwiseInt8CPUKernel : public ConvolutionBaseCPUKernel {
 
   int InitWeightBias();
   int Execute(int task_id);
-  void PackInput(const int8_t *src);
 
  private:
   SlidingWindowParam *sliding;
