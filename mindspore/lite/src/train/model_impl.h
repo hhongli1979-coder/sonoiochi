@@ -38,7 +38,7 @@ class ModelImpl : public FuncGraph {
   int BuildOps();
 
  protected:
-//  lite::Primitive *CopyPrimitive(const schema::Primitive *srcPrim);
+  lite::Primitive *CopyPrimitive(const schema::Primitive *srcPrim);
 
  protected:
   const schema::MetaGraph *meta_graph = nullptr;
