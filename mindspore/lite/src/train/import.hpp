@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include<memory>
 #include "src/common/anf_importer/import_from_meta_graph.h"
 namespace mindspore::lite::train {
 std::shared_ptr<ModelImpl> Import(const char *model_buf, size_t size) {
