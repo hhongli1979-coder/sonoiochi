@@ -857,7 +857,7 @@ void PackNHWCToNHWC4Int8(const void *src, void *dst, int batch, int plane, int c
     for (int b = 0; b < batch; b++) {
       int batch_offset = b * channel * plane;
       for (int i = 0; i < plane; i++) {
-        memcpy((uint8_t *)dst + nhwc4_batch_offset + i * c4 * C4NUM, (uint8_t *)src + batch_offset + i * channel,
+        memcpy((int8_t *)dst + nhwc4_batch_offset + i * c4 * C4NUM, (int8_t *)src + batch_offset + i * channel,
                channel);
       }
       nhwc4_batch_offset += nhwc4_batch_unit_offset;
