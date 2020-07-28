@@ -95,6 +95,10 @@ int OpenCLExecutor::TransformTensorLayout(tensor::Tensor *tensor, schema::Format
       return TransformTensorLayoutUint8(tensor, dst_format);
     case kNumberTypeFloat32:
       return TransformTensorLayoutFp32(tensor, dst_format);
+    default:
+      MS_LOG(ERROR) << "Unsupport layout transform: " << schema::EnumNameFormat(tensor->GetFormat()) << " to "
+                    << schema::EnumNameFormat(dst_format);
+      return RET_ERROR;
   }
   return RET_OK;
 }
