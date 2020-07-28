@@ -27,10 +27,9 @@ std::shared_ptr<ModelImpl> ModelImpl::Import(const char *model_buf, size_t size)
     MS_LOG(ERROR) << "The buffer is invalid and fail to create graph.";
     return nullptr;
   }
-  // todo hangangqiang remove when copy primitive done
-  auto *inner_buf = new char[size];
-  memcpy(inner_buf, model_buf, size);
-  auto meta_graph = schema::GetMetaGraph(inner_buf);
+  auto *inner_model_buf = new char[size];
+  memcpy(inner_model_buf, model_buf, size);
+  auto meta_graph = schema::GetMetaGraph(inner_model_buf);
   auto model = std::make_shared<ModelImpl>(meta_graph);
   auto ret = model->BuildOps();
   if (0 != ret) {
@@ -50,8 +49,7 @@ lite::Primitive *ModelImpl::GetOp(const std::string &name) const {
 }
 
 ModelImpl::~ModelImpl() {
-  // todo hangangqiang open when CopyPrimitive is ready
-  //  delete(this->meta_graph);
+  delete(this->meta_graph);
   for (auto iter : ops) {
     delete (iter.second);
   }
@@ -147,7 +145,6 @@ int ModelImpl::BuildOps() {
     auto name = cNode->name()->str();
     auto srcPrim = cNode->primitive();
 
-    // todo hangangqiang copy primitive
     this->ops[name] = CopyPrimitive(srcPrim);
     //    flatbuffers::FlatBufferBuilder fbb(1024);
     //    schema::Conv2DBuilder conv2DBuilder(fbb);

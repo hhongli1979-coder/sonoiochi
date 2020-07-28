@@ -182,11 +182,19 @@ if(BUILD_CONVERTER)
             ${LITE_DIR}/src/common/anf_importer/import_from_meta_graphT.cc
             ${LITE_DIR}/src/common/anf_importer/import_from_protobuf.cc
             ${LITE_DIR}/src/common/anf_exporter/anf_exporter.cc
+            ${LITE_DIR}/tools/converter/anf_transform.cc
             ${LITE_DIR}/tools/converter/graphdef_transform.cc
             ${LITE_DIR}/tools/converter/converter_flags.cc
             ${LITE_DIR}/tools/converter/converter.cc
             ${LITE_DIR}/tools/converter/parser/onnx/onnx.pb.cc
             ${LITE_DIR}/test/converter_test.cc
+            ${LITE_DIR}/src/gllo/common/node_pass.cc
+            ${LITE_DIR}/src/gllo/common/optimizer.cc
+            ${LITE_DIR}/src/gllo/common/pass_manager.cc
+            ${LITE_DIR}/src/gllo/common/pattern_engine.cc
+            ${LITE_DIR}/src/gllo/common/visit.cc
+            ${LITE_DIR}/src/gllo/common/utils.cc
+            ${LITE_DIR}/src/gllo/fusion/conv_biasadd_fusion.cc
             )
 endif()
 ### train

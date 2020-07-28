@@ -40,8 +40,8 @@ class Converter {
   ModelParser *modelParser = nullptr;
   AnfImporter *modelImporter = nullptr;
   GraphDefTransform *transform = nullptr;
+  AnfTransform *anfTransform = nullptr;
   std::unique_ptr<quant::Quantizer> mQuantizer = nullptr;
-  // AnfTransform *anfTransform;
 };
 
 int RunConverter(int argc, const char **argv);

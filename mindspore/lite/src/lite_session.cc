@@ -186,8 +186,6 @@ int LiteSession::CompileGraph(Model *model) {
     return ret;
   }
 
-  // todo hangangqiang
-  //  model->FreeGraph();
   return RET_OK;
 }
 
@@ -229,8 +227,6 @@ std::vector<mindspore::tensor::MSTensor *> LiteSession::GetOutputs() {
   return ret;
 }
 
-LiteSession::LiteSession(Context *context) { Init(context); }
-
 void LiteSession::Init(Context *context) {
   MS_EXCEPTION_IF_NULL(context);
   this->context = new Context;
@@ -240,7 +236,6 @@ void LiteSession::Init(Context *context) {
   this->context->allocator = std::make_shared<DefaultAllocator>();
   ConfigThreadPool(context->cpuBindMode, context->threadNum);
 
-  // todo: temp code
 #if SUPPORT_GPU
   if (context->deviceCtx.type == DT_GPU) {
     auto opencl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
@@ -280,7 +275,9 @@ std::vector<mindspore::tensor::MSTensor *> LiteSession::GetOutputsByName(std::st
 }  // namespace lite
 
 session::LiteSession *session::LiteSession::CreateSession(lite::Context *context) {
-  return new lite::LiteSession(context);
+  auto session = new lite::LiteSession();
+  session->Init(context);
+  return session;
 }
 }  // namespace mindspore
 

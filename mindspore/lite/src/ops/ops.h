@@ -43,7 +43,7 @@ class Primitive {
  public:
   explicit Primitive(schema::Primitive *primitive) : primitive(primitive) {}
   static Primitive *CreatePrimitive(schema::Primitive *primitive);
-  virtual ~Primitive() { /* todo delete this->primitive; */ }
+  virtual ~Primitive() {}
   const schema::Primitive *Value() const { return this->primitive; }
   schema::PrimitiveType Type() const { return this->primitive->value_type(); }
   const void *Attribute() const { return this->primitive->value(); }

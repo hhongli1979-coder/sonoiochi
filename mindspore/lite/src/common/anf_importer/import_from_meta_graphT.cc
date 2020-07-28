@@ -72,13 +72,11 @@ int AnfImporterFromMetaGraphT::ConverterCNode() {
   for (size_t i = 0; i < meta_graph_->nodes.size(); i++) {
     auto &cNode = meta_graph_->nodes.at(i);
     MS_EXCEPTION_IF_NULL(cNode);
-    // todo hangangqiang support multi-output
     auto tensor_id = cNode->outputIndex.front();
     if (nullptr != GetNode(tensor_id)) {
       continue;
     }
 
-    // todo hangangqiang do primivtive copy
     auto primTValue = std::make_shared<PrimitiveTValue>(cNode->primitive.release());
     cNode->primitive = nullptr;
     auto value_node = NewValueNode(primTValue);

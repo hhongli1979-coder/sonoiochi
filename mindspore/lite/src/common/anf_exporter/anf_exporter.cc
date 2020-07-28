@@ -53,10 +53,10 @@ schema::MetaGraphT *AnfExporter::Export(const FuncGraphPtr &funcGraph) {
       break;
     }
     if (primitive == prim::kPrimMakeTuple) {
-      for (size_t i = 0; i < cnode->inputs().size(); i++) {
+      for (size_t i = 1; i < cnode->inputs().size(); i++) {
         auto graphOutNode = cnode->input(i);
         if (!graphOutNode->isa<CNode>()) {
-          MS_LOG(ERROR) << "Inputs of MakeTuple should ne cNode";
+          MS_LOG(ERROR) << "Inputs of MakeTuple should be cNode";
           return nullptr;
         }
         std::string graphOutNodeName = graphOutNode->fullname_with_scope();
@@ -95,7 +95,7 @@ schema::MetaGraphT *AnfExporter::Export(const FuncGraphPtr &funcGraph) {
       MS_LOG(ERROR) << "Primitive in primitiveT_value is nullptr";
       return nullptr;
     }
-    // todo hangangqiang do primivtive copy
+
     node->primitive = std::unique_ptr<schema::PrimitiveT>(primitiveT_value->GetPrimitiveT());
     primitiveT_value->SetPrimitiveT(nullptr);
     std::vector<schema::TensorT *> outputs;

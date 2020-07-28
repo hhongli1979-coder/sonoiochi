@@ -38,7 +38,7 @@ namespace lite {
 using FmkType = converter::FmkType;
 Converter::Converter() {
   this->transform = new GraphDefTransform;
-  // this->anfTransform = new AnfTransform;
+  this->anfTransform = new AnfTransform;
 }
 
 Converter::~Converter() {
@@ -51,9 +51,9 @@ Converter::~Converter() {
   if (nullptr != transform) {
     delete transform;
   }
-  // if (nullptr != anfTransform) {
-  //  delete anfTransform;
-  //}
+  if (nullptr != anfTransform) {
+    delete anfTransform;
+  }
 }
 
 class MindsporeImporter : public Converter {
@@ -81,6 +81,7 @@ MetaGraphT *Converter::Convert(const converter::Flags *flag) {
       MS_LOG(ERROR) << "Parse to metaGraph return nullptr";
       return nullptr;
     }
+    // todo hangangqiang
     graph = ModelParser::Fb2Anf(meta_graph);
   }
   if (graph == nullptr) {
@@ -88,7 +89,7 @@ MetaGraphT *Converter::Convert(const converter::Flags *flag) {
     return nullptr;
   }
 
-  // auto newGraph = anfTransform->Transform(graph);
+  auto newGraph = anfTransform->Transform(graph);
   /*
   CreateQuantizer(graph, flag);
   if (mQuantizer != nullptr) {
@@ -100,13 +101,12 @@ MetaGraphT *Converter::Convert(const converter::Flags *flag) {
   }
   */
   // anf -- fb
-  auto meta_graph = Export(graph);
+  auto meta_graph = Export(newGraph);
   if (meta_graph == nullptr) {
     MS_LOG(ERROR) << "Export to meta_graph return nullptr";
     return nullptr;
   }
 
-  // todo hangangqiang to remove
   // transform
   transform->SetGraphDef(meta_graph);
   auto status = transform->Transform(*flag);
@@ -193,4 +193,3 @@ int RunConverter(int argc, const char **argv) {
 }
 }  // namespace lite
 }  // namespace mindspore
-
