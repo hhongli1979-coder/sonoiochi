@@ -17,6 +17,7 @@
 #include "src/runtime/kernel/arm/fp32/power.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
+#include "src/runtime/runtime_api.h"
 #include "include/errorcode.h"
 
 using mindspore::lite::KernelRegistrar;
@@ -29,12 +30,33 @@ int PowerCPUKernel::Init() { return RET_OK; }
 
 int PowerCPUKernel::ReSize() { return RET_OK; }
 
+int PowerImpl(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+  auto kernel = reinterpret_cast<PowerCPUKernel *>(cdata);
+  auto ret = kernel->RunImpl(task_id);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "PowerImpl error: " << ret;
+    return ret;
+  }
+  return RET_OK;
+}
+
 int PowerCPUKernel::Run() {
+  int ret = LiteBackendParallelLaunch(PowerImpl, this, thread_count_);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "PowerCPUKernel error: " << ret;
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
+int PowerCPUKernel::RunImpl(int task_id) {
   auto input_addr = reinterpret_cast<float *>(inputs_.at(0)->Data());
   auto output_addr = reinterpret_cast<float *>(outputs_.at(0)->Data());
   auto size = inputs_.at(0)->Size();
+  int stride = UP_DIV(size, thread_count_);
+  int len = MSMIN(stride, size - stride * task_id);
 
-  Power(input_addr, output_addr, size, power_, scale_, shift_);
+  Power(input_addr + stride * task_id, output_addr + stride * task_id, len, power_, scale_, shift_);
   return RET_OK;
 }
 
@@ -44,7 +66,8 @@ kernel::LiteKernel *CpuPowerFp32KernelCreator(const std::vector<lite::tensor::Te
                                               const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_Power);
-  auto *kernel = new (std::nothrow) PowerCPUKernel(reinterpret_cast<PowerParameter *>(opParameter), inputs, outputs);
+  auto *kernel =
+    new (std::nothrow) PowerCPUKernel(reinterpret_cast<PowerParameter *>(opParameter), inputs, outputs, ctx);
   auto ret = kernel->Init();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
@@ -55,4 +78,3 @@ kernel::LiteKernel *CpuPowerFp32KernelCreator(const std::vector<lite::tensor::Te
 
 REG_KERNEL(kCPU, PrimitiveType_Power, CpuPowerFp32KernelCreator)
 }  // namespace mindspore::kernel
-

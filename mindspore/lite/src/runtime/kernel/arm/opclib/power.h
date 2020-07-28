@@ -26,8 +26,8 @@ struct PowerParameter {
   float shift_;
 };
 
-inline void Power(const float *input_data, float *output_data, int size, float power, float scale, float shift) {
-  for (int i = 0; i < size; ++i) {
+inline void Power(const float *input_data, float *output_data, int len, float power, float scale, float shift) {
+  for (int i = 0; i < len; ++i) {
     output_data[i] = pow((scale * input_data[i] + shift), power);
   }
 }
