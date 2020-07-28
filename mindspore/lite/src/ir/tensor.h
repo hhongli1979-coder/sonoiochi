@@ -19,6 +19,7 @@
 
 #include <memory>
 #include <vector>
+#include <string>
 #include "ir/meta_tensor.h"
 #include "include/ms_tensor.h"
 #include "ir/dtype/type_id.h"
@@ -85,7 +86,7 @@ class Tensor : public mindspore::tensor::MetaTensor {
       this->data_ = allocator->Malloc(this->Size());
     }
     if (nullptr == this->data_) {
-      MS_LOG(ERROR) << "Malloc tensor data failed";
+      MS_LOG(ERROR) << "Malloc tensor data failed, size=" << this->Size();
       return -1;
     }
 

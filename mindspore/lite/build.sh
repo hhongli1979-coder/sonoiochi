@@ -214,8 +214,8 @@ gene_ocl_program() {
 
 build_opencl() {
     cd ${BASE_DIR}
-    git submodule update --init --recursive third_party/OpenCL-Headers
-    git submodule update --init --recursive third_party/OpenCL-CLHPP
+    git submodule update --init third_party/OpenCL-Headers
+    git submodule update --init third_party/OpenCL-CLHPP
     if [[ "${OFFLINE_COMPILE}" == "on" ]]; then
         gene_ocl_program
     else
