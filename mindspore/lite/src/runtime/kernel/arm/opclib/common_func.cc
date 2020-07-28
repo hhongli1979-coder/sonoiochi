@@ -147,8 +147,8 @@ void IndirectGemmFp32_Comm(float *output, const float *input, const float *weigh
   return;
 }
 
-void PostFuncInt8(const int *in, const int *bias, int8_t *out, int oc, int plane, int oc8, int plane8, int multiplier,
-                  int shift, int zp, int8_t mini, int8_t maxi) {
+void PostFuncInt8(const int *in, const int *bias, int8_t *out, int oc, int plane, int plane8, int32_t multiplier,
+                  int32_t left_shift, int32_t right_shift, int32_t zp, int8_t mini, int8_t maxi) {
   /*  (int32_t)row8x8-major * multiplier + bias  =>  (int8)relu  =>  (int8_t)row-major  */
   for (int r = 0; r < plane; r++) {
     for (int c = 0; c < oc; c++) {
@@ -159,7 +159,9 @@ void PostFuncInt8(const int *in, const int *bias, int8_t *out, int oc, int plane
       if (bias != nullptr) {
         value = in[src_index] + bias[c];
       }
-      value = MultiplyByQuantizedMultiplier(value, multiplier, shift) + zp;
+      value =
+        RoundingDivideByPOT(SaturatingRoundingDoublingHighMul(value * (1 << left_shift), multiplier), -right_shift) +
+        zp;
       value = MSMIN(maxi, value);
       value = MSMAX(mini, value);
       out[dst_index] = (int8_t)value;
