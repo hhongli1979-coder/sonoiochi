@@ -258,8 +258,7 @@ inline std::int16_t SaturatingAdd(std::int16_t a, std::int16_t b) {
   std::int32_t a32 = a;
   std::int32_t b32 = b;
   std::int32_t sum = a32 + b32;
-  return (std::int16_t)(
-    std::min((std::int32_t)(32767), std::max((std::int32_t)(-32768), sum)));
+  return (std::int16_t)(std::min((std::int32_t)(32767), std::max((std::int32_t)(-32768), sum)));
 }
 
 template <>
@@ -268,7 +267,7 @@ inline std::int8_t SaturatingAdd(std::int8_t a, std::int8_t b) {
   std::int16_t b16 = b;
   std::int16_t sum = a16 + b16;
   return (std::int8_t)(std::min((int16_t)(std::numeric_limits<int8_t>::max()),
-                                           std::max((int16_t)(std::numeric_limits<int8_t>::min()), sum)));
+                                std::max((int16_t)(std::numeric_limits<int8_t>::min()), sum)));
 }
 
 // Returns a+b, saturating if the integers are 16bit or narrower,
@@ -360,11 +359,8 @@ inline IntegerType RoundingDivideByPOT(IntegerType x, ExponentType exponent) {
   return Add(ShiftRight(x, exponent), BitAnd(MaskIfGreaterThan(remainder, threshold), one));
 }
 
-inline int MultiplyByQuantizedMultiplier(int x, int quantized_multiplier, int shift) {
-  int left_shift = shift > 0 ? shift : 0;
-  int right_shift = shift > 0 ? 0 : -shift;
-  return RoundingDivideByPOT(SaturatingRoundingDoublingHighMul(x * (1 << left_shift), quantized_multiplier),
-                             right_shift);
+inline int MultiplyByQuantizedMultiplier(int32_t value, int32_t multiplier, int32_t left_shift, int32_t right_shift) {
+  return RoundingDivideByPOT(SaturatingRoundingDoublingHighMul(value * (1 << left_shift), multiplier), -right_shift);
 }
 
 // Returns the product of a run-time integer value by a compile-time power
@@ -491,8 +487,8 @@ class FixedPoint {
   static FixedPoint FromDouble(double x) {
     const double min_bound = (double)(ScalarRawMin());
     const double max_bound = (double)(ScalarRawMax());
-    return FromScalarRaw((ScalarRawType)(
-      std::min(std::max(round(x * (double)(1ll << kFractionalBits)), min_bound), max_bound)));
+    return FromScalarRaw(
+      (ScalarRawType)(std::min(std::max(round(x * (double)(1ll << kFractionalBits)), min_bound), max_bound)));
   }
 
   RawType raw() const { return i_; }

@@ -15,27 +15,33 @@
  */
 
 #include "src/runtime/kernel/arm/fp32/fullconnection.h"
-#include <vector>
-#include "src/runtime/kernel/arm/opclib/fp32/matmul.h"
-#include "include/errorcode.h"
+#include "src/runtime/runtime_api.h"
 
 using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_MEMORY_FAILED;
 using mindspore::lite::RET_OK;
 
 namespace mindspore::kernel {
-int FullconnectionCPUKernel::ReSize() { return RET_OK; }
-
-int FullconnectionCPUKernel::Run() {
-  auto a_ptr = reinterpret_cast<float *>(inputs_.at(0)->Data());
-  auto output_ptr = reinterpret_cast<float *>(outputs_.at(0)->Data());
-
-  RowMajor2Col8Major(a_ptr, a_c8_ptr_, fc_param_->row_, fc_param_->deep_);
-  MatMulFloatNeon64(a_c8_ptr_, b_r8_ptr_, c_c8x8_ptr_, bias_ptr_, fc_param_->maxf_, fc_param_->minf_, fc_param_->deep_,
-                    fc_param_->row_8_, fc_param_->col_8_);
-
-  Col8x8Major2RowMajor(c_c8x8_ptr_, output_ptr, fc_param_->row_, fc_param_->col_);
-  return RET_OK;
+FullconnectionCPUKernel::~FullconnectionCPUKernel() {
+  if (a_c8_ptr_ != nullptr) {
+    free(a_c8_ptr_);
+    a_c8_ptr_ = nullptr;
+  }
+  if (b_r8_ptr_ != nullptr) {
+    free(b_r8_ptr_);
+    b_r8_ptr_ = nullptr;
+  }
+  if (c_r8x8_ptr_ != nullptr) {
+    free(c_r8x8_ptr_);
+    c_r8x8_ptr_ = nullptr;
+  }
+  if (bias_ptr_ != nullptr) {
+    free(bias_ptr_);
+    bias_ptr_ = nullptr;
+  }
 }
+
+int FullconnectionCPUKernel::ReSize() { return RET_OK; }
 
 int FullconnectionCPUKernel::Init() {
   fc_param_->row_ = (inputs_[0]->shape())[0];
@@ -45,6 +51,9 @@ int FullconnectionCPUKernel::Init() {
   fc_param_->row_8_ = UP_ROUND(fc_param_->row_, 8);
   fc_param_->col_8_ = UP_ROUND(fc_param_->col_, 8);
 
+  thread_count_ = MSMIN(thread_count_, UP_DIV(fc_param_->col_8_, 8));
+  thread_stride_ = UP_DIV(UP_DIV(fc_param_->col_8_, 8), thread_count_);
+
   bias_ptr_ = reinterpret_cast<float *>(malloc(fc_param_->col_8_ * sizeof(float)));
   memset(bias_ptr_, 0, fc_param_->col_8_ * sizeof(float));
   if (inputs_.size() == 3) {
@@ -52,15 +61,58 @@ int FullconnectionCPUKernel::Init() {
   }
 
   a_c8_ptr_ = reinterpret_cast<float *>(malloc(fc_param_->row_8_ * fc_param_->deep_ * sizeof(float)));
+  if (a_c8_ptr_ == nullptr) {
+    return RET_MEMORY_FAILED;
+  }
   memset(a_c8_ptr_, 0, fc_param_->row_8_ * fc_param_->deep_ * sizeof(float));
 
   b_r8_ptr_ = reinterpret_cast<float *>(malloc(fc_param_->col_8_ * fc_param_->deep_ * sizeof(float)));
+  if (b_r8_ptr_ == nullptr) {
+    return RET_MEMORY_FAILED;
+  }
   memset(b_r8_ptr_, 0, fc_param_->col_8_ * fc_param_->deep_ * sizeof(float));
   RowMajor2Col8Major(reinterpret_cast<float *>(inputs_[1]->Data()), b_r8_ptr_, fc_param_->col_, fc_param_->deep_);
 
-  c_c8x8_ptr_ = reinterpret_cast<float *>(malloc(fc_param_->row_8_ * fc_param_->col_8_ * sizeof(float)));
-  memset(c_c8x8_ptr_, 0, fc_param_->row_8_ * fc_param_->col_8_ * sizeof(float));
+  c_r8x8_ptr_ = reinterpret_cast<float *>(malloc(fc_param_->row_8_ * fc_param_->col_8_ * sizeof(float)));
+  if (c_r8x8_ptr_ == nullptr) {
+    return RET_MEMORY_FAILED;
+  }
+  memset(c_r8x8_ptr_, 0, fc_param_->row_8_ * fc_param_->col_8_ * sizeof(float));
+  return RET_OK;
+}
+
+int FcFp32MatmulRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+  auto fc = reinterpret_cast<FullconnectionCPUKernel *>(cdata);
+  auto error_code = fc->DoMatmul(task_id);
+  if (error_code != RET_OK) {
+    MS_LOG(ERROR) << "FcFp32MatmulRun error task_id[" << task_id << "] error_code[" << error_code << "]";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
+int FullconnectionCPUKernel::DoMatmul(int task_id) {
+  int cur_oc = MSMIN(thread_stride_, UP_DIV(fc_param_->col_8_, 8) - task_id * thread_stride_);
+  if (cur_oc <= 0) {
+    return RET_OK;
+  }
+
+  MatMul(a_c8_ptr_, b_r8_ptr_ + task_id * thread_stride_ * C8NUM * fc_param_->deep_,
+         c_r8x8_ptr_ + task_id * thread_stride_ * C8NUM * fc_param_->row_8_,
+         bias_ptr_ + task_id * thread_stride_ * C8NUM, fc_param_->maxf_, fc_param_->minf_, fc_param_->deep_,
+         fc_param_->row_8_, cur_oc * 8);
+  return RET_OK;
+}
+
+int FullconnectionCPUKernel::Run() {
+  auto a_ptr = reinterpret_cast<float *>(inputs_.at(0)->Data());
+  auto output_ptr = reinterpret_cast<float *>(outputs_.at(0)->Data());
+
+  RowMajor2Col8Major(a_ptr, a_c8_ptr_, fc_param_->row_, fc_param_->deep_);
+
+  LiteBackendParallelLaunch(FcFp32MatmulRun, this, thread_count_);
+
+  Row8x8Major2RowMajor(c_r8x8_ptr_, output_ptr, fc_param_->row_, fc_param_->col_);
   return RET_OK;
 }
 }  // namespace mindspore::kernel
-

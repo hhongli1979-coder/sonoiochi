@@ -18,7 +18,9 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_FULLCONNECTION_H_
 
 #include <vector>
+#include "include/errorcode.h"
 #include "include/context.h"
+#include "src/runtime/kernel/arm/opclib/fp32/matmul.h"
 #include "src/runtime/kernel/arm/base/fullconnection_base.h"
 
 using mindspore::lite::Context;
@@ -29,21 +31,19 @@ class FullconnectionCPUKernel : public FullconnectionBaseCPUKernel {
   FullconnectionCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
                           const std::vector<lite::tensor::Tensor *> &outputs, const Context *ctx)
       : FullconnectionBaseCPUKernel(parameter, inputs, outputs, ctx) {}
-  ~FullconnectionCPUKernel() override {
-    free(a_c8_ptr_);
-    free(b_r8_ptr_);
-    free(c_c8x8_ptr_);
-    free(bias_ptr_);
-  }
+  ~FullconnectionCPUKernel() override;
 
   int Init() override;
   int ReSize() override;
   int Run() override;
 
+ public:
+  int DoMatmul(int task_id);
+
  private:
   float *a_c8_ptr_;
   float *b_r8_ptr_;
-  float *c_c8x8_ptr_;
+  float *c_r8x8_ptr_;
   float *bias_ptr_;
 };
 }  // namespace mindspore::kernel
