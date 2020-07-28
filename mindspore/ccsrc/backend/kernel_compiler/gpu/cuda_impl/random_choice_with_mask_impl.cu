@@ -205,8 +205,8 @@ __global__ void Shuffle(const int ceil_power2, curandState *globalState, const i
 }
 
 template <typename T, typename S>
-MoveToOutput(const int input_shape_size, const int count, const T *input, S *output_index, T *output_mask,
-             S *index_buff, S *rank_buff, S *Tnum_buff) {
+__global__ void MoveToOutput(const int input_shape_size, const int count, const T *input, S *output_index,
+                             T *output_mask, S *index_buff, S *rank_buff, S *Tnum_buff) {
   int Tnum = static_cast<size_t>(Tnum_buff[0]);
   int idx = 0;
   int pos;
