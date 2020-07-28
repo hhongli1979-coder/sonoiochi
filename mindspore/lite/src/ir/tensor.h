@@ -71,9 +71,50 @@ class Tensor : public mindspore::tensor::MetaTensor {
   int DataSize() const { return this->ElementsNum(); }
 
   size_t Size() const {
-    int32_t size = (format_ == schema::Format_NC4HW4 || format_ == schema::Format_NHWC4) ? ElementsC4Num()
+    size_t size = 0;
+    switch (this->data_type_) {
+      case kNumberTypeFloat:
+      case kNumberTypeFloat32:
+        size = sizeof(float);
+        break;
+      case kNumberTypeInt8:
+        size = sizeof(int8_t);
+        break;
+      case kNumberTypeUInt8:
+        size = sizeof(uint8_t);
+        break;
+      case kNumberTypeFloat16:
+        size = sizeof(int16_t);
+        break;
+      case kNumberTypeInt16:
+        size = sizeof(int16_t);
+        break;
+      case kNumberTypeInt32:
+        size = sizeof(int32_t);
+        break;
+      case kNumberTypeInt64:
+        size = sizeof(int64_t);
+        break;
+      case kNumberTypeUInt16:
+        size = sizeof(uint16_t);
+        break;
+      case kNumberTypeUInt32:
+        size = sizeof(uint32_t);
+        break;
+      case kNumberTypeUInt64:
+        size = sizeof(uint64_t);
+        break;
+      case kNumberTypeBool:
+        size = sizeof(bool);
+        break;
+      default:
+        MS_LOG(ERROR) << "Not support the type: " << this->data_type_;
+        return 0;
+    }
+    size *= (format_ == schema::Format_NC4HW4 || format_ == schema::Format_NHWC4) ? ElementsC4Num()
                                                                                          : MetaTensor::ElementsNum();
-    return size * GetTypeByte(TypeIdToType(this->data_type_));
+
+    return size;
   }
 
   int MallocData(mindspore::lite::Allocator *allocator = nullptr) {
