@@ -115,3 +115,9 @@ int ElementFloor(float *input, float *output, int element_size) {
   return OPCLIB_OK;
 }
 
+int ElementCeil(float *input, float *output, int number) {
+  for (int i = 0; i < number; ++i) {
+    output[i] = ceil(input[i]);
+  }
+  return OPCLIB_OK;
+}

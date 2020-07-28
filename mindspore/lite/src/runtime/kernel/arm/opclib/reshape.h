@@ -18,7 +18,7 @@
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_RESHAHPE_H_
 #include "src/runtime/kernel/arm/opclib/op_base.h"
 
-void Reshape(float *input_ptr, float *output_ptr, size_t data_size);
+void Reshape(void *input_ptr, void *output_ptr, size_t data_size);
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_RESHAHPE_H_
 

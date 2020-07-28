@@ -20,7 +20,6 @@
 #include "src/kernel_factory.h"
 #include "include/errorcode.h"
 #include "include/context.h"
-#include "src/runtime/kernel/arm/base/common.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;

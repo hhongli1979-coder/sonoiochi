@@ -32,7 +32,13 @@ int ArgMax::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor
   auto argmax_prim = this->primitive->value_as_ArgMax();
 
   std::vector<int> output_shape(input->shape());
-  output_shape.erase(output_shape.begin() + argmax_prim->axis());
+  auto input_shape_size = input->shape().size();
+  int axis = argmax_prim->axis() < 0 ? argmax_prim->axis() + input_shape_size : argmax_prim->axis();
+  if (axis >= input_shape_size || axis < 0) {
+    MS_LOG(ERROR) << "Invalid axis " << argmax_prim->axis() << ", input shape size: " << input_shape_size;
+    return RET_PARAM_INVALID;
+  }
+  output_shape.erase(output_shape.begin() + axis);
 
   output->set_shape(output_shape);
   output->set_data_type(input->data_type());
