@@ -71,4 +71,11 @@ inline void HSwishGrad(const float *src0, const float *src1, int length, float *
   }
 }
 
+inline void HSigmoidGrad(const float *src0, const float *src1, int length, float *dst) {
+  for (int i = 0; i < length; ++i) {
+    float tmp = (src1[i]>3.0f? 1.0f: (src1[i]<-3.0f? 0.0f: 1.0f/6.0f));
+    dst[i] = tmp * src0[i];
+  }
+}
+
 #endif

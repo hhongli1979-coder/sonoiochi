@@ -163,6 +163,28 @@ table ActivationGrad {
     type: ActivationGradType = 0;
 }
 
+
+table Conv2D {
+    format: Format = 0;
+    group: int;
+    channelIn: int;
+    channelOut: int;
+    kernelW: int;
+    kernelH: int;
+    strideW: int;
+    strideH: int;
+    padMode: PadMode;
+    padUp: int;
+    padDown: int;
+    padLeft: int;
+    padRight: int;
+    dilateW: int;
+    dilateH: int;
+    hasBias: bool = false;
+    activationType: ActivationType = 0;
+}
+
+
 table Conv2DGradFilter {
     format: Format = 0;
     group: int;
@@ -203,25 +225,6 @@ table Conv2DGradInput {
     activationType: ActivationType = 0;
 }
 
-table Conv2D {
-    format: Format = 0;
-    group: int;
-    channelIn: int;
-    channelOut: int;
-    kernelW: int;
-    kernelH: int;
-    strideW: int;
-    strideH: int;
-    padMode: PadMode;
-    padUp: int;
-    padDown: int;
-    padLeft: int;
-    padRight: int;
-    dilateW: int;
-    dilateH: int;
-    hasBias: bool = false;
-    activationType: ActivationType = 0;
-}
 
 table FusedBatchNorm {
     epsilon: float = 0.00001;   // eg. epsilon=0.001
