@@ -48,8 +48,8 @@ Status SoftDvppDecodeResizeJpegOp::Compute(const std::shared_ptr<Tensor> &input,
     std::string error_info("Soft dvpp DecodeAndResizeJpeg failed with return code: ");
     error_info += std::to_string(ret);
     CHECK_FAIL_RETURN_UNEXPECTED(ret == 0, error_info);
-    std::shared_ptr<CVTensor> cv_tensor = std::make_shared<CVTensor>(out_rgb_img);
-    *output = std::static_pointer_cast<Tensor>(cv_tensor);
+    // std::shared_ptr<CVTensor> cv_tensor = std::make_shared<CVTensor>(out_rgb_img);
+    // *output = std::static_pointer_cast<Tensor>(cv_tensor);
   } catch (const cv::Exception &e) {
     RETURN_STATUS_UNEXPECTED("Error in soft dvpp image decode and resize.");
   }
@@ -57,4 +57,3 @@ Status SoftDvppDecodeResizeJpegOp::Compute(const std::shared_ptr<Tensor> &input,
 }
 }  // namespace dataset
 }  // namespace mindspore
-
