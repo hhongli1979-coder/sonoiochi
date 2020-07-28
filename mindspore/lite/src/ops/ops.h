@@ -623,6 +623,13 @@ class Flatten : public Primitive {
   const schema::Flatten *GetAttribute() const { return this->primitive->value_as_Flatten(); }
   int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) override;
 };
+
+class OneHot : public Primitive {
+ public:
+  explicit OneHot(schema::Primitive *primitive) : Primitive(primitive) {}
+  const schema::OneHot *GetAttribute() const { return this->primitive->value_as_OneHot(); }
+  int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) override;
+};
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_OPS_OPS_H_

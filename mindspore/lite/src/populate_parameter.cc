@@ -60,6 +60,7 @@
 #include "src/runtime/kernel/arm/opclib/fp32/crop.h"
 #include "src/runtime/kernel/arm/fp32/flatten.h"
 #include "src/runtime/kernel/arm/opclib/fp32/unsqueeze.h"
+#include "src/runtime/kernel/arm/opclib/fp32/one_hot.h"
 
 namespace mindspore::kernel {
 FillParameter *PopulateFillParam(const lite::Primitive *primitive) {
@@ -858,6 +859,22 @@ CropParameter *PopulateCropParameter(const lite::Primitive *primitive) {
   return parameter;
 }
 
+OneHotParameter *PopulateOneHotParameter(const lite::Primitive *primitive) {
+  OneHotParameter *parameter = new (std::nothrow) OneHotParameter();
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "new OneHotParameter fail!";
+    return nullptr;
+  }
+  auto param = primitive->Value()->value_as_OneHot();
+  if (param == nullptr) {
+    delete (parameter);
+    MS_LOG(ERROR) << "get OneHot param nullptr.";
+    return nullptr;
+  }
+  parameter->axis_ = param->axis();
+  return parameter;
+}
+
 FlattenParameter *PopulateFlattenParameter(const lite::Primitive *primitive) {
   FlattenParameter *parameter = new (std::nothrow) FlattenParameter();
   if (parameter == nullptr) {
@@ -979,6 +996,8 @@ OpParameter *PopulateParameter(const lite::Primitive *primitive) {
       return reinterpret_cast<OpParameter *>(PopulateFlattenParameter(primitive));
     case schema::PrimitiveType_MatMul:
       return reinterpret_cast<OpParameter *>(PopulateMatMulParameter(primitive));
+    case schema::PrimitiveType_OneHot:
+      return reinterpret_cast<OpParameter *>(PopulateOneHotParameter(primitive));
     default:
       break;
   }
