@@ -28,7 +28,7 @@
 #include "src/lite_kernel.h"
 
 #include "include/context.h"
-#include "backend/session/anf_runtime_algorithm.h"
+
 #include "src/runtime/kernel/arm/base/layout_transform.h"
 
 using mindspore::lite::Context;

@@ -16,7 +16,6 @@
 #include "src/runtime/kernel/arm/fp32/prelu.h"
 #include <vector>
 #include "schema/model_generated.h"
-#include "backend/session/anf_runtime_algorithm.h"
 #include "src/runtime/kernel/arm/opclib/prelu.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"

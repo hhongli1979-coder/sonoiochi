@@ -20,7 +20,6 @@
 #include <vector>
 
 #include "src/lite_kernel.h"
-#include "backend/session/anf_runtime_algorithm.h"
 
 namespace mindspore::kernel {
 class SplitCPUKernel : public LiteKernel {

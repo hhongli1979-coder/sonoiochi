@@ -18,7 +18,6 @@
 #include <vector>
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "backend/session/anf_runtime_algorithm.h"
 #include "src/runtime/kernel/arm/opclib/fill.h"
 #include "include/errorcode.h"
 #include "src/runtime/runtime_api.h"

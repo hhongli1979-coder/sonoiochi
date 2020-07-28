@@ -17,7 +17,6 @@ set(ANF_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/dtype.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/dtype_extends.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/meta_tensor.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/primitive.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/named.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/scope.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/value.cc
@@ -50,7 +49,7 @@ if(BUILD_CONVERTER)
             ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/func_graph_cloner.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/func_graph_extends.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/manager.cc
-            #        ${CMAKE_CURRENT_SOURCE_DIR}/../../../core/ir/primitive.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/primitive.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/visitor.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/meta_tensor_extends.cc
             ## ccsrc
