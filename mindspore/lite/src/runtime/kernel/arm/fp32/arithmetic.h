@@ -142,5 +142,4 @@ class ArithmeticCPUKernel : public LiteKernel {
   ArithmeticBroadcastRun arithmetic_broadcast_run_;
 };
 }  // namespace mindspore::kernel
-
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_ARITHMETIC_H_
