@@ -434,45 +434,45 @@ IndirectGemmInt8_24x4_dp:
 
                 sqxtn v6.4h, v8.4s
                 sqxtn2 v6.8h, v9.4s
-                sqxtun v0.8b, v6.8h
+                sqxtn v0.8b, v6.8h
                 sqxtn v7.4h, v10.4s
                 sqxtn2 v7.8h, v11.4s
-                sqxtun2 v0.16b, v7.8h
+                sqxtn2 v0.16b, v7.8h
 
                 sqxtn v6.4h, v12.4s
                 sqxtn2 v6.8h, v13.4s
-                sqxtun v1.8b, v6.8h
+                sqxtn v1.8b, v6.8h
                 sqxtn v7.4h, v14.4s
                 sqxtn2 v7.8h, v15.4s
-                sqxtun2 v1.16b, v7.8h
+                sqxtn2 v1.16b, v7.8h
 
                 sqxtn v6.4h, v16.4s
                 sqxtn2 v6.8h, v17.4s
-                sqxtun v2.8b, v6.8h
+                sqxtn v2.8b, v6.8h
                 sqxtn v7.4h, v18.4s
                 sqxtn2 v7.8h, v19.4s
-                sqxtun2 v2.16b, v7.8h
+                sqxtn2 v2.16b, v7.8h
 
                 sqxtn v6.4h, v20.4s
                 sqxtn2 v6.8h, v21.4s
-                sqxtun v3.8b, v6.8h
+                sqxtn v3.8b, v6.8h
                 sqxtn v7.4h, v22.4s
                 sqxtn2 v7.8h, v23.4s
-                sqxtun2 v3.16b, v7.8h
+                sqxtn2 v3.16b, v7.8h
 
                 sqxtn v6.4h, v24.4s
                 sqxtn2 v6.8h, v25.4s
-                sqxtun v4.8b, v6.8h
+                sqxtn v4.8b, v6.8h
                 sqxtn v7.4h, v26.4s
                 sqxtn2 v7.8h, v27.4s
-                sqxtun2 v4.16b, v7.8h
+                sqxtn2 v4.16b, v7.8h
 
                 sqxtn v6.4h, v28.4s
                 sqxtn2 v6.8h, v29.4s
-                sqxtun v5.8b, v6.8h
+                sqxtn v5.8b, v6.8h
                 sqxtn v7.4h, v30.4s
                 sqxtn2 v7.8h, v31.4s
-                sqxtun2 v5.16b, v7.8h
+                sqxtn2 v5.16b, v7.8h
             // prefetching is not prefered while writing results in spite of cache missings
             // you could try prfm pstl2strm
             WriteStart:
