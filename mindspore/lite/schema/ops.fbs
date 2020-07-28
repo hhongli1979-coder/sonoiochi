@@ -16,25 +16,11 @@
 
 namespace mindspore.schema;
 
-// todo hangangqiang presistent with cloud-ops
 enum ResizeMethod: byte {
     UNKNOW = -1,
     BILINEAR = 0,
     NEAREST_NEIGHBOR = 1
 }
-
-/*enum DataType : int {
-  DT_FLOAT = 0,
-  DT_FLOAT16 = 1,
-  DT_INT8 = 2,
-  DT_INT32 = 3,
-  DT_UINT8 = 4,
-  DT_INT16 = 5,
-  DT_UINT32 = 8,
-  DT_INT64 = 9,
-  DT_UINT16 = 10,
-  DT_UNDEFINED = 16
-}*/
 
 enum Format : int {
     NCHW = 0,

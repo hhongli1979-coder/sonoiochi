@@ -20,11 +20,12 @@
 #include <string>
 #include <vector>
 #include <memory>
-#include "src/ops/ops.h"
+#include "schema/model_generated.h"
 
 namespace mindspore {
 class ModelImpl;
 namespace lite {
+class Primitive;
 class Model {
  public:
   static std::shared_ptr<Model> Import(const char *model_buf, size_t size);

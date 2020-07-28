@@ -32,9 +32,11 @@ namespace mindspore {
 namespace lite {
 class LiteSession : public session::LiteSession {
  public:
-  explicit LiteSession(Context *context);
+  LiteSession() = default;
 
   ~LiteSession() override;
+
+  void Init(Context *context);
 
   void BindThread(bool ifBind) override;
 
@@ -53,13 +55,11 @@ class LiteSession : public session::LiteSession {
   std::vector<mindspore::tensor::MSTensor *> GetOutputsByName(std::string name) override;
 
  protected:
-  void Init(Context *context);
   int ConvertTensors(const lite::Model *model);
   int ConvertKernels(const lite::Model *model, Context *context);
   void InitGraphInOutTensor(const lite::Model *model);
 
  protected:
-  // todo hangangqiang
   Context *context = nullptr;
   std::vector<kernel::LiteKernel *> kernels;
   std::vector<tensor::Tensor *> tensors;

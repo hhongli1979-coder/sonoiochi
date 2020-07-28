@@ -28,7 +28,6 @@ namespace lite::tensor {
 class Tensor;
 }
 namespace session {
-// todo hangangqiang
 struct KernelRelation {
     std::string node_full_name;
     std::vector<tensor::Tensor *> input_tensor;

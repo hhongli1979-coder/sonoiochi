@@ -68,7 +68,6 @@ int Executor::Run(std::vector<tensor::Tensor *> &inputs, std::vector<tensor::Ten
       }
     }
   }
-  // todo hangangqiang check output format
   return RET_OK;
 }
 

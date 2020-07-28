@@ -31,7 +31,6 @@ KernelRegistry *KernelRegistry::GetInstance() {
 }
 
 KernelCreator KernelRegistry::GetKernelCreator(const KernelKey &desc) {
-  // find kernel todo hangangqiang move strategy into scheduler
   auto it = creators.find(desc);
   if (it != creators.end()) {
     return it->second;
