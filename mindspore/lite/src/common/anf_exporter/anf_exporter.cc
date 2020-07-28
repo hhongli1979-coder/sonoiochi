@@ -16,49 +16,91 @@
  * limitations under the License.
  */
 
-#include <memory>
 #include "src/common/anf_exporter/anf_exporter.h"
+#include <memory>
+#include <utility>
+#include <vector>
+#include <string>
 #include "abstract/abstract_value.h"
+#include "src/common/anf_exporter/anf_populater/anf_node_populater_registry.h"
 #include "src/param_value_lite.h"
 #include "mindspore/core/ir/primitive.h"
 #include "src/ir/primitive_t_value.h"
+#include "base/core_ops.h"
 
 namespace mindspore::lite {
 schema::MetaGraphT *AnfExporter::Export(const FuncGraphPtr &funcGraph) {
   auto cnodes = funcGraph->GetOrderedCnodes();
-  auto subGraph = std::make_unique<schema::MetaGraphT>();
+  auto metaGraphT = std::make_unique<schema::MetaGraphT>();
   for (const auto &cnode : cnodes) {
     auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
-    if (primitive != nullptr && primitive->name() == "return") {
+    MS_ASSERT(primitive != nullptr);
+    if (primitive == prim::kPrimReturn) {
       // set graph outputs tensors
       auto inputNode = cnode->input(1);
-      if (inputNode->isa<CNode>()) {
+      if (!inputNode->isa<CNode>()) {
+        continue;
+      }
+      auto inputCNode = utils::cast<CNodePtr>(inputNode);
+      auto inputPrimitive = GetValueNode<PrimitivePtr>(inputCNode->input(0));
+      if (inputPrimitive == prim::kPrimMakeTuple) {
+        continue;
+      } else {
         std::string inputName = inputNode->fullname_with_scope();
         auto graphOutput = nodeIdMap[inputName];
-        subGraph->outputIndex.emplace_back(graphOutput);
+        metaGraphT->outputIndex.emplace_back(graphOutput);
       }
       break;
     }
+    if (primitive == prim::kPrimMakeTuple) {
+      for (size_t i = 1; i < cnode->inputs().size(); i++) {
+        auto graphOutNode = cnode->input(i);
+        if (!graphOutNode->isa<CNode>()) {
+          MS_LOG(ERROR) << "Inputs of MakeTuple should be cNode";
+          return nullptr;
+        }
+        std::string graphOutNodeName = graphOutNode->fullname_with_scope();
+        auto graphOutIndex = nodeIdMap[graphOutNodeName];
+        metaGraphT->outputIndex.emplace_back(graphOutIndex);
+      }
+    }
 
+    auto node = std::make_unique<schema::CNodeT>();
+    node->name = cnode->fullname_with_scope();
+    node->nodeType = schema::NodeType_CNode;
+    // populate primitive
+    if (!utils::isa<std::shared_ptr<PrimitiveTValue>>(cnode->input(0))) {
+      primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
+      std::string opType = primitive->name();
+      auto nodeParser = AnfNodePopulaterRegistry::GetInstance()->GetNodePopulater(opType);
+      if (nodeParser == nullptr) {
+        MS_LOG(ERROR) << "Find op parser failed, opType: " << opType;
+        return nullptr;
+      }
+      std::vector<schema::TensorT *> outputs;
+      nodeParser->Parse(cnode, node.get(), &outputs);
+      SetOpInputNode(cnode, metaGraphT.get(), node.get());
+      SetOpOutputNode(outputs, metaGraphT.get(), node.get());
+      metaGraphT->nodes.emplace_back(std::move(node));
+      continue;
+    }
     auto primitiveT_value = GetValueNode<std::shared_ptr<PrimitiveTValue>>(cnode->input(0));
     if (primitiveT_value == nullptr) {
       MS_LOG(ERROR) << "PrimitiveT_value is nullptr";
       return nullptr;
     }
-    auto node = std::make_unique<schema::CNodeT>();
-    node->name = cnode->fullname_with_scope();
-    node->nodeType = schema::NodeType_CNode;
+
     auto *lite_primitive = primitiveT_value->GetPrimitiveT();
     if (lite_primitive == nullptr) {
       MS_LOG(ERROR) << "Primitive in primitiveT_value is nullptr";
       return nullptr;
     }
-    // todo hangangqiang do primivtive copy
+
     node->primitive = std::unique_ptr<schema::PrimitiveT>(primitiveT_value->GetPrimitiveT());
     primitiveT_value->SetPrimitiveT(nullptr);
     std::vector<schema::TensorT *> outputs;
-    SetOpInputNode(cnode, subGraph.get(), node.get());
-    SetOpOutputNode(outputs, subGraph.get(), node.get());
+    SetOpInputNode(cnode, metaGraphT.get(), node.get());
+    SetOpOutputNode(outputs, metaGraphT.get(), node.get());
 
     // add quant param
     node->quantType = primitiveT_value->GetQuantType();
@@ -66,7 +108,7 @@ schema::MetaGraphT *AnfExporter::Export(const FuncGraphPtr &funcGraph) {
       MS_LOG(INFO) << "node: " << node->name << " add QuantParam";
       // activation
       auto activate_index = node->inputIndex[0];
-      auto tensor_input = subGraph->allTensors[activate_index].get();
+      auto tensor_input = metaGraphT->allTensors[activate_index].get();
       auto input_quant_params = primitiveT_value->GetInputQuantParams();
       if (input_quant_params.empty()) {
         MS_LOG(WARNING) << "node: " << node->name << " input quant params is empty";
@@ -78,7 +120,7 @@ schema::MetaGraphT *AnfExporter::Export(const FuncGraphPtr &funcGraph) {
       tensor_input->quantParams.emplace_back(std::move(input_quant_param));
       // output
       auto output_index = node->outputIndex[0];
-      auto tensor_output = subGraph->allTensors[output_index].get();
+      auto tensor_output = metaGraphT->allTensors[output_index].get();
       auto output_quant_params = primitiveT_value->GetOutputQuantParams();
       if (output_quant_params.empty()) {
         MS_LOG(WARNING) << "node: " << node->name << " output quant params is empty";
@@ -88,31 +130,31 @@ schema::MetaGraphT *AnfExporter::Export(const FuncGraphPtr &funcGraph) {
       std::unique_ptr<schema::QuantParamT> output_quant_param =
         std::make_unique<schema::QuantParamT>(output_quant_params[0]);
       tensor_output->quantParams.emplace_back(std::move(output_quant_param));
-//      // TensorType
-//      valuePtr = primitive->GetAttr(kInputTensorDataType);
-//      if (valuePtr != nullptr) {
-//        MS_LOG(INFO) << "node: " << node->name << " input tensor data type: " << GetValue<int>(valuePtr);
-//        for (auto input : node->inputIndex) {
-//          auto tensor = subGraph->allTensors[input].get();
-//          tensor->dataType = kNumberTypeUInt8;
-//        }
-//      }
+      //      // TensorType
+      //      valuePtr = primitive->GetAttr(kInputTensorDataType);
+      //      if (valuePtr != nullptr) {
+      //        MS_LOG(INFO) << "node: " << node->name << " input tensor data type: " << GetValue<int>(valuePtr);
+      //        for (auto input : node->inputIndex) {
+      //          auto tensor = subGraph->allTensors[input].get();
+      //          tensor->dataType = kNumberTypeUInt8;
+      //        }
+      //      }
     }
 
-    subGraph->nodes.emplace_back(std::move(node));
+    metaGraphT->nodes.emplace_back(std::move(node));
   }
   // set graph input tensors
   for (auto node : graphInputNodes) {
     for (auto input : node->inputIndex) {
-      auto tensor = subGraph->allTensors[input].get();
+      auto tensor = metaGraphT->allTensors[input].get();
       if (tensor->data.empty()) {
         tensor->nodeType = schema::NodeType_ValueNode;
         // tensor->refCount = lite::MSCONST_WEIGHT_REFCOUNT;
-        subGraph->inputIndex.emplace_back(input);
+        metaGraphT->inputIndex.emplace_back(input);
       }
     }
   }
-  return subGraph.release();
+  return metaGraphT.release();
 }
 
 void AnfExporter::SetOpInputNode(const CNodePtr &cnode, schema::MetaGraphT *meta_graph, schema::CNodeT *fbNode) {
@@ -160,17 +202,17 @@ void AnfExporter::SetOpInputNode(const CNodePtr &cnode, schema::MetaGraphT *meta
         paramTensor->data.resize(paramValue->tensor_size());
         memcpy(paramTensor->data.data(), paramValue->tensor_addr(), paramValue->tensor_size());
       }
-      for (auto &ite : paramValue->quant_param()) {
-        auto quantPar = std::make_unique<schema::QuantParamT>();
-        quantPar->scale = ite->scale;
-        quantPar->zeroPoint = ite->zeroPoint;
-        quantPar->min = ite->min;
-        quantPar->max = ite->max;
-        quantPar->narrowRange = ite->narrowRange;
-        quantPar->inited = ite->inited;
-        quantPar->numBits = ite->numBits;
-        paramTensor->quantParams.emplace_back(std::move(quantPar));
-      }
+//      for (auto &ite : paramValue->quant_param()) {
+//        auto quantPar = std::make_unique<schema::QuantParamT>();
+//        quantPar->scale = ite->scale;
+//        quantPar->zeroPoint = ite->zeroPoint;
+//        quantPar->min = ite->min;
+//        quantPar->max = ite->max;
+//        quantPar->narrowRange = ite->narrowRange;
+//        quantPar->inited = ite->inited;
+//        quantPar->numBits = ite->numBits;
+//        paramTensor->quantParams.emplace_back(std::move(quantPar));
+//      }
       nodeIdMap[paramNode->fullname_with_scope()] = meta_graph->allTensors.size();
       fbNode->inputIndex.emplace_back(meta_graph->allTensors.size());
       meta_graph->allTensors.emplace_back(std::move(paramTensor));
@@ -210,3 +252,4 @@ schema::MetaGraphT *Export(const FuncGraphPtr &funcGraph) {
   return anfExporter.Export(funcGraph);
 }
 }  // namespace mindspore::lite
+

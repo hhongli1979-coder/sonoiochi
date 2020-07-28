@@ -28,7 +28,8 @@ void BitPack::UnPackFromUint8ToOrigin(uint8_t& n, std::queue<bool>& unpackBitDat
         unpackBitData.push(a);
     }
 }
-void BitPack::UnPack(uint8_t bitnum, uint8_t& packedData, std::vector<uint8_t> &originData, std::queue<bool>& unpackBitData) {
+void BitPack::UnPack(uint8_t bitnum, uint8_t& packedData,
+                     std::vector<uint8_t> &originData, std::queue<bool>& unpackBitData) {
     UnPackFromUint8ToOrigin(packedData, unpackBitData);
     // std::queue<bool> unpackBitTmpData;
 
@@ -72,7 +73,7 @@ void BitPack::BitPacking(const std::vector<uint8_t>& originDataVec, std::vector<
     }
 
     size_t remainBitData = bitDataVec.size();
-    if ( 8 > remainBitData && remainBitData > 0) {
+    if ( 8 > remainBitData && remainBitData > 0 ) {
         for ( int i = 0; i < 8 - remainBitData; i++ ) {
             bitDataVec.push(0);
         }
@@ -81,4 +82,5 @@ void BitPack::BitPacking(const std::vector<uint8_t>& originDataVec, std::vector<
 }
 
 }  // namespace lite
-}  // namespace midspore
+}  // namespace mindspore
+

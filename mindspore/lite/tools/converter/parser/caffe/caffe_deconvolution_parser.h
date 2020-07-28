@@ -1,14 +1,3 @@
-//
-// Created by root on 2020/1/6.
-//
-
-#ifndef MINDSPORE_CAFFE_DECONVOLUTION_PARSER_H
-#define MINDSPORE_CAFFE_DECONVOLUTION_PARSER_H
-
-class caffe_deconvolution_parser {};
-
-#endif  // MINDSPORE_CAFFE_DECONVOLUTION_PARSER_H
-
 /**
  * Copyright 2020 Huawei Technologies Co., Ltd
  *
@@ -49,3 +38,4 @@ class CaffeDeconvolutionParser : public CaffeNodeParser {
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CCSRC_TOOLS_LITE_CONVERTER_PARSER_CAFFE_CAFFE_DECONVOLUTION_PARSER_H_
+

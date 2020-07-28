@@ -77,3 +77,4 @@ int DoSlice(const float *input, SliceParameter *param, float *output) {
   }
   return 0;
 }
+

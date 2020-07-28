@@ -25,7 +25,7 @@ namespace mindspore {
 namespace lite {
 STATUS CaffePoolingParser::Parse(const caffe::LayerParameter &proto,
                                  const caffe::LayerParameter &weight,
-				 schema::CNodeT *op,
+                                 schema::CNodeT *op,
                                  std::vector<schema::TensorT *> *weightVec) {
   std::unique_ptr<schema::PoolingT> attr(new schema::PoolingT());
   attr->format = schema::Format_NCHW;
@@ -152,3 +152,4 @@ STATUS CaffePoolingParser::ParsePoolingMode(const caffe::PoolingParameter &pooli
 CaffeNodeRegistrar g_caffePoolingParser("Pooling", new CaffePoolingParser());
 }  // namespace lite
 }  // namespace mindspore
+

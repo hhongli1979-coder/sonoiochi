@@ -68,7 +68,6 @@ int Executor::Run(std::vector<tensor::Tensor *> &inputs, std::vector<tensor::Ten
       }
     }
   }
-  // todo hangangqiang check output format
   return RET_OK;
 }
 
@@ -121,4 +120,5 @@ int Executor::TransformTensorLayoutUint8(tensor::Tensor *tensor, schema::Format 
   return RET_ERROR;
 }
 }  // namespace mindspore::lite
+
 

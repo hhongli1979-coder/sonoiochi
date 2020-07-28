@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_ZEROSLIKE_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_ZEROSLIKE_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_ZEROSLIKE_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_ZEROSLIKE_H_
 
 #include <vector>
 #include "src/lite_kernel.h"
@@ -30,9 +30,10 @@ class ZerosLikeCPUKernel : public LiteKernel {
   ~ZerosLikeCPUKernel() = default;
 
   int Init() override;
-  int ReSize() override { return 0; };
+  int ReSize() override { return 0; }
   int Run() override;
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_ZEROSLIKE_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_ZEROSLIKE_H_
+

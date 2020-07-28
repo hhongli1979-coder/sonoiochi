@@ -184,7 +184,8 @@ union PrimitiveType {
     MulGrad,
     DivGrad,
     PowerGrad,
-    ActivationGrad
+    ActivationGrad,
+    OneHot
 }
 
 enum QuantType: int {

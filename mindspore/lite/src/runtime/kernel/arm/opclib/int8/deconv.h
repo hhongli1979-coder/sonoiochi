@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_INT8_DECONV_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_INT8_DECONV_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_INT8_DECONV_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_INT8_DECONV_H_
 
 #include <string.h>
 #include "src/runtime/kernel/arm/opclib/pack.h"
@@ -30,4 +30,5 @@ int DeConvInt8(const int8_t *input, const int8_t *weight, int32_t *output, size_
 int DeConvPostInt8(const int32_t *src, const int32_t *bias, int32_t *tmp, int8_t *out, int output_channel,
                    ConvParameter *conv_param);
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_INT8_DECONV_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_INT8_DECONV_H_
+

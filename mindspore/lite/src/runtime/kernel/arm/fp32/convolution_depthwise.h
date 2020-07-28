@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_CONVOLUTION_DEPTHWISE_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_CONVOLUTION_DEPTHWISE_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_CONVOLUTION_DEPTHWISE_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_CONVOLUTION_DEPTHWISE_H_
 
 #include <vector>
 #include "src/lite_kernel.h"
@@ -31,15 +31,19 @@ class ConvolutionDepthwiseCPUKernel : public ConvolutionBaseCPUKernel {
   ~ConvolutionDepthwiseCPUKernel() override {
     delete sliding;
     free(packed_weight_);
-    free(packed_input_);
-    free(packed_output_);
+    if (convert_func_ != nullptr) {
+      free(packed_input_);
+    }
+    if (need_align_) {
+      free(packed_output_);
+    }
   };
 
   int Init() override;
   int ReSize() override;
   int Run() override;
 
-  int DoExcute(int task_id);
+  int Execute(int task_id);
 
  private:
   SlidingWindowParam *sliding;
@@ -47,8 +51,9 @@ class ConvolutionDepthwiseCPUKernel : public ConvolutionBaseCPUKernel {
   float *packed_input_;
   float *packed_output_;
   float *output_addr;
-  bool need_pack_ = false;
+  bool need_align_ = false;
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_CONVOLUTION_DEPTHWISE_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_CONVOLUTION_DEPTHWISE_H_
+

@@ -33,5 +33,10 @@ class Storage {
 };
 }  // namespace lite
 }  // namespace mindspore
+<<<<<<< HEAD:mindspore/lite/tools/converter/common/storage.h
 
 #endif  // PREDICT_COMMON_STORAGE_H_
+=======
+#endif  // MS_ONNX_DECONV_PARSER_H
+
+>>>>>>> upstream/lite:mindspore/lite/tools/converter/parser/onnx/onnx_deconv_parser.h

@@ -157,13 +157,11 @@ TEST_F(TestDeconvInt8, MatMulTest1) {
     334,    -424,   8147,   -1369,  5984,   11000,  19016,  4456,   -25920, 4506,   5930,   15458};
   int32_t c_row8x8_major[16 * 24] = {0};
 
-  int32_t out_col_major[180] = {0};
   int32_t out_row_major[180] = {0};
   RowMajor2Col8MajorInt8(a_row_major_10_12, a_col8_major, 10, 12);
   RowMajor2Col8MajorInt8(b_col_major_12_18, b_row8_major, 18, 12);
   MatMulInt8(a_col8_major, b_row8_major, c_row8x8_major, 16, 24, 12, zp_a, zp_b);
-  Col8x8Major2RowMajor((float *)c_row8x8_major, (float *)out_col_major, 18, 10);
-  PackNCHWToNHWCFp32((float *)out_col_major, (float *)out_row_major, 1, 10, 18);
+  Row8x8Major2RowMajor((float *)c_row8x8_major, (float *)out_row_major, 10, 18);
   CompareOutputData(out_row_major, co_row_major_10_18, 180, 1);
 }
 
@@ -184,20 +182,21 @@ TEST_F(TestDeconvInt8, PostAddTest1) {
   int8_t out[50] = {0};
   double multiplier = 0.0183649725490196;
   int32_t quant_multiplier;
-  int32_t shift;
-  QuantizeMultiplier(multiplier, &quant_multiplier, &shift);
+  int32_t left_shift;
+  int32_t right_shift;
+  QuantizeRoundParameter(multiplier, &quant_multiplier, &left_shift, &right_shift);
   int32_t zp = 83;
-  PostFuncInt8(in, bias, out, 10, 5, 16, 8, quant_multiplier, shift, zp, -128, 127);
+  PostFuncInt8(in, bias, out, 10, 5, 8, quant_multiplier, left_shift, right_shift, zp, -128, 127);
   CompareOutputData(out, co, 50, 1);
 
   int8_t co_relu[] = {0, 11, 99, 0, 8, 0, 0, 0,  112, 124, 0,   85, 0,   28, 0, 0,  0, 37, 0, 65, 0,  91, 0, 0, 0,
                       0, 67, 90, 4, 0, 0, 0, 47, 0,   114, 125, 0,  100, 0,  0, 37, 0, 31, 0, 0,  26, 0,  0, 0, 100};
-  PostFuncInt8(in, bias, out, 10, 5, 16, 8, quant_multiplier, shift, zp, 0, 127);
+  PostFuncInt8(in, bias, out, 10, 5, 8, quant_multiplier, left_shift, right_shift, zp, 0, 127);
   CompareOutputData(out, co_relu, 50, 1);
 
   int8_t co_relu6[] = {0, 6, 6, 0, 6, 0, 0, 0, 6, 6, 0, 6, 0, 6, 0, 0, 0, 6, 0, 6, 0, 6, 0, 0, 0,
                        0, 6, 6, 4, 0, 0, 0, 6, 0, 6, 6, 0, 6, 0, 0, 6, 0, 6, 0, 0, 6, 0, 0, 0, 6};
-  PostFuncInt8(in, bias, out, 10, 5, 16, 8, quant_multiplier, shift, zp, 0, 6);
+  PostFuncInt8(in, bias, out, 10, 5, 8, quant_multiplier, left_shift, right_shift, zp, 0, 6);
   CompareOutputData(out, co_relu6, 50, 1);
 }
 

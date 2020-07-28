@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_REDUCE_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_REDUCE_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_REDUCE_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_REDUCE_H_
 #include "src/runtime/kernel/arm/opclib/op_base.h"
 
 struct ReduceParameter {
@@ -33,4 +33,5 @@ float ReduceMeanAll(const float *src, int size);
 void ReduceSumByAxes(const float *input, const int *input_dims, float *output, const int *output_dims, int num_dims);
 
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_REDUCE_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_REDUCE_H_
+

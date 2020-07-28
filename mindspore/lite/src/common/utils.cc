@@ -259,3 +259,4 @@ uint32_t getHwCap(int hwcap_type) {
 #endif
 }  // namespace lite
 }  // namespace mindspore
+

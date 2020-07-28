@@ -14,14 +14,13 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_ARITHMETIC_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_ARITHMETIC_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_ARITHMETIC_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_ARITHMETIC_H_
 
 #include <vector>
 #include "src/lite_kernel.h"
-#include "src/runtime/kernel/arm/opclib/arithmetic.h"
+#include "src/runtime/kernel/arm/opclib/fp32/arithmetic.h"
 #include "schema/model_generated.h"
-
 
 using mindspore::schema::PrimitiveType_Add;
 using mindspore::schema::PrimitiveType_Div;
@@ -143,5 +142,4 @@ class ArithmeticCPUKernel : public LiteKernel {
   ArithmeticBroadcastRun arithmetic_broadcast_run_;
 };
 }  // namespace mindspore::kernel
-
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_ARITHMETIC_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_ARITHMETIC_H_

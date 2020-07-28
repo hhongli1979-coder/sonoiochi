@@ -21,7 +21,7 @@ namespace mindspore {
 namespace lite {
 STATUS CaffeReluParser::Parse(const caffe::LayerParameter &proto,
                               const caffe::LayerParameter &weight,
-			      schema::CNodeT *op,
+                              schema::CNodeT *op,
                               std::vector<schema::TensorT *> *weightVec) {
   std::unique_ptr<schema::ActivationT> attr(new schema::ActivationT());
   attr->type = schema::ActivationType_RELU;
@@ -47,3 +47,4 @@ STATUS CaffeReluParser::Parse(const caffe::LayerParameter &proto,
 CaffeNodeRegistrar g_caffeReluParser("ReLU", new CaffeReluParser());
 }  // namespace lite
 }  // namespace mindspore
+

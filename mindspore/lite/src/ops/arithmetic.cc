@@ -99,3 +99,4 @@ int Arithmetic::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<te
   return RET_OK;
 }
 }  // namespace mindspore::lite
+

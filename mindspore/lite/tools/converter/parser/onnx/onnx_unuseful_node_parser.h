@@ -30,3 +30,4 @@ class OnnxUnusefulNodeParser : public OnnxNodeParser {
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MS_ONNX_UNUSEFUL_PARSER_H
+

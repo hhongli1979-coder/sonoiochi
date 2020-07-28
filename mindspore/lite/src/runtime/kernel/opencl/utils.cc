@@ -15,7 +15,9 @@
  */
 
 #include "src/runtime/kernel/opencl/utils.h"
+#include <algorithm>
 #include <string>
+#include <vector>
 
 namespace mindspore {
 namespace kernel {
@@ -169,3 +171,4 @@ std::string CLErrorCode(cl_int error_code) {
 }
 }  // namespace kernel
 }  // namespace mindspore
+

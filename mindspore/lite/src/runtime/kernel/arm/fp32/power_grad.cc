@@ -18,7 +18,7 @@
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
-#include "src/runtime/kernel/arm/opclib/arithmetic.h"
+#include "src/runtime/kernel/arm/opclib/fp32/arithmetic.h"
 
 
 using mindspore::lite::KernelRegistrar;

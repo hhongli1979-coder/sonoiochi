@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_QUANTIZATION_FIXED_POINT_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_QUANTIZATION_FIXED_POINT_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_QUANTIZATION_FIXED_POINT_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_QUANTIZATION_FIXED_POINT_H_
 
 #include <algorithm>
 #include <cassert>
@@ -122,11 +122,11 @@ tIntegerType Neg(tIntegerType a) {
 // tIntegerType may be int32 or any narrower signed type.
 template <typename tIntegerType, typename OffsetType>
 tIntegerType ShiftLeft(tIntegerType a, OffsetType offset) {
-  const std::int64_t wide_a = static_cast<std::int64_t>(a);
+  const std::int64_t wide_a = (std::int64_t)(a);
   const std::int64_t wide_shifted = wide_a * (1 << offset);
   const auto min = std::numeric_limits<tIntegerType>::min();
   const auto max = std::numeric_limits<tIntegerType>::max();
-  return wide_shifted < min ? min : wide_shifted > max ? max : static_cast<tIntegerType>(wide_shifted);
+  return wide_shifted < min ? min : wide_shifted > max ? max : (tIntegerType)(wide_shifted);
 }
 
 // Integer arithmetic right-shift. Not rounding.
@@ -233,7 +233,7 @@ inline std::int32_t RoundingHalfSum(std::int32_t a, std::int32_t b) {
   std::int64_t b64 = b;
   std::int64_t sum = a64 + b64;
   std::int64_t sign = sum >= 0 ? 1 : -1;
-  return static_cast<std::int32_t>((sum + sign) / 2);
+  return (std::int32_t)((sum + sign) / 2);
 }
 
 template <>
@@ -242,7 +242,7 @@ inline std::int16_t RoundingHalfSum(std::int16_t a, std::int16_t b) {
   std::int32_t b32 = b;
   std::int32_t sum = a32 + b32;
   std::int32_t sign = sum >= 0 ? 1 : -1;
-  return static_cast<std::int16_t>((sum + sign) / 2);
+  return (std::int16_t)((sum + sign) / 2);
 }
 
 template <typename IntegerType>
@@ -258,8 +258,7 @@ inline std::int16_t SaturatingAdd(std::int16_t a, std::int16_t b) {
   std::int32_t a32 = a;
   std::int32_t b32 = b;
   std::int32_t sum = a32 + b32;
-  return static_cast<std::int16_t>(
-    std::min(static_cast<std::int32_t>(32767), std::max(static_cast<std::int32_t>(-32768), sum)));
+  return (std::int16_t)(std::min((std::int32_t)(32767), std::max((std::int32_t)(-32768), sum)));
 }
 
 template <>
@@ -267,8 +266,8 @@ inline std::int8_t SaturatingAdd(std::int8_t a, std::int8_t b) {
   std::int16_t a16 = a;
   std::int16_t b16 = b;
   std::int16_t sum = a16 + b16;
-  return static_cast<std::int8_t>(std::min(static_cast<int16_t>(std::numeric_limits<int8_t>::max()),
-                                           std::max(static_cast<int16_t>(std::numeric_limits<int8_t>::min()), sum)));
+  return (std::int8_t)(std::min((int16_t)(std::numeric_limits<int8_t>::max()),
+                                std::max((int16_t)(std::numeric_limits<int8_t>::min()), sum)));
 }
 
 // Returns a+b, saturating if the integers are 16bit or narrower,
@@ -331,7 +330,7 @@ inline std::int32_t SaturatingRoundingDoublingHighMul(std::int32_t a, std::int32
   std::int64_t b_64(b);
   std::int64_t ab_64 = a_64 * b_64;
   std::int32_t nudge = ab_64 >= 0 ? (1 << 30) : (1 - (1 << 30));
-  std::int32_t ab_x2_high32 = static_cast<std::int32_t>((ab_64 + nudge) / (1ll << 31));
+  std::int32_t ab_x2_high32 = (std::int32_t)((ab_64 + nudge) / (1ll << 31));
   return overflow ? std::numeric_limits<std::int32_t>::max() : ab_x2_high32;
 }
 
@@ -342,7 +341,7 @@ inline std::int16_t SaturatingRoundingDoublingHighMul(std::int16_t a, std::int16
   std::int32_t b_32(b);
   std::int32_t ab_32 = a_32 * b_32;
   std::int16_t nudge = ab_32 >= 0 ? (1 << 14) : (1 - (1 << 14));
-  std::int16_t ab_x2_high16 = static_cast<std::int16_t>((ab_32 + nudge) / (1 << 15));
+  std::int16_t ab_x2_high16 = (std::int16_t)((ab_32 + nudge) / (1 << 15));
   return overflow ? std::numeric_limits<std::int16_t>::max() : ab_x2_high16;
 }
 
@@ -360,11 +359,8 @@ inline IntegerType RoundingDivideByPOT(IntegerType x, ExponentType exponent) {
   return Add(ShiftRight(x, exponent), BitAnd(MaskIfGreaterThan(remainder, threshold), one));
 }
 
-inline int MultiplyByQuantizedMultiplier(int x, int quantized_multiplier, int shift) {
-  int left_shift = shift > 0 ? shift : 0;
-  int right_shift = shift > 0 ? 0 : -shift;
-  return RoundingDivideByPOT(SaturatingRoundingDoublingHighMul(x * (1 << left_shift), quantized_multiplier),
-                             right_shift);
+inline int MultiplyByQuantizedMultiplier(int32_t value, int32_t multiplier, int32_t left_shift, int32_t right_shift) {
+  return RoundingDivideByPOT(SaturatingRoundingDoublingHighMul(value * (1 << left_shift), multiplier), -right_shift);
 }
 
 // Returns the product of a run-time integer value by a compile-time power
@@ -489,10 +485,10 @@ class FixedPoint {
   }
 
   static FixedPoint FromDouble(double x) {
-    const double min_bound = static_cast<double>(ScalarRawMin());
-    const double max_bound = static_cast<double>(ScalarRawMax());
-    return FromScalarRaw(static_cast<ScalarRawType>(
-      std::min(std::max(round(x * static_cast<double>(1ll << kFractionalBits)), min_bound), max_bound)));
+    const double min_bound = (double)(ScalarRawMin());
+    const double max_bound = (double)(ScalarRawMax());
+    return FromScalarRaw(
+      (ScalarRawType)(std::min(std::max(round(x * (double)(1ll << kFractionalBits)), min_bound), max_bound)));
   }
 
   RawType raw() const { return i_; }
@@ -616,7 +612,7 @@ template <typename tRawType, int tIntegerBits>
 double ToDouble(FixedPoint<tRawType, tIntegerBits> x) {
   static_assert(FixedPointRawTypeTraits<tRawType>::kLanes == 1, "not applicable to SIMD types");
   typedef FixedPoint<tRawType, tIntegerBits> F;
-  return x.raw() / static_cast<double>(1ll << F::kFractionalBits);
+  return x.raw() / (double)(1ll << F::kFractionalBits);
 }
 
 // Rescale changes the number of IntegerBits and updates the underlying
@@ -643,7 +639,7 @@ template <typename FixedPointType>
 inline typename FixedPointType::ScalarRawType RescaleConstantInitializer(std::int32_t int32_value) {
   typedef typename FixedPointType::ScalarRawType ScalarRawType;
   static constexpr int ScalarTypeBits = 8 * sizeof(ScalarRawType);
-  return static_cast<ScalarRawType>(RoundingDivideByPOT<std::int32_t>(int32_value, 32 - ScalarTypeBits));
+  return (ScalarRawType)(RoundingDivideByPOT<std::int32_t>(int32_value, 32 - ScalarTypeBits));
 }
 
 // Implementation of exponential function.
@@ -681,6 +677,11 @@ inline int32x4_t RoundingDivideByPOTInt32x4(int32x4_t x, int exponent) {
   const int32x4_t fixed_up_x = vqaddq_s32(x, fixup);
   return vrshlq_s32(fixed_up_x, shift_vec);
 }
+
+inline int32x4_t SaturatingRoundingDoublingHighMulInt32x4(int32x4_t a, int32x4_t b) {
+  return vqrdmulhq_s32(a, b);
+}
 #endif
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_QUANTIZATION_FIXED_POINT_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_QUANTIZATION_FIXED_POINT_H_
+

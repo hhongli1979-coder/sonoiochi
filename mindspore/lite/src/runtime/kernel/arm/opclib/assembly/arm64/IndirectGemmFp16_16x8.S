@@ -238,28 +238,10 @@ IndirectGemmStart:
                 fmla v29.8h, v11.8h, v6.h[7]
                 fmla v31.8h, v11.8h, v7.h[7]
 
-                cbz x10, WriteStart
-                // relu
-                dup v8.4s, wzr
-                fmax v16.8h, v16.8h, v8.8h
-                fmax v17.8h, v17.8h, v8.8h
-                fmax v18.8h, v18.8h, v8.8h
-                fmax v19.8h, v19.8h, v8.8h
-                fmax v20.8h, v20.8h, v8.8h
-                fmax v21.8h, v21.8h, v8.8h
-                fmax v22.8h, v22.8h, v8.8h
-                fmax v23.8h, v23.8h, v8.8h
-                fmax v24.8h, v24.8h, v8.8h
-                fmax v25.8h, v25.8h, v8.8h
-                fmax v26.8h, v26.8h, v8.8h
-                fmax v27.8h, v27.8h, v8.8h
-                fmax v28.8h, v28.8h, v8.8h
-                fmax v29.8h, v29.8h, v8.8h
-                fmax v30.8h, v30.8h, v8.8h
-                fmax v31.8h, v31.8h, v8.8h
-
-                cbz x11, WriteStart
-                // relu 6
+                cbnz x11, Relu6
+                cbnz x10, Relu
+                b WriteStart
+            Relu6:
                 movi v9.8h, #0x46, lsl #8
                 fmin v16.8h, v16.8h, v9.8h
                 fmin v17.8h, v17.8h, v9.8h
@@ -277,6 +259,24 @@ IndirectGemmStart:
                 fmin v29.8h, v29.8h, v9.8h
                 fmin v30.8h, v30.8h, v9.8h
                 fmin v31.8h, v31.8h, v9.8h
+            Relu:
+                dup v8.4s, wzr
+                fmax v16.8h, v16.8h, v8.8h
+                fmax v17.8h, v17.8h, v8.8h
+                fmax v18.8h, v18.8h, v8.8h
+                fmax v19.8h, v19.8h, v8.8h
+                fmax v20.8h, v20.8h, v8.8h
+                fmax v21.8h, v21.8h, v8.8h
+                fmax v22.8h, v22.8h, v8.8h
+                fmax v23.8h, v23.8h, v8.8h
+                fmax v24.8h, v24.8h, v8.8h
+                fmax v25.8h, v25.8h, v8.8h
+                fmax v26.8h, v26.8h, v8.8h
+                fmax v27.8h, v27.8h, v8.8h
+                fmax v28.8h, v28.8h, v8.8h
+                fmax v29.8h, v29.8h, v8.8h
+                fmax v30.8h, v30.8h, v8.8h
+                fmax v31.8h, v31.8h, v8.8h
 
             WriteStart:
                 cbnz x9, Write8

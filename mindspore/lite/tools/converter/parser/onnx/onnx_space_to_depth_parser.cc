@@ -21,7 +21,7 @@ namespace mindspore {
 namespace lite {
 STATUS OnnxSPaceToDepthParser::Parse(const onnx::GraphProto &onnx_graph,
                                      const onnx::NodeProto &onnx_node,
-				     schema::CNodeT *op) {
+                                     schema::CNodeT *op) {
   unique_ptr<schema::SpaceToDepthT> attr(new schema::SpaceToDepthT());
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto &attribute_name = onnx_node_attr.name();
@@ -40,3 +40,4 @@ STATUS OnnxSPaceToDepthParser::Parse(const onnx::GraphProto &onnx_graph,
 OnnxNodeRegistrar g_onnxSpaceToDepthParser("SpaceToDepth", new OnnxSPaceToDepthParser());
 }  // namespace lite
 }  // namespace mindspore
+

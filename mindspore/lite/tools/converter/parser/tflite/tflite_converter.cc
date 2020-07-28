@@ -23,3 +23,4 @@ TfliteConverter::TfliteConverter() {
 }
 }  // namespace lite
 }  // namespace mindspore
+

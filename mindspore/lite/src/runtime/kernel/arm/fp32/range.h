@@ -14,13 +14,12 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_RANGE_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_RANGE_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_RANGE_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_RANGE_H_
 
 #include <vector>
 #include "src/lite_kernel.h"
-
-#include "src/runtime/kernel/arm/opclib/range.h"
+#include "src/runtime/kernel/arm/opclib/fp32/range.h"
 
 namespace mindspore::kernel {
 class RangeCPUKernel : public LiteKernel {
@@ -36,4 +35,5 @@ class RangeCPUKernel : public LiteKernel {
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_RANGE_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_RANGE_H_
+

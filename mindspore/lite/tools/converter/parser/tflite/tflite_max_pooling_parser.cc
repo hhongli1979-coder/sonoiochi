@@ -24,7 +24,7 @@ STATUS TfliteMaxPoolingParser::Parse(const std::unique_ptr<tflite::OperatorT> &t
                                      const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,
                                      const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
                                      const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet,
-				     schema::CNodeT *op,
+                                     schema::CNodeT *op,
                                      TensorCache *tensor_cache, bool quantizedModel) {
   // MS_LOGD("paser TfliteMaxPoolingParser");
   std::unique_ptr<schema::PoolingT> attr(new schema::PoolingT());
@@ -53,4 +53,5 @@ STATUS TfliteMaxPoolingParser::Parse(const std::unique_ptr<tflite::OperatorT> &t
 TfliteNodeRegister g_tfliteMaxPoolingParser("MaxPooling", new TfliteMaxPoolingParser());
 }  // namespace lite
 }  // namespace mindspore
+
 

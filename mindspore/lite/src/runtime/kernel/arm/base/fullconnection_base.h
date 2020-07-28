@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_BASE_FULLCONNECTION_BASE_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_BASE_FULLCONNECTION_BASE_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_BASE_FULLCONNECTION_BASE_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_BASE_FULLCONNECTION_BASE_H_
 
 #include <vector>
 #include "src/lite_kernel.h"
@@ -35,14 +35,15 @@ class FullconnectionBaseCPUKernel : public LiteKernel {
   ~FullconnectionBaseCPUKernel() = default;
 
   int Init() override;
-  int ReSize() override { return 0; };
-  int Run() override { return 0; };
+  int ReSize() override { return 0; }
+  int Run() override { return 0; }
 
  protected:
   MatMulParameter *fc_param_;
   int thread_count_;
+  int thread_stride_;
   const Context *ctx_;
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_BASE_FULLCONNECTION_BASE_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_BASE_FULLCONNECTION_BASE_H_

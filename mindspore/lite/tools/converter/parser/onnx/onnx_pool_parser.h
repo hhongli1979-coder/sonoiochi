@@ -30,3 +30,4 @@ class OnnxPoolParser : public OnnxNodeParser {
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MS_ONNX_POOL_PARSER_H
+

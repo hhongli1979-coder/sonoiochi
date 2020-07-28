@@ -102,3 +102,4 @@ void DoAllThreadBind(bool ifBind, int mode) {
 #ifdef __cplusplus
 }
 #endif
+

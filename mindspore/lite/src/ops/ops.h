@@ -43,7 +43,7 @@ class Primitive {
  public:
   explicit Primitive(schema::Primitive *primitive) : primitive(primitive) {}
   static Primitive *CreatePrimitive(schema::Primitive *primitive);
-  virtual ~Primitive() { /* todo delete this->primitive; */ }
+  virtual ~Primitive() {}
   const schema::Primitive *Value() const { return this->primitive; }
   schema::PrimitiveType Type() const { return this->primitive->value_type(); }
   const void *Attribute() const { return this->primitive->value(); }
@@ -646,6 +646,44 @@ class Flatten : public Primitive {
   const schema::Flatten *GetAttribute() const { return this->primitive->value_as_Flatten(); }
   int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) override;
 };
+
+class OneHot : public Primitive {
+ public:
+  explicit OneHot(schema::Primitive *primitive) : Primitive(primitive) {}
+  const schema::OneHot *GetAttribute() const { return this->primitive->value_as_OneHot(); }
+  int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) override;
+};
+
+class StridedSlice : public Primitive {
+ public:
+  explicit StridedSlice(schema::Primitive *primitive) : Primitive(primitive) {}
+  const schema::StridedSlice *GetAttribute() const { return this->primitive->value_as_StridedSlice(); }
+  int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) override;
+  int NDims() { return this->updated_ndim_; }
+  void ApplyNewAxisMask();
+  std::vector<int> ApplyShrinkMask(std::vector<int> out_shape);
+  void ApplyBeginMask();
+  void ApplyEndMask();
+  void ApplyEllipsisMask();
+  std::vector<int> UpdatedInShape() { return this->updated_in_shape_; }
+  std::vector<int> UpdatedBegins() { return this->updated_begins_; }
+  std::vector<int> UpdatedEnds() { return this->updated_ends_; }
+  std::vector<int> UpdatedStrides() { return this->updated_strides_; }
+
+ protected:
+  int updated_ndim_;
+  int ori_ndim_;
+  std::vector<int> updated_in_shape_;
+  std::vector<int> updated_begins_;
+  std::vector<int> updated_ends_;
+  std::vector<int> updated_strides_;
+  std::vector<int> begins_mask_;
+  std::vector<int> ends_mask_;
+  std::vector<int> ellipsis_mask_;
+  std::vector<int> new_axis_mask_;
+  std::vector<int> shrink_axis_mask_;
+};
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_OPS_OPS_H_
+

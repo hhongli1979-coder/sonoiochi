@@ -17,7 +17,6 @@ set(ANF_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/dtype.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/dtype_extends.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/meta_tensor.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/primitive.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/named.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/scope.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/value.cc
@@ -50,7 +49,7 @@ if(BUILD_CONVERTER)
             ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/func_graph_cloner.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/func_graph_extends.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/manager.cc
-            #        ${CMAKE_CURRENT_SOURCE_DIR}/../../../core/ir/primitive.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/primitive.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/visitor.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/meta_tensor_extends.cc
             ## ccsrc
@@ -182,12 +181,19 @@ if(BUILD_CONVERTER)
             ${LITE_DIR}/src/common/anf_importer/anf_importer.cc
             ${LITE_DIR}/src/common/anf_importer/import_from_meta_graphT.cc
             ${LITE_DIR}/src/common/anf_importer/import_from_protobuf.cc
-            ${LITE_DIR}/src/common/anf_exporter/anf_exporter.cc
+            ${LITE_DIR}/tools/converter/anf_transform.cc
             ${LITE_DIR}/tools/converter/graphdef_transform.cc
             ${LITE_DIR}/tools/converter/converter_flags.cc
             ${LITE_DIR}/tools/converter/converter.cc
             ${LITE_DIR}/tools/converter/parser/onnx/onnx.pb.cc
             ${LITE_DIR}/test/converter_test.cc
+            ${LITE_DIR}/src/gllo/common/node_pass.cc
+            ${LITE_DIR}/src/gllo/common/optimizer.cc
+            ${LITE_DIR}/src/gllo/common/pass_manager.cc
+            ${LITE_DIR}/src/gllo/common/pattern_engine.cc
+            ${LITE_DIR}/src/gllo/common/visit.cc
+            ${LITE_DIR}/src/gllo/common/utils.cc
+            ${LITE_DIR}/src/gllo/fusion/conv_biasadd_fusion.cc
             )
 endif()
 ### train
@@ -254,6 +260,7 @@ if (SUPPORT_GPU)
     set(TEST_SRC
             ${TEST_SRC}
             ${TEST_DIR}/device/opencl/opencl_infer_tests.cc
+            ${TEST_DIR}/kernel/opencl/utils_cl_tests.cc
             ${TEST_DIR}/kernel/opencl/arithmetic_tests.cc
             ${TEST_DIR}/kernel/opencl/convolution_tests.cc
             ${TEST_DIR}/kernel/opencl/depthwise_conv2d_tests.cc
@@ -278,6 +285,7 @@ add_executable(lite-test ${TEST_SRC})
 target_link_libraries(lite-test dl ${SECUREC_LIBRARY} ${GTEST_LIBRARY} mindspore::json)
 if (BUILD_CONVERTER)
     target_link_libraries(lite-test
+            anf_exporter_mid
             tflite_parser_mid
             caffe_parser_mid
             node_mid

@@ -120,3 +120,4 @@ void AddInt8(int8_t *input0_data, int8_t *input1_data, int8_t *output_data, int6
   }
   return;
 }
+

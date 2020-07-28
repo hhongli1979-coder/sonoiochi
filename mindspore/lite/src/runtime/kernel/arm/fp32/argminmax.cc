@@ -19,7 +19,6 @@
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "src/runtime/kernel/arm/opclib/fp32/arg_min_max.h"
-#include "src/runtime/kernel/arm/base/common.h"
 #include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
@@ -49,12 +48,7 @@ int ArgMinMaxCPUKernel::Init() {
   }
   auto dims_size = inputs_.at(0)->shape().size();
   axis_ = reinterpret_cast<ArgMinMaxParameter *>(opParameter)->axis_;
-  axis_ = utils::GetAxis(dims_size, axis_);
-  if (axis_ < 0) {
-    MS_LOG(ERROR) << "Invalid axis " << axis_ << ", input dims number:" << dims_size;
-    return RET_ERROR;
-  }
-
+  axis_ = axis_ < 0 ? axis_ + dims_size : axis_;
   return RET_OK;
 }
 
@@ -101,5 +95,6 @@ kernel::LiteKernel *CpuArgMinMaxFp32KernelCreator(const std::vector<lite::tensor
 REG_KERNEL(kCPU, PrimitiveType_ArgMax, CpuArgMinMaxFp32KernelCreator)
 REG_KERNEL(kCPU, PrimitiveType_ArgMin, CpuArgMinMaxFp32KernelCreator)
 }  // namespace mindspore::kernel
+
 
 

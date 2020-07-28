@@ -30,3 +30,4 @@ class OnnxSigmoidParser : public OnnxNodeParser {
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MS_ONNX_SIGMOID_PARSER_H
+

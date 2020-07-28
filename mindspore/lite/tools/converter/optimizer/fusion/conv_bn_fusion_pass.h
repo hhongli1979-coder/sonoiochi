@@ -20,7 +20,8 @@
 #ifndef MINDSPORE_CONV_BN_FUSION_PASS_H
 #define MINDSPORE_CONV_BN_FUSION_PASS_H
 
-#include "conv_scale_bias_fusion_pass.h"
+#include "tools/converter/optimizer/fusion/conv_bn_fusion_pass.h"
+#include "tools/converter/optimizer/fusion/conv_scale_bias_fusion_pass.h"
 
 namespace mindspore {
 namespace lite {
@@ -32,21 +33,22 @@ class ConvBNFusionPass : public ConvScaleBiasFusionPass {
 
   STATUS DefinePattern() override;
 
-  STATUS DoFusion(MetaGraphT *graph,const std::string &patternName,
+  STATUS DoFusion(schema::MetaGraphT *graph, const std::string &patternName,
                   std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) override;
 
-  STATUS Run(MetaGraphT *graph) override;
+  STATUS Run(schema::MetaGraphT *graph) override;
 
  protected:
-  STATUS GetTransParam(MetaGraphT *graph, std::shared_ptr<Path> bnPath, int32_t kernelNum) override;
+  STATUS GetTransParam(schema::MetaGraphT *graph, std::shared_ptr<Path> bnPath, int32_t kernelNum) override;
 
   // Get and check BNNode weight tensor
-  STATUS GetBnWeightTensors(MetaGraphT *graph, std::shared_ptr<Path> bnPath, int32_t kernelNum,
+  STATUS GetBnWeightTensors(schema::MetaGraphT *graph, std::shared_ptr<Path> bnPath, int32_t kernelNum,
                             BNWeightTensors &bnWeightTensors);
 
-  STATUS GetBnEpsilon(MetaGraphT *graph, std::shared_ptr<Path> bnPath, float &eps);
+  STATUS GetBnEpsilon(schema::MetaGraphT *graph, std::shared_ptr<Path> bnPath, float &eps);
 };
 }  // namespace lite
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CONV_BN_FUSION_PASS_H
+

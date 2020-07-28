@@ -42,8 +42,8 @@ int ArithmeticSelfRuns(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
   auto g_kernel = reinterpret_cast<ArithmeticSelfCPUKernel *>(cdata);
   auto ret = g_kernel->DoArithmeticSelf(task_id);
   if (ret != RET_OK) {
-    MS_LOG(ERROR) << "GatherNdRun error task_id[" << task_id << "] error_code[" << ret << "]";
-    return RET_ERROR;
+    MS_LOG(ERROR) << "ArithmeticSelfRuns error task_id[" << task_id << "] error_code[" << ret << "]";
+    return ret;
   }
   return RET_OK;
 }
@@ -58,7 +58,7 @@ int ArithmeticSelfCPUKernel::DoArithmeticSelf(int task_id) {
     auto ret = arithmeticSelf_run_(in_ptr_ + offset, out_ptr_ + offset, size);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "Run failed, illegal input! ";
-      return RET_ERROR;
+      return ret;
     }
   } else {
     MS_LOG(ERROR) << "Run function is null! ";
@@ -74,8 +74,8 @@ int ArithmeticSelfCPUKernel::Run() {
   out_ptr_ = reinterpret_cast<float *>(out_tensor->Data());
   int ret = LiteBackendParallelLaunch(ArithmeticSelfRuns, this, thread_sz_count_);
   if (ret != RET_OK) {
-    MS_LOG(ERROR) << "gatherNd error error_code[" << ret << "]";
-    return RET_ERROR;
+    MS_LOG(ERROR) << "ArithmeticSelfRun error error_code[" << ret << "]";
+    return ret;
   }
   return RET_OK;
 }
@@ -111,4 +111,6 @@ REG_KERNEL(kCPU, PrimitiveType_Rsqrt, CpuArithmeticSelfFp32KernelCreator)
 REG_KERNEL(kCPU, PrimitiveType_Sin, CpuArithmeticSelfFp32KernelCreator)
 REG_KERNEL(kCPU, PrimitiveType_LogicalNot, CpuArithmeticSelfFp32KernelCreator)
 REG_KERNEL(kCPU, PrimitiveType_Floor, CpuArithmeticSelfFp32KernelCreator)
+REG_KERNEL(kCPU, PrimitiveType_Ceil, CpuArithmeticSelfFp32KernelCreator)
 }  // namespace mindspore::kernel
+

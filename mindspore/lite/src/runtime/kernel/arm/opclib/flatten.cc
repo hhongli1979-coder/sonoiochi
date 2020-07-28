@@ -16,6 +16,7 @@
 #include "src/runtime/kernel/arm/opclib/flatten.h"
 #include <string.h>
 
-void Flatten(const float *input, float *output, FlattenParameter *flatten_param) {
+void Flatten(const void *input, void *output, FlattenParameter *flatten_param) {
   memcpy(output, input, flatten_param->size);
 }
+

@@ -113,8 +113,8 @@ int SparseSoftmaxCrossEntropyWithLogitsCPUKernel::Run() {
   sm_params.axis_ = 1;
   for (int i = 0; i < 4; i++) //softmax has only 4 params in shape
     sm_params.input_shape_[i] = param->input_shape_[i];
-
-  Softmax(ins, losses, &sm_params);
+  float sum_data[sm_params.input_shape_[sm_params.axis_]];
+  Softmax(ins, losses, sum_data, &sm_params);
 
 #if 0
   size_t batch_float_size = batch_size_ * sizeof(float);

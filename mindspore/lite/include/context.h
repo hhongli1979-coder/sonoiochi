@@ -73,3 +73,4 @@ class MS_API Context {
 };
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_INCLUDE_CONTEXT_H_
+

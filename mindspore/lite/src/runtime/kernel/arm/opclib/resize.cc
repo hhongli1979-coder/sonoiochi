@@ -32,8 +32,8 @@ int ResizeBilinear(const float *input_data, float *output_data, const int *input
 
   int new_height = output_shape[1];
   int new_width = output_shape[2];
-  float height_scale = (float)in_h / new_height;
-  float width_scale = (float)in_w / new_width;
+  float height_scale = (float)(in_h) / new_height;
+  float width_scale = (float)(in_w) / new_width;
   if (align_corners && new_height > 1) {
     height_scale = (float)(in_h - 1) / (new_height - 1);
   }
@@ -45,16 +45,16 @@ int ResizeBilinear(const float *input_data, float *output_data, const int *input
   for (o[0] = 0; o[0] < n; o[0]++) {
     for (o[1] = tid % thread_num; o[1] < c4; o[1] += thread_num) {
       for (o[2] = 0; o[2] < new_height; o[2]++) {
-        float actual_y = (float)o[2] * height_scale;
-        int y_left = (int)floor(actual_y);
+        float actual_y = (float)(o[2]) * height_scale;
+        int y_left = (int)(floor(actual_y));
         int y_right = y_left + 1 < in_h ? (y_left + 1) : (in_h - 1);
-        float y_right_weight = actual_y - (float)y_left;
+        float y_right_weight = actual_y - (float)(y_left);
         float y_left_weight = 1.0 - y_right_weight;
         for (o[3] = 0; o[3] < new_width; o[3]++) {
-          float actual_x = (float)o[3] * width_scale;
-          int x_left = (int)floor(actual_x);
+          float actual_x = (float)(o[3]) * width_scale;
+          int x_left = (int)(floor(actual_x));
           int x_right = x_left + 1 < in_w ? (x_left + 1) : (in_w - 1);
-          float x_right_weight = actual_x - (float)x_left;
+          float x_right_weight = actual_x - (float)(x_left);
           float x_left_weight = 1.0 - x_right_weight;
 
           auto input_base_offset = (((o[0] * c4 + o[1]) * in_h + y_left) * in_w + x_left) * C4NUM;
@@ -114,15 +114,15 @@ int ResizeNearestNeighbor(const float *input_data, float *output_data, const int
   int batch, y, x, c;
   c = input_shape[3];
 
-  float height_scale = (float)input_shape[1] / (float)output_shape[1];
-  float width_scale = (float)input_shape[2] / (float)output_shape[2];
+  float height_scale = (float)(input_shape[1]) / (float)(output_shape[1]);
+  float width_scale = (float)(input_shape[2]) / (float)(output_shape[2]);
 
   for (batch = 0; batch < output_shape[0]; batch++) {
     for (y = tid % thread_num; y < output_shape[1]; y += thread_num) {
-      int actual_y = (int)floor((float)y * height_scale);
+      int actual_y = (int)(floor((float)(y) * height_scale));
       int input_y = actual_y < input_shape[1] ? actual_y : input_shape[1] - 1;
       for (x = 0; x < output_shape[2]; x++) {
-        int actual_x = (int)floor((float)x * width_scale);
+        int actual_x = (int)(floor((float)(x) * width_scale));
         int input_x = actual_x < input_shape[2] ? actual_x : input_shape[2] - 1;
         int in_offset = offset(input_shape, batch, input_y, input_x, 0);
         int out_offset = offset(output_shape, batch, y, x, 0);
@@ -133,3 +133,4 @@ int ResizeNearestNeighbor(const float *input_data, float *output_data, const int
 
   return OPCLIB_OK;
 }
+

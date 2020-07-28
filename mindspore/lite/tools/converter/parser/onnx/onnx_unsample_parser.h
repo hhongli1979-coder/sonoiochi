@@ -30,3 +30,4 @@ class OnnxUpsampleParser : public OnnxNodeParser {
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MS_ONNX_UPSAMPLE_PARSER_H
+

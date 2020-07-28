@@ -168,3 +168,4 @@ class OnnxTanhParser : public OnnxNodeParser {
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MS_ONNX_ARITHMETIC_OPREATION_PARSER_H
+

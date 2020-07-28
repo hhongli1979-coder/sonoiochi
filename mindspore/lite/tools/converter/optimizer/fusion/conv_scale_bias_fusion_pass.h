@@ -8,18 +8,18 @@
 #ifndef MINDSPORE_PREDICT_CONV_SCALE_BIAS_FUSION_PASS_H
 #define MINDSPORE_PREDICT_CONV_SCALE_BIAS_FUSION_PASS_H
 
-#include "tools/converter/optimizer/fusion/fusion_pass.h"
 #include <string>
 #include <unordered_map>
 #include <memory>
+#include "tools/converter/optimizer/fusion/fusion_pass.h"
 
 namespace mindspore {
 namespace lite {
 struct BNWeightTensors {
-  TensorT *meanTensor = nullptr;
-  TensorT *varianceTensor = nullptr;
-  TensorT *scaleTensor = nullptr;
-  TensorT *biasTensor = nullptr;
+  schema::TensorT *meanTensor = nullptr;
+  schema::TensorT *varianceTensor = nullptr;
+  schema::TensorT *scaleTensor = nullptr;
+  schema::TensorT *biasTensor = nullptr;
 };
 
 class ConvScaleBiasFusionPass : public FusionPass {
@@ -33,32 +33,33 @@ class ConvScaleBiasFusionPass : public FusionPass {
   // 1. generate biasTensor according to BN weightTensor
   // 2. change attr of conv
   // 3. delete BN node
-  STATUS DoFusion(MetaGraphT *graph,const std::string &patternName,
+  STATUS DoFusion(schema::MetaGraphT *graph, const std::string &patternName,
                   std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) override;
 
-  STATUS Run(MetaGraphT *graph) override;
+  STATUS Run(schema::MetaGraphT *graph) override;
 
  protected:
   // call GetTransParam() and CalConvWeightTensors()
-  STATUS GenConvWeightTensors(MetaGraphT *graph, const std::shared_ptr<Path>& convPath, std::shared_ptr<Path> dstPath);
+  STATUS GenConvWeightTensors(schema::MetaGraphT *graph, const std::shared_ptr<Path> &convPath,
+                              std::shared_ptr<Path> dstPath);
 
   // fill this->transScale and this->transBias
-  virtual STATUS GetTransParam(MetaGraphT *graph, std::shared_ptr<Path> dstPath, int32_t kernelNum) = 0;
+  virtual STATUS GetTransParam(schema::MetaGraphT *graph, std::shared_ptr<Path> dstPath, int32_t kernelNum) = 0;
 
   // fill this->newWeightTensor and this->newBiasTensor according to this->transScale and this->transBias
-  STATUS CalConvWeightTensors(MetaGraphT *graph, const std::shared_ptr<Path>& convPath, int32_t kernelNum);
+  STATUS CalConvWeightTensors(schema::MetaGraphT *graph, const std::shared_ptr<Path> &convPath, int32_t kernelNum);
 
-  STATUS CalNewWeightTensor(TensorT *oldWeightTensor, int32_t kernelNum, size_t kernelSize);
+  STATUS CalNewWeightTensor(schema::TensorT *oldWeightTensor, int32_t kernelNum, size_t kernelSize);
 
-  STATUS CalNewBiasTensor(TensorT *oldWeightTensor, TensorT *oldBiasTensor, int32_t kernelNum);
+  STATUS CalNewBiasTensor(schema::TensorT *oldWeightTensor, schema::TensorT *oldBiasTensor, int32_t kernelNum);
 
  protected:
   float *transScale = nullptr;
   float *transBias = nullptr;
   float *newWeightData = nullptr;
   float *newBiasData = nullptr;
-  std::unique_ptr<TensorT> newWeightTensor = nullptr;
-  std::unique_ptr<TensorT> newBiasTensor = nullptr;
+  std::unique_ptr<schema::TensorT> newWeightTensor = nullptr;
+  std::unique_ptr<schema::TensorT> newBiasTensor = nullptr;
 };
 }  // namespace lite
 }  // namespace mindspore

@@ -34,3 +34,4 @@ class CaffeSoftmaxParser : public CaffeNodeParser {
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CCSRC_TOOLS_LITE_CONVERTER_PARSER_CAFFE_CAFFE_SOFTMAX_PARSER_H_
+

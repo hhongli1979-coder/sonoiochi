@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_BASE_RESHAPE_BASE_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_BASE_RESHAPE_BASE_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_BASE_RESHAPE_BASE_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_BASE_RESHAPE_BASE_H_
 
 #include <vector>
 #include "src/lite_kernel.h"
@@ -34,8 +34,8 @@ class ReshapeBaseCPUKernel : public LiteKernel {
   ~ReshapeBaseCPUKernel() = default;
 
   int Init() override;
-  int ReSize() override { return 0; };
-  int Run() override { return 0; };
+  int ReSize() override { return 0; }
+  int Run() override { return 0; }
 
  protected:
   int thread_count_;
@@ -44,4 +44,5 @@ class ReshapeBaseCPUKernel : public LiteKernel {
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_BASE_RESHAPE_BASE_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_BASE_RESHAPE_BASE_H_
+

@@ -56,7 +56,6 @@ int DeConv2D::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tens
   } else if (pad_mode == schema::PadMode_SAME) {
     output_h = (input_h - 1) * stride_h + (kernel_h - 1) * dilate_h + 1 - deconv->padUp() - deconv->padDown();
     output_w = (input_w - 1) * stride_w + (kernel_w - 1) * dilate_w + 1 - deconv->padLeft() - deconv->padRight();
-    // todo hangangqiang pad
   } else if (pad_mode == schema::PadMode_VALID) {
     output_h = input_h * stride_h;
     output_w = input_w * stride_w;
@@ -71,3 +70,4 @@ int DeConv2D::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tens
   return RET_OK;
 }
 }  // namespace mindspore::lite
+

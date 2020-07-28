@@ -26,9 +26,9 @@
 #include "utils/graph_utils.h"
 #include "src/common/utils.h"
 
-#include "pass_manager.h"
-#include "pattern_engine.h"
-#include "utils.h"
+#include "src/gllo/common/pass_manager.h"
+#include "src/gllo/common/pattern_engine.h"
+#include "src/gllo/common/utils.h"
 
 namespace mindspore {
 namespace opt {
@@ -87,3 +87,4 @@ class GraphOptimizer {
 }  // namespace mindspore
 
 #endif  // MINDSPORE_LITE_SRC_PASS_COMMON_OPTIMIZER_H_
+

@@ -18,7 +18,7 @@
 #include <vector>
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "src/runtime/kernel/arm/opclib/reverse.h"
+#include "src/runtime/kernel/arm/opclib/fp32/reverse.h"
 #include "include/errorcode.h"
 #include "src/runtime/runtime_api.h"
 
@@ -101,7 +101,7 @@ int ReverseRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
   auto ret = g_kernel->DoReverse(task_id);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "reverseRun error task_id[" << task_id << "] error_code[" << ret << "]";
-    return RET_ERROR;
+    return ret;
   }
   return RET_OK;
 }
@@ -115,7 +115,7 @@ int ReverseCPUKernel::DoReverse(int task_id) {
   auto ret = Reverse(in_ptr_ + offset, out_ptr_, thread_sz_stride_, tmp_ + offset);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ReverseRun error task_id[" << task_id << "] error_code[" << ret << "]";
-    return RET_ERROR;
+    return ret;
   }
   return RET_OK;
 }
@@ -126,14 +126,15 @@ int ReverseCPUKernel::Run() {
   int ret = LiteBackendParallelLaunch(ReverseRun, this, thread_sz_count_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Reverse run error error_code[" << ret << "]";
-    return RET_ERROR;
+    return ret;
   }
   return RET_OK;
 }
 
 kernel::LiteKernel *CpuReverseFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                                const std::vector<lite::tensor::Tensor *> &outputs, OpParameter *opParameter,
-                                                const lite::Context *ctx, const kernel::KernelKey &desc) {
+                                                const std::vector<lite::tensor::Tensor *> &outputs,
+                                                OpParameter *opParameter, const lite::Context *ctx,
+                                                const kernel::KernelKey &desc) {
   if (opParameter == nullptr) {
     MS_LOG(ERROR) << "opParameter is NULL! ";
     return nullptr;
@@ -157,3 +158,4 @@ kernel::LiteKernel *CpuReverseFp32KernelCreator(const std::vector<lite::tensor::
 
 REG_KERNEL(kCPU, PrimitiveType_Reverse, CpuReverseFp32KernelCreator)
 }  // namespace mindspore::kernel
+

@@ -48,3 +48,4 @@ STATUS ConvertShape(const caffe::BlobProto &proto, std::vector<int32_t> *shape);
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CCSRC_TOOLS_LITE_CONVERTER_PARSER_CAFFE_CAFFE_NODE_PARSER_H_
+

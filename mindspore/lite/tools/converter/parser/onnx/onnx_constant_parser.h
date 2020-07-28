@@ -30,3 +30,4 @@ class OnnxConstantParser : public OnnxNodeParser {
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MS_ONNX_CONSTANT_PARSER_H
+

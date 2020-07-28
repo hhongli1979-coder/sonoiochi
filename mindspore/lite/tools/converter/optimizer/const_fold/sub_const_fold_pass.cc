@@ -23,7 +23,6 @@
 
 namespace mindspore {
 namespace lite {
-using namespace std;
 
 STATUS SubConstFoldPass::Run(GraphNode *graphNode) { return ConstFoldPass::Run(graphNode); }
 
@@ -99,3 +98,4 @@ STATUS SubConstFoldPass::DoFold(SubGraphDefT *subGraph, OpDefT *node) {
 }
 }  // namespace lite
 }  // namespace mindspore
+

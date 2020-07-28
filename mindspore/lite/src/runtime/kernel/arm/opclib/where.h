@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_WHERE_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_WHERE_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_WHERE_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_WHERE_H_
 
 #include "src/runtime/kernel/arm/opclib/op_base.h"
 
@@ -29,4 +29,5 @@ struct WhereParameter {
 
 void Where(bool *input, float *input1, float *input2, float *output, WhereParameter *where_param_, int task_id);
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_WHERE_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_WHERE_H_
+

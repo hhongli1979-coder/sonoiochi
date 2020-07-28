@@ -45,13 +45,14 @@ int BiasCPUKernel::Run() {
 
 int BiasCPUKernel::Init() {
   auto dims = inputs_[0]->shape();
-  bias_param_->ndim_ = 4;
-  for (int i = 0; i < 4; i++) {
+  MS_ASSERT(dims.size() <= 5);
+  bias_param_->ndim_ = dims.size();
+  for (int i = 0; i < bias_param_->ndim_; i++) {
     bias_param_->in_shape0_[i] = dims[i];
     bias_param_->in_shape1_[i] = 1;
     bias_param_->out_shape_[i] = dims[i];
   }
-  bias_param_->in_shape1_[3] = dims[3];
+  bias_param_->in_shape1_[bias_param_->ndim_ - 1] = dims[bias_param_->ndim_  - 1];
   return RET_OK;
 }
 
@@ -90,3 +91,4 @@ kernel::LiteKernel *CpuBiasFp32KernelCreator(const std::vector<lite::tensor::Ten
 
 REG_KERNEL(kCPU, PrimitiveType_BiasAdd, CpuBiasFp32KernelCreator)
 }  // namespace mindspore::kernel
+

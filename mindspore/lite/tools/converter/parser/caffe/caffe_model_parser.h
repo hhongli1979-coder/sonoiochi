@@ -48,7 +48,7 @@ class CaffeModelParser : public ModelParser {
 
   STATUS SetGraphTensorIndex(const caffe::NetParameter &proto,
                              TensorCache *tensorCache,
-			     schema::MetaGraphT *subGraphDef);
+                             schema::MetaGraphT *subGraphDef);
 
   STATUS ParseLayer(const caffe::NetParameter &proto, const caffe::NetParameter &weight, TensorCache *tensorCache,
                     schema::MetaGraphT *subGraphDef);
@@ -61,3 +61,4 @@ class CaffeModelParser : public ModelParser {
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CCSRC_TOOLS_LITE_CONVERTER_PARSER_CAFFE_CAFFE_MODEL_PARSER_H_
+

@@ -30,3 +30,4 @@ class OnnxReduceParser : public OnnxNodeParser {
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MS_ONNX_REDUCE_PARSER_H
+

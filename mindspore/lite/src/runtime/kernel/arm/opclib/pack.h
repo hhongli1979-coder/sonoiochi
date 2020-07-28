@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_PACK_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_PACK_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_PACK_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_PACK_H_
 
 #ifdef ENABLE_NEON
 #include <arm_neon.h>
@@ -50,10 +50,10 @@ void PackNC4HW4ToNCHWFp16(const void *src, void *dst, int batch, int plane, int 
 void Im2ColPackUnitFp32(const float *input_data, ConvParameter *conv_param, float *packed_input, int real_cal_num,
                         int block_index);
 
-void Im2ColPackUnitInt8(const uint8_t *input_data, int8_t *packed_input, int real_cal_num, int block_index,
+void Im2ColPackUnitInt8(const int8_t *input_data, int8_t *packed_input, int real_cal_num, int block_index,
                         int32_t *input_sum, ConvParameter *conv_param);
 
-void Im2ColPackUnitInt8Opt(const uint8_t *input_data, int8_t *packed_input, int real_cal_num, int block_index,
+void Im2ColPackUnitInt8Opt(const int8_t *input_data, int8_t *packed_input, int real_cal_num, int block_index,
                            int32_t *input_sum, ConvParameter *conv_param);
 
 void Conv1x1InputPackFp32(const float *src, float *dst, ConvParameter *conv_param);
@@ -62,15 +62,15 @@ void Pack1x1WeightFp32(const float *weight_data, float *packed_weight, ConvParam
 
 void MatrixPack(const float *src, float *dst, int row, int ic4, int stride);
 
-void PackInputToC8Int8(const uint8_t *input_data, int16_t *packed_input, ConvParameter *conv_param);
+void PackInputToC8Int8(const int8_t *input_data, int16_t *packed_input, ConvParameter *conv_param);
 
 void PackWeightFp32(float *weight_data, ConvParameter *conv_param, float *packed_weight);
 
-void PackWeightInt8(uint8_t *weight_data, ConvParameter *conv_param, int8_t *packed_weight, int32_t *weight_sum);
+void PackWeightInt8(int8_t *weight_data, ConvParameter *conv_param, int8_t *packed_weight, int32_t *weight_sum);
 
-void PackWeightInt8Opt(uint8_t *weight_data, ConvParameter *conv_param, int8_t *packed_weight, int32_t *weight_sum);
+void PackWeightInt8Opt(int8_t *weight_data, ConvParameter *conv_param, int8_t *packed_weight, int32_t *weight_sum);
 
-void PackWeightToC8Int8(const uint8_t *origin_weight_data, int16_t *packed_weight_data, ConvParameter *conv_param);
+void PackWeightToC8Int8(const int8_t *origin_weight_data, int16_t *packed_weight_data, ConvParameter *conv_param);
 
 void PackNHWCToNC4HW4Fp32(const void *src, void *dst, int batch, int plane, int channel);
 
@@ -94,6 +94,8 @@ void PackNC4HW4ToNCHWFp32(const void *src, void *dst, int batch, int plane, int 
 
 void PackNHWCToNHWC4Int8(const void *src, void *dst, int batch, int plane, int channel);
 
+void PackNHWC4ToNHWCInt8(const void *src, void *dst, int batch, int plane, int channel);
+
 void PackNCHWToNHWC4Int8(const void *src, void *dst, int batch, int plane, int channel);
 
 void PackNC4HW4ToNHWC4Int8(const void *src, void *dst, int batch, int plane, int channel);
@@ -112,6 +114,9 @@ void im2col_hwc(const float *in_data, float* data_col, ConvParameter *conv_param
 void im2row_hwc(const float *in_data, float* data_row, ConvParameter *conv_param);
 void col2im_hwc(const float* data_col, float* data_im, ConvParameter *conv_param);
 
+void PackDepthwiseInt8Input(const int8_t *src, int16_t *dst, const ConvParameter *conv_param);
+
+void PackDepthwiseInt8Weight(const int8_t *src, int16_t *dst, const ConvParameter *conv_param);
 
 inline void UnpackHwcToChwFp32(float *src_ptr, float *dst_ptr, int channel, int h, int w) {
   int cur = 0;
@@ -149,7 +154,7 @@ inline void C4UnpackToHwcFp32(float *src_ptr, float *dst_ptr, int channel, int h
   }
 }
 
-inline void C4UnpackToHwcInt8(uint8_t *src_ptr, uint8_t *dst_ptr, int channel, int h, int w) {
+inline void C4UnpackToHwcInt8(int8_t *src_ptr, int8_t *dst_ptr, int channel, int h, int w) {
   int cur = 0;
   for (int j = 0; j < h * w; j++) {
     for (int i = 0; i < channel; i++) {
@@ -161,4 +166,5 @@ inline void C4UnpackToHwcInt8(uint8_t *src_ptr, uint8_t *dst_ptr, int channel, i
   }
 }
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_PACK_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_PACK_H_
+

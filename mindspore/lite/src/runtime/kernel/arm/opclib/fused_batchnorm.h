@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FUSED_BATCHNORM_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FUSED_BATCHNORM_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_FUSED_BATCHNORM_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_FUSED_BATCHNORM_H_
 
 #include "src/runtime/kernel/arm/opclib/op_base.h"
 
@@ -29,4 +29,5 @@ void FusedBatchNorm(const float *input_ptr, const float *scale_ptr, const float 
                     const float *variance_ptr, int *input_shapes, float epsilon, float *output_ptr);
 
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FUSED_BATCHNORM_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_FUSED_BATCHNORM_H_
+

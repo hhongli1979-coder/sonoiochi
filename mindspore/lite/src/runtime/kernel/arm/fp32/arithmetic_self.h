@@ -14,12 +14,12 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_ARITHMETIC_SELF_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_ARITHMETIC_SELF_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_ARITHMETIC_SELF_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_ARITHMETIC_SELF_H_
 
 #include <vector>
 #include "src/lite_kernel.h"
-#include "src/runtime/kernel/arm/opclib/arithmetic_self.h"
+#include "src/runtime/kernel/arm/opclib/fp32/arithmetic_self.h"
 #include "schema/model_generated.h"
 #include "include/context.h"
 
@@ -35,6 +35,7 @@ using mindspore::schema::PrimitiveType_Rsqrt;
 using mindspore::schema::PrimitiveType_Sin;
 using mindspore::schema::PrimitiveType_Sqrt;
 using mindspore::schema::PrimitiveType_Square;
+using mindspore::schema::PrimitiveType_Ceil;
 
 namespace mindspore::kernel {
 class ArithmeticSelfCPUKernel : public LiteKernel {
@@ -75,6 +76,9 @@ class ArithmeticSelfCPUKernel : public LiteKernel {
       case PrimitiveType_Floor:
         arithmeticSelf_run_ = ElementFloor;
         break;
+      case PrimitiveType_Ceil:
+        arithmeticSelf_run_ = ElementCeil;
+        break;
       default:
         break;
     }
@@ -100,4 +104,5 @@ class ArithmeticSelfCPUKernel : public LiteKernel {
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_ARITHMETIC_SELF_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_ARITHMETIC_SELF_H_
+

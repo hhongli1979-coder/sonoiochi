@@ -15,11 +15,11 @@
  */
 
 #include "src/runtime/kernel/arm/fp32/transpose.h"
+#include <vector>
 #include "src/runtime/kernel/arm/opclib/transpose.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
-#include <vector>
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -27,7 +27,10 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Transpose;
 
 namespace mindspore::kernel {
-
+namespace {
+    constexpr int kTransposeInputNum = 1;
+    constexpr int kTransposeOutputNum = 1;
+}  // namespace
 int TransposeCPUKernel::Init() {
   auto &inTensor = inputs_.front();
   auto &outTensor = outputs_.front();
@@ -62,8 +65,8 @@ int TransposeCPUKernel::Run() {
   auto *input_shape = &in_shape.front();
   auto *output_shape = &out_shape.front();
 
-  auto ret = DoTranspose(in_data, out_data, input_shape, output_shape,
-                         reinterpret_cast<TransposeParameter *>(opParameter));
+  auto ret =
+    DoTranspose(in_data, out_data, input_shape, output_shape, reinterpret_cast<TransposeParameter *>(opParameter));
   return ret;
 }
 
@@ -94,3 +97,4 @@ kernel::LiteKernel *CpuTransposeFp32KernelCreator(const std::vector<lite::tensor
 
 REG_KERNEL(kCPU, PrimitiveType_Transpose, CpuTransposeFp32KernelCreator)
 }  // namespace mindspore::kernel
+

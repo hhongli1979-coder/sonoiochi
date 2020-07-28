@@ -61,3 +61,4 @@ static const schema::Format DEFAULT_FORMAT = schema::Format_NCHW;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_LITE_COMMON_COMMON_H_
+

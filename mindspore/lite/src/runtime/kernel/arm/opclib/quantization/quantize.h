@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_QUANTIZATION_QUANTIZE_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_QUANTIZATION_QUANTIZE_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_QUANTIZATION_QUANTIZE_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_QUANTIZATION_QUANTIZE_H_
 
 #include <stdint.h>
 #include <math.h>
@@ -58,23 +58,17 @@ struct FcQuantArg {
   int32_t quant_multiplier;
 };
 
-inline void QuantizeMultiplier(double double_multiplier, int32_t *quantized_multiplier, int *shift) {
-  if (quantized_multiplier == nullptr || shift == nullptr) {
-    return;
-  }
-  if (double_multiplier == 0.) {
-    *quantized_multiplier = 0;
-    *shift = 0;
-    return;
-  }
-  const double q = frexp(double_multiplier, shift);
-  auto q_fixed = (int64_t)(round(q * (1ll << 31)));
-  if (q_fixed == (1ll << 31)) {
-    q_fixed /= 2;
-    ++*shift;
-  }
-  *quantized_multiplier = (int32_t)(q_fixed);
-}
+struct MulQuantArg {
+  QuantArg in_quant_args_[2];
+  QuantArg out_quant_arg_;
+  int output_multiplier_;
+  int output_activation_min_;
+  int output_activation_max_;
+  int shift_left_;
+  int shift_right_;
+};
+
+void QuantizeMultiplier(double double_multiplier, int32_t *quantized_multiplier, int *shift);
 
 inline void QuantizeMultiplierSmallerThanOne(double double_multiplier, int32_t *quantized_multiplier,
                                              int *right_shift) {
@@ -86,9 +80,23 @@ inline void QuantizeMultiplierSmallerThanOne(double double_multiplier, int32_t *
   *right_shift = -shift;
 }
 
+inline void QuantizeRoundParameter(double double_multiplier, int32_t *quantized_multiplier, int *left_shift,
+                                   int *right_shift) {
+  int shift;
+  QuantizeMultiplierSmallerThanOne(double_multiplier, quantized_multiplier, &shift);
+  shift = -shift;
+  if (shift < 0) {
+    *left_shift = 0;
+    *right_shift = shift;
+  } else {
+    *left_shift = shift;
+    *right_shift = 0;
+  }
+}
+
 inline uint8_t QuantizeToUint8(float real_value, float scale, int32_t zp) { return round(real_value / scale + zp); }
 
-inline uint8_t QuantizeToInt8(float real_value, float scale, int32_t zp) { return round(real_value / scale + zp); }
+inline int32_t QuantizeToInt8(float real_value, float scale, int32_t zp) { return round(real_value / scale + zp); }
 
 inline void CalculateActivationRangeQuantized(float fmax, float fmin, float scale, int zero_point, int *imax,
                                               int *imin) {
@@ -99,4 +107,4 @@ inline void CalculateActivationRangeQuantized(float fmax, float fmin, float scal
   *imin = qmin < qfmin ? qmin : qfmin;
   *imax = qmax > qfmax ? qmax : qfmax;
 }
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_QUANTIZATION_QUANTIZE_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_QUANTIZATION_QUANTIZE_H_

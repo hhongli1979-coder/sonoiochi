@@ -14,19 +14,19 @@
  * limitations under the License.
  */
 
-#include <cfloat>
 #include "tools/converter/optimizer/fusion/batchnorm_fold_fusion_pass.h"
+#include <cfloat>
+#include <memory>
+#include <string>
+#include <unordered_map>
+#include <utility>
+#include <vector>
 #include "utils/log_adapter.h"
 #include "tools/common/graph_util.h"
 #include "tools/common/tensor_util.h"
 #include "include/errorcode.h"
 #include "schema/inner/model_generated.h"
 #include "src/common/op_utils.h"
-#include <memory>
-#include <string>
-#include <unordered_map>
-#include <utility>
-#include <vector>
 
 namespace mindspore {
 namespace lite {
@@ -141,7 +141,7 @@ STATUS BatchNormFoldFusionPass::DefinePattern() {
   return RET_OK;
 }
 
-STATUS BatchNormFoldFusionPass::DoFusion(MetaGraphT *graph,const std::string &patternName,
+STATUS BatchNormFoldFusionPass::DoFusion(MetaGraphT *graph, const std::string &patternName,
                                          std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) {
   MS_ASSERT(graph != nullptr);
   if (patternName == withPrePatternName) {
@@ -242,11 +242,12 @@ STATUS BatchNormFoldFusionPass::FindTensors() {
   MS_ASSERT(bnFold != nullptr);
   MS_ASSERT(addFold != nullptr);
   if (bnFold->inputIndex.size() != 4) {
-    MS_LOG(ERROR) << "BatchNormFold node should have 4 inputTensor, got " << bnFold->inputIndex.size() << " input tensors";
+    MS_LOG(ERROR) << "BatchNormFold node should have 4 inputTensor, got " << bnFold->inputIndex.size()
+                  << " input tensors";
     return RET_ERROR;
   }
   if (addFold->inputIndex.size() != 5) {
-    MS_LOG(ERROR) << "AddFold node should have 5 inputTensor, got " << addFold->inputIndex.size() <<" input tensors";
+    MS_LOG(ERROR) << "AddFold node should have 5 inputTensor, got " << addFold->inputIndex.size() << " input tensors";
     return RET_ERROR;
   }
   MS_ASSERT(graph->allTensors.size() > bnFold->inputIndex.at(1));
@@ -373,8 +374,8 @@ STATUS BatchNormFoldFusionPass::GenNewBiasTensor() {  // bias has no quant
   return RET_OK;
 }
 
-STATUS BatchNormFoldFusionPass::IsolateNodes(MetaGraphT *graph,
-                                             const std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) {
+STATUS BatchNormFoldFusionPass::IsolateNodes(
+  MetaGraphT *graph, const std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) {
   MS_ASSERT(graph != nullptr);
   auto preConvPath = matchedPath.at(convPatternOpName1);
   auto bnFoldPath = matchedPath.at(bnFoldOpName);
@@ -390,7 +391,7 @@ STATUS BatchNormFoldFusionPass::IsolateNodes(MetaGraphT *graph,
   MS_ASSERT(addFoldPath != nullptr);
   auto status = IsolateOneWayNode(graph, preConvPath->nodeIdx);
   if (status != RET_OK) {
-    MS_LOG(ERROR) << "IsolateOneWayNode " << preConv->name.c_str() <<" failed, error: " << status;
+    MS_LOG(ERROR) << "IsolateOneWayNode " << preConv->name.c_str() << " failed, error: " << status;
     return status;
   }
   std::vector<uint32_t> toDeleteTensorIdxes;
@@ -398,7 +399,7 @@ STATUS BatchNormFoldFusionPass::IsolateNodes(MetaGraphT *graph,
   toDeleteTensorIdxes.insert(toDeleteTensorIdxes.end(), bnFold->outputIndex.begin(), bnFold->outputIndex.end());
   status = RemoveTensor(graph, toDeleteTensorIdxes, true);
   if (status != RET_OK) {
-    MS_LOG(ERROR) << "Remove Tensors of BnFold " << bnFold->name.c_str() <<" failed, error: " << status;
+    MS_LOG(ERROR) << "Remove Tensors of BnFold " << bnFold->name.c_str() << " failed, error: " << status;
     return RET_ERROR;
   }
   status = IsolateOneWayNode(graph, bnFoldPath->nodeIdx);
@@ -496,3 +497,4 @@ BatchNormFoldFusionPass::~BatchNormFoldFusionPass() {
 }
 }  // namespace lite
 }  // namespace mindspore
+

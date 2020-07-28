@@ -79,3 +79,4 @@ bool TopologicalSortPass::IsNodeNonDepend(const std::unique_ptr<schema::CNodeT> 
 }
 }  // namespace lite
 }  // namespace mindspore
+

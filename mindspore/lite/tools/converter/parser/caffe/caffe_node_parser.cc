@@ -62,7 +62,9 @@ schema::TensorT *ConvertWeight(const caffe::BlobProto &proto) {
       buf[i] = proto.double_data(i);
     }
     weight->data.resize(count * sizeof(float));
-    ::memcpy_s(weight->data.data(), count * sizeof(float), reinterpret_cast<uint8_t *>(buf.get()), count * sizeof(float));
+    ::memcpy_s(weight->data.data(), count * sizeof(float),
+               reinterpret_cast<uint8_t *>(buf.get()),
+               count * sizeof(float));
   } else {
     // datatype float
     if (count != proto.data_size()) {
@@ -97,3 +99,4 @@ STATUS ConvertShape(const caffe::BlobProto &proto, std::vector<int32_t> *shape) 
 }  // namespace lite
 }  // namespace mindspore
 //
+

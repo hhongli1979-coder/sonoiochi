@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_BATCH_TO_SPACE_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_BATCH_TO_SPACE_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_FP32_BATCH_TO_SPACE_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_FP32_BATCH_TO_SPACE_H_
 #include "src/runtime/kernel/arm/opclib/op_base.h"
 
 #define BATCH_TO_SPACE_BLOCK_SHAPE_SIZE 2
@@ -29,4 +29,5 @@ struct BatchToSpaceParameter {
 void BatchToSpaceNoCropForNHWC(const float *input, float *output, const int *in_shape, int out_n, const int *block);
 void BatchToSpaceForNHWC(const float *input, float *output, const int *in_shape, int out_n, const int *block,
                          const int *crops);
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_BATCH_TO_SPACE_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_FP32_BATCH_TO_SPACE_H_
+

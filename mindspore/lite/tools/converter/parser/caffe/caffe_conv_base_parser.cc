@@ -215,3 +215,4 @@ STATUS CaffeConvBaseParser::ParseWeight(const caffe::LayerParameter &weight,
 }
 }  // namespace lite
 }  // namespace mindspore
+

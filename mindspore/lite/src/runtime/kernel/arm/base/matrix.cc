@@ -80,3 +80,4 @@ void MatrixMultiply(const float *matrix_a, const float *matrix_b, float *matrix_
   }
 }
 }  // namespace mindspore::kernel
+

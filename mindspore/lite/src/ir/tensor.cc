@@ -15,6 +15,7 @@
  */
 
 #include <vector>
+#include <string>
 #include <utility>
 #include "src/ir/tensor.h"
 #include "securec/include/securec.h"
@@ -319,3 +320,4 @@ MSTensor *MSTensor::CreateTensor(TypeId data_type, const std::vector<int> &shape
 }
 }  // namespace tensor
 }  // namespace mindspore
+

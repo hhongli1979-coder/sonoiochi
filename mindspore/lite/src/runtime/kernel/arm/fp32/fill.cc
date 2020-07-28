@@ -18,8 +18,6 @@
 #include <vector>
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "backend/session/anf_runtime_algorithm.h"
-#include "src/runtime/kernel/arm/opclib/fill.h"
 #include "include/errorcode.h"
 #include "src/runtime/runtime_api.h"
 
@@ -54,7 +52,7 @@ int FillCPUKernel::DoFill(int task_id) {
   int ret = Fill(out_ptr_ + offset, size, src_data_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "FillRun error task_id[" << task_id << "] error_code[" << ret << "]";
-    return RET_ERROR;
+    return ret;
   }
   return RET_OK;
 }
@@ -64,7 +62,7 @@ int FillRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
   auto ret = g_kernel->DoFill(task_id);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "FillRun error task_id[" << task_id << "] error_code[" << ret << "]";
-    return RET_ERROR;
+    return ret;
   }
   return RET_OK;
 }
@@ -77,15 +75,16 @@ int FillCPUKernel::Run() {
   out_ptr_ = reinterpret_cast<float *>(output->Data());
   int ret = LiteBackendParallelLaunch(FillRun, this, thread_sz_count_);
   if (ret != RET_OK) {
-    MS_LOG(ERROR) << "gatherNd error error_code[" << ret << "]";
-    return RET_ERROR;
+    MS_LOG(ERROR) << "FillRun error error_code[" << ret << "]";
+    return ret;
   }
   return RET_OK;
 }
 
 kernel::LiteKernel *CpuFillFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                             const std::vector<lite::tensor::Tensor *> &outputs, OpParameter *opParameter,
-                                             const lite::Context *ctx, const kernel::KernelKey &desc) {
+                                             const std::vector<lite::tensor::Tensor *> &outputs,
+                                             OpParameter *opParameter, const lite::Context *ctx,
+                                             const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
   if (opParameter == nullptr) {
     MS_LOG(ERROR) << "Create kernel failed, opParameter is nullptr, type: PrimitiveType_Fill. ";
@@ -105,3 +104,4 @@ kernel::LiteKernel *CpuFillFp32KernelCreator(const std::vector<lite::tensor::Ten
 
 REG_KERNEL(kCPU, PrimitiveType_Fill, CpuFillFp32KernelCreator)
 }  // namespace mindspore::kernel
+

@@ -36,10 +36,11 @@ int ReshapeCPUKernel::Init() {
 int ReshapeCPUKernel::ReSize() { return RET_OK; }
 
 int ReshapeCPUKernel::Run() {
-  auto input_ptr = reinterpret_cast<float *>(inputs_.at(kInputIndex)->Data());
-  auto output_ptr = reinterpret_cast<float *>(outputs_.at(kOutputIndex)->Data());
+  auto input_ptr = inputs_.at(kInputIndex)->Data();
+  auto output_ptr = outputs_.at(kOutputIndex)->Data();
   size_t data_size = inputs_.at(kInputIndex)->Size();
   Reshape(input_ptr, output_ptr, data_size);
   return RET_OK;
 }
 }  // namespace mindspore::kernel
+

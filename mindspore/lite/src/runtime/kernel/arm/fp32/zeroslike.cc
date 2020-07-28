@@ -16,7 +16,6 @@
 #include "src/runtime/kernel/arm/fp32/zeroslike.h"
 #include <vector>
 #include "schema/model_generated.h"
-#include "backend/session/anf_runtime_algorithm.h"
 #include "src/runtime/kernel/arm/opclib/zeroslike.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
@@ -66,3 +65,4 @@ kernel::LiteKernel *CpuZerosLikeFp32KernelCreator(const std::vector<lite::tensor
 
 REG_KERNEL(kCPU, PrimitiveType_ZerosLike, CpuZerosLikeFp32KernelCreator)
 }  // namespace mindspore::kernel
+

@@ -14,12 +14,10 @@
  * limitations under the License.
  */
 
-
 #include "mindspore/lite/tools/converter/parser/tflite/tflite_util.h"
 #include <map>
 #include <string>
 #include "utils/log_adapter.h"
-using namespace std;
 
 namespace mindspore {
 namespace lite {
@@ -54,7 +52,9 @@ std::map<tflite::BuiltinOperator, std::string> tfMsOpTypeMap{
   {tflite::BuiltinOperator_RELU6, "Relu6"},
   {tflite::BuiltinOperator_TANH, "Tanh"},
   {tflite::BuiltinOperator_RSQRT, "Rsqrt"},
+  {tflite::BuiltinOperator_ARG_MAX, "Argmax"},
   {tflite::BuiltinOperator_SQUARED_DIFFERENCE, "SquaredDifference"},
+  {tflite::BuiltinOperator_FAKE_QUANT, "FakeQuant"},
 };
 
 std::string GetMSOpType(tflite::BuiltinOperator tfliteOpType) {
@@ -66,11 +66,9 @@ std::string GetMSOpType(tflite::BuiltinOperator tfliteOpType) {
 }
 
 std::map<int, TypeId> type_map = {
-  {tflite::TensorType_FLOAT32, TypeId::kNumberTypeFloat32},
-  {tflite::TensorType_FLOAT16, TypeId::kNumberTypeFloat16},
-  {tflite::TensorType_INT32,   TypeId::kNumberTypeInt32},
-  {tflite::TensorType_UINT8,   TypeId::kNumberTypeUInt8},
-  {tflite::TensorType_INT16,   TypeId::kNumberTypeInt16},
+  {tflite::TensorType_FLOAT32, TypeId::kNumberTypeFloat32}, {tflite::TensorType_FLOAT16, TypeId::kNumberTypeFloat16},
+  {tflite::TensorType_INT32, TypeId::kNumberTypeInt32},     {tflite::TensorType_UINT8, TypeId::kNumberTypeUInt8},
+  {tflite::TensorType_INT16, TypeId::kNumberTypeInt16},
 };
 
 TypeId GetTfliteDataType(const tflite::TensorType &tflite_data_type) {

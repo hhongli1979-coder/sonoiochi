@@ -78,7 +78,10 @@ target_link_libraries(mindspore-lite
         mindspore::json
         )
 
+if(BUILD_CONVERTER)
+    add_subdirectory(common/anf_exporter)
+endif()
+
 add_subdirectory(runtime/kernel/arm)
 add_subdirectory(ops)
-add_subdirectory(runtime/kernel/arm/opclib)
 

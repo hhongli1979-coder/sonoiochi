@@ -14,12 +14,12 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_EXPANDDIMS_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_EXPANDDIMS_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_EXPANDDIMS_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_EXPANDDIMS_H_
 
 #include <vector>
 #include "src/lite_kernel.h"
-#include "src/runtime/kernel/arm/opclib/expandDims.h"
+#include "src/runtime/kernel/arm/opclib/fp32/expandDims.h"
 #include "schema/model_generated.h"
 
 #include "include/context.h"
@@ -51,3 +51,4 @@ class ExpandDimsCPUKernel : public LiteKernel {
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_EXPANDDIMS_H_
+

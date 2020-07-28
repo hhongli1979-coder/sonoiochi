@@ -77,3 +77,4 @@ int DepthwiseConv2D::InferShape(std::vector<tensor::Tensor *> inputs_, std::vect
   return RET_OK;
 }
 }  // namespace mindspore::lite
+

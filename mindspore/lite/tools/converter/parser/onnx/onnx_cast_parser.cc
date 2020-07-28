@@ -38,3 +38,4 @@ STATUS OnnxCastParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::Nod
 OnnxNodeRegistrar g_onnxCastParser("Cast", new OnnxCastParser());
 }  // namespace lite
 }  // namespace mindspore
+

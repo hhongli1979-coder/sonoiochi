@@ -75,7 +75,7 @@ int Conv2dTransposeOpenCLKernel::Init() {
 int Conv2dTransposeOpenCLKernel::ReSize() { return 0; }
 
 void Conv2dTransposeOpenCLKernel::PadWeight() {
-  // OHWI to OHWI4(I)4(O)
+  // OHWI to OIHW4(I)4(O)
   ConvParameter *param = reinterpret_cast<ConvParameter *>(opParameter);
   int ci = param->input_channel_;
   int co = param->output_channel_;
@@ -88,9 +88,9 @@ void Conv2dTransposeOpenCLKernel::PadWeight() {
   bool has_bias = origin_bias != nullptr;
   int index = 0;
   for (int co_i = 0; co_i < div_co; co_i++) {
-    for (int kh_i = 0; kh_i < kh; kh_i++) {
-      for (int kw_i = 0; kw_i < kw; kw_i++) {
-        for (int ci_i = 0; ci_i < div_ci; ci_i++) {
+    for (int ci_i = 0; ci_i < div_ci; ci_i++) {
+      for (int kh_i = 0; kh_i < kh; kh_i++) {
+        for (int kw_i = 0; kw_i < kw; kw_i++) {
           for (int ci4_i = 0; ci4_i < 4; ci4_i++) {
             for (int co4_i = 0; co4_i < 4; co4_i++) {
               int co_offset = co_i * 4 + co4_i;
@@ -99,7 +99,7 @@ void Conv2dTransposeOpenCLKernel::PadWeight() {
                 int ori_index = ((co_offset * kh + kh_i) * kw + kw_i) * ci + ci_offset;
                 padWeight_[index++] = origin_weight[ori_index];
               } else {
-                padWeight_[index++] = 0;
+                padWeight_[index++] = 0.;
               }
             }
           }
@@ -138,9 +138,8 @@ int Conv2dTransposeOpenCLKernel::Run() {
   int w = inputs_[0]->shape()[2];
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
   // local size should less than MAX_GROUP_SIZE
-  std::vector<size_t> local = {4, 1, 64};
-  std::vector<size_t> global = {UP_ROUND((size_t)oh / 2 + pad, local[0]),
-                                UP_ROUND((size_t)ow / 2 + pad, local[1]),
+  std::vector<size_t> local = {4, 4, 32};
+  std::vector<size_t> global = {UP_ROUND((size_t)oh / 2, local[0]), UP_ROUND((size_t)ow / 2, local[1]),
                                 UP_ROUND((size_t)co / 4, local[2])};
 
   cl_int2 kernel_size = {kh, kw};
@@ -178,3 +177,4 @@ kernel::LiteKernel *OpenCLConv2dTransposeKernelCreator(const std::vector<lite::t
 
 REG_KERNEL(kGPU, PrimitiveType_DeConv2D, OpenCLConv2dTransposeKernelCreator)
 }  // namespace mindspore::kernel
+

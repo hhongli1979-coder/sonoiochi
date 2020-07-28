@@ -31,7 +31,6 @@ KernelRegistry *KernelRegistry::GetInstance() {
 }
 
 KernelCreator KernelRegistry::GetKernelCreator(const KernelKey &desc) {
-  // find kernel todo hangangqiang move strategy into scheduler
   auto it = creators.find(desc);
   if (it != creators.end()) {
     return it->second;
@@ -57,3 +56,4 @@ bool KernelRegistry::Merge(const std::unordered_map<KernelKey, KernelCreator> &n
 
 const std::map<KernelKey, KernelCreator> &KernelRegistry::GetKernelCreators() { return creators; }
 }  // namespace mindspore::lite
+

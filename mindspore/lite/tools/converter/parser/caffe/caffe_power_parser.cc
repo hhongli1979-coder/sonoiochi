@@ -25,7 +25,7 @@ namespace mindspore {
 namespace lite {
 STATUS CaffePowerParser::Parse(const caffe::LayerParameter &proto,
                                const caffe::LayerParameter &weight,
-			       schema::CNodeT *op,
+                               schema::CNodeT *op,
                                std::vector<schema::TensorT *> *weightVec) {
   std::unique_ptr<schema::PowerT> attr(new schema::PowerT());
   const caffe::PowerParameter powerParam = proto.power_param();
@@ -47,3 +47,4 @@ STATUS CaffePowerParser::Parse(const caffe::LayerParameter &proto,
 CaffeNodeRegistrar g_caffePowerParser("Power", new CaffePowerParser());
 }  // namespace lite
 }  // namespace mindspore
+

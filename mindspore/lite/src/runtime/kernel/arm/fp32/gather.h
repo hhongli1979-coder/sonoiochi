@@ -14,21 +14,18 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_GATHER_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_GATHER_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_GATHER_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_GATHER_H_
 
 #include <vector>
-#include "src/runtime/kernel/arm/opclib/gather.h"
+#include "src/runtime/kernel/arm/opclib/fp32/gather.h"
 #include "src/lite_kernel.h"
-
-
-using mindspore::lite::Context;
 
 namespace mindspore::kernel {
 class GatherCPUKernel : public LiteKernel {
  public:
   GatherCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                  const std::vector<lite::tensor::Tensor *> &outputs, const Context *ctx)
+                  const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx)
       : LiteKernel(parameter, inputs, outputs), thread_count_(ctx->threadNum) {}
   ~GatherCPUKernel() override = default;
 
@@ -44,4 +41,5 @@ class GatherCPUKernel : public LiteKernel {
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_GATHER_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_GATHER_H_
+

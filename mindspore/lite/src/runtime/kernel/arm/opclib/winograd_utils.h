@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_WINOGRAD_UTILS_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_WINOGRAD_UTILS_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_WINOGRAD_UTILS_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_WINOGRAD_UTILS_H_
 
 #ifdef ENABLE_ARM
 #include <arm_neon.h>
@@ -54,4 +54,5 @@ InputTransformUnitFunc GetInputTransFunc(int input_unit);
 
 OutputTransformUnitFunc GetOutputTransFunc(int input_unit, int output_unit);
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_WINOGRAD_UTILS_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_WINOGRAD_UTILS_H_
+

@@ -30,6 +30,7 @@
 #include "src/runtime/kernel/arm/int8/convolution_int8.h"
 #include "src/runtime/kernel/arm/int8/convolution_3x3_int8.h"
 #include "src/runtime/kernel/arm/int8/convolution_depthwise_int8.h"
+#include "src/runtime/kernel/arm/int8/deconvolution_depthwise_int8.h"
 #include "schema/model_generated.h"
 #include "src/kernel_factory.h"
 #include "include/errorcode.h"
@@ -144,34 +145,26 @@ int ConvolutionBaseCPUKernel::SetQuantParam() {
   conv_quant_arg_->quant_multiplier_ = reinterpret_cast<int32_t *>(malloc(sizeof(int32_t)));
   conv_quant_arg_->out_act_min_ = reinterpret_cast<int32_t *>(malloc(sizeof(int32_t)));
   conv_quant_arg_->out_act_max_ = reinterpret_cast<int32_t *>(malloc(sizeof(int32_t)));
-  conv_param_->conv_quant_arg_ = *conv_quant_arg_;
 
   double real_multiplier = weight_quant_arg.scale * input_quant_arg.scale / output_quant_arg.scale;
-  conv_param_->conv_quant_arg_.real_multiplier_[0] = real_multiplier;
-  int shift;
-  QuantizeMultiplierSmallerThanOne(real_multiplier, &conv_param_->conv_quant_arg_.quant_multiplier_[0], &shift);
-  shift = -shift;
-  if (shift < 0) {
-    conv_param_->conv_quant_arg_.left_shift_[0] = 0;
-    conv_param_->conv_quant_arg_.right_shift_[0] = shift;
-  } else {
-    conv_param_->conv_quant_arg_.left_shift_[0] = shift;
-    conv_param_->conv_quant_arg_.right_shift_[0] = 0;
-  }
-  CalculateOutActivationRange(conv_param_);
+  conv_quant_arg_->real_multiplier_[0] = real_multiplier;
+  QuantizeRoundParameter(real_multiplier, &conv_quant_arg_->quant_multiplier_[0], &conv_quant_arg_->left_shift_[0],
+                         &conv_quant_arg_->right_shift_[0]);
+
   conv_param_->conv_quant_arg_ = *conv_quant_arg_;
+  ComputeQuantOutRange(conv_param_);
   return RET_OK;
 }
 
-void CalculateOutActivationRange(ConvParameter *conv_param) {
-  int32_t min = std::numeric_limits<uint8_t>::min();
-  int32_t max = std::numeric_limits<uint8_t>::max();
+void ComputeQuantOutRange(ConvParameter *conv_param) {
+  int32_t min = std::numeric_limits<int8_t>::min();
+  int32_t max = std::numeric_limits<int8_t>::max();
   float scale = conv_param->conv_quant_arg_.quant_args_[2][0].scale_;
   int32_t zp = conv_param->conv_quant_arg_.quant_args_[2][0].zp_;
   bool is_relu = conv_param->is_relu_;
   bool is_relu6 = conv_param->is_relu6_;
-  uint8_t quantized_zero = QuantizeToUint8(0, scale, zp);
-  uint8_t quantized_six = QuantizeToUint8(6, scale, zp);
+  int32_t quantized_zero = QuantizeToInt8(0, scale, zp);
+  int32_t quantized_six = QuantizeToInt8(6, scale, zp);
   if (is_relu) {
     min = min > quantized_zero ? min : quantized_zero;
   } else if (is_relu6) {
@@ -359,9 +352,9 @@ kernel::LiteKernel *CpuConvDwKernelCreator(const std::vector<lite::tensor::Tenso
   kernel::LiteKernel *kernel = nullptr;
   switch (data_type) {
     case kNumberTypeInt8:
+      kernel = CpuConvDwInt8KernelCreator(inputs, outputs, opParameter, ctx);
       break;
     case kNumberTypeUInt8:
-      kernel = CpuConvDwInt8KernelCreator(inputs, outputs, opParameter, ctx);
       break;
 #ifdef ENABLE_FP16
     case kNumberTypeFloat16:
@@ -387,10 +380,21 @@ kernel::LiteKernel *CpuConvDwKernelCreator(const std::vector<lite::tensor::Tenso
   return kernel;
 }
 
-kernel::LiteKernel *CpDeconvDwFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                                const std::vector<lite::tensor::Tensor *> &outputs,
-                                                OpParameter *opParameter, const lite::Context *ctx) {
+kernel::LiteKernel *CpuDeconvDwFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
+                                                 const std::vector<lite::tensor::Tensor *> &outputs,
+                                                 OpParameter *opParameter, const lite::Context *ctx) {
   auto kernel = new (std::nothrow) DeconvolutionDepthwiseCPUKernel(opParameter, inputs, outputs, ctx);
+  if (kernel == nullptr) {
+    MS_LOG(ERROR) << "kernel is nullptr.";
+    return nullptr;
+  }
+  return kernel;
+}
+
+kernel::LiteKernel *CpuDeconvDwInt8KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
+                                                 const std::vector<lite::tensor::Tensor *> &outputs,
+                                                 OpParameter *opParameter, const lite::Context *ctx) {
+  auto kernel = new (std::nothrow) DeconvolutionDepthwiseInt8CPUKernel(opParameter, inputs, outputs, ctx);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "kernel is nullptr.";
     return nullptr;
@@ -408,8 +412,11 @@ kernel::LiteKernel *CpuDeconvDwKernelCreator(const std::vector<lite::tensor::Ten
   auto data_type = input_tensor->data_type();
   kernel::LiteKernel *kernel = nullptr;
   switch (data_type) {
+    case kNumberTypeInt8:
+      kernel = CpuDeconvDwInt8KernelCreator(inputs, outputs, opParameter, ctx);
+      break;
     case kNumberTypeFloat32:
-      kernel = CpDeconvDwFp32KernelCreator(inputs, outputs, opParameter, ctx);
+      kernel = CpuDeconvDwFp32KernelCreator(inputs, outputs, opParameter, ctx);
       break;
     default:
       break;

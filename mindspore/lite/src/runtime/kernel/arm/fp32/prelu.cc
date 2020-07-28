@@ -16,7 +16,6 @@
 #include "src/runtime/kernel/arm/fp32/prelu.h"
 #include <vector>
 #include "schema/model_generated.h"
-#include "backend/session/anf_runtime_algorithm.h"
 #include "src/runtime/kernel/arm/opclib/prelu.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
@@ -64,8 +63,9 @@ int PReluCPUKernel::Run() {
 }
 
 kernel::LiteKernel *CpuPReluFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                              const std::vector<lite::tensor::Tensor *> &outputs, OpParameter *opParameter,
-                                              const lite::Context *ctx, const kernel::KernelKey &desc) {
+                                              const std::vector<lite::tensor::Tensor *> &outputs,
+                                              OpParameter *opParameter, const lite::Context *ctx,
+                                              const kernel::KernelKey &desc) {
   if (opParameter == nullptr) {
     MS_LOG(ERROR) << "input opParameter is nullptr!";
     return nullptr;
@@ -88,3 +88,4 @@ kernel::LiteKernel *CpuPReluFp32KernelCreator(const std::vector<lite::tensor::Te
 
 REG_KERNEL(kCPU, PrimitiveType_Prelu, CpuPReluFp32KernelCreator)
 }  // namespace mindspore::kernel
+

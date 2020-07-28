@@ -14,14 +14,14 @@
  * limitations under the License.
  */
 
-#include "src/runtime/kernel/arm/fp32/split.h"
+#include <string.h>
 #include <vector>
+#include "src/runtime/kernel/arm/fp32/split.h"
 #include "src/runtime/kernel/arm/opclib/split.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
 #include "src/runtime/runtime_api.h"
-#include <string.h>
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -85,7 +85,7 @@ int SplitCPUKernel::Split(int task_id) {
 }
 
 int SplitRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
-  auto g_kernel = (SplitCPUKernel *)cdata;
+  auto g_kernel = reinterpret_cast<SplitCPUKernel *>(cdata);
   auto ret = g_kernel->Split(task_id);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "SplitRun error task_id[" << task_id << "] error_code[" << ret << "]";
@@ -105,8 +105,9 @@ int SplitCPUKernel::Run() {
 }
 
 kernel::LiteKernel *CpuSplitFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                              const std::vector<lite::tensor::Tensor *> &outputs, OpParameter *opParameter,
-                                              const lite::Context *ctx, const kernel::KernelKey &desc) {
+                                              const std::vector<lite::tensor::Tensor *> &outputs,
+                                              OpParameter *opParameter, const lite::Context *ctx,
+                                              const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_Split);
   auto *kernel = new (std::nothrow) SplitCPUKernel(opParameter, inputs, outputs, ctx);

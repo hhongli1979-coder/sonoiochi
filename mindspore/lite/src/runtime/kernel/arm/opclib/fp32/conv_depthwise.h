@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_P32_CONV_DEPTHWISE_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_P32_CONV_DEPTHWISE_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_P32_CONV_DEPTHWISE_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_P32_CONV_DEPTHWISE_H_
 
 #include "src/runtime/kernel/arm/opclib/conv_parameter.h"
 
@@ -27,10 +27,8 @@ struct SlidingWindowParam {
   int c_block_;
   int block_channel_;
   int out_step_;
-  int out_step_block_;
   int out_h_step_;
   int in_step_;
-  int in_step_block_;
   int in_h_step_;
   int in_sh_step_;  // stride H
   int in_sw_step_;  // stride W
@@ -47,4 +45,5 @@ void ConvDwC4Fp32(float *output_data, const float *input_data, const float *weig
 void DeconvDwC4Fp32(float *output_data, const float *input_data, const float *weight_data, const float *bias_data,
                     const ConvParameter *conv_param, const SlidingWindowParam *sliding, int task_id);
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_P32_CONV_DEPTHWISE_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_P32_CONV_DEPTHWISE_H_
+

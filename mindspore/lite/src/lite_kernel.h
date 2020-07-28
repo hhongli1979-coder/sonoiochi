@@ -22,7 +22,7 @@
 #include <arm_neon.h>
 #endif
 #include "src/runtime/kernel/arm/opclib/op_base.h"
-//#include "backend/kernel_compiler/kernel.h"
+// #include "backend/kernel_compiler/kernel.h"
 #include "include/context.h"
 #include "src/ir/tensor.h"
 #include "src/ops/ops.h"
@@ -33,7 +33,7 @@ using FLOAT_t = float16_t;
 using FLOAT_t = float;
 #endif
 
-//using mindspore::kernel::AddressPtr;
+// using mindspore::kernel::AddressPtr;
 namespace mindspore::kernel {
 enum KERNEL_ARCH { kCPU, kGPU, kNPU, kInferShape };
 struct KernelKey {
@@ -57,7 +57,7 @@ struct CallBackParam {
 using KernelCallBack = std::function<bool(std::vector<lite::tensor::Tensor *> inputs,
                                           std::vector<lite::tensor::Tensor *> outputs, const CallBackParam &opInfo)>;
 
-//class LiteKernel : public KernelMod {
+// class LiteKernel : public KernelMod {
 class LiteKernel {
  public:
   LiteKernel() = default;
@@ -66,23 +66,23 @@ class LiteKernel {
       : opParameter(parameter), inputs_(inputs), outputs_(outputs) {
     this->in_kernel_.clear();
     this->out_kernel_.clear();
-  };
+  }
 
   virtual ~LiteKernel() { delete opParameter; }
 
-//  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-//              const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
-//    return false;
-//  };
-//
-//  const std::vector<size_t> &GetInputSizeList() const override { return {}; }
-//
-//  const std::vector<size_t> &GetOutputSizeList() const override { return {}; }
-//
-//  const std::vector<size_t> &GetWorkspaceSizeList() const override { return {}; }
+  //  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+  //              const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
+  //    return false;
+  //  };
+  //
+  //  const std::vector<size_t> &GetInputSizeList() const override { return {}; }
+  //
+  //  const std::vector<size_t> &GetOutputSizeList() const override { return {}; }
+  //
+  //  const std::vector<size_t> &GetWorkspaceSizeList() const override { return {}; }
 
-  virtual int Prepare() { return -1; };
-  virtual int Init() { return -1; };
+  virtual int Prepare() { return -1; }
+  virtual int Init() { return -1; }
   virtual int ReSize() { return -1; }
   virtual int Run() { return -1; }
 
@@ -148,9 +148,9 @@ class SubGraphKernel : public LiteKernel {
         outputs_(outputs),
         inkernels_(inKernels),
         outkernels_(outKernels),
-        nodes_(nodes){};
+        nodes_(nodes) {}
 
-  virtual int Init() { return -1; };
+  virtual int Init() { return -1; }
   virtual int InferShape() { return -1; }
   virtual int ReSize() { return -1; }
   virtual int Run() { return -1; }
@@ -186,3 +186,4 @@ class LiteKernelUtil {
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_LITE_KERNEL_H_
+

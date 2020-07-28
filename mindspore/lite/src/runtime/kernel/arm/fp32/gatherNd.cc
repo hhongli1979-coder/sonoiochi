@@ -96,7 +96,7 @@ int GatherNdCPUKernel::DoGatherNd(int task_id) {
   auto ret = GatherNd(in_ptr_, out_ptr_ + offset * area_, in_offset_ + offset, area_, count);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "GatherNdRun error task_id[" << task_id << "] error_code[" << ret << "]";
-    return RET_ERROR;
+    return ret;
   }
   return RET_OK;
 }
@@ -106,7 +106,7 @@ int GatherNdRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
   auto ret = g_kernel->DoGatherNd(task_id);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "GatherNdRun error task_id[" << task_id << "] error_code[" << ret << "]";
-    return RET_ERROR;
+    return ret;
   }
   return RET_OK;
 }
@@ -117,14 +117,15 @@ int GatherNdCPUKernel::Run() {
   int ret = LiteBackendParallelLaunch(GatherNdRun, this, thread_sz_count_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "gatherNd error error_code[" << ret << "]";
-    return RET_ERROR;
+    return ret;
   }
   return RET_OK;
 }
 
 kernel::LiteKernel *CpuGatherNdFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                                 const std::vector<lite::tensor::Tensor *> &outputs, OpParameter *opParameter,
-                                                 const lite::Context *ctx, const kernel::KernelKey &desc) {
+                                                 const std::vector<lite::tensor::Tensor *> &outputs,
+                                                 OpParameter *opParameter, const lite::Context *ctx,
+                                                 const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_GatherNd);
 
@@ -144,3 +145,4 @@ kernel::LiteKernel *CpuGatherNdFp32KernelCreator(const std::vector<lite::tensor:
 
 REG_KERNEL(kCPU, PrimitiveType_GatherNd, CpuGatherNdFp32KernelCreator)
 }  // namespace mindspore::kernel
+

@@ -38,7 +38,7 @@ STATUS OnnxReluParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::Nod
 
 STATUS OnnxPReluParser::Parse(const onnx::GraphProto &onnx_graph,
                               const onnx::NodeProto &onnx_node,
-			      schema::CNodeT *op) {
+                              schema::CNodeT *op) {
   if (onnx_node.input_size() != 2) {
     // MS_LOGE("input num is not 2")
     return RET_PARAM_INVALID;
@@ -47,7 +47,7 @@ STATUS OnnxPReluParser::Parse(const onnx::GraphProto &onnx_graph,
   std::vector<onnx::TensorProto> params;
   for (int i = 0; i < onnx_node.input_size(); ++i) {
     const auto &input_name = onnx_node.input(i);
-    for ( const auto &it: onnx_graph.initializer() ) {
+    for ( const auto &it : onnx_graph.initializer() ) {
       if (it.name() == "input_name") {
         params.push_back(it);
         break;
@@ -78,3 +78,4 @@ OnnxNodeRegistrar g_onnxLeakyReluParser("LeakyRelu", new OnnxLeakeyReluParser())
 OnnxNodeRegistrar g_onnxPReluParser("Prelu", new OnnxPReluParser());
 }  // namespace lite
 }  // namespace mindspore
+

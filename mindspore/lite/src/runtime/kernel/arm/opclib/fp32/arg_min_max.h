@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_ARG_MIN_MAX_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_ARG_MIN_MAX_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_FP32_ARG_MIN_MAX_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_FP32_ARG_MIN_MAX_H_
 
 #ifdef ENABLE_NEON
 #include <arm_neon.h>
@@ -33,4 +33,5 @@ struct ArgMinMaxParameter {
 
 void ArgMax(const float *input, const int *shape, int dims_number, int axis, bool out_value, float *output);
 void ArgMin(const float *input, const int *shape, int dims_number, int axis, bool out_value, float *output);
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_ARG_MIN_MAX_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_FP32_ARG_MIN_MAX_H_
+

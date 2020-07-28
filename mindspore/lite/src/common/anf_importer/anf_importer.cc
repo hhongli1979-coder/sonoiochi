@@ -178,6 +178,7 @@ AnfNodePtr AnfImporter::GetNode(int tensor_id) {
   return n->second;
 }
 
-void AnfImporter::AddNode(int tensor_id, AnfNodePtr node) { nodes_[tensor_id]=std::move(node); }
+void AnfImporter::AddNode(int tensor_id, AnfNodePtr node) { nodes_[tensor_id] = std::move(node); }
 }  // namespace lite
 }  // namespace mindspore
+

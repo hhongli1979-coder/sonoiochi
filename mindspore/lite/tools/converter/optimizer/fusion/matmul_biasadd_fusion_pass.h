@@ -17,13 +17,13 @@
 #ifndef MINDSPORE_PREDICT_MATMUL_BIASADD_FUSION_PASS_H
 #define MINDSPORE_PREDICT_MATMUL_BIASADD_FUSION_PASS_H
 
-#include "tools/converter/optimizer/fusion/fusion_pass.h"
-#include "tools/common/graph_util.h"
 #include <string>
 #include <unordered_map>
 #include <memory>
 #include <algorithm>
 #include <utility>
+#include "tools/converter/optimizer/fusion/fusion_pass.h"
+#include "tools/common/graph_util.h"
 
 namespace mindspore {
 namespace lite {
@@ -37,14 +37,15 @@ class MatMulBiasAddFusionPass : public FusionPass {
 
   STATUS DefinePattern() override;
 
-  STATUS DoFusion(MetaGraphT *graph,const std::string &patternName,
+  STATUS DoFusion(MetaGraphT *graph, const std::string &patternName,
                   std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) override;
 
   STATUS Run(MetaGraphT *graph) override;
 
  protected:
-  static STATUS AddFullConnectionBiasTensor(const std::shared_ptr<Path>& matMulPath, const std::shared_ptr<Path>& dstPath,
-                                     MetaGraphT *subGraph);
+  static STATUS AddFullConnectionBiasTensor(const std::shared_ptr<Path>& matMulPath,
+                                            const std::shared_ptr<Path>& dstPath,
+                                            MetaGraphT *subGraph);
   STATUS InsertTransposeNode(MetaGraphT *subGraph, const std::shared_ptr<Path>& matMulPath);
 
  protected:
@@ -80,3 +81,4 @@ class MatMulBiasAddFusionPass : public FusionPass {
 }  // namespace mindspore
 
 #endif  // MINDSPORE_PREDICT_MATMUL_BIASADD_FUSION_PASS_H
+

@@ -14,27 +14,20 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SCATTER_ND_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SCATTER_ND_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_SCATTER_ND_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_SCATTER_ND_H_
 
-
+#include <vector>
 #include "src/lite_kernel.h"
 #include "src/runtime/kernel/arm/opclib/scatter_nd.h"
 
 namespace mindspore::kernel {
-namespace {
-constexpr int kScatterNDInputNum = 3;
-constexpr int kScatterNDOutputNum = 1;
-constexpr int kScatterShapeIndex = 0;
-constexpr int kScatterIndicesIndex = 1;
-constexpr int kScatterUpdateIndex = 2;
-}  // namespace
 
 class ScatterNDCPUKernel : public LiteKernel {
  public:
   explicit ScatterNDCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
                               const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx)
-      : LiteKernel(parameter, inputs, outputs), thread_num_(ctx->threadNum) {};
+      : LiteKernel(parameter, inputs, outputs), thread_num_(ctx->threadNum) {}
   ~ScatterNDCPUKernel() override = default;
 
   int Init() override;
@@ -55,4 +48,5 @@ class ScatterNDCPUKernel : public LiteKernel {
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SCATTER_ND_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_SCATTER_ND_H_
+

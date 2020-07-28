@@ -53,7 +53,7 @@ void WinogradInputTransform(const float *input_data, float *trans_input, float *
         for (int j = 0; j < (interval_x_e - interval_x_s); j++) {
           int src_x_offset = src_y_offset + j * ic4 * C4NUM;
           int dst_x_offset = dst_y_offset + j * C4NUM;
-          float *src_addr = (float *)input_data + src_x_offset;
+          float *src_addr = (float *)(input_data) + src_x_offset;
           float *dst_addr = tmp_data + dst_x_offset;
 #ifdef ENABLE_NEON
           vst1q_f32(dst_addr, vld1q_f32(src_addr));
@@ -305,7 +305,7 @@ void Conv3x3Fp32InputTransform(const float *input_data, float *trans_input, floa
         for (int j = 0; j < (real_x_end - real_x_start); j++) {
           int src_x_offset = src_y_offset + j * ic4 * C4NUM;
           int dst_x_offset = dst_y_offset + j * C4NUM;
-          float *src_addr = (float *)input_data + src_x_offset;
+          float *src_addr = (float *)(input_data) + src_x_offset;
           float *dst_addr = tmp_data + dst_x_offset;
 #ifdef ENABLE_NEON
           vst1q_f32(dst_addr, vld1q_f32(src_addr));
@@ -881,7 +881,7 @@ void Conv3x3Fp16InputTransform(const float16_t *input_data, float16_t *trans_inp
         for (int j = 0; j < (real_x_end - real_x_start); j++) {
           int src_x_offset = src_y_offset + j * input_channel;
           int dst_x_offset = dst_y_offset + j * C4NUM;
-          float16_t *src_addr = (float16_t *)input_data + src_x_offset;
+          float16_t *src_addr = (float16_t *)(input_data) + src_x_offset;
           float16_t *dst_addr = tmp_data + dst_x_offset;
           dst_addr[0] = src_addr[0];
           dst_addr[1] = src_addr[1];
@@ -1666,7 +1666,7 @@ void Conv3x3Int8FilterTransform(const int16_t *weight_data, int16_t *trans_weigh
   }
 }
 
-void Conv3x3Uint8OutputUnit(const int32_t *gemm_out, const int32_t *bias_data, uint8_t *output_data, bool h_not_bound,
+void Conv3x3Uint8OutputUnit(const int32_t *gemm_out, const int32_t *bias_data, int8_t *output_data, bool h_not_bound,
                             bool w_not_bound, int output_w, int real_num, ConvParameter *conv_param) {
   int left_shift = conv_param->conv_quant_arg_.left_shift_[0];
   int right_shift = conv_param->conv_quant_arg_.right_shift_[0];
@@ -1837,21 +1837,21 @@ void Conv3x3Uint8OutputUnit(const int32_t *gemm_out, const int32_t *bias_data, u
     d11 = d11 > out_min ? d11 : out_min;
     d11 = d11 < out_max ? d11 : out_max;
 
-    (output_data + i)[0] = (uint8_t)d00;
+    (output_data + i)[0] = (int8_t)d00;
     if (w_not_bound) {
-      (output_data + i + C4NUM)[0] = (uint8_t)d01;
+      (output_data + i + C4NUM)[0] = (int8_t)d01;
     }
     if (h_not_bound) {
-      (output_data + i + output_w * C4NUM)[0] = (uint8_t)d10;
+      (output_data + i + output_w * C4NUM)[0] = (int8_t)d10;
       if (w_not_bound) {
-        (output_data + i + output_w * C4NUM + C4NUM)[0] = (uint8_t)d11;
+        (output_data + i + output_w * C4NUM + C4NUM)[0] = (int8_t)d11;
       }
     }
   }
 #endif
 }
 
-void Conv3x3Uint8OutputTransform(const int32_t *gemm_out, uint8_t *out_data, const int32_t *bias_data, int start_index,
+void Conv3x3Uint8OutputTransform(const int32_t *gemm_out, int8_t *out_data, const int32_t *bias_data, int start_index,
                                  int real_cal_num, int out_w_block, ConvParameter *conv_param) {
   int output_channel = conv_param->output_channel_;
   int output_w = conv_param->output_w_;
@@ -1870,7 +1870,7 @@ void Conv3x3Uint8OutputTransform(const int32_t *gemm_out, uint8_t *out_data, con
       int dst_oc4_offset = dst_tile_offset + j * C4NUM * output_h * output_w;
       const int32_t *src_ptr = gemm_out + src_oc4_offset;
       const int32_t *bias_ptr = bias_data + j * C4NUM;
-      uint8_t *dst_ptr = out_data + dst_oc4_offset;
+      int8_t *dst_ptr = out_data + dst_oc4_offset;
 
       // output transform
       int real_num = (output_channel - j * C4NUM) < C4NUM ? (output_channel - j * C4NUM) : C4NUM;
@@ -1880,3 +1880,4 @@ void Conv3x3Uint8OutputTransform(const int32_t *gemm_out, uint8_t *out_data, con
     }
   }
 }
+

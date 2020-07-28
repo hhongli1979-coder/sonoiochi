@@ -24,7 +24,8 @@
 #include <tuple>
 
 #include "ir/dtype/type.h"
-#include "utils/base_ref.h"
+#include "abstract/abstract_value.h"
+#include "utils/base_ref_extends.h"
 
 namespace mindspore {
 // Supported meta type

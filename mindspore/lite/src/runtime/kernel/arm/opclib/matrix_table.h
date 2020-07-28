@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_MATRIX_TABLE_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_MATRIX_TABLE_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_MATRIX_TABLE_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_MATRIX_TABLE_H_
 
 inline void MatrixG4x2(float *matrix_data) {
   matrix_data[0] = 1.0f;
@@ -508,4 +508,5 @@ inline void MatrixGT7x8(float *matrix_data) {
   matrix_data[55] = 1.0f;
 }
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_MATRIX_TABLE_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_MATRIX_TABLE_H_
+

@@ -14,11 +14,11 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_GATHERND_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_GATHERND_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_GATHERND_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_GATHERND_H_
 
 #include <vector>
-#include "src/runtime/kernel/arm/opclib/gatherNd.h"
+#include "src/runtime/kernel/arm/opclib/fp32/gatherNd.h"
 #include "src/lite_kernel.h"
 
 #include "include/context.h"
@@ -52,4 +52,5 @@ class GatherNdCPUKernel : public LiteKernel {
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_GATHERND_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_GATHERND_H_
+

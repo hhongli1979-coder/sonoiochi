@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_COMMON_FUNC_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_COMMON_FUNC_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_COMMON_FUNC_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_COMMON_FUNC_H_
 
 #include <stdint.h>
 #include <stdio.h>
@@ -27,10 +27,12 @@
 extern "C" {
 #endif
 
+int8_t MinInt8(int8_t a, int8_t b);
+int8_t MaxInt8(int8_t a, int8_t b);
 void ReluFp32(float *data, int ele_num);
 void Relu6Fp32(float *data, int ele_num);
-void PostFuncInt8(const int *in, const int *bias, int8_t *out, int oc, int plane, int oc8, int plane8, int multiplier,
-                  int shift, int zp, int8_t mini, int8_t maxi);
+void PostFuncInt8(const int *in, const int *bias, int8_t *out, int oc, int plane, int plane8, int32_t multiplier,
+                  int32_t left_shift, int32_t right_shift, int32_t zp, int8_t mini, int8_t maxi);
 void IndirectGemmFp32_8x8(float *output, const float *input, const float *weight, const float *bias, size_t step,
                           size_t ic4, size_t output_channel, size_t offset, size_t mode, size_t writeC4, size_t relu,
                           size_t relu6);
@@ -51,4 +53,5 @@ void Relu(float *data, size_t element4);
 }
 #endif
 
-#endif /* MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_COMMON_FUNC_H_ */
+#endif /* MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_COMMON_FUNC_H_ */
+

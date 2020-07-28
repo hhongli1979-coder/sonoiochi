@@ -23,7 +23,7 @@
 #include "tools/common/node_util.h"
 #include "mindspore/lite/schema/inner/model_generated.h"
 
-using namespace std;
+// using namespace std;
 
 namespace mindspore {
 namespace lite {
@@ -40,3 +40,4 @@ class OnnxNodeParser {
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MS_ONNX_NODE_PARSER_H
+

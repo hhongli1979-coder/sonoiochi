@@ -123,3 +123,4 @@ class ThreadPool {
 }  // namespace mindspore
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_THREAD_POOL_H_
+

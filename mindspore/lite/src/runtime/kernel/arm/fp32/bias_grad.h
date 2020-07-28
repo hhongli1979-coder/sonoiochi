@@ -20,7 +20,7 @@
 #include "ir/anf.h"
 
 //#include "src/runtime/kernel/arm/opclib/op_attribute.h"
-#include "src/runtime/kernel/arm/opclib/arithmetic.h"
+#include "src/runtime/kernel/arm/opclib/fp32/arithmetic.h"
 //#include "src/runtime/kernel/arm/opclib/opclib.h"
 
 namespace mindspore::kernel {

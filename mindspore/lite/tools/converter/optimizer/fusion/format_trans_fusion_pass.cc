@@ -14,6 +14,9 @@
  * limitations under the License.
  */
 
+#include <string>
+#include <unordered_map>
+#include <memory>
 #include "tools/converter/optimizer/fusion/format_trans_fusion_pass.h"
 #include "utils/log_adapter.h"
 #include "securec/include/securec.h"
@@ -21,9 +24,6 @@
 #include "tools/common/graph_util.h"
 #include "include/errorcode.h"
 #include "mindspore/lite/schema/inner/model_generated.h"
-#include <string>
-#include <unordered_map>
-#include <memory>
 
 namespace mindspore {
 namespace lite {
@@ -129,7 +129,7 @@ STATUS FormatTransFusionPass::DefinePattern() {
 
 STATUS FormatTransFusionPass::Run(schema::MetaGraphT *graph) { return FusionPass::Run(graph); }
 
-STATUS FormatTransFusionPass::DoFusion(schema::MetaGraphT *graph,const std::string &patternName,
+STATUS FormatTransFusionPass::DoFusion(schema::MetaGraphT *graph, const std::string &patternName,
                                        std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) {
   MS_ASSERT(graph != nullptr);
   if (matchedPath.size() != kFormatTransMatchPathLen2 && matchedPath.size() != kFormatTransMatchPathLen3) {
@@ -181,4 +181,5 @@ STATUS FormatTransFusionPass::DoFusion(schema::MetaGraphT *graph,const std::stri
 }
 }  // namespace lite
 }  // namespace mindspore
+
 

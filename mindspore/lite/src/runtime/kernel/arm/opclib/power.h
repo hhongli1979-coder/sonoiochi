@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_POWER_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_POWER_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_POWER_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_POWER_H_
 #include <math.h>
 #include "src/runtime/kernel/arm/opclib/op_base.h"
 
@@ -26,10 +26,11 @@ struct PowerParameter {
   float shift_;
 };
 
-inline void Power(const float *input_data, float *output_data, int size, float power, float scale, float shift) {
-  for (int i = 0; i < size; ++i) {
+inline void Power(const float *input_data, float *output_data, int len, float power, float scale, float shift) {
+  for (int i = 0; i < len; ++i) {
     output_data[i] = pow((scale * input_data[i] + shift), power);
   }
 }
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_POWER_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_POWER_H_
+

@@ -17,10 +17,10 @@
 #ifndef MINDSPORE_PREDICT_BATCHNORM_FOLD_FUSION_PASS_H
 #define MINDSPORE_PREDICT_BATCHNORM_FOLD_FUSION_PASS_H
 
-#include "tools/converter/optimizer/fusion/fusion_pass.h"
 #include <unordered_map>
 #include <memory>
 #include <string>
+#include "tools/converter/optimizer/fusion/fusion_pass.h"
 
 namespace mindspore {
 namespace lite {
@@ -38,7 +38,7 @@ class BatchNormFoldFusionPass : public FusionPass {
 
   STATUS DefinePattern() override;
 
-  STATUS DoFusion(MetaGraphT *graph,const std::string &patternName,
+  STATUS DoFusion(MetaGraphT *graph, const std::string &patternName,
                   std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) override;
 
   STATUS Run(MetaGraphT *graph) override;

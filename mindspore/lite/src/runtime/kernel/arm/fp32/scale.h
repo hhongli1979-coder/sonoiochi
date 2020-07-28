@@ -14,24 +14,19 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SCALE_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SCALE_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_SCALE_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_SCALE_H_
 
 #include <vector>
 #include "src/lite_kernel.h"
 
-
 namespace mindspore::kernel {
-namespace {
-constexpr int kScaleInputNum = 1;
-constexpr int kScaleOutputNum = 1;
-}  // namespace
 
 class ScaleCPUKernel : public LiteKernel {
  public:
   explicit ScaleCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
                           const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx)
-      : LiteKernel(parameter, inputs, outputs), thread_num_(ctx->threadNum) {};
+      : LiteKernel(parameter, inputs, outputs), thread_num_(ctx->threadNum) {}
   ~ScaleCPUKernel() override = default;
 
   int Init() override;
@@ -53,4 +48,5 @@ class ScaleCPUKernel : public LiteKernel {
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SCALE_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_SCALE_H_
+

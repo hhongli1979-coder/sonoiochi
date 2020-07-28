@@ -34,3 +34,4 @@ class IsolatedNodeRemovePass : public GraphPass {
 }  // namespace mindspore
 
 #endif  // MINDSPORE_PREDICT_ISOLATED_NODE_REMOVE_PASS_H
+

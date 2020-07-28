@@ -33,3 +33,4 @@ class CaffeConverter : public Converter {
 }  // namespace mindspore::lite
 
 #endif  // MINDSPORE_CCSRC_TOOLS_LITE_CONVERTER_PARSER_CAFFE_CAFFE_CONVERTER_H_
+

@@ -3748,7 +3748,7 @@ int SelectOutputUnit(ConvParameter *conv_param) {
   auto out_channel = conv_param->output_channel_;
   int out_plane = out_h * out_w;
 
-  int max_unit = ::sqrt(static_cast<float>(out_plane));
+  int max_unit = ::sqrt((float)(out_plane));
   max_unit = max_unit > MIN_UNIT ? max_unit : MIN_UNIT;
   max_unit = max_unit < MAX_UNIT ? max_unit : MAX_UNIT;
   int output_unit = 1;
@@ -3801,3 +3801,4 @@ OutputTransformUnitFunc GetOutputTransFunc(int input_unit, int output_unit) {
     return nullptr;
   }
 }
+

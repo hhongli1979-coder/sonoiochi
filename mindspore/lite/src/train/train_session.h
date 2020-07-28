@@ -28,7 +28,6 @@ namespace lite::tensor {
 class Tensor;
 }
 namespace session {
-// todo hangangqiang
 struct KernelRelation {
     std::string node_full_name;
     std::vector<tensor::Tensor *> input_tensor;
@@ -63,3 +62,4 @@ MS_REG_SESSION(kCPUDevice, TrainSession);
 }  // namespace session
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_TRAIN_TRAIN_SESSION_H_
+

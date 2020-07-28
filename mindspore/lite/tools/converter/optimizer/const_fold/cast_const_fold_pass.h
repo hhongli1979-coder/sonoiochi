@@ -37,3 +37,4 @@ class CastConstFoldPass : public ConstFoldPass {
 }  // namespace mindspore
 
 #endif  // MINDSPORE_PREDICT_CAST_CONST_FOLD_PASS_H
+

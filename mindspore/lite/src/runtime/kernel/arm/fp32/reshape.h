@@ -14,13 +14,12 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_RESHAPE_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_RESHAPE_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_RESHAPE_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_RESHAPE_H_
 
 #include <vector>
 #include "src/lite_kernel.h"
 
-#include "backend/session/anf_runtime_algorithm.h"
 #include "include/context.h"
 #include "src/runtime/kernel/arm/base/reshape_base.h"
 
@@ -42,4 +41,5 @@ class ReshapeCPUKernel : public ReshapeBaseCPUKernel {
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_RESHAPE_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_RESHAPE_H_
+

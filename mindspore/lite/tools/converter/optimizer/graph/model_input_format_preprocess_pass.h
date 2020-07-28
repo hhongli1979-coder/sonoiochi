@@ -29,9 +29,10 @@ class ModelInputFormatPreProcessPass : public GraphPass {
 
   ~ModelInputFormatPreProcessPass() override = default;
 
-  STATUS Run(MetaGraphT *graph) override;
+  STATUS Run(schema::MetaGraphT *graph) override;
 };
 }  // namespace lite
 }  // namespace mindspore
 
 #endif  // MINDSPORE_PREDICT_MODEL_FORMAT_PREPROCESS_PASS_H
+

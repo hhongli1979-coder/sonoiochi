@@ -32,13 +32,13 @@ class ConvScaleFusionPass : public ConvScaleBiasFusionPass {
 
   STATUS DefinePattern() override;
 
-  STATUS DoFusion(MetaGraphT *graph,const std::string &patternName,
+  STATUS DoFusion(schema::MetaGraphT *graph, const std::string &patternName,
                   std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) override;
 
-  STATUS Run(MetaGraphT *graph) override;
+  STATUS Run(schema::MetaGraphT *graph) override;
 
  private:
-  STATUS GetTransParam(MetaGraphT *graph, std::shared_ptr<Path> scalePath, int32_t kernelNum) override;
+  STATUS GetTransParam(schema::MetaGraphT *graph, std::shared_ptr<Path> scalePath, int32_t kernelNum) override;
 };
 }  // namespace lite
 }  // namespace mindspore

@@ -247,3 +247,4 @@ OpGraph<NODE_T>::~OpGraph() {
 }  // namespace mindspore
 
 #endif  // MINDSPORE_LITE_COMMON_GRAPH_UTIL_H_
+

@@ -56,7 +56,7 @@ class FusionPass : public GraphPass {
 
   STATUS Run(schema::MetaGraphT *graph) override;
 
-  virtual STATUS DoFusion(schema::MetaGraphT *graph,const std::string &patternName,
+  virtual STATUS DoFusion(schema::MetaGraphT *graph, const std::string &patternName,
                           std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) = 0;
 
  protected:
@@ -84,3 +84,4 @@ class FusionPass : public GraphPass {
 }  // namespace mindspore
 
 #endif  // MINDSPORE_PREDICT_FUSION_PASS_H
+

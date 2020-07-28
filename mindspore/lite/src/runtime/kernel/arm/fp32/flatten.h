@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_FLATTEN_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_FLATTEN_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_FLATTEN_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_FLATTEN_H_
 
 #include <vector>
 #include "src/lite_kernel.h"
@@ -29,8 +29,10 @@ class FlattenCPUKernel : public LiteKernel {
  public:
   FlattenCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
                    const std::vector<lite::tensor::Tensor *> &outputs, const Context *ctx)
-      : LiteKernel(parameter, inputs, outputs) {}
-  ~FlattenCPUKernel() override { delete flatten_param_; };
+      : LiteKernel(parameter, inputs, outputs) {
+    flatten_param_ = reinterpret_cast<FlattenParameter *>(parameter);
+  }
+  ~FlattenCPUKernel() override { delete flatten_param_; }
 
   int Init() override;
   int ReSize() override;
@@ -41,4 +43,5 @@ class FlattenCPUKernel : public LiteKernel {
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_FLATTEN_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_FLATTEN_H_
+

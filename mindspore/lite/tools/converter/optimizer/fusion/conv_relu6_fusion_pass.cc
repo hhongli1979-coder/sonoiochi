@@ -14,12 +14,12 @@
  * limitations under the License.
  */
 
-#include "tools/converter/optimizer/fusion/conv_relu6_fusion_pass.h"
-#include "include/errorcode.h"
-#include "schema/inner/model_generated.h"
 #include <memory>
 #include <string>
 #include <unordered_map>
+#include "tools/converter/optimizer/fusion/conv_relu6_fusion_pass.h"
+#include "include/errorcode.h"
+#include "schema/inner/model_generated.h"
 
 namespace mindspore {
 namespace lite {
@@ -30,7 +30,7 @@ STATUS ConvRelu6FusionPass::SetActivationType() {
   return RET_OK;
 }
 
-STATUS ConvRelu6FusionPass::DoFusion(MetaGraphT *graph,const std::string &patternName,
+STATUS ConvRelu6FusionPass::DoFusion(MetaGraphT *graph, const std::string &patternName,
                                      std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) {
   return ConvActivationFusionPass::DoFusion(graph, patternName, matchedPath);
 }
@@ -39,4 +39,3 @@ STATUS ConvRelu6FusionPass::Run(MetaGraphT *graph) { return ConvActivationFusion
 
 }  // namespace lite
 }  // namespace mindspore
-

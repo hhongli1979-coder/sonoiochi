@@ -16,7 +16,7 @@
 #include <iostream>
 #include <memory>
 #include "common/common_test.h"
-#include "mindspore/lite/src/runtime/kernel/arm/opclib/fp32/ceil.h"
+#include "mindspore/lite/src/runtime/kernel/arm/opclib/fp32/arithmetic_self.h"
 
 namespace mindspore {
 namespace {
@@ -44,7 +44,7 @@ TEST_F(TestCeilFp32, CeilTest1) {
   std::vector<float> in = {9.2, 5.2, 4.3, 1.1, 17.8};
   std::vector<float> except_out = {10, 6, 5, 2, 18};
   float out[in.size()];
-  ApproximateCeil(in.data() ,out, in.size());
+  ElementCeil(in.data() ,out, in.size());
   CompareOutput(out, except_out.data(), except_out.size());
 }
 }  // namespace mindspore

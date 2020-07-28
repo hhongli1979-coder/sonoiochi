@@ -197,7 +197,6 @@ int Convolution3x3FP16CPUKernel::ReSize() {
     free(tmp_out_);
   }
 
-  ConvolutionBaseCPUKernel::Init();
   auto ret = ConvolutionBaseCPUKernel::Init();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ConvolutionBase init failed.";
@@ -250,3 +249,4 @@ int Convolution3x3FP16CPUKernel::Run() {
   return RET_OK;
 }
 }  // namespace mindspore::kernel
+

@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_SOFTMAX_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_SOFTMAX_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_FP32_SOFTMAX_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_FP32_SOFTMAX_H_
 
 #include "src/runtime/kernel/arm/opclib/op_base.h"
 
@@ -35,7 +35,8 @@ struct SoftmaxCrossEntropyParameter {
     int input_shape_[5];
 };
 
-void Softmax(float *input_ptr, float *output_ptr, SoftmaxParameter *parameter);
+void Softmax(const float *input_ptr, float *output_ptr, float *sum_data, SoftmaxParameter *parameter);
 
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_SOFTMAX_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_FP32_SOFTMAX_H_
+

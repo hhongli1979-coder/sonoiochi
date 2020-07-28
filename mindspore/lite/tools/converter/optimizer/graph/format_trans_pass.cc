@@ -81,7 +81,7 @@ STATUS FormatTransPass::DoModelInputFormatTrans(schema::MetaGraphT *graph) {
           MS_ASSERT(transNode->inputIndex.size() == 1);
           MS_ASSERT(subGraph->allTensors.size() > transNode->inputIndex.front());
           auto &graphInTensor = graph->allTensors.at(transNode->inputIndex.front());
-          graphInTensor->format = Format_NHWC;
+          graphInTensor->format = schema::Format_NHWC;
           // assume parser not reformat shape
           auto oldDims = graphInTensor->dims;
           graphInTensor->dims = {oldDims[NCHW_N], oldDims[NCHW_H], oldDims[NCHW_W], oldDims[NCHW_C]};
@@ -183,10 +183,10 @@ NodeIter FormatTransPass::InsertFormatTransNode(schema::MetaGraphT *graph, NodeI
 
   if (nodeType == kNCHW2NHWC) {
     transNode->name = "nchw2nhwc_" + tileName + std::to_string(id++);
-    transNode->primitive->value.type = PrimitiveType_Nchw2Nhwc;
+    transNode->primitive->value.type = schema::PrimitiveType_Nchw2Nhwc;
   } else {
     transNode->name = "nhwc2nchw_" + tileName + std::to_string(id++);
-    transNode->primitive->value.type = PrimitiveType_Nhwc2Nchw;
+    transNode->primitive->value.type = schema::PrimitiveType_Nhwc2Nchw;
   }
   return InsertNode(graph, existNodeIter, place, inoutIdx, std::move(transNode), errorCode);
 }
@@ -197,3 +197,4 @@ void FormatTransPass::SetFmk(converter::FmkType fmkType) { this->fmkType = fmkTy
 
 }  // namespace lite
 }  // namespace mindspore
+

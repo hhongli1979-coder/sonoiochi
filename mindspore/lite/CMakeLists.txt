@@ -58,17 +58,26 @@ if (SUPPORT_GPU)
 endif()
 
 set(ANF_SRC
+        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/meta_tensor.cc
+        ${CCSRC_DIR}/gvar/logging_level.cc
+        ${CCSRC_DIR}/utils/log_adapter.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../core/base/base.cc
+        ${CCSRC_DIR}/gvar/typeid_manager.cc
+        )
+if (BUILD_CONVERTER)
+    set(ANF_SRC
+            ${ANF_SRC}
         # core/abstract
         ${CMAKE_CURRENT_SOURCE_DIR}/../core/abstract/abstract_value.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../core/abstract/dshape.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../core/abstract/utils.cc
         # core/base
-        ${CMAKE_CURRENT_SOURCE_DIR}/../core/base/base.cc
+           # ${CMAKE_CURRENT_SOURCE_DIR}/../core/base/base.cc
         # core/ir
         ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/dtype.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/dtype_extends.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/meta_tensor.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/primitive.cc
+          #  ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/meta_tensor.cc
+#        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/primitive.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/named.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/scope.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/value.cc
@@ -80,14 +89,16 @@ set(ANF_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/dtype/type.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/dtype/type_extends.cc
         ## ccsrc
-        ${CCSRC_DIR}/gvar/typeid_manager.cc
-        ${CCSRC_DIR}/gvar/logging_level.cc
-        ${CCSRC_DIR}/utils/log_adapter.cc
+        #    ${CCSRC_DIR}/gvar/typeid_manager.cc
+         #   ${CCSRC_DIR}/gvar/logging_level.cc
+           # ${CCSRC_DIR}/utils/log_adapter.cc
         ${CCSRC_DIR}/utils/base_ref.cc
         ${CCSRC_DIR}/utils/misc.cc
         )
 
-if (BUILD_CONVERTER)
+    if (PLATFORM_ARM64 OR PLATFORM_ARM32)
+        MESSAGE(FATAL_ERROR "Cannot build converter in arm platform")
+    endif()
     find_package(Python3 3.7 COMPONENTS Interpreter Development)
     if(Python3_FOUND)
         set(PYTHON_INCLUDE_DIRS "${Python3_INCLUDE_DIRS}")
@@ -111,6 +122,7 @@ if (BUILD_CONVERTER)
     endif()
     include_directories(${PYTHON_INCLUDE_DIRS})
     include(${TOP_DIR}/cmake/external_libs/pybind11.cmake)
+    include(${TOP_DIR}/cmake/external_libs/eigen.cmake)
     include_directories(${TOP_DIR}/third_party/protobuf/build/include)
     link_directories(${TOP_DIR}/third_party/protobuf/build/lib)
     add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/tools/converter)
@@ -129,7 +141,6 @@ if (BUILD_DEVICE)
     endif()
     if (PLATFORM_ARM64)
         set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -march=armv8.2-a+dotprod+fp16")
-        #set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -march=armv8.2-a+dotprod+fp16")
         add_compile_definitions(ENABLE_ARM64)
     endif()
     add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/src)

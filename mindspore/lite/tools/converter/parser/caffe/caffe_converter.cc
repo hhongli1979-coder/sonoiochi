@@ -24,3 +24,4 @@ CaffeConverter::CaffeConverter() {
 }
 }  // namespace lite
 }  // namespace mindspore
+

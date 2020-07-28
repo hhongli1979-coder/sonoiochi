@@ -46,3 +46,4 @@ class OnnxNodeRegistrar {
 }  // namespace mindspore
 
 #endif  // MS_ONNX_OP_REGISTRY_H
+

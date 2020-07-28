@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_DECONV_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_DECONV_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_FP32_DECONV_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_FP32_DECONV_H_
 
 #include "src/runtime/kernel/arm/opclib/pack.h"
 #include "src/runtime/kernel/arm/opclib/op_base.h"
@@ -29,4 +29,5 @@ int DeConvFp32(const float *input, const float *weight, float *output, float *tm
 int DeConvPostFp32(const float *src, float *tmp_c4, float *dst, const float *bias, int output_channel, int input_plane,
                    int kernel_plane, int output_plane, ConvParameter *conv_param);
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_DECONV_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_FP32_DECONV_H_
+

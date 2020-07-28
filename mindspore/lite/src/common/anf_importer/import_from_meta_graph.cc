@@ -14,12 +14,12 @@
  * limitations under the License.
  */
 
+#include "src/common/anf_importer/import_from_meta_graph.h"
 #include <string>
 #include <vector>
 #include <memory>
 #include "frontend/operator/ops.h"
 #include "src/param_value_lite.h"
-#include "src/common/anf_importer/import_from_meta_graph.h"
 #include "utils/log_adapter.h"
 #include "abstract/abstract_value.h"
 #include "src/ir/primitive_value.h"
@@ -73,13 +73,11 @@ int AnfImporterFromMetaGraph::ConverterCNode() {
   for (size_t i = 0; i < cNodes->size(); i++) {
     auto cNode = cNodes->GetAs<schema::CNode>(i);
     MS_EXCEPTION_IF_NULL(cNode);
-    // todo hangangqiang support multi-output
     auto tensor_id = cNode->outputIndex()->data()[0];
     if (GetNode(tensor_id)) {
       continue;
     }
 
-    // todo hangangqiang do primivtive copy
     auto prim = std::make_shared<PrimitiveValue>(model->GetOp(cNode->name()->str()));
     if (prim == nullptr) {
       MS_LOG(ERROR) << "th tensorDef in subGraphDef is nullptr";
@@ -114,7 +112,6 @@ void AnfImporterFromMetaGraph::AddReturnCNode() {
   std::vector<AnfNodePtr> op_inputs;
   auto value_node = NewValueNode(prim::kPrimReturn);
   op_inputs.push_back(value_node);
-  // todo hangangqiang support multi-output
   auto tensor_id = meta_graph->outputIndex()->data()[0];
   op_inputs.push_back(GetNode(tensor_id));
   auto cnode = model->NewCNode(op_inputs);
@@ -123,3 +120,4 @@ void AnfImporterFromMetaGraph::AddReturnCNode() {
 }
 FuncGraphPtr AnfImporterFromMetaGraph::GetResult() { return this->model; }
 }  // namespace mindspore::lite
+

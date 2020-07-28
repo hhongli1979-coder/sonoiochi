@@ -54,3 +54,4 @@ class LiteInferKernelRuntime : public device::KernelRuntime {
 }  // namespace mindspore::lite
 
 #endif  // MINDSPORE_LITE_SRC_TRAIN_LITE_KERNEL_RUNTIME_H_
+

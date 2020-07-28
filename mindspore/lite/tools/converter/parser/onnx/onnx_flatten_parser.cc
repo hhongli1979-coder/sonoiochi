@@ -21,7 +21,7 @@ namespace mindspore {
 namespace lite {
 STATUS OnnxFlattenParser::Parse(const onnx::GraphProto &onnx_graph,
                                 const onnx::NodeProto &onnx_node,
-				schema::CNodeT *op) {
+                                schema::CNodeT *op) {
   unique_ptr<schema::ReshapeT> attr(new schema::ReshapeT());
   int axis = 1;
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
@@ -46,3 +46,4 @@ STATUS OnnxFlattenParser::Parse(const onnx::GraphProto &onnx_graph,
 OnnxNodeRegistrar g_onnxFlattenParser("Flatten", new OnnxFlattenParser());
 }  // namespace lite
 }  // namespace mindspore
+

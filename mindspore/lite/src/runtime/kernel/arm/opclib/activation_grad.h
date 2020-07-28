@@ -17,7 +17,7 @@
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_ACTIVATION_GRAD_H
 
 #include "src/runtime/kernel/arm/opclib/op_base.h"
-#include "src/runtime/kernel/arm/opclib/arithmetic.h"
+#include "src/runtime/kernel/arm/opclib/fp32/arithmetic.h"
 #include <math.h>
 
 struct ActivationGradParameter {

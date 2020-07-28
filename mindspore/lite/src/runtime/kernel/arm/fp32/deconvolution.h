@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_DECONVOLUTION_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_DECONVOLUTION_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_DECONVOLUTION_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_DECONVOLUTION_H_
 
 #include <vector>
 #include "src/lite_kernel.h"
@@ -59,4 +59,5 @@ class DeConvolutionCPUKernel : public ConvolutionBaseCPUKernel {
   float *output_ptr_;
 };
 }  // namespace mindspore::kernel
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_DECONVOLUTION_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_DECONVOLUTION_H_
+

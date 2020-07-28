@@ -30,18 +30,10 @@ using mindspore::schema::PrimitiveType_Conv2D;
 
 namespace mindspore::kernel {
 void ConvolutionInt8CPUKernel::CheckSupportOptimize() {
-  // todo
   tile_num_ = 24;
-//  gemm_func_ = IndirectGemmInt8_24x4_dp;
-#ifdef ENABLE_ARM
-//#ifdef __aarch64__
-//  // todo
-//  tile_num_ = 4;
-//#else
-//  // todo
-//  tile_num_ = 2;
-//  support_optimize_ = false;
-//#endif
+#ifdef ENABLE_ARM32
+  tile_num_ = 2;
+  support_optimize_ = false;
 #endif
 
 #ifdef __aarch64__
@@ -52,14 +44,14 @@ void ConvolutionInt8CPUKernel::CheckSupportOptimize() {
     auto dlopen_error = dlerror();
     if (dlopen_error != nullptr) {
       MS_LOG(ERROR) << "load gemm func failed! " << dlopen_error << ".";
+      tile_num_ = 4;
       support_optimize_ = false;
+      gemm_func_ = nullptr;
+    } else {
+      // do nothing
     }
-
-    if (support_optimize_) {
-      tile_num_ = 24;
-    }
-
   } else {
+    tile_num_ = 4;
     support_optimize_ = false;
   }
 #endif
@@ -75,20 +67,18 @@ int ConvolutionInt8CPUKernel::InitWeightBias() {
   int kernel_plane = kernel_h * kernel_w;
   int plane_c4 = UP_DIV(kernel_plane, C4NUM);
   int pack_weight_size = oc4 * ic4 * C4NUM * C4NUM * plane_c4 * C4NUM;
-  int32_t filter_zp = conv_param_->conv_quant_arg_.quant_args_[1][0].zp_ - 128;
-  int32_t input_zp = conv_param_->conv_quant_arg_.quant_args_[0][0].zp_ - 128;
-  conv_param_->conv_quant_arg_.quant_args_[1][0].zp_ = filter_zp;
-  conv_param_->conv_quant_arg_.quant_args_[0][0].zp_ = input_zp;
+  int32_t filter_zp = conv_param_->conv_quant_arg_.quant_args_[1][0].zp_;
+  int32_t input_zp = conv_param_->conv_quant_arg_.quant_args_[0][0].zp_;
 
   // init weight
-  auto origin_weight = reinterpret_cast<uint8_t *>(inputs_.at(kWeightIndex)->Data());
+  auto origin_weight = reinterpret_cast<int8_t *>(inputs_.at(kWeightIndex)->Data());
   packed_weight_ = reinterpret_cast<int8_t *>(malloc(pack_weight_size));
   if (packed_weight_ == nullptr) {
     MS_LOG(ERROR) << "malloc packed_weight_ failed.";
     return RET_ERROR;
   }
   memset(packed_weight_, 0, pack_weight_size);
-  int32_t weight_sum[out_channel];
+  int32_t *weight_sum = reinterpret_cast<int32_t *>(malloc(sizeof(int32_t) * out_channel));
   for (int i = 0; i < out_channel; i++) weight_sum[i] = 0;
   PackWeightInt8(origin_weight, conv_param_, packed_weight_, weight_sum);
 
@@ -110,6 +100,7 @@ int ConvolutionInt8CPUKernel::InitWeightBias() {
   for (int i = 0; i < out_channel; i++) {
     bias_data[i] += filter_zp * input_zp * c4_kernel_plane_size - weight_sum[i] * input_zp;
   }
+  free(weight_sum);
   return RET_OK;
 }
 
@@ -146,7 +137,7 @@ int ConvolutionInt8CPUKernel::InitTmpBuffer() {
   }
   memset(tmp_dst_, 0, tmp_dst_size);
 
-  tmp_out_ = reinterpret_cast<uint8_t *>(malloc(thread_count_ * tile_n * conv_param_->output_channel_));
+  tmp_out_ = reinterpret_cast<int8_t *>(malloc(thread_count_ * tile_n * conv_param_->output_channel_));
   if (tmp_out_ == nullptr) {
     MS_LOG(ERROR) << "malloc tmp_out_ failed.";
     return RET_ERROR;
@@ -171,20 +162,18 @@ int ConvolutionInt8CPUKernel::InitWeightBiasOpt() {
   int oc4 = UP_DIV(out_channel, C4NUM);
   int kernel_plane = kernel_h * kernel_w;
   int pack_weight_size = oc4 * ic4 * C4NUM * C4NUM * kernel_plane;
-  int32_t filter_zp = conv_param_->conv_quant_arg_.quant_args_[1][0].zp_ - 128;
-  int32_t input_zp = conv_param_->conv_quant_arg_.quant_args_[0][0].zp_ - 128;
-  conv_param_->conv_quant_arg_.quant_args_[1][0].zp_ = filter_zp;
-  conv_param_->conv_quant_arg_.quant_args_[0][0].zp_ = input_zp;
+  int32_t filter_zp = conv_param_->conv_quant_arg_.quant_args_[1][0].zp_;
+  int32_t input_zp = conv_param_->conv_quant_arg_.quant_args_[0][0].zp_;
 
   // init weight
-  auto origin_weight = reinterpret_cast<uint8_t *>(inputs_.at(kWeightIndex)->Data());
+  auto origin_weight = reinterpret_cast<int8_t *>(inputs_.at(kWeightIndex)->Data());
   packed_weight_ = reinterpret_cast<int8_t *>(malloc(pack_weight_size));
   if (packed_weight_ == nullptr) {
     MS_LOG(ERROR) << "malloc packed_weight_ failed.";
     return RET_ERROR;
   }
   memset(packed_weight_, filter_zp, pack_weight_size);
-  int32_t weight_sum[out_channel];
+  int32_t *weight_sum = reinterpret_cast<int32_t *>(malloc(sizeof(int32_t) * out_channel));
   for (int i = 0; i < out_channel; i++) weight_sum[i] = filter_zp * ic4 * C4NUM * kernel_plane;
   PackWeightInt8Opt(origin_weight, conv_param_, packed_weight_, weight_sum);
 
@@ -206,6 +195,7 @@ int ConvolutionInt8CPUKernel::InitWeightBiasOpt() {
   for (int i = 0; i < out_channel; i++) {
     bias_data[i] += filter_zp * input_zp * c4_kernel_plane_size - weight_sum[i] * input_zp;
   }
+  free(weight_sum);
   return RET_OK;
 }
 
@@ -242,7 +232,7 @@ int ConvolutionInt8CPUKernel::InitTmpBufferOpt() {
   }
   memset(tmp_dst_, 0, tmp_dst_size);
 
-  tmp_out_ = reinterpret_cast<uint8_t *>(malloc(thread_count_ * tile_n * conv_param_->output_channel_));
+  tmp_out_ = reinterpret_cast<int8_t *>(malloc(thread_count_ * tile_n * conv_param_->output_channel_));
   if (tmp_out_ == nullptr) {
     MS_LOG(ERROR) << "malloc tmp_out_ failed.";
     return RET_ERROR;
@@ -356,13 +346,13 @@ int ConvolutionInt8CPUKernel::ReSize() {
 }
 
 int ConvolutionInt8CPUKernel::RunImpl(int task_id) {
-  auto output_addr = reinterpret_cast<uint8_t *>(outputs_.at(kOutputIndex)->Data());
+  auto output_addr = reinterpret_cast<int8_t *>(outputs_.at(kOutputIndex)->Data());
   if (support_optimize_) {
-    ConvInt8Opt(reinterpret_cast<uint8_t *>(nhwc4_input_), packed_input_, packed_weight_,
+    ConvInt8Opt(reinterpret_cast<int8_t *>(nhwc4_input_), packed_input_, packed_weight_,
                 reinterpret_cast<int32_t *>(bias_data_), tmp_dst_, tmp_out_, output_addr, input_sum_, task_id,
-                conv_param_);
+                conv_param_, gemm_func_);
   } else {
-    ConvInt8(reinterpret_cast<uint8_t *>(nhwc4_input_), packed_input_, packed_weight_,
+    ConvInt8(reinterpret_cast<int8_t *>(nhwc4_input_), packed_input_, packed_weight_,
              reinterpret_cast<int32_t *>(bias_data_), tmp_dst_, tmp_out_, output_addr, input_sum_, task_id,
              conv_param_);
   }

@@ -17,7 +17,6 @@
 #include <vector>
 #include "schema/model_generated.h"
 #include "schema/ops_generated.h"
-#include "backend/session/anf_runtime_algorithm.h"
 #include "src/runtime/kernel/arm/opclib/sparse_to_dense.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
@@ -60,7 +59,7 @@ int SparseToDenseCPUKernel::Run() {
   total_number_ = reinterpret_cast<int *>(input1->Data());
   snum_ = reinterpret_cast<float *>(input2->Data());
   dnum_ = reinterpret_cast<float *>(input3->Data());
-  sp_num_ = int(input->ElementsNum() / 2);
+  sp_num_ = static_cast<int>(input->ElementsNum() / 2);
 
   output_data = reinterpret_cast<float *>(outputs_.at(0)->Data());
   std::vector<int> temp_shape = output0->shape();
@@ -100,3 +99,4 @@ kernel::LiteKernel *CpuSparseToDenseFp32KernelCreator(const std::vector<lite::te
 
 REG_KERNEL(kCPU, PrimitiveType_SparseToDense, CpuSparseToDenseFp32KernelCreator)
 }  // namespace mindspore::kernel
+

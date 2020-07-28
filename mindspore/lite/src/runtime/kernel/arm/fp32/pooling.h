@@ -14,32 +14,37 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_POOLING_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_POOLING_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_POOLING_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_POOLING_H_
 
 #include <vector>
+#include "src/runtime/kernel/arm/base/pooling_base.h"
 #include "src/lite_kernel.h"
-
+#include "ir/anf.h"
+#include "include/context.h"
 
 namespace mindspore::kernel {
+using mindspore::lite::Context;
 using mindspore::schema::PadMode;
 using mindspore::schema::PoolMode;
 using mindspore::schema::QuantType;
 using mindspore::schema::RoundMode;
 
-class PoolingCPUKernel : public LiteKernel {
+class PoolingCPUKernel : public PoolingBaseCPUKernel {
  public:
   PoolingCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                            const std::vector<lite::tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs) {}
+                   const std::vector<lite::tensor::Tensor *> &outputs, const Context *ctx)
+    : PoolingBaseCPUKernel(parameter, inputs, outputs, ctx) {}
   ~PoolingCPUKernel() override = default;
 
   int Init() override;
   int ReSize() override;
   int Run() override;
+  int RunImpl(int task_id);
 
  private:
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_POOLING_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_POOLING_H_
+

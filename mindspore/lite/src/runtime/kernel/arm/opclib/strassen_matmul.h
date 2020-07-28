@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_STRASSEN_MATMUL_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_STRASSEN_MATMUL_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_STRASSEN_MATMUL_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_STRASSEN_MATMUL_H_
 
 #include "src/runtime/kernel/arm/opclib/op_base.h"
 
@@ -30,4 +30,5 @@ struct StrassenMatMulParameter {
   int c_stride_{}; /*  h * w * 4    */
 };
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_STRASSEN_MATMUL_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_STRASSEN_MATMUL_H_
+

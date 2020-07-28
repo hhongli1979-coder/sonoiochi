@@ -21,11 +21,10 @@
 namespace mindspore {
 namespace lite {
 STATUS TfliteTransposeParser::Parse(const std::unique_ptr<tflite::OperatorT> &tfliteOp,
-                                  const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,
-                                  const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
-                                  const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet,
-				  schema::CNodeT *op,
-                                  TensorCache *tensor_cache, bool quantizedModel) {
+                                    const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,
+                                    const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
+                                    const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet,
+                                    schema::CNodeT *op, TensorCache *tensor_cache, bool quantizedModel) {
   // MS_LOGD("parse TfliteTransposeParser");
   std::unique_ptr<schema::TransposeT> attr(new schema::TransposeT());
   if (GetTfliteData(tfliteOp->inputs[1], tfliteTensors, tfliteModelBuffer, attr->perm)) {
@@ -58,4 +57,3 @@ STATUS TfliteTransposeParser::Parse(const std::unique_ptr<tflite::OperatorT> &tf
 TfliteNodeRegister g_tfliteTransposeParser("Transpose", new TfliteTransposeParser());
 }  // namespace lite
 }  // namespace mindspore
-

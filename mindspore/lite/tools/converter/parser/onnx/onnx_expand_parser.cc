@@ -21,7 +21,7 @@ namespace mindspore {
 namespace lite {
 STATUS OnnxExpandParser::Parse(const onnx::GraphProto &onnx_graph,
                                const onnx::NodeProto &onnx_node,
-			       schema::CNodeT *op) {
+                               schema::CNodeT *op) {
   if (op != nullptr) {
     op->primitive = std::make_unique<schema::PrimitiveT>();
     op->primitive->value.type = schema::PrimitiveType_Broadcast;
@@ -33,3 +33,4 @@ STATUS OnnxExpandParser::Parse(const onnx::GraphProto &onnx_graph,
 OnnxNodeRegistrar g_onnxExpandSpaceParser("Expand", new OnnxExpandParser());
 }  // namespace lite
 }  // namespace mindspore
+

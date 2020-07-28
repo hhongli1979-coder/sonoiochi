@@ -195,3 +195,4 @@ int CompareRelativeOutput(float *output_data, std::string file_path) {
 
 }  // namespace lite
 }  // namespace mindspore
+

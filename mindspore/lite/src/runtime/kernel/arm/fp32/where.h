@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_WHERE_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_WHERE_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_WHERE_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_WHERE_H_
 
 #include <vector>
 #include "src/lite_kernel.h"
@@ -36,7 +36,7 @@ class WhereCPUKernel : public LiteKernel {
   ~WhereCPUKernel() = default;
 
   int Init() override;
-  int ReSize() override { return 0; };
+  int ReSize() override { return 0; }
   int Run() override;
   int DoExcute(int task_id);
 
@@ -52,4 +52,5 @@ class WhereCPUKernel : public LiteKernel {
   float *output_data;
 };
 }  // namespace mindspore::kernel
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_WHERE_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_WHERE_H_
+

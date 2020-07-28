@@ -61,3 +61,4 @@ void Concat(int8_t **inputs, int8_t *output_ptr, ConcatQuantArg *quant_concat_pa
     }
   }
 }
+

@@ -36,14 +36,14 @@ class TestConv2dTransposeOpenCL : public UT::Common {
 TEST_F(TestConv2dTransposeOpenCL, Conv2dTransposeFp32) {
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
   ocl_runtime->Init();
-  int pad = 1;
+  int pad = 0;
   int n = 1;
-  int h = 16;
-  int w = 16;
+  int h = 240;
+  int w = 240;
   int kh = 2;
   int kw = 2;
-  int ci = 4;
-  int co = 4;
+  int ci = 128;
+  int co = 128;
   int oh = 2 * h - 1 + 2 * (kh - 1 - pad) - kh + 1;
   int ow = 2 * w - 1 + 2 * (kw - 1 - pad) - kw + 1;
 
@@ -92,7 +92,7 @@ TEST_F(TestConv2dTransposeOpenCL, Conv2dTransposeFp32) {
   printf("==================output data=================\n");
   float *output_data = reinterpret_cast<float *>(tensor_out->Data());
   std::cout << std::endl;
-  for (int i = 0; i < oh * ow * co; i++) {
+  for (int i = 0; i < 10; i++) {
     std::cout << output_data[i] << ", ";
   }
   std::cout << std::endl;
@@ -104,13 +104,13 @@ TEST_F(TestConv2dTransposeOpenCL, Conv2dTransposeFp32) {
   // compare
   CompareOutputData(output_data, correct_data, co * sizeof(float), 0.00001);
 
-  delete input_data;
-  delete weight_data;
-  delete tensor_x;
-  delete tensor_w;
-  delete tensor_bias;
-  delete tensor_out;
-  delete correct_data;
+  // delete input_data;
+  // delete weight_data;
+  // delete tensor_x;
+  // delete tensor_w;
+  // delete tensor_bias;
+  // delete tensor_out;
+  // delete correct_data;
   MS_LOG(INFO) << "Test Conv2dTransposeFp32 passed";
 }
 }  // namespace mindspore

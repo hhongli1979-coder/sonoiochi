@@ -31,7 +31,7 @@ CaffeModelParser::~CaffeModelParser() {}
 
 const std::set<std::string> CaffeModelParser::skipedLayerType = {"Dropout"};
 
-MetaGraphT *CaffeModelParser::Parse(const std::string &modelFile, const std::string &weightFile) {
+schema::MetaGraphT *CaffeModelParser::Parse(const std::string &modelFile, const std::string &weightFile) {
   std::unique_ptr<schema::MetaGraphT> graph(new schema::MetaGraphT());
 
   if (ValidateFileStr(modelFile, ".prototxt") != RET_OK) {
@@ -96,7 +96,7 @@ MetaGraphT *CaffeModelParser::Parse(const std::string &modelFile, const std::str
 
 STATUS CaffeModelParser::SetOpInputIdx(const caffe::LayerParameter &layer,
                                        schema::CNodeT *op,
-				       TensorCache *tensorCache) {
+                                       TensorCache *tensorCache) {
   for (int i = 0; i < layer.bottom_size(); i++) {
     int index = tensorCache->FindTensor(layer.bottom(i));
     if (index >= 0) {
@@ -111,7 +111,7 @@ STATUS CaffeModelParser::SetOpInputIdx(const caffe::LayerParameter &layer,
 
 STATUS CaffeModelParser::SetOpOutputIdx(const caffe::LayerParameter &layer,
                                         schema::CNodeT *op,
-					TensorCache *tensorCache) {
+                                        TensorCache *tensorCache) {
   for (int i = 0; i < layer.top_size(); i++) {
     std::unique_ptr<schema::TensorT> msTensor(new schema::TensorT());
     op->outputIndex.emplace_back(tensorCache->AddTensor(layer.top(i), msTensor.release(), OP_OUTPUT));
@@ -257,7 +257,7 @@ STATUS CaffeModelParser::GetModelInput(const caffe::NetParameter &proto, TensorC
   return RET_OK;
 }
 
-void CaffeModelParser::ConvertCaffeBatchNorm(MetaGraphT *meta_graph) {
+void CaffeModelParser::ConvertCaffeBatchNorm(schema::MetaGraphT *meta_graph) {
   MS_ASSERT(meta_graph != nullptr);
   auto &nodes = meta_graph->nodes;
   for (auto &node : nodes) {
@@ -275,7 +275,7 @@ void CaffeModelParser::ConvertCaffeBatchNorm(MetaGraphT *meta_graph) {
     scaleTensor->dims = shape;
     scaleTensor->nodeType = NodeType_ValueNode;
     scaleTensor->refCount = 1;
-    scaleTensor->format = Format_NUM_OF_FORMAT;
+    scaleTensor->format = schema::Format_NUM_OF_FORMAT;
     scaleTensor->dataType = TypeId::kNumberTypeFloat32;
     scaleTensor->data.resize(shapeSize * sizeof(float));
     auto scaleData = reinterpret_cast<float *>(scaleTensor->data.data());
@@ -287,7 +287,7 @@ void CaffeModelParser::ConvertCaffeBatchNorm(MetaGraphT *meta_graph) {
     biasTensor->dims = shape;
     biasTensor->nodeType = NodeType_ValueNode;
     biasTensor->refCount = 1;
-    biasTensor->format = Format_NUM_OF_FORMAT;
+    biasTensor->format = schema::Format_NUM_OF_FORMAT;
     biasTensor->dataType = TypeId::kNumberTypeInt32;
     biasTensor->data.resize(shapeSize * sizeof(int32_t));
     auto biasData = reinterpret_cast<int32_t *>(biasTensor->data.data());
@@ -304,3 +304,4 @@ void CaffeModelParser::ConvertCaffeBatchNorm(MetaGraphT *meta_graph) {
 }
 }  // namespace lite
 }  // namespace mindspore
+

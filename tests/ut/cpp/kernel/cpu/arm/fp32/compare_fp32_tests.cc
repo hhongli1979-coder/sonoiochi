@@ -18,7 +18,7 @@
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
 #include "src/common/file_utils.h"
-#include "mindspore/lite/src/runtime/kernel/arm/opclib/arithmetic.h"
+#include "mindspore/lite/src/runtime/kernel/arm/opclib/fp32/arithmetic.h"
 
 namespace mindspore {
 

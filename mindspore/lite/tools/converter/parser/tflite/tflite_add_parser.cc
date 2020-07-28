@@ -24,7 +24,7 @@ STATUS TfliteAddParser::Parse(const std::unique_ptr<tflite::OperatorT> &tfliteOp
                               const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,
                               const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
                               const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet,
-			      schema::CNodeT *op,
+                              schema::CNodeT *op,
                               TensorCache *tensor_cache,
                               bool quantizedModel) {
   // MS_LOGD("parse TfliteAddParser");
@@ -40,4 +40,5 @@ STATUS TfliteAddParser::Parse(const std::unique_ptr<tflite::OperatorT> &tfliteOp
 TfliteNodeRegister g_tfliteAddParser("Add", new TfliteAddParser());
 }  // namespace lite
 }  // namespace mindspore
+
 

@@ -19,6 +19,9 @@
 #ifndef MINDSPORE_LITE_SRC_ANF_EXPORTER_ANF_EXPORTER_H_
 #define MINDSPORE_LITE_SRC_ANF_EXPORTER_ANF_EXPORTER_H_
 
+#include <map>
+#include <string>
+#include <vector>
 #include "schema/inner/model_generated.h"
 #include "ir/func_graph.h"
 
@@ -40,3 +43,4 @@ class AnfExporter {
 schema::MetaGraphT *Export(const FuncGraphPtr &funcGraph);
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_SRC_ANF_EXPORTER_ANF_EXPORTER_H_
+

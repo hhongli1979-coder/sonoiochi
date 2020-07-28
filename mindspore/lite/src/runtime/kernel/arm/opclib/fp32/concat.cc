@@ -17,22 +17,22 @@
 #include "src/runtime/kernel/arm/opclib/fp32/concat.h"
 #include <string.h>
 
-void Concat(float **input, int input_num, int axis, int **inputs_output_shape, size_t shape_size, float *output) {
+void Concat(void **input, int input_num, int axis, int **inputs_output_shape, size_t shape_size, void *output) {
   int before_axis_size = 1;
   for (int i = 0; i < axis; ++i) {
     before_axis_size *= inputs_output_shape[0][i];
   }
-  // sizeof float
+  // sizeof float/int32
   int after_axis_size = 4;
   for (size_t i = axis + 1; i < shape_size; ++i) {
     after_axis_size *= inputs_output_shape[0][i];
   }
   int axis_offset = 0;
-  uint8_t *dst_base = (uint8_t *)output;
-  long output_stride = after_axis_size * inputs_output_shape[input_num][axis];
+  uint8_t *dst_base = reinterpret_cast<uint8_t *>(output);
+  size_t output_stride = after_axis_size * inputs_output_shape[input_num][axis];
   for (int i = 0; i < input_num; ++i) {
-    uint8_t *src_base = (uint8_t *)(input[i]);
-    long input_stride = after_axis_size * inputs_output_shape[i][axis];
+    uint8_t *src_base = reinterpret_cast<uint8_t *>(input[i]);
+    size_t input_stride = after_axis_size * inputs_output_shape[i][axis];
     for (int j = 0; j < before_axis_size; ++j) {
       uint8_t *src = src_base + j * input_stride;
       uint8_t *dst = dst_base + j * output_stride + axis_offset * after_axis_size;
@@ -41,3 +41,4 @@ void Concat(float **input, int input_num, int axis, int **inputs_output_shape, s
     axis_offset += inputs_output_shape[i][axis];
   }
 }
+

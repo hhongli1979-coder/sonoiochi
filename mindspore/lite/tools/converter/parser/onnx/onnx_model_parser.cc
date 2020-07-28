@@ -27,7 +27,7 @@ namespace lite {
 OnnxModelParser::OnnxModelParser() = default;
 OnnxModelParser::~OnnxModelParser() = default;
 
-const static std::unordered_map<int, mindspore::TypeId> TYPE_MAP = {
+static const std::unordered_map<int, mindspore::TypeId> TYPE_MAP = {
   {onnx::TensorProto_DataType_INT8, mindspore::kNumberTypeInt8},
   {onnx::TensorProto_DataType_UINT8, mindspore::kNumberTypeUInt8},
   {onnx::TensorProto_DataType_INT16, mindspore::kNumberTypeInt16},
@@ -230,8 +230,8 @@ STATUS OnnxModelParser::ParseOnnxGivenFillNode(const onnx::NodeProto &onnx_node,
 STATUS OnnxModelParser::ParseOnnxNodeToDstOp(const onnx::GraphProto &onnx_graph,
                                              const onnx::NodeProto &onnx_node,
                                              schema::CNodeT *dst_op,
-					     schema::TensorT *dst_tensor,
-					     TensorCache *tensor_cache) {
+                                             schema::TensorT *dst_tensor,
+                                             TensorCache *tensor_cache) {
   // change op_type() to name(), that is unique
   dst_op->name = onnx_node.op_type() + "_" + onnx_node.output(0);
   // dst_op->fmkType = FmkType_ONNX;
@@ -509,3 +509,4 @@ MetaGraphT *OnnxModelParser::Parse(const std::string &modelFile, const std::stri
 }
 }  // namespace lite
 }  // namespace mindspore
+

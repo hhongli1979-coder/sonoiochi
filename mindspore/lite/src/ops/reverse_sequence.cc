@@ -32,3 +32,4 @@ int ReverseSequence::InferShape(std::vector<tensor::Tensor *> inputs, std::vecto
   return RET_OK;
 }
 }  // namespace mindspore::lite
+

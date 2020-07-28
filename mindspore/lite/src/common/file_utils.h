@@ -56,3 +56,4 @@ std::string GetAndroidPackagePath();
 }  // namespace mindspore
 
 #endif  // MINDSPORE_LITE_COMMON_FILE_UTILS_H_
+

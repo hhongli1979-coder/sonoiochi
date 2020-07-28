@@ -31,7 +31,8 @@ struct SubGraphOpenCLParameter {
 
 class SubGraphOpenCLKernel : public SubGraphKernel {
  public:
-  explicit SubGraphOpenCLKernel(const std::vector<lite::tensor::Tensor *> inputs, const std::vector<lite::tensor::Tensor *> outputs,
+  explicit SubGraphOpenCLKernel(const std::vector<lite::tensor::Tensor *> inputs,
+                                const std::vector<lite::tensor::Tensor *> outputs,
                                 const std::vector<kernel::LiteKernel *> inKernels,
                                 const std::vector<kernel::LiteKernel *> outKernels,
                                 const std::vector<kernel::LiteKernel *> nodes)
@@ -51,3 +52,4 @@ class SubGraphOpenCLKernel : public SubGraphKernel {
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_OPENCL_SUBGRAPH_OPENCL_KERNEL_H_
+

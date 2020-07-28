@@ -28,7 +28,7 @@ class OpenCLExecutor : Executor {
  public:
   OpenCLExecutor() : Executor() {
     allocator_ = OpenCLRuntime::GetInstance()->GetAllocator();
-  };
+  }
 
   int Prepare(const std::vector<kernel::LiteKernel *> &kernels) { return 0; }
 
@@ -50,3 +50,4 @@ class OpenCLExecutor : Executor {
 
 }  // namespace mindspore::lite::opencl
 #endif
+

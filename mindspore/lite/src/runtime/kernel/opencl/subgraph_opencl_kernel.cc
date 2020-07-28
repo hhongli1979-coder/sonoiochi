@@ -82,3 +82,4 @@ int SubGraphOpenCLKernel::Run() {
 }
 
 }  // namespace mindspore::kernel
+

@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include "src/populate_parameter.h"
 #include <float.h>
 #include "src/ops/ops.h"
 #include "utils/log_adapter.h"
@@ -28,41 +29,39 @@
 #include "src/runtime/kernel/arm/opclib/unstack.h"
 #include "src/runtime/kernel/arm/opclib/fp32/depth_to_space.h"
 #include "src/runtime/kernel/arm/opclib/conv_parameter.h"
-#include "src/runtime/kernel/arm/opclib/pooling.h"
+#include "src/runtime/kernel/arm/opclib/fp32/pooling.h"
 #include "src/runtime/kernel/arm/opclib/matmul.h"
 #include "src/runtime/kernel/arm/opclib/fp32/softmax.h"
 #include "src/runtime/kernel/arm/opclib/tile.h"
 #include "src/runtime/kernel/arm/opclib/topk.h"
 #include "src/runtime/kernel/arm/opclib/reduce.h"
-#include "src/runtime/kernel/arm/opclib/activation.h"
-#include "src/runtime/kernel/arm/opclib/arithmetic.h"
+#include "src/runtime/kernel/arm/opclib/fp32/activation.h"
+#include "src/runtime/kernel/arm/opclib/fp32/arithmetic.h"
 #include "src/runtime/kernel/arm/opclib/fused_batchnorm.h"
 #include "src/runtime/kernel/arm/opclib/power.h"
-#include "src/runtime/kernel/arm/opclib/range.h"
-#include "src/runtime/kernel/arm/opclib/local_response_norm.h"
-#include "src/runtime/kernel/arm/opclib/expandDims.h"
-#include "src/runtime/kernel/arm/opclib/arithmetic_self.h"
+#include "src/runtime/kernel/arm/opclib/fp32/range.h"
+#include "src/runtime/kernel/arm/opclib/fp32/local_response_norm.h"
+#include "src/runtime/kernel/arm/opclib/fp32/expandDims.h"
+#include "src/runtime/kernel/arm/opclib/fp32/arithmetic_self.h"
 #include "src/runtime/kernel/arm/opclib/pad.h"
-#include "src/runtime/kernel/arm/opclib/fill.h"
+#include "src/runtime/kernel/arm/opclib/fp32/fill.h"
 #include "src/runtime/kernel/arm/opclib/transpose.h"
 #include "src/runtime/kernel/arm/opclib/split.h"
 #include "src/runtime/kernel/arm/opclib/squeeze.h"
-#include "src/runtime/kernel/arm/opclib/gather.h"
-#include "src/runtime/kernel/arm/opclib/fill.h"
-#include "src/runtime/kernel/arm/opclib/transpose.h"
-#include "src/runtime/kernel/arm/opclib/split.h"
-#include "src/runtime/kernel/arm/opclib/squeeze.h"
-#include "src/runtime/kernel/arm/opclib/gather.h"
-#include "src/runtime/kernel/arm/opclib/reverse.h"
+#include "src/runtime/kernel/arm/opclib/fp32/gather.h"
+#include "src/runtime/kernel/arm/opclib/fp32/reverse.h"
 #include "src/runtime/kernel/arm/opclib/reverse_sequence.h"
 #include "src/runtime/kernel/arm/opclib/unique.h"
 #include "src/runtime/kernel/arm/opclib/scale.h"
-#include "src/runtime/kernel/arm/opclib/gatherNd.h"
+#include "src/runtime/kernel/arm/opclib/fp32/gatherNd.h"
 #include "src/runtime/kernel/arm/opclib/resize.h"
 #include "src/runtime/kernel/arm/opclib/scatter_nd.h"
 #include "src/runtime/kernel/arm/opclib/fp32/batch_to_space.h"
 #include "src/runtime/kernel/arm/opclib/fp32/crop.h"
-#include "src/runtime/kernel/arm/opclib/unsqueeze.h"
+#include "src/runtime/kernel/arm/fp32/flatten.h"
+#include "src/runtime/kernel/arm/opclib/fp32/unsqueeze.h"
+#include "src/runtime/kernel/arm/opclib/fp32/one_hot.h"
+#include "src/runtime/kernel/arm/opclib/fp32/strided_slice.h"
 
 namespace mindspore::kernel {
 FillParameter *PopulateFillParam(const lite::Primitive *primitive) {
@@ -157,6 +156,21 @@ MatMulParameter *PopulateFullconnectionParameter(const lite::Primitive *primitiv
   parameter->b_transpose_ = true;
   parameter->a_transpose_ = false;
   parameter->has_bias_ = param->hasBias();
+  parameter->minf_ = -FLT_MAX;
+  parameter->maxf_ = FLT_MAX;
+  return parameter;
+}
+
+MatMulParameter *PopulateMatMulParameter(const lite::Primitive *primitive) {
+  auto param = primitive->Value()->value_as_MatMul();
+  MatMulParameter *parameter = new (std::nothrow) MatMulParameter();
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "new FullconnectionParameter failed.";
+    return nullptr;
+  }
+  parameter->b_transpose_ = param->transposeB();
+  parameter->a_transpose_ = param->transposeA();
+  parameter->has_bias_ = false;
   parameter->minf_ = -FLT_MAX;
   parameter->maxf_ = FLT_MAX;
   return parameter;
@@ -846,6 +860,51 @@ CropParameter *PopulateCropParameter(const lite::Primitive *primitive) {
   return parameter;
 }
 
+OneHotParameter *PopulateOneHotParameter(const lite::Primitive *primitive) {
+  OneHotParameter *parameter = new (std::nothrow) OneHotParameter();
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "new OneHotParameter fail!";
+    return nullptr;
+  }
+  auto param = primitive->Value()->value_as_OneHot();
+  if (param == nullptr) {
+    delete (parameter);
+    MS_LOG(ERROR) << "get OneHot param nullptr.";
+    return nullptr;
+  }
+  parameter->axis_ = param->axis();
+  return parameter;
+}
+
+FlattenParameter *PopulateFlattenParameter(const lite::Primitive *primitive) {
+  FlattenParameter *parameter = new (std::nothrow) FlattenParameter();
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "new FlattenParameter fail!";
+    return nullptr;
+  }
+    return parameter;
+}
+
+StridedSliceParameter *PopulateStridedSliceParam(const lite::Primitive *primitive) {
+  StridedSliceParameter *parameter = new (std::nothrow) StridedSliceParameter();
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "new StridedSliceParameter failed.";
+    return nullptr;
+  }
+  parameter->op_parameter_.type_ = primitive->Type();
+  auto n_dims = ((lite::StridedSlice *)primitive)->NDims();
+  parameter->num_axes_ = n_dims;
+  auto begin = ((lite::StridedSlice *)primitive)->UpdatedBegins();
+  (void)memcpy(parameter->begins_, (begin.data()), begin.size() * sizeof(int));
+  auto end = ((lite::StridedSlice *)primitive)->UpdatedEnds();
+  (void)memcpy(parameter->ends_, (end.data()), end.size() * sizeof(int));
+  auto stride = ((lite::StridedSlice *)primitive)->UpdatedStrides();
+  (void)memcpy(parameter->strides_, (stride.data()), stride.size() * sizeof(int));
+  auto in_shape = ((lite::StridedSlice *)primitive)->UpdatedInShape();
+  (void)memcpy(parameter->in_shape_, (in_shape.data()), in_shape.size() * sizeof(int));
+  return parameter;
+}
+
 OpParameter *PopulateParameter(const lite::Primitive *primitive) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_type = primitive->Type();
@@ -954,9 +1013,16 @@ OpParameter *PopulateParameter(const lite::Primitive *primitive) {
       return reinterpret_cast<OpParameter *>(PopulateCropParameter(primitive));
     case schema::PrimitiveType_Unsqueeze:
       return reinterpret_cast<OpParameter *>(PopulateUnsqueezeParameter(primitive));
+    case schema::PrimitiveType_Flatten:
+      return reinterpret_cast<OpParameter *>(PopulateFlattenParameter(primitive));
+    case schema::PrimitiveType_MatMul:
+      return reinterpret_cast<OpParameter *>(PopulateMatMulParameter(primitive));
+    case schema::PrimitiveType_OneHot:
+      return reinterpret_cast<OpParameter *>(PopulateOneHotParameter(primitive));
     default:
       break;
   }
   return nullptr;
 }
 }  // namespace mindspore::kernel
+

@@ -18,6 +18,10 @@
 #include <queue>
 #include <algorithm>
 #include <cassert>
+#include <string>
+#include <utility>
+#include <vector>
+#include <memory>
 
 #include "tools/converter/optimizer/fusion/fusion_pass.h"
 #include "utils/log_adapter.h"
@@ -26,10 +30,6 @@
 #include "tools/common/graph_util.h"
 #include "include/errorcode.h"
 #include "schema/inner/model_generated.h"
-#include <string>
-#include <utility>
-#include <vector>
-#include <memory>
 
 namespace mindspore {
 namespace lite {
@@ -346,3 +346,4 @@ void FusionPass::MergeNodeAttrFromPost(std::unique_ptr<schema::CNodeT> &dstOp, s
 }
 }  // namespace lite
 }  // namespace mindspore
+

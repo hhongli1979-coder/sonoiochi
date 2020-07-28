@@ -20,8 +20,8 @@
 #include <memory>
 #include <list>
 #include <string>
-#include "quantizer.h"
-#include "quantize_util.h"
+#include "tools/converter/quantizer/quantizer.h"
+#include "tools/converter/quantizer/quantize_util.h"
 #include "ir/func_graph.h"
 #include "ir/anf.h"
 #include "include/model.h"
@@ -39,8 +39,8 @@ class WeightQuantizer : public Quantizer {
   ~WeightQuantizer() = default;
 
   STATUS DoQuantize(FuncGraphPtr funcGraph) override;
-  STATUS DoConvQuantize(std::list<CNodePtr> &nodes);
-  STATUS DoMulQuantize(std::list<CNodePtr> &nodes);
+  STATUS DoConvQuantize(const std::list<CNodePtr> &nodes);
+  STATUS DoMulQuantize(const std::list<CNodePtr> &nodes);
 
  private:
   std::unique_ptr<QuantStrategy> mStrategy;
@@ -50,3 +50,4 @@ class WeightQuantizer : public Quantizer {
 }  // namespace lite
 }  // namespace mindspore
 #endif
+

@@ -86,7 +86,7 @@ int ConvolutionDepthwiseCPUKernel::ReSize() {
 
   // malloc tmp output buffer
   if (conv_param_->output_channel_ % C4NUM != 0) {
-    need_pack_ = true;
+    need_align_ = true;
     int OC4 = UP_DIV(conv_param_->output_channel_, C4NUM);
     int pack_output_size = conv_param_->output_batch_ * conv_param_->output_h_ * conv_param_->output_w_ * C4NUM * OC4;
     packed_output_ = reinterpret_cast<float *>(malloc(pack_output_size * sizeof(float)));
@@ -95,7 +95,7 @@ int ConvolutionDepthwiseCPUKernel::ReSize() {
   return RET_OK;
 }
 
-int ConvolutionDepthwiseCPUKernel::DoExcute(int task_id) {
+int ConvolutionDepthwiseCPUKernel::Execute(int task_id) {
   ConvDwC4Fp32(packed_output_, packed_input_, packed_weight_, reinterpret_cast<float *>(bias_data_), conv_param_,
                sliding, task_id);
   return RET_OK;
@@ -103,7 +103,7 @@ int ConvolutionDepthwiseCPUKernel::DoExcute(int task_id) {
 
 int ConvDwRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
   auto conv_dw = reinterpret_cast<ConvolutionDepthwiseCPUKernel *>(cdata);
-  auto ret = conv_dw->DoExcute(task_id);
+  auto ret = conv_dw->Execute(task_id);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ConvolutionDepthwiseRun error task_id[" << task_id << "] error_code[" << ret << "]";
     return RET_ERROR;
@@ -129,7 +129,7 @@ int ConvolutionDepthwiseCPUKernel::Run() {
 
   output_addr = reinterpret_cast<float *>(outputs_.at(kOutputIndex)->Data());
   memset(output_addr, 0, outputs_.at(kOutputIndex)->ElementsNum() * sizeof(float));
-  if (!need_pack_) {
+  if (!need_align_) {
     packed_output_ = output_addr;
   }
 
@@ -139,10 +139,11 @@ int ConvolutionDepthwiseCPUKernel::Run() {
     return RET_ERROR;
   }
 
-  if (need_pack_) {
+  if (need_align_) {
     PackNHWC4ToNHWCFp32(packed_output_, output_addr, conv_param_->output_batch_,
                         conv_param_->output_h_ * conv_param_->output_w_, conv_param_->output_channel_);
   }
   return RET_OK;
 }
 }  // namespace mindspore::kernel
+

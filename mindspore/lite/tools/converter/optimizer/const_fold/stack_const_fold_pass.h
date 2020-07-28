@@ -39,3 +39,4 @@ class StackConstFoldPass : public ConstFoldPass {
 }  // namespace mindspore
 
 #endif  // MINDSPORE_PREDICT_STACK_CONST_FOLD_PASS_H
+

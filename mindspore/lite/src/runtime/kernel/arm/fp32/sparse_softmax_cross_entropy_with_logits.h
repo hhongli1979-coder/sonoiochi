@@ -19,7 +19,7 @@
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
 #include "src/runtime/kernel/arm/opclib/fp32/softmax.h"
-#include "src/runtime/kernel/arm/opclib/arithmetic.h"
+#include "src/runtime/kernel/arm/opclib/fp32/arithmetic.h"
 
 namespace mindspore::kernel {
 

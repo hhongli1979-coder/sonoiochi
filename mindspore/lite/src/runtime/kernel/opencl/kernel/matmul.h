@@ -57,3 +57,4 @@ class MatMulOpenCLKernel : public LiteKernel {
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_OPENCL_MATMUL_H_
+

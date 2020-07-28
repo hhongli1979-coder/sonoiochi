@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_BASE_CONCAT_BASE_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_BASE_CONCAT_BASE_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_BASE_CONCAT_BASE_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_BASE_CONCAT_BASE_H_
 
 #include <vector>
 #include "src/lite_kernel.h"
@@ -29,28 +29,25 @@ class ConcatBaseCPUKernel : public LiteKernel {
  public:
   ConcatBaseCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
                       const std::vector<lite::tensor::Tensor *> &outputs, const Context *ctx)
-      : LiteKernel(parameter, inputs, outputs), ctx_(ctx), thread_count_(ctx->threadNum),
-        convert_functions_(inputs_.size(), nullptr) {
+          : LiteKernel(parameter, inputs, outputs), ctx_(ctx), thread_count_(ctx->threadNum) {
     opParameter->thread_num_ = ctx->threadNum;
     concat_param_ = reinterpret_cast<ConcatParameter *>(opParameter);
   }
-  ~ConcatBaseCPUKernel() override {
-    if (concat_param_ != nullptr) {
-      delete [] concat_param_;
-    }
-  };
+
+  ~ConcatBaseCPUKernel() = default;
 
   int Init() override;
-  int ReSize() override { return 0; };
-  int Run() override { return 0; };
 
+  int ReSize() override { return 0; }
+
+  int Run() override { return 0; }
  protected:
   int thread_count_;
   int axis_;
   const Context *ctx_;
-  std::vector<LayoutConvertor> convert_functions_;
   ConcatParameter *concat_param_;
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_BASE_CONCAT_BASE_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_BASE_CONCAT_BASE_H_
+

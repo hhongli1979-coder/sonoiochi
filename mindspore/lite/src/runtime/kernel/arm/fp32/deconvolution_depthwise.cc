@@ -27,7 +27,7 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_DepthwiseConv2D;
 
 namespace mindspore::kernel {
-int DeconvolutionDepthwiseCPUKernel::InitParam() {
+int DeconvolutionDepthwiseCPUKernel::InitSlideParam() {
   conv_param_->input_batch_ = outputs_.front()->shape().at(kNHWC_N);
   conv_param_->input_h_ = outputs_.front()->shape().at(kNHWC_H);
   conv_param_->input_w_ = outputs_.front()->shape().at(kNHWC_W);
@@ -36,15 +36,15 @@ int DeconvolutionDepthwiseCPUKernel::InitParam() {
   conv_param_->output_h_ = inputs_.front()->shape().at(kNHWC_H);
   conv_param_->output_w_ = inputs_.front()->shape().at(kNHWC_W);
   conv_param_->output_channel_ = inputs_.front()->shape().at(kNHWC_C);
+
+  // init sliding window param
+  sliding = new SlidingWindowParam;
+  InitSlidingParam(sliding, conv_param_, C4NUM);
   return RET_OK;
 }
 
 int DeconvolutionDepthwiseCPUKernel::Init() {
-  InitParam();
-  // init sliding window param
-  sliding = new SlidingWindowParam;
-  InitSlidingParam(sliding, conv_param_, C4NUM);
-
+  InitSlideParam();
   // conv base init
   ConvolutionBaseCPUKernel::Init();
 
@@ -159,3 +159,4 @@ int DeconvolutionDepthwiseCPUKernel::Run() {
   return RET_OK;
 }
 }  // namespace mindspore::kernel
+

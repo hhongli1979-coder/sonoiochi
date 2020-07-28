@@ -66,3 +66,4 @@ int DeconvDepthwiseConv2D::InferShape(std::vector<tensor::Tensor *> inputs_, std
   return RET_OK;
 }
 }  // namespace mindspore::lite
+

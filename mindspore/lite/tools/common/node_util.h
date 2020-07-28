@@ -43,8 +43,8 @@ class NodeUtils {
   static STATUS ConvertDims(schema::Format src_format, const std::vector<int32_t> &src_dims, schema::Format dst_format,
                             std::vector<int32_t> *dst_dims);
 
-  static void SliceData(std::vector<char *> &input, int64_t chunk_size, std::vector<char *> &output,
-                        int64_t begin, int64_t out_dim, int64_t stride);
+  static void SliceData(std::vector<char *> &input, int64_t chunk_size, std::vector<char *> &output, int64_t begin,
+                        int64_t out_dim, int64_t stride);
 
   static STATUS SetOutputSliceData(void *data, int64_t data_size, int32_t data_type, std::vector<int32_t> &input_dims,
                                    std::vector<int32_t> &begin, std::vector<int32_t> &output_dims,
@@ -172,9 +172,11 @@ static STATUS TransFilterData(schema::TensorT *tensor, kTransFilterType type, in
             for (int k = 0; k < filterK; ++k) {
               p1Buff = weightData + ((c * filterH * filterW * filterK) + (h * filterW * filterK) + (w * filterK) + (k));
               if (type == kCHWK2HWCK) {
-                p2Buff = buf.get() + ((h * filterW * filterC * filterK) + (w * filterC * filterK) + (c * filterK) + (k));
+                p2Buff =
+                  buf.get() + ((h * filterW * filterC * filterK) + (w * filterC * filterK) + (c * filterK) + (k));
               } else if (type == kCHWK2KHWC) {
-                p2Buff = buf.get() + ((k * filterH * filterW * filterC) + (h * filterW * filterC) + (w * filterC) + (c));
+                p2Buff =
+                  buf.get() + ((k * filterH * filterW * filterC) + (h * filterW * filterC) + (w * filterC) + (c));
               }
               *p2Buff = *p1Buff;
             }
@@ -368,3 +370,4 @@ static STATUS TransFilterFormat(schema::TensorT *tensor, kTransFilterType type) 
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MINDSPORE_PREDICT_NODE_UTIL_H
+

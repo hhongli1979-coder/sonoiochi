@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_INT8_CONCAT_INT8_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_INT8_CONCAT_INT8_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_INT8_CONCAT_INT8_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_INT8_CONCAT_INT8_H_
 
 #include <vector>
 #include "src/lite_kernel.h"
@@ -30,7 +30,7 @@ class ConcatInt8CPUKernel : public ConcatBaseCPUKernel {
   ConcatInt8CPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
                       const std::vector<lite::tensor::Tensor *> &outputs, const Context *ctx)
       : ConcatBaseCPUKernel(parameter, inputs, outputs, ctx) {}
-  ~ConcatInt8CPUKernel() override { delete quant_concat_parm_; };
+  ~ConcatInt8CPUKernel() override { delete quant_concat_parm_; }
 
   int Init() override;
   int ReSize() override;
@@ -41,4 +41,5 @@ class ConcatInt8CPUKernel : public ConcatBaseCPUKernel {
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_INT8_CONCAT_INT8_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_INT8_CONCAT_INT8_H_
+

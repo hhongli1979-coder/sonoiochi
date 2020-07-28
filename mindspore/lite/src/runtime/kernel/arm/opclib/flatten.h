@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FLATTEN_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FLATTEN_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_FLATTEN_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_FLATTEN_H_
 #include "src/runtime/kernel/arm/opclib/op_base.h"
 
 struct FlattenParameter {
@@ -22,5 +22,6 @@ struct FlattenParameter {
   int size;
 };
 
-void Flatten(const float *input, float *output, FlattenParameter *flatten_param);
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FLATTEN_H_
+void Flatten(const void *input, void *output, FlattenParameter *flatten_param);
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_FLATTEN_H_
+

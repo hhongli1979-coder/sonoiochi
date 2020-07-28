@@ -21,7 +21,7 @@ namespace mindspore {
 namespace lite {
 STATUS OnnxUnusefulNodeParser::Parse(const onnx::GraphProto &onnx_graph,
                                      const onnx::NodeProto &onnx_node,
-				     schema::CNodeT *op) {
+                                     schema::CNodeT *op) {
   if (op != nullptr) {
     op->primitive = std::make_unique<schema::PrimitiveT>();
     if (onnx_node.op_type() == "Int8Quantize") {
@@ -49,3 +49,4 @@ OnnxNodeRegistrar g_onnxInt8QuantizeParser("Int8Quantize", new OnnxUnusefulNodeP
 OnnxNodeRegistrar g_onnxInt8DequantizeParser("Int8Dequantize", new OnnxUnusefulNodeParser());
 }  // namespace lite
 }  // namespace mindspore
+

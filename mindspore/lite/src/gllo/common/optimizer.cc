@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "optimizer.h"
+#include "src/gllo/common/optimizer.h"
 
 #include <functional>
 #include <memory>
@@ -23,7 +23,7 @@
 #include <utility>
 #include <initializer_list>
 
-#include "pass_manager.h"
+#include "src/gllo/common/pass_manager.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "ir/manager.h"
 
@@ -114,3 +114,4 @@ FuncGraphPtr GraphOptimizer::Optimize(const FuncGraphPtr &func_graph, bool run_o
 }
 }  // namespace opt
 }  // namespace mindspore
+

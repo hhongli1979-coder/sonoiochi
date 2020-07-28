@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_BASE_LAYOUT_TRANSFORM_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_BASE_LAYOUT_TRANSFORM_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_BASE_LAYOUT_TRANSFORM_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_BASE_LAYOUT_TRANSFORM_H_
 
 #ifdef ENABLE_FP16
 #include <arm_neon.h>
@@ -36,4 +36,5 @@ LayoutConvertor LayoutTransformInt8(schema::Format src_format, schema::Format ds
 LayoutConvertor LayoutTransform(TypeId data_type, schema::Format src_format, schema::Format dst_format);
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_BASE_LAYOUT_TRANSFORM_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_BASE_LAYOUT_TRANSFORM_H_
+

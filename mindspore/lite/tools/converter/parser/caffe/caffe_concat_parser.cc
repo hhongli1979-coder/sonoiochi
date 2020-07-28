@@ -23,7 +23,7 @@ namespace mindspore {
 namespace lite {
 STATUS CaffeConcatParser::Parse(const caffe::LayerParameter &proto,
                                 const caffe::LayerParameter &weight,
-				schema::CNodeT *op,
+                                schema::CNodeT *op,
                                 std::vector<schema::TensorT *> *weightVec) {
   op->name = proto.name();
   std::unique_ptr<schema::ConcatT> attr(new schema::ConcatT());
@@ -62,3 +62,4 @@ STATUS CaffeConcatParser::Parse(const caffe::LayerParameter &proto,
 CaffeNodeRegistrar g_caffeConcatParser("Concat", new CaffeConcatParser());
 }  // namespace lite
 }  // namespace mindspore
+

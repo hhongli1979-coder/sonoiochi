@@ -30,3 +30,4 @@ class OnnxSoftMaxParser : public OnnxNodeParser {
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MS_ONNX_SOFTMAX_PARSER_H
+

@@ -16,6 +16,7 @@
 
 #include "src/runtime/kernel/arm/fp32/arithmetic.h"
 #include "src/runtime/kernel/arm/int8/add_int8.h"
+#include "src/runtime/kernel/arm/int8/mul_int8.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "src/runtime/runtime_api.h"
@@ -108,8 +109,9 @@ int ArithmeticCPUKernel::Run() {
 }
 
 kernel::LiteKernel *CpuArithmeticFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                                   const std::vector<lite::tensor::Tensor *> &outputs, OpParameter *parameter,
-                                                   const lite::Context *ctx, const kernel::KernelKey &desc) {
+                                                   const std::vector<lite::tensor::Tensor *> &outputs,
+                                                   OpParameter *parameter, const lite::Context *ctx,
+                                                   const kernel::KernelKey &desc) {
   MS_ASSERT(parameter);
   MS_ASSERT(inputs.at(0));
   auto data_type = inputs.at(0)->data_type();
@@ -121,6 +123,9 @@ kernel::LiteKernel *CpuArithmeticFp32KernelCreator(const std::vector<lite::tenso
     case kNumberTypeInt8:
       if (desc.type == schema::PrimitiveType_Add) {
         kernel = new (std::nothrow) QuantizedAddCPUKernel(parameter, inputs, outputs, ctx);
+      } else if (desc.type == schema::PrimitiveType_Mul) {
+        kernel = new (std::nothrow) MulInt8CPUKernel(parameter, inputs, outputs, ctx);
+      } else {
       }
       break;
     default:
@@ -160,3 +165,4 @@ REG_KERNEL(kCPU, PrimitiveType_GreaterEqual, CpuArithmeticFp32KernelCreator)
 REG_KERNEL(kCPU, PrimitiveType_Eltwise, CpuArithmeticFp32KernelCreator)
 
 }  // namespace mindspore::kernel
+

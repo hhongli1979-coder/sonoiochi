@@ -12,7 +12,7 @@ set(ANF_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/../../../core/ir/func_graph_cloner.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../../core/ir/func_graph_extends.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../../core/ir/manager.cc
-#        ${CMAKE_CURRENT_SOURCE_DIR}/../../../core/ir/primitive.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../../core/ir/primitive.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../../core/ir/visitor.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../../core/ir/meta_tensor_extends.cc
         ## ccsrc
@@ -39,7 +39,6 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/anf_transform.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/graphdef_transform.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/optimizer.cc
-#        ${CMAKE_CURRENT_SOURCE_DIR}/../../src/ir/tensor.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../src/common/file_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/graph_util.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/node_util.cc
@@ -50,7 +49,6 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/../../src/common/anf_importer/import_from_meta_graphT.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../src/common/anf_importer/import_from_protobuf.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/parser/onnx/onnx.pb.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../src/common/anf_exporter/anf_exporter.cc
 
         ${CMAKE_CURRENT_SOURCE_DIR}/../../src/gllo/common/node_pass.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../src/gllo/common/optimizer.cc
@@ -75,6 +73,7 @@ add_executable(converter_lite
 target_link_libraries(converter_lite PRIVATE
         tflite_parser_mid
         caffe_parser_mid
+        anf_exporter_mid
         node_mid
         graph_pass_mid
         fusion_mid
@@ -84,5 +83,6 @@ target_link_libraries(converter_lite PRIVATE
         mindspore-lite
         ${SECUREC_LIBRARY}
         mindspore::json
+        mindspore::eigen
         )
 

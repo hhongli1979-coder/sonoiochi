@@ -24,7 +24,7 @@ STATUS TfliteReshapeParser::Parse(const std::unique_ptr<tflite::OperatorT> &tfli
                                   const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,
                                   const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
                                   const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet,
-				  schema::CNodeT *op,
+                                  schema::CNodeT *op,
                                   TensorCache *tensor_cache, bool quantizedModel) {
   // MS_LOGD("parse TfliteReshapeParser");
   std::unique_ptr<schema::ReshapeT> attr(new schema::ReshapeT());
@@ -52,4 +52,3 @@ STATUS TfliteReshapeParser::Parse(const std::unique_ptr<tflite::OperatorT> &tfli
 TfliteNodeRegister g_tfliteReshapeParser("Reshape", new TfliteReshapeParser());
 }  // namespace lite
 }  // namespace mindspore
-

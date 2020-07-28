@@ -171,8 +171,7 @@ void PackNHWCToNC4HW4Fp16(const void *src, void *dst, int batch, int plane, int 
         int c4_block_rem = i % C4NUM;
         int src_ic_offset = src_kernel_offset + i;
         int dst_ic_offset = dst_kernel_offset + c4_block_num * plane * C4NUM + c4_block_rem;
-        (reinterpret_cast<float16_t *>(dst) + dst_ic_offset)[0] =
-          (reinterpret_cast<const float16_t *>(src) + src_ic_offset)[0];
+        ((float16_t *)dst + dst_ic_offset)[0] = ((float16_t *)src + src_ic_offset)[0];
       }
     }
   }
@@ -191,8 +190,7 @@ void PackNCHWToNC4HW4Fp16(const void *src, void *dst, int batch, int plane, int 
       for (int k = 0; k < plane; k++) {
         int src_kernel_offset = src_c_offset + k;
         int dst_kernel_offset = dst_c_offset + C4NUM * k + c4_block_rem;
-        (reinterpret_cast<float16_t *>(dst) + dst_kernel_offset)[0] =
-          (reinterpret_cast<const float16_t *>(src) + src_kernel_offset)[0];
+        ((float16_t *)dst + dst_kernel_offset)[0] = ((float16_t *)src + src_kernel_offset)[0];
       }
     }
   }
@@ -207,8 +205,8 @@ void PackNHWCToNHWC4Fp16(const void *src, void *dst, int batch, int plane, int c
     for (int b = 0; b < batch; b++) {
       int batch_offset = b * channel * plane;
       for (int i = 0; i < plane; i++) {
-        memcpy(reinterpret_cast<float16_t *>(dst) + nhwc4_batch_offset + i * ic4 * C4NUM,
-               reinterpret_cast<const float16_t *>(src) + batch_offset + i * channel, channel * sizeof(float16_t));
+        memcpy((float16_t *)dst + nhwc4_batch_offset + i * ic4 * C4NUM, (float16_t *)src + batch_offset + i * channel,
+               channel * sizeof(float16_t));
       }
       nhwc4_batch_offset += nhwc4_batch_unit_offset;
     }
@@ -231,8 +229,7 @@ void PackNCHWToNHWC4Fp16(const void *src, void *dst, int batch, int plane, int c
       for (int i = 0; i < plane; i++) {
         int src_plane_offset = src_c_offset + i;
         int dst_plane_offset = dst_c_offset + i * ic4 * C4NUM;
-        (reinterpret_cast<float16_t *>(dst))[dst_plane_offset] =
-          (reinterpret_cast<const float16_t *>(src))[src_plane_offset];
+        ((float16_t *)dst)[dst_plane_offset] = ((float16_t *)src)[src_plane_offset];
       }
     }
     nhwc4_batch_offset += nhwc4_batch_unit_offset;
@@ -252,8 +249,7 @@ void PackNC4HW4ToNHWC4Fp16(const void *src, void *dst, int batch, int plane, int
       for (int k = 0; k < plane; k++) {
         int src_kernel_offset = src_c_offset + k * C4NUM;
         int dst_kernel_offset = dst_c_offset + k * c4 * C4NUM;
-        (reinterpret_cast<float16_t *>(dst) + dst_kernel_offset)[0] =
-          (reinterpret_cast<const float16_t *>(src) + src_kernel_offset)[0];
+        ((float16_t *)dst + dst_kernel_offset)[0] = ((float16_t *)src + src_kernel_offset)[0];
       }
     }
   }
@@ -272,8 +268,7 @@ void PackNC4HW4ToNHWCFp16(const void *src, void *dst, int batch, int plane, int 
       for (int k = 0; k < plane; k++) {
         int src_kernel_offset = src_c_offset + k * C4NUM;
         int dst_kernel_offset = dst_c_offset + k * channel;
-        (reinterpret_cast<float16_t *>(dst) + dst_kernel_offset)[0] =
-          (reinterpret_cast<const float16_t *>(src) + src_kernel_offset)[0];
+        ((float16_t *)dst + dst_kernel_offset)[0] = ((float16_t *)src + src_kernel_offset)[0];
       }
     }
   }
@@ -292,8 +287,7 @@ void PackNC4HW4ToNCHWFp16(const void *src, void *dst, int batch, int plane, int 
       for (int k = 0; k < plane; k++) {
         int src_kernel_offset = src_c_offset + k * C4NUM;
         int dst_kernel_offset = dst_c_offset + k;
-        (reinterpret_cast<float16_t *>(dst) + dst_kernel_offset)[0] =
-          (reinterpret_cast<const float16_t *>(src) + src_kernel_offset)[0];
+        ((float16_t *)dst + dst_kernel_offset)[0] = ((float16_t *)src + src_kernel_offset)[0];
       }
     }
   }
@@ -341,7 +335,7 @@ void PackWeightFp32(float *weight_data, ConvParameter *conv_param, float *packed
   }        // kernel plane loop
 }
 
-void PackWeightInt8(uint8_t *weight_data, ConvParameter *conv_param, int8_t *packed_weight, int32_t *weight_sum) {
+void PackWeightInt8(int8_t *weight_data, ConvParameter *conv_param, int8_t *packed_weight, int32_t *weight_sum) {
   // original weight format : ohwi
   int kernel_h = conv_param->kernel_h_;
   int kernel_w = conv_param->kernel_w_;
@@ -371,9 +365,10 @@ void PackWeightInt8(uint8_t *weight_data, ConvParameter *conv_param, int8_t *pac
           int oc_remainder = out_channel - j * C4NUM;
           int real_oc_num = oc_remainder < C4NUM ? oc_remainder : C4NUM;
           for (int k = 0; k < real_oc_num; k++) {
-            uint8_t *origin_data_ptr = weight_data + kernel_block_stride + k * kernel_plane * in_channel;
+            int8_t *origin_data_ptr = weight_data + kernel_block_stride + k * kernel_plane * in_channel;
             int8_t *packed_data_ptr = packed_weight + packed_kernel_block_size + k * C4NUM * C4NUM;
-            *packed_data_ptr = (int8_t)(origin_data_ptr[0] - 128);
+            *packed_data_ptr = origin_data_ptr[0];
+            // value of weight must between [-127, 127]
             if (packed_data_ptr[0] == -128) {
               packed_data_ptr[0] = -127;
             }
@@ -385,7 +380,7 @@ void PackWeightInt8(uint8_t *weight_data, ConvParameter *conv_param, int8_t *pac
   }        // kernel plane loop
 }
 
-void PackWeightInt8Opt(uint8_t *weight_data, ConvParameter *conv_param, int8_t *packed_weight, int32_t *weight_sum) {
+void PackWeightInt8Opt(int8_t *weight_data, ConvParameter *conv_param, int8_t *packed_weight, int32_t *weight_sum) {
   // original weight format : ohwi
   int kernel_h = conv_param->kernel_h_;
   int kernel_w = conv_param->kernel_w_;
@@ -416,9 +411,9 @@ void PackWeightInt8Opt(uint8_t *weight_data, ConvParameter *conv_param, int8_t *
           int oc_remainder = out_channel - j * C4NUM;
           int real_oc_num = oc_remainder < C4NUM ? oc_remainder : C4NUM;
           for (int k = 0; k < real_oc_num; k++) {
-            uint8_t *origin_data_ptr = weight_data + kernel_block_stride + k * kernel_plane * in_channel;
+            int8_t *origin_data_ptr = weight_data + kernel_block_stride + k * kernel_plane * in_channel;
             int8_t *packed_data_ptr = packed_weight + packed_kernel_block_size + k * C4NUM;
-            *packed_data_ptr = (int8_t)(origin_data_ptr[0] - 128);
+            *packed_data_ptr = origin_data_ptr[0];
             if (packed_data_ptr[0] == -128) {
               packed_data_ptr[0] = -127;
             }
@@ -518,7 +513,7 @@ void Im2ColPackUnitFp32(const float *input_data, ConvParameter *conv_param, floa
   }        // tile num loop
 }
 
-void Im2ColPackUnitInt8(const uint8_t *input_data, int8_t *packed_input, int real_cal_num, int block_index,
+void Im2ColPackUnitInt8(const int8_t *input_data, int8_t *packed_input, int real_cal_num, int block_index,
                         int32_t *input_sum, ConvParameter *conv_param) {
   // input format : nhwc
   int tile_num = 4;
@@ -562,10 +557,10 @@ void Im2ColPackUnitInt8(const uint8_t *input_data, int8_t *packed_input, int rea
         for (int m = 0; m < ic4; m++) {
           int channel_block_stride = input_x_stride + m * C4NUM;
           int channel_block_offset = input_plane_offset + m * tile_num * C4NUM * C4NUM;
-          (packed_input + channel_block_offset)[0] = (int8_t)((input_data + channel_block_stride)[0] - 128);
-          (packed_input + channel_block_offset)[1] = (int8_t)((input_data + channel_block_stride)[1] - 128);
-          (packed_input + channel_block_offset)[2] = (int8_t)((input_data + channel_block_stride)[2] - 128);
-          (packed_input + channel_block_offset)[3] = (int8_t)((input_data + channel_block_stride)[3] - 128);
+          (packed_input + channel_block_offset)[0] = (input_data + channel_block_stride)[0];
+          (packed_input + channel_block_offset)[1] = (input_data + channel_block_stride)[1];
+          (packed_input + channel_block_offset)[2] = (input_data + channel_block_stride)[2];
+          (packed_input + channel_block_offset)[3] = (input_data + channel_block_stride)[3];
           input_accumulator += (packed_input + channel_block_offset)[0];
           input_accumulator += (packed_input + channel_block_offset)[1];
           input_accumulator += (packed_input + channel_block_offset)[2];
@@ -577,7 +572,7 @@ void Im2ColPackUnitInt8(const uint8_t *input_data, int8_t *packed_input, int rea
   }  // tile num loop
 }
 
-void Im2ColPackUnitInt8Opt(const uint8_t *input_data, int8_t *packed_input, int real_cal_num, int block_index,
+void Im2ColPackUnitInt8Opt(const int8_t *input_data, int8_t *packed_input, int real_cal_num, int block_index,
                            int32_t *input_sum, ConvParameter *conv_param) {
   // input format : nhwc
   int tile_num = 24;
@@ -617,10 +612,10 @@ void Im2ColPackUnitInt8Opt(const uint8_t *input_data, int8_t *packed_input, int 
         for (int m = 0; m < ic4; m++) {
           int channel_block_stride = input_x_stride + m * C4NUM;
           int channel_block_offset = input_plane_offset + m * tile_num * C4NUM;
-          (packed_input + channel_block_offset)[0] = (int8_t)((input_data + channel_block_stride)[0] - 128);
-          (packed_input + channel_block_offset)[1] = (int8_t)((input_data + channel_block_stride)[1] - 128);
-          (packed_input + channel_block_offset)[2] = (int8_t)((input_data + channel_block_stride)[2] - 128);
-          (packed_input + channel_block_offset)[3] = (int8_t)((input_data + channel_block_stride)[3] - 128);
+          (packed_input + channel_block_offset)[0] = (input_data + channel_block_stride)[0];
+          (packed_input + channel_block_offset)[1] = (input_data + channel_block_stride)[1];
+          (packed_input + channel_block_offset)[2] = (input_data + channel_block_stride)[2];
+          (packed_input + channel_block_offset)[3] = (input_data + channel_block_stride)[3];
         }  // channel_block loop
       }    // kernel_w loop
     }      // kernel_h loop
@@ -639,7 +634,7 @@ void Im2ColPackUnitInt8Opt(const uint8_t *input_data, int8_t *packed_input, int 
   }  // tile num loop
 }
 
-void PackInputToC8Int8(const uint8_t *input_data, int16_t *packed_input, ConvParameter *conv_param) {
+void PackInputToC8Int8(const int8_t *input_data, int16_t *packed_input, ConvParameter *conv_param) {
   int in_batch = conv_param->input_batch_;
   int in_channel = conv_param->input_channel_;
   int in_h = conv_param->input_h_;
@@ -663,7 +658,7 @@ void PackInputToC8Int8(const uint8_t *input_data, int16_t *packed_input, ConvPar
   }
 }
 
-void PackWeightToC8Int8(const uint8_t *origin_weight_data, int16_t *packed_weight_data, ConvParameter *conv_param) {
+void PackWeightToC8Int8(const int8_t *origin_weight_data, int16_t *packed_weight_data, ConvParameter *conv_param) {
   // origin weight format : ohwi
   int input_channel = conv_param->input_channel_;
   int ic8 = UP_DIV(input_channel, C8NUM);
@@ -701,7 +696,7 @@ void PackNHWCToNC4HW4Fp32(const void *src, void *dst, int batch, int plane, int 
         int c4_block_rem = i % C4NUM;
         int src_ic_offset = src_kernel_offset + i;
         int dst_ic_offset = dst_kernel_offset + c4_block_num * plane * C4NUM + c4_block_rem;
-        (reinterpret_cast<float *>(dst) + dst_ic_offset)[0] = (reinterpret_cast<const float *>(src) + src_ic_offset)[0];
+        ((float *)dst + dst_ic_offset)[0] = ((float *)src + src_ic_offset)[0];
       }
     }
   }
@@ -720,8 +715,7 @@ void PackNCHWToNC4HW4Fp32(const void *src, void *dst, int batch, int plane, int 
       for (int k = 0; k < plane; k++) {
         int src_kernel_offset = src_c_offset + k;
         int dst_kernel_offset = dst_c_offset + C4NUM * k + c4_block_rem;
-        (reinterpret_cast<float *>(dst) + dst_kernel_offset)[0] =
-          (reinterpret_cast<const float *>(src) + src_kernel_offset)[0];
+        ((float *)dst + dst_kernel_offset)[0] = ((float *)src + src_kernel_offset)[0];
       }
     }
   }
@@ -736,8 +730,8 @@ void PackNHWCToNHWC4Fp32(const void *src, void *dst, int batch, int plane, int c
     for (int b = 0; b < batch; b++) {
       int batch_offset = b * channel * plane;
       for (int i = 0; i < plane; i++) {
-        memcpy(reinterpret_cast<float *>(dst) + nhwc4_batch_offset + i * c4 * C4NUM,
-               reinterpret_cast<const float *>(src) + batch_offset + i * channel, channel * sizeof(float));
+        memcpy((float *)dst + nhwc4_batch_offset + i * c4 * C4NUM, (float *)src + batch_offset + i * channel,
+               channel * sizeof(float));
       }
       nhwc4_batch_offset += nhwc4_batch_unit_offset;
     }
@@ -755,8 +749,8 @@ void PackNHWC4ToNHWCFp32(const void *src, void *dst, int batch, int plane, int c
     for (int b = 0; b < batch; b++) {
       int batch_offset = b * c4 * C4NUM * plane;
       for (int i = 0; i < plane; i++) {
-        memcpy(reinterpret_cast<float *>(dst) + b * nhwc_batch_unit_offset + i * channel,
-               reinterpret_cast<const float *>(src) + batch_offset + i * c4 * C4NUM, channel * sizeof(float));
+        memcpy((float *)dst + b * nhwc_batch_unit_offset + i * channel, (float *)src + batch_offset + i * c4 * C4NUM,
+               channel * sizeof(float));
       }
     }
   } else {
@@ -778,7 +772,7 @@ void PackNCHWToNHWC4Fp32(const void *src, void *dst, int batch, int plane, int c
       for (int i = 0; i < plane; i++) {
         int src_plane_offset = src_c_offset + i;
         int dst_plane_offset = dst_c_offset + i * c4 * C4NUM;
-        (reinterpret_cast<float *>(dst))[dst_plane_offset] = (reinterpret_cast<const float *>(src))[src_plane_offset];
+        ((float *)dst)[dst_plane_offset] = ((float *)src)[src_plane_offset];
       }
     }
     nhwc4_batch_offset += nhwc4_batch_unit_offset;
@@ -798,8 +792,7 @@ void PackNC4HW4ToNHWC4Fp32(const void *src, void *dst, int batch, int plane, int
       for (int k = 0; k < plane; k++) {
         int src_kernel_offset = src_c_offset + k * C4NUM;
         int dst_kernel_offset = dst_c_offset + k * c4 * C4NUM;
-        (reinterpret_cast<float *>(dst) + dst_kernel_offset)[0] =
-          (reinterpret_cast<const float *>(src) + src_kernel_offset)[0];
+        ((float *)dst + dst_kernel_offset)[0] = ((float *)src + src_kernel_offset)[0];
       }
     }
   }
@@ -817,13 +810,12 @@ void PackNC4HW4ToNHWCFp32(const void *src, void *dst, int batch, int plane, int 
         int src_c_offset = src_kernel_offset + c * plane * C4NUM;
         int dst_c_offset = dst_kernel_offset + c * C4NUM;
 #ifdef ENABLE_NEON
-        vst1q_f32(reinterpret_cast<float *>(dst) + dst_c_offset,
-                  vld1q_f32(reinterpret_cast<const float *>(src) + src_c_offset));
+        vst1q_f32((float *)dst + dst_c_offset, vld1q_f32((float *)src + src_c_offset));
 #else
-        (reinterpret_cast<float *>(dst) + dst_c_offset)[0] = (reinterpret_cast<const float *>(src) + src_c_offset)[0];
-        (reinterpret_cast<float *>(dst) + dst_c_offset)[1] = (reinterpret_cast<const float *>(src) + src_c_offset)[1];
-        (reinterpret_cast<float *>(dst) + dst_c_offset)[2] = (reinterpret_cast<const float *>(src) + src_c_offset)[2];
-        (reinterpret_cast<float *>(dst) + dst_c_offset)[3] = (reinterpret_cast<const float *>(src) + src_c_offset)[3];
+        ((float *)dst + dst_c_offset)[0] = ((float *)src + src_c_offset)[0];
+        ((float *)dst + dst_c_offset)[1] = ((float *)src + src_c_offset)[1];
+        ((float *)dst + dst_c_offset)[2] = ((float *)src + src_c_offset)[2];
+        ((float *)dst + dst_c_offset)[3] = ((float *)src + src_c_offset)[3];
 #endif
       }
       // res part
@@ -831,8 +823,7 @@ void PackNC4HW4ToNHWCFp32(const void *src, void *dst, int batch, int plane, int 
       for (int i = 0; i < res_c; i++) {
         int src_res_c_offset = src_kernel_offset + (c4 - 1) * C4NUM * plane + i;
         int dst_res_c_offset = dst_kernel_offset + (c4 - 1) * C4NUM + i;
-        (reinterpret_cast<float *>(dst) + dst_res_c_offset)[0] =
-          (reinterpret_cast<const float *>(src) + src_res_c_offset)[0];
+        ((float *)dst + dst_res_c_offset)[0] = ((float *)src + src_res_c_offset)[0];
       }
     }
   }
@@ -851,8 +842,7 @@ void PackNC4HW4ToNCHWFp32(const void *src, void *dst, int batch, int plane, int 
       for (int k = 0; k < plane; k++) {
         int src_kernel_offset = src_c_offset + k * C4NUM;
         int dst_kernel_offset = dst_c_offset + k;
-        (reinterpret_cast<float *>(dst) + dst_kernel_offset)[0] =
-          (reinterpret_cast<const float *>(src) + src_kernel_offset)[0];
+        ((float *)dst + dst_kernel_offset)[0] = ((float *)src + src_kernel_offset)[0];
       }
     }
   }
@@ -867,10 +857,29 @@ void PackNHWCToNHWC4Int8(const void *src, void *dst, int batch, int plane, int c
     for (int b = 0; b < batch; b++) {
       int batch_offset = b * channel * plane;
       for (int i = 0; i < plane; i++) {
-        memcpy(reinterpret_cast<uint8_t *>(dst) + nhwc4_batch_offset + i * c4 * C4NUM,
-               reinterpret_cast<const uint8_t *>(src) + batch_offset + i * channel, channel);
+        memcpy((int8_t *)dst + nhwc4_batch_offset + i * c4 * C4NUM, (int8_t *)src + batch_offset + i * channel,
+               channel);
       }
       nhwc4_batch_offset += nhwc4_batch_unit_offset;
+    }
+  } else {
+    size_t ori_input_size = batch * plane * channel;
+    memcpy(dst, src, ori_input_size);
+  }
+}
+
+void PackNHWC4ToNHWCInt8(const void *src, void *dst, int batch, int plane, int channel) {
+  int c4 = UP_DIV(channel, C4NUM);
+  int nhwc4_batch_unit_offset = c4 * C4NUM * plane;
+  int ic_remainder_ = channel % C4NUM;
+  if (ic_remainder_ != 0) {
+    for (int b = 0; b < batch; b++) {
+      int batch_offset = b * channel * plane;
+      int nhwc4_batch_offset = b * nhwc4_batch_unit_offset;
+      for (int i = 0; i < plane; i++) {
+        memcpy(reinterpret_cast<int8_t *>(dst) + batch_offset + i * channel,
+               reinterpret_cast<const int8_t *>(src) + nhwc4_batch_offset + i * c4 * C4NUM, channel);
+      }
     }
   } else {
     size_t ori_input_size = batch * plane * channel;
@@ -891,8 +900,7 @@ void PackNCHWToNHWC4Int8(const void *src, void *dst, int batch, int plane, int c
       for (int i = 0; i < plane; i++) {
         int src_plane_offset = src_c_offset + i;
         int dst_plane_offset = dst_c_offset + i * c4 * C4NUM;
-        (reinterpret_cast<uint8_t *>(dst))[dst_plane_offset] =
-          (reinterpret_cast<const uint8_t *>(src))[src_plane_offset];
+        ((uint8_t *)dst)[dst_plane_offset] = ((uint8_t *)src)[src_plane_offset];
       }
     }
     nhwc4_batch_offset += nhwc4_batch_unit_offset;
@@ -912,8 +920,7 @@ void PackNC4HW4ToNHWC4Int8(const void *src, void *dst, int batch, int plane, int
       for (int k = 0; k < plane; k++) {
         int src_kernel_offset = src_c_offset + k * C4NUM;
         int dst_kernel_offset = dst_c_offset + k * c4 * C4NUM;
-        (reinterpret_cast<uint8_t *>(dst) + dst_kernel_offset)[0] =
-          (reinterpret_cast<const uint8_t *>(src) + src_kernel_offset)[0];
+        ((uint8_t *)dst + dst_kernel_offset)[0] = ((uint8_t *)src + src_kernel_offset)[0];
       }
     }
   }
@@ -932,8 +939,7 @@ void PackNC4HW4ToNHWCInt8(const void *src, void *dst, int batch, int plane, int 
       for (int k = 0; k < plane; k++) {
         int src_kernel_offset = src_c_offset + k * C4NUM;
         int dst_kernel_offset = dst_c_offset + k * channel;
-        (reinterpret_cast<uint8_t *>(dst) + dst_kernel_offset)[0] =
-          (reinterpret_cast<const uint8_t *>(src) + src_kernel_offset)[0];
+        ((uint8_t *)dst + dst_kernel_offset)[0] = ((uint8_t *)src + src_kernel_offset)[0];
       }
     }
   }
@@ -952,8 +958,7 @@ void PackNC4HW4ToNCHWInt8(const void *src, void *dst, int batch, int plane, int 
       for (int k = 0; k < plane; k++) {
         int src_kernel_offset = src_c_offset + k * C4NUM;
         int dst_kernel_offset = dst_c_offset + k;
-        (reinterpret_cast<uint8_t *>(dst) + dst_kernel_offset)[0] =
-          (reinterpret_cast<const uint8_t *>(src) + src_kernel_offset)[0];
+        ((uint8_t *)dst + dst_kernel_offset)[0] = ((uint8_t *)src + src_kernel_offset)[0];
       }
     }
   }
@@ -967,7 +972,7 @@ void PackNHWCToC8HWN8Int8(const void *src, void *dst, int batch, int plane, int 
         int c8mod = c % C8NUM;
         int src_index = n * plane * channel + hw * channel + c;
         int dst_index = c8div * batch * plane * C8NUM + hw * batch * C8NUM + n * C8NUM + c8mod;
-        (reinterpret_cast<int8_t *>(dst))[dst_index] = (reinterpret_cast<const int8_t *>(src))[src_index];
+        ((int8_t *)dst)[dst_index] = ((int8_t *)src)[src_index];
       }
     }
   }
@@ -987,8 +992,7 @@ void PackNHWCToNC8HW8Int8(const void *src, void *dst, int batch, int plane, int 
         int c8_block_rem = i % C8NUM;
         int src_ic_offset = src_kernel_offset + i;
         int dst_ic_offset = dst_kernel_offset + c8_block_num * plane * C8NUM + c8_block_rem;
-        (reinterpret_cast<int8_t *>(dst) + dst_ic_offset)[0] =
-          (reinterpret_cast<const int8_t *>(src) + src_ic_offset)[0];
+        ((int8_t *)dst + dst_ic_offset)[0] = ((int8_t *)src + src_ic_offset)[0];
       }
     }
   }
@@ -1000,7 +1004,7 @@ void PackNCHWToNHWCInt8(const void *src, void *dst, int batch, int plane, int ch
       for (int hw = 0; hw < plane; hw++) {
         int nhwc_index = n * channel * plane + hw * channel + c;
         int nchw_index = n * channel * plane + c * plane + hw;
-        (reinterpret_cast<int8_t *>(dst))[nhwc_index] = (reinterpret_cast<const int8_t *>(src))[nchw_index];
+        ((int8_t *)(dst))[nhwc_index] = ((const int8_t *)(src))[nchw_index];
       }
     }
   }
@@ -1013,7 +1017,7 @@ void PackNHWCToNCHWFp32(const void *src, void *dst, int batch, int plane, int ch
       for (int hw = 0; hw < plane; hw++) {
         int nhwc_index = n * channel * plane + hw * channel + c;
         int nchw_index = n * channel * plane + c * plane + hw;
-        (reinterpret_cast<float *>(dst))[nchw_index] = (reinterpret_cast<const float *>(src))[nhwc_index];
+        ((float *)dst)[nchw_index] = ((float *)src)[nhwc_index];
       }
     }
   }
@@ -1026,7 +1030,7 @@ void PackNCHWToNHWCFp32(const void *src, void *dst, int batch, int plane, int ch
       for (int hw = 0; hw < plane; hw++) {
         int nhwc_index = n * channel * plane + hw * channel + c;
         int nchw_index = n * channel * plane + c * plane + hw;
-        (reinterpret_cast<float *>(dst))[nhwc_index] = (reinterpret_cast<const float *>(src))[nchw_index];
+        ((float *)dst)[nhwc_index] = ((float *)src)[nchw_index];
       }
     }
   }
@@ -1236,4 +1240,38 @@ void col2im_hwc(const float* data_col, float* data_im, ConvParameter *conv_param
         row_stride_offset += stride_h;
     }
     
+}
+
+void PackDepthwiseInt8Input(const int8_t *src, int16_t *dst, const ConvParameter *conv_param) {
+  auto input_zp = conv_param->conv_quant_arg_.quant_args_[0][0].zp_;
+  int ic4 = UP_DIV(conv_param->input_channel_, C4NUM);
+  int unit = conv_param->input_h_ * conv_param->input_w_;
+
+  for (int b = 0; b < conv_param->input_batch_; b++) {
+    auto src_b = src + b * unit * conv_param->input_channel_;
+    auto dst_b = dst + b * unit * ic4 * C4NUM;
+    for (int k = 0; k < unit; k++) {
+      auto src_k = src_b + k * conv_param->input_channel_;
+      auto dst_k = dst_b + k * ic4 * C4NUM;
+      for (int c = 0; c < conv_param->input_channel_; c++) {
+        dst_k[c] = (int16_t)((int32_t)(src_k[c]) - input_zp);
+      }
+    }
+  }
+}
+
+void PackDepthwiseInt8Weight(const int8_t *origin_weight, int16_t *packed_weight_, const ConvParameter *conv_param) {
+  auto weight_zp = conv_param->conv_quant_arg_.quant_args_[1][0].zp_;
+  int unit = conv_param->kernel_h_ * conv_param->kernel_w_;
+  for (int c = 0; c < conv_param->output_channel_; c++) {
+    int c4_block_num = c / C4NUM;
+    int c4_block_rem = c % C4NUM;
+    auto src_c = origin_weight + c * unit;
+    auto dst_c = packed_weight_ + c4_block_num * unit * C4NUM;
+    for (int k = 0; k < unit; k++) {
+      auto src_kernel = src_c + k;
+      auto dst_kernel = dst_c + C4NUM * k + c4_block_rem;
+      *dst_kernel = (int16_t)((int32_t)(src_kernel[0]) - weight_zp);
+    }
+  }
 }

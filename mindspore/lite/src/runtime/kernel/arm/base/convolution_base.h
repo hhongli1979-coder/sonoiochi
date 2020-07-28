@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_BASE_CONVOLUTION_BASE_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_BASE_CONVOLUTION_BASE_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_BASE_CONVOLUTION_BASE_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_BASE_CONVOLUTION_BASE_H_
 
 #include <unistd.h>
 #include <vector>
@@ -28,7 +28,7 @@
 #include "src/lite_kernel.h"
 
 #include "include/context.h"
-#include "backend/session/anf_runtime_algorithm.h"
+
 #include "src/runtime/kernel/arm/base/layout_transform.h"
 
 using mindspore::lite::Context;
@@ -47,8 +47,8 @@ class ConvolutionBaseCPUKernel : public LiteKernel {
   ~ConvolutionBaseCPUKernel() override;
 
   int Init() override;
-  int ReSize() override { return 0; };
-  int Run() override { return 0; };
+  int ReSize() override { return 0; }
+  int Run() override { return 0; }
   virtual int CheckLayout(lite::tensor::Tensor *input_tensor);
   int SetQuantParam();
   void FreeQuantParam();
@@ -64,7 +64,8 @@ class ConvolutionBaseCPUKernel : public LiteKernel {
   QuantArg **quant_args_ = nullptr;
   LayoutConvertor convert_func_;
 };
-void CalculateOutActivationRange(ConvParameter *conv_param);
+void ComputeQuantOutRange(ConvParameter *conv_param);
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_BASE_CONVOLUTION_BASE_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_BASE_CONVOLUTION_BASE_H_
+

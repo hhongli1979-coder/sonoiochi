@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_INT8_CONVOLUTION_DEPTHWISE_INT8_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_INT8_CONVOLUTION_DEPTHWISE_INT8_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_INT8_CONVOLUTION_DEPTHWISE_INT8_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_INT8_CONVOLUTION_DEPTHWISE_INT8_H_
 
 #include <vector>
 #include "src/lite_kernel.h"
@@ -25,13 +25,16 @@
 namespace mindspore::kernel {
 class ConvolutionDepthwiseInt8CPUKernel : public ConvolutionBaseCPUKernel {
  public:
-  explicit ConvolutionDepthwiseInt8CPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                                             const std::vector<lite::tensor::Tensor *> &outputs, const Context *ctx)
+  ConvolutionDepthwiseInt8CPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
+                                    const std::vector<lite::tensor::Tensor *> &outputs, const Context *ctx)
       : ConvolutionBaseCPUKernel(parameter, inputs, outputs, ctx) {}
   ~ConvolutionDepthwiseInt8CPUKernel() override {
     delete sliding;
     free(packed_weight_);
     free(packed_input_);
+    if (need_align_) {
+      free(packed_output_);
+    }
   };
 
   int Init() override;
@@ -39,12 +42,15 @@ class ConvolutionDepthwiseInt8CPUKernel : public ConvolutionBaseCPUKernel {
   int Run() override;
 
   int InitWeightBias();
+  int Execute(int task_id);
 
  private:
   SlidingWindowParam *sliding;
   int16_t *packed_weight_;
-  int8_t *packed_input_;
+  int16_t *packed_input_;
+  int8_t *packed_output_;
+  bool need_align_ = false;
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_INT8_CONVOLUTION_DEPTHWISE_INT8_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_INT8_CONVOLUTION_DEPTHWISE_INT8_H_

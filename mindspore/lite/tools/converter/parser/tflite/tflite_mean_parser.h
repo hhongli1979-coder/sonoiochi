@@ -38,3 +38,4 @@ class TfliteMeanParser : public TfliteNodeParser {
 }  // namespace mindspore
 
 #endif  // PREDICT_TFLITE_MEAN_PARSER_H
+

@@ -123,6 +123,8 @@ Primitive *Primitive::CreatePrimitive(schema::Primitive *primitive) {
       return new lite::Unsqueeze(const_cast<schema::Primitive *>(primitive));
     case schema::PrimitiveType_Flatten:
       return new lite::Flatten(const_cast<schema::Primitive *>(primitive));
+    case schema::PrimitiveType_StridedSlice:
+      return new lite::StridedSlice(const_cast<schema::Primitive *>(primitive));
     default:
       break;
   }
@@ -139,3 +141,4 @@ int Primitive::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<ten
   return RET_OK;
 }
 }  // namespace mindspore::lite
+

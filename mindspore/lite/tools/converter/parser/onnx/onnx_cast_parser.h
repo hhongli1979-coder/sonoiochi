@@ -30,3 +30,4 @@ class OnnxCastParser : public OnnxNodeParser {
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MS_ONNX_CAST_PARSER_H
+

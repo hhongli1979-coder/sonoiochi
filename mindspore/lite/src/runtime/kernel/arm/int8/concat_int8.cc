@@ -16,7 +16,6 @@
 
 #include "src/runtime/kernel/arm/int8/concat_int8.h"
 #include "src/runtime/kernel/arm/opclib/int8/concat_int8.h"
-#include "src/runtime/kernel/arm/base/common.h"
 #include "schema/model_generated.h"
 #include "include/errorcode.h"
 
@@ -142,3 +141,4 @@ int ConcatInt8CPUKernel::Run() {
   return RET_OK;
 }
 }  // namespace mindspore::kernel
+

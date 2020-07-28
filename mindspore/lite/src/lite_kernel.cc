@@ -15,6 +15,7 @@
  */
 
 #include "src/lite_kernel.h"
+#include <algorithm>
 #include "src/common/utils.h"
 
 namespace mindspore::kernel {
@@ -25,8 +26,6 @@ void LiteKernel::InitOutTensorRefCount() {
 }
 
 int LiteKernel::DecOutTensorRefCount(lite::Allocator *allocator) {
-  // todo hangangqiang
-  /*
   for (auto *tensor : this->outputs_) {
     tensor->decRefCount();
     if (0 >= tensor->RefCount()) {
@@ -37,7 +36,6 @@ int LiteKernel::DecOutTensorRefCount(lite::Allocator *allocator) {
       }
     }
   }
-  */
   return 0;
 }
 
@@ -143,3 +141,4 @@ void LiteKernelUtil::InitTensorRefCount(std::vector<kernel::LiteKernel *> &kerne
 
 int LiteKernelUtil::SetInput(LiteKernel &kernelMod, std::vector<lite::tensor::Tensor *> inputs) { return -1; }
 }  // namespace mindspore::kernel
+

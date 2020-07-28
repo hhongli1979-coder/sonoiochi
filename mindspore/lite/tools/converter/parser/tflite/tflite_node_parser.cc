@@ -14,16 +14,16 @@
  * limitations under the License.
  */
 
-#include "securec/include/securec.h"
-#include "mindspore/lite/tools/converter/parser/tflite/tflite_node_parser.h"
 #include <vector>
 #include <memory>
 #include <unordered_map>
+#include "securec/include/securec.h"
+#include "mindspore/lite/tools/converter/parser/tflite/tflite_node_parser.h"
 
 namespace mindspore {
 namespace lite {
 STATUS TfliteNodeParser::CopyTfliteTensorData(const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
-                                       const tflite::TensorT *tflite_tensor, schema::TensorT *tensor) {
+                                              const tflite::TensorT *tflite_tensor, schema::TensorT *tensor) {
   auto count = 1;
   std::for_each(tflite_tensor->shape.begin(), tflite_tensor->shape.end(), [&](int32_t sha) { count *= sha; });
   auto data_size = count * GetDataTypeSize(TypeId(tensor->dataType));
@@ -88,12 +88,9 @@ STATUS TfliteNodeParser::ParseBias(const std::vector<tflite::TensorT *> &bias_te
 
 TypeId TfliteNodeParser::GetTfliteDataType(const tflite::TensorType &tflite_data_type) {
   static std::unordered_map<int, TypeId> type_map = {
-    {tflite::TensorType_FLOAT32, TypeId::kNumberTypeFloat32},
-    {tflite::TensorType_FLOAT16, TypeId::kNumberTypeFloat16},
-    {tflite::TensorType_INT32,   TypeId::kNumberTypeInt32},
-    {tflite::TensorType_UINT8,   TypeId::kNumberTypeUInt8},
-    {tflite::TensorType_INT16,   TypeId::kNumberTypeInt16},
-    {tflite::TensorType_INT8,   TypeId::kNumberTypeInt8},
+    {tflite::TensorType_FLOAT32, TypeId::kNumberTypeFloat32}, {tflite::TensorType_FLOAT16, TypeId::kNumberTypeFloat16},
+    {tflite::TensorType_INT32, TypeId::kNumberTypeInt32},     {tflite::TensorType_UINT8, TypeId::kNumberTypeUInt8},
+    {tflite::TensorType_INT16, TypeId::kNumberTypeInt16},     {tflite::TensorType_INT8, TypeId::kNumberTypeInt8},
   };
   auto iter = type_map.find(tflite_data_type);
   if (iter == type_map.end()) {
@@ -103,4 +100,3 @@ TypeId TfliteNodeParser::GetTfliteDataType(const tflite::TensorType &tflite_data
 }
 }  // namespace lite
 }  // namespace mindspore
-

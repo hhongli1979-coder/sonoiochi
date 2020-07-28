@@ -40,3 +40,4 @@ STATUS OnnxClipParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::Nod
 OnnxNodeRegistrar g_onnxClipParser("Clip", new OnnxClipParser());
 }  // namespace lite
 }  // namespace mindspore
+

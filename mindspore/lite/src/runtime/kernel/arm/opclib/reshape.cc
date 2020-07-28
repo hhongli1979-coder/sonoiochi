@@ -17,5 +17,6 @@
 #include "src/runtime/kernel/arm/opclib/reshape.h"
 #include <string.h>
 
-void Reshape(float *input_ptr, float *output_ptr, size_t data_size) { memcpy(output_ptr, input_ptr, data_size); }
+void Reshape(void *input_ptr, void *output_ptr, size_t data_size) { memcpy(output_ptr, input_ptr, data_size); }
+
 

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "nhwc2nchw.h"
+#include "src/runtime/kernel/arm/fp32/nhwc2nchw.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -55,3 +55,4 @@ kernel::LiteKernel *CpuNhwc2NchwFp32KernelCreator(const std::vector<lite::tensor
 
 REG_KERNEL(kCPU, PrimitiveType_Nhwc2Nchw, CpuNhwc2NchwFp32KernelCreator)
 }  // namespace mindspore::kernel
+

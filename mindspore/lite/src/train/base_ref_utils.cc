@@ -14,9 +14,10 @@
  * limitations under the License.
  */
 
+#include "src/train/base_ref_utils.h"
 #include <vector>
 #include <memory>
-#include "utils/base_ref_utils.h"
+// #include "utils/base_ref_utils.h"
 #include "include/ms_tensor.h"
 #include "src/ir/tensor.h"
 
@@ -56,3 +57,4 @@ std::vector<std::vector<std::shared_ptr<tensor::MSTensor>>> TransformVectorRefTo
   return multiTensor;
 }
 }  // namespace mindspore
+

@@ -90,3 +90,4 @@ int BatchToSpace::InferShape(std::vector<tensor::Tensor *> inputs, std::vector<t
   return RET_OK;
 }
 }  // namespace mindspore::lite
+

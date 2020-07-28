@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_SCATTER_ND_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_SCATTER_ND_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_SCATTER_ND_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_SCATTER_ND_H_
 
 #include "src/runtime/kernel/arm/opclib/op_base.h"
 
@@ -24,4 +24,5 @@ struct ScatterNDParameter {
 };
 
 int DoScatterND(float *output_ptr, float *update, int *output_unit_offsets, int unit_size, int num_units);
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_SCATTER_ND_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_SCATTER_ND_H_
+

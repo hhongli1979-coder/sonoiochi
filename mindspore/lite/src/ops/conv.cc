@@ -83,3 +83,4 @@ int Conv2D::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor
   return RET_OK;
 }
 }  // namespace mindspore::lite
+

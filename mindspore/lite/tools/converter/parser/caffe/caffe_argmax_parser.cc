@@ -21,7 +21,7 @@ namespace mindspore {
 namespace lite {
 STATUS CaffeArgMaxParser::Parse(const caffe::LayerParameter &proto,
                                 const caffe::LayerParameter &weight,
-				schema::CNodeT *op,
+                                schema::CNodeT *op,
                                 std::vector<schema::TensorT *> *weightVec) {
   op->name = proto.name();
   std::unique_ptr<schema::ArgMaxT> attr(new schema::ArgMaxT());
@@ -55,3 +55,4 @@ STATUS CaffeArgMaxParser::Parse(const caffe::LayerParameter &proto,
 CaffeNodeRegistrar g_caffeArgMaxParser("ArgMax", new CaffeArgMaxParser());
 }  // namespace lite
 }  // namespace mindspore
+

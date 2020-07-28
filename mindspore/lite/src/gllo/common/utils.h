@@ -20,7 +20,7 @@
 #include "ir/anf.h"
 #include "ir/func_graph.h"
 #include "src/common/utils.h"
-#include "pattern_engine.h"
+#include "src/gllo/common/pattern_engine.h"
 
 namespace mindspore {
 namespace opt {
@@ -45,3 +45,4 @@ void CheckInputSize(const CNodePtr &node, const int size);
 }  // namespace opt
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_PASS_COMMON_UTILS_H_
+

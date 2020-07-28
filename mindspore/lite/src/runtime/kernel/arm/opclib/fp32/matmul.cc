@@ -39,27 +39,25 @@ void RowMajor2Col8Major(float *src_ptr, float *dst_ptr, int row, int col) {
   return;
 }
 
-void Col8x8Major2RowMajor(float *src_ptr, float *dst_ptr, int row, int col) {
-  int col8 = UP_ROUND(col, 8);
-  for (int r = 0; r < row; r++) {
-    int rd8 = r / 8;
-    int rm8 = r % 8;
-    for (int c = 0; c < col; c++) {
-      dst_ptr[r * col + c] = src_ptr[rd8 * col8 * 8 + c * 8 + rm8];
+void Row8x8Major2RowMajor(float *src_ptr, float *dst_ptr, int row, int col) {
+  int row8 = UP_ROUND(row, 8);
+  for (int c = 0; c < col; c++) {
+    int cd8 = c / 8;
+    int cm8 = c % 8;
+    for (int r = 0; r < row; r++) {
+      dst_ptr[r * col + c] = src_ptr[cd8 * row8 * 8 + r * 8 + cm8];
     }
   }
-  return;
 }
 
-#ifndef ENABLE_ARM64
-void MatMulFloatNeon64(const float *a, const float *b, float *c, const float *bias, float maxf, float minf, int deep,
-                       int row_8_, int col_8_) {
+void MatMul8x8(const float *a, const float *b, float *c, const float *bias, float maxf, float minf, int deep,
+               int row_8_, int col_8_) {
   /*  col8-major * row8-major => col8x8-major  */
   for (int row = 0; row < row_8_; row++) {
     for (int col = 0; col < col_8_; col++) {
       int r8div = row / 8, r8mod = row % 8;
       int c8div = col / 8, c8mod = col % 8;
-      size_t ci = r8div * col_8_ * 8 + col * 8 + r8mod;
+      size_t ci = c8div * row_8_ * 8 + row * 8 + c8mod;
       float value = 0;
       for (int d = 0; d < deep; d++) {
         size_t ai = r8div * deep * 8 + d * 8 + r8mod;
@@ -73,4 +71,8 @@ void MatMulFloatNeon64(const float *a, const float *b, float *c, const float *bi
     }
   }
 }
-#endif
+
+void MatMul(const float *a, const float *b, float *c, const float *bias, float maxf, float minf, int deep, int row_8_,
+            int col_8_) {
+  MatMul8x8(a, b, c, bias, maxf, minf, deep, row_8_, col_8_);
+}

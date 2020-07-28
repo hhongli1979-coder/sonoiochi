@@ -30,12 +30,18 @@ int ArgMin::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor
     MS_LOG(ERROR) << "tensor number is error.";
   }
   auto argmin_prim = this->primitive->value_as_ArgMin();
-
+  auto input_shape_size = input->shape().size();
+  int axis = argmin_prim->axis() < 0 ? argmin_prim->axis() + input_shape_size : argmin_prim->axis();
+  if (axis >= input_shape_size || axis < 0) {
+    MS_LOG(ERROR) << "Invalid axis " << argmin_prim->axis() << ", input shape size: " << input_shape_size;
+    return RET_PARAM_INVALID;
+  }
   std::vector<int> output_shape(input->shape());
-  output_shape.erase(output_shape.begin() + argmin_prim->axis());
+  output_shape.erase(output_shape.begin() + axis);
 
   output->set_shape(output_shape);
   output->set_data_type(input->data_type());
   return RET_OK;
 }
 }  // namespace mindspore::lite
+

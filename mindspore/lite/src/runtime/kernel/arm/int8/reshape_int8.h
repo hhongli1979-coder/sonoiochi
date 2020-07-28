@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_INT8_RESHAPE_INT8_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_INT8_RESHAPE_INT8_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_INT8_RESHAPE_INT8_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_INT8_RESHAPE_INT8_H_
 
 #include <vector>
 #include "src/lite_kernel.h"
@@ -30,7 +30,7 @@ class ReshapeInt8CPUKernel : public ReshapeBaseCPUKernel {
  public:
   ReshapeInt8CPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
                        const std::vector<lite::tensor::Tensor *> &outputs, const Context *ctx)
-      : ReshapeBaseCPUKernel(parameter, inputs, outputs, ctx) {};
+      : ReshapeBaseCPUKernel(parameter, inputs, outputs, ctx) {}
   ~ReshapeInt8CPUKernel() = default;
 
   int Init() override;
@@ -43,4 +43,5 @@ class ReshapeInt8CPUKernel : public ReshapeBaseCPUKernel {
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_INT8_RESHAPE_INT8_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_INT8_RESHAPE_INT8_H_
+

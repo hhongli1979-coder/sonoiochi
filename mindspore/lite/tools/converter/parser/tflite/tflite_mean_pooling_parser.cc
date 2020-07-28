@@ -53,3 +53,4 @@ TfliteNodeRegister g_tfliteMeanPoolingParser("MeanPooling", new TfliteMeanPoolin
 }  // namespace lite
 }  // namespace mindspore
 
+

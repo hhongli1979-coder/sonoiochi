@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_BROADCAST_TO_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_BROADCAST_TO_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_FP32_BROADCAST_TO_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_FP32_BROADCAST_TO_H_
 
 #ifdef ENABLE_NEON
 #include <arm_neon.h>
@@ -37,4 +37,5 @@ struct BroadcastShapeInfo {
 };
 
 int BroadcastTo(const float *input, BroadcastShapeInfo *shape_info, float *output);
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_BROADCAST_TO_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_FP32_BROADCAST_TO_H_
+
