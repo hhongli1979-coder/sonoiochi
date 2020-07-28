@@ -412,17 +412,12 @@ int OpenCLRuntime::RunKernel(const cl::Kernel &kernel, const std::vector<size_t>
   MS_LOG(INFO) << "RunKernel success!";
 #if MS_OPENCL_PROFILE
   event.wait();
-  cl_int ret = command_queue->finish();
-  if (ret != CL_SUCCESS) {
-    MS_LOG(ERROR) << "Command queue sync failed! (ERROR CODE: " << ret << ")";
-  } else {
-    cl_ulong time_start;
-    cl_ulong time_end;
-    event.getProfilingInfo(CL_PROFILING_COMMAND_START, &time_start);
-    event.getProfilingInfo(CL_PROFILING_COMMAND_END, &time_end);
-    double nanoSeconds = time_end - time_start;
-    MS_LOG(INFO) << "OpenCl Execution time is: " << nanoSeconds / 1000000.0 << "ms";
-  }
+  cl_ulong time_start;
+  cl_ulong time_end;
+  event.getProfilingInfo(CL_PROFILING_COMMAND_START, &time_start);
+  event.getProfilingInfo(CL_PROFILING_COMMAND_END, &time_end);
+  double nanoSeconds = time_end - time_start;
+  MS_LOG(INFO) << "OpenCl Execution time is: " << nanoSeconds / 1000000.0 << "ms";
 #endif
   return 0;
 }
