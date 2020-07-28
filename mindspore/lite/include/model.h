@@ -29,16 +29,15 @@ class Primitive;
 class Model {
  public:
   static std::shared_ptr<Model> Import(const char *model_buf, size_t size);
-  Model();
-  explicit Model(const schema::MetaGraph *graph);
   virtual ~Model() = default;
+  Model() = default;
   lite::Primitive *GetOp(const std::string &name) const;
   const schema::MetaGraph *GetMetaGraph() const;
   std::shared_ptr<ModelImpl> GetModelImpl();
   void FreeMetaGraph();
 
  protected:
-  std::shared_ptr<ModelImpl> modelImpl;
+  std::shared_ptr<ModelImpl> modelImpl = nullptr;
 };
 class ModelBuilder {
  public:
