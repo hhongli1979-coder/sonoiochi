@@ -18,17 +18,14 @@
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_LOCAL_RESPONSE_NORM_H_
 
 #include <vector>
+#include "src/runtime/kernel/arm/opclib/fp32/local_response_norm.h"
 #include "src/lite_kernel.h"
-
-#include "src/runtime/kernel/arm/opclib/local_response_norm.h"
-
-using mindspore::lite::Context;
 
 namespace mindspore::kernel {
 class LocalResponseNormCPUKernel : public LiteKernel {
  public:
   LocalResponseNormCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                             const std::vector<lite::tensor::Tensor *> &outputs, const Context *ctx)
+                             const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx)
       : LiteKernel(parameter, inputs, outputs), thread_count_(ctx->threadNum) {}
   ~LocalResponseNormCPUKernel() override = default;
 

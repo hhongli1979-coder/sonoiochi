@@ -15,7 +15,7 @@
  */
 
 #include "src/runtime/kernel/arm/int8/bias_add_int8.h"
-#include "src/runtime/kernel/arm/opclib/arithmetic.h"
+#include "src/runtime/kernel/arm/opclib/fp32/arithmetic.h"
 #include "src/runtime/kernel/arm/opclib/errorcode.h"
 #include "src/kernel_registry.h"
 

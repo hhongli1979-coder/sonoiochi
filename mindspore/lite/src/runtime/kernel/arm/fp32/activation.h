@@ -19,16 +19,13 @@
 
 #include <vector>
 #include "src/lite_kernel.h"
-
-#include "src/runtime/kernel/arm/opclib/activation.h"
-
-using mindspore::lite::Context;
+#include "src/runtime/kernel/arm/opclib/fp32/activation.h"
 
 namespace mindspore::kernel {
 class ActivationCPUKernel : public LiteKernel {
  public:
   ActivationCPUKernel(OpParameter *param, const std::vector<lite::tensor::Tensor *> &inputs,
-                      const std::vector<lite::tensor::Tensor *> &outputs, const Context *ctx)
+                      const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx)
       : LiteKernel(param, inputs, outputs), thread_count_(ctx->threadNum) {
     type_ = (reinterpret_cast<ActivationParameter *>(param))->type_;
     alpha_ = (reinterpret_cast<ActivationParameter *>(param))->alpha_;
@@ -48,5 +45,3 @@ class ActivationCPUKernel : public LiteKernel {
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_ACTIVATION_H_
-
-

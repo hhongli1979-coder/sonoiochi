@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "src/runtime/kernel/arm/opclib/rank.h"
+#include "src/runtime/kernel/arm/opclib/fp32/rank.h"
 
 void Rank(float* output, int rank) {
     output[0] = static_cast<float>(rank);

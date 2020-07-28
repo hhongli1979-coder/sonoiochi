@@ -14,12 +14,7 @@
  * limitations under the License.
  */
 
-#include "src/runtime/kernel/arm/opclib/local_response_norm.h"
-#include <algorithm>
-
-float max(float a, float b) { return ((a) > (b) ? (a) : (b)); }
-
-float min(float a, float b) { return ((a) < (b) ? (a) : (b)); }
+#include "src/runtime/kernel/arm/opclib/fp32/local_response_norm.h"
 
 int LocalResponseNorm(float *input_ptr, int out_size, int channel, float *output_ptr, int depth_radius, float bias,
                       float alpha, float beta) {
@@ -31,8 +26,8 @@ int LocalResponseNorm(float *input_ptr, int out_size, int channel, float *output
     float *out_data = output_ptr + i * channel;
 
     for (j = 0; j < channel; j++) {
-      left = max(0, j - depth_radius);
-      right = min(channel - 1, j + depth_radius);
+      left = MSMAX(0, j - depth_radius);
+      right = MSMIN(channel - 1, j + depth_radius);
 
       float sum = 0.0;
       for (k = left; k <= right; k++) {
