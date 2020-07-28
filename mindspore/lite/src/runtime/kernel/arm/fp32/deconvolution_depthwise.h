@@ -36,7 +36,7 @@ class DeconvolutionDepthwiseCPUKernel : public ConvolutionBaseCPUKernel {
   };
 
   int Init() override;
-  int InitParam();
+  int InitSlideParam();
   int ReSize() override;
   int Run() override;
 

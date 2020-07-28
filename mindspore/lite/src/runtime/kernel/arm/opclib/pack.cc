@@ -878,7 +878,7 @@ void PackNHWC4ToNHWCInt8(const void *src, void *dst, int batch, int plane, int c
       int nhwc4_batch_offset = b * nhwc4_batch_unit_offset;
       for (int i = 0; i < plane; i++) {
         memcpy(reinterpret_cast<int8_t *>(dst) + batch_offset + i * channel,
-               reinterpret_cast<const int8_t *>(src) +  nhwc4_batch_offset + i * c4 * C4NUM, channel);
+               reinterpret_cast<const int8_t *>(src) + nhwc4_batch_offset + i * c4 * C4NUM, channel);
       }
     }
   } else {
@@ -1058,3 +1058,36 @@ void MatrixPack(const float *src, float *dst, int row, int ic4, int stride) {
   return;
 }
 
+void PackDepthwiseInt8Input(const int8_t *src, int16_t *dst, const ConvParameter *conv_param) {
+  auto input_zp = conv_param->conv_quant_arg_.quant_args_[0][0].zp_;
+  int ic4 = UP_DIV(conv_param->input_channel_, C4NUM);
+  int unit = conv_param->input_h_ * conv_param->input_w_;
+
+  for (int b = 0; b < conv_param->input_batch_; b++) {
+    auto src_b = src + b * unit * conv_param->input_channel_;
+    auto dst_b = dst + b * unit * ic4 * C4NUM;
+    for (int k = 0; k < unit; k++) {
+      auto src_k = src_b + k * conv_param->input_channel_;
+      auto dst_k = dst_b + k * ic4 * C4NUM;
+      for (int c = 0; c < conv_param->input_channel_; c++) {
+        dst_k[c] = (int16_t)((int32_t)(src_k[c]) - input_zp);
+      }
+    }
+  }
+}
+
+void PackDepthwiseInt8Weight(const int8_t *origin_weight, int16_t *packed_weight_, const ConvParameter *conv_param) {
+  auto weight_zp = conv_param->conv_quant_arg_.quant_args_[1][0].zp_;
+  int unit = conv_param->kernel_h_ * conv_param->kernel_w_;
+  for (int c = 0; c < conv_param->output_channel_; c++) {
+    int c4_block_num = c / C4NUM;
+    int c4_block_rem = c % C4NUM;
+    auto src_c = origin_weight + c * unit;
+    auto dst_c = packed_weight_ + c4_block_num * unit * C4NUM;
+    for (int k = 0; k < unit; k++) {
+      auto src_kernel = src_c + k;
+      auto dst_kernel = dst_c + C4NUM * k + c4_block_rem;
+      *dst_kernel = (int16_t)((int32_t)(src_kernel[0]) - weight_zp);
+    }
+  }
+}

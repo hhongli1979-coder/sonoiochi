@@ -110,6 +110,10 @@ void PackNHWCToNC8HW8Int8(const void *src, void *dst, int batch, int plane, int 
 
 void PackNCHWToNHWCInt8(const void *src, void *dst, int batch, int plane, int channel);
 
+void PackDepthwiseInt8Input(const int8_t *src, int16_t *dst, const ConvParameter *conv_param);
+
+void PackDepthwiseInt8Weight(const int8_t *src, int16_t *dst, const ConvParameter *conv_param);
+
 inline void UnpackHwcToChwFp32(float *src_ptr, float *dst_ptr, int channel, int h, int w) {
   int cur = 0;
   for (int i = 0; i < channel; i++) {
