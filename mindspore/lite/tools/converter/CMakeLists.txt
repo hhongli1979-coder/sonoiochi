@@ -84,5 +84,6 @@ target_link_libraries(converter_lite PRIVATE
         mindspore-lite
         ${SECUREC_LIBRARY}
         mindspore::json
+        mindspore::eigen
         )
 
