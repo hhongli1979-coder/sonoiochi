@@ -86,6 +86,20 @@ inline void QuantizeMultiplierSmallerThanOne(double double_multiplier, int32_t *
   *right_shift = -shift;
 }
 
+inline void QuantizeRoundParameter(double double_multiplier, int32_t *quantized_multiplier, int *left_shift,
+                                   int *right_shift) {
+  int shift;
+  QuantizeMultiplierSmallerThanOne(double_multiplier, quantized_multiplier, &shift);
+  shift = -shift;
+  if (shift < 0) {
+    *left_shift = 0;
+    *right_shift = shift;
+  } else {
+    *left_shift = shift;
+    *right_shift = 0;
+  }
+}
+
 inline uint8_t QuantizeToUint8(float real_value, float scale, int32_t zp) { return round(real_value / scale + zp); }
 
 inline uint8_t QuantizeToInt8(float real_value, float scale, int32_t zp) { return round(real_value / scale + zp); }

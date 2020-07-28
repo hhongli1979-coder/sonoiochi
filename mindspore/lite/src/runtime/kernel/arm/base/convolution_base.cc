@@ -148,16 +148,10 @@ int ConvolutionBaseCPUKernel::SetQuantParam() {
 
   double real_multiplier = weight_quant_arg.scale * input_quant_arg.scale / output_quant_arg.scale;
   conv_param_->conv_quant_arg_.real_multiplier_[0] = real_multiplier;
-  int shift;
-  QuantizeMultiplierSmallerThanOne(real_multiplier, &conv_param_->conv_quant_arg_.quant_multiplier_[0], &shift);
-  shift = -shift;
-  if (shift < 0) {
-    conv_param_->conv_quant_arg_.left_shift_[0] = 0;
-    conv_param_->conv_quant_arg_.right_shift_[0] = shift;
-  } else {
-    conv_param_->conv_quant_arg_.left_shift_[0] = shift;
-    conv_param_->conv_quant_arg_.right_shift_[0] = 0;
-  }
+
+  QuantizeRoundParameter(real_multiplier, &conv_param_->conv_quant_arg_.quant_multiplier_[0],
+                         &conv_param_->conv_quant_arg_.left_shift_[0], &conv_param_->conv_quant_arg_.right_shift_[0]);
+
   ComputeQuantOutRange(conv_param_);
   conv_param_->conv_quant_arg_ = *conv_quant_arg_;
   return RET_OK;
