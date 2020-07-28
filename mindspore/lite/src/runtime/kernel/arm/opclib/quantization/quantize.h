@@ -58,6 +58,16 @@ struct FcQuantArg {
   int32_t quant_multiplier;
 };
 
+struct MulQuantArg {
+  QuantArg in_quant_args_[2];
+  QuantArg out_quant_arg_;
+  int output_multiplier_;
+  int output_activation_min_;
+  int output_activation_max_;
+  int shift_left_;
+  int shift_right_;
+};
+
 void QuantizeMultiplier(double double_multiplier, int32_t *quantized_multiplier, int *shift);
 
 inline void QuantizeMultiplierSmallerThanOne(double double_multiplier, int32_t *quantized_multiplier,
@@ -98,4 +108,3 @@ inline void CalculateActivationRangeQuantized(float fmax, float fmin, float scal
   *imax = qmax > qfmax ? qmax : qfmax;
 }
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_QUANTIZATION_QUANTIZE_H_
-

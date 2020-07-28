@@ -677,6 +677,10 @@ inline int32x4_t RoundingDivideByPOTInt32x4(int32x4_t x, int exponent) {
   const int32x4_t fixed_up_x = vqaddq_s32(x, fixup);
   return vrshlq_s32(fixed_up_x, shift_vec);
 }
+
+inline int32x4_t SaturatingRoundingDoublingHighMulInt32x4(int32x4_t a, int32x4_t b) {
+  return vqrdmulhq_s32(a, b);
+}
 #endif
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_QUANTIZATION_FIXED_POINT_H_

@@ -16,6 +16,7 @@
 
 #include "src/runtime/kernel/arm/fp32/arithmetic.h"
 #include "src/runtime/kernel/arm/int8/add_int8.h"
+#include "src/runtime/kernel/arm/int8/mul_int8.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "src/runtime/runtime_api.h"
@@ -122,6 +123,9 @@ kernel::LiteKernel *CpuArithmeticFp32KernelCreator(const std::vector<lite::tenso
     case kNumberTypeInt8:
       if (desc.type == schema::PrimitiveType_Add) {
         kernel = new (std::nothrow) QuantizedAddCPUKernel(parameter, inputs, outputs, ctx);
+      } else if (desc.type == schema::PrimitiveType_Mul) {
+        kernel = new (std::nothrow) MulInt8CPUKernel(parameter, inputs, outputs, ctx);
+      } else {
       }
       break;
     default:
