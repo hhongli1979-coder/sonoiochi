@@ -15,13 +15,13 @@
  */
 #ifndef MINDSPORE_ANF_ACTIVATION_PARSER_H
 #define MINDSPORE_ANF_ACTIVATION_PARSER_H
-#include "tools/converter/parser/anf/anf_node_parser.h"
+#include "src/common/anf_exporter/anf_populater/anf_node_populater.h"
 #include <vector>
 namespace mindspore::lite {
-class AnfTensorAddParser : public AnfNodeParser {
+class AnfTensorAddPopulater : public AnfNodePopulater {
  public:
-  AnfTensorAddParser() = default;
-  ~AnfTensorAddParser() override = default;
+  AnfTensorAddPopulater() = default;
+  ~AnfTensorAddPopulater() override = default;
   int Parse(CNodePtr cnodePtr, schema::CNodeT *node, std::vector<schema::TensorT *> *outputs) override;
 };
 }  // namespace mindspore::lite

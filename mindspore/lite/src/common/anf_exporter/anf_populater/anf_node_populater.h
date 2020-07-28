@@ -13,17 +13,21 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_ANF_FLATTEN_PARSER_H
-#define MINDSPORE_ANF_FLATTEN_PARSER_H
-#include "tools/converter/parser/anf/anf_node_parser.h"
+
+#ifndef MINDSPORE_ANF_NODE_PARSER_H
+#define MINDSPORE_ANF_NODE_PARSER_H
+
 #include <vector>
+#include "ir/anf.h"
+#include "schema/inner/model_generated.h"
 namespace mindspore::lite {
-class AnfFlattenParser : public AnfNodeParser {
+class AnfNodePopulater {
  public:
-  AnfFlattenParser() = default;
-  ~AnfFlattenParser() override = default;
-  int Parse(CNodePtr cnodePtr, schema::CNodeT *node, std::vector<schema::TensorT *> *outputs) override;
+  AnfNodePopulater() = default;
+  virtual ~AnfNodePopulater() = default;
+  virtual int Parse(CNodePtr cnodePtr, schema::CNodeT *node, std::vector<schema::TensorT *> *outputs) = 0;
 };
+
 }  // namespace mindspore::lite
 
-#endif  // MINDSPORE_ANF_FLATTEN_PARSER_H
+#endif  // MINDSPORE_ANF_NODE_PARSER_H

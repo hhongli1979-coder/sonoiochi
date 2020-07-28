@@ -16,16 +16,16 @@
  * limitations under the License.
  */
 
-#include "tools/converter/parser/anf/anf_conv_parser.h"
+#include "src/common/anf_exporter/anf_populater/anf_conv_populater.h"
 #include <string>
 #include <vector>
 #include <memory>
-#include "tools/converter/parser/anf/anf_node_parser_registry.h"
+#include "src/common/anf_exporter/anf_populater/anf_node_populater_registry.h"
 #include "ir/func_graph.h"
 #include "ir/primitive.h"
 
 namespace mindspore::lite {
-int mindspore::lite::AnfConvParser::Parse(mindspore::CNodePtr cnodePtr, schema::CNodeT *node,
+int mindspore::lite::AnfConvPopulater::Parse(mindspore::CNodePtr cnodePtr, schema::CNodeT *node,
                                           std::vector<schema::TensorT *> *outputs) {
   auto p = GetCNodePrimitive(cnodePtr);
   int group = GetValue<int>(p->GetAttr("group"));
@@ -117,5 +117,5 @@ int mindspore::lite::AnfConvParser::Parse(mindspore::CNodePtr cnodePtr, schema::
   return 0;
 }
 
-AnfNodeParserRegistrar anfConvParser("Conv2D", new AnfConvParser());
+AnfNodePopulaterRegistrar anfConvParser("Conv2D", new AnfConvPopulater());
 }  // namespace mindspore::lite

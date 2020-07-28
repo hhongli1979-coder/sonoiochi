@@ -54,6 +54,7 @@ std::map<tflite::BuiltinOperator, std::string> tfMsOpTypeMap{
   {tflite::BuiltinOperator_RSQRT, "Rsqrt"},
   {tflite::BuiltinOperator_ARG_MAX, "Argmax"},
   {tflite::BuiltinOperator_SQUARED_DIFFERENCE, "SquaredDifference"},
+  {tflite::BuiltinOperator_FAKE_QUANT, "FakeQuant"},
 };
 
 std::string GetMSOpType(tflite::BuiltinOperator tfliteOpType) {

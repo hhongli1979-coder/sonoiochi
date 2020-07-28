@@ -13,16 +13,16 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "tools/converter/parser/anf/anf_pool_parser.h"
+#include "src/common/anf_exporter/anf_populater/anf_pool_populater.h"
 #include <vector>
 #include <string>
 #include <memory>
-#include "tools/converter/parser/anf/anf_node_parser_registry.h"
+#include "src/common/anf_exporter/anf_populater/anf_node_populater_registry.h"
 #include "ir/func_graph.h"
 #include "ir/primitive.h"
 
 namespace mindspore::lite {
-int mindspore::lite::AnfPoolParser::Parse(mindspore::CNodePtr cnodePtr, schema::CNodeT *node,
+int mindspore::lite::AnfPoolPopulater::Parse(mindspore::CNodePtr cnodePtr, schema::CNodeT *node,
                                           std::vector<schema::TensorT *> *outputs) {
   auto p = GetCNodePrimitive(cnodePtr);
   auto attr = std::make_unique<schema::PoolingT>();
@@ -64,5 +64,5 @@ int mindspore::lite::AnfPoolParser::Parse(mindspore::CNodePtr cnodePtr, schema::
   node->primitive->value.value = attr.release();
   return 0;
 }
-AnfNodeParserRegistrar anfMaxPoolParser("MaxPool", new AnfPoolParser());
+AnfNodePopulaterRegistrar anfMaxPoolParser("MaxPool", new AnfPoolPopulater());
 }  // namespace mindspore::lite

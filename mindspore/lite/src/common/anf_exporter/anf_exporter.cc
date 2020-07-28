@@ -22,7 +22,7 @@
 #include <vector>
 #include <string>
 #include "abstract/abstract_value.h"
-#include "tools/converter/parser/anf/anf_node_parser_registry.h"
+#include "src/common/anf_exporter/anf_populater/anf_node_populater_registry.h"
 #include "src/param_value_lite.h"
 #include "mindspore/core/ir/primitive.h"
 #include "src/ir/primitive_t_value.h"
@@ -72,7 +72,7 @@ schema::MetaGraphT *AnfExporter::Export(const FuncGraphPtr &funcGraph) {
     if (!utils::isa<std::shared_ptr<PrimitiveTValue>>(cnode->input(0))) {
       primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
       std::string opType = primitive->name();
-      auto nodeParser = AnfNodeParserRegistry::GetInstance()->GetNodeParser(opType);
+      auto nodeParser = AnfNodePopulaterRegistry::GetInstance()->GetNodePopulater(opType);
       if (nodeParser == nullptr) {
         MS_LOG(ERROR) << "Find op parser failed, opType: " << opType;
         return nullptr;

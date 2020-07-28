@@ -16,26 +16,26 @@
 
 #ifndef MINDSPORE_ANF_NODE_PARSER_REGISTRY_H
 #define MINDSPORE_ANF_NODE_PARSER_REGISTRY_H
-#include "tools/converter/parser/anf/anf_node_parser.h"
+#include "src/common/anf_exporter/anf_populater/anf_node_populater.h"
 #include <unordered_map>
 #include <string>
 namespace mindspore::lite {
-class AnfNodeParserRegistry {
+class AnfNodePopulaterRegistry {
  public:
-  AnfNodeParserRegistry() = default;
-  virtual ~AnfNodeParserRegistry() = default;
-  static AnfNodeParserRegistry *GetInstance();
-  AnfNodeParser *GetNodeParser(const std::string &name);
-  void SetNodeParser(const std::string &name, AnfNodeParser *parser);
+  AnfNodePopulaterRegistry() = default;
+  virtual ~AnfNodePopulaterRegistry() = default;
+  static AnfNodePopulaterRegistry *GetInstance();
+  AnfNodePopulater *GetNodePopulater(const std::string &name);
+  void SetNodePopulater(const std::string &name, AnfNodePopulater *parser);
 
  private:
-  std::unordered_map<std::string, AnfNodeParser *> parsers;
+  std::unordered_map<std::string, AnfNodePopulater *> parsers;
 };
 
-class AnfNodeParserRegistrar {
+class AnfNodePopulaterRegistrar {
  public:
-  AnfNodeParserRegistrar(const std::string &name, AnfNodeParser *parser) {
-    AnfNodeParserRegistry::GetInstance()->SetNodeParser(name, parser);
+  AnfNodePopulaterRegistrar(const std::string &name, AnfNodePopulater *parser) {
+    AnfNodePopulaterRegistry::GetInstance()->SetNodePopulater(name, parser);
   }
 };
 }  // namespace mindspore::lite

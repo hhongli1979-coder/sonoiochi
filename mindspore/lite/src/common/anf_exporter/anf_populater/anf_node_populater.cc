@@ -14,17 +14,6 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_ANF_ACTIVATION_PARSER_H
-#define MINDSPORE_ANF_ACTIVATION_PARSER_H
-#include "tools/converter/parser/anf/anf_node_parser.h"
-#include <vector>
-namespace mindspore::lite {
-class AnfActivationParser : public AnfNodeParser {
- public:
-  AnfActivationParser() = default;
-  ~AnfActivationParser() override = default;
-  int Parse(CNodePtr cnodePtr, schema::CNodeT *node, std::vector<schema::TensorT *> *outputs) override;
-};
-}  // namespace mindspore::lite
+#include "src/common/anf_exporter/anf_populater/anf_node_populater.h"
 
-#endif  // MINDSPORE_ANF_ACTIVATION_PARSER_H
+namespace mindspore::lite {}  // namespace mindspore::lite

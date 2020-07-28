@@ -13,17 +13,17 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_ANF_POOL_PARSER_H
-#define MINDSPORE_ANF_POOL_PARSER_H
-#include "tools/converter/parser/anf/anf_node_parser.h"
+#ifndef MINDSPORE_ANF_MATMUL_PARSER_H
+#define MINDSPORE_ANF_MATMUL_PARSER_H
+#include "src/common/anf_exporter/anf_populater/anf_node_populater.h"
 #include <vector>
 namespace mindspore::lite {
-class AnfPoolParser : public AnfNodeParser {
+class AnfMatmulPopulater : public AnfNodePopulater {
  public:
-  AnfPoolParser() = default;
-  ~AnfPoolParser() override = default;
+  AnfMatmulPopulater() = default;
+  ~AnfMatmulPopulater() override = default;
   int Parse(CNodePtr cnodePtr, schema::CNodeT *node, std::vector<schema::TensorT *> *outputs) override;
 };
 }  // namespace mindspore::lite
 
-#endif  // MINDSPORE_ANF_POOL_PARSER_H
+#endif  // MINDSPORE_ANF_MATMUL_PARSER_H
