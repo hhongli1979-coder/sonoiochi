@@ -15,13 +15,13 @@
  */
 #ifndef MINDSPORE_ANF_BIASADD_PARSER_H
 #define MINDSPORE_ANF_BIASADD_PARSER_H
-#include "tools/converter/parser/anf/anf_node_parser.h"
+#include "src/common/anf_exporter/anf_populater/anf_node_populater.h"
 #include <vector>
 namespace mindspore::lite {
-class AnfBiasAddParser : public AnfNodeParser {
+class AnfBiasAddPopulater : public AnfNodePopulater {
  public:
-  AnfBiasAddParser() = default;
-  ~AnfBiasAddParser() override = default;
+  AnfBiasAddPopulater() = default;
+  ~AnfBiasAddPopulater() override = default;
   int Parse(CNodePtr cnodePtr, schema::CNodeT *node, std::vector<schema::TensorT *> *outputs) override;
 };
 }  // namespace mindspore::lite

@@ -1,6 +1,4 @@
 /**
- * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
- *
  * Copyright 2019 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -15,18 +13,17 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
-#ifndef MINDSPORE_ANF_CONV_PARSER_H
-#define MINDSPORE_ANF_CONV_PARSER_H
-#include "tools/converter/parser/anf/anf_node_parser.h"
+#ifndef MINDSPORE_ANF_FLATTEN_PARSER_H
+#define MINDSPORE_ANF_FLATTEN_PARSER_H
+#include "src/common/anf_exporter/anf_populater/anf_node_populater.h"
 #include <vector>
 namespace mindspore::lite {
-class AnfConvParser : public AnfNodeParser {
+class AnfFlattenPopulater : public AnfNodePopulater {
  public:
-  AnfConvParser() = default;
-  ~AnfConvParser() override = default;
+  AnfFlattenPopulater() = default;
+  ~AnfFlattenPopulater() override = default;
   int Parse(CNodePtr cnodePtr, schema::CNodeT *node, std::vector<schema::TensorT *> *outputs) override;
 };
 }  // namespace mindspore::lite
 
-#endif  // MINDSPORE_ANF_CONV_PARSER_H
+#endif  // MINDSPORE_ANF_FLATTEN_PARSER_H
