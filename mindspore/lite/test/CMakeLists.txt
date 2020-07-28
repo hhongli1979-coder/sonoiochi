@@ -32,6 +32,7 @@ if(BUILD_CONVERTER)
             ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/func_graph_extends.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/manager.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/primitive.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/tensor.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/visitor.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/meta_tensor_extends.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/dtype.cc

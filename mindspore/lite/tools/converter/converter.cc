@@ -89,7 +89,7 @@ MetaGraphT *Converter::Convert(const converter::Flags *flag) {
     return nullptr;
   }
 
-  auto newGraph = anfTransform->Transform(graph);
+//  auto newGraph = anfTransform->Transform(graph);
   /*
   CreateQuantizer(graph, flag);
   if (mQuantizer != nullptr) {
@@ -101,7 +101,7 @@ MetaGraphT *Converter::Convert(const converter::Flags *flag) {
   }
   */
   // anf -- fb
-  auto meta_graph = Export(newGraph);
+  auto meta_graph = Export(graph);
   if (meta_graph == nullptr) {
     MS_LOG(ERROR) << "Export to meta_graph return nullptr";
     return nullptr;
