@@ -22,5 +22,5 @@ struct FlattenParameter {
   int size;
 };
 
-void Flatten(const float *input, float *output, FlattenParameter *flatten_param);
+void Flatten(const void *input, void *output, FlattenParameter *flatten_param);
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FLATTEN_H_

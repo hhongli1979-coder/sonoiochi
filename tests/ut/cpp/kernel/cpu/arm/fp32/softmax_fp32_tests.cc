@@ -53,16 +53,17 @@ TEST_F(TestSoftmaxFp32, SoftmaxFp32) {
   std::string input_path = "./test_data/conv/convfp32_input_1_28_28_3.bin";
   auto input_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(input_path.c_str(), &input_size));
 
+  auto sum_data = new float[softmax_param->input_shape_[softmax_param->axis_]];
   auto output_data = new float[output_data_size];
   // warm up loop
   for (int i = 0; i < 3; i++) {
-    Softmax(input_data, output_data, softmax_param);
+    Softmax(input_data, output_data, sum_data, softmax_param);
   }
 
   int loop_count = 100;
   auto time_start = mindspore::lite::GetTimeUs();
   for (int i = 0; i < loop_count; i++) {
-    Softmax(input_data, output_data, softmax_param);
+    Softmax(input_data, output_data, sum_data, softmax_param);
   }
   auto time_end = mindspore::lite::GetTimeUs();
   auto cost = time_end - time_start;

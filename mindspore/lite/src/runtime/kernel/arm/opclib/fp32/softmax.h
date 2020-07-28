@@ -27,7 +27,7 @@ struct SoftmaxParameter {
     int input_shape_[4];
 };
 
-void Softmax(float *input_ptr, float *output_ptr, SoftmaxParameter *parameter);
+void Softmax(const float *input_ptr, float *output_ptr, float *sum_data, SoftmaxParameter *parameter);
 
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_SOFTMAX_H_
