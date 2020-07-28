@@ -7,32 +7,11 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/../../../cmake/dependency_gtest.cmake)
 
 ### anf src
 set(ANF_SRC
-        # core/abstract
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../core/abstract/abstract_value.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../core/abstract/dshape.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../core/abstract/utils.cc
-        # core/base
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../core/base/base.cc
-        # core/ir
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/dtype.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/dtype_extends.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/meta_tensor.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/named.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/scope.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/value.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/value_extends.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/dtype/container.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/dtype/empty.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/dtype/number.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/dtype/ref.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/dtype/type.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/dtype/type_extends.cc
-        ## ccsrc
-        ${CCSRC_DIR}/gvar/typeid_manager.cc
         ${CCSRC_DIR}/gvar/logging_level.cc
         ${CCSRC_DIR}/utils/log_adapter.cc
-        ${CCSRC_DIR}/utils/base_ref.cc
-        ${CCSRC_DIR}/utils/misc.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../core/base/base.cc
+        ${CCSRC_DIR}/gvar/typeid_manager.cc
         )
 if(BUILD_CONVERTER)
     set(ANF_SRC
@@ -41,6 +20,9 @@ if(BUILD_CONVERTER)
             ${CMAKE_CURRENT_SOURCE_DIR}/../../core/abstract/abstract_function.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/../../core/abstract/analysis_context.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/../../core/abstract/param_validator.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../core/abstract/abstract_value.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../core/abstract/dshape.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../core/abstract/utils.cc
             # core/ir
             ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/anf.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/anf_extends.cc
@@ -52,6 +34,18 @@ if(BUILD_CONVERTER)
             ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/primitive.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/visitor.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/meta_tensor_extends.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/dtype.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/dtype_extends.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/named.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/scope.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/value.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/value_extends.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/dtype/container.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/dtype/empty.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/dtype/number.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/dtype/ref.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/dtype/type.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/dtype/type_extends.cc
             ## ccsrc
             ${CCSRC_DIR}/debug/info.cc
             ${CCSRC_DIR}/debug/trace_base.cc
@@ -65,6 +59,8 @@ if(BUILD_CONVERTER)
             ${CCSRC_DIR}/utils/profile.cc
             ${CCSRC_DIR}/utils/context/ms_context.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/../src/common/graph_utils_extends.cc
+            ${CCSRC_DIR}/utils/base_ref.cc
+            ${CCSRC_DIR}/utils/misc.cc
             )
 else()
     set(ANF_SRC
@@ -294,6 +290,7 @@ if (BUILD_CONVERTER)
             quantizer_mid
             pthread
             protobuf
+            mindspore::eigen
             )
 endif()
 

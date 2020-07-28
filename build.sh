@@ -416,6 +416,9 @@ build_flatbuffer() {
         rm -rf build && mkdir -pv build && cd build && cmake .. && make -j$THREAD_NUM
         gene_flatbuffer
     fi
+    if [[ "${INC_BUILD}" == "off" ]]; then
+        gene_flatbuffer
+    fi
 }
 
 gene_protobuf() {
@@ -434,6 +437,9 @@ build_protobuf() {
         rm -rf build && mkdir -pv build && ./autogen.sh
         ./configure --prefix=${BASEPATH}/third_party/protobuf/build
         make clean && make -j$THREAD_NUM && make install
+        gene_protobuf
+    fi
+    if [[ "${INC_BUILD}" == "off" ]]; then
         gene_protobuf
     fi
 }

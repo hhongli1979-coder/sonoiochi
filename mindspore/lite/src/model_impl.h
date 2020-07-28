@@ -29,7 +29,9 @@ class ModelImpl {
  public:
   static std::shared_ptr<ModelImpl> Import(const char *model_buf, size_t size);
   ModelImpl() = default;
-  explicit ModelImpl(const schema::MetaGraph *graph) : meta_graph(graph) {}
+  explicit ModelImpl(const char *model_buf, size_t size) : model_buf_(model_buf), buf_size_(size) {
+    meta_graph = schema::GetMetaGraph(model_buf);
+  }
   virtual ~ModelImpl();
   lite::Primitive *GetOp(const std::string &name) const;
   const schema::MetaGraph *GetMetaGraph() const;
@@ -40,6 +42,8 @@ class ModelImpl {
   lite::Primitive *CopyPrimitive(const schema::Primitive *srcPrim);
 
  protected:
+  const char *model_buf_;
+  size_t buf_size_;
   const schema::MetaGraph *meta_graph = nullptr;
   std::map<std::string, lite::Primitive *> ops;
 };
