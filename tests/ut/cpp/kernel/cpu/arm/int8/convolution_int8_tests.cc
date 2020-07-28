@@ -354,8 +354,6 @@ TEST_F(TestConvolutionInt8, ConvOptTest1) {
   int out_channel = conv_param->output_channel_;
   int32_t filter_zp = conv_param->conv_quant_arg_.quant_args_[1][0].zp_;
   int32_t input_zp = conv_param->conv_quant_arg_.quant_args_[0][0].zp_;
-  conv_param->conv_quant_arg_.quant_args_[1][0].zp_ = filter_zp;
-  conv_param->conv_quant_arg_.quant_args_[0][0].zp_ = input_zp;
   int ic4 = UP_DIV(in_channel, C4NUM);
   int oc4 = UP_DIV(out_channel, C4NUM);
 
@@ -569,6 +567,103 @@ TEST_F(TestConvolutionInt8, ConvOptTest2) {
   delete[] new_input_data;
   delete[] output_data;
   MS_LOG(INFO) << "TestConvolutionInt8 Conv Test2 passed";
+}
+
+TEST_F(TestConvolutionInt8, ConvInt8Kernel) {
+  // prepare stage
+  auto conv_param = new ConvParameter();
+  InitConvParamInt8(conv_param);
+
+  MS_LOG(INFO) << "create Tensors";
+  std::vector<int> input_shape = {conv_param->input_batch_, conv_param->input_h_, conv_param->input_w_,
+                                  conv_param->input_channel_};
+  std::vector<int> weight_shape = {conv_param->output_channel_, conv_param->kernel_h_, conv_param->kernel_w_,
+                                   conv_param->input_channel_};
+  std::vector<int> bias_shape = {conv_param->output_channel_};
+  std::vector<int> output_shape = {conv_param->output_batch_, conv_param->output_h_, conv_param->output_w_,
+                                   conv_param->output_channel_};
+  lite::tensor::QuantArg input_quant_arg;
+  lite::tensor::QuantArg weight_quant_arg;
+  lite::tensor::QuantArg output_quant_arg;
+  input_quant_arg.zeroPoint = -128;
+  input_quant_arg.scale = 0.0031228156;
+  weight_quant_arg.zeroPoint = -45;
+  weight_quant_arg.scale = 0.0043649725490196;
+  output_quant_arg.zeroPoint = -97;
+  output_quant_arg.scale = 0.0023939215686275;
+  auto data_type = kNumberTypeInt8;
+  auto tensorType = schema::NodeType_ValueNode;
+  auto input_tensor = new lite::tensor::Tensor(data_type, input_shape, schema::Format_NHWC, tensorType);
+  auto weight_tensor = new lite::tensor::Tensor(data_type, weight_shape, schema::Format_NHWC, tensorType);
+  auto output_tensor = new lite::tensor::Tensor(data_type, output_shape, schema::Format_NHWC, tensorType);
+  input_tensor->MallocData();
+  weight_tensor->MallocData();
+  output_tensor->MallocData();
+  MS_LOG(INFO) << "initialize data";
+  std::vector<int8_t> uint_weight = {-128, 127, -40, -26};
+  weight_tensor->SetData(uint_weight.data());
+  std::vector<int8_t> in_data = {-50, 18, 14, 41, 87, 86, -28, 97, 58, 127, -46, -78, -80, -3, 127, 104};
+  input_tensor->SetData(in_data.data());
+  input_tensor->AddQuantParam(input_quant_arg);
+  weight_tensor->AddQuantParam(weight_quant_arg);
+  output_tensor->AddQuantParam(output_quant_arg);
+  const std::vector<lite::tensor::Tensor *> inputs{input_tensor, weight_tensor};
+  const std::vector<lite::tensor::Tensor *> outputs{output_tensor};
+
+  lite::Context ctx;
+  ctx.cpuBindMode = lite::NO_BIND;
+  ctx.deviceCtx.type = lite::DT_CPU;
+  ctx.threadNum = 1;
+  ctx.allocator = std::make_shared<lite::DefaultAllocator>();
+  const lite::Context ctx2 = (const lite::Context)ctx;
+
+  MS_LOG(INFO) << "create Cpu Kernel";
+  auto conv_kernel =
+    new kernel::ConvolutionInt8CPUKernel(reinterpret_cast<OpParameter *>(conv_param), inputs, outputs, &ctx2);
+  conv_kernel->Init();
+
+  MS_LOG(INFO) << "conv_kernel->Run()";
+  // runtime part
+  printf("Calculating runtime cost...\n");
+  uint64_t time_avg = 0;
+  // warm up
+  for (int j = 0; j < 3; ++j) {
+    conv_kernel->Run();
+  }
+
+  auto time_start = mindspore::lite::GetTimeUs();
+  int loop_count = 100;
+  for (int k = 0; k < loop_count; ++k) {
+    conv_kernel->Run();
+  }
+  auto time_end = mindspore::lite::GetTimeUs();
+  auto cost = time_end - time_start;
+  time_avg = cost / loop_count;
+  printf("single thread running time : %f ms\n", time_avg / 1000.0f);
+
+  auto *outData = reinterpret_cast<int8_t *>(output_tensor->Data());
+  ASSERT_NE(nullptr, outData);
+  std::cout << "============out data===========" << std::endl;
+  for (int i = 0; i < 9; i++) {
+    std::cout << (int)outData[i] << ", ";
+  }
+  std::cout << std::endl;
+
+  //===================================================
+  ASSERT_EQ(9, output_tensor->Size());
+  std::vector<int8_t> ground_truth = {39, -9, 29, 45, -83, 84, 81, -105, -54};
+  for (size_t i = 0; i < output_tensor->ElementsNum(); i++) {
+    ASSERT_EQ(ground_truth[i], outData[i]);
+  }
+  MS_LOG(INFO) << "Convolution Int8 Kernel Test Passed";
+  input_tensor->SetData(nullptr);
+  weight_tensor->SetData(nullptr);
+  output_tensor->SetData(nullptr);
+  delete conv_kernel;
+  delete conv_param;
+  delete input_tensor;
+  delete weight_tensor;
+  delete output_tensor;
 }
 
 TEST_F(TestConvolutionInt8, Conv3x3Test1) {
