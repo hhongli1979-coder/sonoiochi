@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "src/runtime/kernel/arm/opclib/range.h"
+#include "src/runtime/kernel/arm/opclib/fp32/range.h"
 
 void Range(float *output_ptr, int start, int limit, int delta) {
   size_t index = 0;
