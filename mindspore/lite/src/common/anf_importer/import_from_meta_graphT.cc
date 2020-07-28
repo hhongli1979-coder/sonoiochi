@@ -44,10 +44,9 @@ void AnfImporterFromMetaGraphT::ConverterConstTensor() {
       shape.push_back(dim);
     }
     auto type_id = static_cast<TypeId>(tensor->dataType);
-    auto abstractBase = std::make_shared<abstract::AbstractBase>();
-    abstractBase->set_type(std::make_shared<Type>(type_id));
-    abstractBase->set_shape(std::make_shared<abstract::Shape>(shape));
-    parameter->set_abstract(abstractBase);
+    auto type_ptr = TypeIdToType(type_id);
+    auto abstract_tensor = std::make_shared<abstract::AbstractTensor>(type_ptr, shape);
+    parameter->set_abstract(abstract_tensor);
 
     ParamValueLitePtr param_value = std::make_shared<ParamValueLite>();
     MS_EXCEPTION_IF_NULL(param_value);

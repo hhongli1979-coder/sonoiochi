@@ -27,10 +27,11 @@
 
 #include "utils/log_adapter.h"
 #include "utils/hashing.h"
+#include "utils/any.h"
 #include "base/base.h"
 #include "ir/dtype.h"
 #include "ir/value.h"
-#include "ir/meta_tensor.h"
+#include "ir/tensor.h"
 #include "abstract/dshape.h"
 
 namespace mindspore {
@@ -65,9 +66,9 @@ class AbstractBase : public Base {
   // a default value (AnyValue) is returned.
   ValuePtr BuildValue() const;
 
-  virtual TypePtr BuildType() const { return nullptr; }
+  virtual TypePtr BuildType() const = 0;
   virtual BaseShapePtr BuildShape() const { return kNoShape; }
-  virtual AbstractBasePtr Clone() const { return nullptr; }
+  virtual AbstractBasePtr Clone() const = 0;
   virtual AbstractBasePtr Broaden() const;
   virtual AbstractBasePtr Join(const AbstractBasePtr &) { return shared_from_base<AbstractBase>(); }
 
@@ -267,10 +268,7 @@ class AbstractTensor : public AbstractUndetermined {
       : AbstractUndetermined(element, shape) {}
   AbstractTensor(const TypePtr &element_type, const std::vector<int> &shape)
       : AbstractUndetermined(element_type, shape) {}
-  //  explicit AbstractTensor(const tensor::TensorPtr &tensor) : AbstractUndetermined(tensor->Dtype(), tensor->shape())
-  //  {}
-  explicit AbstractTensor(const tensor::MetaTensorPtr &tensor)
-      : AbstractUndetermined(tensor->Dtype(), tensor->shape()) {}
+  explicit AbstractTensor(const tensor::TensorPtr &tensor) : AbstractUndetermined(tensor->Dtype(), tensor->shape()) {}
   ~AbstractTensor() override = default;
   MS_DECLARE_PARENT(AbstractTensor, AbstractUndetermined)
 
@@ -289,9 +287,9 @@ class AbstractTensor : public AbstractUndetermined {
     auto value = GetValueTrack();
     auto hash_sum = hash_combine(tid(), element_->hash());
     if (value != nullptr) {
-      auto tensor = value->cast<tensor::MetaTensorPtr>();
+      auto tensor = value->cast<tensor::TensorPtr>();
       if (tensor != nullptr) {
-//        hash_sum = hash_combine(hash_sum, IntToSize(tensor->DataSize()));
+        hash_sum = hash_combine(hash_sum, IntToSize(tensor->DataSize()));
       }
     }
     return hash_sum;

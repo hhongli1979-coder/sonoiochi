@@ -17,7 +17,7 @@
  */
 
 #include "abstract/abstract_value.h"
-#include <numeric>
+
 #include <algorithm>
 
 #include "utils/symbolic.h"

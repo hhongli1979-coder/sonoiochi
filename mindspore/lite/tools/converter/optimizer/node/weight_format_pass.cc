@@ -146,6 +146,7 @@ int WeightFormatPass::ShapeFormatTrans(GraphNode *graphNode) {
     return 0;
   } else if (fmkType == converter::FmkType_TFLITE) {
     switch (node->quantType) {
+      case QuantType_QUANT_NONE:
       case QuantType_AwareTrainning: {
         if (opType == schema::PrimitiveType_Conv2D) {
           weightTensor->format = schema::Format_KHWC;
@@ -155,12 +156,6 @@ int WeightFormatPass::ShapeFormatTrans(GraphNode *graphNode) {
           MS_LOG(ERROR) << "unsupport format";
           return -1;
         }
-      } break;
-      case QuantType_QUANT_NONE: {
-        // conv [filter_height, filter_width, in_channels, out_channels]
-        // depthwise [filter_height, filter_width, in_channels, channel_multiplier]
-        MS_LOG(ERROR) << "unsupport quant type.";
-        return -1;
       } break;
       default: {
         MS_LOG(ERROR) << "Invalid opType: %d, node: " << opType, node->name.c_str();

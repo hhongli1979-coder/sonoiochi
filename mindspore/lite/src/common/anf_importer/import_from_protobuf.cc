@@ -133,7 +133,7 @@ std::shared_ptr<ValueTuple> ParserScalarAttrValue(const std::string &attr_name,
 }
 
 std::shared_ptr<abstract::AbstractTuple>
-ParserAttrShape(const std::string &attr_name, const std::unordered_map<string, abstract::AbstractBasePtr> &kv) {
+ParserAttrShape(const std::string &attr_name, const std::unordered_map<string, abstract::AbstractTensorPtr> &kv) {
   std::string str = attr_name;
   auto replace = [&](const string &orgStr, const string &newStr) {
     std::string::size_type pos(0);
@@ -238,11 +238,9 @@ bool AnfImporterFromProtobuf::BuildParameterForFuncGraph(const ParameterPtr &nod
     return false;
   }
 
-  auto abstractBase = std::make_shared<abstract::AbstractBase>();
-  MS_EXCEPTION_IF_NULL(abstractBase);
-  abstractBase->set_type(std::make_shared<Type>(kDefaultValueSwitchMap[tensor_typeproto.elem_type()]));
-  abstractBase->set_shape(std::make_shared<abstract::Shape>(shape));
-  node->set_abstract(abstractBase);
+  auto type_ptr = TypeIdToType(kDefaultValueSwitchMap[tensor_typeproto.elem_type()]);
+  auto abstract_tensor = std::make_shared<abstract::AbstractTensor>(type_ptr, shape);
+  node->set_abstract(abstract_tensor);
 
   if (default_para_map_.find(value_proto.name()) != default_para_map_.end()) {
     tensor::Tensor *tensor_info = new tensor::Tensor(kDefaultValueSwitchMap[tensor_typeproto.elem_type()], shape);
@@ -402,12 +400,9 @@ bool AnfImporterFromProtobuf::ObtainValueNodeInTensorForm(const std::string &val
   memcpy_s(tensor_data_buf, tensor_info->Size(), tensor_buf.data(), tensor_buf.size());
   auto new_value_node = NewValueNode(MakeValue(tensor_info));
   MS_EXCEPTION_IF_NULL(new_value_node);
-  auto abstractBase = std::make_shared<abstract::AbstractBase>();
-  MS_EXCEPTION_IF_NULL(abstractBase);
-  abstractBase->set_type(std::make_shared<Type>(kDefaultValueSwitchMap[attr_tensor_type]));
-  abstractBase->set_shape(std::make_shared<abstract::Shape>(shape));
-  MS_EXCEPTION_IF_NULL(abstractBase);
-  new_value_node->set_abstract(abstractBase);
+  auto type_ptr = TypeIdToType(kDefaultValueSwitchMap[attr_tensor_type]);
+  auto abstract_tensor = std::make_shared<abstract::AbstractTensor>(type_ptr, shape);
+  new_value_node->set_abstract(abstract_tensor);
   anfnode_build_map_[value_node_name] = new_value_node;
   return true;
 }
@@ -490,20 +485,18 @@ bool AnfImporterFromProtobuf::BuildValueNodeForFuncGraph(const onnx::NodeProto &
   return GetAttrValueForValueNode(value_node_name, attr_proto);
 }
 
-std::unordered_map<std::string, abstract::AbstractBasePtr>
+std::unordered_map<std::string, abstract::AbstractTensorPtr>
 AnfImporterFromProtobuf::GetAbstractForCNode(const onnx::AttributeProto &attr_proto) {
-  std::unordered_map<std::string, abstract::AbstractBasePtr> kv;
+  std::unordered_map<std::string, abstract::AbstractTensorPtr> kv;
   for (int i = 0; i < attr_proto.tensors_size(); i++) {
     std::vector<int> shape_vec;
     const onnx::TensorProto &attr_tensor = attr_proto.tensors(i);
     for (int j = 0; j < attr_tensor.dims_size(); ++j) {
       shape_vec.push_back(attr_tensor.dims(j));
     }
-    auto abstractBase = std::make_shared<abstract::AbstractBase>();
-    MS_EXCEPTION_IF_NULL(abstractBase);
-    abstractBase->set_type(std::make_shared<Type>(kDefaultValueSwitchMap[attr_tensor.data_type()]));
-    abstractBase->set_shape(std::make_shared<abstract::Shape>(shape_vec));
-    kv.insert(std::pair<string, abstract::AbstractBasePtr>(attr_tensor.name(), abstractBase));
+    auto type_ptr = TypeIdToType(kDefaultValueSwitchMap[attr_tensor.data_type()]);
+    auto abstract_tensor = std::make_shared<abstract::AbstractTensor>(type_ptr, shape_vec);
+    kv.insert(std::pair<string, abstract::AbstractTensorPtr>(attr_tensor.name(), abstract_tensor));
   }
   return kv;
 }
@@ -521,7 +514,7 @@ CNodePtr AnfImporterFromProtobuf::BuildCNodeForFuncGraph(const FuncGraphPtr &out
   PrimitivePtr prim = std::make_shared<mindspore::Primitive>(node_type);
   MS_EXCEPTION_IF_NULL(prim);
   prim->set_instance_name(node_type);
-  std::unordered_map<std::string, abstract::AbstractBasePtr> kv;
+  std::unordered_map<std::string, abstract::AbstractTensorPtr> kv;
   string shape_ref_attr_name;
   for (int i = 0; i < node_proto.attribute_size(); ++i) {
     const onnx::AttributeProto &attr_proto = node_proto.attribute(i);
@@ -556,7 +549,7 @@ CNodePtr AnfImporterFromProtobuf::BuildCNodeForFuncGraph(const FuncGraphPtr &out
     }
     cnode_ptr->set_abstract(std::make_shared<abstract::AbstractTuple>(elem));
   } else if (1 == kv.size()) {
-    std::unordered_map<std::string, abstract::AbstractBasePtr>::iterator iter = kv.begin();
+    std::unordered_map<std::string, abstract::AbstractTensorPtr>::iterator iter = kv.begin();
     cnode_ptr->set_abstract(iter->second);
   } else {
     auto abstract = ParserAttrShape(shape_ref_attr_name, kv);
@@ -601,17 +594,15 @@ bool AnfImporterFromProtobuf::BuildReturnForFuncGraph(const FuncGraphPtr &output
     for (int i = 0; i < output_typeproto.tensor_type().shape().dim_size(); ++i) {
       output_shape.push_back(output_typeproto.tensor_type().shape().dim(i).dim_value());
     }
-    auto abstractBase = std::make_shared<abstract::AbstractBase>();
-    MS_EXCEPTION_IF_NULL(abstractBase);
-    abstractBase->set_type(std::make_shared<Type>(kDefaultValueSwitchMap[output_type]));
-    abstractBase->set_shape(std::make_shared<abstract::Shape>(output_shape));
+    auto type_ptr = TypeIdToType(kDefaultValueSwitchMap[output_type]);
+    auto abstract_tensor = std::make_shared<abstract::AbstractTensor>(type_ptr, output_shape);
 
     inputs.clear();
     inputs.push_back(NewValueNode(prim::kPrimReturn));
     inputs.push_back(cnode_ptr);
     auto return_node = outputFuncGraph->NewCNode(inputs);
     MS_EXCEPTION_IF_NULL(return_node);
-    return_node->set_abstract(abstractBase);
+    return_node->set_abstract(abstract_tensor);
     outputFuncGraph->set_return(return_node);
     MS_LOG(INFO) << "Construct funcgraph finined, all success!";
   }
