@@ -50,10 +50,10 @@ int PoolingOpenCLKernel::Init() {
     program_name = "MaxPooling2d";
 #endif
   } else if (parameter_->avg_pooling_) {
-    kernel_name = "AvgPooling2dImage2d";
+    kernel_name = "AvgPooling2d";
 #ifndef PROGRAM_WITH_IL
     source = avg_pool2d_source_fp32;
-    program_name = "AvgPooling2dImage2d";
+    program_name = "AvgPooling2d";
 #endif
   } else {
     MS_LOG(ERROR) << "Init `Pooling2d` kernel failed!";
@@ -106,11 +106,11 @@ int PoolingOpenCLKernel::Run() {
   ocl_runtime->SetKernelArg(kernel_, arg_idx++, padding);
 
   // set work group size
-  std::vector<size_t> local_size = {1, 1, 1};
+  std::vector<size_t> local_size;
   std::vector<size_t> global_size = InitGlobalSize();
-  //  int max_work_group_size = ocl_runtime->GetKernelMaxWorkGroupSize(kernel_(), (*ocl_runtime->Device())());
-  //  local_size = GetLocalSize(global_size, max_work_group_size);
-  //  global_size = GetGlobalSize(local_size, global_size);
+  int max_work_group_size = ocl_runtime->GetKernelMaxWorkGroupSize(kernel_(), (*ocl_runtime->Device())());
+  local_size = GetLocalSize(global_size, max_work_group_size);
+  global_size = GetGlobalSize(local_size, global_size);
 
   // run opengl kernel
   ocl_runtime->RunKernel(kernel_, global_size, local_size, nullptr);
