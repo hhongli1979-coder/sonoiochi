@@ -34,7 +34,7 @@
 #include "src/runtime/kernel/arm/opclib/fp32/softmax.h"
 #include "src/runtime/kernel/arm/opclib/tile.h"
 #include "src/runtime/kernel/arm/opclib/topk.h"
-#include "src/runtime/kernel/arm/opclib/reduce.h"
+#include "src/runtime/kernel/arm/opclib/fp32/reduce.h"
 #include "src/runtime/kernel/arm/opclib/fp32/activation.h"
 #include "src/runtime/kernel/arm/opclib/fp32/arithmetic.h"
 #include "src/runtime/kernel/arm/opclib/fused_batchnorm.h"
@@ -318,7 +318,17 @@ ReduceParameter *PopulateReduceParameter(const lite::Primitive *primitive) {
   }
   auto reduce = primitive->Value()->value_as_Reduce();
   parameter->keep_dims_ = reduce->keepDims();
-  parameter->num_axes_ = 0;  // axisVector->size();
+  auto axisVector = reduce->axes();
+  if (axisVector->size() > REDUCE_MAX_AXES_NUM) {
+    MS_LOG(ERROR) << "Reduce axes size " << axisVector->size() << " exceed limit " << REDUCE_MAX_AXES_NUM;
+    delete (parameter);
+    return nullptr;
+  }
+  parameter->num_axes_ = static_cast<int>(axisVector->size());
+  int i = 0;
+  for (auto iter = axisVector->begin(); iter != axisVector->end(); iter++) {
+    parameter->axes_[i++] = *iter;
+  }
   parameter->mode_ = static_cast<int>(reduce->mode());
   return parameter;
 }
@@ -797,7 +807,6 @@ DepthToSpaceParameter *PopulateDepthToSpaceParam(const lite::Primitive *primitiv
 
 ResizeParameter *PopulateResizeParameter(const lite::Primitive *primitive) {
   ResizeParameter *parameter = new (std::nothrow) ResizeParameter();
-  // todo add others nullptr
   if (parameter == nullptr) {
     MS_LOG(ERROR) << "new ResizeParameter failed.";
     return nullptr;
@@ -1004,4 +1013,3 @@ OpParameter *PopulateParameter(const lite::Primitive *primitive) {
   return nullptr;
 }
 }  // namespace mindspore::kernel
-
