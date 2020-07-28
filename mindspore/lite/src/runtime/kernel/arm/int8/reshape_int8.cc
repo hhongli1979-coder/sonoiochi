@@ -16,7 +16,6 @@
 
 #include "src/runtime/kernel/arm/int8/reshape_int8.h"
 #include "src/runtime/kernel/arm/opclib/int8/reshape_int8.h"
-#include "src/runtime/kernel/arm/base/common.h"
 #include "schema/model_generated.h"
 #include "include/errorcode.h"
 
