@@ -22,6 +22,7 @@ abstract::AbstractBasePtr MetaTensor::ToAbstract() {
   MS_LOG(ERROR) << "MetaTensor ToAbstract is not implemented";
   return nullptr;
 }
+TypePtr MetaTensor::Dtype() const { return nullptr; }
 }  // namespace tensor
 }  // namespace mindspore
 
