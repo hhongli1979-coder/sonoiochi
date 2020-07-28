@@ -22,49 +22,35 @@ from mindspore.ops import operations as P
 context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
 
 
-class Net1(nn.Cell):
+class Net(nn.Cell):
     def __init__(self):
-        super(Net1, self).__init__()
-        self.relu1 = P.ReLU()
-        self.relu2 = P.ReLU()
-        self.mul = P.Mul()
-        self.control = P.ControlDepend()
-
-    def construct(self, x, y):
-        a = self.relu1(x)
-        b = self.relu2(y)
-        c = self.mul(a, b)
-        e = self.control(a, b)
-        return c, e
-
-
-class Net2(nn.Cell):
-    def __init__(self):
-        super(Net2, self).__init__()
+        super(Net, self).__init__()
         self.relu1 = P.ReLU()
         self.relu2 = P.ReLU().add_prim_attr("primitive_target", "CPU")
-        self.mul = P.Mul()
-        self.control = P.ControlDepend()
+        self.relu3 = P.ReLU().add_prim_attr("primitive_target", "CPU")
+        self.mul1 = P.Mul()
+        self.mul2 = P.Mul()
+        self.control = P.ControlDepend(depend_mode=1)
 
     def construct(self, x, y):
         a = self.relu1(x)
-        b = self.relu2(y)
-        c = self.mul(a, b)
-        e = self.control(a, b)
-        return c, e
+        b = self.relu2(x)
+        c = self.relu3(y)
+        d = self.mul1(a, b)
+        e = self.mul2(d, c)
+        f = self.control(x, y)
+        return e, f
 
 
 def test_net():
     x = np.random.randn(2, 3, 3, 4).astype(np.float32)
     y = np.random.randn(2, 3, 3, 4).astype(np.float32)
-    net1 = Net1()
-    output1 = net1(Tensor(x), Tensor(y))
 
     context.set_context(save_graphs=True)
-    net2 = Net2()
-    output2 = net2(Tensor(x), Tensor(y))
-    assert np.allclose(output1[0].asnumpy(), output2[0].asnumpy())
+    net = Net()
+    output = net(Tensor(x), Tensor(y))
     print("##success##")
+    print(output[0])
 
 
 if __name__ == "__main__":

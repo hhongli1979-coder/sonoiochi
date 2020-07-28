@@ -19,7 +19,6 @@
 #include "vm/transform.h"
 
 #include <algorithm>
-#include <map>
 #include <queue>
 #include <stack>
 #include <set>
@@ -224,13 +223,80 @@ std::vector<AnfNodePtr> OptimizeGetItemOrder(const std::vector<AnfNodePtr> &node
   return result;
 }
 
-std::vector<AnfNodePtr> SplitSort(const FuncGraphPtr &graph, const std::string &default_target) {
+VectorRef RebuildControl(const FuncGraphPtr &graph, const VectorRef &split,
+                         const std::map<AnfNodePtr, std::vector<AnfNodePtr>> &control_edges) {
+  MS_EXCEPTION_IF_NULL(graph);
+  std::vector<AnfNodePtr> control_dpend_node_list;
+  VectorRef result;
+  for (size_t i = 0; i < split.size(); ++i) {
+    auto node = utils::cast<AnfNodePtr>(split[i]);
+    MS_EXCEPTION_IF_NULL(node);
+    if (IsPrimitiveCNode(node, prim::kPrimControlDepend)) {
+      control_dpend_node_list.push_back(node);
+      continue;
+    }
+    result.push_back(node);
+    if (node->isa<CNode>()) {
+      auto cnode = node->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(cnode);
+      for (size_t j = 1; j < cnode->size(); ++j) {
+        auto input = cnode->input(j);
+        MS_EXCEPTION_IF_NULL(input);
+        auto it = std::find(control_dpend_node_list.begin(), control_dpend_node_list.end(), input);
+        if (it == control_dpend_node_list.end()) {
+          continue;
+        }
+        cnode->set_input(j, NewValueNode(MakeValue(true)));
+      }
+    }
+    auto iter = control_edges.find(node);
+    if (iter == control_edges.end()) {
+      continue;
+    }
+    for (const auto &prior_node : iter->second) {
+      bool is_contain = false;
+      for (size_t j = 0; j < split.size(); ++j) {
+        if (i != j && prior_node == utils::cast<AnfNodePtr>(split[j])) {
+          is_contain = true;
+          break;
+        }
+      }
+      if (is_contain) {
+        std::vector<AnfNodePtr> inputs{NewValueNode(std::make_shared<Primitive>(prim::kPrimControlDepend->name())),
+                                       prior_node, node};
+        auto control_depend = graph->NewCNode(inputs);
+        result.push_back(control_depend);
+      }
+    }
+  }
+  return result;
+}
+
+VectorRef RepairControl(const VectorRef &splits, const FuncGraphPtr &graph,
+                        const std::map<AnfNodePtr, std::vector<AnfNodePtr>> &control_edges) {
+  VectorRef new_splits;
+  if (splits.size() < 2) {
+    return splits;
+  }
+  for (size_t i = 0; i < splits.size(); ++i) {
+    auto split = splits[i];
+    // don't repair for the last 2nd split because all contorl_depends were divided to this split
+    if (utils::isa<VectorRef>(split) && i != splits.size() - 2) {
+      new_splits.push_back(RebuildControl(graph, utils::cast<VectorRef>(split), control_edges));
+    } else {
+      new_splits.push_back(split);
+    }
+  }
+  return new_splits;
+}
+
+std::vector<AnfNodePtr> SplitSort(const FuncGraphPtr &graph, const std::string &default_target,
+                                  std::map<AnfNodePtr, std::vector<AnfNodePtr>> *control_edges) {
   std::vector<AnfNodePtr> result;
   std::stack<AnfNodePtr> to_visit;
   std::stack<AnfNodePtr> next_to_visit;
   std::map<AnfNodePtr, size_t> nodes_ref;
-  std::map<AnfNodePtr, std::vector<AnfNodePtr>> control_edges;
-  CalcNodeRefCount(graph, &nodes_ref, &control_edges);
+  CalcNodeRefCount(graph, &nodes_ref, control_edges);
   std::string handle_target = default_target;
   std::string next_target = "";
   to_visit.push(graph->get_return());
@@ -250,8 +316,8 @@ std::vector<AnfNodePtr> SplitSort(const FuncGraphPtr &graph, const std::string &
     MS_EXCEPTION_IF_NULL(cnode);
     auto node_inputs = cnode->inputs();
     std::reverse(node_inputs.begin(), node_inputs.end());
-    auto ctrl_inputs = control_edges.find(node);
-    if (ctrl_inputs != control_edges.end()) {
+    auto ctrl_inputs = control_edges->find(node);
+    if (ctrl_inputs != control_edges->end()) {
       node_inputs.insert(node_inputs.end(), ctrl_inputs->second.begin(), ctrl_inputs->second.end());
     }
     for (auto &input : node_inputs) {
@@ -377,7 +443,9 @@ bool CompileGraph::IsCut(const AnfNodePtr &node) {
   return false;
 }
 
-VectorRef CompileGraph::SplitNodesWithTarget(const std::vector<AnfNodePtr> &input_nodes, const FuncGraphPtr &graph) {
+VectorRef CompileGraph::SplitNodesWithTarget(const std::vector<AnfNodePtr> &input_nodes, const FuncGraphPtr &graph,
+                                             const std::map<AnfNodePtr, std::vector<AnfNodePtr>> &control_edges,
+                                             const std::string &default_target) {
   MS_EXCEPTION_IF_NULL(graph);
   auto nodes = OptimizeGetItemOrder(input_nodes);
   VectorRef splits;
@@ -401,7 +469,7 @@ VectorRef CompileGraph::SplitNodesWithTarget(const std::vector<AnfNodePtr> &inpu
       split.push_back(node);
     }
   }
-  return splits;
+  return RepairControl(splits, graph, control_edges);
 }
 
 VectorRef CompileGraph::SplitNodes(const FuncGraphPtr &graph) {
@@ -413,8 +481,9 @@ VectorRef CompileGraph::SplitNodes(const FuncGraphPtr &graph) {
     auto context_ptr = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(context_ptr);
     std::string default_target = context_ptr->device_target();
-    nodes = SplitSort(graph, default_target);
-    return SplitNodesWithTarget(nodes, graph);
+    std::map<AnfNodePtr, std::vector<AnfNodePtr>> control_edges;
+    nodes = SplitSort(graph, default_target, &control_edges);
+    return SplitNodesWithTarget(nodes, graph, control_edges, default_target);
   }
 
   VectorRef splits;

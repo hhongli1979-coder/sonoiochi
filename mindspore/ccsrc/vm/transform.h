@@ -25,6 +25,7 @@
 #include <utility>
 #include <unordered_map>
 #include <vector>
+#include <map>
 
 #include "vm/vm.h"
 #include "ir/anf.h"
@@ -76,7 +77,9 @@ class CompileGraph {
   }
 
  private:
-  VectorRef SplitNodesWithTarget(const std::vector<AnfNodePtr> &input_nodes, const FuncGraphPtr &graph);
+  VectorRef SplitNodesWithTarget(const std::vector<AnfNodePtr> &input_nodes, const FuncGraphPtr &graph,
+                                 const std::map<AnfNodePtr, std::vector<AnfNodePtr>> &control_edges,
+                                 const std::string &default_target);
   void PushParameters(const FuncGraphPtr &func_graph);
   bool SplitGraph(const FuncGraphPtr &func_graph);
   int LinConvert(const FuncGraphPtr &func_graph, const AnfNodePtrList &node_list, const std::string &target = "");
