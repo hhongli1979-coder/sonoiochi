@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+#include <memory>
+#include <string>
 #include "src/model_impl.h"
 #include "utils/log_adapter.h"
 
@@ -175,3 +177,4 @@ int ModelImpl::BuildOps() {
   return 0;
 }
 }  // namespace mindspore::lite
+

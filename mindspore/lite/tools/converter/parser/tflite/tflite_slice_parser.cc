@@ -24,7 +24,7 @@ STATUS TfliteSliceParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite
                                   const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,
                                   const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
                                   const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet,
-				  schema::CNodeT *op,
+                                  schema::CNodeT *op,
                                   TensorCache *tensor_cache, bool quantizedModel) {
   // MS_LOGI("paser TfliteSliceParser");
   std::unique_ptr<schema::SliceT> attr(new schema::SliceT());
@@ -47,3 +47,4 @@ STATUS TfliteSliceParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite
 TfliteNodeRegister g_tfliteSliceParser("Slice", new TfliteSliceParser());
 }  // namespace lite
 }  // namespace mindspore
+

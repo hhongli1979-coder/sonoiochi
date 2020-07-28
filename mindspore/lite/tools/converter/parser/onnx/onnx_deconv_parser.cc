@@ -16,8 +16,8 @@
 
 #include <vector>
 #include <memory>
-#include "mindspore/lite/tools/converter/parser/onnx/onnx_deconv_parser.h"
 #include <algorithm>
+#include "mindspore/lite/tools/converter/parser/onnx/onnx_deconv_parser.h"
 
 namespace mindspore {
 namespace lite {
@@ -57,7 +57,7 @@ bool OnnxDeConvParser::ParseGroupDeConvolution(schema::CNodeT *op, schema::DeCon
 
 STATUS OnnxDeConvParser::Parse(const onnx::GraphProto &onnx_graph,
                                const onnx::NodeProto &onnx_node,
-			       schema::CNodeT *op) {
+                               schema::CNodeT *op) {
   auto attr = new schema::DeConv2DT();
   // set opdef each attr params
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
@@ -151,3 +151,4 @@ STATUS OnnxDeConvParser::Parse(const onnx::GraphProto &onnx_graph,
 OnnxNodeRegistrar g_onnxDeConvParser("ConvTranspose", new OnnxDeConvParser());
 }  // namespace lite
 }  // namespace mindspore
+

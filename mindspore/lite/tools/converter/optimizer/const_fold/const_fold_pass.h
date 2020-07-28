@@ -17,13 +17,13 @@
 #ifndef MINDSPORE_PREDICT_CONST_FOLD_PASS_H
 #define MINDSPORE_PREDICT_CONST_FOLD_PASS_H
 
+#include <vector>
 #include "mindspore/lite/tools/converter/optimizer.h"
 #include "include/tensor.h"
 #include "utils/log_adapter.h"
 #include "converter/common/converter_op_utils.h"
 #include "securec/include/securec.h"
 #include "src/op.h"
-#include <vector>
 
 namespace mindspore {
 namespace lite {

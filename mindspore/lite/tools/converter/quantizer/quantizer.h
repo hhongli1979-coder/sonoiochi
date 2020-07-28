@@ -39,7 +39,7 @@ enum QuantType {
 };
 
 class Quantizer {
-public:
+ public:
     explicit Quantizer(FuncGraphPtr graph);
 
     ~Quantizer() = default;
@@ -52,7 +52,7 @@ public:
 
     virtual STATUS DoQuantize(FuncGraphPtr funcGraph) = 0;
 
-protected:
+ protected:
     FuncGraphPtr funcGraph = nullptr;
 };
 }  // namespace quant
@@ -60,3 +60,4 @@ protected:
 }  // namespace mindspore
 
 #endif
+

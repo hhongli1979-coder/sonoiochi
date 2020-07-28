@@ -31,3 +31,4 @@ int LocalResponseNorm(float *input_ptr, int out_size, int channel, float *output
                       float alpha, float beta);
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_LOCAL_RESPONSE_NORM_H_
+

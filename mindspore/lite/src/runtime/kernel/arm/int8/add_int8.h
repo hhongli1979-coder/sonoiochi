@@ -49,3 +49,4 @@ int AddInt8Run(int task_id, LiteParallelGroupEnv *penv, void *cdata);
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_INT8_ADD_INT8_H
+

@@ -44,3 +44,4 @@ class PrimitiveValue : public Value {
 }  // namespace mindspore::lite
 
 #endif  // MINDSPORE_LITE_SRC_ANF_IMPORTER_PRIMITIVE_H_
+

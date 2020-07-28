@@ -32,11 +32,9 @@ namespace mindspore::kernel {
 int ConvolutionFP16CPUKernel::InitWeightBias() {
   int kernel_h = conv_param_->kernel_h_;
   int kernel_w = conv_param_->kernel_w_;
-  int in_batch = conv_param_->input_batch_;
   int in_channel = conv_param_->input_channel_;
   int out_channel = conv_param_->output_channel_;
   int oc8 = UP_DIV(out_channel, C8NUM);
-  int kernel_block = UP_DIV(out_channel, C8NUM);
   int channel_block = UP_DIV(in_channel, C4NUM);
   int kernel_plane = kernel_h * kernel_w;
   int pack_weight_size = oc8 * channel_block * C8NUM * C4NUM * kernel_plane;
@@ -220,3 +218,4 @@ int ConvolutionFP16CPUKernel::Run() {
   return RET_OK;
 }
 }  // namespace mindspore::kernel
+

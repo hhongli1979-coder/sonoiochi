@@ -509,3 +509,4 @@ inline void MatrixGT7x8(float *matrix_data) {
 }
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_MATRIX_TABLE_H_
+

@@ -175,3 +175,4 @@ STATUS NodeUtils::ConvertDims(mindspore::lite::Format src_format, const std::vec
 }  // namespace lite
 }  // namespace mindspore
 
+

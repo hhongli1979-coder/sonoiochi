@@ -34,10 +34,10 @@ class ConvReluFusionPass : public ConvActivationFusionPass {
 
   STATUS SetActivationType() override;
 
-  STATUS DoFusion(MetaGraphT *graph,const std::string &patternName,
+  STATUS DoFusion(schema::MetaGraphT *graph, const std::string &patternName,
                   std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) override;
 
-  STATUS Run(MetaGraphT *graph) override;
+  STATUS Run(schema::MetaGraphT *graph) override;
 };
 }  // namespace lite
 }  // namespace mindspore

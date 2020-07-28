@@ -49,11 +49,11 @@ OpDefCopyer GetSimpleOpCopyer() {
   };
 }
 
-std::vector<size_t> GetInputNodeIdx(const MetaGraphT &graphT, const size_t &nodeIdx, const int inputIndexIdx) {
+std::vector<size_t> GetInputNodeIdx(const schema::MetaGraphT &graphT, const size_t &nodeIdx, const int inputIndexIdx) {
   return GetInputNodeIdx(graphT, *(graphT.nodes.at(nodeIdx).get()), inputIndexIdx);
 }
 
-std::vector<size_t> GetInputNodeIdx(const MetaGraphT &graphT, const CNodeT &node, const int inputIndexIdx) {
+std::vector<size_t> GetInputNodeIdx(const schema::MetaGraphT &graphT, const CNodeT &node, const int inputIndexIdx) {
   std::vector<uint32_t> inputIndexes;
   if (inputIndexIdx == -1) {
     inputIndexes = node.inputIndex;
@@ -71,11 +71,12 @@ std::vector<size_t> GetInputNodeIdx(const MetaGraphT &graphT, const CNodeT &node
   return ret;
 }
 
-std::vector<size_t> GetOutputNodeIdx(const MetaGraphT &graphT, const size_t &nodeIdx, const int outputIndexIdx) {
+std::vector<size_t> GetOutputNodeIdx(const schema::MetaGraphT &graphT, const size_t &nodeIdx,
+                                     const int outputIndexIdx) {
   return GetOutputNodeIdx(graphT, *(graphT.nodes.at(nodeIdx).get()), outputIndexIdx);
 }
 
-std::vector<size_t> GetOutputNodeIdx(const MetaGraphT &graphT, const CNodeT &node, const int outputIndexIdx) {
+std::vector<size_t> GetOutputNodeIdx(const schema::MetaGraphT &graphT, const CNodeT &node, const int outputIndexIdx) {
   std::vector<uint32_t> outputIndexes;
   if (outputIndexIdx == -1) {
     outputIndexes = node.outputIndex;
@@ -93,7 +94,7 @@ std::vector<size_t> GetOutputNodeIdx(const MetaGraphT &graphT, const CNodeT &nod
   return ret;
 }
 
-std::vector<size_t> GetLinkedPreIdx(const MetaGraphT &graphT, const size_t &tensorIdx) {
+std::vector<size_t> GetLinkedPreIdx(const schema::MetaGraphT &graphT, const size_t &tensorIdx) {
   std::vector<size_t> preNodeIdx;
   for (size_t i = 0; i < graphT.nodes.size(); i++) {
     auto &oldNode = graphT.nodes.at(i);
@@ -108,7 +109,7 @@ std::vector<size_t> GetLinkedPreIdx(const MetaGraphT &graphT, const size_t &tens
   return std::move(preNodeIdx);
 }
 
-std::vector<size_t> GetLinkedPostIdx(const MetaGraphT &graphT, const size_t &tensorIdx) {
+std::vector<size_t> GetLinkedPostIdx(const schema::MetaGraphT &graphT, const size_t &tensorIdx) {
   std::vector<size_t> postNodeIdx;
   for (size_t i = 0; i < graphT.nodes.size(); i++) {
     auto &oldNode = graphT.nodes.at(i);
@@ -123,7 +124,7 @@ std::vector<size_t> GetLinkedPostIdx(const MetaGraphT &graphT, const size_t &ten
   return std::move(postNodeIdx);
 }
 
-STATUS IsolateNode(MetaGraphT *graphT, CNodeT *node) {
+STATUS IsolateNode(schema::MetaGraphT *graphT, CNodeT *node) {
   MS_ASSERT(graphT != nullptr);
   MS_ASSERT(node != nullptr);
   size_t nodeIdx = 0;
@@ -195,7 +196,7 @@ STATUS IsolateOneWayNode(schema::MetaGraphT *graph, size_t subGraphIdx, size_t n
   return IsolateOneWayNode(graph, nodeIdx, removeTensor);
 }
 
-STATUS IsolateOneWayNode(MetaGraphT *graphT, size_t nodeIdx, bool removeTensor) {
+STATUS IsolateOneWayNode(schema::MetaGraphT *graphT, size_t nodeIdx, bool removeTensor) {
   MS_ASSERT(graphT != nullptr);
   if (graphT->nodes.size() <= nodeIdx) {
     // MS_LOG(ERROR)("nodeIdx out of range: %zu", nodeIdx);
@@ -255,7 +256,7 @@ STATUS IsolateOneWayNode(MetaGraphT *graphT, size_t nodeIdx, bool removeTensor) 
   return RET_OK;
 }
 
-STATUS IsolateOneWayNode(MetaGraphT *graphT, CNodeT *node, bool removeTensor) {
+STATUS IsolateOneWayNode(schema::MetaGraphT *graphT, CNodeT *node, bool removeTensor) {
   MS_ASSERT(graphT != nullptr);
   MS_ASSERT(node != nullptr);
   bool isSubNode = false;
@@ -276,7 +277,7 @@ STATUS IsolateOneWayNode(MetaGraphT *graphT, CNodeT *node, bool removeTensor) {
   }
 }
 
-STATUS RemoveTensor(MetaGraphT *graphT, std::vector<uint32_t> toDeleteTensorIdxes, bool forceDelete) {
+STATUS RemoveTensor(schema::MetaGraphT *graphT, std::vector<uint32_t> toDeleteTensorIdxes, bool forceDelete) {
   for (auto iter = toDeleteTensorIdxes.begin(); iter != toDeleteTensorIdxes.end();) {
     uint32_t deleteIdx = *iter;
     if (!forceDelete) {
@@ -339,7 +340,8 @@ STATUS UpdateNodeIndex(CNodeT *node, uint32_t deleteIdx) {
   return RET_OK;
 }
 
-STATUS AddTensor2Node(MetaGraphT *graphT, uint32_t nodeIdx, std::unique_ptr<TensorT> tensor, InsertPlace place) {
+STATUS AddTensor2Node(schema::MetaGraphT *graphT, uint32_t nodeIdx, std::unique_ptr<TensorT> tensor,
+                      InsertPlace place) {
   if (nodeIdx >= graphT->nodes.size()) {
     // MS_LOG(ERROR)("nodeIdx out of range: %du", nodeIdx);
     return RET_PARAM_INVALID;
@@ -355,7 +357,7 @@ STATUS AddTensor2Node(MetaGraphT *graphT, uint32_t nodeIdx, std::unique_ptr<Tens
   return RET_OK;
 }
 
-STATUS ReplaceTensorOfNode(MetaGraphT *graphT, uint32_t nodeIdx, uint32_t inTensorIdx,
+STATUS ReplaceTensorOfNode(schema::MetaGraphT *graphT, uint32_t nodeIdx, uint32_t inTensorIdx,
                            std::unique_ptr<TensorT> tensor) {
   if (nodeIdx >= graphT->nodes.size()) {
     // MS_LOG(ERROR)("nodeIdx out of range: %du", nodeIdx);
@@ -592,7 +594,7 @@ std::string GetModelName(const std::string &modelFile) {
   return modelName;
 }
 
-OpGraphT *OpGraphT::Build(const MetaGraphT *subGraphDef) {
+OpGraphT *OpGraphT::Build(const schema::MetaGraphT *subGraphDef) {
   if (subGraphDef == nullptr) {
     // MS_LOG(ERROR)("subGraphDef is nullptr");
     return nullptr;

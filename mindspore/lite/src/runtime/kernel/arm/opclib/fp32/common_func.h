@@ -49,3 +49,4 @@ void Relu(float *data, size_t element4);
 #endif
 
 #endif /* MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_COMMON_FUNC_H_ */
+

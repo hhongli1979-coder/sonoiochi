@@ -55,3 +55,4 @@ InputTransformUnitFunc GetInputTransFunc(int input_unit);
 OutputTransformUnitFunc GetOutputTransFunc(int input_unit, int output_unit);
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_WINOGRAD_UTILS_H_
+

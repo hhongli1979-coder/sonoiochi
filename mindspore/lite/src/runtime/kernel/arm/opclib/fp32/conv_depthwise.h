@@ -48,3 +48,4 @@ void DeconvDwC4Fp32(float *output_data, const float *input_data, const float *we
                     const ConvParameter *conv_param, const SlidingWindowParam *sliding, int task_id);
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_P32_CONV_DEPTHWISE_H_
+

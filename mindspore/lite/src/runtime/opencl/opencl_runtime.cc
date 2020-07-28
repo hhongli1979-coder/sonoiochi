@@ -14,9 +14,9 @@
  * limitations under the License.
  */
 
+#include <vector>
 #include "src/runtime/kernel/opencl/utils.h"
 #include "src/runtime/opencl/opencl_runtime.h"
-#include <vector>
 #include "src/runtime/opencl/opencl_allocator.h"
 #ifdef PROGRAM_WITH_IL
 #include "src/backend/opencl/cl/program.inc"
@@ -563,13 +563,13 @@ bool OpenCLRuntime::SyncCommandQueue(cl::CommandQueue *command_queue) {
   return ret == CL_SUCCESS;
 }
 int OpenCLRuntime::GetKernelMaxWorkGroupSize(cl_kernel kernel, cl_device_id device_id) {
-    size_t max_work_group_size;
-    cl_int err = clGetKernelWorkGroupInfo(kernel, device_id, CL_KERNEL_WORK_GROUP_SIZE,
-                                     sizeof(size_t), &max_work_group_size, nullptr);
-    if (err != CL_SUCCESS) {
-        MS_LOG(ERROR) << "Failed to get info CL_KERNEL_WORK_GROUP_SIZE " << CLErrorCode(err);
-    }
-    return static_cast<int>(max_work_group_size);
+  size_t max_work_group_size;
+  cl_int err = clGetKernelWorkGroupInfo(kernel, device_id, CL_KERNEL_WORK_GROUP_SIZE, sizeof(size_t),
+                                        &max_work_group_size, nullptr);
+  if (err != CL_SUCCESS) {
+    MS_LOG(ERROR) << "Failed to get info CL_KERNEL_WORK_GROUP_SIZE " << CLErrorCode(err);
+  }
+  return static_cast<int>(max_work_group_size);
 }
 
 bool OpenCLRuntime::CreateKernelFromIL(cl_kernel &kernel, const std::string kernel_name) {
@@ -582,7 +582,7 @@ bool OpenCLRuntime::CreateKernelFromIL(cl_kernel &kernel, const std::string kern
 }
 
 // build program with IL
-//bool OpenCLRuntime::CreateProgramFromIL(const std::vector<u_char> program_binary, const std::string flag) {
+// bool OpenCLRuntime::CreateProgramFromIL(const std::vector<u_char> program_binary, const std::string flag) {
 //  size_t program_length = program_binary.size();
 //  cl_int ret = CL_SUCCESS;
 //  il_program_ = clCreateProgramWithIL((*context_)(), program_binary.data(), program_length, &ret);
@@ -599,3 +599,4 @@ bool OpenCLRuntime::CreateKernelFromIL(cl_kernel &kernel, const std::string kern
 //}
 
 }  // namespace mindspore::lite::opencl
+

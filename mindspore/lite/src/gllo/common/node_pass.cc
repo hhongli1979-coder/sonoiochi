@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "node_pass.h"
+#include "src/gllo/common/node_pass.h"
 
 #include <unordered_set>
 #include <deque>
@@ -65,3 +65,4 @@ bool NodePass::Run(const FuncGraphPtr &func_graph) {
 }
 }  // namespace opt
 }  // namespace mindspore
+

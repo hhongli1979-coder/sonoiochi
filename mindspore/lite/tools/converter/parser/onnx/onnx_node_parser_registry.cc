@@ -42,3 +42,4 @@ OnnxNodeParser *OnnxNodeParserRegistry::GetNodeParser(const std::string &name) {
 }
 }  // namespace lite
 }  // namespace mindspore
+

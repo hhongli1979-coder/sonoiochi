@@ -31,23 +31,23 @@ class Pass {
   virtual STATUS Run(T *t) = 0;
 };
 
-class GraphPass : public Pass<MetaGraphT> {
+class GraphPass : public Pass<schema::MetaGraphT> {
  public:
   GraphPass() = default;
 
   ~GraphPass() override = default;
 
-  STATUS Run(MetaGraphT *graph) override = 0;
+  STATUS Run(schema::MetaGraphT *graph) override = 0;
 
   // protected:
   //  GraphDefT *graphDefT = nullptr;
 };
 
 struct GraphNode {
-  GraphNode(MetaGraphT *subGraph, CNodeT *opDefT) : subGraph(subGraph), opDef(opDefT) {}
+  GraphNode(schema::MetaGraphT *subGraph, schema::CNodeT *opDefT) : subGraph(subGraph), opDef(opDefT) {}
   ~GraphNode() = default;
-  MetaGraphT *subGraph = nullptr;
-  CNodeT *opDef = nullptr;
+  schema::MetaGraphT *subGraph = nullptr;
+  schema::CNodeT *opDef = nullptr;
 };
 
 class NodePass : public Pass<GraphNode> {
@@ -72,7 +72,7 @@ class Optimizer {
 
   void AddPass(NodePass *nodePass);
 
-  STATUS Run(MetaGraphT *graphDefT);
+  STATUS Run(schema::MetaGraphT *graphDefT);
 
  private:
   std::vector<GraphPass *> graphPasses;
@@ -82,4 +82,5 @@ class Optimizer {
 }  // namespace mindspore
 
 #endif
+
 

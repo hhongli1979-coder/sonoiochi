@@ -150,3 +150,4 @@ class OpenCLRuntime {
 }  // namespace mindspore::lite::opencl
 
 #endif  // MINDSPORE_LITE_SRC_OPENCL_RUNTIME_H_
+

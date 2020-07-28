@@ -24,3 +24,4 @@ int DoSqueeze(float *in_data, float *out_data, size_t data_size) {
   (void)memcpy(out_data, in_data, data_size);
   return 0;
 }
+

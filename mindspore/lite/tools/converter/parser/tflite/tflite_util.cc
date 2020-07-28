@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-
 #include "mindspore/lite/tools/converter/parser/tflite/tflite_util.h"
 #include <map>
 #include <string>
@@ -66,11 +65,9 @@ std::string GetMSOpType(tflite::BuiltinOperator tfliteOpType) {
 }
 
 std::map<int, TypeId> type_map = {
-  {tflite::TensorType_FLOAT32, TypeId::kNumberTypeFloat32},
-  {tflite::TensorType_FLOAT16, TypeId::kNumberTypeFloat16},
-  {tflite::TensorType_INT32,   TypeId::kNumberTypeInt32},
-  {tflite::TensorType_UINT8,   TypeId::kNumberTypeUInt8},
-  {tflite::TensorType_INT16,   TypeId::kNumberTypeInt16},
+  {tflite::TensorType_FLOAT32, TypeId::kNumberTypeFloat32}, {tflite::TensorType_FLOAT16, TypeId::kNumberTypeFloat16},
+  {tflite::TensorType_INT32, TypeId::kNumberTypeInt32},     {tflite::TensorType_UINT8, TypeId::kNumberTypeUInt8},
+  {tflite::TensorType_INT16, TypeId::kNumberTypeInt16},
 };
 
 TypeId GetTfliteDataType(const tflite::TensorType &tflite_data_type) {

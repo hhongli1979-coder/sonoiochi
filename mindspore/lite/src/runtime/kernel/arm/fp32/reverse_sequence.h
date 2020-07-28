@@ -40,3 +40,4 @@ class ReverseSequenceCPUKernel : public LiteKernel {
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_REVERSE_SEQUENCE_H_
+

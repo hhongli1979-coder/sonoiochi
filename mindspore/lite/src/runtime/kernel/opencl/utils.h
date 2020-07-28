@@ -18,6 +18,7 @@
 #define MINDSPORE_LITE_SRC_BACKEND_OPENCL_UTILS_H_
 
 #include <string>
+#include <vector>
 #include "CL/cl2.hpp"
 #include "utils/log_adapter.h"
 
@@ -84,3 +85,4 @@ std::string CLErrorCode(cl_int error_code);
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_OPENCL_UTILS_H_
+

@@ -30,3 +30,4 @@ class OnnxDepthToSpaceParser : public OnnxNodeParser {
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MS_ONNX_DEPTH_TO_SPACE_PARSER_H
+

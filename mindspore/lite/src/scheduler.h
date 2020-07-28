@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_LITE_SRC_SCHEDULER_H_
 #define MINDSPORE_LITE_SRC_SCHEDULER_H_
 
+#include <vector>
 #include "src/lite_kernel.h"
 #include "include/context.h"
 #include "include/model.h"
@@ -24,7 +25,7 @@
 namespace mindspore::lite {
 class Scheduler {
  public:
-  explicit Scheduler(const Context *ctx) : context(ctx){};
+  explicit Scheduler(const Context *ctx) : context(ctx) {}
   int Schedule(const lite::Model *model, std::vector<tensor::Tensor *> *tensors,
                std::vector<kernel::LiteKernel *> *kernels);
 

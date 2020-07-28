@@ -97,3 +97,4 @@ int ConcatCPUKernel::Run() {
 }
 }  // namespace mindspore::kernel
 
+

@@ -74,7 +74,8 @@ static std::unordered_map<int, TypeId> kDefaultValueSwitchMap{
   {onnx::TensorProto_DataType_STRING,  kObjectTypeString},
 };
 
-std::shared_ptr<ValueTuple> ParserScalarAttrValue(const std::string &attr_name, const std::unordered_map<string, ValuePtr> &kv) {
+std::shared_ptr<ValueTuple> ParserScalarAttrValue(const std::string &attr_name,
+                                                  const std::unordered_map<string, ValuePtr> &kv) {
   std::string str = attr_name;
   auto replace = [&](const string &orgStr, const string &newStr) {
     std::string::size_type pos(0);
@@ -105,9 +106,9 @@ std::shared_ptr<ValueTuple> ParserScalarAttrValue(const std::string &attr_name, 
       }
       // pop "["
       rules.pop();
-      //make tuple for names
+      // make tuple for names
       std::string res = "dummy";
-      //make tuple for values
+      // make tuple for values
       reverse(vec.begin(), vec.end());
       auto vt = std::make_shared<ValueTuple>(vec);
       if (rules.empty() && value.empty()) {
@@ -163,9 +164,9 @@ ParserAttrShape(const std::string &attr_name, const std::unordered_map<string, a
       }
       // pop "["
       rules.pop();
-      //make tuple for names
+      // make tuple for names
       std::string res = "dummy";
-      //make tuple for values
+      // make tuple for values
       reverse(vec.begin(), vec.end());
       auto vt = std::make_shared<abstract::AbstractTuple>(vec);
       if (rules.empty() && value.empty()) {
@@ -618,7 +619,8 @@ bool AnfImporterFromProtobuf::BuildReturnForFuncGraph(const FuncGraphPtr &output
   return true;
 }
 
-bool AnfImporterFromProtobuf::ImportNodesForGraph(const FuncGraphPtr &outputFuncGraph, const onnx::GraphProto &importProto) {
+bool AnfImporterFromProtobuf::ImportNodesForGraph(const FuncGraphPtr &outputFuncGraph,
+                                                  const onnx::GraphProto &importProto) {
   MS_EXCEPTION_IF_NULL(outputFuncGraph);
   MS_LOG(INFO) << "The CNdoe size : " << importProto.node_size();
   CNodePtr cnode_ptr = nullptr;
@@ -722,3 +724,4 @@ onnx::ModelProto *AnfImporterFromProtobuf::ReadOnnxFromBinary(const std::string 
 
 FuncGraphPtr AnfImporterFromProtobuf::GetResult() { return this->func_graph_; }
 }  // namespace mindspore::lite
+

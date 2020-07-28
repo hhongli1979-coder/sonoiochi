@@ -38,3 +38,4 @@ class TransposeConstFoldPass : public ConstFoldPass {
 }  // namespace mindspore
 
 #endif  // MINDSPORE_PREDICT_TRANSPOSE_CONST_FOLD_PASS_H
+

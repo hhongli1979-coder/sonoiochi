@@ -31,3 +31,4 @@ class OnnxBiasAddParser : public OnnxNodeParser {
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MS_ONNX_BIASADD_PARSER_H
+

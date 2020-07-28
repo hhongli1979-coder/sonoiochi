@@ -37,3 +37,4 @@ STATUS ReadProtoFromBinaryFile(const char *file, google::protobuf::Message *mess
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CCSRC_TOOLS_LITE_CONVERTER_PARSER_CAFFE_CAFFE_PARSE_UTILS_H_
+

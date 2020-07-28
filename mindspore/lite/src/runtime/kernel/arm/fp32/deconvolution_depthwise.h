@@ -53,3 +53,4 @@ class DeconvolutionDepthwiseCPUKernel : public ConvolutionBaseCPUKernel {
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_DECONVOLUTION_DEPTHWISE_H_
+

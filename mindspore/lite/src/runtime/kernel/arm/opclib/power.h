@@ -33,3 +33,4 @@ inline void Power(const float *input_data, float *output_data, int size, float p
 }
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_POWER_H_
+

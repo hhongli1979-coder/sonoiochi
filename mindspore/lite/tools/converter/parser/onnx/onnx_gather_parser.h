@@ -30,3 +30,4 @@ class OnnxGatherParser : public OnnxNodeParser {
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MS_ONNX_GATHER_PARSER_H
+

@@ -38,3 +38,4 @@ STATUS OnnxEluParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::Node
 OnnxNodeRegistrar g_onnxEluParser("Elu", new OnnxEluParser());
 }  // namespace lite
 }  // namespace mindspore
+

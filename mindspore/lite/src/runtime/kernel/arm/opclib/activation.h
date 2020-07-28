@@ -75,3 +75,4 @@ inline int HSwish(const float *src, int length, float *dst) {
 }
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_ACTIVATION_H_
+

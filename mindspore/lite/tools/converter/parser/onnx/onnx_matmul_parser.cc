@@ -21,7 +21,7 @@ namespace mindspore {
 namespace lite {
 STATUS OnnxMatmulParser::Parse(const onnx::GraphProto &onnx_graph,
                                const onnx::NodeProto &onnx_node,
-			       schema::CNodeT *op) {
+                               schema::CNodeT *op) {
   unique_ptr<schema::MatMulT> attr(new schema::MatMulT());
   float alpha = 1.0f;
   float beta = 1.0f;
@@ -53,3 +53,4 @@ STATUS OnnxMatmulParser::Parse(const onnx::GraphProto &onnx_graph,
 OnnxNodeRegistrar g_onnxMatmulParser("MatMul", new OnnxMatmulParser());
 }  // namespace lite
 }  // namespace mindspore
+

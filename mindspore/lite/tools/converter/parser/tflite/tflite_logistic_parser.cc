@@ -24,7 +24,7 @@ STATUS TfliteLogisticParser::Parse(const std::unique_ptr<tflite::OperatorT> &tfl
                                    const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,
                                    const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
                                    const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet,
-				   schema::CNodeT *op,
+                                   schema::CNodeT *op,
                                    TensorCache *tensor_cache,
                                    bool quantizedModel) {
   // MS_LOGD("parse TfliteLogisticParser");
@@ -42,4 +42,5 @@ STATUS TfliteLogisticParser::Parse(const std::unique_ptr<tflite::OperatorT> &tfl
 TfliteNodeRegister g_tfliteLogisticParser("Logistic", new TfliteLogisticParser());
 }  // namespace lite
 }  // namespace mindspore
+
 

@@ -22,10 +22,6 @@
 
 
 namespace mindspore::kernel {
-namespace {
-constexpr int kSqueezeInputNum = 1;
-constexpr int kSqueezeOutputNum = 1;
-}  // namespace
 
 class SqueezeCPUKernel : public LiteKernel {
  public:
@@ -44,3 +40,4 @@ class SqueezeCPUKernel : public LiteKernel {
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SQUEEZE_H_
+

@@ -48,3 +48,4 @@ void Conv3x3Fp32(float *input_data, float *transed_weight, const float *bias_dat
                  ConvParameter *conv_param);
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_CONV_H_
+

@@ -31,3 +31,4 @@ struct UnstackParameter {
 void Unistack(float *input, float **output, UnstackParameter *para);
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_UNSTACK_H_
+

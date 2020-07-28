@@ -40,3 +40,4 @@ int Gather(float *input, int outer_size, int inner_size, int limit, int *indices
   }
   return 0;
 }
+

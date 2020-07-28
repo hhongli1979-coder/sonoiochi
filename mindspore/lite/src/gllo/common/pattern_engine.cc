@@ -16,7 +16,7 @@
  * limitations under the License.
  */
 
-#include "pattern_engine.h"
+#include "src/gllo/common/pattern_engine.h"
 
 #include <exception>
 #include <iostream>
@@ -110,12 +110,12 @@ std::ostream &operator<<<VarPtr, BaseRef>(std::ostream &os, const Equiv &equiv) 
 
 
 static BaseRef GetVar(const BaseRef &x) {
-  //MS_LOG(DEBUG) << "getVar start :%s" + x.ToString();
+  // MS_LOG(DEBUG) << "getVar start :%s" + x.ToString();
   if (utils::isa<AnfNodePtr>(x)) {
     auto node = utils::cast<AnfNodePtr>(x);
-    //MS_LOG(DEBUG) << "TypeString [" + node->type_name() + "]";
+    // MS_LOG(DEBUG) << "TypeString [" + node->type_name() + "]";
     if (node->isa<VarNode>()) {
-      //MS_LOG(DEBUG) << "IsVarNode " + node->cast<VarNodePtr>()->var_->ToString();
+      // MS_LOG(DEBUG) << "IsVarNode " + node->cast<VarNodePtr>()->var_->ToString();
       return node->cast<VarNodePtr>()->var_;
     }
 //    if (node->isa<ValueNode>()) {
@@ -173,7 +173,7 @@ bool PatternEngine::ToVector(const BaseRef &pattern_ref, const BaseRef &expr_ref
   };
 
   visitor_->SetFn(appender_pattern(*values_pattern));
-  //MS_LOG(DEBUG) << "visit pattern_ref";
+  // MS_LOG(DEBUG) << "visit pattern_ref";
   bool success = visitor_->Visit(pattern_ref, nullptr);
   if (!success) {
     return false;
@@ -188,7 +188,7 @@ bool PatternEngine::ToVector(const BaseRef &pattern_ref, const BaseRef &expr_ref
   };
 
   visitor_->SetFn(appender_expr(*values_expr));
-  //MS_LOG(DEBUG) << "visit expr_ref";
+  // MS_LOG(DEBUG) << "visit expr_ref";
   return visitor_->Visit(expr_ref, nullptr);
 }
 
@@ -198,7 +198,7 @@ static int GetSVarStartIndex(const VectorRef &values) {
   for (auto &value : values) {
     if (utils::isa<VarPtr>(value) && utils::cast<VarPtr>(value)->isa<SeqVar>()) {
       if (index != -1) {
-        //MS_LOG(DEBUG) << "Multiple SVars in sequence";
+        // MS_LOG(DEBUG) << "Multiple SVars in sequence";
         return kInvalidVarIndex;
       }
       index = count;
@@ -247,7 +247,8 @@ EquivPtr PatternEngine::AlignSVar(const VectorRef &values_pattern, const VectorR
 
   if (svar_index == -1) {
     if (values_pattern_len != values_expr_len) {
-      //MS_LOG(DEBUG) << "Structures of differing size: pattern len " << values_pattern_len << ", expr len " << values_expr_len;
+      // MS_LOG(DEBUG) << "Structures of differing size: pattern len " << values_pattern_len << ",
+      // expr len " << values_expr_len;
       return nullptr;
     }
   }
@@ -278,9 +279,9 @@ EquivPtr PatternEngine::AlignSVar(const VectorRef &values_pattern, const VectorR
 EquivPtr PatternEngine::Match(const BaseRef &pattern, const BaseRef &expr, const PrimitiveVarMap &primitive_vars,
                               EquivPtr equiv) const {
   MS_LOG(DEBUG) << "-----[in Match]";
-  //MS_LOG(DEBUG) << "GetVar w";
+  // MS_LOG(DEBUG) << "GetVar w";
   BaseRef pattern_ref = GetVar(pattern);
-  //MS_LOG(DEBUG) << "GetVar v";
+  // MS_LOG(DEBUG) << "GetVar v";
   BaseRef expr_ref = expr;
 
   if (equiv == nullptr) {
@@ -361,3 +362,4 @@ BaseRef PatternEngine::Replace(const BaseRef &pattern, const EquivPtr &equiv) co
   return visit_out;
 }
 }  // namespace mindspore
+

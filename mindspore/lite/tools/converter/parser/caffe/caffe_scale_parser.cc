@@ -24,7 +24,7 @@ namespace mindspore {
 namespace lite {
 STATUS CaffeScaleParser::Parse(const caffe::LayerParameter &proto,
                                const caffe::LayerParameter &weight,
-			       schema::CNodeT *op,
+                               schema::CNodeT *op,
                                std::vector<schema::TensorT *> *weightVec) {
   std::unique_ptr<schema::ScaleT> attr(new schema::ScaleT());
   attr->format = schema::Format_NCHW;
@@ -94,3 +94,4 @@ STATUS CaffeScaleParser::GetAxisIndex(const int32_t &axis, uint32_t *axis_index)
 CaffeNodeRegistrar g_caffeScaleParser("Scale", new CaffeScaleParser());
 }  // namespace lite
 }  // namespace mindspore
+

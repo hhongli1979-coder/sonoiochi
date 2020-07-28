@@ -58,3 +58,4 @@ class KernelRegistrar {
 }  // namespace mindspore::lite
 
 #endif  // MINDSPORE_LITE_SRC_KERNEL_REGISTRY_H_
+

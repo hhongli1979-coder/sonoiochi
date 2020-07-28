@@ -38,3 +38,4 @@ class TfliteSliceParser : public TfliteNodeParser {
 }  // namespace mindspore
 
 #endif  // PREDICT_TFLITE_SLICE_PARSER_H
+

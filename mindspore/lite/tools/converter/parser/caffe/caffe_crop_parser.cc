@@ -23,7 +23,7 @@ namespace mindspore {
 namespace lite {
 STATUS CaffeCropParser::Parse(const caffe::LayerParameter &proto,
                               const caffe::LayerParameter &weight,
-			      schema::CNodeT *op,
+                              schema::CNodeT *op,
                               std::vector<schema::TensorT *> *weightVec) {
   std::unique_ptr<schema::CropT> attr(new schema::CropT());
   if (!proto.has_crop_param()) {
@@ -59,3 +59,4 @@ STATUS CaffeCropParser::Parse(const caffe::LayerParameter &proto,
 CaffeNodeRegistrar g_caffeCropParser("Crop", new CaffeCropParser());
 }  // namespace lite
 }  // namespace mindspore
+

@@ -56,3 +56,4 @@ std::shared_ptr<VectorRef> ExpandList(const std::vector<BaseRef> &list);
 bool CheckIfNeedExpand(const std::vector<BaseRef> &list);
 }  // namespace mindspore
 #endif  // MINDSPORE_LIFT_SRC_PASS_COMMON_VISIT_H_
+

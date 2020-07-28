@@ -41,3 +41,4 @@ class OnnxPReluParser : public OnnxNodeParser {
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MS_ONNX_RELU_PARSER_H
+

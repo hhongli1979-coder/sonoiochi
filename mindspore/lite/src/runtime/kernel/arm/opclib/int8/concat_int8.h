@@ -22,3 +22,4 @@
 void Concat(int8_t **inputs, int8_t *output_ptr, ConcatQuantArg *quant_concat_parm, int axis);
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_INT8_CONCAT_INT8_H_
+

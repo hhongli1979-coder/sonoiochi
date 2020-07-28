@@ -36,3 +36,4 @@ class DepthToSpaceCPUKernel : public LiteKernel {
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_DEPTH_TO_SPACE_H_
+

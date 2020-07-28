@@ -21,7 +21,7 @@ namespace mindspore {
 namespace lite {
 STATUS OnnxDropoutParser::Parse(const onnx::GraphProto &onnx_graph,
                                 const onnx::NodeProto &onnx_node,
-				schema::CNodeT *op) {
+                                schema::CNodeT *op) {
   unique_ptr<schema::DropoutT> attr(new schema::DropoutT());
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto &attribute_name = onnx_node_attr.name();
@@ -40,3 +40,4 @@ STATUS OnnxDropoutParser::Parse(const onnx::GraphProto &onnx_graph,
 OnnxNodeRegistrar g_onnxDropoutParser("Dropout", new OnnxDropoutParser());
 }  // namespace lite
 }  // namespace mindspore
+

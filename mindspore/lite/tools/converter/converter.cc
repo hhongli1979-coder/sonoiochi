@@ -16,6 +16,7 @@
 
 #include "tools/converter/converter.h"
 #include <vector>
+#include <utility>
 #include <memory>
 #include "tools/converter/converter_flags.h"
 #include "src/common/common.h"
@@ -37,7 +38,7 @@ namespace lite {
 using FmkType = converter::FmkType;
 Converter::Converter() {
   this->transform = new GraphDefTransform;
-  //this->anfTransform = new AnfTransform;
+  // this->anfTransform = new AnfTransform;
 }
 
 Converter::~Converter() {
@@ -50,7 +51,7 @@ Converter::~Converter() {
   if (nullptr != transform) {
     delete transform;
   }
-  //if (nullptr != anfTransform) {
+  // if (nullptr != anfTransform) {
   //  delete anfTransform;
   //}
 }
@@ -124,8 +125,8 @@ void Converter::CreateQuantizer(FuncGraphPtr funcGraph, const converter::Flags *
     }
     case mindspore::schema::QuantType_WeightQuant: {
       MS_LOG(INFO) << "create WeightQuantizer!";
-      mQuantizer.reset(new quant::WeightQuantizer(funcGraph, flags->quantSize, \
-                       flags->convWeightQuantChannelThreshold, flags->bitNum));
+      mQuantizer.reset(
+        new quant::WeightQuantizer(funcGraph, flags->quantSize, flags->convWeightQuantChannelThreshold, flags->bitNum));
       break;
     }
     case mindspore::schema::QuantType_PostTraining: {
@@ -137,7 +138,7 @@ void Converter::CreateQuantizer(FuncGraphPtr funcGraph, const converter::Flags *
       MS_LOG(INFO) << "Not do quantization for model!";
       break;
     default:
-      MS_LOG(INFO) << "will support quntizer type "<< flags->quantTypeIn.c_str() <<" in the future!";
+      MS_LOG(INFO) << "will support quntizer type " << flags->quantTypeIn.c_str() << " in the future!";
       break;
   }
 }
@@ -192,3 +193,4 @@ int RunConverter(int argc, const char **argv) {
 }
 }  // namespace lite
 }  // namespace mindspore
+

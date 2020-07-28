@@ -56,8 +56,9 @@ int BiasAddInt8CPUKernel::Run() {
 }
 
 kernel::LiteKernel *CpuBiasAddInt8KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                                const std::vector<lite::tensor::Tensor *> &outputs, OpParameter *parameter,
-                                                const lite::Context *ctx, const KernelKey &desc) {
+                                                const std::vector<lite::tensor::Tensor *> &outputs,
+                                                OpParameter *parameter, const lite::Context *ctx,
+                                                const KernelKey &desc) {
   if (parameter == nullptr || ctx == nullptr) {
     MS_LOG(ERROR) << "parameter or context is nullptr";
     return nullptr;
@@ -80,3 +81,4 @@ kernel::LiteKernel *CpuBiasAddInt8KernelCreator(const std::vector<lite::tensor::
 }
 
 }  // namespace mindspore::kernel
+

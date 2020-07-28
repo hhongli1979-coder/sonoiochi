@@ -143,3 +143,4 @@ kernel::LiteKernel *CpuAddInt8KernelCreator(const std::vector<lite::tensor::Tens
 }
 
 }  // namespace mindspore::kernel
+

@@ -26,3 +26,4 @@ int GetAxis(size_t dims_size, int axis) {
 }
 }  // namespace utils
 }  // namespace mindspore::kernel
+

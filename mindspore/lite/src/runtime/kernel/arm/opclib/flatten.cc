@@ -19,3 +19,4 @@
 void Flatten(const void *input, void *output, FlattenParameter *flatten_param) {
   memcpy(output, input, flatten_param->size);
 }
+

@@ -22,3 +22,4 @@ int Fill(float *output, int size, float data) {
   }
   return OPCLIB_OK;
 }
+

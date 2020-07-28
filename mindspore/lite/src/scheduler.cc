@@ -15,6 +15,8 @@
  */
 
 #include "src/scheduler.h"
+#include <algorithm>
+#include <vector>
 #include "include/errorcode.h"
 #include "src/kernel_factory.h"
 #if SUPPORT_GPU
@@ -168,3 +170,4 @@ kernel::LiteKernel *Scheduler::ScheduleNode(const std::vector<tensor::Tensor *> 
   return nullptr;
 }
 }  // namespace mindspore::lite
+

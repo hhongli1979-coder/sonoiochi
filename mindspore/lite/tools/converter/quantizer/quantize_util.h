@@ -21,8 +21,6 @@
 #include <string>
 #include <cmath>
 #include <array>
-#include <memory>
-#include <string>
 #include "include/errorcode.h"
 #include "ir/func_graph.h"
 #include "ir/anf.h"
@@ -44,21 +42,21 @@ static constexpr size_t UINT8_QUANTIZATION = 8;
  * 3. when conv/deconv/convdepthwise/deconvdepthwise ops' weight channel size > covWeightQuantChannelThreshold just skip
  * */
 class QuantStrategy {
-public:
-    explicit QuantStrategy(size_t weightSize, size_t covWeightQuantChannelThreshold = 16);
+ public:
+  explicit QuantStrategy(size_t weightSize, size_t covWeightQuantChannelThreshold = 16);
 
-    ~QuantStrategy() = default;
+  ~QuantStrategy() = default;
 
-    bool CanConvOpQuantized(const CNodePtr &node) const;
-    bool CanMulOpQuantized(const CNodePtr &node) const;
-    bool CanOpPostQuantized(AnfNodePtr &node) const;
+  bool CanConvOpQuantized(const CNodePtr &node) const;
+  bool CanMulOpQuantized(const CNodePtr &node) const;
+  bool CanOpPostQuantized(AnfNodePtr &node) const;
 
-private:
-    size_t mWeightSize;
-    size_t mConvWeightQuantChannelThreshold;
+ private:
+  size_t mWeightSize;
+  size_t mConvWeightQuantChannelThreshold;
 
-    static const std::array<std::string, 4> mConvTypes;
-    static const std::array<std::string, 4> mMulTypes;
+  static const std::array<std::string, 4> mConvTypes;
+  static const std::array<std::string, 4> mMulTypes;
 };
 
 STATUS CalQuantizationParams(std::unique_ptr<AnfQuantParam> &quantParam, double mMin, double mMax,
@@ -66,41 +64,40 @@ STATUS CalQuantizationParams(std::unique_ptr<AnfQuantParam> &quantParam, double 
 
 template <typename T>
 T QuantizeData(const float originData, const AnfQuantParam *quantParam) {
-    MS_ASSERT(quantParam != nullptr);
-    MS_ASSERT(quantParam->inited);
-    const auto scale       = quantParam->scale;
-    const auto zeroPoint   = quantParam->zeroPoint;
-    const auto numBit      = quantParam->numBits;
-    const auto narrowRange = quantParam->narrowRange;
-    const double maxLimit = static_cast<float>((1 << (unsigned int)numBit) - 1 - zeroPoint) * scale;
-    double minLimit;
-    if (narrowRange) {
-        minLimit = static_cast<float>(1 - zeroPoint) * scale;
+  MS_ASSERT(quantParam != nullptr);
+  MS_ASSERT(quantParam->inited);
+  const auto scale = quantParam->scale;
+  const auto zeroPoint = quantParam->zeroPoint;
+  const auto numBit = quantParam->numBits;
+  const auto narrowRange = quantParam->narrowRange;
+  const double maxLimit = static_cast<float>((1 << (unsigned int)numBit) - 1 - zeroPoint) * scale;
+  double minLimit;
+  if (narrowRange) {
+    minLimit = static_cast<float>(1 - zeroPoint) * scale;
+  } else {
+    minLimit = static_cast<float>(0 - zeroPoint) * scale;
+  }
+  return [maxLimit, minLimit, zeroPoint, scale, narrowRange, originData] {
+    double tmp = 0.0f;
+    if (originData > maxLimit) {
+      tmp = maxLimit;
+    } else if (originData < minLimit) {
+      tmp = minLimit;
     } else {
-        minLimit = static_cast<float>(0 - zeroPoint) * scale;
+      tmp = originData;
     }
-    return [maxLimit, minLimit, zeroPoint, scale, narrowRange, originData] {
-        double tmp = 0.0f;
-        if (originData > maxLimit) {
-            tmp = maxLimit;
-        } else if (originData < minLimit) {
-            tmp = minLimit;
-        } else {
-            tmp = originData;
-        }
-        auto quantData = static_cast<T>(std::round(tmp / scale + zeroPoint));
-        if (quantData == 0 && narrowRange) {
-            quantData++;
-        }
-        return quantData;
-    }();
+    auto quantData = static_cast<T>(std::round(tmp / scale + zeroPoint));
+    if (quantData == 0 && narrowRange) {
+      quantData++;
+    }
+    return quantData;
+  }();
 }
 
-void CalFakeNode(AnfNodePtr &inTensor);
+void CalFakeNode(const AnfNodePtr &inTensor);
 
-STATUS QuantFilter(ParamValueLitePtr &weightPtr,
-                   QuantType quantType = QuantType_AwareTraining,
-		   size_t bitNum = UINT8_QUANTIZATION);
+STATUS QuantFilter(ParamValueLitePtr &weightPtr, QuantType quantType = QuantType_AwareTraining,
+                   size_t bitNum = UINT8_QUANTIZATION);
 
 STATUS PostBitPack(float *weights, size_t shapeSize, size_t bitNum = UINT8_QUANTIZATION);
 

@@ -20,6 +20,7 @@
 #include <memory>
 #include <vector>
 #include <string>
+#include <unordered_map>
 #include "include/ms_tensor.h"
 #include "include/lite_session.h"
 #include "include/model.h"
@@ -74,3 +75,4 @@ class LiteSession : public session::LiteSession {
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_LITE_SESSION_H_
+

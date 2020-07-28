@@ -30,7 +30,7 @@ class ReshapeInt8CPUKernel : public ReshapeBaseCPUKernel {
  public:
   ReshapeInt8CPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
                        const std::vector<lite::tensor::Tensor *> &outputs, const Context *ctx)
-      : ReshapeBaseCPUKernel(parameter, inputs, outputs, ctx) {};
+      : ReshapeBaseCPUKernel(parameter, inputs, outputs, ctx) {}
   ~ReshapeInt8CPUKernel() = default;
 
   int Init() override;
@@ -44,3 +44,4 @@ class ReshapeInt8CPUKernel : public ReshapeBaseCPUKernel {
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_INT8_RESHAPE_INT8_H_
+

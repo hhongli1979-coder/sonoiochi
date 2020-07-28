@@ -100,3 +100,4 @@ STATUS ReadProtoFromBinaryFile(const char *file, google::protobuf::Message *mess
 }
 }  // namespace lite
 }  // namespace mindspore
+

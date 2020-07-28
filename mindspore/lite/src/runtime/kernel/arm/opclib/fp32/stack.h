@@ -25,3 +25,4 @@ struct StackParameter {
 
 void DoStack(const float * const *inputs, size_t input_num, int *in_shape, size_t shape_size, int axis, float *output);
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_STACK_H_
+

@@ -30,3 +30,4 @@ void BatchToSpaceNoCropForNHWC(const float *input, float *output, const int *in_
 void BatchToSpaceForNHWC(const float *input, float *output, const int *in_shape, int out_n, const int *block,
                          const int *crops);
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_BATCH_TO_SPACE_H_
+

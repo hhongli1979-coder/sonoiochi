@@ -34,3 +34,4 @@ struct MatMulParameter {
 };
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_MATMUL_H_
+

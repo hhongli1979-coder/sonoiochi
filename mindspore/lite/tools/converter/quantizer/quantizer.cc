@@ -33,3 +33,4 @@ STATUS Quantizer::DetermineNodeQuantType() { return RET_OK; }
 }  // namespace quant
 }  // namespace lite
 }  // namespace mindspore
+

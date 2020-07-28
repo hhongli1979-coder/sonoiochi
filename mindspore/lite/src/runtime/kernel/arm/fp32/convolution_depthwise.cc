@@ -146,3 +146,4 @@ int ConvolutionDepthwiseCPUKernel::Run() {
   return RET_OK;
 }
 }  // namespace mindspore::kernel
+

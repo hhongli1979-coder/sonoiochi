@@ -21,7 +21,7 @@ namespace mindspore {
 namespace lite {
 STATUS OnnxSqueezeParser::Parse(const onnx::GraphProto &onnx_graph,
                                 const onnx::NodeProto &onnx_node,
-				schema::CNodeT *op) {
+                                schema::CNodeT *op) {
   unique_ptr<schema::SqueezeT> attr(new schema::SqueezeT());
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto &attribute_name = onnx_node_attr.name();
@@ -42,3 +42,4 @@ STATUS OnnxSqueezeParser::Parse(const onnx::GraphProto &onnx_graph,
 OnnxNodeRegistrar g_onnxSqueezeParser("Squeeze", new OnnxSqueezeParser());
 }  // namespace lite
 }  // namespace mindspore
+

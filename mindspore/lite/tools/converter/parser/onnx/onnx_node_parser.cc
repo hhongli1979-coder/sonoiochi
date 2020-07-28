@@ -32,3 +32,4 @@ schema::PadMode OnnxNodeParser::GetOnnxPadMode(const onnx::AttributeProto &onnx_
 }
 }  // namespace lite
 }  // namespace mindspore
+

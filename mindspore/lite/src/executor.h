@@ -26,7 +26,7 @@ class Executor {
  public:
   Executor() = default;
 
-  int Prepare(std::vector<kernel::LiteKernel *> &kernels) { return 0; };
+  int Prepare(std::vector<kernel::LiteKernel *> &kernels) { return 0; }
 
   int Run(std::vector<tensor::Tensor *> &inputs, std::vector<tensor::Tensor *> &outputs,
           std::vector<kernel::LiteKernel *> &kernels, Allocator *allocator = nullptr,
@@ -45,3 +45,4 @@ class Executor {
 
 }  // namespace mindspore::lite
 #endif
+

@@ -62,3 +62,4 @@ schema::MetaGraphT *Storage::Load(const std::string &inputPath) {
 }
 }  // namespace lite
 }  // namespace mindspore
+

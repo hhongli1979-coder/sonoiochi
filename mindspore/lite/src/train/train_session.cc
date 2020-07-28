@@ -229,3 +229,4 @@ int TrainSession::BuildKernel(const KernelGraph *kernel_graph) {
 }
 }  // namespace session
 }  // namespace mindspore
+

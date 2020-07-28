@@ -71,3 +71,4 @@ int DeConv2D::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tens
   return RET_OK;
 }
 }  // namespace mindspore::lite
+

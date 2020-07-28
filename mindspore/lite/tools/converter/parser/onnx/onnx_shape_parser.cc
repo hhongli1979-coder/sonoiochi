@@ -21,7 +21,7 @@ namespace mindspore {
 namespace lite {
 STATUS OnnxShapeParser::Parse(const onnx::GraphProto &onnx_graph,
                               const onnx::NodeProto &onnx_node,
-			      schema::CNodeT *op) {
+                              schema::CNodeT *op) {
   if (op != nullptr) {
     op->primitive = std::make_unique<schema::PrimitiveT>();
     op->primitive->value.type = schema::PrimitiveType_Shape;
@@ -33,3 +33,4 @@ STATUS OnnxShapeParser::Parse(const onnx::GraphProto &onnx_graph,
 OnnxNodeRegistrar g_onnxShapeParser("Shape", new OnnxShapeParser());
 }  // namespace lite
 }  // namespace mindspore
+

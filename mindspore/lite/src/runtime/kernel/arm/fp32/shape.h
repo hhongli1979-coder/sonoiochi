@@ -17,21 +17,17 @@
 #ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SHAPE_H_
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SHAPE_H_
 
+#include <vector>
 #include "src/lite_kernel.h"
-
 #include "src/runtime/kernel/arm/opclib/shape.h"
 
 namespace mindspore::kernel {
-namespace {
-constexpr int kShapeInputNum = 1;
-constexpr int kShapeOutputNum = 1;
-}  // namespace
 
 class ShapeCPUKernel : public LiteKernel {
  public:
   explicit ShapeCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
                           const std::vector<lite::tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs) {};
+      : LiteKernel(parameter, inputs, outputs) {}
   ~ShapeCPUKernel() override = default;
 
   int Init() override;
@@ -43,3 +39,4 @@ class ShapeCPUKernel : public LiteKernel {
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SHAPE_H_
+

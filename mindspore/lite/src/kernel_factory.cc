@@ -58,7 +58,7 @@ LiteKernel *KernelFactory::GetKernel(const std::vector<tensor::Tensor *> &inputs
   }
 }
 
-//LiteKernel *KernelFactory::GetKernel(const std::vector<tensor::Tensor *> &inputs,
+// LiteKernel *KernelFactory::GetKernel(const std::vector<tensor::Tensor *> &inputs,
 //                                     const std::vector<tensor::Tensor *> &outputs, const CNodePtr &cNode,
 //                                     const Context *ctx, const kernel::KernelKey &key) {
 //  MS_EXCEPTION_IF_NULL(cNode);
@@ -119,3 +119,4 @@ LiteKernel *KernelFactory::GetKernel(const std::vector<tensor::Tensor *> &inputs
 //  }
 //}
 }  // namespace mindspore::lite
+

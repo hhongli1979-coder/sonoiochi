@@ -25,3 +25,4 @@ int Reverse(const float *input, float *output, size_t elem_size, int *index) {
   }
   return OPCLIB_OK;
 }
+

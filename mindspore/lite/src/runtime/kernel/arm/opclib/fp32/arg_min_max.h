@@ -34,3 +34,4 @@ struct ArgMinMaxParameter {
 void ArgMax(const float *input, const int *shape, int dims_number, int axis, bool out_value, float *output);
 void ArgMin(const float *input, const int *shape, int dims_number, int axis, bool out_value, float *output);
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_ARG_MIN_MAX_H_
+

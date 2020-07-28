@@ -30,3 +30,4 @@ class OnnxUnSqueezeParser : public OnnxNodeParser {
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MS_ONNX_UNSQUEEZE_PARSER_H
+

@@ -21,13 +21,12 @@ const int ELTWISE_MIN_INPUT_SIZE = 2;
 
 namespace mindspore {
 namespace lite {
-STATUS CaffeEltwiseParser::Parse(const caffe::LayerParameter &proto,
-                                 const caffe::LayerParameter &weight,
-				 schema::CNodeT *op,
-                                 std::vector<schema::TensorT *> *weightVec) {
+STATUS CaffeEltwiseParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight,
+                                 schema::CNodeT *op, std::vector<schema::TensorT *> *weightVec) {
   std::unique_ptr<schema::EltwiseT> attr(new schema::EltwiseT());
   if (proto.bottom_size() < ELTWISE_MIN_INPUT_SIZE) {
-    // MS_LOGE("Eltwise Op '%s' need at least 2 inputs,but input size is %d", proto.name().c_str(), proto.bottom_size());
+    // MS_LOGE("Eltwise Op '%s' need at least 2 inputs,but input size is %d",  proto.name().c_str(),
+    // proto.bottom_size());
     return RET_ERROR;
   }
 
@@ -61,7 +60,7 @@ STATUS CaffeEltwiseParser::Parse(const caffe::LayerParameter &proto,
     }
   } else {
     attr->mode = schema::EltwiseMode_SUM;
-    }
+  }
   op->primitive = std::make_unique<schema::PrimitiveT>();
   op->primitive->value.type = schema::PrimitiveType_Eltwise;
   op->primitive->value.value = attr.release();

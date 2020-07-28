@@ -24,3 +24,4 @@ struct ShapeParameter {
 };
 
 #endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_SHAPE_H_
+

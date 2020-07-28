@@ -17,3 +17,4 @@
 #include "tools/benchmark/benchmark.h"
 
 int main(int argc, const char **argv) { return mindspore::lite::RunBenchmark(argc, argv); }
+

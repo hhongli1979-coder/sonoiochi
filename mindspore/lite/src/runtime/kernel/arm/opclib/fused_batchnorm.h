@@ -30,3 +30,4 @@ void FusedBatchNorm(const float *input_ptr, const float *scale_ptr, const float 
 
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FUSED_BATCHNORM_H_
+

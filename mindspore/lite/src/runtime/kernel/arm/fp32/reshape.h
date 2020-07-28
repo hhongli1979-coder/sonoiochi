@@ -43,3 +43,4 @@ class ReshapeCPUKernel : public ReshapeBaseCPUKernel {
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_RESHAPE_H_
+

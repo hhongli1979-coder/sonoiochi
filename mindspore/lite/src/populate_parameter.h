@@ -25,3 +25,4 @@ namespace mindspore::kernel {
 OpParameter *PopulateParameter(const lite::Primitive *primitive);
 }  // namespace mindspore::kernel
 #endif  // MINDSPORE_LITE_SRC_POPULATE_PARAMETER_H_
+

@@ -103,3 +103,4 @@ kernel::LiteKernel *CpuActivationFp32KernelCreator(const std::vector<lite::tenso
 
 REG_KERNEL(kCPU, PrimitiveType_Activation, CpuActivationFp32KernelCreator)
 }  // namespace mindspore::kernel
+

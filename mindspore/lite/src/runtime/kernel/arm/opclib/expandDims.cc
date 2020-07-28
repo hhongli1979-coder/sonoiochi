@@ -22,3 +22,4 @@ int ExpandDims(float *input_ptr, float *output_ptr, size_t data_size) {
   memcpy(output_ptr, input_ptr, data_size);
   return OPCLIB_OK;
 }
+

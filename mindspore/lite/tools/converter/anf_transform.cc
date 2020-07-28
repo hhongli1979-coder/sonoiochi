@@ -42,3 +42,4 @@ FuncGraphPtr AnfTransform::Transform(const FuncGraphPtr &old_graph) {
 }
 }  // namespace lite
 }  // namespace mindspore
+

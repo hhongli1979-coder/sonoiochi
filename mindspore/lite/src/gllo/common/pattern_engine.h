@@ -31,7 +31,7 @@
 #include <list>
 #include <utility>
 
-#include "visit.h"
+#include "src/gllo/common/visit.h"
 #include "mindspore/core/base/base.h"
 #include "utils/log_adapter.h"
 #include "utils/base_ref.h"
@@ -109,7 +109,7 @@ class CondVar : public Var {
   ~CondVar() override = default;
   MS_DECLARE_PARENT(CondVar, Var);
   bool matches(const BaseRef &value) override {
-    //MS_LOG(DEBUG) << "CondVarPtr match: " + value.ToString();
+    // MS_LOG(DEBUG) << "CondVarPtr match: " + value.ToString();
     if (utils::isa<Var>(value)) {
       return false;
     }
@@ -124,7 +124,7 @@ using SeqPtr = std::shared_ptr<Seq>;
 // Sequence Var which could match multiple consecutive input nodes of a CNode.
 class SeqVar : public Var {
  public:
-  SeqVar() : subvar_(std::make_shared<Var>()){}
+  SeqVar() : subvar_(std::make_shared<Var>()) {}
   ~SeqVar() override = default;
   MS_DECLARE_PARENT(SeqVar, Var);
   explicit SeqVar(const VarPtr subvar) : subvar_(subvar) {}
@@ -200,3 +200,4 @@ struct hash<mindspore::VarPtr> {
 };
 }  // namespace std
 #endif  // MINDSPORE_LITE_SRC_PASS_COMMON_PATTERN_ENGINE_H_
+

@@ -167,3 +167,4 @@ void PostFuncInt8(const int *in, const int *bias, int8_t *out, int oc, int plane
   }
   return;
 }
+

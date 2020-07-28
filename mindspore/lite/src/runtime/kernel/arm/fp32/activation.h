@@ -49,3 +49,4 @@ class ActivationCPUKernel : public LiteKernel {
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_ACTIVATION_H_
 
+

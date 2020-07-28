@@ -92,8 +92,9 @@ int ReverseSequenceCPUKernel::Run() {
 }
 
 kernel::LiteKernel *CpuReverseSequenceFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                                const std::vector<lite::tensor::Tensor *> &outputs, OpParameter *parameter,
-                                                const lite::Context *ctx, const KernelKey &desc) {
+                                                        const std::vector<lite::tensor::Tensor *> &outputs,
+                                                        OpParameter *parameter, const lite::Context *ctx,
+                                                        const KernelKey &desc) {
   MS_ASSERT(parameter != nullptr);
   auto *kernel = new (std::nothrow) ReverseSequenceCPUKernel(parameter, inputs, outputs);
   if (kernel == nullptr) {
@@ -112,3 +113,4 @@ kernel::LiteKernel *CpuReverseSequenceFp32KernelCreator(const std::vector<lite::
 
 REG_KERNEL(kCPU, PrimitiveType_ReverseSequence, CpuReverseSequenceFp32KernelCreator)
 }  // namespace mindspore::kernel
+

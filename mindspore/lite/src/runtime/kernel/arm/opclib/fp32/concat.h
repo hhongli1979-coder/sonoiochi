@@ -22,3 +22,4 @@
 void Concat(float **input, int input_num, int axis, int **inputs_output_shape, size_t shape_size, float *output);
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_CONCAT_H_
+

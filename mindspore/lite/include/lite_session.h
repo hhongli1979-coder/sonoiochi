@@ -49,3 +49,4 @@ class MS_API LiteSession {
 }  // namespace session
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_INCLUDE_LITE_SESSION_H
+

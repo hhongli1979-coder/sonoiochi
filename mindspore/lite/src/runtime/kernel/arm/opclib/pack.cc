@@ -1037,3 +1037,4 @@ void MatrixPack(const float *src, float *dst, int row, int ic4, int stride) {
   }
   return;
 }
+

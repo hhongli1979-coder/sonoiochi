@@ -53,3 +53,4 @@ std::shared_ptr<ModelImpl> Model::GetModelImpl() {
   return this->modelImpl;
 }
 }  // namespace mindspore::lite
+

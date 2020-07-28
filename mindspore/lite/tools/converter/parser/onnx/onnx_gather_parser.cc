@@ -21,7 +21,7 @@ namespace mindspore {
 namespace lite {
 STATUS OnnxGatherParser::Parse(const onnx::GraphProto &onnx_graph,
                                const onnx::NodeProto &onnx_node,
-			       schema::CNodeT *op) {
+                               schema::CNodeT *op) {
   unique_ptr<schema::GatherT> attr(new schema::GatherT());
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto& attribute_name = onnx_node_attr.name();
@@ -40,3 +40,4 @@ STATUS OnnxGatherParser::Parse(const onnx::GraphProto &onnx_graph,
 OnnxNodeRegistrar g_onnxGatherParser("Gather", new OnnxGatherParser());
 }  // namespace lite
 }  // namespace mindspore
+

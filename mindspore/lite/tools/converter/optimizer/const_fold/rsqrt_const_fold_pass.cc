@@ -20,7 +20,6 @@
 
 namespace mindspore {
 namespace lite {
-using namespace std;
 
 STATUS RsqrtConstFoldPass::Run(GraphNode *graphNode) { return ConstFoldPass::Run(graphNode); }
 
@@ -65,3 +64,4 @@ STATUS RsqrtConstFoldPass::DoFold(SubGraphDefT *subGraph, OpDefT *node) {
 }
 }  // namespace lite
 }  // namespace mindspore
+

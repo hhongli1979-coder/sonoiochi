@@ -44,3 +44,4 @@ TEST_F(BenchmarkTest, TestHebing) {
 }
 }  // namespace lite
 }  // namespace mindspore
+

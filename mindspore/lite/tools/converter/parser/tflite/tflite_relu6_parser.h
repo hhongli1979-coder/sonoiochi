@@ -38,3 +38,4 @@ class TfliteActivationParser : public TfliteNodeParser {
 }  // namespace mindspore
 
 #endif  // PREDICT_TFLITE_RELU6_PARSER_H
+

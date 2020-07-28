@@ -41,3 +41,4 @@ class BiasCPUKernel : public LiteKernel {
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_BIAS_H_
+

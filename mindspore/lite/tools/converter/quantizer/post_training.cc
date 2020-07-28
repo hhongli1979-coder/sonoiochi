@@ -936,3 +936,4 @@ STATUS PostTrainingQuantizer::DoQuantize(FuncGraphPtr funcGraph) {
 }  // namespace quant
 }  // namespace lite
 }  // namespace mindspore
+

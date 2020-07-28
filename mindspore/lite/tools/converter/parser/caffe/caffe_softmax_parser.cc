@@ -24,7 +24,7 @@ namespace mindspore {
 namespace lite {
 STATUS CaffeSoftmaxParser::Parse(const caffe::LayerParameter &proto,
                                  const caffe::LayerParameter &weight,
-				 schema::CNodeT *op,
+                                 schema::CNodeT *op,
                                  std::vector<schema::TensorT *> *weightVec) {
   std::unique_ptr<schema::SoftMaxT> attr(new schema::SoftMaxT());
   if (proto.has_softmax_param() && proto.softmax_param().has_axis()) {
@@ -44,3 +44,4 @@ STATUS CaffeSoftmaxParser::Parse(const caffe::LayerParameter &proto,
 CaffeNodeRegistrar g_caffeSoftmaxParser("Softmax", new CaffeSoftmaxParser());
 }  // namespace lite
 }  // namespace mindspore
+

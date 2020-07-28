@@ -116,3 +116,4 @@ STATUS CaffeConvolutionParser::Parse(const caffe::LayerParameter &proto, const c
 CaffeNodeRegistrar g_caffeConvolutionParser("Convolution", new CaffeConvolutionParser());
 }  // namespace lite
 }  // namespace mindspore
+

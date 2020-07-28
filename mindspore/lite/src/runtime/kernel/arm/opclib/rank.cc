@@ -17,5 +17,6 @@
 #include "src/runtime/kernel/arm/opclib/rank.h"
 
 void Rank(float* output, int rank) {
-    output[0] = (float)rank;
+    output[0] = static_cast<float>(rank);
 }
+

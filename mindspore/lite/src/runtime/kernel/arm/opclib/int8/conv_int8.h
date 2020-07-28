@@ -48,3 +48,4 @@ void Conv3x3Int8(int16_t *input_data, int16_t *transed_weight, const int32_t *bi
                  int task_id, ConvParameter *conv_param);
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_INT8_CONV_INT8_H_
+

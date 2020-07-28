@@ -39,3 +39,4 @@ class TileConstFoldPass : public ConstFoldPass {
 }  // namespace mindspore
 
 #endif  // MINDSPORE_PREDICT_TILE_CONST_FOLD_PASS_H
+

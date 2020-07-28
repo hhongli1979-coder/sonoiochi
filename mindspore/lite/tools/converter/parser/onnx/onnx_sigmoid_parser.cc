@@ -21,7 +21,7 @@ namespace mindspore {
 namespace lite {
 STATUS OnnxSigmoidParser::Parse(const onnx::GraphProto &onnx_graph,
                                 const onnx::NodeProto &onnx_node,
-				schema::CNodeT *op) {
+                                schema::CNodeT *op) {
   unique_ptr<schema::ActivationT> attr(new schema::ActivationT());
   attr->type = schema::ActivationType_SIGMOID;
   if (op != nullptr) {
@@ -35,3 +35,4 @@ STATUS OnnxSigmoidParser::Parse(const onnx::GraphProto &onnx_graph,
 OnnxNodeRegistrar g_onnxSigmoodParser("Sigmoid", new OnnxSigmoidParser());
 }  // namespace lite
 }  // namespace mindspore
+

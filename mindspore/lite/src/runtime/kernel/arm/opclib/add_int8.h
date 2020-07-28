@@ -46,3 +46,4 @@ void AddInt8(int8_t *input0_data, int8_t *input1_data, int8_t *output_data, int6
              AddQuantParameter *para);
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_ADD_INT8_H
+

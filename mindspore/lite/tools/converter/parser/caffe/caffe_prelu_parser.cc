@@ -21,7 +21,7 @@ namespace mindspore {
 namespace lite {
 STATUS CaffePReluParser::Parse(const caffe::LayerParameter &proto,
                                const caffe::LayerParameter &weight,
-			       schema::CNodeT *op,
+                               schema::CNodeT *op,
                                std::vector<schema::TensorT *> *weightVec) {
   std::unique_ptr<schema::CaffePReLUT> attr(new schema::CaffePReLUT());
   const caffe::PReLUParameter pReluParam = proto.prelu_param();
@@ -52,3 +52,4 @@ STATUS CaffePReluParser::Parse(const caffe::LayerParameter &proto,
 CaffeNodeRegistrar g_caffePReluParser("PReLU", new CaffePReluParser());
 }  // namespace lite
 }  // namespace mindspore
+

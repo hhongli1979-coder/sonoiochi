@@ -55,3 +55,4 @@ struct OpParameter {
 };
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_OP_BASE_H_
+

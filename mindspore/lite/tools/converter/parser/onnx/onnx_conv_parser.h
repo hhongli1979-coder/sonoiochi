@@ -33,3 +33,4 @@ class OnnxConvParser : public OnnxNodeParser {
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MS_ONNX_CONV_PARSER_H
+

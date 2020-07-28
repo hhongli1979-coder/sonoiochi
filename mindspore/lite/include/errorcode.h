@@ -52,3 +52,4 @@ constexpr int RET_FORMAT_ERR = -401; /**< Failed to checking tensor format. */
 }  // namespace mindspore
 
 #endif  // MINDSPORE_LITE_INCLUDE_ERRORCODE_H_
+

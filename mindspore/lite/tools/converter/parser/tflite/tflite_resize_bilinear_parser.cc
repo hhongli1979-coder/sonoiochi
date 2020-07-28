@@ -55,3 +55,4 @@ TfliteNodeRegister g_tfliteResizeBilinearParser("ResizeBilinear", new TfliteResi
 }  // namespace lite
 }  // namespace mindspore
 
+

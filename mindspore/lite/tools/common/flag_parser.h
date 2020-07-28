@@ -298,3 +298,4 @@ void FlagParser::AddFlag(Option<T> Flags::*t, const std::string &flagName, const
 }  // namespace mindspore
 
 #endif  // PREDICT_COMMON_FLAG_PARSER_H_
+

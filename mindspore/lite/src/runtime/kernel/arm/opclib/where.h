@@ -30,3 +30,4 @@ struct WhereParameter {
 void Where(bool *input, float *input1, float *input2, float *output, WhereParameter *where_param_, int task_id);
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_WHERE_H_
+

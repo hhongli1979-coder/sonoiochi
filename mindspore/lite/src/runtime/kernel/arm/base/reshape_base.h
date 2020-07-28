@@ -45,3 +45,4 @@ class ReshapeBaseCPUKernel : public LiteKernel {
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_BASE_RESHAPE_BASE_H_
+

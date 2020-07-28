@@ -53,3 +53,4 @@ class GatherNdCPUKernel : public LiteKernel {
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_GATHERND_H_
+

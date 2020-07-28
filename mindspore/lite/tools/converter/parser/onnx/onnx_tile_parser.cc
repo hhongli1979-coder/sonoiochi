@@ -31,3 +31,4 @@ STATUS OnnxTileParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::Nod
 OnnxNodeRegistrar g_onnxTileParser("Tile", new OnnxTileParser());
 }  // namespace lite
 }  // namespace mindspore
+

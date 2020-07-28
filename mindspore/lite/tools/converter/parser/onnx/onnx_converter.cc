@@ -23,3 +23,4 @@ OnnxConverter::OnnxConverter() {
 }
 }  // namespace lite
 }  // namespace mindspore
+

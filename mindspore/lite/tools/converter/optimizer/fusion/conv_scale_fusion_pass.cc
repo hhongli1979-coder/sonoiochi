@@ -14,14 +14,14 @@
  * limitations under the License.
  */
 
+#include <string>
+#include <unordered_map>
+#include <memory>
 #include "tools/converter/optimizer/fusion/conv_scale_fusion_pass.h"
 #include "securec/include/securec.h"
 #include "utils/log_adapter.h"
 #include "include/errorcode.h"
 #include "schema/inner/model_generated.h"
-#include <string>
-#include <unordered_map>
-#include <memory>
 
 namespace mindspore {
 namespace lite {
@@ -54,14 +54,15 @@ STATUS ConvScaleFusionPass::DefinePattern() {
   return RET_OK;
 }
 
-STATUS ConvScaleFusionPass::DoFusion(MetaGraphT *graph,const std::string &patternName,
+STATUS ConvScaleFusionPass::DoFusion(schema::MetaGraphT *graph, const std::string &patternName,
                                      std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) {
   return ConvScaleBiasFusionPass::DoFusion(graph, patternName, matchedPath);
 }
 
-STATUS ConvScaleFusionPass::Run(MetaGraphT *graph) { return ConvScaleBiasFusionPass::Run(graph); }
+STATUS ConvScaleFusionPass::Run(schema::MetaGraphT *graph) { return ConvScaleBiasFusionPass::Run(graph); }
 
-STATUS ConvScaleFusionPass::GetTransParam(MetaGraphT *graph, std::shared_ptr<Path> scalePath, int32_t kernelNum) {
+STATUS ConvScaleFusionPass::GetTransParam(schema::MetaGraphT *graph, std::shared_ptr<Path> scalePath,
+    int32_t kernelNum) {
   MS_ASSERT(graph != nullptr);
   MS_ASSERT(scalePath != nullptr);
 
@@ -70,8 +71,8 @@ STATUS ConvScaleFusionPass::GetTransParam(MetaGraphT *graph, std::shared_ptr<Pat
   auto scaleWeightTensorIdxes = scaleNode->inputIndex;
   scaleWeightTensorIdxes.erase(scaleWeightTensorIdxes.begin());
 
-  TensorT *scaleTensor = nullptr;
-  TensorT *biasTensor = nullptr;
+  schema::TensorT *scaleTensor = nullptr;
+  schema::TensorT *biasTensor = nullptr;
 
   if (scaleWeightTensorIdxes.size() == SCALE_OP_NO_BIAS_WEIGHT_NUM) {
     scaleTensor = graph->allTensors.at(scaleWeightTensorIdxes[SCALE_OP_SCALE_INDEX_IN_WEIGHT]).get();
@@ -121,4 +122,5 @@ STATUS ConvScaleFusionPass::GetTransParam(MetaGraphT *graph, std::shared_ptr<Pat
 }
 }  // namespace lite
 }  // namespace mindspore
+
 

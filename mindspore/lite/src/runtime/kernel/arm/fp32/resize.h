@@ -52,9 +52,9 @@ class ResizeCPUKernel : public LiteKernel {
 
  private:
   ResizeMethod method_;
-  long new_height_;
-  long new_width_;
-  bool align_corners_;
+  int64_t new_height_;
+  int64_t new_width_;
+  int64_t align_corners_;
   bool preserve_aspect_ratio;
   LayoutConvertor layout_convertor_ = nullptr;
   float *exec_input_data_ = nullptr;
@@ -62,3 +62,4 @@ class ResizeCPUKernel : public LiteKernel {
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_RESIZE_H_
+

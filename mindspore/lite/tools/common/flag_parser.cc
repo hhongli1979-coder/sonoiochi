@@ -177,3 +177,4 @@ std::string FlagParser::Usage(const Option<std::string> &usgMsg) const {
 }
 }  // namespace lite
 }  // namespace mindspore
+

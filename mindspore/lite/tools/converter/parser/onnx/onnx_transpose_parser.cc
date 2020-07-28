@@ -21,7 +21,7 @@ namespace mindspore {
 namespace lite {
 STATUS OnnxTransposeParser::Parse(const onnx::GraphProto &onnx_graph,
                                   const onnx::NodeProto &onnx_node,
-				  schema::CNodeT *op) {
+                                  schema::CNodeT *op) {
   unique_ptr<schema::TransposeT> attr(new schema::TransposeT());
   attr->conjugate = false;
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
@@ -50,3 +50,4 @@ STATUS OnnxTransposeParser::Parse(const onnx::GraphProto &onnx_graph,
 OnnxNodeRegistrar g_onnxTransposeParser("Transpose", new OnnxTransposeParser());
 }  // namespace lite
 }  // namespace mindspore
+

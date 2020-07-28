@@ -57,3 +57,4 @@ void Softmax(const float *input_ptr, float *output_ptr, float *sum_data, Softmax
     }
   }
 }
+

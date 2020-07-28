@@ -74,3 +74,4 @@ std::vector<size_t> GetGraphOutputNodes(const schema::MetaGraph *meta_graph) {
 
 }  // namespace lite
 }  // namespace mindspore
+

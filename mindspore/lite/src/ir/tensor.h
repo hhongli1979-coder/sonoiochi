@@ -180,3 +180,4 @@ using TensorPtr = std::shared_ptr<tensor::Tensor>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_LITE_SRC_IR_TENSOR_H_
+

@@ -39,3 +39,4 @@ void Conv3x3Fp16(float16_t *input_data, float16_t *transed_weight, const float16
 #endif
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP16_CONV_FP16_H_
+

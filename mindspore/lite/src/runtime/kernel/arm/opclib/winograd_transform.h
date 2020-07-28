@@ -83,3 +83,4 @@ void Conv3x3Uint8OutputTransform(const int32_t *gemm_out, uint8_t *out_data, con
                                  int real_cal_num, int out_w_block, ConvParameter *conv_param);
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_WINOGRAD_TRANSFORM_H_
+

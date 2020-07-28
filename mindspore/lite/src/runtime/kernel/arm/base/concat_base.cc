@@ -102,3 +102,4 @@ kernel::LiteKernel *CpuConcatKernelCreator(const std::vector<lite::tensor::Tenso
 
 REG_KERNEL(kCPU, PrimitiveType_Concat, CpuConcatKernelCreator)
 }  // namespace mindspore::kernel
+

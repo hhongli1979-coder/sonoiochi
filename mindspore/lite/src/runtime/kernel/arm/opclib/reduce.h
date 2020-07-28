@@ -32,3 +32,4 @@ void ReduceMeanByAxes(const float *input_data, int *input_iter, const int *input
 float ReduceMeanAll(const float *src, int size);
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_REDUCE_H_
+

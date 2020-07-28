@@ -31,3 +31,4 @@ void Softmax(const float *input_ptr, float *output_ptr, float *sum_data, Softmax
 
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_SOFTMAX_H_
+

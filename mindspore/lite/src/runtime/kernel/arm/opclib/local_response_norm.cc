@@ -39,8 +39,9 @@ int LocalResponseNorm(float *input_ptr, int out_size, int channel, float *output
         const float in_val = in_data[k];
         sum += in_val * in_val;
       }
-      out_data[j] = in_data[j] * (float)(pow((double)(sum * alpha + bias), -beta));
+      out_data[j] = in_data[j] * static_cast<float>(pow(static_cast<double>(sum * alpha + bias), -beta));
     }
   }
   return 0;
 }
+

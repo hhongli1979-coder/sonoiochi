@@ -32,3 +32,4 @@ int DoScale(float *in_data, float *out_data, float *scale, float *offset, int un
             ScaleParameter *scale_param);
 int DoScale(float *in_data, float *out_data, float *scale, int units_offset, int num_unit, ScaleParameter *scale_param);
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_SCALE_H_
+

@@ -49,3 +49,4 @@ class ConcatCPUKernel : public ConcatBaseCPUKernel {
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_CONCAT_H_
+

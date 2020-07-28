@@ -62,3 +62,4 @@ STATUS ShapeConstFoldPass::DoFold(SubGraphDefT *subGraph, OpDefT *node) {
 }
 }  // namespace lite
 }  // namespace mindspore
+

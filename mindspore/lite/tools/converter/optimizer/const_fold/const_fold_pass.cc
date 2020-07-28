@@ -15,9 +15,9 @@
  */
 
 #include "tools/converter/optimizer/const_fold/const_fold_pass.h"
+#include <vector>
 #include "utils/log_adapter.h"
 #include "converter/common/graph_util.h"
-#include <vector>
 
 namespace mindspore {
 namespace lite {
@@ -204,3 +204,4 @@ void ConstFoldPass::FreeTensors() {
 }
 }  // namespace lite
 }  // namespace mindspore
+

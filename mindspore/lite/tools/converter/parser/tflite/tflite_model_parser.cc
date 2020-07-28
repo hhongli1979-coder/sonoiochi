@@ -136,7 +136,7 @@ STATUS TfliteModelParser::ParseOp(const std::unique_ptr<tflite::ModelT> &tflite_
     auto opType = GetTfliteNodeType(tflite_op, tflite_model);
 
     std::unique_ptr<schema::CNodeT> op(new schema::CNodeT);
-    op->name = opType + "-" + to_string(i++);
+    op->name = opType + "-" + std::to_string(i++);
 
     // MS_LOGD("parse op: [%s]", op->name.c_str());
 
@@ -167,8 +167,8 @@ STATUS TfliteModelParser::ParseOp(const std::unique_ptr<tflite::ModelT> &tflite_
   return RET_OK;
 }
 
-void TfliteModelParser::SetInputTensor(const unique_ptr<tflite::ModelT> &tflite_model,
-                                       const unique_ptr<tflite::SubGraphT> &tflite_subgraph,
+void TfliteModelParser::SetInputTensor(const std::unique_ptr<tflite::ModelT> &tflite_model,
+                                       const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph,
                                        TensorCache *tensor_cache) {
   for (const auto &index : tflite_subgraph->inputs) {
     const auto &tflite_tensor = tflite_subgraph->tensors[index];
@@ -248,3 +248,4 @@ MetaGraphT *TfliteModelParser::Parse(const std::string &modelFile, const std::st
 }
 }  // namespace lite
 }  // namespace mindspore
+

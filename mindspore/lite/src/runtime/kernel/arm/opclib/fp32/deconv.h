@@ -30,3 +30,4 @@ int DeConvPostFp32(const float *src, float *tmp_c4, float *dst, const float *bia
                    int kernel_plane, int output_plane, ConvParameter *conv_param);
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_DECONV_H_
+

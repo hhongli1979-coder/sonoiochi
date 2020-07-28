@@ -18,7 +18,7 @@
 #include <string>
 #include <memory>
 
-#include "pass.h"
+#include "src/gllo/common/pass.h"
 
 namespace mindspore {
 namespace opt {

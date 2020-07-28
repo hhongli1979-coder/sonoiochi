@@ -45,7 +45,7 @@ void Optimizer::AddPass(NodePass *nodePass) {
   }
 }
 
-STATUS Optimizer::Run(MetaGraphT *graphDefT) {
+STATUS Optimizer::Run(schema::MetaGraphT *graphDefT) {
   STATUS status;
   bool ifNotChanged = true;
   // each node should go through all node pass not each node pass go through all node
@@ -78,3 +78,4 @@ STATUS Optimizer::Run(MetaGraphT *graphDefT) {
 }
 }  // namespace lite
 }  // namespace mindspore
+

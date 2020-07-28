@@ -49,3 +49,4 @@ using ModelImpl = mindspore::lite::train::ModelImpl;
 }  // namespace mindspore::lite
 
 #endif  // MINDSPORE_LITE_INCLUDE_MODEL_H
+

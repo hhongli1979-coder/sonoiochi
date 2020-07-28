@@ -24,3 +24,4 @@ uint32_t getHwCap(int hwcap_type);
 #endif
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_OPCLIB_UTILS_H_
+

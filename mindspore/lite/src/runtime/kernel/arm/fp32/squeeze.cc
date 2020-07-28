@@ -27,6 +27,10 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Squeeze;
 
 namespace mindspore::kernel {
+namespace {
+    constexpr int kSqueezeInputNum = 1;
+    constexpr int kSqueezeOutputNum = 1;
+}  // namespace
 
 int SqueezeCPUKernel::Init() { return RET_OK; }
 
@@ -45,8 +49,9 @@ int SqueezeCPUKernel::Run() {
 }
 
 kernel::LiteKernel *CpuSqueezeFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                                const std::vector<lite::tensor::Tensor *> &outputs, OpParameter *opParameter,
-                                                const lite::Context *ctx, const kernel::KernelKey &desc) {
+                                                const std::vector<lite::tensor::Tensor *> &outputs,
+                                                OpParameter *opParameter, const lite::Context *ctx,
+                                                const kernel::KernelKey &desc) {
   MS_ASSERT(desc.type == schema::PrimitiveType_Squeeze);
   if (opParameter == nullptr) {
     MS_LOG(ERROR) << "desc type is not Squeeze";
@@ -71,3 +76,4 @@ kernel::LiteKernel *CpuSqueezeFp32KernelCreator(const std::vector<lite::tensor::
 
 REG_KERNEL(kCPU, PrimitiveType_Squeeze, CpuSqueezeFp32KernelCreator)
 }  // namespace mindspore::kernel
+

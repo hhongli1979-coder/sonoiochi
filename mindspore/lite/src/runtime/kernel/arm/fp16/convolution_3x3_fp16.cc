@@ -249,3 +249,4 @@ int Convolution3x3FP16CPUKernel::Run() {
   return RET_OK;
 }
 }  // namespace mindspore::kernel
+

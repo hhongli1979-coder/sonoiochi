@@ -26,3 +26,4 @@ struct ConcatParameter {
 };
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CONCAT_PARAMETER_H_
+

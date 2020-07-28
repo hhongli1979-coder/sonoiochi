@@ -39,3 +39,4 @@ class Nchw2NhwcCPUKernel : public LiteKernel {
 };
 }  // namespace mindspore::kernel
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_NCHW2NHWC_H_
+

@@ -85,3 +85,4 @@ class Flags : public virtual mindspore::lite::FlagParser {
 }  // namespace mindspore
 
 #endif
+

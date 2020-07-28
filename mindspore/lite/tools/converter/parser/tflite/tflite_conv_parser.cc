@@ -24,7 +24,7 @@ STATUS TfliteConvParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_
                                const std::vector<std::unique_ptr<tflite::TensorT>> &tflite_tensors,
                                const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
                                const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet,
-			       schema::CNodeT *op,
+                               schema::CNodeT *op,
                                TensorCache *tensor_cache, bool quantizedModel) {
   // MS_LOGD("parse TfliteConvParser");
   std::unique_ptr<schema::Conv2DT> attr(new schema::Conv2DT());
@@ -78,4 +78,5 @@ STATUS TfliteConvParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_
 TfliteNodeRegister g_tfliteConv2DParser("Conv2D", new TfliteConvParser());
 }  // namespace lite
 }  // namespace mindspore
+
 

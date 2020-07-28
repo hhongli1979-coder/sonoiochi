@@ -14,9 +14,9 @@
  * limitations under the License.
  */
 #include "src/runtime/kernel/arm/opclib/fp16/conv_fp16.h"
+#include <string.h>
 #include "src/runtime/kernel/arm/opclib/pack.h"
 #include "src/runtime/kernel/arm/opclib/winograd_transform.h"
-#include <string.h>
 
 extern "C" {
 #ifdef ENABLE_ARM64
@@ -216,3 +216,4 @@ void Conv3x3Fp16(float16_t *input_data, float16_t *transed_weight, const float16
   }
 }
 #endif
+

@@ -164,7 +164,7 @@ void LiteSession::InitGraphInOutTensor(const lite::Model *model) {
 }
 
 int LiteSession::CompileGraph(Model *model) {
-  // model.MetaGraph ==> kernels　
+  // model.MetaGraph ==> kernels
   if (model == nullptr) {
     MS_LOG(ERROR) << "The input model is nullptr.";
     return RET_PARAM_INVALID;
@@ -283,3 +283,4 @@ session::LiteSession *session::LiteSession::CreateSession(lite::Context *context
   return new lite::LiteSession(context);
 }
 }  // namespace mindspore
+

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "convolution_1x1.h"
+#include "src/runtime/kernel/arm/fp32/convolution_1x1.h"
 #include "src/runtime/runtime_api.h"
 
 using mindspore::lite::RET_ERROR;
@@ -82,7 +82,7 @@ int Convolution1x1CPUKernel::InitConv1x1BiasWeight() {
     return RET_ERROR;
   }
   memset(weight_ptr_, 0, matmul_param_->col_ * matmul_param_->deep_ * FP32_STRASSEN_WEIGHT_UINT * sizeof(float));
-  Pack1x1WeightFp32((float *)inputs_[1]->Data(), weight_ptr_, conv_param_);
+  Pack1x1WeightFp32(reinterpret_cast<float *>(inputs_[1]->Data()), weight_ptr_, conv_param_);
   return RET_OK;
 }
 
@@ -104,18 +104,20 @@ int Convolution1x1CPUKernel::InitConv1x1Param() {
   thread_oc4_count_ = MSMIN(opParameter->thread_num_, matmul_param_->col_);
   thread_oc_stride_ = UP_DIV(matmul_param_->col_, thread_oc4_count_) * C4NUM;
 
-  tmp_ptr_ = (float *)malloc(matmul_param_->a_stride_ * matmul_param_->deep_ * sizeof(float));
+  tmp_ptr_ = reinterpret_cast<float *>(malloc(matmul_param_->a_stride_ * matmul_param_->deep_ * sizeof(float)));
   if (tmp_ptr_ == nullptr) {
     MS_LOG(ERROR) << "Conv1x1 Malloc tmp_ptr_ error!";
     return RET_MEMORY_FAILED;
   }
-  c4_output_ = (float *)malloc(outputs_[0]->ElementsC4Num() / conv_param_->output_batch_ * sizeof(float));
+  c4_output_ = reinterpret_cast<float *>(malloc(outputs_[0]->ElementsC4Num() / conv_param_->output_batch_ *
+          sizeof(float)));
   if (c4_output_ == nullptr) {
     MS_LOG(ERROR) << "Conv1x1 Malloc c4_output_ error!";
     return RET_MEMORY_FAILED;
   }
 
-  c4_input_ = (float *)malloc(inputs_[0]->ElementsC4Num() / conv_param_->input_batch_ * sizeof(float));
+  c4_input_ = reinterpret_cast<float *>(malloc(inputs_[0]->ElementsC4Num() / conv_param_->input_batch_ *
+          sizeof(float)));
   if (c4_input_ == nullptr) {
     MS_LOG(ERROR) << "Conv1x1 Malloc c4_input_ error!";
     return RET_MEMORY_FAILED;
@@ -226,3 +228,4 @@ int Convolution1x1CPUKernel::Run() {
   return RET_OK;
 }
 }  // namespace mindspore::kernel
+

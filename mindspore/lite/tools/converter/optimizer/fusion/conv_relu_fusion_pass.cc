@@ -14,28 +14,27 @@
  * limitations under the License.
  */
 
-#include "tools/converter/optimizer/fusion/conv_relu_fusion_pass.h"
-#include "include/errorcode.h"
-#include "schema/inner/model_generated.h"
 #include <memory>
 #include <string>
 #include <unordered_map>
+#include "tools/converter/optimizer/fusion/conv_relu_fusion_pass.h"
+#include "include/errorcode.h"
+#include "schema/inner/model_generated.h"
 
 namespace mindspore {
 namespace lite {
-STATUS ConvReluFusionPass::DoFusion(MetaGraphT *graph,const std::string &patternName,
+STATUS ConvReluFusionPass::DoFusion(schema::MetaGraphT *graph, const std::string &patternName,
                                     std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) {
   return ConvActivationFusionPass::DoFusion(graph, patternName, matchedPath);
 }
 
-STATUS ConvReluFusionPass::Run(MetaGraphT *graph) { return ConvActivationFusionPass::Run(graph); }
+STATUS ConvReluFusionPass::Run(schema::MetaGraphT *graph) { return ConvActivationFusionPass::Run(graph); }
 
 STATUS ConvReluFusionPass::SetActivationType() {
-  this->activationType = ActivationType_RELU;
+  this->activationType = schema::ActivationType_RELU;
   return RET_OK;
 }
 
 STATUS ConvReluFusionPass::DefinePattern() { return ConvActivationFusionPass::DefinePattern(); }
 }  // namespace lite
 }  // namespace mindspore
-

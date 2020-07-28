@@ -46,3 +46,4 @@ class AnfImporterFromMetaGraphT : public AnfImporter {
 }  // namespace mindspore::lite
 
 #endif  // MINDSPORE_LITE_SRC_ANF_IMPORTER_IMPORTER_FROM_META_GRAPHT_H_
+

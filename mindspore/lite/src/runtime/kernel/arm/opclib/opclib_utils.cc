@@ -25,3 +25,4 @@ uint32_t getHwCap(int hwcap_type) {
   return ret;
 }
 #endif
+

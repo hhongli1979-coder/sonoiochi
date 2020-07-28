@@ -17,11 +17,11 @@
 #ifndef MINDSPORE_PREDICT_CONCAT_V2_CONST_FOLD_PASS_H
 #define MINDSPORE_PREDICT_CONCAT_V2_CONST_FOLD_PASS_H
 
+#include <vector>
 #include "converter/optimizer/const_fold/const_fold_pass.h"
 #include "converter/common/tensor_util.h"
 #include "utils/log_adapter.h"
 #include "securec/include/securec.h"
-#include <vector>
 
 namespace mindspore {
 namespace lite {

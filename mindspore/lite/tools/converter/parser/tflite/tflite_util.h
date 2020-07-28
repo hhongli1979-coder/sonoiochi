@@ -25,7 +25,7 @@
 #include "schema/inner/ops_generated.h"
 #include "ir/dtype/type_id.h"
 
-using namespace std;
+// using namespace std;
 
 namespace mindspore {
 namespace lite {
@@ -42,3 +42,4 @@ TypeId GetTfliteDataType(const tflite::TensorType &tflite_data_type);
 }  // namespace mindspore
 
 #endif  // MS_TFLITE_UTIL_H
+

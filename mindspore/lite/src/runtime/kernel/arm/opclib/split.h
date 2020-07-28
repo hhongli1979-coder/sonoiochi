@@ -33,3 +33,4 @@ int DoSplit(float *in_data, float **out_data, const int *input_shape, int offset
             SplitParameter *split_param);
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_SPLIT_H_
+

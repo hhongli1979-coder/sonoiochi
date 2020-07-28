@@ -38,3 +38,4 @@ class SliceConstFoldPass : public ConstFoldPass {
 }  // namespace mindspore
 
 #endif  // MINDSPORE_PREDICT_SLICE_CONST_FOLD_PASS_H
+

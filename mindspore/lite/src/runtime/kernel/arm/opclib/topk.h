@@ -36,3 +36,4 @@ struct TopkParameter {
 void Topk(float *input_data, float *output_data, float *output_index, TopkParameter *parameter);
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_TOPK_H_
+

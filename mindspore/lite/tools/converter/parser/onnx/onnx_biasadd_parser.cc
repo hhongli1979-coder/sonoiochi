@@ -19,12 +19,12 @@
 
 // using namespace mindspore::predict;
 // using namespace onnx;
-using namespace std;
+// using namespace std;
 namespace mindspore {
 namespace lite {
 STATUS OnnxBiasAddParser::Parse(const onnx::GraphProto &onnx_graph,
                                 const onnx::NodeProto &onnx_node,
-				schema::CNodeT *op) {
+                                schema::CNodeT *op) {
   unique_ptr<schema::BiasAddT> attr(new schema::BiasAddT());
   // use channel dim as axis
   attr->axis = {1};
@@ -39,3 +39,4 @@ STATUS OnnxBiasAddParser::Parse(const onnx::GraphProto &onnx_graph,
 OnnxNodeRegistrar g_onnxBiasAddParser("BiasAdd", new OnnxBiasAddParser());
 }  // namespace lite
 }  // namespace mindspore
+

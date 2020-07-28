@@ -24,3 +24,4 @@ abstract::AbstractBasePtr MetaTensor::ToAbstract() {
 }
 }  // namespace tensor
 }  // namespace mindspore
+

@@ -52,3 +52,4 @@ STATUS OnnxPadParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::Node
 OnnxNodeRegistrar g_onnxPadParser("Pad", new OnnxPadParser());
 }  // namespace lite
 }  // namespace mindspore
+

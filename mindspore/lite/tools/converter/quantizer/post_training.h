@@ -157,3 +157,4 @@ class Calibrator {
 }  // namespace lite
 }  // namespace mindspore
 #endif  // POSTRAINING_QUANTIZER_H
+

@@ -21,7 +21,7 @@ namespace mindspore {
 namespace lite {
 STATUS OnnxUpsampleParser::Parse(const onnx::GraphProto &onnx_graph,
                                  const onnx::NodeProto &onnx_node,
-				 schema::CNodeT *op) {
+                                 schema::CNodeT *op) {
   unique_ptr<schema::UpsampleT> attr(new schema::UpsampleT());
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto &attribute_name = onnx_node_attr.name();
@@ -45,3 +45,4 @@ STATUS OnnxUpsampleParser::Parse(const onnx::GraphProto &onnx_graph,
 OnnxNodeRegistrar g_onnxUpsampleParser("Upsample", new OnnxUpsampleParser());
 }  // namespace lite
 }  // namespace mindspore
+
