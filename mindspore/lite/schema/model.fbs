@@ -171,7 +171,8 @@ union PrimitiveType {
     Flatten,
     TupleGetItem,
     Div,
-    Where
+    Where,
+    OneHot
 }
 
 enum QuantType: int {

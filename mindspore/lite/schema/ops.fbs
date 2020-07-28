@@ -713,3 +713,7 @@ table TupleGetItem {
 
 table Where{
 }
+
+table OneHot {
+    axis: int;
+}
