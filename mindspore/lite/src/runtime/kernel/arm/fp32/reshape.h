@@ -20,7 +20,6 @@
 #include <vector>
 #include "src/lite_kernel.h"
 
-#include "backend/session/anf_runtime_algorithm.h"
 #include "include/context.h"
 #include "src/runtime/kernel/arm/base/reshape_base.h"
 

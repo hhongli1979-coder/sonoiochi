@@ -21,7 +21,7 @@
 #include "src/lite_kernel.h"
 
 #include "src/kernel_factory.h"
-#include "backend/session/anf_runtime_algorithm.h"
+
 
 namespace mindspore::kernel {
 

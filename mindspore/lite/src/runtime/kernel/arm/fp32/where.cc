@@ -16,7 +16,6 @@
 #include "src/runtime/kernel/arm/fp32/where.h"
 #include <vector>
 #include "schema/model_generated.h"
-#include "backend/session/anf_runtime_algorithm.h"
 #include "src/runtime/kernel/arm/opclib/where.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
@@ -85,8 +84,8 @@ int WhereCPUKernel::Run() {
 
 kernel::LiteKernel *CpuWhereFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
                                               const std::vector<lite::tensor::Tensor *> &outputs,
-                                              OpParameter *opParameter,
-                                              const lite::Context *ctx, const kernel::KernelKey &desc) {
+                                              OpParameter *opParameter, const lite::Context *ctx,
+                                              const kernel::KernelKey &desc) {
   if (opParameter == nullptr) {
     MS_LOG(ERROR) << "input opParameter is nullptr!";
     return nullptr;
@@ -109,4 +108,3 @@ kernel::LiteKernel *CpuWhereFp32KernelCreator(const std::vector<lite::tensor::Te
 
 REG_KERNEL(kCPU, PrimitiveType_Where, CpuWhereFp32KernelCreator)
 }  // namespace mindspore::kernel
-

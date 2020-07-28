@@ -66,7 +66,7 @@ bool LiteThreadBind::Bind(bool ifBind, int numThreads, bool master) {
       MS_LOG(ERROR) << "bind msater thread failed";
       return false;
     }
-    MS_LOG(ERROR) << "bind master thread successful";
+    MS_LOG(DEBUG) << "bind master thread successful";
   }
   if (numThreads > static_cast<int>(sortedCpuIds.size())) {
     MS_LOG(ERROR) << "thread num " << numThreads << " is larger than cores " << static_cast<int>(sortedCpuIds.size())
@@ -78,7 +78,7 @@ bool LiteThreadBind::Bind(bool ifBind, int numThreads, bool master) {
     MS_LOG(ERROR) << "action " << ifBind << " thread failed";
     return false;
   }
-  MS_LOG(ERROR) << "action " << ifBind << " thread successful";
+  MS_LOG(DEBUG) << "action " << ifBind << " thread successful";
   return true;
 }
 

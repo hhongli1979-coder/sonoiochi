@@ -16,7 +16,6 @@
 #include "src/runtime/kernel/arm/fp32/ceil.h"
 #include <vector>
 #include "schema/model_generated.h"
-#include "backend/session/anf_runtime_algorithm.h"
 #include "src/runtime/kernel/arm/opclib/fp32/ceil.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
