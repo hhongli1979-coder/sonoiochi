@@ -102,7 +102,7 @@ class RandomChoiceWithMaskGpuKernel : public GpuKernel {
  protected:
   void InitSizeLists() override {
     input_size_list_.push_back(input_size_ * sizeof(T));
-    output_size_list_.push_back(count_ * input_shape_size_; *sizeof(S));
+    output_size_list_.push_back(count_ * input_shape_size_ *sizeof(S));
     output_size_list_.push_back(count_ * sizeof(T));
     // output_size_list_.push_back(input_size_ * input_shape_size_ * sizeof(S));
     // output_size_list_.push_back(input_size_ * sizeof(T));
