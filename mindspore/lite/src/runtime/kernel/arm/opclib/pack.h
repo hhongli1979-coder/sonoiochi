@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_PACK_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_PACK_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_PACK_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_PACK_H_
 
 #ifdef ENABLE_NEON
 #include <arm_neon.h>
@@ -156,5 +156,5 @@ inline void C4UnpackToHwcInt8(int8_t *src_ptr, int8_t *dst_ptr, int channel, int
   }
 }
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_PACK_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_PACK_H_
 

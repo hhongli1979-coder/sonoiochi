@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_ARITHMETIC_SELF_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_ARITHMETIC_SELF_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_ARITHMETIC_SELF_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_ARITHMETIC_SELF_H_
 
 #ifdef ENABLE_NEON
 #include <arm_neon.h>
@@ -52,5 +52,5 @@ int ElementFloor(float *input, float *output, int element_size);
 
 int ElementCeil(float *input, float *output, int number);
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_ARITHMETIC_SELF_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_ARITHMETIC_SELF_H_
 

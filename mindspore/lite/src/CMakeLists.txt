@@ -80,5 +80,4 @@ target_link_libraries(mindspore-lite
 
 add_subdirectory(runtime/kernel/arm)
 add_subdirectory(ops)
-add_subdirectory(runtime/kernel/arm/opclib)
 

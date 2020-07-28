@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_UNSQUEEZE_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_UNSQUEEZE_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_UNSQUEEZE_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_UNSQUEEZE_H_
 
 #include "src/runtime/kernel/arm/opclib/op_base.h"
 
@@ -29,6 +29,6 @@ struct UnsqueezeParameter {
 
 int Unsqueeze(float *input_ptr, float *output_ptr, size_t data_size);
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_UNSQUEEZE_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_UNSQUEEZE_H_
 
 

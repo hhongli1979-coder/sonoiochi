@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_POWER_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_POWER_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_POWER_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_POWER_H_
 #include <math.h>
 #include "src/runtime/kernel/arm/opclib/op_base.h"
 
@@ -32,5 +32,5 @@ inline void Power(const float *input_data, float *output_data, int len, float po
   }
 }
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_POWER_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_POWER_H_
 

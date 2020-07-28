@@ -412,7 +412,7 @@ TEST_F(TestConvolutionInt8, ConvOptTest1) {
   uint64_t time_avg = 0;
   auto time_start = mindspore::lite::GetTimeUs();
   ConvInt8Opt(input_data, packed_input, packed_weight, bias_data, tmp_dst, tmp_out, output_data, input_sum, 0,
-              conv_param);
+              conv_param, nullptr);
   auto time_end = mindspore::lite::GetTimeUs();
   auto cost = time_end - time_start;
   time_avg += cost;
@@ -531,14 +531,14 @@ TEST_F(TestConvolutionInt8, ConvOptTest2) {
   // warm up
   for (int i = 0; i < 3; i++) {
     ConvInt8Opt(new_input_data, packed_input, packed_weight, bias_data, tmp_dst, tmp_out, output_data, input_sum, 0,
-                conv_param);
+                conv_param, nullptr);
   }
 
   int loop_count = 100;
   auto time_start = mindspore::lite::GetTimeUs();
   for (int i = 0; i < loop_count; i++) {
     ConvInt8Opt(new_input_data, packed_input, packed_weight, bias_data, tmp_dst, tmp_out, output_data, input_sum, 0,
-                conv_param);
+                conv_param, nullptr);
   }
   auto time_end = mindspore::lite::GetTimeUs();
   auto cost = time_end - time_start;

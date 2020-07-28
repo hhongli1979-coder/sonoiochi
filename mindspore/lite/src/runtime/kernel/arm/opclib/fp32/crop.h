@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_CROP_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_CROP_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_FP32_CROP_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_FP32_CROP_H_
 #include "src/runtime/kernel/arm/opclib/op_base.h"
 
 #define CROP_OFFSET_MAX_SIZE 4
@@ -26,5 +26,5 @@ struct CropParameter {
 };
 
 void Crop4D(const float *input, float *output, const int *in_shape, const int *out_shape, CropParameter *crop_param);
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_CROP_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_FP32_CROP_H_
 

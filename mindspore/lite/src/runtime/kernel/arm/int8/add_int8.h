@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_INT8_ADD_INT8_H
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_INT8_ADD_INT8_H
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_INT8_ADD_INT8_H
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_INT8_ADD_INT8_H
 
 #include <vector>
 #include "src/lite_kernel.h"
@@ -48,5 +48,5 @@ class QuantizedAddCPUKernel : public LiteKernel {
 int AddInt8Run(int task_id, LiteParallelGroupEnv *penv, void *cdata);
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_INT8_ADD_INT8_H
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_INT8_ADD_INT8_H
 

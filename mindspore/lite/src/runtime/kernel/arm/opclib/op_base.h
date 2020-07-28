@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_OP_BASE_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_OP_BASE_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_OP_BASE_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_OP_BASE_H_
 
 #include <iostream>
 #include "src/runtime/kernel/arm/opclib/quantization/quantize.h"
@@ -54,5 +54,5 @@ struct OpParameter {
   int thread_num_;
 };
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_OP_BASE_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_OP_BASE_H_
 

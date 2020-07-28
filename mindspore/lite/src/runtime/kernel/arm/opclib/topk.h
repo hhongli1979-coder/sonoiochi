@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_TOPK_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_TOPK_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_TOPK_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_TOPK_H_
 
 #include "src/runtime/kernel/arm/opclib/op_base.h"
 
@@ -35,5 +35,5 @@ struct TopkParameter {
 
 void Topk(float *input_data, float *output_data, float *output_index, TopkParameter *parameter);
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_TOPK_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_TOPK_H_
 

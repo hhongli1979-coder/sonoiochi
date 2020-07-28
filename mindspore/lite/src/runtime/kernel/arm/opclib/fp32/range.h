@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_RANGE_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_RANGE_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_RANGE_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_RANGE_H_
 
 #include "src/runtime/kernel/arm/opclib/op_base.h"
 
@@ -29,5 +29,5 @@ struct RangeParameter {
 
 void Range(float *output_ptr, int start, int limit, int delta);
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_RANGE_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_RANGE_H_
 

@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_BASE_CONVOLUTION_BASE_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_BASE_CONVOLUTION_BASE_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_BASE_CONVOLUTION_BASE_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_BASE_CONVOLUTION_BASE_H_
 
 #include <unistd.h>
 #include <vector>
@@ -67,5 +67,5 @@ class ConvolutionBaseCPUKernel : public LiteKernel {
 void ComputeQuantOutRange(ConvParameter *conv_param);
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_BASE_CONVOLUTION_BASE_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_BASE_CONVOLUTION_BASE_H_
 

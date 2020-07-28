@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_REVERSE_SEQUENCE_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_REVERSE_SEQUENCE_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_REVERSE_SEQUENCE_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_REVERSE_SEQUENCE_H_
 
 #include "src/runtime/kernel/arm/opclib/op_base.h"
 
@@ -38,5 +38,5 @@ struct ReverseSequenceParameter {
 
 void ReverseSequence(float *input0, int *input1, float *output, ReverseSequenceParameter *para);
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_REVERSE_SEQUENCE_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_REVERSE_SEQUENCE_H_
 

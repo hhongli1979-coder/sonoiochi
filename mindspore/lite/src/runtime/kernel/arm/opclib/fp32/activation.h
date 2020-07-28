@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_ACTIVATION_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_ACTIVATION_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_ACTIVATION_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_ACTIVATION_H_
 
 #include <math.h>
 #include "src/runtime/kernel/arm/opclib/op_base.h"
@@ -74,5 +74,5 @@ inline int HSwish(const float *src, int length, float *dst) {
   return OPCLIB_OK;
 }
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_ACTIVATION_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_ACTIVATION_H_
 

@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_INT8_POOLING_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_INT8_POOLING_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_INT8_POOLING_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_INT8_POOLING_H_
 
 #ifdef ENABLE_NEON
 #include <arm_neon.h>
@@ -31,4 +31,4 @@ void MaxPoolingInt8(const int8_t *input_ptr, int8_t *output_ptr, PoolingParamete
 
 void MaxPoolingOptInt8(const int8_t *input_ptr, int8_t *output_ptr, PoolingParameter *pooling_param, int task_id);
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_INT8_POOLING_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_INT8_POOLING_H_

@@ -30,18 +30,10 @@ using mindspore::schema::PrimitiveType_Conv2D;
 
 namespace mindspore::kernel {
 void ConvolutionInt8CPUKernel::CheckSupportOptimize() {
-  // todo
   tile_num_ = 24;
-//  gemm_func_ = IndirectGemmInt8_24x4_dp;
-#ifdef ENABLE_ARM
-// #ifdef __aarch64__
-//  // todo
-//  tile_num_ = 4;
-// #else
-//  // todo
-//  tile_num_ = 2;
-//  support_optimize_ = false;
-// #endif
+#ifdef ENABLE_ARM32
+  tile_num_ = 2;
+  support_optimize_ = false;
 #endif
 
 #ifdef __aarch64__
@@ -52,14 +44,14 @@ void ConvolutionInt8CPUKernel::CheckSupportOptimize() {
     auto dlopen_error = dlerror();
     if (dlopen_error != nullptr) {
       MS_LOG(ERROR) << "load gemm func failed! " << dlopen_error << ".";
+      tile_num_ = 4;
       support_optimize_ = false;
+      gemm_func_ = nullptr;
+    } else {
+      // do nothing
     }
-
-    if (support_optimize_) {
-      tile_num_ = 24;
-    }
-
   } else {
+    tile_num_ = 4;
     support_optimize_ = false;
   }
 #endif
@@ -358,7 +350,7 @@ int ConvolutionInt8CPUKernel::RunImpl(int task_id) {
   if (support_optimize_) {
     ConvInt8Opt(reinterpret_cast<int8_t *>(nhwc4_input_), packed_input_, packed_weight_,
                 reinterpret_cast<int32_t *>(bias_data_), tmp_dst_, tmp_out_, output_addr, input_sum_, task_id,
-                conv_param_);
+                conv_param_, gemm_func_);
   } else {
     ConvInt8(reinterpret_cast<int8_t *>(nhwc4_input_), packed_input_, packed_weight_,
              reinterpret_cast<int32_t *>(bias_data_), tmp_dst_, tmp_out_, output_addr, input_sum_, task_id,

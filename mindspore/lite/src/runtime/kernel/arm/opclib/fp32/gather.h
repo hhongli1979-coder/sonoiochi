@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_GATHER_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_GATHER_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_GATHER_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_GATHER_H_
 
 #include "src/runtime/kernel/arm/opclib/op_base.h"
 
@@ -28,5 +28,5 @@ struct GatherParameter {
 int Gather(float *input, int outer_size, int inner_size, int limit, int *indices, int indices_element_size,
            float *output);
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_GATHER_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_GATHER_H_
 

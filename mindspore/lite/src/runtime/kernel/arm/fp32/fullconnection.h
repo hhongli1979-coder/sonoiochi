@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_FULLCONNECTION_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_FULLCONNECTION_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_FULLCONNECTION_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_FULLCONNECTION_H_
 
 #include <vector>
 #include "include/context.h"
@@ -47,5 +47,5 @@ class FullconnectionCPUKernel : public FullconnectionBaseCPUKernel {
   float *bias_ptr_;
 };
 }  // namespace mindspore::kernel
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_FULLCONNECTION_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_FULLCONNECTION_H_
 
