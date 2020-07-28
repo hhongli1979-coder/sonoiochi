@@ -18,6 +18,7 @@
 #include <sys/time.h>
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
+#include "src/common/file_utils.h"
 #include "src/runtime/kernel/arm/fp32/fullconnection.h"
 #include "src/runtime/kernel/arm/opclib/fp32/matmul.h"
 
@@ -75,6 +76,71 @@ TEST_F(TestFcFp32, FcTest1) {
   auto matmul_param = new MatMulParameter();
   float *correct;
   int total_size = FcTestInit1(&inputs_, &outputs_, matmul_param, &correct);
+  lite::Context *ctx = new lite::Context;
+  ctx->threadNum = 2;
+  kernel::FullconnectionCPUKernel *fc =
+    new kernel::FullconnectionCPUKernel((OpParameter *)matmul_param, inputs_, outputs_, ctx);
+
+  fc->Init();
+  fc->Run();
+  CompareOutputData((float *)outputs_[0]->Data(), correct, total_size, 0.0001);
+
+  delete matmul_param;
+  delete fc;
+  for (auto t : inputs_) delete t;
+  for (auto t : outputs_) delete t;
+  free(correct);
+}
+
+int FcTestInit2(std::vector<lite::tensor::Tensor *> *inputs_, std::vector<lite::tensor::Tensor *> *outputs_,
+                MatMulParameter *matmal_param, float **correct) {
+  system("cp ../../../../../mindspore/tests/ut/cpp/kernel/cpu/arm/test_data/matmul/FcFp32_* ./");
+  size_t buffer_size;
+
+  Tensor *in_t = new Tensor(kNumberTypeFloat, {20, 4, 2, 10}, schema::Format_NCHW, static_cast<schema::NodeType>(1));
+  in_t->MallocData();
+  std::string in_path = "./FcFp32_input1.bin";
+  auto in_data = mindspore::lite::ReadFile(in_path.c_str(), &buffer_size);
+  memcpy(in_t->Data(), in_data, buffer_size);
+  inputs_->push_back(in_t);
+
+  Tensor *weight_t = new Tensor(kNumberTypeFloat, {30, 80}, schema::Format_NCHW, static_cast<schema::NodeType>(1));
+  weight_t->MallocData();
+  std::string weight_path = "./FcFp32_weight1.bin";
+  auto w_data = mindspore::lite::ReadFile(weight_path.c_str(), &buffer_size);
+  memcpy(weight_t->Data(), w_data, buffer_size);
+  inputs_->push_back(weight_t);
+
+  Tensor *bias_t = new Tensor(kNumberTypeFloat, {30}, schema::Format_NCHW, static_cast<schema::NodeType>(1));
+  bias_t->MallocData();
+  std::string bias_path = "./FcFp32_bias1.bin";
+  auto bias_data = mindspore::lite::ReadFile(bias_path.c_str(), &buffer_size);
+  memcpy(bias_t->Data(), bias_data, buffer_size);
+  inputs_->push_back(bias_t);
+
+  Tensor *out_t = new Tensor(kNumberTypeFloat, {20, 30}, schema::Format_NCHW, static_cast<schema::NodeType>(1));
+  out_t->MallocData();
+  outputs_->push_back(out_t);
+
+  *correct = (float *)malloc(out_t->ElementsNum() * sizeof(float));
+  std::string out_path = "./FcFp32_output1.bin";
+  auto out_data = mindspore::lite::ReadFile(out_path.c_str(), &buffer_size);
+  memcpy(*correct, out_data, out_t->ElementsNum() * sizeof(float));
+
+  matmal_param->b_transpose_ = true;
+  matmal_param->a_transpose_ = false;
+  matmal_param->has_bias_ = true;
+  matmal_param->minf_ = -FLT_MAX;
+  matmal_param->maxf_ = FLT_MAX;
+  return out_t->ElementsNum();
+}
+
+TEST_F(TestFcFp32, FcTest2) {
+  std::vector<lite::tensor::Tensor *> inputs_;
+  std::vector<lite::tensor::Tensor *> outputs_;
+  auto matmul_param = new MatMulParameter();
+  float *correct;
+  int total_size = FcTestInit2(&inputs_, &outputs_, matmul_param, &correct);
   lite::Context *ctx = new lite::Context;
   ctx->threadNum = 2;
   kernel::FullconnectionCPUKernel *fc =
