@@ -54,7 +54,7 @@ class ResizeCPUKernel : public LiteKernel {
   ResizeMethod method_;
   int64_t new_height_;
   int64_t new_width_;
-  int64_t align_corners_;
+  bool align_corners_;
   bool preserve_aspect_ratio;
   LayoutConvertor layout_convertor_ = nullptr;
   float *exec_input_data_ = nullptr;
