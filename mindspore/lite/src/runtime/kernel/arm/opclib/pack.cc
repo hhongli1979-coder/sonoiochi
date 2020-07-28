@@ -868,6 +868,25 @@ void PackNHWCToNHWC4Int8(const void *src, void *dst, int batch, int plane, int c
   }
 }
 
+void PackNHWC4ToNHWCInt8(const void *src, void *dst, int batch, int plane, int channel) {
+  int c4 = UP_DIV(channel, C4NUM);
+  int nhwc4_batch_unit_offset = c4 * C4NUM * plane;
+  int ic_remainder_ = channel % C4NUM;
+  if (ic_remainder_ != 0) {
+    for (int b = 0; b < batch; b++) {
+      int batch_offset = b * channel * plane;
+      int nhwc4_batch_offset = b * nhwc4_batch_unit_offset;
+      for (int i = 0; i < plane; i++) {
+        memcpy(reinterpret_cast<int8_t *>(dst) + batch_offset + i * channel,
+               reinterpret_cast<const int8_t *>(src) +  nhwc4_batch_offset + i * c4 * C4NUM, channel);
+      }
+    }
+  } else {
+    size_t ori_input_size = batch * plane * channel;
+    memcpy(dst, src, ori_input_size);
+  }
+}
+
 void PackNCHWToNHWC4Int8(const void *src, void *dst, int batch, int plane, int channel) {
   int nhwc4_batch_offset = 0;
   int c4 = UP_DIV(channel, C4NUM);

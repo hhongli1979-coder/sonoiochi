@@ -351,9 +351,9 @@ kernel::LiteKernel *CpuConvDwKernelCreator(const std::vector<lite::tensor::Tenso
   kernel::LiteKernel *kernel = nullptr;
   switch (data_type) {
     case kNumberTypeInt8:
+      kernel = CpuConvDwInt8KernelCreator(inputs, outputs, opParameter, ctx);
       break;
     case kNumberTypeUInt8:
-      kernel = CpuConvDwInt8KernelCreator(inputs, outputs, opParameter, ctx);
       break;
 #ifdef ENABLE_FP16
     case kNumberTypeFloat16:
