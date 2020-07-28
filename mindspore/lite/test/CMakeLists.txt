@@ -253,6 +253,7 @@ if (SUPPORT_GPU)
     set(TEST_SRC
             ${TEST_SRC}
             ${TEST_DIR}/device/opencl/opencl_infer_tests.cc
+            ${TEST_DIR}/kernel/opencl/utils_cl_tests.cc
             ${TEST_DIR}/kernel/opencl/arithmetic_tests.cc
             ${TEST_DIR}/kernel/opencl/convolution_tests.cc
             ${TEST_DIR}/kernel/opencl/depthwise_conv2d_tests.cc

@@ -22,6 +22,7 @@
 #include "mindspore/lite/src/runtime/opencl/opencl_runtime.h"
 #include "mindspore/lite/src/runtime/kernel/opencl/subgraph_opencl_kernel.h"
 #include "mindspore/lite/src/runtime/kernel/opencl/kernel/pooling2d.h"
+#include "tests/ut/cpp/kernel/opencl/utils_cl_tests.h"
 
 using namespace mindspore::kernel;
 using namespace mindspore::lite;
@@ -30,45 +31,6 @@ using namespace mindspore;
 namespace mindspore {
 
 class TestMaxPoolingOpenCL : public UT::Common {};
-
-void LoadData1(void *dst, size_t dst_size, const std::string &file_path) {
-  if (file_path.empty()) {
-    memset_s(dst, dst_size, 0x00, dst_size);
-  } else {
-    auto src_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(file_path.c_str(), &dst_size));
-    memcpy_s(dst, dst_size, src_data, dst_size);
-  }
-}
-
-void MyCompareOutput1(lite::tensor::Tensor *output_tensor, const std::string &file_path) {
-  auto *output_data = reinterpret_cast<float *>(output_tensor->Data());
-  size_t output_size = output_tensor->Size();
-  auto expect_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(file_path.c_str(), &output_size));
-
-  printf("output[0:10]:");
-  for (int i = 0; i < 10; i++) {
-    printf("[%d]:%.3f ", i, output_data[i]);
-  }
-  printf("\n");
-  printf("expect[0:10]:");
-  for (int i = 0; i < 10; i++) {
-    printf("[%d]:%.3f ", i, expect_data[i]);
-  }
-  printf("\n");
-
-  constexpr float atol = 1e-5;
-  for (int i = 0; i < output_tensor->ElementsNum(); ++i) {
-    if (std::fabs(output_data[i] - expect_data[i]) > atol) {
-      printf("error at idx[%d] expect=%.3f output=%.3f\n", i, expect_data[i], output_data[i]);
-      printf("error at idx[%d] expect=%.3f output=%.3f\n", i, expect_data[i], output_data[i]);
-      printf("error at idx[%d] expect=%.3f output=%.3f\n\n\n", i, expect_data[i], output_data[i]);
-      return;
-    }
-  }
-  printf("compare success!\n");
-  printf("compare success!\n");
-  printf("compare success!\n\n\n");
-}
 
 void InitParameter(PoolingParameter *param) {
   param->window_h_ = 2;
@@ -114,7 +76,7 @@ TEST_F(TestMaxPoolingOpenCL, MaxPool_1_32_512_96) {
   MS_LOG(INFO) << "load data";
   std::string input_file = "maxpool_in.bin";
   std::string expect_file = "maxpool_out.bin";
-  LoadData1(input_tensor->Data(), input_tensor->Size(), input_file);
+  LoadTestData(input_tensor->Data(), input_tensor->Size(), input_file);
   auto *input_data = reinterpret_cast<float *>(input_tensor->Data());
   printf("input[0:10]:");
   for (int i = 0; i < 10; i++) {
@@ -125,7 +87,7 @@ TEST_F(TestMaxPoolingOpenCL, MaxPool_1_32_512_96) {
   pGraph->Run();
 
   MS_LOG(INFO) << "compare result";
-  MyCompareOutput1(output_tensor, expect_file);
+  CompareOutput(output_tensor, expect_file);
 }
 
 }  // namespace mindspore
