@@ -104,9 +104,6 @@ void AvgPoolingOptInt8(const int8_t *input_ptr, int8_t *output_ptr, PoolingParam
         for (int j = 0; j < c8 - 1; j++) {
           int in_channel_offset = in_batch_offset + j * C8NUM;
           int out_channel_offset = out_plane_offset + j * C8NUM;
-          // #ifdef ENABLE_NEON
-          //          int16x8_t tmp_avg = vdupq_n_s16(0);
-          // #else
           int16_t tmp_avg1 = 0;
           int16_t tmp_avg2 = 0;
           int16_t tmp_avg3 = 0;
@@ -115,7 +112,6 @@ void AvgPoolingOptInt8(const int8_t *input_ptr, int8_t *output_ptr, PoolingParam
           int16_t tmp_avg6 = 0;
           int16_t tmp_avg7 = 0;
           int16_t tmp_avg8 = 0;
-          // #endif
           int real_count = 0;
           for (int h = 0; h < win_h; h++) {
             for (int w = 0; w < win_w; w++) {
@@ -124,9 +120,6 @@ void AvgPoolingOptInt8(const int8_t *input_ptr, int8_t *output_ptr, PoolingParam
                 continue;
               } else {
                 int in_offset = in_channel_offset + ((in_h_index + h) * in_w + in_w_index + w) * channel;
-                // #ifdef ENABLE_NEON
-                //                tmp_avg = vaddq_s16(tmp_avg, vld1q_s16(input_ptr + in_offset));
-                // #else
                 tmp_avg1 += *(input_ptr + in_offset);
                 tmp_avg2 += *(input_ptr + in_offset + 1);
                 tmp_avg3 += *(input_ptr + in_offset + 2);
@@ -135,7 +128,6 @@ void AvgPoolingOptInt8(const int8_t *input_ptr, int8_t *output_ptr, PoolingParam
                 tmp_avg6 += *(input_ptr + in_offset + 5);
                 tmp_avg7 += *(input_ptr + in_offset + 6);
                 tmp_avg8 += *(input_ptr + in_offset + 7);
-                // #endif
                 ++real_count;
               }
             }  // win_w loop
@@ -266,11 +258,6 @@ void MaxPoolingOptInt8(const int8_t *input_ptr, int8_t *output_ptr, PoolingParam
   int output_batch = pooling_param->output_batch_;
   int out_plane = output_w * output_h;
   int out_tile_count = UP_DIV(out_plane, TILE_NUM);
-  float input_scale = pooling_param->quant_args_[0][0].scale_;
-  int input_zp = pooling_param->quant_args_[0][0].zp_;
-  float output_scale = pooling_param->quant_args_[1][0].scale_;
-  int output_zp = pooling_param->quant_args_[1][0].zp_;
-  double real_multiplier = input_scale / output_scale;
   int thread_num = pooling_param->thread_num_;
   int c16 = UP_DIV(channel, 16);
 
@@ -341,31 +328,24 @@ void MaxPoolingOptInt8(const int8_t *input_ptr, int8_t *output_ptr, PoolingParam
             }  // win_w loop
           }    // win_h loop
 #ifdef ENABLE_NEON
-          // todo
+          vst1q_s8(output_ptr + out_channel_offset, tmp_max);
 #else
-          *(output_ptr + out_channel_offset) = (int8_t)(round((tmp_max1 - input_zp) * real_multiplier) + output_zp);
-          *(output_ptr + out_channel_offset + 1) = (int8_t)(round((tmp_max2 - input_zp) * real_multiplier) + output_zp);
-          *(output_ptr + out_channel_offset + 2) = (int8_t)(round((tmp_max3 - input_zp) * real_multiplier) + output_zp);
-          *(output_ptr + out_channel_offset + 3) = (int8_t)(round((tmp_max4 - input_zp) * real_multiplier) + output_zp);
-          *(output_ptr + out_channel_offset + 4) = (int8_t)(round((tmp_max5 - input_zp) * real_multiplier) + output_zp);
-          *(output_ptr + out_channel_offset + 5) = (int8_t)(round((tmp_max6 - input_zp) * real_multiplier) + output_zp);
-          *(output_ptr + out_channel_offset + 6) = (int8_t)(round((tmp_max7 - input_zp) * real_multiplier) + output_zp);
-          *(output_ptr + out_channel_offset + 7) = (int8_t)(round((tmp_max8 - input_zp) * real_multiplier) + output_zp);
-          *(output_ptr + out_channel_offset + 8) = (int8_t)(round((tmp_max9 - input_zp) * real_multiplier) + output_zp);
-          *(output_ptr + out_channel_offset + 9) =
-            (int8_t)(round((tmp_max10 - input_zp) * real_multiplier) + output_zp);
-          *(output_ptr + out_channel_offset + 10) =
-            (int8_t)(round((tmp_max11 - input_zp) * real_multiplier) + output_zp);
-          *(output_ptr + out_channel_offset + 11) =
-            (int8_t)(round((tmp_max12 - input_zp) * real_multiplier) + output_zp);
-          *(output_ptr + out_channel_offset + 12) =
-            (int8_t)(round((tmp_max13 - input_zp) * real_multiplier) + output_zp);
-          *(output_ptr + out_channel_offset + 13) =
-            (int8_t)(round((tmp_max14 - input_zp) * real_multiplier) + output_zp);
-          *(output_ptr + out_channel_offset + 14) =
-            (int8_t)(round((tmp_max15 - input_zp) * real_multiplier) + output_zp);
-          *(output_ptr + out_channel_offset + 15) =
-            (int8_t)(round((tmp_max16 - input_zp) * real_multiplier) + output_zp);
+          *(output_ptr + out_channel_offset) = tmp_max1;
+          *(output_ptr + out_channel_offset + 1) = tmp_max2;
+          *(output_ptr + out_channel_offset + 2) = tmp_max3;
+          *(output_ptr + out_channel_offset + 3) = tmp_max4;
+          *(output_ptr + out_channel_offset + 4) = tmp_max5;
+          *(output_ptr + out_channel_offset + 5) = tmp_max6;
+          *(output_ptr + out_channel_offset + 6) = tmp_max7;
+          *(output_ptr + out_channel_offset + 7) = tmp_max8;
+          *(output_ptr + out_channel_offset + 8) = tmp_max9;
+          *(output_ptr + out_channel_offset + 9) = tmp_max10;
+          *(output_ptr + out_channel_offset + 10) = tmp_max11;
+          *(output_ptr + out_channel_offset + 11) = tmp_max12;
+          *(output_ptr + out_channel_offset + 12) = tmp_max13;
+          *(output_ptr + out_channel_offset + 13) = tmp_max14;
+          *(output_ptr + out_channel_offset + 14) = tmp_max15;
+          *(output_ptr + out_channel_offset + 15) = tmp_max16;
 #endif
         }  // in_channel loop
         int channel_s = (c16 - 1) * 16;
@@ -384,7 +364,7 @@ void MaxPoolingOptInt8(const int8_t *input_ptr, int8_t *output_ptr, PoolingParam
               }
             }  // win_w loop
           }    // win_h loop
-          *(output_ptr + out_channel_offset) = (int8_t)(round((tmp_max - input_zp) * real_multiplier) + output_zp);
+          *(output_ptr + out_channel_offset) = tmp_max;
         }  // channel_res loop
       }    // out_plane loop
     }      // out_batch loop

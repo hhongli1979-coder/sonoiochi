@@ -335,7 +335,7 @@ void PackWeightFp32(float *weight_data, ConvParameter *conv_param, float *packed
   }        // kernel plane loop
 }
 
-void PackWeightInt8(uint8_t *weight_data, ConvParameter *conv_param, int8_t *packed_weight, int32_t *weight_sum) {
+void PackWeightInt8(int8_t *weight_data, ConvParameter *conv_param, int8_t *packed_weight, int32_t *weight_sum) {
   // original weight format : ohwi
   int kernel_h = conv_param->kernel_h_;
   int kernel_w = conv_param->kernel_w_;
@@ -365,9 +365,10 @@ void PackWeightInt8(uint8_t *weight_data, ConvParameter *conv_param, int8_t *pac
           int oc_remainder = out_channel - j * C4NUM;
           int real_oc_num = oc_remainder < C4NUM ? oc_remainder : C4NUM;
           for (int k = 0; k < real_oc_num; k++) {
-            uint8_t *origin_data_ptr = weight_data + kernel_block_stride + k * kernel_plane * in_channel;
+            int8_t *origin_data_ptr = weight_data + kernel_block_stride + k * kernel_plane * in_channel;
             int8_t *packed_data_ptr = packed_weight + packed_kernel_block_size + k * C4NUM * C4NUM;
-            *packed_data_ptr = (int8_t)(origin_data_ptr[0] - 128);
+            *packed_data_ptr = origin_data_ptr[0];
+            // value of weight must between [-127, 127]
             if (packed_data_ptr[0] == -128) {
               packed_data_ptr[0] = -127;
             }
@@ -379,7 +380,7 @@ void PackWeightInt8(uint8_t *weight_data, ConvParameter *conv_param, int8_t *pac
   }        // kernel plane loop
 }
 
-void PackWeightInt8Opt(uint8_t *weight_data, ConvParameter *conv_param, int8_t *packed_weight, int32_t *weight_sum) {
+void PackWeightInt8Opt(int8_t *weight_data, ConvParameter *conv_param, int8_t *packed_weight, int32_t *weight_sum) {
   // original weight format : ohwi
   int kernel_h = conv_param->kernel_h_;
   int kernel_w = conv_param->kernel_w_;
@@ -410,9 +411,9 @@ void PackWeightInt8Opt(uint8_t *weight_data, ConvParameter *conv_param, int8_t *
           int oc_remainder = out_channel - j * C4NUM;
           int real_oc_num = oc_remainder < C4NUM ? oc_remainder : C4NUM;
           for (int k = 0; k < real_oc_num; k++) {
-            uint8_t *origin_data_ptr = weight_data + kernel_block_stride + k * kernel_plane * in_channel;
+            int8_t *origin_data_ptr = weight_data + kernel_block_stride + k * kernel_plane * in_channel;
             int8_t *packed_data_ptr = packed_weight + packed_kernel_block_size + k * C4NUM;
-            *packed_data_ptr = (int8_t)(origin_data_ptr[0] - 128);
+            *packed_data_ptr = origin_data_ptr[0];
             if (packed_data_ptr[0] == -128) {
               packed_data_ptr[0] = -127;
             }
@@ -512,7 +513,7 @@ void Im2ColPackUnitFp32(const float *input_data, ConvParameter *conv_param, floa
   }        // tile num loop
 }
 
-void Im2ColPackUnitInt8(const uint8_t *input_data, int8_t *packed_input, int real_cal_num, int block_index,
+void Im2ColPackUnitInt8(const int8_t *input_data, int8_t *packed_input, int real_cal_num, int block_index,
                         int32_t *input_sum, ConvParameter *conv_param) {
   // input format : nhwc
   int tile_num = 4;
@@ -556,10 +557,10 @@ void Im2ColPackUnitInt8(const uint8_t *input_data, int8_t *packed_input, int rea
         for (int m = 0; m < ic4; m++) {
           int channel_block_stride = input_x_stride + m * C4NUM;
           int channel_block_offset = input_plane_offset + m * tile_num * C4NUM * C4NUM;
-          (packed_input + channel_block_offset)[0] = (int8_t)((input_data + channel_block_stride)[0] - 128);
-          (packed_input + channel_block_offset)[1] = (int8_t)((input_data + channel_block_stride)[1] - 128);
-          (packed_input + channel_block_offset)[2] = (int8_t)((input_data + channel_block_stride)[2] - 128);
-          (packed_input + channel_block_offset)[3] = (int8_t)((input_data + channel_block_stride)[3] - 128);
+          (packed_input + channel_block_offset)[0] = (input_data + channel_block_stride)[0];
+          (packed_input + channel_block_offset)[1] = (input_data + channel_block_stride)[1];
+          (packed_input + channel_block_offset)[2] = (input_data + channel_block_stride)[2];
+          (packed_input + channel_block_offset)[3] = (input_data + channel_block_stride)[3];
           input_accumulator += (packed_input + channel_block_offset)[0];
           input_accumulator += (packed_input + channel_block_offset)[1];
           input_accumulator += (packed_input + channel_block_offset)[2];
@@ -571,7 +572,7 @@ void Im2ColPackUnitInt8(const uint8_t *input_data, int8_t *packed_input, int rea
   }  // tile num loop
 }
 
-void Im2ColPackUnitInt8Opt(const uint8_t *input_data, int8_t *packed_input, int real_cal_num, int block_index,
+void Im2ColPackUnitInt8Opt(const int8_t *input_data, int8_t *packed_input, int real_cal_num, int block_index,
                            int32_t *input_sum, ConvParameter *conv_param) {
   // input format : nhwc
   int tile_num = 24;
@@ -611,10 +612,10 @@ void Im2ColPackUnitInt8Opt(const uint8_t *input_data, int8_t *packed_input, int 
         for (int m = 0; m < ic4; m++) {
           int channel_block_stride = input_x_stride + m * C4NUM;
           int channel_block_offset = input_plane_offset + m * tile_num * C4NUM;
-          (packed_input + channel_block_offset)[0] = (int8_t)((input_data + channel_block_stride)[0] - 128);
-          (packed_input + channel_block_offset)[1] = (int8_t)((input_data + channel_block_stride)[1] - 128);
-          (packed_input + channel_block_offset)[2] = (int8_t)((input_data + channel_block_stride)[2] - 128);
-          (packed_input + channel_block_offset)[3] = (int8_t)((input_data + channel_block_stride)[3] - 128);
+          (packed_input + channel_block_offset)[0] = (input_data + channel_block_stride)[0];
+          (packed_input + channel_block_offset)[1] = (input_data + channel_block_stride)[1];
+          (packed_input + channel_block_offset)[2] = (input_data + channel_block_stride)[2];
+          (packed_input + channel_block_offset)[3] = (input_data + channel_block_stride)[3];
         }  // channel_block loop
       }    // kernel_w loop
     }      // kernel_h loop
@@ -633,7 +634,7 @@ void Im2ColPackUnitInt8Opt(const uint8_t *input_data, int8_t *packed_input, int 
   }  // tile num loop
 }
 
-void PackInputToC8Int8(const uint8_t *input_data, int16_t *packed_input, ConvParameter *conv_param) {
+void PackInputToC8Int8(const int8_t *input_data, int16_t *packed_input, ConvParameter *conv_param) {
   int in_batch = conv_param->input_batch_;
   int in_channel = conv_param->input_channel_;
   int in_h = conv_param->input_h_;
@@ -657,7 +658,7 @@ void PackInputToC8Int8(const uint8_t *input_data, int16_t *packed_input, ConvPar
   }
 }
 
-void PackWeightToC8Int8(const uint8_t *origin_weight_data, int16_t *packed_weight_data, ConvParameter *conv_param) {
+void PackWeightToC8Int8(const int8_t *origin_weight_data, int16_t *packed_weight_data, ConvParameter *conv_param) {
   // origin weight format : ohwi
   int input_channel = conv_param->input_channel_;
   int ic8 = UP_DIV(input_channel, C8NUM);

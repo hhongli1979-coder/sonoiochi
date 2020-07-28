@@ -45,9 +45,9 @@ class Convolution3x3Int8CPUKernel : public ConvolutionBaseCPUKernel {
   int16_t *tile_buffer_;
   int16_t *block_unit_buffer_;
   int32_t *tmp_dst_buffer_;
-  uint8_t *tmp_out_;
+  int8_t *tmp_out_;
 };
-void ProcessFilterUint8(uint8_t *origin_weight, int16_t *dst_weight, ConvParameter *conv_param);
+void ProcessFilterUint8(int8_t *origin_weight, int16_t *dst_weight, ConvParameter *conv_param);
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_INT8_CONVOLUTION_3X3_INT8_H_
