@@ -78,7 +78,8 @@ struct KernelJsonInfo {
   std::vector<size_t> parameters;
   std::string sha256;
   std::vector<size_t> workspaces;
-  KernelJsonInfo() : block_dim(0) {}
+  uint32_t op_para_size;
+  KernelJsonInfo() : block_dim(0), op_para_size(0) {}
 };
 
 class KernelPack {

@@ -28,12 +28,14 @@ struct TilingData {
 };
 class AiCoreExecutor : public Executor {
  public:
-  AiCoreExecutor(void *stub_fubc, uint32_t block_dim, void *args, uint32_t arg_size, void *stream)
+  AiCoreExecutor(const void *stub_fubc, uint32_t block_dim, void *args, uint32_t arg_size, void *tiling_data, uint32_t op_para_size, void *stream)
     : Executor(stream),
       stub_func_(stub_fubc),
       block_dim_(block_dim),
       args_(args),
-      arg_size_(arg_size) {}
+      arg_size_(arg_size),
+      tiling_data_(tiling_data),
+      op_para_size_(op_para_size) {}
   ~AiCoreExecutor() override;
 
   bool Execute() override;
@@ -42,10 +44,12 @@ class AiCoreExecutor : public Executor {
   bool IsDynamicShape() override;
 
  private:
-  void *stub_func_;
+  const void *stub_func_;
   uint32_t block_dim_;
   void *args_;
   uint32_t arg_size_;
+  void *tiling_data_;
+  uint32_t op_para_size_;
 
   bool ComputeTiling();
   bool CopyTilingToDevice();

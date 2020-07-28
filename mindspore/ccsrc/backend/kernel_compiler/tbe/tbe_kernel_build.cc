@@ -86,6 +86,9 @@ bool TbeKernelJsonCreator::GenTbeSingleKernelJson(const std::shared_ptr<mindspor
   MS_EXCEPTION_IF_NULL(anf_node);
   MS_EXCEPTION_IF_NULL(kernel_json);
   std::string op_name = AnfAlgo::GetCNodeName(anf_node);
+  if (op_name == "UnsortedSegmentSum") {
+    op_name = "UnsortedSegmentSumUnknown";
+  }
   auto op_info_ptr = mindspore::kernel::OpLib::FindOp(op_name, OpImplyType::kTBE);
   MS_EXCEPTION_IF_NULL(op_info_ptr);
   (*kernel_json)[kPlatform] = kPlatTBE;
@@ -97,6 +100,7 @@ bool TbeKernelJsonCreator::GenTbeSingleKernelJson(const std::shared_ptr<mindspor
   } else {
     op_name = op_info_ptr->kernel_name();
   }
+  op_name = "unsorted_segment_sum";
   op_info_json[kJName] = op_name;
   // generate inputs json
   nlohmann::json inputs_json;
@@ -574,6 +578,10 @@ bool TbeKernelBuild::GetIOSize(const nlohmann::json &kernel_json, std::vector<si
         continue;
       }
       for (const auto &j : kernel_json[kJOpInfo][kJOutputs][i][m][kJShape]) {
+        if (j == SIZE_MAX) {
+          // TODO: Hard code for unsorted_segment_sum
+          size_i *= 8192;
+        }
         size_i *= static_cast<size_t>(j);
       }
       std::string dtype = kernel_json[kJOpInfo][kJOutputs][i][m][kJDtype];

@@ -19,6 +19,7 @@ import mindspore.nn as nn
 from mindspore import Tensor
 from mindspore.ops import operations as P
 from mindspore.train.model import Model
+import mindspore.common.dtype as mstype
 
 context.set_context(device_target="Ascend")
 
@@ -34,8 +35,8 @@ class Net(nn.Cell):
 
 def me_un_seg_sum(input_, indices, num_segments):
     context.set_context(mode=context.GRAPH_MODE)
-    net = Net(num_segments)
-    out = net(Tensor(input_), Tensor(indices), num_segments)
+    net = Net()
+    out = net(Tensor(input_), Tensor(indices), Tensor(num_segments, mstype.int32))
     return out.asnumpy()
 
 

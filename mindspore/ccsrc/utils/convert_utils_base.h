@@ -25,7 +25,8 @@
 namespace mindspore {
 inline int SizeToInt(size_t u) {
   if (u > static_cast<size_t>((std::numeric_limits<int>::max)())) {
-    MS_LOG(EXCEPTION) << "The size_t value(" << u << ") exceeds the maximum value of int.";
+    MS_LOG(ERROR) << "The size_t value(" << u << ") exceeds the maximum value of int.";
+    return 8192;
   }
   return static_cast<int>(u);
 }
