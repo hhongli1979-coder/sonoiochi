@@ -44,7 +44,7 @@ class TestConvolutionDwOpenCL : public UT::Common {
   TestConvolutionDwOpenCL(){};
 };
 
-void DepthWiseTestMain(ConvParameter *conv_param, float_t *input_data, float_t *weight_data, float_t *gnd_data,
+void DepthWiseTestMain(const ConvParameter *conv_param, float_t *input_data, float_t *weight_data, float_t *gnd_data,
                        schema::Format format, bool is_compare=true) {
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
   ocl_runtime->Init();
@@ -107,7 +107,7 @@ void DepthWiseTestMain(ConvParameter *conv_param, float_t *input_data, float_t *
   // freamework to do!!!
   memcpy(inputs[0]->Data(), packed_input, sizeof(float) * pack_input_size);
   // auto input_ptr = allocator->MapBuffer(inputs[0]->Data(), CL_MAP_WRITE, nullptr, true);
-  // memcpy(input_ptr, input_data, sizeof(float) * inputs[0]->Size());
+  // memcpy(input_ptr, input_data, sizeof(float) * pack_input_size);
   // inputs[0]->SetData(input_ptr);
   // allocator->UnmapBuffer(input_ptr);
 
@@ -154,18 +154,19 @@ void DepthWiseTestMain(ConvParameter *conv_param, float_t *input_data, float_t *
     SAFE_DELETE_ARRAY(packed_correct_data)
   }
 
-  inputs[1]->SetData(nullptr);
-  inputs[2]->SetData(nullptr);
   SAFE_DELETE_ARRAY(packed_input);
-  SAFE_DELETE_PTR(pKernel)
-  SAFE_DELETE_PTR(pGraph)
   for (auto tensor : inputs) {
+    tensor->SetData(nullptr);
     SAFE_DELETE_PTR(tensor)
   }
   for (auto tensor : outputs) {
+    tensor->SetData(nullptr);
     SAFE_DELETE_PTR(tensor)
   }
+  SAFE_DELETE_PTR(pKernel)
+  SAFE_DELETE_PTR(pGraph)
   MS_LOG(INFO) << "TestConvolutionDwPadFp32 passed";
+  opencl::OpenCLRuntime::DeleteInstance();
   return ;
 }
 
@@ -415,115 +416,6 @@ TEST_F(TestConvolutionDwOpenCL, PadNHWC4Fp32) {
 
 }
 
-    TEST_F(TestConvolutionDwOpenCL, ProfilingMobilenetv2) {
-      std::vector<std::vector<int>> src_shape{
-        {1,32,112,112},
-        {1,96,112,112},
-        {1,144,56,56},
-        {1,144,56,56},
-        {1,192,28,28},
-        {1,192,28,28},
-        {1,384,14,14},
-        {1,576,14,14},
-        {1,576,14,14},
-        {1,960,7,7},
-      };
-      std::vector<std::vector<int>> dst_shape{
-        {1,32,112,112},
-        {1,96,56,56},
-        {1,144,56,56},
-        {1,144,28,28},
-        {1,192,28,28},
-        {1,192,14,14},
-        {1,384,14,14},
-        {1,576,14,14},
-        {1,576,7,7},
-        {1,960,7,7},
-      };
-      std::vector<std::vector<int>> filter_shape{
-        {32,1,1,1},
-        {96,3,3,1},
-        {144,1,1,1},
-        {144,3,3,1},
-        {192,1,1,1},
-        {192,3,3,1},
-        {384,1,1,1},
-        {576,1,1,1},
-        {576,3,3,1},
-        {960,1,1,1},
-      };
-      ConvParameter *conv_param = new ConvParameter();
-      {
-        conv_param->input_batch_    = 1;
-        conv_param->input_h_        = 3;
-        conv_param->input_w_        = 3;
-        conv_param->input_channel_  = 5;
-        conv_param->output_batch_   = 1;
-        conv_param->output_h_       = 3;
-        conv_param->output_w_       = 3;
-        conv_param->output_channel_ = 5;
-        conv_param->kernel_h_       = 3;
-        conv_param->kernel_w_       = 3;
-        conv_param->stride_h_       = 1;
-        conv_param->stride_w_       = 1;
-        conv_param->dilation_h_     = 1;
-        conv_param->dilation_w_     = 1;
-        conv_param->pad_h_          = 1;
-        conv_param->pad_w_          = 1;
-      };
-
-      //nhwc
-      float_t *input_data = new float_t[96*112*112]{
-        0.5488135  ,0.3834415  ,0.77815676 ,0.9446689  ,0.6120957  ,
-        0.71518934 ,0.79172504 ,0.87001216 ,0.5218483  ,0.616934   ,
-        0.60276335 ,0.5288949  ,0.9786183  ,0.41466194 ,0.94374806 ,
-        0.5448832  ,0.56804454 ,0.7991586  ,0.2645556  ,0.6818203  ,
-        0.4236548  ,0.92559665 ,0.46147937 ,0.7742337  ,0.3595079  ,
-        0.6458941  ,0.07103606 ,0.7805292  ,0.45615032 ,0.43703195 ,
-        0.4375872  ,0.0871293  ,0.11827443 ,0.56843394 ,0.6976312  ,
-        0.891773   ,0.0202184  ,0.639921   ,0.0187898  ,0.06022547 ,
-        0.96366274 ,0.83261985 ,0.14335328 ,0.6176355  ,0.6667667  };
-      //co h w ci
-      float_t *weight_data = new float_t[576*3*3]{
-        0.67063785 ,0.21038257 ,0.12892629 ,
-        0.31542835 ,0.36371076 ,0.57019675 ,
-        0.43860152 ,0.9883738  ,0.10204481 ,
-        0.20887676 ,0.16130951 ,0.6531083  ,
-        0.2532916  ,0.46631077 ,0.2444256  ,
-        0.15896958 ,0.11037514 ,0.6563296  ,
-        0.13818295 ,0.19658236 ,0.36872518 ,
-        0.82099324 ,0.09710128 ,0.8379449  ,
-        0.09609841 ,0.97645944 ,0.4686512  ,
-        0.9767611  ,0.6048455  ,0.7392636  ,
-        0.03918779 ,0.28280696 ,0.12019656 ,
-        0.2961402  ,0.11872772 ,0.31798318 ,
-        0.41426298 ,0.06414749 ,0.6924721  ,
-        0.56660146 ,0.2653895  ,0.5232481  ,
-        0.09394051 ,0.5759465  ,0.9292962  };
-      for (size_t i = 0; i < src_shape.size(); ++i) {
-        conv_param->input_batch_    = 1;
-        conv_param->input_h_        = src_shape[i][2];
-        conv_param->input_w_        = src_shape[i][3];
-        conv_param->input_channel_  = src_shape[i][1];
-        conv_param->output_batch_   = 1;
-        conv_param->output_h_       = dst_shape[i][2];
-        conv_param->output_w_       = dst_shape[i][3];
-        conv_param->output_channel_ = dst_shape[i][1];
-        conv_param->kernel_h_       = filter_shape[i][1];
-        conv_param->kernel_w_       = filter_shape[i][2];
-        conv_param->stride_h_       = conv_param->output_h_/conv_param->input_h_;
-        conv_param->stride_w_       = conv_param->output_w_/conv_param->input_w_;
-        conv_param->pad_h_          = (conv_param->kernel_h_-1)/2;
-        conv_param->pad_w_          = (conv_param->kernel_w_-1)/2;
-
-        printf("==================profiling depthwise, in shape(%d,%d,%d,%d), out shape(%d,%d,%d,%d)=================\n", 
-        src_shape[i][0], src_shape[i][1], src_shape[i][2], src_shape[i][3], dst_shape[i][0], dst_shape[i][1], dst_shape[i][2], dst_shape[i][3]);
-        DepthWiseTestMain(conv_param, input_data, weight_data, nullptr, schema::Format_NHWC4, false);
-      }
-      SAFE_DELETE_ARRAY(input_data);
-      SAFE_DELETE_ARRAY(weight_data);
-
-    }
 
 TEST_F(TestConvolutionDwOpenCL, ConvDwNoPadFp32) {
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
@@ -649,17 +541,18 @@ TEST_F(TestConvolutionDwOpenCL, ConvDwNoPadFp32) {
   // compare
   CompareOutputData(packed_output, packed_correct_data, packed_output_size, 0.00001);
 
-  inputs[1]->SetData(nullptr);
-  inputs[2]->SetData(nullptr);
-  SAFE_DELETE_PTR(pKernel)
-  SAFE_DELETE_PTR(pGraph)
   for (auto tensor : inputs) {
+    tensor->SetData(nullptr);
     SAFE_DELETE_PTR(tensor)
   }
   for (auto tensor : outputs) {
+    tensor->SetData(nullptr);
     SAFE_DELETE_PTR(tensor)
   }
+  SAFE_DELETE_PTR(pKernel)
+  SAFE_DELETE_PTR(pGraph)
   MS_LOG(INFO) << "TestConvolutionDwNoPadFp32 passed";
+  opencl::OpenCLRuntime::DeleteInstance();
 }
 
 TEST_F(TestConvolutionDwOpenCL, ConvDwPadFp32) {
@@ -822,18 +715,140 @@ TEST_F(TestConvolutionDwOpenCL, ConvDwPadFp32) {
   // compare
   CompareOutputData(packed_output, packed_correct_data, packed_output_size, 0.00001);
 
-  inputs[1]->SetData(nullptr);
-  inputs[2]->SetData(nullptr);
   SAFE_DELETE_ARRAY(packed_input);
   SAFE_DELETE_ARRAY(packed_correct_data)
-  SAFE_DELETE_PTR(pKernel)
-  SAFE_DELETE_PTR(pGraph)
   for (auto tensor : inputs) {
+    tensor->SetData(nullptr);
     SAFE_DELETE_PTR(tensor)
   }
   for (auto tensor : outputs) {
+    tensor->SetData(nullptr);
     SAFE_DELETE_PTR(tensor)
   }
+  SAFE_DELETE_PTR(pKernel)
+  SAFE_DELETE_PTR(pGraph)
   MS_LOG(INFO) << "TestConvolutionDwPadFp32 passed";
+  opencl::OpenCLRuntime::DeleteInstance();
 }
+
+TEST_F(TestConvolutionDwOpenCL, ProfilingMobilenetv2) {
+  std::vector<std::vector<int>> src_shape{
+    {1,32,112,112},
+    {1,96,112,112},
+    {1,144,56,56},
+    {1,144,56,56},
+    {1,192,28,28},
+    {1,192,28,28},
+    {1,384,14,14},
+    {1,576,14,14},
+    {1,576,14,14},
+    {1,960,7,7},
+  };
+  std::vector<std::vector<int>> dst_shape{
+    {1,32,112,112},
+    {1,96,56,56},
+    {1,144,56,56},
+    {1,144,28,28},
+    {1,192,28,28},
+    {1,192,14,14},
+    {1,384,14,14},
+    {1,576,14,14},
+    {1,576,7,7},
+    {1,960,7,7},
+  };
+  std::vector<std::vector<int>> filter_shape{
+    {32,1,1,1},
+    {96,3,3,1},
+    {144,1,1,1},
+    {144,3,3,1},
+    {192,1,1,1},
+    {192,3,3,1},
+    {384,1,1,1},
+    {576,1,1,1},
+    {576,3,3,1},
+    {960,1,1,1},
+  };
+  ConvParameter *conv_param = new ConvParameter();
+  {
+    conv_param->input_batch_    = 1;
+    conv_param->input_h_        = 3;
+    conv_param->input_w_        = 3;
+    conv_param->input_channel_  = 5;
+    conv_param->output_batch_   = 1;
+    conv_param->output_h_       = 3;
+    conv_param->output_w_       = 3;
+    conv_param->output_channel_ = 5;
+    conv_param->kernel_h_       = 3;
+    conv_param->kernel_w_       = 3;
+    conv_param->stride_h_       = 1;
+    conv_param->stride_w_       = 1;
+    conv_param->dilation_h_     = 1;
+    conv_param->dilation_w_     = 1;
+    conv_param->pad_h_          = 1;
+    conv_param->pad_w_          = 1;
+  };
+
+  //nhwc
+  float_t *input_data = new float_t[96*112*112]{
+    0.5488135  ,0.3834415  ,0.77815676 ,0.9446689  ,0.6120957  ,
+    0.71518934 ,0.79172504 ,0.87001216 ,0.5218483  ,0.616934   ,
+    0.60276335 ,0.5288949  ,0.9786183  ,0.41466194 ,0.94374806 ,
+    0.5448832  ,0.56804454 ,0.7991586  ,0.2645556  ,0.6818203  ,
+    0.4236548  ,0.92559665 ,0.46147937 ,0.7742337  ,0.3595079  ,
+    0.6458941  ,0.07103606 ,0.7805292  ,0.45615032 ,0.43703195 ,
+    0.4375872  ,0.0871293  ,0.11827443 ,0.56843394 ,0.6976312  ,
+    0.891773   ,0.0202184  ,0.639921   ,0.0187898  ,0.06022547 ,
+    0.96366274 ,0.83261985 ,0.14335328 ,0.6176355  ,0.6667667  };
+  //co h w ci
+  float_t *weight_data = new float_t[576*3*3]{
+    0.67063785 ,0.21038257 ,0.12892629 ,
+    0.31542835 ,0.36371076 ,0.57019675 ,
+    0.43860152 ,0.9883738  ,0.10204481 ,
+    0.20887676 ,0.16130951 ,0.6531083  ,
+    0.2532916  ,0.46631077 ,0.2444256  ,
+    0.15896958 ,0.11037514 ,0.6563296  ,
+    0.13818295 ,0.19658236 ,0.36872518 ,
+    0.82099324 ,0.09710128 ,0.8379449  ,
+    0.09609841 ,0.97645944 ,0.4686512  ,
+    0.9767611  ,0.6048455  ,0.7392636  ,
+    0.03918779 ,0.28280696 ,0.12019656 ,
+    0.2961402  ,0.11872772 ,0.31798318 ,
+    0.41426298 ,0.06414749 ,0.6924721  ,
+    0.56660146 ,0.2653895  ,0.5232481  ,
+    0.09394051 ,0.5759465  ,0.9292962  };
+  for (size_t i = 0; i < src_shape.size(); ++i) 
+  {
+
+    const int MAX_RUN_TIMES = 2;
+    for (int j = 0; j < MAX_RUN_TIMES; ++j) {
+      printf("========profiling depthwise, in shape(%d,%d,%d,%d), out shape(%d,%d,%d,%d), iter%d========\n", 
+        src_shape[i][0], src_shape[i][1], src_shape[i][2], src_shape[i][3],
+        dst_shape[i][0], dst_shape[i][1], dst_shape[i][2], dst_shape[i][3], j);
+      ConvParameter *conv_param = new ConvParameter();
+      {
+        conv_param->input_batch_    = 1;
+        conv_param->input_h_        = src_shape[i][2];
+        conv_param->input_w_        = src_shape[i][3];
+        conv_param->input_channel_  = src_shape[i][1];
+        conv_param->output_batch_   = 1;
+        conv_param->output_h_       = dst_shape[i][2];
+        conv_param->output_w_       = dst_shape[i][3];
+        conv_param->output_channel_ = dst_shape[i][1];
+        conv_param->kernel_h_       = filter_shape[i][1];
+        conv_param->kernel_w_       = filter_shape[i][2];
+        conv_param->stride_h_       = conv_param->output_h_/conv_param->input_h_;
+        conv_param->stride_w_       = conv_param->output_w_/conv_param->input_w_;
+        conv_param->pad_h_          = (conv_param->kernel_h_-1)/2;
+        conv_param->pad_w_          = (conv_param->kernel_w_-1)/2;
+        conv_param->dilation_h_     = 1;
+        conv_param->dilation_w_     = 1;
+      }
+      DepthWiseTestMain(conv_param, input_data, weight_data, nullptr, schema::Format_NHWC4, false);
+    }
+  }
+  SAFE_DELETE_ARRAY(input_data);
+  SAFE_DELETE_ARRAY(weight_data);
+
+}
+
 }  // namespace mindspore
