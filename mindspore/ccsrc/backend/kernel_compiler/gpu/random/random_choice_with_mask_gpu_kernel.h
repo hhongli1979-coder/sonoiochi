@@ -27,8 +27,7 @@ namespace kernel {
 template <typename T, typename S>
 class RandomChoiceWithMaskGpuKernel : public GpuKernel {
  public:
-  RandomChoiceWithMaskGpuKernel()
-      : input_shape_size_(0), seedc_(0), input_size_(1), count_(0), output_size_(0), ceil_power2_(0) {}
+  RandomChoiceWithMaskGpuKernel() : input_shape_size_(0), seedc_(0), input_size_(1), count_(0), ceil_power2_(0) {}
   ~RandomChoiceWithMaskGpuKernel() override = default;
 
   const std::vector<size_t> &GetInputSizeList() const override { return input_size_list_; }
@@ -94,7 +93,6 @@ class RandomChoiceWithMaskGpuKernel : public GpuKernel {
       input_size_ *= input_shape[i];
     }
     count_ = GetAttr<int>(kernel_node, "count");
-    output_size_ = count_ * input_shape_size_;
     // upper ceiling for input for ceil_power2
     ceil_power2_ = RCWM_RoundUpPower2(input_size_);
     InitSizeLists();
@@ -104,12 +102,10 @@ class RandomChoiceWithMaskGpuKernel : public GpuKernel {
  protected:
   void InitSizeLists() override {
     input_size_list_.push_back(input_size_ * sizeof(T));
-    //***********commented for test
-    // output_size_list_.push_back(output_size_ * sizeof(S));
-    // output_size_list_.push_back(count_ * sizeof(T));
-    //***********
-    output_size_list_.push_back(input_size_ * input_shape_size_ * sizeof(S));
-    output_size_list_.push_back(input_size_ * sizeof(T));
+    output_size_list_.push_back(count_ * input_shape_size_; *sizeof(S));
+    output_size_list_.push_back(count_ * sizeof(T));
+    // output_size_list_.push_back(input_size_ * input_shape_size_ * sizeof(S));
+    // output_size_list_.push_back(input_size_ * sizeof(T));
     // test end here
     // S int T bool
     workspace_size_list_.push_back(input_size_ * input_shape_size_ * sizeof(S));
@@ -126,7 +122,6 @@ class RandomChoiceWithMaskGpuKernel : public GpuKernel {
   int seedc_;
   int input_size_;
   int count_;
-  int output_size_;
   int ceil_power2_;
   std::vector<int> input_shape_5D_;
   std::vector<size_t> input_size_list_;

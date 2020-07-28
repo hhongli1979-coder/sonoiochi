@@ -373,12 +373,7 @@ class RandomChoiceWithMask(PrimitiveWithInfer):
     def infer_shape(self, x_shape):
         validator.check_integer("input_x rank", len(x_shape), 1, Rel.GE, self.name)
         validator.check_integer("input_x rank", len(x_shape), 5, Rel.LE, self.name)
-        ####test
-        #return ([self.count, len(x_shape)], [self.count])
-        ####
-        import numpy as np
-        num = np.ones(x_shape).flatten().shape[0]
-        return ([num, len(x_shape)], [num])
+        return ([self.count, len(x_shape)], [self.count])
 
     def infer_dtype(self, x_dtype):
         validator.check_tensor_type_same({'x': x_dtype}, [mstype.bool_], self.name)
