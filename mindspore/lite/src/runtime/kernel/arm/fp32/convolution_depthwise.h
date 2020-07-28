@@ -31,15 +31,19 @@ class ConvolutionDepthwiseCPUKernel : public ConvolutionBaseCPUKernel {
   ~ConvolutionDepthwiseCPUKernel() override {
     delete sliding;
     free(packed_weight_);
-    free(packed_input_);
-    free(packed_output_);
+    if (convert_func_ != nullptr) {
+      free(packed_input_);
+    }
+    if (need_align_) {
+      free(packed_output_);
+    }
   };
 
   int Init() override;
   int ReSize() override;
   int Run() override;
 
-  int DoExcute(int task_id);
+  int Execute(int task_id);
 
  private:
   SlidingWindowParam *sliding;
@@ -47,7 +51,7 @@ class ConvolutionDepthwiseCPUKernel : public ConvolutionBaseCPUKernel {
   float *packed_input_;
   float *packed_output_;
   float *output_addr;
-  bool need_pack_ = false;
+  bool need_align_ = false;
 };
 }  // namespace mindspore::kernel
 
