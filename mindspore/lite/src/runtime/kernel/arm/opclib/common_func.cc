@@ -103,6 +103,10 @@ void IndirectGemmFp32_8x8(float *output, const float *input, const float *weight
 }
 #endif
 
+int8_t MinInt8(int8_t a, int8_t b) { return b ^ ((a ^ b) & -(a < b)); }
+
+int8_t MaxInt8(int8_t a, int8_t b) { return a ^ ((a ^ b) & -(a < b)); }
+
 void ReluFp32(float *data, int ele_num) {
   for (int i = 0; i < ele_num; i++) {
     if (data[i] < 0) {

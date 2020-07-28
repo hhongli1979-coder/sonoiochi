@@ -158,12 +158,12 @@ int ConvolutionBaseCPUKernel::SetQuantParam() {
     conv_param_->conv_quant_arg_.left_shift_[0] = shift;
     conv_param_->conv_quant_arg_.right_shift_[0] = 0;
   }
-  CalculateOutActivationRange(conv_param_);
+  ComputeQuantOutRange(conv_param_);
   conv_param_->conv_quant_arg_ = *conv_quant_arg_;
   return RET_OK;
 }
 
-void CalculateOutActivationRange(ConvParameter *conv_param) {
+void ComputeQuantOutRange(ConvParameter *conv_param) {
   int32_t min = std::numeric_limits<uint8_t>::min();
   int32_t max = std::numeric_limits<uint8_t>::max();
   float scale = conv_param->conv_quant_arg_.quant_args_[2][0].scale_;

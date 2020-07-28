@@ -15,12 +15,11 @@
  */
 
 #include "src/runtime/kernel/arm/fp32/pooling.h"
-#include <vector>
-#include "src/runtime/kernel/arm/opclib/pooling.h"
-#include "schema/model_generated.h"
+#include "src/runtime/kernel/arm/opclib/fp32/pooling.h"
 #include "src/kernel_registry.h"
+#include "src/runtime/runtime_api.h"
 #include "include/errorcode.h"
-#include "src/runtime/kernel/arm/opclib/pack.h"
+#include "src/runtime/kernel/arm/opclib/op_base.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -30,62 +29,50 @@ using mindspore::schema::PrimitiveType_Pooling;
 
 namespace mindspore::kernel {
 int PoolingCPUKernel::Init() {
-  MS_ASSERT(this->opParameter != nullptr);
-  auto pooling_param = reinterpret_cast<PoolingParameter *>(this->opParameter);
-  auto in_tensor = this->inputs_.front();
-  auto out_tensor = this->outputs_.front();
-  MS_ASSERT(in_tensor != nullptr);
-  MS_ASSERT(out_tensor != nullptr);
-  pooling_param->input_batch_ = in_tensor->Batch();
-  pooling_param->input_channel_ = in_tensor->Channel();
-  pooling_param->input_h_ = in_tensor->Height();
-  pooling_param->input_w_ = in_tensor->Width();
-  pooling_param->output_batch_ = out_tensor->Batch();
-  pooling_param->output_channel_ = out_tensor->Channel();
-  pooling_param->output_h_ = out_tensor->Height();
-  pooling_param->output_w_ = out_tensor->Width();
+  auto ret = PoolingBaseCPUKernel::Init();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "PoolingBase Init failed.";
+    return RET_ERROR;
+  }
   return RET_OK;
 }
 
-int PoolingCPUKernel::ReSize() { return RET_OK; }
+int PoolingCPUKernel::ReSize() {
+  auto ret = Init();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Pooling resize init failed.";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
+int PoolingCPUKernel::RunImpl(int task_id) {
+  auto input_ptr = reinterpret_cast<float *>(inputs_.at(kInputIndex)->Data());
+  auto output_ptr = reinterpret_cast<float *>(outputs_.at(kOutputIndex)->Data());
+  if (pooling_param_->max_pooling_) {
+    MaxPooling(input_ptr, output_ptr, pooling_param_, task_id);
+  } else {
+    AvgPooling(input_ptr, output_ptr, pooling_param_, task_id);
+  }
+  return RET_OK;
+}
+
+int PoolingImpl(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+  auto pooling = reinterpret_cast<PoolingCPUKernel *>(cdata);
+  auto error_code = pooling->RunImpl(task_id);
+  if (error_code != RET_OK) {
+    MS_LOG(ERROR) << "Pooling Run error task_id[" << task_id << "] error_code[" << error_code << "]";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
 
 int PoolingCPUKernel::Run() {
-  auto input_ptr = reinterpret_cast<float *>(inputs_.at(0)->Data());
-  //TODO: temp fix
-  if (inputs_.at(0)->GetFormat() == schema::Format_NC4HW4) {
-    size_t packed_input_size =
-            inputs_[0]->Channel() * inputs_[0]->Batch() * inputs_[0]->Width() * inputs_[0]->Height();
-    float* new_input_ptr = reinterpret_cast<float *>(malloc(packed_input_size * sizeof(float)));
-    PackNC4HW4ToNCHWFp32(input_ptr, new_input_ptr, inputs_[0]->Batch(), inputs_[0]->Height() * inputs_[0]->Width(),
-            inputs_[0]->Channel());
-    input_ptr = new_input_ptr;
-  }
-  auto output_ptr = reinterpret_cast<float *>(outputs_.at(0)->Data());
-  auto param = reinterpret_cast<PoolingParameter *>(opParameter);
-  if (param->max_pooling_) {
-    MaxPooling(input_ptr, output_ptr, param);
-  } else {
-    AvgPooling(input_ptr, output_ptr, param);
+  int error_code = LiteBackendParallelLaunch(PoolingImpl, this, thread_count_);
+  if (error_code != RET_OK) {
+    MS_LOG(ERROR) << "pooling error error_code[" << error_code << "]";
+    return RET_ERROR;
   }
   return RET_OK;
 }
-
-kernel::LiteKernel *CpuPoolingFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                                const std::vector<lite::tensor::Tensor *> &outputs, OpParameter *opParameter,
-                                                const lite::Context *ctx, const kernel::KernelKey &desc) {
-  MS_ASSERT(opParameter != nullptr);
-  MS_ASSERT(desc.type == schema::PrimitiveType_Pooling);
-  auto *kernel = new (std::nothrow) PoolingCPUKernel(opParameter, inputs, outputs);
-  auto ret = kernel->Init();
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
-                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
-    delete kernel;
-    return nullptr;
-  }
-  return kernel;
-}
-
-REG_KERNEL(kCPU, PrimitiveType_Pooling, CpuPoolingFp32KernelCreator)
 }  // namespace mindspore::kernel
-

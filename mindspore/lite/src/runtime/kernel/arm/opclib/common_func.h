@@ -27,6 +27,8 @@
 extern "C" {
 #endif
 
+int8_t MinInt8(int8_t a, int8_t b);
+int8_t MaxInt8(int8_t a, int8_t b);
 void ReluFp32(float *data, int ele_num);
 void Relu6Fp32(float *data, int ele_num);
 void PostFuncInt8(const int *in, const int *bias, int8_t *out, int oc, int plane, int oc8, int plane8, int multiplier,

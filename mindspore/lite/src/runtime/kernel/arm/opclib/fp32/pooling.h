@@ -14,13 +14,17 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_POOLING_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_POOLING_H_
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_POOLING_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_POOLING_H_
 
+#ifdef ENABLE_NEON
+#include <arm_neon.h>
+#endif
 #include "src/runtime/kernel/arm/opclib/op_base.h"
 
 struct PoolingParameter {
   OpParameter op_parameter_;
+  QuantArg **quant_args_;
   bool global_;
   bool max_pooling_;
   bool avg_pooling_;
@@ -42,10 +46,11 @@ struct PoolingParameter {
   int pad_r_;
   int stride_w_;
   int stride_h_;
+  int thread_num_;
 };
 
-void AvgPooling(const float *input_ptr, float *output_ptr, PoolingParameter *pooling_param);
+void AvgPooling(const float *input_ptr, float *output_ptr, PoolingParameter *pooling_param, int task_id);
 
-void MaxPooling(const float *input_ptr, float *output_ptr, PoolingParameter *pooling_param);
+void MaxPooling(const float *input_ptr, float *output_ptr, PoolingParameter *pooling_param, int task_id);
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_POOLING_H_
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_POOLING_H_

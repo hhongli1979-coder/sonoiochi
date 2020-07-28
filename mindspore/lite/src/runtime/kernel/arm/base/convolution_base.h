@@ -64,7 +64,7 @@ class ConvolutionBaseCPUKernel : public LiteKernel {
   QuantArg **quant_args_ = nullptr;
   LayoutConvertor convert_func_;
 };
-void CalculateOutActivationRange(ConvParameter *conv_param);
+void ComputeQuantOutRange(ConvParameter *conv_param);
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_BASE_CONVOLUTION_BASE_H_

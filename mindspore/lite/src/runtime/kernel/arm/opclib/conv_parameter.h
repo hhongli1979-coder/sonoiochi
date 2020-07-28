@@ -23,8 +23,6 @@
 #include "src/runtime/kernel/arm/opclib/op_base.h"
 #include "src/runtime/kernel/arm/opclib/quantization/quantize.h"
 
-#define TILE_NUM 8
-
 struct ConvParameter {
   OpParameter op_parameter_;
   ConvQuantArg conv_quant_arg_;
