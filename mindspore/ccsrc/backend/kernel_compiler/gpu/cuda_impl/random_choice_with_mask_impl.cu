@@ -124,6 +124,13 @@ __global__ void Reshape2Index(const int input_size, const int input_shape_size, 
 }
 
 template <typename T>
+__global__ void Copy(const T *src, T *dst, const int n) {
+  for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < n; pos += blockDim.x * gridDim.x) {
+    dst[pos] = src[pos];
+  }
+}
+
+template <typename T>
 __global__ void Sort(const int ceil_power2, T *rank_buff) {
   for (size_t i = 2; i <= ceil_power2; i <<= 1) {
     for (size_t j = (i >> 1); j > 0; j >>= 1) {
@@ -230,11 +237,11 @@ void CalRandomChoiceWithMask(const int &input_size, const int &input_shape_size,
 
   size_t BLOCKNUM;
   size_t n = ceil_power2;
-  Copy<<<GET_BLOCKS(input_size), GET_THREADS, 0, stream>>>(mask_buff, tmp_buff, ceil_power2, -1);
+  Copy<<<GET_BLOCKS(input_size), GET_THREADS, 0, stream>>>(mask_buff, tmp_buff, ceil_power2);
   do {
     BLOCKNUM = std::ceil(1.0 * n / BLOCKSIZE);
     ReductionSum<BLOCKSIZE, S><<<BLOCKNUM, BLOCKSIZE, 0, stream>>>(tmp_buff, Tnum_buff, n);
-    Copy<<<GET_BLOCKS(input_size), GET_THREADS, 0, stream>>>(Tnum_buff, tmp_buff, BLOCKNUM, -1);
+    Copy<<<GET_BLOCKS(input_size), GET_THREADS, 0, stream>>>(Tnum_buff, tmp_buff, BLOCKNUM);
     n = BLOCKNUM;
   } while (n > BLOCKSIZE);
   if (n > 1) ReductionSum<BLOCKSIZE, S><<<1, BLOCKSIZE, 0, stream>>>(Tnum_buff, Tnum_buff, n);
