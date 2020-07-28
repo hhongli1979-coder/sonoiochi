@@ -35,7 +35,7 @@ inline bool NextIndex(const int num_dims, const int *dims, int *current) {
 inline size_t GetInputOffset(const int num_dims, const int *dims, const int *iter) {
   size_t offset = 0;
   for (int idx = 0; idx < num_dims; ++idx) {
-    offset = offset * static_cast<size_t>(dims[idx]) + static_cast<size_t>(iter[idx]);
+    offset = offset * (size_t)(dims[idx]) + (size_t)(iter[idx]);
   }
 
   return offset;
@@ -55,7 +55,7 @@ inline size_t GetOutputOffset(const int num_dims, const int *dims, const int *it
     }
 
     if (!is_axis) {
-      offset = offset * static_cast<size_t>(dims[idx]) + static_cast<size_t>(iter[idx]);
+      offset = offset * (size_t)(dims[idx]) + (size_t)(iter[idx]);
     }
   }
   return offset;
@@ -65,7 +65,7 @@ void ReduceMeanByAxes(const float *input_data, int *input_iter, const int *input
                       const int *axes, int num_axes, float *output_data, const int *output_dims, int output_num_dims) {
   size_t num_outputs = 1;
   for (int idx = 0; idx < output_num_dims; ++idx) {
-    size_t current = static_cast<size_t>(output_dims[idx]);
+    size_t current = (size_t)(output_dims[idx]);
     num_outputs *= current;
   }
 
@@ -83,12 +83,12 @@ void ReduceMeanByAxes(const float *input_data, int *input_iter, const int *input
   // Calculate mean by dividing output_data by num of aggregated element.
   size_t num_elements_in_axis = 1;
   for (int idx = 0; idx < num_axes; ++idx) {
-    size_t current = static_cast<size_t>(input_dims[axes[idx]]);
+    size_t current = (size_t)(input_dims[axes[idx]]);
     num_elements_in_axis *= current;
   }
 
   for (size_t idx = 0; idx < num_outputs; ++idx) {
-    output_data[idx] = output_data[idx] / static_cast<float>(num_elements_in_axis);
+    output_data[idx] = output_data[idx] / (float)(num_elements_in_axis);
   }
 }
 

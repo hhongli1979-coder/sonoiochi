@@ -28,10 +28,10 @@ void Concat(float **input, int input_num, int axis, int **inputs_output_shape, s
     after_axis_size *= inputs_output_shape[0][i];
   }
   int axis_offset = 0;
-  uint8_t *dst_base = reinterpret_cast<uint8_t *>(output);
+  uint8_t *dst_base = (uint8_t *)(output);
   int64_t output_stride = after_axis_size * inputs_output_shape[input_num][axis];
   for (int i = 0; i < input_num; ++i) {
-    uint8_t *src_base = reinterpret_cast<uint8_t *>(input[i]);
+    uint8_t *src_base = (uint8_t *)(input[i]);
     int64_t input_stride = after_axis_size * inputs_output_shape[i][axis];
     for (int j = 0; j < before_axis_size; ++j) {
       uint8_t *src = src_base + j * input_stride;

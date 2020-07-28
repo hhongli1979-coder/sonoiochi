@@ -90,12 +90,12 @@ int RecursionMatmul(const float *a_ptr, const float *b_ptr, float *c_ptr, Strass
   rec_matmul->deep_ = deep2;
   rec_matmul->col_ = col2;
 
-  float *x_ptr = reinterpret_cast<float *>(malloc(row2 * MSMAX(deep2, col2) * FP32_STRASSEN_UINT * sizeof(float)));
+  float *x_ptr = (float *)(malloc(row2 * MSMAX(deep2, col2) * FP32_STRASSEN_UINT * sizeof(float)));
   if (x_ptr == nullptr) {
     free(rec_matmul);
     return OPCLIB_ERRCODE_STRASSEN_RECURSION_MALLOC;
   }
-  float *y_ptr = reinterpret_cast<float *>(malloc(col2 * deep2 * FP32_STRASSEN_WEIGHT_UINT * sizeof(float)));
+  float *y_ptr = (float *)(malloc(col2 * deep2 * FP32_STRASSEN_WEIGHT_UINT * sizeof(float)));
   if (y_ptr == nullptr) {
     free(x_ptr);
     free(rec_matmul);

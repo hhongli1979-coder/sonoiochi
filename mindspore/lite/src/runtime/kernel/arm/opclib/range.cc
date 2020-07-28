@@ -19,7 +19,7 @@
 void Range(float *output_ptr, int start, int limit, int delta) {
   size_t index = 0;
   for (size_t i = start; i < limit; i += delta) {
-    output_ptr[index++] = static_cast<float>(i);
+    output_ptr[index++] = (float)(i);
   }
 }
 
