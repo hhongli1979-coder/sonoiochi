@@ -157,13 +157,11 @@ TEST_F(TestDeconvInt8, MatMulTest1) {
     334,    -424,   8147,   -1369,  5984,   11000,  19016,  4456,   -25920, 4506,   5930,   15458};
   int32_t c_row8x8_major[16 * 24] = {0};
 
-  int32_t out_col_major[180] = {0};
   int32_t out_row_major[180] = {0};
   RowMajor2Col8MajorInt8(a_row_major_10_12, a_col8_major, 10, 12);
   RowMajor2Col8MajorInt8(b_col_major_12_18, b_row8_major, 18, 12);
   MatMulInt8(a_col8_major, b_row8_major, c_row8x8_major, 16, 24, 12, zp_a, zp_b);
-  Col8x8Major2RowMajor((float *)c_row8x8_major, (float *)out_col_major, 18, 10);
-  PackNCHWToNHWCFp32((float *)out_col_major, (float *)out_row_major, 1, 10, 18);
+  Row8x8Major2RowMajor((float *)c_row8x8_major, (float *)out_row_major, 10, 18);
   CompareOutputData(out_row_major, co_row_major_10_18, 180, 1);
 }
 

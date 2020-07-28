@@ -159,9 +159,7 @@ void PostFuncInt8(const int *in, const int *bias, int8_t *out, int oc, int plane
       if (bias != nullptr) {
         value = in[src_index] + bias[c];
       }
-      value =
-        RoundingDivideByPOT(SaturatingRoundingDoublingHighMul(value * (1 << left_shift), multiplier), -right_shift) +
-        zp;
+      value = MultiplyByQuantizedMultiplier(value, multiplier, left_shift, right_shift) + zp;
       value = MSMIN(maxi, value);
       value = MSMAX(mini, value);
       out[dst_index] = (int8_t)value;
@@ -169,4 +167,3 @@ void PostFuncInt8(const int *in, const int *bias, int8_t *out, int oc, int plane
   }
   return;
 }
-

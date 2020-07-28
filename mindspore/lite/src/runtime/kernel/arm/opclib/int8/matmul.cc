@@ -79,7 +79,7 @@ void Gemm8x8Int8(const int8_t *lhs_data, const int8_t *rhs_data, const int8_t *b
         acc += (lhs_data[a_index] - lhs_offset) * (rhs_data[b_index] - rhs_offset);
       }
       acc += bias_data[col];
-      acc = MultiplyByQuantizedMultiplier(acc, output_multiplier, output_shift) + output_offset;
+      acc = MultiplyByQuantizedMultiplier(acc, output_multiplier, output_shift, output_shift) + output_offset;
       acc = MSMAX(CHAR_MIN, MSMIN(CHAR_MAX, acc));
       output_data[c_index] = (int8_t)acc;
     }

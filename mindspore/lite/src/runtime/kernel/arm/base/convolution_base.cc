@@ -144,16 +144,14 @@ int ConvolutionBaseCPUKernel::SetQuantParam() {
   conv_quant_arg_->quant_multiplier_ = reinterpret_cast<int32_t *>(malloc(sizeof(int32_t)));
   conv_quant_arg_->out_act_min_ = reinterpret_cast<int32_t *>(malloc(sizeof(int32_t)));
   conv_quant_arg_->out_act_max_ = reinterpret_cast<int32_t *>(malloc(sizeof(int32_t)));
-  conv_param_->conv_quant_arg_ = *conv_quant_arg_;
 
   double real_multiplier = weight_quant_arg.scale * input_quant_arg.scale / output_quant_arg.scale;
-  conv_param_->conv_quant_arg_.real_multiplier_[0] = real_multiplier;
+  conv_quant_arg_->real_multiplier_[0] = real_multiplier;
+  QuantizeRoundParameter(real_multiplier, &conv_quant_arg_->quant_multiplier_[0], &conv_quant_arg_->left_shift_[0],
+                         &conv_quant_arg_->right_shift_[0]);
 
-  QuantizeRoundParameter(real_multiplier, &conv_param_->conv_quant_arg_.quant_multiplier_[0],
-                         &conv_param_->conv_quant_arg_.left_shift_[0], &conv_param_->conv_quant_arg_.right_shift_[0]);
-
-  ComputeQuantOutRange(conv_param_);
   conv_param_->conv_quant_arg_ = *conv_quant_arg_;
+  ComputeQuantOutRange(conv_param_);
   return RET_OK;
 }
 
@@ -487,4 +485,3 @@ REG_KERNEL(kCPU, PrimitiveType_DeConv2D, CpuDeConvKernelCreator)
 REG_KERNEL(kCPU, PrimitiveType_DepthwiseConv2D, CpuConvDwKernelCreator)
 REG_KERNEL(kCPU, PrimitiveType_DeDepthwiseConv2D, CpuDeconvDwKernelCreator)
 }  // namespace mindspore::kernel
-
