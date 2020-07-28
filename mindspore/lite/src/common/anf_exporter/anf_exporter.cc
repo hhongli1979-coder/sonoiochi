@@ -69,7 +69,7 @@ schema::MetaGraphT *AnfExporter::Export(const FuncGraphPtr &funcGraph) {
     node->name = cnode->fullname_with_scope();
     node->nodeType = schema::NodeType_CNode;
     // populate primitive
-    if (!utils::isa<std::shared_ptr<PrimitiveTValue>>(cnode->input(0))) {
+    if (primitive != nullptr) {
       primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
       MS_ASSERT(primitive != nullptr);
       std::string opType = primitive->name();
@@ -196,7 +196,7 @@ void AnfExporter::SetOpInputNode(const CNodePtr &cnode, schema::MetaGraphT *meta
         return;
       }
       auto abstractTensor = utils::cast<abstract::AbstractTensorPtr>(abstractBase);
-      auto typePtr = abstractTensor->BuildType();
+      auto typePtr = abstractTensor->element()->GetTypeTrack();
       MS_ASSERT(typePtr != nullptr);
       paramTensor->dataType = typePtr->type_id();
       if (!utils::isa<abstract::ShapePtr>(abstractTensor->BuildShape())) {
