@@ -29,7 +29,12 @@ std::pair<bool, std::string> GetRealpath(const std::string &path) {
     return std::make_pair(false, std::string(strerror(errno)));
   }
 #endif  // !DVPP_UTST
+
+#ifdef _WIN32
+  auto err = _fullpath(resolvedPath, path.c_str(), kMaxPath);
+#else
   auto err = realpath(path.c_str(), resolvedPath);
+#endif
   if (err == nullptr) {
     return std::make_pair(false, std::string(strerror(errno)));
   } else {
