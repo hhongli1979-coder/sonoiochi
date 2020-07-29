@@ -5,11 +5,8 @@ set(LITE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../../../../)
 include_directories(OPTIMIZED_OP_DIR)
 
 ########################### optimized files ###########################
-set(FP16_ASSEMBLY
-#        ${OPTIMIZED_OP_DIR}/assembly/arm64/IndirectGemmFp16_16x8.s
-        )
-
-file(GLOB_RECURSE OPTIMIZED_INT8_ASSEMBLY
+file(GLOB OPTIMIZED_INT8_ASSEMBLY
+        ${OPTIMIZED_OP_DIR}/assembly/opt/*.s
         ${OPTIMIZED_OP_DIR}/assembly/opt/*.S
         )
 

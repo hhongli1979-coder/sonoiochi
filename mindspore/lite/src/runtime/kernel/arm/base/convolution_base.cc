@@ -89,7 +89,6 @@ void ConvolutionBaseCPUKernel::FreeQuantParam() {
 int ConvolutionBaseCPUKernel::Init() {
   auto input = this->inputs_.front();
   auto output = this->outputs_.front();
-
   conv_param_->input_batch_ = input->Batch();
   conv_param_->input_h_ = input->Height();
   conv_param_->input_w_ = input->Width();
@@ -99,7 +98,6 @@ int ConvolutionBaseCPUKernel::Init() {
   conv_param_->output_w_ = output->Width();
   conv_param_->output_channel_ = output->Channel();
   conv_param_->thread_num_ = ctx_->threadNum;
-
   return RET_OK;
 }
 
@@ -118,9 +116,17 @@ int ConvolutionBaseCPUKernel::CheckLayout(lite::tensor::Tensor *input_tensor) {
 int ConvolutionBaseCPUKernel::SetQuantParam() {
   conv_quant_arg_ = new ConvQuantArg();
   quant_args_ = reinterpret_cast<QuantArg **>(malloc(3 * sizeof(QuantArg *)));
+  if (quant_args_ == nullptr) {
+    MS_LOG(ERROR) << "malloc quant_args_ failed.";
+    return RET_ERROR;
+  }
   // per-tensor init
   for (int j = 0; j < 3; ++j) {
     quant_args_[j] = reinterpret_cast<QuantArg *>(malloc(sizeof(QuantArg)));
+    if (quant_args_[j] == nullptr) {
+      MS_LOG(ERROR) << "malloc quant_args_ failed.";
+      return RET_ERROR;
+    }
   }
   auto input_tensor = inputs_.at(kInputIndex);
   auto weight_tensor = inputs_.at(kWeightIndex);
@@ -203,7 +209,7 @@ void CheckIfUseWinograd(bool *use_winograd, int *output_unit, ConvParameter *con
   }
 }
 
-kernel::LiteKernel *CpuConvFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
+kernel::LiteKernel *CpuConvFloatKernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
                                              const std::vector<lite::tensor::Tensor *> &outputs,
                                              OpParameter *opParameter, const Context *ctx) {
   auto conv_param = reinterpret_cast<ConvParameter *>(opParameter);
@@ -290,8 +296,6 @@ kernel::LiteKernel *CpuConvKernelCreator(const std::vector<lite::tensor::Tensor 
   kernel::LiteKernel *kernel = nullptr;
   switch (data_type) {
     case kNumberTypeInt8:
-      break;
-    case kNumberTypeUInt8:
       kernel = CpuConvInt8KernelCreator(inputs, outputs, opParameter, ctx);
       break;
 #ifdef ENABLE_FP16
@@ -300,7 +304,7 @@ kernel::LiteKernel *CpuConvKernelCreator(const std::vector<lite::tensor::Tensor 
       break;
 #endif
     case kNumberTypeFloat32:
-      kernel = CpuConvFp32KernelCreator(inputs, outputs, opParameter, ctx);
+      kernel = CpuConvFloatKernelCreator(inputs, outputs, opParameter, ctx);
       break;
     default:
       break;
@@ -353,8 +357,6 @@ kernel::LiteKernel *CpuConvDwKernelCreator(const std::vector<lite::tensor::Tenso
   switch (data_type) {
     case kNumberTypeInt8:
       kernel = CpuConvDwInt8KernelCreator(inputs, outputs, opParameter, ctx);
-      break;
-    case kNumberTypeUInt8:
       break;
 #ifdef ENABLE_FP16
     case kNumberTypeFloat16:
@@ -467,8 +469,6 @@ kernel::LiteKernel *CpuDeConvKernelCreator(const std::vector<lite::tensor::Tenso
   kernel::LiteKernel *kernel = nullptr;
   switch (data_type) {
     case kNumberTypeInt8:
-      break;
-    case kNumberTypeUInt8:
       kernel = CpuDeConvInt8KernelCreator(inputs, outputs, opParameter, ctx);
       break;
 #ifdef ENABLE_FP16
