@@ -43,7 +43,9 @@ class Worker {
   void Push(const std::vector<size_t> &keys, std::vector<uintptr_t> addrs, const std::vector<int> &sizes);
   void Pull(const size_t key, void *dev_addr, const size_t size);
   size_t SetParamKey(const std::string &param_name);
+  size_t GetParamKey(const std::string &param_name);
   void SetKeyOptimId(size_t key, const std::string &optimizer_name);
+  int GetKeyOptimId(size_t key);
   void SetOptimInputShapes(size_t key, const std::vector<int> &shape);
   void AddEmbeddingTable(const ::ps::Key &key, const size_t &row_count);
   void InitPSEmbeddingTable(const std::vector<size_t> &keys, std::vector<size_t> shapes, const std::vector<int> &sizes);
@@ -60,7 +62,6 @@ class Worker {
   Worker &operator=(const Worker &) = delete;
 
   bool IsKeyInit(const size_t key);
-  size_t GetParamKey(const std::string &param_name);
   void InitPSOptimId(const size_t param_key);
   void InitPSOptimInputShapes(const size_t key);
   void InitPSParamData(const std::vector<size_t> &keys, void *origin_addr, size_t size);
@@ -221,6 +222,14 @@ size_t Worker<T>::GetParamKey(const std::string &param_name) {
 template <typename T>
 void Worker<T>::SetKeyOptimId(size_t key, const std::string &optimizer_name) {
   key_to_optimId_[key] = Util::optimizer_id(optimizer_name);
+}
+
+template <typename T>
+int Worker<T>::GetKeyOptimId(size_t key) {
+  if (key_to_optimId_.count(key) == 0) {
+    return -1;
+  }
+  return key_to_optimId_[key];
 }
 
 template <typename T>

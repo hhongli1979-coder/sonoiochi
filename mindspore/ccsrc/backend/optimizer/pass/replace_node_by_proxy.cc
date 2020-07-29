@@ -19,6 +19,9 @@
 #include "runtime/device/kernel_info.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "backend/kernel_compiler/kernel_build_info.h"
+#if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
+#include "frontend/parallel/ps/worker.h"
+#endif
 
 namespace mindspore {
 namespace opt {
@@ -58,6 +61,16 @@ bool ReplaceNodeByProxy::Run(const FuncGraphPtr &func_graph) {
   for (auto node : node_list) {
     if (node != nullptr && node->isa<CNode>() && AnfAlgo::GetCNodeName(node) == kEmbeddingLookupOpName) {
       CNodePtr cnode = node->cast<CNodePtr>();
+#if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
+      std::string embedding_table = AnfAlgo::GetInputNode(cnode, 0)->fullname_with_scope();
+      size_t key = parallel::ps::Worker<float>::GetInstance().GetParamKey(embedding_table);
+      int optim_id = parallel::ps::Worker<float>::GetInstance().GetKeyOptimId(key);
+      MS_LOG(INFO) << "Embedding table key:" << key << " optim_id:" << optim_id;
+      if (optim_id == -1) {
+        MS_LOG(INFO) << "Embedding table " << embedding_table << " is not set PS.";
+        return true;
+      }
+#endif
       auto prim = std::make_shared<Primitive>(kEmbeddingLookupProxyOpName);
       MS_EXCEPTION_IF_NULL(prim);
       std::vector<AnfNodePtr> proxy_inputs = {NewValueNode(prim)};
