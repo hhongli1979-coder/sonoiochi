@@ -129,7 +129,9 @@ class KernelMod {
   virtual bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                       const std::vector<AddressPtr> &outputs, void *stream_ptr) = 0;
   virtual device::ExecutorPtr GenExecutor(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-                           const std::vector<AddressPtr> &outputs, void *stream_ptr) = 0;
+                           const std::vector<AddressPtr> &outputs, void *stream_ptr, const CNodePtr &cnode_ptr) {
+    return nullptr;
+  }
   virtual std::vector<size_t> GenParameters() { return {}; }
 
   virtual ~KernelMod() = default;

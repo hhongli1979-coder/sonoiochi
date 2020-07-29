@@ -109,7 +109,7 @@ std::vector<TaskInfoPtr> TbeKernelMod::GenTask(const std::vector<AddressPtr> &in
 device::ExecutorPtr TbeKernelMod::GenExecutor(const std::vector<AddressPtr> &inputs,
                                               const std::vector<AddressPtr> &workspace,
                                               const std::vector<AddressPtr> &outputs,
-                                              void *stream_ptr) {
+                                              void *stream_ptr, const CNodePtr &cnode_ptr) {
   // Get para_size from json
   auto kernel_json_info = kernel_pack_->kernel_json_info();
   auto op_para_size = kernel_json_info.op_para_size;
@@ -133,14 +133,13 @@ device::ExecutorPtr TbeKernelMod::GenExecutor(const std::vector<AddressPtr> &inp
                          [](const AddressPtr &addr) -> void * { return addr->addr; });
   }
 
-  void *tiling_data = nullptr;
-  auto ret = rtMalloc(&tiling_data, op_para_size, RT_MEMORY_HBM);
+  void *tiling_data_ptr = nullptr;
+  auto ret = rtMalloc(&tiling_data_ptr, op_para_size, RT_MEMORY_HBM);
   if (ret != RT_ERROR_NONE) {
     MS_LOG(EXCEPTION) << "rtMalloc tiling data failed";
   }
-  runtime_args.push_back(tiling_data);
-  auto args_size = static_cast<uint32_t>(UlongToUint(sizeof(void *)) * runtime_args.size());
-  auto executor = std::make_shared<device::ascend::AiCoreExecutor>(stub_func_ptr, block_dim, runtime_args.data(), args_size, tiling_data, op_para_size, stream_ptr);
+  runtime_args.push_back(tiling_data_ptr);
+  auto executor = std::make_shared<device::ascend::AiCoreExecutor>(stub_func_ptr, block_dim, tiling_data_ptr, op_para_size, stream_ptr, cnode_ptr, runtime_args);
   return executor;
 }
 

@@ -41,6 +41,7 @@
 #include "backend/optimizer/mem_reuse/mem_reuse_checker.h"
 #include "runtime/device/ascend/ascend_memory_manager.h"
 #include "debug/tensor_load.h"
+#include "runtime/device/ascend/executor/tiling/op_tiling_calculater.h"
 
 using ge::model_runner::ModelRunner;
 using mindspore::device::ascend::ProfilingManager;
@@ -186,6 +187,7 @@ bool AscendKernelRuntime::Init() {
   }
 #endif
 
+  OpTilingCalculater::GetInstance().Init();
   DataDumpParser::GetInstance().ParseDumpConfig();
 
   // Start up profiling before rtSetDevice
@@ -445,7 +447,7 @@ bool AscendKernelRuntime::GenExecutor(const session::KernelGraph *graph) {
     AddressPtrList kernel_workspaces;
     AddressPtrList kernel_outputs;
     GenLaunchArgs(*kernel_mod, cnode, &kernel_inputs, &kernel_workspaces, &kernel_outputs);
-    auto executor = kernel_mod->GenExecutor(kernel_inputs, kernel_workspaces, kernel_outputs, stream_);
+    auto executor = kernel_mod->GenExecutor(kernel_inputs, kernel_workspaces, kernel_outputs, stream_, cnode);
     executors.emplace_back(executor);
   }
   auto ret = graph_executor_map_.try_emplace(graph->graph_id(), executors);

@@ -18,6 +18,11 @@
 
 #include "framework/common/debug/log.h"
 #include "utils/log_adapter.h"
+#include "runtime/device/ascend/executor/tiling/op_tiling_calculater.h"
+#include "register/op_tiling.h"
+#include "utils/convert_utils_base.h"
+#include "utils/context/ms_context.h"
+#include "runtime/device/kernel_runtime_manager.h"
 
 namespace mindspore {
 namespace device {
@@ -29,33 +34,94 @@ bool AiCoreExecutor::Execute() {
     return false;
   }
   rtL2Ctrl_t *l2ctrl = nullptr;
-  if (RT_ERROR_NONE != rtKernelLaunch(stub_func_, block_dim_, args_, arg_size_, l2ctrl, stream_)) {
+  auto args_size = static_cast<uint32_t>(UlongToUint(sizeof(void *)) * runtime_args_.size());
+  if (RT_ERROR_NONE != rtKernelLaunch(stub_func_, block_dim_, runtime_args_.data(), args_size, l2ctrl, stream_)) {
     MS_LOG(ERROR) << "Call runtime rtKernelLaunch error.";
     return false;
   }
   return true;
 }
 
-
-
 bool AiCoreExecutor::InferShape() {
   return false;
 }
 
 bool AiCoreExecutor::UpdateArgs() {
-  if (!ComputeTiling()) {
-    MS_LOG(EXCEPTION) << "Compute tiling data failed";
-  }
+  ComputeTiling();
+
   if (!CopyTilingToDevice()) {
     MS_LOG(EXCEPTION) << "Copy tiling to device failed";
   }
+
+  AllocateWorkspace();
+
+  auto kernel_mod = AnfAlgo::GetKernelMod(cnode_ptr_);
+  MS_EXCEPTION_IF_NULL(kernel_mod);
+
+  AddressPtrList kernel_inputs;
+  AddressPtrList kernel_workspaces;
+  AddressPtrList kernel_outputs;
+  KernelRuntime::GenLaunchArgs(*kernel_mod, cnode_ptr_, &kernel_inputs, &kernel_workspaces, &kernel_outputs);
+
+  runtime_args_.clear();
+
+  (void)std::transform(std::begin(kernel_inputs), std::end(kernel_inputs), std::back_inserter(runtime_args_),
+                       [](const AddressPtr &input) -> void * { return input->addr; });
+  (void)std::transform(std::begin(kernel_outputs), std::end(kernel_outputs), std::back_inserter(runtime_args_),
+                       [](const AddressPtr &output) -> void * { return output->addr; });
+  // Update workspace
+  if (!workspace_.empty()) {
+    (void)std::transform(std::begin(workspace_), std::end(workspace_), std::back_inserter(runtime_args_),
+                         [](const AddressPtr &addr) -> void * { return addr->addr; });
+  }
+
+  if (IsDynamicShape() && !tiling_data_.empty()) {
+    runtime_args_.push_back(tiling_data_ptr_);
+  }
+
   return false;
 }
 
-bool AiCoreExecutor::ComputeTiling() {
-  return false;
+void AiCoreExecutor::ComputeTiling() {
+  MS_EXCEPTION_IF_NULL(cnode_ptr_);
+  MS_LOG(INFO) << "Start compute tiling of:" << cnode_ptr_->fullname_with_scope();
+  optiling::OpRunInfo op_run_info;
+
+  OpTilingCalculater::GetInstance().CalculateTiling(cnode_ptr_, NOT_NULL(&op_run_info));
+
+  // TODO
+  block_dim_ = op_run_info.block_dim;
+  workspaces_size_ = op_run_info.workspaces;
+  tiling_data_ = op_run_info.tiling_data.str();
 }
+
+void AiCoreExecutor::AllocateWorkspace() {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_id = ms_context->device_id();
+  auto runtime_instance = KernelRuntimeManager::Instance().GetSingleKernelRuntime(kAscendDevice, device_id);
+  MS_EXCEPTION_IF_NULL(runtime_instance);
+
+  for (auto size : workspaces_size_) {
+    auto device_address = runtime_instance->MallocMem(MemType::kDynamicMem, size);
+    workspace_.emplace_back((void *)device_address);
+  }
+}
+
 bool AiCoreExecutor::CopyTilingToDevice() {
+  if (tiling_data_.size() > op_para_size_) {
+    MS_LOG(EXCEPTION) << "compute tiling size:" << tiling_data_.size() <<" larger than tbe build op_para_size:" << op_para_size_;
+  }
+
+  if (tiling_data_.empty()) {
+    MS_LOG(INFO) << "tiling size is 0, skip rtMemcpyAsync";
+    return true;
+  }
+
+  auto ret = rtMemcpyAsync(tiling_data_ptr_, tiling_data_.size(), tiling_data_.c_str(), tiling_data_.size(), RT_MEMCPY_HOST_TO_DEVICE_EX, stream_);
+  if (ret != RT_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "tiling rtMemcpyAsync failed, ret:" << ret;
+  }
   return false;
 }
 

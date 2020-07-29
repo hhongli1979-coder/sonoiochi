@@ -18,12 +18,13 @@
 #define MINDSPORE_MINDSPORE_CCSRC_RUNTIME_DEVICE_ASCEND_EXECUTOR_EXECUTOR_H_
 
 #include <memory>
+#include "ir/anf.h"
 
 namespace mindspore {
 namespace device {
 class Executor {
  public:
-  Executor(void *stream) : stream_(stream) {}
+  Executor(void *stream, const CNodePtr &cnode_ptr) : stream_(stream), cnode_ptr_(cnode_ptr) {}
   virtual ~Executor() = default;
   virtual bool InferShape() = 0;
   virtual bool UpdateArgs() = 0;
@@ -32,6 +33,7 @@ class Executor {
 
  protected:
   void *stream_;
+  const CNodePtr cnode_ptr_;
 };
 using ExecutorPtr = std::shared_ptr<Executor>;
 }  // namespace device
