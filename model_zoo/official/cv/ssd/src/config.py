@@ -32,7 +32,7 @@ config = ed({
     "lr_end_rate": 0.001,
     "warmup_epochs": 2,
     "momentum": 0.9,
-    "weight_decay": 1.5e-4,
+    "weight_decay": 2e-4,
 
     # network
     "num_default": [3, 6, 6, 6, 6, 6],
