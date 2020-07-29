@@ -93,11 +93,26 @@ int ArithmeticOpenCLKernel::Run() {
 
   ocl_runtime->SetKernelArg(kernel_, 0, inputs_[0]->Data());
   if (is_bias_add_) {
-    MS_LOG(DEBUG) << "weight: " << weight_ << " bias: " << bias_;
+    MS_LOG(DEBUG) << "BiasAdd weight: " << weight_ << " bias: " << bias_;
+    const int N = inputs_[0]->Batch();
+    const int H = inputs_[0]->Height();
+    const int W = inputs_[0]->Width();
+    const int C = inputs_[0]->Channel();
+    const int c = inputs_[0]->Channel() % C4NUM;
+    cl_float4 weight = {weight_, weight_, weight_, weight_};
+    cl_float4 bias = {bias_, bias_, bias_, bias_};
+    weight.s[1] = c >= 2 || c == 0 ? weight_ : 0.f;
+    bias.s[1] = c >= 2 || c == 0 ? bias_ : 0.f;
+    weight.s[2] = c == 3 || c == 0 ? weight_ : 0.f;
+    bias.s[2] = c == 3 || c == 0 ? bias_ : 0.f;
+    weight.s[3] =  c == 0 ? weight_ : 0.f;
+    bias.s[3] = c == 0 ? bias_ : 0.f;
     ocl_runtime->SetKernelArg(kernel_, 1, outputs_[0]->Data());
-    ocl_runtime->SetKernelArg(kernel_, 2, weight_);
-    ocl_runtime->SetKernelArg(kernel_, 3, bias_);
-    ocl_runtime->SetKernelArg(kernel_, 4, element_num / C4NUM);
+    ocl_runtime->SetKernelArg(kernel_, 2, weight);
+    ocl_runtime->SetKernelArg(kernel_, 3, bias);
+    ocl_runtime->SetKernelArg(kernel_, 4, N * H * W);
+    ocl_runtime->SetKernelArg(kernel_, 5, C / C4NUM);
+    ocl_runtime->SetKernelArg(kernel_, 6, c);
   } else {
     ocl_runtime->SetKernelArg(kernel_, 1, inputs_[1]->Data());
     ocl_runtime->SetKernelArg(kernel_, 2, outputs_[0]->Data());
