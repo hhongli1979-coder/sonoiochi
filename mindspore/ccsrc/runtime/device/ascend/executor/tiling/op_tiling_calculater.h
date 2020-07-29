@@ -37,7 +37,7 @@ class OpTilingCalculater {
   }
 
   void Init();
-  bool CalculateTiling(const CNodePtr &cnode, NotNull<optiling::OpRunInfo *> op_run_info);
+  void CalculateTiling(const CNodePtr &cnode, NotNull<optiling::OpRunInfo *> op_run_info);
 
  private:
   OpTilingCalculater() = default;

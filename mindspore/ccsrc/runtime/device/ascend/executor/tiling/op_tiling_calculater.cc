@@ -56,7 +56,7 @@ void OpTilingCalculater::Init() {
   }
 }
 
-bool OpTilingCalculater::CalculateTiling(const CNodePtr &cnode, NotNull<optiling::OpRunInfo *> op_run_info) {
+void OpTilingCalculater::CalculateTiling(const CNodePtr &cnode, NotNull<optiling::OpRunInfo *> op_run_info) {
   optiling::TeOpParas op_param;
   std::string op_type = AnfAlgo::GetCNodeName(cnode);
   MS_LOG(INFO) << "[DynamicShape] calculate tiling, op_type:" << op_type;

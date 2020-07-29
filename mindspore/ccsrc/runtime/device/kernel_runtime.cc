@@ -862,10 +862,6 @@ bool KernelRuntime::SetDumpConf() {
   return ret;
 }
 
-uint8_t *KernelRuntime::MallocMem(MemType type, size_t size) {
-  mem_manager_->MallocMem(type, size);
-}
-
 DumpConfPtr KernelRuntime::GetDumpConf() { return dump_conf_ptr_; }
 #endif
 }  // namespace device

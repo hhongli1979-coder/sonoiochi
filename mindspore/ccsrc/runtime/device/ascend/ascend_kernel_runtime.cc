@@ -459,113 +459,115 @@ bool AscendKernelRuntime::GenExecutor(const session::KernelGraph *graph) {
 }
 
 bool AscendKernelRuntime::GenTask(const session::KernelGraph *graph) {
-  if (graph == nullptr) {
-    MS_EXCEPTION(NotExistsError) << "session::KernelGraph is NULL!";
-  }
-  MS_LOG(INFO) << "GenTask start. GraphId:" << graph->graph_id();
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  bool is_task_sink = context_ptr->enable_task_sink();
-  if (!is_task_sink) {
-    return true;
-  }
-#ifdef MEM_REUSE_DEBUG
-  if (!context_ptr->enable_mem_reuse()) {
-    // Get normal graph ir for memreuse
-    mindspore::memreuse::MemReuseChecker::GetInstance().CheckNormalIR(graph);
-  }
-#endif
-  vector<std::shared_ptr<TaskInfo>> task_info_list;
-  auto anf_node_list = graph->execution_order();
-  TaskGenerator::GenTasks(anf_node_list, &task_info_list, graph->graph_id());
-  // Store the task_info_list
-  auto insert_ret = task_map_.insert(std::make_pair(graph->graph_id(), task_info_list));
-  if (!insert_ret.second) {
-    MS_LOG(EXCEPTION) << "Duplicate GraphId! Please check in ascend_session.";
-  }
-  // Graph may have no compute node, such TensorAddGrad.
-  if (task_info_list.empty()) {
-    MS_LOG(WARNING) << "Graph " << graph->graph_id() << " have no compute node";
-    return true;
-  }
-  AscendStreamAssign &assign_instance = AscendStreamAssign::GetInstance();
-  AscendResourceMng &resource_manager = AscendResourceMng::GetInstance();
-  AscendLabelAssign &label_assign_instance = AscendLabelAssign::GetInstance();
-  // the streams' flag not HEAD_STREAM
-  std::vector<uint32_t> wait_active_stream_list;
-  assign_instance.GetWaitStreams(&wait_active_stream_list);
-  std::vector<uint32_t> force_copy_stream_list;
-  assign_instance.GetHcomStreams(&force_copy_stream_list);
-  MS_LOG(INFO) << "Call DavinciModel total stream num:" << resource_manager.get_cur_stream_num()
-               << ", total event num:" << resource_manager.get_cur_event_num()
-               << ", total label num:" << label_assign_instance.GetLabelNum(NOT_NULL(graph))
-               << ", wait_active_stream_list size:" << wait_active_stream_list.size()
-               << ", force_copy_stream_list size:" << force_copy_stream_list.size();
-  std::vector<std::shared_ptr<ge::model_runner::OpInfo>> empty_list;
-  auto model = std::make_shared<ge::model_runner::DavinciModel>(
-    task_info_list, empty_list, empty_list, empty_list, empty_list, wait_active_stream_list, force_copy_stream_list, 0,
-    0, 0, 0, 0, 0, resource_manager.get_cur_stream_num(), label_assign_instance.GetLabelNum(NOT_NULL(graph)),
-    resource_manager.get_cur_event_num(), 0);
-  auto ret = graph_model_map_.insert(std::make_pair(graph->graph_id(), model));
-  if (!ret.second) {
-    MS_LOG(EXCEPTION) << "Duplicate GraphId! Please check in ascend_session.";
-  }
-  MS_LOG(INFO) << "TaskGenerator GetTaskInfo end...";
+  GenExecutor(graph);
   return true;
+//  if (graph == nullptr) {
+//    MS_EXCEPTION(NotExistsError) << "session::KernelGraph is NULL!";
+//  }
+//  MS_LOG(INFO) << "GenTask start. GraphId:" << graph->graph_id();
+//  auto context_ptr = MsContext::GetInstance();
+//  MS_EXCEPTION_IF_NULL(context_ptr);
+//  bool is_task_sink = context_ptr->enable_task_sink();
+//  if (!is_task_sink) {
+//    return true;
+//  }
+//#ifdef MEM_REUSE_DEBUG
+//  if (!context_ptr->enable_mem_reuse()) {
+//    // Get normal graph ir for memreuse
+//    mindspore::memreuse::MemReuseChecker::GetInstance().CheckNormalIR(graph);
+//  }
+//#endif
+//  vector<std::shared_ptr<TaskInfo>> task_info_list;
+//  auto anf_node_list = graph->execution_order();
+//  TaskGenerator::GenTasks(anf_node_list, &task_info_list, graph->graph_id());
+//  // Store the task_info_list
+//  auto insert_ret = task_map_.insert(std::make_pair(graph->graph_id(), task_info_list));
+//  if (!insert_ret.second) {
+//    MS_LOG(EXCEPTION) << "Duplicate GraphId! Please check in ascend_session.";
+//  }
+//  // Graph may have no compute node, such TensorAddGrad.
+//  if (task_info_list.empty()) {
+//    MS_LOG(WARNING) << "Graph " << graph->graph_id() << " have no compute node";
+//    return true;
+//  }
+//  AscendStreamAssign &assign_instance = AscendStreamAssign::GetInstance();
+//  AscendResourceMng &resource_manager = AscendResourceMng::GetInstance();
+//  AscendLabelAssign &label_assign_instance = AscendLabelAssign::GetInstance();
+//  // the streams' flag not HEAD_STREAM
+//  std::vector<uint32_t> wait_active_stream_list;
+//  assign_instance.GetWaitStreams(&wait_active_stream_list);
+//  std::vector<uint32_t> force_copy_stream_list;
+//  assign_instance.GetHcomStreams(&force_copy_stream_list);
+//  MS_LOG(INFO) << "Call DavinciModel total stream num:" << resource_manager.get_cur_stream_num()
+//               << ", total event num:" << resource_manager.get_cur_event_num()
+//               << ", total label num:" << label_assign_instance.GetLabelNum(NOT_NULL(graph))
+//               << ", wait_active_stream_list size:" << wait_active_stream_list.size()
+//               << ", force_copy_stream_list size:" << force_copy_stream_list.size();
+//  std::vector<std::shared_ptr<ge::model_runner::OpInfo>> empty_list;
+//  auto model = std::make_shared<ge::model_runner::DavinciModel>(
+//    task_info_list, empty_list, empty_list, empty_list, empty_list, wait_active_stream_list, force_copy_stream_list, 0,
+//    0, 0, 0, 0, 0, resource_manager.get_cur_stream_num(), label_assign_instance.GetLabelNum(NOT_NULL(graph)),
+//    resource_manager.get_cur_event_num(), 0);
+//  auto ret = graph_model_map_.insert(std::make_pair(graph->graph_id(), model));
+//  if (!ret.second) {
+//    MS_LOG(EXCEPTION) << "Duplicate GraphId! Please check in ascend_session.";
+//  }
+//  MS_LOG(INFO) << "TaskGenerator GetTaskInfo end...";
+//  return true;
 }
 
 bool AscendKernelRuntime::LoadTask(const session::KernelGraph *graph) {
-  if (graph == nullptr) {
-    MS_EXCEPTION(NotExistsError) << "Null pointer graph, LoadTask failed. ";
-  }
-  MS_LOG(INFO) << "LoadTask start. GraphId:" << graph->graph_id();
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  bool is_task_sink = context_ptr->enable_task_sink();
-  if (!is_task_sink) {
-    return true;
-  }
-
-  if (GraphWithEmptyTaskList(graph)) {
-    MS_LOG(WARNING) << "LoadTask end, task list is empty";
-    return true;
-  }
-
-  auto model_iter = graph_model_map_.find(graph->graph_id());
-  if (model_iter == graph_model_map_.end()) {
-    MS_LOG(ERROR) << "GraphId:" << graph->graph_id() << " Invalid! Graph LoadTask without GenTask.";
-    return false;
-  }
-
-  std::shared_ptr<ge::ModelListener> listener;
-  MS_LOG(INFO) << "LoadDavinciModel mode_id:" << model_iter->first;
-  bool status =
-    ModelRunner::Instance().LoadDavinciModel(device_id_, 0, model_iter->first, model_iter->second, listener);
-  if (!status) {
-    MS_LOG(EXCEPTION) << "Load Model Failed";
-  }
-
-  std::function<void *()> model_handle =
-    std::bind(&ModelRunner::GetModelHandle, &ModelRunner::Instance(), model_iter->first);
-  DistributeDebugTask(NOT_NULL(graph), NOT_NULL(model_handle));
-
-  status = ModelRunner::Instance().DistributeTask(model_iter->first);
-  if (!status) {
-    MS_LOG(EXCEPTION) << "Distribute Task Failed";
-  }
-
-  if (ProfilingManager::GetInstance().IsProfiling()) {
-    auto task_ids = ModelRunner::Instance().GetTaskIdList(model_iter->first);
-    auto stream_ids = ModelRunner::Instance().GetStreamIdList(model_iter->first);
-    ProfilingUtils::ReportProfilingData(task_ids, stream_ids, NOT_NULL(graph));
-  }
-
-  LaunchDataDump(graph->graph_id());
-
-  if (!ModelRunner::Instance().LoadModelComplete(model_iter->first)) {
-    MS_LOG(ERROR) << "Call ge runtime LoadModelComplete failed";
-    return false;
-  }
+//  if (graph == nullptr) {
+//    MS_EXCEPTION(NotExistsError) << "Null pointer graph, LoadTask failed. ";
+//  }
+//  MS_LOG(INFO) << "LoadTask start. GraphId:" << graph->graph_id();
+//  auto context_ptr = MsContext::GetInstance();
+//  MS_EXCEPTION_IF_NULL(context_ptr);
+//  bool is_task_sink = context_ptr->enable_task_sink();
+//  if (!is_task_sink) {
+//    return true;
+//  }
+//
+//  if (GraphWithEmptyTaskList(graph)) {
+//    MS_LOG(WARNING) << "LoadTask end, task list is empty";
+//    return true;
+//  }
+//
+//  auto model_iter = graph_model_map_.find(graph->graph_id());
+//  if (model_iter == graph_model_map_.end()) {
+//    MS_LOG(ERROR) << "GraphId:" << graph->graph_id() << " Invalid! Graph LoadTask without GenTask.";
+//    return false;
+//  }
+//
+//  std::shared_ptr<ge::ModelListener> listener;
+//  MS_LOG(INFO) << "LoadDavinciModel mode_id:" << model_iter->first;
+//  bool status =
+//    ModelRunner::Instance().LoadDavinciModel(device_id_, 0, model_iter->first, model_iter->second, listener);
+//  if (!status) {
+//    MS_LOG(EXCEPTION) << "Load Model Failed";
+//  }
+//
+//  std::function<void *()> model_handle =
+//    std::bind(&ModelRunner::GetModelHandle, &ModelRunner::Instance(), model_iter->first);
+//  DistributeDebugTask(NOT_NULL(graph), NOT_NULL(model_handle));
+//
+//  status = ModelRunner::Instance().DistributeTask(model_iter->first);
+//  if (!status) {
+//    MS_LOG(EXCEPTION) << "Distribute Task Failed";
+//  }
+//
+//  if (ProfilingManager::GetInstance().IsProfiling()) {
+//    auto task_ids = ModelRunner::Instance().GetTaskIdList(model_iter->first);
+//    auto stream_ids = ModelRunner::Instance().GetStreamIdList(model_iter->first);
+//    ProfilingUtils::ReportProfilingData(task_ids, stream_ids, NOT_NULL(graph));
+//  }
+//
+//  LaunchDataDump(graph->graph_id());
+//
+//  if (!ModelRunner::Instance().LoadModelComplete(model_iter->first)) {
+//    MS_LOG(ERROR) << "Call ge runtime LoadModelComplete failed";
+//    return false;
+//  }
   return true;
 }
 
@@ -637,30 +639,32 @@ bool AscendKernelRuntime::RunExecutorAsync(const session::KernelGraph *graph) {
 }
 
 bool AscendKernelRuntime::RunTask(const session::KernelGraph *graph) {
-  MS_EXCEPTION_IF_NULL(graph);
-  MS_LOG(INFO) << "RunTask start. GraphId:" << graph->graph_id();
-
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  ge::InputData input_tensors = ge::InputData();
-  ge::OutputData *output_tensors = nullptr;
-  if (GraphWithEmptyTaskList(graph)) {
-    MS_LOG(WARNING) << "RunTask end, no task info found";
-    return true;
-  }
-
-  if (!CheckGraphIdValid(graph->graph_id())) {
-    MS_LOG(ERROR) << "GraphId:" << graph->graph_id() << " Invalid! Graph RunTask without GenTask.";
-    return false;
-  }
-
-  bool status = ModelRunner::Instance().RunModel(graph->graph_id(), input_tensors, output_tensors);
-  if (!status) {
-    MS_LOG(ERROR) << "Run task failed";
-    DebugTaskIdName(graph->graph_id());
-    return false;
-  }
+  RunExecutorAsync(graph);
   return true;
+//  MS_EXCEPTION_IF_NULL(graph);
+//  MS_LOG(INFO) << "RunTask start. GraphId:" << graph->graph_id();
+//
+//  auto context_ptr = MsContext::GetInstance();
+//  MS_EXCEPTION_IF_NULL(context_ptr);
+//  ge::InputData input_tensors = ge::InputData();
+//  ge::OutputData *output_tensors = nullptr;
+//  if (GraphWithEmptyTaskList(graph)) {
+//    MS_LOG(WARNING) << "RunTask end, no task info found";
+//    return true;
+//  }
+//
+//  if (!CheckGraphIdValid(graph->graph_id())) {
+//    MS_LOG(ERROR) << "GraphId:" << graph->graph_id() << " Invalid! Graph RunTask without GenTask.";
+//    return false;
+//  }
+//
+//  bool status = ModelRunner::Instance().RunModel(graph->graph_id(), input_tensors, output_tensors);
+//  if (!status) {
+//    MS_LOG(ERROR) << "Run task failed";
+//    DebugTaskIdName(graph->graph_id());
+//    return false;
+//  }
+//  return true;
 }
 
 bool AscendKernelRuntime::SyncStream() {

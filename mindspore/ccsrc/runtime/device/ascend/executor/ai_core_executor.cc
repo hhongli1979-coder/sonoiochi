@@ -72,7 +72,7 @@ bool AiCoreExecutor::UpdateArgs() {
   // Update workspace
   if (!workspace_.empty()) {
     (void)std::transform(std::begin(workspace_), std::end(workspace_), std::back_inserter(runtime_args_),
-                         [](const AddressPtr &addr) -> void * { return addr->addr; });
+                         [](void *addr) -> void * { return addr; });
   }
 
   if (IsDynamicShape() && !tiling_data_.empty()) {

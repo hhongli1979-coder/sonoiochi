@@ -73,7 +73,7 @@ class KernelRuntime {
   virtual void AssignStaticMemoryValueNode(session::KernelGraph *graph);
   virtual void ClearGraphRuntimeResource(uint32_t graph_id);
   virtual bool SyncStream() = 0;
-  virtual uint8_t *MallocMem(MemType type, size_t size);
+  uint8_t *MallocMem(MemType type, size_t size) { return mem_manager_->MallocMem(type, size); }
   static void GenLaunchArgs(const mindspore::kernel::KernelMod &kernel_mod, const AnfNodePtr &kernel,
                             AddressPtrList *kernel_inputs, AddressPtrList *kernel_workspaces, AddressPtrList *kernel_outputs);
 
