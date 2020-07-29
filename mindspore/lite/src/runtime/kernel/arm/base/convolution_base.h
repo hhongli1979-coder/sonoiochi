@@ -26,10 +26,9 @@
 #include <android/log.h>
 #endif
 #include "src/lite_kernel.h"
-
 #include "include/context.h"
-
 #include "src/runtime/kernel/arm/base/layout_transform.h"
+#include "src/runtime/kernel/arm/opclib/optimized_kernel.h"
 
 using mindspore::lite::Context;
 using mindspore::schema::PadMode;
@@ -65,6 +64,7 @@ class ConvolutionBaseCPUKernel : public LiteKernel {
   LayoutConvertor convert_func_;
 };
 void ComputeQuantOutRange(ConvParameter *conv_param);
+void CheckSupportFP16(bool *support_fp16);
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_BASE_CONVOLUTION_BASE_H_
