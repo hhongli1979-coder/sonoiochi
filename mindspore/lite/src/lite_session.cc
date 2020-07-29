@@ -208,7 +208,7 @@ int LiteSession::RunGraph() {
   return executor.Run(this->inputs, this->outputs, this->kernels, this->context->allocator.get());
 }
 
-int LiteSession::RunGraph(const kernel::KernelCallBack &before, const kernel::KernelCallBack &after) {
+int LiteSession::RunGraph(const session::KernelCallBack &before, const session::KernelCallBack &after) {
   MS_EXCEPTION_IF_NULL(this->context);
   Executor executor;
   return executor.Run(this->inputs, this->outputs, this->kernels, this->context->allocator.get(), before, after);
