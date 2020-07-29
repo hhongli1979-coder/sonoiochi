@@ -312,6 +312,15 @@ void *LiteTensor::MutableData() const {
 LiteTensor::~LiteTensor() { delete this->tensor_impl_; }
 
 void LiteTensor::SetTensorImpl(tensor::Tensor *tensor) { this->tensor_impl_ = tensor; }
+std::vector<tensor::LiteTensor *> *TurnTensorToLiteTensor(std::vector<tensor::Tensor *> data) {
+  std::vector<tensor::LiteTensor *> *MS_data = nullptr;
+  for (int i = 0; i < data.size(); i++) {
+    auto ts = data[i];
+    auto ms_ts = lite::tensor::LiteTensor(ts);
+    MS_data->at(i) = &ms_ts;
+  }
+  return MS_data;
+}
 }  // namespace tensor
 }  // namespace lite
 namespace tensor {

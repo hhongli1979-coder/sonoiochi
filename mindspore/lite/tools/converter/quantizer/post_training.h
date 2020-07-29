@@ -71,7 +71,7 @@ class PostTrainingQuantizer : public Quantizer {
 
   STATUS PreProcess();
 
-  STATUS CheckTensorVec(const std::string &nodeName, const std::vector<tensor::Tensor *> &tensorVec) const;
+  STATUS CheckTensorVec(const std::string &nodeName, const std::vector<tensor::LiteTensor *> *tensorVec) const;
 
   STATUS DoInference();
 
