@@ -40,9 +40,7 @@ namespace mindspore {
 template <typename T>
 class PBase {
  public:
-  bool CheckFunc(const PredicateFuncType &func, const AnfNodePtr &node) {
-    return func(get_object().GetNode(node));
-  }
+  bool CheckFunc(const PredicateFuncType &func, const AnfNodePtr &node) { return func(get_object().GetNode(node)); }
 
   const T &get_object() const { return *static_cast<const T *>(this); }
 
@@ -93,6 +91,7 @@ class PBinOperation : public PBase<PBinOperation<T, T2> > {
  public:
   PBinOperation(const PrimitivePtr &prim, const T &x, const T2 &y, bool is_commutative = false)
       : prim_(prim), x_(x), y_(y), is_commutative_(is_commutative) {}
+  ~PBinOperation() = default;
 
   AnfNodePtr GetNode(const AnfNodePtr &node) const {
     AnfNodePtr lhs = x_.GetNode(node->func_graph());
@@ -229,8 +228,8 @@ class PCNode : public PBase<PCNode<TArgs...> > {
       // Pattern must exactly match the number of Node inputs.
       if (!has_min_extra_nodes_) {
         // Inputs in Node perfectly match number of tokens in Pattern.
-        if ((inputs.size() - 1) == pattern_arg_len) {
-          AnfNodePtrList tokens(inputs.begin() + 1, inputs.end());
+        if (inputs.size() == pattern_arg_len) {
+          AnfNodePtrList tokens(inputs.begin(), inputs.end());
           tuple_utils::PTupleCapture capture_func(tokens);
           tuple_utils::apply_func_tuple(&capture_func, args_);
           return capture_func.captured_;
@@ -240,14 +239,14 @@ class PCNode : public PBase<PCNode<TArgs...> > {
 
       // Pattern may accept extra (non specified) nodes at the end of the CNode
       // There must be at least `min_extra_nodes` additional nodes in the inputs.
-      if ((inputs.size() - 1) >= pattern_arg_len + min_extra_nodes_) {
-        AnfNodePtrList tokens(inputs.begin() + 1, inputs.begin() + 1 + pattern_arg_len);
+      if (inputs.size() >= pattern_arg_len + min_extra_nodes_) {
+        AnfNodePtrList tokens(inputs.begin(), inputs.begin() + pattern_arg_len);
         tuple_utils::PTupleCapture capture_func(tokens);
         tuple_utils::apply_func_tuple(&capture_func, args_);
         // If it could capture the initial set of nodes specified in the Pattern
         // and there are enough extra inputs to add
-        if (capture_func.captured_ && inputs.size() > pattern_arg_len + 1) {
-          extra_nodes_.insert(extra_nodes_.end(), inputs.begin() + 1 + pattern_arg_len, inputs.end());
+        if (capture_func.captured_ && inputs.size() > pattern_arg_len) {
+          extra_nodes_.insert(extra_nodes_.end(), inputs.begin() + pattern_arg_len, inputs.end());
           return true;
         }
         return capture_func.captured_;
@@ -284,6 +283,7 @@ template <typename... TArgs>
 class PPrimitive : public PBase<PPrimitive<TArgs...> > {
  public:
   explicit PPrimitive(const PrimitivePtr &prim, const TArgs &... args) : prim_(prim), args_(args...) {}
+  ~PPrimitive() = default;
 
   AnfNodePtr GetNode(const AnfNodePtr &node) const {
     tuple_utils::PTupleGetNode get_node(node);
@@ -380,6 +380,7 @@ class PConstant : public PBase<PConstant<T> > {
         check_value_(check_value),
         is_scalar_(is_scalar) {}
 
+  ~PConstant() = default;
   // Sets as_node_ as the node received as argument to produce a same-shape node with GetNode
   const PConstant<T> &WithShapeAs(const AnfNodePtr &node) const {
     if (node == nullptr) {
@@ -445,7 +446,6 @@ class PConstant : public PBase<PConstant<T> > {
   }
 
   bool TryCapture_(const AnfNodePtr &node) const {
-    // if (IsValueNode<Value>(node)) {
     if (node->isa<ValueNode>()) {
       // If any_value_ is set don't check for the node's value. Just capture it.
       if (any_value_) {
@@ -487,16 +487,18 @@ class PConstant : public PBase<PConstant<T> > {
     TypeId tensor_type = tensor_ptr->Dtype()->type_id();
     if ((tensor_type == TypeId::kNumberTypeFloat32) || (tensor_type == TypeId::kNumberTypeFloat)) {
       float *data2 = reinterpret_cast<float *>(tensor_ptr->data_c());
+      auto threshold = FLT_EPSILON * FLT_EPSILON;
       for (int i = 0; i < tensor_ptr->DataSize(); i++) {
-        if (fabs(data2[i] - check_value_) > FLT_EPSILON) {
+        if (fabs(data2[i] - check_value_) > threshold) {
           return false;
         }
       }
       return true;
     } else if (tensor_type == TypeId::kNumberTypeFloat64) {
       double *data2 = reinterpret_cast<double *>(tensor_ptr->data_c());
+      auto threshold = DBL_EPSILON * DBL_EPSILON;
       for (int i = 0; i < tensor_ptr->DataSize(); i++) {
-        if (fabs(data2[i] - check_value_) > DBL_EPSILON) {
+        if (fabs(data2[i] - check_value_) > threshold) {
           return false;
         }
       }
@@ -558,7 +560,9 @@ class PConstant : public PBase<PConstant<T> > {
     char *data = reinterpret_cast<char *>(new_tensor_ptr->data_c());
 
     if (x == nullptr) {
-      memset_s(data, mem_size, 0, mem_size);
+      if (memset_s(data, mem_size, 0, mem_size) != 0) {
+        return nullptr;
+      }
       auto new_vnode = NewValueNode(new_tensor_ptr);
       new_vnode->set_abstract(new_tensor_ptr->ToAbstract());
       return new_vnode;
@@ -590,14 +594,19 @@ class PConstant : public PBase<PConstant<T> > {
     if ((x_tensor_ptr->DataSize() > 1) && (x_tensor_ptr->DataSize() != new_tensor_ptr->DataSize())) {
       return nullptr;
     }
+    int ret = 0;
     char *source_data = reinterpret_cast<char *>(GetPointerToTensorData(x));
     if (x_tensor_ptr->DataSize() == 1) {
       for (int i = 0; i < new_tensor_ptr->ElementsNum(); i++) {
-        memcpy_s(data + i * GetTypeByte(tensor_type_ptr), GetTypeByte(tensor_type_ptr), source_data,
-                 GetTypeByte(tensor_type_ptr));
+        ret = memcpy_s(data + i * GetTypeByte(tensor_type_ptr), GetTypeByte(tensor_type_ptr), source_data,
+                       GetTypeByte(tensor_type_ptr));
       }
     } else {
-      memcpy_s(data, mem_size, source_data, mem_size);
+      ret = memcpy_s(data, mem_size, source_data, mem_size);
+    }
+    if (ret != 0) {
+      MS_LOG(EXCEPTION) << "memcpy_s error, errorno " << ret << ", source size " << mem_size << "dest size"
+                        << new_tensor_ptr->DataSize();
     }
     auto new_vnode = NewValueNode(new_tensor_ptr);
     new_vnode->set_abstract(new_tensor_ptr->ToAbstract());
@@ -617,7 +626,9 @@ class PConstant : public PBase<PConstant<T> > {
     size_t mem_size = GetTypeByte(tensor_type_ptr) * IntToSize(new_tensor_ptr->ElementsNum());
     char *data = reinterpret_cast<char *>(new_tensor_ptr->data_c());
 
-    memset_s(data, mem_size, value, mem_size);
+    if (memset_s(data, mem_size, value, mem_size) != 0) {
+      return nullptr;
+    }
     auto new_vnode = NewValueNode(new_tensor_ptr);
     new_vnode->set_abstract(new_tensor_ptr->ToAbstract());
     return new_vnode;
@@ -728,7 +739,7 @@ class PConstant : public PBase<PConstant<T> > {
           ret = memcpy_s(data, mem_size, data_out, mem_size);
           delete[] reinterpret_cast<int *>(data_out);
         } else {
-          // Un-support data types
+          // Unsupported data types
           return nullptr;
         }
       }

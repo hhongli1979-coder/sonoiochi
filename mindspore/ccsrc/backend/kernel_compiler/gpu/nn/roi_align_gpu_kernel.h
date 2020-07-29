@@ -49,14 +49,14 @@ class ROIAlignGpuFwdKernel : public GpuKernel {
     // Get the number of input args
     size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
     if (input_num != 2) {
-      MS_LOG(ERROR) << "Input number is " << input_num << ", but RioAlign needs 2 input.";
+      MS_LOG(ERROR) << "Input number is " << input_num << ", but ROIAlign needs 2 input.";
       return false;
     }
 
     // Get the number of output args
     size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
     if (output_num != 1) {
-      MS_LOG(ERROR) << "Output number is " << output_num << ", but RioAlign needs 1 output.";
+      MS_LOG(ERROR) << "Output number is " << output_num << ", but ROIAlign needs 1 output.";
       return false;
     }
 
@@ -65,17 +65,18 @@ class ROIAlignGpuFwdKernel : public GpuKernel {
     auto rois_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
 
     auto x_shape_size = x_shape.size();
-    if (x_shape_size < 2) {
-      MS_LOG(ERROR) << "x shape szie is " << x_shape_size << ", but at lease 2D.";
+    if (x_shape_size != 4) {
+      MS_LOG(ERROR) << "x shape size is " << x_shape_size << ", but shoud be 4.";
       return false;
     }
 
     // Get channels, height & width
-    channels_ = x_shape_size >= 3 ? x_shape[x_shape_size - 3] : 1;
-    height_ = x_shape[x_shape_size - 2];
-    width_ = x_shape[x_shape_size - 1];
-    x_shape_ = {channels_, height_, width_};
-    x_size_ = channels_ * height_ * width_ * sizeof(T);
+    int batch_N = x_shape[0];
+    channels_ = x_shape[1];
+    height_ = x_shape[2];
+    width_ = x_shape[3];
+    x_shape_ = {batch_N, channels_, height_, width_};
+    x_size_ = batch_N * channels_ * height_ * width_ * sizeof(T);
 
     // Get rois rows and cols
     roi_rows_ = rois_shape[0];
