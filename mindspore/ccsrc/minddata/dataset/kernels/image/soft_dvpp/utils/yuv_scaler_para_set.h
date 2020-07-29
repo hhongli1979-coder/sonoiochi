@@ -19,7 +19,7 @@
 
 #include <functional>
 #include <string>
-#include "minddata/dataset/kernels/image/soft_dvpp/utils//soft_dp_log.h"
+#include "minddata/dataset/kernels/image/soft_dvpp/utils/soft_dp_log.h"
 
 const uint32_t maxFileCount = 10;
 const uint32_t kMaxParaCount = 2048;
