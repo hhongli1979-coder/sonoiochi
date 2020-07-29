@@ -581,6 +581,7 @@ bool TbeKernelBuild::GetIOSize(const nlohmann::json &kernel_json, std::vector<si
         if (j == SIZE_MAX) {
           // TODO: Hard code for unsorted_segment_sum
           size_i *= 8192;
+          continue;
         }
         size_i *= static_cast<size_t>(j);
       }
