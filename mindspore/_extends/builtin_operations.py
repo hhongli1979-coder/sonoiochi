@@ -17,7 +17,7 @@ import numpy as np
 from mindspore.ops import functional as F
 from mindspore.common.tensor import Tensor
 from mindspore.common.dtype import dtype_to_nptype, get_py_obj_dtype
-
+import mindspore.common.dtype as mstype
 
 def scalar_add(x, y):
     """Implement `scalar_add`."""
@@ -176,9 +176,14 @@ def stop_gradient(x):
 
 def mixed_precision_cast(dst_type, x):
     """Implement `mixed_precision_cast`."""
+    def cast_inner(data):
+        if data.dtype in (mstype.float32, mstype.float16):
+            return F.cast(data, dst_type)
+        return data
+
     if isinstance(x, tuple):
         res = list()
         for item in x:
-            res.append(F.cast(item, dst_type))
+            res.append(cast_inner(item))
         return tuple(res)
-    return F.cast(x, dst_type)
+    return cast_inner(x)
