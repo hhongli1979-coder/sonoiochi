@@ -22,6 +22,7 @@
 
 #include "src/kernel_registry.h"
 #include "src/runtime/kernel/arm/opclib/pack.h"
+#include "src/runtime/kernel/arm/opclib/pack_ext.h"
 #include "src/runtime/kernel/arm/fp32/gemm.h"
 
 

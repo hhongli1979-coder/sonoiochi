@@ -6,6 +6,7 @@
 #include "common/common_test.h"
 
 #include "src/common/file_utils.h"
+#include "src/common/file_utils_ext.h"
 #include "mindspore/lite/src/kernel_registry.h"
 #include "mindspore/lite/src/ir/tensor.h"
 #include "mindspore/lite/src/lite_kernel.h"

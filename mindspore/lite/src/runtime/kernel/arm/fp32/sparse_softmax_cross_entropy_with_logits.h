@@ -18,7 +18,7 @@
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SOFTMAX_CROSS_ENTROPY_H
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
-#include "src/runtime/kernel/arm/opclib/fp32/softmax.h"
+#include "src/runtime/kernel/arm/opclib/fp32/softmax_grad.h"
 #include "src/runtime/kernel/arm/opclib/fp32/arithmetic.h"
 
 namespace mindspore::kernel {

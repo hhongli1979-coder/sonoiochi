@@ -39,10 +39,5 @@ int ReduceProd(const int outer_size, const int inner_size, const int axis_size, 
                const int *src_shape, float *dst_data, const int tid, const int thread_num);
 int ReduceSumSquare(const int outer_size, const int inner_size, const int axis_size, const float *src_data,
                     const int *src_shape, float *dst_data, const int tid, const int thread_num);
-                    void ReduceMeanByAxes(const float *input_data, int *input_iter, const int *input_dims, int input_num_dims,
-                      const int *axes, int num_axes, float *output_data, const int *output_dims, int output_num_dims);
-
-float ReduceMeanAll(const float *src, int size);
-void ReduceSumByAxes(const float *input, const int *input_dims, float *output, const int *output_dims, int num_dims);
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_FP32_REDUCE_H_

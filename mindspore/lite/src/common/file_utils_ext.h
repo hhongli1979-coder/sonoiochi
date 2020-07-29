@@ -14,20 +14,15 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_PASS_FUSION_CONV_BIASADD_FUSION_H_
-#define MINDSPORE_LITE_SRC_PASS_FUSION_CONV_BIASADD_FUSION_H_
+#ifndef MINDSPORE_LITE_COMMON_FILE_UTILS_EXT_H_
+#define MINDSPORE_LITE_COMMON_FILE_UTILS_EXT_H_
+#include <string>
 
-#include "mindspore/lite/src/pass/common/optimizer.h"
 
 namespace mindspore {
-namespace opt {
-class ConvBiasaddFusion : public PatternProcessPass {
- public:
-  explicit ConvBiasaddFusion(bool multigraph = true) : PatternProcessPass("conv_biasadd_fusion", multigraph) {}
-  ~ConvBiasaddFusion() override = default;
-  const BaseRef DefinePattern() const override;
-  const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
-};
-}  // namespace opt
+namespace lite {
+int CompareRelativeOutput(float *output_data, std::string file_path);
+
+}
 }  // namespace mindspore
-#endif  // MINDSPORE_LITE_SRC_PASS_FUSION_CONV_BIASADD_FUSION_H_
+#endif  // MINDSPORE_LITE_COMMON_FILE_UTILS_EXT_H_

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "src/ops/ops.h"
+#include "src/ops/ops_ext.h"
 #include "include/errorcode.h"
 #include "utils/log_adapter.h"
 #include "src/ir/tensor.h"

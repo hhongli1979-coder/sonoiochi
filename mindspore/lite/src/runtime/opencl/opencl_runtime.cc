@@ -23,7 +23,7 @@
 #include "src/runtime/kernel/opencl/utils.h"
 #include "src/runtime/opencl/opencl_allocator.h"
 #ifdef PROGRAM_WITH_IL
-#include "src/runtime/kernel/opencl/cl/program.inc"
+#include "src/backend/opencl/cl/program.inc"
 #endif
 
 #ifndef ROUND_UP

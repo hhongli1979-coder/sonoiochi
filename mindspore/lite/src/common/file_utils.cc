@@ -123,36 +123,6 @@ void CompareOutput(float *output_data, std::string file_path) {
   CompareOutputData(output_data, ground_truth, output_num);
 }
 
-static int CompareOutputRelativeData(float *output_data, float *correct_data, int data_size) {
-  float error = 0;
-
-//relative error
-  float diffSum = 0.0f;
-  float sum=0.0f;
-  for(int i=0;i<data_size;i++){
-      sum+=fabsf(correct_data[i]);
-  }  
-  for(int i=0;i<data_size;i++) {
-      float diff = fabsf(output_data[i]-correct_data[i]);
-      diffSum += diff;
-  }    
-  error = diffSum/sum;
-  if (error > 1e-4) {
-    printf("has accuracy error!\n");
-    printf("%f\n", error);
-    return 1;
-  }
-  return 0;
-}
-
-int CompareRelativeOutput(float *output_data, std::string file_path) {
-  size_t output_size;
-  auto ground_truth = reinterpret_cast<float *>(mindspore::lite::ReadFile(file_path.c_str(), &output_size));
-  size_t output_num = output_size / sizeof(float);
-  printf("output num : %zu\n", output_num);
-  return CompareOutputRelativeData(output_data, ground_truth, output_num);
-}
-
 // std::string GetAndroidPackageName() {
 //  static std::string packageName;
 //

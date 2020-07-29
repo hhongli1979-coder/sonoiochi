@@ -562,29 +562,6 @@ class DepthToSpace : public Primitive {
   int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) override;
 };
 
-class BiasGrad : public Primitive {
- public:
-  explicit BiasGrad(schema::Primitive *primitive) : Primitive(primitive){};
-  const schema::BiasGrad *GetAttribute() const { return this->primitive->value_as_BiasGrad(); }
-  int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) override;
-};
-
-class SoftmaxCrossEntropy : public Primitive {
- public:
-  explicit SoftmaxCrossEntropy(schema::Primitive *primitive) : Primitive(primitive){};
-  const schema::SoftmaxCrossEntropy *GetAttribute() const { return this->primitive->value_as_SoftmaxCrossEntropy(); }
-  int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) override;
-};
-
-class OptMomentum : public Primitive {
- public:
-  explicit OptMomentum(schema::Primitive *primitive) : Primitive(primitive){};
-  const schema::OptMomentum *GetAttribute() const { return this->primitive->value_as_OptMomentum(); }
-  int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) override;
-};
-
-
-
 class Resize : public Primitive {
  public:
   explicit Resize(schema::Primitive *primitive) : Primitive(primitive) {}
