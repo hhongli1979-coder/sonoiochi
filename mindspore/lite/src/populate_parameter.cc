@@ -62,6 +62,7 @@
 #include "src/runtime/kernel/arm/opclib/fp32/unsqueeze.h"
 #include "src/runtime/kernel/arm/opclib/fp32/one_hot.h"
 #include "src/runtime/kernel/arm/opclib/fp32/strided_slice.h"
+#include "src/runtime/kernel/arm/opclib/fp32/space_to_depth.h"
 
 namespace mindspore::kernel {
 FillParameter *PopulateFillParam(const lite::Primitive *primitive) {
@@ -803,6 +804,22 @@ DepthToSpaceParameter *PopulateDepthToSpaceParam(const lite::Primitive *primitiv
   auto param = primitive->Value()->value_as_DepthToSpace();
   parameter->op_parameter_.type_ = primitive->Type();
   parameter->block_size_ = param->blockSize();
+  return parameter;
+}
+
+SpaceToDepthParameter *PopulateSpaceToDepthParam(const lite::Primitive *primitive) {
+  SpaceToDepthParameter *parameter = new (std::nothrow) SpaceToDepthParameter();
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "new SpaceToDepthParameter failed.";
+    return nullptr;
+  }
+  auto param = primitive->Value()->value_as_DepthToSpace();
+  parameter->op_parameter_.type_ = primitive->Type();
+  parameter->block_size_ = param->blockSize();
+  if (param->format() != schema::Format_NHWC) {
+    MS_LOG(ERROR) << "Currently only NHWC format is supported.";
+    return nullptr;
+  }
   return parameter;
 }
 

@@ -660,6 +660,13 @@ class StridedSlice : public Primitive {
   std::vector<int> new_axis_mask_;
   std::vector<int> shrink_axis_mask_;
 };
+
+class SpaceToDepth : public Primitive {
+ public:
+  explicit SpaceToDepth(schema::Primitive *primitive) : Primitive(primitive) {}
+  const schema::SpaceToDepth *GetAttribute() const { return this->primitive->value_as_SpaceToDepth(); }
+  int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) override;
+};
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_OPS_OPS_H_

@@ -16,6 +16,7 @@ set(ANF_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/../../../core/ir/func_graph_extends.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../../core/ir/manager.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../../core/ir/primitive.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../../core/ir/tensor.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../../core/ir/visitor.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../../core/ir/meta_tensor_extends.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../../core/ir/dtype.cc
@@ -74,6 +75,8 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/../../src/gllo/common/visit.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../src/gllo/common/utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../src/gllo/fusion/conv_biasadd_fusion.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../src/gllo/fusion/conv_activation_fusion.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../src/gllo/fusion/conv_scale_fusion.cc
         )
 
 add_subdirectory(parser/caffe)

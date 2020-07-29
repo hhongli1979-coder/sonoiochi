@@ -32,6 +32,7 @@ if(BUILD_CONVERTER)
             ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/func_graph_extends.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/manager.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/primitive.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/tensor.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/visitor.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/meta_tensor_extends.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/dtype.cc
@@ -191,6 +192,8 @@ if(BUILD_CONVERTER)
             ${LITE_DIR}/src/gllo/common/visit.cc
             ${LITE_DIR}/src/gllo/common/utils.cc
             ${LITE_DIR}/src/gllo/fusion/conv_biasadd_fusion.cc
+            ${LITE_DIR}/src/gllo/fusion/conv_activation_fusion.cc
+            ${LITE_DIR}/src/gllo/fusion/conv_scale_fusion.cc
             )
 endif()
 ### train
