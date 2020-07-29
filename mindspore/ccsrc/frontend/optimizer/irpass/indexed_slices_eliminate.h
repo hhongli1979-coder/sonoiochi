@@ -20,10 +20,10 @@
 #include <vector>
 #include <algorithm>
 
+#include "frontend/operator/ops.h"
+#include "frontend/optimizer/anf_visitor.h"
 #include "frontend/optimizer/irpass.h"
 #include "frontend/optimizer/optimizer.h"
-#include "frontend/optimizer/anf_visitor.h"
-#include "frontend/operator/ops.h"
 
 namespace mindspore {
 namespace opt {
@@ -31,43 +31,16 @@ namespace irpass {
 // {prim::kPrimIndexedSlicesGetIndices, {prim::kPrimMakeIndexedSlices, Xs}}
 // {prim::kPrimIndexedSlicesGetValues, {prim::kPrimMakeIndexedSlices, Xs}}
 // {prim::kPrimIndexedSlicesGetDenseShape, {prim::kPrimMakeIndexedSlices, Xs}}
-class IndexedSlicesEliminater : public AnfVisitor {
+class IndexedSlicesEliminater : public OptimizerCaller {
  public:
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
-    Reset();
-    AnfVisitor::Match(prim::kPrimIndexedSlicesGetIndices, {IsCNode})(node);
-
-    if (is_match_) {
-      return tuple_->input(1);
-    }
-    AnfVisitor::Match(prim::kPrimIndexedSlicesGetValues, {IsCNode})(node);
-
-    if (is_match_) {
-      return tuple_->input(2);
-    }
-    AnfVisitor::Match(prim::kPrimIndexedSlicesGetDenseShape, {IsCNode})(node);
-
-    if (is_match_) {
-      return tuple_->input(3);
-    }
+    PatternNode x, y, z;
+    auto slices = PPrimitive(prim::kPrimMakeIndexedSlices, x, y, z).MinExtraNodes(0);
+    MATCH_REPLACE(node, PPrimitive(prim::kPrimIndexedSlicesGetIndices, slices), x);
+    MATCH_REPLACE(node, PPrimitive(prim::kPrimIndexedSlicesGetValues, slices), y);
+    MATCH_REPLACE(node, PPrimitive(prim::kPrimIndexedSlicesGetDenseShape, slices), z);
     return nullptr;
   }
-
-  void Visit(const CNodePtr &cnode) override {
-    if (IsPrimitiveCNode(cnode, prim::kPrimMakeIndexedSlices)) {
-      tuple_ = cnode;
-      is_match_ = true;
-    }
-  }
-
-  void Reset() {
-    tuple_ = nullptr;
-    is_match_ = false;
-  }
-
- private:
-  bool is_match_{false};
-  CNodePtr tuple_{nullptr};
 };
 }  // namespace irpass
 }  // namespace opt
