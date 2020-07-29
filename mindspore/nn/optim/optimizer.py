@@ -287,29 +287,6 @@ class Optimizer(Cell):
                 if not isinstance(param, Parameter):
                     raise TypeError("The group param should be an iterator of Parameter type.")
 
-    def _check_group_params(self, parameters):
-        """Check group params."""
-        parse_keys = ['params', 'lr', 'weight_decay', 'order_params']
-        for group_param in parameters:
-            invalid_key = list(filter(lambda x: x not in parse_keys, group_param.keys()))
-            if invalid_key:
-                raise KeyError(f'The key "{invalid_key}" cannot be recognized in group params.')
-
-            if 'order_params' in group_param.keys():
-                if len(group_param.keys()) > 1:
-                    raise ValueError("The order params dict in group parameters should "
-                                     "only include the 'order_params' key.")
-                if not isinstance(group_param['order_params'], Iterable):
-                    raise TypeError("The value of 'order_params' should be an Iterable type.")
-                continue
-
-            if not group_param['params']:
-                raise ValueError("Optimizer got an empty group parameter list.")
-
-            for param in group_param['params']:
-                if not isinstance(param, Parameter):
-                    raise TypeError("The group param should be an iterator of Parameter type.")
-
     def _parse_group_params(self, parameters, learning_rate):
         """Parse group params."""
         self._check_group_params(parameters)
@@ -459,51 +436,6 @@ class Optimizer(Cell):
                 lr.append(get_lr_value(self.learning_rate))
 
         return lr if isinstance(param, list) else lr[0]
-
-    def _get_parameter_group_id(self):
-        """
-        Get the parameter partition group id, which is less than the number of devices.
-
-        Returns:
-            tuple, the group id tuple of parameters.
-        """
-        rank_list = ()
-        count = 0
-        for _ in range(self.param_length):
-            rank_list = rank_list + (count,)
-            count = count + 1
-            if count == self.dev_num:
-                count = 0
-        return rank_list
-
-    def broadcast_params(self, optim_result):
-        """
-        Apply Broadcast operations in the sequential order of parameter groups.
-
-        Returns:
-             bool, the status flag.
-        """
-        param_group = []
-        key_group = []
-        for _ in range(self.dev_num):
-            param_group.append(F.make_tuple())
-            key_group.append(F.make_tuple())
-        for i in range(self.param_length):
-            param_group[self.param_rank[i]] = param_group[self.param_rank[i]] + (optim_result[i],)
-            key = P.MakeRefKey(self.param_names[i])()
-            key_group[self.param_rank[i]] = key_group[self.param_rank[i]] + (key,)
-        new_param_group = []
-        for root in range(self.dev_num):
-            ops = P.Broadcast(root)
-            next_params = ops(param_group[root])
-            new_param_group.append(next_params)
-            for i in range(F.tuple_len(next_params)):
-                F.assign(key_group[root][i], next_params[i])
-        status = True
-        for i in range(self.dev_num - 1):
-            status = F.control_depend(new_param_group[i][0], new_param_group[i+1])
-
-        return status
 
     def _get_parameter_group_id(self):
         """

@@ -29,10 +29,6 @@ __all__ = [
     "Vocab", "SentencePieceVocab", "to_str", "to_bytes"
 ]
 
-__all__ = [
-    "Vocab", "to_str", "to_bytes"
-]
-
 
 class Vocab(cde.Vocab):
     """

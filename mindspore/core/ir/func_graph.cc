@@ -22,8 +22,6 @@
 #include <sstream>
 #include <utility>
 
-#include "pybind_api/export_flags.h"
-#ifndef BUILD_DEVICE
 #include "debug/trace.h"
 #include "ir/manager.h"
 #include "utils/ordered_set.h"
@@ -194,12 +192,8 @@ void FuncGraph::DropValueNode(AnfNodePtr node) {
     } else {
       value_nodes_[node]--;
       if (value_nodes_[node] < 0) {
-#ifndef BUILD_DEVICE
         MS_LOG(EXCEPTION) << "Count of ValueNode '" << node
                           << "' dec from 0. NodeInfo: " << trace::GetDebugInfo(debug_info());
-#else
-        MS_ASSERT(false);
-#endif
       }
     }
   }
@@ -236,12 +230,8 @@ bool FuncGraph::DropFreeVariable(AnfNodePtr node) {
     } else {
       free_variables_[node]--;
       if (free_variables_[node] < 0) {
-#ifndef BUILD_DEVICE
         MS_LOG(EXCEPTION) << "Count of free variable '" << node
                           << "' dec from 0. NodeInfo: " << trace::GetDebugInfo(debug_info());
-#else
-        MS_ASSERT(false);
-#endif
       }
     }
   }
@@ -311,12 +301,8 @@ bool FuncGraph::DropFuncGraphUsed(FuncGraphPtr fg) {
     } else {
       func_graphs_used_[fg]--;
       if (func_graphs_used_[fg] < 0) {
-#ifndef BUILD_DEVICE
         MS_LOG(EXCEPTION) << "Count of FuncGraph '" << fg
                           << "' dec from 0. NodeInfo: " << trace::GetDebugInfo(debug_info());
-#else
-        MS_ASSERT(false);
-#endif
       }
     }
   }
@@ -361,12 +347,8 @@ void FuncGraph::DropFuncGraphCNodeIndex(CNodeIndexPairPtr pair) {
     } else {
       func_graph_cnodes_index_[pair]--;
       if (func_graph_cnodes_index_[pair] < 0) {
-#ifndef BUILD_DEVICE
         MS_LOG(EXCEPTION) << "Count of CNode/Index '" << pair->first << "/" << pair->second
                           << "' dec from 0. NodeInfo: " << trace::GetDebugInfo(debug_info());
-#else
-        MS_ASSERT(false);
-#endif
       }
     }
   }
@@ -398,12 +380,8 @@ void FuncGraph::DropJFuncGraph(FuncGraphPtr fg) {
     } else {
       j_func_graphs_[fg]--;
       if (j_func_graphs_[fg] < 0) {
-#ifndef BUILD_DEVICE
         MS_LOG(EXCEPTION) << "Count of J FuncGraph '" << fg
                           << "' dec from 0. NodeInfo: " << trace::GetDebugInfo(debug_info());
-#else
-        MS_ASSERT(false);
-#endif
       }
     }
   }
@@ -412,12 +390,8 @@ void FuncGraph::DropJFuncGraph(FuncGraphPtr fg) {
 FuncGraphPtr FuncGraph::parent() {
   // report the bug early.
   if (manager_.lock() == nullptr) {
-#ifndef BUILD_DEVICE
     MS_LOG(EXCEPTION) << "BUG: no manager for this func graph: " << ToString()
                       << " NodeInfo: " << trace::GetDebugInfo(debug_info());
-#else
-    MS_ASSERT(false);
-#endif
   }
   auto mng = manager_.lock();
   MS_EXCEPTION_IF_NULL(mng);

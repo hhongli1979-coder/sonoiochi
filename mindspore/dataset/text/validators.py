@@ -285,17 +285,6 @@ def check_bert_tokenizer(method):
 
     return new_method
 
-def check_slidingwindow(method):
-    """A wrapper that wrap a parameter checker to the original function(sliding window operation)."""
-
-    @wraps(method)
-    def new_method(self, *args, **kwargs):
-        [width, axis], _ = parse_user_args(method, *args, **kwargs)
-        check_pos_int32(width, "width")
-        type_check(axis, (int,), "axis")
-        return method(self, *args, **kwargs)
-
-    return new_method
 
 def check_from_dataset(method):
     """A wrapper that wraps a parameter checker to the original function."""

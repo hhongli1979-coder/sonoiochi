@@ -57,7 +57,6 @@ def _tensors_allreduce(degree, mean, allgather, allreduce, allreduce_filter, gra
         allreduce (Primitive): The communication operator for gradients.
         allreduce_filter (bool): When it is true, allreduce would apply.
         grad (Tensor): The gradient tensor before operation.
-        allreduce (Primitive): The communication operator for gradients.
 
     Returns:
         Tensor, the gradient tensor after operation.
@@ -169,18 +168,18 @@ def _tensors_allreduce_with_sparse_ps(degree, mean, allgather, allreduce, allred
 _get_datatype = C.MultitypeFuncGraph("_get_datatype")
 
 
-@_get_datatype.register("IndexedSlices")
-def _tensors_get_datatype_with_sparse(grad):
+@_get_datatype.register("Tensor")
+def _tensors_get_datatype(grad):
     """
     Acquire gradient datatype.
 
     Args:
-        grad (IndexedSlices): The gradient before operation.
+        grad (Tensor): The gradient tensor before operation.
 
     Returns:
         mstype, the datatype of gradient.
     """
-    return F.dtype(grad.values())
+    return F.dtype(grad)
 
 
 @_get_datatype.register("IndexedSlices")

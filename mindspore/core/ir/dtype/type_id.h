@@ -22,9 +22,6 @@
 #include <unordered_map>
 #include <string>
 
-#include <unordered_map>
-#include <string>
-
 namespace mindspore {
 //
 // Supported meta type

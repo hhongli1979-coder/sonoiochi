@@ -18,9 +18,6 @@
 from ..._checkparam import Rel
 from ..._checkparam import Validator as validator
 from ...common import dtype as mstype
-from ..._c_expression import signature_rw as sig_rw
-from ..._c_expression import signature_kind as sig_kind
-from ..._c_expression import signature_dtype as sig_dtype
 from ..primitive import PrimitiveWithInfer, prim_attr_register
 
 
@@ -528,37 +525,6 @@ class MatrixDiagPart(PrimitiveWithInfer):
             out_shape = assist_shape[:-2] + assist_shape[-1:]
         return out_shape
 
-    def infer_dtype(self, var_dtype, accum_dtype, linear_dtype, grad_dtype, indices_dtype):
-        args = {"var_dtype": var_dtype, "accum_dtype": accum_dtype,
-                "linear_dtype": linear_dtype, "grad_dtype": grad_dtype}
-        validator.check_tensor_type_same(args, [mstype.float32], self.name)
-        validator.check_tensor_type_same({"indices_dtype": indices_dtype}, [mstype.int32], self.name)
-        return var_dtype, accum_dtype, linear_dtype
-
-
-class SparseApplyProximalAdagradNoReturn(PrimitiveWithInfer):
-    r"""
-    Updates relevant entries according to the proximal adagrad algorithm.
-
-    .. math::
-            accum += grad * grad
-    .. math::
-            \text{prox_v} = var - lr * grad * \frac{1}{\sqrt{accum}}
-    .. math::
-            var = \frac{sign(\text{prox_v})}{1 + lr * l2} * \max(\left| \text{prox_v} \right| - lr * l1, 0)
-
-    Args:
-        use_locking (bool): If True, updating of the var and accum tensors will be protected. Default: False.
-
-    Inputs:
-        - **var** (Parameter) - Variable tensor to be updated. The data type must be float32.
-        - **accum** (Parameter) - Variable tensor to be updated. Has the same dtype as `var`.
-        - **lr** (Tensor): The learning rate value. The data type must be float32.
-        - **l1** (Tensor): l1 regularization strength. The data type must be float32.
-        - **l2** (Tensor): l2 regularization strength. The data type must be float32.
-        - **grad** (Tensor) - A tensor of the same type as `var`, for the gradient. The data type must be float32.
-        - **indices** (Tensor) - A vector of indices into the first dimension of `var` and `accum`. The data type
-          must be int32.
 
 class MatrixSetDiag(PrimitiveWithInfer):
     r"""
