@@ -33,12 +33,14 @@ bool AiCoreExecutor::Execute() {
     MS_LOG(ERROR) << "stream_ptr should not be nullptr.";
     return false;
   }
+  MS_LOG(INFO) << "Start Execute node:" << cnode_ptr_->fullname_with_scope();
   rtL2Ctrl_t *l2ctrl = nullptr;
   auto args_size = static_cast<uint32_t>(UlongToUint(sizeof(void *)) * runtime_args_.size());
   if (RT_ERROR_NONE != rtKernelLaunch(stub_func_, block_dim_, runtime_args_.data(), args_size, l2ctrl, stream_)) {
     MS_LOG(ERROR) << "Call runtime rtKernelLaunch error.";
     return false;
   }
+  MS_LOG(INFO) << "End Execute node:" << cnode_ptr_->fullname_with_scope();
   return true;
 }
 
@@ -122,7 +124,7 @@ bool AiCoreExecutor::CopyTilingToDevice() {
   if (ret != RT_ERROR_NONE) {
     MS_LOG(EXCEPTION) << "tiling rtMemcpyAsync failed, ret:" << ret;
   }
-  return false;
+  return true;
 }
 
 bool AiCoreExecutor::IsDynamicShape() {

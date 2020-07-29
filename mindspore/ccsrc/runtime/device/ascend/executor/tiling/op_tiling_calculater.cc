@@ -38,21 +38,31 @@ void FeedTeOpTensorInputArg(NotNull<const CNodePtr &> cnode, NotNull<std::vector
     auto input_index = input_node_with_index.second;
     auto output_shape = AnfAlgo::GetOutputDeviceShape(input_node, input_index);
     auto output_format = AnfAlgo::GetOutputFormat(input_node, input_index);
-    auto ge_format = GetGeFormat(output_format, output_shape.size());
+    auto output_dtype = AnfAlgo::GetOutputDeviceDataType(input_node, input_index);
+    auto iter = type_name_map.find(output_dtype);
+    if (iter == type_name_map.end()) {
+      MS_LOG(EXCEPTION) << "Cannot found typeId:" << output_dtype;
+    }
+    auto ge_output_dtype = iter->second;
+
+
+    GetGeFormat(output_format, output_shape.size());
 
     optiling::TeOpTensorArg tensor_arg;
     optiling::TeOpTensor tensor;
     tensor_arg.arg_type = optiling::TA_SINGLE;
+    tensor.dtype = ge_output_dtype;
+
     for (auto shape : output_shape) {
       if (shape == SIZE_MAX) {
         MS_LOG(INFO) << "Unknown Shape";
-        tensor.shape.emplace_back(-1);
+        tensor.shape.emplace_back(8192);
       } else {
         tensor.shape.emplace_back(shape);
       }
       MS_LOG(INFO) << "Debug tiling shape:" << shape;
     }
-    tensor.format = ge_format;
+    tensor.format = "ND";
     tensor_arg.tensor.emplace_back(tensor);
     tensor_arg_list->emplace_back(tensor_arg);
   }
@@ -64,23 +74,30 @@ void FeedTeOpTensorOutputArg(NotNull<const CNodePtr &> cnode, NotNull<std::vecto
   for (size_t i = 0; i < output_size; ++i) {
     auto output_shape = AnfAlgo::GetOutputDeviceShape(cnode.get(), i);
     auto output_format = AnfAlgo::GetOutputFormat(cnode.get(), i);
-    auto ge_format = GetGeFormat(output_format, output_shape.size());
+    GetGeFormat(output_format, output_shape.size());
     auto data_type = AnfAlgo::GetOutputDeviceDataType(cnode.get(), i);
+    auto iter = type_name_map.find(data_type);
+    if (iter == type_name_map.end()) {
+      MS_LOG(EXCEPTION) << "Cannot found typeId:" << data_type;
+    }
+
+    // USE ge_dump.h
     GetGeDataType(data_type);
 
     optiling::TeOpTensorArg tensor_arg;
     optiling::TeOpTensor tensor;
     tensor_arg.arg_type = optiling::TA_SINGLE;
+    tensor.dtype = iter->second;
     for (auto shape : output_shape) {
       if (shape == SIZE_MAX) {
         MS_LOG(INFO) << "Unknown Shape";
-        tensor.shape.emplace_back(-1);
+        tensor.shape.emplace_back(8192);
       } else {
         tensor.shape.emplace_back(shape);
       }
       MS_LOG(INFO) << "Debug tiling shape:" << shape;
     }
-    tensor.format = ge_format;
+    tensor.format = "ND";
     tensor_arg.tensor.emplace_back(tensor);
     tensor_arg_list->emplace_back(tensor_arg);
   }
@@ -112,7 +129,9 @@ void OpTilingCalculater::CalculateTiling(const CNodePtr &cnode, NotNull<optiling
     iter = tiling_func_map_.find("AutoTiling");
   }
 
+  MS_LOG(INFO) << "Get tiling func:" << iter->first;
   auto compile_info = AnfAlgo::GetNodeAttr<std::string>(cnode, "compile_info");
+  MS_LOG(INFO) << "Get compile_info:" << compile_info;
 
   if (iter != tiling_func_map_.end()) {
     bool ret = (iter->second)(op_type, op_param, compile_info, *op_run_info);
@@ -122,6 +141,7 @@ void OpTilingCalculater::CalculateTiling(const CNodePtr &cnode, NotNull<optiling
   } else {
     MS_LOG(EXCEPTION) << "Tiling func not found";
   }
+  MS_LOG(INFO) << "CalculateTiling success";
 }
 }  // namespace ascend
 }  // namespace device
