@@ -209,9 +209,22 @@ void CheckIfUseWinograd(bool *use_winograd, int *output_unit, ConvParameter *con
   }
 }
 
+void CheckSupportFP16(bool *support_fp16) {
+#ifdef __aarch64__
+  void *optimize_op_handler = OptimizeModule::GetInstance()->optimized_op_handler_;
+  if (optimize_op_handler != nullptr) {
+    *support_fp16 = true;
+    MS_LOG(INFO) << "Support FP16.";
+  } else {
+    *support_fp16 = false;
+    MS_LOG(INFO) << "Your machine doesn't support fp16, return back to float32 kernel.";
+  }
+#endif
+}
+
 kernel::LiteKernel *CpuConvFloatKernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                             const std::vector<lite::tensor::Tensor *> &outputs,
-                                             OpParameter *opParameter, const Context *ctx) {
+                                              const std::vector<lite::tensor::Tensor *> &outputs,
+                                              OpParameter *opParameter, const Context *ctx) {
   auto conv_param = reinterpret_cast<ConvParameter *>(opParameter);
   int kernel_h = conv_param->kernel_h_;
   int kernel_w = conv_param->kernel_w_;
@@ -228,43 +241,57 @@ kernel::LiteKernel *CpuConvFloatKernelCreator(const std::vector<lite::tensor::Te
   InputTransformUnitFunc input_trans_func = nullptr;
   OutputTransformUnitFunc output_trans_func = nullptr;
   CheckIfUseWinograd(&use_winograd, &out_unit, conv_param, input_trans_func, output_trans_func);
+  bool support_fp16[1] = {false};
+  CheckSupportFP16(support_fp16);
 
   if (kernel_h == 1 && kernel_w == 1) {
     auto kernel = new (std::nothrow) Convolution1x1CPUKernel(opParameter, inputs, outputs, ctx);
     return kernel;
   } else if (kernel_h == 3 && kernel_w == 3 && stride_h == 1 && stride_w == 1 && dilation_h == 1 && dilation_w == 1) {
+    if (support_fp16[0]) {
+#ifdef ENABLE_FP16
+      auto kernel = new (std::nothrow) Convolution3x3FP16CPUKernel(opParameter, inputs, outputs, ctx);
+      return kernel;
+#endif
+    }
     auto kernel = new (std::nothrow) Convolution3x3CPUKernel(opParameter, inputs, outputs, ctx);
     return kernel;
   } else if (use_winograd) {
     auto kernel = new (std::nothrow) ConvolutionWinogradCPUKernel(opParameter, inputs, outputs, ctx, out_unit);
     return kernel;
   } else {
+    if (support_fp16[0]) {
+#ifdef ENABLE_FP16
+      auto kernel = new (std::nothrow) ConvolutionFP16CPUKernel(opParameter, inputs, outputs, ctx);
+      return kernel;
+#endif
+    }
     auto kernel = new (std::nothrow) ConvolutionCPUKernel(opParameter, inputs, outputs, ctx);
     return kernel;
   }
 }
 
-#ifdef ENABLE_FP16
-kernel::LiteKernel *CpuConvFp16KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                             const std::vector<lite::tensor::Tensor *> &outputs,
-                                             OpParameter *opParameter, const Context *ctx) {
-  auto conv_param = reinterpret_cast<ConvParameter *>(opParameter);
-  int kernel_h = conv_param->kernel_h_;
-  int kernel_w = conv_param->kernel_w_;
-  int stride_h = conv_param->stride_h_;
-  int stride_w = conv_param->stride_w_;
-  int dilation_h = conv_param->dilation_h_;
-  int dilation_w = conv_param->dilation_w_;
-
-  if (kernel_h == 3 && kernel_w == 3 && stride_h == 1 && stride_w == 1 && dilation_h == 1 && dilation_w == 1) {
-    auto kernel = new (std::nothrow) Convolution3x3FP16CPUKernel(opParameter, inputs, outputs, ctx);
-    return kernel;
-  } else {
-    auto kernel = new (std::nothrow) ConvolutionFP16CPUKernel(opParameter, inputs, outputs, ctx);
-    return kernel;
-  }
-}
-#endif
+// #ifdef ENABLE_FP16
+// kernel::LiteKernel *CpuConvFp16KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
+//                                             const std::vector<lite::tensor::Tensor *> &outputs,
+//                                             OpParameter *opParameter, const Context *ctx) {
+//  auto conv_param = reinterpret_cast<ConvParameter *>(opParameter);
+//  int kernel_h = conv_param->kernel_h_;
+//  int kernel_w = conv_param->kernel_w_;
+//  int stride_h = conv_param->stride_h_;
+//  int stride_w = conv_param->stride_w_;
+//  int dilation_h = conv_param->dilation_h_;
+//  int dilation_w = conv_param->dilation_w_;
+//
+//  if (kernel_h == 3 && kernel_w == 3 && stride_h == 1 && stride_w == 1 && dilation_h == 1 && dilation_w == 1) {
+//    auto kernel = new (std::nothrow) Convolution3x3FP16CPUKernel(opParameter, inputs, outputs, ctx);
+//    return kernel;
+//  } else {
+//    auto kernel = new (std::nothrow) ConvolutionFP16CPUKernel(opParameter, inputs, outputs, ctx);
+//    return kernel;
+//  }
+// }
+// #endif
 
 kernel::LiteKernel *CpuConvInt8KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
                                              const std::vector<lite::tensor::Tensor *> &outputs,
@@ -298,11 +325,11 @@ kernel::LiteKernel *CpuConvKernelCreator(const std::vector<lite::tensor::Tensor 
     case kNumberTypeInt8:
       kernel = CpuConvInt8KernelCreator(inputs, outputs, opParameter, ctx);
       break;
-#ifdef ENABLE_FP16
-    case kNumberTypeFloat16:
-      kernel = CpuConvFp16KernelCreator(inputs, outputs, opParameter, ctx);
-      break;
-#endif
+// #ifdef ENABLE_FP16
+//    case kNumberTypeFloat16:
+//      kernel = CpuConvFp16KernelCreator(inputs, outputs, opParameter, ctx);
+//      break;
+// #endif
     case kNumberTypeFloat32:
       kernel = CpuConvFloatKernelCreator(inputs, outputs, opParameter, ctx);
       break;
