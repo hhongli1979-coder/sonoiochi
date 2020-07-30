@@ -106,7 +106,7 @@ void varianceDelta(const float *x, const float *delta,
                                 int batch, int filters, int spatial,
                                 float eps,float *variance_delta) {
 
-  int i, j, k;
+  int i, k;
   std::fill(variance_delta, variance_delta + filters, 0.f);
   for (k = 0; k < batch * spatial; k++) {
      for (i = 0; i < filters; i++) {
@@ -123,7 +123,7 @@ void NormalizeDelta(const float *x, const float *mean,
                                  const float *variance, const float *mean_delta,
                                  const float *variance_delta, int batch,
                                  int filters, int spatial, float eps,float *delta) {
-  int f, j, k;
+  int f, k;
     for (k = 0; k < batch * spatial; k++) {
       for (f = 0; f < filters; f++) {
         int index = k * filters + f;
