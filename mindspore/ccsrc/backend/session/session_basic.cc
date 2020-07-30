@@ -95,6 +95,13 @@ BaseRef CreateOneTensor(const AnfNodePtr &node, size_t output_index, const Kerne
     tensor->set_dirty(false);
     return tensor;
   }
+  MS_LOG(INFO) << "DEBUG calculate temp_shape";
+  for (size_t i = 0; i < shape.size(); ++i) {
+    if (shape[i] == SIZE_MAX) {
+      shape[i] = 8192;
+      MS_LOG(WARNING) << "Hard code!!! changing shape to 8192";
+    }
+  }
   (void)std::copy(shape.begin(), shape.end(), std::back_inserter(temp_shape));
   tensor::TensorPtr tensor = std::make_shared<tensor::Tensor>(type_id, temp_shape);
   // if in paynative mode,data only copyed to host when user want to print data

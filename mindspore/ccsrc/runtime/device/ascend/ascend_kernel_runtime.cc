@@ -441,13 +441,9 @@ bool AscendKernelRuntime::GenExecutor(const session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
   auto cnode_list = graph->execution_order();
   std::vector<ExecutorPtr> executors;
-  for (auto cnode : cnode_list) {
+  for (const auto& cnode : cnode_list) {
     auto kernel_mod = AnfAlgo::GetKernelMod(cnode);
-    AddressPtrList kernel_inputs;
-    AddressPtrList kernel_workspaces;
-    AddressPtrList kernel_outputs;
-    GenLaunchArgs(*kernel_mod, cnode, &kernel_inputs, &kernel_workspaces, &kernel_outputs);
-    auto executor = kernel_mod->GenExecutor(kernel_inputs, kernel_workspaces, kernel_outputs, stream_, cnode);
+    auto executor = kernel_mod->GenExecutor(cnode, stream_);
     executors.emplace_back(executor);
   }
   auto ret = graph_executor_map_.try_emplace(graph->graph_id(), executors);

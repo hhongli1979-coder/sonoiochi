@@ -130,7 +130,8 @@ void OpTilingCalculater::CalculateTiling(const CNodePtr &cnode, NotNull<optiling
   }
 
   MS_LOG(INFO) << "Get tiling func:" << iter->first;
-  auto compile_info = AnfAlgo::GetNodeAttr<std::string>(cnode, "compile_info");
+  //auto compile_info = AnfAlgo::GetNodeAttr<std::string>(cnode, "compile_info");
+  auto compile_info = R"({"vars": {"ub_size": 131072, "core_num": 32, "dtype": "float32"}})";
   MS_LOG(INFO) << "Get compile_info:" << compile_info;
 
   if (iter != tiling_func_map_.end()) {

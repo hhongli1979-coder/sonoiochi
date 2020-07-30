@@ -20,11 +20,13 @@
 #include "utils/context/ms_context.h"
 #include "graphengine/inc/framework/ge_runtime/task_info.h"
 #include "runtime/device/ascend/executor/ai_core_executor.h"
+#include "runtime/device/kernel_runtime.h"
 
 namespace mindspore {
 namespace kernel {
 using TbeTaskInfoPtr = std::shared_ptr<ge::model_runner::TbeTaskInfo>;
 using tbe::KernelManager;
+using AddressPtrList = std::vector<mindspore::kernel::AddressPtr>;
 bool TbeKernelMod::Launch(const std::vector<mindspore::kernel::AddressPtr> &inputs,
                           const std::vector<mindspore::kernel::AddressPtr> &workspace,
                           const std::vector<mindspore::kernel::AddressPtr> &outputs, void *stream_ptr) {
@@ -106,10 +108,12 @@ std::vector<TaskInfoPtr> TbeKernelMod::GenTask(const std::vector<AddressPtr> &in
   return {task_info_ptr};
 }
 
-device::ExecutorPtr TbeKernelMod::GenExecutor(const std::vector<AddressPtr> &inputs,
-                                              const std::vector<AddressPtr> &workspace,
-                                              const std::vector<AddressPtr> &outputs,
-                                              void *stream_ptr, const CNodePtr &cnode_ptr) {
+device::ExecutorPtr TbeKernelMod::GenExecutor(const CNodePtr &cnode_ptr, void *stream_ptr) {
+  AddressPtrList kernel_inputs;
+  AddressPtrList kernel_workspaces;
+  AddressPtrList kernel_outputs;
+  device::KernelRuntime::GenLaunchArgs(*this, cnode_ptr, &kernel_inputs, &kernel_workspaces, &kernel_outputs);
+
   // Get para_size from json
   auto kernel_json_info = kernel_pack_->kernel_json_info();
   auto op_para_size = kernel_json_info.op_para_size;
@@ -124,12 +128,12 @@ device::ExecutorPtr TbeKernelMod::GenExecutor(const std::vector<AddressPtr> &inp
 
   // Generate args
   std::vector<void *> runtime_args;
-  (void)std::transform(std::begin(inputs), std::end(inputs), std::back_inserter(runtime_args),
+  (void)std::transform(std::begin(kernel_inputs), std::end(kernel_inputs), std::back_inserter(runtime_args),
                        [](const AddressPtr &input) -> void * { return input->addr; });
-  (void)std::transform(std::begin(outputs), std::end(outputs), std::back_inserter(runtime_args),
+  (void)std::transform(std::begin(kernel_outputs), std::end(kernel_outputs), std::back_inserter(runtime_args),
                        [](const AddressPtr &output) -> void * { return output->addr; });
-  if (!workspace.empty()) {
-    (void)std::transform(std::begin(workspace), std::end(workspace), std::back_inserter(runtime_args),
+  if (!kernel_workspaces.empty()) {
+    (void)std::transform(std::begin(kernel_workspaces), std::end(kernel_workspaces), std::back_inserter(runtime_args),
                          [](const AddressPtr &addr) -> void * { return addr->addr; });
   }
 
