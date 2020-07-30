@@ -32,7 +32,6 @@ python ${PROJECT_DIR}/../run_task_distill.py \
     --do_eval="true" \
     --td_phase1_epoch_size=10 \
     --td_phase2_epoch_size=3 \
-    --num_labels=2 \
     --do_shuffle="true" \
     --enable_data_sink="true" \
     --data_sink_steps=100 \
