@@ -87,7 +87,7 @@ void meanDelta(float *yt, int size,int ch,float eps,float *variance, float *mean
 void meanAdd(const float *x, const float *mean,
                           const float *variance_delta, int batch, int filters,
                           int spatial, float *mean_add, float *mean_delta) {
-  int i, j, k;
+  int i,k;
     std::fill(mean_add, mean_add + filters, 0.f);
     for (k = 0; k < spatial * batch; ++k) {
       for (i = 0; i < filters; ++i) {
