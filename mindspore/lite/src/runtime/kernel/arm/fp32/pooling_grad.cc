@@ -102,8 +102,8 @@ int PoolingGradCPUKernel::OnnxPadding(int input_w, int input_h, int &output_w, i
 int PoolingGradCPUKernel::Init() { return 0; }
 
 int PoolingGradCPUKernel::InferShape() {
-  auto *in_tensor = reinterpret_cast<float *>(inputs_.at(0)->Data());
-  auto *x_tensor = reinterpret_cast<float *>(inputs_.at(1)->Data());
+ // auto *in_tensor = reinterpret_cast<float *>(inputs_.at(0)->Data());
+ // auto *x_tensor = reinterpret_cast<float *>(inputs_.at(1)->Data());
 
   auto in_shape = inputs_.at(0)->shape();
   int input_h = in_shape.at(1);

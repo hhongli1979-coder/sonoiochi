@@ -99,10 +99,10 @@ void AvgPoolingGrad(const float *input_ptr, float *output_ptr, PoolingParameter 
 void MaxPoolingGrad(const float *dy, const int *indices, float *output_ptr, PoolingParameter *pooling_param) {
   // int stride_w = pooling_param->stride_w_;
   // int stride_h = pooling_param->stride_h_;
-  int pad_w = pooling_param->pad_l_;
+  //int pad_w = pooling_param->pad_l_;
   // int pad_h = pooling_param->pad_u_;
   // int win_w = pooling_param->window_w_;
-  int win_h = pooling_param->window_h_;
+  //int win_h = pooling_param->window_h_;
   int channel = pooling_param->input_channel_;
   int in_w = pooling_param->input_w_;
   int in_h = pooling_param->input_h_;

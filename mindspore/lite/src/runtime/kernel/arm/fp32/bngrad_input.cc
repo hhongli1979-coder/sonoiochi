@@ -45,7 +45,7 @@ int BNGradInputCPUKernel::InferShape() {
     return -1;
   }
   auto *input_tensor = inputs_.at(0);
-  auto *weight_tensor = inputs_.at(1);
+  //auto *weight_tensor = inputs_.at(1);
   auto *out_tensor = outputs_.at(0);
   auto in_shape = input_tensor->shape();
   out_tensor->set_shape(in_shape);
