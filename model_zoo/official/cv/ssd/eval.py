@@ -25,6 +25,7 @@ from src.ssd import SSD300, ssd_mobilenet_v2
 from src.dataset import create_ssd_dataset, data_to_mindrecord_byte_image
 from src.config import config
 from src.coco_eval import metrics
+from src.preprocess_data import data_to_mindrecord
 
 def ssd_eval(dataset_path, ckpt_path):
     """SSD evaluation."""
@@ -88,6 +89,20 @@ if __name__ == '__main__':
                 print("Create Mindrecord Done, at {}".format(mindrecord_dir))
             else:
                 print("coco_root not exits.")
+        elif args_opt.dataset == "helmet":
+            if os.path.isdir(config.helmet_ori_dir):
+                print("Create Mindrecord.")
+                data_to_mindrecord("helmet", False, prefix)
+                print("Create Mindrecord Done, at {}".format(mindrecord_dir))
+            else:
+                print("helmet_ori_dir not exits.")
+        elif args_opt.dataset == "coccidia":
+            if os.path.isdir(config.coccidia_ori_dir):
+                print("Create Mindrecord.")
+                data_to_mindrecord("coccidia", False, prefix)
+                print("Create Mindrecord Done, at {}".format(mindrecord_dir))
+            else:
+                print("coccidia_ori_dir not exits.")
         else:
             if os.path.isdir(config.image_dir) and os.path.exists(config.anno_path):
                 print("Create Mindrecord.")

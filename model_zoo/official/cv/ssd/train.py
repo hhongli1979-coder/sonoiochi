@@ -28,6 +28,7 @@ from src.config import config
 from src.dataset import create_ssd_dataset, data_to_mindrecord_byte_image
 from src.lr_schedule import get_lr
 from src.init_params import init_net_param
+from src.preprocess_data import data_to_mindrecord
 
 
 def main():
@@ -79,6 +80,20 @@ def main():
                 print("Create Mindrecord Done, at {}".format(mindrecord_dir))
             else:
                 print("coco_root not exits.")
+        elif args_opt.dataset == "helmet":
+            if os.path.isdir(config.helmet_ori_dir):
+                print("Create Mindrecord.")
+                data_to_mindrecord("helmet", True, prefix)
+                print("Create Mindrecord Done, at {}".format(mindrecord_dir))
+            else:
+                print("helmet_ori_dir not exits.")
+        elif args_opt.dataset == "coccidia":
+            if os.path.isdir(config.coccidia_ori_dir):
+                print("Create Mindrecord.")
+                data_to_mindrecord("coccidia", True, prefix)
+                print("Create Mindrecord Done, at {}".format(mindrecord_dir))
+            else:
+                print("coccidia_ori_dir not exits.")
         else:
             if os.path.isdir(config.image_dir) and os.path.exists(config.anno_path):
                 print("Create Mindrecord.")
