@@ -12,11 +12,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-from ....layer.basic import Dense
-from ...distribution.normal import Normal
-from mindspore.ops import operations as P
 from mindspore.ops import composite as C
+from mindspore.ops import operations as P
+from ...distribution.normal import Normal
 from ....cell import Cell
+from ....layer.basic import Dense
 
 
 class VAE(Cell):

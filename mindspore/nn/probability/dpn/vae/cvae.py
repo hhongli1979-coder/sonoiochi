@@ -12,11 +12,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-from ....layer.basic import Dense, OneHot
-from ...distribution.normal import Normal
-from mindspore.ops import operations as P
 from mindspore.ops import composite as C
+from mindspore.ops import operations as P
+from ...distribution.normal import Normal
 from ....cell import Cell
+from ....layer.basic import Dense, OneHot
 
 
 class ConditionalVAE(Cell):
@@ -80,7 +80,7 @@ class ConditionalVAE(Cell):
         image = self.reshape(sample, image_shape)
         return image
 
-    def generate_from_x(self, x, y):
+    def generate_from_image(self, x, y):
         """
         Generate images from original images.
         """
