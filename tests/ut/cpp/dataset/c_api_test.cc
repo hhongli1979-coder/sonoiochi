@@ -814,6 +814,115 @@ TEST_F(MindDataTestPipeline, TestCifar100DatasetFail1) {
   EXPECT_EQ(ds, nullptr);
 }
 
+TEST_F(MindDataTestPipeline, TestTextFileDataset1) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestTextFileDataset1.";
+
+  // Create a TextFile Dataset, with single text file
+  // Note: 1.txt has 3 rows
+  std::string tf_file1 = datasets_root_path_ + "/testTextFileDataset/1.txt";
+// FIXME
+// VERSION 1
+  std::shared_ptr<Dataset> ds = TextFile({tf_file1}, RandomSampler(false, 2));
+  //std::shared_ptr<Dataset> ds = TextFile({tf_file1}, nullptr);
+// VERSION 2
+/*
+  std::vector<std::string> dataset_files;
+  dataset_files.push_back(tf_file1);
+  std::shared_ptr<Dataset> ds = TextFile({dataset_files}, RandomSampler(false, 2));
+*/
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  iter->GetNextRow(&row);
+
+  EXPECT_NE(row.find("text"), row.end());
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["text"];
+    MS_LOG(INFO) << "Tensor image shape: " << image->shape();
+    iter->GetNextRow(&row);
+  }
+
+  EXPECT_EQ(i, 2);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
+TEST_F(MindDataTestPipeline, TestTextFileDataset2) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestTextFileDataset2.";
+
+  // Create a TextFile Dataset, with two text files
+  // Note: 1.txt has 3 rows
+  // Note: 2.txt has 2 rows
+  std::string tf_file1 = datasets_root_path_ + "/testTextFileDataset/1.txt";
+  std::string tf_file2 = datasets_root_path_ + "/testTextFileDataset/2.txt";
+  std::shared_ptr<Dataset> ds = TextFile({tf_file1, tf_file2}, nullptr);
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  iter->GetNextRow(&row);
+
+  EXPECT_NE(row.find("text"), row.end());
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["text"];
+    MS_LOG(INFO) << "Tensor image shape: " << image->shape();
+    iter->GetNextRow(&row);
+  }
+
+  EXPECT_EQ(i, 5);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
+TEST_F(MindDataTestPipeline, TestTextFileDatasetFail1) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestTextFileDatasetFail1.";
+
+  // Attempt to create a TextFile Dataset
+  // with wrongful empty dataset_files input
+  std::shared_ptr<Dataset> ds = TextFile({}, RandomSampler(false, 1));
+
+  EXPECT_EQ(ds, nullptr);
+}
+
+TEST_F(MindDataTestPipeline, TestTextFileDatasetFail2) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestTextFileDatasetFail2.";
+
+  // Attempt to create a TextFile Dataset
+  // with non-existent dataset_files input
+  std::shared_ptr<Dataset> ds = TextFile({"notexist.txt"}, RandomSampler(false, 1));
+
+  EXPECT_EQ(ds, nullptr);
+}
+
+TEST_F(MindDataTestPipeline, TestTextFileDatasetFail3) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestTextFileDatasetFail3.";
+
+  // Attempt to create a TextFile Dataset
+  // with empty string dataset_files input
+  std::shared_ptr<Dataset> ds = TextFile({""}, RandomSampler(false, 1));
+
+  EXPECT_EQ(ds, nullptr);
+}
+
 TEST_F(MindDataTestPipeline, TestRandomColorAdjust) {
   // Create an ImageFolder Dataset
   std::string folder_path = datasets_root_path_ + "/testPK/data/";

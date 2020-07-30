@@ -24,6 +24,7 @@
 #include "minddata/dataset/engine/datasetops/source/cifar_op.h"
 #include "minddata/dataset/engine/datasetops/source/image_folder_op.h"
 #include "minddata/dataset/engine/datasetops/source/mnist_op.h"
+#include "minddata/dataset/engine/datasetops/source/text_file_op.h"
 #include "minddata/dataset/engine/datasetops/source/voc_op.h"
 // Dataset operator headers (in alphabetical order)
 #include "minddata/dataset/engine/datasetops/batch_op.h"
@@ -84,6 +85,7 @@ Dataset::Dataset() {
   num_workers_ = cfg->num_parallel_workers();
   rows_per_buffer_ = cfg->rows_per_buffer();
   connector_que_size_ = cfg->op_connector_size();
+  worker_connector_size_ = cfg->worker_connector_size();
 }
 
 // FUNCTIONS TO CREATE DATASETS FOR LEAF-NODE DATASETS
@@ -109,7 +111,7 @@ std::shared_ptr<Cifar100Dataset> Cifar100(const std::string &dataset_dir, std::s
 std::shared_ptr<ImageFolderDataset> ImageFolder(std::string dataset_dir, bool decode,
                                                 std::shared_ptr<SamplerObj> sampler, std::set<std::string> extensions,
                                                 std::map<std::string, int32_t> class_indexing) {
-  // This arg is exist in ImageFolderOp, but not externalized (in Python API). The default value is false.
+  // This arg exists in ImageFolderOp, but not externalized (in Python API). The default value is false.
   bool recursive = false;
 
   // Create logical representation of ImageFolderDataset.
@@ -122,6 +124,14 @@ std::shared_ptr<ImageFolderDataset> ImageFolder(std::string dataset_dir, bool de
 // Function to create a MnistDataset.
 std::shared_ptr<MnistDataset> Mnist(std::string dataset_dir, std::shared_ptr<SamplerObj> sampler) {
   auto ds = std::make_shared<MnistDataset>(dataset_dir, sampler);
+
+  // Call derived class validation method.
+  return ds->ValidateParams() ? ds : nullptr;
+}
+
+// Function to create a TextFileDataset.
+std::shared_ptr<TextFileDataset> TextFile(std::vector<std::string> dataset_files, std::shared_ptr<SamplerObj> sampler) {
+  auto ds = std::make_shared<TextFileDataset>(dataset_files, sampler);
 
   // Call derived class validation method.
   return ds->ValidateParams() ? ds : nullptr;
@@ -423,6 +433,54 @@ std::vector<std::shared_ptr<DatasetOp>> MnistDataset::Build() {
 
   node_ops.push_back(std::make_shared<MnistOp>(num_workers_, rows_per_buffer_, dataset_dir_, connector_que_size_,
                                                std::move(schema), std::move(sampler_->Build())));
+  return node_ops;
+}
+
+// Constructor for TextFileDataset
+TextFileDataset::TextFileDataset(std::vector<std::string> dataset_files, std::shared_ptr<SamplerObj> sampler)
+    : dataset_files_(dataset_files), sampler_(sampler) {}
+
+bool TextFileDataset::ValidateParams() {
+  if (dataset_files_.empty()) {
+    MS_LOG(ERROR) << "TextFileDataset: dataset_files is not specified.";
+    return false;
+  }
+  return true;
+}
+
+// Function to build TextFileDataset
+std::vector<std::shared_ptr<DatasetOp>> TextFileDataset::Build() {
+  // A vector containing shared pointer to the Dataset Ops that this object will create
+  std::vector<std::shared_ptr<DatasetOp>> node_ops;
+
+  // If user does not specify Sampler, create a default sampler, i.e., RandomSampler.
+  if (sampler_ == nullptr) {
+    sampler_ = CreateDefaultSampler();
+  }
+
+  // Do internal Schema generation.
+  auto schema = std::make_unique<DataSchema>();
+  RETURN_EMPTY_IF_ERROR(
+    schema->AddColumn(ColDescriptor("text", DataType(DataType::DE_UINT8), TensorImpl::kFlexible, 1)));
+
+  // Invoke TextFileOp with the following defaults:
+  // total_rows_ = 0
+  // shuffle_files_ = false
+  // num_devices_ = 1
+  // device_id_ = 0
+// FIXME
+/*
+  node_ops.push_back(std::make_shared<TextFileOp>(num_workers_, rows_per_buffer_, 0, worker_connector_size_,
+                                                  std::move(schema), dataset_files_, connector_que_size_, false, 1, 0,
+                                                  std::move(sampler_->Build())));
+*/
+  std::shared_ptr<TextFileOp> text_file_op = std::make_shared<TextFileOp>(num_workers_, rows_per_buffer_, 0, worker_connector_size_,
+                                                  std::move(schema), dataset_files_, connector_que_size_, false, 1, 0,
+                                                  std::move(sampler_->Build()));
+// FIXME
+  // RETURN_IF_NOT_OK(text_file_op->Init());
+  RETURN_EMPTY_IF_ERROR(text_file_op->Init());
+  node_ops.push_back(text_file_op);
   return node_ops;
 }
 

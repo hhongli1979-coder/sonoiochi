@@ -45,6 +45,7 @@ class Cifar10Dataset;
 class Cifar100Dataset;
 class ImageFolderDataset;
 class MnistDataset;
+class TextFileDataset;
 class VOCDataset;
 // Dataset Op classes (in alphabetical order)
 class BatchDataset;
@@ -66,7 +67,7 @@ class ZipDataset;
 std::shared_ptr<Cifar10Dataset> Cifar10(const std::string &dataset_dir, std::shared_ptr<SamplerObj> sampler = nullptr);
 
 /// \brief Function to create a Cifar100 Dataset
-/// \notes The generated dataset has two columns ['image', 'coarse_label', 'fine_label']
+/// \notes The generated dataset has three columns ['image', 'coarse_label', 'fine_label']
 /// \param[in] dataset_dir Path to the root directory that contains the dataset
 /// \param[in] sampler Object used to choose samples from the dataset. If sampler is `nullptr`, A `RandomSampler`
 ///    will be used to randomly iterate the entire dataset
@@ -97,6 +98,16 @@ std::shared_ptr<ImageFolderDataset> ImageFolder(std::string dataset_dir, bool de
 ///    A `RandomSampler` will be used to randomly iterate the entire dataset
 /// \return Shared pointer to the current MnistDataset
 std::shared_ptr<MnistDataset> Mnist(std::string dataset_dir, std::shared_ptr<SamplerObj> sampler = nullptr);
+
+/// \brief Function to create a TextFileDataset
+/// \notes The generated dataset has one column ['text']
+/// \param[in] dataset_files List of files to be read to search for a pattern of files. The list
+///    will be sorted in a lexicographical order.
+/// \param[in] sampler Object used to choose samples from the dataset. If sampler is `nullptr`,
+///    A `RandomSampler` will be used to randomly iterate the entire dataset
+/// \return Shared pointer to the current TextFileDataset
+std::shared_ptr<TextFileDataset> TextFile(std::vector<std::string> dataset_files,
+                                          std::shared_ptr<SamplerObj> sampler = nullptr);
 
 /// \brief Function to create a VOCDataset
 /// \notes The generated dataset has multi-columns :
@@ -231,9 +242,13 @@ class Dataset : public std::enable_shared_from_this<Dataset> {
   int32_t num_workers_;
   int32_t rows_per_buffer_;
   int32_t connector_que_size_;
+  int32_t worker_connector_size_;
 };
 
 /* ####################################### Derived Dataset classes ################################# */
+
+// DERIVED DATASET CLASSES FOR LEAF-NODE DATASETS
+// (In alphabetical order)
 
 class Cifar10Dataset : public Dataset {
  public:
@@ -326,6 +341,27 @@ class MnistDataset : public Dataset {
   std::shared_ptr<SamplerObj> sampler_;
 };
 
+class TextFileDataset : public Dataset {
+ public:
+  /// \brief Constructor
+  TextFileDataset(std::vector<std::string> dataset_files, std::shared_ptr<SamplerObj> sampler);
+
+  /// \brief Destructor
+  ~TextFileDataset() = default;
+
+  /// \brief a base class override function to create the required runtime dataset op objects for this class
+  /// \return The list of shared pointers to the newly created DatasetOps
+  std::vector<std::shared_ptr<DatasetOp>> Build() override;
+
+  /// \brief Parameters validation
+  /// \return bool true if all the params are valid
+  bool ValidateParams() override;
+
+ private:
+  std::vector<std::string> dataset_files_;
+  std::shared_ptr<SamplerObj> sampler_;
+};
+
 class VOCDataset : public Dataset {
  public:
   /// \brief Constructor
@@ -344,6 +380,7 @@ class VOCDataset : public Dataset {
   bool ValidateParams() override;
 
  private:
+
   std::string dataset_dir_;
   std::string task_;
   std::string mode_;
@@ -351,6 +388,10 @@ class VOCDataset : public Dataset {
   bool decode_;
   std::shared_ptr<SamplerObj> sampler_;
 };
+
+
+// DERIVED DATASET CLASSES FOR DATASET OPS
+// (In alphabetical order)
 
 class BatchDataset : public Dataset {
  public:
