@@ -726,12 +726,12 @@ STATUS PostTrainingQuantizer::PreProcess() {
 }
 
 STATUS PostTrainingQuantizer::CheckTensorVec(const std::string &nodeName,
-                                             const std::vector<lite::tensor::Tensor *> &tensorVec) const {
-  if (tensorVec.size() < 1) {
+                                             const std::vector<lite::tensor::LiteTensor *> *tensorVec) const {
+  if (tensorVec->size() < 1) {
     MS_LOG(ERROR) << "node: " << nodeName << " input tensors is 0";
     return RET_ERROR;
   }
-  tensor::Tensor *tensor = tensorVec[0];
+  tensor::Tensor *tensor = tensorVec->at(0)->tensor();
   if (tensor->data_type() != kNumberTypeFloat) {
     //&& tensor->RefCount() != MSCONST_WEIGHT_REFCOUNT
     MS_LOG(DEBUG) << "node: " << nodeName << " will not quantize";
@@ -758,39 +758,33 @@ STATUS PostTrainingQuantizer::DoInference() {
       MS_LOG(ERROR) << "generate input data from images failed!";
       return RET_ERROR;
     }
-    /**
-     * struct CallBackParam {
-         std::string nodeType;
-         NODE_ID nodeName;
-         std::unordered_set<NODE_ID> depends;
-         int opExecResult;
-       };
-    */
-    mindspore::kernel::KernelCallBack beforeCallBack = [&](const std::vector<lite::tensor::Tensor *> &beforeInputs,
-                                                           const std::vector<lite::tensor::Tensor *> &beforeOutputs,
-                                                           const mindspore::kernel::CallBackParam &callParam) -> bool {
-      if (PostTrainingQuantizer::CheckTensorVec(callParam.name_callback_aram, beforeInputs) != RET_OK) {
+
+    mindspore::session::KernelCallBack beforeCallBack = [&](std::vector<lite::tensor::LiteTensor *> *beforeInputs,
+                                                            std::vector<lite::tensor::LiteTensor *> *beforeOutputs,
+                                                            const mindspore::session::CallBackParam &callParam)
+      -> bool {
+      if (PostTrainingQuantizer::CheckTensorVec(callParam.nodeName, beforeInputs) != RET_OK) {
         return false;
       }
-      auto tensor = beforeInputs[0];
-      const float *tData = static_cast<const float *>(tensor->Data());
+      auto tensor = beforeInputs->at(0);
+      const float *tData = static_cast<const float *>(tensor->tensor()->Data());
       size_t shapeSize = tensor->ElementsNum();
       vector<float> data(tData, tData + shapeSize);
-      this->calibrator_->RecordMaxValue(callParam.name_callback_aram, data, this->calibrator_->GetInputDivergInfo());
+      this->calibrator_->RecordMaxValue(callParam.nodeName, data, this->calibrator_->GetInputDivergInfo());
       return true;
     };
     // func
-    mindspore::kernel::KernelCallBack afterCallBack = [&](const std::vector<lite::tensor::Tensor *> &afterInputs,
-                                                          const std::vector<lite::tensor::Tensor *> &afterOutputs,
-                                                          const mindspore::kernel::CallBackParam &callParam) -> bool {
-      if (PostTrainingQuantizer::CheckTensorVec(callParam.name_callback_aram, afterOutputs) != RET_OK) {
+    mindspore::session::KernelCallBack afterCallBack = [&](std::vector<lite::tensor::LiteTensor *> *afterInputs,
+                                                           std::vector<lite::tensor::LiteTensor *> *afterOutputs,
+                                                           const mindspore::session::CallBackParam &callParam) -> bool {
+      if (PostTrainingQuantizer::CheckTensorVec(callParam.nodeName, afterOutputs) != RET_OK) {
         return false;
       }
-      auto tensor = afterOutputs[0];
-      const float *tensor_data = static_cast<const float *>(tensor->Data());
+      auto tensor = afterOutputs->at(0);
+      const float *tensor_data = static_cast<const float *>(tensor->tensor()->Data());
       size_t shape_size = tensor->ElementsNum();
       vector<float> data(tensor_data, tensor_data + shape_size);
-      this->calibrator_->RecordMaxValue(callParam.name_callback_aram, data, this->calibrator_->GetOutputDivergInfo());
+      this->calibrator_->RecordMaxValue(callParam.nodeName, data, this->calibrator_->GetOutputDivergInfo());
       return true;
     };
     status = session_->RunGraph(beforeCallBack, afterCallBack);
@@ -817,32 +811,32 @@ STATUS PostTrainingQuantizer::CollectDataFrequency() {
       return RET_ERROR;
     }
 
-    mindspore::kernel::KernelCallBack beforeCallBack = [&](const std::vector<lite::tensor::Tensor *> &beforeInputs,
-                                                           const std::vector<lite::tensor::Tensor *> &beforeOutputs,
-                                                           const mindspore::kernel::CallBackParam &callParam) {
-      if (PostTrainingQuantizer::CheckTensorVec(callParam.name_callback_aram, beforeInputs) != RET_OK) {
+    mindspore::session::KernelCallBack beforeCallBack = [&](std::vector<lite::tensor::LiteTensor *> *beforeInputs,
+                                                            std::vector<lite::tensor::LiteTensor *> *beforeOutputs,
+                                                            const mindspore::session::CallBackParam &callParam) {
+      if (PostTrainingQuantizer::CheckTensorVec(callParam.nodeName, beforeInputs) != RET_OK) {
         return false;
       }
-      auto tensor = beforeInputs[0];
-      const float *tensor_data = static_cast<const float *>(tensor->Data());
+      auto tensor = beforeInputs->at(0);
+      const float *tensor_data = static_cast<const float *>(tensor->tensor()->Data());
       size_t shape_size = tensor->ElementsNum();
       vector<float> data(tensor_data, tensor_data + shape_size);
-      this->calibrator_->UpdateDataFrequency(callParam.name_callback_aram, data, tensor->shape(),
+      this->calibrator_->UpdateDataFrequency(callParam.nodeName, data, tensor->shape(),
                                              this->calibrator_->GetInputDivergInfo());
       return true;
     };
 
-    mindspore::kernel::KernelCallBack afterCallBack = [&](const std::vector<lite::tensor::Tensor *> &after_inputs,
-                                                          const std::vector<lite::tensor::Tensor *> &after_outputs,
-                                                          const mindspore::kernel::CallBackParam &call_param) {
-      if (PostTrainingQuantizer::CheckTensorVec(call_param.name_callback_aram, after_outputs) != RET_OK) {
+    mindspore::session::KernelCallBack afterCallBack = [&](std::vector<lite::tensor::LiteTensor *> *after_inputs,
+                                                           std::vector<lite::tensor::LiteTensor *> *after_outputs,
+                                                           const mindspore::session::CallBackParam &call_param) {
+      if (PostTrainingQuantizer::CheckTensorVec(call_param.nodeName, after_outputs) != RET_OK) {
         return false;
       }
-      auto tensor = after_outputs[0];
-      const float *tenosr_data = static_cast<const float *>(tensor->Data());
+      auto tensor = after_outputs->at(0);
+      const float *tenosr_data = static_cast<const float *>(tensor->tensor()->Data());
       size_t shape_size = tensor->ElementsNum();
       vector<float> data(tenosr_data, tenosr_data + shape_size);
-      this->calibrator_->UpdateDataFrequency(call_param.name_callback_aram, data, tensor->shape(),
+      this->calibrator_->UpdateDataFrequency(call_param.nodeName, data, tensor->shape(),
                                              this->calibrator_->GetOutputDivergInfo());
       return true;
     };

@@ -48,7 +48,7 @@ class LiteSession : public session::LiteSession {
 
   int RunGraph() override;
 
-  int RunGraph(const kernel::KernelCallBack &before = nullptr, const kernel::KernelCallBack &after = nullptr);
+  int RunGraph(const session::KernelCallBack &before = nullptr, const session::KernelCallBack &after = nullptr);
 
   std::vector<mindspore::tensor::MSTensor *> GetOutputs() override;
 

@@ -33,15 +33,15 @@ const BaseRef ConvBiasaddFusion::DefinePattern() const {
   CheckIfVarIsNull(W);
   CheckIfVarIsNull(B);
 
-  auto prim1 = new schema::PrimitiveT();
-  prim1->value.type = schema::PrimitiveType_BiasAdd;
-  auto prim11 = std::make_shared<lite::PrimitiveTValue>(prim1);
+  auto primBias = new schema::PrimitiveT();
+  primBias->value.type = schema::PrimitiveType_BiasAdd;
+  auto primBiasPtv = std::make_shared<lite::PrimitiveTValue>(primBias);
 
-  auto prim2 = new schema::PrimitiveT();
-  prim2->value.type = schema::PrimitiveType_Conv2D;
-  auto prim22 = std::make_shared<lite::PrimitiveTValue>(prim2);
+  auto primConv = new schema::PrimitiveT();
+  primConv->value.type = schema::PrimitiveType_Conv2D;
+  auto primConvPtv = std::make_shared<lite::PrimitiveTValue>(primConv);
 
-  return VectorRef({prim11, VectorRef({prim22, X, W}), B});
+  return VectorRef({primBiasPtv, VectorRef({primConvPtv, X, W}), B});
 }
 
 const AnfNodePtr ConvBiasaddFusion::Process(const FuncGraphPtr &func_graph, const AnfNodePtr &node,

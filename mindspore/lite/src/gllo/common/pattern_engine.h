@@ -109,7 +109,7 @@ class CondVar : public Var {
   ~CondVar() override = default;
   MS_DECLARE_PARENT(CondVar, Var);
   bool matches(const BaseRef &value) override {
-    // MS_LOG(DEBUG) << "CondVarPtr match: " + value.ToString();
+    MS_LOG(DEBUG) << "CondVarPtr match: " + value.ToString();
     if (utils::isa<Var>(value)) {
       return false;
     }

@@ -23,9 +23,21 @@
 #include "include/ms_tensor.h"
 #include "include/model.h"
 #include "include/context.h"
+#include "src/ir/tensor.h"
 
 namespace mindspore {
 namespace session {
+struct CallBackParam {
+  std::string nodeType;
+  std::string nodeName;
+  std::vector<std::string> depends;
+  // int opExecResult;
+};
+
+using KernelCallBack = std::function<bool(std::vector<lite::tensor::LiteTensor *> *inputs,
+std::vector<lite::tensor::LiteTensor *> *outputs,
+const CallBackParam &opInfo)>;
+
 class MS_API LiteSession {
  public:
   virtual ~LiteSession() = default;
