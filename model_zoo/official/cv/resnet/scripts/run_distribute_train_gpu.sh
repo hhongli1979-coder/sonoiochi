@@ -80,14 +80,10 @@ cd ./train_parallel || exit
 
 if [ $# == 3 ]
 then	    
-        mpirun --allow-run-as-root -n $RANK_SIZE \
-	      python train.py --net=$1 --dataset=$2 --run_distribute=True \
-	      --device_num=$DEVICE_NUM --device_target="GPU" --dataset_path=$PATH1 &> log &
+    mpirun --allow-run-as-root -n $RANK_SIZE ./cmd-wrapper.sh "$1" "$2" "$PATH1" &
 fi
     
 if [ $# == 4 ]
 then
-        mpirun --allow-run-as-root -n $RANK_SIZE \
-          python train.py --net=$1 --dataset=$2 --run_distribute=True \
-	  --device_num=$DEVICE_NUM --device_target="GPU" --dataset_path=$PATH1 --pre_trained=$PATH2 &> log &
+    mpirun --allow-run-as-root -n $RANK_SIZE ./cmd-wrapper.sh "$1" "$2" "$PATH1" "$PATH2" &
 fi

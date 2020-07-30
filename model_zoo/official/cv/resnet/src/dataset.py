@@ -37,17 +37,18 @@ def create_dataset1(dataset_path, do_train, repeat_num=1, batch_size=32, target=
         dataset
     """
     if target == "Ascend":
-        device_num, rank_id = _get_rank_info()
+        rank_size, rank_id = _get_rank_info()
     else:
         init("nccl")
         rank_id = get_rank()
-        device_num = get_group_size()
+        rank_size = get_group_size()
 
-    if device_num == 1:
-        ds = de.Cifar10Dataset(dataset_path, num_parallel_workers=8, shuffle=True)
-    else:
-        ds = de.Cifar10Dataset(dataset_path, num_parallel_workers=8, shuffle=True,
-                               num_shards=device_num, shard_id=rank_id)
+    ds = de.Cifar10Dataset(
+            dataset_path,
+            num_parallel_workers=8,
+            shuffle=True,
+            num_shards=rank_size,
+            shard_id=rank_id)
 
     # define map operations
     trans = []
@@ -92,17 +93,18 @@ def create_dataset2(dataset_path, do_train, repeat_num=1, batch_size=32, target=
         dataset
     """
     if target == "Ascend":
-        device_num, rank_id = _get_rank_info()
+        rank_size, rank_id = _get_rank_info()
     else:
         init("nccl")
         rank_id = get_rank()
-        device_num = get_group_size()
+        rank_size = get_group_size()
 
-    if device_num == 1:
-        ds = de.ImageFolderDatasetV2(dataset_path, num_parallel_workers=8, shuffle=True)
-    else:
-        ds = de.ImageFolderDatasetV2(dataset_path, num_parallel_workers=8, shuffle=True,
-                                     num_shards=device_num, shard_id=rank_id)
+    ds = de.ImageFolderDatasetV2(
+            dataset_path,
+            num_parallel_workers=8,
+            shuffle=True,
+            num_shards=rank_size,
+            shard_id=rank_id)
 
     image_size = 224
     mean = [0.485 * 255, 0.456 * 255, 0.406 * 255]
@@ -151,13 +153,20 @@ def create_dataset3(dataset_path, do_train, repeat_num=1, batch_size=32, target=
     Returns:
         dataset
     """
-    device_num, rank_id = _get_rank_info()
-
-    if device_num == 1:
-        ds = de.ImageFolderDatasetV2(dataset_path, num_parallel_workers=8, shuffle=True)
+    if target == "Ascend":
+        rank_size, rank_id = _get_rank_info()
     else:
-        ds = de.ImageFolderDatasetV2(dataset_path, num_parallel_workers=8, shuffle=True,
-                                     num_shards=device_num, shard_id=rank_id)
+        init("nccl")
+        rank_id = get_rank()
+        rank_size = get_group_size()
+
+    ds = de.ImageFolderDatasetV2(
+            dataset_path,
+            num_parallel_workers=8,
+            shuffle=True,
+            num_shards=rank_size,
+            shard_id=rank_id)
+
     image_size = 224
     mean = [0.475 * 255, 0.451 * 255, 0.392 * 255]
     std = [0.275 * 255, 0.267 * 255, 0.278 * 255]

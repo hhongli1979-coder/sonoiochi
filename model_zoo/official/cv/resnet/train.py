@@ -31,6 +31,7 @@ from mindspore.communication.management import init, get_rank, get_group_size
 import mindspore.nn as nn
 import mindspore.common.initializer as weight_init
 from src.lr_generator import get_lr, warmup_cosine_annealing_lr
+from src.crossentropy import CrossEntropy
 
 parser = argparse.ArgumentParser(description='Image classification')
 parser.add_argument('--net', type=str, default=None, help='Resnet Model, either resnet50 or resnet101')
@@ -45,7 +46,6 @@ args_opt = parser.parse_args()
 
 random.seed(1)
 np.random.seed(1)
-de.config.set_seed(1)
 
 if args_opt.net == "resnet50":
     from src.resnet import resnet50 as resnet
@@ -71,23 +71,33 @@ if __name__ == '__main__':
         if target == "Ascend":
             device_id = int(os.getenv('DEVICE_ID'))
             context.set_context(device_id=device_id, enable_auto_mixed_precision=True)
-            context.set_auto_parallel_context(device_num=args_opt.device_num, parallel_mode=ParallelMode.DATA_PARALLEL,
-                                              mirror_mean=True)
-            if args_opt.net == "resnet50":
-                auto_parallel_context().set_all_reduce_fusion_split_indices([85, 160])
-            else:
-                auto_parallel_context().set_all_reduce_fusion_split_indices([180, 313])
+            context.set_auto_parallel_context(
+                    device_num=args_opt.device_num,
+                    parallel_mode=ParallelMode.DATA_PARALLEL,
+                    mirror_mean=True)
             init()
         # GPU target
         else:
             init("nccl")
-            context.set_auto_parallel_context(device_num=get_group_size(), parallel_mode=ParallelMode.DATA_PARALLEL,
-                                              mirror_mean=True)
+            context.set_auto_parallel_context(
+                    device_num=get_group_size(),
+                    parallel_mode=ParallelMode.DATA_PARALLEL,
+                    mirror_mean=True)
             ckpt_save_dir = config.save_checkpoint_path + "ckpt_" + str(get_rank()) + "/"
 
+        if args_opt.net == "resnet50":
+            auto_parallel_context().set_all_reduce_fusion_split_indices([85, 160])
+        else:
+            auto_parallel_context().set_all_reduce_fusion_split_indices([180, 313])
+
     # create dataset
-    dataset = create_dataset(dataset_path=args_opt.dataset_path, do_train=True, repeat_num=1,
-                             batch_size=config.batch_size, target=target)
+    dataset = create_dataset(
+            dataset_path=args_opt.dataset_path,
+            do_train=True,
+            repeat_num=1,
+            batch_size=config.batch_size,
+            target=target)
+
     step_size = dataset.get_dataset_size()
 
     # define net
@@ -107,19 +117,32 @@ if __name__ == '__main__':
                 cell.weight.default_input = weight_init.initializer(weight_init.TruncatedNormal(),
                                                                     cell.weight.shape,
                                                                     cell.weight.dtype)
-
     # init lr
     if args_opt.net == "resnet50":
         if args_opt.dataset == "cifar10":
-            lr = get_lr(lr_init=config.lr_init, lr_end=config.lr_end, lr_max=config.lr_max,
-                        warmup_epochs=config.warmup_epochs, total_epochs=config.epoch_size, steps_per_epoch=step_size,
-                        lr_decay_mode='poly')
+            lr = get_lr(
+                    lr_init=config.lr_init,
+                    lr_end=config.lr_end,
+                    lr_max=config.lr_max,
+                    warmup_epochs=config.warmup_epochs,
+                    total_epochs=config.epoch_size,
+                    steps_per_epoch=step_size,
+                    lr_decay_mode='poly')
         else:
-            lr = get_lr(lr_init=config.lr_init, lr_end=0.0, lr_max=config.lr_max, warmup_epochs=config.warmup_epochs,
-                        total_epochs=config.epoch_size, steps_per_epoch=step_size, lr_decay_mode='cosine')
+            lr = get_lr(
+                    lr_init=config.lr_init,
+                    lr_end=0.0,
+                    lr_max=config.lr_max,
+                    warmup_epochs=config.warmup_epochs,
+                    total_epochs=config.epoch_size,
+                    steps_per_epoch=step_size,
+                    lr_decay_mode='cosine')
     else:
-        lr = warmup_cosine_annealing_lr(config.lr, step_size, config.warmup_epochs, config.epoch_size,
-                                        config.pretrain_epoch_size * step_size)
+        lr = warmup_cosine_annealing_lr(
+                config.lr, step_size,
+                config.warmup_epochs,
+                config.epoch_size,
+                config.pretrain_epoch_size * step_size)
     lr = Tensor(lr)
 
     # define opt
@@ -135,6 +158,7 @@ if __name__ == '__main__':
                     {'params': no_decayed_params},
                     {'order_params': net.trainable_params()}]
     opt = Momentum(group_params, lr, config.momentum, loss_scale=config.loss_scale)
+
     # define loss, model
     if target == "Ascend":
         if args_opt.dataset == "imagenet2012":
@@ -170,8 +194,9 @@ if __name__ == '__main__':
     loss_cb = LossMonitor()
     cb = [time_cb, loss_cb]
     if config.save_checkpoint:
-        config_ck = CheckpointConfig(save_checkpoint_steps=config.save_checkpoint_epochs * step_size,
-                                     keep_checkpoint_max=config.keep_checkpoint_max)
+        config_ck = CheckpointConfig(
+                save_checkpoint_steps=config.save_checkpoint_epochs * step_size,
+                keep_checkpoint_max=config.keep_checkpoint_max)
         ckpt_cb = ModelCheckpoint(prefix="resnet", directory=ckpt_save_dir, config=config_ck)
         cb += [ckpt_cb]
 

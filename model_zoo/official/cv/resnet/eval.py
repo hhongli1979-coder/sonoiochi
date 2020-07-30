@@ -60,8 +60,12 @@ if __name__ == '__main__':
         context.set_context(device_id=device_id)
 
     # create dataset
-    dataset = create_dataset(dataset_path=args_opt.dataset_path, do_train=False, batch_size=config.batch_size,
-                             target=target)
+    dataset = create_dataset(
+            dataset_path=args_opt.dataset_path,
+            do_train=False,
+            batch_size=config.batch_size,
+            target=target)
+
     step_size = dataset.get_dataset_size()
 
     # define net
