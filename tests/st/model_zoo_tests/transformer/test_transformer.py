@@ -16,7 +16,6 @@
 
 import time
 import os
-import pytest
 import numpy as np
 import mindspore.common.dtype as mstype
 from mindspore.common.tensor import Tensor
@@ -105,10 +104,6 @@ class TimeMonitor(Callback):
         self.epoch_mseconds_list.append(epoch_mseconds)
         self.per_step_mseconds_list.append(epoch_mseconds / self.data_size)
 
-@pytest.mark.level0
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
 def test_transformer():
     """
     Transformer training.
