@@ -14,11 +14,13 @@
 # ============================================================================
 """
 Probability.
-
-The high-level components(Distributions) used to construct the probabilistic network.
 """
 
 from .distribution import *
+from .svi import *
+from .dpn import *
 
 __all__ = []
 __all__.extend(distribution.__all__)
+__all__.extend(svi.__all__)
+__all__.extend(dpn.__all__)
