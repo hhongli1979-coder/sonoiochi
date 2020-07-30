@@ -172,7 +172,20 @@ union PrimitiveType {
     TupleGetItem,
     Div,
     Where,
-    OneHot
+    OneHot,
+    Conv2DGradFilter,
+    Conv2DGradInput,
+    PoolingGrad,
+    BNGradInput,
+    OptMomentum,
+    BiasGrad,
+    SoftmaxCrossEntropy,
+    AddGrad,
+    SubGrad,
+    MulGrad,
+    DivGrad,
+    PowerGrad,
+    ActivationGrad
 }
 
 enum QuantType: int {
