@@ -86,6 +86,28 @@ STATUS TfliteNodeParser::ParseBias(const std::vector<tflite::TensorT *> &bias_te
   return RET_OK;
 }
 
+STATUS TfliteNodeParser::ParseAttr(const std::vector<tflite::TensorT *> &attr_tenosrs,
+                                   const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
+                                   mindspore::lite::TensorCache *tensor_cache, schema::Format format) {
+  for (const auto &attr_tensor : attr_tenosrs) {
+    auto idx = tensor_cache->FindTensor(attr_tensor->name);
+    if (idx < 0) {
+      std::unique_ptr<schema::TensorT> tensor(new schema::TensorT);
+      tensor->dataType = GetTfliteDataType(attr_tensor->type);
+      tensor->dims = attr_tensor->shape;
+      tensor->nodeType = schema::NodeType_ValueNode;
+      // tensor->format = format;
+      // buffer is 0 (which refers to an always existent empty buffer)
+      if (attr_tensor->buffer > 0) {
+        CopyTfliteTensorData(tfliteModelBuffer, attr_tensor, tensor.get());
+      }
+      // MS_LOG(ERROR) << "add attr tensor name: %s" << attr_tensor->name.c_str();
+      tensor_cache->AddTensor(attr_tensor->name, tensor.release(), TF_CONST);
+    }
+  }
+  return RET_OK;
+}
+
 TypeId TfliteNodeParser::GetTfliteDataType(const tflite::TensorType &tflite_data_type) {
   static std::unordered_map<int, TypeId> type_map = {
     {tflite::TensorType_FLOAT32, TypeId::kNumberTypeFloat32}, {tflite::TensorType_FLOAT16, TypeId::kNumberTypeFloat16},
