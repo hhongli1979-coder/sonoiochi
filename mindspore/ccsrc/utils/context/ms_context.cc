@@ -21,6 +21,7 @@
 #include "./common.h"
 #include "utils/convert_utils.h"
 #include "utils/tensorprint_utils.h"
+#include "frontend/parallel/costmodel_context.h"
 #ifndef NO_DLIB
 #include "tdt/tsd_client.h"
 #include "tdt/tdt_host_interface.h"
@@ -146,6 +147,7 @@ bool MsContext::set_device_target(const std::string &target) {
   } else {
     device_target_ = target;
   }
+  parallel::CostModelContext::GetInstance()->set_costmodel_context_for_device(device_target_);
   MS_LOG(INFO) << "ms set context device target:" << target;
   return true;
 }
@@ -192,18 +194,20 @@ bool MsContext::OpenTsd() {
   }
 
   MS_LOG(INFO) << "Device id = " << device_id << ", rank size = " << rank_size << ".";
-  int32_t initStatus = tdt::TdtHostInit(device_id);
-  if (initStatus != TDT_OK_CODE) {
-    MS_LOG(EXCEPTION) << "Init tsd failed, status = " << initStatus << ".";
-    return false;
-  }
-  tdt_print_ = std::thread(TensorPrint());
   TDT_StatusT status = tdt::TsdClient::GetInstance()->Open(device_id, rank_size);
   if (status != TDT_OK) {
     MS_LOG(EXCEPTION) << "Device " << device_id << " is occupied, open tsd failed, status = " << status << ".";
     return false;
   }
   tsd_ref_++;
+#ifdef ENABLE_TDTQUE
+  int32_t initStatus = tdt::TdtHostInit(device_id);
+  if (initStatus != TDT_OK_CODE) {
+    MS_LOG(EXCEPTION) << "Init tsd failed, status = " << initStatus << ".";
+    return false;
+  }
+  tdt_print_ = std::thread(TensorPrint());
+#endif
   MS_LOG(INFO) << "Open and init tsd successful, tsd reference = " << tsd_ref_ << ".";
   return true;
 }
