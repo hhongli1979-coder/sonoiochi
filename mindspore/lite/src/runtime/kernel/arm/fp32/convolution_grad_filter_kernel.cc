@@ -77,7 +77,7 @@ int ConvolutionGradFilterCPUKernel::InferShape() {
   MS_ASSERT(out_tensor != nullptr);
   MS_ASSERT(weight_tensor != nullptr);
 
-  auto in_shape = input_tensor->shape();
+  //auto in_shape = input_tensor->shape();
   //int input_h = in_shape.at(1);
   //int input_w = in_shape.at(2);
   int output_w = 0, output_h = 0;
