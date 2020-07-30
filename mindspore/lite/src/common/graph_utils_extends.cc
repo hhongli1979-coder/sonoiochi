@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "utils/graph_utils.h"
+#include "ir/graph_utils.h"
 
 #include <unordered_map>
 #include <unordered_set>

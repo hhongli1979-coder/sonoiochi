@@ -50,7 +50,7 @@ class _ScatterOp(PrimitiveWithInfer):
 
     def _check_scatter_shape(self, x_shape, indices_shape, updates_shape, prim_name):
         if updates_shape and updates_shape != indices_shape + x_shape[1:]:
-            raise ValueError(f"For '{prim_name}', the shape of updates should be [] or "
+            raise ValueError(f"For '{prim_name}', "
                              f"updates_shape = indices_shape + x_shape[1:], but got x_shape: {x_shape}, "
                              f"indices_shape: {indices_shape}, updates_shape: {updates_shape}.")
 
@@ -79,7 +79,7 @@ class _ScatterNdOp(_ScatterOp):
         validator.check('the dimension of x', len(x_shape),
                         'the dimension of indices', indices_shape[-1], Rel.GE)
         if indices_shape[:-1] + x_shape[indices_shape[-1]:] != updates_shape:
-            raise ValueError(f"For '{prim_name}', the shape of updates should be [] or updates_shape = "
+            raise ValueError(f"For '{prim_name}', updates_shape = "
                              f"indices_shape[:-1] + x_shape[indices_shape[-1]:], but got x_shape: {x_shape}, "
                              f"indices_shape: {indices_shape}, updates_shape: {updates_shape}.")
 
@@ -1185,7 +1185,8 @@ class ArgMaxWithValue(PrimitiveWithInfer):
         """init ArgMaxWithValue"""
         self.axis = axis
         self.keep_dims = keep_dims
-        _check_infer_attr_reduce(axis, keep_dims, self.name)
+        validator.check_value_type('keep_dims', keep_dims, [bool], self.name)
+        validator.check_value_type('axis', axis, [int], self.name)
 
     def infer_shape(self, x_shape):
         axis = self.axis
@@ -1232,7 +1233,8 @@ class ArgMinWithValue(PrimitiveWithInfer):
         """init ArgMinWithValue"""
         self.axis = axis
         self.keep_dims = keep_dims
-        _check_infer_attr_reduce(axis, keep_dims, self.name)
+        validator.check_value_type('keep_dims', keep_dims, [bool], self.name)
+        validator.check_value_type('axis', axis, [int], self.name)
 
     def infer_shape(self, x_shape):
         axis = self.axis
@@ -1957,7 +1959,7 @@ def _compute_slicing_length(begin, end, stride, x_shape, i):
             if begin >= x_dim:
                 # When slicing backward, if begin >= x_dim, set begin = -1, which means start from the last element.
                 begin = -1
-            if 0 < end < x_dim:
+            if 0 <= end < x_dim:
                 end += -x_dim
             if end < -x_dim - 1:
                 # When slicing backward, if end < -x_dim - 1, set end = -x_dim - 1, which means
@@ -3423,7 +3425,7 @@ class EmbeddingLookup(PrimitiveWithInfer):
 
     Inputs:
         - **input_params** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
-          The Tensor slice, instead of the entire Tensor.
+          This represents a Tensor slice, instead of the entire Tensor. Currently, the dimension is restricted to be 2.
         - **input_indices** (Tensor) - The shape of tensor is :math:`(y_1, y_2, ..., y_S)`.
           Specifies the indices of elements of the original Tensor. Values can be out of range of `input_params`,
           and the exceeding part will be filled with 0 in the output.

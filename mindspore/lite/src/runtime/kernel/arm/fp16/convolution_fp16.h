@@ -20,7 +20,9 @@
 #include <arm_neon.h>
 #include <vector>
 #include "src/lite_kernel.h"
+
 #include "src/runtime/kernel/arm/base/convolution_base.h"
+#include "src/runtime/kernel/arm/opclib/optimized_kernel.h"
 
 namespace mindspore::kernel {
 typedef void (*FP16_GEMM_FUNC)(float16_t *output, float16_t *input, float16_t *weight, float16_t *bias, size_t step,

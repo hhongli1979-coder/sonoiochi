@@ -49,46 +49,57 @@ namespace mindspore::kernel {
 ConvolutionBaseCPUKernel::~ConvolutionBaseCPUKernel() {
   if (bias_data_ != nullptr) {
     free(bias_data_);
+    bias_data_ = nullptr;
   }
   if (nhwc4_input_ != nullptr) {
     free(nhwc4_input_);
+    nhwc4_input_ = nullptr;
   }
 }
 
 void ConvolutionBaseCPUKernel::FreeQuantParam() {
-  if (quant_args_ != nullptr) {
+  ConvQuantArg *conv_quant_arg_ = &conv_param_->conv_quant_arg_;
+  if (conv_quant_arg_ == nullptr) {
+    return;
+  }
+  if (conv_quant_arg_->real_multiplier_ != nullptr) {
+    free(conv_quant_arg_->real_multiplier_);
+    conv_quant_arg_->real_multiplier_ = nullptr;
+  }
+  if (conv_quant_arg_->left_shift_ != nullptr) {
+    free(conv_quant_arg_->left_shift_);
+    conv_quant_arg_->left_shift_ = nullptr;
+  }
+  if (conv_quant_arg_->right_shift_ != nullptr) {
+    free(conv_quant_arg_->right_shift_);
+    conv_quant_arg_->right_shift_ = nullptr;
+  }
+  if (conv_quant_arg_->quant_multiplier_ != nullptr) {
+    free(conv_quant_arg_->quant_multiplier_);
+    conv_quant_arg_->quant_multiplier_ = nullptr;
+  }
+  if (conv_quant_arg_->out_act_min_ != nullptr) {
+    free(conv_quant_arg_->out_act_min_);
+    conv_quant_arg_->out_act_min_ = nullptr;
+  }
+  if (conv_quant_arg_->out_act_max_ != nullptr) {
+    free(conv_quant_arg_->out_act_max_);
+    conv_quant_arg_->out_act_max_ = nullptr;
+  }
+
+  if (conv_quant_arg_->quant_args_ != nullptr) {
     for (int i = 0; i < 3; ++i) {
-      if (*(quant_args_ + i) != nullptr) {
-        free(*(quant_args_ + i));
+      if (*(conv_quant_arg_->quant_args_ + i) != nullptr) {
+        free(*(conv_quant_arg_->quant_args_ + i));
       }
     }
-  }
-  if (conv_quant_arg_ != nullptr) {
-    if (conv_quant_arg_->real_multiplier_ != nullptr) {
-      free(conv_quant_arg_->real_multiplier_);
-    }
-    if (conv_quant_arg_->left_shift_ != nullptr) {
-      free(conv_quant_arg_->left_shift_);
-    }
-    if (conv_quant_arg_->right_shift_ != nullptr) {
-      free(conv_quant_arg_->right_shift_);
-    }
-    if (conv_quant_arg_->quant_multiplier_ != nullptr) {
-      free(conv_quant_arg_->quant_multiplier_);
-    }
-    if (conv_quant_arg_->out_act_min_ != nullptr) {
-      free(conv_quant_arg_->out_act_min_);
-    }
-    if (conv_quant_arg_->out_act_max_ != nullptr) {
-      free(conv_quant_arg_->out_act_max_);
-    }
-    free(conv_quant_arg_);
   }
 }
 
 int ConvolutionBaseCPUKernel::Init() {
   auto input = this->inputs_.front();
   auto output = this->outputs_.front();
+
   conv_param_->input_batch_ = input->Batch();
   conv_param_->input_h_ = input->Height();
   conv_param_->input_w_ = input->Width();
@@ -98,6 +109,7 @@ int ConvolutionBaseCPUKernel::Init() {
   conv_param_->output_w_ = output->Width();
   conv_param_->output_channel_ = output->Channel();
   conv_param_->thread_num_ = ctx_->threadNum;
+
   return RET_OK;
 }
 
@@ -114,16 +126,16 @@ int ConvolutionBaseCPUKernel::CheckLayout(lite::tensor::Tensor *input_tensor) {
 }
 
 int ConvolutionBaseCPUKernel::SetQuantParam() {
-  conv_quant_arg_ = new ConvQuantArg();
-  quant_args_ = reinterpret_cast<QuantArg **>(malloc(3 * sizeof(QuantArg *)));
-  if (quant_args_ == nullptr) {
+  ConvQuantArg *conv_quant_arg_ = &conv_param_->conv_quant_arg_;
+  conv_quant_arg_->quant_args_ = reinterpret_cast<QuantArg **>(malloc(3 * sizeof(QuantArg *)));
+  if (conv_quant_arg_->quant_args_ == nullptr) {
     MS_LOG(ERROR) << "malloc quant_args_ failed.";
     return RET_ERROR;
   }
   // per-tensor init
   for (int j = 0; j < 3; ++j) {
-    quant_args_[j] = reinterpret_cast<QuantArg *>(malloc(sizeof(QuantArg)));
-    if (quant_args_[j] == nullptr) {
+    conv_quant_arg_->quant_args_[j] = reinterpret_cast<QuantArg *>(malloc(sizeof(QuantArg)));
+    if (conv_quant_arg_->quant_args_[j] == nullptr) {
       MS_LOG(ERROR) << "malloc quant_args_ failed.";
       return RET_ERROR;
     }
@@ -135,16 +147,15 @@ int ConvolutionBaseCPUKernel::SetQuantParam() {
   auto weight_quant_arg = weight_tensor->GetQuantParams().front();
   auto output_quant_arg = output_tensor->GetQuantParams().front();
   // input
-  quant_args_[0][0].zp_ = input_quant_arg.zeroPoint;
-  quant_args_[0][0].scale_ = input_quant_arg.scale;
+  conv_quant_arg_->quant_args_[0][0].zp_ = input_quant_arg.zeroPoint;
+  conv_quant_arg_->quant_args_[0][0].scale_ = input_quant_arg.scale;
   // weight
-  quant_args_[1][0].zp_ = weight_quant_arg.zeroPoint;
-  quant_args_[1][0].scale_ = weight_quant_arg.scale;
+  conv_quant_arg_->quant_args_[1][0].zp_ = weight_quant_arg.zeroPoint;
+  conv_quant_arg_->quant_args_[1][0].scale_ = weight_quant_arg.scale;
   // output
-  quant_args_[2][0].zp_ = output_quant_arg.zeroPoint;
-  quant_args_[2][0].scale_ = output_quant_arg.scale;
+  conv_quant_arg_->quant_args_[2][0].zp_ = output_quant_arg.zeroPoint;
+  conv_quant_arg_->quant_args_[2][0].scale_ = output_quant_arg.scale;
 
-  conv_quant_arg_->quant_args_ = quant_args_;
   conv_quant_arg_->real_multiplier_ = reinterpret_cast<double *>(malloc(sizeof(double)));
   conv_quant_arg_->left_shift_ = reinterpret_cast<int32_t *>(malloc(sizeof(int32_t)));
   conv_quant_arg_->right_shift_ = reinterpret_cast<int32_t *>(malloc(sizeof(int32_t)));
@@ -157,7 +168,6 @@ int ConvolutionBaseCPUKernel::SetQuantParam() {
   QuantizeRoundParameter(real_multiplier, &conv_quant_arg_->quant_multiplier_[0], &conv_quant_arg_->left_shift_[0],
                          &conv_quant_arg_->right_shift_[0]);
 
-  conv_param_->conv_quant_arg_ = *conv_quant_arg_;
   ComputeQuantOutRange(conv_param_);
   return RET_OK;
 }
@@ -209,22 +219,9 @@ void CheckIfUseWinograd(bool *use_winograd, int *output_unit, ConvParameter *con
   }
 }
 
-void CheckSupportFP16(bool *support_fp16) {
-#ifdef __aarch64__
-  void *optimize_op_handler = OptimizeModule::GetInstance()->optimized_op_handler_;
-  if (optimize_op_handler != nullptr) {
-    *support_fp16 = true;
-    MS_LOG(INFO) << "Support FP16.";
-  } else {
-    *support_fp16 = false;
-    MS_LOG(INFO) << "Your machine doesn't support fp16, return back to float32 kernel.";
-  }
-#endif
-}
-
-kernel::LiteKernel *CpuConvFloatKernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                              const std::vector<lite::tensor::Tensor *> &outputs,
-                                              OpParameter *opParameter, const Context *ctx) {
+kernel::LiteKernel *CpuConvFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
+                                             const std::vector<lite::tensor::Tensor *> &outputs,
+                                             OpParameter *opParameter, const Context *ctx) {
   auto conv_param = reinterpret_cast<ConvParameter *>(opParameter);
   int kernel_h = conv_param->kernel_h_;
   int kernel_w = conv_param->kernel_w_;
@@ -241,57 +238,43 @@ kernel::LiteKernel *CpuConvFloatKernelCreator(const std::vector<lite::tensor::Te
   InputTransformUnitFunc input_trans_func = nullptr;
   OutputTransformUnitFunc output_trans_func = nullptr;
   CheckIfUseWinograd(&use_winograd, &out_unit, conv_param, input_trans_func, output_trans_func);
-  bool support_fp16[1] = {false};
-  CheckSupportFP16(support_fp16);
 
   if (kernel_h == 1 && kernel_w == 1) {
     auto kernel = new (std::nothrow) Convolution1x1CPUKernel(opParameter, inputs, outputs, ctx);
     return kernel;
   } else if (kernel_h == 3 && kernel_w == 3 && stride_h == 1 && stride_w == 1 && dilation_h == 1 && dilation_w == 1) {
-    if (support_fp16[0]) {
-#ifdef ENABLE_FP16
-      auto kernel = new (std::nothrow) Convolution3x3FP16CPUKernel(opParameter, inputs, outputs, ctx);
-      return kernel;
-#endif
-    }
     auto kernel = new (std::nothrow) Convolution3x3CPUKernel(opParameter, inputs, outputs, ctx);
     return kernel;
   } else if (use_winograd) {
     auto kernel = new (std::nothrow) ConvolutionWinogradCPUKernel(opParameter, inputs, outputs, ctx, out_unit);
     return kernel;
   } else {
-    if (support_fp16[0]) {
-#ifdef ENABLE_FP16
-      auto kernel = new (std::nothrow) ConvolutionFP16CPUKernel(opParameter, inputs, outputs, ctx);
-      return kernel;
-#endif
-    }
     auto kernel = new (std::nothrow) ConvolutionCPUKernel(opParameter, inputs, outputs, ctx);
     return kernel;
   }
 }
 
-// #ifdef ENABLE_FP16
-// kernel::LiteKernel *CpuConvFp16KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-//                                             const std::vector<lite::tensor::Tensor *> &outputs,
-//                                             OpParameter *opParameter, const Context *ctx) {
-//  auto conv_param = reinterpret_cast<ConvParameter *>(opParameter);
-//  int kernel_h = conv_param->kernel_h_;
-//  int kernel_w = conv_param->kernel_w_;
-//  int stride_h = conv_param->stride_h_;
-//  int stride_w = conv_param->stride_w_;
-//  int dilation_h = conv_param->dilation_h_;
-//  int dilation_w = conv_param->dilation_w_;
-//
-//  if (kernel_h == 3 && kernel_w == 3 && stride_h == 1 && stride_w == 1 && dilation_h == 1 && dilation_w == 1) {
-//    auto kernel = new (std::nothrow) Convolution3x3FP16CPUKernel(opParameter, inputs, outputs, ctx);
-//    return kernel;
-//  } else {
-//    auto kernel = new (std::nothrow) ConvolutionFP16CPUKernel(opParameter, inputs, outputs, ctx);
-//    return kernel;
-//  }
-// }
-// #endif
+#ifdef ENABLE_FP16
+kernel::LiteKernel *CpuConvFp16KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
+                                             const std::vector<lite::tensor::Tensor *> &outputs,
+                                             OpParameter *opParameter, const Context *ctx) {
+  auto conv_param = reinterpret_cast<ConvParameter *>(opParameter);
+  int kernel_h = conv_param->kernel_h_;
+  int kernel_w = conv_param->kernel_w_;
+  int stride_h = conv_param->stride_h_;
+  int stride_w = conv_param->stride_w_;
+  int dilation_h = conv_param->dilation_h_;
+  int dilation_w = conv_param->dilation_w_;
+
+  if (kernel_h == 3 && kernel_w == 3 && stride_h == 1 && stride_w == 1 && dilation_h == 1 && dilation_w == 1) {
+    auto kernel = new (std::nothrow) Convolution3x3FP16CPUKernel(opParameter, inputs, outputs, ctx);
+    return kernel;
+  } else {
+    auto kernel = new (std::nothrow) ConvolutionFP16CPUKernel(opParameter, inputs, outputs, ctx);
+    return kernel;
+  }
+}
+#endif
 
 kernel::LiteKernel *CpuConvInt8KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
                                              const std::vector<lite::tensor::Tensor *> &outputs,
@@ -323,15 +306,17 @@ kernel::LiteKernel *CpuConvKernelCreator(const std::vector<lite::tensor::Tensor 
   kernel::LiteKernel *kernel = nullptr;
   switch (data_type) {
     case kNumberTypeInt8:
+      break;
+    case kNumberTypeUInt8:
       kernel = CpuConvInt8KernelCreator(inputs, outputs, opParameter, ctx);
       break;
-// #ifdef ENABLE_FP16
-//    case kNumberTypeFloat16:
-//      kernel = CpuConvFp16KernelCreator(inputs, outputs, opParameter, ctx);
-//      break;
-// #endif
+#ifdef ENABLE_FP16
+    case kNumberTypeFloat16:
+      kernel = CpuConvFp16KernelCreator(inputs, outputs, opParameter, ctx);
+      break;
+#endif
     case kNumberTypeFloat32:
-      kernel = CpuConvFloatKernelCreator(inputs, outputs, opParameter, ctx);
+      kernel = CpuConvFp32KernelCreator(inputs, outputs, opParameter, ctx);
       break;
     default:
       break;
@@ -384,6 +369,8 @@ kernel::LiteKernel *CpuConvDwKernelCreator(const std::vector<lite::tensor::Tenso
   switch (data_type) {
     case kNumberTypeInt8:
       kernel = CpuConvDwInt8KernelCreator(inputs, outputs, opParameter, ctx);
+      break;
+    case kNumberTypeUInt8:
       break;
 #ifdef ENABLE_FP16
     case kNumberTypeFloat16:
@@ -496,6 +483,8 @@ kernel::LiteKernel *CpuDeConvKernelCreator(const std::vector<lite::tensor::Tenso
   kernel::LiteKernel *kernel = nullptr;
   switch (data_type) {
     case kNumberTypeInt8:
+      break;
+    case kNumberTypeUInt8:
       kernel = CpuDeConvInt8KernelCreator(inputs, outputs, opParameter, ctx);
       break;
 #ifdef ENABLE_FP16

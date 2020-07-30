@@ -61,6 +61,7 @@ class Parameter:
         self._is_init = False
         self._sliced = False
         self.is_param_ps = False
+        self._cast_type = None
         self.init_in_server = False
         if context.get_context("mode") == context.PYNATIVE_MODE:
             self.init_data()
@@ -102,6 +103,16 @@ class Parameter:
         else:
             raise ValueError("The type of the name should be `str` or `None`.")
         self._value.name = name_
+
+    @property
+    def cast_type(self):
+        return self._cast_type
+
+    @cast_type.setter
+    def cast_type(self, dst_type):
+        if dst_type not in (mstype.float16, mstype.float32, None):
+            raise ValueError("The type of the name should be type of [float32, float16] or `None`.")
+        self._cast_type = dst_type
 
     @property
     def sliced(self):
@@ -210,7 +221,6 @@ class Parameter:
 
     def set_parameter_data(self, data):
         """Set `default_input` of current `Parameter`."""
-        self.init_mode = None
         if isinstance(data, bool):
             raise ValueError('Parameter data can not be `bool`')
         if isinstance(data, Tensor):
@@ -243,7 +253,8 @@ class Parameter:
             set_sliced (bool): True if should set parameter sliced after init the data of initializer.
                 Default: False.
         """
-        if self.init_mode is None:
+        if isinstance(self.default_input, Tensor):
+            # skip if data already initialized.
             return
         if layout is not None:
             if not isinstance(layout, list):

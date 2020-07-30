@@ -9,9 +9,9 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/../../../cmake/dependency_gtest.cmake)
 set(ANF_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/meta_tensor.cc
         ${CCSRC_DIR}/gvar/logging_level.cc
-        ${CCSRC_DIR}/utils/log_adapter.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../core/base/base.cc
         ${CCSRC_DIR}/gvar/typeid_manager.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../core/base/base.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../core/utils/log_adapter.cc
         )
 if(BUILD_CONVERTER)
     set(ANF_SRC
@@ -23,12 +23,15 @@ if(BUILD_CONVERTER)
             ${CMAKE_CURRENT_SOURCE_DIR}/../../core/abstract/abstract_value.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/../../core/abstract/dshape.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/../../core/abstract/utils.cc
+            # core/base
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../core/base/base_ref.cc
             # core/ir
             ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/anf.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/anf_extends.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/meta_func_graph.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/func_graph.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/func_graph_cloner.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/graph_utils.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../ccsrc/utils/func_graph_cloner.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/func_graph_extends.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/manager.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/primitive.cc
@@ -47,6 +50,9 @@ if(BUILD_CONVERTER)
             ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/dtype/ref.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/dtype/type.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/dtype/type_extends.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../core/utils/any.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../core/utils/symbolic.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../core/utils/misc.cc
             ## ccsrc
             ${CCSRC_DIR}/debug/info.cc
             ${CCSRC_DIR}/debug/trace_base.cc
@@ -54,14 +60,10 @@ if(BUILD_CONVERTER)
             ${CCSRC_DIR}/debug/label.cc
             ${CCSRC_DIR}/debug/draw.cc
             ${CCSRC_DIR}/pybind_api/export_flags.cc
-            ${CCSRC_DIR}/utils/any.cc
-            ${CCSRC_DIR}/utils/graph_utils.cc
-            ${CCSRC_DIR}/utils/symbolic.cc
             ${CCSRC_DIR}/utils/profile.cc
             ${CCSRC_DIR}/utils/context/ms_context.cc
+            ${CCSRC_DIR}/frontend/parallel/costmodel_context.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/../src/common/graph_utils_extends.cc
-            ${CCSRC_DIR}/utils/base_ref.cc
-            ${CCSRC_DIR}/utils/misc.cc
             )
 else()
     set(ANF_SRC
@@ -146,7 +148,6 @@ set(TEST_LITE_SRC
         ${LITE_DIR}/src/scheduler.cc
         ${LITE_DIR}/src/common/graph_util.cc
         ${LITE_DIR}/src/common/file_utils.cc
-        ${LITE_DIR}/src/common/file_utils_ext.cc
         ${LITE_DIR}/src/common/utils.cc
         ${LITE_DIR}/tools/common/graph_util.cc
         ${LITE_DIR}/tools/common/tensor_util.cc
@@ -192,8 +193,6 @@ if(BUILD_CONVERTER)
             ${LITE_DIR}/src/gllo/common/visit.cc
             ${LITE_DIR}/src/gllo/common/utils.cc
             ${LITE_DIR}/src/gllo/fusion/conv_biasadd_fusion.cc
-            ${LITE_DIR}/src/gllo/fusion/conv_activation_fusion.cc
-            ${LITE_DIR}/src/gllo/fusion/conv_scale_fusion.cc
             )
 endif()
 ### train
@@ -240,7 +239,6 @@ set(TEST_SRC
     ${TEST_DIR}/common/test_lite_main.cc
     ${TEST_DIR}/kernel/cpu/arm/common/pack_tests.cc
     ${TEST_DIR}/device/cpu/arm/infer_test.cc
-    ${TEST_DIR}/device/cpu/arm/network_test.cc
 #        ${TEST_DIR}/device/cpu/arm/graph_test.cc
 )
 

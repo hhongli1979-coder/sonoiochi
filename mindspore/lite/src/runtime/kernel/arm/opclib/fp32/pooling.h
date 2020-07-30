@@ -53,5 +53,4 @@ void AvgPooling(const float *input_ptr, float *output_ptr, PoolingParameter *poo
 
 void MaxPooling(const float *input_ptr, float *output_ptr, PoolingParameter *pooling_param, int task_id);
 
-
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_FP32_POOLING_H_

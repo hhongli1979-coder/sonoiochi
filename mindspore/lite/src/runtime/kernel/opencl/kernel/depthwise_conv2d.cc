@@ -36,7 +36,7 @@ namespace mindspore::kernel {
 int DepthwiseConv2dOpenCLKernel::Init() {
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
   std::string kernel_name = "DepthwiseConv2d_NHWC4";
-  auto in_format = inputs_[0]->GetFormat();  // schema::Format_NHWC4;
+  auto in_format = inputs_[0]->GetFormat();
   outputs_[0]->SetFormat(in_format);
   if (in_format != schema::Format_NHWC4 && in_format != schema::Format_NC4HW4) {
     MS_LOG(ERROR) << "input format(" << in_format << ") " << "format not support!";
@@ -58,7 +58,6 @@ int DepthwiseConv2dOpenCLKernel::Init() {
   ocl_runtime->BuildKernel(kernel_, program_name, kernel_name, build_options);
 #endif
   this->InitBuffer();
-  MS_LOG(DEBUG) << kernel_name << " Init Done!";
   return 0;
 }
 int DepthwiseConv2dOpenCLKernel::InitBuffer() {
@@ -101,7 +100,6 @@ int DepthwiseConv2dOpenCLKernel::ReSize() {
 }
 
 int DepthwiseConv2dOpenCLKernel::Run() {
-  MS_LOG(DEBUG) << this->Name() << " Running!";
   auto parameter = reinterpret_cast<ConvParameter*>(opParameter);
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
   size_t CO4 = UP_DIV(outputs_[0]->Channel(), C4NUM);

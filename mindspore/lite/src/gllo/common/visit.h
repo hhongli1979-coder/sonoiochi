@@ -25,7 +25,7 @@
 #include <memory>
 
 #include "mindspore/core/base/base.h"
-#include "utils/base_ref.h"
+#include "base/base_ref.h"
 
 namespace mindspore {
 using VisitFn = std::function<BaseRef(const BaseRef &)>;

@@ -881,22 +881,17 @@ void AscendSession::CreateMultiBranchOutput(NotNull<KernelGraphPtr> graph, NotNu
     return;
   }
   memo->insert(graph.get());
-
   graph->UpdateChildGraphOrder();
   for (auto &child_graph : graph->child_graph_order()) {
     CreateMultiBranchOutput(NOT_NULL(child_graph), memo);
   }
-
   std::map<AnfNodePtr, AnfNodePtr> need_replace_list;
   auto node_list = GetCNodes(TopoSort(graph->get_return()));
   for (auto &node : node_list) {
     if (AnfAlgo::CheckPrimitiveType(node, prim::kPrimCall)) {
       // create a parameter to store the output of multiple branch and set the parameter as the condition graph's output
-      // auto multi_output_param = graph->NewParameter();
-      auto origin_inputs = graph->inputs();
       auto output_param = graph->TransTupleToMakeTuple(graph->NewParameter(node->abstract()));
       MS_EXCEPTION_IF_NULL(graph->MutableInputs());
-      graph->MutableInputs()->operator=(origin_inputs);
       graph->AddChildGraphResult(output_param);
 
       std::vector<AnfNodePtr> depend_inputs = {
@@ -909,6 +904,11 @@ void AscendSession::CreateMultiBranchOutput(NotNull<KernelGraphPtr> graph, NotNu
       auto child_graphs = AnfAlgo::GetCallNodeKernelGraph(node);
       for (auto &child_graph : child_graphs) {
         MS_EXCEPTION_IF_NULL(child_graph);
+        // If graph has no output, the graph is the true graph of while and will call condition graph, no need insert
+        // assign from condition to true graph
+        if (memo->find(child_graph) != memo->end()) {
+          continue;
+        }
         if (child_graph->get_output_null()) {
           continue;
         }
@@ -927,6 +927,7 @@ void AscendSession::CreateMultiBranchOutput(NotNull<KernelGraphPtr> graph, NotNu
       }
     }
   }
+  memo->erase(graph.get());
 }
 
 void AscendSession::IrFusionPass(const NotNull<KernelGraphPtr> graph, NotNull<std::set<KernelGraphPtr> *> memo) {

@@ -7,12 +7,15 @@ set(ANF_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/../../../core/abstract/abstract_value.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../../core/abstract/dshape.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../../core/abstract/utils.cc
+        # core/base
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../../core/base/base_ref.cc
         # core/ir
         ${CMAKE_CURRENT_SOURCE_DIR}/../../../core/ir/anf.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../../core/ir/anf_extends.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../../core/ir/meta_func_graph.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../../core/ir/func_graph.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../../core/ir/func_graph_cloner.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../../core/ir/graph_utils.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../../ccsrc/utils/func_graph_cloner.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../../core/ir/func_graph_extends.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../../core/ir/manager.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../../core/ir/primitive.cc
@@ -31,6 +34,10 @@ set(ANF_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/../../../core/ir/dtype/ref.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../../core/ir/dtype/type.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../../core/ir/dtype/type_extends.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../../core/utils/any.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../../core/utils/symbolic.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../../core/utils/misc.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../../core/utils/flags.cc
         ## ccsrc
         ${CCSRC_DIR}/debug/info.cc
         ${CCSRC_DIR}/debug/trace_base.cc
@@ -38,14 +45,10 @@ set(ANF_SRC
         ${CCSRC_DIR}/debug/label.cc
         ${CCSRC_DIR}/debug/draw.cc
         ${CCSRC_DIR}/pybind_api/export_flags.cc
-        ${CCSRC_DIR}/utils/any.cc
-        ${CCSRC_DIR}/utils/graph_utils.cc
-        ${CCSRC_DIR}/utils/symbolic.cc
         ${CCSRC_DIR}/utils/profile.cc
         ${CCSRC_DIR}/utils/context/ms_context.cc
+        ${CCSRC_DIR}/frontend/parallel/costmodel_context.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../src/common/graph_utils_extends.cc
-        ${CCSRC_DIR}/utils/base_ref.cc
-        ${CCSRC_DIR}/utils/misc.cc
         )
 
 file(GLOB_RECURSE OPS_SRC ${CMAKE_CURRENT_SOURCE_DIR}/../../src/ops/*.cc)
@@ -75,8 +78,6 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/../../src/gllo/common/visit.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../src/gllo/common/utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../src/gllo/fusion/conv_biasadd_fusion.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../src/gllo/fusion/conv_activation_fusion.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../src/gllo/fusion/conv_scale_fusion.cc
         )
 
 add_subdirectory(parser/caffe)

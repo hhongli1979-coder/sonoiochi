@@ -39,5 +39,4 @@ int ReduceProd(const int outer_size, const int inner_size, const int axis_size, 
                const int *src_shape, float *dst_data, const int tid, const int thread_num);
 int ReduceSumSquare(const int outer_size, const int inner_size, const int axis_size, const float *src_data,
                     const int *src_shape, float *dst_data, const int tid, const int thread_num);
-
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_FP32_REDUCE_H_

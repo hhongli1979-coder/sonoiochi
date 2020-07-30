@@ -23,7 +23,7 @@
 
 #include "ir/anf.h"
 #include "ir/func_graph.h"
-#include "utils/graph_utils.h"
+#include "ir/graph_utils.h"
 #include "src/common/utils.h"
 
 #include "src/gllo/common/pass_manager.h"

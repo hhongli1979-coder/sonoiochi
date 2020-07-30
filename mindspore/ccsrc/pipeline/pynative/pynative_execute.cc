@@ -23,7 +23,7 @@
 #include <algorithm>
 
 #include "debug/trace.h"
-#include "ir/tensor_py.h"
+#include "utils/tensor_py.h"
 #include "ir/param_value.h"
 #include "utils/any.h"
 #include "utils/utils.h"
@@ -347,6 +347,11 @@ std::string GetSingleOpGraphInfo(const OpExecInfoPtr &op_exec_info,
   MS_EXCEPTION_IF_NULL(op_exec_info->abstract);
   (void)graph_info.append(std::to_string((uintptr_t)(op_exec_info->py_primitive.get())) + "_" +
                           op_exec_info->abstract->ToString());
+  // get attr info
+  auto attr_map = op_exec_info->py_primitive->evaluate_added_attrs();
+  for (const auto &element : attr_map) {
+    (void)graph_info.append(element.second->ToString() + " ");
+  }
   return graph_info;
 }
 
@@ -407,7 +412,9 @@ bool RunOpConvertConstInputToAttr(const py::object &input_object, size_t input_i
     ValuePtr value = parse::data_converter::PyDataToValue(input_object);
     MS_EXCEPTION_IF_NULL(value);
     auto input_name = input_names_vec[input_index];
-    op_prim->set_attr(input_name, value);
+    op_prim->BeginRecordAddAttr();
+    op_prim->AddAttr(input_name, value);
+    op_prim->EndRecordAddAttr();
     return true;
   }
   return false;
@@ -964,8 +971,8 @@ void PynativeExecutor::EndGraphInner(const py::object &cell, const py::object &o
       cnode->set_inputs(args);
       set_obj_node_map(curr_g_, out_id, cnode);
     } else {
-      MS_LOG(ERROR) << "Graph has no this out: " << out_id;
-      return;
+      MS_LOG(DEBUG) << "Set ValueNode as output for graph, out id: " << out_id;
+      MakeValueNode(out, out_id);
     }
   }
   EndGraphByOutId(out_id, cell, out, args);

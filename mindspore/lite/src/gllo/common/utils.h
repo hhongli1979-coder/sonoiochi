@@ -21,7 +21,6 @@
 #include "ir/func_graph.h"
 #include "src/common/utils.h"
 #include "src/gllo/common/pattern_engine.h"
-#include "mindspore/lite/schema/inner/model_generated.h"
 
 namespace mindspore {
 namespace opt {
@@ -43,7 +42,6 @@ void CheckIfVarIsNull(const VarPtr &var);
 
 void CheckInputSize(const CNodePtr &node, const int size);
 
-schema::PrimitiveType GetCNodeType(const CNodePtr &node);
 }  // namespace opt
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_PASS_COMMON_UTILS_H_

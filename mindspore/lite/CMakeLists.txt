@@ -17,6 +17,7 @@ include_directories(${TOP_DIR}/third_party)
 include_directories(${TOP_DIR}/third_party/flatbuffers/include)
 
 include(${TOP_DIR}/cmake/utils.cmake)
+include(${TOP_DIR}/cmake/dependency_utils.cmake)
 include(${TOP_DIR}/cmake/external_libs/json.cmake)
 include(${TOP_DIR}/cmake/dependency_securec.cmake)
 set(CMAKE_VERBOSE_MAKEFILE on)
@@ -60,9 +61,9 @@ endif()
 set(ANF_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/meta_tensor.cc
         ${CCSRC_DIR}/gvar/logging_level.cc
-        ${CCSRC_DIR}/utils/log_adapter.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../core/base/base.cc
         ${CCSRC_DIR}/gvar/typeid_manager.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../core/base/base.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../core/utils/log_adapter.cc
         )
 if (BUILD_CONVERTER)
     if (PLATFORM_ARM64 OR PLATFORM_ARM32)
@@ -112,11 +113,8 @@ if (BUILD_DEVICE)
     if (PLATFORM_ARM64)
         set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -march=armv8.2-a+dotprod+fp16")
         add_compile_definitions(ENABLE_ARM64)
-        if (ENABLE_FP16)
-            set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -march=armv8.2-a+dotprod+fp16")
-        endif ()
     endif()
     add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/src)
     add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/tools/benchmark)
-    add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/test)
+#    add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/test)
 endif()

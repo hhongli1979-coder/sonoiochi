@@ -16,7 +16,7 @@
 
 #include <vector>
 #include <memory>
-#include "utils/base_ref.h"
+#include "base/base_ref.h"
 #include "include/ms_tensor.h"
 
 #ifndef MINDSPORE_CCSRC_UTILS_BASE_REF_UTILS_H

@@ -34,7 +34,7 @@
 #include "src/gllo/common/visit.h"
 #include "mindspore/core/base/base.h"
 #include "utils/log_adapter.h"
-#include "utils/base_ref.h"
+#include "base/base_ref.h"
 
 namespace mindspore {
 class CondVar;

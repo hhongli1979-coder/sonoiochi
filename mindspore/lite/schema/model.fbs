@@ -172,19 +172,6 @@ union PrimitiveType {
     TupleGetItem,
     Div,
     Where,
-    Conv2DGradFilter,
-    Conv2DGradInput,
-    PoolingGrad,
-    BNGradInput,
-    OptMomentum,
-    BiasGrad,
-    SoftmaxCrossEntropy,
-    AddGrad,
-    SubGrad,
-    MulGrad,
-    DivGrad,
-    PowerGrad,
-    ActivationGrad,
     OneHot
 }
 
