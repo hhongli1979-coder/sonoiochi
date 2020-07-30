@@ -129,6 +129,9 @@ def test_random_crop_with_bbox_op2_c(plot_vis=False):
     ds.config.set_seed(original_seed)
     ds.config.set_num_parallel_workers(original_num_parallel_workers)
 
+    # Restore config setting
+    ds.config.set_seed(original_seed)
+    ds.config.set_num_parallel_workers(original_num_parallel_workers)
 
 def test_random_crop_with_bbox_op3_c(plot_vis=False):
     """

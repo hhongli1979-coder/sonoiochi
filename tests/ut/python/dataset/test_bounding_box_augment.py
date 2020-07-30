@@ -70,6 +70,9 @@ def test_bounding_box_augment_with_rotation_op(plot_vis=False):
     ds.config.set_seed(original_seed)
     ds.config.set_num_parallel_workers(original_num_parallel_workers)
 
+    # Restore config setting
+    ds.config.set_seed(original_seed)
+    ds.config.set_num_parallel_workers(original_num_parallel_workers)
 
 def test_bounding_box_augment_with_crop_op(plot_vis=False):
     """

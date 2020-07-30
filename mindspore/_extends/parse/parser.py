@@ -325,7 +325,6 @@ def get_dataclass_methods(cls):
                if isinstance(getattr(cls, name), (types.FunctionType,))}
     return methods
 
-
 class Parser:
     """
     Parser python code to ast tree.

@@ -103,7 +103,9 @@ class KernelPack {
 
  private:
   bool ReadFromJsonFileHelper(std::ifstream &kernelbin);
+
   void ParseKernelJson(const nlohmann::json &js);
+
   KernelJsonInfo kernel_json_info_;
   FlexArray *json_;
   FlexArray *kernel_;

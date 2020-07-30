@@ -1,0 +1,285 @@
+/**
+ * Copyright 2020 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include <climits>
+#include <cmath>
+#include <iostream>
+#include <memory>
+#include "mindspore/lite/schema/inner/model_generated.h"
+#include "mindspore/lite/include/model.h"
+#include "tests/ut/cpp/common/common_test.h"
+#include "include/lite_session.h"
+#include "include/context.h"
+#include "include/errorcode.h"
+#include "utils/log_adapter.h"
+
+namespace mindspore {
+class OpenCLInferTest : public UT::Common {
+ public:
+  OpenCLInferTest() {}
+};
+
+// TEST_F(OpenCLInferTest, TestConvNode) {
+//   auto meta_graph = std::make_shared<schema::MetaGraphT>();
+//   meta_graph->name = "graph";
+
+//   auto node = std::make_unique<schema::CNodeT>();
+//   node->inputIndex = {0, 1};
+//   node->outputIndex = {2};
+//   node->primitive = std::make_unique<schema::PrimitiveT>();
+//   node->primitive->value.type = schema::PrimitiveType_Conv2D;
+//   auto primitive = new schema::Conv2DT;
+//   primitive->padMode = schema::PadMode_SAME;
+//   primitive->channelIn = 3;
+//   primitive->channelOut = 32;
+//   primitive->format = schema::Format_NHWC;
+//   primitive->strideH = 1;
+//   primitive->strideW = 1;
+//   primitive->kernelH = 3;
+//   primitive->kernelW = 3;
+//   primitive->dilateH = 1;
+//   primitive->dilateW = 1;
+//   node->primitive->value.value = primitive;
+//   node->name = "Conv2D";
+//   meta_graph->nodes.emplace_back(std::move(node));
+//   meta_graph->inputIndex = {0};
+//   meta_graph->outputIndex = {2};
+
+//   auto input0 = std::make_unique<schema::TensorT>();
+//   input0->nodeType = schema::NodeType::NodeType_ValueNode;
+//   input0->format = schema::Format_NHWC;
+//   input0->dataType = TypeId::kNumberTypeFloat32;
+//   input0->dims = {1, 28, 28, 3};
+//   input0->offset = -1;
+//   meta_graph->allTensors.emplace_back(std::move(input0));
+
+//   auto weight = std::make_unique<schema::TensorT>();
+//   weight->nodeType = schema::NodeType::NodeType_ValueNode;
+//   weight->format = schema::Format_KHWC;
+//   weight->dataType = TypeId::kNumberTypeFloat32;
+//   weight->dims = {32, 3, 3, 3};
+
+//   auto buf = new char *[1];
+//   //================================================================
+//   size_t weight_size;
+//   std::string weight_path = "./convfp32_weight_32_3_3_3.bin";
+//   ReadFile(weight_path.c_str(), &weight_size, buf);
+//   ASSERT_NE(nullptr, buf[0]);
+//   auto weight_data_temp = reinterpret_cast<float *>(buf[0]);
+//   ASSERT_NE(nullptr, weight_data_temp);
+//   weight->data.resize(sizeof(float) * 32 * 3 * 3 * 3);
+
+//   //================================================================
+//   memcpy(weight->data.data(), weight_data_temp, weight_size);
+//   weight->offset = -1;
+//   meta_graph->allTensors.emplace_back(std::move(weight));
+
+//   auto output = std::make_unique<schema::TensorT>();
+//   output->nodeType = schema::NodeType::NodeType_Parameter;
+//   output->format = schema::Format_NHWC;
+//   output->dataType = TypeId::kNumberTypeFloat32;
+//   output->dims = {1, 28, 28, 32};
+//   output->offset = -1;
+//   meta_graph->allTensors.emplace_back(std::move(output));
+
+//   flatbuffers::FlatBufferBuilder builder(1024);
+//   auto offset = schema::MetaGraph::Pack(builder, meta_graph.get());
+//   builder.Finish(offset);
+//   size_t size = builder.GetSize();
+//   const char *content = (char *)builder.GetBufferPointer();
+
+//   auto model = lite::Model::Import(content, size);
+//   ASSERT_NE(nullptr, model);
+//   meta_graph.reset();
+//   content = nullptr;
+//   auto context = new lite::Context;
+//   context->cpuBindMode = lite::NO_BIND;
+//   context->deviceCtx.type = lite::DT_CPU;
+//   context->threadNum = 4;
+//   auto session = session::LiteSession::CreateSession(context);
+//   ASSERT_NE(nullptr, session);
+//   auto ret = session->CompileGraph(model.get());
+//   ASSERT_EQ(lite::RET_OK, ret);
+//   auto inputs = session->GetInputs();
+//   ASSERT_EQ(inputs.size(), 1);
+//   auto inTensor = inputs.front();
+//   ASSERT_NE(nullptr, inTensor);
+//   auto data = inTensor->MutableData();
+//   //===================================================
+//   size_t input_size;
+//   std::string input_path = "./convfp32_input_1_28_28_3.bin";
+//   ReadFile(input_path.c_str(), &input_size, buf);
+//   ASSERT_NE(nullptr, buf[0]);
+//   auto input_data = reinterpret_cast<float *>(buf[0]);
+//   ASSERT_NE(nullptr, input_data);
+//   //===================================================
+//   ASSERT_EQ(input_size, inTensor->Size());
+//   memcpy(data, input_data, input_size);
+//   ret = session->RunGraph();
+//   ASSERT_EQ(lite::RET_OK, ret);
+//   auto outputs = session->GetOutputs();
+//   ASSERT_EQ(outputs.size(), 1);
+//   auto outTensor = outputs.front();
+//   ASSERT_NE(nullptr, outTensor);
+//   ASSERT_EQ(28 * 28 * 32, outTensor->ElementsNum());
+//   ASSERT_EQ(TypeId::kNumberTypeFloat32, outTensor->data_type());
+//   auto *outData = reinterpret_cast<float *>(outTensor->MutableData());
+//   ASSERT_NE(nullptr, outData);
+//   //===================================================
+//   size_t output_size;
+//   std::string output_path = "./convfp32_out_1_28_28_32.bin";
+//   ReadFile(output_path.c_str(), &output_size, buf);
+//   ASSERT_NE(nullptr, buf[0]);
+//   auto output_data = reinterpret_cast<float *>(buf[0]);
+//   ASSERT_NE(nullptr, output_data);
+//   //===================================================
+//   ASSERT_EQ(output_size, outTensor->Size());
+//   for (size_t i = 0; i < outTensor->ElementsNum(); i++) {
+//     ASSERT_EQ(output_data[i], outData[i]);
+//   }
+//   MS_LOG(INFO) << "Passed";
+// }
+TEST_F(OpenCLInferTest, TestAddNode) {
+  auto meta_graph = std::make_shared<schema::MetaGraphT>();
+  meta_graph->name = "graph";
+
+  auto node = std::make_unique<schema::CNodeT>();
+  node->inputIndex = {0, 1};
+  node->outputIndex = {2};
+  node->primitive = std::make_unique<schema::PrimitiveT>();
+  node->primitive->value.type = schema::PrimitiveType_Add;
+  auto primitive = new schema::AddT;
+  node->primitive->value.value = primitive;
+  node->name = "Add";
+  meta_graph->nodes.emplace_back(std::move(node));
+  meta_graph->inputIndex = {0, 1};
+  meta_graph->outputIndex = {2};
+
+  auto input0 = std::make_unique<schema::TensorT>();
+  input0->nodeType = schema::NodeType::NodeType_ValueNode;
+  input0->format = schema::Format_NHWC;
+  input0->dataType = TypeId::kNumberTypeFloat32;
+  input0->dims = {1, 28, 28, 3};
+  input0->offset = -1;
+  meta_graph->allTensors.emplace_back(std::move(input0));
+
+  auto weight = std::make_unique<schema::TensorT>();
+  weight->nodeType = schema::NodeType::NodeType_ValueNode;
+  weight->format = schema::Format_KHWC;
+  weight->dataType = TypeId::kNumberTypeFloat32;
+  weight->dims = {1, 28, 28, 3};
+
+  weight->offset = -1;
+  meta_graph->allTensors.emplace_back(std::move(weight));
+
+  auto output = std::make_unique<schema::TensorT>();
+  output->nodeType = schema::NodeType::NodeType_Parameter;
+  output->format = schema::Format_NHWC;
+  output->dataType = TypeId::kNumberTypeFloat32;
+  output->offset = -1;
+  meta_graph->allTensors.emplace_back(std::move(output));
+
+  flatbuffers::FlatBufferBuilder builder(1024);
+  auto offset = schema::MetaGraph::Pack(builder, meta_graph.get());
+  builder.Finish(offset);
+  size_t size = builder.GetSize();
+  const char *content = (char *)builder.GetBufferPointer();
+
+  auto model = lite::Model::Import(content, size);
+  ASSERT_NE(nullptr, model);
+  meta_graph.reset();
+  content = nullptr;
+  auto context = new lite::Context;
+  context->cpuBindMode = lite::NO_BIND;
+  context->deviceCtx.type = lite::DT_GPU;
+  context->threadNum = 4;
+  auto session = session::LiteSession::CreateSession(context);
+  ASSERT_NE(nullptr, session);
+  auto ret = session->CompileGraph(model.get());
+  ASSERT_EQ(lite::RET_OK, ret);
+  auto inputs = session->GetInputs();
+  ASSERT_EQ(inputs.size(), 2);
+  auto inTensor = inputs.front();
+  ASSERT_NE(nullptr, inTensor);
+  (void)inTensor->MutableData();
+  auto inTensor1 = inputs.back();
+  ASSERT_NE(nullptr, inTensor1);
+  (void)inTensor1->MutableData();
+  ret = session->RunGraph();
+  ASSERT_EQ(lite::RET_OK, ret);
+  auto outputs = session->GetOutputs();
+  ASSERT_EQ(outputs.size(), 1);
+  auto outTensor = outputs.front();
+  ASSERT_NE(nullptr, outTensor);
+  ASSERT_EQ(28 * 28 * 3, outTensor->ElementsNum());
+  ASSERT_EQ(TypeId::kNumberTypeFloat32, outTensor->data_type());
+  auto *outData = reinterpret_cast<float *>(outTensor->MutableData());
+  ASSERT_NE(nullptr, outData);
+  // //===================================================
+  // size_t output_size;
+  // std::string output_path = "./convfp32_out_1_28_28_32.bin";
+  // ReadFile(output_path.c_str(), &output_size, buf);
+  // ASSERT_NE(nullptr, buf[0]);
+  // auto output_data = reinterpret_cast<float *>(buf[0]);
+  // ASSERT_NE(nullptr, output_data);
+  // //===================================================
+  // ASSERT_EQ(output_size, outTensor->Size());
+  // for (size_t i = 0; i < outTensor->ElementsNum(); i++) {
+  //   ASSERT_EQ(output_data[i], outData[i]);
+  // }
+  MS_LOG(INFO) << "Passed";
+}
+
+TEST_F(OpenCLInferTest, TestModel) {
+  auto buf = new char *[1];
+  size_t model_size;
+  std::string model_path = "./model.ms";
+  ReadFile(model_path.c_str(), &model_size, buf);
+  ASSERT_NE(nullptr, buf[0]);
+
+  auto model = lite::Model::Import(buf[0], model_size);
+  ASSERT_NE(nullptr, model);
+  auto context = new lite::Context;
+  context->cpuBindMode = lite::NO_BIND;
+  context->deviceCtx.type = lite::DT_GPU;
+  context->threadNum = 4;
+  auto session = session::LiteSession::CreateSession(context);
+  ASSERT_NE(nullptr, session);
+  auto ret = session->CompileGraph(model.get());
+  ASSERT_EQ(lite::RET_OK, ret);
+  auto inputs = session->GetInputs();
+  ASSERT_EQ(inputs.size(), 1);
+  auto inTensor = inputs.front();
+  ASSERT_NE(nullptr, inTensor);
+  auto data = inTensor->MutableData();
+  //===================================================
+  size_t input_size;
+  std::string input_path = "./1_32_512_1_NHWC.bin";
+  ReadFile(input_path.c_str(), &input_size, buf);
+  ASSERT_NE(nullptr, buf[0]);
+  auto input_data = reinterpret_cast<float *>(buf[0]);
+  ASSERT_NE(nullptr, input_data);
+  ASSERT_EQ(input_size, sizeof(float_t) * inTensor->ElementsNum());
+  memcpy(data, input_data, input_size);
+  //===================================================
+  ret = session->RunGraph();
+  ASSERT_EQ(lite::RET_OK, ret);
+  auto outputs = session->GetOutputs();
+  MS_LOG(INFO) << "Passed";
+  delete[] buf[0];
+}
+
+}  // namespace mindspore

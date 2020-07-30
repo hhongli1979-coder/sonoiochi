@@ -17,9 +17,8 @@
  */
 
 #include "abstract/utils.h"
-
-#include <string>
 #include <sstream>
+#include <string>
 #include <memory>
 #include "utils/symbolic.h"
 #include "abstract/param_validator.h"

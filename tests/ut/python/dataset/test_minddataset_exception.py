@@ -209,7 +209,6 @@ def test_minddataset_invalidate_num_shards():
         os.remove(CV_FILE_NAME)
         os.remove("{}.db".format(CV_FILE_NAME))
 
-
 def test_minddataset_invalidate_shard_id():
     create_cv_mindrecord(1)
     columns_list = ["data", "label"]
