@@ -168,7 +168,7 @@ table Conv2D {
     activationType: ActivationType = 0;
 }
 
-able Conv2DGradFilter {
+table Conv2DGradFilter {
     format: Format = 0;
     group: int;
     channelIn: int;
