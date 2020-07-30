@@ -15,7 +15,9 @@
  */
 
 #include "mindspore/lite/src/train/lite_kernel_runtime.h"
+
 namespace mindspore::lite {
+
 std::vector<CNodePtr> LiteInferKernelRuntime::GetGraphInputs(const std::vector<CNodePtr> &execution_order) {
   std::vector<CNodePtr> graph_inputs;
   for (const auto &cnode : execution_order) {
