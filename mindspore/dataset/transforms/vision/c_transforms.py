@@ -47,7 +47,8 @@ from .utils import Inter, Border
 from .validators import check_prob, check_crop, check_resize_interpolation, check_random_resize_crop, \
     check_normalize_c, check_random_crop, check_random_color_adjust, check_random_rotation, check_range, \
     check_resize, check_rescale, check_pad, check_cutout, check_uniform_augment_cpp, check_bounding_box_augment_cpp, \
-    check_random_select_subpolicy_op, check_auto_contrast, FLOAT_MAX_INTEGER
+    check_random_select_subpolicy_op, check_auto_contrast, FLOAT_MAX_INTEGER, check_soft_dvpp_decode_resize_jpeg, \
+    check_soft_dvpp_decode_random_crop_resize_jpeg
 
 DE_C_INTER_MODE = {Inter.NEAREST: cde.InterpolationMode.DE_INTER_NEAREST_NEIGHBOUR,
                    Inter.LINEAR: cde.InterpolationMode.DE_INTER_LINEAR,
@@ -764,3 +765,43 @@ class RandomSelectSubpolicy(cde.RandomSelectSubpolicyOp):
     @check_random_select_subpolicy_op
     def __init__(self, policy):
         super().__init__(policy)
+
+
+class SoftDvppDecodeResizeJpeg(cde.SoftDvppDecodeResizeJpegOp):
+    """"
+    Tensor operation to decode and resize jpeg image using the simulation algorithm of ascend series chip DVPP module.
+
+    It is recommended to use this algorithm in the following scenarios:
+    When training, the DVPP of the ascend chip is not used,
+    and the DVPP of the ascend chip is used during inference,
+    and the accuracy of inference is lower than the accuracy of training.
+
+    Args:
+        resize_width(int, required): The width of out RGB image.
+        resize_height(int, required): The height of out RGB image.
+    """
+
+    @check_soft_dvpp_decode_resize_jpeg
+    def __init__(self, resize_width, resize_height):
+        self.resize_width = resize_width
+        self.resize_height = resize_height
+        super().__init__(resize_width, resize_height)
+
+
+class SoftDvppDecodeRandomCropResizeJpeg(cde.SoftDvppDecodeRandomCropResizeJpegOp):
+    """
+    Tensor operation to decode, random crop and resize jpeg image using the simulation algorithm of
+    ascend series chip DVPP module.
+
+    The usage scenario is consistent with SoftDvppDecodeReiszeJpeg.
+
+    Args:
+        crop_width(int, required): The width of out RGB image.
+        crop_height(int, required): The height of out RGB image.
+    """
+
+    @check_soft_dvpp_decode_random_crop_resize_jpeg
+    def __init__(self, crop_width, crop_height):
+        self.crop_width = crop_width
+        self.crop_height = crop_height
+        super().__init__(crop_width, crop_height)

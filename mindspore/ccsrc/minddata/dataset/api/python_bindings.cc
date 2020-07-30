@@ -79,6 +79,8 @@
 #include "minddata/dataset/kernels/image/resize_op.h"
 #include "minddata/dataset/kernels/image/resize_with_bbox_op.h"
 #include "minddata/dataset/kernels/image/uniform_aug_op.h"
+#include "minddata/dataset/kernels/image/soft_dvpp/soft_dvpp_decode_resize_jpeg_op.h"
+#include "minddata/dataset/kernels/image/soft_dvpp/soft_dvpp_decode_random_crop_resize_jpeg_op.h"
 #include "minddata/dataset/kernels/no_op.h"
 #include "minddata/dataset/kernels/py_func_op.h"
 #include "minddata/dataset/kernels/random_apply_op.h"
@@ -669,6 +671,14 @@ void bindTensorOps4(py::module *m) {
                                                                       "TensorOp to convert strings to numbers.")
     .def(py::init<DataType>(), py::arg("data_type"))
     .def(py::init<std::string>(), py::arg("data_type"));
+  (void)py::class_<SoftDvppDecodeResizeJpegOp, TensorOp, std::shared_ptr<SoftDvppDecodeResizeJpegOp>>(
+    *m, "SoftDvppDecodeResizeJpegOp", "TensorOp to use soft dvpp decode and resize jpeg image.")
+    .def(py::init<int32_t, int32_t>(), py::arg("resize_width"), py::arg("resize_height"));
+  (void)
+    py::class_<SoftDvppDecodeRandomCropResizeJpegOp, TensorOp, std::shared_ptr<SoftDvppDecodeRandomCropResizeJpegOp>>(
+      *m, "SoftDvppDecodeRandomCropResizeJpegOp",
+      "TensorOp to use soft dvpp decode, random crop and resize jepg image.")
+      .def(py::init<int32_t, int32_t>(), py::arg("crop_width"), py::arg("crop_height"));
 }
 
 void bindTokenizerOps(py::module *m) {

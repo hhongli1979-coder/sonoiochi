@@ -645,3 +645,32 @@ def check_random_select_subpolicy_op(method):
         return method(self, *args, **kwargs)
 
     return new_method
+
+
+def check_soft_dvpp_decode_resize_jpeg(method):
+    """Wrapper method to check the parameters of SoftDvppDecodeResizeJpeg."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [resize_width, resize_height], _ = parse_user_args(method, *args, **kwargs)
+        type_check(resize_width, (int,), "resize_width")
+        type_check(resize_height, (int,), "resize_height")
+        check_positive(resize_width, "resize_width")
+        check_positive(resize_height, "resize_height")
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+def check_soft_dvpp_decode_random_crop_resize_jpeg(method):
+    """Wrapper method to check the parameters of SoftDvppDecodeRandomCropResizeJpeg."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [crop_width, crop_height], _ = parse_user_args(method, *args, **kwargs)
+        type_check(crop_width, (int,), "crop_width")
+        type_check(crop_height, (int,), "crop_height")
+        check_positive(crop_width, "crop_width")
+        check_positive(crop_height, "crop_height")
+        return method(self, *args, **kwargs)
+
+    return new_method
