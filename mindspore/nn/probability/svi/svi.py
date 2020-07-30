@@ -35,7 +35,7 @@ class SVI(object):
     def __init__(self, cell_net=None, optimizer=None, train_dataset=None):
         self.cell_net = cell_net
         self.optimizer = optimizer
-        self.ds_train = train_dataset
+        self.train_dataset = train_dataset
         self.shape = P.Shape()
         self.loss = 0.0
 
@@ -46,7 +46,7 @@ class SVI(object):
             train_loss = 0
             i = 0
             dataset_size = 0
-            for data in self.ds_train.create_dict_iterator():
+            for data in self.train_dataset.create_dict_iterator():
                 i += 1
                 x = Tensor(data['image'], dtype=mstype.float32)
                 y = Tensor(data['label'], dtype=mstype.int32)
