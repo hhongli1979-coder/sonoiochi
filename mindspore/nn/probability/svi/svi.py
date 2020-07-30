@@ -13,7 +13,7 @@
 # limitations under the License.
 # ============================================================================
 import mindspore.common.dtype as mstype
-from mindspore import Tensor
+from mindspore.common.tensor import Tensor
 from mindspore.ops import operations as P
 from ...wrap.cell_wrapper import TrainOneStepCell
 
@@ -59,5 +59,4 @@ class SVI(object):
         return model
            
     def get_train_loss(self):
-    	return self.loss
-    	
+        return self.loss

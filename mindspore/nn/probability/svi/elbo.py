@@ -36,7 +36,7 @@ class ELBO(Cell):
     """
 
     def __init__(self, latent_size=None, latent_prior='Normal', output_dis='Normal'):
-        super(Elbo, self).__init__()
+        super(ELBO, self).__init__()
         self.exp = P.Exp()
         self.sum = P.ReduceSum()
         self.flatten = P.Flatten()
