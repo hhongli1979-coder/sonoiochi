@@ -15,12 +15,12 @@
  */
 #include <gtest/gtest.h>
 #include <string>
-#include "tests/ut/cpp/common/common_test.h"
+#include "common/common_test.h"
 #include "benchmark/benchmark.h"
 
 namespace mindspore {
 namespace lite {
-class BenchmarkTest : public UT::Common {
+class BenchmarkTest : public mindspore::Common {
  public:
   BenchmarkTest() {}
 };
