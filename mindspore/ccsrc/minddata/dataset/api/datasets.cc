@@ -468,9 +468,19 @@ std::vector<std::shared_ptr<DatasetOp>> TextFileDataset::Build() {
   // shuffle_files_ = false
   // num_devices_ = 1
   // device_id_ = 0
+// FIXME
+/*
   node_ops.push_back(std::make_shared<TextFileOp>(num_workers_, rows_per_buffer_, 0, worker_connector_size_,
                                                   std::move(schema), dataset_files_, connector_que_size_, false, 1, 0,
                                                   std::move(sampler_->Build())));
+*/
+  std::shared_ptr<TextFileOp> text_file_op = std::make_shared<TextFileOp>(num_workers_, rows_per_buffer_, 0, worker_connector_size_,
+                                                  std::move(schema), dataset_files_, connector_que_size_, false, 1, 0,
+                                                  std::move(sampler_->Build()));
+// FIXME
+  // RETURN_IF_NOT_OK(text_file_op->Init());
+  RETURN_EMPTY_IF_ERROR(text_file_op->Init());
+  node_ops.push_back(text_file_op);
   return node_ops;
 }
 

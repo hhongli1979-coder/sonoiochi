@@ -822,8 +822,8 @@ TEST_F(MindDataTestPipeline, TestTextFileDataset1) {
   std::string tf_file1 = datasets_root_path_ + "/testTextFileDataset/1.txt";
 // FIXME
 // VERSION 1
-  //std::shared_ptr<Dataset> ds = TextFile({tf_file1}, RandomSampler(false, 2));
-  std::shared_ptr<Dataset> ds = TextFile({tf_file1}, nullptr);
+  std::shared_ptr<Dataset> ds = TextFile({tf_file1}, RandomSampler(false, 2));
+  //std::shared_ptr<Dataset> ds = TextFile({tf_file1}, nullptr);
 // VERSION 2
 /*
   std::vector<std::string> dataset_files;
