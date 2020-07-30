@@ -701,5 +701,14 @@ EvalResultPtr EvalOnePrim(const PrimitivePtr &primitive, const AbstractBasePtrLi
   auto eval_result = trivial_evaluator->EvalPrim(nullptr, arg_specs);
   return eval_result;
 }
+
+EvalResultPtr EvalDynamicPrim(const PrimitivePtr &p, const AbstractBasePtrList &arg_specs) {
+    StandardPrimitiveEvalImpl eval_impl = GetPrimitiveInferImpl(p);
+    MS_EXCEPTION_IF_NULL(eval_impl);
+    auto evaluator = std::make_shared<StandardPrimEvaluator>(p, eval_impl);
+    MS_EXCEPTION_IF_NULL(evaluator);
+    auto eval_result = evaluator->EvalPrim(nullptr, arg_specs);
+    return eval_result;
+}
 }  // namespace abstract
 }  // namespace mindspore
