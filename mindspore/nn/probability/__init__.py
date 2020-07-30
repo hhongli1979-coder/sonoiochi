@@ -19,3 +19,4 @@ The high-level components used to construct the probabilistic network.
 """
 
 from . import distribution
+from . import bnn_layers
