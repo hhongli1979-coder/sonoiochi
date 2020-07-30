@@ -14,10 +14,10 @@
  * limitations under the License.
  */
 
-#include "mindspore/lite/src/gllo/fusion/conv_activation_fusion.h"
+#include "src/gllo/fusion/conv_activation_fusion.h"
 #include <memory>
-#include "mindspore/lite/schema/inner/model_generated.h"
-#include "mindspore/lite/src/ir/primitive_t_value.h"
+#include "schema/inner/model_generated.h"
+#include "src/ir/primitive_t_value.h"
 #include "mindspore/ccsrc/utils/utils.h"
 #include "src/gllo/common/utils.h"
 
@@ -44,7 +44,7 @@ const AnfNodePtr ConvActivationFusion::Process(const FuncGraphPtr &func_graph, c
   CheckInputSize(act_node, 2);
 
   auto act_primitive = GetValueNode<std::shared_ptr<lite::PrimitiveTValue>>(act_node->input(0));
-  if (act_primitive->GetPrimitiveT()->value.AsConv2D()->activationType != activation_type) {
+  if (act_primitive->GetPrimitiveT()->value.AsActivation()->type != activation_type) {
     return node;
   }
   AnfNodePtr pre_node = act_node->input(1);
