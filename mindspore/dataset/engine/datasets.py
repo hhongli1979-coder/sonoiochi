@@ -2269,9 +2269,19 @@ class ConcatDataset(DatasetOp):
 
     Args:
         datasets (list): A list of datasets to be concatenated together.
+        __sampler(sampler): A sampler(only support distributedSampler at present and must be setted bt
+        func setSampler)
+        children_flagAndNums: A list of pair<int ,int>.The first element of pair is flag that characterizes
+        whether the data set is mappable. The second element of pair is length of the dataset
+        children_startEndIndex_: A list of pair<int ,int>.The elements of pair are used to characterize
+        the valid position of the dataset corresponding to the subscript when sampling
 
     Raises:
         TypeError: If dataset is not an instance of Dataset.
+        TypeError: If dataset is bathDataSet
+        TypeError: If the sampler is not an istance of DistributedSampler
+        ValueError: If the parameter shuffle of sampler is True
+        ValueError: If the parameter NumSamples of sampler is not None.
     """
 
     def __init__(self, datasets):
@@ -2280,9 +2290,26 @@ class ConcatDataset(DatasetOp):
             if not isinstance(dataset, Dataset):
                 raise TypeError("The parameter %s of concat has type error!" % (dataset))
         self.datasets = datasets
+        self.__sampler = None
         for data in datasets:
             self.children.append(data)
             data.parent.append(self)
+
+        self.children_sizes_ = [c.get_dataset_size() for c in self.children]
+        self.children_flagAndNums = []
+        self.children_startEndIndex_ = []
+        for index, child in enumerate(self.children):
+            temList = [-1, -1]
+            self.children_startEndIndex_.append(temList)
+            datasetLen = self.children_sizes_[index]
+            if datasetLen is None:
+                datasetLen = 0
+                self.children_sizes_[index] = 0
+
+            if isinstance(child, MappableDataset):
+                self.children_flagAndNums.append((0, datasetLen))
+            else:
+                self.children_flagAndNums.append((1, datasetLen))
 
     def get_dataset_size(self):
         """
@@ -2291,9 +2318,60 @@ class ConcatDataset(DatasetOp):
         Return:
             Number, number of batches.
         """
-        children_sizes = [c.get_dataset_size() for c in self.children]
-        dataset_size = sum(children_sizes)
+        dataset_size = sum(self.children_sizes_)
         return dataset_size
+
+    def setSampler(self, sampler):
+        """
+        Set the distributedSampler to concatDs
+
+        Return:
+            none
+        """
+        if not isinstance(sampler, samplers.DistributedSampler):
+            raise TypeError("The parameter %s of concat should be distributedSampler!" % (sampler))
+
+        if sampler.is_shuffled():
+            raise ValueError("The parameter shuffle of distributedSampler is not support to be true!")
+
+        if sampler.get_num_samples() is not None:
+            raise ValueError("The parameter NumSamples of distributedSampler is not support to be set!")
+
+        self.__sampler = _select_sampler(None, sampler, None, None, None)
+        cumulative_Samples_Nums = 0
+        for index, child in enumerate(self.children):
+
+            if isinstance(child, BatchDataset):
+                raise TypeError("The parameter %s of concat should't be BatchDataset!" % (child))
+
+            if not self.children_flagAndNums[index][0] and self.children_flagAndNums[index][1]:
+
+                temValue = cumulative_Samples_Nums + self.children_flagAndNums[index][1]
+
+                if not self.children_flagAndNums[index][1] >= sampler.num_shards:
+                    if temValue < sampler.num_shards:
+                        self.children_startEndIndex_[index][0] = cumulative_Samples_Nums
+                        self.children_startEndIndex_[index][1] = temValue
+                    else:
+                        self.children_startEndIndex_[index][0] = cumulative_Samples_Nums
+                        self.children_startEndIndex_[index][1] = temValue % sampler.num_shards
+
+
+                temSampler = copy.deepcopy(sampler)
+                temSampler.set_Offset(cumulative_Samples_Nums)
+                child.sampler = temSampler
+
+            cumulative_Samples_Nums += self.children_sizes_[index]
+            cumulative_Samples_Nums %= sampler.num_shards
+
+    def get_args(self):
+        args = super().get_args()
+
+        if self.__sampler is not None:
+            args["sampler"] = self.__sampler
+        args["children_flagAndNums"] = self.children_flagAndNums
+        args["children_startEndIndex"] = self.children_startEndIndex_
+        return args
 
 
 class RenameDataset(DatasetOp):
@@ -3271,7 +3349,6 @@ class GeneratorDataset(MappableDataset):
         new_op.column_types = copy.deepcopy(self.column_types, memodict)
         new_op.column_names = copy.deepcopy(self.column_names, memodict)
         new_op.num_samples = copy.deepcopy(self.num_samples, memodict)
-
         new_op.sampler = copy.deepcopy(self.sampler)
         if new_op.sampler is not None and hasattr(self.source, "__getitem__"):
             if isinstance(new_op.sampler, (samplers.SequentialSampler, samplers.DistributedSampler,
@@ -5242,6 +5319,51 @@ class NumpySlicesDataset(GeneratorDataset):
         super().__init__(dataset, column_names=dataset.column_list, num_samples=num_samples,
                          num_parallel_workers=num_parallel_workers, shuffle=shuffle, sampler=sampler,
                          num_shards=num_shards, shard_id=shard_id)
+
+class _paddedDataSet:
+    """
+        Mainly for Combining false samples provided by users into a dataset.
+
+        Raises:
+        TypeError: If paddedSamples is not an instance of list.
+        TypeError: If the element of paddedSamples is not an instance of dict.
+        ValueError: If the paddedSamples is empty.
+    """
+    def __init__(self, paddedSamples, columns_list):
+
+        if not isinstance(paddedSamples, list):
+            raise TypeError('Paddedsamples need to be a list.')
+        if not len(paddedSamples):
+            raise ValueError('The paddedSamples should not be empty!')
+        if not isinstance(paddedSamples[0], dict):
+            raise TypeError('The element of paddedSamples need to be a dict!')
+
+        self.column_names = columns_list
+        self.paddedSamples = paddedSamples
+
+    def __getitem__(self, item):
+        return (self.paddedSamples[item][key] for key in self.column_names)
+
+    def __len__(self):
+        return len(self.paddedSamples)
+
+class PaddedDataSet(GeneratorDataset):
+    """
+       Create a dataset with fake data provided by user. Mainly used to add to the original data set
+       and assign it to the corresponding shard.
+
+    Args:
+        _dataset_size : the length of List provided by user.
+    """
+    def __init__(self, paddedSamples):
+        dataset = _paddedDataSet(paddedSamples, list(paddedSamples[0].keys()))
+        super().__init__(dataset, column_names=dataset.column_names,
+                         num_shards=None,
+                         shard_id=None, shuffle=False)
+        self._dataset_size = len(dataset.paddedSamples)
+
+    def get_dataset_size(self):
+        return self._dataset_size
 
 
 class BuildVocabDataset(DatasetOp):

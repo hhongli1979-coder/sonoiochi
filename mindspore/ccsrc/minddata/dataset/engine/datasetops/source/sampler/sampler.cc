@@ -98,10 +98,8 @@ Status Sampler::GetAllIdsThenReset(py::array *data) {
   // Get the only tensor inside the buffer that contains the actual SampleIds for the entire epoch
   RETURN_IF_NOT_OK(db->GetRow(0, &sample_row));
   sample_ids = sample_row[0];
-
   // check this buffer is not a ctrl buffer
   CHECK_FAIL_RETURN_UNEXPECTED(db->buffer_flags() == DataBuffer::kDeBFlagNone, "ERROR ctrl buffer received");
-
   // perform error checking! Next buffer supposed to be EOE since last one already contains all ids for current epoch
   RETURN_IF_NOT_OK(GetNextSample(&db));
   CHECK_FAIL_RETURN_UNEXPECTED(db->eoe(), "ERROR Non EOE received");
