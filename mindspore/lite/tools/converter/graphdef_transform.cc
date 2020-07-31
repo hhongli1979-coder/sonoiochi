@@ -123,7 +123,7 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
       MS_LOG(ERROR) << "new weightFormatPass failed";
       return RET_ERROR;
     }
-    //    weightFormatPass->SetQuantType(ctx.quantType);
+    weightFormatPass->SetQuantType(ctx.quantType);
     weightFormatPass->SetFmkType(ctx.fmk);
     weightFormatOptimizer.AddPass(weightFormatPass);
     status = weightFormatOptimizer.Run(graphDefT);
@@ -180,4 +180,3 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
 }
 }  // namespace lite
 }  // namespace mindspore
-
