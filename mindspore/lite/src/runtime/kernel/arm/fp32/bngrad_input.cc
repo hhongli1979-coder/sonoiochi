@@ -14,6 +14,11 @@
  * limitations under the License.
  */
 
+<<<<<<< HEAD
+=======
+#include <algorithm>
+#include <vector>
+>>>>>>> 065c779c5031754d098222e702449a7e078b85dc
 #include "schema/model_generated.h"
 #include "src/kernel_factory.h"
 #include "src/runtime/kernel/arm/fp32/bngrad_input.h"
@@ -99,7 +104,11 @@ kernel::LiteKernel *CpuBNGradInputFp32KernelCreator(const std::vector<lite::tens
   MS_ASSERT(desc.type == schema::PrimitiveType_BNGradInput);
   //  parameter->name = opDef.name()->str().data();
   //  parameter->type = opDef.attr_type();
+<<<<<<< HEAD
   auto *kernel = new BNGradInputCPUKernel(opParameter, inputs, outputs);
+=======
+  auto *kernel = new BNGradInputCPUKernel(reinterpret_cast<OpParameter *>(opParameter), inputs, outputs);
+>>>>>>> 065c779c5031754d098222e702449a7e078b85dc
   auto ret = kernel->InferShape();
   if (0 != ret) {
     MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name_ << ", type: "
