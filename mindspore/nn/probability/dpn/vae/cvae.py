@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+"""Conditional Variational auto-encoder (CVAE)."""
 from mindspore.ops import composite as C
 from mindspore.ops import operations as P
 from ...distribution.normal import Normal

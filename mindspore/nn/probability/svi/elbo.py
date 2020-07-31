@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+"""The Evidence Lower Bound (ELBO)."""
 from mindspore.ops import operations as P
 from ..distribution.normal import Normal
 from ...cell import Cell

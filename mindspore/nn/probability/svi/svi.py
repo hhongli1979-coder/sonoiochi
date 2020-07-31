@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+"""Stochastic Variational Inference(SVI)."""
 import mindspore.common.dtype as mstype
 from mindspore.common.tensor import Tensor
 from mindspore.ops import operations as P
@@ -40,6 +41,9 @@ class SVI(object):
         self.loss = 0.0
 
     def train(self, epochs=10):
+        """
+        Optimize the parameters by training the probability network.
+        """
         train_net = TrainOneStepCell(self.cell_net, self.optimizer)
         train_net.set_train()
         for epoch in range(1, epochs+1):
@@ -59,4 +63,7 @@ class SVI(object):
         return model
            
     def get_train_loss(self):
+        """
+        Return the loss after training.
+        """
         return self.loss
