@@ -109,7 +109,7 @@ class CondVar : public Var {
   ~CondVar() override = default;
   MS_DECLARE_PARENT(CondVar, Var);
   bool matches(const BaseRef &value) override {
-    // MS_LOG(DEBUG) << "CondVarPtr match: " + value.ToString();
+    MS_LOG(DEBUG) << "CondVarPtr match: " + value.ToString();
     if (utils::isa<Var>(value)) {
       return false;
     }
@@ -164,7 +164,7 @@ class PatternEngine {
   PatternEngine(const std::shared_ptr<Visitor> &visitor,
                 const std::function<bool(const BaseRef &, const BaseRef &)> &eq,
                 const std::function<bool(const BaseRef &, const BaseRef &)> &type_eq = DefaultTypeEq)
-      : visitor_(visitor), eq_(eq), type_eq_(type_eq) {}
+    : visitor_(visitor), eq_(eq), type_eq_(type_eq) {}
   ~PatternEngine() = default;
 
   EquivPtr Match(const BaseRef &pattern, const BaseRef &expr, const PrimitiveVarMap &primitive_vars,

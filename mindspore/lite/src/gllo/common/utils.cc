@@ -120,11 +120,11 @@ CNodePtr CreateCNodeWithGraph(const std::vector<AnfNodePtr> &input_nodes, const 
 
 VarNodePtr CreateVarNodeWithSexp(const BaseRef &sexp, const BaseRef &graph) {
   if (utils::isa<VarPtr>(graph)) {
-    // MS_LOG(DEBUG) << "make VarPtr " + graph.ToString();
+    MS_LOG(DEBUG) << "make VarPtr " + graph.ToString();
     return std::make_shared<VarNode>(utils::cast<VarPtr>(sexp), nullptr);
   }
   if (utils::isa<FuncGraphPtr>(graph)) {
-    // MS_LOG(DEBUG) << "VarNode, should input a Var in graph. It's GraphPtr: " + graph.ToString();
+    MS_LOG(DEBUG) << "VarNode, should input a Var in graph. It's GraphPtr: " + graph.ToString();
     return std::make_shared<VarNode>(utils::cast<VarPtr>(sexp), utils::cast<FuncGraphPtr>(graph));
   }
   MS_LOG(ERROR) << "VarNode, should input a Var in graph. It's " + graph.ToString();
@@ -133,7 +133,7 @@ VarNodePtr CreateVarNodeWithSexp(const BaseRef &sexp, const BaseRef &graph) {
 
 AnfNodePtr HandleSexpVector(const BaseRef &sexp, const BaseRef &graph, PrimitiveVarMap *primitive_vars,
                             bool multigraph) {
-  // MS_LOG(DEBUG) << "HandleSexpVector sexp: " + sexp.ToString() + ", graph " + graph.ToString();
+  MS_LOG(DEBUG) << "HandleSexpVector sexp: " + sexp.ToString() + ", graph " + graph.ToString();
   std::vector<AnfNodePtr> input_nodes;
   const auto &tuple = utils::cast<VectorRef>(sexp);
   if (multigraph && utils::isa<VarPtr>(graph)) {
@@ -154,7 +154,7 @@ AnfNodePtr HandleSexpVector(const BaseRef &sexp, const BaseRef &graph, Primitive
 }  // namespace
 
 AnfNodePtr SexpToNode(const BaseRef &sexp, const BaseRef &graph, PrimitiveVarMap *primitive_vars, bool multigraph) {
-  // MS_LOG(DEBUG) << "SexpToNode sexp: " + sexp.ToString() + ", graph " + graph.ToString();
+  MS_LOG(DEBUG) << "SexpToNode sexp: " + sexp.ToString() + ", graph " + graph.ToString();
   MS_EXCEPTION_IF_NULL(primitive_vars);
   if (utils::isa<VectorRef>(sexp)) {
     return HandleSexpVector(sexp, graph, primitive_vars, multigraph);
@@ -209,14 +209,14 @@ void CheckInputSize(const CNodePtr &node, const int size) {
 }
 
 schema::PrimitiveType GetCNodeType(const CNodePtr &node) {
-    auto value_primitive = node->input(0);
-    auto value_node = value_primitive->cast<ValueNodePtr>();
-    MS_ASSERT(value_node != nullptr);
-    auto value = value_node->value();
-    MS_ASSERT(value != nullptr);
-    auto primitive = value->cast<PrimitiveTValuePtr>();
-    MS_ASSERT(primitive != nullptr);
-    return primitive->GetPrimitiveT()->value.type;
+  auto value_primitive = node->input(0);
+  auto value_node = value_primitive->cast<ValueNodePtr>();
+  MS_ASSERT(value_node != nullptr);
+  auto value = value_node->value();
+  MS_ASSERT(value != nullptr);
+  auto primitive = value->cast<PrimitiveTValuePtr>();
+  MS_ASSERT(primitive != nullptr);
+  return primitive->GetPrimitiveT()->value.type;
 }
 
 }  // namespace opt
