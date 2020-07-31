@@ -241,6 +241,69 @@ STATUS CalQuantizationParams(std::unique_ptr<AnfQuantParam> &quantParam, double 
     return RET_OK;
 }
 
+STATUS CalQuantizationParams(std::unique_ptr<schema::QuantParamT> &quantParam, double mMin,
+                             double mMax, bool narrowRange, int numBits) {
+  MS_ASSERT(quantParam != nullptr);
+  if (mMin > 0.0f) {
+    MS_LOG(ERROR) << "min " << mMin << " is bigger then 0, set to 0, this may course low precision";
+    mMin = 0.0f;
+  }
+  if (mMax < 0.0f) {
+    MS_LOG(ERROR) << "mMax " << mMax << " is smaller than 0, set to 0, this may course low precision";
+    mMax = 0.0f;
+  }
+  if (mMin > mMax) {
+    MS_LOG(ERROR) << "cal error while min" << mMin << ">" << mMax;
+    return RET_PARAM_INVALID;
+  }
+  if (mMin == mMax) {
+    if (mMin != 0.0f) {
+      MS_LOG(ERROR) << "min and max should both be zero if they are equal to each other";
+      return RET_ERROR;
+    }
+    quantParam->inited = true;
+    quantParam->min = mMin;
+    quantParam->max = mMax;
+    quantParam->scale = 0.0f;
+    quantParam->zeroPoint = 0;
+    quantParam->narrowRange = narrowRange;
+    quantParam->numBits = numBits;
+    return RET_OK;
+  }
+
+  int quantMin = narrowRange ? 1 : 0;
+  int quantMax = (1 << (unsigned int)numBits) - 1;
+  auto quantMinFloat = static_cast<double>(quantMin);
+  auto quantMaxFloat = static_cast<double>(quantMax);
+  double scale = (mMax - mMin) / (quantMaxFloat - quantMinFloat);
+  const double zeroPointFromMin = quantMinFloat - mMin / scale;
+  const double zeroPointFromMax = quantMaxFloat - mMax / scale;
+  const double zpFromMinError = std::abs(quantMinFloat) + std::abs(mMin / scale);
+  const double zpFromMaxError = std::abs(quantMaxFloat) + std::abs(mMax / scale);
+  const double zpDouble = zpFromMinError < zpFromMaxError ? zeroPointFromMin : zeroPointFromMax;
+  int zeroPoint;
+  if (zpDouble < quantMinFloat) {
+    zeroPoint = quantMin;
+  } else if (zpDouble > quantMaxFloat) {
+    zeroPoint = quantMax;
+  } else {
+    zeroPoint = static_cast<int32_t>(std::round(zpDouble));
+  }
+  // The zero point should always be in the range of quantized value,
+  // [qmin, qmax].
+  MS_ASSERT(zeroPoint >= quantMin);
+  MS_ASSERT(zeroPoint <= quantMax);
+  quantParam->inited = true;
+  quantParam->min = mMin;
+  quantParam->max = mMax;
+  quantParam->scale = scale;
+  quantParam->zeroPoint = zeroPoint;
+  quantParam->narrowRange = narrowRange;
+  quantParam->numBits = numBits;
+
+  return RET_OK;
+}
+
 STATUS QuantFilter(ParamValueLitePtr &weightPtr, QuantType quantType, int quant_max, int quant_min, size_t bitNum) {
     auto dims = weightPtr->tensor_shape();
     if (dims.size() < 1) {

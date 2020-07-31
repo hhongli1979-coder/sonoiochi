@@ -62,6 +62,9 @@ class QuantStrategy {
 STATUS CalQuantizationParams(std::unique_ptr<AnfQuantParam> &quantParam, double mMin, double mMax,
                              bool narrowRange, int quant_max, int quant_min, int num_bits);
 
+STATUS CalQuantizationParams(schema::QuantParamT *quantParam, double mMin, double mMax,
+                             bool narrowRange = false, int numBits = UINT8_QUANTIZATION);
+
 template <typename T>
 T QuantizeData(const float originData, const AnfQuantParam *quantParam) {
   MS_ASSERT(quantParam != nullptr);

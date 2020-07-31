@@ -16,6 +16,7 @@
 
 #include "tools/converter/graphdef_transform.h"
 #include <iostream>
+#include <memory>
 #include <string>
 #include "schema/model_generated.h"
 #include "utils/log_adapter.h"
@@ -52,17 +53,43 @@
 #include "tools/converter/optimizer/graph/isolated_node_remove_pass.h"
 #include "tools/converter/optimizer/graph/unused_node_remove_pass.h"
 #include "tools/converter/optimizer/graph/topological_sort_pass.h"
-
+#include "tools/converter/quantizer/aware_quantizer.h"
 #include "tools/converter/converter.h"
 
 using std::string;
-namespace mindspore {
-namespace lite {
+namespace mindspore::lite {
 GraphDefTransform::GraphDefTransform() = default;
 
 GraphDefTransform::~GraphDefTransform() = default;
 
 void GraphDefTransform::SetGraphDef(schema::MetaGraphT *_dstDef) { graphDefT = _dstDef; }
+
+void GraphDefTransform::CreateQuantizer(const converter::Flags *flags) {
+  auto type = flags->quantType;
+  switch (type) {
+    case QuantType::QuantType_AwareTrainning: {
+      MS_LOG(INFO) << "create AwareTrainningQuantizer!";
+      mQuantizer = std::make_unique<quant::AwareQuantizer>(graphDefT, flags->inputInferenceTypeIn, flags->stdDev, flags->mean);
+      break;
+    }
+//    case QuantType::QuantType_WeightQuant: {
+//      MS_LOGI("create WeightQuantizer!");
+//      mQuantizer.reset(new WeightQuantizer(graphDefT, flags->quantSize));
+//      break;
+//    }
+//    case QuantType_PostTraining: {
+//      MS_LOGI("create PostTrainningQuantizer!");
+//      mQuantizer.reset(new PostTrainingQuantizer(graphDefT, flags->configFile));
+//      break;
+//    }
+//    case QuantType::QuantType_QUANT_NONE:
+//      MS_LOGD("Not do quantization for model!");
+//      break;
+    default:
+//      MS_LOGI("will support quantizer type %s in the future!", flags->quantTypeIn.c_str());
+      break;
+  }
+}
 
 int GraphDefTransform::Transform(const converter::Flags &ctx) {
   STATUS status;
@@ -178,6 +205,5 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
   }
   return RET_OK;
 }
-}  // namespace lite
 }  // namespace mindspore
 

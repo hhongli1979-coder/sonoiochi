@@ -18,7 +18,7 @@
 #define MS_GRAPHDEF_TRANSFORM_H
 
 #include "tools/converter/optimizer.h"
-// #include "quantizer/quantizer.h"
+#include "tools/converter/quantizer/quantizer.h"
 #include "schema/inner/model_generated.h"
 #include "tools/common/storage.h"
 #include "tools/converter/converter_flags.h"
@@ -42,7 +42,7 @@ class GraphDefTransform {
   schema::MetaGraphT *graphDefT = nullptr;
   Optimizer *optimizer = nullptr;
 
-  //  std::unique_ptr<Quantizer> mQuantizer;
+    std::unique_ptr<Quantizer> mQuantizer;
 };
 }  // namespace lite
 }  // namespace mindspore
