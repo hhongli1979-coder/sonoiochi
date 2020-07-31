@@ -19,18 +19,18 @@
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
 
-//#include "src/runtime/kernel/arm/opclib/op_attribute.h"
+// #include "src/runtime/kernel/arm/opclib/op_attribute.h"
 #include "src/runtime/kernel/arm/opclib/fp32/arithmetic.h"
-//#include "src/runtime/kernel/arm/opclib/opclib.h"
+// #include "src/runtime/kernel/arm/opclib/opclib.h"
 
 namespace mindspore::kernel {
 class BiasGradCPUKernel : public LiteKernel {
  public:
   explicit BiasGradCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
                          const std::vector<lite::tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs){
-      bias_param = (ArithmeticParameter*)parameter;
-  };
+      : LiteKernel(parameter, inputs, outputs) {
+      bias_param = reinterpret_cast<ArithmeticParameter*>(parameter);
+  }
   ~BiasGradCPUKernel() override = default;
 
   int Init() override;

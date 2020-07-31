@@ -59,30 +59,27 @@ int ArithmeticGradCPUKernel::InferShape() {
   auto inShape1 = x2->shape();
   auto outShape = dy->shape();
 
-  if ((type() == PrimitiveType_AddGrad) || (type() == PrimitiveType_SubGrad))
-  { 
+  if ((type() == PrimitiveType_AddGrad) || (type() == PrimitiveType_SubGrad)) {
     arithmeticParameter_->ndim_ = outShape.size();
-    auto fillDimNum0 = outShape.size() - inShape0.size(); 
-    auto fillDimNum1 = outShape.size() - inShape1.size(); 
+    auto fillDimNum0 = outShape.size() - inShape0.size();
+    auto fillDimNum1 = outShape.size() - inShape1.size();
     int j0 = 0;
     int j1 = 0;
     for (int i = 0; i < outShape.size(); i++) {
-      arithmeticParameter_->in_shape0_[i] = (i < fillDimNum0)? 1 : inShape0[j0++];
-      arithmeticParameter_->in_shape1_[i] = (i < fillDimNum1)? 1 : inShape1[j1++];
+      arithmeticParameter_->in_shape0_[i] = (i < fillDimNum0) ? 1 : inShape0[j0++];
+      arithmeticParameter_->in_shape1_[i] = (i < fillDimNum1) ? 1 : inShape1[j1++];
       arithmeticParameter_->out_shape_[i] = outShape[i];
     }
-  }
-  else
-  {  
-    //if (inShape0.size() < inShape1.size())     
+  } else {
+    // if (inShape0.size() < inShape1.size())
     if (dx1->ElementsNum() < dx2->ElementsNum()) {
       arithmeticParameter_->ndim_ = inShape1.size();
       if (type() == PrimitiveType_MulGrad)
         arithmetic_grad_ = &ArithmeticGradCPUKernel::ArithmeticGradMul2L;
       else if (type() == PrimitiveType_DivGrad)
         arithmetic_grad_ = &ArithmeticGradCPUKernel::ArithmeticGradDiv2L;
-  
-      auto fillDimNum = inShape1.size() - inShape0.size();  //This will not work for batch!
+
+      auto fillDimNum = inShape1.size() - inShape0.size();  // This will not work for batch!
       int j = 0;
       for (int i = 0; i < inShape1.size(); i++) {
         if (i < fillDimNum) {
@@ -93,7 +90,7 @@ int ArithmeticGradCPUKernel::InferShape() {
         arithmeticParameter_->in_shape0_[i] = inShape1[i];
         arithmeticParameter_->out_shape_[i] = outShape[i];
       }
-    } else if (dx2->ElementsNum() < dx1->ElementsNum()) { //if (inShape0.size() > inShape1.size()) 
+    } else if (dx2->ElementsNum() < dx1->ElementsNum()) {  // if (inShape0.size() > inShape1.size())
       arithmeticParameter_->ndim_ = inShape0.size();
       if (type() == PrimitiveType_MulGrad)
         arithmetic_grad_ = &ArithmeticGradCPUKernel::ArithmeticGradMul1L;
@@ -120,126 +117,141 @@ int ArithmeticGradCPUKernel::InferShape() {
         arithmeticParameter_->out_shape_[i] = outShape[i];
       }
     }
-    tile_data0  = new float[inputs_.at(0)->ElementsNum()];
-    tile_data1  = new float[inputs_.at(0)->ElementsNum()];
+    tile_data0 = new float[inputs_.at(0)->ElementsNum()];
+    tile_data1 = new float[inputs_.at(0)->ElementsNum()];
     if (type() == PrimitiveType_DivGrad) {
-      tile_data2  = new float[inputs_.at(0)->ElementsNum()];
+      tile_data2 = new float[inputs_.at(0)->ElementsNum()];
     }
   }
 
   dx1->set_shape(x1->shape());
   dx2->set_shape(x2->shape());
-  //outTensor->set_shape(out_shape);
+  // outTensor->set_shape(out_shape);
   dx1->set_data_type(dy->data_type());
   dx2->set_data_type(dy->data_type());
   return 0;
 }
 
-void ArithmeticGradCPUKernel::ArithmeticGradAdd(float* dy, int dy_size, float* dx1, int dx1_size, float* dx2, int dx2_size) {
+void ArithmeticGradCPUKernel::ArithmeticGradAdd(float *dy, int dy_size, float *dx1, int dx1_size, float *dx2,
+                                                int dx2_size) {
   if (dx1_size == dy_size)
-    memcpy(dx1, dy, dy_size*sizeof(float));
-  else 
-    ReduceSumByAxes(dy, arithmeticParameter_->out_shape_, dx1, arithmeticParameter_->in_shape0_, arithmeticParameter_->ndim_);
-  if (dx2_size == dy_size)
-    memcpy(dx2, dy, dy_size*sizeof(float));
+    memcpy(dx1, dy, dy_size * sizeof(float));
   else
-    ReduceSumByAxes(dy, arithmeticParameter_->out_shape_, dx2, arithmeticParameter_->in_shape1_, arithmeticParameter_->ndim_);
+    ReduceSumByAxes(dy, arithmeticParameter_->out_shape_, dx1, arithmeticParameter_->in_shape0_,
+                    arithmeticParameter_->ndim_);
+  if (dx2_size == dy_size)
+    memcpy(dx2, dy, dy_size * sizeof(float));
+  else
+    ReduceSumByAxes(dy, arithmeticParameter_->out_shape_, dx2, arithmeticParameter_->in_shape1_,
+                    arithmeticParameter_->ndim_);
 }
 
-void ArithmeticGradCPUKernel::ArithmeticGradSub(float* dy, int dy_size, float* dx1, int dx1_size, float* dx2, int dx2_size) {
+void ArithmeticGradCPUKernel::ArithmeticGradSub(float *dy, int dy_size, float *dx1, int dx1_size, float *dx2,
+                                                int dx2_size) {
   if (dx1_size == dy_size)
-    memcpy(dx1, dy, dy_size*sizeof(float));
+    memcpy(dx1, dy, dy_size * sizeof(float));
   else
-    ReduceSumByAxes(dy, arithmeticParameter_->out_shape_, dx1, arithmeticParameter_->in_shape0_, arithmeticParameter_->ndim_);
+    ReduceSumByAxes(dy, arithmeticParameter_->out_shape_, dx1, arithmeticParameter_->in_shape0_,
+                    arithmeticParameter_->ndim_);
   if (dx2_size == dy_size)
-    for(int i=0; i < dx2_size; i++) dx2[i] = -dy[i];
+    for (int i = 0; i < dx2_size; i++) dx2[i] = -dy[i];
   else {
-    ReduceSumByAxes(dy, arithmeticParameter_->out_shape_, dx2, arithmeticParameter_->in_shape1_, arithmeticParameter_->ndim_);
-    for(int i=0; i < dx2_size; i++) dx2[i] = -dx2[i];
+    ReduceSumByAxes(dy, arithmeticParameter_->out_shape_, dx2, arithmeticParameter_->in_shape1_,
+                    arithmeticParameter_->ndim_);
+    for (int i = 0; i < dx2_size; i++) dx2[i] = -dx2[i];
   }
 }
 
-void ArithmeticGradCPUKernel::ArithmeticGradMul(float* dy, int dy_size, float* dx1, int dx1_size, float* dx2, int dx2_size) {
+void ArithmeticGradCPUKernel::ArithmeticGradMul(float *dy, int dy_size, float *dx1, int dx1_size, float *dx2,
+                                                int dx2_size) {
   auto x1_data = reinterpret_cast<float *>(inputs_[1]->Data());
   auto x2_data = reinterpret_cast<float *>(inputs_[2]->Data());
   ElementMul(dy, x1_data, dx2, dy_size);
   ElementMul(dy, x2_data, dx1, dy_size);
 }
 
-void ArithmeticGradCPUKernel::ArithmeticGradMul1L(float* dy, int dy_size, float* dx1, int dx1_size, float* dx2, int dx2_size) {
+void ArithmeticGradCPUKernel::ArithmeticGradMul1L(float *dy, int dy_size, float *dx1, int dx1_size, float *dx2,
+                                                  int dx2_size) {
   auto x1_data = reinterpret_cast<float *>(inputs_[1]->Data());
   auto x2_data = reinterpret_cast<float *>(inputs_[2]->Data());
   ElementMul(dy, x1_data, tile_data0, dy_size);
-  ReduceSumByAxes(tile_data0, arithmeticParameter_->in_shape0_, dx2, arithmeticParameter_->in_shape1_, arithmeticParameter_->ndim_);
+  ReduceSumByAxes(tile_data0, arithmeticParameter_->in_shape0_, dx2, arithmeticParameter_->in_shape1_,
+                  arithmeticParameter_->ndim_);
 
-  BroadcastMul(dy, x2_data, tile_data0, tile_data1, dx1, dy_size, arithmeticParameter_); //broadcast directly to dx1
+  BroadcastMul(dy, x2_data, tile_data0, tile_data1, dx1, dy_size, arithmeticParameter_);  // broadcast directly to dx1
 }
 
-void ArithmeticGradCPUKernel::ArithmeticGradMul2L(float* dy, int dy_size, float* dx1, int dx1_size, float* dx2, int dx2_size) {
+void ArithmeticGradCPUKernel::ArithmeticGradMul2L(float *dy, int dy_size, float *dx1, int dx1_size, float *dx2,
+                                                  int dx2_size) {
   auto x1_data = reinterpret_cast<float *>(inputs_[1]->Data());
   auto x2_data = reinterpret_cast<float *>(inputs_[2]->Data());
   ElementMul(dy, x2_data, tile_data0, dy_size);
-  ReduceSumByAxes(tile_data0, arithmeticParameter_->in_shape0_, dx1, arithmeticParameter_->in_shape1_, arithmeticParameter_->ndim_);
+  ReduceSumByAxes(tile_data0, arithmeticParameter_->in_shape0_, dx1, arithmeticParameter_->in_shape1_,
+                  arithmeticParameter_->ndim_);
 
-  BroadcastMul(dy, x1_data, tile_data0, tile_data1, dx2, dy_size, arithmeticParameter_); //broadcast directly to dx2
+  BroadcastMul(dy, x1_data, tile_data0, tile_data1, dx2, dy_size, arithmeticParameter_);  // broadcast directly to dx2
 }
 
-void ArithmeticGradCPUKernel::ArithmeticGradDiv(float* dy, int dy_size, float* dx1, int dx1_size, float* dx2, int dx2_size) {
+void ArithmeticGradCPUKernel::ArithmeticGradDiv(float *dy, int dy_size, float *dx1, int dx1_size, float *dx2,
+                                                int dx2_size) {
   auto x1 = reinterpret_cast<float *>(inputs_[1]->Data());
   auto x2 = reinterpret_cast<float *>(inputs_[2]->Data());
-  ElementDiv(dy,x2,dx1,dy_size);
-  ElementMulAndDivNegSquare(dy,x1,x2,dx2,dy_size);
+  ElementDiv(dy, x2, dx1, dy_size);
+  ElementMulAndDivNegSquare(dy, x1, x2, dx2, dy_size);
 }
 
-void ArithmeticGradCPUKernel::ArithmeticGradDiv1L(float* dy, int dy_size, float* dx1, int dx1_size, float* dx2, int dx2_size) {
+void ArithmeticGradCPUKernel::ArithmeticGradDiv1L(float *dy, int dy_size, float *dx1, int dx1_size, float *dx2,
+                                                  int dx2_size) {
   auto x1_data = reinterpret_cast<float *>(inputs_[1]->Data());
   auto x2_data = reinterpret_cast<float *>(inputs_[2]->Data());
 
-  ElementMul(x2_data,x2_data,dx2,dx2_size);
-  ElementMul(x1_data,dy,dx1,dy_size); //use dx1 buffer
-  BroadcastDiv(dx1, dx2, tile_data0, tile_data1, tile_data2, dy_size, arithmeticParameter_); //broadcast directly to dx1
-  ReduceSumByAxes(tile_data2, arithmeticParameter_->in_shape0_, dx2, arithmeticParameter_->in_shape1_, arithmeticParameter_->ndim_);
-  for(int i=0; i < dx2_size; i++) dx2[i] = -dx2[i];
-  //ReduceNegSumPrefix(tile_data2, dy_size, dx2, dx2_size); //then reduce into dx2
-  
-  //broadcasting x2
-  BroadcastDiv(dy, x2_data, tile_data0, tile_data1, dx1, dy_size, arithmeticParameter_); //broadcast directly to dx1
+  ElementMul(x2_data, x2_data, dx2, dx2_size);
+  ElementMul(x1_data, dy, dx1, dy_size);  // use dx1 buffer
+  BroadcastDiv(dx1, dx2, tile_data0, tile_data1, tile_data2, dy_size,
+               arithmeticParameter_);  // broadcast directly to dx1
+  ReduceSumByAxes(tile_data2, arithmeticParameter_->in_shape0_, dx2, arithmeticParameter_->in_shape1_,
+                  arithmeticParameter_->ndim_);
+  for (int i = 0; i < dx2_size; i++) dx2[i] = -dx2[i];
+  // ReduceNegSumPrefix(tile_data2, dy_size, dx2, dx2_size); //then reduce into dx2
+
+  // broadcasting x2
+  BroadcastDiv(dy, x2_data, tile_data0, tile_data1, dx1, dy_size, arithmeticParameter_);  // broadcast directly to dx1
 }
 
-void ArithmeticGradCPUKernel::ArithmeticGradDiv2L(float* dy, int dy_size, float* dx1, int dx1_size, float* dx2, int dx2_size) {
+void ArithmeticGradCPUKernel::ArithmeticGradDiv2L(float *dy, int dy_size, float *dx1, int dx1_size, float *dx2,
+                                                  int dx2_size) {
   auto x1_data = reinterpret_cast<float *>(inputs_[1]->Data());
   auto x2_data = reinterpret_cast<float *>(inputs_[2]->Data());
 
-  //dx1 = dy/x2
-  ElementDiv(dy,x2_data,tile_data0,dy_size); //first multiply into temp
-  ReduceSumByAxes(tile_data0, arithmeticParameter_->in_shape0_, dx1, arithmeticParameter_->in_shape1_, arithmeticParameter_->ndim_);
+  // dx1 = dy/x2
+  ElementDiv(dy, x2_data, tile_data0, dy_size);  // first multiply into temp
+  ReduceSumByAxes(tile_data0, arithmeticParameter_->in_shape0_, dx1, arithmeticParameter_->in_shape1_,
+                  arithmeticParameter_->ndim_);
 
-  //dx2 = -dy*x1/(x2*x2)
-  BroadcastMul(dy, x1_data, tile_data0, tile_data1, tile_data2, dy_size, arithmeticParameter_); //broadcast numerator
-  ElementDivNegSquare(tile_data2,x2_data,dx2,dy_size);
+  // dx2 = -dy*x1/(x2*x2)
+  BroadcastMul(dy, x1_data, tile_data0, tile_data1, tile_data2, dy_size, arithmeticParameter_);  // broadcast numerator
+  ElementDivNegSquare(tile_data2, x2_data, dx2, dy_size);
 }
-
 
 int ArithmeticGradCPUKernel::ReSize() { return 0; }
 
 int ArithmeticGradCPUKernel::Run() {
-  auto dy= reinterpret_cast<float *>(inputs_[0]->Data());
-  //auto input1_data1 = reinterpret_cast<float *>(inputs_[1]->Data());
-  auto dx1= reinterpret_cast<float *>(outputs_[0]->Data());
-  auto dx2= reinterpret_cast<float *>(outputs_[1]->Data());
+  auto dy = reinterpret_cast<float *>(inputs_[0]->Data());
+  // auto input1_data1 = reinterpret_cast<float *>(inputs_[1]->Data());
+  auto dx1 = reinterpret_cast<float *>(outputs_[0]->Data());
+  auto dx2 = reinterpret_cast<float *>(outputs_[1]->Data());
 
-  size_t dy_size = inputs_.at(0)->ElementsNum(); 
-  size_t dx1_size = outputs_.at(0)->ElementsNum(); 
-  size_t dx2_size = outputs_[1]->ElementsNum(); 
+  size_t dy_size = inputs_.at(0)->ElementsNum();
+  size_t dx1_size = outputs_.at(0)->ElementsNum();
+  size_t dx2_size = outputs_[1]->ElementsNum();
   (this->*arithmetic_grad_)(dy, dy_size, dx1, dx1_size, dx2, dx2_size);
   return 0;
 }
 
-
 kernel::LiteKernel *CpuArithmeticGradFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                                   const std::vector<lite::tensor::Tensor *> &outputs,
-                                                   OpParameter *opParameter, const lite::Context *ctx,
-                                                   const kernel::KernelKey &desc) {
+                                                       const std::vector<lite::tensor::Tensor *> &outputs,
+                                                       OpParameter *opParameter, const lite::Context *ctx,
+                                                       const kernel::KernelKey &desc) {
   MS_EXCEPTION_IF_NULL(opParameter);
   if (opParameter == nullptr) {
     return nullptr;
@@ -247,8 +259,8 @@ kernel::LiteKernel *CpuArithmeticGradFp32KernelCreator(const std::vector<lite::t
   auto *kernel = new ArithmeticGradCPUKernel((OpParameter *)opParameter, inputs, outputs);
   auto ret = kernel->Init();
   if (ret != 0) {
-    MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name_
-                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
+    MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name_ << ", type: "
+                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
     delete kernel;
     return nullptr;
   }
