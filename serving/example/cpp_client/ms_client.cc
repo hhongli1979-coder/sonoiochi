@@ -59,14 +59,14 @@ class MSClient {
       // The actual RPC.
       Status status = stub_->Predict(&context, request, &reply);
       std::cout << "Compute [1, 2, 3, 4] + [1, 2, 3, 4]" << std::endl;
-      std::cout << "Add result is";
-      for (size_t i = 0; i < reply.result(0).data().size() / sizeof(float); i++) {
-        std::cout << " " << (reinterpret_cast<const float *>(reply.mutable_result(0)->mutable_data()->data()))[i];
-      }
-      std::cout << std::endl;
 
       // Act upon its status.
       if (status.ok()) {
+        std::cout << "Add result is";
+        for (size_t i = 0; i < reply.result(0).data().size() / sizeof(float); i++) {
+          std::cout << " " << (reinterpret_cast<const float *>(reply.mutable_result(0)->mutable_data()->data()))[i];
+        }
+        std::cout << std::endl;
         return "RPC OK";
       } else {
         std::cout << status.error_code() << ": " << status.error_message() << std::endl;
