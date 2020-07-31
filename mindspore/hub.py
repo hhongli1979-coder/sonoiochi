@@ -171,7 +171,7 @@ def load_weights(network, network_name=None, force_reload=True, **kwargs):
 
     Example:
         >>> hub.load_weights(network, network_name='lenet',
-                             **{'device_target': 'ascend', 'dataset':'mnist', 'version': '0.5.0'})
+                             **{'device_target': 'ascend', 'dataset':'mnist', 'version': '0.6.0'})
     """
     if not isinstance(network, nn.Cell):
         logger.error("Failed to combine the net and the parameters.")

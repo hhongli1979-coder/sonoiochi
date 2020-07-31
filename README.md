@@ -132,8 +132,8 @@ currently the containerized build options are supported as follows:
 
     For `CPU` backend, you can directly pull and run the latest stable image using the below command:
     ```
-    docker pull mindspore/mindspore-cpu:0.5.0-beta
-    docker run -it mindspore/mindspore-cpu:0.5.0-beta /bin/bash
+    docker pull mindspore/mindspore-cpu:0.6.0-beta
+    docker run -it mindspore/mindspore-cpu:0.6.0-beta /bin/bash
     ```
 
 * GPU
@@ -150,7 +150,7 @@ currently the containerized build options are supported as follows:
 
     Then you can pull and run the latest stable image using the below command:
     ```
-    docker pull mindspore/mindspore-gpu:0.5.0-beta
+    docker pull mindspore/mindspore-gpu:0.6.0-beta
     docker run -it --runtime=nvidia --privileged=true mindspore/mindspore-gpu:0.5.0-beta /bin/bash
     ```
 
