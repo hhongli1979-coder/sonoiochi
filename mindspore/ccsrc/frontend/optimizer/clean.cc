@@ -349,6 +349,16 @@ AnfNodePtr ConvertValueListNodeToValueTupleNode(const ValueNodePtr &node) {
   return std::make_shared<ValueNode>(ConvertValueListToValueTuple(value_list, depth));
 }
 
+using NodePtrPairs = std::list<std::pair<AnfNodePtr, AnfNodePtr>>;
+void RefreshNodes(const NodePtrPairs &node_pairs, const FuncGraphManagerPtr &manager) {
+  for (auto &p : node_pairs) {
+    auto &node = p.first;
+    auto &new_node = p.second;
+    MS_LOG(DEBUG) << "Replace node: " << node->DebugString() << " with new_node: " << new_node->DebugString();
+    (void)manager->Replace(node, new_node);
+  }
+}
+
 // Convert class to Tuple
 // Convert getattr to getitem
 // Convert make_record to make_tuple
@@ -359,8 +369,8 @@ bool SimplifyDataStructures(const FuncGraphPtr &root, const FuncGraphManagerPtr 
   bool changed = false;
 
   // Since `manager->Replace(...);` will modify member `all_nodes_`, so `all_node` can't be a ref var
-  AnfNodeSet all_node = manager->all_nodes();
-  for (auto &node : all_node) {
+  NodePtrPairs node_pairs;
+  for (auto &node : manager->all_nodes()) {
     MS_EXCEPTION_IF_NULL(node);
     auto cnode = node->cast<CNodePtr>();
     AnfNodePtr new_node = nullptr;
@@ -387,10 +397,11 @@ bool SimplifyDataStructures(const FuncGraphPtr &root, const FuncGraphManagerPtr 
     if (new_node != nullptr) {
       new_node->set_abstract(node->abstract());
       MS_LOG(DEBUG) << "Replace node: " << node->DebugString() << " with new_node: " << new_node->DebugString();
-      (void)manager->Replace(node, new_node);
+      node_pairs.emplace_back(std::make_pair(node, new_node));
       changed = true;
     }
   }
+  RefreshNodes(node_pairs, manager);
 
   for (auto &node : manager->all_nodes()) {
     auto ret = Reabs(node->abstract());
@@ -441,8 +452,8 @@ bool CleanAfterOptA(const FuncGraphPtr &root, const FuncGraphManagerPtr &manager
   bool changed = false;
 
   // Since `manager->Replace(...);` will modify member `all_nodes_`, so `all_node` can't be a ref var
-  auto all_node = manager->all_nodes();
-  for (auto &node : all_node) {
+  NodePtrPairs node_pairs;
+  for (auto &node : manager->all_nodes()) {
     MS_EXCEPTION_IF_NULL(node);
     auto cnode = node->cast<CNodePtr>();
     AnfNodePtr new_node = nullptr;
@@ -471,10 +482,11 @@ bool CleanAfterOptA(const FuncGraphPtr &root, const FuncGraphManagerPtr &manager
     if (new_node != nullptr) {
       new_node->set_abstract(node->abstract());
       MS_LOG(DEBUG) << "Replace node: " << node->DebugString() << " with new_node: " << new_node->DebugString();
-      (void)manager->Replace(node, new_node);
+      node_pairs.emplace_back(std::make_pair(node, new_node));
       changed = true;
     }
   }
+  RefreshNodes(node_pairs, manager);
 
   for (auto &node : manager->all_nodes()) {
     auto ret = AdaptAbs(node->abstract());
@@ -583,8 +595,8 @@ void EraseTuple(const FuncGraphPtr &root, const FuncGraphManagerPtr &manager) {
   manager->AddFuncGraph(root);
 
   // NOTICE: since `manager->Replace(...);` will modify member `all_nodes_`, so `all_node` can't be a ref var
-  AnfNodeSet all_node = manager->all_nodes();
-  for (auto &node : all_node) {
+  NodePtrPairs node_pairs;
+  for (auto &node : manager->all_nodes()) {
     auto cnode = node->cast<CNodePtr>();
     if (cnode == nullptr) {
       continue;
@@ -603,10 +615,10 @@ void EraseTuple(const FuncGraphPtr &root, const FuncGraphManagerPtr &manager) {
         (void)cnode_inputs.insert(cnode_inputs.end(), new_inputs.begin(), new_inputs.end());
 
         MS_EXCEPTION_IF_NULL(node->func_graph());
-        auto new_node = node->func_graph()->NewCNode(cnode_inputs);
+        AnfNodePtr new_node = node->func_graph()->NewCNode(cnode_inputs);
         new_node->set_abstract(node->abstract());
 
-        (void)manager->Replace(node, new_node);
+        node_pairs.emplace_back(std::make_pair(node, new_node));
       }
       // Bypass the first 2 inputs in inputs as it's [partial, fn].
     } else if (cnode->IsApply(prim::kPrimPartial) && !IsValueNode<Primitive>(inputs[1])) {
@@ -619,13 +631,14 @@ void EraseTuple(const FuncGraphPtr &root, const FuncGraphManagerPtr &manager) {
         (void)cnode_inputs.insert(cnode_inputs.end(), new_inputs.begin(), new_inputs.end());
 
         MS_EXCEPTION_IF_NULL(cnode->func_graph());
-        auto new_node = cnode->func_graph()->NewCNode(cnode_inputs);
+        AnfNodePtr new_node = cnode->func_graph()->NewCNode(cnode_inputs);
         new_node->set_abstract(cnode->abstract());
 
-        (void)manager->Replace(node, new_node);
+        node_pairs.emplace_back(std::make_pair(node, new_node));
       }
     }
   }
+  RefreshNodes(node_pairs, manager);
 
   FuncGraphSet all_graph = manager->func_graphs();
   for (auto &func_graph : all_graph) {
