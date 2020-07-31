@@ -427,8 +427,7 @@ TEST_F(TestStepParallel, ForwardCommunication1) {
       draw::Draw("./forwardcommunication.dot", func_graph);
     }
   }
-  AnfNodeSet after_nodes = manager->all_nodes();
-  for (auto &node : after_nodes) {
+  for (auto &node : manager->all_nodes()) {
     if (!node->isa<CNode>()) {
       continue;
     }
