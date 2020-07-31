@@ -29,7 +29,7 @@ using mindspore::schema::PrimitiveType_Conv2DGradFilter;
 
 namespace mindspore::kernel {
 int ConvolutionGradFilterCPUKernel::Init() {
-  auto conv_param = reinterpret_cast<ConvParameter *>opParameter;
+  auto conv_param = reinterpret_cast<ConvParameter *>(opParameter);
 
   // dx is in input 0
   // x is in input 1

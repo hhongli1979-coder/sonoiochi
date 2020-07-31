@@ -29,9 +29,9 @@ class ActivationGradCPUKernel : public LiteKernel {
   explicit ActivationGradCPUKernel(OpParameter *param, const std::vector<lite::tensor::Tensor *> &inputs,
                                const std::vector<lite::tensor::Tensor *> &outputs)
       : LiteKernel(param, inputs, outputs) {
-        ActivationGradParameter *param = reinterpret_cast<ActivationGradParameter *> (param);
-        type_ = param->type_;
-        alpha_ = param->alpha_;
+        ActivationGradParameter *param_act_grad = reinterpret_cast<ActivationGradParameter *> (param);
+        type_ = param_act_grad->type_;
+        alpha_ = param_act_grad->alpha_;
       }
   ~ActivationGradCPUKernel() override{};
   void InitKernel(const CNodePtr &kernel_node);

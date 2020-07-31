@@ -25,12 +25,14 @@
 namespace mindspore::kernel {
 class PowerGradCPUKernel : public LiteKernel {
  public:
-  PowerGradCPUKernel(PowerParameter *param, const std::vector<lite::tensor::Tensor *> &inputs,
-                          const std::vector<lite::tensor::Tensor *> &outputs)
-      : LiteKernel(param, inputs, outputs),
-        power_(param->power_),
-        scale_(param->scale_),
-        shift_(param->shift_) {}
+  PowerGradCPUKernel(OpParameter *param, const std::vector<lite::tensor::Tensor *> &inputs,
+                          const std::vector<lite::tensor::Tensor *> &outputs) 
+      : LiteKernel(param, inputs, outputs) {
+        PowerParameter *power_param = reinterpret_cast<PowerParameter *>(param);
+        power_ = power_param->power_;
+        scale_ = power_param->scale_;
+        shift_ = power_param->shift_; 
+  }
   ~PowerGradCPUKernel() override = default;
 
   int Init() override;
