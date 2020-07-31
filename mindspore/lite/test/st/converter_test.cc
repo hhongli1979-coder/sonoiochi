@@ -16,11 +16,11 @@
 #include <gtest/gtest.h>
 #include <string>
 #include "converter/converter.h"
-#include "tests/ut/cpp/common/common_test.h"
+#include "common/common_test.h"
 
 namespace mindspore {
 namespace lite {
-class ConverterTest : public UT::Common {
+class ConverterTest : public mindspore::Common {
  public:
   ConverterTest() {}
 };

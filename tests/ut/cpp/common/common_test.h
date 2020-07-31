@@ -19,8 +19,10 @@
 #include <cmath>
 #include <fstream>
 #include <iostream>
+#include <string>
+#include <algorithm>
 #include "gtest/gtest.h"
-namespace UT {
+namespace mindspore {
 class Common : public testing::Test {
  public:
   // TestCase only enter once
@@ -72,5 +74,5 @@ class Common : public testing::Test {
     ifs.close();
   }
 };
-}  // namespace UT
+}  // namespace mindspore
 #endif  // TESTS_UT_COMMON_UT_COMMON_H_
