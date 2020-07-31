@@ -58,6 +58,14 @@ IncludeType IncludeFusedBasicOpForward(const AnfNodePtr &cur_node, const GraphKe
   auto fusable_basic_ops = get_fusable_basic_ops(info.is_before_kernel_select);
   bool is_fusable = std::any_of(fusable_basic_ops.begin(), fusable_basic_ops.end(),
                                 [&node](const PrimitivePtr &prim) { return IsPrimitiveCNode(node, prim); });
+  auto fg = cur_node->func_graph();
+  MS_EXCEPTION_IF_NULL(fg);
+  auto mng = fg->manager();
+  MS_EXCEPTION_IF_NULL(mng);
+
+  if (mng->node_users()[node].size() >= 2) {
+    return EXCLUDE;
+  }
 
   return is_fusable ? FOLLOW : EXCLUDE;
 }
