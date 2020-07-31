@@ -34,7 +34,7 @@ class ConcatBaseCPUKernel : public LiteKernel {
     concat_param_ = reinterpret_cast<ConcatParameter *>(opParameter);
   }
 
-  ~ConcatBaseCPUKernel() = default;
+  virtual ~ConcatBaseCPUKernel() = default;
 
   int Init() override;
 
