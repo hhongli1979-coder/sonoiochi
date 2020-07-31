@@ -211,6 +211,8 @@ class AnfRuntimeAlgorithm {
   // get fix output precision from prev node, input_idx is the input index of current node related to prev node.
   static TypeId GetPrevNodeOutputPrecision(const AnfNodePtr &node, size_t input_idx);
   static bool IsCondControlKernel(const CNodePtr &node);
+  static bool IsDynamicShape(const std::vector<size_t> &shape);
+  static void GetRealDynamicShape(const std::vector<size_t> &shape, NotNull<std::vector<int64_t> *> dynamic_shape);
 };
 }  // namespace session
 using AnfAlgo = session::AnfRuntimeAlgorithm;

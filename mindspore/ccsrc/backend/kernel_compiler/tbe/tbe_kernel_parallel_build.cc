@@ -94,6 +94,7 @@ bool TbeOpParallelBuild(const std::vector<AnfNodePtr> &anf_nodes) {
       MS_LOG(ERROR) << "GenTbeSingleKernelJson failed";
       return false;
     }
+    AnfAlgo::SetNodeAttr("compile_info", MakeValue(kernel_json.dump()), anf_node);
     // get size
     std::vector<size_t> input_size_list;
     std::vector<size_t> output_size_list;
