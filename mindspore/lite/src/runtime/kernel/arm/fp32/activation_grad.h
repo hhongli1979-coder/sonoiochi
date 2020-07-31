@@ -26,9 +26,13 @@
 namespace mindspore::kernel {
 class ActivationGradCPUKernel : public LiteKernel {
  public:
-  explicit ActivationGradCPUKernel(ActivationGradParameter *param, const std::vector<lite::tensor::Tensor *> &inputs,
+  explicit ActivationGradCPUKernel(OpParameter *param, const std::vector<lite::tensor::Tensor *> &inputs,
                                const std::vector<lite::tensor::Tensor *> &outputs)
-      : LiteKernel((OpParameter *)param, inputs, outputs), type_(param->type_), alpha_(param->alpha_){};
+      : LiteKernel(param, inputs, outputs) {
+        ActivationGradParameter *param = reinterpret_cast<ActivationGradParameter *> (param);
+        type_ = param->type_;
+        alpha_ = param->alpha_;
+      }
   ~ActivationGradCPUKernel() override{};
   void InitKernel(const CNodePtr &kernel_node);
 

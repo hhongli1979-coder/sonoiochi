@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_OPT_MOMENTUM_H_
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_OPT_MOMENTUM_H_
 
+#include <vector>
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
 
@@ -25,9 +26,8 @@ class OptMomentumCPUKernel : public LiteKernel {
  public:
   explicit OptMomentumCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
                                    const std::vector<lite::tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs) {
-  };
-  ~OptMomentumCPUKernel() override {};
+      : LiteKernel(parameter, inputs, outputs) {}
+  ~OptMomentumCPUKernel() override {}
 
   int Init() override;
   int ReSize() override;

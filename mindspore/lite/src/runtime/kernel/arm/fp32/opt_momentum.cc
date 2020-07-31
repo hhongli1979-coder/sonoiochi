@@ -25,16 +25,15 @@ using mindspore::schema::PrimitiveType_OptMomentum;
 
 namespace mindspore::kernel {
 
-
 int OptMomentumCPUKernel::ReSize() { return 0; }
 
 int OptMomentumCPUKernel::Run() {
-
   if (inputs_.size() != 5 || !outputs_.empty()) {
     MS_LOG(ERROR) << "OptMomentumCPUKernel error input output size!";
   }
 
-  if (inputs_[0]->ElementsNum() != inputs_[1]->ElementsNum() || inputs_[0]->ElementsNum() != inputs_[3]->ElementsNum()) {
+  if (inputs_[0]->ElementsNum() != inputs_[1]->ElementsNum() ||
+      inputs_[0]->ElementsNum() != inputs_[3]->ElementsNum()) {
     MS_LOG(ERROR) << "error input data size!";
   }
   auto weight = reinterpret_cast<float *>(inputs_[0]->Data());
@@ -48,23 +47,21 @@ int OptMomentumCPUKernel::Run() {
     weight[i] -= accumulate[i] * learning_rate;
   }
   return 0;
-
 }
 
 int OptMomentumCPUKernel::Init() { return 0; }
 
 kernel::LiteKernel *CpuOptMomentumFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                               const std::vector<lite::tensor::Tensor *> &outputs,
-                                               OpParameter *opParameter, const lite::Context *ctx,
-                                               const kernel::KernelKey &desc) {
+                                                    const std::vector<lite::tensor::Tensor *> &outputs,
+                                                    OpParameter *opParameter, const lite::Context *ctx,
+                                                    const kernel::KernelKey &desc) {
   MS_ASSERT(desc.type == schema::PrimitiveType_OptMomentum);
   auto *kernel = new OptMomentumCPUKernel(opParameter, inputs, outputs);
-  
 
   auto ret = kernel->Init();
   if (0 != ret) {
-    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_
-                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
+    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
+                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
   }
   return kernel;
 }

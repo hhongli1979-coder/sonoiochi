@@ -17,17 +17,17 @@
 #ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_CONVOLUTION_GRAD_INPUT_H_
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_CONVOLUTION_GRAD_INPUT_H_
 
+#include <vector>
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
-//#include "session/anf_runtime_algorithm.h"
 
 namespace mindspore::kernel {
 class ConvolutionGradInputCPUKernel : public LiteKernel {
  public:
   explicit ConvolutionGradInputCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                                const std::vector<lite::tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs){};
-  ~ConvolutionGradInputCPUKernel() override { delete workspace; };
+                                         const std::vector<lite::tensor::Tensor *> &outputs)
+      : LiteKernel(parameter, inputs, outputs) {}
+  ~ConvolutionGradInputCPUKernel() override { delete workspace; }
 
   int Init() override;
   int InferShape();
@@ -35,7 +35,7 @@ class ConvolutionGradInputCPUKernel : public LiteKernel {
   int Run() override;
 
  private:
-    float *workspace;
+  float *workspace;
 };
 }  // namespace mindspore::kernel
 

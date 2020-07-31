@@ -31,23 +31,7 @@ int SparseSoftmaxCrossEntropyWithLogitsCPUKernel::InferShape() {
   }
   auto *in0 = inputs_.front();
   MS_ASSERT(in0 != nullptr);
-  train(); //Emir
-#if 0  
-  if (1 != this->outputs_.size()) {
-    MS_LOG(ERROR) << "BiasGrad should have one output";
-    return -1;
-  }
-  auto *out = outputs_.front();
-  MS_ASSERT(out != nullptr);
-#endif
-#if 0
-  auto inshape = in0->shape();
-  inshape[0]=1;
-  inshape[1]=1;
-  inshape[2]=1;
-  out->set_shape(inshape);
-  out->set_data_type(in0->data_type());
-#endif
+
   return 0;
 }
 
@@ -63,9 +47,9 @@ void SparseSoftmaxCrossEntropyWithLogitsCPUKernel::ForwardPostExecute(const int 
     size_t label = labels[i];
     if (label > param->number_of_classes_) {
       MS_LOG(EXCEPTION) << "error label input!";
-    }
-    else
+    } else {
       total_loss -= logf(losses[i * param->number_of_classes_ + label]);
+    }
   }
   output[0] = total_loss / param->batch_size_;
 }
@@ -97,9 +81,9 @@ int SparseSoftmaxCrossEntropyWithLogitsCPUKernel::Run() {
   auto ins = reinterpret_cast<float *>(inputs_.at(0)->Data());
   auto labels = reinterpret_cast<int *>(inputs_.at(1)->Data());
   auto out = reinterpret_cast<float *>(outputs_.at(0)->Data());
-  float* grads = NULL;
-  if (is_train()) { //outputs_.size() > 1) 
-    grads= reinterpret_cast<float *>(outputs_.at(0)->Data());
+  float *grads = NULL;
+  if (is_train()) {  // outputs_.size() > 1)
+    grads = reinterpret_cast<float *>(outputs_.at(0)->Data());
   }
   size_t data_size = inputs_.at(0)->ElementsNum();
   float losses[data_size] = {0};
@@ -112,30 +96,12 @@ int SparseSoftmaxCrossEntropyWithLogitsCPUKernel::Run() {
   sm_params.n_dim_ = param->n_dim_;
   sm_params.element_size_ = data_size;
   sm_params.axis_ = 1;
-  for (int i = 0; i < 4; i++) //softmax has only 4 params in shape
+  for (int i = 0; i < 4; i++)  // softmax has only 4 params in shape
     sm_params.input_shape_[i] = param->input_shape_[i];
   float sum_data[sm_params.input_shape_[sm_params.axis_]];
   Softmax(ins, losses, sum_data, &sm_params);
 
-#if 0
-  size_t batch_float_size = batch_size_ * sizeof(float);
-  size_t batch_class_float_size = class_num_ * batch_float_size;
-  if (inputs[0]->size != workspace[0]->size || inputs[0]->size != batch_class_float_size ||
-      inputs[1]->size != batch_float_size) {
-    MS_LOG(EXCEPTION) << "error input data size!";
-  }
-  if (is_grad_ && outputs[0]->size != batch_class_float_size) {
-    MS_LOG(EXCEPTION) << "error output data size!";
-  } else if (!is_grad_ && outputs[0]->size != sizeof(float)) {
-    MS_LOG(EXCEPTION) << "error output data size!";
-  }
-  SetArgumentHandle(DNNL_ARG_SRC, inputs[0]->addr);
-  SetArgumentHandle(DNNL_ARG_DST, workspace[0]->addr);
-  ExecutePrimitive();
-  auto labels = reinterpret_cast<int *>(inputs[1]->addr);
-  auto losses = reinterpret_cast<float *>(workspace[0]->addr);
-  auto output = reinterpret_cast<float *>(outputs[0]->addr);
-#endif
+
   if (is_train()) {
     GradPostExecute(labels, losses, grads);
   } else {
@@ -149,30 +115,32 @@ int SparseSoftmaxCrossEntropyWithLogitsCPUKernel::Init() {
   param->n_dim_ = 2;
   param->number_of_classes_ = dims[1];
   param->batch_size_ = dims[0];
-  for (int i = 0; i < dims.size(); i++) 
-    param->input_shape_[i] = dims[i];
+  for (int i = 0; i < dims.size(); i++) param->input_shape_[i] = dims[i];
   return 0;
 }
 
-kernel::LiteKernel *CpuSoftmaxCrossEntropyFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                             const std::vector<lite::tensor::Tensor *> &outputs,
-                                             OpParameter *opParameter, const lite::Context *ctx,
-                                             const kernel::KernelKey &desc) {
+kernel::LiteKernel *
+CpuSoftmaxCrossEntropyFp32KernelCreator(
+  const std::vector<lite::tensor::Tensor *> &inputs,
+  const std::vector<lite::tensor::Tensor *> &outputs,
+  OpParameter *opParameter,
+  const lite::Context *ctx,
+  const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_SoftmaxCrossEntropy);
   auto *kernel = new SparseSoftmaxCrossEntropyWithLogitsCPUKernel(opParameter, inputs, outputs);
   auto ret = kernel->InferShape();
   if (0 != ret) {
-    MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name_
-                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
+    MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name_ << ", type: "
+                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
     delete kernel;
     return nullptr;
   }
 
   ret = kernel->Init();
   if (0 != ret) {
-    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_
-                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
+    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
+                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
     delete kernel;
     return nullptr;
   }

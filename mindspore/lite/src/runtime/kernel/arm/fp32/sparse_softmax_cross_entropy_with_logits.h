@@ -16,6 +16,8 @@
 
 #ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SOFTMAX_CROSS_ENTROPY_H
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SOFTMAX_CROSS_ENTROPY_H
+
+#include <vector>
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
 #include "src/runtime/kernel/arm/opclib/fp32/softmax_grad.h"
@@ -23,13 +25,14 @@
 
 namespace mindspore::kernel {
 
-class SparseSoftmaxCrossEntropyWithLogitsCPUKernel: public LiteKernel {
+class SparseSoftmaxCrossEntropyWithLogitsCPUKernel : public LiteKernel {
  public:
-  explicit SparseSoftmaxCrossEntropyWithLogitsCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                         const std::vector<lite::tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs){
-      param = (SoftmaxCrossEntropyParameter*)parameter; 
-  };
+  explicit SparseSoftmaxCrossEntropyWithLogitsCPUKernel(OpParameter *parameter,
+                                                        const std::vector<lite::tensor::Tensor *> &inputs,
+                                                        const std::vector<lite::tensor::Tensor *> &outputs)
+      : LiteKernel(parameter, inputs, outputs) {
+    param = reinterpret_cast<SoftmaxCrossEntropyParameter *>(parameter);
+  }
   ~SparseSoftmaxCrossEntropyWithLogitsCPUKernel() override = default;
 
   void ForwardPostExecute(const int *labels, const float *losses, float *output) const;

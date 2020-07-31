@@ -27,11 +27,11 @@ class PowerGradCPUKernel : public LiteKernel {
  public:
   PowerGradCPUKernel(PowerParameter *param, const std::vector<lite::tensor::Tensor *> &inputs,
                           const std::vector<lite::tensor::Tensor *> &outputs)
-      : LiteKernel((OpParameter *)param, inputs, outputs),
+      : LiteKernel(param, inputs, outputs),
         power_(param->power_),
         scale_(param->scale_),
-        shift_(param->shift_){};
-  ~PowerGradCPUKernel() override= default;;
+        shift_(param->shift_) {}
+  ~PowerGradCPUKernel() override = default;
 
   int Init() override;
   int ReSize() override;

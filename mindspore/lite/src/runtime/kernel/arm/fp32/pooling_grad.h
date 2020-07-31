@@ -17,9 +17,9 @@
 #ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_POOLING_GRAD_H
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_POOLING_GRAD_H
 
+#include <vector>
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
-//#include "session/anf_runtime_algorithm.h"
 
 namespace mindspore::kernel {
 using mindspore::schema::PadMode;
@@ -32,15 +32,15 @@ class PoolingGradCPUKernel : public LiteKernel {
  public:
   explicit PoolingGradCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
                             const std::vector<lite::tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs){};
+      : LiteKernel(parameter, inputs, outputs) {}
   ~PoolingGradCPUKernel() override = default;
 
-  int TfPadding(int input_w, int input_h, int &output_w, int &output_h);
-  int CaffePadding(int input_w, int input_h, int &output_w, int &output_h);
-  int OnnxPadding(int input_w, int input_h, int &output_w, int &output_h);
+  // int TfPadding(int input_w, int input_h, int &output_w, int &output_h);
+  // int CaffePadding(int input_w, int input_h, int &output_w, int &output_h);
+  // int OnnxPadding(int input_w, int input_h, int &output_w, int &output_h);
 
   int Init() override;
-  int InferShape() ;
+  int InferShape();
   int ReSize() override;
   int Run() override;
 
@@ -50,3 +50,4 @@ class PoolingGradCPUKernel : public LiteKernel {
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_POOLING_GRAD_H
+

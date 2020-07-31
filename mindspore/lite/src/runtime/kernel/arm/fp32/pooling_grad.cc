@@ -24,19 +24,20 @@ using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
 using mindspore::schema::PrimitiveType_PoolingGrad;
 
-
 namespace mindspore::kernel {
 #if 0
 int PoolingGradCPUKernel::TfPadding(int input_w, int input_h, int &output_w, int &output_h) {
-  auto stride_w = ((PoolingParameter *)opParameter)->stride_w_;
-  auto stride_h = ((PoolingParameter *)opParameter)->stride_h_;
-  auto window_w = ((PoolingParameter *)opParameter)->window_w_;
-  auto window_h = ((PoolingParameter *)opParameter)->window_h_;
-  auto pad_up = ((PoolingParameter *)opParameter)->pad_u_;
-  auto pad_down = ((PoolingParameter *)opParameter)->pad_d_;
-  auto pad_left = ((PoolingParameter *)opParameter)->pad_l_;
-  auto pad_right = ((PoolingParameter *)opParameter)->pad_r_;
-  if (((PoolingParameter *)opParameter)->pad_mode_ == PADMODE_SAME) {
+  PoolingParameter *pool_param = reinterpret_cast<PoolingParameter *> (opParameter);
+
+  auto stride_w = pool_param->stride_w_;
+  auto stride_h = pool_param->stride_h_;
+  auto window_w = pool_param->window_w_;
+  auto window_h = pool_param->window_h_;
+  auto pad_up = pool_param->pad_u_;
+  auto pad_down = pool_param->pad_d_;
+  auto pad_left = pool_param->pad_l_;
+  auto pad_right = pool_param->pad_r_;
+  if (pool_param->pad_mode_ == PADMODE_SAME) {
     output_w = ceil(input_w / stride_w);
     output_h = ceil(input_h / stride_h);
   } else {
@@ -47,15 +48,17 @@ int PoolingGradCPUKernel::TfPadding(int input_w, int input_h, int &output_w, int
 }
 
 int PoolingGradCPUKernel::CaffePadding(int input_w, int input_h, int &output_w, int &output_h) {
-  auto round_mode = ((PoolingParameter *)opParameter)->round_mode_;
-  auto stride_w = ((PoolingParameter *)opParameter)->stride_w_;
-  auto stride_h = ((PoolingParameter *)opParameter)->stride_h_;
-  auto window_w = ((PoolingParameter *)opParameter)->window_w_;
-  auto window_h = ((PoolingParameter *)opParameter)->window_h_;
-  auto pad_up = ((PoolingParameter *)opParameter)->pad_u_;
-  auto pad_down = ((PoolingParameter *)opParameter)->pad_d_;
-  auto pad_left = ((PoolingParameter *)opParameter)->pad_l_;
-  auto pad_right = ((PoolingParameter *)opParameter)->pad_r_;
+  PoolingParameter *pool_param = reinterpret_cast<PoolingParameter *> (opParameter);
+
+  auto round_mode = pool_param->round_mode_;
+  auto stride_w = pool_param->stride_w_;
+  auto stride_h = pool_param->stride_h_;
+  auto window_w = pool_param->window_w_;
+  auto window_h = pool_param->window_h_;
+  auto pad_up = pool_param->pad_u_;
+  auto pad_down = pool_param->pad_d_;
+  auto pad_left = pool_param->pad_l_;
+  auto pad_right = pool_param->pad_r_;
   if (round_mode == ROUNDMODE_FLOOR && false) {
     output_w = floor((input_w + pad_left + pad_right - window_w) / stride_w + 1);
     output_h = floor((input_h + pad_up + pad_down - window_h) / stride_h + 1);
@@ -78,15 +81,17 @@ int PoolingGradCPUKernel::CaffePadding(int input_w, int input_h, int &output_w, 
 }
 
 int PoolingGradCPUKernel::OnnxPadding(int input_w, int input_h, int &output_w, int &output_h) {
-  auto round_mode = ((PoolingParameter *)opParameter)->round_mode_;
-  auto stride_w = ((PoolingParameter *)opParameter)->stride_w_;
-  auto stride_h = ((PoolingParameter *)opParameter)->stride_h_;
-  auto window_w = ((PoolingParameter *)opParameter)->window_w_;
-  auto window_h = ((PoolingParameter *)opParameter)->window_h_;
-  auto pad_up = ((PoolingParameter *)opParameter)->pad_u_;
-  auto pad_down = ((PoolingParameter *)opParameter)->pad_d_;
-  auto pad_left = ((PoolingParameter *)opParameter)->pad_l_;
-  auto pad_right = ((PoolingParameter *)opParameter)->pad_r_;
+  PoolingParameter *pool_param = reinterpret_cast<PoolingParameter *> (opParameter);
+
+  auto round_mode = pool_param->round_mode_;
+  auto stride_w = pool_param->stride_w_;
+  auto stride_h = pool_param->stride_h_;
+  auto window_w = pool_param->window_w_;
+  auto window_h = pool_param->window_h_;
+  auto pad_up = pool_param->pad_u_;
+  auto pad_down = pool_param->pad_d_;
+  auto pad_left = pool_param->pad_l_;
+  auto pad_right = pool_param->pad_r_;
   if (round_mode == ROUNDMODE_FLOOR) {
     output_w = floor((input_w + pad_left + pad_right - window_w) / stride_w + 1);
     output_h = floor((input_h + pad_up + pad_down - window_h) / stride_h + 1);
@@ -102,25 +107,27 @@ int PoolingGradCPUKernel::OnnxPadding(int input_w, int input_h, int &output_w, i
 int PoolingGradCPUKernel::Init() { return 0; }
 
 int PoolingGradCPUKernel::InferShape() {
- // auto *in_tensor = reinterpret_cast<float *>(inputs_.at(0)->Data());
- // auto *x_tensor = reinterpret_cast<float *>(inputs_.at(1)->Data());
+  // auto *in_tensor = reinterpret_cast<float *>(inputs_.at(0)->Data());
+  // auto *x_tensor = reinterpret_cast<float *>(inputs_.at(1)->Data());
+
+  PoolingParameter *pool_param = reinterpret_cast<PoolingParameter *> (opParameter);
 
   auto in_shape = inputs_.at(0)->shape();
   int input_h = in_shape.at(1);
   int input_w = in_shape.at(2);
 
-  if (((PoolingParameter *)opParameter)->global_) {
-    ((PoolingParameter *)opParameter)->window_w_ = input_w;
-    ((PoolingParameter *)opParameter)->window_h_ = input_h;
+  if (pool_param->global_) {
+    pool_param->window_w_ = input_w;
+    pool_param->window_h_ = input_h;
   }
 
-  //Emir -- here I assume we get the outputshape in the output tensor
+  // Emir -- here I assume we get the outputshape in the output tensor
   auto *out_tensor = outputs_.front();
   auto out_shape = out_tensor->shape();
-  
+
 #if 0
   int output_w = 0, output_h = 0;
-  auto fmk_type = *((PoolingParameter *)opParameter)->fmk_type_;
+  auto fmk_type = pool_param->fmk_type_;
   switch (fmk_type) {
     case lite::FmkType_TF:
       break;
@@ -150,38 +157,39 @@ int PoolingGradCPUKernel::InferShape() {
 int PoolingGradCPUKernel::ReSize() { return 0; }
 
 int PoolingGradCPUKernel::Run() {
+  PoolingParameter *pool_param = reinterpret_cast<PoolingParameter *> (opParameter);
   auto input_ptr = reinterpret_cast<float *>(inputs_.at(0)->Data());
   auto output_ptr = reinterpret_cast<float *>(outputs_.at(0)->Data());
 
-  if (((PoolingParameter *)opParameter)->max_pooling_) {
+  if (pool_param->max_pooling_) {
     auto ind = reinterpret_cast<int *>(inputs_.at(1)->Data());
-    MaxPoolingGrad(input_ptr, ind, output_ptr, (PoolingParameter *)opParameter);
+    MaxPoolingGrad(input_ptr, ind, output_ptr, pool_param);
   } else {
-    AvgPoolingGrad(input_ptr, output_ptr, (PoolingParameter *)opParameter);
+    AvgPoolingGrad(input_ptr, output_ptr, pool_param);
   }
   return 0;
 }
 
 kernel::LiteKernel *CpuPoolingGradFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                                const std::vector<lite::tensor::Tensor *> &outputs,
-                                                OpParameter *opParameter, const lite::Context *ctx,
-                                                const kernel::KernelKey &desc) {
+                                                    const std::vector<lite::tensor::Tensor *> &outputs,
+                                                    OpParameter *opParameter, const lite::Context *ctx,
+                                                    const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_PoolingGrad);
 
-  auto *kernel = new PoolingGradCPUKernel((OpParameter *)opParameter, inputs, outputs);
+  auto *kernel = new PoolingGradCPUKernel(opParameter, inputs, outputs);
   auto ret = kernel->InferShape();
   if (0 != ret) {
-    MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name_
-                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
+    MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name_ << ", type: "
+                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
     delete kernel;
     return nullptr;
   }
 
   ret = kernel->Init();
   if (0 != ret) {
-    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_
-                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
+    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
+                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
     delete kernel;
     return nullptr;
   }

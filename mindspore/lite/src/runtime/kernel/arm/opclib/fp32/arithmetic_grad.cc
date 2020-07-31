@@ -14,16 +14,16 @@
  * limitations under the License.
  */
 
+#include "src/runtime/kernel/arm/opclib/fp32/arithmetic_grad.h"
 
-
-void ElementDivNegSquare(const float* nom, const float* denom, float* output, int element_size) {
+void ElementDivNegSquare(const float *nom, const float *denom, float *output, int element_size) {
   for (int i = 0; i < element_size; i++) {
-    output[i] = -nom[i] / (denom[i]*denom[i]);
+    output[i] = -nom[i] / (denom[i] * denom[i]);
   }
 }
 
-void ElementMulAndDivNegSquare(const float* a, const float* b, const float* denom, float* output, int element_size) {
+void ElementMulAndDivNegSquare(const float *a, const float *b, const float *denom, float *output, int element_size) {
   for (int i = 0; i < element_size; i++) {
-    output[i] = -a[i] *b[i]/ (denom[i]*denom[i]);
+    output[i] = -a[i] * b[i] / (denom[i] * denom[i]);
   }
 }

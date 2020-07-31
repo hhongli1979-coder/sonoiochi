@@ -35,7 +35,7 @@ void AvgPoolingGrad(const float *input_ptr, float *output_ptr, PoolingParameter 
 
   // int pad_top = padding[2];
 
-  float kk = (float)(win_h * win_w);
+  float kk = static_cast<float>(win_h * win_w);
 
   for (uint16_t ib = 0; ib < output_batch; ib++) {
     // int in_batch_offset = batch * in_h * in_w * channel;
@@ -44,13 +44,13 @@ void AvgPoolingGrad(const float *input_ptr, float *output_ptr, PoolingParameter 
     // inPtr = in->getData(ib*in->imgSize());
     float *out;
     out = &output_ptr[(ib * output_h * output_w)];
-    inPtr = (float *)(&input_ptr[(ib * in_h * in_w)]);
+    inPtr = reinterpret_cast<float *>(&input_ptr[(ib * in_h * in_w)]);
     if (1) {  // in->layout() == Tensor::nhwc)
       // iterate over yt
       for (uint16_t yh = 0; yh < in_h; yh++) {
         for (uint16_t yw = 0; yw < in_w; yw++) {
           for (uint16_t ic = 0; ic < channel; ic++) {
-            int idx = (yw + yh * in_w) * channel + ic;  //(ic*in_h*in_w) + (in_w*yh) + yw;
+            int idx = (yw + yh * in_w) * channel + ic;  // (ic*in_h*in_w) + (in_w*yh) + yw;
             float delta = inPtr[idx] / kk;
             for (int32_t kh = 0; kh < win_h; kh++) {
               int xh = yh * stride_h + kh - pad_h;
@@ -99,10 +99,10 @@ void AvgPoolingGrad(const float *input_ptr, float *output_ptr, PoolingParameter 
 void MaxPoolingGrad(const float *dy, const int *indices, float *output_ptr, PoolingParameter *pooling_param) {
   // int stride_w = pooling_param->stride_w_;
   // int stride_h = pooling_param->stride_h_;
-  //int pad_w = pooling_param->pad_l_;
+  // int pad_w = pooling_param->pad_l_;
   // int pad_h = pooling_param->pad_u_;
   // int win_w = pooling_param->window_w_;
-  //int win_h = pooling_param->window_h_;
+  // int win_h = pooling_param->window_h_;
   int channel = pooling_param->input_channel_;
   int in_w = pooling_param->input_w_;
   int in_h = pooling_param->input_h_;
@@ -117,12 +117,11 @@ void MaxPoolingGrad(const float *dy, const int *indices, float *output_ptr, Pool
 
   for (int i = 0; i < output_h * output_w * channel * output_batch; i++) output_ptr[i] = 0.0;
 
-  float *yt = (float *)dy;
-  int *pos = (int *)indices;
+  float *yt = reinterpret_cast<float *>(dy);
+  int *pos = reinterpret_cast<int *>(indices);
   float *out;
 
-  if (1)  // grads->layout() == Tensor::nhwc)
-  {
+  if (1) {  // grads->layout() == Tensor::nhwc)
     for (int ib = 0; ib < output_batch; ib++) {
       out = &(output_ptr[ib * output_w * output_w * channel]);
       for (int ix = 0; ix < ind_img_size; ix++) {
@@ -148,4 +147,3 @@ void MaxPoolingGrad(const float *dy, const int *indices, float *output_ptr, Pool
     }
   }
 }
-

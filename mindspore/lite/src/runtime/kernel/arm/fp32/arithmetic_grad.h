@@ -33,15 +33,15 @@ namespace mindspore::kernel {
 class ArithmeticGradCPUKernel;
 
 class ArithmeticGradCPUKernel : public LiteKernel {
-  typedef void (ArithmeticGradCPUKernel::*ArithmeticGradOperation)(float*, int, float*, int, float*, int);
+  typedef void (ArithmeticGradCPUKernel::*ArithmeticGradOperation)(float *, int, float *, int, float *, int);
 
  public:
   explicit ArithmeticGradCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                               const std::vector<lite::tensor::Tensor *> &outputs)
+                                   const std::vector<lite::tensor::Tensor *> &outputs)
       : LiteKernel(parameter, inputs, outputs), tile_data0(NULL), tile_data1(NULL), tile_data2(NULL) {
     switch (type()) {
       case PrimitiveType_MulGrad:
-        arithmetic_grad_ = &ArithmeticGradCPUKernel::ArithmeticGradMul;  //this will be adjusted in InferShape
+        arithmetic_grad_ = &ArithmeticGradCPUKernel::ArithmeticGradMul;  // this will be adjusted in InferShape
         break;
       case PrimitiveType_AddGrad:
         arithmetic_grad_ = &ArithmeticGradCPUKernel::ArithmeticGradAdd;
@@ -50,7 +50,7 @@ class ArithmeticGradCPUKernel : public LiteKernel {
         arithmetic_grad_ = &ArithmeticGradCPUKernel::ArithmeticGradSub;
         break;
       case PrimitiveType_DivGrad:
-        arithmetic_grad_ = &ArithmeticGradCPUKernel::ArithmeticGradDiv; //this will be adjusted in InferShape
+        arithmetic_grad_ = &ArithmeticGradCPUKernel::ArithmeticGradDiv;  // this will be adjusted in InferShape
         break;
       default:
         MS_LOG(ERROR) << "Error Operator type " << parameter->type_;
@@ -58,10 +58,10 @@ class ArithmeticGradCPUKernel : public LiteKernel {
     }
     arithmeticParameter_ = (ArithmeticParameter *)parameter;
   }
-  ~ArithmeticGradCPUKernel() override { 
-    if (tile_data0) delete[] tile_data0; 
-    if (tile_data1) delete[] tile_data1; 
-    if (tile_data2) delete[] tile_data2; 
+  ~ArithmeticGradCPUKernel() override {
+    if (tile_data0) delete[] tile_data0;
+    if (tile_data1) delete[] tile_data1;
+    if (tile_data2) delete[] tile_data2;
   }
   void InitKernel(const CNodePtr &kernel_node);
 
@@ -71,20 +71,19 @@ class ArithmeticGradCPUKernel : public LiteKernel {
   int Run() override;
 
  private:
-  void ArithmeticGradAdd(float* dy, int dy_size, float* dx1, int dx1_size, float* dx2, int dx2_size);
-  void ArithmeticGradSub(float* dy, int dy_size, float* dx1, int dx1_size, float* dx2, int dx2_size);
-  void ArithmeticGradMul(float* dy, int dy_size, float* dx1, int dx1_size, float* dx2, int dx2_size);
-  void ArithmeticGradMul1L(float* dy, int dy_size, float* dx1, int dx1_size, float* dx2, int dx2_size);
-  void ArithmeticGradMul2L(float* dy, int dy_size, float* dx1, int dx1_size, float* dx2, int dx2_size);
-  void ArithmeticGradDiv(float* dy, int dy_size, float* dx1, int dx1_size, float* dx2, int dx2_size);
-  void ArithmeticGradDiv1L(float* dy, int dy_size, float* dx1, int dx1_size, float* dx2, int dx2_size);
-  void ArithmeticGradDiv2L(float* dy, int dy_size, float* dx1, int dx1_size, float* dx2, int dx2_size);
+  void ArithmeticGradAdd(float *dy, int dy_size, float *dx1, int dx1_size, float *dx2, int dx2_size);
+  void ArithmeticGradSub(float *dy, int dy_size, float *dx1, int dx1_size, float *dx2, int dx2_size);
+  void ArithmeticGradMul(float *dy, int dy_size, float *dx1, int dx1_size, float *dx2, int dx2_size);
+  void ArithmeticGradMul1L(float *dy, int dy_size, float *dx1, int dx1_size, float *dx2, int dx2_size);
+  void ArithmeticGradMul2L(float *dy, int dy_size, float *dx1, int dx1_size, float *dx2, int dx2_size);
+  void ArithmeticGradDiv(float *dy, int dy_size, float *dx1, int dx1_size, float *dx2, int dx2_size);
+  void ArithmeticGradDiv1L(float *dy, int dy_size, float *dx1, int dx1_size, float *dx2, int dx2_size);
+  void ArithmeticGradDiv2L(float *dy, int dy_size, float *dx1, int dx1_size, float *dx2, int dx2_size);
   ArithmeticParameter *arithmeticParameter_;
   ArithmeticGradOperation arithmetic_grad_;
-  float* tile_data0; 
-  float* tile_data1; 
-  float* tile_data2; 
-
+  float *tile_data0;
+  float *tile_data1;
+  float *tile_data2;
 };
 }  // namespace mindspore::kernel
 

@@ -20,7 +20,6 @@
 #include "include/errorcode.h"
 #include "src/runtime/kernel/arm/opclib/fp32/arithmetic.h"
 
-
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
@@ -33,27 +32,27 @@ int PowerGradCPUKernel::ReSize() { return RET_OK; }
 
 int PowerGradCPUKernel::Run() {
   auto dy_addr = reinterpret_cast<float *>(inputs_.at(0)->Data());
-  auto x_addr = reinterpret_cast<float *>(inputs_.at(1)->Data());  
+  auto x_addr = reinterpret_cast<float *>(inputs_.at(1)->Data());
   auto dx_addr = reinterpret_cast<float *>(outputs_.at(0)->Data());
   auto size = inputs_.at(0)->ElementsNum();
 
-
-  Power(x_addr, dx_addr, size, power_-1, scale_, shift_);
+  Power(x_addr, dx_addr, size, power_ - 1, scale_, shift_);
   ElementMul(dx_addr, dy_addr, dx_addr, size);
-  float scale = scale_*power_;
-  for(int i=0;i<size;i++){
-      dx_addr[i]*=scale;
+  float scale = scale_ * power_;
+  for (int i = 0; i < size; i++) {
+    dx_addr[i] *= scale;
   }
 
   return RET_OK;
 }
 
 kernel::LiteKernel *CpuPowerGradFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                              const std::vector<lite::tensor::Tensor *> &outputs, OpParameter *opParameter,
-                                              const lite::Context *ctx, const kernel::KernelKey &desc) {
+                                                  const std::vector<lite::tensor::Tensor *> &outputs,
+                                                  OpParameter *opParameter, const lite::Context *ctx,
+                                                  const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_PowerGrad);
-  auto *kernel = new (std::nothrow) PowerGradCPUKernel((PowerParameter *)opParameter, inputs, outputs);
+  auto *kernel = new (std::nothrow) PowerGradCPUKernel(opParameter, inputs, outputs);
   auto ret = kernel->Init();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "

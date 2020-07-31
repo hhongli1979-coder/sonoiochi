@@ -17,27 +17,26 @@
 #ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_BN_GRAD_H_
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_BN_GRAD_H_
 
+#include <vector>
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
-//#include "session/anf_runtime_algorithm.h"
-//#include "src/runtime/kernel/arm/opclib/opclib.h"
 
 namespace mindspore::kernel {
 class BNGradInputCPUKernel : public LiteKernel {
  public:
   explicit BNGradInputCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
                                 const std::vector<lite::tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs){};
-  ~BNGradInputCPUKernel() override { delete workspace; };
+      : LiteKernel(parameter, inputs, outputs) {}
+  ~BNGradInputCPUKernel() override { delete workspace; }
 
   int Init() override;
-  int InferShape() ;
+  int InferShape();
   int ReSize() override;
   int Run() override;
 
  private:
-    float *workspace;
-    int workspace_size;
+  float *workspace;
+  int workspace_size;
 };
 }  // namespace mindspore::kernel
-#endif
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_BN_GRAD_H_

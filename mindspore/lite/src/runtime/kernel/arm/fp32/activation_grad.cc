@@ -54,9 +54,9 @@ int ActivationGradCPUKernel::Run() {
   } else if (type_ == schema::ActivationGradType_TANH) {
     TanhGrad(yt_addr, input_addr, length, output_addr);
   } else if (type_ == schema::ActivationGradType_HSWISH) {
-    HSwishGrad(yt_addr, input_addr, length, output_addr); 
+    HSwishGrad(yt_addr, input_addr, length, output_addr);
     } else if (type_ == schema::ActivationGradType_HSIGMOID) {
-    HSigmoidGrad(yt_addr, input_addr, length, output_addr);    
+    HSigmoidGrad(yt_addr, input_addr, length, output_addr);
   } else {
     MS_LOG(ERROR) << "Activation type error";
   }
@@ -69,17 +69,19 @@ kernel::LiteKernel *CpuActivationGradFp32KernelCreator(const std::vector<lite::t
                                                       const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_ActivationGrad);
-  auto *kernel = new ActivationGradCPUKernel((ActivationGradParameter *)opParameter, inputs, outputs);
+  auto *kernel = new ActivationGradCPUKernel(opParameter, inputs, outputs);
   auto ret = kernel->InferShape();
   if (0 != ret) {
     MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name_
-                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
+                  << ", type: "
+                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
   }
 
   ret = kernel->Init();
   if (0 != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_
-                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
+                  << ", type: "
+                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
   }
   return kernel;
 }
