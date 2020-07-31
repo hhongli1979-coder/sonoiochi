@@ -19,6 +19,9 @@ from mindspore.ops import _utils as utils
 from mindspore.common.tensor import Tensor
 from mindspore.common.parameter import Parameter
 from mindspore.common import dtype as mstype
+from mindspore.ops import operations as P
+from mindspore.ops import composite as C
+import mindspore.nn as nn
 
 def cast_to_tensor(t, dtype=mstype.float32):
     """
@@ -196,3 +199,60 @@ def check_prob(p):
     comp = np.greater(p.asnumpy(), np.ones(p.shape))
     if comp.any():
         raise ValueError('Probabilities should be less than or equal to one')
+
+
+def logits_to_probs(logits, is_binary=False):
+    """
+    converts logits into probabilities.
+    Args:
+        logits (Tensor)
+        is_binary (bool)
+    """
+    if is_binary:
+        return nn.sigmoid()(logits)
+    return nn.softmax(axis=-1)(logits)
+
+
+def clamp_probs(probs):
+    eps = P.Eps()(probs)
+    return C.clip_by_value(probs, eps, 1-eps)
+
+
+def probs_to_logits(probs, is_binary=False):
+    """
+    converts probabilities into logits.
+        Args:
+        probs (Tensor)
+        is_binary (bool)
+    """
+    ps_clamped = clamp_probs(probs)
+    if is_binary:
+        return P.Log()(ps_clamped) - P.Log()(1-ps_clamped)
+    return P.Log()(ps_clamped)
+
+def check_probs_or_logits(pr_lo, name):
+    """
+   Check if probs or logits is proper, i.e. probs should be non-negative and have a non-zero sum.
+   dimension should be 2 or 1.
+
+   Args:
+       pr_lo: Tensor to be checked.
+       name: probs or logits
+
+   Raises:
+       ValueError: if pr_lo is not a proper Tensor.
+   """
+    if not isinstance(pr_lo, Tensor):
+        raise TypeError("probs or logits should be a Tensor")
+    if pr_lo.dim() != 1 and pr_lo.dim() != 2:
+        raise ValueError("'probs or logits' dim must be 1D or 2D.")
+    if name == "probs":
+        flatten = P.Reshape()(pr_lo, (-1,))
+        for i in range(P.Size()(flatten)):
+            if flatten[i] < 0:
+                raise ValueError("probs must be greater than 0")
+    input_sum = P.ReduceSum()(pr_lo, -1)
+    input_sum_flatten = P.Reshape()(input_sum, (-1,))
+    for i in range(P.Size()(input_sum_flatten)):
+        if input_sum_flatten[i] <= 0:
+            raise ValueError("probs or logits sum must be greater than 0")

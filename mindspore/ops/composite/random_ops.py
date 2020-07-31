@@ -20,6 +20,9 @@ from .. import functional as F
 from ..primitive import constexpr
 from .multitype_ops import _constexpr_utils as const_utils
 from ...common import dtype as mstype
+from ...common.tensor import Tensor
+from ..._checkparam import Validator as validator
+from ..._checkparam import Rel
 
 # set graph-level RNG seed
 _GRAPH_SEED = 0
@@ -68,3 +71,59 @@ def normal(shape, mean, stddev, seed=0):
     rnd = stdnormal(shape)
     value = rnd * stddev + mean
     return value
+
+
+def multinomial(inputs, num_sample, replacement=True):
+    r"""
+    Returns a tensor sampled from the multinomial probability distribution located in the corresponding
+    row of tensor input.
+
+    Note:
+        The rows of input do not need to sum to one (in which case we use the values as weights),
+        but must be non-negative, finite and have a non-zero sum.
+    Args:
+        seed (int): Seed data is used as entropy source for Random number engines generating pseudo-random numbers.
+          Default: 0.
+
+    Inputs:
+        - **input** (Tensor) - the input tensor containing probabilities, must be 1 or 2 dims.
+        - **num_samples** (int) - number of samples to draw.
+        - **replacement** (bool, optional) - whether to draw with replacement or not.
+
+    Outputs:
+        Tensor. have the same rows with input, each row has num_samples sampled indices.
+
+    Examples:
+        >>> input = Tensor([0, 9, 4, 0], mstype.float32)
+        >>> output = C.multinomial(input, 2, True)
+    """
+    shape = P.Shape()
+    reshape = P.Reshape()
+    size = P.Size()
+    if not isinstance(replacement, bool):
+        raise TypeError("replacement must be bool type")
+    if not isinstance(num_sample, int):
+        raise TypeError("num_sample must be int type")
+    input_flatten = reshape(inputs, (-1,))
+    for i in range(size(input_flatten)):
+        validator.check_number_range("input value", input_flatten[i], 0.0, float("inf"), Rel.INC_LEFT, None)
+    input_sum = P.ReduceSum()(inputs, -1)
+    input_sum_flatten = reshape(input_sum, (-1,))
+    for i in range(size(input_sum_flatten)):
+        validator.check_number_range("input sum", input_sum_flatten[i], 0.0, float("inf"), Rel.INC_NEITHER, None)
+    if not replacement:
+        if shape(inputs)[-1] < num_sample:
+            raise ValueError("num_sample must be less than shape(input)[-1] without replacement")
+        n_dist = 1
+        if len(shape(inputs)) > 1:
+            n_dist = shape(inputs)[-2]
+        a = Tensor(0.0, mstype.float32)
+        b = Tensor(1.0, mstype.float32)
+        uniform = P.UniformReal(seed=get_seed())((n_dist * num_sample,), a, b)
+        if n_dist != 1:
+            uniform = reshape(uniform, (n_dist, num_sample))
+        vals = P.RealDiv()(P.Log()(uniform), inputs + 1e-6)
+        _, indices = P.TopK()(vals, num_sample)
+        return indices
+    input_cumsum = P.CumSum()(inputs, -1)
+    return P.Multinomial(seed=get_seed())(input_cumsum, num_sample)
