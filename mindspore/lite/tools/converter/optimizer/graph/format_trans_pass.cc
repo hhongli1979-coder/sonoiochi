@@ -197,4 +197,3 @@ void FormatTransPass::SetFmk(converter::FmkType fmkType) { this->fmkType = fmkTy
 
 }  // namespace lite
 }  // namespace mindspore
-

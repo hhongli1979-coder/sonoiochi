@@ -55,4 +55,3 @@ class WeightFormatPass : public NodePass {
 }  // namespace mindspore
 
 #endif  // MINDSPORE_PREDICT_WEIGHT_FORMAT_PASS_H
-

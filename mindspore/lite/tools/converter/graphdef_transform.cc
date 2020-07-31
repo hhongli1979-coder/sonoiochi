@@ -69,24 +69,25 @@ void GraphDefTransform::CreateQuantizer(const converter::Flags *flags) {
   switch (type) {
     case QuantType::QuantType_AwareTrainning: {
       MS_LOG(INFO) << "create AwareTrainningQuantizer!";
-      mQuantizer = std::make_unique<quant::AwareQuantizer>(graphDefT, flags->inputInferenceTypeIn, flags->stdDev, flags->mean);
+      mQuantizer =
+        std::make_unique<quant::AwareQuantizer>(graphDefT, flags->inputInferenceTypeIn, flags->stdDev, flags->mean);
       break;
     }
-//    case QuantType::QuantType_WeightQuant: {
-//      MS_LOGI("create WeightQuantizer!");
-//      mQuantizer.reset(new WeightQuantizer(graphDefT, flags->quantSize));
-//      break;
-//    }
-//    case QuantType_PostTraining: {
-//      MS_LOGI("create PostTrainningQuantizer!");
-//      mQuantizer.reset(new PostTrainingQuantizer(graphDefT, flags->configFile));
-//      break;
-//    }
-//    case QuantType::QuantType_QUANT_NONE:
-//      MS_LOGD("Not do quantization for model!");
-//      break;
+      //    case QuantType::QuantType_WeightQuant: {
+      //      MS_LOGI("create WeightQuantizer!");
+      //      mQuantizer.reset(new WeightQuantizer(graphDefT, flags->quantSize));
+      //      break;
+      //    }
+      //    case QuantType_PostTraining: {
+      //      MS_LOGI("create PostTrainningQuantizer!");
+      //      mQuantizer.reset(new PostTrainingQuantizer(graphDefT, flags->configFile));
+      //      break;
+      //    }
+      //    case QuantType::QuantType_QUANT_NONE:
+      //      MS_LOGD("Not do quantization for model!");
+      //      break;
     default:
-//      MS_LOGI("will support quantizer type %s in the future!", flags->quantTypeIn.c_str());
+      //      MS_LOGI("will support quantizer type %s in the future!", flags->quantTypeIn.c_str());
       break;
   }
 }
@@ -203,7 +204,31 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
       return status;
     }
   }
+
+  // generate and infer quant parameters
+  {
+    if (mQuantizer != nullptr) {
+      Optimizer topologicalOptimizer;
+      topologicalOptimizer.AddPass(new (std::nothrow) TopologicalSortPass());
+      status = topologicalOptimizer.Run(graphDefT);
+      if (status != RET_OK && status != RET_NO_CHANGE) {
+        MS_LOG(ERROR) << "Run topologicalOptimizer graphPasses Failed";
+        return status;
+      }
+    }
+    if (!(this->graphDefT->fmkType == converter::FmkType_TF &&
+          this->graphDefT->nodes.front()->quantType == QuantType::QuantType_AwareTrainning)) {
+      status = mQuantizer->GenerateQuantParam();
+      if (status != RET_OK) {
+        MS_LOG(ERROR) << "GenerateQuantParam failed";
+        return status;
+      }
+      status = mQuantizer->DetermineNodeQuantType();
+      if (status != RET_OK) {
+        MS_LOG(ERROR) << "DetermineNodeQuant failed";
+      }
+    }
+  }
   return RET_OK;
 }
-}  // namespace mindspore
-
+}  // namespace mindspore::lite
