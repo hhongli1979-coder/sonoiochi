@@ -50,7 +50,7 @@ class LinearCalcer : public QuantParamCalcer {
  public:
   LinearCalcer() = default;
   ~LinearCalcer() override = default;
-  int Calc(schema::MetaGraphT &subGraph, schema::CNodeT &node) override;
+  int Calc(schema::MetaGraphT &graph, schema::CNodeT &node) override;
 };
 
 class QuantParamCalcRegister {
