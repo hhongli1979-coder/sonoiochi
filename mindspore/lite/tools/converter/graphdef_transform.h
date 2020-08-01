@@ -42,7 +42,7 @@ class GraphDefTransform {
   schema::MetaGraphT *graphDefT = nullptr;
   Optimizer *optimizer = nullptr;
 
-    std::unique_ptr<Quantizer> mQuantizer;
+    std::unique_ptr<quant::Quantizer> mQuantizer;
 };
 }  // namespace lite
 }  // namespace mindspore

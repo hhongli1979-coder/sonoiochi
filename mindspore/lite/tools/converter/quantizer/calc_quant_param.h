@@ -32,7 +32,7 @@ class QuantParamCalcer {
   virtual int Calc(schema::MetaGraphT &graph, schema::CNodeT &node);
 
  protected:
-  STATUS ComputeConstQuantParam(schema::TensorT &tensor, schema::QuantParamT *quantParam);
+  STATUS ComputeConstQuantParam(schema::TensorT &tensor, std::unique_ptr<schema::QuantParamT> &quantParam);
 
  protected:
   size_t inputParamDone = 0;

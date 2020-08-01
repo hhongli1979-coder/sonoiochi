@@ -29,7 +29,7 @@ class AwareQuantizer : public Quantizer {
  public:
   AwareQuantizer(schema::MetaGraphT *graph, const std::string& inputInferType, const std::string& stdValues, const std::string& meanValues);
 
-  ~AwareQuantizer() = default;
+  ~AwareQuantizer() { delete(mInputArray);};
 
   STATUS RemoveFakeQuant() override;
 
@@ -55,7 +55,7 @@ class AwareQuantizer : public Quantizer {
 
   float inputScale = 0.0f;
 
-  std::unique_ptr<InputArray> mInputArray;
+  InputArray *mInputArray;
 
   const static std::array<schema::PrimitiveType, 7> propagatedOps;
 };

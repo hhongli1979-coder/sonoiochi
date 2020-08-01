@@ -24,7 +24,7 @@
 #include "src/common/utils.h"
 
 namespace mindspore::lite {
-STATUS QuantParamCalcer::ComputeConstQuantParam(schema::TensorT &tensor, QuantParamT *quantParam) {
+STATUS QuantParamCalcer::ComputeConstQuantParam(schema::TensorT &tensor, std::unique_ptr<QuantParamT> &quantParam) {
   MS_ASSERT(quantParam != nullptr);
   // int32 weight no need to quant
   if (tensor.dataType == TypeId::kNumberTypeInt32) {
@@ -76,7 +76,7 @@ int QuantParamCalcer::Calc(schema::MetaGraphT &graph, schema::CNodeT &node) {
 
     MS_ASSERT(tensor != nullptr);
     if (tensor->refCount == 999 && !IsContain(graph.inputIndex, node.inputIndex.at(i))) {
-      auto status = ComputeConstQuantParam((*tensor), quantParam.get());
+      auto status = ComputeConstQuantParam((*tensor), quantParam);
       if (status != RET_OK) {
         //MS_LOGW("ComputeConstQuantParam failed: %d", status);
         return status;
@@ -225,7 +225,7 @@ class CalcConcat : public QuantParamCalcer {
       MS_ASSERT(outTensor != nullptr);
       auto outQuantParam = GetTensorQuantParam(outTensor);
 
-      status = quant::CalQuantizationParams(outQuantParam.get(), minMin, maxMax, narrowRange, numBits);
+      status = quant::CalQuantizationParams(outQuantParam, minMin, maxMax, narrowRange, numBits);
       if (status != RET_OK) {
         //MS_LOGW("in aware quantization run CalQuantizationParams failed!");
         return RET_ERROR;
@@ -290,7 +290,7 @@ class CalcAdd : public QuantParamCalcer {
           void *oriTensorData = (*biasTensor)->data.data();
           auto *bias = static_cast<float *>(oriTensorData);
           MS_ASSERT(bias != nullptr);
-          auto status = quant::CalQuantizationParams(outQuantParam.get(), min + (*bias), max + (*bias));
+          auto status = quant::CalQuantizationParams(outQuantParam, min + (*bias), max + (*bias));
           if (status != RET_OK) {
             //MS_LOGW("in aware quantization run CalQuantizationParams failed!");
             return RET_ERROR;
@@ -300,7 +300,7 @@ class CalcAdd : public QuantParamCalcer {
           void *oriTensorData = (*biasTensor)->data.data();
           auto *bias = static_cast<uint8_t *>(oriTensorData);
           MS_ASSERT(bias != nullptr);
-          status = quant::CalQuantizationParams(outQuantParam.get(), min + (*bias), max + (*bias));
+          status = quant::CalQuantizationParams(outQuantParam, min + (*bias), max + (*bias));
           if (status != RET_OK) {
             //MS_LOGW("in aware quantization run CalQuantizationParams failed!");
             return RET_ERROR;
@@ -356,7 +356,7 @@ class CalcRealDiv : public QuantParamCalcer {
             auto *div = static_cast<float *>(oriTensorData);
             MS_ASSERT(div != nullptr);
             MS_ASSERT(*div != 0);
-            status = quant::CalQuantizationParams(outQuantParam.get(), min / (*div), max / (*div));
+            status = quant::CalQuantizationParams(outQuantParam, min / (*div), max / (*div));
             if (status != RET_OK) {
               //MS_LOGW("in aware quantization run CalQuantizationParams failed!");
               return RET_ERROR;
@@ -366,7 +366,7 @@ class CalcRealDiv : public QuantParamCalcer {
             void *oriTensorData = tensor1->data.data();
             auto *div = static_cast<uint8_t *>(oriTensorData);
             MS_ASSERT(div != nullptr);
-            auto status = quant::CalQuantizationParams(outQuantParam.get(), min / (*div), max + (*div));
+            auto status = quant::CalQuantizationParams(outQuantParam, min / (*div), max + (*div));
             if (status != RET_OK) {
               //MS_LOGW("in aware quantization run CalQuantizationParams failed!");
               return RET_ERROR;

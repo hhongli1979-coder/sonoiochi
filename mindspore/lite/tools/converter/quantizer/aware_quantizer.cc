@@ -52,14 +52,14 @@ struct InputArray {
 
   STATUS InitQuantParam() {
     this->quantParam = std::make_unique<schema::QuantParamT>();
-    auto status = CalQuantizationParams(quantParam.get(), mMin, mMax, narrowRange, numBits);
+    auto status = CalQuantizationParams(quantParam, mMin, mMax, narrowRange, numBits);
     if (status != RET_OK) {
       return status;
     }
     return RET_OK;
   }
 
-  STATUS SetInputArrayQP(std::shared_ptr<schema::MetaGraphT> &graph, size_t inputTensorIdx) {
+  STATUS SetInputArrayQP(schema::MetaGraphT *graph, size_t inputTensorIdx) {
     MS_ASSERT(graph != nullptr);
     auto &tensor = graph->allTensors.at(inputTensorIdx);
     MS_ASSERT(tensor != nullptr);
@@ -95,9 +95,9 @@ AwareQuantizer::AwareQuantizer(schema::MetaGraphT *graph, const string &inputInf
   sz = 0;
   const float mean = std::stof(meanValues, &sz);
   if (inputInferType == "FLOAT") {
-    mInputArray.reset(new (std::nothrow) InputArray(mean, stdValue));
+    mInputArray = new InputArray(mean, stdValue);
   } else {
-    mInputArray.reset(new (std::nothrow) InputArray(mean, stdValue, TypeId::kNumberTypeUInt8));
+    mInputArray = new InputArray(mean, stdValue, TypeId::kNumberTypeUInt8);
   }
   mInputArray->InitQuantParam();
 }
@@ -111,7 +111,7 @@ STATUS AwareQuantizer::RemoveFakeQuant() {
   //    }
   //    for (auto iter = subGraph->nodes.begin(); iter != subGraph->nodes.end(); iter++) {
   //      auto *node = (*iter).get();
-  //      if (GetOpType(*node) != OpT_FakeQuantWithMinMaxVars && GetOpType(*node) != OpT_FakeQuantWithMinMax) {
+  //      if (GetCNodeTType(*node) != OpT_FakeQuantWithMinMaxVars && GetCNodeTType(*node) != OpT_FakeQuantWithMinMax) {
   //        continue;
   //      }
   //      auto inputIndexes = node->inputIndex;
@@ -121,11 +121,11 @@ STATUS AwareQuantizer::RemoveFakeQuant() {
   //      }
   //      bool narrorRange;
   //      int numBits;
-  //      if (GetOpType(*node) == OpT_FakeQuantWithMinMaxVars) {
+  //      if (GetCNodeTType(*node) == OpT_FakeQuantWithMinMaxVars) {
   //        narrorRange = node->attr.AsFakeQuantWithMinMaxVars()->narrowRange;
   //        numBits = node->attr.AsFakeQuantWithMinMaxVars()->numBits;
   //      }
-  //      if (GetOpType(*node) == OpT_FakeQuantWithMinMax) {
+  //      if (GetCNodeTType(*node) == OpT_FakeQuantWithMinMax) {
   //        narrorRange = false;
   //        numBits = 8;
   //      }
@@ -190,8 +190,8 @@ STATUS AwareQuantizer::RemoveFakeQuant() {
   //      // set filter param to node
   //      if (tensor0->refCount == MSCONST_WEIGHT_REFCOUNT && !postNodeIdxes.empty()) {
   //        auto postNode = subGraph->nodes.at(postNodeIdxes.front()).get();
-  //        if (GetOpType(*postNode) == OpT_Conv2D || GetOpType(*postNode) == OpT_DepthwiseConv2D ||
-  //            GetOpType(*postNode) == OpT_DeConv2D || GetOpType(*postNode) == OpT_DeDepthwiseConv2D) {
+  //        if (GetCNodeTType(*postNode) == OpT_Conv2D || GetCNodeTType(*postNode) == OpT_DepthwiseConv2D ||
+  //            GetCNodeTType(*postNode) == OpT_DeConv2D || GetCNodeTType(*postNode) == OpT_DeDepthwiseConv2D) {
   //          auto status = SetAttrToConvolution(subGraph.get(), postNode);
   //          if (status != RET_OK) {
   //            MS_LOGE("in aware quant SetAttrToConvolution failed!");
@@ -238,8 +238,8 @@ STATUS AwareQuantizer::SetAttrToConvolution(const schema::MetaGraphT *subGraph, 
 //  MS_ASSERT(subGraph != nullptr);
 //  MS_ASSERT(node != nullptr);
 //  auto inputIndexes = node->inputIndex;
-//  MS_ASSERT(GetOpType(*node) == OpT_Conv2D || GetOpType(*node) == OpT_DepthwiseConv2D ||
-//            GetOpType(*node) == OpT_DeConv2D || GetOpType(*node) == OpT_DeDepthwiseConv2D);
+//  MS_ASSERT(GetCNodeTType(*node) == OpT_Conv2D || GetCNodeTType(*node) == OpT_DepthwiseConv2D ||
+//            GetCNodeTType(*node) == OpT_DeConv2D || GetCNodeTType(*node) == OpT_DeDepthwiseConv2D);
 //  if (inputIndexes.size() < 2) {
 //    MS_LOGE("in aware quant %s node's input tensors is invalid(%zu)!", node->name.c_str(), inputIndexes.size());
 //    return RET_ERROR;
@@ -248,7 +248,7 @@ STATUS AwareQuantizer::SetAttrToConvolution(const schema::MetaGraphT *subGraph, 
 //  MS_ASSERT(filterTensor != nullptr);
 //  auto filterDims = filterTensor->dims;
 //  MS_ASSERT(filterDims.size() == 4);
-//  if (GetOpType(*node) == OpT_Conv2D) {
+//  if (GetCNodeTType(*node) == OpT_Conv2D) {
 //    if (node->fmkType == FmkType_MS) {
 //      node->attr.AsConv2D()->channelOut = (int32_t)filterDims[0];
 //      node->attr.AsConv2D()->channelIn = (int32_t)filterDims[1];
@@ -263,7 +263,7 @@ STATUS AwareQuantizer::SetAttrToConvolution(const schema::MetaGraphT *subGraph, 
 //      MS_LOGE("Unsupport");
 //    }
 //  }
-//  if (GetOpType(*node) == OpT_DepthwiseConv2D) {
+//  if (GetCNodeTType(*node) == OpT_DepthwiseConv2D) {
 //    if (node->fmkType == FmkType_MS) {
 //      node->attr.AsDepthwiseConv2D()->channelIn = (int32_t)filterDims[0];
 //      node->attr.AsDepthwiseConv2D()->channelMultiplier = (int32_t)filterDims[1];
@@ -278,10 +278,10 @@ STATUS AwareQuantizer::SetAttrToConvolution(const schema::MetaGraphT *subGraph, 
 //      MS_LOGE("Unsupport");
 //    }
 //  }
-//  if (GetOpType(*node) == OpT_DeConv2D) {
+//  if (GetCNodeTType(*node) == OpT_DeConv2D) {
 //    MS_ASSERT(false);
 //  }
-//  if (GetOpType(*node) == OpT_DeDepthwiseConv2D) {
+//  if (GetCNodeTType(*node) == OpT_DeDepthwiseConv2D) {
 //    MS_ASSERT(false);
 //  }
   return RET_OK;
@@ -298,7 +298,7 @@ STATUS AwareQuantizer::GenerateQuantParam() {
       return status;
     }
   }
-  auto status = GenerateDefaultQuantParam(graph.get());
+  auto status = GenerateDefaultQuantParam(graph);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "GenerateDefaultQuantParam failed";
     return status;
@@ -318,7 +318,7 @@ STATUS AwareQuantizer::GenerateQuantParam() {
                     << ", type: " << GetCNodeTTypeName(*node).c_str() << " set node to QuantNone and skip";
       node->quantType = static_cast<schema::QuantType>(QuantType_QUANT_NONE);
     } else {
-      status = quantParamCalcer->Calc(*(graph.get()), *node);
+      status = quantParamCalcer->Calc(*(graph), *node);
       if (status != RET_OK) {
         MS_LOG(ERROR) << "quantParamCalcer failed: " << status << " node: " << node->name.c_str();
         node->quantType = schema::QuantType_QUANT_NONE;
@@ -333,46 +333,46 @@ STATUS AwareQuantizer::GenerateQuantParam() {
 STATUS AwareQuantizer::DoQuantize() {
   for (auto iter = graph->nodes.begin(); iter != graph->nodes.end(); iter++) {
     auto &node = *iter;
-    if (!IsContain(GetUint8OpList(), GetOpType(*node))) {
+    if (!IsContain(GetUint8OpList(), GetCNodeTType(*node))) {
       continue;
     }
     if (node->quantType != schema::QuantType_AwareTrainning) {
       continue;
     }
-    if (GetOpType(*node) == schema::PrimitiveType_Conv2D || GetOpType(*node) == schema::PrimitiveType_DepthwiseConv2D) {
+    if (GetCNodeTType(*node) == schema::PrimitiveType_Conv2D || GetCNodeTType(*node) == schema::PrimitiveType_DepthwiseConv2D) {
       auto inputIndexes = node->inputIndex;
       if (inputIndexes.size() < 2) {
 //        MS_LOGE("%s node input has invalid inputs tensor count", node->name.c_str());
         return RET_ERROR;
       }
       // quant weight
-      auto status = QuantConvWeight(graph.get(), node);
+      auto status = QuantConvWeight(graph, node.get());
       if (status != RET_OK) {
 //        MS_LOGE("QuantConvWeight failed!");
         return RET_ERROR;
       }
       // quant bias
       if (inputIndexes.size() == 3) {
-        auto status = QuantConvBias(graph.get(), node);
+        auto status = QuantConvBias(graph, node.get());
         if (status != RET_OK) {
 //          MS_LOGE("QuantConvBias failed!");
           return RET_ERROR;
         }
       }
-    } else if (GetOpType(*node) == schema::PrimitiveType_DetectionPostProcess) {
-      auto status = QuantDetectionPostProcessConstTensor(graph.get(), node);
+    } else if (GetCNodeTType(*node) == schema::PrimitiveType_DetectionPostProcess) {
+      auto status = QuantDetectionPostProcessConstTensor(graph, node.get());
       if (status != RET_OK) {
 //        MS_LOGE("QuantDetectionPostProcessConstTensor failed!");
         return RET_ERROR;
       }
-    } else if (GetOpType(*node) == schema::PrimitiveType_Add) {
-      auto status = QuantAddConstTensor(graph.get(), node);
+    } else if (GetCNodeTType(*node) == schema::PrimitiveType_Add) {
+      auto status = QuantAddConstTensor(graph, node.get());
       if (status != RET_OK) {
 //        MS_LOGE("QuantAddConstTensor failed!");
         return RET_ERROR;
       }
     }
-    const auto nodeType = GetOpType(*node);
+    const auto nodeType = GetCNodeTType(*node);
     auto find = std::find(propagatedOps.begin(), propagatedOps.end(), nodeType);
     if (find != propagatedOps.end()) {
       auto inputTensor = graph->allTensors.at(node->inputIndex[0]).get();

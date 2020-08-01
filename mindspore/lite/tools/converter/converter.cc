@@ -30,9 +30,8 @@
 #include "src/common/anf_exporter/anf_exporter.h"
 #include "src/common/anf_importer/import_from_protobuf.h"
 #include "tools/converter/parser/onnx/onnx.pb.h"
-#include "tools/converter/quantizer/weight_quantizer.h"
-#include "tools/converter/quantizer/post_training.h"
-#include "tools/converter/quantizer/quant_cast.h"
+//#include "tools/converter/quantizer/weight_quantizer.h"
+//#include "tools/converter/quantizer/post_training.h"
 
 namespace mindspore {
 namespace lite {
