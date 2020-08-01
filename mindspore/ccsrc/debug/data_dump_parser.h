@@ -40,6 +40,7 @@ class DataDumpParser {
   uint32_t dump_mode() const { return dump_mode_; }
   uint32_t op_debug_mode() const { return op_debug_mode_; }
   uint32_t dump_step() const { return dump_step_; }
+  uint32_t iteration_mode() const { return iteration_mode_; }
   void MatchKernel(const std::string &kernel_name);
   void PrintUnusedKernel();
 
@@ -60,6 +61,7 @@ class DataDumpParser {
   uint32_t op_debug_mode_{0};
   uint32_t dump_mode_{0};
   uint32_t dump_step_{0};
+  uint32_t iteration_mode_{1};
   std::map<std::string, uint32_t> kernel_map_;
 };
 }  // namespace mindspore

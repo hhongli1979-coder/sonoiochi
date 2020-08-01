@@ -27,6 +27,7 @@ static constexpr auto kConfigDumpMode = "dump_mode";
 static constexpr auto kConfigOpDebugMode = "op_debug_mode";
 static constexpr auto kConfigNetName = "net_name";
 static constexpr auto kConfigIteration = "iteration";
+static constexpr auto kConfigIterationMode = "iteration_mode";
 static constexpr auto kConfigKernels = "kernels";
 
 namespace mindspore {
@@ -154,15 +155,17 @@ bool DataDumpParser::ParseDumpSetting(const nlohmann::json &dump_settings) {
   auto op_debug_mode = dump_settings.at(kConfigOpDebugMode);
   auto net_name = dump_settings.at(kConfigNetName);
   auto iteration = dump_settings.at(kConfigIteration);
+  auto iteration_mode = dump_settings.at(kConfigIterationMode);
   auto kernels = dump_settings.at(kConfigKernels);
   if (!(mode.is_number_unsigned() && op_debug_mode.is_number_unsigned() && net_name.is_string() &&
-        iteration.is_number_unsigned() && kernels.is_array())) {
+        iteration.is_number_unsigned() && kernels.is_array() && iteration_mode.is_number_unsigned())) {
     MS_LOG(ERROR) << "[DataDump] Element's type in Dump config json is invalid.";
     enable_ = false;
     return false;
   }
 
   CheckDumpMode(mode);
+  CheckDumpMode(iteration_mode);
   CheckOpDebugMode(op_debug_mode);
 
   enable_ = true;
@@ -172,6 +175,7 @@ bool DataDumpParser::ParseDumpSetting(const nlohmann::json &dump_settings) {
   op_debug_mode_ = op_debug_mode;
   net_name_ = net_name;
   dump_step_ = iteration;
+  iteration_mode_ = iteration_mode;
   for (const auto &kernel : kernels) {
     auto kernel_str = kernel.dump();
     kernel_str.erase(std::remove(kernel_str.begin(), kernel_str.end(), '\"'), kernel_str.end());
