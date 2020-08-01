@@ -52,7 +52,7 @@ struct InputArray {
 
   STATUS InitQuantParam() {
     this->quantParam = std::make_unique<schema::QuantParamT>();
-    auto status = CalQuantizationParams(quantParam, mMin, mMax, narrowRange, numBits);
+    auto status = CalQuantizationParams(quantParam.get(), mMin, mMax, narrowRange, numBits);
     if (status != RET_OK) {
       return status;
     }
@@ -331,258 +331,222 @@ STATUS AwareQuantizer::GenerateQuantParam() {
 }
 
 STATUS AwareQuantizer::DoQuantize() {
-//  for (auto &subGraph : graphDefT->subgraphs) {
-//    MS_ASSERT(subGraph != nullptr);
-//    for (auto iter = subGraph->nodes.begin(); iter != subGraph->nodes.end(); iter++) {
-//      schema::CNodeT *node = (*iter).get();
-//      if (!IsContain(GetUint8OpList(), GetOpType(*node))) {
-//        continue;
-//      }
-//      if (node->quantType != QuantType_AwareTrainning) {
-//        continue;
-//      }
-//      if (GetOpType(*node) == OpT_Conv2D || GetOpType(*node) == OpT_DepthwiseConv2D) {
-//        auto inputIndexes = node->inputIndex;
-//        if (inputIndexes.size() < 2) {
-//          MS_LOGE("%s node input has invalid inputs tensor count", node->name.c_str());
-//          return RET_ERROR;
-//        }
-//        // quant weight
-//        auto status = QuantConvWeight(subGraph.get(), node);
-//        if (status != RET_OK) {
-//          MS_LOGE("QuantConvWeight failed!");
-//          return RET_ERROR;
-//        }
-//        // quant bias
-//        if (inputIndexes.size() == 3) {
-//          auto status = QuantConvBias(subGraph.get(), node);
-//          if (status != RET_OK) {
-//            MS_LOGE("QuantConvBias failed!");
-//            return RET_ERROR;
-//          }
-//        }
-//      } else if (GetOpType(*node) == OpT_DetectionPostProcess) {
-//        auto status = QuantDetectionPostProcessConstTensor(subGraph.get(), node);
-//        if (status != RET_OK) {
-//          MS_LOGE("QuantDetectionPostProcessConstTensor failed!");
-//          return RET_ERROR;
-//        }
-//      } else if (GetOpType(*node) == OpT_Add) {
-//        auto status = QuantAddConstTensor(subGraph.get(), node);
-//        if (status != RET_OK) {
-//          MS_LOGE("QuantAddConstTensor failed!");
-//          return RET_ERROR;
-//        }
-//      }
-//      const OpT nodeType = GetOpType(*node);
-//      auto find = std::find(propagatedOps.begin(), propagatedOps.end(), nodeType);
-//      if (find != propagatedOps.end()) {
-//        auto inputTensor = subGraph->allTensors.at(node->inputIndex[0]).get();
-//        auto outputTensor = subGraph->allTensors.at(node->outputIndex[0]).get();
-//        MS_ASSERT(inputTensor != nullptr);
-//        MS_ASSERT(outputTensor != nullptr);
-//        outputTensor->dataType = inputTensor->dataType;
-//      }
-//    }
-//  }
+  for (auto iter = graph->nodes.begin(); iter != graph->nodes.end(); iter++) {
+    auto &node = *iter;
+    if (!IsContain(GetUint8OpList(), GetOpType(*node))) {
+      continue;
+    }
+    if (node->quantType != schema::QuantType_AwareTrainning) {
+      continue;
+    }
+    if (GetOpType(*node) == schema::PrimitiveType_Conv2D || GetOpType(*node) == schema::PrimitiveType_DepthwiseConv2D) {
+      auto inputIndexes = node->inputIndex;
+      if (inputIndexes.size() < 2) {
+//        MS_LOGE("%s node input has invalid inputs tensor count", node->name.c_str());
+        return RET_ERROR;
+      }
+      // quant weight
+      auto status = QuantConvWeight(graph.get(), node);
+      if (status != RET_OK) {
+//        MS_LOGE("QuantConvWeight failed!");
+        return RET_ERROR;
+      }
+      // quant bias
+      if (inputIndexes.size() == 3) {
+        auto status = QuantConvBias(graph.get(), node);
+        if (status != RET_OK) {
+//          MS_LOGE("QuantConvBias failed!");
+          return RET_ERROR;
+        }
+      }
+    } else if (GetOpType(*node) == schema::PrimitiveType_DetectionPostProcess) {
+      auto status = QuantDetectionPostProcessConstTensor(graph.get(), node);
+      if (status != RET_OK) {
+//        MS_LOGE("QuantDetectionPostProcessConstTensor failed!");
+        return RET_ERROR;
+      }
+    } else if (GetOpType(*node) == schema::PrimitiveType_Add) {
+      auto status = QuantAddConstTensor(graph.get(), node);
+      if (status != RET_OK) {
+//        MS_LOGE("QuantAddConstTensor failed!");
+        return RET_ERROR;
+      }
+    }
+    const auto nodeType = GetOpType(*node);
+    auto find = std::find(propagatedOps.begin(), propagatedOps.end(), nodeType);
+    if (find != propagatedOps.end()) {
+      auto inputTensor = graph->allTensors.at(node->inputIndex[0]).get();
+      auto outputTensor = graph->allTensors.at(node->outputIndex[0]).get();
+      MS_ASSERT(inputTensor != nullptr);
+      MS_ASSERT(outputTensor != nullptr);
+      outputTensor->dataType = inputTensor->dataType;
+    }
+  }
   return RET_OK;
 }
 
-STATUS AwareQuantizer::QuantAddConstTensor(const schema::MetaGraphT *subGraph, schema::CNodeT *node) {
-//  MS_ASSERT(subGraph != nullptr);
-//  MS_ASSERT(node != nullptr);
-//  for (size_t i = 0; i < node->inputIndex.size(); i++) {
-//    auto inTensorIdx = node->inputIndex.at(i);
-//    MS_ASSERT(subGraph->allTensors.size() > inTensorIdx);
-//    auto &inTensor = subGraph->allTensors.at(inTensorIdx);
-//    MS_ASSERT(inTensor != nullptr);
-//    if (inTensor->refCount == MSCONST_WEIGHT_REFCOUNT) {
-//      switch (inTensor->dataType) {
-//        case DataType_DT_FLOAT: {
-//          MS_ASSERT(node->inputIndex.size() + node->outputIndex.size() == node->quantParam.size());
-//          MS_ASSERT(node->quantParam.size() > i);
-//          auto &quantParamArray = node->quantParam.at(i);
-//          MS_ASSERT(quantParamArray != nullptr);
-//          MS_ASSERT(quantParamArray->param.size() == 1);
-//          auto &quantParam = quantParamArray->param.front();
-//          MS_ASSERT(quantParam != nullptr);
-//          MS_ASSERT(quantParam->min != FLT_MAX);
-//          auto status = CalQuantizationParams(quantParam.get(), quantParam->min, quantParam->max);
-//          if (status != RET_OK) {
-//            MS_LOGE("CalQuantizationParams failed: %d", status);
-//            return RET_ERROR;
-//          }
-//          auto constTensorShapeSize = GetShapeSize(*(inTensor.get()));
-//          vector<uint8_t> qDatas(constTensorShapeSize);
-//          void *inData = inTensor->data.data();
-//          auto *castedInData = static_cast<float *>(inData);
-//          for (size_t j = 0; j < constTensorShapeSize; j++) {
-//            qDatas[j] = QuantizeData<uint8_t>(castedInData[j], quantParam.get());
-//          }
-//          inTensor->data = std::move(qDatas);
-//          inTensor->dataType = DataType_DT_UINT8;
-//        } break;
-//        case DataType_DT_UINT8:
-//          break;
-//        default:
+STATUS AwareQuantizer::QuantAddConstTensor(const schema::MetaGraphT *graph, schema::CNodeT *node) {
+  MS_ASSERT(graph != nullptr);
+  MS_ASSERT(node != nullptr);
+  for (size_t i = 0; i < node->inputIndex.size(); i++) {
+    auto inTensorIdx = node->inputIndex.at(i);
+    MS_ASSERT(graph->allTensors.size() > inTensorIdx);
+    auto &inTensor = graph->allTensors.at(inTensorIdx);
+    MS_ASSERT(inTensor != nullptr);
+    if (inTensor->refCount == 999) {
+      switch (inTensor->dataType) {
+        case TypeId::kNumberTypeFloat: {
+          auto quantParam = GetTensorQuantParam(inTensor);
+          MS_ASSERT(quantParam != nullptr);
+          MS_ASSERT(quantParam->inited);
+          auto constTensorShapeSize = GetShapeSize(*(inTensor.get()));
+          vector<uint8_t> qDatas(constTensorShapeSize);
+          void *inData = inTensor->data.data();
+          auto *castedInData = static_cast<float *>(inData);
+          for (size_t j = 0; j < constTensorShapeSize; j++) {
+            qDatas[j] = QuantizeData<uint8_t>(castedInData[j], quantParam.get());
+          }
+          inTensor->data = std::move(qDatas);
+          inTensor->dataType = kNumberTypeUInt8;
+        } break;
+        case kNumberTypeUInt8:
+          break;
+        default:
 //          MS_LOGE("Unsupported dataType: %d", inTensor->dataType);
-//          return RET_ERROR;
-//      }
-//    }
-//  }
+          return RET_ERROR;
+      }
+    }
+  }
   return RET_OK;
 }
 
 STATUS AwareQuantizer::QuantDetectionPostProcessConstTensor(const schema::MetaGraphT *subGraph, schema::CNodeT *node) {
-//  MS_ASSERT(subGraph != nullptr);
-//  MS_ASSERT(node != nullptr);
-//  auto constTensor = subGraph->allTensors.at(node->inputIndex[2]).get();
-//  MS_ASSERT(constTensor != nullptr);
-//  const auto *constData = reinterpret_cast<const float *>(constTensor->data.data());
-//  size_t constTensorShapeSize = GetShapeSize(*constTensor);
-//  float min = 0.0f;
-//  float max = 0.0f;
-//  // find min and max
-//  for (size_t i = 0; i < constTensorShapeSize; i++) {
-//    min = std::min(min, constData[i]);
-//    max = std::max(max, constData[i]);
-//  }
-//  if (min == 0.0f && max == 0.0f) {
-//    max = 1.0f;
-//  }
-//  bool isQuantExact = true;
-//  for (size_t i = 0; i < constTensorShapeSize; i++) {
-//    isQuantExact &= (constData[i] == min || constData[i] == max);
-//  }
-//  if (!isQuantExact) {
-//    MS_LOGW("compute quantParam for const tensor may be a cause of poor inference accuracy");
-//  }
-//  std::unique_ptr<QuantParamT> quantParam(new (std::nothrow) QuantParamT());
-//  if (quantParam == nullptr) {
-//    MS_LOGE("new QuantParamT failed");
-//    return RET_NULL_PTR;
-//  }
-//  auto status = CalQuantizationParams(quantParam.get(), min, max);
-//  if (status != RET_OK) {
-//    MS_LOGE("CalQuantizationParams failed: %d", status);
-//    return RET_ERROR;
-//  }
-//  std::unique_ptr<QuantParamArrayT> quantParamArray(new (std::nothrow) QuantParamArrayT());
-//  quantParamArray->param.push_back(std::move(quantParam));
-//  node->quantParam[2] = std::move(quantParamArray);
-//  vector<uint8_t> qDatas(constTensorShapeSize);
-//  for (size_t j = 0; j < constTensorShapeSize; j++) {
-//    float rawData = constData[j];
-//    qDatas[j] = QuantizeData<uint8_t>(rawData, quantParam.get());
-//  }
-//  constTensor->data = std::move(qDatas);
-//  constTensor->dataType = DataType_DT_UINT8;
+  MS_ASSERT(subGraph != nullptr);
+  MS_ASSERT(node != nullptr);
+  auto &constTensor = subGraph->allTensors.at(node->inputIndex[2]);
+  MS_ASSERT(constTensor != nullptr);
+  const auto *constData = reinterpret_cast<const float *>(constTensor->data.data());
 
+  if (constTensor->refCount == 999 && constTensor->dataType == TypeId::kNumberTypeFloat) {
+    size_t constTensorShapeSize = GetShapeSize(*constTensor);
+    std::unique_ptr<QuantParamT> quantParam = GetTensorQuantParam(constTensor);
+    if (quantParam == nullptr) {
+//    MS_LOGE("new QuantParamT failed");
+      return RET_NULL_PTR;
+    }
+    vector<uint8_t> qDatas(constTensorShapeSize);
+    for (size_t j = 0; j < constTensorShapeSize; j++) {
+      float rawData = constData[j];
+      qDatas[j] = QuantizeData<uint8_t>(rawData, quantParam.get());
+    }
+    constTensor->data = std::move(qDatas);
+    constTensor->dataType = TypeId::kNumberTypeUInt8;
+  }
   return RET_OK;
 }
 
-STATUS AwareQuantizer::QuantConvBias(const mindspore::schema::MetaGraph *subGraph, mindspore::schema::CNodeT *node) {
-//  MS_ASSERT(subGraph != nullptr);
-//  MS_ASSERT(node != nullptr);
-//  MS_ASSERT(node->quantParam.size() == node->inputIndex.size() + node->outputIndex.size());
-//  auto inputIndexes = node->inputIndex;
-//  MS_ASSERT(inputIndexes.size() >= 3);
-//  MS_ASSERT(subGraph->allTensors.size() > inputIndexes.at(2));
-//  auto &biasTensor = subGraph->allTensors.at(inputIndexes.at(2));
-//  MS_ASSERT(biasTensor != nullptr);
-//  if (biasTensor->dataType !=) {
+STATUS AwareQuantizer::QuantConvBias(const mindspore::schema::MetaGraphT *graph, mindspore::schema::CNodeT *node) {
+  MS_ASSERT(graph != nullptr);
+  MS_ASSERT(node != nullptr);
+  auto inputIndexes = node->inputIndex;
+  MS_ASSERT(inputIndexes.size() >= 3);
+  MS_ASSERT(graph->allTensors.size() > inputIndexes.at(0));
+  MS_ASSERT(graph->allTensors.size() > inputIndexes.at(1));
+  MS_ASSERT(graph->allTensors.size() > inputIndexes.at(2));
+  auto &biasTensor = graph->allTensors.at(inputIndexes.at(2));
+  MS_ASSERT(biasTensor != nullptr);
+  if (biasTensor->dataType != TypeId::kNumberTypeFloat) {
 //    MS_LOGD("conv %s's bias data is not float", node->name.c_str());
-//    return RET_OK;
-//  }
-//
-//  if (biasTensor->dataType == DataType_DT_INT32) {
-//    return RET_OK;
-//  }
-//  if (biasTensor->dataType != DataType_DT_FLOAT) {
+    return RET_OK;
+  }
+
+  if (biasTensor->dataType == TypeId::kNumberTypeInt32) {
+    return RET_OK;
+  }
+  if (biasTensor->dataType != TypeId::kNumberTypeFloat) {
 //    MS_LOGE("conv %s's bias data is not float", node->name.c_str());
-//    return RET_ERROR;
-//  }
-//
-//  MS_ASSERT(node->quantParam.at(0)->param.front() != nullptr);
-//  MS_ASSERT(node->quantParam.at(1)->param.front() != nullptr);
-//  auto inputScale = node->quantParam.at(0)->param.front()->scale;
-//  auto weightScale = node->quantParam.at(1)->param.front()->scale;
-//  auto scale = inputScale * weightScale;
-//  // set bias quant param
-//  std::unique_ptr<QuantParamT> param(new (std::nothrow) QuantParamT());
-//  if (param == nullptr) {
+    return RET_ERROR;
+  }
+  auto &inputTensor = graph->allTensors.at(inputIndexes.at(0));
+  auto &weightTensor = graph->allTensors.at(inputIndexes.at(1));
+
+  MS_ASSERT(inputTensor != nullptr);
+  MS_ASSERT(weightTensor != nullptr);
+  auto inputScale = inputTensor->quantParams.front()->scale;
+  auto weightScale = weightTensor->quantParams.front()->scale;
+  auto scale = inputScale * weightScale;
+  // set bias quant param
+  std::unique_ptr<QuantParamT> biasQuantParam = GetTensorQuantParam(biasTensor);
+  if (biasQuantParam == nullptr) {
 //    MS_LOGE("new QuantParamT failed");
-//    return RET_ERROR;
-//  }
-//  param->scale = scale;
-//  param->zeroPoint = 0;
-//  param->min = -1;
-//  param->max = -1;
-//  std::unique_ptr<QuantParamArrayT> quantParamArrays(new (std::nothrow) QuantParamArrayT());
-//  if (quantParamArrays == nullptr) {
-//    MS_LOGE("new QuantParamArrayT failed");
-//    return RET_ERROR;
-//  }
-//  quantParamArrays->param.emplace_back(std::move(param));
-//  node->quantParam.at(2) = std::move(quantParamArrays);
-//
-//  // quant bias data
-//  auto bShapeSize = GetShapeSize(*(biasTensor.get()));
-//  auto *qDatas = new (std::nothrow) int32_t[bShapeSize];
-//  if (qDatas == nullptr) {
+    return RET_ERROR;
+  }
+  biasQuantParam->inited = true;
+  biasQuantParam->scale = scale;
+  biasQuantParam->zeroPoint = 0;
+  biasQuantParam->numBits = 8;
+  biasQuantParam->narrowRange = false;
+  biasQuantParam->min = 0.0;
+  biasQuantParam->max = 0.0;
+
+  // quant bias data
+  auto bShapeSize = GetShapeSize(*(biasTensor.get()));
+  auto *qDatas = new (std::nothrow) int32_t[bShapeSize];
+  if (qDatas == nullptr) {
 //    MS_LOGE("new qDatas failed");
-//    return RET_ERROR;
-//  }
-//  void *biasData = biasTensor->data.data();
-//  auto *rawDatas = static_cast<float *>(biasData);
-//  for (size_t i = 0; i < bShapeSize; ++i) {
-//    qDatas[i] = (int32_t)std::round(rawDatas[i] / scale);
-//  }
-//  biasTensor->dataType = DataType_DT_INT32;
-//  biasTensor->data.clear();
-//  biasTensor->data.resize(bShapeSize * sizeof(int32_t));
-//  auto ret = memcpy_s(biasTensor->data.data(), bShapeSize * sizeof(int32_t), qDatas, bShapeSize * sizeof(int32_t));
-//  if (ret != EOK) {
+    return RET_ERROR;
+  }
+  void *biasData = biasTensor->data.data();
+  auto *rawDatas = static_cast<float *>(biasData);
+  for (size_t i = 0; i < bShapeSize; ++i) {
+    qDatas[i] = (int32_t)std::round(rawDatas[i] / scale);
+  }
+  biasTensor->dataType = TypeId::kNumberTypeInt32;
+  biasTensor->data.clear();
+  biasTensor->data.resize(bShapeSize * sizeof(int32_t));
+  auto ret = memcpy_s(biasTensor->data.data(), bShapeSize * sizeof(int32_t), qDatas, bShapeSize * sizeof(int32_t));
+  if (ret != EOK) {
 //    MS_LOGE("memcpy_s failed: %d", ret);
-//    return RET_ERROR;
-//  }
-//  delete[] qDatas;
+    return RET_ERROR;
+  }
+  delete[] qDatas;
   return RET_OK;
 }
 
 STATUS AwareQuantizer::QuantConvWeight(const schema::MetaGraphT *subGraph, schema::CNodeT *node) {
-//  MS_ASSERT(subGraph != nullptr);
-//  MS_ASSERT(node != nullptr);
-//  MS_ASSERT(node->quantParam.size() == node->inputIndex.size() + node->outputIndex.size());
-//  auto inputIndexes = node->inputIndex;
-//  MS_ASSERT(inputIndexes.size() >= 2);
-//  MS_ASSERT(subGraph->allTensors.size() > inputIndexes.at(1));
-//  auto &weightTensor = subGraph->allTensors.at(inputIndexes.at(1));
-//  if (weightTensor->dataType == DataType_DT_UINT8) {
-//    return RET_OK;
-//  }
-//  if (weightTensor->dataType != DataType_DT_FLOAT && weightTensor->dataType != DataType_DT_INT8) {
+  MS_ASSERT(subGraph != nullptr);
+  MS_ASSERT(node != nullptr);
+  MS_ASSERT(node->quantParam.size() == node->inputIndex.size() + node->outputIndex.size());
+  auto inputIndexes = node->inputIndex;
+  MS_ASSERT(inputIndexes.size() >= 2);
+  MS_ASSERT(subGraph->allTensors.size() > inputIndexes.at(1));
+  auto &weightTensor = subGraph->allTensors.at(inputIndexes.at(1));
+  if (weightTensor->dataType == TypeId::kNumberTypeUInt8) {
+    return RET_OK;
+  }
+  if (weightTensor->dataType != TypeId::kNumberTypeFloat && weightTensor->dataType != TypeId::kNumberTypeInt8) {
 //    MS_LOGE("conv %s's weight data is not float or int8", node->name.c_str());
-//    return RET_ERROR;
-//  }
-//  size_t wShapeSize = GetShapeSize(*(weightTensor.get()));
-//  void *oriWeightData = weightTensor->data.data();
-//  auto *weightData = static_cast<float *>(oriWeightData);
-//  MS_ASSERT(node->quantParam.at(1)->param.front() != nullptr);
-//  vector<uint8_t> qDatas(wShapeSize);
-//  if (weightTensor->dataType == DataType_DT_FLOAT) {  // normal awareing quant
-//    for (size_t j = 0; j < wShapeSize; j++) {
-//      qDatas[j] = QuantizeData<uint8_t>(weightData[j], node->quantParam.at(1)->param.front().get());
-//    }
-//  } else {  // onnx awareing quant
-//    for (size_t j = 0; j < wShapeSize; j++) {
-//      auto zp = node->quantParam.at(1)->param.front()->zeroPoint;
-//      qDatas[j] = weightData[j] + zp;
-//    }
-//  }
-//  weightTensor->data.clear();
-//  weightTensor->data = std::move(qDatas);
-//  weightTensor->dataType = DataType_DT_UINT8;
+    return RET_ERROR;
+  }
+  size_t wShapeSize = GetShapeSize(*(weightTensor.get()));
+  void *oriWeightData = weightTensor->data.data();
+  auto *weightData = static_cast<float *>(oriWeightData);
+  MS_ASSERT(node->quantParam.at(1)->param.front() != nullptr);
+  vector<uint8_t> qDatas(wShapeSize);
+  auto weightQauntParam = GetTensorQuantParam(weightTensor);
+  if (weightTensor->dataType == TypeId::kNumberTypeFloat) {  // normal awareing quant
+    for (size_t j = 0; j < wShapeSize; j++) {
+      qDatas[j] = QuantizeData<uint8_t>(weightData[j], weightQauntParam.get());
+    }
+  } else {  // onnx awareing quant
+    for (size_t j = 0; j < wShapeSize; j++) {
+      auto zp = weightQauntParam->zeroPoint;
+      qDatas[j] = weightData[j] + zp;
+    }
+  }
+  weightTensor->data.clear();
+  weightTensor->data = std::move(qDatas);
+  weightTensor->dataType = TypeId::kNumberTypeUInt8;
   return RET_OK;
 }
 STATUS AwareQuantizer::DetermineNodeQuantType() {

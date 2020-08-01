@@ -45,11 +45,11 @@ class AwareQuantizer : public Quantizer {
 
   STATUS GenerateDefaultQuantParam(const schema::MetaGraphT *subGraph);
 
-  STATUS QuantAddConstTensor(const schema::MetaGraphT *subGraph, schema::CNodeT *node);
+  STATUS QuantAddConstTensor(const schema::MetaGraphT *graph, schema::CNodeT *node);
 
   STATUS QuantDetectionPostProcessConstTensor(const schema::MetaGraphT *subGraph, schema::CNodeT *node);
 
-  STATUS QuantConvBias(const schema::MetaGraph *subGraph, schema::CNodeT *node);
+  STATUS QuantConvBias(const schema::MetaGraphT *graph, schema::CNodeT *node);
 
   STATUS QuantConvWeight(const schema::MetaGraphT *subGraph, schema::CNodeT *node);
 
