@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <abstract_value.h>
 #include "pipeline/jit/static_analysis/prim.h"
 #include "frontend/operator/ops.h"
 #include "abstract/utils.h"
@@ -164,6 +165,31 @@ AbstractBasePtr InferImplPack(const AnalysisEnginePtr &, const PrimitivePtr &pri
   auto shape = ret->shape()->shape();
   (void)shape.insert(shape.begin() + axis_value, tuple_len);
   ret->set_shape(std::make_shared<Shape>(shape));
+  return ret;
+}
+
+AbstractBasePtr InferImplUnsortedSegmentSum(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                            const AbstractBasePtrList &args_spec_list) {
+  const std::string op_name = primitive->name();
+  CheckArgsSize(op_name, args_spec_list, 2);
+  auto x = CheckArg<AbstractTuple>(op_name, args_spec_list, 0);
+  if (x->elements().empty()) {
+    MS_LOG(EXCEPTION) << "x elements is empty.";
+  }
+  auto segment_ids = CheckArg<AbstractTuple>(op_name, args_spec_list, 1);
+  if (segment_ids->elements().empty()) {
+    MS_LOG(EXCEPTION) << "segment_ids elements is empty.";
+  }
+  ValuePtr num_segments = primitive->GetAttr("num_segments");
+  if (num_segments == nullptr) {
+    MS_LOG(EXCEPTION) << op << " evaluator num_segments is null";
+  }
+  if (!num_segments->isa<Int32Imm>()) {
+    MS_LOG(EXCEPTION) << op << " evaluator num_segments should be int, but got " << num_segments->type_name();
+  }
+  int num_segments_value = GetValue<int>(num_segments);
+  auto shape = {num_segments_value};
+  AbstractTensorPtr ret = std::make_shared<AbstractTensor>(x->elements(), std::make_shared<Shape>(shape));
   return ret;
 }
 }  // namespace abstract
