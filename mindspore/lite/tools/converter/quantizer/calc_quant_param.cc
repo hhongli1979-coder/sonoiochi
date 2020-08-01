@@ -496,7 +496,7 @@ QuantParamCalcRegister *QuantParamCalcRegister::GetInstance() {
   return &instance;
 }
 
-QuantParamCalcer *QuantParamCalcRegister::GetQuantParamCalcer(schema::PrimitiveTypeUnion opType) {
+QuantParamCalcer *QuantParamCalcRegister::GetQuantParamCalcer(schema::PrimitiveType opType) {
   auto it = _registerMap.find(opType);
   if (it != _registerMap.end()) {
     return it->second;

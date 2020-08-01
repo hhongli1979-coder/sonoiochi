@@ -19,6 +19,7 @@
 
 #include <unordered_map>
 #include <utility>
+#include <mindspore/lite/schema/inner/model_generated.h>
 #include "include/errorcode.h"
 #include "ir/func_graph.h"
 #include "ir/anf.h"
@@ -51,7 +52,7 @@ class Quantizer {
 
   virtual STATUS DetermineNodeQuantType();
 
-//  virtual STATUS DoQuantize(FuncGraphPtr funcGraph) = 0;
+  //  virtual STATUS DoQuantize(FuncGraphPtr funcGraph) = 0;
   virtual STATUS DoQuantize() = 0;
 
  protected:

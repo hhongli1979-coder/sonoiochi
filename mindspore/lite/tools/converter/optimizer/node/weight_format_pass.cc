@@ -253,19 +253,18 @@ int WeightFormatPass::QuantDataFormatTrans(GraphNode *graphNode) {
       weightTensor->format = schema::Format_HWCK;
     } else {
       MS_LOG(WARNING) << "TransFilter %sToHWCK failed, node : "
-                      << (weightTensor->format == schema::Format_KCHW ? "KCHW" : "KHWC"),
-        node->name.c_str();
+                      << (weightTensor->format == schema::Format_KCHW ? "KCHW" : "KHWC") << node->name.c_str();
       // todo(00445839): consider varible weight condition
     }
   } else if (opType == schema::PrimitiveType_DepthwiseConv2D) {  // weight should be HWCK
     if (weightTensor->format == schema::Format_CKHW) {           // from caffe
       if (weightTensor->dataType == kNumberTypeInt8) {                       // DataType_DT_UINT8) {
-        MS_LOG(DEBUG) << "**weight tensor index: %d, format: %d, datatype: " << weightIndex, weightTensor->format,
-          weightTensor->dataType;
+        MS_LOG(DEBUG) << "**weight tensor index: " << weightIndex << "format: " << weightTensor->format
+                      << "datatype: " << weightTensor->dataType;
         status = TransFilterFormat<uint8_t>(weightTensor.get(), kCKHW2HWCK);
       } else {
-        MS_LOG(DEBUG) << "--weight tensor index: %d, format: %d, datatype: " << weightIndex, weightTensor->format,
-          weightTensor->dataType;
+        MS_LOG(DEBUG) << "**weight tensor index: " << weightIndex << "format: " << weightTensor->format
+                      << "datatype: " << weightTensor->dataType;
         status = TransFilterFormat<float>(weightTensor.get(), kCKHW2HWCK);
       }
 
@@ -291,9 +290,8 @@ int WeightFormatPass::QuantDataFormatTrans(GraphNode *graphNode) {
       node->primitive->value.AsDepthwiseConv2D()->format = schema::Format_NCHW;
       weightTensor->format = schema::Format_HWCK;
     } else {
-      MS_LOG(WARNING) << "TransFilter %ToHWCK failed, node : "
-                      << (weightTensor->format == schema::Format_CHWK ? "CHWK" : "CKHW"),
-        node->name.c_str();
+      MS_LOG(WARNING) << "TransFilter" << (weightTensor->format == schema::Format_CHWK ? "CHWK" : "CKHW")
+                      << "To HWCK failed, node : " << node->name.c_str();
       // todo(00445839): consider varible weight condition
     }
   } else if (opType == schema::PrimitiveType_DeConv2D) {  // weight should be HWCK

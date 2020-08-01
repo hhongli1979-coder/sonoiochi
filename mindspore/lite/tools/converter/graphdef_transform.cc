@@ -215,17 +215,17 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
         MS_LOG(ERROR) << "Run topologicalOptimizer graphPasses Failed";
         return status;
       }
-    }
-    if (!(this->graphDefT->fmkType == converter::FmkType_TF &&
-          this->graphDefT->nodes.front()->quantType == QuantType::QuantType_AwareTrainning)) {
-      status = mQuantizer->GenerateQuantParam();
-      if (status != RET_OK) {
-        MS_LOG(ERROR) << "GenerateQuantParam failed";
-        return status;
-      }
-      status = mQuantizer->DetermineNodeQuantType();
-      if (status != RET_OK) {
-        MS_LOG(ERROR) << "DetermineNodeQuant failed";
+      if (!(this->graphDefT->fmkType == converter::FmkType_TF &&
+        this->graphDefT->nodes.front()->quantType == QuantType::QuantType_AwareTrainning)) {
+        status = mQuantizer->GenerateQuantParam();
+        if (status != RET_OK) {
+          MS_LOG(ERROR) << "GenerateQuantParam failed";
+          return status;
+        }
+        status = mQuantizer->DetermineNodeQuantType();
+        if (status != RET_OK) {
+          MS_LOG(ERROR) << "DetermineNodeQuant failed";
+        }
       }
     }
   }

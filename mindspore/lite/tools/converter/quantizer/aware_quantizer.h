@@ -35,6 +35,8 @@ class AwareQuantizer : public Quantizer {
 
   STATUS GenerateQuantParam() override;
 
+  STATUS DetermineNodeQuantType() override;
+
   STATUS DoQuantize() override ;//override;
 
  private:

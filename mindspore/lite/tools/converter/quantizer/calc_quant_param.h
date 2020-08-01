@@ -56,12 +56,12 @@ class LinearCalcer : public QuantParamCalcer {
 class QuantParamCalcRegister {
  public:
   virtual ~QuantParamCalcRegister() = default;
-  QuantParamCalcer *GetQuantParamCalcer(schema::PrimitiveTypeUnion opType);
+  QuantParamCalcer *GetQuantParamCalcer(schema::PrimitiveType opType);
   static QuantParamCalcRegister *GetInstance();
 
  private:
   QuantParamCalcRegister();
-  std::unordered_map<schema::PrimitiveTypeUnion, QuantParamCalcer *> _registerMap;
+  std::unordered_map<schema::PrimitiveType, QuantParamCalcer *> _registerMap;
 };
 }  // namespace predict
 }  // namespace mindspore

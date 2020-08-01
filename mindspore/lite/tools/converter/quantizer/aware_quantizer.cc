@@ -18,14 +18,17 @@
 #include <fstream>
 #include <cmath>
 #include <memory>
-#include <float.h>
-#include <mindspore/lite/schema/inner/model_generated.h>
+#include <cfloat>
+#include "schema/inner/model_generated.h"
 #include "utils/log_adapter.h"
 #include "securec/include/securec.h"
-#include "quantize_util.h"
+#include "tools/converter/quantizer/quantize_util.h"
 #include "common/utils.h"
 #include "tools/converter/quantizer/calc_quant_param.h"
 #include "tools/common/tensor_util.h"
+#include "tools/common/converter_op_utils.h"
+#include "src/common/utils.h"
+#include "tools/common/node_util.h"
 
 using std::string;
 using std::vector;
@@ -56,25 +59,25 @@ struct InputArray {
     return RET_OK;
   }
 
-  STATUS SetInputArrayQP(std::unique_ptr<schema::MetaGraphT> &graph, size_t inputTensorIdx) {
+  STATUS SetInputArrayQP(std::shared_ptr<schema::MetaGraphT> &graph, size_t inputTensorIdx) {
     MS_ASSERT(graph != nullptr);
     auto &tensor = graph->allTensors.at(inputTensorIdx);
     MS_ASSERT(tensor != nullptr);
     if (!tensor->quantParams.empty()) {
-      auto quantParam = GetTensorQuantParam(tensor);
-      if (quantParam != nullptr && quantParam->inited) {
-        MS_LOG(DEBUG) << "tensor " << inputTensorIdx << "already has quantParam";
+      auto param = GetTensorQuantParam(tensor);
+      if (param != nullptr && param->inited) {
+        MS_LOG(DEBUG) << "tensor " << inputTensorIdx << " already has quantParam";
         return RET_OK;
       }
       tensor->quantParams.clear();
     }
-    std::unique_ptr<schema::QuantParamT> quantParam(new QuantParamT());
-    quantParam->inited = this->quantParam->inited;
-    quantParam->scale = this->quantParam->scale;
-    quantParam->zeroPoint = this->quantParam->zeroPoint;
-    quantParam->min = this->quantParam->min;
-    quantParam->max = this->quantParam->max;
-    tensor->quantParams.push_back(std::move(quantParam));
+    std::unique_ptr<schema::QuantParamT> tmpQuantParam(new QuantParamT());
+    tmpQuantParam->inited = this->quantParam->inited;
+    tmpQuantParam->scale = this->quantParam->scale;
+    tmpQuantParam->zeroPoint = this->quantParam->zeroPoint;
+    tmpQuantParam->min = this->quantParam->min;
+    tmpQuantParam->max = this->quantParam->max;
+    tensor->quantParams.push_back(std::move(tmpQuantParam));
     return RET_OK;
   }
 };
@@ -220,44 +223,14 @@ STATUS AwareQuantizer::RemoveFakeQuant() {
 }
 
 STATUS AwareQuantizer::GenerateDefaultQuantParam(const schema::MetaGraphT *subGraph) {
-//  MS_ASSERT(subGraph != nullptr);
-//  for (auto iter = subGraph->nodes.begin(); iter != subGraph->nodes.end(); iter++) {
-//    schema::CNodeT *node = (*iter).get();
-//    if (GetOpType(*node) == OpT_FakeQuantWithMinMaxVars || GetOpType(*node) == OpT_FakeQuantWithMinMax) {
-//      continue;
-//    }
-//    // init default value of quantparam
-//    if (node->quantParam.empty()) {
-//      // defaultQuantParamArray;
-//      auto inputIndexes = node->inputIndex;
-//      auto outputIndexes = node->outputIndex;
-//      if (inputIndexes.empty()) {
-////        MS_LOGE("%s node has no inputs tensor", node->name.c_str());
-//        return RET_ERROR;
-//      }
-//      if (outputIndexes.empty()) {
-////        MS_LOGE("%s node has no outputs tensor", node->name.c_str());
-//        return RET_ERROR;
-//      }
-//      std::vector<std::unique_ptr<QuantParamArrayT>> quantizationParamArrays;
-//      size_t quantParamSize = inputIndexes.size() + outputIndexes.size();
-//      for (size_t i = 0; i < quantParamSize; i++) {
-//        std::unique_ptr<QuantParamT> defaultQuantParam(new (std::nothrow) QuantParamT());
-//        defaultQuantParam->scale = FLT_MAX;
-//        defaultQuantParam->zeroPoint = 0;
-//        defaultQuantParam->min = FLT_MAX;
-//        defaultQuantParam->max = FLT_MIN;
-//        defaultQuantParam->narrowRange = true;
-//        defaultQuantParam->numBits = 1;
-//        std::unique_ptr<QuantParamArrayT> defaultQuantParamArray(new (std::nothrow) QuantParamArrayT());
-//        // perchannel not support yet
-//        defaultQuantParamArray->param.emplace_back(std::move(defaultQuantParam));
-//        // perlayer
-//        quantizationParamArrays.emplace_back(std::move(defaultQuantParamArray));
-//      }
-//      node->quantParam = std::move(quantizationParamArrays);
-//    }
-//  }
+  MS_ASSERT(subGraph != nullptr);
+  for (const auto &tensor : subGraph->allTensors) {
+    if (!tensor->quantParams.empty()) {
+      continue;
+    }
+    std::unique_ptr<schema::QuantParamT> defaultQuantParam(new QuantParamT());
+    tensor->quantParams.emplace_back(std::move(defaultQuantParam));
+  }
   return RET_OK;
 }
 
@@ -315,30 +288,45 @@ STATUS AwareQuantizer::SetAttrToConvolution(const schema::MetaGraphT *subGraph, 
 }
 
 STATUS AwareQuantizer::GenerateQuantParam() {
-//  for (auto &subGraph : graphDefT->subgraphs) {
-//    auto *quantParamRegister = QuantParamCalcRegister::GetInstance();
-//    for (auto iter = subGraph->nodes.begin(); iter != subGraph->nodes.end(); iter++) {
-//      schema::CNodeT *node = (*iter).get();
-//      MS_ASSERT(node != nullptr);
-//      if (GetOpType(*node) == OpT_FakeQuantWithMinMaxVars || GetOpType(*node) == OpT_FakeQuantWithMinMax) {
-//        MS_ASSERT(false);
-//      }
-//      auto *quantParamCalcer = quantParamRegister->GetQuantParamCalcer(GetOpType(*node));
-//      if (quantParamCalcer == nullptr) {
-//        MS_LOGW("Can not find QuantParamCalcer for %s, type: %s, set node to QuantNone and skip", node->name.c_str(),
-//                GetOpTypeName(*node).c_str());
-//        node->quantType = QuantType_QUANT_NONE;
-//      } else {
-//        auto status = quantParamCalcer->Calc(*(subGraph.get()), *node);
-//        if (status != RET_OK) {
-//          MS_LOGW("quantParamCalcer failed: %d, node: %s", status, node->name.c_str());
-//          node->quantType = QuantType_QUANT_NONE;
-//        } else {
-//          node->quantType = QuantType_AwareTrainning;
-//        }
-//      }
-//    }
-//  }
+  // todo why?
+  MS_ASSERT(graph->inputIndex.size() == 1);
+  // set graphInputNode input
+  for (auto graphInputIndex : graph->inputIndex) {
+    auto status = mInputArray->SetInputArrayQP(graph, graphInputIndex);
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "SetInputArrayQP failed";
+      return status;
+    }
+  }
+  auto status = GenerateDefaultQuantParam(graph.get());
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "GenerateDefaultQuantParam failed";
+    return status;
+  }
+  auto *quantParamRegister = QuantParamCalcRegister::GetInstance();
+
+  for (auto iter = graph->nodes.begin(); iter != graph->nodes.end(); iter++) {
+    auto &node = *iter;
+    MS_ASSERT(node != nullptr);
+    if (GetCNodeTType(*node) == schema::PrimitiveType_FakeQuantWithMinMax ||
+        GetCNodeTType(*node) == schema::PrimitiveType_FakeQuantWithMinMaxVars) {
+      MS_ASSERT(false);
+    }
+    auto *quantParamCalcer = quantParamRegister->GetQuantParamCalcer(GetCNodeTType(*node));
+    if (quantParamCalcer == nullptr) {
+      MS_LOG(ERROR) << "Can not find QuantParamCalcer for " << node->name.c_str()
+                    << ", type: " << GetCNodeTTypeName(*node).c_str() << " set node to QuantNone and skip";
+      node->quantType = static_cast<schema::QuantType>(QuantType_QUANT_NONE);
+    } else {
+      status = quantParamCalcer->Calc(*(graph.get()), *node);
+      if (status != RET_OK) {
+        MS_LOG(ERROR) << "quantParamCalcer failed: " << status << " node: " << node->name.c_str();
+        node->quantType = schema::QuantType_QUANT_NONE;
+      } else {
+        node->quantType = schema::QuantType_AwareTrainning;
+      }
+    }
+  }
   return RET_OK;
 }
 
@@ -595,6 +583,42 @@ STATUS AwareQuantizer::QuantConvWeight(const schema::MetaGraphT *subGraph, schem
 //  weightTensor->data.clear();
 //  weightTensor->data = std::move(qDatas);
 //  weightTensor->dataType = DataType_DT_UINT8;
+  return RET_OK;
+}
+STATUS AwareQuantizer::DetermineNodeQuantType() {
+  MS_ASSERT(graph != nullptr);
+  for (auto &node : graph->nodes) {
+    MS_ASSERT(node != nullptr);
+    bool canQuant = true;
+    for (auto &inTensorIdx : node->inputIndex) {
+      MS_ASSERT(graph->allTensors.size() > inTensorIdx);
+      auto &inTensor = graph->allTensors.at(inTensorIdx);
+      MS_ASSERT(inTensor != nullptr);
+      if (inTensor->quantParams.empty() || inTensor->quantParams.front() == nullptr ||
+          !inTensor->quantParams.front()->inited) {
+        canQuant = false;
+        break;
+      }
+    }
+
+    if (canQuant) {
+      for (auto &outTensorIdx : node->outputIndex) {
+        MS_ASSERT(graph->allTensors.size() > outTensorIdx);
+        auto &outTensor = graph->allTensors.at(outTensorIdx);
+        MS_ASSERT(outTensor != nullptr);
+        if (outTensor->quantParams.empty() || outTensor->quantParams.front() == nullptr ||
+            !outTensor->quantParams.front()->inited) {
+          canQuant = false;
+          break;
+        }
+      }
+    }
+    if (canQuant && IsContain(GetUint8OpList(), GetCNodeTType(*node))) {
+      node->quantType = schema::QuantType_AwareTrainning;
+    } else {
+      node->quantType = schema::QuantType_QUANT_NONE;
+    }
+  }
   return RET_OK;
 }
 }  // namespace mindspore::lite::quant
