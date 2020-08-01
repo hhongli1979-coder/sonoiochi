@@ -27,11 +27,11 @@ namespace mindspore::lite {
 STATUS QuantParamCalcer::ComputeConstQuantParam(schema::TensorT &tensor, std::unique_ptr<QuantParamT> &quantParam) {
   MS_ASSERT(quantParam != nullptr);
   // int32 weight no need to quant
-  if (tensor.dataType == TypeId::kNumberTypeInt32) {
+  if (tensor.dataType == TypeId::kNumberTypeInt32 || tensor.dataType == TypeId::kNumberTypeUInt8) {
     return RET_OK;
   }
   if (tensor.dataType != TypeId::kNumberTypeFloat) {
-    //MS_LOGW("Const Tensor without quantParam should has float dataType, in fact: %d", tensor.dataType);
+    // MS_LOGW("Const Tensor without quantParam should has float dataType, in fact: %d", tensor.dataType);
     return RET_ERROR;
   }
   const auto *constData = reinterpret_cast<const float *>(tensor.data.data());
@@ -51,7 +51,7 @@ STATUS QuantParamCalcer::ComputeConstQuantParam(schema::TensorT &tensor, std::un
     isQuantExact &= (constData[i] == min || constData[i] == max);
   }
   if (!isQuantExact) {
-//    //MS_LOGD("compute quantParam for const tensor may be a cause of poor inference accuracy");
+    //    //MS_LOGD("compute quantParam for const tensor may be a cause of poor inference accuracy");
   }
   return quant::CalQuantizationParams(quantParam, min, max);
 }
@@ -75,10 +75,10 @@ int QuantParamCalcer::Calc(schema::MetaGraphT &graph, schema::CNodeT &node) {
     MS_ASSERT(graph.allTensors.size() > node.inputIndex.at(i));
 
     MS_ASSERT(tensor != nullptr);
-    if (tensor->refCount == 999 && !IsContain(graph.inputIndex, node.inputIndex.at(i))) {
+    if (tensor->refCount == schema::NodeType_ValueNode && !IsContain(graph.inputIndex, node.inputIndex.at(i))) {
       auto status = ComputeConstQuantParam((*tensor), quantParam);
       if (status != RET_OK) {
-        //MS_LOGW("ComputeConstQuantParam failed: %d", status);
+        // MS_LOGW("ComputeConstQuantParam failed: %d", status);
         return status;
       }
       tensor->quantParams.front() = std::move(quantParam);
@@ -88,7 +88,7 @@ int QuantParamCalcer::Calc(schema::MetaGraphT &graph, schema::CNodeT &node) {
   }
   outputParamDone = 0;
   for (unsigned int i : node.outputIndex) {
-    MS_ASSERT(graph.allTensors.size() > node.outputIndex.at(i));
+    MS_ASSERT(graph.allTensors.size() > i);
     auto &tensor = graph.allTensors.at(i);
     MS_ASSERT(tensor != nullptr);
     auto quantParam = GetTensorQuantParam(tensor);
@@ -108,15 +108,15 @@ int QuantParamCalcer::Calc(schema::MetaGraphT &graph, schema::CNodeT &node) {
 int CommonCalcer::Calc(schema::MetaGraphT &subGraph, schema::CNodeT &node) {
   auto status = QuantParamCalcer::Calc(subGraph, node);
   if (status != RET_OK) {
-    //MS_LOGW("Call QuantParamCalcer::Calc failed: %d", status);
+    // MS_LOGW("Call QuantParamCalcer::Calc failed: %d", status);
     return status;
   }
   if (inputParamDone != node.inputIndex.size()) {
-    //MS_LOGW("Can not determine inputTensor quantParam, node %s", node.name.c_str());
+    // MS_LOGW("Can not determine inputTensor quantParam, node %s", node.name.c_str());
     return RET_ERROR;
   }
   if (outputParamDone != node.outputIndex.size()) {
-    //MS_LOGW("Can not determine outputTensor quantParam, node %s", node.name.c_str());
+    // MS_LOGW("Can not determine outputTensor quantParam, node %s", node.name.c_str());
     return RET_ERROR;
   }
   return RET_OK;
@@ -125,7 +125,7 @@ int CommonCalcer::Calc(schema::MetaGraphT &subGraph, schema::CNodeT &node) {
 int LinearCalcer::Calc(schema::MetaGraphT &graph, schema::CNodeT &node) {
   auto status = QuantParamCalcer::Calc(graph, node);
   if (status != RET_OK) {
-    //MS_LOGW("Call QuantParamCalcer::Calc failed: %d", status);
+    // MS_LOGW("Call QuantParamCalcer::Calc failed: %d", status);
     return status;
   }
   if (inputParamDone != node.inputIndex.size()) {
@@ -135,7 +135,7 @@ int LinearCalcer::Calc(schema::MetaGraphT &graph, schema::CNodeT &node) {
     auto outputQuantParam = GetTensorQuantParam(outTensor);
     MS_ASSERT(outputQuantParam != nullptr);
     if (!outputQuantParam->inited) {
-      //MS_LOGW("Can not determine inputTensor quantParam from outputTensor for node %s", node.name.c_str());
+      // MS_LOGW("Can not determine inputTensor quantParam from outputTensor for node %s", node.name.c_str());
       return RET_ERROR;
     }
     for (unsigned int i : node.inputIndex) {
@@ -155,7 +155,7 @@ int LinearCalcer::Calc(schema::MetaGraphT &graph, schema::CNodeT &node) {
     MS_ASSERT(inTensor != nullptr);
     auto inQuantParam = GetTensorQuantParam(inTensor);
     if (!inQuantParam->inited) {
-      //MS_LOGW("Can not determine outputTensor quantParam from inputTensor for node %s", node.name.c_str());
+      // MS_LOGW("Can not determine outputTensor quantParam from inputTensor for node %s", node.name.c_str());
       return RET_ERROR;
     }
     for (size_t i = 0; i < node.outputIndex.size(); i++) {
@@ -181,12 +181,12 @@ class CalcConcat : public QuantParamCalcer {
     MS_ASSERT(node.outputIndex.size() == 1);
     auto status = QuantParamCalcer::Calc(graph, node);
     if (status != RET_OK) {
-      //MS_LOGW("Call QuantParamCalcer::Calc failed: %d", status);
+      // MS_LOGW("Call QuantParamCalcer::Calc failed: %d", status);
       return status;
     }
 
     if (inputParamDone != node.inputIndex.size()) {
-      //MS_LOGW("Can not determine concat inputTensor quantParam, node %s", node.name.c_str());
+      // MS_LOGW("Can not determine concat inputTensor quantParam, node %s", node.name.c_str());
       return RET_ERROR;
     }
 
@@ -227,7 +227,7 @@ class CalcConcat : public QuantParamCalcer {
 
       status = quant::CalQuantizationParams(outQuantParam, minMin, maxMax, narrowRange, numBits);
       if (status != RET_OK) {
-        //MS_LOGW("in aware quantization run CalQuantizationParams failed!");
+        // MS_LOGW("in aware quantization run CalQuantizationParams failed!");
         return RET_ERROR;
       }
       outputParamDone++;
@@ -246,12 +246,12 @@ class CalcAdd : public QuantParamCalcer {
     MS_ASSERT(node.outputIndex.size() == 1);
     auto status = QuantParamCalcer::Calc(graph, node);
     if (status != RET_OK) {
-      //MS_LOGW("Call QuantParamCalcer::Calc failed: %d", status);
+      // MS_LOGW("Call QuantParamCalcer::Calc failed: %d", status);
       return status;
     }
 
     if (inputParamDone != 2) {
-      //MS_LOGW("Can not determine add inputTensor quantParam, node %s", node.name.c_str());
+      // MS_LOGW("Can not determine add inputTensor quantParam, node %s", node.name.c_str());
       return RET_ERROR;
     }
     if (outputParamDone != 1) {
@@ -276,7 +276,7 @@ class CalcAdd : public QuantParamCalcer {
         biasTensor = &tensor1;
         paramTensor = &tensor0;
       } else {
-        //MS_LOGW("Can not determine add outputTensor quantParam, node %s", node.name.c_str());
+        // MS_LOGW("Can not determine add outputTensor quantParam, node %s", node.name.c_str());
         return RET_ERROR;
       }
       auto quantParam = GetTensorQuantParam(*paramTensor);
@@ -292,7 +292,7 @@ class CalcAdd : public QuantParamCalcer {
           MS_ASSERT(bias != nullptr);
           auto status = quant::CalQuantizationParams(outQuantParam, min + (*bias), max + (*bias));
           if (status != RET_OK) {
-            //MS_LOGW("in aware quantization run CalQuantizationParams failed!");
+            // MS_LOGW("in aware quantization run CalQuantizationParams failed!");
             return RET_ERROR;
           }
         } else if ((*biasTensor)->dataType == TypeId::kNumberTypeUInt8) {
@@ -302,11 +302,11 @@ class CalcAdd : public QuantParamCalcer {
           MS_ASSERT(bias != nullptr);
           status = quant::CalQuantizationParams(outQuantParam, min + (*bias), max + (*bias));
           if (status != RET_OK) {
-            //MS_LOGW("in aware quantization run CalQuantizationParams failed!");
+            // MS_LOGW("in aware quantization run CalQuantizationParams failed!");
             return RET_ERROR;
           }
         } else {
-          //MS_LOGW("Unsupported tensor dataType: %d", (*biasTensor)->dataType);
+          // MS_LOGW("Unsupported tensor dataType: %d", (*biasTensor)->dataType);
           return RET_ERROR;
         }
       }
@@ -324,12 +324,12 @@ class CalcRealDiv : public QuantParamCalcer {
     MS_ASSERT(node.outputIndex.size() == 1);
     auto status = QuantParamCalcer::Calc(graph, node);
     if (status != RET_OK) {
-      //MS_LOGW("Call QuantParamCalcer::Calc failed: %d", status);
+      // MS_LOGW("Call QuantParamCalcer::Calc failed: %d", status);
       return status;
     }
 
     if (inputParamDone != 2) {
-      //MS_LOGW("Can not determine realdiv inputTensor quantParam, node %s", node.name.c_str());
+      // MS_LOGW("Can not determine realdiv inputTensor quantParam, node %s", node.name.c_str());
       return RET_ERROR;
     }
     if (outputParamDone != 1) {
@@ -358,7 +358,7 @@ class CalcRealDiv : public QuantParamCalcer {
             MS_ASSERT(*div != 0);
             status = quant::CalQuantizationParams(outQuantParam, min / (*div), max / (*div));
             if (status != RET_OK) {
-              //MS_LOGW("in aware quantization run CalQuantizationParams failed!");
+              // MS_LOGW("in aware quantization run CalQuantizationParams failed!");
               return RET_ERROR;
             }
           } else if (tensor1->dataType == TypeId::kNumberTypeUInt8) {
@@ -368,16 +368,16 @@ class CalcRealDiv : public QuantParamCalcer {
             MS_ASSERT(div != nullptr);
             auto status = quant::CalQuantizationParams(outQuantParam, min / (*div), max + (*div));
             if (status != RET_OK) {
-              //MS_LOGW("in aware quantization run CalQuantizationParams failed!");
+              // MS_LOGW("in aware quantization run CalQuantizationParams failed!");
               return RET_ERROR;
             }
           } else {
-            //MS_LOGW("Unsupported tensor dataType: %d", tensor1->dataType);
+            // MS_LOGW("Unsupported tensor dataType: %d", tensor1->dataType);
             return RET_ERROR;
           }
         }
       } else {
-        //MS_LOGW("Can not determine realDiv outputTensor quantParam, node %s", node.name.c_str());
+        // MS_LOGW("Can not determine realDiv outputTensor quantParam, node %s", node.name.c_str());
         return RET_ERROR;
       }
     }
@@ -394,18 +394,18 @@ class CalcToSet : public QuantParamCalcer {
     MS_ASSERT(node.outputIndex.size() == 1);
     auto status = QuantParamCalcer::Calc(graph, node);
     if (status != RET_OK) {
-      //MS_LOGW("Call QuantParamCalcer::Calc failed: %d", status);
+      // MS_LOGW("Call QuantParamCalcer::Calc failed: %d", status);
       return status;
     }
     // input
     if (inputParamDone != node.inputIndex.size()) {
-      //MS_LOGW("Can not determine inputTensor quantParam, node %s", node.name.c_str());
+      // MS_LOGW("Can not determine inputTensor quantParam, node %s", node.name.c_str());
       return RET_ERROR;
     }
     // output
     std::unique_ptr<QuantParamT> quantParam(new (std::nothrow) QuantParamT());
     if (quantParam == nullptr) {
-      //MS_LOGW("new QuantParamT failed");
+      // MS_LOGW("new QuantParamT failed");
       return RET_ERROR;
     }
     quantParam->scale = (max - min) / 256;
@@ -448,17 +448,17 @@ QuantParamCalcRegister::QuantParamCalcRegister() {
   bool hasError = false;
   auto baseCalcer = new (std::nothrow) QuantParamCalcer();
   if (baseCalcer == nullptr) {
-    //MS_LOGW("new QuantParamCalcer failed");
+    // MS_LOGW("new QuantParamCalcer failed");
     hasError = true;
   }
   auto commonCalcer = new (std::nothrow) CommonCalcer();
   if (commonCalcer == nullptr) {
-    //MS_LOGW("new commonCalcer failed");
+    // MS_LOGW("new commonCalcer failed");
     hasError = true;
   }
   auto linearCalcer = new (std::nothrow) LinearCalcer();
   if (linearCalcer == nullptr) {
-    //MS_LOGW("new linearCalcer failed");
+    // MS_LOGW("new linearCalcer failed");
     hasError = true;
   }
   if (!hasError) {
@@ -503,4 +503,4 @@ QuantParamCalcer *QuantParamCalcRegister::GetQuantParamCalcer(schema::PrimitiveT
   }
   return nullptr;
 }
-}  // namespace mindspore
+}  // namespace mindspore::lite
