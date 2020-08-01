@@ -20,13 +20,29 @@
 #include <cuda_runtime.h>
 #include "runtime/device/gpu/cuda_common.h"
 
+template <typename T>
+struct DynamicSharedMem;
+template <>
+struct DynamicSharedMem<float> {
+  __device__ float *addr() {
+    extern __shared__ float addr_float[];
+    return addr_float;
+  }
+};
+template <>
+struct DynamicSharedMem<half> {
+  __device__ half *addr() {
+    extern __shared__ half addr_half[];
+    return addr_half;
+  }
+};
+
 template <typename T, typename S>
 void TopK(const int &outer, const int &inner, const T *input_addr, const S *k, T *output, S *indices, T *data_buff,
           S *index_buff, cudaStream_t stream);
 
 template <typename T, typename S>
-void BitonicSortByKey(const int &outer, const int &inner, T *input, S *indices, T *data_buff, S *index_buff,
-                      cudaStream_t stream);
-int RoundUpPower2(int v);
+void SortByKey(const int &outer, const int &inner, T *input, S *indices, T *data_buff, S *index_buff,
+               cudaStream_t stream);
 
 #endif  // MINDSPORE_CCSRC_KERNEL_GPU_CUDA_IMPL_TOPK_H_
