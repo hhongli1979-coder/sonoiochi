@@ -18,16 +18,7 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_SPLIT_H_
 
 #include "src/runtime/kernel/arm/opclib/op_base.h"
-
-struct SplitParameter {
-  OpParameter op_parameter_;
-  int num_split_;
-  int split_sizes_[20] = {0};
-  int strides_[8];
-  int split_dim_;
-  int n_dims_;
-  int split_count_;
-};
+#include "src/runtime/kernel/arm/opclib/split_parameter.h"
 
 int DoSplit(float *in_data, float **out_data, const int *input_shape, int offset, int num_unit,
             SplitParameter *split_param);
