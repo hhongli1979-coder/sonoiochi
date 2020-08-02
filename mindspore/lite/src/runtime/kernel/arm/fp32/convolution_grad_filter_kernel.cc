@@ -14,28 +14,44 @@
  * limitations under the License.
  */
 
-#include "src/runtime/kernel/arm/fp32/convolution.h"
 #include "src/runtime/kernel/arm/fp32/convolution_grad_filter_kernel.h"
 
 #include "src/kernel_registry.h"
 #include "src/runtime/kernel/arm/opclib/pack.h"
 #include "src/runtime/kernel/arm/opclib/pack_ext.h"
 #include "src/runtime/kernel/arm/fp32/gemm.h"
+#include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
-// using mindspore::lite::REG_OP;
+using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Conv2DGradFilter;
 
 namespace mindspore::kernel {
 int ConvolutionGradFilterCPUKernel::Init() {
-  auto conv_param = reinterpret_cast<ConvParameter *>(opParameter);
-
   // dx is in input 0
   // x is in input 1
   // dw is output 0
 
-  // use def kNHWC_N
+
+  if (2 != this->inputs_.size()) {
+    MS_LOG(ERROR) << "Conv2d Grad should has 2 inputs";
+    return RET_ERROR;
+  }
+  if (1 != this->outputs_.size()) {
+    MS_LOG(ERROR) << "Conv2d Grad should has one output";
+    return RET_ERROR;
+  }
+
+  auto *input_tensor = inputs_.at(1);
+  MS_ASSERT(input_tensor != nullptr);
+  auto *weight_tensor = outputs_.at(0);
+  MS_ASSERT(out_tensor != nullptr);
+  auto *out_tensor = inputs_.at(0);
+  MS_ASSERT(weight_tensor != nullptr);
+
+  auto conv_param = reinterpret_cast<ConvParameter *>(opParameter);
   conv_param->output_batch_ = this->inputs_.at(0)->shape().at(0);
   conv_param->input_batch_ = this->inputs_.at(1)->shape().at(0);
   conv_param->input_h_ = this->inputs_.at(1)->shape().at(1);
@@ -48,38 +64,13 @@ int ConvolutionGradFilterCPUKernel::Init() {
                 conv_param->input_channel_ / conv_param->group_;
 
   workspace = new float[ws_size];
-  return 0;
-}
 
-int ConvolutionGradFilterCPUKernel::InferShape() {
-  if (2 != this->inputs_.size()) {
-    MS_LOG(ERROR) << "Conv2d Grad should has 2 inputs";
-    return -1;
-  }
-  if (1 != this->outputs_.size()) {
-    MS_LOG(ERROR) << "Conv2d Grad should has one output";
-    return -1;
-  }
-
-  auto *input_tensor = inputs_.at(1);
-  auto *weight_tensor = outputs_.at(0);
-  auto *out_tensor = inputs_.at(0);
-  MS_ASSERT(input_tensor != nullptr);
-  MS_ASSERT(out_tensor != nullptr);
-  MS_ASSERT(weight_tensor != nullptr);
-
-  // auto in_shape = input_tensor->shape();
-  // int input_h = in_shape.at(1);
-  // int input_w = in_shape.at(2);
-  int output_w = 0, output_h = 0;
-
-  auto conv_param = reinterpret_cast<ConvParameter *>(opParameter);
+  int output_w = 0;
+  int output_h = 0;
   output_h = out_tensor->shape()[1];
   output_w = out_tensor->shape()[2];
 
-
   std::vector<int> out_shape(4);
-
   out_shape.at(0) = conv_param->output_channel_;
   out_shape.at(1) = conv_param->kernel_h_;
   out_shape.at(2) = conv_param->kernel_w_;
@@ -92,7 +83,7 @@ int ConvolutionGradFilterCPUKernel::InferShape() {
   conv_param->output_h_ = output_h;
   conv_param->output_w_ = output_w;
 
-  return 0;
+  return RET_OK;
 }
 
 int ConvolutionGradFilterCPUKernel::ReSize() { return 0; }
@@ -140,7 +131,7 @@ int ConvolutionGradFilterCPUKernel::Run() {
   }
 
   // std::cout << "run succ" << std::endl;
-  return 0;
+  return RET_OK;
 }
 
 kernel::LiteKernel *CpuConvGradFilterFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
@@ -151,13 +142,9 @@ kernel::LiteKernel *CpuConvGradFilterFp32KernelCreator(const std::vector<lite::t
   MS_ASSERT(desc.type == schema::PrimitiveType_Conv2DGradFilter);
 
   auto *kernel = new ConvolutionGradFilterCPUKernel(opParameter, inputs, outputs);
-  auto ret = kernel->InferShape();
-  if (0 != ret) {
-    MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name_ << ", type: "
-                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
-  }
+  MS_ASSERT(kernel != nullptr);
 
-  ret = kernel->Init();
+  auto ret = kernel->Init();
   if (0 != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
                   << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
