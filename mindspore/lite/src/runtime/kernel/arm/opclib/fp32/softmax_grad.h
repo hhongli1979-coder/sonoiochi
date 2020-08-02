@@ -22,8 +22,8 @@
 struct SoftmaxCrossEntropyParameter {
     OpParameter op_parameter;
     int32_t batch_size_;
-    int number_of_classes_;
+    unsigned int number_of_classes_;
     int n_dim_;
     int input_shape_[5];
 };
-#endif //MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_FP32_SOFTMAX_GRAD_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_FP32_SOFTMAX_GRAD_H_

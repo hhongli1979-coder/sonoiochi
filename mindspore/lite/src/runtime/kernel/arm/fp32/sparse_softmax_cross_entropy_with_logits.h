@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SOFTMAX_CROSS_ENTROPY_H
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SOFTMAX_CROSS_ENTROPY_H
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_SPARSE_SOFTMAX_CROSS_ENTROPY_WITH_LOGITS_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_SPARSE_SOFTMAX_CROSS_ENTROPY_WITH_LOGITS_H_
 
 #include <vector>
 #include "src/lite_kernel.h"
@@ -39,7 +39,6 @@ class SparseSoftmaxCrossEntropyWithLogitsCPUKernel : public LiteKernel {
   void GradPostExecute(const int *labels, const float *losses, float *output) const;
 
   int Init() override;
-  int InferShape();
   int ReSize() override;
   int Run() override;
 
@@ -48,4 +47,4 @@ class SparseSoftmaxCrossEntropyWithLogitsCPUKernel : public LiteKernel {
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SOFTMAX_CROSS_ENTROPY_H
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_SPARSE_SOFTMAX_CROSS_ENTROPY_WITH_LOGITS_H_

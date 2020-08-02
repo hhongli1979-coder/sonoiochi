@@ -19,9 +19,12 @@
 #include "src/runtime/kernel/arm/opclib/fp32/reduce_grad.h"
 #include "src/runtime/kernel/arm/fp32/arithmetic_grad.h"
 #include "src/runtime/kernel/arm/opclib/fp32/arithmetic_grad.h"
+#include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
+using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_OK;
 
 namespace mindspore::kernel {
 namespace {
@@ -37,11 +40,11 @@ int ArithmeticGradCPUKernel::Init() {
 int ArithmeticGradCPUKernel::InferShape() {
   if (inputs_.size() != kArithGradOpInputNum) {
     MS_LOG(ERROR) << "The number of input must be " << kArithGradOpInputNum;
-    return -1;
+    return RET_ERROR;
   }
   if (outputs_.size() != kArithGradOpOutputNum) {
     MS_LOG(ERROR) << "The number of output must be " << kArithGradOpOutputNum;
-    return -1;
+    return RET_ERROR;
   }
   auto dy = inputs_[0];
   auto x1 = inputs_[1];
@@ -65,7 +68,7 @@ int ArithmeticGradCPUKernel::InferShape() {
     auto fillDimNum1 = outShape.size() - inShape1.size();
     int j0 = 0;
     int j1 = 0;
-    for (int i = 0; i < outShape.size(); i++) {
+    for (unsigned int i = 0; i < outShape.size(); i++) {
       arithmeticParameter_->in_shape0_[i] = (i < fillDimNum0) ? 1 : inShape0[j0++];
       arithmeticParameter_->in_shape1_[i] = (i < fillDimNum1) ? 1 : inShape1[j1++];
       arithmeticParameter_->out_shape_[i] = outShape[i];
@@ -81,7 +84,7 @@ int ArithmeticGradCPUKernel::InferShape() {
 
       auto fillDimNum = inShape1.size() - inShape0.size();  // This will not work for batch!
       int j = 0;
-      for (int i = 0; i < inShape1.size(); i++) {
+      for (unsigned int i = 0; i < inShape1.size(); i++) {
         if (i < fillDimNum) {
           arithmeticParameter_->in_shape1_[i] = 1;
         } else {
@@ -100,7 +103,7 @@ int ArithmeticGradCPUKernel::InferShape() {
       arithmeticParameter_->ndim_ = inShape0.size();
       int j = 0;
       auto fillDimNum = inShape0.size() - inShape1.size();
-      for (int i = 0; i < inShape0.size(); i++) {
+      for (unsigned int i = 0; i < inShape0.size(); i++) {
         if (i < fillDimNum) {
           arithmeticParameter_->in_shape1_[i] = 1;
         } else {
@@ -111,16 +114,19 @@ int ArithmeticGradCPUKernel::InferShape() {
       }
     } else {
       arithmeticParameter_->broadcasting_ = false;
-      for (int i = 0; i < inShape0.size(); i++) {
+      for (unsigned int i = 0; i < inShape0.size(); i++) {
         arithmeticParameter_->in_shape1_[i] = inShape1[i];
         arithmeticParameter_->in_shape0_[i] = inShape0[i];
         arithmeticParameter_->out_shape_[i] = outShape[i];
       }
     }
-    tile_data0 = new float[inputs_.at(0)->ElementsNum()];
-    tile_data1 = new float[inputs_.at(0)->ElementsNum()];
+    tile_data0 = new (std::nothrow) float[inputs_.at(0)->ElementsNum()];
+    MS_ASSERT(tile_data0 != nullptr);
+    tile_data1 = new (std::nothrow) float[inputs_.at(0)->ElementsNum()];
+    MS_ASSERT(tile_data1 != nullptr);
     if (type() == PrimitiveType_DivGrad) {
-      tile_data2 = new float[inputs_.at(0)->ElementsNum()];
+      tile_data2 = new (std::nothrow) float[inputs_.at(0)->ElementsNum()];
+      MS_ASSERT(tile_data2 != nullptr);
     }
   }
 
@@ -129,7 +135,7 @@ int ArithmeticGradCPUKernel::InferShape() {
   // outTensor->set_shape(out_shape);
   dx1->set_data_type(dy->data_type());
   dx2->set_data_type(dy->data_type());
-  return 0;
+  return RET_OK;
 }
 
 void ArithmeticGradCPUKernel::ArithmeticGradAdd(float *dy, int dy_size, float *dx1, int dx1_size, float *dx2,
@@ -237,7 +243,7 @@ void ArithmeticGradCPUKernel::ArithmeticGradDiv2L(float *dy, int dy_size, float 
   ElementDivNegSquare(tile_data2, x2_data, dx2, dy_size);
 }
 
-int ArithmeticGradCPUKernel::ReSize() { return 0; }
+int ArithmeticGradCPUKernel::ReSize() { return RET_OK; }
 
 int ArithmeticGradCPUKernel::Run() {
   auto dy = reinterpret_cast<float *>(inputs_[0]->Data());
@@ -249,7 +255,7 @@ int ArithmeticGradCPUKernel::Run() {
   size_t dx1_size = outputs_.at(0)->ElementsNum();
   size_t dx2_size = outputs_[1]->ElementsNum();
   (this->*arithmetic_grad_)(dy, dy_size, dx1, dx1_size, dx2, dx2_size);
-  return 0;
+  return RET_OK;
 }
 
 kernel::LiteKernel *CpuArithmeticGradFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
@@ -260,10 +266,11 @@ kernel::LiteKernel *CpuArithmeticGradFp32KernelCreator(const std::vector<lite::t
   if (opParameter == nullptr) {
     return nullptr;
   }
-  auto *kernel = new ArithmeticGradCPUKernel(opParameter, inputs, outputs);
+  auto *kernel = new (std::nothrow) ArithmeticGradCPUKernel(opParameter, inputs, outputs);
+  MS_ASSERT(kernel != nullptr);
   auto ret = kernel->Init();
-  if (ret != 0) {
-    MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name_ << ", type: "
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
                   << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
     delete kernel;
     return nullptr;
