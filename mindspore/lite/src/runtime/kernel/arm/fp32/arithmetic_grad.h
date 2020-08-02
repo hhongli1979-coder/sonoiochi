@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_ARITHMETIC_GRAD_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_ARITHMETIC_GRAD_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_ARITHMETIC_GRAD_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_ARITHMETIC_GRAD_H_
 
 #include <vector>
 #include "src/lite_kernel.h"
@@ -56,7 +56,7 @@ class ArithmeticGradCPUKernel : public LiteKernel {
         MS_LOG(ERROR) << "Error Operator type " << parameter->type_;
         break;
     }
-    arithmeticParameter_ = (ArithmeticParameter *)parameter;
+    arithmeticParameter_ = reinterpret_cast<ArithmeticParameter *>(parameter);
   }
   ~ArithmeticGradCPUKernel() override {
     if (tile_data0) delete[] tile_data0;
@@ -87,4 +87,4 @@ class ArithmeticGradCPUKernel : public LiteKernel {
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_ARITHMETIC_GRAD_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_ARITHMETIC_GRAD_H_
