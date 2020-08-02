@@ -15,7 +15,6 @@
  */
 #include <iostream>
 #include <memory>
-#include <vector>
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
 #include "src/common/file_utils.h"
@@ -28,7 +27,7 @@ namespace mindspore {
 
 class TestArithmeticGradFp32 : public UT::Common {
  public:
-  TestArithmeticGradFp32() {}
+  TestArithmeticGradFp32(){};
 };
 
 std::vector<lite::tensor::Tensor *> GenerateTensorsForTest(const char *test, int test_id) {
@@ -37,24 +36,24 @@ std::vector<lite::tensor::Tensor *> GenerateTensorsForTest(const char *test, int
   std::vector<int> small_dim({6});
   int large_size = (4 * 6);
   int small_size = (1 * 6);
-  char *dx1_file = const_cast<char *>("./test_data/operators/arithmetic_fp32_1_x1_4_6.bin");
-  char *dx2_file = const_cast<char *>("./test_data/operators/arithmetic_fp32_1_x2_1_6.bin");
+  char *dx1_file = (char *)"./test_data/operators/arithmetic_fp32_1_x1_4_6.bin";
+  char *dx2_file = (char *)"./test_data/operators/arithmetic_fp32_1_x2_1_6.bin";
 
   if (test_id == 7) {
     large_dim = std::vector<int>({4, 5, 6});
     small_dim = std::vector<int>({6});
     large_size = (4 * 5 * 6);
     small_size = (6);
-    dx1_file = const_cast<char *>("./test_data/operators/arithmetic_fp32_7_x1_4_5_6.bin");
-    dx2_file = const_cast<char *>("./test_data/operators/arithmetic_fp32_7_x2_1_1_6.bin");
+    dx1_file = (char *)"./test_data/operators/arithmetic_fp32_7_x1_4_5_6.bin";
+    dx2_file = (char *)"./test_data/operators/arithmetic_fp32_7_x2_1_1_6.bin";
   }
   if (test_id >= 8) {
     large_dim = std::vector<int>({5, 4, 6});
     small_dim = std::vector<int>({5, 1, 6});
     large_size = (4 * 5 * 6);
     small_size = (5 * 6);
-    dx1_file = const_cast<char *>("./test_data/operators/arithmetic_fp32_8_x1_5_4_6.bin");
-    dx2_file = const_cast<char *>("./test_data/operators/arithmetic_fp32_8_x2_5_1_6.bin");
+    dx1_file = (char *)"./test_data/operators/arithmetic_fp32_8_x1_5_4_6.bin";
+    dx2_file = (char *)"./test_data/operators/arithmetic_fp32_8_x2_5_1_6.bin";
   }
 
   auto dy_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(test, &input_size));
@@ -89,9 +88,9 @@ TEST_F(TestArithmeticGradFp32, TestAddGradFp32) {
 
   std::vector<lite::tensor::Tensor *> inputs = {all_tensors[0], all_tensors[1], all_tensors[2]};
   std::vector<lite::tensor::Tensor *> outputs = {all_tensors[3], all_tensors[4]};
-  kernel::KernelKey desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_AddGrad};
-  auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
-  auto kernel_obj = creator(inputs, outputs, reinterpret_cast<OpParameter *>(param), NULL, desc);
+  kernel::KernelKey desc = {kernel::kCPU, schema::PrimitiveType_AddGrad};
+  auto creator = lite::KernelRegistry::GetInstance()->GetKernelCreator(desc);
+  auto kernel_obj = creator(inputs, outputs, (OpParameter *)param, NULL, desc);
   kernel_obj->Run();
 
   float *output_ptr = reinterpret_cast<float *>(outputs[1]->Data());
@@ -120,9 +119,9 @@ TEST_F(TestArithmeticGradFp32, TestAddGrad2Fp32) {
 
   std::vector<lite::tensor::Tensor *> inputs = {all_tensors[0], all_tensors[2], all_tensors[1]};
   std::vector<lite::tensor::Tensor *> outputs = {all_tensors[4], all_tensors[3]};
-  kernel::KernelKey desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_AddGrad};
-  auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
-  auto kernel_obj = creator(inputs, outputs, reinterpret_cast<OpParameter *>(param), NULL, desc);
+  kernel::KernelKey desc = {kernel::kCPU, schema::PrimitiveType_AddGrad};
+  auto creator = lite::KernelRegistry::GetInstance()->GetKernelCreator(desc);
+  auto kernel_obj = creator(inputs, outputs, (OpParameter *)param, NULL, desc);
   kernel_obj->Run();
 
   float *output_ptr = reinterpret_cast<float *>(outputs[0]->Data());
@@ -151,9 +150,9 @@ TEST_F(TestArithmeticGradFp32, TestAddGrad3Fp32) {
 
   std::vector<lite::tensor::Tensor *> inputs = {all_tensors[0], all_tensors[1], all_tensors[2]};
   std::vector<lite::tensor::Tensor *> outputs = {all_tensors[3], all_tensors[4]};
-  kernel::KernelKey desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_AddGrad};
-  auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
-  auto kernel_obj = creator(inputs, outputs, reinterpret_cast<OpParameter *>(param), NULL, desc);
+  kernel::KernelKey desc = {kernel::kCPU, schema::PrimitiveType_AddGrad};
+  auto creator = lite::KernelRegistry::GetInstance()->GetKernelCreator(desc);
+  auto kernel_obj = creator(inputs, outputs, (OpParameter *)param, NULL, desc);
   kernel_obj->Run();
 
   float *output_ptr = reinterpret_cast<float *>(outputs[0]->Data());
@@ -175,6 +174,7 @@ TEST_F(TestArithmeticGradFp32, TestAddGrad3Fp32) {
 }
 
 TEST_F(TestArithmeticGradFp32, TestSubGradFp32) {
+  size_t input_size;
   auto param = new ArithmeticParameter();
   param->op_parameter.type_ = PrimitiveType_SubGrad;
   std::vector<lite::tensor::Tensor *> all_tensors =
@@ -182,9 +182,9 @@ TEST_F(TestArithmeticGradFp32, TestSubGradFp32) {
 
   std::vector<lite::tensor::Tensor *> inputs = {all_tensors[0], all_tensors[1], all_tensors[2]};
   std::vector<lite::tensor::Tensor *> outputs = {all_tensors[3], all_tensors[4]};
-  kernel::KernelKey desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_SubGrad};
-  auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
-  auto kernel_obj = creator(inputs, outputs, reinterpret_cast<OpParameter *>(param), NULL, desc);
+  kernel::KernelKey desc = {kernel::kCPU, schema::PrimitiveType_SubGrad};
+  auto creator = lite::KernelRegistry::GetInstance()->GetKernelCreator(desc);
+  auto kernel_obj = creator(inputs, outputs, (OpParameter *)param, NULL, desc);
   kernel_obj->Run();
 
   float *output_ptr = reinterpret_cast<float *>(outputs[1]->Data());
@@ -206,6 +206,7 @@ TEST_F(TestArithmeticGradFp32, TestSubGradFp32) {
 }
 
 TEST_F(TestArithmeticGradFp32, TestSubGrad2Fp32) {
+  size_t input_size;
   auto param = new ArithmeticParameter();
   param->op_parameter.type_ = PrimitiveType_SubGrad;
   std::vector<lite::tensor::Tensor *> all_tensors =
@@ -213,9 +214,9 @@ TEST_F(TestArithmeticGradFp32, TestSubGrad2Fp32) {
 
   std::vector<lite::tensor::Tensor *> inputs = {all_tensors[0], all_tensors[2], all_tensors[1]};
   std::vector<lite::tensor::Tensor *> outputs = {all_tensors[4], all_tensors[3]};
-  kernel::KernelKey desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_SubGrad};
-  auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
-  auto kernel_obj = creator(inputs, outputs, reinterpret_cast<OpParameter *>(param), NULL, desc);
+  kernel::KernelKey desc = {kernel::kCPU, schema::PrimitiveType_SubGrad};
+  auto creator = lite::KernelRegistry::GetInstance()->GetKernelCreator(desc);
+  auto kernel_obj = creator(inputs, outputs, (OpParameter *)param, NULL, desc);
   kernel_obj->Run();
 
   float *output_ptr = reinterpret_cast<float *>(outputs[0]->Data());
@@ -237,6 +238,7 @@ TEST_F(TestArithmeticGradFp32, TestSubGrad2Fp32) {
 }
 
 TEST_F(TestArithmeticGradFp32, TestMulGradFp32) {
+  size_t input_size;
   auto param = new ArithmeticParameter();
   param->op_parameter.type_ = PrimitiveType_MulGrad;
   std::vector<lite::tensor::Tensor *> all_tensors =
@@ -244,9 +246,9 @@ TEST_F(TestArithmeticGradFp32, TestMulGradFp32) {
 
   std::vector<lite::tensor::Tensor *> inputs = {all_tensors[0], all_tensors[1], all_tensors[2]};
   std::vector<lite::tensor::Tensor *> outputs = {all_tensors[3], all_tensors[4]};
-  kernel::KernelKey desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_MulGrad};
-  auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
-  auto kernel_obj = creator(inputs, outputs, reinterpret_cast<OpParameter *>(param), NULL, desc);
+  kernel::KernelKey desc = {kernel::kCPU, schema::PrimitiveType_MulGrad};
+  auto creator = lite::KernelRegistry::GetInstance()->GetKernelCreator(desc);
+  auto kernel_obj = creator(inputs, outputs, (OpParameter *)param, NULL, desc);
 
   int loop_count = 1000;
   auto time_start = mindspore::lite::GetTimeUs();
@@ -285,9 +287,9 @@ TEST_F(TestArithmeticGradFp32, TestMulGrad2Fp32) {
 
   std::vector<lite::tensor::Tensor *> inputs = {all_tensors[0], all_tensors[2], all_tensors[1]};
   std::vector<lite::tensor::Tensor *> outputs = {all_tensors[4], all_tensors[3]};
-  kernel::KernelKey desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_MulGrad};
-  auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
-  auto kernel_obj = creator(inputs, outputs, reinterpret_cast<OpParameter *>(param), NULL, desc);
+  kernel::KernelKey desc = {kernel::kCPU, schema::PrimitiveType_MulGrad};
+  auto creator = lite::KernelRegistry::GetInstance()->GetKernelCreator(desc);
+  auto kernel_obj = creator(inputs, outputs, (OpParameter *)param, NULL, desc);
   kernel_obj->Run();
 
   float *output_ptr = reinterpret_cast<float *>(outputs[0]->Data());
@@ -316,9 +318,9 @@ TEST_F(TestArithmeticGradFp32, TestMulGrad3Fp32) {
 
   std::vector<lite::tensor::Tensor *> inputs = {all_tensors[0], all_tensors[1], all_tensors[2]};
   std::vector<lite::tensor::Tensor *> outputs = {all_tensors[3], all_tensors[4]};
-  kernel::KernelKey desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_MulGrad};
-  auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
-  auto kernel_obj = creator(inputs, outputs, reinterpret_cast<OpParameter *>(param), NULL, desc);
+  kernel::KernelKey desc = {kernel::kCPU, schema::PrimitiveType_MulGrad};
+  auto creator = lite::KernelRegistry::GetInstance()->GetKernelCreator(desc);
+  auto kernel_obj = creator(inputs, outputs, (OpParameter *)param, NULL, desc);
   kernel_obj->Run();
 
   float *output_ptr = reinterpret_cast<float *>(outputs[1]->Data());
@@ -347,9 +349,9 @@ TEST_F(TestArithmeticGradFp32, TestMulGrad4Fp32) {
 
   std::vector<lite::tensor::Tensor *> inputs = {all_tensors[0], all_tensors[2], all_tensors[1]};
   std::vector<lite::tensor::Tensor *> outputs = {all_tensors[4], all_tensors[3]};
-  kernel::KernelKey desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_MulGrad};
-  auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
-  auto kernel_obj = creator(inputs, outputs, reinterpret_cast<OpParameter *>(param), NULL, desc);
+  kernel::KernelKey desc = {kernel::kCPU, schema::PrimitiveType_MulGrad};
+  auto creator = lite::KernelRegistry::GetInstance()->GetKernelCreator(desc);
+  auto kernel_obj = creator(inputs, outputs, (OpParameter *)param, NULL, desc);
   kernel_obj->Run();
 
   float *output_ptr = reinterpret_cast<float *>(outputs[0]->Data());
@@ -378,9 +380,9 @@ TEST_F(TestArithmeticGradFp32, TestDivGradFp32) {
 
   std::vector<lite::tensor::Tensor *> inputs = {all_tensors[0], all_tensors[1], all_tensors[2]};
   std::vector<lite::tensor::Tensor *> outputs = {all_tensors[3], all_tensors[4]};
-  kernel::KernelKey desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_DivGrad};
-  auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
-  auto kernel_obj = creator(inputs, outputs, reinterpret_cast<OpParameter *>(param), NULL, desc);
+  kernel::KernelKey desc = {kernel::kCPU, schema::PrimitiveType_DivGrad};
+  auto creator = lite::KernelRegistry::GetInstance()->GetKernelCreator(desc);
+  auto kernel_obj = creator(inputs, outputs, (OpParameter *)param, NULL, desc);
   kernel_obj->Run();
 
   float *output_ptr = reinterpret_cast<float *>(outputs[1]->Data());
@@ -409,9 +411,9 @@ TEST_F(TestArithmeticGradFp32, TestDivGrad2Fp32) {
 
   std::vector<lite::tensor::Tensor *> inputs = {all_tensors[0], all_tensors[2], all_tensors[1]};
   std::vector<lite::tensor::Tensor *> outputs = {all_tensors[4], all_tensors[3]};
-  kernel::KernelKey desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_DivGrad};
-  auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
-  auto kernel_obj = creator(inputs, outputs, reinterpret_cast<OpParameter *>(param), NULL, desc);
+  kernel::KernelKey desc = {kernel::kCPU, schema::PrimitiveType_DivGrad};
+  auto creator = lite::KernelRegistry::GetInstance()->GetKernelCreator(desc);
+  auto kernel_obj = creator(inputs, outputs, (OpParameter *)param, NULL, desc);
   kernel_obj->Run();
 
   float *output_ptr = reinterpret_cast<float *>(outputs[0]->Data());
@@ -440,9 +442,9 @@ TEST_F(TestArithmeticGradFp32, TestDivGrad3Fp32) {
 
   std::vector<lite::tensor::Tensor *> inputs = {all_tensors[0], all_tensors[1], all_tensors[2]};
   std::vector<lite::tensor::Tensor *> outputs = {all_tensors[3], all_tensors[4]};
-  kernel::KernelKey desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_DivGrad};
-  auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
-  auto kernel_obj = creator(inputs, outputs, reinterpret_cast<OpParameter *>(param), NULL, desc);
+  kernel::KernelKey desc = {kernel::kCPU, schema::PrimitiveType_DivGrad};
+  auto creator = lite::KernelRegistry::GetInstance()->GetKernelCreator(desc);
+  auto kernel_obj = creator(inputs, outputs, (OpParameter *)param, NULL, desc);
   kernel_obj->Run();
 
   float *output_ptr = reinterpret_cast<float *>(outputs[1]->Data());
@@ -464,6 +466,7 @@ TEST_F(TestArithmeticGradFp32, TestDivGrad3Fp32) {
 }
 
 TEST_F(TestArithmeticGradFp32, Test3DDivGrad2Fp32) {
+  size_t input_size;
   auto param = new ArithmeticParameter();
   param->op_parameter.type_ = PrimitiveType_DivGrad;
   std::vector<lite::tensor::Tensor *> all_tensors =
@@ -471,9 +474,9 @@ TEST_F(TestArithmeticGradFp32, Test3DDivGrad2Fp32) {
 
   std::vector<lite::tensor::Tensor *> inputs = {all_tensors[0], all_tensors[1], all_tensors[2]};
   std::vector<lite::tensor::Tensor *> outputs = {all_tensors[3], all_tensors[4]};
-  kernel::KernelKey desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_DivGrad};
-  auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
-  auto kernel_obj = creator(inputs, outputs, reinterpret_cast<OpParameter *>(param), NULL, desc);
+  kernel::KernelKey desc = {kernel::kCPU, schema::PrimitiveType_DivGrad};
+  auto creator = lite::KernelRegistry::GetInstance()->GetKernelCreator(desc);
+  auto kernel_obj = creator(inputs, outputs, (OpParameter *)param, NULL, desc);
   kernel_obj->Run();
 
   float *output_ptr = reinterpret_cast<float *>(outputs[1]->Data());
