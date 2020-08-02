@@ -1,10 +1,25 @@
+/**
+ * Copyright 2020 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
 #include <iostream>
 #include <memory>
 #include <vector>
 
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
-//#include "tools/lite/common/utils.h"
 
 #include "src/common/file_utils.h"
 #include "src/common/file_utils_ext.h"
@@ -13,12 +28,11 @@
 #include "mindspore/lite/src/lite_kernel.h"
 #include "mindspore/lite/src/runtime/kernel/arm/fp32/matmul.h"
 #include "mindspore/lite/src/runtime/kernel/arm/opclib/matmul.h"
-//#include "mindspore/lite/src/runtime/kernel/arm/opclib/opclib.h"
 
 namespace mindspore {
 class TestMatMulFp32 : public UT::Common {
  public:
-  TestMatMulFp32(){};
+  TestMatMulFp32() {}
 };
 
 TEST_F(TestMatMulFp32, MatMulT00) {
@@ -54,9 +68,9 @@ TEST_F(TestMatMulFp32, MatMulT00) {
   printf("Calculating runtime cost...\n");
   uint64_t time_avg = 0;
 
-  kernel::KernelKey desc = {kernel::kCPU, schema::PrimitiveType_MatMul};
-  auto creator = lite::KernelRegistry::GetInstance()->GetKernelCreator(desc);
-  auto kernel = creator(inputs, outputs, (OpParameter *)matmul_param, NULL, desc);
+  kernel::KernelKey desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_MatMul};
+  auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
+  auto kernel = creator(inputs, outputs, reinterpret_cast<OpParameter *>(matmul_param), NULL, desc);
 
   // warm up loop
   for (int i = 0; i < 3; i++) {
@@ -116,9 +130,9 @@ TEST_F(TestMatMulFp32, MatMulT10) {
   printf("Calculating runtime cost...\n");
   uint64_t time_avg = 0;
 
-  kernel::KernelKey desc = {kernel::kCPU, schema::PrimitiveType_MatMul};
-  auto creator = lite::KernelRegistry::GetInstance()->GetKernelCreator(desc);
-  auto kernel = creator(inputs, outputs, (OpParameter *)matmul_param, NULL, desc);
+  kernel::KernelKey desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_MatMul};
+  auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
+  auto kernel = creator(inputs, outputs, reinterpret_cast<OpParameter *>(matmul_param), NULL, desc);
 
   // warm up loop
   for (int i = 0; i < 3; i++) {
@@ -178,9 +192,9 @@ TEST_F(TestMatMulFp32, MatMulT01) {
   printf("Calculating runtime cost...\n");
   uint64_t time_avg = 0;
 
-  kernel::KernelKey desc = {kernel::kCPU, schema::PrimitiveType_MatMul};
-  auto creator = lite::KernelRegistry::GetInstance()->GetKernelCreator(desc);
-  auto kernel = creator(inputs, outputs, (OpParameter *)matmul_param, NULL, desc);
+  kernel::KernelKey desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_MatMul};
+  auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
+  auto kernel = creator(inputs, outputs, reinterpret_cast<OpParameter *>(matmul_param), NULL, desc);
 
   // warm up loop
   for (int i = 0; i < 3; i++) {
@@ -240,9 +254,9 @@ TEST_F(TestMatMulFp32, MatMulT11) {
   printf("Calculating runtime cost...\n");
   uint64_t time_avg = 0;
 
-  kernel::KernelKey desc = {kernel::kCPU, schema::PrimitiveType_MatMul};
-  auto creator = lite::KernelRegistry::GetInstance()->GetKernelCreator(desc);
-  auto kernel = creator(inputs, outputs, (OpParameter *)matmul_param, NULL, desc);
+  kernel::KernelKey desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_MatMul};
+  auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
+  auto kernel = creator(inputs, outputs, reinterpret_cast<OpParameter *>(matmul_param), NULL, desc);
 
   // warm up loop
   for (int i = 0; i < 3; i++) {
