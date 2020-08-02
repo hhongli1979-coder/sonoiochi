@@ -73,7 +73,7 @@ void InitConvParamGroup3Dilation2FP32(ConvParameter *conv_param) {
   conv_param->output_w_ = 26;
 }
 
-TEST_F(TestConvolutionFp32, ConvFp32FilterGrad) {
+TEST_F(TestConvolutionGradFp32, ConvFp32FilterGrad) {
   // prepare stage
   auto conv_param = new ConvParameter();
   InitConvParamGroup1FP32(conv_param);
@@ -134,10 +134,10 @@ TEST_F(TestConvolutionFp32, ConvFp32FilterGrad) {
   // delete [] dw_data;
   delete kernel;
   delete conv_param;
-  MS_LOG(INFO) << "TestConvolutionFp32 Filter Grad passed";
+  MS_LOG(INFO) << "TestConvolutionGradFp32 Filter Grad passed";
 }
 
-TEST_F(TestConvolutionFp32, ConvFp32InputGrad) {
+TEST_F(TestConvolutionGradFp32, ConvFp32InputGrad) {
   // prepare stage
   auto conv_param = new ConvParameter();
   InitConvParamGroup1FP32(conv_param);
@@ -195,10 +195,10 @@ TEST_F(TestConvolutionFp32, ConvFp32InputGrad) {
 
   delete kernel;
   delete conv_param;
-  MS_LOG(INFO) << "TestConvolutionFp32 Filter Grad passed";
+  MS_LOG(INFO) << "TestConvolutionGradFp32 Filter Grad passed";
 }
 
-TEST_F(TestConvolutionFp32, ConvFp32GroupFilterGrad) {
+TEST_F(TestConvolutionGradFp32, ConvFp32GroupFilterGrad) {
   // prepare stage
   auto conv_param = new ConvParameter();
   InitConvParamGroup3FP32(conv_param);
@@ -258,10 +258,10 @@ TEST_F(TestConvolutionFp32, ConvFp32GroupFilterGrad) {
   // delete [] dw_data;
   delete kernel;
   delete conv_param;
-  MS_LOG(INFO) << "TestConvolutionFp32 Filter Grad passed";
+  MS_LOG(INFO) << "TestConvolutionGradFp32 Filter Grad passed";
 }
 
-TEST_F(TestConvolutionFp32, ConvFp32GroupInputGrad) {
+TEST_F(TestConvolutionGradFp32, ConvFp32GroupInputGrad) {
   // prepare stage
   auto conv_param = new ConvParameter();
   InitConvParamGroup3FP32(conv_param);
@@ -319,10 +319,10 @@ TEST_F(TestConvolutionFp32, ConvFp32GroupInputGrad) {
 
   delete kernel;
   delete conv_param;
-  MS_LOG(INFO) << "TestConvolutionFp32 Filter Grad passed";
+  MS_LOG(INFO) << "TestConvolutionGradFp32 Filter Grad passed";
 }
 
-TEST_F(TestConvolutionFp32, ConvFp32GroupDilationFilterGrad) {
+TEST_F(TestConvolutionGradFp32, ConvFp32GroupDilationFilterGrad) {
   // prepare stage
   auto conv_param = new ConvParameter();
 
@@ -382,10 +382,10 @@ TEST_F(TestConvolutionFp32, ConvFp32GroupDilationFilterGrad) {
   // delete [] dw_data;
   delete kernel;
   delete conv_param;
-  MS_LOG(INFO) << "TestConvolutionFp32 Filter Grad passed";
+  MS_LOG(INFO) << "TestConvolutionGradFp32 Filter Grad passed";
 }
 
-TEST_F(TestConvolutionFp32, ConvFp32GroupDilationInputGrad) {
+TEST_F(TestConvolutionGradFp32, ConvFp32GroupDilationInputGrad) {
   // prepare stage
   auto conv_param = new ConvParameter();
   InitConvParamGroup3Dilation2FP32(conv_param);
@@ -444,10 +444,10 @@ TEST_F(TestConvolutionFp32, ConvFp32GroupDilationInputGrad) {
 
   delete kernel;
   delete conv_param;
-  MS_LOG(INFO) << "TestConvolutionFp32 Filter Grad passed";
+  MS_LOG(INFO) << "TestConvolutionGradFp32 Filter Grad passed";
 }
 
-// TEST_F(TestConvolutionFp32, ConvGroupDilation) {
+// TEST_F(TestConvolutionGradFp32, ConvGroupDilation) {
 //   // prepare stage
 //   auto conv_param = new ConvParameter();
 //   InitConvParamGroup3Dilation2FP32(conv_param);
