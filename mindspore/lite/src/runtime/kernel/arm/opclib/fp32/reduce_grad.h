@@ -20,5 +20,5 @@
 float ReduceMeanAll(const float *src, int size);
 void ReduceSumByAxes(const float *input, const int *input_dims, float *output, const int *output_dims, int num_dims);
 
-#endif //MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_FP32_REDUCE_GRAD_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_FP32_REDUCE_GRAD_H_
 
