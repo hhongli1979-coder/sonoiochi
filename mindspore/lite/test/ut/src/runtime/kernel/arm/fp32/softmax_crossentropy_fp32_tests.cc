@@ -21,63 +21,58 @@
 #include "mindspore/lite/src/runtime/kernel/arm/fp32/sparse_softmax_cross_entropy_with_logits.h"
 #include "mindspore/lite/src/kernel_registry.h"
 
-
 namespace mindspore {
 
 class TestSoftmaxCrossEntropyFp32 : public UT::Common {
  public:
-  TestSoftmaxCrossEntropyFp32(){};
+  TestSoftmaxCrossEntropyFp32() {}
 };
-
 
 TEST_F(TestSoftmaxCrossEntropyFp32, SoftmaxCrossEntropyFp32) {
   // prepare stage
-  SoftmaxCrossEntropyParameter* sce_param = new SoftmaxCrossEntropyParameter();
+  SoftmaxCrossEntropyParameter *sce_param = new SoftmaxCrossEntropyParameter();
   size_t input_size;
 
   std::string input_path = "./test_data/operators/sce_fp32_1_y_6_4.bin";
   auto input_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(input_path.c_str(), &input_size));
-  std::vector<int> dim_y({6,4});
-  lite::tensor::Tensor y_tensor( TypeId::kNumberTypeFloat32, dim_y);
+  std::vector<int> dim_y({6, 4});
+  lite::tensor::Tensor y_tensor(TypeId::kNumberTypeFloat32, dim_y);
   y_tensor.SetData(input_data);
 
   std::string label_path = "./test_data/operators/sce_fp32_1_l_6.bin";
-  auto ll_labels = reinterpret_cast<long long *>(mindspore::lite::ReadFile(label_path.c_str(), &input_size));
+  auto ll_labels = reinterpret_cast<int64_t *>(mindspore::lite::ReadFile(label_path.c_str(), &input_size));
   auto labels = new int[6];
-  for (int i=0; i < 6; i++)
-    labels[i] = (int)(ll_labels[i]);
+  for (int i = 0; i < 6; i++) labels[i] = static_cast<int>(ll_labels[i]);
 
   std::vector<int> dim_l({6});
-  lite::tensor::Tensor l_tensor( TypeId::kNumberTypeInt32, dim_l);
+  lite::tensor::Tensor l_tensor(TypeId::kNumberTypeInt32, dim_l);
   l_tensor.SetData(labels);
 
   std::vector<lite::tensor::Tensor *> inputs = {&y_tensor, &l_tensor};
 
   auto loss = new float[1];
   std::vector<int> dim_dw({1});
-  lite::tensor::Tensor loss_tensor( TypeId::kNumberTypeFloat32, dim_dw);
+  lite::tensor::Tensor loss_tensor(TypeId::kNumberTypeFloat32, dim_dw);
   loss_tensor.SetData(loss);
   auto grad = new float[24];
-  lite::tensor::Tensor grad_tensor( TypeId::kNumberTypeFloat32, dim_y);
+  lite::tensor::Tensor grad_tensor(TypeId::kNumberTypeFloat32, dim_y);
   grad_tensor.SetData(grad);
   std::vector<lite::tensor::Tensor *> outputs = {&loss_tensor, &grad_tensor};
 
-  kernel::KernelKey desc = { kernel::kCPU , schema::PrimitiveType_SoftmaxCrossEntropy };
-  auto creator = lite::KernelRegistry::GetInstance()->GetKernelCreator(desc);
-  auto kernel_obj = creator(inputs, outputs, (OpParameter*)sce_param, NULL, desc);
+  kernel::KernelKey desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_SoftmaxCrossEntropy};
+  auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
+  auto kernel_obj = creator(inputs, outputs, reinterpret_cast<OpParameter *>(sce_param), NULL, desc);
   kernel_obj->Run();
-
 
   printf("==================total loss=================\n");
   std::cout << loss[0] << " ," << std::endl;
-
 
   printf("==================Testing Grad===============\n");
 
   std::string output_path = "./test_data/operators/sce_fp32_1_loss_1.bin";
   lite::CompareOutput(loss, output_path);
 
-  ((mindspore::kernel::SparseSoftmaxCrossEntropyWithLogitsCPUKernel*)kernel_obj)->train();
+  ((mindspore::kernel::SparseSoftmaxCrossEntropyWithLogitsCPUKernel *)kernel_obj)->train();
   kernel_obj->Run();
 
   printf("==================output data=================\n");
