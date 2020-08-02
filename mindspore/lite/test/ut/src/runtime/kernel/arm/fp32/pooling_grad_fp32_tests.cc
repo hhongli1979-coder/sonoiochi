@@ -210,6 +210,7 @@ TEST_F(TestPoolingGradFp32, MaxPoolingGradFp32) {
   MS_LOG(INFO) << "TestMaxPoolingGradFp32 passed";
 }
 
+#if 0
 TEST_F(TestPoolingGradFp32, MaxPoolingKernelGradFp32) {
   // prepare stage
   auto maxpool = new PoolingParameter();
@@ -327,5 +328,5 @@ TEST_F(TestPoolingGradFp32, MaxPoolingKernelGradFp32) {
   delete pooling_param;
   MS_LOG(INFO) << "TestMaxPoolingKernelGradFp32 passed";
 }
-
+#endif  // if 0 before MaxPoolingKernelGradFp32
 }  // namespace mindspore
