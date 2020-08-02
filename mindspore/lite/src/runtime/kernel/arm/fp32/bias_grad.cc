@@ -18,20 +18,24 @@
 #include "src/runtime/kernel/arm/fp32/bias_grad.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
+#include "include/errorcode.h"
+
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
 using mindspore::schema::PrimitiveType_BiasGrad;
+using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_OK;
 
 namespace mindspore::kernel {
 int BiasGradCPUKernel::InferShape() {
   if (1 != this->inputs_.size()) {
     MS_LOG(ERROR) << "BiasGrad should have one input";
-    return -1;
+    return RET_ERROR;
   }
   if (1 != this->outputs_.size()) {
     MS_LOG(ERROR) << "BiasGrad should have one output";
-    return -1;
+    return RET_ERROR;
   }
   auto *in0 = inputs_.front();
   auto *out = outputs_.front();
@@ -44,8 +48,26 @@ int BiasGradCPUKernel::InferShape() {
   }
   out->set_shape(inshape);
   out->set_data_type(in0->data_type());
-  return 0;
+  return RET_OK;
 }
+
+int BiasGradCPUKernel::Init() {
+  MS_ASSERT(InferShape() == RET_OK);
+
+  auto dims = inputs_[0]->shape();
+  bias_param->ndim_ = dims.size();
+  for (unsigned int i = 0; i < bias_param->ndim_; i++) {
+    bias_param->in_shape0_[i] = dims[i];
+    bias_param->out_shape_[i] = 1;  // 1 dimension for N,H,W,
+  }
+  bias_param->out_shape_[bias_param->ndim_ - 1] = dims[bias_param->ndim_ - 1];
+  for (int i = bias_param->ndim_; i < 4; i++) {
+    bias_param->in_shape0_[i] = 0;
+    bias_param->out_shape_[i] = 0;
+  }
+  return RET_OK;
+}
+
 
 int BiasGradCPUKernel::ReSize() { return 0; }
 
@@ -56,7 +78,7 @@ int BiasGradCPUKernel::Run() {
 
   size_t nhw_size = 1;
   size_t channels = bias_param->in_shape0_[bias_param->ndim_ - 1];  // C in NHWC
-  for (int i = 0; i < bias_param->ndim_ - 1; i++) nhw_size *= bias_param->in_shape0_[i];
+  for (unsigned int i = 0; i < bias_param->ndim_ - 1; i++) nhw_size *= bias_param->in_shape0_[i];
 
   size_t total_size = channels * nhw_size;
   for (size_t c = 0; c < channels; ++c) {
@@ -66,23 +88,9 @@ int BiasGradCPUKernel::Run() {
     }
   }
 
-  return 0;
+  return RET_OK;
 }
 
-int BiasGradCPUKernel::Init() {
-  auto dims = inputs_[0]->shape();
-  bias_param->ndim_ = dims.size();
-  for (int i = 0; i < bias_param->ndim_; i++) {
-    bias_param->in_shape0_[i] = dims[i];
-    bias_param->out_shape_[i] = 1;  // 1 dimension for N,H,W,
-  }
-  bias_param->out_shape_[bias_param->ndim_ - 1] = dims[bias_param->ndim_ - 1];
-  for (int i = bias_param->ndim_; i < 4; i++) {
-    bias_param->in_shape0_[i] = 0;
-    bias_param->out_shape_[i] = 0;
-  }
-  return 0;
-}
 
 kernel::LiteKernel *CpuBiasGradFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
                                                  const std::vector<lite::tensor::Tensor *> &outputs,
@@ -90,17 +98,11 @@ kernel::LiteKernel *CpuBiasGradFp32KernelCreator(const std::vector<lite::tensor:
                                                  const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_BiasGrad);
-  auto *kernel = new BiasGradCPUKernel(reinterpret_cast<OpParameter *>(opParameter), inputs, outputs);
-  auto ret = kernel->InferShape();
-  if (0 != ret) {
-    MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name_ << ", type: "
-                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
-    delete kernel;
-    return nullptr;
-  }
+  auto *kernel = new  (std::nothrow) BiasGradCPUKernel(reinterpret_cast<OpParameter *>(opParameter), inputs, outputs);
+  MS_ASSERT(kernel != nullptr);
 
-  ret = kernel->Init();
-  if (0 != ret) {
+  auto ret = kernel->Init();
+  if (RET_OK != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
                   << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
     delete kernel;
@@ -109,5 +111,5 @@ kernel::LiteKernel *CpuBiasGradFp32KernelCreator(const std::vector<lite::tensor:
   return kernel;
 }
 
-REG_KERNEL(kCPU, PrimitiveType_BiasGrad, CpuBiasGradFp32KernelCreator)
+REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_BiasGrad, CpuBiasGradFp32KernelCreator)
 }  // namespace mindspore::kernel

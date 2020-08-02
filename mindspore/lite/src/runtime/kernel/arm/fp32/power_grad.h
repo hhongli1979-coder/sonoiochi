@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_POWER_GRAD_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_POWER_GRAD_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_POWER_GRAD_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_POWER_GRAD_H_
 
 #include <vector>
 #include "src/lite_kernel.h"
@@ -26,12 +26,12 @@ namespace mindspore::kernel {
 class PowerGradCPUKernel : public LiteKernel {
  public:
   PowerGradCPUKernel(OpParameter *param, const std::vector<lite::tensor::Tensor *> &inputs,
-                          const std::vector<lite::tensor::Tensor *> &outputs) 
+                          const std::vector<lite::tensor::Tensor *> &outputs)
       : LiteKernel(param, inputs, outputs) {
         PowerParameter *power_param = reinterpret_cast<PowerParameter *>(param);
         power_ = power_param->power_;
         scale_ = power_param->scale_;
-        shift_ = power_param->shift_; 
+        shift_ = power_param->shift_;
   }
   ~PowerGradCPUKernel() override = default;
 
@@ -46,4 +46,4 @@ class PowerGradCPUKernel : public LiteKernel {
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_POWER_GRAD_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_POWER_GRAD_H_

@@ -271,8 +271,8 @@ kernel::LiteKernel *CpuArithmeticGradFp32KernelCreator(const std::vector<lite::t
   return kernel;
 }
 
-REG_KERNEL(kCPU, PrimitiveType_MulGrad, CpuArithmeticGradFp32KernelCreator)
-REG_KERNEL(kCPU, PrimitiveType_AddGrad, CpuArithmeticGradFp32KernelCreator)
-REG_KERNEL(kCPU, PrimitiveType_SubGrad, CpuArithmeticGradFp32KernelCreator)
-REG_KERNEL(kCPU, PrimitiveType_DivGrad, CpuArithmeticGradFp32KernelCreator)
+REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_MulGrad, CpuArithmeticGradFp32KernelCreator)
+REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_AddGrad, CpuArithmeticGradFp32KernelCreator)
+REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_SubGrad, CpuArithmeticGradFp32KernelCreator)
+REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_DivGrad, CpuArithmeticGradFp32KernelCreator)
 }  // namespace mindspore::kernel

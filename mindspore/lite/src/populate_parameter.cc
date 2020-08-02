@@ -62,6 +62,7 @@
 #include "src/runtime/kernel/arm/opclib/fp32/unsqueeze.h"
 #include "src/runtime/kernel/arm/opclib/fp32/one_hot.h"
 #include "src/runtime/kernel/arm/opclib/fp32/strided_slice.h"
+#include "src/runtime/kernel/arm/base/prior_box.h"
 
 namespace mindspore::kernel {
 FillParameter *PopulateFillParam(const lite::Primitive *primitive) {
@@ -383,12 +384,14 @@ PadParameter *PopulatePadParameter(const lite::Primitive *primitive) {
     pad_param->constant_value_ = pad_node->constantValue();
   } else {
     MS_LOG(ERROR) << "Invalid padding mode: " << pad_param->pad_mode_;
+    delete (pad_param);
     return nullptr;
   }
 
   auto size = pad_node->paddings()->size();
   if (size > MAX_PAD_SIZE) {
     MS_LOG(ERROR) << "Invalid padding size: " << size;
+    delete (pad_param);
     return nullptr;
   }
 
@@ -485,13 +488,29 @@ PowerParameter *PopulatePowerParameter(const lite::Primitive *primitive) {
   return parameter;
 }
 
-ArgMinMaxParameter *PopulateArgMinMaxParam(const lite::Primitive *primitive) {
+ArgMinMaxParameter *PopulateArgMaxParam(const lite::Primitive *primitive) {
   ArgMinMaxParameter *parameter = new (std::nothrow) ArgMinMaxParameter();
   if (parameter == nullptr) {
     MS_LOG(ERROR) << "new ArgMinMaxParameter failed.";
     return nullptr;
   }
   auto param = primitive->Value()->value_as_ArgMax();
+  parameter->op_parameter_.type_ = primitive->Type();
+  parameter->axis_ = param->axis();
+  parameter->topk_ = param->topK();
+  parameter->axis_type_ = param->axisType();
+  parameter->out_value_ = param->outMaxValue();
+  parameter->keep_dims_ = param->keepDims();
+  return parameter;
+}
+
+ArgMinMaxParameter *PopulateArgMinParam(const lite::Primitive *primitive) {
+  ArgMinMaxParameter *parameter = new (std::nothrow) ArgMinMaxParameter();
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "new ArgMinMaxParameter failed.";
+    return nullptr;
+  }
+  auto param = primitive->Value()->value_as_ArgMin();
   parameter->op_parameter_.type_ = primitive->Type();
   parameter->axis_ = param->axis();
   parameter->topk_ = param->topK();
@@ -962,6 +981,70 @@ StridedSliceParameter *PopulateStridedSliceParam(const lite::Primitive *primitiv
   return parameter;
 }
 
+OpParameter *PopulateAddNParam(const lite::Primitive *primitive) {
+  auto parameter = new (std::nothrow) OpParameter();
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "new OpParameter fail!";
+    return nullptr;
+  }
+  parameter->type_ = primitive->Type();
+  return parameter;
+}
+
+PriorBoxParameter *PopulatePriorBoxParameter(const lite::Primitive *primitive) {
+  PriorBoxParameter *param = new (std::nothrow) PriorBoxParameter();
+  if (param == nullptr) {
+    MS_LOG(ERROR) << "new PriorBoxParameter failed.";
+    return nullptr;
+  }
+  param->op_parameter_.type_ = primitive->Type();
+  auto prior_box_param = primitive->Value()->value_as_PriorBox();
+
+  if (prior_box_param->min_sizes()->size() > PRIOR_BOX_MAX_NUM) {
+    MS_LOG(ERROR) << "PriorBox min_sizes size exceeds max num " << PRIOR_BOX_MAX_NUM << ", got "
+                  << prior_box_param->min_sizes();
+    delete (param);
+    return nullptr;
+  }
+  param->min_sizes_size = prior_box_param->min_sizes()->size();
+  if (prior_box_param->max_sizes()->size() > PRIOR_BOX_MAX_NUM) {
+    MS_LOG(ERROR) << "PriorBox max_sizes size exceeds max num " << PRIOR_BOX_MAX_NUM << ", got "
+                  << prior_box_param->max_sizes();
+    delete (param);
+    return nullptr;
+  }
+  param->max_sizes_size = prior_box_param->max_sizes()->size();
+  (void)memcpy(param->max_sizes, prior_box_param->max_sizes()->data(),
+               prior_box_param->max_sizes()->size() * sizeof(int32_t));
+  (void)memcpy(param->min_sizes, prior_box_param->min_sizes()->data(),
+               prior_box_param->min_sizes()->size() * sizeof(int32_t));
+
+  if (prior_box_param->aspect_ratios()->size() > PRIOR_BOX_MAX_NUM) {
+    MS_LOG(ERROR) << "PriorBox aspect_ratios size exceeds max num " << PRIOR_BOX_MAX_NUM << ", got "
+                  << prior_box_param->aspect_ratios();
+    delete (param);
+    return nullptr;
+  }
+  param->aspect_ratios_size = prior_box_param->aspect_ratios()->size();
+  (void)memcpy(param->aspect_ratios, prior_box_param->aspect_ratios()->data(),
+               prior_box_param->aspect_ratios()->size() * sizeof(float));
+  if (prior_box_param->variances()->size() != PRIOR_BOX_VAR_NUM) {
+    MS_LOG(ERROR) << "PriorBox variances size should be " << PRIOR_BOX_VAR_NUM << ", got "
+                  << prior_box_param->variances()->size();
+    delete (param);
+    return nullptr;
+  }
+  (void)memcpy(param->variances, prior_box_param->variances()->data(), PRIOR_BOX_VAR_NUM * sizeof(float));
+  param->flip = prior_box_param->flip();
+  param->clip = prior_box_param->clip();
+  param->offset = prior_box_param->offset();
+  param->image_size_h = prior_box_param->image_size_h();
+  param->image_size_w = prior_box_param->image_size_w();
+  param->step_h = prior_box_param->step_h();
+  param->step_w = prior_box_param->step_w();
+  return param;
+}
+
 OpParameter *PopulateParameter(const lite::Primitive *primitive) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_type = primitive->Type();
@@ -1020,8 +1103,9 @@ OpParameter *PopulateParameter(const lite::Primitive *primitive) {
     case schema::PrimitiveType_Floor:
       return reinterpret_cast<OpParameter *>(PopulateArithmeticSelf(primitive));
     case schema::PrimitiveType_ArgMax:
+      return reinterpret_cast<OpParameter *>(PopulateArgMaxParam(primitive));
     case schema::PrimitiveType_ArgMin:
-      return reinterpret_cast<OpParameter *>(PopulateArgMinMaxParam(primitive));
+      return reinterpret_cast<OpParameter *>(PopulateArgMinParam(primitive));
     case schema::PrimitiveType_Cast:
       return reinterpret_cast<OpParameter *>(PopulateCastParam(primitive));
     case schema::PrimitiveType_Ceil:
@@ -1078,6 +1162,10 @@ OpParameter *PopulateParameter(const lite::Primitive *primitive) {
       return reinterpret_cast<OpParameter *>(PopulateMatMulParameter(primitive));
     case schema::PrimitiveType_OneHot:
       return reinterpret_cast<OpParameter *>(PopulateOneHotParameter(primitive));
+    case schema::PrimitiveType_AddN:
+      return reinterpret_cast<OpParameter *>(PopulateAddNParam(primitive));
+    case schema::PrimitiveType_PriorBox:
+      return reinterpret_cast<OpParameter *>(PopulatePriorBoxParameter(primitive));
     default:
       break;
   }

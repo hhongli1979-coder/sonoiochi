@@ -34,6 +34,10 @@ std::shared_ptr<ModelImpl> ModelImpl::Import(const char *model_buf, size_t size)
   }
   memcpy(inner_model_buf, model_buf, size);
   auto model = std::make_shared<ModelImpl>(inner_model_buf, size);
+  if (model == nullptr) {
+    MS_LOG(ERROR) << "Create modelImpl failed";
+    return nullptr;
+  }
   auto ret = model->BuildOps();
   if (0 != ret) {
     MS_LOG(ERROR) << "BuildOps failed";
@@ -76,6 +80,8 @@ lite::Primitive *ModelImpl::CopyPrimitive(const schema::Primitive *srcPrim) {
       return new lite::Activation(const_cast<schema::Primitive *>(srcPrim));
     case schema::PrimitiveType_Conv2D:
       return new lite::Conv2D(const_cast<schema::Primitive *>(srcPrim));
+    case schema::PrimitiveType_DeConv2D:
+      return new lite::DeConv2D(const_cast<schema::Primitive *>(srcPrim));
     case schema::PrimitiveType_Reduce:
       return new lite::Reduce(const_cast<schema::Primitive *>(srcPrim));
     case schema::PrimitiveType_Pooling:

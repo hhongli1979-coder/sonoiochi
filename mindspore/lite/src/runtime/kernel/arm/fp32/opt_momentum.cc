@@ -18,10 +18,13 @@
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "src/runtime/kernel/arm/fp32/opt_momentum.h"
+#include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
 using mindspore::schema::PrimitiveType_OptMomentum;
+using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_OK;
 
 namespace mindspore::kernel {
 
@@ -30,11 +33,13 @@ int OptMomentumCPUKernel::ReSize() { return 0; }
 int OptMomentumCPUKernel::Run() {
   if (inputs_.size() != 5 || !outputs_.empty()) {
     MS_LOG(ERROR) << "OptMomentumCPUKernel error input output size!";
+    return RET_ERROR;
   }
 
   if (inputs_[0]->ElementsNum() != inputs_[1]->ElementsNum() ||
       inputs_[0]->ElementsNum() != inputs_[3]->ElementsNum()) {
     MS_LOG(ERROR) << "error input data size!";
+    return RET_ERROR;
   }
   auto weight = reinterpret_cast<float *>(inputs_[0]->Data());
   auto accumulate = reinterpret_cast<float *>(inputs_[1]->Data());
@@ -46,7 +51,7 @@ int OptMomentumCPUKernel::Run() {
     accumulate[i] = accumulate[i] * moment + gradient[i];
     weight[i] -= accumulate[i] * learning_rate;
   }
-  return 0;
+  return RET_OK;
 }
 
 int OptMomentumCPUKernel::Init() { return 0; }
@@ -56,15 +61,18 @@ kernel::LiteKernel *CpuOptMomentumFp32KernelCreator(const std::vector<lite::tens
                                                     OpParameter *opParameter, const lite::Context *ctx,
                                                     const kernel::KernelKey &desc) {
   MS_ASSERT(desc.type == schema::PrimitiveType_OptMomentum);
-  auto *kernel = new OptMomentumCPUKernel(opParameter, inputs, outputs);
+  auto *kernel = new (std::nothrow) OptMomentumCPUKernel(opParameter, inputs, outputs);
+  MS_ASSERT(kernel != nullptr);
 
   auto ret = kernel->Init();
   if (0 != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
                   << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
+    delete kernel;
+    return nullptr;
   }
   return kernel;
 }
 
-REG_KERNEL(kCPU, PrimitiveType_OptMomentum, CpuOptMomentumFp32KernelCreator)
+REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_OptMomentum, CpuOptMomentumFp32KernelCreator)
 }  // namespace mindspore::kernel
