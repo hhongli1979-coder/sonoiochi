@@ -14,12 +14,11 @@
  * limitations under the License.
  */
 
-#include "src/backend/arm/fp32/matmul.h"
-#include <vector>
+#include "src/runtime/kernel/arm/fp32/matmul.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "src/backend/arm/fp32/gemm.h"
-
+#include "src/runtime/runtime_api.h"
+#include "src/runtime/kernel/arm/fp32/gemm.h"
 #include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
@@ -30,9 +29,8 @@ using mindspore::schema::PrimitiveType_MatMul;
 
 namespace mindspore::kernel {
 
-int MatmulCPUKernel::InferShape() { 
-
-  auto matmul_param = (MatMulParameter*)opParameter;
+int MatmulCPUKernel::Init() {
+  auto matmul_param = reinterpret_cast<MatMulParameter *>(opParameter);
   auto mat_a_tensor = inputs_.at(0);
   MS_ASSERT(mat_a_tensor != nullptr);
   auto mat_b_tensor = inputs_.at(1);
@@ -53,7 +51,7 @@ int MatmulCPUKernel::InferShape() {
   // M - number of rows of matrix a
   // N - number of cols of matrix b
   // K - number of cols of matrix a
-  if (trans_a) {    
+  if (trans_a) {
     dim_m_ = mat_a_shape[1];
     dim_k_ = mat_a_shape[0];
   } else {
@@ -61,16 +59,15 @@ int MatmulCPUKernel::InferShape() {
     dim_k_ = mat_a_shape[1];
   }
 
-  if(trans_b) {
+  if (trans_b) {
     dim_n_ = mat_b_shape[0];
-  }
-  else {
+  } else {
     dim_n_ = mat_b_shape[1];
   }
 
-  //dim_n_ = mat_c_shape[1];
+  // dim_n_ = mat_c_shape[1];
   std::vector<int> out_shape(2);
-  
+
   out_shape.at(0) = dim_m_;
   out_shape.at(1) = dim_n_;
 
@@ -81,13 +78,12 @@ int MatmulCPUKernel::InferShape() {
 }
 int MatmulCPUKernel::ReSize() { return RET_OK; }
 
+int MatmulCPUKernel::Run() {
+  auto matmul_param = reinterpret_cast<MatMulParameter *>(opParameter);
 
-int MatmulCPUKernel::Run() { 
-
-  auto matmul_param = (MatMulParameter*)opParameter;
-  
   if (inputs_.size() < 2 || outputs_.empty()) {
     MS_LOG(ERROR) << "matmul error input output size!";
+    return RET_ERROR;
   }
   int lda = dim_m_;
   if (!matmul_param->a_transpose_) {
@@ -100,25 +96,20 @@ int MatmulCPUKernel::Run() {
   auto input_a = reinterpret_cast<float *>(inputs_[0]->Data());
   auto input_b = reinterpret_cast<float *>(inputs_[1]->Data());
   auto output = reinterpret_cast<float *>(outputs_[0]->Data());
-  (void)gemm(matmul_param->a_transpose_, matmul_param->b_transpose_,
-    dim_m_, dim_n_, dim_k_, 1.f, input_a, lda, input_b, ldb, 0.f, output, dim_n_);
-  return 0; 
-  }
+  (void)gemm(matmul_param->a_transpose_, matmul_param->b_transpose_, dim_m_, dim_n_, dim_k_, 1.f, input_a, lda, input_b,
+             ldb, 0.f, output, dim_n_);
+  return RET_OK;
+}
 
-int MatmulCPUKernel::Init() { return RET_OK; }
-
-kernel::LiteKernel *CpuMatmulFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                               const std::vector<tensor::Tensor *> &outputs, OpParameter *opParameter,
+kernel::LiteKernel *CpuMatmulFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
+                                               const std::vector<lite::tensor::Tensor *> &outputs,
+                                               OpParameter *opParameter,
                                                const lite::Context *ctx, const kernel::KernelKey &desc) {
   MS_ASSERT(desc.type == schema::PrimitiveType_MatMul);
   auto *kernel = new (std::nothrow) MatmulCPUKernel(opParameter, inputs, outputs);
-  auto ret = kernel->InferShape();
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name_
-                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
-  }
+  MS_ASSERT(kernel != nullptr);
 
-  ret = kernel->Init();
+  auto ret = kernel->Init();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
                   << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
