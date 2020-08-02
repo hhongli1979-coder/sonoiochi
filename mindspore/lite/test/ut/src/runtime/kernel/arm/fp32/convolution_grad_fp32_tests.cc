@@ -23,6 +23,8 @@
 #include "src/common/file_utils_ext.h"
 #include "mindspore/lite/src/runtime/kernel/arm/fp32/convolution_grad_filter.h"
 #include "mindspore/lite/src/runtime/kernel/arm/fp32/convolution_grad_input.h"
+#include "mindspore/lite/src/runtime/kernel/arm/opclib/conv_parameter.h"
+#include "mindspore/lite/src/kernel_registry.h"
 
 namespace mindspore {
 class TestConvolutionGradFp32 : public UT::Common {
@@ -82,7 +84,7 @@ TEST_F(TestConvolutionGradFp32, ConvFp32FilterGrad) {
   std::string dy_path = "./test_data/conv/convfp32_dy_1_28_28_32.bin";
   auto dy_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(dy_path.c_str(), &dy_size));
   std::vector<int> dim_dy({1, 28, 28, 32});
-  tensor::Tensor dy_tensor(TypeId::kNumberTypeFloat32, dim_dy);
+  lite::tensor::Tensor dy_tensor(TypeId::kNumberTypeFloat32, dim_dy);
   dy_tensor.SetData(dy_data);
 
   // runtime part
@@ -95,15 +97,15 @@ TEST_F(TestConvolutionGradFp32, ConvFp32FilterGrad) {
   std::string input_path = "./test_data/conv/convfp32_x_1_28_28_3.bin";
   auto input_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(input_path.c_str(), &input_size));
   std::vector<int> dim_x({1, 28, 28, 3});
-  tensor::Tensor x_tensor(TypeId::kNumberTypeFloat32, dim_x);
+  lite::tensor::Tensor x_tensor(TypeId::kNumberTypeFloat32, dim_x);
   x_tensor.SetData(input_data);
 
   auto dw_data = new float[output_data_size];
   std::vector<int> dim_dw({32, 3, 3, 3});
-  tensor::Tensor dw_tensor(TypeId::kNumberTypeFloat32, dim_dw);
+  lite::tensor::Tensor dw_tensor(TypeId::kNumberTypeFloat32, dim_dw);
   dw_tensor.SetData(dw_data);
-  std::vector<tensor::Tensor *> inputs = {&dy_tensor, &x_tensor};
-  std::vector<tensor::Tensor *> outputs = {&dw_tensor};
+  std::vector<lite::tensor::Tensor *> inputs = {&dy_tensor, &x_tensor};
+  std::vector<lite::tensor::Tensor *> outputs = {&dw_tensor};
 
   kernel::KernelKey desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_Conv2DGradFilter};
   auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
@@ -146,32 +148,32 @@ TEST_F(TestConvolutionGradFp32, ConvFp32InputGrad) {
   std::string dy_path = "./test_data/conv/convfp32_dy_1_28_28_32.bin";
   auto dy_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(dy_path.c_str(), &dy_size));
   std::vector<int> dim_dy({1, 28, 28, 32});
-  tensor::Tensor dy_tensor(TypeId::kNumberTypeFloat32, dim_dy);
+  lite::tensor::Tensor dy_tensor(TypeId::kNumberTypeFloat32, dim_dy);
   dy_tensor.SetData(dy_data);
 
   size_t w_size;
   std::string w_path = "./test_data/conv/convfp32_w_32_3_3_3.bin";
   auto w_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(w_path.c_str(), &w_size));
   std::vector<int> dim_dw({32, 3, 3, 3});
-  tensor::Tensor w_tensor(TypeId::kNumberTypeFloat32, dim_dw);
+  lite::tensor::Tensor w_tensor(TypeId::kNumberTypeFloat32, dim_dw);
   w_tensor.SetData(w_data);
 
   size_t output_data_size =
     conv_param->input_batch_ * conv_param->input_h_ * conv_param->input_w_ * conv_param->input_channel_;
   auto dx_data = new float[output_data_size];
   std::vector<int> dim_dx({1, 28, 28, 3});
-  tensor::Tensor dx_tensor(TypeId::kNumberTypeFloat32, dim_dx);
+  lite::tensor::Tensor dx_tensor(TypeId::kNumberTypeFloat32, dim_dx);
   dx_tensor.SetData(dx_data);
 
-  std::vector<tensor::Tensor *> inputs = {&dy_tensor, &w_tensor};
-  std::vector<tensor::Tensor *> outputs = {&dx_tensor};
+  std::vector<lite::tensor::Tensor *> inputs = {&dy_tensor, &w_tensor};
+  std::vector<lite::tensor::Tensor *> outputs = {&dx_tensor};
   // runtime part
 
   printf("Calculating runtime cost...\n");
   uint64_t time_avg = 0;
 
   kernel::KernelKey desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_Conv2DGradInput};
-  auto creator = lite::KernelRegistry::GetInstance()->GetKernelCreator(desc);
+  auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
   auto kernel = creator(inputs, outputs, reinterpret_cast<OpParameter *>(conv_param), NULL, desc);
 
   // warm up loop
@@ -207,7 +209,7 @@ TEST_F(TestConvolutionGradFp32, ConvFp32GroupFilterGrad) {
   std::string dy_path = "./test_data/conv/convfp32_dy_g3_1_28_28_18.bin";
   auto dy_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(dy_path.c_str(), &dy_size));
   std::vector<int> dim_dy({1, 28, 28, 18});
-  tensor::Tensor dy_tensor(TypeId::kNumberTypeFloat32, dim_dy);
+  lite::tensor::Tensor dy_tensor(TypeId::kNumberTypeFloat32, dim_dy);
   dy_tensor.SetData(dy_data);
 
   // runtime part
@@ -220,18 +222,18 @@ TEST_F(TestConvolutionGradFp32, ConvFp32GroupFilterGrad) {
   std::string input_path = "./test_data/conv/convfp32_x_g3_1_28_28_3.bin";
   auto input_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(input_path.c_str(), &input_size));
   std::vector<int> dim_x({1, 28, 28, 3});
-  tensor::Tensor x_tensor(TypeId::kNumberTypeFloat32, dim_x);
+  lite::tensor::Tensor x_tensor(TypeId::kNumberTypeFloat32, dim_x);
   x_tensor.SetData(input_data);
 
   auto dw_data = new float[output_data_size];
   std::vector<int> dim_dw({18, 3, 3, 1});
-  tensor::Tensor dw_tensor(TypeId::kNumberTypeFloat32, dim_dw);
+  lite::tensor::Tensor dw_tensor(TypeId::kNumberTypeFloat32, dim_dw);
   dw_tensor.SetData(dw_data);
-  std::vector<tensor::Tensor *> inputs = {&dy_tensor, &x_tensor};
-  std::vector<tensor::Tensor *> outputs = {&dw_tensor};
+  std::vector<lite::tensor::Tensor *> inputs = {&dy_tensor, &x_tensor};
+  std::vector<lite::tensor::Tensor *> outputs = {&dw_tensor};
 
   kernel::KernelKey desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_Conv2DGradFilter};
-  auto creator = lite::KernelRegistry::GetInstance()->GetKernelCreator(desc);
+  auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
   auto kernel = creator(inputs, outputs, reinterpret_cast<OpParameter *>(conv_param), NULL, desc);
 
   // warm up loop
@@ -270,32 +272,32 @@ TEST_F(TestConvolutionGradFp32, ConvFp32GroupInputGrad) {
   std::string dy_path = "./test_data/conv/convfp32_dy_g3_1_28_28_18.bin";
   auto dy_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(dy_path.c_str(), &dy_size));
   std::vector<int> dim_dy({1, 28, 28, 18});
-  tensor::Tensor dy_tensor(TypeId::kNumberTypeFloat32, dim_dy);
+  lite::tensor::Tensor dy_tensor(TypeId::kNumberTypeFloat32, dim_dy);
   dy_tensor.SetData(dy_data);
 
   size_t w_size;
   std::string w_path = "./test_data/conv/convfp32_w_g3_18_3_3_3.bin";
   auto w_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(w_path.c_str(), &w_size));
   std::vector<int> dim_dw({18, 3, 3, 1});
-  tensor::Tensor w_tensor(TypeId::kNumberTypeFloat32, dim_dw);
+  lite::tensor::Tensor w_tensor(TypeId::kNumberTypeFloat32, dim_dw);
   w_tensor.SetData(w_data);
 
   size_t output_data_size =
     conv_param->input_batch_ * conv_param->input_h_ * conv_param->input_w_ * conv_param->input_channel_;
   auto dx_data = new float[output_data_size];
   std::vector<int> dim_dx({1, 28, 28, 3});
-  tensor::Tensor dx_tensor(TypeId::kNumberTypeFloat32, dim_dx);
+  lite::tensor::Tensor dx_tensor(TypeId::kNumberTypeFloat32, dim_dx);
   dx_tensor.SetData(dx_data);
 
-  std::vector<tensor::Tensor *> inputs = {&dy_tensor, &w_tensor};
-  std::vector<tensor::Tensor *> outputs = {&dx_tensor};
+  std::vector<lite::tensor::Tensor *> inputs = {&dy_tensor, &w_tensor};
+  std::vector<lite::tensor::Tensor *> outputs = {&dx_tensor};
   // runtime part
 
   printf("Calculating runtime cost...\n");
   uint64_t time_avg = 0;
 
   kernel::KernelKey desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_Conv2DGradInput};
-  auto creator = lite::KernelRegistry::GetInstance()->GetKernelCreator(desc);
+  auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
   auto kernel = creator(inputs, outputs, reinterpret_cast<OpParameter *>(conv_param), NULL, desc);
 
   // warm up loop
@@ -332,7 +334,7 @@ TEST_F(TestConvolutionGradFp32, ConvFp32GroupDilationFilterGrad) {
   std::string dy_path = "./test_data/conv/convfp32_dy_g3_d2_1_26_26_18.bin";
   auto dy_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(dy_path.c_str(), &dy_size));
   std::vector<int> dim_dy({1, 26, 26, 18});
-  tensor::Tensor dy_tensor(TypeId::kNumberTypeFloat32, dim_dy);
+  lite::tensor::Tensor dy_tensor(TypeId::kNumberTypeFloat32, dim_dy);
   dy_tensor.SetData(dy_data);
 
   // runtime part
@@ -345,18 +347,18 @@ TEST_F(TestConvolutionGradFp32, ConvFp32GroupDilationFilterGrad) {
   std::string input_path = "./test_data/conv/convfp32_x_g3_d2_1_28_28_3.bin";
   auto input_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(input_path.c_str(), &input_size));
   std::vector<int> dim_x({1, 28, 28, 3});
-  tensor::Tensor x_tensor(TypeId::kNumberTypeFloat32, dim_x);
+  lite::tensor::Tensor x_tensor(TypeId::kNumberTypeFloat32, dim_x);
   x_tensor.SetData(input_data);
 
   auto dw_data = new float[output_data_size];
   std::vector<int> dim_dw({18, 3, 3, 1});
-  tensor::Tensor dw_tensor(TypeId::kNumberTypeFloat32, dim_dw);
+  lite::tensor::Tensor dw_tensor(TypeId::kNumberTypeFloat32, dim_dw);
   dw_tensor.SetData(dw_data);
-  std::vector<tensor::Tensor *> inputs = {&dy_tensor, &x_tensor};
-  std::vector<tensor::Tensor *> outputs = {&dw_tensor};
+  std::vector<lite::tensor::Tensor *> inputs = {&dy_tensor, &x_tensor};
+  std::vector<lite::tensor::Tensor *> outputs = {&dw_tensor};
 
   kernel::KernelKey desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_Conv2DGradFilter};
-  auto creator = lite::KernelRegistry::GetInstance()->GetKernelCreator(desc);
+  auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
   auto kernel = creator(inputs, outputs, reinterpret_cast<OpParameter *>(conv_param), NULL, desc);
 
   // warm up loop
@@ -389,38 +391,37 @@ TEST_F(TestConvolutionGradFp32, ConvFp32GroupDilationInputGrad) {
   // prepare stage
   auto conv_param = new ConvParameter();
   InitConvParamGroup3Dilation2FP32(conv_param);
-  git
 
-    size_t dy_size;
+  size_t dy_size;
   std::string dy_path = "./test_data/conv/convfp32_dy_g3_d2_1_26_26_18.bin";
   auto dy_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(dy_path.c_str(), &dy_size));
   std::vector<int> dim_dy({1, 26, 26, 18});
-  tensor::Tensor dy_tensor(TypeId::kNumberTypeFloat32, dim_dy);
+  lite::tensor::Tensor dy_tensor(TypeId::kNumberTypeFloat32, dim_dy);
   dy_tensor.SetData(dy_data);
 
   size_t w_size;
   std::string w_path = "./test_data/conv/convfp32_w_g3_d2_18_3_3_3.bin";
   auto w_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(w_path.c_str(), &w_size));
   std::vector<int> dim_w({18, 3, 3, 1});
-  tensor::Tensor w_tensor(TypeId::kNumberTypeFloat32, dim_w);
+  lite::tensor::Tensor w_tensor(TypeId::kNumberTypeFloat32, dim_w);
   w_tensor.SetData(w_data);
 
   size_t output_data_size =
     conv_param->input_batch_ * conv_param->input_h_ * conv_param->input_w_ * conv_param->input_channel_;
   auto dx_data = new float[output_data_size];
   std::vector<int> dim_dx({1, 28, 28, 3});
-  tensor::Tensor dx_tensor(TypeId::kNumberTypeFloat32, dim_dx);
+  lite::tensor::Tensor dx_tensor(TypeId::kNumberTypeFloat32, dim_dx);
   dx_tensor.SetData(dx_data);
 
-  std::vector<tensor::Tensor *> inputs = {&dy_tensor, &w_tensor};
-  std::vector<tensor::Tensor *> outputs = {&dx_tensor};
+  std::vector<lite::tensor::Tensor *> inputs = {&dy_tensor, &w_tensor};
+  std::vector<lite::tensor::Tensor *> outputs = {&dx_tensor};
   // runtime part
 
   printf("Calculating runtime cost...\n");
   uint64_t time_avg = 0;
 
   kernel::KernelKey desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_Conv2DGradInput};
-  auto creator = lite::KernelRegistry::GetInstance()->GetKernelCreator(desc);
+  auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
   auto kernel = creator(inputs, outputs, reinterpret_cast<OpParameter *>(conv_param), NULL, desc);
 
   // warm up loop
