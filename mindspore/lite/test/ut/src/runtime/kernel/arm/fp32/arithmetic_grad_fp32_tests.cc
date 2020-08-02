@@ -26,7 +26,7 @@
 
 namespace mindspore {
 
-class TestArithmeticGradFp32 : public UT::Common {
+class TestArithmeticGradFp32 :  public mindspore::Common {
  public:
   TestArithmeticGradFp32() {}
 };

@@ -28,7 +28,7 @@
 #include "mindspore/lite/src/runtime/kernel/arm/fp32/activation_grad.h"
 
 namespace mindspore {
-class TestActGradFp32 : public UT::Common {
+class TestActGradFp32 :  public mindspore::Common {
  public:
   TestActGradFp32() {}
 };

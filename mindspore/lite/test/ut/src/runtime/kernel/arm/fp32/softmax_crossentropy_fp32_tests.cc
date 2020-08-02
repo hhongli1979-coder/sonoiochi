@@ -23,7 +23,7 @@
 
 namespace mindspore {
 
-class TestSoftmaxCrossEntropyFp32 : public UT::Common {
+class TestSoftmaxCrossEntropyFp32 :  public mindspore::Common {
  public:
   TestSoftmaxCrossEntropyFp32() {}
 };

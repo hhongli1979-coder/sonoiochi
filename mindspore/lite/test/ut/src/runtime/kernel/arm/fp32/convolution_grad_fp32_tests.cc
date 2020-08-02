@@ -27,7 +27,7 @@
 #include "mindspore/lite/src/kernel_registry.h"
 
 namespace mindspore {
-class TestConvolutionGradFp32 : public UT::Common {
+class TestConvolutionGradFp32 :  public mindspore::Common {
  public:
   TestConvolutionGradFp32() {}
 };

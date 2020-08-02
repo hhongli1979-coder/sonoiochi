@@ -30,7 +30,7 @@
 #include "mindspore/lite/src/runtime/kernel/arm/opclib/matmul.h"
 
 namespace mindspore {
-class TestMatMulFp32 : public UT::Common {
+class TestMatMulFp32 :  public mindspore::Common {
  public:
   TestMatMulFp32() {}
 };

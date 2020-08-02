@@ -26,7 +26,7 @@
 #include "src/runtime/kernel/arm/opclib/fp32/pooling_grad.h"
 
 namespace mindspore {
-class TestPoolingGradFp32 : public UT::Common {
+class TestPoolingGradFp32 :  public mindspore::Common {
  public:
   TestPoolingGradFp32() {}
 };
