@@ -147,5 +147,5 @@ CpuSoftmaxCrossEntropyFp32KernelCreator(
   return kernel;
 }
 
-REG_KERNEL(kCPU, PrimitiveType_SoftmaxCrossEntropy, CpuSoftmaxCrossEntropyFp32KernelCreator)
+REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_SoftmaxCrossEntropy, CpuSoftmaxCrossEntropyFp32KernelCreator)
 }  // namespace mindspore::kernel

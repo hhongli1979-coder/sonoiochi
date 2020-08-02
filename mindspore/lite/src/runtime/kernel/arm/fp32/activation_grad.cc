@@ -85,5 +85,5 @@ kernel::LiteKernel *CpuActivationGradFp32KernelCreator(const std::vector<lite::t
   }
   return kernel;
 }
-REG_KERNEL(kCPU, PrimitiveType_ActivationGrad, CpuActivationGradFp32KernelCreator)
+REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_ActivationGrad, CpuActivationGradFp32KernelCreator)
 }  // namespace mindspore::kernel

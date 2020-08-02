@@ -165,5 +165,5 @@ kernel::LiteKernel *CpuConvGradFilterFp32KernelCreator(const std::vector<lite::t
   return kernel;
 }
 
-REG_KERNEL(kCPU, PrimitiveType_Conv2DGradFilter, CpuConvGradFilterFp32KernelCreator)
+REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Conv2DGradFilter, CpuConvGradFilterFp32KernelCreator)
 }  // namespace mindspore::kernel
