@@ -15,6 +15,7 @@
  */
 #include <cstddef>
 #include <algorithm>
+#include "mindspore/lite/src/runtime/kernel/arm/opclib/fp32/reduce_grad.h"
 
 static inline bool NextIndex(const int num_dims, const int *dims, int *current) {
   int carry = 1;
@@ -87,7 +88,7 @@ void ReduceMeanByAxes(const float *input_data, int *input_iter, const int *input
   }
 
   for (size_t idx = 0; idx < num_outputs; ++idx) {
-    output_data[idx] = output_data[idx] / (float)(num_elements_in_axis);
+    output_data[idx] = output_data[idx] / static_cast<float>(num_elements_in_axis);
   }
 }
 
@@ -112,7 +113,7 @@ void ReduceSumByAxes(const float *input, const int *input_dims, float *output, c
     return;
   }
 
-  for (size_t idx = 0; idx < num_outputs; ++idx) output[idx] = 0;  // zero output
+  for (int idx = 0; idx < num_outputs; ++idx) output[idx] = 0;  // zero output
 
   int input_iter[8] = {0};
   int axes[5] = {0};
