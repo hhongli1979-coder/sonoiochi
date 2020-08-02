@@ -174,7 +174,20 @@ union PrimitiveType {
     Where,
     OneHot,
     Lstm,
-    PriorBox
+    Conv2DGradFilter,
+    Conv2DGradInput,
+    PoolingGrad,
+    BNGradInput,
+    OptMomentum,
+    BiasGrad,
+    SoftmaxCrossEntropy,
+    AddGrad,
+    SubGrad,
+    MulGrad,
+    DivGrad,
+    PowerGrad,
+    ActivationGrad,
+    PriorBoxq
 }
 
 enum QuantType: int {
