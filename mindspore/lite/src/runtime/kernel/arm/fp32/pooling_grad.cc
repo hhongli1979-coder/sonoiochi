@@ -19,9 +19,12 @@
 #include "src/kernel_registry.h"
 #include "src/runtime/kernel/arm/opclib/fp32/pooling.h"
 #include "src/runtime/kernel/arm/opclib/fp32/pooling_grad.h"
+#include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
+using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_PoolingGrad;
 
 namespace mindspore::kernel {
@@ -44,7 +47,7 @@ int PoolingGradCPUKernel::TfPadding(int input_w, int input_h, int &output_w, int
     output_w = ceil((input_w + pad_left + pad_right - window_w + 1) / stride_w);
     output_h = ceil((input_h + pad_up + pad_down - window_h + 1) / stride_h);
   }
-  return 0;
+  return RET_OK;
 }
 
 int PoolingGradCPUKernel::CaffePadding(int input_w, int input_h, int &output_w, int &output_h) {
@@ -77,7 +80,7 @@ int PoolingGradCPUKernel::CaffePadding(int input_w, int input_h, int &output_w, 
       --output_h;
     }
   }
-  return 0;
+  return RET_OK;
 }
 
 int PoolingGradCPUKernel::OnnxPadding(int input_w, int input_h, int &output_w, int &output_h) {
@@ -100,17 +103,16 @@ int PoolingGradCPUKernel::OnnxPadding(int input_w, int input_h, int &output_w, i
   } else {
     MS_LOG(ERROR) << "OnnxPadding round mode not support.";
   }
-  return 0;
+  return RET_OK;
 }
 #endif
 
-int PoolingGradCPUKernel::Init() { return 0; }
-
-int PoolingGradCPUKernel::InferShape() {
+int PoolingGradCPUKernel::Init() {
+  // InferShape():
   // auto *in_tensor = reinterpret_cast<float *>(inputs_.at(0)->Data());
   // auto *x_tensor = reinterpret_cast<float *>(inputs_.at(1)->Data());
 
-  PoolingParameter *pool_param = reinterpret_cast<PoolingParameter *> (opParameter);
+  PoolingParameter *pool_param = reinterpret_cast<PoolingParameter *>(opParameter);
 
   auto in_shape = inputs_.at(0)->shape();
   int input_h = in_shape.at(1);
@@ -151,13 +153,13 @@ int PoolingGradCPUKernel::InferShape() {
 #endif
   out_tensor->set_shape(out_shape);
   out_tensor->set_data_type(inputs_.at(0)->data_type());
-  return 0;
+  return RET_OK;
 }
 
-int PoolingGradCPUKernel::ReSize() { return 0; }
+int PoolingGradCPUKernel::ReSize() { return RET_OK; }
 
 int PoolingGradCPUKernel::Run() {
-  PoolingParameter *pool_param = reinterpret_cast<PoolingParameter *> (opParameter);
+  PoolingParameter *pool_param = reinterpret_cast<PoolingParameter *>(opParameter);
   auto input_ptr = reinterpret_cast<float *>(inputs_.at(0)->Data());
   auto output_ptr = reinterpret_cast<float *>(outputs_.at(0)->Data());
 
@@ -167,7 +169,7 @@ int PoolingGradCPUKernel::Run() {
   } else {
     AvgPoolingGrad(input_ptr, output_ptr, pool_param);
   }
-  return 0;
+  return RET_OK;
 }
 
 kernel::LiteKernel *CpuPoolingGradFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
@@ -177,17 +179,10 @@ kernel::LiteKernel *CpuPoolingGradFp32KernelCreator(const std::vector<lite::tens
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_PoolingGrad);
 
-  auto *kernel = new PoolingGradCPUKernel(opParameter, inputs, outputs);
-  auto ret = kernel->InferShape();
-  if (0 != ret) {
-    MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name_ << ", type: "
-                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
-    delete kernel;
-    return nullptr;
-  }
-
-  ret = kernel->Init();
-  if (0 != ret) {
+  auto *kernel = new (std::nothrow) PoolingGradCPUKernel(opParameter, inputs, outputs);
+  MS_ASSERT(kernel != nullptr);
+  auto ret = kernel->Init();
+  if (RET_OK != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
                   << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
     delete kernel;

@@ -20,9 +20,12 @@
 #include "src/kernel_factory.h"
 #include "src/runtime/kernel/arm/fp32/bngrad_input.h"
 #include "src/runtime//kernel/arm/opclib/batch_norm.h"
+#include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
+using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_OK;
 // using mindspore::lite::REG_OP;
 using mindspore::schema::PrimitiveType_BNGradInput;
 
@@ -31,17 +34,14 @@ int BNGradInputCPUKernel::Init() {
   auto bn_param = reinterpret_cast<bnParameter *>(opParameter);
   workspace_size = 5 * bn_param->channels;
   workspace = new float[workspace_size];
-  return 0;
-}
 
-int BNGradInputCPUKernel::InferShape() {
   if (2 != this->inputs_.size()) {
     MS_LOG(ERROR) << "Conv2d Grad should has 2 inputs";
-    return -1;
+    return RET_ERROR;
   }
   if (1 != this->outputs_.size()) {
     MS_LOG(ERROR) << "Conv2d Grad should has one output";
-    return -1;
+    return RET_ERROR;
   }
   auto *input_tensor = inputs_.at(0);
   // auto *weight_tensor = inputs_.at(1);
@@ -49,10 +49,10 @@ int BNGradInputCPUKernel::InferShape() {
   auto in_shape = input_tensor->shape();
   out_tensor->set_shape(in_shape);
   out_tensor->set_data_type(input_tensor->data_type());
-  return 0;
+  return RET_OK;
 }
 
-int BNGradInputCPUKernel::ReSize() { return 0; }
+int BNGradInputCPUKernel::ReSize() { return RET_OK; }
 
 /*
 according to https://wiseodd.github.io/techblog/2016/07/04/batchnorm
@@ -90,7 +90,7 @@ int BNGradInputCPUKernel::Run() {
   varianceDelta(x, out, mean, variance, batch, channels, spatial, eps, variance_delta);
   meanAdd(x, mean, variance_delta, batch, channels, spatial, mean_add_delta, mean_delta);
   NormalizeDelta(x, mean, variance, mean_delta, variance_delta, batch, channels, eps, spatial, out);
-  return 0;
+  return RET_OK;
 }
 
 kernel::LiteKernel *CpuBNGradInputFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
@@ -101,15 +101,10 @@ kernel::LiteKernel *CpuBNGradInputFp32KernelCreator(const std::vector<lite::tens
   MS_ASSERT(desc.type == schema::PrimitiveType_BNGradInput);
   //  parameter->name = opDef.name()->str().data();
   //  parameter->type = opDef.attr_type();
-  auto *kernel = new BNGradInputCPUKernel(opParameter, inputs, outputs);
-  auto ret = kernel->InferShape();
-  if (0 != ret) {
-    MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name_ << ", type: "
-                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
-  }
-
-  ret = kernel->Init();
-  if (0 != ret) {
+  auto *kernel = new (std::nothrow) BNGradInputCPUKernel(opParameter, inputs, outputs);
+  MS_ASSERT(kernel != nullptr);
+  auto ret = kernel->Init();
+  if (RET_OK != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
                   << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
   }
