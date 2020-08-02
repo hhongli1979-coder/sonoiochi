@@ -13,12 +13,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_ACTIVATION_GRAD_H
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_ACTIVATION_GRAD_H
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_ACTIVATION_GRAD_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_ACTIVATION_GRAD_H_
 
+#include <math.h>
 #include "src/runtime/kernel/arm/opclib/op_base.h"
 #include "src/runtime/kernel/arm/opclib/fp32/arithmetic.h"
-#include <math.h>
+#include "src/runtime/kernel/arm/opclib/errorcode.h"
 
 struct ActivationGradParameter {
   OpParameter op_parameter{};
@@ -26,14 +27,15 @@ struct ActivationGradParameter {
   float alpha_{0.01};
 };
 
-inline void ReluGrad(const float *src0, const float *src1, int length, float *dst) {
+inline int ReluGrad(float *src0, float *src1, int length, float *dst) {
   for (int i = 0; i < length; ++i) {
     dst[i] = src1[i] > 0 ? 1.0f : 0.0f;
   }
-  ElementMul((float *)src0, dst, dst, length);
+  ElementMul(src0, dst, dst, length);
+  return OPCLIB_OK;
 }
 
-inline void Relu6Grad(const float *src0, const float *src1, int length, float *dst) {
+inline int Relu6Grad(float *src0, float *src1, int length, float *dst) {
   for (int i = 0; i < length; ++i) {
     if (src1[i] < 0) {
       dst[i] = 0;
@@ -41,41 +43,46 @@ inline void Relu6Grad(const float *src0, const float *src1, int length, float *d
       dst[i] = src1[i] > 6.0f ? 0.0f : 1.0f;
     }
   }
-  ElementMul((float *)src0, dst, dst, length);
+  ElementMul(src0, dst, dst, length);
+  return OPCLIB_OK;
 }
 
-inline void LReluGrad(const float *src0, const float *src1, int length, float *dst, float alpha) {
+inline int LReluGrad(float *src0, float *src1, int length, float *dst, float alpha) {
   for (int i = 0; i < length; ++i) {
     dst[i] = src1[i] > 0.0f ? 1.0f : alpha;
   }
-  ElementMul((float *)src0, dst, dst, length);
+  ElementMul(src0, dst, dst, length);
+  return OPCLIB_OK;
 }
 
-inline void SigmoidGrad(const float *src0, const float *src1, int length, float *dst) {
+inline int SigmoidGrad(float *src0, float *src1, int length, float *dst) {
   for (int i = 0; i < length; ++i) {
-    dst[i] = src0[i] * (src1[i]*(1.0f-src1[i]));
+    dst[i] = src0[i] * (src1[i] * (1.0f - src1[i]));
   }
-  
+  return OPCLIB_OK;
 }
 
-inline void TanhGrad(const float *src0, const float *src1, int length, float *dst) {
+inline int TanhGrad(float *src0, float *src1, int length, float *dst) {
   for (int i = 0; i < length; ++i) {
-    dst[i] = (1.0f - (src1[i]*src1[i])) * src0[i];
+    dst[i] = (1.0f - (src1[i] * src1[i])) * src0[i];
   }
+  return OPCLIB_OK;
 }
 
-inline void HSwishGrad(const float *src0, const float *src1, int length, float *dst) {
+inline int HSwishGrad(float *src0, float *src1, int length, float *dst) {
   for (int i = 0; i < length; ++i) {
-    float tmp = (src1[i]>3.0f? 1.0f: (src1[i]<-3.0f? 0.0f: (2.0f*src1[i]+3.0f)/6.0f));
+    float tmp = (src1[i] > 3.0f ? 1.0f : (src1[i] < -3.0f ? 0.0f : (2.0f * src1[i] + 3.0f) / 6.0f));
     dst[i] = tmp * src0[i];
   }
+  return OPCLIB_OK;
 }
 
-inline void HSigmoidGrad(const float *src0, const float *src1, int length, float *dst) {
+inline int HSigmoidGrad(float *src0, float *src1, int length, float *dst) {
   for (int i = 0; i < length; ++i) {
-    float tmp = (src1[i]>3.0f? 1.0f: (src1[i]<-3.0f? 0.0f: 1.0f/6.0f));
+    float tmp = (src1[i] > 3.0f ? 1.0f : (src1[i] < -3.0f ? 0.0f : 1.0f / 6.0f));
     dst[i] = tmp * src0[i];
   }
+  return OPCLIB_OK;
 }
 
-#endif
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_ACTIVATION_GRAD_H_
