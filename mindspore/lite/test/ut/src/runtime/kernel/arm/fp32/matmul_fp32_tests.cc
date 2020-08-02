@@ -4,7 +4,6 @@
 
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
-//#include "tools/lite/common/utils.h"
 
 #include "src/common/file_utils.h"
 #include "src/common/file_utils_ext.h"
@@ -13,7 +12,6 @@
 #include "mindspore/lite/src/lite_kernel.h"
 #include "mindspore/lite/src/runtime/kernel/arm/fp32/matmul.h"
 #include "mindspore/lite/src/runtime/kernel/arm/opclib/matmul.h"
-//#include "mindspore/lite/src/runtime/kernel/arm/opclib/opclib.h"
 
 namespace mindspore {
 class TestMatMulFp32 : public UT::Common {
