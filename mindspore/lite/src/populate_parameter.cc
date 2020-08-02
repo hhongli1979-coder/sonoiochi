@@ -66,6 +66,8 @@
 
 // grad parameters
 #include "src/runtime/kernel/arm/opclib/activation_grad.h"
+#include "src/runtime/kernel/arm/opclib/fp32/softmax_grad.h"
+
 
 namespace mindspore::kernel {
 FillParameter *PopulateFillParam(const lite::Primitive *primitive) {
@@ -1061,16 +1063,6 @@ ActivationGradParameter *PopulateActivationGradParameter(const lite::Primitive *
   return parameter;
 }
 
-OpParameter *PopulateSparseSoftMaxCrossEntropy(const lite::Primitive *primitive) {
-  OpParameter *parameter = new (std::nothrow) OpParameter();
-  if (parameter == nullptr) {
-    MS_LOG(ERROR) << "new PopulateSparseSoftMaxCrossEntropy failed.";
-    return nullptr;
-  }
-  parameter->type_ = primitive->Type();
-  return parameter;
-}
-
 OpParameter *PopulateOptMomentum(const lite::Primitive *primitive) {
   OpParameter *parameter = new (std::nothrow) OpParameter();
   if (parameter == nullptr) {
@@ -1215,7 +1207,7 @@ OpParameter *PopulateParameter(const lite::Primitive *primitive) {
     case schema::PrimitiveType_ActivationGrad:
       return reinterpret_cast<OpParameter *>(PopulateActivationGradParameter(primitive));
     case schema::PrimitiveType_SoftmaxCrossEntropy:
-      return reinterpret_cast<OpParameter *>(PopulateSparseSoftMaxCrossEntropy(primitive));
+      return reinterpret_cast<OpParameter *>(new SoftmaxCrossEntropyParameter());
     case schema::PrimitiveType_OptMomentum:
       return reinterpret_cast<OpParameter *>(PopulateOptMomentum(primitive));
 
