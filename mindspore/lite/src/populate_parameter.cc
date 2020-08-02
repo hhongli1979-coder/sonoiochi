@@ -64,6 +64,9 @@
 #include "src/runtime/kernel/arm/opclib/fp32/strided_slice.h"
 #include "src/runtime/kernel/arm/base/prior_box.h"
 
+// grad parameters
+#include "src/runtime/kernel/arm/opclib/activation_grad.h"
+
 namespace mindspore::kernel {
 FillParameter *PopulateFillParam(const lite::Primitive *primitive) {
   auto param = primitive->Value()->value_as_Fill();
@@ -1045,6 +1048,39 @@ PriorBoxParameter *PopulatePriorBoxParameter(const lite::Primitive *primitive) {
   return param;
 }
 
+
+ActivationGradParameter *PopulateActivationGradParameter(const lite::Primitive *primitive) {
+  ActivationGradParameter *parameter = new (std::nothrow) ActivationGradParameter();
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "new ActivationGradParameter failed.";
+    return nullptr;
+  }
+  auto activation = primitive->Value()->value_as_ActivationGrad();
+  parameter->type_ = static_cast<int>(activation->type());
+  // TBD - Alpha
+  return parameter;
+}
+
+OpParameter *PopulateSparseSoftMaxCrossEntropy(const lite::Primitive *primitive) {
+  OpParameter *parameter = new (std::nothrow) OpParameter();
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "new PopulateSparseSoftMaxCrossEntropy failed.";
+    return nullptr;
+  }
+  parameter->type_ = primitive->Type();
+  return parameter;
+}
+
+OpParameter *PopulateOptMomentum(const lite::Primitive *primitive) {
+  OpParameter *parameter = new (std::nothrow) OpParameter();
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "new PopulateOptMomentum failed.";
+    return nullptr;
+  }
+  parameter->type_ = primitive->Type();
+  return parameter;
+}
+
 OpParameter *PopulateParameter(const lite::Primitive *primitive) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_type = primitive->Type();
@@ -1054,10 +1090,13 @@ OpParameter *PopulateParameter(const lite::Primitive *primitive) {
     case schema::PrimitiveType_Activation:
       return reinterpret_cast<OpParameter *>(PopulateActivationParameter(primitive));
     case schema::PrimitiveType_Conv2D:
+    case schema::PrimitiveType_Conv2DGradFilter:
+    case schema::PrimitiveType_Conv2DGradInput:
       return reinterpret_cast<OpParameter *>(PopulateConvParameter(primitive));
     case schema::PrimitiveType_Reduce:
       return reinterpret_cast<OpParameter *>(PopulateReduceParameter(primitive));
     case schema::PrimitiveType_Pooling:
+    case schema::PrimitiveType_PoolingGrad:
       return reinterpret_cast<OpParameter *>(PopulatePoolingParam(primitive));
     case schema::PrimitiveType_DepthwiseConv2D:
       return reinterpret_cast<OpParameter *>(PopulateConvDwParameter(primitive));
@@ -1070,6 +1109,7 @@ OpParameter *PopulateParameter(const lite::Primitive *primitive) {
     case schema::PrimitiveType_FullConnection:
       return reinterpret_cast<OpParameter *>(PopulateFullconnectionParameter(primitive));
     case schema::PrimitiveType_Power:
+    case schema::PrimitiveType_PowerGrad:
       return reinterpret_cast<OpParameter *>(PopulatePowerParameter(primitive));
     case schema::PrimitiveType_LocalResponseNormalization:
       return reinterpret_cast<OpParameter *>(PopulateLocalResponseNormParameter(primitive));
@@ -1085,7 +1125,13 @@ OpParameter *PopulateParameter(const lite::Primitive *primitive) {
     case schema::PrimitiveType_FloorMod:
     case schema::PrimitiveType_SquaredDifference:
       return reinterpret_cast<OpParameter *>(PopulateArithmetic(primitive));
+    case schema::PrimitiveType_MulGrad:
+    case schema::PrimitiveType_AddGrad:
+    case schema::PrimitiveType_SubGrad:
+    case schema::PrimitiveType_DivGrad:
+      return reinterpret_cast<OpParameter *>(PopulateArithmetic(primitive));
     case schema::PrimitiveType_BiasAdd:
+    case schema::PrimitiveType_BiasGrad:
       return reinterpret_cast<OpParameter *>(new ArithmeticParameter());
     case schema::PrimitiveType_Eltwise:
       return reinterpret_cast<OpParameter *>(PopulateEltwiseParam(primitive));
@@ -1166,6 +1212,13 @@ OpParameter *PopulateParameter(const lite::Primitive *primitive) {
       return reinterpret_cast<OpParameter *>(PopulateAddNParam(primitive));
     case schema::PrimitiveType_PriorBox:
       return reinterpret_cast<OpParameter *>(PopulatePriorBoxParameter(primitive));
+    case schema::PrimitiveType_ActivationGrad:
+      return reinterpret_cast<OpParameter *>(PopulateActivationGradParameter(primitive));
+    case schema::PrimitiveType_SoftmaxCrossEntropy:
+      return reinterpret_cast<OpParameter *>(PopulateSparseSoftMaxCrossEntropy(primitive));
+    case schema::PrimitiveType_OptMomentum:
+      return reinterpret_cast<OpParameter *>(PopulateOptMomentum(primitive));
+
     default:
       break;
   }
