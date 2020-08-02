@@ -19,7 +19,6 @@
 
 #include <vector>
 #include "src/lite_kernel.h"
-
 #include "src/runtime/kernel/arm/opclib/matmul.h"
 
 namespace mindspore::kernel {
@@ -29,6 +28,9 @@ class MatmulCPUKernel : public LiteKernel {
                            const std::vector<lite::tensor::Tensor *> &outputs)
       : LiteKernel(parameter, inputs, outputs) {
     matmul_param_ = reinterpret_cast<MatMulParameter *>(parameter);
+    dim_m_ = 0;
+    dim_n_ = 0;
+    dim_k_ = 0;
   }
   ~MatmulCPUKernel() override = default;
 
@@ -38,6 +40,7 @@ class MatmulCPUKernel : public LiteKernel {
 
  private:
   MatMulParameter *matmul_param_;
+  int dim_m_, dim_n_, dim_k_;
 };
 }  // namespace mindspore::kernel
 
