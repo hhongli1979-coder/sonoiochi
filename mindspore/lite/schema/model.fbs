@@ -187,6 +187,7 @@ union PrimitiveType {
     DivGrad,
     PowerGrad,
     ActivationGrad,
+    PriorBox
 }
 
 enum QuantType: int {

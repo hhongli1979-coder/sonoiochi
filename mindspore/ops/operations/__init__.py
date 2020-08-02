@@ -73,7 +73,7 @@ from .nn_ops import (LSTM, SGD, Adam, FusedSparseAdam, FusedSparseLazyAdam, Appl
                      SmoothL1Loss, Softmax, Softsign, Softplus, LRN, RNNTLoss,
                      SoftmaxCrossEntropyWithLogits, ROIAlign,
                      SparseSoftmaxCrossEntropyWithLogits, Tanh,
-                     TopK, BinaryCrossEntropy, SparseApplyAdagrad, LARSUpdate, ApplyFtrl, SparseApplyFtrl,
+                     TopK, BinaryCrossEntropy, KLDivLoss, SparseApplyAdagrad, LARSUpdate, ApplyFtrl, SparseApplyFtrl,
                      ApplyProximalAdagrad, SparseApplyProximalAdagrad, SparseApplyAdagradV2, SparseApplyFtrlV2,
                      FusedSparseFtrl, FusedSparseProximalAdagrad,
                      ApplyAdaMax, ApplyAdadelta, ApplyAdagrad, ApplyAdagradV2,
@@ -84,6 +84,7 @@ from ._quant_ops import *
 from .other_ops import (Assign, IOU, BoundingBoxDecode, BoundingBoxEncode, PopulationCount,
                         CheckValid, MakeRefKey, Partial, Depend, CheckBprop, Push, Pull)
 from .thor_ops import *
+from .sparse_ops import SparseToDense
 
 __all__ = [
     'ReverseSequence',
@@ -306,6 +307,7 @@ __all__ = [
     "LSTM",
     "Abs",
     "BinaryCrossEntropy",
+    "KLDivLoss",
     "SparseApplyAdagrad",
     "SparseApplyAdagradV2",
     "SpaceToDepth",
@@ -357,7 +359,8 @@ __all__ = [
     "PopulationCount",
     "ParallelConcat",
     "Push",
-    "Pull"
+    "Pull",
+    'SparseToDense',
 ]
 
 __all__.sort()
