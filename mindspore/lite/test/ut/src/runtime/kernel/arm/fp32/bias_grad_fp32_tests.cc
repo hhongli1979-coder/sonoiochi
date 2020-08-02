@@ -23,7 +23,7 @@
 
 namespace mindspore {
 
-class TestBiasGradFp32 : public UT::Common {
+class TestBiasGradFp32 : public mindspore::Common {
  public:
   TestBiasGradFp32() {}
 };
