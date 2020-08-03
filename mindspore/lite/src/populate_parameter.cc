@@ -68,11 +68,6 @@
 #include "src/runtime/kernel/arm/opclib/int8/dequantize.h"
 #include "src/runtime/kernel/arm/opclib/fp32/quantize.h"
 
-// grad parameters
-#include "src/runtime/kernel/arm/opclib/activation_grad.h"
-#include "src/runtime/kernel/arm/opclib/fp32/softmax_grad.h"
-
-
 namespace mindspore::kernel {
 OpParameter *PopulateFillParameter(const lite::Primitive *primitive) {
   auto param = primitive->Value()->value_as_Fill();
@@ -1141,28 +1136,6 @@ OpParameter *PopulatePriorBoxParameter(const lite::Primitive *primitive) {
   return reinterpret_cast<OpParameter *>(prior_box_param);
 }
 
-OpParameter *PopulateActivationGradParameter(const lite::Primitive *primitive) {
-  ActivationGradParameter *parameter = new (std::nothrow) ActivationGradParameter();
-  if (parameter == nullptr) {
-    MS_LOG(ERROR) << "new ActivationGradParameter failed.";
-    return nullptr;
-  }
-  auto activation = primitive->Value()->value_as_ActivationGrad();
-  parameter->type_ = static_cast<int>(activation->type());
-  // TBD - Alpha
-  return reinterpret_cast<OpParameter *>(parameter);
-}
-
-OpParameter *PopulateOptMomentum(const lite::Primitive *primitive) {
-  OpParameter *parameter = new (std::nothrow) OpParameter();
-  if (parameter == nullptr) {
-    MS_LOG(ERROR) << "new PopulateOptMomentum failed.";
-    return nullptr;
-  }
-  parameter->type_ = primitive->Type();
-  return parameter;
-}
-
 SpaceToBatchParameter *PopulateSpaceToBatchParam(const lite::Primitive *primitive) {
   SpaceToBatchParameter *parameter = new (std::nothrow) SpaceToBatchParameter();
   if (parameter == nullptr) {
@@ -1256,7 +1229,6 @@ PopulateParameterRegistry::PopulateParameterRegistry() {
   populate_parameter_funcs_[schema::PrimitiveType_PriorBox] = PopulatePriorBoxParameter;
   populate_parameter_funcs_[schema::PrimitiveType_OnnxInt8Dequantize] = PopulateDequantizeParameter;
   populate_parameter_funcs_[schema::PrimitiveType_OnnxInt8Quantize] = PopulateQuantizeParameter;
-  populate_parameter_funcs_[schema::PrimitiveType_ActivationGrad] = PopulateActivationGradParameter;
 }
 
 PopulateParameterRegistry *PopulateParameterRegistry::GetInstance() {
