@@ -1420,7 +1420,8 @@ class MappableDataset(SourceDataset):
 
         self.sampler = self.sampler.child_sampler
         self.add_sampler(new_sampler)
-
+        # dataset_size need be got again
+        self._dataset_size = None
     def is_shuffled(self):
         raise NotImplementedError("MappableDataset must implement is_shuffled.")
 
@@ -1515,6 +1516,7 @@ class MappableDataset(SourceDataset):
         splits = []
         current_split_start_index = 0
         for size in absolute_sizes:
+            self._dataset_size = None
             ds = copy.deepcopy(self)
             if randomize:
                 # want to shuffle the same way every epoch before split, we are assuming
@@ -2619,14 +2621,18 @@ class ImageFolderDatasetV2(MappableDataset):
         Return:
             Number, number of batches.
         """
-        num_rows = ImageFolderOp.get_num_rows_and_classes(self.dataset_dir)[0]
-        rows_per_shard = get_num_rows(num_rows, self.num_shards)
-        rows_from_sampler = self._get_sampler_dataset_size()
+        if self._dataset_size is None:
+            num_rows = ImageFolderOp.get_num_rows_and_classes(self.dataset_dir)[0]
+            rows_per_shard = get_num_rows(num_rows, self.num_shards)
+            rows_from_sampler = self._get_sampler_dataset_size()
 
-        if rows_from_sampler is None:
-            return rows_per_shard
+            if rows_from_sampler is None:
+                self._dataset_size = rows_per_shard
+                return self._dataset_size
 
-        return min(rows_from_sampler, rows_per_shard)
+            self._dataset_size = min(rows_from_sampler, rows_per_shard)
+            return self._dataset_size
+        return self._dataset_size
 
     def num_classes(self):
         """
@@ -2760,14 +2766,18 @@ class MnistDataset(MappableDataset):
         Return:
             Number, number of batches.
         """
-        num_rows = MnistOp.get_num_rows(self.dataset_dir)
-        rows_per_shard = get_num_rows(num_rows, self.num_shards)
-        rows_from_sampler = self._get_sampler_dataset_size()
+        if self._dataset_size is None:
+            num_rows = MnistOp.get_num_rows(self.dataset_dir)
+            rows_per_shard = get_num_rows(num_rows, self.num_shards)
+            rows_from_sampler = self._get_sampler_dataset_size()
 
-        if rows_from_sampler is None:
-            return rows_per_shard
+            if rows_from_sampler is None:
+                self._dataset_size = rows_per_shard
+                return self._dataset_size
 
-        return min(rows_from_sampler, rows_per_shard)
+            self._dataset_size = min(rows_from_sampler, rows_per_shard)
+            return self._dataset_size
+        return self._dataset_size
 
     def is_shuffled(self):
         if self.shuffle_level is None:
@@ -2876,7 +2886,8 @@ class MindDataset(MappableDataset):
             else:
                 dataset_file = self.dataset_file
             num_rows = MindRecordOp.get_num_rows(dataset_file, self.load_dataset, self.sampler, self.num_padded)
-            return num_rows
+            self._dataset_size = num_rows
+            return self._dataset_size
         return self._dataset_size
 
     # manually set dataset_size as a tempoary solution.
@@ -3439,8 +3450,10 @@ class TFRecordDataset(SourceDataset):
             num_rows = TFReaderOp.get_num_rows(self.dataset_files, 8, estimate)
             num_rows = get_num_rows(num_rows, self.num_shards)
             if self.num_samples is None:
-                return num_rows
-            return min(self.num_samples, num_rows)
+                self._dataset_size = num_rows
+                return self._dataset_size
+            self._dataset_size = min(self.num_samples, num_rows)
+            return self._dataset_size
         return self._dataset_size
 
     # manually set dataset_size as a tempoary solution.
@@ -3576,19 +3589,24 @@ class ManifestDataset(MappableDataset):
         Return:
             Number, number of batches.
         """
-        if self.class_indexing is None:
-            class_indexing = dict()
-        else:
-            class_indexing = self.class_indexing
 
-        num_rows = ManifestOp.get_num_rows_and_classes(self.dataset_file, class_indexing, self.usage)[0]
-        rows_per_shard = get_num_rows(num_rows, self.num_shards)
-        rows_from_sampler = self._get_sampler_dataset_size()
+        if self._dataset_size is None:
+            if self.class_indexing is None:
+                class_indexing = dict()
+            else:
+                class_indexing = self.class_indexing
 
-        if rows_from_sampler is None:
-            return rows_per_shard
+            num_rows = ManifestOp.get_num_rows_and_classes(self.dataset_file, class_indexing, self.usage)[0]
+            rows_per_shard = get_num_rows(num_rows, self.num_shards)
+            rows_from_sampler = self._get_sampler_dataset_size()
 
-        return min(rows_from_sampler, rows_per_shard)
+            if rows_from_sampler is None:
+                self._dataset_size = rows_per_shard
+                return self._dataset_size
+
+            self._dataset_size = min(rows_from_sampler, rows_per_shard)
+            return self._dataset_size
+        return self._dataset_size
 
     def num_classes(self):
         """
@@ -3745,14 +3763,19 @@ class Cifar10Dataset(MappableDataset):
             Number, number of batches.
         """
 
-        num_rows = CifarOp.get_num_rows(self.dataset_dir, True)
-        rows_per_shard = get_num_rows(num_rows, self.num_shards)
-        rows_from_sampler = self._get_sampler_dataset_size()
+        if self._dataset_size is None:
+            num_rows = CifarOp.get_num_rows(self.dataset_dir, True)
+            rows_per_shard = get_num_rows(num_rows, self.num_shards)
+            rows_from_sampler = self._get_sampler_dataset_size()
 
-        if rows_from_sampler is None:
-            return rows_per_shard
+            if rows_from_sampler is None:
+                self._dataset_size = rows_per_shard
+                return self._dataset_size
 
-        return min(rows_from_sampler, rows_per_shard)
+            self._dataset_size = min(rows_from_sampler, rows_per_shard)
+            return self._dataset_size
+
+        return self._dataset_size
 
     def is_shuffled(self):
         if self.shuffle_level is None:
@@ -3881,14 +3904,19 @@ class Cifar100Dataset(MappableDataset):
             Number, number of batches.
         """
 
-        num_rows = CifarOp.get_num_rows(self.dataset_dir, False)
-        rows_per_shard = get_num_rows(num_rows, self.num_shards)
-        rows_from_sampler = self._get_sampler_dataset_size()
+        if self._dataset_size is None:
+            num_rows = CifarOp.get_num_rows(self.dataset_dir, False)
+            rows_per_shard = get_num_rows(num_rows, self.num_shards)
+            rows_from_sampler = self._get_sampler_dataset_size()
 
-        if rows_from_sampler is None:
-            return rows_per_shard
+            if rows_from_sampler is None:
+                self._dataset_size = rows_per_shard
+                return self._dataset_size
 
-        return min(rows_from_sampler, rows_per_shard)
+            self._dataset_size = min(rows_from_sampler, rows_per_shard)
+            return self._dataset_size
+
+        return self._dataset_size
 
     def is_shuffled(self):
         if self.shuffle_level is None:
@@ -3973,16 +4001,19 @@ class RandomDataset(SourceDataset):
         Return:
             Number, number of batches.
         """
+        if self._dataset_size is None:
+            num_rows = CifarOp.get_num_rows(self.dataset_dir, True)
 
-        num_rows = CifarOp.get_num_rows(self.dataset_dir, True)
+            rows_per_shard = get_num_rows(num_rows, self.num_shards)
+            rows_from_sampler = self._get_sampler_dataset_size()
 
-        rows_per_shard = get_num_rows(num_rows, self.num_shards)
-        rows_from_sampler = self._get_sampler_dataset_size()
+            if rows_from_sampler is None:
+                self._dataset_size = rows_per_shard
+                return self._dataset_size
 
-        if rows_from_sampler is None:
-            return rows_per_shard
-
-        return min(rows_from_sampler, rows_per_shard)
+            self._dataset_size = min(rows_from_sampler, rows_per_shard)
+            return self._dataset_size
+        return self._dataset_size
 
     def is_shuffled(self):
         if self.shuffle_level is None:
@@ -4319,24 +4350,29 @@ class VOCDataset(MappableDataset):
         Return:
             Number, number of batches.
         """
-        if self.num_samples is None:
-            num_samples = 0
-        else:
-            num_samples = self.num_samples
+        if self._dataset_size is None:
+            if self.num_samples is None:
+                num_samples = 0
+            else:
+                num_samples = self.num_samples
 
-        if self.class_indexing is None:
-            class_indexing = dict()
-        else:
-            class_indexing = self.class_indexing
+            if self.class_indexing is None:
+                class_indexing = dict()
+            else:
+                class_indexing = self.class_indexing
 
-        num_rows = VOCOp.get_num_rows(self.dataset_dir, self.task, self.mode, class_indexing, num_samples)
-        rows_per_shard = get_num_rows(num_rows, self.num_shards)
-        rows_from_sampler = self._get_sampler_dataset_size()
+            num_rows = VOCOp.get_num_rows(self.dataset_dir, self.task, self.mode, class_indexing, num_samples)
+            rows_per_shard = get_num_rows(num_rows, self.num_shards)
+            rows_from_sampler = self._get_sampler_dataset_size()
 
-        if rows_from_sampler is None:
-            return rows_per_shard
+            if rows_from_sampler is None:
+                self._dataset_size = rows_per_shard
+                return self._dataset_size
 
-        return min(rows_from_sampler, rows_per_shard)
+            self._dataset_size = min(rows_from_sampler, rows_per_shard)
+            return self._dataset_size
+
+        return self._dataset_size
 
     def get_class_indexing(self):
         """
@@ -4516,14 +4552,17 @@ class CocoDataset(MappableDataset):
         Return:
             Number, number of batches.
         """
-        num_rows = CocoOp.get_num_rows(self.dataset_dir, self.annotation_file, self.task)
-        rows_per_shard = get_num_rows(num_rows, self.num_shards)
-        rows_from_sampler = self._get_sampler_dataset_size()
+        if self._dataset_size is None:
+            num_rows = CocoOp.get_num_rows(self.dataset_dir, self.annotation_file, self.task)
+            rows_per_shard = get_num_rows(num_rows, self.num_shards)
+            rows_from_sampler = self._get_sampler_dataset_size()
 
-        if rows_from_sampler is None:
-            return rows_per_shard
+            if rows_from_sampler is None:
+                self._dataset_size = rows_per_shard
+                return self._dataset_size
 
-        return min(rows_from_sampler, rows_per_shard)
+            self._dataset_size = min(rows_from_sampler, rows_per_shard)
+        return self._dataset_size
 
     def get_class_indexing(self):
         """
@@ -4656,8 +4695,10 @@ class CelebADataset(MappableDataset):
                 rows_per_shard = min(self.num_samples, rows_per_shard)
             rows_from_sampler = self._get_sampler_dataset_size()
             if rows_from_sampler is None:
-                return rows_per_shard
-            return min(rows_from_sampler, rows_per_shard)
+                self._dataset_size = rows_per_shard
+                return self._dataset_size
+            self._dataset_size = min(rows_from_sampler, rows_per_shard)
+            return self._dataset_size
         return self._dataset_size
 
     def is_shuffled(self):
@@ -4894,8 +4935,10 @@ class CLUEDataset(SourceDataset):
             num_rows = ClueOp.get_num_rows(self.dataset_files)
             num_rows = get_num_rows(num_rows, self.num_shards)
             if self.num_samples is None:
-                return num_rows
-            return min(self.num_samples, num_rows)
+                self._dataset_size = num_rows
+                return self._dataset_size
+            self._dataset_size = min(self.num_samples, num_rows)
+            return self._dataset_size
         return self._dataset_size
 
     def is_shuffled(self):
@@ -4997,8 +5040,10 @@ class CSVDataset(SourceDataset):
             num_rows = CsvOp.get_num_rows(self.dataset_files, self.column_names is None)
             num_rows = get_num_rows(num_rows, self.num_shards)
             if self.num_samples == -1:
-                return num_rows
-            return min(self.num_samples, num_rows)
+                self._dataset_size = num_rows
+                return self._dataset_size
+            self._dataset_size = min(self.num_samples, num_rows)
+            return self._dataset_size
         return self._dataset_size
 
     def is_shuffled(self):
@@ -5091,7 +5136,8 @@ class TextFileDataset(SourceDataset):
             # to that amount.  Account for that here in the row count
             if self.num_samples is not None and self.num_samples > 0 and num_rows > self.num_samples:
                 num_rows = self.num_samples
-            return num_rows
+            self._dataset_size = num_rows
+            return self._dataset_size
         return self._dataset_size
 
     def is_shuffled(self):

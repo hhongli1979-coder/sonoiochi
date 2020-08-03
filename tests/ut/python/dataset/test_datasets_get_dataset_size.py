@@ -29,6 +29,7 @@ CIFAR100_DATA_DIR = "../data/dataset/testCifar100Data"
 def test_imagenet_rawdata_dataset_size():
     ds_total = ds.ImageFolderDatasetV2(IMAGENET_RAWDATA_DIR)
     assert ds_total.get_dataset_size() == 6
+    assert ds_total.get_dataset_size() == 6
 
     ds_shard_1_0 = ds.ImageFolderDatasetV2(IMAGENET_RAWDATA_DIR, num_shards=1, shard_id=0)
     assert ds_shard_1_0.get_dataset_size() == 6
@@ -38,10 +39,12 @@ def test_imagenet_rawdata_dataset_size():
 
     ds_shard_3_0 = ds.ImageFolderDatasetV2(IMAGENET_RAWDATA_DIR, num_shards=3, shard_id=0)
     assert ds_shard_3_0.get_dataset_size() == 2
+    assert ds_shard_3_0.get_dataset_size() == 2
 
 
 def test_imagenet_tf_file_dataset_size():
     ds_total = ds.TFRecordDataset(IMAGENET_TFFILE_DIR)
+    assert ds_total.get_dataset_size() == 12
     assert ds_total.get_dataset_size() == 12
 
     ds_shard_1_0 = ds.TFRecordDataset(IMAGENET_TFFILE_DIR, num_shards=1, shard_id=0)
@@ -52,10 +55,12 @@ def test_imagenet_tf_file_dataset_size():
 
     ds_shard_3_0 = ds.TFRecordDataset(IMAGENET_TFFILE_DIR, num_shards=3, shard_id=0)
     assert ds_shard_3_0.get_dataset_size() == 4
+    assert ds_shard_3_0.get_dataset_size() == 4
 
 
 def test_mnist_dataset_size():
     ds_total = ds.MnistDataset(MNIST_DATA_DIR)
+    assert ds_total.get_dataset_size() == 10000
     assert ds_total.get_dataset_size() == 10000
 
     ds_shard_1_0 = ds.MnistDataset(MNIST_DATA_DIR, num_shards=1, shard_id=0)
@@ -66,10 +71,12 @@ def test_mnist_dataset_size():
 
     ds_shard_3_0 = ds.MnistDataset(MNIST_DATA_DIR, num_shards=3, shard_id=0)
     assert ds_shard_3_0.get_dataset_size() == 3334
+    assert ds_shard_3_0.get_dataset_size() == 3334
 
 
 def test_manifest_dataset_size():
     ds_total = ds.ManifestDataset(MANIFEST_DATA_FILE)
+    assert ds_total.get_dataset_size() == 4
     assert ds_total.get_dataset_size() == 4
 
     ds_shard_1_0 = ds.ManifestDataset(MANIFEST_DATA_FILE, num_shards=1, shard_id=0)
@@ -80,10 +87,12 @@ def test_manifest_dataset_size():
 
     ds_shard_3_0 = ds.ManifestDataset(MANIFEST_DATA_FILE, num_shards=3, shard_id=0)
     assert ds_shard_3_0.get_dataset_size() == 2
+    assert ds_shard_3_0.get_dataset_size() == 2
 
 
 def test_cifar10_dataset_size():
     ds_total = ds.Cifar10Dataset(CIFAR10_DATA_DIR)
+    assert ds_total.get_dataset_size() == 10000
     assert ds_total.get_dataset_size() == 10000
 
     ds_shard_1_0 = ds.Cifar10Dataset(CIFAR10_DATA_DIR, num_shards=1, shard_id=0)
@@ -97,10 +106,12 @@ def test_cifar10_dataset_size():
 
     ds_shard_7_0 = ds.Cifar10Dataset(CIFAR10_DATA_DIR, num_shards=7, shard_id=0)
     assert ds_shard_7_0.get_dataset_size() == 1429
+    assert ds_shard_7_0.get_dataset_size() == 1429
 
 
 def test_cifar100_dataset_size():
     ds_total = ds.Cifar100Dataset(CIFAR100_DATA_DIR)
+    assert ds_total.get_dataset_size() == 10000
     assert ds_total.get_dataset_size() == 10000
 
     ds_shard_1_0 = ds.Cifar100Dataset(CIFAR100_DATA_DIR, num_shards=1, shard_id=0)
@@ -110,4 +121,5 @@ def test_cifar100_dataset_size():
     assert ds_shard_2_0.get_dataset_size() == 5000
 
     ds_shard_3_0 = ds.Cifar100Dataset(CIFAR100_DATA_DIR, num_shards=3, shard_id=0)
+    assert ds_shard_3_0.get_dataset_size() == 3334
     assert ds_shard_3_0.get_dataset_size() == 3334
