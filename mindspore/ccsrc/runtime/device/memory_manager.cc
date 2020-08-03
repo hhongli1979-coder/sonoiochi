@@ -18,6 +18,7 @@
 #include "backend/session/anf_runtime_algorithm.h"
 #include "utils/ms_context.h"
 using mindspore::memreuse::BestFitMemReuse;
+using mindspore::memreuse::MemReuseChecker;
 using mindspore::memreuse::MemReuseUtilPtr;
 namespace mindspore {
 namespace device {
@@ -40,6 +41,10 @@ void MemoryManager::MallocReusedDynamicMem(const session::KernelGraph *graph) {
   bestfit_mem_reuse->Reuse(mem_reuse_util_ptr.get());
   size_t total_allocated_size = bestfit_mem_reuse->GetAllocatedSize();
   MS_LOG(INFO) << "TotalReuseDynamicSize [" << total_allocated_size << "]";
+#ifdef MEM_REUSE_DEBUG
+  MemReuseChecker::GetInstance().CheckMemReuseIR(mem_reuse_util_ptr->total_refs_list(),
+                                                 mem_reuse_util_ptr->kernel_def_ptr_list(), graph);
+#endif
   mem_reuse_util_ptr_ = mem_reuse_util_ptr;
   auto base_ptr = MallocDynamicMem(total_allocated_size, false);
   mem_reuse_util_ptr_->set_mem_base(base_ptr);
@@ -57,7 +62,7 @@ uint8_t *MemoryManager::MallocOutputMem(const AnfNodePtr &node, size_t index, Me
     }
     if (type == kStaticMem) {
       ptr = MallocStaticMem(size, communication_mem);
-    } else if (type == kReuseDynamicCommMem) {
+    } else if (type == kReuseDynamicMem) {
       MS_EXCEPTION_IF_NULL(mem_reuse_util_ptr_);
       ptr = mem_reuse_util_ptr_->GetNodeOutputPtr(node, index);
     } else {

@@ -40,7 +40,7 @@ static constexpr int kDynamicMem = -1;
 static constexpr int kWorkspaceMem = 1;
 static constexpr size_t kTotalSize = 0;
 enum Status { kUnused, kReused };
-enum MemType { kNew, kInStreamReuse, kBetweenStreamReuse, kKernelDependenceReuse };
+enum MemType { kNew, kInStreamReuse, kBetweenStreamReuse };
 class Membuf {
  public:
   Membuf() = default;
@@ -75,13 +75,9 @@ class BestFitMemReuse {
    */
   void AssignNodeOutputOffset();
   /**
-   * Assign output tensor memory offset of common kernel
-   */
-  void AssignCommonNodeOutputOffset();
-  /**
    * Assign output tensor memory offset of communication kernel
    */
-  void AssignCommunicationNodeOutputOffset();
+  void AllocCommunicationRefMem(std::shared_ptr<KernelRefCount> &tensor_desc);
   /**
    * Update input tensor's status of current kernel, and the status of membuf used by current kernel
    */
@@ -166,8 +162,7 @@ class BestFitMemReuse {
   size_t total_refinput_size{0};
   size_t total_refoutput_size{0};
   size_t total_comm_reuse_size{0};
-  size_t total_comm_output_reuse_size{0};
-  size_t total_comm_not_reuse_size{0};
+  void AllocCommonRefMem(std::shared_ptr<KernelRefCount> &tensor_desc);
 };
 }  // namespace memreuse
 }  // namespace mindspore

@@ -169,16 +169,20 @@ void MemReuseChecker::CheckMemReuseIR(const KernelRefCountPtrList &total_refs_li
   }
   ofs << "all_tensor_refs:\n";
   ofs << "index:"
+      << "\toffset:"
       << "\tsize:"
       << "\trefcount:"
-      << "\ttype:\n";
+      << "\ttype:"
+      << "\tkernel_index:"
+      << "\tcomm_tensor_list:\n";
   for (auto &ref : total_refs_list) {
-    ofs << "%" << ref->index_ << "T"
-        << "\t"
-        << "#" << ref->size_ << "S"
-        << "\t" << ref->ref_count_ << "C"
-        << "\t" << ref->type_ << "t"
-        << "\n";
+    ofs << "%" << ref->index_ << "T\t"
+        << "$" << ref->offset_ << "O\t"
+        << "#" << ref->size_ << "S\t" << ref->ref_count_ << "C\t" << ref->type_ << "t\t" << ref->kernel_index_ << "K\t";
+    for (auto &comm_ref : ref->comm_tensor_list) {
+      ofs << comm_ref << "  ";
+    }
+    ofs << "\n";
   }
   ofs << "kernel_def exc_order:\n";
   int def_idx = 0;
@@ -243,7 +247,7 @@ bool MemReuseChecker::CheckGraphOutputAssigned(const session::KernelGraph *graph
 void MemReuseChecker::ExportMemOpIr(const KernelDef *def, std::ofstream &ofs, int def_idx) {
   auto scope_name = def->scope_full_name();
   std::string split_name = GetSplitName(scope_name);
-  ofs << "$" << def_idx << "\t" << split_name << "\t" << static_cast<int>(def->type_) << "\t";
+  ofs << "$" << def_idx << "\t" << split_name << "\t";
   ofs << "inputs[";
   for (auto &in : def->inputs_) {
     for (auto &in_ref : in.second) {

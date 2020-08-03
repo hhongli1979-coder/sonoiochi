@@ -506,10 +506,6 @@ void KernelRuntime::AssignCommunicationNodeOutputMem(MemType type, const AnfNode
     align_size_list.emplace_back(mem_size);
   }
 
-  if (type == kReuseDynamicMem) {
-    // reuse communication op's all outputs' memory
-    type = kReuseDynamicCommMem;
-  }
   uint8_t *output_ptr = nullptr;
   for (size_t j = 0; j < align_size_list.size(); ++j) {
     std::string output_format = AnfAlgo::GetOutputFormat(node, j);

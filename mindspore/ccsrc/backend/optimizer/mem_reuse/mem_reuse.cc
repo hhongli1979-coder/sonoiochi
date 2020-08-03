@@ -48,6 +48,7 @@ bool MemReuseUtil::InitDynamicOutputKernelRef() {
       KernelRefCountPtrList kernel_refs;
       bool is_comm_op = AnfAlgo::IsCommunicationOp(kernel_cnode);
       size_t output_index = 0;
+      KernelRefCountPtr first_comm_kernel_ref;
       for (auto size : output_sizes) {
         total_dy_size_ += size;
         // do not MallocDynamicMem just record this
@@ -57,7 +58,14 @@ bool MemReuseUtil::InitDynamicOutputKernelRef() {
         kernel_ref->stream_id_ = curr_stream_id;
         kernel_ref->SetKernelRefCountInfo(index, size, kDynamicRefCount);
         if (is_comm_op) {
-          kernel_ref->type_ = kCommReuse;
+          if (output_index == 0) {
+            kernel_ref->type_ = kCommFirstAllocRef;
+            first_comm_kernel_ref = kernel_ref;
+            first_comm_kernel_ref->comm_tensor_list.push_back(kernel_ref->index_);
+          } else {
+            kernel_ref->type_ = kCommReuse;
+            first_comm_kernel_ref->comm_tensor_list.push_back(kernel_ref->index_);
+          }
         } else {
           session::AnfWithOutIndex out_pair(kernel_cnode, output_index);
           if (graph_->IsInRefOutputMap(out_pair)) {
@@ -182,15 +190,15 @@ void MemReuseUtil::SetInputMap(const CNodePtr &kernel, KernelDef *kernel_def_ptr
   auto key = kernel.get();
   bool is_comm_op = AnfAlgo::IsCommunicationOp(kernel);
   size_t input_tensor_num = AnfAlgo::GetInputTensorNum(kernel);
+  std::vector<size_t> comm_tensor_list;
+  std::map<size_t, KernelRefCountPtr> comm_tensor_map;
   for (size_t i = 0; i < input_tensor_num; ++i) {
     auto ref_ptr = GetKernelInputRef(kernel, i);
     if (ref_ptr != nullptr) {
       if (is_comm_op) {
-        if (input_tensor_num == 1) {
-          ref_ptr->type_ = kCommReuse;
-        } else {
-          ref_ptr->type_ = kCommNotReuse;
-        }
+        ref_ptr->type_ = kCommReuse;
+        comm_tensor_list.push_back(ref_ptr->index_);
+        comm_tensor_map.insert(std::make_pair(ref_ptr->index_, ref_ptr));
       }
 
       if (ref_ptr->reftype() == kStaticRefCount) {
@@ -205,6 +213,12 @@ void MemReuseUtil::SetInputMap(const CNodePtr &kernel, KernelDef *kernel_def_ptr
       }
     }
   }
+
+  if (is_comm_op) {
+    KernelRefCountPtr first_exec_comm_kernel_ref = comm_tensor_map.begin()->second;
+    first_exec_comm_kernel_ref->type_ = kCommFirstAllocRef;
+    first_exec_comm_kernel_ref->comm_tensor_list = comm_tensor_list;
+  }
 }
 
 void MemReuseUtil::SetOutputMap(const CNodePtr &kernel, KernelDef *kernel_def_ptr) {
@@ -218,6 +232,7 @@ void MemReuseUtil::SetOutputMap(const CNodePtr &kernel, KernelDef *kernel_def_pt
     KernelRefCountPtr kernel_ref = kernel_output_refs_[key][k];
     if (iter == kernel_def_ptr->outputs_.end()) {
       kernel_def_ptr->outputs_[key].push_back(kernel_ref);
+      kernel_ref->kernel_index_ = kernel_def_ptr->index_;
     } else {
       iter->second.push_back(kernel_ref);
     }
@@ -282,8 +297,10 @@ KernelRefCountPtr MemReuseUtil::GetKernelInputRef(const CNodePtr &kernel, size_t
 
 void MemReuseUtil::SetKernelDefMap() {
   auto kernel_cnodes = graph_->execution_order();
+  size_t index = 0;
   for (auto &kernel : kernel_cnodes) {
     KernelDefPtr kernel_def_ptr = std::make_shared<KernelDef>();
+    kernel_def_ptr->index_ = index;
     kernel_def_ptr->set_kernel_name(AnfAlgo::GetCNodeName(kernel));
     kernel_def_ptr->set_scope_full_name(kernel->fullname_with_scope());
     kernel_def_ptr->set_stream_id(AnfAlgo::GetStreamId(kernel));
@@ -293,12 +310,8 @@ void MemReuseUtil::SetKernelDefMap() {
     auto key = kernel.get();
     kernel_def_ptr->set_input_refs(kernel_def_ptr->inputs_[key]);
     kernel_def_ptr->set_output_refs(kernel_def_ptr->outputs_[key]);
-    if (AnfAlgo::IsCommunicationOp(kernel)) {
-      kernel_def_ptr->type_ = kCommunicationNode;
-    } else {
-      kernel_def_ptr->type_ = kCommonNode;
-    }
     kernel_def_ptr_list_.push_back(kernel_def_ptr);
+    index++;
     kernel_map_[key] = kernel_def_ptr;
   }
   SetKernelDefInputs();
