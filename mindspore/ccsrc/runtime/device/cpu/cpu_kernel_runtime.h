@@ -42,6 +42,8 @@ class CPUKernelRuntime : public KernelRuntime {
                        VectorRef *outputs, std::vector<tensor::TensorPtr> *need_sync_outputs);
   void IncreaseSummaryRefCount(const session::NamedSummaryOutputs &summary_outputs);
   void DecreaseSummaryRefCount(const session::NamedSummaryOutputs &summary_outputs);
+  bool GenExecutor(const session::KernelGraph *graph) override { return true; }
+  bool RunExecutorAsync(const session::KernelGraph *graph) override { return true; }
 
  protected:
   bool SyncStream() override { return true; };
