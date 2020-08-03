@@ -200,7 +200,9 @@ if(BUILD_CONVERTER)
             ${LITE_DIR}/src/gllo/common/utils.cc
             ${LITE_DIR}/src/gllo/fusion/conv_biasadd_fusion.cc
             ${LITE_DIR}/src/gllo/fusion/conv_activation_fusion.cc
+            ${LITE_DIR}/src/gllo/fusion/conv_transform_fusion.cc
             ${LITE_DIR}/src/gllo/fusion/conv_scale_fusion.cc
+            ${LITE_DIR}/src/gllo/fusion/conv_bn_fusion.cc
             )
 endif()
 ### train
@@ -265,6 +267,8 @@ if (SUPPORT_GPU)
     set(TEST_SRC
             ${TEST_SRC}
             ${TEST_DIR}/ut/stc/runtime/kernel/opencl/matmul_tests.cc
+            ${TEST_DIR}/ut/stc/runtime/kernel/opencl/depthwise_conv2d_tests.cc
+            ${TEST_DIR}/ut/stc/runtime/kernel/opencl/concat_tests.cc
             ${TEST_DIR}/ut/stc/runtime/kernel/opencl/softmax_cl_tests.cc
             )
 endif()
