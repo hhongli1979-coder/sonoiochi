@@ -318,7 +318,9 @@ class Parameter : public ANode {
 
   virtual void set_hash_code(const std::uint64_t hash_code) const { hash_code_ = hash_code; }
   std::uint64_t hash() const override {
-    if (hash_code_ != 0) { return hash_code_; }
+    if (hash_code_ != 0) {
+      return hash_code_;
+    }
     return std::hash<const Parameter *>{}(this);
   }
 
