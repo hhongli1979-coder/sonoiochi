@@ -1136,24 +1136,6 @@ OpParameter *PopulatePriorBoxParameter(const lite::Primitive *primitive) {
   return reinterpret_cast<OpParameter *>(prior_box_param);
 }
 
-SpaceToBatchParameter *PopulateSpaceToBatchParam(const lite::Primitive *primitive) {
-  SpaceToBatchParameter *parameter = new (std::nothrow) SpaceToBatchParameter();
-  if (parameter == nullptr) {
-    MS_LOG(ERROR) << "new SpaceToBatchParameter failed.";
-    return nullptr;
-  }
-  parameter->op_parameter_.type_ = primitive->Type();
-  auto block_sizes = ((lite::SpaceToBatch *)primitive)->BlockSizes();
-  (void)memcpy(parameter->block_sizes_, (block_sizes.data()), block_sizes.size() * sizeof(int));
-  auto paddings = ((lite::SpaceToBatch *)primitive)->Paddings();
-  (void)memcpy(parameter->paddings_, (paddings.data()), paddings.size() * sizeof(int));
-  auto in_shape = ((lite::SpaceToBatch *)primitive)->InShape();
-  (void)memcpy(parameter->in_shape_, (in_shape.data()), in_shape.size() * sizeof(int));
-  auto padded_in_shape = ((lite::SpaceToBatch *)primitive)->PaddedInShape();
-  (void)memcpy(parameter->padded_in_shape_, (padded_in_shape.data()), padded_in_shape.size() * sizeof(int));
-  return parameter;
-}
-
 PopulateParameterRegistry::PopulateParameterRegistry() {
   populate_parameter_funcs_[schema::PrimitiveType_SoftMax] = PopulateSoftmaxParameter;
   populate_parameter_funcs_[schema::PrimitiveType_Activation] = PopulateActivationParameter;
