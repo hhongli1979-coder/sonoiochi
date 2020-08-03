@@ -23,7 +23,7 @@ namespace mindspore::lite {
 std::unique_ptr<QuantParamT> GetTensorQuantParam(const std::unique_ptr<TensorT> &tensor) {
   MS_ASSERT(tensor != nullptr);
   auto &quantParams = tensor->quantParams;
-  if (quantParams.size() >= 1) {
+  if (!quantParams.empty()) {
     return std::move(CopyQuantParamT(quantParams.front()));
   } else {
     return nullptr;

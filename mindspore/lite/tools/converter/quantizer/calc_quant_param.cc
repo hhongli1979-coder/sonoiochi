@@ -112,11 +112,11 @@ int CommonCalcer::Calc(schema::MetaGraphT &subGraph, schema::CNodeT &node) {
     return status;
   }
   if (inputParamDone != node.inputIndex.size()) {
-    // MS_LOGW("Can not determine inputTensor quantParam, node %s", node.name.c_str());
+    MS_LOG(ERROR) <<"Can not determine inputTensor quantParam, node "<< node.name.c_str();
     return RET_ERROR;
   }
   if (outputParamDone != node.outputIndex.size()) {
-    // MS_LOGW("Can not determine outputTensor quantParam, node %s", node.name.c_str());
+     MS_LOG(ERROR) <<"Can not determine outputTensor quantParam, node "<< node.name.c_str();
     return RET_ERROR;
   }
   return RET_OK;

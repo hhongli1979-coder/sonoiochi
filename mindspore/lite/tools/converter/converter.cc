@@ -68,7 +68,7 @@ class MindsporeImporter : public Converter {
 MetaGraphT *Converter::Convert(const converter::Flags *flag) {
   // parse the model and weight file to generate inference data structure
   FuncGraphPtr graph = nullptr;
-  MetaGraphT *meta_graph = nullptr;
+//  MetaGraphT *meta_graph = nullptr;
   if (flag->fmk == converter::FmkType_MS) {
     MS_ASSERT(nullptr != modelImporter);
     modelImporter->Import();
@@ -77,18 +77,18 @@ MetaGraphT *Converter::Convert(const converter::Flags *flag) {
     MS_ASSERT(nullptr != modelParser);
     const std::string modelFile = flag->modelFile;
     const std::string weightFile = flag->weightFile;
-    meta_graph = modelParser->Parse(modelFile, weightFile);
+    MetaGraphT *meta_graph = modelParser->Parse(modelFile, weightFile);
     if (meta_graph == nullptr) {
       MS_LOG(ERROR) << "Parse to metaGraph return nullptr";
       return nullptr;
     }
-    // todo hangangqiang
-//    graph = ModelParser::Fb2Anf(meta_graph);
+    // TODO(hangangqiang)
+    graph = ModelParser::Fb2Anf(meta_graph);
   }
-//  if (graph == nullptr) {
-//    MS_LOG(ERROR) << "Parser/Import model return nullptr";
-//    return nullptr;
-//  }
+  if (graph == nullptr) {
+    MS_LOG(ERROR) << "Parser/Import model return nullptr";
+    return nullptr;
+  }
 
 //  auto newGraph = anfTransform->Transform(graph);
 
@@ -109,11 +109,11 @@ MetaGraphT *Converter::Convert(const converter::Flags *flag) {
   }
 
   // anf -- fb
-//  auto meta_graph = Export(graph);
-//  if (meta_graph == nullptr) {
-//    MS_LOG(ERROR) << "Export to meta_graph return nullptr";
-//    return nullptr;
-//  }
+  auto meta_graph = Export(graph);
+  if (meta_graph == nullptr) {
+    MS_LOG(ERROR) << "Export to meta_graph return nullptr";
+    return nullptr;
+  }
 
   // transform
   transform->SetGraphDef(meta_graph);
@@ -125,6 +125,8 @@ MetaGraphT *Converter::Convert(const converter::Flags *flag) {
   }
   return meta_graph;
 }
+
+
 void Converter::CreateQuantizer(FuncGraphPtr funcGraph, const converter::Flags *flags) {
   auto type = flags->quantType;
   switch (type) {
