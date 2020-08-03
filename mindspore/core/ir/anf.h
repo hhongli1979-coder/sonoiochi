@@ -245,9 +245,7 @@ class CNode : public AnfNode {
   const ValuePtr &forward() const { return forward_; }
 
   bool stop_gradient() const { return stop_gradient_; }
-  void set_stop_gradient(bool stop_gradient) {
-    stop_gradient_ = stop_gradient;
-  }
+  void set_stop_gradient(bool stop_gradient) { stop_gradient_ = stop_gradient; }
 
   std::string fullname_with_scope() override;
   void set_fullname_with_scope(const std::string full_name) { fullname_with_scope_ = full_name; }
