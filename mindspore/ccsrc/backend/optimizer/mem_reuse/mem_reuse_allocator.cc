@@ -45,33 +45,6 @@ void BestFitMemReuse::InitMemReuseInfo(const MemReuseUtil *mem_reuse_util_ptr) {
 #endif
 }
 
-void BestFitMemReuse::InitKernelDependence() {
-  for (const auto &kernel : op_ptr_list_) {
-    std::set<KernelDefPtr> front;
-    std::queue<KernelDefPtr> to_visit;
-    to_visit.push(kernel);
-    // find all kernels before current kernel
-    while (!to_visit.empty()) {
-      auto curr = to_visit.front();
-      to_visit.pop();
-      if (front.count(curr)) {
-        continue;
-      }
-      front.insert(curr);
-      auto iter = kernel_front_map_.find(curr);
-      if (iter != kernel_front_map_.end()) {
-        auto visited_front = iter->second;
-        front.insert(visited_front.begin(), visited_front.end());
-        continue;
-      }
-      for (const auto &input : curr->input_kernels()) {
-        to_visit.push(input);
-      }
-    }
-    kernel_front_map_[kernel] = front;
-  }
-}
-
 bool BestFitMemReuse::IsUsable(const KernelDefPtr &kernel_curr, const MembufPtr &mem_buf) {
   // determine whether the kernel_curr can reuse kernel_prev's output tensor membuf
   MS_EXCEPTION_IF_NULL(kernel_curr);
@@ -118,17 +91,6 @@ bool BestFitMemReuse::IsUsable(const KernelDefPtr &kernel_curr, const MembufPtr 
 
   if (reuse_between_streams) {
     mem_buf->type_ = kBetweenStreamReuse;
-    return true;
-  }
-
-  auto iter = kernel_front_map_.find(kernel_curr);
-  if (iter == kernel_front_map_.end()) {
-    MS_LOG(EXCEPTION) << kernel_curr->scope_full_name() << " is not init.";
-  }
-  auto kernel_curr_front = iter->second;
-  auto depend_count = kernel_curr_front.count(kernel_prev);
-  if (depend_count) {
-    mem_buf->type_ = kKernelDependenceReuse;
     return true;
   }
 
@@ -483,7 +445,6 @@ void BestFitMemReuse::CheckMembufIndx(size_t membuf_index) const {
 void BestFitMemReuse::Reuse(const MemReuseUtil *mem_reuse_util_ptr) {
   MS_EXCEPTION_IF_NULL(mem_reuse_util_ptr);
   InitMemReuseInfo(mem_reuse_util_ptr);
-  InitKernelDependence();
   KernelDefPtr pre_op = nullptr;
 #ifdef MEM_REUSE_DEBUG
   size_t op_num = 0;
@@ -521,8 +482,6 @@ void BestFitMemReuse::Reuse(const MemReuseUtil *mem_reuse_util_ptr) {
 #ifdef MEM_REUSE_DEBUG
   MemReuseChecker::GetInstance().ExportMembufInfoIR();
   MemReuseChecker::GetInstance().ExportAddNewMmebufIR();
-  MemReuseChecker::GetInstance().set_kernel_front_map(kernel_front_map_);
-  MemReuseChecker::GetInstance().ExportKernelDependence();
 #endif
 }
 }  // namespace memreuse

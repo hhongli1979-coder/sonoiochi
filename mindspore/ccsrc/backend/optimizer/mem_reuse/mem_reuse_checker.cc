@@ -193,27 +193,6 @@ void MemReuseChecker::CheckMemReuseIR(const KernelRefCountPtrList &total_refs_li
   ofs.close();
 }
 
-void MemReuseChecker::ExportKernelDependence() {
-  std::string filename = "./memreuse_dependence.ir";
-  std::ofstream ofs(filename);
-  if (!ofs.is_open()) {
-    MS_LOG(ERROR) << "Open file [" << filename << "] failed!";
-    return;
-  }
-  size_t i = 0;
-  for (const auto &kernel_front : kernel_front_map_) {
-    auto kernel = kernel_front.first;
-    auto front = kernel_front.second;
-    ofs << "[" << i++ << "] " << kernel->scope_full_name() << "\n";
-    for (const auto &node : front) {
-      ofs << node->scope_full_name() << "\n";
-    }
-    ofs << "\n\n";
-  }
-
-  ofs.close();
-}
-
 bool MemReuseChecker::CheckGraphOutputAssigned(const session::KernelGraph *graph) {
   // set real graph output node to be special who's refcount equal kMaxRefCount
   for (const auto &output : graph->outputs()) {

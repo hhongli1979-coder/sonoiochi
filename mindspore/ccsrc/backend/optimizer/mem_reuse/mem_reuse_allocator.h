@@ -134,10 +134,6 @@ class BestFitMemReuse {
    * @return bool
    */
   bool IsUsable(const KernelDefPtr &kernel_curr, const MembufPtr &mem_buf);
-  /**
-   * init the dependence of all kernels in the graph
-   */
-  void InitKernelDependence();
   // set tensor_def and op_def
   void set_tensor_ptr_list(const std::vector<KernelRefCountPtr> &tensor_ptr_list) {
     tensor_ptr_list_ = tensor_ptr_list;
@@ -156,8 +152,6 @@ class BestFitMemReuse {
   std::vector<KernelDefPtr> op_ptr_list_;
   // Memory block information sequence, temporary variables
   std::vector<MembufPtr> membuf_ptr_list_;
-  // kernel_front_map_, key: the kernel_def, value: kernels before this kernel_def
-  std::map<KernelDefPtr, std::set<KernelDefPtr>> kernel_front_map_;
   std::vector<std::vector<uint32_t>> stream_groups_;
   size_t total_refinput_size{0};
   size_t total_refoutput_size{0};
