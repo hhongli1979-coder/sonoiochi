@@ -21,7 +21,7 @@
 namespace mindspore::lite {
 int Executor::Run(std::vector<tensor::Tensor *> &inputs, std::vector<tensor::Tensor *> &outputs,
                   std::vector<kernel::LiteKernel *> &kernels, Allocator *allocator,
-                  const kernel::KernelCallBack &before, const kernel::KernelCallBack &after) {
+                  const session::KernelCallBack &before, const session::KernelCallBack &after) {
   MS_ASSERT(nullptr != allocator);
   for (auto &inTensor : inputs) {
     if (inTensor == nullptr) {
@@ -41,11 +41,13 @@ int Executor::Run(std::vector<tensor::Tensor *> &inputs, std::vector<tensor::Ten
       MS_ASSERT(nullptr != output);
       output->MallocData();
     }
-    kernel::CallBackParam callbackParam;
-    callbackParam.name_callback_aram = kernel->Name();
+    session::CallBackParam callbackParam;
+    callbackParam.nodeName = kernel->Name();
+    callbackParam.nodeType = kernel->type_str();
 
     if (before != nullptr) {
-      if (!before(kernel->GetInputs(), kernel->GetOutputs(), callbackParam)) {
+      if (!before(TurnTensorToLiteTensor(kernel->GetInputs()),
+                  TurnTensorToLiteTensor(kernel->GetOutputs()), callbackParam)) {
         MS_LOG(ERROR) << "run kernel before_callback failed, name: " << kernel->Name();
       }
     }
@@ -56,7 +58,8 @@ int Executor::Run(std::vector<tensor::Tensor *> &inputs, std::vector<tensor::Ten
     }
 
     if (after != nullptr) {
-      if (!after(kernel->GetInputs(), kernel->GetOutputs(), callbackParam)) {
+      if (!after(TurnTensorToLiteTensor(kernel->GetInputs()),
+                 TurnTensorToLiteTensor(kernel->GetOutputs()), callbackParam)) {
         MS_LOG(ERROR) << "run kernel after_callback failed, name: " << kernel->Name();
       }
     }

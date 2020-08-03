@@ -222,6 +222,9 @@ class LiteTensor : public mindspore::tensor::MSTensor {
 };
 
 using TensorPtr = std::shared_ptr<tensor::Tensor>;
+
+std::vector<tensor::LiteTensor *> *TurnTensorToLiteTensor(std::vector<tensor::Tensor *> data);
+
 }  // namespace tensor
 }  // namespace lite
 }  // namespace mindspore
