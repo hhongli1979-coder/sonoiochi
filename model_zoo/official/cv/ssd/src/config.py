@@ -75,4 +75,8 @@ config = ed({
     # if coco used, `image_dir` and `anno_path` are useless.
     "image_dir": "",
     "anno_path": "",
+    #helmet dataset dir
+    "helmet_ori_dir": "",
+    #coccidia dataset dir
+    "coccidia_ori_dir": "",
 })
