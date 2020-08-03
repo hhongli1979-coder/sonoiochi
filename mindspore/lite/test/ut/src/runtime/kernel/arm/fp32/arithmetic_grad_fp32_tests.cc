@@ -83,7 +83,7 @@ std::vector<lite::tensor::Tensor *> GenerateTensorsForTest(const char *test, int
 
 TEST_F(TestArithmeticGradFp32, TestAddGradFp32) {
   auto param = new ArithmeticParameter();
-  param->op_parameter.type_ = PrimitiveType_AddGrad;
+  param->op_parameter_.type_ = PrimitiveType_AddGrad;
   std::vector<lite::tensor::Tensor *> all_tensors =
     GenerateTensorsForTest("./test_data/operators/arithmetic_fp32_1_dy_4_6.bin", 1);
 
@@ -114,7 +114,7 @@ TEST_F(TestArithmeticGradFp32, TestAddGradFp32) {
 
 TEST_F(TestArithmeticGradFp32, TestAddGrad2Fp32) {
   auto param = new ArithmeticParameter();
-  param->op_parameter.type_ = PrimitiveType_AddGrad;
+  param->op_parameter_.type_ = PrimitiveType_AddGrad;
   std::vector<lite::tensor::Tensor *> all_tensors =
     GenerateTensorsForTest("./test_data/operators/arithmetic_fp32_1_dy_4_6.bin", 1);
 
@@ -145,7 +145,7 @@ TEST_F(TestArithmeticGradFp32, TestAddGrad2Fp32) {
 
 TEST_F(TestArithmeticGradFp32, TestAddGrad3Fp32) {
   auto param = new ArithmeticParameter();
-  param->op_parameter.type_ = PrimitiveType_AddGrad;
+  param->op_parameter_.type_ = PrimitiveType_AddGrad;
   std::vector<lite::tensor::Tensor *> all_tensors =
     GenerateTensorsForTest("./test_data/operators/arithmetic_fp32_8_dy_5_4_6.bin", 8);
 
@@ -176,7 +176,7 @@ TEST_F(TestArithmeticGradFp32, TestAddGrad3Fp32) {
 
 TEST_F(TestArithmeticGradFp32, TestSubGradFp32) {
   auto param = new ArithmeticParameter();
-  param->op_parameter.type_ = PrimitiveType_SubGrad;
+  param->op_parameter_.type_ = PrimitiveType_SubGrad;
   std::vector<lite::tensor::Tensor *> all_tensors =
     GenerateTensorsForTest("./test_data/operators/arithmetic_fp32_2_dy_4_6.bin", 2);
 
@@ -207,7 +207,7 @@ TEST_F(TestArithmeticGradFp32, TestSubGradFp32) {
 
 TEST_F(TestArithmeticGradFp32, TestSubGrad2Fp32) {
   auto param = new ArithmeticParameter();
-  param->op_parameter.type_ = PrimitiveType_SubGrad;
+  param->op_parameter_.type_ = PrimitiveType_SubGrad;
   std::vector<lite::tensor::Tensor *> all_tensors =
     GenerateTensorsForTest("./test_data/operators/arithmetic_fp32_3_dy_4_6.bin", 3);
 
@@ -238,7 +238,7 @@ TEST_F(TestArithmeticGradFp32, TestSubGrad2Fp32) {
 
 TEST_F(TestArithmeticGradFp32, TestMulGradFp32) {
   auto param = new ArithmeticParameter();
-  param->op_parameter.type_ = PrimitiveType_MulGrad;
+  param->op_parameter_.type_ = PrimitiveType_MulGrad;
   std::vector<lite::tensor::Tensor *> all_tensors =
     GenerateTensorsForTest("./test_data/operators/arithmetic_fp32_4_dy_4_6.bin", 4);
 
@@ -279,7 +279,7 @@ TEST_F(TestArithmeticGradFp32, TestMulGradFp32) {
 
 TEST_F(TestArithmeticGradFp32, TestMulGrad2Fp32) {
   auto param = new ArithmeticParameter();
-  param->op_parameter.type_ = PrimitiveType_MulGrad;
+  param->op_parameter_.type_ = PrimitiveType_MulGrad;
   std::vector<lite::tensor::Tensor *> all_tensors =
     GenerateTensorsForTest("./test_data/operators/arithmetic_fp32_4_dy_4_6.bin", 4);
 
@@ -310,7 +310,7 @@ TEST_F(TestArithmeticGradFp32, TestMulGrad2Fp32) {
 
 TEST_F(TestArithmeticGradFp32, TestMulGrad3Fp32) {
   auto param = new ArithmeticParameter();
-  param->op_parameter.type_ = PrimitiveType_MulGrad;
+  param->op_parameter_.type_ = PrimitiveType_MulGrad;
   std::vector<lite::tensor::Tensor *> all_tensors =
     GenerateTensorsForTest("./test_data/operators/arithmetic_fp32_9_dy_5_4_6.bin", 9);
 
@@ -341,7 +341,7 @@ TEST_F(TestArithmeticGradFp32, TestMulGrad3Fp32) {
 
 TEST_F(TestArithmeticGradFp32, TestMulGrad4Fp32) {
   auto param = new ArithmeticParameter();
-  param->op_parameter.type_ = PrimitiveType_MulGrad;
+  param->op_parameter_.type_ = PrimitiveType_MulGrad;
   std::vector<lite::tensor::Tensor *> all_tensors =
     GenerateTensorsForTest("./test_data/operators/arithmetic_fp32_9_dy_5_4_6.bin", 9);
 
@@ -372,7 +372,7 @@ TEST_F(TestArithmeticGradFp32, TestMulGrad4Fp32) {
 
 TEST_F(TestArithmeticGradFp32, TestDivGradFp32) {
   auto param = new ArithmeticParameter();
-  param->op_parameter.type_ = PrimitiveType_DivGrad;
+  param->op_parameter_.type_ = PrimitiveType_DivGrad;
   std::vector<lite::tensor::Tensor *> all_tensors =
     GenerateTensorsForTest("./test_data/operators/arithmetic_fp32_5_dy_4_6.bin", 5);
 
@@ -403,7 +403,7 @@ TEST_F(TestArithmeticGradFp32, TestDivGradFp32) {
 
 TEST_F(TestArithmeticGradFp32, TestDivGrad2Fp32) {
   auto param = new ArithmeticParameter();
-  param->op_parameter.type_ = PrimitiveType_DivGrad;
+  param->op_parameter_.type_ = PrimitiveType_DivGrad;
   std::vector<lite::tensor::Tensor *> all_tensors =
     GenerateTensorsForTest("./test_data/operators/arithmetic_fp32_6_dy_4_6.bin", 6);
 
@@ -434,7 +434,7 @@ TEST_F(TestArithmeticGradFp32, TestDivGrad2Fp32) {
 
 TEST_F(TestArithmeticGradFp32, TestDivGrad3Fp32) {
   auto param = new ArithmeticParameter();
-  param->op_parameter.type_ = PrimitiveType_DivGrad;
+  param->op_parameter_.type_ = PrimitiveType_DivGrad;
   std::vector<lite::tensor::Tensor *> all_tensors =
     GenerateTensorsForTest("./test_data/operators/arithmetic_fp32_10_dy_5_4_6.bin", 10);
 
@@ -465,7 +465,7 @@ TEST_F(TestArithmeticGradFp32, TestDivGrad3Fp32) {
 
 TEST_F(TestArithmeticGradFp32, Test3DDivGrad2Fp32) {
   auto param = new ArithmeticParameter();
-  param->op_parameter.type_ = PrimitiveType_DivGrad;
+  param->op_parameter_.type_ = PrimitiveType_DivGrad;
   std::vector<lite::tensor::Tensor *> all_tensors =
     GenerateTensorsForTest("./test_data/operators/arithmetic_fp32_7_dy_4_5_6.bin", 7);
 
