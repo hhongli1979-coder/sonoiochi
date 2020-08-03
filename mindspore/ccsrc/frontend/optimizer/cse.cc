@@ -20,7 +20,9 @@
 #include <vector>
 #include <set>
 #include <unordered_map>
+#include <algorithm>
 #include "./common.h"
+#include "utils/hashing.h"
 
 namespace mindspore {
 /* namespace to support opt */
@@ -41,6 +43,8 @@ BasePtr AbsOf(const AnfNodePtr &node) {
 }
 
 bool CSE::BuildOrderGroupAndDoReplace(const FuncGraphManagerPtr manager) const {
+  auto inst = HashMapCache::get_instance();
+  inst->clear();
   bool changed = false;
   for (FuncGraphPtr fg : manager->func_graphs()) {
     MS_EXCEPTION_IF_NULL(fg);
@@ -54,20 +58,14 @@ bool CSE::BuildOrderGroupAndDoReplace(const FuncGraphManagerPtr manager) const {
       if (hashes.find(node) != hashes.end()) {
         continue;
       }
-
       std::size_t h = 0;
       if (node->isa<ValueNode>()) {
         ValueNodePtr value_node = node->cast<ValueNodePtr>();
         auto value = value_node->value();
         MS_EXCEPTION_IF_NULL(value);
-        h = hash_combine(value->hash(), (AbsOf(value_node)->hash()));
+        h = node->hash();
       } else if (node->isa<CNode>()) {
-        auto cnode = node->cast<CNodePtr>();
-        auto &inputs = cnode->inputs();
-        size_t init = 0;
-        h = std::accumulate(inputs.begin(), inputs.end(), init, [&hashes](std::size_t hash, const AnfNodePtr &node_in) {
-          return hash_combine(hash, hashes[node_in]);
-        });
+        h = node->hash();
       } else if (node->isa<Parameter>()) {
         h = node->hash();
       } else {
@@ -86,7 +84,7 @@ bool CSE::BuildOrderGroupAndDoReplace(const FuncGraphManagerPtr manager) const {
 
     changed = DoReplace(manager, order_group, &groups) || changed;
   }
-
+  inst->clear();
   return changed;
 }
 // The op like print, summary, or the op do not has true output, and always as a depend node input.
@@ -119,6 +117,31 @@ bool CSE::CheckRandomEffect(const AnfNodePtr &main, const AnfNodePtr &node) cons
   return has_random_effect;
 }
 
+bool CSE::CheckInputsHashEqual(const std::vector<AnfNodePtr> &inp1, const std::vector<AnfNodePtr> &inp2) const {
+  if (inp1.size() != inp2.size()) {
+    return false;
+  }
+  std::vector<std::size_t> hash1;
+  std::vector<std::size_t> hash2;
+  for (size_t j = 0; j < inp1.size(); ++j) {
+    MS_EXCEPTION_IF_NULL(inp1[j]);
+    MS_EXCEPTION_IF_NULL(inp2[j]);
+    hash1.push_back(inp1[j]->hash());
+    hash2.push_back(inp2[j]->hash());
+  }
+  auto prim = GetValueNode<PrimitivePtr>(inp1[0]);
+  if (prim != nullptr && IsInputInterchangeable(prim->name())) {
+    std::sort(hash1.begin() + 1, hash1.end());
+    std::sort(hash2.begin() + 1, hash2.end());
+  }
+  for (size_t j = 0; j < inp1.size(); ++j) {
+    if (hash1[j] != hash2[j]) {
+      return false;
+    }
+  }
+  return true;
+}
+
 bool CSE::CheckReplace(const AnfNodePtr &main, const AnfNodePtr &node, bool check_side_effect) const {
   MS_EXCEPTION_IF_NULL(main);
   MS_EXCEPTION_IF_NULL(node);
@@ -136,38 +159,12 @@ bool CSE::CheckReplace(const AnfNodePtr &main, const AnfNodePtr &node, bool chec
     }
     const auto &inp1 = c_main->inputs();
     const auto &inp2 = c_node->inputs();
-    if (inp1.size() != inp2.size()) {
-      return false;
-    }
-    for (size_t j = 0; j < inp1.size(); j++) {
-      auto inp1_j = inp1[j];
-      auto inp2_j = inp2[j];
-      MS_EXCEPTION_IF_NULL(inp1_j);
-      MS_EXCEPTION_IF_NULL(inp2_j);
-      if (!(*inp1_j == *inp2_j)) {
-        // Handle the case of two different Tensor, but with the same value
-        if (IsValueNode<tensor::Tensor>(inp1_j) && IsValueNode<tensor::Tensor>(inp2_j)) {
-          auto tensor1 = GetValueNode<tensor::TensorPtr>(inp1_j);
-          auto tensor2 = GetValueNode<tensor::TensorPtr>(inp2_j);
-          if (tensor1->ValueEqual(*tensor2)) {
-            continue;
-          }
-        } else if (HasSideEffect(inp1_j) && HasSideEffect(inp2_j)) {
-          // When the same side effect node as another two nodes' inputs, we still merge the node.
-          // Because the node only can be the inputs of `depend`, when the `depend` is duplicated merge the depend the
-          // node.
-          if (CheckReplace(inp1_j, inp2_j, false)) {
-            continue;
-          }
-        }
-        return false;
+    if (CheckInputsHashEqual(inp1, inp2)) {
+      if (!CheckRandomEffect(c_main, c_node)) {
+        return true;
       }
     }
-    // When appsame is true, check if has random effect do not merge
-    if (CheckRandomEffect(c_main, c_node)) {
-      return false;
-    }
-    return true;
+    return false;
   }
   // a parameter node.
   return false;

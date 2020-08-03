@@ -224,6 +224,12 @@ class Tensor : public MetaTensor {
 
   std::string id() const { return id_; }
 
+  std::size_t hash() const override {
+    auto hash = MetaTensor::hash();
+    hash = hash_combine(hash, hash64_fvn1a(data_ptr()->data(), data_ptr()->nbytes()));
+    return hash;
+  }
+
  private:
   bool init_flag_{false};
   TensorDataPtr data_{nullptr};

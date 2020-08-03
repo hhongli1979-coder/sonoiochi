@@ -49,7 +49,10 @@ class AbstractBase : public Base {
   ~AbstractBase() override = default;
   MS_DECLARE_PARENT(AbstractBase, Base)
 
-  std::size_t hash() const override { return tid(); }
+  std::size_t hash() const override {
+    return tid();
+  }
+
   std::string ToString() const override;
 
   virtual bool operator==(const AbstractBase &other) const;
@@ -102,7 +105,11 @@ class AbstractScalar : public AbstractBase {
   ~AbstractScalar() override = default;
   MS_DECLARE_PARENT(AbstractScalar, AbstractBase)
 
-  std::size_t hash() const override { return hash_combine({tid(), GetValueTrack()->hash(), GetTypeTrack()->hash()}); }
+  std::size_t hash() const override {
+    auto hash_code = hash64_fvn1a("AbstractScalar");
+    hash_code = hash_combine({hash_code, GetValueTrack()->hash(), GetTypeTrack()->hash()});
+    return hash_combine(hash_code, AbstractBase::hash());
+  }
 
   TypePtr BuildType() const override { return GetTypeTrack(); }
   AbstractBasePtr Clone() const override {
@@ -480,7 +487,7 @@ class AbstractJTagged : public AbstractBase {
   bool operator==(const AbstractBase &other) const override;
   std::string ToString() const override;
   AbstractBasePtr element() { return element_; }
-  std::size_t hash() const override { return hash_combine(tid(), element_->hash()); }
+  std::size_t hash() const override { return hash_combine(hash64_fvn1a("AbstractJTagged"), element_->hash()); }
 
  private:
   AbstractBasePtr element_;
@@ -572,7 +579,8 @@ class AbstractRef : public AbstractBase {
   }
   AbstractBasePtr Join(const AbstractBasePtr &other) override;
   std::size_t hash() const override {
-    return ref_key_->hash() ^ ref_->hash() ^ ref_origin_->hash() ^ (std::hash<uint32_t>{}(this->tid()) << 1);
+    auto hash_code = hash64_fvn1a("AbstractRef");
+    return hash_combine(hash_code, ref_key_->hash(), ref_->hash(), ref_origin_->hash());
   }
 
  private:
