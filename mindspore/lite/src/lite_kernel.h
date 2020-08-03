@@ -77,10 +77,10 @@ class LiteKernel {
   virtual int Run() { return -1; }
 
   std::string Name() { return this->name; }
-virtual void train() {train_mode=true;}
-virtual bool is_train() {return train_mode==true;}
-virtual void eval() { train_mode=false;}
-virtual bool is_eval() {return train_mode==false;}
+  virtual void train() { train_mode = true; }
+  virtual bool is_train() { return train_mode == true; }
+  virtual void eval() { train_mode = false; }
+  virtual bool is_eval() { return train_mode == false; }
   void set_name(const std::string &name) { this->name = name; }
 
   schema::PrimitiveType type() { return (schema::PrimitiveType)this->opParameter->type_; }

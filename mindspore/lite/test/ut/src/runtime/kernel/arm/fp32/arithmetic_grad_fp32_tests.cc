@@ -26,7 +26,7 @@
 
 namespace mindspore {
 
-class TestArithmeticGradFp32 :  public mindspore::Common {
+class TestArithmeticGradFp32 : public mindspore::Common {
  public:
   TestArithmeticGradFp32() {}
 };
@@ -474,7 +474,7 @@ TEST_F(TestArithmeticGradFp32, Test3DDivGrad2Fp32) {
   kernel::KernelKey desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_DivGrad};
   auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
   auto kernel_obj = creator(inputs, outputs, reinterpret_cast<OpParameter *>(param), NULL, desc);
-   kernel_obj->Run();
+  kernel_obj->Run();
 
   float *output_ptr = reinterpret_cast<float *>(outputs[1]->Data());
   printf("==================output data=================\n");

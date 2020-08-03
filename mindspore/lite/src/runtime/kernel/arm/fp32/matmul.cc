@@ -15,11 +15,8 @@
  */
 
 #include "src/runtime/kernel/arm/fp32/matmul.h"
-#include "schema/model_generated.h"
-#include "src/kernel_registry.h"
-#include "src/runtime/runtime_api.h"
-#include "src/runtime/kernel/arm/opclib/fp32/gemm.h"
 #include "src/runtime/kernel/arm/opclib/fp32/matmul.h"
+#include "src/runtime/runtime_api.h"
 #include "include/errorcode.h"
 
 using mindspore::lite::RET_ERROR;
@@ -33,53 +30,6 @@ MatmulCPUKernel::~MatmulCPUKernel() {
   ctx_->allocator->Free(c_r8x8_ptr_);
 }
 
-int MatmulCPUKernel::Init() {
-  auto matmul_param = reinterpret_cast<MatMulParameter *>(opParameter);
-  auto mat_a_tensor = inputs_.at(0);
-  MS_ASSERT(mat_a_tensor != nullptr);
-  auto mat_b_tensor = inputs_.at(1);
-  MS_ASSERT(mat_b_tensor != nullptr);
-  auto mat_c_tensor = outputs_.at(0);
-  MS_ASSERT(mat_c_tensor != nullptr);
-
-  std::vector<int> mat_a_shape = mat_a_tensor->shape();
-  std::vector<int> mat_b_shape = mat_b_tensor->shape();
-  std::vector<int> mat_c_shape = mat_c_tensor->shape();
-
-  if (mat_a_shape.size() != 2 || mat_b_shape.size() != 2 || mat_c_shape.size() != 2) {
-    MS_LOG(ERROR) << "matmul invalid input size";
-  }
-  bool trans_a = matmul_param->a_transpose_;
-  bool trans_b = matmul_param->b_transpose_;
-
-  // M - number of rows of matrix a
-  // N - number of cols of matrix b
-  // K - number of cols of matrix a
-  if (trans_a) {
-    dim_m_ = mat_a_shape[1];
-    dim_k_ = mat_a_shape[0];
-  } else {
-    dim_m_ = mat_a_shape[0];
-    dim_k_ = mat_a_shape[1];
-  }
-
-  if (trans_b) {
-    dim_n_ = mat_b_shape[0];
-  } else {
-    dim_n_ = mat_b_shape[1];
-  }
-
-  // dim_n_ = mat_c_shape[1];
-  std::vector<int> out_shape(2);
-
-  out_shape.at(0) = dim_m_;
-  out_shape.at(1) = dim_n_;
-
-  mat_c_tensor->set_shape(out_shape);
-  mat_c_tensor->set_data_type(mat_a_tensor->data_type());
-
-  return 0;
-}
 int MatmulCPUKernel::ReSize() { return RET_OK; }
 
 int MatmulCPUKernel::Init() {

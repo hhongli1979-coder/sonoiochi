@@ -17,6 +17,7 @@
 #include <cstddef>
 #include <iostream>
 #include "src/common/file_utils.h"
+#include "src/common/file_utils_ext.h"
 
 namespace mindspore {
 namespace lite {
