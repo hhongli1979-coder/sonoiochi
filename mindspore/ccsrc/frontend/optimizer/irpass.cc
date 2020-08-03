@@ -45,6 +45,7 @@
 #include "frontend/optimizer/opt.h"
 #include "frontend/optimizer/irpass/indexed_slices_eliminate.h"
 #include "frontend/optimizer/irpass/sparse_tensor_eliminate.h"
+#include "frontend/optimizer/irpass/sign_side_effect.h"
 
 namespace mindspore {
 namespace opt {
@@ -103,6 +104,10 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
   replace_refkey_by_param_ = MakeSubstitution(std::make_shared<ReplaceRefkeyByParam>(), "replace_refkey_by_param",
                                               IsValueNode<RefKey>, opt::FORCE_RENORM);
   replace_old_param_ = MakeSubstitution(std::make_shared<ReplaceOldParam>(), "replace_old_param", IsParam);
+
+  // Sign side effect
+  sign_side_effect_ = MakeSubstitution(std::make_shared<SignSideEffect>(), "sign_side_effect", IsCNode);
+
   // Gradient transforms
   expand_jprim_ = MakeSubstitution(std::make_shared<ExpandJPrim>(), "expand_jprim", prim::kPrimJ);
   minmaximum_grad_ = MakeSubstitution(std::make_shared<MinMaximumGrad>(), "minmaximum_grad", prim::kPrimTupleGetItem);

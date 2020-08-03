@@ -1621,6 +1621,7 @@ class ApplyMomentum(PrimitiveWithInfer):
                                 outputs=['output'])
         self.is_tbe = context.get_context("device_target") == "Ascend"
         self.is_ge = context.get_context("enable_ge")
+        self.add_prim_attr("_side_effect_flag", True)
 
     def infer_shape(self, v_shape, a_shape, l_shape, g_shape, m_shape):
         if not self.is_ge and self.is_tbe:

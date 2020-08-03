@@ -272,7 +272,7 @@ class ANode : public AnfNode {
 class Parameter : public ANode {
  public:
   explicit Parameter(const FuncGraphPtr &func_graph)
-      : ANode(func_graph), name_(""), has_default_(false), default_param_(nullptr) {}
+      : ANode(func_graph), name_(""), has_default_(false), has_side_effect_(false), default_param_(nullptr) {}
   ~Parameter() override = default;
   MS_DECLARE_PARENT(Parameter, ANode);
 
@@ -287,6 +287,10 @@ class Parameter : public ANode {
     default_param_ = param;
     has_default_ = true;
   }
+
+  void set_has_side_effect(bool has_side_effect) { has_side_effect_ = has_side_effect; }
+  bool has_side_effect() const { return has_side_effect_; }
+
   ParamValuePtr default_param() const { return default_param_; }
 
   bool operator==(const AnfNode &other) const override {
@@ -303,6 +307,7 @@ class Parameter : public ANode {
  private:
   std::string name_;
   bool has_default_;
+  bool has_side_effect_;
   ParamValuePtr default_param_;
 };
 using ParameterPtr = std::shared_ptr<Parameter>;
@@ -420,6 +425,13 @@ PrimitivePtr GetCNodePrimitive(const AnfNodePtr &node);
 
 // used to check whether an AnfNode is a valuenode having some Primitive value
 bool IsPrimitive(const AnfNodePtr &node, const PrimitivePtr &value);
+
+// used to check whether a cnode with a kind of Primitive has side effect
+const char kPrimHasEffect[] = "_side_effect_flag";
+const char kDependHasIOEffect[] = "_depend_io_side_effect_flag";
+const char kDependHasMemEffect[] = "_depend_mem_side_effect_flag";
+const char kDependRwOrder[] = "_depend_rw_order_flag";
+bool IsCNodeHasEffect(const CNodePtr &node, std::string effect_flag = kPrimHasEffect);
 
 // used to check whether a ValueNode has some kind of value
 template <typename T>
