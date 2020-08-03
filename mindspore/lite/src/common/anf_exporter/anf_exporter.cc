@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,6 +27,7 @@
 #include "mindspore/core/ir/primitive.h"
 #include "src/ir/primitive_t_value.h"
 #include "base/core_ops.h"
+#include "src/ir/tensor.h"
 
 namespace mindspore::lite {
 schema::MetaGraphT *AnfExporter::Export(const FuncGraphPtr &funcGraph) {
@@ -98,7 +99,6 @@ schema::MetaGraphT *AnfExporter::Export(const FuncGraphPtr &funcGraph) {
     }
 
     node->primitive = std::unique_ptr<schema::PrimitiveT>(primitiveT_value->GetPrimitiveT());
-    primitiveT_value->SetPrimitiveT(nullptr);
     std::vector<schema::TensorT *> outputs;
     SetOpInputNode(cnode, metaGraphT.get(), node.get());
     SetOpOutputNode(outputs, metaGraphT.get(), node.get());
@@ -113,24 +113,22 @@ schema::MetaGraphT *AnfExporter::Export(const FuncGraphPtr &funcGraph) {
       auto input_quant_params = primitiveT_value->GetInputQuantParams();
       if (input_quant_params.empty()) {
         MS_LOG(WARNING) << "node: " << node->name << " input quant params is empty";
-        continue;
+      } else {
+        std::unique_ptr<schema::QuantParamT> input_quant_param =
+          std::make_unique<schema::QuantParamT>(input_quant_params[0]);
+        tensor_input->quantParams.emplace_back(std::move(input_quant_param));
       }
-
-      std::unique_ptr<schema::QuantParamT> input_quant_param =
-        std::make_unique<schema::QuantParamT>(input_quant_params[0]);
-      tensor_input->quantParams.emplace_back(std::move(input_quant_param));
       // output
       auto output_index = node->outputIndex[0];
       auto tensor_output = metaGraphT->allTensors[output_index].get();
       auto output_quant_params = primitiveT_value->GetOutputQuantParams();
       if (output_quant_params.empty()) {
         MS_LOG(WARNING) << "node: " << node->name << " output quant params is empty";
-        continue;
+      } else {
+        std::unique_ptr<schema::QuantParamT> output_quant_param =
+          std::make_unique<schema::QuantParamT>(output_quant_params[0]);
+        tensor_output->quantParams.emplace_back(std::move(output_quant_param));
       }
-
-      std::unique_ptr<schema::QuantParamT> output_quant_param =
-        std::make_unique<schema::QuantParamT>(output_quant_params[0]);
-      tensor_output->quantParams.emplace_back(std::move(output_quant_param));
       //      // TensorType
       //      valuePtr = primitive->GetAttr(kInputTensorDataType);
       //      if (valuePtr != nullptr) {
@@ -226,9 +224,28 @@ void AnfExporter::SetOpInputNode(const CNodePtr &cnode, schema::MetaGraphT *meta
       nodeIdMap[paramNode->fullname_with_scope()] = meta_graph->allTensors.size();
       fbNode->inputIndex.emplace_back(meta_graph->allTensors.size());
       meta_graph->allTensors.emplace_back(std::move(paramTensor));
+    } else if (inputNode->isa<ValueNode>()) {
+      auto valueNode = inputNode->cast<ValueNodePtr>();
+      auto paramTensor = std::make_unique<schema::TensorT>();
+      auto value = valueNode->value();
+      if (value->isa<lite::tensor::Tensor>()) {
+        auto valueAbstract = valueNode->abstract();
+        auto abstractTensor = utils::cast<abstract::AbstractTensorPtr>(valueAbstract);
+        auto typePtr = abstractTensor->element()->GetTypeTrack();
+        paramTensor->dataType = typePtr->type_id();
+        paramTensor->dims = utils::cast<abstract::ShapePtr>(abstractTensor->BuildShape())->shape();
+        paramTensor->nodeType = schema::NodeType_ValueNode;
+        auto data = value->cast<lite::tensor::TensorPtr>();
+        paramTensor->data.resize(data->Size());
+        memcpy(paramTensor->data.data(), data->Data(), data->Size());
+        nodeIdMap[valueNode->fullname_with_scope()] = meta_graph->allTensors.size();
+        fbNode->inputIndex.emplace_back(meta_graph->allTensors.size());
+        meta_graph->allTensors.emplace_back(std::move(paramTensor));
+      } else {
+        MS_LOG(ERROR) << "Not support value type , need add support.";
+      }
     }
   }
-
   if (isGraphInput) {
     graphInputNodes.emplace_back(fbNode);
   }

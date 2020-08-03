@@ -14,7 +14,6 @@
 # ============================================================================
 
 """Define the grad rules of neural network related operations."""
-import math
 import numpy as np
 from mindspore.ops import _selected_grad_ops as SG
 from mindspore.ops.primitive import constexpr
@@ -632,11 +631,8 @@ def get_bprop_onehot(self):
 @constexpr
 def _range_op(start, limit, delta, dtype):
     """helper function for Grad TopK"""
-    range_op = inner.Range(float(start), float(limit), float(delta))
-    length_input = math.ceil((limit - start) / delta)
-    input_tensor = Tensor(list(range(length_input)), dtype)
-    range_out = range_op(input_tensor)
-    return range_out
+    output_tensor = Tensor(list(range(start, limit, delta)), dtype)
+    return output_tensor
 
 @constexpr
 def _get_1d_shape(in_shape):
@@ -875,6 +871,17 @@ def get_bprop_binary_cross_entropy(self):
     def bprop(x, y, weight, out, dout):
         dx = grad(x, y, dout, weight)
         return dx, zeros_like(y), zeros_like(weight)
+
+    return bprop
+
+@bprop_getters.register(P.KLDivLoss)
+def get_bprop_kl_div_loss(self):
+    """Grad definition for `KLDivLoss` operation."""
+    grad = G.KLDivLossGrad(self.reduction)
+
+    def bprop(x, y, out, dout):
+        dx, dy = grad(x, y, dout)
+        return dx, dy
 
     return bprop
 

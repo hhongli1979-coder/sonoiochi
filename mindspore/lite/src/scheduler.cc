@@ -112,6 +112,11 @@ void Scheduler::ConstructSubgraphs(std::vector<kernel::LiteKernel *> *kernels) {
   for (auto temp_kernels : sub_kernels_list) {
     kernel::KERNEL_ARCH arch = temp_kernels.front()->Desc().arch;
     if (arch == kernel::KERNEL_ARCH::kCPU) {
+      for (auto kernel : temp_kernels) {
+        for (auto tensor : kernel->GetOutputs()) {
+          tensor->set_allocator(context_->allocator.get());
+        }
+      }
       std::copy(temp_kernels.begin(), temp_kernels.end(), std::back_inserter(subgraph_kernels));
     } else {
       auto subgraph_kernel = CreateSubKernel(temp_kernels, arch);
@@ -150,24 +155,39 @@ int Scheduler::MergeKernels(std::vector<kernel::LiteKernel *> *kernels) { return
 kernel::LiteKernel *Scheduler::ScheduleNode(const std::vector<tensor::Tensor *> &inputs,
                                             const std::vector<tensor::Tensor *> &outputs,
                                             const lite::Primitive *primitive) {
-  // todo: support CPU, NPU, APU
+  // todo: support NPU, APU
   MS_ASSERT(nullptr != primitive);
-  kernel::KernelKey desc{kernel::KERNEL_ARCH::kCPU, primitive->Type()};
-  if (context->deviceCtx.type == DT_GPU) {
+  auto data_type = inputs.front()->data_type();
+  kernel::KernelKey desc{kernel::KERNEL_ARCH::kCPU, data_type, primitive->Type()};
+  if (context_->deviceCtx.type == DT_GPU) {
     desc.arch = kernel::KERNEL_ARCH::kGPU;
-    auto *kernel = KernelFactory::GetInstance()->GetKernel(inputs, outputs, primitive, context, desc);
+    auto *kernel = KernelFactory::GetInstance()->GetKernel(inputs, outputs, primitive, context_, desc);
     if (nullptr != kernel) {
       kernel->set_desc(desc);
       return kernel;
     }
   }
+
   desc.arch = kernel::KERNEL_ARCH::kCPU;
-  auto *kernel = KernelFactory::GetInstance()->GetKernel(inputs, outputs, primitive, context, desc);
-  if (nullptr != kernel) {
+  kernel::LiteKernel *kernel;
+  if (data_type == kNumberTypeFloat32) {
+    // check if support fp16
+    kernel::KernelKey key{desc.arch, kNumberTypeFloat16, desc.type};
+    kernel = KernelFactory::GetInstance()->GetKernel(inputs, outputs, primitive, context_, key);
+    if (kernel != nullptr) {
+      MS_LOG(INFO) << "Get fp16 op success.";
+      kernel->set_desc(desc);
+      return kernel;
+    }
+    MS_LOG(INFO) << "Get fp16 op failed, back to fp32 op.";
+    kernel = KernelFactory::GetInstance()->GetKernel(inputs, outputs, primitive, context_, desc);
+  } else {
+    kernel = KernelFactory::GetInstance()->GetKernel(inputs, outputs, primitive, context_, desc);
+  }
+  if (kernel != nullptr) {
     kernel->set_desc(desc);
     return kernel;
   }
   return nullptr;
 }
 }  // namespace mindspore::lite
-
