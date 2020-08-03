@@ -77,6 +77,16 @@ int AnfImporterFromMetaGraphT::ConverterCNode() {
     }
 
     auto primTValue = std::make_shared<PrimitiveTValue>(cNode->primitive.release());
+    // add quant parameter
+    if (cNode->quantType == schema::QuantType_AwareTrainning || cNode->quantType == schema::QuantType_PostTraining) {
+      primTValue->SetQuantType(cNode->quantType);
+      for (int index : cNode->inputIndex) {
+        primTValue->AddInputQuantParam(*(meta_graph_->allTensors[index]->quantParams[0]));
+      }
+      for (int index : cNode->outputIndex) {
+        primTValue->AddOutputQuantParam(*(meta_graph_->allTensors[index]->quantParams[0]));
+      }
+    }
     cNode->primitive = nullptr;
     auto value_node = NewValueNode(primTValue);
 
@@ -120,4 +130,3 @@ void AnfImporterFromMetaGraphT::AddReturnCNode() {
 
 FuncGraphPtr AnfImporterFromMetaGraphT::GetResult() { return this->func_graph_; }
 }  // namespace mindspore::lite
-

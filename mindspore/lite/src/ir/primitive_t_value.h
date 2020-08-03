@@ -46,14 +46,14 @@ class PrimitiveTValue : public Value {
     }
   }
 
-  void AddInputQuantParam(schema::QuantParamT quant_param) {
+  void AddInputQuantParam(schema::QuantParamT& quant_param) {
     this->input_quant_param_.emplace_back(quant_param);
   }
   std::vector<schema::QuantParamT> GetInputQuantParams() const {
     return input_quant_param_;
   }
 
-  void AddOutputQuantParam(schema::QuantParamT quant_param) {
+  void AddOutputQuantParam(schema::QuantParamT& quant_param) {
     this->output_quant_param_.emplace_back(quant_param);
   }
   std::vector<schema::QuantParamT> GetOutputQuantParams() const {

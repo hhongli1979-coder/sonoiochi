@@ -96,7 +96,7 @@ STATUS TfliteModelParser::ParseTfliteQuantParams(const std::unique_ptr<tflite::S
     }
     auto &inTensor = tensor_cache->GetCachedTensor().at(op->inputIndex.at(i));
     if (inTensor == nullptr) {
-      //      TODO LOG
+      MS_LOG(ERROR) << "Parse tflite quant params inTensor is null";
       return RET_NULL_PTR;
     }
     SetMsTensorFromTflite(tflite_tensor, inTensor);
@@ -109,7 +109,7 @@ STATUS TfliteModelParser::ParseTfliteQuantParams(const std::unique_ptr<tflite::S
     }
     auto &outTensor = tensor_cache->GetCachedTensor().at(op->outputIndex.at(i));
     if (outTensor == nullptr) {
-      //      TODO LOG
+      MS_LOG(ERROR) << "Parse tflite quant params outTensor is null";
       return RET_NULL_PTR;
     }
     SetMsTensorFromTflite(tflite_tensor, outTensor);
@@ -135,7 +135,8 @@ STATUS TfliteModelParser::SetOpOutputIdx(const std::unique_ptr<tflite::SubGraphT
 
 STATUS TfliteModelParser::SetOpInputIdx(const std::unique_ptr<tflite::ModelT> &tflite_model,
                                         const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph,
-                                        const std::unique_ptr<tflite::OperatorT> &tflite_op, TensorCache *tensorCache) {
+                                        const std::unique_ptr<tflite::OperatorT> &tflite_op, schema::CNodeT *op,
+                                        TensorCache *tensor_cache) {
   auto op_type = GetTfliteNodeType(tflite_op, tflite_model);
   std::vector<int32_t> op_inputs(tflite_op->inputs);
   if (op_type == "DeConv2D") {
@@ -145,8 +146,7 @@ STATUS TfliteModelParser::SetOpInputIdx(const std::unique_ptr<tflite::ModelT> &t
   for (const auto &tflite_index : op_inputs) {
     const auto &tflite_tensor = tflite_subgraph->tensors[tflite_index];
     auto tensor_name = tflite_tensor->name;
-    auto op = tfliteOpMap[tflite_op.get()];
-    unsigned int index = tensorCache->FindTensor(tensor_name);
+    unsigned int index = tensor_cache->FindTensor(tensor_name);
     if (index != -1) {
       op->inputIndex.push_back(index);
     }
@@ -164,6 +164,7 @@ STATUS TfliteModelParser::ParseOp(const std::unique_ptr<tflite::ModelT> &tflite_
 
     std::unique_ptr<schema::CNodeT> op(new schema::CNodeT);
     op->name = opType + "-" + std::to_string(i++);
+    op->quantType = schema::QuantType_AwareTrainning;
 
     MS_LOG(INFO) << "parse op: [%s]" << op->name.c_str();
 
@@ -184,7 +185,19 @@ STATUS TfliteModelParser::ParseOp(const std::unique_ptr<tflite::ModelT> &tflite_
 
     status = SetOpOutputIdx(tflite_subgraph, tflite_op, op.get(), tensorCache);
     if (status != RET_OK) {
-      MS_LOG(ERROR) << "Set Op " << op->name.c_str() << " Output Index Failed!";
+      MS_LOG(ERROR) << "set op " << opType.c_str() << " output index failed";
+      return RET_ERROR;
+    }
+
+    status = SetOpInputIdx(tflite_subgraph, tflite_op, op.get(), tensorCache);
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "set op " << opType.c_str() << " input index failed";
+      return RET_ERROR;
+    }
+
+    status = ParseTfliteQuantParams(tflite_subgraph, tflite_op, op.get(), tensorCache);
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "parse op " << opType.c_str() << " quant parameters failed";
       return RET_ERROR;
     }
 
@@ -255,23 +268,6 @@ MetaGraphT *TfliteModelParser::Parse(const std::string &modelFile, const std::st
     return nullptr;
   }
 
-  for (const auto &tflite_op : tflite_subgraph->operators) {
-    auto status_tmp = SetOpInputIdx(tflite_model, tflite_subgraph, tflite_op, &tensorCache);
-    if (status_tmp != RET_OK) {
-      // MS_LOGE("Set Op %s Input Index Failed!", tfliteOpMap.at(tflite_op.get())->name.c_str());
-    }
-  }
-
-  int i = 0;
-  for (const auto &tflite_op : tflite_subgraph->operators) {
-    auto opType = GetTfliteNodeType(tflite_op, tflite_model);
-    auto opName = opType + "-" + std::to_string(i++);
-    auto &op = opMap[opName];
-    auto statusTmp = ParseTfliteQuantParams(tflite_subgraph, tflite_op, op, &tensorCache);
-    if (statusTmp != RET_OK) {
-      // TODO
-    }
-  }
 
   SetGraphTensorIndex(tensorCache, subGraph.get());
   SetAllTensors(tensorCache, subGraph.get());
