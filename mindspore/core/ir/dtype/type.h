@@ -123,8 +123,8 @@ class Object : public Type {
   friend std::ostream &operator<<(std::ostream &os, const std::shared_ptr<Object> obj);
   std::size_t hash() const override {
     return hash_combine(hash64_fvn1a("Object"), hash64_fvn1a(&meta_type_, sizeof(meta_type_)),
-                          hash64_fvn1a(&is_generic_, sizeof(is_generic_)),
-                          hash64_fvn1a(&object_type_, sizeof(object_type_)));
+                        hash64_fvn1a(&is_generic_, sizeof(is_generic_)),
+                        hash64_fvn1a(&object_type_, sizeof(object_type_)));
   }
 
  private:
