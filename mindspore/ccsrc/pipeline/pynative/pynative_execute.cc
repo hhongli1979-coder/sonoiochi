@@ -1235,7 +1235,9 @@ REGISTER_PYBIND_DEFINE(PynativeExecutor_, ([](const py::module *m) {
                            .def("__call__", &PynativeExecutor::Run, py::arg("args"), py::arg("phase") = py::str(""),
                                 "Executor run function.")
                            .def("set_grad_flag", &PynativeExecutor::set_grad_flag, py::arg("flag") = py::bool_(false),
-                                "Executor set grad flag.");
+                                "Executor set grad flag.")
+                           .def_property("portal_net_flag", &PynativeExecutor::portal_net_flag,
+                                         &PynativeExecutor::set_portal_net_flag, "Executor set portal net flag.");
                        }));
 }  // namespace pynative
 }  // namespace mindspore

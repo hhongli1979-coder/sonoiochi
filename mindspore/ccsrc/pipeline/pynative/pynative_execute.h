@@ -82,6 +82,8 @@ class PynativeExecutor : public std::enable_shared_from_this<PynativeExecutor> {
   void ClearRes();
   bool grad_flag() { return grad_flag_; }
   void set_grad_flag(bool flag) { grad_flag_ = flag; }
+  bool portal_net_flag() { return portal_net_flag_; }
+  void set_portal_net_flag(bool flag) { portal_net_flag_ = flag; }
   AnfNodePtr GetInput(const py::object &obj, const py::object &op_mask);
   AnfNodePtr GetObjNode(const py::object &obj);
   FuncGraphPtr curr_g() { return curr_g_; }
@@ -117,6 +119,7 @@ class PynativeExecutor : public std::enable_shared_from_this<PynativeExecutor> {
   static std::mutex instance_lock_;
   static ResourcePtr resource_;
   bool grad_flag_;
+  bool portal_net_flag_{true};
   std::unordered_map<std::string, FuncGraphPtr> graph_map_;
   std::unordered_map<std::string, FuncGraphPtr> cell_graph_map_;
   std::unordered_map<std::string, ResourcePtr> cell_resource_map_;

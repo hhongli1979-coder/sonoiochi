@@ -224,18 +224,20 @@ class Cell:
 
     def __call__(self, *inputs):
         if context.get_context("mode") == context.GRAPH_MODE:
+            self._check_inputs_tensor(inputs)
             out = self.compile_and_run(*inputs)
             return out
-        for item in inputs:
-            if isinstance(item, numpy.ndarray):
-                raise TypeError("cell inputs should not be numpy array.")
+        if _pynative_exec.portal_net_flag:
+            self._check_inputs_tensor(inputs)
+            _pynative_exec.portal_net_flag = False
+
         self.init_parameters_data()
-        orign_grad = []
+        origin_grad = []
         if self.requires_grad is True:
             _pynative_exec.set_grad_flag(True)
             _pynative_exec.new_graph(self, *inputs)
             for cell in self.cells():
-                orign_grad.append(cell.requires_grad)
+                origin_grad.append(cell.requires_grad)
                 cell.set_grad(True)
         else:
             _pynative_exec.set_grad_flag(False)
@@ -260,7 +262,7 @@ class Cell:
         if self.requires_grad is True:
             _pynative_exec.end_graph(self, output, *inputs)
             for i, cell in enumerate(self.cells()):
-                cell.set_grad(orign_grad[i])
+                cell.set_grad(origin_grad[i])
         self._is_run = True
         return output
 
@@ -401,6 +403,13 @@ class Cell:
                 new_tensor = _load_tensor_by_layout(tensor, layout)
                 parallel_inputs_run.append(new_tensor)
         return tuple(parallel_inputs_run)
+
+    def _check_inputs_tensor(self, inputs):
+        """Check if all inputs are Tensors."""
+        for i, arg in enumerate(inputs):
+            if not isinstance(arg, Tensor):
+                raise TypeError(f"For net '{self.cls_name}', the args should all be Tensor, "
+                                f"but the {i}th arg is {arg.__class__.__name__}, and the value is {arg}.")
 
     def set_parallel_input_with_inputs(self, *inputs):
         """
