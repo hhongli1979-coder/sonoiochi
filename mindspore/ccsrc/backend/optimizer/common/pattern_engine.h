@@ -95,10 +95,7 @@ class VarNode : public AnfNode {
   VarNode(const VarPtr &value, const FuncGraphPtr &func_graph) : AnfNode(func_graph), var_(value) {}
   ~VarNode() override = default;
   MS_DECLARE_PARENT(VarNode, AnfNode);
-  std::size_t hash() const override {
-    return hash_combine(hash64_fvn1a("VarNode"), var_->hash());
-  }
-
+  std::size_t hash() const override { return hash_combine(hash64_fvn1a("VarNode"), var_->hash()); }
   const VarPtr var_;
 };
 using VarNodePtr = std::shared_ptr<VarNode>;

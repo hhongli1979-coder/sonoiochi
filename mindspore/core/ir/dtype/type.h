@@ -126,6 +126,7 @@ class Object : public Type {
                           hash64_fvn1a(&is_generic_, sizeof(is_generic_)),
                           hash64_fvn1a(&object_type_, sizeof(object_type_)));
   }
+
  private:
   const TypeId object_type_;
   const TypeId parent_type_;
