@@ -284,11 +284,7 @@ class ANode : public AnfNode {
 class Parameter : public ANode {
  public:
   explicit Parameter(const FuncGraphPtr &func_graph)
-      : ANode(func_graph),
-        name_(""),
-        has_default_(false),
-        default_param_(nullptr),
-        hash_code_(0x0UL) {}
+      : ANode(func_graph), name_(""), has_default_(false), default_param_(nullptr), hash_code_(0x0UL) {}
   ~Parameter() override = default;
   MS_DECLARE_PARENT(Parameter, ANode);
 
