@@ -47,7 +47,7 @@
 // CNode: Complex Node
 namespace mindspore {
 
-bool IsInputInterchangeable(const std::string& name);
+bool IsInputInterchangeable(const std::string &name);
 
 namespace abstract {
 class BaseShape;
