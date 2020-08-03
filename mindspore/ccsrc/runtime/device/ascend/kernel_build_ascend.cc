@@ -18,6 +18,8 @@
 
 #include <vector>
 #include <string>
+#include <set>
+#include <map>
 #include <memory>
 #include <functional>
 
@@ -40,6 +42,7 @@ namespace mindspore {
 namespace device {
 namespace ascend {
 using mindspore::kernel::tbe::TbeUtils;
+using mindspore::session::KernelWithIndex;
 using std::make_shared;
 static kernel::KernelModPtr SerialCompileImpl(const AnfNodePtr &anf_node) {
   kernel::KernelModPtr kernel_mod_ptr = nullptr;
@@ -182,8 +185,12 @@ static void AddTbeClearZeroNode(mindspore::session::KernelGraph *const kernel_gr
   new_nodes->push_back(clear_zero);
 }
 
-static bool IsAtomicNode(const CNodePtr &kernel_node) {
+static bool IsNeedAtomicCleanNode(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
+  auto kernel_name = AnfAlgo::GetCNodeName(kernel_node);
+  if (kernel_name == kAtomicAddrCleanOpName) {
+    return false;
+  }
   auto kernel_mod = AnfAlgo::GetKernelMod(kernel_node);
   MS_EXCEPTION_IF_NULL(kernel_mod);
   auto parameters_indexs = kernel_mod->GenParameters();
@@ -247,9 +254,105 @@ bool KernelBuild(const mindspore::session::KernelGraph *kernel_graph_ptr) {
   return ret;
 }
 
+std::map<AnfNodePtr, std::vector<std::pair<KernelWithIndex, size_t>>> GetCommOpInputAtomicCleanInfo(
+  const mindspore::session::KernelGraph *kernel_graph) {
+  std::map<AnfNodePtr, std::vector<std::pair<KernelWithIndex, size_t>>> comm_input_info_map;
+  auto kernels = kernel_graph->execution_order();
+  for (auto &kernel : kernels) {
+    auto input_num = AnfAlgo::GetInputTensorNum(kernel);
+    if (mindspore::session::AnfRuntimeAlgorithm::IsCommunicationOp(kernel)) {
+      size_t total_size = 0;
+      KernelWithIndex first_input_node_index;
+      AnfNodePtr first_exec_node;
+      std::map<int, AnfNodePtr> exec_index_node_map;
+      for (size_t i = 0; i < input_num; i++) {
+        auto input_node = kernel->input(i + 1);
+        auto kernel_index = AnfAlgo::VisitKernelWithReturnType(input_node, 0, true);
+        if (i == 0) {
+          first_input_node_index = kernel_index;
+        }
+        auto kernel_mod = AnfAlgo::GetKernelMod(kernel_index.first);
+        if (kernel_mod == nullptr) {
+          MS_LOG(WARNING) << "Can't get kernel mod of " << kernel_index.first->fullname_with_scope();
+          continue;
+        }
+        auto mem_size = kernel_mod->GetOutputSizeList().at(kernel_index.second);
+        mem_size = (mem_size + kMemAlignSize + 31) / kMemAlignSize * kMemAlignSize;
+        total_size += mem_size;
+        auto iter = std::find(kernels.begin(), kernels.end(), kernel_index.first);
+        auto index = std::distance(std::begin(kernels), iter);
+        exec_index_node_map.insert(std::make_pair(index, kernel_index.first));
+        MS_LOG(INFO) << " Add atomic clean for communication op input, comm:" << kernel->fullname_with_scope()
+                     << " input_node: " << kernel_index.first->fullname_with_scope()
+                     << " index of input_node: " << kernel_index.second << " mem_size: " << mem_size
+                     << " exec_index: " << index;
+      }
+      first_exec_node = exec_index_node_map.begin()->second;
+
+      auto iter = comm_input_info_map.find(first_exec_node);
+      if (iter != comm_input_info_map.end()) {
+        auto indexes = iter->second;
+        indexes.push_back(std::make_pair(first_input_node_index, total_size));
+      } else {
+        auto info = {std::make_pair(first_input_node_index, total_size)};
+        comm_input_info_map[first_exec_node] = info;
+      }
+    }
+  }
+
+  // remove duplicate info
+  for (auto &info : comm_input_info_map) {
+    std::set<std::pair<KernelWithIndex, size_t>> s(info.second.begin(), info.second.end());
+    info.second.assign(s.begin(), s.end());
+  }
+
+  return comm_input_info_map;
+}
+
+void AddAtomicCleanForCommInput(mindspore::session::KernelGraph *const kernel_graph) {
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  std::vector<CNodePtr> new_nodes;
+  auto comm_input_info_map = GetCommOpInputAtomicCleanInfo(kernel_graph);
+  for (const auto &anf_node : kernel_graph->execution_order()) {
+    auto iter = comm_input_info_map.find(anf_node);
+    if (iter != comm_input_info_map.end()) {
+      auto first_input_node_index_sizes = iter->second;
+      for (auto &first_input_node_index_size : first_input_node_index_sizes) {
+        auto clear_zero_prim = std::make_shared<Primitive>(kAtomicAddrCleanOpName);
+        MS_EXCEPTION_IF_NULL(clear_zero_prim);
+        auto new_value_node = NewValueNode(clear_zero_prim);
+        MS_EXCEPTION_IF_NULL(new_value_node);
+        std::vector<AnfNodePtr> inputs = {new_value_node};
+        inputs.push_back(first_input_node_index_size.first.first);
+        CNodePtr clear_zero = kernel_graph->NewCNode(inputs);
+        MS_EXCEPTION_IF_NULL(clear_zero);
+        AbstractBasePtr abstract = std::make_shared<abstract::AbstractNone>();
+        MS_EXCEPTION_IF_NULL(abstract);
+        clear_zero->set_abstract(abstract);
+        auto builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
+        builder->SetKernelType(KernelType::TBE_KERNEL);
+        AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), clear_zero.get());
+        std::vector<size_t> clean_size = {first_input_node_index_size.second};
+        AnfAlgo::SetNodeAttr(kAttrAtomicAddMemSize, MakeValue(clean_size), clear_zero);
+        AnfAlgo::SetNodeAttr(kAttrAtomicOutputIndexForComm, MakeValue(first_input_node_index_size.first.second),
+                             clear_zero);
+        AnfAlgo::SetStreamDistinctionLabel(AnfAlgo::GetStreamDistinctionLabel(iter->first.get()), clear_zero.get());
+        new_nodes.push_back(clear_zero);
+        MS_LOG(INFO) << "Add atomic clean before :" << iter->first->fullname_with_scope()
+                     << " input: " << first_input_node_index_size.first.first->fullname_with_scope()
+                     << " index of input :" << first_input_node_index_size.first.second
+                     << " total size: " << first_input_node_index_size.second;
+      }
+    }
+    new_nodes.push_back(anf_node);
+  }
+  kernel_graph->set_execution_order(new_nodes);
+}
+
 void KernelBuildPreprocess(mindspore::session::KernelGraph *kernel_graph) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   std::vector<CNodePtr> new_nodes;
+  AddAtomicCleanForCommInput(kernel_graph);
   for (const auto &anf_node : kernel_graph->execution_order()) {
     std::string apply_function_name = AnfAlgo::GetCNodeName(anf_node);
     if (apply_function_name == prim::kPrimMaxPoolGrad->name() &&
@@ -273,7 +376,7 @@ void KernelBuildPreprocess(mindspore::session::KernelGraph *kernel_graph) {
       AnfAlgo::SetStreamDistinctionLabel(AnfAlgo::GetStreamDistinctionLabel(anf_node.get()), clear_zero.get());
       new_nodes.push_back(clear_zero);
     } else if (AnfAlgo::GetKernelType(anf_node) == KernelType::TBE_KERNEL) {
-      if (IsAtomicNode(anf_node)) {
+      if (IsNeedAtomicCleanNode(anf_node)) {
         AddTbeClearZeroNode(kernel_graph, anf_node, &new_nodes);
       }
     }
