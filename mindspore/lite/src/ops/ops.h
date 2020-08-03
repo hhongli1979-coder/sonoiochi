@@ -384,6 +384,13 @@ class Fill : public Primitive {
   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) override;
 };
 
+class Mean : public Primitive {
+ public:
+  explicit Mean(schema::Primitive *primitive) : Primitive(primitive) {}
+  const schema::Mean *GetAttribute() const { return this->primitive->value_as_Mean(); }
+  int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) override;
+};
+
 class ArgMax : public Primitive {
  public:
   explicit ArgMax(schema::Primitive *primitive) : Primitive(primitive) {}
@@ -596,6 +603,23 @@ class BatchToSpace : public Primitive {
   int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) override;
 };
 
+class SpaceToBatch : public Primitive {
+ public:
+  explicit SpaceToBatch(schema::Primitive *primitive) : Primitive(primitive) {}
+  const schema::SpaceToBatch *GetAttribute() const { return this->primitive->value_as_SpaceToBatch(); }
+  int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) override;
+  std::vector<int> BlockSizes() { return block_sizes_; }
+  std::vector<int> Paddings() { return block_sizes_; }
+  std::vector<int> InShape() { return block_sizes_; }
+  std::vector<int> PaddedInShape() { return block_sizes_; }
+
+ private:
+  std::vector<int> block_sizes_;
+  std::vector<int> paddings_;
+  std::vector<int> in_shape_;
+  std::vector<int> padded_in_shape_;
+};
+
 class Crop : public Primitive {
  public:
   explicit Crop(schema::Primitive *primitive) : Primitive(primitive) {}
@@ -660,7 +684,27 @@ class StridedSlice : public Primitive {
   std::vector<int> new_axis_mask_;
   std::vector<int> shrink_axis_mask_;
 };
+
+class PriorBox : public Primitive {
+ public:
+  explicit PriorBox(schema::Primitive *primitive) : Primitive(primitive) {}
+  const schema::PriorBox *GetAttrbute() const { return this->primitive->value_as_PriorBox(); }
+  int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) override;
+};
+
+class SpaceToDepth : public Primitive {
+ public:
+  explicit SpaceToDepth(schema::Primitive *primitive) : Primitive(primitive) {}
+  const schema::SpaceToDepth *GetAttribute() const { return this->primitive->value_as_SpaceToDepth(); }
+  int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) override;
+};
+
+class QuantDTypeCast : public Primitive {
+ public:
+  explicit QuantDTypeCast(schema::Primitive *primitive) : Primitive(primitive) {}
+  const schema::QuantDTypeCast *GetAttribute() const { return this->primitive->value_as_QuantDTypeCast(); }
+  int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) override;
+};
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_OPS_OPS_H_
-

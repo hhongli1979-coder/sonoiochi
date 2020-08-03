@@ -17,24 +17,15 @@
 #ifndef MINDSPORE_LITE_SRC_PASS_FUSION_CONV_SCALE_FUSION_H_
 #define MINDSPORE_LITE_SRC_PASS_FUSION_CONV_SCALE_FUSION_H_
 
-#include "src/gllo/common/optimizer.h"
+#include "mindspore/lite/src/gllo/fusion/conv_transform_fusion.h"
 
-namespace mindspore {
-namespace opt {
-class ConvScaleFusion : public PatternProcessPass {
+namespace mindspore::opt {
+class ConvScaleFusion : public ConvTransformFusion {
  public:
-  explicit ConvScaleFusion(bool multigraph = true) : PatternProcessPass("conv_scale_fusion", multigraph) {}
+  explicit ConvScaleFusion(bool multigraph = true) : ConvTransformFusion(multigraph, "conv_scale_fusion") {}
   ~ConvScaleFusion() override = default;
   const BaseRef DefinePattern() const override;
-  const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
-  const AnfNodePtr DoFusion(const CNodePtr &, const CNodePtr &) const;
-  const lite::STATUS GetTransParam(const AnfNodePtr &, const AnfNodePtr &) const;
-  const lite::STATUS CalNewWeightTensor(const float *, float *, const size_t) const;
- private:
-  float *trans_scale = nullptr;
-  int kernel_nums = 0;
+  const void InitTransParam(const CNodePtr &, int, float *, float *) const override;
 };
-}  // namespace opt
-}  // namespace mindspore
+}  // namespace mindspore::opt
 #endif  // MINDSPORE_LITE_SRC_PASS_FUSION_CONV_SCALE_FUSION_H_
-

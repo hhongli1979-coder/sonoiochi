@@ -14,9 +14,9 @@
 # limitations under the License.
 # ============================================================================
 
-if [ $# -lt 1 ] || [ $# -gt 2 ]
+if [ $# -ne 2 ]
 then 
-    echo "Usage: sh run_train.sh [MINDSPORE_HCCL_CONFIG_PATH] [PRETRAINED_PATH]"
+    echo "Usage: sh run_train.sh [RANK_TABLE_FILE] [PRETRAINED_PATH]"
 exit 1
 fi
 
@@ -33,25 +33,21 @@ echo $PATH1
 
 if [ ! -f $PATH1 ]
 then 
-    echo "error: MINDSPORE_HCCL_CONFIG_PATH=$PATH1 is not a file"
+    echo "error: RANK_TABLE_FILE=$PATH1 is not a file"
 exit 1
 fi 
 
-if [ $# == 2 ]
-then
-    PATH2=$(get_real_path $2)
-    echo $PATH2
-    if [ ! -f $PATH2 ]
-    then 
-	echo "error: PRETRAINED_PATH=$PATH2 is not a file"
-    exit 1
-    fi
+PATH2=$(get_real_path $2)
+echo $PATH2
+if [ ! -f $PATH2 ]
+then 
+    echo "error: PRETRAINED_PATH=$PATH2 is not a file"
+exit 1
 fi
 
 ulimit -u unlimited
 export DEVICE_NUM=8
 export RANK_SIZE=8
-export MINDSPORE_HCCL_CONFIG_PATH=$PATH1
 export RANK_TABLE_FILE=$PATH1
 
 for((i=0; i<${DEVICE_NUM}; i++))
@@ -66,11 +62,6 @@ do
     cd ./train_parallel$i || exit
     echo "start training for rank $RANK_ID, device $DEVICE_ID"
     env > env.log
-    if [ $# == 2 ]
-    then 
-        python train.py --do_train=True  --device_id=$i --rank_id=$i --run_distribute=True --device_num=$DEVICE_NUM --pre_trained=$PATH2 &> log &
-    else
-        python train.py --do_train=True  --device_id=$i --rank_id=$i --run_distribute=True --device_num=$DEVICE_NUM  &> log &
-    fi
+    python train.py --do_train=True  --device_id=$i --rank_id=$i --run_distribute=True --device_num=$DEVICE_NUM --pre_trained=$PATH2 &> log &
     cd ..
 done

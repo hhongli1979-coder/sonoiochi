@@ -33,7 +33,7 @@
 #include "common/utils.h"
 #include "ir/dtype.h"
 #include "ir/anf.h"
-#include "utils/func_graph_cloner.h"
+#include "ir/func_graph_cloner.h"
 #if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
 #include "frontend/parallel/ps/worker.h"
 #include "frontend/parallel/ps/common.h"
@@ -42,12 +42,12 @@
 
 namespace mindspore {
 namespace session {
-static std::shared_ptr<std::map<ParamValuePtr, ParameterPtr>> python_paras;
+static std::shared_ptr<std::map<ValuePtr, ParameterPtr>> python_paras;
 void ClearPythonParasMap() { python_paras = nullptr; }
 namespace {
 const int kSummaryGetItem = 2;
 
-ParamValuePtr GetParamDefaultValue(const AnfNodePtr &node) {
+ValuePtr GetParamDefaultValue(const AnfNodePtr &node) {
   if (node == nullptr) {
     return nullptr;
   }
@@ -86,7 +86,10 @@ BaseRef CreateOneTensor(const AnfNodePtr &node, size_t output_index, const Kerne
   MS_EXCEPTION_IF_NULL(address);
   auto shape = AnfAlgo::GetOutputInferShape(node, output_index);
   TypeId type_id = kNumberTypeFloat32;
-  type_id = AnfAlgo::GetOutputInferDataType(node, output_index);
+  type_id = AnfAlgo::GetOutputDeviceDataType(node, output_index);
+  if (type_id == kTypeUnknown) {
+    type_id = AnfAlgo::GetOutputInferDataType(node, output_index);
+  }
   std::vector<int> temp_shape;
   if (graph.IsInternalOutput(node, output_index)) {
     temp_shape.emplace_back(1);
@@ -209,8 +212,7 @@ ParameterPtr ConstructRunOpParameter(const std::shared_ptr<KernelGraph> &graph, 
   auto param = graph->NewParameter();
   MS_EXCEPTION_IF_NULL(param);
   if (tensor_mask == kParameterWeightTensorMask) {
-    auto param_value_new = std::make_shared<ParamValue>();
-    param->set_default_param(param_value_new);
+    param->set_default_param(input_tensor);
   }
   // set the kernel info of parameter
   auto kernel_build_info_builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
@@ -390,7 +392,7 @@ ParameterPtr SessionBasic::CreateNewParameterFromParameter(const AnfNodePtr &anf
   ParameterPtr new_parameter = nullptr;
   // if parameter's python parameter has been exist a backend parameter, reuse the exist parameter
   if (python_paras == nullptr) {
-    python_paras = std::make_shared<std::map<ParamValuePtr, ParameterPtr>>();
+    python_paras = std::make_shared<std::map<ValuePtr, ParameterPtr>>();
   }
   auto iter = python_paras->find(param_value);
   if (iter != python_paras->end()) {
@@ -667,7 +669,7 @@ ParameterPtr SessionBasic::CreateNewParameter(const AnfNodePtr &anf, KernelGraph
   auto param_value = GetParamDefaultValue(anf);
   ParameterPtr new_parameter = nullptr;
   if (python_paras == nullptr) {
-    python_paras = std::make_shared<std::map<ParamValuePtr, ParameterPtr>>();
+    python_paras = std::make_shared<std::map<ValuePtr, ParameterPtr>>();
   }
   auto iter = python_paras->find(param_value);
   if (iter != python_paras->end()) {
@@ -980,8 +982,9 @@ CNodePtr SessionBasic::ConstructOutput(const AnfNodePtrList &outputs, const std:
       if (context_ptr->execution_mode() == kPynativeMode) {
         return backend_anf;
       }
-      auto front_real_kernel = AnfAlgo::VisitKernel(out, 0);
-      auto backend_real_kernel = AnfAlgo::VisitKernel(backend_anf, 0);
+      auto front_real_kernel_pair = AnfAlgo::VisitKernel(out, 0);
+      auto front_real_kernel = front_real_kernel_pair.first;
+      auto backend_real_kernel_pair = AnfAlgo::VisitKernel(backend_anf, 0);
       MS_EXCEPTION_IF_NULL(out);
       auto out_func_graph = out->func_graph();
       MS_EXCEPTION_IF_NULL(out_func_graph);
@@ -992,26 +995,47 @@ CNodePtr SessionBasic::ConstructOutput(const AnfNodePtrList &outputs, const std:
       auto node_users = out_func_graph_manager->node_users();
       auto users = node_users[out];
       bool internal_output = true;
-      std::string kernel_target = GetCNodeTarget(front_real_kernel.first);
-      for (auto user : users) {
-        auto cnode = user.first->cast<CNodePtr>();
-        if (cnode == nullptr) {
+      std::string kernel_target = GetCNodeTarget(front_real_kernel);
+      if (front_real_kernel != nullptr && front_real_kernel->isa<CNode>()) {
+        auto front_cnode = front_real_kernel->cast<CNodePtr>();
+        if (front_cnode != nullptr) {
+          auto prim = front_cnode->input(kAnfPrimitiveIndex);
+          if (prim == nullptr || !prim->isa<ValueNode>()) {
+            internal_output = false;
+          }
+        } else {
           internal_output = false;
-          break;
         }
-        auto prim = cnode->input(kAnfPrimitiveIndex);
-        if (prim == nullptr || !prim->isa<ValueNode>()) {
+      }
+      if (internal_output && opt::IsNopNode(front_real_kernel)) {
+        auto pre_node_pair = AnfAlgo::GetPrevNodeOutput(front_real_kernel, 0);
+        auto pre_node_target = GetCNodeTarget(pre_node_pair.first);
+        if (pre_node_target != kernel_target) {
           internal_output = false;
-          break;
-        }
-        if (!AnfAlgo::IsRealKernel(user.first) || kernel_target != GetCNodeTarget(user.first)) {
-          internal_output = false;
-          break;
         }
       }
       if (internal_output) {
-        MS_LOG(INFO) << "Internal output1: " << out->DebugString() << "To " << backend_real_kernel.first->DebugString();
-        graph->AddInternalOutput(out, backend_real_kernel.first);
+        for (auto user : users) {
+          auto cnode = user.first->cast<CNodePtr>();
+          if (cnode == nullptr) {
+            internal_output = false;
+            break;
+          }
+          auto prim = cnode->input(kAnfPrimitiveIndex);
+          if (prim == nullptr || !prim->isa<ValueNode>()) {
+            internal_output = false;
+            break;
+          }
+          if (!AnfAlgo::IsRealKernel(user.first) || kernel_target != GetCNodeTarget(user.first)) {
+            internal_output = false;
+            break;
+          }
+        }
+      }
+      if (internal_output) {
+        MS_LOG(INFO) << "Internal output: " << out->DebugString() << "To "
+                     << backend_real_kernel_pair.first->DebugString();
+        graph->AddInternalOutput(out, backend_real_kernel_pair.first);
       }
       return backend_anf;
     }

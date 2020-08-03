@@ -253,7 +253,7 @@ if (ENABLE_GPU)
     endif ()
 endif ()
 
-if (ENABLE_D AND ENABLE_AKG)
+if ((ENABLE_D OR ENABLE_GPU) AND ENABLE_AKG)
     set (AKG_PATH ${CMAKE_SOURCE_DIR}/build/mindspore/akg)
     install(
         DIRECTORY
@@ -278,9 +278,9 @@ if (ENABLE_SERVING)
         COMPONENT mindspore
     )
 
-    file(GLOB MS_SERVING_PY_LIST ${CMAKE_SOURCE_DIR}/serving/*.py)
     install(
-        FILES ${MS_SERVING_PY_LIST}
+        FILES ${CMAKE_SOURCE_DIR}/build/mindspore/serving/ms_service_pb2.py
+              ${CMAKE_SOURCE_DIR}/build/mindspore/serving/ms_service_pb2_grpc.py
         DESTINATION ${INSTALL_PY_DIR}
         COMPONENT mindspore
     )

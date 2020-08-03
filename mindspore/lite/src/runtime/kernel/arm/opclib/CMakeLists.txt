@@ -5,25 +5,31 @@ set(LITE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../../../../)
 include_directories(OPTIMIZED_OP_DIR)
 
 ########################### optimized files ###########################
-set(FP16_ASSEMBLY
-#        ${OPTIMIZED_OP_DIR}/assembly/arm64/IndirectGemmFp16_16x8.s
-        )
-
-file(GLOB_RECURSE OPTIMIZED_INT8_ASSEMBLY
+file(GLOB OPTIMIZED_ASSEMBLY
+        ${OPTIMIZED_OP_DIR}/assembly/opt/*.s
         ${OPTIMIZED_OP_DIR}/assembly/opt/*.S
         )
 
-########################### share library build ########################
-set(OPTIMIZED_OPS "opt_op_handler.c")
+file(GLOB FP16_SRC
+        ${OPTIMIZED_OP_DIR}/fp16/*.cc
+        ${OPTIMIZED_OP_DIR}/../fp16/*.cc
+        )
 
-set_property(SOURCE ${OPTIMIZED_INT8_ASSEMBLY} PROPERTY LANGUAGE C)
-list(APPEND OPTIMIZED_OPS ${OPTIMIZED_INT8_ASSEMBLY} ${FP16_ASSEMBLY})
+########################### share library build ########################
+set(OPTIMIZED_OPS ${OPTIMIZED_OP_DIR}/opt_op_handler.c)
+
+set_property(SOURCE ${OPTIMIZED_ASSEMBLY} PROPERTY LANGUAGE C)
+list(APPEND OPTIMIZED_OPS ${OPTIMIZED_ASSEMBLY} ${FP16_SRC})
 
 if (PLATFORM_ARM64)
     string(REPLACE "-fvisibility=hidden" "-fvisibility=default" CMAKE_C_FLAGS "${CMAKE_C_FLAGS}")
     set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -march=armv8.2-a+dotprod+fp16")
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -march=armv8.2-a+dotprod+fp16")
     add_library(optimize SHARED ${OPTIMIZED_OPS})
+    target_link_libraries(
+            optimize
+            mindspore-lite
+    )
     set_target_properties(optimize PROPERTIES CLEAN_DIRECT_OUTPUT 1)
 
     add_custom_command(TARGET optimize POST_BUILD
