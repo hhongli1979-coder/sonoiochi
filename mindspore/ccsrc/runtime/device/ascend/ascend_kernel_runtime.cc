@@ -37,7 +37,6 @@
 #include "backend/session/anf_runtime_algorithm.h"
 #include "runtime/device/ascend/profiling/profiling_utils.h"
 #include "backend/kernel_compiler/tbe/tbe_utils.h"
-#include "backend/kernel_compiler/tbe/tbe_python_funcs.h"
 #include "backend/optimizer/mem_reuse/mem_reuse_checker.h"
 #include "runtime/device/ascend/ascend_memory_manager.h"
 #include "debug/tensor_load.h"
@@ -153,15 +152,16 @@ bool AscendKernelRuntime::NeedDestroyHccl() {
 }
 
 void AscendKernelRuntime::ReleaseDeviceRes() {
-  MS_LOG(INFO) << "Ascend finalize start";
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+
+  MS_LOG(ERROR) << "Ascend finalize start, device_id: " << context_ptr->device_id();
   // release ge runtime
   ClearGraphModelMap();
 
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
   auto ret = rtSetDevice(context_ptr->device_id());
   if (ret != RT_ERROR_NONE) {
-    MS_EXCEPTION(DeviceProcessError) << "Call rtSetDevice, ret[" << static_cast<int>(ret) << "]";
+    MS_EXCEPTION(DeviceProcessError) << "Ascend finalize failed, Call rtSetDevice, ret[" << static_cast<int>(ret) << "]";
   }
 
   if (mem_manager_ != nullptr) {
@@ -171,7 +171,7 @@ void AscendKernelRuntime::ReleaseDeviceRes() {
   (void)DestroyHccl();
   (void)ResetDevice();
   (void)ProfilingManager::GetInstance().StopProfiling();
-  MS_LOG(INFO) << "Ascend finalize end";
+  MS_LOG(ERROR) << "Ascend finalize end, device_id: " << context_ptr->device_id();
 }
 
 bool AscendKernelRuntime::Init() {
