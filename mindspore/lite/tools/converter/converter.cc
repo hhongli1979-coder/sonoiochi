@@ -68,7 +68,7 @@ class MindsporeImporter : public Converter {
 MetaGraphT *Converter::Convert(const converter::Flags *flag) {
   // parse the model and weight file to generate inference data structure
   FuncGraphPtr graph = nullptr;
-//  MetaGraphT *meta_graph = nullptr;
+  //  MetaGraphT *meta_graph = nullptr;
   if (flag->fmk == converter::FmkType_MS) {
     MS_ASSERT(nullptr != modelImporter);
     modelImporter->Import();
@@ -77,7 +77,7 @@ MetaGraphT *Converter::Convert(const converter::Flags *flag) {
     MS_ASSERT(nullptr != modelParser);
     const std::string modelFile = flag->modelFile;
     const std::string weightFile = flag->weightFile;
-    MetaGraphT *meta_graph = modelParser->Parse(modelFile, weightFile);
+    MetaGraphT *meta_graph = modelParser->Parse(modelFile, weightFile, flag->quantType);
     if (meta_graph == nullptr) {
       MS_LOG(ERROR) << "Parse to metaGraph return nullptr";
       return nullptr;
