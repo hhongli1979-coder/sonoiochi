@@ -235,9 +235,7 @@ class CNode : public AnfNode {
   const size_t size() const { return inputs_.size(); }
   const AnfNodePtr input(size_t i) const { return inputs_[i]; }
   const std::vector<AnfNodePtr> &inputs() const { return inputs_; }
-  void add_input(const AnfNodePtr &input) {
-    inputs_.push_back(input);
-  }
+  void add_input(const AnfNodePtr &input) { inputs_.push_back(input); }
   void set_input(size_t i, const AnfNodePtr &input);
   void set_inputs(const std::vector<AnfNodePtr> &inputs) { inputs_ = inputs; }
 
