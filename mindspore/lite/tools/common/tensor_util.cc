@@ -207,5 +207,4 @@ size_t GetShapeSize(const std::vector<int32_t> &shape) {
   }
   return shapeSize;
 }
-}  // namespace mindspore
-
+}  // namespace mindspore::lite

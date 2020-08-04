@@ -339,36 +339,37 @@ STATUS AwareQuantizer::DoQuantize() {
     if (node->quantType != schema::QuantType_AwareTrainning) {
       continue;
     }
+    STATUS status;
     if (GetCNodeTType(*node) == schema::PrimitiveType_Conv2D || GetCNodeTType(*node) == schema::PrimitiveType_DepthwiseConv2D) {
       auto inputIndexes = node->inputIndex;
       if (inputIndexes.size() < 2) {
-//        MS_LOGE("%s node input has invalid inputs tensor count", node->name.c_str());
+        MS_LOG(ERROR) << node->name.c_str() << " node input has invalid inputs tensor count";
         return RET_ERROR;
       }
       // quant weight
-      auto status = QuantConvWeight(graph, node.get());
+      status = QuantConvWeight(graph, node.get());
       if (status != RET_OK) {
-//        MS_LOGE("QuantConvWeight failed!");
+        MS_LOG(ERROR) << "QuantConvWeight failed!";
         return RET_ERROR;
       }
       // quant bias
       if (inputIndexes.size() == 3) {
-        auto status = QuantConvBias(graph, node.get());
+        status = QuantConvBias(graph, node.get());
         if (status != RET_OK) {
-//          MS_LOGE("QuantConvBias failed!");
+          MS_LOG(ERROR) << "QuantConvBias failed!";
           return RET_ERROR;
         }
       }
     } else if (GetCNodeTType(*node) == schema::PrimitiveType_DetectionPostProcess) {
-      auto status = QuantDetectionPostProcessConstTensor(graph, node.get());
+      status = QuantDetectionPostProcessConstTensor(graph, node.get());
       if (status != RET_OK) {
-//        MS_LOGE("QuantDetectionPostProcessConstTensor failed!");
+        MS_LOG(ERROR) << "QuantDetectionPostProcessConstTensor failed!";
         return RET_ERROR;
       }
     } else if (GetCNodeTType(*node) == schema::PrimitiveType_Add) {
-      auto status = QuantAddConstTensor(graph, node.get());
+      status = QuantAddConstTensor(graph, node.get());
       if (status != RET_OK) {
-//        MS_LOGE("QuantAddConstTensor failed!");
+        MS_LOG(ERROR) << "QuantAddConstTensor failed!";
         return RET_ERROR;
       }
     }
@@ -521,32 +522,35 @@ STATUS AwareQuantizer::QuantConvWeight(const schema::MetaGraphT *subGraph, schem
   MS_ASSERT(inputIndexes.size() >= 2);
   MS_ASSERT(subGraph->allTensors.size() > inputIndexes.at(1));
   auto &weightTensor = subGraph->allTensors.at(inputIndexes.at(1));
-  if (weightTensor->dataType == TypeId::kNumberTypeUInt8) {
+  if (weightTensor->dataType == TypeId::kNumberTypeInt8) {
     return RET_OK;
   }
-  if (weightTensor->dataType != TypeId::kNumberTypeFloat && weightTensor->dataType != TypeId::kNumberTypeInt8) {
-//    MS_LOGE("conv %s's weight data is not float or int8", node->name.c_str());
+  if (weightTensor->dataType != TypeId::kNumberTypeFloat && weightTensor->dataType != TypeId::kNumberTypeUInt8) {
+    MS_LOG(ERROR) << "conv " << node->name.c_str() << "'s weight data is not float or uint8";
     return RET_ERROR;
   }
   size_t wShapeSize = GetShapeSize(*(weightTensor.get()));
   void *oriWeightData = weightTensor->data.data();
   auto *weightData = static_cast<float *>(oriWeightData);
   MS_ASSERT(node->quantParam.at(1)->param.front() != nullptr);
-  vector<uint8_t> qDatas(wShapeSize);
+  vector<int8_t> qDatas(wShapeSize);
   auto weightQauntParam = GetTensorQuantParam(weightTensor);
   if (weightTensor->dataType == TypeId::kNumberTypeFloat) {  // normal awareing quant
     for (size_t j = 0; j < wShapeSize; j++) {
-      qDatas[j] = QuantizeData<uint8_t>(weightData[j], weightQauntParam.get());
+      qDatas[j] = QuantizeData<int8_t>(weightData[j], weightQauntParam.get());
     }
-  } else {  // onnx awareing quant
+  } else {  // tflite awareing quant
     for (size_t j = 0; j < wShapeSize; j++) {
       auto zp = weightQauntParam->zeroPoint;
-      qDatas[j] = weightData[j] + zp;
+      qDatas[j] = (int32_t)weightData[j] - zp;
     }
+    weightQauntParam->zeroPoint = 0;
+    weightTensor->quantParams.clear();
+    weightTensor->quantParams.emplace_back(weightQauntParam.release());
   }
-  weightTensor->data.clear();
-  weightTensor->data = std::move(qDatas);
-  weightTensor->dataType = TypeId::kNumberTypeUInt8;
+
+  ::memcpy(weightTensor->data.data(), qDatas.data(), wShapeSize);
+  weightTensor->dataType = TypeId::kNumberTypeInt8;
   return RET_OK;
 }
 STATUS AwareQuantizer::DetermineNodeQuantType() {
