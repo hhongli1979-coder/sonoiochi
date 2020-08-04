@@ -16,8 +16,7 @@
 
 #include "src/runtime/kernel/arm/fp32_grad/convolution_grad_filter.h"
 #include "src/kernel_registry.h"
-#include "src/runtime/kernel/arm/opclib/pack.h"
-#include "src/runtime/kernel/arm/opclib/pack_ext.h"
+#include "src/runtime/kernel/arm/opclib/fp32_grad/pack_ext.h"
 #include "src/runtime/kernel/arm/opclib/fp32_grad/gemm.h"
 #include "include/errorcode.h"
 
