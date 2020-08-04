@@ -27,7 +27,8 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <functional>
-
+#include <cstdint>
+#include "utils/hashing.h"
 #include "ir/anf.h"
 #include "ir/manager.h"
 #include "utils/ordered_set.h"
@@ -302,8 +303,6 @@ class FuncGraph : public FuncGraphBase {
   // Return graphs which forms a recursive loop
   std::shared_ptr<std::list<FuncGraphPtr>> recursive_graphs();
 
-  std::size_t hash() const override { return std::hash<const FuncGraph *>{}(this); }
-
   void DumpFuncGraph(const std::string &path = "./func_graph.dot");
 
   bool operator==(const Value &other) const override {
@@ -345,6 +344,23 @@ class FuncGraph : public FuncGraphBase {
   void ReleaseFullOrderToEffectOrder();
   void SetEffectDepends(const std::vector<AnfNodePtr> &depend_inputs);
   bool HasEffect(const CNodePtr &cnode);
+  void SetParametersHash(const std::vector<uint64_t> &input_hash) const {
+    for (unsigned int i = 0; i < input_hash.size(); ++i) {
+      parameters_[i]->cast<ParameterPtr>()->set_hash_code(input_hash[i]);
+    }
+    return;
+  }
+
+  std::size_t hash() const override {
+    auto inst = HashMapCache::get_instance();
+    if (inst->is_caller(this)) {
+      return std::hash<const FuncGraph *>{}(this);
+    }
+    inst->insert_caller(this);
+    auto hash_code = hash_combine(hash64_fvn1a("FuncGraph"), return_->hash());
+    inst->erase_caller(this);
+    return hash_code;
+  }
 
   bool stub() const { return stub_; }
   void set_stub(bool stub) { stub_ = stub; }

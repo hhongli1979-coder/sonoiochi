@@ -27,6 +27,11 @@
 #include "ir/func_graph.h"
 #include "ir/primitive.h"
 #include "utils/context/ms_context.h"
+#include "frontend/operator/ops.h"
+#include "ir/value.h"
+#include "ir/dtype/type.h"
+#include "ir/meta_tensor.h"
+#include "frontend/optimizer/cse.h"
 
 namespace mindspore {
 // namespace to support intermediate representation definition
@@ -50,6 +55,43 @@ bool CNode::IsApply(const PrimitivePtr &value) const {
 }
 
 void CNode::set_input(size_t i, const AnfNodePtr &new_input) { inputs_[i] = new_input; }
+
+bool IsInputInterchangeable(const std::string &name) {
+  std::set<std::string> prim{"TensorAdd", "Mul", "Minimum", "Maximum", "Equal", "NotEqual", "LogicalAnd", "LogicalOr"};
+  if (prim.find(name) == prim.end()) {
+    return false;
+  }
+  return true;
+}
+
+std::size_t CNode::hash() const {
+  auto inst = HashMapCache::get_instance();
+  auto found_value = inst->get_hash(this);
+  if (found_value.first) {
+    return found_value.second;
+  }
+  std::vector<uint64_t> input_hash;
+  auto inputs = this->inputs();
+  for (unsigned int i = 1; i < inputs.size(); ++i) {
+    input_hash.push_back(inputs[i]->hash());
+  }
+  auto hash_code = hash64_fvn1a("CNode");
+  if (nullptr != GetValueNode<FuncGraphPtr>(input(0))) {
+    input(0)->cast<ValueNodePtr>()->value()->cast<FuncGraphPtr>()->SetParametersHash(input_hash);
+  }
+  hash_code = hash_combine(hash_code, inputs[0]->hash());
+
+  auto prim = GetValueNode<PrimitivePtr>(inputs[0]);
+  if (prim != nullptr && IsInputInterchangeable(prim->name())) {
+    std::sort(input_hash.begin(), input_hash.end());
+  }
+
+  for (auto i : input_hash) {
+    hash_code = hash_combine(hash_code, i);
+  }
+  inst->insert(std::make_pair(this, hash_code));
+  return hash_code;
+}
 
 std::string CNode::DebugString(int recursive_level) const {
   std::ostringstream buffer;
@@ -114,6 +156,16 @@ std::string ValueNode::fullname_with_scope() {
   MS_EXCEPTION_IF_NULL(scope());
   fullname_with_scope_ = scope()->name() + "/" + "data-" + id_generator::get_id(shared_from_base<ValueNode>());
   return fullname_with_scope_;
+}
+std::size_t ValueNode::hash() const {
+  std::size_t hash_code;
+  auto node_abs = this->abstract();
+  if (node_abs == nullptr) {
+    hash_code = hash_combine(value_->hash(), kAnyValue->hash());
+  } else {
+    hash_code = hash_combine(value_->hash(), node_abs->hash());
+  }
+  return hash_code;
 }
 
 bool IsPrimitiveCNode(const AnfNodePtr &node, const PrimitivePtr &value) {

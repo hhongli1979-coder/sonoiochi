@@ -30,6 +30,7 @@
 #include "utils/log_adapter.h"
 #include "utils/ordered_set.h"
 #include "utils/ordered_map.h"
+#include "utils/hashing.h"
 
 namespace mindspore {
 template <typename T>
