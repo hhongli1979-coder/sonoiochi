@@ -16,7 +16,7 @@
 
 #include <vector>
 #include <memory>
-#include "mindspore/lite/tools/converter/parser/tflite/tflite_mean_parser.h"
+#include "tools/converter/parser/tflite/tflite_mean_parser.h"
 
 namespace mindspore {
 namespace lite {
@@ -25,14 +25,17 @@ STATUS TfliteMeanParser::Parse(const std::unique_ptr<tflite::OperatorT> &tfliteO
                                const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
                                const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet,
                                schema::CNodeT *op, TensorCache *tensor_cache, bool quantizedModel) {
-  // MS_LOGI("paser TfliteMeanParser");
+  MS_LOG(DEBUG) << "parse TfliteMeanParser";
   std::unique_ptr<schema::MeanT> attr(new schema::MeanT());
   const auto &tflite_attr = tfliteOp->builtin_options.AsReducerOptions();
   if (tflite_attr == nullptr) {
-    // MS_LOGE("get op: %s attr failed", op->name.c_str());
+    MS_LOG(ERROR) << "get op: " << op->name.c_str() << " attr failed";
+    return RET_ERROR;
   }
+
   attr->keepDims = tflite_attr->keep_dims;
   if (GetTfliteData(tfliteOp->inputs[1], tfliteTensors, tfliteModelBuffer, attr->axis)) {
+    MS_LOG(ERROR) << "Mean get axis attr failed";
     return RET_ERROR;
   }
 

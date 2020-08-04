@@ -66,9 +66,9 @@ class GatherV2PInfo : public OperatorInfo {
   int32_t axis_;
   std::string target_ = DEVICE;
   std::string replace_op_name_ = GATHERV2;
-  int32_t bias_;
+  int64_t bias_;
   int64_t index_offset_;
-  int32_t slice_size_;
+  int64_t slice_size_;
   Shape out_dev_matrix_shape_;
   Group group_;
   bool manual_split_ = false;

@@ -165,17 +165,15 @@ std::vector<mindspore::tensor::MSTensor *> LiteSession::GetInputs() const {
   return ret;
 }
 
-int LiteSession::RunGraph() {
+int LiteSession::RunGraph(const session::KernelCallBack &before, const session::KernelCallBack &after) {
   MS_EXCEPTION_IF_NULL(this->context_);
   SetMaxWokerNum(context_->thread_num_);
   Executor executor;
-  return executor.Run(this->inputs, this->outputs, this->kernels, this->context_->allocator.get());
-}
-
-int LiteSession::RunGraph(const kernel::KernelCallBack &before, const kernel::KernelCallBack &after) {
-  MS_EXCEPTION_IF_NULL(this->context_);
-  Executor executor;
-  return executor.Run(this->inputs, this->outputs, this->kernels, this->context_->allocator.get(), before, after);
+  if (before == nullptr && after == nullptr) {
+    return executor.Run(this->inputs, this->outputs, this->kernels, this->context_->allocator.get());
+  } else {
+    return executor.Run(this->inputs, this->outputs, this->kernels, this->context_->allocator.get(), before, after);
+  }
 }
 
 std::vector<mindspore::tensor::MSTensor *> LiteSession::GetOutputs() const {
@@ -222,8 +220,13 @@ void LiteSession::BindThread(bool ifBind) {
 
 LiteSession::~LiteSession() {
   for (auto *tensor : tensors) {
+    // weight data can not be to free, we will free weight data when freeing meta_graph
+    if (tensor->TensorType() == schema::NodeType_ValueNode && !IsContain(this->inputs, tensor)) {
+      tensor->SetData(nullptr);
+    }
     delete tensor;
   }
+  // inputs outputs input_map output_map are freed in tensors
   for (auto *input : inputs) {
     ((tensor::LiteTensor *)input)->SetTensorImpl(nullptr);
     delete input;
@@ -232,9 +235,26 @@ LiteSession::~LiteSession() {
     ((tensor::LiteTensor *)output)->SetTensorImpl(nullptr);
     delete output;
   }
+  for (auto iter : this->input_map) {
+    for (auto *ms_tensor : iter.second) {
+      ((tensor::LiteTensor *)ms_tensor)->SetTensorImpl(nullptr);
+      delete ms_tensor;
+    }
+    iter.second.clear();
+  }
+  input_map.clear();
+  for (auto iter : this->output_map) {
+    for (auto *ms_tensor : iter.second) {
+      ((tensor::LiteTensor *)ms_tensor)->SetTensorImpl(nullptr);
+      delete ms_tensor;
+    }
+    iter.second.clear();
+  }
+  output_map.clear();
   for (auto *kernel : kernels) {
     delete kernel;
   }
+  delete this->context_;
 }
 
 std::vector<mindspore::tensor::MSTensor *> LiteSession::GetInputsByName(const std::string &name) const {
@@ -262,11 +282,10 @@ session::LiteSession *session::LiteSession::CreateSession(lite::Context *context
   auto session = new lite::LiteSession();
   auto ret = session->Init(context);
   if (ret != mindspore::lite::RET_OK) {
-      MS_LOG(ERROR) << "init sesssion failed";
-      delete session;
-      return nullptr;
+    MS_LOG(ERROR) << "init sesssion failed";
+    delete session;
+    return nullptr;
   }
   return session;
 }
 }  // namespace mindspore
-

@@ -17,16 +17,16 @@
 #ifndef PREDICT_TFLITE_RELU6_PARSER_H
 #define PREDICT_TFLITE_RELU6_PARSER_H
 
-#include "mindspore/lite/tools/converter/parser/tflite/tflite_node_parser.h"
-#include "mindspore/lite/tools/converter/parser/tflite/tflite_node_parser_registry.h"
+#include "tools/converter/parser/tflite/tflite_node_parser.h"
+#include "tools/converter/parser/tflite/tflite_node_parser_registry.h"
 #include <vector>
 #include <memory>
 
 namespace mindspore {
 namespace lite {
-class TfliteActivationParser : public TfliteNodeParser {
+class TfliteRelu6Parser : public TfliteNodeParser {
  public:
-  TfliteActivationParser() : TfliteNodeParser("Relu6") {}
+  TfliteRelu6Parser() : TfliteNodeParser("Relu6") {}
 
   STATUS Parse(const std::unique_ptr<tflite::OperatorT> &tfliteOp,
                const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,
