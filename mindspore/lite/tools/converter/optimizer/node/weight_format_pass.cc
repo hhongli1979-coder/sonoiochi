@@ -239,7 +239,7 @@ int WeightFormatPass::QuantDataFormatTrans(GraphNode *graphNode) {
                       << weightTensor->dataType;
         status = TransFilterFormat<float>(weightTensor.get(), kKCHW2KHWC);
       }
-    } else {
+    } else if (weightTensor->format != schema::Format_KHWC){
       MS_LOG(ERROR) << "Unsupported weightTensor format: " << weightTensor->format;
       return -1;
     }
@@ -269,13 +269,7 @@ int WeightFormatPass::QuantDataFormatTrans(GraphNode *graphNode) {
       } else {
         status = TransFilterFormat<float>(weightTensor.get(), kCHWK2KHWC);
       }
-    } else if (weightTensor->format == schema::Format_KCHW) {
-      if (weightTensor->dataType == kNumberTypeInt8) {                     // DataType_DT_UINT8) {
-        status = TransFilterFormat<uint8_t>(weightTensor.get(), kKCHW2HWCK);
-      } else {
-        status = TransFilterFormat<float>(weightTensor.get(), kKCHW2HWCK);
-      }
-    } else {
+    } else if (weightTensor->format != schema::Format_KHWC) {
       MS_LOG(ERROR) << "Unsupported weightTensor format: " << weightTensor->format;
       return -1;
     }
