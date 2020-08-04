@@ -19,7 +19,7 @@ from mindspore.ops import operations as P
 from ...wrap.cell_wrapper import TrainOneStepCell
 
 
-class SVI(object):
+class SVI:
     """
     Stochastic Variational Inference(SVI).
     Variational inference casts the inference problem as an optimization. Some distributions over the hidden
@@ -49,7 +49,7 @@ class SVI(object):
         """
         train_net = TrainOneStepCell(self.cell_net, self.optimizer)
         train_net.set_train()
-        for epoch in range(1, epochs+1):
+        for _ in range(1, epochs+1):
             train_loss = 0
             dataset_size = 0
             for data in self.train_dataset.create_dict_iterator():
@@ -59,8 +59,7 @@ class SVI(object):
                 loss = train_net(x, y).asnumpy()
                 train_loss += loss
             self.loss = train_loss / dataset_size
-
-        model = self.cell_net._backbone
+        model = self.cell_net.backbone_network()
         return model
            
     def get_train_loss(self):
