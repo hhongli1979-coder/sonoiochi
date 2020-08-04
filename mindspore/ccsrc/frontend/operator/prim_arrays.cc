@@ -177,7 +177,7 @@ AbstractBasePtr InferImplUnsortedSegmentSum(const AnalysisEnginePtr &, const Pri
   MS_EXCEPTION_IF_NULL(num_segments->element());
   auto num_segments_value = num_segments->BuildValue();
   MS_EXCEPTION_IF_NULL(num_segments_value);
-  if (!num_segments_value->isa<tensor::Tensor>) {
+  if (!num_segments_value->isa<tensor::Tensor>()) {
     MS_LOG(EXCEPTION) << num_segments_value << "evaluator num_segments_value should be tensor, but got "
                       << num_segments_value->type_name();
   }
