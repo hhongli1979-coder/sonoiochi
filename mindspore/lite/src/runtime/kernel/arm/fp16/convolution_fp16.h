@@ -30,8 +30,9 @@ typedef void (*FP16_GEMM_FUNC)(float16_t *output, float16_t *input, float16_t *w
 class ConvolutionFP16CPUKernel : public ConvolutionBaseCPUKernel {
  public:
   ConvolutionFP16CPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                           const std::vector<lite::tensor::Tensor *> &outputs, const Context *ctx)
-    : ConvolutionBaseCPUKernel(parameter, inputs, outputs, ctx) {}
+                           const std::vector<lite::tensor::Tensor *> &outputs, const Context *ctx,
+                           const lite::Primitive *primitive)
+      : ConvolutionBaseCPUKernel(parameter, inputs, outputs, ctx, primitive) {}
   ~ConvolutionFP16CPUKernel() override {
     if (fp16_input_ != nullptr) {
       free(fp16_input_);
@@ -70,4 +71,3 @@ class ConvolutionFP16CPUKernel : public ConvolutionBaseCPUKernel {
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP16_CONVOLUTION_FP16_H_
-

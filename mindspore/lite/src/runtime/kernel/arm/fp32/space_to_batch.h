@@ -23,8 +23,8 @@ namespace mindspore::kernel {
 class SpaceToBatchCPUKernel : public LiteKernel {
  public:
   SpaceToBatchCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                        const std::vector<lite::tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs) {}
+                        const std::vector<lite::tensor::Tensor *> &outputs, const lite::Primitive *primitive)
+      : LiteKernel(parameter, inputs, outputs, primitive) {}
 
   ~SpaceToBatchCPUKernel() = default;
 

@@ -68,6 +68,11 @@ int PoolingImpl(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
 }
 
 int PoolingCPUKernel::Run() {
+  auto ret = Prepare();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Prepare failed.";
+    return RET_ERROR;
+  }
   int error_code = LiteBackendParallelLaunch(PoolingImpl, this, thread_count_);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "pooling error error_code[" << error_code << "]";

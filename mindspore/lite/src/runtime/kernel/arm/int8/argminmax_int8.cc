@@ -20,8 +20,8 @@
 #include "src/runtime/kernel/arm/opclib/arg_min_max.h"
 #include "include/errorcode.h"
 
-using mindspore::lite::RET_OK;
 using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_OK;
 
 namespace mindspore::kernel {
 int ArgMinMaxInt8CPUKernel::Init() {
@@ -35,7 +35,12 @@ int ArgMinMaxInt8CPUKernel::Init() {
 }
 
 int ArgMinMaxInt8CPUKernel::Run() {
-  auto ret = ArgMinMaxBaseCPUKernel::Run();
+  auto ret = Prepare();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Prepare failed.";
+    return RET_ERROR;
+  }
+  ret = ArgMinMaxBaseCPUKernel::Run();
   FreeTmpMemory();
   return ret;
 }

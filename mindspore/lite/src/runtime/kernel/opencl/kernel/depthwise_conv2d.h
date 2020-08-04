@@ -28,7 +28,7 @@ class DepthwiseConv2dOpenCLKernel : public LiteKernel {
  public:
   explicit DepthwiseConv2dOpenCLKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
                                        const std::vector<lite::tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs),
+      : LiteKernel(parameter, inputs, outputs, nullptr),
         packed_weight_(nullptr), bias_data_(nullptr), kernel_(nullptr) {}
 
   ~DepthwiseConv2dOpenCLKernel() override {};

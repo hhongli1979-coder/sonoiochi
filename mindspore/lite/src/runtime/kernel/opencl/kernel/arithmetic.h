@@ -27,8 +27,8 @@ class ArithmeticOpenCLKernel : public ArithmeticCPUKernel {
  public:
   explicit ArithmeticOpenCLKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
                                   const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx)
-      : ArithmeticCPUKernel(parameter, inputs, outputs, ctx) {}
-  ~ArithmeticOpenCLKernel() override{};
+      : ArithmeticCPUKernel(parameter, inputs, outputs, ctx, nullptr) {}
+  ~ArithmeticOpenCLKernel() override {};
 
   int Init() override;
   int Run() override;

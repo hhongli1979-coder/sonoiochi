@@ -15,7 +15,6 @@
  */
 
 #include "src/scheduler.h"
-#include <algorithm>
 #include <vector>
 #include "include/errorcode.h"
 #include "src/kernel_factory.h"
@@ -70,10 +69,16 @@ int Scheduler::InitOp2Kernel(const lite::Model *model, std::vector<tensor::Tenso
       return RET_ERROR;
     }
     auto ret = primitive->InferShape(inputs, outputs);
-    if (0 != ret) {
+    if (ret == RET_INFER_ERR) {
       MS_LOG(ERROR) << "InferShape failed, name: " << cNode->name()->str()
                     << ", type: " << schema::EnumNamePrimitiveType(cNode->primitive()->value_type());
-      return ret;
+      return RET_INFER_ERR;
+    }
+    if (ret == RET_INFER_INVALID) {
+      MS_LOG(INFO) << "InferShape shouldn't be done before runtime, name: " << cNode->name()->str()
+                   << ", type: " << schema::EnumNamePrimitiveType(cNode->primitive()->value_type())
+                   << "flag set to false.";
+      primitive->SetInferFlag(false);
     }
 
     auto *kernel = this->ScheduleNode(inputs, outputs, primitive);

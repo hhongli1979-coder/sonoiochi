@@ -29,8 +29,8 @@ namespace mindspore::kernel {
 class Nchw2NhwcCPUKernel : public LiteKernel {
  public:
   Nchw2NhwcCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                              const std::vector<lite::tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs) {}
+                     const std::vector<lite::tensor::Tensor *> &outputs, const lite::Primitive *primitive)
+      : LiteKernel(parameter, inputs, outputs, primitive) {}
   ~Nchw2NhwcCPUKernel() override = default;
 
   int Init() override;
@@ -39,4 +39,3 @@ class Nchw2NhwcCPUKernel : public LiteKernel {
 };
 }  // namespace mindspore::kernel
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_NCHW2NHWC_H_
-

@@ -113,6 +113,11 @@ int FcInt8Run(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
 }
 
 int FullconnectionInt8CPUKernel::Run() {
+  auto ret = Prepare();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Prepare failed.";
+    return RET_ERROR;
+  }
   auto a_ptr = reinterpret_cast<int8_t *>(inputs_[0]->Data());
   auto output_ptr = reinterpret_cast<int8_t *>(outputs_[0]->Data());
   auto &p = quant_params_;

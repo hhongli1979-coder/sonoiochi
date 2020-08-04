@@ -27,8 +27,8 @@ namespace mindspore::kernel {
 class BiasGradCPUKernel : public LiteKernel {
  public:
   explicit BiasGradCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                             const std::vector<lite::tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs) {
+                             const std::vector<lite::tensor::Tensor *> &outputs, const lite::Primitive *primitive)
+      : LiteKernel(parameter, inputs, outputs, primitive) {
     bias_param = reinterpret_cast<ArithmeticParameter *>(parameter);
   }
   ~BiasGradCPUKernel() override = default;

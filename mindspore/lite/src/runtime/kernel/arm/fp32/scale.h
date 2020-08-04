@@ -25,8 +25,9 @@ namespace mindspore::kernel {
 class ScaleCPUKernel : public LiteKernel {
  public:
   explicit ScaleCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                          const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx)
-      : LiteKernel(parameter, inputs, outputs), thread_num_(ctx->thread_num_) {}
+                          const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx,
+                          const lite::Primitive *primitive)
+      : LiteKernel(parameter, inputs, outputs, primitive), thread_num_(ctx->thread_num_) {}
   ~ScaleCPUKernel() override = default;
 
   int Init() override;
@@ -49,4 +50,3 @@ class ScaleCPUKernel : public LiteKernel {
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_SCALE_H_
-

@@ -85,6 +85,11 @@ int PadCPUKernel::RunImpl(int task_id) {
 }
 
 int PadCPUKernel::Run() {
+  auto ret = Prepare();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Prepare failed.";
+    return RET_ERROR;
+  }
   auto output = outputs_.at(0);
   int output_size = output->DataSize();
 

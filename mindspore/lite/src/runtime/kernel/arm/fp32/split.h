@@ -25,8 +25,9 @@ namespace mindspore::kernel {
 class SplitCPUKernel : public LiteKernel {
  public:
   SplitCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                 const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx)
-      : LiteKernel(parameter, inputs, outputs), thread_num_(ctx->thread_num_) {}
+                 const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx,
+                 const lite::Primitive *primitive)
+      : LiteKernel(parameter, inputs, outputs, primitive), thread_num_(ctx->thread_num_) {}
   ~SplitCPUKernel() override = default;
 
   int Init() override;
@@ -46,4 +47,3 @@ class SplitCPUKernel : public LiteKernel {
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_SPLIT_H_
-
