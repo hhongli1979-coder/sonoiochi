@@ -15,7 +15,7 @@
  */
 #include <algorithm>
 #include <cmath>
-#include "src/runtime/kernel/arm/opclib/batch_norm.h"
+#include "src/runtime/kernel/arm/opclib/fp32_grad/batch_norm.h"
 
 static void sumSpatialBatch(const float *in, int size, int ch, float *out) {
   std::fill(out, out + ch, 0.f);

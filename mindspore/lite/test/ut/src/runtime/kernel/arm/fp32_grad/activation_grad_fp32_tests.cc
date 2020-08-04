@@ -25,7 +25,7 @@
 #include "mindspore/lite/src/kernel_registry.h"
 #include "mindspore/lite/src/ir/tensor.h"
 #include "mindspore/lite/src/lite_kernel.h"
-#include "mindspore/lite/src/runtime/kernel/arm/fp32/activation_grad.h"
+#include "mindspore/lite/src/runtime/kernel/arm/fp32_grad/activation_grad.h"
 
 namespace mindspore {
 class TestActGradFp32 :  public mindspore::Common {

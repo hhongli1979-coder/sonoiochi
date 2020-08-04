@@ -13,17 +13,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_FP32_GRAD_ARITHMETIC_GRAD_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_FP32_GRAD_ARITHMETIC_GRAD_H_
 
-#include "src/runtime/kernel/arm/opclib/fp32/arithmetic_grad.h"
+void ElementDivNegSquare(const float *nom, const float *denom, float *output, int element_size);
+void ElementMulAndDivNegSquare(const float *a, const float *b, const float *denom, float *output, int element_size);
 
-void ElementDivNegSquare(const float *nom, const float *denom, float *output, int element_size) {
-  for (int i = 0; i < element_size; i++) {
-    output[i] = -nom[i] / (denom[i] * denom[i]);
-  }
-}
-
-void ElementMulAndDivNegSquare(const float *a, const float *b, const float *denom, float *output, int element_size) {
-  for (int i = 0; i < element_size; i++) {
-    output[i] = -a[i] * b[i] / (denom[i] * denom[i]);
-  }
-}
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_FP32_ARITHMETIC_GRAD_H_

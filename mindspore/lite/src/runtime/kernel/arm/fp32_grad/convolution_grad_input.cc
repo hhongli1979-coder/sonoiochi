@@ -14,11 +14,11 @@
  * limitations under the License.
  */
 
-#include "src/runtime/kernel/arm/fp32/convolution_grad_input.h"
+#include "src/runtime/kernel/arm/fp32_grad/convolution_grad_input.h"
 #include "src/kernel_registry.h"
 #include "src/runtime/kernel/arm/opclib/pack.h"
 #include "src/runtime/kernel/arm/opclib/pack_ext.h"
-#include "src/runtime/kernel/arm/opclib/fp32/gemm.h"
+#include "src/runtime/kernel/arm/opclib/fp32_grad/gemm.h"
 #include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;

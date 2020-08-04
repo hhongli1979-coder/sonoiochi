@@ -47,6 +47,7 @@ if (SUPPORT_TRAIN)
             ${CMAKE_CURRENT_SOURCE_DIR}/train/train_session.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/train/model_impl.cc
             )
+            
 else ()
     set(LITE_SRC
             ${LITE_SRC}

@@ -14,36 +14,27 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_POWER_GRAD_H_
-#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_POWER_GRAD_H_
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_GRAD_OPT_MOMENTUM_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_GRAD_OPT_MOMENTUM_H_
 
 #include <vector>
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
-#include "src/runtime/kernel/arm/opclib/power.h"
 
 namespace mindspore::kernel {
-class PowerGradCPUKernel : public LiteKernel {
+class OptMomentumCPUKernel : public LiteKernel {
  public:
-  PowerGradCPUKernel(OpParameter *param, const std::vector<lite::tensor::Tensor *> &inputs,
-                          const std::vector<lite::tensor::Tensor *> &outputs)
-      : LiteKernel(param, inputs, outputs) {
-        PowerParameter *power_param = reinterpret_cast<PowerParameter *>(param);
-        power_ = power_param->power_;
-        scale_ = power_param->scale_;
-        shift_ = power_param->shift_;
-  }
-  ~PowerGradCPUKernel() override = default;
+  explicit OptMomentumCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
+                                   const std::vector<lite::tensor::Tensor *> &outputs)
+      : LiteKernel(parameter, inputs, outputs) {}
+  ~OptMomentumCPUKernel() override {}
 
   int Init() override;
   int ReSize() override;
   int Run() override;
 
  private:
-  float power_;
-  float scale_;
-  float shift_;
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_POWER_GRAD_H_
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_GRAD_OPT_MOMENTUM_H_

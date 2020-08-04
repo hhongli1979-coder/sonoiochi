@@ -18,7 +18,7 @@
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
 #include "src/common/file_utils.h"
-#include "mindspore/lite/src/runtime/kernel/arm/fp32/bias_grad.h"
+#include "mindspore/lite/src/runtime/kernel/arm/fp32_grad/bias_grad.h"
 #include "mindspore/lite/src/kernel_registry.h"
 
 namespace mindspore {

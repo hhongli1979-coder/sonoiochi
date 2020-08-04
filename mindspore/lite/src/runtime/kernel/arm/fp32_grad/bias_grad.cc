@@ -15,7 +15,7 @@
  */
 
 #include <vector>
-#include "src/runtime/kernel/arm/fp32/bias_grad.h"
+#include "src/runtime/kernel/arm/fp32_grad/bias_grad.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"

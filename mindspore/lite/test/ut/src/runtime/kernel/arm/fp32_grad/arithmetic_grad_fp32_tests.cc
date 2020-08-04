@@ -21,7 +21,7 @@
 #include "src/common/file_utils.h"
 #include "src/common/file_utils_ext.h"
 #include "mindspore/lite/src/runtime/kernel/arm/opclib/fp32/reduce.h"
-#include "mindspore/lite/src/runtime/kernel/arm/fp32/arithmetic_grad.h"
+#include "mindspore/lite/src/runtime/kernel/arm/fp32_grad/arithmetic_grad.h"
 #include "mindspore/lite/src/kernel_registry.h"
 
 namespace mindspore {

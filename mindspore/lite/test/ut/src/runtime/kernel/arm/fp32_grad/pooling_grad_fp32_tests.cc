@@ -22,8 +22,8 @@
 #include "mindspore/lite/src/kernel_registry.h"
 #include "src/common/utils.h"
 #include "src/common/file_utils.h"
-#include "src/runtime/kernel/arm/fp32/pooling_grad.h"
-#include "src/runtime/kernel/arm/opclib/fp32/pooling_grad.h"
+#include "src/runtime/kernel/arm/fp32_grad/pooling_grad.h"
+#include "src/runtime/kernel/arm/opclib/fp32_grad/pooling_grad.h"
 
 namespace mindspore {
 class TestPoolingGradFp32 :  public mindspore::Common {
