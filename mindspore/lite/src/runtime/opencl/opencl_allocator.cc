@@ -201,7 +201,7 @@ int OpenCLAllocator::UnmapBuffer(void *host_ptr, void *command_queue) {
   }
   auto it = allocated_list_.find(host_ptr);
   if (it == allocated_list_.end()) {
-    MS_LOG(ERROR) << "Map buffer failed, can not found buffer :" << host_ptr;
+    MS_LOG(ERROR) << "UnMap buffer failed, can not found buffer :" << host_ptr;
     return 1;
   }
   cl::Buffer *buffer = static_cast<cl::Buffer *>(it->second->device_ptr_);
