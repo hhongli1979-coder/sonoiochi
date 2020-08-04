@@ -84,6 +84,7 @@ file(GLOB KERNEL_OP_SRC
 
 file(GLOB KERNEL_OP_TRAIN_SRC
         ${LITE_DIR}/src/runtime/kernel/arm/opclib/fp32_grad/*.cc 
+        ${LITE_DIR}/src/runtime/kernel/arm/fp32_grad/*.cc
 )
 
 if (SUPPORT_TRAIN)
