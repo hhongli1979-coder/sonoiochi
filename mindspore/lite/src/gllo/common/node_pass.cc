@@ -32,7 +32,7 @@ bool NodePass::Run(const FuncGraphPtr &func_graph) {
   manager->AddFuncGraph(func_graph);
 
   std::unordered_set<AnfNodePtr> seen_node;
-  std::deque<AnfNodePtr> todo{func_graph->output()};
+  std::deque<AnfNodePtr> todo{func_graph->get_return()};
   bool changes = false;
   while (!todo.empty()) {
     AnfNodePtr node = todo.front();

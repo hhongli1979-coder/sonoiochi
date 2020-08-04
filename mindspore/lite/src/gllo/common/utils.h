@@ -57,6 +57,7 @@ AnfNodePtr AddNewBiasNode(float *bias_data, const FuncGraphPtr &func_graph, int 
 schema::PrimitiveType GetCNodeType(const BaseRef &node);
 
 bool IsParamNode(const BaseRef &n);
+bool IsVNode(const BaseRef &n);
 
 bool IsConvNode(const BaseRef &n);
 }  // namespace opt

@@ -203,6 +203,7 @@ if(BUILD_CONVERTER)
             ${LITE_DIR}/src/gllo/fusion/conv_transform_fusion.cc
             ${LITE_DIR}/src/gllo/fusion/conv_scale_fusion.cc
             ${LITE_DIR}/src/gllo/fusion/conv_bn_fusion.cc
+            ${LITE_DIR}/src/gllo/graph/quant_remove_pass.cc
             )
 endif()
 ### train
