@@ -61,7 +61,7 @@ class SVI:
             self.loss = train_loss / dataset_size
         model = self.cell_net.backbone_network()
         return model
-           
+
     def get_train_loss(self):
         """
         Return the loss after training.
