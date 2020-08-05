@@ -531,17 +531,18 @@ STATUS AwareQuantizer::QuantConvWeight(const schema::MetaGraphT *subGraph, schem
   }
   size_t wShapeSize = GetShapeSize(*(weightTensor.get()));
   void *oriWeightData = weightTensor->data.data();
-  auto *weightData = static_cast<float *>(oriWeightData);
   MS_ASSERT(node->quantParam.at(1)->param.front() != nullptr);
   vector<int8_t> qDatas(wShapeSize);
   auto weightQauntParam = GetTensorQuantParam(weightTensor);
   if (weightTensor->dataType == TypeId::kNumberTypeFloat) {  // normal awareing quant
+    auto *weightData = static_cast<float *>(oriWeightData);
     for (size_t j = 0; j < wShapeSize; j++) {
       qDatas[j] = QuantizeData<int8_t>(weightData[j], weightQauntParam.get());
     }
   } else {  // tflite awareing quant
+    auto *weightData = static_cast<uint8_t *>(oriWeightData);
+    auto zp = weightQauntParam->zeroPoint;
     for (size_t j = 0; j < wShapeSize; j++) {
-      auto zp = weightQauntParam->zeroPoint;
       qDatas[j] = (int32_t)weightData[j] - zp;
     }
     weightQauntParam->zeroPoint = 0;
