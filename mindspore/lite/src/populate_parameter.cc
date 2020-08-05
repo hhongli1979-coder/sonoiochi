@@ -67,6 +67,7 @@
 #include "src/runtime/kernel/arm/opclib/fp32/space_to_depth.h"
 #include "src/runtime/kernel/arm/opclib/fp32/space_to_batch.h"
 #include "src/runtime/kernel/arm/opclib/int8/quant_dtype_cast.h"
+#include "src/runtime/kernel/arm/opclib/fp32/embedding_lookup.h"
 
 namespace mindspore::kernel {
 OpParameter *PopulateFillParameter(const lite::Primitive *primitive) {
@@ -393,27 +394,27 @@ OpParameter *PopulateReduceParameter(const lite::Primitive *primitive) {
 }
 
 OpParameter *PopulateMeanParameter(const lite::Primitive *primitive) {
-    ReduceParameter *mean_param = new (std::nothrow) ReduceParameter();
-    if (mean_param == nullptr) {
-        MS_LOG(ERROR) << "new ReduceParameter failed.";
-        return nullptr;
-    }
-    mean_param->op_parameter_.type_ = primitive->Type();
-    auto mean = primitive->Value()->value_as_Mean();
-    mean_param->keep_dims_ = mean->keepDims();
-    auto axisVector = mean->axis();
-    if (axisVector->size() > REDUCE_MAX_AXES_NUM) {
-        MS_LOG(ERROR) << "Reduce axes size " << axisVector->size() << " exceed limit " << REDUCE_MAX_AXES_NUM;
-        delete (mean_param);
-        return nullptr;
-    }
-    mean_param->num_axes_ = static_cast<int>(axisVector->size());
-    int i = 0;
-    for (auto iter = axisVector->begin(); iter != axisVector->end(); iter++) {
-        mean_param->axes_[i++] = *iter;
-    }
-    mean_param->mode_ = static_cast<int>(schema::ReduceMode_ReduceMean);
-    return reinterpret_cast<OpParameter *>(mean_param);
+  ReduceParameter *mean_param = new (std::nothrow) ReduceParameter();
+  if (mean_param == nullptr) {
+    MS_LOG(ERROR) << "new ReduceParameter failed.";
+    return nullptr;
+  }
+  mean_param->op_parameter_.type_ = primitive->Type();
+  auto mean = primitive->Value()->value_as_Mean();
+  mean_param->keep_dims_ = mean->keepDims();
+  auto axisVector = mean->axis();
+  if (axisVector->size() > REDUCE_MAX_AXES_NUM) {
+    MS_LOG(ERROR) << "Reduce axes size " << axisVector->size() << " exceed limit " << REDUCE_MAX_AXES_NUM;
+    delete (mean_param);
+    return nullptr;
+  }
+  mean_param->num_axes_ = static_cast<int>(axisVector->size());
+  int i = 0;
+  for (auto iter = axisVector->begin(); iter != axisVector->end(); iter++) {
+    mean_param->axes_[i++] = *iter;
+  }
+  mean_param->mode_ = static_cast<int>(schema::ReduceMode_ReduceMean);
+  return reinterpret_cast<OpParameter *>(mean_param);
 }
 
 OpParameter *PopulatePadParameter(const lite::Primitive *primitive) {
@@ -1151,6 +1152,17 @@ OpParameter *PopulatePriorBoxParameter(const lite::Primitive *primitive) {
   return reinterpret_cast<OpParameter *>(prior_box_param);
 }
 
+OpParameter *PopulateEmbeddingLookupParameter(const lite::Primitive *primitive) {
+  EmbeddingLookupParameter *embedding_lookup_parameter = new (std::nothrow) EmbeddingLookupParameter();
+  if (embedding_lookup_parameter == nullptr) {
+    MS_LOG(ERROR) << "new EmbeddingLookupParameter failed";
+    return nullptr;
+  }
+  embedding_lookup_parameter->op_parameter_.type_ = primitive->Type();
+  auto param = primitive->Value()->value_as_EmbeddingLookup();
+  return reinterpret_cast<OpParameter *>(embedding_lookup_parameter);
+}
+
 PopulateParameterRegistry::PopulateParameterRegistry() {
   populate_parameter_funcs_[schema::PrimitiveType_SoftMax] = PopulateSoftmaxParameter;
   populate_parameter_funcs_[schema::PrimitiveType_Activation] = PopulateActivationParameter;
@@ -1226,6 +1238,7 @@ PopulateParameterRegistry::PopulateParameterRegistry() {
   populate_parameter_funcs_[schema::PrimitiveType_Split] = PopulateSplitParameter;
   populate_parameter_funcs_[schema::PrimitiveType_PriorBox] = PopulatePriorBoxParameter;
   populate_parameter_funcs_[schema::PrimitiveType_QuantDTypeCast] = PopulateQuantDTypeCastParameter;
+  populate_parameter_funcs_[schema::PrimitiveType_EmbeddingLookup] = PopulateEmbeddingLookupParameter;
 }
 
 PopulateParameterRegistry *PopulateParameterRegistry::GetInstance() {

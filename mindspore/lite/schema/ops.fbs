@@ -723,7 +723,6 @@ table AddN {
 
 
 table EmbeddingLookup {
-    ids: [int];
     maxNorm: float;
 }
 
