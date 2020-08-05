@@ -31,7 +31,7 @@ def test_serving():
     folders = []
     for folder in python_path_folders:
         folders += [os.path.join(folder, x) for x in os.listdir(folder) \
-                if os.path.isdir(os.path.join(folder, x)) and '/site-packages/mindspore/' in os.path.join(folder, x)]
+                if os.path.isdir(os.path.join(folder, x)) and '/site-packages/mindspore' in os.path.join(folder, x)]
     ret = os.system(f"sh {sh_path}/serving.sh {folders[0].split('mindspore', 1)[0] + 'mindspore'}")
     assert np.allclose(ret, 0, 0.0001, 0.0001)
 
