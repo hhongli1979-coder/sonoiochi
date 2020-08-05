@@ -159,7 +159,7 @@ STATUS DTypeTransPass::DoNodeInoutDTypeTrans(schema::MetaGraphT *graph) {
     }
     auto nodeName = node->name;
     if (node->inputIndex.size() < kMinInputNum) {
-      //MS_LOGE("Op %s should have %u input tensor at least", nodeName.c_str(), kMinInputNum);
+      MS_LOG(ERROR) << "Op " << nodeName.c_str() << " should have " << kMinInputNum << " input tensor at least";
       return RET_ERROR;
     }
     auto &graphInIdxes = graph->inputIndex;
@@ -173,7 +173,7 @@ STATUS DTypeTransPass::DoNodeInoutDTypeTrans(schema::MetaGraphT *graph) {
         }
         iter = InsertDTypeTransNode(graph, iter, kBefore, i, kInt8ToFP32, status);
         if (status != RET_OK) {
-          //MS_LOGE("InsertUint8ToFloat32Node before %s failed", nodeName.c_str());
+          MS_LOG(ERROR) << "InsertInt8ToFloat32Node before " << nodeName.c_str() << " failed";
           return RET_ERROR;
         }
       }
@@ -182,7 +182,7 @@ STATUS DTypeTransPass::DoNodeInoutDTypeTrans(schema::MetaGraphT *graph) {
       for (size_t i = 0; i < (*iter)->outputIndex.size(); i++) {
         iter = InsertDTypeTransNode(graph, iter, kAfter, i, kFP32ToInt8, status);
         if (status != RET_OK) {
-          //MS_LOGE("InsertFloat32ToUint8Node after %s failed", nodeName.c_str());
+          MS_LOG(ERROR) << "InsertFloat32ToUint8Node after " << nodeName.c_str() << " failed";
           return RET_ERROR;
         }
       }
