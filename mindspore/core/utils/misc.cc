@@ -15,8 +15,10 @@
  */
 
 #include "utils/misc.h"
+#include "utils/hashing.h"
 
 namespace mindspore {
+HashMapCache *HashMapCache::instance = nullptr;
 const int RET_SUCCESS = 0;
 const int RET_FAILED = 1;
 const int RET_CONTINUE = 2;

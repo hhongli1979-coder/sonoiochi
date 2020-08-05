@@ -20,6 +20,7 @@
 #define MINDSPORE_CORE_IR_DTYPE_TYPE_H_
 
 #include <cstddef>
+#include <cstdint>
 #include <iostream>
 #include <initializer_list>
 #include <map>
@@ -35,9 +36,9 @@
 #include "base/base.h"
 #include "ir/named.h"
 #include "ir/dtype/type_id.h"
+#include "utils/hashing.h"
 
 namespace mindspore {
-
 TypeId IntBitsToTypeId(const int nbits);
 TypeId UIntBitsToTypeId(const int nbits);
 TypeId FloatBitsToTypeId(const int nbits);
@@ -72,8 +73,6 @@ class Type : public Value {
   virtual TypePtr DeepCopy() const = 0;
   virtual TypePtr Clone() const { return DeepCopy(); }
 
-  std::size_t hash() const override { return std::hash<int>{}(static_cast<int>(type_id())); }
-
   std::string ToString() const override { return TypeIdLabel(meta_type_); }
   virtual std::string ToReprString() const { return ToString(); }
   std::string ReprString() const { return "mindspore." + ToReprString(); }
@@ -83,6 +82,15 @@ class Type : public Value {
   abstract::AbstractBasePtr ToAbstract() override;
   friend std::ostream &operator<<(std::ostream &os, const Type &type);
   friend std::ostream &operator<<(std::ostream &os, const TypePtr type);
+
+  const bool parse_info_ = true;
+
+  std::size_t hash() const override {
+    auto hash_code = hash64_fvn1a("Type");
+    hash_code = hash_combine(hash_code, hash64_fvn1a(&meta_type_, sizeof(meta_type_)));
+    hash_code = hash_combine(hash_code, hash64_fvn1a(&is_generic_, sizeof(is_generic_)));
+    return hash_code;
+  }
 
  private:
   TypeId meta_type_;
@@ -113,6 +121,10 @@ class Object : public Type {
 
   friend std::ostream &operator<<(std::ostream &os, const Object &obj);
   friend std::ostream &operator<<(std::ostream &os, const std::shared_ptr<Object> obj);
+  std::size_t hash() const override {
+    return hash_combine(hash64_fvn1a("Object"), hash64_fvn1a(&object_type_, sizeof(object_type_)),
+                        hash64_fvn1a(&parent_type_, sizeof(parent_type_)));
+  }
 
  private:
   const TypeId object_type_;

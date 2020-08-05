@@ -30,6 +30,7 @@
 #include "base/base.h"
 #include "ir/dtype.h"
 #include "ir/dtype/number.h"
+#include "utils/hashing.h"
 
 using std::fabs;
 
@@ -51,10 +52,9 @@ using ScalarPtr = std::shared_ptr<Scalar>;
 
 class BoolImm : public Scalar {
  public:
-  explicit BoolImm(bool b) : Scalar(kBool), v_(b) { hash_ = std::hash<bool>{}(v_); }
+  explicit BoolImm(bool b) : Scalar(kBool), v_(b) { hash_ = hash(); }
   ~BoolImm() override = default;
   MS_DECLARE_PARENT(BoolImm, Scalar)
-  std::size_t hash() const override { return hash_; }
   bool value() const { return v_; }
   bool IsZero() override { return v_ == false; }
   bool IsOne() override { return v_ == true; }
@@ -73,6 +73,7 @@ class BoolImm : public Scalar {
     oss << "Bool(" << v_ << ")";
     return oss.str();
   }
+  std::size_t hash() const override { return hash_combine(hash64_fvn1a("BoolImm"), hash64_fvn1a(&v_, sizeof(v_))); }
 
  private:
   bool v_;
@@ -91,10 +92,9 @@ class IntergerImm : public Scalar {
 class Int8Imm : public IntergerImm {
  public:
   Int8Imm() : IntergerImm(kInt8), v_(0) {}
-  explicit Int8Imm(int8_t v) : IntergerImm(kInt8), v_(v) { hash_ = std::hash<int>{}(v_); }
+  explicit Int8Imm(int8_t v) : IntergerImm(kInt8), v_(v) { hash_ = hash(); }
   ~Int8Imm() override = default;
   MS_DECLARE_PARENT(Int8Imm, IntergerImm)
-  std::size_t hash() const override { return hash_; }
   bool IsZero() override { return v_ == 0; }
   bool IsOne() override { return v_ == 1; }
   int8_t value() const { return v_; }
@@ -107,6 +107,7 @@ class Int8Imm : public IntergerImm {
     oss << "I8(" << v_ << ")";
     return oss.str();
   }
+  std::size_t hash() const override { return hash_combine(hash64_fvn1a("Int8Imm"), hash64_fvn1a(&v_, sizeof(v_))); }
 
  private:
   int8_t v_;
@@ -117,10 +118,9 @@ IMM_TRAITS(Int8ImmPtr, int8_t)
 class Int16Imm : public IntergerImm {
  public:
   Int16Imm() : IntergerImm(kInt16), v_(0) {}
-  explicit Int16Imm(int16_t v) : IntergerImm(kInt16), v_(v) { hash_ = std::hash<int>{}(v_); }
+  explicit Int16Imm(int16_t v) : IntergerImm(kInt16), v_(v) { hash_ = hash(); }
   ~Int16Imm() override = default;
   MS_DECLARE_PARENT(Int16Imm, IntergerImm)
-  std::size_t hash() const override { return hash_; }
   bool IsZero() override { return v_ == 0; }
   bool IsOne() override { return v_ == 1; }
   int16_t value() const { return v_; }
@@ -133,6 +133,7 @@ class Int16Imm : public IntergerImm {
     oss << "I16(" << v_ << ")";
     return oss.str();
   }
+  std::size_t hash() const override { return hash_combine(hash64_fvn1a("Int16Imm"), hash64_fvn1a(&v_, sizeof(v_))); }
 
  private:
   int16_t v_;
@@ -143,10 +144,9 @@ IMM_TRAITS(Int16ImmPtr, int16_t)
 class Int32Imm : public IntergerImm {
  public:
   Int32Imm() : IntergerImm(kInt32), v_(0) {}
-  explicit Int32Imm(int v) : IntergerImm(kInt32), v_(v) { hash_ = std::hash<int>{}(v_); }
+  explicit Int32Imm(int v) : IntergerImm(kInt32), v_(v) { hash_ = hash(); }
   ~Int32Imm() override = default;
   MS_DECLARE_PARENT(Int32Imm, IntergerImm)
-  std::size_t hash() const override { return hash_; }
   bool IsZero() override { return v_ == 0; }
   bool IsOne() override { return v_ == 1; }
   int32_t value() const { return v_; }
@@ -159,6 +159,7 @@ class Int32Imm : public IntergerImm {
     oss << "I32(" << v_ << ")";
     return oss.str();
   }
+  std::size_t hash() const override { return hash_combine(hash64_fvn1a("Int32Imm"), hash64_fvn1a(&v_, sizeof(v_))); }
 
  private:
   int32_t v_;
@@ -169,10 +170,9 @@ IMM_TRAITS(Int32ImmPtr, int32_t)
 class Int64Imm : public IntergerImm {
  public:
   Int64Imm() : IntergerImm(kInt64), v_(0) {}
-  explicit Int64Imm(int64_t v) : IntergerImm(kInt64), v_(v) { hash_ = std::hash<int64_t>{}(v_); }
+  explicit Int64Imm(int64_t v) : IntergerImm(kInt64), v_(v) { hash_ = hash(); }
   ~Int64Imm() override = default;
   MS_DECLARE_PARENT(Int64Imm, IntergerImm)
-  std::size_t hash() const override { return hash_; }
   bool IsZero() override { return v_ == 0; }
   bool IsOne() override { return v_ == 1; }
   int64_t value() const { return v_; }
@@ -185,6 +185,7 @@ class Int64Imm : public IntergerImm {
     oss << "I64(" << v_ << ")";
     return oss.str();
   }
+  std::size_t hash() const override { return hash_combine(hash64_fvn1a("Int64Imm"), hash64_fvn1a(&v_, sizeof(v_))); }
 
  private:
   int64_t v_;
@@ -195,10 +196,9 @@ IMM_TRAITS(Int64ImmPtr, int64_t)
 class UInt8Imm : public IntergerImm {
  public:
   UInt8Imm() : IntergerImm(kUInt8), v_(0) {}
-  explicit UInt8Imm(uint8_t v) : IntergerImm(kUInt8), v_(v) { hash_ = std::hash<unsigned int>{}(v_); }
+  explicit UInt8Imm(uint8_t v) : IntergerImm(kUInt8), v_(v) { hash_ = hash(); }
   ~UInt8Imm() override = default;
   MS_DECLARE_PARENT(UInt8Imm, IntergerImm)
-  std::size_t hash() const override { return hash_; }
   bool IsZero() override { return v_ == 0; }
   bool IsOne() override { return v_ == 1; }
   uint8_t value() const { return v_; }
@@ -211,6 +211,7 @@ class UInt8Imm : public IntergerImm {
     oss << "U8(" << v_ << ")";
     return oss.str();
   }
+  std::size_t hash() const override { return hash_combine(hash64_fvn1a("UInt8Imm"), hash64_fvn1a(&v_, sizeof(v_))); }
 
  private:
   uint8_t v_;
@@ -221,10 +222,9 @@ IMM_TRAITS(UInt8ImmPtr, uint8_t);
 class UInt16Imm : public IntergerImm {
  public:
   UInt16Imm() : IntergerImm(kUInt16), v_(0) {}
-  explicit UInt16Imm(uint16_t v) : IntergerImm(kUInt16), v_(v) { hash_ = std::hash<unsigned int>{}(v_); }
+  explicit UInt16Imm(uint16_t v) : IntergerImm(kUInt16), v_(v) { hash_ = hash(); }
   ~UInt16Imm() override = default;
   MS_DECLARE_PARENT(UInt16Imm, IntergerImm)
-  std::size_t hash() const override { return hash_; }
   bool IsZero() override { return v_ == 0; }
   bool IsOne() override { return v_ == 1; }
   uint16_t value() const { return v_; }
@@ -237,6 +237,7 @@ class UInt16Imm : public IntergerImm {
     oss << "U16(" << v_ << ")";
     return oss.str();
   }
+  std::size_t hash() const override { return hash_combine(hash64_fvn1a("UInt16Imm"), hash64_fvn1a(&v_, sizeof(v_))); }
 
  private:
   uint16_t v_;
@@ -247,10 +248,9 @@ IMM_TRAITS(UInt16ImmPtr, uint16_t);
 class UInt32Imm : public IntergerImm {
  public:
   UInt32Imm() : IntergerImm(kUInt32), v_(0) {}
-  explicit UInt32Imm(uint32_t v) : IntergerImm(kUInt32), v_(v) { hash_ = std::hash<unsigned int>{}(v_); }
+  explicit UInt32Imm(uint32_t v) : IntergerImm(kUInt32), v_(v) { hash_ = hash(); }
   ~UInt32Imm() override = default;
   MS_DECLARE_PARENT(UInt32Imm, IntergerImm)
-  std::size_t hash() const override { return hash_; }
   bool IsZero() override { return v_ == 0; }
   bool IsOne() override { return v_ == 1; }
   uint32_t value() const { return v_; }
@@ -263,6 +263,7 @@ class UInt32Imm : public IntergerImm {
     oss << "U32(" << v_ << ")";
     return oss.str();
   }
+  std::size_t hash() const override { return hash_combine(hash64_fvn1a("UInt32Imm"), hash64_fvn1a(&v_, sizeof(v_))); }
 
  private:
   uint32_t v_;
@@ -273,10 +274,9 @@ IMM_TRAITS(UInt32ImmPtr, uint32_t);
 class UInt64Imm : public IntergerImm {
  public:
   UInt64Imm() : IntergerImm(kUInt64), v_(0) {}
-  explicit UInt64Imm(uint64_t v) : IntergerImm(kUInt64), v_(v) { hash_ = std::hash<uint64_t>{}(v); }
+  explicit UInt64Imm(uint64_t v) : IntergerImm(kUInt64), v_(v) { hash_ = hash(); }
   ~UInt64Imm() override = default;
   MS_DECLARE_PARENT(UInt64Imm, IntergerImm)
-  std::size_t hash() const override { return hash_; }
   bool IsZero() override { return v_ == 0; }
   bool IsOne() override { return v_ == 1; }
   uint64_t value() const { return v_; }
@@ -289,6 +289,7 @@ class UInt64Imm : public IntergerImm {
     oss << "U64(" << v_ << ")";
     return oss.str();
   }
+  std::size_t hash() const override { return hash_combine(hash64_fvn1a("UInt64Imm"), hash64_fvn1a(&v_, sizeof(v_))); }
 
  private:
   uint64_t v_;
@@ -308,10 +309,9 @@ using FloatImmPtr = std::shared_ptr<FloatImm>;
 class FP32Imm : public FloatImm {
  public:
   FP32Imm() : FloatImm(kFloat32), v_(0.0) {}
-  explicit FP32Imm(float v) : FloatImm(kFloat32), v_(v) { hash_ = std::hash<float>{}(v_); }
+  explicit FP32Imm(float v) : FloatImm(kFloat32), v_(v) { hash_ = hash(); }
   ~FP32Imm() override = default;
   MS_DECLARE_PARENT(FP32Imm, FloatImm)
-  std::size_t hash() const override { return hash_; }
   bool IsZero() override { return fabs(v_) <= FLT_EPSILON; }
   bool IsOne() override { return fabs(v_ - 1.0) <= FLT_EPSILON; }
   float value() const { return v_; }
@@ -324,6 +324,7 @@ class FP32Imm : public FloatImm {
     oss << "F32(" << v_ << ")";
     return oss.str();
   }
+  std::size_t hash() const override { return hash_combine(hash64_fvn1a("FP32Imm"), hash64_fvn1a(&v_, sizeof(v_))); }
 
  private:
   float v_;
@@ -334,10 +335,9 @@ IMM_TRAITS(FP32ImmPtr, float)
 class FP64Imm : public FloatImm {
  public:
   FP64Imm() : FloatImm(kFloat64), v_(0.0) {}
-  explicit FP64Imm(double v) : FloatImm(kFloat64), v_(v) { hash_ = std::hash<double>{}(v_); }
+  explicit FP64Imm(double v) : FloatImm(kFloat64), v_(v) { hash_ = hash(); }
   ~FP64Imm() override = default;
   MS_DECLARE_PARENT(FP64Imm, FloatImm)
-  std::size_t hash() const override { return hash_; }
   bool IsZero() override { return fabs(v_) <= DBL_EPSILON; }
   bool IsOne() override { return fabs(v_ - 1.0) <= DBL_EPSILON; }
   double value() const { return v_; }
@@ -350,6 +350,7 @@ class FP64Imm : public FloatImm {
     oss << "F64(" << v_ << ")";
     return oss.str();
   }
+  std::size_t hash() const override { return hash_combine(hash64_fvn1a("FP64Imm"), hash64_fvn1a(&v_, sizeof(v_))); }
 
  private:
   double v_;
