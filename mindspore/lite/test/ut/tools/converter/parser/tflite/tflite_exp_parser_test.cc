@@ -13,31 +13,21 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include "ut/tools/converter/parser/tflite/tflite_parsers_test_utils.h"
 #include <iostream>
-#include "mindspore/core/utils/log_adapter.h"
 #include "common/common_test.h"
-#include "tools/converter/converter_flags.h"
-#include "schema/inner/model_generated.h"
-#include "tools/converter/parser/tflite/tflite_converter.h"
-#include "tools/converter/parser/tflite/tflite_exp_parser.h"
-#include "src/kernel_registry.h"
-#include "src/lite_kernel.h"
 
 namespace mindspore {
-
-class TestTfliteExpParser : public mindspore::Common {
+class TestTfliteParserExp : public TestTfliteParser {
  public:
-  TestTfliteExpParser() {}
+  TestTfliteParserExp() {}
+  void SetUp() override { meta_graph = LoadAndConvert("./exp.tflite", ""); }
 };
 
-TEST_F(TestTfliteExpParser, ExpParser) {
-  lite::converter::Flags flags;
-  flags.modelFile = "./test_data/Exp.tflite";
-  flags.fmk = lite::converter::FmkType_TFLITE;
-  lite::TfliteConverter converter;
-  schema::MetaGraphT *fb_graph = nullptr;
-  fb_graph = converter.Convert(&flags);
-  const auto &nodes = fb_graph->nodes;
-  nodes.back();
+TEST_F(TestTfliteParserExp, OpType) {
+  ASSERT_GT(meta_graph->nodes.size(), 0);
+  ASSERT_NE(meta_graph->nodes.front()->primitive.get(), nullptr);
+  ASSERT_EQ(meta_graph->nodes.front()->primitive->value.type, schema::PrimitiveType_Exp) << "wrong Op Type";
 }
+
 }  // namespace mindspore
