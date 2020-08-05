@@ -5169,8 +5169,8 @@ class BasicLSTMCell(PrimitiveWithInfer):
         - **x** (Tensor) - Current words. Tensor of shape (`batch_size`, `input_size`).
         - **h** (Tensor) - Hidden state last moment. Tensor of shape (`batch_size`, `hidden_size`).
         - **c** (Tensor) - Cell state last moment. Tensor of shape (`batch_size`, `hidden_size`).
-        - **w** (Tensor) - Weight. Tensor of shape (`4 x hidden_size`, `input_size + hidden_size`, 1, 1).
-        - **b** (Tensor) - Bias. Tensor of shape (`4 x hidden_size`, 1, 1, 1).
+        - **w** (Tensor) - Weight. Tensor of shape (`4 x hidden_size`, `input_size + hidden_size`).
+        - **b** (Tensor) - Bias. Tensor of shape (`4 x hidden_size`).
 
     Outputs:
         - **ct** (Tensor) - Forward :math:`c_t` cache at moment `t`. Tensor of shape (`batch_size`, `hidden_size`).
@@ -5184,14 +5184,14 @@ class BasicLSTMCell(PrimitiveWithInfer):
 
     Examples:
          'block': P.BasicLSTMCell(keep_prob=1.0, forget_bias=1.0, state_is_tuple=True, activation='tanh'),
-        'desc_inputs': [[128, 128], [128, 128], [128, 128], [512, 256, 1, 1],[512, 1, 1, 1]],
+        'desc_inputs': [[128, 128], [128, 128], [128, 128], [512, 256],[512]],
         'desc_bprop': [[128, 128], [128, 128], [128, 128], [128, 128], [128, 128], [128, 128], [128, 128]],
 
         >>> x = Tensor(np.random.rand(128, 128).astype(np.float16))
         >>> h = Tensor(np.random.rand(128, 128).astype(np.float16))
         >>> c = Tensor(np.random.rand(128, 128).astype(np.float16))
-        >>> w = Tensor(np.random.rand(512, 256, 1, 1).astype(np.float16))
-        >>> b = Tensor(np.random.rand(512, 1, 1, 1).astype(np.float16))
+        >>> w = Tensor(np.random.rand(512, 256).astype(np.float16))
+        >>> b = Tensor(np.random.rand(512).astype(np.float16))
         >>> lstm = P.BasicLSTMCell(keep_prob=1.0, forget_bias=1.0, state_is_tuple=True, activation='tanh')
         >>> lstm(x, h, c, w, b)
     """
@@ -5212,10 +5212,10 @@ class BasicLSTMCell(PrimitiveWithInfer):
         validator.check_integer("h_shape", len(h_shape), 2, Rel.EQ, self.name)
         validator.check("h rank", len(h_shape), "c rank", len(c_shape), Rel.EQ, self.name)
         validator.check("h shape", h_shape, "c shape", c_shape, Rel.EQ, self.name)
-        validator.check_integer("w rank", len(w_shape), 4, Rel.EQ, self.name)
-        validator.check_integer("b rank", len(b_shape), 4, Rel.EQ, self.name)
-        validator.check("w_shape[0]", w_shape[0], "4*h_shape[1]", 4 * h_shape[1], Rel.EQ, self.name)
-        validator.check("w_shape[1]", w_shape[1], "x_shape[1]+h_shape[1]", x_shape[1] + h_shape[1], Rel.EQ, self.name)
+        validator.check_integer("w rank", len(w_shape), 2, Rel.EQ, self.name)
+        validator.check_integer("b rank", len(b_shape), 1, Rel.EQ, self.name)
+        validator.check("w_shape[0]", w_shape[0], "x_shape[1]+h_shape[1]", x_shape[1] + h_shape[1], Rel.EQ, self.name)
+        validator.check("w_shape[1]", w_shape[1], "4*h_shape[1]", 4 * h_shape[1], Rel.EQ, self.name)
         validator.check("b_shape[0]", b_shape[0], "4*h_shape[1]", 4 * h_shape[1], Rel.EQ, self.name)
         ct_shape = c_shape
         ht_shape = h_shape
