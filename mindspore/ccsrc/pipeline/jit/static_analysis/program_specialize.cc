@@ -36,6 +36,8 @@ inline AbstractBasePtr GetEvaluatedValueWrap(const AnfNodeConfigPtr &conf) {
   if (conf->node()->intermediate_abstract()) {
     return conf->node()->intermediate_abstract();
   }
+  MS_LOG(DEBUG) << "Get evaluated value for node: " << conf->node()->ToString()
+                << ", ctx:" << conf->context()->ToString();
   return conf->GetEvaluatedValue()->abstract();
 }
 

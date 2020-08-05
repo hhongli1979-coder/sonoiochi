@@ -109,6 +109,8 @@ EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const Abstr
     const auto &arg = args_spec_list[i];
     const auto &node = parameters[i];
     AnfNodeConfigPtr conf = engine->MakeConfig(node, graph_context_);
+    MS_LOG(DEBUG) << "Cache paramter: " << conf->node()->ToString() << ", ctx: " << conf->context()->ToString()
+                  << ", abs: " << arg->ToString();
     engine->cache().set_value(conf, std::make_shared<EvalResult>(arg, nullptr));
   }
   const AnfNodePtr &func_node = fg->get_return();
