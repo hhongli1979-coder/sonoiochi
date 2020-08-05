@@ -74,8 +74,7 @@ void DebugServices::CheckWatchpoints(std::vector<std::string> *name, std::vector
 
   for (std::size_t i = 0; i < tensor_list.size(); i++) {
     current_tensor_name = tensor_list[i]->GetName();
-    mindspore::tensor::TensorPtr tensor_ptr = tensor_list[i]->GetTensor();
-    int tensor_data_type = tensor_ptr->data_type_c();
+    int tensor_data_type = tensor_list[i]->GetHostTypeId();
 
     // check if we need to analyze this node and for which watchpoints we will check
     // create a list of watchpoints to check
@@ -117,8 +116,8 @@ void DebugServices::CheckWatchpoints(std::vector<std::string> *name, std::vector
       continue;
     }
 
-    float *start_addr = reinterpret_cast<float *>(tensor_ptr->data_c());
-    unsigned int num_elements = (tensor_ptr->data().nbytes()) / sizeof(float);
+    float *start_addr = reinterpret_cast<float *>(tensor_list[i]->GetData());
+    unsigned int num_elements = (tensor_list[i]->GetSize()) / sizeof(float);
 
     std::unordered_map<unsigned int, watchpoint_t>::iterator it_w_table_check;
     std::vector<unsigned int> hit_encountered;
@@ -144,8 +143,8 @@ void DebugServices::CheckWatchpoints(std::vector<std::string> *name, std::vector
           name->push_back(name_no_slot);
 
           slot->push_back(std::to_string(tensor_list[i]->GetSlot()));
-          data_ptr->push_back(reinterpret_cast<char *>(tensor_ptr->data_c()));
-          data_size->push_back(tensor_ptr->data().nbytes());
+          data_ptr->push_back(reinterpret_cast<char *>(tensor_list[i]->GetData()));
+          data_size->push_back(tensor_list[i]->GetSize());
 
           int condition_item = -1;
           if (watchpoint_table[*it_hit_id].conditions.nan.enabled) {
@@ -178,8 +177,7 @@ void DebugServices::CheckSingleWatchpoint(std::shared_ptr<TensorData> watchtenso
 
   std::string current_watchtensor_name;
   current_watchtensor_name = watchtensor->GetName();
-  mindspore::tensor::TensorPtr tensor_ptr = watchtensor->GetTensor();
-  int tensor_data_type = tensor_ptr->data_type_c();
+  int tensor_data_type = watchtensor->GetHostTypeId();
   watchpoint_t watchpoint_to_check;
 
   for (auto w_table_item : watchpoint_table) {
@@ -201,8 +199,8 @@ void DebugServices::CheckSingleWatchpoint(std::shared_ptr<TensorData> watchtenso
     }
   }
 
-  float *start_addr = reinterpret_cast<float *>(tensor_ptr->data_c());
-  unsigned int num_elements = (tensor_ptr->data().nbytes()) / sizeof(float);
+  float *start_addr = reinterpret_cast<float *>(watchtensor->GetData());
+  unsigned int num_elements = (watchtensor->GetSize()) / sizeof(float);
 
   for (unsigned int index = 0; index < num_elements; index++) {
     float x = start_addr[index];
@@ -211,8 +209,8 @@ void DebugServices::CheckSingleWatchpoint(std::shared_ptr<TensorData> watchtenso
       std::string name_no_slot = current_watchtensor_name.substr(0, current_watchtensor_name.find_first_of(":"));
       *name = name_no_slot;
       *slot = std::to_string(watchtensor->GetSlot());
-      *data_ptr = reinterpret_cast<char *>(tensor_ptr->data_c());
-      *data_size = tensor_ptr->data().nbytes();
+      *data_ptr = reinterpret_cast<char *>(watchtensor->GetData());
+      *data_size = watchtensor->GetSize();
       int condition_item = -1;
       if (watchpoint_to_check.conditions.nan.enabled) {
         condition_item = 0;
@@ -237,10 +235,10 @@ void DebugServices::ReadNodesTensors(std::vector<std::string> name, std::vector<
       continue;
     }
     ret_name->push_back(std::get<0>(result));
-    data_ptr->push_back(reinterpret_cast<char *>(std::get<1>(result)->GetTensor()->data_c()));
-    data_size->push_back(std::get<1>(result)->GetTensor()->data().nbytes());
-    dtype->push_back(std::get<1>(result)->GetTensor()->Dtype());
-    shape->push_back(std::get<1>(result)->GetTensor()->shape());
+    data_ptr->push_back(reinterpret_cast<char *>(std::get<1>(result)->GetData()));
+    data_size->push_back(std::get<1>(result)->GetSize());
+    dtype->push_back(std::get<1>(result)->GetHostType());
+    shape->push_back(std::get<1>(result)->GetHostShape());
   }
 }
 

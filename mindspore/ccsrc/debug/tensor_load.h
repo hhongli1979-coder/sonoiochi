@@ -129,10 +129,9 @@ class TensorLoader {
     auto iter = tensor_list_map.find(tensor_loader_name);
     if (iter != tensor_list_map.end()) {
       std::shared_ptr<TensorData> node = iter->second;
-      mindspore::tensor::TensorPtr out_tensor = node->GetTensor();
-      size_t host_size = out_tensor->data().nbytes();
+      size_t host_size = node->GetSize();
 
-      ret = mindspore::Dump::DumpToFile(path, out_tensor->data_c(), host_size);
+      ret = mindspore::Dump::DumpToFile(path, node->GetData(), host_size);
     }
 
     return ret;

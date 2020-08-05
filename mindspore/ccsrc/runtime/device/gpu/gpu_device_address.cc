@@ -77,18 +77,15 @@ bool GPUDeviceAddress::LoadMemToHost(const std::string &tensor_name, int executi
   DebugServices *debug_services = debugger->debug_services();
   TensorLoader *tensor_loader = debug_services->tensor_loader();
 
-  mindspore::tensor::TensorPtr out_tensor = std::make_shared<tensor::Tensor>(type_id_, host_shape);
-  size_t host_size = out_tensor->data().nbytes();
-  auto ret_rt_memcpy = SyncDeviceToHost(host_shape, host_size, host_type, out_tensor->data_c());
+  auto host_tmp = std::make_shared<std::vector<uint8_t>>(size_);
+  auto ret_rt_memcpy = SyncDeviceToHost(host_shape, size_, host_type, host_tmp->data());
   if (!ret_rt_memcpy) {
     MS_LOG(ERROR) << "Copy device mem to host failed";
     return ret;
   }
   auto tensor_data = std::make_shared<mindspore::TensorData>();
-  tensor_data->SetName(tensor_name);
-  tensor_data->SetExecutionOrder(execution_order);
-  tensor_data->SetTensor(out_tensor);
-  tensor_data->SetSlot(slot);
+  tensor_data->SetDebuggerTensor(execution_order, tensor_name, host_shape, TypeIdToType(host_type),
+                                 static_cast<int>(host_type), size_, host_tmp, slot);
   ret = tensor_loader->LoadNewTensor(tensor_data, keep_prev);
   MS_LOG(INFO) << "E2E tensor name is " << tensor_name;
   return ret;
