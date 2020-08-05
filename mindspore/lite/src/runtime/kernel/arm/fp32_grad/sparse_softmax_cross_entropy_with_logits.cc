@@ -73,7 +73,7 @@ void SparseSoftmaxCrossEntropyWithLogitsCPUKernel::GradPostExecute(const int *la
 int SparseSoftmaxCrossEntropyWithLogitsCPUKernel::Run() {
   auto ins = reinterpret_cast<float *>(inputs_.at(0)->Data());
   auto labels = reinterpret_cast<int *>(inputs_.at(1)->Data());
-  auto out = reinterpret_cast<float *>(outputs_.at(0)->Data());
+  auto out = reinterpret_cast<float *>(outputs_.at(1)->Data());
   float *grads = NULL;
   if (is_train()) {  // outputs_.size() > 1)
     grads = reinterpret_cast<float *>(outputs_.at(0)->Data());
@@ -90,10 +90,11 @@ int SparseSoftmaxCrossEntropyWithLogitsCPUKernel::Run() {
   SoftmaxParameter sm_params;
   sm_params.n_dim_ = param->n_dim_;
   sm_params.element_size_ = data_size;
-  sm_params.axis_ = 1;
+  sm_params.axis_ = 0;
   for (int i = 0; i < 4; i++)  // softmax has only 4 params in shape
     sm_params.input_shape_[i] = param->input_shape_[i];
-  float sum_data[sm_params.input_shape_[sm_params.axis_]];
+  float sum_data[sm_params.input_shape_[sm_params.axis_]] = {0};
+  std::fill(sum_data, sum_data + sm_params.input_shape_[sm_params.axis_], 0);
   Softmax(ins, losses, sum_data, &sm_params);
 
   if (is_train()) {
