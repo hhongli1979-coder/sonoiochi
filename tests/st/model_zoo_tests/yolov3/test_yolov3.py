@@ -84,10 +84,6 @@ class TimeMonitor(Callback):
 
 DATA_DIR = "/home/workspace/mindspore_dataset/coco/coco2017/mindrecord_train/yolov3"
 
-@pytest.mark.level0
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
 def test_yolov3():
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     rank = 0
