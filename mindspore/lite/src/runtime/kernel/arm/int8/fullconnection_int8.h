@@ -42,7 +42,7 @@ class FullconnectionInt8CPUKernel : public FullconnectionBaseCPUKernel {
   int RunImpl(int task_id);
 
  private:
-  FcQuantArg quant_params_;
+  MatmulQuantArg quant_params_;
   int8_t *a_c8_ptr_;
   int8_t *b_r8_ptr_;
   int *c_r8x8_ptr_;

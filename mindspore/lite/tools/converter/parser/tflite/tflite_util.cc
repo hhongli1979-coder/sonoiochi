@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "mindspore/lite/tools/converter/parser/tflite/tflite_util.h"
+#include "tools/converter/parser/tflite/tflite_util.h"
 #include <map>
 #include <string>
 #include "utils/log_adapter.h"
@@ -56,12 +56,81 @@ std::map<tflite::BuiltinOperator, std::string> tfMsOpTypeMap{
   {tflite::BuiltinOperator_SQUARED_DIFFERENCE, "SquaredDifference"},
   {tflite::BuiltinOperator_FAKE_QUANT, "FakeQuant"},
   {tflite::BuiltinOperator_TRANSPOSE_CONV, "DeConv2D"},
+  {tflite::BuiltinOperator_PAD, "Pad"},
+  {tflite::BuiltinOperator_RESIZE_NEAREST_NEIGHBOR, "NearestNeighbor"},
+  {tflite::BuiltinOperator_RELU, "Relu"},
+  {tflite::BuiltinOperator_LEAKY_RELU, "LeakyRelu"},
+  {tflite::BuiltinOperator_SQUEEZE, "Squeeze"},
+  {tflite::BuiltinOperator_POW, "Pow"},
+  {tflite::BuiltinOperator_ARG_MIN, "Argmin"},
+  {tflite::BuiltinOperator_CEIL, "Ceil"},
+  {tflite::BuiltinOperator_EXPAND_DIMS, "ExpandDims"},
+  {tflite::BuiltinOperator_FILL, "Fill"},
+  {tflite::BuiltinOperator_DIV, "Div"},
+  {tflite::BuiltinOperator_FLOOR, "flOOR"},
+  {tflite::BuiltinOperator_FLOOR_DIV, "FloorDiv"},
+  {tflite::BuiltinOperator_FLOOR_MOD, "FloorMod"},
+  {tflite::BuiltinOperator_GATHER, "Gather"},
+  {tflite::BuiltinOperator_GATHER_ND, "GatherND"},
+  {tflite::BuiltinOperator_REVERSE_V2, "reverse"},
+  {tflite::BuiltinOperator_RANGE, "Range"},
+  {tflite::BuiltinOperator_RANK, "Rank"},
+  {tflite::BuiltinOperator_LOCAL_RESPONSE_NORMALIZATION, "LocalResponseNorm"},
+  {tflite::BuiltinOperator_GATHER, "GatherV2"},
+  {tflite::BuiltinOperator_EXP, "Exp"},
+  {tflite::BuiltinOperator_SPLIT_V, "SplitV"},
+  {tflite::BuiltinOperator_SPLIT, "Split"},
+  {tflite::BuiltinOperator_BATCH_TO_SPACE_ND, "BatchToSpaceND"},
+  {tflite::BuiltinOperator_STRIDED_SLICE, "StridedSlice"},
+  {tflite::BuiltinOperator_ONE_HOT, "OneHot"},
+  {tflite::BuiltinOperator_SHAPE, "Shape"},
+  {tflite::BuiltinOperator_SQUEEZE, "Squeeze"},
+  {tflite::BuiltinOperator_ABS, "Abs"},
+  {tflite::BuiltinOperator_SIN, "Sin"},
+  {tflite::BuiltinOperator_COS, "Cos"},
+  {tflite::BuiltinOperator_LOG, "Log"},
+  {tflite::BuiltinOperator_SQRT, "Sqrt"},
+  {tflite::BuiltinOperator_SQUARE, "Square"},
+  {tflite::BuiltinOperator_LOGICAL_NOT, "LogicalNot"},
+  {tflite::BuiltinOperator_LOGICAL_AND, "LogicalAnd"},
+  {tflite::BuiltinOperator_LOGICAL_OR, "LogicalOr"},
+  {tflite::BuiltinOperator_HARD_SWISH, "HardSwish"},
+  {tflite::BuiltinOperator_SUM, "Sum"},
+  {tflite::BuiltinOperator_REDUCE_PROD, "ReduceProd"},
+  {tflite::BuiltinOperator_REDUCE_MAX, "ReduceMax"},
+  {tflite::BuiltinOperator_REDUCE_MIN, "ReduceMin"},
+  // {tflite::BuiltinOperator_REDUCE_ANY, "ReduceAny"},
+  {tflite::BuiltinOperator_SCATTER_ND, "ScatterNd"},
+  {tflite::BuiltinOperator_MAXIMUM, "Maximum"},
+  {tflite::BuiltinOperator_MINIMUM, "Minimum"},
+  {tflite::BuiltinOperator_ADD_N, "AddN"},
+  {tflite::BuiltinOperator_CAST, "Cast"},
+  {tflite::BuiltinOperator_EQUAL, "Equal"},
+  {tflite::BuiltinOperator_NOT_EQUAL, "NotEqual"},
+  {tflite::BuiltinOperator_GREATER, "Greater"},
+  {tflite::BuiltinOperator_GREATER_EQUAL, "GreaterEqual"},
+  {tflite::BuiltinOperator_LESS, "Less"},
+  {tflite::BuiltinOperator_LESS_EQUAL, "LessEqual"},
+  {tflite::BuiltinOperator_DEPTH_TO_SPACE, "DepthToSpace"},
+  {tflite::BuiltinOperator_SPACE_TO_BATCH_ND, "SpaceToBatchND"},
+  {tflite::BuiltinOperator_SPACE_TO_DEPTH, "SpaceToDepth"},
+  {tflite::BuiltinOperator_PRELU, "Prelu"},
+  {tflite::BuiltinOperator_ROUND, "Round"},
+  {tflite::BuiltinOperator_WHERE, "Where"},
+  {tflite::BuiltinOperator_SPARSE_TO_DENSE, "SparseToDense"},
+  {tflite::BuiltinOperator_ZEROS_LIKE, "ZerosLike"},
+  {tflite::BuiltinOperator_TILE, "Tile"},
+  {tflite::BuiltinOperator_TOPK_V2, "TopKV2"},
+  {tflite::BuiltinOperator_REVERSE_SEQUENCE, "ReverseSequence"},
+  {tflite::BuiltinOperator_UNIQUE, "Unique"},
+  {tflite::BuiltinOperator_UNPACK, "Unstack"},
 };
 
 std::string GetMSOpType(tflite::BuiltinOperator tfliteOpType) {
   auto iter = tfMsOpTypeMap.find(tfliteOpType);
   if (iter == tfMsOpTypeMap.end()) {
-    return "unsupported_op_type";
+    // return "unsupported_op_type";
+    return tflite::EnumNameBuiltinOperator(tfliteOpType);
   }
   return iter->second;
 }

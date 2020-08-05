@@ -252,6 +252,21 @@ def get_bprop_div_no_nan(self):
     return bprop
 
 
+@bprop_getters.register(P.Xdivy)
+def get_bprop_xdivy(self):
+    """Grad definition for `Xdivy` operation."""
+    div_op = P.Xdivy()
+
+    def bprop(x, y, out, dout):
+        x_dtype = F.dtype(x)
+        not_zero_x = F.cast(F.not_equal(x, F.cast(0.0, x_dtype)), x_dtype)
+        bc_x = div_op(not_zero_x, y) * dout
+        bc_y = div_op(-x, F.square(y)) * dout
+        return binop_grad_common(x, y, bc_x, bc_y)
+
+    return bprop
+
+
 @bprop_getters.register(P.Floor)
 def get_bprop_floor(self):
     """Grad definition for `floor` operation."""
@@ -353,18 +368,43 @@ def get_bprop_square(self):
     return bprop
 
 
+@bprop_getters.register(P.SquaredDifference)
+def get_bprop_squared_difference(self):
+    """Grad definition for `SquaredDifference` operation."""
+    neg = P.Neg()
+
+    def bprop(x, y, out, dout):
+        x_grad = 2 * dout * (x - y)
+        bc_x = x_grad
+        bc_y = neg(x_grad)
+        return binop_grad_common(x, y, bc_x, bc_y)
+
+    return bprop
+
+
+@bprop_getters.register(P.Xlogy)
+def get_bprop_xlogy(self):
+    """Grad definition for `Xlogy` operation."""
+    log_op = P.Xlogy()
+    div_op = P.Xdivy()
+
+    def bprop(x, y, out, dout):
+        x_dtype = F.dtype(x)
+        not_zero_x = F.cast(F.not_equal(x, F.cast(0.0, x_dtype)), x_dtype)
+        bc_x = log_op(not_zero_x, y) * dout
+        bc_y = div_op(x, y) * dout
+        return binop_grad_common(x, y, bc_x, bc_y)
+
+    return bprop
+
+
 @bprop_getters.register(P.Sqrt)
 def get_bprop_sqrt(self):
     """Grad definition for `Sqrt` operation."""
-    mul_func = P.Mul()
-    fill_func = P.Fill()
-    div_op = P.RealDiv()
-    sqrt = P.Sqrt()
-    dtype = P.DType()
+    sqrt_grad = G.SqrtGrad()
 
     def bprop(x, out, dout):
-        temp = div_op(fill_func(dtype(x), shape_op(x), 0.5), sqrt(x))
-        dx = mul_func(dout, temp)
+        dx = sqrt_grad(out, dout)
         return (dx,)
 
     return bprop
@@ -373,10 +413,10 @@ def get_bprop_sqrt(self):
 @bprop_getters.register(P.Rsqrt)
 def get_bprop_rsqrt(self):
     """Grad definition for `Rsqrt` operation."""
+    rsqrt_grad = G.RsqrtGrad()
 
     def bprop(x, out, dout):
-        grad = F.fill(F.dtype(x), F.shape(x), -0.5) / (F.sqrt(x) * x)
-        dx = dout * grad
+        dx = rsqrt_grad(out, dout)
         return (dx,)
 
     return bprop
@@ -385,14 +425,10 @@ def get_bprop_rsqrt(self):
 @bprop_getters.register(P.Reciprocal)
 def get_bprop_reciprocal(self):
     """Grad definition for `Reciprocal` operation."""
-    neg = P.Neg()
-    mul = P.Mul()
-    square = P.Square()
-    reciprocal = P.Reciprocal()
+    reciprocal_grad = G.ReciprocalGrad()
 
     def bprop(x, out, dout):
-        g = neg(reciprocal(square(x)))
-        dx = mul(dout, g)
+        dx = reciprocal_grad(out, dout)
         return (dx,)
 
     return bprop

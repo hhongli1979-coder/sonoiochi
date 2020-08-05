@@ -16,7 +16,7 @@
 
 #include <vector>
 #include <memory>
-#include "mindspore/lite/tools/converter/parser/tflite/tflite_reshape_parser.h"
+#include "tools/converter/parser/tflite/tflite_reshape_parser.h"
 
 namespace mindspore {
 namespace lite {
@@ -26,19 +26,28 @@ STATUS TfliteReshapeParser::Parse(const std::unique_ptr<tflite::OperatorT> &tfli
                                   const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet,
                                   schema::CNodeT *op,
                                   TensorCache *tensor_cache, bool quantizedModel) {
-  // MS_LOGD("parse TfliteReshapeParser");
+  MS_LOG(DEBUG) << "parse TfliteReshapeParser";
   std::unique_ptr<schema::ReshapeT> attr(new schema::ReshapeT());
 
   const auto &tfliteAttr = tfliteOp->builtin_options.AsReshapeOptions();
   if (tfliteAttr == nullptr) {
-    // MS_LOGE("get op: %s attr failed", op->name.c_str());
-    return RET_NULL_PTR;
-  }
-
-  attr->format = schema::Format_NHWC;
-  attr->shape.resize(tfliteAttr->new_shape.size());
-  for (size_t i = 0; i < tfliteAttr->new_shape.size(); ++i) {
-    attr->shape[i] = tfliteAttr->new_shape[i];
+    if (tfliteOp->inputs.size() < 2) {
+      MS_LOG(ERROR) << "expected two input tensors, but got: " << tfliteOp->inputs.size();
+      return RET_ERROR;
+    }
+    auto shape_tensor_index = tfliteOp->inputs[1];
+    const auto & shape_tensor = tfliteTensors[shape_tensor_index];
+    std::vector<tflite::TensorT *> shape_tensors{shape_tensor.get()};
+    if (RET_OK != ParseWeight(shape_tensors, tfliteModelBuffer, tensor_cache, schema::Format_KHWC)) {
+      MS_LOG(ERROR) << "parse shape tensor error";
+      return RET_ERROR;
+    }
+  } else {
+    attr->format = schema::Format_NHWC;
+    attr->shape.resize(tfliteAttr->new_shape.size());
+    for (size_t i = 0; i < tfliteAttr->new_shape.size(); ++i) {
+      attr->shape[i] = tfliteAttr->new_shape[i];
+    }
   }
 
   if (op != nullptr) {

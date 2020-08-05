@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "mindspore/lite/tools/converter/parser/tflite/tflite_argmax_parser.h"
+#include "tools/converter/parser/tflite/tflite_argmax_parser.h"
 #include <memory>
 #include <vector>
 
@@ -32,7 +32,7 @@ STATUS TfliteArgmaxParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflit
   // These are caffe attributes, set to default value.
   attr->axisType = 1;
   attr->outMaxValue = false;
-  attr->topK = -1;
+  attr->topK = 1;
   attr->keepDims = false;
 
   if (op != nullptr) {

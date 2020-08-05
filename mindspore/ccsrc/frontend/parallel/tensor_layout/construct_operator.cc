@@ -32,7 +32,10 @@ Status ConstructOperator::Init(const RankList &dev_list, const Shape &dev_matrix
 // skip redistribution for reshape operator
 OperatorVector ConstructOperator::SkipRedisReshapeOP(Shape shape) {
   OperatorAttrs attrs;
-  ValuePtr param_value = MakeValue(shape);
+  std::vector<int32_t> shape_int;
+  (void)std::transform(shape.begin(), shape.end(), std::back_inserter(shape_int),
+                       [](const int64_t &value) { return static_cast<int32_t>(value); });
+  ValuePtr param_value = MakeValue(shape_int);
   Attr param = std::make_pair(SHAPE, param_value);
   OperatorParams params = {std::make_pair(param, 2)};
   OperatorArgs args = std::make_pair(attrs, params);
@@ -52,7 +55,10 @@ Status ConstructOperator::ReshapeOP(Shape shape) {
     return Status::INVALID_ARGUMENT;
   }
   OperatorAttrs attrs;
-  ValuePtr param_value = MakeValue(shape);
+  std::vector<int32_t> shape_int;
+  (void)std::transform(shape.begin(), shape.end(), std::back_inserter(shape_int),
+                       [](const int64_t &value) { return static_cast<int32_t>(value); });
+  ValuePtr param_value = MakeValue(shape_int);
   Attr param = std::make_pair(SHAPE, param_value);
   OperatorParams params = {std::make_pair(param, 2)};
   OperatorArgs args = std::make_pair(attrs, params);
