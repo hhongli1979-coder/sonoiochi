@@ -22,6 +22,7 @@
 #include "utils/log_adapter.h"
 #include "src/common/op_utils.h"
 #include "tools/converter/converter_flags.h"
+#include "tools/converter/optimizer/graph/dtype_trans_pass.h"
 #include "tools/converter/optimizer/fusion/conv_bn_fusion_pass.h"
 #include "tools/converter/optimizer/fusion/conv_scale_fusion_pass.h"
 #include "tools/converter/optimizer/fusion/conv_relu_fusion_pass.h"
@@ -29,7 +30,7 @@
 #include "tools/converter/optimizer/fusion/conv_biasadd_fusion_pass.h"
 // #include "tools/converter/optimizer/fusion/matmul_biasadd_fusion_pass.h"
 #include "tools/converter/optimizer/fusion/format_trans_fusion_pass.h"
-// #include "tools/converter/optimizer/fusion/quant_cast_fusion_pass.h"
+#include "tools/converter/optimizer/fusion/quant_cast_fusion_pass.h"
 // #include "tools/converter/optimizer/fusion/batchnorm_fold_fusion_pass.h"
 //
 // #include "tools/converter/optimizer/const_fold/add_const_fold_pass.h"
@@ -236,6 +237,25 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
     status = mQuantizer->DoQuantize();
     if (status != RET_OK) {
       MS_LOG(ERROR) << "DoQuantize failed!";
+      return status;
+    }
+  }
+
+  // insert quantNode and deQuantNode
+  if (ctx.quantType == QuantType_AwareTrainning) {
+    Optimizer quantNodeOptimizer;
+    auto dTypeTransPass = new (std::nothrow) DTypeTransPass();
+    if (dTypeTransPass == nullptr) {
+      MS_LOG(ERROR) << "new dTypeTransPass failed";
+      return RET_ERROR;
+    }
+    dTypeTransPass->SetInputDataDType(ctx.inputInferenceType);
+    quantNodeOptimizer.AddPass(dTypeTransPass);
+    quantNodeOptimizer.AddPass(new (std::nothrow) QuantCastFusionPass());
+    quantNodeOptimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());
+    status = quantNodeOptimizer.Run(graphDefT);
+    if (status != RET_OK && status != RET_NO_CHANGE) {
+      MS_LOG(ERROR) << "Run quantNodeOptimizer graphPasses Failed";
       return status;
     }
   }
