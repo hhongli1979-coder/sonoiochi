@@ -1255,7 +1255,8 @@ void AscendStreamAssign::FindEventRelations(const NotNull<KernelGraphPtr> &graph
 
   MS_LOG(INFO) << "Satisfied event info";
   for (const auto &item : event_map_) {
-    MS_LOG(INFO) << "Event_id:" << AnfAlgo::GetNodeAttr<uint32_t>(item.first, kAttrEventId);
+    MS_LOG(INFO) << "Event_id:" << AnfAlgo::GetNodeAttr<uint32_t>(item.first, kAttrEventId)
+                 << " Send:" << item.first->fullname_with_scope() << " Recv: " << item.second->fullname_with_scope();
   }
 }
 

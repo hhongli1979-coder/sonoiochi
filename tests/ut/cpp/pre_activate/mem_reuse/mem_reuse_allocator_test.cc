@@ -123,7 +123,7 @@ TEST_F(TestMemReuseAllocator, mem_reuse_allocator_add_membuf) {
   auto best_fit_mem_reuse = std::make_shared<BestFitMemReuse>();
   auto tensor_desc = std::make_shared<KernelRefCount>();
   tensor_desc->SetKernelRefCountInfo(0, 1024, kDynamicRefCount);
-  best_fit_mem_reuse->AddNewMembufPtr(tensor_desc.get(), kDynamicMem);
+  best_fit_mem_reuse->AddNewMembufPtr(tensor_desc, kDynamicMem);
   auto allocated_size = best_fit_mem_reuse->GetAllocatedSize();
   ASSERT_EQ(allocated_size, 1024);
 }
@@ -132,14 +132,14 @@ TEST_F(TestMemReuseAllocator, mem_reuse_allocator_split_membuf) {
   auto best_fit_mem_reuse = std::make_shared<BestFitMemReuse>();
   auto tensor_0 = std::make_shared<KernelRefCount>();
   tensor_0->SetKernelRefCountInfo(0, 2048, kDynamicRefCount);
-  best_fit_mem_reuse->AddNewMembufPtr(tensor_0.get(), kDynamicMem);
+  best_fit_mem_reuse->AddNewMembufPtr(tensor_0, kDynamicMem);
 
   auto tensor_1 = std::make_shared<KernelRefCount>();
   tensor_1->SetKernelRefCountInfo(1, 800, kDynamicRefCount);
   auto is_split = best_fit_mem_reuse->IsSplit(tensor_1->size_, tensor_0->size_);
   ASSERT_EQ(is_split, true);
 
-  best_fit_mem_reuse->SplitMembuf(tensor_1.get(), 0);
+  best_fit_mem_reuse->SplitMembuf(tensor_1, 0);
   auto allocated_size = best_fit_mem_reuse->GetAllocatedSize();
   ASSERT_EQ(allocated_size, 2048);
 }

@@ -17,6 +17,7 @@
 #include "backend/optimizer/mem_reuse/mem_reuse.h"
 #include <algorithm>
 #include <memory>
+#include <utility>
 #include "backend/optimizer/mem_reuse/mem_reuse_checker.h"
 #include "backend/optimizer/common/helper.h"
 
@@ -233,6 +234,7 @@ void MemReuseUtil::SetOutputMap(const CNodePtr &kernel, KernelDef *kernel_def_pt
     if (iter == kernel_def_ptr->outputs_.end()) {
       kernel_def_ptr->outputs_[key].push_back(kernel_ref);
       kernel_ref->kernel_index_ = kernel_def_ptr->index_;
+      kernel_ref->consumer_kernel_index_list_.push_back(kernel_def_ptr->index_);
     } else {
       iter->second.push_back(kernel_ref);
     }
@@ -251,6 +253,7 @@ void MemReuseUtil::SetWkMap(const CNodePtr &kernel, KernelDef *kernel_def_ptr) {
       if (i < wk_refs.size()) {
         auto wk_ref = wk_refs[i];
         kernel_def_ptr->wk_space_[key].push_back(wk_ref);
+        wk_ref->consumer_kernel_index_list_.push_back(kernel_def_ptr->index_);
       } else {
         MS_LOG(EXCEPTION) << "current index: " << i << " larger than wk_refs size " << wk_refs.size();
       }
@@ -365,6 +368,7 @@ void MemReuseUtil::SetReuseRefCount() {
         for (auto &input : iter->second) {
           input->ref_count_++;
           input->ref_count_dynamic_use_++;
+          input->consumer_kernel_index_list_.push_back(def->index_);
         }
       }
     }

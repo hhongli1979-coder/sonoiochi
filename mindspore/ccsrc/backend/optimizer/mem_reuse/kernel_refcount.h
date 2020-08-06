@@ -40,6 +40,7 @@ class KernelRefCount {
   bool is_allocated_;
   std::vector<size_t> comm_tensor_list;
   size_t kernel_index_;
+  std::vector<size_t> consumer_kernel_index_list_;
   // remember to reset offset
   KernelRefCount()
       : stream_id_(0),
