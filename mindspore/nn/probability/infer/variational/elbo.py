@@ -14,7 +14,6 @@
 # ============================================================================
 """The Evidence Lower Bound (ELBO)."""
 from mindspore.ops import operations as P
-from mindspore._checkparam import check_int_positive
 from ..distribution.normal import Normal
 from ...cell import Cell
 from ...loss.loss import MSELoss
