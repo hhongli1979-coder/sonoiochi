@@ -30,7 +30,7 @@ class VAE(Cell):
 
     Note:
         When define the encoder and decoder, the shape of the output tensor by encoder and the input tensor
-        to decoder should be (N, hidden_size).
+        to decoder should be math:`(N, hidden_size)`.
         The latent_size should be less than or equal to the hidden_size.
 
     Args:
@@ -38,6 +38,12 @@ class VAE(Cell):
         decoder(Cell): The DNN model defined as decoder.
         hidden_size(int): The size of output tensor by encoder.
         latent_size(int): The size of the latent space.
+
+    Inputs:
+        - **input** (Tensor) - the same shape as the input of encoder.
+
+    Outputs:
+        - **output** (Tensor) - (recon_x(Tensor), x(Tensor), mu(Tensor), std(Tensor), z(Tensor), prior(Cell)).
     """
 
     def __init__(self, encoder, decoder, hidden_size, latent_size):
@@ -46,11 +52,12 @@ class VAE(Cell):
         self.decoder = decoder
         self.hidden_size = check_int_positive(hidden_size)
         self.latent_size = check_int_positive(latent_size)
-        self.n = C.normal
+        self.normal = C.normal
         self.exp = P.Exp()
         self.reshape = P.Reshape()
         self.to_tensor = P.ScalarToArray()
-        self.normal = Normal()
+        self.normal_dis = Normal()
+        self.standard_normal_dis = Normal([0]*self.latent_size, [1]*self.latent_size)
         self.dense1 = Dense(self.hidden_size, self.latent_size)
         self.dense2 = Dense(self.hidden_size, self.latent_size)
         self.dense3 = Dense(self.latent_size, self.hidden_size)
@@ -69,25 +76,38 @@ class VAE(Cell):
     def construct(self, x):
         mu, log_var = self._encode(x)
         std = self.exp(0.5 * log_var)
-        z = self.normal('sample', (), mu, std)
+        z = self.normal_dis('sample', (), mu, std)
         recon_x = self._decode(z)
-        return recon_x, x, mu, std, z
+        return recon_x, x, mu, std, z, self.standard_normal_dis
 
-    def sample(self, sample_num=64, image_shape=None):
+    def generate_sample(self, generate_nums, shape):
         """
-        Randomly sample from latent space to generate images.
+        Randomly sample from latent space to generate sample.
+
+        Args:
+            generate_nums (int): The number of samples to generate.
+            shape(tuple): The shape of the samples, it should be math:`(generate_nums, C, H, W)`.
+
+        Returns:
+            Tensor, the generated sample.
         """
-        sample_z = self.n((sample_num, self.latent_size), self.to_tensor(0.0), self.to_tensor(1.0), seed=0)
+        sample_z = self.normal((generate_nums, self.latent_size), self.to_tensor(0.0), self.to_tensor(1.0), seed=0)
         sample = self._decode(sample_z)
-        image = self.reshape(sample, image_shape)
-        return image
+        sample = self.reshape(sample, shape)
+        return sample
 
-    def generate_from_image(self, x):
+    def reconstruct_sample(self, x):
         """
-        Generate images from original images.
+        Reconstruct sample from original data.
+
+        Args:
+            x (Tensor): The input tensor to be reconstructed.
+
+        Returns:
+            Tensor, the reconstructed sample.
         """
         mu, log_var = self._encode(x)
         std = self.exp(0.5 * log_var)
-        z = self.n(mu.shape, mu, std, seed=0)
+        z = self.normal(mu.shape, mu, std, seed=0)
         recon_x = self._decode(z)
         return recon_x

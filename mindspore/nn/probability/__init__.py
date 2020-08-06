@@ -14,8 +14,10 @@
 # ============================================================================
 """
 Probability.
+
+The high-level components used to construct the probabilistic network.
 """
 
 from . import distribution
-from . import variational
+from . import infer
 from . import dpn

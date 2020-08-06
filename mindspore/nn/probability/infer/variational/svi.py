@@ -25,44 +25,48 @@ class SVI:
     Variational inference casts the inference problem as an optimization. Some distributions over the hidden
     variables that is indexed by a set of free parameters, and then optimize the parameters to make it closest to
     the posterior of interest.
+    see more details in `Variational Inference: A Review for Statisticians<https://arxiv.org/abs/1601.00670>`_.
 
     Args:
-        cell_net(WithLossCell): Cell with loss function. Default: None.
+        loss_cell(WithLossCell): Cell with loss function. Default: None.
         optimizer (Cell): Optimizer for updating the weights. Default: None.
-        train_dataset (Dataset): A training dataset iterator. If define `train_dataset`, training graphs will be
-                                     initialized. Default: None.
+
     """
 
-    def __init__(self, cell_net=None, optimizer=None, train_dataset=None):
-        self.cell_net = cell_net
+    def __init__(self, loss_cell=None, optimizer=None):
+        self.loss_cell = loss_cell
         self.optimizer = optimizer
-        self.train_dataset = train_dataset
-        self.loss = 0.0
+        self._loss = 0.0
 
-    def train(self, epochs=10):
+    def run(self, train_dataset, epochs=10):
         """
         Optimize the parameters by training the probability network, and return the trained network.
 
         Args:
-            epochs(int): Total number of iterations on the data.
+            epochs (int): Total number of iterations on the data. Default: 10.
+            train_dataset (Dataset): A training dataset iterator.
+
+        Outputs:
+            Cell, the trained probability network.
         """
-        train_net = TrainOneStepCell(self.cell_net, self.optimizer)
+        train_net = TrainOneStepCell(self.loss_cell, self.optimizer)
         train_net.set_train()
         for _ in range(1, epochs+1):
             train_loss = 0
             dataset_size = 0
-            for data in self.train_dataset.create_dict_iterator():
+            for data in train_dataset.create_dict_iterator():
                 x = Tensor(data['image'], dtype=mstype.float32)
                 y = Tensor(data['label'], dtype=mstype.int32)
                 dataset_size += len(x)
                 loss = train_net(x, y).asnumpy()
                 train_loss += loss
-            self.loss = train_loss / dataset_size
-        model = self.cell_net.backbone_network
+            self._loss = train_loss / dataset_size
+        model = self.loss_cell.backbone_network
         return model
 
     def get_train_loss(self):
         """
-        Return the loss after training.
+        Returns:
+            numpy.dtype, the loss after training.
         """
-        return self.loss
+        return self._loss

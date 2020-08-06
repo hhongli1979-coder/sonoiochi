@@ -26,7 +26,8 @@ class ConditionalVAE(Cell):
     Conditional Variational auto-encoder (CVAE).
 
     The difference with VAE is that CVAE uses labels information.
-    see more details in `Learning Structured Output Representation using Deep Conditional Generative Models`.
+    see more details in `<http://papers.nips.cc/paper/5775-learning-structured-output-representation-using-deep-
+    conditional-generative-models>`.
 
     Note:
         When define the encoder and decoder, the shape of the output tensor by encoder and the input tensor
@@ -39,6 +40,13 @@ class ConditionalVAE(Cell):
         hidden_size(int): The size of output tensor by encoder.
         latent_size(int): The size of the latent space.
         num_classes(int): The number of classes.
+
+    Inputs:
+        - **input_x** (Tensor) - the same shape as the input of encoder.
+        - **input_y** (Tensor) - the tensor of the target data, the shape is math:`(N, 1)`.
+
+    Outputs:
+        - **output** (tuple) - (recon_x(Tensor), x(Tensor), mu(Tensor), std(Tensor), z(Tensor), prior(Cell)).
     """
 
     def __init__(self, encoder, decoder, hidden_size, latent_size, num_classes):
@@ -48,13 +56,14 @@ class ConditionalVAE(Cell):
         self.hidden_size = check_int_positive(hidden_size)
         self.latent_size = check_int_positive(latent_size)
         self.num_classes = check_int_positive(num_classes)
-        self.n = C.normal
+        self.normal = C.normal
         self.exp = P.Exp()
         self.reshape = P.Reshape()
         self.concat = P.Concat(axis=1)
         self.to_tensor = P.ScalarToArray()
-        self.normal = Normal()
+        self.normal_dis = Normal()
         self.one_hot = OneHot(depth=num_classes)
+        self.standard_normal_dis = Normal([0] * self.latent_size, [1] * self.latent_size)
         self.dense1 = Dense(self.hidden_size, self.latent_size)
         self.dense2 = Dense(self.hidden_size, self.latent_size)
         self.dense3 = Dense(self.latent_size + self.num_classes, self.hidden_size)
@@ -73,30 +82,30 @@ class ConditionalVAE(Cell):
     def construct(self, x, y):
         mu, log_var = self._encode(x, y)
         std = self.exp(0.5 * log_var)
-        z = self.normal('sample', (), mu, std)
+        z = self.normal_dis('sample', (), mu, std)
         y = self.one_hot(y)
         z_c = self.concat((z, y))
         recon_x = self._decode(z_c)
-        return recon_x, x, mu, std, z
+        return recon_x, x, mu, std, z, self.standard_normal_dis
 
-    def sample(self, sample_y, sample_num=64, image_shape=None):
+    def generate_sample(self, sample_y, generate_nums=None, shape=None):
         """
-        Randomly sample from latent space to generate images.
+        Randomly sample from latent space to generate sample.
         """
-        sample_z = self.n((sample_num, self.latent_size), self.to_tensor(0.0), self.to_tensor(1.0), seed=0)
+        sample_z = self.normal((generate_nums, self.latent_size), self.to_tensor(0.0), self.to_tensor(1.0), seed=0)
         sample_y = self.one_hot(sample_y)
         sample_c = self.concat((sample_z, sample_y))
         sample = self._decode(sample_c)
-        image = self.reshape(sample, image_shape)
-        return image
+        sample = self.reshape(sample, shape)
+        return sample
 
-    def generate_from_image(self, x, y):
+    def reconstruct_sample(self, x, y):
         """
-        Generate images from original images.
+        Reconstruct sample from original data.
         """
         mu, log_var = self._encode(x, y)
         std = self.exp(0.5 * log_var)
-        z = self.n(mu.shape, mu, std, seed=0)
+        z = self.normal(mu.shape, mu, std, seed=0)
         y = self.one_hot(y)
         z_c = self.concat((z, y))
         recon_x = self._decode(z_c)
