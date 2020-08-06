@@ -24,6 +24,9 @@ echo "-------------MINDSPORE_INSTALL_PATH----------------"
 ls -l ${MINDSPORE_INSTALL_PATH}
 echo "-------------MINDSPORE_INSTALL_PATH/../../../----------------"
 ls -l ${MINDSPORE_INSTALL_PATH}/../../../
+echo "-------------find libpython----------------"
+find /usr/ -name libpython*
+find /home/ -name libpython*
 
 clean_pid()
 {
