@@ -156,6 +156,9 @@ void MatMul8x8(const float *a, const float *b, float *c, const float *bias, ActT
 
 void MatMul(const float *a, const float *b, float *c, const float *bias, ActType act_type, int deep, int row_8_,
             int col_8_) {
+#ifdef __aarch64__
+  MatmulFloatNeon64(a, b, c, bias, (int)act_type, deep, row_8_, col_8_);
+#else
   MatMul8x8(a, b, c, bias, act_type, deep, row_8_, col_8_);
-  return;
+#endif
 }
