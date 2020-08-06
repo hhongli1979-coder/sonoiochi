@@ -5,7 +5,7 @@
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- * http://www.apache.org/licenses/LICENSE-2.0
+ * http://www.apache.org/licenses/LICENSE-2.0]
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -146,6 +146,27 @@ AbstractBasePtr InferImplPack(const AnalysisEnginePtr &, const PrimitivePtr &pri
   auto shape = ret->shape()->shape();
   (void)shape.insert(shape.begin() + axis_value, tuple_len);
   ret->set_shape(std::make_shared<Shape>(shape));
+  return ret;
+}
+
+AbstractBasePtr InferImplUnsortedSegmentSum(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                            const AbstractBasePtrList &args_spec_list) {
+  const std::string op_name = primitive->name();
+  CheckArgsSize(op_name, args_spec_list, 3);
+  auto x = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
+  MS_EXCEPTION_IF_NULL(x->element());
+  auto num_segments = CheckArg<AbstractTensor>(op_name, args_spec_list, 2);
+  MS_EXCEPTION_IF_NULL(num_segments->element());
+  auto num_segments_value = num_segments->BuildValue();
+  MS_EXCEPTION_IF_NULL(num_segments_value);
+  if (!num_segments_value->isa<tensor::Tensor>()) {
+    MS_LOG(EXCEPTION) << num_segments_value << "evaluator num_segments_value should be tensor, but got "
+                      << num_segments_value->type_name();
+  }
+  auto num_segments_tensor = num_segments_value->cast<tensor::TensorPtr>();
+  int value = *(int *)num_segments_tensor->data_c();
+  auto shape = {value};
+  AbstractTensorPtr ret = std::make_shared<AbstractTensor>(x->element(), std::make_shared<Shape>(shape));
   return ret;
 }
 }  // namespace abstract
