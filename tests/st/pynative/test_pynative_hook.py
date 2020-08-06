@@ -149,10 +149,6 @@ class Ms_Cell(nn.Cell):
         return dout
 
 
-@pytest.mark.level0
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
 def test_pynative_lenet_train_hook_function_print_and_save_grad():
     hook = test_custom_hook_function_base()
     function = hook.test_custom_hook_function(custom_hook_function_print_and_save_grad,
@@ -172,11 +168,6 @@ def test_pynative_lenet_train_hook_function_print_and_save_grad():
     success = optimizer(grads)
     assert success
 
-
-@pytest.mark.level0
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
 def test_pynative_custom_bprop_and_Cell_MulAdd():
     custom_cell = test_custom_cell_base()
     mul_add = custom_cell.test_custom_cell_function(MulAdd())
