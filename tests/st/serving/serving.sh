@@ -15,7 +15,7 @@ echo "PROJECT_PATH:"  ${PROJECT_PATH}
 echo "ENV_DEVICE_ID:" ${ENV_DEVICE_ID}
 
 MODEL_PATH=${CURRPATH}/model
-export LD_LIBRARY_PATH=${MINDSPORE_INSTALL_PATH}/lib:/usr/lib64/:${LD_LIBRARY_PATH}
+export LD_LIBRARY_PATH=${MINDSPORE_INSTALL_PATH}/lib:/usr/local/python/python375/lib/:${LD_LIBRARY_PATH}
 export PYTHONPATH=${MINDSPORE_INSTALL_PATH}/../:${PYTHONPATH}
 
 echo "LD_LIBRARY_PATH: " ${LD_LIBRARY_PATH}
@@ -23,7 +23,7 @@ echo "PYTHONPATH: " ${PYTHONPATH}
 echo "-------------show MINDSPORE_INSTALL_PATH----------------"
 ls -l ${MINDSPORE_INSTALL_PATH}
 echo "------------------show /usr/lib64/----------------------"
-ls -l /usr/lib64/
+ls -l /usr/local/python/python375/lib/
 
 clean_pid()
 {
