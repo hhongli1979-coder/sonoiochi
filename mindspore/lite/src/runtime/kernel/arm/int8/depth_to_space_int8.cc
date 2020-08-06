@@ -20,8 +20,8 @@
 #include "src/runtime/kernel/arm/opclib/depth_to_space.h"
 #include "include/errorcode.h"
 
-using mindspore::lite::RET_OK;
 using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_OK;
 
 namespace mindspore::kernel {
 int DepthToSpaceInt8CPUKernel::Init() {
@@ -35,6 +35,11 @@ int DepthToSpaceInt8CPUKernel::Init() {
 }
 
 int DepthToSpaceInt8CPUKernel::Run() {
+  auto ret = Prepare();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Prepare failed.";
+    return RET_ERROR;
+  }
   auto input = inputs_[0];
   auto output = outputs_[0];
   const int8_t *input_data = reinterpret_cast<const int8_t *>(input->Data());

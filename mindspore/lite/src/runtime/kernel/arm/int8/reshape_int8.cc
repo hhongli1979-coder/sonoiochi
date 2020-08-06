@@ -42,6 +42,11 @@ int ReshapeInt8CPUKernel::Init() {
 int ReshapeInt8CPUKernel::ReSize() { return 0; }
 
 int ReshapeInt8CPUKernel::Run() {
+  auto ret = Prepare();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Prepare failed.";
+    return RET_ERROR;
+  }
   MS_ASSERT(inputs_.size() == 1);
   MS_ASSERT(outputs_.size() == 1);
   auto input_type = inputs_[kInputIndex]->data_type();
@@ -71,4 +76,3 @@ int ReshapeInt8CPUKernel::Run() {
   return RET_OK;
 }
 }  // namespace mindspore::kernel
-

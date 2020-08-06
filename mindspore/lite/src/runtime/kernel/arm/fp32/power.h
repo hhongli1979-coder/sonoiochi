@@ -26,8 +26,9 @@ namespace mindspore::kernel {
 class PowerCPUKernel : public LiteKernel {
  public:
   PowerCPUKernel(PowerParameter *param, const std::vector<lite::tensor::Tensor *> &inputs,
-                 const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx)
-      : LiteKernel(reinterpret_cast<OpParameter *>(param), inputs, outputs),
+                 const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx,
+                 const lite::Primitive *primitive)
+      : LiteKernel(reinterpret_cast<OpParameter *>(param), inputs, outputs, primitive),
         thread_count_(ctx->thread_num_),
         power_(param->power_),
         scale_(param->scale_),

@@ -65,9 +65,14 @@ int ExpandDimsRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
 }
 
 int ExpandDimsCPUKernel::Run() {
+  auto ret = Prepare();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Prepare failed.";
+    return RET_ERROR;
+  }
   in_ptr_ = reinterpret_cast<float *>(inputs_.at(0)->Data());
   out_ptr_ = reinterpret_cast<float *>(outputs_.at(0)->Data());
-  int ret = LiteBackendParallelLaunch(ExpandDimsRun, this, thread_sz_count_);
+  ret = LiteBackendParallelLaunch(ExpandDimsRun, this, thread_sz_count_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ExpandDimsRun error error_code[" << ret << "]";
     return ret;
@@ -78,10 +83,10 @@ int ExpandDimsCPUKernel::Run() {
 kernel::LiteKernel *CpuExpandsDimsFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
                                                     const std::vector<lite::tensor::Tensor *> &outputs,
                                                     OpParameter *opParameter, const lite::Context *ctx,
-                                                    const kernel::KernelKey &desc) {
+                                                    const kernel::KernelKey &desc, const lite::Primitive *primitive) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_ExpandDims);
-  auto *kernel = new (std::nothrow) ExpandDimsCPUKernel(opParameter, inputs, outputs, ctx);
+  auto *kernel = new (std::nothrow) ExpandDimsCPUKernel(opParameter, inputs, outputs, ctx, primitive);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "new ExpandDimsCPUKernel fail!";
     return nullptr;
@@ -98,4 +103,3 @@ kernel::LiteKernel *CpuExpandsDimsFp32KernelCreator(const std::vector<lite::tens
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_ExpandDims, CpuExpandsDimsFp32KernelCreator)
 }  // namespace mindspore::kernel
-

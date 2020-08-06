@@ -88,6 +88,11 @@ int MatmulFloatRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
 }
 
 int MatmulCPUKernel::Run() {
+  auto ret = Prepare();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Prepare failed.";
+    return RET_ERROR;
+  }
   auto a_ptr = reinterpret_cast<float *>(inputs_[0]->Data());
   auto b_ptr = reinterpret_cast<float *>(inputs_[1]->Data());
   auto c_ptr = reinterpret_cast<float *>(outputs_[0]->Data());

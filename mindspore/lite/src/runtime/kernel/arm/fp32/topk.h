@@ -24,8 +24,8 @@ namespace mindspore::kernel {
 class TopKCPUKernel : public LiteKernel {
  public:
   explicit TopKCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                         const std::vector<lite::tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs) {
+                         const std::vector<lite::tensor::Tensor *> &outputs, const lite::Primitive *primitive)
+      : LiteKernel(parameter, inputs, outputs, primitive) {
     topk_parameter_ = reinterpret_cast<TopkParameter *>(parameter);
   }
   ~TopKCPUKernel() override {}
@@ -40,4 +40,3 @@ class TopKCPUKernel : public LiteKernel {
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_TOPK_H_
-

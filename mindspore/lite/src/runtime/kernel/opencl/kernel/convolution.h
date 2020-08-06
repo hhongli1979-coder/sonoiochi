@@ -30,7 +30,7 @@ class ConvolutionOpenCLKernel : public LiteKernel {
  public:
   explicit ConvolutionOpenCLKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
                                    const std::vector<lite::tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs) {}
+      : LiteKernel(parameter, inputs, outputs, nullptr) {}
   ~ConvolutionOpenCLKernel() override{};
 
   int Init() override;

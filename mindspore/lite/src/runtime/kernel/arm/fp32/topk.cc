@@ -37,6 +37,11 @@ int TopKCPUKernel::Init() {
 int TopKCPUKernel::ReSize() { return RET_OK; }
 
 int TopKCPUKernel::Run() {
+  auto ret = Prepare();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Prepare failed.";
+    return RET_ERROR;
+  }
   auto input_data = reinterpret_cast<float *>(inputs_.at(0)->Data());
   auto output_data = reinterpret_cast<float *>(outputs_.at(0)->Data());
   auto output_index = reinterpret_cast<float *>(outputs_.at(1)->Data());
@@ -52,10 +57,11 @@ int TopKCPUKernel::Run() {
 
 kernel::LiteKernel *CpuTopKFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
                                              const std::vector<lite::tensor::Tensor *> &outputs, OpParameter *parameter,
-                                             const lite::Context *ctx, const KernelKey &desc) {
+                                             const lite::Context *ctx, const KernelKey &desc,
+                                             const lite::Primitive *primitive) {
   MS_ASSERT(parameter != nullptr);
   MS_ASSERT(desc.type == PrimitiveType_Tile);
-  auto *kernel = new (std::nothrow) TopKCPUKernel(parameter, inputs, outputs);
+  auto *kernel = new (std::nothrow) TopKCPUKernel(parameter, inputs, outputs, primitive);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "new TopKCPUKernel fail!";
     return nullptr;
@@ -73,4 +79,3 @@ kernel::LiteKernel *CpuTopKFp32KernelCreator(const std::vector<lite::tensor::Ten
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_TopK, CpuTopKFp32KernelCreator)
 }  // namespace mindspore::kernel
-

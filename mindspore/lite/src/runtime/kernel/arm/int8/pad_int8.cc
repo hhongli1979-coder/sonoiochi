@@ -108,6 +108,11 @@ int PadInt8CPUKernel::Init() {
 }
 
 int PadInt8CPUKernel::Run() {
+  auto ret = Prepare();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Prepare failed.";
+    return RET_ERROR;
+  }
   int8_t *in_data = reinterpret_cast<int8_t *>(inputs_[0]->Data());
   int8_t *out_data = reinterpret_cast<int8_t *>(outputs_[0]->Data());
 

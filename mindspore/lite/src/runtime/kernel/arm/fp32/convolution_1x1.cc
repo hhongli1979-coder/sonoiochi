@@ -178,6 +178,11 @@ int Convolution1x1Run(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
 }
 
 int Convolution1x1CPUKernel::Run() {
+  auto ret = Prepare();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Prepare failed.";
+    return RET_ERROR;
+  }
   auto src_in = reinterpret_cast<float *>(inputs_[0]->Data());
   auto src_out = reinterpret_cast<float *>(outputs_[0]->Data());
 

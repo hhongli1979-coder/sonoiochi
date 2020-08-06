@@ -54,7 +54,7 @@ TEST_F(TestReluInt8, Relu) {
   ASSERT_NE(creator, nullptr);
 
   auto ctx = std::make_shared<lite::Context>();
-  auto kernel = creator(inputs, outputs, reinterpret_cast<OpParameter *>(&parameter), ctx.get(), desc);
+  auto kernel = creator(inputs, outputs, reinterpret_cast<OpParameter *>(&parameter), ctx.get(), desc, nullptr);
   ASSERT_NE(kernel, nullptr);
 
   auto ret = kernel->Run();
