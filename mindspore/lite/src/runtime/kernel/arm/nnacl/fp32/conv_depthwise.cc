@@ -61,7 +61,7 @@ void InitSlidingParam(SlidingWindowParam *sliding, const ConvParameter *conv_par
 
 /*conv depthwise fp32 begin*/
 void DepthwiseBorderPixel(float *dst, const float *src, const float *weight, const float *bias, int height, int width,
-                          int in_kh_step, int in_kw_step, int kernel_w, bool is_relu, bool is_relu6) {
+                          int in_kh_step, int in_kw_step, int kernel_w, ActivationType activation_type) {
   const float *src_kh = src;
   const float *weight_kh = weight;
   for (int c = 0; c < C4NUM; c++) {
@@ -90,8 +90,12 @@ void DepthwiseBorderPixel(float *dst, const float *src, const float *weight, con
   }  // kernel_h loop
   for (int c = 0; c < C4NUM; c++) {
     dst[c] += bias[c];
-    dst[c] = (is_relu) ? (MSMAX(0, dst[c])) : (dst[c]);
-    dst[c] = (is_relu6) ? (MSMIN(6, MSMAX(0, dst[c]))) : (dst[c]);
+
+    if (activation_type == RELU) {
+      dst[c] = MSMAX(0, dst[c]);
+    } else if (activation_type == RELU6) {
+      dst[c] = MSMIN(6, MSMAX(0, dst[c]));
+    }
   }
 }
 
@@ -115,8 +119,8 @@ void DepthwiseBorder(float *dst, const float *src, const float *weight, const fl
       const float *weight_kernel = weight + (start_kh * conv_param->kernel_w_ + start_kw) * C4NUM;
 
       DepthwiseBorderPixel(dst_kernel, src_kernel, weight_kernel, bias, end_kh - start_kh, end_kw - start_kw,
-                           sliding->in_kh_step_, sliding->in_kw_step_, conv_param->kernel_w_, conv_param->is_relu_,
-                           conv_param->is_relu6_);
+                           sliding->in_kh_step_, sliding->in_kw_step_, conv_param->kernel_w_,
+                           conv_param->activation_type_);
 
       dst_kernel += sliding->block_channel_;
     }  // width loop
@@ -127,7 +131,7 @@ void DepthwiseBorder(float *dst, const float *src, const float *weight, const fl
 #ifndef ENABLE_ARM64
 void DepthwiseCenter(float *dst, const float *src, const float *weight, const float *bias, int height, int width,
                      int kernel_h, int kernel_w, int out_h_step, int block_channel, int in_sh_step, int in_sw_step,
-                     int in_kh_step, int in_kw_step, bool is_relu, bool is_relu6) {
+                     int in_kh_step, int in_kw_step, ActivationType activation_type) {
   float *dst_h = dst;
   const float *src_h = src;
   for (int oh = 0; oh < height; oh++) {
@@ -155,8 +159,11 @@ void DepthwiseCenter(float *dst, const float *src, const float *weight, const fl
       // add biad relu
       for (int c = 0; c < C4NUM; c++) {
         dst_w[c] += bias[c];
-        dst_w[c] = (is_relu) ? (MSMAX(0, dst_w[c])) : (dst_w[c]);
-        dst_w[c] = (is_relu6) ? (MSMIN(6, MSMAX(0, dst_w[c]))) : (dst_w[c]);
+        if (activation_type == RELU) {
+          dst_w[c] = MSMAX(0, dst_w[c]);
+        } else if (activation_type == RELU6) {
+          dst_w[c] = MSMIN(6, MSMAX(0, dst_w[c]));
+        }
       }
       dst_w += block_channel;
       src_w += in_sw_step;
@@ -193,16 +200,18 @@ void ConvDwC4Fp32(float *output_data, const float *input_data, const float *weig
         const float *in_t = src_data + in_h_start * sliding->in_h_step_ + in_w_start * sliding->block_channel_;
         float *out_t = dst_data + sliding->top_ * sliding->out_h_step_ + sliding->left_ * sliding->block_channel_;
 #ifdef ENABLE_ARM64
+        auto relu = conv_param->activation_type_ == RELU ? 1 : 0;
+        auto relu6 = conv_param->activation_type_ == RELU6 ? 1 : 0;
         ConvDwFp32Center(out_t, in_t, weight, bias, sliding->bottom_ - sliding->top_, sliding->right_ - sliding->left_,
                          conv_param->kernel_h_, conv_param->kernel_w_, sliding->out_h_step_ * sizeof(float),
                          sliding->block_channel_ * sizeof(float), sliding->in_sh_step_ * sizeof(float),
                          sliding->in_sw_step_ * sizeof(float), sliding->in_kh_step_ * sizeof(float),
-                         sliding->in_kw_step_ * sizeof(float), conv_param->is_relu_, conv_param->is_relu6_);
+                         sliding->in_kw_step_ * sizeof(float), relu, relu6);
 #else
         DepthwiseCenter(out_t, in_t, weight, bias, sliding->bottom_ - sliding->top_, sliding->right_ - sliding->left_,
                         conv_param->kernel_h_, conv_param->kernel_w_, sliding->out_h_step_, sliding->block_channel_,
                         sliding->in_sh_step_, sliding->in_sw_step_, sliding->in_kh_step_, sliding->in_kw_step_,
-                        conv_param->is_relu_, conv_param->is_relu6_);
+                        conv_param->activation_type_);
 #endif
       }
     }  // output C4 loop
@@ -421,7 +430,7 @@ void ConvDw3x3Fp32Winograd(float *trans_buffer, const float *weight, int out_h_b
 }
 
 void ConvDw3x3Fp32OutputUnit(float *src_buf, float *dst_output, const float *bias, int channel, int output_w,
-                             bool h_in_range, bool w_in_range, bool is_relu, bool is_relu6) {
+                             bool h_in_range, bool w_in_range, ActivationType activation_type) {
 #ifdef ENABLE_ARM
   float32x4_t bias_ptr = vld1q_f32(bias);
 
@@ -546,7 +555,7 @@ void ConvDw3x3Fp32OutputTrans(float *trans_buffer, float *output_data, const flo
       float *output_ow = output_oh + real_ow * oc4 * C4NUM;
 
       ConvDw3x3Fp32OutputUnit(buf_ow, output_ow, bias, oc4 * C4NUM, conv_param->output_w_, h_in_range, w_in_range,
-                              conv_param->is_relu_, conv_param->is_relu6_);
+                              conv_param->activation_type_);
     }
   }
 }
@@ -673,8 +682,11 @@ void DeconvDepthwisePostFunc(float *dst, const float *bias, int block_channel, c
   for (int k = 0; k < conv_param->output_h_ * conv_param->output_w_; k++) {
     for (int c = 0; c < C4NUM; c++) {
       dst_k[c] += bias[c];
-      dst_k[c] = (conv_param->is_relu_) ? (MSMAX(0, dst_k[c])) : (dst_k[c]);
-      dst_k[c] = (conv_param->is_relu6_) ? (MSMIN(6, MSMAX(0, dst_k[c]))) : (dst_k[c]);
+      if (conv_param->activation_type_ == RELU) {
+        dst_k[c] = MSMAX(0, dst_k[c]);
+      } else if (conv_param->activation_type_ == RELU6) {
+        dst_k[c] = MSMIN(6, MSMAX(0, dst_k[c]));
+      }
     }
     dst_k += block_channel;
   }

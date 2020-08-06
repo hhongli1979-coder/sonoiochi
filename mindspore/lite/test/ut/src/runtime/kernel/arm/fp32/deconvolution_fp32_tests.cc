@@ -111,19 +111,19 @@ TEST_F(TestDeConvolutionFp32, PostConvFuncC8Test1) {
                 -0.47735345, -3.7422307, -7.379536,   -3.4496975, -5.419181,   -0.14518678, -8.15199,    9.464027,
                 -8.334226,   14.387108,  8.693133,    8.080041,   -0.30434704, -3.782834,   2.8319538,   7.177942,
                 -4.409286,   12.194644,  -7.0295477,  -8.511095,  -5.110127,   -4.992582,   -0.31387085, -2.7594402};
-  PostConvFuncFp32C8(in, out, bias, 5, 8, 5, false, false);
+  PostConvFuncFp32C8(in, out, bias, 5, 8, 5, NO_ACTIVATION);
   CompareOutputData(out, no, 40, 0.0001);
 
   float relu[] = {0,         0,        8.56133,  0,         0,         0,         1.2270198, 17.954533, 11.086085, 0,
                   0,         0,        11.90631, 0.3088621, 11.196218, 0,         0,         0,         0,         0,
                   0,         0,        0,        9.464027,  0,         14.387108, 8.693133,  8.080041,  0,         0,
                   2.8319538, 7.177942, 0,        12.194644, 0,         0,         0,         0,         0,         0};
-  PostConvFuncFp32C8(in, out, bias, 5, 8, 5, true, false);
+  PostConvFuncFp32C8(in, out, bias, 5, 8, 5, RELU);
   CompareOutputData(out, relu, 40, 0.0001);
 
   float corr_relu6[] = {0, 0, 6, 0, 0, 0, 1.2270198, 6, 6, 0, 0,         0, 6, 0.3088621, 6, 0, 0, 0, 0, 0,
                         0, 0, 0, 6, 0, 6, 6,         6, 0, 0, 2.8319538, 6, 0, 6,         0, 0, 0, 0, 0, 0};
-  PostConvFuncFp32C8(in, out, bias, 5, 8, 5, false, true);
+  PostConvFuncFp32C8(in, out, bias, 5, 8, 5, RELU6);
   CompareOutputData(out, corr_relu6, 40, 0.0001);
 
   float nob_relu[] = {0,         0,         7.5724425, 0,        0,         0,          0.7406984,  16.965645,
@@ -131,7 +131,7 @@ TEST_F(TestDeConvolutionFp32, PostConvFuncC8Test1) {
                       0,         0,         0,         0,        0,         0,          0,          9.266748,
                       0,         13.644127, 8.206812,  7.091153, 0,         0,          2.0889723,  6.6916203,
                       0,         11.997365, 0,         0,        0,         0,          0,          0};
-  PostConvFuncFp32C8(in, out, nullptr, 5, 8, 5, true, false);
+  PostConvFuncFp32C8(in, out, nullptr, 5, 8, 5, RELU);
   CompareOutputData(out, nob_relu, 40, 0.0001);
 }
 
@@ -503,7 +503,7 @@ int DeConvTestInit4(std::vector<lite::tensor::Tensor *> *inputs_, std::vector<li
   conv_param->stride_h_ = conv_param->stride_w_ = 1;
   conv_param->dilation_h_ = conv_param->dilation_w_ = 1;
   conv_param->pad_h_ = conv_param->pad_w_ = 0;
-  conv_param->is_relu_ = conv_param->is_relu6_ = false;
+  conv_param->activation_type_ = NO_ACTIVATION;
 
   return out_t->ElementsNum();
 }

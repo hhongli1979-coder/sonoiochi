@@ -19,8 +19,6 @@
 
 #include "src/runtime/kernel/arm/nnacl/op_base.h"
 
-enum ActType { ActType_No, ActType_Relu, ActType_Relu6 };
-
 struct MatMulParameter {
   OpParameter op_parameter_;
   int row_;
@@ -32,7 +30,7 @@ struct MatMulParameter {
   int batch;
   bool a_transpose_; /* false :  row-major  */
   bool b_transpose_; /* true  :  col-major  */
-  ActType act_type_;
+  ActivationType act_type_;
 };
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_NNACL_MATMUL_H_

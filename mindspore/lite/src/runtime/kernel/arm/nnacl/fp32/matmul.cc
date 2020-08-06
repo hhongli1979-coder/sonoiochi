@@ -131,8 +131,8 @@ void Row8x8Major2RowMajor(float *src_ptr, float *dst_ptr, int row, int col) {
   return;
 }
 
-void MatMul8x8(const float *a, const float *b, float *c, const float *bias, ActType act_type, int deep, int row_8_,
-               int col_8_) {
+void MatMul8x8(const float *a, const float *b, float *c, const float *bias, ActivationType act_type,
+               int deep, int row_8_, int col_8_) {
   /*  col8-major * row8-major => col8x8-major  */
   for (int row = 0; row < row_8_; row++) {
     for (int col = 0; col < col_8_; col++) {
@@ -146,15 +146,15 @@ void MatMul8x8(const float *a, const float *b, float *c, const float *bias, ActT
         value = value + a[ai] * b[bi];
       }
       if (bias != nullptr) value += bias[col];
-      if (act_type == ActType_Relu6) value = MSMIN(6.0f, value);
-      if (act_type != ActType_No) value = MSMAX(0.0f, value);
+      if (act_type == RELU6) value = MSMIN(6.0f, value);
+      if (act_type != NO_ACTIVATION) value = MSMAX(0.0f, value);
       c[ci] = value;
     }
   }
   return;
 }
 
-void MatMul(const float *a, const float *b, float *c, const float *bias, ActType act_type, int deep, int row_8_,
+void MatMul(const float *a, const float *b, float *c, const float *bias, ActivationType act_type, int deep, int row_8_,
             int col_8_) {
 #ifdef __aarch64__
   MatmulFloatNeon64(a, b, c, bias, (int)act_type, deep, row_8_, col_8_);

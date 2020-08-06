@@ -19,6 +19,7 @@
 #include "src/runtime/kernel/arm/nnacl/common_func.h"
 #include "src/runtime/runtime_api.h"
 #include "include/errorcode.h"
+#include "src/runtime/kernel/arm/nnacl/quantization/quantize.h"
 
 using mindspore::lite::RET_MEMORY_FAILED;
 using mindspore::lite::RET_OK;
@@ -86,9 +87,8 @@ int FullconnectionInt8CPUKernel::Init() {
   double real_multiplier = quant_params_.input.scale_ * quant_params_.weight.scale_ / quant_params_.output.scale_;
   QuantizeRoundParameter(real_multiplier, &quant_params_.quant_multiplier, &quant_params_.left_shift,
                          &quant_params_.right_shift);
-  CalculateActivationRangeQuantized(fc_param_->act_type_ == ActType_Relu, fc_param_->act_type_ == ActType_Relu6,
-                                    quant_params_.output.zp_, quant_params_.output.scale_, &quant_params_.out_act_max,
-                                    &quant_params_.out_act_min);
+  CalculateActivationRangeQuantized(fc_param_->act_type_, quant_params_.output.zp_, quant_params_.output.scale_,
+                                    &quant_params_.out_act_max, &quant_params_.out_act_min);
   return RET_OK;
 }
 

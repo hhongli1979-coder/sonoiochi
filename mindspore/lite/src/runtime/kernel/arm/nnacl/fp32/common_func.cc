@@ -64,7 +64,7 @@ void MatrixMultiAdd(float *c11, float *c12, float *c21, float *c22, float *x_ptr
 }
 
 void PostConvFuncComm(const float *src_ptr_, float *out_ptr, const float *bias_ptr, size_t output_channel,
-                      size_t plane_size, size_t stride, bool is_relu, bool is_relu6, int size) {
+                      size_t plane_size, size_t stride, ActivationType activation_type, int size) {
   for (int oc = 0; oc < output_channel; oc++) {
     int oc_div = oc / size, oc_mod = oc % size;
     for (int hw = 0; hw < plane_size; hw++) {
@@ -74,8 +74,8 @@ void PostConvFuncComm(const float *src_ptr_, float *out_ptr, const float *bias_p
       if (bias_ptr != nullptr) {
         value = value + bias_ptr[oc];
       }
-      value = (is_relu || is_relu6) ? (MSMAX(0.f, value)) : (value);
-      value = (is_relu6) ? (MSMIN(6.f, value)) : (value);
+      value = (activation_type == RELU || activation_type == RELU6) ? (MSMAX(0.f, value)) : (value);
+      value = (activation_type == RELU6) ? (MSMIN(6.f, value)) : (value);
       out_ptr[dst_index] = value;
     }
   }
@@ -83,22 +83,22 @@ void PostConvFuncComm(const float *src_ptr_, float *out_ptr, const float *bias_p
 }
 
 void PostConvFuncFp32C4(const float *c4_out_ptr, float *out_ptr, const float *bias_ptr, size_t output_channel,
-                        size_t plane_size, size_t stride, bool is_relu, bool is_relu6) {
+                        size_t plane_size, size_t stride, ActivationType activation_type) {
 #ifndef ENABLE_ARM64
-  PostConvFuncComm(c4_out_ptr, out_ptr, bias_ptr, output_channel, plane_size, stride, is_relu, is_relu6, C4NUM);
+  PostConvFuncComm(c4_out_ptr, out_ptr, bias_ptr, output_channel, plane_size, stride, activation_type, C4NUM);
 #else
   if (bias_ptr != nullptr) {
-    if (is_relu) {
+    if (activation_type == RELU) {
       C4BiasAddRelu(out_ptr, c4_out_ptr, bias_ptr, output_channel, plane_size, stride * sizeof(float));
-    } else if (is_relu6) {
+    } else if (activation_type == RELU6) {
       C4BiasAddRelu6(out_ptr, c4_out_ptr, bias_ptr, output_channel, plane_size, stride * sizeof(float));
     } else {
       C4BiasAdd(out_ptr, c4_out_ptr, bias_ptr, output_channel, plane_size, stride * sizeof(float));
     }
   } else {
-    if (is_relu) {
+    if (activation_type == RELU) {
       C4Relu(out_ptr, c4_out_ptr, output_channel, plane_size, stride * sizeof(float));
-    } else if (is_relu6) {
+    } else if (activation_type == RELU6) {
       C4Relu6(out_ptr, c4_out_ptr, output_channel, plane_size, stride * sizeof(float));
     } else {
       // do nothing
@@ -109,7 +109,7 @@ void PostConvFuncFp32C4(const float *c4_out_ptr, float *out_ptr, const float *bi
 }
 
 void PostConvFuncFp32C8(const float *c8_out_ptr, float *out_ptr, const float *bias_ptr, size_t output_channel,
-                        size_t plane_size, size_t stride, bool is_relu, bool is_relu6) {
-  PostConvFuncComm(c8_out_ptr, out_ptr, bias_ptr, output_channel, plane_size, stride, is_relu, is_relu6, C8NUM);
+                        size_t plane_size, size_t stride, ActivationType activation_type) {
+  PostConvFuncComm(c8_out_ptr, out_ptr, bias_ptr, output_channel, plane_size, stride, activation_type, C8NUM);
   return;
 }

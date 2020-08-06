@@ -59,11 +59,11 @@ void ConvFp32(float *input_data, float *packed_input, float *packed_weight, cons
       if (real_cal_num == TILE_NUM) {
         float *gemm_output = output_data + out_offset;
         gemm_func(gemm_output, gemm_input, packed_weight, bias_data, conv_depth, ic4, out_channel, output_offset, 0, 0,
-                  conv_param->is_relu_, conv_param->is_relu6_);
+                  conv_param->activation_type_);
       } else {
         // res part
         gemm_func(tmp_out_block, gemm_input, packed_weight, bias_data, conv_depth, ic4, out_channel, output_offset, 0,
-                  0, conv_param->is_relu_, conv_param->is_relu6_);
+                  0, conv_param->activation_type_);
         memcpy(output_data + out_offset, tmp_out_block, real_cal_num * out_channel * sizeof(float));
       }
     }
@@ -96,8 +96,6 @@ void ConvWinogardFp32(float *input_data, float *trans_weight, const float *bias_
   int oc4 = UP_DIV(out_channel, C4NUM);
   int input_unit_square = input_unit * input_unit;
   size_t output_offset = oc4 * C4NUM * input_unit_square * sizeof(float);
-  bool is_relu = conv_param->is_relu_;
-  bool is_relu6 = conv_param->is_relu6_;
 
   float *trans_input = buffer_list[0];
   float *gemm_out = buffer_list[1];
@@ -118,7 +116,7 @@ void ConvWinogardFp32(float *input_data, float *trans_weight, const float *bias_
                              input_trans_func);
       // step 3 : gemm
       gemm_func(gemm_out + task_id * gemm_out_offset, trans_input + task_id * trans_input_offset, trans_weight, nullptr,
-                input_unit_square, ic4, oc4 * C4NUM, output_offset, 1, 1, 0, 0);
+                input_unit_square, ic4, oc4 * C4NUM, output_offset, 1, 1, NO_ACTIVATION);
 
       // step 4 : output transform
       WinogradOutputTransform(gemm_out + task_id * gemm_out_offset, tmp_out_data, bias_data, cal_num, out_tile_index,
@@ -129,9 +127,10 @@ void ConvWinogardFp32(float *input_data, float *trans_weight, const float *bias_
   UnPackWinogradOutput(tmp_out_data, output_data, out_batch, conv_param->output_h_, conv_param->output_w_, out_channel,
                        out_unit);
   int output_num = out_channel * conv_param->output_h_ * conv_param->output_w_ * conv_param->output_batch_;
-  if (is_relu) {
+
+  if (conv_param->activation_type_ == RELU) {
     ReluFp32(output_data, output_data, output_num);
-  } else if (is_relu6) {
+  } else if (conv_param->activation_type_ == RELU6) {
     Relu6Fp32(output_data, output_data, output_num);
   } else {
     // do nothing
@@ -189,8 +188,6 @@ void Conv3x3Fp32(float *input_data, float *transed_weight, const float *bias_dat
   int output_count = out_w_block * out_h_block;
   int output_tile_count = UP_DIV(output_count, TILE_NUM);
   int input_unit_square = 4 * 4;
-  bool is_relu = conv_param->is_relu_;
-  bool is_relu6 = conv_param->is_relu6_;
   float *tile_buffer = buffer_list[0];
   float *block_unit_buffer = buffer_list[1];
   float *tmp_dst_buffer = buffer_list[2];
@@ -210,7 +207,7 @@ void Conv3x3Fp32(float *input_data, float *transed_weight, const float *bias_dat
 
       gemm_func(tmp_dst_buffer + task_id * tmp_dst_buffer_offset, tile_buffer + task_id * tile_buffer_offset,
                 transed_weight, nullptr, input_unit_square, ic4, oc4 * C4NUM,
-                oc4 * C4NUM * input_unit_square * sizeof(float), 1, 1, 0, 0);
+                oc4 * C4NUM * input_unit_square * sizeof(float), 1, 1, NO_ACTIVATION);
 
       Conv3x3Fp32OutputTransform(tmp_dst_buffer + task_id * tmp_dst_buffer_offset, nc4hw4_out, bias_data, start_index,
                                  real_cal_num, out_w_block, conv_param);
@@ -218,9 +215,10 @@ void Conv3x3Fp32(float *input_data, float *transed_weight, const float *bias_dat
     PackNC4HW4ToNHWCFp32(nc4hw4_out, output_data, 1, conv_param->output_h_ * conv_param->output_w_, output_channel);
   }
   int output_num = output_channel * conv_param->output_h_ * conv_param->output_w_ * conv_param->output_batch_;
-  if (is_relu) {
+
+  if (conv_param->activation_type_ == RELU) {
     ReluFp32(output_data, output_data, output_num);
-  } else if (is_relu6) {
+  } else if (conv_param->activation_type_ == RELU6) {
     Relu6Fp32(output_data, output_data, output_num);
   } else {
     // do nothing

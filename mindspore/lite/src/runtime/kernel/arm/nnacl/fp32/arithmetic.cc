@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <math.h>
 #include "src/runtime/kernel/arm/nnacl/fp32/arithmetic.h"
 
 int ElementMul(float *input0, float *input1, float *output, int element_size) {

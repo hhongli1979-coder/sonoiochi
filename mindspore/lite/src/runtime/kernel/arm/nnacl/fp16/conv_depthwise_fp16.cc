@@ -20,8 +20,8 @@
 
 /*conv depthwise fp16 begin*/
 void DepthwiseBorderPixelFp16(float16_t *dst, const float16_t *src, const float16_t *weight, const float16_t *bias,
-                              int height, int width, int in_kh_step, int in_kw_step, int kernel_w, bool is_relu,
-                              bool is_relu6) {
+                              int height, int width, int in_kh_step, int in_kw_step, int kernel_w,
+                              ActivationType activation_type) {
   for (int c = 0; c < C8NUM; c++) {
     dst[c] = 0;
   }
@@ -45,8 +45,12 @@ void DepthwiseBorderPixelFp16(float16_t *dst, const float16_t *src, const float1
   }  // kernel_h loop
   for (int c = 0; c < C8NUM; c++) {
     dst[c] += bias[c];
-    dst[c] = (is_relu) ? (MSMAX(0, dst[c])) : (dst[c]);
-    dst[c] = (is_relu6) ? (MSMIN(6, MSMAX(0, dst[c]))) : (dst[c]);
+
+    if (activation_type == RELU) {
+      dst[c] = MSMAX(0, dst[c]);
+    } else if (activation_type == RELU6) {
+      dst[c] = MSMIN(6, MSMAX(0, dst[c]));
+    }
   }
 }
 
@@ -71,8 +75,8 @@ void DepthwiseBorderFp16(float16_t *dst, const float16_t *src, const float16_t *
       const float16_t *weight_kernel = weight + (start_kh * conv_param->kernel_w_ + start_kw) * C8NUM;
 
       DepthwiseBorderPixelFp16(dst_kernel, src_kernel, weight_kernel, bias, end_kh - start_kh, end_kw - start_kw,
-                               sliding->in_kh_step_, sliding->in_kw_step_, conv_param->kernel_w_, conv_param->is_relu_,
-                               conv_param->is_relu6_);
+                               sliding->in_kh_step_, sliding->in_kw_step_, conv_param->kernel_w_,
+                               conv_param->activation_type_);
 
       dst_kernel += sliding->block_channel_;
     }  // width loop
@@ -83,7 +87,8 @@ void DepthwiseBorderFp16(float16_t *dst, const float16_t *src, const float16_t *
 #ifndef ENABLE_ARM64
 void DepthwiseCenterFp16(float16_t *dst, const float16_t *src, const float16_t *weight, const float16_t *bias,
                          int height, int width, int kernel_h, int kernel_w, int out_h_step, int block_channel,
-                         int in_sh_step, int in_sw_step, int in_kh_step, int in_kw_step, bool is_relu, bool is_relu6) {
+                         int in_sh_step, int in_sw_step, int in_kh_step, int in_kw_step,
+                         ActivationType activation_type) {
   float16_t *dst_h = dst;
   const float16_t *src_h = src;
   for (int oh = 0; oh < height; oh++) {
@@ -119,8 +124,12 @@ void DepthwiseCenterFp16(float16_t *dst, const float16_t *src, const float16_t *
       // add biad relu
       for (int c = 0; c < C8NUM; c++) {
         dst_w[c] += bias[c];
-        dst_w[c] = (is_relu) ? (MSMAX(0, dst_w[c])) : (dst_w[c]);
-        dst_w[c] = (is_relu6) ? (MSMIN(6, MSMAX(0, dst_w[c]))) : (dst_w[c]);
+
+        if (activation_type == RELU) {
+          dst_w[c] = MSMAX(0, dst_w[c]);
+        } else if (activation_type == RELU6) {
+          dst_w[c] = MSMIN(6, MSMAX(0, dst_w[c]));
+        }
       }
       dst_w += block_channel;
       src_w += in_sw_step;
@@ -158,17 +167,19 @@ void ConvDwC8Fp16(float16_t *output_data, const float16_t *input_data, const flo
         const float16_t *in_t = src_data + in_h_start * sliding->in_h_step_ + in_w_start * sliding->block_channel_;
         float16_t *out_t = dst_data + sliding->top_ * sliding->out_h_step_ + sliding->left_ * sliding->block_channel_;
 #ifdef ENABLE_ARM64
+        auto relu = conv_param->activation_type_ == RELU ? 1 : 0;
+        auto relu6 = conv_param->activation_type_ == RELU6 ? 1 : 0;
         ConvDwFp16Center(out_t, in_t, weight, bias, sliding->bottom_ - sliding->top_,
                          sliding->right_ - sliding->left_, conv_param->kernel_h_, conv_param->kernel_w_,
                          sliding->out_h_step_ * sizeof(float16_t), sliding->block_channel_ * sizeof(float16_t),
                          sliding->in_sh_step_ * sizeof(float16_t), sliding->in_sw_step_ * sizeof(float16_t),
                          sliding->in_kh_step_ * sizeof(float16_t), sliding->in_kw_step_ * sizeof(float16_t),
-                         conv_param->is_relu_, conv_param->is_relu6_);
+                         relu, relu6);
 #else
         DepthwiseCenterFp16(out_t, in_t, weight, bias, sliding->bottom_ - sliding->top_,
                             sliding->right_ - sliding->left_, conv_param->kernel_h_, conv_param->kernel_w_,
                             sliding->out_h_step_, sliding->block_channel_, sliding->in_sh_step_, sliding->in_sw_step_,
-                            sliding->in_kh_step_, sliding->in_kw_step_, conv_param->is_relu_, conv_param->is_relu6_);
+                            sliding->in_kh_step_, sliding->in_kw_step_, conv_param->activation_type_);
 #endif
       }
     }  // output C8 loop
@@ -278,8 +289,11 @@ void DeconvDepthwisePostFuncFp16(float16_t *dst, const float16_t *bias, int bloc
   for (int k = 0; k < conv_param->output_h_ * conv_param->output_w_; k++) {
     for (int c = 0; c < C8NUM; c++) {
       dst_k[c] += bias[c];
-      dst_k[c] = (conv_param->is_relu_) ? (MSMAX(0, dst_k[c])) : (dst_k[c]);
-      dst_k[c] = (conv_param->is_relu6_) ? (MSMIN(6, MSMAX(0, dst_k[c]))) : (dst_k[c]);
+      if (conv_param->activation_type_ == RELU) {
+        dst_k[c] = MSMAX(0, dst_k[c]);
+      } else if (conv_param->activation_type_ == RELU6) {
+        dst_k[c] = MSMIN(6, MSMAX(0, dst_k[c]));
+      }
     }
     dst_k += block_channel;
   }

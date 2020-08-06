@@ -21,8 +21,8 @@
 
 #ifndef ENABLE_NEON
 void IndirectGemmFp16_16x8(float16_t *output, float16_t *input, float16_t *weight, float16_t *bias, size_t step,
-                           size_t ic4, size_t oc8, size_t offset, size_t mode, size_t writeC4, size_t relu,
-                           size_t relu6);
+                           size_t ic4, size_t oc8, size_t offset, size_t mode, size_t writeC4,
+                           size_t relu, size_t relu6);
 #endif
 
 // fp16 convolution common (im2col+gemm)

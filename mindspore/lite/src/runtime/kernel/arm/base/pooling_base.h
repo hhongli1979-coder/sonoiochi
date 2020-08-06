@@ -21,6 +21,7 @@
 #include "src/lite_kernel.h"
 #include "src/runtime/kernel/arm/nnacl/fp32/pooling.h"
 #include "include/errorcode.h"
+#include "src/runtime/kernel/arm/nnacl/quantization/quantize.h"
 
 using mindspore::lite::Context;
 using mindspore::lite::RET_ERROR;

@@ -19,7 +19,7 @@
 
 #ifndef ENABLE_ARM64
 void IndirectGemmFp32(float *output, const float *input, const float *weight, const float *bias, size_t step, int ic4,
-                      int output_channel, size_t offset, size_t relu, size_t relu6) {
+                      int output_channel, size_t offset, ActivationType activation_type) {
   for (int i = 0; i < TILE_NUM; i++) {
     int input_tile_offset = i * C4NUM;
     int output_tile_offset = i * output_channel;
@@ -45,9 +45,9 @@ void IndirectGemmFp32(float *output, const float *input, const float *weight, co
         }
       }
       acc += bias[j];
-      if (relu) {
+      if (activation_type == RELU) {
         acc = acc > 0 ? acc : 0;
-      } else if (relu6) {
+      } else if (activation_type == RELU6) {
         if (acc < 0) {
           acc = 0;
         } else if (acc > 6) {
@@ -61,8 +61,8 @@ void IndirectGemmFp32(float *output, const float *input, const float *weight, co
 }
 
 void IndirectGemmFp32_8x8(float *output, const float *input, const float *weight, const float *bias, size_t step,
-                          size_t ic4, size_t output_channel, size_t offset, size_t mode, size_t writeC4, size_t relu,
-                          size_t relu6) {
+                          size_t ic4, size_t output_channel, size_t offset, size_t mode, size_t writeC4,
+                          ActivationType activation_type) {
   int oc4 = UP_DIV(output_channel, C4NUM);
   if (mode && writeC4) {
     for (int i = 0; i < TILE_NUM; i++) {
@@ -98,14 +98,14 @@ void IndirectGemmFp32_8x8(float *output, const float *input, const float *weight
   } else if (mode) {
     IndirectGemmFp32_Comm(output, input, weight, ic4, C8NUM, output_channel, offset);
   } else {
-    IndirectGemmFp32(output, input, weight, bias, step, ic4, output_channel, offset, relu, relu6);
+    IndirectGemmFp32(output, input, weight, bias, step, ic4, output_channel, offset, activation_type);
   }
 }
 #endif
 #ifndef ENABLE_ARM32
 void IndirectGemmFp32_8x4(float *output, const float *input, const float *weight, const float *bias, size_t step,
-                          size_t ic4, size_t output_channel, size_t offset, size_t mode, size_t writeC4, size_t relu,
-                          size_t relu6) {
+                          size_t ic4, size_t output_channel, size_t offset, size_t mode, size_t writeC4,
+                          ActivationType activation_type) {
   for (int i = 0; i < TILE_NUM; i++) {
     int input_tile_offset = i * C4NUM;
     int output_tile_offset = i * output_channel;
@@ -131,9 +131,9 @@ void IndirectGemmFp32_8x4(float *output, const float *input, const float *weight
         }
       }
       acc += bias[j];
-      if (relu) {
+      if (activation_type == RELU) {
         acc = acc > 0 ? acc : 0;
-      } else if (relu6) {
+      } else if (activation_type == RELU6) {
         if (acc < 0) {
           acc = 0;
         } else if (acc > 6) {

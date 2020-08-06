@@ -93,7 +93,7 @@ int FcInt8TestInit(std::vector<lite::tensor::Tensor *> *inputs_, std::vector<lit
   matmal_param->b_transpose_ = true;
   matmal_param->a_transpose_ = false;
   matmal_param->has_bias_ = true;
-  matmal_param->act_type_ = ActType_No;
+  matmal_param->act_type_ = NO_ACTIVATION;
   return out_t->ElementsNum();
 }
 

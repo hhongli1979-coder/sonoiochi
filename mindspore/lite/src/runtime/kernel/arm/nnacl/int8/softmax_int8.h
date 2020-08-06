@@ -19,6 +19,7 @@
 
 #include "src/runtime/kernel/arm/nnacl/op_base.h"
 #include "src/runtime/kernel/arm/nnacl/softmax_parameter.h"
+#include "src/runtime/kernel/arm/nnacl/quantization/quantize.h"
 
 int Softmax(const int8_t *input_ptr, int8_t *output_ptr, int count, float *exp_data, float *sum_data,
             SoftmaxQuantArg quant_param, SoftmaxParameter *parameter);

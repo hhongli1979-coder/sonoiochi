@@ -18,7 +18,6 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_NNACL_OP_BASE_H_
 
 #include <iostream>
-#include "src/runtime/kernel/arm/nnacl/quantization/quantize.h"
 
 #define C4NUM 4
 #define C8NUM 8
@@ -58,5 +57,12 @@ struct OpParameter {
   int type_;
   int thread_num_;
 };
+
+typedef enum {
+  NO_ACTIVATION = 0,
+  RELU,
+  RELU6,
+  PRELU
+} ActivationType;
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_NNACL_OP_BASE_H_
