@@ -22,6 +22,7 @@
 #include "mindspore/lite/src/gllo/fusion/conv_activation_fusion.h"
 #include "mindspore/lite/src/gllo/fusion/conv_scale_fusion.h"
 #include "mindspore/lite/src/gllo/fusion/conv_bn_fusion.h"
+#include "mindspore/lite/src/gllo/graph/quant_remove_pass.h"
 
 using std::string;
 namespace mindspore {
@@ -36,6 +37,7 @@ FuncGraphPtr AnfTransform::Transform(const FuncGraphPtr &old_graph) {
   // return old_graph;
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto pm = std::make_shared<opt::PassManager>();
+  pm->AddPass(std::make_shared<opt::QuantRemovePass>());
   pm->AddPass(std::make_shared<opt::ConvBiasaddFusion>());
   pm->AddPass(std::make_shared<opt::ConvBatchNormFusion>());
   pm->AddPass(std::make_shared<opt::ConvScaleFusion>());

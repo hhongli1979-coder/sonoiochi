@@ -72,7 +72,7 @@ bool AnfEqual(const BaseRef &a, const BaseRef &b) {
       }
     }
   }
-  if (a.m_ptr->isa<lite::PrimitiveTValue>()) {
+  if (a.m_ptr->isa<lite::PrimitiveTValue>() && b.m_ptr->isa<lite::PrimitiveTValue>()) {
     auto a_value_node_ptr = a.m_ptr->cast<PrimitiveTValuePtr>();
     auto b_value_node_ptr = b.m_ptr->cast<PrimitiveTValuePtr>();
     return a_value_node_ptr->GetPrimitiveT()->value.type == b_value_node_ptr->GetPrimitiveT()->value.type;
@@ -256,9 +256,9 @@ schema::PrimitiveType GetCNodeType(const BaseRef &n) {
   return schema::PrimitiveType_NONE;
 }
 
-bool IsParamNode(const BaseRef &n) {
-  return utils::isa<ParameterPtr>(n);
-}
+bool IsParamNode(const BaseRef &n) { return utils::isa<ParameterPtr>(n); }
+
+bool IsVNode(const BaseRef &n) { return utils::isa<ValueNode>(n); }
 
 bool IsConvNode(const BaseRef &n) {
   if (utils::isa<CNodePtr>(n) || utils::isa<ValueNodePtr>(n)) {
