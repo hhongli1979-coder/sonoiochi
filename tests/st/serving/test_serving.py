@@ -17,11 +17,13 @@ import os
 import sys
 import pytest
 import numpy as np
+import mindspore._c_expression
 
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.env_single
 def test_serving():
+    print(mindspore._c_expression.__file__)
     """test_serving"""
     sh_path = os.path.split(os.path.realpath(__file__))[0]
     python_path_folders = []
