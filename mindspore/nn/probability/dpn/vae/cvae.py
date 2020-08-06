@@ -22,14 +22,16 @@ from ....layer.basic import Dense, OneHot
 
 
 class ConditionalVAE(Cell):
-    """
+    r"""
     Conditional Variational auto-encoder (CVAE).
+
     The difference with VAE is that CVAE uses labels information.
     see more details in `Learning Structured Output Representation using Deep Conditional Generative Models`.
 
     Note:
-        The latent variables are stored in Dense layer, so the last layer of encoder and the first layer of decoder
-        should be Dense layer.
+        When define the encoder and decoder, the shape of the output tensor by encoder and the input tensor
+        to decoder should be (N, hidden_size).
+        The latent_size should be less than or equal to the hidden_size.
 
     Args:
         encoder(Cell): The DNN model defined as encoder.

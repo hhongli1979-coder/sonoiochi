@@ -21,8 +21,9 @@ from ...loss.loss import MSELoss
 
 
 class ELBO(Cell):
-    """
+    r"""
     The Evidence Lower Bound (ELBO).
+
     Variational inference minimizes the Kullback-Leibler (KL) divergence from the variational distribution to
     the posterior distribution. It maximizes the evidence lower bound (ELBO), a lower bound on the logarithm of
     the marginal probability of the observations log p(x). The ELBO is equal to the negative KL divergence up to
@@ -32,7 +33,7 @@ class ELBO(Cell):
         latent_size(int): The size of the latent space. Default: 20.
         latent_prior(str): The prior distribution of latent space. Default: Normal.
             - Normal: The prior distribution of latent space is Normal.
-        output_dis(str): The distribution of output data.
+        output_dis(str): The distribution of output data. Default: Normal.
             - Normal: If the distribution of output data is Normal, the reconstruct loss is MSELoss.
             - Bernoulli: If the distribution of output data is Bernoulli, the reconstruct loss is BinaryCrossEntropy.
     """
