@@ -20,8 +20,10 @@ export PYTHONPATH=${MINDSPORE_INSTALL_PATH}/../:${MINDSPORE_INSTALL_PATH}:${PYTH
 
 echo "LD_LIBRARY_PATH: " ${LD_LIBRARY_PATH}
 echo "PYTHONPATH: " ${PYTHONPATH}
-
+echo "-------------MINDSPORE_INSTALL_PATH----------------"
 ls -l ${MINDSPORE_INSTALL_PATH}
+echo "-------------MINDSPORE_INSTALL_PATH/../../../----------------"
+ls -l ${MINDSPORE_INSTALL_PATH}/../../../
 
 clean_pid()
 {
