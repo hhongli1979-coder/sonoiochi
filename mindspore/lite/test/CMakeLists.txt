@@ -194,7 +194,7 @@ if(BUILD_CONVERTER)
     set(TEST_LITE_SRC
             ${TEST_LITE_SRC}
             ${TOP_DIR}/mindspore/core/utils/flags.cc
-            ${LITE_DIR}/tools/converter/optimizer.cc
+            ${LITE_DIR}/tools/legacy_optimizer/optimizer.cc
             ${LITE_DIR}/src/common/anf_importer/anf_importer.cc
             ${LITE_DIR}/src/common/anf_importer/import_from_meta_graphT.cc
             ${LITE_DIR}/src/common/anf_importer/import_from_protobuf.cc
@@ -204,6 +204,7 @@ if(BUILD_CONVERTER)
             ${LITE_DIR}/tools/converter/converter.cc
             ${LITE_DIR}/tools/converter/parser/onnx/onnx.pb.cc
             ${LITE_DIR}/test/st/converter_test.cc
+<<<<<<< HEAD
             ${LITE_DIR}/test/ut/src/gllo/fusion/conv_activation_fusion_test.cc
             ${LITE_DIR}/test/ut/src/gllo/fusion/conv_biasadd_fusion_test.cc
             ${LITE_DIR}/test/ut/src/gllo/fusion/conv_bn_fusion_test.cc
@@ -248,8 +249,27 @@ else()
     set(TEST_LITE_SRC
             ${TEST_LITE_SRC}
             ${LITE_DIR}/src/lite_session.cc
+=======
+            ${LITE_DIR}/tools/optimizer/common/node_pass.cc
+            ${LITE_DIR}/tools/optimizer/common/optimizer.cc
+            ${LITE_DIR}/tools/optimizer/common/pass_manager.cc
+            ${LITE_DIR}/tools/optimizer/common/pattern_engine.cc
+            ${LITE_DIR}/tools/optimizer/common/visit.cc
+            ${LITE_DIR}/tools/optimizer/common/utils.cc
+            ${LITE_DIR}/tools/optimizer/fusion/conv_biasadd_fusion.cc
+            ${LITE_DIR}/tools/optimizer/fusion/conv_activation_fusion.cc
+            ${LITE_DIR}/tools/optimizer/fusion/conv_transform_fusion.cc
+            ${LITE_DIR}/tools/optimizer/fusion/conv_scale_fusion.cc
+            ${LITE_DIR}/tools/optimizer/fusion/conv_bn_fusion.cc
+>>>>>>> move gllo to tools/optimizer
             )
 endif()
+
+set(TEST_LITE_SRC
+        ${TEST_LITE_SRC}
+        ${LITE_DIR}/src/lite_session.cc
+        )
+
 ### test src
 file(GLOB_RECURSE TEST_CASE_KERNEL_SRC
     ${TEST_DIR}/ut/src/runtime/kernel/arm/common/*.cc
@@ -267,17 +287,10 @@ set(TEST_SRC
     ${TEST_DIR}/ut/src/infer_test.cc
 )
 
-if (SUPPORT_TRAIN)
-    set(TEST_SRC
-            ${TEST_SRC}
-            ${TEST_DIR}/ut/src/train_test.cc
-            )
-else()
-    set(TEST_SRC
-            ${TEST_SRC}
-            ${TEST_DIR}/ut/src/infer_test.cc
-            )
-endif()
+set(TEST_SRC
+        ${TEST_SRC}
+        ${TEST_DIR}/ut/src/infer_test.cc
+        )
 
 if (SUPPORT_GPU)
     set(TEST_SRC
@@ -309,14 +322,18 @@ if (BUILD_MINDDATA)
     endif()
 endif()
 if (BUILD_CONVERTER)
+
+    set(TEST_SRC
+            ${TEST_SRC}
+            ${OPT_LEGACY_SRC})
     target_link_libraries(lite-test
             anf_exporter_mid
             tflite_parser_mid
             caffe_parser_mid
+            quantizer_mid
             node_mid
             graph_pass_mid
             fusion_mid
-            quantizer_mid
             pthread
             protobuf
             mindspore::eigen

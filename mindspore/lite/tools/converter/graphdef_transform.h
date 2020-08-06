@@ -17,7 +17,7 @@
 #ifndef MS_GRAPHDEF_TRANSFORM_H
 #define MS_GRAPHDEF_TRANSFORM_H
 
-#include "tools/converter/optimizer.h"
+#include "mindspore/lite/tools/legacy_optimizer/optimizer.h"
 // #include "quantizer/quantizer.h"
 #include "schema/inner/model_generated.h"
 #include "tools/common/storage.h"
@@ -26,7 +26,7 @@
 namespace mindspore {
 namespace lite {
 /*
- * transform GraphDef by fusion optimizer and quantizer
+ * transform GraphDef by fusion legacy_optimizer and quantizer
  * */
 
 class GraphDefTransform {
