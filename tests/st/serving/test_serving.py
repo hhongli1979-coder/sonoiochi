@@ -23,6 +23,7 @@ import mindspore._c_expression
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.env_single
 def test_serving():
+    print("12345")
     print(mindspore._c_expression.__file__)
     """test_serving"""
     sh_path = os.path.split(os.path.realpath(__file__))[0]
