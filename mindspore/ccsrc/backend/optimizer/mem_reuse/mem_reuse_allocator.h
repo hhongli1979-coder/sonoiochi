@@ -44,8 +44,15 @@ enum MemType { kNew, kInStreamReuse, kBetweenStreamReuse };
 class Membuf {
  public:
   Membuf() = default;
-  Membuf(Status status, size_t size, size_t offset, int index, MemType type, const KernelDefPtr &used_kernel)
-      : status_(status), size_(size), offset_(offset), index_(index), type_(type), used_kernel_(used_kernel) {}
+  Membuf(Status status, size_t size, size_t offset, int index, MemType type, const KernelDefPtr &used_kernel,
+         const KernelRefCountPtr &used_tensor)
+      : status_(status),
+        size_(size),
+        offset_(offset),
+        index_(index),
+        type_(type),
+        used_kernel_(used_kernel),
+        used_tensor_(used_tensor) {}
   ~Membuf() = default;
   // Memory block status flags
   Status status_ = kUnused;
@@ -55,6 +62,7 @@ class Membuf {
   int index_{0};
   MemType type_{kNew};
   KernelDefPtr used_kernel_;
+  KernelRefCountPtr used_tensor_;
 };
 using MembufPtr = std::shared_ptr<Membuf>;
 
@@ -77,7 +85,7 @@ class BestFitMemReuse {
   /**
    * Assign output tensor memory offset of communication kernel
    */
-  void AllocCommunicationRefMem(std::shared_ptr<KernelRefCount> &tensor_desc);
+  void AllocCommunicationRefMem(const KernelRefCountPtr &tensor_desc);
   /**
    * Update input tensor's status of current kernel, and the status of membuf used by current kernel
    */
@@ -92,7 +100,7 @@ class BestFitMemReuse {
    * @param membuf_index, the index of membuf to be reused
    * @param flag
    */
-  void ReuseExistMembuf(KernelRefCount *tensor_desc, size_t membuf_index, int flag);
+  void ReuseExistMembuf(KernelRefCountPtr tensor_desc, size_t membuf_index, int flag);
   /**
    * Get the membuf that can be reused
    * @param tensor_size, the size of the tensor ready to assign memory offset
@@ -105,13 +113,13 @@ class BestFitMemReuse {
    * @param membuf, the membuf to be reused
    * @param flag, distinguish dynamic memory and workspace
    */
-  void UpdateMembufInfo(KernelRefCount *tensor_desc, Membuf *membuf, int flag);
+  void UpdateMembufInfo(KernelRefCountPtr tensor_desc, MembufPtr membuf, int flag);
   // If the size of the memory block is greater than the size of the tensor, split the extra memory
-  void SplitMembuf(const KernelRefCount *tensor_desc, size_t membuf_index);
+  void SplitMembuf(const KernelRefCountPtr &tensor_desc, size_t membuf_index);
   // Determine if the memory block needs to be split
   bool IsSplit(size_t tensor_size, size_t membuf_size) const;
   // If there is no memory block that can be reused, add a new memory block at the end
-  void AddNewMembufPtr(KernelRefCount *tensor_desc, int flag);
+  void AddNewMembufPtr(KernelRefCountPtr tensor_desc, int flag);
   // Merge unused membuf
   void ReleaseMembuf(size_t tensor_index, int flag);
   // Memory address alignment for common memory
@@ -134,6 +142,11 @@ class BestFitMemReuse {
    * @return bool
    */
   bool IsUsable(const KernelDefPtr &kernel_curr, const MembufPtr &mem_buf);
+
+  bool IsReusable(const KernelDefPtr &kernel_curr, const MembufPtr &mem_buf);
+
+  bool IsUsableByEvent(const KernelDefPtr &kernel_curr, const KernelDefPtr &kernel_user);
+
   // set tensor_def and op_def
   void set_tensor_ptr_list(const std::vector<KernelRefCountPtr> &tensor_ptr_list) {
     tensor_ptr_list_ = tensor_ptr_list;
@@ -142,6 +155,8 @@ class BestFitMemReuse {
     wk_tensor_list_ = workspace_ptr_list;
   }
   void set_op_ptr_list(const std::vector<KernelDefPtr> &op_ptr_list) { op_ptr_list_ = op_ptr_list; }
+
+  void set_kernel_map(const std::map<KernelKey, KernelDefPtr> &kernel_map) { kernel_map_ = kernel_map; }
 
  private:
   KernelDefPtr current_kernel_;
@@ -153,10 +168,14 @@ class BestFitMemReuse {
   // Memory block information sequence, temporary variables
   std::vector<MembufPtr> membuf_ptr_list_;
   std::vector<std::vector<uint32_t>> stream_groups_;
+  std::map<CNodePtr, CNodePtr> event_map_;
+  std::map<KernelKey, KernelDefPtr> kernel_map_;
   size_t total_refinput_size{0};
   size_t total_refoutput_size{0};
   size_t total_comm_reuse_size{0};
-  void AllocCommonRefMem(std::shared_ptr<KernelRefCount> &tensor_desc);
+  void AllocCommonRefMem(KernelRefCountPtr tensor_desc);
+  bool IsInSameGroupAfter(const KernelDefPtr &before_def, const KernelDefPtr &after_def);
+  bool IsEventAfter(const KernelDefPtr &before_def, const KernelDefPtr &after_def);
 };
 }  // namespace memreuse
 }  // namespace mindspore

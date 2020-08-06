@@ -124,8 +124,8 @@ void TaskGenerator::LaunchAddrCleanKernel(const CNodePtr &anf_node_ptr, AddressP
     input->size = clean_output_sizes.at(0);
     kernel_inputs->emplace_back(input);
 
-    MS_LOG(INFO) << "AtomicAddClean clean : " << anf_node_ptr->fullname_with_scope() << " output index :" << clean_output_index
-                 << " size: " << clean_output_sizes.at(0);
+    MS_LOG(INFO) << "AtomicAddClean clean : " << anf_node_ptr->fullname_with_scope()
+                 << " output index :" << clean_output_index << " size: " << clean_output_sizes.at(0);
   }
   auto clear_mems = AnfAlgo::GetNodeAttr<std::vector<size_t>>(anf_node_ptr, kAttrAtomicAddMemSize);
   if (kernel_inputs->size() != clear_mems.size()) {
