@@ -22,14 +22,16 @@ from ....layer.basic import Dense
 
 
 class VAE(Cell):
-    """
+    r"""
     Variational auto-encoder (VAE).
+
     The VAE defines a generative model, `Z` is sampled from the prior, then used to reconstruct `X` by a decoder.
-    see more details in `Auto-Encoding Variational Bayes<https://arxiv.org/abs/1312.6114>`.
+    see more details in `Auto-Encoding Variational Bayes<https://arxiv.org/abs/1312.6114>`_.
 
     Note:
-        The latent variables are stored in Dense layer, so the last layer of encoder and the first layer of decoder
-        should be Dense layer.
+        When define the encoder and decoder, the shape of the output tensor by encoder and the input tensor
+        to decoder should be (N, hidden_size).
+        The latent_size should be less than or equal to the hidden_size.
 
     Args:
         encoder(Cell): The DNN model defined as encoder.

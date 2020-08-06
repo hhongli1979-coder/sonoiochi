@@ -15,19 +15,19 @@
 """Stochastic Variational Inference(SVI)."""
 import mindspore.common.dtype as mstype
 from mindspore.common.tensor import Tensor
-from mindspore.ops import operations as P
 from ...wrap.cell_wrapper import TrainOneStepCell
 
 
 class SVI:
-    """
+    r"""
     Stochastic Variational Inference(SVI).
+
     Variational inference casts the inference problem as an optimization. Some distributions over the hidden
     variables that is indexed by a set of free parameters, and then optimize the parameters to make it closest to
     the posterior of interest.
 
     Args:
-        cell_net(Cell): Cell with loss function. Default: None.
+        cell_net(WithLossCell): Cell with loss function. Default: None.
         optimizer (Cell): Optimizer for updating the weights. Default: None.
         train_dataset (Dataset): A training dataset iterator. If define `train_dataset`, training graphs will be
                                      initialized. Default: None.
@@ -37,12 +37,11 @@ class SVI:
         self.cell_net = cell_net
         self.optimizer = optimizer
         self.train_dataset = train_dataset
-        self.shape = P.Shape()
         self.loss = 0.0
 
     def train(self, epochs=10):
         """
-        Optimize the parameters by training the probability network.
+        Optimize the parameters by training the probability network, and return the trained network.
 
         Args:
             epochs(int): Total number of iterations on the data.
@@ -59,7 +58,7 @@ class SVI:
                 loss = train_net(x, y).asnumpy()
                 train_loss += loss
             self.loss = train_loss / dataset_size
-        model = self.cell_net.backbone_network()
+        model = self.cell_net.backbone_network
         return model
 
     def get_train_loss(self):
