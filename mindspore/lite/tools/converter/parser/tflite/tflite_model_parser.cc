@@ -74,7 +74,7 @@ void TfliteModelParser::SetMsTensorFromTflite(const std::unique_ptr<tflite::Tens
 
   //change quant param min to 0 to fit ms-lite ops
   if (tensor->dataType == TypeId::kNumberTypeInt8) {
-    quant_param->zeroPoint = 0;
+    quant_param->zeroPoint = quant_param->zeroPoint - 128;
   }
 
   if (!tflite_tensor->quantization->min.empty()) {
@@ -225,8 +225,8 @@ void TfliteModelParser::SetInputTensor(const std::unique_ptr<tflite::ModelT> &tf
     const auto &tflite_tensor = tflite_subgraph->tensors[index];
     std::unique_ptr<schema::TensorT> tensor(new schema::TensorT());
     tensor->format = schema::Format_NHWC;
-    tensor->dataType = GetTfliteDataType(tflite_tensor->type);
-    tensor->nodeType = schema::NodeType_ValueNode;
+    tensor->dataType = GetTfliteDataType(tflite_tensor->type) != TypeId::kNumberTypeUInt8 ? GetTfliteDataType(tflite_tensor->type) : TypeId::kNumberTypeInt8;
+    tensor->nodeType = schema::NodeType_Parameter;
     tensor->dims = tflite_tensor->shape;
     tensor_cache->AddTensor(tflite_tensor->name, tensor.release(), GRAPH_INPUT);
   }
