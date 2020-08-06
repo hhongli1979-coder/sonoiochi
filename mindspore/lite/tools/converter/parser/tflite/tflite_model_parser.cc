@@ -72,6 +72,11 @@ void TfliteModelParser::SetMsTensorFromTflite(const std::unique_ptr<tflite::Tens
     quant_param->zeroPoint = tflite_tensor->quantization->zero_point[0];
   }
 
+  //change quant param min to 0 to fit ms-lite ops
+  if (tensor->dataType == TypeId::kNumberTypeInt8) {
+    quant_param->zeroPoint = 0;
+  }
+
   if (!tflite_tensor->quantization->min.empty()) {
     quant_param->min = tflite_tensor->quantization->min[0];
   }
@@ -124,6 +129,10 @@ STATUS TfliteModelParser::SetOpOutputIdx(const std::unique_ptr<tflite::SubGraphT
     const auto &tflite_tensor = tflite_subgraph->tensors[index];
     std::unique_ptr<schema::TensorT> tensor(new schema::TensorT());
     tensor->dataType = GetTfliteDataType(tflite_tensor->type);
+    // change dataType to int8 to fit ms-lite op
+    if (tensor->dataType == TypeId::kNumberTypeUInt8) {
+      tensor->dataType = TypeId::kNumberTypeInt8;
+    }
     tensor->dims = tflite_tensor->shape;
     tensor->nodeType = schema::NodeType_Parameter;
     auto opOutputIndex = tensorCache->AddTensor(tflite_tensor->name, tensor.release(), OP_OUTPUT);
