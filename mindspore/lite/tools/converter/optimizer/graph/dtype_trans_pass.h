@@ -58,6 +58,7 @@ class DTypeTransPass : public GraphPass {
     }
     newCNode->name = inCNode->name;
     newCNode->quantType = inCNode->quantType;
+    newCNode->primitive = std::make_unique<schema::PrimitiveT>();
     newCNode->primitive->value.type = inCNode->primitive->value.type;
 
     auto oldQuantDTypeCastParam = inCNode->primitive->value.AsQuantDTypeCast();

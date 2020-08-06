@@ -216,6 +216,8 @@ NodeIter DTypeTransPass::InsertDTypeTransNode(schema::MetaGraphT *graph, NodeIte
     errorCode = RET_ERROR;
     return graph->nodes.end();
   }
+  transNode->primitive = std::make_unique<schema::PrimitiveT>();
+  transNode->primitive->value.value = quantDTypeCastParam;
   transNode->primitive->value.type = PrimitiveType_QuantDTypeCast;
   transNode->quantType = QuantType_AwareTrainning;
   if (nodeType == kInt8ToFP32) {
