@@ -25,8 +25,7 @@
 namespace mindspore {
 namespace memreuse {
 enum RefCountType { kDynamicRefCount, kStaticRefCount };
-enum NodeType { kCommonNode, kCommunicationNode };
-enum KernelRefType { kCommon, kRefNodeInput, kRefNodeOutput, kCommNotReuse, kCommReuse, kSummary };
+enum KernelRefType { kCommon, kCommFirstAllocRef, kCommReuse, kRefNodeInput, kRefNodeOutput, kSummary };
 static constexpr int kInitIndex = -1;
 class KernelRefCount {
  public:
@@ -38,6 +37,10 @@ class KernelRefCount {
   size_t size_;
   int index_;
   KernelRefType type_;
+  bool is_allocated_;
+  std::vector<size_t> comm_tensor_list;
+  size_t kernel_index_;
+  std::vector<size_t> consumer_kernel_index_list_;
   // remember to reset offset
   KernelRefCount()
       : stream_id_(0),
@@ -47,6 +50,8 @@ class KernelRefCount {
         size_(0),
         index_(kInitIndex),
         type_(kCommon),
+        is_allocated_(false),
+        kernel_index_(0),
         reftype_(kStaticRefCount) {}
   ~KernelRefCount() = default;
   void SetKernelRefCountInfo(int index, size_t size, RefCountType reftype);
@@ -65,10 +70,10 @@ using KernelMap = std::map<KernelKey, std::vector<KernelRefCountPtr>>;
 
 class KernelDef {
  public:
+  size_t index_;
   KernelMap inputs_;
   KernelMap outputs_;
   KernelMap wk_space_;
-  NodeType type_ = kCommonNode;
   KernelDef() = default;
   ~KernelDef() = default;
   void set_input_refs(const KernelRefCountPtrList &kernelRefPtrList) { input_refs_ = kernelRefPtrList; }

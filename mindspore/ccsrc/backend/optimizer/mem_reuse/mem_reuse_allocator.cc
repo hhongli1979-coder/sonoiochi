@@ -31,6 +31,7 @@ void BestFitMemReuse::InitMemReuseInfo(const MemReuseUtil *mem_reuse_util_ptr) {
   set_tensor_ptr_list(mem_reuse_util_ptr->total_refs_list());
   set_workspace_ptr_list(mem_reuse_util_ptr->total_wk_ref_list());
   set_op_ptr_list(mem_reuse_util_ptr->kernel_def_ptr_list());
+  set_kernel_map(mem_reuse_util_ptr->kernel_map());
   // check info Correctness
   for (auto &tensor : tensor_ptr_list_) {
     tensor->size_ = AlignCommonMemorySize(tensor->size_);
@@ -42,34 +43,91 @@ void BestFitMemReuse::InitMemReuseInfo(const MemReuseUtil *mem_reuse_util_ptr) {
   }
 #ifdef ENABLE_D
   stream_groups_ = device::ascend::AscendStreamAssign::GetInstance().get_stream_group();
+  event_map_ = device::ascend::AscendStreamAssign::GetInstance().get_event_map();
 #endif
 }
 
-void BestFitMemReuse::InitKernelDependence() {
-  for (const auto &kernel : op_ptr_list_) {
-    std::set<KernelDefPtr> front;
-    std::queue<KernelDefPtr> to_visit;
-    to_visit.push(kernel);
-    // find all kernels before current kernel
-    while (!to_visit.empty()) {
-      auto curr = to_visit.front();
-      to_visit.pop();
-      if (front.count(curr)) {
-        continue;
-      }
-      front.insert(curr);
-      auto iter = kernel_front_map_.find(curr);
-      if (iter != kernel_front_map_.end()) {
-        auto visited_front = iter->second;
-        front.insert(visited_front.begin(), visited_front.end());
-        continue;
-      }
-      for (const auto &input : curr->input_kernels()) {
-        to_visit.push(input);
+bool BestFitMemReuse::IsInSameGroupAfter(const KernelDefPtr &before_def, const KernelDefPtr &after_def) {
+  MS_EXCEPTION_IF_NULL(before_def);
+  MS_EXCEPTION_IF_NULL(after_def);
+  auto before_stream_id = before_def->stream_id();
+  auto after_stream_id = after_def->stream_id();
+  // in same stream and after kernel is after before kernel
+  if ((after_stream_id == before_stream_id) && (after_def->index_ > before_def->index_)) {
+    return true;
+  }
+
+  // in same stream group and after kernel stream is after before kernel stream
+  for (auto &stream_group : stream_groups_) {
+    auto before_iter = std::find(stream_group.begin(), stream_group.end(), before_stream_id);
+    if (before_iter != stream_group.end()) {
+      auto after_iter = std::find(stream_group.begin(), stream_group.end(), after_stream_id);
+      if (after_iter != stream_group.end()) {
+        auto before_stream_index = std::distance(stream_group.begin(), before_iter);
+        auto after_stream_index = std::distance(stream_group.begin(), after_iter);
+        if (after_stream_index >= before_stream_index) {
+          return true;
+        }
       }
     }
-    kernel_front_map_[kernel] = front;
   }
+  return false;
+}
+
+bool BestFitMemReuse::IsEventAfter(const KernelDefPtr &before_def, const KernelDefPtr &after_def) {
+  MS_EXCEPTION_IF_NULL(before_def);
+  MS_EXCEPTION_IF_NULL(after_def);
+  for (const auto &item : event_map_) {
+    auto send_iter = kernel_map_.find(item.first.get());
+    auto recv_iter = kernel_map_.find(item.second.get());
+    if ((send_iter == kernel_map_.end()) || (recv_iter == kernel_map_.end())) {
+      MS_LOG(EXCEPTION) << "can't find send/recv in kernel_map_";
+    }
+    auto send_kernel_def = kernel_map_[item.first.get()];
+    auto recv_kernel_def = kernel_map_[item.second.get()];
+    MS_EXCEPTION_IF_NULL(send_kernel_def);
+    MS_EXCEPTION_IF_NULL(recv_kernel_def);
+    // check stream
+    if (!(IsInSameGroupAfter(before_def, send_kernel_def)) || !(IsInSameGroupAfter(recv_kernel_def, after_def))) {
+      continue;
+    }
+
+    // check order
+    if ((before_def->index_ < send_kernel_def->index_) && (recv_kernel_def->index_ < after_def->index_)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool BestFitMemReuse::IsReusable(const KernelDefPtr &alloc_def, const MembufPtr &mem_buf) {
+  MS_EXCEPTION_IF_NULL(alloc_def);
+  MS_EXCEPTION_IF_NULL(mem_buf);
+  auto used_tensor = mem_buf->used_tensor_;
+  auto consumer_index_list = used_tensor->consumer_kernel_index_list_;
+  for (auto &consumer_index : consumer_index_list) {
+    auto consumer_def = op_ptr_list_[consumer_index];
+    MS_EXCEPTION_IF_NULL(consumer_def);
+    // check by stream group
+    bool is_reusable = IsInSameGroupAfter(consumer_def, alloc_def);
+    if (is_reusable) {
+      // this consumer had been executed, check next consumer
+      continue;
+    }
+
+    // can't check by stream group, check it by event
+    is_reusable = IsEventAfter(consumer_def, alloc_def);
+    if (is_reusable) {
+      // this consumer had been executed, check next consumer
+      continue;
+    } else {
+      // don't know whether this consumer had been executed, can't be reused, no need to check other consumer
+      return false;
+    }
+  }
+
+  // all consumer had been executed, alloc kernel can reuse this memory buffer
+  return true;
 }
 
 bool BestFitMemReuse::IsUsable(const KernelDefPtr &kernel_curr, const MembufPtr &mem_buf) {
@@ -121,140 +179,122 @@ bool BestFitMemReuse::IsUsable(const KernelDefPtr &kernel_curr, const MembufPtr 
     return true;
   }
 
-  auto iter = kernel_front_map_.find(kernel_curr);
-  if (iter == kernel_front_map_.end()) {
-    MS_LOG(EXCEPTION) << kernel_curr->scope_full_name() << " is not init.";
-  }
-  auto kernel_curr_front = iter->second;
-  auto depend_count = kernel_curr_front.count(kernel_prev);
-  if (depend_count) {
-    mem_buf->type_ = kKernelDependenceReuse;
-    return true;
-  }
-
   return false;
 }
 
-void BestFitMemReuse::AssignCommonNodeOutputOffset() {
+void BestFitMemReuse::AssignNodeOutputOffset() {
   MS_EXCEPTION_IF_NULL(current_kernel_);
   for (const auto &tensor_idx : current_kernel_->GetOutputRefIndexs()) {
     size_t index = GetTensorIndex(tensor_idx);
     auto tensor_desc = tensor_ptr_list_[index];
     MS_EXCEPTION_IF_NULL(tensor_desc);
+    if (tensor_desc->is_allocated_) {
+      continue;
+    }
+
     if (tensor_desc->type_ == kRefNodeInput) {
       total_refinput_size += tensor_desc->size_;
     } else if (tensor_desc->type_ == kRefNodeOutput) {
       total_refoutput_size += tensor_desc->size_;
       // no need to alloc refnode output's memory
       continue;
-    } else if (tensor_desc->type_ == kCommNotReuse) {
-      total_comm_not_reuse_size += tensor_desc->size_;
-    } else if (tensor_desc->type_ == kCommReuse) {
-      // get align size for communication op's single input
-      tensor_desc->size_ = AlignCommunicationMemorySize(tensor_desc->size_);
-      total_comm_reuse_size += tensor_desc->size_;
     }
 
-    auto reusable_membuf_map = GetReusableMembufMap(tensor_desc->size_);
-    if (!reusable_membuf_map.empty()) {
-      auto membuf_index = reusable_membuf_map.begin()->second;
-      // find the best suitable membuf in membuf list, and reuse it
-      ReuseExistMembuf(tensor_desc.get(), membuf_index, kDynamicMem);
+    if (tensor_desc->type_ == kCommFirstAllocRef) {
+      AllocCommunicationRefMem(tensor_desc);
+    } else if (tensor_desc->type_ == kCommReuse) {
+      // will be allocated during first_alloc_ref allocate memory
+      MS_LOG(WARNING) << " CommReuse Tensor shouldn't not be here, index: " << tensor_desc->index_;
+      continue;
     } else {
-      // no membuf can reuse, add new membuf after the membuf_ptr_list
-      AddNewMembufPtr(tensor_desc.get(), kDynamicMem);
-#ifdef MEM_REUSE_DEBUG
-      MemReuseChecker::GetInstance().IsAddNewMembuf_ = true;
-#endif
-    }
-    // skip left align border for communication op single input to used
-    if (tensor_desc->type_ == kCommReuse) {
-      tensor_desc->offset_ += kDefaultMemAlignSize;
+      AllocCommonRefMem(tensor_desc);
     }
   }
 }
 
-void BestFitMemReuse::AssignCommunicationNodeOutputOffset() {
-  size_t total_kernel_output_size = 0;
-  size_t output_num = 0;
-  // get all output size
+void BestFitMemReuse::AllocCommonRefMem(KernelRefCountPtr tensor_desc) {
+  auto reusable_membuf_map = GetReusableMembufMap(tensor_desc->size_);
+  if (!reusable_membuf_map.empty()) {
+    auto membuf_index = reusable_membuf_map.begin()->second;
+    // find the best suitable membuf in membuf list, and reuse it
+    ReuseExistMembuf(tensor_desc, membuf_index, kDynamicMem);
+  } else {
+    // no membuf can reuse, add new membuf after the membuf_ptr_list
+    AddNewMembufPtr(tensor_desc, kDynamicMem);
+#ifdef MEM_REUSE_DEBUG
+    MemReuseChecker::GetInstance().IsAddNewMembuf_ = true;
+#endif
+  }
+}
+
+void BestFitMemReuse::AllocCommunicationRefMem(const KernelRefCountPtr &first_tensor_desc) {
+  size_t total_size = 0;
+  size_t index = 0;
   MS_EXCEPTION_IF_NULL(current_kernel_);
-  for (const auto &tensor_idx : current_kernel_->GetOutputRefIndexs()) {
-    size_t index = GetTensorIndex(tensor_idx);
-    auto tensor_desc = tensor_ptr_list_[index];
+  // get all size
+  auto comm_tensor_size = first_tensor_desc->comm_tensor_list.size();
+  for (const auto &tensor_index : first_tensor_desc->comm_tensor_list) {
+    auto tensor_desc = tensor_ptr_list_[tensor_index];
     MS_EXCEPTION_IF_NULL(tensor_desc);
-    if (tensor_desc->type_ == kCommReuse) {
+    if ((tensor_desc->type_ == kCommFirstAllocRef) || (tensor_desc->type_ == kCommReuse)) {
       total_comm_reuse_size += tensor_desc->size_;
-      total_comm_output_reuse_size += tensor_desc->size_;
-      total_kernel_output_size += tensor_desc->size_;
+      total_size += tensor_desc->size_;
     } else {
-      MS_LOG(ERROR) << "All communication op's outputs should be memory reuse, Kernel:"
-                    << current_kernel_->scope_full_name() << " output index:" << tensor_idx
+      MS_LOG(ERROR) << "All communication op's tensor should be memory reuse, Kernel:"
+                    << current_kernel_->scope_full_name() << " index:" << index
                     << " tensor_type:" << tensor_desc->type_;
       continue;
     }
-  }
-  total_kernel_output_size = AlignCommunicationMemorySize(total_kernel_output_size);
 
-  // add left align border for the first output and right align border for the last output to alloc align border memory
-  size_t output_index = 0;
-  auto output_ref_indexes = current_kernel_->GetOutputRefIndexs();
-  for (const auto &tensor_idx : output_ref_indexes) {
-    size_t index = GetTensorIndex(tensor_idx);
-    auto tensor_desc = tensor_ptr_list_[index];
-    MS_EXCEPTION_IF_NULL(tensor_desc);
-    if (output_index == 0 || output_index == output_num - 1) {
+    if (tensor_desc->is_allocated_) {
+      MS_LOG(ERROR) << "All communication op's tensor should not be allocated before, Kernel:"
+                    << current_kernel_->scope_full_name() << " index:" << index
+                    << " tensor_type:" << tensor_desc->type_;
+    }
+    // add left align border for the first output and right align border for the last output to alloc align border
+    // memory
+    if ((index == 0) || (index == comm_tensor_size - 1)) {
       tensor_desc->size_ += kDefaultMemAlignSize;
     }
-
-    if ((output_index == 0) && (output_ref_indexes.size() == 1)) {
+    if ((index == 0) && (comm_tensor_size == 1)) {
       // add right align border for single output
       tensor_desc->size_ += kDefaultMemAlignSize;
     }
-
-    output_index++;
+    index++;
   }
+  total_size = AlignCommunicationMemorySize(total_size);
 
-  auto reusable_membuf_map = GetReusableMembufMap(total_kernel_output_size);
+  auto reusable_membuf_map = GetReusableMembufMap(total_size);
+  MS_LOG(INFO) << "Allocate reuse memory for communication op's tensor, total size: " << total_size;
   if (!reusable_membuf_map.empty()) {
     auto membuf_index = reusable_membuf_map.begin()->second;
-    output_index = 0;
-    for (const auto &tensor_idx : current_kernel_->GetOutputRefIndexs()) {
-      size_t index = GetTensorIndex(tensor_idx);
-      auto tensor_desc = tensor_ptr_list_[index];
+    index = 0;
+    for (const auto &tensor_idx : first_tensor_desc->comm_tensor_list) {
+      auto tensor_desc = tensor_ptr_list_[tensor_idx];
       MS_EXCEPTION_IF_NULL(tensor_desc);
-      ReuseExistMembuf(tensor_desc.get(), membuf_index + output_index, kDynamicMem);
+      ReuseExistMembuf(tensor_desc, membuf_index + index, kDynamicMem);
       // skip skip left align border for communication op's first output to used
-      if (output_index == 0) {
+      if (index == 0) {
         tensor_desc->offset_ += kDefaultMemAlignSize;
       }
-      output_index++;
+      index++;
     }
   } else {
     // no membuf can reuse, add new membuf after the membuf_ptr_list
-    output_index = 0;
-    for (const auto &tensor_idx : current_kernel_->GetOutputRefIndexs()) {
-      size_t index = GetTensorIndex(tensor_idx);
-      auto tensor_desc = tensor_ptr_list_[index];
+    index = 0;
+    for (const auto &tensor_idx : first_tensor_desc->comm_tensor_list) {
+      auto tensor_desc = tensor_ptr_list_[tensor_idx];
       MS_EXCEPTION_IF_NULL(tensor_desc);
-      AddNewMembufPtr(tensor_desc.get(), kDynamicMem);
+      AddNewMembufPtr(tensor_desc, kDynamicMem);
       // skip align size offset for first output to used
-      if (output_index == 0) {
+      if (index == 0) {
         tensor_desc->offset_ += kDefaultMemAlignSize;
       }
-      output_index++;
+      index++;
 #ifdef MEM_REUSE_DEBUG
       MemReuseChecker::GetInstance().IsAddNewMembuf_ = true;
 #endif
     }
-  }
-}
-
-void BestFitMemReuse::AssignNodeOutputOffset() {
-  if (current_kernel_->type_ == kCommunicationNode) {
-    AssignCommunicationNodeOutputOffset();
-  } else {
-    AssignCommonNodeOutputOffset();
   }
 }
 
@@ -266,14 +306,14 @@ void BestFitMemReuse::AssignNodeWorkspaceOffset() {
     auto re_wk_membuf_map = GetReusableMembufMap(wk_ref->size_);
     if (!re_wk_membuf_map.empty()) {
       auto membuf_index = re_wk_membuf_map.begin()->second;
-      ReuseExistMembuf(wk_ref.get(), membuf_index, kWorkspaceMem);
+      ReuseExistMembuf(wk_ref, membuf_index, kWorkspaceMem);
     } else {
-      AddNewMembufPtr(wk_ref.get(), kWorkspaceMem);
+      AddNewMembufPtr(wk_ref, kWorkspaceMem);
     }
   }
 }
 
-void BestFitMemReuse::ReuseExistMembuf(KernelRefCount *tensor_desc, size_t membuf_index, int flag) {
+void BestFitMemReuse::ReuseExistMembuf(KernelRefCountPtr tensor_desc, size_t membuf_index, int flag) {
   MS_EXCEPTION_IF_NULL(tensor_desc);
   CheckMembufIndx(membuf_index);
   auto membuf = membuf_ptr_list_[membuf_index];
@@ -284,7 +324,7 @@ void BestFitMemReuse::ReuseExistMembuf(KernelRefCount *tensor_desc, size_t membu
     SplitMembuf(tensor_desc, membuf_index);
   }
   // update membuf status, and set tensor offset
-  UpdateMembufInfo(tensor_desc, membuf.get(), flag);
+  UpdateMembufInfo(tensor_desc, membuf, flag);
 }
 
 std::map<size_t, size_t> BestFitMemReuse::GetReusableMembufMap(size_t tensor_size) {
@@ -293,7 +333,7 @@ std::map<size_t, size_t> BestFitMemReuse::GetReusableMembufMap(size_t tensor_siz
     auto membuf = membuf_ptr_list_[i];
     auto index = i;
     bool is_membuf_ok = membuf->status_ == kUnused && membuf->size_ >= tensor_size;
-    if (is_membuf_ok && IsUsable(current_kernel_, membuf)) {
+    if (is_membuf_ok && IsReusable(current_kernel_, membuf)) {
       (void)size_map.insert(std::make_pair(membuf->size_, index));
       break;
     }
@@ -301,19 +341,21 @@ std::map<size_t, size_t> BestFitMemReuse::GetReusableMembufMap(size_t tensor_siz
   return size_map;
 }
 
-void BestFitMemReuse::UpdateMembufInfo(KernelRefCount *tensor_desc, Membuf *membuf, int flag) {
+void BestFitMemReuse::UpdateMembufInfo(KernelRefCountPtr tensor_desc, MembufPtr membuf, int flag) {
   MS_EXCEPTION_IF_NULL(tensor_desc);
   MS_EXCEPTION_IF_NULL(membuf);
   auto real_index = GetRealIndex(IntToSize(tensor_desc->index_), flag);
   membuf->status_ = kReused;
   membuf->index_ = real_index;
-  membuf->used_kernel_ = current_kernel_;
+  membuf->used_kernel_ = op_ptr_list_[tensor_desc->kernel_index_];
+  membuf->used_tensor_ = tensor_desc;
   tensor_desc->offset_ = membuf->offset_;
+  tensor_desc->is_allocated_ = true;
 }
 
 bool BestFitMemReuse::IsSplit(size_t tensor_size, size_t membuf_size) const { return tensor_size < membuf_size; }
 
-void BestFitMemReuse::SplitMembuf(const KernelRefCount *tensor_desc, size_t membuf_index) {
+void BestFitMemReuse::SplitMembuf(const KernelRefCountPtr &tensor_desc, size_t membuf_index) {
   MS_EXCEPTION_IF_NULL(tensor_desc);
   CheckMembufIndx(membuf_index);
   auto membuf = membuf_ptr_list_[membuf_index];
@@ -322,11 +364,11 @@ void BestFitMemReuse::SplitMembuf(const KernelRefCount *tensor_desc, size_t memb
   membuf->size_ = tensor_desc->size_;
   // to check if spilt membuf can be merge
   auto new_membuf = std::make_shared<Membuf>(kUnused, bias, membuf->offset_ + membuf->size_, kInvalidIndex,
-                                             membuf->type_, current_kernel_);
+                                             membuf->type_, op_ptr_list_[tensor_desc->kernel_index_], tensor_desc);
   (void)membuf_ptr_list_.insert(membuf_ptr_list_.begin() + SizeToInt(membuf_index + 1), new_membuf);
 }
 
-void BestFitMemReuse::AddNewMembufPtr(KernelRefCount *tensor_desc, int flag) {
+void BestFitMemReuse::AddNewMembufPtr(KernelRefCountPtr tensor_desc, int flag) {
   MS_EXCEPTION_IF_NULL(tensor_desc);
   size_t membuf_offset = 0;
   if (!membuf_ptr_list_.empty()) {
@@ -334,9 +376,11 @@ void BestFitMemReuse::AddNewMembufPtr(KernelRefCount *tensor_desc, int flag) {
   }
   auto membuf_size = tensor_desc->size_;
   auto real_index = GetRealIndex(IntToSize(tensor_desc->index_), flag);
-  auto membuf = std::make_shared<Membuf>(kReused, membuf_size, membuf_offset, real_index, kNew, current_kernel_);
+  auto membuf = std::make_shared<Membuf>(kReused, membuf_size, membuf_offset, real_index, kNew,
+                                         op_ptr_list_[tensor_desc->kernel_index_], tensor_desc);
   membuf_ptr_list_.push_back(membuf);
   tensor_desc->offset_ = membuf_offset;
+  tensor_desc->is_allocated_ = true;
 }
 
 void BestFitMemReuse::UpdateNodeInputAndMembuf() {
@@ -400,7 +444,7 @@ void BestFitMemReuse::ReleaseMembuf(size_t tensor_index, int flag) {
     auto membuf_next = (*next_iter);
     MS_EXCEPTION_IF_NULL(membuf_next);
     if (membuf_next->status_ == kUnused) {
-      bool is_merge = IsUsable(current_kernel_, membuf_next);
+      bool is_merge = IsReusable(current_kernel_, membuf_next);
       if (is_merge) {
         membuf->size_ += membuf_next->size_;
         (void)membuf_ptr_list_.erase(next_iter);
@@ -412,7 +456,7 @@ void BestFitMemReuse::ReleaseMembuf(size_t tensor_index, int flag) {
     auto membuf_prev = (*prev_iter);
     MS_EXCEPTION_IF_NULL(membuf_prev);
     if (membuf_prev->status_ == kUnused) {
-      bool is_merge = IsUsable(current_kernel_, membuf_prev);
+      bool is_merge = IsReusable(current_kernel_, membuf_prev);
       if (is_merge) {
         membuf->size_ += membuf_prev->size_;
         membuf->offset_ = membuf_prev->offset_;
@@ -488,7 +532,6 @@ void BestFitMemReuse::CheckMembufIndx(size_t membuf_index) const {
 void BestFitMemReuse::Reuse(const MemReuseUtil *mem_reuse_util_ptr) {
   MS_EXCEPTION_IF_NULL(mem_reuse_util_ptr);
   InitMemReuseInfo(mem_reuse_util_ptr);
-  InitKernelDependence();
   KernelDefPtr pre_op = nullptr;
 #ifdef MEM_REUSE_DEBUG
   size_t op_num = 0;
@@ -522,14 +565,10 @@ void BestFitMemReuse::Reuse(const MemReuseUtil *mem_reuse_util_ptr) {
 #endif
   }
   MS_LOG(INFO) << "Special Tensor total size: RefInput: " << total_refinput_size
-               << " RefOutput: " << total_refoutput_size << " CommReuse: " << total_comm_reuse_size
-               << " CommOutputReuse: " << total_comm_output_reuse_size
-               << " CommNotReuse: " << total_comm_not_reuse_size;
+               << " RefOutput: " << total_refoutput_size << " CommReuse: " << total_comm_reuse_size;
 #ifdef MEM_REUSE_DEBUG
   MemReuseChecker::GetInstance().ExportMembufInfoIR();
   MemReuseChecker::GetInstance().ExportAddNewMmebufIR();
-  MemReuseChecker::GetInstance().set_kernel_front_map(kernel_front_map_);
-  MemReuseChecker::GetInstance().ExportKernelDependence();
 #endif
 }
 }  // namespace memreuse

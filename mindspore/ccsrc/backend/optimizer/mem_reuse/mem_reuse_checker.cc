@@ -169,16 +169,24 @@ void MemReuseChecker::CheckMemReuseIR(const KernelRefCountPtrList &total_refs_li
   }
   ofs << "all_tensor_refs:\n";
   ofs << "index:"
+      << "\toffset:"
       << "\tsize:"
       << "\trefcount:"
-      << "\ttype:\n";
+      << "\ttype:"
+      << "\tproducer_kernel_index:"
+      << "\tconsumer_kernel_index_list:"
+      << "\tcomm_tensor_list:\n";
   for (auto &ref : total_refs_list) {
-    ofs << "%" << ref->index_ << "T"
-        << "\t"
-        << "#" << ref->size_ << "S"
-        << "\t" << ref->ref_count_ << "C"
-        << "\t" << ref->type_ << "t"
-        << "\n";
+    ofs << "%" << ref->index_ << "T\t"
+        << "$" << ref->offset_ << "O\t"
+        << "#" << ref->size_ << "S\t" << ref->ref_count_ << "C\t" << ref->type_ << "t\t" << ref->kernel_index_ << "K\t";
+    for (auto &comm_ref : ref->consumer_kernel_index_list_) {
+      ofs << comm_ref << "  ";
+    }
+    for (auto &comm_ref : ref->comm_tensor_list) {
+      ofs << comm_ref << "  ";
+    }
+    ofs << "\n";
   }
   ofs << "kernel_def exc_order:\n";
   int def_idx = 0;
@@ -186,27 +194,6 @@ void MemReuseChecker::CheckMemReuseIR(const KernelRefCountPtrList &total_refs_li
     ExportMemOpIr(def.get(), ofs, def_idx);
     def_idx++;
   }
-  ofs.close();
-}
-
-void MemReuseChecker::ExportKernelDependence() {
-  std::string filename = "./memreuse_dependence.ir";
-  std::ofstream ofs(filename);
-  if (!ofs.is_open()) {
-    MS_LOG(ERROR) << "Open file [" << filename << "] failed!";
-    return;
-  }
-  size_t i = 0;
-  for (const auto &kernel_front : kernel_front_map_) {
-    auto kernel = kernel_front.first;
-    auto front = kernel_front.second;
-    ofs << "[" << i++ << "] " << kernel->scope_full_name() << "\n";
-    for (const auto &node : front) {
-      ofs << node->scope_full_name() << "\n";
-    }
-    ofs << "\n\n";
-  }
-
   ofs.close();
 }
 
@@ -243,7 +230,7 @@ bool MemReuseChecker::CheckGraphOutputAssigned(const session::KernelGraph *graph
 void MemReuseChecker::ExportMemOpIr(const KernelDef *def, std::ofstream &ofs, int def_idx) {
   auto scope_name = def->scope_full_name();
   std::string split_name = GetSplitName(scope_name);
-  ofs << "$" << def_idx << "\t" << split_name << "\t" << static_cast<int>(def->type_) << "\t";
+  ofs << "$" << def_idx << "\t" << split_name << "\t";
   ofs << "inputs[";
   for (auto &in : def->inputs_) {
     for (auto &in_ref : in.second) {
@@ -415,8 +402,8 @@ void MemReuseChecker::CheckNormalIR(const session::KernelGraph *graph) {
 void MemReuseChecker::SetMembuInfos(const KernelDef *op_def, const std::vector<MembufPtr> &membuf_ptr_list) {
   std::vector<MembufPtr> curr_mem_infos;
   for (const auto &mem : membuf_ptr_list) {
-    auto mem_checker =
-      std::make_shared<Membuf>(mem->status_, mem->size_, mem->offset_, mem->index_, mem->type_, mem->used_kernel_);
+    auto mem_checker = std::make_shared<Membuf>(mem->status_, mem->size_, mem->offset_, mem->index_, mem->type_,
+                                                mem->used_kernel_, mem->used_tensor_);
     curr_mem_infos.push_back(mem_checker);
   }
   membuf_all_infos_.push_back(curr_mem_infos);
@@ -430,8 +417,8 @@ void MemReuseChecker::SetAddNewMembuInfos(const KernelDef *op_def, const std::ve
   std::vector<MembufPtr> add_new_curr_mem;
 
   for (const auto &mem : membuf_ptr_list) {
-    auto mem_checker =
-      std::make_shared<Membuf>(mem->status_, mem->size_, mem->offset_, mem->index_, mem->type_, mem->used_kernel_);
+    auto mem_checker = std::make_shared<Membuf>(mem->status_, mem->size_, mem->offset_, mem->index_, mem->type_,
+                                                mem->used_kernel_, mem->used_tensor_);
     add_new_curr_mem.push_back(mem_checker);
   }
   add_new_mem_infos_.push_back(add_new_curr_mem);

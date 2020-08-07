@@ -85,6 +85,7 @@ class MemReuseUtil {
   uint8_t *GetNodeOutputPtr(const AnfNodePtr &node, size_t index) const;
   uint8_t *GetNodeWorkSpacePtr(const AnfNodePtr &node, size_t index) const;
   bool is_all_nop_node() const { return is_all_nop_node_; }
+  const std::map<KernelKey, KernelDefPtr> &kernel_map() const { return kernel_map_; }
 
  private:
   int util_index_;
