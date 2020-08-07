@@ -236,6 +236,9 @@ void DoAutoCast(const std::string &func_name, const std::vector<Signature> &sign
       continue;
     }
     if (is_write) {
+      if (arg_type_id == kNumberTypeFloat16) {
+        it->second = arg_type_id;
+      }
       if (arg_type_id != it->second) {
         auto it_name_map = type_name_map.find(it->second);
         if (it_name_map == type_name_map.end()) {

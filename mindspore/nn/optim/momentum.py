@@ -135,6 +135,8 @@ class Momentum(Optimizer):
         self.moments = self.params.clone(prefix="moments", init='zeros')
         self.hyper_map = C.HyperMap()
         self.opt = _selected_ops.ApplyMomentum(use_nesterov=self.use_nesterov)
+        # self.cast = P.Cast()
+        # self.dtype = P.DType()
 
     def construct(self, gradients):
         params = self.params
@@ -142,6 +144,9 @@ class Momentum(Optimizer):
         gradients = self.decay_weight(gradients)
         gradients = self.scale_grad(gradients)
         lr = self.get_lr()
+        # grad_dtype = self.dtype(gradients[0])
+        # lr = self.cast(lr, grad_dtype)
+        # self.momentum = self.cast(self.momentum, grad_dtype)
         if self.is_group_lr:
             success = self.hyper_map(F.partial(_momentum_opt, self.opt, self.momentum), lr, gradients, params, moments,
                                      self.ps_parameters)
