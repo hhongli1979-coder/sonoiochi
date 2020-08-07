@@ -13,31 +13,23 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include <iostream>
-#include "mindspore/core/utils/log_adapter.h"
+
+#ifndef MINDSPORE_LITE_TEST_UT_TOOLS_CONVERTER_PARSER_TFLITE_TFLITE_PARSERS_TEST_H_
+#define MINDSPORE_LITE_TEST_UT_TOOLS_CONVERTER_PARSER_TFLITE_TFLITE_PARSERS_TEST_H_
+
+#include <string>
 #include "common/common_test.h"
-#include "tools/converter/converter_flags.h"
 #include "schema/inner/model_generated.h"
-#include "tools/converter/parser/tflite/tflite_converter.h"
-#include "tools/converter/parser/tflite/tflite_exp_parser.h"
-#include "src/kernel_registry.h"
-#include "src/lite_kernel.h"
 
 namespace mindspore {
-
-class TestTfliteExpParser : public mindspore::Common {
+class TestTfliteParser : public Common {
  public:
-  TestTfliteExpParser() {}
+  TestTfliteParser() {}
+  void TearDown() override;
+  schema::MetaGraphT *LoadAndConvert(const std::string &model_path, const std::string &weight_path = "");
+  schema::MetaGraphT *meta_graph;
 };
 
-TEST_F(TestTfliteExpParser, ExpParser) {
-  lite::converter::Flags flags;
-  flags.modelFile = "./test_data/Exp.tflite";
-  flags.fmk = lite::converter::FmkType_TFLITE;
-  lite::TfliteConverter converter;
-  schema::MetaGraphT *fb_graph = nullptr;
-  fb_graph = converter.Convert(&flags);
-  const auto &nodes = fb_graph->nodes;
-  nodes.back();
-}
 }  // namespace mindspore
+
+#endif  // MINDSPORE_LITE_TEST_UT_TOOLS_CONVERTER_PARSER_TFLITE_TFLITE_PARSERS_TEST_H_
