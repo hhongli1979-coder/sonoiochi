@@ -162,19 +162,3 @@ if __name__ == "__main__":
     cell_net = nn.WithLossCell(vae_gan, net_loss)
     vi = SVI(loss_cell=cell_net, optimizer=optimizer)
     vae_gan = vi.run(train_dataset=ds_train, epochs=10)
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
