@@ -64,6 +64,8 @@ STATUS CaffePoolingParser::Parse(const caffe::LayerParameter &proto,
     } else {
       MS_ASSERT(false);
     }
+  } else {
+	  attr->roundMode = schema::RoundMode_CEIL;
   }
 
   attr->padMode = schema::PadMode_CAFFE;
