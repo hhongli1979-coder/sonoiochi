@@ -15,7 +15,7 @@
 """Stochastic Variational Inference(SVI)."""
 import mindspore.common.dtype as mstype
 from mindspore.common.tensor import Tensor
-from ...wrap.cell_wrapper import TrainOneStepCell
+from ....wrap.cell_wrapper import TrainOneStepCell
 
 
 class SVI:

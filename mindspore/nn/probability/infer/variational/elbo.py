@@ -14,9 +14,9 @@
 # ============================================================================
 """The Evidence Lower Bound (ELBO)."""
 from mindspore.ops import operations as P
-from ..distribution.normal import Normal
-from ...cell import Cell
-from ...loss.loss import MSELoss
+from ...distribution.normal import Normal
+from ....cell import Cell
+from ....loss.loss import MSELoss
 
 
 class ELBO(Cell):
@@ -34,7 +34,6 @@ class ELBO(Cell):
             - Normal: The prior distribution of latent space is Normal.
         output_dis(str): The distribution of output data. Default: Normal.
             - Normal: If the distribution of output data is Normal, the reconstruct loss is MSELoss.
-            - Bernoulli: If the distribution of output data is Bernoulli, the reconstruct loss is BinaryCrossEntropy.
 
     Inputs:
         - **input_data** (Tuple) - (recon_x(Tensor), x(Tensor), mu(Tensor), std(Tensor), z(Tensor), prior(Cell)).
@@ -49,10 +48,12 @@ class ELBO(Cell):
         self.sum = P.ReduceSum()
         if latent_prior == 'Normal':
             self.posterior = Normal()
+        else:
+            raise ValueError('The values of latent_prior now only support Normal')
         if output_dis == 'Normal':
             self.recon_loss = MSELoss(reduction='sum')
-        elif output_dis == 'Bernoulli':
-            self.recon_loss = P.BinaryCrossEntropy(reduction='sum')
+        else:
+            raise ValueError('The values of output_dis now only support Normal')
 
     def construct(self, data, label):
         recon_x, x, mu, std, z, prior = data
