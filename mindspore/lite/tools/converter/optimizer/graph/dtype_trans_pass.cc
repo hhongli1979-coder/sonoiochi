@@ -93,14 +93,6 @@ STATUS DTypeTransPass::DoModelInputDTypeTrans(schema::MetaGraphT *graph) {
             MS_LOG(ERROR) << "InsertDTypeTransNode before " <<  nodeName.c_str() << " failed";
             return status;
           }
-          // change model input tensor dataType to Float
-          auto &transNode = *(iter - 1);
-          auto transNodeInIdxes = transNode->inputIndex;
-          MS_ASSERT(transNodeInIdxes.size() == 1);
-          MS_ASSERT(transNodeInIdxes.front() < graph->allTensors.size());
-          auto &transNodeInTensor = graph->allTensors.at(transNodeInIdxes.front());
-          transNodeInTensor->dataType = dtype;
-          break;
         }
       }
     }
@@ -222,10 +214,10 @@ NodeIter DTypeTransPass::InsertDTypeTransNode(schema::MetaGraphT *graph, NodeIte
   transNode->quantType = QuantType_AwareTrainning;
   if (nodeType == kInt8ToFP32) {
     quantDTypeCastParam->srcT = TypeId::kNumberTypeInt8;
-    quantDTypeCastParam->dstT = TypeId::kNumberTypeFloat;
+    quantDTypeCastParam->dstT = TypeId::kNumberTypeFloat32;
     transNode->name = "int8toft32_" + tileName + std::to_string(id++);
   } else if (nodeType == kFP32ToInt8) {
-    quantDTypeCastParam->srcT = TypeId::kNumberTypeFloat;
+    quantDTypeCastParam->srcT = TypeId::kNumberTypeFloat32;
     quantDTypeCastParam->dstT = TypeId::kNumberTypeInt8;
     transNode->name = "ft32toint8_" + tileName + std::to_string(id++);
   } else if (nodeType == kUInt8ToInt8) {

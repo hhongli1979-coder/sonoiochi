@@ -185,6 +185,7 @@ std::unique_ptr<TensorT> CopyTensorDefT(const std::unique_ptr<TensorT> &oldTenso
   newTensor->refCount = oldTensor->refCount;
   newTensor->nodeType = oldTensor->nodeType;
   newTensor->data = oldTensor->data;
+  newTensor->quantParams.emplace_back(std::move(GetTensorQuantParam(oldTensor)));
   return std::move(newTensor);
 }
 
