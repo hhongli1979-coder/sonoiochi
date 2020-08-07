@@ -158,7 +158,8 @@ bool TbeKernelJsonCreator::GenInputDescJson(const std::shared_ptr<AnfNode> &anf_
     input_desc_json[kJDtype] = dtype;
     input_desc_json[kJName] = op_input_name + std::to_string(input_i);
     input_desc_json[kJOriShape] = ori_shape;
-    input_desc_json[kJOriFormat] = kOpFormat_NCHW;
+    auto ori_format = AnfAlgo::GetOriFormat(anf_node, "def_format");
+    input_desc_json[kJOriFormat] = ori_format;
     input_desc_json[kJShape] = shape;
     input_desc_json[kJFormat] = format;
     input_desc_json[kJValid] = value;
