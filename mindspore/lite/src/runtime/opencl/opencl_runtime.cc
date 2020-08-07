@@ -39,12 +39,6 @@ std::map<std::string, std::string> g_opencl_program_map;
 static std::mutex g_mtx;
 static std::mutex g_init_mtx;
 
-// magic number
-static std::map<int, int> AdrenoSubGroup{
-  {640, 128}, {630, 128}, {616, 128}, {612, 64}, {610, 64}, {540, 32}, {530, 32},
-  {512, 32},  {510, 32},  {509, 32},  {506, 32}, {505, 32}, {405, 32}, {330, 16},
-};
-
 #ifdef USE_OPENCL_WRAPPER
 std::shared_ptr<OpenCLWrapper> OpenCLWrapper::opencl_wrapper_singleton_ = nullptr;
 #endif
@@ -163,30 +157,31 @@ int OpenCLRuntime::Init() {
   auto success = device_->getInfo(CL_DEVICE_HALF_FP_CONFIG, &fp_config);
   support_fp16_ = CL_SUCCESS == success && fp_config > 0;
 
-  err = device_->getInfo(CL_DEVICE_SVM_CAPABILITIES, &svm_capabilities_);
-  if (err != CL_SUCCESS || svm_capabilities_ == 0) {
-    svm_capabilities_ = 0;
-    MS_LOG(INFO) << "SVM capalibilties: "
-                 << "NONE";
-  } else {
-    if (svm_capabilities_ & CL_DEVICE_SVM_FINE_GRAIN_BUFFER) {
+  if (svm_enable_) {
+    err = device_->getInfo(CL_DEVICE_SVM_CAPABILITIES, &svm_capabilities_);
+    if (err != CL_SUCCESS || svm_capabilities_ == 0) {
+      svm_capabilities_ = 0;
       MS_LOG(INFO) << "SVM capalibilties: "
-                   << "SVM_FINE_GRAIN_BUFFER";
-    }
-    if (svm_capabilities_ & CL_DEVICE_SVM_COARSE_GRAIN_BUFFER) {
-      MS_LOG(INFO) << "SVM capalibilties: "
-                   << "SVM_COARSE_GRAIN_BUFFER";
-    }
-    if (svm_capabilities_ & CL_DEVICE_SVM_FINE_GRAIN_SYSTEM) {
-      MS_LOG(INFO) << "SVM capalibilties: "
-                   << "SVM_COARSE_GRAIN_SYSTEM";
-    }
-    if (svm_capabilities_ & CL_DEVICE_SVM_ATOMICS) {
-      MS_LOG(INFO) << "SVM capalibilties: "
-                   << "SVM_ATOMICS";
+                   << "NONE";
+    } else {
+      if (svm_capabilities_ & CL_DEVICE_SVM_FINE_GRAIN_BUFFER) {
+        MS_LOG(INFO) << "SVM capalibilties: "
+                     << "SVM_FINE_GRAIN_BUFFER";
+      }
+      if (svm_capabilities_ & CL_DEVICE_SVM_COARSE_GRAIN_BUFFER) {
+        MS_LOG(INFO) << "SVM capalibilties: "
+                     << "SVM_COARSE_GRAIN_BUFFER";
+      }
+      if (svm_capabilities_ & CL_DEVICE_SVM_FINE_GRAIN_SYSTEM) {
+        MS_LOG(INFO) << "SVM capalibilties: "
+                     << "SVM_COARSE_GRAIN_SYSTEM";
+      }
+      if (svm_capabilities_ & CL_DEVICE_SVM_ATOMICS) {
+        MS_LOG(INFO) << "SVM capalibilties: "
+                     << "SVM_ATOMICS";
+      }
     }
   }
-
   MS_LOG(INFO) << "Global Mem Cache Size: " << global_memery_cachesize_;
   MS_LOG(INFO) << "Compute Unit: " << compute_units_;
   MS_LOG(INFO) << "Clock Frequency: " << max_freq_ << " MHz";
@@ -255,9 +250,7 @@ uint32_t OpenCLRuntime::GetSubGroupSize(const cl::Kernel &kernel, const cl::NDRa
       sub_group_size = 0;
     }
 #else
-    if (AdrenoSubGroup.find(gpu_info_.model_num) != AdrenoSubGroup.end()) {
-      sub_group_size = AdrenoSubGroup[gpu_info_.model_num];
-    }
+    sub_group_size = 0;
 #endif
   }
 
@@ -606,4 +599,3 @@ bool OpenCLRuntime::CreateProgramFromIL(const std::vector<u_char> program_binary
 }
 
 }  // namespace mindspore::lite::opencl
-

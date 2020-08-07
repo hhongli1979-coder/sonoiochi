@@ -65,6 +65,7 @@ class OpenCLRuntime {
   GpuInfo GetGpuInfo();
   bool GetFp16Enable() const;
   bool SetFp16Enable(bool enable);
+  void SetSVMEnable(bool enable) { svm_enable_ = enable; }
   const std::vector<size_t> &GetWorkItemSize() { return max_work_item_sizes_; }
   cl_device_svm_capabilities GetSVMCapabilities() const { return svm_capabilities_; }
 
@@ -145,6 +146,7 @@ class OpenCLRuntime {
   GpuInfo gpu_info_;
   bool support_fp16_{false};
   bool fp16_enable_{false};
+  bool svm_enable_{false};
   cl_device_svm_capabilities svm_capabilities_{0};
   std::vector<size_t> max_work_item_sizes_;
 };
