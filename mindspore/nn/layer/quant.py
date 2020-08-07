@@ -1378,3 +1378,94 @@ class QuantBlock(Cell):
             str_info = str_info + f', activation={self.activation}'
         str_info = str_info + f', dequant={self.dequant}'
         return str_info
+
+
+class QuantBinaryBlock(Cell):
+    r"""
+    A quant block of Conv/Dense, activation layer for Ascend deploy.
+
+    Calculate Conv or Dense in Int8, with Quant and DeQuant.
+
+    Notes:
+        This block is only for deploy, and not trainable.
+
+    Args:
+        in_channels (int): The number of channels in the input space.
+        out_channels (int): The number of channels in the output space.
+        weight_init (Union[Tensor, str, Initializer, numbers.Number]): The trainable weight_init parameter. The dtype
+            is same as input x. The values of str refer to the function `initializer`. Default: 'normal'.
+        bias_init (Union[Tensor, str, Initializer, numbers.Number]): The trainable bias_init parameter. The dtype is
+            same as input x. The values of str refer to the function `initializer`. Default: 'zeros'.
+        has_bias (bool): Specifies whether the layer uses a bias vector. Default: True.
+        activation (str): Regularizer function applied to the output of the layer, eg. 'relu'. Default: None.
+        batchnorm (bool): Specifies to used batchnorm or not. Default: None.
+        activation (string): Specifies activation type. The optional values are as following:
+            'softmax', 'logsoftmax', 'relu', 'relu6', 'tanh', 'gelu', 'sigmoid',
+            'prelu', 'leakyrelu', 'hswish', 'hsigmoid'. Default: None.
+
+    Inputs:
+        - **input** (Tensor) - Tensor of shape :math:`(N, in\_channels)`.
+
+    Outputs:
+        Tensor of shape :math:`(N, out\_channels)`.
+
+    Examples:
+        >>> net = nn.Dense(3, 4)
+        >>> input = Tensor(np.random.randint(0, 255, [2, 3]), mindspore.float32)
+        >>> net(input)
+    """
+
+    def __init__(self,
+                 core_op,
+                 weight,
+                 dequant_op,
+                 bias=None,
+                 activation=None,
+                 scale_w=None,
+                 zp_w=None,
+                 scale_a_out=None,
+                 z_a_out=None,
+                 scale_a_in=None,
+                 zp_a_in=None):
+        super(QuantBinaryBlock, self).__init__()
+        self.core_op = core_op
+        self.dequant = dequant_op
+        if activation is not None:
+            self.core_op.add_prim_attr("activation_name", activation.__class__.__name__)
+        if scale_w is not None:
+            self.core_op.add_prim_attr("scale_w", Tensor(scale_w))
+        if zp_w is not None:
+            self.core_op.add_prim_attr("zp_w", Tensor(zp_w))
+        if scale_a_out is not None:
+            self.core_op.add_prim_attr("scale_a_out", Tensor(scale_a_out))
+        if z_a_out is not None:
+            self.core_op.add_prim_attr("z_a_out", Tensor(z_a_out))
+        if scale_a_in is not None:
+            self.core_op.add_prim_attr("scale_a_in", Tensor(scale_a_in))
+        if zp_a_in is not None:
+            self.core_op.add_prim_attr("zp_a_in", Tensor(zp_a_in))
+        self.weight = weight
+        self.bias = bias
+        self.has_bias = bias is not None
+        self.activation = activation
+        self.has_act = activation is not None
+        if isinstance(activation, ReLU):
+            self.activation = None
+            self.has_act = False
+            self.dequant.add_prim_attr("relu_flag", True)
+        self.bias_add = P.BiasAdd()
+
+    def construct(self, x):
+        if self.has_bias:
+            x = self.core_op(x, self.weight, self.bias)
+        else:
+            x = self.core_op(x, self.weight)
+        return x
+
+    def extend_repr(self):
+        str_info = f'core_op={type(self.core_op)}, weight=shape[{self.weight.shape}]'
+        if self.has_bias:
+            str_info = str_info + f', bias=shape[{self.bias.shape}]'
+        if self.has_act:
+            str_info = str_info + f', activation={self.activation}'
+        return str_info
