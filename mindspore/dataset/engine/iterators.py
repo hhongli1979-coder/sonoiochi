@@ -247,6 +247,8 @@ class Iterator:
         if not data:
             if self._index == 0:
                 logger.warning("No records available.")
+            if self.dataset.dataset_size is None:
+                self.dataset.dataset_size = self._index
             raise StopIteration
         self._index += 1
         return data
