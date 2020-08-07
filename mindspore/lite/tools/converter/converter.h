@@ -25,7 +25,7 @@
 #include "src/common/anf_importer/anf_importer.h"
 #include "tools/converter/converter_flags.h"
 #include "tools/converter/anf_transform.h"
-#include "tools/converter/quantizer/quantizer.h"
+#include "tools/quantizer/quantizer.h"
 
 namespace mindspore {
 namespace lite {

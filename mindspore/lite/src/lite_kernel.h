@@ -32,7 +32,6 @@ using FLOAT_t = float16_t;
 using FLOAT_t = float;
 #endif
 
-// using mindspore::kernel::AddressPtr;
 namespace mindspore::kernel {
 enum KERNEL_ARCH { kCPU, kGPU, kNPU, kKernelArch_MIN = kCPU, kKernelArch_MAX = kNPU };
 struct KernelKey {

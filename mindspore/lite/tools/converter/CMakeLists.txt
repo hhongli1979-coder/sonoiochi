@@ -60,9 +60,9 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/../flag/flag_parser.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/converter.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/converter_flags.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/anf_transform.cc
+        anf_transform.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/graphdef_transform.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/optimizer.cc
+        ../legacy_optimizer/optimizer.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../src/common/file_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/graph_util.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/node_util.cc
@@ -74,6 +74,7 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/../../src/common/anf_importer/import_from_protobuf.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/parser/onnx/onnx.pb.cc
 
+<<<<<<< HEAD
         ${CMAKE_CURRENT_SOURCE_DIR}/../../src/gllo/common/node_pass.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../src/gllo/common/optimizer.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../src/gllo/common/pass_manager.cc
@@ -83,12 +84,23 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/../../src/gllo/fusion/conv_transform_fusion.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../src/gllo/fusion/conv_scale_fusion.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../src/gllo/fusion/conv_bn_fusion.cc
+=======
+        ../optimizer/common/node_pass.cc
+        ../optimizer/common/optimizer.cc
+        ../optimizer/common/pass_manager.cc
+        ../optimizer/common/pattern_engine.cc
+        ../optimizer/common/visit.cc
+        ../optimizer/common/utils.cc
+        ../optimizer/fusion/conv_biasadd_fusion.cc
+        ../optimizer/fusion/conv_activation_fusion.cc
+        ../optimizer/fusion/conv_transform_fusion.cc
+        ../optimizer/fusion/conv_scale_fusion.cc
+        ../optimizer/fusion/conv_bn_fusion.cc
+>>>>>>> move gllo to tools/optimizer
         )
 
 add_subdirectory(parser/caffe)
 add_subdirectory(parser/tflite)
-add_subdirectory(optimizer)
-add_subdirectory(quantizer)
 
 add_executable(converter_lite
         main.cc
