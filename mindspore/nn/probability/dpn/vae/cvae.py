@@ -91,6 +91,14 @@ class ConditionalVAE(Cell):
     def generate_sample(self, sample_y, generate_nums=None, shape=None):
         """
         Randomly sample from latent space to generate sample.
+
+        Args:
+            sample_y (Tensor): The label to sample, int tensor.
+            generate_nums (int): The number of samples to generate.
+            shape(tuple): The shape of the samples, it should be math:`(generate_nums, C, H, W)`.
+
+        Returns:
+            Tensor, the generated sample.
         """
         sample_z = self.normal((generate_nums, self.latent_size), self.to_tensor(0.0), self.to_tensor(1.0), seed=0)
         sample_y = self.one_hot(sample_y)
@@ -102,6 +110,13 @@ class ConditionalVAE(Cell):
     def reconstruct_sample(self, x, y):
         """
         Reconstruct sample from original data.
+
+        Args:
+            x (Tensor): The input tensor to be reconstructed.
+            y (Tensor): The label of the input tensor.
+
+        Returns:
+            Tensor, the reconstructed sample.
         """
         mu, log_var = self._encode(x, y)
         std = self.exp(0.5 * log_var)
