@@ -199,7 +199,7 @@ STATUS TfliteModelParser::ParseOp(const std::unique_ptr<tflite::ModelT> &tflite_
       return RET_ERROR;
     }
 
-    status = SetOpInputIdx(tflite_subgraph, tflite_op, op.get(), tensorCache);
+    status = SetOpInputIdx(tflite_model, tflite_subgraph, tflite_op, op.get(), tensorCache);
     if (status != RET_OK) {
       MS_LOG(ERROR) << "set op " << opType.c_str() << " input index failed";
       return RET_ERROR;

@@ -19,7 +19,7 @@
 #include "tools/common/node_util.h"
 #include "utils/log_adapter.h"
 #include "src/common/common.h"
-#include "common/utils.h"
+#include "src/common/utils.h"
 
 namespace mindspore {
 namespace lite {

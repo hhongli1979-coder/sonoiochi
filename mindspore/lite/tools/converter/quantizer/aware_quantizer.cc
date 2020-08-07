@@ -23,7 +23,7 @@
 #include "utils/log_adapter.h"
 #include "securec/include/securec.h"
 #include "tools/converter/quantizer/quantize_util.h"
-#include "common/utils.h"
+#include "src/common/utils.h"
 #include "tools/converter/quantizer/calc_quant_param.h"
 #include "tools/common/tensor_util.h"
 #include "tools/common/converter_op_utils.h"
@@ -88,7 +88,7 @@ const std::array<schema::PrimitiveType, 7> AwareQuantizer::propagatedOps = {
    schema::PrimitiveType_DetectionPostProcess}};
 
 AwareQuantizer::AwareQuantizer(schema::MetaGraphT *graph, const string &inputInferType, const string &stdValues,
-                               const string &meanValues) {
+                               const string &meanValues) : Quantizer(graph){
   MS_ASSERT(graph != nullptr);
   string::size_type sz;
   const float stdValue = std::stof(stdValues, &sz);
@@ -292,13 +292,13 @@ STATUS AwareQuantizer::GenerateQuantParam() {
   MS_ASSERT(graph->inputIndex.size() == 1);
   // set graphInputNode input
   for (auto graphInputIndex : graph->inputIndex) {
-    auto status = mInputArray->SetInputArrayQP(graph, graphInputIndex);
+    auto status = mInputArray->SetInputArrayQP(graph.get(), graphInputIndex);
     if (status != RET_OK) {
       MS_LOG(ERROR) << "SetInputArrayQP failed";
       return status;
     }
   }
-  auto status = GenerateDefaultQuantParam(graph);
+  auto status = GenerateDefaultQuantParam(graph.get());
   if (status != RET_OK) {
     MS_LOG(ERROR) << "GenerateDefaultQuantParam failed";
     return status;
@@ -347,27 +347,27 @@ STATUS AwareQuantizer::DoQuantize() {
         return RET_ERROR;
       }
       // quant weight
-      status = QuantConvWeight(graph, node.get());
+      status = QuantConvWeight(graph.get(), node.get());
       if (status != RET_OK) {
         MS_LOG(ERROR) << "QuantConvWeight failed!";
         return RET_ERROR;
       }
       // quant bias
       if (inputIndexes.size() == 3) {
-        status = QuantConvBias(graph, node.get());
+        status = QuantConvBias(graph.get(), node.get());
         if (status != RET_OK) {
           MS_LOG(ERROR) << "QuantConvBias failed!";
           return RET_ERROR;
         }
       }
     } else if (GetCNodeTType(*node) == schema::PrimitiveType_DetectionPostProcess) {
-      status = QuantDetectionPostProcessConstTensor(graph, node.get());
+      status = QuantDetectionPostProcessConstTensor(graph.get(), node.get());
       if (status != RET_OK) {
         MS_LOG(ERROR) << "QuantDetectionPostProcessConstTensor failed!";
         return RET_ERROR;
       }
     } else if (GetCNodeTType(*node) == schema::PrimitiveType_Add) {
-      status = QuantAddConstTensor(graph, node.get());
+      status = QuantAddConstTensor(graph.get(), node.get());
       if (status != RET_OK) {
         MS_LOG(ERROR) << "QuantAddConstTensor failed!";
         return RET_ERROR;

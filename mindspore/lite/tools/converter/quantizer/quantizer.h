@@ -42,7 +42,7 @@ class Quantizer {
  public:
   // todo use funcgraph
   //    explicit Quantizer(FuncGraphPtr graph);
-  explicit Quantizer(std::shared_ptr<schema::MetaGraphT> graph) : graph(std::move(graph)){};
+  explicit Quantizer(schema::MetaGraphT  *graph) : graph(graph){};
 
   ~Quantizer() = default;
 

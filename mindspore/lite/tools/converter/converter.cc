@@ -92,21 +92,21 @@ MetaGraphT *Converter::Convert(const converter::Flags *flag) {
 
 //  auto newGraph = anfTransform->Transform(graph);
 
-  CreateQuantizer(graph, flag);
-  if (mQuantizer != nullptr) {
-    auto status = mQuantizer->DoQuantize(graph);
-    if (status != RET_OK) {
-      MS_LOG(ERROR) << "Quant failed " << status;
-      return nullptr;
-    }
-    quant::QuantCast quant_cast;
-    quant_cast.SetInputDataDType(kNumberTypeFloat32);
-    status = quant_cast.Run(graph);
-    if (status != RET_OK) {
-      MS_LOG(ERROR) << "add QuantCast error";
-      return nullptr;
-    }
-  }
+//  CreateQuantizer(graph, flag);
+//  if (mQuantizer != nullptr) {
+//    auto status = mQuantizer->DoQuantize(graph);
+//    if (status != RET_OK) {
+//      MS_LOG(ERROR) << "Quant failed " << status;
+//      return nullptr;
+//    }
+//    quant::QuantCast quant_cast;
+//    quant_cast.SetInputDataDType(kNumberTypeFloat32);
+//    status = quant_cast.Run(graph);
+//    if (status != RET_OK) {
+//      MS_LOG(ERROR) << "add QuantCast error";
+//      return nullptr;
+//    }
+//  }
 
   // anf -- fb
   auto meta_graph = Export(graph);
