@@ -17,7 +17,7 @@
 - [Release Notes](#release-notes)
 - [License](#license)
 
-##test
+## test
 
 ## What Is MindSpore
 
