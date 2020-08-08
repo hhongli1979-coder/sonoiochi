@@ -26,7 +26,18 @@ STATUS TfliteBatchToSpaceParser::Parse(const std::unique_ptr<tflite::OperatorT> 
                                        const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
                                        const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet,
                                        schema::CNodeT *op, TensorCache *tensor_cache, bool quantizedModel) {
-  MS_LOG(DEBUG) << "parse TfliteBatchToSpaceParser";
+  std::vector<std::string> node_name_str;
+  Split(op->name.data(), node_name_str, "-");
+  const char *node_name = node_name_str.data()->c_str();
+  if (std::strcmp(node_name, "BatchToSpace") == 0) {
+    MS_LOG(DEBUG) << "parse TfliteBatchToSpaceParser";
+  } else if (std::strcmp(node_name, "BatchToSpaceND") == 0) {
+    MS_LOG(DEBUG) << "parse TfliteBatchToSpaceNDParser";
+    // in tflite
+    // blockShape should be a 1D tensor with dimension [spatial_dims_num]
+    // crops should be a 2D tensor with dimension [spatial_dims_num, 2]
+  }
+
   std::unique_ptr<schema::BatchToSpaceT> attr(new schema::BatchToSpaceT());
 
   if (GetTfliteData(tfliteOp->inputs[1], tfliteTensors, tfliteModelBuffer, attr->blockShape)) {
@@ -47,5 +58,7 @@ STATUS TfliteBatchToSpaceParser::Parse(const std::unique_ptr<tflite::OperatorT> 
 }
 
 TfliteNodeRegister g_tfliteBatchToSpaceParser("BatchToSpace", new TfliteBatchToSpaceParser());
+TfliteNodeRegister g_TfliteBatchToSpaceNDParser("BatchToSpaceND", new TfliteBatchToSpaceNDParser());
+
 }  // namespace lite
 }  // namespace mindspore

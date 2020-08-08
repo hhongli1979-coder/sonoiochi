@@ -38,6 +38,8 @@ schema::ActivationType GetActivationFunctionType(tflite::ActivationFunctionType 
 std::string GetMSOpType(tflite::BuiltinOperator tfliteOpType);
 
 TypeId GetTfliteDataType(const tflite::TensorType &tflite_data_type);
+
+void Split(const std::string &s, std::vector<std::string> &v, const std::string &c);
 }  // namespace lite
 }  // namespace mindspore
 

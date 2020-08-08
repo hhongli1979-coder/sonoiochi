@@ -177,5 +177,18 @@ size_t GetDataTypeSize(const TypeId &data_type) {
       MS_LOG(ERROR) << "unsupport datatype";
   }
 }
+
+void Split(const std::string &s, std::vector<std::string> &v, const std::string &c) {
+  std::string ::size_type p1 = 0, p2 = s.find(c);
+  while (std::string::npos != p2) {
+    v.push_back(s.substr(p1, p2-p1));
+    p1 = p2 + c.size();
+    p2 = s.find(c, p1);
+  }
+  if (p1 != s.length()) {
+    v.push_back(s.substr(p1));
+  }
+}
+
 }  // namespace lite
 }  // namespace mindspore

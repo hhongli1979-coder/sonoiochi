@@ -96,10 +96,18 @@ STATUS TfliteDepthwiseConv2DParser::Parse(const std::unique_ptr<tflite::Operator
   // get the conv op weight tensor
   auto input_index = tflite_op->inputs[0];
   const auto &input_tenosr = tflite_tensors[input_index];
+  if (input_tenosr == nullptr) {
+    MS_LOG(ERROR) << "the first input is null";
+    return RET_NULL_PTR;
+  }
   auto input_shape = input_tenosr->shape;
 
   auto weight_index = tflite_op->inputs[1];
   const auto &weight_tensor = tflite_tensors[weight_index];
+  if (weight_tensor == nullptr) {
+    MS_LOG(ERROR) << "the weight tensor is null";
+    return RET_NULL_PTR;
+  }
   auto weight_shape = weight_tensor->shape;
   attr->channelIn = input_shape[KHWC_C];
   attr->channelMultiplier = tflite_attr->depth_multiplier;
@@ -126,7 +134,7 @@ STATUS TfliteDepthwiseConv2DParser::Parse(const std::unique_ptr<tflite::Operator
 
   if (attr->channelMultiplier > 1) {
     if (RET_OK != ParseGroupDepthwiseConv(op, attr, weight_tensor, tensor_cache)) {
-      // MS_LOGE("Parse Group DepthwiseConv failed");
+      MS_LOG(ERROR) << "Parse Group DepthwiseConv failed";
       return RET_ERROR;
     }
   } else {
