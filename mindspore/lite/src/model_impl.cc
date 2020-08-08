@@ -218,6 +218,8 @@ lite::Primitive *ModelImpl::CopyPrimitive(const schema::Primitive *srcPrim) {
       return new lite::QuantDTypeCast(const_cast<schema::Primitive *>(srcPrim));
     case schema::PrimitiveType_EmbeddingLookup:
       return new lite::EmbeddingLookup(const_cast<schema::Primitive *>(srcPrim));
+    case schema::PrimitiveType_Shape:
+      return new lite::Shape(const_cast<schema::Primitive *>(srcPrim));
     default:
       break;
   }
