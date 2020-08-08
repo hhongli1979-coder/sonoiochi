@@ -29,6 +29,10 @@ using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_INVALID_OP_ATTR;
 using mindspore::lite::RET_NULL_PTR;
 using mindspore::lite::RET_OK;
+using mindspore::schema::PrimitiveType_Resize;
+using mindspore::schema::PrimitiveType_ResizeNearestNeighbor;
+using mindspore::schema::PrimitiveType_ResizeBilinear;
+
 
 namespace mindspore::kernel {
 namespace {
@@ -43,8 +47,9 @@ int ResizeCPUKernel::CheckParameters() {
     MS_LOG(ERROR) << "cast ResizeParameter failed.";
     return RET_NULL_PTR;
   }
-  method_ = parameter->method_;
-  if (method_ != schema::ResizeMethod_BILINEAR && method_ != schema::ResizeMethod_NEAREST_NEIGHBOR) {
+  method_ = opParameter->type_;
+  if (method_ != static_cast<int>(schema::PrimitiveType_ResizeBilinear) &&
+      method_ != static_cast<int>(schema::PrimitiveType_ResizeNearestNeighbor)) {
     MS_LOG(ERROR) << "Resize method should be bilinear or nearest_neighbor, but got " << method_;
     return RET_INVALID_OP_ATTR;
   }
@@ -109,14 +114,14 @@ int ResizeCPUKernel::Init() {
   }
   schema::Format execute_format;
   size_t exec_input_size;
-  switch (method_) {
-    case schema::ResizeMethod_BILINEAR: {
+  switch (opParameter->type_) {
+    case schema::PrimitiveType_ResizeBilinear: {
       execute_format = schema::Format_NC4HW4;
       output->SetFormat(schema::Format_NC4HW4);
       exec_input_size = input->ElementsC4Num();
       break;
     }
-    case schema::ResizeMethod_NEAREST_NEIGHBOR: {
+    case schema::PrimitiveType_ResizeNearestNeighbor: {
       execute_format = schema::Format_NHWC;
       output->SetFormat(schema::Format_NHWC);
       exec_input_size = input->ElementsNum();
@@ -171,7 +176,7 @@ int ResizeCPUKernel::RunImpl(int task_id) {
 
   int ret = 0;
   switch (method_) {
-    case schema::ResizeMethod_BILINEAR: {
+    case static_cast<int>(schema::ResizeMethod_BILINEAR): {
       if (layout_convertor_ != nullptr) {
         layout_convertor_(input_data, exec_input_data_, input->Batch(), input->Height() * input->Width(),
                           input->Channel());
@@ -183,7 +188,7 @@ int ResizeCPUKernel::RunImpl(int task_id) {
       }
       break;
     }
-    case schema::ResizeMethod_NEAREST_NEIGHBOR: {
+    case static_cast<int>(schema::ResizeMethod_NEAREST_NEIGHBOR): {
       if (align_corners_) {
         MS_LOG(ERROR) << "ResizeNearestNeighbor not support align_corners.";
         return RET_ERROR;
@@ -199,7 +204,7 @@ int ResizeCPUKernel::RunImpl(int task_id) {
       }
       break;
     }
-    case schema::ResizeMethod_UNKNOW:
+    case static_cast<int>(schema::ResizeMethod_UNKNOW):
     default: {
       MS_LOG(ERROR) << "Resize unknown method " << method_;
       ret = NNACL_ERR;
@@ -230,7 +235,8 @@ kernel::LiteKernel *CpuResizeFp32KernelCreator(const std::vector<lite::tensor::T
     MS_LOG(ERROR) << "Input opParameter is nullptr!";
     return nullptr;
   }
-  MS_ASSERT(desc.type == schema::PrimitiveType_Resize);
+  MS_ASSERT(desc.type == schema::PrimitiveType_Resize || desc.type == schema::PrimitiveType_ResizeBilinear ||
+            desc.type == schema::PrimitiveType_ResizeNearestNeighbor);
   auto *kernel = new (std::nothrow) ResizeCPUKernel(opParameter, inputs, outputs, ctx, primitive);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "new ResizeCPUKernel fail!";
@@ -248,4 +254,6 @@ kernel::LiteKernel *CpuResizeFp32KernelCreator(const std::vector<lite::tensor::T
 }
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Resize, CpuResizeFp32KernelCreator)
+REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_ResizeNearestNeighbor, CpuResizeFp32KernelCreator)
+REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_ResizeBilinear, CpuResizeFp32KernelCreator)
 }  // namespace mindspore::kernel

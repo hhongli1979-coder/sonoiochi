@@ -129,6 +129,10 @@ Primitive *Primitive::CreatePrimitive(schema::Primitive *primitive) {
       return new lite::StridedSlice(const_cast<schema::Primitive *>(primitive));
     case schema::PrimitiveType_Resize:
       return new lite::Resize(const_cast<schema::Primitive *>(primitive));
+    case schema::PrimitiveType_ResizeBilinear:
+      return new lite::ResizeBilinear(const_cast<schema::Primitive *>(primitive));
+    case schema::PrimitiveType_ResizeNearestNeighbor:
+      return new lite::ResizeNearestNeighbor(const_cast<schema::Primitive *>(primitive));
     case schema::PrimitiveType_OneHot:
       return new lite::OneHot(const_cast<schema::Primitive *>(primitive));
     case schema::PrimitiveType_PriorBox:
@@ -143,6 +147,7 @@ Primitive *Primitive::CreatePrimitive(schema::Primitive *primitive) {
       return new lite::MatMul(const_cast<schema::Primitive *>(primitive));
     case schema::PrimitiveType_EmbeddingLookup:
       return new lite::EmbeddingLookup(const_cast<schema::Primitive *>(primitive));
+
     default:
       break;
   }

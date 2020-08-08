@@ -1010,12 +1010,26 @@ OpParameter *PopulateResizeParameter(const lite::Primitive *primitive) {
     return nullptr;
   }
   resize_param->op_parameter_.type_ = primitive->Type();
-  auto param = primitive->Value()->value_as_Resize();
-  resize_param->method_ = param->method();
-  resize_param->new_height_ = param->newHeight();
-  resize_param->new_width_ = param->newWidth();
-  resize_param->align_corners_ = param->alignCorners();
-  resize_param->preserve_aspect_ratio_ = param->preserveAspectRatio();
+  switch (primitive->Type()) {
+    case schema::PrimitiveType_ResizeBilinear: {
+      auto param = primitive->Value()->value_as_ResizeBilinear();
+      resize_param->new_height_ = param->newHeight();
+      resize_param->new_width_ = param->newWidth();
+      resize_param->align_corners_ = param->alignCorners();
+      resize_param->preserve_aspect_ratio_ = param->preserveAspectRatio();
+      break;
+    }
+    case schema::PrimitiveType_ResizeNearestNeighbor: {
+      auto param_nearest = primitive->Value()->value_as_ResizeNearestNeighbor();
+      resize_param->new_height_ = param_nearest->newHeight();
+      resize_param->new_width_ = param_nearest->newWidth();
+      resize_param->align_corners_ = param_nearest->alignCorners();
+      resize_param->preserve_aspect_ratio_ = param_nearest->preserveAspectRatio();
+      break;
+    }
+    default:
+      break;
+  }
   return reinterpret_cast<OpParameter *>(resize_param);
 }
 
@@ -1300,6 +1314,8 @@ PopulateParameterRegistry::PopulateParameterRegistry() {
   populate_parameter_funcs_[schema::PrimitiveType_Nhwc2Nchw] = PopulateNhwc2NchwParameter;
   populate_parameter_funcs_[schema::PrimitiveType_Pad] = PopulatePadParameter;
   populate_parameter_funcs_[schema::PrimitiveType_Resize] = PopulateResizeParameter;
+  populate_parameter_funcs_[schema::PrimitiveType_ResizeBilinear] = PopulateResizeParameter;
+  populate_parameter_funcs_[schema::PrimitiveType_ResizeNearestNeighbor] = PopulateResizeParameter;
   populate_parameter_funcs_[schema::PrimitiveType_BatchToSpace] = PopulateBatchToSpaceParameter;
   populate_parameter_funcs_[schema::PrimitiveType_SpaceToDepth] = PopulateSpaceToDepthParameter;
   populate_parameter_funcs_[schema::PrimitiveType_SpaceToBatch] = PopulateSpaceToBatchParameter;

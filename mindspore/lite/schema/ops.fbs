@@ -326,6 +326,22 @@ table Resize {
     preserveAspectRatio: bool = false;
 }
 
+table ResizeNearestNeighbor {
+    format: Format = 0;
+    newHeight: long;
+    newWidth: long;
+    alignCorners: bool = false;
+    preserveAspectRatio: bool = false;
+}
+
+table ResizeBilinear {
+    format: Format = 0;
+    newHeight: long;
+    newWidth: long;
+    alignCorners: bool = false;
+    preserveAspectRatio: bool = false;
+}
+
 table DetectionPostProcess {
     format: Format = 0;
     inputSize: int;
