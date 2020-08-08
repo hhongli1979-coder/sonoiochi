@@ -34,7 +34,7 @@ static std::map<std::string, int> get_level {
 };
 
 bool IsPrint(int level) {
-  std::string env = std::getenv("MSLOG");
+  std::string env(std::getenv("MSLOG"));
   static int flag = 1;
   int ms_level = 1;
   if (get_level.find(env) != get_level.end()) {
