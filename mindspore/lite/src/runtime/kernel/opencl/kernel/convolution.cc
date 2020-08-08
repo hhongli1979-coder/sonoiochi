@@ -34,21 +34,21 @@ int ConvolutionOpenCLKernel::Init() {
     MS_LOG(ERROR) << "ConvolutionOpenCLKernel only support Batch=1!";
   }
 
-  auto io_NHWC = inputs_[0]->GetFormat() == schema::Format_NHWC && outputs_[0]->GetFormat() == schema::Format_NHWC;
-  auto io_NHWC4 = inputs_[0]->GetFormat() == schema::Format_NHWC4 && outputs_[0]->GetFormat() == schema::Format_NHWC4;
-  if (!io_NHWC && !io_NHWC4) {
-    MS_LOG(ERROR) << "input and output data_format is invalid!";
-  }
-  io_dataformat_ = inputs_[0]->GetFormat();
-
-  if (inputs_[1]->GetFormat() != schema::Format_KHWC) {
-    MS_LOG(ERROR) << "weight data_format is invalid!";
-  }
+  //  auto io_NHWC = inputs_[0]->GetFormat() == schema::Format_NHWC && outputs_[0]->GetFormat() == schema::Format_NHWC;
+  //  auto io_NHWC4 = inputs_[0]->GetFormat() == schema::Format_NHWC4 && outputs_[0]->GetFormat() ==
+  //  schema::Format_NHWC4;
+  //  if (!io_NHWC && !io_NHWC4) {
+  //    MS_LOG(ERROR) << "input and output data_format is invalid!";
+  //  }
+  io_dataformat_ = schema::Format_NHWC4;  // inputs_[0]->GetFormat();
+                                          //  if (inputs_[1]->GetFormat() != schema::Format_KHWC) {
+                                          //    MS_LOG(ERROR) << "weight data_format is invalid!";
+                                          //  }
 
   std::set<std::string> build_options;
   std::string source = convolution_source_fp32;
   std::string program_name = "convolution";
-  std::string kernel_name = io_NHWC4 ? "convolution_NHWC4_OHWIIO_float8" : "convolution_NHWC_OHWI";
+  std::string kernel_name = "convolution_NHWC4_OHWIIO_float8";  // "convolution_NHWC_OHWI";
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
 
   ocl_runtime->LoadSource(program_name, source);
@@ -57,6 +57,7 @@ int ConvolutionOpenCLKernel::Init() {
 
   return 0;
 }
+
 int ConvolutionOpenCLKernel::InitBuffer() {
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
   auto allocator = ocl_runtime->GetAllocator();
