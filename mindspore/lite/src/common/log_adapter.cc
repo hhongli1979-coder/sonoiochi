@@ -28,13 +28,13 @@
 namespace mindspore {
 constexpr const char *ANDROID_LOG_TAG = "MS_LITE";
 
-static std::map<std::string, int> get_level {
+static std::map<char *, int> get_level {
              {"DEBUG", 0}, {"INFO", 1},
              {"WARNING", 2}, {"ERROR", 3},
 };
 
 bool IsPrint(int level) {
-  std::string env(std::getenv("MSLOG"));
+  char *env = std::getenv("MSLOG");
   static int flag = 1;
   int ms_level = 1;
   if (get_level.find(env) != get_level.end()) {
