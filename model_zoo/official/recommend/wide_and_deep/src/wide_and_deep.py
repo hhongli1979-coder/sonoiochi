@@ -447,8 +447,8 @@ class SparseEmbeddingLookup(Cell):
         ori_shape = F.shape(indices)
         indices = self.reshape(indices, (-1))
         # padding the last raw of embedding table
-        self.pad_num = F.shape(sparse_param)[0] - 1 
-        index_sparse, index_dense = self.unique(indices, self.pad_num)
+        pad_num = F.shape(sparse_param)[0] - 1 
+        index_sparse, index_dense = self.unique(indices, pad_num)
         # the shape of sparse index is (batch size*filed size)
         dense_table = self.gatherv2(sparse_param, index_sparse, 0)
         index_dense = self.reshape(index_dense, ori_shape)

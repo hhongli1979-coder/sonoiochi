@@ -12,28 +12,24 @@ from mindspore._checkparam import Rel
 from .optimizer import Optimizer
 
 
-def find_moments_of_params(params, moments, prefix):
-    out = ()
-    for i in params:
-        for j in moments:
-            if j.name == prefix + "." + i.name:
-                out = out + (j,)
-    return out
+def _find_moment_of_param(param, moments, prefix):
+    for i in moments:
+        if i.name == prefix + "." + param.name:
+            return i
+    raise RuntimeError("Can not find the moment for parameter {}".format(param))
 
 
-_loop_up_update = C.MultitypeFuncGraph("_loop_up_update")
-@_loop_up_update.register("Tensor", "Tensor", "Tensor")
 def _loop_up_update(sparse_state, dense_state, index):
     op_gatherv2 = P.GatherV2()
     return F.assign(dense_state, op_gatherv2(sparse_state, index, 0))
 
 
-_scatter_nd_update = C.MultitypeFuncGraph("_scatter_nd_update")
-@_scatter_nd_update.register("Tensor", "Tensor", "Tensor")
 def _scatter_nd_update(sparse_state, dense_state, index):
     op_scatter = P.ScatterNdUpdate()
     return op_scatter(sparse_state, index, dense_state)
 
+
+_ftrl_opt = C.MultitypeFuncGraph("ftrl_opt")
 
 @_ftrl_opt.register("Function", "Number", "Number", "Number", "Tensor", "Tensor", "Tensor", "Tensor",
                     "Tensor", "Bool")
@@ -84,15 +80,15 @@ class SparseFTRL(Optimizer):
         grads = self.scale_grad(grads)
         lr = self.get_lr()
         # update dense moments
-        F.control_depend(F.partial(_loop_up_state, self.sparse_moments, indices, self.dense_moments), lr)
-        F.control_depend(F.partial(_loop_up_state, self.sparse_linear, indices, self.dense_linear), lr)
+        F.control_depend(_loop_up_state(self.sparse_moments, indices, self.dense_moments), lr)
+        F.control_depend(_loop_up_state(self.sparse_linear, indices, self.dense_linear), lr)
         success = self.map_(F.partial(_ftrl_opt, self.opt, self.l1, self.l2, self.lr_power, lr),
                             linear, grads, params, moments, self.ps_parameters)
         new_indices = self.reshape(indices, (-1, 1))
         # update sparse moments and parameters
-        F.control_depend(success, F.partial(_scatter_nd_update, self.sparse_moments, new_indices, self.dense_moments))
-        F.control_depend(success, F.partial(_scatter_nd_update, self.sparse_linear, new_indices, self.dense_linear))
-        F.control_depend(success, F.partial(_scatter_nd_update, self.sparse_tables, new_indices, self.dense_tables))
+        F.control_depend(success, _scatter_nd_update(self.sparse_moments, new_indices, self.dense_moments))
+        F.control_depend(success, _scatter_nd_update(self.sparse_linear, new_indices, self.dense_linear))
+        F.control_depend(success, _scatter_nd_update(self.sparse_tables, new_indices, self.dense_tables))
         return success
 
 
@@ -137,13 +133,14 @@ class SparseAdam(Optimizer):
         self.hyper_map = C.HyperMap()
         self.opt = P.Adam(use_locking, use_nesterov)
 
-        self.sparse_moment1 = sparse_tables.clone(prefix="moment1", init='zeros')
-        self.sparse_moment2 = sparse_tables.clone(prefix="moment2", init='zeros')
-        self.dense_moment1 = find_moments_of_params(dense_tables, self.moment1, "moment1")
-        self.dense_moment2 = find_moments_of_params(dense_tables, self.moment2, "moment2")
-        self.sparse_tables = sparse_tables
-        self.dense_tables = dense_tables
+        self.sparse_moment1 = sparse_table.clone(prefix="moment1", init='zeros')
+        self.sparse_moment2 = sparse_table.clone(prefix="moment2", init='zeros')
+        self.dense_moment1 = _find_moment_of_param(dense_table, self.moment1, "moment1")
+        self.dense_moment2 = _find_moment_of_param(dense_table, self.moment2, "moment2")
+        self.sparse_table = sparse_table
+        self.dense_table = dense_table
         self.reshape = P.Reshape()
+        self.unique = P.UniqueWithPad()
 
     def construct(self, gradients, indices):
         params = self.parameters
@@ -153,8 +150,8 @@ class SparseAdam(Optimizer):
         gradients = self.scale_grad(gradients)
         lr = self.get_lr()
         # update dense moments
-        F.control_depend(F.partial(_loop_up_state, self.sparse_moment1, indices, self.dense_moment1), lr)
-        F.control_depend(F.partial(_loop_up_state, self.sparse_moment2, indices, self.dense_moment2), lr)
+        F.control_depend(_loop_up_state(self.sparse_moment1, indices, self.dense_moment1), lr)
+        F.control_depend(_loop_up_state(self.sparse_moment2, indices, self.dense_moment2), lr)
         beta1_power = self.beta1_power * self.beta1
         self.beta1_power = beta1_power
         beta2_power = self.beta2_power * self.beta2
@@ -167,9 +164,11 @@ class SparseAdam(Optimizer):
             success = self.map_(F.partial(_adam_opt, self.opt, beta1_power, beta2_power,
                                             self.beta1, self.beta2, self.eps, lr),
                                 gradients, params, moment1, moment2, self.ps_parameters)
-        new_indices = self.reshape(indices, (-1, 1))
+        pad_num = F.shape(self.sparse_table)[0] - 1 
+        index_sparse, _ = self.unique(indices, pad_num)
+        new_indices = self.reshape(index_sparse, (-1, 1))
         # update sparse moments and parameters
-        F.control_depend(success, F.partial(_scatter_nd_update, self.sparse_moment1, new_indices, self.dense_moment1))
-        F.control_depend(success, F.partial(_scatter_nd_update, self.sparse_moment2, new_indices, self.dense_moment2))
-        F.control_depend(success, F.partial(_scatter_nd_update, self.sparse_tables, new_indices, self.dense_tables))
+        F.control_depend(success, _scatter_nd_update(self.sparse_moment1, new_indices, self.dense_moment1))
+        F.control_depend(success, _scatter_nd_update(self.sparse_moment2, new_indices, self.dense_moment2))
+        F.control_depend(success, _scatter_nd_update(self.sparse_table, new_indices, self.dense_table))
         return success
