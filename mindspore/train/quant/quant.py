@@ -311,7 +311,7 @@ class ExportToQuantInferNetwork:
     """
     __quant_op_name__ = ["TensorAdd", "Sub", "Mul", "RealDiv"]
 
-    def __init__(self, network, mean, std_dev, *inputs):
+    def __init__(self, network, mean, std_dev, *inputs, binary=False):
         network = validator.check_isinstance('network', network, (nn.Cell,))
         # quantize for inputs: q = f / scale + zero_point
         # dequantize for outputs: f = (q - zero_point) * scale
@@ -321,6 +321,7 @@ class ExportToQuantInferNetwork:
         self.network = copy.deepcopy(network)
         self.all_parameters = {p.name: p for p in self.network.get_parameters()}
         self.get_inputs_table(inputs)
+        self.binary = binary
 
     def get_inputs_table(self, inputs):
         """Get the support info for quant export."""
@@ -343,7 +344,7 @@ class ExportToQuantInferNetwork:
         w_minq_name = cell_core.fake_quant_weight.minq.name
         np_type = mstype.dtype_to_nptype(self.data_type)
         scale_w, zp_w = quant_utils.scale_zp_from_fack_quant_cell(cell_core.fake_quant_weight, np_type)
-        scale_a_out, _ = quant_utils.scale_zp_from_fack_quant_cell(fake_quant_a_out, np_type)
+        scale_a_out, z_a_out = quant_utils.scale_zp_from_fack_quant_cell(fake_quant_a_out, np_type)
         info = self.quant_info_table.get(w_minq_name, None)
         if info:
             fack_quant_a_in_op, minq_name = info
@@ -385,15 +386,19 @@ class ExportToQuantInferNetwork:
         weight = quant_utils.weight2int(weight, scale_w, zp_w)
         if bias is not None:
             bias = Tensor(scale_a_in * scale_w * bias, mstype.int32)
-        scale_deq = Tensor(scale_deq, mstype.float16)
+        scale_deq = Tensor(scale_deq)
         # get op
         if isinstance(cell_core, quant.DenseQuant):
             op_core = P.MatMul()
             weight = np.transpose(weight)
         else:
             op_core = cell_core.conv
-        weight = Tensor(weight, self.data_type)
-        block = quant.QuantBlock(op_core, weight, quant_op, dequant_op, scale_deq, bias, activation)
+        weight = Tensor(weight)
+        if self.binary:
+            block = quant.QuantBinaryBlock(op_core, weight, dequant_op, bias, activation,
+                                           scale_w, zp_w, scale_a_out, z_a_out, scale_a_in, zp_a_in)
+        else:
+            block = quant.QuantBlock(op_core, weight, quant_op, dequant_op, scale_deq, bias, activation)
         return block
 
     def _convert_quant2deploy(self, network):
@@ -466,7 +471,7 @@ def export(network, *inputs, file_name, mean=127.5, std_dev=127.5, file_format='
 
     network.set_train(False)
 
-    exporter = ExportToQuantInferNetwork(network, mean, std_dev, *inputs)
+    exporter = ExportToQuantInferNetwork(network, mean, std_dev, *inputs, binary=True)
     deploy_net = exporter.run()
     serialization.export(deploy_net, *inputs, file_name=file_name, file_format=file_format)
 
