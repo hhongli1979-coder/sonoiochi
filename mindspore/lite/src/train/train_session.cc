@@ -198,7 +198,7 @@ GraphId TrainSession::CompileGraph(NotNull<FuncGraphPtr> func_graph) {
 }
 
 void TrainSession::RunGraph(const GraphId &graph_id, const std::vector<lite::tensor::Tensor *> &inputs,
-                            std::vector<lite::tensor::Tensor *> &outputs) {
+                            std::vector<lite::tensor::Tensor *> *outputs) {
   auto &kernel_graph = graphs_[graph_id];
   MS_EXCEPTION_IF_NULL(kernel_graph);
   MS_LOG(INFO) << "Bind input output address";

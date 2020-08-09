@@ -17,7 +17,8 @@
 #ifndef MINDSPORE_LITE_SRC_ANF_IMPORTER_IMPORTER_FROM_META_GRAPH_H_
 #define MINDSPORE_LITE_SRC_ANF_IMPORTER_IMPORTER_FROM_META_GRAPH_H_
 
-// #include <memory>
+#include <memory>
+#include <map>
 #include "src/train/model_impl.h"
 #include "schema/model_generated.h"
 #include "src/common/anf_importer/anf_importer.h"
@@ -41,9 +42,8 @@ class AnfImporterFromMetaGraph : public AnfImporter {
  private:
   std::shared_ptr<ModelImpl> model_ = nullptr;
   std::map<int, AnfNodePtr> originator_;
-  int num_of_tensors_ =0;
+  int num_of_tensors_ = 0;
 };
 }  // namespace mindspore::lite
 
 #endif  // MINDSPORE_LITE_SRC_ANF_IMPORTER_IMPORTER_FROM_META_GRAPH_H_
-

@@ -15,6 +15,7 @@
  */
 
 #include <algorithm>
+#include "src/train/train_anf_session.h"
 #include "include/context.h"
 #include "mindspore/ccsrc/runtime/device/kernel_info.h"
 #include "mindspore/lite/src/train/train_session.h"
@@ -145,7 +146,6 @@ KernelGraphPtr TrainANFSession::NewKernelGraph() {
   return graph;
 }
 
-
 std::shared_ptr<KernelGraph> TrainANFSession::ConstructKernelGraph(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
   auto graph = NewKernelGraph();
@@ -184,7 +184,7 @@ GraphId TrainANFSession::CompileGraph(NotNull<FuncGraphPtr> func_graph) {
 }
 
 void TrainANFSession::RunGraph(const GraphId &graph_id, const std::vector<lite::tensor::Tensor *> &inputs,
-                            std::vector<lite::tensor::Tensor *> &outputs) {
+                               std::vector<lite::tensor::Tensor *> *outputs) {
   auto &kernel_graph = graphs_[graph_id];
   MS_EXCEPTION_IF_NULL(kernel_graph);
   MS_LOG(INFO) << "Bind input output address";
@@ -194,7 +194,7 @@ void TrainANFSession::RunGraph(const GraphId &graph_id, const std::vector<lite::
   //  Reorder(&execution_order);
   //  kernel_graph->set_execution_order(execution_order);
   MS_LOG(INFO) << "Run graph start";
-  auto ret = runtime_.Run(kernel_graph.get(), (std::vector<lite::tensor::Tensor *> &)inputs, outputs);
+  auto ret = runtime_.Run(kernel_graph.get(), (std::vector<lite::tensor::Tensor *> &)inputs, *outputs);
   if (!ret) {
     MS_LOG(EXCEPTION) << "Run graph failed";
   }

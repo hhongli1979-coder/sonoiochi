@@ -34,8 +34,7 @@ void AnfImporterFromMetaGraph::ConverterConstTensor() {
   for (size_t i = 0; i < num_of_tensors_; i++) {
     auto *tensor = meta_graph->allTensors()->GetAs<schema::Tensor>(i);
     MS_EXCEPTION_IF_NULL(tensor);
-    if ((tensor->nodeType() != schema::NodeType_ValueNode)&&
-	(tensor->nodeType() != schema::NodeType_Parameter)) {
+    if ((tensor->nodeType() != schema::NodeType_ValueNode) && (tensor->nodeType() != schema::NodeType_Parameter)) {
       continue;
     }
     MS_ASSERT(tensor->dims() != nullptr);
@@ -47,7 +46,7 @@ void AnfImporterFromMetaGraph::ConverterConstTensor() {
     auto type_id = static_cast<TypeId>(tensor->dataType());  // todo: check error
     auto type_ptr = TypeIdToType(type_id);
     auto abstractBase = std::make_shared<abstract::AbstractTensor>(type_ptr, shape);
-    //XXX TODO copy format
+    // XXX TODO copy format
     parameter->set_abstract(abstractBase);
     parameter->set_name(std::string("Parameter"));
 
@@ -76,12 +75,12 @@ int AnfImporterFromMetaGraph::ConverterCNode() {
   auto *meta_graph = model_->GetMetaGraph();
   MS_EXCEPTION_IF_NULL(meta_graph);
 
-  //Crate CNode -- Order of inputs is as follows 
-  //First input should be the Primitive
-  //Then we have CNodes that contribute to this CNode
-  //Finally we Have the parameters
+  // Crate CNode -- Order of inputs is as follows
+  // First input should be the Primitive
+  // Then we have CNodes that contribute to this CNode
+  // Finally we Have the parameters
 
-  //first itteration -- create CNode with primitive, create originator map
+  // first itteration -- create CNode with primitive, create originator map
   for (size_t i = 0; i < meta_graph->nodes()->size(); i++) {
     auto cNode = meta_graph->nodes()->GetAs<schema::CNode>(i);
     MS_EXCEPTION_IF_NULL(cNode);
@@ -91,8 +90,8 @@ int AnfImporterFromMetaGraph::ConverterCNode() {
       return RET_ERROR;
     }
     auto value_node = NewValueNode(prim);
-    //auto prim_name = std::string("PrimitivePy: ") + std::string(cNode->name()->c_str());
-    //value_node->set_fullname_with_scope(prim_name);
+    // auto prim_name = std::string("PrimitivePy: ") + std::string(cNode->name()->c_str());
+    // value_node->set_fullname_with_scope(prim_name);
     std::vector<AnfNodePtr> op_inputs = {value_node};
 
     auto cnode = model_->NewCNode(op_inputs);
@@ -102,11 +101,11 @@ int AnfImporterFromMetaGraph::ConverterCNode() {
 
     for (size_t j = 0; j < cNode->outputIndex()->size(); j++) {
       int tensor_id = cNode->outputIndex()->data()[j];
-      originator_[tensor_id]=cnode;
+      originator_[tensor_id] = cnode;
     }
   }
-  //second itteration -- fill in input CNodes and Parameters
-  //populate map
+  // second itteration -- fill in input CNodes and Parameters
+  // populate map
   for (size_t i = 0; i < meta_graph->nodes()->size(); i++) {
     std::vector<int> input;
     std::vector<int> output;
@@ -126,18 +125,16 @@ int AnfImporterFromMetaGraph::ConverterCNode() {
       input.push_back(tensor_id);
       auto *tensor = meta_graph->allTensors()->GetAs<schema::Tensor>(tensor_id);
       MS_EXCEPTION_IF_NULL(tensor);
-      if ((tensor->nodeType() == schema::NodeType_Parameter)&&
-          (originator_[tensor_id] != nullptr)) {
+      if ((tensor->nodeType() == schema::NodeType_Parameter) && (originator_[tensor_id] != nullptr)) {
         cnode->add_input(originator_[tensor_id]);
       }
     }
-    //finally add all the Parameters (which are ValueNodes)
+    // finally add all the Parameters (which are ValueNodes)
     for (size_t j = 0; j < cNode->inputIndex()->size(); j++) {
       tensor_id = cNode->inputIndex()->data()[j];
       auto *tensor = meta_graph->allTensors()->GetAs<schema::Tensor>(tensor_id);
       MS_EXCEPTION_IF_NULL(tensor);
-      if ((tensor->nodeType() == schema::NodeType_ValueNode)&&
-          (GetNode(tensor_id) != nullptr)) {
+      if ((tensor->nodeType() == schema::NodeType_ValueNode) && (GetNode(tensor_id) != nullptr)) {
         cnode->add_input(GetNode(tensor_id));
       }
     }
@@ -156,12 +153,11 @@ void AnfImporterFromMetaGraph::AddReturnCNode() {
   std::vector<int> output;
   std::vector<AnfNodePtr> op_inputs;
   auto value_node = NewValueNode(prim::kPrimReturn);
-  //value_node->set_fullname_with_scope("Primitive");
+  // value_node->set_fullname_with_scope("Primitive");
   op_inputs.push_back(value_node);
-  for (int i=0; i < meta_graph->outputIndex()->size(); i++) {
+  for (int i = 0; i < meta_graph->outputIndex()->size(); i++) {
     auto prev_cnode = originator_[meta_graph->outputIndex()->data()[i]];
-    if (prev_cnode != nullptr)
-      op_inputs.push_back(prev_cnode);
+    if (prev_cnode != nullptr) op_inputs.push_back(prev_cnode);
     input.push_back(meta_graph->outputIndex()->data()[i]);
   }
   auto cnode = model_->NewCNode(op_inputs);
@@ -171,4 +167,3 @@ void AnfImporterFromMetaGraph::AddReturnCNode() {
 }
 FuncGraphPtr AnfImporterFromMetaGraph::GetResult() { return this->model_; }
 }  // namespace mindspore::lite
-

@@ -33,15 +33,16 @@ class LiteInferKernelRuntime {
   LiteInferKernelRuntime() = default;
   ~LiteInferKernelRuntime() = default;
 
-  bool Run(session::KernelGraph *graph, std::vector<tensor::Tensor *> &inputs, std::vector<tensor::Tensor *> &outputs);
+  bool Run(session::KernelGraph *graph, const std::vector<tensor::Tensor *> &inputs,
+           std::vector<tensor::Tensor *> *outputs);
 
   void AssignKernelAddress(session::KernelGraph *graph) {}
 
  protected:
-  void BindInputOutput(const session::KernelGraph *graph, std::vector<tensor::Tensor *> &inputs,
-                       std::vector<tensor::Tensor *> &outputs);
+  void BindInputOutput(const session::KernelGraph *graph, const std::vector<tensor::Tensor *> &inputs,
+                       std::vector<tensor::Tensor *> *outputs);
 
-  std::vector<CNodePtr> GetGraphInputs(std::vector<CNodePtr> &execution_order);
+  std::vector<CNodePtr> GetGraphInputs(const std::vector<CNodePtr> &execution_order);
 };
 
 }  // namespace mindspore::lite

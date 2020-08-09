@@ -39,13 +39,13 @@ struct KernelRelation {
 
 class TrainSession {
  public:
-  TrainSession(lite::Context * context) { Init(context); }
+  explicit TrainSession(lite::Context * context) { Init(context); }
   ~TrainSession() = default;
 
   GraphId CompileGraph(NotNull<FuncGraphPtr> func_graph);
 
   void RunGraph(const GraphId &graph_id, const std::vector<lite::tensor::Tensor *> &inputs,
-                std::vector<lite::tensor::Tensor *> &outputs);
+                std::vector<lite::tensor::Tensor *> *outputs);
 
   // void RunGraph(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs, VectorRef *outputs) override
   // {};
