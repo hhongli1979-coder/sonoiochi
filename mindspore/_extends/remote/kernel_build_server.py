@@ -14,35 +14,21 @@
 # ============================================================================
 """kernel build server"""
 import os
-import sys
 import time
-from mindspore._extends.parallel_compile.tbe_compiler.tbe_process import create_tbe_parallel_compiler, op_select_format, check_supported
-
-class TbeBuilder:
-    """Tbe building wrapper"""
-
-    def __init__(self):
-        self.tbe_builder = create_tbe_parallel_compiler()
-
-    def start(self, json):
-        return self.tbe_builder.start_compile_op(json)
-
-    def wait(self):
-        return self.tbe_builder.wait_one()
-
-    def reset(self):
-        self.tbe_builder.reset_task_info()
-
-    def exit(self):
-        self.tbe_builder.exit()
 
 class Messager:
     '''Messager'''
 
-    def __init__(self):
-        logger.info('[TRACE]', 'Messager init...')
+    def __init__(self, fdin, fdout):
+        self.fdin = fdin
+        self.fdout = fdout
+        self.fin = os.fdopen(fdin, "r")
+        self.fout = os.fdopen(fdout, "w")
         self.message = ''
-        self.tbe_builder = TbeBuilder()
+
+    def __del__(self):
+        os.close(self.fdin)
+        os.close(self.fdout)
 
     def get_message(self):
         """
@@ -55,7 +41,7 @@ class Messager:
             # Not read by input() anymore
             res = self.fin.readline()
             if not res:
-                logger.info('[TRACE]', "read <empty>")
+                logger.debug('[TRACE]', "read nothing...")
                 self.exit()
             if res[len(res) - 1] == '\n':
                 res = res[0:len(res)-1]
@@ -65,7 +51,7 @@ class Messager:
             self.exit()
         finally:
             pass
-        if self.message == '' or self.message == 'FIN':
+        if self.message == '' or self.message == 'FINISH':
             self.send_ack()
             self.exit()
         return self.message
@@ -106,55 +92,6 @@ class Messager:
         else:
             self.send_res('ERR')
 
-    def handle(self):
-        """
-        Communicate with remote
-        """
-        arg = self.get_message()
-        if arg == 'START':
-            self.send_ack()
-            json = self.get_message()
-            res = self.tbe_builder.start(json)
-            self.send_res(res)
-        elif arg == 'WAIT':
-            self.send_ack()
-            task_id, res, pre = self.tbe_builder.wait()
-            logger.debug('[TRACE]', str(task_id) + '/' + str(res) + '/' + str(pre))
-            if self.get_message() != 'CONT':
-                self.send_ack(False)
-                self.exit()
-            self.send_res(task_id)
-            if self.get_message() != 'CONT':
-                self.send_ack(False)
-                self.exit()
-            self.send_res(res)
-            if self.get_message() != 'CONT':
-                self.send_ack(False)
-                self.exit()
-            self.send_res(pre)
-        elif arg == 'RESET':
-            self.tbe_builder.reset()
-            self.send_ack()
-        elif arg == 'FORMAT':
-            self.send_ack()
-            json = self.get_message()
-            self.send_res(op_select_format(json))
-        elif arg == 'SUPPORT':
-            self.send_ack()
-            json = self.get_message()
-            logger.debug('[SUPPORT]', json)
-            try:
-                res = check_supported(json)
-            except json.decoder.JSONDecodeError:
-                self.send_ack(False)
-                self.exit()
-            finally:
-                pass
-            self.send_res(res)
-        else:
-            self.send_ack(False)
-            self.exit()
-
     def loop(self):
         """
         Messaging loop
@@ -162,25 +99,31 @@ class Messager:
         while True:
             self.handle()
 
-    def exit(self):
-        os.close(self.fdin)
-        os.close(self.fdout)
-        self.tbe_builder.reset()
-        self.tbe_builder.exit()
-        logger.info('[TRACE]', 'Messager Exit...')
-        exit()
-
-    def run(self, fdin, fdout):
-        self.fdin = fdin
-        self.fdout = fdout
-        self.fin = os.fdopen(fdin, "r")
-        self.fout = os.fdopen(fdout, "w")
+    def run(self):
         self.loop()
+
+    def handle(self):
+        """
+        A interface communicates with remote.
+
+        Note:
+            All subclasses should override this interface.
+        """
+        raise NotImplementedError
+
+    def exit(self):
+        """
+        A interface handles the procedure before exit.
+
+        Note:
+            All subclasses should override this interface.
+        """
+        raise NotImplementedError
 
 class Logger:
     """
     Replace dummy 'logger' to output log as below:
-    logger = Logger("remote_kernel_build_" + time.strftime("%Y_%m_%d_%H_%M_%S", time.localtime()) + ".log")
+    logger = Logger(0, True, "remote_kernel_build_" + time.strftime("%Y_%m_%d_%H_%M_%S", time.localtime()) + ".log")
     """
     def __init__(self, level=1, dumpfile=False, filename='Logger.log'):
         """
@@ -225,11 +168,7 @@ class DummyLogger:
     def info(self, tag, msg):
         pass
 
-logger = Logger()
+logger = DummyLogger()
 
-if __name__ == '__main__':
-    if len(sys.argv) != 3:
-        raise Exception('Incorrect argv: {}'.format(sys.argv))
-    logger.debug('[TRACE]', 'argv: ' + str(sys.argv))
-    messager = Messager()
-    messager.run(int(sys.argv[1]), int(sys.argv[2]))
+def get_logger():
+    return logger

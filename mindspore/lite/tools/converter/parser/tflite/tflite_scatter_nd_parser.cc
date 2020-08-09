@@ -28,6 +28,7 @@ STATUS TfliteScatterNdParser::Parse(const std::unique_ptr<tflite::OperatorT> &tf
                                     schema::CNodeT *op, TensorCache *tensor_cache, bool quantizedModel) {
   MS_LOG(INFO) << "parse TfliteScatterNdParser";
   std::unique_ptr<schema::ScatterNDT> attr(new schema::ScatterNDT());
+
   const auto &tflite_attr = tfliteOp->builtin_options.AsScatterNdOptions();
   if (tflite_attr == nullptr) {
     MS_LOG(ERROR) << "get op: " << op->name << " attr failed";
@@ -39,6 +40,8 @@ STATUS TfliteScatterNdParser::Parse(const std::unique_ptr<tflite::OperatorT> &tf
     MS_LOG(DEBUG) << i;
   }
    */
+  // in tflite, kIndices = 0, kUpdates = 1, kShape = 2
+  // in mslite, kScatterShapeIndex = 0, kScatterIndicesIndex = 1, kScatterUpdateIndex = 2;
   std::swap(op->inputIndex[0], op->inputIndex[2]);
   std::swap(op->inputIndex[1], op->inputIndex[2]);
   /*

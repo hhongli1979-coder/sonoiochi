@@ -144,6 +144,7 @@ extern const char kFuncGraphFlagUndetermined[];
 class FuncGraph : public FuncGraphBase {
  public:
   FuncGraph();
+  using Drawer = std::function<void(const std::string &, const FuncGraphPtr &)>;
 
   ~FuncGraph() override = default;
   MS_DECLARE_PARENT(FuncGraph, FuncGraphBase);
@@ -169,7 +170,9 @@ class FuncGraph : public FuncGraphBase {
 
   // create a cnode with given inputs, bound to this graph, and set to specific scope
   CNodePtr NewCNodeWithScope(const std::vector<AnfNodePtr> &inputs, const ScopePtr &scope);
+  virtual CNodePtr NewCNode(const PrimitivePtr &primitive, const std::vector<AnfNodePtr> &prim_inputs);
 
+  virtual ParameterPtr add_parameter(const tensor::MetaTensorPtr &meta_tensor);
   // Functions for handling variable argument, keyword-only arguments and variable keyword argument
   AnfNodePtr GetDefaultValueByName(const std::string &name);
   void set_param_default_value(const std::string &name, const AnfNodePtr &node) {
@@ -331,6 +334,7 @@ class FuncGraph : public FuncGraphBase {
   std::unordered_map<AnfNodePtr, AnfNodePtr> &make_ref_params() { return make_ref_params_; }
 
   std::unordered_map<std::string, ValuePtr> attrs_;
+  std::vector<BaseShapePtr> joined_shapes_;
   std::unordered_map<std::string, FuncGraphTransform> transforms_;
   // parameter default value
   std::map<std::string, AnfNodePtr> parameter_default_value_;
@@ -348,6 +352,7 @@ class FuncGraph : public FuncGraphBase {
 
   bool stub() const { return stub_; }
   void set_stub(bool stub) { stub_ = stub; }
+  static void set_drawer(Drawer drawer) { drawer_ = drawer; }
 
  private:
   // graph is manipulated by manager and others
@@ -408,6 +413,7 @@ class FuncGraph : public FuncGraphBase {
   // CNode order which relates to origin code order
   std::list<CNodePtr> order_;
   bool stub_;
+  inline static Drawer drawer_ = nullptr;
 };
 
 inline CNodePtr NewCNode(const std::vector<AnfNodePtr> &inputs, const FuncGraphPtr &fg) {

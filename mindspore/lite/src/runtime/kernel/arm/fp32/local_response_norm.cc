@@ -29,13 +29,7 @@ using mindspore::schema::PrimitiveType_LocalResponseNormalization;
 
 namespace mindspore::kernel {
 
-int LocalResponseNormCPUKernel::Init() {
-  depth_radius_ = (reinterpret_cast<LocalResponseNormParameter *>(opParameter))->depth_radius_;
-  bias_ = (reinterpret_cast<LocalResponseNormParameter *>(opParameter))->bias_;
-  alpha_ = (reinterpret_cast<LocalResponseNormParameter *>(opParameter))->alpha_;
-  beta_ = (reinterpret_cast<LocalResponseNormParameter *>(opParameter))->beta_;
-  return RET_OK;
-}
+int LocalResponseNormCPUKernel::Init() { return RET_OK; }
 
 int LocalResponseNormCPUKernel::ReSize() { return RET_OK; }
 
@@ -60,7 +54,8 @@ int LocalResponseNormCPUKernel::DoLocalResponseNorm(int task_id) {
   input_ptr += stride * task_id * channel;
   output_ptr += stride * task_id * channel;
 
-  auto error_code = LocalResponseNorm(input_ptr, count, channel, output_ptr, depth_radius_, bias_, alpha_, beta_);
+  auto error_code = LocalResponseNorm(input_ptr, count, channel, output_ptr,
+                                      reinterpret_cast<LocalResponseNormParameter *>(opParameter));
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "DoLocalResponseNorm error task_id[" << task_id << "] error_code[" << error_code << "]";
     return RET_ERROR;
@@ -79,6 +74,11 @@ int LocalResponseNormRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
 }
 
 int LocalResponseNormCPUKernel::Run() {
+  auto prepare_ret = Prepare();
+  if (prepare_ret != RET_OK) {
+    MS_LOG(ERROR) << "Prepare fail!ret: " << prepare_ret;
+    return prepare_ret;
+  }
   int error_code = LiteBackendParallelLaunch(LocalResponseNormRun, this, thread_count_);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "LocalResponseNorm function error error_code[" << error_code << "]";
@@ -90,11 +90,12 @@ int LocalResponseNormCPUKernel::Run() {
 kernel::LiteKernel *CpuLocalResponseNormFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
                                                           const std::vector<lite::tensor::Tensor *> &outputs,
                                                           OpParameter *opParameter, const lite::Context *ctx,
-                                                          const kernel::KernelKey &desc) {
+                                                          const kernel::KernelKey &desc,
+                                                          const lite::Primitive *primitive) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_LocalResponseNormalization);
 
-  auto *kernel = new (std::nothrow) LocalResponseNormCPUKernel(opParameter, inputs, outputs, ctx);
+  auto *kernel = new (std::nothrow) LocalResponseNormCPUKernel(opParameter, inputs, outputs, ctx, primitive);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "new LocalResponseNormCPUKernel fail!";
     return nullptr;

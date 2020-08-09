@@ -15,7 +15,7 @@
  */
 
 #include "src/runtime/kernel/arm/int8/convolution_3x3_int8.h"
-#include "src/runtime/kernel/arm/opclib/int8/conv_int8.h"
+#include "src/runtime/kernel/arm/nnacl/int8/conv_int8.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
@@ -108,6 +108,7 @@ int Convolution3x3Int8CPUKernel::InitTmpBuffer() {
   int output_w = conv_param_->output_w_;
   int output_h = conv_param_->output_h_;
 
+  /*=============================tile_buffer_============================*/
   size_t tile_buffer_size = thread_count_ * TILE_NUM * 16 * ic8 * C8NUM * sizeof(int16_t);
   tile_buffer_ = reinterpret_cast<int16_t *>(malloc(tile_buffer_size));
   if (tile_buffer_ == nullptr) {
@@ -116,6 +117,7 @@ int Convolution3x3Int8CPUKernel::InitTmpBuffer() {
   }
   memset(tile_buffer_, 0, tile_buffer_size);
 
+  /*=============================block_unit_buffer_============================*/
   size_t block_unit_buffer_size = thread_count_ * 4 * 4 * C8NUM * sizeof(int16_t);
   block_unit_buffer_ = reinterpret_cast<int16_t *>(malloc(block_unit_buffer_size));
   if (block_unit_buffer_ == nullptr) {
@@ -124,6 +126,7 @@ int Convolution3x3Int8CPUKernel::InitTmpBuffer() {
   }
   memset(block_unit_buffer_, 0, block_unit_buffer_size);
 
+  /*=============================tmp_dst_buffer_============================*/
   size_t tmp_dst_buffer_size = thread_count_ * TILE_NUM * 16 * oc4 * C4NUM * sizeof(int32_t);
   tmp_dst_buffer_ = reinterpret_cast<int32_t *>(malloc(tmp_dst_buffer_size));
   if (tmp_dst_buffer_ == nullptr) {
@@ -132,6 +135,7 @@ int Convolution3x3Int8CPUKernel::InitTmpBuffer() {
   }
   memset(tmp_dst_buffer_, 0, tmp_dst_buffer_size);
 
+  /*=============================tmp_out_============================*/
   size_t tmp_out_size = oc4 * C4NUM * output_batch * output_w * output_h * sizeof(uint8_t);
   tmp_out_ = reinterpret_cast<int8_t *>(malloc(tmp_out_size));
   if (tmp_out_ == nullptr) {
@@ -140,6 +144,7 @@ int Convolution3x3Int8CPUKernel::InitTmpBuffer() {
   }
   memset(tmp_out_, 0, tmp_out_size);
 
+  /*=============================input_data_============================*/
   size_t c8_input_size = in_batch * input_h * input_w * ic8 * C8NUM * sizeof(int16_t);
   input_data_ = reinterpret_cast<int16_t *>(malloc(c8_input_size));
   if (input_data_ == nullptr) {
@@ -156,6 +161,10 @@ void Convolution3x3Int8CPUKernel::ConfigInputOutput() {
 }
 
 int Convolution3x3Int8CPUKernel::Init() {
+  if (context_->infer_shape_interrupt_ && !context_->running_) {
+    SetNeedReInit();
+    return RET_OK;
+  }
   auto ret = ConvolutionBaseCPUKernel::Init();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ConvolutionBase init failed.";
@@ -227,6 +236,11 @@ int Convolution3x3Int8Impl(int task_id, LiteParallelGroupEnv *penv, void *cdata)
 }
 
 int Convolution3x3Int8CPUKernel::Run() {
+  auto ret = Prepare();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Prepare failed.";
+    return RET_ERROR;
+  }
   auto input_addr = reinterpret_cast<int8_t *>(inputs_.at(kInputIndex)->Data());
   PackInputToC8Int8(input_addr, input_data_, conv_param_);
 
@@ -238,4 +252,3 @@ int Convolution3x3Int8CPUKernel::Run() {
   return RET_OK;
 }
 }  // namespace mindspore::kernel
-

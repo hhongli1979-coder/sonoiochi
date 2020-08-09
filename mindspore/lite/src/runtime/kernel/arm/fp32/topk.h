@@ -18,26 +18,26 @@
 
 #include <vector>
 #include "src/lite_kernel.h"
-#include "src/runtime/kernel/arm/opclib/topk.h"
+#include "src/runtime/kernel/arm/nnacl/fp32/topk.h"
 
 namespace mindspore::kernel {
 class TopKCPUKernel : public LiteKernel {
  public:
   explicit TopKCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                         const std::vector<lite::tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs) {
-    topk_parameter_ = reinterpret_cast<TopkParameter *>(parameter);
+                         const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx,
+                         const lite::Primitive *primitive)
+      : LiteKernel(parameter, inputs, outputs, ctx, primitive) {}
+  ~TopKCPUKernel() override {
+    TopkParameter *parameter = reinterpret_cast<TopkParameter *>(opParameter);
+    free(parameter->topk_node_list_);
   }
-  ~TopKCPUKernel() override {}
 
   int Init() override;
   int ReSize() override;
   int Run() override;
 
  private:
-  TopkParameter *topk_parameter_;
 };
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_TOPK_H_
-

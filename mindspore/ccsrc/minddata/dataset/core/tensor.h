@@ -33,17 +33,26 @@
 #include "pybind11/stl.h"
 #endif
 
-#include "common/utils.h"
+#include "utils/ms_utils.h"
 #include "minddata/dataset/core/constants.h"
 #include "minddata/dataset/core/data_type.h"
 #include "minddata/dataset/core/tensor_shape.h"
 #include "minddata/dataset/util/status.h"
+#ifndef ENABLE_ANDROID
 #include "proto/example.pb.h"
+#else
+#include "minddata/dataset/include/de_tensor.h"
+#endif
 
 #ifdef ENABLE_PYTHON
 namespace py = pybind11;
 #endif
 namespace mindspore {
+#ifdef ENABLE_ANDROID
+namespace tensor {
+class DETensor;
+}  // namespace tensor
+#endif
 namespace dataset {
 class Tensor;
 template <typename T>
@@ -117,6 +126,7 @@ class Tensor {
   static Status CreateFromNpArray(const py::array &arr, TensorPtr *out);
 #endif
 
+#ifndef ENABLE_ANDROID
   /// Create a tensor of type DE_STRING from a BytesList.
   /// \param[in] bytes_list protobuf's Bytelist
   /// \param[in] shape shape of the outout tensor
@@ -134,6 +144,7 @@ class Tensor {
   /// \return Status Code
   static Status CreateFromByteList(const dataengine::BytesList &bytes_list, const TensorShape &shape,
                                    const DataType &type, dsize_t pad_size, TensorPtr *out);
+#endif
 
   /// Create a Tensor from a given list of values.
   /// \tparam type of the values to be inserted.
@@ -319,8 +330,10 @@ class Tensor {
   /// Ex: shape <2,3>, inserting into index {0} will replace the first row. index {1,2} will replace the last cell.
   /// \param index
   /// \param input
+  /// \param partial_insert: boolean to determine if insertion along the full axis is enforced
   /// \return Status code
-  Status InsertTensor(const std::vector<dsize_t> &index, const std::shared_ptr<Tensor> &input);
+  Status InsertTensor(const std::vector<dsize_t> &index, const std::shared_ptr<Tensor> &input,
+                      const bool partial_insert = false);
 
   /// Find the address of the given index. Used in InsertTensor.
   /// Example:
@@ -381,9 +394,6 @@ class Tensor {
 
   static Status GetBufferInfo(Tensor *t, py::buffer_info *out);
 #endif
-
-  /// Concatenate based on given tensor, can fill in current tensor with a smaller one, unlike InsertTensor
-  Status Concatenate(const std::vector<dsize_t> &index, const std::shared_ptr<Tensor> &input);
 
   /// TensorIterator is a linear iterator that can be used to iterate over the elements of the Tensor
   /// The order  elements  is as the memory layout (i.e., row-major) [[1,2,3],[4,5,6] --> 1,2,3,4,5,6
@@ -649,6 +659,9 @@ class Tensor {
   unsigned char *data_end_ = nullptr;
 
  private:
+#ifdef ENABLE_ANDROID
+  friend class tensor::DETensor;
+#endif
   /// Copy raw data of a array based on shape and strides to the destination pointer
   /// \param dst [out] Pointer to the destination array where the content is to be copied
   /// \param[in] src Pointer to the source of strided array to be copied

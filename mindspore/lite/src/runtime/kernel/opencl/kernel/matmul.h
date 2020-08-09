@@ -19,8 +19,9 @@
 
 #include <vector>
 
-#include "src/lite_kernel.h"
-#include "src/runtime/kernel/arm/opclib/conv_parameter.h"
+
+#include "src/runtime/kernel/opencl/opencl_kernel.h"
+#include "src/runtime/kernel/arm/nnacl/conv_parameter.h"
 #include "src/runtime/opencl/opencl_runtime.h"
 
 #ifdef ENABLE_FP16
@@ -35,7 +36,7 @@ class MatMulOpenCLKernel : public LiteKernel {
  public:
   explicit MatMulOpenCLKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
                               const std::vector<lite::tensor::Tensor *> &outputs, bool hasBias)
-      : LiteKernel(parameter, inputs, outputs) {
+      : LiteKernel(parameter, inputs, outputs, nullptr, nullptr) {
     hasBias_ = hasBias;
   }
   ~MatMulOpenCLKernel() override{};

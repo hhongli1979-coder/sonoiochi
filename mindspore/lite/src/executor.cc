@@ -15,7 +15,7 @@
  */
 
 #include "mindspore/lite/src/executor.h"
-#include "src/runtime/kernel/arm/opclib/pack.h"
+#include "src/runtime/kernel/arm/nnacl/pack.h"
 #include "include/errorcode.h"
 #include "src/common/ms_tensor_utils.h"
 
@@ -37,13 +37,9 @@ int Executor::Run(std::vector<tensor::Tensor *> &inputs, std::vector<tensor::Ten
   kernel::LiteKernelUtil::InitTensorRefCount(kernels);
   for (auto *kernel : kernels) {
     MS_ASSERT(nullptr != kernel);
-    auto &outputs = kernel->GetOutputs();
-    for (auto *output : outputs) {
-      MS_ASSERT(nullptr != output);
-      output->MallocData();
-    }
     session::CallBackParam callbackParam;
-    callbackParam.name_callback_aram = kernel->Name();
+    callbackParam.name_callback_param = kernel->Name();
+    callbackParam.type_callback_param = kernel->type_str();
 
     if (before != nullptr) {
       if (!before(PackToMSTensors(kernel->GetInputs()), PackToMSTensors(kernel->GetOutputs()), callbackParam)) {
@@ -82,6 +78,8 @@ int Executor::TransformTensorLayout(tensor::Tensor *tensor, schema::Format dst_f
       return TransformTensorLayoutUint8(tensor, dst_format, allocator);
     case kNumberTypeFloat32:
       return TransformTensorLayoutFp32(tensor, dst_format, allocator);
+    default:
+      return RET_ERROR;
   }
   return RET_OK;
 }

@@ -16,8 +16,8 @@
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
 #include "mindspore/lite/src/runtime/kernel/arm/int8/matmul_int8.h"
-#include "mindspore/lite/src/runtime/kernel/arm/opclib/quantization/quantize.h"
-#include "mindspore/lite/src/runtime/kernel/arm/opclib/common_func.h"
+#include "mindspore/lite/src/runtime/kernel/arm/nnacl/quantization/quantize.h"
+#include "mindspore/lite/src/runtime/kernel/arm/nnacl/common_func.h"
 #include "mindspore/lite/src/kernel_registry.h"
 #include "mindspore/lite/src/lite_kernel.h"
 
@@ -108,7 +108,7 @@ TEST_F(TestMatmulInt8, mmint8) {
   auto ctx = new lite::Context;
   ctx->thread_num_ = 2;
   kernel::MatmulInt8CPUKernel *mm =
-    new kernel::MatmulInt8CPUKernel(reinterpret_cast<OpParameter *>(matmul_param), inputs_, outputs_, ctx);
+    new kernel::MatmulInt8CPUKernel(reinterpret_cast<OpParameter *>(matmul_param), inputs_, outputs_, ctx, nullptr);
 
   mm->Init();
   mm->Run();

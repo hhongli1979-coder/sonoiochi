@@ -15,25 +15,22 @@
 
 """Parameter for cell."""
 from copy import copy
-from mindspore import context
 from .._c_expression import ParamValue
 from . import dtype as mstype
 from .initializer import initializer, Initializer
 from .tensor import Tensor, MetaTensor
 from .._checkparam import _check_str_by_regular
 from ..parallel._tensor import _get_slice_index
+from ..parallel._auto_parallel_context import auto_parallel_context
 
 __all__ = ['Parameter', 'ParameterTuple']
 
 PARAMETER_NAME_DEFAULT = "Parameter"
 PARAMETER_NAME_PREFIX_MAX_LEN = 1024
 
-
-def _check_type(x):
-    """Check input data type"""
-    if not isinstance(x, Parameter):
-        raise ValueError("Should be `Parameter` collection.")
-    return True
+def _is_in_parallel_mode():
+    """Get parallel mode."""
+    return auto_parallel_context().get_parallel_mode() in ["semi_auto_parallel", "auto_parallel"]
 
 
 class Parameter(MetaTensor):
@@ -42,10 +39,10 @@ class Parameter(MetaTensor):
 
     After initialized `Parameter` is a subtype of `Tensor`.
 
-    In graph mode, if init `Parameter` by  a `Initializer`, the type of Parameter will be a `MetaTensor`
-    not a `Tensor`. `MetaTensor` only save the shape type info of a tensor with no memory usage. The shape
-    can be change while compile for auto-parallel. Call `init_data` will return a Tensor Parameter with
-    initialized data.
+    In auto_parallel mode of  "semi_auto_parallel" and "auto_parallel", if init `Parameter` by
+    a `Initializer`, the type of Parameter will be a `MetaTensor` not a `Tensor`. `MetaTensor`
+    only save the shape type info of a tensor with no memory usage. The shape can be change while
+    compile for auto-parallel. Call `init_data` will return a Tensor Parameter with initialized data.
 
     Note:
         Each parameter of Cell is represented by Parameter class.
@@ -56,7 +53,7 @@ class Parameter(MetaTensor):
         name (str): Name of the child parameter.
         requires_grad (bool): True if the parameter requires gradient. Default: True.
         layerwise_parallel (bool): A kind of model parallel mode. When layerwise_parallel is true in paralle mode,
-            broadcast and gradients communication would not be applied on parameters. Default: False.
+            broadcast and gradients communication would not be applied to parameters. Default: False.
     """
     __base_type__ = {}
 
@@ -67,7 +64,7 @@ class Parameter(MetaTensor):
         input_class.__init__(obj, *class_init_args)
         # it's better to make the Initializer a kind of metatensor.
         obj.init_mode = None
-        if isinstance(default_input, Initializer):
+        if not isinstance(obj, Tensor):
             obj.init_mode = default_input
         return obj
 
@@ -112,11 +109,10 @@ class Parameter(MetaTensor):
         if isinstance(data, bool):
             raise ValueError('Parameter data can not be `bool`')
         if isinstance(data, Initializer):
-            if context.get_context("mode") == context.PYNATIVE_MODE:
-                # always init data while in pynative mode.
-                data = data.to_tensor()
-            else:
+            if _is_in_parallel_mode():
+                # do not init data while in auto parallel.
                 return (MetaTensor, data.dtype, data.shape)
+            data = data.to_tensor()
         if isinstance(data, Tensor):
             # make a copy of Tensor to init the parameter
             return (Tensor, data.asnumpy(),)
@@ -127,9 +123,9 @@ class Parameter(MetaTensor):
         return (Tensor, data)
 
     def __str__(self):
-        value_str = MetaTensor.__repr__(self)
+        value_str = MetaTensor.__str__(self)
         if isinstance(self, Tensor):
-            value_str = Tensor.__repr__(self)
+            value_str = Tensor.__str__(self)
         return f'Parameter (name={self._value.name}, value={value_str})'
 
     def __repr__(self):
@@ -200,7 +196,7 @@ class Parameter(MetaTensor):
 
     @property
     def is_init(self):
-        """Get init status of the parameter."""
+        """Get the initialization status of the parameter."""
         return self._is_init
 
     @is_init.setter
@@ -235,8 +231,6 @@ class Parameter(MetaTensor):
             shape = self.shape
             dtype = self.dtype
             x.default_input = initializer(init, shape=shape, dtype=dtype)
-            if context.get_context("mode") == context.PYNATIVE_MODE:
-                x.init_data()
         return x
 
     @property
@@ -276,6 +270,7 @@ class Parameter(MetaTensor):
         "Update the parameter by a Tensor."
         if isinstance(self, Tensor):
             # for Tensor same shape:
+            self.init_flag = False
             return self.assign_value(data)
         # create a new tensor
         return Parameter(data, self.name, self.requires_grad)
@@ -328,7 +323,7 @@ class Parameter(MetaTensor):
 
     def init_data(self, layout=None, set_sliced=False):
         """
-        Init data of the parameter.
+        Initialize the parameter data.
 
         Args:
             layout (list[list[int]]): Parameter slice layout [dev_mat, tensor_map, slice_shape].
@@ -336,11 +331,11 @@ class Parameter(MetaTensor):
                 - dev_mat (list[int]): Device matrix.
                 - tensor_map (list[int]): Tensor map.
                 - slice_shape (list[int]): Shape of slice.
-            set_sliced (bool): True if should set parameter sliced after init the data of initializer.
+            set_sliced (bool): True if the parameter is set sliced after initializing the data.
                 Default: False.
 
         Returns:
-            Parameter, the `Parameter` after init data. If current `Parameter` already initialized before,
+            Parameter, the `Parameter` after initializing data. If current `Parameter` was already initialized before,
             returns the same initialized `Parameter`.
         """
         if self.init_mode is None:
@@ -377,12 +372,16 @@ class ParameterTuple(tuple):
     Class for storing tuple of parameters.
 
     Note:
-        Used to store the parameters of the network into the parameter tuple collection.
+        It is used to store the parameters of the network into the parameter tuple collection.
     """
     def __new__(cls, iterable):
         """Create instance object of ParameterTuple."""
-        g = (x for x in iterable if _check_type(x))
-        return tuple.__new__(ParameterTuple, g)
+        data = tuple(iterable)
+        for x in data:
+            if not isinstance(x, Parameter):
+                raise TypeError(f"ParameterTuple input should be `Parameter` collection."
+                                f"But got a {type(iterable)}, {iterable}")
+        return tuple.__new__(ParameterTuple, tuple(data))
 
     def clone(self, prefix, init='same'):
         """

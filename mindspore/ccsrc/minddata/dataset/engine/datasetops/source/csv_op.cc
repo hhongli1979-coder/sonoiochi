@@ -168,7 +168,7 @@ int CsvOp::CsvParser::end_file(char c) {
   return 0;
 }
 
-int CsvOp::CsvParser::countRows(char c) {
+int CsvOp::CsvParser::countRows(int c) {
   Message m;
   if (c == '"') {
     m = Message::MS_QUOTE;
@@ -472,13 +472,14 @@ Status CsvOp::operator()() {
     std::unique_ptr<DataBuffer> eoe_buffer = std::make_unique<DataBuffer>(0, DataBuffer::kDeBFlagEOE);
     RETURN_IF_NOT_OK(out_connector_->Add(0, std::move(eoe_buffer)));
 
-    if (!BitTest(op_ctrl_flags_, kDeOpRepeated) || BitTest(op_ctrl_flags_, kDeOpLastRepeat)) {
+    if (IsLastIteration()) {
       finished_reading_dataset_ = true;
       NotifyToFillIOBlockQueue();
     } else {
       jagged_buffer_connector_->DoReset();
       buffer_id = 0;
     }
+    UpdateRepeatAndEpochCounter();
   }
   std::unique_ptr<DataBuffer> eof_buffer = std::make_unique<DataBuffer>(0, DataBuffer::kDeBFlagEOF);
   RETURN_IF_NOT_OK(out_connector_->Add(0, std::move(eof_buffer)));
@@ -512,8 +513,6 @@ Status CsvOp::WorkerEntry(int32_t worker_id) {
 
 // A print method typically used for debugging
 void CsvOp::Print(std::ostream &out, bool show_all) const {
-  // Always show the id and name as first line regardless if this summary or detailed print
-  out << "(" << std::setw(2) << operator_id_ << ") <CsvOp>:";
   if (!show_all) {
     // Call the super class for displaying any common 1-liner info
     ParallelOp::Print(out, show_all);
@@ -703,7 +702,7 @@ int64_t CsvOp::CountTotalRows(const std::string &file) {
   }
   csv_parser.Reset();
   while (ifs.good()) {
-    char chr = ifs.get();
+    int chr = ifs.get();
     if (csv_parser.countRows(chr) != 0) {
       break;
     }

@@ -16,8 +16,8 @@
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
 #include "mindspore/lite/src/runtime/kernel/arm/int8/fullconnection_int8.h"
-#include "mindspore/lite/src/runtime/kernel/arm/opclib/common_func.h"
-#include "mindspore/lite/src/runtime/kernel/arm/opclib/quantization/quantize.h"
+#include "mindspore/lite/src/runtime/kernel/arm/nnacl/common_func.h"
+#include "mindspore/lite/src/runtime/kernel/arm/nnacl/quantization/quantize.h"
 #include "mindspore/lite/src/kernel_registry.h"
 #include "mindspore/lite/src/lite_kernel.h"
 
@@ -107,8 +107,8 @@ TEST_F(TestFcInt8, fcint8) {
   int total_size = FcInt8TestInit(&inputs_, &outputs_, matmul_param, &correct, &output_scale, &output_zp);
   lite::Context *ctx = new lite::Context;
   ctx->thread_num_ = 2;
-  kernel::FullconnectionInt8CPUKernel *fc =
-    new kernel::FullconnectionInt8CPUKernel(reinterpret_cast<OpParameter *>(matmul_param), inputs_, outputs_, ctx);
+  kernel::FullconnectionInt8CPUKernel *fc = new kernel::FullconnectionInt8CPUKernel(
+    reinterpret_cast<OpParameter *>(matmul_param), inputs_, outputs_, ctx, nullptr);
 
   fc->Init();
   fc->Run();

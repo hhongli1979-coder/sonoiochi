@@ -29,6 +29,8 @@ int mindspore::lite::AnfActivationPopulater::Parse(mindspore::CNodePtr cnodePtr,
     attr->type = schema::ActivationType_RELU;
   } else if (p->name() == "Sigmoid") {
     attr->type = schema::ActivationType_SIGMOID;
+  } else if (p->name() == "ReLU6") {
+    attr->type = schema::ActivationType_RELU6;
   }
 
   node->nodeType = schema::NodeType_CNode;
@@ -38,5 +40,6 @@ int mindspore::lite::AnfActivationPopulater::Parse(mindspore::CNodePtr cnodePtr,
   return 0;
 }
 AnfNodePopulaterRegistrar anfReLUParser("ReLU", new AnfActivationPopulater());
+AnfNodePopulaterRegistrar anfReLU6Parser("ReLU6", new AnfActivationPopulater());
 AnfNodePopulaterRegistrar anfSigmoidParser("Sigmoid", new AnfActivationPopulater());
 }  // namespace mindspore::lite

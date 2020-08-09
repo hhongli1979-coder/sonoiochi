@@ -43,11 +43,15 @@ set(ANF_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/../../../core/utils/label.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../../core/utils/info.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../../core/utils/profile.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../../core/utils/ms_context.cc
         ## ccsrc
         ${CCSRC_DIR}/debug/draw.cc
         ${CCSRC_DIR}/pybind_api/export_flags.cc
-        ${CCSRC_DIR}/utils/context/ms_context.cc
+        ${CCSRC_DIR}/utils/context/context_extends.cc
         ${CCSRC_DIR}/frontend/parallel/costmodel_context.cc
+        ${CCSRC_DIR}/backend/optimizer/common/pattern_engine.cc
+        ${CCSRC_DIR}/backend/optimizer/common/visit.cc
+        ${CCSRC_DIR}/backend/optimizer/common/optimizer.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../src/common/graph_utils_extends.cc
         )
 
@@ -71,22 +75,19 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/../../src/common/anf_importer/import_from_protobuf.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/parser/onnx/onnx.pb.cc
 
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../src/gllo/common/node_pass.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../src/gllo/common/optimizer.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../src/gllo/common/pass_manager.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../src/gllo/common/pattern_engine.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../src/gllo/common/visit.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../src/gllo/common/utils.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../src/gllo/fusion/conv_biasadd_fusion.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../src/gllo/fusion/conv_activation_fusion.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../src/gllo/fusion/conv_transform_fusion.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../src/gllo/fusion/conv_scale_fusion.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../src/gllo/fusion/conv_bn_fusion.cc
+        ../optimizer/common/node_pass_extends.cc
+        ../optimizer/common/pass_manager_extends.cc
+        ../optimizer/common/gllo_utils.cc
+        ../optimizer/fusion/conv_biasadd_fusion.cc
+        ../optimizer/fusion/conv_activation_fusion.cc
+        ../optimizer/fusion/conv_transform_fusion.cc
+        ../optimizer/fusion/conv_scale_fusion.cc
+        ../optimizer/fusion/conv_bn_fusion.cc
         )
 
 add_subdirectory(parser/caffe)
 add_subdirectory(parser/tflite)
-add_subdirectory(optimizer)
+add_subdirectory(legacy_optimizer)
 add_subdirectory(quantizer)
 
 add_executable(converter_lite

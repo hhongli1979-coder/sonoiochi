@@ -19,7 +19,7 @@
 
 #include <vector>
 #include "include/context.h"
-#include "src/runtime/kernel/arm/opclib/quantization/quantize.h"
+#include "src/runtime/kernel/arm/nnacl/quantization/quantize.h"
 #include "src/runtime/kernel/arm/base/fullconnection_base.h"
 
 using mindspore::lite::Context;
@@ -28,8 +28,9 @@ namespace mindspore::kernel {
 class FullconnectionInt8CPUKernel : public FullconnectionBaseCPUKernel {
  public:
   FullconnectionInt8CPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                              const std::vector<lite::tensor::Tensor *> &outputs, const Context *ctx)
-      : FullconnectionBaseCPUKernel(parameter, inputs, outputs, ctx) {}
+                              const std::vector<lite::tensor::Tensor *> &outputs, const Context *ctx,
+                              const lite::Primitive *primitive)
+      : FullconnectionBaseCPUKernel(parameter, inputs, outputs, ctx, primitive) {}
   ~FullconnectionInt8CPUKernel() override {
     ctx_->allocator->Free(a_c8_ptr_);
     ctx_->allocator->Free(b_r8_ptr_);

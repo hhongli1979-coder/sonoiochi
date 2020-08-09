@@ -84,7 +84,7 @@ def run_general_distill():
                                       args_opt.do_shuffle, args_opt.data_dir, args_opt.schema_dir)
 
     dataset_size = dataset.get_dataset_size()
-
+    print('dataset size: ', dataset_size)
     if args_opt.enable_data_sink == "true":
         repeat_count = args_opt.epoch_size * dataset.get_dataset_size() // args_opt.data_sink_steps
         time_monitor_steps = args_opt.data_sink_steps
@@ -99,7 +99,7 @@ def run_general_distill():
                                    power=common_cfg.AdamWeightDecay.power)
     params = netwithloss.trainable_params()
     decay_params = list(filter(common_cfg.AdamWeightDecay.decay_filter, params))
-    other_params = list(filter(lambda x: x not in decay_params, params))
+    other_params = list(filter(lambda x: not cfg.AdamWeightDecay.decay_filter(x), params))
     group_params = [{'params': decay_params, 'weight_decay': common_cfg.AdamWeightDecay.weight_decay},
                     {'params': other_params, 'weight_decay': 0.0},
                     {'order_params': params}]

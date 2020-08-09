@@ -25,11 +25,22 @@ using mindspore::schema::PrimitiveType_TopK;
 
 namespace mindspore::kernel {
 int TopKCPUKernel::Init() {
+  if (context_->infer_shape_interrupt_ && !context_->running_) {
+    SetNeedReInit();
+    return RET_OK;
+  }
+  TopkParameter *parameter = reinterpret_cast<TopkParameter *>(opParameter);
   lite::tensor::Tensor *input = inputs_.at(0);
-  topk_parameter_->last_dim_size_ = input->shape()[input->shape().size() - 1];
-  topk_parameter_->loop_num_ = 1;
+  parameter->last_dim_size_ = input->shape()[input->shape().size() - 1];
+  parameter->loop_num_ = 1;
   for (int i = 0; i < input->shape().size() - 1; ++i) {
-    topk_parameter_->loop_num_ *= input->shape()[i];
+    parameter->loop_num_ *= input->shape()[i];
+  }
+
+  parameter->topk_node_list_ = malloc(sizeof(TopkNode) * parameter->last_dim_size_);
+  if (parameter->topk_node_list_ == nullptr) {
+    MS_LOG(ERROR) << "malloc fail.";
+    return RET_ERROR;
   }
   return RET_OK;
 }
@@ -37,25 +48,26 @@ int TopKCPUKernel::Init() {
 int TopKCPUKernel::ReSize() { return RET_OK; }
 
 int TopKCPUKernel::Run() {
+  auto ret = Prepare();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Prepare failed.";
+    return RET_ERROR;
+  }
   auto input_data = reinterpret_cast<float *>(inputs_.at(0)->Data());
   auto output_data = reinterpret_cast<float *>(outputs_.at(0)->Data());
-  auto output_index = reinterpret_cast<float *>(outputs_.at(1)->Data());
+  auto output_index = reinterpret_cast<int32_t *>(outputs_.at(1)->Data());
 
-  Node *top_map = reinterpret_cast<Node *>(malloc(sizeof(Node) * topk_parameter_->last_dim_size_));
-  MS_EXCEPTION_IF_NULL(top_map);
-  topk_parameter_->topk_node_list_ = top_map;
-  Topk(input_data, output_data, output_index, topk_parameter_);
-  free(top_map);
-  topk_parameter_->topk_node_list_ = nullptr;
+  Topk(input_data, output_data, output_index, reinterpret_cast<TopkParameter *>(opParameter));
   return RET_OK;
 }
 
 kernel::LiteKernel *CpuTopKFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
                                              const std::vector<lite::tensor::Tensor *> &outputs, OpParameter *parameter,
-                                             const lite::Context *ctx, const KernelKey &desc) {
+                                             const lite::Context *ctx, const KernelKey &desc,
+                                             const lite::Primitive *primitive) {
   MS_ASSERT(parameter != nullptr);
   MS_ASSERT(desc.type == PrimitiveType_Tile);
-  auto *kernel = new (std::nothrow) TopKCPUKernel(parameter, inputs, outputs);
+  auto *kernel = new (std::nothrow) TopKCPUKernel(parameter, inputs, outputs, ctx, primitive);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "new TopKCPUKernel fail!";
     return nullptr;
@@ -73,4 +85,3 @@ kernel::LiteKernel *CpuTopKFp32KernelCreator(const std::vector<lite::tensor::Ten
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_TopK, CpuTopKFp32KernelCreator)
 }  // namespace mindspore::kernel
-
