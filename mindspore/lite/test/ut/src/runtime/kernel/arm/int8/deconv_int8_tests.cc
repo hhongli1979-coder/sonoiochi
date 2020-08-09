@@ -19,9 +19,9 @@
 #include "common/common_test.h"
 #include "src/common/file_utils.h"
 #include "mindspore/lite/src/kernel_registry.h"
-#include "mindspore/lite/src/runtime/kernel/arm/opclib/pack.h"
-#include "mindspore/lite/src/runtime/kernel/arm/opclib/fp32/matmul.h"
-#include "mindspore/lite/src/runtime/kernel/arm/opclib/int8/deconv.h"
+#include "mindspore/lite/src/runtime/kernel/arm/nnacl/pack.h"
+#include "mindspore/lite/src/runtime/kernel/arm/nnacl/fp32/matmul.h"
+#include "mindspore/lite/src/runtime/kernel/arm/nnacl/int8/deconv.h"
 #include "mindspore/lite/src/runtime/kernel/arm/int8/deconvolution_int8.h"
 
 using mindspore::lite::DeviceType;
@@ -250,15 +250,15 @@ TEST_F(TestDeconvInt8, DeConvInt8Test1) {
   ctx->thread_num_ = 2;
   int8_t *correct;
   int total_size = DeConvInt8TestInit1(&inputs_, &outputs_, deconv_param, &correct);
-  mindspore::kernel::DeConvInt8CPUKernel *deconv =
-    new mindspore::kernel::DeConvInt8CPUKernel(reinterpret_cast<OpParameter *>(deconv_param), inputs_, outputs_, ctx);
+  mindspore::kernel::DeConvInt8CPUKernel *deconv = new mindspore::kernel::DeConvInt8CPUKernel(
+    reinterpret_cast<OpParameter *>(deconv_param), inputs_, outputs_, ctx, nullptr);
 
   deconv->Init();
   deconv->Run();
   CompareOutputData(reinterpret_cast<int8_t *>(outputs_[0]->Data()), correct, total_size, 3);
 
   delete deconv_param;
-  //  delete deconv;
+  delete deconv;
   for (auto t : inputs_) delete t;
   for (auto t : outputs_) delete t;
   free(correct);

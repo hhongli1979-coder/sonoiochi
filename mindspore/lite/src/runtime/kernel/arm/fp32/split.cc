@@ -14,11 +14,10 @@
  * limitations under the License.
  */
 
-#include <string.h>
-#include <vector>
 #include "src/runtime/kernel/arm/fp32/split.h"
-#include "src/runtime/kernel/arm/opclib/split.h"
-#include "schema/model_generated.h"
+#include "src/runtime/kernel/arm/base/split_base.h"
+#include "src/runtime/kernel/arm/nnacl/split.h"
+#include "src/runtime/kernel/arm/nnacl/split_parameter.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
 #include "src/runtime/runtime_api.h"
@@ -32,38 +31,16 @@ using mindspore::schema::PrimitiveType_Split;
 namespace mindspore::kernel {
 
 int SplitCPUKernel::Init() {
+  if (context_->infer_shape_interrupt_ && !context_->running_) {
+    SetNeedReInit();
+    return RET_OK;
+  }
+  SplitBaseCPUKernel::Init();
   auto in_tensor = inputs_.front();
   input_ptr_ = reinterpret_cast<float *>(in_tensor->Data());
-  auto input_shape = in_tensor->shape();
-  auto param = reinterpret_cast<SplitParameter *>(opParameter);
-
-  param->strides_[input_shape.size() - 1] = 1;
-  for (int i = input_shape.size() - 2; i >= 0; i--) {
-    param->strides_[i] = param->strides_[i + 1] * input_shape[i + 1];
-  }
-
-  param->split_count_ =
-    param->strides_[0] * input_shape[0] / (input_shape[param->split_dim_] * param->strides_[param->split_dim_]);
   for (int i = 0; i < param->num_split_; i++) {
     output_ptr_.push_back(reinterpret_cast<float *>(outputs_.at(i)->Data()));
   }
-  param->n_dims_ = input_shape.size();
-
-  if (param->split_sizes_[0] == 0) {
-    if (input_shape[param->split_dim_] % param->num_split_ != 0) {
-      MS_LOG(ERROR) << "Default split size is not usable.";
-      return RET_ERROR;
-    }
-    int split_size = input_shape[param->split_dim_] / param->num_split_;
-    for (int i = 0; i < param->num_split_; i++) {
-      param->split_sizes_[i] = split_size;
-    }
-  }
-
-  num_unit_ = param->split_count_ * param->num_split_;
-  unit_size_ = param->strides_[param->split_dim_];
-  thread_n_num_ = MSMIN(thread_num_, num_unit_);
-  thread_n_stride_ = UP_DIV(num_unit_, thread_n_num_);
   return RET_OK;
 }
 
@@ -76,7 +53,7 @@ int SplitCPUKernel::Split(int task_id) {
   }
   int thread_offset = task_id * thread_n_stride_;
   auto ret = DoSplit(input_ptr_, output_ptr_.data(), inputs_.front()->shape().data(), thread_offset, num_unit_thread,
-                     reinterpret_cast<SplitParameter *>(opParameter));
+                     param);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Split error task_id[" << task_id << "] error_code[" << ret << "]";
     return RET_ERROR;
@@ -95,7 +72,12 @@ int SplitRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
 }
 
 int SplitCPUKernel::Run() {
-  int ret = LiteBackendParallelLaunch(SplitRun, this, thread_n_num_);
+  auto ret = Prepare();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Prepare failed.";
+    return RET_ERROR;
+  }
+  ret = LiteBackendParallelLaunch(SplitRun, this, thread_n_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Scale error error_code[" << ret << "]";
     return RET_ERROR;
@@ -103,28 +85,4 @@ int SplitCPUKernel::Run() {
 
   return RET_OK;
 }
-
-kernel::LiteKernel *CpuSplitFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                              const std::vector<lite::tensor::Tensor *> &outputs,
-                                              OpParameter *opParameter, const lite::Context *ctx,
-                                              const kernel::KernelKey &desc) {
-  MS_ASSERT(opParameter != nullptr);
-  MS_ASSERT(desc.type == schema::PrimitiveType_Split);
-  auto *kernel = new (std::nothrow) SplitCPUKernel(opParameter, inputs, outputs, ctx);
-  if (kernel == nullptr) {
-    MS_LOG(ERROR) << "New kernel fails.";
-    return nullptr;
-  }
-
-  auto ret = kernel->Init();
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
-                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
-    delete kernel;
-    return nullptr;
-  }
-  return kernel;
-}
-
-REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Split, CpuSplitFp32KernelCreator)
 }  // namespace mindspore::kernel

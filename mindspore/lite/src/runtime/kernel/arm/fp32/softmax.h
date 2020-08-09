@@ -19,24 +19,28 @@
 
 #include <vector>
 #include "src/lite_kernel.h"
-
+#include "src/runtime/kernel/arm/base/softmax_base.h"
 
 namespace mindspore::kernel {
-class SoftmaxCPUKernel : public LiteKernel {
+class SoftmaxCPUKernel : public SoftmaxBaseCPUKernel {
  public:
   SoftmaxCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                            const std::vector<lite::tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs) {}
-  ~SoftmaxCPUKernel() override = default;
+                   const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx,
+                   const lite::Primitive *primitive)
+      : SoftmaxBaseCPUKernel(parameter, inputs, outputs, ctx, primitive) {}
+  ~SoftmaxCPUKernel() override {
+    if (sum_data_ != nullptr) {
+      free(sum_data_);
+    }
+  };
 
   int Init() override;
   int ReSize() override;
   int Run() override;
 
  private:
-  float *sum_data;
+  float *sum_data_;
 };
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_SOFTMAX_H_
-

@@ -64,6 +64,16 @@ int LiteSession::ConvertTensors(const lite::Model *model) {
       // no copy data, do copy when call LiteKernel::Init
       dstTensor->SetData(const_cast<unsigned char *>(srcTensor->data()->data()));
     }
+    auto quant_params = srcTensor->quantParams();
+    if (quant_params != nullptr) {
+      for (int j = 0; j < quant_params->size(); j++) {
+        tensor::QuantArg quant_arg{};
+        quant_arg.scale = quant_params->Get(j)->scale();
+        quant_arg.zeroPoint = quant_params->Get(j)->zeroPoint();
+        dstTensor->AddQuantParam(quant_arg);
+      }
+    }
+
     this->tensors.emplace_back(dstTensor);
   }
   return RET_OK;
@@ -168,6 +178,7 @@ std::vector<mindspore::tensor::MSTensor *> LiteSession::GetInputs() const {
 int LiteSession::RunGraph(const session::KernelCallBack &before, const session::KernelCallBack &after) {
   MS_EXCEPTION_IF_NULL(this->context_);
   SetMaxWokerNum(context_->thread_num_);
+  context_->running_ = true;
   Executor executor;
   if (before == nullptr && after == nullptr) {
     return executor.Run(this->inputs, this->outputs, this->kernels, this->context_->allocator.get());
@@ -176,17 +187,8 @@ int LiteSession::RunGraph(const session::KernelCallBack &before, const session::
   }
 }
 
-std::vector<mindspore::tensor::MSTensor *> LiteSession::GetOutputs() const {
-  std::vector<mindspore::tensor::MSTensor *> ret;
-  for (auto &iter : this->output_map) {
-    auto &node_output_tensors = iter.second;
-    for (auto tensor : node_output_tensors) {
-      if (!IsContain(ret, tensor)) {
-        ret.emplace_back(tensor);
-      }
-    }
-  }
-  return ret;
+std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> LiteSession::GetOutputs() const {
+  return this->output_map;
 }
 
 int LiteSession::Init(Context *context) {

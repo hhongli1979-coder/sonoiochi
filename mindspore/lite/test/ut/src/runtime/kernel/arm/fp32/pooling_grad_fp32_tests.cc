@@ -23,7 +23,7 @@
 #include "src/common/utils.h"
 #include "src/common/file_utils.h"
 #include "src/runtime/kernel/arm/fp32/pooling_grad.h"
-#include "src/runtime/kernel/arm/opclib/fp32/pooling_grad.h"
+#include "src/runtime/kernel/arm/nnacl/fp32/pooling_grad.h"
 
 namespace mindspore {
 class TestPoolingGradFp32 :  public mindspore::Common {
@@ -138,7 +138,7 @@ TEST_F(TestPoolingGradFp32, AvgPoolingKernelGradFp32) {
   kernel::KernelKey desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_PoolingGrad};
 
   auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
-  auto kernel_obj = creator(inputs, outputs, reinterpret_cast<OpParameter *>(pooling_param), NULL, desc);
+  auto kernel_obj = creator(inputs, outputs, reinterpret_cast<OpParameter *>(pooling_param), NULL, desc, nullptr);
 
   kernel_obj->Run();
 

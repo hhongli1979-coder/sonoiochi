@@ -19,15 +19,16 @@
 
 #include <vector>
 #include "src/lite_kernel.h"
-#include "src/runtime/kernel/arm/opclib/scatter_nd.h"
+#include "src/runtime/kernel/arm/nnacl/scatter_nd.h"
 
 namespace mindspore::kernel {
 
 class ScatterNDCPUKernel : public LiteKernel {
  public:
   explicit ScatterNDCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                              const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx)
-      : LiteKernel(parameter, inputs, outputs), thread_num_(ctx->thread_num_) {}
+                              const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx,
+                              const lite::Primitive *primitive)
+      : LiteKernel(parameter, inputs, outputs, ctx, primitive), thread_num_(ctx->thread_num_) {}
   ~ScatterNDCPUKernel() override = default;
 
   int Init() override;
@@ -49,4 +50,3 @@ class ScatterNDCPUKernel : public LiteKernel {
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_SCATTER_ND_H_
-

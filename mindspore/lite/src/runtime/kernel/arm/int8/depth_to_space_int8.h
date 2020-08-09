@@ -23,14 +23,18 @@ namespace mindspore::kernel {
 class DepthToSpaceInt8CPUKernel : public DepthToSpaceBaseCPUKernel {
  public:
   DepthToSpaceInt8CPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                            const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx)
-      : DepthToSpaceBaseCPUKernel(parameter, inputs, outputs, ctx) {}
+                            const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx,
+                            const lite::Primitive *primitive)
+      : DepthToSpaceBaseCPUKernel(parameter, inputs, outputs, ctx, primitive) {}
 
   ~DepthToSpaceInt8CPUKernel() = default;
 
   int Init() override;
   int ReSize() override { return 0; }
   int Run() override;
+ private:
+  QuantArg in_quant_arg_;
+  QuantArg out_quant_arg_;
 };
 }  // namespace mindspore::kernel
 

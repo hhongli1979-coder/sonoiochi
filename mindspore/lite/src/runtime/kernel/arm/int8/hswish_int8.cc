@@ -16,7 +16,7 @@
 
 #include "src/runtime/kernel/arm/int8/hswish_int8.h"
 #include <limits>
-#include "src/runtime/kernel/arm/opclib/int8/hswish_int8.h"
+#include "src/runtime/kernel/arm/nnacl/int8/hswish_int8.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "src/runtime/runtime_api.h"
@@ -89,6 +89,11 @@ int HswishInt8Run(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
 }
 
 int HswishInt8CPUKernel::Run() {
+  auto ret = Prepare();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Prepare failed.";
+    return RET_ERROR;
+  }
   int error_code = LiteBackendParallelLaunch(HswishInt8Run, this, thread_count_);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "HswishInt8Run function error error_code[" << error_code << "]";

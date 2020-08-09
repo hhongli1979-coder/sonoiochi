@@ -21,6 +21,9 @@
 #include "ir/anf.h"
 #include "schema/inner/model_generated.h"
 namespace mindspore::lite {
+constexpr int kAnfPopulaterOne = 1;
+constexpr int kAnfPopulaterTwo = 2;
+constexpr int kAnfPopulaterThree = 3;
 class AnfNodePopulater {
  public:
   AnfNodePopulater() = default;

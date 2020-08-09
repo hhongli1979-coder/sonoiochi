@@ -19,56 +19,71 @@
 #include "src/ops/ops.h"
 #include "utils/log_adapter.h"
 #include "schema/ops_generated.h"
-#include "src/runtime/kernel/arm/opclib/op_base.h"
-#include "src/runtime/kernel/arm/opclib/fp32/arg_min_max.h"
-#include "src/runtime/kernel/arm/opclib/fp32/cast.h"
-#include "src/runtime/kernel/arm/opclib/concat_parameter.h"
-#include "src/runtime/kernel/arm/opclib/fp32/slice.h"
-#include "src/runtime/kernel/arm/opclib/fp32/broadcast_to.h"
-#include "src/runtime/kernel/arm/opclib/reshape_parameter.h"
-#include "src/runtime/kernel/arm/opclib/fp32/stack.h"
-#include "src/runtime/kernel/arm/opclib/unstack.h"
-#include "src/runtime/kernel/arm/opclib/depth_to_space.h"
-#include "src/runtime/kernel/arm/opclib/conv_parameter.h"
-#include "src/runtime/kernel/arm/opclib/fp32/pooling.h"
-#include "src/runtime/kernel/arm/opclib/matmul.h"
-#include "src/runtime/kernel/arm/opclib/fp32/softmax.h"
-#include "src/runtime/kernel/arm/opclib/tile.h"
-#include "src/runtime/kernel/arm/opclib/topk.h"
-#include "src/runtime/kernel/arm/opclib/fp32/reduce.h"
-#include "src/runtime/kernel/arm/opclib/fp32/activation.h"
-#include "src/runtime/kernel/arm/opclib/fp32/arithmetic.h"
-#include "src/runtime/kernel/arm/opclib/fused_batchnorm.h"
-#include "src/runtime/kernel/arm/opclib/power.h"
-#include "src/runtime/kernel/arm/opclib/fp32/range.h"
-#include "src/runtime/kernel/arm/opclib/fp32/local_response_norm.h"
-#include "src/runtime/kernel/arm/opclib/fp32/expandDims.h"
-#include "src/runtime/kernel/arm/opclib/arithmetic_self_parameter.h"
-#include "src/runtime/kernel/arm/opclib/pad_parameter.h"
-#include "src/runtime/kernel/arm/opclib/fp32/fill.h"
-#include "src/runtime/kernel/arm/opclib/transpose.h"
-#include "src/runtime/kernel/arm/opclib/split.h"
-#include "src/runtime/kernel/arm/opclib/squeeze.h"
-#include "src/runtime/kernel/arm/opclib/fp32/gather.h"
-#include "src/runtime/kernel/arm/opclib/fp32/reverse.h"
-#include "src/runtime/kernel/arm/opclib/reverse_sequence.h"
-#include "src/runtime/kernel/arm/opclib/unique.h"
-#include "src/runtime/kernel/arm/opclib/scale.h"
-#include "src/runtime/kernel/arm/opclib/fp32/gatherNd.h"
-#include "src/runtime/kernel/arm/opclib/resize.h"
-#include "src/runtime/kernel/arm/opclib/scatter_nd.h"
-#include "src/runtime/kernel/arm/opclib/batch_to_space.h"
-#include "src/runtime/kernel/arm/opclib/fp32/crop.h"
+#include "src/runtime/kernel/arm/nnacl/op_base.h"
+#include "src/runtime/kernel/arm/nnacl/fp32/arg_min_max.h"
+#include "src/runtime/kernel/arm/nnacl/fp32/cast.h"
+#include "src/runtime/kernel/arm/nnacl/concat_parameter.h"
+#include "src/runtime/kernel/arm/nnacl/fp32/slice.h"
+#include "src/runtime/kernel/arm/nnacl/fp32/broadcast_to.h"
+#include "src/runtime/kernel/arm/nnacl/reshape_parameter.h"
+#include "src/runtime/kernel/arm/nnacl/fp32/stack.h"
+#include "src/runtime/kernel/arm/nnacl/unstack.h"
+#include "src/runtime/kernel/arm/nnacl/depth_to_space.h"
+#include "src/runtime/kernel/arm/nnacl/conv_parameter.h"
+#include "src/runtime/kernel/arm/nnacl/fp32/pooling.h"
+#include "src/runtime/kernel/arm/nnacl/matmul.h"
+#include "src/runtime/kernel/arm/nnacl/softmax_parameter.h"
+#include "src/runtime/kernel/arm/nnacl/tile.h"
+#include "src/runtime/kernel/arm/nnacl/fp32/topk.h"
+#include "src/runtime/kernel/arm/nnacl/fp32/reduce.h"
+#include "src/runtime/kernel/arm/nnacl/fp32/activation.h"
+#include "src/runtime/kernel/arm/nnacl/fp32/arithmetic.h"
+#include "src/runtime/kernel/arm/nnacl/fused_batchnorm.h"
+#include "src/runtime/kernel/arm/nnacl/fp32/batchnorm.h"
+#include "src/runtime/kernel/arm/nnacl/power.h"
+#include "src/runtime/kernel/arm/nnacl/fp32/range.h"
+#include "src/runtime/kernel/arm/nnacl/fp32/local_response_norm.h"
+#include "src/runtime/kernel/arm/nnacl/fp32/expandDims.h"
+#include "src/runtime/kernel/arm/nnacl/arithmetic_self_parameter.h"
+#include "src/runtime/kernel/arm/nnacl/pad_parameter.h"
+#include "src/runtime/kernel/arm/nnacl/fp32/fill.h"
+#include "src/runtime/kernel/arm/nnacl/transpose.h"
+#include "src/runtime/kernel/arm/nnacl/split_parameter.h"
+#include "src/runtime/kernel/arm/nnacl/squeeze.h"
+#include "src/runtime/kernel/arm/nnacl/fp32/gather.h"
+#include "src/runtime/kernel/arm/nnacl/fp32/reverse.h"
+#include "src/runtime/kernel/arm/nnacl/reverse_sequence.h"
+#include "src/runtime/kernel/arm/nnacl/unique.h"
+#include "src/runtime/kernel/arm/nnacl/scale.h"
+#include "src/runtime/kernel/arm/nnacl/fp32/gatherNd.h"
+#include "src/runtime/kernel/arm/nnacl/resize.h"
+#include "src/runtime/kernel/arm/nnacl/scatter_nd.h"
+#include "src/runtime/kernel/arm/nnacl/batch_to_space.h"
+#include "src/runtime/kernel/arm/nnacl/fp32/crop.h"
 #include "src/runtime/kernel/arm/fp32/flatten.h"
-#include "src/runtime/kernel/arm/opclib/fp32/unsqueeze.h"
-#include "src/runtime/kernel/arm/opclib/fp32/one_hot.h"
-#include "src/runtime/kernel/arm/opclib/fp32/strided_slice.h"
+#include "src/runtime/kernel/arm/nnacl/fp32/unsqueeze.h"
+#include "src/runtime/kernel/arm/nnacl/fp32/one_hot.h"
+#include "src/runtime/kernel/arm/nnacl/strided_slice.h"
 #include "src/runtime/kernel/arm/base/prior_box.h"
-#include "src/runtime/kernel/arm/opclib/fp32/space_to_depth.h"
-#include "src/runtime/kernel/arm/opclib/fp32/space_to_batch.h"
-#include "src/runtime/kernel/arm/opclib/int8/quant_dtype_cast.h"
+#include "src/runtime/kernel/arm/nnacl/fp32/space_to_depth.h"
+#include "src/runtime/kernel/arm/nnacl/fp32/space_to_batch.h"
+#include "src/runtime/kernel/arm/nnacl/int8/quant_dtype_cast.h"
+#include "src/runtime/kernel/arm/nnacl/fp32/lstm.h"
+#include "src/runtime/kernel/arm/nnacl/fp32/embedding_lookup.h"
 
 namespace mindspore::kernel {
+OpParameter *PopulateBatchNorm(const lite::Primitive *primitive) {
+  BatchNormParameter *batch_norm_param = new (std::nothrow) BatchNormParameter();
+  if (batch_norm_param == nullptr) {
+    MS_LOG(ERROR) << "new BatchNormParameter failed.";
+    return nullptr;
+  }
+  batch_norm_param->op_parameter_.type_ = primitive->Type();
+  auto param = primitive->Value()->value_as_BatchNorm();
+  batch_norm_param->epsilon_ = param->epsilon();
+  return reinterpret_cast<OpParameter *>(batch_norm_param);
+}
+
 OpParameter *PopulateFillParameter(const lite::Primitive *primitive) {
   auto param = primitive->Value()->value_as_Fill();
   FillParameter *fill_param = new (std::nothrow) FillParameter();
@@ -334,8 +349,6 @@ OpParameter *PopulateDeconvParameter(const lite::Primitive *primitive) {
   conv_param->pad_d_ = deconv_lite_primitive->PadDown();
   conv_param->pad_l_ = deconv_lite_primitive->PadLeft();
   conv_param->pad_r_ = deconv_lite_primitive->PadRight();
-  conv_param->pad_h_ = deconv_lite_primitive->PadUp();
-  conv_param->pad_w_ = deconv_lite_primitive->PadLeft();
   conv_param->dilation_h_ = conv_primitive->dilateH();
   conv_param->dilation_w_ = conv_primitive->dilateW();
   auto act_type = conv_primitive->activationType();
@@ -353,6 +366,26 @@ OpParameter *PopulateDeconvParameter(const lite::Primitive *primitive) {
       conv_param->is_relu6_ = false;
       break;
   }
+
+  auto pad_mode = conv_primitive->padMode();
+  switch (pad_mode) {
+    case schema::PadMode_SAME:
+      conv_param->pad_h_ = (conv_param->kernel_h_ - 1) / 2;
+      conv_param->pad_w_ = (conv_param->kernel_w_ - 1) / 2;
+      break;
+    case schema::PadMode_VALID:
+      conv_param->pad_h_ = 0;
+      conv_param->pad_w_ = 0;
+      break;
+    case schema::PadMode_CAFFE:
+      conv_param->pad_h_ = conv_param->pad_u_;
+      conv_param->pad_w_ = conv_param->pad_l_;
+      break;
+    default:
+      MS_LOG(ERROR) << "invalid pad mode!";
+      return nullptr;
+  }
+
   return reinterpret_cast<OpParameter *>(conv_param);
 }
 
@@ -393,27 +426,27 @@ OpParameter *PopulateReduceParameter(const lite::Primitive *primitive) {
 }
 
 OpParameter *PopulateMeanParameter(const lite::Primitive *primitive) {
-    ReduceParameter *mean_param = new (std::nothrow) ReduceParameter();
-    if (mean_param == nullptr) {
-        MS_LOG(ERROR) << "new ReduceParameter failed.";
-        return nullptr;
-    }
-    mean_param->op_parameter_.type_ = primitive->Type();
-    auto mean = primitive->Value()->value_as_Mean();
-    mean_param->keep_dims_ = mean->keepDims();
-    auto axisVector = mean->axis();
-    if (axisVector->size() > REDUCE_MAX_AXES_NUM) {
-        MS_LOG(ERROR) << "Reduce axes size " << axisVector->size() << " exceed limit " << REDUCE_MAX_AXES_NUM;
-        delete (mean_param);
-        return nullptr;
-    }
-    mean_param->num_axes_ = static_cast<int>(axisVector->size());
-    int i = 0;
-    for (auto iter = axisVector->begin(); iter != axisVector->end(); iter++) {
-        mean_param->axes_[i++] = *iter;
-    }
-    mean_param->mode_ = static_cast<int>(schema::ReduceMode_ReduceMean);
-    return reinterpret_cast<OpParameter *>(mean_param);
+  ReduceParameter *mean_param = new (std::nothrow) ReduceParameter();
+  if (mean_param == nullptr) {
+    MS_LOG(ERROR) << "new ReduceParameter failed.";
+    return nullptr;
+  }
+  mean_param->op_parameter_.type_ = primitive->Type();
+  auto mean = primitive->Value()->value_as_Mean();
+  mean_param->keep_dims_ = mean->keepDims();
+  auto axisVector = mean->axis();
+  if (axisVector->size() > REDUCE_MAX_AXES_NUM) {
+    MS_LOG(ERROR) << "Reduce axes size " << axisVector->size() << " exceed limit " << REDUCE_MAX_AXES_NUM;
+    delete (mean_param);
+    return nullptr;
+  }
+  mean_param->num_axes_ = static_cast<int>(axisVector->size());
+  int i = 0;
+  for (auto iter = axisVector->begin(); iter != axisVector->end(); iter++) {
+    mean_param->axes_[i++] = *iter;
+  }
+  mean_param->mode_ = static_cast<int>(schema::ReduceMode_ReduceMean);
+  return reinterpret_cast<OpParameter *>(mean_param);
 }
 
 OpParameter *PopulatePadParameter(const lite::Primitive *primitive) {
@@ -454,6 +487,7 @@ OpParameter *PopulateActivationParameter(const lite::Primitive *primitive) {
   }
   auto activation = primitive->Value()->value_as_Activation();
   act_param->type_ = static_cast<int>(activation->type());
+  act_param->alpha_ = activation->alpha();
   return reinterpret_cast<OpParameter *>(act_param);
 }
 
@@ -478,6 +512,23 @@ OpParameter *PopulateArithmetic(const lite::Primitive *primitive) {
   arithmetic_param->op_parameter_.type_ = primitive->Type();
   arithmetic_param->broadcasting_ = ((lite::Arithmetic *)primitive)->Broadcasting();
   arithmetic_param->ndim_ = ((lite::Arithmetic *)primitive)->NDims();
+  switch (primitive->Type()) {
+    case schema::PrimitiveType_Add:
+      arithmetic_param->activation_type_ = primitive->Value()->value_as_Add()->activationType();
+      break;
+    case schema::PrimitiveType_Sub:
+      arithmetic_param->activation_type_ = primitive->Value()->value_as_Sub()->activationType();
+      break;
+    case schema::PrimitiveType_Mul:
+      arithmetic_param->activation_type_ = primitive->Value()->value_as_Mul()->activationType();
+      break;
+    case schema::PrimitiveType_Div:
+      arithmetic_param->activation_type_ = primitive->Value()->value_as_Div()->activationType();
+      break;
+    default:
+      arithmetic_param->activation_type_ = 0;
+      break;
+  }
   auto tmp_shape = ((lite::Arithmetic *)primitive)->InShape0();
   (void)memcpy(arithmetic_param->in_shape0_, static_cast<void *>(tmp_shape.data()), tmp_shape.size() * sizeof(int));
   tmp_shape = ((lite::Arithmetic *)primitive)->InShape1();
@@ -734,15 +785,7 @@ OpParameter *PopulateScaleParameter(const lite::Primitive *primitive) {
     MS_LOG(ERROR) << "value_as_Scale return nullptr";
     return nullptr;
   }
-  // NCHW todo use enum
-  if (param->format() == schema::Format_NCHW) {
-    scale_param->axis_ = 1;
-    scale_param->num_axis_ = 1;
-  } else if (param->format() == schema::Format_NHWC) {
-    scale_param->axis_ = 3;
-    scale_param->num_axis_ = 1;
-  }
-
+  scale_param->axis_ = param->axis();
   return reinterpret_cast<OpParameter *>(scale_param);
 }
 
@@ -1076,13 +1119,13 @@ OpParameter *PopulateStridedSliceParameter(const lite::Primitive *primitive) {
   strided_slice_param->op_parameter_.type_ = primitive->Type();
   auto n_dims = ((lite::StridedSlice *)primitive)->NDims();
   strided_slice_param->num_axes_ = n_dims;
-  auto begin = ((lite::StridedSlice *)primitive)->UpdatedBegins();
+  auto begin = ((lite::StridedSlice *)primitive)->GetBegins();
   (void)memcpy(strided_slice_param->begins_, (begin.data()), begin.size() * sizeof(int));
-  auto end = ((lite::StridedSlice *)primitive)->UpdatedEnds();
+  auto end = ((lite::StridedSlice *)primitive)->GetEnds();
   (void)memcpy(strided_slice_param->ends_, (end.data()), end.size() * sizeof(int));
-  auto stride = ((lite::StridedSlice *)primitive)->UpdatedStrides();
+  auto stride = ((lite::StridedSlice *)primitive)->GetStrides();
   (void)memcpy(strided_slice_param->strides_, (stride.data()), stride.size() * sizeof(int));
-  auto in_shape = ((lite::StridedSlice *)primitive)->UpdatedInShape();
+  auto in_shape = ((lite::StridedSlice *)primitive)->GetInShape();
   (void)memcpy(strided_slice_param->in_shape_, (in_shape.data()), in_shape.size() * sizeof(int));
   return reinterpret_cast<OpParameter *>(strided_slice_param);
 }
@@ -1151,6 +1194,40 @@ OpParameter *PopulatePriorBoxParameter(const lite::Primitive *primitive) {
   return reinterpret_cast<OpParameter *>(prior_box_param);
 }
 
+OpParameter *PopulateLstmParameter(const lite::Primitive *primitive) {
+  LstmParameter *lstm_param = new (std::nothrow) LstmParameter();
+  if (lstm_param == nullptr) {
+    MS_LOG(ERROR) << "new LstmParameter fail!";
+    return nullptr;
+  }
+  lstm_param->op_parameter_.type_ = primitive->Type();
+  auto param = primitive->Value()->value_as_Lstm();
+  if (param == nullptr) {
+    delete (lstm_param);
+    MS_LOG(ERROR) << "get Lstm param nullptr.";
+    return nullptr;
+  }
+  lstm_param->bidirectional_ = param->bidirection();
+  return reinterpret_cast<OpParameter *>(lstm_param);
+}
+
+OpParameter *PopulateEmbeddingLookupParameter(const lite::Primitive *primitive) {
+  EmbeddingLookupParameter *embedding_lookup_parameter = new (std::nothrow) EmbeddingLookupParameter();
+  if (embedding_lookup_parameter == nullptr) {
+    MS_LOG(ERROR) << "new EmbeddingLookupParameter failed";
+    return nullptr;
+  }
+  embedding_lookup_parameter->op_parameter_.type_ = primitive->Type();
+  auto param = primitive->Value()->value_as_EmbeddingLookup();
+  embedding_lookup_parameter->max_norm_ = param->maxNorm();
+  if (embedding_lookup_parameter->max_norm_ < 0) {
+    MS_LOG(ERROR) << "Embedding lookup max norm should be positive number, got "
+                  << embedding_lookup_parameter->max_norm_;
+    return nullptr;
+  }
+  return reinterpret_cast<OpParameter *>(embedding_lookup_parameter);
+}
+
 PopulateParameterRegistry::PopulateParameterRegistry() {
   populate_parameter_funcs_[schema::PrimitiveType_SoftMax] = PopulateSoftmaxParameter;
   populate_parameter_funcs_[schema::PrimitiveType_Activation] = PopulateActivationParameter;
@@ -1162,6 +1239,7 @@ PopulateParameterRegistry::PopulateParameterRegistry() {
   populate_parameter_funcs_[schema::PrimitiveType_DeDepthwiseConv2D] = PopulateDeconvDwParameter;
   populate_parameter_funcs_[schema::PrimitiveType_DeConv2D] = PopulateDeconvParameter;
   populate_parameter_funcs_[schema::PrimitiveType_FusedBatchNorm] = PopulateFusedBatchNorm;
+  populate_parameter_funcs_[schema::PrimitiveType_BatchNorm] = PopulateBatchNorm;
   populate_parameter_funcs_[schema::PrimitiveType_FullConnection] = PopulateFullconnectionParameter;
   populate_parameter_funcs_[schema::PrimitiveType_Power] = PopulatePowerParameter;
   populate_parameter_funcs_[schema::PrimitiveType_LocalResponseNormalization] = PopulateLocalResponseNormParameter;
@@ -1171,6 +1249,16 @@ PopulateParameterRegistry::PopulateParameterRegistry() {
   populate_parameter_funcs_[schema::PrimitiveType_Add] = PopulateArithmetic;
   populate_parameter_funcs_[schema::PrimitiveType_Sub] = PopulateArithmetic;
   populate_parameter_funcs_[schema::PrimitiveType_Div] = PopulateArithmetic;
+  populate_parameter_funcs_[schema::PrimitiveType_LogicalAnd] = PopulateArithmetic;
+  populate_parameter_funcs_[schema::PrimitiveType_LogicalOr] = PopulateArithmetic;
+  populate_parameter_funcs_[schema::PrimitiveType_Equal] = PopulateArithmetic;
+  populate_parameter_funcs_[schema::PrimitiveType_Less] = PopulateArithmetic;
+  populate_parameter_funcs_[schema::PrimitiveType_Greater] = PopulateArithmetic;
+  populate_parameter_funcs_[schema::PrimitiveType_NotEqual] = PopulateArithmetic;
+  populate_parameter_funcs_[schema::PrimitiveType_LessEqual] = PopulateArithmetic;
+  populate_parameter_funcs_[schema::PrimitiveType_GreaterEqual] = PopulateArithmetic;
+  populate_parameter_funcs_[schema::PrimitiveType_Maximum] = PopulateArithmetic;
+  populate_parameter_funcs_[schema::PrimitiveType_Minimum] = PopulateArithmetic;
   populate_parameter_funcs_[schema::PrimitiveType_FloorDiv] = PopulateArithmetic;
   populate_parameter_funcs_[schema::PrimitiveType_FloorMod] = PopulateArithmetic;
   populate_parameter_funcs_[schema::PrimitiveType_SquaredDifference] = PopulateArithmetic;
@@ -1188,6 +1276,7 @@ PopulateParameterRegistry::PopulateParameterRegistry() {
   populate_parameter_funcs_[schema::PrimitiveType_LogicalNot] = PopulateArithmeticSelf;
   populate_parameter_funcs_[schema::PrimitiveType_Floor] = PopulateArithmeticSelf;
   populate_parameter_funcs_[schema::PrimitiveType_Ceil] = PopulateArithmeticSelf;
+  populate_parameter_funcs_[schema::PrimitiveType_Round] = PopulateArithmeticSelf;
   populate_parameter_funcs_[schema::PrimitiveType_ArgMax] = PopulateArgMaxParameter;
   populate_parameter_funcs_[schema::PrimitiveType_ArgMin] = PopulateArgMinParameter;
   populate_parameter_funcs_[schema::PrimitiveType_Cast] = PopulateCastParameter;
@@ -1226,6 +1315,8 @@ PopulateParameterRegistry::PopulateParameterRegistry() {
   populate_parameter_funcs_[schema::PrimitiveType_Split] = PopulateSplitParameter;
   populate_parameter_funcs_[schema::PrimitiveType_PriorBox] = PopulatePriorBoxParameter;
   populate_parameter_funcs_[schema::PrimitiveType_QuantDTypeCast] = PopulateQuantDTypeCastParameter;
+  populate_parameter_funcs_[schema::PrimitiveType_Lstm] = PopulateLstmParameter;
+  populate_parameter_funcs_[schema::PrimitiveType_EmbeddingLookup] = PopulateEmbeddingLookupParameter;
 }
 
 PopulateParameterRegistry *PopulateParameterRegistry::GetInstance() {

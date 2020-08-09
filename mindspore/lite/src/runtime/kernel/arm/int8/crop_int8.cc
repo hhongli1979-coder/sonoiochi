@@ -16,7 +16,7 @@
 
 #include "src/runtime/kernel/arm/int8/crop_int8.h"
 #include <limits>
-#include "src/runtime/kernel/arm/opclib/int8/crop_int8.h"
+#include "src/runtime/kernel/arm/nnacl/int8/crop_int8.h"
 #include "include/errorcode.h"
 #include "src/runtime/runtime_api.h"
 
@@ -54,7 +54,12 @@ int CropInt8CPUKernel::Init() {
 int CropInt8CPUKernel::ReSize() { return 0; }
 
 int CropInt8CPUKernel::Run() {
-  auto ret = LiteBackendParallelLaunch(CropInt8Run, this, thread_count_);
+  auto ret = Prepare();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Prepare failed.";
+    return RET_ERROR;
+  }
+  ret = LiteBackendParallelLaunch(CropInt8Run, this, thread_count_);
   return ret;
 }
 

@@ -18,14 +18,15 @@
 
 #include <vector>
 #include "src/lite_kernel.h"
-#include "src/runtime/kernel/arm/opclib/unique.h"
+#include "src/runtime/kernel/arm/nnacl/unique.h"
 
 namespace mindspore::kernel {
 class UniqueCPUKernel : public LiteKernel {
  public:
   UniqueCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                  const std::vector<lite::tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs) {}
+                  const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx,
+                  const lite::Primitive *primitive)
+      : LiteKernel(parameter, inputs, outputs, ctx, primitive) {}
   ~UniqueCPUKernel() = default;
 
   int Init() override;
@@ -37,4 +38,3 @@ class UniqueCPUKernel : public LiteKernel {
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_UNIQUE_H_
-

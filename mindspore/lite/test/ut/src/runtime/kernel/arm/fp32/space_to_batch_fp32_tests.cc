@@ -17,7 +17,7 @@
 #include <memory>
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
-#include "mindspore/lite/src/runtime/kernel/arm/opclib/fp32/space_to_batch.h"
+#include "mindspore/lite/src/runtime/kernel/arm/nnacl/fp32/space_to_batch.h"
 #include "mindspore/lite/src/kernel_registry.h"
 #include "mindspore/lite/src/lite_kernel.h"
 
@@ -28,7 +28,7 @@ class SpaceToBatchTestFp32 : public mindspore::Common {
   SpaceToBatchTestFp32() {}
 };
 
-int InitSpaceToBatchParameter(SpaceToBatchParameter *param) {
+void InitSpaceToBatchParameter(SpaceToBatchParameter *param) {
   param->n_dims_ = 4;
   param->n_space_dims_ = 2;
 
@@ -56,7 +56,7 @@ int InitSpaceToBatchParameter(SpaceToBatchParameter *param) {
   param->need_paddings_ = true;
 }
 
-int InitSpaceToBatchParameter2(SpaceToBatchParameter *param) {
+void InitSpaceToBatchParameter2(SpaceToBatchParameter *param) {
   param->block_sizes_[0] = 2;
   param->block_sizes_[1] = 2;
 
@@ -149,7 +149,7 @@ TEST_F(SpaceToBatchTestFp32, SpaceToBatchTest3) {
   auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
   ASSERT_NE(creator, nullptr);
   kernel::LiteKernel *kernel =
-    creator(inputs_tensor, outputs_tensor, reinterpret_cast<OpParameter *>(&param), &ctx, desc);
+    creator(inputs_tensor, outputs_tensor, reinterpret_cast<OpParameter *>(&param), &ctx, desc, nullptr);
   ASSERT_NE(kernel, nullptr);
   kernel->Run();
 

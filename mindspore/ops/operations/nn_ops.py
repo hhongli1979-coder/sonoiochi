@@ -1407,7 +1407,7 @@ class BiasAdd(PrimitiveWithInfer):
     except for the channel axis.
 
     Inputs:
-        - **input_x** (Tensor) - Input value, with shape :math:`(N, C)` or :math:`(N, C, H, W)`.
+        - **input_x** (Tensor) - Input value. The input shape can be 2-4 dimensions.
         - **bias** (Tensor) - Bias value, with shape :math:`(C)`.
 
     Outputs:
@@ -1433,8 +1433,7 @@ class BiasAdd(PrimitiveWithInfer):
 
     def infer_dtype(self, x_type, b_type):
         args = {"input_x": x_type, "bias": b_type}
-        valid_types = (mstype.int8, mstype.int32, mstype.float16, mstype.float32)
-        validator.check_tensor_type_same(args, valid_types, self.name)
+        validator.check_tensor_type_same(args, mstype.number_type, self.name)
         return x_type
 
 
@@ -2761,12 +2760,17 @@ class MirrorPad(PrimitiveWithInfer):
         paddings_value = paddings['value'].asnumpy()
         paddings_size = paddings_value.size
         validator.check_integer('paddings.shape', paddings_size, len(x_shape) * 2, Rel.EQ, self.name)
-        if not np.all(paddings_size >= 0):
+        if not np.all(paddings_value >= 0):
             raise ValueError('All elements of paddings must be >= 0.')
+        adjust = 0
+        if self.mode == 'SYMMETRIC':
+            adjust = 1
+        for i in range(0, int(paddings_size / 2)):
+            if (paddings_value[i, 0] >= x_shape[i] + adjust) or (paddings_value[i, 1] >= x_shape[i] + adjust):
+                raise ValueError('At least one dim has too high a padding value for this input and mode')
         y_shape = ()
         for i in range(0, int(paddings_size / 2)):
             y_shape += ((x_shape[i] + paddings_value[i, 0] + paddings_value[i, 1]),)
-
         return {'shape': y_shape,
                 'dtype': input_x['dtype'],
                 'value': None}
