@@ -40,15 +40,70 @@ struct ConvQuantArg {
 };
 
 struct ConcatQuantArg {
+  QuantArg *in_args_;
+  QuantArg out_args_;
+  int output_activation_min_;
+  int output_activation_max_;
+};
+
+struct SqueezeQuantArg {
+    int *input_sizes_;
+    int output_size_;
+    int **input_shapes_;
+    int *output_shape_;
+    float alpha;
+    int axis_;
+    size_t input_num_;
+    size_t output_dim_;
+    QuantArg *in_quant_args_;
+    QuantArg out_quant_args_;
+};
+
+struct UnSqueezeQuantArg {
+    int *input_sizes_;
+    int output_size_;
+    int **input_shapes_;
+    int *output_shape_;
+    float alpha;
+    int axis_;
+    size_t input_num_;
+    size_t output_dim_;
+    QuantArg in_quant_args_;
+    QuantArg out_quant_args_;
+};
+
+
+struct PreluQuantArg {
   int *input_sizes_;
   int output_size_;
   int **input_shapes_;
   int *output_shape_;
   size_t input_num_;
   size_t output_dim_;
+  float alpha_;
+  QuantArg in_args_;
+  QuantArg out_args_;
+  int output_activation_min_;
+  int output_activation_max_;
   QuantArg *in_quant_args_;
   QuantArg out_quant_args_;
 };
+
+/*struct SigmoidQuantArg {
+    int *input_sizes_;
+    int output_size_;
+    int **input_shapes_;
+    int *output_shape_;
+    size_t input_num_;
+    size_t output_dim_;
+    float alpha_;
+    QuantArg in_args_;
+    QuantArg out_args_;
+    int output_activation_min_;
+    int output_activation_max_;
+    QuantArg *in_quant_args_;
+    QuantArg out_quant_args_;
+};*/
 
 struct MatmulQuantArg {
   QuantArg input;
@@ -106,6 +161,13 @@ struct SoftmaxQuantArg {
   QuantArg out_quant_arg_;
 };
 
+struct ReshapeQuantArg {
+  QuantArg in_args_;
+  QuantArg out_args_;
+  int output_activation_min_;
+  int output_activation_max_;
+};
+
 void QuantizeMultiplier(double double_multiplier, int32_t *quantized_multiplier, int *shift);
 
 inline void QuantizeMultiplierSmallerThanOne(double double_multiplier, int32_t *quantized_multiplier,
@@ -157,10 +219,10 @@ inline void CalculateActivationRangeQuantized(bool is_relu, bool is_relu6, int32
 // quantize from float to int8
 inline void Quantize(float *input_data, int length, float scale, int zero_point, int8_t *output_data) {
   for (int i = 0; i < length; ++i) {
-    int r = (int)round(input_data[i] / scale + zero_point);
-    int8_t q = r > CHAR_MAX ? (int8_t)CHAR_MAX : (int8_t)r;
+    int q = (int)round(input_data[i] / scale + zero_point);
+    q = q > CHAR_MAX ? CHAR_MAX : q;
     q = q < CHAR_MIN ? CHAR_MIN : q;
-    output_data[i] = q;
+    output_data[i] = (int8_t)q;
   }
 }
 

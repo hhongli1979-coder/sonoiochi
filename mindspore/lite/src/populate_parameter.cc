@@ -70,6 +70,7 @@
 #include "src/runtime/kernel/arm/nnacl/int8/quant_dtype_cast.h"
 #include "src/runtime/kernel/arm/nnacl/fp32/lstm.h"
 #include "src/runtime/kernel/arm/nnacl/fp32/embedding_lookup.h"
+#include "src/runtime/kernel/arm/nnacl/fp32/elu.h"
 
 namespace mindspore::kernel {
 OpParameter *PopulateBatchNorm(const lite::Primitive *primitive) {
@@ -487,6 +488,7 @@ OpParameter *PopulateActivationParameter(const lite::Primitive *primitive) {
   }
   auto activation = primitive->Value()->value_as_Activation();
   act_param->type_ = static_cast<int>(activation->type());
+  act_param->alpha_ = activation->alpha();
   return reinterpret_cast<OpParameter *>(act_param);
 }
 
@@ -1227,6 +1229,29 @@ OpParameter *PopulateEmbeddingLookupParameter(const lite::Primitive *primitive) 
   return reinterpret_cast<OpParameter *>(embedding_lookup_parameter);
 }
 
+OpParameter *PopulateBiasAddParameter(const lite::Primitive *primitive) {
+  ArithmeticParameter *arithmetic_param = new (std::nothrow) ArithmeticParameter();
+  if (arithmetic_param == nullptr) {
+    MS_LOG(ERROR) << "new Bias Add Parameter failed";
+    return nullptr;
+  }
+  arithmetic_param->op_parameter_.type_ = primitive->Type();
+
+  return reinterpret_cast<OpParameter *>(arithmetic_param);
+}
+
+OpParameter *PopulateEluParameter(const lite::Primitive *primitive) {
+  EluParameter *elu_parameter = new (std::nothrow) EluParameter();
+  if (elu_parameter == nullptr) {
+    MS_LOG(ERROR) << "new EluParameter failed";
+    return nullptr;
+  }
+  elu_parameter->op_parameter_.type_ = primitive->Type();
+  auto param = primitive->Value()->value_as_Elu();
+  elu_parameter->alpha_ = param->alpha();
+  return reinterpret_cast<OpParameter *>(elu_parameter);
+}
+
 PopulateParameterRegistry::PopulateParameterRegistry() {
   populate_parameter_funcs_[schema::PrimitiveType_SoftMax] = PopulateSoftmaxParameter;
   populate_parameter_funcs_[schema::PrimitiveType_Activation] = PopulateActivationParameter;
@@ -1248,10 +1273,20 @@ PopulateParameterRegistry::PopulateParameterRegistry() {
   populate_parameter_funcs_[schema::PrimitiveType_Add] = PopulateArithmetic;
   populate_parameter_funcs_[schema::PrimitiveType_Sub] = PopulateArithmetic;
   populate_parameter_funcs_[schema::PrimitiveType_Div] = PopulateArithmetic;
+  populate_parameter_funcs_[schema::PrimitiveType_LogicalAnd] = PopulateArithmetic;
+  populate_parameter_funcs_[schema::PrimitiveType_LogicalOr] = PopulateArithmetic;
+  populate_parameter_funcs_[schema::PrimitiveType_Equal] = PopulateArithmetic;
+  populate_parameter_funcs_[schema::PrimitiveType_Less] = PopulateArithmetic;
+  populate_parameter_funcs_[schema::PrimitiveType_Greater] = PopulateArithmetic;
+  populate_parameter_funcs_[schema::PrimitiveType_NotEqual] = PopulateArithmetic;
+  populate_parameter_funcs_[schema::PrimitiveType_LessEqual] = PopulateArithmetic;
+  populate_parameter_funcs_[schema::PrimitiveType_GreaterEqual] = PopulateArithmetic;
+  populate_parameter_funcs_[schema::PrimitiveType_Maximum] = PopulateArithmetic;
+  populate_parameter_funcs_[schema::PrimitiveType_Minimum] = PopulateArithmetic;
   populate_parameter_funcs_[schema::PrimitiveType_FloorDiv] = PopulateArithmetic;
   populate_parameter_funcs_[schema::PrimitiveType_FloorMod] = PopulateArithmetic;
   populate_parameter_funcs_[schema::PrimitiveType_SquaredDifference] = PopulateArithmetic;
-  populate_parameter_funcs_[schema::PrimitiveType_BiasAdd] = PopulateArithmetic;
+  populate_parameter_funcs_[schema::PrimitiveType_BiasAdd] = PopulateBiasAddParameter;
   populate_parameter_funcs_[schema::PrimitiveType_Eltwise] = PopulateEltwiseParameter;
   populate_parameter_funcs_[schema::PrimitiveType_ExpandDims] = PopulateExpandDimsParameter;
   populate_parameter_funcs_[schema::PrimitiveType_Abs] = PopulateArithmeticSelf;
@@ -1265,6 +1300,7 @@ PopulateParameterRegistry::PopulateParameterRegistry() {
   populate_parameter_funcs_[schema::PrimitiveType_LogicalNot] = PopulateArithmeticSelf;
   populate_parameter_funcs_[schema::PrimitiveType_Floor] = PopulateArithmeticSelf;
   populate_parameter_funcs_[schema::PrimitiveType_Ceil] = PopulateArithmeticSelf;
+  populate_parameter_funcs_[schema::PrimitiveType_Round] = PopulateArithmeticSelf;
   populate_parameter_funcs_[schema::PrimitiveType_ArgMax] = PopulateArgMaxParameter;
   populate_parameter_funcs_[schema::PrimitiveType_ArgMin] = PopulateArgMinParameter;
   populate_parameter_funcs_[schema::PrimitiveType_Cast] = PopulateCastParameter;
@@ -1305,6 +1341,7 @@ PopulateParameterRegistry::PopulateParameterRegistry() {
   populate_parameter_funcs_[schema::PrimitiveType_QuantDTypeCast] = PopulateQuantDTypeCastParameter;
   populate_parameter_funcs_[schema::PrimitiveType_Lstm] = PopulateLstmParameter;
   populate_parameter_funcs_[schema::PrimitiveType_EmbeddingLookup] = PopulateEmbeddingLookupParameter;
+  populate_parameter_funcs_[schema::PrimitiveType_Elu] = PopulateEluParameter;
 }
 
 PopulateParameterRegistry *PopulateParameterRegistry::GetInstance() {
