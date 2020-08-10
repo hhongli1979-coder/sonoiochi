@@ -13,9 +13,9 @@
 # limitations under the License.
 # ============================================================================
 """ test VAE interface """
+import numpy as np
 import mindspore.common.dtype as mstype
 import mindspore.nn as nn
-import numpy as np
 from mindspore import Tensor
 from mindspore.common.api import _executor
 from mindspore.nn.probability.dpn import VAE

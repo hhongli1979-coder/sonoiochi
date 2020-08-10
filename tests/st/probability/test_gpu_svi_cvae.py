@@ -124,7 +124,7 @@ if __name__ == "__main__":
     sample_label = Tensor([i for i in range(0, 8)] * 8, dtype=mstype.int32)
     generated_sample = cvae.generate_sample(sample_label, 64, IMAGE_SHAPE)
     # test function: reconstruct_sample
-    for data in ds_train.create_dict_iterator():
-        x = Tensor(data['image'], dtype=mstype.float32)
-        y = Tensor(data['label'], dtype=mstype.int32)
-        reconstructed_sample = cvae.reconstruct_sample(x, y)
+    for sample in ds_train.create_dict_iterator():
+        sample_x = Tensor(sample['image'], dtype=mstype.float32)
+        sample_y = Tensor(sample['label'], dtype=mstype.int32)
+        reconstructed_sample = cvae.reconstruct_sample(sample_x, sample_y)

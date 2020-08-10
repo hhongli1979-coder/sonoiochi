@@ -20,7 +20,7 @@ import os
 import mindspore.dataset as ds
 import mindspore.dataset.transforms.vision.c_transforms as CV
 import mindspore.nn as nn
-from mindspore import context, Tensor
+from mindspore import context
 from mindspore.ops import operations as P
 from mindspore.probability.dpn import VAE
 from mindspore.probability.infer import ELBO, SVI
