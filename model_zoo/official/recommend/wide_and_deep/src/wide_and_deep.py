@@ -165,7 +165,7 @@ class WideDeepModel(nn.Cell):
         if self.sparse_dense_mix:
             dense_size = self.batch_size * self.field_size
             init_acts = [('sparse_Wide_w', [self.vocab_size, 1], self.emb_init),
-                         ('dense_Wide_w', [self.dense_size, 1], self.emb_init),
+                         ('dense_Wide_w', [dense_size, 1], self.emb_init),
                          ('sparse_V_l2', [self.vocab_size, self.emb_dim], self.emb_init),
                          ('dense_V_l2', [self.dense_size, self.emb_dim], self.emb_init),
                          ('Wide_b', [1], self.emb_init)]
@@ -177,8 +177,8 @@ class WideDeepModel(nn.Cell):
             self.dense_embedding_table = var_map["dense_V_l2"]
         else:
             init_acts = [('Wide_w', [self.vocab_size, 1], self.emb_init),
-                        ('V_l2', [self.vocab_size, self.emb_dim], self.emb_init),
-                        ('Wide_b', [1], self.emb_init)]
+                         ('V_l2', [self.vocab_size, self.emb_dim], self.emb_init),
+                         ('Wide_b', [1], self.emb_init)]
             var_map = init_var_dict(self.init_args, init_acts)
             self.wide_w = var_map["Wide_w"]
             self.wide_b = var_map["Wide_b"]
@@ -373,10 +373,11 @@ class TrainStepWrap(nn.Cell):
             self.optimizer_w = FTRL(learning_rate=5e-2, params=self.weights_w,
                                     l1=1e-8, l2=1e-8, initial_accum=1.0, loss_scale=sens)
         if self.sparse_dense_mix:
-            self.optimizer_d = SparseAdam(
-                self.weights_d, (network.sparse_embedding_table,), (network.dense_embedding_table), learning_rate=3.5e-4, eps=1e-8, loss_scale=sens)
-            self.optimizer_w = SparseFTRL(self.weights_w, (network.sparse_wide_w,), (network.sparse_wide_w,), learning_rate=5e-2,
-                                    l1=1e-8, l2=1e-8, initial_accum=1.0, loss_scale=sens)
+            self.optimizer_d = SparseAdam(self.weights_d, network.sparse_embedding_table,
+                                          network.dense_embedding_table, learning_rate=3.5e-4, 
+                                          eps=1e-8, loss_scale=sens)
+            self.optimizer_w = SparseFTRL(self.weights_w, network.sparse_wide_w, network.sparse_wide_w, 
+                                          learning_rate=5e-2, l1=1e-8, l2=1e-8, initial_accum=1.0, loss_scale=sens)
             self.indices = network.indices
         self.hyper_map = C.HyperMap()
         self.grad_w = C.GradOperation('grad_w', get_by_list=True,
@@ -435,7 +436,7 @@ class PredictWithSigmoid(nn.Cell):
         return logits, pred_probs, labels
 
 
-class SparseEmbeddingLookup(Cell):
+class SparseEmbeddingLookup(nn.Cell):
     def __init__(self):
         super(SparseEmbeddingLookup, self).__init__()
         self.gatherv2 = P.GatherV2()
