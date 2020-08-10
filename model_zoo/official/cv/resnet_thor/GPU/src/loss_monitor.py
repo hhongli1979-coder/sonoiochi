@@ -13,9 +13,8 @@
 # limitations under the License.
 # ============================================================================
 """LossMonitor Callback class."""
-
-import numpy as np
 import time
+import numpy as np
 from mindspore.common.tensor import Tensor
 
 from mindspore.train.callback._callback import Callback
@@ -64,14 +63,17 @@ class LossMonitor(Callback):
 
         if isinstance(step_loss, float) and (np.isnan(step_loss) or np.isinf(step_loss)):
             raise ValueError("Epoch: [{:3d}/{:3d}], step: [{:5d}/{:5d}]. "
-                             "Invalid loss, terminating training.".format(
-                cb_params.cur_epoch_num - 1, cb_params.epoch_num,
-                cur_step_in_epoch, cb_params.batch_num))
+                             "Invalid loss, terminating training.".format(cb_params.cur_epoch_num - 1,
+                                                                          cb_params.epoch_num,
+                                                                          cur_step_in_epoch,
+                                                                          cb_params.batch_num))
 
         if self._per_print_times != 0 and cb_params.cur_step_num % self._per_print_times == 0:
             print("Epoch: [{:3d}/{:3d}], step: [{:5d}/{:5d}], "
-                  "loss: [{:5.4f}], avg los: [{:5.4f}], time: [{:5.4f}ms]".format(
-                cb_params.cur_epoch_num, cb_params.epoch_num,
-                cur_step_in_epoch, int(cb_params.batch_num),
-                step_loss, np.mean(self.losses),
-                step_mseconds), flush=True)
+                  "loss: [{:5.4f}], avg los: [{:5.4f}], time: [{:5.4f}ms]".format(cb_params.cur_epoch_num,
+                                                                                  cb_params.epoch_num,
+                                                                                  cur_step_in_epoch,
+                                                                                  int(cb_params.batch_num),
+                                                                                  step_loss,
+                                                                                  np.mean(self.losses),
+                                                                                  step_mseconds), flush=True)

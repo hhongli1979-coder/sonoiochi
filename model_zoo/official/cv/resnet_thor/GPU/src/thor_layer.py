@@ -15,7 +15,6 @@
 """thor_layer"""
 import numpy as np
 
-import mindspore as ms
 import mindspore.common.dtype as mstype
 from mindspore._checkparam import check_bool, twice, check_int_positive
 from mindspore._extends import cell_attr_register
@@ -25,17 +24,6 @@ from mindspore.common.tensor import Tensor
 from mindspore.nn.cell import Cell
 from mindspore.nn.layer.activation import get_activation
 from mindspore.ops import operations as P
-from mindspore.ops import functional as F
-C0 = 16
-
-def caculate_device_shape(matrix_dim, channel, is_A):
-    if is_A:
-        if channel // C0 == 0:
-            matrix_dim = (matrix_dim / channel) * C0
-        ll = (int(matrix_dim // C0), int(matrix_dim // C0), C0, C0), int(matrix_dim)
-    else:
-        ll = (int(matrix_dim // C0), int(matrix_dim // C0), C0, C0), int(matrix_dim)
-    return ll
 
 def caculate_matmul_shape(matrix_A_dim, matrix_G_dim, split_dim):
     split_dimA = split_dim
@@ -141,9 +129,7 @@ class Conv2d_Thor(_Conv):
                  batch_size=32,
                  bias_init='zeros'):
         self.thor = True
-        ksizes = (1, kernel_size, kernel_size, 1)
         self.hw = kernel_size * kernel_size
-        strides = (1, stride, stride, 1)
         kernel_size = twice(kernel_size)
         super(Conv2d_Thor, self).__init__(
             in_channels,

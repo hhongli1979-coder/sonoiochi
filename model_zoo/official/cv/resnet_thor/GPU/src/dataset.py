@@ -15,7 +15,6 @@
 """
 create train or eval dataset.
 """
-import os
 import mindspore.common.dtype as mstype
 import mindspore.dataset.engine as de
 import mindspore.dataset.transforms.vision.c_transforms as C
@@ -80,4 +79,3 @@ def create_dataset(dataset_path, do_train, repeat_num=1, batch_size=32):
     ds = ds.repeat(repeat_num)
 
     return ds
-

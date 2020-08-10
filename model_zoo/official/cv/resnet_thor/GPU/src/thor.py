@@ -108,8 +108,8 @@ class THOR(Optimizer):
                 matrix_G = F.depend(matrix_G, g)
                 matrix_A = self.mul(matrix_A, self.feature_map_new[i])
                 matrix_G = self.mul(matrix_G, self.feature_map_new[i])
-                matrix_A_allreduce = matrix_A_allreduce + (matrix_A, )
-                matrix_G_allreduce = matrix_G_allreduce + (matrix_G, )
+                matrix_A_allreduce = matrix_A_allreduce + (matrix_A,)
+                matrix_G_allreduce = matrix_G_allreduce + (matrix_G,)
             matrix_A_allreduce = self.grad_reducer_thorA(matrix_A_allreduce)
             matrix_G_allreduce = self.grad_reducer_thorG(matrix_G_allreduce)
             for i in range(54):

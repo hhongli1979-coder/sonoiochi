@@ -18,7 +18,6 @@ from collections.abc import Iterable
 import os
 import math
 import numpy as np
-import time
 
 from mindspore import log as logger
 from mindspore.common.tensor import Tensor
@@ -430,57 +429,33 @@ class Model:
         for i in range(epoch):
             cb_params.cur_epoch_num = i + 1
             list_callback.epoch_begin(run_context)
-
             # for data sink dataset_helper only iter once, other wise iter epoch_size times.
             for inputs in dataset_helper:
                 if _need_to_full() and context.get_context("device_target") == "GPU":
                     inputs = _to_full_tensor(inputs, self._device_number, self._global_rank)
                 list_callback.step_begin(run_context)
                 if switch_branch_one:
-                    time_start0 = time.time()
                     cb_params.cur_step_num += 1
                     if train_network_init_flag:
                         self._train_network.add_flags_recursive(thor=True)
                     self._train_network.phase = 'train0'
                     switch_branch_one = not switch_branch_one
-                    # cost_time = (time.time() - time_start0) * 1000
-                    # print("before run graph: %.5f ms" % cost_time)
-
-                    time_start1 = time.time()
                     outputs = self._train_network(*inputs)
                     cb_params.net_outputs = outputs
-                    # cost_time = (time.time() - time_start1) * 1000
-                    # print("run graph: %.5f ms" % cost_time)
-
-                    time_start2 = time.time()
                     list_callback.step_end(run_context)
-                    # cost_time = (time.time() - time_start2) * 1000
-                    # print("after run graph: %.5f ms" % cost_time)
-
                 else:
-                    time_start0 = time.time()
                     cb_params.cur_step_num += 1
                     if train_network_init_flag:
                         self._train_network.add_flags_recursive(thor=False)
                         train_network_init_flag = False
                     self._train_network.phase = 'train1'
-                    # cost_time = (time.time() - time_start0) * 1000
-                    # print("before run graph: %.5f ms" % cost_time)
-
-                    time_start1 = time.time()
                     outputs = self._train_network(*inputs)
                     cb_params.net_outputs = outputs
-                    # cost_time = (time.time() - time_start1) * 1000
-                    # print("run graph: %.5f ms" % cost_time)
-
-                    time_start2 = time.time()
                     index_first_order += 1
                     if index_first_order == iter_first_order:
                         index_first_order = 0
                         switch_branch_one = not switch_branch_one
                         list_callback.step_end(run_context)
-                    # cost_time = (time.time() - time_start2) * 1000
-                    # print("after run graph: %.5f ms" % cost_time)
 
             list_callback.epoch_end(run_context)
             should_stop = should_stop or run_context.get_stop_requested()

@@ -28,8 +28,8 @@ from mindspore.communication.management import init, get_rank, get_group_size
 from src.model_thor import Model
 from src.thor import THOR
 from src.resnet_thor import resnet50
-from src.config import config as config
-from src.dataset import create_dataset as create_dataset
+from src.config import config
+from src.dataset import create_dataset
 from src.time_monitor import TimeMonitor
 from src.loss_monitor import LossMonitor
 from src.crossentropy import CrossEntropy
@@ -38,8 +38,6 @@ parser = argparse.ArgumentParser(description='Image classification')
 parser.add_argument('--run_distribute', type=bool, default=False, help='Run distribute')
 parser.add_argument('--dataset_path', type=str, default=None, help='Dataset path')
 parser.add_argument('--pre_trained', type=str, default=None, help='Pretrained checkpoint path')
-
-"""hyper-parameter"""
 parser.add_argument('--lr_init', type=float, default=0.04, help='learning rate init value')
 parser.add_argument('--lr_decay', type=float, default=5, help='learning rate decay rate')
 parser.add_argument('--epoch_end', type=int, default=58, help='learning rate stop epoch')

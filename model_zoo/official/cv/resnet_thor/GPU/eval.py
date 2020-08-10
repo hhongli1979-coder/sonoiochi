@@ -21,9 +21,11 @@ from mindspore import dataset as de
 from mindspore.train.model import Model
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
 from src.crossentropy import CrossEntropy
+from src.config import config
+from src.dataset import create_dataset
+from src.resnet_thor import resnet50 as resnet
 
 parser = argparse.ArgumentParser(description='Image classification')
-
 parser.add_argument('--checkpoint_path', type=str, default=None, help='Checkpoint file path')
 parser.add_argument('--dataset_path', type=str, default=None, help='Dataset path')
 args_opt = parser.parse_args()
@@ -31,10 +33,6 @@ args_opt = parser.parse_args()
 random.seed(1)
 np.random.seed(1)
 de.config.set_seed(1)
-
-from src.config import config as config
-from src.dataset import create_dataset as create_dataset
-from src.resnet_thor import resnet50 as resnet
 
 if __name__ == '__main__':
     # init context
