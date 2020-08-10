@@ -63,7 +63,7 @@ static void RecursiveReplaceNode(NotNull<KernelGraphPtr> kg, NotNull<AnfNodePtr>
   }
 
   for (auto &child : kg->child_graph_order()) {
-    RecursiveReplaceNode(NOT_NULL(child), main_parameter, parameter_reuse_set, memo);
+    RecursiveReplaceNode(NOT_NULL(child.lock()), main_parameter, parameter_reuse_set, memo);
   }
 }
 
@@ -177,13 +177,14 @@ void AscendControlParser::AttachChildGraphToReturnNode(NotNull<KernelGraphPtr> g
     return;
   }
   memo->insert(graph.get());
-  const std::vector<std::shared_ptr<KernelGraph>> &child_graph_order = graph->child_graph_order();
+  const std::vector<std::weak_ptr<KernelGraph>> &child_graph_order = graph->child_graph_order();
   if (child_graph_order.empty()) {
     return;
   }
 
   std::vector<AnfNodePtr> depend_inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimPartial->name()))};
-  for (auto &cg : child_graph_order) {
+  for (auto &kg : child_graph_order) {
+    std::shared_ptr<KernelGraph> cg = kg.lock();
     MS_EXCEPTION_IF_NULL(cg);
     auto fg = cg->cast<FuncGraphPtr>();
     MS_EXCEPTION_IF_NULL(fg);
@@ -432,7 +433,7 @@ void AscendControlParser::ChildGraphDataAssign(
   }
   kg->SetExecOrderByDefault();
   for (auto &child_graph : kg->child_graph_order()) {
-    ChildGraphDataAssign(NOT_NULL(child_graph), link_list, memo);
+    ChildGraphDataAssign(NOT_NULL(child_graph.lock()), link_list, memo);
   }
 }
 
@@ -786,7 +787,7 @@ std::vector<CNodePtr> AscendControlParser::RecurseGraph(NotNull<KernelGraphPtr> 
           MS_LOG(EXCEPTION) << "Index out of range:" << graph->child_graph_order().size();
         }
         auto child_graph = graph->child_graph_order()[child_order_index++];
-        auto child_execution_order = RecurseGraph(NOT_NULL(child_graph), memo);
+        auto child_execution_order = RecurseGraph(NOT_NULL(child_graph.lock()), memo);
         execution_order.insert(execution_order.end(), child_execution_order.begin(), child_execution_order.end());
       }
     } else if (AnfAlgo::CheckPrimitiveType(node, prim::kPrimLabelGoto)) {
@@ -795,7 +796,7 @@ std::vector<CNodePtr> AscendControlParser::RecurseGraph(NotNull<KernelGraphPtr> 
         MS_LOG(EXCEPTION) << "Check label index fail";
       }
       auto child_graph = graph->child_graph_order()[child_order_index++];
-      auto child_execution_order = RecurseGraph(NOT_NULL(child_graph), memo);
+      auto child_execution_order = RecurseGraph(NOT_NULL(child_graph.lock()), memo);
       execution_order.insert(execution_order.end(), child_execution_order.begin(), child_execution_order.end());
     }
   }
@@ -806,13 +807,13 @@ std::vector<CNodePtr> AscendControlParser::RecurseGraph(NotNull<KernelGraphPtr> 
 
 bool AscendControlParser::CheckLabelIndex(uint32_t order_index, uint32_t label_index, const CNodePtr &cur_label,
                                           NotNull<KernelGraphPtr> graph) {
-  const std::vector<std::shared_ptr<KernelGraph>> &child_graph_order = graph->child_graph_order();
+  const std::vector<std::weak_ptr<KernelGraph>> &child_graph_order = graph->child_graph_order();
   // check index and child order size
   if (child_graph_order.size() <= IntToSize(order_index)) {
     MS_LOG(EXCEPTION) << "Child graph order is wrong, graph " << graph->ToString() << " child graph size "
                       << child_graph_order.size() << " goto index " << order_index;
   }
-  auto child_graph = child_graph_order[order_index];
+  auto child_graph = child_graph_order[order_index].lock();
   MS_EXCEPTION_IF_NULL(child_graph);
 
   // get start_label_set_index of child graph

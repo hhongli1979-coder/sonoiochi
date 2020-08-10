@@ -217,6 +217,8 @@ Resource::~Resource() {
   // are cleaned here.
   // So if exit normally, these global variable will be cleaned twice,
   // care be taken to prevent double free in the following functions.
+  results_[kBackend] = 1;
+  results_.clear();
   if (!is_cleaned_) {
     try {
       Clean();
