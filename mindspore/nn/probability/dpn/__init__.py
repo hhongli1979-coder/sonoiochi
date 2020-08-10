@@ -14,6 +14,8 @@
 # ============================================================================
 """
 Deep Probability Network.
+
+VAE and CVAE network.
 """
 
 from .vae import *

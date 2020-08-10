@@ -14,6 +14,7 @@
 # ============================================================================
 """ test VAE interface """
 import numpy as np
+
 import mindspore.common.dtype as mstype
 import mindspore.nn as nn
 from mindspore import Tensor
