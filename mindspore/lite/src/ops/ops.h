@@ -431,9 +431,9 @@ class RealDiv : public Arithmetic {
   const schema::RealDiv *GetAttribute() const { return this->primitive->value_as_RealDiv(); }
 };
 
-class BiasAdd : public Primitive {
+class BiasAdd : public Arithmetic {
  public:
-  explicit BiasAdd(schema::Primitive *primitive) : Primitive(primitive) {}
+  explicit BiasAdd(schema::Primitive *primitive) : Arithmetic(primitive) {}
   const schema::BiasAdd *GetAttribute() const { return this->primitive->value_as_BiasAdd(); }
 };
 
