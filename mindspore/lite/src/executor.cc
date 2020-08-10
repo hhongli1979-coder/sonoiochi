@@ -35,6 +35,10 @@ int Executor::Run(std::vector<tensor::Tensor *> &inputs, std::vector<tensor::Ten
     }
   }
   kernel::LiteKernelUtil::InitTensorRefCount(kernels);
+  for (auto out_tensor : outputs) {  // increase RefCount of output tensors, such that Run will not free them
+    out_tensor->SetRefCount(out_tensor->RefCount() + 1);
+  }
+
   for (auto *kernel : kernels) {
     MS_ASSERT(nullptr != kernel);
     session::CallBackParam callbackParam;

@@ -46,6 +46,9 @@ class SparseSoftmaxCrossEntropyWithLogitsCPUKernel : public LiteKernel {
  private:
   SoftmaxCrossEntropyParameter *param;
 };
+
+OpParameter *PopulateSoftmaxCrossEntropyParameter(const lite::Primitive *primitive);
+
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_SPARSE_SOFTMAX_CROSS_ENTROPY_WITH_LOGITS_H_
