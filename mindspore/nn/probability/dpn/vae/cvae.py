@@ -82,7 +82,7 @@ class ConditionalVAE(Cell):
     def construct(self, x, y):
         mu, log_var = self._encode(x, y)
         std = self.exp(0.5 * log_var)
-        z = self.normal_dis('sample', (), mu, std)
+        z = self.normal_dis('sample', mean=mu, sd=std)
         y = self.one_hot(y)
         z_c = self.concat((z, y))
         recon_x = self._decode(z_c)

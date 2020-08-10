@@ -76,7 +76,7 @@ class VAE(Cell):
     def construct(self, x):
         mu, log_var = self._encode(x)
         std = self.exp(0.5 * log_var)
-        z = self.normal_dis('sample', (), mu, std)
+        z = self.normal_dis('sample', mean=mu, sd=std)
         recon_x = self._decode(z)
         return recon_x, x, mu, std, z, self.standard_normal_dis
 
