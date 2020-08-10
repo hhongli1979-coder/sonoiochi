@@ -75,9 +75,12 @@ class UncertaintyEvaluate:
         return (data - np.min(data)) / area
 
     def _epistemic_train(self):
+<<<<<<< HEAD
         """
         Train the model of epistemic.
         """
+=======
+>>>>>>> bff7720c8d79afcb2f2332d454db3ea7cee5deb3
         epi_network = EpistemicModel(self.model)
         if epi_network.drop_count == 0:
             if self.task == 'classification':
@@ -89,12 +92,20 @@ class UncertaintyEvaluate:
                 net_opt = Adam(epi_network.trainable_params())
                 model = Model(epi_network, net_loss, net_opt, metrics={"MSE": MSE()})
             model.train(self.epochs, self.train_dataset, callbacks=[LossMonitor()])
+<<<<<<< HEAD
         return epi_network
 
     def _classification_epistemic_eval(self, test_dataset, mc=10):
         """
         Eval the classification model of epistemic.
         """
+=======
+            return model._network
+        else:
+            return epi_network
+
+    def _classification_epistemic_eval(self, test_dataset, mc=10):
+>>>>>>> bff7720c8d79afcb2f2332d454db3ea7cee5deb3
         network = self._epistemic_train()
         network.set_train(True)
         epi_uncertainty = []
@@ -111,9 +122,12 @@ class UncertaintyEvaluate:
         return epi_uncertainty
 
     def _regression_epistemic_eval(self, test_dataset, mc=10):
+<<<<<<< HEAD
         """
         Eval the regression model of epistemic.
         """
+=======
+>>>>>>> bff7720c8d79afcb2f2332d454db3ea7cee5deb3
         network = self._epistemic_train()
         network.set_train(True)
         epi_uncertainty = []
@@ -131,9 +145,12 @@ class UncertaintyEvaluate:
         return epi_uncertainty
 
     def _aleatoric_train(self):
+<<<<<<< HEAD
         """
         Train the model of aleatoric.
         """
+=======
+>>>>>>> bff7720c8d79afcb2f2332d454db3ea7cee5deb3
         if self.task == 'classification':
             ale_network = AleatoricClassificationModel(self.model, self.labels)
             net_loss = aleatoric_classification_loss()
@@ -145,12 +162,18 @@ class UncertaintyEvaluate:
             net_opt = Adam(ale_network.trainable_params())
             model = Model(ale_network, net_loss, net_opt, metrics={"MSE": MSE()})
         model.train(self.epochs, self.train_dataset, callbacks=[LossMonitor()])
+<<<<<<< HEAD
         return ale_network
 
     def _classification_aleatoric_eval(self, test_dataset):
         """
         Eval the classification model of aleatoric.
         """
+=======
+        return model._network
+
+    def _classification_aleatoric_eval(self, test_dataset):
+>>>>>>> bff7720c8d79afcb2f2332d454db3ea7cee5deb3
         network = self._aleatoric_train()
         ale_uncertainty = []
         for data in test_dataset.create_dict_iterator():
@@ -162,14 +185,21 @@ class UncertaintyEvaluate:
         return ale_uncertainty
 
     def _regression_aleatoric_eval(self, test_dataset):
+<<<<<<< HEAD
         """
         Eval the regression model of aleatoric.
         """
+=======
+>>>>>>> bff7720c8d79afcb2f2332d454db3ea7cee5deb3
         network = self._aleatoric_train()
         ale_uncertainty = []
         for data in test_dataset.create_dict_iterator():
             data = Tensor(data['image'], mstype.float32)
+<<<<<<< HEAD
             _, var = network(data)
+=======
+            pred, var = network(data)
+>>>>>>> bff7720c8d79afcb2f2332d454db3ea7cee5deb3
             ale = self.sum(self.pow(var, 2), 1)
             ale_uncertainty.append(ale.asnumpy())
         ale_uncertainty = self._normalize(np.array(ale_uncertainty))
@@ -199,6 +229,7 @@ class UncertaintyEvaluate:
         if self.kind == 'aleatoric' and self.task == 'regression':
             ale_uncertainty = self._regression_aleatoric_eval(test_dataset)
             return ale_uncertainty
+<<<<<<< HEAD
         return
 
 
@@ -210,6 +241,14 @@ class EpistemicModel(Cell):
         super(EpistemicModel, self).__init__()
         self.model = self._make_epistemic(model)
         self.cells = model._cells
+=======
+
+
+class EpistemicModel(Cell):
+    def __init__(self, model):
+        super(EpistemicModel, self).__init__()
+        self.model = self._make_epistemic(model)
+>>>>>>> bff7720c8d79afcb2f2332d454db3ea7cee5deb3
         self.drop_count = 0
 
     def construct(self, x):
@@ -217,7 +256,11 @@ class EpistemicModel(Cell):
         return x
 
     def _make_epistemic(self, model):
+<<<<<<< HEAD
         for (name, layer) in self.cells.items():
+=======
+        for (name, layer) in model._cells.items():
+>>>>>>> bff7720c8d79afcb2f2332d454db3ea7cee5deb3
             if isinstance(layer, Dropout):
                 self.drop_count += 1
                 return model
@@ -234,9 +277,12 @@ class EpistemicModel(Cell):
 
 
 class AleatoricClassificationModel(Cell):
+<<<<<<< HEAD
     """
     The aleatoric classification model.
     """
+=======
+>>>>>>> bff7720c8d79afcb2f2332d454db3ea7cee5deb3
     def __init__(self, model, labels):
         super(AleatoricClassificationModel, self).__init__()
         self.model = model
@@ -249,6 +295,7 @@ class AleatoricClassificationModel(Cell):
 
 
 class AleatoricRegressionModel(Cell):
+<<<<<<< HEAD
     """
     The aleatoric regression model.
     """
@@ -256,6 +303,11 @@ class AleatoricRegressionModel(Cell):
         super(AleatoricRegressionModel, self).__init__()
         self.model, self.var_layer, self.pred_layer = self._make_aleatoric(model)
         self.cells = model._cells
+=======
+    def __init__(self, model, labels):
+        super(AleatoricRegressionModel, self).__init__()
+        self.model, self.var_layer, self.pred_layer = self._make_aleatoric(model)
+>>>>>>> bff7720c8d79afcb2f2332d454db3ea7cee5deb3
 
     def construct(self, x):
         x = self.model(x)
@@ -265,7 +317,11 @@ class AleatoricRegressionModel(Cell):
 
     def _make_aleatoric(self, model):
         dense_layer = dense_name = None
+<<<<<<< HEAD
         for (name, layer) in self.cells.items():
+=======
+        for (name, layer) in model._cells.items():
+>>>>>>> bff7720c8d79afcb2f2332d454db3ea7cee5deb3
             if isinstance(layer, Dense):
                 dense_layer = layer
                 dense_name = name
@@ -278,9 +334,12 @@ class AleatoricRegressionModel(Cell):
 
 
 class aleatoric_regression_loss(Cell):
+<<<<<<< HEAD
     """
     The loss function of aleatoric regression model.
     """
+=======
+>>>>>>> bff7720c8d79afcb2f2332d454db3ea7cee5deb3
     def __init__(self):
         super(aleatoric_regression_loss, self).__init__()
         self.mean = P.ReduceMean()
@@ -294,9 +353,12 @@ class aleatoric_regression_loss(Cell):
 
 
 class aleatoric_classification_loss(Cell):
+<<<<<<< HEAD
     """
     The loss function of aleatoric classification model.
     """
+=======
+>>>>>>> bff7720c8d79afcb2f2332d454db3ea7cee5deb3
     def __init__(self):
         super(aleatoric_classification_loss, self).__init__()
         self.sum = P.ReduceSum()
