@@ -646,6 +646,18 @@ class Resize : public Primitive {
   int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) override;
 };
 
+class ResizeBilinear : public Resize {
+ public:
+  explicit ResizeBilinear(schema::Primitive *primitive) : Resize(primitive) {}
+  const schema::ResizeBilinear *GetAttrbute() const { return this->primitive->value_as_ResizeBilinear(); }
+};
+
+class ResizeNearestNeighbor : public Resize {
+ public:
+  explicit ResizeNearestNeighbor(schema::Primitive *primitive) : Resize(primitive) {}
+  const schema::ResizeNearestNeighbor *GetAttrbute() const { return this->primitive->value_as_ResizeNearestNeighbor(); }
+};
+
 class Round : public ArithmeticSelf {
  public:
   explicit Round(schema::Primitive *primitive) : ArithmeticSelf(primitive) {}

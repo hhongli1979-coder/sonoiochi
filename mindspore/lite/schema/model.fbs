@@ -59,6 +59,8 @@ union PrimitiveType {
     DepthwiseConv2D,
     DeDepthwiseConv2D,
     Resize,
+    ResizeNearestNeighbor,
+    ResizeBilinear,
     DetectionPostProcess,
     FullConnection,
     Mean,

@@ -21,7 +21,6 @@
 #include "src/runtime/kernel/arm/nnacl/resize.h"
 #include "src/runtime/kernel/arm/base/layout_transform.h"
 
-using mindspore::schema::PrimitiveType_Resize;
 using mindspore::schema::ResizeMethod;
 
 namespace mindspore::kernel {
@@ -52,7 +51,7 @@ class ResizeCPUKernel : public LiteKernel {
   int CheckInputsOuputs();
 
  private:
-  ResizeMethod method_;
+  int method_;
   int64_t new_height_;
   int64_t new_width_;
   bool align_corners_;
