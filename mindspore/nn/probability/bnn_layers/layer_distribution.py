@@ -13,26 +13,23 @@
 # limitations under the License.
 # ============================================================================
 """Initialize normal distributions"""
-
 import numpy as np
 import mindspore.common.dtype as mstype
 from mindspore.common.tensor import Tensor
 from mindspore.common.parameter import Parameter
 import mindspore.nn.probability.distribution as msd
 from mindspore.ops import operations as P
-
 from ...cell import Cell
 
 __all__ = ['NormalPrior', 'NormalPosterior']
 
 
 class NormalPrior(Cell):
-    """
+    r"""
     To initialize a normal distribution of mean 0 and standard deviation 0.1.
 
     Args:
-        shape (list): shape of the mean and standard deviation.
-        dtype(class `mindspore.dtype`): The argument is used to define the data type of the output tensor.
+        dtype (class `mindspore.dtype`): The argument is used to define the data type of the output tensor.
             Default: mindspore.float32.
         mean (int, float): Mean of normal distribution.
         std (int, float): Standard deviation of normal distribution.
@@ -40,26 +37,22 @@ class NormalPrior(Cell):
     Returns:
         Cell, a normal distribution.
     """
-    def __init__(self, shape, dtype=mstype.float32, mean=0, std=0.1):
+    def __init__(self, dtype=mstype.float32, mean=0, std=0.1):
         super(NormalPrior, self).__init__()
-        self.shape = shape
-        self.dtype = dtype
-        self.mean = mean
-        self.std = std
-        self.normal = msd.Normal()
+        self.normal = msd.Normal(mean, std, dtype=dtype)
 
     def construct(self, *inputs):
-        return self.normal(*inputs, self.shape, self.mean, self.std, dtype=self.dtype)
+        return self.normal(*inputs)
 
 
 class NormalPosterior(Cell):
-    """
+    r"""
     Build Normal distributions with trainable parameters.
 
     Args:
         name (str): Name prepended to trainable parameter.
         shape (list): Shape of the mean and standard deviation.
-        dtype(class `mindspore.dtype`): The argument is used to define the data type of the output tensor.
+        dtype (class `mindspore.dtype`): The argument is used to define the data type of the output tensor.
             Default: mindspore.float32.
         loc_mean ( float, array_like of floats): Mean of distribution to initialize trainable parameters. Default: 0.
         loc_std ( float, array_like of floats): Standard deviation of distribution to initialize trainable parameters.
@@ -100,4 +93,4 @@ class NormalPosterior(Cell):
 
     def construct(self, *inputs):
         std = self.std_trans(self.untransformed_std)
-        return self.normal(*inputs, (), self.mean, std)
+        return self.normal(*inputs, mean=self.mean, sd=std)

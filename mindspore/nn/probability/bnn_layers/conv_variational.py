@@ -13,7 +13,6 @@
 # limitations under the License.
 # ============================================================================
 """Convolutional variational layers."""
-
 from mindspore.ops import operations as P
 from mindspore._checkparam import twice
 from ...layer.conv import _Conv
@@ -37,9 +36,9 @@ class _ConvVariational(_Conv):
                  dilation=1,
                  group=1,
                  has_bias=False,
-                 weight_prior_fn=lambda shape: NormalPrior(shape=shape),
+                 weight_prior_fn=NormalPrior(),
                  weight_posterior_fn=lambda name, shape: NormalPosterior(name=name, shape=shape),
-                 bias_prior_fn=lambda shape: NormalPrior(shape=shape),
+                 bias_prior_fn=NormalPrior(),
                  bias_posterior_fn=lambda name, shape: NormalPosterior(name=name, shape=shape)
                  ):
         kernel_size = twice(kernel_size)
@@ -79,13 +78,13 @@ class _ConvVariational(_Conv):
 
         self.weight.requires_grad = False
 
-        self.weight_prior = weight_prior_fn(shape=self.shape)
+        self.weight_prior = weight_prior_fn
         self.weight_posterior = weight_posterior_fn(shape=self.shape, name='bnn_weight')
 
         if self.has_bias:
             self.bias.requires_grad = False
 
-            self.bias_prior = bias_prior_fn(shape=[self.out_channels])
+            self.bias_prior = bias_prior_fn
             self.bias_posterior = bias_posterior_fn(shape=[self.out_channels], name='bnn_bias')
 
         # mindspore operations
@@ -144,84 +143,84 @@ class _ConvVariational(_Conv):
 
 class ConvReparam(_ConvVariational):
     r"""
-        Convolutional variational layers with Reparameterization.
+    Convolutional variational layers with Reparameterization.
 
-        Args:
-            in_channels (int): The number of input channel :math:`C_{in}`.
-            out_channels (int): The number of output channel :math:`C_{out}`.
-                kernel_size (Union[int, tuple[int]]): The data type is int or
-                tuple with 2 integers. Specifies the height and width of the 2D
-                convolution window. Single int means the value if for both
-                height and width of the kernel. A tuple of 2 ints means the
-                first value is for the height and the other is for the width of
-                the kernel.
-            stride(Union[int, tuple[int]]): The distance of kernel moving,
-                an int number that represents the height and width of movement
-                are both strides, or a tuple of two int numbers that represent
-                height and width of movement respectively. Default: 1.
-            pad_mode (str): Specifies padding mode. The optional values are
-                "same", "valid", "pad". Default: "same".
+    Args:
+        in_channels (int): The number of input channel :math:`C_{in}`.
+        out_channels (int): The number of output channel :math:`C_{out}`.
+            kernel_size (Union[int, tuple[int]]): The data type is int or
+            tuple with 2 integers. Specifies the height and width of the 2D
+            convolution window. Single int means the value if for both
+            height and width of the kernel. A tuple of 2 ints means the
+            first value is for the height and the other is for the width of
+            the kernel.
+        stride(Union[int, tuple[int]]): The distance of kernel moving,
+            an int number that represents the height and width of movement
+            are both strides, or a tuple of two int numbers that represent
+            height and width of movement respectively. Default: 1.
+        pad_mode (str): Specifies padding mode. The optional values are
+            "same", "valid", "pad". Default: "same".
 
-                - same: Adopts the way of completion. Output height and width
-                  will be the same as the input.
-                  Total number of padding will be calculated for horizontal and
-                  vertical direction and evenly distributed to top and bottom,
-                  left and right if possible. Otherwise, the last extra padding
-                  will be done from the bottom and the right side. If this mode
-                  is set, `padding` must be 0.
+            - same: Adopts the way of completion. Output height and width
+              will be the same as the input.
+              Total number of padding will be calculated for horizontal and
+              vertical direction and evenly distributed to top and bottom,
+              left and right if possible. Otherwise, the last extra padding
+              will be done from the bottom and the right side. If this mode
+              is set, `padding` must be 0.
 
-                - valid: Adopts the way of discarding. The possibly largest
-                  height and width of output will be return without padding.
-                  Extra pixels will be discarded. If this mode is set, `padding`
-                  must be 0.
+            - valid: Adopts the way of discarding. The possibly largest
+              height and width of output will be return without padding.
+              Extra pixels will be discarded. If this mode is set, `padding`
+              must be 0.
 
-                - pad: Implicit paddings on both sides of the input. The number
-                  of `padding` will be padded to the input Tensor borders.
-                  `padding` should be greater than or equal to 0.
-            padding (int): Implicit paddings on both sides of the input.
-                Default: 0.
-            dilation (Union[int, tuple[int]]): The data type is int or tuple
-                with 2 integers. Specifies the dilation rate to use for dilated
-                convolution. If set to be :math:`k > 1`,
-                there will be :math:`k - 1` pixels skipped for each sampling
-                location. Its value should be greater or equal to 1 and bounded
-                by the height and width of the input. Default: 1.
-            group (int): Split filter into groups, `in_ channels` and
-                `out_channels` should be divisible by the number of groups.
-                Default: 1.
-            has_bias (bool): Specifies whether the layer uses a bias vector.
-                Default: False.
-            transposed=False,
-            weight_prior_fn: prior distribution for convolution kernel.
-                It should be a function handle which returns a mindspore
-                distribution instance. Default: normal_prior.
-                (which creates an instance of standard normal distribution).
-            weight_posterior_fn: posterior distribution for sampling convolution
-                kernel. It should be a function handle which returns a mindspore
-                distribution instance.
-                Default: normal_posterior.
-            bias_prior_fn: prior distribution for bias vector. It should be a
-                function handle which returns a mindspore distribution.
-                Default: normal_prior(which creates an
-                instance of standard normal distribution).
-            bias_posterior_fn: posterior distribution for sampling bias vector.
-                It should be a function handle which returns a mindspore
-                distribution instance.
-                Default: normal_posterior.
+            - pad: Implicit paddings on both sides of the input. The number
+              of `padding` will be padded to the input Tensor borders.
+              `padding` should be greater than or equal to 0.
 
-        Inputs:
-            - **input** (Tensor) - Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})`.
+        padding (Union[int, tuple[int]]): Implicit paddings on both sides of
+            the input. Default: 0.
+        dilation (Union[int, tuple[int]]): The data type is int or tuple
+            with 2 integers. Specifies the dilation rate to use for dilated
+            convolution. If set to be :math:`k > 1`,
+            there will be :math:`k - 1` pixels skipped for each sampling
+            location. Its value should be greater or equal to 1 and bounded
+            by the height and width of the input. Default: 1.
+        group (int): Split filter into groups, `in_ channels` and
+            `out_channels` should be divisible by the number of groups.
+            Default: 1.
+        has_bias (bool): Specifies whether the layer uses a bias vector.
+            Default: False.
+        weight_prior_fn: prior distribution for convolution kernel.
+            It should return a mindspore distribution instance.
+            Default: NormalPrior. (which creates an instance of standard
+            normal distribution).
+        weight_posterior_fn: posterior distribution for sampling convolution
+            kernel. It should be a function handle which returns a mindspore
+            distribution instance.
+            Default: NormalPosterior.
+        bias_prior_fn: prior distribution for bias vector. It should return
+            a mindspore distribution.
+            Default: NormalPrior(which creates an instance of standard
+            normal distribution).
+        bias_posterior_fn: posterior distribution for sampling bias vector.
+            It should be a function handle which returns a mindspore
+            distribution instance.
+            Default: NormalPosterior.
 
-        Outputs:
-            Tensor of shape :math:`(N, C_{out}, H_{out}, W_{out})`.
+    Inputs:
+        - **input** (Tensor) - Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})`.
 
+    Outputs:
+        Tensor of shape :math:`(N, C_{out}, H_{out}, W_{out})`.
+
+    Examples:
         Examples:
-            Examples:
-        >>> net = ConvReparam(120, 240, 4, has_bias=False)
-        >>> input = Tensor(np.ones([1, 120, 1024, 640]), mindspore.float32)
-        >>> net(input).shape()
-        (1, 240, 1024, 640)
-        """
+    >>> net = ConvReparam(120, 240, 4, has_bias=False)
+    >>> input = Tensor(np.ones([1, 120, 1024, 640]), mindspore.float32)
+    >>> net(input).shape
+    (1, 240, 1024, 640)
+    """
 
     def __init__(
             self,
@@ -234,9 +233,9 @@ class ConvReparam(_ConvVariational):
             dilation=1,
             group=1,
             has_bias=False,
-            weight_prior_fn=lambda shape: NormalPrior(shape=shape),
+            weight_prior_fn=NormalPrior(),
             weight_posterior_fn=lambda name, shape: NormalPosterior(name=name, shape=shape),
-            bias_prior_fn=lambda shape: NormalPrior(shape=shape),
+            bias_prior_fn=NormalPrior(),
             bias_posterior_fn=lambda name, shape: NormalPosterior(name=name, shape=shape)):
         super(ConvReparam, self).__init__(
             in_channels,
