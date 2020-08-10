@@ -362,6 +362,7 @@ int WeightFormatPass::NonQuantDataFormatTrans(GraphNode *graphNode) {
     }
     if (status == 0) {
       node->primitive->value.AsDepthwiseConv2D()->format = schema::Format_NHWC;
+
       weightTensor->format = schema::Format_CKHW;
     } else {
       MS_LOG(WARNING) << "TransFilter HWCKToCKHW failed, node : " << node->name.c_str();
