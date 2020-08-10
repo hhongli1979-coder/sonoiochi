@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_TRAIN_MODEL_IMPL_H_
-#define MINDSPORE_LITE_SRC_TRAIN_MODEL_IMPL_H_
+#ifndef MINDSPORE_LITE_SRC_TRAIN_TRAIN_MODEL_ANF_IMPL_H_
+#define MINDSPORE_LITE_SRC_TRAIN_TRAIN_MODEL_ANF_IMPL_H_
 
 #include <string>
 #include <map>
@@ -61,4 +61,4 @@ class ModelImpl : public FuncGraph {
 using ModelImpl = mindspore::lite::train::ModelImpl;
 }  // namespace mindspore::lite
 
-#endif  // MINDSPORE_LITE_SRC_TRAIN_MODEL_IMPL_H_
+#endif  // MINDSPORE_LITE_SRC_TRAIN_TRAIN_MODEL_ANF_IMPL_H_

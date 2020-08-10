@@ -15,7 +15,7 @@
  */
 
 #include <string>
-#include "src/train/model_impl.h"
+#include "src/train/train_model_anf_impl.h"
 #include "ir/func_graph.h"
 #include "schema/model_generated.h"
 #include "src/common/anf_importer/import_from_meta_graph.h"

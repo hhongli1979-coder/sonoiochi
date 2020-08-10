@@ -70,19 +70,29 @@ void SparseSoftmaxCrossEntropyWithLogitsCPUKernel::GradPostExecute(const int *la
 }
 
 int SparseSoftmaxCrossEntropyWithLogitsCPUKernel::Run() {
+  auto ret = Prepare();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Prepare failed.";
+    return ret;
+  }
+
   auto ins = reinterpret_cast<float *>(inputs_.at(0)->Data());
   auto labels = reinterpret_cast<int *>(inputs_.at(1)->Data());
-  auto out = reinterpret_cast<float *>(outputs_.at(1)->Data());
+  float *out = NULL;
   float *grads = NULL;
   if (is_train()) {  // outputs_.size() > 1)
     grads = reinterpret_cast<float *>(outputs_.at(0)->Data());
   }
+  if (outputs_.size() > 1) {
+    out = reinterpret_cast<float *>(outputs_.at(1)->Data());
+  }
+
   size_t data_size = inputs_.at(0)->ElementsNum();
   float *losses = new (std::nothrow) float[data_size];
   MS_ASSERT(losses != nullptr);
   std::fill(losses, losses + data_size, 0);
 
-  MS_ASSERT(out != nullptr);
+  //MS_ASSERT(out != nullptr);
   MS_ASSERT(labels != nullptr);
   MS_ASSERT(ins != nullptr);
 
@@ -98,7 +108,7 @@ int SparseSoftmaxCrossEntropyWithLogitsCPUKernel::Run() {
 
   if (is_train()) {
     GradPostExecute(labels, losses, grads);
-  } else {
+  } else if (out != nullptr) {
     ForwardPostExecute(labels, losses, out);
   }
   return RET_OK;
@@ -146,6 +156,17 @@ kernel::LiteKernel *CpuSoftmaxCrossEntropyFp32KernelCreator(const std::vector<li
   }
   return kernel;
 }
+
+OpParameter *PopulateSoftmaxCrossEntropyParameter(const lite::Primitive *primitive) {
+  SoftmaxCrossEntropyParameter *sce_param = new (std::nothrow) SoftmaxCrossEntropyParameter();
+  if (sce_param == nullptr) {
+    MS_LOG(ERROR) << "new SoftmaxCrossEntropyParameter failed.";
+    return nullptr;
+  }
+  sce_param->op_parameter_.type_ = primitive->Type();
+  return reinterpret_cast<OpParameter *>(sce_param);
+}
+
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_SoftmaxCrossEntropy, CpuSoftmaxCrossEntropyFp32KernelCreator)
 }  // namespace mindspore::kernel
