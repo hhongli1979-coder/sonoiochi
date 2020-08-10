@@ -110,6 +110,6 @@ if __name__ == "__main__":
     # test function: generate_sample
     generated_sample = vae.generate_sample(64, IMAGE_SHAPE)
     # test function: reconstruct_sample
-    for data in ds_train.create_dict_iterator():
-        x = Tensor(data['image'], dtype=mstype.float32)
-        reconstructed_sample = vae.reconstruct_sample(x)
+    for sample in ds_train.create_dict_iterator():
+        sample_x = Tensor(sample['image'], dtype=mstype.float32)
+        reconstructed_sample = vae.reconstruct_sample(sample_x)
