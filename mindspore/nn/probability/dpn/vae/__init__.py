@@ -14,6 +14,7 @@
 # ============================================================================
 """
 Variational auto-encoder (VAE).
+
 The interface of VAE, which allows to construct probablity model like DNN model.
 """
 
