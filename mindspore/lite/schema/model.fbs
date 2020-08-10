@@ -178,7 +178,7 @@ union PrimitiveType {
     Conv2DGradInput,
     PoolingGrad,
     BNGradInput,
-    OptMomentum,
+    ApplyMomentum,
     BiasGrad,
     SoftmaxCrossEntropy,
     AddGrad,
@@ -189,7 +189,8 @@ union PrimitiveType {
     ActivationGrad,
     PriorBox,
     SpaceToBatchND,
-    TopKV2
+    TopKV2,
+    Depend
 }
 
 enum QuantType: int {

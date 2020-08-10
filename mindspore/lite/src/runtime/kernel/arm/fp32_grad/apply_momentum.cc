@@ -17,27 +17,27 @@
 
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "src/runtime/kernel/arm/fp32_grad/opt_momentum.h"
+#include "src/runtime/kernel/arm/fp32_grad/apply_momentum.h"
 #include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
-using mindspore::schema::PrimitiveType_OptMomentum;
+using mindspore::schema::PrimitiveType_ApplyMomentum;
 
 namespace mindspore::kernel {
 
-int OptMomentumCPUKernel::ReSize() { return 0; }
+int ApplyMomentumCPUKernel::ReSize() { return 0; }
 
-int OptMomentumCPUKernel::Run() {
+int ApplyMomentumCPUKernel::Run() {
   auto prepare_ret = Prepare();
   if (prepare_ret != RET_OK) {
     MS_LOG(ERROR) << "Prepare fail!ret: " << prepare_ret;
     return prepare_ret;
   }
   if (inputs_.size() != 5 || !outputs_.empty()) {
-    MS_LOG(ERROR) << "OptMomentumCPUKernel error input output size!";
+    MS_LOG(ERROR) << "ApplyMomentumCPUKernel error input output size!";
     return RET_ERROR;
   }
 
@@ -59,14 +59,14 @@ int OptMomentumCPUKernel::Run() {
   return RET_OK;
 }
 
-int OptMomentumCPUKernel::Init() { return 0; }
+int ApplyMomentumCPUKernel::Init() { return 0; }
 
-kernel::LiteKernel *CpuOptMomentumFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
+kernel::LiteKernel *CpuApplyMomentumFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
                                                     const std::vector<lite::tensor::Tensor *> &outputs,
                                                     OpParameter *opParameter, const lite::Context *ctx,
                                                     const kernel::KernelKey &desc, const lite::Primitive *primitive) {
-  MS_ASSERT(desc.type == schema::PrimitiveType_OptMomentum);
-  auto *kernel = new (std::nothrow) OptMomentumCPUKernel(opParameter, inputs, outputs, ctx, primitive);
+  MS_ASSERT(desc.type == schema::PrimitiveType_ApplyMomentum);
+  auto *kernel = new (std::nothrow) ApplyMomentumCPUKernel(opParameter, inputs, outputs, ctx, primitive);
   MS_ASSERT(kernel != nullptr);
 
   auto ret = kernel->Init();
@@ -79,5 +79,5 @@ kernel::LiteKernel *CpuOptMomentumFp32KernelCreator(const std::vector<lite::tens
   return kernel;
 }
 
-REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_OptMomentum, CpuOptMomentumFp32KernelCreator)
+REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_ApplyMomentum, CpuApplyMomentumFp32KernelCreator)
 }  // namespace mindspore::kernel
