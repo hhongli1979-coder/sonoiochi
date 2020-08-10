@@ -110,7 +110,10 @@ class EvalCallBack(Callback):
             if acc > self.global_acc:
                 self.global_acc = acc
                 print("The best acc is {}".format(acc))
-                _exec_save_checkpoint(self.network, "eval_model.ckpt")
+                eval_model_ckpt_file = "eval_model.ckpt"
+                if os.path.exists(eval_model_ckpt_file):
+                    os.remove(eval_model_ckpt_file)
+                _exec_save_checkpoint(self.network, eval_model_ckpt_file)
 
 class BertLearningRate(LearningRateSchedule):
     """
@@ -138,3 +141,16 @@ class BertLearningRate(LearningRateSchedule):
         else:
             lr = decay_lr
         return lr
+
+
+def process_dataset(dataset):
+    """
+    For large dataset, acquisition of dataset size may be too slow, and the operation 
+    can be accelerated by the environment settings.
+    """
+    def get_dataset_size_from_env():
+        dataset_size = int(os.getenv("SET_DATASET_SIZE"))
+        print("get dataset_size from env: ", dataset_size)
+        return dataset_size
+    if os.getenv("SET_DATASET_SIZE"):
+        dataset.get_dataset_size = get_dataset_size_from_env
