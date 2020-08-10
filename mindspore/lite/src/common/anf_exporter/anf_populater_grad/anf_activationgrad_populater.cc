@@ -13,9 +13,9 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "src/common/anf_exporter/anf_populater_grad/anf_activationgrad_populater.h"
 #include <vector>
 #include <memory>
+#include "src/common/anf_exporter/anf_populater_grad/anf_activationgrad_populater.h"
 #include "src/common/anf_exporter/anf_populater/anf_node_populater_registry.h"
 #include "ir/func_graph.h"
 #include "ir/primitive.h"
