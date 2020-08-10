@@ -16,7 +16,7 @@
 import mindspore.common.dtype as mstype
 import mindspore.nn.probability.distribution as msd
 from mindspore import Tensor
-from mindspore.nn.probalility.infer import ELBO
+from mindspore.nn.probability.infer import ELBO
 
 
 def test_elbo():
