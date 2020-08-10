@@ -216,6 +216,12 @@ class Optimizer(Cell):
 
         return gradients
 
+    def grad_indices_deduplicate(self, gradients):
+        """ to do"""
+        if self.is_device:
+            gradients = self.map_(F.partial(_indices_deduplicate), gradients)
+        return gradients
+
     def _preprocess_weight_decay(self, weight_decay):
         """Check weight decay, and convert int to float."""
         if isinstance(weight_decay, (float, int)):
@@ -513,7 +519,7 @@ def _tensor_apply_decay(weight_decay, if_apply, weight, gradient):
 
 
 _grad_scale = C.MultitypeFuncGraph("grad_scale")
-
+_indices_deduplicate = C.MultitypeFuncGraph("indices_deduplicate")
 
 @_grad_scale.register("Number", "Tensor")
 def tensor_grad_scale(scale, grad):
@@ -529,6 +535,23 @@ def tensor_grad_scale_with_sparse(scale, grad):
     if scale == 1.0:
         return grad
     return RowTensor(grad.indices, grad.values * scale, grad.dense_shape)
+
+
+@_indices_deduplicate.register("RowTensor")
+def rowtensor_process(grad):
+    """Get grad with scale."""
+    indices = grad.indices
+    values = grad.values
+
+    unique_indices, index_position = P.Unique()(indices)
+    summed_values = P.UnsortedSegmentSum()(values, index_position, P.Shape()(unique_indices)[0])
+
+    return RowTensor(unique_indices, summed_values, grad.dense_shape)
+
+
+@_indices_deduplicate.register("Tensor")
+def tensor_process(grad):
+    return grad
 
 
 class _ConvertToCell(LearningRateSchedule):
