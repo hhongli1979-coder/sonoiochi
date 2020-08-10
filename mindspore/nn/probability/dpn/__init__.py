@@ -13,9 +13,9 @@
 # limitations under the License.
 # ============================================================================
 """
-Deep Probability Network.
+Deep Probability Network(dpn).
 
-VAE and CVAE network.
+Deep probability network such as BNN and VAE network.
 """
 
 from .vae import *
