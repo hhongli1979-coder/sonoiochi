@@ -58,6 +58,9 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     // Maths
     {prim::kPrimMaximumGrad, {InferImplMinOrMaxGrad, true}},
     {prim::kPrimMinimumGrad, {InferImplMinOrMaxGrad, true}},
+    {prim::kPrimMul, {InferImplMul, true}},
+    {prim::kPrimTensorAdd, {InferImplTensorAdd, true}},
+    {prim::kPrimSquare, {InferImplSquare, true}},
     // Array
     {prim::kPrimScalarToArray, {InferImplScalarToArray, true}},
     {prim::kPrimArrayToScalar, {InferImplArrayToScalar, true}},
