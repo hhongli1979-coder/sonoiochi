@@ -82,6 +82,7 @@ class AnfRuntimeAlgorithm {
     MS_EXCEPTION_IF_NULL(fg);
     return GetValue<T>(fg->get_attr(key));
   }
+  static std::string GetOriFormat(const AnfNodePtr &node, const std::string &key);
   static bool IsTupleOutput(const AnfNodePtr &anf);
   // set attr of anf node
   static void SetNodeAttr(const std::string &key, const ValuePtr &value, const AnfNodePtr &node);

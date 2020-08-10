@@ -129,6 +129,10 @@ trans_data_op_info = TBERegOp("TransData") \
     .dtype_format(DataType.F16_FracZ, DataType.F16_HWCN) \
     .dtype_format(DataType.F16_HWCN, DataType.F16_FracNZ) \
     .dtype_format(DataType.F32_HWCN, DataType.F16_FracNZ) \
+    .dtype_format(DataType.F16_HWCN, DataType.F16_FracNZLSTM) \
+    .dtype_format(DataType.F32_HWCN, DataType.F32_FracNZLSTM) \
+    .dtype_format(DataType.F16_FracNZLSTM, DataType.F16_HWCN) \
+    .dtype_format(DataType.F32_FracNZLSTM, DataType.F32_HWCN) \
     .get_op_info()
 
 

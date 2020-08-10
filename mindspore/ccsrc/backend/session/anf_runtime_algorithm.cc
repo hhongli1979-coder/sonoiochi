@@ -1164,5 +1164,18 @@ bool AnfRuntimeAlgorithm::IsCondControlKernel(const CNodePtr &node) {
   auto input = node->input(kAnfPrimitiveIndex);
   return IsPrimitive(input, prim::kPrimLabelGoto) || IsPrimitive(input, prim::kPrimLabelSwitch);
 }
+std::string AnfRuntimeAlgorithm::GetOriFormat(const AnfNodePtr &node, const std::string &key) {
+  MS_EXCEPTION_IF_NULL(node);
+  if (!node->isa<CNode>()) {
+    std::string node_debug_log = node->DebugString();
+    MS_LOG(EXCEPTION) << "Only cnode has attr, but this anf is " << node_debug_log.c_str();
+  }
+  auto cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  if (HasNodeAttr(key, cnode)) {
+    return GetNodeAttr<std::string>(cnode, key);
+  }
+  return kOpFormat_ND;
+}
 }  // namespace session
 }  // namespace mindspore
