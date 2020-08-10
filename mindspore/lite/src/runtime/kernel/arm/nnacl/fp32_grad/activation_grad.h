@@ -17,9 +17,9 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_NNACL_FP32_GRAD_ACTIVATION_GRAD_H_
 
 #include <math.h>
-#include "src/runtime/kernel/arm/opclib/op_base.h"
-#include "src/runtime/kernel/arm/opclib/fp32/arithmetic.h"
-#include "src/runtime/kernel/arm/opclib/errorcode.h"
+#include "src/runtime/kernel/arm/nnacl/op_base.h"
+#include "src/runtime/kernel/arm/nnacl/fp32/arithmetic.h"
+#include "src/runtime/kernel/arm/nnacl/errorcode.h"
 
 struct ActivationGradParameter {
   OpParameter op_parameter{};
@@ -32,7 +32,7 @@ inline int ReluGrad(float *src0, float *src1, int length, float *dst) {
     dst[i] = src1[i] > 0 ? 1.0f : 0.0f;
   }
   ElementMul(src0, dst, dst, length);
-  return OPCLIB_OK;
+  return NNACL_OK;
 }
 
 inline int Relu6Grad(float *src0, float *src1, int length, float *dst) {
@@ -44,7 +44,7 @@ inline int Relu6Grad(float *src0, float *src1, int length, float *dst) {
     }
   }
   ElementMul(src0, dst, dst, length);
-  return OPCLIB_OK;
+  return NNACL_OK;
 }
 
 inline int LReluGrad(float *src0, float *src1, int length, float *dst, float alpha) {
@@ -52,21 +52,21 @@ inline int LReluGrad(float *src0, float *src1, int length, float *dst, float alp
     dst[i] = src1[i] > 0.0f ? 1.0f : alpha;
   }
   ElementMul(src0, dst, dst, length);
-  return OPCLIB_OK;
+  return NNACL_OK;
 }
 
 inline int SigmoidGrad(float *src0, float *src1, int length, float *dst) {
   for (int i = 0; i < length; ++i) {
     dst[i] = src0[i] * (src1[i] * (1.0f - src1[i]));
   }
-  return OPCLIB_OK;
+  return NNACL_OK;
 }
 
 inline int TanhGrad(float *src0, float *src1, int length, float *dst) {
   for (int i = 0; i < length; ++i) {
     dst[i] = (1.0f - (src1[i] * src1[i])) * src0[i];
   }
-  return OPCLIB_OK;
+  return NNACL_OK;
 }
 
 inline int HSwishGrad(float *src0, float *src1, int length, float *dst) {
@@ -74,7 +74,7 @@ inline int HSwishGrad(float *src0, float *src1, int length, float *dst) {
     float tmp = (src1[i] > 3.0f ? 1.0f : (src1[i] < -3.0f ? 0.0f : (2.0f * src1[i] + 3.0f) / 6.0f));
     dst[i] = tmp * src0[i];
   }
-  return OPCLIB_OK;
+  return NNACL_OK;
 }
 
 inline int HSigmoidGrad(float *src0, float *src1, int length, float *dst) {
@@ -82,7 +82,7 @@ inline int HSigmoidGrad(float *src0, float *src1, int length, float *dst) {
     float tmp = (src1[i] > 3.0f ? 1.0f : (src1[i] < -3.0f ? 0.0f : 1.0f / 6.0f));
     dst[i] = tmp * src0[i];
   }
-  return OPCLIB_OK;
+  return NNACL_OK;
 }
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_NNACL_FP32_GRAD_ACTIVATION_GRAD_H_
