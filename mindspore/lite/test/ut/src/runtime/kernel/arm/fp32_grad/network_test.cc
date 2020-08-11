@@ -55,8 +55,8 @@ class NetworkTest : public mindspore::Common {
 //  |     +-------------+           |   |
 //  |     | CrossEntropy|           |   |
 //  |     +-------------+           |   |
-//  |  +--- dy(7) V                 |   |
-//  |  |          V                 |   |
+//  |  +-dy(7) V  V------------------------->Loss (14)
+//  |  |       V                    |   |
 //  |  |  +-------------+           |   |
 //  |  |  |  BiasGrad   |           |   |
 //  |  |  +-------------+           |   |
@@ -118,7 +118,7 @@ TEST_F(NetworkTest, tuning_layer) {
   {
     auto node = std::make_unique<schema::CNodeT>();
     node->inputIndex = {5, 6};
-    node->outputIndex = {7};
+    node->outputIndex = {14, 7};
     node->primitive = std::make_unique<schema::PrimitiveT>();
     node->primitive->value.type = schema::PrimitiveType_SoftmaxCrossEntropy;
     auto primitive = new schema::SoftmaxCrossEntropyT;
@@ -175,7 +175,7 @@ TEST_F(NetworkTest, tuning_layer) {
     meta_graph->nodes.emplace_back(std::move(node));
   }
   meta_graph->inputIndex = {6, 0};  // XXX TODO why is it reverse?
-  meta_graph->outputIndex = {5, 9};
+  meta_graph->outputIndex = {5, 14};
   const int NUM_OF_OUTPUTS = 2;
 
   auto input0 = std::make_unique<schema::TensorT>();
@@ -324,6 +324,21 @@ TEST_F(NetworkTest, tuning_layer) {
   input13->data.resize(input13_size);
   std::fill(input13->data.data(), input13->data.data() + input13_size, 0.f);
   meta_graph->allTensors.emplace_back(std::move(input13));
+
+  // tensor 14 - loss
+  {
+    auto loss14 = std::make_unique<schema::TensorT>();
+    loss14->nodeType = schema::NodeType::NodeType_ValueNode;
+    loss14->format = schema::Format_NHWC;
+    loss14->dataType = TypeId::kNumberTypeFloat32;
+    loss14->dims = {1};
+    loss14->offset = -1;
+    loss14->data.resize(sizeof(float));
+    float *data = reinterpret_cast<float *>(loss14->data.data());
+    *data = 0.0f;
+    meta_graph->allTensors.emplace_back(std::move(loss14));
+  }
+
   //================================================================
   buf = nullptr;
 
@@ -334,14 +349,16 @@ TEST_F(NetworkTest, tuning_layer) {
   const char *content = reinterpret_cast<char *>(builder.GetBufferPointer());
   std::cout << "build fb size= " << size << "\n";
 
-  // std::string path = std::string("hcdemo_train.fb");
-  // std::ofstream ofs(path);
-  // ASSERT_EQ(true, ofs.good());
-  // ASSERT_EQ(true, ofs.is_open());
+#if EXPORT_FILE
+  std::string path = std::string("hcdemo_train.fb");
+  std::ofstream ofs(path);
+  ASSERT_EQ(true, ofs.good());
+  ASSERT_EQ(true, ofs.is_open());
 
-  // ofs.seekp(0, std::ios::beg);
-  // ofs.write(content, size);
-  // ofs.close();
+  ofs.seekp(0, std::ios::beg);
+  ofs.write(content, size);
+  ofs.close();
+#endif 
 
   auto model = lite::Model::Import(content, size);
   ASSERT_NE(nullptr, model);
@@ -383,8 +400,8 @@ TEST_F(NetworkTest, tuning_layer) {
   ret = session->RunGraph();
   ASSERT_EQ(lite::RET_OK, ret);
   auto outputs = session->GetOutputs();
-  ASSERT_EQ(outputs.begin()->second.size(), NUM_OF_OUTPUTS);
-  auto outTensor = outputs.begin()->second.front();
+  ASSERT_EQ(outputs.size(), NUM_OF_OUTPUTS);
+  auto outTensor = (outputs.at("BiasAdd")[0]);
   ASSERT_NE(nullptr, outTensor);
   // ASSERT_EQ(28 * 28 * 32, outTensor->ElementsNum());
   ASSERT_EQ(TypeId::kNumberTypeFloat32, outTensor->data_type());
@@ -399,9 +416,9 @@ TEST_F(NetworkTest, tuning_layer) {
   ret = session->RunGraph();
   ret = session->RunGraph();
   outputs = session->GetOutputs();
-  ASSERT_EQ(outputs.begin()->second.size(), NUM_OF_OUTPUTS);
+  ASSERT_EQ(outputs.size(), NUM_OF_OUTPUTS);
   // ASSERT_EQ(outputs.size(), 1);
-  outTensor = outputs.begin()->second.front();
+  outTensor = (outputs.at("BiasAdd")[0]);
   ASSERT_NE(nullptr, outTensor);
   // ASSERT_EQ(28 * 28 * 32, outTensor->ElementsNum());
   ASSERT_EQ(TypeId::kNumberTypeFloat32, outTensor->data_type());
