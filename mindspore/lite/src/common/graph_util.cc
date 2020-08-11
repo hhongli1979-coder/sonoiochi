@@ -53,12 +53,14 @@ std::vector<size_t> GetGraphOutputNodes(const schema::MetaGraph *meta_graph) {
     for (size_t j = 0; j < meta_graph->nodes()->size(); j++) {
       auto *cNode = meta_graph->nodes()->GetAs<schema::CNode>(j);
       MS_ASSERT(nullptr != cNode);
-      for (size_t k = 0; k < cNode->outputIndex()->size(); k++) {
-        if (cNode->outputIndex()->GetAs<uint32_t>(k) == output_index) {
-          if (!IsContain<size_t>(ret, j)) {
-            ret.emplace_back(j);
+      if (cNode->outputIndex() != nullptr) {
+        for (size_t k = 0; k < cNode->outputIndex()->size(); k++) {
+          if (cNode->outputIndex()->GetAs<uint32_t>(k) == output_index) {
+            if (!IsContain<size_t>(ret, j)) {
+              ret.emplace_back(j);
+            }
+            break;
           }
-          break;
         }
       }
     }

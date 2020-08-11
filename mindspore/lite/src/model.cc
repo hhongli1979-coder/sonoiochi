@@ -14,11 +14,10 @@
  * limitations under the License.
  */
 
-// #ifdef SUPPORT_TRAIN
-// #include "src/train/model_impl.h"
-// #else
+#ifdef SUPPORT_TRAIN
+#include "src/train/train_model_impl.h"
+#endif
 #include "src/model_impl.h"
-// #endif
 #include "include/model.h"
 #include "utils/log_adapter.h"
 
@@ -26,7 +25,11 @@ namespace mindspore::lite {
 
 Model *Model::Import(const char *model_buf, size_t size) {
   auto model = new Model();
+#ifdef SUPPORT_TRAIN
+  model->model_impl_ = train::TrainModelImpl::Import(model_buf, size);
+#else
   model->model_impl_ = ModelImpl::Import(model_buf, size);
+#endif
   return model;
 }
 

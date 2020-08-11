@@ -36,16 +36,7 @@ int ApplyMomentumCPUKernel::Run() {
     MS_LOG(ERROR) << "Prepare fail!ret: " << prepare_ret;
     return prepare_ret;
   }
-  if (inputs_.size() != 5 || !outputs_.empty()) {
-    MS_LOG(ERROR) << "ApplyMomentumCPUKernel error input output size!";
-    return RET_ERROR;
-  }
 
-  if (inputs_[0]->ElementsNum() != inputs_[1]->ElementsNum() ||
-      inputs_[0]->ElementsNum() != inputs_[3]->ElementsNum()) {
-    MS_LOG(ERROR) << "error input data size!";
-    return RET_ERROR;
-  }
   auto weight = reinterpret_cast<float *>(inputs_[0]->Data());
   auto accumulate = reinterpret_cast<float *>(inputs_[1]->Data());
   float learning_rate = reinterpret_cast<float *>(inputs_[2]->Data())[0];
@@ -60,6 +51,17 @@ int ApplyMomentumCPUKernel::Run() {
 }
 
 int ApplyMomentumCPUKernel::Init() { return 0; }
+
+OpParameter *PopulateApplyMomentumParameter(const lite::Primitive *primitive) {
+  OpParameter *param = new (std::nothrow) OpParameter();
+  if (param == nullptr) {
+    MS_LOG(ERROR) << "new Param for OptMomentum failed.";
+    return nullptr;
+  }
+  param->type_ = primitive->Type();
+  return param;
+}
+
 
 kernel::LiteKernel *CpuApplyMomentumFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
                                                     const std::vector<lite::tensor::Tensor *> &outputs,

@@ -33,13 +33,13 @@ class ModelImpl {
     meta_graph = schema::GetMetaGraph(model_buf);
   }
   virtual ~ModelImpl();
-  lite::Primitive *GetOp(const std::string &name) const;
+  virtual lite::Primitive *GetOp(const std::string &name) const;
   const schema::MetaGraph *GetMetaGraph() const;
   void FreeMetaGraph();
   int BuildOps();
 
  protected:
-  lite::Primitive *CopyPrimitive(const schema::Primitive *srcPrim);
+  virtual lite::Primitive *CopyPrimitive(const schema::Primitive *srcPrim);
 
  protected:
   const char *model_buf_;
@@ -50,5 +50,5 @@ class ModelImpl {
 }  // namespace lite
 }  // namespace mindspore
 
-#endif  // MINDSPORE_LITE_INCLUDE_MODEL_H_
+#endif  // MINDSPORE_LITE_SRC_MODEL_IMPL_H_
 

@@ -226,6 +226,9 @@ table SoftmaxCrossEntropy {
     axis: [int];
 }
 
+table make_tuple {
+}
+
 
 table PoolingGrad {
     format: Format = 0;

@@ -36,6 +36,9 @@ class ApplyMomentumCPUKernel : public LiteKernel {
 
  private:
 };
+
+OpParameter *PopulateApplyMomentumParameter(const lite::Primitive *primitive);
+
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_APPLY_MOMENTUM_H_

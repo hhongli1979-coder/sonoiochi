@@ -31,11 +31,15 @@ class PopulateParameterRegistry {
 
   static PopulateParameterRegistry *GetInstance();
   PopulateParameterFunc GetParameterFunc(const schema::PrimitiveType &type);
+  int AddPopulateParameterFunc(const schema::PrimitiveType &type, PopulateParameterFunc func);
 
  protected:
   PopulateParameterFunc populate_parameter_funcs_[schema::PrimitiveType_MAX + 1];
 };
 
 OpParameter *PopulateParameter(const lite::Primitive *primitive);
+OpParameter *PopulateActivationParameter(const lite::Primitive *primitive);
+OpParameter *PopulateArithmetic(const lite::Primitive *primitive);
+
 }  // namespace mindspore::kernel
 #endif  // MINDSPORE_LITE_SRC_POPULATE_PARAMETER_H_
