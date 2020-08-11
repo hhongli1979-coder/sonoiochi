@@ -24,15 +24,21 @@ This is an example of training ResNet-50 V1.5 with ImageNet2012 dataset by secon
 .
 ├── resnet_thor
     ├── README.md
-    ├──Ascend                     # THOR optimizer for Ascend 910 
-        ├── src                       # implementation for THOR
-        ├── scripts                   # launch distributed training(8 pcs) and infering(1 psc)
-        ├── eval.py                   # infer script for Ascend
-        └── train.py                  # train script for Ascend
-    ├──GPU                        # THOR optimizer for GPU
-        ├── src                       # implementation for THOR    
-        ├── eval.py                   # infer script for GPU
-        └── train.py                  # train script for GPU
+    ├──scripts                     
+        ├── run_distribute_train.sh         # launch distributed training(8 pcs)
+        └── run_eval.sh                     # launch infering
+    ├──src                                  
+        ├── crossentropy.py                 # CrossEntropy loss function
+        ├── config.py                       # parameter configuration
+        ├── dataset_helper.py               # dataset help for minddata dataset
+        ├── grad_reducer_thor.py            # grad reducer for thor
+        ├── model_thor.py                   # model
+        ├── resnet_thor.py                  # resnet50_thor backone
+        ├── thor.py                         # thor optimizer
+        ├── thor_layer.py                   # thor layer
+        └── dataset_imagenet.py             # data preprocessing    
+    ├── eval.py                             # infer script for GPU
+    └── train.py                            # train script for GPU
     
 ```
 
@@ -128,7 +134,7 @@ result: {'acc': 0.759503041} ckpt=train_parallel0/resnet-42_5004.ckpt
 ### Train
 ```
 # distributed training example
-mpirun -n [DEVICE_NUM] python train.py --run_distribute=True [DATASET_PATH]
+sh run_distribute_train_gpu.sh [DATASET_PATH]
 ```
 #### Result
 ```
@@ -148,7 +154,7 @@ epoch: 42 step: 5004, loss is 1.9023
 ### Infer
 ```
 # infer example
-python eval.py [DATASET_PATH] [CHECKPOINT_PATH]
+sh run_eval_gpu.sh [DATASET_PATH] [CHECKPOINT_PATH]
 ```
 #### Result
 ```
