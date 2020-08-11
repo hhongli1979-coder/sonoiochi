@@ -113,7 +113,7 @@ template <typename T>
 void CompareOutputData1(T *output_data, T *correct_data, int size, float err_bound) {
   for (size_t i = 0; i < size; i++) {
     T abs = fabs(output_data[i] - correct_data[i]);
-    //          printf("i=%d %.3f %.3f\n", i, output_data[i], correct_data[i]);
+    //              printf("i=%d %.3f %.3f\n", i, output_data[i], correct_data[i]);
     ASSERT_LE(abs, err_bound);
   }
 }
@@ -128,9 +128,9 @@ TEST_F(TestConcatOpenCL, ConcatFp32_2input_dim4_axis3) {
   constexpr int INPUT_NUM = 2;
   //  std::array<std::vector<int>, INPUT_NUM> input_shapes = {
   //    std::vector<int>{1, 120, 120, 16}, std::vector<int>{1, 120, 120, 16},std::vector<int>{1, 120, 120, 96}};
-  std::array<std::vector<int>, INPUT_NUM> input_shapes = {std::vector<int>{1, 32, 512, 48},
-                                                          std::vector<int>{1, 32, 512, 48}};
-  std::vector<int> output_shape = {1, 32, 512, 96};
+  std::array<std::vector<int>, INPUT_NUM> input_shapes = {std::vector<int>{1, 16, 256, 48},
+                                                          std::vector<int>{1, 16, 256, 48}};
+  std::vector<int> output_shape = {1, 16, 256, 96};
   output_shape[3] = DivideRoundUp(output_shape[3], 4) * 4;
   auto data_type = kNumberTypeFloat32;
   auto tensor_type = schema::NodeType_ValueNode;
