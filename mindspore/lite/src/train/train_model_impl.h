@@ -34,6 +34,7 @@ class TrainModelImpl : public ModelImpl {
 
   static TrainModelImpl* Import(const char *model_buf, size_t size);
 
+  virtual void* ExportToBuf(void* buf, size_t* len) const;
 //  virtual lite::Primitive *GetOp(const std::string &name) const override ;
 
  protected:

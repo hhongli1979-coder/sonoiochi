@@ -21,12 +21,27 @@
 #include "src/common/utils.h"
 #include "mindspore/lite/src/ops/ops.h"
 #include "mindspore/lite/src/ir/tensor.h"
+#include "src/train/loss_kernel.h"
 #include "src/train/train_model_impl.h"
 #include "src/train/train_populate_parameter.h"
+#include "src/runtime/runtime_api.h"
+#include "src/executor.h"
 
 namespace mindspore::session {
 
 TrainSession::TrainSession() { kernel::PopulateTrainParameters(); }
+
+int TrainSession::CompileGraph(lite::Model *model) {
+  model_ = model;
+  return LiteSession::CompileGraph(model);
+}
+
+void* TrainSession::ExportToBuf(void* buf, size_t *len) const
+{
+  auto train_model_impl = (dynamic_cast<lite::train::TrainModelImpl*>(model_->model_impl()));
+  train_model_impl->ExportToBuf(buf, len);
+}
+
 
 int TrainSession::RunGraph(const session::KernelCallBack &before, const session::KernelCallBack &after) {
   auto ms_output_tensors = GetOutputs();
@@ -34,7 +49,28 @@ int TrainSession::RunGraph(const session::KernelCallBack &before, const session:
   for (auto ms_tensors : ms_output_tensors)
     for (auto ms_tensor : ms_tensors.second)
     this->outputs.push_back((dynamic_cast<lite::tensor::LiteTensor*>(ms_tensor))->tensor());
-  return LiteSession::RunGraph(before, after);
+  if (train_mode_)
+    return LiteSession::RunGraph(before, after);
+
+  // object is expected to run only inference part of graph
+  // prepare a lit of kernels till the loss function -- temporary solution
+  std::vector<kernel::LiteKernel *> infference_kernels;
+  for (auto kernel : this->kernels) {
+    if (dynamic_cast<const kernel::LossKernel*>(kernel) != nullptr)
+      break;
+    infference_kernels.push_back(kernel);
+  }
+
+  MS_EXCEPTION_IF_NULL(this->context_);
+  SetMaxWokerNum(context_->thread_num_);
+  context_->running_ = true;
+  lite::Executor executor;
+  if (before == nullptr && after == nullptr) {
+    return executor.Run(this->inputs, this->outputs, infference_kernels, this->context_->allocator.get());
+  } else {
+    return executor.Run(this->inputs, this->outputs, infference_kernels, this->context_->allocator.get(),
+           before, after);
+  }
 }
 
 void TrainSession::train() {
