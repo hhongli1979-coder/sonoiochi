@@ -18,14 +18,15 @@
 
 #include <vector>
 #include "src/lite_kernel.h"
-#include "src/runtime/kernel/arm/opclib/int8/topk_int8.h"
+#include "src/runtime/kernel/arm/nnacl/int8/topk_int8.h"
 
 namespace mindspore::kernel {
 class TopKInt8CPUKernel : public LiteKernel {
  public:
   explicit TopKInt8CPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                         const std::vector<lite::tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs) {}
+                             const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx,
+                             const lite::Primitive *primitive)
+      : LiteKernel(parameter, inputs, outputs, ctx, primitive) {}
   ~TopKInt8CPUKernel() override {
     TopkParameter *parameter = reinterpret_cast<TopkParameter *>(opParameter);
     free(parameter->topk_node_list_);

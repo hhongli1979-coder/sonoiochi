@@ -16,7 +16,7 @@
 
 #include <memory>
 #include "common/common_test.h"
-#include "mindspore/lite/src/runtime/kernel/arm/opclib/strided_slice.h"
+#include "mindspore/lite/src/runtime/kernel/arm/nnacl/strided_slice.h"
 #include "mindspore/lite/src/kernel_registry.h"
 
 namespace mindspore {
@@ -63,7 +63,7 @@ TEST_F(TestStridedSlice, StridedSlice) {
   ASSERT_NE(creator, nullptr);
 
   auto ctx = std::make_shared<lite::Context>();
-  auto kernel = creator(inputs, outputs, reinterpret_cast<OpParameter *>(&parameter), ctx.get(), desc);
+  auto kernel = creator(inputs, outputs, reinterpret_cast<OpParameter *>(&parameter), ctx.get(), desc, nullptr);
   ASSERT_NE(kernel, nullptr);
 
   auto ret = kernel->Run();
@@ -109,7 +109,7 @@ TEST_F(TestStridedSlice, StridedSliceInt8) {
   ASSERT_NE(creator, nullptr);
 
   auto ctx = std::make_shared<lite::Context>();
-  auto kernel = creator(inputs, outputs, reinterpret_cast<OpParameter *>(&parameter), ctx.get(), desc);
+  auto kernel = creator(inputs, outputs, reinterpret_cast<OpParameter *>(&parameter), ctx.get(), desc, nullptr);
   ASSERT_NE(kernel, nullptr);
 
   auto ret = kernel->Run();

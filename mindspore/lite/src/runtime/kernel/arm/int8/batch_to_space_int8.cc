@@ -17,8 +17,8 @@
 #include <vector>
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "src/runtime/kernel/arm/opclib/batch_to_space.h"
-#include "src/runtime/kernel/arm/opclib/int8/batch_to_space_int8.h"
+#include "src/runtime/kernel/arm/nnacl/batch_to_space.h"
+#include "src/runtime/kernel/arm/nnacl/int8/batch_to_space_int8.h"
 #include "include/errorcode.h"
 
 using mindspore::lite::RET_OK;
@@ -38,10 +38,22 @@ int BatchToSpaceInt8CPUKernel::Init() {
   auto out_quant_args = out_tensor->GetQuantParams();
   out_quant_arg_.scale_ = out_quant_args.front().scale;
   out_quant_arg_.zp_ = out_quant_args.front().zeroPoint;
-  return RET_OK;
+  if (!InferShapeDone()) {
+    return RET_OK;
+  }
+  return ReSize();
+}
+
+int BatchToSpaceInt8CPUKernel::ReSize() {
+  return BatchToSpaceBaseCPUKernel::ReSize();
 }
 
 int BatchToSpaceInt8CPUKernel::Run() {
+  auto ret = Prepare();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Prepare failed.";
+    return RET_ERROR;
+  }
   auto input = inputs_[0];
   auto output = outputs_[0];
   const int8_t *input_data = reinterpret_cast<const int8_t *>(input->Data());

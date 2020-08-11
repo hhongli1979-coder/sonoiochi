@@ -1,5 +1,7 @@
+set(TOP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../..)
 set(TEST_DIR ${TOP_DIR}/mindspore/lite/test)
 set(LITE_DIR ${TOP_DIR}/mindspore/lite)
+set(CCSRC_DIR ${TOP_DIR}/mindspore/ccsrc)
 include_directories(${TOP_DIR})
 include_directories(${TEST_DIR})
 include(${CMAKE_CURRENT_SOURCE_DIR}/../../../cmake/dependency_gtest.cmake)
@@ -7,11 +9,12 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/../../../cmake/dependency_gtest.cmake)
 ### anf src
 set(ANF_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/meta_tensor.cc
-        ${CCSRC_DIR}/gvar/logging_level.cc
-        ${CCSRC_DIR}/gvar/typeid_manager.cc
+        ${CORE_DIR}/gvar/logging_level.cc
+        ${CORE_DIR}/gvar/typeid_manager.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../core/base/base.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../core/utils/log_adapter.cc
         )
+
 if(BUILD_CONVERTER)
     set(ANF_SRC
             ${ANF_SRC}
@@ -65,6 +68,7 @@ if(BUILD_CONVERTER)
             ${CCSRC_DIR}/frontend/parallel/costmodel_context.cc
             ${CCSRC_DIR}/backend/optimizer/common/pattern_engine.cc
             ${CCSRC_DIR}/backend/optimizer/common/visit.cc
+            ${CCSRC_DIR}/backend/optimizer/common/optimizer.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/../src/common/graph_utils_extends.cc
             )
 else()
@@ -78,15 +82,25 @@ file(GLOB KERNEL_OP_SRC
         ${LITE_DIR}/src/runtime/kernel/arm/base/*.cc
         ${LITE_DIR}/src/runtime/kernel/arm/fp32/*.cc
         ${LITE_DIR}/src/runtime/kernel/arm/int8/*.cc
-        ${LITE_DIR}/src/runtime/kernel/arm/opclib/*.cc
-        ${LITE_DIR}/src/runtime/kernel/arm/opclib/fp32/*.cc
-        ${LITE_DIR}/src/runtime/kernel/arm/opclib/int8/*.cc
-        ${LITE_DIR}/src/runtime/kernel/arm/opclib/quantization/*.cc
+        ${LITE_DIR}/src/runtime/kernel/arm/nnacl/*.cc
+        ${LITE_DIR}/src/runtime/kernel/arm/nnacl/fp32/*.cc
+        ${LITE_DIR}/src/runtime/kernel/arm/nnacl/int8/*.cc
+        ${LITE_DIR}/src/runtime/kernel/arm/nnacl/quantization/*.cc
         )
+
+file(GLOB KERNEL_OP_TRAIN_SRC
+        ${LITE_DIR}/src/runtime/kernel/arm/nnacl/fp32_grad/*.cc 
+        ${LITE_DIR}/src/runtime/kernel/arm/fp32_grad/*.cc
+)
+
+if (SUPPORT_TRAIN)
+        list(APPEND KERNEL_OP_SRC ${KERNEL_OP_TRAIN_SRC})
+endif()
+
 if (PLATFORM_ARM64)
     # assembly
-    file(GLOB TEST_ASSEMBLY_SRC ${LITE_DIR}/src/runtime/kernel/arm/opclib/assembly/arm64/*.s
-            ${LITE_DIR}/src/runtime/kernel/arm/opclib/assembly/arm64/*.S)
+    file(GLOB TEST_ASSEMBLY_SRC ${LITE_DIR}/src/runtime/kernel/arm/nnacl/assembly/arm64/*.s
+            ${LITE_DIR}/src/runtime/kernel/arm/nnacl/assembly/arm64/*.S)
 
     set_property(SOURCE ${TEST_ASSEMBLY_SRC} PROPERTY LANGUAGE C)
     set(KERNEL_OP_SRC
@@ -97,8 +111,8 @@ endif()
 if (PLATFORM_ARM32)
     # assembly
     file(GLOB TEST_ASSEMBLY_SRC
-            ${LITE_DIR}/src/runtime/kernel/arm/opclib/assembly/arm32/*.S
-            ${LITE_DIR}/src/runtime/kernel/arm/opclib/assembly/arm32/*.s)
+            ${LITE_DIR}/src/runtime/kernel/arm/nnacl/assembly/arm32/*.S
+            ${LITE_DIR}/src/runtime/kernel/arm/nnacl/assembly/arm32/*.s)
     set_property(SOURCE ${TEST_ASSEMBLY_SRC} PROPERTY LANGUAGE C)
     set(KERNEL_OP_SRC
             ${KERNEL_OP_SRC}
@@ -108,7 +122,7 @@ endif()
 if (ENABLE_FP16)
     file(GLOB KERNEL_OP_FP16_SRC
             ${LITE_DIR}/src/runtime/kernel/arm/fp16/*.cc
-            ${LITE_DIR}/src/runtime/kernel/arm/opclib/fp16/*.cc
+            ${LITE_DIR}/src/runtime/kernel/arm/nnacl/fp16/*.cc
             )
     set(KERNEL_OP_SRC
             ${KERNEL_OP_SRC}
@@ -129,6 +143,7 @@ if (SUPPORT_GPU)
             ${LITE_DIR}/src/runtime/kernel/opencl/kernel/softmax.cc
             ${LITE_DIR}/src/runtime/kernel/opencl/kernel/concat.cc
             ${LITE_DIR}/src/runtime/kernel/opencl/kernel/conv2d_transpose.cc
+            ${LITE_DIR}/src/runtime/kernel/opencl/kernel/transpose.cc
             )
 endif()
 ### minddata lite
@@ -208,19 +223,18 @@ if(BUILD_CONVERTER)
             ${LITE_DIR}/tools/converter/converter.cc
             ${LITE_DIR}/tools/converter/parser/onnx/onnx.pb.cc
             ${LITE_DIR}/test/st/converter_test.cc
-            ${LITE_DIR}/test/ut/src/gllo/fusion/conv_activation_fusion_test.cc
-            ${LITE_DIR}/test/ut/src/gllo/fusion/conv_biasadd_fusion_test.cc
-            ${LITE_DIR}/test/ut/src/gllo/fusion/conv_bn_fusion_test.cc
-            ${LITE_DIR}/test/ut/src/gllo/fusion/conv_scale_fusion_test.cc
-            ${LITE_DIR}/src/gllo/common/node_pass.cc
-            ${LITE_DIR}/src/gllo/common/optimizer.cc
-            ${LITE_DIR}/src/gllo/common/pass_manager.cc
-            ${LITE_DIR}/src/gllo/common/gllo_utils.cc
-            ${LITE_DIR}/src/gllo/fusion/conv_biasadd_fusion.cc
-            ${LITE_DIR}/src/gllo/fusion/conv_activation_fusion.cc
-            ${LITE_DIR}/src/gllo/fusion/conv_transform_fusion.cc
-            ${LITE_DIR}/src/gllo/fusion/conv_scale_fusion.cc
-            ${LITE_DIR}/src/gllo/fusion/conv_bn_fusion.cc
+            ${LITE_DIR}/test/ut/tools/optimizer/fusion/conv_activation_fusion_test.cc
+            ${LITE_DIR}/test/ut/tools/optimizer/fusion/conv_biasadd_fusion_test.cc
+            ${LITE_DIR}/test/ut/tools/optimizer/fusion/conv_bn_fusion_test.cc
+            ${LITE_DIR}/test/ut/tools/optimizer/fusion/conv_scale_fusion_test.cc
+            ${LITE_DIR}/tools/optimizer/common/node_pass_extends.cc
+            ${LITE_DIR}/tools/optimizer/common/pass_manager_extends.cc
+            ${LITE_DIR}/tools/optimizer/common/gllo_utils.cc
+            ${LITE_DIR}/tools/optimizer/fusion/conv_biasadd_fusion.cc
+            ${LITE_DIR}/tools/optimizer/fusion/conv_activation_fusion.cc
+            ${LITE_DIR}/tools/optimizer/fusion/conv_transform_fusion.cc
+            ${LITE_DIR}/tools/optimizer/fusion/conv_scale_fusion.cc
+            ${LITE_DIR}/tools/optimizer/fusion/conv_bn_fusion.cc
             )
 endif()
 ### train
@@ -241,12 +255,13 @@ if (SUPPORT_TRAIN)
             #            ${SRC_DIR}/device/kernel_info.cc
             #            ${SRC_DIR}/device/kernel_runtime.cc
             #            ${SRC_DIR}/device/lite/kernel_runtime_extends.cc
-            ${LITE_DIR}/src/common/anf_importer/anf_importer.cc
-            ${LITE_DIR}/src/common/anf_importer/import_from_meta_graph.cc
-            ${LITE_DIR}/src/ir/primitive_value.cc
-            ${LITE_DIR}/src/train/lite_kernel_runtime.cc
-            ${LITE_DIR}/src/train/train_session.cc
-            ${LITE_DIR}/src/train/model_impl.cc
+    #        ${LITE_DIR}/src/common/anf_importer/anf_importer.cc
+    #       ${LITE_DIR}/src/common/anf_importer/import_from_meta_graph.cc
+    #       ${LITE_DIR}/src/ir/primitive_value.cc
+    #       ${LITE_DIR}/src/train/lite_kernel_runtime.cc
+    #       ${LITE_DIR}/src/train/train_session.cc
+    #       ${LITE_DIR}/src/train/model_impl.cc
+            ${LITE_DIR}/src/lite_session.cc  # temporary
             )
 else()
     set(TEST_LITE_SRC
@@ -259,6 +274,10 @@ file(GLOB_RECURSE TEST_CASE_KERNEL_SRC
     ${TEST_DIR}/ut/src/runtime/kernel/arm/common/*.cc
     ${TEST_DIR}/ut/src/runtime/kernel/arm/fp32/*.cc
     ${TEST_DIR}/ut/src/runtime/kernel/arm/int8/*.cc
+)
+
+file(GLOB_RECURSE TEST_CASE_KERNEL_TRAIN_SRC
+    ${TEST_DIR}/ut/src/runtime/kernel/arm/fp32_grad/*.cc
 )
 
 set(TEST_SRC
@@ -274,7 +293,9 @@ set(TEST_SRC
 if (SUPPORT_TRAIN)
     set(TEST_SRC
             ${TEST_SRC}
-            ${TEST_DIR}/ut/src/train_test.cc
+            ${TEST_CASE_KERNEL_TRAIN_SRC}
+  #         ${TEST_DIR}/ut/src/train_test.cc
+            ${TEST_DIR}/ut/src/infer_test.cc  # temporary
             )
 else()
     set(TEST_SRC
@@ -289,7 +310,14 @@ if (SUPPORT_GPU)
             ${TEST_DIR}/ut/src/runtime/kernel/opencl/matmul_tests.cc
             ${TEST_DIR}/ut/src/runtime/kernel/opencl/depthwise_conv2d_tests.cc
             ${TEST_DIR}/ut/src/runtime/kernel/opencl/concat_tests.cc
-            ${TEST_DIR}/ut/src/runtime/kernel/opencl/softmax_cl_tests.cc
+            ${TEST_DIR}/ut/src/runtime/kernel/opencl/softmax_tests.cc
+            ${TEST_DIR}/ut/src/runtime/kernel/opencl/arithmetic_tests.cc
+            ${TEST_DIR}/ut/src/runtime/kernel/opencl/avg_pooling_tests.cc
+            ${TEST_DIR}/ut/src/runtime/kernel/opencl/max_pooling_tests.cc
+            ${TEST_DIR}/ut/src/runtime/kernel/opencl/utils_tests.cc
+            ${TEST_DIR}/ut/src/runtime/kernel/opencl/conv2d_transpose_tests.cc
+            ${TEST_DIR}/ut/src/runtime/kernel/opencl/transpose_tests.cc
+            ${TEST_DIR}/ut/src/runtime/kernel/opencl/convolution_tests.cc
             )
 endif()
 

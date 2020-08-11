@@ -19,8 +19,8 @@
 
 #include <vector>
 
-#include "src/runtime/kernel/opencl/opencl_kernel.h"
-#include "src/runtime/kernel/arm/opclib/conv_parameter.h"
+#include "src/lite_kernel.h"
+#include "src/runtime/kernel/arm/nnacl/conv_parameter.h"
 #include "src/runtime/opencl/opencl_runtime.h"
 
 #ifdef ENABLE_FP16
@@ -35,8 +35,8 @@ class Conv2dTransposeOpenCLKernel : public LiteKernel {
  public:
   explicit Conv2dTransposeOpenCLKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
                                        const std::vector<lite::tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs) {}
-  ~Conv2dTransposeOpenCLKernel() override {};
+      : LiteKernel(parameter, inputs, outputs, nullptr, nullptr) {}
+  ~Conv2dTransposeOpenCLKernel() override{};
 
   int Init() override;
   int ReSize() override;
@@ -52,4 +52,3 @@ class Conv2dTransposeOpenCLKernel : public LiteKernel {
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_OPENCL_CONV2D_TRANSPOSE_H_
-

@@ -142,6 +142,7 @@ table SoftMax {
 
 table Activation {
     type: ActivationType = 0;
+    alpha: float = 0.2;
 }
 table ActivationGrad {
     type: ActivationGradType = 0;
@@ -384,15 +385,19 @@ table Eltwise {
 }
 
 table Add {
+    activationType: ActivationType = 0;
 }
 
 table Sub {
+    activationType: ActivationType = 0;
 }
 
 table Mul {
+    activationType: ActivationType = 0;
 }
 
 table Div {
+    activationType: ActivationType = 0;
 }
 
 table AddGrad {
@@ -723,8 +728,7 @@ table AddN {
 
 
 table EmbeddingLookup {
-    ids: [int];
-    maxNorm: float;
+    maxNorm: float = 0.0;
 }
 
 table EmbeddingLookupSparse {
@@ -860,3 +864,9 @@ table TopKV2 {
     sorted : bool = true;
 }
 
+
+table MakeTuple {
+}
+
+table Return {
+}

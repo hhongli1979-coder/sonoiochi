@@ -20,7 +20,7 @@
 #include <vector>
 #include "src/lite_kernel.h"
 #include "include/context.h"
-#include "src/runtime/kernel/arm/opclib/fp32/batchnorm.h"
+#include "src/runtime/kernel/arm/nnacl/fp32/batchnorm.h"
 
 using mindspore::lite::Context;
 
@@ -28,11 +28,13 @@ namespace mindspore::kernel {
 class BatchnormCPUKernel : public LiteKernel {
  public:
   BatchnormCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                     const std::vector<lite::tensor::Tensor *> &outputs, const Context *ctx)
-    : LiteKernel(parameter, inputs, outputs), ctx_(ctx), thread_count_(ctx->thread_num_) {
+                     const std::vector<lite::tensor::Tensor *> &outputs, const Context *ctx,
+                     const lite::Primitive *primitive)
+      : LiteKernel(parameter, inputs, outputs, ctx, primitive) {
+    opParameter->thread_num_ = ctx->thread_num_;
     batchnorm_param_ = reinterpret_cast<BatchNormParameter *>(parameter);
   }
-  ~BatchnormCPUKernel() override { delete batchnorm_param_; }
+  ~BatchnormCPUKernel() override = default;
 
   int Init() override;
   int ReSize() override;
@@ -40,15 +42,10 @@ class BatchnormCPUKernel : public LiteKernel {
   int DoExecute(int tid);
 
  private:
-  int thread_count_;
-  int thread_unit_;
-  int units_;
-  int channel_;
   float *in_addr_;
   float *mean_addr_;
   float *var_addr_;
   float *out_addr_;
-  const Context *ctx_;
   BatchNormParameter *batchnorm_param_;
 };
 }  // namespace mindspore::kernel

@@ -20,15 +20,16 @@
 #include <vector>
 #include "src/lite_kernel.h"
 #include "src/runtime/kernel/arm/base/convolution_base.h"
-#include "src/runtime/kernel/arm/opclib/optimized_kernel.h"
-#include "src/runtime/kernel/arm/opclib/int8/conv_int8.h"
+#include "src/runtime/kernel/arm/nnacl/optimized_kernel.h"
+#include "src/runtime/kernel/arm/nnacl/int8/conv_int8.h"
 
 namespace mindspore::kernel {
 class ConvolutionInt8CPUKernel : public ConvolutionBaseCPUKernel {
  public:
   ConvolutionInt8CPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                           const std::vector<lite::tensor::Tensor *> &outputs, const Context *ctx)
-      : ConvolutionBaseCPUKernel(parameter, inputs, outputs, ctx) {}
+                           const std::vector<lite::tensor::Tensor *> &outputs, const Context *ctx,
+                           const lite::Primitive *primitive)
+      : ConvolutionBaseCPUKernel(parameter, inputs, outputs, ctx, primitive) {}
   ~ConvolutionInt8CPUKernel() override {
     if (packed_weight_ != nullptr) {
       free(packed_weight_);

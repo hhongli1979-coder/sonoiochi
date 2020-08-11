@@ -19,7 +19,7 @@
 #include "src/kernel_registry.h"
 #include "src/runtime/kernel/arm/fp32/pad.h"
 #include "include/errorcode.h"
-#include "src/runtime/kernel/arm/opclib/errorcode.h"
+#include "src/runtime/kernel/arm/nnacl/errorcode.h"
 #include "src/runtime/runtime_api.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
@@ -36,6 +36,10 @@ constexpr int kOutputNum = 1;
 }  // namespace
 
 int PadCPUKernel::Init() {
+  if (context_->infer_shape_interrupt_ && !context_->running_) {
+    SetNeedReInit();
+    return RET_OK;
+  }
   if (inputs_.size() != kInputNum || outputs_.size() != kOutputNum) {
     MS_LOG(ERROR) << "Pad input size should be " << kInputNum << ", got " << inputs_.size() << ", output size should be"
                   << kOutputNum << ", got " << outputs_.size();
@@ -65,7 +69,7 @@ int PadCPUKernel::Init() {
 int PadImpl(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
   auto padKernel = reinterpret_cast<PadCPUKernel *>(cdata);
   int error_code = padKernel->RunImpl(task_id);
-  if (error_code != OPCLIB_OK) {
+  if (error_code != NNACL_OK) {
     MS_LOG(ERROR) << "Pad Run error task_id[" << task_id << "] error_code[" << error_code << "]";
     return RET_ERROR;
   }
@@ -85,6 +89,11 @@ int PadCPUKernel::RunImpl(int task_id) {
 }
 
 int PadCPUKernel::Run() {
+  auto prepare_ret = Prepare();
+  if (prepare_ret != RET_OK) {
+    MS_LOG(ERROR) << "Prepare fail!ret: " << prepare_ret;
+    return prepare_ret;
+  }
   auto output = outputs_.at(0);
   int output_size = output->DataSize();
 

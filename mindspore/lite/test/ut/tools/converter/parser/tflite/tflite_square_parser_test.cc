@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
 #include "ut/tools/converter/parser/tflite/tflite_parsers_test_utils.h"
 #include <iostream>
 #include "common/common_test.h"
@@ -20,7 +21,7 @@
 namespace mindspore {
 class TestTfliteParserSquare : public TestTfliteParser {
  public:
-  TestTfliteParserSquare() {}
+  TestTfliteParserSquare() = default;
   void SetUp() override { meta_graph = LoadAndConvert("./square.tflite", ""); }
 };
 
@@ -30,5 +31,4 @@ TEST_F(TestTfliteParserSquare, OpType) {
   ASSERT_NE(meta_graph->nodes.front()->primitive.get(), nullptr);
   ASSERT_EQ(meta_graph->nodes.front()->primitive->value.type, schema::PrimitiveType_Square) << "wrong Op Type";
 }
-
 }  // namespace mindspore

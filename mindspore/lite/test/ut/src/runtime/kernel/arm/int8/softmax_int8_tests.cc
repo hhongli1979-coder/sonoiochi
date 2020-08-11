@@ -18,7 +18,7 @@
 #include <memory>
 #include "common/common_test.h"
 #include "mindspore/lite/src/runtime/kernel/arm/int8/softmax_int8.h"
-#include "mindspore/lite/src/runtime/kernel/arm/opclib/softmax_parameter.h"
+#include "mindspore/lite/src/runtime/kernel/arm/nnacl/softmax_parameter.h"
 #include "mindspore/lite/src/kernel_registry.h"
 
 namespace mindspore {
@@ -75,7 +75,7 @@ TEST_F(TestSoftmaxInt8, SoftmaxInt8) {
   ASSERT_NE(creator, nullptr);
 
   kernel::LiteKernel *kernel =
-    creator(inputs_tensor, outputs_tensor, reinterpret_cast<OpParameter *>(&op_param), ctx.get(), desc);
+    creator(inputs_tensor, outputs_tensor, reinterpret_cast<OpParameter *>(&op_param), ctx.get(), desc, nullptr);
   ASSERT_NE(kernel, nullptr);
   auto output_tensor_shape = output0_tensor.shape();
   kernel->Run();

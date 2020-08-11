@@ -16,8 +16,8 @@
 
 #include "src/runtime/kernel/arm/fp32/split.h"
 #include "src/runtime/kernel/arm/base/split_base.h"
-#include "src/runtime/kernel/arm/opclib/split.h"
-#include "src/runtime/kernel/arm/opclib/split_parameter.h"
+#include "src/runtime/kernel/arm/nnacl/split.h"
+#include "src/runtime/kernel/arm/nnacl/split_parameter.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
 #include "src/runtime/runtime_api.h"
@@ -31,12 +31,12 @@ using mindspore::schema::PrimitiveType_Split;
 namespace mindspore::kernel {
 
 int SplitCPUKernel::Init() {
-  SplitBaseCPUKernel::Init();
-  auto in_tensor = inputs_.front();
-  input_ptr_ = reinterpret_cast<float *>(in_tensor->Data());
-  for (int i = 0; i < param->num_split_; i++) {
-    output_ptr_.push_back(reinterpret_cast<float *>(outputs_.at(i)->Data()));
+  if (context_->infer_shape_interrupt_ && !context_->running_) {
+    SetNeedReInit();
+    return RET_OK;
   }
+  SplitBaseCPUKernel::Init();
+  output_ptr_.resize(param->num_split_);
   return RET_OK;
 }
 
@@ -68,7 +68,17 @@ int SplitRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
 }
 
 int SplitCPUKernel::Run() {
-  int ret = LiteBackendParallelLaunch(SplitRun, this, thread_n_num_);
+  auto ret = Prepare();
+  auto in_tensor = inputs_.front();
+  input_ptr_ = reinterpret_cast<float *>(in_tensor->Data());
+  for (int i = 0; i < output_ptr_.size(); i++) {
+    output_ptr_[i] = reinterpret_cast<float *>(outputs_.at(i)->Data());
+  }
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Prepare failed.";
+    return RET_ERROR;
+  }
+  ret = LiteBackendParallelLaunch(SplitRun, this, thread_n_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Scale error error_code[" << ret << "]";
     return RET_ERROR;
