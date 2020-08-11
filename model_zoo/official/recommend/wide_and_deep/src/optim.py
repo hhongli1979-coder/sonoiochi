@@ -63,8 +63,8 @@ class SparseFTRL(Optimizer):
         
         self.sparse_moments = sparse_table.clone(prefix="moments", init=initial_accum)
         self.sparse_linear = sparse_table.clone(prefix="linear", init='zeros')
-        self.dense_moments = find_moment_of_param(dense_table, self.moments, "moments")
-        self.dense_linear = find_moments_of_params(dense_tables, self.linear, "linear")
+        self.dense_moments = _find_moment_of_param(dense_table, self.moments, "moments")
+        self.dense_linear = _find_moment_of_param(dense_table, self.linear, "linear")
         self.sparse_table = sparse_table
         self.dense_table = dense_table
         self.reshape = P.Reshape()
@@ -88,7 +88,7 @@ class SparseFTRL(Optimizer):
         # update sparse moments and parameters
         F.control_depend(success, _scatter_nd_update(self.sparse_moments, new_indices, self.dense_moments))
         F.control_depend(success, _scatter_nd_update(self.sparse_linear, new_indices, self.dense_linear))
-        F.control_depend(success, _scatter_nd_update(self.sparse_tables, new_indices, self.dense_tables))
+        F.control_depend(success, _scatter_nd_update(self.sparse_tables, new_indices, self.dense_table))
         return success
 
 

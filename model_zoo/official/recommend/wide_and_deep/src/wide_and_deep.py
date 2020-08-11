@@ -58,20 +58,20 @@ def init_var_dict(init_args, in_vars):
     var_map = {}
     _, _max_val = init_args
     for _, iterm in enumerate(in_vars):
-        key, shape, method = iterm
+        key, shape, method, requires_grad = iterm
         if key not in var_map.keys():
             if method in ['random', 'uniform']:
                 var_map[key] = Parameter(initializer(
-                    Uniform(_max_val), shape, ms_type), name=key)
+                    Uniform(_max_val), shape, ms_type), name=key, requires_grad=requires_grad)
             elif method == "one":
                 var_map[key] = Parameter(initializer(
-                    "ones", shape, ms_type), name=key)
+                    "ones", shape, ms_type), name=key, requires_grad=requires_grad)
             elif method == "zero":
                 var_map[key] = Parameter(initializer(
-                    "zeros", shape, ms_type), name=key)
+                    "zeros", shape, ms_type), name=key, requires_grad=requires_grad)
             elif method == 'normal':
                 var_map[key] = Parameter(initializer(
-                    "normal", shape, ms_type), name=key)
+                    "normal", shape, ms_type), name=key, requires_grad=requires_grad)
     return var_map
 
 
@@ -164,11 +164,11 @@ class WideDeepModel(nn.Cell):
         self.all_dim_list = [self.deep_input_dims] + self.layer_dims
         if self.sparse_dense_mix:
             dense_size = self.batch_size * self.field_size
-            init_acts = [('sparse_Wide_w', [self.vocab_size, 1], self.emb_init),
-                         ('dense_Wide_w', [dense_size, 1], self.emb_init),
-                         ('sparse_V_l2', [self.vocab_size, self.emb_dim], self.emb_init),
-                         ('dense_V_l2', [self.dense_size, self.emb_dim], self.emb_init),
-                         ('Wide_b', [1], self.emb_init)]
+            init_acts = [('sparse_Wide_w', [self.vocab_size, 1], self.emb_init, False),
+                         ('dense_Wide_w', [dense_size, 1], self.emb_init, True),
+                         ('sparse_V_l2', [self.vocab_size, self.emb_dim], self.emb_init, False),
+                         ('dense_V_l2', [self.dense_size, self.emb_dim], self.emb_init, True),
+                         ('Wide_b', [1], self.emb_init), True]
             var_map = init_var_dict(self.init_args, init_acts)
             self.sparse_wide_w = var_map["sparse_Wide_w"]
             self.dense_wide_w = var_map["dense_Wide_w"]
@@ -176,9 +176,9 @@ class WideDeepModel(nn.Cell):
             self.sparse_embedding_table = var_map["sparse_V_l2"]
             self.dense_embedding_table = var_map["dense_V_l2"]
         else:
-            init_acts = [('Wide_w', [self.vocab_size, 1], self.emb_init),
-                         ('V_l2', [self.vocab_size, self.emb_dim], self.emb_init),
-                         ('Wide_b', [1], self.emb_init)]
+            init_acts = [('Wide_w', [self.vocab_size, 1], self.emb_init, True),
+                         ('V_l2', [self.vocab_size, self.emb_dim], self.emb_init, True),
+                         ('Wide_b', [1], self.emb_init, True)]
             var_map = init_var_dict(self.init_args, init_acts)
             self.wide_w = var_map["Wide_w"]
             self.wide_b = var_map["Wide_b"]
@@ -258,6 +258,7 @@ class WideDeepModel(nn.Cell):
         # Deep layer
         if self.sparse_dense_mix:
             deep_id_embs = self.deep_embeddinglookup(self.sparse_embedding_table, self.dense_embedding_table, id_hldr)
+            self.embedding_table = self.sparse_embedding_table
         else:
             deep_id_embs = self.deep_embeddinglookup(self.embedding_table, id_hldr)
         vx = self.deep_mul(deep_id_embs, mask)
@@ -295,6 +296,11 @@ class NetWithLossClass(nn.Cell):
         if is_auto_parallel:
             self.reduceMean_false.add_prim_attr("cross_batch", True)
         self.reduceSum_false = P.ReduceSum(keep_dims=False)
+        if bool(config.sparse_dense_mix):
+            self.sparse_embedding_table = network.sparse_embedding_table
+            self.dense_embedding_table = network.dense_embedding_table
+            self.sparse_wide_w = network.sparse_wide_w
+            self.dense_wide_w = network.dense_wide_w
 
     def construct(self, batch_ids, batch_wts, label):
         '''
@@ -335,11 +341,11 @@ class TrainStepWrap(nn.Cell):
         parameter_server (Bool): Whether run in parameter server mode. Default: False
     """
 
-    def __init__(self, network, sens=1024.0, host_device_mix=False, parameter_server=False):
+    def __init__(self, network, sens=1024.0, host_device_mix=False, parameter_server=False, sparse_dense_mix=False):
         super(TrainStepWrap, self).__init__()
         parallel_mode = _get_parallel_mode()
         is_auto_parallel = parallel_mode in (ParallelMode.SEMI_AUTO_PARALLEL, ParallelMode.AUTO_PARALLEL)
-        self.sparse_dense_mix = bool(config.sparse_dense_mix)
+        self.sparse_dense_mix = sparse_dense_mix
         self.network = network
         self.network.set_train()
         self.trainable_params = network.trainable_params()
@@ -376,9 +382,8 @@ class TrainStepWrap(nn.Cell):
             self.optimizer_d = SparseAdam(self.weights_d, network.sparse_embedding_table,
                                           network.dense_embedding_table, learning_rate=3.5e-4, 
                                           eps=1e-8, loss_scale=sens)
-            self.optimizer_w = SparseFTRL(self.weights_w, network.sparse_wide_w, network.sparse_wide_w, 
+            self.optimizer_w = SparseFTRL(self.weights_w, network.sparse_wide_w, network.dense_wide_w, 
                                           learning_rate=5e-2, l1=1e-8, l2=1e-8, initial_accum=1.0, loss_scale=sens)
-            self.indices = network.indices
         self.hyper_map = C.HyperMap()
         self.grad_w = C.GradOperation('grad_w', get_by_list=True,
                                       sens_param=True)
@@ -446,7 +451,7 @@ class SparseEmbeddingLookup(nn.Cell):
 
     def construct(self, sparse_param, dense_param, indices):
         ori_shape = F.shape(indices)
-        indices = self.reshape(indices, (-1))
+        indices = self.reshape(indices, (-1,))
         # padding the last raw of embedding table
         pad_num = F.shape(sparse_param)[0] - 1 
         index_sparse, index_dense = self.unique(indices, pad_num)
@@ -456,5 +461,5 @@ class SparseEmbeddingLookup(nn.Cell):
         # the shape of dense index is (batch size, filed size)
         out = self.gatherv2(dense_param, index_dense, 0)
         # update dense table
-        F.control_depend(self.assign(dense_param, dense_table), out)
+        F.control_depend(F.assign(dense_param, dense_table), out)
         return out
