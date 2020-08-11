@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """train resnet."""
+import os
 import random
 import argparse
 import numpy as np
@@ -28,6 +29,7 @@ from src.resnet_thor import resnet50 as resnet
 parser = argparse.ArgumentParser(description='Image classification')
 parser.add_argument('--checkpoint_path', type=str, default=None, help='Checkpoint file path')
 parser.add_argument('--dataset_path', type=str, default=None, help='Dataset path')
+parser.add_argument('--device_target', type=str, default='Ascend', help='Device target')
 args_opt = parser.parse_args()
 
 random.seed(1)
@@ -35,11 +37,17 @@ np.random.seed(1)
 de.config.set_seed(1)
 
 if __name__ == '__main__':
+    target = args_opt.device_target
+
     # init context
-    context.set_context(mode=context.GRAPH_MODE, device_target="GPU", save_graphs=False)
+    context.set_context(mode=context.GRAPH_MODE, device_target=target, save_graphs=False)
+    if target != "GPU":
+        device_id = int(os.getenv('DEVICE_ID'))
+        context.set_context(device_id=device_id)
 
     # create dataset
-    dataset = create_dataset(dataset_path=args_opt.dataset_path, do_train=False, batch_size=config.batch_size)
+    dataset = create_dataset(dataset_path=args_opt.dataset_path, do_train=False, batch_size=config.batch_size,
+                             target=target)
 
     # define net
     net = resnet(class_num=config.class_num)

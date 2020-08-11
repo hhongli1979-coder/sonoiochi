@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """train resnet."""
+import os
 import random
 import argparse
 import numpy as np
@@ -20,13 +21,13 @@ import numpy as np
 from mindspore import context
 from mindspore import Tensor
 from mindspore import dataset as de
+from mindspore.parallel._auto_parallel_context import auto_parallel_context
 from mindspore.train.model import ParallelMode
 from mindspore.train.callback import ModelCheckpoint, CheckpointConfig
 from mindspore.train.loss_scale_manager import FixedLossScaleManager
 from mindspore.communication.management import init, get_rank, get_group_size
 
-from src.model_thor import Model
-from src.thor import THOR
+from src.model_thor import Model_Thor as Model
 from src.resnet_thor import resnet50
 from src.config import config
 from src.dataset import create_dataset
@@ -37,21 +38,21 @@ from src.crossentropy import CrossEntropy
 parser = argparse.ArgumentParser(description='Image classification')
 parser.add_argument('--run_distribute', type=bool, default=False, help='Run distribute')
 parser.add_argument('--dataset_path', type=str, default=None, help='Dataset path')
-parser.add_argument('--pre_trained', type=str, default=None, help='Pretrained checkpoint path')
-parser.add_argument('--lr_init', type=float, default=0.04, help='learning rate init value')
-parser.add_argument('--lr_decay', type=float, default=5, help='learning rate decay rate')
-parser.add_argument('--epoch_end', type=int, default=58, help='learning rate stop epoch')
-parser.add_argument('--damping_init', type=float, default=0.02, help='damping init value')
-parser.add_argument('--damping_decay', type=float, default=0.87, help='damping decay rate')
-parser.add_argument('--damping_end', type=int, default=90, help='damping stop epoch')
+parser.add_argument('--device_target', type=str, default='Ascend', help='Device target')
+parser.add_argument('--device_num', type=int, default=1, help='Device num.')
 args_opt = parser.parse_args()
+
+if args_opt.device_target == "Ascend":
+    from src.thor import THOR
+else:
+    from src.thor import THOR_GPU as THOR
 
 random.seed(1)
 np.random.seed(1)
 de.config.set_seed(1)
 
 
-def get_model_lr(global_step, lr_init, decay, total_epochs, steps_per_epoch):
+def get_model_lr(global_step, lr_init, decay, total_epochs, steps_per_epoch, decay_epochs=100):
     """get_model_lr"""
     lr_each_step = []
     total_steps = steps_per_epoch * total_epochs
@@ -59,10 +60,10 @@ def get_model_lr(global_step, lr_init, decay, total_epochs, steps_per_epoch):
         epoch = (i + 1) / steps_per_epoch
         base = (1.0 - float(epoch) / total_epochs) ** decay
         lr_local = lr_init * base
-        # if epoch >= 35:
-        #     lr_local = lr_local * 0.5
-        # if epoch >= 36:
-        #     lr_local = lr_local * 0.5
+        if epoch >= decay_epochs:
+            lr_local = lr_local * 0.5
+        if epoch >= decay_epochs + 1:
+            lr_local = lr_local * 0.5
         lr_each_step.append(lr_local)
     current_step = global_step
     lr_each_step = np.array(lr_each_step).astype(np.float32)
@@ -85,42 +86,64 @@ def get_model_damping(global_step, damping_init, decay_rate, total_epochs, steps
 
 
 if __name__ == '__main__':
-    # init context
-    context.set_context(mode=context.GRAPH_MODE, device_target="GPU", save_graphs=False)
+    target = args_opt.device_target
+    ckpt_save_dir = config.save_checkpoint_path
 
-    # GPU nccl init
-    init("nccl")
-    context.set_auto_parallel_context(device_num=get_group_size(), parallel_mode=ParallelMode.DATA_PARALLEL,
-                                      mirror_mean=True)
-    ckpt_save_dir = config.save_checkpoint_path + "ckpt_" + str(get_rank()) + "/"
+    # init context
+    context.set_context(mode=context.GRAPH_MODE, device_target=target, save_graphs=False)
+
+    if args_opt.run_distribute:
+        # Ascend target
+        if target == "Ascend":
+            device_id = int(os.getenv('DEVICE_ID'))
+            context.set_context(device_id=device_id, enable_auto_mixed_precision=True)
+            context.set_auto_parallel_context(device_num=args_opt.device_num, parallel_mode=ParallelMode.DATA_PARALLEL,
+                                              mirror_mean=True)
+            auto_parallel_context().set_all_reduce_fusion_split_indices([107], "hccl_world_groupsum1")
+            auto_parallel_context().set_all_reduce_fusion_split_indices([27], "hccl_world_groupsum2")
+            auto_parallel_context().set_all_reduce_fusion_split_indices([27], "hccl_world_groupsum3")
+            auto_parallel_context().set_all_reduce_fusion_split_indices([27], "hccl_world_groupsum4")
+            auto_parallel_context().set_all_reduce_fusion_split_indices([27], "hccl_world_groupsum5")
+            init()
+        # GPU target
+        else:
+            init("nccl")
+            context.set_auto_parallel_context(device_num=get_group_size(), parallel_mode=ParallelMode.DATA_PARALLEL,
+                                              mirror_mean=True)
+            ckpt_save_dir = config.save_checkpoint_path + "ckpt_" + str(get_rank()) + "/"
 
     # create dataset
     dataset = create_dataset(dataset_path=args_opt.dataset_path, do_train=True, repeat_num=1,
-                             batch_size=config.batch_size)
+                             batch_size=config.batch_size, target=target)
 
     # define net
     step_size = dataset.get_dataset_size()
-    damping = get_model_damping(0, args_opt.damping_init, args_opt.damping_decay, args_opt.damping_end, step_size)
+    if target == "Ascend":
+        damping = get_model_damping(0, 0.03, 0.87, 90, step_size)
+        lr = get_model_lr(0, 0.045, 6, 70, step_size, decay_epochs=39)
+    else:
+        damping = get_model_damping(0, 0.02, 0.87, 90, step_size)
+        lr = get_model_lr(0, 0.04, 5, 58, step_size, decay_epochs=35)
     net = resnet50(class_num=config.class_num, damping=damping, loss_scale=config.loss_scale,
                    frequency=config.frequency, batch_size=config.batch_size)
-
-    # init lr
-    lr = get_model_lr(0, args_opt.lr_init, args_opt.lr_decay, args_opt.epoch_end, step_size)
-    lr = Tensor(lr)
 
     # define loss, model
     if not config.use_label_smooth:
         config.label_smooth_factor = 0.0
     loss = CrossEntropy(smooth_factor=config.label_smooth_factor, num_classes=config.class_num)
-    opt = THOR(filter(lambda x: x.requires_grad, net.get_parameters()), lr, config.momentum,
+    opt = THOR(filter(lambda x: x.requires_grad, net.get_parameters()), Tensor(lr), config.momentum,
                filter(lambda x: 'matrix_A' in x.name, net.get_parameters()),
                filter(lambda x: 'matrix_G' in x.name, net.get_parameters()),
                filter(lambda x: 'A_inv_max' in x.name, net.get_parameters()),
                filter(lambda x: 'G_inv_max' in x.name, net.get_parameters()),
                config.weight_decay, config.loss_scale)
     loss_scale = FixedLossScaleManager(config.loss_scale, drop_overflow_update=False)
-    model = Model(net, loss_fn=loss, optimizer=opt, loss_scale_manager=loss_scale, metrics={'acc'},
-                  amp_level="O2", keep_batchnorm_fp32=True, frequency=config.frequency)
+    if target == "Ascend":
+        model = Model(net, loss_fn=loss, optimizer=opt, amp_level='O2', loss_scale_manager=loss_scale,
+                      keep_batchnorm_fp32=False, metrics={'acc'}, frequency=config.frequency)
+    else:
+        model = Model(net, loss_fn=loss, optimizer=opt, loss_scale_manager=loss_scale, metrics={'acc'},
+                      amp_level="O2", keep_batchnorm_fp32=True, frequency=config.frequency)
 
     # define callbacks
     time_cb = TimeMonitor(data_size=step_size)

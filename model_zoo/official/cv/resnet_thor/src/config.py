@@ -19,7 +19,7 @@ from easydict import EasyDict as ed
 
 # config for resnet50, imagenet2012
 config = ed({
-    "class_num": 1001,
+    "class_num": 1000,
     "batch_size": 32,
     "loss_scale": 128,
     "momentum": 0.9,
