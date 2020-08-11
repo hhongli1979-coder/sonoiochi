@@ -127,6 +127,7 @@ int GetBiggestDividerWithPriority(int number, int max_divider) {
   if (number % 2 == 0 && 2 <= max_divider) {
     return number / 2;
   }
+
   for (int i = max_divider; i != 0; i--) {
     if (number % i == 0) {
       return i;
@@ -147,29 +148,31 @@ void ConcatGetWorkGroup(const std::vector<size_t> &global, std::vector<size_t> *
   local->push_back(z);
 }
 int ConcatOpenCLKernel::Run() {
-  MS_LOG(DEBUG) << this->Name() << " Running!";
   auto param = reinterpret_cast<ConcatParameter *>(this->opParameter);
   if (param->axis_ == 0) {
     return Run_axis0();
   }
 
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
+  MS_LOG(INFO) << " judge the numbers of input vector";
   auto input0_shape = inputs_[0]->shape();
   auto input1_shape = inputs_[1]->shape();
   auto output_shape = outputs_[0]->shape();
 
-  cl_int2 input0_shape2_ = {DivideRoundUp(input0_shape[3], 4), DivideRoundUp(input1_shape[3], 4)};  // change
+  cl_int2 input0_shape2_ = {DivideRoundUp(input0_shape[3], 4), DivideRoundUp(input1_shape[3], 4)};
   cl_int4 output_shape_ = {output_shape[0], output_shape[1], output_shape[2], DivideRoundUp(output_shape[3], 4)};
 
   uint32_t OH = output_shape[0] * output_shape[1];  // N*H
   uint32_t OW = output_shape[2];
+  uint32_t OC = DivideRoundUp(output_shape[3], 4);
 
-  std::vector<size_t> local = {1, 1};
-  std::vector<size_t> global = {OH, OW};
-  //    ConcatGetWorkGroup(global, &local, 512);
+  std::vector<size_t> local;
+  std::vector<size_t> global = {OH, OW, OC};
+  ConcatGetWorkGroup(global, &local, 512);
 
   int arg_cn = 0;
   if (inputs_.size() == 2) {
+    MS_LOG(INFO) << " SetKernelArg";
     ocl_runtime->SetKernelArg(kernel_, arg_cn++, outputs_[0]->Data());
     ocl_runtime->SetKernelArg(kernel_, arg_cn++, inputs_[0]->Data());
     ocl_runtime->SetKernelArg(kernel_, arg_cn++, inputs_[1]->Data());
@@ -179,6 +182,7 @@ int ConcatOpenCLKernel::Run() {
     auto input2_shape = inputs_[2]->shape();
     cl_int3 input0_shape3_ = {DivideRoundUp(input0_shape[3], 4), DivideRoundUp(input1_shape[3], 4),
                               DivideRoundUp(input2_shape[3], 4)};
+    MS_LOG(INFO) << " SetKernelArg";
     ocl_runtime->SetKernelArg(kernel_, arg_cn++, outputs_[0]->Data());
     ocl_runtime->SetKernelArg(kernel_, arg_cn++, inputs_[0]->Data());
     ocl_runtime->SetKernelArg(kernel_, arg_cn++, inputs_[1]->Data());
@@ -205,5 +209,5 @@ kernel::LiteKernel *OpenCLConcatKernelCreator(const std::vector<lite::tensor::Te
   return kernel;
 }
 
-REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_Concat, OpenCLConcatKernelCreator);
+REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_Concat, OpenCLConcatKernelCreator)
 }  // namespace mindspore::kernel
