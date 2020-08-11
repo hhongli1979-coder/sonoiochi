@@ -20,7 +20,9 @@
 #ifdef ENABLE_NEON
 #include <arm_neon.h>
 #endif
+
 #include "src/runtime/kernel/arm/nnacl/op_base.h"
+#include "src/runtime/kernel/arm/nnacl/quantization/quantize.h"
 
 struct PoolingParameter {
   OpParameter op_parameter_;

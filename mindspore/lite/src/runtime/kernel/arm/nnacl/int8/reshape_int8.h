@@ -16,6 +16,7 @@
 
 #ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_NNACL_INT8_RESHAHPE_INT8_H_
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_NNACL_INT8_RESHAHPE_INT8_H_
+
 #include "src/runtime/kernel/arm/nnacl/op_base.h"
 #include "src/runtime/kernel/arm/nnacl/reshape_parameter.h"
 

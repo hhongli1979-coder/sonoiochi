@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <math.h>
 #include "src/runtime/kernel/arm/nnacl/fp32/local_response_norm.h"
 
 int LocalResponseNorm(float *input_ptr, int out_size, int channel, float *output_ptr,

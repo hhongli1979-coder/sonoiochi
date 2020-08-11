@@ -62,8 +62,8 @@ void Convolution1x1CPUKernel::InitConv1x1MatmulParam() {
   matmul_param_->deep_ = conv_param_->input_channel_;
   matmul_param_->row_8_ = UP_ROUND(matmul_param_->row_, C8NUM);
   matmul_param_->col_8_ = UP_ROUND(matmul_param_->col_, C8NUM);
-  matmul_param_->act_type_ = (conv_param_->is_relu6_) ? ActType_Relu6 : ActType_No;
-  matmul_param_->act_type_ = (conv_param_->is_relu_) ? ActType_Relu : matmul_param_->act_type_;
+  matmul_param_->act_type_ = conv_param_->activation_type_;
+
   return;
 }
 

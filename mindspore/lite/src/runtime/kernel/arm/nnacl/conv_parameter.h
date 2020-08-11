@@ -51,8 +51,7 @@ struct ConvParameter {
   int thread_num_;
   int input_unit_;
   int output_unit_;
-  bool is_relu_;
-  bool is_relu6_;
+  ActivationType activation_type_;
 };
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_NNACL_CONV_PARAMETER_H_

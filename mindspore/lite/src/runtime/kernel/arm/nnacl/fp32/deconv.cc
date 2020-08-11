@@ -77,8 +77,8 @@ int DeConvPostFp32C8x8(const float *src, float *tmp, const float *bias, float *d
     }       /*ih*/
   }         /*oc8*/
 
-  PostConvFuncFp32C8(tmp, dst, bias, output_channel, output_plane, conv_param->output_channel_, conv_param->is_relu_,
-                     conv_param->is_relu6_);
+  PostConvFuncFp32C8(tmp, dst, bias, output_channel, output_plane, conv_param->output_channel_,
+                     conv_param->activation_type_);
   return NNACL_OK;
 }
 
@@ -115,7 +115,7 @@ int DeConvPostFp32C4(const float *src, float *tmp_c4, float *dst, const float *b
     }       /*ih*/
   }         /*oc4*/
 
-  PostConvFuncFp32C4(tmp_c4, dst, bias, output_channel, output_plane, conv_param->output_channel_, conv_param->is_relu_,
-                     conv_param->is_relu6_);
+  PostConvFuncFp32C4(tmp_c4, dst, bias, output_channel, output_plane, conv_param->output_channel_,
+                     conv_param->activation_type_);
   return NNACL_OK;
 }

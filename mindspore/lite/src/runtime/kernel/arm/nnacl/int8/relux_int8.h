@@ -20,6 +20,7 @@
 #include "src/runtime/kernel/arm/nnacl/op_base.h"
 #include "src/runtime/kernel/arm/nnacl/errorcode.h"
 #include "src/runtime/kernel/arm/nnacl/quantization/fixed_point.h"
+#include "src/runtime/kernel/arm/nnacl/quantization/quantize.h"
 
 struct ReluXQuantArg {
   QuantArg input_arg;

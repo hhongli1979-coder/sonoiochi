@@ -22,7 +22,8 @@
 #include "src/runtime/kernel/arm/nnacl/op_base.h"
 #include "src/runtime/kernel/arm/nnacl/matmul.h"
 
-void MatMul(const float *a, const float *b, float *c, const float *bias, ActType act_type, int depth, int row, int col);
+void MatMul(const float *a, const float *b, float *c, const float *bias, ActivationType act_type,
+            int depth, int row, int col);
 void RowMajor2Row8Major(float *src_ptr, float *dst_ptr, int row, int col);
 void RowMajor2Col8Major(float *src_ptr, float *dst_ptr, size_t row, size_t col);
 void Row8x8Major2RowMajor(float *src_ptr, float *dst_ptr, int row, int col);

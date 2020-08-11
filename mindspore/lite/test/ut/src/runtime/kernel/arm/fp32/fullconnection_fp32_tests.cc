@@ -66,7 +66,7 @@ int FcTestInit1(std::vector<lite::tensor::Tensor *> *inputs_, std::vector<lite::
   matmal_param->b_transpose_ = true;
   matmal_param->a_transpose_ = false;
   matmal_param->has_bias_ = true;
-  matmal_param->act_type_ = ActType_No;
+  matmal_param->act_type_ = NO_ACTIVATION;
   return out_t->ElementsNum();
 }
 
@@ -123,7 +123,7 @@ int FcTestInit2(std::vector<lite::tensor::Tensor *> *inputs_, std::vector<lite::
   matmal_param->b_transpose_ = true;
   matmal_param->a_transpose_ = false;
   matmal_param->has_bias_ = true;
-  matmal_param->act_type_ = ActType_No;
+  matmal_param->act_type_ = NO_ACTIVATION;
   return out_t->ElementsNum();
 }
 

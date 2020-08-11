@@ -181,7 +181,7 @@ OpParameter *PopulateFullconnectionParameter(const lite::Primitive *primitive) {
   matmul_param->b_transpose_ = true;
   matmul_param->a_transpose_ = false;
   matmul_param->has_bias_ = param->hasBias();
-  matmul_param->act_type_ = ActType_No;
+  matmul_param->act_type_ = NO_ACTIVATION;
   return reinterpret_cast<OpParameter *>(matmul_param);
 }
 
@@ -196,8 +196,19 @@ OpParameter *PopulateMatMulParameter(const lite::Primitive *primitive) {
   matmul_param->b_transpose_ = param->transposeB();
   matmul_param->a_transpose_ = param->transposeA();
   matmul_param->has_bias_ = false;
-  matmul_param->act_type_ = ActType_No;
+  matmul_param->act_type_ = NO_ACTIVATION;
   return reinterpret_cast<OpParameter *>(matmul_param);
+}
+
+static ActivationType TransActivationType(schema::ActivationType type) {
+  switch (type) {
+    case schema::ActivationType_RELU:
+      return RELU;
+    case schema::ActivationType_RELU6:
+      return RELU6;
+    default:
+      return NO_ACTIVATION;
+  }
 }
 
 OpParameter *PopulateConvParameter(const lite::Primitive *primitive) {
@@ -229,20 +240,8 @@ OpParameter *PopulateConvParameter(const lite::Primitive *primitive) {
   conv_param->output_channel_ = conv_primitive->channelOut();
   conv_param->group_ = conv_primitive->group();
   auto act_type = conv_primitive->activationType();
-  switch (act_type) {
-    case schema::ActivationType_RELU:
-      conv_param->is_relu_ = true;
-      conv_param->is_relu6_ = false;
-      break;
-    case schema::ActivationType_RELU6:
-      conv_param->is_relu_ = false;
-      conv_param->is_relu6_ = true;
-      break;
-    default:
-      conv_param->is_relu_ = false;
-      conv_param->is_relu6_ = false;
-      break;
-  }
+
+  conv_param->activation_type_ = TransActivationType(act_type);
   return reinterpret_cast<OpParameter *>(conv_param);
 }
 
@@ -260,7 +259,6 @@ OpParameter *PopulateConvDwParameter(const lite::Primitive *primitive) {
   conv_param->stride_h_ = conv_primitive->strideH();
   conv_param->stride_w_ = conv_primitive->strideW();
 
-  auto pad_mode = conv_primitive->padMode();
   auto convdw_lite_primitive = (lite::DepthwiseConv2D *)primitive;
   MS_ASSERT(nullptr != convdw_lite_primitive);
   conv_param->pad_u_ = convdw_lite_primitive->PadUp();
@@ -271,21 +269,10 @@ OpParameter *PopulateConvDwParameter(const lite::Primitive *primitive) {
   conv_param->pad_w_ = convdw_lite_primitive->PadLeft();
   conv_param->dilation_h_ = conv_primitive->dilateH();
   conv_param->dilation_w_ = conv_primitive->dilateW();
+
   auto act_type = conv_primitive->activationType();
-  switch (act_type) {
-    case schema::ActivationType_RELU:
-      conv_param->is_relu_ = true;
-      conv_param->is_relu6_ = false;
-      break;
-    case schema::ActivationType_RELU6:
-      conv_param->is_relu_ = false;
-      conv_param->is_relu6_ = true;
-      break;
-    default:
-      conv_param->is_relu_ = false;
-      conv_param->is_relu6_ = false;
-      break;
-  }
+  conv_param->activation_type_ = TransActivationType(act_type);
+
   return reinterpret_cast<OpParameter *>(conv_param);
 }
 
@@ -313,21 +300,10 @@ OpParameter *PopulateDeconvDwParameter(const lite::Primitive *primitive) {
   conv_param->pad_w_ = deconvdw_lite_primitive->PadLeft();
   conv_param->dilation_h_ = conv_primitive->dilateH();
   conv_param->dilation_w_ = conv_primitive->dilateW();
+
   auto act_type = conv_primitive->activationType();
-  switch (act_type) {
-    case schema::ActivationType_RELU:
-      conv_param->is_relu_ = true;
-      conv_param->is_relu6_ = false;
-      break;
-    case schema::ActivationType_RELU6:
-      conv_param->is_relu_ = false;
-      conv_param->is_relu6_ = true;
-      break;
-    default:
-      conv_param->is_relu_ = false;
-      conv_param->is_relu6_ = false;
-      break;
-  }
+  conv_param->activation_type_ = TransActivationType(act_type);
+
   return reinterpret_cast<OpParameter *>(conv_param);
 }
 
@@ -352,21 +328,9 @@ OpParameter *PopulateDeconvParameter(const lite::Primitive *primitive) {
   conv_param->pad_r_ = deconv_lite_primitive->PadRight();
   conv_param->dilation_h_ = conv_primitive->dilateH();
   conv_param->dilation_w_ = conv_primitive->dilateW();
+
   auto act_type = conv_primitive->activationType();
-  switch (act_type) {
-    case schema::ActivationType_RELU:
-      conv_param->is_relu_ = true;
-      conv_param->is_relu6_ = false;
-      break;
-    case schema::ActivationType_RELU6:
-      conv_param->is_relu_ = false;
-      conv_param->is_relu6_ = true;
-      break;
-    default:
-      conv_param->is_relu_ = false;
-      conv_param->is_relu6_ = false;
-      break;
-  }
+  conv_param->activation_type_ = TransActivationType(act_type);
 
   auto pad_mode = conv_primitive->padMode();
   switch (pad_mode) {

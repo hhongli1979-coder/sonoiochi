@@ -147,7 +147,7 @@ int ConvolutionBaseCPUKernel::SetQuantParam() {
                          &conv_quant_arg_->right_shift_[0]);
 
   CalculateActivationRangeQuantized(
-    conv_param_->is_relu_, conv_param_->is_relu6_, conv_param_->conv_quant_arg_.quant_args_[2][0].zp_,
+    conv_param_->activation_type_, conv_param_->conv_quant_arg_.quant_args_[2][0].zp_,
     conv_param_->conv_quant_arg_.quant_args_[2][0].scale_, &conv_param_->conv_quant_arg_.out_act_min_[0],
     &conv_param_->conv_quant_arg_.out_act_max_[0]);
   return RET_OK;

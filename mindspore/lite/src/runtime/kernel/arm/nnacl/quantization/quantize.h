@@ -198,15 +198,15 @@ inline uint8_t QuantizeToUint8(float real_value, float scale, int32_t zp) { retu
 
 inline int32_t QuantizeToInt8(float real_value, float scale, int32_t zp) { return round(real_value / scale + zp); }
 
-inline void CalculateActivationRangeQuantized(bool is_relu, bool is_relu6, int32_t zp, float scale, int *mini,
+inline void CalculateActivationRangeQuantized(ActivationType activation_type, int32_t zp, int32_t scale, int *mini,
                                               int *maxi) {
   int32_t min = std::numeric_limits<int8_t>::min();
   int32_t max = std::numeric_limits<int8_t>::max();
   int32_t quantized_zero = QuantizeToInt8(0, scale, zp);
   int32_t quantized_six = QuantizeToInt8(6, scale, zp);
-  if (is_relu) {
+  if (activation_type == RELU) {
     min = min > quantized_zero ? min : quantized_zero;
-  } else if (is_relu6) {
+  } else if (activation_type == RELU6) {
     min = min > quantized_zero ? min : quantized_zero;
     max = max < quantized_six ? max : quantized_six;
   } else {

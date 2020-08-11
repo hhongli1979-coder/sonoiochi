@@ -21,15 +21,15 @@
 extern "C" {
 #ifdef ENABLE_ARM64
 void IndirectGemmFp16_16x8(float16_t *output, float16_t *input, float16_t *weight, float16_t *bias, size_t step,
-                           size_t ic4, size_t oc8, size_t offset, size_t mode, size_t writeC4, size_t relu,
-                           size_t relu6);
+                           size_t ic4, size_t oc8, size_t offset, size_t mode, size_t writeC4,
+                           size_t relu, size_t relu6);
 #endif
 }
 
 #ifndef ENABLE_NEON
 void IndirectGemmFp16_16x8(float16_t *output, float16_t *input, float16_t *weight, float16_t *bias, size_t step,
-                           size_t ic4, size_t out_channel, size_t offset, size_t mode, size_t writeC4, size_t relu,
-                           size_t relu6) {
+                           size_t ic4, size_t out_channel, size_t offset, size_t mode, size_t writeC4,
+                           size_t relu, size_t relu6) {
   int tile_n = 16;
   for (int i = 0; i < out_channel; i++) {
     int oc8_block = i / 8;
@@ -67,7 +67,7 @@ void IndirectGemmFp16_16x8(float16_t *output, float16_t *input, float16_t *weigh
 
 void IndirectGemmFp16_16x8_tmp(float16_t *output, float16_t *input, float16_t *weight, const float16_t *bias,
                                size_t step, size_t ic4, size_t output_channel, size_t offset, size_t mode,
-                               size_t writeC4, size_t relu, size_t relu6) {
+                               size_t writeC4, ActivationType activation_type) {
   int tile_num = 16;
   if (mode) {
     for (int i = 0; i < tile_num; i++) {
@@ -116,8 +116,6 @@ void ConvFp16(float16_t *input_data, float16_t *packed_input, float16_t *packed_
   int out_h = conv_param->output_h_;
   int out_w = conv_param->output_w_;
   int out_channel = conv_param->output_channel_;
-  bool relu = conv_param->is_relu_;
-  bool relu6 = conv_param->is_relu6_;
   // todo
   int thread_count = conv_param->thread_num_;
   int tile_n = 16;
@@ -146,6 +144,8 @@ void ConvFp16(float16_t *input_data, float16_t *packed_input, float16_t *packed_
       Im2ColPackUnitFp16(input_data + in_batch_offset, conv_param, gemm_input, real_cal_num, start_index);
 
       int out_offset = thread_id * tile_n * out_channel + out_batch_offset;
+      auto relu = conv_param->activation_type_ == RELU ? 1 : 0;
+      auto relu6 = conv_param->activation_type_ == RELU6 ? 1 : 0;
       if (real_cal_num == tile_n) {
         float16_t *gemm_output = output_data + out_offset;
         IndirectGemmFp16_16x8(gemm_output, gemm_input, packed_weight, bias_data, conv_depth, ic4, out_channel,
@@ -206,8 +206,6 @@ void Conv3x3Fp16(float16_t *input_data, float16_t *transed_weight, const float16
 
   // get real output
   // todo
-  bool relu = conv_param->is_relu_;
-  bool relu6 = conv_param->is_relu6_;
   for (int batch = 0; batch < output_batch; batch++) {
     int batch_size = batch * output_channel * output_h * output_w;
     for (int h = 0; h < output_h; h++) {
@@ -219,9 +217,9 @@ void Conv3x3Fp16(float16_t *input_data, float16_t *transed_weight, const float16
                            C8NUM * (h * out_w_block * output_unit + w) + oc8_res;
           int dst_offset = (h * output_w + w) * output_channel + c;
           (output_data + dst_offset)[0] = (tmp_out + src_offset)[0];
-          if (relu) {
+          if (conv_param->activation_type_ == RELU) {
             (output_data + dst_offset)[0] = (output_data + dst_offset)[0] < 0 ? 0 : (output_data + dst_offset)[0];
-          } else if (relu6) {
+          } else if (conv_param->activation_type_ == RELU6) {
             (output_data + dst_offset)[0] = (output_data + dst_offset)[0] < 0 ? 0 : (output_data + dst_offset)[0];
             (output_data + dst_offset)[0] = (output_data + dst_offset)[0] > 6 ? 6 : (output_data + dst_offset)[0];
           }
