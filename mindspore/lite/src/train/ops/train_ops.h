@@ -32,7 +32,7 @@ namespace lite {
 class SoftmaxCrossEntropy : public Primitive {
  public:
   explicit SoftmaxCrossEntropy(schema::Primitive *primitive) : Primitive(primitive) {}
-  // int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) override;
+  int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) override;
   const schema::SoftmaxCrossEntropy *GetAttribute() const { return this->primitive->value_as_SoftmaxCrossEntropy(); }
 };
 
@@ -54,6 +54,27 @@ class ActivationGrad : public Primitive {
  public:
   explicit ActivationGrad(schema::Primitive *primitive) : Primitive(primitive) {}
   const schema::ActivationGrad *GetAttribute() const { return this->primitive->value_as_ActivationGrad(); }
+  // int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) override;
+};
+
+class TupleGetItem : public Primitive {
+ public:
+  explicit TupleGetItem(schema::Primitive *primitive) : Primitive(primitive) {}
+  const schema::TupleGetItem *GetAttribute() const { return this->primitive->value_as_TupleGetItem(); }
+  // int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) override;
+};
+
+class Depend : public Primitive {
+ public:
+  explicit Depend(schema::Primitive *primitive) : Primitive(primitive) {}
+  const schema::Depend *GetAttribute() const { return this->primitive->value_as_Depend(); }
+  // int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) override;
+};
+
+class MakeTuple : public Primitive {
+ public:
+  explicit MakeTuple(schema::Primitive *primitive) : Primitive(primitive) {}
+  const schema::make_tuple *GetAttribute() const { return this->primitive->value_as_make_tuple(); }
   // int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) override;
 };
 

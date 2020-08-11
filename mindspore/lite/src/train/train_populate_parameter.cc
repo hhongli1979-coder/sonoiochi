@@ -20,12 +20,25 @@
 
 namespace mindspore::kernel {
 
+OpParameter *DefaultPopulateParameter(const lite::Primitive *primitive) {
+  OpParameter *param = new (std::nothrow) OpParameter();
+  if (param == nullptr) {
+    MS_LOG(ERROR) << "new OpParameter failed.";
+    return nullptr;
+  }
+  param->type_ = primitive->Type();
+  return param;
+}
+
 void PopulateTrainParameters() {
   auto ppr = PopulateParameterRegistry::GetInstance();
   ppr->AddPopulateParameterFunc(schema::PrimitiveType_ApplyMomentum, PopulateApplyMomentumParameter);
   ppr->AddPopulateParameterFunc(schema::PrimitiveType_BiasGrad, PopulateArithmetic);
   ppr->AddPopulateParameterFunc(schema::PrimitiveType_SoftmaxCrossEntropy, PopulateSoftmaxCrossEntropyParameter);
   ppr->AddPopulateParameterFunc(schema::PrimitiveType_ActivationGrad, PopulateActivationParameter);
+  ppr->AddPopulateParameterFunc(schema::PrimitiveType_TupleGetItem, DefaultPopulateParameter);
+  ppr->AddPopulateParameterFunc(schema::PrimitiveType_Depend, DefaultPopulateParameter);
+  ppr->AddPopulateParameterFunc(schema::PrimitiveType_make_tuple, DefaultPopulateParameter);
 }
 
 }  // namespace mindspore::kernel

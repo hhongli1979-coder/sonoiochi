@@ -190,7 +190,8 @@ union PrimitiveType {
     PriorBox,
     SpaceToBatchND,
     TopKV2,
-    Depend
+    Depend,
+    make_tuple
 }
 
 enum QuantType: int {

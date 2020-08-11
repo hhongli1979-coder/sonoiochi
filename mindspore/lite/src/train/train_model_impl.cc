@@ -61,6 +61,12 @@ lite::Primitive *TrainModelImpl::CopyPrimitive(const schema::Primitive *srcPrim)
       return new lite::ApplyMomentum(const_cast<schema::Primitive *>(srcPrim));
     case schema::PrimitiveType_ActivationGrad:
       return new lite::ActivationGrad(const_cast<schema::Primitive *>(srcPrim));
+    case schema::PrimitiveType_TupleGetItem:
+      return new lite::TupleGetItem(const_cast<schema::Primitive *>(srcPrim));
+    case schema::PrimitiveType_Depend:
+      return new lite::Depend(const_cast<schema::Primitive *>(srcPrim));
+    case schema::PrimitiveType_make_tuple:
+      return new lite::MakeTuple(const_cast<schema::Primitive *>(srcPrim));
     default:
       break;
   }
