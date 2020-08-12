@@ -27,7 +27,8 @@ int UnstackCPUKernel::Init() {
   if (!InferShapeDone()) {
     return RET_OK;
   }
-  return ReSize();
+
+  return RET_OK;
 }
 
 int UnstackCPUKernel::ReSize() {
@@ -60,6 +61,7 @@ int UnstackCPUKernel::ReSize() {
     MS_LOG(ERROR) << "Failed to malloc memory";
     return lite::RET_ERROR;
   }
+
   return RET_OK;
 }
 
