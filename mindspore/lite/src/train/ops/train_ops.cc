@@ -54,14 +54,16 @@ int ApplyMomentum::InferShape(std::vector<tensor::Tensor *> inputs, std::vector<
   // if (outputs.empty()) {
   //  MS_LOG(ERROR) << "ApplyMomentumCPUKernel error input output size!";
   //  return RET_ERROR;
-  //}
+  // }
 
-  if (inputs[0]->ElementsNum() != inputs[1]->ElementsNum() || inputs[0]->ElementsNum() != inputs[3]->ElementsNum() ||
-      inputs[2]->ElementsNum() != 1 || inputs[4]->ElementsNum() != 1) {
+  if (inputs[0]->ElementsNum() != inputs[1]->ElementsNum() ||
+      inputs[0]->ElementsNum() != inputs[3]->ElementsNum() ||
+      inputs[2]->ElementsNum() != 1                        ||
+      inputs[4]->ElementsNum() != 1) {
     MS_LOG(ERROR) << "error input data size!";
     return RET_ERROR;
   }
-  if (!outputs.empty()) {
+  if (!outputs.empty())  {
     auto *out = outputs.front();
     MS_ASSERT(out != nullptr);
     out->set_data_type(inputs[0]->data_type());
@@ -124,6 +126,51 @@ int Conv2DGradFilter::InferShape(std::vector<tensor::Tensor *> inputs, std::vect
 
   return RET_OK;
 };
+
+int ReshapeGrad::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) {
+  MS_ASSERT(this->primitive != nullptr);
+  auto input = inputs_.front();
+  auto output = outputs_.front();
+  if (input == nullptr || output == nullptr) {
+    MS_LOG(ERROR) << "Flatten input or output is null!";
+    return RET_ERROR;
+  }
+
+  if (inputs_.size() < kSingleNum || outputs_.size() != kSingleNum) {
+    MS_LOG(ERROR) << "input size: " << inputs_.size() << ", output size: " << outputs_.size();
+    return RET_INPUT_TENSOR_ERROR;
+  }
+
+  bool flatten = true;
+  std::vector<int> output_shape;
+  // Sometime we get Constant as seccond input -- we need to reimplement in C
+  if (inputs_.size() > kSingleNum)
+  {
+    int* out_shape = reinterpret_cast<int *>(inputs_[1]->Data());
+    int new_size = inputs_[1]->Size();
+    if ((new_size > 1) && (out_shape[1] != -1)) {
+      flatten = false;
+      for (int i=0; i < new_size; i++)
+	output_shape.push_back(out_shape[i]);
+    }
+  }    
+
+  if (flatten) {
+    auto input_shape = input->shape();
+    output_shape.resize(2);
+    output_shape[0] = input_shape[0];
+    output_shape[1] = 1;
+    for (int i = 1; i < input_shape.size(); i++) {
+      output_shape[1] *= input_shape[i];
+    }
+  }
+  output->set_shape(output_shape);
+  output->set_data_type(input->data_type());
+  output->SetFormat(input->GetFormat());
+
+  return RET_OK;
+};
+
 
 int Conv2DGradInput::InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) {
   if (3 != inputs.size()) {

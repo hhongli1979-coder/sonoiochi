@@ -50,6 +50,14 @@ class ApplyMomentum : public Primitive {
   int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) override;
 };
 
+
+class ReshapeGrad : public Primitive {
+ public:
+  explicit ReshapeGrad(schema::Primitive *primitive) : Primitive(primitive) {}
+  const schema::Flatten *GetAttribute() const { return this->primitive->value_as_Flatten(); }
+  int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) override;
+};
+
 class ActivationGrad : public Primitive {
  public:
   explicit ActivationGrad(schema::Primitive *primitive) : Primitive(primitive) {}

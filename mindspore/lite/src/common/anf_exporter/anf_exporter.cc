@@ -233,11 +233,12 @@ schema::MetaGraphT *AnfExporter::Export(const FuncGraphPtr &funcGraph) {
   for (auto node : graphInputNodes) {
     for (auto input : node->inputIndex) {
       auto tensor = metaGraphT->allTensors[input].get();
-      if (tensor->data.empty()) {
+      if ((tensor->data.empty()) && (tensor->nodeType == schema::NodeType_ValueNode)) {
         tensor->nodeType = schema::NodeType_ValueNode;
         tensor->format = schema::Format_NHWC;
         // tensor->refCount = lite::MSCONST_WEIGHT_REFCOUNT;
         metaGraphT->inputIndex.emplace_back(input);
+        // MS_LOG(INFO) << "Add input: " << input;
       }
     }
   }
@@ -253,11 +254,11 @@ void AnfExporter::SetOpInputNode(const CNodePtr &cnode,
     return;
   }
   std::string cNodeName = cnode->fullname_with_scope();
-  bool isGraphInput = true;
+  bool isGraphInput = false;
   for (int i = 1; i < static_cast<int>(cnode->inputs().size()); i++) {
     auto inputNode = cnode->input(i);
     if (inputNode->isa<CNode>()) {
-      isGraphInput = false;
+      // isGraphInput = false;
       std::string inputName = inputNode->fullname_with_scope();
       if (!mapRemoveGetItem_.empty()) {
         for (auto name : mapRemoveGetItem_) {
@@ -325,6 +326,9 @@ void AnfExporter::SetOpInputNode(const CNodePtr &cnode,
           paramTensor->quantParams.emplace_back(std::move(quantPar));
           paramTensor->dataType = paramValue->tensor_type();
         }
+      } else {
+        isGraphInput = true;
+        // MS_LOG(INFO) << "Add graph node input: " << cNodeName;
       }
       nodeIdMap[paramNode->fullname_with_scope()] =
           meta_graph->allTensors.size();

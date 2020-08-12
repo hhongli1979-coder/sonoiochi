@@ -15,6 +15,7 @@
  */
 #ifndef MINDSPORE_LITE_SRC_TRAIN_LOSS_KERNEL_H_
 #define MINDSPORE_LITE_SRC_TRAIN_LOSS_KERNEL_H_
+#include <vector>
 #include "src/lite_kernel.h"
 namespace mindspore::kernel {
 
@@ -22,7 +23,8 @@ class LossKernel : public LiteKernel {
  public:
   LossKernel()  = default;
   explicit LossKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                      const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx,
+                      const std::vector<lite::tensor::Tensor *> &outputs,
+                      const lite::Context *ctx,
                       const lite::Primitive *primitive)
       : LiteKernel(parameter, inputs, outputs, ctx, primitive) {}
   ~LossKernel() = default;

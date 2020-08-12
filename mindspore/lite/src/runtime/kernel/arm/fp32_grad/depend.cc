@@ -68,5 +68,5 @@ kernel::LiteKernel *CpuDependFp32KernelCreator(const std::vector<lite::tensor::T
   return kernel;
 }
 
-REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Depend, CpuDependFp32KernelCreator)
+REG_KERNEL(kCPU, kNumberTypeBool, PrimitiveType_Depend, CpuDependFp32KernelCreator)
 }  // namespace mindspore::kernel

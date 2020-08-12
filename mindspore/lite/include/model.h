@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_INCLUDE_MODEL_H
-#define MINDSPORE_LITE_INCLUDE_MODEL_H
+#ifndef MINDSPORE_LITE_INCLUDE_MODEL_H_
+#define MINDSPORE_LITE_INCLUDE_MODEL_H_
 
 #include <string>
 #include <vector>
@@ -114,4 +114,4 @@ class MS_API ModelBuilder {
 }  // namespace lite
 }  // namespace mindspore
 
-#endif  // MINDSPORE_LITE_INCLUDE_MODEL_H
+#endif  // MINDSPORE_LITE_INCLUDE_MODEL_H_
