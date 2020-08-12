@@ -49,6 +49,19 @@ TrainModelImpl* TrainModelImpl::Import(const char *model_buf, size_t size) {
   return model;
 }
 
+void* TrainModelImpl::ExportToBuf(void* buf, size_t* len) const {
+  MS_EXCEPTION_IF_NULL(buf);
+  MS_EXCEPTION_IF_NULL(len);
+
+  if (*len < buf_size_) {
+    MS_LOG(ERROR) << "Buffer is too smalle, Export Failed";
+    return nullptr;
+  }
+  memcpy(buf, model_buf_, buf_size_);
+  *len = buf_size_;
+  return buf;
+}
+
 lite::Primitive *TrainModelImpl::CopyPrimitive(const schema::Primitive *srcPrim) {
   MS_EXCEPTION_IF_NULL(srcPrim);
   auto op_type = srcPrim->value_type();
@@ -65,6 +78,18 @@ lite::Primitive *TrainModelImpl::CopyPrimitive(const schema::Primitive *srcPrim)
       return new lite::TupleGetItem(const_cast<schema::Primitive *>(srcPrim));
     case schema::PrimitiveType_Depend:
       return new lite::Depend(const_cast<schema::Primitive *>(srcPrim));
+    case schema::PrimitiveType_Flatten:
+      return new lite::ReshapeGrad(const_cast<schema::Primitive *>(srcPrim));
+    case schema::PrimitiveType_BNGradInput:
+      return new lite::BNGradInput(const_cast<schema::Primitive *>(srcPrim));
+    case schema::PrimitiveType_Conv2DGradFilter:
+      return new lite::Conv2DGradFilter(const_cast<schema::Primitive *>(srcPrim));
+    case schema::PrimitiveType_Conv2DGradInput:
+      return new lite::Conv2DGradInput(const_cast<schema::Primitive *>(srcPrim));
+    case schema::PrimitiveType_PoolingGrad:
+      return new lite::PoolingGrad(const_cast<schema::Primitive *>(srcPrim));
+    case schema::PrimitiveType_PowerGrad:
+      return new lite::PowerGrad(const_cast<schema::Primitive *>(srcPrim));  
     default:
       break;
   }

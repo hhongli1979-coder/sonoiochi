@@ -27,11 +27,11 @@ int mindspore::lite::AnfActivationGradPopulater::Parse(mindspore::CNodePtr cnode
   auto attr = std::make_unique<schema::ActivationGradT>();
 
   if (p->name() == "ReluGrad") {
-    attr->type = schema::ActivationGradType_RELU;
+    attr->type = schema::ActivationType_RELU;
   } else if (p->name() == "SigmoidGrad") {
-    attr->type = schema::ActivationGradType_SIGMOID;
+    attr->type = schema::ActivationType_SIGMOID;
   } else if (p->name() == "Relu6Grad") {
-    attr->type = schema::ActivationGradType_RELU6;
+    attr->type = schema::ActivationType_RELU6;
   }
 
   node->nodeType = schema::NodeType_CNode;

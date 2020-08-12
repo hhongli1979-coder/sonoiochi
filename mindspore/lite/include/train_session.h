@@ -13,10 +13,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_TRAIN_TRAIN_SESSION_H_
-#define MINDSPORE_LITE_SRC_TRAIN_TRAIN_SESSION_H_
+#ifndef MINDSPORE_LITE_INCLUDE_TRAIN_SESSION_H_
+#define MINDSPORE_LITE_INCLUDE_TRAIN_SESSION_H_
 #include "src/lite_session.h"
 namespace mindspore {
+namespace lite {
+class Model;
+}
 namespace lite::tensor {
 class Tensor;
 }
@@ -30,16 +33,21 @@ class TrainSession : public lite::LiteSession {
   int RunGraph(const session::KernelCallBack &before = nullptr,
                const session::KernelCallBack &after = nullptr) override;
 
+  int CompileGraph(lite::Model *model) override;
+
+  virtual void* ExportToBuf(void* buf, size_t* len) const;
+
   virtual void train();
   bool is_train() { return train_mode_ == true; }
   virtual void eval();
   bool is_eval() { return train_mode_ == false; }
 
  protected:
-  bool train_mode_ = false;
+  bool  train_mode_ = false;
+  lite::Model* model_ = nullptr;
 
   // private:
 };
 }  // namespace session
 }  // namespace mindspore
-#endif  // MINDSPORE_LITE_SRC_TRAIN_TRAIN_SESSION_H_
+#endif  // MINDSPORE_LITE_INCLUDE_TRAIN_SESSION_H_

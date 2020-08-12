@@ -25,12 +25,14 @@
 namespace mindspore {
 #define MS_API __attribute__((visibility("default")))
 
+
+
+namespace lite {
 /// \brief ModelImpl defined the implement class of Model in MindSpore Lite.
 ///
 /// \note List public class and interface for reference.
 class ModelImpl;
 
-namespace lite {
 /// \brief Primitive defined as prototype of operator.
 ///
 /// \note List public class and interface for reference.

@@ -29,15 +29,7 @@ using mindspore::schema::PrimitiveType_Conv2DGradInput;
 
 namespace mindspore::kernel {
 int ConvolutionGradInputCPUKernel::Init() {
-  if (2 != this->in_tensors_.size()) {
-    MS_LOG(ERROR) << "Conv2d Grad should has 2 inputs";
-    return RET_ERROR;
-  }
-  if (1 != this->out_tensors_.size()) {
-    MS_LOG(ERROR) << "Conv2d Grad should has one output";
-    return RET_ERROR;
-  }
-
+  
   auto *dy_tensor = in_tensors_.at(kInputIndex);
   MS_ASSERT(dy_tensor != nullptr);
   auto *weight_tensor = in_tensors_.at(kWeightIndex);
@@ -64,7 +56,7 @@ int ConvolutionGradInputCPUKernel::Init() {
                 conv_param->input_channel_ / conv_param->group_;
 
   workspace = new float[ws_size];
-  return 0;
+  return RET_OK;
 }
 
 int ConvolutionGradInputCPUKernel::ReSize() { return 0; }
