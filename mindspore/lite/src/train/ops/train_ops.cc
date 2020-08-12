@@ -51,20 +51,17 @@ int ApplyMomentum::InferShape(std::vector<tensor::Tensor *> inputs, std::vector<
     MS_LOG(ERROR) << "ApplyMomentum should have at 5 input tensors";
     return RET_ERROR;
   }
-  //if (outputs.empty()) {
+  // if (outputs.empty()) {
   //  MS_LOG(ERROR) << "ApplyMomentumCPUKernel error input output size!";
   //  return RET_ERROR;
   //}
 
-  if (inputs[0]->ElementsNum() != inputs[1]->ElementsNum() ||
-      inputs[0]->ElementsNum() != inputs[3]->ElementsNum() ||
-      inputs[2]->ElementsNum() != 1                        || 
-      inputs[4]->ElementsNum() != 1) {
+  if (inputs[0]->ElementsNum() != inputs[1]->ElementsNum() || inputs[0]->ElementsNum() != inputs[3]->ElementsNum() ||
+      inputs[2]->ElementsNum() != 1 || inputs[4]->ElementsNum() != 1) {
     MS_LOG(ERROR) << "error input data size!";
     return RET_ERROR;
   }
-  if (!outputs.empty())
-  {
+  if (!outputs.empty()) {
     auto *out = outputs.front();
     MS_ASSERT(out != nullptr);
     out->set_data_type(inputs[0]->data_type());
@@ -76,8 +73,8 @@ int ApplyMomentum::InferShape(std::vector<tensor::Tensor *> inputs, std::vector<
 
 int SoftmaxCrossEntropy::InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) {
   // if (1 != inputs.size()) {
-    // MS_LOG(ERROR) << "SoftmaxCrossEntropy should have one input";
-    // return RET_ERROR;
+  // MS_LOG(ERROR) << "SoftmaxCrossEntropy should have one input";
+  // return RET_ERROR;
   // }
   if (1 > outputs.size()) {
     MS_LOG(ERROR) << "SoftmaxCrossEntropy should have at least one output";
@@ -87,7 +84,7 @@ int SoftmaxCrossEntropy::InferShape(std::vector<tensor::Tensor *> inputs, std::v
   MS_ASSERT(in0 != nullptr);
   auto *out = outputs.front();
   MS_ASSERT(out != nullptr);
-  
+
   std::vector<int> outshape;
   outshape.push_back(1);
   out->set_shape(outshape);
@@ -101,8 +98,56 @@ int SoftmaxCrossEntropy::InferShape(std::vector<tensor::Tensor *> inputs, std::v
     grads->SetFormat(in0->GetFormat());
   }
   return RET_OK;
-
 };
 
+int Conv2DGradFilter::InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) {
+  if (3 != inputs.size()) {
+    MS_LOG(ERROR) << "Conv2d Grad Filter should have 3 inputs";
+    return RET_ERROR;
+  }
+  if (1 != outputs.size()) {
+    MS_LOG(ERROR) << "Conv2d Grad Filter should have one output";
+    return RET_ERROR;
+  }
+
+  auto *in = inputs.at(2);
+  MS_ASSERT(out != nullptr);
+
+  std::vector<int> output_shape;
+  int *out_shape = reinterpret_cast<int *>(in->Data());
+  int new_size = in->Size();
+  for (int i = 0; i < new_size; i++) output_shape.push_back(out_shape[i]);
+
+  auto *out = outputs.at(0);
+  MS_ASSERT(out != nullptr);
+  out->set_shape(output_shape);
+
+  return RET_OK;
+};
+
+int Conv2DGradInput::InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) {
+  if (3 != inputs.size()) {
+    MS_LOG(ERROR) << "Conv2d Grad Input should have 3 inputs";
+    return RET_ERROR;
+  }
+  if (1 != outputs.size()) {
+    MS_LOG(ERROR) << "Conv2d Grad input should have one output";
+    return RET_ERROR;
+  }
+
+  auto *in = inputs.at(2);
+  MS_ASSERT(out != nullptr);
+
+  std::vector<int> output_shape;
+  int *out_shape = reinterpret_cast<int *>(in->Data());
+  int new_size = in->Size();
+  for (int i = 0; i < new_size; i++) output_shape.push_back(out_shape[i]);
+
+  auto *out = outputs.at(0);
+  MS_ASSERT(out != nullptr);
+  out->set_shape(output_shape);
+
+  return RET_OK;
+};
 
 }  // namespace mindspore::lite

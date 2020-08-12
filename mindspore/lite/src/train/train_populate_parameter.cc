@@ -17,6 +17,7 @@
 #include "src/train/train_populate_parameter.h"
 #include "src/runtime/kernel/arm/fp32_grad/sparse_softmax_cross_entropy_with_logits.h"
 #include "src/runtime/kernel/arm/fp32_grad/apply_momentum.h"
+#include "src/runtime/kernel/arm/fp32_grad/activation_grad.h" 
 
 namespace mindspore::kernel {
 
@@ -35,7 +36,7 @@ void PopulateTrainParameters() {
   ppr->AddPopulateParameterFunc(schema::PrimitiveType_ApplyMomentum, PopulateApplyMomentumParameter);
   ppr->AddPopulateParameterFunc(schema::PrimitiveType_BiasGrad, PopulateArithmetic);
   ppr->AddPopulateParameterFunc(schema::PrimitiveType_SoftmaxCrossEntropy, PopulateSoftmaxCrossEntropyParameter);
-  ppr->AddPopulateParameterFunc(schema::PrimitiveType_ActivationGrad, PopulateActivationParameter);
+  ppr->AddPopulateParameterFunc(schema::PrimitiveType_ActivationGrad, PopulateActivationGradParameter);
   ppr->AddPopulateParameterFunc(schema::PrimitiveType_TupleGetItem, DefaultPopulateParameter);
   ppr->AddPopulateParameterFunc(schema::PrimitiveType_Depend, DefaultPopulateParameter);
   ppr->AddPopulateParameterFunc(schema::PrimitiveType_make_tuple, DefaultPopulateParameter);

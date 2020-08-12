@@ -28,19 +28,10 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Conv2DGradFilter;
 
 namespace mindspore::kernel {
-int ConvolutionGradFilterCPUKernel::Init() {
+int ConvolutionGradFilterCPUKernel::Init() { 
   // dy is in input 0
   // x is in input 1
   // dw is output 0
-
-  if (2 != this->inputs_.size()) {
-    MS_LOG(ERROR) << "Conv2d Grad should has 2 inputs";
-    return RET_ERROR;
-  }
-  if (1 != this->outputs_.size()) {
-    MS_LOG(ERROR) << "Conv2d Grad should has one output";
-    return RET_ERROR;
-  }
 
   auto *input_tensor = inputs_.at(1);
   MS_ASSERT(input_tensor != nullptr);
@@ -81,10 +72,10 @@ int ConvolutionGradFilterCPUKernel::Init() {
   conv_param->output_h_ = output_h;
   conv_param->output_w_ = output_w;
 
-  return RET_OK;
+  return RET_OK; 
 }
 
-int ConvolutionGradFilterCPUKernel::ReSize() { return 0; }
+int ConvolutionGradFilterCPUKernel::ReSize() { return RET_OK; }
 
 int ConvolutionGradFilterCPUKernel::Run() {
   auto conv_param = reinterpret_cast<ConvParameter *>(opParameter);

@@ -35,20 +35,6 @@ int BNGradInputCPUKernel::Init() {
   workspace_size = 5 * bn_param->channels;
   workspace = new float[workspace_size];
 
-  if (2 != this->inputs_.size()) {
-    MS_LOG(ERROR) << "Conv2d Grad should has 2 inputs";
-    return RET_ERROR;
-  }
-  if (1 != this->outputs_.size()) {
-    MS_LOG(ERROR) << "Conv2d Grad should has one output";
-    return RET_ERROR;
-  }
-  auto *input_tensor = inputs_.at(0);
-  // auto *weight_tensor = inputs_.at(1);
-  auto *out_tensor = outputs_.at(0);
-  auto in_shape = input_tensor->shape();
-  out_tensor->set_shape(in_shape);
-  out_tensor->set_data_type(input_tensor->data_type());
   return RET_OK;
 }
 
