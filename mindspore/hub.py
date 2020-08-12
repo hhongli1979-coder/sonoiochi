@@ -36,6 +36,15 @@ DEFAULT_CACHE_DIR = '.cache'
 MODEL_TARGET_CV = ['alexnet', 'fasterrcnn', 'googlenet', 'lenet', 'resnet', 'resnet50', 'ssd', 'vgg', 'yolo']
 MODEL_TARGET_NLP = ['bert', 'mass', 'transformer']
 
+__all__ = [
+    'load_weights_from_url',
+    'download_url_to_file',
+    'load_weights',
+    'get_hub_dir',
+    'set_hub_dir',
+    'get_hub_list',
+]
+
 
 def _packing_targz(output_filename, savepath=DEFAULT_CACHE_DIR):
     """
@@ -157,19 +166,76 @@ def _get_file_from_url(base_url, base_name):
     return urls[idx]
 
 
-def load_weights(network, network_name=None, force_reload=True, **kwargs):
+def set_hub_dir(dir='~/.cache'):
     r"""
-    Load a model from mindspore, with pretrained weights.
+    Set the MindSpore Hub cache directory used for storing downloaded weights.
+
+    dir (str): Full path where object will be saved. Default: ~/.cache.
+    """
+    pass
+
+
+def get_hub_list(network_name=None):
+    r"""
+     Get hub url list from network name.
+
+    Args:
+        network_name (str, optional): Cell network name get from network. Default: None.
+    """
+    pass
+
+
+def get_hub_dir():
+    r"""
+    Get the MindSpore Hub cache directory used for storing downloaded weights.
+    """
+    pass
+
+
+def download_url_to_file(url, file):
+    r"""
+    Download object at the given URL to a local path.
+
+    Args:
+        url (Cell): Urls of the pertained weights that can download from MindSpore.
+        file (str): Full path where object will be saved.
+
+    Example:
+        >>> hub.load_weights_from_url(url='http://download.mindspore.cn/demo.tar.gz', file='/tmp/tmp.tar.gz')
+    """
+    pass
+
+
+def load_weights_from_url(network, url):
+    r"""
+    Load a network form MindSpore hub url, with pertained weights.
 
     Args:
         network (Cell): Cell network.
-        network_name (string, optional): Cell network name get from network. Default: None.
+        url (str): Urls of the pertained weights that can download from MindSpore.
+
+    Example:
+        >>> hub.load_weights_from_url(network, urls='http://download.mindspore.cn/demo.tar.gz')
+    """
+    pass
+
+
+def load_weights(network, network_name=None, force_reload=True, **kwargs):
+    r"""
+    Load a network from MindSpore hub, with pertained weights.
+
+    Args:
+        network (Cell): Cell network.
+        network_name (str, optional): Cell network name get from network. Default: None.
         force_reload (bool, optional): Whether to force a fresh download unconditionally. Default: False.
         kwargs (dict, optional): The corresponding kwargs for download for model.
 
-            - device_target (str, optional): Runtime device target. Default: 'ascend'.
-            - dataset (str, optional): Dataset to train the network. Default: 'cifar10'.
-            - version (str, optional): MindSpore version to save the checkpoint. Default: Latest version.
+            - device_target (str): Runtime device target. Default: 'ascend'.
+            - dataset (str): Dataset to train the network. Default: 'cifar10'.
+            - version (str): MindSpore version to save the checkpoint. Default: Latest version.
+            - pre_trained (bool). Direct init for random weight parameters or not. Default: True.
+            - include_top (bool). Default: True.
+            - fine_tune( bool). Default: True.
 
     Example:
         >>> hub.load(network, network_name='lenet',
