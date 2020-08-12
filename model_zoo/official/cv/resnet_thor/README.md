@@ -24,22 +24,22 @@ This is an example of training ResNet-50 V1.5 with ImageNet2012 dataset by secon
 .
 ├── resnet_thor
     ├── README.md
-    ├── src
+    ├──scripts                     
+        ├── run_distribute_train.sh         # launch distributed training(8 pcs)
+        └── run_eval.sh                     # launch infering
+    ├──src                                  
         ├── crossentropy.py                 # CrossEntropy loss function
         ├── config.py                       # parameter configuration
-        ├── resnet50.py                     # resnet50 backbone
         ├── dataset_helper.py               # dataset help for minddata dataset
         ├── grad_reducer_thor.py            # grad reducer for thor
         ├── model_thor.py                   # model
         ├── resnet_thor.py                  # resnet50_thor backone
-        ├── thor.py                         # thor
+        ├── thor.py                         # thor optimizer
         ├── thor_layer.py                   # thor layer
-        └── dataset_imagenet.py             # data preprocessing
-    ├── scripts
-        ├── run_distribute_train.sh         # launch distributed training(8 pcs)
-        └── run_eval.sh                     # launch infering
-    ├── eval.py                             # infer script
-    └── train.py                            # train script
+        └── dataset_imagenet.py             # data preprocessing    
+    ├── eval.py                             # infer script for GPU
+    └── train.py                            # train script for GPU
+    
 ```
 
 
@@ -67,6 +67,8 @@ Parameters for both training and inference can be set in config.py.
 ```
 
 ## Running the example
+
+### 1 Running on Ascend 910
 
 ### Train
 
@@ -125,4 +127,36 @@ Inference result will be stored in the example path, whose folder name is "infer
 
 ```
 result: {'acc': 0.759503041} ckpt=train_parallel0/resnet-42_5004.ckpt
+```
+
+### 2 Running on GPU
+
+### Train
+```
+# distributed training example
+sh run_distribute_train_gpu.sh [DATASET_PATH]
+```
+#### Result
+```
+# distribute training result(8 pcs)
+epoch: 1 step: 5004, loss is 4.3069
+epoch: 2 step: 5004, loss is 3.5695
+epoch: 3 step: 5004, loss is 3.5893
+epoch: 4 step: 5004, loss is 3.1987
+epoch: 5 step: 5004, loss is 3.3526
+......
+epoch: 40 step: 5004, loss is 1.9482
+epoch: 41 step: 5004, loss is 1.8950
+epoch: 42 step: 5004, loss is 1.9023
+......
+```
+
+### Infer
+```
+# infer example
+sh run_eval_gpu.sh [DATASET_PATH] [CHECKPOINT_PATH]
+```
+#### Result
+```
+result: {'acc': 0.760143245838668} ckpt_0/resnet-40_5004.ckpt
 ```

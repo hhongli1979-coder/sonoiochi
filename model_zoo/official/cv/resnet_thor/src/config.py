@@ -17,6 +17,7 @@ network config setting, will be used in train.py and eval.py
 """
 from easydict import EasyDict as ed
 
+# config for resnet50, imagenet2012
 config = ed({
     "class_num": 1000,
     "batch_size": 32,
@@ -24,14 +25,13 @@ config = ed({
     "momentum": 0.9,
     "weight_decay": 5e-4,
     "epoch_size": 45,
-    "buffer_size": 1000,
-    "image_height": 224,
-    "image_width": 224,
     "save_checkpoint": True,
-    "save_checkpoint_steps": 5004,
-    "keep_checkpoint_max": 20,
+    "save_checkpoint_epochs": 1,
+    "keep_checkpoint_max": 15,
     "save_checkpoint_path": "./",
-    "label_smooth": 1,
+    "warmup_epochs": 0,
+    "use_label_smooth": True,
     "label_smooth_factor": 0.1,
-    "frequency": 834
+    "frequency": 834,
+
 })
