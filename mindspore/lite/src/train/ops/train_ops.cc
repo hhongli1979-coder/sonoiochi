@@ -100,7 +100,7 @@ int SoftmaxCrossEntropy::InferShape(std::vector<tensor::Tensor *> inputs, std::v
     grads->SetFormat(in0->GetFormat());
   }
   return RET_OK;
-};
+}
 
 int Conv2DGradFilter::InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) {
   if (3 != inputs.size()) {
@@ -125,7 +125,7 @@ int Conv2DGradFilter::InferShape(std::vector<tensor::Tensor *> inputs, std::vect
   out->set_shape(output_shape);
 
   return RET_OK;
-};
+}
 
 int ReshapeGrad::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) {
   MS_ASSERT(this->primitive != nullptr);
@@ -169,7 +169,7 @@ int ReshapeGrad::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<t
   output->SetFormat(input->GetFormat());
 
   return RET_OK;
-};
+}
 
 
 int Conv2DGradInput::InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) {
@@ -195,6 +195,6 @@ int Conv2DGradInput::InferShape(std::vector<tensor::Tensor *> inputs, std::vecto
   out->set_shape(output_shape);
 
   return RET_OK;
-};
+}
 
 }  // namespace mindspore::lite
