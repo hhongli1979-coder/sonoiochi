@@ -38,7 +38,6 @@ void PopulateTrainParameters() {
   ppr->AddPopulateParameterFunc(schema::PrimitiveType_ActivationGrad, PopulateActivationParameter);
   ppr->AddPopulateParameterFunc(schema::PrimitiveType_TupleGetItem, DefaultPopulateParameter);
   ppr->AddPopulateParameterFunc(schema::PrimitiveType_Depend, DefaultPopulateParameter);
-  ppr->AddPopulateParameterFunc(schema::PrimitiveType_make_tuple, DefaultPopulateParameter);
 }
 
 }  // namespace mindspore::kernel

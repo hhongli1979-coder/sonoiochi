@@ -30,15 +30,15 @@ TrainSession::TrainSession() { kernel::PopulateTrainParameters(); }
 
 int TrainSession::RunGraph(const session::KernelCallBack &before, const session::KernelCallBack &after) {
   auto ms_output_tensors = GetOutputs();
-  this->outputs.clear();
+  this->outputs_.clear();
   for (auto ms_tensors : ms_output_tensors)
     for (auto ms_tensor : ms_tensors.second)
-    this->outputs.push_back((dynamic_cast<lite::tensor::LiteTensor*>(ms_tensor))->tensor());
+    this->outputs_.push_back((dynamic_cast<lite::tensor::LiteTensor*>(ms_tensor))->tensor());
   return LiteSession::RunGraph(before, after);
 }
 
 void TrainSession::train() {
-  for (auto *kernel : kernels) {
+  for (auto *kernel : kernels_) {
     MS_ASSERT(nullptr != kernel);
     kernel->train();
   }
@@ -46,7 +46,7 @@ void TrainSession::train() {
 }
 
 void TrainSession::eval() {
-  for (auto *kernel : kernels) {
+  for (auto *kernel : kernels_) {
     MS_ASSERT(nullptr != kernel);
     kernel->eval();
   }

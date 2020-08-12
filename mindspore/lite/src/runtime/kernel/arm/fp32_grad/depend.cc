@@ -40,10 +40,10 @@ int DependCPUKernel::Run() {
     MS_LOG(ERROR) << "Prepare failed.";
     return RET_ERROR;
   }
-  auto in = reinterpret_cast<float *>(inputs_.at(0)->Data());
-  auto out = reinterpret_cast<float *>(outputs_.at(0)->Data());
+  auto in = reinterpret_cast<float *>(in_tensors_.at(0)->Data());
+  auto out = reinterpret_cast<float *>(out_tensors_.at(0)->Data());
 
-  memcpy(out, in, inputs_.at(0)->Size());
+  memcpy(out, in, in_tensors_.at(0)->Size());
 
   return RET_OK;
 }

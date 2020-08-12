@@ -71,13 +71,6 @@ class Depend : public Primitive {
   // int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) override;
 };
 
-class MakeTuple : public Primitive {
- public:
-  explicit MakeTuple(schema::Primitive *primitive) : Primitive(primitive) {}
-  const schema::make_tuple *GetAttribute() const { return this->primitive->value_as_make_tuple(); }
-  // int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) override;
-};
-
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_TRAIN_OPS_TRAIN_OPS_H_

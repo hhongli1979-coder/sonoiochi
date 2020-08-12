@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "src/runtime/kernel/arm/nnacl/arg_min_max.h"
-#include "src/runtime/kernel/arm/nnacl/fp32/arg_min_max.h"
+#include "nnacl/arg_min_max.h"
+#include "nnacl/fp32/arg_min_max.h"
 
 #define FLOAT_DATA_TYPE 43
 
@@ -89,7 +89,7 @@ void ArgMinMaxTopknFp32(const float *input, float *output, const int *in_shape, 
 }
 
 void ArgMinMax(const void *input, void *output, const int *in_shape, ArgMinMaxParameter *param) {
-  if (param->topk_ == 1) {
+  if (param->topk_ == 1 && !param->keep_dims_) {
     ArgMinMaxTopk1(input, output, in_shape, param);
     return;
   }

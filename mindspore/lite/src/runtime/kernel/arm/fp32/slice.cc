@@ -39,13 +39,9 @@ int SliceLaunch(int thread_id, LiteParallelGroupEnv *penv, void *cdata) {
 }
 }  // namespace
 
-int SliceCPUKernel::Init() {
-  if (context_->infer_shape_interrupt_ && !context_->running_) {
-    SetNeedReInit();
-    return RET_OK;
-  }
-  auto *param = reinterpret_cast<SliceParameter *>(opParameter);
-  auto input_shape = inputs_[0]->shape();
+int SliceCPUKernel::ReSize() {
+  auto *param = reinterpret_cast<SliceParameter *>(op_parameter_);
+  auto input_shape = in_tensors_[0]->shape();
   if (input_shape.size() != param->param_length_) {
     MS_LOG(ERROR) << "Input begin's lenth " << param->param_length_ << "is not equal to input shape size "
                   << input_shape.size();
@@ -59,14 +55,20 @@ int SliceCPUKernel::Init() {
   for (size_t i = 0; i < input_shape.size(); ++i) {
     param->shape_[i] = input_shape[i];
   }
-  outputs_[0]->SetFormat(inputs_[0]->GetFormat());
   return RET_OK;
 }
 
+int SliceCPUKernel::Init() {
+  if (!InferShapeDone()) {
+    return RET_OK;
+  }
+  return ReSize();
+}
+
 int SliceCPUKernel::SliceParallelRun(int thread_id) {
-  const float *input_data = reinterpret_cast<const float *>(inputs_[0]->Data());
-  float *output_data = reinterpret_cast<float *>(outputs_[0]->Data());
-  SliceParameter *param = reinterpret_cast<SliceParameter *>(opParameter);
+  const float *input_data = reinterpret_cast<const float *>(in_tensors_[0]->Data());
+  float *output_data = reinterpret_cast<float *>(out_tensors_[0]->Data());
+  SliceParameter *param = reinterpret_cast<SliceParameter *>(op_parameter_);
   DoSlice(input_data, output_data, param);
   return RET_OK;
 }
@@ -74,10 +76,10 @@ int SliceCPUKernel::SliceParallelRun(int thread_id) {
 int SliceCPUKernel::Run() {
   auto ret = Prepare();
   if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Prepare failed.";
-    return RET_ERROR;
+    MS_LOG(ERROR) << "Prepare fail!ret: " << ret;
+    return ret;
   }
-  SliceParameter *param = reinterpret_cast<SliceParameter *>(opParameter);
+  SliceParameter *param = reinterpret_cast<SliceParameter *>(op_parameter_);
   for (int i = 0; i < param->param_length_; ++i) {
     if (param->size_[i] < 0) {
       param->size_[i] = param->shape_[i] - param->begin_[i];
@@ -89,8 +91,8 @@ int SliceCPUKernel::Run() {
     PadSliceParameterTo4D(param);
   }
 
-  const float *input_data = reinterpret_cast<const float *>(inputs_[0]->Data());
-  float *output_data = reinterpret_cast<float *>(outputs_[0]->Data());
+  const float *input_data = reinterpret_cast<const float *>(in_tensors_[0]->Data());
+  float *output_data = reinterpret_cast<float *>(out_tensors_[0]->Data());
   if (param->size_[1] < param->op_parameter_.thread_num_) {
     DoSliceNoParallel(input_data, output_data, param);
     return RET_OK;
@@ -111,12 +113,8 @@ kernel::LiteKernel *CpuSliceFp32KernelCreator(const std::vector<lite::tensor::Te
     MS_LOG(ERROR) << "Input op_parameter is nullptr!";
     return nullptr;
   }
-  if (ctx == nullptr) {
-    MS_LOG(ERROR) << "Input context is nullptr!";
-    return nullptr;
-  }
+
   MS_ASSERT(desc.type == schema::PrimitiveType_Slice);
-  op_parameter->thread_num_ = ctx->thread_num_;
   auto *kernel = new (std::nothrow) SliceCPUKernel(op_parameter, inputs, outputs, ctx, primitive);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "new SliceCPUKernel fail!";

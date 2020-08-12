@@ -26,37 +26,57 @@ using mindspore::schema::PrimitiveType_EmbeddingLookup;
 
 namespace mindspore::kernel {
 int EmbeddingLookupCPUKernel::Init() {
-  if (context_->infer_shape_interrupt_ && !context_->running_) {
-    SetNeedReInit();
+  embedding_lookup_parameter_ = reinterpret_cast<EmbeddingLookupParameter *>(op_parameter_);
+  embedding_lookup_parameter_->thread_num = thread_count_;
+
+  if (!InferShapeDone()) {
     return RET_OK;
   }
-  embedding_lookup_parameter_ = reinterpret_cast<EmbeddingLookupParameter *>(opParameter);
-  embedding_lookup_parameter_->thread_num = thread_count_;
-  embedding_lookup_parameter_->ids_size_ = inputs_.back()->ElementsNum();
+  return ReSize();
+}
+
+int EmbeddingLookupCPUKernel::ReSize() {
+  embedding_lookup_parameter_->ids_size_ = in_tensors_.back()->ElementsNum();
 
   embedding_lookup_parameter_->layer_size_ = 1;
-  auto in_shape = inputs_.front()->shape();
+  auto in_shape = in_tensors_.front()->shape();
   for (int i = 1; i < in_shape.size(); ++i) {
     embedding_lookup_parameter_->layer_size_ *= in_shape[i];
   }
 
   embedding_lookup_parameter_->layer_num_ = 0;
-  for (int i = 0; i < inputs_.size() - 1; ++i) {
-    embedding_lookup_parameter_->layer_num_ += inputs_[i]->shape()[0];
+  for (int i = 0; i < in_tensors_.size() - 1; ++i) {
+    embedding_lookup_parameter_->layer_num_ += in_tensors_[i]->shape()[0];
   }
 
-  input_addr_ = reinterpret_cast<float *>(
-    std::malloc(sizeof(float) * embedding_lookup_parameter_->layer_size_ * embedding_lookup_parameter_->layer_num_));
+  if (input_addr_ != nullptr) {
+    free(input_addr_);
+  }
+  if (context_ != nullptr && context_->allocator != nullptr) {
+    input_addr_ = reinterpret_cast<float *>(context_->allocator->Malloc(
+      sizeof(float) * embedding_lookup_parameter_->layer_size_ * embedding_lookup_parameter_->layer_num_));
+  } else {
+    input_addr_ = reinterpret_cast<float *>(
+      malloc(sizeof(float) * embedding_lookup_parameter_->layer_size_ * embedding_lookup_parameter_->layer_num_));
+  }
   if (input_addr_ == nullptr) {
-    MS_LOG(ERROR) << "Create memory failed";
-    return mindspore::lite::RET_MEMORY_FAILED;
+    MS_LOG(ERROR) << "Malloc buffer failed";
+    return RET_ERROR;
   }
 
-  embedding_lookup_parameter_->is_regulated_ =
-    reinterpret_cast<bool *>(std::malloc(sizeof(bool) * embedding_lookup_parameter_->layer_num_));
+  if (embedding_lookup_parameter_->is_regulated_ != nullptr) {
+    free(embedding_lookup_parameter_->is_regulated_);
+  }
+  if (context_ != nullptr && context_->allocator != nullptr) {
+    embedding_lookup_parameter_->is_regulated_ =
+      reinterpret_cast<bool *>(context_->allocator->Malloc(sizeof(bool) * embedding_lookup_parameter_->layer_num_));
+  } else {
+    embedding_lookup_parameter_->is_regulated_ =
+      reinterpret_cast<bool *>(malloc(sizeof(bool) * embedding_lookup_parameter_->layer_num_));
+  }
   if (embedding_lookup_parameter_->is_regulated_ == nullptr) {
-    MS_LOG(ERROR) << "Create memory failed";
-    return mindspore::lite::RET_MEMORY_FAILED;
+    MS_LOG(ERROR) << "Malloc buffer failed";
+    return RET_ERROR;
   }
 
   for (int i = 0; i < embedding_lookup_parameter_->layer_num_; ++i) {
@@ -65,8 +85,6 @@ int EmbeddingLookupCPUKernel::Init() {
 
   return RET_OK;
 }
-
-int EmbeddingLookupCPUKernel::ReSize() { return RET_OK; }
 
 int EmbeddingLookupCPUKernel::DoExcute(int task_id) {
   int error_code = EmbeddingLookup(input_addr_, ids_addr_, output_addr_, embedding_lookup_parameter_, task_id);
@@ -94,13 +112,13 @@ int EmbeddingLookupCPUKernel::Run() {
     return prepare_ret;
   }
   int dest_loc = 0;
-  for (int i = 0; i < inputs_.size() - 1; i++) {
-    auto input_t = reinterpret_cast<float *>(inputs_.at(i)->Data());
-    memcpy(input_addr_ + dest_loc, input_t, sizeof(float) * inputs_.at(i)->ElementsNum());
-    dest_loc += inputs_.at(i)->ElementsNum();
+  for (int i = 0; i < in_tensors_.size() - 1; i++) {
+    auto input_t = reinterpret_cast<float *>(in_tensors_.at(i)->Data());
+    memcpy(input_addr_ + dest_loc, input_t, sizeof(float) * in_tensors_.at(i)->ElementsNum());
+    dest_loc += in_tensors_.at(i)->ElementsNum();
   }
-  output_addr_ = reinterpret_cast<float *>(outputs_.front()->Data());
-  ids_addr_ = reinterpret_cast<int *>(inputs_.back()->Data());
+  output_addr_ = reinterpret_cast<float *>(out_tensors_.front()->Data());
+  ids_addr_ = reinterpret_cast<int *>(in_tensors_.back()->Data());
 
   auto ret = LiteBackendParallelLaunch(EmbeddingLookupRun, this, embedding_lookup_parameter_->thread_num);
   if (ret != RET_OK) {

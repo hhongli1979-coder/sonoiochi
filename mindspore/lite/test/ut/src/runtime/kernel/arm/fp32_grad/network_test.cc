@@ -29,7 +29,7 @@
 
 
 namespace mindspore {
-class NetworkTest : public mindspore::Common {
+class NetworkTest : public mindspore::CommonTest {
  public:
   NetworkTest() {}
 };

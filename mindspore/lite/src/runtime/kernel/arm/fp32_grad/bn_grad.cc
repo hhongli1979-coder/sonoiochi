@@ -31,21 +31,21 @@ using mindspore::schema::PrimitiveType_BNGradInput;
 
 namespace mindspore::kernel {
 int BNGradInputCPUKernel::Init() {
-  auto bn_param = reinterpret_cast<bnParameter *>(opParameter);
+  auto bn_param = reinterpret_cast<bnParameter *>(op_parameter_);
   workspace_size = 5 * bn_param->channels;
   workspace = new float[workspace_size];
 
-  if (2 != this->inputs_.size()) {
+  if (2 != this->in_tensors_.size()) {
     MS_LOG(ERROR) << "Conv2d Grad should has 2 inputs";
     return RET_ERROR;
   }
-  if (1 != this->outputs_.size()) {
+  if (1 != this->out_tensors_.size()) {
     MS_LOG(ERROR) << "Conv2d Grad should has one output";
     return RET_ERROR;
   }
-  auto *input_tensor = inputs_.at(0);
+  auto *input_tensor = in_tensors_.at(0);
   // auto *weight_tensor = inputs_.at(1);
-  auto *out_tensor = outputs_.at(0);
+  auto *out_tensor = out_tensors_.at(0);
   auto in_shape = input_tensor->shape();
   out_tensor->set_shape(in_shape);
   out_tensor->set_data_type(input_tensor->data_type());
@@ -56,12 +56,12 @@ int BNGradInputCPUKernel::ReSize() { return RET_OK; }
 
 int BNGradInputCPUKernel::Run() {
   // std::cout << "run succ" << std::endl;
-  auto *input_x = inputs_.at(0);
-  auto *input_yt = inputs_.at(1);
-  auto *input_scale = inputs_.at(2);
-  auto *output_grad = outputs_.at(0);
+  auto *input_x = in_tensors_.at(0);
+  auto *input_yt = in_tensors_.at(1);
+  auto *input_scale = in_tensors_.at(2);
+  auto *output_grad = out_tensors_.at(0);
   // Tensor *bias = input[5];
-  auto bn_param = reinterpret_cast<bnParameter *>(opParameter);
+  auto bn_param = reinterpret_cast<bnParameter *>(op_parameter_);
   int batch = bn_param->batch;
   int channels = bn_param->channels;
   int spatial = bn_param->spatial;
