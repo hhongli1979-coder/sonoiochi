@@ -15,17 +15,17 @@
  */
 
 #include <fstream>
+#include <sstream>
+#include <vector>
 #include "backend/kernel_compiler/kernel.h"
 #include "backend/kernel_compiler/akg/akg_kernel_build.h"
 #include "nlohmann/json.hpp"
 #include "securec/include/securec.h"
-#include "pipeline/jit/parse/python_adapter.h"
 #include "utils/log_adapter.h"
 #include "utils/convert_utils.h"
+#include "picosha2.h"
 namespace mindspore {
 namespace kernel {
-constexpr auto kUtilsModule = "mindspore._extends.utils";
-constexpr auto kCalSha256Func = "cal_sha256";
 
 namespace {
 bool CheckHash(const std::string &json_file, const std::string &bin_file, const nlohmann::json &js) {
@@ -34,8 +34,15 @@ bool CheckHash(const std::string &json_file, const std::string &bin_file, const 
     return false;
   }
   std::string sha256_str = js["sha256"];
-  py::object ret = parse::python_adapter::CallPyFn(kUtilsModule, kCalSha256Func, bin_file);
-  std::string sha256_cal = py::cast<std::string>(ret);
+
+  std::ifstream bin_stream(bin_file, std::ios::binary);
+  if (!bin_stream.is_open()) {
+    MS_LOG(ERROR) << "Read file " << bin_file << " failed.";
+    return false;
+  }
+  std::vector<unsigned char> bin_data((std::istreambuf_iterator<char>(bin_stream)), std::istreambuf_iterator<char>());
+  std::string sha256_cal;
+  picosha2::hash256_hex_string(bin_data, sha256_cal);
   if (sha256_cal.empty()) {
     MS_LOG(ERROR) << "Cal sha256 of " << bin_file << " failed.";
     return false;
