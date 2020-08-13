@@ -20,7 +20,9 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
+#include <utility>
 #include "minddata/dataset/engine/datasetops/pipeline_op.h"
+#include "minddata/dataset/engine/datasetops/source/sampler/distributed_sampler.h"
 
 namespace mindspore {
 namespace dataset {
@@ -42,15 +44,35 @@ class ConcatOp : public PipelineOp {
     // The builder "build" method creates the final object.
     // @return shared_ptr to the new ConcatOp object
     Status Build(std::shared_ptr<ConcatOp> *);
+    Builder &SetSampler(std::shared_ptr<Sampler> sampler) {
+      builder_sampler_ = std::move(sampler);
+      return *this;
+    }
+
+    Builder &SetChildrenFlagAndNums(std::vector<std::pair<int, int>> children_flagAndNums) {
+      children_flagAndNums_ = std::move(children_flagAndNums);
+      return *this;
+    }
+
+    Builder &SetChildrenStartEndIndex(std::vector<std::pair<int, int>> children_startEndIndex) {
+      children_startEndIndex_ = std::move(children_startEndIndex);
+      return *this;
+    }
 
    private:
+    std::shared_ptr<Sampler> builder_sampler_;
     int32_t builder_op_connector_size_;
+    std::vector<std::pair<int, int>> children_flagAndNums_;
+    std::vector<std::pair<int, int>> children_startEndIndex_;
   };
 
   // Constructor of the ConcatOp.
   // @note The builder class should be used to call it
   // @param op_connector_size - connector size
   explicit ConcatOp(int32_t op_connector_size);
+  explicit ConcatOp(int32_t op_connector_size, std::shared_ptr<Sampler> sampler,
+                    std::vector<std::pair<int, int>> children_flagAndNums,
+                    std::vector<std::pair<int, int>> children_startEndIndex);
 
   // Destructor
   ~ConcatOp() = default;
@@ -90,6 +112,9 @@ class ConcatOp : public PipelineOp {
   std::unordered_map<std::string, int32_t> column_name_id_;  // Mapping between col index and col name
   std::vector<DataType> data_type_;
   std::vector<dsize_t> data_rank_;
+  std::shared_ptr<Sampler> sampler_;
+  std::vector<std::pair<int, int>> children_flagAndNums_;
+  std::vector<std::pair<int, int>> children_startEndIndex_;
 };
 }  // namespace dataset
 }  // namespace mindspore

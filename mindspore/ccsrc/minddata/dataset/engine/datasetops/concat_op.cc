@@ -29,15 +29,29 @@ namespace dataset {
 ConcatOp::Builder::Builder() {
   std::shared_ptr<ConfigManager> cfg = GlobalContext::config_manager();
   builder_op_connector_size_ = cfg->op_connector_size();
+  builder_sampler_ = nullptr;
 }
 
 // The builder "build" method creates the final object.
 Status ConcatOp::Builder::Build(std::shared_ptr<ConcatOp> *ptr) {
-  *ptr = std::make_shared<ConcatOp>(builder_op_connector_size_);
+  if (builder_sampler_ == nullptr) {
+    builder_sampler_ = std::make_shared<DistributedSampler>(0, 1, 0, false);
+  }
+  *ptr = std::make_shared<ConcatOp>(builder_op_connector_size_, builder_sampler_, children_flagAndNums_,
+                                    children_startEndIndex_);
   return Status::OK();
 }
 
 // Constructor of the ConcatOp.
+ConcatOp::ConcatOp(int32_t op_connector_size, std::shared_ptr<Sampler> sampler,
+                   std::vector<std::pair<int, int>> children_flagAndNums,
+                   std::vector<std::pair<int, int>> children_startEndIndex)
+    : PipelineOp(op_connector_size),
+      children_num_(0),
+      sampler_(sampler),
+      children_flagAndNums_(children_flagAndNums),
+      children_startEndIndex_(children_startEndIndex) {}
+
 ConcatOp::ConcatOp(int32_t op_connector_size) : PipelineOp(op_connector_size), children_num_(0) {}
 
 // A function that prints info about the Operator
@@ -57,13 +71,23 @@ void ConcatOp::Print(std::ostream &out, bool show_all) const {
 
 // Main entry point for Concat
 Status ConcatOp::operator()() {
-  // The children_num_ parameter needs to be put here
+  std::shared_ptr<DistributedSampler> distribute_sampler = std::dynamic_pointer_cast<DistributedSampler>(sampler_);
   children_num_ = static_cast<int32_t>(child_.size());
   TaskManager::FindMe()->Post();
   std::unique_ptr<DataBuffer> buf;
   int eof_count = 0;
+  int sample_number = 0;
+  bool is_not_mappable = true;
+  int num_shard = 1;
+  int shard_index = 0;
+  if (distribute_sampler != nullptr) {
+    num_shard = distribute_sampler->getDeviceNum();
+    shard_index = distribute_sampler->getDeviceID();
+  }
+
   while (eof_count == 0) {
     for (int i = 0; i < children_num_; i++) {
+      if (!children_flagAndNums_.empty()) is_not_mappable = children_flagAndNums_[i].first;
       // 1. Read the first buffer
       RETURN_IF_NOT_OK(child_[i]->GetNextBuffer(&buf));
       if (buf->eof()) {
@@ -76,8 +100,23 @@ Status ConcatOp::operator()() {
       }
       // 3. Put the data into output_connector
       while (!buf->eoe() && !buf->eof()) {
-        RETURN_IF_NOT_OK(out_connector_->Add(0, std::move(buf)));
+        if (sample_number % num_shard == shard_index && (is_not_mappable || !children_flagAndNums_[i].second)) {
+          RETURN_IF_NOT_OK(out_connector_->Add(0, std::move(buf)));
+        }
+
+        if (!is_not_mappable && children_flagAndNums_[i].second) {
+          int fv = children_startEndIndex_[i].first, sv = children_startEndIndex_[i].second;
+          if ((fv == -1 && sv == -1) || (fv < sv && shard_index >= fv && shard_index < sv) ||
+              (fv > sv && (shard_index >= fv || shard_index < sv)))
+            RETURN_IF_NOT_OK(out_connector_->Add(0, std::move(buf)));
+        } else {
+          sample_number++;
+        }
+
         RETURN_IF_NOT_OK(child_[i]->GetNextBuffer(&buf));
+      }
+      if (!is_not_mappable && children_flagAndNums_[i].second) {
+        sample_number += children_flagAndNums_[i].second;
       }
     }
     // 4. Add eoe buffer after get buffer from all child

@@ -371,7 +371,6 @@ Status MindRecordOp::operator()() {
   num_rows_ = shard_reader_->GetNumRows();
   // Compute how many buffers we would need to accomplish rowsPerBuffer
   buffers_needed_ = (num_rows_ + rows_per_buffer_ - 1) / rows_per_buffer_;
-
   while (true) {  // each iterator is 1 epoch
     for (int32_t i = 0; i < buffers_needed_; ++i) {
       std::vector<int64_t> keys(1, i);
