@@ -5335,7 +5335,7 @@ class _paddedDataSet:
         TypeError: If the element of paddedSamples is not an instance of dict.
         ValueError: If the paddedSamples is empty.
     """
-    def __init__(self, paddedSamples) :
+    def __init__(self, paddedSamples):
 
         if not isinstance(paddedSamples, list):
             raise TypeError('Paddedsamples need to be a list.')
