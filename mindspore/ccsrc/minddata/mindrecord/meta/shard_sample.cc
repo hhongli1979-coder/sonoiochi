@@ -125,7 +125,7 @@ MSRStatus ShardSample::Execute(ShardTask &tasks) {
       }
     } else {
       int count = 0;
-      if (!numsPerShard.size()) {
+      if (!numsPerShard.empty()) {
         for (size_t i = partition_id_ * taking; i < (partition_id_ + 1) * taking; i++) {
           if (no_of_samples_ != 0 && count == no_of_samples_) break;
           new_tasks.InsertTask(tasks.GetTaskByID(i % total_no));  // rounding up. if overflow, go back to start

@@ -223,7 +223,7 @@ class DistributedSampler(BuiltinSampler):
         shard_id (int): Shard ID of the current shard within num_shards.
         shuffle (bool, optional): If true, the indices are shuffled (default=True).
         num_samples (int, optional): The number of samples to draw (default=None, all elements).
-
+        offset(int, optional): Offset from sahrd when the element of dataset is allocated
     Examples:
         >>> import mindspore.dataset as ds
         >>>

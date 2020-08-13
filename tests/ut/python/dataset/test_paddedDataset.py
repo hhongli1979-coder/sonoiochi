@@ -370,4 +370,4 @@ if __name__ == '__main__':
     test_raise_error()
     test_imagefolden_padded()
     test_more_shard_padded()
-    test_Mindrecord_Padded()
+    test_Mindrecord_Padded(add_and_remove_cv_file)

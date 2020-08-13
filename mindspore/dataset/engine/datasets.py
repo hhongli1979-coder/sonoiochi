@@ -2269,19 +2269,16 @@ class ConcatDataset(DatasetOp):
 
     Args:
         datasets (list): A list of datasets to be concatenated together.
-        __sampler(sampler): A sampler(only support distributedSampler at present and must be setted bt
+        _sampler(sampler): A sampler(only support distributedSampler at present and must be setted bt
         func setSampler)
-        children_flagAndNums: A list of pair<int ,int>.The first element of pair is flag that characterizes
+        _children_flagAndNums: A list of pair<int ,int>.The first element of pair is flag that characterizes
         whether the data set is mappable. The second element of pair is length of the dataset
-        children_startEndIndex_: A list of pair<int ,int>.The elements of pair are used to characterize
+        _children_startEndIndex_: A list of pair<int ,int>.The elements of pair are used to characterize
         the valid position of the dataset corresponding to the subscript when sampling
 
     Raises:
         TypeError: If dataset is not an instance of Dataset.
         TypeError: If dataset is bathDataSet
-        TypeError: If the sampler is not an istance of DistributedSampler
-        ValueError: If the parameter shuffle of sampler is True
-        ValueError: If the parameter NumSamples of sampler is not None.
     """
 
     def __init__(self, datasets):
@@ -2290,26 +2287,26 @@ class ConcatDataset(DatasetOp):
             if not isinstance(dataset, Dataset):
                 raise TypeError("The parameter %s of concat has type error!" % (dataset))
         self.datasets = datasets
-        self.__sampler = None
+        self._sampler = None
         for data in datasets:
             self.children.append(data)
             data.parent.append(self)
 
         self.children_sizes_ = [c.get_dataset_size() for c in self.children]
-        self.children_flagAndNums = []
-        self.children_startEndIndex_ = []
+        self._children_flagAndNums = []
+        self._children_startEndIndex_ = []
         for index, child in enumerate(self.children):
             temList = [-1, -1]
-            self.children_startEndIndex_.append(temList)
+            self._children_startEndIndex_.append(temList)
             datasetLen = self.children_sizes_[index]
             if datasetLen is None:
                 datasetLen = 0
                 self.children_sizes_[index] = 0
 
             if isinstance(child, MappableDataset):
-                self.children_flagAndNums.append((0, datasetLen))
+                self._children_flagAndNums.append((0, datasetLen))
             else:
-                self.children_flagAndNums.append((1, datasetLen))
+                self._children_flagAndNums.append((1, datasetLen))
 
     def get_dataset_size(self):
         """
@@ -2327,6 +2324,12 @@ class ConcatDataset(DatasetOp):
 
         Return:
             none
+
+        Raises:
+            TypeError: If the sampler is not an istance of DistributedSampler
+            ValueError: If the parameter shuffle of sampler is True
+            ValueError: If the parameter NumSamples of sampler is not None.
+            ValueError: If num_shards <=0.
         """
         if not isinstance(sampler, samplers.DistributedSampler):
             raise TypeError("The parameter %s of concat should be distributedSampler!" % (sampler))
@@ -2334,27 +2337,30 @@ class ConcatDataset(DatasetOp):
         if sampler.is_shuffled():
             raise ValueError("The parameter shuffle of distributedSampler is not support to be true!")
 
+        if sampler.num_shards <= 0:
+            raise ValueError("The parameter num_shards of concat should be positive int!")
+
         if sampler.get_num_samples() is not None:
             raise ValueError("The parameter NumSamples of distributedSampler is not support to be set!")
 
-        self.__sampler = _select_sampler(None, sampler, None, None, None)
+        self._sampler = _select_sampler(None, sampler, None, None, None)
         cumulative_Samples_Nums = 0
         for index, child in enumerate(self.children):
 
             if isinstance(child, BatchDataset):
                 raise TypeError("The parameter %s of concat should't be BatchDataset!" % (child))
 
-            if not self.children_flagAndNums[index][0] and self.children_flagAndNums[index][1]:
+            if not self._children_flagAndNums[index][0] and self._children_flagAndNums[index][1]:
 
-                temValue = cumulative_Samples_Nums + self.children_flagAndNums[index][1]
+                temValue = cumulative_Samples_Nums + self._children_flagAndNums[index][1]
 
-                if not self.children_flagAndNums[index][1] >= sampler.num_shards:
+                if not self._children_flagAndNums[index][1] >= sampler.num_shards:
                     if temValue < sampler.num_shards:
-                        self.children_startEndIndex_[index][0] = cumulative_Samples_Nums
-                        self.children_startEndIndex_[index][1] = temValue
+                        self._children_startEndIndex_[index][0] = cumulative_Samples_Nums
+                        self._children_startEndIndex_[index][1] = temValue
                     else:
-                        self.children_startEndIndex_[index][0] = cumulative_Samples_Nums
-                        self.children_startEndIndex_[index][1] = temValue % sampler.num_shards
+                        self._children_startEndIndex_[index][0] = cumulative_Samples_Nums
+                        self._children_startEndIndex_[index][1] = temValue % sampler.num_shards
 
 
                 temSampler = copy.deepcopy(sampler)
@@ -2367,10 +2373,10 @@ class ConcatDataset(DatasetOp):
     def get_args(self):
         args = super().get_args()
 
-        if self.__sampler is not None:
-            args["sampler"] = self.__sampler
-        args["children_flagAndNums"] = self.children_flagAndNums
-        args["children_startEndIndex"] = self.children_startEndIndex_
+        if self._sampler is not None:
+            args["sampler"] = self._sampler
+        args["children_flagAndNums"] = self._children_flagAndNums
+        args["children_startEndIndex"] = self._children_startEndIndex_
         return args
 
 
@@ -5329,16 +5335,16 @@ class _paddedDataSet:
         TypeError: If the element of paddedSamples is not an instance of dict.
         ValueError: If the paddedSamples is empty.
     """
-    def __init__(self, paddedSamples, columns_list):
+    def __init__(self, paddedSamples) :
 
         if not isinstance(paddedSamples, list):
             raise TypeError('Paddedsamples need to be a list.')
-        if not len(paddedSamples):
+        if not paddedSamples:
             raise ValueError('The paddedSamples should not be empty!')
         if not isinstance(paddedSamples[0], dict):
             raise TypeError('The element of paddedSamples need to be a dict!')
 
-        self.column_names = columns_list
+        self.column_names = list(paddedSamples[0].keys())
         self.paddedSamples = paddedSamples
 
     def __getitem__(self, item):
@@ -5354,13 +5360,15 @@ class PaddedDataSet(GeneratorDataset):
 
     Args:
         _dataset_size : the length of List provided by user.
+        paddedSamples : the samples provided by user
     """
     def __init__(self, paddedSamples):
-        dataset = _paddedDataSet(paddedSamples, list(paddedSamples[0].keys()))
+        dataset = _paddedDataSet(paddedSamples)
         super().__init__(dataset, column_names=dataset.column_names,
                          num_shards=None,
                          shard_id=None, shuffle=False)
         self._dataset_size = len(dataset.paddedSamples)
+        self.paddedSamples = paddedSamples
 
     def get_dataset_size(self):
         return self._dataset_size
