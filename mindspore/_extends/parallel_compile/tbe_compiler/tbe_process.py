@@ -19,6 +19,7 @@ import subprocess
 import sys
 import os
 import json
+from te.platform.parallel_compilation import get_multi_process_count
 from .common import check_kernel_info, TBEException
 from .helper import _op_select_format, _check_supported
 
@@ -104,7 +105,7 @@ class TbeProcess:
     def __init__(self):
         self.__processe_num = multiprocessing.cpu_count()
         # max_processes_num: Set the maximum number of concurrent processes for compiler
-        max_processes_num = 16
+        max_processes_num = 16 * get_multi_process_count(None)
         if self.__processe_num > max_processes_num:
             self.__processe_num = max_processes_num
         self.__pool = None
