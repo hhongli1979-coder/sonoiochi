@@ -23,7 +23,7 @@
 #include "securec/include/securec.h"
 #include "utils/log_adapter.h"
 #include "utils/convert_utils.h"
-#include "third_party/PicoSHA2/picosha2.h"
+#include "picosha2/picosha2.h"
 namespace mindspore {
 namespace kernel {
 
