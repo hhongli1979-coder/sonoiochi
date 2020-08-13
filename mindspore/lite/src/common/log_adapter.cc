@@ -43,8 +43,8 @@ int EnvToInt(const char *env) {
 }
 
 bool IsPrint(int level) {
-  static const char *env = std::getenv("MSLOG");
-  static int ms_level = EnvToInt(env);
+  // static const char *env = std::getenv("MSLOG");
+  static int ms_level = EnvToInt(std::getenv("MSLOG"));
   if (ms_level < 0) {
     ms_level = 2;
   }
