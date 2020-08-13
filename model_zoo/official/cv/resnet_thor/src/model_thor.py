@@ -110,6 +110,7 @@ class Model_Thor(Model):
         super(Model_Thor, self).__init__(network, loss_fn, optimizer, metrics, eval_network,
                                          eval_indexes, amp_level, **kwargs)
         self._frequency = frequency
+        self._train_network = self._build_train_network()
 
     def _exec_preprocess(self, network, is_train, phase, dataset, dataset_sink_mode, sink_size=-1,
                          epoch_num=1, iter_first_order=1):
