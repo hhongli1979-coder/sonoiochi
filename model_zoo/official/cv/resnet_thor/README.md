@@ -37,8 +37,8 @@ This is an example of training ResNet-50 V1.5 with ImageNet2012 dataset by secon
         ├── thor.py                         # thor optimizer
         ├── thor_layer.py                   # thor layer
         └── dataset_imagenet.py             # data preprocessing    
-    ├── eval.py                             # infer script for GPU
-    └── train.py                            # train script for GPU
+    ├── eval.py                             # infer script
+    └── train.py                            # train script
     
 ```
 
