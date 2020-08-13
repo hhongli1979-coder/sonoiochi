@@ -99,39 +99,42 @@ def _conv3x3(in_channel, out_channel, stride=1, damping=0.03, loss_scale=1, freq
     weight_shape = (out_channel, in_channel, 3, 3)
     weight = Tensor(kaiming_normal(weight_shape, mode="fan_out", nonlinearity='relu'))
     if context.get_context('device_target') == "Ascend":
-        return Conv2d_Thor(in_channel, out_channel,
+        layer = Conv2d_Thor(in_channel, out_channel,
                            kernel_size=3, stride=stride, padding=0, pad_mode='same', weight_init=weight,
                            damping=damping, loss_scale=loss_scale, frequency=frequency, batch_size=batch_size)
     else:
-        return Conv2d_Thor_GPU(in_channel, out_channel,
+        layer = Conv2d_Thor_GPU(in_channel, out_channel,
                                kernel_size=3, stride=stride, padding=0, pad_mode='same', weight_init=weight,
                                damping=damping, loss_scale=loss_scale, frequency=frequency, batch_size=batch_size)
+    return layer
 
 
 def _conv1x1(in_channel, out_channel, stride=1, damping=0.03, loss_scale=1, frequency=278, batch_size=32):
     weight_shape = (out_channel, in_channel, 1, 1)
     weight = Tensor(kaiming_normal(weight_shape, mode="fan_out", nonlinearity='relu'))
     if context.get_context('device_target') == "Ascend":
-        return Conv2d_Thor(in_channel, out_channel,
-                           kernel_size=1, stride=stride, padding=0, pad_mode='same', weight_init=weight,
-                           damping=damping, loss_scale=loss_scale, frequency=frequency, batch_size=batch_size)
+        layer = Conv2d_Thor(in_channel, out_channel,
+                            kernel_size=1, stride=stride, padding=0, pad_mode='same', weight_init=weight,
+                            damping=damping, loss_scale=loss_scale, frequency=frequency, batch_size=batch_size)
     else:
-        return Conv2d_Thor_GPU(in_channel, out_channel,
-                               kernel_size=1, stride=stride, padding=0, pad_mode='same', weight_init=weight,
-                               damping=damping, loss_scale=loss_scale, frequency=frequency, batch_size=batch_size)
+        layer = Conv2d_Thor_GPU(in_channel, out_channel,
+                                kernel_size=1, stride=stride, padding=0, pad_mode='same', weight_init=weight,
+                                damping=damping, loss_scale=loss_scale, frequency=frequency, batch_size=batch_size)
+    return layer
 
 
 def _conv7x7(in_channel, out_channel, stride=1, damping=0.03, loss_scale=1, frequency=278, batch_size=32):
     weight_shape = (out_channel, in_channel, 7, 7)
     weight = Tensor(kaiming_normal(weight_shape, mode="fan_out", nonlinearity='relu'))
     if context.get_context('device_target') == "Ascend":
-        return Conv2d_Thor(in_channel, out_channel,
-                           kernel_size=7, stride=stride, padding=0, pad_mode='same', weight_init=weight,
-                           damping=damping, loss_scale=loss_scale, frequency=frequency, batch_size=batch_size)
+        layer = Conv2d_Thor(in_channel, out_channel,
+                            kernel_size=7, stride=stride, padding=0, pad_mode='same', weight_init=weight,
+                            damping=damping, loss_scale=loss_scale, frequency=frequency, batch_size=batch_size)
     else:
-        return Conv2d_Thor_GPU(in_channel, out_channel,
-                               kernel_size=7, stride=stride, padding=0, pad_mode='same', weight_init=weight,
-                               damping=damping, loss_scale=loss_scale, frequency=frequency, batch_size=batch_size)
+        layer = Conv2d_Thor_GPU(in_channel, out_channel,
+                                kernel_size=7, stride=stride, padding=0, pad_mode='same', weight_init=weight,
+                                damping=damping, loss_scale=loss_scale, frequency=frequency, batch_size=batch_size)
+    return layer
 
 
 def _bn(channel):
@@ -148,13 +151,14 @@ def _fc(in_channel, out_channel, damping, loss_scale, frequency, batch_size=32):
     weight_shape = (out_channel, in_channel)
     weight = Tensor(kaiming_uniform(weight_shape, a=math.sqrt(5)))
     if context.get_context('device_target') == "Ascend":
-        return Dense_Thor(in_channel, out_channel, has_bias=False, weight_init=weight,
-                          bias_init=0, damping=damping, loss_scale=loss_scale, frequency=frequency,
-                          batch_size=batch_size)
+        layer = Dense_Thor(in_channel, out_channel, has_bias=False, weight_init=weight,
+                           bias_init=0, damping=damping, loss_scale=loss_scale, frequency=frequency,
+                           batch_size=batch_size)
     else:
-        return Dense_Thor_GPU(in_channel, out_channel, has_bias=False, weight_init=weight,
-                              bias_init=0, damping=damping, loss_scale=loss_scale, frequency=frequency,
-                              batch_size=batch_size)
+        layer = Dense_Thor_GPU(in_channel, out_channel, has_bias=False, weight_init=weight,
+                               bias_init=0, damping=damping, loss_scale=loss_scale, frequency=frequency,
+                               batch_size=batch_size)
+    return layer
 
 
 class ResidualBlock(nn.Cell):

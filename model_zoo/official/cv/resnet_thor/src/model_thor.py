@@ -15,7 +15,7 @@
 """Model."""
 
 import math
-from mindspore.train.callback import _InternalCallbackParam, RunContext
+from mindspore.train.callback import RunContext
 from mindspore import context
 from mindspore import nn
 from mindspore.train.parallel_utils import ParallelMode

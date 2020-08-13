@@ -191,4 +191,3 @@ class _DatasetIterMS(_DatasetIter):
 
         queue_name = dataset.__ME_INITED__
         self.op = GetNextSingleOp(self.dataset_types, self.dataset_shapes, queue_name)
-
