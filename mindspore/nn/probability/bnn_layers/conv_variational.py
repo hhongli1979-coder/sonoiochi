@@ -16,6 +16,7 @@
 from mindspore.ops import operations as P
 from mindspore._checkparam import twice
 from ...layer.conv import _Conv
+from ...cell import Cell
 from .layer_distribution import NormalPrior, NormalPosterior
 
 __all__ = ['ConvReparam']
@@ -77,13 +78,21 @@ class _ConvVariational(_Conv):
 
         self.weight.requires_grad = False
 
-        self.weight_prior = weight_prior_fn()
+        if isinstance(weight_prior_fn, Cell):
+            self.weight_prior = weight_prior_fn
+        else:
+            self.weight_prior = weight_prior_fn()
+
         self.weight_posterior = weight_posterior_fn(shape=self.shape, name='bnn_weight')
 
         if self.has_bias:
             self.bias.requires_grad = False
 
-            self.bias_prior = bias_prior_fn()
+            if isinstance(bias_prior_fn, Cell):
+                self.bias_prior = bias_prior_fn
+            else:
+                self.bias_prior = bias_prior_fn()
+
             self.bias_posterior = bias_posterior_fn(shape=[self.out_channels], name='bnn_bias')
 
         # mindspore operations

@@ -18,12 +18,14 @@ Bayesian Layer.
 The high-level components(Cells) used to construct the bayesian neural network.
 
 """
-from . import conv_variational, dense_variational, layer_distribution
+from . import conv_variational, dense_variational, layer_distribution, bnn_cell_wrapper
 from .conv_variational import ConvReparam
 from .dense_variational import DenseReparam
 from .layer_distribution import NormalPrior, NormalPosterior
+from .bnn_cell_wrapper import WithBNNLossCell
 
 __all__ = []
 __all__.extend(conv_variational.__all__)
 __all__.extend(dense_variational.__all__)
 __all__.extend(layer_distribution.__all__)
+__all__.extend(bnn_cell_wrapper.__all__)

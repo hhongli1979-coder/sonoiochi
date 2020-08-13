@@ -141,7 +141,7 @@ def test_conv_check():
 
 def test_compile_fn():
     net = Net(3, 64, 3,
-              weight_prior_fn=layer_dist.NormalPrior,
+              weight_prior_fn=layer_dist.NormalPrior(std=0.2),
               weight_posterior_fn=lambda name, shape: layer_dist.NormalPosterior(name=name, shape=shape, loc_mean=0.1,
                                                                                  untransformed_scale_mean=-3),
               bias_prior_fn=layer_dist.NormalPrior,

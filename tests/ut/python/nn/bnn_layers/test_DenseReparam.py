@@ -84,8 +84,8 @@ def test_compile_no_bias():
 def test_compile_prior():
     """ test_compile_prior"""
     net = Net(64, 8,
-              weight_prior_fn=layer_dist.NormalPrior,
-              bias_prior_fn=layer_dist.NormalPrior)
+              weight_prior_fn=layer_dist.NormalPrior(mean=1),
+              bias_prior_fn=layer_dist.NormalPrior(std=0.1))
     input_data = Tensor(np.random.randint(0, 255, [128, 64]).astype(np.float32))
     _executor.compile(net, input_data)
 

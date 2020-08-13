@@ -42,11 +42,19 @@ class _DenseVariational(Cell):
         self.out_channels = check_int_positive(out_channels)
         self.has_bias = check_bool(has_bias)
 
-        self.weight_prior = weight_prior_fn()
+        if isinstance(weight_prior_fn, Cell):
+            self.weight_prior = weight_prior_fn
+        else:
+            self.weight_prior = weight_prior_fn()
+
         self.weight_posterior = weight_posterior_fn(shape=[self.out_channels, self.in_channels], name='bnn_weight')
 
         if self.has_bias:
-            self.bias_prior = bias_prior_fn()
+            if isinstance(bias_prior_fn, Cell):
+                self.bias_prior = bias_prior_fn
+            else:
+                self.bias_prior = bias_prior_fn()
+
             self.bias_posterior = bias_posterior_fn(shape=[self.out_channels], name='bnn_bias')
 
         self.activation = activation
