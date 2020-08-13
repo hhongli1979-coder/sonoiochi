@@ -31,8 +31,8 @@ get_real_path(){
 PATH1=$(get_real_path $1)
 
 ulimit -u unlimited
-export DEVICE_NUM=$3
-export RANK_SIZE=$3
+export DEVICE_NUM=$2
+export RANK_SIZE=$2
 
 rm -rf ./train_parallel
 mkdir ./train_parallel
@@ -44,6 +44,3 @@ cd ./train_parallel || exit
 mpirun -n $RANK_SIZE \
 python train.py --run_distribute=True \
 --device_num=$DEVICE_NUM --device_target="GPU" --dataset_path=$PATH1 &> log &
-
-    
-

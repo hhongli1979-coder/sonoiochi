@@ -29,7 +29,6 @@ from mindspore.communication.management import init, get_rank, get_group_size
 
 from src.model_thor import Model_Thor as Model
 from src.resnet_thor import resnet50
-from src.config import config
 from src.dataset import create_dataset
 from src.crossentropy import CrossEntropy
 
@@ -37,13 +36,15 @@ parser = argparse.ArgumentParser(description='Image classification')
 parser.add_argument('--run_distribute', type=bool, default=False, help='Run distribute')
 parser.add_argument('--dataset_path', type=str, default=None, help='Dataset path')
 parser.add_argument('--device_target', type=str, default='Ascend', help='Device target')
-parser.add_argument('--device_num', type=int, default=1, help='Device num.')
+parser.add_argument('--device_num', type=int, default=1, help='Device num')
 args_opt = parser.parse_args()
 
 if args_opt.device_target == "Ascend":
     from src.thor import THOR
+    from src.config import config
 else:
     from src.thor import THOR_GPU as THOR
+    from src.config import config_gpu as config
 
 random.seed(1)
 np.random.seed(1)
@@ -116,12 +117,8 @@ if __name__ == '__main__':
 
     # define net
     step_size = dataset.get_dataset_size()
-    if target == "Ascend":
-        damping = get_model_damping(0, 0.03, 0.87, 90, step_size)
-        lr = get_model_lr(0, 0.045, 6, 70, step_size, decay_epochs=39)
-    else:
-        damping = get_model_damping(0, 0.02, 0.87, 90, step_size)
-        lr = get_model_lr(0, 0.04, 5, 58, step_size, decay_epochs=35)
+    damping = get_model_damping(0, config.damping_init, config.damping_decay, 90, step_size)
+    lr = get_model_lr(0, config.lr_init, config.lr_decay, config.lr_end_epoch, step_size, decay_epochs=39)
     net = resnet50(class_num=config.class_num, damping=damping, loss_scale=config.loss_scale,
                    frequency=config.frequency, batch_size=config.batch_size)
 
