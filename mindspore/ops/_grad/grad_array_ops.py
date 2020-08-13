@@ -352,6 +352,7 @@ def get_bprop_gather_v2(self):
         # Example: out_shape:(3,2,3) axis 2 -> (1,2,0)
         perm_2 = _generate_inverse_index(x_shp, axis)
         params_grad = transpose(params_grad, perm_2)
+        params_grad = F.depend(params_grad, perm_2)
         return params_grad, zeros_like(indices), zeros_like(axis)
 
     return bprop

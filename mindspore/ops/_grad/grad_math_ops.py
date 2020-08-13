@@ -59,6 +59,7 @@ def binop_grad_common(x, y, dx, dy):
         if shape_op(dy):
             dy = reduce_sum(dy, rx[1])
         reduce_dy = reshape(dy, shape_of_y)
+    reduce_dy = F.depend(reduce_dy, reduce_dx)
     return reduce_dx, reduce_dy
 
 
@@ -132,6 +133,7 @@ def bprop_matmul(self):
             dw = mul2(dout, x)
         else:
             dw = mul2(x, dout)
+        dw = F.depend(dw, dx)
         return dx, dw
 
     return bprop
@@ -156,6 +158,7 @@ def bprop_batchmatmul(self):
             dw = mul2(dout, x)
         else:
             dw = mul2(x, dout)
+        dw = F.depend(dw, dx)
         return dx, dw
 
     return bprop
