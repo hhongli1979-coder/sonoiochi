@@ -25,8 +25,10 @@ This is an example of training ResNet-50 V1.5 with ImageNet2012 dataset by secon
 ├── resnet_thor
     ├── README.md
     ├──scripts                     
-        ├── run_distribute_train.sh         # launch distributed training(8 pcs)
-        └── run_eval.sh                     # launch infering
+        ├── run_distribute_train.sh         # launch distributed training for Ascend(8 pcs)
+        └── run_eval.sh                     # launch infering for Ascend
+        ├── run_distribute_train_gpu.sh         # launch distributed training for GPU(8 pcs)
+        └── run_eval_gpu.sh                     # launch infering for GPU
     ├──src                                  
         ├── crossentropy.py                 # CrossEntropy loss function
         ├── config.py                       # parameter configuration

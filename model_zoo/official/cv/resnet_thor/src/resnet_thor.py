@@ -100,12 +100,12 @@ def _conv3x3(in_channel, out_channel, stride=1, damping=0.03, loss_scale=1, freq
     weight = Tensor(kaiming_normal(weight_shape, mode="fan_out", nonlinearity='relu'))
     if context.get_context('device_target') == "Ascend":
         layer = Conv2d_Thor(in_channel, out_channel,
-                           kernel_size=3, stride=stride, padding=0, pad_mode='same', weight_init=weight,
-                           damping=damping, loss_scale=loss_scale, frequency=frequency, batch_size=batch_size)
+                            kernel_size=3, stride=stride, padding=0, pad_mode='same', weight_init=weight,
+                            damping=damping, loss_scale=loss_scale, frequency=frequency, batch_size=batch_size)
     else:
         layer = Conv2d_Thor_GPU(in_channel, out_channel,
-                               kernel_size=3, stride=stride, padding=0, pad_mode='same', weight_init=weight,
-                               damping=damping, loss_scale=loss_scale, frequency=frequency, batch_size=batch_size)
+                                kernel_size=3, stride=stride, padding=0, pad_mode='same', weight_init=weight,
+                                damping=damping, loss_scale=loss_scale, frequency=frequency, batch_size=batch_size)
     return layer
 
 
