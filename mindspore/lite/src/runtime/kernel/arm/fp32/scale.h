@@ -19,18 +19,19 @@
 
 #include <vector>
 #include "src/lite_kernel.h"
+#include "src/runtime/kernel/arm/nnacl/scale.h"
 
 namespace mindspore::kernel {
 
 class ScaleCPUKernel : public LiteKernel {
  public:
-  explicit ScaleCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
+  ScaleCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
                           const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx,
                           const lite::Primitive *primitive)
       : LiteKernel(parameter, inputs, outputs, ctx, primitive) {
-        opParameter->thread_num_ = ctx->thread_num_;
-      }
-  ~ScaleCPUKernel() override = default;
+    scale_param_ = reinterpret_cast<ScaleParameter *>(op_parameter_);
+  }
+  ~ScaleCPUKernel() override;
 
   int Init() override;
   int ReSize() override;
@@ -40,10 +41,12 @@ class ScaleCPUKernel : public LiteKernel {
   int Scale(int task_id);
 
  private:
+  void FreeTmpBuffer();
   float *input_ptr_;
   float *scale_;
   float *offset_;
   float *output_ptr_;
+  ScaleParameter *scale_param_;
 };
 }  // namespace mindspore::kernel
 

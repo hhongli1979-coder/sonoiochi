@@ -109,12 +109,12 @@ int PoolingGradCPUKernel::OnnxPadding(int input_w, int input_h, int &output_w, i
 
 int PoolingGradCPUKernel::Init() {
   // InferShape():
-  // auto *in_tensor = reinterpret_cast<float *>(inputs_.at(0)->Data());
-  // auto *x_tensor = reinterpret_cast<float *>(inputs_.at(1)->Data());
+  // auto *in_tensor = reinterpret_cast<float *>(in_tensors_.at(0)->Data());
+  // auto *x_tensor = reinterpret_cast<float *>(in_tensors_.at(1)->Data());
 
-  PoolingParameter *pool_param = reinterpret_cast<PoolingParameter *>(opParameter);
+  PoolingParameter *pool_param = reinterpret_cast<PoolingParameter *>(op_parameter_);
 
-  auto in_shape = inputs_.at(0)->shape();
+  auto in_shape = in_tensors_.at(0)->shape();
   int input_h = in_shape.at(1);
   int input_w = in_shape.at(2);
 
@@ -124,7 +124,7 @@ int PoolingGradCPUKernel::Init() {
   }
 
   // Emir -- here I assume we get the outputshape in the output tensor
-  auto *out_tensor = outputs_.front();
+  auto *out_tensor = out_tensors_.front();
   auto out_shape = out_tensor->shape();
 
 #if 0
@@ -152,19 +152,19 @@ int PoolingGradCPUKernel::Init() {
   out_shape.at(2) = output_w;
 #endif
   out_tensor->set_shape(out_shape);
-  out_tensor->set_data_type(inputs_.at(0)->data_type());
+  out_tensor->set_data_type(in_tensors_.at(0)->data_type());
   return RET_OK;
 }
 
 int PoolingGradCPUKernel::ReSize() { return RET_OK; }
 
 int PoolingGradCPUKernel::Run() {
-  PoolingParameter *pool_param = reinterpret_cast<PoolingParameter *>(opParameter);
-  auto input_ptr = reinterpret_cast<float *>(inputs_.at(0)->Data());
-  auto output_ptr = reinterpret_cast<float *>(outputs_.at(0)->Data());
+  PoolingParameter *pool_param = reinterpret_cast<PoolingParameter *>(op_parameter_);
+  auto input_ptr = reinterpret_cast<float *>(in_tensors_.at(0)->Data());
+  auto output_ptr = reinterpret_cast<float *>(out_tensors_.at(0)->Data());
 
   if (pool_param->max_pooling_) {
-    auto ind = reinterpret_cast<int *>(inputs_.at(1)->Data());
+    auto ind = reinterpret_cast<int *>(in_tensors_.at(1)->Data());
     MaxPoolingGrad(input_ptr, ind, output_ptr, pool_param);
   } else {
     AvgPoolingGrad(input_ptr, output_ptr, pool_param);

@@ -45,17 +45,17 @@ void* TrainSession::ExportToBuf(void* buf, size_t *len) const
 
 int TrainSession::RunGraph(const session::KernelCallBack &before, const session::KernelCallBack &after) {
   auto ms_output_tensors = GetOutputs();
-  this->outputs.clear();
+  this->outputs_.clear();
   for (auto ms_tensors : ms_output_tensors)
     for (auto ms_tensor : ms_tensors.second)
-    this->outputs.push_back((dynamic_cast<lite::tensor::LiteTensor*>(ms_tensor))->tensor());
+    this->outputs_.push_back((dynamic_cast<lite::tensor::LiteTensor*>(ms_tensor))->tensor());
   if (train_mode_)
     return LiteSession::RunGraph(before, after);
 
   // object is expected to run only inference part of graph
   // prepare a lit of kernels till the loss function -- temporary solution
   std::vector<kernel::LiteKernel *> infference_kernels;
-  for (auto kernel : this->kernels) {
+  for (auto kernel : this->kernels_) {
     if (dynamic_cast<const kernel::LossKernel*>(kernel) != nullptr)
       break;
     infference_kernels.push_back(kernel);
@@ -66,15 +66,15 @@ int TrainSession::RunGraph(const session::KernelCallBack &before, const session:
   context_->running_ = true;
   lite::Executor executor;
   if (before == nullptr && after == nullptr) {
-    return executor.Run(this->inputs, this->outputs, infference_kernels, this->context_->allocator.get());
+    return executor.Run(this->inputs_, this->outputs_, infference_kernels, this->context_->allocator.get());
   } else {
-    return executor.Run(this->inputs, this->outputs, infference_kernels, this->context_->allocator.get(),
+    return executor.Run(this->inputs_, this->outputs_, infference_kernels, this->context_->allocator.get(),
            before, after);
   }
 }
 
 void TrainSession::train() {
-  for (auto *kernel : kernels) {
+  for (auto *kernel : kernels_) {
     MS_ASSERT(nullptr != kernel);
     kernel->train();
   }
@@ -82,7 +82,7 @@ void TrainSession::train() {
 }
 
 void TrainSession::eval() {
-  for (auto *kernel : kernels) {
+  for (auto *kernel : kernels_) {
     MS_ASSERT(nullptr != kernel);
     kernel->eval();
   }

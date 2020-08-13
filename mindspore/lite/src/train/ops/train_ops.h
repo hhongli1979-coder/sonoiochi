@@ -50,6 +50,14 @@ class ApplyMomentum : public Primitive {
   int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) override;
 };
 
+
+class ReshapeGrad : public Primitive {
+ public:
+  explicit ReshapeGrad(schema::Primitive *primitive) : Primitive(primitive) {}
+  const schema::Flatten *GetAttribute() const { return this->primitive->value_as_Flatten(); }
+  int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) override;
+};
+
 class ActivationGrad : public Primitive {
  public:
   explicit ActivationGrad(schema::Primitive *primitive) : Primitive(primitive) {}
@@ -71,11 +79,47 @@ class Depend : public Primitive {
   // int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) override;
 };
 
-class MakeTuple : public Primitive {
+
+// class ArithmeticGrad : public Primitive {
+//  public:
+//   explicit ArithmeticGrad(schema::Primitive *primitive) : Arithmetic(primitive) {}
+//   const schema::ArithmeticGrad *GetAttribute() const { return this->primitive->value_as_ArithmeticGrad(); }
+//   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) override;
+// };
+
+class BNGradInput : public Primitive {
  public:
-  explicit MakeTuple(schema::Primitive *primitive) : Primitive(primitive) {}
-  const schema::make_tuple *GetAttribute() const { return this->primitive->value_as_make_tuple(); }
-  // int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) override;
+  explicit BNGradInput(schema::Primitive *primitive) : Primitive(primitive) {}
+  const schema::BNGradInput *GetAttribute() const { return this->primitive->value_as_BNGradInput(); }
+  //int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) override;
+};
+
+class Conv2DGradFilter : public Primitive {
+ public:
+  explicit Conv2DGradFilter(schema::Primitive *primitive) : Primitive(primitive) {}
+  const schema::Conv2DGradFilter *GetAttribute() const { return this->primitive->value_as_Conv2DGradFilter(); }
+  int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) override;
+};
+
+class Conv2DGradInput : public Primitive {
+ public:
+  explicit Conv2DGradInput(schema::Primitive *primitive) : Primitive(primitive) {}
+  const schema::Conv2DGradInput *GetAttribute() const { return this->primitive->value_as_Conv2DGradInput(); }
+  int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) override;
+};
+
+class PoolingGrad : public Primitive {
+ public:
+  explicit PoolingGrad(schema::Primitive *primitive) : Primitive(primitive) {}
+  const schema::PoolingGrad *GetAttribute() const { return this->primitive->value_as_PoolingGrad(); }
+  // int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) override;
+};
+
+class PowerGrad : public Primitive {
+ public:
+  explicit PowerGrad(schema::Primitive *primitive) : Primitive(primitive) {}
+  const schema::PowerGrad *GetAttribute() const { return this->primitive->value_as_PowerGrad(); }
+  // int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) override;
 };
 
 }  // namespace lite

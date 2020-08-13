@@ -28,35 +28,26 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Conv2DGradFilter;
 
 namespace mindspore::kernel {
-int ConvolutionGradFilterCPUKernel::Init() {
+int ConvolutionGradFilterCPUKernel::Init() { 
   // dy is in input 0
   // x is in input 1
   // dw is output 0
 
-  if (2 != this->inputs_.size()) {
-    MS_LOG(ERROR) << "Conv2d Grad should has 2 inputs";
-    return RET_ERROR;
-  }
-  if (1 != this->outputs_.size()) {
-    MS_LOG(ERROR) << "Conv2d Grad should has one output";
-    return RET_ERROR;
-  }
-
-  auto *input_tensor = inputs_.at(1);
+  auto *input_tensor = in_tensors_.at(1);
   MS_ASSERT(input_tensor != nullptr);
-  auto *dy = inputs_.at(0);
+  auto *dy = in_tensors_.at(0);
   MS_ASSERT(dy != nullptr);
-  auto *weight_tensor = outputs_.at(0);
+  auto *weight_tensor = in_tensors_.at(0);
   MS_ASSERT(weight_tensor != nullptr);
 
-  auto conv_param = reinterpret_cast<ConvParameter *>(opParameter);
-  conv_param->output_batch_ = this->inputs_.at(0)->shape().at(kNHWC_N);
-  conv_param->input_batch_ = this->inputs_.at(1)->shape().at(kNHWC_N);
-  conv_param->input_h_ = this->inputs_.at(1)->shape().at(kNHWC_H);
-  conv_param->input_w_ = this->inputs_.at(1)->shape().at(kNHWC_W);
+  auto conv_param = reinterpret_cast<ConvParameter *>(op_parameter_);
+  conv_param->output_batch_ = this->in_tensors_.at(0)->shape().at(kNHWC_N);
+  conv_param->input_batch_ = this->in_tensors_.at(1)->shape().at(kNHWC_N);
+  conv_param->input_h_ = this->in_tensors_.at(1)->shape().at(kNHWC_H);
+  conv_param->input_w_ = this->in_tensors_.at(1)->shape().at(kNHWC_W);
   // assume OutCh|kh|kw|In
-  conv_param->input_channel_ = this->inputs_.at(1)->shape().at(kNHWC_C);
-  conv_param->output_channel_ = this->outputs_.at(0)->shape().at(kNHWC_N);
+  conv_param->input_channel_ = this->in_tensors_.at(1)->shape().at(kNHWC_C);
+  conv_param->output_channel_ = this->out_tensors_.at(0)->shape().at(kNHWC_N);
 
   int ws_size = conv_param->output_h_ * conv_param->output_w_ * conv_param->kernel_h_ * conv_param->kernel_w_ *
                 conv_param->input_channel_ / conv_param->group_;
@@ -81,16 +72,16 @@ int ConvolutionGradFilterCPUKernel::Init() {
   conv_param->output_h_ = output_h;
   conv_param->output_w_ = output_w;
 
-  return RET_OK;
+  return RET_OK; 
 }
 
-int ConvolutionGradFilterCPUKernel::ReSize() { return 0; }
+int ConvolutionGradFilterCPUKernel::ReSize() { return RET_OK; }
 
 int ConvolutionGradFilterCPUKernel::Run() {
-  auto conv_param = reinterpret_cast<ConvParameter *>(opParameter);
-  auto *input_dy = inputs_.at(0);
-  auto *input_x = inputs_.at(1);
-  auto *out_dw = outputs_.at(0);
+  auto conv_param = reinterpret_cast<ConvParameter *>(op_parameter_);
+  auto *input_dy = in_tensors_.at(0);
+  auto *input_x = in_tensors_.at(1);
+  auto *out_dw = out_tensors_.at(0);
 
   auto x_addr = reinterpret_cast<float *>(input_x->Data());
   auto dy_addr = reinterpret_cast<float *>(input_dy->Data());

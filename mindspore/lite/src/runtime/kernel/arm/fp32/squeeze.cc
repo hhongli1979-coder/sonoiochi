@@ -39,12 +39,12 @@ int SqueezeCPUKernel::ReSize() { return RET_OK; }
 int SqueezeCPUKernel::Run() {
   auto ret = Prepare();
   if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Prepare failed.";
-    return RET_ERROR;
+    MS_LOG(ERROR) << "Prepare fail!ret: " << ret;
+    return ret;
   }
-  auto input_ptr = reinterpret_cast<float *>(inputs_.front()->Data());
-  auto output_ptr = reinterpret_cast<float *>(outputs_.front()->Data());
-  size_t data_size = inputs_.front()->Size();
+  auto input_ptr = reinterpret_cast<float *>(in_tensors_.front()->Data());
+  auto output_ptr = reinterpret_cast<float *>(out_tensors_.front()->Data());
+  size_t data_size = in_tensors_.front()->Size();
   ret = DoSqueeze(input_ptr, output_ptr, data_size);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Do squeeze failed.";

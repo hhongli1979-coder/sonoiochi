@@ -29,7 +29,7 @@
 
 
 namespace mindspore {
-class NetworkTest : public mindspore::Common {
+class NetworkTest : public mindspore::CommonTest {
  public:
   NetworkTest() {}
 };
@@ -412,8 +412,6 @@ TEST_F(NetworkTest, tuning_layer) {
     std::cout << outData[i] << ", ";
   }
   std::cout << std::endl;
-
-  ret = session->RunGraph();
   ret = session->RunGraph();
   outputs = session->GetOutputs();
   ASSERT_EQ(outputs.size(), NUM_OF_OUTPUTS);
@@ -444,4 +442,41 @@ TEST_F(NetworkTest, tuning_layer) {
 #endif
   MS_LOG(INFO) << "Passed";
 }
+
+TEST_F(NetworkTest, efficient_net){
+  const int NUM_OF_INPUTS = 1;
+  char *buf = nullptr;
+  size_t net_size = 0;
+  std::string efficient_net = "./test_data/nets/efficientnet_b0_f.pb.fbs.ms";
+  ReadFile(efficient_net.c_str(), &net_size, &buf);
+  auto model = lite::Model::Import(buf, net_size);
+  auto context = new lite::Context;
+  context->device_ctx_.type = lite::DT_CPU;
+  context->cpu_bind_mode_ = lite::NO_BIND;
+  context->thread_num_ = 1;
+  auto session =lite::LiteSession::CreateSession(context);
+  auto ret = session->CompileGraph(model);
+  ASSERT_EQ(lite::RET_OK, ret);
+  auto inputs = session->GetInputs();
+  ASSERT_EQ(inputs.size(),NUM_OF_INPUTS);
+  auto inTensor = inputs.at(0);
+  ASSERT_NE(nullptr, inTensor);
+  float *data = reinterpret_cast<float *>(inTensor->MutableData());
+#if 0
+  std::string input_path = "./test_data/train/train_input_32_1000.bin";
+  size_t input_size;
+  char *in_buf = nullptr;
+  ReadFile(input_path.c_str(), &input_size, &in_buf);
+  ASSERT_NE(nullptr, data);
+  auto input_data = reinterpret_cast<float *>(in_buf);
+  ASSERT_EQ(input_size, inTensor->Size());
+  std::copy(input_data,input_data+input_size,data);
+#else
+  size_t input_size = inTensor->ElementsNum();
+  std::fill(data,data+input_size,1.0);
+#endif  
+  ret = session->RunGraph();
+  auto outputs = session->GetOutputs();
+}
+
 }  // namespace mindspore

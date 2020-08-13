@@ -145,7 +145,8 @@ table Activation {
     alpha: float = 0.2;
 }
 table ActivationGrad {
-    type: ActivationGradType = 0;
+    type: ActivationType = 0;
+    alpha: float = 0.2;
 }
 
 
@@ -263,6 +264,12 @@ table FakeQuantWithMinMaxVars {
 
 table BiasAdd {
     axis: [int];
+}
+
+table ROIPooling {
+    pooledH: int;
+    pooledW: int;
+    scale: float;
 }
 
 table Pooling {
@@ -870,5 +877,13 @@ table TopKV2 {
     sorted : bool = true;
 }
 
+table MakeTuple {
+}
+
+
 table Depend {
+}
+
+table Return {
+
 }

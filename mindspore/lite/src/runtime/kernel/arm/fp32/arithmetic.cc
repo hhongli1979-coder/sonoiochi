@@ -29,8 +29,7 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Eltwise;
 
 namespace mindspore::kernel {
-
-ArithmeticCPUKernel::~ArithmeticCPUKernel() {
+void ArithmeticCPUKernel::FreeTileData() {
   if (tile_data0_ != nullptr) {
     delete[](tile_data0_);
     tile_data0_ = nullptr;
@@ -40,26 +39,32 @@ ArithmeticCPUKernel::~ArithmeticCPUKernel() {
     tile_data1_ = nullptr;
   }
 }
+
+ArithmeticCPUKernel::~ArithmeticCPUKernel() {
+  FreeTileData();
+}
+
 int ArithmeticCPUKernel::Init() {
-  if (context_->infer_shape_interrupt_ && !context_->running_) {
-    SetNeedReInit();
+  if (!InferShapeDone()) {
     return RET_OK;
   }
-  auto element_num = outputs_[0]->ElementsNum();
+  return ReSize();
+}
+
+int ArithmeticCPUKernel::ReSize() {
+  FreeTileData();
+  auto element_num = out_tensors_[0]->ElementsNum();
 
   tile_data0_ = new float[element_num];
   tile_data1_ = new float[element_num];
-
   return RET_OK;
 }
 
-int ArithmeticCPUKernel::ReSize() { return RET_OK; }
-
 int ArithmeticCPUKernel::DoArithmetic(int task_id) {
-  auto input0_data = reinterpret_cast<float *>(inputs_[0]->Data());
-  auto input1_data1 = reinterpret_cast<float *>(inputs_[1]->Data());
-  auto output_data = reinterpret_cast<float *>(outputs_[0]->Data());
-  auto element_num = outputs_[0]->ElementsNum();
+  auto input0_data = reinterpret_cast<float *>(in_tensors_[0]->Data());
+  auto input1_data1 = reinterpret_cast<float *>(in_tensors_[1]->Data());
+  auto output_data = reinterpret_cast<float *>(out_tensors_[0]->Data());
+  auto element_num = out_tensors_[0]->ElementsNum();
 
   MS_ASSERT(thread_count_ != 0);
   int stride = UP_DIV(element_num, thread_count_);
@@ -98,12 +103,12 @@ int ArithmeticsRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
 int ArithmeticCPUKernel::Run() {
   auto ret = Prepare();
   if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Prepare failed.";
+    MS_LOG(ERROR) << "Prepare fail!ret: " << ret;
     return ret;
   }
   if (arithmeticParameter_->broadcasting_) {
-    auto input_data0 = reinterpret_cast<float *>(inputs_[0]->Data());
-    auto input_data1 = reinterpret_cast<float *>(inputs_[1]->Data());
+    auto input_data0 = reinterpret_cast<float *>(in_tensors_[0]->Data());
+    auto input_data1 = reinterpret_cast<float *>(in_tensors_[1]->Data());
     TileDimensions(input_data0, input_data1, tile_data0_, tile_data1_, arithmeticParameter_);
   }
   int error_code = LiteBackendParallelLaunch(ArithmeticsRun, this, thread_count_);

@@ -80,15 +80,15 @@ int SparseSoftmaxCrossEntropyWithLogitsCPUKernel::Run() {
     return ret;
   }
 
-  auto ins = reinterpret_cast<float *>(inputs_.at(0)->Data());
-  auto labels = reinterpret_cast<int *>(inputs_.at(1)->Data());
-  float *out = reinterpret_cast<float *>(outputs_.at(0)->Data());
+  auto ins = reinterpret_cast<float *>(in_tensors_.at(0)->Data());
+  auto labels = reinterpret_cast<int *>(in_tensors_.at(1)->Data());
+  float *out = reinterpret_cast<float *>(out_tensors_.at(0)->Data());
   float *grads = NULL;
-  if (is_train() && outputs_.size() > 1) {
-    grads = reinterpret_cast<float *>(outputs_.at(1)->Data());
+  if (is_train() && out_tensors_.size() > 1) {
+    grads = reinterpret_cast<float *>(out_tensors_.at(1)->Data());
   }
 
-  size_t data_size = inputs_.at(0)->ElementsNum();
+  size_t data_size = in_tensors_.at(0)->ElementsNum();
   float *losses = new (std::nothrow) float[data_size];
   MS_ASSERT(losses != nullptr);
   std::fill(losses, losses + data_size, 0);
@@ -100,7 +100,7 @@ int SparseSoftmaxCrossEntropyWithLogitsCPUKernel::Run() {
   SoftmaxParameter sm_params;
   sm_params.n_dim_ = param->n_dim_;
   sm_params.element_size_ = data_size;
-  sm_params.axis_ = 1;
+  sm_params.axis_ = 0;
   for (int i = 0; i < 4; i++)  // softmax has only 4 params in shape
     sm_params.input_shape_[i] = param->input_shape_[i];
   float sum_data[sm_params.input_shape_[0]] = {0};
@@ -117,19 +117,19 @@ int SparseSoftmaxCrossEntropyWithLogitsCPUKernel::Run() {
 
 int SparseSoftmaxCrossEntropyWithLogitsCPUKernel::Init() {
   if (context_ && context_->infer_shape_interrupt_ && !context_->running_) {
-    SetNeedReInit();
+    set_need_reinit();
     return RET_OK;
   }
-  auto dims = inputs_[0]->shape();
+  auto dims = in_tensors_[0]->shape();
   param->n_dim_ = 2;
   param->number_of_classes_ = dims[1];
   param->batch_size_ = dims[0];
   for (unsigned int i = 0; i < dims.size(); i++) param->input_shape_[i] = dims[i];
-  if (2 != this->inputs_.size()) {
+  if (2 != this->in_tensors_.size()) {
     MS_LOG(ERROR) << "softmax entropy loss should have two inputs";
     return RET_ERROR;
   }
-  auto *in0 = inputs_.front();
+  auto *in0 = in_tensors_.front();
   if (in0 == nullptr) {
     MS_LOG(ERROR) << "softmax etropy loss in0 have no data";
     return RET_ERROR;

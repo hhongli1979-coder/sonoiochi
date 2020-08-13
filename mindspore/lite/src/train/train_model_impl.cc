@@ -78,8 +78,18 @@ lite::Primitive *TrainModelImpl::CopyPrimitive(const schema::Primitive *srcPrim)
       return new lite::TupleGetItem(const_cast<schema::Primitive *>(srcPrim));
     case schema::PrimitiveType_Depend:
       return new lite::Depend(const_cast<schema::Primitive *>(srcPrim));
-    case schema::PrimitiveType_make_tuple:
-      return new lite::MakeTuple(const_cast<schema::Primitive *>(srcPrim));
+    case schema::PrimitiveType_Flatten:
+      return new lite::ReshapeGrad(const_cast<schema::Primitive *>(srcPrim));
+    case schema::PrimitiveType_BNGradInput:
+      return new lite::BNGradInput(const_cast<schema::Primitive *>(srcPrim));
+    case schema::PrimitiveType_Conv2DGradFilter:
+      return new lite::Conv2DGradFilter(const_cast<schema::Primitive *>(srcPrim));
+    case schema::PrimitiveType_Conv2DGradInput:
+      return new lite::Conv2DGradInput(const_cast<schema::Primitive *>(srcPrim));
+    case schema::PrimitiveType_PoolingGrad:
+      return new lite::PoolingGrad(const_cast<schema::Primitive *>(srcPrim));
+    case schema::PrimitiveType_PowerGrad:
+      return new lite::PowerGrad(const_cast<schema::Primitive *>(srcPrim));  
     default:
       break;
   }
