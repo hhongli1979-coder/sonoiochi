@@ -188,7 +188,7 @@ schema::MetaGraphT *AnfExporter::Export(const FuncGraphPtr &funcGraph) {
 
     // add quant param
     node->quantType = primitiveT_value->GetQuantType();
-    if (node->quantType == schema::QuantType_PostTraining || node->quantType == schema::QuantType_AwareTrainning) {
+    if (node->quantType == schema::QuantType_PostTraining || node->quantType == schema::QuantType_AwareTraining) {
       MS_LOG(INFO) << "node: " << node->name << " add QuantParam";
       // activation
       auto input_quant_params = primitiveT_value->GetInputQuantParams();
@@ -201,12 +201,15 @@ schema::MetaGraphT *AnfExporter::Export(const FuncGraphPtr &funcGraph) {
         }
         auto activate_index = node->inputIndex[i];
         auto tensor_input = metaGraphT->allTensors[activate_index].get();
-        std::unique_ptr<schema::QuantParamT> input_quant_param =
-          std::make_unique<schema::QuantParamT>(input_quant_params[i]);
-        MS_LOG(DEBUG) << "[input]node: " << node->name << " scale: " << input_quant_param->scale
-                      << " zp: " << input_quant_param->zeroPoint;
-        tensor_input->quantParams.emplace_back(std::move(input_quant_param));
-        if (!(node_type == schema::PrimitiveType_QuantDTypeCast &&
+        for (auto input_quant_param : input_quant_params[i]) {
+          std::unique_ptr<schema::QuantParamT> input_quant_param_ptr =
+            std::make_unique<schema::QuantParamT>(input_quant_param);
+          MS_LOG(DEBUG) << "[input]node: " << node->name << " scale: " << input_quant_param_ptr->scale
+                        << " zp: " << input_quant_param_ptr->zeroPoint;
+          tensor_input->quantParams.emplace_back(std::move(input_quant_param_ptr));
+        }
+        if (node->quantType != schema::QuantType_AwareTraining &&
+            !(node_type == schema::PrimitiveType_QuantDTypeCast &&
               primitiveT_value->GetPrimitiveT()->value.AsQuantDTypeCast()->srcT == kNumberTypeFloat32)) {
           tensor_input->dataType = kNumberTypeInt8;
         }
@@ -219,13 +222,16 @@ schema::MetaGraphT *AnfExporter::Export(const FuncGraphPtr &funcGraph) {
       if (output_quant_params.empty()) {
         MS_LOG(WARNING) << "node: " << node->name << " output quant params is empty";
       } else {
-        std::unique_ptr<schema::QuantParamT> output_quant_param =
-          std::make_unique<schema::QuantParamT>(output_quant_params[0]);
-        MS_LOG(DEBUG) << "[output]node: " << node->name << " scale: " << output_quant_param->scale
-                      << " zp: " << output_quant_param->zeroPoint;
-        tensor_output->quantParams.emplace_back(std::move(output_quant_param));
+        for (auto output_quant_param : output_quant_params[0]) {
+          std::unique_ptr<schema::QuantParamT> output_quant_param_ptr =
+            std::make_unique<schema::QuantParamT>(output_quant_param);
+          MS_LOG(DEBUG) << "[input]node: " << node->name << " scale: " << output_quant_param_ptr->scale
+                        << " zp: " << output_quant_param_ptr->zeroPoint;
+          tensor_output->quantParams.emplace_back(std::move(output_quant_param_ptr));
+        }
       }
-      if (!(node_type == schema::PrimitiveType_QuantDTypeCast &&
+      if (node->quantType != schema::QuantType_AwareTraining &&
+          !(node_type == schema::PrimitiveType_QuantDTypeCast &&
             primitiveT_value->GetPrimitiveT()->value.AsQuantDTypeCast()->dstT == kNumberTypeFloat32)) {
         tensor_output->dataType = kNumberTypeInt8;
       }
