@@ -118,6 +118,7 @@ def test_if_none():
     net = Net(z)
     assert np.all(net(x, y).asnumpy() == y.asnumpy())
 
+
 def test_if_str_is_not_none_right():
     class Net(nn.Cell):
         def __init__(self, z: str):
@@ -507,6 +508,7 @@ def test_while_in_while():
     c2 = Tensor(2, dtype=ms.int32)
     c3 = Tensor(3, dtype=ms.int32)
     c4 = Tensor(4, dtype=ms.int32)
+
     @ms_function
     def while_in_while(x, y, z, u):
         out = c4
@@ -528,6 +530,7 @@ def test_tensor_cond():
             super(Net, self).__init__()
             self.t = Tensor(np.array(0, np.bool))
             self.t1 = Tensor(np.array([True], np.bool))
+
         def construct(self, x, y):
             t = 0
             if self.t:
@@ -539,18 +542,19 @@ def test_tensor_cond():
             else:
                 t = t + x * y
             return t
-            
-            
+
     x = Tensor(np.ones([6, 8, 10], np.int32))
     y = Tensor(np.ones([6, 8, 10], np.int32))
     net = Net()
     out = net(x, y)
+
 
 def test_tensor_cond_exception():
     class Net(nn.Cell):
         def __init__(self):
             super(Net, self).__init__()
             self.t = Tensor(np.array([True, False], np.bool))
+
         def construct(self, x, y):
             t = 0
             if self.t:
@@ -558,19 +562,20 @@ def test_tensor_cond_exception():
             else:
                 t = t - x / y
             return t
-            
-            
+
     x = Tensor(np.ones([6, 8, 10], np.int32))
     y = Tensor(np.ones([6, 8, 10], np.int32))
     net = Net()
     with pytest.raises(ValueError):
         out = net(x, y)
 
+
 def test_while_scalar():
     class Net(nn.Cell):
         def __init__(self):
             super(Net, self).__init__()
             self.x = 10
+
         def construct(self, x, y):
             i = 0
             t = 0
@@ -583,12 +588,14 @@ def test_while_scalar():
     y = Tensor(np.ones([6, 8, 10], np.int32))
     out = net(x, y)
 
+
 def test_while_tensor():
     class Net(nn.Cell):
         def __init__(self):
             super(Net, self).__init__()
             self.t = Tensor(np.ones([6, 8, 10], np.int32))
             self.count = Tensor(np.array([10], np.int32))
+
         def construct(self, x, y):
             i = 0
             t = self.t
@@ -606,7 +613,7 @@ def test_large_for_loop():
     class Net(nn.Cell):
         def __init__(self):
             super(Net, self).__init__()
-            self.flatten = P.ReLU() #nn.Flatten()
+            self.flatten = P.ReLU()  # nn.Flatten()
 
         def construct(self, x):
             for elem in range(1, 19000):
@@ -622,7 +629,7 @@ def test_large_for_loop_with_continue_break():
     class Net(nn.Cell):
         def __init__(self):
             super(Net, self).__init__()
-            self.flatten = P.ReLU() #nn.Flatten()
+            self.flatten = P.ReLU()  # nn.Flatten()
 
         def construct(self, x):
             idx = 0

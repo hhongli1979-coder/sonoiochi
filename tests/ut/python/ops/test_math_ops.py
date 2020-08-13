@@ -15,7 +15,6 @@
 """ test math ops """
 import functools
 import numpy as np
-import pytest
 
 import mindspore as ms
 import mindspore.context as context
@@ -37,6 +36,7 @@ context.set_context(mode=context.GRAPH_MODE)
 # pylint: disable=W0231
 # W0613: unused-argument
 # W0231: super-init-not-called
+
 
 def test_multiply():
     """ test_multiply """

@@ -262,6 +262,7 @@ class ScatterNdSub(nn.Cell):
         out = self.scatter_nd_sub(self.ref, indices, updates)
         return out
 
+
 class ScatterNdAdd(nn.Cell):
     """ScatterNdAdd net definition"""
 

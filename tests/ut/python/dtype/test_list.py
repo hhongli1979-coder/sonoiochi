@@ -30,6 +30,7 @@ from tests.mindspore_test_framework.pipeline.forward.compile_forward \
 
 context.set_context(mode=context.GRAPH_MODE)
 
+
 def test_list_equal():
     class Net(nn.Cell):
         def __init__(self, z: list):
