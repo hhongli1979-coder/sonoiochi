@@ -37,6 +37,7 @@ class AnfExporter {
   void SetOpInputNode(const CNodePtr &cnode, schema::MetaGraphT *meta_graph, schema::CNodeT *fbNode);
   void RemoveIfMakeTuple(const CNodePtr &cnode);
   bool RemoveIfTupleGetItem(const CNodePtr &cnode);
+  void RemoveIfDepend(const CNodePtr &cnode);
   bool AddOutPutIfReturn(const std::unique_ptr<schema::MetaGraphT> &metaGraphT, const CNodePtr &cnode);
  private:
   std::map<std::string, int> nodeIdMap;
