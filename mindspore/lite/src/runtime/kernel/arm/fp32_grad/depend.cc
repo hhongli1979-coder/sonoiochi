@@ -35,6 +35,7 @@ int DependCPUKernel::Init() {
 int DependCPUKernel::ReSize() { return 0; }
 
 int DependCPUKernel::Run() {
+#if 0
   auto ret = Prepare();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Prepare failed.";
@@ -44,7 +45,7 @@ int DependCPUKernel::Run() {
   auto out = reinterpret_cast<float *>(out_tensors_.at(0)->Data());
 
   memcpy(out, in, in_tensors_.at(0)->Size());
-
+#endif
   return RET_OK;
 }
 
