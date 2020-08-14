@@ -32,4 +32,46 @@ bool MatMul::GetTransposeB() const { return this->primitive->value_as_MatMul()->
 void MatMul::SetTransposeA(bool transpose_a) {}
 void MatMul::SetTransposeB(bool transpose_b) {}
 #endif
+int MatMul::InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) {
+  MS_ASSERT(this->primitive != nullptr);
+  if (inputs_.size() != kDoubleNum) {
+    MS_LOG(ERROR) << "OpMatMul inputs size: " << inputs_.size();
+    return 1;
+  }
+  auto input0 = inputs_.front();
+  MS_ASSERT(input0 != nullptr);
+  auto input1 = inputs_.at(1);
+  MS_ASSERT(input1 != nullptr);
+  auto output = outputs_.front();
+  MS_ASSERT(output != nullptr);
+
+  std::vector<int> a_shape = input0->shape();
+  std::vector<int> b_shape = input1->shape();
+  if (a_shape.size() < 2 || b_shape.size() < 2) {
+    MS_LOG(ERROR) << "inputs shape is invalid";
+    return 1;
+  }
+
+  for (int i = 0; i < a_shape.size() - 2; ++i) {
+    if (a_shape[i] != b_shape[i]) {
+      MS_LOG(ERROR) << "Op MatMul's dimensions must be equal";
+      return 1;
+    }
+  }
+
+  auto matmul_prim = this->primitive->value_as_MatMul();
+  if (matmul_prim->transposeA()) {
+    std::swap(a_shape[a_shape.size() - 1], a_shape[a_shape.size() - 2]);
+  }
+  if (matmul_prim->transposeB()) {
+    std::swap(b_shape[b_shape.size() - 1], b_shape[b_shape.size() - 2]);
+  }
+  std::vector<int> c_shape(a_shape);
+  c_shape[c_shape.size() - 1] = b_shape[b_shape.size() - 1];
+  output->set_shape(c_shape);
+  output->set_data_type(input0->data_type());
+  output->SetFormat(input0->GetFormat());
+
+  return 0;
+}
 }  // namespace mindspore

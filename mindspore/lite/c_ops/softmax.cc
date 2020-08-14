@@ -28,4 +28,16 @@ int SoftMax::GetAxis() const { return this->primitive->value_as_SoftMax()->axis(
 
 void SoftMax::SetAxis(int axis) {}
 #endif
+int SoftMax::InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) {
+  MS_ASSERT(this->primitive != nullptr);
+  auto input = inputs_.front();
+  MS_ASSERT(input != nullptr);
+  auto output = outputs_.front();
+  MS_ASSERT(output != nullptr);
+  output->set_shape(input->shape());
+  output->set_data_type(input->data_type());
+  output->SetFormat(input->GetFormat());
+
+  return 0;
+}
 }  // namespace mindspore

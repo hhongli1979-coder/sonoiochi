@@ -32,7 +32,6 @@ namespace mindspore {
 class Eltwise : public PrimitiveC {
  public:
   explicit Eltwise(schema::Primitive *primitive) : PrimitiveC(primitive) {}
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
   int GetMode() const;
   void SetMode(int mode);
 };

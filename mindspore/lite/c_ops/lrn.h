@@ -32,7 +32,6 @@ namespace mindspore {
 class Lrn : public PrimitiveC {
  public:
   explicit Lrn(schema::Primitive *primitive) : PrimitiveC(primitive) {}
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
   float GetAlpha() const;
   float GetBeta() const;
   float GetBias() const;

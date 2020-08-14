@@ -32,4 +32,63 @@ int Concat::GetN() const { return this->primitive->value_as_Concat()->n(); }
 void Concat::SetAxis(int axis) {}
 void Concat::SetN(int n) {}
 #endif
+namespace {
+constexpr int kConcatOutputNum = 1;
+}
+int Concat::InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) {
+  if (this->primitive == nullptr) {
+    MS_LOG(ERROR) << "primitive is nullptr!";
+    return 1;
+  }
+  auto input0 = inputs_.front();
+  auto output = outputs_.front();
+  if (outputs_.size() != kConcatOutputNum) {
+    MS_LOG(ERROR) << "output size is error";
+    return 1;
+  }
+  auto concat_prim = this->primitive->value_as_Concat();
+  MS_ASSERT(concat_prim != nullptr);
+  auto input0_shape = inputs_.at(0)->shape();
+  int axis = concat_prim->axis() < 0 ? concat_prim->axis() + input0_shape.size() : concat_prim->axis();
+  if (axis < 0 || axis >= input0_shape.size()) {
+    MS_LOG(ERROR) << "Invalid axis: " << axis;
+    return 1;
+  }
+
+  auto input0_shape_without_axis = input0_shape;
+  input0_shape_without_axis.erase(input0_shape_without_axis.begin() + axis);
+  auto input0_data_type = inputs_.at(0)->data_type();
+  schema::Format input0_format = inputs_[0]->GetFormat();
+  int output_axis_dim = input0_shape.at(axis);
+  for (size_t i = 1; i < inputs_.size(); ++i) {
+    if (inputs_.at(i)->data_type() != input0_data_type) {
+      MS_LOG(ERROR) << "All inputs should have the same data type!";
+      return 1;
+    }
+
+    if (inputs_.at(i)->GetFormat() != input0_format) {
+      MS_LOG(ERROR) << "All input format should be the same!";
+      return 1;
+    }
+    auto shape_tmp = inputs_.at(i)->shape();
+    if (shape_tmp.size() != input0_shape.size()) {
+      MS_LOG(ERROR) << "All inputs should have the same dim num!";
+      return 1;
+    }
+    auto axis_tmp = shape_tmp[axis];
+    shape_tmp.erase(shape_tmp.begin() + axis);
+    if (input0_shape_without_axis != shape_tmp) {
+      MS_LOG(ERROR) << "Inputs should have the same dim except axis!";
+      return 1;
+    }
+    output_axis_dim += axis_tmp;
+  }
+  auto output_shape = input0_shape;
+  output_shape[axis] = output_axis_dim;
+  outputs_[0]->set_shape(output_shape);
+  output->set_data_type(input0->data_type());
+  output->SetFormat(input0->GetFormat());
+
+  return 0;
+}
 }  // namespace mindspore

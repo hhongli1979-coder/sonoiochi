@@ -32,4 +32,31 @@ bool TopK::GetSorted() const { return this->primitive->value_as_TopK()->sorted()
 void TopK::SetK(int k) {}
 void TopK::SetSorted(bool sorted) {}
 #endif
+int TopK::InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) {
+  MS_ASSERT(this->primitive != nullptr);
+  if (inputs_.size() != kSingleNum || outputs_.size() != kDoubleNum) {
+    MS_LOG(ERROR) << "input size: " << inputs_.size() << ", output size: " << outputs_.size();
+    return 1;
+  }
+  auto input = inputs_.front();
+  MS_ASSERT(input != nullptr);
+  auto output0 = outputs_.front();
+  MS_ASSERT(output0 != nullptr);
+  auto output1 = outputs_.at(1);
+  MS_ASSERT(output1 != nullptr);
+  auto topk_prim = this->primitive->value_as_TopK();
+  MS_ASSERT(topk_prim != nullptr);
+
+  auto out_shape = input->shape();
+  out_shape[out_shape.size() - 1] = topk_prim->k();
+
+  output0->set_shape(out_shape);
+  output0->set_data_type(input->data_type());
+  output0->SetFormat(input->GetFormat());
+
+  output1->set_shape(out_shape);
+  output1->set_data_type(kNumberTypeInt32);
+  output1->SetFormat(input->GetFormat());
+  return 0;
+}
 }  // namespace mindspore

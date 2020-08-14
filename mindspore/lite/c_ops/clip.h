@@ -32,7 +32,6 @@ namespace mindspore {
 class Clip : public PrimitiveC {
  public:
   explicit Clip(schema::Primitive *primitive) : PrimitiveC(primitive) {}
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
   float GetMax() const;
   float GetMin() const;
   void SetMax(float max);

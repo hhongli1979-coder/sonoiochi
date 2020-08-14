@@ -32,7 +32,6 @@ namespace mindspore {
 class Conv2DGradFilter : public PrimitiveC {
  public:
   explicit Conv2DGradFilter(schema::Primitive *primitive) : PrimitiveC(primitive) {}
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
   int GetFormat() const;
   int GetGroup() const;
   int GetChannelIn() const;

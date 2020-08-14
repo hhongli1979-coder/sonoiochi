@@ -32,7 +32,6 @@ namespace mindspore {
 class L2Norm : public PrimitiveC {
  public:
   explicit L2Norm(schema::Primitive *primitive) : PrimitiveC(primitive) {}
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
   std::vector<int> GetAxis() const;
   float GetEpsilon() const;
   void SetAxis(const std::vector<int> &axis);

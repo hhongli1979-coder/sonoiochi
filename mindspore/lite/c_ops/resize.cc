@@ -50,4 +50,34 @@ void Resize::SetNewWidth(long new_width) {}
 void Resize::SetAlignCorners(bool align_corners) {}
 void Resize::SetPreserveAspectRatio(bool preserve_aspect_ratio) {}
 #endif
+namespace {
+constexpr int kInputRank = 4;
+}  // namespace
+int Resize::InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) {
+  MS_ASSERT(this->primitive != nullptr);
+  auto input = inputs_.front();
+  if (input == nullptr) {
+    return 1;
+  }
+  MS_ASSERT(input->shape().size() == kInputRank);
+
+  auto output = outputs_.front();
+  if (output == nullptr) {
+    return 1;
+  }
+  auto resize = GetAttrbute();
+  auto new_height = resize->newHeight();
+  auto new_width = resize->newWidth();
+
+  std::vector<int> output_shape;
+  output_shape.push_back(input->Batch());
+  output_shape.push_back(new_height);
+  output_shape.push_back(new_width);
+  output_shape.push_back(input->Channel());
+  output->set_shape(output_shape);
+  output->set_data_type(input->data_type());
+  output->SetFormat(input->GetFormat());
+
+  return 0;
+}
 }  // namespace mindspore

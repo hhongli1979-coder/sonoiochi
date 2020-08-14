@@ -32,7 +32,6 @@ namespace mindspore {
 class FakeQuantWithMinMaxVars : public PrimitiveC {
  public:
   explicit FakeQuantWithMinMaxVars(schema::Primitive *primitive) : PrimitiveC(primitive) {}
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
   bool GetNarrowRange() const;
   int GetNumBits() const;
   void SetNarrowRange(bool narrow_range);

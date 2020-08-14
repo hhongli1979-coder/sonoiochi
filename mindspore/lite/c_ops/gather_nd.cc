@@ -28,4 +28,47 @@ int GatherNd::GetBatchDims() const { return this->primitive->value_as_GatherNd()
 
 void GatherNd::SetBatchDims(int batch_dims) {}
 #endif
+int GatherNd::InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) {
+  MS_ASSERT(this->primitive != nullptr);
+  if (inputs_.size() != kDoubleNum) {
+    MS_LOG(ERROR) << "GatherNd should have two inputs";
+    return 1;
+  }
+  if (outputs_.size() != kSingleNum) {
+    MS_LOG(ERROR) << "GatherNd should have one outputs";
+    return 1;
+  }
+
+  auto input = inputs_.at(0);
+  MS_ASSERT(input != nullptr);
+  auto indices = inputs_.at(1);
+  MS_ASSERT(indices != nullptr);
+  auto output = outputs_.front();
+  MS_ASSERT(output != nullptr);
+
+  auto in_shape = input->shape();
+  int in_rank = in_shape.size();
+  auto indices_shape = indices->shape();
+  int indices_rank = indices_shape.size();
+
+  if (indices_shape[indices_rank - 1] > in_rank) {
+    MS_LOG(ERROR) << "Input of indices data is error!";
+    return 1;
+  }
+
+  std::vector<int> out_shape;
+  int i = 0;
+  for (i = 0; i < indices_rank - 1; ++i) {
+    out_shape.emplace_back(indices_shape[i]);
+  }
+  for (i = indices_shape[indices_rank - 1]; i < in_rank; ++i) {
+    out_shape.emplace_back(in_shape[i]);
+  }
+
+  output->set_shape(out_shape);
+  output->set_data_type(input->data_type());
+  output->SetFormat(input->GetFormat());
+
+  return 0;
+}
 }  // namespace mindspore

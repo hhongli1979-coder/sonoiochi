@@ -28,4 +28,45 @@ float EmbeddingLookup::GetMaxNorm() const { return this->primitive->value_as_Emb
 
 void EmbeddingLookup::SetMaxNorm(float max_norm) {}
 #endif
+int EmbeddingLookup::InferShape(std::vector<lite::tensor::Tensor *> inputs_,
+                                std::vector<lite::tensor::Tensor *> outputs_) {
+  MS_ASSERT(this->primitive != nullptr);
+  if (inputs_.size() < kDoubleNum) {
+    MS_LOG(ERROR) << "Embedding Lookup should have at least two inputs";
+    return 1;
+  }
+
+  if (outputs_.size() != kSingleNum) {
+    MS_LOG(ERROR) << "Embedding Lookup should have one outputs";
+    return 1;
+  }
+
+  auto params_ = inputs_.front();
+  MS_ASSERT(params_ != nullptr);
+  auto ids = inputs_.back();
+  MS_ASSERT(ids != nullptr);
+  auto output = outputs_.front();
+  MS_ASSERT(output != nullptr);
+
+  auto embedding_shape = params_->shape();
+  embedding_shape.erase(embedding_shape.begin());
+
+  std::vector<int> output_shape(ids->shape());
+  for (size_t i = 0; i < embedding_shape.size(); ++i) {
+    output_shape.push_back(embedding_shape.at(i));
+  }
+
+  for (int i = 1; i < inputs_.size() - 1; ++i) {
+    auto embedding_shape_t = inputs_.at(i)->shape();
+    embedding_shape_t.erase(embedding_shape_t.begin());
+    if (embedding_shape_t != embedding_shape) {
+      MS_LOG(ERROR) << "The embedded layers should have the same shape";
+      return 1;
+    }
+  }
+
+  output->set_shape(output_shape);
+  output->set_data_type(params_->data_type());
+  return 0;
+}
 }  // namespace mindspore

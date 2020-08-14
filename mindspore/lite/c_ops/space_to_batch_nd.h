@@ -32,7 +32,6 @@ namespace mindspore {
 class SpaceToBatchND : public PrimitiveC {
  public:
   explicit SpaceToBatchND(schema::Primitive *primitive) : PrimitiveC(primitive) {}
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
   std::vector<int> GetBlockShape() const;
   std::vector<int> GetPaddings() const;
   void SetBlockShape(const std::vector<int> &block_shape);

@@ -32,7 +32,6 @@ namespace mindspore {
 class Permute : public PrimitiveC {
  public:
   explicit Permute(schema::Primitive *primitive) : PrimitiveC(primitive) {}
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
   std::vector<long> GetOrder() const;
   void SetOrder(const std::vector<long> &order);
 };

@@ -32,7 +32,6 @@ namespace mindspore {
 class SoftmaxCrossEntropy : public PrimitiveC {
  public:
   explicit SoftmaxCrossEntropy(schema::Primitive *primitive) : PrimitiveC(primitive) {}
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
   std::vector<int> GetAxis() const;
   void SetAxis(const std::vector<int> &axis);
 };

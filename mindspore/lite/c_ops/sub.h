@@ -34,7 +34,6 @@ namespace mindspore {
 class Sub : public Arithmetic {
  public:
   explicit Sub(schema::Primitive *primitive) : Arithmetic(primitive) {}
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
   int GetActivationType() const;
   void SetActivationType(int activation_type);
 };

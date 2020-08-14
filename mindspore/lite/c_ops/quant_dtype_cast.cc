@@ -32,4 +32,18 @@ int QuantDTypeCast::GetDstT() const { return this->primitive->value_as_QuantDTyp
 void QuantDTypeCast::SetSrcT(int src_t) {}
 void QuantDTypeCast::SetDstT(int dst_t) {}
 #endif
+int QuantDTypeCast::InferShape(std::vector<lite::tensor::Tensor *> inputs_,
+                               std::vector<lite::tensor::Tensor *> outputs_) {
+  MS_ASSERT(this->primitive != nullptr);
+  auto input = inputs_.front();
+  MS_ASSERT(input != nullptr);
+  auto output = outputs_.front();
+  MS_ASSERT(output != nullptr);
+  output->set_shape(input->shape());
+  auto param = primitive->value_as_QuantDTypeCast();
+  MS_ASSERT(input->data_type() == param->srcT);
+  output->set_data_type(static_cast<TypeId>(param->dstT()));
+  output->SetFormat(input->GetFormat());
+  return 0;
+}
 }  // namespace mindspore

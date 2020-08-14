@@ -32,7 +32,6 @@ namespace mindspore {
 class PoolingGrad : public PrimitiveC {
  public:
   explicit PoolingGrad(schema::Primitive *primitive) : PrimitiveC(primitive) {}
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
   int GetFormat() const;
   int GetPoolingMode() const;
   bool GetGlobal() const;

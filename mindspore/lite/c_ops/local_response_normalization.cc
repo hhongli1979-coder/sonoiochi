@@ -47,7 +47,7 @@ void LocalResponseNormalization::SetBeta(float beta) {
 #else
 
 int LocalResponseNormalization::GetDepthRadius() const {
-  return this->primitive->value_as_LocalResponseNormalization()->depthRadius();
+  return this->primitive->value_as_LocalResponseNormalization()->depth_radius();
 }
 float LocalResponseNormalization::GetBias() const {
   return this->primitive->value_as_LocalResponseNormalization()->bias();

@@ -32,4 +32,29 @@ int Unstack::GetAxis() const { return this->primitive->value_as_Unstack()->axis(
 void Unstack::SetNum(int num) {}
 void Unstack::SetAxis(int axis) {}
 #endif
+int Unstack::InferShape(std::vector<lite::tensor::Tensor *> inputs, std::vector<lite::tensor::Tensor *> outputs) {
+  auto input = inputs.at(0);
+  MS_ASSERT(input != nullptr);
+  auto input_shape = input->shape();
+  auto prim = this->primitive->value_as_Unstack();
+  int axis = prim->axis() < 0 ? prim->axis() + input_shape.size() : prim->axis();
+  if (axis < 0 || axis >= input_shape.size()) {
+    MS_LOG(ERROR) << "Invalid axis " << prim->axis();
+    return 1;
+  }
+
+  std::vector<int> output_shape;
+  for (size_t i = 0; i < input_shape.size(); ++i) {
+    if (i != axis) {
+      output_shape.push_back(input_shape.at(i));
+    }
+  }
+  for (auto &out : outputs) {
+    MS_ASSERT(out != nullptr);
+    out->set_shape(output_shape);
+    out->set_data_type(input->data_type());
+    out->SetFormat(input->GetFormat());
+  }
+  return 0;
+}
 }  // namespace mindspore

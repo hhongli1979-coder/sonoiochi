@@ -36,4 +36,40 @@ void ROIPooling::SetPooledH(int pooled_h) {}
 void ROIPooling::SetPooledW(int pooled_w) {}
 void ROIPooling::SetScale(float scale) {}
 #endif
+
+int ROIPooling::InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) {
+  MS_ASSERT(this->primitive != nullptr);
+  if (inputs_.size() != kDoubleNum) {
+    MS_LOG(ERROR) << "inputs number is not equal to " << kDoubleNum;
+    return 1;
+  }
+  auto input = inputs_.front();
+  if (input == nullptr) {
+    return 1;
+  }
+  auto roi = inputs_.at(1);
+  if (roi == nullptr) {
+    return 1;
+  }
+  auto output = outputs_.front();
+  if (output == nullptr) {
+    return 1;
+  }
+  auto ROIPooling = GetAttribute();
+  auto new_h = ROIPooling->pooledH();
+  auto new_w = ROIPooling->pooledW();
+
+  auto shape_data = roi->shape();
+
+  std::vector<int> output_shape;
+  output_shape.push_back(shape_data[0]);
+  output_shape.push_back(new_h);
+  output_shape.push_back(new_w);
+  output_shape.push_back(input->Channel());
+  output->set_shape(output_shape);
+  output->set_data_type(input->data_type());
+  output->SetFormat(input->GetFormat());
+
+  return 0;
+}
 }  // namespace mindspore

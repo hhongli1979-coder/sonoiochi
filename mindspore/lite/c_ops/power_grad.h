@@ -32,7 +32,6 @@ namespace mindspore {
 class PowerGrad : public PrimitiveC {
  public:
   explicit PowerGrad(schema::Primitive *primitive) : PrimitiveC(primitive) {}
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
   float GetPower() const;
   float GetScale() const;
   float GetShift() const;

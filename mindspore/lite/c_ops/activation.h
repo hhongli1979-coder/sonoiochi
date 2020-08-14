@@ -32,7 +32,6 @@ namespace mindspore {
 class Activation : public PrimitiveC {
  public:
   explicit Activation(schema::Primitive *primitive) : PrimitiveC(primitive) {}
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
   int GetType() const;
   float GetAlpha() const;
   void SetType(int type);

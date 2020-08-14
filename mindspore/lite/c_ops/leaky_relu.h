@@ -32,7 +32,6 @@ namespace mindspore {
 class LeakyReLU : public PrimitiveC {
  public:
   explicit LeakyReLU(schema::Primitive *primitive) : PrimitiveC(primitive) {}
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
   float GetNegativeSlope() const;
   void SetNegativeSlope(float negative_slope);
 };

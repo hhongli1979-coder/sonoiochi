@@ -42,4 +42,46 @@ void SliceOp::SetFormat(int format) {}
 void SliceOp::SetBegin(const std::vector<int> &begin) {}
 void SliceOp::SetSize(const std::vector<int> &size) {}
 #endif
+
+int SliceOp::InferShape(std::vector<lite::tensor::Tensor *> inputs, std::vector<lite::tensor::Tensor *> outputs) {
+  MS_ASSERT(this->primitive != nullptr);
+  if (inputs.size() != kSliceInputNum || outputs.size() != kSliceOutputNum) {
+    MS_LOG(ERROR) << "input size:" << inputs.size() << ",output size:" << outputs.size();
+    return 1;
+  }
+  auto input = inputs.at(0);
+  auto input_shape = input->shape();
+  auto slice_prim = this->primitive->value_as_Slice();
+  std::vector<int32_t> slice_begin(slice_prim->begin()->begin(), slice_prim->begin()->end());
+  std::vector<int32_t> slice_size(slice_prim->size()->begin(), slice_prim->size()->end());
+  std::vector<int32_t> output_shape(input_shape.size());
+  for (int i = 0; i < input_shape.size(); ++i) {
+    if (slice_size[i] < 0 && slice_size[i] != -1) {
+      MS_LOG(ERROR) << "Invalid size input!size[" << i << "]=" << slice_size[i];
+      return 1;
+    }
+    if (slice_begin[i] < 0) {
+      MS_LOG(ERROR) << "Invalid begin input " << slice_begin[i] << " which should be >= 0";
+      return 1;
+    }
+    if (input_shape[i] <= slice_begin[i]) {
+      MS_LOG(ERROR) << "Invalid begin input!begin[" << i << "]=" << slice_begin[i]
+                    << " which should be <= " << input_shape[i];
+      return 1;
+    }
+    if (slice_size[i] > (input_shape[i] - slice_begin[i])) {
+      MS_LOG(ERROR) << "Invalid size input " << slice_size[i]
+                    << " which should be <= " << input_shape[i] - slice_begin[i];
+      return 1;
+    }
+
+    output_shape[i] = slice_size[i] < 0 ? input_shape[i] - slice_begin[i] : slice_size[i];
+  }
+
+  outputs[0]->set_shape(output_shape);
+  outputs[0]->set_data_type(input->data_type());
+  outputs[0]->SetFormat(input->GetFormat());
+
+  return 0;
+}
 }  // namespace mindspore

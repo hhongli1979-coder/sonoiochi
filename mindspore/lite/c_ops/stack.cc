@@ -39,4 +39,55 @@ void Stack::SetAxis(int axis) {}
 void Stack::SetN(int n) {}
 void Stack::SetIsScale(const std::vector<int> &is_scale) {}
 #endif
+namespace {
+constexpr int kStackOutputNum = 1;
+constexpr int kStackMinInputNum = 2;
+}  // namespace
+
+int Stack::InferShape(std::vector<lite::tensor::Tensor *> inputs, std::vector<lite::tensor::Tensor *> outputs) {
+  MS_ASSERT(this->primitive != nullptr);
+  if (outputs.size() != kStackOutputNum) {
+    MS_LOG(ERROR) << "Invalid output size:" << outputs.size();
+    return 1;
+  }
+  if (inputs.size() < kStackMinInputNum) {
+    MS_LOG(ERROR) << "Invalid input size " << inputs.size();
+    return 1;
+  }
+  auto input = inputs.at(0);
+  auto input_shape = input->shape();
+  auto stack_prim = this->primitive->value_as_Stack();
+  std::vector<int32_t> output_shape = input_shape;
+  int axis = stack_prim->axis() < 0 ? stack_prim->axis() + input_shape.size() : stack_prim->axis();
+  if (axis < 0 || axis > input_shape.size()) {
+    MS_LOG(ERROR) << "Invalid axis " << stack_prim->axis();
+    return 1;
+  }
+  schema::Format input0_format = input->GetFormat();
+  for (size_t i = 1; i < inputs.size(); ++i) {
+    if (inputs[i]->GetFormat() != input0_format) {
+      MS_LOG(ERROR) << "All inputs should have the same format!";
+      return 1;
+    }
+
+    auto input_shape_tmp = inputs[i]->shape();
+    if (input_shape_tmp.size() != input_shape.size()) {
+      MS_LOG(ERROR) << "All input shape size should be the same!";
+      return 1;
+    }
+    for (size_t j = 0; j < input_shape.size(); ++j) {
+      if (input_shape_tmp[j] != input_shape[j]) {
+        MS_LOG(ERROR) << "All input shape should be the same!";
+        return 1;
+      }
+    }
+  }
+
+  output_shape.insert(output_shape.begin() + axis, inputs.size());
+  outputs[0]->set_shape(output_shape);
+  outputs[0]->set_data_type(input->data_type());
+  outputs[0]->SetFormat(input->GetFormat());
+
+  return 0;
+}
 }  // namespace mindspore

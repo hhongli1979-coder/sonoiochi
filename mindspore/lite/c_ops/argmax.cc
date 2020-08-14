@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "arg_max.h"
+#include "argmax.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE
@@ -44,4 +44,33 @@ void ArgMax::SetTopK(int top_k) {}
 void ArgMax::SetKeepDims(bool keep_dims) {}
 void ArgMax::SetAxisType(int axis_type) {}
 #endif
+int ArgMax::InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) {
+  MS_ASSERT(this->primitive != nullptr);
+  auto input = inputs_.front();
+  MS_ASSERT(input != nullptr);
+  auto output = outputs_.front();
+  MS_ASSERT(output != nullptr);
+  if (inputs_.size() != kSingleNum || outputs_.size() != kSingleNum) {
+    MS_LOG(ERROR) << "tensor number is error.";
+  }
+  auto argmax_prim = this->primitive->value_as_ArgMax();
+
+  std::vector<int> output_shape(input->shape());
+  auto input_shape_size = input->shape().size();
+  int axis = argmax_prim->axis() < 0 ? argmax_prim->axis() + input_shape_size : argmax_prim->axis();
+  if (axis >= input_shape_size || axis < 0) {
+    MS_LOG(ERROR) << "Invalid axis " << argmax_prim->axis() << ", input shape size: " << input_shape_size;
+    return 1;
+  }
+  if (argmax_prim->topK() == 1 && !argmax_prim->keepDims()) {
+    output_shape.erase(output_shape.begin() + axis);
+  } else {
+    output_shape[axis] = argmax_prim->topK();
+  }
+
+  output->SetFormat(input->GetFormat());
+  output->set_shape(output_shape);
+  output->set_data_type(input->data_type());
+  return 0;
+}
 }  // namespace mindspore

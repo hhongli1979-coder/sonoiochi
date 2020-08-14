@@ -36,4 +36,45 @@ void FullConnection::SetHasBias(bool has_bias) {}
 void FullConnection::SetAxis(int axis) {}
 void FullConnection::SetUseAxis(bool use_axis) {}
 #endif
+int FullConnection::InferShape(std::vector<lite::tensor::Tensor *> inputs_,
+                               std::vector<lite::tensor::Tensor *> outputs_) {
+  MS_ASSERT(this->primitive != nullptr);
+  auto input0 = inputs_.front();
+  MS_ASSERT(input0 != nullptr);
+  auto input1 = inputs_.at(1);
+  MS_ASSERT(input1 != nullptr);
+  auto output = outputs_.front();
+  MS_ASSERT(output != nullptr);
+  auto fc_prim = this->primitive->value_as_FullConnection();
+  if ((fc_prim->hasBias() && inputs_.size() != kMultiNum) || (!fc_prim->hasBias() && inputs_.size() != kDoubleNum)) {
+    MS_LOG(ERROR) << "Input tensors num error";
+    return 1;
+  }
+  if (fc_prim->axis() < 1 || fc_prim->axis() > input0->shape().size()) {
+    MS_LOG(ERROR) << "FullConnection axis invalid";
+    return 1;
+  }
+  int new_k = 1;
+  for (size_t i = fc_prim->axis(); i < input0->shape().size(); ++i) {
+    new_k *= input0->shape().at(i);
+  }
+  if (new_k != input1->shape().at(1)) {
+    MS_LOG(ERROR) << "Input1 size invalid";
+    return 1;
+  }
+  if (fc_prim->hasBias()) {
+    if (inputs_.at(2)->shape()[0] != input1->shape()[0]) {
+      MS_LOG(ERROR) << "bias size invalid";
+      return 1;
+    }
+  }
+  std::vector<int> out_shape{inputs_[0]->shape()};
+  out_shape.resize(fc_prim->axis() + 1);
+  out_shape[fc_prim->axis()] = input1->shape()[0];
+  output->set_shape(out_shape);
+  output->set_data_type(input0->data_type());
+  output->SetFormat(input0->GetFormat());
+
+  return 0;
+}
 }  // namespace mindspore

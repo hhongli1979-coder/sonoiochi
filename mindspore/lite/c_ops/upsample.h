@@ -32,7 +32,6 @@ namespace mindspore {
 class Upsample : public PrimitiveC {
  public:
   explicit Upsample(schema::Primitive *primitive) : PrimitiveC(primitive) {}
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
   string GetMode() const;
   std::vector<float> GetScales() const;
   void SetMode(string mode);

@@ -32,7 +32,6 @@ namespace mindspore {
 class BNGradInput : public PrimitiveC {
  public:
   explicit BNGradInput(schema::Primitive *primitive) : PrimitiveC(primitive) {}
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
   float GetEps() const;
   int GetChannels() const;
   void SetEps(float eps);

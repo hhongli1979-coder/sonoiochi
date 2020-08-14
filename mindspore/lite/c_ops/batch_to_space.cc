@@ -40,4 +40,75 @@ std::vector<int> BatchToSpace::GetCrops() const {
 void BatchToSpace::SetBlockShape(const std::vector<int> &block_shape) {}
 void BatchToSpace::SetCrops(const std::vector<int> &crops) {}
 #endif
+namespace {
+constexpr int kBatchToSpaceOutputNum = 1;
+constexpr int kBatchToSpaceInputNum = 1;
+constexpr int kBlockShapeSize = 2;
+constexpr int kCropsSize = 4;
+}  // namespace
+
+int BatchToSpace::InferShape(std::vector<lite::tensor::Tensor *> inputs, std::vector<lite::tensor::Tensor *> outputs) {
+  MS_ASSERT(this->primitive != nullptr);
+  if (outputs.size() != kBatchToSpaceOutputNum || inputs.size() != kBatchToSpaceInputNum) {
+    MS_LOG(ERROR) << "Invalid output/input size! output size: " << outputs.size() << ",input size: " << inputs.size();
+    return 1;
+  }
+
+  auto input = inputs.at(0);
+  if (input->GetFormat() != schema::Format_NHWC) {
+    MS_LOG(ERROR) << "batch_to_space only support NHWC now!";
+    return 1;
+  }
+  auto input_shape = input->shape();
+  if (input_shape.size() != kDimension_4d) {
+    MS_LOG(ERROR) << "input shape dimension size should == " << kDimension_4d;
+    return 1;
+  }
+  auto prim = this->primitive->value_as_BatchToSpace();
+  auto block_shape = prim->blockShape();
+  if (block_shape->size() != kBlockShapeSize) {
+    MS_LOG(ERROR) << "Block shape size should be " << kBlockShapeSize;
+    return 1;
+  }
+  auto crops = prim->crops();
+  if (crops->size() != kCropsSize) {
+    MS_LOG(ERROR) << "Crops size should be " << kCropsSize;
+    return 1;
+  }
+  size_t mul_block_shape = 1;
+
+  for (size_t i = 0; i < kBlockShapeSize; ++i) {
+    if (block_shape->Get(i) <= 0) {
+      MS_LOG(ERROR) << "Input block_shape should > 0!";
+      return 1;
+    }
+    if (input_shape[kNHWC_n_index] % block_shape->Get(i)) {
+      MS_LOG(ERROR) << "Dimension n " << input_shape[kNHWC_n_index] << " can not divide block_shape[" << i << "] "
+                    << block_shape->Get(i);
+      return 1;
+    }
+    mul_block_shape *= block_shape->Get(i);
+  }
+
+  if (input_shape[kNHWC_n_index] < mul_block_shape) {
+    MS_LOG(ERROR) << "Dimension n " << input_shape[kNHWC_n_index] << " < product of block shape!";
+    return 1;
+  }
+  for (size_t i = 0; i < kCropsSize; ++i) {
+    if (crops->Get(i) < 0) {
+      MS_LOG(ERROR) << "Input crops should >= 0";
+      return 1;
+    }
+  }
+  std::vector<int32_t> output_shape(input_shape.size());
+  output_shape[kNHWC_n_index] = input_shape[kNHWC_n_index] / mul_block_shape;
+  output_shape[kNHWC_h_index] = input_shape[kNHWC_h_index] * block_shape->Get(0) - crops->Get(0) - crops->Get(1);
+  output_shape[kNHWC_w_index] = input_shape[kNHWC_w_index] * block_shape->Get(1) - crops->Get(2) - crops->Get(3);
+  output_shape[kNHWC_c_index] = input_shape[kNHWC_c_index];
+
+  outputs[0]->SetFormat(input->GetFormat());
+  outputs[0]->set_shape(output_shape);
+  outputs[0]->set_data_type(input->data_type());
+  return 0;
+}
 }  // namespace mindspore

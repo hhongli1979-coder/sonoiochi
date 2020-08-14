@@ -32,7 +32,6 @@ namespace mindspore {
 class MatrixDiag : public PrimitiveC {
  public:
   explicit MatrixDiag(schema::Primitive *primitive) : PrimitiveC(primitive) {}
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
   int GetK() const;
   int GetNumRows() const;
   int GetNumCols() const;

@@ -32,7 +32,6 @@ namespace mindspore {
 class LocalResponseNormalization : public PrimitiveC {
  public:
   explicit LocalResponseNormalization(schema::Primitive *primitive) : PrimitiveC(primitive) {}
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
   int GetDepthRadius() const;
   float GetBias() const;
   float GetAlpha() const;

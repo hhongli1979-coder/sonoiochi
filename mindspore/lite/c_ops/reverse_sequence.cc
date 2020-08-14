@@ -45,4 +45,16 @@ void ReverseSequence::SetSeqAxis(int seq_axis) {}
 void ReverseSequence::SetBatchAxis(int batch_axis) {}
 void ReverseSequence::SetSeqLengths(const std::vector<int> &seq_lengths) {}
 #endif
+int ReverseSequence::InferShape(std::vector<lite::tensor::Tensor *> inputs,
+                                std::vector<lite::tensor::Tensor *> outputs) {
+  auto input = inputs.front();
+  auto output = outputs.front();
+  MS_ASSERT(input != nullptr);
+  MS_ASSERT(output != nullptr);
+
+  output->set_shape(input->shape());
+  output->set_data_type(input->data_type());
+  output->SetFormat(input->GetFormat());
+  return 0;
+}
 }  // namespace mindspore

@@ -33,7 +33,6 @@ namespace mindspore {
 class Prelu : public Activation {
  public:
   explicit Prelu(schema::Primitive *primitive) : Activation(primitive) {}
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
   std::vector<float> GetSlope() const;
   void SetSlope(const std::vector<float> &slope);
 };

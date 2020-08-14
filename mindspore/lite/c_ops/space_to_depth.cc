@@ -32,4 +32,42 @@ int SpaceToDepth::GetFormat() const { return this->primitive->value_as_SpaceToDe
 void SpaceToDepth::SetBlockSize(int block_size) {}
 void SpaceToDepth::SetFormat(int format) {}
 #endif
+namespace {
+constexpr int kSpaceToDepthOutputNum = 1;
+constexpr int kSpaceToDepthInputNum = 1;
+}  // namespace
+
+int SpaceToDepth::InferShape(std::vector<lite::tensor::Tensor *> inputs, std::vector<lite::tensor::Tensor *> outputs) {
+  MS_ASSERT(this->primitive != nullptr);
+  if (outputs.size() != kSpaceToDepthOutputNum || inputs.size() != kSpaceToDepthInputNum) {
+    MS_LOG(ERROR) << "Invalid output/input size! output size: " << outputs.size() << ",input size: " << inputs.size();
+    return 1;
+  }
+
+  auto input = inputs.at(0);
+  if (input->GetFormat() != schema::Format_NHWC) {
+    MS_LOG(ERROR) << "space_to_depth only support NHWC now!";
+    return 1;
+  }
+  auto input_shape = input->shape();
+  if (input_shape.size() != kDimension_4d) {
+    MS_LOG(ERROR) << "input shape dimension size should == " << kDimension_4d;
+    return 1;
+  }
+  auto prim = this->primitive->value_as_SpaceToDepth();
+  int32_t block_size = prim->blockSize();
+  if (input_shape[kNHWC_c_index] % (block_size * block_size) != 0 || input_shape[kNHWC_c_index] == 0) {
+    MS_LOG(ERROR) << "input dimension c size " << input_shape[kNHWC_c_index] << " should be mulitple of block_size("
+                  << block_size << ") * block_size)!";
+    return 1;
+  }
+  std::vector<int32_t> output_shape(input_shape.size());
+  output_shape[kNHWC_n_index] = input_shape[kNHWC_n_index];
+  output_shape[kNHWC_h_index] = input_shape[kNHWC_h_index] / block_size;
+  output_shape[kNHWC_w_index] = input_shape[kNHWC_w_index] / block_size;
+  output_shape[kNHWC_c_index] = input_shape[kNHWC_c_index] * (block_size * block_size);
+  outputs[0]->set_shape(output_shape);
+  outputs[0]->set_data_type(input->data_type());
+  return 0;
+}
 }  // namespace mindspore

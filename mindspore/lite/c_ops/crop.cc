@@ -35,4 +35,21 @@ std::vector<long> Crop::GetOffsets() const {
 void Crop::SetAxis(long axis) {}
 void Crop::SetOffsets(const std::vector<long> &offsets) {}
 #endif
+namespace {
+constexpr int kCropOutputNum = 1;
+constexpr int kCropInputNum = 2;
+}  // namespace
+
+int Crop::InferShape(std::vector<lite::tensor::Tensor *> inputs, std::vector<lite::tensor::Tensor *> outputs) {
+  MS_ASSERT(this->primitive != nullptr);
+  if (outputs.size() != kCropOutputNum || inputs.size() != kCropInputNum) {
+    MS_LOG(ERROR) << "Invalid output/input size! output size: " << outputs.size() << ",input size: " << inputs.size();
+    return 1;
+  }
+  outputs[0]->set_shape(inputs[1]->shape());
+  outputs[0]->SetFormat(inputs[0]->GetFormat());
+  outputs[0]->set_data_type(inputs[0]->data_type());
+
+  return 0;
+}
 }  // namespace mindspore

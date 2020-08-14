@@ -32,7 +32,6 @@ namespace mindspore {
 class Dropout : public PrimitiveC {
  public:
   explicit Dropout(schema::Primitive *primitive) : PrimitiveC(primitive) {}
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
   float GetRatio() const;
   void SetRatio(float ratio);
 };

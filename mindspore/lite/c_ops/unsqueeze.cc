@@ -31,4 +31,54 @@ std::vector<int> Unsqueeze::GetAxis() const {
 
 void Unsqueeze::SetAxis(const std::vector<int> &axis) {}
 #endif
+int Unsqueeze::InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) {
+  MS_ASSERT(this->primitive != nullptr);
+  auto input = inputs_.front();
+  MS_ASSERT(input != nullptr);
+  auto output = outputs_.front();
+  MS_ASSERT(output != nullptr);
+  if (inputs_.size() != kSingleNum) {
+    MS_LOG(ERROR) << "input size is invalid";
+  }
+  if (outputs_.size() != kSingleNum) {
+    MS_LOG(ERROR) << "output size is invalid";
+  }
+  auto unsqueeze_prim = this->primitive->value_as_Unsqueeze();
+  auto dims = unsqueeze_prim->axis()->data();
+  auto in_shape = input->shape();
+  auto in_rank = in_shape.size();
+  auto dim_rank = unsqueeze_prim->axis()->size();
+  std::vector<int> out_shape;
+
+  if (dim_rank == 0) {
+    for (auto d : in_shape) {
+      if (d != 1) {
+        out_shape.push_back(d);
+      }
+    }
+  } else {
+    auto sz = in_rank + dim_rank;
+    int in_itr = 0;
+    int ax_itr = 0;
+    for (int i = 0; i < sz; i++) {
+      if (ax_itr < dim_rank && dims[ax_itr] == i) {
+        out_shape.emplace_back(1);
+        ax_itr++;
+      } else if (ax_itr < dim_rank && dims[ax_itr] + sz == i) {
+        out_shape.emplace_back(1);
+        ax_itr++;
+      } else {
+        if (in_shape[in_itr] > 1) {
+          out_shape.emplace_back(in_shape[in_itr]);
+        }
+        in_itr++;
+      }
+    }
+  }
+
+  output->SetFormat(input->GetFormat());
+  output->set_shape(out_shape);
+  output->set_data_type(input->data_type());
+  return 0;
+}
 }  // namespace mindspore

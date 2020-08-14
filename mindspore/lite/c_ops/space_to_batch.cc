@@ -42,4 +42,71 @@ std::vector<int> SpaceToBatch::GetPaddings() const {
 void SpaceToBatch::SetBlockShape(const std::vector<int> &block_shape) {}
 void SpaceToBatch::SetPaddings(const std::vector<int> &paddings) {}
 #endif
+namespace {
+constexpr int kSpaceToBatchNDOutputNum = 1;
+constexpr int kSpaceToBatchNDInputNum = 1;
+constexpr int kBlockSizesSize = 2;
+constexpr int kPaddingsSize = 4;
+}  // namespace
+
+int SpaceToBatch::InferShape(std::vector<lite::tensor::Tensor *> inputs, std::vector<lite::tensor::Tensor *> outputs) {
+  MS_ASSERT(this->primitive != nullptr);
+  if (outputs.size() != kSpaceToBatchNDOutputNum || inputs.size() != kSpaceToBatchNDInputNum) {
+    MS_LOG(ERROR) << "Invalid output/input size! output size: " << outputs.size() << ",input size: " << inputs.size();
+    return 1;
+  }
+
+  auto input = inputs.at(0);
+  if (input->GetFormat() != schema::Format_NHWC) {
+    MS_LOG(ERROR) << "space_to_batch only support NHWC now!";
+    return 1;
+  }
+  auto input_shape = input->shape();
+  if (input_shape.size() != kDimension_4d) {
+    MS_LOG(ERROR) << "input shape dimension size should == " << kDimension_4d;
+    return 1;
+  }
+
+  auto prim = this->primitive->value_as_SpaceToBatch();
+  if (prim->blockShape()->size() != kBlockSizesSize) {
+    MS_LOG(ERROR) << "Block shape size should be " << kBlockSizesSize;
+    return 1;
+  }
+  if (prim->paddings()->size() != kPaddingsSize) {
+    MS_LOG(ERROR) << "Crops size should be " << kPaddingsSize;
+    return 1;
+  }
+
+  for (auto iter = prim->blockShape()->begin(); iter != prim->blockShape()->end(); ++iter) {
+    block_sizes_.emplace_back(*iter);
+  }
+
+  in_shape_.clear();
+  padded_in_shape_.clear();
+  paddings_.clear();
+  in_shape_.emplace_back(input_shape.at(kNHWC_n_index));
+  padded_in_shape_.emplace_back(input_shape.at(kNHWC_n_index));
+  for (int i = 0; i < kBlockSizesSize; i++) {
+    in_shape_.emplace_back(input_shape.at(i + 1));
+    padded_in_shape_.emplace_back(input_shape.at(i + 1) + (paddings_.at(2 * i) + paddings_.at(2 * i + 1)));
+    paddings_.emplace_back(paddings_.at(2 * i));
+    paddings_.emplace_back(paddings_.at(2 * i + 1));
+    if (paddings_.back() % block_sizes_.at(i)) {
+      MS_LOG(ERROR) << "Padded shape does not divide block size " << block_sizes_.at(i);
+      return 1;
+    }
+  }
+  in_shape_.emplace_back(input_shape.at(kNHWC_c_index));
+  padded_in_shape_.emplace_back(input_shape.at(kNHWC_c_index));
+
+  std::vector<int32_t> output_shape(input_shape.size());
+  output_shape[kNHWC_n_index] =
+    input_shape[kNHWC_n_index] * (block_sizes_[kNHWC_n_index] * block_sizes_[kNHWC_h_index]);
+  output_shape[kNHWC_h_index] = input_shape[kNHWC_h_index] / block_sizes_[kNHWC_n_index];
+  output_shape[kNHWC_w_index] = input_shape[kNHWC_w_index] / block_sizes_[kNHWC_h_index];
+  output_shape[kNHWC_c_index] = input_shape[kNHWC_c_index];
+  outputs[0]->set_shape(output_shape);
+  outputs[0]->set_data_type(input->data_type());
+  return 0;
+}
 }  // namespace mindspore

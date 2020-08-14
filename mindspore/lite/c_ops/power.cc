@@ -36,4 +36,27 @@ void Power::SetPower(float power) {}
 void Power::SetScale(float scale) {}
 void Power::SetShift(float shift) {}
 #endif
+int Power::InferShape(std::vector<lite::tensor::Tensor *> inputs, std::vector<lite::tensor::Tensor *> outputs) {
+  MS_ASSERT(this->primitive != nullptr);
+  auto x_tensor = inputs[0];
+  MS_ASSERT(x_tensor != nullptr);
+  tensor::Tensor *exp_tensor = nullptr;
+  if (inputs.size() == 2) {
+    exp_tensor = inputs[1];
+    MS_ASSERT(exp_tensor != nullptr);
+  }
+  auto output_tensor = outputs[0];
+  MS_ASSERT(output_tensor != nullptr);
+  if (exp_tensor) {
+    if (exp_tensor->shape() != x_tensor->shape() || exp_tensor->data_type() != x_tensor->data_type()) {
+      MS_LOG(ERROR) << "Power inputs shape or type is not equal!";
+      return 1;
+    }
+  }
+
+  output_tensor->SetFormat(x_tensor->GetFormat());
+  output_tensor->set_shape(x_tensor->shape());
+  output_tensor->set_data_type(x_tensor->data_type());
+  return 0;
+}
 }  // namespace mindspore

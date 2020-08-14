@@ -32,7 +32,6 @@ namespace mindspore {
 class DetectionPostProcess : public PrimitiveC {
  public:
   explicit DetectionPostProcess(schema::Primitive *primitive) : PrimitiveC(primitive) {}
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
   int GetFormat() const;
   int GetInputSize() const;
   float GetHScale() const;

@@ -31,4 +31,30 @@ std::vector<int> Fill::GetDims() const {
 
 void Fill::SetDims(const std::vector<int> &dims) {}
 #endif
+int Fill::InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) {
+  MS_ASSERT(this->primitive != nullptr);
+  auto input = inputs_.front();
+  auto output = outputs_.front();
+  if (input == nullptr || output == nullptr) {
+    MS_LOG(ERROR) << "Fill input or output is null!";
+    return 1;
+  }
+
+  if (inputs_.size() != kSingleNum || outputs_.size() != kSingleNum) {
+    MS_LOG(ERROR) << "input size: " << inputs_.size() << ", output size: " << outputs_.size();
+    return 1;
+  }
+  auto fill_prim = this->primitive->value_as_Fill();
+  if (fill_prim == nullptr) {
+    MS_LOG(ERROR) << "Fill primitive is null!";
+    return 1;
+  }
+  std::vector<int> output_shape;
+  (void)output_shape.insert(output_shape.begin(), fill_prim->dims()->begin(), fill_prim->dims()->end());
+  output->set_shape(output_shape);
+  output->set_data_type(input->data_type());
+  output->SetFormat(input->GetFormat());
+
+  return 0;
+}
 }  // namespace mindspore

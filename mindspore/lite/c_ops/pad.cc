@@ -39,4 +39,44 @@ void Pad::SetPaddings(const std::vector<int> &paddings) {}
 void Pad::SetPaddingMode(int padding_mode) {}
 void Pad::SetConstantValue(float constant_value) {}
 #endif
+namespace {
+const size_t kPaddingsSize = 8;
+const size_t kInputRank = 4;
+}  // namespace
+int Pad::InferShape(std::vector<lite::tensor::Tensor *> inputs, std::vector<lite::tensor::Tensor *> outputs) {
+  MS_ASSERT(this->primitive != nullptr);
+  if (this->primitive == nullptr) {
+    return 1;
+  }
+  auto pad_prim = this->primitive->value_as_Pad();
+  if (pad_prim == nullptr) {
+    return 1;
+  }
+  auto paddings = pad_prim->paddings();
+  if (paddings == nullptr) {
+    return 1;
+  }
+
+  auto input = inputs.front();
+  if (input == nullptr) {
+    return 1;
+  }
+  auto input_shape = input->shape();
+  std::vector<int> output_shape;
+  MS_ASSERT(input->shape().size() <= kInputRank);
+  for (size_t i = 0; i < input_shape.size(); i++) {
+    auto paddings_index = i + kInputRank - input_shape.size();
+    auto shape = input_shape[i] + (*paddings)[2 * paddings_index] + (*paddings)[2 * paddings_index + 1];
+    output_shape.push_back(shape);
+  }
+
+  auto output = outputs.front();
+  if (output == nullptr) {
+    return 1;
+  }
+  output->SetFormat(input->GetFormat());
+  output->set_shape(output_shape);
+  output->set_data_type(input->data_type());
+  return 0;
+}
 }  // namespace mindspore

@@ -32,7 +32,6 @@ namespace mindspore {
 class TfReduce : public PrimitiveC {
  public:
   explicit TfReduce(schema::Primitive *primitive) : PrimitiveC(primitive) {}
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
   int GetType() const;
   void SetType(int type);
 };

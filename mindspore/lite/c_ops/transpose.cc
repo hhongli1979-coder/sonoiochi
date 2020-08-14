@@ -35,4 +35,35 @@ bool Transpose::GetConjugate() const { return this->primitive->value_as_Transpos
 void Transpose::SetPerm(const std::vector<int> &perm) {}
 void Transpose::SetConjugate(bool conjugate) {}
 #endif
+int Transpose::InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) {
+  MS_ASSERT(this->primitive != nullptr);
+  auto input = inputs_.front();
+  MS_ASSERT(input != nullptr);
+  auto output = outputs_.front();
+  MS_ASSERT(output != nullptr);
+
+  MS_ASSERT(inputs_.size() == kSingleNum);
+  MS_ASSERT(outputs_.size() == kSingleNum);
+  auto transpore_prim = this->primitive->value_as_Transpose();
+  int conjugate = transpore_prim->conjugate();
+  if (conjugate) {
+    MS_LOG(ERROR) << "Transpose conjugate is not support currently";
+    return 1;
+  }
+  std::vector<int> perm;
+  perm.insert(perm.begin(), transpore_prim->perm()->begin(), transpore_prim->perm()->end());
+
+  std::vector<int> in_shape = input->shape();
+  std::vector<int> out_shape;
+  out_shape.resize(perm.size());
+  for (int i = 0; i < perm.size(); ++i) {
+    out_shape[i] = in_shape[perm[i]];
+  }
+
+  output->set_shape(out_shape);
+  output->set_data_type(input->data_type());
+  output->SetFormat(input->GetFormat());
+
+  return 0;
+}
 }  // namespace mindspore

@@ -28,4 +28,25 @@ int Unique::GetOutType() const { return this->primitive->value_as_Unique()->outT
 
 void Unique::SetOutType(int out_type) {}
 #endif
+int Unique::InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) {
+  MS_ASSERT(this->primitive != nullptr);
+  if (inputs_.size() != kSingleNum || outputs_.size() != kDoubleNum) {
+    MS_LOG(ERROR) << "input size: " << inputs_.size() << ", output size: " << outputs_.size();
+    return 1;
+  }
+  auto &input = inputs_.at(0);
+  MS_ASSERT(input != nullptr);
+  auto &output0 = outputs_.at(0);
+  MS_ASSERT(output0 != nullptr);
+  auto &output1 = outputs_.at(1);
+  MS_ASSERT(output1 != nullptr);
+  output0->set_shape(input->shape());
+  output0->set_data_type(input->data_type());
+  output1->set_shape(input->shape());
+  output1->set_data_type(kNumberTypeInt32);
+  output1->SetFormat(input->GetFormat());
+  output0->SetFormat(input->GetFormat());
+
+  return 0;
+}
 }  // namespace mindspore

@@ -33,7 +33,6 @@ namespace mindspore {
 class CaffePReLU : public Activation {
  public:
   explicit CaffePReLU(schema::Primitive *primitive) : Activation(primitive) {}
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
   bool GetChannelShared() const;
   void SetChannelShared(bool channel_shared);
 };

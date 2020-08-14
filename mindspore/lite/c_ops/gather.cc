@@ -32,4 +32,59 @@ int Gather::GetBatchDims() const { return this->primitive->value_as_Gather()->ba
 void Gather::SetAxis(int axis) {}
 void Gather::SetBatchDims(int batch_dims) {}
 #endif
+int Gather::InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) {
+  MS_ASSERT(this->primitive != nullptr);
+  if (inputs_.size() != kDoubleNum) {
+    MS_LOG(ERROR) << "Gather should have two inputs";
+    return 1;
+  }
+  if (outputs_.size() != kSingleNum) {
+    MS_LOG(ERROR) << "Gather should have one outputs";
+    return 1;
+  }
+
+  auto input = inputs_.at(0);
+  MS_ASSERT(input != nullptr);
+  auto indices = inputs_.at(1);
+  MS_ASSERT(input != nullptr);
+  auto output = outputs_.front();
+  MS_ASSERT(input != nullptr);
+
+  auto gather_prim = this->primitive->value_as_Gather();
+  MS_ASSERT(gather_prim != nullptr);
+
+  int axis = gather_prim->axis();
+  int batch_dims = gather_prim->batchDims();
+  if (axis < 0) {
+    axis += input->shape().size();
+  }
+  auto indices_shape = indices->shape();
+  int indices_rank = indices_shape.size();
+  if (indices_rank < batch_dims + 1) {
+    MS_LOG(ERROR) << "input[1]'s rank is less than batchDim + 1";
+    return 1;
+  }
+  if (batch_dims != 0) {
+    MS_LOG(ERROR) << "batchDims  " << batch_dims << " != 0, which is not support";
+    return 1;
+  }
+  auto in_shape = input->shape();
+  int in_rank = in_shape.size();
+  if (in_rank < axis + 1) {
+    MS_LOG(ERROR) << "input[0]'s rank is less than axis + 1";
+    return 1;
+  }
+
+  std::vector<int> out_shape{in_shape};
+  out_shape.erase(out_shape.begin() + axis);
+  for (size_t i = 0; i < indices_rank; i++) {
+    out_shape.insert(out_shape.begin() + axis, indices_shape[i]);
+  }
+
+  output->set_shape(out_shape);
+  output->set_data_type(input->data_type());
+  output->SetFormat(input->GetFormat());
+
+  return 0;
+}
 }  // namespace mindspore

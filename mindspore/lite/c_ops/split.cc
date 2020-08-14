@@ -41,4 +41,43 @@ void Split::SetNumberSplit(int number_split) {}
 void Split::SetSizeSplits(const std::vector<int> &size_splits) {}
 void Split::SetSplitDim(int split_dim) {}
 #endif
+namespace {
+constexpr int kSplitInputNum = 1;
+}  // namespace
+int Split::InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) {
+  MS_ASSERT(this->primitive != nullptr);
+  auto input = inputs_.front();
+  MS_ASSERT(input != nullptr);
+  auto spilt_prim = this->primitive->value_as_Split();
+  MS_ASSERT(spilt_prim != nullptr);
+  if (inputs_.size() != kSplitInputNum) {
+    MS_LOG(ERROR) << "inputs number is not equal to " << kSplitInputNum;
+    return 1;
+  }
+  auto output = outputs_.front();
+  if (output == nullptr) {
+    MS_LOG(ERROR) << "output null pointer dereferencing.";
+    return 1;
+  }
+  int number_split = spilt_prim->numberSplit();
+  if (outputs_.size() != number_split) {
+    MS_LOG(ERROR) << "outputs number is not equal to " << number_split;
+    return 1;
+  }
+  int split_dim = spilt_prim->splitDim();
+  std::vector<int> input_shape = input->shape();
+  std::vector<int> size_split;
+  size_split.insert(size_split.begin(), spilt_prim->sizeSplits()->begin(), spilt_prim->sizeSplits()->end());
+
+  for (int i = 0; i < number_split; ++i) {
+    std::vector<int> output_shape;
+    output_shape.insert(output_shape.begin(), input_shape.begin(), input_shape.end());
+    auto split_dim_i = size_split.empty() ? input_shape[split_dim] / number_split : size_split[i];
+    output_shape[split_dim] = split_dim_i;
+    outputs_[i]->set_shape(output_shape);
+    outputs_[i]->set_data_type(input->data_type());
+    outputs_[i]->SetFormat(input->GetFormat());
+  }
+  return 0;
+}
 }  // namespace mindspore
