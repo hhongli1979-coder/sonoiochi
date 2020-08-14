@@ -32,7 +32,7 @@ namespace mindspore {
 class Where : public PrimitiveC {
  public:
   explicit Where(schema::Primitive *primitive) : PrimitiveC(primitive) {}
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs, std::vector<lite::tensor::Tensor *> outputs) override;
+  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
   std::vector<bool> GetCondition() const;
   void SetCondition(const std::vector<bool> &condition);
 };

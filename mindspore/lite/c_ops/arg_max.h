@@ -33,16 +33,14 @@ class ArgMax : public PrimitiveC {
  public:
   explicit ArgMax(schema::Primitive *primitive) : PrimitiveC(primitive) {}
   int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
-
   int GetAxis() const;
-  int GetOutMaxValue() const;
+  bool GetOutMaxValue() const;
   int GetTopK() const;
   bool GetKeepDims() const;
   int GetAxisType() const;
-
   void SetAxis(int axis);
   void SetOutMaxValue(bool out_max_value);
-  void SetTopK(int topk);
+  void SetTopK(int top_k);
   void SetKeepDims(bool keep_dims);
   void SetAxisType(int axis_type);
 };

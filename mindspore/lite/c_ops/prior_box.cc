@@ -1,7 +1,7 @@
 /**
  * Copyright 2019-2020 Huawei Technologies Co., Ltd
  *
- * Licensed under the Apache License, Version 2.0 (the "License"){return this->primitive->value_as_PriorBox()-}
+ * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
@@ -15,15 +15,63 @@
  */
 
 #include "prior_box.h"
+
 namespace mindspore {
-std::vector<int> PriorBox::GetMinSizes() const { return this->primitive->value_as_PriorBox()->min_sizes(); }
-std::vector<int> PriorBox::GetMaxSizes() const { return this->primitive->value_as_PriorBox()->max_sizes(); }
-std::vector<float> PriorBox::GetAspectRatios() const { return this->primitive->value_as_PriorBox()->aspect_ratios(); }
-std::vector<float> PriorBox::GetVariances() const { return this->primitive->value_as_PriorBox()->variances(); }
-int PriorBox::GetImageSizeW() const { return this->primitive->value_as_PriorBox()->image_size_w(); }
-int PriorBox::GetImageSizeH() const { return this->primitive->value_as_PriorBox()->image_size_h(); }
-float PriorBox::GetStepW() const { return this->primitive->value_as_PriorBox()->step_w(); }
-float PriorBox::GetStepH() const { return this->primitive->value_as_PriorBox()->step_h(); }
+#ifdef PRIMITIVE_WRITEABLE
+std::vector<int> PriorBox::GetMinSizes() const { return this->primitive->value.AsPriorBox()->minSizes; }
+std::vector<int> PriorBox::GetMaxSizes() const { return this->primitive->value.AsPriorBox()->maxSizes; }
+std::vector<float> PriorBox::GetAspectRatios() const { return this->primitive->value.AsPriorBox()->aspectRatios; }
+std::vector<float> PriorBox::GetVariances() const { return this->primitive->value.AsPriorBox()->variances; }
+int PriorBox::GetImageSizeW() const { return this->primitive->value.AsPriorBox()->imageSizeW; }
+int PriorBox::GetImageSizeH() const { return this->primitive->value.AsPriorBox()->imageSizeH; }
+float PriorBox::GetStepW() const { return this->primitive->value.AsPriorBox()->stepW; }
+float PriorBox::GetStepH() const { return this->primitive->value.AsPriorBox()->stepH; }
+bool PriorBox::GetClip() const { return this->primitive->value.AsPriorBox()->clip; }
+bool PriorBox::GetFlip() const { return this->primitive->value.AsPriorBox()->flip; }
+float PriorBox::GetOffset() const { return this->primitive->value.AsPriorBox()->offset; }
+
+void PriorBox::SetMinSizes(const std::vector<int> &min_sizes) {
+  this->primitive->value.AsPriorBox()->minSizes = min_sizes;
+}
+void PriorBox::SetMaxSizes(const std::vector<int> &max_sizes) {
+  this->primitive->value.AsPriorBox()->maxSizes = max_sizes;
+}
+void PriorBox::SetAspectRatios(const std::vector<float> &aspect_ratios) {
+  this->primitive->value.AsPriorBox()->aspectRatios = aspect_ratios;
+}
+void PriorBox::SetVariances(const std::vector<float> &variances) {
+  this->primitive->value.AsPriorBox()->variances = variances;
+}
+void PriorBox::SetImageSizeW(int image_size_w) { this->primitive->value.AsPriorBox()->image_size_w = image_size_w; }
+void PriorBox::SetImageSizeH(int image_size_h) { this->primitive->value.AsPriorBox()->image_size_h = image_size_h; }
+void PriorBox::SetStepW(float step_w) { this->primitive->value.AsPriorBox()->step_w = step_w; }
+void PriorBox::SetStepH(float step_h) { this->primitive->value.AsPriorBox()->step_h = step_h; }
+void PriorBox::SetClip(bool clip) { this->primitive->value.AsPriorBox()->clip = clip; }
+void PriorBox::SetFlip(bool flip) { this->primitive->value.AsPriorBox()->flip = flip; }
+void PriorBox::SetOffset(float offset) { this->primitive->value.AsPriorBox()->offset = offset; }
+
+#else
+
+std::vector<int> PriorBox::GetMinSizes() const {
+  auto fb_vector = this->primitive->value_as_PriorBox()->minSizes();
+  return std::vector<int>(fb_vector->begin(), fb_vector->end());
+}
+std::vector<int> PriorBox::GetMaxSizes() const {
+  auto fb_vector = this->primitive->value_as_PriorBox()->maxSizes();
+  return std::vector<int>(fb_vector->begin(), fb_vector->end());
+}
+std::vector<float> PriorBox::GetAspectRatios() const {
+  auto fb_vector = this->primitive->value_as_PriorBox()->aspectRatios();
+  return std::vector<float>(fb_vector->begin(), fb_vector->end());
+}
+std::vector<float> PriorBox::GetVariances() const {
+  auto fb_vector = this->primitive->value_as_PriorBox()->variances();
+  return std::vector<float>(fb_vector->begin(), fb_vector->end());
+}
+int PriorBox::GetImageSizeW() const { return this->primitive->value_as_PriorBox()->imageSizeW(); }
+int PriorBox::GetImageSizeH() const { return this->primitive->value_as_PriorBox()->imageSizeH(); }
+float PriorBox::GetStepW() const { return this->primitive->value_as_PriorBox()->stepW(); }
+float PriorBox::GetStepH() const { return this->primitive->value_as_PriorBox()->stepH(); }
 bool PriorBox::GetClip() const { return this->primitive->value_as_PriorBox()->clip(); }
 bool PriorBox::GetFlip() const { return this->primitive->value_as_PriorBox()->flip(); }
 float PriorBox::GetOffset() const { return this->primitive->value_as_PriorBox()->offset(); }
@@ -39,4 +87,5 @@ void PriorBox::SetStepH(float step_h) {}
 void PriorBox::SetClip(bool clip) {}
 void PriorBox::SetFlip(bool flip) {}
 void PriorBox::SetOffset(float offset) {}
+#endif
 }  // namespace mindspore

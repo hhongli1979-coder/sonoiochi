@@ -15,11 +15,30 @@
  */
 
 #include "split.h"
+
 namespace mindspore {
+#ifdef PRIMITIVE_WRITEABLE
+int Split::GetNumberSplit() const { return this->primitive->value.AsSplit()->numberSplit; }
+std::vector<int> Split::GetSizeSplits() const { return this->primitive->value.AsSplit()->sizeSplits; }
+int Split::GetSplitDim() const { return this->primitive->value.AsSplit()->splitDim; }
+
+void Split::SetNumberSplit(int number_split) { this->primitive->value.AsSplit()->numberSplit = number_split; }
+void Split::SetSizeSplits(const std::vector<int> &size_splits) {
+  this->primitive->value.AsSplit()->sizeSplits = size_splits;
+}
+void Split::SetSplitDim(int split_dim) { this->primitive->value.AsSplit()->splitDim = split_dim; }
+
+#else
+
 int Split::GetNumberSplit() const { return this->primitive->value_as_Split()->numberSplit(); }
+std::vector<int> Split::GetSizeSplits() const {
+  auto fb_vector = this->primitive->value_as_Split()->sizeSplits();
+  return std::vector<int>(fb_vector->begin(), fb_vector->end());
+}
 int Split::GetSplitDim() const { return this->primitive->value_as_Split()->splitDim(); }
-std::vector<int> Split::GetSizeSplits() const { return this->primitive->value_as_Split()->sizeSplits(); }
+
 void Split::SetNumberSplit(int number_split) {}
 void Split::SetSizeSplits(const std::vector<int> &size_splits) {}
 void Split::SetSplitDim(int split_dim) {}
+#endif
 }  // namespace mindspore

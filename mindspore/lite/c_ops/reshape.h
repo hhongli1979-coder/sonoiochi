@@ -33,11 +33,10 @@ class Reshape : public PrimitiveC {
  public:
   explicit Reshape(schema::Primitive *primitive) : PrimitiveC(primitive) {}
   int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
-
-  std::vector<int> GetShape() const;
   int GetFormat() const;
-  void SetShape(const std::vector<int> &shape);
+  std::vector<long> GetShape() const;
   void SetFormat(int format);
+  void SetShape(const std::vector<long> &shape);
 
  private:
   int CalNewShape(const tensor::Tensor *in_tensor, std::vector<int> *out_shape) const;

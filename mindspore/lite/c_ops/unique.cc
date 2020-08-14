@@ -15,7 +15,17 @@
  */
 
 #include "unique.h"
+
 namespace mindspore {
-int Unique::GetOutType() const { this->primitive->value_as_Unique()->outType(); }
-void Unique::SetOutType(int outType) {}
+#ifdef PRIMITIVE_WRITEABLE
+int Unique::GetOutType() const { return this->primitive->value.AsUnique()->outType; }
+
+void Unique::SetOutType(int out_type) { this->primitive->value.AsUnique()->outType = out_type; }
+
+#else
+
+int Unique::GetOutType() const { return this->primitive->value_as_Unique()->outType(); }
+
+void Unique::SetOutType(int out_type) {}
+#endif
 }  // namespace mindspore

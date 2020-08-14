@@ -25,8 +25,8 @@
 #include "schema/model_generated.h"
 #endif
 
-#ifndef LITE_MINDSPORE_LITE_C_OPS_TOPK_H_
-#define LITE_MINDSPORE_LITE_C_OPS_TOPK_H_
+#ifndef LITE_MINDSPORE_LITE_C_OPS_TOP_K_H_
+#define LITE_MINDSPORE_LITE_C_OPS_TOP_K_H_
 
 namespace mindspore {
 class TopK : public PrimitiveC {
@@ -34,10 +34,10 @@ class TopK : public PrimitiveC {
   explicit TopK(schema::Primitive *primitive) : PrimitiveC(primitive) {}
   int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
   int GetK() const;
-  void SetK(int k);
   bool GetSorted() const;
+  void SetK(int k);
   void SetSorted(bool sorted);
 };
 }  // namespace mindspore
 
-#endif  // LITE_MINDSPORE_LITE_C_OPS_TOPK_H_
+#endif  // LITE_MINDSPORE_LITE_C_OPS_TOP_K_H_

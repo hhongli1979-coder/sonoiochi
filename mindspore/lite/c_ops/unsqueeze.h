@@ -38,5 +38,4 @@ class Unsqueeze : public PrimitiveC {
 };
 }  // namespace mindspore
 
-
 #endif  // LITE_MINDSPORE_LITE_C_OPS_UNSQUEEZE_H_

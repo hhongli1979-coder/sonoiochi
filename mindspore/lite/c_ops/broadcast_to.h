@@ -32,7 +32,7 @@ namespace mindspore {
 class BroadcastTo : public PrimitiveC {
  public:
   explicit BroadcastTo(schema::Primitive *primitive) : PrimitiveC(primitive) {}
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs, std::vector<lite::tensor::Tensor *> outputs) override;
+  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
   std::vector<int> GetDstShape() const;
   void SetDstShape(const std::vector<int> &dst_shape);
 };

@@ -15,9 +15,24 @@
  */
 
 #include "mean.h"
+
 namespace mindspore {
-std::vector<int> Mean::GetAxis() const { return this->primitive->value_as_Mean()->axis(); }
+#ifdef PRIMITIVE_WRITEABLE
+std::vector<int> Mean::GetAxis() const { return this->primitive->value.AsMean()->axis; }
+bool Mean::GetKeepDims() const { return this->primitive->value.AsMean()->keepDims; }
+
+void Mean::SetAxis(const std::vector<int> &axis) { this->primitive->value.AsMean()->axis = axis; }
+void Mean::SetKeepDims(bool keep_dims) { this->primitive->value.AsMean()->keepDims = keep_dims; }
+
+#else
+
+std::vector<int> Mean::GetAxis() const {
+  auto fb_vector = this->primitive->value_as_Mean()->axis();
+  return std::vector<int>(fb_vector->begin(), fb_vector->end());
+}
 bool Mean::GetKeepDims() const { return this->primitive->value_as_Mean()->keepDims(); }
+
 void Mean::SetAxis(const std::vector<int> &axis) {}
 void Mean::SetKeepDims(bool keep_dims) {}
+#endif
 }  // namespace mindspore

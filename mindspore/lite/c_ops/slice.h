@@ -29,7 +29,16 @@
 #define LITE_MINDSPORE_LITE_C_OPS_SLICE_H_
 
 namespace mindspore {
-class Slice : public PrimitiveC {
+class SliceOp : public PrimitiveC {
+ public:
+  explicit SliceOp(schema::Primitive *primitive) : PrimitiveC(primitive) {}
+  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
+  int GetFormat() const;
+  std::vector<int> GetBegin() const;
+  std::vector<int> GetSize() const;
+  void SetFormat(int format);
+  void SetBegin(const std::vector<int> &begin);
+  void SetSize(const std::vector<int> &size);
 };
 }  // namespace mindspore
 

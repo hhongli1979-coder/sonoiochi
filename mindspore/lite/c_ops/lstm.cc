@@ -15,7 +15,17 @@
  */
 
 #include "lstm.h"
+
 namespace mindspore {
+#ifdef PRIMITIVE_WRITEABLE
+bool Lstm::GetBidirection() const { return this->primitive->value.AsLstm()->bidirection; }
+
+void Lstm::SetBidirection(bool bidirection) { this->primitive->value.AsLstm()->bidirection = bidirection; }
+
+#else
+
 bool Lstm::GetBidirection() const { return this->primitive->value_as_Lstm()->bidirection(); }
+
 void Lstm::SetBidirection(bool bidirection) {}
+#endif
 }  // namespace mindspore

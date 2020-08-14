@@ -33,10 +33,9 @@ class Split : public PrimitiveC {
  public:
   explicit Split(schema::Primitive *primitive) : PrimitiveC(primitive) {}
   int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
-
   int GetNumberSplit() const;
-  int GetSplitDim() const;
   std::vector<int> GetSizeSplits() const;
+  int GetSplitDim() const;
   void SetNumberSplit(int number_split);
   void SetSizeSplits(const std::vector<int> &size_splits);
   void SetSplitDim(int split_dim);

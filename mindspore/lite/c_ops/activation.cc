@@ -15,10 +15,21 @@
  */
 
 #include "activation.h"
-namespace mindspore {
-float Activation::GetAlpha() const { return this->primitive->value_as_Activation()->alpha(); }
-int Activation::GetActivationType() const { return this->primitive->value_as_Activation()->type(); }
-void Activation::SetAlpha(float alpha) {}
-void Activation::SetActivationType() {}
 
+namespace mindspore {
+#ifdef PRIMITIVE_WRITEABLE
+int Activation::GetType() const { return this->primitive->value.AsActivation()->type; }
+float Activation::GetAlpha() const { return this->primitive->value.AsActivation()->alpha; }
+
+void Activation::SetType(int type) { this->primitive->value.AsActivation()->type = (schema::ActivationType)type; }
+void Activation::SetAlpha(float alpha) { this->primitive->value.AsActivation()->alpha = alpha; }
+
+#else
+
+int Activation::GetType() const { return this->primitive->value_as_Activation()->type(); }
+float Activation::GetAlpha() const { return this->primitive->value_as_Activation()->alpha(); }
+
+void Activation::SetType(int type) {}
+void Activation::SetAlpha(float alpha) {}
+#endif
 }  // namespace mindspore

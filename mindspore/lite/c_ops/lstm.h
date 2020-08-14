@@ -32,11 +32,10 @@ namespace mindspore {
 class Lstm : public PrimitiveC {
  public:
   explicit Lstm(schema::Primitive *primitive) : PrimitiveC(primitive) {}
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs, std::vector<lite::tensor::Tensor *> outputs) override;
+  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
   bool GetBidirection() const;
   void SetBidirection(bool bidirection);
 };
-
 }  // namespace mindspore
 
 #endif  // LITE_MINDSPORE_LITE_C_OPS_LSTM_H_

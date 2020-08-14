@@ -15,7 +15,20 @@
  */
 
 #include "reverse.h"
+
 namespace mindspore {
-std::vector<int> Reverse::GetAxis() const {return this->primitive->value_as_Reverse()->axis(); }
+#ifdef PRIMITIVE_WRITEABLE
+std::vector<int> Reverse::GetAxis() const { return this->primitive->value.AsReverse()->axis; }
+
+void Reverse::SetAxis(const std::vector<int> &axis) { this->primitive->value.AsReverse()->axis = axis; }
+
+#else
+
+std::vector<int> Reverse::GetAxis() const {
+  auto fb_vector = this->primitive->value_as_Reverse()->axis();
+  return std::vector<int>(fb_vector->begin(), fb_vector->end());
+}
+
 void Reverse::SetAxis(const std::vector<int> &axis) {}
+#endif
 }  // namespace mindspore

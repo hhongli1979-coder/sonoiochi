@@ -15,9 +15,31 @@
  */
 
 #include "space_to_batch.h"
+
 namespace mindspore {
-std::vector<int> SpaceToBatch::GetBlockShape() const { return this->primitive->value_as_SpaceToBatch()->blockShape(); }
-std::vector<int> SpaceToBatch::GetPaddings() const { return this->primitive->value_as_SpaceToBatch()->paddings(); }
-void SpaceToBatch::SetBlockShape(const std::vector<int> &blockShape) {}
+#ifdef PRIMITIVE_WRITEABLE
+std::vector<int> SpaceToBatch::GetBlockShape() const { return this->primitive->value.AsSpaceToBatch()->blockShape; }
+std::vector<int> SpaceToBatch::GetPaddings() const { return this->primitive->value.AsSpaceToBatch()->paddings; }
+
+void SpaceToBatch::SetBlockShape(const std::vector<int> &block_shape) {
+  this->primitive->value.AsSpaceToBatch()->blockShape = block_shape;
+}
+void SpaceToBatch::SetPaddings(const std::vector<int> &paddings) {
+  this->primitive->value.AsSpaceToBatch()->paddings = paddings;
+}
+
+#else
+
+std::vector<int> SpaceToBatch::GetBlockShape() const {
+  auto fb_vector = this->primitive->value_as_SpaceToBatch()->blockShape();
+  return std::vector<int>(fb_vector->begin(), fb_vector->end());
+}
+std::vector<int> SpaceToBatch::GetPaddings() const {
+  auto fb_vector = this->primitive->value_as_SpaceToBatch()->paddings();
+  return std::vector<int>(fb_vector->begin(), fb_vector->end());
+}
+
+void SpaceToBatch::SetBlockShape(const std::vector<int> &block_shape) {}
 void SpaceToBatch::SetPaddings(const std::vector<int> &paddings) {}
+#endif
 }  // namespace mindspore

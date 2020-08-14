@@ -32,11 +32,11 @@ namespace mindspore {
 class DepthToSpace : public PrimitiveC {
  public:
   explicit DepthToSpace(schema::Primitive *primitive) : PrimitiveC(primitive) {}
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs, std::vector<lite::tensor::Tensor *> outputs) override;
+  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
   int GetBlockSize() const;
   int GetFormat() const;
-  void SetFormat(int format);
   void SetBlockSize(int block_size);
+  void SetFormat(int format);
 };
 }  // namespace mindspore
 

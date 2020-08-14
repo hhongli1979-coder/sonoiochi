@@ -32,7 +32,7 @@ namespace mindspore {
 class QuantDTypeCast : public PrimitiveC {
  public:
   explicit QuantDTypeCast(schema::Primitive *primitive) : PrimitiveC(primitive) {}
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs, std::vector<lite::tensor::Tensor *> outputs) override;
+  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
   int GetSrcT() const;
   int GetDstT() const;
   void SetSrcT(int src_t);

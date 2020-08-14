@@ -15,9 +15,21 @@
  */
 
 #include "unstack.h"
+
 namespace mindspore {
-int Unstack::GetAxis() const { this->primitive->value_as_Unstack()->axis(); }
-int Unstack::GetNum() const { this->primitive->value_as_Unstack()->num(); }
+#ifdef PRIMITIVE_WRITEABLE
+int Unstack::GetNum() const { return this->primitive->value.AsUnstack()->num; }
+int Unstack::GetAxis() const { return this->primitive->value.AsUnstack()->axis; }
+
+void Unstack::SetNum(int num) { this->primitive->value.AsUnstack()->num = num; }
+void Unstack::SetAxis(int axis) { this->primitive->value.AsUnstack()->axis = axis; }
+
+#else
+
+int Unstack::GetNum() const { return this->primitive->value_as_Unstack()->num(); }
+int Unstack::GetAxis() const { return this->primitive->value_as_Unstack()->axis(); }
+
+void Unstack::SetNum(int num) {}
 void Unstack::SetAxis(int axis) {}
-void Unstack::SetNums(int num) {}
+#endif
 }  // namespace mindspore

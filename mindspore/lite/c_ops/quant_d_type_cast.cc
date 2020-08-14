@@ -15,9 +15,21 @@
  */
 
 #include "quant_d_type_cast.h"
+
 namespace mindspore {
+#ifdef PRIMITIVE_WRITEABLE
+int QuantDTypeCast::GetSrcT() const { return this->primitive->value.AsQuantDTypeCast()->srcT; }
+int QuantDTypeCast::GetDstT() const { return this->primitive->value.AsQuantDTypeCast()->dstT; }
+
+void QuantDTypeCast::SetSrcT(int src_t) { this->primitive->value.AsQuantDTypeCast()->srcT = src_t; }
+void QuantDTypeCast::SetDstT(int dst_t) { this->primitive->value.AsQuantDTypeCast()->dstT = dst_t; }
+
+#else
+
 int QuantDTypeCast::GetSrcT() const { return this->primitive->value_as_QuantDTypeCast()->srcT(); }
 int QuantDTypeCast::GetDstT() const { return this->primitive->value_as_QuantDTypeCast()->dstT(); }
+
 void QuantDTypeCast::SetSrcT(int src_t) {}
 void QuantDTypeCast::SetDstT(int dst_t) {}
+#endif
 }  // namespace mindspore

@@ -32,8 +32,7 @@ namespace mindspore {
 class PriorBox : public PrimitiveC {
  public:
   explicit PriorBox(schema::Primitive *primitive) : PrimitiveC(primitive) {}
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs, std::vector<lite::tensor::Tensor *> outputs) override;
-
+  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
   std::vector<int> GetMinSizes() const;
   std::vector<int> GetMaxSizes() const;
   std::vector<float> GetAspectRatios() const;
@@ -45,7 +44,6 @@ class PriorBox : public PrimitiveC {
   bool GetClip() const;
   bool GetFlip() const;
   float GetOffset() const;
-
   void SetMinSizes(const std::vector<int> &min_sizes);
   void SetMaxSizes(const std::vector<int> &max_sizes);
   void SetAspectRatios(const std::vector<float> &aspect_ratios);

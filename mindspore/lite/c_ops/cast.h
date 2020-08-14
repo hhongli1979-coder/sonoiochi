@@ -28,7 +28,7 @@
 #ifndef LITE_MINDSPORE_LITE_C_OPS_CAST_H_
 #define LITE_MINDSPORE_LITE_C_OPS_CAST_H_
 
-namespace mindspore{
+namespace mindspore {
 class Cast : public PrimitiveC {
  public:
   explicit Cast(schema::Primitive *primitive) : PrimitiveC(primitive) {}
@@ -38,6 +38,6 @@ class Cast : public PrimitiveC {
   void SetSrcT(int src_t);
   void SetDstT(int dst_t);
 };
-}
+}  // namespace mindspore
 
 #endif  // LITE_MINDSPORE_LITE_C_OPS_CAST_H_

@@ -15,9 +15,24 @@
  */
 
 #include "transpose.h"
+
 namespace mindspore {
-std::vector<int> Transpose::GetPerm() const { return this->primitive->value_as_Transpose()->perm(); }
+#ifdef PRIMITIVE_WRITEABLE
+std::vector<int> Transpose::GetPerm() const { return this->primitive->value.AsTranspose()->perm; }
+bool Transpose::GetConjugate() const { return this->primitive->value.AsTranspose()->conjugate; }
+
+void Transpose::SetPerm(const std::vector<int> &perm) { this->primitive->value.AsTranspose()->perm = perm; }
+void Transpose::SetConjugate(bool conjugate) { this->primitive->value.AsTranspose()->conjugate = conjugate; }
+
+#else
+
+std::vector<int> Transpose::GetPerm() const {
+  auto fb_vector = this->primitive->value_as_Transpose()->perm();
+  return std::vector<int>(fb_vector->begin(), fb_vector->end());
+}
 bool Transpose::GetConjugate() const { return this->primitive->value_as_Transpose()->conjugate(); }
+
 void Transpose::SetPerm(const std::vector<int> &perm) {}
 void Transpose::SetConjugate(bool conjugate) {}
+#endif
 }  // namespace mindspore

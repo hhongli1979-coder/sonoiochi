@@ -25,28 +25,17 @@
 #include "schema/model_generated.h"
 #endif
 
-#ifndef LITE_MINDSPORE_LITE_C_OPS_ARG_MIN_H_
-#define LITE_MINDSPORE_LITE_C_OPS_ARG_MIN_H_
+#ifndef LITE_MINDSPORE_LITE_C_OPS_LEAKY_RE_L_U_H_
+#define LITE_MINDSPORE_LITE_C_OPS_LEAKY_RE_L_U_H_
 
-namespace mindspore{
-class ArgMin : public PrimitiveC {
+namespace mindspore {
+class LeakyReLU : public PrimitiveC {
  public:
-  explicit ArgMin(schema::Primitive *primitive) : PrimitiveC(primitive) {}
-  const schema::ArgMin *GetAttribute() const { return this->primitive->value_as_ArgMin(); }
+  explicit LeakyReLU(schema::Primitive *primitive) : PrimitiveC(primitive) {}
   int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
-
-  int GetAxis() const;
-  int GetOutMaxValue() const;
-  int GetTopK() const;
-  bool GetKeepDims() const;
-  int GetAxisType() const;
-
-  void SetAxis(int axis);
-  void SetOutMaxValue(bool out_max_value);
-  void SetTopK(int topk);
-  void SetKeepDims(bool keep_dims);
-  void SetAxisType(int axis_type);
+  float GetNegativeSlope() const;
+  void SetNegativeSlope(float negative_slope);
 };
-}
+}  // namespace mindspore
 
-#endif  // LITE_MINDSPORE_LITE_C_OPS_ARG_MIN_H_
+#endif  // LITE_MINDSPORE_LITE_C_OPS_LEAKY_RE_L_U_H_

@@ -15,9 +15,24 @@
  */
 
 #include "reshape.h"
+
 namespace mindspore {
-std::vector<int> Reshape::GetShape() const { return this->primitive->value_as_Reshape()->shape(); }
+#ifdef PRIMITIVE_WRITEABLE
+int Reshape::GetFormat() const { return this->primitive->value.AsReshape()->format; }
+std::vector<long> Reshape::GetShape() const { return this->primitive->value.AsReshape()->shape; }
+
+void Reshape::SetFormat(int format) { this->primitive->value.AsReshape()->format = format; }
+void Reshape::SetShape(const std::vector<long> &shape) { this->primitive->value.AsReshape()->shape = shape; }
+
+#else
+
 int Reshape::GetFormat() const { return this->primitive->value_as_Reshape()->format(); }
-void Reshape::SetShape(const std::vector<int> &shape) {}
+std::vector<long> Reshape::GetShape() const {
+  auto fb_vector = this->primitive->value_as_Reshape()->shape();
+  return std::vector<long>(fb_vector->begin(), fb_vector->end());
+}
+
 void Reshape::SetFormat(int format) {}
+void Reshape::SetShape(const std::vector<long> &shape) {}
+#endif
 }  // namespace mindspore

@@ -32,7 +32,7 @@ namespace mindspore {
 class OneHot : public PrimitiveC {
  public:
   explicit OneHot(schema::Primitive *primitive) : PrimitiveC(primitive) {}
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs, std::vector<lite::tensor::Tensor *> outputs) override;
+  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
   int GetAxis() const;
   void SetAxis(int axis);
 };

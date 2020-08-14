@@ -24,21 +24,24 @@
 #else
 #include "schema/model_generated.h"
 #endif
+
+#ifndef LITE_MINDSPORE_LITE_C_OPS_SPACE_TO_BATCH_H_
+#define LITE_MINDSPORE_LITE_C_OPS_SPACE_TO_BATCH_H_
+
 namespace mindspore {
 class SpaceToBatch : public PrimitiveC {
  public:
   explicit SpaceToBatch(schema::Primitive *primitive) : PrimitiveC(primitive) {}
-  const schema::SpaceToBatch *GetAttribute() const { return this->primitive->value_as_SpaceToBatch(); }
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs, std::vector<lite::tensor::Tensor *> outputs) override;
+  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
+  std::vector<int> GetBlockShape() const;
+  std::vector<int> GetPaddings() const;
+  void SetBlockShape(const std::vector<int> &block_shape);
+  void SetPaddings(const std::vector<int> &paddings);
+
   std::vector<int> BlockSizes() { return block_sizes_; }
   std::vector<int> Paddings() { return block_sizes_; }
   std::vector<int> InShape() { return block_sizes_; }
   std::vector<int> PaddedInShape() { return block_sizes_; }
-
-  std::vector<int> GetBlockShape() const;
-  void SetBlockShape(const std::vector<int> &blockShape);
-  std::vector<int> GetPaddings() const;
-  void SetPaddings(const std::vector<int> &paddings);
 
  private:
   std::vector<int> block_sizes_;
@@ -47,7 +50,5 @@ class SpaceToBatch : public PrimitiveC {
   std::vector<int> padded_in_shape_;
 };
 }  // namespace mindspore
-#ifndef LITE_MINDSPORE_LITE_C_OPS_SPACE_TO_BATCH_H_
-#define LITE_MINDSPORE_LITE_C_OPS_SPACE_TO_BATCH_H_
 
 #endif  // LITE_MINDSPORE_LITE_C_OPS_SPACE_TO_BATCH_H_

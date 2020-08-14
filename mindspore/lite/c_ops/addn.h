@@ -25,8 +25,8 @@
 #include "schema/model_generated.h"
 #endif
 
-#ifndef LITE_MINDSPORE_LITE_C_OPS_ADDN_H_
-#define LITE_MINDSPORE_LITE_C_OPS_ADDN_H_
+#ifndef LITE_MINDSPORE_LITE_C_OPS_ADD_N_H_
+#define LITE_MINDSPORE_LITE_C_OPS_ADD_N_H_
 
 namespace mindspore {
 class AddN : public PrimitiveC {
@@ -38,4 +38,4 @@ class AddN : public PrimitiveC {
 };
 }  // namespace mindspore
 
-#endif  // LITE_MINDSPORE_LITE_C_OPS_ADDN_H_
+#endif  // LITE_MINDSPORE_LITE_C_OPS_ADD_N_H_

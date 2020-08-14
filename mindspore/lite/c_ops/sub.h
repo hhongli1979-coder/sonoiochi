@@ -19,22 +19,25 @@
 #include <cmath>
 #include "ir/dtype/type_id.h"
 #include "mindspore/lite/c_ops/primitive_c.h"
+#include "c_ops/arithmetic.h"
+
 #ifdef PRIMITIVE_WRITEABLE
 #include "schema/inner/model_generated.h"
 #else
 #include "schema/model_generated.h"
 #endif
 
-#ifndef LITE_MINDSPORE_LITE_C_OPS_SHAPE_H_
-#define LITE_MINDSPORE_LITE_C_OPS_SHAPE_H_
+#ifndef LITE_MINDSPORE_LITE_C_OPS_SUB_H_
+#define LITE_MINDSPORE_LITE_C_OPS_SUB_H_
 
 namespace mindspore {
-class Shape : public PrimitiveC {
+class Sub : public Arithmetic {
  public:
-  explicit Shape(schema::Primitive *primitive) : PrimitiveC(primitive) {}
-  const schema::Shape *GetAttribute() const { return this->primitive->value_as_Shape(); }
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs, std::vector<lite::tensor::Tensor *> outputs) override;
+  explicit Sub(schema::Primitive *primitive) : Arithmetic(primitive) {}
+  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
+  int GetActivationType() const;
+  void SetActivationType(int activation_type);
 };
 }  // namespace mindspore
 
-#endif  // LITE_MINDSPORE_LITE_C_OPS_SHAPE_H_
+#endif  // LITE_MINDSPORE_LITE_C_OPS_SUB_H_

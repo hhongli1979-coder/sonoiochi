@@ -15,9 +15,21 @@
  */
 
 #include "space_to_depth.h"
+
 namespace mindspore {
+#ifdef PRIMITIVE_WRITEABLE
+int SpaceToDepth::GetBlockSize() const { return this->primitive->value.AsSpaceToDepth()->blockSize; }
+int SpaceToDepth::GetFormat() const { return this->primitive->value.AsSpaceToDepth()->format; }
+
+void SpaceToDepth::SetBlockSize(int block_size) { this->primitive->value.AsSpaceToDepth()->blockSize = block_size; }
+void SpaceToDepth::SetFormat(int format) { this->primitive->value.AsSpaceToDepth()->format = format; }
+
+#else
+
 int SpaceToDepth::GetBlockSize() const { return this->primitive->value_as_SpaceToDepth()->blockSize(); }
 int SpaceToDepth::GetFormat() const { return this->primitive->value_as_SpaceToDepth()->format(); }
+
 void SpaceToDepth::SetBlockSize(int block_size) {}
 void SpaceToDepth::SetFormat(int format) {}
+#endif
 }  // namespace mindspore

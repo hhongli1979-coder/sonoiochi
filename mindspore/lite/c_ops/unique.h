@@ -32,10 +32,9 @@ namespace mindspore {
 class Unique : public PrimitiveC {
  public:
   explicit Unique(schema::Primitive *primitive) : PrimitiveC(primitive) {}
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs, std::vector<lite::tensor::Tensor *> outputs) override;
-
+  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
   int GetOutType() const;
-  void SetOutType(int outType);
+  void SetOutType(int out_type);
 };
 }  // namespace mindspore
 

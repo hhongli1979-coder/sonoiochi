@@ -15,44 +15,91 @@
  */
 
 #include "depthwise_conv2d.h"
-namespace mindspore{
 
-int DepthwiseConv2D::PadUp() const { return this->pad_u_; }
-int DepthwiseConv2D::PadDown() const { return this->pad_d_; }
-int DepthwiseConv2D::PadLeft() const { return this->pad_l_; }
-int DepthwiseConv2D::PadRight() const { return this->pad_r_; }
+namespace mindspore {
+#ifdef PRIMITIVE_WRITEABLE
+int DepthwiseConv2D::GetFormat() const { return this->primitive->value.AsDepthwiseConv2D()->format; }
+int DepthwiseConv2D::GetChannelIn() const { return this->primitive->value.AsDepthwiseConv2D()->channelIn; }
+int DepthwiseConv2D::GetChannelMultiplier() const {
+  return this->primitive->value.AsDepthwiseConv2D()->channelMultiplier;
+}
+int DepthwiseConv2D::GetKernelW() const { return this->primitive->value.AsDepthwiseConv2D()->kernelW; }
+int DepthwiseConv2D::GetKernelH() const { return this->primitive->value.AsDepthwiseConv2D()->kernelH; }
+int DepthwiseConv2D::GetStrideW() const { return this->primitive->value.AsDepthwiseConv2D()->strideW; }
+int DepthwiseConv2D::GetStrideH() const { return this->primitive->value.AsDepthwiseConv2D()->strideH; }
+int DepthwiseConv2D::GetPadMode() const { return this->primitive->value.AsDepthwiseConv2D()->padMode; }
+int DepthwiseConv2D::GetPadUp() const { return this->primitive->value.AsDepthwiseConv2D()->padUp; }
+int DepthwiseConv2D::GetPadDown() const { return this->primitive->value.AsDepthwiseConv2D()->padDown; }
+int DepthwiseConv2D::GetPadLeft() const { return this->primitive->value.AsDepthwiseConv2D()->padLeft; }
+int DepthwiseConv2D::GetPadRight() const { return this->primitive->value.AsDepthwiseConv2D()->padRight; }
+int DepthwiseConv2D::GetDilateW() const { return this->primitive->value.AsDepthwiseConv2D()->dilateW; }
+int DepthwiseConv2D::GetDilateH() const { return this->primitive->value.AsDepthwiseConv2D()->dilateH; }
+bool DepthwiseConv2D::GetHasBias() const { return this->primitive->value.AsDepthwiseConv2D()->hasBias; }
+int DepthwiseConv2D::GetActivationType() const { return this->primitive->value.AsDepthwiseConv2D()->activationType; }
 
+void DepthwiseConv2D::SetFormat(int format) {
+  this->primitive->value.AsDepthwiseConv2D()->format = (schema::Format)format;
+}
+void DepthwiseConv2D::SetChannelIn(int channel_in) {
+  this->primitive->value.AsDepthwiseConv2D()->channelIn = channel_in;
+}
+void DepthwiseConv2D::SetChannelMultiplier(int channel_multiplier) {
+  this->primitive->value.AsDepthwiseConv2D()->channelMultiplier = channel_multiplier;
+}
+void DepthwiseConv2D::SetKernelW(int kernel_w) { this->primitive->value.AsDepthwiseConv2D()->kernelW = kernel_w; }
+void DepthwiseConv2D::SetKernelH(int kernel_h) { this->primitive->value.AsDepthwiseConv2D()->kernelH = kernel_h; }
+void DepthwiseConv2D::SetStrideW(int stride_w) { this->primitive->value.AsDepthwiseConv2D()->strideW = stride_w; }
+void DepthwiseConv2D::SetStrideH(int stride_h) { this->primitive->value.AsDepthwiseConv2D()->strideH = stride_h; }
+void DepthwiseConv2D::SetPadMode(int pad_mode) {
+  this->primitive->value.AsDepthwiseConv2D()->padMode = (schema::PadMode)pad_mode;
+}
+void DepthwiseConv2D::SetPadUp(int pad_up) { this->primitive->value.AsDepthwiseConv2D()->padUp = pad_up; }
+void DepthwiseConv2D::SetPadDown(int pad_down) { this->primitive->value.AsDepthwiseConv2D()->padDown = pad_down; }
+void DepthwiseConv2D::SetPadLeft(int pad_left) { this->primitive->value.AsDepthwiseConv2D()->padLeft = pad_left; }
+void DepthwiseConv2D::SetPadRight(int pad_right) { this->primitive->value.AsDepthwiseConv2D()->padRight = pad_right; }
+void DepthwiseConv2D::SetDilateW(int dilate_w) { this->primitive->value.AsDepthwiseConv2D()->dilateW = dilate_w; }
+void DepthwiseConv2D::SetDilateH(int dilate_h) { this->primitive->value.AsDepthwiseConv2D()->dilateH = dilate_h; }
+void DepthwiseConv2D::SetHasBias(bool has_bias) { this->primitive->value.AsDepthwiseConv2D()->hasBias = has_bias; }
+void DepthwiseConv2D::SetActivationType(int activation_type) {
+  this->primitive->value.AsDepthwiseConv2D()->activationType = (schema::ActivationType)activation_type;
+}
+
+#else
+
+int DepthwiseConv2D::GetFormat() const { return this->primitive->value_as_DepthwiseConv2D()->format(); }
+int DepthwiseConv2D::GetChannelIn() const { return this->primitive->value_as_DepthwiseConv2D()->channelIn(); }
+int DepthwiseConv2D::GetChannelMultiplier() const {
+  return this->primitive->value_as_DepthwiseConv2D()->channelMultiplier();
+}
 int DepthwiseConv2D::GetKernelW() const { return this->primitive->value_as_DepthwiseConv2D()->kernelW(); }
 int DepthwiseConv2D::GetKernelH() const { return this->primitive->value_as_DepthwiseConv2D()->kernelH(); }
 int DepthwiseConv2D::GetStrideW() const { return this->primitive->value_as_DepthwiseConv2D()->strideW(); }
 int DepthwiseConv2D::GetStrideH() const { return this->primitive->value_as_DepthwiseConv2D()->strideH(); }
-int DepthwiseConv2D::GetPadRight() const { return this->primitive->value_as_DepthwiseConv2D()->padRight(); }
-int DepthwiseConv2D::GetPadLeft() const { return this->primitive->value_as_DepthwiseConv2D()->padLeft(); }
-int DepthwiseConv2D::GetPadDown() const { return this->primitive->value_as_DepthwiseConv2D()->padDown(); }
-int DepthwiseConv2D::GetPadUp() const { return this->primitive->value_as_DepthwiseConv2D()->padUp(); }
-int DepthwiseConv2D::GetDilateH() const { return this->primitive->value_as_DepthwiseConv2D()->dilateH(); }
-int DepthwiseConv2D::GetDilateW() const { return this->primitive->value_as_DepthwiseConv2D()->dilateW(); }
-int DepthwiseConv2D::GetChannelIn() const { return this->primitive->value_as_DepthwiseConv2D()->channelIn(); }
-int DepthwiseConv2D::GetChannelMultiplier() const { return this->primitive->value_as_DepthwiseConv2D()->channelMultiplier(); }
-bool DepthwiseConv2D::GetHasBias() const { return this->primitive->value_as_DepthwiseConv2D()->hasBias(); }
 int DepthwiseConv2D::GetPadMode() const { return this->primitive->value_as_DepthwiseConv2D()->padMode(); }
+int DepthwiseConv2D::GetPadUp() const { return this->primitive->value_as_DepthwiseConv2D()->padUp(); }
+int DepthwiseConv2D::GetPadDown() const { return this->primitive->value_as_DepthwiseConv2D()->padDown(); }
+int DepthwiseConv2D::GetPadLeft() const { return this->primitive->value_as_DepthwiseConv2D()->padLeft(); }
+int DepthwiseConv2D::GetPadRight() const { return this->primitive->value_as_DepthwiseConv2D()->padRight(); }
+int DepthwiseConv2D::GetDilateW() const { return this->primitive->value_as_DepthwiseConv2D()->dilateW(); }
+int DepthwiseConv2D::GetDilateH() const { return this->primitive->value_as_DepthwiseConv2D()->dilateH(); }
+bool DepthwiseConv2D::GetHasBias() const { return this->primitive->value_as_DepthwiseConv2D()->hasBias(); }
 int DepthwiseConv2D::GetActivationType() const { return this->primitive->value_as_DepthwiseConv2D()->activationType(); }
-int DepthwiseConv2D::GetFormat() const { return this->primitive->value_as_DepthwiseConv2D()->format(); }
 
+void DepthwiseConv2D::SetFormat(int format) {}
+void DepthwiseConv2D::SetChannelIn(int channel_in) {}
+void DepthwiseConv2D::SetChannelMultiplier(int channel_multiplier) {}
 void DepthwiseConv2D::SetKernelW(int kernel_w) {}
 void DepthwiseConv2D::SetKernelH(int kernel_h) {}
 void DepthwiseConv2D::SetStrideW(int stride_w) {}
-void DepthwiseConv2D::SetStrideH(int stride_j) {}
-void DepthwiseConv2D::SetPadRight(int pad_right) {}
-void DepthwiseConv2D::SetPadLeft(int pad_left) {}
-void DepthwiseConv2D::SetPadDown(int pad_down) {}
-void DepthwiseConv2D::SetPadUp(int pad_up) {}
-void DepthwiseConv2D::SetDilateH(int dilate_h) {}
-void DepthwiseConv2D::SetDilateW(int dilate_w) {}
-void DepthwiseConv2D::SetChannelIn(int chanel_in) {}
-void DepthwiseConv2D::SetChannelMultiplier(int channel_multiplier) {}
-void DepthwiseConv2D::SetHasBias(bool has_bias) {}
+void DepthwiseConv2D::SetStrideH(int stride_h) {}
 void DepthwiseConv2D::SetPadMode(int pad_mode) {}
+void DepthwiseConv2D::SetPadUp(int pad_up) {}
+void DepthwiseConv2D::SetPadDown(int pad_down) {}
+void DepthwiseConv2D::SetPadLeft(int pad_left) {}
+void DepthwiseConv2D::SetPadRight(int pad_right) {}
+void DepthwiseConv2D::SetDilateW(int dilate_w) {}
+void DepthwiseConv2D::SetDilateH(int dilate_h) {}
+void DepthwiseConv2D::SetHasBias(bool has_bias) {}
 void DepthwiseConv2D::SetActivationType(int activation_type) {}
-void DepthwiseConv2D::SetFormat(int format) {}
-}
+#endif
+}  // namespace mindspore

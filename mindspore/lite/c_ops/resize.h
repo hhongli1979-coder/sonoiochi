@@ -32,9 +32,7 @@ namespace mindspore {
 class Resize : public PrimitiveC {
  public:
   explicit Resize(schema::Primitive *primitive) : PrimitiveC(primitive) {}
-  const schema::Resize *GetAttrbute() const { return this->primitive->value_as_Resize(); }
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs, std::vector<lite::tensor::Tensor *> outputs) override;
-
+  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
   int GetFormat() const;
   int GetMethod() const;
   long GetNewHeight() const;
@@ -43,8 +41,8 @@ class Resize : public PrimitiveC {
   bool GetPreserveAspectRatio() const;
   void SetFormat(int format);
   void SetMethod(int method);
-  void SetNewHeight(long newHeight);
-  void SetNewWidth(long newHeight);
+  void SetNewHeight(long new_height);
+  void SetNewWidth(long new_width);
   void SetAlignCorners(bool align_corners);
   void SetPreserveAspectRatio(bool preserve_aspect_ratio);
 };

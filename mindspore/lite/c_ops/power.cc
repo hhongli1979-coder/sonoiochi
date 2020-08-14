@@ -15,11 +15,25 @@
  */
 
 #include "power.h"
-namespace mindspore{
-float Power::GetPower() const{this->primitive->value_as_Power()->power();}
-float Power::GetScale() const{this->primitive->value_as_Power()->scale();}
-float Power::GetShift() const{this->primitive->value_as_Power()->shift();}
-void Power::SetScale(float scale){}
-void Power::SetPower(float power){}
-void Power::SetShift(float shift){}
-}
+
+namespace mindspore {
+#ifdef PRIMITIVE_WRITEABLE
+float Power::GetPower() const { return this->primitive->value.AsPower()->power; }
+float Power::GetScale() const { return this->primitive->value.AsPower()->scale; }
+float Power::GetShift() const { return this->primitive->value.AsPower()->shift; }
+
+void Power::SetPower(float power) { this->primitive->value.AsPower()->power = power; }
+void Power::SetScale(float scale) { this->primitive->value.AsPower()->scale = scale; }
+void Power::SetShift(float shift) { this->primitive->value.AsPower()->shift = shift; }
+
+#else
+
+float Power::GetPower() const { return this->primitive->value_as_Power()->power(); }
+float Power::GetScale() const { return this->primitive->value_as_Power()->scale(); }
+float Power::GetShift() const { return this->primitive->value_as_Power()->shift(); }
+
+void Power::SetPower(float power) {}
+void Power::SetScale(float scale) {}
+void Power::SetShift(float shift) {}
+#endif
+}  // namespace mindspore

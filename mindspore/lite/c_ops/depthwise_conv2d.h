@@ -25,54 +25,51 @@
 #include "schema/model_generated.h"
 #endif
 
-#ifndef LITE_MINDSPORE_LITE_C_OPS_DEPTHWISE_CONV2D_H_
-#define LITE_MINDSPORE_LITE_C_OPS_DEPTHWISE_CONV2D_H_
+#ifndef LITE_MINDSPORE_LITE_C_OPS_DEPTHWISE_CONV2_D_H_
+#define LITE_MINDSPORE_LITE_C_OPS_DEPTHWISE_CONV2_D_H_
 
-namespace mindspore{
+namespace mindspore {
 class DepthwiseConv2D : public PrimitiveC {
  public:
   explicit DepthwiseConv2D(schema::Primitive *primitive) : PrimitiveC(primitive) {}
-  const schema::DepthwiseConv2D *GetAttribute() const { return this->primitive->value_as_DepthwiseConv2D(); }
   int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
-  int PadUp() const;
-  int PadDown() const;
-  int PadLeft() const;
-  int PadRight() const;
-
+  int GetFormat() const;
+  int GetChannelIn() const;
+  int GetChannelMultiplier() const;
   int GetKernelW() const;
   int GetKernelH() const;
   int GetStrideW() const;
   int GetStrideH() const;
-  int GetPadRight() const;
-  int GetPadLeft() const;
-  int GetPadDown() const;
-  int GetPadUp() const;
-  int GetDilateH() const;
-  int GetDilateW() const;
-  int GetChannelIn() const;
-  int GetChannelMultiplier() const;
-  bool GetHasBias() const;
   int GetPadMode() const;
+  int GetPadUp() const;
+  int GetPadDown() const;
+  int GetPadLeft() const;
+  int GetPadRight() const;
+  int GetDilateW() const;
+  int GetDilateH() const;
+  bool GetHasBias() const;
   int GetActivationType() const;
-  int GetFormat() const;
-
+  void SetFormat(int format);
+  void SetChannelIn(int channel_in);
+  void SetChannelMultiplier(int channel_multiplier);
   void SetKernelW(int kernel_w);
   void SetKernelH(int kernel_h);
   void SetStrideW(int stride_w);
-  void SetStrideH(int stride_j);
-  void SetPadRight(int pad_right);
-  void SetPadLeft(int pad_left);
-  void SetPadDown(int pad_down);
-  void SetPadUp(int pad_up);
-  void SetDilateH(int dilate_h);
-  void SetDilateW(int dilate_w);
-  void SetChannelIn(int chanel_in);
-  void SetChannelMultiplier(int channel_multiplier);
-  void SetHasBias(bool has_bias);
+  void SetStrideH(int stride_h);
   void SetPadMode(int pad_mode);
+  void SetPadUp(int pad_up);
+  void SetPadDown(int pad_down);
+  void SetPadLeft(int pad_left);
+  void SetPadRight(int pad_right);
+  void SetDilateW(int dilate_w);
+  void SetDilateH(int dilate_h);
+  void SetHasBias(bool has_bias);
   void SetActivationType(int activation_type);
-  void SetFormat(int format);
 
+  int PadUp() const { return this->pad_u_; }
+  int PadDown() const { return this->pad_d_; }
+  int PadLeft() const { return this->pad_l_; }
+  int PadRight() const { return this->pad_r_; }
 
  protected:
   int pad_u_ = 0;
@@ -80,6 +77,6 @@ class DepthwiseConv2D : public PrimitiveC {
   int pad_l_ = 0;
   int pad_r_ = 0;
 };
-}
+}  // namespace mindspore
 
-#endif  // LITE_MINDSPORE_LITE_C_OPS_DEPTHWISE_CONV2D_H_
+#endif  // LITE_MINDSPORE_LITE_C_OPS_DEPTHWISE_CONV2_D_H_

@@ -15,7 +15,17 @@
  */
 
 #include "batch_norm.h"
+
 namespace mindspore {
+#ifdef PRIMITIVE_WRITEABLE
+float BatchNorm::GetEpsilon() const { return this->primitive->value.AsBatchNorm()->epsilon; }
+
+void BatchNorm::SetEpsilon(float epsilon) { this->primitive->value.AsBatchNorm()->epsilon = epsilon; }
+
+#else
+
 float BatchNorm::GetEpsilon() const { return this->primitive->value_as_BatchNorm()->epsilon(); }
-void BatchNorm::SetEpsilon() {}
+
+void BatchNorm::SetEpsilon(float epsilon) {}
+#endif
 }  // namespace mindspore

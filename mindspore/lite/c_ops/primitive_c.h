@@ -44,7 +44,7 @@ class PrimitiveC : public Primitive {
 
  protected:
 #ifdef PRIMITIVE_WRITEABLE
-  schema::PrimitiveT *primitve;
+  schema::PrimitiveT *primitive;
 #else
   schema::Primitive *primitive;
 #endif

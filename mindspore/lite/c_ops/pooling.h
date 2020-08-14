@@ -33,11 +33,6 @@ class Pooling : public PrimitiveC {
  public:
   explicit Pooling(schema::Primitive *primitive) : PrimitiveC(primitive) {}
   int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
-  int PadUp() const;
-  int PadDown() const;
-  int PadLeft() const;
-  int PadRight() const;
-
   int GetFormat() const;
   int GetPoolingMode() const;
   bool GetGlobal() const;
@@ -45,26 +40,30 @@ class Pooling : public PrimitiveC {
   int GetWindowH() const;
   int GetStrideW() const;
   int GetStrideH() const;
-  int GetPadRight() const;
-  int GetPadLeft() const;
-  int GetPadDown() const;
-  int GetPadUp() const;
   int GetPadMode() const;
+  int GetPadUp() const;
+  int GetPadDown() const;
+  int GetPadLeft() const;
+  int GetPadRight() const;
   int GetRoundMode() const;
-
   void SetFormat(int format);
   void SetPoolingMode(int pooling_mode);
   void SetGlobal(bool global);
   void SetWindowW(int window_w);
   void SetWindowH(int window_h);
   void SetStrideW(int stride_w);
-  void SetStrideH(int stride_j);
-  void SetPadRight(int pad_right);
-  void SetPadLeft(int pad_left);
-  void SetPadDown(int pad_down);
-  void SetPadUp(int pad_up);
+  void SetStrideH(int stride_h);
   void SetPadMode(int pad_mode);
+  void SetPadUp(int pad_up);
+  void SetPadDown(int pad_down);
+  void SetPadLeft(int pad_left);
+  void SetPadRight(int pad_right);
   void SetRoundMode(int round_mode);
+
+  int PadUp() const { return this->pad_u_; }
+  int PadDown() const { return this->pad_d_; }
+  int PadLeft() const { return this->pad_l_; }
+  int PadRight() const { return this->pad_r_; }
 
  protected:
   int pad_u_ = 0;

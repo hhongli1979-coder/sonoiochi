@@ -33,14 +33,12 @@ class FullConnection : public PrimitiveC {
  public:
   explicit FullConnection(schema::Primitive *primitive) : PrimitiveC(primitive) {}
   int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
-
   bool GetHasBias() const;
   int GetAxis() const;
   bool GetUseAxis() const;
-
-  void SetHasBias();
-  void SetAxis();
-  void SetUseAxis();
+  void SetHasBias(bool has_bias);
+  void SetAxis(int axis);
+  void SetUseAxis(bool use_axis);
 };
 }  // namespace mindspore
 

@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#define PRIMITIVE_WRITEABLE
 #include <vector>
 #include <set>
 #include <cmath>
@@ -33,6 +32,7 @@ namespace mindspore {
 class Scale : public PrimitiveC {
  public:
   explicit Scale(schema::Primitive *primitive) : PrimitiveC(primitive) {}
+  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
   int GetAxis() const;
   void SetAxis(int axis);
 };

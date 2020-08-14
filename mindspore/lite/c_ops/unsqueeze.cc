@@ -15,7 +15,20 @@
  */
 
 #include "unsqueeze.h"
+
 namespace mindspore {
-std::vector<int> Unsqueeze::GetAxis() const { return this->primitive->value_as_Unsqueeze()->axis(); }
+#ifdef PRIMITIVE_WRITEABLE
+std::vector<int> Unsqueeze::GetAxis() const { return this->primitive->value.AsUnsqueeze()->axis; }
+
+void Unsqueeze::SetAxis(const std::vector<int> &axis) { this->primitive->value.AsUnsqueeze()->axis = axis; }
+
+#else
+
+std::vector<int> Unsqueeze::GetAxis() const {
+  auto fb_vector = this->primitive->value_as_Unsqueeze()->axis();
+  return std::vector<int>(fb_vector->begin(), fb_vector->end());
+}
+
 void Unsqueeze::SetAxis(const std::vector<int> &axis) {}
+#endif
 }  // namespace mindspore

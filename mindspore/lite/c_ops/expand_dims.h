@@ -32,7 +32,6 @@ namespace mindspore {
 class ExpandDims : public PrimitiveC {
  public:
   explicit ExpandDims(schema::Primitive *primitive) : PrimitiveC(primitive) {}
-  const schema::ExpandDims *GetAttribute() const { return this->primitive->value_as_ExpandDims(); }
   int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
   int GetDim() const;
   void SetDim(int dim);

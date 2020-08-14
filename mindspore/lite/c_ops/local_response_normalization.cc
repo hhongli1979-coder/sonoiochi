@@ -15,15 +15,53 @@
  */
 
 #include "local_response_normalization.h"
+
 namespace mindspore {
+#ifdef PRIMITIVE_WRITEABLE
 int LocalResponseNormalization::GetDepthRadius() const {
-  return this->primitive->value_as_LocalResponseNormalization()->depth_radius();
+  return this->primitive->value.AsLocalResponseNormalization()->depth_radius;
 }
-float LocalResponseNormalization::GetBias() const { return this->primitive->value_as_LocalResponseNormalization()->bias(); }
-float LocalResponseNormalization::GetAlpha() const { return this->primitive->value_as_LocalResponseNormalization()->alpha(); }
-float LocalResponseNormalization::GetBeta() const { return this->primitive->value_as_LocalResponseNormalization()->beta(); }
+float LocalResponseNormalization::GetBias() const {
+  return this->primitive->value.AsLocalResponseNormalization()->bias;
+}
+float LocalResponseNormalization::GetAlpha() const {
+  return this->primitive->value.AsLocalResponseNormalization()->alpha;
+}
+float LocalResponseNormalization::GetBeta() const {
+  return this->primitive->value.AsLocalResponseNormalization()->beta;
+}
+
+void LocalResponseNormalization::SetDepthRadius(int depth_radius) {
+  this->primitive->value.AsLocalResponseNormalization()->depth_radius = depth_radius;
+}
+void LocalResponseNormalization::SetBias(float bias) {
+  this->primitive->value.AsLocalResponseNormalization()->bias = bias;
+}
+void LocalResponseNormalization::SetAlpha(float alpha) {
+  this->primitive->value.AsLocalResponseNormalization()->alpha = alpha;
+}
+void LocalResponseNormalization::SetBeta(float beta) {
+  this->primitive->value.AsLocalResponseNormalization()->beta = beta;
+}
+
+#else
+
+int LocalResponseNormalization::GetDepthRadius() const {
+  return this->primitive->value_as_LocalResponseNormalization()->depthRadius();
+}
+float LocalResponseNormalization::GetBias() const {
+  return this->primitive->value_as_LocalResponseNormalization()->bias();
+}
+float LocalResponseNormalization::GetAlpha() const {
+  return this->primitive->value_as_LocalResponseNormalization()->alpha();
+}
+float LocalResponseNormalization::GetBeta() const {
+  return this->primitive->value_as_LocalResponseNormalization()->beta();
+}
+
 void LocalResponseNormalization::SetDepthRadius(int depth_radius) {}
 void LocalResponseNormalization::SetBias(float bias) {}
 void LocalResponseNormalization::SetAlpha(float alpha) {}
 void LocalResponseNormalization::SetBeta(float beta) {}
+#endif
 }  // namespace mindspore

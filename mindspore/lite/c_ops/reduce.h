@@ -33,13 +33,13 @@ class Reduce : public PrimitiveC {
  public:
   explicit Reduce(schema::Primitive *primitive) : PrimitiveC(primitive) {}
   int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
-
   std::vector<int> GetAxes() const;
   int GetKeepDims() const;
   int GetMode() const;
   void SetAxes(const std::vector<int> &axes);
-  void SetKeepDims(int keepDims);
+  void SetKeepDims(int keep_dims);
   void SetMode(int mode);
 };
 }  // namespace mindspore
+
 #endif  // LITE_MINDSPORE_LITE_C_OPS_REDUCE_H_

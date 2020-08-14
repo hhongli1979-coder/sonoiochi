@@ -15,3 +15,28 @@
  */
 
 #include "stack.h"
+
+namespace mindspore {
+#ifdef PRIMITIVE_WRITEABLE
+int Stack::GetAxis() const { return this->primitive->value.AsStack()->axis; }
+int Stack::GetN() const { return this->primitive->value.AsStack()->n; }
+std::vector<int> Stack::GetIsScale() const { return this->primitive->value.AsStack()->isScale; }
+
+void Stack::SetAxis(int axis) { this->primitive->value.AsStack()->axis = axis; }
+void Stack::SetN(int n) { this->primitive->value.AsStack()->n = n; }
+void Stack::SetIsScale(const std::vector<int> &is_scale) { this->primitive->value.AsStack()->isScale = is_scale; }
+
+#else
+
+int Stack::GetAxis() const { return this->primitive->value_as_Stack()->axis(); }
+int Stack::GetN() const { return this->primitive->value_as_Stack()->n(); }
+std::vector<int> Stack::GetIsScale() const {
+  auto fb_vector = this->primitive->value_as_Stack()->isScale();
+  return std::vector<int>(fb_vector->begin(), fb_vector->end());
+}
+
+void Stack::SetAxis(int axis) {}
+void Stack::SetN(int n) {}
+void Stack::SetIsScale(const std::vector<int> &is_scale) {}
+#endif
+}  // namespace mindspore

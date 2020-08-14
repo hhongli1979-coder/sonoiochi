@@ -32,9 +32,8 @@ namespace mindspore {
 class BatchToSpace : public PrimitiveC {
  public:
   explicit BatchToSpace(schema::Primitive *primitive) : PrimitiveC(primitive) {}
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs, std::vector<lite::tensor::Tensor *> outputs) override;
-
-  int* GetBlockShape() const;
+  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
+  std::vector<int> GetBlockShape() const;
   std::vector<int> GetCrops() const;
   void SetBlockShape(const std::vector<int> &block_shape);
   void SetCrops(const std::vector<int> &crops);

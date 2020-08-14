@@ -14,9 +14,6 @@
  * limitations under the License.
  */
 
-#ifndef LITE_MINDSPORE_LITE_C_OPS_CONV2D_H_
-#define LITE_MINDSPORE_LITE_C_OPS_CONV2D_H_
-
 #include <vector>
 #include <set>
 #include <cmath>
@@ -27,6 +24,10 @@
 #else
 #include "schema/model_generated.h"
 #endif
+
+#ifndef LITE_MINDSPORE_LITE_C_OPS_CONV2_D_H_
+#define LITE_MINDSPORE_LITE_C_OPS_CONV2_D_H_
+
 namespace mindspore {
 class Conv2D : public PrimitiveC {
  public:
@@ -37,41 +38,40 @@ class Conv2D : public PrimitiveC {
   int PadLeft() const;
   int PadRight() const;
 
+  int GetFormat() const;
+  int GetGroup() const;
+  int GetChannelIn() const;
+  int GetChannelOut() const;
   int GetKernelW() const;
   int GetKernelH() const;
-  int GetGroup() const;
   int GetStrideW() const;
   int GetStrideH() const;
-  int GetPadRight() const;
-  int GetPadLeft() const;
-  int GetPadDown() const;
-  int GetPadUp() const;
-  int GetDilateH() const;
-  int GetDilateW() const;
-  int GetChanelIn() const;
-  int GetChanelOut() const;
-  bool GetHasBias() const;
   int GetPadMode() const;
+  int GetPadUp() const;
+  int GetPadDown() const;
+  int GetPadLeft() const;
+  int GetPadRight() const;
+  int GetDilateW() const;
+  int GetDilateH() const;
+  bool GetHasBias() const;
   int GetActivationType() const;
-  int GetFormat() const;
-
+  void SetFormat(int format);
+  void SetGroup(int group);
+  void SetChannelIn(int channel_in);
+  void SetChannelOut(int channel_out);
   void SetKernelW(int kernel_w);
   void SetKernelH(int kernel_h);
-  void SetGroup(int group);
   void SetStrideW(int stride_w);
-  void SetStrideH(int stride_H);
-  void SetPadRight(int pad_right);
-  void SetPadLeft(int pad_left);
-  void SetPadDown(int pad_down);
-  void SetPadUp(int pad_up);
-  void SetDilateH(int dilate_h);
-  void SetDilateW(int dilate_w);
-  void SetChanelIn(int chanel_in);
-  void SetChanelOut(int chanel_out);
-  void SetHasBias(bool has_bias);
+  void SetStrideH(int stride_h);
   void SetPadMode(int pad_mode);
+  void SetPadUp(int pad_up);
+  void SetPadDown(int pad_down);
+  void SetPadLeft(int pad_left);
+  void SetPadRight(int pad_right);
+  void SetDilateW(int dilate_w);
+  void SetDilateH(int dilate_h);
+  void SetHasBias(bool has_bias);
   void SetActivationType(int activation_type);
-  void SetFormat(int format);
 
  protected:
   void ConvInferShape(int input_h, int input_w, int *output_h, int *output_w);
@@ -84,4 +84,4 @@ class Conv2D : public PrimitiveC {
 };
 }  // namespace mindspore
 
-#endif  // LITE_MINDSPORE_LITE_C_OPS_CONV2D_H_
+#endif  // LITE_MINDSPORE_LITE_C_OPS_CONV2_D_H_

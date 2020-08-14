@@ -25,18 +25,23 @@
 #include "schema/model_generated.h"
 #endif
 
-#ifndef LITE_MINDSPORE_LITE_C_OPS_FLATTEN_H_
-#define LITE_MINDSPORE_LITE_C_OPS_FLATTEN_H_
+#ifndef LITE_MINDSPORE_LITE_C_OPS_LRN_H_
+#define LITE_MINDSPORE_LITE_C_OPS_LRN_H_
 
 namespace mindspore {
-class Flatten : public PrimitiveC {
+class Lrn : public PrimitiveC {
  public:
-  explicit Flatten(schema::Primitive *primitive) : PrimitiveC(primitive) {}
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs, std::vector<lite::tensor::Tensor *> outputs) override;
-
-
-
+  explicit Lrn(schema::Primitive *primitive) : PrimitiveC(primitive) {}
+  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
+  float GetAlpha() const;
+  float GetBeta() const;
+  float GetBias() const;
+  int GetSize() const;
+  void SetAlpha(float alpha);
+  void SetBeta(float beta);
+  void SetBias(float bias);
+  void SetSize(int size);
 };
 }  // namespace mindspore
 
-#endif  // LITE_MINDSPORE_LITE_C_OPS_FLATTEN_H_
+#endif  // LITE_MINDSPORE_LITE_C_OPS_LRN_H_

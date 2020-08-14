@@ -28,18 +28,16 @@
 #ifndef LITE_MINDSPORE_LITE_C_OPS_GATHER_H_
 #define LITE_MINDSPORE_LITE_C_OPS_GATHER_H_
 
-namespace mindspore{
+namespace mindspore {
 class Gather : public PrimitiveC {
  public:
   explicit Gather(schema::Primitive *primitive) : PrimitiveC(primitive) {}
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs, std::vector<lite::tensor::Tensor *> outputs) override;
-
+  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
   int GetAxis() const;
   int GetBatchDims() const;
-
   void SetAxis(int axis);
-  void SetBatchDims(int batchDims);
+  void SetBatchDims(int batch_dims);
 };
-}
+}  // namespace mindspore
 
 #endif  // LITE_MINDSPORE_LITE_C_OPS_GATHER_H_

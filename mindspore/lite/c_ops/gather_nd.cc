@@ -15,7 +15,17 @@
  */
 
 #include "gather_nd.h"
+
 namespace mindspore {
+#ifdef PRIMITIVE_WRITEABLE
+int GatherNd::GetBatchDims() const { return this->primitive->value.AsGatherNd()->batchDims; }
+
+void GatherNd::SetBatchDims(int batch_dims) { this->primitive->value.AsGatherNd()->batchDims = batch_dims; }
+
+#else
+
 int GatherNd::GetBatchDims() const { return this->primitive->value_as_GatherNd()->batchDims(); }
-void GatherNd::SetBatchDims(int batchDims) {}
+
+void GatherNd::SetBatchDims(int batch_dims) {}
+#endif
 }  // namespace mindspore

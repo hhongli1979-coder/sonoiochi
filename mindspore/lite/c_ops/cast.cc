@@ -15,9 +15,21 @@
  */
 
 #include "cast.h"
+
 namespace mindspore {
+#ifdef PRIMITIVE_WRITEABLE
+int Cast::GetSrcT() const { return this->primitive->value.AsCast()->srcT; }
+int Cast::GetDstT() const { return this->primitive->value.AsCast()->dstT; }
+
+void Cast::SetSrcT(int src_t) { this->primitive->value.AsCast()->srcT = src_t; }
+void Cast::SetDstT(int dst_t) { this->primitive->value.AsCast()->dstT = dst_t; }
+
+#else
+
 int Cast::GetSrcT() const { return this->primitive->value_as_Cast()->srcT(); }
 int Cast::GetDstT() const { return this->primitive->value_as_Cast()->dstT(); }
+
 void Cast::SetSrcT(int src_t) {}
 void Cast::SetDstT(int dst_t) {}
+#endif
 }  // namespace mindspore

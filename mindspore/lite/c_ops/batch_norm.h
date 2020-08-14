@@ -32,8 +32,9 @@ namespace mindspore {
 class BatchNorm : public PrimitiveC {
  public:
   explicit BatchNorm(schema::Primitive *primitive) : PrimitiveC(primitive) {}
+  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
   float GetEpsilon() const;
-  void SetEpsilon();
+  void SetEpsilon(float epsilon);
 };
 }  // namespace mindspore
 

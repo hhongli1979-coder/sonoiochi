@@ -27,14 +27,17 @@
 
 #ifndef LITE_MINDSPORE_LITE_C_OPS_ACTIVATION_H_
 #define LITE_MINDSPORE_LITE_C_OPS_ACTIVATION_H_
+
 namespace mindspore {
 class Activation : public PrimitiveC {
  public:
   explicit Activation(schema::Primitive *primitive) : PrimitiveC(primitive) {}
+  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
+  int GetType() const;
   float GetAlpha() const;
-  int GetActivationType() const;
+  void SetType(int type);
   void SetAlpha(float alpha);
-  void SetActivationType();
 };
 }  // namespace mindspore
+
 #endif  // LITE_MINDSPORE_LITE_C_OPS_ACTIVATION_H_

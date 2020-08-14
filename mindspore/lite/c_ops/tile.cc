@@ -15,7 +15,20 @@
  */
 
 #include "tile.h"
+
 namespace mindspore {
-int Tile::GetMultiples() const { return this->primitive->value_as_Tile()->multiples(); }
-void Tile::SetMultiples(int multiples) {}
+#ifdef PRIMITIVE_WRITEABLE
+std::vector<int> Tile::GetMultiples() const { return this->primitive->value.AsTile()->multiples; }
+
+void Tile::SetMultiples(const std::vector<int> &multiples) { this->primitive->value.AsTile()->multiples = multiples; }
+
+#else
+
+std::vector<int> Tile::GetMultiples() const {
+  auto fb_vector = this->primitive->value_as_Tile()->multiples();
+  return std::vector<int>(fb_vector->begin(), fb_vector->end());
+}
+
+void Tile::SetMultiples(const std::vector<int> &multiples) {}
+#endif
 }  // namespace mindspore

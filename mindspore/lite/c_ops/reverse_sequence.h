@@ -32,8 +32,7 @@ namespace mindspore {
 class ReverseSequence : public PrimitiveC {
  public:
   explicit ReverseSequence(schema::Primitive *primitive) : PrimitiveC(primitive) {}
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs, std::vector<lite::tensor::Tensor *> outputs) override;
-
+  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
   int GetSeqAxis() const;
   int GetBatchAxis() const;
   std::vector<int> GetSeqLengths() const;

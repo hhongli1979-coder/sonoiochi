@@ -28,17 +28,16 @@
 #ifndef LITE_MINDSPORE_LITE_C_OPS_CROP_H_
 #define LITE_MINDSPORE_LITE_C_OPS_CROP_H_
 
-namespace mindspore {
+namespace mindspore{
 class Crop : public PrimitiveC {
  public:
   explicit Crop(schema::Primitive *primitive) : PrimitiveC(primitive) {}
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs, std::vector<lite::tensor::Tensor *> outputs) override;
+  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
   long GetAxis() const;
   std::vector<long> GetOffsets() const;
   void SetAxis(long axis);
   void SetOffsets(const std::vector<long> &offsets);
 };
-
 }  // namespace mindspore
 
 #endif  // LITE_MINDSPORE_LITE_C_OPS_CROP_H_

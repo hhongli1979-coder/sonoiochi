@@ -32,6 +32,7 @@ namespace mindspore {
 class FusedBatchNorm : public PrimitiveC {
  public:
   explicit FusedBatchNorm(schema::Primitive *primitive) : PrimitiveC(primitive) {}
+  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
   float GetEpsilon() const;
   float GetMomentum() const;
   int GetSpatial() const;

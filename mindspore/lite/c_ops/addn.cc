@@ -15,7 +15,17 @@
  */
 
 #include "addn.h"
+
 namespace mindspore {
-int AddN::GetN() const { return this->primitive->value_as_AddN()->N(); }
+#ifdef PRIMITIVE_WRITEABLE
+int AddN::GetN() const { return this->primitive->value.AsAddN()->N; }
+
+void AddN::SetN(int n) { this->primitive->value.AsAddN()->N = n; }
+
+#else
+
+int AddN::GetN() const { return this->primitive->value_as_AddN()->n(); }
+
 void AddN::SetN(int n) {}
+#endif
 }  // namespace mindspore

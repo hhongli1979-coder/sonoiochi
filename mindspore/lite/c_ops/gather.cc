@@ -15,10 +15,21 @@
  */
 
 #include "gather.h"
+
 namespace mindspore {
+#ifdef PRIMITIVE_WRITEABLE
+int Gather::GetAxis() const { return this->primitive->value.AsGather()->axis; }
+int Gather::GetBatchDims() const { return this->primitive->value.AsGather()->batchDims; }
+
+void Gather::SetAxis(int axis) { this->primitive->value.AsGather()->axis = axis; }
+void Gather::SetBatchDims(int batch_dims) { this->primitive->value.AsGather()->batchDims = batch_dims; }
+
+#else
+
 int Gather::GetAxis() const { return this->primitive->value_as_Gather()->axis(); }
 int Gather::GetBatchDims() const { return this->primitive->value_as_Gather()->batchDims(); }
 
 void Gather::SetAxis(int axis) {}
-void Gather::SetBatchDims(int batchDims) {}
+void Gather::SetBatchDims(int batch_dims) {}
+#endif
 }  // namespace mindspore

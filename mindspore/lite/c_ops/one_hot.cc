@@ -15,7 +15,17 @@
  */
 
 #include "one_hot.h"
+
 namespace mindspore {
+#ifdef PRIMITIVE_WRITEABLE
+int OneHot::GetAxis() const { return this->primitive->value.AsOneHot()->axis; }
+
+void OneHot::SetAxis(int axis) { this->primitive->value.AsOneHot()->axis = axis; }
+
+#else
+
 int OneHot::GetAxis() const { return this->primitive->value_as_OneHot()->axis(); }
+
 void OneHot::SetAxis(int axis) {}
+#endif
 }  // namespace mindspore

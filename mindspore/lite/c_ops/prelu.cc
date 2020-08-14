@@ -14,26 +14,21 @@
  * limitations under the License.
  */
 
-#include <vector>
-#include <set>
-#include <cmath>
-#include "ir/dtype/type_id.h"
-#include "mindspore/lite/c_ops/primitive_c.h"
-#ifdef PRIMITIVE_WRITEABLE
-#include "schema/inner/model_generated.h"
-#else
-#include "schema/model_generated.h"
-#endif
-
-#ifndef LITE_MINDSPORE_LITE_C_OPS_ZEROS_LIKE_H_
-#define LITE_MINDSPORE_LITE_C_OPS_ZEROS_LIKE_H_
+#include "prelu.h"
 
 namespace mindspore {
-class ZerosLike : public PrimitiveC {
- public:
-  explicit ZerosLike(schema::Primitive *primitive) : PrimitiveC(primitive) {}
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs, std::vector<lite::tensor::Tensor *> outputs) override;
-};
-}  // namespace mindspore
+#ifdef PRIMITIVE_WRITEABLE
+std::vector<float> Prelu::GetSlope() const { return this->primitive->value.AsPrelu()->slope; }
 
-#endif  // LITE_MINDSPORE_LITE_C_OPS_ZEROS_LIKE_H_
+void Prelu::SetSlope(const std::vector<float> &slope) { this->primitive->value.AsPrelu()->slope = slope; }
+
+#else
+
+std::vector<float> Prelu::GetSlope() const {
+  auto fb_vector = this->primitive->value_as_Prelu()->slope();
+  return std::vector<float>(fb_vector->begin(), fb_vector->end());
+}
+
+void Prelu::SetSlope(const std::vector<float> &slope) {}
+#endif
+}  // namespace mindspore

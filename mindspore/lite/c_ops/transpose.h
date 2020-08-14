@@ -33,7 +33,6 @@ class Transpose : public PrimitiveC {
  public:
   explicit Transpose(schema::Primitive *primitive) : PrimitiveC(primitive) {}
   int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
-
   std::vector<int> GetPerm() const;
   bool GetConjugate() const;
   void SetPerm(const std::vector<int> &perm);

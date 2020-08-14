@@ -33,7 +33,6 @@ class Range : public PrimitiveC {
  public:
   explicit Range(schema::Primitive *primitive) : PrimitiveC(primitive) {}
   int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
-
   int GetDType() const;
   int GetStart() const;
   int GetLimit() const;

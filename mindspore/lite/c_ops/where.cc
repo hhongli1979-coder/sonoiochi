@@ -15,7 +15,22 @@
  */
 
 #include "where.h"
+
 namespace mindspore {
-std::vector<bool> Where::GetCondition() const { this->primitive->value_as_Where()->condition(); }
+#ifdef PRIMITIVE_WRITEABLE
+std::vector<bool> Where::GetCondition() const { return this->primitive->value.AsWhere()->condition; }
+
+void Where::SetCondition(const std::vector<bool> &condition) {
+  this->primitive->value.AsWhere()->condition = condition;
+}
+
+#else
+
+std::vector<bool> Where::GetCondition() const {
+  auto fb_vector = this->primitive->value_as_Where()->condition();
+  return std::vector<bool>(fb_vector->begin(), fb_vector->end());
+}
+
 void Where::SetCondition(const std::vector<bool> &condition) {}
+#endif
 }  // namespace mindspore

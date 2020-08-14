@@ -25,8 +25,8 @@
 #include "schema/model_generated.h"
 #endif
 
-#ifndef LITE_MINDSPORE_LITE_C_OPS_ROI_POOLING_H_
-#define LITE_MINDSPORE_LITE_C_OPS_ROI_POOLING_H_
+#ifndef LITE_MINDSPORE_LITE_C_OPS_R_O_I_POOLING_H_
+#define LITE_MINDSPORE_LITE_C_OPS_R_O_I_POOLING_H_
 
 namespace mindspore {
 class ROIPooling : public PrimitiveC {
@@ -35,12 +35,11 @@ class ROIPooling : public PrimitiveC {
   int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
   int GetPooledH() const;
   int GetPooledW() const;
-  double GetPooledScale() const;
+  float GetScale() const;
   void SetPooledH(int pooled_h);
   void SetPooledW(int pooled_w);
-  void SetPooledScale(double pooled_scale);
-
+  void SetScale(float scale);
 };
 }  // namespace mindspore
 
-#endif  // LITE_MINDSPORE_LITE_C_OPS_ROI_POOLING_H_
+#endif  // LITE_MINDSPORE_LITE_C_OPS_R_O_I_POOLING_H_

@@ -33,13 +33,12 @@ class Power : public PrimitiveC {
  public:
   explicit Power(schema::Primitive *primitive) : PrimitiveC(primitive) {}
   int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
-
   float GetPower() const;
   float GetScale() const;
   float GetShift() const;
-  void SetScale(float scale);
   void SetPower(float power);
-  void SetAxis(float shift);
+  void SetScale(float scale);
+  void SetShift(float shift);
 };
 }  // namespace mindspore
 

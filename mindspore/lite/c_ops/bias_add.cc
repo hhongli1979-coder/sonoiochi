@@ -15,7 +15,20 @@
  */
 
 #include "bias_add.h"
+
 namespace mindspore {
-std::vector<int> BiasAdd::GetAxis() const { return this->primitive->value_as_BiasAdd()->axis(); }
+#ifdef PRIMITIVE_WRITEABLE
+std::vector<int> BiasAdd::GetAxis() const { return this->primitive->value.AsBiasAdd()->axis; }
+
+void BiasAdd::SetAxis(const std::vector<int> &axis) { this->primitive->value.AsBiasAdd()->axis = axis; }
+
+#else
+
+std::vector<int> BiasAdd::GetAxis() const {
+  auto fb_vector = this->primitive->value_as_BiasAdd()->axis();
+  return std::vector<int>(fb_vector->begin(), fb_vector->end());
+}
+
 void BiasAdd::SetAxis(const std::vector<int> &axis) {}
+#endif
 }  // namespace mindspore

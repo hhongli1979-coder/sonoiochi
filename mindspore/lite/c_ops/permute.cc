@@ -14,26 +14,21 @@
  * limitations under the License.
  */
 
-#include <vector>
-#include <set>
-#include <cmath>
-#include "ir/dtype/type_id.h"
-#include "mindspore/lite/c_ops/primitive_c.h"
-#ifdef PRIMITIVE_WRITEABLE
-#include "schema/inner/model_generated.h"
-#else
-#include "schema/model_generated.h"
-#endif
-
-#ifndef LITE_MINDSPORE_LITE_C_OPS_SCATTERND_H_
-#define LITE_MINDSPORE_LITE_C_OPS_SCATTERND_H_
+#include "permute.h"
 
 namespace mindspore {
-class ScatterND : public PrimitiveC {
- public:
-  explicit ScatterND(schema::Primitive *primitive) : PrimitiveC(primitive) {}
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs, std::vector<lite::tensor::Tensor *> outputs) override;
-};
-}  // namespace mindspore
+#ifdef PRIMITIVE_WRITEABLE
+std::vector<long> Permute::GetOrder() const { return this->primitive->value.AsPermute()->order; }
 
-#endif  // LITE_MINDSPORE_LITE_C_OPS_SCATTERND_H_
+void Permute::SetOrder(const std::vector<long> &order) { this->primitive->value.AsPermute()->order = order; }
+
+#else
+
+std::vector<long> Permute::GetOrder() const {
+  auto fb_vector = this->primitive->value_as_Permute()->order();
+  return std::vector<long>(fb_vector->begin(), fb_vector->end());
+}
+
+void Permute::SetOrder(const std::vector<long> &order) {}
+#endif
+}  // namespace mindspore

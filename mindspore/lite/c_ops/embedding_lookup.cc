@@ -15,7 +15,17 @@
  */
 
 #include "embedding_lookup.h"
+
 namespace mindspore {
+#ifdef PRIMITIVE_WRITEABLE
+float EmbeddingLookup::GetMaxNorm() const { return this->primitive->value.AsEmbeddingLookup()->maxNorm; }
+
+void EmbeddingLookup::SetMaxNorm(float max_norm) { this->primitive->value.AsEmbeddingLookup()->maxNorm = max_norm; }
+
+#else
+
 float EmbeddingLookup::GetMaxNorm() const { return this->primitive->value_as_EmbeddingLookup()->maxNorm(); }
+
 void EmbeddingLookup::SetMaxNorm(float max_norm) {}
+#endif
 }  // namespace mindspore

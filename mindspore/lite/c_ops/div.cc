@@ -14,5 +14,20 @@
  * limitations under the License.
  */
 
-#include "flatten.h"
-namespace mindspore {}  // namespace mindspore
+#include "div.h"
+
+namespace mindspore {
+#ifdef PRIMITIVE_WRITEABLE
+int Div::GetActivationType() const { return this->primitive->value.AsDiv()->activationType; }
+
+void Div::SetActivationType(int activation_type) {
+  this->primitive->value.AsDiv()->activationType = (schema::ActivationType)activation_type;
+}
+
+#else
+
+int Div::GetActivationType() const { return this->primitive->value_as_Div()->activationType(); }
+
+void Div::SetActivationType(int activation_type) {}
+#endif
+}  // namespace mindspore

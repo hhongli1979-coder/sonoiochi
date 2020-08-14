@@ -15,7 +15,17 @@
  */
 
 #include "expand_dims.h"
+
 namespace mindspore {
+#ifdef PRIMITIVE_WRITEABLE
+int ExpandDims::GetDim() const { return this->primitive->value.AsExpandDims()->dim; }
+
+void ExpandDims::SetDim(int dim) { this->primitive->value.AsExpandDims()->dim = dim; }
+
+#else
+
 int ExpandDims::GetDim() const { return this->primitive->value_as_ExpandDims()->dim(); }
+
 void ExpandDims::SetDim(int dim) {}
+#endif
 }  // namespace mindspore

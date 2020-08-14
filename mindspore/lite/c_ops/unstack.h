@@ -32,11 +32,11 @@ namespace mindspore {
 class Unstack : public PrimitiveC {
  public:
   explicit Unstack(schema::Primitive *primitive) : PrimitiveC(primitive) {}
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs, std::vector<lite::tensor::Tensor *> outputs) override;
+  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
+  int GetNum() const;
   int GetAxis() const;
-  int GetNums() const;
+  void SetNum(int num);
   void SetAxis(int axis);
-  void SetNums(int num);
 };
 }  // namespace mindspore
 

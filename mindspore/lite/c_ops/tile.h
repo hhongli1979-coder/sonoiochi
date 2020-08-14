@@ -33,8 +33,8 @@ class Tile : public PrimitiveC {
  public:
   explicit Tile(schema::Primitive *primitive) : PrimitiveC(primitive) {}
   int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
-  int GetMultiples() const;
-  void SetMultiples(int multiples);
+  std::vector<int> GetMultiples() const;
+  void SetMultiples(const std::vector<int> &multiples);
 };
 }  // namespace mindspore
 

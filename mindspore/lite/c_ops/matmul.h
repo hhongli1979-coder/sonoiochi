@@ -25,8 +25,8 @@
 #include "schema/model_generated.h"
 #endif
 
-#ifndef LITE_MINDSPORE_LITE_C_OPS_MATMUL_H_
-#define LITE_MINDSPORE_LITE_C_OPS_MATMUL_H_
+#ifndef LITE_MINDSPORE_LITE_C_OPS_MAT_MUL_H_
+#define LITE_MINDSPORE_LITE_C_OPS_MAT_MUL_H_
 
 namespace mindspore {
 class MatMul : public PrimitiveC {
@@ -40,4 +40,4 @@ class MatMul : public PrimitiveC {
 };
 }  // namespace mindspore
 
-#endif  // LITE_MINDSPORE_LITE_C_OPS_MATMUL_H_
+#endif  // LITE_MINDSPORE_LITE_C_OPS_MAT_MUL_H_

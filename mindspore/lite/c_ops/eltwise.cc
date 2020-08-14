@@ -14,7 +14,18 @@
  * limitations under the License.
  */
 
-#include "shape.h"
-namespace mindspore {
+#include "eltwise.h"
 
-}
+namespace mindspore {
+#ifdef PRIMITIVE_WRITEABLE
+int Eltwise::GetMode() const { return this->primitive->value.AsEltwise()->mode; }
+
+void Eltwise::SetMode(int mode) { this->primitive->value.AsEltwise()->mode = (schema::EltwiseMode)mode; }
+
+#else
+
+int Eltwise::GetMode() const { return this->primitive->value_as_Eltwise()->mode(); }
+
+void Eltwise::SetMode(int mode) {}
+#endif
+}  // namespace mindspore

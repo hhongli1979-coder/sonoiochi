@@ -32,6 +32,7 @@ namespace mindspore {
 class Elu : public PrimitiveC {
  public:
   explicit Elu(schema::Primitive *primitive) : PrimitiveC(primitive) {}
+  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
   float GetAlpha() const;
   void SetAlpha(float alpha);
 };

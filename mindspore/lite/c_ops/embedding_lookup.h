@@ -28,7 +28,7 @@
 #ifndef LITE_MINDSPORE_LITE_C_OPS_EMBEDDING_LOOKUP_H_
 #define LITE_MINDSPORE_LITE_C_OPS_EMBEDDING_LOOKUP_H_
 
-namespace mindspore{
+namespace mindspore {
 class EmbeddingLookup : public PrimitiveC {
  public:
   explicit EmbeddingLookup(schema::Primitive *primitive) : PrimitiveC(primitive) {}
@@ -36,6 +36,6 @@ class EmbeddingLookup : public PrimitiveC {
   float GetMaxNorm() const;
   void SetMaxNorm(float max_norm);
 };
-}
+}  // namespace mindspore
 
 #endif  // LITE_MINDSPORE_LITE_C_OPS_EMBEDDING_LOOKUP_H_

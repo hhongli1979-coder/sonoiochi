@@ -28,6 +28,18 @@
 #ifndef LITE_MINDSPORE_LITE_C_OPS_STACK_H_
 #define LITE_MINDSPORE_LITE_C_OPS_STACK_H_
 
-class stack {};
+namespace mindspore {
+class Stack : public PrimitiveC {
+ public:
+  explicit Stack(schema::Primitive *primitive) : PrimitiveC(primitive) {}
+  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
+  int GetAxis() const;
+  int GetN() const;
+  std::vector<int> GetIsScale() const;
+  void SetAxis(int axis);
+  void SetN(int n);
+  void SetIsScale(const std::vector<int> &is_scale);
+};
+}  // namespace mindspore
 
 #endif  // LITE_MINDSPORE_LITE_C_OPS_STACK_H_

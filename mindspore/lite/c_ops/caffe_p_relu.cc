@@ -14,4 +14,20 @@
  * limitations under the License.
  */
 
-#include "scatternd.h"
+#include "caffe_p_relu.h"
+
+namespace mindspore {
+#ifdef PRIMITIVE_WRITEABLE
+bool CaffePReLU::GetChannelShared() const { return this->primitive->value.AsCaffePReLU()->channelShared; }
+
+void CaffePReLU::SetChannelShared(bool channel_shared) {
+  this->primitive->value.AsCaffePReLU()->channelShared = channel_shared;
+}
+
+#else
+
+bool CaffePReLU::GetChannelShared() const { return this->primitive->value_as_CaffePReLU()->channelShared(); }
+
+void CaffePReLU::SetChannelShared(bool channel_shared) {}
+#endif
+}  // namespace mindspore

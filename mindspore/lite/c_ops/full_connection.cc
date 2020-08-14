@@ -15,12 +15,25 @@
  */
 
 #include "full_connection.h"
+
 namespace mindspore {
+#ifdef PRIMITIVE_WRITEABLE
+bool FullConnection::GetHasBias() const { return this->primitive->value.AsFullConnection()->hasBias; }
+int FullConnection::GetAxis() const { return this->primitive->value.AsFullConnection()->axis; }
+bool FullConnection::GetUseAxis() const { return this->primitive->value.AsFullConnection()->useAxis; }
+
+void FullConnection::SetHasBias(bool has_bias) { this->primitive->value.AsFullConnection()->hasBias = has_bias; }
+void FullConnection::SetAxis(int axis) { this->primitive->value.AsFullConnection()->axis = axis; }
+void FullConnection::SetUseAxis(bool use_axis) { this->primitive->value.AsFullConnection()->useAxis = use_axis; }
+
+#else
+
 bool FullConnection::GetHasBias() const { return this->primitive->value_as_FullConnection()->hasBias(); }
 int FullConnection::GetAxis() const { return this->primitive->value_as_FullConnection()->axis(); }
 bool FullConnection::GetUseAxis() const { return this->primitive->value_as_FullConnection()->useAxis(); }
 
-void FullConnection::SetHasBias() {}
-void FullConnection::SetAxis() {}
-void FullConnection::SetUseAxis() {}
+void FullConnection::SetHasBias(bool has_bias) {}
+void FullConnection::SetAxis(int axis) {}
+void FullConnection::SetUseAxis(bool use_axis) {}
+#endif
 }  // namespace mindspore

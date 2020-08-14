@@ -15,11 +15,25 @@
  */
 
 #include "roi_pooling.h"
+
 namespace mindspore {
+#ifdef PRIMITIVE_WRITEABLE
+int ROIPooling::GetPooledH() const { return this->primitive->value.AsROIPooling()->pooledH; }
+int ROIPooling::GetPooledW() const { return this->primitive->value.AsROIPooling()->pooledW; }
+float ROIPooling::GetScale() const { return this->primitive->value.AsROIPooling()->scale; }
+
+void ROIPooling::SetPooledH(int pooled_h) { this->primitive->value.AsROIPooling()->pooledH = pooled_h; }
+void ROIPooling::SetPooledW(int pooled_w) { this->primitive->value.AsROIPooling()->pooledW = pooled_w; }
+void ROIPooling::SetScale(float scale) { this->primitive->value.AsROIPooling()->scale = scale; }
+
+#else
+
 int ROIPooling::GetPooledH() const { return this->primitive->value_as_ROIPooling()->pooledH(); }
 int ROIPooling::GetPooledW() const { return this->primitive->value_as_ROIPooling()->pooledW(); }
-double ROIPooling::GetPooledScale() const { return this->primitive->value_as_ROIPooling()->scale(); }
+float ROIPooling::GetScale() const { return this->primitive->value_as_ROIPooling()->scale(); }
+
 void ROIPooling::SetPooledH(int pooled_h) {}
 void ROIPooling::SetPooledW(int pooled_w) {}
-void ROIPooling::SetPooledScale(double pooled_scale) {}
+void ROIPooling::SetScale(float scale) {}
+#endif
 }  // namespace mindspore

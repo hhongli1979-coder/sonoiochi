@@ -15,7 +15,20 @@
  */
 
 #include "fill.h"
+
 namespace mindspore {
-std::vector<int> Fill::GetDims() const { return this->primitive->value_as_Fill()->dims(); }
-void Fill::SetDims(const std::vector<int> &Dims) {}
+#ifdef PRIMITIVE_WRITEABLE
+std::vector<int> Fill::GetDims() const { return this->primitive->value.AsFill()->dims; }
+
+void Fill::SetDims(const std::vector<int> &dims) { this->primitive->value.AsFill()->dims = dims; }
+
+#else
+
+std::vector<int> Fill::GetDims() const {
+  auto fb_vector = this->primitive->value_as_Fill()->dims();
+  return std::vector<int>(fb_vector->begin(), fb_vector->end());
+}
+
+void Fill::SetDims(const std::vector<int> &dims) {}
+#endif
 }  // namespace mindspore

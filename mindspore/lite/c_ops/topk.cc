@@ -15,9 +15,21 @@
  */
 
 #include "topk.h"
+
 namespace mindspore {
+#ifdef PRIMITIVE_WRITEABLE
+int TopK::GetK() const { return this->primitive->value.AsTopK()->k; }
+bool TopK::GetSorted() const { return this->primitive->value.AsTopK()->sorted; }
+
+void TopK::SetK(int k) { this->primitive->value.AsTopK()->k = k; }
+void TopK::SetSorted(bool sorted) { this->primitive->value.AsTopK()->sorted = sorted; }
+
+#else
+
 int TopK::GetK() const { return this->primitive->value_as_TopK()->k(); }
 bool TopK::GetSorted() const { return this->primitive->value_as_TopK()->sorted(); }
+
 void TopK::SetK(int k) {}
 void TopK::SetSorted(bool sorted) {}
+#endif
 }  // namespace mindspore

@@ -15,7 +15,17 @@
  */
 
 #include "scale.h"
+
 namespace mindspore {
+#ifdef PRIMITIVE_WRITEABLE
+int Scale::GetAxis() const { return this->primitive->value.AsScale()->axis; }
+
+void Scale::SetAxis(int axis) { this->primitive->value.AsScale()->axis = axis; }
+
+#else
+
 int Scale::GetAxis() const { return this->primitive->value_as_Scale()->axis(); }
-void Scale::SetAxis(int axis) { }
+
+void Scale::SetAxis(int axis) {}
+#endif
 }  // namespace mindspore

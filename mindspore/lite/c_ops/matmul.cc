@@ -15,9 +15,21 @@
  */
 
 #include "matmul.h"
+
 namespace mindspore {
+#ifdef PRIMITIVE_WRITEABLE
+bool MatMul::GetTransposeA() const { return this->primitive->value.AsMatMul()->transposeA; }
+bool MatMul::GetTransposeB() const { return this->primitive->value.AsMatMul()->transposeB; }
+
+void MatMul::SetTransposeA(bool transpose_a) { this->primitive->value.AsMatMul()->transposeA = transpose_a; }
+void MatMul::SetTransposeB(bool transpose_b) { this->primitive->value.AsMatMul()->transposeB = transpose_b; }
+
+#else
+
 bool MatMul::GetTransposeA() const { return this->primitive->value_as_MatMul()->transposeA(); }
 bool MatMul::GetTransposeB() const { return this->primitive->value_as_MatMul()->transposeB(); }
+
 void MatMul::SetTransposeA(bool transpose_a) {}
 void MatMul::SetTransposeB(bool transpose_b) {}
+#endif
 }  // namespace mindspore

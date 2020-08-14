@@ -15,13 +15,29 @@
  */
 
 #include "range.h"
-namespace mindspore{
-int Range::GetDType() const{return this->primitive->value_as_Range()->dType();}
-int Range::GetStart() const{return this->primitive->value_as_Range()->start();}
-int Range::GetLimit() const{return this->primitive->value_as_Range()->limit();}
-int Range::GetDelta() const{return this->primitive->value_as_Range()->delta();}
-void Range::SetDType(int d_type){}
-void Range::SetStart(int start){}
-void Range::SetLimit(int limit){}
-void Range::SetDelta(int delta){}
-}
+
+namespace mindspore {
+#ifdef PRIMITIVE_WRITEABLE
+int Range::GetDType() const { return this->primitive->value.AsRange()->dType; }
+int Range::GetStart() const { return this->primitive->value.AsRange()->start; }
+int Range::GetLimit() const { return this->primitive->value.AsRange()->limit; }
+int Range::GetDelta() const { return this->primitive->value.AsRange()->delta; }
+
+void Range::SetDType(int d_type) { this->primitive->value.AsRange()->dType = d_type; }
+void Range::SetStart(int start) { this->primitive->value.AsRange()->start = start; }
+void Range::SetLimit(int limit) { this->primitive->value.AsRange()->limit = limit; }
+void Range::SetDelta(int delta) { this->primitive->value.AsRange()->delta = delta; }
+
+#else
+
+int Range::GetDType() const { return this->primitive->value_as_Range()->dType(); }
+int Range::GetStart() const { return this->primitive->value_as_Range()->start(); }
+int Range::GetLimit() const { return this->primitive->value_as_Range()->limit(); }
+int Range::GetDelta() const { return this->primitive->value_as_Range()->delta(); }
+
+void Range::SetDType(int d_type) {}
+void Range::SetStart(int start) {}
+void Range::SetLimit(int limit) {}
+void Range::SetDelta(int delta) {}
+#endif
+}  // namespace mindspore

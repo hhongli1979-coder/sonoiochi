@@ -15,7 +15,17 @@
  */
 
 #include "elu.h"
+
 namespace mindspore {
+#ifdef PRIMITIVE_WRITEABLE
+float Elu::GetAlpha() const { return this->primitive->value.AsElu()->alpha; }
+
+void Elu::SetAlpha(float alpha) { this->primitive->value.AsElu()->alpha = alpha; }
+
+#else
+
 float Elu::GetAlpha() const { return this->primitive->value_as_Elu()->alpha(); }
+
 void Elu::SetAlpha(float alpha) {}
+#endif
 }  // namespace mindspore

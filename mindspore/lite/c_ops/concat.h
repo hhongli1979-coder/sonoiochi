@@ -24,6 +24,7 @@
 #else
 #include "schema/model_generated.h"
 #endif
+
 #ifndef LITE_MINDSPORE_LITE_C_OPS_CONCAT_H_
 #define LITE_MINDSPORE_LITE_C_OPS_CONCAT_H_
 
@@ -32,8 +33,8 @@ class Concat : public PrimitiveC {
  public:
   explicit Concat(schema::Primitive *primitive) : PrimitiveC(primitive) {}
   int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
-  int GetN() const;
   int GetAxis() const;
+  int GetN() const;
   void SetAxis(int axis);
   void SetN(int n);
 };

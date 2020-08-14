@@ -15,7 +15,17 @@
  */
 
 #include "softmax.h"
+
 namespace mindspore {
+#ifdef PRIMITIVE_WRITEABLE
+int SoftMax::GetAxis() const { return this->primitive->value.AsSoftMax()->axis; }
+
+void SoftMax::SetAxis(int axis) { this->primitive->value.AsSoftMax()->axis = axis; }
+
+#else
+
 int SoftMax::GetAxis() const { return this->primitive->value_as_SoftMax()->axis(); }
+
 void SoftMax::SetAxis(int axis) {}
+#endif
 }  // namespace mindspore
