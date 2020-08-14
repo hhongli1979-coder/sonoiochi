@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "quant_d_type_cast.h"
+#include "quant_dtype_cast.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE

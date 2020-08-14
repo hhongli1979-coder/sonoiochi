@@ -31,6 +31,14 @@
 #include "schema/model_generated.h"
 #endif
 namespace mindspore {
+constexpr uint32_t kSingleNum = 1;
+constexpr uint32_t kDoubleNum = 2;
+constexpr uint32_t kMultiNum = 3;
+constexpr uint32_t kNHWC_n_index = 0;
+constexpr uint32_t kNHWC_h_index = 1;
+constexpr uint32_t kNHWC_w_index = 2;
+constexpr uint32_t kNHWC_c_index = 3;
+constexpr uint32_t kDimension_4d = 4;
 class PrimitiveC : public Primitive {
  public:
   explicit PrimitiveC(const std::string &name) : Primitive(name) {}
