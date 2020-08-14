@@ -82,16 +82,16 @@ int BatchToSpace::InferShape(std::vector<lite::tensor::Tensor *> inputs, std::ve
       MS_LOG(ERROR) << "Input block_shape should > 0!";
       return 1;
     }
-    if (input_shape[kNHWC_n_index] % block_shape->Get(i)) {
-      MS_LOG(ERROR) << "Dimension n " << input_shape[kNHWC_n_index] << " can not divide block_shape[" << i << "] "
+    if (input_shape[NHWC_N] % block_shape->Get(i)) {
+      MS_LOG(ERROR) << "Dimension n " << input_shape[NHWC_N] << " can not divide block_shape[" << i << "] "
                     << block_shape->Get(i);
       return 1;
     }
     mul_block_shape *= block_shape->Get(i);
   }
 
-  if (input_shape[kNHWC_n_index] < mul_block_shape) {
-    MS_LOG(ERROR) << "Dimension n " << input_shape[kNHWC_n_index] << " < product of block shape!";
+  if (input_shape[NHWC_N] < mul_block_shape) {
+    MS_LOG(ERROR) << "Dimension n " << input_shape[NHWC_N] << " < product of block shape!";
     return 1;
   }
   for (size_t i = 0; i < kCropsSize; ++i) {
@@ -101,10 +101,10 @@ int BatchToSpace::InferShape(std::vector<lite::tensor::Tensor *> inputs, std::ve
     }
   }
   std::vector<int32_t> output_shape(input_shape.size());
-  output_shape[kNHWC_n_index] = input_shape[kNHWC_n_index] / mul_block_shape;
-  output_shape[kNHWC_h_index] = input_shape[kNHWC_h_index] * block_shape->Get(0) - crops->Get(0) - crops->Get(1);
-  output_shape[kNHWC_w_index] = input_shape[kNHWC_w_index] * block_shape->Get(1) - crops->Get(2) - crops->Get(3);
-  output_shape[kNHWC_c_index] = input_shape[kNHWC_c_index];
+  output_shape[NHWC_N] = input_shape[NHWC_N] / mul_block_shape;
+  output_shape[NHWC_H] = input_shape[NHWC_H] * block_shape->Get(0) - crops->Get(0) - crops->Get(1);
+  output_shape[NHWC_W] = input_shape[NHWC_W] * block_shape->Get(1) - crops->Get(2) - crops->Get(3);
+  output_shape[NHWC_C] = input_shape[NHWC_C];
 
   outputs[0]->SetFormat(input->GetFormat());
   outputs[0]->set_shape(output_shape);

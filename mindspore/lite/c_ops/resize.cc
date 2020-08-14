@@ -65,9 +65,8 @@ int Resize::InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<
   if (output == nullptr) {
     return 1;
   }
-  auto resize = GetAttrbute();
-  auto new_height = resize->newHeight();
-  auto new_width = resize->newWidth();
+  auto new_height = GetNewHeight();
+  auto new_width = GetNewWidth();
 
   std::vector<int> output_shape;
   output_shape.push_back(input->Batch());

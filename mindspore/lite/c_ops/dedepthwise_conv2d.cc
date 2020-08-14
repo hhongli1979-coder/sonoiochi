@@ -108,8 +108,8 @@ void DeDepthwiseConv2D::SetDilateH(int dilate_h) {}
 void DeDepthwiseConv2D::SetHasBias(bool has_bias) {}
 void DeDepthwiseConv2D::SetActivationType(int activation_type) {}
 #endif
-int DeconvDepthwiseConv2D::InferShape(std::vector<lite::tensor::Tensor *> inputs_,
-                                      std::vector<lite::tensor::Tensor *> outputs_) {
+int DeDepthwiseConv2D::InferShape(std::vector<lite::tensor::Tensor *> inputs_,
+                                  std::vector<lite::tensor::Tensor *> outputs_) {
   if (inputs_.size() != kDoubleNum && inputs_.size() != kMultiNum) {
     MS_LOG(ERROR) << "inputs number is invalid";
     return 1;

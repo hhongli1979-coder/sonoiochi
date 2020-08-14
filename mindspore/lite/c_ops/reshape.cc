@@ -36,7 +36,7 @@ void Reshape::SetFormat(int format) {}
 void Reshape::SetShape(const std::vector<long> &shape) {}
 #endif
 
-int Reshape::CalNewShape(const tensor::Tensor *in_tensor, std::vector<int> *out_shape) const {
+int Reshape::CalNewShape(const lite::tensor::Tensor *in_tensor, std::vector<int> *out_shape) const {
   size_t in_shape_size = 1;
   for (size_t i = 0; i < in_tensor->shape().size(); i++) {
     in_shape_size *= in_tensor->shape()[i];
@@ -50,11 +50,11 @@ int Reshape::CalNewShape(const tensor::Tensor *in_tensor, std::vector<int> *out_
         inferIndex = i;
       } else {
         MS_LOG(ERROR) << "output shape should has no more than one dim which need infer";
-        return RET_INFER_ERR;
+        return 1;
       }
     } else if (out_shape->at(i) < 0) {
       MS_LOG(ERROR) << "output shape dim should be non-negative";
-      return RET_INFER_ERR;
+      return 1;
     } else if (out_shape->at(i) == 0) {
       out_shape->at(i) = in_tensor->shape().at(i);
       out_shapeSize *= out_shape->at(i);
@@ -65,7 +65,7 @@ int Reshape::CalNewShape(const tensor::Tensor *in_tensor, std::vector<int> *out_
 
   if (inferIndex == -1 && out_shapeSize != in_shape_size) {
     MS_LOG(ERROR) << "output shapeSize: " << out_shapeSize << " should be equal to input shapeSize: " << in_shape_size;
-    return RET_INFER_ERR;
+    return 1;
   }
   if (inferIndex != -1) {
     out_shape->at(inferIndex) = in_shape_size / out_shapeSize;
@@ -74,7 +74,7 @@ int Reshape::CalNewShape(const tensor::Tensor *in_tensor, std::vector<int> *out_
 }
 
 template <typename T>
-void CalShape(const T *data, const std::vector<tensor::Tensor *> &inputs, std::vector<int> *out_shape, int shape_size) {
+void CalShape(const T *data, const std::vector<lite::tensor::Tensor *> &inputs, std::vector<int> *out_shape, int shape_size) {
   int input_count = inputs[0]->ElementsNum();
 
   int index = 0;
@@ -106,7 +106,7 @@ int Reshape::InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector
     auto shape_tensor = inputs_.at(1);
     if (shape_tensor->Data() == nullptr) {
       MS_LOG(INFO) << "Do infer shape in runtime.";
-      return RET_INFER_INVALID;
+      return 1;
     }
     size_t shape_size = shape_tensor->ElementsNum();
     switch (shape_tensor->data_type()) {
@@ -128,14 +128,14 @@ int Reshape::InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector
       } break;
       default: {
         MS_LOG(ERROR) << "Reshape weight tensor has unsupported dataType: " << shape_tensor->data_type();
-        return RET_INFER_ERR;
+        return 1;
       }
     }
   } else if (inputs_.size() == kSingleNum) {
     std::copy(reshape_prim->shape()->begin(), reshape_prim->shape()->end(), std::back_inserter(out_shape));
   } else {
     MS_LOG(ERROR) << "inputs tensor size invalid.";
-    return RET_INFER_ERR;
+    return 1;
   }
 
   auto ret = CalNewShape(inputs_.front(), &out_shape);

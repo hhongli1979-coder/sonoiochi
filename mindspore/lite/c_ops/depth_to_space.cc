@@ -56,16 +56,16 @@ int DepthToSpace::InferShape(std::vector<lite::tensor::Tensor *> inputs, std::ve
   }
   auto prim = this->primitive->value_as_DepthToSpace();
   int32_t block_size = prim->blockSize();
-  if (input_shape[kNHWC_c_index] % (block_size * block_size) != 0 || input_shape[kNHWC_c_index] == 0) {
-    MS_LOG(ERROR) << "input dimension c size " << input_shape[kNHWC_c_index] << " should be mulitple of block_size("
+  if (input_shape[NHWC_C] % (block_size * block_size) != 0 || input_shape[NHWC_C] == 0) {
+    MS_LOG(ERROR) << "input dimension c size " << input_shape[NHWC_C] << " should be mulitple of block_size("
                   << block_size << ") * block_size)!";
     return 1;
   }
   std::vector<int32_t> output_shape(input_shape.size());
-  output_shape[kNHWC_n_index] = input_shape[kNHWC_n_index];
-  output_shape[kNHWC_h_index] = input_shape[kNHWC_h_index] * block_size;
-  output_shape[kNHWC_w_index] = input_shape[kNHWC_w_index] * block_size;
-  output_shape[kNHWC_c_index] = input_shape[kNHWC_c_index] / (block_size * block_size);
+  output_shape[NHWC_N] = input_shape[NHWC_N];
+  output_shape[NHWC_H] = input_shape[NHWC_H] * block_size;
+  output_shape[NHWC_W] = input_shape[NHWC_W] * block_size;
+  output_shape[NHWC_C] = input_shape[NHWC_C] / (block_size * block_size);
   outputs[0]->set_shape(output_shape);
   outputs[0]->set_data_type(input->data_type());
   outputs[0]->SetFormat(input->GetFormat());

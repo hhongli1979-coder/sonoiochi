@@ -40,7 +40,7 @@ int Power::InferShape(std::vector<lite::tensor::Tensor *> inputs, std::vector<li
   MS_ASSERT(this->primitive != nullptr);
   auto x_tensor = inputs[0];
   MS_ASSERT(x_tensor != nullptr);
-  tensor::Tensor *exp_tensor = nullptr;
+  lite::tensor::Tensor *exp_tensor = nullptr;
   if (inputs.size() == 2) {
     exp_tensor = inputs[1];
     MS_ASSERT(exp_tensor != nullptr);

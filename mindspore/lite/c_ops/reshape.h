@@ -39,7 +39,7 @@ class Reshape : public PrimitiveC {
   void SetShape(const std::vector<long> &shape);
 
  private:
-  int CalNewShape(const tensor::Tensor *in_tensor, std::vector<int> *out_shape) const;
+  int CalNewShape(const lite::tensor::Tensor *in_tensor, std::vector<int> *out_shape) const;
 };
 }  // namespace mindspore
 

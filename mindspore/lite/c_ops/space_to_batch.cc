@@ -84,8 +84,8 @@ int SpaceToBatch::InferShape(std::vector<lite::tensor::Tensor *> inputs, std::ve
   in_shape_.clear();
   padded_in_shape_.clear();
   paddings_.clear();
-  in_shape_.emplace_back(input_shape.at(kNHWC_n_index));
-  padded_in_shape_.emplace_back(input_shape.at(kNHWC_n_index));
+  in_shape_.emplace_back(input_shape.at(NHWC_N));
+  padded_in_shape_.emplace_back(input_shape.at(NHWC_N));
   for (int i = 0; i < kBlockSizesSize; i++) {
     in_shape_.emplace_back(input_shape.at(i + 1));
     padded_in_shape_.emplace_back(input_shape.at(i + 1) + (paddings_.at(2 * i) + paddings_.at(2 * i + 1)));
@@ -96,15 +96,15 @@ int SpaceToBatch::InferShape(std::vector<lite::tensor::Tensor *> inputs, std::ve
       return 1;
     }
   }
-  in_shape_.emplace_back(input_shape.at(kNHWC_c_index));
-  padded_in_shape_.emplace_back(input_shape.at(kNHWC_c_index));
+  in_shape_.emplace_back(input_shape.at(NHWC_C));
+  padded_in_shape_.emplace_back(input_shape.at(NHWC_C));
 
   std::vector<int32_t> output_shape(input_shape.size());
-  output_shape[kNHWC_n_index] =
-    input_shape[kNHWC_n_index] * (block_sizes_[kNHWC_n_index] * block_sizes_[kNHWC_h_index]);
-  output_shape[kNHWC_h_index] = input_shape[kNHWC_h_index] / block_sizes_[kNHWC_n_index];
-  output_shape[kNHWC_w_index] = input_shape[kNHWC_w_index] / block_sizes_[kNHWC_h_index];
-  output_shape[kNHWC_c_index] = input_shape[kNHWC_c_index];
+  output_shape[NHWC_N] =
+    input_shape[NHWC_N] * (block_sizes_[NHWC_N] * block_sizes_[NHWC_H]);
+  output_shape[NHWC_H] = input_shape[NHWC_H] / block_sizes_[NHWC_N];
+  output_shape[NHWC_W] = input_shape[NHWC_W] / block_sizes_[NHWC_H];
+  output_shape[NHWC_C] = input_shape[NHWC_C];
   outputs[0]->set_shape(output_shape);
   outputs[0]->set_data_type(input->data_type());
   return 0;

@@ -55,9 +55,9 @@ int ROIPooling::InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vec
   if (output == nullptr) {
     return 1;
   }
-  auto ROIPooling = GetAttribute();
-  auto new_h = ROIPooling->pooledH();
-  auto new_w = ROIPooling->pooledW();
+
+  auto new_h = GetPooledH();
+  auto new_w = GetPooledW();
 
   auto shape_data = roi->shape();
 
