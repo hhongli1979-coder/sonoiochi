@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "full_connection.h"
+#include "c_ops/full_connection.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE

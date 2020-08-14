@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "nchw2nhwc.h"
+#include "c_ops/nchw2nhwc.h"
 
 namespace mindspore {
 int Nchw2Nhwc::InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) {

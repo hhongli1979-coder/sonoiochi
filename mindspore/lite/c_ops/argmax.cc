@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "argmax.h"
+#include "c_ops/argmax.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE

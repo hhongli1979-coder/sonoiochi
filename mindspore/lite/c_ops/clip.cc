@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "clip.h"
+#include "c_ops/clip.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE

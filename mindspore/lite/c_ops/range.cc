@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "range.h"
+#include "c_ops/range.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE

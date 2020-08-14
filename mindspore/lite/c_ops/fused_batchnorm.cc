@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "fused_batchnorm.h"
+#include "c_ops/fused_batchnorm.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE

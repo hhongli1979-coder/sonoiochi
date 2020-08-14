@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "broadcast_to.h"
+#include "c_ops/broadcast_to.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE

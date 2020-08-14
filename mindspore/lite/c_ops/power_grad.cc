@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "power_grad.h"
+#include "c_ops/power_grad.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE

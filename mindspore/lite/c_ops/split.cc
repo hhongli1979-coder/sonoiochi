@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "split.h"
+#include "c_ops/split.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE

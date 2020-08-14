@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "sparse_to_dense.h"
+#include "c_ops/sparse_to_dense.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE

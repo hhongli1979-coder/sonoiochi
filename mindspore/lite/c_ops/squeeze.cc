@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "squeeze.h"
+#include "c_ops/squeeze.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE

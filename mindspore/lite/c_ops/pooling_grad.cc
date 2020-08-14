@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "pooling_grad.h"
+#include "c_ops/pooling_grad.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE

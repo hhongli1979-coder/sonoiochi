@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "elu.h"
+#include "c_ops/elu.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE

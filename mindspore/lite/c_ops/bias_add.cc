@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "bias_add.h"
+#include "c_ops/bias_add.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE

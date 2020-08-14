@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "batch_norm.h"
+#include "c_ops/batch_norm.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE

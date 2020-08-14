@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "pad.h"
+#include "c_ops/pad.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE

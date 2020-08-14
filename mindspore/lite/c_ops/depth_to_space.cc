@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "depth_to_space.h"
+#include "c_ops/depth_to_space.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE

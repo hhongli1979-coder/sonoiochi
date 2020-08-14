@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "fake_quant_with_min_max_vars.h"
+#include "c_ops/fake_quant_with_min_max_vars.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE

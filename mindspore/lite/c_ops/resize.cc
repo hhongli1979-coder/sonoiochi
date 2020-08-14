@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "resize.h"
+#include "c_ops/resize.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE

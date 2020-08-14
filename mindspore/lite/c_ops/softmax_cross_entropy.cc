@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "softmax_cross_entropy.h"
+#include "c_ops/softmax_cross_entropy.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE

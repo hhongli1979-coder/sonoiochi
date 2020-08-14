@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "gather_nd.h"
+#include "c_ops/gather_nd.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "prelu.h"
+#include "c_ops/prelu.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "arithmetic_self.h"
+#include "c_ops/arithmetic_self.h"
 
 namespace mindspore {
 int ArithmeticSelf::InferShape(std::vector<lite::tensor::Tensor *> inputs_,

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "unstack.h"
+#include "c_ops/unstack.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE

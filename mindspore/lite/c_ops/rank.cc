@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "rank.h"
+#include "c_ops/rank.h"
 
 namespace mindspore {
 int Rank::InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) {

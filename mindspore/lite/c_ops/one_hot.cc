@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "one_hot.h"
+#include "c_ops/one_hot.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE

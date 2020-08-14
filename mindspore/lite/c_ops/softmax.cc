@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "softmax.h"
+#include "c_ops/softmax.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE

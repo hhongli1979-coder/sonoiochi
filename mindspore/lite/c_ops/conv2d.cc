@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "conv2d.h"
+#include "c_ops/conv2d.h"
 namespace mindspore {
 int Conv2D::PadUp() const { return this->pad_u_; }
 int Conv2D::PadDown() const { return this->pad_d_; }

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "lstm.h"
+#include "c_ops/lstm.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE

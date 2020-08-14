@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "embedding_lookup.h"
+#include "c_ops/embedding_lookup.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE

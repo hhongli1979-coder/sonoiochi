@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "arithmetic.h"
+#include "c_ops/arithmetic.h"
 
 namespace mindspore {
 int Arithmetic::InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) {

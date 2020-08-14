@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "reverse_sequence.h"
+#include "c_ops/reverse_sequence.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE

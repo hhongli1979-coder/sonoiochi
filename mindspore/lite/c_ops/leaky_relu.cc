@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "leaky_relu.h"
+#include "c_ops/leaky_relu.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE

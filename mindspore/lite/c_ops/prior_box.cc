@@ -96,10 +96,8 @@ constexpr int kPriorBoxC = 2;
 }  // namespace
 
 int PriorBox::InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) {
-  auto param = GetAttrbute();
-  MS_ASSERT(param != nullptr);
   std::vector<float> different_aspect_ratios{1.0f};
-  auto aspect_ratios = param->aspect_ratios();
+  auto aspect_ratios = GetAspectRatios();
   MS_ASSERT(aspect_ratios != nullptr);
   for (auto i = 0; i < aspect_ratios->size(); i++) {
     float ratio = (*aspect_ratios)[i];
@@ -107,12 +105,12 @@ int PriorBox::InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vecto
                              [&](float v) { return abs(ratio - v) < 1e-6; });
     if (!exist) {
       different_aspect_ratios.emplace_back(ratio);
-      if (param->flip()) {
+      if (GetFlip()) {
         different_aspect_ratios.emplace_back(1.0f / ratio);
       }
     }
   }
-  int32_t num_priors_box = param->min_sizes()->size() * different_aspect_ratios.size() + param->max_sizes()->size();
+  int32_t num_priors_box = GetMinSizes().size() * different_aspect_ratios.size() + GetMaxSizes().size();
   auto input = inputs_.at(0);
   MS_ASSERT(input != nullptr);
   int32_t h = input->Height() * input->Width() * num_priors_box * kPriorBoxPoints;

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "local_response_normalization.h"
+#include "c_ops/local_response_normalization.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE

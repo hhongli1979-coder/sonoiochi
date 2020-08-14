@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "detection_post_process.h"
+#include "c_ops/detection_post_process.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE

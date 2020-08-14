@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "stack.h"
+#include "c_ops/stack.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE

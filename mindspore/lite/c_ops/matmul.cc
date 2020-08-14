@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "matmul.h"
+#include "c_ops/matmul.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE

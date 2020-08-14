@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "matrix_diag.h"
+#include "c_ops/matrix_diag.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE

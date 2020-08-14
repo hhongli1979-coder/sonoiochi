@@ -23,7 +23,7 @@ std::vector<int> Unsqueeze::GetAxis() const { return this->primitive->value.AsUn
 void Unsqueeze::SetAxis(const std::vector<int> &axis) { this->primitive->value.AsUnsqueeze()->axis = axis; }
 
 #else
-
+bool predicate(int n) { return n != 1; }
 std::vector<int> Unsqueeze::GetAxis() const {
   auto fb_vector = this->primitive->value_as_Unsqueeze()->axis();
   return std::vector<int>(fb_vector->begin(), fb_vector->end());
@@ -51,11 +51,7 @@ int Unsqueeze::InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vect
   std::vector<int> out_shape;
 
   if (dim_rank == 0) {
-    for (auto d : in_shape) {
-      if (d != 1) {
-        out_shape.push_back(d);
-      }
-    }
+    std::copy_if(in_shape.begin(), in_shape.end(), out_shape.begin(), [](int n) -> bool { return n != 1; });
   } else {
     auto sz = in_rank + dim_rank;
     int in_itr = 0;

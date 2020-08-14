@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "bn_grad_input.h"
+#include "c_ops/bn_grad_input.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE

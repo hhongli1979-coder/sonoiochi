@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "l2_norm.h"
+#include "c_ops/l2_norm.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE

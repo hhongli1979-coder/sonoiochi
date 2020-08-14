@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "activation.h"
+#include "c_ops/activation.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE

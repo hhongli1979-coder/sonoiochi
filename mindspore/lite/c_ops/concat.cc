@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "concat.h"
+#include "c_ops/concat.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE

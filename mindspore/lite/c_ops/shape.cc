@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "shape.h"
+#include "c_ops/shape.h"
 
 namespace mindspore {
 namespace {

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "strided_slice.h"
+#include "c_ops/strided_slice.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE

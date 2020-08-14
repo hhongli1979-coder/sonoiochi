@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "tf_reduce.h"
+#include "c_ops/tf_reduce.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE

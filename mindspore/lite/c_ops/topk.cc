@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "topk.h"
+#include "c_ops/topk.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE

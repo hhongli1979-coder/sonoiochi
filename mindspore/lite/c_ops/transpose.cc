@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "transpose.h"
+#include "c_ops/transpose.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE

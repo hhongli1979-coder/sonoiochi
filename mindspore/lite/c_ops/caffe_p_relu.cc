@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "caffe_p_relu.h"
+#include "c_ops/caffe_p_relu.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE

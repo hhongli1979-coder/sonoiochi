@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "conv2d_grad_filter.h"
+#include "c_ops/conv2d_grad_filter.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE

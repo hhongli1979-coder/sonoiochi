@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "dropout.h"
+#include "c_ops/dropout.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE

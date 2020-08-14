@@ -19,6 +19,7 @@
 #ifndef MINDSPORE_CORE_C_OPS_PRIMITIVE_C_H_
 #define MINDSPORE_CORE_C_OPS_PRIMITIVE_C_H_
 #include <string>
+#include <set>
 #include <vector>
 #include "src/ir/tensor.h"
 #include "ir/primitive.h"

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "eltwise.h"
+#include "c_ops/eltwise.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE

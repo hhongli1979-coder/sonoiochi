@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "roi_pooling.h"
+#include "c_ops/roi_pooling.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE

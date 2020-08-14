@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "expand_dims.h"
+#include "c_ops/expand_dims.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE

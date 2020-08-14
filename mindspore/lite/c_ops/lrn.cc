@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "lrn.h"
+#include "c_ops/lrn.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE

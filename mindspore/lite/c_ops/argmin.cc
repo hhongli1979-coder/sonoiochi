@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "argmin.h"
+#include "c_ops/argmin.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE

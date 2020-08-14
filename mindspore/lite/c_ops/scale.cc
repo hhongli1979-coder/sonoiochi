@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "scale.h"
+#include "c_ops/scale.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE

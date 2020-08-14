@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "scatter_nd.h"
+#include "c_ops/scatter_nd.h"
 
 namespace mindspore {
 namespace {

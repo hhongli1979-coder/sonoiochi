@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "reshape.h"
+#include "c_ops/reshape.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE
@@ -74,7 +74,8 @@ int Reshape::CalNewShape(const lite::tensor::Tensor *in_tensor, std::vector<int>
 }
 
 template <typename T>
-void CalShape(const T *data, const std::vector<lite::tensor::Tensor *> &inputs, std::vector<int> *out_shape, int shape_size) {
+void CalShape(const T *data, const std::vector<lite::tensor::Tensor *> &inputs, std::vector<int> *out_shape,
+              int shape_size) {
   int input_count = inputs[0]->ElementsNum();
 
   int index = 0;

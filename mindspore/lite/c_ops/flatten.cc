@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "flatten.h"
+#include "c_ops/flatten.h"
 
 namespace mindspore {
 int Flatten::InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) {

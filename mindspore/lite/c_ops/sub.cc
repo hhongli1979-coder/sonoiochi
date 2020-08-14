@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "sub.h"
+#include "c_ops/sub.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE

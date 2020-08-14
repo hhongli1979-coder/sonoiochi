@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "upsample.h"
+#include "c_ops/upsample.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE

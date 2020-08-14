@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "dedepthwise_conv2d.h"
+#include "c_ops/dedepthwise_conv2d.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE

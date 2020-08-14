@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "unique.h"
+#include "c_ops/unique.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE

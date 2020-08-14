@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "reduce.h"
+#include "c_ops/reduce.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE

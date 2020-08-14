@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "mean.h"
+#include "c_ops/mean.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE

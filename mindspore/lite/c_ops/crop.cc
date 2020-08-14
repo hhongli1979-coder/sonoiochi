@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "crop.h"
+#include "c_ops/crop.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE

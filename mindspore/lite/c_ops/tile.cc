@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "tile.h"
+#include "c_ops/tile.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE

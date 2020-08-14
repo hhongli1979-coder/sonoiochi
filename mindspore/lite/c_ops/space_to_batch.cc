@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "space_to_batch.h"
+#include "c_ops/space_to_batch.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE

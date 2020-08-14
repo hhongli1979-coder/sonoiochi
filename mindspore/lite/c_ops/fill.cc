@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "fill.h"
+#include "c_ops/fill.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE
