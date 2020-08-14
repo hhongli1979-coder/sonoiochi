@@ -41,8 +41,8 @@ class EluCPUKernel : public LiteKernel {
   EluParameter *elu_parameter_;
 
  private:
-  float *input_addr;
-  float *output_addr;
+  float *input_addr = nullptr;
+  float *output_addr = nullptr;
 };
 }  // namespace mindspore::kernel
 
