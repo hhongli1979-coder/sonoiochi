@@ -33,7 +33,9 @@ int Pooling::GetPadRight() const { return this->primitive->value.AsPooling()->pa
 int Pooling::GetRoundMode() const { return this->primitive->value.AsPooling()->roundMode; }
 
 void Pooling::SetFormat(int format) { this->primitive->value.AsPooling()->format = (schema::Format)format; }
-void Pooling::SetPoolingMode(int pooling_mode) { this->primitive->value.AsPooling()->poolingMode = (schema::PoolMode)pooling_mode; }
+void Pooling::SetPoolingMode(int pooling_mode) {
+  this->primitive->value.AsPooling()->poolingMode = (schema::PoolMode)pooling_mode;
+}
 void Pooling::SetGlobal(bool global) { this->primitive->value.AsPooling()->global = global; }
 void Pooling::SetWindowW(int window_w) { this->primitive->value.AsPooling()->windowW = window_w; }
 void Pooling::SetWindowH(int window_h) { this->primitive->value.AsPooling()->windowH = window_h; }
@@ -44,7 +46,9 @@ void Pooling::SetPadUp(int pad_up) { this->primitive->value.AsPooling()->padUp =
 void Pooling::SetPadDown(int pad_down) { this->primitive->value.AsPooling()->padDown = pad_down; }
 void Pooling::SetPadLeft(int pad_left) { this->primitive->value.AsPooling()->padLeft = pad_left; }
 void Pooling::SetPadRight(int pad_right) { this->primitive->value.AsPooling()->padRight = pad_right; }
-void Pooling::SetRoundMode(int round_mode) { this->primitive->value.AsPooling()->roundMode = (schema::RoundMode)round_mode; }
+void Pooling::SetRoundMode(int round_mode) {
+  this->primitive->value.AsPooling()->roundMode = (schema::RoundMode)round_mode;
+}
 
 #else
 
@@ -76,9 +80,5 @@ void Pooling::SetPadLeft(int pad_left) {}
 void Pooling::SetPadRight(int pad_right) {}
 void Pooling::SetRoundMode(int round_mode) {}
 #endif
-
-
-
-
 
 }  // namespace mindspore

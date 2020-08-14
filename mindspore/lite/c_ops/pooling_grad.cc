@@ -41,12 +41,16 @@ void PoolingGrad::SetWindowW(int window_w) { this->primitive->value.AsPoolingGra
 void PoolingGrad::SetWindowH(int window_h) { this->primitive->value.AsPoolingGrad()->windowH = window_h; }
 void PoolingGrad::SetStrideW(int stride_w) { this->primitive->value.AsPoolingGrad()->strideW = stride_w; }
 void PoolingGrad::SetStrideH(int stride_h) { this->primitive->value.AsPoolingGrad()->strideH = stride_h; }
-void PoolingGrad::SetPadMode(int pad_mode) { this->primitive->value.AsPoolingGrad()->padMode = (schema::PadMode)pad_mode; }
+void PoolingGrad::SetPadMode(int pad_mode) {
+  this->primitive->value.AsPoolingGrad()->padMode = (schema::PadMode)pad_mode;
+}
 void PoolingGrad::SetPadUp(int pad_up) { this->primitive->value.AsPoolingGrad()->padUp = pad_up; }
 void PoolingGrad::SetPadDown(int pad_down) { this->primitive->value.AsPoolingGrad()->padDown = pad_down; }
 void PoolingGrad::SetPadLeft(int pad_left) { this->primitive->value.AsPoolingGrad()->padLeft = pad_left; }
 void PoolingGrad::SetPadRight(int pad_right) { this->primitive->value.AsPoolingGrad()->padRight = pad_right; }
-void PoolingGrad::SetRoundMode(int round_mode) { this->primitive->value.AsPoolingGrad()->roundMode = (schema::RoundMode)round_mode; }
+void PoolingGrad::SetRoundMode(int round_mode) {
+  this->primitive->value.AsPoolingGrad()->roundMode = (schema::RoundMode)round_mode;
+}
 
 #else
 

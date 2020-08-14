@@ -28,7 +28,7 @@
 #ifndef LITE_MINDSPORE_LITE_C_OPS_CROP_H_
 #define LITE_MINDSPORE_LITE_C_OPS_CROP_H_
 
-namespace mindspore{
+namespace mindspore {
 class Crop : public PrimitiveC {
  public:
   explicit Crop(schema::Primitive *primitive) : PrimitiveC(primitive) {}
