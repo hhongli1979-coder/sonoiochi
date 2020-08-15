@@ -31,7 +31,11 @@
 namespace mindspore {
 class Minimum : public Arithmetic {
  public:
+#ifdef PRIMITIVE_WRITEABLE
+  explicit Minimum(schema::PrimitiveT *primitive) : Arithmetic(primitive) {}
+#else
   explicit Minimum(schema::Primitive *primitive) : Arithmetic(primitive) {}
+#endif
 };
 }  // namespace mindspore
 

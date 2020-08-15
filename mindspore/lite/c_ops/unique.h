@@ -31,7 +31,11 @@
 namespace mindspore {
 class Unique : public PrimitiveC {
  public:
+#ifdef PRIMITIVE_WRITEABLE
+  explicit Unique(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
+#else
   explicit Unique(schema::Primitive *primitive) : PrimitiveC(primitive) {}
+#endif
   int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
   int GetOutType() const;
   void SetOutType(int out_type);

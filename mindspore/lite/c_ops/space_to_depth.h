@@ -31,7 +31,11 @@
 namespace mindspore {
 class SpaceToDepth : public PrimitiveC {
  public:
+#ifdef PRIMITIVE_WRITEABLE
+  explicit SpaceToDepth(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
+#else
   explicit SpaceToDepth(schema::Primitive *primitive) : PrimitiveC(primitive) {}
+#endif
   int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
   int GetBlockSize() const;
   int GetFormat() const;

@@ -31,7 +31,11 @@
 namespace mindspore {
 class PowerGrad : public PrimitiveC {
  public:
+#ifdef PRIMITIVE_WRITEABLE
+  explicit PowerGrad(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
+#else
   explicit PowerGrad(schema::Primitive *primitive) : PrimitiveC(primitive) {}
+#endif
   float GetPower() const;
   float GetScale() const;
   float GetShift() const;

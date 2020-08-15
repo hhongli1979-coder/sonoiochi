@@ -50,11 +50,8 @@ int Gather::InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<
   auto output = outputs_.front();
   MS_ASSERT(input != nullptr);
 
-  auto gather_prim = this->primitive->value_as_Gather();
-  MS_ASSERT(gather_prim != nullptr);
-
-  int axis = gather_prim->axis();
-  int batch_dims = gather_prim->batchDims();
+  int axis = GetAxis();
+  int batch_dims = GetBatchDims();
   if (axis < 0) {
     axis += input->shape().size();
   }

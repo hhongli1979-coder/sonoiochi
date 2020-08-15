@@ -31,7 +31,11 @@
 namespace mindspore {
 class SquaredDifference : public Arithmetic {
  public:
+#ifdef PRIMITIVE_WRITEABLE
+  explicit SquaredDifference(schema::PrimitiveT *primitive) : Arithmetic(primitive) {}
+#else
   explicit SquaredDifference(schema::Primitive *primitive) : Arithmetic(primitive) {}
+#endif
 };
 }  // namespace mindspore
 

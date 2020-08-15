@@ -31,7 +31,11 @@
 namespace mindspore {
 class Split : public PrimitiveC {
  public:
+#ifdef PRIMITIVE_WRITEABLE
+  explicit Split(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
+#else
   explicit Split(schema::Primitive *primitive) : PrimitiveC(primitive) {}
+#endif
   int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
   int GetNumberSplit() const;
   std::vector<int> GetSizeSplits() const;

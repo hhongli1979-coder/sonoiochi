@@ -67,18 +67,17 @@ int SpaceToBatch::InferShape(std::vector<lite::tensor::Tensor *> inputs, std::ve
     return 1;
   }
 
-  auto prim = this->primitive->value_as_SpaceToBatch();
-  if (prim->blockShape()->size() != kBlockSizesSize) {
+  if (GetBlockShape().size() != kBlockSizesSize) {
     MS_LOG(ERROR) << "Block shape size should be " << kBlockSizesSize;
     return 1;
   }
-  if (prim->paddings()->size() != kPaddingsSize) {
+  if (GetPaddings().size() != kPaddingsSize) {
     MS_LOG(ERROR) << "Crops size should be " << kPaddingsSize;
     return 1;
   }
 
-  for (auto iter = prim->blockShape()->begin(); iter != prim->blockShape()->end(); ++iter) {
-    block_sizes_.emplace_back(*iter);
+  for (int &iter : GetBlockShape()) {
+    block_sizes_.emplace_back(iter);
   }
 
   in_shape_.clear();
@@ -100,8 +99,7 @@ int SpaceToBatch::InferShape(std::vector<lite::tensor::Tensor *> inputs, std::ve
   padded_in_shape_.emplace_back(input_shape.at(NHWC_C));
 
   std::vector<int32_t> output_shape(input_shape.size());
-  output_shape[NHWC_N] =
-    input_shape[NHWC_N] * (block_sizes_[NHWC_N] * block_sizes_[NHWC_H]);
+  output_shape[NHWC_N] = input_shape[NHWC_N] * (block_sizes_[NHWC_N] * block_sizes_[NHWC_H]);
   output_shape[NHWC_H] = input_shape[NHWC_H] / block_sizes_[NHWC_N];
   output_shape[NHWC_W] = input_shape[NHWC_W] / block_sizes_[NHWC_H];
   output_shape[NHWC_C] = input_shape[NHWC_C];

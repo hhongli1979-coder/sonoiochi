@@ -31,7 +31,11 @@
 namespace mindspore {
 class MatrixDiag : public PrimitiveC {
  public:
+#ifdef PRIMITIVE_WRITEABLE
+  explicit MatrixDiag(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
+#else
   explicit MatrixDiag(schema::Primitive *primitive) : PrimitiveC(primitive) {}
+#endif
   int GetK() const;
   int GetNumRows() const;
   int GetNumCols() const;

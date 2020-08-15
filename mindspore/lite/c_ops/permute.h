@@ -31,7 +31,11 @@
 namespace mindspore {
 class Permute : public PrimitiveC {
  public:
+#ifdef PRIMITIVE_WRITEABLE
+  explicit Permute(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
+#else
   explicit Permute(schema::Primitive *primitive) : PrimitiveC(primitive) {}
+#endif
   std::vector<long> GetOrder() const;
   void SetOrder(const std::vector<long> &order);
 };

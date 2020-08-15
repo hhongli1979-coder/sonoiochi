@@ -31,7 +31,11 @@
 namespace mindspore {
 class Less : public Arithmetic {
  public:
+#ifdef PRIMITIVE_WRITEABLE
+  explicit Less(schema::PrimitiveT *primitive) : Arithmetic(primitive) {}
+#else
   explicit Less(schema::Primitive *primitive) : Arithmetic(primitive) {}
+#endif
 };
 }  // namespace mindspore
 

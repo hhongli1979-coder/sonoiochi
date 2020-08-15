@@ -35,11 +35,8 @@ int OneHot::InferShape(std::vector<lite::tensor::Tensor *> inputs, std::vector<l
   if (this->primitive == nullptr) {
     return 1;
   }
-  auto one_hot_prim = this->primitive->value_as_OneHot();
-  if (one_hot_prim == nullptr) {
-    return 1;
-  }
-  int axis = one_hot_prim->axis();
+
+  int axis = GetAxis();
 
   // indices, depth, on_value, off_value
   if (inputs.size() != kOneHotInputNum) {

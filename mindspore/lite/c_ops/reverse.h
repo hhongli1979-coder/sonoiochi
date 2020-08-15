@@ -31,7 +31,11 @@
 namespace mindspore {
 class Reverse : public PrimitiveC {
  public:
+#ifdef PRIMITIVE_WRITEABLE
+  explicit Reverse(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
+#else
   explicit Reverse(schema::Primitive *primitive) : PrimitiveC(primitive) {}
+#endif
   std::vector<int> GetAxis() const;
   void SetAxis(const std::vector<int> &axis);
 };

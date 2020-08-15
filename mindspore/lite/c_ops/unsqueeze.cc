@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "unsqueeze.h"
+#include "c_ops/unsqueeze.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE
@@ -43,11 +43,11 @@ int Unsqueeze::InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vect
   if (outputs_.size() != kSingleNum) {
     MS_LOG(ERROR) << "output size is invalid";
   }
-  auto unsqueeze_prim = this->primitive->value_as_Unsqueeze();
-  auto dims = unsqueeze_prim->axis()->data();
+
+  auto dims = GetAxis().data();
   auto in_shape = input->shape();
   auto in_rank = in_shape.size();
-  auto dim_rank = unsqueeze_prim->axis()->size();
+  auto dim_rank = GetAxis().size();
   std::vector<int> out_shape;
 
   if (dim_rank == 0) {

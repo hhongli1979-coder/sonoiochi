@@ -31,7 +31,11 @@
 namespace mindspore {
 class BatchNorm : public PrimitiveC {
  public:
+#ifdef PRIMITIVE_WRITEABLE
+  explicit BatchNorm(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
+#else
   explicit BatchNorm(schema::Primitive *primitive) : PrimitiveC(primitive) {}
+#endif
   float GetEpsilon() const;
   void SetEpsilon(float epsilon);
 };

@@ -31,7 +31,11 @@
 namespace mindspore {
 class Flatten : public PrimitiveC {
  public:
+#ifdef PRIMITIVE_WRITEABLE
+  explicit Flatten(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
+#else
   explicit Flatten(schema::Primitive *primitive) : PrimitiveC(primitive) {}
+#endif
   int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
 };
 }  // namespace mindspore

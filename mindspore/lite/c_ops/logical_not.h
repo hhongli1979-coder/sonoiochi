@@ -31,7 +31,11 @@
 namespace mindspore {
 class LogicalNot : public ArithmeticSelf {
  public:
+#ifdef PRIMITIVE_WRITEABLE
+  explicit LogicalNot(schema::PrimitiveT *primitive) : ArithmeticSelf(primitive) {}
+#else
   explicit LogicalNot(schema::Primitive *primitive) : ArithmeticSelf(primitive) {}
+#endif
 };
 }  // namespace mindspore
 

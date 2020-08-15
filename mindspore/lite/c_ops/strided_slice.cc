@@ -166,8 +166,7 @@ int StridedSlice::InferShape(std::vector<lite::tensor::Tensor *> inputs, std::ve
   MS_ASSERT(input != nullptr);
   auto input_shape = input->shape();
   std::vector<int> output_shape;
-  auto strided_slice_prim = this->primitive->value_as_StridedSlice();
-  ndim_ = static_cast<int>(strided_slice_prim->begin()->size());
+  ndim_ = static_cast<int>(GetBegin().size());
 
   MS_ASSERT(ndim_ == static_cast<int>(strided_slice_prim->end()->size()));
   MS_ASSERT(ndim_ == static_cast<int>(strided_slice_prim->stride()->size()));
@@ -175,9 +174,9 @@ int StridedSlice::InferShape(std::vector<lite::tensor::Tensor *> inputs, std::ve
 
   for (int i = 0; i < ndim_; i++) {
     in_shape_.emplace_back(input_shape.at(i));
-    begins_.emplace_back((*(strided_slice_prim->begin()))[i]);
-    ends_.emplace_back((*(strided_slice_prim->end()))[i]);
-    strides_.emplace_back((*(strided_slice_prim->stride()))[i]);
+    begins_.emplace_back((GetBegin())[i]);
+    ends_.emplace_back((GetEnd())[i]);
+    strides_.emplace_back((GetStride())[i]);
   }
 
   // set all mask to original input shape
@@ -189,11 +188,11 @@ int StridedSlice::InferShape(std::vector<lite::tensor::Tensor *> inputs, std::ve
 
   //   convert bit to vector
   for (int i = 0; i < ndim_; i++) {
-    begins_mask_.at(i) = static_cast<uint32_t>(strided_slice_prim->beginMask()) & (1 << i);
-    ends_mask_.at(i) = static_cast<uint32_t>(strided_slice_prim->endMask()) & (1 << i);
-    ellipsis_mask_.at(i) = static_cast<uint32_t>(strided_slice_prim->ellipsisMask()) & (1 << i);
-    new_axis_mask_.at(i) = static_cast<uint32_t>(strided_slice_prim->newAxisMask()) & (1 << i);
-    shrink_axis_mask_.at(i) = static_cast<uint32_t>(strided_slice_prim->shrinkAxisMask()) & (1 << i);
+    begins_mask_.at(i) = static_cast<uint32_t>(GetBeginMask()) & (1 << i);
+    ends_mask_.at(i) = static_cast<uint32_t>(GetEndMask()) & (1 << i);
+    ellipsis_mask_.at(i) = static_cast<uint32_t>(GetEllipsisMask()) & (1 << i);
+    new_axis_mask_.at(i) = static_cast<uint32_t>(GetNewAxisMask()) & (1 << i);
+    shrink_axis_mask_.at(i) = static_cast<uint32_t>(GetShrinkAxisMask()) & (1 << i);
   }
 
   ApplyNewAxisMask();

@@ -31,7 +31,11 @@
 namespace mindspore {
 class Power : public PrimitiveC {
  public:
+#ifdef PRIMITIVE_WRITEABLE
+  explicit Power(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
+#else
   explicit Power(schema::Primitive *primitive) : PrimitiveC(primitive) {}
+#endif
   int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
   float GetPower() const;
   float GetScale() const;

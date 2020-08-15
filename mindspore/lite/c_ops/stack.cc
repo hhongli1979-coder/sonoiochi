@@ -56,11 +56,11 @@ int Stack::InferShape(std::vector<lite::tensor::Tensor *> inputs, std::vector<li
   }
   auto input = inputs.at(0);
   auto input_shape = input->shape();
-  auto stack_prim = this->primitive->value_as_Stack();
+
   std::vector<int32_t> output_shape = input_shape;
-  int axis = stack_prim->axis() < 0 ? stack_prim->axis() + input_shape.size() : stack_prim->axis();
+  int axis = GetAxis() < 0 ? GetAxis() + input_shape.size() : GetAxis();
   if (axis < 0 || axis > input_shape.size()) {
-    MS_LOG(ERROR) << "Invalid axis " << stack_prim->axis();
+    MS_LOG(ERROR) << "Invalid axis " << GetAxis();
     return 1;
   }
   schema::Format input0_format = input->GetFormat();

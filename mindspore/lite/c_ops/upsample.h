@@ -32,7 +32,11 @@
 namespace mindspore {
 class Upsample : public PrimitiveC {
  public:
+#ifdef PRIMITIVE_WRITEABLE
+  explicit Upsample(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
+#else
   explicit Upsample(schema::Primitive *primitive) : PrimitiveC(primitive) {}
+#endif
   string GetMode() const;
   std::vector<float> GetScales() const;
   void SetMode(string mode);

@@ -54,8 +54,8 @@ int SpaceToDepth::InferShape(std::vector<lite::tensor::Tensor *> inputs, std::ve
     MS_LOG(ERROR) << "input shape dimension size should == " << kDimension_4d;
     return 1;
   }
-  auto prim = this->primitive->value_as_SpaceToDepth();
-  int32_t block_size = prim->blockSize();
+
+  int32_t block_size = GetBlockSize();
   if (input_shape[NHWC_C] % (block_size * block_size) != 0 || input_shape[NHWC_C] == 0) {
     MS_LOG(ERROR) << "input dimension c size " << input_shape[NHWC_C] << " should be mulitple of block_size("
                   << block_size << ") * block_size)!";

@@ -31,7 +31,11 @@
 namespace mindspore {
 class PriorBox : public PrimitiveC {
  public:
+#ifdef PRIMITIVE_WRITEABLE
+  explicit PriorBox(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
+#else
   explicit PriorBox(schema::Primitive *primitive) : PrimitiveC(primitive) {}
+#endif
   int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
   std::vector<int> GetMinSizes() const;
   std::vector<int> GetMaxSizes() const;

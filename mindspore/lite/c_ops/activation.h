@@ -31,7 +31,11 @@
 namespace mindspore {
 class Activation : public PrimitiveC {
  public:
+#ifdef PRIMITIVE_WRITEABLE
+  explicit Activation(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
+#else
   explicit Activation(schema::Primitive *primitive) : PrimitiveC(primitive) {}
+#endif
   int GetType() const;
   float GetAlpha() const;
   void SetType(int type);

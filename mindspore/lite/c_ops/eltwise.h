@@ -31,7 +31,11 @@
 namespace mindspore {
 class Eltwise : public PrimitiveC {
  public:
+#ifdef PRIMITIVE_WRITEABLE
+  explicit Eltwise(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
+#else
   explicit Eltwise(schema::Primitive *primitive) : PrimitiveC(primitive) {}
+#endif
   int GetMode() const;
   void SetMode(int mode);
 };

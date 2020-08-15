@@ -31,7 +31,11 @@
 namespace mindspore {
 class FusedBatchNorm : public PrimitiveC {
  public:
+#ifdef PRIMITIVE_WRITEABLE
+  explicit FusedBatchNorm(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
+#else
   explicit FusedBatchNorm(schema::Primitive *primitive) : PrimitiveC(primitive) {}
+#endif
   float GetEpsilon() const;
   float GetMomentum() const;
   int GetSpatial() const;

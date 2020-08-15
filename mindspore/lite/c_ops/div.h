@@ -32,7 +32,11 @@
 namespace mindspore {
 class Div : public Arithmetic {
  public:
+#ifdef PRIMITIVE_WRITEABLE
+  explicit Div(schema::PrimitiveT *primitive) : Arithmetic(primitive) {}
+#else
   explicit Div(schema::Primitive *primitive) : Arithmetic(primitive) {}
+#endif
   int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
   int GetActivationType() const;
   void SetActivationType(int activation_type);

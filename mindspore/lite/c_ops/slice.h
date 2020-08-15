@@ -31,7 +31,11 @@
 namespace mindspore {
 class SliceOp : public PrimitiveC {
  public:
+#ifdef PRIMITIVE_WRITEABLE
+  explicit SliceOp(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
+#else
   explicit SliceOp(schema::Primitive *primitive) : PrimitiveC(primitive) {}
+#endif
   int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
   int GetFormat() const;
   std::vector<int> GetBegin() const;

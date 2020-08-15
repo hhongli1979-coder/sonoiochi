@@ -44,11 +44,11 @@ int TopK::InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<li
   MS_ASSERT(output0 != nullptr);
   auto output1 = outputs_.at(1);
   MS_ASSERT(output1 != nullptr);
-  auto topk_prim = this->primitive->value_as_TopK();
+
   MS_ASSERT(topk_prim != nullptr);
 
   auto out_shape = input->shape();
-  out_shape[out_shape.size() - 1] = topk_prim->k();
+  out_shape[out_shape.size() - 1] = GetK();
 
   output0->set_shape(out_shape);
   output0->set_data_type(input->data_type());

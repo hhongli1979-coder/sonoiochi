@@ -31,7 +31,11 @@
 namespace mindspore {
 class BiasAdd : public PrimitiveC {
  public:
+#ifdef PRIMITIVE_WRITEABLE
+  explicit BiasAdd(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
+#else
   explicit BiasAdd(schema::Primitive *primitive) : PrimitiveC(primitive) {}
+#endif
   std::vector<int> GetAxis() const;
   void SetAxis(const std::vector<int> &axis);
 };

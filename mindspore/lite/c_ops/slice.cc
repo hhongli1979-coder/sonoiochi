@@ -17,6 +17,10 @@
 #include "c_ops/slice.h"
 
 namespace mindspore {
+namespace {
+constexpr int kSliceInputNum = 1;
+constexpr int kSliceOutputNum = 1;
+}  // namespace
 #ifdef PRIMITIVE_WRITEABLE
 int SliceOp::GetFormat() const { return this->primitive->value.AsSlice()->format; }
 std::vector<int> SliceOp::GetBegin() const { return this->primitive->value.AsSlice()->begin; }
@@ -51,9 +55,8 @@ int SliceOp::InferShape(std::vector<lite::tensor::Tensor *> inputs, std::vector<
   }
   auto input = inputs.at(0);
   auto input_shape = input->shape();
-  auto slice_prim = this->primitive->value_as_Slice();
-  std::vector<int32_t> slice_begin(slice_prim->begin()->begin(), slice_prim->begin()->end());
-  std::vector<int32_t> slice_size(slice_prim->size()->begin(), slice_prim->size()->end());
+  std::vector<int32_t> slice_begin(GetBegin().begin(), GetBegin().end());
+  std::vector<int32_t> slice_size(GetSize().begin(), GetSize().end());
   std::vector<int32_t> output_shape(input_shape.size());
   for (int i = 0; i < input_shape.size(); ++i) {
     if (slice_size[i] < 0 && slice_size[i] != -1) {

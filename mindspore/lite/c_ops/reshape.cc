@@ -15,6 +15,7 @@
  */
 
 #include "c_ops/reshape.h"
+#include <algorithm>
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE
@@ -99,8 +100,6 @@ int Reshape::InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector
   MS_ASSERT(input != nullptr);
   auto output = outputs_.front();
   MS_ASSERT(output != nullptr);
-  auto reshape_prim = this->primitive->value_as_Reshape();
-  MS_ASSERT(reshape_prim != nullptr);
 
   std::vector<int> out_shape;
   if (inputs_.size() == kDoubleNum) {
@@ -133,7 +132,7 @@ int Reshape::InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector
       }
     }
   } else if (inputs_.size() == kSingleNum) {
-    std::copy(reshape_prim->shape()->begin(), reshape_prim->shape()->end(), std::back_inserter(out_shape));
+    std::copy(GetShape().begin(),GetShape().end(), std::back_inserter(out_shape));
   } else {
     MS_LOG(ERROR) << "inputs tensor size invalid.";
     return 1;

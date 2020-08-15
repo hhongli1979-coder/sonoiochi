@@ -32,7 +32,11 @@
 namespace mindspore {
 class CaffePReLU : public Activation {
  public:
+#ifdef PRIMITIVE_WRITEABLE
+  explicit CaffePReLU(schema::PrimitiveT *primitive) : Activation(primitive) {}
+#else
   explicit CaffePReLU(schema::Primitive *primitive) : Activation(primitive) {}
+#endif
   bool GetChannelShared() const;
   void SetChannelShared(bool channel_shared);
 };

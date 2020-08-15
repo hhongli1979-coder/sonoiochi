@@ -31,7 +31,11 @@
 namespace mindspore {
 class Sin : public ArithmeticSelf {
  public:
+#ifdef PRIMITIVE_WRITEABLE
+  explicit Sin(schema::PrimitiveT *primitive) : ArithmeticSelf(primitive) {}
+#else
   explicit Sin(schema::Primitive *primitive) : ArithmeticSelf(primitive) {}
+#endif
 };
 }  // namespace mindspore
 

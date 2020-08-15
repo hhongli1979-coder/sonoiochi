@@ -31,7 +31,11 @@
 namespace mindspore {
 class MatMul : public PrimitiveC {
  public:
+#ifdef PRIMITIVE_WRITEABLE
+  explicit MatMul(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
+#else
   explicit MatMul(schema::Primitive *primitive) : PrimitiveC(primitive) {}
+#endif
   int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
   bool GetTransposeA() const;
   bool GetTransposeB() const;

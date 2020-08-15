@@ -31,7 +31,11 @@
 namespace mindspore {
 class Conv2DGradFilter : public PrimitiveC {
  public:
+#ifdef PRIMITIVE_WRITEABLE
+  explicit Conv2DGradFilter(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
+#else
   explicit Conv2DGradFilter(schema::Primitive *primitive) : PrimitiveC(primitive) {}
+#endif
   int GetFormat() const;
   int GetGroup() const;
   int GetChannelIn() const;

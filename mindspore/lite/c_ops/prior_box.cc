@@ -14,30 +14,30 @@
  * limitations under the License.
  */
 
-#include "prior_box.h"
+#include "c_ops/prior_box.h"
 
 namespace mindspore {
 #ifdef PRIMITIVE_WRITEABLE
-std::vector<int> PriorBox::GetMinSizes() const { return this->primitive->value.AsPriorBox()->minSizes; }
-std::vector<int> PriorBox::GetMaxSizes() const { return this->primitive->value.AsPriorBox()->maxSizes; }
-std::vector<float> PriorBox::GetAspectRatios() const { return this->primitive->value.AsPriorBox()->aspectRatios; }
+std::vector<int> PriorBox::GetMinSizes() const { return this->primitive->value.AsPriorBox()->max_sizes; }
+std::vector<int> PriorBox::GetMaxSizes() const { return this->primitive->value.AsPriorBox()->max_sizes; }
+std::vector<float> PriorBox::GetAspectRatios() const { return this->primitive->value.AsPriorBox()->aspect_ratios; }
 std::vector<float> PriorBox::GetVariances() const { return this->primitive->value.AsPriorBox()->variances; }
-int PriorBox::GetImageSizeW() const { return this->primitive->value.AsPriorBox()->imageSizeW; }
-int PriorBox::GetImageSizeH() const { return this->primitive->value.AsPriorBox()->imageSizeH; }
-float PriorBox::GetStepW() const { return this->primitive->value.AsPriorBox()->stepW; }
-float PriorBox::GetStepH() const { return this->primitive->value.AsPriorBox()->stepH; }
+int PriorBox::GetImageSizeW() const { return this->primitive->value.AsPriorBox()->image_size_w; }
+int PriorBox::GetImageSizeH() const { return this->primitive->value.AsPriorBox()->image_size_h; }
+float PriorBox::GetStepW() const { return this->primitive->value.AsPriorBox()->step_w; }
+float PriorBox::GetStepH() const { return this->primitive->value.AsPriorBox()->step_h; }
 bool PriorBox::GetClip() const { return this->primitive->value.AsPriorBox()->clip; }
 bool PriorBox::GetFlip() const { return this->primitive->value.AsPriorBox()->flip; }
 float PriorBox::GetOffset() const { return this->primitive->value.AsPriorBox()->offset; }
 
 void PriorBox::SetMinSizes(const std::vector<int> &min_sizes) {
-  this->primitive->value.AsPriorBox()->minSizes = min_sizes;
+  this->primitive->value.AsPriorBox()->min_sizes = min_sizes;
 }
 void PriorBox::SetMaxSizes(const std::vector<int> &max_sizes) {
-  this->primitive->value.AsPriorBox()->maxSizes = max_sizes;
+  this->primitive->value.AsPriorBox()->max_sizes = max_sizes;
 }
 void PriorBox::SetAspectRatios(const std::vector<float> &aspect_ratios) {
-  this->primitive->value.AsPriorBox()->aspectRatios = aspect_ratios;
+  this->primitive->value.AsPriorBox()->aspect_ratios = aspect_ratios;
 }
 void PriorBox::SetVariances(const std::vector<float> &variances) {
   this->primitive->value.AsPriorBox()->variances = variances;
@@ -53,25 +53,25 @@ void PriorBox::SetOffset(float offset) { this->primitive->value.AsPriorBox()->of
 #else
 
 std::vector<int> PriorBox::GetMinSizes() const {
-  auto fb_vector = this->primitive->value_as_PriorBox()->minSizes();
+  auto fb_vector = this->primitive->value_as_PriorBox()->min_sizes();
   return std::vector<int>(fb_vector->begin(), fb_vector->end());
 }
 std::vector<int> PriorBox::GetMaxSizes() const {
-  auto fb_vector = this->primitive->value_as_PriorBox()->maxSizes();
+  auto fb_vector = this->primitive->value_as_PriorBox()->max_sizes();
   return std::vector<int>(fb_vector->begin(), fb_vector->end());
 }
 std::vector<float> PriorBox::GetAspectRatios() const {
-  auto fb_vector = this->primitive->value_as_PriorBox()->aspectRatios();
+  auto fb_vector = this->primitive->value_as_PriorBox()->aspect_ratios();
   return std::vector<float>(fb_vector->begin(), fb_vector->end());
 }
 std::vector<float> PriorBox::GetVariances() const {
   auto fb_vector = this->primitive->value_as_PriorBox()->variances();
   return std::vector<float>(fb_vector->begin(), fb_vector->end());
 }
-int PriorBox::GetImageSizeW() const { return this->primitive->value_as_PriorBox()->imageSizeW(); }
-int PriorBox::GetImageSizeH() const { return this->primitive->value_as_PriorBox()->imageSizeH(); }
-float PriorBox::GetStepW() const { return this->primitive->value_as_PriorBox()->stepW(); }
-float PriorBox::GetStepH() const { return this->primitive->value_as_PriorBox()->stepH(); }
+int PriorBox::GetImageSizeW() const { return this->primitive->value_as_PriorBox()->image_size_w(); }
+int PriorBox::GetImageSizeH() const { return this->primitive->value_as_PriorBox()->image_size_h(); }
+float PriorBox::GetStepW() const { return this->primitive->value_as_PriorBox()->step_w(); }
+float PriorBox::GetStepH() const { return this->primitive->value_as_PriorBox()->step_h(); }
 bool PriorBox::GetClip() const { return this->primitive->value_as_PriorBox()->clip(); }
 bool PriorBox::GetFlip() const { return this->primitive->value_as_PriorBox()->flip(); }
 float PriorBox::GetOffset() const { return this->primitive->value_as_PriorBox()->offset(); }
@@ -99,8 +99,8 @@ int PriorBox::InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vecto
   std::vector<float> different_aspect_ratios{1.0f};
   auto aspect_ratios = GetAspectRatios();
   MS_ASSERT(aspect_ratios != nullptr);
-  for (auto i = 0; i < aspect_ratios->size(); i++) {
-    float ratio = (*aspect_ratios)[i];
+  for (auto i = 0; i < aspect_ratios.size(); i++) {
+    float ratio = (aspect_ratios)[i];
     bool exist = std::any_of(different_aspect_ratios.begin(), different_aspect_ratios.end(),
                              [&](float v) { return abs(ratio - v) < 1e-6; });
     if (!exist) {

@@ -31,7 +31,11 @@
 namespace mindspore {
 class PoolingGrad : public PrimitiveC {
  public:
+#ifdef PRIMITIVE_WRITEABLE
+  explicit PoolingGrad(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
+#else
   explicit PoolingGrad(schema::Primitive *primitive) : PrimitiveC(primitive) {}
+#endif
   int GetFormat() const;
   int GetPoolingMode() const;
   bool GetGlobal() const;

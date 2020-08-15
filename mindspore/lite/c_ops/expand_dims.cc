@@ -40,8 +40,8 @@ int ExpandDims::InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vec
   if (outputs_.size() != kSingleNum) {
     MS_LOG(ERROR) << "output size is invalid";
   }
-  auto expand_dims_prim = this->primitive->value_as_ExpandDims();
-  int dim = expand_dims_prim->dim();
+
+  int dim = GetDim();
   if (dim < 0) {
     dim += input->shape().size() + 1;
   }

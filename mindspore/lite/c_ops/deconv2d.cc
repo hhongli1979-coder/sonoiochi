@@ -111,18 +111,17 @@ int DeConv2D::InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vecto
   int32_t output_w = 0;
   int32_t output_c = weight->Channel();
 
-  auto deconv = this->primitive->value_as_DeConv2D();
-  int kernel_w = deconv->kernelW();
-  int kernel_h = deconv->kernelH();
-  int stride_w = deconv->strideW();
-  int stride_h = deconv->strideH();
-  int dilate_w = deconv->dilateW();
-  int dilate_h = deconv->dilateH();
-  pad_l_ = deconv->padLeft();
-  pad_u_ = deconv->padUp();
-  pad_d_ = deconv->padDown();
-  pad_r_ = deconv->padRight();
-  schema::PadMode pad_mode = deconv->padMode();
+  int kernel_w = GetKernelW();
+  int kernel_h = GetKernelH();
+  int stride_w = GetStrideW();
+  int stride_h = GetStrideH();
+  int dilate_w = GetDilateW();
+  int dilate_h = GetDilateH();
+  pad_l_ = GetPadLeft();
+  pad_u_ = GetPadUp();
+  pad_d_ = GetPadDown();
+  pad_r_ = GetPadRight();
+  auto pad_mode = (schema::PadMode)GetPadMode();
 
   if (pad_mode == schema::PadMode_CAFFE) {
     output_h = (input_h - 1) * stride_h + ((kernel_h - 1) * dilate_h + 1) - pad_u_ - pad_d_;

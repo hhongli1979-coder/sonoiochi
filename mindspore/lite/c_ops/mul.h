@@ -32,7 +32,11 @@
 namespace mindspore {
 class Mul : public Arithmetic {
  public:
+#ifdef PRIMITIVE_WRITEABLE
+  explicit Mul(schema::PrimitiveT *primitive) : Arithmetic(primitive) {}
+#else
   explicit Mul(schema::Primitive *primitive) : Arithmetic(primitive) {}
+#endif
   int GetActivationType() const;
   void SetActivationType(int activation_type);
 };

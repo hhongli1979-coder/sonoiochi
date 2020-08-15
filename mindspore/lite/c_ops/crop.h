@@ -31,7 +31,11 @@
 namespace mindspore {
 class Crop : public PrimitiveC {
  public:
+#ifdef PRIMITIVE_WRITEABLE
+  explicit Crop(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
+#else
   explicit Crop(schema::Primitive *primitive) : PrimitiveC(primitive) {}
+#endif
   int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
   long GetAxis() const;
   std::vector<long> GetOffsets() const;

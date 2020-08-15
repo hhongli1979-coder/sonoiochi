@@ -31,7 +31,11 @@
 namespace mindspore {
 class SpaceToBatchND : public PrimitiveC {
  public:
+#ifdef PRIMITIVE_WRITEABLE
+  explicit SpaceToBatchND(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
+#else
   explicit SpaceToBatchND(schema::Primitive *primitive) : PrimitiveC(primitive) {}
+#endif
   std::vector<int> GetBlockShape() const;
   std::vector<int> GetPaddings() const;
   void SetBlockShape(const std::vector<int> &block_shape);

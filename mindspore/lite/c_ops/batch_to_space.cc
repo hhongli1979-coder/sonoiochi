@@ -64,30 +64,30 @@ int BatchToSpace::InferShape(std::vector<lite::tensor::Tensor *> inputs, std::ve
     MS_LOG(ERROR) << "input shape dimension size should == " << kDimension_4d;
     return 1;
   }
-  auto prim = this->primitive->value_as_BatchToSpace();
-  auto block_shape = prim->blockShape();
-  if (block_shape->size() != kBlockShapeSize) {
+
+  auto block_shape = GetBlockShape();
+  if (block_shape.size() != kBlockShapeSize) {
     MS_LOG(ERROR) << "Block shape size should be " << kBlockShapeSize;
     return 1;
   }
-  auto crops = prim->crops();
-  if (crops->size() != kCropsSize) {
+  auto crops = GetCrops();
+  if (crops.size() != kCropsSize) {
     MS_LOG(ERROR) << "Crops size should be " << kCropsSize;
     return 1;
   }
   size_t mul_block_shape = 1;
 
   for (size_t i = 0; i < kBlockShapeSize; ++i) {
-    if (block_shape->Get(i) <= 0) {
+    if (block_shape[i] <= 0) {
       MS_LOG(ERROR) << "Input block_shape should > 0!";
       return 1;
     }
-    if (input_shape[NHWC_N] % block_shape->Get(i)) {
+    if (input_shape[NHWC_N] % block_shape[i]) {
       MS_LOG(ERROR) << "Dimension n " << input_shape[NHWC_N] << " can not divide block_shape[" << i << "] "
-                    << block_shape->Get(i);
+                    << block_shape[i];
       return 1;
     }
-    mul_block_shape *= block_shape->Get(i);
+    mul_block_shape *= block_shape[i];
   }
 
   if (input_shape[NHWC_N] < mul_block_shape) {
@@ -95,15 +95,15 @@ int BatchToSpace::InferShape(std::vector<lite::tensor::Tensor *> inputs, std::ve
     return 1;
   }
   for (size_t i = 0; i < kCropsSize; ++i) {
-    if (crops->Get(i) < 0) {
+    if (crops[i] < 0) {
       MS_LOG(ERROR) << "Input crops should >= 0";
       return 1;
     }
   }
   std::vector<int32_t> output_shape(input_shape.size());
   output_shape[NHWC_N] = input_shape[NHWC_N] / mul_block_shape;
-  output_shape[NHWC_H] = input_shape[NHWC_H] * block_shape->Get(0) - crops->Get(0) - crops->Get(1);
-  output_shape[NHWC_W] = input_shape[NHWC_W] * block_shape->Get(1) - crops->Get(2) - crops->Get(3);
+  output_shape[NHWC_H] = input_shape[NHWC_H] * block_shape[0] - crops[0] - crops[1];
+  output_shape[NHWC_W] = input_shape[NHWC_W] * block_shape[1] - crops[2] - crops[3];
   output_shape[NHWC_C] = input_shape[NHWC_C];
 
   outputs[0]->SetFormat(input->GetFormat());

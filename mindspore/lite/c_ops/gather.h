@@ -31,7 +31,11 @@
 namespace mindspore {
 class Gather : public PrimitiveC {
  public:
+#ifdef PRIMITIVE_WRITEABLE
+  explicit Gather(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
+#else
   explicit Gather(schema::Primitive *primitive) : PrimitiveC(primitive) {}
+#endif
   int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
   int GetAxis() const;
   int GetBatchDims() const;

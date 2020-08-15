@@ -42,9 +42,9 @@ int Cast::InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<li
     MS_LOG(ERROR) << "tensor number is error.";
     return 1;
   }
-  auto cast_prim = this->primitive->value_as_Cast();
+
   MS_ASSERT(cast_prim != nullptr);
-  if (input->data_type() != cast_prim->srcT()) {
+  if (input->data_type() != GetSrcT()) {
     MS_LOG(ERROR) << "input dataType is error";
     return 1;
   }
@@ -52,8 +52,8 @@ int Cast::InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<li
     MS_LOG(ERROR) << "Unsupport input data type " << input->data_type();
     return 1;
   }
-  if (cast_prim->dstT() != kNumberTypeFloat && cast_prim->dstT() != kNumberTypeFloat32) {
-    MS_LOG(ERROR) << "Invalid output datatype " << cast_prim->dstT();
+  if (GetDstT() != kNumberTypeFloat && GetDstT() != kNumberTypeFloat32) {
+    MS_LOG(ERROR) << "Invalid output datatype " <<GetDstT();
     return 1;
   }
   output->SetFormat(input->GetFormat());

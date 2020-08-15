@@ -31,7 +31,11 @@
 namespace mindspore {
 class Clip : public PrimitiveC {
  public:
+#ifdef PRIMITIVE_WRITEABLE
+  explicit Clip(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
+#else
   explicit Clip(schema::Primitive *primitive) : PrimitiveC(primitive) {}
+#endif
   float GetMax() const;
   float GetMin() const;
   void SetMax(float max);

@@ -31,7 +31,11 @@
 namespace mindspore {
 class FakeQuantWithMinMaxVars : public PrimitiveC {
  public:
+#ifdef PRIMITIVE_WRITEABLE
+  explicit FakeQuantWithMinMaxVars(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
+#else
   explicit FakeQuantWithMinMaxVars(schema::Primitive *primitive) : PrimitiveC(primitive) {}
+#endif
   bool GetNarrowRange() const;
   int GetNumBits() const;
   void SetNarrowRange(bool narrow_range);

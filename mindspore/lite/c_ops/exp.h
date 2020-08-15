@@ -31,7 +31,11 @@
 namespace mindspore {
 class Exp : public ArithmeticSelf {
  public:
+#ifdef PRIMITIVE_WRITEABLE
+  explicit Exp(schema::PrimitiveT *primitive) : ArithmeticSelf(primitive) {}
+#else
   explicit Exp(schema::Primitive *primitive) : ArithmeticSelf(primitive) {}
+#endif
 };
 }  // namespace mindspore
 

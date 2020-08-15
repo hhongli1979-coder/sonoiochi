@@ -44,13 +44,9 @@ int Fill::InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<li
     MS_LOG(ERROR) << "input size: " << inputs_.size() << ", output size: " << outputs_.size();
     return 1;
   }
-  auto fill_prim = this->primitive->value_as_Fill();
-  if (fill_prim == nullptr) {
-    MS_LOG(ERROR) << "Fill primitive is null!";
-    return 1;
-  }
+
   std::vector<int> output_shape;
-  (void)output_shape.insert(output_shape.begin(), fill_prim->dims()->begin(), fill_prim->dims()->end());
+  (void)output_shape.insert(output_shape.begin(), GetDims().begin(), GetDims().end());
   output->set_shape(output_shape);
   output->set_data_type(input->data_type());
   output->SetFormat(input->GetFormat());

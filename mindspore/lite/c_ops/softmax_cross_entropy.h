@@ -31,7 +31,11 @@
 namespace mindspore {
 class SoftmaxCrossEntropy : public PrimitiveC {
  public:
+#ifdef PRIMITIVE_WRITEABLE
+  explicit SoftmaxCrossEntropy(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
+#else
   explicit SoftmaxCrossEntropy(schema::Primitive *primitive) : PrimitiveC(primitive) {}
+#endif
   std::vector<int> GetAxis() const;
   void SetAxis(const std::vector<int> &axis);
 };

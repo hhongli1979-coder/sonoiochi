@@ -88,39 +88,38 @@ int Pooling::InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector
   MS_ASSERT(output != nullptr);
   int input_h = input->shape().at(1);
   int input_w = input->shape().at(2);
-
-  auto pooling_prim = this->primitive->value_as_Pooling();
+  
   MS_ASSERT(pooling_prim != nullptr);
-  auto window_h = pooling_prim->windowH();
-  auto window_w = pooling_prim->windowW();
-  if (pooling_prim->global()) {
+  auto window_h = GetWindowH();
+  auto window_w = GetWindowH();
+  if (GetGlobal()) {
     window_h = input_h;
     window_w = input_w;
   }
 
   int output_h = 0;
   int output_w = 0;
-  pad_l_ = pooling_prim->padLeft();
-  pad_u_ = pooling_prim->padUp();
-  pad_d_ = pooling_prim->padDown();
-  pad_r_ = pooling_prim->padRight();
-  if (pooling_prim->padMode() == schema::PadMode_SAME) {
-    output_w = std::ceil(static_cast<float>(input_w) / static_cast<float>(pooling_prim->strideW()));
-    output_h = std::ceil(static_cast<float>(input_h) / static_cast<float>(pooling_prim->strideH()));
-    auto pad_h_all = ((output_h - 1) * pooling_prim->strideH() + (window_h - 1) + 1 - input_h);
-    auto pad_w_all = ((output_w - 1) * pooling_prim->strideW() + (window_w - 1) + 1 - input_w);
+  pad_l_ = GetPadLeft();
+  pad_u_ = GetPadUp();
+  pad_d_ = GetPadDown();
+  pad_r_ = GetPadRight();
+  if ((schema::PadMode)GetPadMode() == schema::PadMode_SAME) {
+    output_w = std::ceil(static_cast<float>(input_w) / static_cast<float>(GetStrideW()));
+    output_h = std::ceil(static_cast<float>(input_h) / static_cast<float>(GetStrideH()));
+    auto pad_h_all = ((output_h - 1) * GetStrideH() + (window_h - 1) + 1 - input_h);
+    auto pad_w_all = ((output_w - 1) * GetStrideW() + (window_w - 1) + 1 - input_w);
     pad_u_ = pad_h_all / 2;
     pad_d_ = pad_h_all - pad_u_;
     pad_l_ = pad_w_all / 2;
     pad_r_ = pad_w_all - pad_l_;
   } else {
-    auto round_mode = pooling_prim->roundMode();
+    auto round_mode = GetRoundMode();
     if (round_mode == schema::RoundMode_FLOOR) {
-      output_h = std::floor(static_cast<float>(input_h + pad_u_ + pad_d_ - window_h) / pooling_prim->strideH()) + 1;
-      output_w = std::floor(static_cast<float>(input_w + pad_l_ + pad_r_ - window_w) / pooling_prim->strideW()) + 1;
+      output_h = std::floor(static_cast<float>(input_h + pad_u_ + pad_d_ - window_h) / GetStrideH()) + 1;
+      output_w = std::floor(static_cast<float>(input_w + pad_l_ + pad_r_ - window_w) / GetStrideW()) + 1;
     } else if (round_mode == schema::RoundMode_CEIL) {
-      output_h = std::ceil(static_cast<float>(input_h + pad_u_ + pad_d_ - window_h) / pooling_prim->strideH()) + 1;
-      output_w = std::ceil(static_cast<float>(input_w + pad_l_ + pad_r_ - window_w) / pooling_prim->strideW()) + 1;
+      output_h = std::ceil(static_cast<float>(input_h + pad_u_ + pad_d_ - window_h) / GetStrideH()) + 1;
+      output_w = std::ceil(static_cast<float>(input_w + pad_l_ + pad_r_ - window_w) / GetStrideW()) + 1;
     } else {
       MS_LOG(ERROR) << "unsupported round mode.";
     }

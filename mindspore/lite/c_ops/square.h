@@ -31,7 +31,11 @@
 namespace mindspore {
 class Square : public ArithmeticSelf {
  public:
+#ifdef PRIMITIVE_WRITEABLE
+  explicit Square(schema::PrimitiveT *primitive) : ArithmeticSelf(primitive) {}
+#else
   explicit Square(schema::Primitive *primitive) : ArithmeticSelf(primitive) {}
+#endif
 };
 }  // namespace mindspore
 

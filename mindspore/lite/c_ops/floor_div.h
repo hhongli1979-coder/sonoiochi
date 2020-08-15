@@ -31,7 +31,11 @@
 namespace mindspore {
 class FloorDiv : public Arithmetic {
  public:
+#ifdef PRIMITIVE_WRITEABLE
+  explicit FloorDiv(schema::PrimitiveT *primitive) : Arithmetic(primitive) {}
+#else
   explicit FloorDiv(schema::Primitive *primitive) : Arithmetic(primitive) {}
+#endif
 };
 }  // namespace mindspore
 

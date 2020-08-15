@@ -31,7 +31,11 @@
 namespace mindspore {
 class Greater : public Arithmetic {
  public:
+#ifdef PRIMITIVE_WRITEABLE
+  explicit Greater(schema::PrimitiveT *primitive) : Arithmetic(primitive) {}
+#else
   explicit Greater(schema::Primitive *primitive) : Arithmetic(primitive) {}
+#endif
 };
 }  // namespace mindspore
 

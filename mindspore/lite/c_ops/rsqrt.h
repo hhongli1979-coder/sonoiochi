@@ -31,7 +31,11 @@
 namespace mindspore {
 class Rsqrt : public ArithmeticSelf {
  public:
+#ifdef PRIMITIVE_WRITEABLE
+  explicit Rsqrt(schema::PrimitiveT *primitive) : ArithmeticSelf(primitive) {}
+#else
   explicit Rsqrt(schema::Primitive *primitive) : ArithmeticSelf(primitive) {}
+#endif
 };
 }  // namespace mindspore
 

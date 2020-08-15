@@ -31,7 +31,11 @@
 namespace mindspore {
 class GreaterEqual : public Arithmetic {
  public:
+#ifdef PRIMITIVE_WRITEABLE
+  explicit GreaterEqual(schema::PrimitiveT *primitive) : Arithmetic(primitive) {}
+#else
   explicit GreaterEqual(schema::Primitive *primitive) : Arithmetic(primitive) {}
+#endif
 };
 }  // namespace mindspore
 

@@ -48,14 +48,8 @@ int Pad::InferShape(std::vector<lite::tensor::Tensor *> inputs, std::vector<lite
   if (this->primitive == nullptr) {
     return 1;
   }
-  auto pad_prim = this->primitive->value_as_Pad();
-  if (pad_prim == nullptr) {
-    return 1;
-  }
-  auto paddings = pad_prim->paddings();
-  if (paddings == nullptr) {
-    return 1;
-  }
+
+  auto paddings = GetPaddings();
 
   auto input = inputs.front();
   if (input == nullptr) {
@@ -66,7 +60,7 @@ int Pad::InferShape(std::vector<lite::tensor::Tensor *> inputs, std::vector<lite
   MS_ASSERT(input->shape().size() <= kInputRank);
   for (size_t i = 0; i < input_shape.size(); i++) {
     auto paddings_index = i + kInputRank - input_shape.size();
-    auto shape = input_shape[i] + (*paddings)[2 * paddings_index] + (*paddings)[2 * paddings_index + 1];
+    auto shape = input_shape[i] + (paddings)[2 * paddings_index] + (paddings)[2 * paddings_index + 1];
     output_shape.push_back(shape);
   }
 

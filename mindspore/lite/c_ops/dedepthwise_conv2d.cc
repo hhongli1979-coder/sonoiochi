@@ -132,23 +132,23 @@ int DeDepthwiseConv2D::InferShape(std::vector<lite::tensor::Tensor *> inputs_,
   int input_channel = in_shape.at(3);
   int output_w = 0, output_h = 0;
 
-  auto conv_prim = this->primitive->value_as_DeDepthwiseConv2D();
-  pad_l_ = conv_prim->padLeft();
-  pad_u_ = conv_prim->padUp();
-  pad_d_ = conv_prim->padDown();
-  pad_r_ = conv_prim->padRight();
-  output_h = conv_prim->strideH() * (input_h - 1) * conv_prim->kernelH() - pad_u_ - pad_d_;
-  output_w = conv_prim->strideW() * (input_w - 1) * conv_prim->kernelW() - pad_l_ - pad_r_;
-  if ((output_h + conv_prim->padUp() + conv_prim->padDown() - conv_prim->kernelH()) % conv_prim->strideH() != 0) {
-    output_h += (output_h + conv_prim->padLeft() + conv_prim->padRight() - conv_prim->kernelH()) % conv_prim->strideH();
+
+  pad_l_ = GetPadLeft();
+  pad_u_ = GetPadUp();
+  pad_d_ = GetPadDown();
+  pad_r_ = GetPadRight();
+  output_h = GetStrideH() * (input_h - 1) * GetKernelH() - pad_u_ - pad_d_;
+  output_w = GetStrideW() * (input_w - 1) * GetKernelW() - pad_l_ - pad_r_;
+  if ((output_h + GetPadUp() + GetPadDown() - GetKernelH()) % GetStrideH() != 0) {
+    output_h += (output_h + GetPadLeft() + GetPadRight() - GetKernelH()) % GetStrideH();
   }
-  if ((output_w + conv_prim->padLeft() + conv_prim->padRight() - conv_prim->kernelW()) % conv_prim->strideW() != 0) {
-    output_w += (output_w + conv_prim->padLeft() + conv_prim->padRight() - conv_prim->kernelW()) % conv_prim->strideW();
+  if ((output_w + GetPadLeft() + GetPadRight() - GetKernelW()) % GetStrideW() != 0) {
+    output_w += (output_w + GetPadLeft() + GetPadRight() - GetKernelW()) % GetStrideW();
   }
   std::vector<int> out_shape{input->shape()};
   out_shape.at(1) = output_h;
   out_shape.at(2) = output_w;
-  if (conv_prim->channelMultiplier() * input_channel != weight->shape()[0]) {
+  if (GetChannelMultiplier() * input_channel != weight->shape()[0]) {
     MS_LOG(ERROR) << "Conv depthwise only support group equals output channel.";
     return 1;
   }

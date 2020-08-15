@@ -125,35 +125,34 @@ int DepthwiseConv2D::InferShape(std::vector<lite::tensor::Tensor *> inputs_,
   int input_w = in_shape.at(2);
   int input_channel = in_shape.at(3);
   int output_w = 0, output_h = 0;
-
-  auto conv_prim = this->primitive->value_as_DepthwiseConv2D();
-  pad_l_ = conv_prim->padLeft();
-  pad_u_ = conv_prim->padUp();
-  pad_d_ = conv_prim->padDown();
-  pad_r_ = conv_prim->padRight();
-  if (conv_prim->padMode() == schema::PadMode_SAME) {
-    output_h = std::ceil(static_cast<float>(input_h) / static_cast<float>(conv_prim->strideH()));
-    output_w = std::ceil(static_cast<float>(input_w) / static_cast<float>(conv_prim->strideW()));
+  
+  pad_l_ = GetPadLeft();
+  pad_u_ = GetPadUp();
+  pad_d_ = GetPadDown();
+  pad_r_ = GetPadRight();
+  if (GetPadMode() == schema::PadMode_SAME) {
+    output_h = std::ceil(static_cast<float>(input_h) / static_cast<float>(GetStrideH()));
+    output_w = std::ceil(static_cast<float>(input_w) / static_cast<float>(GetStrideW()));
     auto pad_h_all =
-      ((output_h - 1) * conv_prim->strideH() + (conv_prim->kernelH() - 1) * conv_prim->dilateH() + 1 - input_h);
+      ((output_h - 1) * GetStrideH() + (GetKernelH() - 1) * GetDilateH() + 1 - input_h);
     auto pad_w_all =
-      ((output_w - 1) * conv_prim->strideW() + (conv_prim->kernelW() - 1) * conv_prim->dilateW() + 1 - input_w);
+      ((output_w - 1) * GetStrideW() + (GetKernelW() - 1) * GetDilateW() + 1 - input_w);
     pad_u_ = pad_h_all / 2;
     pad_d_ = pad_h_all - pad_u_;
     pad_l_ = pad_w_all / 2;
     pad_r_ = pad_w_all - pad_l_;
   } else {
     output_h = std::ceil((static_cast<float>(input_h) + pad_u_ + pad_d_ -
-                          (static_cast<float>(conv_prim->kernelH()) - 1) * static_cast<float>(conv_prim->dilateH())) /
-                         static_cast<float>(conv_prim->strideH()));
+                          (static_cast<float>(GetKernelH()) - 1) * static_cast<float>(GetDilateH())) /
+                         static_cast<float>(GetStrideH()));
     output_w = std::ceil((static_cast<float>(input_w) + pad_l_ + pad_r_ -
-                          (static_cast<float>(conv_prim->kernelW()) - 1) * static_cast<float>(conv_prim->dilateW())) /
-                         static_cast<float>(conv_prim->strideW()));
+                          (static_cast<float>(GetKernelW()) - 1) * static_cast<float>(GetDilateW())) /
+                         static_cast<float>(GetStrideW()));
   }
   std::vector<int> out_shape{input->shape()};
   out_shape.at(1) = output_h;
   out_shape.at(2) = output_w;
-  if (conv_prim->channelMultiplier() * input_channel != weight->shape()[0]) {
+  if (GetChannelMultiplier() * input_channel != weight->shape()[0]) {
     MS_LOG(ERROR) << "Conv depthwise only support group equals output channel.";
     return 1;
   }

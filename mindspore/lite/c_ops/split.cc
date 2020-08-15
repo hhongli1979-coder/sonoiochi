@@ -48,7 +48,7 @@ int Split::InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<l
   MS_ASSERT(this->primitive != nullptr);
   auto input = inputs_.front();
   MS_ASSERT(input != nullptr);
-  auto spilt_prim = this->primitive->value_as_Split();
+
   MS_ASSERT(spilt_prim != nullptr);
   if (inputs_.size() != kSplitInputNum) {
     MS_LOG(ERROR) << "inputs number is not equal to " << kSplitInputNum;
@@ -59,15 +59,15 @@ int Split::InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<l
     MS_LOG(ERROR) << "output null pointer dereferencing.";
     return 1;
   }
-  int number_split = spilt_prim->numberSplit();
+  int number_split = GetNumberSplit();
   if (outputs_.size() != number_split) {
     MS_LOG(ERROR) << "outputs number is not equal to " << number_split;
     return 1;
   }
-  int split_dim = spilt_prim->splitDim();
+  int split_dim = GetSplitDim();
   std::vector<int> input_shape = input->shape();
   std::vector<int> size_split;
-  size_split.insert(size_split.begin(), spilt_prim->sizeSplits()->begin(), spilt_prim->sizeSplits()->end());
+  size_split.insert(size_split.begin(), GetSizeSplits().begin(), GetSizeSplits().end());
 
   for (int i = 0; i < number_split; ++i) {
     std::vector<int> output_shape;

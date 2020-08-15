@@ -31,7 +31,11 @@
 namespace mindspore {
 class LogicalOr : public Arithmetic {
  public:
+#ifdef PRIMITIVE_WRITEABLE
+  explicit LogicalOr(schema::PrimitiveT *primitive) : Arithmetic(primitive) {}
+#else
   explicit LogicalOr(schema::Primitive *primitive) : Arithmetic(primitive) {}
+#endif
 };
 }  // namespace mindspore
 

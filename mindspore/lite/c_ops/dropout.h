@@ -31,7 +31,11 @@
 namespace mindspore {
 class Dropout : public PrimitiveC {
  public:
+#ifdef PRIMITIVE_WRITEABLE
+  explicit Dropout(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
+#else
   explicit Dropout(schema::Primitive *primitive) : PrimitiveC(primitive) {}
+#endif
   float GetRatio() const;
   void SetRatio(float ratio);
 };

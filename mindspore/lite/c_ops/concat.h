@@ -31,7 +31,11 @@
 namespace mindspore {
 class Concat : public PrimitiveC {
  public:
+#ifdef PRIMITIVE_WRITEABLE
+  explicit Concat(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
+#else
   explicit Concat(schema::Primitive *primitive) : PrimitiveC(primitive) {}
+#endif
   int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
   int GetAxis() const;
   int GetN() const;

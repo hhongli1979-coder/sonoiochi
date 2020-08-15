@@ -31,7 +31,11 @@
 namespace mindspore {
 class NotEqual : public Arithmetic {
  public:
+#ifdef PRIMITIVE_WRITEABLE
+  explicit NotEqual(schema::PrimitiveT *primitive) : Arithmetic(primitive) {}
+#else
   explicit NotEqual(schema::Primitive *primitive) : Arithmetic(primitive) {}
+#endif
 };
 }  // namespace mindspore
 
