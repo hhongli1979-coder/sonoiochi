@@ -92,13 +92,11 @@ int RecursionMatmul(const float *a_ptr, const float *b_ptr, float *c_ptr, Strass
 
   float *x_ptr = (float *)(malloc(row2 * MSMAX(deep2, col2) * FP32_STRASSEN_UINT * sizeof(float)));
   if (x_ptr == NULL) {
-    delete(rec_matmul);
     return NNACL_ERRCODE_STRASSEN_RECURSION_MALLOC;
   }
   float *y_ptr = (float *)(malloc(col2 * deep2 * FP32_STRASSEN_WEIGHT_UINT * sizeof(float)));
   if (y_ptr == NULL) {
     free(x_ptr);
-    delete(rec_matmul);
     return NNACL_ERRCODE_STRASSEN_RECURSION_MALLOC;
   }
   size_t x_stride = row2 * FP32_STRASSEN_UINT;
@@ -186,7 +184,6 @@ int RecursionMatmul(const float *a_ptr, const float *b_ptr, float *c_ptr, Strass
 
   free(x_ptr);
   free(y_ptr);
-  delete(rec_matmul);
   return NNACL_OK;
 }
 
