@@ -160,6 +160,7 @@ int SqueezeInt8CPUKernel::Run() {
   ret = LiteBackendParallelLaunch(SqueezeInt8Run, this, thread_count_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "RunSqueezeParam failed. errorcode: ";
+    return ret;
   }
   return ret;
 }
