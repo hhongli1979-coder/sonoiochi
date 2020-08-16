@@ -718,6 +718,8 @@ bool AnfImporterFromProtobuf::BuildParameterForFuncGraph(const ParameterPtr &nod
     MS_EXCEPTION_IF_NULL(param_value);
     param_value->set_tensor_addr(tensor_data_buf);
     param_value->set_tensor_size(tensor_info->Size());
+    param_value->set_tensor_type(tensor_info->data_type());
+    param_value->set_tensor_shape(tensor_info->shape());
     node->set_default_param(param_value);
   }
   anfnode_build_map_[value_proto.name()] = node;
