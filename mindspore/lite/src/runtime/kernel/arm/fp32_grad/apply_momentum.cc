@@ -28,7 +28,7 @@ using mindspore::schema::PrimitiveType_ApplyMomentum;
 
 namespace mindspore::kernel {
 
-int ApplyMomentumCPUKernel::ReSize() { return 0; }
+int ApplyMomentumCPUKernel::ReSize() { return RET_OK; }
 
 int ApplyMomentumCPUKernel::Run() {
   auto prepare_ret = Prepare();
@@ -50,7 +50,7 @@ int ApplyMomentumCPUKernel::Run() {
   return RET_OK;
 }
 
-int ApplyMomentumCPUKernel::Init() { return 0; }
+int ApplyMomentumCPUKernel::Init() { return RET_OK; }
 
 OpParameter *PopulateApplyMomentumParameter(const lite::Primitive *primitive) {
   OpParameter *param = new (std::nothrow) OpParameter();

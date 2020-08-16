@@ -18,6 +18,8 @@
 #include "src/runtime/kernel/arm/fp32_grad/sparse_softmax_cross_entropy_with_logits.h"
 #include "src/runtime/kernel/arm/fp32_grad/apply_momentum.h"
 #include "src/runtime/kernel/arm/fp32_grad/activation_grad.h" 
+#include "src/runtime/kernel/arm/fp32_grad/convolution_grad_filter.h"
+#include "src/runtime/kernel/arm/fp32_grad/convolution_grad_input.h"
 
 namespace mindspore::kernel {
 
@@ -40,6 +42,11 @@ void PopulateTrainParameters() {
   ppr->AddPopulateParameterFunc(schema::PrimitiveType_TupleGetItem, DefaultPopulateParameter);
   ppr->AddPopulateParameterFunc(schema::PrimitiveType_Depend, DefaultPopulateParameter);
   ppr->AddPopulateParameterFunc(schema::PrimitiveType_make_tuple, DefaultPopulateParameter);
+  ppr->AddPopulateParameterFunc(schema::PrimitiveType_BNGradInput, DefaultPopulateParameter);
+  ppr->AddPopulateParameterFunc(schema::PrimitiveType_Conv2DGradFilter, PopulateConvolutionGradFilterParameter);
+  ppr->AddPopulateParameterFunc(schema::PrimitiveType_Conv2DGradInput, PopulateConvolutionGradInputParameter);
+  ppr->AddPopulateParameterFunc(schema::PrimitiveType_PoolingGrad, DefaultPopulateParameter);
+  ppr->AddPopulateParameterFunc(schema::PrimitiveType_PowerGrad, DefaultPopulateParameter);
 }
 
 }  // namespace mindspore::kernel

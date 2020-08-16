@@ -48,6 +48,8 @@ int ConvolutionGradFilterCPUKernel::Init() {
   // assume OutCh|kh|kw|In
   conv_param->input_channel_ = this->inputs_.at(1)->shape().at(kNHWC_C);
   conv_param->output_channel_ = this->outputs_.at(0)->shape().at(kNHWC_N);
+  conv_param->output_h_ = this->inputs_.at(2)->shape().at(kNHWC_H);
+  conv_param->output_w_ = this->inputs_.at(2)->shape().at(kNHWC_W);
 
   int ws_size = conv_param->output_h_ * conv_param->output_w_ * conv_param->kernel_h_ * conv_param->kernel_w_ *
                 conv_param->input_channel_ / conv_param->group_;
@@ -121,6 +123,47 @@ int ConvolutionGradFilterCPUKernel::Run() {
 
   // std::cout << "run succ" << std::endl;
   return RET_OK;
+}
+
+OpParameter *PopulateConvolutionGradFilterParameter(const lite::Primitive *primitive) {
+  ConvParameter *param = new (std::nothrow) ConvParameter();
+  if (param == nullptr) {
+    MS_LOG(ERROR) << "new Param for conv grad filter failed.";
+    return nullptr;
+  }
+  param->op_parameter_.type_ = primitive->Type();
+  
+  auto convg_primitive = primitive->Value()->value_as_Conv2DGradFilter(); 
+  param->kernel_h_ = convg_primitive->kernelH();
+  param->kernel_w_ = convg_primitive->kernelW();
+  param->stride_h_ = convg_primitive->strideH();
+  param->stride_w_ = convg_primitive->strideW();
+  param->dilation_h_ = convg_primitive->dilateH();
+  param->dilation_w_ = convg_primitive->dilateW();
+  param->pad_h_ = convg_primitive->padUp(); 
+  param->pad_w_ = convg_primitive->padLeft();
+  param->pad_u_ = convg_primitive->padUp();
+  param->pad_d_ = convg_primitive->padDown();
+  param->pad_l_ = convg_primitive->padLeft();
+  param->pad_r_ = convg_primitive->padRight();
+  param->group_ = convg_primitive->group();
+  auto act_type = convg_primitive->activationType();
+  switch (act_type) {
+    case schema::ActivationType_RELU:
+      param->is_relu_ = true;
+      param->is_relu6_ = false;
+      break;
+    case schema::ActivationType_RELU6:
+      param->is_relu_ = false;
+      param->is_relu6_ = true;
+      break;
+    default:
+      param->is_relu_ = false;
+      param->is_relu6_ = false;
+      break;
+  }
+  
+  return reinterpret_cast<OpParameter *>(param);
 }
 
 kernel::LiteKernel *CpuConvGradFilterFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,

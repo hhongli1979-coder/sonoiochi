@@ -117,7 +117,7 @@ int Conv2DGradFilter::InferShape(std::vector<tensor::Tensor *> inputs, std::vect
 
   std::vector<int> output_shape;
   int *out_shape = reinterpret_cast<int *>(in->Data());
-  int new_size = in->Size();
+  int new_size = in->ElementsNum();
   for (int i = 0; i < new_size; i++) output_shape.push_back(out_shape[i]);
 
   auto *out = outputs.at(0);
@@ -147,7 +147,7 @@ int ReshapeGrad::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<t
   if (inputs_.size() > kSingleNum)
   {
     int* out_shape = reinterpret_cast<int *>(inputs_[1]->Data());
-    int new_size = inputs_[1]->Size();
+    int new_size = inputs_[1]->ElementsNum();
     if ((new_size > 1) && (out_shape[1] != -1)) {
       flatten = false;
       for (int i=0; i < new_size; i++)
@@ -187,7 +187,7 @@ int Conv2DGradInput::InferShape(std::vector<tensor::Tensor *> inputs, std::vecto
 
   std::vector<int> output_shape;
   int *out_shape = reinterpret_cast<int *>(in->Data());
-  int new_size = in->Size();
+  int new_size = in->ElementsNum();
   for (int i = 0; i < new_size; i++) output_shape.push_back(out_shape[i]);
 
   auto *out = outputs.at(0);
