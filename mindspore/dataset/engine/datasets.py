@@ -44,7 +44,8 @@ from .validators import check_batch, check_shuffle, check_map, check_filter, che
     check_take, check_project, check_imagefolderdatasetv2, check_mnist_cifar_dataset, check_manifestdataset, \
     check_tfrecorddataset, check_vocdataset, check_cocodataset, check_celebadataset, check_minddataset, \
     check_generatordataset, check_sync_wait, check_zip_dataset, check_add_column, check_textfiledataset, check_concat, \
-    check_random_dataset, check_split, check_bucket_batch_by_length, check_cluedataset, check_save, check_csvdataset
+    check_random_dataset, check_split, check_bucket_batch_by_length, check_cluedataset, check_save, check_csvdataset,\
+    check_paddeddataset
 from ..core.datatypes import mstype_to_detype, mstypelist_to_detypelist
 from ..text.utils import DE_C_INTER_SENTENCEPIECE_MODE
 
@@ -143,7 +144,7 @@ class Dataset:
         self._input_indexs = ()
         self._output_types = None
         self._output_shapes = None
-        self._dataset_size = None
+        self.dataset_size = None
         self._batch_size = None
         self._num_classes = None
         self._repeat_count = None
@@ -266,9 +267,9 @@ class Dataset:
                 be dropped and not propagated to the child node.
             num_parallel_workers (int, optional): Number of workers to process the Dataset in parallel (default=None).
             per_batch_map (callable, optional): Per batch map callable. A callable which takes
-                (list[Tensor], list[Tensor], ..., BatchInfo) as input parameters. Each list[Tensor] represent a batch of
-                Tensors on a given column. The number of lists should match with number of entries in input_columns. The
-                last parameter of the callable should always be a BatchInfo object.
+                (list[Tensor], list[Tensor], ..., BatchInfo) as input parameters. Each list[Tensor] represents a batch
+                of Tensors on a given column. The number of lists should match with number of entries in input_columns.
+                The last parameter of the callable should always be a BatchInfo object.
             input_columns (list[str], optional): List of names of the input columns. The size of the list should
                 match with signature of per_batch_map callable.
             pad_info (dict, optional): Whether to perform padding on selected columns. pad_info={"col1":([224,224],0)}
@@ -727,7 +728,7 @@ class Dataset:
             sizes (Union[list[int], list[float]]): If a list of integers [s1, s2, …, sn] is
                 provided, the dataset will be split into n datasets of size s1, size s2, …, size sn
                 respectively. If the sum of all sizes does not equal the original dataset size, an
-                an error will occur.
+                error will occur.
                 If a list of floats [f1, f2, …, fn] is provided, all floats must be between 0 and 1
                 and must sum to 1, otherwise an error will occur. The dataset will be split into n
                 Datasets of size round(f1*K), round(f2*K), …, round(fn*K) where K is the size of the
@@ -1189,8 +1190,6 @@ class Dataset:
         device_iter = TupleIterator(self)
         self._output_shapes = device_iter.get_output_shapes()
         self._output_types = device_iter.get_output_types()
-        if self._dataset_size is None:
-            self._dataset_size = device_iter.get_dataset_size()
         self._batch_size = device_iter.get_batch_size()
         self._num_classes = device_iter.num_classes()
         self._repeat_count = device_iter.get_repeat_count()
@@ -1225,9 +1224,10 @@ class Dataset:
         Return:
             Number, number of batches.
         """
-        if self.children:
-            return self.children[0].get_dataset_size()
-        return None
+        if self.dataset_size is None:
+            if self.children:
+                self.dataset_size = self.children[0].get_dataset_size()
+        return self.dataset_size
 
     def num_classes(self):
         """
@@ -1378,6 +1378,8 @@ class MappableDataset(SourceDataset):
     def add_sampler(self, new_sampler):
         # note: by adding a sampler, we mean that the sampled ids will flow to new_sampler
         # after first passing through the current samplers attached to this dataset.
+        if self.dataset_size is not None:
+            self.dataset_size = None
         new_sampler.add_child(self.sampler)
         self.sampler = new_sampler
 
@@ -1406,6 +1408,8 @@ class MappableDataset(SourceDataset):
             raise TypeError("Input sampler can not be None.")
         if not isinstance(new_sampler, (samplers.BuiltinSampler, samplers.Sampler)):
             raise TypeError("Input sampler is not an instance of a sampler.")
+        if self.dataset_size is not None:
+            self.dataset_size = None
 
         self.sampler = self.sampler.child_sampler
         self.add_sampler(new_sampler)
@@ -1505,6 +1509,7 @@ class MappableDataset(SourceDataset):
         current_split_start_index = 0
         for size in absolute_sizes:
             ds = copy.deepcopy(self)
+            ds.dataset_size = None
             if randomize:
                 # want to shuffle the same way every epoch before split, we are assuming
                 # that the user will call set_seed
@@ -1582,7 +1587,12 @@ class BucketBatchByLengthDataset(DatasetOp):
         Return:
             Number, number of batches.
         """
-        return None
+        if self.dataset_size is None:
+            num_rows = 0
+            for _ in self.create_dict_iterator():
+                num_rows += 1
+            self.dataset_size = num_rows
+        return self.dataset_size
 
 
 class BatchDataset(DatasetOp):
@@ -1643,12 +1653,14 @@ class BatchDataset(DatasetOp):
         Return:
             Number, number of batches.
         """
-        child_size = self.children[0].get_dataset_size()
-        if child_size is not None and isinstance(self.batch_size, int):
-            if self.drop_remainder:
-                return math.floor(child_size / self.batch_size)
-            return math.ceil(child_size / self.batch_size)
-        return None
+        if self.dataset_size is None:
+            child_size = self.children[0].get_dataset_size()
+            if child_size is not None and isinstance(self.batch_size, int):
+                if self.drop_remainder:
+                    self.dataset_size = math.floor(child_size / self.batch_size)
+                else:
+                    self.dataset_size = math.ceil(child_size / self.batch_size)
+        return self.dataset_size
 
     def get_batch_size(self):
         """
@@ -2000,7 +2012,9 @@ class MapDataset(DatasetOp):
         Return:
             Number, number of batches.
         """
-        return self.children[0].get_dataset_size()
+        if self.dataset_size is None:
+            self.dataset_size = self.children[0].get_dataset_size()
+        return self.dataset_size
 
     def __deepcopy__(self, memodict):
         if id(self) in memodict:
@@ -2019,6 +2033,7 @@ class MapDataset(DatasetOp):
         new_op.python_multiprocessing = copy.deepcopy(self.python_multiprocessing, memodict)
         new_op.cache = copy.deepcopy(self.cache, memodict)
         new_op.operations = self.operations
+        new_op.dataset_size = self.dataset_size
         return new_op
 
     # Iterator bootstrap will be called on iterator construction.
@@ -2091,11 +2106,16 @@ class FilterDataset(DatasetOp):
     def get_dataset_size(self):
         """
         Get the number of batches in an epoch.
-        the size cannot be determined before we run the pipeline.
+
         Return:
-            0
+            Number, num of batches.
         """
-        return 0
+        if self.dataset_size is None:
+            num_rows = 0
+            for _ in self.create_dict_iterator():
+                num_rows += 1
+            self.dataset_size = num_rows
+        return self.dataset_size
 
 
 class RepeatDataset(DatasetOp):
@@ -2104,7 +2124,7 @@ class RepeatDataset(DatasetOp):
 
     Args:
         input_dataset (Dataset): Input Dataset to be repeated.
-        count (int): Number of times the dataset should be repeated.
+        count (int): Number of times the dataset should be repeated (default=-1, repeat indefinitely).
     """
 
     def __init__(self, input_dataset, count):
@@ -2129,10 +2149,11 @@ class RepeatDataset(DatasetOp):
         Return:
             Number, number of batches.
         """
-        child_size = self.children[0].get_dataset_size()
-        if child_size is not None:
-            return child_size * self.count
-        return None
+        if self.dataset_size is None:
+            child_size = self.children[0].get_dataset_size()
+            if child_size is not None:
+                self.dataset_size = child_size * self.count
+        return self.dataset_size
 
     def get_repeat_count(self):
         """
@@ -2172,11 +2193,12 @@ class SkipDataset(DatasetOp):
         Return:
             Number, number of batches.
         """
-        child_size = self.children[0].get_dataset_size()
-        output_size = 0
-        if self.count >= 0 and self.count < child_size:
-            output_size = child_size - self.count
-        return output_size
+        if self.dataset_size is None:
+            child_size = self.children[0].get_dataset_size()
+            self.dataset_size = 0
+            if self.count >= 0 and self.count < child_size:
+                self.dataset_size = child_size - self.count
+        return self.dataset_size
 
 
 class TakeDataset(DatasetOp):
@@ -2207,10 +2229,13 @@ class TakeDataset(DatasetOp):
         Return:
             Number, number of batches.
         """
-        child_size = self.children[0].get_dataset_size()
-        if child_size < self.count:
-            return child_size
-        return self.count
+        if self.dataset_size is None:
+            child_size = self.children[0].get_dataset_size()
+            if child_size < self.count:
+                self.dataset_size = child_size
+            else:
+                self.dataset_size = self.count
+        return self.dataset_size
 
 
 class ZipDataset(DatasetOp):
@@ -2241,10 +2266,11 @@ class ZipDataset(DatasetOp):
         Return:
             Number, number of batches.
         """
-        children_sizes = [c.get_dataset_size() for c in self.children]
-        if all(c is not None for c in children_sizes):
-            return min(children_sizes)
-        return None
+        if self.dataset_size is None:
+            children_sizes = [c.get_dataset_size() for c in self.children]
+            if all(c is not None for c in children_sizes):
+                self.dataset_size = min(children_sizes)
+        return self.dataset_size
 
     def num_classes(self):
         """
@@ -2280,9 +2306,34 @@ class ConcatDataset(DatasetOp):
             if not isinstance(dataset, Dataset):
                 raise TypeError("The parameter %s of concat has type error!" % (dataset))
         self.datasets = datasets
+        self._sampler = None
         for data in datasets:
             self.children.append(data)
             data.parent.append(self)
+
+        self.children_sizes_ = [c.get_dataset_size() for c in self.children]
+        """
+        _children_flag_and_nums: A list of pair<int ,int>.The first element of pair is flag that characterizes
+        whether the data set is mappable. The second element of pair is length of the dataset
+        """
+        self._children_flag_and_nums = []
+        """
+         _children_start_end_index_: A list of pair<int ,int>.The elements of pair are used to characterize
+        the valid position of the dataset corresponding to the subscript when sampling
+        """
+        self._children_start_end_index_ = []
+        for index, child in enumerate(self.children):
+            tem_list = [-1, -1]
+            self._children_start_end_index_.append(tem_list)
+            datasetLen = self.children_sizes_[index]
+            if isinstance(child, GeneratorDataset) and not hasattr(child.source, "__getitem__"):
+                datasetLen = 0
+                self.children_sizes_[index] = 0
+
+            if isinstance(child, MappableDataset):
+                self._children_flag_and_nums.append((0, datasetLen))
+            else:
+                self._children_flag_and_nums.append((1, datasetLen))
 
     def get_dataset_size(self):
         """
@@ -2291,9 +2342,71 @@ class ConcatDataset(DatasetOp):
         Return:
             Number, number of batches.
         """
-        children_sizes = [c.get_dataset_size() for c in self.children]
-        dataset_size = sum(children_sizes)
-        return dataset_size
+        if self.dataset_size is None:
+            children_sizes = [c.get_dataset_size() for c in self.children]
+            self.dataset_size = sum(children_sizes)
+        return self.dataset_size
+
+    def use_sampler(self, sampler):
+        """
+        Set the distributedSampler to concat dataset
+
+        Args:
+            sampler (Sampler): the sampler to use for the current dataset. Current support: DistributedSampler.
+
+        Raises:
+            TypeError: If the sampler is not an istance of DistributedSampler
+            ValueError: If the parameter shuffle of sampler is True
+            ValueError: If the parameter NumSamples of sampler is not None.
+            ValueError: If num_shards <=0.
+        """
+        if not isinstance(sampler, samplers.DistributedSampler):
+            raise TypeError("The parameter %s of concat should be DistributedSampler!" % (sampler))
+
+        if sampler.is_shuffled():
+            raise ValueError("The parameter shuffle of DistributedSampler is not support to be true!")
+
+        if sampler.num_shards <= 0:
+            raise ValueError("The parameter num_shards of concat should be positive int!")
+
+        if sampler.get_num_samples() is not None:
+            raise ValueError("The parameter NumSamples of DistributedSampler is not support to be set!")
+
+        self._sampler = _select_sampler(None, sampler, None, None, None)
+        cumulative_samples_nums = 0
+        for index, child in enumerate(self.children):
+
+            if isinstance(child, BatchDataset):
+                raise TypeError("The parameter %s of concat should't be BatchDataset!" % (child))
+
+            if not self._children_flag_and_nums[index][0] and self._children_flag_and_nums[index][1]:
+
+                tem_value = cumulative_samples_nums + self._children_flag_and_nums[index][1]
+
+                if not self._children_flag_and_nums[index][1] >= sampler.num_shards:
+                    if tem_value < sampler.num_shards:
+                        self._children_start_end_index_[index][0] = cumulative_samples_nums
+                        self._children_start_end_index_[index][1] = tem_value
+                    else:
+                        self._children_start_end_index_[index][0] = cumulative_samples_nums
+                        self._children_start_end_index_[index][1] = tem_value % sampler.num_shards
+
+
+                tem_sampler = copy.deepcopy(sampler)
+                tem_sampler.set_offset(cumulative_samples_nums)
+                child.sampler = tem_sampler
+
+            cumulative_samples_nums += self.children_sizes_[index]
+            cumulative_samples_nums %= sampler.num_shards
+
+    def get_args(self):
+        args = super().get_args()
+
+        if self._sampler is not None:
+            args["sampler"] = self._sampler
+        args["children_flag_and_nums"] = self._children_flag_and_nums
+        args["children_start_end_index"] = self._children_start_end_index_
+        return args
 
 
 class RenameDataset(DatasetOp):
@@ -2438,6 +2551,11 @@ class RangeDataset(MappableDataset):
 
     def is_sharded(self):
         return False
+
+    def get_dataset_size(self):
+        if self.dataset_size is None:
+            self.dataset_size = math.ceil((self.stop - self.start)/self.step)
+        return self.dataset_size
 
 
 def _select_sampler(num_samples, input_sampler, shuffle, num_shards, shard_id, non_mappable=False):
@@ -2617,14 +2735,13 @@ class ImageFolderDatasetV2(MappableDataset):
         Return:
             Number, number of batches.
         """
-        num_rows = ImageFolderOp.get_num_rows_and_classes(self.dataset_dir)[0]
-        rows_per_shard = get_num_rows(num_rows, self.num_shards)
-        rows_from_sampler = self._get_sampler_dataset_size()
-
-        if rows_from_sampler is None:
-            return rows_per_shard
-
-        return min(rows_from_sampler, rows_per_shard)
+        if self.dataset_size is None:
+            num_rows = ImageFolderOp.get_num_rows_and_classes(self.dataset_dir)[0]
+            self.dataset_size = get_num_rows(num_rows, self.num_shards)
+            rows_from_sampler = self._get_sampler_dataset_size()
+            if rows_from_sampler is not None and rows_from_sampler < self.dataset_size:
+                self.dataset_size = rows_from_sampler
+        return self.dataset_size
 
     def num_classes(self):
         """
@@ -2704,7 +2821,7 @@ class MnistDataset(MappableDataset):
         num_samples (int, optional): The number of images to be included in the dataset
             (default=None, all images).
         num_parallel_workers (int, optional): Number of workers to read the data
-            (default=value, set in the config).
+            (default=None, set in the config).
         shuffle (bool, optional): Whether or not to perform shuffle on the dataset
             (default=None, expected order behavior shown in the table).
         sampler (Sampler, optional): Object used to choose samples from the
@@ -2758,14 +2875,13 @@ class MnistDataset(MappableDataset):
         Return:
             Number, number of batches.
         """
-        num_rows = MnistOp.get_num_rows(self.dataset_dir)
-        rows_per_shard = get_num_rows(num_rows, self.num_shards)
-        rows_from_sampler = self._get_sampler_dataset_size()
-
-        if rows_from_sampler is None:
-            return rows_per_shard
-
-        return min(rows_from_sampler, rows_per_shard)
+        if self.dataset_size is None:
+            num_rows = MnistOp.get_num_rows(self.dataset_dir)
+            self.dataset_size = get_num_rows(num_rows, self.num_shards)
+            rows_from_sampler = self._get_sampler_dataset_size()
+            if rows_from_sampler is not None and rows_from_sampler < self.dataset_size:
+                self.dataset_size = rows_from_sampler
+        return self.dataset_size
 
     def is_shuffled(self):
         if self.shuffle_level is None:
@@ -2782,7 +2898,7 @@ class MnistDataset(MappableDataset):
 
 class MindDataset(MappableDataset):
     """
-    A source dataset that reads from shard files and database.
+    A source dataset that reads MindRecord files.
 
     Args:
         dataset_file (Union[str, list[str]]): One of file names or file list in dataset.
@@ -2868,20 +2984,20 @@ class MindDataset(MappableDataset):
         Return:
             Number, number of batches.
         """
-        if self._dataset_size is None:
+        if self.dataset_size is None:
             if self.load_dataset:
                 dataset_file = [self.dataset_file]
             else:
                 dataset_file = self.dataset_file
             num_rows = MindRecordOp.get_num_rows(dataset_file, self.load_dataset, self.sampler, self.num_padded)
-            return num_rows
-        return self._dataset_size
+            self.dataset_size = num_rows
+        return self.dataset_size
 
     # manually set dataset_size as a tempoary solution.
     def set_dataset_size(self, value):
         logger.warning("WARN_DEPRECATED: This method is deprecated. Please use get_dataset_size directly.")
         if value >= 0:
-            self._dataset_size = value
+            self.dataset_size = value
         else:
             raise ValueError('Set dataset_size with negative value {}'.format(value))
 
@@ -3109,7 +3225,7 @@ class _GeneratorWorker(multiprocessing.Process):
 
 class GeneratorDataset(MappableDataset):
     """
-    A source dataset that generate data from python by invoking python data source each epoch.
+    A source dataset that generates data from python by invoking python data source each epoch.
 
     This dataset can take in a sampler. sampler and shuffle are mutually exclusive. Table
     below shows what input args are allowed and their expected behavior.
@@ -3205,6 +3321,7 @@ class GeneratorDataset(MappableDataset):
         self.source = source
         self.sampler = _select_sampler(num_samples, sampler, shuffle, num_shards, shard_id)
         self.num_samples = num_samples
+        self.num_shards = num_shards
 
         if column_names is not None and not isinstance(column_names, list):
             column_names = [column_names]
@@ -3225,9 +3342,6 @@ class GeneratorDataset(MappableDataset):
                 self.column_names.append(col["name"])
                 self.column_types.append(DataType(col["type"]))
 
-        if source is not None and hasattr(source, "__len__"):
-            self._dataset_size = len(source)
-
     def get_args(self):
         args = super().get_args()
         args["source"] = self.source
@@ -3242,19 +3356,27 @@ class GeneratorDataset(MappableDataset):
         Return:
             Number, number of batches.
         """
-        rows_from_sampler = self._get_sampler_dataset_size()
+        if self.dataset_size is None:
+            if hasattr(self.source, "__len__"):
+                if not self.num_shards:
+                    self.dataset_size = len(self.source)
+                else:
+                    self.dataset_size = math.ceil(len(self.source)/self.num_shards)
 
-        if rows_from_sampler is None:
-            return self._dataset_size
-        if self._dataset_size is None:
-            return None
-
-        return min(rows_from_sampler, self._dataset_size)
+                rows_from_sampler = self._get_sampler_dataset_size()
+                if rows_from_sampler is not None and rows_from_sampler < self.dataset_size:
+                    self.dataset_size = rows_from_sampler
+            else:
+                num_rows = 0
+                for _ in self.create_dict_iterator():
+                    num_rows += 1
+                self.dataset_size = num_rows
+        return self.dataset_size
 
     # manually set dataset_size as a temporary solution.
     def set_dataset_size(self, value):
         if value >= 0:
-            self._dataset_size = value
+            self.dataset_size = value
         else:
             raise ValueError('Set dataset_size with negative value {}'.format(value))
 
@@ -3271,7 +3393,7 @@ class GeneratorDataset(MappableDataset):
         new_op.column_types = copy.deepcopy(self.column_types, memodict)
         new_op.column_names = copy.deepcopy(self.column_names, memodict)
         new_op.num_samples = copy.deepcopy(self.num_samples, memodict)
-
+        new_op.dataset_size = self.dataset_size
         new_op.sampler = copy.deepcopy(self.sampler)
         if new_op.sampler is not None and hasattr(self.source, "__getitem__"):
             if isinstance(new_op.sampler, (samplers.SequentialSampler, samplers.DistributedSampler,
@@ -3315,7 +3437,7 @@ class TFRecordDataset(SourceDataset):
 
     Args:
         dataset_files (Union[str, list[str]]): String or list of files to be read or glob strings to search for a
-        pattern of files. The list will be sorted in a lexicographical order.
+            pattern of files. The list will be sorted in a lexicographical order.
         schema (Union[str, Schema], optional): Path to the json schema file or schema object (default=None).
             If the schema is not provided, the meta data from the TFData file is considered the schema.
         columns_list (list[str], optional): List of columns to be read (default=None, read all columns)
@@ -3433,19 +3555,18 @@ class TFRecordDataset(SourceDataset):
         Return:
             Number, number of batches.
         """
-        if self._dataset_size is None:
+        if self.dataset_size is None:
             num_rows = TFReaderOp.get_num_rows(self.dataset_files, 8, estimate)
-            num_rows = get_num_rows(num_rows, self.num_shards)
-            if self.num_samples is None:
-                return num_rows
-            return min(self.num_samples, num_rows)
-        return self._dataset_size
+            self.dataset_size = get_num_rows(num_rows, self.num_shards)
+            if self.num_samples is not None and self.num_samples < self.dataset_size:
+                self.dataset_size = self.num_samples
+        return self.dataset_size
 
     # manually set dataset_size as a tempoary solution.
     def set_dataset_size(self, value):
         logger.warning("WARN_DEPRECATED: This method is deprecated. Please use get_dataset_size directly.")
         if value >= 0:
-            self._dataset_size = value
+            self.dataset_size = value
         else:
             raise ValueError('Set dataset_size with negative value {}'.format(value))
 
@@ -3499,7 +3620,7 @@ class ManifestDataset(MappableDataset):
 
     Args:
         dataset_file (str): File to be read.
-        usage (str, optional): Need train, eval or inference data (default="train").
+        usage (str, optional): acceptable usages include train, eval and inference (default="train").
         num_samples (int, optional): The number of images to be included in the dataset.
             (default=None, all images).
         num_parallel_workers (int, optional): Number of workers to read the data
@@ -3574,19 +3695,19 @@ class ManifestDataset(MappableDataset):
         Return:
             Number, number of batches.
         """
-        if self.class_indexing is None:
-            class_indexing = dict()
-        else:
-            class_indexing = self.class_indexing
+        if self.dataset_size is None:
+            if self.class_indexing is None:
+                class_indexing = dict()
+            else:
+                class_indexing = self.class_indexing
 
-        num_rows = ManifestOp.get_num_rows_and_classes(self.dataset_file, class_indexing, self.usage)[0]
-        rows_per_shard = get_num_rows(num_rows, self.num_shards)
-        rows_from_sampler = self._get_sampler_dataset_size()
+            num_rows = ManifestOp.get_num_rows_and_classes(self.dataset_file, class_indexing, self.usage)[0]
+            self.dataset_size = get_num_rows(num_rows, self.num_shards)
+            rows_from_sampler = self._get_sampler_dataset_size()
 
-        if rows_from_sampler is None:
-            return rows_per_shard
-
-        return min(rows_from_sampler, rows_per_shard)
+            if rows_from_sampler is not None and rows_from_sampler < self.dataset_size:
+                self.dataset_size = rows_from_sampler
+        return self.dataset_size
 
     def num_classes(self):
         """
@@ -3742,15 +3863,15 @@ class Cifar10Dataset(MappableDataset):
         Return:
             Number, number of batches.
         """
+        if self.dataset_size is None:
+            num_rows = CifarOp.get_num_rows(self.dataset_dir, True)
+            self.dataset_size = get_num_rows(num_rows, self.num_shards)
+            rows_from_sampler = self._get_sampler_dataset_size()
 
-        num_rows = CifarOp.get_num_rows(self.dataset_dir, True)
-        rows_per_shard = get_num_rows(num_rows, self.num_shards)
-        rows_from_sampler = self._get_sampler_dataset_size()
+            if rows_from_sampler is not None and rows_from_sampler < self.dataset_size:
+                self.dataset_size = rows_from_sampler
 
-        if rows_from_sampler is None:
-            return rows_per_shard
-
-        return min(rows_from_sampler, rows_per_shard)
+        return self.dataset_size
 
     def is_shuffled(self):
         if self.shuffle_level is None:
@@ -3878,15 +3999,15 @@ class Cifar100Dataset(MappableDataset):
         Return:
             Number, number of batches.
         """
+        if self.dataset_size is None:
+            num_rows = CifarOp.get_num_rows(self.dataset_dir, False)
+            self.dataset_size = get_num_rows(num_rows, self.num_shards)
+            rows_from_sampler = self._get_sampler_dataset_size()
 
-        num_rows = CifarOp.get_num_rows(self.dataset_dir, False)
-        rows_per_shard = get_num_rows(num_rows, self.num_shards)
-        rows_from_sampler = self._get_sampler_dataset_size()
+            if rows_from_sampler is not None and rows_from_sampler < self.dataset_size:
+                self.dataset_size = rows_from_sampler
 
-        if rows_from_sampler is None:
-            return rows_per_shard
-
-        return min(rows_from_sampler, rows_per_shard)
+        return self.dataset_size
 
     def is_shuffled(self):
         if self.shuffle_level is None:
@@ -3971,16 +4092,16 @@ class RandomDataset(SourceDataset):
         Return:
             Number, number of batches.
         """
+        if self.dataset_size is None:
+            num_rows = CifarOp.get_num_rows(self.dataset_dir, True)
 
-        num_rows = CifarOp.get_num_rows(self.dataset_dir, True)
+            self.dataset_size = get_num_rows(num_rows, self.num_shards)
+            rows_from_sampler = self._get_sampler_dataset_size()
 
-        rows_per_shard = get_num_rows(num_rows, self.num_shards)
-        rows_from_sampler = self._get_sampler_dataset_size()
+        if rows_from_sampler is not None and rows_from_sampler < self.dataset_size:
+            self.dataset_size = rows_from_sampler
 
-        if rows_from_sampler is None:
-            return rows_per_shard
-
-        return min(rows_from_sampler, rows_per_shard)
+        return self.dataset_size
 
     def is_shuffled(self):
         if self.shuffle_level is None:
@@ -4317,24 +4438,25 @@ class VOCDataset(MappableDataset):
         Return:
             Number, number of batches.
         """
-        if self.num_samples is None:
-            num_samples = 0
-        else:
-            num_samples = self.num_samples
+        if self.dataset_size is None:
+            if self.num_samples is None:
+                num_samples = 0
+            else:
+                num_samples = self.num_samples
 
-        if self.class_indexing is None:
-            class_indexing = dict()
-        else:
-            class_indexing = self.class_indexing
+            if self.class_indexing is None:
+                class_indexing = dict()
+            else:
+                class_indexing = self.class_indexing
 
-        num_rows = VOCOp.get_num_rows(self.dataset_dir, self.task, self.mode, class_indexing, num_samples)
-        rows_per_shard = get_num_rows(num_rows, self.num_shards)
-        rows_from_sampler = self._get_sampler_dataset_size()
+            num_rows = VOCOp.get_num_rows(self.dataset_dir, self.task, self.mode, class_indexing, num_samples)
+            self.dataset_size = get_num_rows(num_rows, self.num_shards)
+            rows_from_sampler = self._get_sampler_dataset_size()
 
-        if rows_from_sampler is None:
-            return rows_per_shard
+            if rows_from_sampler is not None and rows_from_sampler < self.dataset_size:
+                self.dataset_size = rows_from_sampler
 
-        return min(rows_from_sampler, rows_per_shard)
+        return self.dataset_size
 
     def get_class_indexing(self):
         """
@@ -4514,14 +4636,15 @@ class CocoDataset(MappableDataset):
         Return:
             Number, number of batches.
         """
-        num_rows = CocoOp.get_num_rows(self.dataset_dir, self.annotation_file, self.task)
-        rows_per_shard = get_num_rows(num_rows, self.num_shards)
-        rows_from_sampler = self._get_sampler_dataset_size()
+        if self.dataset_size is None:
+            num_rows = CocoOp.get_num_rows(self.dataset_dir, self.annotation_file, self.task)
+            self.dataset_size = get_num_rows(num_rows, self.num_shards)
+            rows_from_sampler = self._get_sampler_dataset_size()
 
-        if rows_from_sampler is None:
-            return rows_per_shard
+            if rows_from_sampler is not None and rows_from_sampler < self.dataset_size:
+                self.dataset_size = rows_from_sampler
 
-        return min(rows_from_sampler, rows_per_shard)
+        return self.dataset_size
 
     def get_class_indexing(self):
         """
@@ -4638,7 +4761,7 @@ class CelebADataset(MappableDataset):
         Return:
             Number, number of batches.
         """
-        if self._dataset_size is None:
+        if self.dataset_size is None:
             dir = os.path.realpath(self.dataset_dir)
             attr_file = os.path.join(dir, "list_attr_celeba.txt")
             num_rows = ''
@@ -4649,14 +4772,13 @@ class CelebADataset(MappableDataset):
                 raise RuntimeError("attr_file not found.")
             except BaseException:
                 raise RuntimeError("Get dataset size failed from attribution file.")
-            rows_per_shard = get_num_rows(num_rows, self.num_shards)
-            if self.num_samples is not None:
-                rows_per_shard = min(self.num_samples, rows_per_shard)
+            self.dataset_size = get_num_rows(num_rows, self.num_shards)
+            if self.num_samples is not None and self.num_samples < self.dataset_size:
+                self.dataset_size = self.num_samples
             rows_from_sampler = self._get_sampler_dataset_size()
-            if rows_from_sampler is None:
-                return rows_per_shard
-            return min(rows_from_sampler, rows_per_shard)
-        return self._dataset_size
+            if rows_from_sampler is not None and rows_from_sampler < self.dataset_size:
+                self.dataset_size = rows_from_sampler
+        return self.dataset_size
 
     def is_shuffled(self):
         if self.shuffle_level is None:
@@ -4888,13 +5010,12 @@ class CLUEDataset(SourceDataset):
         Return:
             Number, number of batches.
         """
-        if self._dataset_size is None:
+        if self.dataset_size is None:
             num_rows = ClueOp.get_num_rows(self.dataset_files)
-            num_rows = get_num_rows(num_rows, self.num_shards)
-            if self.num_samples is None:
-                return num_rows
-            return min(self.num_samples, num_rows)
-        return self._dataset_size
+            self.dataset_size = get_num_rows(num_rows, self.num_shards)
+            if self.num_samples is not None and self.num_samples < self.dataset_size:
+                self.dataset_size = self.num_samples
+        return self.dataset_size
 
     def is_shuffled(self):
         return self.shuffle_files
@@ -4991,13 +5112,12 @@ class CSVDataset(SourceDataset):
         Return:
             Number, number of batches.
         """
-        if self._dataset_size is None:
+        if self.dataset_size is None:
             num_rows = CsvOp.get_num_rows(self.dataset_files, self.column_names is None)
-            num_rows = get_num_rows(num_rows, self.num_shards)
-            if self.num_samples == -1:
-                return num_rows
-            return min(self.num_samples, num_rows)
-        return self._dataset_size
+            self.dataset_size = get_num_rows(num_rows, self.num_shards)
+            if self.num_samples != -1 and self.num_samples < self.dataset_size:
+                self.dataset_size = num_rows
+        return self.dataset_size
 
     def is_shuffled(self):
         return self.shuffle_files
@@ -5012,7 +5132,7 @@ class CSVDataset(SourceDataset):
 class TextFileDataset(SourceDataset):
     """
     A source dataset that reads and parses datasets stored on disk in text format.
-    The generated dataset has one columns ['text'].
+    The generated dataset has one column ['text'].
 
     Args:
         dataset_files (Union[str, list[str]]): String or list of files to be read or glob strings to search for a
@@ -5082,15 +5202,14 @@ class TextFileDataset(SourceDataset):
         Return:
             Number, number of batches.
         """
-        if self._dataset_size is None:
+        if self.dataset_size is None:
             num_rows = TextFileOp.get_num_rows(self.dataset_files)
-            num_rows = get_num_rows(num_rows, self.num_shards)
+            self.dataset_size = get_num_rows(num_rows, self.num_shards)
             # If the user gave a num samples in the dataset, then the sampler will limit the rows returned
             # to that amount.  Account for that here in the row count
             if self.num_samples is not None and self.num_samples > 0 and num_rows > self.num_samples:
-                num_rows = self.num_samples
-            return num_rows
-        return self._dataset_size
+                self.dataset_size = self.num_samples
+        return self.dataset_size
 
     def is_shuffled(self):
         return self.shuffle_files
@@ -5243,6 +5362,53 @@ class NumpySlicesDataset(GeneratorDataset):
                          num_parallel_workers=num_parallel_workers, shuffle=shuffle, sampler=sampler,
                          num_shards=num_shards, shard_id=shard_id)
 
+class _PaddedDataset:
+    """
+    Mainly for combining false samples provided by users into a dataset.
+
+    Args:
+        padded_samples (list(dict)): the data provided by user to added to initial Dataset
+    """
+    def __init__(self, padded_samples):
+        self.column_names = list(padded_samples[0].keys())
+        self.padded_samples = padded_samples
+
+    def __getitem__(self, item):
+        return (self.padded_samples[item][key] for key in self.column_names)
+
+    def __len__(self):
+        return len(self.padded_samples)
+
+class PaddedDataset(GeneratorDataset):
+    """
+    Create a dataset with fake data provided by user. Mainly used to add to the original data set
+    and assign it to the corresponding shard.
+
+    Args:
+        padded_samples (list(dict)): the samples provided by user
+
+    Raises:
+        TypeError: If padded_samples is not an instance of list.
+        TypeError: If the element of padded_samples is not an instance of dict.
+        ValueError: If the padded_samples is empty.
+
+    Examples:
+        >>> import mindspore.dataset as ds
+        >>> data1 = [{'image': np.zeros(1, np.uint8)}, {'image': np.zeros(2, np.uint8)}]
+        >>> ds1 = ds.PaddedDataset(data1)
+    """
+    @check_paddeddataset
+    def __init__(self, padded_samples):
+        dataset = _PaddedDataset(padded_samples)
+        super().__init__(dataset, column_names=dataset.column_names,
+                         num_shards=None,
+                         shard_id=None, shuffle=False)
+        self._dataset_size = len(dataset.padded_samples)
+        self.padded_samples = padded_samples
+
+    def get_dataset_size(self):
+        return self._dataset_size
+
 
 class BuildVocabDataset(DatasetOp):
     """
@@ -5308,6 +5474,7 @@ class BuildVocabDataset(DatasetOp):
         new_op.vocab = self.vocab
         new_op.special_tokens = copy.deepcopy(self.special_tokens)
         new_op.special_first = copy.deepcopy(self.special_first)
+        new_op.dataset_size = self.dataset_size
 
         return new_op
 
@@ -5365,4 +5532,5 @@ class BuildSentencePieceVocabDataset(DatasetOp):
         new_op.params = copy.deepcopy(self.params, memodict)
         new_op.vocab = self.vocab
         new_op.model_type = copy.deepcopy(self.model_type)
+        new_op.dataset_size = self.dataset_size
         return new_op

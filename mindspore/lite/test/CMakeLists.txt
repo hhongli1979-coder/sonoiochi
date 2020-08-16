@@ -82,14 +82,14 @@ file(GLOB KERNEL_OP_SRC
         ${LITE_DIR}/src/runtime/kernel/arm/base/*.cc
         ${LITE_DIR}/src/runtime/kernel/arm/fp32/*.cc
         ${LITE_DIR}/src/runtime/kernel/arm/int8/*.cc
-        ${LITE_DIR}/src/runtime/kernel/arm/nnacl/*.cc
-        ${LITE_DIR}/src/runtime/kernel/arm/nnacl/fp32/*.cc
-        ${LITE_DIR}/src/runtime/kernel/arm/nnacl/int8/*.cc
-        ${LITE_DIR}/src/runtime/kernel/arm/nnacl/quantization/*.cc
+        ${LITE_DIR}/src/runtime/kernel/arm/nnacl/*.c
+        ${LITE_DIR}/src/runtime/kernel/arm/nnacl/fp32/*.c
+        ${LITE_DIR}/src/runtime/kernel/arm/nnacl/int8/*.c
+        ${LITE_DIR}/src/runtime/kernel/arm/nnacl/quantization/*.c
         )
 
 file(GLOB KERNEL_OP_TRAIN_SRC
-        ${LITE_DIR}/src/runtime/kernel/arm/nnacl/fp32_grad/*.cc 
+        ${LITE_DIR}/src/runtime/kernel/arm/nnacl/fp32_grad/*.c
         ${LITE_DIR}/src/runtime/kernel/arm/fp32_grad/*.cc
 )
 
@@ -108,6 +108,7 @@ if (PLATFORM_ARM64)
             ${TEST_ASSEMBLY_SRC}
             )
 endif()
+#[[
 if (PLATFORM_ARM32)
     # assembly
     file(GLOB TEST_ASSEMBLY_SRC
@@ -119,10 +120,11 @@ if (PLATFORM_ARM32)
             ${TEST_ASSEMBLY_SRC}
             )
 endif()
+]]
 if (ENABLE_FP16)
     file(GLOB KERNEL_OP_FP16_SRC
             ${LITE_DIR}/src/runtime/kernel/arm/fp16/*.cc
-            ${LITE_DIR}/src/runtime/kernel/arm/nnacl/fp16/*.cc
+            ${LITE_DIR}/src/runtime/kernel/arm/nnacl/fp16/*.c
             )
     set(KERNEL_OP_SRC
             ${KERNEL_OP_SRC}
@@ -142,8 +144,10 @@ if (SUPPORT_GPU)
             ${LITE_DIR}/src/runtime/kernel/opencl/kernel/matmul.cc
             ${LITE_DIR}/src/runtime/kernel/opencl/kernel/softmax.cc
             ${LITE_DIR}/src/runtime/kernel/opencl/kernel/concat.cc
+            ${LITE_DIR}/src/runtime/kernel/opencl/kernel/activation.cc
             ${LITE_DIR}/src/runtime/kernel/opencl/kernel/conv2d_transpose.cc
             ${LITE_DIR}/src/runtime/kernel/opencl/kernel/transpose.cc
+            ${LITE_DIR}/src/runtime/kernel/opencl/kernel/reshape.cc
             )
 endif()
 ### minddata lite
@@ -165,7 +169,9 @@ set(TEST_LITE_SRC
         ${LITE_DIR}/src/runtime/runtime_api.cc
         ${LITE_DIR}/src/runtime/thread_pool.cc
         ${LITE_DIR}/src/runtime/workspace_pool.cc
+        ${LITE_DIR}/src/runtime/parallel_executor.cc
         ${LITE_DIR}/src/ir/tensor.cc
+        ${LITE_DIR}/src/ir/primitive_t_value.cc
         ${LITE_DIR}/src/context.cc
         ${LITE_DIR}/src/executor.cc
         ${LITE_DIR}/src/kernel_factory.cc
@@ -214,19 +220,16 @@ if(BUILD_CONVERTER)
             ${TEST_CASE_TFLITE_PARSERS_SRC}
             ${TOP_DIR}/mindspore/core/utils/flags.cc
             ${LITE_DIR}/tools/converter/optimizer.cc
-            ${LITE_DIR}/src/common/anf_importer/anf_importer.cc
-            ${LITE_DIR}/src/common/anf_importer/import_from_meta_graphT.cc
-            ${LITE_DIR}/src/common/anf_importer/import_from_protobuf.cc
             ${LITE_DIR}/tools/converter/anf_transform.cc
             ${LITE_DIR}/tools/converter/graphdef_transform.cc
             ${LITE_DIR}/tools/converter/converter_flags.cc
             ${LITE_DIR}/tools/converter/converter.cc
-            ${LITE_DIR}/tools/converter/parser/onnx/onnx.pb.cc
             ${LITE_DIR}/test/st/converter_test.cc
             ${LITE_DIR}/test/ut/tools/optimizer/fusion/conv_activation_fusion_test.cc
             ${LITE_DIR}/test/ut/tools/optimizer/fusion/conv_biasadd_fusion_test.cc
             ${LITE_DIR}/test/ut/tools/optimizer/fusion/conv_bn_fusion_test.cc
             ${LITE_DIR}/test/ut/tools/optimizer/fusion/conv_scale_fusion_test.cc
+            ${LITE_DIR}/test/ut/tools/optimizer/fusion/constant_folding_fusion_test.cc
             ${LITE_DIR}/tools/optimizer/common/node_pass_extends.cc
             ${LITE_DIR}/tools/optimizer/common/pass_manager_extends.cc
             ${LITE_DIR}/tools/optimizer/common/gllo_utils.cc
@@ -235,6 +238,7 @@ if(BUILD_CONVERTER)
             ${LITE_DIR}/tools/optimizer/fusion/conv_transform_fusion.cc
             ${LITE_DIR}/tools/optimizer/fusion/conv_scale_fusion.cc
             ${LITE_DIR}/tools/optimizer/fusion/conv_bn_fusion.cc
+            ${LITE_DIR}/tools/optimizer/fusion/constant_folding_fusion.cc
             )
 endif()
 ### train
@@ -273,13 +277,13 @@ set(TEST_SRC
     ${TEST_DIR}/main.cc
     ${TEST_DIR}/ut/src/runtime/kernel/arm/common/pack_tests.cc
     ${TEST_DIR}/ut/src/infer_test.cc
+    ${TEST_DIR}/ut/src/utils_test.cc
 )
 
 if (SUPPORT_TRAIN)
     set(TEST_SRC
             ${TEST_SRC}
             ${TEST_CASE_KERNEL_TRAIN_SRC}
-  #         ${TEST_DIR}/ut/src/train_test.cc
             ${TEST_DIR}/ut/src/infer_test.cc  # temporary
             )
 else()
@@ -303,13 +307,14 @@ if (SUPPORT_GPU)
             ${TEST_DIR}/ut/src/runtime/kernel/opencl/conv2d_transpose_tests.cc
             ${TEST_DIR}/ut/src/runtime/kernel/opencl/transpose_tests.cc
             ${TEST_DIR}/ut/src/runtime/kernel/opencl/convolution_tests.cc
+            ${TEST_DIR}/ut/src/runtime/kernel/opencl/activation_tests.cc
             )
 endif()
 
 if (ENABLE_FP16)
     set(TEST_SRC
             ${TEST_SRC}
-            ${TEST_DIR}/ut/src/runtime/kernel/arm/fp16/convolution_fp16_tests.cc)
+)
 endif ()
 
 
@@ -327,9 +332,11 @@ if (BUILD_MINDDATA)
 endif()
 if (BUILD_CONVERTER)
     target_link_libraries(lite-test
+            anf_importer_mid
             anf_exporter_mid
             tflite_parser_mid
             caffe_parser_mid
+            onnx_parser_mid
             node_mid
             graph_pass_mid
             fusion_mid

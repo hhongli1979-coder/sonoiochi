@@ -597,7 +597,8 @@ def check_repeat(method):
 
         type_check(count, (int, type(None)), "repeat")
         if isinstance(count, int):
-            check_value(count, (-1, INT32_MAX), "count")
+            if (count <= 0 and count != -1) or count > INT32_MAX:
+                raise ValueError("count should be either -1 or positive integer.")
         return method(self, *args, **kwargs)
 
     return new_method
@@ -1152,6 +1153,23 @@ def check_numpyslicesdataset(method):
                     raise ValueError("Num of input column names is {0}, but required is {1} as data is list."
                                      .format(column_num, 1))
 
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_paddeddataset(method):
+    """A wrapper that wraps a parameter checker to the original Dataset(PaddedDataset)."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        _, param_dict = parse_user_args(method, *args, **kwargs)
+
+        paddedSamples = param_dict.get("padded_samples")
+        if not paddedSamples:
+            raise ValueError("Argument padded_samples cannot be empty")
+        type_check(paddedSamples, (list,), "padded_samples")
+        type_check(paddedSamples[0], (dict,), "padded_element")
         return method(self, *args, **kwargs)
 
     return new_method

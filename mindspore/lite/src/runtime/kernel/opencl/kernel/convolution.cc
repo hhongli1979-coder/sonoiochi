@@ -29,16 +29,19 @@ using mindspore::schema::PrimitiveType_Conv2D;
 namespace mindspore::kernel {
 
 int ConvolutionOpenCLKernel::Init() {
-  std::cout << "ConvolutionOpenCLKernel::Init()\n";
+  static int count = 0;
   std::set<std::string> build_options;
   std::string source = CodeGen();
-  std::string program_name = "convolution";
+  std::string program_name = "convolution" + std::to_string(count);
+  count++;
   std::string kernel_name = "convolution";
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
 
   ocl_runtime->LoadSource(program_name, source);
   ocl_runtime->BuildKernel(kernel_, program_name, kernel_name, build_options);
   this->InitBuffer();
+  out_tensors_[0]->SetFormat(schema::Format_NHWC4);
+  MS_LOG(DEBUG) << kernel_name << " Init Done!";
   return RET_OK;
 }
 
@@ -151,7 +154,11 @@ std::string ConvolutionOpenCLKernel::CodeGen() {
     "        }\n"
     "    }\n\n";
   code += "    FLT4 out0_c4_bias = out0_c4 + bias[co_slice];\n";
-
+  if (param->is_relu_) {
+    code += "    out0_c4_bias = max(out0_c4_bias, (FLT4)(0.0f));\n";
+  } else if (param->is_relu6_) {
+    code += "    out0_c4_bias = clamp(out0_c4_bias, (FLT4)(0.0f), (FLT4)(6.0f));\n";
+  }
   //  NHWC4 NHC4W4 NC4HW4
   if (OW * CO_SLICES < 65536) {
     code += "    WRITE_FLT4(output, (int2)(ow * CO_SLICES + co_slice, oh), out0_c4_bias);// NHWC4: H WC\n}";
@@ -242,11 +249,23 @@ int ConvolutionOpenCLKernel::GetGlobalLocal(std::vector<size_t> *global, std::ve
   size_t global_c = UP_DIV(UP_DIV(param->output_channel_, C4NUM), work_group_size[2]) * work_group_size[2];
 
   size_t local_c = GetBiggestDivider(global_c, max_z_size);
+  if (local_c == 0) {
+    MS_LOG(ERROR) << "Divide by zero";
+    return RET_ERROR;
+  }
   size_t local_hw_size = std::min<size_t>(256, max_work_group_size) / local_c;
   size_t local_w = std::min(global_w, local_hw_size);
   size_t local_h = std::min(local_hw_size / local_w, global_h);
   if (local_h == global_h && global_h % 2 == 0) {
     local_h = global_h / 2;
+  }
+
+  auto output_tensor = out_tensors_[0];
+  const size_t CO = output_tensor->Channel();
+  const size_t CO_SLICES = UP_DIV(CO, C4NUM);
+  const size_t OW = output_tensor->Width();
+  if (OW * CO_SLICES > 65536) {
+    local_w = 4;
   }
 
   global->clear();

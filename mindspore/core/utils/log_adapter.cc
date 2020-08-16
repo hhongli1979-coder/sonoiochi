@@ -180,6 +180,7 @@ static const char *GetSubModuleName(SubModuleId module_id) {
     "SESSION",    // SM_SESSION
     "UTILS",      // SM_UTILS
     "VM",         // SM_VM
+    "PROFILER"    // SM_PROFILER
   };
 
   return sub_module_names[module_id % NUM_SUBMODUES];
@@ -394,7 +395,6 @@ class LogConfigParser {
     bool flag_error = false;
     std::string text;
     auto tok = lexer.GetNext(&text);
-
     // empty string
     if (tok == LogConfigToken::EOS) {
       return log_levels;

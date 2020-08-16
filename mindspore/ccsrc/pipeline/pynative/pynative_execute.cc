@@ -23,7 +23,7 @@
 #include <algorithm>
 
 #include "debug/trace.h"
-#include "utils/tensor_py.h"
+#include "pybind_api/ir/tensor_py.h"
 #include "ir/param_value.h"
 #include "utils/any.h"
 #include "utils/utils.h"
@@ -261,17 +261,19 @@ void ConvertInputs(const PrimitivePyPtr &prim, const py::list &args, const OpExe
     auto obj = out_args[i];
     if (py::isinstance<tensor::Tensor>(obj)) {
       auto arg = py::cast<tensor::TensorPtr>(obj);
-      if (arg->data_type() == it->second) {
+      TypeId arg_type_id = arg->data_type();
+      if (prim::type_map.find(arg_type_id) == prim::type_map.end() || arg_type_id == it->second) {
         continue;
       }
       if (signature[i].rw == SignatureEnumRW::kRWWrite) {
-        prim::RaiseExceptionForConvertRefDtype(prim->name(), TypeIdToMsTypeStr(arg->data_type()),
+        prim::RaiseExceptionForConvertRefDtype(prim->name(), TypeIdToMsTypeStr(arg_type_id),
                                                TypeIdToMsTypeStr(it->second));
       }
     }
 
     if (!py::isinstance<tensor::Tensor>(obj) && !py::isinstance<py::int_>(obj) && !py::isinstance<py::float_>(obj)) {
-      MS_EXCEPTION(TypeError) << "For '" << prim->name() << "', the " << i << "th input is a not support type: "
+      MS_EXCEPTION(TypeError) << "For '" << prim->name() << "', the " << i
+                              << "th input is a not support implicit conversion type: "
                               << py::cast<std::string>(obj.attr("__class__").attr("__name__")) << ", and the value is "
                               << py::cast<py::str>(obj) << ".";
     }
@@ -327,6 +329,12 @@ std::string GetSingleOpGraphInfo(const OpExecInfoPtr &op_exec_info,
     (void)std::for_each(tensor_shape.begin(), tensor_shape.end(),
                         [&](const auto &dim) { (void)graph_info.append(std::to_string(dim) + "_"); });
     (void)graph_info.append(std::to_string(tensor->data_type()) + "_");
+    if (tensor->device_address() != nullptr) {
+      (void)graph_info.append(
+        std::to_string(std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address())->type_id()) + "_");
+      (void)graph_info.append(std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address())->format() +
+                              "_");
+    }
   }
   // get prim and abstract info
   (void)graph_info.append(op_exec_info->prim_id + "_");

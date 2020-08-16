@@ -21,7 +21,10 @@
 
 namespace mindspore::lite {
 ModelImpl *ModelImpl::Import(const char *model_buf, size_t size) {
-  MS_EXCEPTION_IF_NULL(model_buf);
+  if (model_buf == nullptr) {
+    MS_LOG(ERROR) << "The model buf is nullptr";
+    return nullptr;
+  }
   flatbuffers::Verifier verify((const uint8_t *)model_buf, size);
   if (!schema::VerifyMetaGraphBuffer(verify)) {
     MS_LOG(ERROR) << "The buffer is invalid and fail to create graph.";
@@ -180,6 +183,8 @@ lite::Primitive *ModelImpl::CopyPrimitive(const schema::Primitive *src_prim) {
       return new lite::StridedSlice(const_cast<schema::Primitive *>(src_prim));
     case schema::PrimitiveType_Prelu:
       return new lite::Prelu(const_cast<schema::Primitive *>(src_prim));
+    case schema::PrimitiveType_CaffePReLU:
+      return new lite::CaffePReLU(const_cast<schema::Primitive *>(src_prim));
     case schema::PrimitiveType_Round:
       return new lite::Round(const_cast<schema::Primitive *>(src_prim));
     case schema::PrimitiveType_Reverse:
@@ -216,8 +221,18 @@ lite::Primitive *ModelImpl::CopyPrimitive(const schema::Primitive *src_prim) {
       return new lite::Split(const_cast<schema::Primitive *>(src_prim));
     case schema::PrimitiveType_OneHot:
       return new lite::OneHot(const_cast<schema::Primitive *>(src_prim));
+    case schema::PrimitiveType_SpaceToDepth:
+      return new lite::SpaceToDepth(const_cast<schema::Primitive *>(src_prim));
+    case schema::PrimitiveType_Tile:
+      return new lite::Tile(const_cast<schema::Primitive *>(src_prim));
     case schema::PrimitiveType_Resize:
       return new lite::Resize(const_cast<schema::Primitive *>(src_prim));
+    case schema::PrimitiveType_Unstack:
+      return new lite::Unstack(const_cast<schema::Primitive *>(src_prim));
+    case schema::PrimitiveType_Unique:
+      return new lite::Unique(const_cast<schema::Primitive *>(src_prim));
+    case schema::PrimitiveType_TopK:
+      return new lite::TopK(const_cast<schema::Primitive *>(src_prim));
     case schema::PrimitiveType_MatMul:
       return new lite::MatMul(const_cast<schema::Primitive *>(src_prim));
     case schema::PrimitiveType_QuantDTypeCast:

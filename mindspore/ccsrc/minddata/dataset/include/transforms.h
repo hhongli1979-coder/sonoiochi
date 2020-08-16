@@ -57,20 +57,25 @@ class NormalizeOperation;
 class OneHotOperation;
 class PadOperation;
 class RandomAffineOperation;
+class RandomColorOperation;
 class RandomColorAdjustOperation;
 class RandomCropOperation;
 class RandomHorizontalFlipOperation;
 class RandomRotationOperation;
+class RandomSharpnessOperation;
+class RandomSolarizeOperation;
 class RandomVerticalFlipOperation;
 class ResizeOperation;
+class RgbaToBgrOperation;
+class RgbaToRgbOperation;
 class SwapRedBlueOperation;
 class UniformAugOperation;
 
 /// \brief Function to create a CenterCrop TensorOperation.
 /// \notes Crops the input image at the center to the given size.
 /// \param[in] size - a vector representing the output size of the cropped image.
-///               If size is a single value, a square crop of size (size, size) is returned.
-///               If size has 2 values, it should be (height, width).
+///      If size is a single value, a square crop of size (size, size) is returned.
+///      If size has 2 values, it should be (height, width).
 /// \return Shared pointer to the current TensorOperation.
 std::shared_ptr<CenterCropOperation> CenterCrop(std::vector<int32_t> size);
 
@@ -101,15 +106,15 @@ std::shared_ptr<HwcToChwOperation> HWC2CHW();
 
 /// \brief Function to create a MixUpBatch TensorOperation.
 /// \notes Apply MixUp transformation on an input batch of images and labels. The labels must be in one-hot format and
-///    Batch must be called before calling this function.
+///     Batch must be called before calling this function.
 /// \param[in] alpha hyperparameter of beta distribution (default = 1.0)
 /// \return Shared pointer to the current TensorOperation.
 std::shared_ptr<MixUpBatchOperation> MixUpBatch(float alpha = 1);
 
 /// \brief Function to create a Normalize TensorOperation.
 /// \notes Normalize the input image with respect to mean and standard deviation.
-/// \param[in] mean - a vector of mean values for each channel, w.r.t channel order.
-/// \param[in] std - a vector of standard deviations for each channel, w.r.t. channel order.
+/// \param[in] mean A vector of mean values for each channel, w.r.t channel order.
+/// \param[in] std A vector of standard deviations for each channel, w.r.t. channel order.
 /// \return Shared pointer to the current TensorOperation.
 std::shared_ptr<NormalizeOperation> Normalize(std::vector<float> mean, std::vector<float> std);
 
@@ -157,6 +162,14 @@ std::shared_ptr<RandomAffineOperation> RandomAffine(
   const std::vector<float_t> &scale_range = {1.0, 1.0}, const std::vector<float_t> &shear_ranges = {0.0, 0.0, 0.0, 0.0},
   InterpolationMode interpolation = InterpolationMode::kNearestNeighbour,
   const std::vector<uint8_t> &fill_value = {0, 0, 0});
+
+/// \brief Blends an image with its grayscale version with random weights
+///        t and 1 - t generated from a given range. If the range is trivial
+///        then the weights are determinate and t equals the bound of the interval
+/// \param[in] t_lb lower bound on the range of random weights
+/// \param[in] t_lb upper bound on the range of random weights
+/// \return Shared pointer to the current TensorOp
+std::shared_ptr<RandomColorOperation> RandomColor(float t_lb, float t_ub);
 
 /// \brief Randomly adjust the brightness, contrast, saturation, and hue of the input image
 /// \param[in] brightness Brightness adjustment factor. Must be a vector of one or two values
@@ -208,14 +221,38 @@ std::shared_ptr<RandomRotationOperation> RandomRotation(
   std::vector<float> degrees, InterpolationMode resample = InterpolationMode::kNearestNeighbour, bool expand = false,
   std::vector<float> center = {-1, -1}, std::vector<uint8_t> fill_value = {0, 0, 0});
 
+/// \brief Function to create a RandomSharpness TensorOperation.
+/// \notes Tensor operation to perform random sharpness.
+/// \param[in] start_degree - float representing the start of the range to uniformly sample the factor from it.
+/// \param[in] end_degree - float representing the end of the range.
+/// \return Shared pointer to the current TensorOperation.
+std::shared_ptr<RandomSharpnessOperation> RandomSharpness(std::vector<float> degrees = {0.1, 1.9});
+
+/// \brief Function to create a RandomSolarize TensorOperation.
+/// \notes Invert pixels within specified range. If min=max, then it inverts all pixel above that threshold
+/// \param[in] threshold_min - lower limit
+/// \param[in] threshold_max - upper limit
+/// \return Shared pointer to the current TensorOperation.
+std::shared_ptr<RandomSolarizeOperation> RandomSolarize(uint8_t threshold_min = 0, uint8_t threshold_max = 255);
+
 /// \brief Function to create a RandomVerticalFlip TensorOperation.
 /// \notes Tensor operation to perform random vertical flip.
 /// \param[in] prob - float representing the probability of flip.
 /// \return Shared pointer to the current TensorOperation.
 std::shared_ptr<RandomVerticalFlipOperation> RandomVerticalFlip(float prob = 0.5);
 
+/// \brief Function to create a RgbaToBgr TensorOperation.
+/// \notes Changes the input 4 channel RGBA tensor to 3 channel BGR.
+/// \return Shared pointer to the current TensorOperation.
+std::shared_ptr<RgbaToBgrOperation> RGBA2BGR();
+
+/// \brief Function to create a RgbaToRgb TensorOperation.
+/// \notes Changes the input 4 channel RGBA tensor to 3 channel RGB.
+/// \return Shared pointer to the current TensorOperation.
+std::shared_ptr<RgbaToRgbOperation> RGBA2RGB();
+
 /// \brief Function to create a Resize TensorOperation.
-/// \notes Resize the input image to the given size..
+/// \notes Resize the input image to the given size.
 /// \param[in] size - a vector representing the output size of the resized image.
 ///               If size is a single value, the image will be resized to this value with
 ///               the same image aspect ratio. If size has 2 values, it should be (height, width).
@@ -389,6 +426,21 @@ class RandomAffineOperation : public TensorOperation {
   std::vector<uint8_t> fill_value_;
 };
 
+class RandomColorOperation : public TensorOperation {
+ public:
+  RandomColorOperation(float t_lb, float t_ub);
+
+  ~RandomColorOperation() = default;
+
+  std::shared_ptr<TensorOp> Build() override;
+
+  bool ValidateParams() override;
+
+ private:
+  float t_lb_;
+  float t_ub_;
+};
+
 class RandomColorAdjustOperation : public TensorOperation {
  public:
   RandomColorAdjustOperation(std::vector<float> brightness = {1.0, 1.0}, std::vector<float> contrast = {1.0, 1.0},
@@ -460,6 +512,20 @@ class RandomRotationOperation : public TensorOperation {
   std::vector<uint8_t> fill_value_;
 };
 
+class RandomSharpnessOperation : public TensorOperation {
+ public:
+  explicit RandomSharpnessOperation(std::vector<float> degrees = {0.1, 1.9});
+
+  ~RandomSharpnessOperation() = default;
+
+  std::shared_ptr<TensorOp> Build() override;
+
+  bool ValidateParams() override;
+
+ private:
+  std::vector<float> degrees_;
+};
+
 class RandomVerticalFlipOperation : public TensorOperation {
  public:
   explicit RandomVerticalFlipOperation(float probability = 0.5);
@@ -490,6 +556,28 @@ class ResizeOperation : public TensorOperation {
   InterpolationMode interpolation_;
 };
 
+class RgbaToBgrOperation : public TensorOperation {
+ public:
+  RgbaToBgrOperation();
+
+  ~RgbaToBgrOperation() = default;
+
+  std::shared_ptr<TensorOp> Build() override;
+
+  bool ValidateParams() override;
+};
+
+class RgbaToRgbOperation : public TensorOperation {
+ public:
+  RgbaToRgbOperation();
+
+  ~RgbaToRgbOperation() = default;
+
+  std::shared_ptr<TensorOp> Build() override;
+
+  bool ValidateParams() override;
+};
+
 class UniformAugOperation : public TensorOperation {
  public:
   explicit UniformAugOperation(std::vector<std::shared_ptr<TensorOperation>> transforms, int32_t num_ops = 2);
@@ -514,6 +602,21 @@ class SwapRedBlueOperation : public TensorOperation {
   std::shared_ptr<TensorOp> Build() override;
 
   bool ValidateParams() override;
+};
+
+class RandomSolarizeOperation : public TensorOperation {
+ public:
+  explicit RandomSolarizeOperation(uint8_t threshold_min, uint8_t threshold_max);
+
+  ~RandomSolarizeOperation() = default;
+
+  std::shared_ptr<TensorOp> Build() override;
+
+  bool ValidateParams() override;
+
+ private:
+  uint8_t threshold_min_;
+  uint8_t threshold_max_;
 };
 }  // namespace vision
 }  // namespace api

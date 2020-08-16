@@ -17,10 +17,14 @@
 #ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_NNACL_QUANTIZATION_FIXED_POINT_H_
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_NNACL_QUANTIZATION_FIXED_POINT_H_
 
+#include <stdint.h>
 #include <limits.h>
-#include "include/infer_log.h"
 #ifdef ENABLE_NEON
 #include <arm_neon.h>
+#endif
+
+#ifdef __cplusplus
+extern "C" {
 #endif
 
 // returns the high-32 bits of a * b with rounding
@@ -28,50 +32,54 @@
 // so the mantissa of a * b is (a / 2^31) * (b / 2^31) * 2^31= (a * b) / 2^31
 // actually we compute 2 * a * b / 2^32
 // and take 32 bits of mantissa for rounding
-inline int SaturatingRoundingDoublingHighMul(int a, int b) {
-  if (a == INT_MIN && b == INT_MIN) {
-    return INT_MAX;
-  }
-  int64_t ab = ((int64_t)a) * ((int64_t)b);
-  int64_t rounding = ab >= 0 ? (1ll << 30) : (1ll - (1ll << 30));
-  // do not apply right shift to potential negetive values
-  int ab_mantissa = (int)((ab + rounding) / (1ll << 31));
-  return ab_mantissa;
-}
+int SaturatingRoundingDoublingHighMul(int a, int b);
 
-inline int16_t SaturatingRoundingDoublingHighMulInt16(int16_t a, int16_t b) {
-  if (a == SHRT_MIN && b == SHRT_MIN) {
-    return SHRT_MAX;
-  }
-  int32_t ab = ((int32_t)a) * ((int32_t)b);
-  int16_t rounding = ab >= 0 ? (1ll << 14) : (1ll - (1ll << 14));
-  return (int16_t)((ab + rounding) / (1ll << 15));
-}
+int16_t SaturatingRoundingDoublingHighMulInt16(int16_t a, int16_t b);
 
 // division by a 2^exponent with rounding
 // or arithmetic right shift with rouding
-inline int RoundingDivideByPOT(int x, int exponent) {
-  MS_ASSERT(exponent >= 0);
-  MS_ASSERT(exponent <= 31);
-  const int mask = (1ll << exponent) - 1;
-  const int remainder = x & mask;
-  const int threshold = (mask >> 1) + (x < 0 ? 1 : 0);
-  return (x >> exponent) + (remainder > threshold ? 1 : 0);
-}
+int RoundingDivideByPOT(int x, int exponent);
 
-inline int MultiplyByQuantizedMultiplier(int32_t value, int32_t multiplier, int32_t left_shift, int32_t right_shift) {
-  return RoundingDivideByPOT(SaturatingRoundingDoublingHighMul(value * (1 << left_shift), multiplier), -right_shift);
+int MultiplyByQuantizedMultiplier(int32_t value, int32_t multiplier, int32_t left_shift, int32_t right_shift);
+
+int FractionsBits(int kIntegerBits);
+
+int FixedPoint_One(int kIntegerBits, int kFractionsBits);
+
+int RoundingHalfSum(int a, int b);
+
+int32_t BitAnd(int32_t a, int32_t b);
+
+int32_t BitOr(int32_t a, int32_t b);
+
+int32_t BitXor(int32_t a, int32_t b);
+
+int32_t BitNot(int32_t a);
+
+int SelectUsingMask(int mask, int bound, int val);
+
+int32_t MaskNonZero(int32_t a);
+
+int SaturatingRoundingMultiplyByPOT(int32_t x, int Exponent);
+
+int32_t Rescale(int x, int kIntegerBitsSrc, int kIntegerBitsDst);
+
+static int32_t one_over_one_plus_x_for_x_in_0_1(int32_t a);
+
+int CountLeadingZeroBits(uint32_t x);
+
+int CountLeadingSignBits(int32_t x);
+
+int32_t ComputerReciproal(int32_t x, int x_digits, int *recip_shift);
+
+#ifdef __cplusplus
 }
+#endif
 
 #ifdef ENABLE_NEON
-inline int32x4_t RoundingDivideByPOTInt32x4(int32x4_t x, int exponent) {
-  const int32x4_t shift_vec = vdupq_n_s32(-exponent);
-  const int32x4_t fixup = vshrq_n_s32(vandq_s32(x, shift_vec), 31);
-  const int32x4_t fixed_up_x = vqaddq_s32(x, fixup);
-  return vrshlq_s32(fixed_up_x, shift_vec);
-}
+int32x4_t RoundingDivideByPOTInt32x4(int32x4_t x, int exponent);
 
-inline int32x4_t SaturatingRoundingDoublingHighMulInt32x4(int32x4_t a, int32x4_t b) { return vqrdmulhq_s32(a, b); }
+int32x4_t SaturatingRoundingDoublingHighMulInt32x4(int32x4_t a, int32x4_t b);
 #endif
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_NNACL_QUANTIZATION_FIXED_POINT_H_
