@@ -45,6 +45,7 @@ void AnfImporterFromMetaGraphT::ConverterConstTensor() {
     }
     auto type_id = static_cast<TypeId>(tensor->dataType);
     auto type_ptr = TypeIdToType(type_id);
+    auto format = EnumNameFormat(tensor->format);
     auto abstract_tensor = std::make_shared<abstract::AbstractTensor>(type_ptr, shape);
     parameter->set_abstract(abstract_tensor);
 
@@ -52,6 +53,7 @@ void AnfImporterFromMetaGraphT::ConverterConstTensor() {
     MS_EXCEPTION_IF_NULL(param_value);
     param_value->set_tensor_shape(shape);
     param_value->set_tensor_type(type_id);
+    param_value->set_tensor_format(format);
     if (!tensor->data.empty()) {
       auto size = tensor->data.size();
       char *tensor_data = new char[size];

@@ -30,7 +30,9 @@
 #include "src/ir/tensor.h"
 #include "src/param_value_lite.h"
 #include "src/common/utils.h"
+#include "src/common/ms_tensor_utils.h"
 
+using mindspore::tensor::ConvertToFbFormat;
 namespace mindspore::lite {
 std::set<std::string> RemoveNodeInAnfExporter{"tuple_getitem", "make_tuple"};
 
@@ -321,6 +323,7 @@ void AnfExporter::SetOpInputNode(const CNodePtr &cnode, schema::MetaGraphT *meta
       auto paramValue = std::dynamic_pointer_cast<ParamValueLite>(paramNode->default_param());
       if (paramValue != nullptr) {
         paramTensor->nodeType = schema::NodeType_ValueNode;
+        paramTensor->format = ConvertToFbFormat(paramValue->tensor_format());
         paramTensor->data.resize(paramValue->tensor_size());
         memcpy(paramTensor->data.data(), paramValue->tensor_addr(), paramValue->tensor_size());
       }

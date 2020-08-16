@@ -18,6 +18,7 @@
 #define MINDSPORE_LITE_SRC_PARAM_VALUE_LITE_H_
 
 #include <memory>
+#include <string>
 #include <algorithm>
 #include <vector>
 #include <utility>
@@ -53,6 +54,9 @@ class ParamValueLite : public Value {
   TypeId tensor_type() const { return type_id_; }
   void set_tensor_type(TypeId type_id) { type_id_ = type_id; }
 
+  std::string tensor_format() const { return tensor_format_; }
+  void set_tensor_format(const std::string &format) { tensor_format_ = format; }
+
   int tensor_shape_size() const {
     int size = 1;
     for (auto val : tensor_shape_) {
@@ -74,6 +78,7 @@ class ParamValueLite : public Value {
   size_t tensor_size_;
   std::vector<int> tensor_shape_;
   TypeId type_id_;
+  std::string tensor_format_;
   std::vector<std::unique_ptr<AnfQuantParam>> quant_params_;
 };
 
