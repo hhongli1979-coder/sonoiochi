@@ -396,6 +396,7 @@ void AnfExporter::SetOpOutputNode(const CNodePtr &cnode, const std::unique_ptr<s
         node_id_map_[name] = meta_graphT->allTensors.size();
       }
       meta_graphT->allTensors.emplace_back(msTensor);
+      break;
     }
   } else {
     auto ms_tensor = new schema::TensorT();
