@@ -41,7 +41,14 @@ int EluCPUKernel::ReSize() {
   return RET_OK;
 }
 
-int EluCPUKernel::DoExcute(int task_id) { Elu(input_addr, output_addr, elu_parameter_, task_id); }
+int EluCPUKernel::DoExcute(int task_id) {
+  int error_code = Elu(input_addr, output_addr, elu_parameter_, task_id);
+  if (error_code != RET_OK) {
+    MS_LOG(ERROR) << "embedding lookup error error_code[" << error_code << "]";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
 
 int EluRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
   auto EluData = reinterpret_cast<EluCPUKernel *>(cdata);

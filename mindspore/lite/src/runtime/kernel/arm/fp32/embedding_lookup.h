@@ -48,9 +48,9 @@ class EmbeddingLookupCPUKernel : public LiteKernel {
   EmbeddingLookupParameter *embedding_lookup_parameter_;
 
  private:
-  float *input_addr_;
-  float *output_addr_;
-  int *ids_addr_;
+  float *input_addr_ = nullptr;
+  float *output_addr_ = nullptr;
+  int *ids_addr_ = nullptr;
 };
 }  // namespace mindspore::kernel
 
