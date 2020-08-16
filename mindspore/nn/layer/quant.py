@@ -29,7 +29,7 @@ from mindspore._checkparam import Rel
 import mindspore.context as context
 
 from .normalization import BatchNorm2d, BatchNorm1d
-from .activation import get_activation, ReLU
+from .activation import get_activation, ReLU, LeakyReLU
 from ..cell import Cell
 from . import conv, basic
 from ..._checkparam import ParamValidator as validator
@@ -61,7 +61,7 @@ class Conv2dBnAct(Cell):
     Args:
         in_channels (int): The number of input channel :math:`C_{in}`.
         out_channels (int): The number of output channel :math:`C_{out}`.
-        kernel_size (Union[int, tuple]): The data type is int or tuple with 2 integers. Specifies the height
+        kernel_size (Union[int, tuple]): The data type is int or a tuple of 2 integers. Specifies the height
             and width of the 2D convolution window. Single int means the value is for both height and width of
             the kernel. A tuple of 2 ints means the first value is for the height and the other is for the
             width of the kernel.
@@ -115,7 +115,11 @@ class Conv2dBnAct(Cell):
                  weight_init='normal',
                  bias_init='zeros',
                  has_bn=False,
-                 activation=None):
+                 momentum=0.9,
+                 eps=1e-5,
+                 activation=None,
+                 alpha=0.2,
+                 after_fake=True):
         super(Conv2dBnAct, self).__init__()
 
         if context.get_context('device_target') == "Ascend" and group > 1:
@@ -145,9 +149,13 @@ class Conv2dBnAct(Cell):
 
         self.has_bn = validator.check_bool("has_bn", has_bn)
         self.has_act = activation is not None
+        self.after_fake = after_fake
         if has_bn:
-            self.batchnorm = BatchNorm2d(out_channels)
-        self.activation = get_activation(activation)
+            self.batchnorm = BatchNorm2d(out_channels, eps, momentum)
+        if activation == "leakyrelu":
+            self.activation = LeakyReLU(alpha)
+        else:
+            self.activation = get_activation(activation)
 
     def construct(self, x):
         x = self.conv(x)
@@ -197,7 +205,8 @@ class DenseBnAct(Cell):
                  bias_init='zeros',
                  has_bias=True,
                  has_bn=False,
-                 activation=None):
+                 activation=None,
+                 after_fake=True):
         super(DenseBnAct, self).__init__()
         self.dense = basic.Dense(
             in_channels,
@@ -207,6 +216,7 @@ class DenseBnAct(Cell):
             has_bias)
         self.has_bn = validator.check_bool("has_bn", has_bn)
         self.has_act = activation is not None
+        self.after_fake = after_fake
         if has_bn:
             self.batchnorm = BatchNorm1d(out_channels)
         self.activation = get_activation(activation)
@@ -282,19 +292,19 @@ class BatchNormFoldCell(Cell):
 
 class FakeQuantWithMinMax(Cell):
     r"""
-    Quantization aware op. This OP provide Fake quantization observer function on data with min and max.
+    Quantization aware op. This OP provides the fake quantization observer function on data with min and max.
 
     Args:
         min_init (int, float): The dimension of channel or 1(layer). Default: -6.
         max_init (int, float): The dimension of channel or 1(layer). Default: 6.
-        ema (bool): Exponential Moving Average algorithm update min and max. Default: False.
+        ema (bool): The exponential Moving Average algorithm updates min and max. Default: False.
         ema_decay (float): Exponential Moving Average algorithm parameter. Default: 0.999.
         per_channel (bool):  Quantization granularity based on layer or on channel. Default: False.
         channel_axis (int): Quantization by channel axis. Default: 1.
         num_channels (int): declarate the min and max channel size, Default: 1.
-        num_bits (int): The quantization number bit, support 4 and 8bit. Default: 8.
-        symmetric (bool): The quantization algorithm is symmetric or not. Default: False.
-        narrow_range (bool): The quantization algorithm uses narrow range or not. Default: False.
+        num_bits (int): The bit number of quantization, supporting 4 and 8bits. Default: 8.
+        symmetric (bool): Whether the quantization algorithm is symmetric or not. Default: False.
+        narrow_range (bool): Whether the quantization algorithm uses narrow range or not. Default: False.
         quant_delay (int): Quantization delay parameters according to the global step. Default: 0.
 
     Inputs:
@@ -421,7 +431,7 @@ class Conv2dBnFoldQuant(Cell):
             variance vector. Default: 'ones'.
         fake (bool): Whether Conv2dBnFoldQuant Cell adds FakeQuantWithMinMax op. Default: True.
         per_channel (bool): FakeQuantWithMinMax Parameters. Default: False.
-        num_bits (int): The quantization number bit, support 4 and 8bit. Default: 8.
+        num_bits (int): The bit number of quantization, supporting 4 and 8bits. Default: 8.
         symmetric (bool): The quantization algorithm is symmetric or not. Default: False.
         narrow_range (bool): The quantization algorithm uses narrow range or not. Default: False.
         quant_delay (int): The Quantization delay parameters according to the global step. Default: 0.
@@ -604,7 +614,7 @@ class Conv2dBnWithoutFoldQuant(Cell):
             Default: 'normal'.
         bias_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the bias vector. Default: 'zeros'.
         per_channel (bool): FakeQuantWithMinMax Parameters. Default: False.
-        num_bits (int): The quantization number bit, support 4 and 8bit. Default: 8.
+        num_bits (int): The bit number of quantization, supporting 4 and 8bits. Default: 8.
         symmetric (bool): The quantization algorithm is symmetric or not. Default: False.
         narrow_range (bool): The quantization algorithm uses narrow range or not. Default: False.
         quant_delay (int): Quantization delay parameters according to the global step. Default: 0.
@@ -726,7 +736,7 @@ class Conv2dQuant(Cell):
             Default: 'normal'.
         bias_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the bias vector. Default: 'zeros'.
         per_channel (bool): FakeQuantWithMinMax Parameters. Default: False.
-        num_bits (int): The quantization number bit, support 4 and 8bit. Default: 8.
+        num_bits (int): The bit number of quantization, supporting 4 and 8bits. Default: 8.
         symmetric (bool): The quantization algorithm is symmetric or not. Default: False.
         narrow_range (bool): The quantization algorithm uses narrow range or not. Default: False.
         quant_delay (int): Quantization delay parameters according to the global step. Default: 0.
@@ -835,7 +845,7 @@ class DenseQuant(Cell):
         has_bias (bool): Specifies whether the layer uses a bias vector. Default: True.
         activation (str): The regularization function applied to the output of the layer, eg. 'relu'. Default: None.
         per_channel (bool): FakeQuantWithMinMax Parameters. Default: False.
-        num_bits (int): The quantization number bit, support 4 and 8bit. Default: 8.
+        num_bits (int): The bit number of quantization, supporting 4 and 8bits. Default: 8.
         symmetric (bool): The quantization algorithm is symmetric or not. Default: False.
         narrow_range (bool): The quantization algorithm uses narrow range or not. Default: False.
         quant_delay (int): Quantization delay parameters according to the global step. Default: 0.
@@ -937,15 +947,14 @@ class ActQuant(_QuantActivation):
     r"""
     Quantization aware training activation function.
 
-    Add Fake Quant OP after activation. Not Recommand to used these cell for Fake Quant Op
-    Will climp the max range of the activation and the relu6 do the same operation.
-    This part is a more detailed overview of ReLU6 op.
+    Add the fake quant op to the end of activation op, by which the output of activation op will be truncated.
+    Please check `FakeQuantWithMinMax` for more details.
 
     Args:
         activation (Cell): Activation cell class.
         ema_decay (float): Exponential Moving Average algorithm parameter. Default: 0.999.
         per_channel (bool):  Quantization granularity based on layer or on channel. Default: False.
-        num_bits (int): The quantization number bit, support 4 and 8bit. Default: 8.
+        num_bits (int): The bit number of quantization, supporting 4 and 8bits. Default: 8.
         symmetric (bool): The quantization algorithm is symmetric or not. Default: False.
         narrow_range (bool): The quantization algorithm uses narrow range or not. Default: False.
         quant_delay (int): Quantization delay parameters according to the global steps. Default: 0.
@@ -1000,7 +1009,7 @@ class LeakyReLUQuant(_QuantActivation):
         activation (Cell): Activation cell class.
         ema_decay (float): Exponential Moving Average algorithm parameter. Default: 0.999.
         per_channel (bool):  Quantization granularity based on layer or on channel. Default: False.
-        num_bits (int): The quantization number bit, support 4 and 8bit. Default: 8.
+        num_bits (int): The bit number of quantization, supporting 4 and 8bits. Default: 8.
         symmetric (bool): The quantization algorithm is symmetric or not. Default: False.
         narrow_range (bool): The quantization algorithm uses narrow range or not. Default: False.
         quant_delay (int): Quantization delay parameters according to the global step. Default: 0.
@@ -1070,9 +1079,9 @@ class HSwishQuant(_QuantActivation):
         activation (Cell): Activation cell class.
         ema_decay (float): Exponential Moving Average algorithm parameter. Default: 0.999.
         per_channel (bool):  Quantization granularity based on layer or on channel. Default: False.
-        num_bits (int): The quantization number bit, support 4 and 8bit. Default: 8.
-        symmetric (bool): The quantization algorithm is symmetric or not. Default: False.
-        narrow_range (bool): The quantization algorithm uses narrow range or not. Default: False.
+        num_bits (int): The bit number of quantization, supporting 4 and 8bits. Default: 8.
+        symmetric (bool): Whether the quantization algorithm is symmetric or not. Default: False.
+        narrow_range (bool): Whether the quantization algorithm uses narrow range or not. Default: False.
         quant_delay (int): Quantization delay parameters according to the global step. Default: 0.
 
     Inputs:
@@ -1139,9 +1148,9 @@ class HSigmoidQuant(_QuantActivation):
         activation (Cell): Activation cell class.
         ema_decay (float): Exponential Moving Average algorithm parameter. Default: 0.999.
         per_channel (bool):  Quantization granularity based on layer or on channel. Default: False.
-        num_bits (int): The quantization number bit, support 4 and 8bit. Default: 8.
-        symmetric (bool): The quantization algorithm is symmetric or not. Default: False.
-        narrow_range (bool): The quantization algorithm uses narrow range or not. Default: False.
+        num_bits (int): The bit number of quantization, supporting 4 and 8bits. Default: 8.
+        symmetric (bool): Whether the quantization algorithm is symmetric or not. Default: False.
+        narrow_range (bool): Whether the quantization algorithm uses narrow range or not. Default: False.
         quant_delay (int): Quantization delay parameters according to the global step. Default: 0.
 
     Inputs:
@@ -1207,7 +1216,7 @@ class TensorAddQuant(Cell):
     Args:
         ema_decay (float): Exponential Moving Average algorithm parameter. Default: 0.999.
         per_channel (bool):  Quantization granularity based on layer or on channel. Default: False.
-        num_bits (int): The quantization number bit, support 4 and 8bit. Default: 8.
+        num_bits (int): The bit number of quantization, supporting 4 and 8bits. Default: 8.
         symmetric (bool): The quantization algorithm is symmetric or not. Default: False.
         narrow_range (bool): The quantization algorithm uses narrow range or not. Default: False.
         quant_delay (int): Quantization delay parameters according to the global step. Default: 0.
@@ -1259,7 +1268,7 @@ class MulQuant(Cell):
     Args:
         ema_decay (float): Exponential Moving Average algorithm parameter. Default: 0.999.
         per_channel (bool):  Quantization granularity based on layer or on channel. Default: False.
-        num_bits (int): The quantization number bit, support 4 and 8bit. Default: 8.
+        num_bits (int): The bit number of quantization, supporting 4 and 8bits. Default: 8.
         symmetric (bool): The quantization algorithm is symmetric or not. Default: False.
         narrow_range (bool): The quantization algorithm uses narrow range or not. Default: False.
         quant_delay (int): Quantization delay parameters according to the global step. Default: 0.

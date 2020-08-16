@@ -29,14 +29,7 @@ namespace mindspore {
 namespace dataset {
 class SwapRedBlueOp : public TensorOp {
  public:
-  // SwapRedBlues the image to the output specified size. If only one value is provided,
-  // the it will crop the smaller size and maintains the aspect ratio.
-  // @param size1: the first size of output. If only this parameter is provided
-  // the smaller dimension will be cropd to this and then the other dimension changes
-  // such that the aspect ratio is maintained.
-  // @param size2: the second size of output. If this is also provided, the output size
-  // will be (size1, size2)
-  // @param InterpolationMode: the interpolation mode being used.
+  /// \brief Constructor
   SwapRedBlueOp() {}
 
   SwapRedBlueOp(const SwapRedBlueOp &rhs) = default;
@@ -45,7 +38,7 @@ class SwapRedBlueOp : public TensorOp {
 
   ~SwapRedBlueOp() override = default;
 
-  void Print(std::ostream &out) const override { out << "SwapRedBlueOp x"; }
+  void Print(std::ostream &out) const override { out << "SwapRedBlueOp"; }
 
   Status Compute(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) override;
 

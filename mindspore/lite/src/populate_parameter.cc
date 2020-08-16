@@ -23,6 +23,7 @@
 #include "src/runtime/kernel/arm/nnacl/fp32/arg_min_max.h"
 #include "src/runtime/kernel/arm/nnacl/fp32/cast.h"
 #include "src/runtime/kernel/arm/nnacl/concat_parameter.h"
+#include "src/runtime/kernel/arm/nnacl/caffeprelu_parameter.h"
 #include "src/runtime/kernel/arm/nnacl/fp32/slice.h"
 #include "src/runtime/kernel/arm/nnacl/fp32/broadcast_to.h"
 #include "src/runtime/kernel/arm/nnacl/reshape_parameter.h"
@@ -35,9 +36,9 @@
 #include "src/runtime/kernel/arm/nnacl/matmul_parameter.h"
 #include "src/runtime/kernel/arm/nnacl/fp32/roi_pooling.h"
 #include "src/runtime/kernel/arm/nnacl/softmax_parameter.h"
-#include "src/runtime/kernel/arm/nnacl/tile.h"
+#include "src/runtime/kernel/arm/nnacl/fp32/tile.h"
 #include "src/runtime/kernel/arm/nnacl/fp32/topk.h"
-#include "src/runtime/kernel/arm/nnacl/fp32/reduce.h"
+#include "src/runtime/kernel/arm/nnacl/reduce_parameter.h"
 #include "src/runtime/kernel/arm/nnacl/fp32/activation.h"
 #include "src/runtime/kernel/arm/nnacl/fp32/arithmetic.h"
 #include "src/runtime/kernel/arm/nnacl/fp32/batchnorm.h"
@@ -54,7 +55,7 @@
 #include "src/runtime/kernel/arm/nnacl/fp32/gather.h"
 #include "src/runtime/kernel/arm/nnacl/fp32/reverse.h"
 #include "src/runtime/kernel/arm/nnacl/reverse_sequence.h"
-#include "src/runtime/kernel/arm/nnacl/unique.h"
+#include "src/runtime/kernel/arm/nnacl/fp32/unique.h"
 #include "src/runtime/kernel/arm/nnacl/scale.h"
 #include "src/runtime/kernel/arm/nnacl/fp32/gatherNd.h"
 #include "src/runtime/kernel/arm/nnacl/resize_parameter.h"
@@ -72,6 +73,7 @@
 #include "src/runtime/kernel/arm/nnacl/fp32/lstm.h"
 #include "src/runtime/kernel/arm/nnacl/fp32/embedding_lookup.h"
 #include "src/runtime/kernel/arm/nnacl/fp32/elu.h"
+#include "src/runtime/kernel/arm/nnacl/prelu_parameter.h"
 
 namespace mindspore::kernel {
 
@@ -130,6 +132,33 @@ OpParameter *PopulateExpandDimsParameter(const lite::Primitive *primitive) {
   return reinterpret_cast<OpParameter *>(expand_dims_param);
 }
 
+OpParameter *PopulateCaffePReLUParameter(const lite::Primitive *primitive) {
+  auto param = primitive->Value()->value_as_CaffePReLU();
+  CaffePreluParameter *caffePrelu_param = new (std::nothrow) CaffePreluParameter();
+  if (caffePrelu_param == nullptr) {
+    MS_LOG(ERROR) << "new caffePReluParameter failed.";
+    return nullptr;
+  }
+  caffePrelu_param->op_parameter_.type_ = primitive->Type();
+  caffePrelu_param->channelShared = param->channelShared();
+  return reinterpret_cast<OpParameter *>(caffePrelu_param);
+}
+
+OpParameter *PopulatePreluParameter(const lite::Primitive *primitive) {
+  auto param = primitive->Value()->value_as_Prelu();
+  PreluParameter *Prelu_param = new (std::nothrow) PreluParameter();
+  if (Prelu_param == nullptr) {
+    MS_LOG(ERROR) << "new caffePReluParameter failed.";
+    return nullptr;
+  }
+  Prelu_param->op_parameter_.type_ = primitive->Type();
+  auto temp = param->slope();
+  for (int i = 0; i < temp->size(); i++) {
+    Prelu_param->slope_[i] = temp->Get(i);
+  }
+  return reinterpret_cast<OpParameter *>(Prelu_param);
+}
+
 OpParameter *PopulatePoolingParameter(const lite::Primitive *primitive) {
   auto pooling_primitive = primitive->Value()->value_as_Pooling();
   // todo use malloc instead
@@ -142,7 +171,6 @@ OpParameter *PopulatePoolingParameter(const lite::Primitive *primitive) {
   pooling_param->global_ = pooling_primitive->global();
   pooling_param->window_w_ = pooling_primitive->windowW();
   pooling_param->window_h_ = pooling_primitive->windowH();
-  // todo format
   auto pooling_lite_primitive = (lite::Pooling *)primitive;
   MS_ASSERT(nullptr != pooling_lite_primitive);
   pooling_param->pad_u_ = pooling_lite_primitive->PadUp();
@@ -152,6 +180,8 @@ OpParameter *PopulatePoolingParameter(const lite::Primitive *primitive) {
   pooling_param->stride_w_ = pooling_primitive->strideW();
   pooling_param->stride_h_ = pooling_primitive->strideH();
 
+  auto is_global = pooling_primitive->global();
+  pooling_param->global_ = is_global;
   auto pool_mode = pooling_primitive->poolingMode();
   switch (pool_mode) {
     case schema::PoolMode_MAX_POOLING:
@@ -197,7 +227,14 @@ OpParameter *PopulateFullconnectionParameter(const lite::Primitive *primitive) {
   matmul_param->b_transpose_ = true;
   matmul_param->a_transpose_ = false;
   matmul_param->has_bias_ = param->hasBias();
-  matmul_param->act_type_ = ActType_No;
+  if (param->activationType() == schema::ActivationType_RELU) {
+    matmul_param->act_type_ = ActType_Relu;
+  } else if (param->activationType() == schema::ActivationType_RELU6) {
+    matmul_param->act_type_ = ActType_Relu6;
+  } else {
+    matmul_param->act_type_ = ActType_No;
+  }
+
   return reinterpret_cast<OpParameter *>(matmul_param);
 }
 
@@ -1365,6 +1402,8 @@ PopulateParameterRegistry::PopulateParameterRegistry() {
   populate_parameter_funcs_[schema::PrimitiveType_ScatterND] = PopulateScatterNDParameter;
   populate_parameter_funcs_[schema::PrimitiveType_Squeeze] = PopulateSqueezeParameter;
   populate_parameter_funcs_[schema::PrimitiveType_Split] = PopulateSplitParameter;
+  populate_parameter_funcs_[schema::PrimitiveType_CaffePReLU] = PopulateCaffePReLUParameter;
+  populate_parameter_funcs_[schema::PrimitiveType_Prelu] = PopulatePreluParameter;
   populate_parameter_funcs_[schema::PrimitiveType_PriorBox] = PopulatePriorBoxParameter;
   populate_parameter_funcs_[schema::PrimitiveType_QuantDTypeCast] = PopulateQuantDTypeCastParameter;
   populate_parameter_funcs_[schema::PrimitiveType_Lstm] = PopulateLstmParameter;

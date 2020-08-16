@@ -26,8 +26,8 @@ namespace mindspore::kernel {
 class ScaleCPUKernel : public LiteKernel {
  public:
   ScaleCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                          const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx,
-                          const lite::Primitive *primitive)
+                 const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx,
+                 const lite::Primitive *primitive)
       : LiteKernel(parameter, inputs, outputs, ctx, primitive) {
     scale_param_ = reinterpret_cast<ScaleParameter *>(op_parameter_);
   }
@@ -41,11 +41,10 @@ class ScaleCPUKernel : public LiteKernel {
   int Scale(int task_id);
 
  private:
-  void FreeTmpBuffer();
-  float *input_ptr_;
-  float *scale_;
-  float *offset_;
-  float *output_ptr_;
+  float *input_ptr_ = nullptr;
+  float *scale_ = nullptr;
+  float *offset_ = nullptr;
+  float *output_ptr_ = nullptr;
   ScaleParameter *scale_param_;
 };
 }  // namespace mindspore::kernel

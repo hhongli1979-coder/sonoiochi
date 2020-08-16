@@ -66,13 +66,16 @@ class Tensor : public mindspore::tensor::MetaTensor {
 
   int32_t Width() const;
 
-  int32_t ElementsC4Num() const { return Batch() * Height() * Width() * ((Channel() + 3) / 4 * 4); }
+  int32_t ElementsC4Num() const;
 
   int DataSize() const { return this->ElementsNum(); }
 
   size_t Size() const {
     size_t size = 0;
     switch (this->data_type_) {
+      case kNumberTypeFloat64:
+        size = sizeof(double);
+        break;
       case kNumberTypeFloat:
       case kNumberTypeFloat32:
         size = sizeof(float);

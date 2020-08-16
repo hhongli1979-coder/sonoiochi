@@ -15,8 +15,11 @@
  */
 #include "tools/optimizer/common/gllo_utils.h"
 #include <vector>
+#include <algorithm>
+#include <utility>
 #include "src/ir/primitive_t_value.h"
 #include "frontend/operator/ops.h"
+#include "backend/optimizer/common/helper.h"
 
 namespace mindspore {
 namespace opt {
@@ -280,7 +283,7 @@ void CheckLeastInputSize(const CNodePtr &node, const int size) {
   }
 }
 
-AnfNodePtr AddNewBiasNode(float *bias_data, const FuncGraphPtr &func_graph, int kernel_num,
+ParameterPtr AddNewBiasNode(float *bias_data, const FuncGraphPtr &func_graph, int kernel_num,
                           const ParamValueLitePtr &weight_tensor) {
   auto bias_parameter = func_graph->add_parameter();
   MS_ASSERT(bias_parameter != nullptr);
@@ -314,6 +317,11 @@ schema::PrimitiveType GetCNodeType(const BaseRef &n) {
     auto primitive = value->cast<PrimitiveTValuePtr>();
     MS_ASSERT(primitive != nullptr);
     return primitive->GetPrimitiveT()->value.type;
+  } else if (utils::isa<Primitive>(value)) {
+    auto primitive = value->cast<PrimitivePtr>();
+    MS_ASSERT(primitive != nullptr);
+    MS_LOG(INFO) << "anf primitive node type:" << primitive->name();
+    return schema::PrimitiveType_NONE;
   }
   return schema::PrimitiveType_NONE;
 }
@@ -328,6 +336,62 @@ bool IsConvNode(const BaseRef &n) {
     return type == schema::PrimitiveType_Conv2D || type == schema::PrimitiveType_DepthwiseConv2D;
   }
   return false;
+}
+
+bool CheckIsAllInputsParam(const AnfNodePtr &node) {
+  if (utils::isa<CNode>(node)) {
+    auto cnode = node->cast<CNodePtr>();
+    for (auto i = 1; i < cnode->inputs().size(); i++) {
+      if (!utils::isa<Parameter>(cnode->input(i))) {
+        return false;
+      }
+    }
+    return true;
+  }
+  return false;
+}
+
+size_t GetOutputTensorNum(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto type = node->Type();
+  if (type == nullptr) {
+    return 1;
+  }
+  if (type->isa<Tuple>()) {
+    auto tuple_type = type->cast<TuplePtr>();
+    MS_EXCEPTION_IF_NULL(tuple_type);
+    return tuple_type->size();
+  } else if (type->isa<TensorType>() || type->isa<Number>()) {
+    return 1;
+  } else if (type->isa<TypeNone>()) {
+    return 0;
+  } else {
+    return 1;
+  }
+}
+
+bool IsMultiOutputTensors(const FuncGraphPtr &graph, const AnfNodePtr &node) {
+  auto output_node_list = GetRealNodeUsedList(graph, node);
+  if (output_node_list->size() != 1) {
+      MS_LOG(DEBUG) << "fusion node has multi output nodes";
+      return true;
+  }
+  return false;
+}
+
+std::shared_ptr<std::vector<std::pair<AnfNodePtr, int>>> GetRealNodeUsedList(const FuncGraphPtr &graph,
+                                                                             const AnfNodePtr &node) {
+  auto output_node_list = std::make_shared<std::vector<std::pair<AnfNodePtr, int>>>();
+  MS_EXCEPTION_IF_NULL(graph);
+  auto manager = graph->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  auto iter = manager->node_users().find(node);
+  if (iter == manager->node_users().end()) {
+    MS_LOG(EXCEPTION) << "node has no output in manager";
+  }
+  auto output_info_list = iter->second;
+  std::copy(output_info_list.begin(), output_info_list.end(), std::back_inserter(*output_node_list));
+  return output_node_list;
 }
 }  // namespace opt
 }  // namespace mindspore

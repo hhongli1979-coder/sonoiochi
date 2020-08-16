@@ -30,8 +30,7 @@ class PreluBaseCPUKernel : public LiteKernel {
   PreluBaseCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
                      const std::vector<lite::tensor::Tensor *> &outputs, const Context *ctx,
                      const lite::Primitive *primitive)
-      : LiteKernel(parameter, inputs, outputs, ctx, primitive), ctx_(ctx), thread_count_(ctx->thread_num_) {
-    op_parameter_->thread_num_ = ctx->thread_num_;
+      : LiteKernel(parameter, inputs, outputs, ctx, primitive), ctx_(ctx) {
     prelu_param_ = reinterpret_cast<PreluParameter *>(op_parameter_);
   }
 
@@ -44,7 +43,6 @@ class PreluBaseCPUKernel : public LiteKernel {
   int Run() override { return 0; }
 
  protected:
-  int thread_count_;
   const Context *ctx_;
   PreluParameter *prelu_param_;
 };

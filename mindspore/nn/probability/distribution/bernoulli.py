@@ -15,6 +15,7 @@
 """Bernoulli Distribution"""
 from mindspore.common import dtype as mstype
 from mindspore.ops import operations as P
+from mindspore.ops import composite as C
 from .distribution import Distribution
 from ._utils.utils import cast_to_tensor, check_prob, check_type
 
@@ -109,6 +110,7 @@ class Bernoulli(Distribution):
         self.const = P.ScalarToArray()
         self.dtypeop = P.DType()
         self.erf = P.Erf()
+        self.exp = P.Exp()
         self.fill = P.Fill()
         self.log = P.Log()
         self.less = P.Less()
@@ -116,7 +118,7 @@ class Bernoulli(Distribution):
         self.select = P.Select()
         self.sq = P.Square()
         self.sqrt = P.Sqrt()
-        self.uniform = P.UniformReal(seed=seed)
+        self.uniform = C.uniform
 
     def extend_repr(self):
         if self.is_scalar_batch:
@@ -158,7 +160,7 @@ class Bernoulli(Distribution):
         """
         probs1 = self.probs if probs1 is None else probs1
         probs0 = 1.0 - probs1
-        return probs0 * probs1
+        return self.exp(self.log(probs0) + self.log(probs1))
 
     def _entropy(self, probs=None):
         r"""
@@ -182,7 +184,7 @@ class Bernoulli(Distribution):
             return self._entropy(probs=probs1_a) + self._kl_loss(dist, probs1_b, probs1_a)
         return None
 
-    def _prob(self, value, probs=None):
+    def _log_prob(self, value, probs=None):
         r"""
         pmf of Bernoulli distribution.
 
@@ -196,7 +198,7 @@ class Bernoulli(Distribution):
         """
         probs1 = self.probs if probs is None else probs
         probs0 = 1.0 - probs1
-        return (probs1 * value) + (probs0 * (1.0 - value))
+        return self.log(probs1) * value + self.log(probs0) * (1.0 - value)
 
     def _cdf(self, value, probs=None):
         r"""
@@ -256,7 +258,6 @@ class Bernoulli(Distribution):
         probs1 = self.probs if probs is None else probs
         l_zero = self.const(0.0)
         h_one = self.const(1.0)
-        sample_uniform = self.uniform(shape + self.shape(probs1), l_zero, h_one)
+        sample_uniform = self.uniform(shape + self.shape(probs1), l_zero, h_one, self.seed)
         sample = self.less(sample_uniform, probs1)
-        sample = self.cast(sample, self.dtype)
-        return sample
+        return self.cast(sample, self.dtype)
