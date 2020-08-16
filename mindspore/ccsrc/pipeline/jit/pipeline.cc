@@ -42,7 +42,7 @@
 #include "pipeline/pynative/pynative_execute.h"
 #include "frontend/optimizer/py_pass_manager.h"
 #include "pybind_api/pybind_patch.h"
-#include "backend/kernel_compiler/cpu/random_op_cpu_kernel.h"
+#include "backend/kernel_compiler/cpu/random_cpu_kernel.h"
 
 #if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
 #include "frontend/parallel/ps/common.h"
