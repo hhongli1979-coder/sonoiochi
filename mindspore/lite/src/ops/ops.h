@@ -237,7 +237,7 @@ class AddN : public Primitive {
 class Arithmetic : public Primitive {
  public:
   explicit Arithmetic(schema::Primitive *primitive) : Primitive(primitive) {}
-  int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) override;
+  virtual int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) override;
   bool Broadcasting() { return this->broadcasting_; }
   int NDims() { return this->ndim_; }
   std::vector<int> InShape0() { return this->in_shape0_; }
@@ -441,6 +441,7 @@ class RealDiv : public Arithmetic {
 class BiasAdd : public Arithmetic {
  public:
   explicit BiasAdd(schema::Primitive *primitive) : Arithmetic(primitive) {}
+  int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) override;
   const schema::BiasAdd *GetAttribute() const { return this->primitive->value_as_BiasAdd(); }
 };
 

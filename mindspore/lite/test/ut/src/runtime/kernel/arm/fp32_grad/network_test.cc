@@ -26,6 +26,7 @@
 #include "include/context.h"
 #include "include/errorcode.h"
 #include "utils/log_adapter.h"
+#include "src/common/file_utils.h"
 
 
 namespace mindspore {
@@ -447,8 +448,8 @@ TEST_F(NetworkTest, efficient_net){
   const int NUM_OF_INPUTS = 1;
   char *buf = nullptr;
   size_t net_size = 0;
-  std::string efficient_net = "./test_data/nets/efficientnet_b0_f.pb.fbs.ms";
-  ReadFile(efficient_net.c_str(), &net_size, &buf);
+  std::string net = "./test_data/nets/efficientnet_b0_f.pb.fbs.ms";
+  ReadFile(net.c_str(), &net_size, &buf);
   auto model = lite::Model::Import(buf, net_size);
   auto context = new lite::Context;
   context->device_ctx_.type = lite::DT_CPU;
@@ -462,8 +463,8 @@ TEST_F(NetworkTest, efficient_net){
   auto inTensor = inputs.at(0);
   ASSERT_NE(nullptr, inTensor);
   float *data = reinterpret_cast<float *>(inTensor->MutableData());
-#if 0
-  std::string input_path = "./test_data/train/train_input_32_1000.bin";
+
+  std::string input_path = "./test_data/nets/effNet_input_x_1_3_224_224.bin";
   size_t input_size;
   char *in_buf = nullptr;
   ReadFile(input_path.c_str(), &input_size, &in_buf);
@@ -471,12 +472,13 @@ TEST_F(NetworkTest, efficient_net){
   auto input_data = reinterpret_cast<float *>(in_buf);
   ASSERT_EQ(input_size, inTensor->Size());
   std::copy(input_data,input_data+input_size,data);
-#else
-  size_t input_size = inTensor->ElementsNum();
-  std::fill(data,data+input_size,1.0);
-#endif  
   ret = session->RunGraph();
+
+  std::string output_path = "./test_data/nets/effNet_output_y_1_1000.bin";
   auto outputs = session->GetOutputs();
+  float *output_data = reinterpret_cast<float *>(outputs.at("Default/act1-Swish/Mul-op999")[0]->MutableData());
+  int res = lite::CompareOutput(output_data, output_path);
+  ASSERT_EQ(res,0);
 }
 
 }  // namespace mindspore
