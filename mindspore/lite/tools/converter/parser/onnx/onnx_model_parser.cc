@@ -95,9 +95,43 @@ STATUS OnnxModelParser::SetGraphConstTensor(const onnx::GraphProto &onnx_graph, 
       MS_LOG(ERROR) << "copy onnx data failed";
       return RET_ERROR;
     }
-    // TODO(wangzhe) why use GRAPH_INPUT other than CONST(GRAPH_INPUT will add index to graphInputs)
     const auto index = tensor_cache->AddTensor(onnx_const_value.name(), tensor.release(), GRAPH_INPUT);
     MS_LOG(DEBUG) << "add const tensor: " << onnx_const_value.name() << ", index " << index;
+  }
+  // TODO(wangzhe) convert int64 to int32
+  for (int i = 0; i < onnx_graph.node_size(); i++) {
+    const auto &node = onnx_graph.node(i);
+    if (node.op_type().compare("Constant") == 0) {
+      for (const auto &attr : node.attribute()) {
+        if (attr.name() == "sparse_value") {
+          MS_LOG(ERROR) << "sparse_value";
+        }
+        if (attr.name() == "value") {
+          const auto &t = attr.t();
+          auto data_type = GetDataTypeFromOnnx(static_cast<onnx::TensorProto_DataType>(t.data_type()));
+          if (data_type == kTypeUnknown) {
+            MS_LOG(ERROR) << "not support onnx data type " << static_cast<onnx::TensorProto_DataType>(t.data_type());
+            return RET_ERROR;
+          }
+          std::unique_ptr<schema::TensorT> tensor(new (std::nothrow) schema::TensorT);
+          if (tensor == nullptr) {
+            MS_LOG(ERROR) << "new tensor failed";
+            return RET_ERROR;
+          }
+          tensor->dataType = data_type;
+          MS_LOG(ERROR) << "parser" << data_type;
+          tensor->format = schema::Format_NCHW;  // onnx use NCHW
+          std::copy(t.dims().begin(), t.dims().end(), std::back_inserter(tensor->dims));
+          tensor->nodeType = schema::NodeType_ValueNode;
+          if (CopyOnnxTensorData(t, tensor.get())) {
+            MS_LOG(ERROR) << "copy onnx data failed";
+            return RET_ERROR;
+          }
+          const auto index = tensor_cache->AddTensor(node.output(0), tensor.release(), GRAPH_INPUT);
+          MS_LOG(DEBUG) << "add const tensor: " << t.name() << ", index " << index;
+        }
+      }
+    }
   }
   return RET_OK;
 }
@@ -491,6 +525,9 @@ MetaGraphT *OnnxModelParser::Parse(const std::string &modelFile, const std::stri
   }
   // init op node input/output tensor, and dst_op attr
   for (const auto &onnx_node : onnx_graph.node()) {
+    if (onnx_node.op_type() == "Constant") {
+      continue;
+    }
     if (onnx_node.op_type() == "Gemm") {
       ParseOnnxGemmNode(onnx_graph, onnx_node, dst_graph.get(), &tensor_cache);
       continue;
