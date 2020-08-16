@@ -15,7 +15,12 @@
  */
 #ifndef MINDSPORE_LITE_INCLUDE_TRAIN_SESSION_H_
 #define MINDSPORE_LITE_INCLUDE_TRAIN_SESSION_H_
+#include <vector>
+#include <string>
+#include <unordered_map>
+#include "include/lite_session.h"
 #include "src/lite_session.h"
+
 namespace mindspore {
 namespace lite {
 class Model;
@@ -37,6 +42,9 @@ class TrainSession : public lite::LiteSession {
 
   virtual void* ExportToBuf(void* buf, size_t* len) const;
 
+  std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> GetOutputs() const override;
+  std::vector<tensor::MSTensor *> GetOutputsByName(const std::string &node_name) const override;
+
   virtual void train();
   bool is_train() { return train_mode_ == true; }
   virtual void eval();
@@ -45,6 +53,8 @@ class TrainSession : public lite::LiteSession {
  protected:
   bool  train_mode_ = false;
   lite::Model* model_ = nullptr;
+  std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> ext_output_map_;
+
 
   // private:
 };

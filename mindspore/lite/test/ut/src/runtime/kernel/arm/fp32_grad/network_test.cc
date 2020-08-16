@@ -350,7 +350,7 @@ TEST_F(NetworkTest, tuning_layer) {
   const char *content = reinterpret_cast<char *>(builder.GetBufferPointer());
   std::cout << "build fb size= " << size << "\n";
 
-#if EXPORT_FILE
+#if 0  // EXPORT_FILE
   std::string path = std::string("hcdemo_train.fb");
   std::ofstream ofs(path);
   ASSERT_EQ(true, ofs.good());
@@ -359,7 +359,7 @@ TEST_F(NetworkTest, tuning_layer) {
   ofs.seekp(0, std::ios::beg);
   ofs.write(content, size);
   ofs.close();
-#endif 
+#endif
 
   auto model = lite::Model::Import(content, size);
   ASSERT_NE(nullptr, model);
@@ -400,11 +400,10 @@ TEST_F(NetworkTest, tuning_layer) {
 
   ret = session->RunGraph();
   ASSERT_EQ(lite::RET_OK, ret);
-  auto outputs = session->GetOutputs();
-  ASSERT_EQ(outputs.size(), NUM_OF_OUTPUTS);
-  auto outTensor = (outputs.at("BiasAdd")[0]);
+  auto outputs = session->GetOutputsByName("BiasAdd");
+  ASSERT_EQ(outputs.size(), 1);
+  auto outTensor = (outputs.at(0));
   ASSERT_NE(nullptr, outTensor);
-  // ASSERT_EQ(28 * 28 * 32, outTensor->ElementsNum());
   ASSERT_EQ(TypeId::kNumberTypeFloat32, outTensor->data_type());
   auto *outData = reinterpret_cast<float *>(outTensor->MutableData());
   ASSERT_NE(nullptr, outData);
@@ -414,10 +413,9 @@ TEST_F(NetworkTest, tuning_layer) {
   }
   std::cout << std::endl;
   ret = session->RunGraph();
-  outputs = session->GetOutputs();
-  ASSERT_EQ(outputs.size(), NUM_OF_OUTPUTS);
-  // ASSERT_EQ(outputs.size(), 1);
-  outTensor = (outputs.at("BiasAdd")[0]);
+  outputs = session->GetOutputsByName("BiasAdd");
+  ASSERT_EQ(outputs.size(), 1);
+  outTensor = (outputs.at(0));
   ASSERT_NE(nullptr, outTensor);
   // ASSERT_EQ(28 * 28 * 32, outTensor->ElementsNum());
   ASSERT_EQ(TypeId::kNumberTypeFloat32, outTensor->data_type());
@@ -444,7 +442,7 @@ TEST_F(NetworkTest, tuning_layer) {
   MS_LOG(INFO) << "Passed";
 }
 
-TEST_F(NetworkTest, efficient_net){
+TEST_F(NetworkTest, efficient_net) {
   const int NUM_OF_INPUTS = 1;
   char *buf = nullptr;
   size_t net_size = 0;
@@ -455,11 +453,11 @@ TEST_F(NetworkTest, efficient_net){
   context->device_ctx_.type = lite::DT_CPU;
   context->cpu_bind_mode_ = lite::NO_BIND;
   context->thread_num_ = 1;
-  auto session =lite::LiteSession::CreateSession(context);
+  auto session = lite::LiteSession::CreateSession(context);
   auto ret = session->CompileGraph(model);
   ASSERT_EQ(lite::RET_OK, ret);
   auto inputs = session->GetInputs();
-  ASSERT_EQ(inputs.size(),NUM_OF_INPUTS);
+  ASSERT_EQ(inputs.size(), NUM_OF_INPUTS);
   auto inTensor = inputs.at(0);
   ASSERT_NE(nullptr, inTensor);
   float *data = reinterpret_cast<float *>(inTensor->MutableData());
