@@ -18,12 +18,15 @@
 #define LITE_MS_TENSOR_UTILS_H
 
 #include <vector>
+#include <string>
 #include "include/ms_tensor.h"
 #include "src/ir/tensor.h"
 
 namespace mindspore {
 namespace tensor {
 std::vector<MSTensor *> PackToMSTensors(const std::vector<mindspore::lite::tensor::Tensor *> &in_tensors);
+
+schema::Format ConvertToFbFormat(const std::string &format);
 }
 }  // namespace mindspore
 

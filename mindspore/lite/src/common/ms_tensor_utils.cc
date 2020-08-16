@@ -17,6 +17,7 @@
 #include "src/common/ms_tensor_utils.h"
 
 #include <vector>
+#include <string>
 #include "utils/log_adapter.h"
 
 namespace mindspore {
@@ -36,6 +37,38 @@ std::vector<MSTensor *> PackToMSTensors(const std::vector<Tensor *> &in_tensors)
     ret.emplace_back(ms_tensor);
   }
   return ret;
+}
+
+schema::Format ConvertToFbFormat(const std::string &format) {
+  if (format == "NCHW") {
+    return schema::Format_NCHW;
+  } else if (format == "NHWC") {
+    return schema::Format_NHWC;
+  } else if (format == "NHWC4") {
+    return schema::Format_NHWC4;
+  } else if (format == "HWKC") {
+    return schema::Format_HWKC;
+  } else if (format == "HWCK") {
+    return schema::Format_HWCK;
+  } else if (format == "KCHW") {
+    return schema::Format_KCHW;
+  } else if (format == "CKHW") {
+    return schema::Format_CKHW;
+  } else if (format == "KHWC") {
+    return schema::Format_KHWC;
+  } else if (format == "CHWK") {
+    return schema::Format_CHWK;
+  } else if (format == "NC4HW4") {
+    return schema::Format_NC4HW4;
+  } else if (format == "NUM_OF_FORMAT") {
+    return schema::Format_NUM_OF_FORMAT;
+  } else if (format == "MIN") {
+    return schema::Format_MIN;
+  } else if (format == "MAX") {
+    return schema::Format_MAX;
+  } else {
+     MS_LOG(EXCEPTION) << "convert fb format failed" << format;
+  }
 }
 }  // namespace tensor
 }  // namespace mindspore
