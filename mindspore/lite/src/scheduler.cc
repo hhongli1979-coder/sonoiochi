@@ -44,7 +44,18 @@ int Scheduler::Schedule(const lite::Model *model, std::vector<tensor::Tensor *> 
   MS_LOG(DEBUG) << "schedule kernels success.";
   return RET_OK;
 }
-
+//JBDEBUG
+void printInOut(std::vector<tensor::Tensor *> inputs,std::vector<tensor::Tensor *> outputs, const mindspore::schema::CNode *cNode)
+{
+  std::cout << cNode->name()->str() << "\n";
+  std::cout << "inputs:\n"; 
+  for (int i=0; i< inputs.size(); i++)
+    std::cout << i << ": " << inputs[i]->shape() << " " << inputs[i]->GetFormat() << "\n";
+  std::cout << "outputs:\n"; 
+  for (int i=0; i< outputs.size(); i++)
+    std::cout << i << ": " << outputs[i]->shape() << " " << outputs[i]->GetFormat() << "\n";   
+}
+//JBDEBUG
 int Scheduler::InitOp2Kernel(const lite::Model *model, std::vector<tensor::Tensor *> *tensors,
                              std::vector<kernel::LiteKernel *> *kernels) {
   MS_EXCEPTION_IF_NULL(model);
@@ -76,6 +87,9 @@ int Scheduler::InitOp2Kernel(const lite::Model *model, std::vector<tensor::Tenso
     }
     if (!context_->infer_shape_interrupt_) {
       auto ret = primitive->InferShape(inputs, outputs);
+      //JBDEBUG
+      printInOut(inputs,outputs,cNode);
+      //JBDEBUG
       if (ret == RET_INFER_INVALID) {
         MS_LOG(INFO) << "InferShape shouldn't be done before runtime, name: " << cNode->name()->str()
                      << ", type: " << schema::EnumNamePrimitiveType(cNode->primitive()->value_type())
