@@ -32,7 +32,7 @@
 #include "src/common/utils.h"
 
 namespace mindspore::lite {
-std::set<std::string> RemoveNodeInAnfExporter{"tuple_getitem", "make_tuple"};
+std::set<std::string> RemoveNodeInAnfExporter{"tuple_getitem", "make_tuple", "Depend"};
 
 void AnfExporter::RemoveIfMakeTuple(const CNodePtr &cnode) {
   bool hasMakeTuple = false;
@@ -57,6 +57,36 @@ void AnfExporter::RemoveIfMakeTuple(const CNodePtr &cnode) {
     }
   }
   if (hasMakeTuple) {
+    cnode->set_inputs(inputs);
+  }
+}
+
+void AnfExporter::RemoveIfDepend(const CNodePtr &cnode) {
+  bool hasDepend = false;
+  std::vector<AnfNodePtr> inputs;
+  inputs.clear();
+
+  inputs.emplace_back(cnode->input(0));
+  for (size_t i = 1; i < cnode->inputs().size(); ++i) {
+    AnfNodePtr inputNode = cnode->input(i);
+    if (!inputNode->isa<CNode>()) {
+      inputs.emplace_back(cnode->input(i));
+      continue;
+    }
+    auto dependNode = utils::cast<CNodePtr>(inputNode);
+    if (IsPrimitiveCNode(dependNode, prim::kPrimDepend)) {
+      hasDepend = true;
+      for (size_t j = 1; j < dependNode->inputs().size(); ++j) {
+        AnfNodePtr dependInputNode = dependNode->input(j);
+        if (dependInputNode->isa<CNode>()) {
+          inputs.emplace_back(dependInputNode);
+        }
+      }
+    } else {
+      inputs.emplace_back(cnode->input(i));
+    }
+  }
+  if (hasDepend) {
     cnode->set_inputs(inputs);
   }
 }
@@ -122,13 +152,15 @@ schema::MetaGraphT *AnfExporter::Export(const FuncGraphPtr &funcGraph) {
       auto primitiveT_value = GetValueNode<std::shared_ptr<PrimitiveTValue>>(cnode->input(0));
       auto primT = primitiveT_value->GetPrimitiveT();
       if (primT->value.type == schema::PrimitiveType_TupleGetItem ||
-          primT->value.type == schema::PrimitiveType_MakeTuple) {
+          primT->value.type == schema::PrimitiveType_MakeTuple ||
+          primT->value.type == schema::PrimitiveType_Depend) {
         continue;
       }
     }
     mapRemoveGetItem_.clear();
     RemoveIfMakeTuple(cnode);
     RemoveIfTupleGetItem(cnode);
+    RemoveIfDepend(cnode);
 
     if (primitive != nullptr) {
       if (primitive->name() == prim::kPrimReturn->name()) {
