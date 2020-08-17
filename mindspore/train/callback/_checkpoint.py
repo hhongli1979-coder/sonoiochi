@@ -23,7 +23,7 @@ import mindspore.context as context
 from mindspore import log as logger
 from mindspore._checkparam import check_bool, check_int_non_negative
 from mindspore.train._utils import _make_directory
-from mindspore.train.serialization import _exec_save_checkpoint, _save_graph
+from mindspore.train.serialization import execute_save_checkpoint, _save_graph
 from ._callback import Callback, set_cur_net
 
 
@@ -70,12 +70,12 @@ def _chg_ckpt_file_name_if_same_exist(directory, prefix):
 
 class CheckpointConfig:
     """
-    The config for model checkpoint.
+    The configuration of model checkpoint.
 
     Note:
         During the training process, if dataset is transmitted through the data channel,
-        suggest set save_checkpoint_steps be an integer multiple of loop_size.
-        Otherwise there may be deviation in the timing of saving checkpoint.
+        It is suggested to set save_checkpoint_steps to an integer multiple of loop_size.
+        Otherwise, the time to save the checkpoint may be biased.
 
     Args:
         save_checkpoint_steps (int): Steps to save checkpoint. Default: 1.
@@ -84,9 +84,9 @@ class CheckpointConfig:
         keep_checkpoint_max (int): Maximum step to save checkpoint. Default: 5.
         keep_checkpoint_per_n_minutes (int): Keep one checkpoint every n minutes. Default: 0.
             Can't be used with keep_checkpoint_max at the same time.
-        integrated_save (bool): Whether to intergrated save in automatic model parallel scene. Default: True.
+        integrated_save (bool): Whether to perform integrated save function in automatic model parallel scene. Default: True.
             Integrated save function is only supported in automatic parallel scene, not supported in manual parallel.
-        async_save (bool): Whether asynchronous execute save checkpoint into file. Default: False
+        async_save (bool): Whether asynchronous execution saves the checkpoint to a file. Default: False
 
     Raises:
         ValueError: If the input_param is None or 0.
@@ -180,9 +180,9 @@ class ModelCheckpoint(Callback):
     It is called to combine with train process and save the model and network parameters after traning.
 
     Args:
-        prefix (str): Checkpoint files names prefix. Default: "CKP".
-        directory (str): Folder path into which checkpoint files will be saved. Default: None.
-        config (CheckpointConfig): Checkpoint strategy config. Default: None.
+        prefix (str): The prefix name of checkpoint files. Default: "CKP".
+        directory (str): The path of the folder which will be saved in the checkpoint file. Default: None.
+        config (CheckpointConfig): Checkpoint strategy configuration. Default: None.
 
     Raises:
         ValueError: If the prefix is invalid.
@@ -302,7 +302,7 @@ class ModelCheckpoint(Callback):
                 set_cur_net(cb_params.train_network)
                 cb_params.train_network.exec_checkpoint_graph()
 
-            _exec_save_checkpoint(cb_params.train_network, cur_file, self._config.integrated_save,
+            execute_save_checkpoint(cb_params.train_network, cur_file, self._config.integrated_save,
                                   self._config.async_save)
 
             self._latest_ckpt_file_name = cur_file

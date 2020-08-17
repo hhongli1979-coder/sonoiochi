@@ -487,21 +487,21 @@ def convert_quant_network(network,
 
     Args:
         network (Cell): Obtain a pipeline through network for saving graph summary.
-        bn_fold (bool): Flag to used bn fold ops for simulation inference operation. Default: False.
-        freeze_bn (int): Number of steps after which BatchNorm OP parameters used total mean and variance. Default: 0.
-        quant_delay (int, list or tuple): Number of steps after which weights and activations are quantized during
-            eval. The first element represent weights and second element represent data flow. Default: (0, 0)
+        bn_fold (bool): Flag that uses bn fold operations for simulation inference operation. Default: False.
+        freeze_bn (int): The number of steps after the BatchNorm OP parameter uses the total mean and variance. Default: 0.
+        quant_delay (int, list or tuple): The number of steps after the weights and activations are quantized during
+            evaluation. The first element represents weights and the second element represents data flow. Default: (0, 0)
         num_bits (int, list or tuple): Number of bits to use for quantizing weights and activations. The first
-            element represent weights and second element represent data flow. Default: (8, 8)
+            element represents weights and the second element represents data flow. Default: (8, 8)
         per_channel (bool, list or tuple):  Quantization granularity based on layer or on channel. If `True`
-            then base on per channel otherwise base on per layer. The first element represent weights
-            and second element represent data flow. Default: (False, False)
+            then base on per channel otherwise base on per layer. The first element represents weights
+            and the second elements represent data flow. Default: (False, False)
         symmetric (bool, list or tuple): Quantization algorithm use symmetric or not. If `True` then base on
             symmetric otherwise base on asymmetric. The first element represent weights and second
             element represent data flow. Default: (False, False)
         narrow_range (bool, list or tuple): Quantization algorithm use narrow range or not. If `True` then base
-            on narrow range otherwise base on off narrow range. The first element represent weights and
-            second element represent data flow. Default: (False, False)
+            on narrow range otherwise base on off narrow range. The first element represents weights and
+            the second element represents data flow. Default: (False, False)
 
     Returns:
         Cell, Network which has change to quantization aware training network cell.
