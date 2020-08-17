@@ -42,7 +42,7 @@ class ConnectorSize : public Sampling {
   using ConnectorSizeSampleTable = std::vector<ConnectorSizeSample>;
 
  public:
-  explicit ConnectorSize(ExecutionTree *tree) : tree_(tree) {}
+  explicit ConnectorSize(ExecutionTree *tree);
 
   ~ConnectorSize() override = default;
 
@@ -61,9 +61,14 @@ class ConnectorSize : public Sampling {
   // Parse op infomation and transform to json format
   json ParseOpInfo(const DatasetOp &node, const std::vector<int32_t> &size);
 
+  // Get temporal average of the last connector size in the pipeline.
+  // `size` will be -1 if there is not enough data points
+  Status LastConnectorAverageSize(int32_t avg_period, int32_t* size);
+
  private:
   ExecutionTree *tree_ = nullptr;          // ExecutionTree pointer
   ConnectorSizeSampleTable sample_table_;  // Dataset structure to store all samples of connector size sampling
+  int32_t sampling_interval_;
 };
 
 }  // namespace dataset
