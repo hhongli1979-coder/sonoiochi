@@ -137,6 +137,7 @@ REGISTER(TileInfo);
 REGISTER(StridedSliceInfo);
 REGISTER(DropoutInfo);
 REGISTER(ConcatInfo);
+REGISTER(UniqueWithPadInfo);
 }  // namespace parallel
 }  // namespace mindspore
 
