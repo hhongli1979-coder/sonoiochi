@@ -64,6 +64,8 @@ TEST_F(TestBiasGradFp32, BiasGradFp32) {
   // delete input_data;
   // delete[] output_data;
   delete bias_param;
+  dy_tensor.SetData(nullptr);
+  dw_tensor.SetData(nullptr);
   MS_LOG(INFO) << "BiasGradFp32 passed";
 }
 
