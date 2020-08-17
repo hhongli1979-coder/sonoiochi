@@ -252,8 +252,8 @@ class SoftmaxCrossEntropyWithLogits(_Loss):
         self.num_classes = num_classes
         self.softmax_cross_entropy = _selected_ops.SoftmaxCrossEntropyWithLogits()
         self.one_hot = P.OneHot()
-        self.on_value = Tensor(1.0 - self.smooth_factor, mstype.float32)
-        self.off_value = Tensor(1.0 * self.smooth_factor / (self.num_classes - 1), mstype.float32)
+        self.on_value = Tensor(1.0 - self.smooth_factor+self.smooth_factor*self.num_classes, mstype.float32)
+        self.off_value = Tensor(1.0 * self.smooth_factor / self.num_classes, mstype.float32)
         self.is_cpugpu = context.get_context('device_target') in ["CPU", "GPU"]
 
         if self.is_cpugpu:
