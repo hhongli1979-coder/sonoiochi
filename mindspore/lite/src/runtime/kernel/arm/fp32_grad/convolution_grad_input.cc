@@ -34,7 +34,7 @@ int ConvolutionGradInputCPUKernel::Init() {
   MS_ASSERT(dy_tensor != nullptr);
   auto *weight_tensor = in_tensors_.at(kWeightIndex);
   MS_ASSERT(weight_tensor != nullptr);
-  auto *dx_tensor = in_tensors_.at(kOutputIndex);
+  auto *dx_tensor = out_tensors_.at(kOutputIndex);
   MS_ASSERT(dx_tensor != nullptr);
 
   auto conv_param = reinterpret_cast<ConvParameter *>(op_parameter_);
