@@ -43,7 +43,9 @@ STATUS TfliteDoubleInputOpParser::Parse(const std::unique_ptr<tflite::OperatorT>
   if (std::strcmp(node_name, "Add") == 0
       || std::strcmp(node_name, "Sub") == 0
       || std::strcmp(node_name, "Mul") == 0
-      || std::strcmp(node_name, "Div") == 0) {
+      || std::strcmp(node_name, "Div") == 0
+      || std::strcmp(node_name, "Maximum") == 0
+      || std::strcmp(node_name, "Minimum") == 0) {
     auto x_index = tfliteOp->inputs[0];
     const auto &x_tensor = tfliteTensors[x_index];
     if (x_tensor == nullptr) {
@@ -130,6 +132,18 @@ STATUS TfliteDoubleInputOpParser::Parse(const std::unique_ptr<tflite::OperatorT>
       op->primitive->value.type = schema::PrimitiveType_Div;
       op->primitive->value.value = attr.release();
       return RET_OK;
+    } else if (std::strcmp(node_name, "Maximum") == 0) {
+      MS_LOG(DEBUG) << "parse TfliteMaximumParser";
+      std::unique_ptr<schema::MaximumT> attr(new schema::MaximumT());
+      op->primitive->value.type = schema::PrimitiveType_Maximum;
+      op->primitive->value.value = attr.release();
+      return RET_OK;
+    } else if (std::strcmp(node_name, "Minimum") == 0) {
+      MS_LOG(DEBUG) << "parse TfliteMinimumParser";
+      std::unique_ptr<schema::MinimumT> attr(new schema::MinimumT());
+      op->primitive->value.type = schema::PrimitiveType_Minimum;
+      op->primitive->value.value = attr.release();
+      return RET_OK;
     }
   } else if (std::strcmp(node_name, "FloorDiv") == 0) {
     MS_LOG(DEBUG) << "parse TfliteFloorDivParser";
@@ -162,18 +176,6 @@ STATUS TfliteDoubleInputOpParser::Parse(const std::unique_ptr<tflite::OperatorT>
     attr->scale = 1.0f;
     attr->shift = 0.0f;
     op->primitive->value.type = schema::PrimitiveType_Power;
-    op->primitive->value.value = attr.release();
-    return RET_OK;
-  } else if (std::strcmp(node_name, "Maximum") == 0) {
-    MS_LOG(DEBUG) << "parse TfliteMaximumParser";
-    std::unique_ptr<schema::MaximumT> attr(new schema::MaximumT());
-    op->primitive->value.type = schema::PrimitiveType_Maximum;
-    op->primitive->value.value = attr.release();
-    return RET_OK;
-  } else if (std::strcmp(node_name, "Minimum") == 0) {
-    MS_LOG(DEBUG) << "parse TfliteMinimumParser";
-    std::unique_ptr<schema::MinimumT> attr(new schema::MinimumT());
-    op->primitive->value.type = schema::PrimitiveType_Minimum;
     op->primitive->value.value = attr.release();
     return RET_OK;
   } else {
