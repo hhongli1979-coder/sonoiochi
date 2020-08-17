@@ -166,7 +166,7 @@ OpParameter *PopulateSoftmaxCrossEntropyParameter(const lite::Primitive *primiti
     MS_LOG(ERROR) << "new SoftmaxCrossEntropyParameter failed.";
     return nullptr;
   }
-  sce_param->op_parameter_.type_ = primitive->Type();
+  sce_param->op_parameter.type_ = primitive->Type();
   return reinterpret_cast<OpParameter *>(sce_param);
 }
 

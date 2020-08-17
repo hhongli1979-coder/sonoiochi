@@ -32,6 +32,7 @@
 #include "minddata/dataset/kernels/image/normalize_op.h"
 #include "minddata/dataset/kernels/image/pad_op.h"
 #include "minddata/dataset/kernels/image/random_affine_op.h"
+#include "minddata/dataset/kernels/image/random_color_op.h"
 #include "minddata/dataset/kernels/image/random_color_adjust_op.h"
 #include "minddata/dataset/kernels/image/random_crop_and_resize_op.h"
 #include "minddata/dataset/kernels/image/random_crop_and_resize_with_bbox_op.h"
@@ -43,7 +44,9 @@
 #include "minddata/dataset/kernels/image/random_resize_op.h"
 #include "minddata/dataset/kernels/image/random_resize_with_bbox_op.h"
 #include "minddata/dataset/kernels/image/random_rotation_op.h"
+#include "minddata/dataset/kernels/image/random_sharpness_op.h"
 #include "minddata/dataset/kernels/image/random_select_subpolicy_op.h"
+#include "minddata/dataset/kernels/image/random_solarize_op.h"
 #include "minddata/dataset/kernels/image/random_vertical_flip_op.h"
 #include "minddata/dataset/kernels/image/random_vertical_flip_with_bbox_op.h"
 #include "minddata/dataset/kernels/image/rescale_op.h"
@@ -271,6 +274,14 @@ PYBIND_REGISTER(
            py::arg("targetWidth") = RandomResizeOp::kDefTargetWidth);
   }));
 
+PYBIND_REGISTER(RandomColorOp, 1, ([](const py::module *m) {
+                  (void)py::class_<RandomColorOp, TensorOp, std::shared_ptr<RandomColorOp>>(
+                    *m, "RandomColorOp",
+                    "Tensor operation to blend an image with its grayscale version with random weights"
+                    "Takes min and max for the range of random weights")
+                    .def(py::init<float, float>(), py::arg("min"), py::arg("max"));
+                }));
+
 PYBIND_REGISTER(RandomColorAdjustOp, 1, ([](const py::module *m) {
                   (void)py::class_<RandomColorAdjustOp, TensorOp, std::shared_ptr<RandomColorAdjustOp>>(
                     *m, "RandomColorAdjustOp",
@@ -332,6 +343,15 @@ PYBIND_REGISTER(RandomRotationOp, 1, ([](const py::module *m) {
                       py::arg("fillG") = RandomRotationOp::kDefFillG, py::arg("fillB") = RandomRotationOp::kDefFillB);
                 }));
 
+PYBIND_REGISTER(RandomSharpnessOp, 1, ([](const py::module *m) {
+                  (void)py::class_<RandomSharpnessOp, TensorOp, std::shared_ptr<RandomSharpnessOp>>(
+                    *m, "RandomSharpnessOp",
+                    "Tensor operation to apply RandomSharpness."
+                    "Takes a range for degrees")
+                    .def(py::init<float, float>(), py::arg("startDegree") = RandomSharpnessOp::kDefStartDegree,
+                         py::arg("endDegree") = RandomSharpnessOp::kDefEndDegree);
+                }));
+
 PYBIND_REGISTER(RandomSelectSubpolicyOp, 1, ([](const py::module *m) {
                   (void)py::class_<RandomSelectSubpolicyOp, TensorOp, std::shared_ptr<RandomSelectSubpolicyOp>>(
                     *m, "RandomSelectSubpolicyOp")
@@ -382,6 +402,12 @@ PYBIND_REGISTER(
              py::arg("aspectUb") = RandomCropDecodeResizeOp::kDefAspectUb,
              py::arg("maxIter") = RandomCropDecodeResizeOp::kDefMaxIter);
   }));
+
+PYBIND_REGISTER(RandomSolarizeOp, 1, ([](const py::module *m) {
+                  (void)py::class_<RandomSolarizeOp, TensorOp, std::shared_ptr<RandomSolarizeOp>>(*m,
+                                                                                                  "RandomSolarizeOp")
+                    .def(py::init<uint8_t, uint8_t>());
+                }));
 
 }  // namespace dataset
 }  // namespace mindspore

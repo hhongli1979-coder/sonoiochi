@@ -85,7 +85,9 @@ class Tensor(Tensor_):
             return False
         #  bool type is not supported for `Equal` operator in backend.
         if self.dtype == mstype.bool_ or (isinstance(other, Tensor) and other.dtype == mstype.bool_):
-            return Tensor(np.array(self.asnumpy() == other.asnumpy()))
+            if isinstance(other, Tensor):
+                return Tensor(np.array(self.asnumpy() == other.asnumpy()))
+            return Tensor(np.array(self.asnumpy() == other))
         return tensor_operator_registry.get('__eq__')(self, other)
 
     def __ne__(self, other):
@@ -239,7 +241,8 @@ class Tensor(Tensor_):
         Check all array elements along a given axis evaluate to True.
 
         Args:
-            axis (Union[None, int, tuple(int)): Dimensions of reduction.
+            axis (Union[None, int, tuple(int)): Dimensions of reduction,
+                when axis is None or empty tuple, reduce all dimensions.
                 Default: (), reduce all dimensions.
             keep_dims (bool): Whether to keep the reduced dimensions.
                 Default : False, don't keep these reduced dimensions.
@@ -257,7 +260,8 @@ class Tensor(Tensor_):
         Check any array element along a given axis evaluate to True.
 
         Args:
-            axis (Union[None, int, tuple(int)): Dimensions of reduction.
+            axis (Union[None, int, tuple(int)): Dimensions of reduction,
+                when axis is None or empty tuple, reduce all dimensions.
                 Default: (), reduce all dimensions.
             keep_dims (bool): Whether to keep the reduced dimensions.
                 Default : False, don't keep these reduced dimensions.

@@ -47,8 +47,8 @@ int CropCPUKernel::CropParallelRun(int thread_id) {
   auto output = out_tensors_[0];
   float *input_data = reinterpret_cast<float *>(input->Data());
   float *output_data = reinterpret_cast<float *>(output->Data());
-  Crop4D(input_data, output_data, input->shape().data(), output->shape().data(),
-         reinterpret_cast<CropParameter *>(op_parameter_));
+  auto param = reinterpret_cast<CropParameter *>(op_parameter_);
+  Crop4D(input_data, output_data, input->shape().data(), output->shape().data(), param, thread_id);
   return RET_OK;
 }
 

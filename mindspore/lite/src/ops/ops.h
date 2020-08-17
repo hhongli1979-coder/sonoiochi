@@ -37,7 +37,7 @@ constexpr uint32_t kNHWC_w_index = 2;
 constexpr uint32_t kNHWC_c_index = 3;
 constexpr uint32_t kDimension_4d = 4;
 
-const std::set<int> kSupportDataType = {kNumberTypeUInt8, kNumberTypeInt32};
+const std::set<int> kSupportDataType = {kNumberTypeUInt8, kNumberTypeInt32, kNumberTypeFloat32};
 
 class Primitive {
  public:
@@ -122,6 +122,12 @@ class Prelu : public Activation {
  public:
   explicit Prelu(schema::Primitive *primitive) : Activation(primitive) {}
   const schema::Prelu *GetAttribute() const { return this->primitive->value_as_Prelu(); }
+};
+
+class CaffePReLU : public Activation {
+ public:
+  explicit CaffePReLU(schema::Primitive *primitive) : Activation(primitive) {}
+  const schema::CaffePReLU *GetAttribute() const { return this->primitive->value_as_CaffePReLU(); }
 };
 
 class Split : public Primitive {

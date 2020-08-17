@@ -42,6 +42,7 @@
 #include "pipeline/pynative/pynative_execute.h"
 #include "frontend/optimizer/py_pass_manager.h"
 #include "pybind_api/pybind_patch.h"
+#include "backend/kernel_compiler/cpu/random_op_cpu_kernel.h"
 
 #if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
 #include "frontend/parallel/ps/common.h"
@@ -396,13 +397,13 @@ void ExecutorPy::GetGeBackendPolicy() const {
   }
 }
 
-bool IsPhaseExportGeir(const std::string &phase_s) {
-  auto phase_to_export = "export.geir";
+bool IsPhaseExportAir(const std::string &phase_s) {
+  auto phase_to_export = "export.air";
   return phase_s.rfind(phase_to_export) != std::string::npos;
 }
 
 std::vector<ActionItem> GetPipline(const ResourcePtr &resource, const std::string &phase_s, bool use_vm) {
-  bool is_geir = IsPhaseExportGeir(phase_s);
+  bool is_air = IsPhaseExportAir(phase_s);
 
   std::string backend = MsContext::GetInstance()->backend_policy();
 
@@ -419,7 +420,7 @@ std::vector<ActionItem> GetPipline(const ResourcePtr &resource, const std::strin
   }
 #endif
 
-  if (use_vm && backend != "ge" && !is_geir) {
+  if (use_vm && backend != "ge" && !is_air) {
     // Create backend and session
     auto backend_ptr = compile::CreateBackend();
     // Connect session to debugger
@@ -903,6 +904,50 @@ bool InitExecDatasetVm(const std::string &queue_name, int64_t size, int64_t batc
   return true;
 }
 
+bool InitRandomNormal(float mean, float stddev, std::vector<int64_t> out_shape, int64_t seed,
+                      const py::object &output_tensor) {
+  if (out_shape.size() == 0) {
+    std::cout << "output data shape is error" << std::endl;
+  }
+  int64_t total_count = 1;
+  for (uint32_t i = 0; i < out_shape.size(); i++) {
+    total_count *= out_shape[i];
+  }
+  uint32_t thread_num = 16;
+  if (total_count <= thread_num) {
+    thread_num = 1;
+  }
+  auto temp = py::cast<std::shared_ptr<Tensor>>(output_tensor);
+  float *start_ptr = reinterpret_cast<float *>(temp->data_c());
+  if (start_ptr == nullptr) {
+    std::cout << "start_ptr is nullptr" << std::endl;
+    return false;
+  }
+  int64_t batchSize = total_count / thread_num;
+  std::vector<std::thread> threads(thread_num);
+  mindspore::kernel::PhiloxGenerator generator = mindspore::kernel::PhiloxGenerator(seed);
+  if (thread_num != 1) {
+    for (uint32_t i = 0; i < thread_num - 1; i++) {
+      float *offset_ptr = start_ptr + batchSize * i;
+      threads[i] = std::thread(mindspore::kernel::FillRandoms<
+                                 mindspore::kernel::NormalDistribution<mindspore::kernel::PhiloxGenerator, float>>,
+                               generator, offset_ptr, batchSize, i);
+    }
+    float *offset_ptr = start_ptr + batchSize * (thread_num - 1);
+    threads[thread_num - 1] = std::thread(
+      mindspore::kernel::FillRandoms<mindspore::kernel::NormalDistribution<mindspore::kernel::PhiloxGenerator, float>>,
+      generator, offset_ptr, total_count - (thread_num - 1) * batchSize, thread_num - 1);
+  } else {
+    threads[0] = std::thread(
+      mindspore::kernel::FillRandoms<mindspore::kernel::NormalDistribution<mindspore::kernel::PhiloxGenerator, float>>,
+      generator, start_ptr, total_count, 0);
+  }
+  for (uint32_t i = 0; i < thread_num; i++) {
+    threads[i].join();
+  }
+  return true;
+}
+
 void ResetOpId() { mindspore::id_generator::reset_id(); }
 
 void InitHccl() {
@@ -938,8 +983,9 @@ void FinalizeHccl() {
 void ExportGraph(const std::string &file_name, const std::string &, const std::string &phase) {
 #if (ENABLE_GE || ENABLE_D)
   ExportDFGraph(file_name, phase);
+#else
+  MS_EXCEPTION(ValueError) << "Only MindSpore with Ascend backend support exporting file in 'AIR' format.";
 #endif
-  MS_LOG(WARNING) << "In ut test no export_graph";
 }
 
 void ReleaseGeTsd() {

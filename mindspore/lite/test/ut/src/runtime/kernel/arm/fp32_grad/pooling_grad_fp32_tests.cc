@@ -95,7 +95,7 @@ TEST_F(TestPoolingGradFp32, AvgPoolingGradFp32) {
   std::string output_path = "./test_data/pooling/avgpoolgradfp32_1_dx_1_28_28_3.bin";
   lite::CompareOutput(output_data, output_path);
 
-  delete input_data;
+  //delete input_data;
   delete[] output_data;
   delete pooling_param;
   MS_LOG(INFO) << "TestAvgPoolingGradFp32 passed";
@@ -151,7 +151,10 @@ TEST_F(TestPoolingGradFp32, AvgPoolingKernelGradFp32) {
   lite::CompareOutput(output_data, output_path);
 
   // delete input_data;
-  // delete[] output_data;
+  delete[] output_data;
+  dx_tensor.SetData(nullptr);
+  x_tensor.SetData(nullptr);
+  dy_tensor.SetData(nullptr);
   delete pooling_param;
   MS_LOG(INFO) << "TestAvgPoolingGradFp32 passed";
 }

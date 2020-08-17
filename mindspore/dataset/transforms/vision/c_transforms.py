@@ -46,9 +46,10 @@ import mindspore._c_dataengine as cde
 from .utils import Inter, Border
 from .validators import check_prob, check_crop, check_resize_interpolation, check_random_resize_crop, \
     check_mix_up_batch_c, check_normalize_c, check_random_crop, check_random_color_adjust, check_random_rotation, \
-    check_range, check_resize, check_rescale, check_pad, check_cutout, check_uniform_augment_cpp, \
+    check_range, check_resize, check_rescale, check_pad, check_cutout, \
+    check_uniform_augment_cpp, \
     check_bounding_box_augment_cpp, check_random_select_subpolicy_op, check_auto_contrast, check_random_affine, \
-    check_soft_dvpp_decode_random_crop_resize_jpeg, FLOAT_MAX_INTEGER
+    check_random_solarize, check_soft_dvpp_decode_random_crop_resize_jpeg, check_positive_degrees, FLOAT_MAX_INTEGER
 
 DE_C_INTER_MODE = {Inter.NEAREST: cde.InterpolationMode.DE_INTER_NEAREST_NEIGHBOUR,
                    Inter.LINEAR: cde.InterpolationMode.DE_INTER_LINEAR,
@@ -90,6 +91,31 @@ class AutoContrast(cde.AutoContrastOp):
         super().__init__(cutoff, ignore)
 
 
+class RandomSharpness(cde.RandomSharpnessOp):
+    """
+    Adjust the sharpness of the input image by a fixed or random degree. degree of 0.0 gives a blurred image,
+            a degree of 1.0 gives the original image, and a degree of 2.0 gives a sharpened image.
+
+    Args:
+        degrees (sequence): Range of random sharpness adjustment degrees.
+            it should be in (min, max) format. If min=max, then it is a
+            single fixed magnitude operation (default = (0.1, 1.9)).
+
+    Raises:
+        TypeError : If degrees is not a list or tuple.
+        ValueError: If degrees is not positive.
+        ValueError: If degrees is in (max, min) format instead of (min, max).
+
+    Examples:
+         >>>c_transform.RandomSharpness(degrees=(0.2,1.9))
+    """
+
+    @check_positive_degrees
+    def __init__(self, degrees=(0.1, 1.9)):
+        self.degrees = degrees
+        super().__init__(*degrees)
+
+
 class Equalize(cde.EqualizeOp):
     """
     Apply histogram equalization on input image.
@@ -107,6 +133,9 @@ class Invert(cde.InvertOp):
 class Decode(cde.DecodeOp):
     """
     Decode the input image in RGB mode.
+
+    Args:
+        rgb (bool, optional): Mode of decoding input image (default=True).
     """
 
     def __init__(self, rgb=True):
@@ -160,8 +189,8 @@ class Normalize(cde.NormalizeOp):
     Normalize the input image with respect to mean and standard deviation.
 
     Args:
-        mean (sequence): List or tuple of mean values for each channel, w.r.t channel order.
-        std (sequence): List or tuple of standard deviations for each channel, w.r.t. channel order.
+        mean (sequence): List or tuple of mean values for each channel, with respect to channel order.
+        std (sequence): List or tuple of standard deviations for each channel, with respect to channel order.
     """
 
     @check_normalize_c
@@ -600,6 +629,21 @@ class CenterCrop(cde.CenterCropOp):
         super().__init__(*size)
 
 
+class RandomColor(cde.RandomColorOp):
+    """
+    Adjust the color of the input image by a fixed or random degree.
+
+    Args:
+         degrees (sequence): Range of random color adjustment degrees.
+            It should be in (min, max) format. If min=max, then it is a
+            single fixed magnitude operation (default=(0.1,1.9)).
+            Works with 3-channel color images.
+    """
+
+    @check_positive_degrees
+    def __init__(self, degrees=(0.1, 1.9)):
+        super().__init__(*degrees)
+
 class RandomColorAdjust(cde.RandomColorAdjustOp):
     """
     Randomly adjust the brightness, contrast, saturation, and hue of the input image.
@@ -932,3 +976,20 @@ class SoftDvppDecodeRandomCropResizeJpeg(cde.SoftDvppDecodeRandomCropResizeJpegO
         self.ratio = ratio
         self.max_attempts = max_attempts
         super().__init__(*size, *scale, *ratio, max_attempts)
+
+
+class RandomSolarize(cde.RandomSolarizeOp):
+    """
+    Invert all pixel values above a threshold.
+
+    Args:
+        threshold (sequence): Range of random solarize threshold.
+        Threshold values should always be in range of [0, 255], and
+        include at least one integer value in the given range and
+        be in (min, max) format. If min=max, then it is a single
+        fixed magnitude operation (default=(0, 255)).
+    """
+
+    @check_random_solarize
+    def __init__(self, threshold=(0, 255)):
+        super().__init__(*threshold)

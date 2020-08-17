@@ -27,12 +27,17 @@
 #include "minddata/dataset/kernels/data/one_hot_op.h"
 #include "minddata/dataset/kernels/image/pad_op.h"
 #include "minddata/dataset/kernels/image/random_affine_op.h"
+#include "minddata/dataset/kernels/image/random_color_op.h"
 #include "minddata/dataset/kernels/image/random_color_adjust_op.h"
 #include "minddata/dataset/kernels/image/random_crop_op.h"
 #include "minddata/dataset/kernels/image/random_horizontal_flip_op.h"
 #include "minddata/dataset/kernels/image/random_rotation_op.h"
+#include "minddata/dataset/kernels/image/random_sharpness_op.h"
+#include "minddata/dataset/kernels/image/random_solarize_op.h"
 #include "minddata/dataset/kernels/image/random_vertical_flip_op.h"
 #include "minddata/dataset/kernels/image/resize_op.h"
+#include "minddata/dataset/kernels/image/rgba_to_bgr_op.h"
+#include "minddata/dataset/kernels/image/rgba_to_rgb_op.h"
 #include "minddata/dataset/kernels/image/swap_red_blue_op.h"
 #include "minddata/dataset/kernels/image/uniform_aug_op.h"
 
@@ -136,6 +141,21 @@ std::shared_ptr<PadOperation> Pad(std::vector<int32_t> padding, std::vector<uint
   return op;
 }
 
+// Function to create RandomColorOperation.
+std::shared_ptr<RandomColorOperation> RandomColor(float t_lb, float t_ub) {
+  auto op = std::make_shared<RandomColorOperation>(t_lb, t_ub);
+  // Input validation
+  if (!op->ValidateParams()) {
+    return nullptr;
+  }
+  return op;
+}
+
+std::shared_ptr<TensorOp> RandomColorOperation::Build() {
+  std::shared_ptr<RandomColorOp> tensor_op = std::make_shared<RandomColorOp>(t_lb_, t_ub_);
+  return tensor_op;
+}
+
 // Function to create RandomColorAdjustOperation.
 std::shared_ptr<RandomColorAdjustOperation> RandomColorAdjust(std::vector<float> brightness,
                                                               std::vector<float> contrast,
@@ -198,6 +218,26 @@ std::shared_ptr<RandomRotationOperation> RandomRotation(std::vector<float> degre
   return op;
 }
 
+// Function to create RandomSolarizeOperation.
+std::shared_ptr<RandomSolarizeOperation> RandomSolarize(uint8_t threshold_min, uint8_t threshold_max) {
+  auto op = std::make_shared<RandomSolarizeOperation>(threshold_min, threshold_max);
+  // Input validation
+  if (!op->ValidateParams()) {
+    return nullptr;
+  }
+  return op;
+}
+
+// Function to create RandomSharpnessOperation.
+std::shared_ptr<RandomSharpnessOperation> RandomSharpness(std::vector<float> degrees) {
+  auto op = std::make_shared<RandomSharpnessOperation>(degrees);
+  // Input validation
+  if (!op->ValidateParams()) {
+    return nullptr;
+  }
+  return op;
+}
+
 // Function to create RandomVerticalFlipOperation.
 std::shared_ptr<RandomVerticalFlipOperation> RandomVerticalFlip(float prob) {
   auto op = std::make_shared<RandomVerticalFlipOperation>(prob);
@@ -211,6 +251,26 @@ std::shared_ptr<RandomVerticalFlipOperation> RandomVerticalFlip(float prob) {
 // Function to create ResizeOperation.
 std::shared_ptr<ResizeOperation> Resize(std::vector<int32_t> size, InterpolationMode interpolation) {
   auto op = std::make_shared<ResizeOperation>(size, interpolation);
+  // Input validation
+  if (!op->ValidateParams()) {
+    return nullptr;
+  }
+  return op;
+}
+
+// Function to create RgbaToBgrOperation.
+std::shared_ptr<RgbaToBgrOperation> RGBA2BGR() {
+  auto op = std::make_shared<RgbaToBgrOperation>();
+  // Input validation
+  if (!op->ValidateParams()) {
+    return nullptr;
+  }
+  return op;
+}
+
+// Function to create RgbaToRgbOperation.
+std::shared_ptr<RgbaToRgbOperation> RGBA2RGB() {
+  auto op = std::make_shared<RgbaToRgbOperation>();
   // Input validation
   if (!op->ValidateParams()) {
     return nullptr;
@@ -429,6 +489,18 @@ std::shared_ptr<TensorOp> PadOperation::Build() {
   std::shared_ptr<PadOp> tensor_op =
     std::make_shared<PadOp>(pad_top, pad_bottom, pad_left, pad_right, padding_mode_, fill_r, fill_g, fill_b);
   return tensor_op;
+}
+
+// RandomColorOperation.
+RandomColorOperation::RandomColorOperation(float t_lb, float t_ub) : t_lb_(t_lb), t_ub_(t_ub) {}
+
+bool RandomColorOperation::ValidateParams() {
+  // Do some input validation.
+  if (t_lb_ > t_ub_) {
+    MS_LOG(ERROR) << "RandomColor: lower bound must be less or equal to upper bound";
+    return false;
+  }
+  return true;
 }
 
 // RandomColorAdjustOperation.
@@ -654,6 +726,39 @@ std::shared_ptr<TensorOp> RandomRotationOperation::Build() {
   return tensor_op;
 }
 
+// Function to create RandomSharpness.
+RandomSharpnessOperation::RandomSharpnessOperation(std::vector<float> degrees) : degrees_(degrees) {}
+
+bool RandomSharpnessOperation::ValidateParams() {
+  if (degrees_.empty() || degrees_.size() != 2) {
+    MS_LOG(ERROR) << "RandomSharpness: degrees vector has incorrect size: degrees.size()";
+    return false;
+  }
+  return true;
+}
+
+std::shared_ptr<TensorOp> RandomSharpnessOperation::Build() {
+  std::shared_ptr<RandomSharpnessOp> tensor_op = std::make_shared<RandomSharpnessOp>(degrees_[0], degrees_[1]);
+  return tensor_op;
+}
+
+// RandomSolarizeOperation.
+RandomSolarizeOperation::RandomSolarizeOperation(uint8_t threshold_min, uint8_t threshold_max)
+    : threshold_min_(threshold_min), threshold_max_(threshold_max) {}
+
+bool RandomSolarizeOperation::ValidateParams() {
+  if (threshold_max_ < threshold_min_) {
+    MS_LOG(ERROR) << "RandomSolarize: threshold_max must be greater or equal to threshold_min";
+    return false;
+  }
+  return true;
+}
+
+std::shared_ptr<TensorOp> RandomSolarizeOperation::Build() {
+  std::shared_ptr<RandomSolarizeOp> tensor_op = std::make_shared<RandomSolarizeOp>(threshold_min_, threshold_max_);
+  return tensor_op;
+}
+
 // RandomVerticalFlipOperation
 RandomVerticalFlipOperation::RandomVerticalFlipOperation(float probability) : probability_(probability) {}
 
@@ -686,6 +791,26 @@ std::shared_ptr<TensorOp> ResizeOperation::Build() {
   }
 
   return std::make_shared<ResizeOp>(height, width, interpolation_);
+}
+
+// RgbaToBgrOperation.
+RgbaToBgrOperation::RgbaToBgrOperation() {}
+
+bool RgbaToBgrOperation::ValidateParams() { return true; }
+
+std::shared_ptr<TensorOp> RgbaToBgrOperation::Build() {
+  std::shared_ptr<RgbaToBgrOp> tensor_op = std::make_shared<RgbaToBgrOp>();
+  return tensor_op;
+}
+
+// RgbaToRgbOperation.
+RgbaToRgbOperation::RgbaToRgbOperation() {}
+
+bool RgbaToRgbOperation::ValidateParams() { return true; }
+
+std::shared_ptr<TensorOp> RgbaToRgbOperation::Build() {
+  std::shared_ptr<RgbaToRgbOp> tensor_op = std::make_shared<RgbaToRgbOp>();
+  return tensor_op;
 }
 
 // SwapRedBlueOperation.

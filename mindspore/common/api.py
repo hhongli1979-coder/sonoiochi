@@ -23,7 +23,7 @@ from mindspore import log as logger
 from .._c_expression import generate_key, Executor_, Tensor, MetaTensor, PynativeExecutor_
 from .._c_expression import verify_inputs_signature, init_exec_dataset, _set_dataset_mode_config, init_backend
 from .tensor import Tensor as MsTensor
-
+from ..parallel._utils import _get_device_num, _get_global_rank, _need_to_full, _to_full_tensor
 # store ms_function class compiled pipeline cache
 ms_compile_cache = {}
 
@@ -291,14 +291,14 @@ class _PynativeExecutor:
     def __init__(self):
         self._executor = PynativeExecutor_.get_instance()
 
-    def new_graph(self, obj, *args):
-        self._executor.new_graph(obj, *args)
+    def new_graph(self, obj, *args, **kwargs):
+        self._executor.new_graph(obj, *args, *(kwargs.values()))
 
-    def end_graph(self, obj, output, *args):
-        self._executor.end_graph(obj, output, *args)
+    def end_graph(self, obj, output, *args, **kwargs):
+        self._executor.end_graph(obj, output, *args, *(kwargs.values()))
 
-    def grad(self, grad, obj, weights, *args):
-        self._executor.grad_net(grad, obj, weights, *args)
+    def grad(self, grad, obj, weights, *args, **kwargs):
+        self._executor.grad_net(grad, obj, weights, *args, *(kwargs.values()))
 
     def clear(self, flag=""):
         self._executor.clear(flag)
@@ -306,7 +306,8 @@ class _PynativeExecutor:
     def set_grad_flag(self, flag):
         self._executor.set_grad_flag(flag)
 
-    def __call__(self, *args):
+    def __call__(self, *args, **kwargs):
+        args = args + tuple(kwargs.values())
         return self._executor(args, "")
 
 
@@ -401,6 +402,11 @@ class _Executor:
             logger.debug("%r graph has existed.", phase)
             return phase, False
 
+        is_sink_mode = args and isinstance(args[0], Tensor) and args[0].virtual_flag
+        if auto_parallel_mode and _need_to_full() and not is_sink_mode and obj.auto_parallel_compile_and_run():
+            args_full = _to_full_tensor(args, _get_device_num(), _get_global_rank())
+            _, args_list = _generate_pip_args(obj, *args_full)
+
         result = self._executor.compile(obj, args_list, phase, use_vm)
         self.compile_cache[phase] = phase
         if not result:
@@ -422,7 +428,7 @@ class _Executor:
         self._updata_param_node_default_input(phase, replace)
 
         # set parallel inputs in sink mode
-        if auto_parallel_mode and (args and isinstance(args[0], Tensor) and args[0].virtual_flag):
+        if auto_parallel_mode and is_sink_mode:
             obj.set_parallel_input_with_inputs(*args)
 
         # the following GE init process is not needed when use vm or ms backend
@@ -515,7 +521,7 @@ class _Executor:
             graph_id (str): id of graph to be exported
         """
         from .._c_expression import export_graph
-        export_graph(file_name, 'GEIR', graph_id)
+        export_graph(file_name, 'AIR', graph_id)
 
     def fetch_info_for_quant_export(self, exec_id):
         """Get graph proto from pipeline."""
