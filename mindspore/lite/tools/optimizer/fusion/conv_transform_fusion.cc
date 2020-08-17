@@ -67,7 +67,7 @@ const AnfNodePtr ConvTransformFusion::Process(const FuncGraphPtr &func_graph, co
   auto pre_node = transform_node->input(1);
   auto conv_node = pre_node->cast<CNodePtr>();
   if (IsMultiOutputTensors(func_graph, conv_node)) {
-    return transform_node;
+    return nullptr;
   }
   int kernel_nums = Get_Kenrnel_nums(conv_node);
   if (kernel_nums <= 0) {
@@ -75,7 +75,15 @@ const AnfNodePtr ConvTransformFusion::Process(const FuncGraphPtr &func_graph, co
     return node;
   }
   auto trans_scale = new(std::nothrow) float[kernel_nums];
+  if (trans_scale == nullptr) {
+    MS_LOG(ERROR) << "tensor_data is nullptr";
+    return nullptr;
+  }
   auto trans_bias = new(std::nothrow) float[kernel_nums];
+  if (trans_bias == nullptr) {
+    MS_LOG(ERROR) << "tensor_data is nullptr";
+    return nullptr;
+  }
   GenTransParam(transform_node, kernel_nums, trans_scale, trans_bias);
   GenNewConvTensor(func_graph, conv_node, kernel_nums, trans_scale, trans_bias);
   delete[] trans_bias;
@@ -153,6 +161,10 @@ const {
     bias_flag = true;
   } else {
     bias_data = new(std::nothrow) float[kernel_num];
+    if (trans_scale == nullptr) {
+      MS_LOG(ERROR) << "tensor_data is nullptr";
+      return nullptr;
+    }
   }
   CalNewBiasTensor(bias_data, kernel_num, bias_flag, trans_scale, trans_bias);
   if (!bias_flag) {
@@ -190,6 +202,10 @@ const void ConvTransformFusion::CalNewBiasTensor(float *bias_data, int kernel_nu
   MS_ASSERT(bias_data != nullptr);
   if (bias_flag) {
     auto tmp_bias_data = new(std::nothrow) float[kernel_num];
+    if (tmp_bias_data == nullptr) {
+      MS_LOG(ERROR) << "tensor_data is nullptr";
+      return nullptr;
+    }
     if (EOK != memset_s(tmp_bias_data, kernel_num * sizeof(float), 0, kernel_num * sizeof(float))) {
       MS_LOG(EXCEPTION) << "memset bias data failed";
     }
