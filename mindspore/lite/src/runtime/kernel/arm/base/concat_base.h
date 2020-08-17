@@ -31,15 +31,14 @@ class ConcatBaseCPUKernel : public LiteKernel {
                       const std::vector<lite::tensor::Tensor *> &outputs, const Context *ctx,
                       const lite::Primitive *primitive)
       : LiteKernel(parameter, inputs, outputs, ctx, primitive), ctx_(ctx), thread_count_(ctx->thread_num_) {
-    opParameter->thread_num_ = ctx->thread_num_;
-    concat_param_ = reinterpret_cast<ConcatParameter *>(opParameter);
+    concat_param_ = reinterpret_cast<ConcatParameter *>(op_parameter_);
   }
 
   virtual ~ConcatBaseCPUKernel() = default;
 
   int Init() override;
 
-  int ReSize() override { return 0; }
+  int ReSize() override;
 
   int Run() override { return 0; }
 

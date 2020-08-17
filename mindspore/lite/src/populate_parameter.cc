@@ -26,19 +26,20 @@
 #include "src/runtime/kernel/arm/nnacl/fp32/slice.h"
 #include "src/runtime/kernel/arm/nnacl/fp32/broadcast_to.h"
 #include "src/runtime/kernel/arm/nnacl/reshape_parameter.h"
+#include "src/runtime/kernel/arm/nnacl/shape.h"
 #include "src/runtime/kernel/arm/nnacl/fp32/stack.h"
 #include "src/runtime/kernel/arm/nnacl/unstack.h"
 #include "src/runtime/kernel/arm/nnacl/depth_to_space.h"
 #include "src/runtime/kernel/arm/nnacl/conv_parameter.h"
 #include "src/runtime/kernel/arm/nnacl/fp32/pooling.h"
-#include "src/runtime/kernel/arm/nnacl/matmul.h"
+#include "src/runtime/kernel/arm/nnacl/matmul_parameter.h"
+#include "src/runtime/kernel/arm/nnacl/fp32/roi_pooling.h"
 #include "src/runtime/kernel/arm/nnacl/softmax_parameter.h"
 #include "src/runtime/kernel/arm/nnacl/tile.h"
 #include "src/runtime/kernel/arm/nnacl/fp32/topk.h"
 #include "src/runtime/kernel/arm/nnacl/fp32/reduce.h"
 #include "src/runtime/kernel/arm/nnacl/fp32/activation.h"
 #include "src/runtime/kernel/arm/nnacl/fp32/arithmetic.h"
-#include "src/runtime/kernel/arm/nnacl/fused_batchnorm.h"
 #include "src/runtime/kernel/arm/nnacl/fp32/batchnorm.h"
 #include "src/runtime/kernel/arm/nnacl/power.h"
 #include "src/runtime/kernel/arm/nnacl/fp32/range.h"
@@ -56,7 +57,7 @@
 #include "src/runtime/kernel/arm/nnacl/unique.h"
 #include "src/runtime/kernel/arm/nnacl/scale.h"
 #include "src/runtime/kernel/arm/nnacl/fp32/gatherNd.h"
-#include "src/runtime/kernel/arm/nnacl/resize.h"
+#include "src/runtime/kernel/arm/nnacl/resize_parameter.h"
 #include "src/runtime/kernel/arm/nnacl/scatter_nd.h"
 #include "src/runtime/kernel/arm/nnacl/batch_to_space.h"
 #include "src/runtime/kernel/arm/nnacl/fp32/crop.h"
@@ -70,8 +71,24 @@
 #include "src/runtime/kernel/arm/nnacl/int8/quant_dtype_cast.h"
 #include "src/runtime/kernel/arm/nnacl/fp32/lstm.h"
 #include "src/runtime/kernel/arm/nnacl/fp32/embedding_lookup.h"
+#include "src/runtime/kernel/arm/nnacl/fp32/elu.h"
 
 namespace mindspore::kernel {
+
+OpParameter *PopulateROIPoolingParameter(const lite::Primitive *primitive) {
+  auto pooling_primitive = primitive->Value()->value_as_ROIPooling();
+  ROIPoolingParameter *param = new (std::nothrow) ROIPoolingParameter();
+  if (param == nullptr) {
+    MS_LOG(ERROR) << "new PoolingParameter failed.";
+    return nullptr;
+  }
+  param->op_parameter_.type_ = primitive->Type();
+  param->pooledH_ = pooling_primitive->pooledH();
+  param->pooledW_ = pooling_primitive->pooledW();
+  param->scale_ = pooling_primitive->scale();
+  return reinterpret_cast<OpParameter *>(param);
+}
+
 OpParameter *PopulateBatchNorm(const lite::Primitive *primitive) {
   BatchNormParameter *batch_norm_param = new (std::nothrow) BatchNormParameter();
   if (batch_norm_param == nullptr) {
@@ -492,15 +509,15 @@ OpParameter *PopulateActivationParameter(const lite::Primitive *primitive) {
 }
 
 OpParameter *PopulateFusedBatchNorm(const lite::Primitive *primitive) {
-  FusedBatchNormParameter *fuse_batch_norm_param = new (std::nothrow) FusedBatchNormParameter();
-  if (fuse_batch_norm_param == nullptr) {
+  BatchNormParameter *batch_norm_param = new (std::nothrow) BatchNormParameter();
+  if (batch_norm_param == nullptr) {
     MS_LOG(ERROR) << "new FusedBatchNormParameter failed.";
     return nullptr;
   }
-  fuse_batch_norm_param->op_parameter_.type_ = primitive->Type();
+  batch_norm_param->op_parameter_.type_ = primitive->Type();
   auto param = primitive->Value()->value_as_FusedBatchNorm();
-  fuse_batch_norm_param->epsilon_ = param->epsilon();
-  return reinterpret_cast<OpParameter *>(fuse_batch_norm_param);
+  batch_norm_param->epsilon_ = param->epsilon();
+  return reinterpret_cast<OpParameter *>(batch_norm_param);
 }
 
 OpParameter *PopulateArithmetic(const lite::Primitive *primitive) {
@@ -873,6 +890,16 @@ OpParameter *PopulateReshapeParameter(const lite::Primitive *primitive) {
   return reinterpret_cast<OpParameter *>(reshape_param);
 }
 
+OpParameter *PopulateShapeParameter(const lite::Primitive *primitive) {
+  ShapeParameter *shape_param = new (std::nothrow) ShapeParameter();
+  if (shape_param == nullptr) {
+    MS_LOG(ERROR) << "new ShapeParameter failed.";
+    return nullptr;
+  }
+  shape_param->op_parameter_.type_ = primitive->Type();
+  return reinterpret_cast<OpParameter *>(shape_param);
+}
+
 OpParameter *PopulateReverseParameter(const lite::Primitive *primitive) {
   auto reverse_attr = primitive->Value()->value_as_Reverse();
   ReverseParameter *reverse_param = new (std::nothrow) ReverseParameter();
@@ -1011,7 +1038,7 @@ OpParameter *PopulateResizeParameter(const lite::Primitive *primitive) {
   }
   resize_param->op_parameter_.type_ = primitive->Type();
   auto param = primitive->Value()->value_as_Resize();
-  resize_param->method_ = param->method();
+  resize_param->method_ = static_cast<int>(param->method());
   resize_param->new_height_ = param->newHeight();
   resize_param->new_width_ = param->newWidth();
   resize_param->align_corners_ = param->alignCorners();
@@ -1228,6 +1255,29 @@ OpParameter *PopulateEmbeddingLookupParameter(const lite::Primitive *primitive) 
   return reinterpret_cast<OpParameter *>(embedding_lookup_parameter);
 }
 
+OpParameter *PopulateBiasAddParameter(const lite::Primitive *primitive) {
+  ArithmeticParameter *arithmetic_param = new (std::nothrow) ArithmeticParameter();
+  if (arithmetic_param == nullptr) {
+    MS_LOG(ERROR) << "new Bias Add Parameter failed";
+    return nullptr;
+  }
+  arithmetic_param->op_parameter_.type_ = primitive->Type();
+
+  return reinterpret_cast<OpParameter *>(arithmetic_param);
+}
+
+OpParameter *PopulateEluParameter(const lite::Primitive *primitive) {
+  EluParameter *elu_parameter = new (std::nothrow) EluParameter();
+  if (elu_parameter == nullptr) {
+    MS_LOG(ERROR) << "new EluParameter failed";
+    return nullptr;
+  }
+  elu_parameter->op_parameter_.type_ = primitive->Type();
+  auto param = primitive->Value()->value_as_Elu();
+  elu_parameter->alpha_ = param->alpha();
+  return reinterpret_cast<OpParameter *>(elu_parameter);
+}
+
 PopulateParameterRegistry::PopulateParameterRegistry() {
   populate_parameter_funcs_[schema::PrimitiveType_SoftMax] = PopulateSoftmaxParameter;
   populate_parameter_funcs_[schema::PrimitiveType_Activation] = PopulateActivationParameter;
@@ -1235,6 +1285,7 @@ PopulateParameterRegistry::PopulateParameterRegistry() {
   populate_parameter_funcs_[schema::PrimitiveType_Reduce] = PopulateReduceParameter;
   populate_parameter_funcs_[schema::PrimitiveType_Mean] = PopulateMeanParameter;
   populate_parameter_funcs_[schema::PrimitiveType_Pooling] = PopulatePoolingParameter;
+  populate_parameter_funcs_[schema::PrimitiveType_ROIPooling] = PopulateROIPoolingParameter;
   populate_parameter_funcs_[schema::PrimitiveType_DepthwiseConv2D] = PopulateConvDwParameter;
   populate_parameter_funcs_[schema::PrimitiveType_DeDepthwiseConv2D] = PopulateDeconvDwParameter;
   populate_parameter_funcs_[schema::PrimitiveType_DeConv2D] = PopulateDeconvParameter;
@@ -1262,7 +1313,7 @@ PopulateParameterRegistry::PopulateParameterRegistry() {
   populate_parameter_funcs_[schema::PrimitiveType_FloorDiv] = PopulateArithmetic;
   populate_parameter_funcs_[schema::PrimitiveType_FloorMod] = PopulateArithmetic;
   populate_parameter_funcs_[schema::PrimitiveType_SquaredDifference] = PopulateArithmetic;
-  populate_parameter_funcs_[schema::PrimitiveType_BiasAdd] = PopulateArithmetic;
+  populate_parameter_funcs_[schema::PrimitiveType_BiasAdd] = PopulateBiasAddParameter;
   populate_parameter_funcs_[schema::PrimitiveType_Eltwise] = PopulateEltwiseParameter;
   populate_parameter_funcs_[schema::PrimitiveType_ExpandDims] = PopulateExpandDimsParameter;
   populate_parameter_funcs_[schema::PrimitiveType_Abs] = PopulateArithmeticSelf;
@@ -1282,6 +1333,7 @@ PopulateParameterRegistry::PopulateParameterRegistry() {
   populate_parameter_funcs_[schema::PrimitiveType_Cast] = PopulateCastParameter;
   populate_parameter_funcs_[schema::PrimitiveType_Scale] = PopulateScaleParameter;
   populate_parameter_funcs_[schema::PrimitiveType_Reshape] = PopulateReshapeParameter;
+  populate_parameter_funcs_[schema::PrimitiveType_Shape] = PopulateShapeParameter;
   populate_parameter_funcs_[schema::PrimitiveType_Concat] = PopulateConcatParameter;
   populate_parameter_funcs_[schema::PrimitiveType_Tile] = PopulateTileParameter;
   populate_parameter_funcs_[schema::PrimitiveType_TopK] = PopulateTopKParameter;
@@ -1317,6 +1369,7 @@ PopulateParameterRegistry::PopulateParameterRegistry() {
   populate_parameter_funcs_[schema::PrimitiveType_QuantDTypeCast] = PopulateQuantDTypeCastParameter;
   populate_parameter_funcs_[schema::PrimitiveType_Lstm] = PopulateLstmParameter;
   populate_parameter_funcs_[schema::PrimitiveType_EmbeddingLookup] = PopulateEmbeddingLookupParameter;
+  populate_parameter_funcs_[schema::PrimitiveType_Elu] = PopulateEluParameter;
 }
 
 PopulateParameterRegistry *PopulateParameterRegistry::GetInstance() {

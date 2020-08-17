@@ -93,10 +93,20 @@ STATUS BroadCastQuantParam(schema::MetaGraphT *graphT, const std::unique_ptr<CNo
 }
 
 static const std::vector<schema::PrimitiveType> nhwcOpList = {
+#ifdef SUPPORT_TRAIN
+  schema::PrimitiveType_Conv2DGradFilter, schema::PrimitiveType_Conv2DGradInput,
+  schema::PrimitiveType_PoolingGrad,
+#endif
   schema::PrimitiveType_Conv2D,          schema::PrimitiveType_DeConv2D,
   schema::PrimitiveType_DepthwiseConv2D, schema::PrimitiveType_DeDepthwiseConv2D,
   schema::PrimitiveType_Pooling,         schema::PrimitiveType_Resize,
-  schema::PrimitiveType_FusedBatchNorm};
+  schema::PrimitiveType_BatchNorm};
+
+static const std::vector<schema::PrimitiveType> nhwcOpDualInputList = {
+#ifdef SUPPORT_TRAIN
+  schema::PrimitiveType_Conv2DGradFilter, schema::PrimitiveType_PoolingGrad
+#endif
+};
 
 static const std::vector<schema::PrimitiveType> fp32FullOpList = {
   schema::PrimitiveType_Concat, schema::PrimitiveType_Add,
@@ -113,6 +123,8 @@ static const std::vector<schema::PrimitiveType> uint8OpList = {
 std::vector<schema::PrimitiveType> Getfp32FullOpList() { return fp32FullOpList; }
 
 std::vector<schema::PrimitiveType> GetNhwcOpList() { return nhwcOpList; }
+
+std::vector<schema::PrimitiveType> GetNhwcDualInputOpList() { return nhwcOpDualInputList; }
 
 std::vector<schema::PrimitiveType> GetUint8NhwcOpList() { return uint8NeedNhwcOpList; }
 

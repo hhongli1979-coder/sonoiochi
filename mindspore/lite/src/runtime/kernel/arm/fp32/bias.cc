@@ -28,32 +28,8 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_BiasAdd;
 
 namespace mindspore::kernel {
-int BiasCPUKernel::ReSize() { return RET_OK; }
-
-int BiasCPUKernel::Run() {
-  auto prepare_ret = Prepare();
-  if (prepare_ret != RET_OK) {
-    MS_LOG(ERROR) << "Prepare fail!ret: " << prepare_ret;
-    return prepare_ret;
-  }
-  auto in = reinterpret_cast<float *>(inputs_.at(0)->Data());
-  auto bias = reinterpret_cast<float *>(inputs_.at(1)->Data());
-  auto out = reinterpret_cast<float *>(outputs_.at(0)->Data());
-  size_t data_size = inputs_.at(0)->ElementsNum();
-  auto tile_in = new float[data_size];
-  auto tile_bias = new float[data_size];
-  BroadcastAdd(in, bias, tile_in, tile_bias, out, data_size, bias_param_);
-  delete[] tile_in;
-  delete[] tile_bias;
-  return RET_OK;
-}
-
-int BiasCPUKernel::Init() {
-  if (context_->infer_shape_interrupt_ && !context_->running_) {
-    SetNeedReInit();
-    return RET_OK;
-  }
-  auto dims = inputs_[0]->shape();
+int BiasCPUKernel::ReSize() {
+  auto dims = in_tensors_[0]->shape();
   MS_ASSERT(dims.size() <= 5);
   bias_param_->ndim_ = dims.size();
   for (int i = 0; i < bias_param_->ndim_; i++) {
@@ -63,6 +39,32 @@ int BiasCPUKernel::Init() {
   }
   bias_param_->in_shape1_[bias_param_->ndim_ - 1] = dims[bias_param_->ndim_ - 1];
   return RET_OK;
+}
+
+int BiasCPUKernel::Run() {
+  auto prepare_ret = Prepare();
+  if (prepare_ret != RET_OK) {
+    MS_LOG(ERROR) << "Prepare fail!ret: " << prepare_ret;
+    return prepare_ret;
+  }
+  auto in = reinterpret_cast<float *>(in_tensors_.at(0)->Data());
+  auto bias = reinterpret_cast<float *>(in_tensors_.at(1)->Data());
+  auto out = reinterpret_cast<float *>(out_tensors_.at(0)->Data());
+  size_t data_size = in_tensors_.at(0)->ElementsNum();
+  auto tile_in = new float[data_size];
+  auto tile_bias = new float[data_size];
+  BroadcastAdd(in, bias, tile_in, tile_bias, out, data_size, bias_param_);
+  delete[] tile_in;
+  delete[] tile_bias;
+  return RET_OK;
+}
+
+int BiasCPUKernel::Init() {
+  if (!InferShapeDone()) {
+    return RET_OK;
+  }
+
+  return ReSize();
 }
 
 kernel::LiteKernel *CpuBiasFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
