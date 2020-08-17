@@ -1,4 +1,4 @@
-/**
+ /**
  * Copyright 2019 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -28,14 +28,14 @@ class ConvolutionGradFilterCPUKernel : public LiteKernel {
                                           const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx,
                                           const lite::Primitive *primitive)
       : LiteKernel(parameter, inputs, outputs, ctx, primitive) {}
-  ~ConvolutionGradFilterCPUKernel() override { delete workspace; }
+  ~ConvolutionGradFilterCPUKernel() override { delete [] workspace; }
 
   int Init() override;
   int ReSize() override;
   int Run() override;
 
  private:
-  float *workspace;
+  float *workspace = nullptr;
 };
 
 OpParameter *PopulateConvolutionGradFilterParameter(const lite::Primitive *primitive);

@@ -14,20 +14,20 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_PRELU_PARAMETER_H_
-#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_PRELU_PARAMETER_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_NNACL_PRELU_PARAMETER_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_NNACL_PRELU_PARAMETER_H_
 
 #include "nnacl/op_base.h"
 #include "nnacl/quantization/quantize.h"
 
-#define PRELU_OFFSET_MAX_SIZE 4
+#define PRELU_OFFSET_MAX_SIZE 65535
 
 typedef struct PreluParameter {
   OpParameter op_parameter_;
   PreluQuantArg quant_arg;
   double alpha_;
   int thread_count_;
-  int64_t offset_[PRELU_OFFSET_MAX_SIZE];
+  float slope_[PRELU_OFFSET_MAX_SIZE];
   int64_t in_offset_[PRELU_OFFSET_MAX_SIZE];
   int64_t axis_;
   const int *in_shape_;
@@ -36,4 +36,4 @@ typedef struct PreluParameter {
   int element_num;
 } PreluParameter;
 
-#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_PRELU_PARAMETER_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_NNACL_PRELU_PARAMETER_H_

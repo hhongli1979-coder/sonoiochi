@@ -36,6 +36,25 @@ __global__ void CheckValidKernel(const size_t size, const T *box, const T *img_m
   return;
 }
 
+template <typename S>
+__global__ void CheckValidKernel(const size_t size, const unsigned char *box,
+                                 const unsigned char *img_metas, S *valid) {
+  for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < size; i += gridDim.x * blockDim.x) {
+    const size_t left_x = i * 4;
+    const size_t left_y = i * 4 + 1;
+    const size_t right_x = i * 4 + 2;
+    const size_t right_y = i * 4 + 3;
+
+    S valid_flag = false;
+    valid_flag |= !(img_metas[0] * img_metas[2] >= box[right_x] + 1);
+    valid_flag |= !(img_metas[1] * img_metas[2] >= box[right_y] + 1);
+
+    valid[i] = !valid_flag;
+  }
+
+  return;
+}
+
 template <typename T, typename S>
 void CheckValid(const size_t &size, const T *box, const T *img_metas, S *valid, cudaStream_t cuda_stream) {
   CheckValidKernel<<<GET_BLOCKS(size), GET_THREADS, 0, cuda_stream>>>(size, box, img_metas, valid);
@@ -44,4 +63,8 @@ void CheckValid(const size_t &size, const T *box, const T *img_metas, S *valid, 
 template void CheckValid(const size_t &size, const float *box, const float *img_metas, bool *valid,
                          cudaStream_t cuda_stream);
 template void CheckValid(const size_t &size, const half *box, const half *img_metas, bool *valid,
+                         cudaStream_t cuda_stream);
+template void CheckValid(const size_t &size, const short *box, const short *img_metas, bool *valid,  // NOLINT
+                         cudaStream_t cuda_stream);
+template void CheckValid(const size_t &size, const unsigned char *box, const unsigned char *img_metas, bool *valid,
                          cudaStream_t cuda_stream);

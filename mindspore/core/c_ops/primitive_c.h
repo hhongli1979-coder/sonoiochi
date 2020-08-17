@@ -21,17 +21,17 @@
 #include <string>
 #include <vector>
 #include "ir/primitive.h"
+#include "abstract/primitive_infer_map.h"
 #include "ir/value.h"
 namespace mindspore {
 class PrimitiveC : public Primitive {
  public:
   explicit PrimitiveC(const std::string &name) : Primitive(name) {}
+  ~PrimitiveC() = default;
+  AbstractBasePtr Infer(const AbstractBasePtrList &abstract_list);
 
  protected:
-  void InitIOName(const std::vector<std::string> &inputs_name, const std::vector<std::string> &outputs_name) {
-    this->AddAttr("input_names", MakeValue(inputs_name));
-    this->AddAttr("output_names", MakeValue(outputs_name));
-  }
+  void InitIOName(const std::vector<std::string> &inputs_name, const std::vector<std::string> &outputs_name);
 };
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_C_OPS_PRIMITIVE_C_H_

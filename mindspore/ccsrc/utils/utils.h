@@ -182,6 +182,7 @@ constexpr auto kPushOpName = "Push";
 constexpr auto kPullOpName = "Pull";
 constexpr auto kEmbeddingLookupOpName = "EmbeddingLookup";
 constexpr auto kEmbeddingLookupProxyOpName = "EmbeddingLookupProxy";
+constexpr auto kPaddingOpName = "Padding";
 
 // attr key name
 constexpr auto kAttrInputNames = "input_names";
@@ -209,6 +210,7 @@ constexpr auto kAttrDataType = "data_type";
 constexpr auto kAttrActiveTarget = "active_target";
 constexpr auto kAttrActiveStreamList = "active_stream_list";
 constexpr auto kAttrTrueBranchStream = "true_branch_stream";
+constexpr auto kAttrStreamSwitchKind = "stream_switch_kind";
 constexpr auto kAttrEventId = "event_id";
 constexpr auto kAttrDynInput = "dynamic";
 constexpr auto kAttrDynInputSizes = "dyn_input_sizes";
@@ -253,6 +255,10 @@ constexpr auto kAttrInputNums = "inputNums";
 constexpr auto kAttrT = "T";
 constexpr auto kAttrNum = "num";
 constexpr auto kAttrRankSize = "rank_size";
+constexpr auto kAttrPadDimSize = "pad_dim_size";
+constexpr auto kAttrNumSegments = "num_segments";
+constexpr auto kAttrBegin = "begin";
+constexpr auto kAttrSize = "size";
 
 // attr value
 constexpr auto kValueTargetSwitch = "target_switch";
@@ -272,11 +278,14 @@ const int kValueNodeTensorMask = 2;
 // define special index in special node
 constexpr auto kAnfPrimitiveIndex = 0;
 constexpr auto kFirstDataInputIndex = 1;
-constexpr auto kAnfPartialFuncGraphIndex = 1;
 constexpr auto kRealInputNodeIndexInTupleGetItem = 1;
 constexpr auto kInputNodeOutputIndexInTupleGetItem = 2;
 constexpr auto kTupleGetItemInputSize = 3;
 constexpr auto kSwitchInputSize = 4;
+constexpr auto kFirstBranchInSwitch = 2;
+constexpr auto kCallKernelGraphIndex = 1;
+constexpr auto kSwitchTrueKernelGraphIndex = 2;
+constexpr auto kSwitchFalseKernelGraphIndex = 3;
 // index define of control depend
 constexpr auto kControlDependPriorIndex = 1;
 constexpr auto kControlDependBehindIndex = 2;
@@ -377,6 +386,5 @@ static inline uint64_t GetCurrentUSec() {
   do {                                                                                                      \
     MS_LOG(INFO) << #stage << " called " << count_##stage << " times, costs " << total_##stage << " usec."; \
   } while (0)
-
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_UTILS_UTILS_H_

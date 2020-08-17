@@ -27,11 +27,12 @@
 #include "tools/common/storage.h"
 #include "parser/caffe/caffe_converter.h"
 #include "parser/tflite/tflite_converter.h"
-#include "src/common/anf_exporter/anf_exporter.h"
-#include "src/common/anf_importer/import_from_protobuf.h"
+#include "parser/onnx/onnx_converter.h"
+#include "tools/anf_exporter/anf_exporter.h"
+#include "tools/anf_importer/import_from_protobuf.h"
 #include "tools/converter/parser/onnx/onnx.pb.h"
 #include "tools/converter/quantizer/weight_quantizer.h"
-#include "tools/converter/quantizer/post_training.h"
+#include "tools/converter/quantizer/post_training_quantizer.h"
 #include "tools/converter/quantizer/quant_cast.h"
 
 namespace mindspore {
@@ -71,13 +72,13 @@ MetaGraphT *Converter::Convert(const converter::Flags *flag) {
   FuncGraphPtr graph = nullptr;
   if (flag->fmk == converter::FmkType_MS) {
     MS_ASSERT(nullptr != modelImporter);
-    modelImporter->Import();
+    modelImporter->Import(flag->quantType);
     graph = modelImporter->GetResult();
   } else {
     MS_ASSERT(nullptr != modelParser);
     const std::string modelFile = flag->modelFile;
     const std::string weightFile = flag->weightFile;
-    auto meta_graph = modelParser->Parse(modelFile, weightFile);
+    auto meta_graph = modelParser->Parse(modelFile, weightFile, flag->quantType);
     if (meta_graph == nullptr) {
       MS_LOG(ERROR) << "Parse to metaGraph return nullptr";
       return nullptr;
@@ -94,6 +95,7 @@ MetaGraphT *Converter::Convert(const converter::Flags *flag) {
 
   CreateQuantizer(graph, flag);
   if (mQuantizer != nullptr) {
+    mQuantizer->flags = *flag;
     auto status = mQuantizer->DoQuantize(graph);
     if (status != RET_OK) {
       MS_LOG(ERROR) << "Quant failed " << status;
@@ -117,6 +119,7 @@ MetaGraphT *Converter::Convert(const converter::Flags *flag) {
 
   // transform
   transform->SetGraphDef(meta_graph);
+  transform->CreateQuantizer(flag);
   auto status = transform->Transform(*flag);
   if (status != 0) {
     MS_LOG(ERROR) << "FBTransform model failed " << status;
@@ -124,19 +127,21 @@ MetaGraphT *Converter::Convert(const converter::Flags *flag) {
   }
   return meta_graph;
 }
+
 void Converter::CreateQuantizer(FuncGraphPtr funcGraph, const converter::Flags *flags) {
   auto type = flags->quantType;
   switch (type) {
-    case mindspore::schema::QuantType_AwareTrainning: {
+    case mindspore::schema::QuantType_AwareTraining: {
       // mQuantizer.reset(new AwareQuantizer(graphDefT, flags->inputInferenceTypeIn, flags->stdDev, flags->mean));
       break;
     }
-    case mindspore::schema::QuantType_WeightQuant: {
-      MS_LOG(INFO) << "create WeightQuantizer!";
-      mQuantizer.reset(
-        new quant::WeightQuantizer(funcGraph, flags->quantSize, flags->convWeightQuantChannelThreshold, flags->bitNum));
-      break;
-    }
+      //    case mindspore::schema::QuantType_WeightQuant: {
+      //      MS_LOG(INFO) << "create WeightQuantizer!";
+      //      mQuantizer.reset(
+      //        new quant::WeightQuantizer(funcGraph, flags->quantSize, flags->convWeightQuantChannelThreshold,
+      //        flags->bitNum));
+      //      break;
+      //    }
     case mindspore::schema::QuantType_PostTraining: {
       MS_LOG(INFO) << "create PostTrainningQuantizer!";
       mQuantizer.reset(new quant::PostTrainingQuantizer(funcGraph, flags->configFile, 8));
@@ -153,6 +158,9 @@ void Converter::CreateQuantizer(FuncGraphPtr funcGraph, const converter::Flags *
 int RunConverter(int argc, const char **argv) {
   auto flags = new converter::Flags;
   auto status = flags->Init(argc, argv);
+  if (status == RET_SUCCESS_EXIT) {
+    return 0;
+  }
   if (status != 0) {
     MS_LOG(ERROR) << "converter::Flags Init failed: " << status;
     return 1;
@@ -177,6 +185,10 @@ int RunConverter(int argc, const char **argv) {
     case FmkType::FmkType_TFLITE: {
       TfliteConverter tfLiteConverter;
       fb_graph = tfLiteConverter.Convert(flags);
+    } break;
+    case FmkType::FmkType_ONNX: {
+      OnnxConverter onnxConverter;
+      fb_graph = onnxConverter.Convert(flags);
     } break;
     default: {
       MS_LOG(ERROR) << "Unsupported fmkType: " << flags->fmk;

@@ -32,6 +32,10 @@ enum Format : int {
     CKHW,
     KHWC,
     CHWK,
+    HW,
+    HW4,
+    NC,
+    NC4,
     NC4HW4 = 100,
     NUM_OF_FORMAT
 }
@@ -355,6 +359,8 @@ table DetectionPostProcess {
 table FullConnection {
     hasBias: bool;
     axis: int;
+    useAxis: bool;
+    activationType: ActivationType = 0;
 }
 
 // Mean(input_tensor, axis, keep_dims)
@@ -534,6 +540,7 @@ table MatMul {
 
 table CaffePReLU {
     channelShared : bool = false;
+    slope: [float];
 }
 
 table LeakyReLU {
@@ -852,7 +859,7 @@ table OneHot {
 table Lstm{
     bidirection: bool = false;
 }
- 
+
 table PriorBox {
     min_sizes: [int];
     max_sizes: [int];

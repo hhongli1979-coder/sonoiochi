@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """cell"""
+import inspect
 import time
 import gc
 from collections import OrderedDict
@@ -29,7 +30,6 @@ from ..ops.operations import HookBackward
 from ..ops.functional import cast
 from ..parallel._tensor import _load_tensor_by_layout
 from ..common.tensor import Tensor
-
 
 class Cell:
     """
@@ -86,6 +86,7 @@ class Cell:
         self._bprop_debug = False
         self._already_run = False
         self.cell_type = None
+        self._auto_parallel_compile_and_run = False
 
     @property
     def already_run(self):
@@ -147,7 +148,7 @@ class Cell:
 
     def update_cell_type(self, cell_type):
         """
-        Update the current cell type mainly identify if quantization aware training network.
+        The current cell type is updated when a quantization aware training network is encountered.
 
         After being invoked, it can set the cell type to 'cell_type'.
         """
@@ -222,19 +223,27 @@ class Cell:
         else:
             object.__delattr__(self, name)
 
-    def __call__(self, *inputs):
+    def __call__(self, *inputs, **kwargs):
         if context.get_context("mode") == context.GRAPH_MODE:
+            if kwargs:
+                raise ValueError("For 'graph' mode, the outermost network does not support passing "
+                                 "key-value pair parameters and variable key-value pair parameters.")
             out = self.compile_and_run(*inputs)
             return out
+
+        if kwargs:
+            bound_args = inspect.signature(self.construct).bind(*inputs, **kwargs)
+            inputs = bound_args.args
+            kwargs = bound_args.kwargs
         for item in inputs:
             if isinstance(item, numpy.ndarray):
                 raise TypeError("cell inputs should not be numpy array.")
-        orign_grad = []
+        origin_grad = []
         if self.requires_grad is True:
             _pynative_exec.set_grad_flag(True)
-            _pynative_exec.new_graph(self, *inputs)
+            _pynative_exec.new_graph(self, *inputs, **kwargs)
             for cell in self.cells():
-                orign_grad.append(cell.requires_grad)
+                origin_grad.append(cell.requires_grad)
                 cell.set_grad(True)
         else:
             _pynative_exec.set_grad_flag(False)
@@ -251,15 +260,15 @@ class Cell:
         else:
             cast_inputs = inputs
         if self.enable_hook:
-            output = self._hook_construct(*cast_inputs)
+            output = self._hook_construct(*cast_inputs, **kwargs)
         else:
-            output = self.construct(*cast_inputs)
+            output = self.construct(*cast_inputs, **kwargs)
         if isinstance(output, Parameter):
             output = output.data
         if self.requires_grad is True:
-            _pynative_exec.end_graph(self, output, *inputs)
+            _pynative_exec.end_graph(self, output, *inputs, **kwargs)
             for i, cell in enumerate(self.cells()):
-                cell.set_grad(orign_grad[i])
+                cell.set_grad(origin_grad[i])
         self._already_run = True
         return output
 
@@ -374,9 +383,13 @@ class Cell:
             inputs (Function or Cell): inputs of construct method.
         """
         parallel_inputs_run = []
-        if len(inputs) > self._construct_inputs_num:
-            raise ValueError('Len of inputs: {} is bigger than self._construct_inputs_num: {}.'.
-                             format(len(inputs), self._construct_inputs_num))
+        # judge if *args exists in input
+        if self.argspec[1] is not None:
+            prefix = self.argspec[1]
+            for i in range(len(inputs)):
+                key = prefix + str(i)
+                self._construct_inputs_names = self._construct_inputs_names + (key,)
+                self._construct_inputs_num = self._construct_inputs_num + 1
         for i, tensor in enumerate(inputs):
             key = self._construct_inputs_names[i]
             # if input is not used, self.parameter_layout_dict may not contain the key
@@ -400,11 +413,10 @@ class Cell:
 
     def _get_construct_inputs_number_and_name(self):
         """Compute self._construct_inputs_names and self._construct_inputs_num"""
-        import inspect
         from mindspore._extends.parse.parser import get_parse_method_of_class
 
         fn = get_parse_method_of_class(self)
-        inspect.getfullargspec(fn)
+        self.argspec = inspect.getfullargspec(fn)
         self._construct_inputs_num = fn.__code__.co_argcount
         self._construct_inputs_names = fn.__code__.co_varnames
 
@@ -433,6 +445,7 @@ class Cell:
         Returns:
             Object, the result of executing.
         """
+        self._auto_parallel_compile_and_run = True
         _executor.compile(self, *inputs, phase=self.phase, auto_parallel_mode=self._auto_parallel_mode)
 
         if self._auto_parallel_mode:
@@ -440,11 +453,12 @@ class Cell:
                 # get parallel inputs in sink mode, parallel inputs set in _executor.compile
                 parallel_inputs_run = self._parallel_inputs_run
             else:
-                # set parallel inputs in normal mode
-                self._parallel_inputs_run = self._load_inputs(*inputs)
-                parallel_inputs_run = self._parallel_inputs_run
+                parallel_inputs_run = inputs
             return _executor(self, *parallel_inputs_run, phase=self.phase)
         return _executor(self, *inputs, phase=self.phase)
+
+    def auto_parallel_compile_and_run(self):
+        return self._auto_parallel_compile_and_run
 
     def exec_checkpoint_graph(self):
         """Executes saving checkpoint graph operation."""
@@ -517,7 +531,7 @@ class Cell:
             raise TypeError("Child cell type is incorrect.")
         self._cells[child_name] = child
 
-    def construct(self, *inputs):
+    def construct(self, *inputs, **kwargs):
         """
         Defines the computation to be performed.
 
@@ -878,7 +892,7 @@ class Cell:
         self.add_flags(auto_parallel=True)
         self._get_construct_inputs_number_and_name()
 
-    def _hook_construct(self, *inputs):
+    def _hook_construct(self, *inputs, **kwargs):
         """Hook construct method to replace original construct method when hook function enabled."""
         inputs = self._backward_hook(*inputs)
         inputs = self.construct(inputs)
@@ -922,7 +936,7 @@ class GraphKernel(Cell):
     Base class for GraphKernel.
 
     A `GraphKernel` a composite of basic primitives and can be compiled into a fused kernel automatically when
-    context.set_context(enable_graph_kernel=True).
+    enable_graph_kernel in context is set to True.
 
     Examples:
         >>> class Relu(GraphKernel):

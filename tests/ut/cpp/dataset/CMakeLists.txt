@@ -39,6 +39,7 @@ SET(DE_UT_SRCS
         project_op_test.cc
         queue_test.cc
         random_affine_op_test.cc
+        random_color_op_test.cc
         random_crop_op_test.cc
         random_crop_with_bbox_op_test.cc
         random_crop_decode_resize_op_test.cc
@@ -50,16 +51,19 @@ SET(DE_UT_SRCS
         random_resize_op_test.cc
         random_resize_with_bbox_op_test.cc
         random_rotation_op_test.cc
+        random_solarize_op_test.cc
         random_vertical_flip_op_test.cc
         random_vertical_flip_with_bbox_op_test.cc
         rename_op_test.cc
         repeat_op_test.cc
-        skip_op_test.cc
         rescale_op_test.cc
         resize_bilinear_op_test.cc
         resize_op_test.cc
         resize_with_bbox_op_test.cc
+	rgba_to_bgr_op_test.cc
+	rgba_to_rgb_op_test.cc
         schema_test.cc
+        skip_op_test.cc
         shuffle_op_test.cc
         stand_alone_samplers_test.cc
         status_test.cc
@@ -96,7 +100,9 @@ SET(DE_UT_SRCS
         c_api_transforms_test.cc
         c_api_dataset_ops_test.cc
         c_api_dataset_cifar_test.cc
+        c_api_dataset_clue_test.cc
         c_api_dataset_coco_test.cc
+        c_api_dataset_filetext_test.cc
         c_api_dataset_voc_test.cc
         c_api_datasets_test.cc
         c_api_dataset_iterator_test.cc
@@ -104,8 +110,9 @@ SET(DE_UT_SRCS
         sliding_window_op_test.cc
         epoch_ctrl_op_test.cc
         sentence_piece_vocab_op_test.cc
-	swap_red_blue_test.cc
-	distributed_sampler_test.cc
+        solarize_op_test.cc
+        swap_red_blue_test.cc
+        distributed_sampler_test.cc
         )
 
 if (ENABLE_PYTHON)

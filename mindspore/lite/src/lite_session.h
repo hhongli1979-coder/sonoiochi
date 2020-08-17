@@ -27,6 +27,7 @@
 #include "include/context.h"
 #include "src/lite_kernel.h"
 #include "schema/model_generated.h"
+#include "src/executor.h"
 
 namespace mindspore {
 namespace lite {
@@ -36,7 +37,7 @@ class LiteSession : public session::LiteSession {
 
   ~LiteSession() override;
 
-  int Init(Context *context);
+  virtual int Init(Context *context);
 
   void BindThread(bool if_bind) override;
 
@@ -57,13 +58,15 @@ class LiteSession : public session::LiteSession {
   int ConvertTensors(const lite::Model *model);
 
   void InitGraphInOutTensors(const lite::Model *model);
-
+  // init this->inputs_
   void InitGraphInputTensors(const lite::Model *model);
-
+  // init this->input_vec_
+  void InitGraphInputMSTensors(const lite::Model *model);
+  // init this->outputs_
   void InitGraphOutputTensors(const lite::Model *model);
-
+  // init this->input_map_
   void InitGraphInputMap(const lite::Model *model);
-
+  // init this->output_map_
   void InitGraphOutputMap(const lite::Model *model);
 
  protected:
@@ -74,10 +77,13 @@ class LiteSession : public session::LiteSession {
   std::vector<tensor::Tensor *> inputs_;
   // graph output tensors
   std::vector<tensor::Tensor *> outputs_;
+  // graph input MSTensors
+  std::vector<mindspore::tensor::MSTensor *> input_vec_;
   // graph input node name -- input tensors
   std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> input_map_;
   // graph output node name -- output tensors
   std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> output_map_;
+  Executor *executor = nullptr;
 };
 }  // namespace lite
 }  // namespace mindspore
