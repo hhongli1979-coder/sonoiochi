@@ -26,7 +26,7 @@
 #include "src/runtime/kernel/arm/nnacl/fp32_grad/pooling_grad.h"
 
 namespace mindspore {
-class TestPoolingGradFp32 :  public mindspore::Common {
+class TestPoolingGradFp32 :  public mindspore::CommonTest {
  public:
   TestPoolingGradFp32() {}
 };
@@ -163,6 +163,7 @@ TEST_F(TestPoolingGradFp32, MaxPoolingGradFp32) {
   pooling_param->output_channel_ = 3;
   pooling_param->avg_pooling_ = false;
   pooling_param->max_pooling_ = true;
+
   // runtime part
   printf("Calculating runtime cost...\n");
   uint64_t time_avg = 0;
@@ -170,26 +171,25 @@ TEST_F(TestPoolingGradFp32, MaxPoolingGradFp32) {
     pooling_param->output_batch_ * pooling_param->output_channel_ * pooling_param->output_h_ * pooling_param->output_w_;
 
   size_t input_size;
-  std::string i_path = "./test_data/pooling/maxpoolgradfp32_1_i_1_28_28_3.bin";
-  auto ill_data = reinterpret_cast<int64_t *>(mindspore::lite::ReadFile(i_path.c_str(), &input_size));
-  auto i_data = new int[output_data_size];
-  for (uint32_t i = 0; i < output_data_size; i++) {
-    i_data[i] = static_cast<int>(ill_data[i]);
-  }
-
+  std::string i_path = "./test_data/pooling/maxpoolgradfp32_1_x_1_28_28_3.bin";
+  auto in_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(i_path.c_str(), &input_size));
+  
   std::string dy_path = "./test_data/pooling/maxpoolgradfp32_1_dy_1_28_28_3.bin";
   auto dy_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(dy_path.c_str(), &input_size));
+
+  std::string dx_path = "./test_data/pooling/maxpoolgradfp32_1_dx_1_28_28_3.bin";
+  auto dx_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(dx_path.c_str(), &input_size));
 
   auto output_data = new float[output_data_size];
   // warm up loop
   for (int i = 0; i < 3; i++) {
-    MaxPoolingGrad(dy_data, i_data, output_data, pooling_param);
+    MaxPoolingGrad(in_data, dx_data, dy_data, output_data, pooling_param);
   }
 
   int loop_count = 100;
   auto time_start = mindspore::lite::GetTimeUs();
   for (int i = 0; i < loop_count; i++) {
-    MaxPoolingGrad(dy_data, i_data, output_data, pooling_param);
+    MaxPoolingGrad(in_data, dx_data, dy_data, output_data, pooling_param);
   }
   auto time_end = mindspore::lite::GetTimeUs();
   auto cost = time_end - time_start;
@@ -201,7 +201,7 @@ TEST_F(TestPoolingGradFp32, MaxPoolingGradFp32) {
     std::cout << output_data[i] << " ,";
   }
   std::cout << std::endl;
-  std::string output_path = "./test_data/pooling/maxpoolgradfp32_1_dx_1_28_28_3.bin";
+  std::string output_path = "./test_data/pooling/maxpoolgradfp32_1_xgrad_1_28_28_3.bin";
   lite::CompareOutput(output_data, output_path);
 
   // delete input_data;

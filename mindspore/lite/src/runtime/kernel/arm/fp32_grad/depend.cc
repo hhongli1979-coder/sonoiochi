@@ -35,16 +35,17 @@ int DependCPUKernel::Init() {
 int DependCPUKernel::ReSize() { return 0; }
 
 int DependCPUKernel::Run() {
+#if 0
   auto ret = Prepare();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Prepare failed.";
     return RET_ERROR;
   }
-  auto in = reinterpret_cast<float *>(inputs_.at(0)->Data());
-  auto out = reinterpret_cast<float *>(outputs_.at(0)->Data());
+  auto in = reinterpret_cast<float *>(in_tensors_.at(0)->Data());
+  auto out = reinterpret_cast<float *>(out_tensors_.at(0)->Data());
 
-  memcpy(out, in, inputs_.at(0)->Size());
-
+  memcpy(out, in, in_tensors_.at(0)->Size());
+#endif
   return RET_OK;
 }
 

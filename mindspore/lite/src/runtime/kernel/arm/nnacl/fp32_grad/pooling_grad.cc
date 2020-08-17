@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 #include <cstdint>
+#include <vector>
 #include "src/runtime/kernel/arm/nnacl/fp32_grad/pooling_grad.h"
 
 void AvgPoolingGrad(const float *input_ptr, float *output_ptr, PoolingParameter *pooling_param) {
@@ -128,28 +129,56 @@ void MaxPoolingGrad(const float *input_ptr, const float *dx_ptr,const float *dy_
     dxPtr = reinterpret_cast<const float *>(&dx_ptr[(ib * in_h * in_w)]);
     dyPtr = reinterpret_cast<const float *>(&dy_ptr[(ib * in_h * in_w)]);
     
-    for (uint16_t yh = 0; yh < in_h; yh++) {
-      for (uint16_t yw = 0; yw < in_w; yw++) {
-        for (uint16_t ic = 0; ic < channel; ic++) {
-          int idx = (ic*in_h*in_w) + (in_w*yh) + yw;
-          float delta = dyPtr[idx];
-          for (int32_t kh = 0; kh < win_h; kh++) {
-            int xh = yh * stride_h + kh - pad_h;
-            if ((xh < 0) || (xh >= output_h)) {
-              continue;
-            }
-            for (int32_t kw = 0; kw < win_w; kw++) {
-              int xw = yw * stride_w + kw - pad_w;
-              if ((xw < 0) || (xw >= output_w)) {
+    if (1)  {  // nhwc
+      for (uint16_t yh = 0; yh < in_h; yh++) {
+        for (uint16_t yw = 0; yw < in_w; yw++) {
+          for (uint16_t ic = 0; ic < channel; ic++) {
+            int idx = (yw + yh * in_w) * channel + ic;  // (ic*in_h*in_w) + (in_w*yh) + yw;
+            float delta = dyPtr[idx];
+            for (int32_t kh = 0; kh < win_h; kh++) {
+              int xh = yh * stride_h + kh - pad_h;
+              if ((xh < 0) || (xh >= output_h)) {
                 continue;
               }
-              if (inPtr[(ic * output_h * output_w) + (xh * output_w) + xw] == dxPtr[idx])  
-                out[(ic * output_h * output_w) + (xh * output_w) + xw] += delta;
+              for (int32_t kw = 0; kw < win_w; kw++) {
+                int xw = yw * stride_w + kw - pad_w;
+                if ((xw < 0) || (xw >= output_w)) {
+                  continue;
+                }
+                
+                if (inPtr[(xw + output_w * xh) * channel + ic] == dxPtr[idx]) {
+                  out[(xw + output_w * xh) * channel + ic] += delta;
+                }
+              }
             }
           }
         }
       }
     }
-  } 
+    else  {  // nchw
+      for (uint16_t yh = 0; yh < in_h; yh++) {
+        for (uint16_t yw = 0; yw < in_w; yw++) {
+          for (uint16_t ic = 0; ic < channel; ic++) {
+            int idx = (ic*in_h*in_w) + (in_w*yh) + yw;
+            float delta = dyPtr[idx];
+            for (int32_t kh = 0; kh < win_h; kh++) {
+              int xh = yh * stride_h + kh - pad_h;
+              if ((xh < 0) || (xh >= output_h)) {
+                continue;
+              }
+              for (int32_t kw = 0; kw < win_w; kw++) {
+                int xw = yw * stride_w + kw - pad_w;
+                if ((xw < 0) || (xw >= output_w)) {
+                  continue;
+                }
+                if (inPtr[(ic * output_h * output_w) + (xh * output_w) + xw] == dxPtr[idx])  
+                  out[(ic * output_h * output_w) + (xh * output_w) + xw] += delta;
+              }
+            }
+          }
+        }
+      }
+    } 
+  }
   
 }

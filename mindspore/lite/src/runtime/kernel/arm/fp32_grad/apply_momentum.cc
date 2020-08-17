@@ -37,12 +37,12 @@ int ApplyMomentumCPUKernel::Run() {
     return prepare_ret;
   }
 
-  auto weight = reinterpret_cast<float *>(inputs_[0]->Data());
-  auto accumulate = reinterpret_cast<float *>(inputs_[1]->Data());
-  float learning_rate = reinterpret_cast<float *>(inputs_[2]->Data())[0];
-  auto gradient = reinterpret_cast<float *>(inputs_[3]->Data());
-  float moment = reinterpret_cast<float *>(inputs_[4]->Data())[0];
-  size_t elem_num = inputs_[0]->ElementsNum();
+  auto weight = reinterpret_cast<float *>(in_tensors_[0]->Data());
+  auto accumulate = reinterpret_cast<float *>(in_tensors_[1]->Data());
+  float learning_rate = reinterpret_cast<float *>(in_tensors_[2]->Data())[0];
+  auto gradient = reinterpret_cast<float *>(in_tensors_[3]->Data());
+  float moment = reinterpret_cast<float *>(in_tensors_[4]->Data())[0];
+  size_t elem_num = in_tensors_[0]->ElementsNum();
   for (size_t i = 0; i < elem_num; ++i) {
     accumulate[i] = accumulate[i] * moment + gradient[i];
     weight[i] -= accumulate[i] * learning_rate;

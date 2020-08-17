@@ -72,13 +72,12 @@ std::string RealPath(const char *path) {
     MS_LOG(ERROR) << "new resolvedPath failed";
     return "";
   }
-  std::string realPath = realpath(path, resolvedPath.get());
-  if (realPath.empty()) {
-    MS_LOG(ERROR) << "Proto file path is  not valid";
+  char *real_path = realpath(path, resolvedPath.get());
+  if (real_path == nullptr || strlen(real_path) == 0) {
+    MS_LOG(ERROR) << "Proto file path is not valid";
     return "";
   }
   std::string res = resolvedPath.get();
-
   return res;
 }
 
@@ -101,12 +100,17 @@ int WriteToBin(const std::string &file_path, void *data, size_t size) {
 int CompareOutputData(float *output_data, float *correct_data, int data_size) {
   float error = 0;
   for (size_t i = 0; i < data_size; i++) {
+    if (std::isnan(output_data[i])) {
+      printf("result is nan on %d\n", i);
+      return 1;
+    }
     float abs = fabs(output_data[i] - correct_data[i]);
     if (abs > 0.00001) {
       error += abs;
     }
   }
   error /= data_size;
+
   if (error > 0.0001) {
     printf("has accuracy error!\n");
     printf("%f\n", error);
@@ -115,12 +119,12 @@ int CompareOutputData(float *output_data, float *correct_data, int data_size) {
   return 0;
 }
 
-void CompareOutput(float *output_data, std::string file_path) {
+int  CompareOutput(float *output_data, std::string file_path) {
   size_t output_size;
   auto ground_truth = reinterpret_cast<float *>(mindspore::lite::ReadFile(file_path.c_str(), &output_size));
   size_t output_num = output_size / sizeof(float);
   printf("output num : %zu\n", output_num);
-  CompareOutputData(output_data, ground_truth, output_num);
+  return CompareOutputData(output_data, ground_truth, output_num);
 }
 
 // std::string GetAndroidPackageName() {

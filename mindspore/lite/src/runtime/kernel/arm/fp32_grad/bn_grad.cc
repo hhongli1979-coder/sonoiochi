@@ -31,7 +31,7 @@ using mindspore::schema::PrimitiveType_BNGradInput;
 
 namespace mindspore::kernel {
 int BNGradInputCPUKernel::Init() {
-  auto bn_param = reinterpret_cast<bnParameter *>(opParameter);
+  auto bn_param = reinterpret_cast<bnParameter *>(op_parameter_);
   workspace_size = 5 * bn_param->channels;
   workspace = new float[workspace_size];
 
@@ -42,12 +42,12 @@ int BNGradInputCPUKernel::ReSize() { return RET_OK; }
 
 int BNGradInputCPUKernel::Run() {
   // std::cout << "run succ" << std::endl;
-  auto *input_x = inputs_.at(0);
-  auto *input_yt = inputs_.at(1);
-  auto *input_scale = inputs_.at(2);
-  auto *output_grad = outputs_.at(0);
+  auto *input_x = in_tensors_.at(0);
+  auto *input_yt = in_tensors_.at(1);
+  auto *input_scale = in_tensors_.at(2);
+  auto *output_grad = out_tensors_.at(0);
   // Tensor *bias = input[5];
-  auto bn_param = reinterpret_cast<bnParameter *>(opParameter);
+  auto bn_param = reinterpret_cast<bnParameter *>(op_parameter_);
   int batch = bn_param->batch;
   int channels = bn_param->channels;
   int spatial = bn_param->spatial;

@@ -56,6 +56,13 @@ class Primitive {
   bool infer_flag_ = true;
 };
 
+class ROIPooling : public Primitive {
+ public:
+  explicit ROIPooling(schema::Primitive *primitive) : Primitive(primitive) {}
+  const schema::ROIPooling *GetAttribute() const { return this->primitive->value_as_ROIPooling(); }
+  int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) override;
+};
+
 class Conv2D : public Primitive {
  public:
   explicit Conv2D(schema::Primitive *primitive) : Primitive(primitive) {}
@@ -230,7 +237,7 @@ class AddN : public Primitive {
 class Arithmetic : public Primitive {
  public:
   explicit Arithmetic(schema::Primitive *primitive) : Primitive(primitive) {}
-  int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) override;
+  virtual int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) override;
   bool Broadcasting() { return this->broadcasting_; }
   int NDims() { return this->ndim_; }
   std::vector<int> InShape0() { return this->in_shape0_; }
@@ -434,6 +441,7 @@ class RealDiv : public Arithmetic {
 class BiasAdd : public Arithmetic {
  public:
   explicit BiasAdd(schema::Primitive *primitive) : Arithmetic(primitive) {}
+  int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) override;
   const schema::BiasAdd *GetAttribute() const { return this->primitive->value_as_BiasAdd(); }
 };
 
@@ -780,6 +788,12 @@ class Lstm : public Primitive {
   explicit Lstm(schema::Primitive *primitive) : Primitive(primitive) {}
   const schema::Lstm *GetAttribute() const { return this->primitive->value_as_Lstm(); }
   int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) override;
+};
+
+class Elu : public Primitive {
+ public:
+  explicit Elu(schema::Primitive *primitive) : Primitive(primitive) {}
+  const schema::Elu *GetAttribute() const { return this->primitive->value_as_Elu(); }
 };
 
 class EmbeddingLookup : public Primitive {
