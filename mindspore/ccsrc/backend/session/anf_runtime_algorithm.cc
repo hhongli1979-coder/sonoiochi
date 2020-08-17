@@ -341,12 +341,12 @@ size_t AnfRuntimeAlgorithm::GetOutputTensorNum(const AnfNodePtr &node) {
   if (type == nullptr) {
     return 0;
   }
-  if (type->isa<Tuple>()) {
+  if (type->isa<TensorType>() || type->isa<Number>()) {
+    return 1;
+  } else if (type->isa<Tuple>()) {
     auto tuple_type = type->cast<TuplePtr>();
     MS_EXCEPTION_IF_NULL(tuple_type);
     return tuple_type->size();
-  } else if (type->isa<TensorType>() || type->isa<Number>()) {
-    return 1;
   } else if (type->isa<TypeNone>()) {
     return 0;
   } else {
@@ -457,8 +457,11 @@ std::vector<size_t> AnfRuntimeAlgorithm::GetPrevNodeOutputInferShape(const AnfNo
   return AnfRuntimeAlgorithm::GetOutputInferShape(kernel_with_index.first, kernel_with_index.second);
 }
 
-std::vector<size_t> AnfRuntimeAlgorithm::GetOutputDeviceShape(const AnfNodePtr &node, size_t output_idx) {
-  auto format = GetOutputFormat(node, output_idx);
+std::vector<size_t> AnfRuntimeAlgorithm::GetOutputDeviceShape(const AnfNodePtr &node, size_t output_idx,
+                                                              std::string format) {
+  if (format.empty()) {
+    format = GetOutputFormat(node, output_idx);
+  }
   auto infer_shape = GetOutputInferShape(node, output_idx);
   if (infer_shape.empty()) {
     return infer_shape;

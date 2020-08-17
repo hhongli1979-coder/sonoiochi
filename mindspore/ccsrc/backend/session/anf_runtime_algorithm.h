@@ -116,7 +116,7 @@ class AnfRuntimeAlgorithm {
   // get input shapes inferred by ME from input nodes.
   static std::vector<size_t> GetPrevNodeOutputInferShape(const AnfNodePtr &node, size_t input_idx);
   // get output shapes which will built and run in device
-  static std::vector<size_t> GetOutputDeviceShape(const AnfNodePtr &node, size_t output_idx);
+  static std::vector<size_t> GetOutputDeviceShape(const AnfNodePtr &node, size_t output_idx, std::string format = "");
   // get input shapes which will built and run in device
   static std::vector<size_t> GetInputDeviceShape(const AnfNodePtr &node, size_t input_idx);
   // Get Input Padding Axis
