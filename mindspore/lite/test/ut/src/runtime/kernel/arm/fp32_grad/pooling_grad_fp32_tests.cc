@@ -95,7 +95,7 @@ TEST_F(TestPoolingGradFp32, AvgPoolingGradFp32) {
   std::string output_path = "./test_data/pooling/avgpoolgradfp32_1_dx_1_28_28_3.bin";
   lite::CompareOutput(output_data, output_path);
 
-  //delete input_data;
+  delete[] input_data;
   delete[] output_data;
   delete pooling_param;
   MS_LOG(INFO) << "TestAvgPoolingGradFp32 passed";
@@ -122,10 +122,10 @@ TEST_F(TestPoolingGradFp32, AvgPoolingKernelGradFp32) {
   dy_tensor.SetData(input_data);
 
   std::string input1_path = "./test_data/pooling/avgpoolgradfp32_1_x_1_28_28_3.bin";
-  input_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(input1_path.c_str(), &input_size));
+  auto input1_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(input1_path.c_str(), &input_size));
   std::vector<int> dim_x({1, 28, 28, 3});
   lite::tensor::Tensor x_tensor(TypeId::kNumberTypeFloat32, dim_x);
-  x_tensor.SetData(input_data);
+  x_tensor.SetData(input1_data);
 
   std::vector<lite::tensor::Tensor *> inputs = {&dy_tensor, &x_tensor};
 
@@ -150,12 +150,14 @@ TEST_F(TestPoolingGradFp32, AvgPoolingKernelGradFp32) {
   std::string output_path = "./test_data/pooling/avgpoolgradfp32_1_dx_1_28_28_3.bin";
   lite::CompareOutput(output_data, output_path);
 
-  // delete input_data;
+  delete [] input_data;
+  delete [] input1_data;
   delete[] output_data;
   dx_tensor.SetData(nullptr);
   x_tensor.SetData(nullptr);
   dy_tensor.SetData(nullptr);
-  delete pooling_param;
+  // delete pooling_param;
+  delete kernel_obj;
   MS_LOG(INFO) << "TestAvgPoolingGradFp32 passed";
 }
 
@@ -207,8 +209,10 @@ TEST_F(TestPoolingGradFp32, MaxPoolingGradFp32) {
   std::string output_path = "./test_data/pooling/maxpoolgradfp32_1_xgrad_1_28_28_3.bin";
   lite::CompareOutput(output_data, output_path);
 
-  // delete input_data;
+  delete [] in_data;
   delete pooling_param;
+  delete [] dy_data;
+  delete [] dx_data;
   delete[] output_data;
   MS_LOG(INFO) << "TestMaxPoolingGradFp32 passed";
 }
