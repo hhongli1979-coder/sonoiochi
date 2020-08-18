@@ -673,29 +673,23 @@ bool AscendDeviceAddress::LoadMemToHost(bool trans_flag, const std::string &tens
   TensorLoader *tensor_loader = debug_services->tensor_loader();
   // TensorData is freed up in AscendSession class
   auto tensor_data = std::make_shared<mindspore::TensorData>();
-  tensor_data->SetName(tensor_name);
-  tensor_data->SetExecutionOrder(execution_order);
-  tensor_data->SetSlot(slot);
+  auto host_tmp = std::make_shared<std::vector<uint8_t>>(size_);
   if (trans_flag) {
     MS_LOG(INFO) << "E2E tensor name is " << tensor_name;
-    mindspore::tensor::TensorPtr out_tensor = std::make_shared<tensor::Tensor>(host_type, host_shape);
-    size_t host_size = out_tensor->data().nbytes();
-    ret = SyncDeviceToHost(host_shape, host_size, host_type, out_tensor->data_c());
+    ret = SyncDeviceToHost(host_shape, size_, host_type, host_tmp->data());
     if (!ret) {
       MS_LOG(ERROR) << "Copy device mem to host failed";
       return ret;
     }
-    tensor_data->SetTensor(out_tensor);
   } else {
-    mindspore::tensor::TensorPtr out_tensor = std::make_shared<tensor::Tensor>(type_id_, host_shape);
-    size_t host_size = out_tensor->data().nbytes();
-    auto ret_rt_memcpy = rtMemcpy(out_tensor->data_c(), host_size, ptr_, host_size, RT_MEMCPY_DEVICE_TO_HOST);
+    auto ret_rt_memcpy = rtMemcpy(host_tmp->data(), size_, ptr_, size_, RT_MEMCPY_DEVICE_TO_HOST);
     if (ret_rt_memcpy != RT_ERROR_NONE) {
       MS_LOG(ERROR) << "SyncDeviceToHost: rtMemcpy mem size[" << size_ << "] fail, ret[" << ret_rt_memcpy << "]";
     }
     MS_LOG(INFO) << "E2E tensor name is " << tensor_name;
-    tensor_data->SetTensor(out_tensor);
   }
+  tensor_data->SetDebuggerTensor(execution_order, tensor_name, host_shape, TypeIdToType(host_type),
+                                 static_cast<int>(host_type), size_, host_tmp, slot);
   ret = tensor_loader->LoadNewTensor(tensor_data, keep_prev);
   return ret;
 }
