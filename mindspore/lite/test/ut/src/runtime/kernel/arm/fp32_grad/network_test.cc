@@ -13,11 +13,15 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <dirent.h>
 #include <climits>
 #include <cmath>
 #include <iostream>
 #include <fstream>
 #include <memory>
+#include <string>
+#include <functional>
+
 #include "mindspore/lite/schema/inner/model_generated.h"
 #include "mindspore/lite/include/model.h"
 #include "common/common_test.h"
@@ -442,6 +446,53 @@ TEST_F(NetworkTest, tuning_layer) {
   MS_LOG(INFO) << "Passed";
 }
 
+int32_t fileIterator(mindspore::session::TrainSession *session, const std::string &path,
+ std::function<int32_t(mindspore::session::TrainSession *session,
+  const std::string &)> cb) {
+  int32_t res = 0;
+  if (auto dir = opendir(path.c_str())) {
+    while (auto f = readdir(dir)) {
+      if (!f->d_name || f->d_name[0] == '.') continue;
+      if (f->d_type == DT_DIR) fileIterator(session, path + f->d_name + "/", cb);
+
+      if (f->d_type == DT_REG)
+       res |= cb(session, path + f->d_name);
+    }
+    closedir(dir);
+  }
+  return res;
+}
+
+void replaceExt(const std::string &src, std::string &dst) {
+  dst = src.substr(0, src.find_last_of('.')) + ".emb";
+}
+
+int32_t runEffNet(mindspore::session::TrainSession *session, const std::string &in, const std::string &out) {
+  // setup input
+  auto inputs = session->GetInputs();
+  // ASSERT_EQ(inputs.size(), 1);
+  auto inTensor = inputs.at(0);
+  // ASSERT_NE(nullptr, inTensor);
+  float *data = reinterpret_cast<float *>(inTensor->MutableData());
+
+  size_t input_size;
+  float *in_buf =  reinterpret_cast<float *>(lite::ReadFile(in.c_str(), &input_size));
+  // ASSERT_NE(nullptr, data);
+  auto input_data = reinterpret_cast<float *>(in_buf);
+  // ASSERT_EQ(input_size, inTensor->Size());
+  std::copy(input_data, input_data + inTensor->ElementsNum(), data);
+
+  // execute network
+  session->RunGraph();
+
+  // compare outputs
+  auto outputs = session->GetOutputs();
+  auto output = ((outputs.begin())->second);
+  float *output_data = reinterpret_cast<float *>(output.at(0)->MutableData());
+
+  return mindspore::lite::CompareRelativeOutput(output_data, out.c_str());
+}
+
 TEST_F(NetworkTest, efficient_net) {
   const int NUM_OF_INPUTS = 1;
   char *buf = nullptr;
@@ -462,32 +513,51 @@ TEST_F(NetworkTest, efficient_net) {
   ret = session->CompileGraph(model);
   ASSERT_EQ(lite::RET_OK, ret);
   session->eval();
-  
-  auto inputs = session->GetInputs();
-  ASSERT_EQ(inputs.size(), NUM_OF_INPUTS);
-  auto inTensor = inputs.at(0);
-  ASSERT_NE(nullptr, inTensor);
-  float *data = reinterpret_cast<float *>(inTensor->MutableData());
 
-  // fill input
-  std::string input_path = "./test_data/nets/effNet_input_x_1_3_224_224.bin";
-  size_t input_size;
-  char *in_buf = nullptr;
-  ReadFile(input_path.c_str(), &input_size, &in_buf);
-  ASSERT_NE(nullptr, data);
-  auto input_data = reinterpret_cast<float *>(in_buf);
-  ASSERT_EQ(input_size, inTensor->Size());
-  std::copy(input_data, input_data+inTensor->ElementsNum(), data);
+#if 0
+  std::string path = "/opt/share/MiniBinEmbDataset/";
+  auto res = fileIterator(session, path, [](mindspore::session::TrainSession *session, const std::string &in) {
+    int32_t res = 0;
+    if (in.find(".bin") != std::string::npos) {
+      std::string out;
+      replaceExt(in, out);
+      res = runEffNet(session, in, out);
+      std::cout << "input file: " << in << (res ?  " Fail" : " Pass") << std::endl;
+    }
+    return res;
+  });
+#else
+  std::string in = "./test_data/nets/effNet_input_x_1_3_224_224.bin";
+  std::string out = "./test_data/nets/effNet_output_y_1_1000.bin";
+  auto res = runEffNet(session, in, out);
+#endif
+  // auto inputs = session->GetInputs();
+  // ASSERT_EQ(inputs.size(), NUM_OF_INPUTS);
+  // auto inTensor = inputs.at(0);
+  // ASSERT_NE(nullptr, inTensor);
+  // float *data = reinterpret_cast<float *>(inTensor->MutableData());
 
-  // execute network
-  ret = session->RunGraph();
+  // // fill input
+  // std::string input_path = "./test_data/nets/effNet_input_x_1_3_224_224.bin";
+  // // std::string input_path = "/opt/share/MiniBinEmbDataset/2_pet/n02099601_3111.bin";
+  // size_t input_size;
+  // char *in_buf = nullptr;
+  // ReadFile(input_path.c_str(), &input_size, &in_buf);
+  // ASSERT_NE(nullptr, data);
+  // auto input_data = reinterpret_cast<float *>(in_buf);
+  // ASSERT_EQ(input_size, inTensor->Size());
+  // std::copy(input_data, input_data+inTensor->ElementsNum(), data);
 
-  // compare outputs
-  std::string output_path = "./test_data/nets/effNet_output_y_1_1000.bin";
-  auto outputs = session->GetOutputs();
-  auto output = ((outputs.begin())->second);
-  float* output_data = reinterpret_cast<float *>(output.at(0)->MutableData());
-  int res = lite::CompareRelativeOutput(output_data, output_path);
+  // // execute network
+  // ret = session->RunGraph();
+
+  // // compare outputs
+  // std::string output_path = "./test_data/nets/effNet_output_y_1_1000.bin";
+  // // std::string output_path = "/opt/share/MiniBinEmbDataset/2_pet/n02099601_3111.emb";
+  // auto outputs = session->GetOutputs();
+  // auto output = ((outputs.begin())->second);
+  // float* output_data = reinterpret_cast<float *>(output.at(0)->MutableData());
+  // int res = lite::CompareRelativeOutput(output_data, output_path);
   ASSERT_EQ(res, 0);
 }
 
