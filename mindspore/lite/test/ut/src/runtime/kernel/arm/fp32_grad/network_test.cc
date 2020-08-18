@@ -27,7 +27,7 @@
 #include "include/errorcode.h"
 #include "utils/log_adapter.h"
 #include "src/common/file_utils.h"
-
+#include "src/common/file_utils_ext.h"
 
 namespace mindspore {
 class NetworkTest : public mindspore::CommonTest {
@@ -453,15 +453,23 @@ TEST_F(NetworkTest, efficient_net) {
   context->device_ctx_.type = lite::DT_CPU;
   context->cpu_bind_mode_ = lite::NO_BIND;
   context->thread_num_ = 1;
-  auto session = lite::LiteSession::CreateSession(context);
-  auto ret = session->CompileGraph(model);
+
+
+  auto session = new mindspore::session::TrainSession();
+  ASSERT_NE(session, nullptr);
+  auto ret = session->Init(context);
   ASSERT_EQ(lite::RET_OK, ret);
+  ret = session->CompileGraph(model);
+  ASSERT_EQ(lite::RET_OK, ret);
+  session->eval();
+  
   auto inputs = session->GetInputs();
   ASSERT_EQ(inputs.size(), NUM_OF_INPUTS);
   auto inTensor = inputs.at(0);
   ASSERT_NE(nullptr, inTensor);
   float *data = reinterpret_cast<float *>(inTensor->MutableData());
 
+  // fill input
   std::string input_path = "./test_data/nets/effNet_input_x_1_3_224_224.bin";
   size_t input_size;
   char *in_buf = nullptr;
@@ -469,14 +477,18 @@ TEST_F(NetworkTest, efficient_net) {
   ASSERT_NE(nullptr, data);
   auto input_data = reinterpret_cast<float *>(in_buf);
   ASSERT_EQ(input_size, inTensor->Size());
-  std::copy(input_data,input_data+input_size,data);
+  std::copy(input_data, input_data+inTensor->ElementsNum(), data);
+
+  // execute network
   ret = session->RunGraph();
 
+  // compare outputs
   std::string output_path = "./test_data/nets/effNet_output_y_1_1000.bin";
   auto outputs = session->GetOutputs();
-  float *output_data = reinterpret_cast<float *>(outputs.at("Default/act1-Swish/Mul-op999")[0]->MutableData());
-  int res = lite::CompareOutput(output_data, output_path);
-  ASSERT_EQ(res,0);
+  auto output = ((outputs.begin())->second);
+  float* output_data = reinterpret_cast<float *>(output.at(0)->MutableData());
+  int res = lite::CompareRelativeOutput(output_data, output_path);
+  ASSERT_EQ(res, 0);
 }
 
 }  // namespace mindspore
