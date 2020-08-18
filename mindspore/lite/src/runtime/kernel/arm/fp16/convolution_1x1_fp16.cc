@@ -81,7 +81,8 @@ int Convolution1x1FP16CPUKernel::InitWeightBias() {
       return RET_ERROR;
     }
     memset(bias_data_, 0, matmul_param_->col_8_ * sizeof(float16_t));
-    memcpy(bias_data_, in_tensors_[2]->Data(), conv_param_->output_channel_ * sizeof(float16_t));
+    Float32ToFloat16(reinterpret_cast<float *>(in_tensors_[2]->Data()), reinterpret_cast<float16_t *>(bias_data_),
+                     conv_param_->output_channel_);
   } else {
     bias_data_ = nullptr;
   }
@@ -98,6 +99,23 @@ int Convolution1x1FP16CPUKernel::InitWeightBias() {
 }
 
 int Convolution1x1FP16CPUKernel::Init() {
+  if (!InferShapeDone()) {
+    return RET_OK;
+  }
+  return ReSize();
+}
+
+int Convolution1x1FP16CPUKernel::ReSize() {
+  FreeTmpBuffer();
+  if (fp16_weight_ != nullptr) {
+    free(fp16_weight_);
+    fp16_weight_ = nullptr;
+  }
+  if (input_ptr_ != nullptr) {
+    free(input_ptr_);
+    input_ptr_ = nullptr;
+  }
+
   auto ret = ConvolutionBaseCPUKernel::Init();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ConvolutionBase init failed.";
@@ -116,35 +134,6 @@ int Convolution1x1FP16CPUKernel::Init() {
   ret = InitWeightBias();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init weight bias failed.";
-    return ret;
-  }
-  return RET_OK;
-}
-
-int Convolution1x1FP16CPUKernel::ReSize() {
-  if (fp16_weight_ != nullptr) {
-    free(fp16_weight_);
-  }
-  if (input_ptr_ != nullptr) {
-    free(input_ptr_);
-  }
-  if (weight_ptr_ != nullptr) {
-    free(weight_ptr_);
-  }
-
-  auto ret = ConvolutionBaseCPUKernel::Init();
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "ConvolutionBase init failed.";
-    return ret;
-  }
-  ret = InitMatmulParam();
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Init matmul param failed.";
-    return ret;
-  }
-  ret = InitConv1x1Param();
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Init conv1x1 param failed.";
     return ret;
   }
   return RET_OK;

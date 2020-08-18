@@ -249,6 +249,10 @@ table PoolingGrad {
 table Shape {
 }
 
+table ConstantOfShape{
+    value: float = 0;
+}
+
 table Nchw2Nhwc {
 
 }
@@ -581,11 +585,6 @@ table Cast {
     dstT: int;
 }
 
-table Fp16Cast {
-    srcT: int;
-    dstT: int;
-}
-
 table QuantDTypeCast {
     srcT: int;
     dstT: int;
@@ -876,12 +875,6 @@ table SpaceToBatchND {
     blockShape : [int];
     paddings : [int];
 }
-
-table TopKV2 {
-    k : [int];
-    sorted : bool = true;
-}
-
 
 table MakeTuple {
 }

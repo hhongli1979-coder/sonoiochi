@@ -17,17 +17,7 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_NNACL_FP32_SLICE_H_
 
 #include "nnacl/op_base.h"
-#define SLICE_SHAPE_MAX_SIZE 4
-
-typedef struct SliceParameter {
-  OpParameter op_parameter_;
-  int32_t begin_[SLICE_SHAPE_MAX_SIZE];
-  int32_t end_[SLICE_SHAPE_MAX_SIZE];
-  int32_t size_[SLICE_SHAPE_MAX_SIZE];
-  int32_t shape_[SLICE_SHAPE_MAX_SIZE];
-  int32_t param_length_;
-  int32_t thread_id_;
-} SliceParameter;
+#include "nnacl/slice_parameter.h"
 
 #ifdef __cplusplus
 extern "C" {

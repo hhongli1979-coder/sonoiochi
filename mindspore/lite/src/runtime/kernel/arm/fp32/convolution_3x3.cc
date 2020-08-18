@@ -54,13 +54,13 @@ int Convolution3x3CPUKernel::InitWeightBias() {
   int iC4 = UP_DIV(input_channel, C4NUM);
   int oC4 = UP_DIV(output_channel, C4NUM);
   int oc_block, oc_block_num;
-// #ifdef ENABLE_ARM32
-//   oc_block = C4NUM;
-//   oc_block_num = UP_DIV(output_channel, C4NUM);
-// #else
+  // #ifdef ENABLE_ARM32
+  //   oc_block = C4NUM;
+  //   oc_block_num = UP_DIV(output_channel, C4NUM);
+  // #else
   oc_block = C8NUM;
   oc_block_num = UP_DIV(output_channel, C8NUM);
-// #endif
+  // #endif
   const int k_plane = 16;
   // init weight
   size_t transformed_size = iC4 * C4NUM * oc_block_num * oc_block * k_plane * sizeof(float);
@@ -151,71 +151,39 @@ int Convolution3x3CPUKernel::InitTmpBuffer() {
 void Convolution3x3CPUKernel::ConfigInputOutput() {
   auto output_tensor = out_tensors_.at(kOutputIndex);
   output_tensor->SetFormat(schema::Format_NHWC);
-
-  auto input_tensor = in_tensors_.at(kInputIndex);
-  auto ret = CheckLayout(input_tensor);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Check layout failed.";
-    return;
-  }
-// #ifdef ENABLE_ARM32
-//   gemm_func_ = IndirectGemmFp32_8x4;
-// #else
+  // #ifdef ENABLE_ARM32
+  //   gemm_func_ = IndirectGemmFp32_8x4;
+  // #else
   gemm_func_ = IndirectGemmFp32_8x8;
-// #endif
+  // #endif
 }
 
 int Convolution3x3CPUKernel::Init() {
-  if (context_->infer_shape_interrupt_ && !context_->running_) {
-    set_need_reinit();
+    if (!InferShapeDone()) {
     return RET_OK;
   }
+  return ReSize();
+}
+
+int Convolution3x3CPUKernel::ReSize() {
+  FreeTmpBuffer();
+
   auto ret = ConvolutionBaseCPUKernel::Init();
   if (ret != RET_OK) {
-    MS_LOG(ERROR) << "ConvolutionBase init failed.";
+    MS_LOG(ERROR) << "ConvolutionBase init failed.ret: " << ret;
     return RET_ERROR;
   }
   ret = InitWeightBias();
   if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Init weight bias failed.";
+    MS_LOG(ERROR) << "Init weight bias failed.ret: " << ret;
     return RET_ERROR;
   }
   ret = InitTmpBuffer();
   if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Init tmp buffer failed.";
+    MS_LOG(ERROR) << "Init tmp buffer failed.ret: " << ret;
     return RET_ERROR;
   }
   ConfigInputOutput();
-  return RET_OK;
-}
-
-int Convolution3x3CPUKernel::ReSize() {
-  if (tile_buffer_ != nullptr) {
-    free(tile_buffer_);
-  }
-  if (block_unit_buffer_ != nullptr) {
-    free(block_unit_buffer_);
-  }
-  if (tmp_dst_buffer_ != nullptr) {
-    free(tmp_dst_buffer_);
-  }
-  if (nhwc4_input_ != nullptr) {
-    free(nhwc4_input_);
-  }
-  if (nc4hw4_out_ != nullptr) {
-    free(nc4hw4_out_);
-  }
-
-  auto ret = ConvolutionBaseCPUKernel::Init();
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "ConvolutionBase init failed.";
-    return RET_ERROR;
-  }
-  ret = InitTmpBuffer();
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Init tmp buffer failed.";
-    return RET_ERROR;
-  }
   return RET_OK;
 }
 
@@ -252,7 +220,7 @@ int Convolution3x3CPUKernel::Run() {
   int in_h = conv_param_->input_h_;
   int in_w = conv_param_->input_w_;
   int in_channel = conv_param_->input_channel_;
-  convert_func_(ori_input_data, nhwc4_input_, in_batch, in_h * in_w, in_channel);
+  PackNHWCToNHWC4Fp32(ori_input_data, nhwc4_input_, in_batch, in_h * in_w, in_channel);
 
   int error_code = LiteBackendParallelLaunch(Convolution3x3Impl, this, thread_count_);
   if (error_code != RET_OK) {

@@ -63,7 +63,7 @@ TEST_F(TestROIPoolingFp32, Simple) {
   std::vector<int> c_shape = {2, 2, 2, 1};
   int total_size = ROIPoolingTestInit(&inputs_, &outputs_, a, b, a_shape, b_shape, c_shape);
   auto ctx = new lite::Context;
-  ctx->thread_num_ = 1;
+  ctx->thread_num_ = 3;
   kernel::ROIPoolingCPUKernel *op =
     new kernel::ROIPoolingCPUKernel(reinterpret_cast<OpParameter *>(param), inputs_, outputs_, ctx, nullptr);
   op->Init();

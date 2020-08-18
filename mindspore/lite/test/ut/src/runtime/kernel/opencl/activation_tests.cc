@@ -125,10 +125,11 @@ int RunSubGraphOpenCLKernel(const std::vector<lite::tensor::Tensor *> &inputs,
     MS_LOG(ERROR) << "Run SubGraphOpenCLKernel error.";
     return RET_ERROR;
   }
+  delete sub_graph;
   return RET_OK;
 }
 
-TEST_F(TestActivationOpenCL, LeakyReluFp32_dim4) {
+TEST_F(TestActivationOpenCL, ActivationFp32_dim4) {
   MS_LOG(INFO) << "Begin test:";
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
   ocl_runtime->Init();
@@ -180,6 +181,7 @@ TEST_F(TestActivationOpenCL, LeakyReluFp32_dim4) {
 
   delete input_tensor;
   delete output_tensor;
+  lite::opencl::OpenCLRuntime::DeleteInstance();
   return;
 }
 }  // namespace mindspore
