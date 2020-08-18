@@ -446,7 +446,7 @@ TEST_F(NetworkTest, efficient_net) {
   const int NUM_OF_INPUTS = 1;
   char *buf = nullptr;
   size_t net_size = 0;
-  std::string net = "./test_data/nets/efficientnet_b0_f.pb.fbs.ms";
+  std::string net = "./test_data/nets/efficientnet_b0_f.ms";
   ReadFile(net.c_str(), &net_size, &buf);
   auto model = lite::Model::Import(buf, net_size);
   auto context = new lite::Context;
