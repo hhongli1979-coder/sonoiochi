@@ -95,7 +95,7 @@ STATUS BroadCastQuantParam(schema::MetaGraphT *graphT, const std::unique_ptr<CNo
 static const std::vector<schema::PrimitiveType> nhwcOpList = {
 #ifdef SUPPORT_TRAIN
   schema::PrimitiveType_Conv2DGradFilter, schema::PrimitiveType_Conv2DGradInput,
-  schema::PrimitiveType_PoolingGrad,
+  schema::PrimitiveType_PoolingGrad, schema::BiasGrad,
 #endif
   schema::PrimitiveType_Conv2D,          schema::PrimitiveType_DeConv2D,
   schema::PrimitiveType_DepthwiseConv2D, schema::PrimitiveType_DeDepthwiseConv2D,
