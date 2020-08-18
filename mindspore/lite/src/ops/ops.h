@@ -444,10 +444,9 @@ class RealDiv : public Arithmetic {
   const schema::RealDiv *GetAttribute() const { return this->primitive->value_as_RealDiv(); }
 };
 
-class BiasAdd : public Arithmetic {
+class BiasAdd : public Primitive {
  public:
-  explicit BiasAdd(schema::Primitive *primitive) : Arithmetic(primitive) {}
-  int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) override;
+  explicit BiasAdd(schema::Primitive *primitive) : Primitive(primitive) {}
   const schema::BiasAdd *GetAttribute() const { return this->primitive->value_as_BiasAdd(); }
 };
 

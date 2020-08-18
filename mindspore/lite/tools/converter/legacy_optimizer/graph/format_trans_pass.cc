@@ -158,10 +158,10 @@ STATUS FormatTransPass::DoNodeInoutFormatTrans(schema::MetaGraphT *graph) {
       MS_LOG(ERROR) << "Op should have " << kMinInputNum << " input tensor at least";
       return RET_ERROR;
     }
-    if (node->outputIndex.size() != kOutputNum) {
-      MS_LOG(ERROR) << "Op should have " << kOutputNum << " output tensor";
-      return RET_ERROR;
-    }
+    // if (node->outputIndex.size() != kOutputNum) { Haim FixMe TODO XXX
+    //   MS_LOG(ERROR) << "Op should have " << kOutputNum << " output tensor";
+    //   return RET_ERROR;
+    // }
     STATUS status;
 
     if (IsContain(GetNhwcDualInputOpList(), GetCNodeTType(**iter))) {

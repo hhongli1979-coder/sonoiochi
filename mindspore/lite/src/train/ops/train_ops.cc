@@ -74,10 +74,6 @@ int ApplyMomentum::InferShape(std::vector<tensor::Tensor *> inputs, std::vector<
 }
 
 int SoftmaxCrossEntropy::InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) {
-  // if (1 != inputs.size()) {
-  // MS_LOG(ERROR) << "SoftmaxCrossEntropy should have one input";
-  // return RET_ERROR;
-  // }
   if (1 > outputs.size()) {
     MS_LOG(ERROR) << "SoftmaxCrossEntropy should have at least one output";
     return RET_ERROR;
@@ -112,6 +108,7 @@ int Conv2DGradFilter::InferShape(std::vector<tensor::Tensor *> inputs, std::vect
     return RET_ERROR;
   }
 
+  auto *in0 = inputs.at(0);
   auto *in = inputs.at(2);
   MS_ASSERT(out != nullptr);
 
@@ -123,6 +120,8 @@ int Conv2DGradFilter::InferShape(std::vector<tensor::Tensor *> inputs, std::vect
   auto *out = outputs.at(0);
   MS_ASSERT(out != nullptr);
   out->set_shape(output_shape);
+  out->set_data_type(in0->data_type());
+  out->SetFormat(in0->GetFormat());
 
   return RET_OK;
 }
@@ -144,16 +143,15 @@ int ReshapeGrad::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<t
   bool flatten = true;
   std::vector<int> output_shape;
   // Sometime we get Constant as seccond input -- we need to reimplement in C
-  if (inputs_.size() > kSingleNum)
-  {
+  if (inputs_.size() > kSingleNum)  {
     int* out_shape = reinterpret_cast<int *>(inputs_[1]->Data());
     int new_size = inputs_[1]->ElementsNum();
     if ((new_size > 1) && (out_shape[1] != -1)) {
       flatten = false;
       for (int i=0; i < new_size; i++)
-	output_shape.push_back(out_shape[i]);
+        output_shape.push_back(out_shape[i]);
     }
-  }    
+  }
 
   if (flatten) {
     auto input_shape = input->shape();
@@ -182,6 +180,7 @@ int Conv2DGradInput::InferShape(std::vector<tensor::Tensor *> inputs, std::vecto
     return RET_ERROR;
   }
 
+  auto *in0 = inputs.at(0);
   auto *in = inputs.at(2);
   MS_ASSERT(out != nullptr);
 
@@ -193,6 +192,8 @@ int Conv2DGradInput::InferShape(std::vector<tensor::Tensor *> inputs, std::vecto
   auto *out = outputs.at(0);
   MS_ASSERT(out != nullptr);
   out->set_shape(output_shape);
+  out->set_data_type(in0->data_type());
+  out->SetFormat(in0->GetFormat());
 
   return RET_OK;
 }
