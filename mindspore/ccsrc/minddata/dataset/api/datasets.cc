@@ -26,6 +26,7 @@
 #include "minddata/dataset/engine/datasetops/source/clue_op.h"
 #include "minddata/dataset/engine/datasetops/source/coco_op.h"
 #include "minddata/dataset/engine/datasetops/source/csv_op.h"
+#include "minddata/dataset/engine/datasetops/filter_op.h"
 #include "minddata/dataset/engine/datasetops/source/image_folder_op.h"
 #include "minddata/dataset/engine/datasetops/source/manifest_op.h"
 #include "minddata/dataset/engine/datasetops/source/mnist_op.h"
@@ -52,6 +53,7 @@
 #include "minddata/dataset/core/config_manager.h"
 #include "minddata/dataset/util/random.h"
 #include "minddata/dataset/util/path.h"
+#include "pybind11/embed.h"
 
 namespace mindspore {
 namespace dataset {
@@ -65,6 +67,17 @@ namespace api {
       return {};                  \
     }                             \
   } while (false)
+
+// The python interpreter for c++ api
+static std::unique_ptr<py::scoped_interpreter> py_interpreter;
+static std::unique_ptr<py::gil_scoped_release> py_gil_release;
+
+void Dataset::InitInitPyInterpreter() {
+  if (!py_interpreter) {
+    py_interpreter = std::move(std::make_unique<py::scoped_interpreter>());
+    py_gil_release = std::move(std::make_unique<py::gil_scoped_release>());
+  }
+}
 
 // Function to create the iterator, which will build and launch the execution tree.
 std::shared_ptr<Iterator> Dataset::CreateIterator(std::vector<std::string> columns) {
@@ -266,6 +279,15 @@ std::shared_ptr<BatchDataset> Dataset::Batch(int32_t batch_size, bool drop_remai
 // Function to create a Concat dataset
 std::shared_ptr<ConcatDataset> Dataset::Concat(const std::vector<std::shared_ptr<Dataset>> &datasets) {
   auto ds = std::make_shared<ConcatDataset>(datasets);
+  ds->children.push_back(shared_from_this());
+
+  return ds->ValidateParams() ? ds : nullptr;
+}
+
+// Function to create a Filter dataset
+std::shared_ptr<FilterDataset> PYBIND11_EXPORT Dataset::Filter(py::function predicate_func, const std::vector<std::string> &in_col_names) {
+  auto ds = std::make_shared<FilterDataset>(std::move(predicate_func), in_col_names);
+
   ds->children.push_back(shared_from_this());
 
   return ds->ValidateParams() ? ds : nullptr;
@@ -1475,6 +1497,27 @@ std::vector<std::shared_ptr<DatasetOp>> ConcatDataset::Build() {
   std::vector<std::shared_ptr<DatasetOp>> node_ops;
 
   node_ops.push_back(std::make_shared<ConcatOp>(connector_que_size_));
+  return node_ops;
+}
+
+// Function to build ConcatOp
+FilterDataset::FilterDataset(py::function predicate_func, const std::vector<std::string> &in_col_names)
+: predicate_func_(std::move(predicate_func)),
+  in_columns_(in_col_names){}
+
+bool FilterDataset::ValidateParams() {
+  return true;
+}
+
+std::vector<std::shared_ptr<DatasetOp>> FilterDataset::Build() {
+  if (!py_interpreter) {
+    py_interpreter = std::move(std::make_unique<py::scoped_interpreter>());
+    py_gil_release = std::move(std::make_unique<py::gil_scoped_release>());
+  }
+  // A vector containing shared pointer to the Dataset Ops that this object will create
+  std::vector<std::shared_ptr<DatasetOp>> node_ops;
+  node_ops.push_back(std::make_shared<FilterOp>(std::move(in_columns_), num_workers_, connector_que_size_,
+                                                predicate_func_));
   return node_ops;
 }
 
