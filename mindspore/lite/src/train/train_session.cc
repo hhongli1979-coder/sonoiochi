@@ -38,7 +38,7 @@ int TrainSession::CompileGraph(lite::Model *model) {
 
 void* TrainSession::ExportToBuf(void* buf, size_t *len) const {
   auto train_model_impl = (dynamic_cast<lite::train::TrainModelImpl*>(model_->model_impl()));
-  train_model_impl->ExportToBuf(buf, len);
+  return train_model_impl->ExportToBuf(buf, len);
 }
 
 
@@ -95,7 +95,7 @@ void TrainSession::eval() {
   train_mode_ = false;
   kernel::LiteKernel* last_kernel = nullptr;
   // We should get in_kernels and then get all last kernels
-  ext_output_map_.clear();
+  ext_output_map_ = output_map_;
   for (auto kernel : this->kernels_) {
     if ((dynamic_cast<const kernel::LossKernel*>(kernel) != nullptr) &&
         (last_kernel != nullptr)) {
