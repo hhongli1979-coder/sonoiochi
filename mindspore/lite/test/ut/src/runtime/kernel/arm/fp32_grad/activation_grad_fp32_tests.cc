@@ -73,9 +73,9 @@ TEST_F(TestActGradFp32, ReluGradFp32) {
 
   EXPECT_EQ(res, 0);
 
-  // delete input_data;
-  delete[] output_data;
-  // delete yt_data;
+  delete [] input_data;
+  delete [] output_data;
+  delete [] yt_data;
 
   MS_LOG(INFO) << "ReluGradFp32 passed";
 }
@@ -119,9 +119,9 @@ TEST_F(TestActGradFp32, Relu6GradFp32) {
 
   EXPECT_EQ(res, 0);
 
-  // delete input_data;
+  delete [] input_data;
   delete[] output_data;
-  // delete yt_data;
+  delete [] yt_data;
 
   MS_LOG(INFO) << "Relu6GradFp32 passed";
 }
@@ -165,9 +165,9 @@ TEST_F(TestActGradFp32, LReluGradFp32) {
 
   EXPECT_EQ(res, 0);
 
-  // delete input_data;
+  delete [] input_data;
   delete[] output_data;
-  // delete yt_data;
+  delete [] yt_data;
 
   MS_LOG(INFO) << "LReluGradFp32 passed";
 }
@@ -212,9 +212,9 @@ TEST_F(TestActGradFp32, SigmoidGradFp32) {
   EXPECT_EQ(res, 0);
   // lite::CompareOutput(output_data, output_path);
 
-  // delete input_data;
+  delete [] input_data;
   delete[] output_data;
-  // delete yt_data;
+  delete [] yt_data;
 
   MS_LOG(INFO) << "SigmoidGradFp32 passed";
 }
@@ -258,9 +258,9 @@ TEST_F(TestActGradFp32, tanhGradFp32) {
 
   EXPECT_EQ(res, 0);
 
-  // delete input_data;
+  delete [] input_data;
   delete[] output_data;
-  // delete yt_data;
+  delete [] yt_data;
   MS_LOG(INFO) << "TanhGradFp32 passed";
 }
 
@@ -304,9 +304,9 @@ TEST_F(TestActGradFp32, hswishGradFp32) {
 
   EXPECT_EQ(res, 0);
 
-  // delete input_data;
-  delete[] output_data;
-  // delete yt_data;
+  delete [] input_data;
+  delete [] output_data;
+  delete [] yt_data;
   MS_LOG(INFO) << "hswishGradFp32 passed";
 }
 

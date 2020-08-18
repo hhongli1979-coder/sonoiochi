@@ -132,12 +132,11 @@ TEST_F(TestConvolutionGradFp32, ConvFp32FilterGrad) {
 
   EXPECT_EQ(res, 0);
 
-  // delete input_data;
-  // delete dy_data;
-  // delete [] dw_data;
+  delete [] input_data;
+  delete [] dy_data;
+  delete [] dw_data;
   delete kernel;
   // delete conv_param;
-  delete [] dw_data;
   dw_tensor.SetData(nullptr);
   x_tensor.SetData(nullptr);
   dy_tensor.SetData(nullptr);
@@ -200,6 +199,8 @@ TEST_F(TestConvolutionGradFp32, ConvFp32InputGrad) {
   auto res = lite::CompareRelativeOutput(dx_data, output_path);
   EXPECT_EQ(res, 0);
   delete [] dx_data;
+  delete [] w_data;
+  delete [] dy_data;
   w_tensor.SetData(nullptr);
   dy_tensor.SetData(nullptr);
   dx_tensor.SetData(nullptr);
@@ -264,8 +265,8 @@ TEST_F(TestConvolutionGradFp32, ConvFp32GroupFilterGrad) {
   auto res = lite::CompareRelativeOutput(dw_data, output_path);
   EXPECT_EQ(res, 0);
 
-  // delete input_data;
-  // delete dy_data;
+  delete [] input_data;
+  delete [] dy_data;
   delete [] dw_data;
   dw_tensor.SetData(nullptr);
   x_tensor.SetData(nullptr);
@@ -331,9 +332,12 @@ TEST_F(TestConvolutionGradFp32, ConvFp32GroupInputGrad) {
   auto res = lite::CompareRelativeOutput(dx_data, output_path);
   EXPECT_EQ(res, 0);
   delete [] dx_data;
+  delete [] w_data;
+  delete [] dy_data;
   dx_tensor.SetData(nullptr);
   w_tensor.SetData(nullptr);
   dy_tensor.SetData(nullptr);
+
   delete kernel;
   // delete conv_param;
   MS_LOG(INFO) << "TestConvolutionGradFp32 Filter Grad passed";
@@ -394,8 +398,8 @@ TEST_F(TestConvolutionGradFp32, ConvFp32GroupDilationFilterGrad) {
   std::string output_path = "./test_data/conv/convfp32_dw_g3_d2_18_3_3_3.bin";
   auto res = lite::CompareRelativeOutput(dw_data, output_path);
   EXPECT_EQ(res, 0);
-  // delete input_data;
-  // delete dy_data;
+  delete [] input_data;
+  delete [] dy_data;
   delete [] dw_data;
   dw_tensor.SetData(nullptr);
   dy_tensor.SetData(nullptr);
@@ -461,6 +465,8 @@ TEST_F(TestConvolutionGradFp32, ConvFp32GroupDilationInputGrad) {
   auto res = lite::CompareRelativeOutput(dx_data, output_path);
   EXPECT_EQ(res, 0);
   delete [] dx_data;
+  delete [] w_data;
+  delete [] dy_data;
   dx_tensor.SetData(nullptr);
   dy_tensor.SetData(nullptr);
   w_tensor.SetData(nullptr);
@@ -537,6 +543,8 @@ TEST_F(TestConvolutionGradFp32, ConvGroupDilation) {
   EXPECT_EQ(res, 0);
 
   delete [] y_data;
+  delete [] x_data;
+  delete [] w_data;
   x_tensor.SetData(nullptr);
   y_tensor.SetData(nullptr);
   w_tensor.SetData(nullptr);
