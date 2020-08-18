@@ -485,7 +485,7 @@ std::string Tensor::ToString() const {
   auto dtype = Dtype();
   MS_EXCEPTION_IF_NULL(dtype);
   data_sync();
-  buf << "Tensor(shape=" << ShapeToString(shape_) << ", dtype=" << dtype->ToString() << ",\n";
+  buf << "Tensor(shape=" << ShapeToString(shape_) << ", dtype=" << dtype->ToString() << ", ";
   if (DataSize() < small_tensor_size) {
     // Only print data for small tensor.
     buf << data().ToString(data_type_, shape_) << ')';
@@ -500,7 +500,7 @@ std::string Tensor::ToStringRepr() const {
   auto dtype = Dtype();
   MS_EXCEPTION_IF_NULL(dtype);
   data_sync();
-  buf << "Tensor(shape=" << ShapeToString(shape_) << ", dtype=" << dtype->ToString() << ",\n"
+  buf << "Tensor(shape=" << ShapeToString(shape_) << ", dtype=" << dtype->ToString() << ", "
       << data().ToString(data_type_, shape_) << ')';
   return buf.str();
 }
