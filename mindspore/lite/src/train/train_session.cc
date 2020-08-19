@@ -26,13 +26,24 @@
 #include "src/train/train_populate_parameter.h"
 #include "src/runtime/runtime_api.h"
 #include "src/executor.h"
+#include "src/kernel_registry.h"
+#include "src/runtime/kernel/arm/fp32_grad/convolution.h"
 
 namespace mindspore::session {
 
 TrainSession::TrainSession() { kernel::PopulateTrainParameters(); }
 
+
+void TrainSession::ReplaceOps()
+{
+   mindspore::lite::KernelRegistrar tmp(mindspore::kernel::KERNEL_ARCH::kCPU, kNumberTypeFloat32,
+   mindspore::schema::PrimitiveType_Conv2D, mindspore::kernel::CpuConvTrainFp32KernelCreator);
+}
+
+
 int TrainSession::CompileGraph(lite::Model *model) {
   model_ = model;
+  ReplaceOps();
   return LiteSession::CompileGraph(model);
 }
 

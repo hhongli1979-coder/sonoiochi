@@ -39,7 +39,7 @@ class TrainSession : public lite::LiteSession {
                const session::KernelCallBack &after = nullptr) override;
 
   int CompileGraph(lite::Model *model) override;
-
+  virtual void ReplaceOps();
   virtual void* ExportToBuf(void* buf, size_t* len) const;
 
   std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> GetOutputs() const override;
