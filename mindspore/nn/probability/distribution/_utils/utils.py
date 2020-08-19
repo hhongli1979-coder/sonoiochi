@@ -49,11 +49,12 @@ def cast_to_tensor(t, hint_type=mstype.float32):
         return Tensor(t.asnumpy(), dtype=t_type)
     if isinstance(t, (list, np.ndarray)):
         return Tensor(t, dtype=t_type)
-    if isinstance(t, bool):
-        raise TypeError(f'Input cannot be Type Bool')
+    if isinstance(t, bool) and t_type != mstype.bool_:
+        raise TypeError(f"Unable to convert input of type Bool to a Tensor of type {t_type}")
     if isinstance(t, (int, float)):
         return Tensor(t, dtype=t_type)
-    raise TypeError("Input type is not supported.")
+    invalid_type = type(t)
+    raise TypeError(f"Unable to convert input of type {invalid_type} to a Tensor of type {t_type}")
 
 def convert_to_batch(t, batch_shape, required_type):
     """
@@ -274,5 +275,7 @@ def raise_none_error(name):
 
 @constexpr
 def check_distribution_name(name, expected_name):
+    if name is None:
+        raise ValueError(f"Distribution should be a constant which is not None.")
     if name != expected_name:
-        raise ValueError(f"Distribution should be {expected_name}.")
+        raise ValueError(f"Expected distribution name is {expected_name}, but got {name}.")
