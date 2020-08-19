@@ -28,7 +28,7 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Conv2DGradFilter;
 
 namespace mindspore::kernel {
-int ConvolutionGradFilterCPUKernel::Init() { 
+int ConvolutionGradFilterCPUKernel::Init() {
   // dy is in input 0
   // x is in input 1
   // dw is output 0
@@ -52,17 +52,21 @@ int ConvolutionGradFilterCPUKernel::Init() {
   conv_param->output_h_ = dy_tensor->shape()[kNHWC_H];
   conv_param->output_w_ = dy_tensor->shape()[kNHWC_W];
 
-
   int ws_size = conv_param->output_h_ * conv_param->output_w_ * conv_param->kernel_h_ * conv_param->kernel_w_ *
                 conv_param->input_channel_ / conv_param->group_;
   workspace = new float[ws_size];
 
-  return RET_OK; 
+  return RET_OK;
 }
 
 int ConvolutionGradFilterCPUKernel::ReSize() { return RET_OK; }
 
 int ConvolutionGradFilterCPUKernel::Run() {
+  auto prepare_ret = Prepare();
+  if (prepare_ret != RET_OK) {
+    MS_LOG(ERROR) << "Prepare fail!ret: " << prepare_ret;
+    return prepare_ret;
+  }
   auto conv_param = reinterpret_cast<ConvParameter *>(op_parameter_);
   auto *input_dy = in_tensors_.at(0);
   auto *input_x = in_tensors_.at(1);
@@ -115,15 +119,15 @@ OpParameter *PopulateConvolutionGradFilterParameter(const lite::Primitive *primi
     return nullptr;
   }
   param->op_parameter_.type_ = primitive->Type();
-  
-  auto convg_primitive = primitive->Value()->value_as_Conv2DGradFilter(); 
+
+  auto convg_primitive = primitive->Value()->value_as_Conv2DGradFilter();
   param->kernel_h_ = convg_primitive->kernelH();
   param->kernel_w_ = convg_primitive->kernelW();
   param->stride_h_ = convg_primitive->strideH();
   param->stride_w_ = convg_primitive->strideW();
   param->dilation_h_ = convg_primitive->dilateH();
   param->dilation_w_ = convg_primitive->dilateW();
-  param->pad_h_ = convg_primitive->padUp(); 
+  param->pad_h_ = convg_primitive->padUp();
   param->pad_w_ = convg_primitive->padLeft();
   param->pad_u_ = convg_primitive->padUp();
   param->pad_d_ = convg_primitive->padDown();
@@ -145,7 +149,7 @@ OpParameter *PopulateConvolutionGradFilterParameter(const lite::Primitive *primi
       param->is_relu6_ = false;
       break;
   }
-  
+
   return reinterpret_cast<OpParameter *>(param);
 }
 
