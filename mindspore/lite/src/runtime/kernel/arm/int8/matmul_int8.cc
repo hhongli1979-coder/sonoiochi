@@ -100,7 +100,7 @@ int MatmulInt8CPUKernel::RunImpl(int task_id) {
   return RET_OK;
 }
 
-int MatmulInt8Run(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+int MatmulInt8Run(void *cdata, int task_id) {
   auto op = reinterpret_cast<MatmulInt8CPUKernel *>(cdata);
   auto ret = op->RunImpl(task_id);
   if (ret != RET_OK) {
@@ -137,7 +137,7 @@ int MatmulInt8CPUKernel::Run() {
     } else {
       RowMajor2Row8MajorInt8(cur_b_ptr, b_r8_ptr_, params_->deep_, params_->col_);
     }
-    LiteBackendParallelLaunch(MatmulInt8Run, this, thread_count_);
+    ParallelLaunch(THREAD_POOL_DEFAULT, MatmulInt8Run, this, thread_count_);
     auto &q = quant_params_;
     SimplePostFuncInt8(c_r8x8_ptr_, cur_c_ptr, params_->col_, params_->row_, params_->row_8_, q.quant_multiplier,
                        q.left_shift, q.right_shift, q.output.zp_);

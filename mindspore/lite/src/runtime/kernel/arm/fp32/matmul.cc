@@ -167,7 +167,7 @@ int MatmulCPUKernel::RunImpl(int task_id) {
   return RET_OK;
 }
 
-int MatmulFloatRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+int MatmulFloatRun(void *cdata, int task_id) {
   auto op = reinterpret_cast<MatmulCPUKernel *>(cdata);
   auto error_code = op->RunImpl(task_id);
   if (error_code != RET_OK) {
@@ -197,7 +197,7 @@ int MatmulCPUKernel::Run() {
     InitMatrixA(cur_a_ptr, a_c8_ptr_);
     InitMatrixB(cur_b_ptr, b_r8_ptr_);
 
-    LiteBackendParallelLaunch(MatmulFloatRun, this, thread_count_);
+    ParallelLaunch(THREAD_POOL_DEFAULT, MatmulFloatRun, this, thread_count_);
     Row8x8Major2RowMajor(c_r8x8_ptr_, cur_c_ptr, params_->row_, params_->col_, params_->col_);
   }
   return RET_OK;

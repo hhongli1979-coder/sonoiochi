@@ -163,7 +163,7 @@ int ConvolutionDepthwise3x3CPUKernel::Execute(int task_id) {
   return RET_OK;
 }
 
-int ConvDw3x3Run(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+int ConvDw3x3Run(void *cdata, int task_id) {
   auto conv_dw_3x3 = reinterpret_cast<ConvolutionDepthwise3x3CPUKernel *>(cdata);
   auto ret = conv_dw_3x3->Execute(task_id);
   if (ret != RET_OK) {
@@ -199,7 +199,7 @@ int ConvolutionDepthwise3x3CPUKernel::Run() {
     packed_output_ = output_addr;
   }
 
-  ret = LiteBackendParallelLaunch(ConvDw3x3Run, this, conv_param_->thread_num_);
+  ret = ParallelLaunch(THREAD_POOL_DEFAULT, ConvDw3x3Run, this, conv_param_->thread_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ConvDw3x3Run error: error_code[" << ret << "]";
     return RET_ERROR;

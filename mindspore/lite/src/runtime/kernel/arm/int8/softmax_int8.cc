@@ -116,7 +116,7 @@ int SoftmaxInt8CPUKernel::DoSoftmax(int task_id) {
   return RET_OK;
 }
 
-int SoftmaxRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+int SoftmaxRun(void *cdata, int task_id) {
   auto softmax_kernel = reinterpret_cast<SoftmaxInt8CPUKernel *>(cdata);
   auto error_code = softmax_kernel->DoSoftmax(task_id);
   if (error_code != RET_OK) {
@@ -133,7 +133,7 @@ int SoftmaxInt8CPUKernel::Run() {
     return RET_ERROR;
   }
 
-  int error_code = LiteBackendParallelLaunch(SoftmaxRun, this, thread_count_);
+  int error_code = ParallelLaunch(THREAD_POOL_DEFAULT, SoftmaxRun, this, thread_count_);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "Softmax function error error_code[" << error_code << "]";
     return RET_ERROR;
