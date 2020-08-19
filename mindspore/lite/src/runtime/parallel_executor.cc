@@ -15,17 +15,18 @@
  */
 
 #include "src/runtime/parallel_executor.h"
-using mindspore::predict::ThreadPool;
-using mindspore::predict::TvmEnv;
+#include "include/thread_pool_config.h"
+#ifdef __cplusplus
+extern "C" {
+#include "src/runtime/thread_pool.h"
+
+#endif
+}
 #define MAX_THREAD_NUM 8
 namespace mindspore::lite {
-ParallelExecutor::~ParallelExecutor() {
-  delete pool;
-  pool = nullptr;
-}
+ParallelExecutor::~ParallelExecutor() {}
 int ParallelExecutor::Prepare(std::vector<mindspore::kernel::LiteKernel *> &kernels) {
-  pool = new ThreadPool();
-  pool->ConfigThreadPool(NO_BIND, MAX_THREAD_NUM);
+  ConfigThreadPool(THREAD_POOL_DEFAULT, MAX_THREAD_NUM, NO_BIND);
   for (mindspore::kernel::LiteKernel *kernel : kernels) {
     refCount[kernel] = kernel->out_kernels().size();
   }
@@ -43,7 +44,7 @@ void ParallelExecutor::PrepareReadyKernels(const std::vector<mindspore::kernel::
   results.resize(readyKernels.size());
 }
 
-static int RunKernel(int index, TvmEnv *env, void *data) {
+static int RunKernel(void *data, int index) {
   ParallelExecutor *executor = reinterpret_cast<ParallelExecutor *>(data);
   auto kernel = executor->GetReadyKernel(index);
   auto ret = kernel->Run();
@@ -84,7 +85,7 @@ int ParallelExecutor::Run(std::vector<tensor::Tensor *> &in_tensors, std::vector
 
   PrepareReadyKernels(kernels);
   while (readyKernels.size() > 0) {
-    pool->LaunchWork(RunKernel, this, readyKernels.size());
+    ParallelLaunch(THREAD_POOL_DEFAULT, RunKernel, this, readyKernels.size());
 
     if (std::find_if(results.begin(), results.end(), [](const int &ret) { return (ret != 0); }) != results.end()) {
       return RET_ERROR;
