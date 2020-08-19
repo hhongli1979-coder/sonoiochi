@@ -25,6 +25,7 @@ config_gpu = edict({
     'work_nums': 8,
     'decay_method': 'cosine',
     "loss_scale": 1,
+    "amp_level": 'O0',
     'batch_size': 128,
     'epoch_size': 250,
     'num_classes': 1000,
