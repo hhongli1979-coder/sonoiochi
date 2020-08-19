@@ -70,6 +70,28 @@ def check_one_hot_op(method):
     return new_method
 
 
+def check_one_hot_multi_index_op(method):
+    """Wrapper method to check the parameters of one_hot_op."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [num_classes, min_label_id, smoothing_rate], _ = parse_user_args(method, *args, **kwargs)
+
+        type_check(num_classes, (int,), "num_classes")
+        check_positive(num_classes)
+
+        type_check(min_label_id, (int,), "min_label_id")
+        if min_label_id is not None:
+            check_value(min_label_id, [0, 1], "min_label_id")
+
+        if smoothing_rate is not None:
+            check_value(smoothing_rate, [0., 1.], "smoothing_rate")
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
 def check_num_classes(method):
     """Wrapper method to check the parameters of number of classes."""
 

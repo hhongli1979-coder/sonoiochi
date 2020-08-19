@@ -334,6 +334,64 @@ class SoftmaxCrossEntropyExpand(Cell):
         return loss
 
 
+class BinaryCrossEntropyWithLogits(_Loss):
+    r"""
+    Computes binary cross entropy between logits and labels.
+
+    Measures the distribution error between the probabilities of the input (computed with binary function) and the
+    target where the classes are mutually exclusive (only one class is positive) using cross entropy loss.
+
+    Typical input into this function is unnormalized scores and target of each class.
+    Scores Tensor :math:`x` is of shape :math:`(N, C)` and target Tensor :math:`t` is a
+    Tensor of shape :math:`(N, C)` which contains one-hot labels of length :math:`C`.
+
+    For each instance :math:`N_i`, the loss is given as:
+
+    .. math::
+        \ell(x_i, t_i) = - \log\left(\frac{\exp(x_{t_i})}{\sum_j \exp(x_j)}\right)
+        =  -x_{t_i} + \log\left(\sum_j \exp(x_i)\right),
+    where :math:`x_i` is a 1D score Tensor, :math:`t_i` is a scalar.
+
+    Note:
+        While the target classes are mutually exclusive, i.e., only one class is positive in the target, the predicted
+        probabilities need not to be exclusive. It is only required that the predicted probability distribution
+        of entry is a valid one.
+
+    Args:
+        is_grad (bool): Specifies whether calculate grad only. Default: True.
+        reduction (Union[str, None]): Type of reduction to be applied to loss. Support 'sum' and 'mean'. Default: mean.
+
+    Inputs:
+        - **logits** (Tensor) - Tensor of shape (N, C).
+        - **labels** (Tensor) - Tensor of shape (N, C).
+
+    Outputs:
+        Tensor, a tensor of the same shape as logits with the component-wise
+        logistic losses.
+
+    Examples:
+        >>> loss = nn.BinaryCrossEntropyWithLogits()
+        >>> logits = Tensor(np.random.randint(0, 9, [1, 10]), mindspore.float32)
+        >>> labels_np = np.ones([1,]).astype(np.int32)
+        >>> labels = Tensor(labels_np)
+        >>> loss(logits, labels)
+    """
+    def __init__(self,
+                 is_grad=True,
+                 reduction='mean'):
+        super(BinaryCrossEntropyWithLogits, self).__init__(reduction)
+        self.is_grad = is_grad
+        self.binary_cross_entropy = P.SigmoidCrossEntropyWithLogits()
+        self.mean = P.ReduceMean(False)
+        self.sum = P.ReduceSum(False)
+
+    def construct(self, logits, labels):
+        x = self.binary_cross_entropy(logits, labels)
+        x = self.sum(x, (-1,))
+        x = self.mean(x)
+        return x
+
+
 @constexpr
 def _check_reduced_shape_valid(ori_shape, reduced_shape, axis, cls_name):
     validator.check_reduce_shape(ori_shape, reduced_shape, axis, cls_name)

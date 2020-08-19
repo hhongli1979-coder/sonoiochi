@@ -18,7 +18,7 @@ This module py_transforms is implemented basing on python. It provides common
 operations including OneHotOp.
 """
 
-from .validators import check_one_hot_op
+from .validators import check_one_hot_op, check_one_hot_multi_index_op
 from .vision import py_transforms_util as util
 
 
@@ -47,3 +47,31 @@ class OneHotOp:
             label (numpy.ndarray), label after being Smoothed.
         """
         return util.one_hot_encoding(label, self.num_classes, self.smoothing_rate)
+
+
+class OneHotMultiIndexOp:
+    """
+    Apply one hot multi-index encodingtransformation to the input label, make label be more smoothing and continuous.
+
+    Args:
+        num_classes (int): Num class of object in dataset, type is int and value over 0.
+        smoothing_rate (float): The adjustable Hyper parameter decides the label smoothing level , 0.0 means not do it.
+    """
+
+    @check_one_hot_multi_index_op
+    def __init__(self, num_classes, min_label_id=1, smoothing_rate=0.0):
+        self.num_classes = num_classes
+        self.smoothing_rate = smoothing_rate
+        self.min_label_id = min_label_id
+
+    def __call__(self, label):
+        """
+        Call method.
+
+        Args:
+            label (numpy.ndarray): label to be applied label smoothing.
+
+        Returns:
+            label (numpy.ndarray), label after being Smoothed.
+        """
+        return util.one_hot_multi_index_encoding(label, self.num_classes, self.min_label_id, self.smoothing_rate)
