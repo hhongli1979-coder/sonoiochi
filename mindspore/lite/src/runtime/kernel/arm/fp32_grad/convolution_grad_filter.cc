@@ -33,44 +33,29 @@ int ConvolutionGradFilterCPUKernel::Init() {
   // x is in input 1
   // dw is output 0
 
-  auto *input_tensor = in_tensors_.at(1);
-  MS_ASSERT(input_tensor != nullptr);
-  auto *dy = in_tensors_.at(0);
-  MS_ASSERT(dy != nullptr);
+  auto *x_tensor = in_tensors_.at(1);
+  MS_ASSERT(x_tensor != nullptr);
+  auto *dy_tensor = in_tensors_.at(0);
+  MS_ASSERT(dy_tensor != nullptr);
   auto *weight_tensor = in_tensors_.at(0);
   MS_ASSERT(weight_tensor != nullptr);
 
   auto conv_param = reinterpret_cast<ConvParameter *>(op_parameter_);
-  conv_param->output_batch_ = this->in_tensors_.at(0)->shape().at(kNHWC_N);
-  conv_param->input_batch_ = this->in_tensors_.at(1)->shape().at(kNHWC_N);
-  conv_param->input_h_ = this->in_tensors_.at(1)->shape().at(kNHWC_H);
-  conv_param->input_w_ = this->in_tensors_.at(1)->shape().at(kNHWC_W);
-  // assume OutCh|kh|kw|In
-  conv_param->input_channel_ = this->in_tensors_.at(1)->shape().at(kNHWC_C);
-  conv_param->output_channel_ = this->out_tensors_.at(0)->shape().at(kNHWC_N);
+  conv_param->output_batch_ = dy_tensor->shape().at(kNHWC_N);
+  conv_param->input_batch_ = x_tensor->shape().at(kNHWC_N);
+  conv_param->input_h_ = x_tensor->shape().at(kNHWC_H);
+  conv_param->input_w_ = x_tensor->shape().at(kNHWC_W);
+  // assume OutCh|kh|kw|InCh
+  conv_param->input_channel_ = x_tensor->shape().at(kNHWC_C);
+  conv_param->output_channel_ = dy_tensor->shape().at(kNHWC_C);
+  // TBD
+  conv_param->output_h_ = dy_tensor->shape()[kNHWC_H];
+  conv_param->output_w_ = dy_tensor->shape()[kNHWC_W];
+
 
   int ws_size = conv_param->output_h_ * conv_param->output_w_ * conv_param->kernel_h_ * conv_param->kernel_w_ *
                 conv_param->input_channel_ / conv_param->group_;
-
   workspace = new float[ws_size];
-
-  int output_w = 0;
-  int output_h = 0;
-  output_h = dy->shape()[kNHWC_H];
-  output_w = dy->shape()[kNHWC_W];
-
-  std::vector<int> out_shape(4);
-  out_shape.at(0) = conv_param->output_channel_;
-  out_shape.at(1) = conv_param->kernel_h_;
-  out_shape.at(2) = conv_param->kernel_w_;
-  out_shape.at(3) = conv_param->input_channel_ / conv_param->group_;
-
-  // weight is output
-  weight_tensor->set_shape(out_shape);
-  weight_tensor->set_data_type(input_tensor->data_type());
-
-  conv_param->output_h_ = output_h;
-  conv_param->output_w_ = output_w;
 
   return RET_OK; 
 }
