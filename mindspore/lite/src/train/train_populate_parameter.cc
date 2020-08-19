@@ -20,6 +20,8 @@
 #include "src/runtime/kernel/arm/fp32_grad/activation_grad.h" 
 #include "src/runtime/kernel/arm/fp32_grad/convolution_grad_filter.h"
 #include "src/runtime/kernel/arm/fp32_grad/convolution_grad_input.h"
+#include "src/runtime/kernel/arm/fp32_grad/pooling_grad.h"
+#include "src/runtime/kernel/arm/fp32_grad/power_grad.h"
 
 namespace mindspore::kernel {
 
@@ -44,8 +46,8 @@ void PopulateTrainParameters() {
   ppr->AddPopulateParameterFunc(schema::PrimitiveType_BNGradInput, DefaultPopulateParameter);
   ppr->AddPopulateParameterFunc(schema::PrimitiveType_Conv2DGradFilter, PopulateConvolutionGradFilterParameter);
   ppr->AddPopulateParameterFunc(schema::PrimitiveType_Conv2DGradInput, PopulateConvolutionGradInputParameter);
-  ppr->AddPopulateParameterFunc(schema::PrimitiveType_PoolingGrad, DefaultPopulateParameter);
-  ppr->AddPopulateParameterFunc(schema::PrimitiveType_PowerGrad, DefaultPopulateParameter);
+  ppr->AddPopulateParameterFunc(schema::PrimitiveType_PoolingGrad, PopulatePoolingGradParameter);
+  ppr->AddPopulateParameterFunc(schema::PrimitiveType_PowerGrad, PopulatePowerGradParameter);
 }
 
 }  // namespace mindspore::kernel
