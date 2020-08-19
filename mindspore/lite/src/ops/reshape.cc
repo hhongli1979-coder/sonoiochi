@@ -103,7 +103,7 @@ int Reshape::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tenso
   if (!GetInferFlag()) {
     return RET_OK;
   }
-  auto reshape_prim = this->primitive->value_as_Reshape();
+
   MS_ASSERT(reshape_prim != nullptr);
   std::vector<int> out_shape;
   if (inputs_.size() == kDoubleNum) {
@@ -140,7 +140,7 @@ int Reshape::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tenso
       }
     }
   } else if (inputs_.size() == kSingleNum) {
-    std::copy(reshape_prim->shape()->begin(), reshape_prim->shape()->end(), std::back_inserter(out_shape));
+    std::copy(GetShape().begin(), GetShape().end(), std::back_inserter(out_shape));
   } else {
     MS_LOG(ERROR) << "inputs tensor size invalid.";
     return RET_INFER_ERR;
