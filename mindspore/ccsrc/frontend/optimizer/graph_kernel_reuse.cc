@@ -45,18 +45,22 @@ bool GraphKernelReuse::CompareNode(const AnfNodePtr a, const AnfNodePtr b) {
   return false;
 }
 
-bool GraphKernelReuse::DoReplace(const FuncGraphManagerPtr manager) {
+bool GraphKernelReuse::DoReplace(const FuncGraphPtr root, const FuncGraphManagerPtr manager) {
   bool changed = false;
-  auto fgs = manager->func_graphs();
-  for (FuncGraphPtr &fg : fgs) {
-    if (!fg->has_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL)) {
-      continue;
-    }
-    std::string key = GetValue<std::string>(fg->get_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL));
-    if (graph_kernel_ops.find(key) != graph_kernel_ops.end()) {
-      if (find(graph_kernel_ops[key].begin(), graph_kernel_ops[key].end(), fg) == graph_kernel_ops[key].end()) {
-        FuncGraphPtr new_fg = nullptr;
-        for (auto &cfg : graph_kernel_ops[key]) {
+  std::vector<AnfNodePtr> toposet = TopoSort(root->get_return());
+  for (auto node : toposet) {
+    if (node->isa<CNode>() && AnfAlgo::IsGraphKernel(node)) {
+      auto cnode = node->cast<CNodePtr>();
+      auto value_node = cnode->input(kAnfPrimitiveIndex);
+      MS_EXCEPTION_IF_NULL(value_node);
+      auto fg = GetValueNode<FuncGraphPtr>(value_node);
+      MS_EXCEPTION_IF_NULL(fg);
+      std::string key = GetValue<std::string>(fg->get_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL));
+      if (value_nodes.find(key) != value_nodes.end() &&
+          find(value_nodes[key].begin(), value_nodes[key].end(), value_node) == value_nodes[key].end()) {
+        AnfNodePtr new_value_node = nullptr;
+        for (auto &cmp_node : value_nodes[key]) {
+          auto cfg = GetValueNode<FuncGraphPtr>(cmp_node);
           // If two graphs have different size then continue
           auto fg_topos = TopoSort(fg->get_return());
           auto cfg_topos = TopoSort(cfg->get_return());
@@ -108,11 +112,11 @@ bool GraphKernelReuse::DoReplace(const FuncGraphManagerPtr manager) {
           }
 
           // Find reusable fg
-          new_fg = cfg;
+          new_value_node = cmp_node;
           break;
         }
 
-        if (new_fg != nullptr) {
+        if (new_value_node != nullptr) {
           // Replace current fg with existing fg
           auto users = fg->func_graph_cnodes_index();
           for (auto &iter : users) {
@@ -121,21 +125,21 @@ bool GraphKernelReuse::DoReplace(const FuncGraphManagerPtr manager) {
             auto main_graph = cnode->func_graph();
             MS_EXCEPTION_IF_NULL(main_graph);
             if (IsPrimitiveCNode(cnode, prim::kPrimPartial)) {
-              new_input[1] = NewValueNode(new_fg);
+              new_input[1] = new_value_node;
             } else {
-              new_input[0] = NewValueNode(new_fg);
+              new_input[0] = new_value_node;
             }
             auto new_cnode = main_graph->NewCNode(new_input);
             manager->Replace(iter.first->first, new_cnode);
             changed = true;
           }
         } else {
-          // Add current fg to map
-          graph_kernel_ops[key].push_back(fg);
+          // Add current value node to map
+          value_nodes[key].push_back(value_node);
         }
+      } else {
+        value_nodes[key] = {value_node};
       }
-    } else {
-      graph_kernel_ops[key] = {fg};
     }
   }
 
@@ -146,7 +150,7 @@ bool GraphKernelReuse::ReuseGraphKernel(const FuncGraphPtr root, const FuncGraph
   MS_EXCEPTION_IF_NULL(manager);
   manager->AddFuncGraph(root);
 
-  return DoReplace(manager);
+  return DoReplace(root, manager);
 }
 }  // namespace opt
 }  // namespace mindspore
