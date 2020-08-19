@@ -93,12 +93,25 @@ TEST_F(TestCaffePReluOpenCL, CaffePReluFp32_dim4) {
   std::vector<int> output_shape = {1, 4, 3, 9};
   auto data_type = kNumberTypeFloat32;
   auto tensor_type = schema::NodeType_ValueNode;
-  auto *input_tensor = new lite::tensor::Tensor(data_type, input_shape, schema::Format_NHWC, tensor_type);
-  auto *output_tensor = new lite::tensor::Tensor(data_type, output_shape, schema::Format_NHWC4, tensor_type);
-  auto *weight_tensor =
-    new lite::tensor::Tensor(data_type, std::vector<int>{input_shape[3]}, schema::Format_NHWC, tensor_type);
-  std::vector<lite::tensor::Tensor *> inputs{input_tensor, weight_tensor};
-  std::vector<lite::tensor::Tensor *> outputs{output_tensor};
+  std::unique_ptr<lite::tensor::Tensor> input_tensor(new lite::tensor::Tensor(data_type, input_shape, schema::Format_NHWC, tensor_type));
+  if (input_tensor == nullptr) {
+    MS_LOG(ERROR) << "new input_tensor fail!";
+    return;
+  }
+
+  std::unique_ptr<lite::tensor::Tensor> output_tensor(new lite::tensor::Tensor(data_type, output_shape, schema::Format_NHWC4, tensor_type));
+  if (output_tensor == nullptr) {
+    MS_LOG(ERROR) << "new output_tensor fail!";
+    return;
+  }
+
+  std::unique_ptr<lite::tensor::Tensor> weight_tensor(new lite::tensor::Tensor(data_type, std::vector<int>{input_shape[3]}, schema::Format_NHWC, tensor_type));
+  if (weight_tensor == nullptr) {
+    MS_LOG(ERROR) << "new weight_tensor fail!";
+    return;
+  }
+  std::vector<lite::tensor::Tensor *> inputs{input_tensor.get(), weight_tensor.get()};
+  std::vector<lite::tensor::Tensor *> outputs{output_tensor.get()};
   std::cout << input_tensor->ElementsNum() << std::endl;
   std::cout << input_tensor->ElementsC4Num() << std::endl;
   // freamework to do!!! allocate memory by hand
@@ -113,10 +126,14 @@ TEST_F(TestCaffePReluOpenCL, CaffePReluFp32_dim4) {
   MS_LOG(INFO) << "CaffePRelu==================weight data================";
   printf_tensor_caffeprelu(inputs[1], weight_tensor->ElementsNum());
 
-  auto param = new CaffePReluParameter();
+  std::unique_ptr<CaffePReluParameter> param(new CaffePReluParameter());
+  if (param == nullptr) {
+    MS_LOG(ERROR) << "new param fail!";
+    return;
+  }
   param->channel_num_ = input_shape[3];
-  auto *caffeprelu_kernel =
-    new (std::nothrow) kernel::CaffePReluOpenCLKernel(reinterpret_cast<OpParameter *>(param), inputs, outputs);
+
+  std::unique_ptr<kernel::CaffePReluOpenCLKernel> caffeprelu_kernel(new (std::nothrow) kernel::CaffePReluOpenCLKernel(reinterpret_cast<OpParameter *>(param), inputs, outputs));
   if (caffeprelu_kernel == nullptr) {
     MS_LOG(ERROR) << "Create caffe prelu kernel error.";
     return;
@@ -130,7 +147,8 @@ TEST_F(TestCaffePReluOpenCL, CaffePReluFp32_dim4) {
 
   MS_LOG(INFO) << "initialize sub_graph";
   std::vector<kernel::LiteKernel *> kernels{caffeprelu_kernel};
-  auto *sub_graph = new (std::nothrow) kernel::SubGraphOpenCLKernel({input_tensor}, outputs, kernels, kernels, kernels);
+
+  std::unique_ptr<kernel::SubGraphOpenCLKernel> sub_graph(new (std::nothrow) kernel::SubGraphOpenCLKernel({input_tensor}, outputs, kernels, kernels, kernels));
   if (sub_graph == nullptr) {
     MS_LOG(ERROR) << "Create sub_graph kernel error.";
     return;

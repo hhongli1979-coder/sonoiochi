@@ -89,11 +89,14 @@ kernel::ActivationOpenClKernel *create_kernel(lite::opencl::OpenCLAllocator *all
     new (std::nothrow) kernel::ActivationOpenClKernel(reinterpret_cast<OpParameter *>(param), inputs, outputs);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "Kernel:" << test_name << " create fail.";
+    delete param;
     return nullptr;
   }
   auto ret = kernel->Init();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init " << test_name << " fail.";
+    delete kernel;
+    delete param;
     return nullptr;
   }
   MS_LOG(INFO) << "Initialize input data";

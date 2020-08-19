@@ -61,23 +61,17 @@ TEST_F(TestBatchnormOpenCL, Batchnorminput_dim4) {
   auto var_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(var_path.c_str(), &var_size));
 
   MS_LOG(INFO) << "construct tensors";
-  lite::tensor::Tensor *tensor_data =
-    new (std::nothrow) lite::tensor::Tensor(data_type, input_shape, schema::Format_NHWC, tensor_type);
-  lite::tensor::Tensor *tensor_mean =
-    new (std::nothrow) lite::tensor::Tensor(data_type, {1, 1, 1, input_shape[3]}, schema::Format_NHWC, tensor_type);
-  lite::tensor::Tensor *tensor_var =
-    new (std::nothrow) lite::tensor::Tensor(data_type, {1, 1, 1, input_shape[3]}, schema::Format_NHWC, tensor_type);
-  lite::tensor::Tensor *tensor_scale =
-    new (std::nothrow) lite::tensor::Tensor(data_type, {1, 1, 1, input_shape[3]}, schema::Format_NHWC, tensor_type);
-  lite::tensor::Tensor *tensor_offset =
-    new (std::nothrow) lite::tensor::Tensor(data_type, {1, 1, 1, input_shape[3]}, schema::Format_NHWC, tensor_type);
+  std::unique_ptr<lite::tensor::Tensor> tensor_data(new (std::nothrow) lite::tensor::Tensor(data_type, input_shape, schema::Format_NHWC, tensor_type));
+  std::unique_ptr<lite::tensor::Tensor> tensor_mean(new (std::nothrow) lite::tensor::Tensor(data_type, {1, 1, 1, input_shape[3]}, schema::Format_NHWC, tensor_type));
+  std::unique_ptr<lite::tensor::Tensor> tensor_var(new (std::nothrow) lite::tensor::Tensor(data_type, {1, 1, 1, input_shape[3]}, schema::Format_NHWC, tensor_type));
+  std::unique_ptr<lite::tensor::Tensor> tensor_scale(new (std::nothrow) lite::tensor::Tensor(data_type, {1, 1, 1, input_shape[3]}, schema::Format_NHWC, tensor_type));
+  std::unique_ptr<lite::tensor::Tensor> tensor_offset(new (std::nothrow) lite::tensor::Tensor(data_type, {1, 1, 1, input_shape[3]}, schema::Format_NHWC, tensor_type));
   if (tensor_data == nullptr || tensor_mean == nullptr || tensor_var == nullptr || tensor_scale == nullptr ||
       tensor_offset == nullptr) {
     MS_LOG(INFO) << "init tensor failed";
     return;
   }
-  auto *output_tensor =
-    new (std::nothrow) lite::tensor::Tensor(data_type, output_shape, schema::Format_NHWC4, tensor_type);
+  std::unique_ptr<lite::tensor::Tensor> output_tensor(new (std::nothrow) lite::tensor::Tensor(data_type, output_shape, schema::Format_NHWC4, tensor_type));
   if (output_tensor == nullptr) {
     MS_LOG(INFO) << "init tensor failed";
     return;
@@ -86,14 +80,13 @@ TEST_F(TestBatchnormOpenCL, Batchnorminput_dim4) {
   std::vector<lite::tensor::Tensor *> outputs{output_tensor};
 
   MS_LOG(INFO) << "initialize tensors";
-  auto param = new (std::nothrow) BatchNormParameter();
+  std::unique_ptr<BatchNormParameter> param(new (std::nothrow) BatchNormParameter());
   if (param == nullptr) {
     MS_LOG(INFO) << "new BatchNormParameter failed";
     return;
   }
   param->epsilon_ = pow(10, -5);
-  auto *batchnorm_kernel =
-    new (std::nothrow) kernel::BatchNormOpenCLKernel(reinterpret_cast<OpParameter *>(param), inputs, outputs);
+  std::unique_ptr<BatchNormOpenCLKernel> batchnorm_kernel(new (std::nothrow) kernel::BatchNormOpenCLKernel(reinterpret_cast<OpParameter *>(param), inputs, outputs));
   if (batchnorm_kernel == nullptr) {
     MS_LOG(INFO) << "new kernel::BatchNorm_kernel failed";
     return;
@@ -107,7 +100,7 @@ TEST_F(TestBatchnormOpenCL, Batchnorminput_dim4) {
 
   MS_LOG(INFO) << "initialize sub_graph";
   std::vector<kernel::LiteKernel *> kernels{batchnorm_kernel};
-  auto *sub_graph = new (std::nothrow) kernel::SubGraphOpenCLKernel(inputs, outputs, kernels, kernels, kernels);
+  std::unique_ptr<kernel::SubGraphOpenCLKernel> sub_graph(new (std::nothrow) kernel::SubGraphOpenCLKernel(inputs, outputs, kernels, kernels, kernels));
   if (sub_graph == nullptr) {
     MS_LOG(INFO) << "new kernel::SubGraphOpenCLKernel failed";
     return;

@@ -120,13 +120,27 @@ int ArithmeticGradCPUKernel::InferShape() {
         arithmeticParameter_->out_shape_[i] = outShape[i];
       }
     }
-    tile_data0 = new (std::nothrow) float[inputs_.at(0)->ElementsNum()];
-    MS_ASSERT(tile_data0 != nullptr);
-    tile_data1 = new (std::nothrow) float[inputs_.at(0)->ElementsNum()];
-    MS_ASSERT(tile_data1 != nullptr);
+    std::unique_ptr<float> data0(new (std::nothrow) float[inputs_.at(0)->ElementsNum()]);
+    if (data0 == nullptr) {
+      MS_LOG(ERROR) << "new data0 fail!";
+      return RET_ERROR;
+    }
+    tile_data0 = data0.release();
+
+    std::unique_ptr<float> data1(new (std::nothrow) float[inputs_.at(0)->ElementsNum()]);
+    if (data1 == nullptr) {
+      MS_LOG(ERROR) << "new data1 fail!";
+      return RET_ERROR;
+    }
+    tile_data1 = data1.release();
+
     if (type() == PrimitiveType_DivGrad) {
-      tile_data2 = new (std::nothrow) float[inputs_.at(0)->ElementsNum()];
-      MS_ASSERT(tile_data2 != nullptr);
+      std::unique_ptr<float> data2(new (std::nothrow) float[inputs_.at(0)->ElementsNum()]);
+      if (data2 == nullptr) {
+        MS_LOG(ERROR) << "new data2 fail!";
+        return RET_ERROR;
+      }
+      tile_data2 = data2.release();
     }
   }
 

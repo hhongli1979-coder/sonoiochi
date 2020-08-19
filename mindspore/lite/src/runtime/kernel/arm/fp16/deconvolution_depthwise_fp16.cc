@@ -131,6 +131,10 @@ int DeconvolutionDepthwiseFp16CPUKernel::ReSize() {
   FreeTmpBuffer();
 
   sliding_ = new SlidingWindowParam;
+  if (sliding_ == nullptr) {
+    MS_LOG(ERROR) << "new SlidingWindowParam fail!";
+    return RET_ERROR;
+  }
   InitSlideParam();
   // conv base init
   auto ret = ConvolutionBaseCPUKernel::Init();

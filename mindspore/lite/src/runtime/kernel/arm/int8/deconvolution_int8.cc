@@ -81,6 +81,10 @@ int DeConvInt8CPUKernel::ReSize() {
 
 int DeConvInt8CPUKernel::InitParam() {
   fc_param_ = new MatMulParameter();
+  if (fc_param_ == nullptr) {
+    MS_LOG(ERROR) << "new MatMulParameter fail!";
+    return RET_ERROR;
+  }  
   fc_param_->row_ = conv_param_->input_h_ * conv_param_->input_w_;
   fc_param_->deep_ = conv_param_->input_channel_;
   fc_param_->col_ = conv_param_->output_channel_ * conv_param_->kernel_h_ * conv_param_->kernel_w_;

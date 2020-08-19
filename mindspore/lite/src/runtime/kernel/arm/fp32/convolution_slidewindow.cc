@@ -143,6 +143,10 @@ int ConvolutionSWCPUKernel::ReSize() {
 
   // init sliding window param
   slidingWindow_param_ = new SlidingWindowParam;
+  if (slidingWindow_param_ == nullptr) {
+    MS_LOG(ERROR) << "new SlidingWindowParam fail!";
+    return RET_ERROR;
+  }
   InitSlidingParamConv(slidingWindow_param_, conv_param_, C4NUM);
 
   return RET_OK;
