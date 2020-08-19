@@ -9,9 +9,6 @@
 	path = third_party/protobuf
 	url = https://github.com/protocolbuffers/protobuf.git
 	ignore = all
-[submodule "akg"]
-	path = akg
-	url = https://gitee.com/mindspore/akg.git
 [submodule "graphengine"]
 	path = graphengine
 	url = https://gitee.com/mindspore/graphengine.git
@@ -31,3 +28,7 @@
 	path = third_party/libjpeg-turbo
 	url = https://github.com/libjpeg-turbo/libjpeg-turbo.git
 	ignore = dirty
+[submodule "akg"]
+	path = akg
+	url = https://gitee.com/looop5/akg.git
+	branch = dump_cuda_meta
