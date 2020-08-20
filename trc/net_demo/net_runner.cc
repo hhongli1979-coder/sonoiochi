@@ -14,8 +14,8 @@
 #include "include/ms_tensor.h"
 #include "include/context.h"
 
-
-typedef std::tuple<char *, int > DataLabelTuple;
+typedef std::tuple<char *, int> DataLabelTuple;
+typedef std::tuple<int, std::string> FileTuple;
 
 class NetRunner {
  public:
@@ -31,6 +31,8 @@ class NetRunner {
   int FillTrainData(std::vector<mindspore::tensor::MSTensor *> inputs);
   int CheckAccuracy(mindspore::session::TrainSession *session);
   void FigureInputs(std::vector<mindspore::tensor::MSTensor *> inputs);
+  std::vector<FileTuple> ReadFileList();
+  std::vector<FileTuple> ReadDir();
 
   int epochs = 100;
   std::string fb_name = "hcdemo_train.fb";
@@ -82,36 +84,66 @@ void NetRunner::FigureInputs(std::vector<mindspore::tensor::MSTensor *> inputs) 
     label_index = 0;
   }
   batch_size = inputs[data_index]->shape()[0];
-  data_size = inputs[data_index]->Size() / batch_size;  //in bytes
+  data_size = inputs[data_index]->Size() / batch_size;  // in bytes
+}
+
+std::vector<FileTuple> NetRunner::ReadFileList() {
+  std::vector<FileTuple> vec;
+  std::ifstream ifs(data_dir + "/file_list.txt");
+  int label;
+  std::string file_name;
+  if (ifs.is_open()) {
+    while (!ifs.eof()) {
+      ifs >> label >> file_name;
+      std::cout << label << " " << file_name << "\n";
+      vec.push_back(make_tuple(label, file_name));
+    }
+  }
+  return vec;
+}
+
+std::vector<FileTuple> NetRunner::ReadDir() {
+  int class_label = 0;
+  std::vector<FileTuple> vec;
+  struct dirent *class_folder, *file;
+  DIR *dp = opendir(data_dir.c_str());
+  assert(dp != nullptr);
+  while ((class_folder = readdir(dp))) {
+    if ((strcmp(".", class_folder->d_name) != 0) && (strcmp("..", class_folder->d_name) != 0) &&
+        (class_folder->d_type == DT_DIR)) {
+      std::string dir_name = class_folder->d_name;
+      std::string path = data_dir + "/" + dir_name;
+      DIR *ddp = opendir(path.c_str());
+      assert(ddp != nullptr);
+      while ((file = readdir(ddp))) {
+        if (strstr(file->d_name, ".bin")) {
+          std::string file_name = dir_name + "/" + file->d_name;
+          FileTuple ft = make_tuple(class_label, file_name);
+          vec.push_back(ft);
+        }
+      }
+      closedir(ddp);
+      class_label++;
+    }
+  }
+  closedir(dp);
+  return vec;
 }
 
 void NetRunner::InitializeDatabase() {
   size_t file_size = 0;
   struct dirent *class_folder, *file;
   std::string dir_name;
-  int class_label = 0;
-
-  DIR *dp = opendir(data_dir.c_str());
-  assert(dp != nullptr);
-
-  while ((class_folder = readdir(dp))) {
-    if ((strcmp(".", class_folder->d_name) != 0) && (strcmp("..", class_folder->d_name) != 0) && (class_folder->d_type== DT_DIR)) {
-      dir_name = data_dir + "/" + class_folder->d_name;
-      DIR *ddp = opendir(dir_name.c_str());
-      assert(ddp != nullptr);
-      while ((file = readdir(ddp))) {
-        if (strstr(file->d_name, ".bin")) {
-          std::string file_name = dir_name + "/" + file->d_name;
-          DataLabelTuple data_entry = std::make_tuple(ReadFile(file_name, &file_size), class_label);
-          if (file_size == data_size) dataset.push_back(data_entry);
-        }
-      }
-      closedir(ddp);
-      class_label++;
-      // printf("size is %lu\n",database.size());
-    }
+  std::vector<FileTuple> vec;
+  vec = ReadFileList();
+  if (vec.size() == 0) vec = ReadDir();
+  for (auto ft : vec) {
+    int label;
+    std::string file_name;
+    std::tie(label, file_name) = ft;
+    DataLabelTuple data_entry = std::make_tuple(ReadFile(data_dir + "/" + file_name, &file_size), label);
+    if (file_size == data_size) dataset.push_back(data_entry);
   }
-  closedir(dp);
 }
 
 std::vector<mindspore::tensor::MSTensor *> NetRunner::SearchOutputs(
@@ -127,8 +159,7 @@ int NetRunner::FillTrainData(std::vector<mindspore::tensor::MSTensor *> inputs) 
   // mindspore::tensor::MSTensor* train_batch,
   // mindspore::tensor::MSTensor* train_labels) {
   static int idx = 1;
- 
-  
+
   char *data = reinterpret_cast<char *>(inputs.at(data_index)->MutableData());
   int *labels = reinterpret_cast<int *>(inputs.at(label_index)->MutableData());
 
@@ -136,11 +167,11 @@ int NetRunner::FillTrainData(std::vector<mindspore::tensor::MSTensor *> inputs) 
   assert(total_size > 0);
   for (int i = 0; i < batch_size; i++) {
     // int idx = rand()%total_size;
-    idx = (idx * 1111) % total_size;  // rand()%total_size;
+    idx = (idx * 1111+773) % total_size;  // rand()%total_size;
     int label;
     char *data_;
     std::tie(data_, label) = dataset[idx];
-    memcpy(data + i * data_size,data_, data_size);
+    memcpy(data + i * data_size, data_, data_size);
     labels[i] = label;
   }
   return 0;
@@ -149,28 +180,30 @@ int NetRunner::FillTrainData(std::vector<mindspore::tensor::MSTensor *> inputs) 
 int NetRunner::CheckAccuracy(mindspore::session::TrainSession *session) {
   float accuracy = 0.0;
   auto inputs = session->GetInputs();
+
   FillTrainData(inputs);
   session->eval();
   session->RunGraph();
   auto outputs = session->GetOutputs();
   // float* scores = nullptr;
   auto outputsv = (outputs.begin())->second;
+  int num = outputsv.at(0)->ElementsNum()/batch_size;
   assert(outputsv.size() > 0);
 
   auto scores = reinterpret_cast<float *>(outputsv.at(0)->MutableData());
   auto labels = reinterpret_cast<int *>(inputs.at(label_index)->MutableData());
   for (int b = 0; b < batch_size; b++) {
-    int max_idx = -1;
-    float max_score = -1000.0;
-    for (int c = 0; c < 10; c++) {
-      if (scores[10 * b + c] > max_score) {
-        max_score = scores[10 * b + c];
+    int max_idx = 0;
+    float max_score = scores[0];
+    for (int c = 0; c < num; c++) {
+      if (scores[num * b + c] > max_score) {
+        max_score = scores[num * b + c];
         max_idx = c;
       }
     }
     if (labels[b] == max_idx) accuracy += 1.0;
   }
-  std::cout << "Accuracy is" <<  accuracy / static_cast <float>(batch_size) << "\n";
+  std::cout << "Accuracy is: " << accuracy / static_cast<float>(batch_size) << "\n";
   session->train();
   return 0;
 }
@@ -228,14 +261,15 @@ int NetRunner::train() {
     ofs.write(buf, fb_size);
     ofs.close();
   }
+
   return 0;
 }
 
-void NetRunner::usage() { std::cout << "Usage: hcdemo -f<flatbuffer_file> -e <num_of_training_epochs> -d <data_dir\n"; }
+void NetRunner::usage() { std::cout << "Usage: hcdemo -f<flatbuffer_file> -e <num_of_training_epochs> -d <data_dir>\n"; }
 
 bool NetRunner::read_args(int argc, char *argv[]) {
   int opt;
-  while ((opt = getopt(argc, argv, "f:e:d:")) != -1) {
+  while ((opt = getopt(argc, argv, "f:e:d:h")) != -1) {
     switch (opt) {
       case 'f':
         fb_name = std::string(optarg);
@@ -246,6 +280,7 @@ bool NetRunner::read_args(int argc, char *argv[]) {
       case 'd':
         data_dir = std::string(optarg);
         break;
+      case 'h':
       default:
         usage();
         return false;
