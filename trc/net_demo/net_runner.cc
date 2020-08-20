@@ -265,11 +265,11 @@ int NetRunner::train() {
   return 0;
 }
 
-void NetRunner::usage() { std::cout << "Usage: hcdemo -f<flatbuffer_file> -e <num_of_training_epochs> -d <data_dir\n"; }
+void NetRunner::usage() { std::cout << "Usage: hcdemo -f<flatbuffer_file> -e <num_of_training_epochs> -d <data_dir>\n"; }
 
 bool NetRunner::read_args(int argc, char *argv[]) {
   int opt;
-  while ((opt = getopt(argc, argv, "f:e:d:")) != -1) {
+  while ((opt = getopt(argc, argv, "f:e:d:h")) != -1) {
     switch (opt) {
       case 'f':
         fb_name = std::string(optarg);
@@ -280,6 +280,7 @@ bool NetRunner::read_args(int argc, char *argv[]) {
       case 'd':
         data_dir = std::string(optarg);
         break;
+      case 'h':
       default:
         usage();
         return false;
