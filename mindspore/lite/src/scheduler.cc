@@ -88,7 +88,7 @@ int Scheduler::InitOp2Kernel(const lite::Model *model, std::vector<tensor::Tenso
     if (!context_->infer_shape_interrupt_) {
       auto ret = primitive->InferShape(inputs, outputs);
       //JBDEBUG
-      printInOut(inputs,outputs,cNode);
+      // printInOut(inputs,outputs,cNode);
       //JBDEBUG
       if (ret == RET_INFER_INVALID) {
         MS_LOG(INFO) << "InferShape shouldn't be done before runtime, name: " << cNode->name()->str()
