@@ -37,7 +37,7 @@ int ConvolutionGradFilterCPUKernel::Init() {
   MS_ASSERT(x_tensor != nullptr);
   auto *dy_tensor = in_tensors_.at(0);
   MS_ASSERT(dy_tensor != nullptr);
-  auto *weight_tensor = in_tensors_.at(0);
+  auto *weight_tensor = out_tensors_.at(0);
   MS_ASSERT(weight_tensor != nullptr);
 
   auto conv_param = reinterpret_cast<ConvParameter *>(op_parameter_);
