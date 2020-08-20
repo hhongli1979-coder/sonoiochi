@@ -42,6 +42,9 @@ class NetRunner {
   size_t batch_size;
   int data_index;
   int label_index;
+  float const_data;
+  float const_flag = false;
+  bool eval_mode = false;
 };
 
 char *NetRunner::ReadFile(const std::string &file, size_t *size) {
@@ -162,17 +165,22 @@ int NetRunner::FillTrainData(std::vector<mindspore::tensor::MSTensor *> inputs) 
 
   char *data = reinterpret_cast<char *>(inputs.at(data_index)->MutableData());
   int *labels = reinterpret_cast<int *>(inputs.at(label_index)->MutableData());
-
-  int total_size = dataset.size();
-  assert(total_size > 0);
-  for (int i = 0; i < batch_size; i++) {
-    // int idx = rand()%total_size;
-    idx = (idx * 1111+773) % total_size;  // rand()%total_size;
-    int label;
-    char *data_;
-    std::tie(data_, label) = dataset[idx];
-    memcpy(data + i * data_size, data_, data_size);
-    labels[i] = label;
+  if (!const_flag) {
+    int total_size = dataset.size();
+    assert(total_size > 0);
+    for (int i = 0; i < batch_size; i++) {
+      // int idx = rand()%total_size;
+      idx = (idx * 1111 + 773) % total_size;  // rand()%total_size;
+      int label;
+      char *data_;
+      std::tie(data_, label) = dataset[idx];
+      memcpy(data + i * data_size, data_, data_size);
+      labels[i] = label;
+    }
+  } else {
+    float *float_data = reinterpret_cast<float *>(data);
+    std::fill(float_data, float_data + batch_size * data_size / sizeof(float), const_data);
+    std::fill(labels, labels + batch_size, 0);
   }
   return 0;
 }
@@ -187,7 +195,7 @@ int NetRunner::CheckAccuracy(mindspore::session::TrainSession *session) {
   auto outputs = session->GetOutputs();
   // float* scores = nullptr;
   auto outputsv = (outputs.begin())->second;
-  int num = outputsv.at(0)->ElementsNum()/batch_size;
+  int num = outputsv.at(0)->ElementsNum() / batch_size;
   assert(outputsv.size() > 0);
 
   auto scores = reinterpret_cast<float *>(outputsv.at(0)->MutableData());
@@ -230,46 +238,51 @@ int NetRunner::train() {
   auto inputs = session->GetInputs();
   FigureInputs(inputs);
   std::cout << "data size: " << data_size << "\nbatch size: " << batch_size << "\n";
-  session->train();
-  InitializeDatabase();
-  for (int i = 0; i < epochs; i++) {
-    // auto inputs = session->GetInputs();
-    FillTrainData(inputs);
-    // Create Input Tensors -- Data And Labels
-    session->RunGraph();
-    auto outputs = session->GetOutputs();
-    auto outputsv = SearchOutputs("SoftmaxCrossEntropy", outputs);
-    if (outputsv.size() > 0) {
-      auto loss = reinterpret_cast<float *>(outputsv.at(0)->MutableData());
-      std::cout << "Loss is " << loss[0] << "\n";
+  if (!const_flag) InitializeDatabase();
+  if (eval_mode == false) {
+    session->train();
+    for (int i = 0; i < epochs; i++) {
+      // auto inputs = session->GetInputs();
+      FillTrainData(inputs);
+      // Create Input Tensors -- Data And Labels
+      session->RunGraph();
+      auto outputs = session->GetOutputs();
+      auto outputsv = SearchOutputs("SoftmaxCrossEntropy", outputs);
+      if (outputsv.size() > 0) {
+        auto loss = reinterpret_cast<float *>(outputsv.at(0)->MutableData());
+        std::cout << "Loss is " << loss[0] << "\n";
+      }
+      // CheckAccuracy(session, database);
     }
-    // CheckAccuracy(session, database);
   }
   session->eval();
   CheckAccuracy(session);
+  if (!eval_mode) {
+    if (epochs > 0) {
+      char *buf = new char[fb_size + 1];
+      assert(session->ExportToBuf(buf, &fb_size) != NULL);
+      std::string path = fb_name.substr(0, fb_name.find_last_of('.') - 1) + "traind.fb";
 
-  if (epochs > 0) {
-    char *buf = new char[fb_size + 1];
-    assert(session->ExportToBuf(buf, &fb_size) != NULL);
-    std::string path = fb_name.substr(0, fb_name.find_last_of('.') - 1) + "traind.fb";
+      std::ofstream ofs(path);
+      assert(true == ofs.good());
+      assert(true == ofs.is_open());
 
-    std::ofstream ofs(path);
-    assert(true == ofs.good());
-    assert(true == ofs.is_open());
-
-    ofs.seekp(0, std::ios::beg);
-    ofs.write(buf, fb_size);
-    ofs.close();
+      ofs.seekp(0, std::ios::beg);
+      ofs.write(buf, fb_size);
+      ofs.close();
+    }
   }
-
   return 0;
 }
 
-void NetRunner::usage() { std::cout << "Usage: hcdemo -f<flatbuffer_file> -e <num_of_training_epochs> -d <data_dir>\n"; }
+void NetRunner::usage() {
+  std::cout << "Usage: hcdemo -f<flatbuffer_file> -e <num_of_training_epochs>"
+            << "-d <data_dir> -c <const value> -v (eval mode)\n";
+}
 
 bool NetRunner::read_args(int argc, char *argv[]) {
   int opt;
-  while ((opt = getopt(argc, argv, "f:e:d:h")) != -1) {
+  while ((opt = getopt(argc, argv, "f:e:d:hc:v")) != -1) {
     switch (opt) {
       case 'f':
         fb_name = std::string(optarg);
@@ -279,6 +292,14 @@ bool NetRunner::read_args(int argc, char *argv[]) {
         break;
       case 'd':
         data_dir = std::string(optarg);
+        break;
+      case 'c':
+        const_data = atof(optarg);
+        const_flag = true;
+        eval_mode = true;
+        break;
+      case 'v':
+        eval_mode = true;
         break;
       case 'h':
       default:
