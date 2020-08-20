@@ -75,19 +75,19 @@ class NormalPosterior(Cell):
         if not isinstance(name, str):
             raise TypeError('The type of `name` should be `str`')
 
-        if not isinstance(shape, (tuple, list)):
+        if type(shape) not in [tuple, list]:
             raise TypeError('The type of `shape` should be `tuple` or `list`')
 
-        if not isinstance(loc_mean, (int, float)):
+        if type(loc_mean) not in [int, float]:
             raise TypeError('The type of `loc_mean` should be `int` or `float`')
 
-        if not isinstance(untransformed_scale_mean, (int, float)):
+        if type(untransformed_scale_mean) not in [int, float]:
             raise TypeError('The type of `untransformed_scale_mean` should be `int` or `float`')
 
-        if not (isinstance(loc_std, (int, float)) and loc_std >= 0):
+        if not (type(loc_std) in [int, float] and loc_std >= 0):
             raise TypeError('The type of `loc_std` should be `int` or `float` and its value should > 0')
 
-        if not (isinstance(untransformed_scale_std, (int, float)) and untransformed_scale_std >= 0):
+        if not (type(untransformed_scale_std) in [int, float] and untransformed_scale_std >= 0):
             raise TypeError('The type of `untransformed_scale_std` should be `int` or `float` and '
                             'its value should > 0')
 
