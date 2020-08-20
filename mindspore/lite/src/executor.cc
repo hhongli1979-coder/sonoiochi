@@ -49,7 +49,7 @@ int Executor::Run(std::vector<tensor::Tensor *> &in_tensors, std::vector<tensor:
       }
     }
     // JBDEBUG
-    std::cout << "executing kernel " << kernel->name() << "\n";
+    //std::cout << "executing kernel " << kernel->name() << "\n";
     auto ret = kernel->Run();
     if (0 != ret) {
       MS_LOG(ERROR) << "run kernel failed, name: " << kernel->name();

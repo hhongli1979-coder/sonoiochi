@@ -98,7 +98,6 @@ std::vector<FileTuple> NetRunner::ReadFileList() {
   if (ifs.is_open()) {
     while (!ifs.eof()) {
       ifs >> label >> file_name;
-      std::cout << label << " " << file_name << "\n";
       vec.push_back(make_tuple(label, file_name));
     }
   }
@@ -144,7 +143,8 @@ void NetRunner::InitializeDatabase() {
     int label;
     std::string file_name;
     std::tie(label, file_name) = ft;
-    DataLabelTuple data_entry = std::make_tuple(ReadFile(data_dir + "/" + file_name, &file_size), label);
+    char *data = ReadFile(data_dir + "/" + file_name, &file_size);
+    DataLabelTuple data_entry = std::make_tuple(data, label);
     if (file_size == data_size) dataset.push_back(data_entry);
   }
 }

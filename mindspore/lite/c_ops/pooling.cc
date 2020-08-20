@@ -56,7 +56,7 @@ int Pooling::GetFormat() const { return this->primitive->value_as_Pooling()->for
 int Pooling::GetPoolingMode() const { return this->primitive->value_as_Pooling()->poolingMode(); }
 bool Pooling::GetGlobal() const { return this->primitive->value_as_Pooling()->global(); }
 int Pooling::GetWindowW() const { return this->primitive->value_as_Pooling()->windowW(); }
-int Pooling::GetWindowH() const { return this->primitive->value_as_Pooling()->windowH(); }
+int Pooling::GetWindowH() const { return this->primitive->()->windowH(); }
 int Pooling::GetStrideW() const { return this->primitive->value_as_Pooling()->strideW(); }
 int Pooling::GetStrideH() const { return this->primitive->value_as_Pooling()->strideH(); }
 int Pooling::GetPadMode() const { return this->primitive->value_as_Pooling()->padMode(); }

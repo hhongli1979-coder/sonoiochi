@@ -20,6 +20,7 @@
 #include "src/runtime/kernel/arm/nnacl/fp32/pooling.h"
 #include "src/runtime/kernel/arm/nnacl/fp32_grad/pooling_grad.h"
 #include "include/errorcode.h"
+#include "src/train/ops/train_ops.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -123,9 +124,20 @@ int PoolingGradCPUKernel::Init() {
     pool_param->window_h_ = input_h;
   }
 
+  pool_param->input_h_ = in_shape[kNHWC_H];
+  pool_param->input_w_ = in_shape[kNHWC_W];
+  pool_param->input_batch_ = in_shape[kNHWC_N];
+  pool_param->input_channel_ = in_shape[kNHWC_C];
+
   // Emir -- here I assume we get the outputshape in the output tensor
-  auto *out_tensor = out_tensors_.front();
-  auto out_shape = out_tensor->shape();
+  // auto *out_tensor = out_tensors_.front();
+  auto out_shape = in_tensors_.at(1)->shape();
+
+  pool_param->output_h_ = out_shape[kNHWC_H];
+  pool_param->output_w_ = out_shape[kNHWC_W];
+  pool_param->output_batch_ = out_shape[kNHWC_N];
+  pool_param->output_channel_ = out_shape[kNHWC_C];
+
 
 #if 0
   int output_w = 0, output_h = 0;
@@ -151,8 +163,7 @@ int PoolingGradCPUKernel::Init() {
   out_shape.at(1) = output_h;
   out_shape.at(2) = output_w;
 #endif
-  out_tensor->set_shape(out_shape);
-  out_tensor->set_data_type(in_tensors_.at(0)->data_type());
+ 
   return RET_OK;
 }
 
@@ -191,7 +202,7 @@ OpParameter *PopulatePoolingGradParameter(const lite::Primitive *primitive) {
   pooling_param->global_ = pooling_primitive->global();
   pooling_param->window_w_ = pooling_primitive->windowW();
   pooling_param->window_h_ = pooling_primitive->windowH();
-  auto pooling_lite_primitive = (lite::Pooling *)primitive;
+  auto pooling_lite_primitive = (lite::PoolingGrad *)primitive;
   MS_ASSERT(nullptr != pooling_lite_primitive);
   pooling_param->pad_u_ = pooling_lite_primitive->PadUp();
   pooling_param->pad_d_ = pooling_lite_primitive->PadDown();
