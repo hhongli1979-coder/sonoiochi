@@ -23,6 +23,7 @@ from ...ops.composite import multitype_ops as C
 from ...ops.operations import _grad_ops as G
 from ..._checkparam import ParamValidator as validator
 from ..cell import Cell, GraphKernel
+import math
 
 
 class InplaceAssign(PrimitiveWithInfer):
@@ -375,6 +376,131 @@ class ReLU(GraphKernel):
     def construct(self, x):
         return self.max(P.Fill()(P.DType()(x), P.Shape()(x), 0.0), x)
 
+class ReLU6Inner(GraphKernel):
+    r"""
+    Computes ReLU(Rectified Linear Unit) upper bounded by 6 of input tensor element-wise.
+
+    It returns :math:`\min(\max(0,x), 6)` element-wise.
+
+    Inputs:
+        - **input_x** (Tensor) - The input tensor. With float16 or float32 data type.
+
+    Outputs:
+        Tensor, with the same type and shape as the `input_x`.
+
+    Examples:
+        >>> input_x = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
+        >>> relu6 = P.ReLU6()
+        >>> result = relu6(input_x)
+    """
+    def __init__(self):
+        super(ReLU6Inner, self).__init__()
+        self.max = P.Maximum()
+        self.min = P.Minimum()
+
+    def construct(self, x):
+        tmp_res = self.max(0.0, x)
+        res = self.min(6.0, tmp_res)
+        return res
+    
+
+class ReLU6(Cell):
+    def __init__(self):
+        super(ReLU6, self).__init__()
+        self.relu6 = ReLU6Inner()
+        self.relu6_grad = G.ReLU6Grad()
+       
+    def construct(self, x):
+        return self.relu6(x)
+    
+    def bprop(self, x, out, dout):
+        dx = self.relu6_grad(dout, x)
+        return (dx, )
+
+class LinearQuantPerLayerInner(GraphKernel):
+    r"""
+    update scale
+
+    Args:
+        num_bits (int) : Number bits for quantization aware. Default: 8.
+        quant_delay (int): Quantilization delay parameter. Before delay step in training time not update
+            simulate quantization aware funcion. After delay step in training time begin simulate the aware
+            quantize funcion. Default: 0.
+        is_signed (bool): is signed or not.
+        symmetric (bool): Quantization algorithm use symmetric or not. Default: False.
+        narrow_range (bool): Quantization algorithm use narrow range or not. Default: False.
+        training (bool): Training the network or not. Default: True.
+
+    Inputs:
+        - **x** (Tensor): float32 Tensor, input tensor
+        - ** scale ** (Tensor): float32 Tensor, scale tensor
+
+    Outputs:
+        - Tensor: Simulate quantize tensor of x.
+
+    Examples:
+        >>> x = Tensor(np.random.rand(3, 16, 3, 3), mstype.float32)
+        >>> scale = Tensor(np.array([-6]), mstype.float32)
+        >>> output_tensor = FakeQuantPerLayer(num_bits=8)(input_tensor, scale)
+    """
+    support_quant_bit = [4, 8]
+    def __init__(self,
+                 num_bits=8,
+                 quant_delay=0,
+                 symmetric=True,
+                 is_signed=True,
+                 training=True):
+        super(LinearQuantPerLayerInner, self).__init__()
+        if num_bits not in self.support_quant_bit:
+            raise ValueError(f"num_bits: {num_bits} is not supported in {self.name}")
+
+        self.symmetric = validator.check_value_type('symmetric', symmetric, (bool,), self.cls_name)
+        self.training = validator.check_value_type('training', training, (bool,), self.cls_name)
+        self.num_bits = validator.check_integer('num_bits', num_bits, 0, Rel.GT, self.cls_name)
+        self.quant_delay = validator.check_value_type('quant_delay', quant_delay, (int,), self.cls_name)
+        self.is_signed = validator.check_value_type("is_signed", is_signed, (bool,), self.cls_name)
+        self.target_min = -2 ** (num_bits - 1)
+        self.target_max = 2 ** (num_bits - 1) - 1
+
+        if not is_signed:
+            self.target_min = 0
+            self.target_max = 2 ** num_bits - 1
+        
+        self.LOG2 = math.log(2)
+        self.TARGET_MAX_ADD_ONE = self.target_max + 1
+
+    def construct(self, x, scale):
+        ceil = P.Ceil()(scale)
+        ceil_mul = P.Mul()(ceil, self.LOG2)
+        exp = P.Exp()(ceil_mul)
+        scale = P.RealDiv()(exp, self.TARGET_MAX_ADD_ONE)
+        quant_input = P.RealDiv()(x, scale)
+        quant_input = P.Round()(quant_input)
+        max = P.Maximum()(self.target_min, quant_input)
+        quant_input = P.Minimum()(self.target_max, max)
+        fake_input = P.Mul()(quant_input, scale)
+        return fake_input
+    
+class LinearQuantPerLayer(Cell):
+    def __init__(self,
+                 num_bits=8,
+                 quant_delay=0,
+                 symmetric=True,
+                 is_signed=True,
+                 training=True):
+        super(LinearQuantPerLayer, self).__init__()
+        self.liner_quant_per_layer = LinearQuantPerLayer(num_bits, quant_delay,
+            symmetric, is_signed, training)
+        self.liner_quant_per_layer_grad = LinearQuantPerLayerGrad(num_bits=num_bits,
+            quant_delay=quant_delay, symmetric=symmetric, is_signed=is_signed,
+            training=training)
+        
+        def construct(self, x, scale):
+            return self.liner_quant_per_layer(x, scale)
+        
+        def bprop(x, scale, out, dout):
+            dx, dscale = self.liner_quant_per_layer_grad(dout, x, scale)
+            return (dx, P.ExpandDims()(P.ReduceSum()(dscale), 0))
 
 class SoftmaxCrossEntropyWithLogits(GraphKernel):
     r"""
@@ -407,7 +533,7 @@ class SoftmaxCrossEntropyWithLogits(GraphKernel):
         super(SoftmaxCrossEntropyWithLogits, self).__init__()
         self.max = P.ReduceMax(keep_dims=True)
         self.sum_keep_dims = P.ReduceSum(keep_dims=True)
-
+ 
     def construct(self, features, labels):
         data_max = self.max(features, (1,))
         data_sub = features - data_max

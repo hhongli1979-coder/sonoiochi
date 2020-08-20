@@ -17,7 +17,7 @@
 from mindspore.ops.op_info_register import op_info_register, AkgAscendRegOp, DataType as DT
 
 op_info = AkgAscendRegOp("Minimum") \
-    .fusion_type("COMMREDUCE") \
+    .fusion_type("ELEMWISE") \
     .input(0, "x") \
     .input(1, "y") \
     .output(0, "output") \

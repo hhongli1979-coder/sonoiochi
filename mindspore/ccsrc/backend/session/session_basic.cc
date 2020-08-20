@@ -493,7 +493,7 @@ CNodePtr SessionBasic::CreateNewCNode(const CNodePtr &cnode, bool valid_input, K
   } else {
     auto fg = AnfAlgo::GetCNodeFuncGraphPtr(cnode);
     MS_EXCEPTION_IF_NULL(fg);
-    auto new_fg = BasicClone(fg);
+    auto new_fg = BasicClone(fg, true, true);
     cnode_inputs.push_back(std::make_shared<ValueNode>(new_fg));
   }
   auto origin_inputs = cnode->inputs();
@@ -643,7 +643,7 @@ std::vector<AnfNodePtr> SessionBasic::CreateValueNode(const CNodePtr &cnode, Ker
   if (AnfAlgo::IsGraphKernel(cnode)) {
     auto fg = AnfAlgo::GetCNodeFuncGraphPtr(cnode);
     MS_EXCEPTION_IF_NULL(fg);
-    auto new_fg = BasicClone(fg);
+    auto new_fg = BasicClone(fg, true, true);
     cnode_inputs.push_back(std::make_shared<ValueNode>(new_fg));
   } else {
     // create primitive of cnode:call

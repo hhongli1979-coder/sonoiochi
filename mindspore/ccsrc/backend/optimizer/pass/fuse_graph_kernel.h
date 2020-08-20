@@ -14,50 +14,42 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_PASS_FUSE_GRAPH_KERNEL_H_
-#define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_PASS_FUSE_GRAPH_KERNEL_H_
+#ifndef MINDSPORE_CCSRC_PRE_ACTIVATE_PASS_FUSE_GRAPH_KERNEL_H_
+#define MINDSPORE_CCSRC_PRE_ACTIVATE_PASS_FUSE_GRAPH_KERNEL_H_
 
 #include <set>
 #include <string>
 #include <vector>
 #include <memory>
 #include "backend/optimizer/common/optimizer.h"
+#include "backend/optimizer/pass/fuse_base.h"
 #include "backend/session/kernel_graph.h"
-
 namespace mindspore {
 namespace opt {
-enum GraphKernelType {
-  ELEWISE = 0,  // only contain elewise basic ops
-  REDUCE,       // contain reduce ops
-  CUBE,         // contain cube ops
+class FuseGraphKernel : public FuseBase {
+ public:
+  FuseGraphKernel(std::shared_ptr<session::KernelGraph> kernel_graph, FUSE_PHASE fuse_phase)
+      : FuseBase(kernel_graph, fuse_phase) {}
+  ~FuseGraphKernel() = default;
+
+ protected:
+  void Init() override;
+  bool IsForwardFused(const AnfNodePtr &node) override;
+  bool IsBackwardFused(const AnfNodePtr &node) override;
+  std::vector<CNodePtr> GetToDoList() override;
+  void FuseNodes(const std::vector<AnfNodePtr> &fuse_nodes) override;
+
+ private:
+  bool IsGraphKernelFuseGraphKernel(const FuseGraphKernelInfo *cur_graph_kernel_info);
+  bool IsGraphKernelFuseBasic(const AnfNodePtr &node);
+  bool IsFused(const AnfNodePtr &node);
+  AnfNodePtrList EliminateMakeTuple(const FuncGraphPtr &fg);
+  AnfNodePtrList GetExpandOuts(const AnfNodePtrList &outs);
+
+ private:
+  std::vector<PrimitivePtr> fusable_basic_ops_;
+  std::set<std::string> graph_kernel_black_list_;
 };
-struct GraphKernelInfo {
-  GraphKernelType op_type = ELEWISE;
-  bool is_before_kernel_select = false;
-  int reduce_op_num = 0;
-  int cal_step = 0;
-};
-
-// when reduce graph kernel's cal step is greater than this number, not fuse
-const int MAX_REDUCE_OP_FUSION_CAL_STEP = 5;
-// when reduce graph kernel contain reduce op num is greater than this number, not fuse
-const int MAX_REDUCE_OP_FUSION_REDUCE_NUM = 2;
-
-const std::set<std::string> graph_kernel_black_list = {"BNTrainingUpdateSum", "ApplyMomentum", "LayerNormForward",
-                                                       "LambNextMV", "LambUpdateWithLR"};
-
-std::vector<AnfNodePtr> RemoveCircle(const std::vector<AnfNodePtr> &fused_op, bool is_backward = true);
-
-void TopoSortForNodeList(std::vector<AnfNodePtr> *lst);
-
-AnfNodePtr CreateNewFuseCNode(const std::shared_ptr<session::KernelGraph> &kernel_graph, const FuncGraphPtr &fg,
-                              const AnfNodePtrList &inputs, const AnfNodePtrList &outputs,
-                              bool is_before_kernel_select);
-
-void ReplaceNewFuseCNode(const std::shared_ptr<session::KernelGraph> &kernel_graph, const AnfNodePtr &new_fuse_cnode,
-                         const AnfNodePtrList &outputs);
-
-void FuseGraphKernel(const std::shared_ptr<session::KernelGraph> &kernel_graph, bool is_before_kernel_select = false);
 }  // namespace opt
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_PASS_FUSE_GRAPH_KERNEL_H_
+#endif  // MINDSPORE_CCSRC_PRE_ACTIVATE_PASS_FUSE_GRAPH_KERNEL_H_

@@ -148,7 +148,7 @@ bool CombineLikeGraphs(const ResourcePtr &res) {
     MS_LOG(DEBUG) << "Start combine like graph:" << it.first << ", size:" << graphs.size();
     auto fg = graphs[0];
     FuncGraphPtrList func_graphs = {fg};
-    ClonerPtr cloner = std::make_shared<Cloner>(func_graphs, false, false, true, std::make_shared<TraceCopy>(),
+    ClonerPtr cloner = std::make_shared<Cloner>(func_graphs, false, false, true, false, std::make_shared<TraceCopy>(),
                                                 std::make_shared<TraceCombileLikeGraphs>());
     cloner->Run();
     auto base_graph = cloner->cloned_func_graph()[fg];

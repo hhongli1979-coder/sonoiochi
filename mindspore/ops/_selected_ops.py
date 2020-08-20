@@ -106,3 +106,8 @@ class LambUpdateWithLR:
 class LambNextMV:
     def __call__(self, *args):
         pass
+
+@op_selector
+class ReLU6:
+    def __call__(self, *args):
+        pass

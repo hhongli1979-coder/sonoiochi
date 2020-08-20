@@ -45,7 +45,7 @@ struct CloneInfo {
 class Cloner {
  public:
   explicit Cloner(const FuncGraphPtrList &func_graphs = {}, bool clone_all_valuenodes = false,
-                  bool clone_all_child_graphs = true, bool clone_all_used_graphs = false,
+                  bool clone_all_child_graphs = true, bool clone_all_used_graphs = false, bool clone_primitive = false,
                   const TraceInfoPtr &relation = std::make_shared<TraceCopy>(),
                   const TraceInfoPtr &target_relation = nullptr);
   ~Cloner() = default;
@@ -104,6 +104,7 @@ class Cloner {
   bool clone_all_valuenodes_;
   bool clone_all_child_graphs_;
   bool clone_all_used_graphs_;
+  bool clone_primitive_;
   TraceInfoPtr relation_;
   TraceInfoPtr target_relation_;
   FuncGraphManagerPtr manager_;
@@ -128,7 +129,8 @@ ClonerPtr SpecializerClone(const FuncGraphPtr &func_graph, const TraceInfoPtr &r
 
 FuncGraphPtr TransformableClone(const FuncGraphPtr &func_graph,
                                 const TraceInfoPtr &relation = std::make_shared<TraceTransform>());
-FuncGraphPtr BasicClone(const FuncGraphPtr &func_graph);
+FuncGraphPtr BasicClone(const FuncGraphPtr &func_graph, bool clone_all_valuenodes = false,
+                        bool clone_primitive = false);
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_IR_FUNC_GRAPH_CLONER_H_

@@ -169,5 +169,22 @@ void SetAkgAttrsForBN2Relu(const AnfNodePtr &anf_node) {
   AnfAlgo::SetNodeAttr(kAttrInputNames, MakeValue(bn2_input_names), anf_node);
   AnfAlgo::SetNodeAttr(kAttrOutputNames, MakeValue(bn2_output_names), anf_node);
 }
+
+void SetAkgAttrsForTransData(const AnfNodePtr &anf_node) {
+  MS_EXCEPTION_IF_NULL(anf_node);
+  // The src and dst are akg op input and output param.
+  std::vector<std::string> input_names = {"src"};
+  std::vector<std::string> output_names = {"dst"};
+  AnfAlgo::SetNodeAttr(kAttrInputNames, MakeValue(input_names), anf_node);
+  AnfAlgo::SetNodeAttr(kAttrOutputNames, MakeValue(output_names), anf_node);
+
+  auto src_format = AnfAlgo::GetInputFormat(anf_node, 0);
+  auto dst_format = AnfAlgo::GetOutputFormat(anf_node, 0);
+  AnfAlgo::SetNodeAttr(kAttrSrcFormat, MakeValue(src_format), anf_node);
+  AnfAlgo::SetNodeAttr(kAttrDstFormat, MakeValue(dst_format), anf_node);
+
+  std::vector<size_t> output_shape = AnfAlgo::GetOutputDeviceShape(anf_node, 0);
+  AnfAlgo::SetNodeAttr(kAttrOutputShape, MakeValue(opt::Convert2Int(output_shape)), anf_node);
+}
 }  // namespace kernel
 }  // namespace mindspore
