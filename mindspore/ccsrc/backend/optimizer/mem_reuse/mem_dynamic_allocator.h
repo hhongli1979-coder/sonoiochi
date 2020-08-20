@@ -83,6 +83,8 @@ class DynamicMemPoolBestFit {
   std::vector<DeviceMemPtr> AllocContinuousTensorMem(size_t total_size, std::vector<size_t> size_list);
   // The main program entry of memory free.
   void FreeTensorMem(const DeviceMemPtr device_addr);
+  // Reset Mem Pool resource
+  void ResetMemPool();
   // Release the real device memory.
   void ReleaseDeviceRes();
   // Display the information of memory block and memory buf.
