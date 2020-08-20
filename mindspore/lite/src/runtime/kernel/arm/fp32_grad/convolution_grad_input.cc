@@ -29,7 +29,6 @@ using mindspore::schema::PrimitiveType_Conv2DGradInput;
 
 namespace mindspore::kernel {
 int ConvolutionGradInputCPUKernel::Init() {
-  
   auto *dy_tensor = in_tensors_.at(kInputIndex);
   MS_ASSERT(dy_tensor != nullptr);
   auto *weight_tensor = in_tensors_.at(kWeightIndex);
@@ -62,6 +61,12 @@ int ConvolutionGradInputCPUKernel::Init() {
 int ConvolutionGradInputCPUKernel::ReSize() { return 0; }
 
 int ConvolutionGradInputCPUKernel::Run() {
+  auto prepare_ret = Prepare();
+  if (prepare_ret != RET_OK) {
+    MS_LOG(ERROR) << "Prepare fail!ret: " << prepare_ret;
+    return prepare_ret;
+  }
+  
   auto conv_param = reinterpret_cast<ConvParameter *>(op_parameter_);
   auto *input_dy = in_tensors_.at(0);
   auto *input_w = in_tensors_.at(1);
@@ -111,15 +116,15 @@ OpParameter *PopulateConvolutionGradInputParameter(const lite::Primitive *primit
     return nullptr;
   }
   param->op_parameter_.type_ = primitive->Type();
-  
-  auto convg_primitive = primitive->Value()->value_as_Conv2DGradInput(); 
+
+  auto convg_primitive = primitive->Value()->value_as_Conv2DGradInput();
   param->kernel_h_ = convg_primitive->kernelH();
   param->kernel_w_ = convg_primitive->kernelW();
   param->stride_h_ = convg_primitive->strideH();
   param->stride_w_ = convg_primitive->strideW();
   param->dilation_h_ = convg_primitive->dilateH();
   param->dilation_w_ = convg_primitive->dilateW();
-  param->pad_h_ = convg_primitive->padUp(); 
+  param->pad_h_ = convg_primitive->padUp();
   param->pad_w_ = convg_primitive->padLeft();
   param->pad_u_ = convg_primitive->padUp();
   param->pad_d_ = convg_primitive->padDown();
@@ -141,7 +146,7 @@ OpParameter *PopulateConvolutionGradInputParameter(const lite::Primitive *primit
       param->is_relu6_ = false;
       break;
   }
-  
+
   return reinterpret_cast<OpParameter *>(param);
 }
 
