@@ -15,6 +15,7 @@
 
 """Parameter for cell."""
 from copy import copy
+import os
 from .._c_expression import ParamInfo
 from . import dtype as mstype
 from .initializer import initializer, Initializer
@@ -32,6 +33,10 @@ def _is_in_parallel_mode():
     """Get parallel mode."""
     return auto_parallel_context().get_parallel_mode() in ["semi_auto_parallel", "auto_parallel"]
 
+def _is_in_ps_mode():
+    """Check if parameter server mode"""
+    ms_role = os.getenv("MS_ROLE")
+    return ms_role in ("MS_PSERVER", "MS_SCHED", "MS_WORKER")
 
 class Parameter(MetaTensor):
     """
@@ -136,8 +141,8 @@ class Parameter(MetaTensor):
         if isinstance(data, bool):
             raise ValueError('Parameter data can not be `bool`')
         if isinstance(data, Initializer):
-            if _is_in_parallel_mode():
-                # do not init data while in auto parallel.
+            if _is_in_parallel_mode() or _is_in_ps_mode():
+                # do not init data while in auto parallel or ps mode.
                 return (MetaTensor, data.dtype, data.shape)
             data = data.to_tensor()
         if isinstance(data, Tensor):
@@ -254,6 +259,8 @@ class Parameter(MetaTensor):
         x._value = self._value.clone()
         x._value.name = prefix + '.' + self._value.name
         x.is_init = False
+        x.is_param_ps = self.is_param_ps
+        x.init_in_server = self.init_in_server
         if init != 'same':
             shape = self.shape
             dtype = self.dtype
