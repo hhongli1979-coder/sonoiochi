@@ -77,6 +77,8 @@ class Depend : public Primitive {
   explicit Depend(schema::Primitive *primitive) : Primitive(primitive) {}
   const schema::Depend *GetAttribute() const { return this->primitive->value_as_Depend(); }
   // int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) override;
+
+  
 };
 
 
@@ -112,7 +114,18 @@ class PoolingGrad : public Primitive {
  public:
   explicit PoolingGrad(schema::Primitive *primitive) : Primitive(primitive) {}
   const schema::PoolingGrad *GetAttribute() const { return this->primitive->value_as_PoolingGrad(); }
-  // int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) override;
+  int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) override;
+
+  int PadUp() const { return this->pad_u_; }
+  int PadDown() const { return this->pad_d_; }
+  int PadLeft() const { return this->pad_l_; }
+  int PadRight() const { return this->pad_r_; }
+
+ protected:
+  int pad_u_ = 0;
+  int pad_d_ = 0;
+  int pad_l_ = 0;
+  int pad_r_ = 0;
 };
 
 class PowerGrad : public Primitive {
