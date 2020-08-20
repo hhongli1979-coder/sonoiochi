@@ -28,6 +28,8 @@ std::string fmt_str(const MetaGraph *graph, int num) {
   }
 }
 
+std::string trim(std::string name) { return name.substr(name.find_last_of("/") + 1); }
+
 void createDot(const MetaGraph *graph, std::fstream &outs) {
   std::map<int, std::string> tree_out;
   std::map<int, std::string> tree_in;
@@ -39,6 +41,7 @@ void createDot(const MetaGraph *graph, std::fstream &outs) {
   }
   for (int i = 0; i < graph->nodes()->size(); i++) {
     auto node = graph->nodes()->Get(i);
+    std::string node_name = trim(node->name()->str());
     for (int j = 0; j < node->inputIndex()->size(); j++) {
       int in = node->inputIndex()->Get(j);
       auto it = tree_out.find(in);
@@ -46,15 +49,15 @@ void createDot(const MetaGraph *graph, std::fstream &outs) {
         outs << "\"" << in << "\" [shape=box label=\"" << in << "\\n" << fmt_str(graph, in) << "\"]\n";
         outs << "\"" << in << "\"";
       } else
-        outs << "\"" << it->second << "\"";
-      outs << "->\"" << node->name()->str() << "\" [label=\"" << in << "\"]\n";
+        outs << "\"" << trim(it->second) << "\"";
+      outs << "->\"" << node_name << "\" [label=\"" << in << "\"]\n";
     }
     // find all output without node
     for (int j = 0; j < node->outputIndex()->size(); j++) {
       int out = node->outputIndex()->Get(j);
       if (tree_in.find(out) == tree_in.end()) {
         outs << "\"" << out << "\" [shape=box]\n";
-        outs << '"' << node->name()->str() << "\"->\"" << out << "\"\n";
+        outs << '"' << node_name << "\"->\"" << out << "\"\n";
       }
     }
   }
