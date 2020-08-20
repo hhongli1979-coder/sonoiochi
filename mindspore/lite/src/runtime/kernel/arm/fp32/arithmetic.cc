@@ -29,18 +29,8 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Eltwise;
 
 namespace mindspore::kernel {
-void ArithmeticCPUKernel::FreeTileData() {
-  if (tile_data0_ != nullptr) {
-    delete[](tile_data0_);
-    tile_data0_ = nullptr;
-  }
-  if (tile_data1_ != nullptr) {
-    delete[](tile_data1_);
-    tile_data1_ = nullptr;
-  }
-}
 
-ArithmeticCPUKernel::~ArithmeticCPUKernel() { FreeTileData(); }
+ArithmeticCPUKernel::~ArithmeticCPUKernel() {}
 
 int ArithmeticCPUKernel::Init() {
   if (!InferShapeDone()) {
@@ -50,7 +40,6 @@ int ArithmeticCPUKernel::Init() {
 }
 
 int ArithmeticCPUKernel::ReSize() {
-  FreeTileData();
   arithmeticParameter_->in_elements_num0_ = in_tensors_[0]->ElementsNum();
   arithmeticParameter_->in_elements_num1_ = in_tensors_[1]->ElementsNum();
   arithmeticParameter_->out_elements_num_ = out_tensors_[0]->ElementsNum();
@@ -77,10 +66,36 @@ int ArithmeticCPUKernel::ReSize() {
   }
 
   if (arithmeticParameter_->broadcasting_) {
-    tile_data0_ = new float[arithmeticParameter_->out_elements_num_];
-    tile_data1_ = new float[arithmeticParameter_->out_elements_num_];
+    outside_ = 1;
+    for (auto i = arithmeticParameter_->ndim_ - 1; i >= 0; --i) {
+      if (arithmeticParameter_->in_shape0_[i] != arithmeticParameter_->in_shape1_[i]) {
+        break_pos_ = i;
+        break;
+      }
+      outside_ *= arithmeticParameter_->out_shape_[i];
+    }
+    ComputeStrides(arithmeticParameter_->in_shape0_, arithmeticParameter_->in_strides0_, arithmeticParameter_->ndim_);
+    ComputeStrides(arithmeticParameter_->in_shape1_, arithmeticParameter_->in_strides1_, arithmeticParameter_->ndim_);
+    ComputeStrides(arithmeticParameter_->out_shape_, arithmeticParameter_->out_strides_, arithmeticParameter_->ndim_);
   }
+  return RET_OK;
+}
 
+int ArithmeticCPUKernel::broadcast_run_(float *input0, float *input1, float *output, int dim) {
+  if (dim > break_pos_) {
+    return arithmetic_run_(input0 + out_thread_stride_ , input1 + out_thread_stride_ ,
+                           output + out_thread_stride_ , out_count_);
+  }
+  for (int i = 0; i < arithmeticParameter_->out_shape_[dim]; ++i) {
+    int pos0_ = arithmeticParameter_->in_shape0_[dim] == 1 ? 0 : i;
+    int pos1_ = arithmeticParameter_->in_shape1_[dim] == 1 ? 0 : i;
+    int error_code = broadcast_run_(input0 + pos0_ * arithmeticParameter_->in_strides0_[dim],
+                                    input1 + pos1_ * arithmeticParameter_->in_strides1_[dim],
+                                    output + i * arithmeticParameter_->out_strides_[dim], dim + 1);
+    if (error_code != RET_OK) {
+      return error_code;
+    }
+  }
   return RET_OK;
 }
 
@@ -101,8 +116,10 @@ int ArithmeticCPUKernel::DoArithmetic(int task_id) {
 
   int error_code = RET_OK;
   if (arithmeticParameter_->broadcasting_) {
-    error_code = arithmetic_run_(tile_data0_ + stride * task_id, tile_data1_ + stride * task_id,
-                                 output_data + stride * task_id, count);
+    stride = UP_DIV(outside_, context_->thread_num_);
+    out_count_ = MSMIN(stride, outside_ - stride * task_id);
+    out_thread_stride_ = stride * task_id;
+    error_code = broadcast_run_(input0_data, input1_data1, output_data, 0);
   } else if (arithmetic_opt_run_ != nullptr) {
     if (arithmeticParameter_->in_elements_num0_ == 1) {
       error_code = arithmetic_opt_run_(input0_data, input1_data1 + stride * task_id, output_data + stride * task_id,
@@ -139,12 +156,6 @@ int ArithmeticCPUKernel::Run() {
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Prepare fail!ret: " << ret;
     return ret;
-  }
-
-  if (arithmeticParameter_->broadcasting_) {
-    auto input_data0 = reinterpret_cast<float *>(in_tensors_[0]->Data());
-    auto input_data1 = reinterpret_cast<float *>(in_tensors_[1]->Data());
-    TileDimensions(input_data0, input_data1, tile_data0_, tile_data1_, arithmeticParameter_);
   }
   int error_code = LiteBackendParallelLaunch(ArithmeticsRun, this, thread_count_);
   if (error_code != RET_OK) {
