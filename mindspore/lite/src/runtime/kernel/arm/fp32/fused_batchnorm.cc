@@ -117,7 +117,7 @@ int FusedBatchnormCPUKernel::Execute(int task_id) {
   return RET_OK;
 }
 
-int FusedBatchNormRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+int FusedBatchNormRun(void *cdata, int task_id) {
   auto g_kernel = reinterpret_cast<FusedBatchnormCPUKernel *>(cdata);
   auto ret = g_kernel->Execute(task_id);
   if (ret != RET_OK) {
@@ -136,7 +136,7 @@ int FusedBatchnormCPUKernel::Run() {
   in_addr_ = reinterpret_cast<float *>(in_tensors_.at(0)->Data());
   out_addr_ = reinterpret_cast<float *>(out_tensors_.at(0)->Data());
 
-  int ret = LiteBackendParallelLaunch(FusedBatchNormRun, this, batchnorm_param_->op_parameter_.thread_num_);
+  int ret = ParallelLaunch(THREAD_POOL_DEFAULT, FusedBatchNormRun, this, batchnorm_param_->op_parameter_.thread_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "FusedBatchnormRun error error_code[" << ret << "]";
     return ret;

@@ -108,7 +108,7 @@ int FullconnectionInt8CPUKernel::RunImpl(int task_id) {
   return RET_OK;
 }
 
-int FcInt8Run(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+int FcInt8Run(void *cdata, int task_id) {
   auto fc = reinterpret_cast<FullconnectionInt8CPUKernel *>(cdata);
   auto ret = fc->RunImpl(task_id);
   if (ret != RET_OK) {
@@ -128,7 +128,7 @@ int FullconnectionInt8CPUKernel::Run() {
   auto output_ptr = reinterpret_cast<int8_t *>(out_tensors_[0]->Data());
   auto &p = quant_params_;
   RowMajor2Col8MajorInt8(a_ptr, a_c8_ptr_, fc_param_->row_, fc_param_->deep_);
-  LiteBackendParallelLaunch(FcInt8Run, this, thread_count_);
+  ParallelLaunch(THREAD_POOL_DEFAULT, FcInt8Run, this, thread_count_);
   PostFuncInt8C8(c_r8x8_ptr_, bias_ptr_, output_ptr, fc_param_->col_, fc_param_->row_, p.quant_multiplier, p.left_shift,
                  p.right_shift, p.output.zp_, p.out_act_min, p.out_act_max);
   return RET_OK;

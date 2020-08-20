@@ -35,7 +35,7 @@ int CaffePReluCPUKernel::DoExcute(int task_id) {
   return RET_OK;
 }
 
-int CaffePReluRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+int CaffePReluRun(void *cdata, int task_id) {
   auto PReludata = reinterpret_cast<CaffePReluCPUKernel *>(cdata);
   auto ret = PReludata->DoExcute(task_id);
   if (ret != RET_OK) {
@@ -61,7 +61,7 @@ int CaffePReluCPUKernel::Run() {
   prelu_param_->negtive_slope_ = reinterpret_cast<float *>(input1->Data());
   prelu_param_->channel_num_ = channels.at(channels.size() - 1);
 
-  auto ret = LiteBackendParallelLaunch(CaffePReluRun, this, prelu_param_->op_parameter_.thread_num_);
+  auto ret = ParallelLaunch(THREAD_POOL_DEFAULT, CaffePReluRun, this, prelu_param_->op_parameter_.thread_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "PReluDwRun error: error_code[" << ret << "]";
     return RET_ERROR;

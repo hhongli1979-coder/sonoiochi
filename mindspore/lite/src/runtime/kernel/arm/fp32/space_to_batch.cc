@@ -63,7 +63,7 @@ int SpaceToBatchCPUKernel::SpaceToBatchParallel(int task_id) {
   return RET_OK;
 }
 
-int SpaceToBatchRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+int SpaceToBatchRun(void *cdata, int task_id) {
   auto g_kernel = reinterpret_cast<SpaceToBatchCPUKernel *>(cdata);
   auto ret = g_kernel->SpaceToBatchParallel(task_id);
   if (ret != RET_OK) {
@@ -117,7 +117,7 @@ int SpaceToBatchCPUKernel::Run() {
   }
 
   if (input->GetFormat() == schema::Format_NHWC) {
-    ret = LiteBackendParallelLaunch(SpaceToBatchRun, this, thread_h_num_);
+    ret = ParallelLaunch(THREAD_POOL_DEFAULT, SpaceToBatchRun, this, thread_h_num_);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "SpaceToBatch error error_code[" << ret << "]";
     }
