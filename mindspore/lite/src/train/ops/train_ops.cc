@@ -56,14 +56,12 @@ int ApplyMomentum::InferShape(std::vector<tensor::Tensor *> inputs, std::vector<
   //  return RET_ERROR;
   // }
 
-  if (inputs[0]->ElementsNum() != inputs[1]->ElementsNum() ||
-      inputs[0]->ElementsNum() != inputs[3]->ElementsNum() ||
-      inputs[2]->ElementsNum() != 1                        ||
-      inputs[4]->ElementsNum() != 1) {
+  if (inputs[0]->ElementsNum() != inputs[1]->ElementsNum() || inputs[0]->ElementsNum() != inputs[3]->ElementsNum() ||
+      inputs[2]->ElementsNum() != 1 || inputs[4]->ElementsNum() != 1) {
     MS_LOG(ERROR) << "error input data size!";
     return RET_ERROR;
   }
-  if (!outputs.empty())  {
+  if (!outputs.empty()) {
     auto *out = outputs.front();
     MS_ASSERT(out != nullptr);
     out->set_data_type(inputs[0]->data_type());
@@ -115,10 +113,23 @@ int Conv2DGradFilter::InferShape(std::vector<tensor::Tensor *> inputs, std::vect
   std::vector<int> output_shape;
   int *out_shape = reinterpret_cast<int *>(in->Data());
   int new_size = in->ElementsNum();
-  for (int i = 0; i < new_size; i++) output_shape.push_back(out_shape[i]);
+  if (in0->GetFormat() == in->GetFormat()) {
+    for (int i = 0; i < new_size; i++) output_shape.push_back(out_shape[i]);
+  } else {
+    if ((in0->GetFormat() == schema::Format_NHWC) && (in->GetFormat() == schema::Format_NCHW)) {
+      output_shape.push_back(out_shape[0]);
+      output_shape.push_back(out_shape[2]);
+      output_shape.push_back(out_shape[3]);
+      output_shape.push_back(out_shape[1]);
+    } else {
+      MS_LOG(ERROR) << "Shape covnert is not supported";
+      return RET_ERROR;
+    }
+  }
 
   auto *out = outputs.at(0);
   MS_ASSERT(out != nullptr);
+
   out->set_shape(output_shape);
   out->set_data_type(in0->data_type());
   out->SetFormat(in0->GetFormat());
@@ -143,13 +154,12 @@ int ReshapeGrad::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<t
   bool flatten = true;
   std::vector<int> output_shape;
   // Sometime we get Constant as seccond input -- we need to reimplement in C
-  if (inputs_.size() > kSingleNum)  {
-    int* out_shape = reinterpret_cast<int *>(inputs_[1]->Data());
+  if (inputs_.size() > kSingleNum) {
+    int *out_shape = reinterpret_cast<int *>(inputs_[1]->Data());
     int new_size = inputs_[1]->ElementsNum();
     if ((new_size > 1) && (out_shape[1] != -1)) {
       flatten = false;
-      for (int i=0; i < new_size; i++)
-        output_shape.push_back(out_shape[i]);
+      for (int i = 0; i < new_size; i++) output_shape.push_back(out_shape[i]);
     }
   }
 
@@ -169,7 +179,6 @@ int ReshapeGrad::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<t
   return RET_OK;
 }
 
-
 int Conv2DGradInput::InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) {
   if (3 != inputs.size()) {
     MS_LOG(ERROR) << "Conv2d Grad Input should have 3 inputs";
@@ -187,7 +196,19 @@ int Conv2DGradInput::InferShape(std::vector<tensor::Tensor *> inputs, std::vecto
   std::vector<int> output_shape;
   int *out_shape = reinterpret_cast<int *>(in->Data());
   int new_size = in->ElementsNum();
-  for (int i = 0; i < new_size; i++) output_shape.push_back(out_shape[i]);
+  if (in0->GetFormat() == in->GetFormat()) {
+    for (int i = 0; i < new_size; i++) output_shape.push_back(out_shape[i]);
+  } else {
+    if ((in0->GetFormat() == schema::Format_NHWC) && (in->GetFormat() == schema::Format_NCHW)) {
+      output_shape.push_back(out_shape[0]);
+      output_shape.push_back(out_shape[2]);
+      output_shape.push_back(out_shape[3]);
+      output_shape.push_back(out_shape[1]);
+    } else {
+      MS_LOG(ERROR) << "Shape covnert is not supported";
+      return RET_ERROR;
+    }
+  }
 
   auto *out = outputs.at(0);
   MS_ASSERT(out != nullptr);

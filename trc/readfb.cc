@@ -1,0 +1,136 @@
+#include <iostream>
+#include <fstream>
+#include <string>
+#include <getopt.h>
+#include <map>
+
+#include "schema/model_generated.h"
+#include "schema/ops_generated.h"
+
+using namespace mindspore::schema;
+
+#define PRINT_ATTR(x, name) std::cout << #name << ": " << x->name() << "\n";
+
+std::string fmt_str(const MetaGraph *graph, int num) {
+  auto tensor = graph->allTensors()->Get(num);
+  int fmt = tensor->format();
+  switch (fmt) {
+    case Format_NCHW:
+      return "nchw";
+    case Format_NHWC:
+      return "nhwc";
+    case Format_CKHW:
+      return "ckhw";
+    case Format_KHWC:
+      return "khwc";
+    default:
+      return std::to_string(fmt);
+  }
+}
+
+void createDot(const MetaGraph *graph, std::fstream &outs) {
+  std::map<int, std::string> tree_out;
+  std::map<int, std::string> tree_in;
+  outs << "digraph " << '"' << "fb" << '"' << " {\n";
+  for (int i = 0; i < graph->nodes()->size(); i++) {
+    auto node = graph->nodes()->Get(i);
+    for (int j = 0; j < node->outputIndex()->size(); j++) tree_out[node->outputIndex()->Get(j)] = node->name()->str();
+    for (int j = 0; j < node->inputIndex()->size(); j++) tree_in[node->inputIndex()->Get(j)] = node->name()->str();
+  }
+  for (int i = 0; i < graph->nodes()->size(); i++) {
+    auto node = graph->nodes()->Get(i);
+    for (int j = 0; j < node->inputIndex()->size(); j++) {
+      int in = node->inputIndex()->Get(j);
+      auto it = tree_out.find(in);
+      if (tree_out.find(in) == tree_out.end()) {
+        outs << "\"" << in << "\" [shape=box label=\"" << in << "\\n" << fmt_str(graph, in) << "\"]\n";
+        outs << "\"" << in << "\"";
+      } else
+        outs << "\"" << it->second << "\"";
+      outs << "->\"" << node->name()->str() << "\" [label=\"" << in << "\"]\n";
+    }
+    // find all output without node
+    for (int j = 0; j < node->outputIndex()->size(); j++) {
+      int out = node->outputIndex()->Get(j);
+      if (tree_in.find(out) == tree_in.end()) {
+        outs << "\"" << out << "\" [shape=box]\n";
+        outs << '"' << node->name()->str() << "\"->\"" << out << "\"\n";
+      }
+    }
+  }
+
+  outs << "}\n";
+}
+
+void printConvAttr(const Conv2D *c) {
+  PRINT_ATTR(c, group);
+  PRINT_ATTR(c, channelIn);
+  PRINT_ATTR(c, channelOut);
+}
+void printDWConv(const DepthwiseConv2D *c) {
+  PRINT_ATTR(c, channelMultiplier);
+  PRINT_ATTR(c, channelIn);
+}
+
+void printNode(const CNode *node) {
+  std::cout << node->name()->str() << "\n";
+  std::cout << "inputs:\n";
+  for (int i = 0; i < node->inputIndex()->size(); i++) {
+    std::cout << " " << node->inputIndex()->Get(i);
+    std::cout << "\n";
+  }
+  std::cout << "outputs:\n";
+  for (int i = 0; i < node->outputIndex()->size(); i++) {
+    std::cout << " " << node->outputIndex()->Get(i);
+    std::cout << "\n";
+  }
+  if (node->primitive()->value_type() == PrimitiveType_Conv2D)
+    printConvAttr(node->primitive()->value_as_Conv2D());
+  else if (node->primitive()->value_type() == PrimitiveType_DepthwiseConv2D)
+    printDWConv(node->primitive()->value_as_DepthwiseConv2D());
+}
+
+int main(int argc, char **argv) {
+  if (argc < 2) std::cout << "please enter fb file \n";
+  std::ifstream infile;
+  infile.open(argv[1], std::ios::binary | std::ios::in);
+  infile.seekg(0, std::ios::end);
+  int length = infile.tellg();
+  infile.seekg(0, std::ios::beg);
+  char *data = new char[length];
+  infile.read(data, length);
+  infile.close();
+  auto metaGraph = GetMetaGraph(data);
+  std::cout << "network : =========\n ";
+  std::cout << "inputs:";
+  for (int i = 0; i < metaGraph->inputIndex()->size(); i++) {
+    std::cout << " " << metaGraph->inputIndex()->Get(i);
+  };
+  std::cout << "\noutputs:";
+  for (int i = 0; i < metaGraph->outputIndex()->size(); i++) {
+    std::cout << " " << metaGraph->outputIndex()->Get(i);
+  };
+  std::cout << "\n";
+  std::cout << "print nodes \n ====================\n";
+  for (int i = 0; i < metaGraph->nodes()->size(); i++) {
+    auto node = metaGraph->nodes()->Get(i);
+    printNode(node);
+  }
+  std::cout << "print tensors \n ==================\n";
+  for (int i = 0; i < metaGraph->allTensors()->size(); i++) {
+    auto tensor = metaGraph->allTensors()->Get(i);
+    std::cout << "tensor #" << i << "\n";
+    std::cout << "type: " << tensor->nodeType() << "\n";
+    std::cout << "format:" << tensor->format() << "\n";
+    std::cout << "dim: ";
+    auto dims = tensor->dims();
+    if (dims != nullptr) {
+      for (int i = 0; i < dims->size(); i++) {
+        std::cout << " " << dims->Get(i);
+      }
+    }
+    std::cout << "\n";
+  }
+  std::fstream outs("graph.dot", std::ios::out);
+  createDot(metaGraph, outs);
+}
