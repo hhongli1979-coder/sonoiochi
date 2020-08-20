@@ -173,7 +173,6 @@ int NetRunner::FillTrainData(std::vector<mindspore::tensor::MSTensor *> inputs) 
     std::tie(data_, label) = dataset[idx];
     memcpy(data + i * data_size, data_, data_size);
     labels[i] = label;
-    std::cout << label <<" \n";
   }
   return 0;
 }
@@ -181,22 +180,24 @@ int NetRunner::FillTrainData(std::vector<mindspore::tensor::MSTensor *> inputs) 
 int NetRunner::CheckAccuracy(mindspore::session::TrainSession *session) {
   float accuracy = 0.0;
   auto inputs = session->GetInputs();
+
   FillTrainData(inputs);
   session->eval();
   session->RunGraph();
   auto outputs = session->GetOutputs();
   // float* scores = nullptr;
   auto outputsv = (outputs.begin())->second;
+  int num = outputsv.at(0)->ElementsNum()/batch_size;
   assert(outputsv.size() > 0);
 
   auto scores = reinterpret_cast<float *>(outputsv.at(0)->MutableData());
   auto labels = reinterpret_cast<int *>(inputs.at(label_index)->MutableData());
   for (int b = 0; b < batch_size; b++) {
-    int max_idx = -1;
-    float max_score = -1000.0;
-    for (int c = 0; c < 10; c++) {
-      if (scores[10 * b + c] > max_score) {
-        max_score = scores[10 * b + c];
+    int max_idx = 0;
+    float max_score = scores[0];
+    for (int c = 0; c < num; c++) {
+      if (scores[num * b + c] > max_score) {
+        max_score = scores[num * b + c];
         max_idx = c;
       }
     }
