@@ -30,10 +30,12 @@
 // namespace to support intermediate representation definition
 namespace mindspore {
 Cloner::Cloner(const FuncGraphPtrList &func_graphs, bool clone_all_valuenodes, bool clone_all_child_graphs,
-               bool clone_all_used_graphs, const TraceInfoPtr &relation, const TraceInfoPtr &target_relation)
+               bool clone_all_used_graphs, bool clone_primitive, const TraceInfoPtr &relation,
+               const TraceInfoPtr &target_relation)
     : clone_all_valuenodes_(clone_all_valuenodes),
       clone_all_child_graphs_(clone_all_child_graphs),
       clone_all_used_graphs_(clone_all_used_graphs),
+      clone_primitive_(clone_primitive),
       relation_(relation),
       target_relation_(target_relation == nullptr ? relation : target_relation) {
   for (auto &func_graph : func_graphs) {
@@ -100,7 +102,14 @@ void Cloner::CloneCNode(const AnfNodePtr &node, const FuncGraphPtr &target) {
 void Cloner::CloneValueNode(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   TraceManager::DebugTrace(node->debug_info(), relation_);
-  ValueNodePtr new_const = NewValueNode(GetValueNode(node));
+  ValueNodePtr new_const = nullptr;
+  auto value = GetValueNode(node);
+  if (clone_primitive_ && value->isa<Primitive>()) {
+    auto prim = value->cast<PrimitivePtr>();
+    new_const = std::make_shared<ValueNode>(std::make_shared<Primitive>(*prim));
+  } else {
+    new_const = NewValueNode(value);
+  }
   ScopePtr scope = (node->scope() != kDefaultScope) ? node->scope() : this->scope();
   new_const->set_scope(scope);
   new_const->set_abstract(node->abstract());
@@ -582,9 +591,10 @@ FuncGraphPtr Cloner::operator[](const FuncGraphPtr &func_graph) {
   return ((repl_func_graph_.count(func_graph) == 0) ? func_graph : repl_func_graph_[func_graph]);
 }
 
-FuncGraphPtr BasicClone(const FuncGraphPtr &func_graph) {
+FuncGraphPtr BasicClone(const FuncGraphPtr &func_graph, bool clone_all_valuenodes, bool clone_primitive) {
   MS_EXCEPTION_IF_NULL(func_graph);
-  Cloner cloner({func_graph}, false, true, true, std::make_shared<TraceCopy>(), nullptr);
+  Cloner cloner({func_graph}, clone_all_valuenodes, true, true, clone_primitive, std::make_shared<TraceCopy>(),
+                nullptr);
   return cloner[func_graph];
 }
 
@@ -611,7 +621,7 @@ ClonerPtr SpecializerClone(const FuncGraphPtr &func_graph, const TraceInfoPtr &r
   MS_EXCEPTION_IF_NULL(func_graph);
   FuncGraphPtrList func_graphs = {func_graph};
   ClonerPtr cloner =
-    std::make_shared<Cloner>(func_graphs, false, false, false, std::make_shared<TraceCopy>(), relation);
+    std::make_shared<Cloner>(func_graphs, false, false, false, false, std::make_shared<TraceCopy>(), relation);
 #ifdef ENABLE_PROFILE
   double time = GetTime();
 #endif

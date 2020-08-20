@@ -273,8 +273,8 @@ void AscendSession::CompileChildGraph(const KernelGraphPtr &child_graph) {
   MS_EXCEPTION_IF_NULL(child_graph);
   MS_LOG(INFO) << "CompileChildGraph " << child_graph->ToString();
   opt::AscendBackendIRFusionOptimization(child_graph);
-  opt::AscendBackendFuseBasicOpt(child_graph, true);
-  opt::AscendBackendGraphKernelOpt(child_graph, true);
+  opt::AscendBackendFuseBasicOpt(child_graph, opt::FUSE_PHASE::FUSE_PHASE_BEFORE_KERNEL_SELECT);
+  opt::AscendBackendGraphKernelOpt(child_graph, opt::FUSE_PHASE::FUSE_PHASE_BEFORE_KERNEL_SELECT);
   child_graph->SetExecOrderByDefault();
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
@@ -478,7 +478,8 @@ void AscendSession::HardwareOptimize(const std::shared_ptr<KernelGraph> &kernel_
   MS_LOG(INFO) << "HardwareOptimize start!";
   opt::AscendBackendOptimization(kernel_graph);
   opt::AscendGraphKernelCommonProcess(kernel_graph);
-  opt::AscendBackendFuseBasicOpt(kernel_graph, false);
+  opt::AscendBackendFuseBasicOpt(kernel_graph, opt::FUSE_PHASE::FUSE_PHASE_AFTER_KERNEL_SELECT);
+  opt::AscendBackendGraphKernelOpt(kernel_graph, opt::FUSE_PHASE::FUSE_PHASE_AFTER_KERNEL_SELECT);
   opt::AscendBackendAddAtomicClean(kernel_graph);
   MS_EXCEPTION_IF_NULL(kernel_graph);
   kernel_graph->SetExecOrderByDefault();
@@ -928,8 +929,8 @@ void AscendSession::IrFusionPass(const NotNull<KernelGraphPtr> graph, NotNull<st
   memo->insert(graph.get());
 
   opt::AscendBackendIRFusionOptimization(graph);
-  opt::AscendBackendFuseBasicOpt(graph, true);
-  opt::AscendBackendGraphKernelOpt(graph, true);
+  opt::AscendBackendFuseBasicOpt(graph, opt::FUSE_PHASE::FUSE_PHASE_BEFORE_KERNEL_SELECT);
+  opt::AscendBackendGraphKernelOpt(graph, opt::FUSE_PHASE::FUSE_PHASE_BEFORE_KERNEL_SELECT);
   graph->SetExecOrderByDefault();
 
   auto context_ptr = MsContext::GetInstance();

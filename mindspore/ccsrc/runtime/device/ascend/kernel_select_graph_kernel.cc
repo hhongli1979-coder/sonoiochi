@@ -211,7 +211,7 @@ void GetDefaultFormat(const CNodePtr &kernel_node, std::string *default_format, 
 
   if (all_input_formats.empty()) {
     // all inputs are parameter.
-    *default_format = kOpFormat_NC1HWC0;
+    *default_format = kOpFormat_DEFAULT;
   } else {
     std::vector<std::pair<std::string, size_t>> pairs;
     for (auto iter = all_input_formats.begin(); iter != all_input_formats.end(); ++iter) {

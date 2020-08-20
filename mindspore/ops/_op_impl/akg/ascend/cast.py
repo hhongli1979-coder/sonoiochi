@@ -16,7 +16,7 @@
 from mindspore.ops.op_info_register import op_info_register, AkgAscendRegOp, DataType as DT
 
 op_info = AkgAscendRegOp("Cast") \
-    .fusion_type("OPAQUE") \
+    .fusion_type("ELEMWISE") \
     .input(0, "x") \
     .output(0, "output") \
     .attr("dst_type", "required", "str") \
