@@ -33,13 +33,11 @@ namespace mindspore::session {
 
 TrainSession::TrainSession() { kernel::PopulateTrainParameters(); }
 
-
-void TrainSession::ReplaceOps()
-{
-   mindspore::lite::KernelRegistrar tmp(mindspore::kernel::KERNEL_ARCH::kCPU, kNumberTypeFloat32,
-   mindspore::schema::PrimitiveType_Conv2D, mindspore::kernel::CpuConvTrainFp32KernelCreator);
+void TrainSession::ReplaceOps() {
+  mindspore::lite::KernelRegistrar tmp(mindspore::kernel::KERNEL_ARCH::kCPU, kNumberTypeFloat32,
+                                       mindspore::schema::PrimitiveType_Conv2D,
+                                       mindspore::kernel::CpuConvTrainFp32KernelCreator);
 }
-
 
 int TrainSession::CompileGraph(lite::Model *model) {
   model_ = model;

@@ -154,7 +154,7 @@ int NetRunner::CheckAccuracy(mindspore::session::TrainSession *session) {
   session->RunGraph();
   auto outputs = session->GetOutputs();
   // float* scores = nullptr;
-  auto outputsv = SearchOutputs("BiasAdd", outputs);
+  auto outputsv = (outputs.begin())->second;
   assert(outputsv.size() > 0);
 
   auto scores = reinterpret_cast<float *>(outputsv.at(0)->MutableData());
@@ -212,7 +212,7 @@ int NetRunner::train() {
     }
     // CheckAccuracy(session, database);
   }
-
+  session->eval();
   CheckAccuracy(session);
 
   if (epochs > 0) {
