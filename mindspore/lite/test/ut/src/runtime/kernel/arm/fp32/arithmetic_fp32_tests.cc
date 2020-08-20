@@ -18,16 +18,139 @@
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
 #include "src/common/file_utils.h"
+#include "mindspore/lite/src/runtime/kernel/arm/fp32/arithmetic.h"
 #include "mindspore/lite/src/runtime/kernel/arm/nnacl/fp32/arithmetic.h"
 #include "mindspore/lite/src/kernel_registry.h"
 #include "mindspore/lite/src/lite_kernel.h"
 
 namespace mindspore {
+using mindspore::lite::tensor::Tensor;
 
 class TestArithmeticTestFp32 : public mindspore::CommonTest {
  public:
   TestArithmeticTestFp32() {}
 };
+
+void ArTestInit(std::vector<Tensor *> *inputs_, std::vector<Tensor *> *outputs_,
+                ArithmeticParameter *arithmetic_param) {
+  Tensor *in_t_first = new Tensor(kNumberTypeFloat32, {3, 1, 4}, schema::Format_NHWC, static_cast<schema::NodeType>(1));
+  in_t_first->MallocData();
+  float in_first[] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12};
+  memcpy(in_t_first->Data(), in_first, sizeof(float) * in_t_first->ElementsNum());
+  inputs_->push_back(in_t_first);
+
+  Tensor *in_t_second =
+    new Tensor(kNumberTypeFloat32, {1, 2, 4}, schema::Format_NHWC, static_cast<schema::NodeType>(1));
+  in_t_second->MallocData();
+  float in_second[] = {1, 2, 3, 4, 5, 6, 7, 8};
+  memcpy(in_t_second->Data(), in_second, sizeof(float) * in_t_second->ElementsNum());
+  inputs_->push_back(in_t_second);
+
+  Tensor *outputs_t = new Tensor(kNumberTypeInt32, {3, 2, 4}, schema::Format_NHWC, static_cast<schema::NodeType>(1));
+  outputs_t->MallocData();
+  outputs_->push_back(outputs_t);
+
+  arithmetic_param->op_parameter_.type_ = mindspore::schema::PrimitiveType_Mul;
+  arithmetic_param->op_parameter_.thread_num_ = 2;
+  arithmetic_param->ndim_ = 3;
+  arithmetic_param->in_shape0_[0] = 3;
+  arithmetic_param->in_shape0_[1] = 1;
+  arithmetic_param->in_shape0_[2] = 4;
+  arithmetic_param->in_shape1_[0] = 1;
+  arithmetic_param->in_shape1_[1] = 2;
+  arithmetic_param->in_shape1_[2] = 4;
+  arithmetic_param->out_shape_[0] = 3;
+  arithmetic_param->out_shape_[1] = 2;
+  arithmetic_param->out_shape_[2] = 4;
+  arithmetic_param->broadcasting_ = true;
+}
+
+void ArTestInit2(std::vector<Tensor *> *inputs_, std::vector<Tensor *> *outputs_,
+                 ArithmeticParameter *arithmetic_param) {
+  Tensor *in_t_first = new Tensor(kNumberTypeFloat32, {3, 2, 4}, schema::Format_NHWC, static_cast<schema::NodeType>(1));
+  in_t_first->MallocData();
+  float in_first[] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24};
+  memcpy(in_t_first->Data(), in_first, sizeof(float) * in_t_first->ElementsNum());
+  inputs_->push_back(in_t_first);
+
+  Tensor *in_t_second =
+    new Tensor(kNumberTypeFloat32, {3, 2, 4}, schema::Format_NHWC, static_cast<schema::NodeType>(1));
+  in_t_second->MallocData();
+  float in_second[] = {1.1, 2.2, 3.3, 4.4, 5.5, 6.6, 7.7, 8.8, 9,  10, 11, 12,
+                       13,  14,  15,  16,  17,  18,  19,  20,  21, 22, 23, 24};
+  memcpy(in_t_second->Data(), in_second, sizeof(float) * in_t_second->ElementsNum());
+  inputs_->push_back(in_t_second);
+
+  Tensor *outputs_t = new Tensor(kNumberTypeInt32, {3, 2, 4}, schema::Format_NHWC, static_cast<schema::NodeType>(1));
+  outputs_t->MallocData();
+  outputs_->push_back(outputs_t);
+
+  arithmetic_param->op_parameter_.type_ = mindspore::schema::PrimitiveType_Mul;
+  arithmetic_param->op_parameter_.thread_num_ = 2;
+  arithmetic_param->ndim_ = 3;
+  arithmetic_param->in_shape0_[0] = 3;
+  arithmetic_param->in_shape0_[1] = 2;
+  arithmetic_param->in_shape0_[2] = 4;
+  arithmetic_param->in_shape1_[0] = 3;
+  arithmetic_param->in_shape1_[1] = 2;
+  arithmetic_param->in_shape1_[2] = 4;
+  arithmetic_param->out_shape_[0] = 3;
+  arithmetic_param->out_shape_[1] = 2;
+  arithmetic_param->out_shape_[2] = 4;
+  arithmetic_param->broadcasting_ = false;
+}
+
+TEST_F(TestArithmeticTestFp32, TestMul_broadcast_) {
+  std::vector<Tensor *> inputs_;
+  std::vector<Tensor *> outputs_;
+  auto param = new ArithmeticParameter();
+  ArTestInit(&inputs_, &outputs_, param);
+
+  lite::Context *ctx = new lite::Context;
+  ctx->thread_num_ = 2;
+  kernel::ArithmeticCPUKernel *ar =
+    new kernel::ArithmeticCPUKernel(reinterpret_cast<OpParameter *>(param), inputs_, outputs_, ctx, nullptr);
+
+  ar->Init();
+  ar->Run();
+
+  std::cout << "output shape:" << std::endl;
+  for (int i = 0; i < outputs_.front()->shape().size(); ++i) {
+    std::cout << outputs_.front()->shape()[i] << ' ';
+  }
+  std::cout << std::endl;
+  float *out = reinterpret_cast<float *>(outputs_.front()->Data());
+  for (int i = 0; i < outputs_.front()->ElementsNum(); ++i) {
+    std::cout << out[i] << ' ';
+  }
+  std::cout << std::endl;
+}
+
+TEST_F(TestArithmeticTestFp32, TestMul) {
+  std::vector<Tensor *> inputs_;
+  std::vector<Tensor *> outputs_;
+  auto param = new ArithmeticParameter();
+  ArTestInit2(&inputs_, &outputs_, param);
+
+  lite::Context *ctx = new lite::Context;
+  ctx->thread_num_ = 2;
+  kernel::ArithmeticCPUKernel *ar =
+    new kernel::ArithmeticCPUKernel(reinterpret_cast<OpParameter *>(param), inputs_, outputs_, ctx, nullptr);
+
+  ar->Init();
+  ar->Run();
+
+  std::cout << "output shape:" << std::endl;
+  for (int i = 0; i < outputs_.front()->shape().size(); ++i) {
+    std::cout << outputs_.front()->shape()[i] << ' ';
+  }
+  std::cout << std::endl;
+  float *out = reinterpret_cast<float *>(outputs_.front()->Data());
+  for (int i = 0; i < outputs_.front()->ElementsNum(); ++i) {
+    std::cout << out[i] << ' ';
+  }
+  std::cout << std::endl;
+}
 
 TEST_F(TestArithmeticTestFp32, AddTest) {
   auto add_param = new ArithmeticParameter();
