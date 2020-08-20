@@ -97,7 +97,8 @@ void AvgPoolingGrad(const float *input_ptr, float *output_ptr, PoolingParameter 
 }
 
 // void MaxPoolingGrad(const float *dy, const int *indices, float *output_ptr, PoolingParameter *pooling_param) {
-void MaxPoolingGrad(const float *input_ptr, const float *dx_ptr,const float *dy_ptr, float *output_ptr, PoolingParameter *pooling_param) {
+void MaxPoolingGrad(const float *input_ptr, const float *dx_ptr, const float *dy_ptr, float *output_ptr,
+                    PoolingParameter *pooling_param) {
   int stride_w = pooling_param->stride_w_;
   int stride_h = pooling_param->stride_h_;
   int pad_w = pooling_param->pad_l_;
@@ -114,7 +115,7 @@ void MaxPoolingGrad(const float *input_ptr, const float *dx_ptr,const float *dy_
   const float *inPtr;
   const float *dxPtr;
   const float *dyPtr;
-  
+
   for (int i = 0; i < output_h * output_w * channel * output_batch; i++) output_ptr[i] = 0.0;
 
   for (uint16_t ib = 0; ib < output_batch; ib++) {
@@ -127,8 +128,8 @@ void MaxPoolingGrad(const float *input_ptr, const float *dx_ptr,const float *dy_
     inPtr = (const float *)(&input_ptr[(ib * output_h * output_w)]);
     dxPtr = (const float *)(&dx_ptr[(ib * in_h * in_w)]);
     dyPtr = (const float *)(&dy_ptr[(ib * in_h * in_w)]);
-    
-    if (1)  {  // nhwc
+
+    if (1) {  // nhwc
       for (uint16_t yh = 0; yh < in_h; yh++) {
         for (uint16_t yw = 0; yw < in_w; yw++) {
           for (uint16_t ic = 0; ic < channel; ic++) {
@@ -144,7 +145,7 @@ void MaxPoolingGrad(const float *input_ptr, const float *dx_ptr,const float *dy_
                 if ((xw < 0) || (xw >= output_w)) {
                   continue;
                 }
-                
+
                 if (inPtr[(xw + output_w * xh) * channel + ic] == dxPtr[idx]) {
                   out[(xw + output_w * xh) * channel + ic] += delta;
                 }
@@ -153,12 +154,11 @@ void MaxPoolingGrad(const float *input_ptr, const float *dx_ptr,const float *dy_
           }
         }
       }
-    }
-    else  {  // nchw
+    } else {  // nchw
       for (uint16_t yh = 0; yh < in_h; yh++) {
         for (uint16_t yw = 0; yw < in_w; yw++) {
           for (uint16_t ic = 0; ic < channel; ic++) {
-            int idx = (ic*in_h*in_w) + (in_w*yh) + yw;
+            int idx = (ic * in_h * in_w) + (in_w * yh) + yw;
             float delta = dyPtr[idx];
             for (int32_t kh = 0; kh < win_h; kh++) {
               int xh = yh * stride_h + kh - pad_h;
@@ -170,14 +170,13 @@ void MaxPoolingGrad(const float *input_ptr, const float *dx_ptr,const float *dy_
                 if ((xw < 0) || (xw >= output_w)) {
                   continue;
                 }
-                if (inPtr[(ic * output_h * output_w) + (xh * output_w) + xw] == dxPtr[idx])  
+                if (inPtr[(ic * output_h * output_w) + (xh * output_w) + xw] == dxPtr[idx])
                   out[(ic * output_h * output_w) + (xh * output_w) + xw] += delta;
               }
             }
           }
         }
       }
-    } 
+    }
   }
-  
 }

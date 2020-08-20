@@ -159,6 +159,11 @@ int PoolingGradCPUKernel::Init() {
 int PoolingGradCPUKernel::ReSize() { return RET_OK; }
 
 int PoolingGradCPUKernel::Run() {
+  auto prepare_ret = Prepare();
+  if (prepare_ret != RET_OK) {
+    MS_LOG(ERROR) << "Prepare fail!ret: " << prepare_ret;
+    return prepare_ret;
+  }
   PoolingParameter *pool_param = reinterpret_cast<PoolingParameter *>(op_parameter_);
   auto input_ptr = reinterpret_cast<float *>(in_tensors_.at(0)->Data());
   auto output_ptr = reinterpret_cast<float *>(out_tensors_.at(0)->Data());
@@ -171,6 +176,64 @@ int PoolingGradCPUKernel::Run() {
     AvgPoolingGrad(input_ptr, output_ptr, pool_param);
   }
   return RET_OK;
+}
+
+OpParameter *PopulatePoolingGradParameter(const lite::Primitive *primitive) {
+  // todo use malloc instead
+  PoolingParameter *pooling_param = new (std::nothrow) PoolingParameter();
+  if (pooling_param == nullptr) {
+    MS_LOG(ERROR) << "new PoolingParameter failed.";
+    return nullptr;
+  }
+  pooling_param->op_parameter_.type_ = primitive->Type();
+  auto pooling_primitive = primitive->Value()->value_as_PoolingGrad();
+
+  pooling_param->global_ = pooling_primitive->global();
+  pooling_param->window_w_ = pooling_primitive->windowW();
+  pooling_param->window_h_ = pooling_primitive->windowH();
+  auto pooling_lite_primitive = (lite::Pooling *)primitive;
+  MS_ASSERT(nullptr != pooling_lite_primitive);
+  pooling_param->pad_u_ = pooling_lite_primitive->PadUp();
+  pooling_param->pad_d_ = pooling_lite_primitive->PadDown();
+  pooling_param->pad_l_ = pooling_lite_primitive->PadLeft();
+  pooling_param->pad_r_ = pooling_lite_primitive->PadRight();
+  pooling_param->stride_w_ = pooling_primitive->strideW();
+  pooling_param->stride_h_ = pooling_primitive->strideH();
+
+  auto is_global = pooling_primitive->global();
+  pooling_param->global_ = is_global;
+  auto pool_mode = pooling_primitive->poolingMode();
+  switch (pool_mode) {
+    case schema::PoolMode_MAX_POOLING:
+      pooling_param->max_pooling_ = true;
+      pooling_param->avg_pooling_ = false;
+      break;
+    case schema::PoolMode_MEAN_POOLING:
+      pooling_param->max_pooling_ = false;
+      pooling_param->avg_pooling_ = true;
+      break;
+    default:
+      pooling_param->max_pooling_ = false;
+      pooling_param->avg_pooling_ = false;
+      break;
+  }
+
+  auto round_mode = pooling_primitive->roundMode();
+  switch (round_mode) {
+    case schema::RoundMode_FLOOR:
+      pooling_param->round_floor_ = true;
+      pooling_param->round_ceil_ = false;
+      break;
+    case schema::RoundMode_CEIL:
+      pooling_param->round_floor_ = false;
+      pooling_param->round_ceil_ = true;
+      break;
+    default:
+      pooling_param->round_floor_ = false;
+      pooling_param->round_ceil_ = false;
+      break;
+  }
+  return reinterpret_cast<OpParameter *>(pooling_param);
 }
 
 kernel::LiteKernel *CpuPoolingGradFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
