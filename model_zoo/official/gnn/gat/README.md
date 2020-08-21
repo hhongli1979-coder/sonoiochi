@@ -31,8 +31,8 @@ Note that according to whether this attention layer is the output layer of the n
 # Dataset
 Dataset used: Cora and Citeseer provided by /kimiyoung/planetoid from github.
 
--Dataset size:
- Statistics of dataset used are summerized as below:
+- Dataset size:
+  Statistics of dataset used are summerized as below:
 
   |                    |           Cora |       Citeseer |
   | ------------------ | -------------: | -------------: |
