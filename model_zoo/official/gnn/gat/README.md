@@ -7,13 +7,22 @@
   - [Mixed Precision](#mixed-precision)
 - [Environment Requirements](#environment-requirements)
 - [Quick Start](#quick-start)
-- [Structure](#structure)
-  - [Parameter configuration](#parameter-configuration)
-- [Running the example](#running-the-example)
-  - [Usage](#usage)
-  - [Result](#result)
+- [Script Description](#script-description)
+  - [Script and Sample Code](#script-and-sample-code)
+  - [Script Parameters](#script-parameters)
+  - [Training Process](#training-process)
+    - [Training](#training)
+  - [Evaluation Process](#evaluation-process)
+    - [Evaluation](#evaluation)
+- [Model Description](#model-description)
+  - [Performance](#performance)
+    - [Evaluation Performance](#evaluation-performance)
+    - [Inference Performance](#evaluation-performance)
+  - [How to use](#how-to-use)
+    - [Inference](#inference)
+    - [Continue Training on the Pretrained Model](#continue-training-on-the-pretrained-model)
 - [Description of random situation](#description-of-random-situation)
-- [Others](#others)
+- [ModelZoo Homepage](#modelzoo-homepage)
 <!--TOC -->
 # Graph Attention Networks Description
  
@@ -106,7 +115,9 @@ After installing MindSpore via the official website and Dataset is correctly gen
 sh run_train_ascend.sh [DATASET_NAME]
 ```
 
-# Structure
+# Script Description
+
+## Script and Sample Code
  
 ```shell
 .
@@ -125,46 +136,60 @@ sh run_train_ascend.sh [DATASET_NAME]
   └─train.py               # Train net
 ```
  
-## Parameter configuration
+## Script Parameters
  
-Parameters for training can be set in config.py.
- 
-```
-"learning_rate": 0.005,            # Learning rate
-"num_epochs": 200,                 # Epoch sizes for training
-"hid_units": [8],                  # Hidden units for attention head at each layer
-"n_heads": [8, 1],                 # Num heads for each layer
-"early_stopping": 100,             # Early stop patience
-"l2_coeff": 0.0005                 # l2 coefficient
-"attn_dropout": 0.6                # Attention dropout ratio
-"feature_dropout":0.6              # Feature dropout ratio
-```
+Parameters for both training and evaluation can be set in config.py.
 
-## Result
- 
-Training result will be stored in the scripts path, whose folder name begins with "train". You can find the result like the followings in log.
+- config for GAT, CORA dataset 
 
- 
-```
-Epoch:0, train loss=1.98498 train acc=0.17143 | val loss=1.97946 val acc=0.27200
-Epoch:1, train loss=1.98345 train acc=0.15000 | val loss=1.97233 val acc=0.32600
-Epoch:2, train loss=1.96968 train acc=0.21429 | val loss=1.96747 val acc=0.37400
-Epoch:3, train loss=1.97061 train acc=0.20714 | val loss=1.96410 val acc=0.47600
-Epoch:4, train loss=1.96864 train acc=0.13571 | val loss=1.96066 val acc=0.59600
-...
-Epoch:195, train loss=1.45111 train_acc=0.56429 | val_loss=1.44325 val_acc=0.81200
-Epoch:196, train loss=1.52476 train_acc=0.52143 | val_loss=1.43871 val_acc=0.81200
-Epoch:197, train loss=1.35807 train_acc=0.62857 | val_loss=1.43364 val_acc=0.81400
-Epoch:198, train loss=1.47566 train_acc=0.51429 | val_loss=1.42948 val_acc=0.81000
-Epoch:199, train loss=1.56411 train_acc=0.55000 | val_loss=1.42632 val_acc=0.80600
-Test loss=1.5366285, test acc=0.84199995
-...
-```
+  ```python
+  "learning_rate": 0.005,            # Learning rate
+  "num_epochs": 200,                 # Epoch sizes for training
+  "hid_units": [8],                  # Hidden units for attention head at each layer
+  "n_heads": [8, 1],                 # Num heads for each layer
+  "early_stopping": 100,             # Early stop patience
+  "l2_coeff": 0.0005                 # l2 coefficient
+  "attn_dropout": 0.6                # Attention dropout ratio
+  "feature_dropout":0.6              # Feature dropout ratio
+  ```
 
-Results on Cora dataset is shown by table below:
+## Training Process
 
-|                                      | MindSpore + Ascend910 | Tensorflow + V100 |
-| ------------------------------------ | --------------------: | ----------------: |
+### Training
+
+- running on Ascend
+
+  '''python 
+  sh run_train_ascend.sh [DATASET_NAME]
+  '''
+  Training result will be stored in the scripts path, whose folder name begins with "train". You can find the result like the 
+  followings in log.
+
+  ```python
+  Epoch:0, train loss=1.98498 train acc=0.17143 | val loss=1.97946 val acc=0.27200
+  Epoch:1, train loss=1.98345 train acc=0.15000 | val loss=1.97233 val acc=0.32600
+  Epoch:2, train loss=1.96968 train acc=0.21429 | val loss=1.96747 val acc=0.37400
+  Epoch:3, train loss=1.97061 train acc=0.20714 | val loss=1.96410 val acc=0.47600
+  Epoch:4, train loss=1.96864 train acc=0.13571 | val loss=1.96066 val acc=0.59600
+  ...
+  Epoch:195, train loss=1.45111 train_acc=0.56429 | val_loss=1.44325 val_acc=0.81200
+  Epoch:196, train loss=1.52476 train_acc=0.52143 | val_loss=1.43871 val_acc=0.81200
+  Epoch:197, train loss=1.35807 train_acc=0.62857 | val_loss=1.43364 val_acc=0.81400
+  Epoch:198, train loss=1.47566 train_acc=0.51429 | val_loss=1.42948 val_acc=0.81000
+  Epoch:199, train loss=1.56411 train_acc=0.55000 | val_loss=1.42632 val_acc=0.80600
+  Test loss=1.5366285, test acc=0.84199995
+  ...
+  ```
+
+## Evaluation Process
+### Evaluation
+
+# [Model Description](#contents)
+## [Performance](#contents)
+
+| Parameter                            | GCN                                       |
+| ------------------------------------ | ----------------------------------------- |
+| Resource                             | Ascend 910                                |
 | Accuracy                             |           0.830933271 |       0.828649968 |
 | Training Cost(200 epochs)            |          27.62298311s |        36.711862s |
 | End to End Training Cost(200 epochs) |               39.074s |           50.894s |
