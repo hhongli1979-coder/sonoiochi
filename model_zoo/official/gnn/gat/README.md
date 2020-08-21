@@ -193,7 +193,7 @@ Parameters for both training and evaluation can be set in config.py.
 | Total time                           | 39s                                       |
 | Scripts                              | https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/gnn/gat  |
 
-# Description of random situation
+# [Description of random situation](#contents)
 
 GAT model contains lots of dropout operations, if you want to disable dropout, set the attn_dropout and feature_dropout to 0 in src/config.py. Note that this operation will cause the accuracy drop to approximately 80%.
 
