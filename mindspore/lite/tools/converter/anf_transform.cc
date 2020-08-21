@@ -37,9 +37,9 @@ FuncGraphPtr AnfTransform::Transform(const FuncGraphPtr &old_graph) {
   // return old_graph;
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto pm = std::make_shared<opt::PassManager>("anf fusion pass manager", false);
-  pm->AddPass(std::make_shared<opt::ConvBiasaddFusion>());
-  pm->AddPass(std::make_shared<opt::ConvBatchNormFusion>());
-  pm->AddPass(std::make_shared<opt::ConvScaleFusion>());
+//  pm->AddPass(std::make_shared<opt::ConvBiasaddFusion>());
+//  pm->AddPass(std::make_shared<opt::ConvBatchNormFusion>());
+//  pm->AddPass(std::make_shared<opt::ConvScaleFusion>());
   pm->AddPass(std::make_shared<opt::ConvActivationFusion>(true, "conv_relu", schema::PrimitiveType_Activation,
                                                          schema::ActivationType_RELU));
   pm->AddPass(std::make_shared<opt::ConvActivationFusion>(true, "conv_relu6", schema::PrimitiveType_Activation,
