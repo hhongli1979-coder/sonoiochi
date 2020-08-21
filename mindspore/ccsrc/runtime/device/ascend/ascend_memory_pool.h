@@ -28,9 +28,13 @@ class AscendMemoryPool : public DynamicMemPoolBestFit {
   ~AscendMemoryPool() override = default;
   AscendMemoryPool(const AscendMemoryPool &) = delete;
   AscendMemoryPool &operator=(const AscendMemoryPool &) = delete;
-
+  // Alloc a block of device mem buffer for mem pool
   size_t AllocDeviceMem(size_t size, DeviceMemPtr *addr) override;
+  // Free a block of device mem buffer in mem pool
   bool FreeDeviceMem(const DeviceMemPtr &addr) override;
+  // Reset idle device memory in mem pool
+  void ResetIdleDeviceMemory() override;
+  // manage basic variable in mem pool
   void set_device_mem_size(uint64_t device_mem_size);
   void set_device_mem_pool_base(uint8_t *device_mem_pool_base);
   void set_device_mem_pool_offset(uint64_t device_mem_pool_offset);
