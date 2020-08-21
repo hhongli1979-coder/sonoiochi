@@ -105,10 +105,10 @@ After installing MindSpore via the official website and Dataset is correctly gen
 
 - running on Ascend
 
-```
-# run training example with cora dataset, DATASET_NAME is cora
-sh run_train_ascend.sh [DATASET_NAME]
-```
+ ```
+ # run training example with cora dataset, DATASET_NAME is cora
+ sh run_train_ascend.sh [DATASET_NAME]
+ ```
 
 # [Script Description](#contents)
 
