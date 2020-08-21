@@ -115,7 +115,7 @@ def build_test_case_1cb(epochs, steps, step_size=1, repeat=1):
             data = data.repeat(repeat // 2)
         else:
             data = data.repeat(repeat)
-    itr = data.create_tuple_iterator(num_epochs=epochs)
+    itr = data.create_tuple_iterator()
     for _ in range(epochs):
         for _ in itr:
             pass
@@ -135,7 +135,7 @@ def build_test_case_2cbs(epochs, steps):
 
     data = data.map(operations=(lambda x: x), callbacks=[my_cb1, my_cb2])
 
-    itr = data.create_tuple_iterator(num_epochs=epochs)
+    itr = data.create_tuple_iterator()
     for _ in range(epochs):
         for _ in itr:
             pass
@@ -156,7 +156,7 @@ def build_test_case_2maps(epochs, steps):
     data = data.map(operations=(lambda x: x), callbacks=my_cb1)
     data = data.map(operations=(lambda x: x), callbacks=my_cb2)
 
-    itr = data.create_tuple_iterator(num_epochs=epochs)
+    itr = data.create_tuple_iterator()
     for _ in range(epochs):
         for _ in itr:
             pass

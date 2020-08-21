@@ -87,7 +87,7 @@ def test_decode_op():
     # iter1 will always assume there is a next epoch and never shutdown.
     iter1 = data1.create_dict_iterator()
     # iter 2 will stop and shutdown pipeline after num_epoch
-    iter2 = data2.create_dict_iterator(num_epoch)
+    iter2 = data2.create_dict_iterator()
     for _ in range(num_epoch):
         i = 0
         for item1, item2 in itertools.zip_longest(iter1, iter2):
@@ -107,12 +107,6 @@ def test_decode_op():
     with pytest.raises(AttributeError) as info:
         iter1.__next__()
     assert "object has no attribute 'depipeline'" in str(info.value)
-
-    with pytest.raises(RuntimeError) as info:
-        iter2.__next__()
-    err_msg = "EOF buffer encountered. Users try to fetch data beyond the specified number of epochs."
-    assert err_msg in str(info.value)
-
 
 # Generate 1d int numpy array from 0 - 63
 def generator_1d():
@@ -212,7 +206,7 @@ def test_generator_dict_4():
 
     # apply dataset operations
     data1 = ds.GeneratorDataset(generator_1d, ["data"])
-    iter1 = data1.create_dict_iterator(num_epochs=10)
+    iter1 = data1.create_dict_iterator()
     for _ in range(10):
         i = 0
         for item in iter1:  # each data is a dictionary
@@ -220,59 +214,6 @@ def test_generator_dict_4():
             np.testing.assert_array_equal(item["data"], golden)
             i = i + 1
         assert i == 64
-
-    with pytest.raises(RuntimeError) as info:
-        iter1.__next__()
-    err_msg = "EOF buffer encountered. Users try to fetch data beyond the specified number of epochs."
-    assert err_msg in str(info.value)
-
-def test_generator_dict_4_1():
-    """
-    test generator dict 4_1
-    """
-    logger.info("Test 1D Generator : 0 - 63")
-
-    # apply dataset operations
-    data1 = ds.GeneratorDataset(generator_1d, ["data"])
-    # epoch ctrl op will not be injected if num_epochs is 1.
-    iter1 = data1.create_dict_iterator(num_epochs=1)
-    for _ in range(1):
-        i = 0
-        for item in iter1:  # each data is a dictionary
-            golden = np.array([i])
-            np.testing.assert_array_equal(item["data"], golden)
-            i = i + 1
-        assert i == 64
-
-    with pytest.raises(RuntimeError) as info:
-        iter1.__next__()
-    err_msg = "EOF buffer encountered. Users try to fetch data beyond the specified number of epochs."
-    assert err_msg in str(info.value)
-
-def test_generator_dict_4_2():
-    """
-    test generator dict 4_2
-    """
-    logger.info("Test 1D Generator : 0 - 63")
-
-    # apply dataset operations
-    data1 = ds.GeneratorDataset(generator_1d, ["data"])
-    # repeat will not be injected when num repeat is 1.
-    data1 = data1.repeat(1)
-    # epoch ctrl op will not be injected if num_epochs is 1.
-    iter1 = data1.create_dict_iterator(num_epochs=1)
-    for _ in range(1):
-        i = 0
-        for item in iter1:  # each data is a dictionary
-            golden = np.array([i])
-            np.testing.assert_array_equal(item["data"], golden)
-            i = i + 1
-        assert i == 64
-
-    with pytest.raises(RuntimeError) as info:
-        iter1.__next__()
-    err_msg = "EOF buffer encountered. Users try to fetch data beyond the specified number of epochs."
-    assert err_msg in str(info.value)
 
 def test_generator_dict_5():
     """
@@ -282,7 +223,7 @@ def test_generator_dict_5():
 
     # apply dataset operations
     data1 = ds.GeneratorDataset(generator_1d, ["data"])
-    iter1 = data1.create_dict_iterator(num_epochs=11)
+    iter1 = data1.create_dict_iterator()
     for _ in range(10):
         i = 0
         for item in iter1:  # each data is a dictionary
@@ -291,19 +232,13 @@ def test_generator_dict_5():
             i = i + 1
         assert i == 64
 
-    # still one more epoch left in the iter1.
+    # still more epochs left in the iter1.
     i = 0
     for item in iter1:  # each data is a dictionary
         golden = np.array([i])
         np.testing.assert_array_equal(item["data"], golden)
         i = i + 1
     assert i == 64
-
-    # now iter1 has been exhausted, c++ pipeline has been shut down.
-    with pytest.raises(RuntimeError) as info:
-        iter1.__next__()
-    err_msg = "EOF buffer encountered. Users try to fetch data beyond the specified number of epochs."
-    assert err_msg in str(info.value)
 
 # Test tuple iterator
 
@@ -387,30 +322,6 @@ def test_generator_tuple_3():
         iter1.__next__()
     assert "object has no attribute 'depipeline'" in str(info.value)
 
-
-def test_generator_tuple_4():
-    """
-    test generator tuple 4
-    """
-    logger.info("Test 1D Generator : 0 - 63")
-
-    # apply dataset operations
-    data1 = ds.GeneratorDataset(generator_1d, ["data"])
-    iter1 = data1.create_tuple_iterator(num_epochs=10)
-    for _ in range(10):
-        i = 0
-        for item in iter1:  # each data is a dictionary
-            golden = np.array([i])
-            np.testing.assert_array_equal(item[0], golden)
-            i = i + 1
-        assert i == 64
-
-    with pytest.raises(RuntimeError) as info:
-        iter1.__next__()
-    err_msg = "EOF buffer encountered. Users try to fetch data beyond the specified number of epochs."
-    assert err_msg in str(info.value)
-
-
 def test_generator_tuple_5():
     """
     test generator tuple 5
@@ -419,7 +330,7 @@ def test_generator_tuple_5():
 
     # apply dataset operations
     data1 = ds.GeneratorDataset(generator_1d, ["data"])
-    iter1 = data1.create_tuple_iterator(num_epochs=11)
+    iter1 = data1.create_tuple_iterator()
     for _ in range(10):
         i = 0
         for item in iter1:  # each data is a dictionary
@@ -428,19 +339,13 @@ def test_generator_tuple_5():
             i = i + 1
         assert i == 64
 
-    # still one more epoch left in the iter1.
+    # still more epochs left in the iter1.
     i = 0
     for item in iter1:  # each data is a dictionary
         golden = np.array([i])
         np.testing.assert_array_equal(item[0], golden)
         i = i + 1
     assert i == 64
-
-    # now iter1 has been exhausted, c++ pipeline has been shut down.
-    with pytest.raises(RuntimeError) as info:
-        iter1.__next__()
-    err_msg = "EOF buffer encountered. Users try to fetch data beyond the specified number of epochs."
-    assert err_msg in str(info.value)
 
 # Test with repeat
 def test_generator_tuple_repeat_1():
@@ -452,7 +357,7 @@ def test_generator_tuple_repeat_1():
     # apply dataset operations
     data1 = ds.GeneratorDataset(generator_1d, ["data"])
     data1 = data1.repeat(2)
-    iter1 = data1.create_tuple_iterator(num_epochs=11)
+    iter1 = data1.create_tuple_iterator()
     for _ in range(10):
         i = 0
         for item in iter1:  # each data is a dictionary
@@ -461,19 +366,13 @@ def test_generator_tuple_repeat_1():
             i = i + 1
         assert i == 64 * 2
 
-    # still one more epoch left in the iter1.
+    # still more epochs left in the iter1.
     i = 0
     for item in iter1:  # each data is a dictionary
         golden = np.array([i % 64])
         np.testing.assert_array_equal(item[0], golden)
         i = i + 1
     assert i == 64 * 2
-
-    # now iter1 has been exhausted, c++ pipeline has been shut down.
-    with pytest.raises(RuntimeError) as info:
-        iter1.__next__()
-    err_msg = "EOF buffer encountered. Users try to fetch data beyond the specified number of epochs."
-    assert err_msg in str(info.value)
 
 
 # Test with repeat
@@ -487,7 +386,7 @@ def test_generator_tuple_repeat_repeat_1():
     data1 = ds.GeneratorDataset(generator_1d, ["data"])
     data1 = data1.repeat(2)
     data1 = data1.repeat(3)
-    iter1 = data1.create_tuple_iterator(num_epochs=11)
+    iter1 = data1.create_tuple_iterator()
     for _ in range(10):
         i = 0
         for item in iter1:  # each data is a dictionary
@@ -503,13 +402,6 @@ def test_generator_tuple_repeat_repeat_1():
         np.testing.assert_array_equal(item[0], golden)
         i = i + 1
     assert i == 64 * 2 * 3
-
-    # now iter1 has been exhausted, c++ pipeline has been shut down.
-    with pytest.raises(RuntimeError) as info:
-        iter1.__next__()
-    err_msg = "EOF buffer encountered. Users try to fetch data beyond the specified number of epochs."
-    assert err_msg in str(info.value)
-
 
 def test_generator_tuple_repeat_repeat_2():
     """
@@ -576,7 +468,7 @@ def test_generator_tuple_infinite_repeat_repeat_1():
     data1 = ds.GeneratorDataset(generator_1d, ["data"])
     data1 = data1.repeat()
     data1 = data1.repeat(3)
-    iter1 = data1.create_tuple_iterator(num_epochs=11)
+    iter1 = data1.create_tuple_iterator()
 
     i = 0
     for item in iter1:  # each data is a dictionary
@@ -599,7 +491,7 @@ def test_generator_tuple_infinite_repeat_repeat_2():
     data1 = ds.GeneratorDataset(generator_1d, ["data"])
     data1 = data1.repeat(3)
     data1 = data1.repeat()
-    iter1 = data1.create_tuple_iterator(num_epochs=11)
+    iter1 = data1.create_tuple_iterator()
 
     i = 0
     for item in iter1:  # each data is a dictionary
@@ -622,7 +514,7 @@ def test_generator_tuple_infinite_repeat_repeat_3():
     data1 = ds.GeneratorDataset(generator_1d, ["data"])
     data1 = data1.repeat()
     data1 = data1.repeat()
-    iter1 = data1.create_tuple_iterator(num_epochs=11)
+    iter1 = data1.create_tuple_iterator()
 
     i = 0
     for item in iter1:  # each data is a dictionary
@@ -699,3 +591,27 @@ def test_generator_reusedataset():
         assert sample == 64 * 3
 
     # rely on garbage collector to destroy iter1
+
+if __name__ == "__main__":
+    test_cifar10()
+    test_decode_op()
+    test_generator_dict_0()
+    test_generator_dict_1()
+    test_generator_dict_2()
+    test_generator_dict_3()
+    test_generator_dict_4()
+    test_generator_dict_5()
+    test_generator_tuple_0()
+    test_generator_tuple_1()
+    test_generator_tuple_2()
+    test_generator_tuple_3()
+    test_generator_tuple_5()
+    test_generator_tuple_repeat_1()
+    test_generator_tuple_repeat_repeat_1()
+    test_generator_tuple_repeat_repeat_2()
+    test_generator_tuple_repeat_repeat_3()
+    test_generator_tuple_infinite_repeat_repeat_1()
+    test_generator_tuple_infinite_repeat_repeat_2()
+    test_generator_tuple_infinite_repeat_repeat_3()
+    test_generator_tuple_infinite_repeat_repeat_4()
+    test_generator_reusedataset()

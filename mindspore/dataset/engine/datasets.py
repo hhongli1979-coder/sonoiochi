@@ -1120,7 +1120,7 @@ class Dataset:
 
         return SaveOp(self).save(file_names, file_type)
 
-    def create_tuple_iterator(self, columns=None, num_epochs=-1):
+    def create_tuple_iterator(self, columns=None):
         """
         Create an Iterator over the dataset. The data retrieved will be a list of ndarray of data.
 
@@ -1146,9 +1146,9 @@ class Dataset:
         """
         if self._noop_mode():
             return DummyIterator(self, 'tuple')
-        return TupleIterator(self, columns, num_epochs)
+        return TupleIterator(self, columns, -1)
 
-    def create_dict_iterator(self, num_epochs=-1):
+    def create_dict_iterator(self):
         """
         Create an Iterator over the dataset.
 
@@ -1171,7 +1171,7 @@ class Dataset:
         """
         if self._noop_mode():
             return DummyIterator(self, 'dict')
-        return DictIterator(self, num_epochs)
+        return DictIterator(self, -1)
 
     def __iter__(self):
         """Create an Iterator over the dataset."""
