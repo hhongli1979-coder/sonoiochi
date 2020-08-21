@@ -154,9 +154,10 @@ Parameters for both training and evaluation can be set in config.py.
 
 - running on Ascend
 
-  '''python 
+  ```python 
   sh run_train_ascend.sh [DATASET_NAME]
-  '''
+  ```
+
   Training result will be stored in the scripts path, whose folder name begins with "train". You can find the result like the 
   followings in log.
 
