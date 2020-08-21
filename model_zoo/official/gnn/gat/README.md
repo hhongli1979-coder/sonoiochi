@@ -3,7 +3,6 @@
 - [Graph Attention Networks Description](#graph-attention-networks-description)
 - [Model architecture](#model-architecture)
 - [Dataset](#dataset)
-  - [Data Preparation](#data-preparation)
 - [Features](#features)
   - [Mixed Precision](#mixed-precision)
 - [Environment Requirements](#environment-requirements)
@@ -30,18 +29,21 @@ An illustration of multi- head attention (with K = 3 heads) by node 1 on its nei
 Note that according to whether this attention layer is the output layer of the network or not, the node update function can be concatenate or average.
 
 # Dataset
-Statistics of dataset used are summerized as below:
+Dataset used: Cora and Citeseer provided by /kimiyoung/planetoid from github.
 
-|                    |           Cora |       Citeseer |
-| ------------------ | -------------: | -------------: |
-| Task               |   Transductive |   Transductive |
-| # Nodes            | 2708 (1 graph) | 3327 (1 graph) |
-| # Edges            |           5429 |           4732 |
-| # Features/Node    |           1433 |           3703 |
-| # Classes          |              7 |              6 |
-| # Training Nodes   |            140 |            120 |
-| # Validation Nodes |            500 |            500 |
-| # Test Nodes       |           1000 |           1000 |
+-Dataset size:
+ -Statistics of dataset used are summerized as below:
+
+  |                    |           Cora |       Citeseer |
+  | ------------------ | -------------: | -------------: |
+  | Task               |   Transductive |   Transductive |
+  | # Nodes            | 2708 (1 graph) | 3327 (1 graph) |
+  | # Edges            |           5429 |           4732 |
+  | # Features/Node    |           1433 |           3703 |
+  | # Classes          |              7 |              6 |
+  | # Training Nodes   |            140 |            120 |
+  | # Validation Nodes |            500 |            500 |
+  | # Test Nodes       |           1000 |           1000 |
 
 ## Data Preparation
 Download the dataset Cora or Citeseer provided by /kimiyoung/planetoid from github.
