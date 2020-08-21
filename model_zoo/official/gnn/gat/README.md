@@ -45,39 +45,39 @@ Dataset used: Cora and Citeseer provided by /kimiyoung/planetoid from github.
   | # Validation Nodes |            500 |            500 |
   | # Test Nodes       |           1000 |           1000 |
 
-## Data Preparation
-Download the dataset Cora or Citeseer provided by /kimiyoung/planetoid from github.
+- Data Preparation
+  Download the dataset Cora or Citeseer provided by /kimiyoung/planetoid from github.
  
-> Place the dataset to any path you want, the folder should include files as follows(we use Cora dataset as an example):
+  > Place the dataset to any path you want, the folder should include files as follows(we use Cora dataset as an example):
  
-```
-.
-└─data
-    ├─ind.cora.allx
-    ├─ind.cora.ally
-    ├─ind.cora.graph
-    ├─ind.cora.test.index
-    ├─ind.cora.tx
-    ├─ind.cora.ty
-    ├─ind.cora.x
-    └─ind.cora.y
-```
+  ```
+  .
+  └─data
+      ├─ind.cora.allx
+      ├─ind.cora.ally
+      ├─ind.cora.graph
+      ├─ind.cora.test.index
+      ├─ind.cora.tx
+      ├─ind.cora.ty
+      ├─ind.cora.x
+      └─ind.cora.y
+  ```
 
-> Generate dataset in mindrecord format for cora or citeseer.
->> Usage
-```buildoutcfg
-cd ./scripts
-# SRC_PATH is the dataset file path you downloaded, DATASET_NAME is cora or citeseer
-sh run_process_data_ascend.sh [SRC_PATH] [DATASET_NAME]
-```
+  > Generate dataset in mindrecord format for cora or citeseer.
+  >> Usage
+  ```buildoutcfg
+  cd ./scripts
+  # SRC_PATH is the dataset file path you downloaded, DATASET_NAME is cora or citeseer
+  sh run_process_data_ascend.sh [SRC_PATH] [DATASET_NAME]
+  ```
 
->> Launch
-```
-#Generate dataset in mindrecord format for cora
-./run_process_data_ascend.sh ./data cora
-#Generate dataset in mindrecord format for citeseer
-./run_process_data_ascend.sh ./data citeseer
-```
+  >> Launch
+  ```
+  #Generate dataset in mindrecord format for cora
+  ./run_process_data_ascend.sh ./data cora
+  #Generate dataset in mindrecord format for citeseer
+  ./run_process_data_ascend.sh ./data citeseer
+  ```
 
 # Features
 
