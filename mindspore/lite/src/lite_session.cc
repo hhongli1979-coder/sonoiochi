@@ -14,9 +14,9 @@
  * limitations under the License.
  */
 
+#include "src/lite_session.h"
 #include <vector>
 #include "include/errorcode.h"
-#include "src/lite_session.h"
 #include "utils/log_adapter.h"
 #include "src/scheduler.h"
 #include "src/runtime/runtime_api.h"
@@ -76,6 +76,7 @@ int LiteSession::ConvertTensors(const lite::Model *model) {
 
     this->tensors_.emplace_back(dstTensor);
   }
+
   return RET_OK;
 }
 
@@ -93,7 +94,6 @@ void LiteSession::InitGraphInputTensors(const lite::Model *model) {
 }
 
 void LiteSession::InitGraphInputMSTensors(const lite::Model *model) {
-  auto meta_graph = model->GetMetaGraph();
   MS_ASSERT(this->input_vec_.empty());
   MS_ASSERT(meta_graph != nullptr);
   for (auto &input_tensor : this->inputs_) {
