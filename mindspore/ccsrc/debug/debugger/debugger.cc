@@ -152,6 +152,7 @@ void Debugger::EnableDebugger() {
                        "usage for large models.";
   }
 
+#ifdef ENABLE_D
   if (device_target_ == kAscendDevice) {
     // set operation overflow info
     overflow_bin_path_ = DataDumpParser::GetInstance().GetOpOverflowBinPath(graph_ptr_->graph_id(), device_id_);
@@ -180,6 +181,7 @@ void Debugger::EnableDebugger() {
       MS_LOG(INFO) << "last op overflow bin folder" << last_overflow_bin_;
     }
   }
+#endif
 
   // initialize grpc client
   if (debugger_enabled_) {
@@ -741,8 +743,9 @@ uint64_t BytestoInt64(const std::vector<char> &buffer) {
 
 #define BUF_SIZ 256
 std::vector<std::string> Debugger::CheckOpOverflow() {
-  std::vector<double> bin_list;
   std::vector<std::string> op_names;
+#ifdef ENABLE_D
+  std::vector<double> bin_list;
   DIR *d;
   struct dirent *dir = nullptr;
   d = opendir(overflow_bin_path_.c_str());
@@ -793,6 +796,7 @@ std::vector<std::string> Debugger::CheckOpOverflow() {
     }
   }
 
+#endif
   return op_names;
 }
 
