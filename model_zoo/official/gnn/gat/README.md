@@ -6,6 +6,7 @@
 - [Features](#features)
   - [Mixed Precision](#mixed-precision)
 - [Environment Requirements](#environment-requirements)
+- [Quick Start](#quick-start)
 - [Structure](#structure)
   - [Parameter configuration](#parameter-configuration)
 - [Running the example](#running-the-example)
@@ -88,7 +89,22 @@ To ultilize the strong computation power of Ascend chip, and accelerate the trai
 # Environment Requirements
 
 - Hardward (Ascend)
-- Install [MindSpore](https://www.mindspore.cn/install/en).
+- Framework
+  - [MindSpore](https://www.mindspore.cn/install/en).
+- For more information, please check the resources below:
+  - [MindSpore tutorials](https://www.mindspore.cn/tutorial/zh-CN/master/index.html)
+  - [MindSpore API](https://www.mindspore.cn/api/zh-CN/master/index.html)
+
+# Quick Start
+
+After installing MindSpore via the official website and Dataset is correctly generated, you can start training and evaluation as follows.
+
+- running on Ascend
+
+```
+# run training example with cora dataset, DATASET_NAME is cora
+sh run_train_ascend.sh [DATASET_NAME]
+```
 
 # Structure
  
@@ -122,14 +138,6 @@ Parameters for training can be set in config.py.
 "l2_coeff": 0.0005                 # l2 coefficient
 "attn_dropout": 0.6                # Attention dropout ratio
 "feature_dropout":0.6              # Feature dropout ratio
-```
-
-# Running the example
-## Usage
-After Dataset is correctly generated.
-```
-# run train with cora dataset, DATASET_NAME is cora
-sh run_train_ascend.sh [DATASET_NAME]
 ```
 
 ## Result
