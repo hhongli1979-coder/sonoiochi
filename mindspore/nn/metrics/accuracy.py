@@ -42,9 +42,10 @@ class Accuracy(EvaluationBase):
         >>> metric.update(x, y)
         >>> accuracy = metric.eval()
     """
-    def __init__(self, eval_type='classification'):
+    def __init__(self, eval_type='classification', threshold=None):
         super(Accuracy, self).__init__(eval_type)
         self.clear()
+        self.threshold=threshold
 
     def clear(self):
         """Clears the internal evaluation result."""
@@ -73,6 +74,8 @@ class Accuracy(EvaluationBase):
         if len(inputs) != 2:
             raise ValueError('Accuracy need 2 inputs (y_pred, y), but got {}'.format(len(inputs)))
         y_pred = self._convert_data(inputs[0])
+        if self.threshold:
+            y_pred = np.array([[1. if row[i] > self.threshold[i] else 0. for i in range(len(row))] for row in y_pred])
         y = self._convert_data(inputs[1])
         if self._type == 'classification' and y_pred.ndim == y.ndim and self._check_onehot_data(y):
             y = y.argmax(axis=1)
