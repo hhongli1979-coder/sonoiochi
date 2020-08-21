@@ -68,15 +68,15 @@ Download the dataset Cora or Citeseer provided by /kimiyoung/planetoid from gith
 ```buildoutcfg
 cd ./scripts
 # SRC_PATH is the dataset file path you downloaded, DATASET_NAME is cora or citeseer
-sh run_process_data.sh [SRC_PATH] [DATASET_NAME]
+sh run_process_data_ascend.sh [SRC_PATH] [DATASET_NAME]
 ```
 
 >> Launch
 ```
 #Generate dataset in mindrecord format for cora
-./run_process_data.sh ./data cora
+./run_process_data_ascend.sh ./data cora
 #Generate dataset in mindrecord format for citeseer
-./run_process_data.sh ./data citeseer
+./run_process_data_ascend.sh ./data citeseer
 ```
 
 # Features
@@ -97,8 +97,8 @@ To ultilize the strong computation power of Ascend chip, and accelerate the trai
 └─gat      
   ├─README.md
   ├─scripts 
-  | ├─run_process_data.sh  # Generate dataset in mindrecord format
-  | └─run_train.sh         # Launch training   
+  | ├─run_process_data_ascend.sh  # Generate dataset in mindrecord format
+  | └─run_train_ascend.sh         # Launch training   
   |
   ├─src
   | ├─config.py            # Training configurations
@@ -129,7 +129,7 @@ Parameters for training can be set in config.py.
 After Dataset is correctly generated.
 ```
 # run train with cora dataset, DATASET_NAME is cora
-sh run_train.sh [DATASET_NAME]
+sh run_train_ascend.sh [DATASET_NAME]
 ```
 
 ## Result
