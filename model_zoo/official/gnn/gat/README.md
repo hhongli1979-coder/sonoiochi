@@ -12,15 +12,10 @@
   - [Script Parameters](#script-parameters)
   - [Training Process](#training-process)
     - [Training](#training)
-  - [Evaluation Process](#evaluation-process)
-    - [Evaluation](#evaluation)
 - [Model Description](#model-description)
   - [Performance](#performance)
     - [Evaluation Performance](#evaluation-performance)
     - [Inference Performance](#evaluation-performance)
-  - [How to use](#how-to-use)
-    - [Inference](#inference)
-    - [Continue Training on the Pretrained Model](#continue-training-on-the-pretrained-model)
 - [Description of random situation](#description-of-random-situation)
 - [ModelZoo Homepage](#modelzoo-homepage)
 <!--TOC -->
@@ -181,21 +176,27 @@ Parameters for both training and evaluation can be set in config.py.
   ...
   ```
 
-## Evaluation Process
-### Evaluation
-
 # [Model Description](#contents)
 ## [Performance](#contents)
 
 | Parameter                            | GCN                                       |
 | ------------------------------------ | ----------------------------------------- |
 | Resource                             | Ascend 910                                |
-| Accuracy                             |           0.830933271 |       0.828649968 |
-| Training Cost(200 epochs)            |          27.62298311s |        36.711862s |
-| End to End Training Cost(200 epochs) |               39.074s |           50.894s |
+| uploaded Date                        | 06/16/2020(month/day/year)                |
+| MindSpore Version                    | 0.5.0-beta                                |
+| Dataset                              | Cora/Citeseer                             |
+| Training Parameter                   | epoch=200                                 |
+| Optimizer                            | Adam                                      |
+| Loss Function                        | Softmax Cross Entropy                     |
+| Accuracy                             | 83.0/72.5                                 |
+| Speed                                | 0.195s/epoch                              |
+| Total time                           | 39s                                       |
+| Scripts                              | https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/gnn/gat  |
 
 # Description of random situation
+
 GAT model contains lots of dropout operations, if you want to disable dropout, set the attn_dropout and feature_dropout to 0 in src/config.py. Note that this operation will cause the accuracy drop to approximately 80%.
 
-# Others
-GAT model is verified on Ascend environment, not on CPU or GPU.
+# [ModelZoo Homepage](#contents)
+
+Please check the official [homepage](http://gitee.com/mindspore/mindspore/tree/master/model_zoo).
