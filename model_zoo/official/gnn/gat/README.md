@@ -19,13 +19,13 @@
 - [Description of random situation](#description-of-random-situation)
 - [ModelZoo Homepage](#modelzoo-homepage)
 <!--TOC -->
-# Graph Attention Networks Description
+# [Graph Attention Networks Description](#contents)
  
 Graph Attention Networks(GAT) was proposed in 2017 by Petar Veličković et al. By leveraging masked self-attentional layers to address shortcomings of prior graph based method, GAT achieved or matched state of the art performance on both transductive datasets like Cora and inductive dataset like PPI. This is an example of training GAT with Cora dataset in MindSpore.
 
 [Paper](https://arxiv.org/abs/1710.10903): Veličković, P., Cucurull, G., Casanova, A., Romero, A., Lio, P., & Bengio, Y. (2017). Graph attention networks. arXiv preprint arXiv:1710.10903.
 
-# Model architecture
+# [Model architecture](#contents)
 
 An illustration of multi- head attention (with K = 3 heads) by node 1 on its neighborhood can be found below:
 
@@ -33,7 +33,7 @@ An illustration of multi- head attention (with K = 3 heads) by node 1 on its nei
 
 Note that according to whether this attention layer is the output layer of the network or not, the node update function can be concatenate or average.
 
-# Dataset
+# [Dataset](#contents)
 Dataset used: Cora and Citeseer provided by /kimiyoung/planetoid from github.
 
 - Dataset size:
@@ -84,13 +84,13 @@ Dataset used: Cora and Citeseer provided by /kimiyoung/planetoid from github.
   ./run_process_data_ascend.sh ./data citeseer
   ```
 
-# Features
+# [Features](#contents)
 
 ## Mixed Precision
 
 To ultilize the strong computation power of Ascend chip, and accelerate the training process, the mixed training method is used. MindSpore is able to cope with FP32 inputs and FP16 operators. In GAT example, the model is set to FP16 mode except for the loss calculation part.
 
-# Environment Requirements
+# [Environment Requirements](#contents)
 
 - Hardward (Ascend)
 - Framework
@@ -99,7 +99,7 @@ To ultilize the strong computation power of Ascend chip, and accelerate the trai
   - [MindSpore tutorials](https://www.mindspore.cn/tutorial/zh-CN/master/index.html)
   - [MindSpore API](https://www.mindspore.cn/api/zh-CN/master/index.html)
 
-# Quick Start
+# [Quick Start](#contents)
 
 After installing MindSpore via the official website and Dataset is correctly generated, you can start training and evaluation as follows.
 
@@ -110,9 +110,9 @@ After installing MindSpore via the official website and Dataset is correctly gen
 sh run_train_ascend.sh [DATASET_NAME]
 ```
 
-# Script Description
+# [Script Description](#contents)
 
-## Script and Sample Code
+## [Script and Sample Code](#contents)
  
 ```shell
 .
@@ -131,7 +131,7 @@ sh run_train_ascend.sh [DATASET_NAME]
   └─train.py               # Train net
 ```
  
-## Script Parameters
+## [Script Parameters](#contents)
  
 Parameters for both training and evaluation can be set in config.py.
 
@@ -148,7 +148,7 @@ Parameters for both training and evaluation can be set in config.py.
   "feature_dropout":0.6              # Feature dropout ratio
   ```
 
-## Training Process
+## [Training Process](#contents)
 
 ### Training
 
