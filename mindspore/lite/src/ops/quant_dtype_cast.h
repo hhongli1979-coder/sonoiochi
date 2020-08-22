@@ -29,9 +29,9 @@ class QuantDTypeCast : public PrimitiveC {
  public:
 #ifdef PRIMITIVE_WRITEABLE
   explicit QuantDTypeCast(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
-#endif
+#else
   explicit QuantDTypeCast(schema::Primitive *primitive) : PrimitiveC(primitive) {}
-
+#endif
   int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
   int GetSrcT() const;
   int GetDstT() const;

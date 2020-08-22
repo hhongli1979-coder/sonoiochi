@@ -53,6 +53,19 @@ int Executor::Run(std::vector<tensor::Tensor *> &in_tensors, std::vector<tensor:
       MS_LOG(ERROR) << "run kernel failed, name: " << kernel->name();
       return ret;
     }
+
+    MS_LOG(WARNING) << "============================================================================";
+    MS_LOG(WARNING) << kernel->name() << " inputs : ";
+    auto inputss = kernel->in_tensors();
+    for (auto inputt : inputss) {
+      MS_LOG(WARNING) << inputt->ToString();
+    }
+    MS_LOG(WARNING) << kernel->name() << " outputs : ";
+    auto outputss = kernel->out_tensors();
+    for (auto outputt : outputss) {
+      MS_LOG(WARNING) << outputt->ToString();
+    }
+
     if (after != nullptr) {
       if (!after(PackToMSTensors(kernel->in_tensors()), PackToMSTensors(kernel->out_tensors()),
                  {kernel->name(), kernel->type_str()})) {

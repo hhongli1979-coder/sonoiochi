@@ -29,9 +29,9 @@ class SparseToDense : public PrimitiveC {
  public:
 #ifdef PRIMITIVE_WRITEABLE
   explicit SparseToDense(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
-#endif
+#else
   explicit SparseToDense(schema::Primitive *primitive) : PrimitiveC(primitive) {}
-
+#endif
   std::vector<int> GetOutputShape() const;
   std::vector<int> GetSparseValue() const;
   std::vector<int> GetDefaultValue() const;

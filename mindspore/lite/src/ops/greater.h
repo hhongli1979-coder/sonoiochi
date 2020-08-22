@@ -28,8 +28,9 @@ class Greater : public Arithmetic {
  public:
 #ifdef PRIMITIVE_WRITEABLE
   explicit Greater(schema::PrimitiveT *primitive) : Arithmetic(primitive) {}
-#endif
+#else
   explicit Greater(schema::Primitive *primitive) : Arithmetic(primitive) {}
+#endif
 };
 }  // namespace lite
 }  // namespace mindspore

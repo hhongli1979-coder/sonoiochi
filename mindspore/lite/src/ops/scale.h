@@ -29,9 +29,9 @@ class Scale : public PrimitiveC {
  public:
 #ifdef PRIMITIVE_WRITEABLE
   explicit Scale(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
-#endif
+#else
   explicit Scale(schema::Primitive *primitive) : PrimitiveC(primitive) {}
-
+#endif
   int GetAxis() const;
   void SetAxis(int axis);
 };

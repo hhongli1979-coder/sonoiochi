@@ -41,10 +41,11 @@ constexpr uint32_t kDimension_4d = 4;
 const std::set<int> kSupportDataType = {kNumberTypeUInt8, kNumberTypeInt32, kNumberTypeFloat32, kNumberTypeFloat16};
 
 #ifdef PRIMITIVE_WRITEABLE
+constexpr int kAnfPopulaterOne = 1;
+constexpr int kAnfPopulaterTwo = 2;
+constexpr int kAnfPopulaterThree = 3;
 class PrimitiveC : public mindspore::Primitive {
  public:
-  explicit PrimitiveC(schema::Primitive *primitive) : Primitive("") { this->primitive_ = primitive->UnPack(); }
-
   explicit PrimitiveC(schema::PrimitiveT *primitive) : Primitive(""), primitive_(primitive) {}
 
   explicit PrimitiveC(const Primitive &prim) : Primitive(prim) {}
@@ -57,8 +58,6 @@ class PrimitiveC : public mindspore::Primitive {
   ~PrimitiveC() override = default;
 
   int Type() const;
-
-  //  static PrimitiveC *UnPackFromPrimitive(const Primitive &prim);
 
   schema::PrimitiveT *GetPrimitiveT() const;
 
@@ -99,10 +98,16 @@ class PrimitiveC : public mindspore::Primitive {
 
   void SetInferFlag(bool flag);
 
-  static PrimitiveC *CreatePrimitive(mindspore::schema::Primitive *primitive);
+  static PrimitiveC *UnPackFromSchemaPrimitive(mindspore::schema::Primitive *primitive) {
+    return UnPackFromSchemaPrimitiveT(primitive->UnPack());
+  }
+
+  static PrimitiveC *UnPackFromSchemaPrimitiveT(mindspore::schema::PrimitiveT *primitive);
+
+  static PrimitiveC *UnPackFromPrimitive(const Primitive &prim, const std::vector<AnfNodePtr> &inputs);
 
  protected:
-  //  virutal PrimitiveC *UnPackAttr(const Primitive &prim) = 0;
+  virtual int UnPackAttr(const Primitive &prim) { return RET_OK; }
 
  protected:
   schema::PrimitiveT *primitive_ = nullptr;
@@ -117,8 +122,6 @@ std::shared_ptr<PrimitiveC> GetMakeTuplePrim();
 
 std::shared_ptr<PrimitiveC> GetTupleGetItemPrim();
 
-
-
 #else
 class PrimitiveC {
  public:
@@ -127,6 +130,8 @@ class PrimitiveC {
   explicit PrimitiveC(schema::Primitive *primitive) : primitive_(primitive) {}
 
   virtual ~PrimitiveC() = default;
+
+  static PrimitiveC *UnPackFromSchemaPrimitive(mindspore::schema::Primitive *primitive);
 
   bool GetInferFlag() const;
 

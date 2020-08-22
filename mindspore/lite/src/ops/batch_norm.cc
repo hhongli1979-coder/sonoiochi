@@ -15,13 +15,42 @@
  */
 
 #include "src/ops/batch_norm.h"
-
+#include <memory>
 namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
 float BatchNorm::GetEpsilon() const { return this->primitive_->value.AsBatchNorm()->epsilon; }
 
 void BatchNorm::SetEpsilon(float epsilon) { this->primitive_->value.AsBatchNorm()->epsilon = epsilon; }
+
+int BatchNorm::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) {
+  if (this->primitive_ == nullptr) {
+    this->primitive_ = new (std::nothrow) schema::PrimitiveT;
+    if (this->primitive_ == nullptr) {
+      MS_LOG(ERROR) << "primitive_ is nullptr";
+      return RET_ERROR;
+    }
+    this->primitive_->value.type = schema::PrimitiveType_BatchNorm;
+  }
+  if (this->primitive_->value.type != schema::PrimitiveType_BatchNorm) {
+    MS_LOG(ERROR) << "primitive_ type is error:" << this->primitive_->value.type;
+    return RET_ERROR;
+  }
+  if (this->primitive_->value.value == nullptr) {
+    auto attr = new (std::nothrow)(schema::FusedBatchNormT);
+    if (attr == nullptr) {
+      MS_LOG(ERROR) << "attr is nullptr";
+      return RET_ERROR;
+    }
+    attr->epsilon = GetValue<float>(prim.GetAttr("epsilon"));
+    this->primitive_->value.value = attr;
+    if (this->primitive_->value.value == nullptr) {
+      MS_LOG(ERROR) << "";
+      return RET_ERROR;
+    }
+  }
+  return RET_OK;
+}
 
 #else
 
