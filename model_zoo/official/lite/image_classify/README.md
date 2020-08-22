@@ -1,10 +1,8 @@
 ## 概述
 
 在Android设备上使用MindSpore Lite可以完成端侧图像分类任务。
- 
-本样例演示了如何在端侧利用MindSpore Lite C++ API（Android JNI），结合MindSpore Lite图像分类模型文件，完成端侧推理，实现对设备摄像头所捕获的图像内容进行分类，并在APP摄像头预览界面中，显示出图像最可能的分类结果。过程中，使用Android Studio构建MindSpore Lite连续图像分类任务。本示例应用的APK下载链接如下：（图像分类APK链接）
 
-MindSpore Lite也提供了JAVA API接口（java api链接），后续MindSpore团队将提供使用JAVA API接口的样例。  
+本样例演示了如何在端侧利用MindSpore Lite C++ API（Android JNI），结合MindSpore Lite图像分类模型文件，完成端侧推理，实现对设备摄像头所捕获的图像内容进行分类，并在APP摄像头预览界面中，显示出图像最可能的分类结果。过程中，使用Android Studio构建MindSpore Lite连续图像分类任务。
 
 ## 准备工作及运行环境
 
@@ -15,27 +13,21 @@ MindSpore Lite也提供了JAVA API接口（java api链接），后续MindSpore�
 
 ## APP构建及运行
 
-1. 从MindSpore Lite仓库中，下载端侧图像分类样例源码（Android）。
-
-    ```
-    !!!(demo网址待修改) git clone https://github.com/tensorflow/examples 
-    ```
-
-2. 在Android Studio中加载本样例源码，并安装相应的SDK（指定SDK版本后，由Android Studio自动安装）。  
+1. 在Android Studio中加载本样例源码，并安装相应的SDK（指定SDK版本后，由Android Studio自动安装）。  
 
     ![start_home](../images/lite_quick_start_home.png)
 
     启动后，点击Android Studio的左上角`File -> Settings -> System Settings -> Android SDK`，勾选相应的`SDK`。
 
-    ![start_sdk](../images/lite_quick_start_sdk.png)
+    ![start_sdk](/images/lite_quick_start_sdk.png)
         
     勾选后，点击“OK”，Android Studio即可完成自动编译。
 
-   （可选）若编译时出现NDK版本问题，可手动下载相应的NDK版本（本示例代码使用的NDK版本为21.3），并在`Project Structure`设置中指定`SDK Location`，NDK下载链接：<https://developer.android.com/ndk/downloads?hl=zh-cn>。
+    （可选）若编译时出现NDK版本问题，可手动下载相应的NDK版本（本示例代码使用的NDK版本为21.3），并在`Project Structure`设置中指定`SDK Location`，NDK下载链接：<https://developer.android.com/ndk/downloads?hl=zh-cn>。
 
-    ![project_structure](../images/lite_quick_start_project_structure.png)
+     ![project_structure](/images/lite_quick_start_project_structure.png)
 
-    下载后解压，并在`Android NDK location`处指定NDK的解压位置。
+     下载后解压，并在`Android NDK location`处指定NDK的解压位置。
 
 3. 在Android设备上运行应用，通过USB连接端侧设备调试，等待程序加载完成后，点击`Run 'app'`即可运行本示例项目。
 Android Studio连接端侧设备进行调试，参考链接：<https://developer.android.com/studio/run/device?hl=zh-cn>。
@@ -117,7 +109,7 @@ android{
       abiFilters'armeabi-v7a', 'arm64-v8a'  
 　　}  
 } }
-```  
+```
 
 在`app/CMakeLists.txt`文件中建立`.so`或`.a`库文件链接（详细请见示例程序中的`CMakeLists.txt`文件）。
 
@@ -134,7 +126,7 @@ target_link_libraries(
 )
 ```
 
-   
+
 ### 端测推理
 
 在程序的JNI层调用MindSpore Lite C++ API实现端测推理。推理流程详细如下，详细代码请参考`src/cpp/MindSporeNtive.cpp`文件。
@@ -147,13 +139,13 @@ target_link_libraries(
     context->cpuBindMode = lite::NO_BIND;
     context->deviceCtx.type = lite::DT_CPU;
     context->threadNum = numThread; //指定推理运行的线程数
-    ```  
+    ```
 
 2. 创建会话。
 
     ````
     session = session::LiteSession::CreateSession(context);
-    ````  
+    ````
 
 3. 加载模型文件并构建用于推理的graph计算图。
 
@@ -162,9 +154,9 @@ target_link_libraries(
     // buffer为Java层传入的模型数据.
     char *modelBuffer = CreateLocalModelBuffer(env, buffer);    
     auto model = mindspore::lite::Model::Import(modelBuffer, model_size);  
-    
+       
     // Compile Graph 图构建  
-    session->CompileGraph(model.get());
+    session->CompileGraph(model;
     ```
 
 4. 将待检测图片数据转换为输入MindSpore Lite模型的tensor。
@@ -202,29 +194,41 @@ target_link_libraries(
    
 6. 获取输出数据。
 
-    （To do ...）（注！模型之后模型会更改，输出结果有变化，等待程序确定更改后再修改文档！）
     ```   
-    auto outputBranch1 = mSession->GetOutputsByName("476_Sigmoid");  
-    auto outputBranch2 = mSession->GetOutputsByName("475_Sigmoid");  
-    auto outputBranch3 = mSession->GetOutputsByName("474_Sigmoid");  
+    auto msOutputs = mSession->GetOutputs(); 
     ```
- 
+    
 7. 输出数据的后续处理。
 
-    （TO do...）
     ```
-    std::map<std::string, std::vector<tensor::MSTensor *>> msOutputs;  
-    msOutputs.insert({  
-    　　　{"476_Sigmoid", outputBranch1},    
-    　　　{"475_Sigmoid", outputBranch2},  
-    　　　{"474_Sigmoid", outputBranch3} });
-    
-    // 将模型输出结果转换为需要在APP中显示的文字信息.    
-    std::string retStr = ProcessRunnetResult(msOutputs, ret);
+    // 获取模型输出结果   
+    std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>>::iterator iter;
+    iter = msOutputs.begin();
+    auto brach1_string = iter->first;
+    auto branch1_tensor = iter->second;
+    int OUTPUTS_LEN = branch1_tensor[0]->ElementsNum();
+    float *temp_scores = static_cast<float * >(branch1_tensor[0]->MutableData());
+    float scores[RET_CATEGORY_SUM];
+    for (int i = 0; i < RET_CATEGORY_SUM; ++i) {
+         scores[i] = temp_scores[i];
+    }
+    //转换为需要在APP中显示的文字信息. 
+    std::string retStr = "";
+    if (runnetRet == 0) {
+        for (int i = 0; i < RET_CATEGORY_SUM; ++i) {
+            if (scores[i] > 0.3){
+                 retStr += g_labels_name_map[i];
+                 retStr += ":";
+                 std::string score_str = std::to_string(scores[i]);
+                 retStr += score_str;
+                 retStr += ";";
+              }
+         }
+    } 
     ```
 
 ### APP运行效果
 
 APP运行效果如下图所示，图片中左下角处的文字部分分别表示：运行时延、图像中物体的类别。
 
-![result](../images/lite_quick_start_result.jpg)
+![result](/images/lite_quick_start_app_result.png)
