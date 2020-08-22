@@ -15,7 +15,7 @@
 
 1. 在Android Studio中加载本样例源码，并安装相应的SDK（指定SDK版本后，由Android Studio自动安装）。  
 
-    ![start_home](../images/lite_quick_start_home.png)
+    ![start_home](/images/lite_quick_start_home.png)
 
     启动后，点击Android Studio的左上角`File -> Settings -> System Settings -> Android SDK`，勾选相应的`SDK`。
 
@@ -134,30 +134,24 @@ target_link_libraries(
 1. 创建并配置用于模型推理的上下文。
 
     ```
-    auto context = new lite::Context;
-    auto context = new lite::Context;
-    context->cpuBindMode = lite::NO_BIND;
-    context->deviceCtx.type = lite::DT_CPU;
-    context->threadNum = numThread; //指定推理运行的线程数
+    lite::Context *context = new lite::Context;
+    context->cpu_bind_mode_ = lite::NO_BIND;
+    context->device_ctx_.type = lite::DT_CPU;
+    context->thread_num_ = numThread;
+     //指定推理运行的线程数
     ```
 
-2. 创建会话。
+2. 创建会话，加载模型并构建用于推理的计算图。
 
     ````
-    session = session::LiteSession::CreateSession(context);
+    void MSNetWork::CreateSessionMS(char* modelBuffer, size_t bufferLen, std::string name, mindspore::lite::Context* ctx)
+    {
+        CreateSession(modelBuffer, bufferLen, ctx); 
+        session = mindspore::session::LiteSession::CreateSession(ctx);
+        auto model = mindspore::lite::Model::Import(modelBuffer, bufferLen);
+        int ret = session->CompileGraph(model);
+    }
     ````
-
-3. 加载模型文件并构建用于推理的graph计算图。
-
-    ```
-    // 加载模型文件 
-    // buffer为Java层传入的模型数据.
-    char *modelBuffer = CreateLocalModelBuffer(env, buffer);    
-    auto model = mindspore::lite::Model::Import(modelBuffer, model_size);  
-       
-    // Compile Graph 图构建  
-    session->CompileGraph(model;
-    ```
 
 4. 将待检测图片数据转换为输入MindSpore Lite模型的tensor。
 
@@ -176,7 +170,7 @@ target_link_libraries(
     // 此处的dataHWC[image_size] 数组为输入MindSpore Lite模型tensor的中间变量.
     float *ptrTmp = reinterpret_cast<float *>(matImgPreprocessed.data);
     for(int i = 0; i < inputDims.channel * inputDims.width * inputDims.height; i++){
-    dataHWC[i] = ptrTmp[i];
+        dataHWC[i] = ptrTmp[i];
     }
 
     // 将dataHWC[image_size]赋值给输入的tensor变量.
