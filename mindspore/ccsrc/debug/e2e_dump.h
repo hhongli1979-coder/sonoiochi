@@ -21,8 +21,12 @@
 #include <iostream>
 #include <memory>
 #include <nlohmann/json.hpp>
+#include "utils/contract.h"
 
 namespace mindspore {
+constexpr auto kDumpOpModeInput = "input";
+constexpr auto kDumpOpModeOutput = "output";
+constexpr auto kDumpOpModeAll = "all";
 class Dump {
  public:
   Dump();
@@ -43,6 +47,8 @@ class Dump {
 
   uint32_t cur_iter() const { return cur_iter_; }
 
+  std::string op_mode() const { return op_mode_; }
+
   bool IsKernelNeedDump(const std::string &kernel_name);
 
   bool SetDumpConfFromJsonFile();
@@ -55,6 +61,7 @@ class Dump {
   std::string dump_path_;
   std::string dump_net_name_;
   uint32_t dump_mode_;
+  std::string op_mode_;
   uint32_t dump_iter_;
   uint32_t cur_iter_;
   std::vector<std::string> dump_kernels_;
@@ -63,6 +70,7 @@ class Dump {
   bool ParseDumpConfig(const std::string &dump_config_file);
   bool IsConfigExist(const nlohmann::json &dumpSettings);
   bool IsConfigValid(const nlohmann::json &dumpSettings);
+  bool GetOpMode(const nlohmann::json &dump_settings, NotNull<std::string *> op_mode);
 };
 
 using DumpConfPtr = std::shared_ptr<Dump>;
