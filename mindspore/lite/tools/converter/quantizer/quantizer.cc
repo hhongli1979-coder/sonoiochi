@@ -15,7 +15,6 @@
  */
 
 #include "mindspore/lite/tools/converter/quantizer/quantizer.h"
-#include "schema/inner/model_generated.h"
 
 namespace mindspore::lite::quant {
 

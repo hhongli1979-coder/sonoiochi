@@ -29,8 +29,9 @@ class Equal : public Arithmetic {
  public:
 #ifdef PRIMITIVE_WRITEABLE
   explicit Equal(schema::PrimitiveT *primitive) : Arithmetic(primitive) {}
-#endif
+#else
   explicit Equal(schema::Primitive *primitive) : Arithmetic(primitive) {}
+#endif
 };
 }  // namespace lite
 }  // namespace mindspore

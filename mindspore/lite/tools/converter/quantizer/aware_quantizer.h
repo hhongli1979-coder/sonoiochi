@@ -20,8 +20,8 @@
 #include <array>
 #include <string>
 #include <memory>
-#include "tools/converter/quantizer/quantizer.h"
 #include "schema/inner/model_generated.h"
+#include "tools/converter/quantizer/quantizer.h"
 #include "include/errorcode.h"
 #include "tools/converter/quantizer/quantize_util.h"
 

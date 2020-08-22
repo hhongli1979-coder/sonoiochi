@@ -29,8 +29,9 @@ class Log : public ArithmeticSelf {
  public:
 #ifdef PRIMITIVE_WRITEABLE
   explicit Log(schema::PrimitiveT *primitive) : ArithmeticSelf(primitive) {}
-#endif
+#else
   explicit Log(schema::Primitive *primitive) : ArithmeticSelf(primitive) {}
+#endif
 };
 }  // namespace lite
 }  // namespace mindspore

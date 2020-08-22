@@ -18,9 +18,8 @@
 #include <iostream>
 #include <memory>
 #include <string>
-#include "schema/model_generated.h"
+#include "schema/inner/model_generated.h"
 #include "utils/log_adapter.h"
-#include "src/common/op_utils.h"
 #include "tools/converter/converter_flags.h"
 #include "tools/converter/legacy_optimizer/graph/dtype_trans_pass.h"
 // #include "tools/converter/legacy_optimizer/fusion/matmul_biasadd_fusion_pass.h"

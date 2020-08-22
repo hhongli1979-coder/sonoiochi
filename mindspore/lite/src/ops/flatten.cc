@@ -15,6 +15,7 @@
  */
 
 #include "src/ops/flatten.h"
+#include <memory>
 
 namespace mindspore {
 namespace lite {
@@ -48,5 +49,34 @@ int Flatten::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tenso
   output->set_shape(output_shape);
   return RET_OK;
 }
+#ifdef PRIMITIVE_WRITEABLE
+int Flatten::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) {
+  if (this->primitive_ == nullptr) {
+    this->primitive_ = new (std::nothrow) schema::PrimitiveT;
+    if (this->primitive_ == nullptr) {
+      MS_LOG(ERROR) << "primitive_ is nullptr";
+      return RET_ERROR;
+    }
+    this->primitive_->value.type = schema::PrimitiveType_Flatten;
+  }
+  if (this->primitive_->value.type != schema::PrimitiveType_Flatten) {
+    MS_LOG(ERROR) << "primitive_ type is error:" << this->primitive_->value.type;
+    return RET_ERROR;
+  }
+  if (this->primitive_->value.value == nullptr) {
+    auto attr = new (std::nothrow)(schema::FlattenT);
+    if (attr == nullptr) {
+      MS_LOG(ERROR) << "attr is nullptr";
+      return RET_ERROR;
+    }
+    this->primitive_->value.value = attr;
+    if (this->primitive_->value.value == nullptr) {
+      MS_LOG(ERROR) << "primitive value is nullptr";
+      return RET_ERROR;
+    }
+  }
+  return RET_OK;
+}
+#endif
 }  // namespace lite
 }  // namespace mindspore

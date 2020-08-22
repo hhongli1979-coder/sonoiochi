@@ -29,9 +29,9 @@ class Range : public PrimitiveC {
  public:
 #ifdef PRIMITIVE_WRITEABLE
   explicit Range(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
-#endif
+#else
   explicit Range(schema::Primitive *primitive) : PrimitiveC(primitive) {}
-
+#endif
   int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
   int GetDType() const;
   int GetStart() const;

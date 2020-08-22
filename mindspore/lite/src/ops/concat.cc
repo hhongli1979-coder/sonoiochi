@@ -15,9 +15,11 @@
  */
 
 #include "src/ops/concat.h"
+#include <memory>
 #include "include/errorcode.h"
 #include "utils/log_adapter.h"
 #include "src/ir/tensor.h"
+
 namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
@@ -26,6 +28,35 @@ int Concat::GetN() const { return this->primitive_->value.AsConcat()->n; }
 
 void Concat::SetAxis(int axis) { this->primitive_->value.AsConcat()->axis = axis; }
 void Concat::SetN(int n) { this->primitive_->value.AsConcat()->n = n; }
+
+int Concat::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) {
+  if (this->primitive_ == nullptr) {
+    this->primitive_ = new (std::nothrow) schema::PrimitiveT;
+    if (this->primitive_ == nullptr) {
+      MS_LOG(ERROR) << "primitive_ is nullptr";
+      return RET_ERROR;
+    }
+    this->primitive_->value.type = schema::PrimitiveType_Concat;
+  }
+  if (this->primitive_->value.type != schema::PrimitiveType_Concat) {
+    MS_LOG(ERROR) << "primitive_ type is error:" << this->primitive_->value.type;
+    return RET_ERROR;
+  }
+  if (this->primitive_->value.value == nullptr) {
+    auto attr = new (std::nothrow)(schema::ConcatT);
+    if (attr == nullptr) {
+      MS_LOG(ERROR) << "attr is nullptr";
+      return RET_ERROR;
+    }
+    attr->axis = GetValue<int>(prim.GetAttr("axis"));
+    this->primitive_->value.value = attr;
+    if (this->primitive_->value.value == nullptr) {
+      MS_LOG(ERROR) << "";
+      return RET_ERROR;
+    }
+  }
+  return RET_OK;
+}
 
 #else
 

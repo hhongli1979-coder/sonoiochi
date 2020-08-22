@@ -29,8 +29,9 @@ class Round : public ArithmeticSelf {
  public:
 #ifdef PRIMITIVE_WRITEABLE
   explicit Round(schema::PrimitiveT *primitive) : ArithmeticSelf(primitive) {}
-#endif
+#else
   explicit Round(schema::Primitive *primitive) : ArithmeticSelf(primitive) {}
+#endif
 };
 }  // namespace lite
 }  // namespace mindspore

@@ -29,8 +29,9 @@ class Sqrt : public ArithmeticSelf {
  public:
 #ifdef PRIMITIVE_WRITEABLE
   explicit Sqrt(schema::PrimitiveT *primitive) : ArithmeticSelf(primitive) {}
-#endif
+#else
   explicit Sqrt(schema::Primitive *primitive) : ArithmeticSelf(primitive) {}
+#endif
 };
 }  // namespace lite
 }  // namespace mindspore

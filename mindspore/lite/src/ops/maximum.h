@@ -29,8 +29,9 @@ class Maximum : public Arithmetic {
  public:
 #ifdef PRIMITIVE_WRITEABLE
   explicit Maximum(schema::PrimitiveT *primitive) : Arithmetic(primitive) {}
-#endif
+#else
   explicit Maximum(schema::Primitive *primitive) : Arithmetic(primitive) {}
+#endif
 };
 }  // namespace lite
 }  // namespace mindspore

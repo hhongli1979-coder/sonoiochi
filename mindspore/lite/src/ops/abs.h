@@ -19,11 +19,6 @@
 #include <cmath>
 #include "ir/dtype/type_id.h"
 #include "src/ops/arithmetic_self.h"
-#ifdef PRIMITIVE_WRITEABLE
-#include "schema/inner/model_generated.h"
-#else
-#include "schema/model_generated.h"
-#endif
 
 #ifndef LITE_MINDSPORE_LITE_C_OPS_ABS_H_
 #define LITE_MINDSPORE_LITE_C_OPS_ABS_H_
@@ -34,8 +29,9 @@ class Abs : public ArithmeticSelf {
  public:
 #ifdef PRIMITIVE_WRITEABLE
   explicit Abs(schema::PrimitiveT *primitive) : ArithmeticSelf(primitive) {}
-#endif
+#else
   explicit Abs(schema::Primitive *primitive) : ArithmeticSelf(primitive) {}
+#endif
 };
 }  // namespace lite
 }  // namespace mindspore

@@ -29,8 +29,9 @@ class LogicalOr : public Arithmetic {
  public:
 #ifdef PRIMITIVE_WRITEABLE
   explicit LogicalOr(schema::PrimitiveT *primitive) : Arithmetic(primitive) {}
-#endif
+#else
   explicit LogicalOr(schema::Primitive *primitive) : Arithmetic(primitive) {}
+#endif
 };
 }  // namespace lite
 }  // namespace mindspore
