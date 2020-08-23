@@ -1247,6 +1247,29 @@ def one_hot_encoding(label, num_classes, epsilon):
     return (1 - epsilon) * one_hot_label + epsilon / num_classes
 
 
+def one_hot_multi_index_encoding(label, num_classes, min_label_id,epsilon):
+    """
+    Apply label smoothing multi-index transformation to the input label,
+    and make label be more smoothing and continuous.
+
+    Args:
+        label (numpy.ndarray): label to be applied label smoothing.
+        num_classes (int): Num class of object in dataset, value should over 0.
+        epsilon (float): The adjustable Hyper parameter. Default is 0.0.
+
+    """
+    if label.max() > num_classes:
+        raise ValueError('the num_classes is smaller than the category number.')
+
+    num_elements = label.size
+    one_hot_multi_label = np.zeros((num_classes), dtype=int)
+
+    for index in range(num_elements):
+        one_hot_multi_label[label[index] - min_label_id] = 1
+
+    return (1 - epsilon) * one_hot_multi_label + epsilon / num_classes
+
+
 def mix_up_single(batch_size, img, label, alpha=0.2):
     """
     Apply mix up transformation to image and label in single batch internal, One hot encoding should done before this.
