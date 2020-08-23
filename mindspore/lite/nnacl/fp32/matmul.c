@@ -28,22 +28,22 @@ void RowMajor2Row8Major(float *src_ptr, float *dst_ptr, int row, int col) {
   return;
 }
 
-void RowMajor2Col8Major(float *src_ptr, float *dst_ptr, size_t row, size_t col) {
-  size_t row8 = row / C8NUM * C8NUM;
+void RowMajor2Col12Major(float *src_ptr, float *dst_ptr, size_t row, size_t col) {
+  size_t row12 = row / C12NUM * C12NUM;
   size_t col4 = col / C4NUM * C4NUM;
   float *src_r = src_ptr;
   float *dst_r = dst_ptr;
 
   size_t ri = 0;
-  for (; ri < row8; ri += C8NUM) {
+  for (; ri < row12; ri += C12NUM) {
     size_t ci = 0;
     for (; ci < col4; ci += C4NUM) {
       float *src_c = src_r + ci;
-      float *dst_c = dst_r + ci * C8NUM;
+      float *dst_c = dst_r + ci * C12NUM;
 
-      /* 8x4 row-major to col-major */
+      /* 12x4 row-major to col-major */
 #ifdef ENABLE_ARM64
-      size_t stride = col * 4;
+      size_t stride = col * sizeof(float);
       asm volatile(
         "mov x10, %[src_c]\n"
         "mov x11, %[dst_c]\n"
@@ -53,65 +53,76 @@ void RowMajor2Col8Major(float *src_ptr, float *dst_ptr, size_t row, size_t col) 
         "ld1 {v2.4s}, [x10], %[stride]\n"
         "ld1 {v3.4s}, [x10], %[stride]\n"
 
-        "zip1 v4.4s, v0.4s, v1.4s\n"
-        "zip2 v5.4s, v0.4s, v1.4s\n"
-        "zip1 v6.4s, v2.4s, v3.4s\n"
-        "zip2 v7.4s, v2.4s, v3.4s\n"
+        "ld1 {v4.4s}, [x10], %[stride]\n"
+        "ld1 {v5.4s}, [x10], %[stride]\n"
+        "ld1 {v6.4s}, [x10], %[stride]\n"
+        "ld1 {v7.4s}, [x10], %[stride]\n"
 
-        "ld1 {v8.4s},  [x10], %[stride]\n"
-        "ld1 {v9.4s},  [x10], %[stride]\n"
-        "ld1 {v10.4s}, [x10],  %[stride]\n"
-        "ld1 {v11.4s}, [x10],  %[stride]\n"
+        "zip1 v12.4s, v0.4s, v1.4s\n"
+        "zip2 v13.4s, v0.4s, v1.4s\n"
+        "zip1 v14.4s, v2.4s, v3.4s\n"
+        "zip2 v15.4s, v2.4s, v3.4s\n"
 
-        "trn1 v0.2d, v4.2d, v6.2d\n"
-        "trn2 v1.2d, v4.2d, v6.2d\n"
-        "trn1 v2.2d, v5.2d, v7.2d\n"
-        "trn2 v3.2d, v5.2d, v7.2d\n"
+        "ld1 {v8.4s}, [x10], %[stride]\n"
+        "ld1 {v9.4s}, [x10], %[stride]\n"
+        "ld1 {v10.4s}, [x10], %[stride]\n"
+        "ld1 {v11.4s}, [x10], %[stride]\n"
+
+        "zip1 v16.4s, v4.4s, v5.4s\n"
+        "zip2 v17.4s, v4.4s, v5.4s\n"
+        "zip1 v18.4s, v6.4s, v7.4s\n"
+        "zip2 v19.4s, v6.4s, v7.4s\n"
+
+        "trn1 v20.2d, v12.2d, v14.2d\n"
+        "trn2 v23.2d, v12.2d, v14.2d\n"
+        "trn1 v26.2d, v13.2d, v15.2d\n"
+        "trn2 v29.2d, v13.2d, v15.2d\n"
+
+        "trn1 v21.2d, v16.2d, v18.2d\n"
+        "trn2 v24.2d, v16.2d, v18.2d\n"
+        "trn1 v27.2d, v17.2d, v19.2d\n"
+        "trn2 v30.2d, v17.2d, v19.2d\n"
 
         "zip1 v12.4s, v8.4s, v9.4s\n"
         "zip2 v13.4s, v8.4s, v9.4s\n"
         "zip1 v14.4s, v10.4s, v11.4s\n"
         "zip2 v15.4s, v10.4s, v11.4s\n"
 
-        "trn1 v8.2d, v12.2d, v14.2d\n"
-        "trn2 v9.2d, v12.2d, v14.2d\n"
-        "trn1 v10.2d, v13.2d, v15.2d\n"
-        "trn2 v11.2d, v13.2d, v15.2d\n"
+        "trn1 v22.2d, v12.2d, v14.2d\n"
+        "trn2 v25.2d, v12.2d, v14.2d\n"
+        "trn1 v28.2d, v13.2d, v15.2d\n"
+        "trn2 v31.2d, v13.2d, v15.2d\n"
 
-        "st1 {v0.4s}, [x11],  #16\n"
-        "st1 {v8.4s}, [x11],  #16\n"
-        "st1 {v1.4s}, [x11],  #16\n"
-        "st1 {v9.4s}, [x11],  #16\n"
-        "st1 {v2.4s},  [x11],#16\n"
-        "st1 {v10.4s}, [x11], #16\n"
-        "st1 {v3.4s},  [x11],#16\n"
-        "st1 {v11.4s}, [x11], #16\n"
+        "st1 {v20.4s, v21.4s, v22.4s, v23.4s}, [x11], #64\n"
+        "st1 {v24.4s, v25.4s, v26.4s, v27.4s}, [x11], #64\n"
+        "st1 {v28.4s, v29.4s, v30.4s, v31.4s}, [x11], #64\n"
 
         :
         : [ dst_c ] "r"(dst_c), [ src_c ] "r"(src_c), [ stride ] "r"(stride)
         : "x10", "x11", "v0", "v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11", "v12", "v13", "v14",
-          "v15");
+          "v15", "v16", "v17", "v18", "v19", "v20", "v21", "v22", "v23", "v24", "v25", "v26", "v27", "v28", "v29",
+          "v30", "v31");
 #else
-      for (int tr = 0; tr < 8; tr++) {
-        for (int tc = 0; tc < 4; tc++) {
-          dst_c[tc * 8 + tr] = src_c[tr * col + tc];
+      for (int tr = 0; tr < C12NUM; tr++) {
+        for (int tc = 0; tc < C4NUM; tc++) {
+          dst_c[tc * C12NUM + tr] = src_c[tr * col + tc];
         }
       }
 #endif
     }
     for (; ci < col; ci++) {
       float *src_c = src_r + ci;
-      float *dst_c = dst_r + ci * C8NUM;
-      for (size_t i = 0; i < C8NUM; i++) {
+      float *dst_c = dst_r + ci * C12NUM;
+      for (size_t i = 0; i < C12NUM; i++) {
         dst_c[i] = src_c[i * col];
       }
     }
-    src_r += C8NUM * col;
-    dst_r += C8NUM * col;
+    src_r += C12NUM * col;
+    dst_r += C12NUM * col;
   }
   for (; ri < row; ri++) {
     for (size_t i = 0; i < col; i++) {
-      dst_r[i * C8NUM] = src_r[i];
+      dst_r[i * C12NUM] = src_r[i];
     }
     src_r += col;
     dst_r += 1;
@@ -133,10 +144,10 @@ void MatrixUnPackUnit(const void *src, void *dst, size_t row, size_t col, size_t
   }
 }
 
-void Row8x8Major2RowMajor(float *src_ptr, float *dst_ptr, size_t row, size_t col, size_t stride) {
-  size_t row_up8 = UP_ROUND(row, C8NUM);
-  size_t row_8div = row / C8NUM * C8NUM;
-  size_t row_8res = row - row_8div;
+void Row12x8Major2RowMajor(float *src_ptr, float *dst_ptr, size_t row, size_t col, size_t stride) {
+  size_t row_up12 = UP_ROUND(row, C12NUM);
+  size_t row_12div = row / C12NUM * C12NUM;
+  size_t row_12res = row - row_12div;
   size_t col_8div = col / C8NUM * C8NUM;
   size_t col_8res = col - col_8div;
   float *src_c = src_ptr;
@@ -147,7 +158,7 @@ void Row8x8Major2RowMajor(float *src_ptr, float *dst_ptr, size_t row, size_t col
     size_t offset = stride * 4 - 16;
     asm volatile(
       "mov x0, #0 \n"
-      "mov x1, %[row_8div] \n"
+      "mov x1, %[row_12div] \n"
       "mov x10, %[src_c] \n"
       "mov x11, %[dst_c] \n"
 
@@ -171,6 +182,14 @@ void Row8x8Major2RowMajor(float *src_ptr, float *dst_ptr, size_t row, size_t col
       "ld1 {v13.4s}, [x10], #16\n"
       "ld1 {v14.4s}, [x10], #16\n"
       "ld1 {v15.4s}, [x10], #16\n"
+      "ld1 {v16.4s}, [x10], #16\n"
+      "ld1 {v17.4s}, [x10], #16\n"
+      "ld1 {v18.4s}, [x10], #16\n"
+      "ld1 {v19.4s}, [x10], #16\n"
+      "ld1 {v20.4s}, [x10], #16\n"
+      "ld1 {v21.4s}, [x10], #16\n"
+      "ld1 {v22.4s}, [x10], #16\n"
+      "ld1 {v23.4s}, [x10], #16\n"
 
       "add x0, x0, #8\n"
 
@@ -190,28 +209,36 @@ void Row8x8Major2RowMajor(float *src_ptr, float *dst_ptr, size_t row, size_t col
       "st1 {v13.4s}, [x11], %[offset]\n"
       "st1 {v14.4s}, [x11], #16\n"
       "st1 {v15.4s}, [x11], %[offset]\n"
+      "st1 {v16.4s}, [x11], #16\n"
+      "st1 {v17.4s}, [x11], %[offset]\n"
+      "st1 {v18.4s}, [x11], #16\n"
+      "st1 {v19.4s}, [x11], %[offset]\n"
+      "st1 {v20.4s}, [x11], #16\n"
+      "st1 {v21.4s}, [x11], %[offset]\n"
+      "st1 {v22.4s}, [x11], #16\n"
+      "st1 {v23.4s}, [x11], %[offset]\n"
       "b 1b\n"
 
       "2:\n"
 
       :
-      : [ dst_c ] "r"(dst_c), [ src_c ] "r"(src_c), [ offset ] "r"(offset), [ row_8div ] "r"(row_8div)
+      : [ dst_c ] "r"(dst_c), [ src_c ] "r"(src_c), [ offset ] "r"(offset), [ row_12div ] "r"(row_12div)
       : "x0", "x1", "x10", "x11", "v0", "v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11", "v12",
         "v13", "v14", "v15");
 #else
-    for (size_t ri = 0; ri < row_8div; ri += C8NUM) {
-      float *src_r = src_c + ri * C8NUM;
+    for (size_t ri = 0; ri < row_12div; ri += C12NUM) {
+      float *src_r = src_c + ri * C12NUM;
       float *dst_r = dst_c + ri * stride;
-      MatrixUnPackUnit(src_r, dst_r, C8NUM, C8NUM, C8NUM, stride, sizeof(float));
+      MatrixUnPackUnit(src_r, dst_r, C12NUM, C8NUM, C8NUM, stride, sizeof(float));
     }
 #endif
 
-    if (row != row_8div) {
-      float *src_r = src_c + row_8div * C8NUM;
-      float *dst_r = dst_c + row_8div * stride;
-      MatrixUnPackUnit(src_r, dst_r, row_8res, C8NUM, C8NUM, stride, sizeof(float));
+    if (row != row_12div) {
+      float *src_r = src_c + row_12div * C12NUM;
+      float *dst_r = dst_c + row_12div * stride;
+      MatrixUnPackUnit(src_r, dst_r, row_12res, C8NUM, C8NUM, stride, sizeof(float));
     }
-    src_c += row_up8 * C8NUM;
+    src_c += row_up12 * C12NUM;
     dst_c += C8NUM;
   }
 
@@ -221,18 +248,18 @@ void Row8x8Major2RowMajor(float *src_ptr, float *dst_ptr, size_t row, size_t col
   return;
 }
 
-void MatMul8x8(const float *a, const float *b, float *dst, const float *bias, ActType act_type, int deep, int row,
+void MatMul12x8(const float *a, const float *b, float *dst, const float *bias, ActType act_type, int deep, int row,
                int col, int stride, bool write_nhwc) {
   if (write_nhwc) {
     /*  col8-major * row8-major => col-major  */
     for (int r = 0; r < row; r++) {
       for (int c = 0; c < col; c++) {
-        int r8div = r / 8, r8mod = r % 8;
+        int r12div = r / 12, r12mod = r % 12;
         int c8div = c / 8, c8mod = c % 8;
         size_t ci = r * stride + c;
         float value = 0;
         for (int d = 0; d < deep; d++) {
-          size_t ai = r8div * deep * 8 + d * 8 + r8mod;
+          size_t ai = r12div * deep * 8 + d * 8 + r12mod;
           size_t bi = c8div * deep * 8 + d * 8 + c8mod;
           value = value + a[ai] * b[bi];
         }
@@ -245,15 +272,15 @@ void MatMul8x8(const float *a, const float *b, float *dst, const float *bias, Ac
   } else {
     /*  col8-major * row8-major => col8x8-major  */
     int col_8 = UP_ROUND(col, C8NUM);
-    int row_8 = UP_ROUND(row, C8NUM);
-    for (int r = 0; r < row_8; r++) {
+    int row_12 = UP_ROUND(row, C12NUM);
+    for (int r = 0; r < row_12; r++) {
       for (int c = 0; c < col_8; c++) {
-        int r8div = r / 8, r8mod = r % 8;
+        int r12div = r / 12, r12mod = r % 12;
         int c8div = c / 8, c8mod = c % 8;
-        size_t ci = c8div * row_8 * 8 + r * 8 + c8mod;
+        size_t ci = c8div * row_12 * 8 + r * 8 + c8mod;
         float value = 0;
         for (int d = 0; d < deep; d++) {
-          size_t ai = r8div * deep * 8 + d * 8 + r8mod;
+          size_t ai = r12div * deep * 8 + d * 8 + r12mod;
           size_t bi = c8div * deep * 8 + d * 8 + c8mod;
           value = value + a[ai] * b[bi];
         }

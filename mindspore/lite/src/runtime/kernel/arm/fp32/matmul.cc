@@ -122,7 +122,7 @@ void MatmulCPUKernel::InitMatrixA(float *src_ptr, float *dst_ptr) {
   if (params_->a_transpose_) {
     RowMajor2Row8Major(src_ptr, dst_ptr, params_->deep_, params_->row_);
   } else {
-    RowMajor2Col8Major(src_ptr, a_c8_ptr_, params_->row_, params_->deep_);
+    RowMajor2Col12Major(src_ptr, a_c8_ptr_, params_->row_, params_->deep_);
   }
   return;
 }
@@ -137,7 +137,7 @@ void MatmulCPUKernel::InitMatrixB(float *src_ptr, float *dst_ptr) {
   params_->b_const_ = true;
 
   if (params_->b_transpose_) {
-    RowMajor2Col8Major(src_ptr, dst_ptr, params_->col_, params_->deep_);
+    RowMajor2Col12Major(src_ptr, dst_ptr, params_->col_, params_->deep_);
   } else {
     RowMajor2Row8Major(src_ptr, dst_ptr, params_->deep_, params_->col_);
   }
@@ -198,7 +198,7 @@ int MatmulCPUKernel::Run() {
     InitMatrixB(cur_b_ptr, b_r8_ptr_);
 
     LiteBackendParallelLaunch(MatmulFloatRun, this, thread_count_);
-    Row8x8Major2RowMajor(c_r8x8_ptr_, cur_c_ptr, params_->row_, params_->col_, params_->col_);
+    Row12x8Major2RowMajor(c_r8x8_ptr_, cur_c_ptr, params_->row_, params_->col_, params_->col_);
   }
   return RET_OK;
 }
