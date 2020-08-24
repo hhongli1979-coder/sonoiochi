@@ -21,7 +21,7 @@ import mindspore.dataset.engine as de
 import mindspore.dataset.transforms.vision.c_transforms as C
 import mindspore.dataset.transforms.c_transforms as C2
 
-def create_dataset(dataset_path, do_train, config, device_target, repeat_num=1, batch_size=32):
+def create_dataset(args, do_train, repeat_num=1):
     """
     create a train or eval dataset
 
@@ -34,26 +34,29 @@ def create_dataset(dataset_path, do_train, config, device_target, repeat_num=1, 
     Returns:
         dataset
     """
-    if device_target == "Ascend":
-        rank_size = int(os.getenv("RANK_SIZE", '1'))
-        rank_id = int(os.getenv("RANK_ID", '0'))
+    if args.platform == "Ascend":
+        rank_size = int(os.getenv("RANK_SIZE"))
+        rank_id = int(os.getenv("RANK_ID"))
         if rank_size == 1:
-            ds = de.ImageFolderDatasetV2(dataset_path, num_parallel_workers=8, shuffle=True)
+            ds = de.ImageFolderDatasetV2(args.dataset_path, num_parallel_workers=8, shuffle=True)
         else:
-            ds = de.ImageFolderDatasetV2(dataset_path, num_parallel_workers=8, shuffle=True,
+            ds = de.ImageFolderDatasetV2(args.dataset_path, num_parallel_workers=8, shuffle=True,
                                          num_shards=rank_size, shard_id=rank_id)
-    elif device_target == "GPU":
+    elif args.platform == "GPU":
         if do_train:
             from mindspore.communication.management import get_rank, get_group_size
-            ds = de.ImageFolderDatasetV2(dataset_path, num_parallel_workers=8, shuffle=True,
+            ds = de.ImageFolderDatasetV2(args.dataset_path, num_parallel_workers=8, shuffle=True,
                                          num_shards=get_group_size(), shard_id=get_rank())
         else:
-            ds = de.ImageFolderDatasetV2(dataset_path, num_parallel_workers=8, shuffle=True)
+            ds = de.ImageFolderDatasetV2(args.dataset_path, num_parallel_workers=8, shuffle=True)
+    #TODO add the part of CPU dataset
+    elif args.platform == "CPU":
+        ds = de.ImageFolderDatasetV2(args.dataset_path, num_parallel_workers=8, shuffle=True)
     else:
-        raise ValueError("Unsupported device_target.")
+        raise ValueError("Unsupport platform.")
 
-    resize_height = config.image_height
-    resize_width = config.image_width
+    resize_height = args.image_height
+    resize_width = args.image_width
     buffer_size = 1000
 
     # define map operations
@@ -81,7 +84,7 @@ def create_dataset(dataset_path, do_train, config, device_target, repeat_num=1, 
     ds = ds.shuffle(buffer_size=buffer_size)
 
     # apply batch operations
-    ds = ds.batch(batch_size, drop_remainder=True)
+    ds = ds.batch(args.batch_size, drop_remainder=True)
 
     # apply dataset repeat operation
     ds = ds.repeat(repeat_num)
