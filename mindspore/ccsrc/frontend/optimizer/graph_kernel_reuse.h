@@ -37,12 +37,12 @@ class GraphKernelReuse {
   }
 
   bool CompareNode(const AnfNodePtr a, const AnfNodePtr other);
-  bool DoReplace(const FuncGraphManagerPtr manager);
+  bool DoReplace(const FuncGraphPtr root, const FuncGraphManagerPtr manager);
 
   bool ReuseGraphKernel(const FuncGraphPtr root, const FuncGraphManagerPtr manager);
 
  private:
-  std::unordered_map<std::string, std::vector<FuncGraphPtr>> graph_kernel_ops;
+  std::unordered_map<std::string, std::vector<AnfNodePtr>> value_nodes;
   int count;
 };
 }  // namespace opt
