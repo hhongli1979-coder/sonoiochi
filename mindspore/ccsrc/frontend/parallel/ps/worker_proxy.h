@@ -102,7 +102,7 @@ class WorkerProxy : public ::ps::KVWorker<T> {
             const Slicer &slicer, std::map<int, int> attrs = {});
   void AddKeyByHashMod(const ::ps::Key &key);
 
-  void PrepareSparseGradient(const size_t begin, const size_t end, const std::distinct<int> &distinct_ids,
+  void PrepareSparseGradient(const size_t begin, const size_t end, const std::unordered_set<int> &distinct_ids,
                              const std::vector<std::pair<int, T *>> &indice_to_grad, const int *all_indice,
                              const size_t segment_size, T *gradient, int *indice);
   void BuildSparseValue(const ::ps::SArray<int> &lengths, const size_t grad_index, const size_t indice_index,
