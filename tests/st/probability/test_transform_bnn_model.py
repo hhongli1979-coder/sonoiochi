@@ -121,7 +121,7 @@ def validate_model(net, dataset):
     return acc_mean
 
 
-if __name__ == "__main__":
+def test_tranform_bnn_model():
     network = LeNet5()
 
     criterion = nn.SoftmaxCrossEntropyWithLogits(is_grad=False, sparse=True, reduction="mean")
@@ -138,7 +138,8 @@ if __name__ == "__main__":
     train_set = create_dataset('/home/workspace/mindspore_dataset/mnist_data/train', 64, 1)
     test_set = create_dataset('/home/workspace/mindspore_dataset/mnist_data/test', 64, 1)
 
-    epoch = 500
+    epoch = 10
+    valid_acc_last = 0
 
     for i in range(epoch):
         train_loss, train_acc = train_model(train_bnn_network, network, train_set)
@@ -147,3 +148,5 @@ if __name__ == "__main__":
 
         print('Epoch: {} \tTraining Loss: {:.4f} \tTraining Accuracy: {:.4f} \tvalidation Accuracy: {:.4f}'.format(
             i, train_loss, train_acc, valid_acc))
+        valid_acc_last = valid_acc
+    assert valid_acc_last > 0.95
