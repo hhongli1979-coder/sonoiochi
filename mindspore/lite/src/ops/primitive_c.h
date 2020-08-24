@@ -62,10 +62,14 @@ class PrimitiveC : public mindspore::Primitive {
   MS_DECLARE_PARENT(PrimitiveC, Primitive);
 
   ~PrimitiveC() override {
-    //    delete this->primitive_;
+    if (!this->move_flag_) {
+      delete this->primitive_;
+    }
   }
 
   int Type() const;
+
+  void IsMove(bool move) { this->move_flag_ = move; }
 
   schema::PrimitiveT *GetPrimitiveT() const;
 
@@ -123,6 +127,7 @@ class PrimitiveC : public mindspore::Primitive {
   std::vector<std::vector<schema::QuantParamT>> output_quant_param_;
   schema::QuantType quant_type_{schema::QuantType_QUANT_NONE};
   bool infer_flag_ = true;
+  bool move_flag_ = false;
 };
 std::shared_ptr<PrimitiveC> GetReturnPrim();
 
@@ -140,7 +145,9 @@ class PrimitiveC {
   explicit PrimitiveC(schema::Primitive *primitive) : primitive_(primitive) {}
 
   virtual ~PrimitiveC() {
-    //    delete this->primitive_;
+//    if (!this->move_flag_) {
+//      delete this->primitive_;
+//    }
   }
 
   static PrimitiveC *UnPackFromSchemaPrimitive(mindspore::schema::Primitive *primitive);
@@ -153,9 +160,12 @@ class PrimitiveC {
 
   int Type() const;
 
+  void IsMove(bool move) { this->move_flag_ = move; }
+
  protected:
   schema::Primitive *primitive_ = nullptr;
   bool infer_flag_ = true;
+  bool move_flag_ = false;
 };
 #endif
 }  // namespace lite

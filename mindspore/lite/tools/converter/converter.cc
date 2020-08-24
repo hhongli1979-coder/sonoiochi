@@ -137,7 +137,7 @@ MetaGraphT *Converter::Convert(const converter::Flags *flag) {
     return nullptr;
   }
 
-  FreeFuncGraph(graph);
+  //  FreeFuncGraph(graph);
   return meta_graph;
 }
 
@@ -225,7 +225,6 @@ int RunConverter(int argc, const char **argv) {
     MS_LOG(ERROR) << "Save graph failed";
     return 1;
   }
-
   delete fb_graph;
   MS_LOG(INFO) << "CONVERT RESULT: SUCCESS!";
 
