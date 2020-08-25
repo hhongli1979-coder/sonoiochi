@@ -370,6 +370,9 @@ def check_generatordataset(method):
         if num_shards is not None and not hasattr(source, "__getitem__"):
             raise ValueError("num_shards is not supported if source does not have attribute '__getitem__'")
 
+        python_multiprocessing = param_dict.get("python_multiprocessing")
+        type_check(python_multiprocessing, (bool,), "python_multiprocessing")
+
         return method(self, *args, **kwargs)
 
     return new_method
