@@ -119,7 +119,10 @@ kernel::LiteKernel *KernelRegistry::GetKernel(const std::vector<tensor::Tensor *
 
 KernelRegistry::~KernelRegistry() {
   for (auto op_parameter : op_parameters_) {
-    delete(op_parameter);
+    if (op_parameter->type_  == schema::PrimitiveType_Prelu) {
+      free((reinterpret_cast<LeakyReluParameter *>(op_parameter))->slope_);
+    }
+    free(op_parameter);
   }
   op_parameters_.clear();
 }
