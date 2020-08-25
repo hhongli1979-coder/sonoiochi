@@ -422,6 +422,8 @@ class Cell:
 
         fn = get_parse_method_of_class(self)
         self.argspec = inspect.getfullargspec(fn)
+        if '__wrapped__' in fn.__dict__:
+            fn = fn.__wrapped__
         self._construct_inputs_num = fn.__code__.co_argcount
         self._construct_inputs_names = fn.__code__.co_varnames
 
