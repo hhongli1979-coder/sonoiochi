@@ -62,7 +62,6 @@ inline uint32_t sigma3(uint32_t x) {
 }
 
 bool fill(std::vector<unsigned char> &message) {
-  std::cout << "message  " << message.size() << std::endl;
   if (message.empty()) {
     return false;
   }
@@ -77,7 +76,6 @@ bool fill(std::vector<unsigned char> &message) {
     uint8_t tmp = static_cast<uint8_t>((size_orig >> (64 - 8 * i)) & 0xff);
     message.push_back(tmp);
   }
-  std::cout << "fill  " << message.size() << std::endl;
   return true;
 }
 
@@ -87,7 +85,6 @@ std::vector<uint32_t> process(std::vector<uint8_t> message) {
     std::vector<uint8_t> block(message.begin() + i, message.begin() + i + 64);
     processInner(block, hash);
   }
-  std::cout << "hash  " << message.size() << std::endl;
   for (size_t i=0; i<8; i++) {
     std::cout << hash[i] << " ";
   }
@@ -107,34 +104,22 @@ void processInner(std::vector<uint8_t> &block, std::vector<uint32_t> &hash) {
     w[i] = sigma3(w[i - 2]) + w[i - 7] + sigma2(w[i - 15]) + w[i - 16];
   }
 
-  uint32_t a = hash[0];
-  uint32_t b = hash[1];
-  uint32_t c = hash[2];
-  uint32_t d = hash[3];
-  uint32_t e = hash[4];
-  uint32_t f = hash[5];
-  uint32_t g = hash[6];
-  uint32_t h = hash[7];
+  std::vector<uint32_t> temp(hash);
   for (size_t i = 0; i < 64; ++i) {
-    uint32_t temp1 = w[i] + constant_[i] + h + sigma1(e) + ch(e, f, g);
-    uint32_t temp2 = sigma0(a) + ma(a, b, c);
-    h = g;
-    g = f;
-    f = e;
-    e = d + temp1;
-    d = c;
-    c = b;
-    b = a;
-    a = temp1 + temp2;   
+    uint32_t t1 = w[i] + constant_[i] + temp[7] + sigma1(temp[4]) + ch(temp[4], temp[5], temp[6]);
+    uint32_t t2 = sigma0(temp[0]) + ma(temp[0], temp[1], temp[2]);
+    temp[7] = temp[6];
+    temp[6] = temp[5];
+    temp[5] = temp[4];
+    temp[4] = temp[3] + t1;
+    temp[3] = temp[2];
+    temp[2] = temp[1];
+    temp[1] = temp[0];
+    temp[0] = t1 + t2;   
   }
-  hash[0] += a;
-  hash[1] += b;
-  hash[2] += c;
-  hash[3] += d;
-  hash[4] += e;
-  hash[5] += f;
-  hash[6] += g;
-  hash[7] += h;
+  for (size_t i = 0; i < hash.size(); ++i) {
+    hash[i] += temp[i];
+  }  
 }
 
 template <typename InIter>
