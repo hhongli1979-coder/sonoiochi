@@ -15,17 +15,17 @@
  */
 
 #include <fstream>
+#include <sstream>
+#include <vector>
 #include "backend/kernel_compiler/kernel.h"
 #include "backend/kernel_compiler/akg/akg_kernel_build.h"
 #include "nlohmann/json.hpp"
 #include "securec/include/securec.h"
-#include "pipeline/jit/parse/python_adapter.h"
 #include "utils/log_adapter.h"
 #include "utils/convert_utils.h"
+#include "sha256.h"
 namespace mindspore {
 namespace kernel {
-constexpr auto kUtilsModule = "mindspore._extends.utils";
-constexpr auto kCalSha256Func = "cal_sha256";
 
 namespace {
 bool CheckHash(const std::string &json_file, const std::string &bin_file, const nlohmann::json &js) {
@@ -34,13 +34,15 @@ bool CheckHash(const std::string &json_file, const std::string &bin_file, const 
     return false;
   }
   std::string sha256_str = js["sha256"];
-  py::object ret = parse::python_adapter::CallPyFn(kUtilsModule, kCalSha256Func, bin_file);
-  std::string sha256_cal = py::cast<std::string>(ret);
-  if (sha256_cal.empty()) {
+  Sha256 sha256;
+  if (!sha256.LoadFile(bin_file)) {
     MS_LOG(ERROR) << "Cal sha256 of " << bin_file << " failed.";
     return false;
   }
-  if (sha256_cal != sha256_str) {
+  sha256.Encrypt();
+  std::string sha256_cal = sha256.GetHexString();
+
+  if (sha256_cal.empty() || sha256_cal != sha256_str) {
     MS_LOG(ERROR) << "Cal sha256 of " << bin_file << " failed.";
     return false;
   }

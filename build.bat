@@ -16,6 +16,7 @@
 @title mindspore_build
 
 SET BASEPATH=%CD%
+git submodule update --init --recursive third_party/picosha2
 IF NOT EXIST %BASEPATH%/build (
     md "build"
 )

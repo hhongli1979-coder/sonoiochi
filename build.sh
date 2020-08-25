@@ -306,6 +306,7 @@ git submodule update --init graphengine
 if [[ "X$ENABLE_AKG" = "Xon" ]] && [[ "X$ENABLE_D" = "Xon" || "X$ENABLE_GPU" = "Xon" ]]; then
     git submodule update --init --recursive akg
 fi
+git submodule update --init --recursive third_party/picosha2
 
 build_exit()
 {
