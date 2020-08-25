@@ -25,8 +25,6 @@
 #include <iostream>
 namespace mindspore {
 namespace sha256 {
-void processInner(std::vector<uint8_t> &block, std::vector<uint32_t> &hash);
-
 const uint32_t hash_[8] = {0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
                            0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19};
 const uint32_t constant_[64] = {
@@ -79,19 +77,6 @@ bool fill(std::vector<unsigned char> &message) {
   return true;
 }
 
-std::vector<uint32_t> process(std::vector<uint8_t> message) {
-  std::vector<uint32_t> hash(hash_, hash_+ 8);
-  for (size_t i = 0; i < message.size(); i += 64) {
-    std::vector<uint8_t> block(message.begin() + i, message.begin() + i + 64);
-    processInner(block, hash);
-  }
-  for (size_t i=0; i<8; i++) {
-    std::cout << hash[i] << " ";
-  }
-  std::cout << std::endl;
-  return hash;
-}
-
 void processInner(std::vector<uint8_t> &block, std::vector<uint32_t> &hash) {
   std::vector<uint32_t> w(64, 0);
   for (size_t i = 0; i < 16; ++i) {
@@ -122,23 +107,13 @@ void processInner(std::vector<uint8_t> &block, std::vector<uint32_t> &hash) {
   }  
 }
 
-template <typename InIter>
-void output_hex(InIter first, InIter last, std::ostream& os) {
-    os.setf(std::ios::hex, std::ios::basefield);
-    while (first != last) {
-        os.width(2);
-        os.fill('0');
-        os << static_cast<unsigned int>(*first);
-        ++first;
-    }
-    os.setf(std::ios::dec, std::ios::basefield);
-}
-
-template <typename InIter>
-void bytes_to_hex_string(InIter first, InIter last, std::string& hex_str) {
-    std::ostringstream oss;
-    output_hex(first, last, oss);
-    hex_str.assign(oss.str());
+std::vector<uint32_t> process(std::vector<uint8_t> message) {
+  std::vector<uint32_t> hash(hash_, hash_+ 8);
+  for (size_t i = 0; i < message.size(); i += 64) {
+    std::vector<uint8_t> block(message.begin() + i, message.begin() + i + 64);
+    processInner(block, hash);
+  }
+  return hash;
 }
 
 void convertToString(std::vector<uint32_t> &input, std::string &output) {
@@ -148,24 +123,13 @@ void convertToString(std::vector<uint32_t> &input, std::string &output) {
       hash.push_back(static_cast<uint8_t>(((*iter) >> (24 - 8 * i)) & 0xff));
     }
   }
-  bytes_to_hex_string(hash.begin(), hash.end(), output);
-}
-
-/*void convertToString(std::vector<uint32_t> &input, std::string &output) {
-  std::vector<uint8_t> hash;
-  for (auto iter = input.begin(); iter != input.end(); ++iter) {
-    for (size_t i = 0; i < 4; ++i) {
-      hash.push_back(static_cast<uint8_t>(*iter) >> (24 - 8 * i));
-    }
-  }
   std::ostringstream oss;
   oss << std::hex;
   for (auto iter = hash.begin(); iter != hash.end(); ++iter) {
-    oss << std::setw(2) << std::setfill('0') << static_cast<unsigned short>(*iter);
+    oss << std::setw(2) << std::setfill('0') << static_cast<unsigned int>(*iter);
   }
   output.assign(oss.str());
-}*/
-
+}
 }  // namespace sha256
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_KASH_SHA256_H_
