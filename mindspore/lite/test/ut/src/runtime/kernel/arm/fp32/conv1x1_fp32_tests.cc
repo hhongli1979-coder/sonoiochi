@@ -19,9 +19,8 @@
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
 #include "src/common/file_utils.h"
-#include "src/runtime/kernel/arm/fp32/convolution_1x1.h"
 #include "nnacl/matmul_parameter.h"
-#include "nnacl/strassen_matmul.h"
+#include "src/runtime/kernel/arm/fp32/convolution_1x1.h"
 
 namespace mindspore {
 using mindspore::lite::tensor::Tensor;
@@ -54,7 +53,7 @@ TEST_F(TestConv1x1Fp32, Input1x1PrePack1) {
   conv_param->pad_h_ = conv_param->pad_w_ = 2;
 
   float out[20] = {0};
-  Conv1x1InputPackFp32(in, out, conv_param);
+  Conv1x1InputPack(in, out, conv_param, sizeof(float));
   EXPECT_EQ(0, lite::CompareOutputData(out, correct, 20));
   delete conv_param;
 }
@@ -95,7 +94,7 @@ TEST_F(TestConv1x1Fp32, Input1x1PrePack2) {
   conv_param->pad_h_ = conv_param->pad_w_ = 0;
 
   float out[28] = {0};
-  Conv1x1InputPackFp32(in, out, conv_param);
+  Conv1x1InputPack(in, out, conv_param, sizeof(float));
   CompareOutputData(out, correct, 28, 0.0001);
   delete conv_param;
 }
@@ -114,7 +113,7 @@ TEST_F(TestConv1x1Fp32, Input1x1PrePack3) {
   float correct[] = {0.0,       0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 17.025112,
                      -5.052577, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
 
-  Conv1x1InputPackFp32(in, out, conv_param);
+  Conv1x1InputPack(in, out, conv_param, sizeof(float));
   EXPECT_EQ(0, lite::CompareOutputData(out, correct, 18));
   delete conv_param;
 }
@@ -136,7 +135,7 @@ TEST_F(TestConv1x1Fp32, Input1x1PrePack4) {
                      -1.770, 41.903, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,    0.0,    0.0,    0.0,
                      0.0,    0.0,    0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,    0.0};
   float out[54] = {0};
-  Conv1x1InputPackFp32(in, out, conv_param);
+  Conv1x1InputPack(in, out, conv_param, sizeof(float));
   EXPECT_EQ(0, lite::CompareOutputData(out, correct, 54));
   delete conv_param;
 }

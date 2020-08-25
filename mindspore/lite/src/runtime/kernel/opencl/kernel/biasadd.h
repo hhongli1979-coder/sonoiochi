@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_OPENCL_KERNEL_CAFFEPRELU_H_
-#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_OPENCL_KERNEL_CAFFEPRELU_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_OPENCL_KERNEL_BIASADD_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_OPENCL_KERNEL_BIASADD_H_
 
 #include <vector>
 #include <string>
@@ -27,23 +27,26 @@
 
 namespace mindspore::kernel {
 
-class CaffePReluOpenCLKernel : public OpenCLKernel {
+class BiasAddOpenCLKernel : public OpenCLKernel {
  public:
-  explicit CaffePReluOpenCLKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                                  const std::vector<lite::tensor::Tensor *> &outputs)
+  explicit BiasAddOpenCLKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
+                               const std::vector<lite::tensor::Tensor *> &outputs)
       : OpenCLKernel(parameter, inputs, outputs) {}
-  ~CaffePReluOpenCLKernel() override{};
+  ~BiasAddOpenCLKernel() override{};
 
   int Init() override;
   int Run() override;
   int GetImageSize(size_t idx, std::vector<size_t> *img_size) override;
-  void CaffeWeight();
+  void InitBuffer();
+  cl_int4 GetImg2dShape();
 
  private:
   cl::Kernel kernel_;
-  FLOAT_t *CaffeWeight_;
+  FLOAT_t *BiasAdd_;
+  int in_size_;
+  int out_size_;
 };
 
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_OPENCL_KERNEL_CAFFEPRELU_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_OPENCL_KERNEL_BIASADD_H_

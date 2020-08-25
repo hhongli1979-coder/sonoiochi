@@ -73,26 +73,6 @@ const std::vector<Tensor *> GetCNodeInputTensors(const CNodePtr &CNode) {
   }
   return input_tensors;
 }
-schema::Primitive *PackPrimitiveT(const CNodePtr &cnode) {
-  auto primitiveT_value = GetValueNode<std::shared_ptr<PrimitiveC>>(cnode->input(0));
-  if (primitiveT_value == nullptr) {
-    MS_LOG(ERROR) << "PrimitiveT_value is nullptr";
-    return nullptr;
-  }
-
-  auto *lite_primitive = primitiveT_value->GetPrimitiveT();
-  if (lite_primitive == nullptr) {
-    MS_LOG(ERROR) << "Primitive in primitiveT_value is nullptr";
-    return nullptr;
-  }
-
-  flatbuffers::FlatBufferBuilder builder(1024);
-  auto offset = schema::Primitive::Pack(builder, lite_primitive);
-  builder.Finish(offset);
-  auto buf = builder.GetBufferPointer();
-  auto primitive = flatbuffers::GetRoot<schema::Primitive>(buf);
-  return const_cast<schema::Primitive *>(primitive);
-}
 const ParameterPtr CreateNewParamter(const FuncGraphPtr &func_graph, Tensor *tensor) {
   auto parameter = func_graph->add_parameter();
   std::vector<int> shape;
@@ -154,6 +134,26 @@ void FreeInputTensor(std::vector<Tensor *> *input_tensor) {
     (*input_tensor)[i] = nullptr;
   }
   return;
+}
+schema::Primitive *PackPrimitiveT(const CNodePtr &cnode) {
+  auto primitive_c = GetValueNode<std::shared_ptr<PrimitiveC>>(cnode->input(0));
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "primitive_c is nullptr";
+    return nullptr;
+  }
+
+  auto *lite_primitive = primitive_c->GetPrimitiveT();
+  if (lite_primitive == nullptr) {
+    MS_LOG(ERROR) << "Primitive in primitive_c is nullptr";
+    return nullptr;
+  }
+
+  flatbuffers::FlatBufferBuilder builder(1024);
+  auto offset = schema::Primitive::Pack(builder, lite_primitive);
+  builder.Finish(offset);
+  auto buf = builder.GetBufferPointer();
+  auto primitive = flatbuffers::GetRoot<schema::Primitive>(buf);
+  return const_cast<schema::Primitive *>(primitive);
 }
 const AnfNodePtr ConstFoldPass::Process(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
                                         const EquivPtr &) const {
