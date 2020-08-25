@@ -43,6 +43,9 @@
 #ifdef MEM_REUSE_DEBUG
 #include "backend/optimizer/mem_reuse/mem_reuse_checker.h"
 #endif
+#include "runtime/device/ascend/executor/tiling/op_tiling_calculater.h"
+#include "runtime/device/ascend/executor/executor_callback.h"
+#include "runtime/device/ascend/executor/hccl_dynamic_kernel.h"
 
 using ge::model_runner::ModelRunner;
 using mindspore::device::ascend::ProfilingManager;
@@ -117,6 +120,8 @@ void AscendKernelRuntime::ClearGraphModelMap() {
   // tell users which dump kernel name not used
   DataDumpParser::GetInstance().PrintUnusedKernel();
 
+  graph_dynamic_kernel_map_.clear();
+
   for (auto &iter : graph_model_map_) {
     MS_LOG(INFO) << "Ge UnloadModel " << iter.first;
     auto ret = ModelRunner::Instance().UnloadModel(iter.first);
@@ -140,6 +145,12 @@ void AscendKernelRuntime::ClearGraphRuntimeResource(uint32_t graph_id, const std
     graph_data_dumper_.erase(dumper_iter);
   } else {
     MS_LOG(DEBUG) << "GraphId:" << graph_id << " not found";
+  }
+
+  MS_LOG(DEBUG) << "Clear graph:" << graph_id << " dynamic kernels";
+  if (auto dynamic_kernel_iter = graph_dynamic_kernel_map_.find(graph_id); dynamic_kernel_iter != graph_dynamic_kernel_map_.end()) {
+    MS_LOG(DEBUG) << "Start Clear graph:" << graph_id << " dynamic kernel";
+    graph_dynamic_kernel_map_.erase(dynamic_kernel_iter);
   }
 
   MS_LOG(DEBUG) << "Clear graph:" << graph_id << " runtime resource";
@@ -186,9 +197,9 @@ void AscendKernelRuntime::ReleaseDeviceRes() {
     mem_manager_->FreeDeviceMemory();
   }
 
-  (void)DestroyHccl();
-  (void)ResetDevice();
-  (void)ProfilingManager::GetInstance().StopProfiling();
+  (void) DestroyHccl();
+  (void) ResetDevice();
+  (void) ProfilingManager::GetInstance().StopProfiling();
   MS_LOG(INFO) << "Ascend finalize end";
 }
 
@@ -204,6 +215,7 @@ bool AscendKernelRuntime::Init() {
   }
 #endif
 
+  OpTilingCalculater::GetInstance().Init();
   DataDumpParser::GetInstance().ParseDumpConfig();
 
   // Start up profiling before rtSetDevice
@@ -453,8 +465,33 @@ DeviceAddressPtr AscendKernelRuntime::CreateDeviceAddress(void *device_ptr, size
   return std::make_shared<AscendDeviceAddress>(device_ptr, device_size, format, type_id);
 }
 
+bool AscendKernelRuntime::GenDynamicKernel(const session::KernelGraph *graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  MS_LOG(INFO) << "GenDynamicKernel start";
+  auto cnode_list = graph->execution_order();
+  std::vector<DynamicKernelPtr> dynamic_kernels;
+  for (const auto &cnode : cnode_list) {
+    MS_LOG(INFO) << "Generate node:" << cnode->fullname_with_scope() << " dynamic kernel";
+    auto kernel_mod = AnfAlgo::GetKernelMod(cnode);
+    auto dynamic_kernel = kernel_mod->GenDynamicKernel(cnode, stream_);
+    dynamic_kernel->Initialize();
+    dynamic_kernels.emplace_back(dynamic_kernel);
+  }
+  auto ret = graph_dynamic_kernel_map_.try_emplace(graph->graph_id(), dynamic_kernels);
+  if (!ret.second) {
+    MS_LOG(ERROR) << "Graph:" << graph->graph_id() << " already generator executor";
+    return false;
+  }
+  MS_LOG(INFO) << "GenDynamicKernel end";
+  return true;
+}
+
 bool AscendKernelRuntime::GenTask(const session::KernelGraph *graph) {
   SetContext();
+  if (graph->is_dynamic_shape()) {
+    MS_LOG(INFO) << "Dynamic Shape Graph Generate Dynamic kernel";
+    return GenDynamicKernel(graph);
+  }
   if (graph == nullptr) {
     MS_EXCEPTION(NotExistsError) << "session::KernelGraph is NULL!";
   }
@@ -499,8 +536,8 @@ bool AscendKernelRuntime::GenTask(const session::KernelGraph *graph) {
                << ", force_copy_stream_list size:" << force_copy_stream_list.size();
   std::vector<std::shared_ptr<ge::model_runner::OpInfo>> empty_list;
   auto model = std::make_shared<ge::model_runner::DavinciModel>(
-    task_info_list, empty_list, empty_list, empty_list, empty_list, wait_active_stream_list, force_copy_stream_list, 0,
-    0, 0, 0, 0, 0, resource_manager.get_cur_stream_num(), label_assign_instance.GetLabelNum(NOT_NULL(graph)),
+    task_info_list, empty_list, empty_list, empty_list, empty_list, wait_active_stream_list, force_copy_stream_list,
+    0, 0, 0, 0, 0, 0, resource_manager.get_cur_stream_num(), label_assign_instance.GetLabelNum(NOT_NULL(graph)),
     resource_manager.get_cur_event_num(), 0);
   auto ret = graph_model_map_.insert(std::make_pair(graph->graph_id(), model));
   if (!ret.second) {
@@ -512,6 +549,10 @@ bool AscendKernelRuntime::GenTask(const session::KernelGraph *graph) {
 
 bool AscendKernelRuntime::LoadTask(const session::KernelGraph *graph) {
   SetContext();
+  if (graph->is_dynamic_shape()) {
+    MS_LOG(INFO) << "Dynamic Shape Graph Skip Load Task Step";
+    return true;
+  }
   if (graph == nullptr) {
     MS_EXCEPTION(NotExistsError) << "Null pointer graph, LoadTask failed. ";
   }
@@ -603,9 +644,65 @@ void AscendKernelRuntime::DebugTaskIdName(GraphId graph_id) {
   }
 }
 
+bool AscendKernelRuntime::RunDynamicKernelAsync(const session::KernelGraph *graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  MS_LOG(INFO) << "RunExecutorAsync start. GraphId:" << graph->graph_id();
+
+  auto iter = graph_dynamic_kernel_map_.find(graph->graph_id());
+  if (iter == graph_dynamic_kernel_map_.end()) {
+    MS_LOG(ERROR) << "GraphId:" << graph->graph_id() << " Not Found! Please generator executor first";
+    return false;
+  }
+
+  auto executors = iter->second;
+  for (const auto &executor : executors) {
+    if (executor->have_depends()) {
+      MS_LOG(INFO) << "Match Dynamic Kernel, Start SyncStream";
+      if (!SyncStream()) {
+        MS_LOG(ERROR) << "SyncStream failed";
+        return false;
+      }
+    }
+
+    MS_LOG(INFO) << "is_dynamic_shape start";
+    if (executor->is_dynamic_shape()) {
+      MS_LOG(INFO) << "RunAsync Match Dynamic Shape";
+      ExecutorCallback::GetInstance().Consume();
+      if (!executor->InferShape()) {
+        MS_LOG(ERROR) << "Infer Shape Failed";
+        return false;
+      }
+
+      if (!executor->UpdateArgs()) {
+        MS_LOG(ERROR) << "Update Args Failed";
+        return false;
+      }
+    }
+    MS_LOG(INFO) << "is_dynamic_shape end";
+
+    if (!executor->Execute()) {
+      MS_LOG(ERROR) << "Dynamic Kerenl Execute Failed";
+      return false;
+    }
+    ExecutorCallback::GetInstance().RegistCallback([&executor] { return executor->PostExecute(); });
+  }
+
+  if (!SyncStream()) {
+    MS_LOG(ERROR) << "SyncStream failed";
+    return false;
+  }
+  ExecutorCallback::GetInstance().Consume();
+  return true;
+}
+
 bool AscendKernelRuntime::RunTask(const session::KernelGraph *graph) {
   SetContext();
   MS_EXCEPTION_IF_NULL(graph);
+  if (graph->is_dynamic_shape()) {
+    MS_LOG(INFO) << "Dynamic Shape Graph Run Task Async";
+    return RunDynamicKernelAsync(graph);
+  }
+
   MS_LOG(INFO) << "RunTask start. GraphId:" << graph->graph_id();
 
   auto context_ptr = MsContext::GetInstance();
@@ -730,6 +827,12 @@ bool AscendKernelRuntime::HcclInit() {
     MS_LOG(ERROR) << "Hcom init failed, res is " << static_cast<int>(res);
     return false;
   }
+
+  // Dynamic Shape Hccl Initialize
+  if (!HcclExecutorManager::GetInstance().Initialize()) {
+    MS_LOG(ERROR) << "Init Hccl Executor Failed";
+    return false;
+  }
   return true;
 }
 
@@ -740,6 +843,12 @@ bool AscendKernelRuntime::DestroyHccl() {
     MS_LOG(INFO) << "Hccl is not enable, no need to close.";
     return true;
   }
+
+  // Dynamic Shape Hccl Finalize
+  if (!HcclExecutorManager::GetInstance().Finalize()) {
+    MS_LOG(ERROR) << "Dynamic Shape Hccl Finalize Failed";
+  }
+
   hcclResult_t res = hcom_destroy();
   if (res != HCCL_SUCCESS) {
     MS_LOG(ERROR) << "Hccl destroy failed";

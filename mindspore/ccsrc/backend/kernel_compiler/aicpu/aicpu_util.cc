@@ -39,14 +39,38 @@ static std::map<int32_t, int32_t> MS_PROTO_DATA_TYPE_MAP = {
   {mindspore::TypeId::kNumberTypeFloat64, mindspore::DataType::MS_FLOAT64},
 };
 
+static std::map<int32_t, int32_t> PROTO_DATA_TYPE_TO_MS_DATA_TYPE_MAP = {
+  {mindspore::DataType::MS_UNKNOWN, mindspore::TypeId::kTypeUnknown},
+  {mindspore::DataType::MS_BOOL, mindspore::TypeId::kNumberTypeBool},
+  {mindspore::DataType::MS_INT32, mindspore::TypeId::kNumberTypeInt32},
+  {mindspore::DataType::MS_INT8, mindspore::TypeId::kNumberTypeInt8},
+  {mindspore::DataType::MS_INT16, mindspore::TypeId::kNumberTypeInt16},
+  {mindspore::DataType::MS_INT64, mindspore::TypeId::kNumberTypeInt64},
+  {mindspore::DataType::MS_UINT8, mindspore::TypeId::kNumberTypeUInt8},
+  {mindspore::DataType::MS_UINT16, mindspore::TypeId::kNumberTypeUInt16},
+  {mindspore::DataType::MS_UINT32, mindspore::TypeId::kNumberTypeUInt32},
+  {mindspore::DataType::MS_UINT64, mindspore::TypeId::kNumberTypeUInt64},
+  {mindspore::DataType::MS_FLOAT16, mindspore::TypeId::kNumberTypeFloat16},
+  {mindspore::DataType::MS_FLOAT32, mindspore::TypeId::kNumberTypeFloat32},
+  {mindspore::DataType::MS_FLOAT64, mindspore::TypeId::kNumberTypeFloat64},
+};
+
 int AicpuOpUtil::MsTypeToProtoType(TypeId ms_type) {
   auto iter = MS_PROTO_DATA_TYPE_MAP.find(ms_type);
-  if (iter != MS_PROTO_DATA_TYPE_MAP.end()) {
-    return MS_PROTO_DATA_TYPE_MAP[ms_type];
-  } else {
+  if (iter == MS_PROTO_DATA_TYPE_MAP.end()) {
     MS_LOG(ERROR) << "UnSupported ms_type value" << static_cast<int>(ms_type);
     return -1;
   }
+  return iter->second;
+}
+
+int AicpuOpUtil::ProtoTypeToMsType(int proto_type) {
+  auto iter = PROTO_DATA_TYPE_TO_MS_DATA_TYPE_MAP.find(proto_type);
+  if (iter == PROTO_DATA_TYPE_TO_MS_DATA_TYPE_MAP.end()) {
+    MS_LOG(ERROR) << "UnSupported proto_type value:" << proto_type;
+    return -1;
+  }
+  return iter->second;
 }
 }  // namespace kernel
 }  // namespace mindspore

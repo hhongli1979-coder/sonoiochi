@@ -13,6 +13,8 @@
 # limitations under the License.
 
 """aicpu ops"""
+from .dynamic_shape import _dynamic_shape_aicpu
+from .unique import _unique_aicpu
 from .init_data_set_queue import _init_data_set_queue_aicpu
 from .embedding_lookup import _embedding_lookup_aicpu
 from .padding import _padding_aicpu

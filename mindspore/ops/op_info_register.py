@@ -281,6 +281,63 @@ class AkgAscendRegOp(AkgRegOp):
     def __init__(self, op_name):
         super(AkgAscendRegOp, self).__init__(op_name, "AiCore")
 
+class HostRegOp(RegOp):
+    """Class for Host op info register"""
+
+    def __init__(self, op_name):
+        super(HostRegOp, self).__init__(op_name)
+        self.imply_type = "Host"
+
+    def input(self, index=None, name=None, param_type=None, **kwargs):
+        """
+        Register Host op input information.
+
+        Args:
+            index (int): Order of the input. Default: None.
+            name (str): Name of the input. Default: None.
+            param_type (str): Param type of the input. Default: None.
+            kwargs (dict): Other information of the input.
+        """
+        param_list = [index, name, param_type]
+        key_list = ["index", "name", "param_type"]
+        fn_list = [self._is_int, self._is_string, self._is_string]
+        input_dict = self._check_param(param_list, key_list, fn_list, kwargs)
+        self.inputs.append(input_dict)
+        return self
+
+    def output(self, index=None, name=None, param_type=None, **kwargs):
+        """
+        Register AiCPU op output information.
+
+        Args:
+            index (int): Order of the output. Default: None.
+            name (str): Name of the output. Default: None.
+            param_type (str): Param type of the output. Default: None.
+            kwargs (dict): Other information of the output.
+        """
+        param_list = [index, name, param_type]
+        key_list = ["index", "name", "param_type"]
+        fn_list = [self._is_int, self._is_string, self._is_string]
+        output_dict = self._check_param(param_list, key_list, fn_list, kwargs)
+        self.outputs.append(output_dict)
+        return self
+
+    def attr(self, name=None, value_type=None, value=None, **kwargs):
+        """
+        Register Host op attribute information.
+
+        Args:
+            name (str): Name of the attribute. Default: None.
+            value_type (str): Value type of the attribute. Default: None.
+            value (str): Value of the attribute. Default: None.
+            kwargs (dict): Other information of the attribute.
+        """
+        param_list = [name, value_type, value]
+        key_list = ["name", "type", "value"]
+        fn_list = [self._is_string]
+        attr_dict = self._check_param(param_list, key_list, fn_list, kwargs)
+        self.attr_.append(attr_dict)
+        return self
 
 class AiCPURegOp(RegOp):
     """Class for AiCPU op info register"""
@@ -354,6 +411,7 @@ class TBERegOp(RegOp):
         self.partial_flag_ = False
         self.reshape_type_ = ''
         self.dynamic_format_ = False
+        self.dynamic_shape_ = False
         self.op_pattern_ = ""
 
     def async_flag(self, async_flag):
@@ -431,6 +489,17 @@ class TBERegOp(RegOp):
         """
         self._is_bool(dynamic_format)
         self.dynamic_format_ = dynamic_format
+        return self
+
+    def dynamic_shape(self, dynamic_shape):
+        """
+        Whether the operator supports dynamic shape.
+
+        Args:
+            dynamic_shape (bool): Value of dynamic shape. Default: false.
+        """
+        self._is_bool(dynamic_shape)
+        self.dynamic_shape_ = dynamic_shape
         return self
 
     def op_pattern(self, pattern=None):

@@ -57,6 +57,7 @@ ShapeVector BroadcastShape(ShapeVector shpx, ShapeVector shpy) {
   return shp;
 }
 }  // namespace
+
 AbstractBasePtr InferImplScalarToArray(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                        const AbstractBasePtrList &args_spec_list) {
   // Inputs: a scalar.
@@ -225,6 +226,178 @@ AbstractBasePtr InferImplUniqueGrad(const AnalysisEnginePtr &, const PrimitivePt
 
   // outputs: dx
   return std::make_shared<AbstractTensor>(ids->element(), ids_idx->shape());
+}
+
+AbstractBasePtr InferImplUnsortedSegmentSum(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                            const AbstractBasePtrList &args_spec_list) {
+  const std::string op_name = primitive->name();
+  CheckArgsSize(op_name, args_spec_list, 3);
+  auto x = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
+  MS_EXCEPTION_IF_NULL(x);
+  MS_EXCEPTION_IF_NULL(x->shape());
+  auto x_shape = x->shape()->shape();
+
+  auto segment_ids = CheckArg<AbstractTensor>(op_name, args_spec_list, 1);
+  MS_EXCEPTION_IF_NULL(segment_ids);
+  MS_EXCEPTION_IF_NULL(segment_ids->shape());
+  auto segment_ids_shape = segment_ids->shape()->shape();
+  auto num_segments = CheckArg<AbstractTensor>(op_name, args_spec_list, 2);
+
+  std::vector<int> shape;
+  auto num_segments_value = num_segments->BuildValue();
+  MS_EXCEPTION_IF_NULL(num_segments_value);
+  if (!num_segments_value->isa<tensor::Tensor>()) {
+    MS_LOG(WARNING) << num_segments_value << "evaluator num_segments_value should be tensor, but got "
+                    << num_segments_value->type_name();
+    shape.emplace_back(-1);
+  } else {
+    auto num_segments_tensor = num_segments_value->cast<tensor::TensorPtr>();
+    int value = *(int *)num_segments_tensor->data_c();
+    MS_LOG(INFO) << "Infer UnsortedSegmentSum output shape:" << value;
+    shape.emplace_back(value);
+  }
+
+  shape.insert(shape.end(), x_shape.begin() + segment_ids_shape.size(), x_shape.end());
+
+  AbstractTensorPtr ret = std::make_shared<AbstractTensor>(x->element(), std::make_shared<Shape>(shape));
+  return ret;
+}
+
+AbstractBasePtr InferImplScatterAdd(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                    const AbstractBasePtrList &args_spec_list) {
+  const std::string op_name = primitive->name();
+  CheckArgsSize(op_name, args_spec_list, 3);
+  auto x = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
+  MS_EXCEPTION_IF_NULL(x);
+  MS_EXCEPTION_IF_NULL(x->shape());
+  return std::make_shared<AbstractTensor>(x->element(), x->shape());
+}
+
+AbstractBasePtr InferImplScatterUpdate(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                       const AbstractBasePtrList &args_spec_list) {
+  const std::string op_name = primitive->name();
+  CheckArgsSize(op_name, args_spec_list, 3);
+  auto x = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
+  MS_EXCEPTION_IF_NULL(x);
+  MS_EXCEPTION_IF_NULL(x->shape());
+  return std::make_shared<AbstractTensor>(x->element(), x->shape());
+}
+
+AbstractBasePtr InferImplDiv(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                             const AbstractBasePtrList &args_spec_list) {
+  const std::string op_name = primitive->name();
+  CheckArgsSize(op_name, args_spec_list, 2);
+  auto x = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
+  auto y = CheckArg<AbstractTensor>(op_name, args_spec_list, 1);
+  MS_EXCEPTION_IF_NULL(x);
+  MS_EXCEPTION_IF_NULL(x->shape());
+  MS_EXCEPTION_IF_NULL(y);
+  MS_EXCEPTION_IF_NULL(y->shape());
+  std::vector<int> x_shape = x->shape()->shape();
+  std::vector<int> y_shape = y->shape()->shape();
+  std::vector<int> out_shape = BroadcastShape(x_shape, y_shape);
+  return std::make_shared<AbstractTensor>(x->element(), std::make_shared<Shape>(out_shape));
+}
+
+AbstractBasePtr InferImplRealDiv(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                 const AbstractBasePtrList &args_spec_list) {
+  const std::string op_name = primitive->name();
+  CheckArgsSize(op_name, args_spec_list, 2);
+  auto x = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
+  auto y = CheckArg<AbstractTensor>(op_name, args_spec_list, 1);
+  MS_EXCEPTION_IF_NULL(x);
+  MS_EXCEPTION_IF_NULL(x->shape());
+  MS_EXCEPTION_IF_NULL(y);
+  MS_EXCEPTION_IF_NULL(y->shape());
+  std::vector<int> x_shape = x->shape()->shape();
+  std::vector<int> y_shape = y->shape()->shape();
+  std::vector<int> out_shape = BroadcastShape(x_shape, y_shape);
+  if (out_shape.empty()) {
+    MS_LOG(EXCEPTION) << "BroadcastShape fail: " << args_spec_list[0]->ToString() << ","
+                      << args_spec_list[1]->ToString();
+  }
+  return std::make_shared<AbstractTensor>(x->element(), std::make_shared<Shape>(out_shape));
+}
+
+AbstractBasePtr InferImplGatherV2(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                  const AbstractBasePtrList &args_spec_list) {
+  const std::string &op_name = primitive->name();
+  CheckArgsSize(op_name, args_spec_list, 3);
+  AbstractTensorPtr params = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
+  AbstractTensorPtr indices = CheckArg<AbstractTensor>(op_name, args_spec_list, 1);
+  AbstractTensorPtr axis = CheckArg<AbstractTensor>(op_name, args_spec_list, 2);
+
+  auto axis_value = axis->BuildValue();
+  MS_EXCEPTION_IF_NULL(axis_value);
+  auto axis_tensor = axis_value->cast<tensor::TensorPtr>();
+  int axis_val = *(int *)axis_tensor->data_c();
+
+  auto params_shp = params->shape()->shape();
+  auto indices_shp = indices->shape()->shape();
+  //  auto axis_val = GetValue<int>(axis->BuildValue());
+
+  auto params_rank = static_cast<int>(params_shp.size());
+
+  if (axis_val < -params_rank || axis_val >= params_rank) {
+    MS_EXCEPTION(ValueError) << "For " << op_name << " value of axis must be in range [" << -params_rank << ", "
+                             << params_rank << "), but got " << axis_val << ".";
+  }
+  if (axis_val < 0) {
+    axis_val += params_rank;
+  }
+
+  std::vector<int> out_shape;
+  for (int i = 0; i < axis_val; ++i) {
+    out_shape.push_back(params_shp[i]);
+  }
+
+  for (size_t i = 0; i < indices_shp.size(); ++i) {
+    out_shape.push_back(indices_shp[i]);
+  }
+
+  for (int i = axis_val + 1; i < params_rank; ++i) {
+    out_shape.push_back(params_shp[i]);
+  }
+
+  return std::make_shared<AbstractTensor>(params->element(), std::make_shared<Shape>(out_shape));
+}
+
+AbstractBasePtr InferImplShape(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                               const AbstractBasePtrList &args_spec_list) {
+  const std::string &op_name = primitive->name();
+  CheckArgsSize(op_name, args_spec_list, 1);
+  AbstractTensorPtr input = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
+  auto shape = input->shape()->shape();
+
+  AbstractBasePtrList elements;
+  for (const auto &dim : shape) {
+    if (dim == Shape::SHP_ANY) {
+      elements.push_back(std::make_shared<AbstractScalar>(std::make_shared<AnyValue>(), std::make_shared<Int>(32)));
+    } else {
+      elements.push_back(std::make_shared<AbstractScalar>(dim));
+    }
+  }
+
+  return std::make_shared<AbstractTuple>(elements);
+}
+
+AbstractBasePtr InferImplDynamicShape(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                      const AbstractBasePtrList &args_spec_list) {
+  const std::string &op_name = primitive->name();
+  CheckArgsSize(op_name, args_spec_list, 1);
+  AbstractTensorPtr input = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
+  auto shape = input->shape()->shape();
+
+  bool has_dyn_shape = std::any_of(shape.begin(), shape.end(), [](int dim) { return dim == Shape::SHP_ANY; });
+  std::vector<int> tensor_shp({static_cast<int>(shape.size())});
+  if (has_dyn_shape) {
+    auto elem = std::make_shared<AbstractScalar>(std::make_shared<AnyValue>(), std::make_shared<Int>(32));
+    return std::make_shared<AbstractTensor>(elem, std::make_shared<Shape>(tensor_shp));
+  }
+  auto shp_buf_size = sizeof(int) * shape.size();
+  auto tensor = std::make_shared<tensor::Tensor>(kNumberTypeInt32, tensor_shp, shape.data(), shp_buf_size);
+
+  return tensor->ToAbstract();
 }
 }  // namespace abstract
 }  // namespace mindspore
