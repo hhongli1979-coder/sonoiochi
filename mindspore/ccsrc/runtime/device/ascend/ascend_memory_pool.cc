@@ -43,6 +43,11 @@ bool AscendMemoryPool::FreeDeviceMem(const DeviceMemPtr &addr) {
   return true;
 }
 
+void AscendMemoryPool::ResetMemPool() {
+  set_device_mem_pool_offset(device_mem_size_);
+  DynamicMemPoolBestFit::ResetMemPool();
+}
+
 size_t AscendMemoryPool::AlignMemorySize(size_t size) const {
   if (size == 0) {
     MS_LOG(EXCEPTION) << "The align memory size is a zero !";

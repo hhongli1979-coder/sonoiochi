@@ -18,11 +18,20 @@
 #include "utils/ms_utils.h"
 #include "utils/convert_utils.h"
 #include "utils/log_adapter.h"
+#include "runtime/mem.h"
 
 namespace mindspore {
 namespace device {
 DynamicMemPoolBestFit::~DynamicMemPoolBestFit() {
   global_mem_block_list_.clear();
+  global_idle_mem_buf_map_.clear();
+}
+
+void DynamicMemPoolBestFit::ResetMemPool() {
+  global_mem_block_list_.clear();
+  for (auto &it : global_idle_mem_buf_map_) {
+    rtMemset(it.second->device_addr_, it.first, 0, it.first);
+  }
   global_idle_mem_buf_map_.clear();
 }
 
