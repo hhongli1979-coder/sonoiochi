@@ -62,9 +62,8 @@ class MinMaxUpdatePerLayer(PrimitiveWithInfer):
         >>> input_tensor = Tensor(np.random.rand(3, 16, 5, 5), mstype.float32)
         >>> min_tensor = Tensor(np.array([-6]), mstype.float32)
         >>> max_tensor = Tensor(np.array([6]), mstype.float32)
-        >>> output_tensor = MinMaxUpdatePerLayer(num_bits=8)(input_tensor, min_tensor, max_tensor)
+        >>> output_tensor = MinMaxUpdatePerLayer()(input_tensor, min_tensor, max_tensor)
     """
-    support_quant_bit = [4, 7, 8]
 
     @prim_attr_register
     def __init__(self, ema=False, ema_decay=0.999):
@@ -117,12 +116,11 @@ class MinMaxUpdatePerChannel(PrimitiveWithInfer):
         - Tensor: Simulate quantize tensor of x.
 
     Examples:
-        >>> x = Tensor(np.random.rand(3, 16, 5, 5), mstype.float32)
-        >>> min = Tensor(np.random.uniform(-1, 1, size=16), mstype.float32)
-        >>> max = Tensor(np.random.uniform(-1, 1, size=16), mstype.float32)
-        >>> output_tensor = MinMaxUpdatePerChannel(num_bits=8)(x, min, max)
+        >>> input_tensor = Tensor(np.random.rand(3, 16, 5, 5), mstype.float32)
+        >>> min_tensor = Tensor(np.random.uniform(-1, 1, size=16), mstype.float32)
+        >>> max_tensor = Tensor(np.random.uniform(-1, 1, size=16), mstype.float32)
+        >>> output_tensor = MinMaxUpdatePerChannel()(input_tensor, min_tensor, max_tensor)
     """
-    support_quant_bit = [4, 7, 8]
     ascend_support_x_rank = [2, 4]
 
     @prim_attr_register
