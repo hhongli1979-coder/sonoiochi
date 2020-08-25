@@ -23,7 +23,6 @@
 #include "securec/include/securec.h"
 #include "utils/log_adapter.h"
 #include "utils/convert_utils.h"
-#include "picosha2/picosha2.h"
 #include "sha256.h"
 namespace mindspore {
 namespace kernel {
@@ -35,33 +34,15 @@ bool CheckHash(const std::string &json_file, const std::string &bin_file, const 
     return false;
   }
   std::string sha256_str = js["sha256"];
-  std::ifstream bin_stream(bin_file, std::ios::binary);
-  if (!bin_stream.is_open()) {
-    MS_LOG(ERROR) << "Read file " << bin_file << " failed.";
-    return false;
-  }
-
-  std::vector<unsigned char> bin_data((std::istreambuf_iterator<char>(bin_stream)), std::istreambuf_iterator<char>());
-  std::string sha256_cal;
-  picosha2::hash256_hex_string(bin_data, sha256_cal);
-
-  std::ifstream bin_stream2(bin_file, std::ios::binary);
-  std::vector<unsigned char> bin_data2((std::istreambuf_iterator<char>(bin_stream2)), std::istreambuf_iterator<char>());
-  sha256::fill(bin_data2);
-  std::vector<uint32_t> hash = sha256::process(bin_data2);
-  std::string hex_str = "";
-  sha256::convertToString(hash, hex_str);
-
-  MS_LOG(ERROR) << "bin_file:   " << bin_file;
-  MS_LOG(ERROR) << "sha256_str: " << sha256_str;
-  MS_LOG(ERROR) << "sha256_cal: " << sha256_cal;
-  MS_LOG(ERROR) << "hex_str:    " << hex_str;
-  
-  if (sha256_cal.empty()) {
+  Sha256 sha256;
+  if (!sha256.LoadFile(bin_file)) {
     MS_LOG(ERROR) << "Cal sha256 of " << bin_file << " failed.";
     return false;
   }
-  if (sha256_cal != sha256_str) {
+  sha256.Encrypt();
+  std::string sha256_cal = sha256.GetHexString();
+
+  if (sha256_cal.empty() || sha256_cal != sha256_str) {
     MS_LOG(ERROR) << "Cal sha256 of " << bin_file << " failed.";
     return false;
   }

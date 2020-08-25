@@ -20,14 +20,47 @@
 #include <string>
 #include <vector>
 #include <iterator>
-#include <sstream>
 #include <iomanip>
-#include <iostream>
+#include <fstream>
+#include <sstream>
 namespace mindspore {
-namespace sha256 {
-const uint32_t hash_[8] = {0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
-                           0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19};
-const uint32_t constant_[64] = {
+class Sha256 {
+ public:
+  Sha256() = default;
+  ~Sha256() = default;
+  bool LoadFile(std::string path);
+  void Encrypt();
+  std::string GetHexString();
+
+ private:
+  void Fill(std::vector<unsigned char> &message);
+  void ProcessInner(std::vector<uint8_t> &block, std::vector<uint32_t> &hash);
+  void ConvertToString(std::vector<uint32_t> &input, std::string &output);
+  
+  inline uint32_t ch(uint32_t x, uint32_t y, uint32_t z) const {
+    return (x & y) ^ ((~x) & z);
+  }
+  inline uint32_t ma(uint32_t x, uint32_t y, uint32_t z) const {
+    return (x & y) ^ (x & z) ^ (y & z);
+  }
+  inline uint32_t sigma0(uint32_t x) const {
+    return (x >> 2 | x << 30) ^ (x >> 13 | x << 19) ^ (x >> 22 | x << 10);
+  }
+  inline uint32_t sigma1(uint32_t x) const {
+    return (x >> 6 | x << 26) ^ (x >> 11 | x << 21) ^ (x >> 25 | x << 7);
+  }
+  inline uint32_t sigma2(uint32_t x) const {
+    return (x >> 7 | x << 25) ^ (x >> 18 | x << 14) ^ (x >> 3);
+  }
+  inline uint32_t sigma3(uint32_t x) const {
+    return (x >> 17 | x << 15) ^ (x >> 19 | x << 13) ^ (x >> 10);
+  }
+
+  std::vector<unsigned char> message_;
+  std::string hex_string_;
+  const uint32_t hash_[8] = {0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
+                             0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19};
+  const uint32_t constant_[64] = {
     0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1,
     0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3,
     0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786,
@@ -39,97 +72,6 @@ const uint32_t constant_[64] = {
     0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a,
     0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208,
     0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2};
-
-inline uint32_t ch(uint32_t x, uint32_t y, uint32_t z) {
-  return (x & y) ^ ((~x) & z); 
-}
-inline uint32_t ma(uint32_t x, uint32_t y, uint32_t z) {
-  return (x & y) ^ (x & z) ^ (y & z);
-}
-inline uint32_t sigma0(uint32_t x) {
-  return (x >> 2 | x << 30) ^ (x >> 13 | x << 19) ^ (x >> 22 | x << 10);
-}
-inline uint32_t sigma1(uint32_t x) {
-  return (x >> 6 | x << 26) ^ (x >> 11 | x << 21) ^ (x >> 25 | x << 7);
-}
-inline uint32_t sigma2(uint32_t x) {
-  return (x >> 7 | x << 25) ^ (x >> 18 | x << 14) ^ (x >> 3);
-}
-inline uint32_t sigma3(uint32_t x) {
-  return (x >> 17 | x << 15) ^ (x >> 19 | x << 13) ^ (x >> 10);
-}
-
-bool fill(std::vector<unsigned char> &message) {
-  if (message.empty()) {
-    return false;
-  }
-  uint64_t size_orig = message.size() * 8;
-  size_t remains = message.size() % 64;
-  size_t size_fill = (remains < 56) ? (56 - remains) : (64 - remains + 56);
-  message.push_back(0x80);
-  for (size_t i = 1; i < size_fill; ++i) {
-    message.push_back(0x00);
-  }
-  for (size_t i = 1; i <= 8; ++i) {
-    uint8_t tmp = static_cast<uint8_t>((size_orig >> (64 - 8 * i)) & 0xff);
-    message.push_back(tmp);
-  }
-  return true;
-}
-
-void processInner(std::vector<uint8_t> &block, std::vector<uint32_t> &hash) {
-  std::vector<uint32_t> w(64, 0);
-  for (size_t i = 0; i < 16; ++i) {
-    w[i] = (static_cast<uint32_t>(block[i * 4]) << 24) |
-           (static_cast<uint32_t>(block[i * 4 + 1]) << 16) |
-           (static_cast<uint32_t>(block[i * 4 + 2]) << 8) |
-           (static_cast<uint32_t>(block[i * 4 + 3]));
-  }
-  for (size_t i = 16; i < 64; ++i) {
-    w[i] = sigma3(w[i - 2]) + w[i - 7] + sigma2(w[i - 15]) + w[i - 16];
-  }
-
-  std::vector<uint32_t> temp(hash);
-  for (size_t i = 0; i < 64; ++i) {
-    uint32_t t1 = w[i] + constant_[i] + temp[7] + sigma1(temp[4]) + ch(temp[4], temp[5], temp[6]);
-    uint32_t t2 = sigma0(temp[0]) + ma(temp[0], temp[1], temp[2]);
-    temp[7] = temp[6];
-    temp[6] = temp[5];
-    temp[5] = temp[4];
-    temp[4] = temp[3] + t1;
-    temp[3] = temp[2];
-    temp[2] = temp[1];
-    temp[1] = temp[0];
-    temp[0] = t1 + t2;   
-  }
-  for (size_t i = 0; i < hash.size(); ++i) {
-    hash[i] += temp[i];
-  }  
-}
-
-std::vector<uint32_t> process(std::vector<uint8_t> message) {
-  std::vector<uint32_t> hash(hash_, hash_+ 8);
-  for (size_t i = 0; i < message.size(); i += 64) {
-    std::vector<uint8_t> block(message.begin() + i, message.begin() + i + 64);
-    processInner(block, hash);
-  }
-  return hash;
-}
-
-void convertToString(std::vector<uint32_t> &input, std::string &output) {
-  std::vector<uint8_t> hash;
-  for (auto iter = input.begin(); iter != input.end(); ++iter) {
-    for (size_t i = 0; i < 4; ++i) {
-      hash.push_back(static_cast<uint8_t>(((*iter) >> (24 - 8 * i)) & 0xff));
-    }
-  }
-  std::ostringstream oss;
-  oss << std::hex;
-  for (auto iter = hash.begin(); iter != hash.end(); ++iter) {
-    oss << std::setw(2) << std::setfill('0') << static_cast<unsigned int>(*iter);
-  }
-  output.assign(oss.str());
-}
-}  // namespace sha256
+};
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_KASH_SHA256_H_
