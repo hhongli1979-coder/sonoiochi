@@ -126,10 +126,12 @@ def distribute_pretrain():
 
         os.chdir(cur_dir + "/LOG" + str(device_id))
         cmd = 'taskset -c ' + cmdopt + ' nohup python ' + run_script + " "
+
+        for key in cfg.keys():
+            if key in ['device_id', 'device_num', 'data_dir']:
+                raise ValueError("hyper_parameter_config.ini can not setting 'device_id',"
+                                 " 'device_num' or 'data_dir'! ")
         opt = " ".join(["--" + key + "=" + str(cfg[key]) for key in cfg.keys()])
-        if ('device_id' in opt) or ('device_num' in opt) or ('data_dir' in opt):
-            raise ValueError("hyper_parameter_config.ini can not setting 'device_id',"
-                             " 'device_num' or 'data_dir'! ")
         cmd += opt
         cmd += " --data_dir=" + data_dir
         cmd += ' --device_id=' + str(device_id) + ' --device_num=' \

@@ -16,15 +16,17 @@
 Data operations, will be used in run_pretrain.py
 """
 import os
+import math
+import numpy as np
 import mindspore.common.dtype as mstype
-import mindspore.dataset.engine.datasets as de
+import mindspore.dataset as de
 import mindspore.dataset.transforms.c_transforms as C
 from mindspore import log as logger
 from .config import bert_net_cfg
 
 
 def create_bert_dataset(device_num=1, rank=0, do_shuffle="true", data_dir=None, schema_dir=None):
-    """create train dataset"""
+    """Create train dataset"""
     # apply repeat operations
     files = os.listdir(data_dir)
     data_files = []
@@ -50,6 +52,59 @@ def create_bert_dataset(device_num=1, rank=0, do_shuffle="true", data_dir=None, 
     logger.info("data size: {}".format(ds.get_dataset_size()))
     logger.info("repeat count: {}".format(ds.get_repeat_count()))
     return ds
+
+
+def create_bert_eval_dataset(batchsize=1, device_num=1, rank=0, data_dir=None, schema_dir=None):
+    """Create eval dataset"""
+    data_files = []
+    if os.path.isdir(data_dir):
+        files = os.listdir(data_dir)
+        for file_name in files:
+            if "tfrecord" in file_name:
+                data_files.append(os.path.join(data_dir, file_name))
+    else:
+        data_files.append(data_dir)
+
+    ds = de.TFRecordDataset(data_files, schema_dir if schema_dir != "" else None,
+                            columns_list=["input_ids", "input_mask", "segment_ids", "next_sentence_labels",
+                                          "masked_lm_positions", "masked_lm_ids", "masked_lm_weights"],
+                            shard_equal_rows=True)
+    orig_size = ds.get_dataset_size()
+    print("origin size: ", orig_size)
+    dtypes = ds.output_types()
+    shapes = ds.output_shapes()
+
+    output_batches = math.ceil(orig_size / device_num / batchsize)
+    padded_num = output_batches * device_num * batchsize - orig_size
+    print("padded num: ", padded_num)
+    if padded_num > 0:
+        item = {"input_ids": np.zeros(shapes[0], dtypes[0]),
+                "input_mask": np.zeros(shapes[1], dtypes[1]),
+                "segment_ids": np.zeros(shapes[2], dtypes[2]),
+                "next_sentence_labels": np.zeros(shapes[3], dtypes[3]),
+                "masked_lm_positions": np.zeros(shapes[4], dtypes[4]),
+                "masked_lm_ids": np.zeros(shapes[5], dtypes[5]),
+                "masked_lm_weights": np.zeros(shapes[6], dtypes[6])}
+        padded_sampels = [item for x in range(padded_num)]
+        padded_ds = de.PaddedDataset(padded_sampels)
+        eval_ds = ds + padded_ds
+    else:
+        eval_ds = ds
+    sampler = de.DistributedSampler(num_shards=device_num, shard_id=rank, shuffle=False)
+    eval_ds.use_sampler(sampler)
+
+    type_cast_op = C.TypeCast(mstype.int32)
+    eval_ds = eval_ds.map(input_columns="masked_lm_ids", operations=type_cast_op)
+    eval_ds = eval_ds.map(input_columns="masked_lm_positions", operations=type_cast_op)
+    eval_ds = eval_ds.map(input_columns="next_sentence_labels", operations=type_cast_op)
+    eval_ds = eval_ds.map(input_columns="segment_ids", operations=type_cast_op)
+    eval_ds = eval_ds.map(input_columns="input_mask", operations=type_cast_op)
+    eval_ds = eval_ds.map(input_columns="input_ids", operations=type_cast_op)
+    # apply batch operations
+    eval_ds = eval_ds.batch(bert_net_cfg.batch_size, drop_remainder=True)
+    logger.info("data size: {}".format(eval_ds.get_dataset_size()))
+    logger.info("repeat count: {}".format(eval_ds.get_repeat_count()))
+    return eval_ds
 
 
 def create_ner_dataset(batch_size=1, repeat_count=1, assessment_method="accuracy",

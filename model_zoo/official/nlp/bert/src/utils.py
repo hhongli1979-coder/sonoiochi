@@ -25,6 +25,7 @@ from mindspore import log as logger
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
 from mindspore.ops import composite as C
+from mindspore.nn.metrics import Metric
 from mindspore.common.tensor import Tensor
 from mindspore.common import dtype as mstype
 from mindspore.train.callback import Callback
@@ -150,6 +151,36 @@ class LossCallBack(Callback):
         print("epoch: {}, current epoch percent: {}, step: {}, outputs are {}"
               .format(epoch_num, "%.3f" % percent, cb_params.cur_step_num, str(cb_params.net_outputs)))
 
+
+class BertMetric(Metric):
+    '''
+    Self-defined Metric as a callback.
+    '''
+    def __init__(self, batch_size):
+        super(BertMetric, self).__init__()
+        self.clear()
+        self.batch_size = batch_size
+
+    def clear(self):
+        self.mlm_total = 0
+        self.mlm_acc = 0
+        self.nsp_acc = 0
+        self.nsp_total = 0
+
+    def update(self, *inputs):
+        mlm_acc = self._convert_data(inputs[0])
+        mlm_total = self._convert_data(inputs[1])
+        nsp_acc = self._convert_data(inputs[2])
+        nsp_total = self._convert_data(inputs[3])
+        self.mlm_total += mlm_total
+        self.mlm_acc += mlm_acc
+        self.nsp_acc += nsp_acc
+        self.nsp_total += nsp_total
+
+    def eval(self):
+        return self.mlm_acc / self.mlm_total, self.nsp_acc / self.nsp_total
+
+
 def LoadNewestCkpt(load_finetune_checkpoint_dir, steps_per_epoch, epoch_num, prefix):
     """
     Find the ckpt finetune generated and load it into eval network.
@@ -196,7 +227,7 @@ class BertLearningRate(LearningRateSchedule):
         self.cast = P.Cast()
 
     def construct(self, global_step):
-        decay_lr = self.decay_lr(global_step)
+        decay_lr = self.decay_lr(global_step - self.warmup_steps)
         if self.warmup_flag:
             is_warmup = self.cast(self.greater(self.warmup_steps, global_step), mstype.float32)
             warmup_lr = self.warmup_lr(global_step)

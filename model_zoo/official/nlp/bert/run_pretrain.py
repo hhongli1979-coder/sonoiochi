@@ -31,62 +31,25 @@ from mindspore.nn.optim import Lamb, Momentum, AdamWeightDecay
 from mindspore import log as logger
 from mindspore.common import set_seed
 from src import BertNetworkWithLoss, BertTrainOneStepCell, BertTrainOneStepWithLossScaleCell, \
-                BertTrainAccumulateStepsWithLossScaleCell
-from src.dataset import create_bert_dataset
+                BertTrainAccumulateStepsWithLossScaleCell, BertPretrainEval
+from src.dataset import create_bert_dataset, create_bert_eval_dataset
 from src.config import cfg, bert_net_cfg
-from src.utils import LossCallBack, BertLearningRate
+from src.utils import LossCallBack, BertLearningRate, BertMetric, LoadNewestCkpt
 _current_dir = os.path.dirname(os.path.realpath(__file__))
 
 
-def run_pretrain():
+def run_pretrain(args_opt):
     """pre-train bert_clue"""
-    parser = argparse.ArgumentParser(description='bert pre_training')
-    parser.add_argument('--device_target', type=str, default='Ascend', choices=['Ascend', 'GPU'],
-                        help='device where the code will be implemented. (Default: Ascend)')
-    parser.add_argument("--distribute", type=str, default="false", choices=["true", "false"],
-                        help="Run distribute, default is false.")
-    parser.add_argument("--epoch_size", type=int, default="1", help="Epoch size, default is 1.")
-    parser.add_argument("--device_id", type=int, default=0, help="Device id, default is 0.")
-    parser.add_argument("--device_num", type=int, default=1, help="Use device nums, default is 1.")
-    parser.add_argument("--enable_save_ckpt", type=str, default="true", choices=["true", "false"],
-                        help="Enable save checkpoint, default is true.")
-    parser.add_argument("--enable_lossscale", type=str, default="true", choices=["true", "false"],
-                        help="Use lossscale or not, default is not.")
-    parser.add_argument("--do_shuffle", type=str, default="true", choices=["true", "false"],
-                        help="Enable shuffle for dataset, default is true.")
-    parser.add_argument("--enable_data_sink", type=str, default="true", choices=["true", "false"],
-                        help="Enable data sink, default is true.")
-    parser.add_argument("--data_sink_steps", type=int, default="1", help="Sink steps for each epoch, default is 1.")
-    parser.add_argument("--accumulation_steps", type=int, default="1",
-                        help="Accumulating gradients N times before weight update, default is 1.")
-    parser.add_argument("--save_checkpoint_path", type=str, default="", help="Save checkpoint path")
-    parser.add_argument("--load_checkpoint_path", type=str, default="", help="Load checkpoint file path")
-    parser.add_argument("--save_checkpoint_steps", type=int, default=1000, help="Save checkpoint steps, "
-                                                                                "default is 1000.")
-    parser.add_argument("--train_steps", type=int, default=-1, help="Training Steps, default is -1, "
-                                                                    "meaning run all steps according to epoch number.")
-    parser.add_argument("--save_checkpoint_num", type=int, default=1, help="Save checkpoint numbers, default is 1.")
-    parser.add_argument("--data_dir", type=str, default="", help="Data path, it is better to use absolute path")
-    parser.add_argument("--schema_dir", type=str, default="", help="Schema path, it is better to use absolute path")
-
-    args_opt = parser.parse_args()
-    context.set_context(mode=context.GRAPH_MODE, device_target=args_opt.device_target, device_id=args_opt.device_id)
-    context.set_context(reserve_class_name_in_scope=False)
     ckpt_save_dir = args_opt.save_checkpoint_path
     if args_opt.distribute == "true":
         if args_opt.device_target == 'Ascend':
-            D.init()
             device_num = args_opt.device_num
             rank = args_opt.device_id % device_num
         else:
-            D.init()
             device_num = D.get_group_size()
             rank = D.get_rank()
             ckpt_save_dir = args_opt.save_checkpoint_path + 'ckpt_' + str(rank) + '/'
 
-        context.reset_auto_parallel_context()
-        context.set_auto_parallel_context(parallel_mode=ParallelMode.DATA_PARALLEL, gradients_mean=True,
-                                          device_num=device_num)
         if bert_net_cfg.num_hidden_layers == 12:
             if bert_net_cfg.use_relative_positions:
                 context.set_auto_parallel_context(all_reduce_fusion_config=[29, 58, 87, 116, 145, 174, 203, 217])
@@ -194,6 +157,95 @@ def run_pretrain():
                 dataset_sink_mode=(args_opt.enable_data_sink == "true"), sink_size=args_opt.data_sink_steps)
 
 
+def run_eval(args_opt):
+    """Run evaluation"""
+    if args_opt.distribute == "true":
+        if args_opt.device_target == 'Ascend':
+            device_num = args_opt.device_num
+            rank = args_opt.device_id % device_num
+        else:
+            device_num = D.get_group_size()
+            rank = D.get_rank()
+    else:
+        rank = 0
+        device_num = 1
+
+    dataset = create_bert_eval_dataset(bert_net_cfg.batch_size, device_num, rank, args_opt.eval_data_dir, None)
+    net_for_pretraining = BertPretrainEval(bert_net_cfg)
+    net_for_pretraining.set_train(False)
+
+    load_checkpoint_path = args_opt.load_checkpoint_path
+    if args_opt.do_train == 'true':
+        load_checkpoint_path = LoadNewestCkpt(args_opt.save_checkpoint_path, "", "", "checkpoint_bert")
+    param_dict = load_checkpoint(load_checkpoint_path)
+    load_param_into_net(net_for_pretraining, param_dict)
+    net = Model(net_for_pretraining, eval_network=net_for_pretraining,
+                metrics={'bert_acc': BertMetric(bert_net_cfg.batch_size)})
+    res = net.eval(dataset, dataset_sink_mode=False)
+    print("==============================================================")
+    for _, v in res.items():
+        print("Accuracy is: ")
+        print(v)
+    print("==============================================================")
+
+
+def prepare():
+    """Prepare to run, parse the arguemnts"""
+    parser = argparse.ArgumentParser(description='bert pre_training')
+    parser.add_argument('--device_target', type=str, default='Ascend', choices=['Ascend', 'GPU'],
+                        help='device where the code will be implemented. (Default: Ascend)')
+    parser.add_argument("--distribute", type=str, default="false", choices=["true", "false"],
+                        help="Run distribute, default is false.")
+    parser.add_argument("--epoch_size", type=int, default="1", help="Epoch size, default is 1.")
+    parser.add_argument("--device_id", type=int, default=0, help="Device id, default is 0.")
+    parser.add_argument("--device_num", type=int, default=1, help="Use device nums, default is 1.")
+    parser.add_argument("--enable_save_ckpt", type=str, default="true", choices=["true", "false"],
+                        help="Enable save checkpoint, default is true.")
+    parser.add_argument("--enable_lossscale", type=str, default="true", choices=["true", "false"],
+                        help="Use lossscale or not, default is not.")
+    parser.add_argument("--do_shuffle", type=str, default="true", choices=["true", "false"],
+                        help="Enable shuffle for dataset, default is true.")
+    parser.add_argument("--enable_data_sink", type=str, default="true", choices=["true", "false"],
+                        help="Enable data sink, default is true.")
+    parser.add_argument("--data_sink_steps", type=int, default="1", help="Sink steps for each epoch, default is 1.")
+    parser.add_argument("--accumulation_steps", type=int, default="1",
+                        help="Accumulating gradients N times before weight update, default is 1.")
+    parser.add_argument("--save_checkpoint_path", type=str, default="", help="Save checkpoint path")
+    parser.add_argument("--load_checkpoint_path", type=str, default="", help="Load checkpoint file path")
+    parser.add_argument("--save_checkpoint_steps", type=int, default=1000, help="Save checkpoint steps, "
+                                                                                "default is 1000.")
+    parser.add_argument("--train_steps", type=int, default=-1, help="Training Steps, default is -1, "
+                                                                    "meaning run all steps according to epoch number.")
+    parser.add_argument("--save_checkpoint_num", type=int, default=1, help="Save checkpoint numbers, default is 1.")
+    parser.add_argument("--data_dir", type=str, default="", help="Data path, it is better to use absolute path")
+    parser.add_argument("--schema_dir", type=str, default="", help="Schema path, it is better to use absolute path")
+    parser.add_argument("--do_train", type=str, default="true", choices=['true', 'false'],
+                        help="Do pretraining")
+    parser.add_argument("--do_eval", type=str, default="false", choices=['true', 'false'],
+                        help="Do evaluation after run pretraining")
+    parser.add_argument("--eval_data_dir", type=str, default="", help="Data path for evaluation")
+
+    args_opt = parser.parse_args()
+    context.set_context(mode=context.GRAPH_MODE, device_target=args_opt.device_target, device_id=args_opt.device_id)
+    context.set_context(reserve_class_name_in_scope=False)
+    if args_opt.distribute == "true":
+        if args_opt.device_target == 'Ascend':
+            D.init('hccl')
+            device_num = args_opt.device_num
+        else:
+            D.init('nccl')
+            device_num = D.get_group_size()
+
+        context.reset_auto_parallel_context()
+        context.set_auto_parallel_context(parallel_mode=ParallelMode.DATA_PARALLEL, gradients_mean=True,
+                                          device_num=device_num)
+    return args_opt
+
+
 if __name__ == '__main__':
     set_seed(0)
-    run_pretrain()
+    args = prepare()
+    if args.do_train == 'true':
+        run_pretrain(args)
+    if args.do_eval == 'true':
+        run_eval(args)
