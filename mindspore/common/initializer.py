@@ -20,10 +20,10 @@ from functools import reduce
 import numpy as np
 from scipy.stats import truncnorm
 from mindspore import log as logger
+from mindspore.common.api import ms_function
 
 from . import dtype as mstype
 from .tensor import Tensor
-from .._c_expression import random_normal
 
 _INITIALIZER_ALIAS = dict()
 
@@ -385,13 +385,28 @@ class Normal(Initializer):
     def __init__(self, sigma=0.01):
         super(Normal, self).__init__(sigma=sigma)
         self.sigma = sigma
+        from mindspore.ops import operations as P
+        seed_ = int(np.random.get_state()[1][0] if np.random.get_state()[1][0] < pow(2, 31) else 0)
+        seed2_ = 0
+        self.stdnormal = P.StandardNormal(seed_, seed2_)
+        self.stdnormal.add_prim_attr("primitive_target", "CPU")
 
     def _initialize(self, arr):
-        seed = np.random.get_state()[1][0]
-        output_tensor = Tensor(np.zeros(arr.shape, dtype=np.float32))
-        random_normal(0, self.sigma, arr.shape, seed, output_tensor)
-        output_data = output_tensor.asnumpy()
-        output_data *= self.sigma
+        stdnormal = self.stdnormal
+        shape = arr.shape
+        @ms_function
+        def func():
+            return stdnormal(shape)
+        try:
+            output = func()
+        except NotImplementedError:
+            output_data = np.random.normal(0, self.sigma, arr.shape)
+        else:
+            if isinstance(output, Tensor):
+                output_data = output.asnumpy()
+                output_data *= self.sigma
+            else:
+                output_data = np.random.normal(0, self.sigma, arr.shape)
         _assignment(arr, output_data)
 
 @_register()
