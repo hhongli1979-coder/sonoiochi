@@ -138,21 +138,21 @@ void ChangeNodeInferInfo(const CNodePtr &cnode, const CNodePtr &cast, const size
   AnfAlgo::SetOutputInferTypeAndShape(types, shapes, cnode.get());
 }
 
-AnfNodePtr MergeCastToNextOp(const FuncGraphPtr &graph, const CNodePtr &node, const KernelQueryPtr kernel_query) {
+bool MergeCastToNextOp(const FuncGraphPtr &graph, const CNodePtr &node, const KernelQueryPtr kernel_query) {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(kernel_query);
   AnfNodePtr next_node = nullptr;
   size_t cast_index = 0;
   if (!GetNextNodeAndCastIndex(graph, node, &next_node, &cast_index)) {
-    return nullptr;
+    return false;
   }
   MS_EXCEPTION_IF_NULL(next_node);
   if (!next_node->isa<CNode>() || !AnfAlgo::IsRealKernel(next_node)) {
-    return nullptr;
+    return false;
   }
   auto next_cnode = next_node->cast<CNodePtr>();
   if (AnfAlgo::IsGraphKernel(next_node)) {
-    return nullptr;
+    return false;
   }
   auto next_op_name = AnfAlgo::GetCNodeName(next_node);
   std::vector<std::shared_ptr<kernel::KernelBuildInfo>> kernel_info_list;
@@ -165,17 +165,28 @@ AnfNodePtr MergeCastToNextOp(const FuncGraphPtr &graph, const CNodePtr &node, co
       return AlternativeKernelInfoForInput(next_cnode, dst_type_id, cast_index, candidate_kernel_info);
     });
   if (alternative_kernel_info == kernel_info_list.end()) {
-    return nullptr;
+    return false;
   }
   auto ori_kernel_info = AnfAlgo::GetSelectKernelBuildInfo(next_node);
   MS_LOG(INFO) << "Found alternative kernel info for current anf kernel " << next_cnode->DebugString()
                << "ori kernel info" << ori_kernel_info->ToString() << "alternative kernel info"
                << (*alternative_kernel_info)->ToString();
   AnfAlgo::SetSelectKernelBuildInfo(*alternative_kernel_info, next_cnode.get());
+  AnfAlgo::SetNodeInput(next_cnode, AnfAlgo::GetInputNode(node, 0), 0);
   if (node->inputs().size() < kCastInputNum) {
     MS_LOG(EXCEPTION) << "Op[" << node->DebugString() << "] has wrong input num:";
   }
-  return node->input(1);
+  auto kernel_graph = graph->cast<KernelGraphPtr>();
+  AnfNodePtr new_node = nullptr;
+  if (kernel_graph == nullptr) {
+    new_node = std::make_shared<CNode>(*next_cnode);
+  } else {
+    new_node = kernel_graph->NewCNode(next_cnode);
+  }
+  auto manager = graph->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  manager->Replace(next_node, new_node);
+  return true;
 }
 
 bool GetPriorOp(const AnfNodePtr &x_node, CNodePtr *prior_op, bool *single_output, size_t *output_idx) {
@@ -271,8 +282,8 @@ const AnfNodePtr MergeCastToOp::Process(const FuncGraphPtr &graph, const AnfNode
     return nullptr;
   }
   auto cnode = node->cast<CNodePtr>();
-  auto new_node = MergeCastToNextOp(graph, cnode, kernel_query_);
-  if (new_node == nullptr) {
+  AnfNodePtr new_node = nullptr;
+  if (MergeCastToNextOp(graph, cnode, kernel_query_)) {
     new_node = MergeCastToPriorOp(graph, cnode, kernel_query_);
   }
   return new_node;
