@@ -177,17 +177,17 @@ schema::MetaGraphT *AnfExporter::Export(const FuncGraphPtr &func_graph) {
       MS_LOG(ERROR) << "primitive_c is nullptr";
       return nullptr;
     }
-    auto primT = primitive_c->GetPrimitiveT();
     if (primitive_c->Type() == schema::PrimitiveType_TupleGetItem ||
         primitive_c->Type() == schema::PrimitiveType_MakeTuple) {
       continue;
     }
     RemoveIfMakeTuple(cnode);
 
+    auto primT = primitive_c->GetPrimitiveT();
     auto node = std::make_unique<schema::CNodeT>();
     if (node == nullptr) {
-        MS_LOG(ERROR) << "object failed to be constructed";
-        return nullptr;
+      MS_LOG(ERROR) << "object failed to be constructed";
+      return nullptr;
     }
     if (primT->value.type == schema::PrimitiveType_Return) {
       node->name = "return_node";
@@ -210,6 +210,8 @@ schema::MetaGraphT *AnfExporter::Export(const FuncGraphPtr &func_graph) {
     }
 
     meta_graphT->nodes.emplace_back(std::move(node));
+    //    primitive_c->SetPrimitiveT(nullptr);
+    primitive_c->IsMove(true);
   }
   // set graph input tensors
   SetGraphInputIndex(meta_graphT);
@@ -414,11 +416,11 @@ bool AnfExporter::IsPrimitiveCNode(const AnfNodePtr &node, schema::PrimitiveType
     return false;
   }
 
-  const auto &prim = GetValueNode<std::shared_ptr<PrimitiveC>>(cnode->input(0));
+  auto prim = GetValueNode<std::shared_ptr<PrimitiveC>>(cnode->input(0));
   if (prim == nullptr) {
     return false;
   }
-  return (schema::PrimitiveType)prim->Type() == type;
+  return (schema::PrimitiveType)(prim->Type()) == type;
 }
 
 schema::MetaGraphT *Export(const FuncGraphPtr &func_graph) {

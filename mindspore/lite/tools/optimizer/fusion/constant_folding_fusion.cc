@@ -17,14 +17,11 @@
 #include <memory>
 #include <set>
 #include <vector>
-#include <algorithm>
 #include "schema/inner/model_generated.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "tools/anf_exporter/anf_exporter.h"
 #include "src/kernel_registry.h"
-#include "src/scheduler.h"
 #include "include/context.h"
-#include "src/lite_session.h"
 #include "src/populate_parameter.h"
 #include "src/ops/primitive_c.h"
 
@@ -176,8 +173,14 @@ const AnfNodePtr ConstFoldPass::Process(const FuncGraphPtr &func_graph, const An
       MS_LOG(INFO) << "Begin fold node:" << input_node->fullname_with_scope();
       auto output_nums = GetOutputTensorNum(input_cnode);
       std::vector<Tensor *> output_tensors{output_nums, new Tensor()};
-      auto scheam_primitive = PackPrimitiveT(input_cnode);
-      auto lite_primitive = mindspore::lite::PrimitiveC::UnPackFromSchemaPrimitive(scheam_primitive);
+      auto schema_primitive = PackPrimitiveT(input_cnode);
+      if (schema_primitive == nullptr) {
+        MS_LOG(ERROR) << "schema_primitive is nullptr";
+        FreeInputTensor(&input_tensors);
+        return nullptr;
+      }
+      auto lite_primitive = mindspore::lite::PrimitiveC::UnPackFromSchemaPrimitive(schema_primitive);
+
       if (lite_primitive == nullptr) {
         MS_LOG(ERROR) << "constant_folding schedule node lite primitive nullptr";
         FreeInputTensor(&input_tensors);

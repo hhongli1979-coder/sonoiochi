@@ -62,8 +62,12 @@ class PrimitiveC : public mindspore::Primitive {
   MS_DECLARE_PARENT(PrimitiveC, Primitive);
 
   ~PrimitiveC() override {
-    //    delete this->primitive_;
+    if (!this->move_flag_) {
+      delete this->primitive_;
+    }
   }
+
+  void IsMove(bool move) { this->move_flag_ = move; }
 
   int Type() const;
 
@@ -123,6 +127,7 @@ class PrimitiveC : public mindspore::Primitive {
   std::vector<std::vector<schema::QuantParamT>> output_quant_param_;
   schema::QuantType quant_type_{schema::QuantType_QUANT_NONE};
   bool infer_flag_ = true;
+  bool move_flag_ = false;
 };
 std::shared_ptr<PrimitiveC> GetReturnPrim();
 
