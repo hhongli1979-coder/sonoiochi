@@ -22,12 +22,7 @@ namespace mindspore {
 namespace kernel {
 void EmbeddingLookUpCommGradCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   CheckParam(kernel_node);
-  split_num_ = AnfAlgo::GetNodeAttr<int>(kernel_node, "split_num");
-  MS_LOG(INFO) << "split_num: " << split_num_;
-  auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-  if (input_shape[0] % split_num_ != 0) {
-    MS_LOG(EXCEPTION) << "Input shape[0] is " << input_shape[0] << ", but it must be multiple of split_num.";
-  }
+  input_shape_ = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
 }
 
 bool EmbeddingLookUpCommGradCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
@@ -40,16 +35,24 @@ bool EmbeddingLookUpCommGradCPUKernel::Launch(const std::vector<kernel::AddressP
   (void)gettimeofday(&start_time, nullptr);
 #endif
   auto input_addr = reinterpret_cast<float *>(inputs[0]->addr);
+  auto split_num = reinterpret_cast<int *>(inputs[1]->addr)[0];
   auto output_addr = reinterpret_cast<float *>(outputs[0]->addr);
+  MS_LOG(INFO) << "split_num: " << split_num;
+  if (input_shape_.empty()) {
+    MS_LOG(EXCEPTION) << "Input shape is empty";
+  }
+  if (input_shape_[0] % split_num != 0) {
+    MS_LOG(EXCEPTION) << "Input shape[0] is " << input_shape_[0] << ", but it must be multiple of split_num.";
+  }
   size_t input_size = inputs[0]->size;
   size_t output_size = outputs[0]->size;
   MS_LOG(DEBUG) << "input addr: " << input_addr << "input size: " << input_size;
   MS_LOG(DEBUG) << "output addr: " << output_addr << "output size: " << output_size;
   memset_s(output_addr, output_size, 0, output_size);
   const std::vector<int> &rank_group = {0, 1, 2, 3, 4, 5, 6, 7};
-  size_t input_split_lens = input_size / split_num_ / sizeof(float_t);
-  size_t output_split_lens = output_size / split_num_ / sizeof(float_t);
-  for (int i = 0; i < split_num_; i++) {
+  size_t input_split_lens = input_size / split_num / sizeof(float_t);
+  size_t output_split_lens = output_size / split_num / sizeof(float_t);
+  for (int i = 0; i < split_num; i++) {
     MPIAllGather(input_addr + i * input_split_lens, output_addr + i * output_split_lens, rank_group, input_split_lens);
   }
 #if defined(_WIN32) || defined(_WIN64)
