@@ -446,8 +446,8 @@ std::vector<size_t> TransShapeToDevice(const std::vector<size_t> &shape, const s
     return device_shape;
   } else if (format == kOpFormat_FRACTAL_ZN_LSTM) {
     const size_t c0 = 4;
-    const size_t h = shape.at(kN) / c0;
-    const size_t i = shape.at(kC) - h;
+    const size_t h = shape.at(kC) / c0;
+    const size_t i = shape.at(kN) - h;
     const size_t first = DivCeil(i, kCubeSize) + DivCeil(h, kCubeSize);
     const size_t second = c0 * DivCeil(h, kCubeSize);
     device_shape.push_back(first);
