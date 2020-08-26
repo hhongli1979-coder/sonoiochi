@@ -73,13 +73,14 @@ T QuantizeData(const float originData, const schema::QuantParamT *quantParam) {
   const auto zeroPoint = quantParam->zeroPoint;
   const auto numBit = quantParam->numBits;
   const auto narrowRange = quantParam->narrowRange;
-  const double maxLimit = static_cast<float>((1 << (unsigned int)numBit) - 1 - zeroPoint) * scale;
+  const double maxLimit = static_cast<float>((1 << (unsigned int)numBit) - 1 - zeroPoint - 128) * scale;
   double minLimit;
   if (narrowRange) {
     minLimit = static_cast<float>(1 - zeroPoint) * scale;
   } else {
     minLimit = static_cast<float>(0 - zeroPoint) * scale;
   }
+  minLimit -= 128;
   return [maxLimit, minLimit, zeroPoint, scale, narrowRange, originData] {
     double tmp = 0.0f;
     if (originData > maxLimit) {

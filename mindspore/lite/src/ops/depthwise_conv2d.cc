@@ -23,6 +23,10 @@
 namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
+static std::map<std::string, schema::ActivationType> kActivationTypeMap{
+    {"ReLU", schema::ActivationType_RELU},      {"ReLU6", schema::ActivationType_RELU6},
+    {"Sigmoid", schema::ActivationType_SIGMOID}
+};
 int DepthwiseConv2D::GetFormat() const { return this->primitive_->value.AsDepthwiseConv2D()->format; }
 int DepthwiseConv2D::GetChannelIn() const { return this->primitive_->value.AsDepthwiseConv2D()->channelIn; }
 int DepthwiseConv2D::GetChannelMultiplier() const {
@@ -112,7 +116,6 @@ void DepthwiseConv2D::PopulaterQuantParam(const Primitive &prim,
   vecInputQuantParam->emplace_back(quants);
 
   quants.clear();
-  int biasQuantSize = 0;
   auto filterMin = prim.GetAttr("filter_minq");
   auto filterMax = prim.GetAttr("filter_maxq");
   if (filterMin != nullptr && filterMax != nullptr) {
@@ -120,26 +123,26 @@ void DepthwiseConv2D::PopulaterQuantParam(const Primitive &prim,
     auto filterMaxPtr = filterMax->cast<lite::tensor::TensorPtr>();
     float *minBuf = static_cast<float *>(filterMinPtr->Data());
     float *maxBuf = static_cast<float *>(filterMaxPtr->Data());
-    biasQuantSize = filterMinPtr->DataSize();
-    for (int i = 0; i < biasQuantSize; ++i) {
-      quantParam.min = *(minBuf++);
-      quantParam.max = *(maxBuf++);
-      quant::CalQuantizationParams(&quantParam, quantParam.min, quantParam.max, narrowRangeQuantParam,
-                                   numbitsRangeQuantParam);
-      quants.emplace_back(quantParam);
+    quantParam.min = FLT_MAX;
+    quantParam.max = FLT_MIN;
+    for (int i = 0; i < filterMinPtr->DataSize(); ++i) {
+      quantParam.min = (*(minBuf) < quantParam.min) ? (*minBuf) : quantParam.min;
+      quantParam.max = (*(maxBuf) > quantParam.max) ? (*maxBuf) : quantParam.max;
+      minBuf++;
+      maxBuf++;
     }
+    quant::CalQuantizationParams(&quantParam, quantParam.min, quantParam.max, narrowRangeQuantParam,
+                                 numbitsRangeQuantParam);
+    quants.emplace_back(quantParam);
     vecInputQuantParam->emplace_back(quants);
   }
 
   quants.clear();
-  for (int i = 0; i < biasQuantSize; ++i) {
-    quantParam.min = 0.0;
-    quantParam.max = 0.0;
-    quantParam.zeroPoint = 0;
-
-    quantParam.scale = vecInputQuantParam->at(0).at(0).scale * vecInputQuantParam->at(1).at(i).scale;
-    quants.emplace_back(quantParam);
-  }
+  quantParam.min = 0.0;
+  quantParam.max = 0.0;
+  quantParam.zeroPoint = 0;
+  quantParam.scale = vecInputQuantParam->at(0).at(0).scale * vecInputQuantParam->at(1).at(0).scale;
+  quants.emplace_back(quantParam);
   vecInputQuantParam->emplace_back(quants);
 
   quants.clear();
@@ -197,7 +200,12 @@ int DepthwiseConv2D::UnPackAttr(const Primitive &prim, const std::vector<AnfNode
   } else {
     attr->padMode = schema::PadMode_NOTSET;
   }
-
+  if (prim.GetAttr("activation_name") != nullptr) {
+    std::string activate_name = GetValue<std::string>(prim.GetAttr("activation_name"));
+    attr->activationType = kActivationTypeMap[activate_name];
+  } else {
+    attr->activationType =schema::ActivationType_NO_ACTIVATION;
+  }
   auto channel_multiplier = GetValue<int>(prim.GetAttr("channel_multiplier"));
   attr->channelMultiplier = channel_multiplier;
 

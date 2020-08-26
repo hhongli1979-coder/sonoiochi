@@ -96,7 +96,7 @@ class PrimitiveC : public mindspore::Primitive {
 
   std::vector<std::vector<schema::QuantParamT>> GetOutputQuantParams() const;
 
-  void SetQuantType(schema::QuantType quant_type);
+  void SetQuantType(const schema::QuantType &quant_type);
 
   schema::QuantType GetQuantType() const;
 
@@ -112,7 +112,8 @@ class PrimitiveC : public mindspore::Primitive {
 
   static PrimitiveC *UnPackFromSchemaPrimitiveT(mindspore::schema::PrimitiveT *primitive);
 
-  static std::shared_ptr<PrimitiveC> UnPackFromPrimitive(const Primitive &prim, const std::vector<AnfNodePtr> &inputs);
+  static std::shared_ptr<PrimitiveC>
+  UnPackFromPrimitive(const Primitive &prim, const std::vector<AnfNodePtr> &inputs, const schema::QuantType &quantType);
 
  protected:
   virtual int UnPackAttr(const Primitive &prim) { return RET_ERROR; }

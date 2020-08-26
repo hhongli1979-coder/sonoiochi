@@ -80,15 +80,27 @@ void MatMul::PopulaterQuantParam(const Primitive &prim,
     auto filterMaxPtr = filterMax->cast<lite::tensor::TensorPtr>();
     float *minBuf = static_cast<float *>(filterMinPtr->Data());
     float *maxBuf = static_cast<float *>(filterMaxPtr->Data());
+    quantParam.min = FLT_MAX;
+    quantParam.max = FLT_MIN;
     for (int i = 0; i < filterMinPtr->DataSize(); ++i) {
-      quantParam.min = *(minBuf++);
-      quantParam.max = *(maxBuf++);
-      quant::CalQuantizationParams(&quantParam, quantParam.min, quantParam.max, narrowRangeQuantParam,
-                                   numbitsRangeQuantParam);
-      quants.emplace_back(quantParam);
+      quantParam.min = (*(minBuf) < quantParam.min) ? (*minBuf) : quantParam.min;
+      quantParam.max = (*(maxBuf) > quantParam.max) ? (*maxBuf) : quantParam.max;
+      minBuf++;
+      maxBuf++;
     }
+    quant::CalQuantizationParams(&quantParam, quantParam.min, quantParam.max, narrowRangeQuantParam,
+                                 numbitsRangeQuantParam);
+    quants.emplace_back(quantParam);
     vecInputQuantParam->emplace_back(quants);
   }
+
+  quants.clear();
+  quantParam.min = 0.0;
+  quantParam.max = 0.0;
+  quantParam.zeroPoint = 0;
+  quantParam.scale = vecInputQuantParam->at(0).at(0).scale * vecInputQuantParam->at(1).at(0).scale;
+  quants.emplace_back(quantParam);
+  vecInputQuantParam->emplace_back(quants);
 
   quants.clear();
   auto outputMin = prim.GetAttr("output_minq");
