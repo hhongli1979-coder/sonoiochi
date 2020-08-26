@@ -27,12 +27,19 @@ void ReplaceStr(std::string *dest, const std::string &replace, char new_char) {
   }
 }
 
-int AscendKernelBuildClient::TbeStart(const std::string &json) {
+int AscendKernelBuildClient::TbeStart(int process_num, const std::string &json) {
   // Start compiling..
   auto res = SendRequest(kTbeStart);
   if (res != kAck) {
     MS_LOG(ERROR) << "START failed, res: " << res;
     return -1;
+  }
+  // Send process number
+  std::string process_num_str = std::to_string(process_num);
+  res = SendRequest(process_num_str);
+  if (res != kAck) {
+    MS_LOG(ERROR) << "TBE/START(process_num) responds failed, res: " << res;
+    return false;
   }
   // Send the json data.
   res = SendRequest(json);

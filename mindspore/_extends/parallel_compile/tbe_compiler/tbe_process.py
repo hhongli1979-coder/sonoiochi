@@ -102,11 +102,6 @@ class TbeProcess:
     """tbe process"""
 
     def __init__(self):
-        self.__processe_num = multiprocessing.cpu_count()
-        # max_processes_num: Set the maximum number of concurrent processes for compiler
-        max_processes_num = 16
-        if self.__processe_num > max_processes_num:
-            self.__processe_num = max_processes_num
         self.__pool = None
         self.__next_task_id = 1
         self.__running_tasks = []
@@ -123,11 +118,12 @@ class TbeProcess:
             self.__pool.join()
             del self.__pool
 
-    def start_compile_op(self, op_json):
+    def start_compile_op(self, process_num, op_json):
         """
         start compile op async.
 
         Args:
+            process_num (int): process number of pool
             op_json (str): json string of the op
 
         Returns:
@@ -136,7 +132,7 @@ class TbeProcess:
         task_id = self.__next_task_id
         self.__next_task_id = self.__next_task_id + 1
         if self.__pool is None:
-            self.__pool = multiprocessing.Pool(processes=self.__processe_num)
+            self.__pool = multiprocessing.Pool(processes=process_num)
         task_future = self.__pool.apply_async(func=run_compiler, args=(op_json,))
         self.__running_tasks.append((task_id, task_future))
         return task_id
