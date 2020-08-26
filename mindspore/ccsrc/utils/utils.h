@@ -181,6 +181,9 @@ constexpr auto kPushOpName = "Push";
 constexpr auto kPullOpName = "Pull";
 constexpr auto kEmbeddingLookupOpName = "EmbeddingLookup";
 constexpr auto kEmbeddingLookupProxyOpName = "EmbeddingLookupProxy";
+constexpr auto kBasicLSTMCellWeightGradOpName = "BasicLSTMCellWeightGrad";
+constexpr auto kBasicLSTMCellInputGradOpName = "BasicLSTMCellInputGrad";
+constexpr auto kBasicLSTMCellOpName = "BasicLSTMCell";
 
 // attr key name
 constexpr auto kAttrInputNames = "input_names";
