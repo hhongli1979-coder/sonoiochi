@@ -17,6 +17,7 @@
 #include "runtime/device/ascend/ascend_memory_pool.h"
 #include "runtime/device/ascend/ascend_kernel_runtime.h"
 #include "utils/log_adapter.h"
+#include "runtime/mem.h"
 
 namespace mindspore {
 namespace device {
@@ -41,6 +42,16 @@ size_t AscendMemoryPool::AllocDeviceMem(size_t size, DeviceMemPtr *addr) {
 bool AscendMemoryPool::FreeDeviceMem(const DeviceMemPtr &addr) {
   MS_EXCEPTION_IF_NULL(addr);
   return true;
+}
+
+void AscendMemoryPool::ResetIdleDeviceMemory() {
+  const auto &idle_mem_buf_map = global_idle_mem_buf_map();
+  for (const auto &item : idle_mem_buf_map) {
+    if (item.second == nullptr) {
+      MS_LOG(ERROR) << "The dynamic memory buffer is a nullptr in mem pool!";
+    }
+    rtMemset(item.second->device_addr_, item.second->size_, 0, item.second->size_);
+  }
 }
 
 size_t AscendMemoryPool::AlignMemorySize(size_t size) const {
