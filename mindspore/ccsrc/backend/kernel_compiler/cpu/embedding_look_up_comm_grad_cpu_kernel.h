@@ -34,7 +34,7 @@ class EmbeddingLookUpCommGradCPUKernel : public CPUKernel {
 
  private:
   void CheckParam(const CNodePtr &kernel_node);
-  int split_num_;
+  std::vector<size_t> input_shape_;
 };
 
 MS_REG_CPU_KERNEL(EmbeddingLookupCommGrad,
