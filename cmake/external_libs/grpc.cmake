@@ -24,10 +24,6 @@ else()
 endif()
 message("grpc using absl_DIR : " ${_FINDPACKAGE_ABSL_CONFIG_DIR})
 
-set(_CMAKE_ARGS_OPENSSL_ROOT_DIR "")
-if (OPENSSL_ROOT_DIR)
-  set(_CMAKE_ARGS_OPENSSL_ROOT_DIR "-DOPENSSL_ROOT_DIR:PATH=${OPENSSL_ROOT_DIR}")
-endif()
 
 mindspore_add_pkg(grpc
         VER 1.27.3
@@ -48,7 +44,7 @@ mindspore_add_pkg(grpc
         -DgRPC_CARES_PROVIDER:STRING=package
         -Dc-ares_DIR:PATH=${c-ares_ROOT}/lib/cmake/c-ares
         -DgRPC_SSL_PROVIDER:STRING=package
-        ${_CMAKE_ARGS_OPENSSL_ROOT_DIR}
+        -DOPENSSL_ROOT_DIR:PATH=${openssl_ROOT}}
         )
 
 include_directories(${grpc_INC})
@@ -64,9 +60,7 @@ target_link_libraries(grpc::grpc++ INTERFACE mindspore::cares)
 target_link_libraries(grpc::grpc++ INTERFACE mindspore::absl_strings mindspore::absl_throw_delegate
                       mindspore::absl_raw_logging_internal mindspore::absl_int128 mindspore::absl_bad_optional_access)
 
-# link system openssl
-find_package(OpenSSL REQUIRED)
-target_link_libraries(grpc::grpc++ INTERFACE OpenSSL::SSL OpenSSL::Crypto)
+target_link_libraries(grpc::grpc++ INTERFACE mindspore::ssl mindspore::crypto)
 
 
 function(ms_grpc_generate c_var h_var)
