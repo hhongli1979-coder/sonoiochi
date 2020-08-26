@@ -106,6 +106,11 @@ def _batch_norm(x, scale, shift, running_mean=None, running_var=None,
     return out, x_mean, x_var, running_mean, running_var
 
 
+def random_norm(x):
+    out = np.random.normal(0, 1, x)
+    return out
+
+
 def batch_norm(x, scale=1, shift=0, mean=None, variance=None,
                eps=1e-05, momentum=0.1, is_training=True):
     """Batch normalization over an array."""
