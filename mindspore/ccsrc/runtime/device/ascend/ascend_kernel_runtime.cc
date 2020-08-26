@@ -207,9 +207,47 @@ bool AscendKernelRuntime::Init() {
 
 #ifdef ENABLE_DUMP_E2E
 namespace {
-void DumpOutput(mindspore::session::KernelGraph *graph, const string &dump_path, DumpConfPtr dump_conf) {
+void WriteNodeDataToFile(const AnfNodePtr &node, uint32_t output_index, uint32_t file_index, bool trans_flag,
+                         const std::string &dump_path, const std::string &kernel_name) {
+  auto addr = AnfAlgo::GetOutputAddr(node, output_index);
+  std::vector<int> int_shapes;
+  if (trans_flag) {
+    int_shapes = trans::GetRuntimePaddingShape(node, output_index);
+  } else {
+    auto shape = AnfAlgo::GetOutputDeviceShape(node, output_index);
+    (void)std::transform(shape.begin(), shape.end(), std::back_inserter(int_shapes),
+                         [](size_t inner_item) { return SizeToInt(inner_item); });
+  }
+  auto type = AnfAlgo::GetOutputInferDataType(node, output_index);
+  auto format = kOpFormat_DEFAULT;
+  string filepath = dump_path + '/' + kernel_name + '_' + "output_" + std::to_string(file_index);
+  auto ascend_addr = dynamic_cast<const mindspore::device::ascend::AscendDeviceAddress *>(addr);
+  auto ret = ascend_addr->DumpMemToFile(trans_flag, filepath, format, int_shapes, type);
+  if (!ret) {
+    MS_LOG(ERROR) << "DumpMemToFile Failed: flag:" << trans_flag << ", path:" << filepath << ", host_format:" << format
+                  << ".!";
+  }
+}
+
+std::string GetFileKernelName(NotNull<std::string *> kernel_name) {
+  const std::string strsrc = "/";
+  const std::string strdst = "--";
+  std::string::size_type pos = 0;
+  std::string::size_type srclen = strsrc.size();
+  std::string::size_type dstlen = strdst.size();
+  while ((pos = kernel_name->find(strsrc, pos)) != std::string::npos) {
+    kernel_name->replace(pos, srclen, strdst);
+    pos += dstlen;
+  }
+}
+
+void DumpInput(mindspore::session::KernelGraph *graph, const string &dump_path, DumpConfPtr dump_conf) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(dump_conf);
+  if (dump_conf->op_mode() != kDumpOpModeAll && dump_conf->op_mode() != kDumpOpModeInput) {
+    return;
+  }
+
   bool trans_flag = dump_conf->trans_flag();
   const auto &apply_kernels = graph->execution_order();
   for (const auto &node : apply_kernels) {
@@ -219,35 +257,39 @@ void DumpOutput(mindspore::session::KernelGraph *graph, const string &dump_path,
     if (!dump_conf->IsKernelNeedDump(kernel_name)) {
       continue;
     }
-    const std::string strsrc = "/";
-    const std::string strdst = "--";
-    std::string::size_type pos = 0;
-    std::string::size_type srclen = strsrc.size();
-    std::string::size_type dstlen = strdst.size();
-    while ((pos = kernel_name.find(strsrc, pos)) != std::string::npos) {
-      kernel_name.replace(pos, srclen, strdst);
-      pos += dstlen;
+    GetFileKernelName(NOT_NULL(&kernel_name));
+
+    auto input_size = AnfAlgo::GetInputTensorNum(node);
+
+    for (size_t j = 0; j < input_size; ++j) {
+      auto input_with_index = AnfAlgo::GetPrevNodeOutput(node, j);
+      auto input = input_with_index.first;
+      auto index = input_with_index.second;
+      WriteNodeDataToFile(input, index, j, trans_flag, dump_path, kernel_name);
     }
+  }
+}
+
+void DumpOutput(mindspore::session::KernelGraph *graph, const string &dump_path, DumpConfPtr dump_conf) {
+  MS_EXCEPTION_IF_NULL(graph);
+  MS_EXCEPTION_IF_NULL(dump_conf);
+  if (dump_conf->op_mode() != kDumpOpModeAll && dump_conf->op_mode() != kDumpOpModeOutput) {
+    return;
+  }
+
+  bool trans_flag = dump_conf->trans_flag();
+  const auto &apply_kernels = graph->execution_order();
+  for (const auto &node : apply_kernels) {
+    MS_EXCEPTION_IF_NULL(node);
+    auto node_name = AnfAlgo::GetCNodeName(node);
+    std::string kernel_name = node->fullname_with_scope();
+    if (!dump_conf->IsKernelNeedDump(kernel_name)) {
+      continue;
+    }
+    GetFileKernelName(NOT_NULL(&kernel_name));
     auto output_size = AnfAlgo::GetOutputTensorNum(node);
     for (size_t j = 0; j < output_size; ++j) {
-      auto addr = AnfAlgo::GetOutputAddr(node, j);
-      std::vector<int> int_shapes;
-      if (trans_flag) {
-        int_shapes = trans::GetRuntimePaddingShape(node, j);
-      } else {
-        auto shape = AnfAlgo::GetOutputDeviceShape(node, j);
-        (void)std::transform(shape.begin(), shape.end(), std::back_inserter(int_shapes),
-                             [](size_t inner_item) { return SizeToInt(inner_item); });
-      }
-      auto type = AnfAlgo::GetOutputInferDataType(node, j);
-      auto format = kOpFormat_DEFAULT;
-      string filepath = dump_path + '/' + kernel_name + '_' + "output_" + std::to_string(j);
-      auto ascend_addr = dynamic_cast<const mindspore::device::ascend::AscendDeviceAddress *>(addr);
-      auto ret = ascend_addr->DumpMemToFile(trans_flag, filepath, format, int_shapes, type);
-      if (!ret) {
-        MS_LOG(ERROR) << "DumpMemToFile Failed: flag:" << trans_flag << ", path:" << filepath
-                      << ", host_format:" << format << ".!";
-      }
+      WriteNodeDataToFile(node, j, j, trans_flag, dump_path, kernel_name);
     }
   }
 }
@@ -315,6 +357,8 @@ bool AscendKernelRuntime::DumpData(mindspore::session::KernelGraph *graph, Debug
   } else {
     dump_path = dump_path + '/' + net_name + '/' + iterator;
   }
+  // dump input
+  DumpInput(graph, dump_path, dump_conf);
   // dump output
   DumpOutput(graph, dump_path, dump_conf);
   // dump parameters

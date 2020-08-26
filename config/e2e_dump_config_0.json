@@ -5,6 +5,7 @@
     "path": "/tmp/hccllog/0",
     "net_name": "ResNet50",
     "mode": 0,
+    "op_mode": "output",
     "iteration": 0,
     "kernels": ["Default/Conv2D-op2", "Default/TensorAdd-op10"]
   },
@@ -15,6 +16,7 @@
     "path": "the dump file folder",
     "net_name": "net name eg:ResNet50",
     "mode": "0: dump all kernels, 1: dump kernels in kernels list",
+    "op_mode": "optional, DEFAULT is 'output'. 'output': only dump op output; 'input': only dump op input; 'all': input and output; ",
     "iteration": "0: all iteration, others: specified iteration ",
     "kernels": "op's full scope name which need to be dump"
   },

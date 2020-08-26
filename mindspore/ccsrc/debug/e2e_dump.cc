@@ -93,6 +93,27 @@ bool Dump::IsConfigExist(const nlohmann::json &dumpSettings) {
   return true;
 }
 
+bool Dump::GetOpMode(const nlohmann::json &dump_settings, NotNull<std::string *> op_mode) {
+  auto op_mode_iter = dump_settings.find("op_mode");
+  if (op_mode_iter == dump_settings.end()) {
+    *op_mode = kDumpOpModeOutput;
+    return true;
+  }
+
+  if (!op_mode_iter->is_string()) {
+    MS_LOG(ERROR) << "Invalid op_mode type";
+    return false;
+  }
+  auto op_mode_str = op_mode_iter->dump();
+  if (op_mode_str != kDumpOpModeAll && op_mode_str != kDumpOpModeInput && op_mode_str != kDumpOpModeOutput) {
+    MS_LOG(ERROR) << "E2E Dump invalid op_mode key:" << op_mode_str;
+    return false;
+  }
+  *op_mode = op_mode_str;
+  MS_LOG(INFO) << "E2E Dump op_mode:" << *op_mode;
+  return true;
+}
+
 bool Dump::IsConfigValid(const nlohmann::json &dumpSettings) {
   auto trans_flag = dumpSettings.at("trans_flag");
   auto enable = dumpSettings.at("enable");
@@ -105,6 +126,11 @@ bool Dump::IsConfigValid(const nlohmann::json &dumpSettings) {
         net_name.is_string() && iteration.is_number() && kernels.is_array())) {
     MS_LOG(ERROR) << "Element's type in Dump config json is invalid.";
     dump_enable_ = false;
+    return false;
+  }
+
+  if (!GetOpMode(dumpSettings, NOT_NULL(&op_mode_))) {
+    MS_LOG(ERROR) << "Get op_mode failed";
     return false;
   }
 
