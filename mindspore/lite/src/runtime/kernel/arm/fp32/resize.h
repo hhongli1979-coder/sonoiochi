@@ -31,7 +31,7 @@ class ResizeCPUKernel : public ResizeBaseCPUKernel {
                   const mindspore::lite::PrimitiveC *primitive)
       : ResizeBaseCPUKernel(parameter, inputs, outputs, ctx, primitive) {}
 
-  ~ResizeCPUKernel() { FreeTmpBuffer(); }
+  ~ResizeCPUKernel() = default;
 
   int Init() override;
   int ReSize() override;

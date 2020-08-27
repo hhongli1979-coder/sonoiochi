@@ -63,33 +63,33 @@ int ResizeCPUKernel::ReSize() {
 int ResizeCPUKernel::MallocTmpBuffer() {
   int h = new_height_;
   int w = new_width_;
-  y_bottoms_ = reinterpret_cast<int *>(malloc(sizeof(int) * h));
+  y_bottoms_ = reinterpret_cast<int *>(context_->allocator->Malloc(sizeof(int) * h));
   if (y_bottoms_ == nullptr) {
     MS_LOG(ERROR) << "malloc data failed";
     return RET_NULL_PTR;
   }
-  y_tops_ = reinterpret_cast<int *>(malloc(sizeof(int) * h));
+  y_tops_ = reinterpret_cast<int *>(context_->allocator->Malloc(sizeof(int) * h));
   if (y_tops_ == nullptr) {
     MS_LOG(ERROR) << "malloc data failed";
     return RET_NULL_PTR;
   }
-  y_bottom_weights_ = reinterpret_cast<float *>(malloc(sizeof(float) * h));
+  y_bottom_weights_ = reinterpret_cast<float *>(context_->allocator->Malloc(sizeof(float) * h));
   if (y_bottom_weights_ == nullptr) {
     MS_LOG(ERROR) << "malloc data failed";
     return RET_NULL_PTR;
   }
 
-  x_lefts_ = reinterpret_cast<int *>(malloc(sizeof(int) * w));
+  x_lefts_ = reinterpret_cast<int *>(context_->allocator->Malloc(sizeof(int) * w));
   if (x_lefts_ == nullptr) {
     MS_LOG(ERROR) << "malloc data failed";
     return RET_NULL_PTR;
   }
-  x_rights_ = reinterpret_cast<int *>(malloc(sizeof(int) * w));
+  x_rights_ = reinterpret_cast<int *>(context_->allocator->Malloc(sizeof(int) * w));
   if (x_rights_ == nullptr) {
     MS_LOG(ERROR) << "malloc data failed";
     return RET_NULL_PTR;
   }
-  x_left_weights_ = reinterpret_cast<float *>(malloc(sizeof(float) * w));
+  x_left_weights_ = reinterpret_cast<float *>(context_->allocator->Malloc(sizeof(float) * w));
   if (x_left_weights_ == nullptr) {
     MS_LOG(ERROR) << "malloc data failed";
     return RET_NULL_PTR;
@@ -98,28 +98,28 @@ int ResizeCPUKernel::MallocTmpBuffer() {
 }
 void ResizeCPUKernel::FreeTmpBuffer() {
   if (y_bottoms_ != nullptr) {
-    free(y_bottoms_);
+    context_->allocator->Free(y_bottoms_);
     y_bottoms_ = nullptr;
   }
   if (y_tops_ != nullptr) {
-    free(y_tops_);
+    context_->allocator->Free(y_tops_);
     y_tops_ = nullptr;
   }
   if (y_bottom_weights_ != nullptr) {
-    free(y_bottom_weights_);
+    context_->allocator->Free(y_bottom_weights_);
     y_bottom_weights_ = nullptr;
   }
 
   if (x_lefts_ != nullptr) {
-    free(x_lefts_);
+    context_->allocator->Free(x_lefts_);
     x_lefts_ = nullptr;
   }
   if (x_rights_ != nullptr) {
-    free(x_rights_);
+    context_->allocator->Free(x_rights_);
     x_rights_ = nullptr;
   }
   if (x_left_weights_ != nullptr) {
-    free(x_left_weights_);
+    context_->allocator->Free(x_left_weights_);
     x_left_weights_ = nullptr;
   }
 }
@@ -194,7 +194,7 @@ int ResizeCPUKernel::Run() {
     FreeTmpBuffer();
     return RET_ERROR;
   }
-
+  FreeTmpBuffer();
   return RET_OK;
 }
 }  // namespace mindspore::kernel
