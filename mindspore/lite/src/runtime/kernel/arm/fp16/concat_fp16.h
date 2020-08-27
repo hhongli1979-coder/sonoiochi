@@ -32,13 +32,17 @@ class ConcatFp16CPUKernel : public ConcatBaseCPUKernel {
                       const mindspore::lite::PrimitiveC *primitive)
       : ConcatBaseCPUKernel(parameter, inputs, outputs, ctx, primitive) {}
 
-  ~ConcatFp16CPUKernel() = default;
+  ~ConcatFp16CPUKernel() { FreeConstTensor(); }
 
   int Init() override;
 
   int ReSize() override;
 
   int Run() override;
+
+  int InitConstTensor();
+
+  void FreeConstTensor();
 
  private:
   int MallocTmpBuffer();
@@ -47,6 +51,7 @@ class ConcatFp16CPUKernel : public ConcatBaseCPUKernel {
  private:
   std::vector<float16_t *> fp16_inputs_;
   float16_t *fp16_output_ = nullptr;
+  std::vector<float16_t *> const_tensors_;
 };
 }  // namespace mindspore::kernel
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP16_CONCAT_FP16_H_

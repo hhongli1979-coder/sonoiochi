@@ -40,7 +40,41 @@ int ConcatCPUKernel::Init() {
   return ReSize();
 }
 
-int ConcatCPUKernel::ReSize() { return ConcatBaseCPUKernel::ReSize(); }
+int ConcatCPUKernel::ReSize() {
+  auto ret = ConcatBaseCPUKernel::ReSize();
+  if (ret != RET_OK) {
+    return ret;
+  }
+  FreeConstTensor();
+  return InitConstTensor();
+}
+
+int ConcatCPUKernel::InitConstTensor() {
+  const_tensors_.clear();
+  for (const auto &tensor : in_tensors_) {
+    if (tensor->TensorType() == schema::NodeType_ValueNode && tensor->Data() != nullptr) {
+      auto buffer = reinterpret_cast<float *>(malloc(tensor->Size()));
+      if (buffer == nullptr) {
+        MS_LOG(ERROR) << "malloc memory failed";
+        FreeConstTensor();
+        return RET_ERROR;
+      }
+      memcpy(buffer, tensor->Data(), tensor->Size());
+      const_tensors_.emplace_back(buffer);
+    }
+  }
+  return RET_OK;
+}
+
+void ConcatCPUKernel::FreeConstTensor() {
+  for (auto buffer : const_tensors_) {
+    if (buffer!= nullptr) {
+      free(buffer);
+      buffer = nullptr;
+    }
+  }
+  const_tensors_.clear();
+}
 
 int ConcatCPUKernel::Run() {
   auto prepare_ret = Prepare();
@@ -53,8 +87,14 @@ int ConcatCPUKernel::Run() {
   std::vector<int *> inputs_output_shape(input_num + 1, nullptr);
 
   std::vector<std::vector<int>> shapes;
+  int const_tensor_index = 0;
   for (size_t i = 0; i < input_num; ++i) {
-    inputs_addr[i] = in_tensors_[i]->Data();
+    if (in_tensors_[i]->TensorType() == schema::NodeType_ValueNode) {
+      inputs_addr[i] = const_tensors_[const_tensor_index];
+      const_tensor_index++;
+    } else {
+      inputs_addr[i] = in_tensors_[i]->Data();
+    }
     shapes.push_back(in_tensors_[i]->shape());
     inputs_output_shape[i] = shapes[i].data();
   }

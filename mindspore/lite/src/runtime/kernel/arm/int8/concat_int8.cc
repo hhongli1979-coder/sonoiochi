@@ -85,7 +85,36 @@ int ConcatInt8CPUKernel::ReSize() {
     after_axis_size *= concat_param_->output_shapes_[i];
   }
   concat_param_->after_axis_size = after_axis_size;
+
+  FreeConstTensor();
+  return InitConstTensor();
+}
+
+int ConcatInt8CPUKernel::InitConstTensor() {
+  const_tensors_.clear();
+  for (const auto &tensor : in_tensors_) {
+    if (tensor->TensorType() == schema::NodeType_ValueNode && tensor->Data() != nullptr) {
+      auto buffer = reinterpret_cast<int8_t *>(malloc(tensor->Size()));
+      if (buffer == nullptr) {
+        MS_LOG(ERROR) << "malloc memory failed";
+        FreeConstTensor();
+        return RET_ERROR;
+      }
+      memcpy(buffer, tensor->Data(), tensor->Size());
+      const_tensors_.emplace_back(buffer);
+    }
+  }
   return RET_OK;
+}
+
+void ConcatInt8CPUKernel::FreeConstTensor() {
+  for (auto buffer : const_tensors_) {
+    if (buffer != nullptr) {
+      free(buffer);
+      buffer = nullptr;
+    }
+  }
+  const_tensors_.clear();
 }
 
 int ConcatInt8CPUKernel::Run() {
@@ -99,8 +128,14 @@ int ConcatInt8CPUKernel::Run() {
   count_unit_ = thread_count_ > 1 ? UP_DIV(before_axis_size, thread_count_) : before_axis_size;
   concat_param_->count_unit_ = count_unit_;
 
+  int const_tensor_index = 0;
   for (int i = 0; i < input_num; i++) {
-    input_data_[i] = static_cast<int8_t *>(in_tensors_.at(i)->Data());
+    if (in_tensors_[i]->TensorType() == schema::NodeType_ValueNode) {
+      input_data_[i] = const_tensors_[const_tensor_index];
+      const_tensor_index++;
+    } else {
+      input_data_[i] = static_cast<int8_t *>(in_tensors_.at(i)->Data());
+    }
   }
   output_data_ = reinterpret_cast<int8_t *>(out_tensors_.at(0)->Data());
 
