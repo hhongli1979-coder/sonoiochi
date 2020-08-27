@@ -34,7 +34,35 @@ class Fill : public PrimitiveC {
   void SetDims(const std::vector<int> &dims);
 
 #else
-  explicit Fill(schema::Primitive *primitive) : PrimitiveC(primitive) {}
+  explicit Fill(schema::Primitive *primitive) : PrimitiveC(Init(primitive)) {}
+
+  schema::Primitive *Init(schema::Primitive *primitive) {
+    flatbuffers::FlatBufferBuilder fbb(1024);
+
+    auto attr = primitive->value_as_Fill();
+    MS_ASSERT(attr != nullptr);
+
+    auto dims = std::make_unique<std::vector<int32_t>>();
+    for (int i = 0; i < (int) attr->dims()->size(); i++) {
+      dims->push_back(attr->dims()->data()[i]);
+    }
+
+    auto val_offset = schema::CreateFillDirect(fbb, dims.release());
+    auto prim_offset = schema::CreatePrimitive(fbb, schema::PrimitiveType_Fill, val_offset.o);
+    fbb.Finish(prim_offset);
+
+    auto buf = fbb.GetBufferPointer();
+    MS_ASSERT(buf != nullptr);
+    auto buf_bak = new char[fbb.GetSize()];
+    memcpy(buf_bak, buf, fbb.GetSize());
+
+    auto root = flatbuffers::GetRoot<schema::Primitive>(buf_bak);
+    auto prim = const_cast<schema::Primitive *>(root);
+
+    delete[] buf_bak;
+    fbb.Clear();
+    return prim;
+  }
 #endif
   int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
   std::vector<int> GetDims() const;
