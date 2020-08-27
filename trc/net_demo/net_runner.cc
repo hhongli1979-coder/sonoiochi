@@ -99,7 +99,7 @@ std::vector<FileTuple> NetRunner::ReadFileList() {
   return vec;
 }
 
-std::vector<FileTuple>  NetRunner::ReadDir() const{
+std::vector<FileTuple>  NetRunner::ReadDir() const {
   std::filesystem::directory_iterator dir(data_dir);
   std::vector<FileTuple> vec;
   int class_label = 0;
