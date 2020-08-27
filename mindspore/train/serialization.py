@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """Model and parameters serialization."""
+
 import os
 import stat
 import math

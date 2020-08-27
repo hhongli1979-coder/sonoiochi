@@ -376,8 +376,6 @@ class FakeQuantWithMinMax(Cell):
             self.fake_quant_infer = self.fake_quant_train
         else:
             quant_fun = partial(quant_fun,
-                                ema=self.ema,
-                                ema_decay=ema_decay,
                                 num_bits=self.num_bits,
                                 symmetric=self.symmetric,
                                 narrow_range=self.narrow_range,
@@ -962,8 +960,8 @@ class ActQuant(_QuantActivation):
 
     Examples:
         >>> act_quant = nn.ActQuant(nn.ReLU())
-        >>> input_x = Tensor(np.array([[1, 2, -1], [-2, 0, -1]]), mindspore.float32)
-        >>> result = act_quant(input_x)
+        >>> input = Tensor(np.array([[1, 2, -1], [-2, 0, -1]]), mindspore.float32)
+        >>> output = act_quant(input)
     """
 
     def __init__(self,
