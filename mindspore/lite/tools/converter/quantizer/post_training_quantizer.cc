@@ -190,6 +190,17 @@ std::pair<CNodePtr, float> DivergInfo::GetScale() {
   float max_value = this->best_T;
   float min_value = -max_value;
 
+  auto primitive_c = GetValueNode<std::shared_ptr<PrimitiveC>>(cnode->input(0));
+  if (primitive_c != nullptr) {
+    auto op_type = (schema::PrimitiveType)primitive_c->Type();
+    if (op_type == PrimitiveType_SoftMax) {
+      max_value = 1.0;
+      min_value = 0.0;
+    }
+  } else {
+    MS_LOG(ERROR) << "primitive_c is nullptr";
+  }
+
   MS_ASSERT(quant_max - quant_min != 0);
   float scale = (max_value - min_value) / (quant_max - quant_min);
   MS_ASSERT(scale != 0);
@@ -200,10 +211,15 @@ std::pair<CNodePtr, int32_t> DivergInfo::GetZeropoint() {
   int zero_point = 0;
   if (quant_min == 0 && quant_max == 255) {
     zero_point = 128;
-  } else if (quant_min == -127 && quant_max == 127) {
-    zero_point = 0;
+  }
+  auto primitive_c = GetValueNode<std::shared_ptr<PrimitiveC>>(cnode->input(0));
+  if (primitive_c != nullptr) {
+    auto op_type = (schema::PrimitiveType)primitive_c->Type();
+    if (op_type == PrimitiveType_SoftMax) {
+      zero_point = -128;
+    }
   } else {
-    MS_LOG(WARNING) << "unexpectd quant range, quant_min: " << quant_min << " quant_max: " << quant_max;
+    MS_LOG(ERROR) << "primitive_c is nullptr";
   }
   return std::make_pair(this->cnode, zero_point);
 }
@@ -269,6 +285,16 @@ STATUS Calibrator::RecordMaxValue(const std::string &op_name, const vector<float
 STATUS Calibrator::ComputeThreshold() {
   for (auto iter = this->output_diverg_info_.begin(); iter != this->output_diverg_info_.end(); iter++) {
     DivergInfo *info = iter->second.get();
+    auto cnode = info->cnode;
+    auto primitive_c = GetValueNode<std::shared_ptr<PrimitiveC>>(cnode->input(0));
+    if (primitive_c != nullptr) {
+      auto op_type = (schema::PrimitiveType)primitive_c->Type();
+      if (op_type == PrimitiveType_SoftMax) {
+        continue;
+      }
+    } else {
+      MS_LOG(ERROR) << "primitive_c is nullptr";
+    }
     info->ComputeThreshold();
   }
   // node A's input may be node B's output, no need to re-compute the node A's input quant param which is the same as
@@ -291,6 +317,15 @@ STATUS Calibrator::ComputeThreshold() {
       }
     }
     if (!already_computed) {
+      auto primitive_c = GetValueNode<std::shared_ptr<PrimitiveC>>(cnode->input(0));
+      if (primitive_c != nullptr) {
+        auto op_type = (schema::PrimitiveType)primitive_c->Type();
+        if (op_type == PrimitiveType_SoftMax) {
+          continue;
+        }
+      } else {
+        MS_LOG(ERROR) << "primitive_c is nullptr";
+      }
       info->ComputeThreshold();
     }
   }
