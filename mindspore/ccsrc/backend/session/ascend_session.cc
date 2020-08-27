@@ -38,6 +38,7 @@
 #include "utils/ms_utils.h"
 #include "backend/optimizer/common/helper.h"
 #include "runtime/device/kernel_runtime_manager.h"
+#include "runtime/device/ascend/ascend_memory_pool.h"
 #include "utils/config_manager.h"
 #include "utils/base_ref_extends.h"
 #include "debug/tensor_load.h"
@@ -109,6 +110,8 @@ void InsertMakeTupleForOutput(NotNull<KernelGraphPtr> root_graph) {
   root_graph->set_output(make_tuple);
 }
 }  // namespace
+
+AscendSession::~AscendSession() { device::ascend::AscendMemoryPool::GetInstance().ResetIdleDeviceMemory(); }
 
 GraphId AscendSession::CompileGraph(const AnfNodePtrList &lst, const AnfNodePtrList &outputs) {
   MS_LOG(INFO) << "Start";
