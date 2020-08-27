@@ -153,6 +153,9 @@ const AnfNodePtr InsertFormatTransformOp::Process(const FuncGraphPtr &graph, con
           ProcessForTupleItem(graph, used_node, used_node_index, transpose_perm, outputs_format[i]);
           continue;
         }
+        if (!AnfAlgo::IsRealCNodeKernel(used_node)) {
+          continue;
+        }
         auto transpose_op = InsertTransposeOp(graph, node, used_node, used_node_index, transpose_perm);
         SetTransposeOpBuildInfo(outputs_format[i], kOpFormat_DEFAULT, transpose_op);
       }
