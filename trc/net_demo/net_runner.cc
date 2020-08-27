@@ -1,21 +1,16 @@
 
+#include <getopt.h>
 #include <iostream>
 #include <fstream>
 #include <tuple>
-#include <assert.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <dirent.h>
-#include <getopt.h>
-
+#include <filesystem>
 #include "include/train_session.h"
 #include "include/model.h"
 #include "include/ms_tensor.h"
 #include "include/context.h"
 
-typedef std::tuple<char *, int> DataLabelTuple;
-typedef std::tuple<int, std::string> FileTuple;
+using DataLabelTuple = std::tuple<char *, int>;
+using FileTuple = std::tuple<int, std::string>;
 
 class NetRunner {
  public:
@@ -24,16 +19,16 @@ class NetRunner {
 
  private:
   void usage();
-  char *ReadFile(const std::string &file, size_t *size);
+  char *ReadFile(const std::string &file, size_t *size) const;
   void InitializeDatabase();
   std::vector<mindspore::tensor::MSTensor *> SearchOutputs(
-    const char *str, std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> map);
-  int FillTrainData(std::vector<mindspore::tensor::MSTensor *> inputs);
-  int CheckAccuracy(mindspore::session::TrainSession *session);
+    const char *str, std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> map) const;
+  int FillTrainData(std::vector<mindspore::tensor::MSTensor *> inputs) const;
+  int CheckAccuracy(mindspore::session::TrainSession *session) const;
   void FigureInputs(std::vector<mindspore::tensor::MSTensor *> inputs);
   std::vector<FileTuple> ReadFileList();
-  std::vector<FileTuple> ReadDir();
-
+  std::vector<FileTuple> ReadDir() const;
+  
   int epochs = 100;
   std::string fb_name = "hcdemo_train.fb";
   std::string data_dir;
@@ -47,7 +42,7 @@ class NetRunner {
   bool eval_mode = false;
 };
 
-char *NetRunner::ReadFile(const std::string &file, size_t *size) {
+char *NetRunner::ReadFile(const std::string &file, size_t *size) const {
   assert(size != nullptr);
   std::string realPath(file);
   std::ifstream ifs(realPath);
@@ -104,42 +99,34 @@ std::vector<FileTuple> NetRunner::ReadFileList() {
   return vec;
 }
 
-std::vector<FileTuple> NetRunner::ReadDir() {
-  int class_label = 0;
+std::vector<FileTuple>  NetRunner::ReadDir() const{
+  std::filesystem::directory_iterator dir(data_dir);
   std::vector<FileTuple> vec;
-  struct dirent *class_folder, *file;
-  DIR *dp = opendir(data_dir.c_str());
-  assert(dp != nullptr);
-  while ((class_folder = readdir(dp))) {
-    if ((strcmp(".", class_folder->d_name) != 0) && (strcmp("..", class_folder->d_name) != 0) &&
-        (class_folder->d_type == DT_DIR)) {
-      std::string dir_name = class_folder->d_name;
-      std::string path = data_dir + "/" + dir_name;
-      DIR *ddp = opendir(path.c_str());
-      assert(ddp != nullptr);
-      while ((file = readdir(ddp))) {
-        if (strstr(file->d_name, ".bin")) {
-          std::string file_name = dir_name + "/" + file->d_name;
-          FileTuple ft = make_tuple(class_label, file_name);
+  int class_label = 0;
+  for (const auto p : dir) {
+    if (p.is_directory()) {
+      std::string path = p.path().stem().string();
+      std::filesystem::directory_iterator ndir(data_dir +"/"+ path);
+      for (const auto np : ndir) {
+        if (np.path().extension().string() == ".bin") {
+          std::string entry = np.path().parent_path().stem().string() + "/" + np.path().filename().string();
+          FileTuple ft = make_tuple(class_label, entry);
           vec.push_back(ft);
         }
       }
-      closedir(ddp);
       class_label++;
     }
   }
-  closedir(dp);
   return vec;
 }
 
+
 void NetRunner::InitializeDatabase() {
   size_t file_size = 0;
-  struct dirent *class_folder, *file;
   std::string dir_name;
-  std::vector<FileTuple> vec;
-  vec = ReadFileList();
+  auto vec = ReadFileList();
   if (vec.size() == 0) vec = ReadDir();
-  for (auto ft : vec) {
+  for (const auto ft : vec) {
     int label;
     std::string file_name;
     std::tie(label, file_name) = ft;
@@ -150,15 +137,15 @@ void NetRunner::InitializeDatabase() {
 }
 
 std::vector<mindspore::tensor::MSTensor *> NetRunner::SearchOutputs(
-  const char *str, std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> map) {
-  for (const auto tuple : map) {
+  const char *str, std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> map) const {
+  for (const auto tuple : map)  {
     if ((tuple.first).find(str) != std::string::npos) return tuple.second;
   }
   std::vector<mindspore::tensor::MSTensor *> empty_ret;
   return empty_ret;
 }
 
-int NetRunner::FillTrainData(std::vector<mindspore::tensor::MSTensor *> inputs) {
+int NetRunner::FillTrainData(std::vector<mindspore::tensor::MSTensor *> inputs) const {
   // mindspore::tensor::MSTensor* train_batch,
   // mindspore::tensor::MSTensor* train_labels) {
   static int idx = 1;
@@ -185,7 +172,7 @@ int NetRunner::FillTrainData(std::vector<mindspore::tensor::MSTensor *> inputs) 
   return 0;
 }
 
-int NetRunner::CheckAccuracy(mindspore::session::TrainSession *session) {
+int NetRunner::CheckAccuracy(mindspore::session::TrainSession *session) const {
   float accuracy = 0.0;
   auto inputs = session->GetInputs();
 
@@ -216,7 +203,7 @@ int NetRunner::CheckAccuracy(mindspore::session::TrainSession *session) {
   return 0;
 }
 
-int NetRunner::train() {
+int NetRunner::train()  {
   size_t fb_size = 0;
   auto fb = ReadFile(fb_name, &fb_size);
   // auto fb = ReadFile("hcdemo_train.fb", &fb_size);
