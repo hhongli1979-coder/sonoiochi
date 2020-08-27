@@ -435,6 +435,7 @@ int Benchmark::RunBenchmark(const std::string &deviceType) {
     delete (model);
     return ret;
   }
+  model->FreeMetaGraph();
   msInputs = session->GetInputs();
   auto endPrepareTime = GetTimeUs();
 #if defined(__arm__)

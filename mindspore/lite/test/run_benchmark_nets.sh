@@ -2,275 +2,275 @@
 
 # Run on x86 platform:
 function Run_x86() {
-    # Run tflite converted models:
-    while read line; do
-        model_name=${line}
+# Run tflite converted models:
+        while read line; do
+                model_name=${line}
         if [[ $model_name == \#* ]]; then
-          continue
+                continue
+                        fi
+                        echo ${model_name} >> "${run_benchmark_log_file}"
+                        echo 'cd  '${convertor_path}'/mindspore-lite-'${version}'-runtime-x86-'${process_unit_x86} >> "{run_benchmark_log_file}"
+                        cd ${convertor_path}/mindspore-lite-${version}-runtime-x86-${process_unit_x86} || return 1
+                        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib;./benchmark/benchmark --modelPath='${ms_models_path}'/'${model_name}'.ms --inDataPath=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/'${model_name}'.ms.bin --calibDataPath=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/'${model_name}'.ms.out --warmUpLoopCount=1 --loopCount=1' >> "${run_benchmark_log_file}"
+                        export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib;./benchmark/benchmark --modelPath=${ms_models_path}/${model_name}.ms --inDataPath=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/${model_name}.ms.bin --calibDataPath=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/${model_name}.ms.out --warmUpLoopCount=1 --loopCount=1 >> "${run_benchmark_log_file}"
+                        if [ $? = 0 ]; then
+                                run_result='x86: '${model_name}' pass'
+                                        echo ${run_result} >> ${run_benchmark_result_file}
+                        else
+                                run_result='x86: '${model_name}' failed'
+                                        echo ${run_result} >> ${run_benchmark_result_file}
+#return 1
         fi
-        echo ${model_name} >> "${run_benchmark_log_file}"
-        echo 'cd  '${convertor_path}'/mindspore-lite-'${version}'-runtime-x86-'${process_unit_x86} >> "{run_benchmark_log_file}"
-        cd ${convertor_path}/mindspore-lite-${version}-runtime-x86-${process_unit_x86} || return 1
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib;./benchmark/benchmark --modelPath='${ms_models_path}'/'${model_name}'.ms --inDataPath=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/'${model_name}'.ms.bin --calibDataPath=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/'${model_name}'.ms.out --warmUpLoopCount=1 --loopCount=1' >> "${run_benchmark_log_file}"
-        export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib;./benchmark/benchmark --modelPath=${ms_models_path}/${model_name}.ms --inDataPath=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/${model_name}.ms.bin --calibDataPath=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/${model_name}.ms.out --warmUpLoopCount=1 --loopCount=1 >> "${run_benchmark_log_file}"
-        if [ $? = 0 ]; then
-	    run_result='x86: '${model_name}' pass'
-	    echo ${run_result} >> ${run_benchmark_result_file}
-	else
-	    run_result='x86: '${model_name}' failed'
-	    echo ${run_result} >> ${run_benchmark_result_file}
-	    return 1
-        fi
-    done < ${models_tflite_config}
+                done < ${models_tflite_config}
 
-    # Run caffe converted models:
-    while read line; do
-        model_name=${line}
+# Run caffe converted models:
+        while read line; do
+                model_name=${line}
         if [[ $model_name == \#* ]]; then
-          continue
+                continue
+                        fi
+                        echo ${model_name} >> "${run_benchmark_log_file}"
+                        echo 'cd  '${convertor_path}'/mindspore-lite-'${version}'-runtime-x86-'${process_unit_x86} >> "${run_benchmark_log_file}"
+                        cd ${convertor_path}/mindspore-lite-${version}-runtime-x86-${process_unit_x86} || return 1
+                        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib;./benchmark/benchmark --modelPath='${ms_models_path}'/'${model_name}'.ms --inDataPath=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/'${model_name}'.ms.bin --calibDataPath=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/'${model_name}'.ms.out --warmUpLoopCount=1 --loopCount=1' >> "${run_benchmark_log_file}"
+                        export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib;./benchmark/benchmark --modelPath=${ms_models_path}/${model_name}.ms --inDataPath=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/${model_name}.ms.bin --calibDataPath=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/${model_name}.ms.out --warmUpLoopCount=1 --loopCount=1 >> "${run_benchmark_log_file}"
+                        if [ $? = 0 ]; then
+                                run_result='x86: '${model_name}' pass'
+                                        echo ${run_result} >> ${run_benchmark_result_file}
+                        else
+                                run_result='x86: '${model_name}' failed'
+                                        echo ${run_result} >> ${run_benchmark_result_file}
+#return 1
         fi
-        echo ${model_name} >> "${run_benchmark_log_file}"
-        echo 'cd  '${convertor_path}'/mindspore-lite-'${version}'-runtime-x86-'${process_unit_x86} >> "${run_benchmark_log_file}"
-        cd ${convertor_path}/mindspore-lite-${version}-runtime-x86-${process_unit_x86} || return 1
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib;./benchmark/benchmark --modelPath='${ms_models_path}'/'${model_name}'.ms --inDataPath=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/'${model_name}'.ms.bin --calibDataPath=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/'${model_name}'.ms.out --warmUpLoopCount=1 --loopCount=1' >> "${run_benchmark_log_file}"
-        export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib;./benchmark/benchmark --modelPath=${ms_models_path}/${model_name}.ms --inDataPath=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/${model_name}.ms.bin --calibDataPath=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/${model_name}.ms.out --warmUpLoopCount=1 --loopCount=1 >> "${run_benchmark_log_file}"
-        if [ $? = 0 ]; then
-            run_result='x86: '${model_name}' pass'
-            echo ${run_result} >> ${run_benchmark_result_file}
-        else
-            run_result='x86: '${model_name}' failed'
-            echo ${run_result} >> ${run_benchmark_result_file}
-            return 1
-        fi
-    done < ${models_caffe_config}
+                done < ${models_caffe_config}
 
-    # Run onnx converted models:
-    while read line; do
-        model_name=${line}
+# Run onnx converted models:
+        while read line; do
+                model_name=${line}
         if [[ $model_name == \#* ]]; then
-          continue
+                continue
+                        fi
+                        echo ${model_name} >> "${run_benchmark_log_file}"
+                        echo 'cd  '${convertor_path}'/mindspore-lite-'${version}'-runtime-x86-'${process_unit_x86} >> "${run_benchmark_log_file}"
+                        cd ${convertor_path}/mindspore-lite-${version}-runtime-x86-${process_unit_x86} || return 1
+                        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib;./benchmark/benchmark --modelPath='${ms_models_path}'/'${model_name}'.ms --inDataPath=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/'${model_name}'.ms.bin --calibDataPath=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/'${model_name}'.ms.out --warmUpLoopCount=1 --loopCount=1' >> "${run_benchmark_log_file}"
+                        export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib;./benchmark/benchmark --modelPath=${ms_models_path}/${model_name}.ms --inDataPath=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/${model_name}.ms.bin --calibDataPath=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/${model_name}.ms.out --warmUpLoopCount=1 --loopCount=1 >> "${run_benchmark_log_file}"
+                        if [ $? = 0 ]; then
+                                run_result='x86: '${model_name}' pass'
+                                        echo ${run_result} >> ${run_benchmark_result_file}
+                        else
+                                run_result='x86: '${model_name}' failed'
+                                        echo ${run_result} >> ${run_benchmark_result_file}
+#return 1
         fi
-        echo ${model_name} >> "${run_benchmark_log_file}"
-        echo 'cd  '${convertor_path}'/mindspore-lite-'${version}'-runtime-x86-'${process_unit_x86} >> "${run_benchmark_log_file}"
-        cd ${convertor_path}/mindspore-lite-${version}-runtime-x86-${process_unit_x86} || return 1
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib;./benchmark/benchmark --modelPath='${ms_models_path}'/'${model_name}'.ms --inDataPath=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/'${model_name}'.ms.bin --calibDataPath=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/'${model_name}'.ms.out --warmUpLoopCount=1 --loopCount=1' >> "${run_benchmark_log_file}"
-        export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib;./benchmark/benchmark --modelPath=${ms_models_path}/${model_name}.ms --inDataPath=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/${model_name}.ms.bin --calibDataPath=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/${model_name}.ms.out --warmUpLoopCount=1 --loopCount=1 >> "${run_benchmark_log_file}"
-        if [ $? = 0 ]; then
-            run_result='x86: '${model_name}' pass'
-            echo ${run_result} >> ${run_benchmark_result_file}
-        else
-            run_result='x86: '${model_name}' failed'
-            echo ${run_result} >> ${run_benchmark_result_file}
-            return 1
-        fi
-    done < ${models_onnx_config}
+                done < ${models_onnx_config}
 
-    # Run tflite post training quantization converted models:
-    while read line; do
-        model_name=${line}
+# Run tflite post training quantization converted models:
+        while read line; do
+                model_name=${line}
         if [[ $model_name == \#* ]]; then
-          continue
+                continue
+                        fi
+                        echo ${model_name} >> "${run_benchmark_log_file}"
+                        echo 'cd  '${convertor_path}'/mindspore-lite-'${version}'-runtime-x86-'${process_unit_x86} >> "${run_benchmark_log_file}"
+                        cd ${convertor_path}/mindspore-lite-${version}-runtime-x86-${process_unit_x86} || return 1
+                        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib;./benchmark/benchmark --modelPath='${ms_models_path}'/'${model_name}'_posttraining.ms --inDataPath=/home/workspace/mindspore_dataset/mslite/quantTraining/mnist_calibration_data/00099.bin --calibDataPath=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/'${model_name}'_posttraining.ms.out --warmUpLoopCount=1 --loopCount=1' >> "${run_benchmark_log_file}"
+                        export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib;./benchmark/benchmark --modelPath=${ms_models_path}/${model_name}_posttraining.ms --inDataPath=/home/workspace/mindspore_dataset/mslite/quantTraining/mnist_calibration_data/00099.bin --calibDataPath=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/${model_name}_posttraining.ms.out --warmUpLoopCount=1 --loopCount=1 >> "${run_benchmark_log_file}"
+                        if [ $? = 0 ]; then
+                                run_result='x86: '${model_name}'_posttraining pass'
+                                        echo ${run_result} >> ${run_benchmark_result_file}
+                        else
+                                run_result='x86: '${model_name}'_posttraining failed'
+                                        echo ${run_result} >> ${run_benchmark_result_file}
+#return 1
         fi
-        echo ${model_name} >> "${run_benchmark_log_file}"
-        echo 'cd  '${convertor_path}'/mindspore-lite-'${version}'-runtime-x86-'${process_unit_x86} >> "${run_benchmark_log_file}"
-        cd ${convertor_path}/mindspore-lite-${version}-runtime-x86-${process_unit_x86} || return 1
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib;./benchmark/benchmark --modelPath='${ms_models_path}'/'${model_name}'_posttraining.ms --inDataPath=/home/workspace/mindspore_dataset/mslite/quantTraining/mnist_calibration_data/00099.bin --calibDataPath=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/'${model_name}'_posttraining.ms.out --warmUpLoopCount=1 --loopCount=1' >> "${run_benchmark_log_file}"
-        export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib;./benchmark/benchmark --modelPath=${ms_models_path}/${model_name}_posttraining.ms --inDataPath=/home/workspace/mindspore_dataset/mslite/quantTraining/mnist_calibration_data/00099.bin --calibDataPath=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/${model_name}_posttraining.ms.out --warmUpLoopCount=1 --loopCount=1 >> "${run_benchmark_log_file}"
-        if [ $? = 0 ]; then
-            run_result='x86: '${model_name}'_posttraining pass'
-            echo ${run_result} >> ${run_benchmark_result_file}
-        else
-            run_result='x86: '${model_name}'_posttraining failed'
-            echo ${run_result} >> ${run_benchmark_result_file}
-            return 1
-        fi
-    done < ${models_tflite_posttraining_config}
+                done < ${models_tflite_posttraining_config}
 
-    # Run tflite aware training quantization converted models:
-    while read line; do
-        model_name=${line}
+# Run tflite aware training quantization converted models:
+        while read line; do
+                model_name=${line}
         if [[ $model_name == \#* ]]; then
-          continue
+                continue
+                        fi
+                        echo ${model_name} >> "${run_benchmark_log_file}"
+                        echo 'cd  '${convertor_path}'/mindspore-lite-'${version}'-runtime-x86-'${process_unit_x86} >> "${run_benchmark_log_file}"
+                        cd ${convertor_path}/mindspore-lite-${version}-runtime-x86-${process_unit_x86} || return 1
+                        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib;./benchmark/benchmark --modelPath='${ms_models_path}'/'${model_name}'.ms --inDataPath=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/${model_name}.ms.bin --calibDataPath=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/'${model_name}'.ms.out --warmUpLoopCount=1 --loopCount=1 --numThreads=1' >> "${run_benchmark_log_file}"
+                        export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib;./benchmark/benchmark --modelPath=${ms_models_path}/${model_name}.ms --inDataPath=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/${model_name}.ms.bin --calibDataPath=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/${model_name}.ms.out --warmUpLoopCount=1 --loopCount=1 --numThreads=1 >> "${run_benchmark_log_file}"
+                        if [ $? = 0 ]; then
+                                run_result='x86: '${model_name}'_awaretraining pass'
+                                        echo ${run_result} >> ${run_benchmark_result_file}
+                        else
+                                run_result='x86: '${model_name}'_awaretraining failed'
+                                        echo ${run_result} >> ${run_benchmark_result_file}
+#return 1
         fi
-        echo ${model_name} >> "${run_benchmark_log_file}"
-        echo 'cd  '${convertor_path}'/mindspore-lite-'${version}'-runtime-x86-'${process_unit_x86} >> "${run_benchmark_log_file}"
-        cd ${convertor_path}/mindspore-lite-${version}-runtime-x86-${process_unit_x86} || return 1
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib;./benchmark/benchmark --modelPath='${ms_models_path}'/'${model_name}'.ms --inDataPath=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/${model_name}.ms.bin --calibDataPath=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/'${model_name}'.ms.out --warmUpLoopCount=1 --loopCount=1 --numThreads=1' >> "${run_benchmark_log_file}"
-        export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib;./benchmark/benchmark --modelPath=${ms_models_path}/${model_name}.ms --inDataPath=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/${model_name}.ms.bin --calibDataPath=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/${model_name}.ms.out --warmUpLoopCount=1 --loopCount=1 --numThreads=1 >> "${run_benchmark_log_file}"
-        if [ $? = 0 ]; then
-            run_result='x86: '${model_name}'_awaretraining pass'
-            echo ${run_result} >> ${run_benchmark_result_file}
-        else
-            run_result='x86: '${model_name}'_awaretraining failed'
-            echo ${run_result} >> ${run_benchmark_result_file}
-            return 1
-        fi
-    done < ${models_tflite_awaretraining_config}
+                done < ${models_tflite_awaretraining_config}
 
-    # Run mindspore converted models:
-    while read line; do
-        model_name=${line}
+# Run mindspore converted models:
+        while read line; do
+                model_name=${line}
         if [[ $model_name == \#* ]]; then
-          continue
+                continue
+                        fi
+                        echo ${model_name} >> "${run_benchmark_log_file}"
+                        echo 'cd  '${convertor_path}'/mindspore-lite-'${version}'-runtime-x86-'${process_unit_x86} >> "${run_benchmark_log_file}"
+                        cd ${convertor_path}/mindspore-lite-${version}-runtime-x86-${process_unit_x86} || return 1
+                        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib;./benchmark/benchmark --modelPath='${ms_models_path}'/'${model_name}'.ms --inDataPath=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/'${model_name}'.ms.bin --calibDataPath=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/'${model_name}'.ms.out --warmUpLoopCount=1 --loopCount=1' >> "${run_benchmark_log_file}"
+                        export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib;./benchmark/benchmark --modelPath=${ms_models_path}/${model_name}.ms --inDataPath=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/${model_name}.ms.bin --calibDataPath=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/${model_name}.ms.out --warmUpLoopCount=1 --loopCount=1 --accuracyThreshold=1.5 >> "${run_benchmark_log_file}"
+                        if [ $? = 0 ]; then
+                                run_result='x86: '${model_name}' pass'
+                                        echo ${run_result} >> ${run_benchmark_result_file}
+                        else
+                                run_result='x86: '${model_name}' failed'
+                                        echo ${run_result} >> ${run_benchmark_result_file}
+#return 1
         fi
-        echo ${model_name} >> "${run_benchmark_log_file}"
-        echo 'cd  '${convertor_path}'/mindspore-lite-'${version}'-runtime-x86-'${process_unit_x86} >> "${run_benchmark_log_file}"
-        cd ${convertor_path}/mindspore-lite-${version}-runtime-x86-${process_unit_x86} || return 1
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib;./benchmark/benchmark --modelPath='${ms_models_path}'/'${model_name}'.ms --inDataPath=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/'${model_name}'.ms.bin --calibDataPath=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/'${model_name}'.ms.out --warmUpLoopCount=1 --loopCount=1' >> "${run_benchmark_log_file}"
-        export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./lib;./benchmark/benchmark --modelPath=${ms_models_path}/${model_name}.ms --inDataPath=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/${model_name}.ms.bin --calibDataPath=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/${model_name}.ms.out --warmUpLoopCount=1 --loopCount=1 --accuracyThreshold=1.5 >> "${run_benchmark_log_file}"
-        if [ $? = 0 ]; then
-            run_result='x86: '${model_name}' pass'
-            echo ${run_result} >> ${run_benchmark_result_file}
-        else
-            run_result='x86: '${model_name}' failed'
-            echo ${run_result} >> ${run_benchmark_result_file}
-            return 1
-        fi
-    done < ${models_mindspore_config}
+                done < ${models_mindspore_config}
 }
 
 # Run on arm64 platform:
 function Run_arm64() {
-    # Run tflite converted models:
-    while read line; do
-        model_name=${line}
+# Run tflite converted models:
+        while read line; do
+                model_name=${line}
         if [[ $model_name == \#* ]]; then
-          continue
+                continue
+                        fi
+                        echo ${model_name} >> "${run_benchmark_log_file}"
+                        echo 'cd  /data/local/tmp/benchmark_test' > adb_run_cmd.txt
+                        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelPath='${model_name}'.ms --inDataPath=/data/local/tmp/input_output/input/'${model_name}'.ms.bin --calibDataPath=/data/local/tmp/input_output/output/'${model_name}'.ms.out --warmUpLoopCount=1 --loopCount=1' >> "${run_benchmark_log_file}"
+                        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelPath='${model_name}'.ms --inDataPath=/data/local/tmp/input_output/input/'${model_name}'.ms.bin --calibDataPath=/data/local/tmp/input_output/output/'${model_name}'.ms.out --warmUpLoopCount=1 --loopCount=1' >> adb_run_cmd.txt
+                        adb -s ${device_id} shell < adb_run_cmd.txt >> "${run_benchmark_log_file}"
+                        if [ $? = 0 ]; then
+                                run_result='arm64: '${model_name}' pass'
+                                        echo ${run_result} >> ${run_benchmark_result_file}
+                        else
+                                run_result='arm64: '${model_name}' failed'
+                                        echo ${run_result} >> ${run_benchmark_result_file}
+#return 1
         fi
-        echo ${model_name} >> "${run_benchmark_log_file}"
-        echo 'cd  /data/local/tmp/benchmark_test' > adb_run_cmd.txt
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelPath='${model_name}'.ms --inDataPath=/data/local/tmp/input_output/input/'${model_name}'.ms.bin --calibDataPath=/data/local/tmp/input_output/output/'${model_name}'.ms.out --warmUpLoopCount=1 --loopCount=1' >> "${run_benchmark_log_file}"
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelPath='${model_name}'.ms --inDataPath=/data/local/tmp/input_output/input/'${model_name}'.ms.bin --calibDataPath=/data/local/tmp/input_output/output/'${model_name}'.ms.out --warmUpLoopCount=1 --loopCount=1' >> adb_run_cmd.txt
-        adb -s ${device_id} shell < adb_run_cmd.txt >> "${run_benchmark_log_file}"
-        if [ $? = 0 ]; then
-            run_result='arm64: '${model_name}' pass'
-            echo ${run_result} >> ${run_benchmark_result_file}
-        else
-            run_result='arm64: '${model_name}' failed'
-            echo ${run_result} >> ${run_benchmark_result_file}
-            return 1
+# run benchmark test without clib data
+#echo ${model_name}
+                echo 'cd  /data/local/tmp/benchmark_test' > adb_run_cmd.txt
+                echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelPath='${model_name}'.ms --warmUpLoopCount=1 --loopCount=2' >> "${run_benchmark_log_file}"
+                echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelPath='${model_name}'.ms --warmUpLoopCount=1 --loopCount=2' >> adb_run_cmd.txt
+                adb -s ${device_id} shell < adb_run_cmd.txt >> "${run_benchmark_log_file}"
+                if [ $? = 0 ]; then
+                        run_result='arm64: '${model_name}' pass'
+                                echo ${run_result} >> ${run_benchmark_result_file}
+                else
+                        run_result='arm64: '${model_name}' failed'
+                                echo ${run_result} >> ${run_benchmark_result_file}
+#return 1
         fi
-        # run benchmark test without clib data
-        #echo ${model_name}
-        echo 'cd  /data/local/tmp/benchmark_test' > adb_run_cmd.txt
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelPath='${model_name}'.ms --warmUpLoopCount=1 --loopCount=2' >> "${run_benchmark_log_file}"
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelPath='${model_name}'.ms --warmUpLoopCount=1 --loopCount=2' >> adb_run_cmd.txt
-        adb -s ${device_id} shell < adb_run_cmd.txt >> "${run_benchmark_log_file}"
-        if [ $? = 0 ]; then
-            run_result='arm64: '${model_name}' pass'
-            echo ${run_result} >> ${run_benchmark_result_file}
-        else
-            run_result='arm64: '${model_name}' failed'
-            echo ${run_result} >> ${run_benchmark_result_file}
-            return 1
-        fi
-	#sleep 1
-    done < ${models_tflite_config}
+#sleep 1
+                done < ${models_tflite_config}
 
-    # Run caffe converted models:
-    while read line; do
-        model_name=${line}
+# Run caffe converted models:
+        while read line; do
+                model_name=${line}
         if [[ $model_name == \#* ]]; then
-          continue
+                continue
+                        fi
+                        echo ${model_name} >> "${run_benchmark_log_file}"
+                        echo 'cd  /data/local/tmp/benchmark_test' > adb_run_cmd.txt
+                        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelPath='${model_name}'.ms --inDataPath=/data/local/tmp/input_output/input/'${model_name}'.ms.bin --calibDataPath=/data/local/tmp/input_output/output/'${model_name}'.ms.out --warmUpLoopCount=1 --loopCount=1' >> "${run_benchmark_log_file}"
+                        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelPath='${model_name}'.ms --inDataPath=/data/local/tmp/input_output/input/'${model_name}'.ms.bin --calibDataPath=/data/local/tmp/input_output/output/'${model_name}'.ms.out --warmUpLoopCount=1 --loopCount=1' >> adb_run_cmd.txt
+                        adb -s ${device_id} shell < adb_run_cmd.txt >> "${run_benchmark_log_file}"
+                        if [ $? = 0 ]; then
+                                run_result='arm64: '${model_name}' pass'
+                                        echo ${run_result} >> ${run_benchmark_result_file}
+                        else
+                                run_result='arm64: '${model_name}' failed'
+                                        echo ${run_result} >> ${run_benchmark_result_file}
+#return 1
         fi
-        echo ${model_name} >> "${run_benchmark_log_file}"
-        echo 'cd  /data/local/tmp/benchmark_test' > adb_run_cmd.txt
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelPath='${model_name}'.ms --inDataPath=/data/local/tmp/input_output/input/'${model_name}'.ms.bin --calibDataPath=/data/local/tmp/input_output/output/'${model_name}'.ms.out --warmUpLoopCount=1 --loopCount=1' >> "${run_benchmark_log_file}"
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelPath='${model_name}'.ms --inDataPath=/data/local/tmp/input_output/input/'${model_name}'.ms.bin --calibDataPath=/data/local/tmp/input_output/output/'${model_name}'.ms.out --warmUpLoopCount=1 --loopCount=1' >> adb_run_cmd.txt
-        adb -s ${device_id} shell < adb_run_cmd.txt >> "${run_benchmark_log_file}"
-        if [ $? = 0 ]; then
-            run_result='arm64: '${model_name}' pass'
-            echo ${run_result} >> ${run_benchmark_result_file}
-        else
-            run_result='arm64: '${model_name}' failed'
-            echo ${run_result} >> ${run_benchmark_result_file}
-            return 1
+# run benchmark test without clib data
+                echo ${model_name} >> "${run_benchmark_log_file}"
+                echo 'cd  /data/local/tmp/benchmark_test' > adb_run_cmd.txt
+                echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelPath='${model_name}'.ms --warmUpLoopCount=1 --loopCount=2' >> "${run_benchmark_log_file}"
+                echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelPath='${model_name}'.ms --warmUpLoopCount=1 --loopCount=2' >> adb_run_cmd.txt
+                adb -s ${device_id} shell < adb_run_cmd.txt >> "${run_benchmark_log_file}"
+                if [ $? = 0 ]; then
+                        run_result='arm64: '${model_name}' pass'
+                                echo ${run_result} >> ${run_benchmark_result_file}
+                else
+                        run_result='arm64: '${model_name}' failed'
+                                echo ${run_result} >> ${run_benchmark_result_file}
+#return 1
         fi
-        # run benchmark test without clib data
-        echo ${model_name} >> "${run_benchmark_log_file}"
-        echo 'cd  /data/local/tmp/benchmark_test' > adb_run_cmd.txt
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelPath='${model_name}'.ms --warmUpLoopCount=1 --loopCount=2' >> "${run_benchmark_log_file}"
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelPath='${model_name}'.ms --warmUpLoopCount=1 --loopCount=2' >> adb_run_cmd.txt
-        adb -s ${device_id} shell < adb_run_cmd.txt >> "${run_benchmark_log_file}"
-        if [ $? = 0 ]; then
-            run_result='arm64: '${model_name}' pass'
-            echo ${run_result} >> ${run_benchmark_result_file}
-        else
-            run_result='arm64: '${model_name}' failed'
-            echo ${run_result} >> ${run_benchmark_result_file}
-            return 1
-        fi
-	#sleep 1
-    done < ${models_caffe_config}
+#sleep 1
+                done < ${models_caffe_config}
 
-    # Run onnx converted models:
-    while read line; do
-        model_name=${line}
+# Run onnx converted models:
+        while read line; do
+                model_name=${line}
         if [[ $model_name == \#* ]]; then
-          continue
+                continue
+                        fi
+                        echo ${model_name} >> "${run_benchmark_log_file}"
+                        echo 'cd  /data/local/tmp/benchmark_test' > adb_run_cmd.txt
+                        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelPath='${model_name}'.ms --inDataPath=/data/local/tmp/input_output/input/'${model_name}'.ms.bin --calibDataPath=/data/local/tmp/input_output/output/'${model_name}'.ms.out --warmUpLoopCount=1 --loopCount=1' >> "${run_benchmark_log_file}"
+                        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelPath='${model_name}'.ms --inDataPath=/data/local/tmp/input_output/input/'${model_name}'.ms.bin --calibDataPath=/data/local/tmp/input_output/output/'${model_name}'.ms.out --warmUpLoopCount=1 --loopCount=1' >> adb_run_cmd.txt
+                        adb -s ${device_id} shell < adb_run_cmd.txt >> "${run_benchmark_log_file}"
+                        if [ $? = 0 ]; then
+                                run_result='arm64: '${model_name}' pass'
+                                        echo ${run_result} >> ${run_benchmark_result_file}
+                        else
+                                run_result='arm64: '${model_name}' failed'
+                                        echo ${run_result} >> ${run_benchmark_result_file}
+#return 1
         fi
-        echo ${model_name} >> "${run_benchmark_log_file}"
-        echo 'cd  /data/local/tmp/benchmark_test' > adb_run_cmd.txt
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelPath='${model_name}'.ms --inDataPath=/data/local/tmp/input_output/input/'${model_name}'.ms.bin --calibDataPath=/data/local/tmp/input_output/output/'${model_name}'.ms.out --warmUpLoopCount=1 --loopCount=1' >> "${run_benchmark_log_file}"
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelPath='${model_name}'.ms --inDataPath=/data/local/tmp/input_output/input/'${model_name}'.ms.bin --calibDataPath=/data/local/tmp/input_output/output/'${model_name}'.ms.out --warmUpLoopCount=1 --loopCount=1' >> adb_run_cmd.txt
-        adb -s ${device_id} shell < adb_run_cmd.txt >> "${run_benchmark_log_file}"
-        if [ $? = 0 ]; then
-            run_result='arm64: '${model_name}' pass'
-            echo ${run_result} >> ${run_benchmark_result_file}
-        else
-            run_result='arm64: '${model_name}' failed'
-            echo ${run_result} >> ${run_benchmark_result_file}
-            return 1
+# run benchmark test without clib data
+                echo ${model_name} >> "${run_benchmark_log_file}"
+                echo 'cd  /data/local/tmp/benchmark_test' > adb_run_cmd.txt
+                echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelPath='${model_name}'.ms --warmUpLoopCount=1 --loopCount=2' >> "{run_benchmark_log_file}"
+                echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelPath='${model_name}'.ms --warmUpLoopCount=1 --loopCount=2' >> adb_run_cmd.txt
+                adb -s ${device_id} shell < adb_run_cmd.txt >> "${run_benchmark_log_file}"
+                if [ $? = 0 ]; then
+                        run_result='arm64: '${model_name}' pass'
+                                echo ${run_result} >> ${run_benchmark_result_file}
+                else
+                        run_result='arm64: '${model_name}' failed'
+                                echo ${run_result} >> ${run_benchmark_result_file}
+#return 1
         fi
-        # run benchmark test without clib data
-        echo ${model_name} >> "${run_benchmark_log_file}"
-        echo 'cd  /data/local/tmp/benchmark_test' > adb_run_cmd.txt
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelPath='${model_name}'.ms --warmUpLoopCount=1 --loopCount=2' >> "{run_benchmark_log_file}"
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelPath='${model_name}'.ms --warmUpLoopCount=1 --loopCount=2' >> adb_run_cmd.txt
-        adb -s ${device_id} shell < adb_run_cmd.txt >> "${run_benchmark_log_file}"
-        if [ $? = 0 ]; then
-            run_result='arm64: '${model_name}' pass'
-            echo ${run_result} >> ${run_benchmark_result_file}
-        else
-            run_result='arm64: '${model_name}' failed'
-            echo ${run_result} >> ${run_benchmark_result_file}
-            return 1
-        fi
-	#sleep 1
-    done < ${models_onnx_config}
+#sleep 1
+                done < ${models_onnx_config}
 
-    # Run fp16 converted models:
-    while read line; do
-        model_name=${line}
+# Run fp16 converted models:
+        while read line; do
+                model_name=${line}
         if [[ $model_name == \#* ]]; then
-          continue
+                continue
+                        fi
+                        echo ${model_name} >> "${run_benchmark_log_file}"
+                        echo 'cd  /data/local/tmp/benchmark_test' > adb_run_cmd.txt
+                        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelPath='${model_name}'.ms --inDataPath=/data/local/tmp/input_output/input/'${model_name}'.ms.bin --calibDataPath=/data/local/tmp/input_output/output/'${model_name}'.ms.out --warmUpLoopCount=1 --loopCount=1 --fp16Priority=true --accuracyThreshold=5' >> "${run_benchmark_log_file}"
+                        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelPath='${model_name}'.ms --inDataPath=/data/local/tmp/input_output/input/'${model_name}'.ms.bin --calibDataPath=/data/local/tmp/input_output/output/'${model_name}'.ms.out --warmUpLoopCount=1 --loopCount=1 --fp16Priority=true --accuracyThreshold=5' >> adb_run_cmd.txt
+                        adb -s ${device_id} shell < adb_run_cmd.txt >> "${run_benchmark_log_file}"
+                        if [ $? = 0 ]; then
+                                run_result='arm64: '${model_name}' pass'
+                                        echo ${run_result} >> ${run_benchmark_result_file}
+                        else
+                                run_result='arm64: '${model_name}' failed'
+                                        echo ${run_result} >> ${run_benchmark_result_file}
+#return 1
         fi
-        echo ${model_name} >> "${run_benchmark_log_file}"
-        echo 'cd  /data/local/tmp/benchmark_test' > adb_run_cmd.txt
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelPath='${model_name}'.ms --inDataPath=/data/local/tmp/input_output/input/'${model_name}'.ms.bin --calibDataPath=/data/local/tmp/input_output/output/'${model_name}'.ms.out --warmUpLoopCount=1 --loopCount=1 --fp16Priority=true --accuracyThreshold=5' >> "${run_benchmark_log_file}"
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelPath='${model_name}'.ms --inDataPath=/data/local/tmp/input_output/input/'${model_name}'.ms.bin --calibDataPath=/data/local/tmp/input_output/output/'${model_name}'.ms.out --warmUpLoopCount=1 --loopCount=1 --fp16Priority=true --accuracyThreshold=5' >> adb_run_cmd.txt
-        adb -s ${device_id} shell < adb_run_cmd.txt >> "${run_benchmark_log_file}"
-        if [ $? = 0 ]; then
-            run_result='arm64: '${model_name}' pass'
-            echo ${run_result} >> ${run_benchmark_result_file}
-        else
-            run_result='arm64: '${model_name}' failed'
-            echo ${run_result} >> ${run_benchmark_result_file}
-            return 1
-        fi
-        # run benchmark test without clib data
-        echo ${model_name} >> "${run_benchmark_log_file}"
-        echo 'cd  /data/local/tmp/benchmark_test' > adb_run_cmd.txt
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelPath='${model_name}'.ms --warmUpLoopCount=1 --loopCount=2 --fp16Priority=true --accuracyThreshold=5' >> "${run_benchmark_log_file}"
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelPath='${model_name}'.ms --warmUpLoopCount=1 --loopCount=2 --fp16Priority=true --accuracyThreshold=5' >> adb_run_cmd.txt
-        adb -s ${device_id} shell < adb_run_cmd.txt >> "${run_benchmark_log_file}"
-        if [ $? = 0 ]; then
-            run_result='arm64: '${model_name}' pass'
-            echo ${run_result} >> ${run_benchmark_result_file}
-        else
-            run_result='arm64: '${model_name}' failed'
-	    echo ${run_result} >> ${run_benchmark_result_file}
-            return 1
+# run benchmark test without clib data
+                echo ${model_name} >> "${run_benchmark_log_file}"
+                echo 'cd  /data/local/tmp/benchmark_test' > adb_run_cmd.txt
+                echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelPath='${model_name}'.ms --warmUpLoopCount=1 --loopCount=2 --fp16Priority=true --accuracyThreshold=5' >> "${run_benchmark_log_file}"
+                echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelPath='${model_name}'.ms --warmUpLoopCount=1 --loopCount=2 --fp16Priority=true --accuracyThreshold=5' >> adb_run_cmd.txt
+                adb -s ${device_id} shell < adb_run_cmd.txt >> "${run_benchmark_log_file}"
+                if [ $? = 0 ]; then
+                        run_result='arm64: '${model_name}' pass'
+                                echo ${run_result} >> ${run_benchmark_result_file}
+                else
+                                run_result='arm64: '${model_name}' failed'
+                                echo ${run_result} >> ${run_benchmark_result_file}
+        #return 1
         fi
 	#sleep 1
     done < ${models_fp16_config}
@@ -292,7 +292,7 @@ function Run_arm64() {
         else
             run_result='arm64: '${model_name}' failed'
             echo ${run_result} >> ${run_benchmark_result_file}
-            return 1
+            #return 1
         fi
         # run benchmark test without clib data
         echo ${model_name} >> "${run_benchmark_log_file}"
@@ -306,7 +306,7 @@ function Run_arm64() {
         else
             run_result='arm64: '${model_name}' failed'
             echo ${run_result} >> ${run_benchmark_result_file}
-            return 1
+            #return 1
         fi
 	#sleep 1
     done < ${models_tflite_awaretraining_config}
