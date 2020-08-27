@@ -226,7 +226,8 @@ STATUS AwareQuantizer::DoQuantize() {
     }
     STATUS status;
     if (GetCNodeTType(*node) == schema::PrimitiveType_Conv2D ||
-        GetCNodeTType(*node) == schema::PrimitiveType_DepthwiseConv2D) {
+        GetCNodeTType(*node) == schema::PrimitiveType_DepthwiseConv2D ||
+        GetCNodeTType(*node) == schema::PrimitiveType_MatMul) {
       auto inputIndexes = node->inputIndex;
       if (inputIndexes.size() < 2) {
         MS_LOG(ERROR) << node->name.c_str()
@@ -350,15 +351,10 @@ STATUS AwareQuantizer::QuantConvBias(const mindspore::schema::MetaGraphT *graph,
   MS_ASSERT(graph->allTensors.size() > inputIndexes.at(2));
   auto &biasTensor = graph->allTensors.at(inputIndexes.at(2));
   MS_ASSERT(biasTensor != nullptr);
-  if (biasTensor->dataType != TypeId::kNumberTypeFloat) {
-    //    MS_LOGD("conv %s's bias data is not float", node->name.c_str());
-    return RET_OK;
-  }
-
   if (biasTensor->dataType == TypeId::kNumberTypeInt32) {
     return RET_OK;
   }
-  if (biasTensor->dataType != TypeId::kNumberTypeFloat) {
+  if (biasTensor->dataType != TypeId::kNumberTypeFloat && biasTensor->dataType != TypeId::kNumberTypeFloat32) {
     //    MS_LOGE("conv %s's bias data is not float", node->name.c_str());
     return RET_ERROR;
   }
@@ -433,8 +429,8 @@ STATUS AwareQuantizer::QuantConvWeight(const schema::MetaGraphT *subGraph,
   MS_ASSERT(node->quantParam.at(1)->param.front() != nullptr);
   vector<int8_t> qDatas(wShapeSize);
   auto weightQauntParam = GetTensorQuantParam(weightTensor);
-  if (weightTensor->dataType ==
-      TypeId::kNumberTypeFloat) {  // normal awareing quant
+  if (weightTensor->dataType == TypeId::kNumberTypeFloat ||
+        weightTensor->dataType == TypeId::kNumberTypeFloat32) {  // normal awareing quant
     auto *weightData = static_cast<float *>(oriWeightData);
     for (size_t j = 0; j < wShapeSize; j++) {
       qDatas[j] = QuantizeData<int8_t>(weightData[j], weightQauntParam.get());

@@ -17,9 +17,11 @@
 #include "src/ops/conv2d.h"
 #include <string>
 #include <memory>
+#include <map>
 #include "include/errorcode.h"
 #include "utils/log_adapter.h"
 #ifdef PRIMITIVE_WRITEABLE
+#include <float.h>
 #include "tools/converter/quantizer/quantize_util.h"
 #endif
 
@@ -30,6 +32,10 @@ int Conv2D::PadDown() const { return this->pad_d_; }
 int Conv2D::PadLeft() const { return this->pad_l_; }
 int Conv2D::PadRight() const { return this->pad_r_; }
 #ifdef PRIMITIVE_WRITEABLE
+static std::map<std::string, schema::ActivationType> kActivationTypeMap{
+  {"ReLU", schema::ActivationType_RELU},       {"ReLU6", schema::ActivationType_RELU6},
+  {"Sigmoid", schema::ActivationType_SIGMOID}
+};
 int Conv2D::GetFormat() const { return this->primitive_->value.AsConv2D()->format; }
 int Conv2D::GetGroup() const { return this->primitive_->value.AsConv2D()->group; }
 int Conv2D::GetChannelIn() const { return this->primitive_->value.AsConv2D()->channelIn; }
@@ -156,6 +162,13 @@ void Conv2D::PopulaterConv2DMultiGroup(const Primitive &prim, schema::PrimitiveT
     attr->padMode = schema::PadMode_NOTSET;
   }
 
+  if (prim.GetAttr("activation_name") != nullptr) {
+    std::string activate_name = GetValue<std::string>(prim.GetAttr("activation_name"));
+    attr->activationType = kActivationTypeMap[activate_name];
+  } else {
+    attr->activationType =schema::ActivationType_NO_ACTIVATION;
+  }
+
   int channel_mutiplier = 1;
   if (prim.GetAttr("channel_mutiplier") != nullptr) {
     channel_mutiplier = GetValue<int>(prim.GetAttr("channel_multiplier"));
@@ -213,6 +226,13 @@ void Conv2D::PopulaterConv2DSingleGroup(const Primitive &prim, schema::Primitive
   } else {
     attr->padMode = schema::PadMode_NOTSET;
   }
+
+  if (prim.GetAttr("activation_name") != nullptr) {
+    std::string activate_name = GetValue<std::string>(prim.GetAttr("activation_name"));
+    attr->activationType = kActivationTypeMap[activate_name];
+  } else {
+    attr->activationType =schema::ActivationType_NO_ACTIVATION;
+  }
   primitive->value.type = schema::PrimitiveType_Conv2D;
   primitive->value.value = attr.release();
 }
@@ -260,7 +280,6 @@ void Conv2D::PopulaterQuantParam(const Primitive &prim,
   vecInputQuantParam->emplace_back(quants);
 
   quants.clear();
-  int biasQuantSize = 0;
   auto filterMin = prim.GetAttr("filter_minq");
   auto filterMax = prim.GetAttr("filter_maxq");
   if (filterMin != nullptr && filterMax != nullptr) {
@@ -268,26 +287,27 @@ void Conv2D::PopulaterQuantParam(const Primitive &prim,
     auto filterMaxPtr = filterMax->cast<lite::tensor::TensorPtr>();
     float *minBuf = static_cast<float *>(filterMinPtr->Data());
     float *maxBuf = static_cast<float *>(filterMaxPtr->Data());
-    biasQuantSize = filterMinPtr->DataSize();
-    for (int i = 0; i < biasQuantSize; ++i) {
-      quantParam.min = *(minBuf++);
-      quantParam.max = *(maxBuf++);
-      quant::CalQuantizationParams(&quantParam, quantParam.min, quantParam.max, narrowRangeQuantParam,
-                                   numbitsRangeQuantParam);
-      quants.emplace_back(quantParam);
+    quantParam.min = FLT_MAX;
+    quantParam.max = FLT_MIN;
+    for (int i = 0; i < filterMinPtr->DataSize(); ++i) {
+      quantParam.min = (*(minBuf) < quantParam.min) ? (*minBuf) : quantParam.min;
+      quantParam.max = (*(maxBuf) > quantParam.max) ? (*maxBuf) : quantParam.max;
+      minBuf++;
+      maxBuf++;
     }
+    quant::CalQuantizationParams(&quantParam, quantParam.min, quantParam.max, narrowRangeQuantParam,
+                                 numbitsRangeQuantParam);
+    quants.emplace_back(quantParam);
     vecInputQuantParam->emplace_back(quants);
   }
 
   quants.clear();
-  for (int i = 0; i < biasQuantSize; ++i) {
-    quantParam.min = 0.0;
-    quantParam.max = 0.0;
-    quantParam.zeroPoint = 0;
+  quantParam.min = 0.0;
+  quantParam.max = 0.0;
+  quantParam.zeroPoint = 0;
+  quantParam.scale = vecInputQuantParam->at(0).at(0).scale * vecInputQuantParam->at(1).at(0).scale;
+  quants.emplace_back(quantParam);
 
-    quantParam.scale = vecInputQuantParam->at(0).at(0).scale * vecInputQuantParam->at(1).at(i).scale;
-    quants.emplace_back(quantParam);
-  }
   vecInputQuantParam->emplace_back(quants);
 
   quants.clear();
