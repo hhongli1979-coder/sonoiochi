@@ -85,6 +85,8 @@ class DynamicMemPoolBestFit {
   void FreeTensorMem(const DeviceMemPtr device_addr);
   // Release the real device memory.
   void ReleaseDeviceRes();
+  // Reset idle device memory in mem pool
+  virtual void ResetIdleDeviceMemory() {}
   // Display the information of memory block and memory buf.
   void DumpDynamicMemPoolInfo();
 
@@ -92,6 +94,7 @@ class DynamicMemPoolBestFit {
   size_t total_mem_statistics() const { return total_mem_statistics_; }
   size_t used_mem_statistics() const { return total_used_mem_statistics_; }
   size_t used_mem_peak_statistics() const { return used_mem_peak_statistics_; }
+  const SizeMapMemBuf &global_idle_mem_buf_map() const { return global_idle_mem_buf_map_; }
 
   // The related interface of device memory real operation, needs override by device type.
   virtual size_t AllocDeviceMem(size_t size, DeviceMemPtr *addr) = 0;

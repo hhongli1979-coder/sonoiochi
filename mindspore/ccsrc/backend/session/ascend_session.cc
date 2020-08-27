@@ -28,6 +28,7 @@
 #include "runtime/device/ascend/kernel_select_ascend.h"
 #include "runtime/device/ascend/kernel_build_ascend.h"
 #include "runtime/device/ascend/ascend_kernel_runtime.h"
+#include "runtime/device/ascend/ascend_memory_pool.h"
 #include "backend/optimizer/ascend/ascend_backend_optimization.h"
 #include "backend/optimizer/common/common_backend_optimization.h"
 #include "runtime/device/kernel_adjust.h"
@@ -109,6 +110,8 @@ void InsertMakeTupleForOutput(NotNull<KernelGraphPtr> root_graph) {
   root_graph->set_output(make_tuple);
 }
 }  // namespace
+
+AscendSession::~AscendSession() { device::ascend::AscendMemoryPool::GetInstance().ResetIdleDeviceMemory(); }
 
 GraphId AscendSession::CompileGraph(const AnfNodePtrList &lst, const AnfNodePtrList &outputs) {
   MS_LOG(INFO) << "Start";

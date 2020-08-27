@@ -37,7 +37,7 @@ enum GraphType : int { COMMON_GRAPH = 0, CONDITION_GRAPH = 1, BRANCH_START = 2, 
 class AscendSession : public SessionBasic {
  public:
   AscendSession() { final_graph_id_ = kInvalidGraphId; }
-  ~AscendSession() override = default;
+  ~AscendSession() override;
   void Init(uint32_t device_id) override {
     SessionBasic::Init(device_id);
     context_ = std::make_shared<Context>(kAscendDevice, device_id);
