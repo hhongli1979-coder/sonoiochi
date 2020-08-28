@@ -594,9 +594,9 @@ std::string ConvolutionOpenCLKernel::CodeGenWinograd36To4x4() {
 
   auto param = reinterpret_cast<ConvParameter *>(op_parameter_);
   if (param->act_type_ == ActType_Relu) {
-    code += "    acc = max(acc, (float4)(0.0f));\n";
+    code += "    acc = max(acc, (FLT4)(0.0f));\n";
   } else if (param->act_type_ == ActType_Relu6) {
-    code += "    acc = clamp(acc, (float4)(0.0f), (float4)(6.0f));\n";
+    code += "    acc = clamp(acc, (FLT4)(0.0f), (float4)(6.0f));\n";
   }
 
   code +=
