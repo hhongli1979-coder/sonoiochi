@@ -50,8 +50,6 @@ parser = argparse.ArgumentParser(description='Image classification')
 parser.add_argument('--dataset_path', type=str, default=None, help='Dataset path')
 parser.add_argument('--pretrain_ckpt', type=str, default=None, help='Pretrained checkpoint path for fine tune or \
     incremental learning')
-parser.add_argument('--ckpt_usage', tye=str, default=None, help='\"fine_tune\"or \"incremental_learn\"if to fine \
-    tune the after loading the ckpt')
 parser.add_argument('--device_target', type=str, default=None, help='run device_target')
 args_opt = parser.parse_args()
 
@@ -184,7 +182,7 @@ if __name__ == '__main__':
                                  config=config_gpu,
                                  device_target=args_opt.device_target,
                                  repeat_num=1,
-                                 batch_size=config_gpu.batch_sizeargs_opt.pre_trained)
+                                 batch_size=config_gpu.batch_size)
         step_size = dataset.get_dataset_size()
 
         # load the ckpt file to the network for fine tune or incremental leaning

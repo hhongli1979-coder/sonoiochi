@@ -44,7 +44,7 @@ run_ascend()
             --dataset_path=$5 \
             --pretrain_ckpt=$6 \
             --ckpt_usage=$7 \
-            --device_target=$1 &> ../train.log &  # dataset train folder
+            --platform=$1 &> ../train.log &  # dataset train folder
 }
 
 run_gpu()
@@ -76,7 +76,33 @@ run_gpu()
         --dataset_path=$4 \
         --pretrain_ckpt=$5 \
         --ckpt_usage=$6 \
-        --device_target=$1 \
+        --platform=$1 \
+        &> ../train.log &  # dataset train folder
+}
+
+run_cpu()
+{
+
+    if [ ! -d $4 ]
+    then
+        echo "error: DATASET_PATH=$4 is not a directory"
+    exit 1
+    fi
+
+    BASEPATH=$(cd "`dirname $0`" || exit; pwd)
+    export PYTHONPATH=${BASEPATH}:$PYTHONPATH
+    if [ -d "../train" ];
+    then
+        rm -rf ../train
+    fi
+    mkdir ../train
+    cd ../train || exit
+
+    python ${BASEPATH}/../train.py \
+        --dataset_path=$2 \
+        --pretrain_ckpt=$3 \
+        --ckpt_usage=$4 \
+        --platform=$1 \
         &> ../train.log &  # dataset train folder
 }
 
