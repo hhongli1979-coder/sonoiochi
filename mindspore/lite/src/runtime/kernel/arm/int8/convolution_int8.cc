@@ -43,12 +43,15 @@ void ConvolutionInt8CPUKernel::CheckSupportOptimize() {
   if (optimize_op_handler != nullptr) {
     dlerror();
     *(reinterpret_cast<void **>(&gemm_func_)) = dlsym(optimize_op_handler, "IndirectGemmInt8_optimize_handler");
+    *(reinterpret_cast<void **>(&gemm4x4_func_)) =
+      dlsym(optimize_op_handler, "IndirectGemmInt84x4Sdot_optimize_handler");
     auto dlopen_error = dlerror();
     if (dlopen_error != nullptr) {
       MS_LOG(ERROR) << "load gemm func failed! " << dlopen_error << ".";
       tile_num_ = 4;
       support_optimize_ = false;
       gemm_func_ = nullptr;
+      gemm4x4_func_ = nullptr;
     } else {
       // do nothing
     }
@@ -328,7 +331,7 @@ int ConvolutionInt8CPUKernel::RunImpl(int task_id) {
   if (support_optimize_) {
     ConvInt8Opt(reinterpret_cast<int8_t *>(nhwc4_input_), packed_input_, packed_weight_,
                 reinterpret_cast<int32_t *>(bias_data_), tmp_dst_, tmp_out_, output_addr, input_sum_, task_id,
-                conv_param_, gemm_func_);
+                conv_param_, gemm_func_, gemm4x4_func_);
   } else {
     ConvInt8(reinterpret_cast<int8_t *>(nhwc4_input_), packed_input_, packed_weight_,
              reinterpret_cast<int32_t *>(bias_data_), tmp_dst_, tmp_out_, output_addr, input_sum_, task_id,
@@ -399,7 +402,7 @@ kernel::LiteKernel *CpuConvInt8KernelCreator(const std::vector<lite::tensor::Ten
   int dilation_w = conv_param->dilation_w_;
   kernel::LiteKernel *kernel;
   if (kernel_h == 3 && kernel_w == 3 && stride_h == 1 && stride_w == 1 && dilation_h == 1 && dilation_w == 1) {
-    kernel = new (std::nothrow) kernel::Convolution3x3Int8CPUKernel(opParameter, inputs, outputs, ctx, primitive);
+    kernel = new (std::nothrow) kernel::ConvolutionInt8CPUKernel(opParameter, inputs, outputs, ctx, primitive);
   } else if (kernel_h == 1 && kernel_w == 1) {
     /* Convolution1x1Int8CPUKernel */
     kernel = new (std::nothrow) kernel::ConvolutionInt8CPUKernel(opParameter, inputs, outputs, ctx, primitive);

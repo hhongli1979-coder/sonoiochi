@@ -113,7 +113,7 @@ void IndirectGemmInt8(int8_t *dst, int32_t *tmp_dst, const int8_t *src, const in
 
 void IndirectGemmInt8Opt(int8_t *dst, int32_t *tmp_dst, const int8_t *src, const int8_t *weight, const int32_t *bias,
                          int ic4, size_t kernel_plane, size_t output_channel, const int32_t *input_sum,
-                         ConvParameter *conv_param, GEMM_FUNC gemm_func) {
+                         ConvParameter *conv_param, GEMM_FUNC gemm_func, GEMM4x4_FUNC gemm4x4_func) {
   int32_t *shift_before = conv_param->conv_quant_arg_.left_shift_;
   int32_t *shift_after = conv_param->conv_quant_arg_.right_shift_;
   int32_t *out_multiplier = conv_param->conv_quant_arg_.quant_multiplier_;
@@ -122,11 +122,16 @@ void IndirectGemmInt8Opt(int8_t *dst, int32_t *tmp_dst, const int8_t *src, const
   int32_t act_max = conv_param->conv_quant_arg_.out_act_max_[0];
   int oc4 = UP_DIV(output_channel, C4NUM);
   if (gemm_func != NULL) {
-#ifdef __aarch64__
+#ifdef ENABLE_ARM64
     size_t asymmetric = conv_param->conv_quant_arg_.asymmetric_ & FILTER_ASYMMETRIC;
     size_t per_channel = conv_param->conv_quant_arg_.per_channel_ & FILTER_PER_CHANNEL;
     gemm_func(dst, src, weight, bias, kernel_plane, ic4, output_channel, output_channel * sizeof(int8_t), input_sum,
               act_min, act_max, out_zp, out_multiplier, shift_before, shift_after, asymmetric, per_channel);
+#endif
+  } else if (gemm4x4_func != NULL) {
+#ifdef ENABLE_ARM64
+    gemm4x4_func(dst, src, weight, bias, kernel_plane, ic4, output_channel, output_channel * sizeof(int8_t), input_sum,
+                 act_min, act_max, out_zp, out_multiplier, shift_before, shift_after);
 #endif
   } else {
     int tile_num = conv_param->tile_num_;
@@ -310,7 +315,7 @@ void ConvInt8(int8_t *input_data, int8_t *packed_input, int8_t *packed_weight, c
 
 void ConvInt8Opt(int8_t *input_data, int8_t *packed_input, int8_t *packed_weight, const int32_t *bias_data,
                  int32_t *tmp_dst, int8_t *tmp_out, int8_t *output_data, int32_t *input_sum, int task_id,
-                 ConvParameter *conv_param, GEMM_FUNC gemm_func) {
+                 ConvParameter *conv_param, GEMM_FUNC gemm_func, GEMM4x4_FUNC gemm4x4_func) {
   int kernel_h = conv_param->kernel_h_;
   int kernel_w = conv_param->kernel_w_;
   int in_batch = conv_param->input_batch_;
@@ -323,6 +328,7 @@ void ConvInt8Opt(int8_t *input_data, int8_t *packed_input, int8_t *packed_weight
   int oc4 = UP_DIV(out_channel, C4NUM);
   int32_t input_zp = conv_param->conv_quant_arg_.input_quant_args_[0].zp_;
   int tile_n = conv_param->tile_num_;
+  int res_tile_n = C4NUM;
   int thread_count = conv_param->thread_num_;
   int output_count = out_h * out_w;
   int output_tile_count = UP_DIV(output_count, tile_n);
@@ -354,18 +360,31 @@ void ConvInt8Opt(int8_t *input_data, int8_t *packed_input, int8_t *packed_weight
       int tmp_dst_offset = task_id * tile_n * conv_param->output_channel_;
       memset(tmp_dst + tmp_dst_offset, 0, tmp_dst_size);
 
-      Im2ColPackUnitInt8Opt(input_data + in_batch_offset, gemm_input, real_cal_num, start_index, tmp_input_sum,
-                            conv_param);
       if (real_cal_num == tile_n) {
+        Im2ColPackUnitInt8Opt(input_data + in_batch_offset, gemm_input, real_cal_num, start_index, tmp_input_sum,
+                              conv_param);
         int8_t *gemm_output = output_data + out_offset;
         IndirectGemmInt8Opt(gemm_output, tmp_dst + tmp_dst_offset, gemm_input, packed_weight, bias_data, ic4,
-                            kernel_plane, out_channel, tmp_input_sum, conv_param, gemm_func);
+                            kernel_plane, out_channel, tmp_input_sum, conv_param, gemm_func, NULL);
       } else {
         // res part
+        Im2ColPackUnitTile4Int8Opt(input_data + in_batch_offset, gemm_input, start_index, tmp_input_sum, conv_param);
+
+        int tile_4_block = real_cal_num / C4NUM;
+        for (int i = 0; i < tile_4_block; ++i) {
+          int8_t *res_gemm_input = gemm_input + i * unit_size * res_tile_n;
+          int8_t *gemm_output = output_data + out_offset + i * res_tile_n * out_channel;
+          IndirectGemmInt8Opt(gemm_output, tmp_dst + tmp_dst_offset + i * res_tile_n * out_channel, res_gemm_input,
+                              packed_weight, bias_data, ic4, kernel_plane, out_channel, tmp_input_sum + i * C4NUM,
+                              conv_param, NULL, gemm4x4_func);
+        }
+        int res_num = real_cal_num - tile_4_block * C4NUM;
         int8_t *tmp_out_ptr = tmp_out + task_id * tile_n * out_channel;
-        IndirectGemmInt8Opt(tmp_out_ptr, tmp_dst + tmp_dst_offset, gemm_input, packed_weight, bias_data, ic4,
-                            kernel_plane, out_channel, tmp_input_sum, conv_param, gemm_func);
-        memcpy(output_data + out_offset, tmp_out_ptr, real_cal_num * out_channel);
+        int8_t *res_gemm_input = gemm_input + tile_4_block * unit_size * res_tile_n;
+        IndirectGemmInt8Opt(tmp_out_ptr, tmp_dst + tmp_dst_offset + tile_4_block * res_tile_n * out_channel,
+                            res_gemm_input, packed_weight, bias_data, ic4, kernel_plane, out_channel,
+                            tmp_input_sum + tile_4_block * C4NUM, conv_param, NULL, gemm4x4_func);
+        memcpy(output_data + out_offset + tile_4_block * res_tile_n * out_channel, tmp_out_ptr, res_num * out_channel);
       }
     }
   }

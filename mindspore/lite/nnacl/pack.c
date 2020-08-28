@@ -412,6 +412,81 @@ void Im2ColPackUnitInt8(const int8_t *input_data, int8_t *packed_input, int real
   }  // tile num loop
 }
 
+void Im2ColPackUnitTile4Int8Opt(const int8_t *input_data, int8_t *packed_input, int block_index, int32_t *input_sum,
+                                ConvParameter *conv_param) {
+  // input format : nhwc
+  int tile_num = C4NUM;
+  QuantArg *filter_arg = conv_param->conv_quant_arg_.filter_quant_args_;
+  int kernel_h = conv_param->kernel_h_;
+  int kernel_w = conv_param->kernel_w_;
+  int stride_h = conv_param->stride_h_;
+  int stride_w = conv_param->stride_w_;
+  int pad_h = conv_param->pad_u_;
+  int pad_w = conv_param->pad_l_;
+  int dilation_h = conv_param->dilation_h_;
+  int dilation_w = conv_param->dilation_w_;
+  int in_channel = conv_param->input_channel_;
+  int in_h = conv_param->input_h_;
+  int in_w = conv_param->input_w_;
+  int ic4 = UP_DIV(in_channel, C4NUM);
+  int oc4 = UP_DIV(conv_param->output_channel_, C4NUM);
+  int out_w = conv_param->output_w_;
+  int block_size = kernel_h * kernel_w;
+
+  for (int i = 0; i < 24; i++) {
+    int tile_block = i / C4NUM;
+    int tile_block_res = i % C4NUM;
+    int out_tile_block_offset = tile_block * C4NUM * block_size * ic4 * C4NUM + tile_block_res * C4NUM;
+    int block_start = block_index + i;
+    int input_h = block_start / out_w * stride_h - pad_h;
+    int input_w = block_start % out_w * stride_w - pad_w;
+    for (int j = 0; j < kernel_h; j++) {
+      int input_y = input_h + j * dilation_h;
+      if (input_y < 0 || input_y >= in_h) {
+        continue;
+      }
+      int input_y_stride = input_y * in_w * ic4 * C4NUM;
+      for (int n = 0; n < kernel_w; n++) {
+        int input_x = input_w + n * dilation_w;
+        if (input_x < 0 || input_x >= in_w) {
+          continue;
+        }
+        int input_x_stride = input_y_stride + input_x * ic4 * C4NUM;
+        int input_plane_offset = (j * kernel_w + n) * tile_num * C4NUM * ic4 + out_tile_block_offset;
+        for (int m = 0; m < ic4; m++) {
+          int channel_block_stride = input_x_stride + m * C4NUM;
+          int channel_block_offset = input_plane_offset + m * tile_num * C4NUM;
+          for (int k = 0; k < C4NUM; k++) {
+            (packed_input + channel_block_offset)[k] = (input_data + channel_block_stride)[k];
+          }
+        }  // channel_block loop
+      }    // kernel_w loop
+    }      // kernel_h loop
+    int32_t input_accumulator = 0;
+    for (int j = 0; j < block_size; j++) {
+      int block_offset = j * tile_num * ic4 * C4NUM + out_tile_block_offset;
+      for (int c = 0; c < ic4; c++) {
+        int ic4_offset = block_offset + c * tile_num * C4NUM;
+        for (int k = 0; k < C4NUM; ++k) {
+          input_accumulator += (packed_input + ic4_offset)[k];
+        }
+      }
+    }
+    if (!(conv_param->conv_quant_arg_.asymmetric_ & FILTER_ASYMMETRIC)) {
+      continue;
+    } else if ((conv_param->conv_quant_arg_.asymmetric_ & FILTER_ASYMMETRIC) &&
+               (conv_param->conv_quant_arg_.per_channel_ & FILTER_PER_CHANNEL)) {
+      int cal_num_offset = i * oc4 * C4NUM;
+      for (int l = 0; l < conv_param->output_channel_; ++l) {
+        input_sum[cal_num_offset + l] = input_accumulator * filter_arg[l].zp_;
+      }
+    } else if ((conv_param->conv_quant_arg_.asymmetric_ & FILTER_ASYMMETRIC) &&
+               !(conv_param->conv_quant_arg_.per_channel_ & FILTER_PER_CHANNEL)) {
+      input_sum[i] = input_accumulator * filter_arg[0].zp_;
+    }
+  }  // tile num loop
+}
+
 void Im2ColPackUnitInt8Opt(const int8_t *input_data, int8_t *packed_input, int real_cal_num, int block_index,
                            int32_t *input_sum, ConvParameter *conv_param) {
   // input format : nhwc
