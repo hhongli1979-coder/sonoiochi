@@ -18,12 +18,15 @@ train alexnet and get network model files(.ckpt) :
 python train.py --data_path /YourDataPath
 """
 
+import random
 import argparse
+import numpy as np
 from src.config import alexnet_cfg as cfg
 from src.dataset import create_dataset_cifar10
 from src.generator_lr import get_lr
 from src.alexnet import AlexNet
 import mindspore.nn as nn
+from mindspore import dataset as de
 from mindspore import context
 from mindspore import Tensor
 from mindspore.train import Model
@@ -40,6 +43,10 @@ if __name__ == "__main__":
                         path where the trained ckpt file')
     parser.add_argument('--dataset_sink_mode', type=bool, default=True, help='dataset_sink_mode is False or True')
     args = parser.parse_args()
+
+    random.seed(1)
+    np.random.seed(1)
+    de.config.set_seed(1)
 
     context.set_context(mode=context.GRAPH_MODE, device_target=args.device_target)
 
