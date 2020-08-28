@@ -34,7 +34,6 @@ from mindspore.train.model import Model
 from mindspore.context import ParallelMode
 from mindspore.train.callback import ModelCheckpoint, CheckpointConfig, Callback
 from mindspore.train.loss_scale_manager import FixedLossScaleManager
-from mindspore.train.serialization import load_checkpoint, load_param_into_net
 from mindspore.communication.management import init, get_group_size, get_rank
 import mindspore.dataset.engine as de
 
@@ -42,6 +41,7 @@ from src.dataset import create_dataset
 from src.lr_generator import get_lr
 from src.config import config_gpu, config_ascend
 from src.mobilenetV2 import mobilenet_v2
+from src.net_utils import load_ckpt
 
 random.seed(1)
 np.random.seed(1)
@@ -49,7 +49,10 @@ de.config.set_seed(1)
 
 parser = argparse.ArgumentParser(description='Image classification')
 parser.add_argument('--dataset_path', type=str, default=None, help='Dataset path')
-parser.add_argument('--pre_trained', type=str, default=None, help='Pretrained checkpoint path')
+parser.add_argument('--pretrain_ckpt', type=str, default=None, help='Pretrained checkpoint path for fine tune or \
+    incremental learning')
+parser.add_argument('--ckpt_usage', tye=str, default=None, help='\"fine_tune\"or \"incremental_learn\"if to fine \
+    tune the after loading the ckpt')
 parser.add_argument('--device_target', type=str, default=None, help='run device_target')
 args_opt = parser.parse_args()
 
@@ -168,6 +171,7 @@ if __name__ == '__main__':
 
         # define network
         net = mobilenet_v2(num_classes=config_gpu.num_classes, device_target="GPU")
+
         # define loss
         if config_gpu.label_smooth > 0:
             loss = CrossEntropyWithLabelSmooth(smooth_factor=config_gpu.label_smooth,
@@ -181,12 +185,12 @@ if __name__ == '__main__':
                                  config=config_gpu,
                                  device_target=args_opt.device_target,
                                  repeat_num=1,
-                                 batch_size=config_gpu.batch_size)
+                                 batch_size=config_gpu.batch_sizeargs_opt.pre_trained)
         step_size = dataset.get_dataset_size()
-        # resume
-        if args_opt.pre_trained:
-            param_dict = load_checkpoint(args_opt.pre_trained)
-            load_param_into_net(net, param_dict)
+
+        # load the ckpt file to the network for fine tune or incremental leaning
+        if args_opt.pretrain_ckpt:
+            load_ckpt(network=net, pretrain_ckpt_path=args_opt.pretrain_ckpt, ckpt_usage=args_opt.ckpt_usage)
 
         # get learning rate
         loss_scale = FixedLossScaleManager(
@@ -246,9 +250,9 @@ if __name__ == '__main__':
                                  repeat_num=1,
                                  batch_size=config_ascend.batch_size)
         step_size = dataset.get_dataset_size()
-        if args_opt.pre_trained:
-            param_dict = load_checkpoint(args_opt.pre_trained)
-            load_param_into_net(net, param_dict)
+        # load the ckpt file to the network for fine tune or incremental leaning
+        if args_opt.pretrain_ckpt:
+            load_ckpt(network=net, pretrain_ckpt_path=args_opt.pretrain_ckpt, ckpt_usage=args_opt.ckpt_usage)
 
         loss_scale = FixedLossScaleManager(
             config_ascend.loss_scale, drop_overflow_update=False)

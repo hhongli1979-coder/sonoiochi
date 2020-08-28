@@ -65,17 +65,18 @@ For FP16 operators, if the input data type is FP32, the backend of MindSpore wil
 ## [Script and sample code](#contents)
 
 ```python
-├── MobileNetV2        
-  ├── Readme.md     # descriptions about MobileNetV2                 
-  ├── scripts 
-  │   ├──run_train.sh   # shell script for train               
-  │   ├──run_eval.sh    # shell script for evaluation                
-  ├── src                              
-  │   ├──config.py      # parameter configuration               
+├── MobileNetV2
+  ├── Readme.md     # descriptions about MobileNetV2
+  ├── scripts
+  │   ├──run_train.sh   # shell script for train with Ascend or GPU
+  │   ├──run_eval.sh    # shell script for evaluation with Ascend or GPU
+  ├── src
+  │   ├──config.py      # parameter configuration
   │   ├──dataset.py     # creating dataset
   │   ├──launch.py      # start python script
-  │   ├──lr_generator.py     # learning rate config                            
+  │   ├──lr_generator.py     # learning rate config
   │   ├──mobilenetV2.py      # MobileNetV2 architecture
+  │   ├──net_utils.py        # net utils to load ckpt_file for fine tune or incremental learn
   ├── train.py      # training script
   ├── eval.py       #  evaluation script
 ```
@@ -87,8 +88,8 @@ For FP16 operators, if the input data type is FP32, the backend of MindSpore wil
 
 You can start training using python or shell scripts. The usage of shell scripts as follows:
 
-- Ascend: sh run_train.sh Ascend [DEVICE_NUM] [VISIABLE_DEVICES(0,1,2,3,4,5,6,7)] [RANK_TABLE_FILE] [DATASET_PATH] [CKPT_PATH]
-- GPU: sh run_trian.sh GPU [DEVICE_NUM] [VISIABLE_DEVICES(0,1,2,3,4,5,6,7)] [DATASET_PATH]
+- Ascend: sh run_train.sh Ascend [DEVICE_NUM] [VISIABLE_DEVICES(0,1,2,3,4,5,6,7)] [RANK_TABLE_FILE] [DATASET_PATH] [CKPT_PATH] [CKPT_USAGE]
+- GPU: sh run_trian.sh GPU [DEVICE_NUM] [VISIABLE_DEVICES(0,1,2,3,4,5,6,7)] [DATASET_PATH] [CKPT_USAGE]
 
 ### Launch
 
@@ -99,7 +100,7 @@ You can start training using python or shell scripts. The usage of shell scripts
       GPU: python train.py --dataset_path ~/imagenet/train/ --device_targe GPU
 
   shell:
-      Ascend: sh run_train.sh Ascend 8 0,1,2,3,4,5,6,7 hccl_config.json ~/imagenet/train/ mobilenet_199.ckpt
+      Ascend: sh run_train.sh Ascend 8 0,1,2,3,4,5,6,7 hccl_config.json ~/imagenet/train/ mobilenet_199.ckpt incremental_learn
       GPU: sh run_train.sh GPU 8 0,1,2,3,4,5,6,7 ~/imagenet/train/
 ```
 
