@@ -103,6 +103,15 @@ void TbeKernelSelect::GetCommonPatternKernelInfo(const OpInfo &op_info) {
   // create kernel build info from opinfo
   size_t kernel_build_info_num =
     inputs_info.empty() ? outputs_info[0]->dtypes().size() : inputs_info[0]->dtypes().size();
+  bool tile_change = false;
+  if (AnfAlgo::GetCNodeName(cnode_ptr_) == prim::kPrimTile->name()) {
+    auto shape = AnfAlgo::GetPrevNodeOutputInferShape(cnode_ptr_, 0);
+    if (shape.size() == 4) {
+      if (shape[3] == 1 && shape[2] == 1 && shape[1] == 1) {
+        tile_change = true;
+      }
+    }
+  }
   for (size_t kernel_build_info_index = 0; kernel_build_info_index < kernel_build_info_num; ++kernel_build_info_index) {
     auto builder = KernelBuildInfo::KernelBuildInfoBuilder();
     SetTbeBuildCommonInfo(op_info, &builder);
@@ -126,7 +135,11 @@ void TbeKernelSelect::GetCommonPatternKernelInfo(const OpInfo &op_info) {
       break;
     }
     builder.SetOutputsDeviceType(outputs_device_type);
-    builder.SetOutputsFormat(outputs_format);
+    if (tile_change) {
+      builder.SetOutputsFormat({kOpFormat_NC1HWC0});
+    } else {
+      builder.SetOutputsFormat(outputs_format);
+    }
     builder.SetOutputsReshapeType(outputs_reshape_type);
     kernel_info_list_->emplace_back(builder.Build());
   }
