@@ -16,6 +16,7 @@
 from mindspore.parallel._utils import (_get_device_num, _get_mirror_mean,
                                        _get_parallel_mode)
 from mindspore.train.parallel_utils import ParallelMode
+from mindspore.common.api import ms_function
 from ...common import dtype as mstype
 from ...common.parameter import Parameter, ParameterTuple
 from ...ops import composite as C
@@ -288,6 +289,7 @@ class _VirtualDatasetCell(Cell):
         self._backbone = backbone
         self._virtual_dataset = _VirtualDataset()
 
+    @ms_function
     def construct(self, data, label):
         data_, label_ = self._virtual_dataset(data, label)
         return self._backbone(data_, label_)
