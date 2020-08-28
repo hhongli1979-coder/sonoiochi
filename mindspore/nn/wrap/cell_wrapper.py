@@ -185,63 +185,22 @@ class TrainOneStepCell(Cell):
         self.grad = C.GradOperation(get_by_list=True, sens_param=True)
         self.sens = sens
         self.reducer_flag = False
-        self.grad_reducer = None
+        self.grad_reducer = F.identity
         parallel_mode = _get_parallel_mode()
         if parallel_mode in (ParallelMode.DATA_PARALLEL, ParallelMode.HYBRID_PARALLEL):
             self.reducer_flag = True
         if self.reducer_flag:
-            mean = _get_mirror_mean()
-            degree = _get_device_num()
-            self.grad_reducer = DistributedGradReducer(optimizer.parameters, mean, degree)
+            self.mean = _get_mirror_mean()
+            self.degree = _get_device_num()
+            self.grad_reducer = DistributedGradReducer(self.weights, self.mean, self.degree)
 
     def construct(self, *inputs):
         weights = self.weights
         loss = self.network(*inputs)
         sens = P.Fill()(P.DType()(loss), P.Shape()(loss), self.sens)
         grads = self.grad(self.network, weights)(*inputs, sens)
-        if self.reducer_flag:
-            # apply grad reducer on grads
-            grads = self.grad_reducer(grads)
+        grads = self.grad_reducer(grads)
         return F.depend(loss, self.optimizer(grads))
-
-
-class DataWrapper(Cell):
-    """
-    Network training package class for dataset.
-
-    DataWrapper wraps the input network with a dataset which automatically fetches data with 'GetNext'
-    function from the dataset channel 'queue_name' and does forward computation in the construct function.
-
-    Args:
-        network (Cell): The training network for dataset.
-        dataset_types (list): The type of dataset. The list contains the types of the inputs.
-        dataset_shapes (list): The shapes of dataset. The list contains multiple sublists that describe
-            the shape of the inputs.
-        queue_name (str): The identification of dataset channel which specifies the dataset channel to supply
-            data for the network.
-
-    Outputs:
-        Tensor, network output whose shape depends on the network.
-
-    Examples:
-        >>> # call create_dataset function to create a regular dataset, refer to mindspore.dataset
-        >>> train_dataset = create_dataset()
-        >>> dataset_helper = mindspore.DatasetHelper(train_dataset)
-        >>> net = Net()
-        >>> net = DataWrapper(net, *(dataset_helper.types_shapes()), train_dataset.queue_name)
-    """
-
-    def __init__(self, network, dataset_types, dataset_shapes, queue_name):
-        super(DataWrapper, self).__init__(auto_prefix=False, flags=network.get_flags())
-        # Also copy the flag in `network` construct
-        flags = getattr(network.__class__.construct, "_mindspore_flags", {})
-        self.add_flags(**flags)
-        self.get_next = P.GetNext(dataset_types, dataset_shapes, len(dataset_types), queue_name)
-        self.network = network
-
-    def construct(self):
-        outputs = self.get_next()
-        return self.network(*outputs)
 
 
 class GetNextSingleOp(Cell):
