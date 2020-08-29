@@ -25,11 +25,10 @@ from mindspore.train.loss_scale_manager import FixedLossScaleManager
 from src.dataset import create_dataset, extract_features
 from src.lr_generator import get_lr
 from src.config import set_config
-from src.mobilenetV2 import MobileNetV2Backbone, MobileNetV2Head, mobilenet_v2
-from src.models import load_ckpt
+
 from src.args import train_parse_args
 from src.utils import set_random_seed, context_device_init, switch_precision
-from src.models import CrossEntropyWithLabelSmooth
+from src.models import CrossEntropyWithLabelSmooth, define_net
 
 set_random_seed(1)
 
@@ -38,37 +37,27 @@ if __name__ == '__main__':
     config = set_config(args_opt)
     start = time.time()
 
-    # train on CPU, GPU or Ascend
     print(f"train args: {args_opt}\ncfg: {config}")
-    if args_opt.platform == "Ascend":
-        print(f"parallel args: rank_id {config.rank_id}, device_id {config.device_id}, rank_size {config.rank_size}")
 
     #set context and device init
     context_device_init(config)
 
-    # define network
-    feature_net = MobileNetV2Backbone(platform=args_opt.platform)
-    head_net = MobileNetV2Head(input_channel=feature_net.out_channel, num_classes=config.num_classes)
+    # define network 
+    backbone_net, head_net, net = define_net(args_opt, config)
 
-    # load the ckpt file to the network for fine tune or incremental leaning
-    if args_opt.pretrain_ckpt:
-        if args_opt.ckpt_usage == "fine_tune":
-            net = mobilenet_v2(feature_net, head_net)
-            load_ckpt(net, args.pretrain_ckpt)
-        elif args_opt.ckpt_usage == "incremental_learn":
-            load_ckpt(feature_net, args.pretrain_ckpt, trainable=False)
-            load_ckpt(head_net, args.pretrain_ckpt)
-            net = mobilenet_v2(feature_net, classify_net)
-        else:
-            raise ValueError("must input the usage of pretrain_ckpt when the pretrain_ckpt isn't None")
-
-    if args_opt.platform == "CPU":
-        features_path = args_opt.dataset_path + '_features'
-        step_size = extract_features(extract_net, args_opt.dataset_path, config, features_path)
+    # CPU only support "incremental_learn"
+    if args_opt.train_method == "incremental_learn":
+        step_size = extract_features(backbone_net, args_opt.dataset_path, config)
         net = head_net
 
-    if args_opt.platform == "Ascend":
-        switch_precision(net, mstype.float16)
+    elif args_opt.train_method == "fine_tune":
+        if args_opt.platform == "CPU":
+            raise ValueError("Currently, CPU only support \"incremental_learn\", not \"fine_tune\".")
+        dataset = create_dataset(dataset_path=args_opt.dataset_path, do_train=True, config=config)
+        step_size = dataset.get_dataset_size()
+
+    # Currently, only GPU support switch precision.
+    switch_precision(net, mstype.float16, config)
 
     # define loss
     if config_ascend.label_smooth > 0:
@@ -80,10 +69,6 @@ if __name__ == '__main__':
 
     epoch_size = config_ascend.epoch_size
 
-    if args_opt.platform in ("GPU", "Ascend"):
-        dataset = create_dataset(dataset_path=args_opt.dataset_path, do_train=True, config=config)
-        step_size = dataset.get_dataset_size()
-
     # get learning rate
     lr = Tensor(get_lr(global_step=0,
                        lr_init=0,
@@ -93,7 +78,7 @@ if __name__ == '__main__':
                        total_epochs=epoch_size,
                        steps_per_epoch=step_size))
 
-    if args_opt.platform == "CPU":
+    if args_opt.train_method == "incremental_learn":
         opt = Momentum(filter(lambda x: x.requires_grad, net.get_parameters()), lr, config.momentum, config.weight_decay)
         model = Model(net, loss_fn=loss, optimizer=opt)
         network = model._train_network
@@ -111,7 +96,7 @@ if __name__ == '__main__':
             epoch_mseconds = (time.time()-epoch_start) * 1000
             per_step_mseconds = epoch_mseconds / step_size
             print("\r epoch[{}], iter[{}] cost: {:5.3f}, per step time: {:5.3f}, avg loss: {:5.3f}, lr: {:5.4f}"\
-                .format(epoch + 1, step_step, epoch_mseconds, per_step_mseconds, np.mean(np.array(losses)), \
+            .format(epoch + 1, step_step, epoch_mseconds, per_step_mseconds, np.mean(np.array(losses)), \
                 lr[(i+1)*step_size - 1]), end="")
             if (i + 1) % config.save_checkpoint_epochs == 0:
                 _exec_save_checkpoint(network, os.path.join(config.save_checkpoint_path, f"mobilenetv2_head_{i+1}.ckpt"\

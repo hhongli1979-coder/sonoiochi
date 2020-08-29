@@ -26,11 +26,12 @@ from mindspore.dataset import engine as de
 
 from src.models import Monitor
 
-def switch_precision(net, data_type=mstype.float16):
-    net.to_float(data_type)
-    for _, cell in net.cells_and_names():
-        if isinstance(cell, nn.Dense):
-            cell.to_float(mstype.float32)
+def switch_precision(net, data_type=mstype.float16, config=config):
+    if config.platform == "Ascend":
+        net.to_float(data_type)
+        for _, cell in net.cells_and_names():
+            if isinstance(cell, nn.Dense):
+                cell.to_float(mstype.float32)
 
 # def init_device(config):
 #     if (config.platform == "Ascend" and config.run_distribute) or (config.platform == "GPU"):

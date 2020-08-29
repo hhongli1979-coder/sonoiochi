@@ -39,19 +39,21 @@ def launch_parse_args():
     return launch_args
 
 def train_parse_args():
-    train_parser = argparse.ArgumentParser(description='Image classification')
+    train_parser = argparse.ArgumentParser(description='Image classification trian')
     train_parser.add_argument('--dataset_path', type=str, required=True, help='Dataset path')
     train_parser.add_argument('--platform', type=str, default="Ascend", choices=("Ascend", "GPU", "CPU"), \
         help='run platform, only support GPU, CPU and Ascend')
     train_parser.add_argument('--pretrain_ckpt', type=str, default=None, help='Pretrained checkpoint path \
         for fine tune or incremental learning')
-    train_parser.add_argument('--ckpt_usage', tye=str, choices=(None, "fine_tune", "incremental_learn"), \
-        help='\"fine_tune\"or \"incremental_learn\" if to fine tune the after loading the ckpt')
+    train_parser.add_argument('--train_method', tye=str, choices=("train", "fine_tune", "incremental_learn"), \
+        help="\"fine_tune\"or \"incremental_learn\" if to fine tune the after loading the ckpt, \"train\" to \
+        train from initialization model")
+
     train_args = train_parser.parse_args()
     return train_args
 
 def eval_parse_args():
-    eval_parser = argparse.ArgumentParser(description='Image classification')
+    eval_parser = argparse.ArgumentParser(description='Image classification eval')
     eval_parser.add_argument('--dataset_path', type=str, required=True, help='Dataset path')
     eval_parser.add_argument('--platform', type=str, default="Ascend", choices=("Ascend", "GPU", "CPU"), \
         help='run platform, only support GPU, CPU and Ascend')
@@ -62,5 +64,6 @@ def eval_parse_args():
     eval_parser.add_argument('--head_ckpt', type=str, default=None, help='Pretrained checkpoint path \
         for fine tune or incremental learning')
     eval_args = train_parser.parse_args()
+
     return eval_args
     

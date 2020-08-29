@@ -91,9 +91,10 @@ def create_dataset(dataset_path, do_train, config, repeat_num=1):
 
     return ds
 
-def extract_features(net, dataset_path, config, features_path):
-    shutil.rmtree(path)
-    os.mkddir(path)
+def extract_features(net, dataset_path, config):
+    features_path = args_opt.dataset_path + '_features'
+    shutil.rmtree(features_path)
+    os.mkddir(features_path)
     dataset = create_dataset(dataset_path=dataset_path,
                              do_train=False,
                              config=config,
