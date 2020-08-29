@@ -92,6 +92,17 @@ def vm_impl_tanh(self):
     return vm_impl
 
 
+@vm_impl_getters.register(P.StandardNormal)
+def vm_impl_random_norm(self):
+    """Generate vm_impl function for StandardNormal"""
+
+    def vm_impl(shape):
+        # pylint: disable=unused-argument
+        return Tensor(vm.random_norm(shape))
+
+    return vm_impl
+
+
 @vm_impl_getters.register(P.FusedBatchNorm)
 def vm_impl_fused_batch_norm(self):
     """Generate vm_impl function for FusedBatchNorm"""

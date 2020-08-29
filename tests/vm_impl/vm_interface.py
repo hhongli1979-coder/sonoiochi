@@ -24,6 +24,7 @@ class Vm:
 vm = Vm()
 setattr(vm, 'avg_pooling', avg_pooling)
 setattr(vm, 'avg_pool_grad', avg_pool_grad)
+setattr(vm, 'random_norm', random_norm)
 setattr(vm, 'batch_norm', batch_norm)
 setattr(vm, 'batch_norm_grad', batch_norm_grad)
 setattr(vm, 'col2im', col2im)
