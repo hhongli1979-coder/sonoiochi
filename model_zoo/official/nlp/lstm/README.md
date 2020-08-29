@@ -138,29 +138,29 @@ config.py:
 ## [Dataset Preparation](#contents)
 - Download the dataset aclImdb_v1.
 
-> Unzip the aclImdb_v1 dataset to any path you want and the folder structure should be as follows:
-> ```
-> .
-> ├── train  # train dataset
-> └── test   # infer dataset
-> ```
+  Unzip the aclImdb_v1 dataset to any path you want and the folder structure should be as follows:
+  ```
+  .
+  ├── train  # train dataset
+  └── test   # infer dataset
+  ```
 
 - Download the GloVe file.
 
-> Unzip the glove.6B.zip to any path you want and the folder structure should be as follows:
-> ```
-> .
-> ├── glove.6B.100d.txt
-> ├── glove.6B.200d.txt
-> ├── glove.6B.300d.txt    # we will use this one later.
-> └── glove.6B.50d.txt
-> ```
+  Unzip the glove.6B.zip to any path you want and the folder structure should be as follows:
+  ```
+  .
+  ├── glove.6B.100d.txt
+  ├── glove.6B.200d.txt
+  ├── glove.6B.300d.txt    # we will use this one later.
+  └── glove.6B.50d.txt
+  ```
 
-> Adding a new line at the beginning of the file which named `glove.6B.300d.txt`.
-> It means reading a total of 400,000 words, each represented by a 300-latitude word vector.
-> ```
-> 400000    300
-> ```
+  Adding a new line at the beginning of the file which named `glove.6B.300d.txt`.
+  It means reading a total of 400,000 words, each represented by a 300-latitude word vector.
+  ```
+  400000    300
+  ```
 
 ## [Training Process](#contents)
 
