@@ -56,6 +56,10 @@ class Distribution(Cell):
         Constructor of distribution class.
         """
         super(Distribution, self).__init__()
+        if seed is None:
+            seed = context.get_seed()
+            if seed is None:
+                seed = 0
         validator.check_value_type('name', name, [str], type(self).__name__)
         validator.check_integer('seed', seed, 0, Rel.GE, name)
 

@@ -18,10 +18,14 @@ including execution mode, execution backend and other feature switches.
 """
 import os
 import time
+import random
 import threading
 from collections import namedtuple
 from types import FunctionType
+import numpy as np
 from mindspore import log as logger
+from mindspore.dataset import engine as de
+from mindspore.ops import composite as C
 from mindspore._c_expression import MSContext
 from mindspore._checkparam import args_type_check
 from mindspore.parallel._auto_parallel_context import _set_auto_parallel_context, _get_auto_parallel_context, \
@@ -143,6 +147,7 @@ class _Context:
         self._thread_local_info = _ThreadLocalInfo()
         self._context_switches = _ContextSwitchInfo(True)
         self._context_handle = MSContext.get_instance()
+        self._seed = None
 
     def __new__(cls, *args, **kwargs):
         if cls._instance is None:
@@ -156,6 +161,20 @@ class _Context:
         if attr == "_context_handle" and value is None:
             raise ValueError("Context handle is none in context!!!")
         return value
+
+    @property
+    def seed(self):
+        return self._seed
+
+    @seed.setter
+    def seed(self, seed):
+        """
+        Set global random seed.
+
+        Args:
+            seed (int): The seed to be set.
+        """
+        self._seed = seed
 
     @property
     def mode(self):
@@ -537,6 +556,31 @@ def reset_auto_parallel_context():
     - enable_parallel_optimizer: False.
     """
     _reset_auto_parallel_context()
+
+
+def set_seed(seed):
+    """
+    Set global random seed.
+
+    Args:
+        seed (int): The seed to be set.
+    """
+    if not isinstance(seed, int):
+        raise ValueError("The seed must be type of int.")
+    if seed < 0:
+        raise ValueError("The seed must be greater or equal to 0.")
+    random.seed(seed)
+    np.random.seed(seed)
+    de.config.set_seed(seed)
+    C.set_seed(seed)
+    setattr(_context(), "seed", seed)
+
+
+def get_seed():
+    """
+    Get global random seed.
+    """
+    return getattr(_context(), "seed")
 
 
 @args_type_check(mode=int, precompile_only=bool, device_target=str, device_id=int, save_graphs=bool,

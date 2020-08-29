@@ -19,6 +19,7 @@ import math
 from functools import reduce
 import numpy as np
 from scipy.stats import truncnorm
+from mindspore import context
 from mindspore import log as logger
 
 from . import dtype as mstype
@@ -86,7 +87,8 @@ class Initializer:
             logger.error(msg)
             raise ValueError(msg)
 
-        if slice_index is not None:
+        global_seed = context.get_seed()
+        if (slice_index is not None) and (global_seed is None):
             np.random.seed(slice_index)
         self.__call__(arr)
         return Tensor(arr, dtype=self.dtype)

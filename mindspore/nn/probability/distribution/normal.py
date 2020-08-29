@@ -94,7 +94,7 @@ class Normal(Distribution):
     def __init__(self,
                  mean=None,
                  sd=None,
-                 seed=0,
+                 seed=None,
                  dtype=mstype.float32,
                  name="Normal"):
         """
