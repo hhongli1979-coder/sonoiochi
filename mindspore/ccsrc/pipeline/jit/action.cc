@@ -204,10 +204,16 @@ bool SymbolResolveAction(const ResourcePtr &res) {
   auto succ = parse::ResolveFuncGraph(func_graph, res);
 
   // Remove unused nodes in cnode order list.
+  MS_LOG(ERROR) << "SymbolResolve fg: " << func_graph->ToString();
+  MS_LOG(ERROR) << "SymbolResolve effect: " << func_graph->has_flag(GRAPH_FLAG_HAS_EFFECT);
   func_graph->EraseUnusedNodeInOrder();
   func_graph->ReleaseFullOrderToEffectOrder();
+
+  MS_LOG(ERROR) << "SymbolResolve fg_total size: " << func_graph->func_graphs_used_total().size();
   for (auto fg : func_graph->func_graphs_used_total()) {
     MS_EXCEPTION_IF_NULL(fg);
+    MS_LOG(ERROR) << "SymbolResolve fg_total: " << fg->ToString();
+    MS_LOG(ERROR) << "SymbolResolve effect: " << fg->has_flag(GRAPH_FLAG_HAS_EFFECT);
     fg->EraseUnusedNodeInOrder();
     fg->ReleaseFullOrderToEffectOrder();
   }
@@ -258,6 +264,21 @@ bool AbstractSpecializeAction(const ResourcePtr &res) {
   FuncGraphPtr new_fg = ProgramSpecialize(res, result.context->func_graph(), result.context);
   res->set_func_graph(new_fg);
 
+  // Remove unused nodes in cnode order list.
+  MS_LOG(ERROR) << "AbstractSpecialize fg: " << new_fg->ToString();
+  MS_LOG(ERROR) << "AbstractSpecialize effect: " << new_fg->has_flag(GRAPH_FLAG_HAS_EFFECT);
+  MS_LOG(ERROR) << "AbstractSpecialize effect: " << new_fg->has_flag(GRAPH_FLAG_EFFECT_PATIAL_ORDER);
+  new_fg->ExpireUselessEffectNodes();
+
+  MS_LOG(ERROR) << "AbstractSpecialize fg_total size: " << new_fg->func_graphs_used_total().size();
+  for (auto fg : new_fg->func_graphs_used_total()) {
+    MS_EXCEPTION_IF_NULL(fg);
+    MS_LOG(ERROR) << "AbstractSpecialize fg_total: " << fg->ToString();
+    MS_LOG(ERROR) << "AbstractSpecialize effect: " << fg->has_flag(GRAPH_FLAG_HAS_EFFECT);
+    MS_LOG(ERROR) << "AbstractSpecialize effect: " << fg->has_flag(GRAPH_FLAG_EFFECT_PATIAL_ORDER);
+    fg->ExpireUselessEffectNodes();
+  }
+
   MS_LOG(DEBUG) << "End graph: " << new_fg->ToString() << ", return: " << new_fg->get_return()->DebugString(true);
   return true;
 }
@@ -277,6 +298,7 @@ bool OptimizeAction(const ResourcePtr &res, const std::vector<PassItem> &passes)
         MS_EXCEPTION_IF_NULL(func_graph);
         func_graph->DumpFuncGraph(fg_name);
         DumpIR(fg_name + ".ir", func_graph);
+        ExportIR(fg_name + ".dat", "", func_graph);
         MS_LOG(DEBUG) << "Dump " << fg_name << " func graph.";
       }
       counter++;
