@@ -95,6 +95,34 @@ __global__ void RsqrtKernel(half *input, half *output, size_t count) {
   return;
 }
 template <typename T>
+__global__ void SinKernel(T *input, T *output, size_t count) {
+  for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < (count); i += blockDim.x * gridDim.x) {
+    output[i] = sin(input[i]);
+  }
+  return;
+}
+template <>
+__global__ void SinKernel(half *input, half *output, size_t count) {
+  for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < (count); i += blockDim.x * gridDim.x) {
+    output[i] = hsin(input[i]);
+  }
+  return;
+}
+template <typename T>
+__global__ void CosKernel(T *input, T *output, size_t count) {
+  for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < (count); i += blockDim.x * gridDim.x) {
+    output[i] = cos(input[i]);
+  }
+  return;
+}
+template <>
+__global__ void CosKernel(half *input, half *output, size_t count) {
+  for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < (count); i += blockDim.x * gridDim.x) {
+    output[i] = hcos(input[i]);
+  }
+  return;
+}
+template <typename T>
 __global__ void ZeroslikeKernel(T *output, size_t count) {
   T zero = 0.0;
   for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < (count); i += blockDim.x * gridDim.x) {
