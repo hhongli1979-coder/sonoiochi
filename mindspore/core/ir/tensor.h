@@ -290,7 +290,7 @@ class Tensor : public MetaTensor {
     if (event_ != nullptr) {
       event_->Wait();
     }
-    event_ == nullptr;
+    event_ = nullptr;
   }
 
   void set_need_sync(bool need_sync) { need_sync_ = need_sync; }
