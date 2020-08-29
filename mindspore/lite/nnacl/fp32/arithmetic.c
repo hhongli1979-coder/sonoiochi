@@ -16,6 +16,7 @@
 
 #include "nnacl/fp32/arithmetic.h"
 #include <math.h>
+#include "nnacl/fp32/common_func.h"
 
 #define ACCURACY_DATA 0.00000001
 
@@ -573,7 +574,10 @@ int BroadcastMul(float *input0, float *input1, float *tile_input0, float *tile_i
 int ElementAdd(float *input0, float *input1, float *output, int element_size) {
   int block_mod = element_size % C4NUM;
   int block_c4 = element_size - block_mod;
-
+#ifdef ENABLE_ARM64
+  AddElements(input0, input1, output, block_c4, block_mod);
+  return NNACL_OK;
+#else
   for (int index = 0; index < block_c4; index += C4NUM) {
 #ifdef ENABLE_NEON
     float32x4_t vin0 = vld1q_f32(input0);
@@ -590,6 +594,7 @@ int ElementAdd(float *input0, float *input1, float *output, int element_size) {
     input1 += C4NUM;
     output += C4NUM;
   }
+#endif
   for (int index = 0; index < block_mod; ++index) {
     output[index] = input0[index] + input1[index];
   }

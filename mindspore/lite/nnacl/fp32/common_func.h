@@ -78,6 +78,7 @@ void ConvSwFp32Center(float *dst, const float *src, const float *weight, const f
                       size_t kernel_h, size_t kernel_w, size_t out_h_step, size_t block_channel, size_t ic4,
                       size_t in_sh_step, size_t in_sw_step, size_t in_kh_step, size_t in_kw_step, size_t relu,
                       size_t relu6);
+void AddElements(float *input0, float *input1, float *output, int block_c4, int block_mod);
 #endif
 
 #ifdef __cplusplus
