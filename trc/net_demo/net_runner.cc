@@ -186,9 +186,11 @@ int NetRunner::CheckAccuracy(mindspore::session::TrainSession *session) {
   session->RunGraph();
   auto outputs = session->GetOutputs();
   // float* scores = nullptr;
-  auto outputsv = (outputs.begin())->second;
-  int num = outputsv.at(0)->ElementsNum()/batch_size;
+
+  auto outputsv = SearchOutputs("BiasAdd", outputs);
+  //auto outputsv = (outputs.begin())->second;
   assert(outputsv.size() > 0);
+  int num = outputsv.at(0)->ElementsNum()/batch_size;
 
   auto scores = reinterpret_cast<float *>(outputsv.at(0)->MutableData());
   auto labels = reinterpret_cast<int *>(inputs.at(label_index)->MutableData());
@@ -237,12 +239,12 @@ int NetRunner::train() {
     FillTrainData(inputs);
     // Create Input Tensors -- Data And Labels
     session->RunGraph();
-    auto outputs = session->GetOutputs();
-    auto outputsv = SearchOutputs("SoftmaxCrossEntropy", outputs);
-    if (outputsv.size() > 0) {
-      auto loss = reinterpret_cast<float *>(outputsv.at(0)->MutableData());
-      std::cout << "Loss is " << loss[0] << "\n";
-    }
+    // auto outputs = session->GetOutputs();
+    // auto outputsv = SearchOutputs("SoftmaxCrossEntropy", outputs);
+    // if (outputsv.size() > 0) {
+    //   auto loss = reinterpret_cast<float *>(outputsv.at(0)->MutableData());
+    //   std::cout << "Loss is " << loss[0] << "\n";
+    // }
     // CheckAccuracy(session, database);
   }
   session->eval();
