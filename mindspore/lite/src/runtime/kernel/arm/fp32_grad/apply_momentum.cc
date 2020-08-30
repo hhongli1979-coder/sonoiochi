@@ -56,7 +56,7 @@ int ApplyMomentumCPUKernel::Run() {
   }
 
   for (size_t i = 0; i < elem_num; ++i) {
-    accumulate[i] = accumulate[i] * moment + workspace[i]; // * (1.0 - moment);
+    accumulate[i] = accumulate[i] * moment + workspace[i];  // * (1.0 - moment);
     weight[i] -= accumulate[i] * learning_rate;
   }
   return RET_OK;
