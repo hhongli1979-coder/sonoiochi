@@ -33,6 +33,8 @@ class NetRunner {
   std::vector<FileTuple> ReadFileList(std::string dpath);
   std::vector<FileTuple> ReadDir(const std::string dpath);
   
+  const std::string test_path = "testing";
+  const std::string train_path = "training";
   int epochs = 100;
   std::string fb_name = "hcdemo_train.fb";
   std::string data_dir;
@@ -190,30 +192,34 @@ int NetRunner::FillData(std::vector<mindspore::tensor::MSTensor *> inputs,const 
 int NetRunner::CheckAccuracy(mindspore::session::TrainSession *session) const {
   float accuracy = 0.0;
   auto inputs = session->GetInputs();
+  int tests = test_set.size() / batch_size;
 
-  FillData(inputs,test_set);
   session->eval();
-  session->RunGraph();
-  auto outputs = session->GetOutputs();
-  // float* scores = nullptr;
-  auto outputsv = (outputs.begin())->second;
-  int num = outputsv.at(0)->ElementsNum() / batch_size;
-  assert(outputsv.size() > 0);
+  for (int i = 0; i < tests; i++) {
+    FillData(inputs,test_set);
+    session->RunGraph();
+    auto outputs = session->GetOutputs();
+    // float* scores = nullptr;
+    auto outputsv = SearchOutputs("BiasAdd", outputs);
+    // auto outputsv = (outputs.begin())->second;
+    int num = outputsv.at(0)->ElementsNum() / batch_size;
+    assert(outputsv.size() > 0);
 
-  auto scores = reinterpret_cast<float *>(outputsv.at(0)->MutableData());
-  auto labels = reinterpret_cast<int *>(inputs.at(label_index)->MutableData());
-  for (int b = 0; b < batch_size; b++) {
-    int max_idx = 0;
-    float max_score = scores[0];
-    for (int c = 0; c < num; c++) {
-      if (scores[num * b + c] > max_score) {
-        max_score = scores[num * b + c];
-        max_idx = c;
+    auto scores = reinterpret_cast<float *>(outputsv.at(0)->MutableData());
+    auto labels = reinterpret_cast<int *>(inputs.at(label_index)->MutableData());
+    for (int b = 0; b < batch_size; b++) {
+      int max_idx = 0;
+      float max_score = scores[0];
+      for (int c = 0; c < num; c++) {
+        if (scores[num * b + c] > max_score) {
+          max_score = scores[num * b + c];
+          max_idx = c;
+        }
       }
+      if (labels[b] == max_idx) accuracy += 1.0;
     }
-    if (labels[b] == max_idx) accuracy += 1.0;
   }
-  std::cout << "Accuracy is: " << accuracy / static_cast<float>(batch_size) << "\n";
+  std::cout << "Accuracy is: " << accuracy / static_cast<float>(batch_size * tests) << "\n";
   session->train();
   return 0;
 }
@@ -240,9 +246,9 @@ int NetRunner::train()  {
   auto inputs = session->GetInputs();
   FigureInputs(inputs);
   std::cout << "data size: " << data_size << "\nbatch size: " << batch_size << "\n";
-  if (!const_flag) InitializeDatabase("testing",test_set);
+  if (!const_flag) InitializeDatabase(test_path,test_set);
   if (eval_mode == false) {
-    if (!const_flag) InitializeDatabase("training",train_set);
+    if (!const_flag) InitializeDatabase(train_path,train_set);
     session->train();
     for (int i = 0; i < epochs; i++) {
       // auto inputs = session->GetInputs();
