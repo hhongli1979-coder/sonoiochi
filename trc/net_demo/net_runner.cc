@@ -227,22 +227,6 @@ int NetRunner::train()  {
   auto inputs = session->GetInputs();
   FigureInputs(inputs);
   std::cout << "data size: " << data_size << "\nbatch size: " << batch_size << "\n";
-<<<<<<< HEAD
-  session->train();
-  InitializeDatabase();
-  for (int i = 0; i < epochs; i++) {
-    // auto inputs = session->GetInputs();
-    FillTrainData(inputs);
-    // Create Input Tensors -- Data And Labels
-    session->RunGraph();
-    // auto outputs = session->GetOutputs();
-    // auto outputsv = SearchOutputs("SoftmaxCrossEntropy", outputs);
-    // if (outputsv.size() > 0) {
-    //   auto loss = reinterpret_cast<float *>(outputsv.at(0)->MutableData());
-    //   std::cout << "Loss is " << loss[0] << "\n";
-    // }
-    // CheckAccuracy(session, database);
-=======
   if (!const_flag) InitializeDatabase();
   if (eval_mode == false) {
     session->train();
@@ -259,7 +243,6 @@ int NetRunner::train()  {
       }
       // CheckAccuracy(session, database);
     }
->>>>>>> 50bd999f1c03b57a57c1744091ce69a8c76b4ce9
   }
   session->eval();
   CheckAccuracy(session);
