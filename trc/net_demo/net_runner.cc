@@ -184,9 +184,11 @@ int NetRunner::CheckAccuracy(mindspore::session::TrainSession *session) const {
   session->RunGraph();
   auto outputs = session->GetOutputs();
   // float* scores = nullptr;
-  auto outputsv = (outputs.begin())->second;
-  int num = outputsv.at(0)->ElementsNum() / batch_size;
+
+  auto outputsv = SearchOutputs("BiasAdd", outputs);
+  // auto outputsv = (outputs.begin())->second;
   assert(outputsv.size() > 0);
+  int num = outputsv.at(0)->ElementsNum()/batch_size;
 
   auto scores = reinterpret_cast<float *>(outputsv.at(0)->MutableData());
   auto labels = reinterpret_cast<int *>(inputs.at(label_index)->MutableData());
