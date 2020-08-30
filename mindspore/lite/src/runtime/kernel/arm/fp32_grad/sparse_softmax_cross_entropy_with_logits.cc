@@ -71,7 +71,6 @@ void SparseSoftmaxCrossEntropyWithLogitsCPUKernel::GradPostExecute(const int *la
   }
   output[0] = total_loss / param->batch_size_;
 
-  std::cout << "Loss " << output[0] << std::endl;
 }
 
 int SparseSoftmaxCrossEntropyWithLogitsCPUKernel::Run() {
