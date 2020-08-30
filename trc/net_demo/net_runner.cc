@@ -12,6 +12,9 @@
 using DataLabelTuple = std::tuple<char *, int>;
 using FileTuple = std::tuple<int, std::string>;
 
+
+
+
 class NetRunner {
  public:
   int train();
