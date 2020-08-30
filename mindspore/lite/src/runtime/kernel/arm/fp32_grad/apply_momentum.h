@@ -28,13 +28,14 @@ class ApplyMomentumCPUKernel : public LiteKernel {
                                 const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx,
                                 const lite::Primitive *primitive)
       : LiteKernel(parameter, inputs, outputs, ctx, primitive) {}
-  ~ApplyMomentumCPUKernel() override {}
+  ~ApplyMomentumCPUKernel() override {delete [] workspace;}
 
   int Init() override;
   int ReSize() override;
   int Run() override;
 
  private:
+    float *workspace;
 };
 
 OpParameter *PopulateApplyMomentumParameter(const lite::Primitive *primitive);
