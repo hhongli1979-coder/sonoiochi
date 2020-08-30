@@ -40,6 +40,8 @@ class MergeAddN : public AnfVisitor {
     optimizer_ = optimizer;
     is_outer_ = true;
     AnfVisitor::Match(prim::kPrimAddN, {IsCNode})(node);
+    // do not hold this optimizer
+    optimizer_ = nullptr;
     if (!is_match_ || node->func_graph() == nullptr) {
       return nullptr;
     }
