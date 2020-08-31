@@ -29,6 +29,7 @@
 #include "backend/kernel_compiler/kernel_query.h"
 #include "backend/kernel_compiler/oplib/oplib.h"
 #include "backend/kernel_compiler/kernel_build_info.h"
+#include "backend/kernel_compiler/common_utils.h"
 
 namespace mindspore {
 namespace device {
@@ -449,6 +450,30 @@ std::vector<std::shared_ptr<kernel::KernelBuildInfo>> FilterRaisedOrReducePrecis
     });
   return filtered_kernel_info_list;
 }
+
+bool ShouldUseAkgReduce(const CNodePtr &kernel_node) {
+  // Use akg to compile 5HD reduce
+  auto input_format = AnfAlgo::GetPrevNodeOutputFormat(kernel_node, 0);
+  if (input_format != kOpFormat_NC1HWC0) {
+    return false;
+  }
+  // c % 16 == 0
+  auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+  if (input_shape.size() != 4 || input_shape[1] % kCubeSize != 0) {
+    return false;
+  }
+  // Get keep_dims attr
+  bool keep_dims =
+    AnfAlgo::HasNodeAttr(kAttrKeepDims, kernel_node) ? AnfAlgo::GetNodeAttr<bool>(kernel_node, kAttrKeepDims) : false;
+  // Get axis attr
+  auto axis = kernel::GetReduceAttrAxis(kernel_node);
+  if (keep_dims || !axis.empty()) {
+    return false;
+  }
+
+  // Only support 5HD full reduce
+  return true;
+}
 }  // namespace
 
 void SetTensorDeviceInfo(const kernel::KernelBuildInfo &selected_kernel_info, const CNodePtr &kernel_node) {
@@ -535,6 +560,15 @@ KernelSelectStatus SelectKernelInfo(const CNodePtr &kernel_node, KernelType kern
     SelectGraphKernelInfo(kernel_node, func_graph);
     return kStatusAllMatched;
   }
+
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  bool reduce_with_akg = IsPrimitiveCNode(kernel_node, prim::kPrimReduceSum) && ShouldUseAkgReduce(kernel_node);
+  bool is_batchmatmul = IsPrimitiveCNode(kernel_node, prim::kPrimBatchMatMul);
+  if (context_ptr->enable_graph_kernel() && (reduce_with_akg || is_batchmatmul)) {
+    kernel_type = KernelType::AKG_KERNEL;
+  }
+
   kernel::KernelQuery(kernel_node, &kernel_info_list, kernel_type);
   auto select_status = SetMatchedKernelInfo(kernel_node, kernel_info_list);
   // If aicore not find valid kernel info reloading aicpu kernel info list to find it
