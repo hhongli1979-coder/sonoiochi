@@ -17,6 +17,10 @@ create train or eval dataset.
 """
 import os
 from tqdm import tqdm
+import numpy as np
+
+from mindspore import Tensor
+from mindspore.train.model import Model
 import mindspore.common.dtype as mstype
 import mindspore.dataset.engine as de
 import mindspore.dataset.transforms.vision.c_transforms as C
@@ -92,21 +96,27 @@ def create_dataset(dataset_path, do_train, config, repeat_num=1):
     return ds
 
 def extract_features(net, dataset_path, config):
-    features_path = args_opt.dataset_path + '_features'
-    shutil.rmtree(features_path)
-    os.mkddir(features_path)
+    features_folder = dataset_path + '_features'
+    if not os.path.exists(features_folder):
+        os.makedirs(features_folder)
     dataset = create_dataset(dataset_path=dataset_path,
                              do_train=False,
                              config=config,
                              repeat_num=1)
     step_size = dataset.get_dataset_size()
     pbar = tqdm(list(dataset.create_dict_iterator()))
+    model = Model(net)
+    i = 0
     for data in pbar:
-        image = data["image"]
-        label = data["label"]
-        features = net(Tensor(image))
-        np.save(os.path.join(features_path, f"feature_{i}"), features.asnumpy())
-        np.save(os.path.join(features_path, f"label_{i}"), label)
-        pbar.set_description("Processing %s"%c)
-        print(f"saved feature_{i}")
+        features_path = os.path.join(features_folder, f"feature_{i}.npy")
+        label_path = os.path.join(features_folder, f"label_{i}.npy")
+        if not(os.path.exists(features_path) and os.path.exists(label_path)):
+            image = data["image"]
+            label = data["label"]
+            features = model.predict(Tensor(image))
+            np.save(features_path, features.asnumpy())
+            np.save(label_path, label)
+        pbar.set_description("Process dataset batch: %d"%(i+1))
+        i += 1
+
     return step_size

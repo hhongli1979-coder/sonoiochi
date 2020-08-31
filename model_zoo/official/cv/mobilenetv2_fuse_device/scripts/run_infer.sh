@@ -43,6 +43,7 @@ run_ascend()
             --platform=$1 \
             --dataset_path=$2 \
             --pretrain_ckpt=$3 \
+            --head_ckpt=$4 \
             &> ../infer.log &  # dataset val folder path
 }
 
@@ -68,7 +69,8 @@ run_gpu()
         --platform=$1 \
         --dataset_path=$2 \
         --pretrain_ckpt=$3 \
-        &> ../train.log &  # dataset train folder
+        --head_ckpt=$4 \
+        &> ../infer.log &  # dataset train folder
 }
 
 run_cpu()
@@ -100,9 +102,9 @@ run_cpu()
     python ${BASEPATH}/../eval.py \
         --platform=$1 \
         --dataset_path=$2 \
-        --backbone_ckpt=$3 \
+        --pretrain_ckpt=$3 \
         --head_ckpt=$4 \
-        &> ../train.log &  # dataset train folder
+        &> ../infer.log &  # dataset train folder
 }
 
 
@@ -121,15 +123,12 @@ then
 exit 1
 fi
 
-
-
-
-if [ $1 = "Ascend" ] ; then
-    run_ascend "$@"
+if [ $1 = "CPU" ] ; then
+    run_cpu "$@"
 elif [ $1 = "GPU" ] ; then
     run_gpu "$@"
-elif [ $1 = "CPU" ] ; then
-    run_cpu "$@"
+elif [ $1 = "Ascend" ] ; then
+    run_ascend "$@"
 else
     echo "Unsupported device_target."
 fi;

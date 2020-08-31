@@ -15,9 +15,8 @@
 """
 network config setting, will be used in train.py and eval.py
 """
+import os
 from easydict import EasyDict as ed
-
-
 
 def set_config(args):
     config_cpu = ed({
@@ -47,6 +46,8 @@ def set_config(args):
         "epoch_size": 200,
         "warmup_epochs": 0,
         "lr": 0.8,
+        "lr_max": 0.03,
+        "lr_end": 0.03,
         "momentum": 0.9,
         "weight_decay": 4e-5,
         "label_smooth": 0.1,
@@ -66,6 +67,8 @@ def set_config(args):
         "epoch_size": 200,
         "warmup_epochs": 4,
         "lr": 0.4,
+        "lr_max": 0.03,
+        "lr_end": 0.03,
         "momentum": 0.9,
         "weight_decay": 4e-5,
         "label_smooth": 0.1,
@@ -79,13 +82,13 @@ def set_config(args):
         "device_id": int(os.getenv('DEVICE_ID', '0')),
         "rank_id": int(os.getenv('RANK_ID', '0')),
         "rank_size": int(os.getenv('RANK_SIZE', '1')),
-        "run_distribute": int(os.getenv('RANK_SIZE')) > 1.
+        "run_distribute": int(os.getenv('RANK_SIZE', '1')) > 1.
     })
     config = ed({"CPU": config_cpu,
                  "GPU": config_gpu,
                  "Ascend": config_ascend})
 
-    if args.platform in config.keys():
-        return config[args.platform]
-    else:
+    if args.platform not in config.keys():
         raise ValueError("Unsupport platform.")
+
+    return config[args.platform]

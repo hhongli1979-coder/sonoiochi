@@ -15,12 +15,13 @@
 """
 eval.
 """
+from mindspore import nn
 from mindspore.train.model import Model
 from mindspore.common import dtype as mstype
 
 from src.dataset import create_dataset
 from src.config import set_config
-from src.mobilenetV2 import MobileNetV2, MobileNetV2Backbone, MobileNetV2Head, mobilenet_v2
+from src.mobilenetV2 import MobileNetV2Backbone, MobileNetV2Head, mobilenet_v2
 from src.args import eval_parse_args
 from src.models import load_ckpt
 from src.utils import switch_precision, set_context
@@ -29,31 +30,30 @@ if __name__ == '__main__':
     args_opt = eval_parse_args()
     config = set_config(args_opt)
 
-    #load the trained checkpoint file to the net for evaluation
-    if args_opt.platform == "CPU":
-        feature_net = MobileNetV2Backbone(platform=args_opt.platform)
-        head_net = MobileNetV2Head(input_channel=feature_net.out_channel, num_classes=config.num_classes)
-        load_ckpt(feature_net, args_opt.backbone_ckpt)
-        load_ckpt(head_net, args_opt.head_ckpt)
-        net = mobilenet_v2(feature_net, head_net)
+    backbone_net = MobileNetV2Backbone(platform=args_opt.platform)
+    head_net = MobileNetV2Head(input_channel=backbone_net.out_channels, num_classes=config.num_classes)
+    net = mobilenet_v2(feature_net, head_net)
 
+    #load the trained checkpoint file to the net for evaluation
+    if args_opt.head_ckpt:
+        load_ckpt(backbone_net, args_opt.pretrain_ckpt)
+        load_ckpt(head_net, args_opt.head_ckpt)
     else:
-        net = MobileNetV2(args_opt.platform, config.num_classes)
         load_ckpt(net, args_opt.pretrain_ckpt)
 
     set_context(config)
 
-    if args_opt.device_target == "Ascend":
-        switch_precision(net, mstype.float16)
+    switch_precision(net, mstype.float16, config)
 
     dataset = create_dataset(dataset_path=args_opt.dataset_path, do_train=False, config=config)
     step_size = dataset.get_dataset_size()
     net.set_train(False)
 
-    # loss = nn.SoftmaxCrossEntropyWithLogits(
-    #     is_grad=False, sparse=True, reduction='mean')
-    # model = Model(net, loss_fn=loss, metrics={'acc'})
+    loss = nn.SoftmaxCrossEntropyWithLogits(
+        is_grad=False, sparse=True, reduction='mean')
+    model = Model(net, loss_fn=loss, metrics={'acc'})
 
-    model = Model(net, metrics={'acc'})
     res = model.eval(dataset)
-    print("result:", res, "ckpt=", args_opt.checkpoint_path)
+    print(f"result:{res}\npretrain_ckpt={args_opt.pretrain_ckpt}")
+    if args_opt.head_ckpt:
+        print(f"head_ckpt={args_opt.head_ckpt}")

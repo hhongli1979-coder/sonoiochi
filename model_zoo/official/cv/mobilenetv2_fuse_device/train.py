@@ -14,20 +14,26 @@
 # ============================================================================
 """Train mobilenetV2 on ImageNet."""
 
+import os
+import time
+import random
 import numpy as np
+
 from mindspore import Tensor
+from mindspore.nn import WithLossCell, TrainOneStepCell
 from mindspore.nn.optim.momentum import Momentum
 from mindspore.nn.loss import SoftmaxCrossEntropyWithLogits
 from mindspore.common import dtype as mstype
 from mindspore.train.model import Model
 from mindspore.train.loss_scale_manager import FixedLossScaleManager
+from mindspore.train.serialization import _exec_save_checkpoint
 
 from src.dataset import create_dataset, extract_features
 from src.lr_generator import get_lr
 from src.config import set_config
 
 from src.args import train_parse_args
-from src.utils import set_random_seed, context_device_init, switch_precision
+from src.utils import set_random_seed, context_device_init, switch_precision, config_ckpoint
 from src.models import CrossEntropyWithLabelSmooth, define_net
 
 set_random_seed(1)
@@ -42,7 +48,7 @@ if __name__ == '__main__':
     #set context and device init
     context_device_init(config)
 
-    # define network 
+    # define network
     backbone_net, head_net, net = define_net(args_opt, config)
 
     # CPU only support "incremental_learn"
@@ -60,14 +66,13 @@ if __name__ == '__main__':
     switch_precision(net, mstype.float16, config)
 
     # define loss
-    if config_ascend.label_smooth > 0:
+    if config.label_smooth > 0:
         loss = CrossEntropyWithLabelSmooth(
-            smooth_factor=config_ascend.label_smooth, num_classes=config_ascend.num_classes)
+            smooth_factor=config.label_smooth, num_classes=config.num_classes)
     else:
-        loss = SoftmaxCrossEntropyWithLogits(
-            is_grad=False, sparse=True, reduction='mean')
+        loss = SoftmaxCrossEntropyWithLogits(is_grad=False, sparse=True, reduction='mean')
 
-    epoch_size = config_ascend.epoch_size
+    epoch_size = config.epoch_size
 
     # get learning rate
     lr = Tensor(get_lr(global_step=0,
@@ -80,30 +85,41 @@ if __name__ == '__main__':
 
     if args_opt.train_method == "incremental_learn":
         opt = Momentum(filter(lambda x: x.requires_grad, net.get_parameters()), lr, config.momentum, config.weight_decay)
-        model = Model(net, loss_fn=loss, optimizer=opt)
-        network = model._train_network
+
+        network = WithLossCell(net, loss)
+        network = TrainOneStepCell(net, opt)
         network.set_train()
 
+        features_path = args_opt.dataset_path + '_features'
         idx_list = list(range(step_size))
+
+        if os.path.isdir(config.save_checkpoint_path):
+            os.rename(config.save_checkpoint_path, "{}_{}".format(config.save_checkpoint_path, time.time()))
+        os.mkdir(config.save_checkpoint_path)
+
         for epoch in range(epoch_size):
-            random.shuffle(index_list)
+            random.shuffle(idx_list)
             epoch_start = time.time()
             losses = []
-            for j in index_list:
+            for j in idx_list:
                 feature = Tensor(np.load(os.path.join(features_path, f"feature_{j}.npy")))
                 label = Tensor(np.load(os.path.join(features_path, f"label_{j}.npy")))
-                loss.append(network(feature, label).asnumpy())
+                losses.append(network(feature, label).asnumpy())
             epoch_mseconds = (time.time()-epoch_start) * 1000
             per_step_mseconds = epoch_mseconds / step_size
-            print("\r epoch[{}], iter[{}] cost: {:5.3f}, per step time: {:5.3f}, avg loss: {:5.3f}, lr: {:5.4f}"\
-            .format(epoch + 1, step_step, epoch_mseconds, per_step_mseconds, np.mean(np.array(losses)), \
-                lr[(i+1)*step_size - 1]), end="")
-            if (i + 1) % config.save_checkpoint_epochs == 0:
-                _exec_save_checkpoint(network, os.path.join(config.save_checkpoint_path, f"mobilenetv2_head_{i+1}.ckpt"\
-                    ))
-        print("total cos {:5.4f} s".format(time.time() - start))
+            # lr cause to pynative, but cpu doesn't support this mode
+            # print("\r epoch[{}], iter[{}] cost: {:5.3f}, per step time: {:5.3f}, avg loss: {:5.3f}, lr: {}"\
+            # .format(epoch + 1, step_step, epoch_mseconds, per_step_mseconds, np.mean(np.array(losses)), \
+            #     lr[(epoch+1)*step_size - 1]), end="")
+            print("\r epoch[{}], iter[{}] cost: {:5.3f}, per step time: {:5.3f}, avg loss: {:5.3f}"\
+            .format(epoch + 1, step_size, epoch_mseconds, per_step_mseconds, np.mean(np.array(losses))), \
+                end="")
+            if (epoch + 1) % config.save_checkpoint_epochs == 0:
+                _exec_save_checkpoint(network, os.path.join(config.save_checkpoint_path, \
+                    f"mobilenetv2_head_{epoch+1}.ckpt"))
+        print("total cost {:5.4f} s".format(time.time() - start))
 
-    else:
+    elif args_opt.train_method in ("train", "fine_tune"):
         loss_scale = FixedLossScaleManager(config.loss_scale, drop_overflow_update=False)
         opt = Momentum(filter(lambda x: x.requires_grad, net.get_parameters()), lr, config.momentum, \
             config.weight_decay, config.loss_scale)
