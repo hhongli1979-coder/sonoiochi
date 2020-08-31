@@ -22,7 +22,7 @@ namespace lite {
 int ActivationGrad::GetType() const { return this->primitive_->value.AsActivationGrad()->type; }
 
 void ActivationGrad::SetType(int type) {
-  this->primitive_->value.AsActivationGrad()->type = (schema::ActivationGradType)type;
+  this->primitive_->value.AsActivationGrad()->type = (schema::ActivationType)type;
 }
 
 #else
