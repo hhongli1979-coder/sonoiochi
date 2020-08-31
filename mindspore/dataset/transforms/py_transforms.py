@@ -94,14 +94,14 @@ class Compose:
         self.transforms = transforms
 
     @check_compose_call
-    def __call__(self, img):
+    def __call__(self, *args):
         """
         Call method.
 
         Returns:
-            lambda function, Lambda function that takes in an img to apply transformations on.
+            lambda function, Lambda function that takes in an args to apply transformations on.
         """
-        return util.compose(img, self.transforms)
+        return util.compose(self.transforms, *args)
 
 
 class RandomApply:

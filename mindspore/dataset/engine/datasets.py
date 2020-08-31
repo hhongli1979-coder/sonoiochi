@@ -37,6 +37,9 @@ from mindspore._c_dataengine import DataType, TFReaderOp, ImageFolderOp, CifarOp
 from mindspore._c_expression import typing
 
 from mindspore import log as logger
+
+import mindspore.dataset.transforms.py_transforms as py_transforms
+
 from . import samplers
 from .iterators import DictIterator, TupleIterator, DummyIterator, SaveOp, Iterator
 from .validators import check_batch, check_shuffle, check_map, check_filter, check_repeat, check_skip, check_zip, \
@@ -2021,8 +2024,16 @@ class MapDataset(DatasetOp):
                  num_parallel_workers=None, python_multiprocessing=False, cache=None, callbacks=None):
         super().__init__(num_parallel_workers)
         self.children.append(input_dataset)
-        if operations is not None and not isinstance(operations, list):
-            operations = [operations]
+        # now in a list
+        if operations is not None:
+            if not isinstance(operations, list):
+                operations = [operations]
+            else:
+                # if compose is needed
+                if len(operations) > 1:
+                    compose_op = all(callable(op) for op in operations)
+                    if compose_op:
+                        operations = [py_transforms.Compose(operations)]
         self.operations = operations
         if input_columns is not None and not isinstance(input_columns, list):
             input_columns = [input_columns]
