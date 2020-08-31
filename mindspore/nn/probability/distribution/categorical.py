@@ -67,7 +67,7 @@ class Categorical(Distribution):
     def __init__(self,
                  probs=None,
                  logits=None,
-                 seed=0,
+                 seed=None,
                  dtype=mstype.int32,
                  name="Categorical"):
         param = dict(locals())
@@ -83,7 +83,7 @@ class Categorical(Distribution):
         self.reshape = P.Reshape()
         self.div = P.RealDiv()
         self.size = P.Size()
-        self.mutinomial = P.Multinomial(seed=seed)
+        self.mutinomial = P.Multinomial(seed=self.seed)
         self.cast = P.Cast()
         self.expandim = P.ExpandDims()
         self.gather = P.GatherNd()

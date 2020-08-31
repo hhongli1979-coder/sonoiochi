@@ -92,7 +92,7 @@ class Exponential(Distribution):
 
     def __init__(self,
                  rate=None,
-                 seed=0,
+                 seed=None,
                  dtype=mstype.float32,
                  name="Exponential"):
         """

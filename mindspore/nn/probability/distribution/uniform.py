@@ -93,7 +93,7 @@ class Uniform(Distribution):
     def __init__(self,
                  low=None,
                  high=None,
-                 seed=0,
+                 seed=None,
                  dtype=mstype.float32,
                  name="Uniform"):
         """
