@@ -26,60 +26,27 @@ from mindspore.dataset import engine as de
 
 from src.models import Monitor
 
-def switch_precision(net, data_type=mstype.float16, config=config):
+def switch_precision(net, data_type, config):
     if config.platform == "Ascend":
         net.to_float(data_type)
         for _, cell in net.cells_and_names():
             if isinstance(cell, nn.Dense):
                 cell.to_float(mstype.float32)
 
-# def init_device(config):
-#     if (config.platform == "Ascend" and config.run_distribute) or (config.platform == "GPU"):
-#         init(config.ccl)
-#     else:
-#         pass
-
-# def set_context(args, config):
-
-#     if args.platform == "GPU":
-#         context.set_context(mode=context.GRAPH_MODE,
-#                             device_target="GPU",
-#                             save_graphs=False)
-#         context.set_auto_parallel_context(device_num=config.device_num,
-#                                           parallel_mode=ParallelMode.DATA_PARALLEL,
-#                                           mirror_mean=True)
-
-#     elif args.platform == "CPU":
-#         context.set_context(mode=context.GRAPH_MODE,
-#                             device_target="CPU",
-#                             save_graphs=False)
-
-#     elif args.platform == "Ascend":
-#         context.set_context(mode=context.GRAPH_MODE,
-#                             device_target="Ascend",
-#                             device_id=config.device_id, save_graphs=False)
-#         if config.run_distribute:
-#             context.set_auto_parallel_context(device_num=config.rank_size,
-#                                               parallel_mode=ParallelMode.DATA_PARALLEL,
-#                                               parameter_broadcast=True, mirror_mean=True)
-#             # auto_parallel_context().set_all_reduce_fusion_split_indices([140])
-#     else:
-#         raise ValueError("Unsupport platform.")
-
 def context_device_init(config):
 
     if config.platform == "CPU":
-        context.set_context(mode=context.GRAPH_MODE, device_target="CPU", save_graphs=False)
+        context.set_context(mode=context.GRAPH_MODE, device_target=config.platform, save_graphs=False)
 
-    elif config.device_target == "GPU":
-        context.set_context(mode=context.GRAPH_MODE, device_target="GPU", save_graphs=False)
+    elif config.platform == "GPU":
+        context.set_context(mode=context.GRAPH_MODE, device_target=config.platform, save_graphs=False)
         init("nccl")
         context.set_auto_parallel_context(device_num=get_group_size(),
                                           parallel_mode=ParallelMode.DATA_PARALLEL,
                                           mirror_mean=True)
 
     elif config.platform == "Ascend":
-        context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", device_id=config.device_id,
+        context.set_context(mode=context.GRAPH_MODE, device_target=config.platform, device_id=config.device_id,
                             save_graphs=False)
         if config.run_distribute:
             context.set_auto_parallel_context(device_num=config.rank_size,
@@ -87,6 +54,8 @@ def context_device_init(config):
                                               parameter_broadcast=True, mirror_mean=True)
             auto_parallel_context().set_all_reduce_fusion_split_indices([140])
             init()
+    else:
+        raise ValueError("Only support CPU, GPU and Ascend.")
 
 def set_context(config):
     if config.platform == "CPU":

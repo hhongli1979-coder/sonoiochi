@@ -43,7 +43,7 @@ run_ascend()
             --training_script=${BASEPATH}/../train.py \
             --dataset_path=$5 \
             --pretrain_ckpt=$6 \
-            --ckpt_usage=$7 \
+            --train_method=$7 \
             --platform=$1 &> ../train.log &  # dataset train folder
 }
 
@@ -75,7 +75,7 @@ run_gpu()
     python ${BASEPATH}/../train.py \
         --dataset_path=$4 \
         --pretrain_ckpt=$5 \
-        --ckpt_usage=$6 \
+        --train_method=$6 \
         --platform=$1 \
         &> ../train.log &  # dataset train folder
 }
@@ -101,7 +101,7 @@ run_cpu()
     python ${BASEPATH}/../train.py \
         --dataset_path=$2 \
         --pretrain_ckpt=$3 \
-        --ckpt_usage=$4 \
+        --train_method=$4 \
         --platform=$1 \
         &> ../train.log &  # dataset train folder
 }
@@ -109,8 +109,9 @@ run_cpu()
 if [ $# -gt 7 ] || [ $# -lt 4 ]
 then
     echo "Usage:\n \
-          Ascend: sh run_train.sh Ascend [DEVICE_NUM] [VISIABLE_DEVICES(0,1,2,3,4,5,6,7)] [RANK_TABLE_FILE] [DATASET_PATH] [CKPT_PATH] [CKPT_USAGE]\n \
-          GPU: sh run_train.sh GPU [DEVICE_NUM] [VISIABLE_DEVICES(0,1,2,3,4,5,6,7)] [DATASET_PATH] [CKPT_PATH] [CKPT_USAGE]\n \
+          Ascend: sh run_train.sh Ascend [DEVICE_NUM] [VISIABLE_DEVICES(0,1,2,3,4,5,6,7)] [RANK_TABLE_FILE] [DATASET_PATH] [CKPT_PATH] [TRAIN_METHOD]\n \
+          GPU: sh run_train.sh GPU [DEVICE_NUM] [VISIABLE_DEVICES(0,1,2,3,4,5,6,7)] [DATASET_PATH] [CKPT_PATH] [TRAIN_METHOD]\n \
+          CPU: sh run_train.sh CPU [DATASET_PATH] [CKPT_PATH] [TRAIN_METHOD]\n \
           "
 exit 1
 fi
@@ -119,6 +120,8 @@ if [ $1 = "Ascend" ] ; then
     run_ascend "$@"
 elif [ $1 = "GPU" ] ; then
     run_gpu "$@"
+elif [ $1 = "CPU" ] ; then
+    run_cpu "$@"
 else
     echo "Unsupported device_target."
 fi;

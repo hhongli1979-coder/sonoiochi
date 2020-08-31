@@ -12,6 +12,15 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+import time
+import numpy as np
+from mindspore import Tensor
+from mindspore import nn
+from mindspore.ops import operations as P
+from mindspore.ops import functional as F
+from mindspore.common import dtype as mstype
+from mindspore.nn.loss.loss import _Loss
+from mindspore.train.callback import Callback
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
 from src.mobilenetV2 import MobileNetV2Backbone, MobileNetV2Head, mobilenet_v2
 
@@ -108,22 +117,22 @@ def load_ckpt(network, pretrain_ckpt_path, trainable=True):
     load_param_into_net(network, param_dict)
     if not trainable:
         for param in network.get_parameters():
-            # TODO modify the freeze func to param.requires_grad(False) and test
             param.requires_grad = False
 
-def defint_net(args, config):
-    backbone_net = MobileNetV2Backbone(platform=args_opt.platform)
-    head_net = MobileNetV2Head(input_channel=feature_net.out_channel, num_classes=config.num_classes)
-    net = mobilenet_v2(feature_net, head_net)
+def define_net(args, config):
+    backbone_net = MobileNetV2Backbone(platform=args.platform)
+    head_net = MobileNetV2Head(input_channel=backbone_net.out_channels, num_classes=config.num_classes)
+    net = mobilenet_v2(backbone_net, head_net)
 
     # load the ckpt file to the network for fine tune or incremental leaning
-    if args_opt.pretrain_ckpt:
-        if args_opt.train_method == "fine_tune":
+    if args.pretrain_ckpt:
+        if args.train_method == "fine_tune":
             load_ckpt(net, args.pretrain_ckpt)
-        elif args_opt.train_method == "incremental_learn":
-            load_ckpt(feature_net, args.pretrain_ckpt, trainable=False)
-            load_ckpt(head_net, args.pretrain_ckpt)
+        elif args.train_method == "incremental_learn":
+            load_ckpt(backbone_net, args.pretrain_ckpt, trainable=False)
+        elif args.train_method == "train":
+            pass
         else:
             raise ValueError("must input the usage of pretrain_ckpt when the pretrain_ckpt isn't None")
-    
+
     return backbone_net, head_net, net
