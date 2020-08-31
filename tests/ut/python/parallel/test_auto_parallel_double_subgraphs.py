@@ -23,7 +23,7 @@ from mindspore.nn.optim import Adam, FTRL
 from mindspore.ops import composite as C
 from mindspore.ops import functional as F
 from mindspore.ops import operations as P
-from mindspore.parallel import _cost_model_context as cost_model_context
+from mindspore.parallel import set_multi_subgraphs
 from mindspore.parallel._utils import _reset_op_id as reset_op_id
 
 
@@ -85,8 +85,8 @@ class TrainStepWarp(nn.Cell):
         self.optimizer_d = Adam(self.weights_d, learning_rate=3.5e-4, eps=1e-8,
                                 loss_scale=sens)
         self.hyper_map = C.HyperMap()
-        self.grad_w = C.GradOperation('grad_w', get_by_list=True, sens_param=True)
-        self.grad_d = C.GradOperation('grad_d', get_by_list=True, sens_param=True)
+        self.grad_w = C.GradOperation(get_by_list=True, sens_param=True)
+        self.grad_d = C.GradOperation(get_by_list=True, sens_param=True)
         self.sens = sens
         self.loss_net_w = IthOutputCell(network, output_index=0)
         self.loss_net_d = IthOutputCell(network, output_index=1)
@@ -103,11 +103,11 @@ class TrainStepWarp(nn.Cell):
 
 
 def test_double_subgraphs():
-    cost_model_context.set_cost_model_context(multi_subgraphs=True)
+    set_multi_subgraphs()
     context.set_context(save_graphs=True)
     context.set_auto_parallel_context(device_num=8, global_rank=0)
-    net = TrainStepWarp(NetWithLoss(Net()))
     context.set_auto_parallel_context(parallel_mode="auto_parallel")
+    net = TrainStepWarp(NetWithLoss(Net()))
     net.set_auto_parallel()
 
     x = Tensor(np.ones([8, 8, 8, 8]), dtype=ms.float32)

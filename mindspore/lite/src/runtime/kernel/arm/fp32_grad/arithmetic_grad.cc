@@ -16,8 +16,8 @@
 
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "src/runtime/kernel/arm/nnacl/fp32_grad/reduce_grad.h"
-#include "src/runtime/kernel/arm/nnacl/fp32_grad/arithmetic_grad.h"
+#include "nnacl/fp32_grad/reduce_grad.h"
+#include "nnacl/fp32_grad/arithmetic_grad.h"
 #include "src/runtime/kernel/arm/fp32_grad/arithmetic_grad.h"
 #include "include/errorcode.h"
 
@@ -120,13 +120,27 @@ int ArithmeticGradCPUKernel::InferShape() {
         arithmeticParameter_->out_shape_[i] = outShape[i];
       }
     }
-    tile_data0 = new (std::nothrow) float[in_tensors_.at(0)->ElementsNum()];
-    MS_ASSERT(tile_data0 != nullptr);
-    tile_data1 = new (std::nothrow) float[in_tensors_.at(0)->ElementsNum()];
-    MS_ASSERT(tile_data1 != nullptr);
-    if (Type() == PrimitiveType_DivGrad) {
-      tile_data2 = new (std::nothrow) float[in_tensors_.at(0)->ElementsNum()];
-      MS_ASSERT(tile_data2 != nullptr);
+
+    tile_data0 = new (std::nothrow) float[inputs_.at(0)->ElementsNum()];
+    if (tile_data0 == nullptr) {
+      MS_LOG(ERROR) << "new data0 fail!";
+      return RET_ERROR;
+    }
+    tile_data1 = new (std::nothrow) float[inputs_.at(0)->ElementsNum()];
+    if (tile_data1 == nullptr) {
+      MS_LOG(ERROR) << "new data1 fail!";
+      delete tile_data0;
+      return RET_ERROR;
+    }
+
+    if (type() == PrimitiveType_DivGrad) {
+      tile_data2 = new (std::nothrow) float[inputs_.at(0)->ElementsNum()];
+      if (tile_data2 == nullptr) {
+        MS_LOG(ERROR) << "new data2 fail!";
+        delete tile_data0;
+        delete tile_data1;
+        return RET_ERROR;
+      }
     }
   }
 
@@ -262,8 +276,8 @@ kernel::LiteKernel *CpuArithmeticGradFp32KernelCreator(const std::vector<lite::t
                                                        const std::vector<lite::tensor::Tensor *> &outputs,
                                                        OpParameter *opParameter, const lite::Context *ctx,
                                                        const kernel::KernelKey &desc,
-                                                       const lite::Primitive *primitive) {
-  MS_EXCEPTION_IF_NULL(opParameter);
+                                                       const mindspore::lite::PrimitiveC *primitive) {
+  MS_ASSERT(nullptr != opParameter);
   if (opParameter == nullptr) {
     return nullptr;
   }

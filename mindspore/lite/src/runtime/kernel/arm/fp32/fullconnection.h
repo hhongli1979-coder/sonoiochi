@@ -20,7 +20,7 @@
 #include <vector>
 #include "include/errorcode.h"
 #include "include/context.h"
-#include "src/runtime/kernel/arm/nnacl/fp32/matmul.h"
+#include "nnacl/fp32/matmul.h"
 #include "src/runtime/kernel/arm/base/fullconnection_base.h"
 
 using mindspore::lite::Context;
@@ -30,7 +30,7 @@ class FullconnectionCPUKernel : public FullconnectionBaseCPUKernel {
  public:
   FullconnectionCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
                           const std::vector<lite::tensor::Tensor *> &outputs, const Context *ctx,
-                          const lite::Primitive *primitive)
+                          const mindspore::lite::PrimitiveC *primitive)
       : FullconnectionBaseCPUKernel(parameter, inputs, outputs, ctx, primitive) {}
   ~FullconnectionCPUKernel() override;
 
@@ -40,12 +40,17 @@ class FullconnectionCPUKernel : public FullconnectionBaseCPUKernel {
 
  public:
   int DoMatmul(int task_id);
+  void FreeBuf();
 
  private:
-  float *a_c8_ptr_;
-  float *b_r8_ptr_;
-  float *c_r8x8_ptr_;
-  float *bias_ptr_;
+  void InitMatrixA(float *src_ptr, float *dst_ptr);
+  void InitMatrixB(float *src_ptr, float *dst_ptr);
+
+ private:
+  float *a_c12_ptr_ = nullptr;
+  float *b_r8_ptr_ = nullptr;
+  float *c_r_ptr = nullptr;
+  float *bias_ptr_ = nullptr;
 };
 }  // namespace mindspore::kernel
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_FULLCONNECTION_H_

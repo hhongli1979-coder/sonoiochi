@@ -15,7 +15,6 @@
  */
 #include "utils/tensorprint_utils.h"
 #include <atomic>
-#include <thread>
 #include <fstream>
 #include <memory>
 #include <string>
@@ -23,8 +22,7 @@
 #include "ir/tensor.h"
 #include "pybind11/pybind11.h"
 #include "utils/ms_utils.h"
-#include "runtime/device/convert_tensor_utils.h"
-#include "./securec.h"
+#include "utils/shape_utils.h"
 #ifndef NO_DLIB
 #include "tdt/tsd_client.h"
 #include "tdt/tdt_host_interface.h"
@@ -62,7 +60,7 @@ std::string GetParseType(const std::string &tensorType_) {
   return type_iter->second;
 }
 
-bool ParseTensorShape(const std::string &input_shape_str, std::vector<int> *const tensor_shape, size_t *dims) {
+bool ParseTensorShape(const std::string &input_shape_str, ShapeVector *const tensor_shape, size_t *dims) {
   if (tensor_shape == nullptr) {
     return false;
   }
@@ -105,10 +103,15 @@ template <typename T>
 void PrintScalarToString(const char *str_data_ptr, const string &tensor_type, std::ostringstream *const buf) {
   MS_EXCEPTION_IF_NULL(str_data_ptr);
   MS_EXCEPTION_IF_NULL(buf);
-  const T *data_ptr = reinterpret_cast<const T *>(str_data_ptr);
   *buf << "Tensor shape:[1] " << tensor_type;
   *buf << "\nval:";
-  *buf << *data_ptr << "\n";
+  const T *data_ptr = reinterpret_cast<const T *>(str_data_ptr);
+  if constexpr (std::is_same<T, int8_t>::value || std::is_same<T, uint8_t>::value) {
+    const int int_data = static_cast<int>(*data_ptr);
+    *buf << int_data << "\n";
+  } else {
+    *buf << *data_ptr << "\n";
+  }
 }
 
 void PrintScalarToBoolString(const char *str_data_ptr, const string &tensor_type, std::ostringstream *const buf) {
@@ -154,7 +157,7 @@ void convertDataItem2Scalar(const char *str_data_ptr, const string &tensor_type,
   } else if (type_id == TypeId::kNumberTypeFloat64) {
     PrintScalarToString<double>(str_data_ptr, tensor_type, buf);
   } else {
-    MS_LOG(EXCEPTION) << "Cannot print scalar because of unsupport data type: " << tensor_type << ".";
+    MS_LOG(EXCEPTION) << "Cannot print scalar because of unsupported data type: " << tensor_type << ".";
   }
 }
 
@@ -187,7 +190,7 @@ bool ConvertDataItem2Tensor(const std::vector<tdt::DataItem> &items) {
       continue;
     }
 
-    std::vector<int> tensor_shape;
+    ShapeVector tensor_shape;
     size_t totaldims = 1;
     if (!ParseTensorShape(item.tensorShape_, &tensor_shape, &totaldims)) {
       MS_LOG(ERROR) << "Tensor print can not parse tensor shape, receive info" << item.tensorShape_;
@@ -207,7 +210,7 @@ bool ConvertDataItem2Tensor(const std::vector<tdt::DataItem> &items) {
       mindspore::tensor::Tensor print_tensor(type_id, tensor_shape);
       auto memory_size = totaldims * type_size_map[item.tensorType_];
       if (PrintTensorToString(str_data_ptr->data(), &print_tensor, memory_size)) {
-        buf << print_tensor.ToStringRepr() << std::endl;
+        buf << print_tensor.ToStringNoLimit() << std::endl;
       }
     }
   }
@@ -233,7 +236,7 @@ bool SaveDataItem2File(const std::vector<tdt::DataItem> &items, const std::strin
       }
     }
 
-    std::vector<int> tensor_shape;
+    ShapeVector tensor_shape;
     size_t totaldims = 1;
     if (!ParseTensorShape(item.tensorShape_, &tensor_shape, &totaldims)) {
       MS_LOG(ERROR) << "Tensor print can not parse tensor shape, receive info" << item.tensorShape_;
@@ -270,7 +273,7 @@ void TensorPrint::operator()() {
   prntpb::Print print;
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  std::string print_file_path = ms_context->print_file_path();
+  std::string print_file_path = ms_context->get_param<std::string>(MS_CTX_PRINT_FILE_PATH);
   if (print_file_path == "") {
     while (true) {
       std::vector<tdt::DataItem> bundle;

@@ -28,7 +28,7 @@
 #include <utility>
 
 #include "ir/tensor.h"
-#include "ir/param_value.h"
+#include "ir/param_info.h"
 #include "frontend/operator/ops.h"
 #include "frontend/optimizer/optimizer.h"
 #include "frontend/parallel/auto_parallel/graph_costmodel.h"
@@ -43,7 +43,6 @@
 #include "frontend/parallel/strategy_checkpoint/parallel_strategy_checkpoint.h"
 #include "utils/comm_manager.h"
 #include "utils/symbolic.h"
-#include "pipeline/jit/static_analysis/prim.h"
 
 using mindspore::tensor::Tensor;
 
@@ -342,7 +341,6 @@ void Redistribution(const std::pair<AnfNodePtr, int> &node_pair, const OperatorI
   TensorInfo tensorinfo_out = next_distribute_operator->inputs_tensor_info()[IntToSize(index - 1)];
   TensorLayout tensorlayout_out = tensorinfo_out.tensor_layout();
   TensorLayout tensorlayout_in = GetTensorInLayout(middle_node, middle_prim, distribute_operator);
-
   if (tensor_redistribution.Init(tensorlayout_in, tensorlayout_out, dev_list) == FAILED) {
     MS_LOG(ERROR) << "Redistribution: middle_prim " << middle_prim->name() << " next_prim : " << next_prim_name;
     MS_LOG(ERROR) << "Redistribution: middle_node " << middle_node->ToString() << " next_node "
@@ -1357,8 +1355,7 @@ bool ParameterIsCloned(const AnfNodePtr &parameter_node) {
   if (!cloned_parameter->has_default()) {
     return false;
   }
-  auto obj = py::cast(cloned_parameter->default_param());
-  auto param_value = py::cast<ParamValuePtr>(obj.attr("_value"));
+  auto param_value = cloned_parameter->param_info();
   if (param_value == nullptr) {
     return false;
   }
@@ -1381,8 +1378,7 @@ void SetClonedTensorShapeForOptimizer(const FuncGraphPtr &root) {
     if (!ParameterIsCloned(cloned_parameter_node)) {
       continue;
     }
-    auto obj = py::cast(cloned_parameter->default_param());
-    auto param_value = py::cast<ParamValuePtr>(obj.attr("_value"));
+    auto param_value = cloned_parameter->param_info();
     if (param_value == nullptr) {
       continue;
     }
@@ -1401,10 +1397,7 @@ void SetClonedTensorShapeForOptimizer(const FuncGraphPtr &root) {
         continue;
       }
 
-      const auto &param_value_cloned = be_cloned_parameter->default_param();
-
-      auto obj_in = py::cast(param_value_cloned);
-      auto param_value_in = py::cast<ParamValuePtr>(obj_in.attr("_value"));
+      auto param_value_in = be_cloned_parameter->param_info();
       if (param_value_in == nullptr) {
         continue;
       }
@@ -1529,7 +1522,7 @@ void ExtractInformation(const std::vector<AnfNodePtr> &all_nodes) {
       std::string strategy_key_name = "";
       auto param_names = NodeParameterName(cnode);
       if (!param_names.empty()) {
-        strategy_key_name = param_names[0].first;
+        strategy_key_name = prim->name() + "_" + param_names[0].first;
       }
       bool load_strategy_from_ckpt =
         StrategyCheckpoint::GetInstance().LoadCheckPointOn() && stra_map.find(strategy_key_name) != stra_map.end();
@@ -1672,6 +1665,41 @@ std::shared_ptr<TensorLayout> CreateParameterLayout(const AnfNodePtr &node) {
     MS_LOG(EXCEPTION) << "Create tensor layout for parameter failed.";
   }
   return std::make_shared<TensorLayout>(input_tensor_layout);
+}
+
+RedistributionOpListPtr InferSensRedistribution(const AnfNodePtr &node, const TensorLayout &loss_layout) {
+  MS_EXCEPTION_IF_NULL(node);
+  TensorRedistribution tensor_redistribution;
+  // create stand alone layout:TensorMap:[all -1],dev_matrix:[dev_num].
+  CheckGlobalDeviceManager();
+  int32_t dev_num = SizeToInt(g_device_manager->GetDeviceListByStageId(0).size());
+  TensorLayout stand_alone_layout;
+  Shapes inputs_shape = GetNodeShape(node);
+  if (inputs_shape.empty()) {
+    MS_LOG(EXCEPTION) << "InferSensRedistribution failed cause inputs shape is empty.";
+  }
+  Shape input_shape_array = inputs_shape[0];
+  if (input_shape_array.empty()) {
+    MS_LOG(INFO) << "No need to redistribution for sens.";
+    return nullptr;
+  }
+  // TensorMap
+  TensorMap stand_alone_tensor_map_array(SizeToInt(input_shape_array.size()), -1);
+  // Dev_matrix
+  Shape dev_matrix_array = {dev_num};
+  if (stand_alone_layout.InitFromVector(dev_matrix_array, stand_alone_tensor_map_array, input_shape_array) == FAILED) {
+    MS_LOG(EXCEPTION) << "Create tensor layout for Sens failed.";
+  }
+
+  // Infer Redistribution op list for stand alone and loss layout.
+  RankList dev_list = g_device_manager->GetDeviceListByStageId(0);
+  if (tensor_redistribution.Init(stand_alone_layout, loss_layout, dev_list) == FAILED) {
+    MS_LOG(EXCEPTION) << "Redistribution for Sens init failed.";
+  }
+  RedistributionOpListPtr sens_redistribution_list = tensor_redistribution.InferTensorRedistributionOperatorList();
+  MS_EXCEPTION_IF_NULL(sens_redistribution_list);
+
+  return sens_redistribution_list;
 }
 
 std::shared_ptr<TensorLayout> FindPrevLayout(const AnfNodePtr &node) {
@@ -1898,7 +1926,18 @@ void SplitSens(const CNodePtr &grad_sens_node, const TensorLayout &loss_grad_lay
       sens_tensor_param->set_user_data<TensorLayout>(std::make_shared<TensorLayout>(loss_grad_layout));
       return;
     }
-    MS_LOG(EXCEPTION) << "The type of sens node is not Tensor or Parameter, it is unsupported now.";
+    if (sens_tensor_node->isa<CNode>()) {
+      auto op_list_ptr = InferSensRedistribution(sens_tensor_node, loss_grad_layout);
+      if (op_list_ptr == nullptr) {
+        return;
+      }
+      auto sens_tensor_cnode = sens_tensor_node->cast<CNodePtr>();
+      auto func_graph = grad_sens_node->func_graph();
+      MS_EXCEPTION_IF_NULL(func_graph);
+      InsertRedistribution(op_list_ptr, grad_sens_node, func_graph, 1, sens_tensor_cnode);
+      return;
+    }
+    MS_LOG(EXCEPTION) << "The type of sens node is not Tensor or Parameter or CNode, it is unsupported now.";
   }
 
   // Use _GetTensorSlice operator to split the sens tensor
@@ -2174,9 +2213,23 @@ std::vector<std::pair<std::string, int>> NodeParameterName(const CNodePtr &node)
     auto input = node_inputs[i];
     if (input->isa<Parameter>()) {
       auto input_parameter = input->cast<ParameterPtr>();
-      if (input_parameter->has_default()) {
-        if (ParameterRequireGrad(input_parameter)) {
-          param_names.push_back({input_parameter->name(), i});
+      if (input_parameter->has_default() && ParameterRequireGrad(input_parameter)) {
+        param_names.push_back({input_parameter->name(), i});
+      }
+    } else if (input->isa<CNode>()) {
+      CNodePtr cnode = input->cast<CNodePtr>();
+      if (!IsValueNode<Primitive>(cnode->input(0))) {
+        return param_names;
+      }
+      ValueNodePtr prim_anf_node = cnode->input(0)->cast<ValueNodePtr>();
+      PrimitivePtr prim = prim_anf_node->value()->cast<PrimitivePtr>();
+      if (prim->name() == CAST && cnode->inputs().size() >= 1) {
+        auto cast_input = cnode->inputs()[1];
+        if (cast_input->isa<Parameter>()) {
+          auto cast_input_parameter = cast_input->cast<ParameterPtr>();
+          if (cast_input_parameter->has_default() && ParameterRequireGrad(cast_input_parameter)) {
+            param_names.push_back({cast_input_parameter->name(), i});
+          }
         }
       }
     }
@@ -2184,14 +2237,11 @@ std::vector<std::pair<std::string, int>> NodeParameterName(const CNodePtr &node)
   return param_names;
 }
 
-void CheckpointStrategy(const FuncGraphPtr &func_graph) {
-  MS_EXCEPTION_IF_NULL(func_graph);
+void CheckpointStrategy(const std::vector<AnfNodePtr> &all_nodes) {
   MS_LOG(DEBUG) << "Save strategy to checkpoint begin";
   StrategyMap stra_map;
   TensorInfoMap tensor_info_map;
   ManualShapeMap manual_shape_map;
-  auto ret = func_graph->get_return();
-  auto all_nodes = DeepScopedGraphSearch(ret);
   for (auto &node : all_nodes) {
     MS_EXCEPTION_IF_NULL(node);
     auto cnode = node->cast<CNodePtr>();
@@ -2213,7 +2263,8 @@ void CheckpointStrategy(const FuncGraphPtr &func_graph) {
       std::vector<TensorInfo> input_tensor_info = operator_info->inputs_tensor_info();
       StrategyPtr strategyPtr = operator_info->strategy();
       MS_EXCEPTION_IF_NULL(node->scope());
-      stra_map[param_name] = strategyPtr;
+      std::string stratey_key_name = prim->name() + "_" + param_name;
+      stra_map[stratey_key_name] = strategyPtr;
       for (auto param_name_pair : param_names) {
         if (param_name_pair.second - 1 >= UintToInt(input_tensor_info.size())) {
           continue;
@@ -2304,6 +2355,41 @@ std::vector<AnfNodePtr> FindRootForwardCNode(const FuncGraphPtr &graph, const An
     }
   }
   return root_forward_nodes;
+}
+
+void InsertShapeOp(const CNodePtr &node, const AnfNodePtr &pre_node, const FuncGraphPtr &root) {
+  // shape op doesn't have params and attrs.
+  OperatorParams params;
+  OperatorAttrs attrs;
+  OperatorArgs args = std::make_pair(attrs, params);
+  Operator op = std::make_pair(SHAPE_OP, args);
+  InsertNode(op, node, 2, pre_node, root, "shape");
+}
+
+void HandleRootReshape(const std::vector<AnfNodePtr> &all_nodes) {
+  // If root graph has reshape op. Find the corresponding parameter.
+  // Reshape's shape is the shape of the parameter.
+  for (auto &node : all_nodes) {
+    if (!node->isa<CNode>()) {
+      continue;
+    }
+    auto cnode = node->cast<CNodePtr>();
+    if (!IsValueNode<Primitive>(cnode->input(0)) || cnode->in_forward_flag()) {
+      continue;
+    }
+    auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
+    if (prim->name() != RESHAPE) {
+      continue;
+    }
+    auto root = node->func_graph();
+    auto all_dfs_nodes = DeepLinkedGraphSearch(node);
+    for (auto r_iter = all_dfs_nodes.rbegin(); r_iter != all_dfs_nodes.rend(); ++r_iter) {
+      if ((*r_iter)->isa<Parameter>()) {
+        InsertShapeOp(cnode, *r_iter, root);
+        break;
+      }
+    }
+  }
 }
 
 void MarkForwardCNode(const FuncGraphPtr &root) {
@@ -2413,6 +2499,149 @@ void HandleForwardMakeTuple(const std::vector<AnfNodePtr> &all_nodes) {
   }
 }
 
+RefKeyPair CNodeWithRefKeys(const AnfNodePtr &cnode) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  std::vector<AnfNodePtr> refkeys;
+  if (cnode->isa<CNode>()) {
+    auto cnode_ptr = cnode->cast<CNodePtr>();
+    auto inputs = cnode_ptr->inputs();
+    for (auto &one_input : inputs) {
+      if (IsValueNode<RefKey>(one_input)) {
+        refkeys.push_back(one_input);
+      }
+    }
+    if (refkeys.size() >= 1) {
+      return std::make_pair(cnode, refkeys);
+    }
+  }
+  return {nullptr, refkeys};
+}
+
+ParameterUsersInfo FindParameterNodeUsers(const AnfNodePtr &node, bool (*IsCareNode)(const CNodePtr &)) {
+  // In this case, node is a Parameter
+  ParameterUsersInfo parameter_user_info;
+  MS_EXCEPTION_IF_NULL(node->func_graph());
+  MS_EXCEPTION_IF_NULL(node->func_graph()->manager());
+  auto candidate_set = node->func_graph()->manager()->node_users()[node];
+  for (auto &candidate : candidate_set) {
+    auto candidate_node = candidate.first;
+    auto c = candidate_node->cast<CNodePtr>();
+    if (c == nullptr || !IsValueNode<Primitive>(c->input(0)) || !IsCareNode(c)) {
+      continue;
+    }
+    (void)parameter_user_info.second.second.insert(candidate);
+  }
+
+  parameter_user_info.first = node->cast<ParameterPtr>()->name();
+  parameter_user_info.second.first = node;
+  return parameter_user_info;
+}
+
+ParameterUsersInfo FindRefKeyNodeUsers(const RefKeyPair &ref_key_pair, bool (*IsCareNode)(const CNodePtr &)) {
+  // Dealing with the RefKey case
+  ParameterUsersInfo parameter_user_info;
+  auto refkeys = ref_key_pair.second;
+  auto cnode = ref_key_pair.first;
+
+  auto cnode_ptr = cnode->cast<CNodePtr>();
+  if ((cnode_ptr == nullptr) || !IsValueNode<Primitive>(cnode_ptr->input(0)) || !IsCareNode(cnode_ptr)) {
+    return parameter_user_info;
+  }
+
+  if (refkeys.size() > 1) {
+    MS_LOG(EXCEPTION) << "CNode: " << cnode->fullname_with_scope() << "'s inputs have more than 1 RefKeys";
+  }
+  MS_EXCEPTION_IF_NULL(cnode->func_graph());
+  auto cnode_func_graph = cnode->func_graph();
+  MS_EXCEPTION_IF_NULL(cnode->func_graph()->manager());
+
+  // Find the RefKey being used
+  auto candidate_set_by_refkey = cnode_func_graph->manager()->node_users()[refkeys[0]];
+  for (auto &candidate : candidate_set_by_refkey) {
+    auto candidate_node = candidate.first;
+    auto c = candidate_node->cast<CNodePtr>();
+    if ((c == nullptr) || !IsValueNode<Primitive>(c->input(0)) || !IsCareNode(c)) {
+      continue;
+    }
+    parameter_user_info.second.second.add(candidate);
+  }
+
+  // Find the corresponding Parameter being used
+  std::vector<AnfNodePtr> parameters = FindParameterByRefKeyNode(refkeys[0], cnode_func_graph);
+  if (parameters.size() != 1) {
+    MS_LOG(EXCEPTION) << "Find parameter by ref key node failed";
+  }
+  parameter_user_info.first = parameters[0]->cast<ParameterPtr>()->name();
+  parameter_user_info.second.first = parameters[0];
+  auto candidate_set_by_para = cnode_func_graph->manager()->node_users()[parameters[0]];
+  for (auto &candidate : candidate_set_by_para) {
+    auto candidate_node = candidate.first;
+    auto c = candidate_node->cast<CNodePtr>();
+    if ((c == nullptr) || !IsValueNode<Primitive>(c->input(0)) || !IsCareNode(c)) {
+      continue;
+    }
+    (void)parameter_user_info.second.second.insert(candidate);
+  }
+  return parameter_user_info;
+}
+
+ParameterUsersInfo FindParameterUsers(const AnfNodePtr &node, bool (*IsCareNode)(const CNodePtr &)) {
+  ParameterUsersInfo parameter_users_info;
+  auto cnode_with_refkeys = CNodeWithRefKeys(node);
+
+  if (cnode_with_refkeys.first != nullptr) {
+    // the node is a ref key node
+    return FindRefKeyNodeUsers(cnode_with_refkeys, IsCareNode);
+  } else if (node->isa<Parameter>()) {
+    // the node is a parameter node
+    return FindParameterNodeUsers(node, IsCareNode);
+  }
+
+  return parameter_users_info;
+}
+
+Shape ParameterSliceShape(const std::pair<AnfNodePtr, int> &param_info) {
+  auto user_cnode = param_info.first->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(user_cnode);
+  auto user_input_index = param_info.second;
+  OperatorInfoPtr op_info = user_cnode->user_data<OperatorInfo>();
+  MS_EXCEPTION_IF_NULL(op_info);
+
+  size_t input_tensor_info_size = op_info->inputs_tensor_info().size();
+  if (SizeToInt(input_tensor_info_size) <= user_input_index - 1) {
+    MS_LOG(EXCEPTION) << op_info->name() << ": the size of inputs tensor info is " << input_tensor_info_size
+                      << ", but the index is " << user_input_index - 1;
+  }
+  TensorInfo tensor_info = op_info->inputs_tensor_info()[user_input_index - 1];
+  MS_LOG(DEBUG) << "The op name is " << op_info->name() << ", the parameter index is " << user_input_index - 1
+                << ", the slice shape is " << ShapeToString(tensor_info.slice_shape()) << ", the origin shape is "
+                << ShapeToString(tensor_info.shape());
+  return tensor_info.slice_shape();
+}
+
+void CheckParameterSplit(const std::vector<AnfNodePtr> &all_nodes) {
+  for (auto &node : all_nodes) {
+    ParameterUsersInfo parameter_users_info = FindParameterUsers(node, IsParallelCareNode);
+    auto users_set = parameter_users_info.second.second;
+    if (users_set.size() <= 1) {
+      continue;
+    }
+
+    auto parameter_name = parameter_users_info.first;
+    MS_LOG(INFO) << "The parameter: " << parameter_name << " has " << users_set.size() << " users";
+    auto first_user = users_set.pop();
+    Shape first_user_slice_shape = ParameterSliceShape(first_user);
+
+    for (auto &user : users_set) {
+      Shape user_slice_shape = ParameterSliceShape(user);
+      if (first_user_slice_shape != user_slice_shape) {
+        MS_LOG(EXCEPTION) << "The parameter: " << parameter_name
+                          << " has multiple users, but the split strategies are different";
+      }
+    }
+  }
+}
+
 bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) {
   MS_EXCEPTION_IF_NULL(root);
   MS_EXCEPTION_IF_NULL(optimizer);
@@ -2457,6 +2686,7 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
 
     // mark the forward cnodes, parallel only care these nodes
     MarkForwardCNode(root);
+    HandleRootReshape(all_nodes);
 
     if (FindCommunicationOp(all_nodes)) {
       MS_LOG(EXCEPTION) << "The graph contain communication op";
@@ -2469,9 +2699,12 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
 
   HandleForwardMakeTuple(all_nodes);
 
+  // if the input or parameter has multiple users, check whether its split strategies are consistent.
+  CheckParameterSplit(all_nodes);
+
   // save strategy as checkpoint for multi-train
   if (StrategyCheckpoint::GetInstance().SaveCheckPointOn()) {
-    CheckpointStrategy(root);
+    CheckpointStrategy(all_nodes);
   }
 
   HandleSymbolicKeyInstance(root, all_nodes);

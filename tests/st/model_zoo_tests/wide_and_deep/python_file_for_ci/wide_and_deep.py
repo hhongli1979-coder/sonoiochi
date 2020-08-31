@@ -25,7 +25,7 @@ from mindspore.nn.optim import Adam, FTRL
 from mindspore.common.initializer import Uniform, initializer
 # from mindspore.train.callback import ModelCheckpoint, CheckpointConfig
 from mindspore.parallel._utils import _get_device_num, _get_parallel_mode, _get_mirror_mean
-from mindspore.train.parallel_utils import ParallelMode
+from mindspore.context import ParallelMode
 from mindspore.nn.wrap.grad_reducer import DistributedGradReducer
 from mindspore.communication.management import get_group_size
 import numpy as np
@@ -284,9 +284,9 @@ class TrainStepWrap(nn.Cell):
         self.optimizer_d = Adam(
             self.weights_d, learning_rate=3.5e-4, eps=1e-8, loss_scale=sens)
         self.hyper_map = C.HyperMap()
-        self.grad_w = C.GradOperation('grad_w', get_by_list=True,
+        self.grad_w = C.GradOperation(get_by_list=True,
                                       sens_param=True)
-        self.grad_d = C.GradOperation('grad_d', get_by_list=True,
+        self.grad_d = C.GradOperation(get_by_list=True,
                                       sens_param=True)
         self.sens = sens
         self.loss_net_w = IthOutputCell(network, output_index=0)

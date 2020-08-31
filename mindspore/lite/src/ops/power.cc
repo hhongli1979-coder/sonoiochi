@@ -13,15 +13,42 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include <numeric>
-#include "src/ops/ops.h"
-#include "include/errorcode.h"
-#include "utils/log_adapter.h"
-#include "src/ir/tensor.h"
 
-namespace mindspore::lite {
+#include "src/ops/power.h"
+
+namespace mindspore {
+namespace lite {
+#ifdef PRIMITIVE_WRITEABLE
+float Power::GetPower() const { return this->primitive_->value.AsPower()->power; }
+float Power::GetScale() const { return this->primitive_->value.AsPower()->scale; }
+float Power::GetShift() const { return this->primitive_->value.AsPower()->shift; }
+
+void Power::SetPower(float power) { this->primitive_->value.AsPower()->power = power; }
+void Power::SetScale(float scale) { this->primitive_->value.AsPower()->scale = scale; }
+void Power::SetShift(float shift) { this->primitive_->value.AsPower()->shift = shift; }
+
+#else
+
+float Power::GetPower() const { return this->primitive_->value_as_Power()->power(); }
+float Power::GetScale() const { return this->primitive_->value_as_Power()->scale(); }
+float Power::GetShift() const { return this->primitive_->value_as_Power()->shift(); }
+int Power::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) {
+  MS_ASSERT(nullptr != primitive);
+  MS_ASSERT(nullptr != fbb);
+  auto attr = primitive->value_as_Power();
+  if (attr == nullptr) {
+    MS_LOG(ERROR) << "value_as_Power return nullptr";
+    return RET_ERROR;
+  }
+  auto val_offset = schema::CreatePower(*fbb, attr->power(), attr->scale(), attr->shift());
+  auto prim_offset = schema::CreatePrimitive(*fbb, schema::PrimitiveType_Power, val_offset.o);
+  fbb->Finish(prim_offset);
+  return RET_OK;
+}
+#endif
+
 int Power::InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) {
-  MS_ASSERT(this->primitive != nullptr);
+  MS_ASSERT(this->primitive_ != nullptr);
   auto x_tensor = inputs[0];
   MS_ASSERT(x_tensor != nullptr);
   tensor::Tensor *exp_tensor = nullptr;
@@ -31,6 +58,11 @@ int Power::InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::
   }
   auto output_tensor = outputs[0];
   MS_ASSERT(output_tensor != nullptr);
+  output_tensor->set_data_type(x_tensor->data_type());
+  output_tensor->SetFormat(x_tensor->GetFormat());
+  if (!GetInferFlag()) {
+    return RET_OK;
+  }
   if (exp_tensor != nullptr) {
     if (exp_tensor->shape() != x_tensor->shape() || exp_tensor->data_type() != x_tensor->data_type()) {
       MS_LOG(ERROR) << "Power inputs shape or type is not equal!";
@@ -38,9 +70,8 @@ int Power::InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::
     }
   }
 
-  output_tensor->SetFormat(x_tensor->GetFormat());
   output_tensor->set_shape(x_tensor->shape());
-  output_tensor->set_data_type(x_tensor->data_type());
   return RET_OK;
 }
-}  // namespace mindspore::lite
+}  // namespace lite
+}  // namespace mindspore

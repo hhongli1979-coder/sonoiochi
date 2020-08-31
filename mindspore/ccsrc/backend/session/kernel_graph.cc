@@ -18,8 +18,8 @@
 #include <queue>
 #include <unordered_set>
 #include <set>
-#include "frontend/operator/ops.h"
-#include "ir/param_value.h"
+#include "base/core_ops.h"
+#include "ir/param_info.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "runtime/device/kernel_info.h"
 #include "backend/kernel_compiler/kernel_build_info.h"
@@ -246,6 +246,10 @@ void KernelGraph::SetExecOrderByDefault() {
   }
   CheckLoop();
   // resort start label / end goto
+  execution_order_ = SortStartLabelAndEndGoto();
+}
+
+std::vector<CNodePtr> KernelGraph::SortStartLabelAndEndGoto() {
   std::vector<CNodePtr> re_order;
   if (start_label_ != nullptr) {
     re_order.push_back(start_label_);
@@ -272,7 +276,7 @@ void KernelGraph::SetExecOrderByDefault() {
   if (end_goto_ != nullptr) {
     re_order.push_back(end_goto_);
   }
-  execution_order_ = re_order;
+  return re_order;
 }
 
 void KernelGraph::CheckLoop() {
@@ -563,7 +567,12 @@ void KernelGraph::FrontBackendlMapAdd(const AnfNodePtr &front_anf, const AnfNode
     MS_LOG(EXCEPTION) << "Anf " << front_anf->DebugString() << " has been exist in the front_backend_anf_map_";
   }
   if (backend_front_anf_map_.find(backend_anf) != backend_front_anf_map_.end()) {
-    MS_LOG(EXCEPTION) << "Kernel " << backend_anf->DebugString() << "has been exist in the backend_front_anf_map_";
+    auto front_node = front_anf->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(front_node);
+    auto attr_input = front_node->input(kAnfPrimitiveIndex);
+    if (!attr_input->isa<CNode>()) {
+      MS_LOG(EXCEPTION) << "Kernel " << backend_anf->DebugString() << "has been exist in the backend_front_anf_map_";
+    }
   }
   front_backend_anf_map_[front_anf] = backend_anf;
   backend_front_anf_map_[backend_anf] = front_anf;
@@ -731,27 +740,29 @@ void KernelGraph::UpdateControlDependRelations(const std::vector<AnfNodePtr> &de
     for (const auto &tmp : prior_nodes) {
       GetAllFatherRealNode(tmp, &real_prior_nodes, &prior_visited);
     }
-
     std::vector<AnfNodePtr> real_depend_nodes;
     std::set<AnfNodePtr> depend_visited;
     for (const auto &tmp : depend_nodes) {
       GetAllFatherRealNode(tmp, &real_depend_nodes, &depend_visited);
     }
+    UpdateNodeInputOutputEdges(real_prior_nodes, real_depend_nodes);
+  }
+}
 
-    for (auto &first_node : real_prior_nodes) {
-      if (AnfAlgo::CheckPrimitiveType(first_node, prim::kPrimControlDepend)) {
+void KernelGraph::UpdateNodeInputOutputEdges(const std::vector<AnfNodePtr> &real_prior_nodes,
+                                             const std::vector<AnfNodePtr> &real_depend_nodes) {
+  for (auto &first_node : real_prior_nodes) {
+    if (AnfAlgo::CheckPrimitiveType(first_node, prim::kPrimControlDepend)) {
+      continue;
+    }
+    for (auto &second_node : real_depend_nodes) {
+      if (AnfAlgo::CheckPrimitiveType(second_node, prim::kPrimControlDepend)) {
         continue;
       }
-      for (auto &second_node : real_depend_nodes) {
-        if (AnfAlgo::CheckPrimitiveType(second_node, prim::kPrimControlDepend)) {
-          continue;
-        }
-        MS_EXCEPTION_IF_NULL(first_node);
-        MS_EXCEPTION_IF_NULL(second_node);
-        MS_LOG(DEBUG) << "Add first node:" << first_node->DebugString()
-                      << ",second node:" << second_node->DebugString();
-        AddDependEdge(second_node, first_node, 1);
-      }
+      MS_EXCEPTION_IF_NULL(first_node);
+      MS_EXCEPTION_IF_NULL(second_node);
+      MS_LOG(DEBUG) << "Add first node:" << first_node->DebugString() << ",second node:" << second_node->DebugString();
+      AddDependEdge(second_node, first_node, 1);
     }
   }
 }
@@ -1114,6 +1125,9 @@ void KernelGraph::UpdateChildGraphOrder() {
 
 std::string KernelGraph::ToString() const { return std::string("kernel_graph_").append(std::to_string(graph_id_)); }
 
-KernelGraph::~KernelGraph() { device::KernelRuntimeManager::Instance().ClearGraphResource(graph_id_); }
+KernelGraph::~KernelGraph() {
+  device::KernelRuntimeManager::Instance().ClearGraphResource(graph_id_, *inputs_, graph_value_nodes_,
+                                                              execution_order_);
+}
 }  // namespace session
 }  // namespace mindspore

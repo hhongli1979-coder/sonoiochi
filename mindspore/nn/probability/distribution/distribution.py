@@ -13,18 +13,22 @@
 # limitations under the License.
 # ============================================================================
 """basic"""
+from mindspore import context
 from mindspore.nn.cell import Cell
 from mindspore._checkparam import Validator as validator
 from mindspore._checkparam import Rel
-from ._utils.utils import calc_broadcast_shape_from_param, check_scalar_from_param
+from ._utils.utils import calc_broadcast_shape_from_param, check_scalar_from_param, cast_type_for_device
+from ._utils.utils import CheckTuple, CheckTensor
+
 
 class Distribution(Cell):
     """
     Base class for all mathematical distributions.
 
     Args:
+        seed (int): random seed used in sampling.
         dtype (mindspore.dtype): type of the distribution.
-        name (str): name of the distribution.
+        name (str): Python str name prefixed to Ops created by this class. Default: subclass name.
         param (dict): parameters used to initialize the distribution.
 
     Note:
@@ -42,22 +46,22 @@ class Distribution(Cell):
         new distribution specified by the dist_spec_args. But it won't change the
         original distribuion.
     """
+
     def __init__(self,
                  seed,
                  dtype,
                  name,
                  param):
-
         """
         Constructor of distribution class.
         """
         super(Distribution, self).__init__()
-        validator.check_value_type('name', name, [str], 'distribution_name')
+        validator.check_value_type('name', name, [str], type(self).__name__)
         validator.check_integer('seed', seed, 0, Rel.GE, name)
 
         self._name = name
         self._seed = seed
-        self._dtype = dtype
+        self._dtype = cast_type_for_device(dtype)
         self._parameters = {}
         # parsing parameters
         for k in param.keys():
@@ -78,6 +82,10 @@ class Distribution(Cell):
         self._set_log_cdf()
         self._set_log_survival()
         self._set_cross_entropy()
+
+        self.context_mode = context.get_context('mode')
+        self.checktuple = CheckTuple()
+        self.checktensor = CheckTensor()
 
     @property
     def name(self):
@@ -102,6 +110,15 @@ class Distribution(Cell):
     @property
     def broadcast_shape(self):
         return self._broadcast_shape
+
+    def _check_value(self, value, name):
+        """
+        Check availability fo value as a Tensor.
+        """
+        if self.context_mode == 0:
+            self.checktensor(value, name)
+            return value
+        return self.checktensor(value, name)
 
     def _set_prob(self):
         """
@@ -432,19 +449,19 @@ class Distribution(Cell):
         """
         return self._sample(*args, **kwargs)
 
-
     def construct(self, name, *args, **kwargs):
         """
         Override construct in Cell.
 
         Note:
-            Names of supported functions:
+            Names of supported functions include:
             'prob', 'log_prob', 'cdf', 'log_cdf', 'survival_function', 'log_survival'
             'var', 'sd', 'entropy', 'kl_loss', 'cross_entropy', 'sample'.
 
         Args:
             name (str): name of the function.
-            *args (list): list of arguments needed for the function.
+            *args (list): list of positional arguments needed for the function.
+            **kwargs (dictionary): dictionary of keyword arguments needed for the function.
         """
 
         if name == 'log_prob':

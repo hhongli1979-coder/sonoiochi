@@ -19,14 +19,14 @@
 
 #include <vector>
 #include "src/lite_kernel.h"
-#include "src/runtime/kernel/arm/nnacl/softmax_parameter.h"
+#include "nnacl/softmax_parameter.h"
 
 namespace mindspore::kernel {
 class SoftmaxBaseCPUKernel : public LiteKernel {
  public:
   SoftmaxBaseCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
                        const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx,
-                       const lite::Primitive *primitive)
+                       const mindspore::lite::PrimitiveC *primitive)
       : LiteKernel(parameter, inputs, outputs, ctx, primitive), ctx_(ctx), thread_count_(ctx->thread_num_) {
     softmax_param_ = reinterpret_cast<SoftmaxParameter *>(op_parameter_);
   }
@@ -37,8 +37,8 @@ class SoftmaxBaseCPUKernel : public LiteKernel {
   int Run() override { return 0; }
 
  protected:
-  int thread_count_;
   const lite::Context *ctx_;
+  int thread_count_;
   SoftmaxParameter *softmax_param_;
 };
 }  // namespace mindspore::kernel

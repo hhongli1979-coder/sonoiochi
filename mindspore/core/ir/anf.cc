@@ -31,7 +31,7 @@
 namespace mindspore {
 // namespace to support intermediate representation definition
 CNode::CNode(const std::vector<AnfNodePtr> &inputs, const FuncGraphPtr &func_graph)
-    : AnfNode(func_graph), inputs_(inputs), stop_gradient_(false) {}
+    : AnfNode(func_graph), inputs_(inputs), stop_gradient_(false), output_value_(std::make_pair(nullptr, "")) {}
 
 // Check if CNode is an apply with the specific Primitive.
 bool CNode::IsApply(const PrimitivePtr &value) const {
@@ -86,6 +86,17 @@ std::string Parameter::DebugString(int recursive_level) const {
   }
   buffer << ToString();
   return buffer.str();
+}
+
+ParamInfoPtr Parameter::param_info() const {
+  if (!has_default()) {
+    return nullptr;
+  }
+  auto tensor = default_param()->cast<tensor::MetaTensorPtr>();
+  if (tensor == nullptr || !tensor->is_parameter()) {
+    return nullptr;
+  }
+  return tensor->param_info();
 }
 
 std::string ValueNode::ToString() const {
@@ -221,15 +232,23 @@ std::string GetMaketupleNodeTarget(const CNodePtr &cnode) {
 
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  std::string default_target = context_ptr->device_target();
+  std::string default_target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   return default_target;
+}
+
+std::string GetTupleGetItemTarget(const CNodePtr &cnode, const PrimitivePtr &primitive) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto input_target = GetCNodeTarget(cnode->input(1));
+  primitive->set_attr("primitive_target", MakeValue(input_target));
+  return input_target;
 }
 }  // namespace
 
 std::string GetCNodeTarget(const AnfNodePtr &node) {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  std::string default_target = context_ptr->device_target();
+  std::string default_target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   if (!node->isa<CNode>()) {
     return default_target;
   }
@@ -256,8 +275,8 @@ std::string GetCNodeTarget(const AnfNodePtr &node) {
     if (IsPrimitive(attr_input, prim::kPrimImageSummary) || IsPrimitive(attr_input, prim::kPrimScalarSummary) ||
         IsPrimitive(attr_input, prim::kPrimTensorSummary) || IsPrimitive(attr_input, prim::kPrimHistogramSummary) ||
         IsPrimitive(attr_input, prim::kPrimStateSetItem) || IsPrimitive(attr_input, prim::kPrimDepend) ||
-        IsPrimitive(attr_input, prim::kPrimTupleGetItem) || IsPrimitive(attr_input, prim::kPrimControlDepend) ||
-        IsPrimitive(attr_input, prim::kPrimReturn) || IsPrimitive(attr_input, prim::kPrimPartial)) {
+        IsPrimitive(attr_input, prim::kPrimControlDepend) || IsPrimitive(attr_input, prim::kPrimReturn) ||
+        IsPrimitive(attr_input, prim::kPrimPartial)) {
       primitive->EraseAttr("primitive_target");
       return default_target;
     }
@@ -272,6 +291,9 @@ std::string GetCNodeTarget(const AnfNodePtr &node) {
   }
   if (IsPrimitiveCNode(node, prim::kPrimMakeTuple)) {
     return GetMaketupleNodeTarget(cnode);
+  }
+  if (IsPrimitiveCNode(node, prim::kPrimTupleGetItem)) {
+    return GetTupleGetItemTarget(cnode, primitive);
   }
   return default_target;
 }

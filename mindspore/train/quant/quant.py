@@ -208,7 +208,6 @@ class ConvertToQuantNetwork:
                                                             group=conv_inner.group,
                                                             eps=bn_inner.eps,
                                                             momentum=bn_inner.momentum,
-                                                            has_bn=True,
                                                             quant_delay=self.weight_qdelay,
                                                             per_channel=self.weight_channel,
                                                             num_bits=self.weight_bits,
@@ -315,8 +314,8 @@ class ExportToQuantInferNetwork:
         network = validator.check_isinstance('network', network, (nn.Cell,))
         # quantize for inputs: q = f / scale + zero_point
         # dequantize for outputs: f = (q - zero_point) * scale
-        self.input_scale = round(mean)
-        self.input_zero_point = 1 / std_dev
+        self.input_scale = 1 / std_dev
+        self.input_zero_point = round(mean)
         self.data_type = mstype.int8
         self.network = copy.deepcopy(network)
         self.all_parameters = {p.name: p for p in self.network.get_parameters()}
@@ -352,20 +351,16 @@ class ExportToQuantInferNetwork:
             else:
                 maxq = self.all_parameters[minq_name[:-4] + "maxq"]
                 minq = self.all_parameters[minq_name]
-                scale_a_in, zp_a_in = quant_utils.scale_zp_from_data(fack_quant_a_in_op, maxq, minq, np_type)
+                scale_a_in, zp_a_in = quant_utils.scale_zp_from_data(fack_quant_a_in_op, minq, maxq, np_type)
         else:
             logger.warning(f"Do not find `fake_quant` from input with `fake_quant.minq` {w_minq_name}")
             return None
 
         # Build the `Quant` `Dequant` op.
         # Quant only support perlayer version. Need check here.
-        quant_op = inner.Quant(float(scale_a_in), float(zp_a_in))
-        sqrt_mode = False
+        quant_op = inner.Quant(1 / float(scale_a_in), float(zp_a_in))
         scale_deq = scale_a_out * scale_w
-        if (scale_deq < 2 ** -14).all():
-            scale_deq = np.sqrt(scale_deq)
-            sqrt_mode = True
-        dequant_op = inner.Dequant(sqrt_mode)
+        dequant_op = inner.Dequant()
 
         if isinstance(activation, _AddFakeQuantAfterSubCell):
             activation = activation.subcell
@@ -378,14 +373,27 @@ class ExportToQuantInferNetwork:
         if isinstance(cell_core, (quant.DenseQuant, quant.Conv2dQuant)):
             if cell_core.has_bias:
                 bias = cell_core.bias.data.asnumpy()
-        elif isinstance(cell_core, (quant.Conv2dBnFoldQuant, quant.Conv2dBnWithoutFoldQuant)):
+        elif isinstance(cell_core, quant.Conv2dBnFoldQuant):
             weight, bias = quant_utils.fold_batchnorm(weight, cell_core)
+        elif isinstance(cell_core, quant.Conv2dBnWithoutFoldQuant):
+            weight, bias = quant_utils.without_fold_batchnorm(weight, cell_core)
 
         # apply the quant
         weight = quant_utils.weight2int(weight, scale_w, zp_w)
         if bias is not None:
-            bias = Tensor(scale_a_in * scale_w * bias, mstype.int32)
-        scale_deq = Tensor(scale_deq, mstype.float16)
+            bias = Tensor(bias / scale_a_in / scale_w, mstype.int32)
+
+        # fuse parameter
+        # |--------|47:40|--------|39:32|--------|31:0|
+        #         offset_w [8]    shift_N [8]    deq_scale [32]
+        float32_deq_scale = scale_deq.astype(np.float32)
+        uint32_deq_scale = np.frombuffer(float32_deq_scale, np.uint32)
+        scale_length = scale_deq.size  # channel
+        dequant_param = np.zeros(scale_length, dtype=np.uint64)
+        for index in range(scale_length):
+            dequant_param[index] += uint32_deq_scale[index]
+
+        scale_deq = Tensor(dequant_param, mstype.uint64)
         # get op
         if isinstance(cell_core, quant.DenseQuant):
             op_core = P.MatMul()
@@ -474,8 +482,8 @@ def export(network, *inputs, file_name, mean=127.5, std_dev=127.5, file_format='
 
 
 def convert_quant_network(network,
-                          bn_fold=False,
-                          freeze_bn=10000,
+                          bn_fold=True,
+                          freeze_bn=10000000,
                           quant_delay=(0, 0),
                           num_bits=(8, 8),
                           per_channel=(False, False),
@@ -487,11 +495,11 @@ def convert_quant_network(network,
 
     Args:
         network (Cell): Obtain a pipeline through network for saving graph summary.
-        bn_fold (bool): Flag to used bn fold ops for simulation inference operation. Default: False.
-        freeze_bn (int): Number of steps after which BatchNorm OP parameters used total mean and variance. Default: 0.
+        bn_fold (bool): Flag to used bn fold ops for simulation inference operation. Default: True.
+        freeze_bn (int): Number of steps after which BatchNorm OP parameters used total mean and variance. Default: 1e7.
         quant_delay (int, list or tuple): Number of steps after which weights and activations are quantized during
             eval. The first element represent weights and second element represent data flow. Default: (0, 0)
-        num_bits (int, list or tuple): Number of bits to use for quantizing weights and activations. The first
+        num_bits (int, list or tuple): Number of bits to use for quantize weights and activations. The first
             element represent weights and second element represent data flow. Default: (8, 8)
         per_channel (bool, list or tuple):  Quantization granularity based on layer or on channel. If `True`
             then base on per channel otherwise base on per layer. The first element represent weights

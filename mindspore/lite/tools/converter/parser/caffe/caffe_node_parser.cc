@@ -14,15 +14,15 @@
  * limitations under the License.
  */
 
-#include <memory>
 #include "mindspore/lite/tools/converter/parser/caffe/caffe_node_parser.h"
+#include <memory>
 #include "securec/include/securec.h"
 #include "ir/dtype/type_id.h"
 
 namespace mindspore {
 namespace lite {
 schema::TensorT *ConvertWeight(const caffe::BlobProto &proto) {
-  std::unique_ptr<schema::TensorT> weight(new schema::TensorT());
+  std::unique_ptr<schema::TensorT> weight = std::make_unique<schema::TensorT>();
   weight->format = schema::Format_NCHW;
   std::vector<int32_t> shapeVec;
   ConvertShape(proto, &shapeVec);
@@ -35,26 +35,26 @@ schema::TensorT *ConvertWeight(const caffe::BlobProto &proto) {
   for (size_t i = 0; i < shapeVec.size(); ++i) {
     int dim = shapeVec[i];
     if (dim <= 0) {
-      // MS_LOGE("Convert weight fail, Blob size invalid");
+      MS_LOG(ERROR) << "Convert weight fail, Blob size invalid";
       return nullptr;
     }
     if (dim >= INT_MAX / count) {
-      // MS_LOGE("Convert weight fail, Blob size exceeds INT_MAX, dim:%d, count:%d", dim, count);
+      MS_LOG(ERROR) << "Convert weight fail, Blob size exceeds INT_MAX, dim:" << dim << "count:" << count;
       return nullptr;
     }
     count *= dim;
   }
 
   // get weight
-  std::unique_ptr<float[]> buf(new (std::nothrow) float[count]());
+  std::unique_ptr<float[]> buf = std::make_unique<float[]>(count);
   if (buf == nullptr) {
     return nullptr;
   }
   if (proto.double_data_size() > 0) {
     // datatype double
     if (count != proto.double_data_size()) {
-      // MS_LOGE("Convert weight fail, Blob size does not match shape size, shape size:%d, blob size:%d", count,
-      //        proto.double_data_size());
+      MS_LOG(ERROR) << "Convert weight fail, Blob size does not match shape size, shape size: " << count
+                    << "blob size:" << proto.double_data_size();
       return nullptr;
     }
 
@@ -68,8 +68,8 @@ schema::TensorT *ConvertWeight(const caffe::BlobProto &proto) {
   } else {
     // datatype float
     if (count != proto.data_size()) {
-      // MS_LOGE("Convert weight fail, Blob size does not match shape size, shape size:%d, blob.data_size:%d", count,
-      //       proto.data_size());
+      MS_LOG(ERROR) << "Convert weight fail, Blob size does not match shape size, shape size" << count
+                    << "blob.data_size:%d" << proto.data_size();
       return nullptr;
     }
     weight->data.resize(count * sizeof(float));
@@ -81,11 +81,11 @@ schema::TensorT *ConvertWeight(const caffe::BlobProto &proto) {
   return weight.release();
 }
 
-STATUS ConvertShape(const caffe::BlobProto &proto, std::vector<int32_t> *shape) {
+STATUS ConvertShape(const caffe::BlobProto &proto,
+                    std::vector<int32_t> *shape) {
   shape->clear();
 
   if (proto.has_num() || proto.has_channels() || proto.has_height() || proto.has_width()) {
-    // num, channels, height, width
     shape->push_back(proto.num());
     shape->push_back(proto.channels());
     shape->push_back(proto.height());
@@ -95,8 +95,8 @@ STATUS ConvertShape(const caffe::BlobProto &proto, std::vector<int32_t> *shape) 
       shape->push_back(proto.shape().dim(i));
     }
   }
+  return RET_OK;
 }
 }  // namespace lite
 }  // namespace mindspore
-//
 

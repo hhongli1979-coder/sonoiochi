@@ -13,8 +13,10 @@
 # limitations under the License.
 # ============================================================================
 """Bijector"""
+from mindspore import context
 from mindspore.nn.cell import Cell
 from mindspore._checkparam import Validator as validator
+from ..distribution._utils.utils import CheckTensor
 from ..distribution import Distribution
 from ..distribution import TransformedDistribution
 
@@ -40,7 +42,7 @@ class Bijector(Cell):
         Constructor of bijector class.
         """
         super(Bijector, self).__init__()
-        validator.check_value_type('name', name, [str], 'Bijector')
+        validator.check_value_type('name', name, [str], type(self).__name__)
         validator.check_value_type('is_constant_jacobian', is_constant_jacobian, [bool], name)
         validator.check_value_type('is_injective', is_injective, [bool], name)
         self._name = name
@@ -52,6 +54,9 @@ class Bijector(Cell):
                 self._parameters[k] = param[k]
         self._is_constant_jacobian = is_constant_jacobian
         self._is_injective = is_injective
+
+        self.context_mode = context.get_context('mode')
+        self.checktensor = CheckTensor()
 
     @property
     def name(self):
@@ -73,6 +78,15 @@ class Bijector(Cell):
     def is_injective(self):
         return self._is_injective
 
+    def _check_value(self, value, name):
+        """
+        Check availability fo value as a Tensor.
+        """
+        if self.context_mode == 0:
+            self.checktensor(value, name)
+            return value
+        return self.checktensor(value, name)
+
     def forward(self, *args, **kwargs):
         """
         Forward transformation: transform the input value to another distribution.
@@ -87,13 +101,13 @@ class Bijector(Cell):
 
     def forward_log_jacobian(self, *args, **kwargs):
         """
-        Logarithm of the derivative of forward transformation.
+        Logarithm of the derivative of the forward transformation.
         """
         return self._forward_log_jacobian(*args, **kwargs)
 
     def inverse_log_jacobian(self, *args, **kwargs):
         """
-        Logarithm of the derivative of forward transformation.
+        Logarithm of the derivative of the inverse transformation.
         """
         return self._inverse_log_jacobian(*args, **kwargs)
 
@@ -117,11 +131,14 @@ class Bijector(Cell):
         """
         Override construct in Cell.
 
-        Args:
-            *inputs: inputs[0] is always the name of a function.
+        Note:
+            Names of supported functions include:
+            'forward', 'inverse', 'forward_log_jacobian', 'inverse_log_jacobian'.
 
-        Notes:
-            Always raise RuntimeError as Distribution should not be called directly.
+        Args:
+            name (str): name of the function.
+            *args (list): list of positional arguments needed for the function.
+            **kwargs (dictionary): dictionary of keyword arguments needed for the function.
         """
         if name == 'forward':
             return self.forward(*args, **kwargs)

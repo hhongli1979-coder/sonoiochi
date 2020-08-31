@@ -19,7 +19,7 @@
 
 #include <vector>
 #include "include/context.h"
-#include "src/runtime/kernel/arm/nnacl/quantization/quantize.h"
+#include "nnacl/quantization/quantize.h"
 #include "src/runtime/kernel/arm/base/matmul_base.h"
 
 using mindspore::lite::Context;
@@ -29,7 +29,7 @@ class MatmulInt8CPUKernel : public MatmulBaseCPUKernel {
  public:
   MatmulInt8CPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
                       const std::vector<lite::tensor::Tensor *> &outputs, const Context *ctx,
-                      const lite::Primitive *primitive)
+                      const mindspore::lite::PrimitiveC *primitive)
       : MatmulBaseCPUKernel(parameter, inputs, outputs, ctx, primitive) {}
   ~MatmulInt8CPUKernel() override;
   int Init() override;
@@ -38,11 +38,34 @@ class MatmulInt8CPUKernel : public MatmulBaseCPUKernel {
   int RunImpl(int task_id);
 
  private:
+  void FreeTmpBuffer() {
+    if (a_r4x16_ptr_ != nullptr) {
+      ctx_->allocator->Free(a_r4x16_ptr_);
+      a_r4x16_ptr_ = nullptr;
+    }
+    if (b_c16x4_ptr_ != nullptr) {
+      ctx_->allocator->Free(b_c16x4_ptr_);
+      b_c16x4_ptr_ = nullptr;
+    }
+    if (input_sums_ != nullptr) {
+      ctx_->allocator->Free(input_sums_);
+      input_sums_ = nullptr;
+    }
+    if (weight_bias_sums_ != nullptr) {
+      ctx_->allocator->Free(weight_bias_sums_);
+      weight_bias_sums_ = nullptr;
+    }
+  }
   MatmulQuantArg quant_params_;
-  int8_t *a_c8_ptr_;
-  int8_t *b_r8_ptr_;
-  int *c_r8x8_ptr_;
-};
+  int8_t *a_r4x16_ptr_ = nullptr;
+  int8_t *b_c16x4_ptr_ = nullptr;
+  int8_t *c_ptr_ = nullptr;
+  int *input_sums_ = nullptr;
+  int *weight_bias_sums_ = nullptr;
+  int r4_;
+  int c4_;
+  int d16_;
+};  // namespace mindspore::kernel
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_INT8_MATMUL_INT8_H_

@@ -14,20 +14,58 @@
  * limitations under the License.
  */
 
-#include "src/ops/ops.h"
-#include "include/errorcode.h"
-#include "utils/log_adapter.h"
-#include "src/ir/tensor.h"
+#include "src/ops/split.h"
 
-namespace mindspore::lite {
+namespace mindspore {
+namespace lite {
+#ifdef PRIMITIVE_WRITEABLE
+int Split::GetNumberSplit() const { return this->primitive_->value.AsSplit()->numberSplit; }
+std::vector<int> Split::GetSizeSplits() const { return this->primitive_->value.AsSplit()->sizeSplits; }
+int Split::GetSplitDim() const { return this->primitive_->value.AsSplit()->splitDim; }
+
+void Split::SetNumberSplit(int number_split) { this->primitive_->value.AsSplit()->numberSplit = number_split; }
+void Split::SetSizeSplits(const std::vector<int> &size_splits) {
+  this->primitive_->value.AsSplit()->sizeSplits = size_splits;
+}
+void Split::SetSplitDim(int split_dim) { this->primitive_->value.AsSplit()->splitDim = split_dim; }
+
+#else
+
+int Split::GetNumberSplit() const { return this->primitive_->value_as_Split()->numberSplit(); }
+std::vector<int> Split::GetSizeSplits() const {
+  auto fb_vector = this->primitive_->value_as_Split()->sizeSplits();
+  return std::vector<int>(fb_vector->begin(), fb_vector->end());
+}
+int Split::GetSplitDim() const { return this->primitive_->value_as_Split()->splitDim(); }
+
+int Split::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) {
+  MS_ASSERT(nullptr != primitive);
+  MS_ASSERT(nullptr != fbb);
+  auto attr = primitive->value_as_Split();
+  if (attr == nullptr) {
+    MS_LOG(ERROR) << "value_as_Split return nullptr";
+    return RET_ERROR;
+  }
+  std::vector<int32_t> sizeSplits;
+  if (attr->sizeSplits() != nullptr) {
+    for (int i = 0; i < static_cast<int>(attr->sizeSplits()->size()); i++) {
+      sizeSplits.push_back(attr->sizeSplits()->data()[i]);
+    }
+  }
+  auto val_offset = schema::CreateSplitDirect(*fbb, attr->numberSplit(), &sizeSplits, attr->splitDim());
+  auto prim_offset = schema::CreatePrimitive(*fbb, schema::PrimitiveType_Split, val_offset.o);
+  fbb->Finish(prim_offset);
+  return RET_OK;
+}
+#endif
+
 namespace {
 constexpr int kSplitInputNum = 1;
 }  // namespace
 int Split::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) {
-  MS_ASSERT(this->primitive != nullptr);
+  MS_ASSERT(this->primitive_ != nullptr);
   auto input = inputs_.front();
   MS_ASSERT(input != nullptr);
-  auto spilt_prim = this->primitive->value_as_Split();
   MS_ASSERT(spilt_prim != nullptr);
   if (inputs_.size() != kSplitInputNum) {
     MS_LOG(ERROR) << "inputs number is not equal to " << kSplitInputNum;
@@ -38,16 +76,24 @@ int Split::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor:
     MS_LOG(ERROR) << "output null pointer dereferencing.";
     return RET_ERROR;
   }
-  int number_split = spilt_prim->numberSplit();
-  if (outputs_.size() != number_split) {
+  int number_split = GetNumberSplit();
+  if (static_cast<int>(outputs_.size()) != number_split) {
     MS_LOG(ERROR) << "outputs number is not equal to " << number_split;
     return RET_ERROR;
   }
-  int split_dim = spilt_prim->splitDim();
+  for (int i = 0; i < number_split; ++i) {
+    outputs_[i]->set_data_type(input->data_type());
+    outputs_[i]->SetFormat(input->GetFormat());
+  }
+  if (!GetInferFlag()) {
+    return RET_OK;
+  }
+  int split_dim = GetSplitDim();
   std::vector<int> input_shape = input->shape();
   std::vector<int> size_split;
-  size_split.insert(size_split.begin(), spilt_prim->sizeSplits()->begin(), spilt_prim->sizeSplits()->end());
-
+  for (size_t i = 0; i < GetSizeSplits().size(); ++i) {
+    size_split.push_back(GetSizeSplits()[i]);
+  }
   for (int i = 0; i < number_split; ++i) {
     std::vector<int> output_shape;
     output_shape.insert(output_shape.begin(), input_shape.begin(), input_shape.end());
@@ -59,4 +105,5 @@ int Split::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor:
   }
   return RET_OK;
 }
-}  // namespace mindspore::lite
+}  // namespace lite
+}  // namespace mindspore

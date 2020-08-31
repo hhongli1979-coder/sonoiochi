@@ -19,8 +19,6 @@
 #include <map>
 #include <algorithm>
 #include <string>
-#include <unordered_set>
-#include <unordered_map>
 #include <vector>
 
 #include "backend/session/anf_runtime_algorithm.h"
@@ -31,9 +29,9 @@
 #include "backend/kernel_compiler/kernel_build_info.h"
 #include "utils/utils.h"
 #include "runtime/device/ascend/profiling/profiling_manager.h"
-#include "runtime/device/ascend/kernel_select_ascend.h"
 #include "runtime/base.h"
 #include "runtime/device/ascend/ascend_stream_assign.h"
+#include "utils/shape_utils.h"
 
 namespace {
 constexpr auto kProfilingGraphId = "PROFILING_GRAPH_ID";
@@ -62,8 +60,8 @@ void KernelAdjust::ReorderGetNext(const std::shared_ptr<session::KernelGraph> &k
 bool KernelAdjust::NeedInsertSwitch() {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  return (context_ptr->enable_task_sink() && context_ptr->loop_sink_flag() &&
-          ConfigManager::GetInstance().iter_num() > 1);
+  return (context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK) &&
+          context_ptr->get_param<bool>(MS_CTX_ENABLE_LOOP_SINK) && ConfigManager::GetInstance().iter_num() > 1);
 }
 
 CNodePtr KernelAdjust::CreateSendApplyKernel(const std::shared_ptr<session::KernelGraph> &graph_ptr,
@@ -323,7 +321,7 @@ void KernelAdjust::CreateSwitchOpParameters(const std::shared_ptr<session::Kerne
                                             std::map<std::string, mindspore::ParameterPtr> *switch_loop_input) {
   MS_EXCEPTION_IF_NULL(kernel_graph_ptr);
   MS_EXCEPTION_IF_NULL(switch_loop_input);
-  std::vector<int> shp = {1};
+  ShapeVector shp = {1};
   tensor::TensorPtr tensor_ptr = std::make_shared<tensor::Tensor>(kInt32->type_id(), shp);
   MS_EXCEPTION_IF_NULL(tensor_ptr);
   mindspore::abstract::AbstractBasePtr paremeter_abstract_ptr = tensor_ptr->ToAbstract();
@@ -387,7 +385,7 @@ CNodePtr KernelAdjust::CreateStreamSwitchOp(const std::shared_ptr<session::Kerne
   std::vector<AnfNodePtr> inputs;
   inputs.push_back(NewValueNode(stream_switch));
   if (kind == kFpBpStreamSwitch || kind == kEosStreamSwitch) {
-    inputs.push_back(switch_loop_input.at(kCurLoopCountParamName));
+    inputs.push_back(switch_loop_input.at(kNextLoopCountParamName));
   } else if (kind == kGetNextStreamSwitch || kind == kIndependentStreamSwitch) {
     inputs.push_back(switch_loop_input.at(kNextLoopCountParamName));
   } else {
@@ -562,7 +560,7 @@ void KernelAdjust::LoadSwitchInputs(std::vector<tensor::TensorPtr> *inputs) {
   MS_LOG(INFO) << "---------------- LoadSwitchInputs---";
   MS_EXCEPTION_IF_NULL(inputs);
   // current loop count
-  std::vector<int> shp = {1};
+  ShapeVector shp = {1};
   tensor::TensorPtr cur_loop_count = std::make_shared<tensor::Tensor>(kInt32->type_id(), shp);
   MS_EXCEPTION_IF_NULL(cur_loop_count);
   int32_t *val = nullptr;
@@ -622,7 +620,7 @@ void KernelAdjust::Profiling(NotNull<session::KernelGraph *> kernel_graph_ptr) {
   }
   ProfilingTraceInfo profiling_trace_info = ProfilingUtils::GetProfilingTraceFromEnv(kernel_graph_ptr);
   if (!profiling_trace_info.IsValid()) {
-    MS_LOG(WARNING) << "[profiling] no profiling node found!";
+    MS_LOG(INFO) << "[profiling] no profiling node found!";
     return;
   }
   InsertProfilingKernel(profiling_trace_info, kernel_graph_ptr);

@@ -21,6 +21,7 @@
 #include "src/lite_kernel.h"
 #include "include/context.h"
 #include "include/model.h"
+#include "src/ops/primitive_c.h"
 
 namespace mindspore::lite {
 class Scheduler {
@@ -29,18 +30,24 @@ class Scheduler {
   int Schedule(const lite::Model *model, std::vector<tensor::Tensor *> *tensors,
                std::vector<kernel::LiteKernel *> *kernels);
 
+  int ReSizeKernels(const std::vector<kernel::LiteKernel *> &kernels);
+
  protected:
   kernel::LiteKernel *ScheduleNode(const std::vector<tensor::Tensor *> &in_tensors,
-                                   const std::vector<tensor::Tensor *> &out_tensors, const lite::Primitive *primitive);
+                                   const std::vector<tensor::Tensor *> &out_tensors,
+                                   const mindspore::lite::PrimitiveC *primitive,
+                                   const schema::CNode *cnode);
 
  private:
   int InitOp2Kernel(const lite::Model *model, std::vector<tensor::Tensor *> *tensors,
                     std::vector<kernel::LiteKernel *> *kernels);
+  int InferShape(const lite::Model *model, std::vector<tensor::Tensor *> *tensors);
 
   // construct SubGraphKernel for each kernel-group in markedKernelGroup
   void ConstructSubgraphs(std::vector<kernel::LiteKernel *> *kernels);
 
   kernel::LiteKernel *CreateSubKernel(const std::vector<kernel::LiteKernel *> &kernels, kernel::KERNEL_ARCH arch);
+  void SetKernelTensorDataType(kernel::LiteKernel *kernel);
 
  protected:
   Context *context_ = nullptr;

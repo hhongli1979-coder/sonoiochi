@@ -20,15 +20,15 @@
 #include <vector>
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
-#include "src/runtime/kernel/arm/nnacl/fp32/activation.h"
-#include "src/runtime/kernel/arm/nnacl/fp32_grad/activation_grad.h"
+
+#include "nnacl/activation_grad.h"
 
 namespace mindspore::kernel {
 class ActivationGradCPUKernel : public LiteKernel {
  public:
   explicit ActivationGradCPUKernel(OpParameter *param, const std::vector<lite::tensor::Tensor *> &inputs,
                                    const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx,
-                                   const lite::Primitive *primitive)
+                                   const mindspore::lite::PrimitiveC *primitive)
       : LiteKernel(param, inputs, outputs, ctx, primitive) {
     param_act_grad_ = reinterpret_cast<ActivationParameter *>(param);
 

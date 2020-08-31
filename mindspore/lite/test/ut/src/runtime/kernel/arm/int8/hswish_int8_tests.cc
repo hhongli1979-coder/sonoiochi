@@ -16,9 +16,10 @@
 
 #include <iostream>
 #include <memory>
+#include "schema/inner/model_generated.h"
 #include "common/common_test.h"
 #include "mindspore/lite/src/runtime/kernel/arm/fp32/activation.h"
-#include "mindspore/lite/src/runtime/kernel/arm/nnacl/fp32/activation.h"
+#include "mindspore/lite/nnacl/fp32/activation.h"
 #include "mindspore/lite/src/runtime/kernel/arm/int8/hswish_int8.h"
 #include "mindspore/lite/src/kernel_registry.h"
 #include "mindspore/lite/include/context.h"

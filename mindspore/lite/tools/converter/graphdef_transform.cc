@@ -15,47 +15,25 @@
  */
 
 #include "tools/converter/graphdef_transform.h"
-#include <iostream>
 #include <memory>
 #include <string>
 #include "schema/model_generated.h"
 #include "utils/log_adapter.h"
-#include "src/common/op_utils.h"
 #include "tools/converter/converter_flags.h"
 #include "tools/converter/legacy_optimizer/graph/dtype_trans_pass.h"
-#include "tools/converter/legacy_optimizer/fusion/conv_bn_fusion_pass.h"
-#include "tools/converter/legacy_optimizer/fusion/conv_scale_fusion_pass.h"
-#include "tools/converter/legacy_optimizer/fusion/conv_relu_fusion_pass.h"
-#include "tools/converter/legacy_optimizer/fusion/conv_relu6_fusion_pass.h"
-#include "tools/converter/legacy_optimizer/fusion/conv_biasadd_fusion_pass.h"
-// #include "tools/converter/legacy_optimizer/fusion/matmul_biasadd_fusion_pass.h"
 #include "tools/converter/legacy_optimizer/fusion/format_trans_fusion_pass.h"
+#include "tools/converter/legacy_optimizer/fusion/format_trans_transpose_fusion_pass.h"
 #include "tools/converter/legacy_optimizer/fusion/quant_cast_fusion_pass.h"
-// #include "tools/converter/legacy_optimizer/fusion/batchnorm_fold_fusion_pass.h"
-//
-// #include "tools/converter/legacy_optimizer/const_fold/add_const_fold_pass.h"
-// #include "tools/converter/legacy_optimizer/const_fold/cast_const_fold_pass.h"
-// #include "tools/converter/legacy_optimizer/const_fold/concat_v2_const_fold_pass.h"
-// #include "tools/converter/legacy_optimizer/const_fold/expand_dims_const_fold_pass.h"
-// #include "tools/converter/legacy_optimizer/const_fold/mul_const_fold_pass.h"
-// #include "tools/converter/legacy_optimizer/const_fold/range_const_fold_pass.h"
-// #include "tools/converter/legacy_optimizer/const_fold/reshape_const_fold_pass.h"
-// #include "tools/converter/legacy_optimizer/const_fold/rsqrt_const_fold_pass.h"
-// #include "tools/converter/legacy_optimizer/const_fold/shape_const_fold_pass.h"
-// #include "tools/converter/legacy_optimizer/const_fold/slice_const_fold_pass.h"
-// #include "tools/converter/legacy_optimizer/const_fold/stack_const_fold_pass.h"
-// #include "tools/converter/legacy_optimizer/const_fold/strided_slice_const_fold_pass.h"
-// #include "tools/converter/legacy_optimizer/const_fold/sub_const_fold_pass.h"
-// #include "tools/converter/legacy_optimizer/const_fold/tile_const_fold_pass.h"
-// #include "tools/converter/legacy_optimizer/const_fold/transpose_const_fold_pass.h"
-//
-#include "tools/converter/legacy_optimizer/node/weight_format_pass.h"
+#include "tools/converter/legacy_optimizer/fusion/mul_add_fusion_pass.h"
+#include "tools/converter/legacy_optimizer/graph/batchnorm_convert_scale_pass.h"
+#include "tools/converter/legacy_optimizer/graph/weight_format_hardcode_pass.h"
+#include "tools/converter/legacy_optimizer/graph/weight_format_transform_pass.h"
 #include "tools/converter/legacy_optimizer/graph/format_trans_pass.h"
+#include "tools/converter/legacy_optimizer/graph/eltwise_format_trans_pass.h"
 #include "tools/converter/legacy_optimizer/graph/isolated_node_remove_pass.h"
 #include "tools/converter/legacy_optimizer/graph/unused_node_remove_pass.h"
 #include "tools/converter/legacy_optimizer/graph/topological_sort_pass.h"
 #include "tools/converter/quantizer/aware_quantizer.h"
-#include "tools/converter/converter.h"
 
 using std::string;
 namespace mindspore::lite {
@@ -74,37 +52,23 @@ void GraphDefTransform::CreateQuantizer(const converter::Flags *flags) {
         std::make_unique<quant::AwareQuantizer>(graphDefT, flags->inputInferenceTypeIn, flags->stdDev, flags->mean);
       break;
     }
-      //    case QuantType::QuantType_WeightQuant: {
-      //      MS_LOGI("create WeightQuantizer!");
-      //      mQuantizer.reset(new WeightQuantizer(graphDefT, flags->quantSize));
-      //      break;
-      //    }
-      //    case QuantType_PostTraining: {
-      //      MS_LOGI("create PostTrainningQuantizer!");
-      //      mQuantizer.reset(new PostTrainingQuantizer(graphDefT, flags->configFile));
-      //      break;
-      //    }
-      //    case QuantType::QuantType_QUANT_NONE:
-      //      MS_LOGD("Not do quantization for model!");
-      //      break;
     default:
-      //      MS_LOGI("will support quantizer type %s in the future!", flags->quantTypeIn.c_str());
+      MS_LOG(INFO) << "will support quantizer type " << flags->quantTypeIn << " in the future";
       break;
   }
 }
 
 int GraphDefTransform::Transform(const converter::Flags &ctx) {
   STATUS status;
-  // weight format trans
-  if (ctx.formatTrans) {
+  {
     Optimizer weightFormatOptimizer;
-    auto weightFormatPass = new (std::nothrow) WeightFormatPass();
-    if (weightFormatPass == nullptr) {
-      MS_LOG(ERROR) << "new weightFormatPass failed";
-      return RET_ERROR;
-    }
+    auto weightHardCodePass = new WeightFormatHardCodePass();
+    auto weightFormatPass = new WeightFormatTransformPass();
+    weightHardCodePass->SetQuantType(ctx.quantType);
+    weightHardCodePass->SetFmkType(ctx.fmk);
     weightFormatPass->SetQuantType(ctx.quantType);
     weightFormatPass->SetFmkType(ctx.fmk);
+    weightFormatOptimizer.AddPass(weightHardCodePass);
     weightFormatOptimizer.AddPass(weightFormatPass);
     status = weightFormatOptimizer.Run(graphDefT);
     if (status != RET_OK && status != RET_NO_CHANGE) {
@@ -112,7 +76,6 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
       return status;
     }
   }
-
 
   {
     Optimizer unusedOpRemoveOptimizer;
@@ -146,7 +109,7 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
         return status;
       }
       if (!(this->graphDefT->fmkType == converter::FmkType_TF &&
-        this->graphDefT->nodes.front()->quantType == QuantType::QuantType_AwareTraining)) {
+            this->graphDefT->nodes.front()->quantType == QuantType::QuantType_AwareTraining)) {
         status = mQuantizer->GenerateQuantParam();
         if (status != RET_OK) {
           MS_LOG(ERROR) << "GenerateQuantParam failed";
@@ -160,6 +123,17 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
     }
   }
 
+  // postconvert pass
+  {
+    Optimizer fusionOptimizer;
+    fusionOptimizer.AddPass(new (std::nothrow) BatchNormConvertScalePass());
+    fusionOptimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());
+    status = fusionOptimizer.Run(graphDefT);
+    if (status != RET_OK && status != RET_NO_CHANGE) {
+      MS_LOG(ERROR) << "Run fusionOptimizer BatchNormConvertScalePass Failed";
+      return status;
+    }
+  }
   // format transform
   if (ctx.formatTrans) {
     Optimizer formatTransOptimizer;
@@ -171,14 +145,33 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
     formatTransPass->SetQuantType(ctx.quantType);
     formatTransPass->SetFmk(ctx.fmk);
     formatTransOptimizer.AddPass(formatTransPass);
+    formatTransOptimizer.AddPass(new EltwiseFormatTransPass());
     formatTransOptimizer.AddPass(new (std::nothrow) FormatTransFusionPass());
     formatTransOptimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());
-    //    if (ctx.quantType == QuantType_AwareTraining) {
-    //      formatTransOptimizer.AddPass(new (std::nothrow) FormatTransNodeQuantParamFillPass());
-    //    }
     status = formatTransOptimizer.Run(graphDefT);
     if (status != RET_OK && status != RET_NO_CHANGE) {
       MS_LOG(ERROR) << "Run formatTransOptimizer graphPasses Failed";
+      return status;
+    }
+  }
+  {
+    Optimizer fusionOptimizer;
+    fusionOptimizer.AddPass(new (std::nothrow) FormatTransPermuteFusionPass());
+    fusionOptimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());
+    status = fusionOptimizer.Run(graphDefT);
+    if (status != RET_OK && status != RET_NO_CHANGE) {
+      MS_LOG(ERROR) << "Run fusionOptimizer graphPasses Failed";
+      return status;
+    }
+  }
+
+  {
+    Optimizer fusionOptimizer;
+    fusionOptimizer.AddPass(new (std::nothrow) MulAddFusionPass());
+    fusionOptimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());
+    status = fusionOptimizer.Run(graphDefT);
+    if (status != RET_OK && status != RET_NO_CHANGE) {
+      MS_LOG(ERROR) << "Run fusionOptimizer graphPasses Failed";
       return status;
     }
   }
@@ -201,6 +194,7 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
       return RET_ERROR;
     }
     dTypeTransPass->SetInputDataDType(ctx.inputInferenceType);
+    dTypeTransPass->SetOutputDataDType(ctx.inferenceType);
     quantNodeOptimizer.AddPass(dTypeTransPass);
     quantNodeOptimizer.AddPass(new (std::nothrow) QuantCastFusionPass());
     quantNodeOptimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());
@@ -210,6 +204,7 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
       return status;
     }
   }
+
   // topological sorting
   {
     Optimizer topologicalOptimizer;

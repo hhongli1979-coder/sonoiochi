@@ -30,11 +30,21 @@ from ..parallel._utils import _get_parallel_mode, _get_device_num, _get_global_r
 from ..nn.metrics import Loss
 from .. import nn
 from ..nn.wrap.cell_wrapper import _VirtualDatasetCell
-from .parallel_utils import ParallelMode
+from ..context import ParallelMode
 from ..parallel._utils import _need_to_full, _to_full_tensor
 from ..common import dtype as mstype
 from .dataset_helper import DatasetHelper
 from . import amp
+
+
+def _transfer_tensor_to_tuple(inputs):
+    """
+    If the input is a tensor, convert it to a tuple. If not, the output is unchanged.
+    """
+    if isinstance(inputs, Tensor):
+        return (inputs,)
+
+    return inputs
 
 
 class Model:
@@ -131,7 +141,7 @@ class Model:
     def _check_kwargs(self, kwargs):
         for arg in kwargs:
             if arg not in ['loss_scale_manager', 'keep_batchnorm_fp32']:
-                raise ValueError(f"Unsupport arg '{arg}'")
+                raise ValueError(f"Unsupported arg '{arg}'")
 
     def _build_train_network(self):
         """Build train network"""
@@ -476,6 +486,7 @@ class Model:
 
             for next_element in dataset_helper:
                 len_element = len(next_element)
+                next_element = _transfer_tensor_to_tuple(next_element)
                 if self._loss_fn and len_element != 2:
                     raise ValueError("when loss_fn is not None, train_dataset should"
                                      "return two elements, but got {}".format(len_element))
@@ -496,6 +507,8 @@ class Model:
                     self._loss_scale_manager.update_loss_scale(overflow)
 
                 list_callback.step_end(run_context)
+                if os.getenv("MS_ROLE") == "MS_PSERVER":
+                    os._exit(0)
                 should_stop = should_stop or run_context.get_stop_requested()
                 if should_stop:
                     break
@@ -522,6 +535,8 @@ class Model:
             is not equal to the required amount of training .
             If dataset_sink_mode is True, data will be sent to device. If device is Ascend, features
             of data will be transferred one by one. The limitation of data transmission per time is 256M.
+            If sink_size > 0, each epoch the dataset can be traversed unlimited times until you get sink_size
+            elements of the dataset. Next epoch continues to traverse from the end position of the previous traversal.
 
         Args:
             epoch (int): Generally, total number of iterations on the data per epoch.
@@ -537,8 +552,8 @@ class Model:
                                       Configure pynative mode, the training process will be performed with
                                       dataset not sink.
             sink_size (int): Control the amount of data in each sink.
-                             If sink_size=-1, sink the complete dataset for each epoch.
-                             If sink_size>0, sink sink_size data for each epoch.
+                             If sink_size = -1, sink the complete dataset for each epoch.
+                             If sink_size > 0, sink sink_size data for each epoch.
                              If dataset_sink_mode is False, set sink_size as invalid. Default: -1.
 
         Examples:
@@ -626,6 +641,7 @@ class Model:
         for next_element in dataset_helper:
             cb_params.cur_step_num += 1
             list_callback.step_begin(run_context)
+            next_element = _transfer_tensor_to_tuple(next_element)
             outputs = self._eval_network(*next_element)
             cb_params.net_outputs = outputs
             list_callback.step_end(run_context)

@@ -224,7 +224,7 @@ class Normalize:
     """
     Normalize the input Numpy image array of shape (C, H, W) with the given mean and standard deviation.
 
-    The values of the array need to be in range [0.0, 1.0].
+    The values of the array need to be in range (0.0, 1.0].
 
     Args:
         mean (sequence): List or tuple of mean values for each channel, w.r.t channel order.
@@ -1115,7 +1115,8 @@ class RandomAffine:
             - Inter.BICUBIC, means resample method is bicubic interpolation.
 
         fill_value (Union[tuple, int], optional): Optional fill_value to fill the area outside the transform
-            in the output image. Used only in Pillow versions > 5.0.0 (default=0, filling is performed).
+            in the output image. There must be three elements in tuple and the value of single element is [0, 255].
+            Used only in Pillow versions > 5.0.0 (default=0, filling is performed).
 
     Raises:
         ValueError: If degrees is negative.
@@ -1127,6 +1128,7 @@ class RandomAffine:
         TypeError: If translate is specified but is not list or a tuple of length 2.
         TypeError: If scale is not a list or tuple of length 2.
         TypeError: If shear is not a list or tuple of length 2 or 4.
+        TypeError: If fill_value is not a single integer or a 3-tuple.
 
     Examples:
         >>> py_transforms.ComposeOp([py_transforms.Decode(),
@@ -1167,39 +1169,12 @@ class RandomAffine:
         Returns:
             img (PIL Image), Randomly affine transformed image.
         """
-        # rotation
-        angle = random.uniform(self.degrees[0], self.degrees[1])
-
-        # translation
-        if self.translate is not None:
-            max_dx = self.translate[0] * img.size[0]
-            max_dy = self.translate[1] * img.size[1]
-            translations = (np.round(random.uniform(-max_dx, max_dx)),
-                            np.round(random.uniform(-max_dy, max_dy)))
-        else:
-            translations = (0, 0)
-
-        # scale
-        if self.scale_ranges is not None:
-            scale = random.uniform(self.scale_ranges[0], self.scale_ranges[1])
-        else:
-            scale = 1.0
-
-        # shear
-        if self.shear is not None:
-            if len(self.shear) == 2:
-                shear = [random.uniform(self.shear[0], self.shear[1]), 0.]
-            elif len(self.shear) == 4:
-                shear = [random.uniform(self.shear[0], self.shear[1]),
-                         random.uniform(self.shear[2], self.shear[3])]
-        else:
-            shear = 0.0
 
         return util.random_affine(img,
-                                  angle,
-                                  translations,
-                                  scale,
-                                  shear,
+                                  self.degrees,
+                                  self.translate,
+                                  self.scale_ranges,
+                                  self.shear,
                                   self.resample,
                                   self.fill_value)
 

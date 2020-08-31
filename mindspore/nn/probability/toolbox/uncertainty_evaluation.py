@@ -13,18 +13,20 @@
 # limitations under the License.
 # ============================================================================
 """Toolbox for Uncertainty Evaluation."""
-import numpy as np
+from copy import deepcopy
 
-from mindspore._checkparam import check_int_positive
+import numpy as np
+from mindspore._checkparam import check_int_positive, check_bool
 from mindspore.ops import composite as C
 from mindspore.ops import operations as P
 from mindspore.train import Model
 from mindspore.train.callback import LossMonitor, ModelCheckpoint, CheckpointConfig
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
+
 from ...cell import Cell
 from ...layer.basic import Dense, Flatten, Dropout
-from ...layer.conv import Conv2d
 from ...layer.container import SequentialCell
+from ...layer.conv import Conv2d
 from ...loss import SoftmaxCrossEntropyWithLogits, MSELoss
 from ...metrics import Accuracy, MSE
 from ...optim import Adam
@@ -36,7 +38,7 @@ class UncertaintyEvaluation:
 
     Args:
         model (Cell): The model for uncertainty evaluation.
-        train_dataset (Dataset): A dataset iterator.
+        train_dataset (Dataset): A dataset iterator to train model.
         task_type (str): Option for the task types of model
             - regression: A regression model.
             - classification: A classification model.
@@ -44,12 +46,12 @@ class UncertaintyEvaluation:
                       If the task type is classification, it must be set; if not classification, it need not to be set.
                       Default: None.
         epochs (int): Total number of iterations on the data. Default: 1.
-        epi_uncer_model_path (str): The save or read path of the epistemic uncertainty model.
-        ale_uncer_model_path (str): The save or read path of the aleatoric uncertainty model.
+        epi_uncer_model_path (str): The save or read path of the epistemic uncertainty model. Default: None.
+        ale_uncer_model_path (str): The save or read path of the aleatoric uncertainty model. Default: None.
         save_model (bool): Save the uncertainty model or not, if True, the epi_uncer_model_path
                         and ale_uncer_model_path should not be None. If False, give the path of
                         the uncertainty model, it will load the model to evaluate, if not given
-                        the path, it will not save or load the uncertainty model.
+                        the path, it will not save or load the uncertainty model. Default: False.
 
     Examples:
         >>> network = LeNet()
@@ -66,30 +68,38 @@ class UncertaintyEvaluation:
         >>>                                    save_model=False)
         >>> epistemic_uncertainty = evaluation.eval_epistemic_uncertainty(eval_data)
         >>> aleatoric_uncertainty = evaluation.eval_aleatoric_uncertainty(eval_data)
+        >>> epistemic_uncertainty.shape
+        (32, 10)
+        >>> aleatoric_uncertainty.shape
+        (32,)
     """
 
     def __init__(self, model, train_dataset, task_type, num_classes=None, epochs=1,
                  epi_uncer_model_path=None, ale_uncer_model_path=None, save_model=False):
-        self.model = model
-        self.train_dataset = train_dataset
+        self.epi_model = model
+        self.ale_model = deepcopy(model)
+        self.epi_train_dataset = train_dataset
+        self.ale_train_dataset = deepcopy(train_dataset)
         self.task_type = task_type
-        self.num_classes = check_int_positive(num_classes)
-        self.epochs = epochs
+        self.epochs = check_int_positive(epochs)
         self.epi_uncer_model_path = epi_uncer_model_path
         self.ale_uncer_model_path = ale_uncer_model_path
-        self.save_model = save_model
+        self.save_model = check_bool(save_model)
         self.epi_uncer_model = None
         self.ale_uncer_model = None
         self.concat = P.Concat(axis=0)
         self.sum = P.ReduceSum()
         self.pow = P.Pow()
-        if self.task_type not in ('regression', 'classification'):
+        if not isinstance(model, Cell):
+            raise TypeError('The model should be Cell type.')
+        if task_type not in ('regression', 'classification'):
             raise ValueError('The task should be regression or classification.')
-        if self.task_type == 'classification':
-            if self.num_classes is None:
-                raise ValueError("Classification task needs to input labels.")
-        if self.save_model:
-            if self.epi_uncer_model_path is None or self.ale_uncer_model_path is None:
+        if task_type == 'classification':
+            self.num_classes = check_int_positive(num_classes)
+        else:
+            self.num_classes = num_classes
+        if save_model:
+            if epi_uncer_model_path is None or ale_uncer_model_path is None:
                 raise ValueError("If save_model is True, the epi_uncer_model_path and "
                                  "ale_uncer_model_path should not be None.")
 
@@ -102,7 +112,7 @@ class UncertaintyEvaluation:
         Get the model which can obtain the epistemic uncertainty.
         """
         if self.epi_uncer_model is None:
-            self.epi_uncer_model = EpistemicUncertaintyModel(self.model)
+            self.epi_uncer_model = EpistemicUncertaintyModel(self.epi_model)
             if self.epi_uncer_model.drop_count == 0:
                 if self.task_type == 'classification':
                     net_loss = SoftmaxCrossEntropyWithLogits(is_grad=False, sparse=True, reduction="mean")
@@ -117,9 +127,9 @@ class UncertaintyEvaluation:
                     ckpoint_cb = ModelCheckpoint(prefix='checkpoint_epi_uncer_model',
                                                  directory=self.epi_uncer_model_path,
                                                  config=config_ck)
-                    model.train(self.epochs, self.train_dataset, callbacks=[ckpoint_cb, LossMonitor()])
+                    model.train(self.epochs, self.epi_train_dataset, callbacks=[ckpoint_cb, LossMonitor()])
                 elif self.epi_uncer_model_path is None:
-                    model.train(self.epochs, self.train_dataset, callbacks=[LossMonitor()])
+                    model.train(self.epochs, self.epi_train_dataset, callbacks=[LossMonitor()])
                 else:
                     uncer_param_dict = load_checkpoint(self.epi_uncer_model_path)
                     load_param_into_net(self.epi_uncer_model, uncer_param_dict)
@@ -148,7 +158,7 @@ class UncertaintyEvaluation:
         Get the model which can obtain the aleatoric uncertainty.
         """
         if self.ale_uncer_model is None:
-            self.ale_uncer_model = AleatoricUncertaintyModel(self.model, self.num_classes, self.task_type)
+            self.ale_uncer_model = AleatoricUncertaintyModel(self.ale_model, self.num_classes, self.task_type)
             net_loss = AleatoricLoss(self.task_type)
             net_opt = Adam(self.ale_uncer_model.trainable_params())
             if self.task_type == 'classification':
@@ -160,9 +170,9 @@ class UncertaintyEvaluation:
                 ckpoint_cb = ModelCheckpoint(prefix='checkpoint_ale_uncer_model',
                                              directory=self.ale_uncer_model_path,
                                              config=config_ck)
-                model.train(self.epochs, self.train_dataset, callbacks=[ckpoint_cb, LossMonitor()])
+                model.train(self.epochs, self.ale_train_dataset, callbacks=[ckpoint_cb, LossMonitor()])
             elif self.ale_uncer_model_path is None:
-                model.train(self.epochs, self.train_dataset, callbacks=[LossMonitor()])
+                model.train(self.epochs, self.ale_train_dataset, callbacks=[LossMonitor()])
             else:
                 uncer_param_dict = load_checkpoint(self.ale_uncer_model_path)
                 load_param_into_net(self.ale_uncer_model, uncer_param_dict)
@@ -213,34 +223,34 @@ class EpistemicUncertaintyModel(Cell):
     after Dense layer or Conv layer, then use dropout during train and eval time.
 
     See more details in `Dropout as a Bayesian Approximation: Representing Model uncertainty in Deep Learning
-    <https://arxiv.org/abs/1506.02142>`.
+    <https://arxiv.org/abs/1506.02142>`_.
     """
 
-    def __init__(self, model):
+    def __init__(self, epi_model):
         super(EpistemicUncertaintyModel, self).__init__()
         self.drop_count = 0
-        self.model = self._make_epistemic(model)
+        self.epi_model = self._make_epistemic(epi_model)
 
     def construct(self, x):
-        x = self.model(x)
+        x = self.epi_model(x)
         return x
 
-    def _make_epistemic(self, model, dropout_rate=0.5):
+    def _make_epistemic(self, epi_model, dropout_rate=0.5):
         """
         The dropout rate is set to 0.5 by default.
         """
-        for (name, layer) in model.name_cells().items():
+        for (name, layer) in epi_model.name_cells().items():
             if isinstance(layer, Dropout):
                 self.drop_count += 1
-                return model
-        for (name, layer) in model.name_cells().items():
+            return epi_model
+        for (name, layer) in epi_model.name_cells().items():
             if isinstance(layer, (Conv2d, Dense)):
                 uncertainty_layer = layer
                 uncertainty_name = name
                 drop = Dropout(keep_prob=dropout_rate)
                 bnn_drop = SequentialCell([uncertainty_layer, drop])
-                setattr(model, uncertainty_name, bnn_drop)
-                return model
+                setattr(epi_model, uncertainty_name, bnn_drop)
+            return epi_model
         raise ValueError("The model has not Dense Layer or Convolution Layer, "
                          "it can not evaluate epistemic uncertainty so far.")
 
@@ -251,43 +261,43 @@ class AleatoricUncertaintyModel(Cell):
     uncertainty, the loss function should be modified in order to add variance into loss.
 
     See more details in `What Uncertainties Do We Need in Bayesian Deep Learning for Computer Vision?
-    <https://arxiv.org/abs/1703.04977>`.
+    <https://arxiv.org/abs/1703.04977>`_.
     """
 
-    def __init__(self, model, labels, task):
+    def __init__(self, ale_model, num_classes, task):
         super(AleatoricUncertaintyModel, self).__init__()
         self.task = task
         if task == 'classification':
-            self.model = model
-            self.var_layer = Dense(labels, labels)
+            self.ale_model = ale_model
+            self.var_layer = Dense(num_classes, num_classes)
         else:
-            self.model, self.var_layer, self.pred_layer = self._make_aleatoric(model)
+            self.ale_model, self.var_layer, self.pred_layer = self._make_aleatoric(ale_model)
 
     def construct(self, x):
         if self.task == 'classification':
-            pred = self.model(x)
+            pred = self.ale_model(x)
             var = self.var_layer(pred)
         else:
-            x = self.model(x)
+            x = self.ale_model(x)
             pred = self.pred_layer(x)
             var = self.var_layer(x)
         return pred, var
 
-    def _make_aleatoric(self, model):
+    def _make_aleatoric(self, ale_model):
         """
         In order to add variance into original loss, add var Layer after the original network.
         """
         dense_layer = dense_name = None
-        for (name, layer) in model.name_cells().items():
+        for (name, layer) in ale_model.name_cells().items():
             if isinstance(layer, Dense):
                 dense_layer = layer
                 dense_name = name
         if dense_layer is None:
             raise ValueError("The model has not Dense Layer, "
                              "it can not evaluate aleatoric uncertainty so far.")
-        setattr(model, dense_name, Flatten())
+        setattr(ale_model, dense_name, Flatten())
         var_layer = Dense(dense_layer.in_channels, dense_layer.out_channels)
-        return model, var_layer, dense_layer
+        return ale_model, var_layer, dense_layer
 
 
 class AleatoricLoss(Cell):

@@ -18,7 +18,7 @@
 #include <vector>
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "src/runtime/kernel/arm/nnacl/fp32/reverse.h"
+#include "nnacl/fp32/reverse.h"
 #include "include/errorcode.h"
 #include "src/runtime/runtime_api.h"
 
@@ -30,8 +30,8 @@ using mindspore::schema::PrimitiveType_Reverse;
 namespace mindspore::kernel {
 
 int ReverseCPUKernel::Stride(int index) {
-  int i, stride = 1;
-  for (i = index + 1; i < in_tensors_[0]->shape().size(); ++i) {
+  int stride = 1;
+  for (size_t i = index + 1; i < in_tensors_[0]->shape().size(); ++i) {
     stride *= in_tensors_[0]->shape()[i];
   }
   return stride;
@@ -44,7 +44,7 @@ int ReverseCPUKernel::ReSize() {
 
   auto *param = reinterpret_cast<ReverseParameter *>(op_parameter_);
   auto input_shape = in_tensors_[0]->shape();
-  if (param->num_axis_ > input_shape.size()) {
+  if (param->num_axis_ > static_cast<int>(input_shape.size())) {
     MS_LOG(ERROR) << "Reverse dims : " << param->num_axis_
                   << "is greater than input shape size :" << input_shape.size();
     return RET_ERROR;
@@ -100,7 +100,7 @@ int ReverseCPUKernel::Init() {
   return ret;
 }
 
-int ReverseRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+int ReverseRun(void *cdata, int task_id) {
   auto g_kernel = reinterpret_cast<ReverseCPUKernel *>(cdata);
   auto ret = g_kernel->DoReverse(task_id);
   if (ret != RET_OK) {
@@ -132,7 +132,7 @@ int ReverseCPUKernel::Run() {
   }
   in_ptr_ = reinterpret_cast<float *>(in_tensors_[0]->Data());
   out_ptr_ = reinterpret_cast<float *>(out_tensors_[0]->Data());
-  ret = LiteBackendParallelLaunch(ReverseRun, this, thread_sz_count_);
+  ret = ParallelLaunch(THREAD_POOL_DEFAULT, ReverseRun, this, thread_sz_count_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Reverse run error error_code[" << ret << "]";
     return ret;
@@ -143,7 +143,8 @@ int ReverseCPUKernel::Run() {
 kernel::LiteKernel *CpuReverseFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
                                                 const std::vector<lite::tensor::Tensor *> &outputs,
                                                 OpParameter *opParameter, const lite::Context *ctx,
-                                                const kernel::KernelKey &desc, const lite::Primitive *primitive) {
+                                                const kernel::KernelKey &desc,
+                                                const mindspore::lite::PrimitiveC *primitive) {
   if (opParameter == nullptr) {
     MS_LOG(ERROR) << "opParameter is NULL! ";
     return nullptr;

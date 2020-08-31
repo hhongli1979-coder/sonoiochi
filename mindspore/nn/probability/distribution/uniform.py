@@ -17,7 +17,9 @@ from mindspore.ops import operations as P
 from mindspore.ops import composite as C
 from mindspore.common import dtype as mstype
 from .distribution import Distribution
-from ._utils.utils import convert_to_batch, check_greater, check_type
+from ._utils.utils import cast_to_tensor, check_greater, check_type, check_distribution_name,\
+                          raise_none_error, common_dtype
+from ._utils.custom_ops import exp_generic, log_generic
 
 class Uniform(Distribution):
     """
@@ -99,25 +101,27 @@ class Uniform(Distribution):
         """
         param = dict(locals())
         valid_dtype = mstype.float_type
-        check_type(dtype, valid_dtype, "Uniform")
+        check_type(dtype, valid_dtype, type(self).__name__)
         super(Uniform, self).__init__(seed, dtype, name, param)
+        self.parameter_type = common_dtype(low, 'low', high, 'high', self.dtype)
         if low is not None and high is not None:
-            self._low = convert_to_batch(low, self.broadcast_shape, dtype)
-            self._high = convert_to_batch(high, self.broadcast_shape, dtype)
+            self._low = cast_to_tensor(low, dtype)
+            self._high = cast_to_tensor(high, dtype)
             check_greater(self.low, self.high, "low value", "high value")
         else:
             self._low = low
             self._high = high
 
         # ops needed for the class
+        self.exp = exp_generic
+        self.log = log_generic
+        self.squeeze = P.Squeeze(0)
         self.cast = P.Cast()
         self.const = P.ScalarToArray()
         self.dtypeop = P.DType()
-        self.exp = P.Exp()
         self.fill = P.Fill()
         self.less = P.Less()
         self.lessequal = P.LessEqual()
-        self.log = P.Log()
         self.logicaland = P.LogicalAnd()
         self.select = P.Select()
         self.shape = P.Shape()
@@ -126,12 +130,40 @@ class Uniform(Distribution):
         self.zeroslike = P.ZerosLike()
         self.uniform = C.uniform
 
+        self.sametypeshape = P.SameTypeShape()
+
     def extend_repr(self):
         if self.is_scalar_batch:
             str_info = f'low = {self.low}, high = {self.high}'
         else:
             str_info = f'batch_shape = {self._broadcast_shape}'
         return str_info
+
+    def _check_param(self, low, high):
+        """
+        Check availablity of distribution specific args low and high.
+        """
+        if low is not None:
+            if self.context_mode == 0:
+                self.checktensor(low, 'low')
+            else:
+                low = self.checktensor(low, 'low')
+        else:
+            low = self.low if self.low is not None else raise_none_error('low')
+        if high is not None:
+            if self.context_mode == 0:
+                self.checktensor(high, 'high')
+            else:
+                high = self.checktensor(high, 'high')
+        else:
+            high = self.high if self.high is not None else raise_none_error('high')
+        batch_shape = self.shape(high - low)
+        high = high * self.fill(self.dtypeop(high), batch_shape, 1.0)
+        low = low * self.fill(self.dtypeop(low), batch_shape, 1.0)
+        self.sametypeshape(high, low)
+        low = self.cast(low, self.parameter_type)
+        high = self.cast(high, self.parameter_type)
+        return low, high
 
     @property
     def low(self):
@@ -153,8 +185,7 @@ class Uniform(Distribution):
         .. math::
             range(U) = high -low
         """
-        low = self.low if low is None else low
-        high = self.high if high is None else high
+        low, high = self._check_param(low, high)
         return high - low
 
     def _mean(self, low=None, high=None):
@@ -162,18 +193,15 @@ class Uniform(Distribution):
         .. math::
             MEAN(U) = \frac{low + high}{2}.
         """
-        low = self.low if low is None else low
-        high = self.high if high is None else high
+        low, high = self._check_param(low, high)
         return (low + high) / 2.
-
 
     def _var(self, low=None, high=None):
         r"""
         .. math::
             VAR(U) = \frac{(high -low) ^ 2}{12}.
         """
-        low = self.low if low is None else low
-        high = self.high if high is None else high
+        low, high = self._check_param(low, high)
         return self.sq(high - low) / 12.0
 
     def _entropy(self, low=None, high=None):
@@ -181,11 +209,10 @@ class Uniform(Distribution):
         .. math::
             H(U) = \log(high - low).
         """
-        low = self.low if low is None else low
-        high = self.high if high is None else high
+        low, high = self._check_param(low, high)
         return self.log(high - low)
 
-    def _cross_entropy(self, dist, low_b, high_b, low_a=None, high_a=None):
+    def _cross_entropy(self, dist, low_b, high_b, low=None, high=None):
         """
         Evaluate cross_entropy between Uniform distributoins.
 
@@ -196,9 +223,8 @@ class Uniform(Distribution):
             low_a (Tensor): lower bound of distribution a. Default: self.low.
             high_a (Tensor): upper bound of distribution a. Default: self.high.
         """
-        if dist == 'Uniform':
-            return self._entropy(low=low_a, high=high_a) + self._kl_loss(dist, low_b, high_b, low_a, high_a)
-        return None
+        check_distribution_name(dist, 'Uniform')
+        return self._entropy(low, high) + self._kl_loss(dist, low_b, high_b, low, high)
 
     def _prob(self, value, low=None, high=None):
         r"""
@@ -214,8 +240,9 @@ class Uniform(Distribution):
             pdf(x) = \frac{1.0}{high -low} if low <= x <= high;
             pdf(x) = 0 if x > high;
         """
-        low = self.low if low is None else low
-        high = self.high if high is None else high
+        value = self._check_value(value, 'value')
+        value = self.cast(value, self.dtype)
+        low, high = self._check_param(low, high)
         neg_ones = self.fill(self.dtype, self.shape(value), -1.0)
         prob = self.exp(neg_ones * self.log(high - low))
         broadcast_shape = self.shape(prob)
@@ -225,7 +252,7 @@ class Uniform(Distribution):
         less_than_low = self.select(comp_lo, zeros, prob)
         return self.select(comp_hi, less_than_low, zeros)
 
-    def _kl_loss(self, dist, low_b, high_b, low_a=None, high_a=None):
+    def _kl_loss(self, dist, low_b, high_b, low=None, high=None):
         """
         Evaluate uniform-uniform kl divergence, i.e. KL(a||b).
 
@@ -236,13 +263,15 @@ class Uniform(Distribution):
             low_a (Tensor): lower bound of distribution a. Default: self.low.
             high_a (Tensor): upper bound of distribution a. Default: self.high.
         """
-        if dist == 'Uniform':
-            low_a = self.low if low_a is None else low_a
-            high_a = self.high if high_a is None else high_a
-            kl = self.log(high_b - low_b) / self.log(high_a - low_a)
-            comp = self.logicaland(self.lessequal(low_b, low_a), self.lessequal(high_a, high_b))
-            return self.select(comp, kl, self.log(self.zeroslike(kl)))
-        return None
+        check_distribution_name(dist, 'Uniform')
+        low_b = self._check_value(low_b, 'low_b')
+        low_b = self.cast(low_b, self.parameter_type)
+        high_b = self._check_value(high_b, 'high_b')
+        high_b = self.cast(high_b, self.parameter_type)
+        low_a, high_a = self._check_param(low, high)
+        kl = self.log(high_b - low_b) - self.log(high_a - low_a)
+        comp = self.logicaland(self.lessequal(low_b, low_a), self.lessequal(high_a, high_b))
+        return self.select(comp, kl, self.log(self.zeroslike(kl)))
 
     def _cdf(self, value, low=None, high=None):
         r"""
@@ -258,8 +287,9 @@ class Uniform(Distribution):
             cdf(x) = \frac{x - low}{high -low} if low <= x <= high;
             cdf(x) = 1 if x > high;
         """
-        low = self.low if low is None else low
-        high = self.high if high is None else high
+        value = self._check_value(value, 'value')
+        value = self.cast(value, self.dtype)
+        low, high = self._check_param(low, high)
         prob = (value - low) / (high - low)
         broadcast_shape = self.shape(prob)
         zeros = self.fill(self.dtypeop(prob), broadcast_shape, 0.0)
@@ -281,11 +311,19 @@ class Uniform(Distribution):
         Returns:
             Tensor, shape is shape + batch_shape.
         """
-        low = self.low if low is None else low
-        high = self.high if high is None else high
+        shape = self.checktuple(shape, 'shape')
+        low, high = self._check_param(low, high)
         broadcast_shape = self.shape(low + high)
+        origin_shape = shape + broadcast_shape
+        if origin_shape == ():
+            sample_shape = (1,)
+        else:
+            sample_shape = origin_shape
         l_zero = self.const(0.0)
         h_one = self.const(1.0)
-        sample_uniform = self.uniform(shape + broadcast_shape, l_zero, h_one, self.seed)
+        sample_uniform = self.uniform(sample_shape, l_zero, h_one, self.seed)
         sample = (high - low) * sample_uniform + low
-        return self.cast(sample, self.dtype)
+        value = self.cast(sample, self.dtype)
+        if origin_shape == ():
+            value = self.squeeze(value)
+        return value

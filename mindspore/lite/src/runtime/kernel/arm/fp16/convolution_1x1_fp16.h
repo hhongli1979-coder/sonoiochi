@@ -21,36 +21,26 @@
 #include <vector>
 #include "src/lite_kernel.h"
 #include "src/runtime/kernel/arm/fp16/convolution_base_fp16.h"
-#include "src/runtime/kernel/arm/nnacl/optimized_kernel.h"
-#include "src/runtime/kernel/arm/nnacl/matmul_parameter.h"
-#include "src/runtime/kernel/arm/nnacl/fp16/matmul_fp16.h"
+#include "nnacl/optimized_kernel.h"
+#include "nnacl/matmul_parameter.h"
+#include "nnacl/fp16/matmul_fp16.h"
 
 namespace mindspore::kernel {
 class Convolution1x1FP16CPUKernel : public ConvolutionBaseFP16CPUKernel {
  public:
   Convolution1x1FP16CPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
                               const std::vector<lite::tensor::Tensor *> &outputs, const Context *ctx,
-                              const lite::Primitive *primitive)
-      : ConvolutionBaseFP16CPUKernel(parameter, inputs, outputs, ctx, primitive) {
-    matmul_param_ = new MatMulParameter();
-  }
-  ~Convolution1x1FP16CPUKernel() override {
-    if (fp16_weight_ != nullptr) {
-      free(fp16_weight_);
-    }
-    if (input_ptr_ != nullptr) {
-      free(input_ptr_);
-    }
-    if (weight_ptr_ != nullptr) {
-      free(weight_ptr_);
-    }
-    delete matmul_param_;
-  }
+                              const mindspore::lite::PrimitiveC *primitive)
+      : ConvolutionBaseFP16CPUKernel(parameter, inputs, outputs, ctx, primitive) {}
+  ~Convolution1x1FP16CPUKernel() override;
 
   int Init() override;
   int ReSize() override;
   int Run() override;
   int RunImpl(int task_id);
+
+ private:
+  void FreeTmpBuffer();
   int InitConv1x1Param();
   int InitMatmulParam();
   int InitWeightBias();
@@ -58,7 +48,7 @@ class Convolution1x1FP16CPUKernel : public ConvolutionBaseFP16CPUKernel {
 
  private:
   bool pre_trans_input_ = false;
-  int thread_count_ = 0;
+  int thread_count_ = 1;
   int thread_stride_ = 0;
   float16_t *weight_ptr_ = nullptr;
   float16_t *input_ptr_ = nullptr;

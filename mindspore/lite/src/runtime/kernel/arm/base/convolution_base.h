@@ -39,7 +39,7 @@ class ConvolutionBaseCPUKernel : public LiteKernel {
  public:
   ConvolutionBaseCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
                            const std::vector<lite::tensor::Tensor *> &outputs, const Context *ctx,
-                           const lite::Primitive *primitive)
+                           const mindspore::lite::PrimitiveC *primitive)
       : LiteKernel(parameter, inputs, outputs, ctx, primitive), ctx_(ctx), thread_count_(ctx->thread_num_) {
     op_parameter_->thread_num_ = ctx->thread_num_;
     conv_param_ = reinterpret_cast<ConvParameter *>(op_parameter_);
@@ -58,14 +58,15 @@ class ConvolutionBaseCPUKernel : public LiteKernel {
   int SetFilterTensorQuantParam();
   int SetOutputTensorQuantParam();
   int SetQuantMultiplier();
+  int CheckResizeValid();
   void FreeQuantParam();
 
  protected:
-  int thread_count_;
   int tile_num_;
   void *bias_data_ = nullptr;
   void *nhwc4_input_ = nullptr;
   const Context *ctx_;
+  int thread_count_;
   ConvParameter *conv_param_;
   ConvQuantArg *conv_quant_arg_;
   LayoutConvertor convert_func_;

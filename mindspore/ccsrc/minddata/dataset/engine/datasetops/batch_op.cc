@@ -27,8 +27,6 @@
 #include "minddata/dataset/engine/opt/pass.h"
 #include "minddata/dataset/kernels/data/data_utils.h"
 
-using float16 = Eigen::half;
-
 namespace mindspore {
 namespace dataset {
 BatchOp::Builder::Builder(int32_t batch_size) : builder_drop_(false), builder_pad_(false), builder_pad_map_({}) {
@@ -287,7 +285,7 @@ Status BatchOp::MapColumns(std::pair<std::unique_ptr<TensorQTable>, CBatchInfo> 
 
 Status BatchOp::GetBatchSize(int32_t *batch_size, CBatchInfo info) {
 #ifdef ENABLE_PYTHON
-  if (batch_size_func_ != nullptr) {
+  if (batch_size_func_) {
     RETURN_IF_NOT_OK(InvokeBatchSizeFunc(batch_size, info));
   } else {
     (*batch_size) = start_batch_size_;

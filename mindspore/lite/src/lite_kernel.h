@@ -21,10 +21,10 @@
 #ifdef ENABLE_ARM
 #include <arm_neon.h>
 #endif
-#include "src/runtime/kernel/arm/nnacl/op_base.h"
+#include "src/ops/primitive_c.h"
+#include "nnacl/op_base.h"
 #include "include/context.h"
 #include "src/ir/tensor.h"
-#include "src/ops/ops.h"
 #include "include/errorcode.h"
 
 #ifdef ENABLE_FP16
@@ -57,38 +57,30 @@ struct KernelKey {
 class LiteKernel {
  public:
   LiteKernel() = default;
-  explicit LiteKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &in_tensors,
-                      const std::vector<lite::tensor::Tensor *> &out_tensors, const lite::Context *ctx,
-                      const lite::Primitive *primitive)
+  // parameter should be deleted or freed by caller, and should be deleted or freed after LiteKernel is deleted
+  LiteKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &in_tensors,
+             const std::vector<lite::tensor::Tensor *> &out_tensors, const lite::Context *ctx,
+             const mindspore::lite::PrimitiveC *primitive)
       : op_parameter_(parameter),
        in_tensors_(in_tensors),
        out_tensors_(out_tensors), 
        primitive_(primitive),
         context_(ctx) {
-    if (op_parameter_ && ctx) {
+    if (op_parameter_ != nullptr && ctx != nullptr) {
       op_parameter_->thread_num_ = ctx->thread_num_;
     }
     this->in_kernels_.clear();
     this->out_kernels_.clear();
   }
 
-  virtual ~LiteKernel() { delete op_parameter_; }
-
-  virtual int Prepare() {
-    if (!InferShapeDone()) {
-      (const_cast<lite::Primitive *>(primitive_))->InferShape(in_tensors_, out_tensors_);
-      if (need_reinit_) {
-        Init();
-      }
+  virtual ~LiteKernel() {
+    if (op_parameter_ != nullptr) {
+      free(op_parameter_);
+      op_parameter_ = nullptr;
     }
-
-    auto &outputs = this->out_tensors();
-    for (auto *output : outputs) {
-      MS_ASSERT(output != nullptr);
-      output->MallocData();
-    }
-    return RET_OK;
   }
+
+  virtual int Prepare();
 
   virtual int Init() { return -1; }
 
@@ -131,6 +123,10 @@ class LiteKernel {
 
   void AddOutKernel(LiteKernel *kernel) { this->out_kernels_.emplace_back(kernel); }
 
+  void SetInKernel(const std::vector<LiteKernel *> &kernel) { this->in_kernels_ = kernel; }
+
+  void SetOutKernel(const std::vector<LiteKernel *> &kernel) { this->out_kernels_ = kernel; }
+
   std::vector<LiteKernel *> &in_kernels() { return this->in_kernels_; }
 
   std::vector<LiteKernel *> &out_kernels() { return this->out_kernels_; }
@@ -143,7 +139,7 @@ class LiteKernel {
 
   void set_desc(const KernelKey kernel_key) { desc_ = kernel_key; }
 
-  void set_need_reinit() { need_reinit_ = true; }
+  const mindspore::lite::PrimitiveC *GetPrimitive() const { return primitive_; }
 
  protected:
   bool InferShapeDone() { return !(primitive_ != nullptr && !primitive_->GetInferFlag()) && true; }
@@ -151,15 +147,14 @@ class LiteKernel {
   KernelKey desc_;
   std::string name_;
   OpParameter *op_parameter_ = nullptr;
-  const lite::Primitive *primitive_ = nullptr;
-  const lite::Context *context_ = nullptr;
   // tensor will free in ~lite_session()
   std::vector<lite::tensor::Tensor *> in_tensors_;
   std::vector<lite::tensor::Tensor *> out_tensors_;
+  const mindspore::lite::PrimitiveC *primitive_ = nullptr;
+  const lite::Context *context_ = nullptr;
   std::vector<LiteKernel *> in_kernels_;
   std::vector<LiteKernel *> out_kernels_;
   bool train_mode_ = false;
-  bool need_reinit_ = false;
   bool is_model_output_ = false;
 };
 
@@ -167,16 +162,14 @@ class SubGraphKernel : public LiteKernel {
  public:
   explicit SubGraphKernel(const std::vector<lite::tensor::Tensor *> &inputs,
                           const std::vector<lite::tensor::Tensor *> &outputs,
-                          const std::vector<kernel::LiteKernel *> &inKernels,
-                          const std::vector<kernel::LiteKernel *> &outKernels,
+                          const std::vector<kernel::LiteKernel *> &in_kernels,
+                          const std::vector<kernel::LiteKernel *> &out_kernels,
                           const std::vector<kernel::LiteKernel *> &nodes, const lite::Context *ctx,
-                          const lite::Primitive *primitive)
-      : LiteKernel(nullptr, inputs, outputs, ctx, primitive),
-        inputs_(inputs),
-        outputs_(outputs),
-        inkernels_(inKernels),
-        outkernels_(outKernels),
-        nodes_(nodes) {}
+                          const mindspore::lite::PrimitiveC *primitive)
+      : LiteKernel(nullptr, inputs, outputs, ctx, primitive), nodes_(nodes) {
+    in_kernels_ = in_kernels;
+    out_kernels_ = out_kernels;
+  }
 
   virtual int Init() { return -1; }
   virtual int InferShape() { return -1; }
@@ -184,16 +177,13 @@ class SubGraphKernel : public LiteKernel {
   virtual int Run() { return -1; }
 
  protected:
-  std::vector<lite::tensor::Tensor *> inputs_;
-  std::vector<lite::tensor::Tensor *> outputs_;
-  std::vector<LiteKernel *> inkernels_;
-  std::vector<LiteKernel *> outkernels_;
   std::vector<LiteKernel *> nodes_;
 };
 
 typedef LiteKernel *(*KernelCreator)(const std::vector<lite::tensor::Tensor *> &inputs,
                                      const std::vector<lite::tensor::Tensor *> &outputs, OpParameter *parameter,
-                                     const lite::Context *ctx, const KernelKey &desc, const lite::Primitive *primitive);
+                                     const lite::Context *ctx, const KernelKey &desc,
+                                     const mindspore::lite::PrimitiveC *primitive);
 
 class LiteKernelUtil {
  public:

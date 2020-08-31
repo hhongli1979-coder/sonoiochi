@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """conv"""
+
 import numpy as np
 from mindspore import log as logger
 from mindspore.ops import operations as P
@@ -28,10 +29,12 @@ from ..cell import Cell
 
 __all__ = ['Conv2d', 'Conv2dTranspose', 'DepthwiseConv2d', 'Conv1d', 'Conv1dTranspose']
 
+
 class _Conv(Cell):
     """
     Applies a N-D convolution over an input signal composed of several input planes.
     """
+
     def __init__(self,
                  in_channels,
                  out_channels,
@@ -51,6 +54,8 @@ class _Conv(Cell):
         self.kernel_size = kernel_size
         self.stride = stride
         self.pad_mode = pad_mode
+        self.weight_init = weight_init
+        self.bias_init = bias_init
         if isinstance(padding, int):
             Validator.check_integer('padding', padding, 0, Rel.GE, self.cls_name)
             self.padding = padding
@@ -65,16 +70,18 @@ class _Conv(Cell):
         self.group = check_int_positive(group)
         self.has_bias = has_bias
         if (not isinstance(kernel_size[0], int)) or (not isinstance(kernel_size[1], int)) or \
-            kernel_size[0] < 1 or kernel_size[1] < 1:
+                isinstance(kernel_size[0], bool) or isinstance(kernel_size[1], bool) or \
+                kernel_size[0] < 1 or kernel_size[1] < 1:
             raise ValueError("Attr 'kernel_size' of 'Conv2D' Op passed "
                              + str(self.kernel_size) + ", should be a int or tuple and equal to or greater than 1.")
-        if (not isinstance(stride[0], int)) or (not isinstance(stride[1], int)) or stride[0] < 1 or stride[1] < 1:
+        if (not isinstance(stride[0], int)) or (not isinstance(stride[1], int)) or \
+                isinstance(stride[0], bool) or isinstance(stride[1], bool) or stride[0] < 1 or stride[1] < 1:
             raise ValueError("Attr 'stride' of 'Conv2D' Op passed "
                              + str(self.stride) + ", should be a int or tuple and equal to or greater than 1.")
         if (not isinstance(dilation[0], int)) or (not isinstance(dilation[1], int)) or \
-            dilation[0] < 1 or dilation[1] < 1:
+                isinstance(dilation[0], bool) or isinstance(dilation[1], bool) or dilation[0] < 1 or dilation[1] < 1:
             raise ValueError("Attr 'dilation' of 'Conv2D' Op passed "
-                             + str(self.dilation) + ", should equal to or greater than 1.")
+                             + str(self.dilation) + ", should be a int or tuple and equal to or greater than 1.")
         if in_channels % group != 0:
             raise ValueError("Attr 'in_channels' of 'Conv2D' Op must be divisible by "
                              "attr 'group' of 'Conv2D' Op.")
@@ -85,12 +92,12 @@ class _Conv(Cell):
             shape = [in_channels, out_channels // group, *kernel_size]
         else:
             shape = [out_channels, in_channels // group, *kernel_size]
-        self.weight = Parameter(initializer(weight_init, shape), name='weight')
+        self.weight = Parameter(initializer(self.weight_init, shape), name='weight')
 
         if check_bool(has_bias):
-            self.bias = Parameter(initializer(bias_init, [out_channels]), name='bias')
+            self.bias = Parameter(initializer(self.bias_init, [out_channels]), name='bias')
         else:
-            if bias_init != 'zeros':
+            if self.bias_init != 'zeros':
                 logger.warning("Value of 'has_bias' is False, value of 'bias_init' will be ignored.")
             self.bias = None
 
@@ -188,6 +195,7 @@ class Conv2d(_Conv):
         >>> net(input).shape
         (1, 240, 1024, 640)
     """
+
     @cell_attr_register
     def __init__(self,
                  in_channels,
@@ -249,11 +257,8 @@ class Conv2d(_Conv):
                 self.dilation,
                 self.group,
                 self.has_bias,
-                self.weight,
-                self.bias)
-
-        if self.has_bias:
-            s += ', bias={}'.format(self.bias)
+                self.weight_init,
+                self.bias_init)
         return s
 
 
@@ -261,6 +266,7 @@ class Conv2d(_Conv):
 def _check_input_3d(input_shape):
     if len(input_shape) != 3:
         raise ValueError(f"Input should be 3d, but got shape {input_shape}")
+
 
 class Conv1d(_Conv):
     r"""
@@ -342,6 +348,7 @@ class Conv1d(_Conv):
         >>> net(input).shape
         (1, 240, 640)
     """
+
     @cell_attr_register
     def __init__(self,
                  in_channels,
@@ -431,11 +438,8 @@ class Conv1d(_Conv):
                 self.dilation,
                 self.group,
                 self.has_bias,
-                self.weight,
-                self.bias)
-
-        if self.has_bias:
-            s += ', bias={}'.format(self.bias)
+                self.weight_init,
+                self.bias_init)
         return s
 
 
@@ -499,6 +503,7 @@ class Conv2dTranspose(_Conv):
         >>> input = Tensor(np.ones([1, 3, 16, 50]), mindspore.float32)
         >>> net(input)
         """
+
     def __init__(self,
                  in_channels,
                  out_channels,
@@ -605,8 +610,8 @@ class Conv2dTranspose(_Conv):
                                                   self.dilation,
                                                   self.group,
                                                   self.has_bias,
-                                                  self.weight,
-                                                  self.bias)
+                                                  self.weight_init,
+                                                  self.bias_init)
         return s
 
 
@@ -663,6 +668,7 @@ class Conv1dTranspose(_Conv):
         >>> input = Tensor(np.ones([1, 3, 50]), mindspore.float32)
         >>> net(input)
     """
+
     def __init__(self,
                  in_channels,
                  out_channels,
@@ -788,8 +794,8 @@ class Conv1dTranspose(_Conv):
                                                   self.dilation,
                                                   self.group,
                                                   self.has_bias,
-                                                  self.weight,
-                                                  self.bias)
+                                                  self.weight_init,
+                                                  self.bias_init)
         return s
 
 
@@ -848,7 +854,10 @@ class DepthwiseConv2d(Cell):
             - pad: Implicit paddings on both sides of the input. The number of `padding` will be padded to the input
               Tensor borders. `padding` should be greater than or equal to 0.
 
-        padding (int): Implicit paddings on both sides of the input. Default: 0.
+        padding (Union[int, tuple[int]]): Implicit paddings on both sides of the input. If `padding` is one integer,
+            the padding of top, bottom, left and right is the same, equal to padding. If `padding` is a tuple
+            with four integers, the padding of top, bottom, left and right will be equal to padding[0],
+            padding[1], padding[2], and padding[3] accordingly. Default: 0.
         dilation (Union[int, tuple[int]]): The data type is int or a tuple of 2 integers. Specifies the dilation rate
                                       to use for dilated convolution. If set to be :math:`k > 1`, there will
                                       be :math:`k - 1` pixels skipped for each sampling location. Its value should
@@ -879,6 +888,7 @@ class DepthwiseConv2d(Cell):
         >>> net(input).shape
         (1, 240, 1024, 640)
     """
+
     def __init__(self,
                  in_channels,
                  out_channels,
@@ -901,12 +911,15 @@ class DepthwiseConv2d(Cell):
         validator.check_integer('group', group, out_channels, Rel.EQ)
         validator.check_integer('group', group, 1, Rel.GE)
         self.pad_mode = pad_mode
-        self.padding = padding
         self.dilation = dilation
         self.group = group
         self.has_bias = has_bias
         self.weight_init = weight_init
         self.bias_init = bias_init
+        Validator.check_value_type('padding', padding, (int, tuple), self.cls_name)
+        if isinstance(padding, tuple):
+            Validator.check_integer('padding size', len(padding), 4, Rel.EQ, self.cls_name)
+        self.padding = padding
         self.conv = P.DepthwiseConv2dNative(channel_multiplier=1,
                                             kernel_size=self.kernel_size,
                                             pad_mode=self.pad_mode,
@@ -931,7 +944,7 @@ class DepthwiseConv2d(Cell):
 
     def extend_repr(self):
         s = 'input_channels={}, output_channels={}, kernel_size={}, stride={}, ' \
-            'pad_mode={}, padding={}, dilation={}, group={},' \
+            'pad_mode={}, padding={}, dilation={}, group={}, ' \
             'has_bias={}, weight_init={}, bias_init={}'.format(
                 self.in_channels, self.out_channels, self.kernel_size, self.stride,
                 self.pad_mode, self.padding, self.dilation, self.group,

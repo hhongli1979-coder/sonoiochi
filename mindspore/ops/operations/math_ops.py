@@ -258,6 +258,7 @@ class _Reduce(PrimitiveWithInfer):
         """init Reduce"""
         validator.check_value_type('keep_dims', keep_dims, [bool], self.name)
         self.init_prim_io_names(inputs=['input_x', 'axis'], outputs=['y'])
+        self.add_prim_attr("io_format", "ND")
 
     def __call__(self, x, axis=()):
         args = [x, axis]
@@ -318,7 +319,7 @@ class ReduceMean(_Reduce):
         Tensor, has the same dtype as the 'input_x'.
 
         - If axis is (), and keep_dims is false,
-          the output is a 0-D tensor representing the sum of all elements in the input tensor.
+          the output is a 0-D tensor representing the mean of all elements in the input tensor.
         - If axis is int, set as 2, and keep_dims is false,
           the shape of output is :math:`(x_1, x_3, ..., x_R)`.
         - If axis is tuple(int), set as (2, 3), and keep_dims is false,
@@ -626,6 +627,7 @@ class MatMul(PrimitiveWithInfer):
         cls_name = self.name
         validator.check_value_type("transpose_a", transpose_a, [bool], cls_name)
         validator.check_value_type("transpose_b", transpose_b, [bool], cls_name)
+        self.add_prim_attr("io_format", "ND")
 
     def check_shape_size(self, x, y):
         if len(x) != 2 or len(y) != 2:
@@ -786,7 +788,7 @@ class AddN(PrimitiveWithInfer):
         >>> input_x = Tensor(np.array([1, 2, 3]), mindspore.float32)
         >>> input_y = Tensor(np.array([4, 5, 6]), mindspore.float32)
         >>> net(input_x, input_y, input_x, input_y)
-        Tensor([10, 14, 18], shape=(3,), dtype=mindspore.int32)
+        [10.0, 14.0, 18.0]
     """
 
     @prim_attr_register
@@ -2064,9 +2066,9 @@ class Xlogy(_MathBinaryOp):
 
     Examples:
         >>> input_x = Tensor(np.array([-5, 0, 4]), mindspore.float32)
-        >>> input_y = Tensor(np.array([2， 2， 2]), mindspore.float32)
+        >>> input_y = Tensor(np.array([2, 2, 2]), mindspore.float32)
         >>> xlogy = P.Xlogy()
-        >>> Xlogy(input_x, input_y)
+        >>> xlogy(input_x, input_y)
         [-3.465736, 0.0, 2.7725887]
     """
 

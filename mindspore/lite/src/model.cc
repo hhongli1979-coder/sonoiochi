@@ -17,11 +17,101 @@
 #ifdef SUPPORT_TRAIN
 #include "src/train/train_model_impl.h"
 #endif
-#include "src/model_impl.h"
+// #include "src/model_impl.h"
+#include "src/ops/primitive_c.h"
 #include "include/model.h"
 #include "utils/log_adapter.h"
 
 namespace mindspore::lite {
+
+class ModelImpl {
+ public:
+  static ModelImpl *Import(const char *model_buf, size_t size);
+  ModelImpl() = default;
+  explicit ModelImpl(const char *model_buf, size_t size) : model_buf_(model_buf), buf_size_(size) {
+    meta_graph_ = schema::GetMetaGraph(model_buf);
+  }
+  virtual ~ModelImpl();
+  PrimitiveC *GetOp(const std::string &name) const;
+  const schema::MetaGraph *meta_graph() const;
+  void FreeMetaGraph();
+  int BuildOps();
+
+ protected:
+  const char *model_buf_;
+  size_t buf_size_;
+  const schema::MetaGraph *meta_graph_ = nullptr;
+  std::map<std::string, PrimitiveC *> ops_;
+};
+
+ModelImpl *ModelImpl::Import(const char *model_buf, size_t size) {
+  if (model_buf == nullptr) {
+    MS_LOG(ERROR) << "The model buf is nullptr";
+    return nullptr;
+  }
+  flatbuffers::Verifier verify((const uint8_t *)model_buf, size);
+  if (!schema::VerifyMetaGraphBuffer(verify)) {
+    MS_LOG(ERROR) << "The buffer is invalid and fail to create graph.";
+    return nullptr;
+  }
+  auto *inner_model_buf = new (std::nothrow) char[size];
+  if (inner_model_buf == nullptr) {
+    MS_LOG(ERROR) << "new model buf fail.";
+    return nullptr;
+  }
+  memcpy(inner_model_buf, model_buf, size);
+  auto model = new (std::nothrow) ModelImpl(inner_model_buf, size);
+  if (model == nullptr) {
+    MS_LOG(ERROR) << "Create modelImpl failed";
+    return nullptr;
+  }
+  auto ret = model->BuildOps();
+  if (0 != ret) {
+    MS_LOG(ERROR) << "BuildOps failed";
+    return nullptr;
+  }
+  return model;
+}
+
+PrimitiveC *ModelImpl::GetOp(const std::string &name) const {
+  auto iter = ops_.find(name);
+  if (iter == ops_.end()) {
+    return nullptr;
+  } else {
+    return iter->second;
+  }
+}
+
+ModelImpl::~ModelImpl() {
+  delete[](this->model_buf_);
+  for (auto iter : ops_) {
+    delete (iter.second);
+  }
+  ops_.clear();
+}
+
+void ModelImpl::FreeMetaGraph() {
+  delete[](this->model_buf_);
+  model_buf_ = nullptr;
+}
+
+const schema::MetaGraph *ModelImpl::meta_graph() const { return this->meta_graph_; }
+
+int ModelImpl::BuildOps() {
+  if (this->meta_graph_ == nullptr) {
+    MS_LOG(ERROR) << "mete_graph is nullptr";
+    return -1;
+  }
+  MS_ASSERT(nullptr != meta_graph_->nodes());
+  for (size_t i = 0; i < meta_graph_->nodes()->size(); i++) {
+    auto cNode = meta_graph_->nodes()->GetAs<schema::CNode>(i);
+    auto name = cNode->name()->str();
+    auto srcPrim = cNode->primitive();
+
+    this->ops_[name] = PrimitiveC::UnPackFromSchemaPrimitive(const_cast<schema::Primitive *>(srcPrim));
+  }
+  return 0;
+}
 
 Model *Model::Import(const char *model_buf, size_t size) {
   auto model = new Model();
@@ -43,23 +133,19 @@ Model *Model::Import(const char *model_buf, size_t size) {
 
 Model::~Model() { delete (this->model_impl_); }
 
-lite::Primitive *Model::GetOp(const std::string &name) const {
-  MS_EXCEPTION_IF_NULL(model_impl_);
-  return const_cast<Primitive *>(model_impl_->GetOp(name));
+mindspore::lite::PrimitiveC *Model::GetOp(const std::string &name) const {
+  MS_ASSERT(nullptr != model_impl_);
+  return const_cast<PrimitiveC *>(model_impl_->GetOp(name));
 }
 
 void Model::FreeMetaGraph() {
-  MS_EXCEPTION_IF_NULL(model_impl_);
-  return model_impl_->FreeMetaGraph();
+  MS_ASSERT(nullptr != model_impl_);
+  model_impl_->FreeMetaGraph();
 }
 
 const schema::MetaGraph *Model::GetMetaGraph() const {
-  MS_EXCEPTION_IF_NULL(model_impl_);
+  MS_ASSERT(nullptr != model_impl_);
   return model_impl_->meta_graph();
 }
 
-ModelImpl *Model::model_impl() {
-  MS_EXCEPTION_IF_NULL(model_impl_);
-  return this->model_impl_;
-}
 }  // namespace mindspore::lite

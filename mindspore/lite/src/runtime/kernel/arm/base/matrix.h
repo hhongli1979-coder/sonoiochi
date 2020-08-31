@@ -19,7 +19,7 @@
 
 #include <stdlib.h>
 #include <vector>
-#include "src/runtime/kernel/arm/nnacl/winograd_utils.h"
+#include "nnacl/winograd_utils.h"
 
 namespace mindspore::kernel {
 class Matrix {
@@ -57,7 +57,7 @@ class Matrix {
   int GetK() { return this->k_; }
 
  protected:
-  void *data_;
+  void *data_ = nullptr;
   std::vector<int> shape_;
   std::vector<int> stride_;
   int m_;

@@ -19,16 +19,16 @@
 
 #include <vector>
 #include "src/runtime/kernel/arm/base/softmax_base.h"
-#include "src/runtime/kernel/arm/nnacl/quantization/quantize.h"
+#include "nnacl/quantization/quantize.h"
 
 namespace mindspore::kernel {
 class SoftmaxInt8CPUKernel : public SoftmaxBaseCPUKernel {
  public:
   SoftmaxInt8CPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
                        const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx,
-                       const lite::Primitive *primitive)
+                       const mindspore::lite::PrimitiveC *primitive)
       : SoftmaxBaseCPUKernel(parameter, inputs, outputs, ctx, primitive) {}
-  ~SoftmaxInt8CPUKernel() { FreeTmpBuffer(); }
+  ~SoftmaxInt8CPUKernel() {}
 
   int Init() override;
   int ReSize() override;
@@ -36,9 +36,8 @@ class SoftmaxInt8CPUKernel : public SoftmaxBaseCPUKernel {
   int DoSoftmax(int task_id);
 
  private:
-  void FreeTmpBuffer();
-  float *sum_data_;
-  float *exp_data_;
+  int *sum_data_ = nullptr;
+  int *exp_data_ = nullptr;
   SoftmaxQuantArg quant_params_;
 };
 }  // namespace mindspore::kernel

@@ -21,6 +21,8 @@
 #include <string>
 #include <cmath>
 #include <array>
+#include "tools/converter/quantizer/quantizer.h"
+#include "src/ops/primitive_c.h"
 #include "include/errorcode.h"
 #include "ir/func_graph.h"
 #include "ir/anf.h"
@@ -28,12 +30,10 @@
 #include "base/base.h"
 #include "ir/primitive.h"
 #include "abstract/dshape.h"
-#include "mindspore/lite/tools/converter/quantizer/quantizer.h"
 
 namespace mindspore {
 namespace lite {
 namespace quant {
-
 static constexpr size_t UINT8_QUANTIZATION = 8;
 
 /**
@@ -59,11 +59,11 @@ class QuantStrategy {
   static const std::array<std::string, 4> mMulTypes;
 };
 
-STATUS CalQuantizationParams(std::unique_ptr<AnfQuantParam> &quantParam, double mMin, double mMax,
-                             bool narrowRange, int quant_max, int quant_min, int num_bits);
+STATUS CalQuantizationParams(schema::QuantParamT *quantParam, double mMin, double mMax, bool narrowRange, int quant_max,
+                             int quant_min, int num_bits);
 
-STATUS CalQuantizationParams(schema::QuantParamT *quantParam, double mMin, double mMax,
-                             bool narrowRange = false, int numBits = UINT8_QUANTIZATION);
+STATUS CalQuantizationParams(schema::QuantParamT *quantParam, double mMin, double mMax, bool narrowRange = false,
+                             int numBits = UINT8_QUANTIZATION);
 
 template <typename T>
 T QuantizeData(const float originData, const schema::QuantParamT *quantParam) {
@@ -98,12 +98,12 @@ T QuantizeData(const float originData, const schema::QuantParamT *quantParam) {
 }
 
 template <typename T>
-T QuantizeData(float originData, const AnfQuantParam *quantParam, int quant_max, int quant_min) {
+T QuantizeData(float originData, const schema::QuantParamT &quantParam, int quant_max, int quant_min) {
   MS_ASSERT(quantParam != nullptr);
   MS_ASSERT(quantParam->inited);
-  const auto scale = quantParam->scale;
-  const int zeroPoint = quantParam->zeroPoint;
-  const auto narrowRange = quantParam->narrowRange;
+  const auto scale = quantParam.scale;
+  const int zeroPoint = quantParam.zeroPoint;
+  const auto narrowRange = quantParam.narrowRange;
   const int maxLimit = quant_max;
   const int minLimit = quant_min;
 
@@ -118,13 +118,11 @@ T QuantizeData(float originData, const AnfQuantParam *quantParam, int quant_max,
   }();
 }
 
-void CalFakeNode(const AnfNodePtr &inTensor);
-
-STATUS QuantFilter(ParamValueLitePtr &weightPtr, QuantType quantType, int quant_max, int quant_min,
-                   size_t bitNum = UINT8_QUANTIZATION, bool per_channel = false);
+STATUS QuantFilter(ParamValueLitePtr weight, std::shared_ptr<PrimitiveC> primitive_c, QuantType quantType,
+                   int quant_max, int quant_min, size_t bitNum = UINT8_QUANTIZATION, bool per_channel = false,
+                   bool depth_wise = false);
 
 STATUS PostBitPack(float *weights, size_t shapeSize, size_t bitNum = UINT8_QUANTIZATION);
-
 }  // namespace quant
 }  // namespace lite
 }  // namespace mindspore

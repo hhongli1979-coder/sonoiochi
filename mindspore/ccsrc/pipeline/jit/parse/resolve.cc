@@ -19,9 +19,8 @@
 #include <string>
 #include <memory>
 #include <vector>
-#include <algorithm>
 
-#include "ir/param_value.h"
+#include "ir/param_info.h"
 #include "pipeline/jit/parse/data_converter.h"
 #include "pipeline/jit/parse/parse.h"
 #include "pipeline/jit/parse/python_adapter.h"
@@ -29,7 +28,6 @@
 #include "frontend/operator/ops.h"
 #include "frontend/optimizer/opt.h"
 #include "frontend/optimizer/irpass.h"
-#include "./common.h"
 
 namespace mindspore {
 namespace parse {
@@ -107,24 +105,12 @@ AnfNodePtr ResolveParameterObj(const FuncGraphPtr &func_graph, const py::object 
     auto value = py::cast<tensor::MetaTensorPtr>(obj);
     node->set_default_param(value);
     // set_abstract for parameter
-    constexpr bool broaden = true;
-    node->set_abstract(abstract::FromValue(value, broaden));
+    auto abs = value->ToAbstract();
+    node->set_abstract(abs);
     para_node = node;
   }
-  auto iter = func_graph->make_ref_params().find(para_node);
-  if (iter == func_graph->make_ref_params().end()) {
-    ValuePtr target_type = GetMixedPrecisionTargetType(func_graph, para_node);
-
-    AnfNodePtr make_ref = NewValueNode(prim::kPrimMakeRef);
-    AnfNodePtr ref_key = NewValueNode(std::make_shared<RefKey>(param_name));
-    AnfNodePtr target_type_node = NewValueNode(target_type);
-    AnfNodePtr ref_node = func_graph->NewCNode({make_ref, ref_key, para_node, target_type_node});
-    func_graph->make_ref_params()[para_node] = ref_node;
-    func_graph->add_parameter_obj_node(ref_node);
-    return ref_node;
-  } else {
-    return iter->second;
-  }
+  func_graph->add_parameter_obj_node(para_node);
+  return para_node;
 }
 
 bool ResolveObjectToNode(const FuncGraphPtr &func_graph, const py::object &obj, AnfNodePtr *const node) {
@@ -263,7 +249,7 @@ AnfNodePtr ResolveSymbol(const FuncGraphManagerPtr &manager, const NameSpacePtr 
   }
   SymbolResolver symbol_resolver(name_space, symbol, node);
   if (!symbol_resolver.Resolve()) {
-    MS_LOG(EXCEPTION) << "Parse Resolve node failed NodeInfo: " << trace::GetDebugInfo(node->debug_info());
+    MS_EXCEPTION(TypeError) << "Parse Resolve node failed NodeInfo: " << trace::GetDebugInfo(node->debug_info());
   }
 
   py::object obj = symbol_resolver.result();

@@ -16,7 +16,7 @@
 #include <vector>
 #include <memory>
 #include "tools/anf_importer/anf_populater_grad/anf_activationgrad_populater.h"
-#include "tools/anf_importer/anf_populater/anf_node_populater_registry.h"
+// #include "tools/anf_importer/anf_populater/anf_node_populater_registry.h"
 #include "ir/func_graph.h"
 #include "ir/primitive.h"
 

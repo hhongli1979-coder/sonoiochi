@@ -14,19 +14,17 @@
  * limitations under the License.
  */
 
-#include <fstream>
 #include <map>
 #include <memory>
 #include <unordered_map>
-#include <unordered_set>
 #include <utility>
 #include <algorithm>
 #include <functional>
 
 #include "ir/tensor.h"
-#include "ir/param_value.h"
-#include "debug/anf_ir_utils.h"
-#include "frontend/operator/ops.h"
+#include "ir/param_info.h"
+#include "ir/func_graph.h"
+#include "base/core_ops.h"
 #include "proto/onnx.pb.h"
 
 namespace mindspore {

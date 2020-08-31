@@ -15,18 +15,21 @@
 * limitations under the License.
 */
 
+#include "tools/converter/parser/tflite/tflite_where_parser.h"
 #include <vector>
 #include <memory>
-#include "tools/converter/parser/tflite/tflite_where_parser.h"
+#include <map>
 
 namespace mindspore {
 namespace lite {
 STATUS TfliteWhereParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
                                 const std::vector<std::unique_ptr<tflite::TensorT>> &tflite_tensors,
                                 const std::vector<std::unique_ptr<tflite::BufferT>> &tflite_model_buffer,
-                                const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tflite_opset,
                                 schema::CNodeT *op,
-                                TensorCache *tensor_cache, bool quantized_model) {
+                                std::vector<int32_t> *tensors_id,
+                                std::vector<schema::Format> *tensors_format,
+                                std::map<int, int>  *tensors_id_map) {
+  MS_LOG(DEBUG) << "parse TfliteWhereParser";
   if (op == nullptr) {
     MS_LOG(ERROR) << "op is null";
     return RET_NULL_PTR;
@@ -37,8 +40,11 @@ STATUS TfliteWhereParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite
     return RET_NULL_PTR;
   }
 
-  MS_LOG(DEBUG) << "parse TfliteWhereParser";
-  std::unique_ptr<schema::WhereT> attr(new schema::WhereT());
+  std::unique_ptr<schema::WhereT> attr = std::make_unique<schema::WhereT>();
+  if (attr == nullptr) {
+    MS_LOG(ERROR) << "new op failed";
+    return RET_NULL_PTR;
+  }
 
   if (GetTfliteData(tflite_op->inputs[0], tflite_tensors, tflite_model_buffer, attr->condition)) {
     MS_LOG(ERROR) << "get where -> condition failed";
@@ -47,6 +53,13 @@ STATUS TfliteWhereParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite
 
   op->primitive->value.type = schema::PrimitiveType_Where;
   op->primitive->value.value = attr.release();
+
+  for (size_t i = 0; i < tflite_op->inputs.size(); i++) {
+    AddOpInput(op, tensors_id, tensors_format, tensors_id_map,
+               tflite_op->inputs[i], tensors_id->size(), tflite_tensors.size(), schema::Format_NHWC);
+  }
+  AddOpOutput(op, tensors_id, tensors_format, tensors_id_map,
+              tflite_op->outputs[0], tensors_id->size(), tflite_tensors.size(), schema::Format_NHWC);
   return RET_OK;
 }
 

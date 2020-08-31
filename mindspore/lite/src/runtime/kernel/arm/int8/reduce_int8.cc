@@ -14,13 +14,12 @@
  * limitations under the License.
  */
 
-#include <algorithm>
+#include "src/runtime/kernel/arm/int8/reduce_int8.h"
 #include "schema/model_generated.h"
-#include "src/runtime/runtime_api.h"
 #include "src/kernel_registry.h"
+#include "src/runtime/runtime_api.h"
 #include "nnacl/quantization/quantize.h"
 #include "include/errorcode.h"
-#include "src/runtime/kernel/arm/int8/reduce_int8.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -83,8 +82,7 @@ int ReduceInt8CPUKernel::Init() {
       last_reducer_ = ReduceSumSquareLastAxis;
       break;
     }
-    default:
-      MS_LOG(ERROR) << "Reduce unsupported reduce mode: " << mode_;
+    default:MS_LOG(ERROR) << "Reduce unsupported reduce mode: " << mode_;
       return RET_ERROR;
   }
   if (!InferShapeDone()) {
@@ -117,7 +115,7 @@ int ReduceInt8CPUKernel::CalculateQuantArgs() {
     for (auto i = 0; i < num_axes_; i++) {
       auto axis = axes_[i];
       double reciprocal = 1.0 / in_tensors_.at(0)->shape()[axis];
-      QuantMulArg *qm = new (std::nothrow) QuantMulArg;
+      QuantMulArg *qm = new(std::nothrow) QuantMulArg;
       if (qm == nullptr) {
         MS_LOG(ERROR) << "Reduce new QuantMulArg failed.";
         return RET_NULL_PTR;
@@ -135,7 +133,7 @@ int ReduceInt8CPUKernel::CalculateQuantArgs() {
   if (mode_ == static_cast<int>(schema::ReduceMode_ReduceProd)) {
     for (auto i = 0; i < num_axes_; i++) {
       int axis_size = in_tensors_.at(0)->shape()[axes_[i]];
-      QuantMulArg *qm = new (std::nothrow) QuantMulArg;
+      QuantMulArg *qm = new(std::nothrow) QuantMulArg;
       if (qm == nullptr) {
         MS_LOG(ERROR) << "ReduceProd new QuantMulArg failed.";
         return RET_NULL_PTR;
@@ -153,7 +151,7 @@ int ReduceInt8CPUKernel::CalculateQuantArgs() {
   // scale_in * scale_in/scale_out
   if (mode_ == static_cast<int>(schema::ReduceMode_ReduceSumSquare)) {
     for (auto i = 0; i < num_axes_ - 1; i++) {
-      QuantMulArg *qm = new (std::nothrow) QuantMulArg;
+      QuantMulArg *qm = new(std::nothrow) QuantMulArg;
       if (qm == nullptr) {
         MS_LOG(ERROR) << "ReduceProd new QuantMultiplier failed.";
         return RET_NULL_PTR;
@@ -165,7 +163,7 @@ int ReduceInt8CPUKernel::CalculateQuantArgs() {
       sum_square_multipliers_.push_back(qm);
     }
 
-    QuantMulArg *qm = new (std::nothrow) QuantMulArg;
+    QuantMulArg *qm = new(std::nothrow) QuantMulArg;
     if (qm == nullptr) {
       MS_LOG(ERROR) << "ReduceProd new QuantMultiplier failed.";
       return RET_NULL_PTR;
@@ -184,12 +182,13 @@ int ReduceInt8CPUKernel::MallocTmpBuffer() {
   for (auto i = 0; i < num_axes_ - 1; i++) {
     int axis = axes_[i];
     size_t size = 1;
-    for (auto j = 0; j < input_shape.size(); j++) {
-      if (static_cast<size_t>(axis) != j) {
+    for (size_t j = 0; j < input_shape.size(); j++) {
+      if (axis != static_cast<int>(j)) {
         size *= input_shape[j];
       }
     }
-    int32_t *buffer = reinterpret_cast<int32_t *>(malloc(size * sizeof(int32_t)));
+    MS_ASSERT(context_->allocator != nullptr);
+    int32_t *buffer = reinterpret_cast<int32_t *>(context_->allocator->Malloc(size * sizeof(int32_t)));
     if (buffer == nullptr) {
       MS_LOG(ERROR) << "Malloc data failed.";
       return RET_ERROR;
@@ -199,7 +198,7 @@ int ReduceInt8CPUKernel::MallocTmpBuffer() {
   }
 
   auto input = in_tensors_.at(0);
-  begin_src_data_ = reinterpret_cast<int32_t *>(malloc(sizeof(int32_t) * input->ElementsNum()));
+  begin_src_data_ = reinterpret_cast<int32_t *>(context_->allocator->Malloc(sizeof(int32_t) * input->ElementsNum()));
   if (begin_src_data_ == nullptr) {
     return RET_NULL_PTR;
   }
@@ -210,7 +209,33 @@ int ReduceInt8CPUKernel::MallocTmpBuffer() {
   return RET_OK;
 }
 
-int ReduceInt8Impl(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+void ReduceInt8CPUKernel::FreeTmpBuffer() {
+  for (auto buffer : data_buffers_) {
+    if (buffer != nullptr) {
+      MS_ASSERT(context_->allocator != nullptr);
+      context_->allocator->Free(buffer);
+      buffer = nullptr;
+    }
+  }
+  data_buffers_.clear();
+
+  if (begin_src_data_ != nullptr) {
+    MS_ASSERT(context_->allocator != nullptr);
+    context_->allocator->Free(begin_src_data_);
+    begin_src_data_ = nullptr;
+  }
+}
+
+int ReduceInt8CPUKernel::ReSize() {
+  FreeTmpBuffer();
+  auto ret = MallocTmpBuffer();
+  if (ret != RET_OK) {
+    FreeTmpBuffer();
+  }
+  return ret;
+}
+
+int ReduceInt8Impl(void *cdata, int task_id) {
   auto reduce = reinterpret_cast<ReduceInt8CPUKernel *>(cdata);
   auto error_code = reduce->CallReduceUnit(task_id);
   if (error_code != RET_OK) {
@@ -231,7 +256,7 @@ int ReduceInt8CPUKernel::Run() {
   tmp_shape_ = in_tensors_.at(0)->shape();
   src_data_ = begin_src_data_;
 
-  for (int i = 0; i < data_buffers_.size(); ++i) {
+  for (size_t i = 0; i < data_buffers_.size(); ++i) {
     if (mode_ == static_cast<int>(schema::ReduceMode_ReduceMean)) {
       quant_arg_.mean_multiplier_ = mean_multipliers_[i]->multiplier_;
       quant_arg_.mean_left_shift_ = mean_multipliers_[i]->left_shift_;
@@ -259,8 +284,9 @@ int ReduceInt8CPUKernel::Run() {
       inner_size_ *= tmp_shape_[k];
     }
     axis_size_ = tmp_shape_[axis];
-    auto error_code = LiteBackendParallelLaunch(ReduceInt8Impl, this, context_->thread_num_);
+    auto error_code = ParallelLaunch(THREAD_POOL_DEFAULT, ReduceInt8Impl, this, context_->thread_num_);
     if (error_code != RET_OK) {
+      FreeTmpBuffer();
       MS_LOG(ERROR) << "Reduce run error, error_code[" << error_code << "]";
       return RET_ERROR;
     }
@@ -295,17 +321,14 @@ int ReduceInt8CPUKernel::Run() {
   axis_size_ = tmp_shape_[last_reduce_axis];
   last_dst_data_ = reinterpret_cast<int8_t *>(out_tensors_.at(0)->Data());
   is_last_axis_ = true;
-  auto error_code = LiteBackendParallelLaunch(ReduceInt8Impl, this, context_->thread_num_);
+  auto error_code = ParallelLaunch(THREAD_POOL_DEFAULT, ReduceInt8Impl, this, context_->thread_num_);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "Reduce run error, error_code[" << error_code << "]";
+    FreeTmpBuffer();
     return RET_ERROR;
   }
 
-  if (begin_src_data_ != nullptr) {
-    free(begin_src_data_);
-    begin_src_data_ = nullptr;
-  }
-
+  FreeTmpBuffer();
   return RET_OK;
 }
 
@@ -313,7 +336,14 @@ int ReduceInt8CPUKernel::CallReduceUnit(int task_id) {
   int ret;
   if (!is_last_axis_) {
     ret =
-      reducer_(outer_size_, inner_size_, axis_size_, src_data_, dst_data_, &quant_arg_, task_id, context_->thread_num_);
+        reducer_(outer_size_,
+                 inner_size_,
+                 axis_size_,
+                 src_data_,
+                 dst_data_,
+                 &quant_arg_,
+                 task_id,
+                 context_->thread_num_);
   } else {
     ret = last_reducer_(outer_size_, inner_size_, axis_size_, src_data_, last_dst_data_, &quant_arg_, task_id,
                         context_->thread_num_);

@@ -21,33 +21,23 @@
 #include <vector>
 #include "src/lite_kernel.h"
 #include "src/runtime/kernel/arm/fp16/convolution_base_fp16.h"
-#include "src/runtime/kernel/arm/nnacl/optimized_kernel.h"
+#include "nnacl/optimized_kernel.h"
 
 namespace mindspore::kernel {
 class Convolution3x3FP16CPUKernel : public ConvolutionBaseFP16CPUKernel {
  public:
   Convolution3x3FP16CPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
                               const std::vector<lite::tensor::Tensor *> &outputs, const Context *ctx,
-                              const lite::Primitive *primitive)
+                              const mindspore::lite::PrimitiveC *primitive)
       : ConvolutionBaseFP16CPUKernel(parameter, inputs, outputs, ctx, primitive) {}
   ~Convolution3x3FP16CPUKernel() override {
     if (fp16_weight_ != nullptr) {
       free(fp16_weight_);
+      fp16_weight_ = nullptr;
     }
     if (transformed_filter_addr_ != nullptr) {
       free(transformed_filter_addr_);
-    }
-    if (tile_buffer_ != nullptr) {
-      free(tile_buffer_);
-    }
-    if (block_unit_buffer_ != nullptr) {
-      free(block_unit_buffer_);
-    }
-    if (tmp_dst_buffer_ != nullptr) {
-      free(tmp_dst_buffer_);
-    }
-    if (tmp_out_ != nullptr) {
-      free(tmp_out_);
+      transformed_filter_addr_ = nullptr;
     }
   }
 
@@ -58,13 +48,32 @@ class Convolution3x3FP16CPUKernel : public ConvolutionBaseFP16CPUKernel {
   int InitWeightBias();
   int InitTmpBuffer();
   void ConfigInputOutput();
+  int PostProcess();
 
  private:
-  float16_t *transformed_filter_addr_;
-  float16_t *tile_buffer_;
-  float16_t *block_unit_buffer_;
-  float16_t *tmp_dst_buffer_;
-  float16_t *tmp_out_;
+  void FreeTmpBuffer() {
+    if (tile_buffer_ != nullptr) {
+      ctx_->allocator->Free(tile_buffer_);
+      tile_buffer_ = nullptr;
+    }
+    if (block_unit_buffer_ != nullptr) {
+      ctx_->allocator->Free(block_unit_buffer_);
+      block_unit_buffer_ = nullptr;
+    }
+    if (tmp_dst_buffer_ != nullptr) {
+      ctx_->allocator->Free(tmp_dst_buffer_);
+      tmp_dst_buffer_ = nullptr;
+    }
+    if (tmp_out_ != nullptr) {
+      ctx_->allocator->Free(tmp_out_);
+      tmp_out_ = nullptr;
+    }
+  }
+  float16_t *transformed_filter_addr_ = nullptr;
+  float16_t *tile_buffer_ = nullptr;
+  float16_t *block_unit_buffer_ = nullptr;
+  float16_t *tmp_dst_buffer_ = nullptr;
+  float16_t *tmp_out_ = nullptr;
 };
 void ProcessFilterFp16(float16_t *origin_weight, float16_t *dst_weight, ConvParameter *conv_param);
 }  // namespace mindspore::kernel

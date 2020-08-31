@@ -14,11 +14,11 @@
  * limitations under the License.
  */
 
-#include "schema/model_generated.h"
+#include "src/runtime/kernel/arm/base/reduce_base.h"
 #include "src/kernel_registry.h"
+#include "schema/model_generated.h"
 #include "include/errorcode.h"
 #include "src/runtime/runtime_api.h"
-#include "src/runtime/kernel/arm/base/reduce_base.h"
 #include "src/runtime/kernel/arm/fp32/reduce.h"
 #include "src/runtime/kernel/arm/int8/reduce_int8.h"
 
@@ -76,7 +76,7 @@ int ReduceBaseCPUKernel::CheckParameters() {
   }
 
   if (num_axes_ == 0) {
-    for (int i = 0; i < input_rank; i++) {
+    for (size_t i = 0; i < input_rank; i++) {
       axes_[i] = i;
     }
     num_axes_ = static_cast<int>(input_rank);
@@ -105,18 +105,19 @@ int ReduceBaseCPUKernel::Init() {
   if (ret != RET_OK) {
     return ret;
   }
-  ret = CheckParameters();
-  if (ret != RET_OK) {
-    return ret;
-  }
 
   return RET_OK;
+}
+
+int ReduceBaseCPUKernel::ReSize() {
+  return CheckParameters();
 }
 
 kernel::LiteKernel *CpuReduceFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
                                                const std::vector<lite::tensor::Tensor *> &outputs,
                                                OpParameter *opParameter, const lite::Context *ctx,
-                                               const kernel::KernelKey &desc, const lite::Primitive *primitive) {
+                                               const kernel::KernelKey &desc,
+                                               const mindspore::lite::PrimitiveC *primitive) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_Reduce);
   if (opParameter == nullptr) {
@@ -145,7 +146,8 @@ kernel::LiteKernel *CpuReduceFp32KernelCreator(const std::vector<lite::tensor::T
 kernel::LiteKernel *CpuMeanFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
                                              const std::vector<lite::tensor::Tensor *> &outputs,
                                              OpParameter *opParameter, const lite::Context *ctx,
-                                             const kernel::KernelKey &desc, const lite::Primitive *primitive) {
+                                             const kernel::KernelKey &desc,
+                                             const mindspore::lite::PrimitiveC *primitive) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_Mean);
   if (opParameter == nullptr) {
@@ -174,7 +176,8 @@ kernel::LiteKernel *CpuMeanFp32KernelCreator(const std::vector<lite::tensor::Ten
 kernel::LiteKernel *CpuReduceInt8KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
                                                const std::vector<lite::tensor::Tensor *> &outputs,
                                                OpParameter *opParameter, const lite::Context *ctx,
-                                               const kernel::KernelKey &desc, const lite::Primitive *primitive) {
+                                               const kernel::KernelKey &desc,
+                                               const mindspore::lite::PrimitiveC *primitive) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_Reduce);
   if (opParameter == nullptr) {
@@ -203,4 +206,5 @@ kernel::LiteKernel *CpuReduceInt8KernelCreator(const std::vector<lite::tensor::T
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Reduce, CpuReduceFp32KernelCreator)
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Mean, CpuMeanFp32KernelCreator)
 REG_KERNEL(kCPU, kNumberTypeInt8, PrimitiveType_Reduce, CpuReduceInt8KernelCreator)
+REG_KERNEL(kCPU, kNumberTypeInt8, PrimitiveType_Mean, CpuReduceInt8KernelCreator)
 }  // namespace mindspore::kernel

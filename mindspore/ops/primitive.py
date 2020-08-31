@@ -18,7 +18,6 @@
 import inspect
 import copy
 from mindspore.common.api import _wrap_func
-from mindspore.common import Parameter
 from mindspore.common._register_for_tensor import tensor_operator_registry
 from mindspore import context
 from .._c_expression import Primitive_, real_run_op, prim_type
@@ -152,7 +151,7 @@ class Primitive(Primitive_):
         Check if certain inputs should go to the backend. Subclass in need should override this method.
 
         Args:
-            *args(Primitive args): Same as arguments of current Primitive.
+            args(Primitive args): Same as arguments of current Primitive.
 
         Returns:
             A tuple consisting of two elements. The first element indicates whether we should filter out current
@@ -391,7 +390,7 @@ def constexpr(fn=None, get_instance=True, name=None):
             def __init__(self):
                 op_name = name if name else fn.__name__
                 PrimitiveWithInfer.__init__(self, op_name)
-                self.set_is_const_value(True)
+                self.set_const_prim(True)
 
             def infer_value(self, *args):
                 return fn(*args)
@@ -410,16 +409,12 @@ def _run_op(obj, op_name, args):
     if op_name == "Cast" or obj.update_parameter:
         cast_args = args
     else:
-        cast_args = list()
-        for arg in args:
-            if isinstance(arg, Parameter):
-                if arg.cast_type:
-                    cast_args.append(cast(arg, arg.cast_type))
-                else:
-                    cast_args.append(arg)
-            else:
-                cast_args.append(arg)
-    output = real_run_op(obj, op_name, tuple(cast_args))
+        cast_args = list(args)
+        for idx, arg in enumerate(args):
+            cast_type = getattr(arg, "cast_type", None)
+            if cast_type:
+                cast_args[idx] = cast(arg, cast_type)
+    output = real_run_op(obj, op_name, cast_args)
     if not output:
         raise RuntimeError("Pynative run op %s failed!" % op_name)
     if len(output) == 1:

@@ -20,7 +20,7 @@
 #include <vector>
 #include "src/lite_kernel.h"
 
-#include "src/runtime/kernel/arm/nnacl/fp32/reduce.h"
+#include "nnacl/fp32/reduce.h"
 #include "src/runtime/kernel/arm/base/reduce_base.h"
 #include "ir/anf.h"
 using mindspore::schema::ReduceMode;
@@ -33,10 +33,10 @@ class ReduceCPUKernel : public ReduceBaseCPUKernel {
  public:
   ReduceCPUKernel(OpParameter *param, const std::vector<lite::tensor::Tensor *> &inputs,
                   const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx,
-                  const lite::Primitive *primitive)
+                  const mindspore::lite::PrimitiveC *primitive)
       : ReduceBaseCPUKernel(param, inputs, outputs, ctx, primitive) {}
   ~ReduceCPUKernel() {
-    for (auto i = 0; i < data_buffers_.size(); i++) {
+    for (size_t i = 0; i < data_buffers_.size(); i++) {
       float *buffer = data_buffers_[i];
       if (buffer != nullptr) {
         free(buffer);

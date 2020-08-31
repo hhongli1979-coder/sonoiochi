@@ -41,19 +41,19 @@ void DataDumpParser::ResetParam() {
 bool DataDumpParser::DumpEnabled() const {
   auto enable_dump = std::getenv(kEnableDataDump);
   if (enable_dump == nullptr) {
-    MS_LOG(INFO) << "[DataDump] enable dump is null. Please export ENABLE_DATA_DUMP";
+    MS_LOG(INFO) << "[DataDump] enable dump is null. If you want to dump data, please export ENABLE_DATA_DUMP";
     return false;
   }
 
   auto enabled = std::atoi(enable_dump);
   if (enabled != 1) {
-    MS_LOG(WARNING) << "[DataDump] Please export ENABLE_DATA_DUMP=1";
+    MS_LOG(WARNING) << "[DataDump] If you want to dump data, please export ENABLE_DATA_DUMP=1";
     return false;
   }
 
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  if (context->execution_mode() == kPynativeMode) {
+  if (context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
     MS_LOG(EXCEPTION) << "[DataDump] PyNative mode not support data dump";
   }
   return true;
@@ -62,7 +62,7 @@ bool DataDumpParser::DumpEnabled() const {
 std::optional<std::string> DataDumpParser::GetDumpPath() const {
   auto dump_path = std::getenv(kDataDumpPath);
   if (dump_path == nullptr) {
-    MS_LOG(ERROR) << "[DataDump] dump path is null. Please export DATA_DUMP_PATH";
+    MS_LOG(ERROR) << "[DataDump] dump path is null. If you want to dump data, please export DATA_DUMP_PATH";
     return {};
   }
   std::string dump_path_str(dump_path);
@@ -137,16 +137,18 @@ bool DataDumpParser::NeedDump(const std::string &op_full_name) const {
   return iter != kernel_map_.end();
 }
 
-bool DataDumpParser::IsConfigExist(const nlohmann::json &dump_settings) const {
-  if (dump_settings.find(kConfigDumpMode) == dump_settings.end() ||
-      dump_settings.find(kConfigNetName) == dump_settings.end() ||
-      dump_settings.find(kConfigOpDebugMode) == dump_settings.end() ||
-      dump_settings.find(kConfigIteration) == dump_settings.end() ||
-      dump_settings.find(kConfigKernels) == dump_settings.end()) {
-    MS_LOG(ERROR) << "[DataDump] DumpSettings keys are not exist.";
+bool CheckConfigKey(const nlohmann::json &dump_settings, const std::string &key) {
+  if (dump_settings.find(key) == dump_settings.end()) {
+    MS_LOG(ERROR) << "[DataDump] DumpSettings key:" << key << " is not exist.";
     return false;
   }
   return true;
+}
+
+bool DataDumpParser::IsConfigExist(const nlohmann::json &dump_settings) const {
+  return CheckConfigKey(dump_settings, kConfigDumpMode) && CheckConfigKey(dump_settings, kConfigNetName) &&
+         CheckConfigKey(dump_settings, kConfigOpDebugMode) && CheckConfigKey(dump_settings, kConfigIteration) &&
+         CheckConfigKey(dump_settings, kConfigKernels);
 }
 
 bool DataDumpParser::ParseDumpSetting(const nlohmann::json &dump_settings) {
@@ -208,5 +210,27 @@ void DataDumpParser::CheckOpDebugMode(uint32_t op_debug_mode) const {
   if (op_debug_mode < 0 || op_debug_mode > 3) {
     MS_LOG(EXCEPTION) << "[DataDump] op_debug_mode in config json file should be [0-3]";
   }
+}
+
+std::string DataDumpParser::GetOpOverflowBinPath(uint32_t graph_id, uint32_t device_id) const {
+  std::string bin_path = "/var/log/npu/ide_daemon/dump";
+
+  const char *dump_data_path = std::getenv("DATA_DUMP_PATH");
+  if (dump_data_path != nullptr) {
+    bin_path.append(dump_data_path);
+    bin_path.append("_");
+  }
+  bin_path.append(std::to_string(device_id));
+  bin_path.append("/");
+  bin_path.append(net_name_);
+  bin_path.append("_");
+  bin_path.append(std::to_string(graph_id));
+  bin_path.append("/");
+  bin_path.append(std::to_string(dump_mode_));
+  bin_path.append("/");
+  bin_path.append(std::to_string(dump_step_));
+  bin_path.append("/");
+
+  return bin_path;
 }
 }  // namespace mindspore

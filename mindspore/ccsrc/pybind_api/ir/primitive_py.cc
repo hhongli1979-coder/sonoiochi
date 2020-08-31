@@ -17,13 +17,14 @@
 #include "pybind_api/ir/primitive_py.h"
 #include <mutex>
 #include "ir/signature.h"
-#include "./common.h"
 #include "pipeline/jit/parse/python_adapter.h"
 #include "pipeline/jit/parse/data_converter.h"
 #include "pybind11/pytypes.h"
 #include "utils/convert_utils_base.h"
+#include "utils/convert_utils_py.h"
 #include "utils/primitive_utils.h"
 #include "utils/base_ref_extends.h"
+#include "utils/ms_context.h"
 #include "pybind_api/api_register.h"
 #include "pybind_api/export_flags.h"
 #include "pybind_api/ir/base_ref_py.h"
@@ -77,9 +78,51 @@ py::function PrimitivePy::GetBpropFunction() {
   }
 }
 
+py::tuple check_bprop_out(const py::object &grads_obj, const py::tuple &py_args) {
+  py::tuple grads;
+  if (!py::isinstance<py::tuple>(grads_obj)) {
+    grads = py::make_tuple(grads_obj);
+  } else {
+    grads = py::cast<py::tuple>(grads_obj);
+  }
+  if (grads.size() != py_args.size() - 2) {
+    MS_EXCEPTION(ValueError) << "For user define net bprop, the gradients number: " << grads.size()
+                             << " is not equal to the args number: " << py_args.size() - 2 << ".";
+  }
+  if (MsContext::GetInstance()->get_param<bool>(MS_CTX_CHECK_BPROP_FLAG)) {
+    for (size_t i = 0; i < grads.size(); i++) {
+      if (py::isinstance<tensor::Tensor>(py_args[i])) {
+        if (!py::isinstance<tensor::Tensor>(grads[i])) {
+          MS_EXCEPTION(ValueError) << "For user define net bprop, the gradient of the " << i
+                                   << "th arg should be Tensor, but got "
+                                   << py::cast<std::string>(grads[i].attr("__class__").attr("__name__"))
+                                   << ", and the value is " << py::cast<py::str>(grads[i]) << ".";
+        }
+
+        py::object arg_dtype = py_args[i].attr("dtype");
+        py::object grad_dtype = grads[i].attr("dtype");
+        py::tuple arg_shape = py_args[i].attr("shape");
+        py::tuple grad_shape = grads[i].attr("shape");
+        if (!grad_dtype.equal(arg_dtype)) {
+          MS_EXCEPTION(TypeError) << "When user defines the net bprop, the gradient of the " << i
+                                  << "th arg should have the same dtype as the " << i << "th arg, but the " << i
+                                  << "th arg dtype is: " << py::cast<py::str>(arg_dtype)
+                                  << ", the gradient dtype is: " << py::cast<py::str>(grad_dtype) << ".";
+        }
+        if (!grad_shape.equal(arg_shape)) {
+          MS_EXCEPTION(ValueError) << "When user defines the net bprop, the gradient of the " << i
+                                   << "th arg should have the same shape as the " << i << "th arg, but the " << i
+                                   << "th arg shape is: " << py::cast<py::str>(arg_shape)
+                                   << ", the gradient shape is: " << py::cast<py::str>(grad_shape) << ".";
+        }
+      }
+    }
+  }
+  return grads;
+}
+
 BaseRef PrimitivePy::RunHookFunction(const VectorRef &args) const {
   py::tuple py_args = ConvertDatatoPyTuple(args);
-  py::object obj;
   bool is_bprop = this->HasAttr(kBpropAttrName);
   if (is_bprop) {
     SyncData(py_args);
@@ -90,11 +133,13 @@ BaseRef PrimitivePy::RunHookFunction(const VectorRef &args) const {
                                                             parse::PYTHON_MOD_CONVERT_TO_MS_TENSOR, py_args[i])
                           : py_args[i];
     }
-    obj = hook_(*convert_args);
-    return std::make_shared<PyObjectRef>(obj);
+    py::object grads_obj = hook_(*convert_args);
+    py::tuple grads = check_bprop_out(grads_obj, py_args);
+    return std::make_shared<PyObjectRef>(grads);
   }
   SyncData(py_args[2]);
   bool is_cell = this->HasAttr(kCellHookAttrName);
+  py::object obj;
   if (is_cell) {
     auto cell_id = GetValue<std::string>(this->GetAttr(kCellIDAttrName));
     auto iter = hook_grad_.find(cell_id);
@@ -138,7 +183,7 @@ py::function PrimitivePy::GetComputeFunction() const {
   py::function get_fn = parse::python_adapter::GetPyFn(vm_module, get_vm_impl_fn);
   py::function vm_fn = get_fn(python_obj_);
   if (py::isinstance<py::none>(vm_fn)) {
-    MS_LOG(WARNING) << "Cannot find " << python_obj_.attr("__class__").attr("__name__").cast<std::string>();
+    MS_LOG(INFO) << "Cannot find " << python_obj_.attr("__class__").attr("__name__").cast<std::string>();
     vm_fn = mindspore::GetComputeFunction(Primitive::name());
   }
   return vm_fn;
@@ -195,10 +240,7 @@ py::object PrimitivePy::RunPyComputeFunction(const py::tuple &py_args) const {
 
 bool PrimitivePy::HasComputeFunction() const {
   auto func = GetComputeFunction();
-  if (py::isinstance<py::none>(func)) {
-    return false;
-  }
-  return true;
+  return !py::isinstance<py::none>(func);
 }
 
 PrimitivePtr PrimitivePy::Clone() {
@@ -228,7 +270,9 @@ REGISTER_PYBIND_DEFINE(Primitive_, ([](const py::module *m) {
                            .def("add_attr", &PrimitivePy::AddPyAttr, "add primitive attr")
                            .def("get_attr_dict", &PrimitivePy::GetAttrDict, "get primitive attr")
                            .def("set_prim_type", &PrimitivePy::set_prim_type, "Set primitive type.")
-                           .def("set_is_const_value", &PrimitivePy::set_is_const_value, "Set primitive is const value.")
+                           .def("set_const_prim", &PrimitivePy::set_const_prim, "Set primitive is const.")
+                           .def("set_const_input_indexes", &PrimitivePy::set_const_input_indexes,
+                                "Set primitive const input indexes.")
                            .def("set_signatures", &PrimitivePy::set_signatures, "Set primitive inputs signature.")
                            .def("register_hook", &PrimitivePy::set_hook, "Set primitive hook function.")
                            .def("set_instance_name", &PrimitivePy::set_instance_name, "Set primitive instance name.");

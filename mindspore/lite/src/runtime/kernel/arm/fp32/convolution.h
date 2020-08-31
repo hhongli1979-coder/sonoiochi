@@ -19,28 +19,23 @@
 
 #include <vector>
 #include "src/lite_kernel.h"
-#include "src/runtime/kernel/arm/nnacl/op_base.h"
+#include "nnacl/op_base.h"
 #include "src/runtime/kernel/arm/base/convolution_base.h"
-#include "src/runtime/kernel/arm/nnacl/fp32/conv.h"
+#include "nnacl/fp32/conv.h"
 
 namespace mindspore::kernel {
 class ConvolutionCPUKernel : public ConvolutionBaseCPUKernel {
  public:
   ConvolutionCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
                        const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx,
-                       const lite::Primitive *primitive)
+                       const mindspore::lite::PrimitiveC *primitive)
       : ConvolutionBaseCPUKernel(parameter, inputs, outputs, ctx, primitive) {}
   ~ConvolutionCPUKernel() override {
-    if (packed_input_ != nullptr) {
-      free(packed_input_);
-    }
     if (packed_weight_ != nullptr) {
       free(packed_weight_);
+      packed_weight_ = nullptr;
     }
-    if (tmp_output_block_ != nullptr) {
-      free(tmp_output_block_);
-    }
-  };
+  }
 
   int Init() override;
   int ReSize() override;
@@ -51,9 +46,23 @@ class ConvolutionCPUKernel : public ConvolutionBaseCPUKernel {
   void ConfigInputOutput();
 
  private:
-  float *packed_input_;
-  float *packed_weight_;
-  float *tmp_output_block_;
+  void FreeTmpBuffer() {
+    if (tmp_output_block_ != nullptr) {
+      ctx_->allocator->Free(tmp_output_block_);
+      tmp_output_block_ = nullptr;
+    }
+    if (nhwc4_input_ != nullptr) {
+      ctx_->allocator->Free(nhwc4_input_);
+      nhwc4_input_ = nullptr;
+    }
+    if (packed_input_ != nullptr) {
+      ctx_->allocator->Free(packed_input_);
+      packed_input_ = nullptr;
+    }
+  }
+  float *packed_input_ = nullptr;
+  float *packed_weight_ = nullptr;
+  float *tmp_output_block_ = nullptr;
   GEMM_FUNC_FP32 gemm_func_ = nullptr;
 };
 }  // namespace mindspore::kernel

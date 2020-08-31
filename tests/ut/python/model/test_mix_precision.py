@@ -26,7 +26,7 @@ from mindspore.nn import TrainOneStepCell, WithLossCell
 from mindspore.ops import composite as C
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
-from mindspore.train.parallel_utils import ParallelMode
+from mindspore.context import ParallelMode
 from tests.ops_common import convert
 from ....train_step_wrap import train_step_with_loss_warp
 
@@ -96,6 +96,8 @@ def test_on_momentum():
 
 def test_data_parallel_with_cast():
     """test_data_parallel_with_cast"""
+    context.reset_auto_parallel_context()
+    context.set_auto_parallel_context(parallel_mode=ParallelMode.DATA_PARALLEL, mirror_mean=True, device_num=8)
     predict = Tensor(np.ones([1, 1, 32, 32]).astype(np.float32) * 0.01)
     label = Tensor(np.zeros([1, 10]).astype(np.float32))
     net = LeNet5()
@@ -107,8 +109,6 @@ def test_data_parallel_with_cast():
                          learning_rate=0.1,
                          momentum=0.9)
     net = WithLossCell(net, loss_fn)
-    context.reset_auto_parallel_context()
-    context.set_auto_parallel_context(parallel_mode=ParallelMode.DATA_PARALLEL, mirror_mean=True, device_num=8)
     net = TrainOneStepCell(net, optimizer)
 
     _executor.compile(net, predict, label)
@@ -166,8 +166,7 @@ class GetParamGrad(nn.Cell):
         super(GetParamGrad, self).__init__(auto_prefix=False)
         self.network = network
         self.weights = ParameterTuple(network.trainable_params())
-        self.grad = C.GradOperation('grad',
-                                    get_by_list=True,
+        self.grad = C.GradOperation(get_by_list=True,
                                     sens_param=True)
 
     def construct(self, data, sens):

@@ -14,14 +14,14 @@
  * limitations under the License.
  */
 
-#include "mindspore/lite/tools/converter/parser/caffe/caffe_model_parser.h"
+#include "tools/converter/parser/caffe/caffe_model_parser.h"
 #include <vector>
 #include <iostream>
 #include <utility>
-#include "mindspore/lite/tools/converter/parser/caffe/caffe_node_parser_registry.h"
-#include "mindspore/lite/tools/converter/parser/caffe/caffe_parse_utils.h"
-#include "mindspore/lite/tools/converter/parser/caffe/caffe_inspector.h"
+#include "tools/converter/parser/caffe/caffe_node_parser_registry.h"
+#include "tools/converter/parser/caffe/caffe_inspector.h"
 #include "tools/common/graph_util.h"
+#include "tools/common/protobuf_utils.h"
 
 namespace mindspore {
 namespace lite {
@@ -31,10 +31,8 @@ CaffeModelParser::~CaffeModelParser() {}
 
 const std::set<std::string> CaffeModelParser::skipedLayerType = {"Dropout"};
 
-schema::MetaGraphT *CaffeModelParser::Parse(const std::string &modelFile, const std::string &weightFile,
-                                            const QuantType &quantType) {
-  std::unique_ptr<schema::MetaGraphT> graph(new schema::MetaGraphT());
-
+schema::MetaGraphT *CaffeModelParser::ParseToFb(const std::string &modelFile, const std::string &weightFile,
+                                                const QuantType &quantType) {
   if (ValidateFileStr(modelFile, ".prototxt") != RET_OK) {
     MS_LOG(ERROR) << "INPUT ILLEGAL: modelFile must be *.prototxt";
     return nullptr;
@@ -50,7 +48,7 @@ schema::MetaGraphT *CaffeModelParser::Parse(const std::string &modelFile, const 
     return nullptr;
   }
 
-  std::unique_ptr<schema::MetaGraphT> subGraphDef(new schema::MetaGraphT());
+  auto metaGraph = std::make_unique<schema::MetaGraphT>();
   TensorCache tensorCache;
 
   caffe::NetParameter proto;
@@ -58,7 +56,7 @@ schema::MetaGraphT *CaffeModelParser::Parse(const std::string &modelFile, const 
     MS_LOG(ERROR) << "Read prototxt file failed, model path: " << modelFile;
     return nullptr;
   }
-  subGraphDef->name = proto.name();
+  metaGraph->name = proto.name();
 
   caffe::NetParameter weight;
   if (ReadProtoFromBinaryFile((const char *)weightFile.c_str(), &weight) != RET_OK) {
@@ -72,27 +70,22 @@ schema::MetaGraphT *CaffeModelParser::Parse(const std::string &modelFile, const 
     return nullptr;
   }
 
-  status = ParseLayer(proto, weight, &tensorCache, subGraphDef.get());
+  status = ParseLayer(proto, weight, &tensorCache, metaGraph.get());
   if (status != RET_OK) {
     MS_LOG(ERROR) << "ParseLayer failed " << status;
     return nullptr;
   }
 
-  // set inputTensor index and outputTensor index for the whole graph
-  status = SetGraphTensorIndex(proto, &tensorCache, subGraphDef.get());
+  status = SetGraphTensorIndex(proto, &tensorCache, metaGraph.get());
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Set inputTensor index and outputTensor index for graph failed!";
     return nullptr;
   }
-  subGraphDef->name = GetModelName(modelFile);
-  // set all tensors to graph
-  SetAllTensors(tensorCache, subGraphDef.get());
-  graph = move(subGraphDef);
+  metaGraph->name = GetModelName(modelFile);
 
-  // ConvertCaffeBatchNorm(graph.get());
+  SetAllTensors(tensorCache, metaGraph.get());
 
-  return graph.release();
-  //  return Fb2Anf(graph.release());
+  return metaGraph.release();
 }
 
 STATUS CaffeModelParser::SetOpInputIdx(const caffe::LayerParameter &layer, schema::CNodeT *op,
@@ -102,7 +95,7 @@ STATUS CaffeModelParser::SetOpInputIdx(const caffe::LayerParameter &layer, schem
     if (index >= 0) {
       op->inputIndex.emplace_back(index);
     } else {
-      // MS_LOGE("Can't find input layer for %s.", layer.name().c_str());
+      MS_LOG(ERROR) << "Can't find input layer for " << layer.name().c_str();
       return RET_ERROR;
     }
   }
@@ -112,7 +105,7 @@ STATUS CaffeModelParser::SetOpInputIdx(const caffe::LayerParameter &layer, schem
 STATUS CaffeModelParser::SetOpOutputIdx(const caffe::LayerParameter &layer, schema::CNodeT *op,
                                         TensorCache *tensorCache) {
   for (int i = 0; i < layer.top_size(); i++) {
-    std::unique_ptr<schema::TensorT> msTensor(new schema::TensorT());
+    std::unique_ptr<schema::TensorT> msTensor = std::make_unique<schema::TensorT>();
     op->outputIndex.emplace_back(tensorCache->AddTensor(layer.top(i), msTensor.release(), OP_OUTPUT));
   }
   return RET_OK;
@@ -144,7 +137,7 @@ STATUS CaffeModelParser::SetGraphTensorIndex(const caffe::NetParameter &proto, T
     if (index >= 0) {
       subGraphDef->inputIndex.emplace_back(index);
     } else {
-      // MS_LOGE("Can't find input tensor layer for graph.");
+      MS_LOG(ERROR) << "Can't find input tensor layer for graph.";
       return RET_ERROR;
     }
   }
@@ -154,7 +147,7 @@ STATUS CaffeModelParser::SetGraphTensorIndex(const caffe::NetParameter &proto, T
     if (index >= 0) {
       subGraphDef->outputIndex.emplace_back(index);
     } else {
-      // MS_LOGE("Can't find output tensor layer for graph.");
+      MS_LOG(ERROR) << "Can't find output tensor layer for graph.";
       return RET_ERROR;
     }
   }
@@ -174,9 +167,8 @@ STATUS CaffeModelParser::ParseLayer(const caffe::NetParameter &proto, const caff
         break;
       }
     }
-    // todo y00520784 : layer.input_param().shape(0)
     if (layer.type() == "Input") {
-      std::unique_ptr<schema::TensorT> msTensor(new schema::TensorT());
+      std::unique_ptr<schema::TensorT> msTensor = std::make_unique<schema::TensorT>();
       for (int j = 0; j < layer.input_param().shape(0).dim_size(); j++) {
         msTensor->dims.push_back(layer.input_param().shape(0).dim(j));
       }
@@ -190,14 +182,21 @@ STATUS CaffeModelParser::ParseLayer(const caffe::NetParameter &proto, const caff
         continue;
       }
 
-      std::unique_ptr<schema::CNodeT> op(new schema::CNodeT());
+      // here we only process the bn with phase
+      if (layer.type() == "BatchNorm" && layer.include_size() == 1) {
+        if (layer.include(0).phase() == caffe::TRAIN) {
+          MS_LOG(INFO) << "Skip layer " << layer.name();
+          continue;
+        }
+      }
+
+      std::unique_ptr<schema::CNodeT> op = std::make_unique<schema::CNodeT>();
       op->name = layer.name();
 
-      // set op input index
       auto status = SetOpInputIdx(layer, op.get(), tensorCache);
       if (status != RET_OK) {
         MS_LOG(ERROR) << "Set Op " << layer.name() << " Input Index Failed!";
-        return status;
+        return RET_ERROR;
       }
 
       auto nodeParser = CaffeNodeParserRegistry::GetInstance()->GetNodeParser(layer.type().c_str());
@@ -210,16 +209,15 @@ STATUS CaffeModelParser::ParseLayer(const caffe::NetParameter &proto, const caff
       status = nodeParser->Parse(layer, layerP, op.get(), &weightVec);
       if (status != RET_OK) {
         MS_LOG(ERROR) << "Parse weight for " << layer.name() << " Failed!";
-        return status;
+        return RET_ERROR;
       }
-      // set op weight tensor to tensorcache
+
       SetWeightTensor(weightVec, op.get(), tensorCache);
 
-      // set op output index
       status = SetOpOutputIdx(layer, op.get(), tensorCache);
       if (status != RET_OK) {
         MS_LOG(ERROR) << "Set Op " << layer.name() << " Output Index Failed!";
-        return status;
+        return RET_ERROR;
       }
 
       // op->fmkType = FmkType_CAFFE;
@@ -234,7 +232,7 @@ STATUS CaffeModelParser::GetModelInput(const caffe::NetParameter &proto, TensorC
     if (proto.input_dim_size() <= 0) {
       continue;
     }
-    std::unique_ptr<schema::TensorT> msTensor(new schema::TensorT());
+    std::unique_ptr<schema::TensorT> msTensor = std::make_unique<schema::TensorT>();
     for (int j = 0; j < proto.input_dim_size(); j++) {
       msTensor->dims.push_back(proto.input_dim(j));
     }
@@ -245,7 +243,7 @@ STATUS CaffeModelParser::GetModelInput(const caffe::NetParameter &proto, TensorC
 
   for (int i = 0; i < proto.input_shape_size(); i++) {
     auto shape = proto.input_shape(i);
-    std::unique_ptr<schema::TensorT> msTensor(new schema::TensorT());
+    std::unique_ptr<schema::TensorT> msTensor = std::make_unique<schema::TensorT>();
     for (int j = 0; j < shape.dim_size(); j++) {
       msTensor->dims.push_back(shape.dim(j));
     }
@@ -254,52 +252,6 @@ STATUS CaffeModelParser::GetModelInput(const caffe::NetParameter &proto, TensorC
     tensorCache->AddTensor(proto.input(i), msTensor.release(), GRAPH_INPUT);
   }
   return RET_OK;
-}
-
-void CaffeModelParser::ConvertCaffeBatchNorm(schema::MetaGraphT *meta_graph) {
-  MS_ASSERT(meta_graph != nullptr);
-  auto &nodes = meta_graph->nodes;
-  for (auto &node : nodes) {
-    if (node->primitive->value.type != schema::PrimitiveType_FusedBatchNorm) {
-      continue;
-    }
-    MS_ASSERT(node->inputIndex.size() == 2);
-    MS_ASSERT(node->inputIndex.back() < meta_graph->allTensors.size());
-    auto &meanTensor = meta_graph->allTensors.at(node->inputIndex.back());
-    MS_ASSERT(nullptr != meanTensor);
-    auto shape = meanTensor->dims;
-    auto shapeSize = GetShapeSize(shape);
-
-    auto scaleTensor = std::make_unique<schema::TensorT>();
-    scaleTensor->dims = shape;
-    scaleTensor->nodeType = NodeType_ValueNode;
-    scaleTensor->refCount = 1;
-    scaleTensor->format = schema::Format_NUM_OF_FORMAT;
-    scaleTensor->dataType = TypeId::kNumberTypeFloat32;
-    scaleTensor->data.resize(shapeSize * sizeof(float));
-    auto scaleData = reinterpret_cast<float *>(scaleTensor->data.data());
-    for (size_t i = 0; i < shapeSize; i++) {
-      scaleData[i] = 1;
-    }
-
-    auto biasTensor = std::make_unique<schema::TensorT>();
-    biasTensor->dims = shape;
-    biasTensor->nodeType = NodeType_ValueNode;
-    biasTensor->refCount = 1;
-    biasTensor->format = schema::Format_NUM_OF_FORMAT;
-    biasTensor->dataType = TypeId::kNumberTypeInt32;
-    biasTensor->data.resize(shapeSize * sizeof(int32_t));
-    auto biasData = reinterpret_cast<int32_t *>(biasTensor->data.data());
-    for (size_t i = 0; i < shapeSize; i++) {
-      biasData[i] = 0;
-    }
-
-    node->inputIndex.insert(node->inputIndex.begin() + 1, meta_graph->allTensors.size());
-    meta_graph->allTensors.emplace_back(std::move(biasTensor));
-
-    node->inputIndex.insert(node->inputIndex.begin() + 1, meta_graph->allTensors.size());
-    meta_graph->allTensors.emplace_back(std::move(scaleTensor));
-  }
 }
 }  // namespace lite
 }  // namespace mindspore

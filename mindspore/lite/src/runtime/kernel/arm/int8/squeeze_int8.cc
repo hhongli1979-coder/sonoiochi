@@ -14,9 +14,9 @@
  * limitations under the License.
  */
 
-#include "src/runtime/kernel/arm/nnacl/int8/squeeze_int8.h"
+#include "nnacl/int8/squeeze_int8.h"
 #include "src/runtime/kernel/arm/int8/squeeze_int8.h"
-#include "src/runtime/kernel/arm/nnacl/squeeze_parameter.h"
+#include "nnacl/squeeze_parameter.h"
 
 #include "schema/model_generated.h"
 #include "src/runtime/runtime_api.h"
@@ -133,7 +133,7 @@ int SqueezeInt8CPUKernel::Run() {
     auto input_type = in_tensors_[i]->data_type();
     if (input_type == kNumberTypeUInt8) {
       uint8_t *input_tmp = reinterpret_cast<uint8_t *>(in_tensors_[i]->Data());
-      for (size_t j = 0; j < input_size; j++) {
+      for (int j = 0; j < input_size; j++) {
         inputs_array[i][j] = (int8_t)(input_tmp[j] - 128);
       }
       for (size_t j = 0; j < input_dim; j++) {
@@ -148,23 +148,24 @@ int SqueezeInt8CPUKernel::Run() {
   auto output_type = out_tensors_[0]->data_type();
   if (output_type == kNumberTypeUInt8) {
     auto output_size = quant_Squeeze_parm_->output_size_;
-    for (size_t i = 0; i < output_size; i++) {
+    for (int i = 0; i < output_size; i++) {
       output_addr[i] = (uint8_t)(output_addr[i] + 128);
     }
   }
 
-  for (int i = 0; i < input_dim; i++) {
+  for (size_t i = 0; i < input_dim; i++) {
     free(*(inputs_array + i));
   }
 
-  ret = LiteBackendParallelLaunch(SqueezeInt8Run, this, thread_count_);
+  ret = ParallelLaunch(THREAD_POOL_DEFAULT, SqueezeInt8Run, this, thread_count_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "RunSqueezeParam failed. errorcode: ";
   }
+  free(inputs_array);
   return ret;
 }
 
-int SqueezeInt8Run(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+int SqueezeInt8Run(void *cdata, int task_id) {
   auto Squeeze = reinterpret_cast<SqueezeInt8CPUKernel *>(cdata);
   Squeeze->DoExecute(task_id);
   return RET_OK;
