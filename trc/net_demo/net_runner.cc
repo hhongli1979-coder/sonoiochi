@@ -174,7 +174,7 @@ int NetRunner::FillData(std::vector<mindspore::tensor::MSTensor *> inputs,const 
     assert(total_size > 0);
     for (int i = 0; i < batch_size; i++) {
       // int idx = rand()%total_size;
-      idx = (idx * 1111 + 773) % total_size;  // rand()%total_size;
+      idx = (idx * 61 + 773) % total_size;  // rand()%total_size;
       int label;
       char *data_;
       std::tie(data_, label) = dataset[idx];
