@@ -205,6 +205,8 @@ STATUS getPaddingParam(const std::unique_ptr<tflite::TensorT> &tensor, schema::P
       MS_LOG(ERROR) << "strideH is zero";
       return RET_ERROR;
     }
+
+    MS_ASSERT(strideH != 0)
     int H_output = ceil(H_input * 1.0 / strideH);
     int pad_needed_H = (H_output - 1) * strideH + windowH - H_input;
     padUp = floor(pad_needed_H / 2.0);
@@ -213,6 +215,8 @@ STATUS getPaddingParam(const std::unique_ptr<tflite::TensorT> &tensor, schema::P
       MS_LOG(ERROR) << "strideW is zero";
       return RET_ERROR;
     }
+
+    MS_ASSERT(strideW != 0)
     int W_output = ceil(W_input * 1.0 / strideW);
     int pad_needed_W = (W_output - 1) * strideW + windowW - W_input;
     padLeft = floor(pad_needed_W / 2.0);
