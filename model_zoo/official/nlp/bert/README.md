@@ -20,12 +20,12 @@
 # [BERT Description](#contents)
 The BERT network was proposed by Google in 2018. The network has made a breakthrough in the field of NLP. The network uses pre-training and fine-tune to achieve a large network structure without modifying the large network structure, and only by adding an output layer to achieve multiple text types tasks. The backbone code of BERT adopts the Encoder structure of Transformer. The attention mechanism is introduced to enable the output layer to capture high-latitude global semantic information. The pre-training uses denosing and self-encoding tasks, namely MLM(Masked Language Model) and NSP(Next Sentence Prediction). No need to label data, pre-training can be performed on massive text data, and a small amount of fine-tune can be used for downstream tasks to obtain better results. The pre-training plus fune-tune mode created by BERT is widely adopted by subsequent NLP networks.
 
-[Paper](https://arxiv.org/abs/1810.04805):  Jacob Devlin, Ming-Wei Chang, Kenton Lee, Kristina Toutanova. [BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding]((https://arxiv.org/abs/1810.04805)). arXiv preprint arXiv:1810.04805. 
+[Paper](https://arxiv.org/abs/1810.04805):  Jacob Devlin, Ming-Wei Chang, Kenton Lee, Kristina Toutanova. [BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding]((https://arxiv.org/abs/1810.04805)). arXiv preprint arXiv:1810.04805.
 
 [Paper](https://arxiv.org/abs/1909.00204):  Junqiu Wei, Xiaozhe Ren, Xiaoguang Li, Wenyong Huang, Yi Liao, Yasheng Wang, Jiashu Lin, Xin Jiang, Xiao Chen, Qun Liu. [NEZHA: Neural Contextualized Representation for Chinese Language Understanding](https://arxiv.org/abs/1909.00204). arXiv preprint arXiv:1909.00204.
 
 # [Model Architecture](#contents)
-The backbone structure of BERT is transformer. For BERT_base, the transformer contains 12 encoder modules, one encoder contains one selfattention module and one selfattention module contains one attention module; For BERT_NEZHA, the transformer contains 24 encoder modules, one encoder contains one selfattention module and one selfattention module contains one attention module. The difference between BERT_base and BERT_NEZHA is that BERT_base uses absolute position encoding to produce position embedding vector and BERT_NEZHA uses relative position encoding.  
+The backbone structure of BERT is transformer. For BERT_base, the transformer contains 12 encoder modules, one encoder contains one selfattention module and one selfattention module contains one attention module; For BERT_NEZHA, the transformer contains 24 encoder modules, one encoder contains one selfattention module and one selfattention module contains one attention module. The difference between BERT_base and BERT_NEZHA is that BERT_base uses absolute position encoding to produce position embedding vector and BERT_NEZHA uses relative position encoding.
 
 # [Dataset](#contents)
 - Download the zhwiki or enwiki dataset for pre-training. Extract and refine texts in the dataset with [WikiExtractor](https://github.com/attardi/wikiextractor). Convert the dataset to TFRecord format. Please refer to create_pretraining_data.py file in [BERT](https://github.com/google-research/bert) repository.
@@ -33,11 +33,11 @@ The backbone structure of BERT is transformer. For BERT_base, the transformer co
 
 # [Environment Requirements](#contents)
 - Hardware（Ascend）
-  - Prepare hardware environment with Ascend processor. If you want to try Ascend, please send the [application form](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx) to ascend@huawei.com. Once approved, you can get access to the resources. 
+  - Prepare hardware environment with Ascend processor. If you want to try Ascend, please send the [application form](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx) to ascend@huawei.com. Once approved, you can get access to the resources.
 - Framework
   - [MindSpore](https://gitee.com/mindspore/mindspore)
 - For more information, please check the resources below：
-  - [MindSpore tutorials](https://www.mindspore.cn/tutorial/en/master/index.html) 
+  - [MindSpore tutorials](https://www.mindspore.cn/tutorial/en/master/index.html)
   - [MindSpore API](https://www.mindspore.cn/api/en/master/index.html)
 
 # [Quick Start](#contents)
@@ -51,27 +51,81 @@ bash scripts/run_distributed_pretrain_ascend.sh /path/cn-wiki-128 /path/hccl.jso
 
 # run fine-tuning and evaluation example
 - If you are going to run a fine-tuning task, please prepare a checkpoint from pre-training.
-- Set bert network config and optimizer hyperparameters in `finetune_eval_config.py`. 
-    
-- Classification task: Set task related hyperparameters in scripts/run_classifier.sh. 
+- Set bert network config and optimizer hyperparameters in `finetune_eval_config.py`.
+
+- Classification task: Set task related hyperparameters in scripts/run_classifier.sh.
 - Run `bash scripts/run_classifier.py` for fine-tuning of BERT-base and BERT-NEZHA model.
 
   bash scripts/run_classifier.sh
-  
+
 - NER task: Set task related hyperparameters in scripts/run_ner.sh.
 - Run `bash scripts/run_ner.py` for fine-tuning of BERT-base and BERT-NEZHA model.
 
   bash scripts/run_ner.sh
-      
-- SQuAD task: Set task related hyperparameters in scripts/run_squad.sh. 
+
+- SQuAD task: Set task related hyperparameters in scripts/run_squad.sh.
 - Run `bash scripts/run_squad.py` for fine-tuning of BERT-base and BERT-NEZHA model.
 
-  bash scripts/run_squad.sh    
+  bash scripts/run_squad.sh
 ```
 
 For distributed training, a hccl configuration file with JSON format needs to be created in advance.
 Please follow the instructions in the link below:
 https:gitee.com/mindspore/mindspore/tree/master/model_zoo/utils/hccl_tools.
+
+For dataset, if you want to set the format and parameters, a schema configuration file with JSON format needs to be created, please refer to [tfrecord](https://www.mindspore.cn/tutorial/zh-CN/master/use/data_preparation/loading_the_datasets.html#tfrecord) format.
+```
+For pretraining, schema file contains ["input_ids", "input_mask", "segment_ids", "next_sentence_labels", "masked_lm_positions", "masked_lm_ids", "masked_lm_weights"].
+
+For ner or classification task, schema file contains ["input_ids", "input_mask", "segment_ids", "label_ids"].
+
+For squad task, training: schema file contains ["start_positions", "end_positions", "input_ids", "input_mask", "segment_ids"], evaluation: schema file contains ["input_ids", "input_mask", "segment_ids"].
+
+`numRows` is the only option which could be set by user, the others value must be set according to the dataset.
+
+For example, the dataset is cn-wiki-128, the schema file for pretraining as following:
+{
+    "datasetType": "TF",
+    "numRows": 7680,
+    "columns": {
+        "input_ids": {
+            "type": "int64",
+            "rank": 1,
+            "shape": [256]
+        },
+        "input_mask": {
+            "type": "int64",
+            "rank": 1,
+            "shape": [256]
+        },
+        "segment_ids": {
+            "type": "int64",
+            "rank": 1,
+            "shape": [256]
+        },
+        "next_sentence_labels": {
+            "type": "int64",
+            "rank": 1,
+            "shape": [1]
+        },
+        "masked_lm_positions": {
+            "type": "int64",
+            "rank": 1,
+            "shape": [32]
+        },
+        "masked_lm_ids": {
+            "type": "int64",
+            "rank": 1,
+            "shape": [32]
+        },
+        "masked_lm_weights": {
+            "type": "float32",
+            "rank": 1,
+            "shape": [32]
+        }
+    }
+}
+```
 
 # [Script Description](#contents)
 
@@ -84,14 +138,15 @@ https:gitee.com/mindspore/mindspore/tree/master/model_zoo/utils/hccl_tools.
   ├─scripts
     ├─ascend_distributed_launcher
         ├─__init__.py
-        ├─hyper_parameter_config.ini          # hyper paramter for distributed pretraining 
+        ├─hyper_parameter_config.ini          # hyper paramter for distributed pretraining
         ├─run_distribute_pretrain.py          # script for distributed pretraining
-        ├─README.md    
-    ├─run_classifier.sh                       # shell script for standalone classifier task
-    ├─run_ner.sh                              # shell script for standalone NER task
-    ├─run_squad.sh                            # shell script for standalone SQUAD task  
+        ├─README.md
+    ├─run_classifier.sh                       # shell script for standalone classifier task on ascend or gpu
+    ├─run_ner.sh                              # shell script for standalone NER task on ascend or gpu
+    ├─run_squad.sh                            # shell script for standalone SQUAD task on ascend or gpu
     ├─run_standalone_pretrain_ascend.sh       # shell script for standalone pretrain on ascend
     ├─run_distributed_pretrain_ascend.sh      # shell script for distributed pretrain on ascend
+    ├─run_distributed_pretrain_gpu.sh         # shell script for distributed pretrain on gpu
     └─run_standaloned_pretrain_gpu.sh         # shell script for distributed pretrain on gpu
   ├─src
     ├─__init__.py
@@ -100,16 +155,16 @@ https:gitee.com/mindspore/mindspore/tree/master/model_zoo/utils/hccl_tools.
     ├─bert_for_pre_training.py                # backbone code of network
     ├─bert_model.py                           # backbone code of network
     ├─clue_classification_dataset_precess.py  # data preprocessing
-    ├─cluner_evaluation.py                    # evaluation for cluner   
+    ├─cluner_evaluation.py                    # evaluation for cluner
     ├─config.py                               # parameter configuration for pretraining
-    ├─CRF.py                                  # assessment method for clue dataset 
+    ├─CRF.py                                  # assessment method for clue dataset
     ├─dataset.py                              # data preprocessing
     ├─finetune_eval_config.py                 # parameter configuration for finetuning
     ├─finetune_eval_model.py                  # backbone code of network
     ├─fused_layer_norm.py                     # Layernormal is optimized for Ascend
     ├─sample_process.py                       # sample processing
     ├─utils.py                                # util function
-  ├─pretrain_eval.py                          # train and eval net  
+  ├─pretrain_eval.py                          # train and eval net
   ├─run_classifier.py                         # finetune and eval net for classifier task
   ├─run_ner.py                                # finetune and eval net for ner task
   ├─run_pretrain.py                           # train net for pretraining phase
@@ -118,14 +173,15 @@ https:gitee.com/mindspore/mindspore/tree/master/model_zoo/utils/hccl_tools.
 
 ## [Script Parameters](#contents)
 ### Pre-Training
-``` 
-usage: run_pretrain.py  [--distribute DISTRIBUTE] [--epoch_size N] [----device_num N] [--device_id N] 
+```
+usage: run_pretrain.py  [--distribute DISTRIBUTE] [--epoch_size N] [----device_num N] [--device_id N]
                         [--enable_save_ckpt ENABLE_SAVE_CKPT] [--device_target DEVICE_TARGET]
                         [--enable_lossscale ENABLE_LOSSSCALE] [--do_shuffle DO_SHUFFLE]
-                        [--enable_data_sink ENABLE_DATA_SINK] [--data_sink_steps N] 
+                        [--enable_data_sink ENABLE_DATA_SINK] [--data_sink_steps N]
+                        [--accumulation_steps N]
                         [--save_checkpoint_path SAVE_CHECKPOINT_PATH]
                         [--load_checkpoint_path LOAD_CHECKPOINT_PATH]
-                        [--save_checkpoint_steps N] [--save_checkpoint_num N] 
+                        [--save_checkpoint_steps N] [--save_checkpoint_num N]
                         [--data_dir DATA_DIR] [--schema_dir SCHEMA_DIR] [train_steps N]
 
 options:
@@ -139,6 +195,7 @@ options:
     --do_shuffle               enable shuffle: "true" | "false", default is "true"
     --enable_data_sink         enable data sink: "true" | "false", default is "true"
     --data_sink_steps          set data sink steps: N, default is 1
+    --accumulation_steps       accumulate gradients N times before weight update: N, default is 1
     --save_checkpoint_path     path to save checkpoint files: PATH, default is ""
     --load_checkpoint_path     path to load checkpoint files: PATH, default is ""
     --save_checkpoint_steps    steps for saving checkpoint files: N, default is 1000
@@ -149,16 +206,16 @@ options:
 ```
 ### Fine-Tuning and Evaluation
 ```
-usage: run_ner.py   [--device_target DEVICE_TARGET] [--do_train DO_TRAIN] [----do_eval DO_EVAL] 
-                    [--assessment_method ASSESSMENT_METHOD] [--use_crf USE_CRF] 
+usage: run_ner.py   [--device_target DEVICE_TARGET] [--do_train DO_TRAIN] [----do_eval DO_EVAL]
+                    [--assessment_method ASSESSMENT_METHOD] [--use_crf USE_CRF]
                     [--device_id N] [--epoch_num N] [--vocab_file_path VOCAB_FILE_PATH]
-                    [--label2id_file_path LABEL2ID_FILE_PATH] 
-                    [--train_data_shuffle TRAIN_DATA_SHUFFLE] 
-                    [--eval_data_shuffle EVAL_DATA_SHUFFLE] 
+                    [--label2id_file_path LABEL2ID_FILE_PATH]
+                    [--train_data_shuffle TRAIN_DATA_SHUFFLE]
+                    [--eval_data_shuffle EVAL_DATA_SHUFFLE]
                     [--save_finetune_checkpoint_path SAVE_FINETUNE_CHECKPOINT_PATH]
-                    [--load_pretrain_checkpoint_path LOAD_PRETRAIN_CHECKPOINT_PATH] 
-                    [--train_data_file_path TRAIN_DATA_FILE_PATH] 
-                    [--eval_data_file_path EVAL_DATA_FILE_PATH] 
+                    [--load_pretrain_checkpoint_path LOAD_PRETRAIN_CHECKPOINT_PATH]
+                    [--train_data_file_path TRAIN_DATA_FILE_PATH]
+                    [--eval_data_file_path EVAL_DATA_FILE_PATH]
                     [--schema_file_path SCHEMA_FILE_PATH]
 options:
     --device_target            device where the code will be implemented: "Ascend" | "GPU", default is "Ascend"
@@ -180,17 +237,17 @@ options:
     --eval_data_file_path             ner tfrecord for predictions if f1 is used to evaluate result, ner json for predictions if clue_benchmark is used to evaluate result
     --schema_file_path                path to datafile schema file
 
-usage: run_squad.py [--device_target DEVICE_TARGET] [--do_train DO_TRAIN] [----do_eval DO_EVAL]                    
+usage: run_squad.py [--device_target DEVICE_TARGET] [--do_train DO_TRAIN] [----do_eval DO_EVAL]
                     [--device_id N] [--epoch_num N] [--num_class N]
                     [--vocab_file_path VOCAB_FILE_PATH]
-                    [--eval_json_path EVAL_JSON_PATH] 
-                    [--train_data_shuffle TRAIN_DATA_SHUFFLE] 
-                    [--eval_data_shuffle EVAL_DATA_SHUFFLE] 
+                    [--eval_json_path EVAL_JSON_PATH]
+                    [--train_data_shuffle TRAIN_DATA_SHUFFLE]
+                    [--eval_data_shuffle EVAL_DATA_SHUFFLE]
                     [--save_finetune_checkpoint_path SAVE_FINETUNE_CHECKPOINT_PATH]
-                    [--load_pretrain_checkpoint_path LOAD_PRETRAIN_CHECKPOINT_PATH] 
-                    [--load_finetune_checkpoint_path LOAD_FINETUNE_CHECKPOINT_PATH] 
-                    [--train_data_file_path TRAIN_DATA_FILE_PATH] 
-                    [--eval_data_file_path EVAL_DATA_FILE_PATH] 
+                    [--load_pretrain_checkpoint_path LOAD_PRETRAIN_CHECKPOINT_PATH]
+                    [--load_finetune_checkpoint_path LOAD_FINETUNE_CHECKPOINT_PATH]
+                    [--train_data_file_path TRAIN_DATA_FILE_PATH]
+                    [--eval_data_file_path EVAL_DATA_FILE_PATH]
                     [--schema_file_path SCHEMA_FILE_PATH]
 options:
     --device_target            device where the code will be implemented: "Ascend" | "GPU", default is "Ascend"
@@ -210,15 +267,15 @@ options:
     --eval_data_file_path             squad tfrecord for predictions. E.g., dev1.1.tfrecord
     --schema_file_path                path to datafile schema file
 
-usage: run_classifier.py [--device_target DEVICE_TARGET] [--do_train DO_TRAIN] [----do_eval DO_EVAL]                    
+usage: run_classifier.py [--device_target DEVICE_TARGET] [--do_train DO_TRAIN] [----do_eval DO_EVAL]
                          [--assessment_method ASSESSMENT_METHOD] [--device_id N] [--epoch_num N] [--num_class N]
                          [--save_finetune_checkpoint_path SAVE_FINETUNE_CHECKPOINT_PATH]
-                         [--load_pretrain_checkpoint_path LOAD_PRETRAIN_CHECKPOINT_PATH] 
-                         [--load_finetune_checkpoint_path LOAD_FINETUNE_CHECKPOINT_PATH] 
-                         [--train_data_shuffle TRAIN_DATA_SHUFFLE] 
-                         [--eval_data_shuffle EVAL_DATA_SHUFFLE] 
-                         [--train_data_file_path TRAIN_DATA_FILE_PATH] 
-                         [--eval_data_file_path EVAL_DATA_FILE_PATH] 
+                         [--load_pretrain_checkpoint_path LOAD_PRETRAIN_CHECKPOINT_PATH]
+                         [--load_finetune_checkpoint_path LOAD_FINETUNE_CHECKPOINT_PATH]
+                         [--train_data_shuffle TRAIN_DATA_SHUFFLE]
+                         [--eval_data_shuffle EVAL_DATA_SHUFFLE]
+                         [--train_data_file_path TRAIN_DATA_FILE_PATH]
+                         [--eval_data_file_path EVAL_DATA_FILE_PATH]
                          [--schema_file_path SCHEMA_FILE_PATH]
 options:
     --device_target                   targeted device to run task: Ascend | GPU
@@ -245,7 +302,7 @@ config for lossscale and etc.
     bert_network                    version of BERT model: base | nezha, default is base
     loss_scale_value                initial value of loss scale: N, default is 2^32
     scale_factor                    factor used to update loss scale: N, default is 2
-    scale_window                    steps for once updatation of loss scale: N, default is 1000   
+    scale_window                    steps for once updatation of loss scale: N, default is 1000
     optimizer                       optimizer used in the network: AdamWerigtDecayDynamicLR | Lamb | Momentum, default is "Lamb"
 ```
 
@@ -308,10 +365,39 @@ epoch: 0.0, current epoch percent: 0.000, step: 2, outpus are (Tensor(shape=[1],
 ...
 ```
 
+### Training
+#### running on GPU
+```
+bash scripts/run_standalone_pretrain_for_gpu.sh 0 1 /path/cn-wiki-128
+```
+The command above will run in the background, you can view the results the file pretraining_log.txt. After training, you will get some checkpoint files under the script folder by default. The loss value will be achieved as follows:
+```
+# grep "epoch" pretraining_log.txt
+epoch: 0.0, current epoch percent: 0.000, step: 1, outpus are (Tensor(shape=[1], dtype=Float32, [ 1.0856101e+01]), Tensor(shape=[], dtype=Bool, False), Tensor(shape=[], dtype=Float32, 65536))
+epoch: 0.0, current epoch percent: 0.000, step: 2, outpus are (Tensor(shape=[1], dtype=Float32, [ 1.0821701e+01]), Tensor(shape=[], dtype=Bool, False), Tensor(shape=[], dtype=Float32, 65536))
+...
+```
+
 ### Distributed Training
 #### running on Ascend
 ```
 bash scripts/run_distributed_pretrain_ascend.sh /path/cn-wiki-128 /path/hccl.json
+```
+The command above will run in the background, you can view the results the file pretraining_log.txt. After training, you will get some checkpoint files under the LOG* folder by default. The loss value will be achieved as follows:
+```
+# grep "epoch" LOG*/pretraining_log.txt
+epoch: 0.0, current epoch percent: 0.001, step: 100, outpus are (Tensor(shape=[1], dtype=Float32, [ 1.08209e+01]), Tensor(shape=[], dtype=Bool, False), Tensor(shape=[], dtype=Float32, 65536))
+epoch: 0.0, current epoch percent: 0.002, step: 200, outpus are (Tensor(shape=[1], dtype=Float32, [ 1.07566e+01]), Tensor(shape=[], dtype=Bool, False), Tensor(shape=[], dtype=Float32, 65536))
+...
+epoch: 0.0, current epoch percent: 0.001, step: 100, outpus are (Tensor(shape=[1], dtype=Float32, [ 1.08218e+01]), Tensor(shape=[], dtype=Bool, False), Tensor(shape=[], dtype=Float32, 65536))
+epoch: 0.0, current epoch percent: 0.002, step: 200, outpus are (Tensor(shape=[1], dtype=Float32, [ 1.07770e+01]), Tensor(shape=[], dtype=Bool, False), Tensor(shape=[], dtype=Float32, 65536))
+...
+```
+
+### Distributed Training
+#### running on GPU
+```
+bash scripts/run_distributed_pretrain_for_gpu.sh /path/cn-wiki-128
 ```
 The command above will run in the background, you can view the results the file pretraining_log.txt. After training, you will get some checkpoint files under the LOG* folder by default. The loss value will be achieved as follows:
 ```
@@ -337,7 +423,7 @@ If you choose accuracy as assessment method, the result will be as follows:
 acc_num XXX, total_num XXX, accuracy 0.588986
 ```
 
-#### evaluation on cluener dataset when running on Ascend    
+#### evaluation on cluener dataset when running on Ascend
 ```
 bash scripts/ner.sh
 
@@ -348,8 +434,8 @@ Precision 0.920507
 Recall 0.948683
 F1 0.920507
 ```
-    
-#### evaluation on squad v1.1 dataset when running on Ascend   
+
+#### evaluation on squad v1.1 dataset when running on Ascend
 ```
 bash scripts/squad.sh
 
@@ -361,59 +447,63 @@ The result will be as follows:
 ## [Model Description](#contents)
 ## [Performance](#contents)
 ### Pretraining Performance
-| Parameters                 | BERT                                                       | BERT                      |
+| Parameters                 | Ascend                                                     | GPU                       |
 | -------------------------- | ---------------------------------------------------------- | ------------------------- |
-| Model Version              | base                                                       | base                      |
-| Resource                   | Ascend 910, cpu:2.60GHz 56cores, memory:314G               | NV SMX2 V100-32G          |
-| uploaded Date              | 08/22/2020                                                 | 05/06/2020                |
+| Model Version              | BERT_base                                                  | BERT_base                 |
+| Resource                   | Ascend 910, cpu:2.60GHz 56cores, memory:314G               | NV SMX2 V100-16G          |
+| uploaded Date              | 08/22/2020                                                 | 08/22/2020                |
 | MindSpore Version          | 0.6.0                                                      | 0.3.0                     |
-| Dataset                    | cn-wiki-128                                                | ImageNet                  |
+| Dataset                    | cn-wiki-128(4000w)                                         | ImageNet                  |
 | Training Parameters        | src/config.py                                              | src/config.py             |
 | Optimizer                  | Lamb                                                       | Momentum                  |
 | Loss Function              | SoftmaxCrossEntropy                                        | SoftmaxCrossEntropy       |
-| outputs                    | probability                                                |                           |
-| Loss                       |                                                            | 1.913                     |
-| Speed                      | 116.5 ms/step                                              | 1.913                     |
-| Total time                 |                                                            |                           |
-| Params (M)                 | 110M                                                       |                           |
-| Checkpoint for Fine tuning | 1.2G(.ckpt file)                                           |                           |
+| outputs                    | probability                                                | probability               |
+| Epoch                      | 40                                                         | 40                        |
+| Batch_size                 | 256*8                                                      | 32 * 8                    |
+| Loss                       | 1.7                                                        | 1.7                       |
+| Speed                      | 340ms/step                                                 | 290ms/step                |
+| Total time                 | 73h                                                        | 610h                      |
+| Params (M)                 | 110M                                                       | 110M                      |
+| Checkpoint for Fine tuning | 1.2G(.ckpt file)                                           | 1.2G(.ckpt file)          |
 
 
-| Parameters                 | BERT                                                       | BERT                      |
-| -------------------------- | ---------------------------------------------------------- | ------------------------- |
-| Model Version              | NEZHA                                                      | NEZHA                     |
-| Resource                   | Ascend 910, cpu:2.60GHz 56cores, memory:314G               | NV SMX2 V100-32G          |
-| uploaded Date              | 08/20/2020                                                 | 05/06/2020                |
-| MindSpore Version          | 0.6.0                                                      | 0.3.0                     |
-| Dataset                    | cn-wiki-128                                                | ImageNet                  |
-| Training Parameters        | src/config.py                                              | src/config.py             |
-| Optimizer                  | Lamb                                                       | Momentum                  |
-| Loss Function              | SoftmaxCrossEntropy                                        | SoftmaxCrossEntropy       |
-| outputs                    | probability                                                |                           |
-| Loss                       |                                                            | 1.913                     |
-| Speed                      |                                                            | 1.913                     |
-| Total time                 |                                                            |                           |
-| Params (M)                 | 340M                                                       |                           |
-| Checkpoint for Fine tuning | 3.2G(.ckpt file)                                           |                           |             
+| Parameters                 | Ascend                                                     |
+| -------------------------- | ---------------------------------------------------------- |
+| Model Version              | BERT_NEZHA                                                 |
+| Resource                   | Ascend 910, cpu:2.60GHz 56cores, memory:314G               |
+| uploaded Date              | 08/20/2020                                                 |
+| MindSpore Version          | 0.6.0                                                      |
+| Dataset                    | cn-wiki-128(4000w)                                         |
+| Training Parameters        | src/config.py                                              |
+| Optimizer                  | Lamb                                                       |
+| Loss Function              | SoftmaxCrossEntropy                                        |
+| outputs                    | probability                                                |
+| Epoch                      | 40                                                         |
+| Batch_size                 | 96*8                                                       |
+| Loss                       | 1.7                                                        |
+| Speed                      | 360ms/step                                                 |
+| Total time                 | 200h                                                       |
+| Params (M)                 | 340M                                                       |
+| Checkpoint for Fine tuning | 3.2G(.ckpt file)                                           |
 
 #### Inference Performance
 
-| Parameters                 |                               |                           |                      |
-| -------------------------- | ----------------------------- | ------------------------- | -------------------- |
-| Model Version              | V1                            |                           |                      |
-| Resource                   | Ascend 910                    | NV SMX2 V100-32G          | Ascend 310           |
-| uploaded Date              | 08/22/2020                    | 05/22/2020                |                      |
-| MindSpore Version          | 0.6.0                         | 0.2.0                     | 0.2.0                | 
-| Dataset                    | cola, 1.2W                    | ImageNet, 1.2W            | ImageNet, 1.2W       |
-| batch_size                 | 32(1P)                        | 130(8P)                   |                      |
-| Accuracy                   | 0.588986                      | ACC1[72.07%] ACC5[90.90%] |                      |
-| Speed                      | 59.25ms/step                  |                           |                      |
-| Total time                 |                               |                           |                      |
-| Model for inference        | 1.2G(.ckpt file)              |                           |                      |
+| Parameters                 | Ascend                        |
+| -------------------------- | ----------------------------- |
+| Model Version              |                               |
+| Resource                   | Ascend 910                    |
+| uploaded Date              | 08/22/2020                    |
+| MindSpore Version          | 0.6.0                         |
+| Dataset                    | cola, 1.2W                    |
+| batch_size                 | 32(1P)                        |
+| Accuracy                   | 0.588986                      |
+| Speed                      | 59.25ms/step                  |
+| Total time                 | 15min                         |
+| Model for inference        | 1.2G(.ckpt file)              |
 
 # [Description of Random Situation](#contents)
 
-In run_standalone_pretrain.sh and run_distributed_pretrain.sh, we set do_shuffle to shuffle the dataset. 
+In run_standalone_pretrain.sh and run_distributed_pretrain.sh, we set do_shuffle to shuffle the dataset.
 
 In run_classifier.sh, run_ner.sh and run_squad.sh, we set train_data_shuffle and eval_data_shuffle to shuffle the dataset.
 
@@ -422,5 +512,5 @@ In config.py, we set the hidden_dropout_prob and attention_pros_dropout_prob to 
 In run_pretrain.py, we set the random seed to make sure distribute training has the same init weight.
 
 # [ModelZoo Homepage](#contents)
- 
-Please check the official [homepage](https://gitee.com/mindspore/mindspore/tree/master/model_zoo). 
+
+Please check the official [homepage](https://gitee.com/mindspore/mindspore/tree/master/model_zoo).
