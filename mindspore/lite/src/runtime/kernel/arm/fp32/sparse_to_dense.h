@@ -20,7 +20,7 @@
 #include "src/lite_kernel.h"
 
 #include "include/context.h"
-#include "src/runtime/kernel/arm/nnacl/sparse_to_dense.h"
+#include "nnacl/sparse_to_dense.h"
 #include "src/runtime/kernel/arm/base/layout_transform.h"
 
 using mindspore::lite::Context;
@@ -30,7 +30,7 @@ class SparseToDenseCPUKernel : public LiteKernel {
  public:
   SparseToDenseCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
                          const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx,
-                         const lite::Primitive *primitive)
+                         const mindspore::lite::PrimitiveC *primitive)
       : LiteKernel(parameter, inputs, outputs, ctx, primitive), ctx_(ctx), thread_count_(ctx->thread_num_) {
     s2d_param_ = (reinterpret_cast<SparseToDenseParameter *>(op_parameter_));
   }
@@ -42,8 +42,8 @@ class SparseToDenseCPUKernel : public LiteKernel {
   int DoExcute(int task_id);
 
  protected:
-  int thread_count_;
   const Context *ctx_;
+  int thread_count_;
   SparseToDenseParameter *s2d_param_;
 
  private:

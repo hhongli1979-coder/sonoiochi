@@ -23,6 +23,9 @@ from mindspore.ops import composite as C
 from mindspore.ops import operations as P
 
 
+grad_all = C.GradOperation(get_all=True)
+
+
 class NetWithLoss(nn.Cell):
     def __init__(self, network, strategy3):
         super(NetWithLoss, self).__init__()
@@ -40,7 +43,7 @@ class GradWrap(nn.Cell):
         self.network = network
 
     def construct(self, x, y, bias, label):
-        return C.grad_all(self.network)(x, y, bias, label)
+        return grad_all(self.network)(x, y, bias, label)
 
 
 def test_linear():
@@ -58,12 +61,12 @@ def test_linear():
             return out
 
     context.set_auto_parallel_context(device_num=16, global_rank=0)
+    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
     strategy0 = ((2, 4), (2, 4))
     strategy1 = ((2, 4), (4,))
     strategy2 = ((2, 8),)
     strategy3 = ((16, 1), (16, 1))
     net = GradWrap(NetWithLoss(Net(strategy0, strategy1, strategy2), strategy3))
-    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
     net.set_auto_parallel()
 
     x = Tensor(np.ones([64, 32]), dtype=ms.float32)

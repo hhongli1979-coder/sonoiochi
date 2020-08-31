@@ -233,7 +233,7 @@ class Softsign(PrimitiveWithInfer):
     The function is shown as follows:
 
     .. math::
-        \text{output} = \frac{\text{input_x}}{1 + \abs{\text{input_x}}},
+        \text{output} = \frac{\text{input_x}}{1 + \left| \text{input_x} \right|},
 
     Inputs:
         - **input_x** (Tensor) - The input tensor whose data type should be float16 or float32.
@@ -623,6 +623,98 @@ class FusedBatchNorm(Primitive):
         self._update_parameter = True
 
 
+class FusedBatchNormEx(PrimitiveWithInfer):
+    r"""
+    FusedBatchNormEx is an extension of FusedBatchNorm, FusedBatchNormEx has one more output(output reserve)
+    than FusedBatchNorm, reserve will be used in backpropagation phase. FusedBatchNorm is a BatchNorm that
+    moving mean and moving variance will be computed instead of being loaded.
+
+    Batch Normalization is widely used in convolutional networks. This operation applies
+    Batch Normalization over input to avoid internal covariate shift as described in the
+    paper `Batch Normalization: Accelerating Deep Network Training by Reducing Internal
+    Covariate Shift <https://arxiv.org/abs/1502.03167>`_. It rescales and recenters the
+    feature using a mini-batch of data and the learned parameters which can be described
+    in the following formula.
+
+    .. math::
+        y = \frac{x - mean}{\sqrt{variance + \epsilon}} * \gamma + \beta
+
+    where :math:`\gamma` is scale, :math:`\beta` is bias, :math:`\epsilon` is epsilon.
+
+    Args:
+        mode (int): Mode of batch normalization, value is 0 or 1. Default: 0.
+        epsilon (float): A small value added for numerical stability. Default: 1e-5.
+        momentum (float): The hyper parameter to compute moving average for running_mean and running_var
+            (e.g. :math:`new\_running\_mean = momentum * running\_mean + (1 - momentum) * current\_mean`).
+            Momentum value should be [0, 1]. Default: 0.9.
+
+    Inputs:
+        - **input_x** (Tensor) - The input of FusedBatchNormEx, Tensor of shape :math:`(N, C)`,
+                                 data type: float16 or float32.
+        - **scale** (Tensor) - Parameter scale, same with gamma above-mentioned, Tensor of shape :math:`(C,)`,
+                               data type: float32.
+        - **bias** (Tensor) - Parameter bias, same with beta above-mentioned, Tensor of shape :math:`(C,)`,
+                              data type: float32.
+        - **mean** (Tensor) - mean value, Tensor of shape :math:`(C,)`, data type: float32.
+        - **variance** (Tensor) - variance value, Tensor of shape :math:`(C,)`, data type: float32.
+
+    Outputs:
+        Tuple of 6 Tensor, the normalized input, the updated parameters and reserve.
+
+        - **output_x** (Tensor) - The input of FusedBatchNormEx, same type and shape as the `input_x`.
+        - **updated_scale** (Tensor) - Updated parameter scale, Tensor of shape :math:`(C,)`, data type: float32.
+        - **updated_bias** (Tensor) - Updated parameter bias, Tensor of shape :math:`(C,)`, data type: float32.
+        - **updated_moving_mean** (Tensor) - Updated mean value, Tensor of shape :math:`(C,)`, data type: float32.
+        - **updated_moving_variance** (Tensor) - Updated variance value, Tensor of shape :math:`(C,)`,
+                                                 data type: float32.
+        - **reserve** (Tensor) - reserve space, Tensor of shape :math:`(C,)`, data type: float32.
+
+    Examples:
+        >>> input_x = Tensor(np.ones([128, 64, 32, 64]), mindspore.float32)
+        >>> scale = Tensor(np.ones([64]), mindspore.float32)
+        >>> bias = Tensor(np.ones([64]), mindspore.float32)
+        >>> mean = Tensor(np.ones([64]), mindspore.float32)
+        >>> variance = Tensor(np.ones([64]), mindspore.float32)
+        >>> op = P.FusedBatchNormEx()
+        >>> output = op(input_x, scale, bias, mean, variance)
+    """
+    __mindspore_signature__ = (
+        ('input_x', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T2),
+        ('scale', sig_rw.RW_WRITE, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
+        ('bias', sig_rw.RW_WRITE, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
+        ('mean', sig_rw.RW_WRITE, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
+        ('variance', sig_rw.RW_WRITE, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
+    )
+
+    @prim_attr_register
+    def __init__(self, mode=0, epsilon=1e-5, momentum=0.1):
+        self.init_prim_io_names(inputs=['x', 'scale', 'b', 'mean', 'variance'],
+                                outputs=['y', 'save_scale', 'save_bias', 'save_mean', 'save_inv_variance', 'reserve'])
+        self.mode = validator.check_integer('mode', mode, [0, 1], Rel.IN, self.name)
+        self.epsilon = validator.check_number_range('epsilon', epsilon, 0, 1, Rel.INC_RIGHT, self.name)
+        self.momentum = validator.check_number_range('momentum', momentum, 0, 1, Rel.INC_BOTH, self.name)
+        self._update_parameter = True
+        self.add_prim_attr('data_format', "NCHW")
+
+    def infer_shape(self, input_x, scale, bias, mean, variance):
+        validator.check_integer("scale rank", len(scale), 1, Rel.EQ, self.name)
+        validator.check("scale shape", scale, "bias shape", bias, Rel.EQ, self.name)
+        validator.check("scale shape[0]", scale[0], "input_x shape[1]", input_x[1], Rel.EQ, self.name)
+        validator.check_integer("mean rank", len(mean), 1, Rel.EQ, self.name)
+        validator.check("mean shape", mean, "variance shape", variance, Rel.EQ, self.name)
+        validator.check("mean shape", mean, "scale shape", scale, Rel.EQ, self.name)
+        return (input_x, scale, scale, scale, scale, scale)
+
+    def infer_dtype(self, input_x, scale, bias, mean, variance):
+        validator.check_tensor_type_same({"input_x": input_x}, [mstype.float16, mstype.float32], self.name)
+        args = {"scale": scale, "bias": bias}
+        validator.check_tensor_type_same(args, [mstype.float32], self.name)
+        args_moving = {"mean": mean, "variance": variance}
+        valid_types = [mstype.tensor_type(mstype.float32)]
+        validator.check_type_same(args_moving, valid_types, self.name)
+        return (input_x, scale, scale, scale, scale, scale)
+
+
 class BNTrainingReduce(PrimitiveWithInfer):
     """
     reduce sum at axis [0, 2, 3].
@@ -916,7 +1008,9 @@ class DepthwiseConv2dNative(PrimitiveWithInfer):
         mode (int): 0 Math convolution, 1 cross-correlation convolution ,
                        2 deconvolution, 3 depthwise convolution. Default: 3.
         pad_mode (str): "valid", "same", "pad" the mode to fill padding. Default: "valid".
-        pad (int): The pad value to fill. Default: 0.
+        pad (Union[int, tuple[int]]): The pad value to fill. Default: 0. If `pad` is one integer, the padding of
+            top, bottom, left and right is same, equal to pad. If `pad` is tuple with four integer, the padding
+            of top, bottom, left and right equal to pad[0], pad[1], pad[2], pad[3] with corresponding.
         stride (Union[int, tuple[int]]): The stride to apply conv filter. Default: 1.
         dilation (Union[int, tuple[int]]): Specifies the dilation rate to use for dilated convolution. Default: 1.
         group (int): Splits input into groups. Default: 1.
@@ -961,9 +1055,18 @@ class DepthwiseConv2dNative(PrimitiveWithInfer):
             raise ValueError("The height and width of dilation should be equal,"
                              f"but got height:{self.dilation[0]},  width:{self.dilation[1]}")
         self.add_prim_attr('dilation', (1, 1, self.dilation[0], self.dilation[1]))
-        validator.check_value_type('pad', pad, (int,), self.name)
+        validator.check_value_type('pad', pad, (int, tuple), self.name)
+        if isinstance(pad, int):
+            pad = (pad,) * 4
+        else:
+            validator.check_integer('pad size', len(pad), 4, Rel.EQ, self.name)
+        self.padding = pad
         self.pad_mode = validator.check_string('pad_mode', pad_mode, ['valid', 'same', 'pad'], self.name)
-        self.pad = validator.check_pad_value_by_mode(pad_mode, pad, self.name)
+        if pad_mode != 'pad' and pad != (0, 0, 0, 0):
+            raise ValueError(f"For '{self.name}', padding must be zero when pad_mode is '{pad_mode}'.")
+        if self.pad_mode == 'pad':
+            for item in pad:
+                validator.check_integer('pad item', item, 0, Rel.GE, self.name)
         self.mode = validator.check_integer("mode", mode, 3, Rel.EQ, self.name)
         self.add_prim_attr('data_format', "NCHW")
         self.channel_multiplier = validator.check_integer("channel_multiplier", channel_multiplier, 0, Rel.GT,
@@ -998,11 +1101,11 @@ class DepthwiseConv2dNative(PrimitiveWithInfer):
             pad_left = math.floor(pad_needed_w / 2)
             pad_right = pad_needed_w - pad_left
         elif self.pad_mode == 'pad':
-            pad_top, pad_bottom, pad_left, pad_right = self.pad, self.pad, self.pad, self.pad
+            pad_top, pad_bottom, pad_left, pad_right = self.padding
 
-            h_out = 1 + (x_shape[2] + 2 * self.pad - kernel_size_h - (kernel_size_h - 1) * (dilation_h - 1)) \
+            h_out = 1 + (x_shape[2] + pad_top + pad_bottom - kernel_size_h - (kernel_size_h - 1) * (dilation_h - 1)) \
                 / stride_h
-            w_out = 1 + (x_shape[3] + 2 * self.pad - kernel_size_w - (kernel_size_w - 1) * (dilation_w - 1)) \
+            w_out = 1 + (x_shape[3] + pad_left + pad_right - kernel_size_w - (kernel_size_w - 1) * (dilation_w - 1)) \
                 / stride_w
             h_out = math.floor(h_out)
             w_out = math.floor(w_out)
@@ -1658,11 +1761,11 @@ class SmoothL1Loss(PrimitiveWithInfer):
         Sets input prediction as `X`, input target as `Y`, output as `loss`. Then,
 
         .. math::
-            \text{SmoothL1Loss} = \begin{cases}0.5x^{2}, &if \left |x \right |\leq \text{sigma} \cr
-            \left |x \right|-0.5, &\text{otherwise}\end{cases}
+            \text{SmoothL1Loss} = \begin{cases} \frac{0.5 x^{2}}{\text{beta}}, &if \left |x \right | < \text{beta} \cr
+            \left |x \right|-0.5 \text{beta}, &\text{otherwise}\end{cases}
 
     Args:
-        sigma (float): A parameter used to control the point where the function will change from
+        beta (float): A parameter used to control the point where the function will change from
             quadratic to linear. Default: 1.0.
 
     Inputs:
@@ -1681,9 +1784,9 @@ class SmoothL1Loss(PrimitiveWithInfer):
     """
 
     @prim_attr_register
-    def __init__(self, sigma=1.0):
-        validator.check_value_type('sigma', sigma, [float], self.name)
-        validator.check('sigma', sigma, '', 0, Rel.GT, self.name)
+    def __init__(self, beta=1.0):
+        validator.check_value_type('beta', beta, [float], self.name)
+        validator.check('beta', beta, '', 0, Rel.GT, self.name)
         self.init_prim_io_names(inputs=['prediction', 'target'], outputs=['output'])
 
     def infer_shape(self, prediction, target):
@@ -2770,6 +2873,7 @@ class MirrorPad(PrimitiveWithInfer):
         """Init Pad"""
         validator.check_string('mode', mode, ['REFLECT', 'SYMMETRIC'], self.name)
         self.mode = mode
+        self.set_const_input_indexes([1])
 
     def __infer__(self, input_x, paddings):
         validator.check_subclass("input_x", input_x['dtype'], mstype.tensor, self.name)
@@ -5106,6 +5210,7 @@ class CTCLoss(PrimitiveWithInfer):
         - **inputs** (Tensor) - The input Tensor should be a `3-D` tensor whose shape is
           :math:`(max_time, batch_size, num_classes)`. `num_classes` should be `num_labels + 1` classes, `num_labels`
           indicates the number of actual labels. Blank labels are reserved. Default blank label is `num_classes - 1`.
+          Data type must be float32 or float64.
         - **labels_indices** (Tensor) - The indices of labels. `labels_indices[i, :] == [b, t]` means `labels_values[i]`
           stores the id for `(batch b, time t)`. The type must be int64 and rank must be 2.
         - **labels_values** (Tensor) - A `1-D` input tensor. The values associated with the given batch and time. The
@@ -5155,15 +5260,77 @@ class CTCLoss(PrimitiveWithInfer):
         return batch_size, inputs
 
     def infer_dtype(self, inputs, labels_indices, labels_values, sequence_length):
-        validator.check_subclass("inputs_dtype", inputs, mstype.tensor, self.name)
-        validator.check_subclass("labels_indices_dtype", labels_indices, mstype.tensor, self.name)
-        validator.check_subclass("labels_values_dtype", labels_values, mstype.tensor, self.name)
-        validator.check_subclass("sequence_length_dtype", sequence_length, mstype.tensor, self.name)
         validator.check_tensor_type_same({"inputs_dtype": inputs}, [mstype.float32, mstype.double], self.name)
         validator.check_tensor_type_same({"labels_indices_dtype": labels_indices}, [mstype.int64], self.name)
         validator.check_tensor_type_same({"labels_values_dtype": labels_values}, [mstype.int32], self.name)
         validator.check_tensor_type_same({"sequence_length_dtype": sequence_length}, [mstype.int32], self.name)
         return inputs, inputs
+
+
+class CTCGreedyDecoder(PrimitiveWithInfer):
+    """
+    Performs greedy decoding on the logits given in inputs.
+
+    Args:
+        merge_repeated (bool): If True, merge repeated classes in output. Default: True.
+
+    Inputs:
+        - **inputs** (Tensor) - The input Tensor should be a `3-D` tensor whose shape is
+          :math:`(max_time, batch_size, num_classes)`. `num_classes` should be `num_labels + 1` classes, `num_labels`
+          indicates the number of actual labels. Blank labels are reserved. Default blank label is `num_classes - 1`.
+          Data type must be float32 or float64.
+        - **sequence_length** (Tensor) - A tensor containing sequence lengths with the shape of :math:`(batch_size)`.
+          The type must be int32. Each value in the tensor should not greater than `max_time`.
+
+    Outputs:
+        - **decoded_indices** (Tensor) - A tensor with shape of :math:`(total_decoded_outputs, 2)`.
+          Data type is int64.
+        - **decoded_values** (Tensor) - A tensor with shape of :math:`(total_decoded_outputs)`,
+          it stores the decoded classes. Data type is int64.
+        - **decoded_shape** (Tensor) - The value of tensor is :math:`[batch_size, max_decoded_legth]`.
+          Data type is int64.
+        - **log_probability** (Tensor) - A tensor with shape of :math:`(batch_size, 1)`,
+          containing sequence log-probability. Has the same type as `inputs`.
+
+    Examples:
+        >>>    class CTCGreedyDecoderNet(nn.Cell):
+        >>>        def __init__(self):
+        >>>            super(CTCGreedyDecoderNet, self).__init__()
+        >>>            self.ctc_greedy_decoder = P.CTCGreedyDecoder()
+        >>>            self.assert_op = P.Assert(300)
+        >>>
+        >>>        def construct(self, inputs, sequence_length):
+        >>>            out = self.ctc_greedy_decoder(inputs,sequence_length)
+        >>>            self.assert_op(True, (out[0], out[1], out[2], out[3]))
+        >>>            return out[2]
+        >>>
+        >>> inputs = Tensor(np.random.random((2, 2, 3)), mindspore.float32)
+        >>> sequence_length = Tensor(np.array([2, 2]), mindspore.int32)
+        >>> net = CTCGreedyDecoderNet()
+        >>> output = net(inputs, sequence_length)
+    """
+
+    @prim_attr_register
+    def __init__(self, merge_repeated=True):
+        self.merge_repeated = validator.check_value_type("merge_repeated", merge_repeated, [bool], self.name)
+
+    def infer_shape(self, inputs_shape, sequence_length_shape):
+        validator.check_integer("inputs rank", len(inputs_shape), 3, Rel.EQ, self.name)
+        validator.check_integer("sequence_length rank", len(sequence_length_shape), 1, Rel.EQ, self.name)
+        validator.check('inputs batch_size', inputs_shape[1], 'sequence_length batch_size',
+                        sequence_length_shape[0], Rel.EQ, self.name)
+        total_decoded_outputs = -1
+        decoded_indices_shape = [total_decoded_outputs, 2]
+        decoded_values = [total_decoded_outputs]
+        decoded_shape = [2]
+        log_probability_shape = [inputs_shape[1], 1]
+        return decoded_indices_shape, decoded_values, decoded_shape, log_probability_shape
+
+    def infer_dtype(self, inputs_dtype, sequence_length_dtype):
+        validator.check_tensor_type_same({"inputs_dtype": inputs_dtype}, [mstype.float32, mstype.double], self.name)
+        validator.check_tensor_type_same({"sequence_length_dtype": sequence_length_dtype}, [mstype.int32], self.name)
+        decoded_type = mstype.tensor_type(mstype.int64)
+        return decoded_type, decoded_type, decoded_type, inputs_dtype
 
 
 class BasicLSTMCell(PrimitiveWithInfer):
@@ -5194,35 +5361,41 @@ class BasicLSTMCell(PrimitiveWithInfer):
         forget_bias (float): Add forget bias to forget gate biases in order to decrease former scale. Default to 1.0.
         state_is_tuple (bool): If true, state is tensor tuple, containing h and c; If false, one tensor,
           need split first. Default to True.
-        activation (str): Activation. Default to "tanh".
+        activation (str): Activation. Default to "tanh". Only "tanh" is currently supported.
 
     Inputs:
         - **x** (Tensor) - Current words. Tensor of shape (`batch_size`, `input_size`).
+          The data type must be float16 or float32.
         - **h** (Tensor) - Hidden state last moment. Tensor of shape (`batch_size`, `hidden_size`).
+          The data type must be float16 or float32.
         - **c** (Tensor) - Cell state last moment. Tensor of shape (`batch_size`, `hidden_size`).
-        - **w** (Tensor) - Weight. Tensor of shape (`4 x hidden_size`, `input_size + hidden_size`, 1, 1).
-        - **b** (Tensor) - Bias. Tensor of shape (`4 x hidden_size`, 1, 1, 1).
+          The data type must be float16 or float32.
+        - **w** (Tensor) - Weight. Tensor of shape (`input_size + hidden_size`, `4 x hidden_size`).
+          The data type must be float16 or float32.
+        - **b** (Tensor) - Bias. Tensor of shape (`4 x hidden_size`).
+          The data type must be same as `c`.
 
     Outputs:
         - **ct** (Tensor) - Forward :math:`c_t` cache at moment `t`. Tensor of shape (`batch_size`, `hidden_size`).
-        - **ht** (Tensor) - Cell output. Tensor of shape (`batch_size`, `hidden_size`).
+          Has the same type with input `c`.
+        - **ht** (Tensor) - Cell output. Tensor of shape (`batch_size`, `hidden_size`). With data type of float16.
         - **it** (Tensor) - Forward :math:`i_t` cache at moment `t`. Tensor of shape (`batch_size`, `hidden_size`).
+          Has the same type with input `c`.
         - **jt** (Tensor) - Forward :math:`j_t` cache at moment `t`. Tensor of shape (`batch_size`, `hidden_size`).
+          Has the same type with input `c`.
         - **ft** (Tensor) - Forward :math:`f_t` cache at moment `t`. Tensor of shape (`batch_size`, `hidden_size`).
+          Has the same type with input `c`.
         - **ot** (Tensor) - Forward :math:`o_t` cache at moment `t`. Tensor of shape (`batch_size`, `hidden_size`).
+          Has the same type with input `c`.
         - **tanhct** (Tensor) - Forward :math:`tanh c_t` cache at moment `t`.
-          Tensor of shape (`batch_size`, `hidden_size`).
+          Tensor of shape (`batch_size`, `hidden_size`). Has the same type with input `c`.
 
     Examples:
-         'block': P.BasicLSTMCell(keep_prob=1.0, forget_bias=1.0, state_is_tuple=True, activation='tanh'),
-        'desc_inputs': [[128, 128], [128, 128], [128, 128], [512, 256, 1, 1],[512, 1, 1, 1]],
-        'desc_bprop': [[128, 128], [128, 128], [128, 128], [128, 128], [128, 128], [128, 128], [128, 128]],
-
-        >>> x = Tensor(np.random.rand(128, 128).astype(np.float16))
-        >>> h = Tensor(np.random.rand(128, 128).astype(np.float16))
-        >>> c = Tensor(np.random.rand(128, 128).astype(np.float16))
-        >>> w = Tensor(np.random.rand(512, 256, 1, 1).astype(np.float16))
-        >>> b = Tensor(np.random.rand(512, 1, 1, 1).astype(np.float16))
+        >>> x = Tensor(np.random.rand(1, 32).astype(np.float16))
+        >>> h = Tensor(np.random.rand(1, 64).astype(np.float16))
+        >>> c = Tensor(np.random.rand(1, 64).astype(np.float16))
+        >>> w = Tensor(np.random.rand(96, 256).astype(np.float16))
+        >>> b = Tensor(np.random.rand(256, ).astype(np.float16))
         >>> lstm = P.BasicLSTMCell(keep_prob=1.0, forget_bias=1.0, state_is_tuple=True, activation='tanh')
         >>> lstm(x, h, c, w, b)
     """
@@ -5234,42 +5407,38 @@ class BasicLSTMCell(PrimitiveWithInfer):
         self.forget_bias = validator.check_value_type("forget_bias", forget_bias, [float], self.name)
         self.state_is_tuple = validator.check_value_type("state_is_tuple", state_is_tuple, [bool], self.name)
         self.activation = validator.check_string("activation", activation, ['tanh'], self.name)
+        self.add_prim_attr("io_format", "ND")
 
     def infer_shape(self, x_shape, h_shape, c_shape, w_shape, b_shape):
-        # (batch_size, input_size)
-        validator.check_integer("x_shape", len(x_shape), 2, Rel.EQ, self.name)
-
-        # h and c should be same shape
-        validator.check_integer("h_shape", len(h_shape), 2, Rel.EQ, self.name)
-        validator.check("h rank", len(h_shape), "c rank", len(c_shape), Rel.EQ, self.name)
-        validator.check("h shape", h_shape, "c shape", c_shape, Rel.EQ, self.name)
-        validator.check_integer("w rank", len(w_shape), 4, Rel.EQ, self.name)
-        validator.check_integer("b rank", len(b_shape), 4, Rel.EQ, self.name)
-        validator.check("w_shape[0]", w_shape[0], "4*h_shape[1]", 4 * h_shape[1], Rel.EQ, self.name)
-        validator.check("w_shape[1]", w_shape[1], "x_shape[1]+h_shape[1]", x_shape[1] + h_shape[1], Rel.EQ, self.name)
+        validator.check_integer("x rank", len(x_shape), 2, Rel.EQ, self.name)
+        validator.check_integer("h rank", len(h_shape), 2, Rel.EQ, self.name)
+        validator.check_integer("c rank", len(c_shape), 2, Rel.EQ, self.name)
+        validator.check_integer("w rank", len(w_shape), 2, Rel.EQ, self.name)
+        validator.check_integer("b rank", len(b_shape), 1, Rel.EQ, self.name)
+        validator.check("x_shape[0]", x_shape[0], "h_shape[0]", h_shape[0], Rel.EQ, self.name)
+        validator.check("c_shape[0]", c_shape[0], "h_shape[0]", h_shape[0], Rel.EQ, self.name)
+        validator.check("c_shape[1]", c_shape[1], "h_shape[1]", h_shape[1], Rel.EQ, self.name)
+        validator.check("w_shape[1]", w_shape[1], "4*h_shape[1]", 4 * h_shape[1], Rel.EQ, self.name)
+        validator.check("w_shape[0]", w_shape[0], "x_shape[1]+h_shape[1]", x_shape[1] + h_shape[1], Rel.EQ, self.name)
         validator.check("b_shape[0]", b_shape[0], "4*h_shape[1]", 4 * h_shape[1], Rel.EQ, self.name)
         ct_shape = c_shape
-        ht_shape = h_shape
-        it_shape = h_shape
-        jt_shape = h_shape
-        ft_shape = h_shape
-        ot_shape = h_shape
-        tanhct_shape = h_shape
+        ht_shape = c_shape
+        it_shape = c_shape
+        jt_shape = c_shape
+        ft_shape = c_shape
+        ot_shape = c_shape
+        tanhct_shape = c_shape
 
         return (ct_shape, ht_shape, it_shape, jt_shape, ft_shape, ot_shape, tanhct_shape)
 
     def infer_dtype(self, x_dtype, h_dtype, c_dtype, w_dtype, b_dtype):
-        validator.check_subclass("x", x_dtype, [mstype.tensor], self.name)
-        validator.check_subclass("h", h_dtype, [mstype.tensor], self.name)
-        validator.check_subclass("c", c_dtype, [mstype.tensor], self.name)
-        validator.check_subclass("w", w_dtype, [mstype.tensor], self.name)
-        validator.check_subclass("b", b_dtype, [mstype.tensor], self.name)
-        validator.check_type_name("x", x_dtype, [mstype.float16, mstype.float32], self.name)
-        validator.check_type_name("h", h_dtype, [mstype.float16, mstype.float32], self.name)
-        validator.check_type_name("c", c_dtype, [mstype.float16, mstype.float32], self.name)
-        validator.check_type_name("w", w_dtype, [mstype.float16, mstype.float32], self.name)
-        validator.check_type_name("b", b_dtype, [mstype.float16, mstype.float32], self.name)
-        return (x_dtype, x_dtype, x_dtype, x_dtype, x_dtype, x_dtype, x_dtype)
+        validator.check_tensor_type_same({"x_dtype": x_dtype}, [mstype.float16, mstype.float32], self.name)
+        validator.check_tensor_type_same({"h_dtype": h_dtype}, [mstype.float16, mstype.float32], self.name)
+        validator.check_tensor_type_same({"w_dtype": w_dtype}, [mstype.float16, mstype.float32], self.name)
+
+        args = {"c_dtype": c_dtype, "b_dtype": b_dtype}
+        validator.check_tensor_type_same(args, [mstype.float16, mstype.float32], self.name)
+        return (c_dtype, mstype.float16, c_dtype, c_dtype, c_dtype, c_dtype, c_dtype)
 
 
 class InTopK(PrimitiveWithInfer):
@@ -5294,6 +5463,7 @@ class InTopK(PrimitiveWithInfer):
         >>> result = in_top_k(x1, x2)
         [True  False]
     """
+
     @prim_attr_register
     def __init__(self, k):
         """Init InTopK"""

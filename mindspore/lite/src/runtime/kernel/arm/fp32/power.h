@@ -20,16 +20,16 @@
 #include <vector>
 #include "include/context.h"
 #include "src/lite_kernel.h"
-#include "src/runtime/kernel/arm/nnacl/power.h"
+#include "nnacl/power.h"
+#include "src/runtime/kernel/arm/base/power_base.h"
 
 namespace mindspore::kernel {
-class PowerCPUKernel : public LiteKernel {
+class PowerCPUKernel : public PowerBaseCPUKernel {
  public:
   PowerCPUKernel(OpParameter *param, const std::vector<lite::tensor::Tensor *> &inputs,
                  const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx,
-                 const lite::Primitive *primitive)
-      : LiteKernel(param, inputs, outputs, ctx, primitive),
-        ctx_(ctx),
+                 const mindspore::lite::PrimitiveC *primitive)
+      : PowerBaseCPUKernel(param, inputs, outputs, ctx, primitive),
         thread_count_(ctx->thread_num_),
         power_(reinterpret_cast<PowerParameter *>(op_parameter_)->power_),
         scale_(reinterpret_cast<PowerParameter *>(op_parameter_)->scale_),
@@ -42,7 +42,6 @@ class PowerCPUKernel : public LiteKernel {
   int RunImpl(int task_id);
 
  private:
-  const lite::Context *ctx_;
   int thread_count_;
   float power_;
   float scale_;

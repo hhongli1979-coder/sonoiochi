@@ -253,6 +253,10 @@ table PoolingGrad {
 table Shape {
 }
 
+table ConstantOfShape{
+    value: float = 0;
+}
+
 table Nchw2Nhwc {
 
 }
@@ -290,6 +294,7 @@ table Pooling {
     padLeft: int;
     padRight: int;
     roundMode: RoundMode;
+    activationType: ActivationType = 0;
 }
 
 table DepthwiseConv2D {
@@ -456,6 +461,7 @@ table Min {
 
 table Slice {
     format: Format = 0;
+    axes: [int];
     begin: [int];
     size: [int];
 }
@@ -538,7 +544,7 @@ table MatMul {
     transposeB : bool = false;
 }
 
-table CaffePReLU {
+table PReLU {
     channelShared : bool = false;
     slope: [float];
 }
@@ -578,6 +584,7 @@ table ExpandDims {
 
 table Tile {
     multiples: [int];
+    dims: [int];
 }
 
 table Cast {
@@ -645,10 +652,6 @@ table Reduce {
     axes: [int];
     keepDims: int;
     mode: ReduceMode;
-}
-
-table Prelu {
-    slope: [float];
 }
 
 table Transpose {
@@ -879,12 +882,12 @@ table SpaceToBatchND {
     paddings : [int];
 }
 
-table TopKV2 {
-    k : [int];
-    sorted : bool = true;
+table MakeTuple {
 }
 
-table MakeTuple {
+table ToFormat {
+    srcT: int;
+    dstT: int;
 }
 
 
@@ -892,5 +895,15 @@ table Depend {
 }
 
 table Return {
+}
 
+table Proposal {
+    feat_stride : float;
+    base_size : float;
+    min_size : float;
+    ratio : [float];
+    scale : [float];
+    pre_nms_topn : int;
+    post_nms_topn : int;
+    nms_thresh : float;
 }

@@ -24,6 +24,9 @@ from mindspore.ops import operations as P
 from tests.ut.python.ops.test_math_ops import VirtualLoss
 
 
+grad_all = C.GradOperation(get_all=True)
+
+
 class NetWithLoss(nn.Cell):
     def __init__(self, network):
         super(NetWithLoss, self).__init__()
@@ -41,7 +44,7 @@ class GradWrap(nn.Cell):
         self.network = network
 
     def construct(self, x, w1, w2):
-        return C.grad_all(self.network)(x, w1, w2)
+        return grad_all(self.network)(x, w1, w2)
 
 
 class NetConv(nn.Cell):
@@ -94,12 +97,12 @@ def test_batch():
             return out4
 
     context.set_auto_parallel_context(device_num=8, global_rank=0)
+    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
     strategy1 = ((8, 1, 1, 1), (1, 1, 1, 1))
     strategy2 = ((1, 1, 1, 8), (1, 1, 1, 8))
     strategy3 = ((4, 1, 1, 2), (4, 1, 1, 2))
 
     net = GradWrap(NetWithLoss(Net(strategy1, strategy2, strategy3)))
-    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
     net.set_auto_parallel()
 
     x = Tensor(np.ones([128, 16, 34, 34]), dtype=ms.float32)

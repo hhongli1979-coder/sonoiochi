@@ -18,12 +18,10 @@
 
 #include "pipeline/jit/parse/data_converter.h"
 #include <unordered_map>
-#include <map>
 #include <utility>
 #include <string>
 #include <memory>
 #include <vector>
-#include <list>
 #include "pipeline/jit/parse/resolve.h"
 #include "pipeline/jit/parse/python_adapter.h"
 #include "frontend/operator/ops.h"
@@ -31,8 +29,6 @@
 #include "ir/func_graph_cloner.h"
 #include "utils/symbolic.h"
 #include "utils/ms_context.h"
-#include "debug/trace.h"
-#include "frontend/optimizer/ad/grad.h"
 
 namespace mindspore {
 namespace parse {
@@ -287,9 +283,99 @@ bool ConvertOtherObj(py::object obj, ValuePtr *const data) {
   MS_LOG(ERROR) << "Resolve type is invalid " << ((std::string)py::str(obj));
   return false;
 }
+
+bool ConvertIntegerWithType(const int &obj, ValuePtr *const data, TypePtr dtype = nullptr) {
+  if (dtype == nullptr) {
+    *data = std::make_shared<Int32Imm>(obj);
+    return true;
+  }
+
+  auto int_dypte = dyn_cast<Int>(dtype);
+  if (int_dypte != nullptr) {
+    switch (int_dypte->nbits()) {
+      case 8:
+        *data = std::make_shared<Int8Imm>(static_cast<int8_t>(obj));
+        break;
+      case 16:
+        *data = std::make_shared<Int16Imm>(obj);
+        break;
+      case 32:
+        *data = std::make_shared<Int32Imm>(obj);
+        break;
+      case 64:
+        *data = std::make_shared<Int64Imm>(obj);
+        break;
+      default:
+        *data = std::make_shared<Int32Imm>(obj);
+    }
+    return true;
+  }
+
+  auto uint_dypte = dyn_cast<UInt>(dtype);
+  if (int_dypte != nullptr) {
+    switch (uint_dypte->nbits()) {
+      case 8:
+        *data = std::make_shared<UInt8Imm>(obj);
+        break;
+      case 16:
+        *data = std::make_shared<UInt16Imm>(obj);
+        break;
+      case 32:
+        *data = std::make_shared<UInt32Imm>(obj);
+        break;
+      case 64:
+        *data = std::make_shared<UInt64Imm>(obj);
+        break;
+      default:
+        *data = std::make_shared<UInt32Imm>(obj);
+    }
+    return true;
+  }
+
+  auto float_dypte = dyn_cast<Float>(dtype);
+  if (float_dypte != nullptr) {
+    switch (float_dypte->nbits()) {
+      case 32:
+        *data = std::make_shared<FP32Imm>(obj);
+        break;
+      case 64:
+        *data = std::make_shared<FP64Imm>(obj);
+        break;
+      default:
+        *data = std::make_shared<FP32Imm>(obj);
+    }
+    return true;
+  }
+
+  return false;
+}
+
+bool ConvertFloatWithType(const float &obj, ValuePtr *const data, TypePtr dtype = nullptr) {
+  if (dtype == nullptr) {
+    *data = std::make_shared<FP32Imm>(obj);
+    return true;
+  }
+
+  auto float_dypte = dyn_cast<Float>(dtype);
+  if (float_dypte == nullptr) {
+    return false;
+  }
+
+  switch (float_dypte->nbits()) {
+    case 32:
+      *data = std::make_shared<FP32Imm>(obj);
+      break;
+    case 64:
+      *data = std::make_shared<FP64Imm>(obj);
+      break;
+    default:
+      *data = std::make_shared<FP32Imm>(obj);
+  }
+  return true;
+}
 }  // namespace
 
-bool ConvertData(const py::object &obj, ValuePtr *const data, bool use_signature) {
+bool ConvertData(const py::object &obj, ValuePtr *const data, bool use_signature, TypePtr dtype) {
   // check parameter valid
   if (data == nullptr) {
     MS_LOG(ERROR) << "Data is null pointer";
@@ -303,9 +389,9 @@ bool ConvertData(const py::object &obj, ValuePtr *const data, bool use_signature
   } else if (py::isinstance<py::bool_>(obj)) {
     converted = std::make_shared<BoolImm>(py::cast<bool>(obj));
   } else if (py::isinstance<py::int_>(obj)) {
-    converted = std::make_shared<Int32Imm>(py::cast<int>(obj));
+    ret = ConvertIntegerWithType(py::cast<int>(obj), &converted, dtype);
   } else if (py::isinstance<py::float_>(obj)) {
-    converted = std::make_shared<FP32Imm>(py::cast<float>(obj));
+    ret = ConvertFloatWithType(py::cast<float>(obj), &converted, dtype);
   } else if (py::isinstance<py::str>(obj)) {
     converted = std::make_shared<StringImm>(py::cast<std::string>(obj));
   } else if (py::isinstance<py::dict>(obj)) {
@@ -339,9 +425,6 @@ bool ConvertData(const py::object &obj, ValuePtr *const data, bool use_signature
     converted = env;
   } else if (py::hasattr(obj, PYTHON_CLASS_MEMBER_NAMESPACE)) {
     converted = std::make_shared<NameSpace>(RESOLVE_NAMESPACE_NAME_CLASS_MEMBER, obj);
-  } else if (py::hasattr(obj, "__parameter__")) {
-    auto to_convert = py::cast<py::object>(python_adapter::GetPyObjAttr(obj, "default_input"));
-    ret = ConvertData(to_convert, &converted);
   } else {
     ret = ConvertOtherObj(obj, &converted);
   }
@@ -469,9 +552,6 @@ void MakeProperNameToFuncGraph(const FuncGraphPtr &func_graph, std::string name)
 
 ValuePtr PyDataToValue(const py::object &obj) {
   py::object to_convert = obj;
-  if (py::hasattr(obj, "__parameter__")) {
-    to_convert = py::cast<py::object>(python_adapter::GetPyObjAttr(obj, "default_input"));
-  }
   ValuePtr value = nullptr;
   (void)ConvertData(to_convert, &value);
   return value;

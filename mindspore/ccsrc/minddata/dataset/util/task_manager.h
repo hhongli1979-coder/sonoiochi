@@ -16,7 +16,7 @@
 #ifndef MINDSPORE_CCSRC_MINDDATA_DATASET_UTIL_TASK_MANAGER_H_
 #define MINDSPORE_CCSRC_MINDDATA_DATASET_UTIL_TASK_MANAGER_H_
 
-#if !defined(_WIN32) && !defined(_WIN64)
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID)
 #include <semaphore.h>
 #include <signal.h>  // for sig_atomic_t
 #endif
@@ -54,7 +54,16 @@ class TaskManager : public Service {
 
   TaskManager &operator=(const TaskManager &) = delete;
 
-  static TaskManager &GetInstance() noexcept { return Services::getTaskMgrInstance(); }
+  static Status CreateInstance() {
+    std::call_once(init_instance_flag_, [&]() -> Status {
+      auto &svcManager = Services::GetInstance();
+      RETURN_IF_NOT_OK(svcManager.AddHook(&instance_));
+      return Status::OK();
+    });
+    return Status::OK();
+  }
+
+  static TaskManager &GetInstance() noexcept { return *instance_; }
 
   Status DoServiceStart() override;
 
@@ -83,7 +92,7 @@ class TaskManager : public Service {
   static void InterruptMaster(const Status &rc = Status::OK());
 
   static void WakeUpWatchDog() {
-#if !defined(_WIN32) && !defined(_WIN64)
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID)
     TaskManager &tm = TaskManager::GetInstance();
     (void)sem_post(&tm.sem_);
 #endif
@@ -96,13 +105,15 @@ class TaskManager : public Service {
   Status WatchDog();
 
  private:
+  static std::once_flag init_instance_flag_;
+  static TaskManager *instance_;
   RWLock lru_lock_;
   SpinLock free_lock_;
   SpinLock tg_lock_;
   std::shared_ptr<Task> master_;
   List<Task> lru_;
   List<Task> free_lst_;
-#if !defined(_WIN32) && !defined(_WIN64)
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID)
   sem_t sem_;
 #endif
   TaskGroup *watchdog_grp_;

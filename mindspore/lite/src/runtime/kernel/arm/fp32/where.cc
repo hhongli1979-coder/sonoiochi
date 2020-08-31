@@ -16,7 +16,7 @@
 #include "src/runtime/kernel/arm/fp32/where.h"
 #include <vector>
 #include "schema/model_generated.h"
-#include "src/runtime/kernel/arm/nnacl/where.h"
+#include "nnacl/where.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
 #include "src/runtime/runtime_api.h"
@@ -38,7 +38,7 @@ int WhereCPUKernel::DoExcute(int task_id) {
   return RET_OK;
 }
 
-int WhereRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+int WhereRun(void *cdata, int task_id) {
   auto wheredata = reinterpret_cast<WhereCPUKernel *>(cdata);
   auto ret = wheredata->DoExcute(task_id);
   if (ret != RET_OK) {
@@ -79,7 +79,7 @@ int WhereCPUKernel::Run() {
     MS_LOG(ERROR) << "Error, inputs' length are zero !!!";
     return RET_ERROR;
   }
-  ret = LiteBackendParallelLaunch(WhereRun, this, where_param_->thread_num_);
+  ret = ParallelLaunch(THREAD_POOL_DEFAULT, WhereRun, this, where_param_->thread_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "WhereDwRun error: error_code[" << ret << "]";
     return RET_ERROR;
@@ -90,7 +90,8 @@ int WhereCPUKernel::Run() {
 kernel::LiteKernel *CpuWhereFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
                                               const std::vector<lite::tensor::Tensor *> &outputs,
                                               OpParameter *opParameter, const lite::Context *ctx,
-                                              const kernel::KernelKey &desc, const lite::Primitive *primitive) {
+                                              const kernel::KernelKey &desc,
+                                              const mindspore::lite::PrimitiveC *primitive) {
   if (opParameter == nullptr) {
     MS_LOG(ERROR) << "input opParameter is nullptr!";
     return nullptr;

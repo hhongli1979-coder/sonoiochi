@@ -14,14 +14,38 @@
  * limitations under the License.
  */
 
-#include "src/ops/ops.h"
-#include "include/errorcode.h"
-#include "utils/log_adapter.h"
-#include "src/ir/tensor.h"
+#include "src/ops/topk.h"
 
-namespace mindspore::lite {
+namespace mindspore {
+namespace lite {
+#ifdef PRIMITIVE_WRITEABLE
+int TopK::GetK() const { return this->primitive_->value.AsTopK()->k; }
+bool TopK::GetSorted() const { return this->primitive_->value.AsTopK()->sorted; }
+
+void TopK::SetK(int k) { this->primitive_->value.AsTopK()->k = k; }
+void TopK::SetSorted(bool sorted) { this->primitive_->value.AsTopK()->sorted = sorted; }
+
+#else
+
+int TopK::GetK() const { return this->primitive_->value_as_TopK()->k(); }
+bool TopK::GetSorted() const { return this->primitive_->value_as_TopK()->sorted(); }
+int TopK::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) {
+  MS_ASSERT(nullptr != primitive);
+  MS_ASSERT(nullptr != fbb);
+  auto attr = primitive->value_as_TopK();
+  if (attr == nullptr) {
+    MS_LOG(ERROR) << "value_as_TopK return nullptr";
+    return RET_ERROR;
+  }
+  auto val_offset = schema::CreateTopK(*fbb, attr->k(), attr->sorted());
+  auto prim_offset = schema::CreatePrimitive(*fbb, schema::PrimitiveType_TopK, val_offset.o);
+  fbb->Finish(prim_offset);
+  return RET_OK;
+}
+#endif
+
 int TopK::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) {
-  MS_ASSERT(this->primitive != nullptr);
+  MS_ASSERT(this->primitive_ != nullptr);
   if (inputs_.size() != kSingleNum || outputs_.size() != kDoubleNum) {
     MS_LOG(ERROR) << "input size: " << inputs_.size() << ", output size: " << outputs_.size();
     return RET_INPUT_TENSOR_ERROR;
@@ -32,20 +56,19 @@ int TopK::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::
   MS_ASSERT(output0 != nullptr);
   auto output1 = outputs_.at(1);
   MS_ASSERT(output1 != nullptr);
-  auto topk_prim = this->primitive->value_as_TopK();
-  MS_ASSERT(topk_prim != nullptr);
-
-  auto out_shape = input->shape();
-  out_shape[out_shape.size() - 1] = topk_prim->k();
-
-  output0->set_shape(out_shape);
   output0->set_data_type(input->data_type());
   output0->SetFormat(input->GetFormat());
-
-  output1->set_shape(out_shape);
   output1->set_data_type(kNumberTypeInt32);
   output1->SetFormat(input->GetFormat());
-
+  if (!GetInferFlag()) {
+    return RET_OK;
+  }
+  MS_ASSERT(topk_prim != nullptr);
+  auto out_shape = input->shape();
+  out_shape[out_shape.size() - 1] = GetK();
+  output0->set_shape(out_shape);
+  output1->set_shape(out_shape);
   return RET_OK;
 }
-}  // namespace mindspore::lite
+}  // namespace lite
+}  // namespace mindspore

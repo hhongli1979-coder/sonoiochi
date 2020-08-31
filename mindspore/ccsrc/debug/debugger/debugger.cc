@@ -14,14 +14,26 @@
  * limitations under the License.
  */
 
+#include <dirent.h>
+#include <stdio.h>
 #include <fstream>
 #include <tuple>
 #include <vector>
 #include <algorithm>
+#include <iostream>
+#include <cstring>
+#include <utility>
+#include <map>
 #include "debug/debugger/debugger.h"
+#include "debug/data_dump_parser.h"
 #include "pipeline/jit/pipeline.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "runtime/device/kernel_runtime_manager.h"
+
+#include "utils/system/file_system.h"
+#include "utils/system/env.h"
+#include <nlohmann/json.hpp>
+using json = nlohmann::json;
 
 using debugger::EventReply;
 using debugger::GraphProto;
@@ -32,6 +44,8 @@ using debugger::WatchCondition_Condition_inf;
 using debugger::WatchCondition_Condition_nan;
 using debugger::WatchNode;
 using debugger::WatchpointHit;
+
+#define CHUNK_SIZE 1024 * 1024 * 3
 
 namespace mindspore {
 
@@ -49,7 +63,12 @@ Debugger::Debugger()
       node_name_(""),
       cur_name_(""),
       is_dataset_graph_(false),
-      partial_memory_(false) {}
+      partial_memory_(false),
+      last_overflow_bin_(0),
+      overflow_bin_path_(""),
+      ssl_certificate(true),
+      certificate_dir(""),
+      certificate_passphrase("") {}
 
 void Debugger::Init(const uint32_t device_id, const std::string device_target) {
   // access lock for public method
@@ -123,7 +142,7 @@ void Debugger::EnableDebugger() {
   // switch memory reuse on or off
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  context_ptr->set_enable_mem_reuse(partial_memory_);
+  context_ptr->set_param<bool>(MS_CTX_ENABLE_MEM_REUSE, partial_memory_);
   // print some message about memory reuse to user
   if (partial_memory_) {
     MS_LOG(WARNING) << "Partial Memory Reuse is enabled. Note: 1. Please only set watchpoints before running the first "
@@ -132,10 +151,39 @@ void Debugger::EnableDebugger() {
     MS_LOG(WARNING) << "Memory Reuse is disabled. Set environment variable MS_DEBUGGER_PARTIAL_MEM=1 to reduce memory "
                        "usage for large models.";
   }
+#ifdef ENABLE_D
+  // set operation overflow info
+  overflow_bin_path_ = DataDumpParser::GetInstance().GetOpOverflowBinPath(graph_ptr_->graph_id(), device_id_);
+  // new overflow dump files will have a timestamp greater than last_overflow_bin_
+  last_overflow_bin_ = 0;
+  DIR *d;
+  d = opendir(overflow_bin_path_.c_str());
+  if (d != nullptr) {
+    struct dirent *dir;
+    while ((dir = readdir(d)) != NULL) {
+      if (dir->d_type == DT_REG) {
+        std::string file_path = overflow_bin_path_;
+        file_path.append(dir->d_name);
+        std::size_t found = file_path.find_last_of(".");
+        if (found == std::string::npos) {
+          continue;
+        }
+        std::string overflow_time = file_path.substr(found + 1);
+        if (stod(overflow_time) <= last_overflow_bin_) {
+          MS_LOG(INFO) << "Old op overflow bin folder" << file_path;
+          continue;
+        }
+        last_overflow_bin_ = stod(overflow_time);
+      }
+    }
+    MS_LOG(INFO) << "last op overflow bin folder" << last_overflow_bin_;
+  }
+#endif
 
   // initialize grpc client
   if (debugger_enabled_) {
-    grpc_client_ = std::make_unique<GrpcClient>(host, port);
+    SetDebuggerConfFromJsonFile();
+    grpc_client_ = std::make_unique<GrpcClient>(host, port, ssl_certificate, certificate_dir, certificate_passphrase);
   }
 
   debug_services_ = std::make_unique<DebugServices>();
@@ -154,6 +202,9 @@ void Debugger::Reset() {
   graph_ptr_ = nullptr;
   grpc_client_ = nullptr;
   debug_services_ = nullptr;
+  last_overflow_bin_ = 0;
+  overflow_bin_path_ = "";
+  stream_task_to_opname_.clear();
 }
 
 void Debugger::PreExecute(const KernelGraphPtr &graph_ptr) {
@@ -200,9 +251,10 @@ void Debugger::PostExecuteNode() {
   if (debugger_enabled_ && !is_dataset_graph_) {
     auto watchpoint_table = debug_services_->GetWatchpointTable();
     auto is_watchpoint = debug_services_->IsWatchPoint(cur_name_, watchpoint_table);
+
     // if kernel is watchpoint,and get hit. suspend.
     if (is_watchpoint) {
-      auto hits = CheckSingleWatchpoint(cur_name_);
+      auto hits = CheckWatchpoints(cur_name_);
       if (!hits.empty()) {
         SendWatchpointsAndSuspend(hits);
       }
@@ -223,6 +275,10 @@ void Debugger::PostDebugOp() {
     MS_LOG(INFO) << "Debugger suspend at debug_op";
     CommandLoop();
   }
+}
+
+std::map<std::pair<uint32_t, uint32_t>, std::string> &Debugger::GetStreamTaskToOpnameMap() {
+  return stream_task_to_opname_;
 }
 
 void Debugger::CheckGraphPtr(const KernelGraphPtr &graph_ptr) {
@@ -412,6 +468,16 @@ void Debugger::CommandLoop() {
   }
 }
 
+void AddTensorProtoInfo(TensorProto *tensor_item, TensorProto tensor) {
+  tensor_item->set_node_name(tensor.node_name());
+  tensor_item->set_slot(tensor.slot());
+  tensor_item->set_iter(tensor.iter());
+  tensor_item->set_truncate(tensor.truncate());
+  tensor_item->clear_tensor_content();
+  tensor_item->clear_data_type();
+  tensor_item->clear_dims();
+}
+
 void Debugger::SetWatchpoint(const ProtoVector<WatchNode> &nodes, const WatchCondition &condition, const int32_t id) {
   std::vector<std::tuple<std::string, bool>> check_node_list;
   std::transform(nodes.begin(), nodes.end(), std::back_inserter(check_node_list),
@@ -436,35 +502,40 @@ std::list<TensorProto> Debugger::LoadTensors(const ProtoVector<TensorProto> &ten
   // ret_name will contain tensor names that are found in TensorLoader
   // items in ret_name will be in the same order with tensors if found
   debug_services_->ReadNodesTensors(name, &ret_name, &data_ptr, &data_size, &dtype, &shape);
-
   std::list<TensorProto> tensor_list;
   unsigned int result_index = 0;
-  for (auto tensor : tensors) {
-    TensorProto tensor_item;
-    tensor_item.set_node_name(tensor.node_name());
-    tensor_item.set_slot(tensor.slot());
-    tensor_item.set_iter(tensor.iter());
-    tensor_item.set_truncate(tensor.truncate());
-    tensor_item.clear_tensor_content();
-    tensor_item.clear_data_type();
-    tensor_item.clear_dims();
-    // always set finished to true before big tensor splitting is supported
-    tensor_item.set_finished(true);
 
-    // return empty tensor if didn't find the requested tensor
+  for (auto tensor : tensors) {
+    int size_iter = 0;
     if (result_index >= ret_name.size() || ret_name[result_index] != GetTensorFullName(tensor)) {
+      TensorProto tensor_item;
+      tensor_item.set_finished(true);
+      AddTensorProtoInfo(&tensor_item, tensor);
       tensor_list.push_back(tensor_item);
       continue;
     }
+    int tensor_size = data_size[result_index];
+    while (size_iter < tensor_size) {
+      int chunk_size = CHUNK_SIZE;
+      TensorProto tensor_item;
+      tensor_item.set_finished(false);
+      if (tensor_size - size_iter <= CHUNK_SIZE) {
+        chunk_size = tensor_size - size_iter;
+        tensor_item.set_finished(true);
+      }
+      AddTensorProtoInfo(&tensor_item, tensor);
+      // return empty tensor if didn't find the requested tensor
 
-    tensor_item.set_tensor_content(data_ptr[result_index], data_size[result_index]);
-    tensor_item.set_data_type(GetDebuggerNumberDataType(dtype[result_index]));
-    for (auto &elem : shape[result_index]) {
-      tensor_item.add_dims(elem);
+      tensor_item.set_tensor_content(data_ptr[result_index] + size_iter, chunk_size);
+
+      tensor_item.set_data_type(GetDebuggerNumberDataType(dtype[result_index]));
+      for (auto &elem : shape[result_index]) {
+        tensor_item.add_dims(elem);
+      }
+      // add tensor to result list and increment result_index to check next item in ret_name
+      tensor_list.push_back(tensor_item);
+      size_iter += CHUNK_SIZE;
     }
-
-    // add tensor to result list and increment result_index to check next item in ret_name
-    tensor_list.push_back(tensor_item);
     result_index++;
   }
   return tensor_list;
@@ -476,15 +547,24 @@ void Debugger::Exit() {
   std::exit(EXIT_FAILURE);
 }
 
-std::list<WatchpointHit> Debugger::CheckWatchpoints() const {
+std::list<WatchpointHit> Debugger::CheckWatchpoints(const std::string &watchnode) {
   std::vector<std::string> name;
   std::vector<std::string> slot;
-  std::vector<char *> data_ptr;
-  std::vector<unsigned int> data_size;
   std::vector<int> condition;
   std::vector<unsigned int> watchpoint_id;
+  std::vector<std::string> overflow_ops;
+#ifdef ENABLE_D
+  overflow_ops = CheckOpOverflow();
+#endif
+  auto tensor_loader = debug_services_->tensor_loader();
+  std::vector<std::shared_ptr<TensorData>> tensor_list;
+  if (watchnode.empty()) {
+    tensor_list = tensor_loader->GetTensor();
+  } else {
+    tensor_list = tensor_loader->GetNodeTensorMap(watchnode);
+  }
 
-  debug_services_->CheckWatchpoints(&name, &slot, &data_ptr, &data_size, &condition, &watchpoint_id);
+  debug_services_->CheckWatchpoints(&name, &slot, &condition, &watchpoint_id, overflow_ops, tensor_list);
   std::list<WatchpointHit> hits;
   for (unsigned int i = 0; i < name.size(); i++) {
     WatchpointHit hit;
@@ -500,35 +580,6 @@ std::list<WatchpointHit> Debugger::CheckWatchpoints() const {
     condition_item->set_condition(debugger::WatchCondition_Condition(condition[i]));
 
     hits.push_back(hit);
-  }
-  return hits;
-}
-
-std::list<WatchpointHit> Debugger::CheckSingleWatchpoint(std::string watchnode) const {
-  auto tensor_loader = debug_services_->tensor_loader();
-  auto tensors = tensor_loader->GetNodeTensorMap(watchnode);
-  std::list<WatchpointHit> hits;
-  for (std::vector<std::shared_ptr<TensorData>>::iterator it = tensors.begin(); it != tensors.end(); ++it) {
-    auto cur_tensor = *it;
-    std::string name = "";
-    std::string slot = "";
-    char *data_ptr = nullptr;
-    unsigned int data_size = 0;
-    int condition = -1;
-    unsigned int watchpoint_id = -1;
-    WatchpointHit hit;
-    debug_services_->CheckSingleWatchpoint(cur_tensor, &name, &slot, &data_ptr, &data_size, &condition, &watchpoint_id);
-    if (name != "") {
-      hit.set_id(watchpoint_id);
-      // here TensorProto act as a tensor indicator, not sending tensor content
-      TensorProto *tensor_item = hit.mutable_tensor();
-      tensor_item->set_node_name(name);
-      tensor_item->set_slot(slot);
-      tensor_item->set_finished(true);
-      WatchCondition *condition_item = hit.mutable_watch_condition();
-      condition_item->set_condition(debugger::WatchCondition_Condition(condition));
-      hits.push_back(hit);
-    }
   }
   return hits;
 }
@@ -657,5 +708,158 @@ void Debugger::SetStepNum(int32_t cur_num_step) {
 }
 
 int32_t Debugger::step_num() const { return num_step_; }
+
+uint64_t BytestoInt64(const std::vector<char> &buffer) {
+  uint64_t ret;
+
+  ret = ((uint64_t)buffer[7] << 56) | ((uint64_t)buffer[6] << 48) | ((uint64_t)buffer[5] << 40) |
+        ((uint64_t)buffer[4] << 32) | (buffer[3] << 24) | (buffer[2] << 16) | (buffer[1] << 8) | buffer[0];
+
+  return ret;
+}
+
+#define BUF_SIZ 256
+std::vector<std::string> Debugger::CheckOpOverflow() {
+  std::vector<double> bin_list;
+  std::vector<std::string> op_names;
+  DIR *d;
+  struct dirent *dir = nullptr;
+  d = opendir(overflow_bin_path_.c_str());
+  if (d != nullptr) {
+    while ((dir = readdir(d)) != NULL) {
+      if (dir->d_type == DT_REG) {
+        std::string file_path = overflow_bin_path_;
+        file_path.append(dir->d_name);
+        std::string file_name = dir->d_name;
+        std::size_t found = file_name.find_last_of(".");
+        if (found == std::string::npos) {
+          continue;
+        }
+        std::string overflow_time = file_name.substr(found + 1);
+        if (stod(overflow_time) <= last_overflow_bin_) {
+          MS_LOG(INFO) << "File already processed " << file_name;
+          continue;
+        }
+        bin_list.push_back(stod(overflow_time));
+        std::fstream infile;
+        infile.open(file_path.c_str(), std::ios::binary | std::ios::in);
+        infile.seekg(313, std::ios::beg);
+        std::vector<char> buffer;
+        buffer.resize(BUF_SIZ);
+        infile.read(buffer.data(), BUF_SIZ);
+        uint64_t stream_id = BytestoInt64(std::vector<char>(buffer.begin() + 8, buffer.end()));
+        uint64_t task_id = BytestoInt64(std::vector<char>(buffer.begin() + 16, buffer.end()));
+        MS_LOG(INFO) << "Overflow stream_id " << stream_id << ", task_id " << task_id << ".";
+        auto op = debugger_->stream_task_to_opname_.find(std::make_pair(stream_id, task_id));
+        if (op != debugger_->stream_task_to_opname_.end()) {
+          MS_LOG(ERROR) << "Overflow detected on node " << op->second << std::endl;
+          op_names.push_back(op->second);
+        } else {
+          MS_LOG(INFO) << "No overflow is detected " << std::endl;
+        }
+        infile.close();
+      }
+    }
+  } else {
+    MS_LOG(INFO) << "OverFlow bin directory does not exist!";
+  }
+  closedir(d);
+
+  if (op_names.size()) {
+    MS_LOG(ERROR) << "These operation overflows are detected " << op_names;
+  }
+
+  for (auto &i : bin_list) {
+    if (i > last_overflow_bin_) {
+      last_overflow_bin_ = i;
+    }
+  }
+
+  return op_names;
+}
+
+bool Debugger::SetDebuggerConfFromJsonFile() {
+  const char *config_path_str = std::getenv("MINDSPORE_CONFIG_PATH");
+  if (config_path_str != nullptr) {
+    MS_LOG(INFO) << "Getenv MINDSPORE_CONFIG_PATH :" << config_path_str;
+  } else {
+    MS_LOG(INFO) << "No need debugger config path. please export MINDSPORE_CONFIG_PATH eg: MINDSPORE_CONFIG_PATH=/etc";
+    ssl_certificate = false;
+    return false;
+  }
+  char real_path[4096] = {0};
+  if (nullptr == realpath(config_path_str, real_path)) {
+    MS_LOG(ERROR) << "Env debugger config path error, " << config_path_str;
+    ssl_certificate = false;
+    return false;
+  }
+  std::string debugger_config_file = std::string(real_path) + "/debugger_config.json";
+  std::shared_ptr<system::FileSystem> fs = system::Env::GetFileSystem();
+  MS_EXCEPTION_IF_NULL(fs);
+  if (!fs->FileExist(debugger_config_file)) {
+    MS_LOG(ERROR) << debugger_config_file << " not exist.";
+    ssl_certificate = false;
+    return false;
+  }
+
+  return ParseDebuggerConfig(debugger_config_file);
+}
+
+bool Debugger::ParseDebuggerConfig(const std::string &debugger_config_file) {
+  std::ifstream jsonFile(debugger_config_file);
+  if (!jsonFile.is_open()) {
+    MS_LOG(ERROR) << debugger_config_file << " open failed.";
+    ssl_certificate = false;
+    return false;
+  }
+  json j;
+  jsonFile >> j;
+  if (j.find("DebuggerSettings") == j.end()) {
+    MS_LOG(ERROR) << "DebuggerSettings is not exist.";
+    ssl_certificate = false;
+    return false;
+  } else {
+    json debuggerSettings = j.at("DebuggerSettings");
+    // convert json to string
+    std::stringstream ss;
+    ss << debuggerSettings;
+    std::string cfg = ss.str();
+    MS_LOG(INFO) << "Debugger Settings Json: " << cfg;
+    if (!IsConfigExist(debuggerSettings)) {
+      return false;
+    }
+    if (!IsConfigValid(debuggerSettings)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+bool Debugger::IsConfigExist(const nlohmann::json &debuggerSettings) {
+  if (debuggerSettings.find("ssl_certificate") == debuggerSettings.end() ||
+      debuggerSettings.find("certificate_dir") == debuggerSettings.end() ||
+      debuggerSettings.find("certificate_passphrase") == debuggerSettings.end()) {
+    MS_LOG(ERROR) << "DebuggerSettings keys is not exist.";
+    ssl_certificate = false;
+    return false;
+  }
+  return true;
+}
+
+bool Debugger::IsConfigValid(const nlohmann::json &debuggerSettings) {
+  auto enable_secure = debuggerSettings.at("ssl_certificate");
+  auto certificate_dir_ = debuggerSettings.at("certificate_dir");
+  auto certificate_passphrase_ = debuggerSettings.at("certificate_passphrase");
+  if (!(enable_secure.is_boolean() && certificate_dir_.is_string() && certificate_passphrase_.is_string())) {
+    MS_LOG(ERROR) << "Element's type in Debugger config json is invalid.";
+    ssl_certificate = false;
+    return false;
+  }
+
+  ssl_certificate = enable_secure;
+  certificate_dir = certificate_dir_;
+  certificate_passphrase = certificate_passphrase_;
+  return true;
+}
 
 }  // namespace mindspore

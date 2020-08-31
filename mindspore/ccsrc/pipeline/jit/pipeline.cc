@@ -24,26 +24,28 @@
 #include <cstdlib>
 #include <algorithm>
 
-#include "ir/param_value.h"
+#include "ir/param_info.h"
 #include "pipeline/jit/pass.h"
 #include "pipeline/jit/parse/data_converter.h"
 #include "frontend/optimizer/ad/dfunctor.h"
 #include "debug/anf_ir_dump.h"
+#include "debug/dump_proto.h"
 #include "debug/anf_ir_utils.h"
 #include "utils/config_manager.h"
 #include "utils/convert_utils.h"
+#include "utils/convert_utils_py.h"
 #include "utils/context/context_extends.h"
-#include "utils/utils.h"
 #include "vm/segment_runner.h"
 #include "frontend/parallel/context.h"
 #include "frontend/parallel/graph_util/get_parallel_info.h"
 #include "runtime/device/kernel_runtime_manager.h"
+#include "backend/session/executor_manager.h"
 #include "debug/trace.h"
 #include "pipeline/pynative/pynative_execute.h"
 #include "frontend/optimizer/py_pass_manager.h"
 #include "pybind_api/pybind_patch.h"
 #include "backend/kernel_compiler/cpu/random_op_cpu_kernel.h"
-
+#include "utils/shape_utils.h"
 #if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
 #include "frontend/parallel/ps/common.h"
 #include "frontend/parallel/ps/util.h"
@@ -54,6 +56,7 @@
 #include "pipeline/jit/pipeline_ge.h"
 #include "transform/graph_ir/convert.h"
 #include "transform/graph_ir/df_graph_manager.h"
+#include "transform/graph_ir/op_adapter_map.h"
 #endif
 
 namespace mindspore {
@@ -85,7 +88,7 @@ std::string GetBaseNameForIR(int stage_idx, const std::string &action_name) {
   if (ms_context == nullptr) {
     MS_LOG(EXCEPTION) << "ms_context is nullptr";
   }
-  auto save_graphs_path = ms_context->save_graphs_path();
+  auto save_graphs_path = ms_context->get_param<std::string>(MS_CTX_SAVE_GRAPHS_PATH);
   if (save_graphs_path.empty()) {
     save_graphs_path = ".";
   }
@@ -136,10 +139,10 @@ py::bool_ VerifyInputSignature(const py::list input_signature, const py::tuple i
         return false;
       }
       std::shared_ptr<MetaTensor> sig = input_signature[count].cast<std::shared_ptr<MetaTensor>>();
-      std::vector<int> sig_shape = sig->shape();
+      ShapeVector sig_shape = sig->shape();
       TypePtr sig_type = sig->Dtype();
 
-      std::vector<int> tensor_shape = m_tensor->shape_c();
+      ShapeVector tensor_shape = m_tensor->shape_c();
       if (tensor_shape != sig_shape) {
         MS_LOG(ERROR) << "Python input shape is incompatible with input_signature";
         return false;
@@ -257,6 +260,8 @@ py::dict ExecutorPy::GetAllreduceFusion(const std::string &phase) {
 void ExecutorPy::DelNetRes(const std::string &id) {
 #ifdef ENABLE_GE
   FinalizeBackend();
+#else
+  ConfigManager::GetInstance().ResetIterNum();
 #endif
   if (executor_ != nullptr) {
     bool flag = false;
@@ -446,7 +451,7 @@ bool ExecutorPy::CompileInner(const py::object &obj, const py::tuple &args, cons
   GetGeBackendPolicy();
 #endif
   ExecutorInfoPtr executor_info = std::make_shared<ExecutorInfo>();
-  std::string phase_s = py::cast<std::string>(phase);
+  auto phase_s = py::cast<std::string>(phase);
   MS_LOG(INFO) << "ExecutorPy compile phase:" << phase_s << "!";
   ResourcePtr resource = std::make_shared<Resource>(obj);
 
@@ -475,9 +480,10 @@ bool ExecutorPy::CompileInner(const py::object &obj, const py::tuple &args, cons
   // save the run graph func to MsPipeLine
   SaveCompiledGraph(phase_s);
 
-  resource->Clean();
+  opt::python_pass::PyPassManager::GetInstance()->ClearPipelineRes();
   // Reclaim all resource used by optimizer;
   ReclaimOptimizer();
+  resource->Clean();
 
   MS_LOG(INFO) << "End ExecutorPy compile!";
   return true;
@@ -541,6 +547,9 @@ bool ExecutorPy::Compile(const py::object &obj, const py::tuple &args, const py:
   } catch (const py::index_error &ex) {
     ReleaseResource(phase);
     throw py::index_error(ex);
+  } catch (const py::key_error &ex) {
+    ReleaseResource(phase);
+    throw py::key_error(ex);
   } catch (const py::attribute_error &ex) {
     ReleaseResource(phase);
     throw py::attribute_error(ex);
@@ -637,7 +646,7 @@ void Pipeline::Run() {
       if (!result) {
         MS_LOG(EXCEPTION) << "Pipeline running to end, failed in step:" << action.first;
       }
-      if (MsContext::GetInstance()->save_graphs_flag() && resource_->func_graph() != nullptr) {
+      if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG) && resource_->func_graph() != nullptr) {
         auto graph = resource_->func_graph();
         if (graph != nullptr) {
           user_graph = graph;
@@ -679,7 +688,7 @@ void Pipeline::Run() {
   MsProfile::Reset();
 #endif
 
-  if (MsContext::GetInstance()->save_graphs_flag() && (user_graph != nullptr)) {
+  if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG) && (user_graph != nullptr)) {
     std::string user_graph_file = GetFilePathName("ModelDigraph.dot");
     MS_LOG(DEBUG) << "Save user graph to: " << user_graph_file;
     draw::DrawUserFuncGraph(user_graph_file, user_graph);
@@ -701,7 +710,7 @@ void ProcessVmArgInner(const py::tuple &args, const ResourcePtr &res, VectorRef 
     if (!succ) {
       MS_LOG(EXCEPTION) << "The " << i << "th arg convert failed.";
     }
-    if (MsContext::GetInstance()->execution_mode() == 0 && !converted->isa<tensor::Tensor>()) {
+    if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == 0 && !converted->isa<tensor::Tensor>()) {
       MS_EXCEPTION(TypeError) << "For 'graph mode', the " << i << "th arg: " << converted->ToString()
                               << " is not tensor.";
     }
@@ -746,19 +755,17 @@ py::object ExecutorPy::Run(const py::tuple &args, const py::object &phase) {
     return ExecDFGraph(info_, args, phase_s);
   }
 #else
-  if (backend == "ms" || backend == "ge") {
-    auto ret_val = std::make_shared<py::object>();
-    if (info_.count(phase_s) != 0 && info_[phase_s]->func_graph != nullptr) {
-      if (IsGraphOutputValueNodeOrParameter(info_[phase_s]->func_graph->output(), args, ret_val)) {
-        return *ret_val;
-      }
+  auto ret_val = std::make_shared<py::object>();
+  if (info_.count(phase_s) != 0 && info_[phase_s]->func_graph != nullptr) {
+    if (IsGraphOutputValueNodeOrParameter(info_[phase_s]->func_graph->output(), args, ret_val)) {
+      return *ret_val;
     }
-    if (backend == "ge") {
-      if (args.size() > 0) {
-        return args[0];
-      }
-      return args;
+  }
+  if (backend == "ge") {
+    if (args.size() > 0) {
+      return args[0];
     }
+    return args;
   }
 #endif
   std::size_t full_arg_size = ArgListSize(phase_s);
@@ -844,13 +851,13 @@ bool InitExecDatasetVm(const std::string &queue_name, int64_t size, int64_t batc
                        const std::vector<TypePtr> &types, const std::vector<std::vector<int64_t>> &shapes,
                        const std::vector<int64_t> &input_indexes, bool need_run) {
   MS_LOG(INFO) << "Start InitDataSet Entry";
-  std::vector<int> int_input_indexes;
+  ShapeVector int_input_indexes;
   (void)std::transform(input_indexes.begin(), input_indexes.end(), std::back_inserter(int_input_indexes),
                        [](int64_t item) { return static_cast<int>(item); });
-  std::vector<std::vector<int>> int_shapes;
+  std::vector<ShapeVector> int_shapes;
   (void)std::transform(shapes.begin(), shapes.end(), std::back_inserter(int_shapes),
                        [](const std::vector<int64_t> &item) {
-                         std::vector<int> vector_item;
+                         ShapeVector vector_item;
                          (void)std::transform(item.begin(), item.end(), std::back_inserter(vector_item),
                                               [](int64_t inner_item) { return static_cast<int>(inner_item); });
                          return vector_item;
@@ -884,7 +891,7 @@ bool InitExecDatasetVm(const std::string &queue_name, int64_t size, int64_t batc
   // Convert CNodeList to LinConvertResult.
   ConfigManager::GetInstance().set_iter_num(1);
   auto runner = convert_fn({app_init}, "");
-  if (MsContext::GetInstance()->execution_mode() != kPynativeMode) {
+  if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode) {
     backend->Link(runner.graph_id);
   }
   ConfigManager::GetInstance().set_iter_num(size);
@@ -958,10 +965,11 @@ void InitHccl() {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   (void)context::OpenTsd(ms_context);
-  uint32_t device_id = ms_context->device_id();
-  std::string device_name = ms_context->device_target();
-  ms_context->set_enable_hccl(true);
-  if (ms_context->backend_policy() == "ms" && ms_context->device_target() == kAscendDevice) {
+  uint32_t device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  std::string device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  ms_context->set_param<bool>(MS_CTX_ENABLE_HCCL, true);
+  if (ms_context->backend_policy() == "ms" &&
+      ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
     auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(device_name, device_id);
     MS_EXCEPTION_IF_NULL(runtime_instance);
     if (!runtime_instance->Init()) {
@@ -1019,7 +1027,6 @@ void ClearResAtexit() {
   MS_LOG(DEBUG) << "Pipeline clear all resource";
   pynative::ClearPyNativeSession();
   session::ClearPythonParasMap();
-  device::KernelRuntimeManager::Instance().ClearRuntimeResource();
 #if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
   if (mindspore::parallel::ps::Util::IsParamServerMode()) {
     if (parallel::ps::Util::IsRoleOfWorker()) {
@@ -1039,8 +1046,12 @@ void ClearResAtexit() {
   opt::python_pass::PyPassManager::GetInstance()->ClearRes();
 #ifdef ENABLE_GE
   transform::DfGraphManager::GetInstance().ClearGraph();
-  transform::DfGraphConvertor::get_adpt_map().clear();
+  transform::OpAdapterMap::get().clear();
+#else
+  ConfigManager::GetInstance().ResetIterNum();
 #endif
+  session::ExecutorManager::Instance().Clear();
+  device::KernelRuntimeManager::Instance().ClearRuntimeResource();
   ReleaseGeTsd();
   parse::python_adapter::ResetPythonScope();
 }

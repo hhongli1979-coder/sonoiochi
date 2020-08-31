@@ -80,7 +80,7 @@ union PrimitiveType {
     Pad,
     Maximum,
     Minimum,
-    CaffePReLU,
+    PReLU,
     LeakyReLU,
     ArgMax,
     ArgMin,
@@ -126,7 +126,6 @@ union PrimitiveType {
     Broadcast,
     BroadcastTo,
     Lrn,
-    Prelu,
     ZerosLike,
     TopK,
     SpaceToDepth,
@@ -155,6 +154,7 @@ union PrimitiveType {
     Select,
     Scatter,
     ScatterND,
+    ConstantOfShape,
     Unique,
     Unstack,
     LogicalAnd,
@@ -190,10 +190,11 @@ union PrimitiveType {
     ActivationGrad,
     PriorBox,
     SpaceToBatchND,
-    TopKV2,
     Depend,
     Return,
-    MakeTuple
+    MakeTuple,
+    ToFormat,
+    Proposal,
 }
 
 enum QuantType: int {

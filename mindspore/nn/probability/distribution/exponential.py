@@ -18,7 +18,9 @@ from mindspore.ops import operations as P
 from mindspore.ops import composite as C
 from mindspore.common import dtype as mstype
 from .distribution import Distribution
-from ._utils.utils import cast_to_tensor, check_greater_zero, check_type
+from ._utils.utils import cast_to_tensor, check_greater_zero, check_type, check_distribution_name,\
+                          raise_none_error
+from ._utils.custom_ops import exp_generic, log_generic
 
 class Exponential(Distribution):
     """
@@ -98,10 +100,11 @@ class Exponential(Distribution):
         """
         param = dict(locals())
         valid_dtype = mstype.float_type
-        check_type(dtype, valid_dtype, "Exponential")
+        check_type(dtype, valid_dtype, type(self).__name__)
         super(Exponential, self).__init__(seed, dtype, name, param)
+        self.parameter_type = dtype
         if rate is not None:
-            self._rate = cast_to_tensor(rate, dtype)
+            self._rate = cast_to_tensor(rate, self.parameter_type)
             check_greater_zero(self._rate, "rate")
         else:
             self._rate = rate
@@ -109,18 +112,20 @@ class Exponential(Distribution):
         self.minval = np.finfo(np.float).tiny
 
         # ops needed for the class
+        self.exp = exp_generic
+        self.log = log_generic
+        self.squeeze = P.Squeeze(0)
         self.cast = P.Cast()
         self.const = P.ScalarToArray()
         self.dtypeop = P.DType()
-        self.exp = P.Exp()
         self.fill = P.Fill()
         self.less = P.Less()
-        self.log = P.Log()
         self.select = P.Select()
         self.shape = P.Shape()
         self.sqrt = P.Sqrt()
         self.sq = P.Square()
         self.uniform = C.uniform
+
 
     def extend_repr(self):
         if self.is_scalar_batch:
@@ -136,21 +141,32 @@ class Exponential(Distribution):
         """
         return self._rate
 
+    def _check_param(self, rate):
+        """
+        Check availablity of distribution specific args rate.
+        """
+        if rate is not None:
+            if self.context_mode == 0:
+                self.checktensor(rate, 'rate')
+            else:
+                rate = self.checktensor(rate, 'rate')
+            return self.cast(rate, self.parameter_type)
+        return self.rate if self.rate is not None else raise_none_error('rate')
+
     def _mean(self, rate=None):
         r"""
         .. math::
             MEAN(EXP) = \frac{1.0}{\lambda}.
         """
-        rate = self.rate if rate is None else rate
+        rate = self._check_param(rate)
         return 1.0 / rate
-
 
     def _mode(self, rate=None):
         r"""
         .. math::
             MODE(EXP) = 0.
         """
-        rate = self.rate if rate is None else rate
+        rate = self._check_param(rate)
         return self.fill(self.dtype, self.shape(rate), 0.)
 
     def _sd(self, rate=None):
@@ -158,7 +174,7 @@ class Exponential(Distribution):
         .. math::
             sd(EXP) = \frac{1.0}{\lambda}.
         """
-        rate = self.rate if rate is None else rate
+        rate = self._check_param(rate)
         return 1.0 / rate
 
     def _entropy(self, rate=None):
@@ -166,11 +182,10 @@ class Exponential(Distribution):
         .. math::
             H(Exp) = 1 - \log(\lambda).
         """
-        rate = self.rate if rate is None else rate
+        rate = self._check_param(rate)
         return 1.0 - self.log(rate)
 
-
-    def _cross_entropy(self, dist, rate_b, rate_a=None):
+    def _cross_entropy(self, dist, rate_b, rate=None):
         """
         Evaluate cross_entropy between Exponential distributions.
 
@@ -179,9 +194,9 @@ class Exponential(Distribution):
             rate_b (Tensor): rate of distribution b.
             rate_a (Tensor): rate of distribution a. Default: self.rate.
         """
-        if dist == 'Exponential':
-            return self._entropy(rate=rate_a) + self._kl_loss(dist, rate_b, rate_a)
-        return None
+        check_distribution_name(dist, 'Exponential')
+        return self._entropy(rate) + self._kl_loss(dist, rate_b, rate)
+
 
     def _prob(self, value, rate=None):
         r"""
@@ -198,7 +213,9 @@ class Exponential(Distribution):
         .. math::
             pdf(x) = rate * \exp(-1 * \lambda * x) if x >= 0 else 0
         """
-        rate = self.rate if rate is None else rate
+        value = self._check_value(value, "value")
+        value = self.cast(value, self.dtype)
+        rate = self._check_param(rate)
         prob = self.exp(self.log(rate) - rate * value)
         zeros = self.fill(self.dtypeop(prob), self.shape(prob), 0.0)
         comp = self.less(value, zeros)
@@ -218,14 +235,16 @@ class Exponential(Distribution):
         .. math::
             cdf(x) = 1.0 - \exp(-1 * \lambda * x) if x >= 0 else 0
         """
-        rate = self.rate if rate is None else rate
+        value = self._check_value(value, 'value')
+        value = self.cast(value, self.dtype)
+        rate = self._check_param(rate)
         cdf = 1.0 - self.exp(-1. * rate * value)
         zeros = self.fill(self.dtypeop(cdf), self.shape(cdf), 0.0)
         comp = self.less(value, zeros)
         return self.select(comp, zeros, cdf)
 
 
-    def _kl_loss(self, dist, rate_b, rate_a=None):
+    def _kl_loss(self, dist, rate_b, rate=None):
         """
         Evaluate exp-exp kl divergence, i.e. KL(a||b).
 
@@ -234,10 +253,11 @@ class Exponential(Distribution):
             rate_b (Tensor): rate of distribution b.
             rate_a (Tensor): rate of distribution a. Default: self.rate.
         """
-        if dist == 'Exponential':
-            rate_a = self.rate if rate_a is None else rate_a
-            return self.log(rate_a) - self.log(rate_b) + rate_b / rate_a - 1.0
-        return None
+        check_distribution_name(dist, 'Exponential')
+        rate_b = self._check_value(rate_b, 'rate_b')
+        rate_b = self.cast(rate_b, self.parameter_type)
+        rate_a = self._check_param(rate)
+        return self.log(rate_a) - self.log(rate_b) + rate_b / rate_a - 1.0
 
     def _sample(self, shape=(), rate=None):
         """
@@ -250,9 +270,18 @@ class Exponential(Distribution):
         Returns:
             Tensor, shape is shape + batch_shape.
         """
-        rate = self.rate if rate is None else rate
+        shape = self.checktuple(shape, 'shape')
+        rate = self._check_param(rate)
+        origin_shape = shape + self.shape(rate)
+        if origin_shape == ():
+            sample_shape = (1,)
+        else:
+            sample_shape = origin_shape
         minval = self.const(self.minval)
         maxval = self.const(1.0)
-        sample_uniform = self.uniform(shape + self.shape(rate), minval, maxval, self.seed)
-        sample = -self.log(sample_uniform) / rate
-        return self.cast(sample, self.dtype)
+        sample_uniform = self.uniform(sample_shape, minval, maxval, self.seed)
+        sample = self.log(sample_uniform) / rate
+        value = self.cast(-sample, self.dtype)
+        if origin_shape == ():
+            value = self.squeeze(value)
+        return value

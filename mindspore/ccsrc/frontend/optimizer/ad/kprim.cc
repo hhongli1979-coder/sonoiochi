@@ -27,7 +27,6 @@
 #include "pipeline/jit/resource.h"
 #include "pipeline/jit/parse/parse.h"
 #include "frontend/optimizer/ad/dfunctor.h"
-#include "frontend/optimizer/opt.h"
 #include "frontend/operator/ops.h"
 #include "frontend/operator/composite/composite.h"
 #include "utils/symbolic.h"
@@ -35,8 +34,6 @@
 #include "utils/ms_context.h"
 #include "utils/info.h"
 #include "debug/trace.h"
-
-#include "./common.h"
 
 namespace mindspore {
 namespace ad {
@@ -53,7 +50,7 @@ FuncGraphPtr KPrim::GetBprop(const PrimitivePtr &prim) {
                                        grad_op_child_scope_prefix + prim->name());
   ScopeGuard scope_guard(scope);
   py::function fn = prim->is_base() ? GetBpropFunction(prim->name()) : prim->cast<PrimitivePyPtr>()->GetBpropFunction();
-  if (fn == nullptr || py::isinstance<py::none>(fn)) {
+  if (!fn || py::isinstance<py::none>(fn)) {
     MS_LOG(DEBUG) << "Fail to find bprop function for " << prim->name() << ".";
     return nullptr;
   }
@@ -185,7 +182,7 @@ void KPrim::TransformArgs(const FuncGraphManagerPtr &mng, const FuncGraphPtr &bp
 void KPrim::CheckBprop(const FuncGraphPtr &bprop_fg, const string &prim_to_check) {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  bool check_bprop_flag = context->check_bprop_flag();
+  bool check_bprop_flag = context->get_param<bool>(MS_CTX_CHECK_BPROP_FLAG);
   // Skip checking if check_bprop not set
   if (!check_bprop_flag) {
     return;

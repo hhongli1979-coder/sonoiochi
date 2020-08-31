@@ -21,7 +21,7 @@
 #include <memory>
 #include "schema/inner/model_generated.h"
 #include "tools/anf_importer/anf_importer.h"
-#include "src/ir/primitive_t_value.h"
+#include "src/ops/primitive_c.h"
 #include "abstract/abstract_value.h"
 
 namespace mindspore::lite {
@@ -41,7 +41,7 @@ class AnfImporterFromMetaGraphT : public AnfImporter {
 
   ValueNodePtr ConvertPrimitive(const std::unique_ptr<schema::CNodeT> &cNode);
   abstract::AbstractTensorPtr ConvertTensorToAbstractTensor(const std::unique_ptr<schema::TensorT> &tensor);
-  void ConvertAbstract(const std::unique_ptr<schema::CNodeT> &src_cnode, const CNodePtr &dst_cnode);
+  int ConvertAbstract(const std::unique_ptr<schema::CNodeT> &src_cnode, const CNodePtr &dst_cnode);
 
   int AddReturnCNode() override;
 

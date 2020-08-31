@@ -20,7 +20,7 @@ import datetime
 
 import mindspore.nn as nn
 from mindspore import Tensor, context
-from mindspore import ParallelMode
+from mindspore.context import ParallelMode
 from mindspore.nn.optim import Momentum
 from mindspore.communication.management import init, get_rank, get_group_size
 from mindspore.train.callback import ModelCheckpoint
@@ -36,7 +36,6 @@ from src.warmup_cosine_annealing_lr import warmup_cosine_annealing_lr
 from src.utils.logging import get_logger
 from src.utils.optimizers__init__ import get_param_groups
 from src.image_classification import get_network
-from src.utils.auto_mixed_precision import auto_mixed_precision
 from src.config import config
 
 
@@ -173,10 +172,7 @@ def train(cloud_args=None):
 
     # init distributed
     if args.is_distributed:
-        if args.platform == "Ascend":
-            init()
-        else:
-            init("nccl")
+        init()
         args.rank = get_rank()
         args.group_size = get_group_size()
         parallel_mode = ParallelMode.DATA_PARALLEL
@@ -273,8 +269,8 @@ def train(cloud_args=None):
         model = Model(network, loss_fn=loss, optimizer=opt, loss_scale_manager=loss_scale_manager,
                       metrics={'acc'}, amp_level="O3")
     else:
-        auto_mixed_precision(network)
-        model = Model(network, loss_fn=loss, optimizer=opt, loss_scale_manager=loss_scale_manager, metrics={'acc'})
+        model = Model(network, loss_fn=loss, optimizer=opt, loss_scale_manager=loss_scale_manager,
+                      metrics={'acc'}, amp_level="O2")
 
     # checkpoint save
     progress_cb = ProgressMonitor(args)

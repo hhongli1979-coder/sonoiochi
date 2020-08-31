@@ -19,23 +19,44 @@
 
 #include <vector>
 #include "src/lite_kernel.h"
+#include "include/errorcode.h"
 
 namespace mindspore::kernel {
+
+enum class OpenCLMemType { BUF, IMG };
+
+struct OpenCLToFormatParameter {
+  OpParameter op_parameter;
+  schema::Format src_format{schema::Format_NHWC};
+  schema::Format dst_format{schema::Format_NHWC4};
+  OpenCLMemType out_mem_type{OpenCLMemType::IMG};
+};
+
 class OpenCLKernel : public LiteKernel {
  public:
   explicit OpenCLKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
                         const std::vector<lite::tensor::Tensor *> &outputs)
       : LiteKernel(parameter, inputs, outputs, nullptr, nullptr) {}
 
-  virtual int Init() { return -1; }
-  virtual int Prepare() { return -1; }
-  virtual int InferShape() { return -1; }
-  virtual int ReSize() { return -1; }
-  virtual int Run() { return -1; }
-  virtual int GetImageSize(size_t idx, std::vector<size_t>* img_size) { return -1; }
-  virtual int GetGlobalSize(size_t idx, std::vector<size_t>* global_size) { return -1; }
-  virtual int GetLocalSize(size_t idx, const std::vector<size_t>& global_size,
-                           std::vector<size_t>* local_size) { return -1; }
+  virtual int Init() { return RET_ERROR; }
+  virtual int Prepare() { return RET_ERROR; }
+  virtual int InferShape() { return RET_ERROR; }
+  virtual int ReSize() { return RET_ERROR; }
+  virtual int Run() { return RET_ERROR; }
+  virtual int GetImageSize(size_t idx, std::vector<size_t> *img_size) { return RET_ERROR; }
+  virtual int GetGlobalSize(size_t idx, std::vector<size_t> *global_size) { return RET_ERROR; }
+  virtual int GetLocalSize(size_t idx, const std::vector<size_t> &global_size, std::vector<size_t> *local_size) {
+    return RET_ERROR;
+  }
+  OpenCLMemType GetMemType() { return out_mem_type_; }
+  void SetMemType(OpenCLMemType mem_type) { out_mem_type_ = mem_type; }
+  schema::Format GetInOriFormat() { return in_ori_format_; }
+  schema::Format GetOutOriFormat() { return out_ori_format_; }
+
+ protected:
+  OpenCLMemType out_mem_type_{OpenCLMemType::IMG};
+  schema::Format in_ori_format_{schema::Format_NHWC};
+  schema::Format out_ori_format_{schema::Format_NHWC4};
 };
 }  // namespace mindspore::kernel
 

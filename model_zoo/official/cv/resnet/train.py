@@ -16,13 +16,15 @@
 import os
 import random
 import argparse
+import ast
 import numpy as np
 from mindspore import context
 from mindspore import Tensor
 from mindspore import dataset as de
 from mindspore.parallel._auto_parallel_context import auto_parallel_context
 from mindspore.nn.optim.momentum import Momentum
-from mindspore.train.model import Model, ParallelMode
+from mindspore.train.model import Model
+from mindspore.context import ParallelMode
 from mindspore.train.callback import ModelCheckpoint, CheckpointConfig, LossMonitor, TimeMonitor
 from mindspore.nn.loss import SoftmaxCrossEntropyWithLogits
 from mindspore.train.loss_scale_manager import FixedLossScaleManager
@@ -35,13 +37,13 @@ from src.lr_generator import get_lr, warmup_cosine_annealing_lr
 parser = argparse.ArgumentParser(description='Image classification')
 parser.add_argument('--net', type=str, default=None, help='Resnet Model, either resnet50 or resnet101')
 parser.add_argument('--dataset', type=str, default=None, help='Dataset, either cifar10 or imagenet2012')
-parser.add_argument('--run_distribute', type=bool, default=False, help='Run distribute')
+parser.add_argument('--run_distribute', type=ast.literal_eval, default=False, help='Run distribute')
 parser.add_argument('--device_num', type=int, default=1, help='Device num.')
 
 parser.add_argument('--dataset_path', type=str, default=None, help='Dataset path')
 parser.add_argument('--device_target', type=str, default='Ascend', help='Device target')
 parser.add_argument('--pre_trained', type=str, default=None, help='Pretrained checkpoint path')
-parser.add_argument('--parameter_server', type=bool, default=False, help='Run parameter server train')
+parser.add_argument('--parameter_server', type=ast.literal_eval, default=False, help='Run parameter server train')
 args_opt = parser.parse_args()
 
 random.seed(1)
@@ -85,7 +87,7 @@ if __name__ == '__main__':
             init()
         # GPU target
         else:
-            init("nccl")
+            init()
             context.set_auto_parallel_context(device_num=get_group_size(), parallel_mode=ParallelMode.DATA_PARALLEL,
                                               mirror_mean=True)
             if args_opt.net == "resnet50":
@@ -163,7 +165,7 @@ if __name__ == '__main__':
             loss = SoftmaxCrossEntropyWithLogits(sparse=True, reduction="mean", is_grad=False,
                                                  num_classes=config.class_num)
 
-        if args_opt.net == "resnet101":
+        if args_opt.net == "resnet101" or args_opt.net == "resnet50":
             opt = Momentum(filter(lambda x: x.requires_grad, net.get_parameters()), lr, config.momentum, config.weight_decay,
                            config.loss_scale)
             loss_scale = FixedLossScaleManager(config.loss_scale, drop_overflow_update=False)
@@ -186,5 +188,7 @@ if __name__ == '__main__':
         cb += [ckpt_cb]
 
     # train model
+    if args_opt.net == "se-resnet50":
+        config.epoch_size = config.train_epoch_size
     model.train(config.epoch_size - config.pretrain_epoch_size, dataset, callbacks=cb,
                 dataset_sink_mode=(not args_opt.parameter_server))

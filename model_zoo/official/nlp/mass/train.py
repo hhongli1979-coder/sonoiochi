@@ -26,7 +26,8 @@ from mindspore.nn.optim import Adam, Lamb
 from mindspore.train.model import Model
 from mindspore.train.loss_scale_manager import DynamicLossScaleManager, FixedLossScaleManager
 from mindspore.train.callback import CheckpointConfig, ModelCheckpoint
-from mindspore import context, ParallelMode, Parameter
+from mindspore import context, Parameter
+from mindspore.context import ParallelMode
 from mindspore.communication import management as MultiAscend
 from mindspore.train.serialization import load_checkpoint
 
@@ -151,7 +152,7 @@ def _build_training_pipeline(config: TransformerConfig,
     if dataset is None:
         raise ValueError("pre-training dataset or fine-tuning dataset must be provided one.")
 
-    update_steps = dataset.get_repeat_count() * dataset.get_dataset_size()
+    update_steps = config.epochs * dataset.get_dataset_size()
     if config.lr_scheduler == "isr":
         lr = Tensor(square_root_schedule(lr=config.lr,
                                          update_num=update_steps,
@@ -187,12 +188,12 @@ def _build_training_pipeline(config: TransformerConfig,
         raise ValueError(f"optimizer only support `adam` and `momentum` now.")
 
     # loss scale.
-    if platform == "Ascend":
+    if config.loss_scale_mode == "dynamic":
         scale_manager = DynamicLossScaleManager(init_loss_scale=config.init_loss_scale,
                                                 scale_factor=config.loss_scale_factor,
                                                 scale_window=config.scale_window)
     else:
-        scale_manager = FixedLossScaleManager(loss_scale=1.0, drop_overflow_update=True)
+        scale_manager = FixedLossScaleManager(loss_scale=config.init_loss_scale, drop_overflow_update=True)
     net_with_grads = TransformerTrainOneStepWithLossScaleCell(network=net_with_loss, optimizer=optimizer,
                                                               scale_update_cell=scale_manager.get_update_cell())
     net_with_grads.set_train(True)
@@ -227,10 +228,7 @@ def _build_training_pipeline(config: TransformerConfig,
 
 def _setup_parallel_env(platform):
     context.reset_auto_parallel_context()
-    if platform == "GPU":
-        MultiAscend.init("nccl")
-    else:
-        MultiAscend.init()
+    MultiAscend.init()
     context.set_auto_parallel_context(
         parallel_mode=ParallelMode.DATA_PARALLEL,
         device_num=MultiAscend.get_group_size(),
@@ -331,7 +329,8 @@ if __name__ == '__main__':
         mode=context.GRAPH_MODE,
         device_target=args.platform,
         reserve_class_name_in_scope=False,
-        device_id=device_id)
+        device_id=device_id,
+        max_call_depth=2000)
 
     _rank_size = os.getenv('RANK_SIZE')
 

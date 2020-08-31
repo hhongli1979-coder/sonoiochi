@@ -16,7 +16,7 @@
 
 #ifndef MINDSPORE_ANF_ACTIVATIONGRAD_PARSER_H
 #define MINDSPORE_ANF_ACTIVATIONGRAD_PARSER_H
-#include "tools/anf_importer/anf_populater/anf_node_populater.h"
+// #include "tools/anf_importer/anf_populater/anf_node_populater.h"
 #include <vector>
 namespace mindspore::lite {
 class AnfActivationGradPopulater : public AnfNodePopulater {

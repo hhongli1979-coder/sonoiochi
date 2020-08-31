@@ -15,7 +15,8 @@
  */
 
 #include "src/kernel_registry.h"
-#include "src/runtime/kernel/arm/nnacl/fp32/softmax.h"
+#include "nnacl/softmax_parameter.h"
+#include "nnacl/fp32/softmax.h"
 #include "src/runtime/kernel/arm/fp32_grad/sparse_softmax_cross_entropy_with_logits.h"
 #include "include/errorcode.h"
 
@@ -145,7 +146,7 @@ kernel::LiteKernel *CpuSoftmaxCrossEntropyFp32KernelCreator(const std::vector<li
                                                             const std::vector<lite::tensor::Tensor *> &outputs,
                                                             OpParameter *opParameter, const lite::Context *ctx,
                                                             const kernel::KernelKey &desc,
-                                                            const lite::Primitive *primitive) {
+                                                            const mindspore::lite::PrimitiveC *primitive) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_SoftmaxCrossEntropy);
   auto *kernel =

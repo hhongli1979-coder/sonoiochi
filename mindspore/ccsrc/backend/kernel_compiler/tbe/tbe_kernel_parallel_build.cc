@@ -17,7 +17,6 @@
 #include "backend/kernel_compiler/tbe/tbe_kernel_parallel_build.h"
 
 #include <memory>
-#include <map>
 #include <set>
 #include <algorithm>
 #include <vector>
@@ -28,7 +27,6 @@
 #include "backend/kernel_compiler/tbe/tbe_kernel_build.h"
 #include "backend/kernel_compiler/tbe/tbe_kernel_mod.h"
 #include "backend/session/anf_runtime_algorithm.h"
-#include "./common.h"
 #include "backend/kernel_compiler/tbe/tbe_convert_utils.h"
 #include "backend/kernel_compiler/tbe/tbe_utils.h"
 
@@ -77,7 +75,6 @@ bool TbeOpParallelBuild(const std::vector<AnfNodePtr> &anf_nodes) {
   set<std::string> processed_kernel;
   for (const auto &anf_node : anf_nodes) {
     // gen kernel json
-    tbe::TbeAdapter::SetTbeAttrsForTransDataOp(anf_node);
     if (AnfAlgo::GetKernelMod(anf_node) != nullptr) {
       continue;
     }

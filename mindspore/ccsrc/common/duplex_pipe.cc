@@ -16,7 +16,7 @@
 
 #include "common/duplex_pipe.h"
 
-#include <signal.h>
+#include <sys/wait.h>
 #include <iostream>
 #include <vector>
 #include <algorithm>
@@ -24,12 +24,12 @@
 namespace mindspore {
 int DuplexPipe::Open(std::initializer_list<std::string> arg_list, bool append_fds) {
   if (pipe(fd1_) == -1) {
-    DP_EXCEPTION << "pipe 1 failed, " << strerror(errno) << "(" << errno << ")";
+    DP_EXCEPTION << "pipe 1 failed, errno: " << errno;
   }
   if (pipe(fd2_) == -1) {
     close(fd1_[0]);
     close(fd1_[1]);
-    DP_EXCEPTION << "pipe 2 failed, " << strerror(errno) << "(" << errno << ")";
+    DP_EXCEPTION << "pipe 2 failed, errno: " << errno;
   }
 
   pid_ = fork();
@@ -38,7 +38,7 @@ int DuplexPipe::Open(std::initializer_list<std::string> arg_list, bool append_fd
     close(fd1_[1]);
     close(fd2_[0]);
     close(fd2_[1]);
-    DP_EXCEPTION << "fork failed, " << strerror(errno) << "(" << errno << ")";
+    DP_EXCEPTION << "fork failed, errno: " << errno;
   } else if (pid_ == 0) {  // Remote process
     DP_INFO << "Remote process, pid: " << getpid() << ", " << fd1_[0] << "/" << fd2_[1];
     remote_stdout_ = dup(STDOUT_FILENO);
@@ -61,7 +61,7 @@ int DuplexPipe::Open(std::initializer_list<std::string> arg_list, bool append_fd
     }
     args.emplace_back(nullptr);
     if (execvp(args[0], const_cast<char *const *>(&args[0])) == -1) {
-      DP_EXCEPTION << "execute " << args[0] << " failed, " << strerror(errno) << "(" << errno << ")";
+      DP_EXCEPTION << "execute " << args[0] << " failed, errno: " << errno;
     }
   } else {  // Local process
     DP_INFO << "Local process, id: " << getpid() << ", " << fd2_[0] << "/" << fd1_[1];
@@ -70,6 +70,8 @@ int DuplexPipe::Open(std::initializer_list<std::string> arg_list, bool append_fd
     local_stderr_ = dup(STDERR_FILENO);
     close(fd1_[0]);
     close(fd2_[1]);
+
+    signal_handler_ = std::make_shared<SignalHandler>(shared_from_this(), pid_);
   }
   return 0;
 }
@@ -77,13 +79,13 @@ int DuplexPipe::Open(std::initializer_list<std::string> arg_list, bool append_fd
 void DuplexPipe::Write(const std::string &buf, bool flush) {
   // Write the string into pipe
   if (write(fd1_[1], buf.data(), buf.size()) == -1) {
-    DP_ERROR << "write failed, error: " << strerror(errno) << "(" << errno << ")";
+    DP_ERROR << "write failed, errno: " << errno;
     return;
   }
   if (flush) {
     // Flush into the pipe
     if (write(fd1_[1], "\n", 1) == -1) {
-      DP_ERROR << "write failed, error: " << strerror(errno) << "(" << errno << ")";
+      DP_ERROR << "write failed, errno: " << errno;
       return;
     }
   }
@@ -147,14 +149,53 @@ void DuplexPipe::Close() {
   close(fd2_[1]);
 }
 
-void DuplexPipe::Alarm::Set(std::shared_ptr<DuplexPipe> dp, unsigned int interval_secs) {
+DuplexPipe::SignalHandler::SignalHandler(std::shared_ptr<DuplexPipe> dp, pid_t pid) {
   dp_ = dp;
-  signal(SIGALRM, SigHandler);
+  child_pid_ = pid;
+  signal(SIGCHLD, SigChildHandler);
+  signal(SIGPIPE, SigPipeHandler);
+}
+
+DuplexPipe::SignalHandler::~SignalHandler() { dp_.reset(); }
+
+void DuplexPipe::SignalHandler::SetAlarm(unsigned int interval_secs) {
+  signal(SIGALRM, SigAlarmHandler);
   alarm(interval_secs);
 }
 
-void DuplexPipe::Alarm::Cancel() {
-  alarm(0);
-  dp_.reset();
+void DuplexPipe::SignalHandler::CancelAlarm() { alarm(0); }
+
+void DuplexPipe::SignalHandler::SigAlarmHandler(int sig) {
+  DP_INFO << "Signal: " << sig << ", child_pid_: " << child_pid_;
+  if (!dp_.expired()) {
+    dp_.lock()->TimeOut();
+  }
+}
+
+void DuplexPipe::SignalHandler::SigPipeHandler(int sig) {
+  DP_INFO << "Signal: " << sig;
+  if (!dp_.expired()) {
+    dp_.lock()->Close();
+  }
+}
+
+void DuplexPipe::SignalHandler::SigChildHandler(int sig) {
+  DP_INFO << "Signal: " << sig << ", child_pid_: " << child_pid_;
+  int status;
+  auto pid = waitpid(child_pid_, &status, WNOHANG | WUNTRACED);
+  if (WIFEXITED(status)) {
+    DP_INFO << "Child exited, status: " << WEXITSTATUS(status) << ", pid: " << pid;
+    if (!dp_.expired()) {
+      dp_.lock()->Close();
+    }
+  } else if (WIFSTOPPED(status)) {
+    DP_INFO << "Child stopped, sig: " << WSTOPSIG(status) << ", pid: " << pid;
+  } else if (WIFSIGNALED(status)) {
+    DP_INFO << "Child not exited, signaled, sig: " << WTERMSIG(status) << ", pid: " << pid;
+  } else if (WIFCONTINUED(status)) {
+    DP_INFO << "Child continued, pid: " << pid;
+  } else {
+    DP_ERROR << "Wrong child status: " << status << ", pid: " << pid;
+  }
 }
 }  // namespace mindspore

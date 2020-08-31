@@ -18,14 +18,14 @@
 
 #include <vector>
 #include "src/runtime/kernel/arm/base/depth_to_space_base.h"
-#include "src/runtime/kernel/arm/nnacl/quantization/quantize.h"
+#include "nnacl/quantization/quantize.h"
 
 namespace mindspore::kernel {
 class DepthToSpaceInt8CPUKernel : public DepthToSpaceBaseCPUKernel {
  public:
   DepthToSpaceInt8CPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
                             const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx,
-                            const lite::Primitive *primitive)
+                            const mindspore::lite::PrimitiveC *primitive)
       : DepthToSpaceBaseCPUKernel(parameter, inputs, outputs, ctx, primitive) {}
 
   ~DepthToSpaceInt8CPUKernel() = default;

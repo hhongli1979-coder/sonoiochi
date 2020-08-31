@@ -19,15 +19,15 @@
 
 #include <vector>
 #include "src/lite_kernel.h"
-#include "src/runtime/kernel/arm/nnacl/fp32/activation.h"
-#include "src/runtime/kernel/arm/nnacl/int8/relux_int8.h"
+#include "nnacl/fp32/activation.h"
+#include "nnacl/int8/relux_int8.h"
 
 namespace mindspore::kernel {
 class ReluXInt8CPUKernel : public LiteKernel {
  public:
   ReluXInt8CPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
                      const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx,
-                     const lite::Primitive *primitive)
+                     const mindspore::lite::PrimitiveC *primitive)
       : LiteKernel(parameter, inputs, outputs, ctx, primitive) {
     type_ = (reinterpret_cast<ActivationParameter *>(parameter))->type_;
   }
@@ -48,7 +48,7 @@ class ReluInt8CPUKernel : public ReluXInt8CPUKernel {
  public:
   ReluInt8CPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
                     const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx,
-                    const lite::Primitive *primitive)
+                    const mindspore::lite::PrimitiveC *primitive)
       : ReluXInt8CPUKernel(parameter, inputs, outputs, ctx, primitive) {}
 
   ~ReluInt8CPUKernel() override = default;
@@ -65,7 +65,7 @@ class Relu6Int8CPUKernel : public ReluXInt8CPUKernel {
  public:
   Relu6Int8CPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
                      const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx,
-                     const lite::Primitive *primitive)
+                     const mindspore::lite::PrimitiveC *primitive)
       : ReluXInt8CPUKernel(parameter, inputs, outputs, ctx, primitive) {}
 
   ~Relu6Int8CPUKernel() override = default;

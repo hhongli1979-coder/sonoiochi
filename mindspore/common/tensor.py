@@ -74,7 +74,7 @@ class Tensor(Tensor_):
         self._virtual_flag = False
 
     def __repr__(self):
-        return str(Tensor_.__str__(self))
+        return Tensor_.__repr__(self)
 
     def __add__(self, other):
         out = tensor_operator_registry.get('__add__')(self, other)
@@ -231,6 +231,11 @@ class Tensor(Tensor_):
         if not isinstance(value, bool):
             raise TypeError("virtual_flag must be bool.")
         self._virtual_flag = value
+
+    @staticmethod
+    def from_numpy(array):
+        """Convert numpy array to Tensor without copy data."""
+        return Tensor(Tensor_.from_numpy(array))
 
     def asnumpy(self):
         """Convert tensor to numpy array."""

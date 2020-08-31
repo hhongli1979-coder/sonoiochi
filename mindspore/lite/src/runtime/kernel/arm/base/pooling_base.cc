@@ -18,7 +18,7 @@
 #include "src/runtime/kernel/arm/int8/pooling_int8.h"
 #include "src/runtime/kernel/arm/fp32/pooling.h"
 #include "schema/model_generated.h"
-#include "src/kernel_factory.h"
+#include "src/kernel_registry.h"
 #include "include/errorcode.h"
 #include "include/context.h"
 
@@ -42,6 +42,12 @@ int PoolingBaseCPUKernel::SetQuantParam() {
   pooling_quant_arg_[1][0].scale_ = out_quant_arg.front().scale;
   pooling_quant_arg_[1][0].zp_ = out_quant_arg.front().zeroPoint;
   pooling_param_->quant_args_ = pooling_quant_arg_;
+  if (pooling_quant_arg_[0][0].scale_ == pooling_quant_arg_[1][0].scale_ &&
+      pooling_quant_arg_[0][0].zp_ == pooling_quant_arg_[1][0].zp_) {
+    pooling_param_->quantize_ = false;
+  } else {
+    pooling_param_->quantize_ = true;
+  }
   return RET_OK;
 }
 
@@ -52,18 +58,19 @@ void PoolingBaseCPUKernel::FreeQuantParam() {
         free(*(pooling_quant_arg_ + i));
       }
     }
+    free(pooling_quant_arg_);
   }
 }
 
 int PoolingBaseCPUKernel::Init() {
-  if (context_->infer_shape_interrupt_ && !context_->running_) {
-    set_need_reinit();
-    return RET_OK;
-  }
   MS_ASSERT(in_tensors_.size() == 1);
   MS_ASSERT(out_tensors_.size() == 1);
   pooling_param_->thread_num_ = thread_count_;
   MS_ASSERT(this->op_parameter_ != nullptr);
+  return RET_OK;
+}
+
+int PoolingBaseCPUKernel::ReSize() {
   auto in_tensor = this->in_tensors_.front();
   auto out_tensor = this->out_tensors_.front();
   MS_ASSERT(in_tensor != nullptr);
@@ -77,8 +84,8 @@ int PoolingBaseCPUKernel::Init() {
   pooling_param_->output_h_ = out_tensor->Height();
   pooling_param_->output_w_ = out_tensor->Width();
   if (pooling_param_->global_) {
-      pooling_param_->window_h_ = pooling_param_->input_h_;
-      pooling_param_->window_w_ = pooling_param_->input_w_;
+    pooling_param_->window_h_ = pooling_param_->input_h_;
+    pooling_param_->window_w_ = pooling_param_->input_w_;
   }
   return RET_OK;
 }
@@ -86,7 +93,8 @@ int PoolingBaseCPUKernel::Init() {
 kernel::LiteKernel *CpuPoolingInt8KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
                                                 const std::vector<lite::tensor::Tensor *> &outputs,
                                                 OpParameter *opParameter, const Context *ctx,
-                                                const kernel::KernelKey &desc, const lite::Primitive *primitive) {
+                                                const kernel::KernelKey &desc,
+                                                const mindspore::lite::PrimitiveC *primitive) {
   if (opParameter == nullptr) {
     MS_LOG(ERROR) << "Input opParameter is nullptr!";
     return nullptr;
@@ -110,7 +118,8 @@ kernel::LiteKernel *CpuPoolingInt8KernelCreator(const std::vector<lite::tensor::
 kernel::LiteKernel *CpuPoolingFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
                                                 const std::vector<lite::tensor::Tensor *> &outputs,
                                                 OpParameter *opParameter, const Context *ctx,
-                                                const kernel::KernelKey &desc, const lite::Primitive *primitive) {
+                                                const kernel::KernelKey &desc,
+                                                const mindspore::lite::PrimitiveC *primitive) {
   if (opParameter == nullptr) {
     MS_LOG(ERROR) << "Input opParameter is nullptr!";
     return nullptr;

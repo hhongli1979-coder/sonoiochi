@@ -14,6 +14,7 @@
 # ============================================================================
 """dense_variational"""
 from mindspore.ops import operations as P
+from mindspore.common.tensor import Tensor
 from mindspore._checkparam import check_int_positive, check_bool
 from ...cell import Cell
 from ...layer.activation import get_activation
@@ -46,21 +47,52 @@ class _DenseVariational(Cell):
             self.weight_prior = weight_prior_fn
         else:
             self.weight_prior = weight_prior_fn()
+        for prior_name, prior_dist in self.weight_prior.name_cells().items():
+            if prior_name != 'normal':
+                raise TypeError("The type of distribution of `weight_prior_fn` should be `normal`")
+            if not (isinstance(getattr(prior_dist, '_mean_value'), Tensor) and
+                    isinstance(getattr(prior_dist, '_sd_value'), Tensor)):
+                raise TypeError("The input form of `weight_prior_fn` is incorrect")
 
-        self.weight_posterior = weight_posterior_fn(shape=[self.out_channels, self.in_channels], name='bnn_weight')
+        try:
+            self.weight_posterior = weight_posterior_fn(shape=[self.out_channels, self.in_channels], name='bnn_weight')
+        except TypeError:
+            raise TypeError('The type of `weight_posterior_fn` should be `NormalPosterior`')
+        for posterior_name, _ in self.weight_posterior.name_cells().items():
+            if posterior_name != 'normal':
+                raise TypeError("The type of distribution of `weight_posterior_fn` should be `normal`")
 
         if self.has_bias:
             if isinstance(bias_prior_fn, Cell):
                 self.bias_prior = bias_prior_fn
             else:
                 self.bias_prior = bias_prior_fn()
+            for prior_name, prior_dist in self.bias_prior.name_cells().items():
+                if prior_name != 'normal':
+                    raise TypeError("The type of distribution of `bias_prior_fn` should be `normal`")
+                if not (isinstance(getattr(prior_dist, '_mean_value'), Tensor) and
+                        isinstance(getattr(prior_dist, '_sd_value'), Tensor)):
+                    raise TypeError("The input form of `bias_prior_fn` is incorrect")
 
-            self.bias_posterior = bias_posterior_fn(shape=[self.out_channels], name='bnn_bias')
+            try:
+                self.bias_posterior = bias_posterior_fn(shape=[self.out_channels], name='bnn_bias')
+            except TypeError:
+                raise TypeError('The type of `bias_posterior_fn` should be `NormalPosterior`')
+            for posterior_name, _ in self.bias_posterior.name_cells().items():
+                if posterior_name != 'normal':
+                    raise TypeError("The type of distribution of `bias_posterior_fn` should be `normal`")
 
         self.activation = activation
-        if isinstance(self.activation, str):
-            self.activation = get_activation(activation)
-        self.activation_flag = self.activation is not None
+        if not self.activation:
+            self.activation_flag = False
+        else:
+            self.activation_flag = True
+            if isinstance(self.activation, str):
+                self.activation = get_activation(activation)
+            elif isinstance(self.activation, Cell):
+                self.activation = activation
+            else:
+                raise ValueError('The type of `activation` is wrong.')
 
         self.matmul = P.MatMul(transpose_b=True)
         self.bias_add = P.BiasAdd()
@@ -111,8 +143,7 @@ class DenseReparam(_DenseVariational):
     r"""
     Dense variational layers with Reparameterization.
 
-    See more details in paper `Auto-Encoding Variational Bayes
-    <https://arxiv.org/abs/1312.6114>`
+    See more details in paper `Auto-Encoding Variational Bayes <https://arxiv.org/abs/1312.6114>`_.
 
     Applies dense-connected layer for the input. This layer implements the operation as:
 
@@ -131,23 +162,25 @@ class DenseReparam(_DenseVariational):
         in_channels (int): The number of input channel.
         out_channels (int): The number of output channel .
         has_bias (bool): Specifies whether the layer uses a bias vector. Default: False.
-        activation (str): Regularizer function applied to the output of the layer, eg. 'relu'. Default: None.
+        activation (str, Cell): Regularizer function applied to the output of the layer. The type of activation can
+            be str (eg. 'relu') or Cell (eg. nn.ReLU()). Note that if the type of activation is Cell, it must have been
+            instantiated. Default: None.
         weight_prior_fn: prior distribution for weight.
             It should return a mindspore distribution instance.
             Default: NormalPrior. (which creates an instance of standard
-            normal distribution).
+            normal distribution). The current version only supports normal distribution.
         weight_posterior_fn: posterior distribution for sampling weight.
             It should be a function handle which returns a mindspore
-            distribution instance.
-            Default: NormalPosterior.
+            distribution instance. Default: lambda name, shape: NormalPosterior(name=name, shape=shape).
+            The current version only supports normal distribution.
         bias_prior_fn: prior distribution for bias vector. It should return
-            a mindspore distribution.
-            Default: NormalPrior(which creates an instance of standard
-            normal distribution).
+            a mindspore distribution. Default: NormalPrior(which creates an
+            instance of standard normal distribution). The current version
+            only supports normal distribution.
         bias_posterior_fn: posterior distribution for sampling bias vector.
             It should be a function handle which returns a mindspore
-            distribution instance.
-            Default: NormalPosterior.
+            distribution instance. Default: lambda name, shape: NormalPosterior(name=name, shape=shape).
+            The current version only supports normal distribution.
 
     Inputs:
         - **input** (Tensor) - Tensor of shape :math:`(N, in\_channels)`.
@@ -158,7 +191,8 @@ class DenseReparam(_DenseVariational):
     Examples:
         >>> net = DenseReparam(3, 4)
         >>> input = Tensor(np.random.randint(0, 255, [2, 3]), mindspore.float32)
-        >>> net(input)
+        >>> net(input).shape
+        (2, 4)
     """
 
     def __init__(

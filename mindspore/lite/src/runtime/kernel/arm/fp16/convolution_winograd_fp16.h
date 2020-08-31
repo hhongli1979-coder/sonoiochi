@@ -21,35 +21,27 @@
 #include <vector>
 #include "src/lite_kernel.h"
 #include "src/runtime/kernel/arm/fp16/convolution_base_fp16.h"
-#include "src/runtime/kernel/arm/nnacl/fp16/conv_fp16.h"
+#include "nnacl/fp16/conv_fp16.h"
 #include "src/runtime/kernel/arm/fp16/matrix_fp16.h"
-#include "src/runtime/kernel/arm/nnacl/fp16/winograd_utils_fp16.h"
-#include "src/runtime/kernel/arm/nnacl/optimized_kernel.h"
+#include "nnacl/fp16/winograd_utils_fp16.h"
+#include "nnacl/optimized_kernel.h"
 
 namespace mindspore::kernel {
 class ConvolutionWinogradFP16CPUKernel : public ConvolutionBaseFP16CPUKernel {
  public:
   ConvolutionWinogradFP16CPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
                                    const std::vector<lite::tensor::Tensor *> &outputs, const Context *ctx,
-                                   const lite::Primitive *primitive)
-      : ConvolutionBaseFP16CPUKernel(parameter, inputs, outputs, ctx, primitive) {}
+                                   const mindspore::lite::PrimitiveC *primitive, int out_unit)
+      : ConvolutionBaseFP16CPUKernel(parameter, inputs, outputs, ctx, primitive), output_unit_(out_unit) {}
   ~ConvolutionWinogradFP16CPUKernel() override {
     if (fp16_weight_ != nullptr) {
       free(fp16_weight_);
+      fp16_weight_ = nullptr;
     }
-    if (tmp_data_ != nullptr) {
-      free(tmp_data_);
+    if (trans_weight_ != nullptr) {
+      delete trans_weight_;
+      trans_weight_ = nullptr;
     }
-    if (trans_input_ != nullptr) {
-      free(trans_input_);
-    }
-    if (gemm_out_ != nullptr) {
-      free(gemm_out_);
-    }
-    if (tmp_out_data_ != nullptr) {
-      free(tmp_out_data_);
-    }
-    delete trans_weight_;
   }
 
   int Init() override;
@@ -60,22 +52,41 @@ class ConvolutionWinogradFP16CPUKernel : public ConvolutionBaseFP16CPUKernel {
   int MallocFilterMatrix(int oc_block, int oc_block_num);
   int InitTmpBuffer();
   int ConfigInputOutput();
+  int PostProcess();
 
  private:
+  void FreeTmpBuffer() {
+    if (trans_input_ != nullptr) {
+      ctx_->allocator->Free(trans_input_);
+      trans_input_ = nullptr;
+    }
+    if (tmp_data_ != nullptr) {
+      ctx_->allocator->Free(tmp_data_);
+      tmp_data_ = nullptr;
+    }
+    if (gemm_out_ != nullptr) {
+      ctx_->allocator->Free(gemm_out_);
+      gemm_out_ = nullptr;
+    }
+    if (tmp_out_data_ != nullptr) {
+      ctx_->allocator->Free(tmp_out_data_);
+      tmp_out_data_ = nullptr;
+    }
+  }
   int kernel_unit_;
   int input_unit_;
   int output_unit_;
-  float16_t *tmp_data_;
-  float16_t *trans_input_;
-  float16_t *gemm_out_;
-  float16_t *tmp_out_data_;
-  Matrix *trans_weight_;
+  float16_t *tmp_data_ = nullptr;
+  float16_t *trans_input_ = nullptr;
+  float16_t *gemm_out_ = nullptr;
+  float16_t *tmp_out_data_ = nullptr;
+  Matrix *trans_weight_ = nullptr;
   InputTransformUnitFp16Func input_trans_func_;
   OutputTransformUnitFp16Func output_trans_func_;
   TmpBufferAddressFp16 tmp_buffer_address_list_[4];
 };
-void WinogradFilterTransformFp16(const float16_t *weight_data, Matrix *trans_weight, int kernel_unit, int input_unit,
-                                 ConvParameter *conv_param, int oc_block);
+int WinogradFilterTransformFp16(const float16_t *weight_data, Matrix *trans_weight, int kernel_unit, int input_unit,
+                                ConvParameter *conv_param, int oc_block);
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP16_CONVOLUTION_WINOGRAD_FP16_H_

@@ -43,13 +43,14 @@ Examples:
 import numbers
 import mindspore._c_dataengine as cde
 
-from .utils import Inter, Border
+from .utils import Inter, Border, ImageBatchFormat
 from .validators import check_prob, check_crop, check_resize_interpolation, check_random_resize_crop, \
     check_mix_up_batch_c, check_normalize_c, check_random_crop, check_random_color_adjust, check_random_rotation, \
     check_range, check_resize, check_rescale, check_pad, check_cutout, \
     check_uniform_augment_cpp, \
     check_bounding_box_augment_cpp, check_random_select_subpolicy_op, check_auto_contrast, check_random_affine, \
-    check_random_solarize, check_soft_dvpp_decode_random_crop_resize_jpeg, check_positive_degrees, FLOAT_MAX_INTEGER
+    check_random_solarize, check_soft_dvpp_decode_random_crop_resize_jpeg, check_positive_degrees, FLOAT_MAX_INTEGER, \
+    check_cut_mix_batch_c, check_posterize
 
 DE_C_INTER_MODE = {Inter.NEAREST: cde.InterpolationMode.DE_INTER_NEAREST_NEIGHBOUR,
                    Inter.LINEAR: cde.InterpolationMode.DE_INTER_LINEAR,
@@ -59,6 +60,9 @@ DE_C_BORDER_TYPE = {Border.CONSTANT: cde.BorderType.DE_BORDER_CONSTANT,
                     Border.EDGE: cde.BorderType.DE_BORDER_EDGE,
                     Border.REFLECT: cde.BorderType.DE_BORDER_REFLECT,
                     Border.SYMMETRIC: cde.BorderType.DE_BORDER_SYMMETRIC}
+
+DE_C_IMAGE_BATCH_FORMAT = {ImageBatchFormat.NHWC: cde.ImageBatchFormat.DE_IMAGE_BATCH_FORMAT_NHWC,
+                           ImageBatchFormat.NCHW: cde.ImageBatchFormat.DE_IMAGE_BATCH_FORMAT_NCHW}
 
 
 def parse_padding(padding):
@@ -94,16 +98,15 @@ class AutoContrast(cde.AutoContrastOp):
 class RandomSharpness(cde.RandomSharpnessOp):
     """
     Adjust the sharpness of the input image by a fixed or random degree. degree of 0.0 gives a blurred image,
-            a degree of 1.0 gives the original image, and a degree of 2.0 gives a sharpened image.
+    a degree of 1.0 gives the original image, and a degree of 2.0 gives a sharpened image.
 
     Args:
-        degrees (sequence): Range of random sharpness adjustment degrees.
-            it should be in (min, max) format. If min=max, then it is a
-            single fixed magnitude operation (default = (0.1, 1.9)).
+        degrees (tuple, optional): Range of random sharpness adjustment degrees. It should be in (min, max) format.
+            If min=max, then it is a single fixed magnitude operation (default = (0.1, 1.9)).
 
     Raises:
         TypeError : If degrees is not a list or tuple.
-        ValueError: If degrees is not positive.
+        ValueError: If degrees is negative.
         ValueError: If degrees is in (max, min) format instead of (min, max).
 
     Examples:
@@ -143,6 +146,33 @@ class Decode(cde.DecodeOp):
         super().__init__(self.rgb)
 
 
+class CutMixBatch(cde.CutMixBatchOp):
+    """
+    Apply CutMix transformation on input batch of images and labels.
+    Note that you need to make labels into one-hot format and batch before calling this function.
+
+    Args:
+        image_batch_format (Image Batch Format): The method of padding. Can be any of
+            [ImageBatchFormat.NHWC, ImageBatchFormat.NCHW]
+        alpha (float, optional): hyperparameter of beta distribution (default = 1.0).
+        prob (float, optional): The probability by which CutMix is applied to each image (default = 1.0).
+
+    Examples:
+        >>> one_hot_op = data.OneHot(num_classes=10)
+        >>> data = data.map(input_columns=["label"], operations=one_hot_op)
+        >>> cutmix_batch_op = vision.CutMixBatch(ImageBatchFormat.NHWC, 1.0, 0.5)
+        >>> data = data.batch(5)
+        >>> data = data.map(input_columns=["image", "label"], operations=cutmix_batch_op)
+    """
+
+    @check_cut_mix_batch_c
+    def __init__(self, image_batch_format, alpha=1.0, prob=1.0):
+        self.image_batch_format = image_batch_format.value
+        self.alpha = alpha
+        self.prob = prob
+        super().__init__(DE_C_IMAGE_BATCH_FORMAT[image_batch_format], alpha, prob)
+
+
 class CutOut(cde.CutOutOp):
     """
     Randomly cut (mask) out a given number of square patches from the input Numpy image array.
@@ -168,7 +198,7 @@ class MixUpBatch(cde.MixUpBatchOp):
     Note that you need to make labels into one-hot format and batch before calling this function.
 
     Args:
-        alpha (float): hyperparameter of beta distribution (default = 1.0).
+        alpha (float, optional): hyperparameter of beta distribution (default = 1.0).
 
     Examples:
         >>> one_hot_op = data.OneHot(num_classes=10)
@@ -202,17 +232,22 @@ class Normalize(cde.NormalizeOp):
 
 class RandomAffine(cde.RandomAffineOp):
     """
-    Apply Random affine transformation to the input PIL image.
+    Apply Random affine transformation to the input image.
 
     Args:
         degrees (int or float or sequence): Range of the rotation degrees.
             If degrees is a number, the range will be (-degrees, degrees).
             If degrees is a sequence, it should be (min, max).
-        translate (sequence, optional): Sequence (tx, ty) of maximum translation in
+        translate (sequence, optional): Sequence (tx_min, tx_max, ty_min, ty_max) of minimum/maximum translation in
             x(horizontal) and y(vertical) directions (default=None).
             The horizontal and vertical shift is selected randomly from the range:
-            (-tx*width, tx*width) and (-ty*height, ty*height), respectively.
-            If None, no translations gets applied.
+            (tx_min*width, tx_max*width) and (ty_min*height, ty_max*height), respectively.
+            If a tuple or list of size 2, then a translate parallel to the x axis in the range of
+            (translate[0], translate[1]) is applied.
+            If a tuple of list of size 4, then a translate parallel to x axis in the range of
+            (translate[0], translate[1]) and a translate parallel to y axis in the range of
+            (translate[2], translate[3]) are applied.
+            If None, no translation is applied.
         scale (sequence, optional): Scaling factor interval (default=None, original scale is used).
         shear (int or float or sequence, optional): Range of shear factor (default=None).
             If a number 'shear', then a shear parallel to the x axis in the range of (-shear, +shear) is applied.
@@ -232,21 +267,23 @@ class RandomAffine(cde.RandomAffineOp):
             - Inter.BICUBIC, means resample method is bicubic interpolation.
 
         fill_value (tuple or int, optional): Optional fill_value to fill the area outside the transform
-            in the output image. Used only in Pillow versions > 5.0.0 (default=0, filling is performed).
+            in the output image. There must be three elements in tuple and the value of single element is [0, 255].
+            Used only in Pillow versions > 5.0.0 (default=0, filling is performed).
 
     Raises:
         ValueError: If degrees is negative.
-        ValueError: If translation value is not between 0 and 1.
+        ValueError: If translation value is not between -1 and 1.
         ValueError: If scale is not positive.
         ValueError: If shear is a number but is not positive.
         TypeError: If degrees is not a number or a list or a tuple.
             If degrees is a list or tuple, its length is not 2.
-        TypeError: If translate is specified but is not list or a tuple of length 2.
+        TypeError: If translate is specified but is not list or a tuple of length 2 or 4.
         TypeError: If scale is not a list or tuple of length 2.''
         TypeError: If shear is not a list or tuple of length 2 or 4.
+        TypeError: If fill_value is not a single integer or a 3-tuple.
 
     Examples:
-        >>> c_transform.RandomAffine(degrees=15, translate=(0.1, 0.1), scale=(0.9, 1.1))
+        >>> c_transform.RandomAffine(degrees=15, translate=(-0.1, 0.1, 0, 0), scale=(0.9, 1.1))
     """
 
     @check_random_affine
@@ -269,7 +306,7 @@ class RandomAffine(cde.RandomAffineOp):
 
         # translation
         if translate is None:
-            translate = (0.0, 0.0)
+            translate = (0.0, 0.0, 0.0, 0.0)
 
         # scale
         if scale is None:
@@ -331,7 +368,7 @@ class RandomCrop(cde.RandomCropOp):
             padding = (0, 0, 0, 0)
         else:
             padding = parse_padding(padding)
-        if isinstance(fill_value, int):  # temporary fix
+        if isinstance(fill_value, int):
             fill_value = tuple([fill_value] * 3)
         border_type = DE_C_BORDER_TYPE[padding_mode]
 
@@ -386,7 +423,7 @@ class RandomCropWithBBox(cde.RandomCropWithBBoxOp):
         else:
             padding = parse_padding(padding)
 
-        if isinstance(fill_value, int):  # temporary fix
+        if isinstance(fill_value, int):
             fill_value = tuple([fill_value] * 3)
         border_type = DE_C_BORDER_TYPE[padding_mode]
 
@@ -425,6 +462,26 @@ class RandomHorizontalFlipWithBBox(cde.RandomHorizontalFlipWithBBoxOp):
     def __init__(self, prob=0.5):
         self.prob = prob
         super().__init__(prob)
+
+
+class RandomPosterize(cde.RandomPosterizeOp):
+    """
+    Reduce the number of bits for each color channel.
+
+    Args:
+        bits (sequence or int, optional): Range of random posterize to compress image.
+            bits values should always be in range of [1,8], and include at
+            least one integer values in the given range. It should be in
+            (min, max) or integer format. If min=max, then it is a single fixed
+            magnitude operation (default=[4,8]).
+    """
+
+    @check_posterize
+    def __init__(self, bits=(8, 8)):
+        self.bits = bits
+        if isinstance(bits, int):
+            bits = (bits, bits)
+        super().__init__(bits)
 
 
 class RandomVerticalFlip(cde.RandomVerticalFlipOp):
@@ -498,9 +555,8 @@ class Resize(cde.ResizeOp):
         self.interpolation = interpolation
         interpoltn = DE_C_INTER_MODE[interpolation]
         if isinstance(size, int):
-            super().__init__(size, interpolation=interpoltn)
-        else:
-            super().__init__(*size, interpoltn)
+            size = (size, 0)
+        super().__init__(*size, interpoltn)
 
 
 class ResizeWithBBox(cde.ResizeWithBBoxOp):
@@ -528,9 +584,8 @@ class ResizeWithBBox(cde.ResizeWithBBoxOp):
         self.interpolation = interpolation
         interpoltn = DE_C_INTER_MODE[interpolation]
         if isinstance(size, int):
-            super().__init__(size, interpolation=interpoltn)
-        else:
-            super().__init__(*size, interpoltn)
+            size = (size, 0)
+        super().__init__(*size, interpoltn)
 
 
 class RandomResizedCropWithBBox(cde.RandomCropAndResizeWithBBoxOp):
@@ -541,9 +596,9 @@ class RandomResizedCropWithBBox(cde.RandomCropAndResizeWithBBoxOp):
         size (Union[int, sequence]): The size of the output image.
             If size is an int, a square crop of size (size, size) is returned.
             If size is a sequence of length 2, it should be (height, width).
-        scale (tuple, optional): Range (min, max) of respective size of the original
+        scale (tuple, optional): Range [min, max) of respective size of the original
             size to be cropped (default=(0.08, 1.0)).
-        ratio (tuple, optional): Range (min, max) of aspect ratio to be cropped
+        ratio (tuple, optional): Range [min, max) of aspect ratio to be cropped
             (default=(3. / 4., 4. / 3.)).
         interpolation (Inter mode, optional): Image interpolation mode (default=Inter.BILINEAR).
             It can be any of [Inter.BILINEAR, Inter.NEAREST, Inter.BICUBIC].
@@ -580,9 +635,9 @@ class RandomResizedCrop(cde.RandomCropAndResizeOp):
         size (Union[int, sequence]): The size of the output image.
             If size is an int, a square crop of size (size, size) is returned.
             If size is a sequence of length 2, it should be (height, width).
-        scale (tuple, optional): Range (min, max) of respective size of the original
+        scale (tuple, optional): Range [min, max) of respective size of the original
             size to be cropped (default=(0.08, 1.0)).
-        ratio (tuple, optional): Range (min, max) of aspect ratio to be cropped
+        ratio (tuple, optional): Range [min, max) of aspect ratio to be cropped
             (default=(3. / 4., 4. / 3.)).
         interpolation (Inter mode, optional): Image interpolation mode (default=Inter.BILINEAR).
             It can be any of [Inter.BILINEAR, Inter.NEAREST, Inter.BICUBIC].
@@ -632,17 +687,18 @@ class CenterCrop(cde.CenterCropOp):
 class RandomColor(cde.RandomColorOp):
     """
     Adjust the color of the input image by a fixed or random degree.
+    This operation works only with 3-channel color images.
 
     Args:
-         degrees (sequence): Range of random color adjustment degrees.
+         degrees (sequence, optional): Range of random color adjustment degrees.
             It should be in (min, max) format. If min=max, then it is a
             single fixed magnitude operation (default=(0.1,1.9)).
-            Works with 3-channel color images.
     """
 
     @check_positive_degrees
     def __init__(self, degrees=(0.1, 1.9)):
         super().__init__(*degrees)
+
 
 class RandomColorAdjust(cde.RandomColorAdjustOp):
     """
@@ -727,7 +783,7 @@ class RandomRotation(cde.RandomRotationOp):
             degrees = (-degrees, degrees)
         if center is None:
             center = (-1, -1)
-        if isinstance(fill_value, int):  # temporary fix
+        if isinstance(fill_value, int):
             fill_value = tuple([fill_value] * 3)
         interpolation = DE_C_INTER_MODE[resample]
         super().__init__(*degrees, *center, interpolation, expand, *fill_value)
@@ -764,9 +820,8 @@ class RandomResize(cde.RandomResizeOp):
     def __init__(self, size):
         self.size = size
         if isinstance(size, int):
-            super().__init__(size)
-        else:
-            super().__init__(*size)
+            size = (size, 0)
+        super().__init__(*size)
 
 
 class RandomResizeWithBBox(cde.RandomResizeWithBBoxOp):
@@ -785,9 +840,8 @@ class RandomResizeWithBBox(cde.RandomResizeWithBBoxOp):
     def __init__(self, size):
         self.size = size
         if isinstance(size, int):
-            super().__init__(size)
-        else:
-            super().__init__(*size)
+            size = (size, 0)
+        super().__init__(*size)
 
 
 class HWC2CHW(cde.ChannelSwapOp):
@@ -801,12 +855,12 @@ class RandomCropDecodeResize(cde.RandomCropDecodeResizeOp):
     Equivalent to RandomResizedCrop, but crops before decodes.
 
     Args:
-        size (Union[int, sequence], optional): The size of the output image.
+        size (Union[int, sequence]): The size of the output image.
             If size is an int, a square crop of size (size, size) is returned.
             If size is a sequence of length 2, it should be (height, width).
-        scale (tuple, optional): Range (min, max) of respective size of the
+        scale (tuple, optional): Range [min, max) of respective size of the
             original size to be cropped (default=(0.08, 1.0)).
-        ratio (tuple, optional): Range (min, max) of aspect ratio to be
+        ratio (tuple, optional): Range [min, max) of aspect ratio to be
             cropped (default=(3. / 4., 4. / 3.)).
         interpolation (Inter mode, optional): Image interpolation mode (default=Inter.BILINEAR).
             It can be any of [Inter.BILINEAR, Inter.NEAREST, Inter.BICUBIC].
@@ -849,7 +903,7 @@ class Pad(cde.PadOp):
         fill_value (Union[int, tuple], optional): The pixel intensity of the borders if
             the padding_mode is Border.CONSTANT (default=0). If it is a 3-tuple, it is used to
             fill R, G, B channels respectively.
-        padding_mode (Border mode): The method of padding (default=Border.CONSTANT). Can be any of
+        padding_mode (Border mode, optional): The method of padding (default=Border.CONSTANT). Can be any of
             [Border.CONSTANT, Border.EDGE, Border.REFLECT, Border.SYMMETRIC].
 
             - Border.CONSTANT, means it fills the border with constant values.
@@ -866,7 +920,7 @@ class Pad(cde.PadOp):
     @check_pad
     def __init__(self, padding, fill_value=0, padding_mode=Border.CONSTANT):
         padding = parse_padding(padding)
-        if isinstance(fill_value, int):  # temporary fix
+        if isinstance(fill_value, int):
             fill_value = tuple([fill_value] * 3)
         padding_mode = DE_C_BORDER_TYPE[padding_mode]
 
@@ -932,6 +986,9 @@ class SoftDvppDecodeResizeJpeg(cde.SoftDvppDecodeResizeJpegOp):
     When training, the DVPP of the ascend chip is not used,
     and the DVPP of the ascend chip is used during inference,
     and the accuracy of inference is lower than the accuracy of training.
+    And the input image size should be in range [32*32, 8192*8192].
+    The zoom-out and zoom-in multiples of the image length and width should in range [1/32, 16].
+    Only images with an even resolution can be output. The output of odd resolution is not supported.
 
     Args:
         size (Union[int, sequence]): The output size of the resized image.
@@ -943,7 +1000,7 @@ class SoftDvppDecodeResizeJpeg(cde.SoftDvppDecodeResizeJpegOp):
     @check_resize
     def __init__(self, size):
         if isinstance(size, int):
-            size = (size, size)
+            size = (size, 0)
         self.size = size
         super().__init__(*size)
 
@@ -954,14 +1011,17 @@ class SoftDvppDecodeRandomCropResizeJpeg(cde.SoftDvppDecodeRandomCropResizeJpegO
     ascend series chip DVPP module.
 
     The usage scenario is consistent with SoftDvppDecodeReiszeJpeg.
+    And the input image size should be in range [32*32, 8192*8192].
+    The zoom-out and zoom-in multiples of the image length and width should in range [1/32, 16].
+    Only images with an even resolution can be output. The output of odd resolution is not supported.
 
     Args:
-        size (Union[int, sequence], optional): The size of the output image.
+        size (Union[int, sequence]): The size of the output image.
             If size is an int, a square crop of size (size, size) is returned.
             If size is a sequence of length 2, it should be (height, width).
-        scale (tuple, optional): Range (min, max) of respective size of the
+        scale (tuple, optional): Range [min, max) of respective size of the
             original size to be cropped (default=(0.08, 1.0)).
-        ratio (tuple, optional): Range (min, max) of aspect ratio to be
+        ratio (tuple, optional): Range [min, max) of aspect ratio to be
             cropped (default=(3. / 4., 4. / 3.)).
         max_attempts (int, optional): The maximum number of attempts to propose a valid crop_area (default=10).
             If exceeded, fall back to use center_crop instead.
@@ -983,13 +1043,11 @@ class RandomSolarize(cde.RandomSolarizeOp):
     Invert all pixel values above a threshold.
 
     Args:
-        threshold (sequence): Range of random solarize threshold.
-        Threshold values should always be in range of [0, 255], and
-        include at least one integer value in the given range and
-        be in (min, max) format. If min=max, then it is a single
-        fixed magnitude operation (default=(0, 255)).
+        threshold (tuple, optional): Range of random solarize threshold. Threshold values should always be
+            in range of [0, 255], and include at least one integer value in the given range and
+            be in (min, max) format. If min=max, then it is a single fixed magnitude operation (default=(0, 255)).
     """
 
     @check_random_solarize
     def __init__(self, threshold=(0, 255)):
-        super().__init__(*threshold)
+        super().__init__(threshold)

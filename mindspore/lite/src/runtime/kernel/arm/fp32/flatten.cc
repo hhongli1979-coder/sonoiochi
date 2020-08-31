@@ -17,7 +17,7 @@
 #include "src/runtime/kernel/arm/fp32/flatten.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "src/runtime/kernel/arm/nnacl/flatten.h"
+#include "nnacl/flatten.h"
 #include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
@@ -28,19 +28,16 @@ using mindspore::schema::PrimitiveType_Flatten;
 
 namespace mindspore::kernel {
 int FlattenCPUKernel::Init() {
-  if (context_->infer_shape_interrupt_ && !context_->running_) {
-    set_need_reinit();
+  if (!InferShapeDone()) {
     return RET_OK;
   }
-
-  ReSize();
-  return RET_OK;
+  return ReSize();
 }
 
 int FlattenCPUKernel::ReSize() {
   auto output_shape = out_tensors_[0]->shape();
   flatten_param_->size = sizeof(float);
-  for (int i = 0; i < output_shape.size(); i++) {
+  for (size_t i = 0; i < output_shape.size(); i++) {
     flatten_param_->size *= output_shape[i];
   }
   return RET_OK;
@@ -61,7 +58,8 @@ int FlattenCPUKernel::Run() {
 kernel::LiteKernel *CpuFlattenFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
                                                 const std::vector<lite::tensor::Tensor *> &outputs,
                                                 OpParameter *opParameter, const lite::Context *ctx,
-                                                const kernel::KernelKey &desc, const lite::Primitive *primitive) {
+                                                const kernel::KernelKey &desc,
+                                                const mindspore::lite::PrimitiveC *primitive) {
   MS_ASSERT(opParameter != nullptr);
   if (opParameter == nullptr) {
     MS_LOG(ERROR) << "Create kernel failed, opParameter is nullptr, type: PrimitiveType_Flatten. ";

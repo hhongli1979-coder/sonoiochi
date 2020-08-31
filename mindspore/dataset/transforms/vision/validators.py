@@ -19,10 +19,10 @@ from functools import wraps
 import numpy as np
 from mindspore._c_dataengine import TensorOp
 
-from .utils import Inter, Border
+from .utils import Inter, Border, ImageBatchFormat
 from ...core.validator_helpers import check_value, check_uint8, FLOAT_MAX_INTEGER, check_pos_float32, \
     check_2tuple, check_range, check_positive, INT32_MAX, parse_user_args, type_check, type_check_list, \
-    check_tensor_op, UINT8_MAX
+    check_tensor_op, UINT8_MAX, check_value_normalize_std
 
 
 def check_crop_size(size):
@@ -35,6 +35,21 @@ def check_crop_size(size):
             check_value(value, (1, FLOAT_MAX_INTEGER))
     else:
         raise TypeError("Size should be a single integer or a list/tuple (h, w) of length 2.")
+
+
+def check_cut_mix_batch_c(method):
+    """Wrapper method to check the parameters of CutMixBatch."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [image_batch_format, alpha, prob], _ = parse_user_args(method, *args, **kwargs)
+        type_check(image_batch_format, (ImageBatchFormat,), "image_batch_format")
+        check_pos_float32(alpha)
+        check_positive(alpha, "alpha")
+        check_value(prob, [0, 1], "prob")
+        return method(self, *args, **kwargs)
+
+    return new_method
 
 
 def check_resize_size(size):
@@ -54,6 +69,7 @@ def check_mix_up_batch_c(method):
     @wraps(method)
     def new_method(self, *args, **kwargs):
         [alpha], _ = parse_user_args(method, *args, **kwargs)
+        check_positive(alpha, "alpha")
         check_pos_float32(alpha)
 
         return method(self, *args, **kwargs)
@@ -76,7 +92,7 @@ def check_normalize_py_param(mean, std):
     for mean_value in mean:
         check_value(mean_value, [0., 1.], "mean_value")
     for std_value in std:
-        check_value(std_value, [0., 1.], "std_value")
+        check_value_normalize_std(std_value, [0., 1.], "std_value")
 
 
 def check_fill_value(fill_value):
@@ -143,6 +159,28 @@ def check_crop(method):
         [size], _ = parse_user_args(method, *args, **kwargs)
         check_crop_size(size)
 
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_posterize(method):
+    """"A wrapper that wraps a parameter checker to the original function(posterize operation)."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [bits], _ = parse_user_args(method, *args, **kwargs)
+        if bits is not None:
+            type_check(bits, (list, tuple, int), "bits")
+        if isinstance(bits, int):
+            check_value(bits, [1, 8])
+        if isinstance(bits, (list, tuple)):
+            if len(bits) != 2:
+                raise TypeError("Size of bits should be a single integer or a list/tuple (min, max) of length 2.")
+            for item in bits:
+                check_uint8(item, "bits")
+            # also checks if min <= max
+            check_range(bits, [1, 8])
         return method(self, *args, **kwargs)
 
     return new_method
@@ -483,18 +521,21 @@ def check_random_affine(method):
         check_degrees(degrees)
 
         if translate is not None:
-            if type_check(translate, (list, tuple), "translate"):
-                type_check_list(translate, (int, float), "translate")
-            if len(translate) != 2:
-                raise TypeError("translate should be a list or tuple of length 2.")
+            type_check(translate, (list, tuple), "translate")
+            type_check_list(translate, (int, float), "translate")
+            if len(translate) != 2 and len(translate) != 4:
+                raise TypeError("translate should be a list or tuple of length 2 or 4.")
             for i, t in enumerate(translate):
-                check_value(t, [0.0, 1.0], "translate at {0}".format(i))
+                check_value(t, [-1.0, 1.0], "translate at {0}".format(i))
 
         if scale is not None:
             type_check(scale, (tuple, list), "scale")
+            type_check_list(scale, (int, float), "scale")
             if len(scale) == 2:
                 for i, s in enumerate(scale):
                     check_positive(s, "scale[{}]".format(i))
+                if scale[0] > scale[1]:
+                    raise ValueError("Input scale[1] must be equal to or greater than scale[0].")
             else:
                 raise TypeError("scale should be a list or tuple of length 2.")
 
@@ -503,8 +544,14 @@ def check_random_affine(method):
             if isinstance(shear, numbers.Number):
                 check_positive(shear, "shear")
             else:
+                type_check_list(shear, (int, float), "shear")
                 if len(shear) not in (2, 4):
                     raise TypeError("shear must be of length 2 or 4.")
+                if len(shear) == 2 and shear[0] > shear[1]:
+                    raise ValueError("Input shear[1] must be equal to or greater than shear[0]")
+                if len(shear) == 4 and (shear[0] > shear[1] or shear[2] > shear[3]):
+                    raise ValueError("Input shear[1] must be equal to or greater than shear[0] and "
+                                     "shear[3] must be equal to or greater than shear[2].")
 
         type_check(resample, (Inter,), "resample")
 

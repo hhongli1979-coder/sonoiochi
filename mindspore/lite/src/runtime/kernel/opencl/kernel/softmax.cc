@@ -22,8 +22,8 @@
 #include "src/runtime/opencl/opencl_runtime.h"
 #include "src/runtime/kernel/opencl/utils.h"
 #ifndef PROGRAM_WITH_IL
-#include "src/runtime/kernel/opencl/cl/fp32/softmax.cl.inc"
-#include "src/runtime/kernel/opencl/cl/fp32/softmax1x1.cl.inc"
+#include "src/runtime/kernel/opencl/cl/softmax.cl.inc"
+#include "src/runtime/kernel/opencl/cl/softmax1x1.cl.inc"
 #endif
 
 using mindspore::kernel::KERNEL_ARCH::kGPU;
@@ -33,7 +33,7 @@ using mindspore::schema::PrimitiveType_SoftMax;
 namespace mindspore::kernel {
 
 std::vector<float> SoftmaxOpenCLKernel::GetMaskForLastChannel(int channels) {
-  std::vector<float> mask{4, 0.0f};
+  std::vector<float> mask{0.0f, 0.0f, 0.0f, 0.0f};
   const int reminder = channels % 4 == 0 ? 4 : channels % 4;
   for (int i = 0; i < reminder; ++i) {
     mask[i] = 1.0f;
@@ -88,9 +88,12 @@ int SoftmaxOpenCLKernel::GetImageSize(size_t idx, std::vector<size_t> *img_size)
 int SoftmaxOpenCLKernel::Init() {
   std::string kernel_name = "SoftMax";
   std::string program_name = "SoftMax";
-  std::string source = softmax_source_fp32;
+  std::string source = softmax_source;
   runtime_ = lite::opencl::OpenCLRuntime::GetInstance();
-
+  // framework not set this param yet! just use default.
+  if (parameter_->axis_ == -1) {
+    parameter_->axis_ = 1;
+  }
   if (in_tensors_[0]->shape().size() == 4 && parameter_->axis_ == 3) {
     // support 4d tensor
     onexone_flag_ = false;
@@ -98,15 +101,18 @@ int SoftmaxOpenCLKernel::Init() {
     // support 2d tensor
     kernel_name += "1x1";
     program_name += "1x1";
-    source = softmax1x1_source_fp32;
+    source = softmax1x1_source;
     onexone_flag_ = true;
   } else {
     MS_LOG(EXCEPTION) << "Init `Softmax` kernel failed: Unsupported axis: " << parameter_->axis_;
   }
 #ifdef PROGRAM_WITH_IL
-  runtime_->CreateKernelFromIL(kernel_(), kernel_name);
+  kernel_ = ocl_runtime->GetKernelFromBinary(kernel_name);
 #else
-  if (mem_type_ == MEM_TYPE::BUF) {
+  if (!is_image_out_) {
+    out_mem_type_ = OpenCLMemType::BUF;
+  }
+  if (out_mem_type_ == OpenCLMemType::BUF) {
     kernel_name += "_BUF";
     program_name += "_BUF";
   } else {
@@ -115,9 +121,16 @@ int SoftmaxOpenCLKernel::Init() {
   }
   std::set<std::string> build_options;
   runtime_->LoadSource(program_name, source);
-  out_tensors_[0]->SetFormat(schema::Format_NHWC4);
   runtime_->BuildKernel(kernel_, program_name, kernel_name, build_options);
 #endif
+  in_ori_format_ = in_tensors_[0]->GetFormat();
+  in_tensors_[0]->SetFormat(schema::Format_NHWC4);
+  out_ori_format_ = out_tensors_[0]->GetFormat();
+  out_tensors_[0]->SetFormat(schema::Format_NHWC4);
+  if (!is_image_out_) {
+    out_ori_format_ = schema::Format_NC;
+    out_tensors_[0]->SetFormat(schema::Format_NC);
+  }
   MS_LOG(DEBUG) << kernel_name << " Init Done!";
   return lite::RET_OK;
 }
@@ -157,17 +170,21 @@ int SoftmaxOpenCLKernel::Run() {
 kernel::LiteKernel *OpenCLSoftMaxKernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
                                                const std::vector<lite::tensor::Tensor *> &outputs,
                                                OpParameter *opParameter, const lite::Context *ctx,
-                                               const kernel::KernelKey &desc, const lite::Primitive *primitive) {
-  auto *kernel = new (std::nothrow)SoftmaxOpenCLKernel(reinterpret_cast<OpParameter *>(opParameter), inputs, outputs);
+                                               const kernel::KernelKey &desc,
+                                               const mindspore::lite::PrimitiveC *primitive) {
+  auto *kernel = new (std::nothrow) SoftmaxOpenCLKernel(reinterpret_cast<OpParameter *>(opParameter), inputs, outputs);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "kernel " << opParameter->name_ << "is nullptr.";
+    delete kernel;
     return nullptr;
   }
   if (inputs[0]->shape()[0] > 1) {
     MS_LOG(ERROR) << "Init `Softmax` kernel failed: Unsupported multi-batch.";
+    delete kernel;
+    return nullptr;
   }
   auto ret = kernel->Init();
-  if (0 != ret) {
+  if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init `Softmax` kernel failed!";
     delete kernel;
     return nullptr;
