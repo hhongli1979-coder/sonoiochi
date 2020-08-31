@@ -507,11 +507,9 @@ class Cell:
         """
         if hasattr(self, "_mindspore_flags"):
             if self._mindspore_flags.get('fp16'):
-                param.cast_type = mstype.float16
-            elif self._mindspore_flags.get('fp32'):
-                param.cast_type = mstype.float32
-            else:
-                param.cast_type = None
+                param.set_cast_dtype(mstype.float16)
+            if self._mindspore_flags.get('fp32'):
+                param.set_cast_dtype(mstype.float32)
         return param
 
     def insert_child_to_cell(self, child_name, child):

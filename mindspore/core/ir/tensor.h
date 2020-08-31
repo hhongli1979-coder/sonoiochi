@@ -269,6 +269,9 @@ class Tensor : public MetaTensor {
   std::vector<Axis> padding_type() const { return padding_type_; }
 
   std::string id() const { return id_; }
+  TypeId cast_type() {return cast_type_;}
+  void set_cast_type(TypeId type) {cast_type_ = type;}
+  TypePtr SetDtype(const TypePtr type_ptr);
 
   void SetNeedWait(bool need_wait) {
     if (event_ != nullptr) {
@@ -306,6 +309,7 @@ class Tensor : public MetaTensor {
   bool need_sync_{false};
   DeviceSyncPtr device_sync_{nullptr};
   std::vector<Axis> padding_type_;
+  TypeId cast_type_{kTypeUnknown};
 };
 using TensorPtr = std::shared_ptr<Tensor>;
 using TensorPtrList = std::vector<std::shared_ptr<Tensor>>;
