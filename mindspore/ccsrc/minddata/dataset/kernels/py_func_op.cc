@@ -64,20 +64,21 @@ Status PyFuncOp::Compute(const TensorRow &input, TensorRow *output) {
               MS_LOG(INFO) << "PyFunc execute time out";
               goto TimeoutError;
             }
+            // try casting to a numpy array
             if (!py::isinstance<py::array>(ret_py_ele)) {
-              goto ShapeMisMatch;
+              RETURN_IF_NOT_OK(ConvertOutputToNumPy(ret_py_ele, output));
+              continue;
             }
             std::shared_ptr<Tensor> out;
             RETURN_IF_NOT_OK(Tensor::CreateFromNpArray(ret_py_ele.cast<py::array>(), &out));
             output->push_back(out);
           }
         } else if (py::isinstance<py::array>(ret_py_obj)) {
-          // In case of a n-1 mapping, the return value will be a numpy array
           std::shared_ptr<Tensor> out;
           RETURN_IF_NOT_OK(Tensor::CreateFromNpArray(ret_py_obj.cast<py::array>(), &out));
           output->push_back(out);
         } else {
-          goto ShapeMisMatch;
+          RETURN_IF_NOT_OK(ConvertOutputToNumPy(ret_py_obj, output));
         }
       }
     } catch (const py::error_already_set &e) {
@@ -88,13 +89,19 @@ Status PyFuncOp::Compute(const TensorRow &input, TensorRow *output) {
 ComputeReturn:
   return ret;
 
-ShapeMisMatch:
-  ret = Status(StatusCode::kShapeMisMatch, "PyFunc should return a numpy array or a numpy array tuple");
-  goto ComputeReturn;
-
 TimeoutError:
   ret = Status(StatusCode::kTimeOut, "PyFunc execute time out");
   goto ComputeReturn;
+}
+Status PyFuncOp::ConvertOutputToNumPy(const py::object &ret_py_obj, TensorRow *output) {
+  try {
+    std::shared_ptr<Tensor> out;
+    RETURN_IF_NOT_OK(Tensor::CreateFromNpArray(ret_py_obj.cast<py::array>(), &out));
+    output->push_back(out);
+  } catch (const std::exception &e) {
+    RETURN_STATUS_UNEXPECTED("Unable to convert output from PyFunc to NumPy.");
+  }
+  return Status::OK();
 }
 
 Status PyFuncOp::CastOutput(const py::object &ret_py_obj, TensorRow *output) {

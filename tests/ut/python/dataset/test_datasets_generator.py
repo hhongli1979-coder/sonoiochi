@@ -26,6 +26,31 @@ def generator_1d():
         yield (np.array([i]),)
 
 
+def generator_1d_list():
+    for i in range(64):
+        yield ([i],)
+
+
+def generator_1d_scalar():
+    for i in range(64):
+        yield (i,)
+
+
+def generator_1d_list_str():
+    for i in range(64):
+        yield (["{}".format(i)],)
+
+
+def generator_1d_str():
+    for _ in range(64):
+        yield ("strings!",)
+
+
+def generator_1d_list_float():
+    for i in range(64):
+        yield ([float(i)],)
+
+
 class DatasetGenerator:
     def __init__(self):
         pass
@@ -49,6 +74,84 @@ def test_generator_0():
     i = 0
     for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):  # each data is a dictionary
         golden = np.array([i])
+        np.testing.assert_array_equal(item["data"], golden)
+        i = i + 1
+
+
+def test_generator_0_from_list():
+    """
+    Test 1D Generator
+    """
+    logger.info("Test 1D Generator : 0 - 63")
+
+    # apply dataset operations
+    data1 = ds.GeneratorDataset(generator_1d_list(), ["data"])
+
+    i = 0
+    for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):  # each data is a dictionary
+        golden = np.array([i])
+        np.testing.assert_array_equal(item["data"], golden)
+        i = i + 1
+
+
+def test_generator_0_from_scalars():
+    """
+    Test 1D Generator
+    """
+    logger.info("Test 1D Generator : 0 - 63")
+
+    # apply dataset operations
+    data1 = ds.GeneratorDataset(generator_1d_scalar(), ["data"])
+
+    i = 0
+    for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):  # each data is a dictionary
+        golden = np.array(i)
+        np.testing.assert_array_equal(item["data"], golden)
+        i = i + 1
+
+
+def test_generator_0_from_list_str():
+    """
+    Test 1D Generator
+    """
+    logger.info("Test 1D Generator : 0 - 63")
+
+    # apply dataset operations
+    data1 = ds.GeneratorDataset(generator_1d_list_str(), ["data"])
+
+    i = 0
+    for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):  # each data is a dictionary
+        golden = np.array(["{}".format(i)], dtype="S")
+        np.testing.assert_array_equal(item["data"], golden)
+        i = i + 1
+
+
+def test_generator_0_from_str():
+    """
+    Test 1D Generator
+    """
+    logger.info("Test 1D Generator : 0 - 63")
+
+    # apply dataset operations
+    data1 = ds.GeneratorDataset(generator_1d_str(), ["data"])
+
+    for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):  # each data is a dictionary
+        golden = np.array("strings!", dtype="S")
+        np.testing.assert_array_equal(item["data"], golden)
+
+
+def test_generator_0_from_list_float():
+    """
+    Test 1D Generator
+    """
+    logger.info("Test 1D Generator : 0 - 63")
+
+    # apply dataset operations
+    data1 = ds.GeneratorDataset(generator_1d_list_float(), ["data"])
+
+    i = 0
+    for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):  # each data is a dictionary
+        golden = np.array([i], dtype=np.float64)
         np.testing.assert_array_equal(item["data"], golden)
         i = i + 1
 
@@ -489,19 +592,6 @@ def test_generator_error_1():
 
 
 def test_generator_error_2():
-    def generator_np():
-        for i in range(64):
-            yield ({i},)
-
-    with pytest.raises(RuntimeError) as info:
-        data1 = ds.GeneratorDataset(generator_np, ["data"])
-        for _ in data1:
-            pass
-    print("========", str(info.value))
-    assert "Generator should return a tuple of numpy arrays" in str(info.value)
-
-
-def test_generator_error_3():
     with pytest.raises(ValueError) as info:
         # apply dataset operations
         data1 = ds.GeneratorDataset(generator_mc(2048), ["label", "image"])
@@ -513,7 +603,7 @@ def test_generator_error_3():
     assert "When (len(input_columns) != len(output_columns)), column_order must be specified." in str(info.value)
 
 
-def test_generator_error_4():
+def test_generator_error_3():
     with pytest.raises(RuntimeError) as info:
         # apply dataset operations
         data1 = ds.GeneratorDataset(generator_mc(2048), ["label", "image"])
@@ -766,7 +856,6 @@ if __name__ == "__main__":
     test_generator_error_1()
     test_generator_error_2()
     test_generator_error_3()
-    test_generator_error_4()
     test_generator_sequential_sampler()
     test_generator_distributed_sampler()
     test_generator_random_sampler()

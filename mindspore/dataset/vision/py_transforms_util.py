@@ -26,8 +26,6 @@ from PIL import Image, ImageOps, ImageEnhance, __version__
 from .utils import Inter
 from ..core.py_util_helpers import is_numpy
 
-augment_error_message = 'img should be PIL image. Got {}. Use Decode() for encoded data or ToPIL() for decoded data.'
-
 
 def is_pil(img):
     """
@@ -40,6 +38,14 @@ def is_pil(img):
         Bool, True if input is PIL image.
     """
     return isinstance(img, Image.Image)
+
+
+def convert_to_pil(img):
+    try:
+        return to_pil(img)
+    except Exception as err:
+        err.args = err.args + ("Conversion to PIL Image failed.",)
+        raise
 
 
 def normalize(img, mean, std):
@@ -163,8 +169,7 @@ def horizontal_flip(img):
     Returns:
         img (PIL image), Horizontally flipped image.
     """
-    if not is_pil(img):
-        raise TypeError(augment_error_message.format(type(img)))
+    img = convert_to_pil(img)
 
     return img.transpose(Image.FLIP_LEFT_RIGHT)
 
@@ -179,8 +184,7 @@ def vertical_flip(img):
     Returns:
         img (PIL image), Vertically flipped image.
     """
-    if not is_pil(img):
-        raise TypeError(augment_error_message.format(type(img)))
+    img = convert_to_pil(img)
 
     return img.transpose(Image.FLIP_TOP_BOTTOM)
 
@@ -197,8 +201,7 @@ def random_horizontal_flip(img, prob):
     Returns:
         img (PIL image), Converted image.
     """
-    if not is_pil(img):
-        raise TypeError(augment_error_message.format(type(img)))
+    img = convert_to_pil(img)
 
     if prob > random.random():
         img = horizontal_flip(img)
@@ -217,8 +220,7 @@ def random_vertical_flip(img, prob):
     Returns:
         img (PIL image), Converted image.
     """
-    if not is_pil(img):
-        raise TypeError(augment_error_message.format(type(img)))
+    img = convert_to_pil(img)
 
     if prob > random.random():
         img = vertical_flip(img)
@@ -240,8 +242,7 @@ def crop(img, top, left, height, width):
     Returns:
         img (PIL image), Cropped image.
     """
-    if not is_pil(img):
-        raise TypeError(augment_error_message.format(type(img)))
+    img = convert_to_pil(img)
 
     return img.crop((left, top, left + width, top + height))
 
@@ -261,8 +262,7 @@ def resize(img, size, interpolation=Inter.BILINEAR):
     Returns:
         img (PIL image), Resized image.
     """
-    if not is_pil(img):
-        raise TypeError(augment_error_message.format(type(img)))
+    img = convert_to_pil(img)
     if not (isinstance(size, int) or (isinstance(size, (list, tuple)) and len(size) == 2)):
         raise TypeError('Size should be a single number or a list/tuple (h, w) of length 2.'
                         'Got {}'.format(size))
@@ -296,8 +296,7 @@ def center_crop(img, size):
     Returns:
         img (PIL image), Cropped image.
     """
-    if not is_pil(img):
-        raise TypeError(augment_error_message.format(type(img)))
+    img = convert_to_pil(img)
 
     if isinstance(size, int):
         size = (size, size)
@@ -326,8 +325,7 @@ def random_resize_crop(img, size, scale, ratio, interpolation=Inter.BILINEAR, ma
     Returns:
         img (PIL image), Randomly cropped and resized image.
     """
-    if not is_pil(img):
-        raise TypeError(augment_error_message.format(type(img)))
+    img = convert_to_pil(img)
     if isinstance(size, int):
         size = (size, size)
     elif isinstance(size, (tuple, list)) and len(size) == 2:
@@ -411,8 +409,7 @@ def random_crop(img, size, padding, pad_if_needed, fill_value, padding_mode):
     Returns:
         PIL image, Cropped image.
     """
-    if not is_pil(img):
-        raise TypeError(augment_error_message.format(type(img)))
+    img = convert_to_pil(img)
     if isinstance(size, int):
         size = (size, size)
     elif isinstance(size, (tuple, list)) and len(size) == 2:
@@ -458,8 +455,7 @@ def adjust_brightness(img, brightness_factor):
     Returns:
         img (PIL image), Brightness adjusted image.
     """
-    if not is_pil(img):
-        raise TypeError(augment_error_message.format(type(img)))
+    img = convert_to_pil(img)
 
     enhancer = ImageEnhance.Brightness(img)
     img = enhancer.enhance(brightness_factor)
@@ -478,8 +474,7 @@ def adjust_contrast(img, contrast_factor):
     Returns:
         img (PIL image), Contrast adjusted image.
     """
-    if not is_pil(img):
-        raise TypeError(augment_error_message.format(type(img)))
+    img = convert_to_pil(img)
 
     enhancer = ImageEnhance.Contrast(img)
     img = enhancer.enhance(contrast_factor)
@@ -499,8 +494,7 @@ def adjust_saturation(img, saturation_factor):
     Returns:
         img (PIL image), Saturation adjusted image.
     """
-    if not is_pil(img):
-        raise TypeError(augment_error_message.format(type(img)))
+    img = convert_to_pil(img)
 
     enhancer = ImageEnhance.Color(img)
     img = enhancer.enhance(saturation_factor)
@@ -527,8 +521,7 @@ def adjust_hue(img, hue_factor):
     if not -0.5 <= image_hue_factor <= 0.5:
         raise ValueError('image_hue_factor {} is not in [-0.5, 0.5].'.format(image_hue_factor))
 
-    if not is_pil(image):
-        raise TypeError(augment_error_message.format(type(image)))
+    img = convert_to_pil(img)
 
     mode = image.mode
     if mode in {'L', '1', 'I', 'F'}:
@@ -587,8 +580,7 @@ def rotate(img, angle, resample, expand, center, fill_value):
 
     https://pillow.readthedocs.io/en/stable/reference/Image.html#PIL.Image.Image.rotate
     """
-    if not is_pil(img):
-        raise TypeError(augment_error_message.format(type(img)))
+    img = convert_to_pil(img)
 
     if isinstance(fill_value, int):
         fill_value = tuple([fill_value] * 3)
@@ -618,8 +610,7 @@ def random_color_adjust(img, brightness, contrast, saturation, hue):
     Returns:
         img (PIL image), Image after random adjustment of its color.
     """
-    if not is_pil(img):
-        raise TypeError(augment_error_message.format(type(img)))
+    img = convert_to_pil(img)
 
     def _input_to_factor(value, input_name, center=1, bound=(0, float('inf')), non_negative=True):
         if isinstance(value, numbers.Number):
@@ -684,8 +675,7 @@ def random_rotation(img, degrees, resample, expand, center, fill_value):
 
     https://pillow.readthedocs.io/en/stable/reference/Image.html#PIL.Image.Image.rotate
     """
-    if not is_pil(img):
-        raise TypeError(augment_error_message.format(type(img)))
+    img = convert_to_pil(img)
 
     if isinstance(degrees, numbers.Number):
         if degrees < 0:
@@ -715,8 +705,7 @@ def five_crop(img, size):
             img_tuple (tuple), a tuple of 5 PIL images
                 (top_left, top_right, bottom_left, bottom_right, center).
     """
-    if not is_pil(img):
-        raise TypeError(augment_error_message.format(type(img)))
+    img = convert_to_pil(img)
 
     if isinstance(size, int):
         size = (size, size)
@@ -757,8 +746,7 @@ def ten_crop(img, size, use_vertical_flip=False):
             (top_left, top_right, bottom_left, bottom_right, center) of original image +
             (top_left, top_right, bottom_left, bottom_right, center) of flipped image.
     """
-    if not is_pil(img):
-        raise TypeError(augment_error_message.format(type(img)))
+    img = convert_to_pil(img)
 
     if isinstance(size, int):
         size = (size, size)
@@ -790,8 +778,7 @@ def grayscale(img, num_output_channels):
     Returns:
         img (PIL image), grayscaled image.
     """
-    if not is_pil(img):
-        raise TypeError(augment_error_message.format(type(img)))
+    img = convert_to_pil(img)
 
     if num_output_channels == 1:
         img = img.convert('L')
@@ -835,8 +822,7 @@ def pad(img, padding, fill_value, padding_mode):
     Returns:
         img (PIL image), Padded image.
     """
-    if not is_pil(img):
-        raise TypeError(augment_error_message.format(type(img)))
+    img = convert_to_pil(img)
 
     if isinstance(padding, numbers.Number):
         top = bottom = left = right = padding
@@ -935,8 +921,7 @@ def perspective(img, start_points, end_points, interpolation=Inter.BICUBIC):
         res = np.linalg.lstsq(matrix_a, matrix_b, rcond=None)[0]
         return res.tolist()
 
-    if not is_pil(img):
-        raise TypeError(augment_error_message.format(type(img)))
+    img = convert_to_pil(img)
 
     coeffs = _input_to_coeffs(start_points, end_points)
     return img.transform(img.size, Image.PERSPECTIVE, coeffs, interpolation)
@@ -1348,8 +1333,7 @@ def random_color(img, degrees):
         img (PIL image), Color adjusted image.
     """
 
-    if not is_pil(img):
-        raise TypeError('img should be PIL image. Got {}'.format(type(img)))
+    img = convert_to_pil(img)
 
     v = (degrees[1] - degrees[0]) * random.random() + degrees[0]
     return ImageEnhance.Color(img).enhance(v)
@@ -1368,8 +1352,7 @@ def random_sharpness(img, degrees):
         img (PIL image), Sharpness adjusted image.
     """
 
-    if not is_pil(img):
-        raise TypeError('img should be PIL image. Got {}'.format(type(img)))
+    img = convert_to_pil(img)
 
     v = (degrees[1] - degrees[0]) * random.random() + degrees[0]
     return ImageEnhance.Sharpness(img).enhance(v)
@@ -1389,8 +1372,7 @@ def auto_contrast(img, cutoff, ignore):
 
     """
 
-    if not is_pil(img):
-        raise TypeError('img should be PIL image. Got {}'.format(type(img)))
+    img = convert_to_pil(img)
 
     return ImageOps.autocontrast(img, cutoff, ignore)
 
@@ -1407,8 +1389,7 @@ def invert_color(img):
 
     """
 
-    if not is_pil(img):
-        raise TypeError('img should be PIL image. Got {}'.format(type(img)))
+    img = convert_to_pil(img)
 
     return ImageOps.invert(img)
 
@@ -1425,8 +1406,7 @@ def equalize(img):
 
     """
 
-    if not is_pil(img):
-        raise TypeError('img should be PIL image. Got {}'.format(type(img)))
+    img = convert_to_pil(img)
 
     return ImageOps.equalize(img)
 

@@ -231,7 +231,7 @@ def check_compose_call(method):
         img = ba.arguments.get("args")
         if img is None:
             raise TypeError(
-                "Compose was called without an image. Fix invocation (avoid it being invoked as Compose([...])()).")
+                "Compose was called without arguments. Fix invocation (avoid it being invoked as Compose([...])()).")
         return method(self, *args, **kwargs)
 
     return new_method
