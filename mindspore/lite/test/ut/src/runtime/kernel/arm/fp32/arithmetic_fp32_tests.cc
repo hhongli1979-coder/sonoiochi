@@ -29,6 +29,23 @@ class TestArithmeticTestFp32 : public mindspore::CommonTest {
   TestArithmeticTestFp32() {}
 };
 
+TEST_F(TestArithmeticTestFp32, AddTest2) {
+  std::vector<float> in1 = {1, 2, 3};
+  std::vector<float> in2 = {4, 5, 6};
+  std::vector<float> correct_out = {5, 7, 9};
+  constexpr int kOutSize = 3;
+  float out[kOutSize];
+  auto correct_out_ptr = correct_out.data();
+  ElementAdd(in1.data(), in2.data(), out, in1.size());
+  std::cout << "out: ";
+  for (int i = 0; i < kOutSize; ++i) {
+    std::cout << out[i] << " ";
+  }
+  std::cout << "\n";
+  CompareOutputData(out, correct_out.data(), kOutSize, 0.00001);
+}
+
+
 TEST_F(TestArithmeticTestFp32, AddTest) {
   auto add_param = new ArithmeticParameter();
   add_param->ndim_ = 4;
