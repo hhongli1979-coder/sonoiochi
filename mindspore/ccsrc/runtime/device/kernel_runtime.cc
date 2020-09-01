@@ -819,6 +819,22 @@ void KernelRuntime::GenAddrCleanLaunchArgs(const CNodePtr &cnode, AddressPtrList
       kernel_inputs->emplace_back(workspace);
     }
   }
+
+  // set clean communication op input address
+  if (AnfAlgo::HasNodeAttr(kAttrAtomicOutputIndexForComm, cnode)) {
+    auto clean_output_index = AnfAlgo::GetNodeAttr<size_t>(cnode, kAttrAtomicOutputIndexForComm);
+    auto clean_output_sizes = AnfAlgo::GetNodeAttr<std::vector<size_t>>(cnode, kAttrAtomicAddMemSize);
+    auto device_address = AnfAlgo::GetOutputAddr(pre_node, clean_output_index);
+    kernel::AddressPtr input = std::make_shared<kernel::Address>();
+    MS_EXCEPTION_IF_NULL(input);
+    input->addr = device_address->ptr_;
+    MS_EXCEPTION_IF_NULL(input->addr);
+    input->size = clean_output_sizes.at(0);
+    kernel_inputs->emplace_back(input);
+
+    MS_LOG(INFO) << "AtomicAddClean clean : " << cnode->fullname_with_scope() << " output index :" << clean_output_index
+                 << " size: " << clean_output_sizes.at(0);
+  }
 }
 
 bool KernelRuntime::LaunchKernelMod(const session::KernelGraph &graph) {

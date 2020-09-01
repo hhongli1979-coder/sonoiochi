@@ -110,6 +110,22 @@ void TaskGenerator::LaunchAddrCleanKernel(const CNodePtr &anf_node_ptr, AddressP
       kernel_inputs->push_back(workspace);
     }
   }
+
+  // set clean communication op input address
+  if (AnfAlgo::HasNodeAttr(kAttrAtomicOutputIndexForComm, anf_node_ptr)) {
+    auto clean_output_index = AnfAlgo::GetNodeAttr<size_t>(anf_node_ptr, kAttrAtomicOutputIndexForComm);
+    auto clean_output_sizes = AnfAlgo::GetNodeAttr<std::vector<size_t>>(anf_node_ptr, kAttrAtomicAddMemSize);
+    auto device_address = AnfAlgo::GetOutputAddr(pre_node, clean_output_index);
+    kernel::AddressPtr input = std::make_shared<kernel::Address>();
+    MS_EXCEPTION_IF_NULL(input);
+    input->addr = device_address->ptr_;
+    MS_EXCEPTION_IF_NULL(input->addr);
+    input->size = clean_output_sizes.at(0);
+    kernel_inputs->emplace_back(input);
+
+    MS_LOG(INFO) << "AtomicAddClean clean : " << anf_node_ptr->fullname_with_scope() << " output index :" << clean_output_index
+                 << " size: " << clean_output_sizes.at(0);
+  }
   auto clear_mems = AnfAlgo::GetNodeAttr<std::vector<size_t>>(anf_node_ptr, kAttrAtomicAddMemSize);
   if (kernel_inputs->size() != clear_mems.size()) {
     MS_LOG(EXCEPTION) << "AtomicAddClean kernel inputs size not equal clear memory size,kerenl_inputs size:"
