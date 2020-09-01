@@ -607,8 +607,8 @@ bool TbeKernelBuild::GetIOSize(const nlohmann::json &kernel_json, std::vector<si
   }
   input_size_list->clear();
   output_size_list->clear();
-  GetInputSizeList(kernel_json, input_size_list, anf_node);
-  GetOutputSizeList(kernel_json, output_size_list, anf_node);
+  GetInputSizeList(kernel_json[kJOpInfo][kJInputs], input_size_list, anf_node);
+  GetOutputSizeList(kernel_json[kJOpInfo][kJOutputs], output_size_list, anf_node);
   return true;
 }
 
