@@ -388,10 +388,11 @@ table DeConv2D {
     hasBias: bool = false;
     activationType: ActivationType = 0;
 }
-table BNGradInput {
+table BNGrad {
     eps : float;
-    channels: int;
+    momentum: float;
 }
+
 table Scale {
     axis: int;
 }
