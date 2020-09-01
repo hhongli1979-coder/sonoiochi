@@ -15,11 +15,12 @@
 """
 Testing RandomPosterize op in DE
 """
+import numpy as np
 import mindspore.dataset as ds
 import mindspore.dataset.transforms.vision.c_transforms as c_vision
 from mindspore import log as logger
 from util import visualize_list, save_and_check_md5, \
-    config_get_set_seed, config_get_set_num_parallel_workers
+    config_get_set_seed, config_get_set_num_parallel_workers, diff_mse
 
 GENERATE_GOLDEN = False
 
@@ -27,9 +28,10 @@ DATA_DIR = ["../data/dataset/test_tf_file_3_images/train-0000-of-0001.data"]
 SCHEMA_DIR = "../data/dataset/test_tf_file_3_images/datasetSchema.json"
 
 
-def skip_test_random_posterize_op_c(plot=False, run_golden=True):
+def test_random_posterize_op_c(plot=False, run_golden=False):
     """
-    Test RandomPosterize in C transformations
+    Test RandomPosterize in C transformations (uses assertion on mse as using md5 could have jpeg decoding
+    inconsistencies)
     """
     logger.info("test_random_posterize_op_c")
 
@@ -57,6 +59,12 @@ def skip_test_random_posterize_op_c(plot=False, run_golden=True):
         image_posterize.append(image1)
         image_original.append(image2)
 
+    # check mse as md5 can be inconsistent.
+    # mse = 2.9668956 is calculated from
+    # a thousand runs of diff_mse(np.array(image_original), np.array(image_posterize)) that all produced the same mse.
+    # allow for an error of 0.0000005
+    assert abs(2.9668956 - diff_mse(np.array(image_original), np.array(image_posterize))) <= 0.0000005
+
     if run_golden:
         # check results with md5 comparison
         filename = "random_posterize_01_result_c.npz"
@@ -70,7 +78,7 @@ def skip_test_random_posterize_op_c(plot=False, run_golden=True):
     ds.config.set_num_parallel_workers(original_num_parallel_workers)
 
 
-def skip_test_random_posterize_op_fixed_point_c(plot=False, run_golden=True):
+def test_random_posterize_op_fixed_point_c(plot=False, run_golden=True):
     """
     Test RandomPosterize in C transformations with fixed point
     """
@@ -104,6 +112,47 @@ def skip_test_random_posterize_op_fixed_point_c(plot=False, run_golden=True):
 
     if plot:
         visualize_list(image_original, image_posterize)
+
+
+def test_random_posterize_default_c_md5(plot=False, run_golden=True):
+    """
+    Test RandomPosterize C Op (default params) with md5 comparison
+    """
+    logger.info("test_random_posterize_default_c_md5")
+    original_seed = config_get_set_seed(5)
+    original_num_parallel_workers = config_get_set_num_parallel_workers(1)
+    # define map operations
+    transforms1 = [
+        c_vision.Decode(),
+        c_vision.RandomPosterize()
+    ]
+
+    #  First dataset
+    data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
+    data1 = data1.map(input_columns=["image"], operations=transforms1)
+    #  Second dataset
+    data2 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
+    data2 = data2.map(input_columns=["image"], operations=[c_vision.Decode()])
+
+    image_posterize = []
+    image_original = []
+    for item1, item2 in zip(data1.create_dict_iterator(), data2.create_dict_iterator()):
+        image1 = item1["image"]
+        image2 = item2["image"]
+        image_posterize.append(image1)
+        image_original.append(image2)
+
+    if run_golden:
+        # check results with md5 comparison
+        filename = "random_posterize_01_default_result_c.npz"
+        save_and_check_md5(data1, filename, generate_golden=GENERATE_GOLDEN)
+
+    if plot:
+        visualize_list(image_original, image_posterize)
+
+    # Restore configuration
+    ds.config.set_seed(original_seed)
+    ds.config.set_num_parallel_workers(original_num_parallel_workers)
 
 
 def test_random_posterize_exception_bit():
@@ -142,6 +191,7 @@ def test_random_posterize_exception_bit():
         logger.info("Got an exception in DE: {}".format(str(e)))
         assert str(e) == "Size of bits should be a single integer or a list/tuple (min, max) of length 2."
 
+
 def test_rescale_with_random_posterize():
     """
     Test RandomPosterize: only support CV_8S/CV_8U
@@ -163,8 +213,10 @@ def test_rescale_with_random_posterize():
         logger.info("Got an exception in DE: {}".format(str(e)))
         assert "Input image data type can not be float" in str(e)
 
+
 if __name__ == "__main__":
-    skip_test_random_posterize_op_c(plot=True)
-    skip_test_random_posterize_op_fixed_point_c(plot=True)
+    test_random_posterize_op_c(plot=False, run_golden=False)
+    test_random_posterize_op_fixed_point_c(plot=False)
+    test_random_posterize_default_c_md5(plot=False)
     test_random_posterize_exception_bit()
     test_rescale_with_random_posterize()
