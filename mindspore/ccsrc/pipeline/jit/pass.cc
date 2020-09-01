@@ -34,6 +34,7 @@
 #include "frontend/optimizer/irpass.h"
 #include "frontend/optimizer/control_depend.h"
 #include "frontend/optimizer/graph_transform.h"
+#include "frontend/optimizer/merge_effect_depend.h"
 #include "frontend/parallel/step_parallel.h"
 #include "frontend/parallel/step_auto_parallel.h"
 #include "frontend/parallel/allreduce_fusion/step_allreduce_fusion.h"
@@ -329,15 +330,49 @@ bool PrepareGroup(const ResourcePtr &res) { return OptPassGroup(res, "opt_prepar
 
 bool OptPassRNGroup(const ResourcePtr &res) { return OptPassGroup(res, "renormal"); }
 
-bool AddControlDependPass(const ResourcePtr &res) {
+bool MergeEffectDependPass(const ResourcePtr &res) {
   FuncGraphPtr func_graph = res->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
 
+  // MS_LOG(ERROR) << func_graph->ToString() << " [effect flag]: " << func_graph->has_flag(GRAPH_FLAG_HAS_EFFECT);
+  // MS_LOG(ERROR) << func_graph->ToString() << " [effect flag]: " <<
+  // func_graph->has_flag(GRAPH_FLAG_EFFECT_PATIAL_ORDER);
+
+  /*
+  if (func_graph->has_flag(GRAPH_FLAG_EFFECT_PATIAL_ORDER)) {
+    // opt::MergeEffectDepend(func_graph);
+  }
+
+  // MS_LOG(ERROR) << "fg_total size: " << func_graph->func_graphs_used_total().size();
+  for (auto fg : func_graph->func_graphs_used_total()) {
+    MS_EXCEPTION_IF_NULL(fg);
+    // MS_LOG(ERROR) << fg->ToString() << " [effect flag total]: " << fg->has_flag(GRAPH_FLAG_HAS_EFFECT);
+    // MS_LOG(ERROR) << fg->ToString() << " [effect flag total]: " << fg->has_flag(GRAPH_FLAG_EFFECT_PATIAL_ORDER);
+
+    if (fg->has_flag(GRAPH_FLAG_EFFECT_PATIAL_ORDER)) {
+      // opt::MergeEffectDepend(fg);
+    }
+  }
+  */
+
+  opt::SignEffectFuncGraph(func_graph);
+
+  return true;
+}
+
+bool AddControlDependPass(const ResourcePtr &res) {
+  // MS_LOG(ERROR) << "AddControlDependPass start.";
+  FuncGraphPtr func_graph = res->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  // MS_LOG(ERROR) << func_graph->ToString() << " [opt effect flag]: " << func_graph->has_flag(GRAPH_FLAG_HAS_EFFECT);
+  // MS_LOG(ERROR) << func_graph->ToString() << " " << func_graph->has_flag(GRAPH_FLAG_EFFECT_PATIAL_ORDER);
   if (func_graph->has_flag(GRAPH_FLAG_EFFECT_PATIAL_ORDER)) {
     opt::AddControlDepend(func_graph);
   }
   for (auto fg : func_graph->func_graphs_used_total()) {
     MS_EXCEPTION_IF_NULL(fg);
+    // MS_LOG(ERROR) << fg->ToString() << " [opt effect flag]: " << fg->has_flag(GRAPH_FLAG_HAS_EFFECT);
+    // MS_LOG(ERROR) << fg->ToString() << " [opt effect flag]: " << fg->has_flag(GRAPH_FLAG_EFFECT_PATIAL_ORDER);
     if (fg->has_flag(GRAPH_FLAG_EFFECT_PATIAL_ORDER)) {
       opt::AddControlDepend(fg);
     }
@@ -424,12 +459,14 @@ std::vector<PassItem> kVmPasses = {{"simplify_data_structures", SimplifyDataStru
                                    {"tuple_transform", OptPassTransformGraphGroup},
                                    {"opt_graph_kernel_a", OptPassGraphKernelGroupA},
                                    {"opt_graph_kernel_b", OptPassGraphKernelGroupB},
+                                   {"merge_effect_depend", MergeEffectDependPass},
                                    {"add_control_depend", AddControlDependPass}};
 
 std::vector<PassItem> kGePasses = {{"simplify_data_structures", SimplifyDataStructuresPass},
                                    {"opt_a", OptPassAGroup},
                                    {"clean_after_opta", CleanAfterOptAPass},
                                    {"opt_b", OptPassBGroup},
+                                   {"merge_effect_depend", MergeEffectDependPass},
                                    {"add_control_depend", AddControlDependPass},
                                    {"opt_control", ControlGroup},
                                    {"opt_prepare", PrepareGroup},

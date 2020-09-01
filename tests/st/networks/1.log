@@ -1,0 +1,9 @@
+============================= test session starts ==============================
+platform linux -- Python 3.7.6, pytest-5.4.1, py-1.8.1, pluggy-0.13.1 -- /home/zhoupeng/miniconda3/bin/python
+cachedir: .pytest_cache
+rootdir: /home/zhoupeng/MyGit/mindspore
+collecting ... collected 0 items
+
+============================ no tests ran in 0.00s =============================
+ERROR: file not found: ./tests/st/networks/test_gpu_resnet.py::test_trainTensor_amp
+
