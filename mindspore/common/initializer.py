@@ -20,7 +20,6 @@ from functools import reduce
 import numpy as np
 from scipy.stats import truncnorm
 from mindspore import log as logger
-
 from . import dtype as mstype
 from .tensor import Tensor
 from .._c_expression import random_normal
@@ -389,7 +388,7 @@ class Normal(Initializer):
     def _initialize(self, arr):
         seed = np.random.get_state()[1][0]
         output_tensor = Tensor(np.zeros(arr.shape, dtype=np.float32))
-        random_normal(0, self.sigma, arr.shape, seed, output_tensor)
+        random_normal(self.sigma, arr.shape, seed, output_tensor)
         output_data = output_tensor.asnumpy()
         output_data *= self.sigma
         _assignment(arr, output_data)

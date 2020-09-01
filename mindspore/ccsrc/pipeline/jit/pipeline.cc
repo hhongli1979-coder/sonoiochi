@@ -908,7 +908,7 @@ bool InitExecDatasetVm(const std::string &queue_name, int64_t size, int64_t batc
   MS_LOG(DEBUG) << "InitDataSetVm End.";
   return true;
 }
-
+/*
 bool InitRandomNormal(float mean, float stddev, std::vector<int64_t> out_shape, int64_t seed,
                       const py::object &output_tensor) {
   if (out_shape.size() == 0) {
@@ -952,7 +952,7 @@ bool InitRandomNormal(float mean, float stddev, std::vector<int64_t> out_shape, 
   }
   return true;
 }
-
+*/
 void ResetOpId() { mindspore::id_generator::reset_id(); }
 
 void InitHccl() {
