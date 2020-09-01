@@ -80,8 +80,8 @@ lite::Primitive *TrainModelImpl::CopyPrimitive(const schema::Primitive *srcPrim)
       return new lite::Depend(const_cast<schema::Primitive *>(srcPrim));
     case schema::PrimitiveType_Flatten:
       return new lite::ReshapeGrad(const_cast<schema::Primitive *>(srcPrim));
-    case schema::PrimitiveType_BNGradInput:
-      return new lite::BNGradInput(const_cast<schema::Primitive *>(srcPrim));
+    case schema::PrimitiveType_BNGrad:
+      return new lite::BNGrad(const_cast<schema::Primitive *>(srcPrim));
     case schema::PrimitiveType_Conv2DGradFilter:
       return new lite::Conv2DGradFilter(const_cast<schema::Primitive *>(srcPrim));
     case schema::PrimitiveType_Conv2DGradInput:
