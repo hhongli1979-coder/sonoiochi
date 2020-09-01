@@ -64,6 +64,9 @@ std::string ReplaceInvalidJsonStr(const std::string &str) {
 }
 
 void AiCoreDynamicKernel::ParseCompileJson() {
+  if (!AnfAlgo::IsDynamicShape(cnode_ptr_)) {
+    return;
+  }
   if (!AnfAlgo::HasNodeAttr(kAttrCompileInfo, cnode_ptr_)) {
     MS_LOG(EXCEPTION) << "Get compile_info failed";
   }
