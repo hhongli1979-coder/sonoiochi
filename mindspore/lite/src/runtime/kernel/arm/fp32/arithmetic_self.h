@@ -54,9 +54,6 @@ class ArithmeticSelfCPUKernel : public LiteKernel {
       case PrimitiveType_Cos:
         arithmeticSelf_run_ = ElementCos;
         break;
-      case PrimitiveType_Exp:
-        arithmeticSelf_run_ = ElementExp;
-        break;
       case PrimitiveType_Log:
         arithmeticSelf_run_ = ElementLog;
         break;
