@@ -148,7 +148,7 @@ void AiCoreDynamicKernel::ComputeTiling() {
 void AiCoreDynamicKernel::AllocateWorkspace() {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  auto device_id = ms_context->device_id();
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   auto runtime_instance = KernelRuntimeManager::Instance().GetSingleKernelRuntime(kAscendDevice, device_id);
   MS_EXCEPTION_IF_NULL(runtime_instance);
 

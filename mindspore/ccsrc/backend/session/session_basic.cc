@@ -1322,7 +1322,6 @@ AnfNodePtr SessionBasic::FindPullNode(const AnfNodePtr &push_node, const std::ve
   return nullptr;
 }
 
-<<<<<<< HEAD
 GraphId SessionBasic::CompileGraphAsync(const AnfNodePtrList &lst, const AnfNodePtrList &outputs) {
   MS_EXCEPTION_IF_NULL(executor_);
   return executor_->CompileGraphAsync(shared_from_this(), lst, outputs);

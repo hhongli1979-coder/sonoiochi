@@ -660,7 +660,7 @@ bool AscendKernelRuntime::RunDynamicKernelAsync(const session::KernelGraph *grap
   }
 
   auto &async_profiler = AscendProfiler::GetInstance();
-  auto &rt_callback = CallbackManager::GetInstance();
+  auto &rt_callback = CallbackManager::GetInstance(stream_);
   rt_callback.Init();
   auto executors = iter->second;
   for (const auto &executor : executors) {
