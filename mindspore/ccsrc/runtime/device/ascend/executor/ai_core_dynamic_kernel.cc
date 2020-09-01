@@ -122,7 +122,7 @@ bool AiCoreDynamicKernel::UpdateArgs() {
   // Update workspace
   if (!workspace_addr_.empty()) {
     (void)std::transform(std::begin(workspace_addr_), std::end(workspace_addr_), std::back_inserter(runtime_args_),
-                         [](const DeviceAddressPtr& address_ptr) -> void * { return address_ptr->GetMutablePtr(); });
+                         [](const DeviceAddressPtr &address_ptr) -> void * { return address_ptr->GetMutablePtr(); });
   }
 
   if (is_dynamic_shape_ && !tiling_data_.empty() && tiling_data_ptr_ != nullptr) {
@@ -137,7 +137,8 @@ void AiCoreDynamicKernel::ComputeTiling() {
   MS_LOG(INFO) << "Start compute tiling of:" << cnode_ptr_->fullname_with_scope();
   optiling::OpRunInfo op_run_info;
 
-  OpTilingCalculater::GetInstance().CalculateTiling(cnode_ptr_, NOT_NULL(compile_info_json_), depend_tensor_map_, NOT_NULL(&op_run_info));
+  OpTilingCalculater::GetInstance().CalculateTiling(cnode_ptr_, NOT_NULL(compile_info_json_), depend_tensor_map_,
+                                                    NOT_NULL(&op_run_info));
 
   // TODO
   block_dim_ = op_run_info.block_dim;
@@ -165,7 +166,8 @@ void AiCoreDynamicKernel::AllocateWorkspace() {
 
 bool AiCoreDynamicKernel::CopyTilingToDevice() {
   if (tiling_data_.size() > op_para_size_) {
-    MS_LOG(EXCEPTION) << "compute tiling size:" << tiling_data_.size() <<" larger than tbe build op_para_size:" << op_para_size_;
+    MS_LOG(EXCEPTION) << "compute tiling size:" << tiling_data_.size()
+                      << " larger than tbe build op_para_size:" << op_para_size_;
   }
 
   if (tiling_data_.empty() || tiling_data_ptr_ == nullptr) {
@@ -173,7 +175,8 @@ bool AiCoreDynamicKernel::CopyTilingToDevice() {
     return true;
   }
 
-  auto ret = rtMemcpyAsync(tiling_data_ptr_, tiling_data_.size(), tiling_data_.c_str(), tiling_data_.size(), RT_MEMCPY_HOST_TO_DEVICE_EX, stream_);
+  auto ret = rtMemcpyAsync(tiling_data_ptr_, tiling_data_.size(), tiling_data_.c_str(), tiling_data_.size(),
+                           RT_MEMCPY_HOST_TO_DEVICE_EX, stream_);
   if (ret != RT_ERROR_NONE) {
     MS_LOG(EXCEPTION) << "tiling rtMemcpyAsync failed, ret:" << ret;
   }
@@ -184,6 +187,6 @@ bool AiCoreDynamicKernel::PostExecute() {
   MS_LOG(INFO) << "Aicore " << cnode_ptr_->fullname_with_scope() << " PostExecute";
   return true;
 }
-}
-}
-}
+}  // namespace ascend
+}  // namespace device
+}  // namespace mindspore
