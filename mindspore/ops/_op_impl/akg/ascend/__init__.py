@@ -43,5 +43,10 @@ from .select import _select_akg
 from .sqrt import _sqrt_akg
 from .square import _square_akg
 from .sub import _sub_akg
+from .trans_data import _trans_data_akg
+from .ceil import _ceil_akg
+from .round import _round_akg
+from .reshape import _reshape_akg
+from .tile import _tile_akg
 
 # Please insert op register in lexicographical order of the filename.

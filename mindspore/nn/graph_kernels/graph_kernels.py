@@ -24,7 +24,6 @@ from ...ops.operations import _grad_ops as G
 from ..._checkparam import ParamValidator as validator
 from ..cell import Cell, GraphKernel
 
-
 class InplaceAssign(PrimitiveWithInfer):
     """
     Inplace assign `Parameter` with a value.
@@ -374,6 +373,62 @@ class ReLU(GraphKernel):
 
     def construct(self, x):
         return self.max(P.Fill()(P.DType()(x), P.Shape()(x), 0.0), x)
+
+class ReLU6Inner(GraphKernel):
+    r"""
+    Computes ReLU(Rectified Linear Unit) upper bounded by 6 of input tensor element-wise.
+
+    It returns :math:`\min(\max(0,x), 6)` element-wise.
+
+    Inputs:
+        - **input_x** (Tensor) - The input tensor. With float16 or float32 data type.
+
+    Outputs:
+        Tensor, with the same type and shape as the `input_x`.
+
+    Examples:
+        >>> input_x = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
+        >>> relu6 = P.ReLU6()
+        >>> result = relu6(input_x)
+    """
+    def __init__(self):
+        super(ReLU6Inner, self).__init__()
+        self.max = P.Maximum()
+        self.min = P.Minimum()
+
+    def construct(self, x):
+        tmp_res = self.max(0.0, x)
+        res = self.min(6.0, tmp_res)
+        return res
+
+class ReLU6(Cell):
+    r"""
+    Computes ReLU(Rectified Linear Unit) upper bounded by 6 of input tensor element-wise.
+
+    It returns :math:`\min(\max(0,x), 6)` element-wise.
+
+    Inputs:
+        - **input_x** (Tensor) - The input tensor. With float16 or float32 data type.
+
+    Outputs:
+        Tensor, with the same type and shape as the `input_x`.
+
+    Examples:
+        >>> input_x = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
+        >>> relu6 = P.ReLU6()
+        >>> result = relu6(input_x)
+    """
+    def __init__(self):
+        super(ReLU6, self).__init__()
+        self.relu6 = ReLU6Inner()
+        self.relu6_grad = G.ReLU6Grad()
+
+    def construct(self, x):
+        return self.relu6(x)
+
+    def bprop(self, x, out, dout):
+        dx = self.relu6_grad(dout, x)
+        return (dx,)
 
 
 class SoftmaxCrossEntropyWithLogits(GraphKernel):

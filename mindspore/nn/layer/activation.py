@@ -208,7 +208,7 @@ class ReLU6(Cell):
 
     def __init__(self):
         super(ReLU6, self).__init__()
-        self.relu6 = P.ReLU6()
+        self.relu6 = _selected_ops.ReLU6()
 
     def construct(self, x):
         return self.relu6(x)
