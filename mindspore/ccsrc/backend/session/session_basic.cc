@@ -1322,6 +1322,7 @@ AnfNodePtr SessionBasic::FindPullNode(const AnfNodePtr &push_node, const std::ve
   return nullptr;
 }
 
+<<<<<<< HEAD
 GraphId SessionBasic::CompileGraphAsync(const AnfNodePtrList &lst, const AnfNodePtrList &outputs) {
   MS_EXCEPTION_IF_NULL(executor_);
   return executor_->CompileGraphAsync(shared_from_this(), lst, outputs);
@@ -1356,13 +1357,8 @@ void SessionBasic::RunGraphAsync(const GraphId &graph_id, const std::vector<tens
   executor_->RunGraphAsync(shared_from_this(), graph_id, inputs, outputs);
 }
 
-bool IsDynamicShape(NotNull<abstract::ShapePtr> shape) {
-  for (auto s : shape->shape()) {
-    if (s < 0) {
-      return true;
-    }
-  }
-  return false;
+bool IsDynamicShape(NotNull<const abstract::ShapePtr &> shape) {
+  return !std::all_of(shape->shape().begin(), shape->shape().end(), [](int s) { return s > 0; });
 }
 
 bool IsNodeOutputDynamicShape(const CNodePtr &anf_node_ptr) {

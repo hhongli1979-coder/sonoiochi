@@ -63,7 +63,7 @@ std::vector<size_t> TransShapeToSizet(const abstract::ShapePtr &shape) {
   return shape_size_t;
 }
 
-enum SHAPE_TYPE { kMaxShape, kMinShape };
+enum ShapeType { kMaxShape, kMinShape };
 }  // namespace
 
 AnfNodePtr AnfRuntimeAlgorithm::GetTupleGetItemRealInput(const CNodePtr &tuple_get_item) {
@@ -1267,7 +1267,7 @@ void AnfRuntimeAlgorithm::GetRealDynamicShape(const std::vector<size_t> &shape,
 }
 
 std::vector<int> GetShapeFromSequeueShape(const abstract::SequeueShapePtr &sequeue_shape_ptr, size_t index,
-                                          SHAPE_TYPE type) {
+                                          ShapeType type) {
   MS_EXCEPTION_IF_NULL(sequeue_shape_ptr);
   auto shape_list = sequeue_shape_ptr->shape();
   if (index >= shape_list.size()) {
@@ -1283,7 +1283,6 @@ std::vector<int> GetShapeFromSequeueShape(const abstract::SequeueShapePtr &seque
       return shape_ptr->min_shape().empty() ? shape_ptr->shape() : shape_ptr->min_shape();
     }
   } else {
-    // TODO: If Output Of AnfNode Is A Tuple(int32)
     MS_LOG(EXCEPTION) << "Invalid Shape Type In Shape List";
   }
 }
@@ -1300,7 +1299,7 @@ std::vector<int> AnfRuntimeAlgorithm::GetInputMaxShape(const AnfNodePtr &anf_nod
     auto shape_ptr = shape->cast<abstract::SequeueShapePtr>();
     return GetShapeFromSequeueShape(shape_ptr, input_node_with_index.second, kMaxShape);
   } else {
-    MS_LOG(EXCEPTION) << "TODO: Other Type Shape Not Support!";
+    MS_LOG(EXCEPTION) << "Other Type Shape Not Support!";
   }
 }
 

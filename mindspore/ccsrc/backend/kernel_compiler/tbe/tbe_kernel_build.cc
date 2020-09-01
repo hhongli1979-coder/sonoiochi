@@ -540,24 +540,17 @@ std::string TbeKernelJsonCreator::GetDeviceOutputFormat(const AnfNodePtr &anf_no
   return format;
 }
 
-bool TbeKernelBuild::GetIOSize(const nlohmann::json &kernel_json, std::vector<size_t> *input_size_list,
-                               std::vector<size_t> *output_size_list, const AnfNodePtr &anf_node) {
-  if (input_size_list == nullptr || output_size_list == nullptr) {
-    MS_LOG(ERROR) << "Input size or output size is nullptr";
-    return false;
-  }
-  input_size_list->clear();
-  output_size_list->clear();
-  for (size_t i = 0; i < kernel_json[kJOpInfo][kJInputs].size(); i++) {
-    for (size_t m = 0; m < kernel_json[kJOpInfo][kJInputs][i].size(); m++) {
+void GetInputSizeList(const nlohmann::json &input_json, std::vector<size_t> *input_size_list, const AnfNodePtr &anf_node) {
+  for (size_t i = 0; i < input_json.size(); i++) {
+    for (size_t m = 0; m < input_json[i].size(); m++) {
       size_t size_i = 1;
-      if (kernel_json[kJOpInfo][kJInputs][i][m][kJValid] == false) {
-        std::string input_name = kernel_json[kJOpInfo][kJInputs][i][m][kJName];
+      if (input_json[i][m][kJValid] == false) {
+        std::string input_name = input_json[i][m][kJName];
         MS_LOG(INFO) << "Input name:" << input_name << "is optional, valid is false.";
         continue;
       }
-      for (size_t j = 0; j < kernel_json[kJOpInfo][kJInputs][i][m][kJShape].size(); ++j) {
-        if (kernel_json[kJOpInfo][kJInputs][i][m][kJShape][j] == -1) {
+      for (size_t j = 0; j < input_json[i][m][kJShape].size(); ++j) {
+        if (input_json[i][m][kJShape][j] == -1) {
           auto input_max_shape = AnfAlgo::GetInputMaxShape(anf_node, i);
           if (j >= input_max_shape.size()) {
             MS_LOG(EXCEPTION) << "Invalid Dynamic Shape Max Shape";
@@ -566,25 +559,29 @@ bool TbeKernelBuild::GetIOSize(const nlohmann::json &kernel_json, std::vector<si
           size_i *= input_max_shape[j];
           continue;
         }
-        size_i *= static_cast<size_t>(kernel_json[kJOpInfo][kJInputs][i][m][kJShape][j]);
+        size_i *= static_cast<size_t>(input_json[i][m][kJShape][j]);
       }
-      std::string dtype = kernel_json[kJOpInfo][kJInputs][i][m][kJDtype];
+      std::string dtype = input_json[i][m][kJDtype];
       size_t nbyte = tbe::GetDtypeNbyte(dtype);
       size_i *= nbyte;
       input_size_list->push_back(size_i);
     }
   }
-  for (size_t i = 0; i < kernel_json[kJOpInfo][kJOutputs].size(); i++) {
-    for (size_t m = 0; m < kernel_json[kJOpInfo][kJOutputs][i].size(); m++) {
+}
+
+void GetOutputSizeList(const nlohmann::json &output_json, std::vector<size_t> *output_size_list,
+                       const AnfNodePtr &anf_node) {
+  for (size_t i = 0; i < output_json.size(); i++) {
+    for (size_t m = 0; m < output_json[i].size(); m++) {
       size_t size_i = 1;
-      if (kernel_json[kJOpInfo][kJOutputs][i][m][kJValid] == false) {
-        std::string output_name = kernel_json[kJOpInfo][kJOutputs][i][m][kJName];
+      if (output_json[i][m][kJValid] == false) {
+        std::string output_name = output_json[i][m][kJName];
         MS_LOG(INFO) << "Output name:" << output_name << " is optional, valid is false.";
         continue;
       }
-      for (size_t j = 0; j < kernel_json[kJOpInfo][kJOutputs][i][m][kJShape].size(); ++j) {
-        auto output_max_shape = AnfAlgo::GetOutputMaxShape(anf_node, i);
-        if (kernel_json[kJOpInfo][kJOutputs][i][m][kJShape][j] == -1) {
+      for (size_t j = 0; j < output_json[i][m][kJShape].size(); ++j) {
+        if (output_json[i][m][kJShape][j] == -1) {
+          auto output_max_shape = AnfAlgo::GetOutputMaxShape(anf_node, i);
           if (j >= output_max_shape.size()) {
             MS_LOG(EXCEPTION) << "Invalid Dynamic Shape Max Shape";
           }
@@ -592,14 +589,26 @@ bool TbeKernelBuild::GetIOSize(const nlohmann::json &kernel_json, std::vector<si
           size_i *= output_max_shape[j];
           continue;
         }
-        size_i *= static_cast<size_t>(kernel_json[kJOpInfo][kJOutputs][i][m][kJShape][j]);
+        size_i *= static_cast<size_t>(output_json[i][m][kJShape][j]);
       }
-      std::string dtype = kernel_json[kJOpInfo][kJOutputs][i][m][kJDtype];
+      std::string dtype = output_json[i][m][kJDtype];
       size_t nbyte = tbe::GetDtypeNbyte(dtype);
       size_i *= nbyte;
       output_size_list->push_back(size_i);
     }
   }
+}
+
+bool TbeKernelBuild::GetIOSize(const nlohmann::json &kernel_json, std::vector<size_t> *input_size_list,
+                               std::vector<size_t> *output_size_list, const AnfNodePtr &anf_node) {
+  if (input_size_list == nullptr || output_size_list == nullptr) {
+    MS_LOG(ERROR) << "Input size or output size is nullptr";
+    return false;
+  }
+  input_size_list->clear();
+  output_size_list->clear();
+  GetInputSizeList(kernel_json, input_size_list, anf_node);
+  GetOutputSizeList(kernel_json, output_size_list, anf_node);
   return true;
 }
 

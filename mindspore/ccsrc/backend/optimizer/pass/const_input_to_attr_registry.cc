@@ -41,7 +41,7 @@ ConstInputToAttrInfoRegistry::ConstInputToAttrInfoRegistry() {
   Register(prim::kPrimEmbeddingLookupCommGrad->name(), {1});
   Register(prim::kPrimSubscalar->name(), {1});
   Register(prim::kPrimTranspose->name(), {1});
-  // Register(prim::kPrimUnsortedSegmentSum->name(), {2});
+  Register(prim::kPrimUnsortedSegmentSum->name(), {2});
   Register(prim::kPrimOneHot->name(), {1});
   Register(prim::kPrimConcat->name(), {0});
   Register(prim::kPrimCumSum->name(), {1});
