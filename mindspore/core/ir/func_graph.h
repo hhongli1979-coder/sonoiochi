@@ -345,8 +345,11 @@ class FuncGraph : public FuncGraphBase {
   void CheckOrder();
   void DumpCNodeList();
   void ReleaseFullOrderToEffectOrder();
+  void ExpireUselessEffectNodes();
   void SetEffectDepends(const std::vector<AnfNodePtr> &depend_inputs);
-  bool HasEffect(const CNodePtr &cnode);
+  void SetEffect(const CNodePtr &cnode, const std::string &effect_flag, bool status);
+  bool HasEffect(const CNodePtr &cnode, const std::string &effect_flag);
+  bool HasFunctionCall(const CNodePtr &cnode, const std::string &effect_flag);
 
   bool stub() const { return stub_; }
   void set_stub(bool stub) { stub_ = stub; }
