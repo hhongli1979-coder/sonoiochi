@@ -24,18 +24,13 @@ namespace device {
 namespace ascend {
 class HostDynamicKernel : public DynamicKernel {
  public:
-  HostDynamicKernel(void *stream, const CNodePtr &cnode_ptr)
-    : DynamicKernel(stream, cnode_ptr) {}
+  HostDynamicKernel(void *stream, const CNodePtr &cnode_ptr) : DynamicKernel(stream, cnode_ptr) {}
   ~HostDynamicKernel() override = default;
-  bool UpdateArgs() override {
-    return true;
-  }
-  bool Execute() override;
-  bool PostExecute() override {
-    return true;
-  }
+  bool UpdateArgs() override { return true; }
+  virtual bool Execute() override = 0;
+  bool PostExecute() override { return true; }
 };
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore
-#endif //MINDSPORE_MINDSPORE_CCSRC_RUNTIME_DEVICE_ASCEND_EXECUTOR_HOST_DYNAMIC_KERNEL_H_
+#endif  // MINDSPORE_MINDSPORE_CCSRC_RUNTIME_DEVICE_ASCEND_EXECUTOR_HOST_DYNAMIC_KERNEL_H_

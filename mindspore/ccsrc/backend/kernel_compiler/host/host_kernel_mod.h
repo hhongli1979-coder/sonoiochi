@@ -32,7 +32,7 @@ class HostKernelMod : public AscendKernelMod {
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override;
   std::vector<TaskInfoPtr> GenTask(const std::vector<AddressPtr> &, const std::vector<AddressPtr> &,
                                    const std::vector<AddressPtr> &, uint32_t) override;
-  device::DynamicKernelPtr GenDynamicKernel(const CNodePtr &cnode_ptr, void *stream_ptr) override;
+  virtual device::DynamicKernelPtr GenDynamicKernel(const CNodePtr &cnode_ptr, void *stream_ptr) override = 0;
   bool Init(const AnfNodePtr &anf_node);
 
  protected:
@@ -45,6 +45,39 @@ class HostKernelMod : public AscendKernelMod {
 
 using HostKernelModPtr = std::shared_ptr<HostKernelMod>;
 using HostKernelModPtrList = std::vector<HostKernelModPtr>;
+using HostKernelCreater = std::function<std::shared_ptr<HostKernel>()>;
+
+class HostKernelFactory {
+  HostKernelFactory() = default;
+  ~HostKernelFactory() = default;
+
+ public:
+  static HostKernelFactory &Get();
+  void Registe(const string &name, HostKernelCreater &&fun);
+  static std::shared_ptr<HostKernelMod> Get(const string &name);
+
+ private:
+  std::map<string, HostKernelCreater> hostKernelMap_;
+};
+
+class _HostKernelRegister {
+ public:
+  _HostKernelRegister(const string &name, HostKernelCreater &&fun) {
+    HostKernelFactory::Get().Registe(name, std::move(fun));
+  }
+  ~_HostKernelRegister() = default;
+};
+
+#define _MS_HOST_REG_KERNEL_REG(KNAME, clazz)                                              \
+  static_assert(std::is_base_of<HostKernel, clazz>::value, " must be base of HostKernel"); \
+  static const _HostKernelRegister g_##KNAME##_##_kernel_reg(#KNAME, []() {                \
+    std::shared_ptr<clazz> ptr = nullptr;                                                  \
+    ptr = std::make_shared<clazz>();                                                       \
+    MS_EXCEPTION_IF_NULL(ptr);                                                             \
+    return ptr;                                                                            \
+  });
+
+#define MS_HOST_REG_KERNEL(KNAME, clazz) _MS_HOST_REG_KERNEL_REG(KNAME, clazz)
 }  // namespace kernel
 }  // namespace mindspore
 

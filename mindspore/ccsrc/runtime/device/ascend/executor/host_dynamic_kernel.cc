@@ -16,41 +16,8 @@
 
 #include "host_dynamic_kernel.h"
 
-#include "backend/session/anf_runtime_algorithm.h"
-
 namespace mindspore {
 namespace device {
-namespace ascend {
-// Calculate Shape of Input Tensor
-bool HostDynamicKernel::Execute() {
-  MS_LOG(INFO) << "Execute HostDynamicKernel Start";
-  auto input_num = AnfAlgo::GetInputTensorNum(cnode_ptr_);
-  if (input_num != 1) {
-    MS_LOG(ERROR) << "Invalid Input Num:" << input_num;
-    return false;
-  }
-
-  auto prev_output_shape = AnfAlgo::GetPrevNodeOutputInferShape(cnode_ptr_, 0);
-  // TODO: fix Bug
-  auto output_shape = std::vector<int>(SizeToInt(prev_output_shape.size()));
-
-  auto output_type = TypeId::kNumberTypeInt32;
-
-  auto output_tensor_for_sync = std::make_shared<tensor::Tensor>(output_type, output_shape);
-  auto data_ptr = static_cast<int32_t *>(output_tensor_for_sync->data_c());
-  for (size_t i = 0; i < prev_output_shape.size(); ++i) {
-    MS_LOG(INFO) << "DEBUG prev_output_shape[" << i << "]:" << prev_output_shape[i];
-    *(data_ptr + i) = prev_output_shape[i];
-  }
-
-  auto output_addr = AnfAlgo::GetOutputAddr(cnode_ptr_, 0);
-  output_addr->SyncHostToDevice(output_shape,
-                                LongToSize(output_tensor_for_sync->data().nbytes()),
-                                output_tensor_for_sync->data_type(),
-                                output_tensor_for_sync->data_c());
-  MS_LOG(INFO) << "Execute HostDynamicKernel End";
-  return true;
-}
-}  // namespace ascend
+namespace ascend {}  // namespace ascend
 }  // namespace device
 }  // namespace mindspore

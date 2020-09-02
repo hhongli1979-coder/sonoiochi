@@ -25,11 +25,18 @@ namespace mindspore {
 namespace kernel {
 KernelModPtr HostOpBuild(const std::shared_ptr<AnfNode> &anf_node) {
   MS_EXCEPTION_IF_NULL(anf_node);
-  std::string op_name = AnfAlgo::GetCNodeName(anf_node);
-  auto kernel_mod_ptr = std::make_shared<HostKernelMod>();
-  MS_EXCEPTION_IF_NULL(kernel_mod_ptr);
-  kernel_mod_ptr->Init(anf_node);
-  return kernel_mod_ptr;
+  std::string opname = AnfAlgo::GetCNodeName(anf_node);
+  MS_LOG(INFO) << "Host op [" << opname << "]";
+  auto kerPtr = HostKernelFactory::Get(opname);
+  if (kerPtr == nullptr) {
+    MS_LOG(ERROR) << "Host can't find Kernel[" << opname << "]";
+    return nullptr;
+  }
+  if (!kerPtr->Init(anf_node)) {
+    MS_LOG(ERROR) << "Host Kernel initialize failed!";
+    return nullptr;
+  }
+  return kerPtr;
 }
 }  // namespace kernel
 }  // namespace mindspore

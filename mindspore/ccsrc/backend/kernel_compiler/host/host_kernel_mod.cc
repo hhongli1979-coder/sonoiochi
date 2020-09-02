@@ -32,6 +32,24 @@ using HostDynamicKernel = mindspore::device::ascend::HostDynamicKernel;
 
 namespace mindspore {
 namespace kernel {
+void HostKernelFactory::Registe(const std::string &name, HostKernelCreater &&fun) {
+  hostKernelMap_.emplace(name, std::move(fun));
+}
+
+std::shared_ptr<HostKernelMod> HostKernelFactory::Get(const std::string &name) {
+  const auto &map = Get().hostKernelMap_;
+  auto it = map.find(name);
+  if (it != map.end() && it->second) {
+    return (it->second)();
+  }
+  return nullptr;
+}
+
+HostKernelFactory &HostKernelFactory::Get() {
+  static HostKernelFactory _this;
+  return _this;
+}
+
 HostKernelMod::HostKernelMod() {}
 HostKernelMod::~HostKernelMod() {}
 const std::vector<size_t> &HostKernelMod::GetInputSizeList() const { return input_size_list_; }
@@ -82,10 +100,6 @@ bool HostKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vec
 std::vector<TaskInfoPtr> HostKernelMod::GenTask(const std::vector<AddressPtr> &, const std::vector<AddressPtr> &,
                                                 const std::vector<AddressPtr> &, uint32_t) {
   return {};
-}
-device::DynamicKernelPtr HostKernelMod::GenDynamicKernel(const CNodePtr &cnode_ptr, void *stream_ptr) {
-  auto op_name = AnfAlgo::GetCNodeName(cnode_ptr);
-  return std::make_shared<HostDynamicKernel>(stream_ptr, cnode_ptr);
 }
 }  // namespace kernel
 }  // namespace mindspore

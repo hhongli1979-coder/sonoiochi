@@ -20,19 +20,23 @@
 #include <string>
 #include "runtime/device/ascend/executor/host_dynamic_kernel.h"
 #include "backend/kernel_compiler/host/host_kernel_mod.h"
+using HostDynamicKernel = mindspore::device::ascend::HostDynamicKernel;
 namespace mindspore {
 namespace kernel {
-    class DynamicShapeKernel : public HostDynamicKernel {
-    public:
-        DynamicShapeKernel();
-        ~DynamicShapeKernel();
-        bool Execute() override;
-    };
+class DynamicShapeKernel : public HostDynamicKernel {
+ public:
+  DynamicShapeKernel();
+  ~DynamicShapeKernel();
+  bool Execute() override;
+};
 
-    using HostKernelModPtr = std::shared_ptr<HostKernelMod>;
-    using HostKernelModPtrList = std::vector<HostKernelModPtr>;
-
-MS_Host_REG_KERNEL(DynamicShape, DynamicShapeKernel);
+class DynamicShapeKernelMod : public HostKernelMod {
+ public:
+  DynamicShapeKernelMod() = default;
+  ~DynamicShapeKernelMod() override = default;
+  device::DynamicKernelPtr GenDynamicKernel(const CNodePtr &cnode_ptr, void *stream_ptr) override;
+};
+MS_HOST_REG_KERNEL(DynamicShape, DynamicShapeKernelMod);
 }  // namespace kernel
 }  // namespace mindspore
 
