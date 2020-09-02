@@ -80,9 +80,9 @@ int BNGradCPUKernel::Run() {
   auto *output_scale = out_tensors_.at(1);
   auto *output_bias = out_tensors_.at(2);
   // Tensor *bias = input[5];
-  int batch = input_x->shape().at(kNHWC_N);
-  int channels = input_x->shape().at(kNHWC_C);
-  int spatial = input_x->shape().at(kNHWC_H) * input_x->shape().at(kNHWC_W);
+  int batch = input_x->Batch();
+  int channels = input_x->Channel();
+  int spatial = input_x->Height() * input_x->Width();
   float eps = bn_param->epsilon_;
   std::fill(workspace, workspace + workspace_size, 0.f);
   float *mean = workspace;
@@ -108,10 +108,9 @@ int BNGradCPUKernel::Run() {
   meanAdd(x, mean, variance_delta, batch, channels, spatial, mean_add_delta, mean_delta);
   NormalizeDelta(x, mean, variance, mean_delta, variance_delta, batch, channels, eps, spatial, dx);
   // dbias
-  sumSpatialBatch(yt, spatial, channels, dbias);
+  sumSpatialBatch(yt, batch*spatial, channels, dbias);
   // dscale
-  normalize(x, sv_mean, sv_variance, eps, batch, channels, spatial, workspace);
-  backwardScale(workspace, yt, batch, channels, spatial, dscale);
+  backwardScale(x, mean, variance, yt, eps, batch, channels, spatial, dscale);
   return RET_OK;
 }
 
