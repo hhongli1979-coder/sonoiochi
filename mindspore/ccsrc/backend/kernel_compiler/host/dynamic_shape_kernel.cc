@@ -18,7 +18,7 @@
 #include "backend/session/anf_runtime_algorithm.h"
 
 namespace mindspore {
-namespace device {
+namespace kernel {
 // Calculate Shape of Input Tensor
 bool DynamicShapeKernel::Execute() {
   MS_LOG(INFO) << "Execute DynamicShapeKernel Start";
@@ -51,5 +51,5 @@ device::DynamicKernelPtr DynamicShapeKernelMod::GenDynamicKernel(const CNodePtr 
   auto op_name = AnfAlgo::GetCNodeName(cnode_ptr);
   return std::make_shared<DynamicShapeKernel>(stream_ptr, cnode_ptr);
 }
-}  // namespace device
+}  // namespace kernel
 }  // namespace mindspore

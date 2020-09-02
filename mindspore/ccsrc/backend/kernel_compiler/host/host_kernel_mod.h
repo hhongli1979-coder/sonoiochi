@@ -45,7 +45,7 @@ class HostKernelMod : public AscendKernelMod {
 
 using HostKernelModPtr = std::shared_ptr<HostKernelMod>;
 using HostKernelModPtrList = std::vector<HostKernelModPtr>;
-using HostKernelCreater = std::function<std::shared_ptr<HostKernel>()>;
+using HostKernelCreater = std::function<std::shared_ptr<HostKernelMod>()>;
 
 class HostKernelFactory {
   HostKernelFactory() = default;
@@ -68,13 +68,13 @@ class _HostKernelRegister {
   ~_HostKernelRegister() = default;
 };
 
-#define _MS_HOST_REG_KERNEL_REG(KNAME, clazz)                                              \
-  static_assert(std::is_base_of<HostKernel, clazz>::value, " must be base of HostKernel"); \
-  static const _HostKernelRegister g_##KNAME##_##_kernel_reg(#KNAME, []() {                \
-    std::shared_ptr<clazz> ptr = nullptr;                                                  \
-    ptr = std::make_shared<clazz>();                                                       \
-    MS_EXCEPTION_IF_NULL(ptr);                                                             \
-    return ptr;                                                                            \
+#define _MS_HOST_REG_KERNEL_REG(KNAME, clazz)                                                    \
+  static_assert(std::is_base_of<HostKernelMod, clazz>::value, " must be base of HostKernelMod"); \
+  static const _HostKernelRegister g_##KNAME##_##_kernel_reg(#KNAME, []() {                      \
+    std::shared_ptr<clazz> ptr = nullptr;                                                        \
+    ptr = std::make_shared<clazz>();                                                             \
+    MS_EXCEPTION_IF_NULL(ptr);                                                                   \
+    return ptr;                                                                                  \
   });
 
 #define MS_HOST_REG_KERNEL(KNAME, clazz) _MS_HOST_REG_KERNEL_REG(KNAME, clazz)
