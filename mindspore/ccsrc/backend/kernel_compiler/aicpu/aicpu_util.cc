@@ -20,7 +20,7 @@
 
 namespace mindspore {
 namespace kernel {
-static std::map<int32_t, int32_t> MS_PROTO_DATA_TYPE_MAP = {
+static const std::map<int32_t, int32_t> kMsProtoDataTypeMap = {
   {mindspore::TypeId::kTypeUnknown, mindspore::DataType::MS_UNKNOWN},
   {mindspore::TypeId::kNumberTypeBool, mindspore::DataType::MS_BOOL},
   {mindspore::TypeId::kNumberTypeInt, mindspore::DataType::MS_INT32},
@@ -39,7 +39,7 @@ static std::map<int32_t, int32_t> MS_PROTO_DATA_TYPE_MAP = {
   {mindspore::TypeId::kNumberTypeFloat64, mindspore::DataType::MS_FLOAT64},
 };
 
-static std::map<int32_t, int32_t> PROTO_DATA_TYPE_TO_MS_DATA_TYPE_MAP = {
+static const std::map<int32_t, int32_t> kProtoDataTypeToMsDataTypeMap = {
   {mindspore::DataType::MS_UNKNOWN, mindspore::TypeId::kTypeUnknown},
   {mindspore::DataType::MS_BOOL, mindspore::TypeId::kNumberTypeBool},
   {mindspore::DataType::MS_INT32, mindspore::TypeId::kNumberTypeInt32},
@@ -56,8 +56,8 @@ static std::map<int32_t, int32_t> PROTO_DATA_TYPE_TO_MS_DATA_TYPE_MAP = {
 };
 
 int AicpuOpUtil::MsTypeToProtoType(TypeId ms_type) {
-  auto iter = MS_PROTO_DATA_TYPE_MAP.find(ms_type);
-  if (iter == MS_PROTO_DATA_TYPE_MAP.end()) {
+  auto iter = kMsProtoDataTypeMap.find(ms_type);
+  if (iter == kMsProtoDataTypeMap.end()) {
     MS_LOG(ERROR) << "UnSupported ms_type value" << static_cast<int>(ms_type);
     return -1;
   }
@@ -65,8 +65,8 @@ int AicpuOpUtil::MsTypeToProtoType(TypeId ms_type) {
 }
 
 int AicpuOpUtil::ProtoTypeToMsType(int proto_type) {
-  auto iter = PROTO_DATA_TYPE_TO_MS_DATA_TYPE_MAP.find(proto_type);
-  if (iter == PROTO_DATA_TYPE_TO_MS_DATA_TYPE_MAP.end()) {
+  auto iter = kProtoDataTypeToMsDataTypeMap.find(proto_type);
+  if (iter == kProtoDataTypeToMsDataTypeMap.end()) {
     MS_LOG(ERROR) << "UnSupported proto_type value:" << proto_type;
     return -1;
   }
