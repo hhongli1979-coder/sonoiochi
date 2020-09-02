@@ -45,14 +45,16 @@ void normalize(const float *x, const float *mean, const float *variance, float e
   }
 }
 
-void backwardScale(const float *x_norm, const float *delta, int batch, int n, int size, float *scale_updates) {
+void backwardScale(const float *x, const float *mean, const float *variance, const float *delta, float eps, int batch,
+                   int n, int size, float *scale_updates) {
   int i, b, f;
   memset(scale_updates, 0, n * sizeof(float));
   for (b = 0; b < batch; ++b) {
     for (i = 0; i < size; ++i) {
       for (f = 0; f < n; ++f) {
         int index = (b * size + i) * n + f;
-        scale_updates[f] += delta[index] * x_norm[index];
+        float x_norm = (x[index] - mean[f]) / (sqrt(variance[f]) + eps);
+        scale_updates[f] += delta[index] * x_norm;
       }
     }
   }

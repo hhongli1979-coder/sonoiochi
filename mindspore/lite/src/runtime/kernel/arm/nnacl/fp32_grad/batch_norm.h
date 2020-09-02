@@ -34,7 +34,8 @@ void sumSpatialBatch(const float *in, int size, int ch, float *out);
 void scaleBias(const float *scales, int batch, int n, int size, float *output);
 void normalize(const float *x, const float *mean, const float *variance, float eps, int batch, int filters, int spatial,
                float *out);
-void backwardScale(const float *x_norm, const float *delta, int batch, int n, int size, float *scale_updates);
+void backwardScale(const float *x, const float *mean, const float *variance, const float *delta, float eps, int batch,
+                   int n, int size, float *scale_updates);
 void meanVar(const float *in, int batch, int size, int ch, float *mean, float *var);
 void meanDelta(float *yt, int size, int ch, float eps, float *variance, float *mean_delta);
 void varianceDelta(const float *x, const float *delta, const float *mean, const float *variance, int batch, int ch,
