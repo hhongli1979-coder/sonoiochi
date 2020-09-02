@@ -25,7 +25,7 @@ namespace mindspore {
 namespace kernel {
 class DynamicShapeKernel : public HostDynamicKernel {
  public:
-  DynamicShapeKernel()(void *stream, const CNodePtr &cnode_ptr) : HostDynamicKernel(stream, cnode_ptr) {}
+  DynamicShapeKernel(void *stream, const CNodePtr &cnode_ptr) : HostDynamicKernel(stream, cnode_ptr) {}
   ~DynamicShapeKernel() override = default;
   bool Execute() override;
 };
