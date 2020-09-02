@@ -1737,6 +1737,7 @@ class ApplyMomentum(PrimitiveWithInfer):
                                 outputs=['output'])
         self.is_tbe = context.get_context("device_target") == "Ascend"
         self.is_ge = context.get_context("enable_ge")
+        self.add_prim_attr("_mem_side_effect_flag", True)
 
     def infer_shape(self, v_shape, a_shape, l_shape, g_shape, m_shape):
         if not self.is_ge and self.is_tbe:
@@ -3172,6 +3173,7 @@ class FusedSparseAdam(PrimitiveWithInfer):
         self.init_prim_io_names(inputs=['var', 'm', 'v', 'beta1_power', 'beta2_power', 'lr', 'beta1', 'beta2',
                                         'epsilon', 'grad', 'indices'],
                                 outputs=['var', 'm', 'v'])
+        self.add_prim_attr("_mem_side_effect_flag", True)
 
     def infer_shape(self, var_shape, m_shape, v_shape, beta1_power_shape, beta2_power_shape, lr_shape,
                     beta1_shape, beta2_shape, epsilon_shape, grad_shape, indices_shape):
@@ -3311,6 +3313,7 @@ class FusedSparseLazyAdam(PrimitiveWithInfer):
         self.init_prim_io_names(inputs=['var', 'm', 'v', 'beta1_power', 'beta2_power', 'lr', 'beta1', 'beta2',
                                         'epsilon', 'grad', 'indices'],
                                 outputs=['var', 'm', 'v'])
+        self.add_prim_attr("_mem_side_effect_flag", True)
 
     def infer_shape(self, var_shape, m_shape, v_shape, beta1_power_shape, beta2_power_shape, lr_shape,
                     beta1_shape, beta2_shape, epsilon_shape, grad_shape, indices_shape):
@@ -3414,6 +3417,7 @@ class FusedSparseFtrl(PrimitiveWithInfer):
         self.l2 = validator.check_number_range("l2", l2, 0.0, float("inf"), Rel.INC_LEFT, self.name)
         self.lr_power = validator.check_number("lr_power", lr_power, 0, Rel.LE, self.name)
         self.use_locking = validator.check_value_type("use_locking", use_locking, [bool], self.name)
+        self.add_prim_attr("_mem_side_effect_flag", True)
 
     def infer_shape(self, var_shape, accum_shape, linear_shape, grad_shape, indices_shape):
         validator.check('var shape', var_shape, 'accum shape', accum_shape, Rel.EQ, self.name)
@@ -3506,6 +3510,7 @@ class FusedSparseProximalAdagrad(PrimitiveWithInfer):
         self.init_prim_io_names(inputs=['var', 'accum', 'lr', 'l1', 'l2', 'grad', 'indices'],
                                 outputs=['output'])
         self.use_locking = validator.check_value_type("use_locking", use_locking, [bool], self.name)
+        self.add_prim_attr("_mem_side_effect_flag", True)
 
     def infer_shape(self, var_shape, accum_shape, lr_shape, l1_shape, l2_shape, grad_shape, indices_shape):
         validator.check_integer("indices rank", len(indices_shape), 1, Rel.EQ, self.name)
@@ -3769,6 +3774,7 @@ class ApplyAdaMax(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """init ApplyAdaMax"""
+        self.add_prim_attr("_mem_side_effect_flag", True)
 
     def infer_shape(self, var_shape, m_shape, v_shape, beta1_power_shape, lr_shape,
                     beta1_shape, beta2_shape, epsilon_shape, grad_shape):
@@ -3886,6 +3892,7 @@ class ApplyAdadelta(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """init ApplyAdadelta"""
+        self.add_prim_attr("_mem_side_effect_flag", True)
 
     def infer_shape(self, var_shape, accum_shape, accum_update_shape, lr_shape, rho_shape,
                     epsilon_shape, grad_shape):
@@ -3980,6 +3987,7 @@ class ApplyAdagrad(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, update_slots=True):
         validator.check_value_type("update_slots", update_slots, [bool], self.name)
+        self.add_prim_attr("_mem_side_effect_flag", True)
 
     def infer_shape(self, var_shape, accum_shape, lr_shape, grad_shape):
         validator.check('accum shape', accum_shape, 'var shape', var_shape, Rel.EQ, self.name)
@@ -4064,6 +4072,7 @@ class ApplyAdagradV2(PrimitiveWithInfer):
     def __init__(self, epsilon, update_slots=True):
         validator.check_value_type("epsilon", epsilon, [float], self.name)
         validator.check_value_type("update_slots", update_slots, [bool], self.name)
+        self.add_prim_attr("_mem_side_effect_flag", True)
 
     def infer_shape(self, var_shape, accum_shape, lr_shape, grad_shape):
         validator.check('var shape', var_shape, 'accum shape', accum_shape, Rel.EQ, self.name)
@@ -4149,6 +4158,7 @@ class SparseApplyAdagrad(PrimitiveWithInfer):
         validator.check_number_range("lr", lr, float("-inf"), float("inf"), Rel.INC_NEITHER, self.name)
         validator.check_value_type("update_slots", update_slots, [bool], self.name)
         validator.check_value_type("use_locking", use_locking, [bool], self.name)
+        self.add_prim_attr("_mem_side_effect_flag", True)
 
     def infer_shape(self, var_shape, accum_shape, grad_shape, indices_shape):
         validator.check('var shape', var_shape, 'accum shape', accum_shape, Rel.EQ, self.name)
@@ -4236,6 +4246,7 @@ class SparseApplyAdagradV2(PrimitiveWithInfer):
         self.epsilon = validator.check_value_type("epsilon", epsilon, [float], self.name)
         self.use_locking = validator.check_value_type("update_slots", update_slots, [bool], self.name)
         self.update_slots = validator.check_value_type("use_locking", use_locking, [bool], self.name)
+        self.add_prim_attr("_mem_side_effect_flag", True)
 
     def infer_shape(self, var_shape, accum_shape, grad_shape, indices_shape):
         validator.check('var shape', var_shape, 'accum shape', accum_shape, Rel.EQ, self.name)
@@ -4326,6 +4337,7 @@ class ApplyProximalAdagrad(PrimitiveWithInfer):
         self.init_prim_io_names(inputs=['var', 'accum', 'lr', 'l1', 'l2', 'grad'],
                                 outputs=['var', 'accum'])
         self.use_locking = validator.check_value_type("use_locking", use_locking, [bool], self.name)
+        self.add_prim_attr("_mem_side_effect_flag", True)
 
     def infer_shape(self, var_shape, accum_shape, lr_shape, l1_shape, l2_shape, grad_shape):
         validator.check('accum shape', accum_shape, 'var shape', var_shape, Rel.EQ, self.name)
@@ -4432,6 +4444,7 @@ class SparseApplyProximalAdagrad(PrimitiveWithInfer):
         self.init_prim_io_names(inputs=['var', 'accum', 'lr', 'l1', 'l2', 'grad', 'indices'],
                                 outputs=['var', 'accum'])
         self.use_locking = validator.check_value_type("use_locking", use_locking, [bool], self.name)
+        self.add_prim_attr("_mem_side_effect_flag", True)
 
     def infer_shape(self, var_shape, accum_shape, lr_shape, l1_shape, l2_shape, grad_shape, indices_shape):
         validator.check_integer("indices rank", len(indices_shape), 1, Rel.EQ, self.name)
@@ -4523,6 +4536,7 @@ class ApplyAddSign(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         "init ApplyAddSign"
+        self.add_prim_attr("_mem_side_effect_flag", True)
 
     def infer_shape(self, var_shape, m_shape, lr_shape, alpha_shape, sign_decay_shape, beta_shape, grad_shape):
         validator.check('m_shape', m_shape, 'var_shape', var_shape, Rel.EQ, self.name)
@@ -4633,6 +4647,7 @@ class ApplyPowerSign(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         "init ApplyPowerSign"
+        self.add_prim_attr("_mem_side_effect_flag", True)
 
     def infer_shape(self, var_shape, m_shape, lr_shape, logbase_shape, sign_decay_shape, beta_shape, grad_shape):
         validator.check('m_shape', m_shape, 'var_shape', var_shape, Rel.EQ, self.name)
@@ -4714,6 +4729,7 @@ class ApplyGradientDescent(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         "init ApplyGradientDescent"
+        self.add_prim_attr("_mem_side_effect_flag", True)
 
     def infer_shape(self, var_shape, alpha_shape, delta_shape):
         validator.check('delta shape', delta_shape, 'var shape', var_shape, Rel.EQ, self.name)
@@ -4789,6 +4805,7 @@ class ApplyProximalGradientDescent(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         "init ApplyGradientDescent"
+        self.add_prim_attr("_mem_side_effect_flag", True)
 
     def infer_shape(self, var_shape, alpha_shape, l1_shape, l2_shape, delta_shape):
         validator.check('delta shape', delta_shape, 'var shape', var_shape, Rel.EQ, self.name)
@@ -5052,6 +5069,7 @@ class SparseApplyFtrl(PrimitiveWithInfer):
         self.l2 = validator.check_number_range("l2", l2, 0.0, float("inf"), Rel.INC_LEFT, self.name)
         self.lr_power = validator.check_number("lr_power", lr_power, 0, Rel.LE, self.name)
         self.use_locking = validator.check_value_type("use_locking", use_locking, [bool], self.name)
+        self.add_prim_attr("_mem_side_effect_flag", True)
 
     def infer_shape(self, var_shape, accum_shape, linear_shape, grad_shape, indices_shape):
         validator.check('var shape', var_shape, 'accum shape', accum_shape, Rel.EQ, self.name)
@@ -5149,6 +5167,7 @@ class SparseApplyFtrlV2(PrimitiveWithInfer):
         self.lr_power = validator.check_number("lr_power", lr_power, 0, Rel.LE, self.name)
         self.l2_shrinkage = validator.check_value_type("l2_shrinkage", l2_shrinkage, [float], self.name)
         self.use_locking = validator.check_value_type("use_locking", use_locking, [bool], self.name)
+        self.add_prim_attr("_mem_side_effect_flag", True)
 
     def infer_shape(self, var_shape, accum_shape, linear_shape, grad_shape, indices_shape):
         validator.check('var shape', var_shape, 'accum shape', accum_shape, Rel.EQ, self.name)
