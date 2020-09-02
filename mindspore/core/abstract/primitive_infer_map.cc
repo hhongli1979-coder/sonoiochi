@@ -37,6 +37,10 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     // Maths
     {prim::kPrimMaximumGrad, {InferImplMinOrMaxGrad, true}},
     {prim::kPrimMinimumGrad, {InferImplMinOrMaxGrad, true}},
+    {prim::kPrimMul, {InferImplMul, true}},
+    {prim::kPrimTensorAdd, {InferImplTensorAdd, true}},
+    {prim::kPrimSquare, {InferImplSquare, true}},
+    {prim::kPrimSqrt, {InferImplSqrt, true}},
     // Array
     {prim::kPrimScalarToArray, {InferImplScalarToArray, true}},
     {prim::kPrimArrayToScalar, {InferImplArrayToScalar, true}},
@@ -44,6 +48,14 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimPack, {InferImplPack, true}},
     {prim::kPrimUnique, {InferImplUnique, true}},
     {prim::kPrimUniqueGrad, {InferImplUniqueGrad, true}},
+    {prim::kPrimUnsortedSegmentSum, {InferImplUnsortedSegmentSum, true}},
+    {prim::kPrimScatterAdd, {InferImplScatterAdd, true}},
+    {prim::kPrimScatterUpdate, {InferImplScatterUpdate, true}},
+    {prim::kPrimDiv, {InferImplDiv, true}},
+    {prim::kPrimRealDiv, {InferImplRealDiv, true}},
+    {prim::kPrimGatherV2, {InferImplGatherV2, true}},
+    {prim::kPrimShape, {InferImplShape, false}},
+    {prim::kPrimDynamicShape, {InferImplDynamicShape, true}},
     // Structure
     {prim::kPrimMakeTuple, {InferImplMakeTuple, true}},
     {prim::kPrimMakeList, {InferImplMakeList, true}},
@@ -77,6 +89,8 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimLayerNorm, {InferImplLayerNorm, true}},
     {prim::kPrimLayerNormGrad, {InferImplLayerNormGrad, true}},
     {prim::kPrimDropoutGenMask, {InferImplDropoutGenMask, true}},
+    {prim::kPrimSparseApplyFtrl, {InferImplSparseApplyFtrl, true}},
+    {prim::kPrimSparseApplyProximalAdagrad, {InferImplSparseApplyProximalAdagrad, true}},
     // Others
     {prim::kPrimIdentity, {InferImplIdentity, true}},
     // Set impl to null as it will use PartialEvaluator;
@@ -103,6 +117,11 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimRowTensorGetValues, {InferImplRowTensorGetValues, true}},
     {prim::kPrimRowTensorGetIndices, {InferImplRowTensorGetIndices, true}},
     {prim::kPrimRowTensorGetDenseShape, {InferImplRowTensorGetDenseShape, true}},
+    // Comm Ops
+    {prim::kPrimAllReduce, {InferImplAllReduce, true}},
+    {prim::kPrimBroadcast, {InferImplBroadcast, true}},
+    {prim::kPrimAllGather, {InferImplAllGather, true}},
+    {prim::kPrimReduceScatter, {InferImplReduceScatter, true}},
   };
   return prim_eval_implement_map;
 }

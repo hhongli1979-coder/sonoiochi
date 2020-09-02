@@ -142,6 +142,11 @@ class ExpandDims(PrimitiveWithInfer):
         out = {'shape': x_shape,
                'dtype': x['dtype'],
                'value': value}
+        if 'min_shape' in x and 'max_shape' in x:
+            out['min_shape'] = x['min_shape']
+            out['min_shape'].insert(axis_v, 1)
+            out['max_shape'] = x['max_shape']
+            out['max_shape'].insert(axis_v, 1)
         return out
 
 
@@ -277,6 +282,9 @@ class Cast(PrimitiveWithInfer):
         out = {'shape': x['shape'],
                'dtype': mstype.tensor_type(t['value']),
                'value': value}
+        if 'min_shape' in x and 'max_shape' in x:
+            out['min_shape'] = x['min_shape']
+            out['max_shape'] = x['max_shape']
         return out
 
 
@@ -416,7 +424,7 @@ class Reshape(PrimitiveWithInfer):
         return out
 
 
-class Shape(PrimitiveWithInfer):
+class Shape(Primitive):
     """
     Returns the shape of input tensor.
 
@@ -437,12 +445,28 @@ class Shape(PrimitiveWithInfer):
     def __init__(self):
         """init Shape"""
 
-    def __infer__(self, x):
-        validator.check_subclass("input_x", x['dtype'], mstype.tensor, self.name)
-        out = {'shape': (),
-               'dtype': mstype.tuple_,
-               'value': tuple(x['shape'])}
-        return out
+
+class DynamicShape(Primitive):
+    """
+    Returns the shape of input tensor.
+
+    Inputs:
+        - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
+
+    Outputs:
+        Tensor[int], 1-dim Tensor of type int32
+
+    Examples:
+        >>> input_tensor = Tensor(np.ones(shape=[3, 2, 1]), mindspore.float32)
+        >>> shape = P.DynamicShape()
+        >>> output = shape(input_tensor)
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """init Shape"""
+        self.init_prim_io_names(inputs=['tensor'], outputs=['output'], depends=[0])
+        self.add_prim_attr('is_dynamic_shape', True)
 
 
 class Squeeze(PrimitiveWithInfer):
@@ -603,7 +627,7 @@ class GatherV2(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """init index_select"""
-        self.init_prim_io_names(inputs=['params', 'indices', 'axis'], outputs=['output'])
+        self.init_prim_io_names(inputs=['params', 'indices', 'axis'], outputs=['output'], depends=[2,])
 
     def __infer__(self, params, indices, axis):
         validator.check_subclass("params", params['dtype'], mstype.tensor, self.name)
@@ -619,6 +643,9 @@ class GatherV2(PrimitiveWithInfer):
         out = {'shape': out_shape,
                'dtype': params['dtype'],
                'value': None}
+        if 'min_shape' in indices and 'max_shape' in indices:
+            out['min_shape'] = params_shp[:axis_v] + indices['min_shape'] + params_shp[axis_v + 1:]
+            out['max_shape'] = params_shp[:axis_v] + indices['max_shape'] + params_shp[axis_v + 1:]
         return out
 
 
@@ -1427,7 +1454,7 @@ class UnsortedSegmentSum(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """init UnsortedSegmentSum"""
-        self.init_prim_io_names(inputs=['x', 'segment_ids', 'num_segments'], outputs=['y'])
+        self.init_prim_io_names(inputs=['x', 'segment_ids', 'num_segments'], outputs=['y'], depends=[2,])
 
     def __infer__(self, x, segment_ids, num_segments):
         x_type = x['dtype']
@@ -1447,11 +1474,23 @@ class UnsortedSegmentSum(PrimitiveWithInfer):
         for i, value in enumerate(segment_ids_shp):
             validator.check("ids[%d]" % i, value, 'input[%d]' % i, x_shp[i], Rel.EQ, self.name)
         num_segments_v = num_segments['value']
-        validator.check_value_type('num_segments', num_segments_v, [int], self.name)
-        validator.check_integer("num_segments", num_segments_v, 0, Rel.GT, self.name)
-        shp = [num_segments_v]
+        num_segments_type = num_segments['dtype']
+        validator.check_subclass("num_segments", num_segments_type, [mstype.tensor, mstype.number], self.name)
+        if isinstance(num_segments_type, type(mstype.tensor)):
+            validator.check_tensor_type_same({"num_segments":num_segments_type}, [mstype.int32], self.name)
+            shp = [-1]
+        else:
+            validator.check_value_type('num_segments', num_segments_v, [int], self.name)
+            validator.check_integer("num_segments", num_segments_v, 0, Rel.GT, self.name)
+            shp = [num_segments_v]
         shp += x_shp[segment_ids_shp_len:]
+        if 'max_shape' in x:
+            output_max_shape = x['max_shape']
+        else:
+            output_max_shape = x_shp
         out = {'shape': shp,
+               'max_shape': output_max_shape,
+               'min_shape': [1] * segment_ids_shp_len + x_shp[segment_ids_shp_len:],
                'dtype': mstype.tensor_type(x_type.element_type()),
                'value': None}
         return out

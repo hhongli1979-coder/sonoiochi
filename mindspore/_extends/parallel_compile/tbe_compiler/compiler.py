@@ -43,6 +43,15 @@ def _initialize(impl_path):
 
     sys.path.insert(0, op_module_name)
 
+def _replace_range(args):
+    for arg in args:
+        if arg.__contains__('range'):
+            range = arg["range"]
+            for range_item in range:
+                for index, value in enumerate(range_item):
+                    if value < 0:
+                        range_item[index] = None
+
 def build_op(build_type, json_str):
     """
     call op functions with function name and input args json_str
@@ -77,11 +86,18 @@ def build_op(build_type, json_str):
         outputs_args = get_args(kernel_info['op_info'], 'outputs')
         attrs_args = get_args(kernel_info['op_info'], 'attrs')
         kernel_name = kernel_info['op_info']['kernel_name']
-
+        is_dynamic_shape = kernel_info['op_info']['is_dynamic_shape']
+        if is_dynamic_shape:
+            _replace_range(inputs_args)
+            _replace_range(outputs_args)
+            
         if custom_flag:
             op_module = __import__(op_name)
         else:
-            op_module = __import__("impl."+op_name, globals(), locals(), [op_name], 0)
+            if is_dynamic_shape:
+                op_module = __import__("impl.dynamic."+op_name, globals(), locals(), [op_name], 0)
+            else:
+                op_module = __import__("impl."+op_name, globals(), locals(), [op_name], 0)
         # get function
         if build_type == op_pre_build:
             # set op parameter

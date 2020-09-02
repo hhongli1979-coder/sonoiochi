@@ -181,7 +181,7 @@ class Primitive(Primitive_):
             info_str += f'<{attr}>'
         return info_str
 
-    def init_prim_io_names(self, inputs, outputs):
+    def init_prim_io_names(self, inputs, outputs, depends=[]):
         """
         Initializes the name of inputs and outpus of Tensor or attributes.
 
@@ -193,6 +193,8 @@ class Primitive(Primitive_):
         self.add_prim_attr("input_names", inputs)
         # for checking output number with kernel implementation
         self.add_prim_attr("output_names", outputs)
+        # InferShape depends on input
+        self.add_prim_attr("dynamic_shape_depends", depends)
 
     @property
     def update_parameter(self):
@@ -306,6 +308,18 @@ class PrimitiveWithInfer(Primitive):
         if not is_graph_mode:
             return out
 
+        # output does not contain dynamic shape, no need to calculate min/max shape
+        def has_dynamic_shape(shp):
+            if isinstance(shp, int):
+                return shp < 0
+            if isinstance(shp, (list, tuple)):
+                return any(has_dynamic_shape(e) for e in shp)
+            return False
+
+        if not has_dynamic_shape(out['shape']):
+            return out
+
+        # calculate min/max shape for output
         def get_specified_shape(elems, attr):
             has_specified_shape = False
             ret_vals = []
