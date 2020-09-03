@@ -32,7 +32,7 @@ class DynamicShapeKernel : public HostDynamicKernel {
 
 class DynamicShapeKernelMod : public HostKernelMod {
  public:
-  DynamicShapeKernelMod();
+  DynamicShapeKernelMod() = default;
   ~DynamicShapeKernelMod() override = default;
   device::DynamicKernelPtr GenDynamicKernel(const CNodePtr &cnode_ptr, void *stream_ptr) override;
 };
