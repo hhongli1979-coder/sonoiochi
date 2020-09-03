@@ -116,6 +116,12 @@ int PoolingGradCPUKernel::Init() {
   PoolingParameter *pool_param = reinterpret_cast<PoolingParameter *>(op_parameter_);
 
   auto in_shape = in_tensors_.at(0)->shape();
+  auto out_shape = in_tensors_.at(1)->shape();
+
+  if (pool_param->avg_pooling_) {
+    in_shape = in_tensors_.at(1)->shape();
+    out_shape = in_tensors_.at(0)->shape();
+  }
   int input_h = in_shape.at(1);
   int input_w = in_shape.at(2);
 
@@ -131,7 +137,7 @@ int PoolingGradCPUKernel::Init() {
 
   // Emir -- here I assume we get the outputshape in the output tensor
   // auto *out_tensor = out_tensors_.front();
-  auto out_shape = in_tensors_.at(1)->shape();
+  // auto out_shape = in_tensors_.at(1)->shape();
 
   pool_param->output_h_ = out_shape[kNHWC_H];
   pool_param->output_w_ = out_shape[kNHWC_W];
