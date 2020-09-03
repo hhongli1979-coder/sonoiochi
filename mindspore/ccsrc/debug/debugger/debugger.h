@@ -97,6 +97,10 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
 
   std::map<std::pair<uint32_t, uint32_t>, std::string> &GetStreamTaskToOpnameMap();
 
+  void SetTrainingDone(bool training_done);
+
+  void SendMetadata();
+
  private:
   // private constructor for singleton
   Debugger();
@@ -156,6 +160,7 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
   std::string run_level_;
   std::string node_name_;
   std::string cur_name_;
+  bool training_done_;
   bool is_dataset_graph_;
   bool partial_memory_;
   std::mutex access_lock_;
