@@ -53,7 +53,6 @@ if (SUPPORT_TRAIN)
             ${CMAKE_CURRENT_SOURCE_DIR}/train/train_session.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/train/train_model_impl.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/lite_session.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/model_impl.cc
             )
             
 endif ()
