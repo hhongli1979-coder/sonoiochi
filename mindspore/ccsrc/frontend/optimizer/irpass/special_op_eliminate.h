@@ -340,16 +340,17 @@ class PynativeZeroLike : public OptimizerCaller {
           MS_LOG(ERROR) << "xxxxrep 3 " << rep->DebugString(4);
           if (rep->isa<ValueNode>()) {
             MS_LOG(ERROR) << "xxxxrep 4 " << rep->DebugString(4);
+            ValueNodePtr new_node;
             auto value_node = rep->cast<ValueNodePtr>();
             auto rep1 = (arg1).GetNode(node);
             if (rep1 != nullptr) {
               if (rep1->isa<ValueNode>()) {
                 auto idx = rep1->cast<ValueNodePtr>();
-                value_node->set_value(FillGetItem(value_node->value(), idx->value()));
+                new_node = NewValueNode(FillGetItem(value_node->value(), idx->value()));
               }
             }
             MS_LOG(ERROR) << "xxxxrep fillgetitem  " << rep->DebugString(4);
-            return rep;
+            return new_node;
           }
         }
     }
