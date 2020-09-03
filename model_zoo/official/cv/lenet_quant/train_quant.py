@@ -67,7 +67,7 @@ if __name__ == "__main__":
     # call back and monitor
     config_ckpt = CheckpointConfig(save_checkpoint_steps=cfg.epoch_size * step_size,
                                    keep_checkpoint_max=cfg.keep_checkpoint_max)
-    ckpt_callback = ModelCheckpoint(prefix="checkpoint_lenet", config=config_ckpt)
+    ckpt_callback = ModelCheckpoint(prefix="checkpoint_lenet", config=config_ckpt, directory='./ckpt_0/')
 
     # define model
     model = Model(network, net_loss, net_opt, metrics={"Accuracy": Accuracy()})

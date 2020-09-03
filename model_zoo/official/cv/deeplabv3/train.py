@@ -15,7 +15,7 @@
 """train."""
 import argparse
 from mindspore import context
-from mindspore.communication.management import init
+from mindspore.communication.management import init, get_rank
 from mindspore.nn.optim.momentum import Momentum
 from mindspore import Model
 from mindspore.context import ParallelMode
@@ -62,9 +62,12 @@ def model_fine_tune(flags, train_net, fix_weight_layer):
         if fix_weight_layer in para.name:
             para.requires_grad = False
 if __name__ == "__main__":
+    rank = 0
     if args_opt.distribute == "true":
         context.set_auto_parallel_context(parallel_mode=ParallelMode.DATA_PARALLEL, mirror_mean=True)
         init()
+        rank = get_rank()
+    ckpt_save_path = "./ckpt_" + str(rank) + "/"
     args_opt.base_size = config.crop_size
     args_opt.crop_size = config.crop_size
     train_dataset = create_dataset(args_opt, args_opt.data_url, 1, config.batch_size, usage="train")
@@ -74,7 +77,7 @@ if __name__ == "__main__":
     if config.enable_save_ckpt:
         config_ck = CheckpointConfig(save_checkpoint_steps=config.save_checkpoint_steps,
                                      keep_checkpoint_max=config.save_checkpoint_num)
-        ckpoint_cb = ModelCheckpoint(prefix='checkpoint_deeplabv3', config=config_ck)
+        ckpoint_cb = ModelCheckpoint(prefix='checkpoint_deeplabv3', directory=ckpt_save_path, config=config_ck)
         callback.append(ckpoint_cb)
     net = deeplabv3_resnet50(config.seg_num_classes, [config.batch_size, 3, args_opt.crop_size, args_opt.crop_size],
                              infer_scale_sizes=config.eval_scales, atrous_rates=config.atrous_rates,

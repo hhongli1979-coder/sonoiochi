@@ -24,7 +24,7 @@ import numpy as np
 
 import mindspore.common.dtype as mstype
 from mindspore import context, Tensor
-from mindspore.communication.management import init
+from mindspore.communication.management import init, get_rank
 from mindspore.train.callback import CheckpointConfig, ModelCheckpoint, TimeMonitor
 from mindspore.train import Model
 from mindspore.context import ParallelMode
@@ -60,6 +60,7 @@ if __name__ == '__main__':
         context.set_auto_parallel_context(device_num=device_num, parallel_mode=ParallelMode.DATA_PARALLEL,
                                           mirror_mean=True, parameter_broadcast=True)
         init()
+        config.save_checkpoint_path = os.path.join(config.save_checkpoint_path, "ckpt_" + str(get_rank()))
     else:
         rank = 0
         device_num = 1

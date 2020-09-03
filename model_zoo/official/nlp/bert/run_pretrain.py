@@ -72,7 +72,7 @@ def run_pretrain():
     args_opt = parser.parse_args()
     context.set_context(mode=context.GRAPH_MODE, device_target=args_opt.device_target, device_id=args_opt.device_id)
     context.set_context(reserve_class_name_in_scope=False)
-    ckpt_save_dir = args_opt.save_checkpoint_path
+    ckpt_save_dir = args_opt.save_checkpoint_path + 'ckpt_0' + '/'
     if args_opt.distribute == "true":
         if args_opt.device_target == 'Ascend':
             D.init()
