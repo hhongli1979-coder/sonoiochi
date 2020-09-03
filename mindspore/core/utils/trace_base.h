@@ -33,6 +33,10 @@ namespace trace {
 std::string GetDebugInfo(const DebugInfoPtr &info, SourceLineTip tip = kSourceLineTipNextLine);
 std::string GetDebugInfo(const DebugInfoPtr &info, const std::string &prefix,
                          SourceLineTip tip = kSourceLineTipNextLine);
+void SetJoinInfo(const AbstractBasePtrList &params, const AbstractBasePtrList &args_spec_list);
+void SetJoinInfo(const PrimitivePtr &prim, const AbstractBasePtrList &args_spec_list);
+void ClearJoinInfo();
+std::string GetJoinInfo();
 }  // namespace trace
 }  // namespace mindspore
 

@@ -437,10 +437,12 @@ EvalResultPtr VirtualEvaluator::Eval(AnalysisEnginePtr, const AbstractBasePtrLis
                       << ", arguments no: " << args_spec_list.size();
   }
   // Check each parameter and argument match;
+  trace::SetJoinInfo(args_spec_list_, args_spec_list);
   for (std::size_t i = 0; i < args_spec_list.size(); i++) {
     MS_EXCEPTION_IF_NULL(args_spec_list[i]);
     (void)args_spec_list[i]->Join(args_spec_list_[i]);
   }
+  trace::ClearJoinInfo();
   return std::make_shared<EvalResult>(output_, std::make_shared<AttrValueMap>());
 }
 }  // namespace abstract
