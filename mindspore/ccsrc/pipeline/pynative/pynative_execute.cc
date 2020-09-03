@@ -744,12 +744,36 @@ void PynativeExecutor::MakeCNode(const OpExecInfoPtr &op_exec_info, const py::ob
   set_pyobj(curr_g_, obj_id);
 }
 
-void PynativeExecutor::SaveOpForwardValue(const std::string &id, const ValuePtr &value) {
+ValuePtr GenTensorId(const ValueTuplePtr &tuple, std::map<std::string, tensor::TensorPtr> *t_map) {
+  std::vector<ValuePtr> value_list;
+  for (auto &i : tuple) {
+      if (i->isa<tensor::Tensor>()) {
+        auto t = i->cast<tensor::TensorPtr>();
+        auto new_tensor = std::make_shared<tensor::Tensor>(t);
+        (*t_map)[t->id()] = new_tensor;
+        new_tensor->set_device_address(nullptr);
+        value_list.push_back(new_tensor);
+      } else if (i->isa<ValueTuple>()) {
+        value_list.push_back(GenTensorId(i->cast<ValueTuplePtr>(), t_map));
+      } else {
+        MS_LOG(ERROR) << "in value" << i->ToString();
+        value_list.push_back(i);
+      }
+  }
+  MS_LOG(ERROR) << "end GenTensorid" << value_list->ToString();
+  return std::make_shared<ValueTuple>(value_list);
+}
+
+void PynativeExecutor::SaveOpForwardValue(const std::string &id, const ValuePtr &value, std::map<std::string, tensor::TensorPtr> *t_map) {
   auto iter = op_forward_map_.find(id);
   if (iter != op_forward_map_.end()) {
     return;
   }
-  op_forward_map_[id] = value;
+  if (i->isa<ValueTuple>()) {
+    op_forward_map_[id] = GenTensorId(i->cast<ValueTuplePtr>(), t_map);
+  } else {
+    op_forward_map_[id] = value;
+  }
   MS_LOG(DEBUG) << "Save op forward value: "
                 << "(" << id << "), " << value;
 }

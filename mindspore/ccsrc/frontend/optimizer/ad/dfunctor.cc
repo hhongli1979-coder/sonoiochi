@@ -276,6 +276,9 @@ void DFunctor::ReplaceEquivdout(const CNodePtr &cnode, const CNodePtr &cnode_mor
     MS_LOG(ERROR) << "------------------55:";
     return;
   }
+
+  std::map<std::string, tensor::TensorPtr> tuple_tensors;
+
   auto equivdout = cnode_input->cast<CNodePtr>();
   auto func_graph = GetValueNode<FuncGraphPtr>(input_fg);
   auto manager = Manage({fg, func_graph}, false);
@@ -283,7 +286,7 @@ void DFunctor::ReplaceEquivdout(const CNodePtr &cnode, const CNodePtr &cnode_mor
   auto forward_value = forward;
   if (!forward_id.empty() && ref_size > 1) {
     auto inst = pynative::PynativeExecutor::GetInstance();
-    inst->SaveOpForwardValue(forward_id, forward_value);
+    inst->SaveOpForwardValue(forward_id, forward_value, tuple_tensors);
   }
   if (ref_size < 2) {
     auto tensor = forward->cast<tensor::TensorPtr>();
@@ -311,7 +314,7 @@ void DFunctor::ReplaceEquivdout(const CNodePtr &cnode, const CNodePtr &cnode_mor
     if (para_ref_size > 0 && input_value.first != nullptr) {
       MS_LOG(ERROR) << "Replace: " << paras[i]->ToString() << " with " << input_value.first;
       auto inst = pynative::PynativeExecutor::GetInstance();
-      inst->SaveOpForwardValue(input_value.second, input_value.first);
+      inst->SaveOpForwardValue(input_value.second, input_value.first, tuple_tensors);
       auto input_value_node = NewValueNode(input_value.first);
       manager->Replace(paras[i], input_value_node);
     }
@@ -324,6 +327,24 @@ void DFunctor::ReplaceEquivdout(const CNodePtr &cnode, const CNodePtr &cnode_mor
   MS_LOG(ERROR) << "==============end opt node" << fg->output()->DebugString(4);
   cnode_morph->clear_inputs_value();
   MS_LOG(ERROR) << "==============end opt node" << fg->output()->DebugString(4);
+
+  if (tuple_tensors.size() != 0) {
+    MS_LOG(ERROR) << "==============start tupleout" << fg->output()->DebugString(4);
+    for (auto &g : manager->func_graphs()) {
+      for (auto & node : g->value_nodes()) {
+        auto vnode = node->value();
+        if (vnode->isa<tensor::Tensor>()) {
+          auto tnode = vnode->cast<tensor::TensorPtr>();
+          if (tuple_tensors.find(tnode->id()) != tuple_tensors.end()) {
+            MS_LOG(ERROR) << "==============11111 kpy set tensor";
+            tuple_tensors[tnode->id()]->set_device_address(tnode->device_address());
+
+          }
+        }
+      }
+    }
+  }
+
   fg->ClearAllManagerInfo();
   func_graph->ClearAllManagerInfo();
 
