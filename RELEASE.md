@@ -28,7 +28,7 @@
       * change IndexedSlices to RowTensor([!4031](https://gitee.com/mindspore/mindspore/pulls/4031))
       * Must set or change parallel mode before any Initializer created([!4801](https://gitee.com/mindspore/mindspore/pulls/4801))
 * Executor and performance optimization
-    * Minspore graph compilation process performance improved by 20%.
+    * MindSpore graph compilation process performance improved by 20%.
     * Decoupling C++ and Python modules to achieve separate compilation of core modules.
 * Data processing, augmentation, and save format
     * Support automatic data augmentation
@@ -52,7 +52,7 @@
 
 ### MindSpore Lite
 * Converter
-    * Support third party model, including TFLite/Caffe/ONNX.
+    * Support third-party models, including TFLite/Caffe/ONNX.
     * Add 93 TFLite op.
     * Add 24 Caffe op.
     * Add 62 ONNX op.
@@ -70,7 +70,7 @@
     * add optimized convolution1X1/3X3/depthwise/convolution_transposed for OpenCL.
 * Tool & example
     * Add benchmark and TimeProfile tools.
-    * Add image classification and object detection Android Demo.
+    * Add image classification Android Demo.
 
 ## Bugfixes
 * Models

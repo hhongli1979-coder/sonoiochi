@@ -88,6 +88,14 @@ int SparseSoftmaxCrossEntropyWithLogitsCPUKernel::Run() {
   if (is_train() && out_tensors_.size() > 1) {
     grads = reinterpret_cast<float *>(out_tensors_.at(1)->Data());
   }
+  size_t data_size = inputs_.at(0)->ElementsNum();
+  float *losses = new (std::nothrow) float[data_size];
+  if (losses == nullptr) {
+    MS_LOG(ERROR) << "losses is null";
+    return nullptr;
+  }
+
+  std::fill(losses, losses + data_size, 0);
 
   MS_ASSERT(out != nullptr);
   MS_ASSERT(labels != nullptr);

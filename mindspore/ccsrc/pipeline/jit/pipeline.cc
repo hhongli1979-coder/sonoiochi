@@ -44,7 +44,6 @@
 #include "pipeline/pynative/pynative_execute.h"
 #include "frontend/optimizer/py_pass_manager.h"
 #include "pybind_api/pybind_patch.h"
-#include "backend/kernel_compiler/cpu/random_op_cpu_kernel.h"
 #include "utils/shape_utils.h"
 #if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
 #include "frontend/parallel/ps/common.h"
@@ -101,7 +100,7 @@ py::tuple GenerateKey(const std::string &name, const std::unordered_map<std::str
   MS_LOG(DEBUG) << "GenerateKey args size:" << defaults.size();
   abstract::AbstractBasePtrList args_spec;
 
-  for (auto arg : defaults) {
+  for (const auto &arg : defaults) {
     if (py::isinstance<py::module>(arg.second)) {
       MS_LOG(EXCEPTION) << "GenerateKey failed, argument input should not be py::module";
     }
@@ -122,7 +121,7 @@ py::tuple GenerateKey(const std::string &name, const std::unordered_map<std::str
   return argSpec;
 }
 
-py::bool_ VerifyInputSignature(const py::list input_signature, const py::tuple inputs) {
+py::bool_ VerifyInputSignature(const py::list &input_signature, const py::tuple &inputs) {
   MS_LOG(DEBUG) << "Verify args size:" << inputs.size();
   if (inputs.size() != input_signature.size()) {
     MS_LOG(ERROR) << "Signature size not equal to args size";
@@ -133,12 +132,12 @@ py::bool_ VerifyInputSignature(const py::list input_signature, const py::tuple i
   for (auto arg_obj : inputs) {
     if (py::isinstance<Tensor>(arg_obj)) {
       MS_LOG(DEBUG) << "Verify Tensor";
-      std::shared_ptr<Tensor> m_tensor = arg_obj.cast<std::shared_ptr<Tensor>>();
+      auto m_tensor = arg_obj.cast<std::shared_ptr<Tensor>>();
       if (m_tensor == nullptr) {
         MS_LOG(ERROR) << "Verify Tensor error, get ptr is null";
         return false;
       }
-      std::shared_ptr<MetaTensor> sig = input_signature[count].cast<std::shared_ptr<MetaTensor>>();
+      auto sig = input_signature[count].cast<std::shared_ptr<MetaTensor>>();
       ShapeVector sig_shape = sig->shape();
       TypePtr sig_type = sig->Dtype();
 
@@ -303,16 +302,16 @@ std::map<std::string, std::pair<PrimitivePyPtr, std::string>> ExecutorPy::FetchI
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_LOG(DEBUG) << "FetchInfoForQuantExport func graph(" << func_graph->ToString() << ") phase(" << phase_s << ")!";
   std::map<std::string, std::pair<PrimitivePyPtr, std::string>> fake_quant_table;
-  auto filter = [](AnfNodePtr node) {
+  auto filter = [](const AnfNodePtr &node) {
     return !(IsPrimitiveCNode(node, prim::kPrimConv2D) || IsPrimitiveCNode(node, prim::kPrimMatMul) ||
              IsPrimitiveCNode(node, prim::kPrimDepthwiseConv2dNative));
   };
   std::vector<AnfNodePtr> nodes = DeepScopedGraphSearchWithFilter(func_graph->get_return(), AlwaysInclude, filter);
-  auto is_quant_cnode = [](AnfNodePtr node) {
+  auto is_quant_cnode = [](const AnfNodePtr &node) {
     return IsPrimitiveCNode(node, prim::kPrimFakeQuantPerLayer) ||
            IsPrimitiveCNode(node, prim::kPrimFakeQuantPerChannel);
   };
-  for (auto node : nodes) {
+  for (const auto &node : nodes) {
     auto cnode = node->cast<CNodePtr>();
     if (cnode == nullptr || cnode->size() != 3) {
       continue;
@@ -758,11 +757,24 @@ py::object ExecutorPy::Run(const py::tuple &args, const py::object &phase) {
   auto ret_val = std::make_shared<py::object>();
   if (info_.count(phase_s) != 0 && info_[phase_s]->func_graph != nullptr) {
     if (IsGraphOutputValueNodeOrParameter(info_[phase_s]->func_graph->output(), args, ret_val)) {
+      // Check the input arg must be Tensor when backend is "ms".
+      if (MsContext::GetInstance()->backend_policy() == kMsConvert) {
+        for (std::size_t i = 0; i < size; i++) {
+          ValuePtr converted = nullptr;
+          if (!parse::ConvertData(args[i], &converted)) {
+            MS_LOG(EXCEPTION) << "The " << i << "th arg convert failed.";
+          }
+          if (!converted->isa<tensor::Tensor>()) {
+            MS_EXCEPTION(TypeError) << "The " << i << "th arg: " << converted->ToString() << " is not tensor.";
+          }
+        }
+      }
       return *ret_val;
     }
   }
   if (backend == "ge") {
-    if (args.size() > 0) {
+    // Virtual output constructed for test cases.
+    if (!args.empty()) {
       return args[0];
     }
     return args;
@@ -908,50 +920,6 @@ bool InitExecDatasetVm(const std::string &queue_name, int64_t size, int64_t batc
     (void)(*fn)(args);
   }
   MS_LOG(DEBUG) << "InitDataSetVm End.";
-  return true;
-}
-
-bool InitRandomNormal(float mean, float stddev, std::vector<int64_t> out_shape, int64_t seed,
-                      const py::object &output_tensor) {
-  if (out_shape.size() == 0) {
-    std::cout << "output data shape is error" << std::endl;
-  }
-  int64_t total_count = 1;
-  for (uint32_t i = 0; i < out_shape.size(); i++) {
-    total_count *= out_shape[i];
-  }
-  uint32_t thread_num = 16;
-  if (total_count <= thread_num) {
-    thread_num = 1;
-  }
-  auto temp = py::cast<std::shared_ptr<Tensor>>(output_tensor);
-  float *start_ptr = reinterpret_cast<float *>(temp->data_c());
-  if (start_ptr == nullptr) {
-    std::cout << "start_ptr is nullptr" << std::endl;
-    return false;
-  }
-  int64_t batchSize = total_count / thread_num;
-  std::vector<std::thread> threads(thread_num);
-  mindspore::kernel::PhiloxGenerator generator = mindspore::kernel::PhiloxGenerator(seed);
-  if (thread_num != 1) {
-    for (uint32_t i = 0; i < thread_num - 1; i++) {
-      float *offset_ptr = start_ptr + batchSize * i;
-      threads[i] = std::thread(mindspore::kernel::FillRandoms<
-                                 mindspore::kernel::NormalDistribution<mindspore::kernel::PhiloxGenerator, float>>,
-                               generator, offset_ptr, batchSize, i);
-    }
-    float *offset_ptr = start_ptr + batchSize * (thread_num - 1);
-    threads[thread_num - 1] = std::thread(
-      mindspore::kernel::FillRandoms<mindspore::kernel::NormalDistribution<mindspore::kernel::PhiloxGenerator, float>>,
-      generator, offset_ptr, total_count - (thread_num - 1) * batchSize, thread_num - 1);
-  } else {
-    threads[0] = std::thread(
-      mindspore::kernel::FillRandoms<mindspore::kernel::NormalDistribution<mindspore::kernel::PhiloxGenerator, float>>,
-      generator, start_ptr, total_count, 0);
-  }
-  for (uint32_t i = 0; i < thread_num; i++) {
-    threads[i].join();
-  }
   return true;
 }
 

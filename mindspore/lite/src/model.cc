@@ -17,32 +17,12 @@
 #ifdef SUPPORT_TRAIN
 #include "src/train/train_model_impl.h"
 #endif
-// #include "src/model_impl.h"
+#include "src/model_impl.h"
 #include "src/ops/primitive_c.h"
 #include "include/model.h"
 #include "utils/log_adapter.h"
 
 namespace mindspore::lite {
-
-class ModelImpl {
- public:
-  static ModelImpl *Import(const char *model_buf, size_t size);
-  ModelImpl() = default;
-  explicit ModelImpl(const char *model_buf, size_t size) : model_buf_(model_buf), buf_size_(size) {
-    meta_graph_ = schema::GetMetaGraph(model_buf);
-  }
-  virtual ~ModelImpl();
-  PrimitiveC *GetOp(const std::string &name) const;
-  const schema::MetaGraph *meta_graph() const;
-  void FreeMetaGraph();
-  int BuildOps();
-
- protected:
-  const char *model_buf_;
-  size_t buf_size_;
-  const schema::MetaGraph *meta_graph_ = nullptr;
-  std::map<std::string, PrimitiveC *> ops_;
-};
 
 ModelImpl *ModelImpl::Import(const char *model_buf, size_t size) {
   if (model_buf == nullptr) {
@@ -107,8 +87,9 @@ int ModelImpl::BuildOps() {
     auto cNode = meta_graph_->nodes()->GetAs<schema::CNode>(i);
     auto name = cNode->name()->str();
     auto srcPrim = cNode->primitive();
-
-    this->ops_[name] = PrimitiveC::UnPackFromSchemaPrimitive(const_cast<schema::Primitive *>(srcPrim));
+    auto prim = PrimitiveC::UnPackFromSchemaPrimitive(const_cast<schema::Primitive *>(srcPrim));
+    prim->SetQuantType(cNode->quantType());
+    this->ops_[name] = prim;
   }
   return 0;
 }

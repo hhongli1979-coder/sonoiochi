@@ -39,6 +39,7 @@ using mindspore::schema::PrimitiveType_BNGrad;
 */
 namespace mindspore::kernel {
 
+#if 0
 OpParameter *PopulateBNGradParameter(const lite::Primitive *primitive) {
   BNGradParameter *param = new (std::nothrow) BNGradParameter();
   if (param == nullptr) {
@@ -52,12 +53,16 @@ OpParameter *PopulateBNGradParameter(const lite::Primitive *primitive) {
   param->momentum_ = bngrad_primitive->momentum();
   return reinterpret_cast<OpParameter *>(param);
 }
-
+#endif
 int BNGradCPUKernel::Init() {
   auto *input_x = in_tensors_.at(1);
   int channels = input_x->shape().at(kNHWC_C);
   workspace_size = 5 * channels;
-  workspace = new float[workspace_size];
+  workspace = new  (std::nothrow) float[workspace_size];
+  if (workspace == nullptr) {
+    MS_LOG(ERROR) << "new workspace fail!";
+    return RET_ERROR;
+  }
   return RET_OK;
 }
 

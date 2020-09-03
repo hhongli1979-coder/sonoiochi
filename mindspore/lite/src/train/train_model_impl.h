@@ -21,12 +21,16 @@
 #include <map>
 #include <memory>
 #include <vector>
+#include "src/ops/primitive_c.h"
 #include "schema/model_generated.h"
-// #include "src/ops/ops.h"
 #include "src/model_impl.h"
+// #include "src/ops/ops.h"
+
 
 namespace mindspore::lite {
+
 namespace train {
+
 class TrainModelImpl : public ModelImpl {
  public:
   ~TrainModelImpl() = default;

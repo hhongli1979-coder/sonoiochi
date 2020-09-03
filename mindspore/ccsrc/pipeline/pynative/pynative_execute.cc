@@ -373,7 +373,7 @@ py::object RunOpInVM(const OpExecInfoPtr &op_exec_info, PynativeStatusCode *stat
       auto tensor = py::cast<tensor::TensorPtr>(input);
       auto new_tensor = std::make_shared<tensor::Tensor>(tensor->data_type(), tensor->shape(), tensor->data_ptr());
       new_tensor->set_device_address(tensor->device_address());
-      new_tensor->set_dirty(tensor->is_dirty());
+      new_tensor->set_sync_status(tensor->sync_status());
       result[i] = new_tensor;
     }
     *status = PYNATIVE_SUCCESS;
@@ -793,6 +793,20 @@ AnfNodePtr PynativeExecutor::GetObjNode(const py::object &obj) {
   return node;
 }
 
+AnfNodePtr PynativeExecutor::GetParamNode(const py::object &obj) {
+  auto id = GetId(obj);
+  auto &param = graph_info_map_[curr_g_].param_map[id];
+  if (param.second.size() == 1 && param.second[0] == -1) {
+    return param.first;
+  }
+  auto para_node = param.first;
+  for (auto &idx : param.second) {
+    std::vector<AnfNodePtr> tuple_get_item_inputs{NewValueNode(prim::kPrimTupleGetItem), para_node, NewValueNode(idx)};
+    para_node = curr_g_->NewCNode(tuple_get_item_inputs);
+  }
+  return para_node;
+}
+
 std::string PynativeExecutor::GetCellId(const py::object &cell, const py::args &args) {
   auto cell_id = GetId(cell);
   for (size_t i = 0; i < args.size(); i++) {
@@ -995,9 +1009,18 @@ void PynativeExecutor::NewGraphInner(const py::object &cell, const py::args &arg
     graph_info_map_[g] = GraphInfo();
   }
   for (size_t i = 0; i < args.size(); i++) {
+    auto param = args[i];
     auto new_param = g->add_parameter();
-    std::string param_obj = GetId(args[i]);
-    graph_info_map_[g].param_map[param_obj] = new_param;
+    std::string param_obj = GetId(param);
+    if (py::isinstance<py::tuple>(param)) {
+      auto tuple = param.cast<py::tuple>();
+      auto tuple_size = static_cast<int>(tuple.size());
+      for (int j = 0; j < tuple_size; j++) {
+        set_param_map(curr_g_, GetId(tuple[j]), new_param, j);
+        SetTupleParam(tuple[j], new_param, std::vector<int>{j});
+      }
+    }
+    set_param_map(curr_g_, param_obj, new_param);
   }
 }
 
@@ -1028,16 +1051,16 @@ AnfNodePtr PynativeExecutor::GetInput(const py::object &obj, bool op_mask) {
       auto value = py::cast<tensor::TensorPtr>(obj);
       free_param->set_default_param(value);
       MS_LOG(DEBUG) << "Top graph set free parameter " << obj_id;
-      graph_info_map_[df_builder_].param_map[obj_id] = free_param;
+      set_param_map(df_builder_, obj_id, free_param);
       return free_param;
     }
-    return graph_info_map_[df_builder_].param_map[obj_id];
+    return graph_info_map_[df_builder_].param_map[obj_id].first;
   }
 
   // if input is graph output
   if (graph_info_map_[curr_g_].param_map.count(obj_id) != 0) {
     // op(x, y)
-    node = graph_info_map_[curr_g_].param_map[obj_id];
+    node = GetParamNode(obj);
   } else if (graph_info_map_[curr_g_].obj_node_map.count(obj_id) != 0) {
     // out = op(op1(x, y))
     // out = op(cell1(x, y))
@@ -1085,6 +1108,19 @@ void PynativeExecutor::SetTupleOutput(const py::object &obj, const AnfNodePtr &c
   }
 }
 
+// for param ((a, (b, c)), d) need multi getitem
+void PynativeExecutor::SetTupleParam(const py::object &obj, const AnfNodePtr &para_node, std::vector<int> idx) {
+  if (py::isinstance<py::tuple>(obj)) {
+    auto tuple = obj.cast<py::tuple>();
+    for (int i = 0; i < static_cast<int>(tuple.size()); i++) {
+      std::vector<int> tmp = idx;
+      tmp.push_back(i);
+      set_param_map(curr_g_, GetId(tuple[i]), para_node, tmp);
+      SetTupleParam(tuple[i], para_node, tmp);
+    }
+  }
+}
+
 void PynativeExecutor::Pushp() { graph_p_.push(curr_g_); }
 
 void PynativeExecutor::Popp() {
@@ -1115,10 +1151,13 @@ void PynativeExecutor::EndGraphInner(const py::object &cell, const py::object &o
       auto cnode = curr_g_->NewCNode(args);
       for (int i = 0; i < tuple_size; i++) {
         args.push_back(GetInput(tuple[i], false));
+      }
+      cnode->set_inputs(args);
+
+      for (int i = 0; i < tuple_size; i++) {
         set_obj_node_map(curr_g_, GetId(tuple[i]), cnode, i);
         SetTupleOutput(tuple[i], cnode, std::vector<int>{i});
       }
-      cnode->set_inputs(args);
       set_obj_node_map(curr_g_, out_id, cnode);
     } else {
       MS_LOG(DEBUG) << "Set ValueNode as output for graph, out id: " << out_id;
@@ -1132,7 +1171,7 @@ void PynativeExecutor::EndGraphByOutId(const std::string &out_id, const py::obje
                                        const py::args &args) {
   AnfNodePtr output_node;
   if (graph_info_map_[curr_g_].param_map.count(out_id)) {
-    output_node = graph_info_map_[curr_g_].param_map[out_id];
+    output_node = GetParamNode(out);
   } else {
     output_node = GetObjNode(out);
   }
@@ -1143,6 +1182,11 @@ void PynativeExecutor::EndGraphByOutId(const std::string &out_id, const py::obje
   resource_->manager()->AddFuncGraph(curr_g_);
   // custom bprop debug
   if (py::hasattr(cell, parse::CUSTOM_BPROP_NAME)) {
+    size_t par_number = py::tuple(parse::python_adapter::CallPyObjMethod(cell, "get_parameters")).size();
+    if (par_number > 0) {
+      MS_LOG(EXCEPTION) << "When user defines the net bprop, there are " << par_number
+                        << " parameters that is not supported in the net.";
+    }
     MS_LOG(DEBUG) << "Use cell custom bprop function.";
     FuncGraphPtr bprop_graph = parse::ConvertToBpropCut(cell);
     if (bprop_graph != nullptr) {
@@ -1186,7 +1230,7 @@ std::vector<AnfNodePtr> PynativeExecutor::GetWeightsArgs(const py::object &weigh
       auto param_id = GetId(param);
       AnfNodePtr para_node = nullptr;
       if (graph_info_map_[df_builder_].param_map.count(param_id)) {
-        para_node = graph_info_map_[df_builder_].param_map[param_id];
+        para_node = graph_info_map_[df_builder_].param_map[param_id].first;
       } else {
         auto name_attr = mindspore::parse::python_adapter::GetPyObjAttr(param, "name");
         if (py::isinstance<py::none>(name_attr)) {
@@ -1351,9 +1395,46 @@ void PynativeExecutor::ClearRes() {
   resource_.reset();
 }
 
+size_t GetTupleSize(const py::tuple &args) {
+  size_t count = 0;
+  for (size_t i = 0; i < args.size(); i++) {
+    if (py::isinstance<py::tuple>(args[i])) {
+      count += GetTupleSize(args[i]);
+    } else {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+void ConvertTupleArg(py::tuple *res, size_t *index, const py::tuple &arg) {
+  for (size_t i = 0; i < arg.size(); i++) {
+    if (py::isinstance<py::tuple>(arg[i])) {
+      ConvertTupleArg(res, index, arg[i]);
+    } else {
+      (*res)[(*index)++] = arg[i];
+    }
+  }
+}
+
+py::tuple ConvertArgs(const py::tuple &args) {
+  size_t tuple_size = GetTupleSize(args);
+  py::tuple res(tuple_size);
+  size_t index = 0;
+  for (size_t i = 0; i < args.size(); i++) {
+    if (py::isinstance<py::tuple>(args[i])) {
+      ConvertTupleArg(&res, &index, args[i]);
+    } else {
+      res[index++] = args[i];
+    }
+  }
+  return res;
+}
+
 py::object PynativeExecutor::Run(const py::tuple &args, const py::object &phase) {
   VectorRef arg_list;
-  pipeline::ProcessVmArgInner(args, resource_, &arg_list);
+  py::tuple converted_args = ConvertArgs(args);
+  pipeline::ProcessVmArgInner(converted_args, resource_, &arg_list);
   if (resource_->results().find(pipeline::kOutput) == resource_->results().end() ||
       !resource_->results()[pipeline::kOutput].is<compile::VmEvalFuncPtr>()) {
     MS_LOG(EXCEPTION) << "Can't find run graph func for ";

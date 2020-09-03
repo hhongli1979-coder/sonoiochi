@@ -64,14 +64,15 @@ int AnfExporter::ConvertQuantParam(const std::unique_ptr<schema::MetaGraphT> &me
   MS_ASSERT(dst_node != nullptr);
   // add quant param
   dst_node->quantType = primitive->GetQuantType();
-  if (dst_node->quantType == schema::QuantType_PostTraining || dst_node->quantType == schema::QuantType_AwareTraining) {
+  if (dst_node->quantType == schema::QuantType_PostTraining || dst_node->quantType == schema::QuantType_AwareTraining
+      || dst_node->quantType == schema::QuantType_WeightQuant) {
     MS_LOG(DEBUG) << "node: " << dst_node->name << " add QuantParam";
     // activation
     auto input_quant_params = primitive->GetInputQuantParams();
     auto node_type = (schema::PrimitiveType)primitive->Type();
     if (input_quant_params.empty()) {
-      MS_LOG(ERROR) << "node: " << dst_node->name << " input quant params is empty";
-      return RET_ERROR;
+      MS_LOG(WARNING) << "node: " << dst_node->name << " input quant params is empty";
+      return RET_OK;
     }
     for (size_t i = 0; i < input_quant_params.size(); i++) {
       if (i >= dst_node->inputIndex.size()) {
@@ -98,12 +99,11 @@ int AnfExporter::ConvertQuantParam(const std::unique_ptr<schema::MetaGraphT> &me
     auto output_quant_params = primitive->GetOutputQuantParams();
     if (output_quant_params.empty()) {
       if (node_type != schema::PrimitiveType_QuantDTypeCast) {
-        MS_LOG(ERROR) << "node: " << dst_node->name << " output quant params is empty";
-        return RET_ERROR;
+        MS_LOG(DEBUG) << "node: " << dst_node->name << " output quant params is empty";
       }
     } else {
       for (auto output_quant_param : output_quant_params[0]) {
-        if (tensor_output->quantParams.empty()) {
+        if (tensor_output->quantParams.empty() && dst_node->quantType != schema::QuantType_WeightQuant) {
           std::unique_ptr<schema::QuantParamT> output_quant_param_ptr =
             std::make_unique<schema::QuantParamT>(output_quant_param);
           MS_LOG(DEBUG) << "[output]node: " << dst_node->name << " scale: " << output_quant_param_ptr->scale
