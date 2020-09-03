@@ -747,7 +747,7 @@ void PynativeExecutor::MakeCNode(const OpExecInfoPtr &op_exec_info, const py::ob
 ValuePtr GenTensorId(const ValueTuplePtr &tuple, std::map<std::string, tensor::TensorPtr> *t_map) {
   std::vector<ValuePtr> value_list;
   for (size_t i = 0; i < tuple->size(); i++) {
-    auto &t = (*tuple)[i];
+    ValuePtr &t = (*tuple)[i];
       if (t->isa<tensor::Tensor>()) {
         auto t = t->cast<tensor::TensorPtr>();
         auto new_tensor = std::make_shared<tensor::Tensor>(t);
@@ -770,7 +770,7 @@ void PynativeExecutor::SaveOpForwardValue(const std::string &id, const ValuePtr 
   if (iter != op_forward_map_.end()) {
     return;
   }
-  if (i->isa<ValueTuple>()) {
+  if (value->isa<ValueTuple>()) {
     op_forward_map_[id] = GenTensorId(i->cast<ValueTuplePtr>(), t_map);
   } else {
     op_forward_map_[id] = value;
