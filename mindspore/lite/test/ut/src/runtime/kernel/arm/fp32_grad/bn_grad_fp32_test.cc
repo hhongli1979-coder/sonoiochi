@@ -18,9 +18,11 @@
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
 #include "src/common/file_utils.h"
+#include "src/common/file_utils_ext.h"
 #include "src/runtime/kernel/arm/fp32_grad/bn_grad.h"
 #include "src/runtime/kernel/arm/nnacl/fp32_grad/batch_norm.h"
 #include "src/kernel_registry.h"
+#
 
 namespace mindspore {
 
@@ -49,17 +51,17 @@ TEST_F(TestBNGradFp32, BNGradFp32) {
   const int height = 4;
   const int width = 5;
 
-  auto dy_tensor = CreateInTensor("./test_data/bngrad/dy_2_4_5_3.bin", {2, 4, 5, 3});
-  auto x_tensor = CreateInTensor("./test_data/bngrad/input_x_2_4_5_3.bin", {2, 4, 5, 3});
-  auto scale_tensor = CreateInTensor("./test_data/bngrad/scale_3.bin", {1, 1, 1, 3});
-  auto mean_tensor = CreateInTensor("./test_data/bngrad/save_mean_3.bin", {1, 1, 1, 3});
-  auto var_tensor = CreateInTensor("././test_data/bngrad/save_var_3.bin", {1, 1, 1, 3});
+  auto dy_tensor = CreateInTensor("./test_data/bngrad/dy_2_4_5_3.bin", {batch, height, width, channels});
+  auto x_tensor = CreateInTensor("./test_data/bngrad/input_x_2_4_5_3.bin", {batch, height, width, channels});
+  auto scale_tensor = CreateInTensor("./test_data/bngrad/scale_3.bin", {1, 1, 1, channels});
+  auto mean_tensor = CreateInTensor("./test_data/bngrad/save_mean_3.bin", {1, 1, 1, channels});
+  auto var_tensor = CreateInTensor("././test_data/bngrad/save_var_3.bin", {1, 1, 1, channels});
   // prepare output tensors
-  lite::tensor::Tensor dx_tensor(TypeId::kNumberTypeFloat32, {2, 4, 5, 3});
+  lite::tensor::Tensor dx_tensor(TypeId::kNumberTypeFloat32, {batch, height, width, channels});
   dx_tensor.MallocData();
-  lite::tensor::Tensor dscale_tensor(TypeId::kNumberTypeFloat32, {1, 1, 1, 3});
+  lite::tensor::Tensor dscale_tensor(TypeId::kNumberTypeFloat32, {1, 1, 1, channels});
   dscale_tensor.MallocData();
-  lite::tensor::Tensor dbias_tensor(TypeId::kNumberTypeFloat32, {1, 1, 1, 3});
+  lite::tensor::Tensor dbias_tensor(TypeId::kNumberTypeFloat32, {1, 1, 1, channels});
   dbias_tensor.MallocData();
 
   std::vector<lite::tensor::Tensor *> inputs = {dy_tensor, x_tensor, scale_tensor, mean_tensor, var_tensor};
@@ -83,17 +85,21 @@ TEST_F(TestBNGradFp32, BNGradFp32) {
   auto cost = time_end - time_start;
   auto time_avg = cost / loop_count;
   std::cout << "single thread running time : " << time_avg << "us\n";
-  std::cout << "-------dx-------\n";
+  std::cout << "==========dx==========\n";
   auto dx = reinterpret_cast<float *>(outputs[0]->Data());
   for (int i = 0; i < 7; i++) std::cout << dx[i] << " ";
-  std::cout << "\n-------dscale-------\n";
+  std::cout << "\n=======dscale=======\n";
   auto dscale = reinterpret_cast<float *>(outputs[1]->Data());
-  for (int i = 0; i < 3; i++) std::cout << dscale[i] << " ";
-  std::cout << "\n-------dbias-------\n";
+  for (int i = 0; i < channels; i++) std::cout << dscale[i] << " ";
+  std::cout << "\n";
+  int res = mindspore::lite::CompareRelativeOutput(dscale, "./test_data/bngrad/output_dscale_3.bin");
+  EXPECT_EQ(res, 0);
+  std::cout << "==========dbias==========\n";
   auto dbias = reinterpret_cast<float *>(outputs[2]->Data());
   for (int i = 0; i < 3; i++) std::cout << dbias[i] << " ";
   std::cout << "\n";
-
+  res = mindspore::lite::CompareRelativeOutput(dscale, "./test_data/bngrad/output_dscale_3.bin");
+  EXPECT_EQ(res, 0);
   for (auto v : inputs) {
     delete[] reinterpret_cast<float *>(v->Data());
     v->SetData(nullptr);

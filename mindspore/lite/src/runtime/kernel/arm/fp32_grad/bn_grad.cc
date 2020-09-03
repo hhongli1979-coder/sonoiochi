@@ -86,8 +86,8 @@ int BNGradCPUKernel::Run() {
   float eps = bn_param->epsilon_;
   std::fill(workspace, workspace + workspace_size, 0.f);
   float *mean = workspace;
-  float *variance = mean + channels;
-  float *mean_delta = variance + channels;
+  float *invar = mean + channels;
+  float *mean_delta = invar + channels;
   float *variance_delta = mean_delta + channels;
   float *mean_add_delta = variance_delta + channels;
 
@@ -101,16 +101,16 @@ int BNGradCPUKernel::Run() {
   float *dbias = reinterpret_cast<float *>(output_bias->Data());
 
   std::copy(yt, yt + batch * channels * spatial, dx);
-  meanVar(x, batch, spatial, channels, mean, variance);
+  meanVar(x, batch, spatial, channels, eps, mean, invar);
   scaleBias(scale, batch, channels, spatial, dx);
-  meanDelta(dx, spatial, channels, eps, variance, mean_delta);
-  varianceDelta(x, dx, mean, variance, batch, channels, spatial, eps, variance_delta);
+  meanDelta(dx, spatial, channels, invar, mean_delta);
+  varianceDelta(x, dx, mean, invar, batch, channels, spatial, variance_delta);
   meanAdd(x, mean, variance_delta, batch, channels, spatial, mean_add_delta, mean_delta);
-  NormalizeDelta(x, mean, variance, mean_delta, variance_delta, batch, channels, eps, spatial, dx);
+  NormalizeDelta(x, mean, invar, mean_delta, variance_delta, batch, channels, spatial, dx);
   // dbias
   sumSpatialBatch(yt, batch*spatial, channels, dbias);
   // dscale
-  backwardScale(x, mean, variance, yt, eps, batch, channels, spatial, dscale);
+  backwardScale(x, mean, invar, yt, batch, channels, spatial, dscale);
   return RET_OK;
 }
 
