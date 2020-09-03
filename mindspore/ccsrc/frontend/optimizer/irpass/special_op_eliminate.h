@@ -250,8 +250,8 @@ class PynativeZeroLike : public OptimizerCaller {
 
     auto value_tuple = value->cast<ValueTuplePtr>();
     int idx_t = idx->cast<Int32ImmPtr>()->value();
-    MS_LOG(ERROR) << "fill getitem" << idx_i;
-    return (*value_tuple)[idx_i];
+    MS_LOG(ERROR) << "fill getitem" << idx_t;
+    return (*value_tuple)[idx_t];
   }
 
   ValuePtr FillZero(const ValuePtr &value) {
