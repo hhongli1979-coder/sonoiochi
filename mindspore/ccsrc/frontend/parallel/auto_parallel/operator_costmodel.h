@@ -191,14 +191,17 @@ class ExpCost : public OperatorCost {
 using LogCost = ExpCost;
 using CosCost = ExpCost;
 using ACosCost = ExpCost;
+
+
+//***** the following cost use the x and don't use out with one input**************
 using SquareCost = ExpCost;
 
 // in grad_array_ops.py
 // calculate grad of x without using anything
-class CastCost : public SqrtCost {
+class CastCost : public OperatorCost {
  public:
-  explicit CastCost(bool is_inputs_related) : SqrtCost(is_inputs_related) {}
-  CastCost() : SqrtCost(false) {}
+  explicit CastCost(bool is_inputs_related) : CastCost(is_inputs_related) {}
+  CastCost() : CastCost(false) {}
   ~CastCost() override = default;
   // Not taking account of output, not taking account of input
   void CalculateInputsInMemory(const std::map<size_t, bool>& prev_output_in_mem) override;
@@ -522,8 +525,8 @@ class SubCost : public OperatorCost {
 };
 using TensorAddCost = SubCost;
 using FloorDivCost = SubCost;
-using GreaterCost = SubCost;
 using AssignSubCost = SubCost;
+//**** reinspect these operator because of the change of sub operator ******
 using BiasAddCost = SubCost;
 using EqualCost = SubCost;
 using NotEqualCost = SubCost;
@@ -784,6 +787,19 @@ class GatherV2PCost : public OperatorCost {
 };
 
 using GatherV2PCostPtr = std::shared_ptr<GatherV2PCost>;
+
+// in grad_math_ops.py
+// calculate grad of x without using anything, calculate grad of y with x, y and out
+class ModCost : public OperatorCost {
+ public:
+  explicit CastCost(bool is_inputs_related) : ModCost(is_inputs_related) {}
+  CastCost() : ModCost(false) {}
+  ~CastCost() override = default;
+  // Not taking account of output
+  void CalculateOutputInMemory() override;
+  // Taking account of input
+  void CalculateInputsInMemory(const std::map<size_t, bool>& prev_output_in_mem) override;
+};
 }  // namespace parallel
 }  // namespace mindspore
 #endif  // PARALLEL_AUTO_PARALLEL_OPERATOR_COSTMODEL_H_
