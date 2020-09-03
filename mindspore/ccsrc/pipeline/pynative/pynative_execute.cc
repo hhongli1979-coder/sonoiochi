@@ -747,17 +747,17 @@ void PynativeExecutor::MakeCNode(const OpExecInfoPtr &op_exec_info, const py::ob
 ValuePtr GenTensorId(const ValueTuplePtr &tuple, std::map<std::string, tensor::TensorPtr> *t_map) {
   std::vector<ValuePtr> value_list;
   for (size_t i = 0; i < tuple->size(); i++) {
-    ValuePtr t = (*tuple)[i];
-      if (t->isa<tensor::Tensor>()) {
-        auto t = t->cast<tensor::TensorPtr>();
+    ValuePtr tuple_i = (*tuple)[i];
+      if (tuple_i->isa<tensor::Tensor>()) {
+        auto t = tuple_i->cast<tensor::TensorPtr>();
         auto new_tensor = std::make_shared<tensor::Tensor>(t);
         (*t_map)[t->id()] = new_tensor;
         new_tensor->set_device_address(nullptr);
         value_list.push_back(new_tensor);
-      } else if (t->isa<ValueTuple>()) {
-        value_list.push_back(GenTensorId(t->cast<ValueTuplePtr>(), t_map));
+      } else if (tuple_i->isa<ValueTuple>()) {
+        value_list.push_back(GenTensorId(tuple_i->cast<ValueTuplePtr>(), t_map));
       } else {
-        MS_LOG(ERROR) << "in value" << t->ToString();
+        MS_LOG(ERROR) << "in value" << tuple_i->ToString();
         value_list.push_back(t);
       }
   }
