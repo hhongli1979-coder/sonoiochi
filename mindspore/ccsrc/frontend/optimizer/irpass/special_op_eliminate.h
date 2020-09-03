@@ -333,7 +333,7 @@ class PynativeZeroLike : public OptimizerCaller {
     // resolve(CommonOPS, getitem)((tensors), 3)
     auto resolve2 = PPrimitive(prim::kPrimResolve, symbol_str_vnode, getitem_vnode);
     auto pattern2 = PCNode(resolve2, arg, arg1);
-    if ((pattern2).TryCapture(node) && (CheckNameSpaceVNode(symbol_str_vnode.GetNode(node), "CommonOps") &&
+    if ((pattern2).TryCapture(node) && (CheckNameSpaceVNode(symbol_str_vnode.GetNode(node), "CommonOPS") &&
                                         CheckSymbolVNode(getitem_vnode.GetNode(node), "getitem"))) {
       auto rep = (arg).GetNode(node);
         if (rep != nullptr) {
