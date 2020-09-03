@@ -43,7 +43,7 @@ class BNGradCPUKernel : public LiteKernel {
   int workspace_size;
 };
 
-OpParameter *PopulateBNGradParameter(const lite::Primitive *primitive);
+// OpParameter *PopulateBNGradParameter(const lite::Primitive *primitive);
 
 }  // namespace mindspore::kernel
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_GRAD_BN_GRAD_H_

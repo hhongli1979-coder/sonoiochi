@@ -279,6 +279,59 @@ std::vector<CNodePtr> KernelGraph::SortStartLabelAndEndGoto() {
   return re_order;
 }
 
+void KernelGraph::GetLoopNodesByDFS(AnfNodePtr node, uint32_t *loop_num) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto node_input_it = node_input_edges_.find(node);
+  if (node_input_it == node_input_edges_.end()) {
+    MS_LOG(DEBUG) << "Node [" << node->DebugString() << "] don't have input edges.";
+    return;
+  }
+  visited_nodes_.insert(node);
+  for (auto input_edge : node_input_edges_[node]) {
+    size_t input_num = node_input_num_[input_edge.first];
+    if (input_num == 0) {
+      continue;
+    }
+    if (find(visited_nodes_.begin(), visited_nodes_.end(), input_edge.first) == visited_nodes_.end()) {
+      MS_EXCEPTION_IF_NULL(input_edge.first);
+      edge_to_[input_edge.first] = node;
+      GetLoopNodesByDFS(input_edge.first, loop_num);
+    } else {
+      AnfNodePtr node_iter = node;
+      MS_EXCEPTION_IF_NULL(node_iter);
+      MS_LOG(DEBUG) << "Print loop nodes start:";
+      for (; node_iter != input_edge.first; node_iter = edge_to_[node_iter]) {
+        MS_EXCEPTION_IF_NULL(node_iter);
+        loop_nodes_.push(node_iter);
+        node_input_num_[node_iter]--;
+        MS_LOG(DEBUG) << "Get loop node:" << node_iter->DebugString();
+      }
+      loop_nodes_.push(node_iter);
+      loop_nodes_.push(node);
+      (*loop_num)++;
+      node_input_num_[node_iter]--;
+      MS_LOG(DEBUG) << "Get loop node:" << node_iter->DebugString();
+      MS_LOG(DEBUG) << "Get loop node:" << node->DebugString();
+      MS_LOG(DEBUG) << "Print loop nodes end, Loop num:" << *loop_num;
+    }
+  }
+}
+
+uint32_t KernelGraph::GetLoopNum(std::map<AnfNodePtr, size_t> none_zero_nodes) {
+  uint32_t loop_num = 0;
+  for (auto iter = none_zero_nodes.begin(); iter != none_zero_nodes.end(); iter++) {
+    auto node = iter->first;
+    MS_EXCEPTION_IF_NULL(node);
+    if (node_input_num_[node] == 0) {
+      continue;
+    }
+    edge_to_.clear();
+    visited_nodes_.clear();
+    GetLoopNodesByDFS(node, &loop_num);
+  }
+  return loop_num;
+}
+
 void KernelGraph::CheckLoop() {
   std::map<AnfNodePtr, size_t> none_zero_nodes;
   if (node_input_edges_.size() != node_input_num_.size()) {
@@ -303,6 +356,7 @@ void KernelGraph::CheckLoop() {
   }
   // if don't consider control depend and loop exit,a exception will be throw
   if (!none_zero_nodes.empty()) {
+    MS_LOG(WARNING) << "Nums of loop:" << GetLoopNum(none_zero_nodes);
     MS_LOG(EXCEPTION) << "Nodes have loop, left node num:" << none_zero_nodes.size();
   }
 }
@@ -922,8 +976,9 @@ std::vector<std::shared_ptr<KernelGraph>> KernelGraph::GetLeafGraphOrder() {
     leaf_graph_order.push_back(shared_from_this()->cast<KernelGraphPtr>());
   } else {
     for (const auto &child_graph : child_graph_order_) {
-      MS_EXCEPTION_IF_NULL(child_graph);
-      auto child_leaf_graph_order = child_graph->GetLeafGraphOrder();
+      std::shared_ptr<KernelGraph> child_graph_ptr = child_graph.lock();
+      MS_EXCEPTION_IF_NULL(child_graph_ptr);
+      auto child_leaf_graph_order = child_graph_ptr->GetLeafGraphOrder();
       std::copy(child_leaf_graph_order.begin(), child_leaf_graph_order.end(), std::back_inserter(leaf_graph_order));
     }
   }
@@ -1103,13 +1158,13 @@ void KernelGraph::UpdateChildGraphOrder() {
   SetExecOrderByDefault();
   auto call_nodes = FindNodeByPrimitive(
     {std::make_shared<Primitive>(prim::kPrimCall->name()), std::make_shared<Primitive>(prim::kPrimSwitch->name())});
-  std::vector<KernelGraphPtr> child_graph_order;
+  std::vector<std::weak_ptr<KernelGraph>> child_graph_order;
   for (auto &call_node : call_nodes) {
     MS_EXCEPTION_IF_NULL(call_node);
     auto call_child_graphs = AnfAlgo::GetCallSwitchKernelGraph(call_node->cast<CNodePtr>());
     for (const auto &child_graph : call_child_graphs) {
       MS_EXCEPTION_IF_NULL(child_graph);
-      if (child_graph != parent_graph_) {
+      if (child_graph != parent_graph_.lock()) {
         auto shared_this = std::dynamic_pointer_cast<KernelGraph>(shared_from_this());
         MS_EXCEPTION_IF_NULL(shared_this);
         child_graph->set_parent_graph(shared_this);
@@ -1118,7 +1173,9 @@ void KernelGraph::UpdateChildGraphOrder() {
     }
   }
   for (size_t i = 0; i < child_graph_order.size(); ++i) {
-    MS_LOG(INFO) << "Child graph[" << i << "][id:" << child_graph_order[i]->graph_id() << "]";
+    std::shared_ptr<KernelGraph> child_graph = child_graph_order[i].lock();
+    MS_EXCEPTION_IF_NULL(child_graph);
+    MS_LOG(INFO) << "Child graph[" << i << "][id:" << child_graph->graph_id() << "]";
   }
   child_graph_order_ = child_graph_order;
 }

@@ -87,7 +87,7 @@ def test_graphdata_distributed():
 
     p1 = Process(target=graphdata_startserver, args=(server_port,))
     p1.start()
-    time.sleep(2)
+    time.sleep(5)
 
     g = ds.GraphData(DATASET_FILE, 1, 'client', port=server_port)
     nodes = g.get_all_nodes(1)
@@ -112,7 +112,7 @@ def test_graphdata_distributed():
                                   sampler=RandomBatchedSampler(edge_num, batch_num), num_parallel_workers=4,
                                   python_multiprocessing=False)
     dataset = dataset.repeat(2)
-    itr = dataset.create_dict_iterator()
+    itr = dataset.create_dict_iterator(num_epochs=1)
     i = 0
     for data in itr:
         assert data['neighbors'].shape == (2, 7)

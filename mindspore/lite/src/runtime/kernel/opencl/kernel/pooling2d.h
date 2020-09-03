@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_OPENCL_POOLING_H_
-#define MINDSPORE_LITE_SRC_BACKEND_OPENCL_POOLING_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_OPENCL_KERNEL_POOLING_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_OPENCL_KERNEL_POOLING_H_
 
 #include <vector>
 
@@ -44,8 +44,9 @@ class PoolingOpenCLKernel : public OpenCLKernel {
   std::vector<size_t> InitGlobalSize() const;
   PoolingParameter *parameter_;
   cl::Kernel kernel_;
+  bool enable_fp16_{false};
 };
 
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_OPENCL_POOLING_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_OPENCL_KERNEL_POOLING_H_
