@@ -89,10 +89,10 @@ class Depend : public Primitive {
 //   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) override;
 // };
 
-class BNGradInput : public Primitive {
+class BNGrad : public Primitive {
  public:
-  explicit BNGradInput(schema::Primitive *primitive) : Primitive(primitive) {}
-  const schema::BNGradInput *GetAttribute() const { return this->primitive->value_as_BNGradInput(); }
+  explicit BNGrad(schema::Primitive *primitive) : Primitive(primitive) {}
+  const schema::BNGrad *GetAttribute() const { return this->primitive->value_as_BNGrad(); }
   //int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) override;
 };
 
