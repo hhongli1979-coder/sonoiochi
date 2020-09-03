@@ -51,5 +51,5 @@ cd ../eval || exit
 python ${BASEPATH}/../eval.py \
         --device_target=$1 \
         --dataset_path=$2 \
-        --checkpoint_path=$3 \
+        --pretrain_ckpt=$3 \
         &> ../infer.log &  # dataset val folder path
