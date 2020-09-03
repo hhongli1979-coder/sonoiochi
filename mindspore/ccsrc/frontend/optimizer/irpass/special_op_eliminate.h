@@ -238,6 +238,22 @@ class PynativeZeroLike : public OptimizerCaller {
     return GetValueNode<StringImmPtr>(value_node)->value() == str_value;
   }
 
+  ValuePtr FillGetItem(const ValuePtr &value, const ValuePtr &idx) {
+    MS_LOG(ERROR) << "start FillGetItem" << value->ToString() << idx->ToString();
+    if (!idx->isa<Int32Imm>()) {
+      MS_LOG(EXCEPTION) << "getitem idx must int:" << idx->ToString();
+    }
+
+    if (!value->isa<ValueTuple>()) {
+      MS_LOG(EXCEPTION) << "getitem value must tuple:" << value->ToString();
+    }
+
+    auto value_tuple = value->cast<ValueTuplePtr>();
+    int idx_t = idx->cast<Int32ImmPtr>()->value();
+    MS_LOG(ERROR) << "fill getitem" << idx_i;
+    return (*value_tuple)[idx_i];
+  }
+
   ValuePtr FillZero(const ValuePtr &value) {
     MS_LOG(ERROR) << "start FillZero";
     ValuePtr out = nullptr;
@@ -275,7 +291,7 @@ class PynativeZeroLike : public OptimizerCaller {
  public:
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
     MS_LOG(ERROR) << "------- start startreplace " << node->DebugString(4);
-    PatternNode<AnfNodePtr> symbol_str_vnode, c_vnode, zeros_like_vnode, arg;
+    PatternNode<AnfNodePtr> symbol_str_vnode, c_vnode, zeros_like_vnode, getitem_vnode, arg, arg1;
     auto resolve = PPrimitive(prim::kPrimResolve, symbol_str_vnode, c_vnode);
     auto getattr = PPrimitive(prim::kPrimGetAttr, resolve, zeros_like_vnode);
     auto pattern = PCNode(getattr, arg);
@@ -309,6 +325,30 @@ class PynativeZeroLike : public OptimizerCaller {
             MS_LOG(ERROR) << "xxxxrep 3 " << rep->DebugString(4);
             auto value_node = rep->cast<ValueNodePtr>();
             value_node->set_value(FillZero(value_node->value()));
+            return rep;
+          }
+        }
+    }
+
+    // resolve(CommonOPS, getitem)((tensors), 3)
+    auto resolve2 = PPrimitive(prim::kPrimResolve, symbol_str_vnode, getitem_vnode);
+    auto pattern2 = PCNode(resolve2, arg, arg1);
+    if ((pattern2).TryCapture(node) && (CheckNameSpaceVNode(symbol_str_vnode.GetNode(node), "CommonOps") &&
+                                        CheckSymbolVNode(getitem_vnode.GetNode(node), "getitem"))) {
+      auto rep = (arg).GetNode(node);
+        if (rep != nullptr) {
+          MS_LOG(ERROR) << "xxxxrep 3 " << rep->DebugString(4);
+          if (rep->isa<ValueNode>()) {
+            MS_LOG(ERROR) << "xxxxrep 4 " << rep->DebugString(4);
+            auto value_node = rep->cast<ValueNodePtr>();
+            auto rep1 = (arg1).GetNode(node);
+            if (rep1 != nullptr) {
+              if (rep1->isa<ValueNode>()) {
+                auto idx = rep1->cast<ValueNodePtr>();
+                value_node->set_value(FillGetItem(value_node->value(), idx->value()));
+              }
+            }
+            MS_LOG(ERROR) << "xxxxrep fillgetitem  " << rep->DebugString(4);
             return rep;
           }
         }
