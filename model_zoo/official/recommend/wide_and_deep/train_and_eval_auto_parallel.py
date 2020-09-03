@@ -40,8 +40,14 @@ def get_WideDeep_net(config):
     WideDeep_net = WideDeepModel(config)
     loss_net = NetWithLossClass(WideDeep_net, config)
     loss_net = VirtualDatasetCellTriple(loss_net)
-    train_net = TrainStepWrap(
-        loss_net, host_device_mix=bool(config.host_device_mix))
+    if config.loss_scale == 'stastic':
+        print("Use stastic loss")
+        train_net = TrainStepWrap(
+            loss_net, host_device_mix=bool(config.host_device_mix))
+    else:
+        print("Use dynamic loss")
+        train_net = TrainStepWrapWithDynamicLossScale(
+            loss_net, host_device_mix=bool(config.host_device_mix))
     eval_net = PredictWithSigmoid(WideDeep_net)
     eval_net = VirtualDatasetCellTriple(eval_net)
     return train_net, eval_net
