@@ -258,7 +258,7 @@ void tensor_set_address(const ValuePtr &value, const std::map<std::string, tenso
     auto tuple = value->cast<ValueTuplePtr>();
     for (size_t i = 0; i < tuple->size(); i++) {
       MS_LOG(ERROR) << "==============11111 kpy set tuple tensor";
-      tensor_set_address(tuple[i], tuple_tensors);
+      tensor_set_address((*tuple)[i], tuple_tensors);
     }
   }
 }
