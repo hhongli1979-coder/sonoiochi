@@ -197,7 +197,7 @@ if (USE_GLOG)
     target_link_libraries(ut_tests PRIVATE mindspore::glog)
 endif()
 
-target_link_libraries(ut_tests PRIVATE securec graph mindspore)
+target_link_libraries(ut_tests PRIVATE securec graph )
 
 # link grpc
 if (EXISTS ${grpc_ROOT}/lib64)
