@@ -123,6 +123,8 @@ class OptimizeIRPassLib {
 
   // SwitchLayer defer inline
   SubstitutionPtr switch_layer_defer_inline_;
+
+  SubstitutionPtr pynative_zero_like_;
 };
 
 // the collection of irpass for resolve action

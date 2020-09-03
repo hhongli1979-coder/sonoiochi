@@ -56,6 +56,9 @@
 #include "pipeline/pynative/pynative_execute_ge.h"
 #endif
 
+#include "utils/ms_context.h"
+#include "debug/anf_ir_dump.h"
+
 using mindspore::tensor::TensorPy;
 
 const char SINGLE_OP_GRAPH[] = "single_op_graph";
@@ -299,6 +302,21 @@ void ConvertInputs(const PrimitivePyPtr &prim, const py::list &args, const OpExe
     ValuePtr input_value = PyAttrValue(cast_output);
   }
 }
+
+#if 0
+FuncGraphPtr InferGraph(const FuncGraphPtr &g, const py::list &py_args) {
+  abstract::AbstractBasePtrList args_spec_list;
+  for (auto &a : py_args) {
+    auto id = GetId(a);
+    if (node_abs_map_.find(id) == node_abs_map_.end()) {
+      MS_LOG(EXCEPTION) << "input arg spec must not empty";
+    }
+    args_spec_list.push_back(node_abs_map_[id]);
+  }
+  auto res = std::make_shared<pipeline::Resource>();
+  return Renormalize(res, g, args_spec_list);
+}
+#endif
 
 void PynativeInfer(const PrimitivePyPtr &prim, const py::list &py_args, OpExecInfo *const op_exec_info,
                    const abstract::AbstractBasePtrList &args_spec_list) {
@@ -773,12 +791,22 @@ AnfNodePtr PynativeExecutor::GetObjNode(const py::object &obj) {
   if (out.second.size() == 1 && out.second[0] == -1) {
     return out.first;
   }
-  auto node = out.first;
+  CNodePtr node = out.first->cast<CNodePtr>();
   MS_LOG(DEBUG) << "output size " << out.second.size() << node->DebugString();
   auto abs = node->abstract();
+  auto out_obj = node->forward().first;
   for (auto &idx : out.second) {
     std::vector<AnfNodePtr> tuple_get_item_inputs{NewValueNode(prim::kPrimTupleGetItem), node, NewValueNode(idx)};
     node = curr_g_->NewCNode(tuple_get_item_inputs);
+    if (out_obj->isa<ValueTuple>()) {
+      node->add_input_value(out_obj, "");
+      node->add_input_value(MakeValue(idx), "");
+      out_obj = (*out_obj->cast<ValueTuplePtr>())[idx];
+      node->set_forward(out_obj, "");
+    } else {
+      MS_LOG(EXCEPTION) << "tuple_getite's input must be a tuple: ";
+    }
+
     if (abs != nullptr && abs->isa<abstract::AbstractTuple>()) {
       auto prim_abs = dyn_cast<abstract::AbstractTuple>(abs)->elements()[idx];
       MS_LOG(DEBUG) << "set tuple getitem abs" << prim_abs->ToString();
@@ -789,7 +817,7 @@ AnfNodePtr PynativeExecutor::GetObjNode(const py::object &obj) {
     node_abs_map_[id] = node->abstract();
   }
   MS_LOG(DEBUG) << "GetObjNode output" << node->DebugString(6);
-  node->cast<CNodePtr>()->set_forward(PyAttrValue(obj), "");
+  //node->cast<CNodePtr>()->set_forward(PyAttrValue(obj), "");
   return node;
 }
 
@@ -1194,7 +1222,18 @@ void PynativeExecutor::EndGraphByOutId(const std::string &out_id, const py::obje
       (void)bprop_graph->transforms().insert(std::make_pair("primal", FuncGraphTransform(curr_g_)));
     }
   }
+  static int count = 0;
+  //if (MsContext::GetInstance()->save_graphs_flag()) {
+    DumpIR(std::to_string(count) + "bgrad.ir", curr_g_);
+  //}
   auto newfg = ad::Grad(curr_g_, resource_, curr_g_ == top_g_);
+  MS_LOG(ERROR) << "ooooooooo grad end start draw:" << std::to_string(count) + "fgrad.ir";
+
+  DumpIR(std::to_string(count++) + "fgrad.ir", newfg);
+  //newfg = InferGraph(newfg, args);
+  //if (MsContext::GetInstance()->save_graphs_flag()) {
+  //DumpIR(std::to_string(count++) + "figrad.ir", newfg);
+  //}
   graph_info_map_.erase(curr_g_);
   if (curr_g_ != top_g_) {
     Popp();
@@ -1214,7 +1253,11 @@ void PynativeExecutor::EndGraphByOutId(const std::string &out_id, const py::obje
     }
     set_obj_node_map(curr_g_, GetId(out), out_cnode);
   } else {
+    MS_LOG(ERROR) << "start resolve";
+    DumpIR("befor_resolv.ir", newfg);
     parse::ResolveFuncGraph(newfg, resource_);
+    DumpIR("after_resolv.ir", newfg);
+    MS_LOG(ERROR) << "end resolve";
     resource_->set_func_graph(newfg);
   }
 }
@@ -1307,7 +1350,11 @@ void PynativeExecutor::GradNetInner(const GradOperationPtr &grad, const py::obje
 
   std::vector<AnfNodePtr> w_args = GetWeightsArgs(weights);
   MS_EXCEPTION_IF_NULL(resource_->func_graph());
+  MS_LOG(ERROR) << "GradNet start graph";
+  DumpIR("111.ir", resource_->func_graph());
   auto g = GradGraph(resource_->func_graph(), grad, w_args, size);
+  MS_LOG(ERROR) << "end GradNet start graph";
+  DumpIR("222.ir", g);
   resource_->set_func_graph(g);
   resource_->manager()->KeepRoots({g});
 

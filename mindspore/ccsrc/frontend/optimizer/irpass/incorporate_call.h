@@ -126,6 +126,86 @@ class IncorporateCall : public AnfVisitor {
   internal::CallOutputTransform call_output_transform_;
 };
 
+
+#if 0
+// {{prim:getattr, {prim::resolve, SymbolStr, C}, zero_like}, Xy} ->Xy
+class PynativeZeroLike: public AnfVisitor {
+ public:
+  PynativeZeroLike() : call_output_transform_() {}
+  ~PynativeZeroLike() override = default;
+
+  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
+    Reset();
+    if (!node->isa<CNode>() || node->func_graph() == nullptr) {
+      return nullptr;
+    }
+
+    MS_LOG(ERROR) << "xxxx pynative zero:" << node->DebugString(3);
+    // {{...}, Xy}
+    auto &inputs = node->cast<CNodePtr>()->inputs();
+    if (inputs.size() != 2 || inputs[0] == nullptr || !inputs[0]->isa<CNode>()) {
+      return nullptr;
+    }
+
+    // {prim::getattr, {...}, zero_like}
+    auto &inputs_x = inputs[0]->cast<CNodePtr>()->inputs();
+    AnfVisitor::Match(prim::kPrimGetAttr, {IsNode, IsValueNode<FuncGraph>})(inputs_x);
+
+    // {prim::resolve, SymbolStr, C}
+    prim_resolve = std::make_shared<Primitive>("resolve");
+    AnfVisitor::Match(prim_resolve, {IsNode, IsValueNode<FuncGraph>, IsValueNode<FuncGraph>})(inputs_x[1]);
+    if (g2_ == nullptr) {
+      return nullptr;
+    }
+
+    auto fg = node->func_graph();
+    auto xs_size = inputs_x.size() - 1;
+    auto ys_size = inputs.size() - 1;
+    auto new_g1 = call_output_transform_(g1_, ys_size);
+    auto new_g2 = call_output_transform_(g2_, ys_size);
+    auto sw_node = fg->NewCNode({NewValueNode(prim::kPrimSwitch), x_, NewValueNode(new_g1), NewValueNode(new_g2)});
+
+    std::vector<AnfNodePtr> args{sw_node};
+    if (xs_size > 0) {
+      (void)args.insert(args.end(), inputs_x.begin() + 1, inputs_x.end());
+    }
+    if (ys_size > 0) {
+      (void)args.insert(args.end(), inputs.begin() + 1, inputs.end());
+    }
+
+    return fg->NewCNode(args);
+  }
+
+  void Visit(const AnfNodePtr &node) override {
+    if (x_ == nullptr) {
+      x_ = node;
+      return;
+    }
+    AnfVisitor::Visit(node);
+  }
+
+  void Visit(const ValueNodePtr &vnode) override {
+    auto g = GetValueNode<FuncGraphPtr>(vnode);
+    if (g1_ == nullptr) {
+      g1_ = g;
+    } else {
+      g2_ = g;
+    }
+  }
+
+  void Reset() {
+    x_ = nullptr;
+    g1_ = nullptr;
+    g2_ = nullptr;
+  }
+
+ private:
+  AnfNodePtr x_{nullptr};
+  FuncGraphPtr g1_{nullptr}, g2_{nullptr};
+  internal::CallOutputTransform call_output_transform_;
+};
+#endif
+
 // {{{prim::kPrimSwitch, X, G1, G2}, Xs}, Ys}
 class IncorporateCallSwitch : public AnfVisitor {
  public:

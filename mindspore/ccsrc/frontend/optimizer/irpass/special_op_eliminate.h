@@ -31,6 +31,7 @@
 #include "frontend/optimizer/optimizer.h"
 #include "utils/comm_manager.h"
 #include "frontend/parallel/context.h"
+#include "pipeline/jit/parse/resolve.h"
 
 namespace mindspore {
 namespace opt {
@@ -202,6 +203,118 @@ class DependValueElim : public OptimizerCaller {
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
     PatternNode<AnfNodePtr> x, cond;
     MATCH_REPLACE_IF(node, PPrimitive(prim::kPrimDepend, x, cond), x, IsVNode(cond.GetNode(node)));
+    return nullptr;
+  }
+};
+
+// {{prim:getattr, {prim::resolve, SymbolStr, C}, zero_like}, Xy} ->Xy
+class PynativeZeroLike : public OptimizerCaller {
+  bool CheckNameSpaceVNode(const AnfNodePtr &node, const std::string &str_value) {
+    ValueNodePtr value_node = node->cast<ValueNodePtr>();
+    MS_LOG(ERROR) << "111";
+    if (value_node == nullptr) {
+      return false;
+    }
+    MS_LOG(ERROR) << "222";
+    return GetValueNode<parse::NameSpacePtr>(value_node)->module() == str_value;
+  }
+
+  bool CheckSymbolVNode(const AnfNodePtr &node, const std::string &str_value) {
+    ValueNodePtr value_node = node->cast<ValueNodePtr>();
+    MS_LOG(ERROR) << "333";
+    if (value_node == nullptr) {
+      return false;
+    }
+    MS_LOG(ERROR) << "444";
+    return GetValueNode<parse::SymbolPtr>(value_node)->symbol() == str_value;
+  }
+  bool CheckStrVNode(const AnfNodePtr &node, const std::string &str_value) {
+    ValueNodePtr value_node = node->cast<ValueNodePtr>();
+    MS_LOG(ERROR) << "555";
+    if (value_node == nullptr) {
+      return false;
+    }
+    MS_LOG(ERROR) << "666";
+    return GetValueNode<StringImmPtr>(value_node)->value() == str_value;
+  }
+
+  ValuePtr FillZero(const ValuePtr &value) {
+    MS_LOG(ERROR) << "start FillZero";
+    ValuePtr out = nullptr;
+    if (value->isa<Int32Imm>()) {
+      MS_LOG(ERROR) << "start FillZero int";
+      return MakeValue(0);
+    }
+
+    if (value->isa<tensor::Tensor>()) {
+      MS_LOG(ERROR) << "start FillZero Tensor";
+      auto tensor = value->cast<tensor::TensorPtr>();
+      tensor::TensorPtr out_t = std::make_shared<tensor::Tensor>(tensor->Dtype()->type_id(), tensor->shape());
+      char *data = reinterpret_cast<char *>(out_t->data_c());
+      std::fill(data, data + out_t->data().nbytes(), 0);
+      out = out_t;
+    }
+
+    std::vector<ValuePtr> value_list;
+    if (value->isa<ValueTuple>()) {
+      MS_LOG(ERROR) << "start FillZero Tuple";
+      MS_LOG(ERROR) << "is valuetuplevalue :" << value->ToString();
+      auto value_tuple = value->cast<ValueTuplePtr>();
+      for (size_t i = 0; i < value_tuple->size(); i++) {
+        value_list.push_back(FillZero((*value_tuple)[i]));
+      }
+      out = std::make_shared<ValueTuple>(value_list);
+    }
+    if (out == nullptr) {
+      MS_LOG(EXCEPTION) << "FillZero failed:" << value->ToString();
+    }
+    MS_LOG(ERROR) << "out:" << out->ToString();
+    return out;
+  }
+
+ public:
+  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
+    MS_LOG(ERROR) << "------- start startreplace " << node->DebugString(4);
+    PatternNode<AnfNodePtr> symbol_str_vnode, c_vnode, zeros_like_vnode, arg;
+    auto resolve = PPrimitive(prim::kPrimResolve, symbol_str_vnode, c_vnode);
+    auto getattr = PPrimitive(prim::kPrimGetAttr, resolve, zeros_like_vnode);
+    auto pattern = PCNode(getattr, arg);
+    MS_LOG(ERROR) << "------- 222";
+
+    if ((pattern).TryCapture(node) && (CheckNameSpaceVNode(symbol_str_vnode.GetNode(node), "SymbolStr") &&
+                      CheckSymbolVNode(c_vnode.GetNode(node), "C") &&
+                      CheckStrVNode(zeros_like_vnode.GetNode(node), "zeros_like"))) {
+      auto rep = (arg).GetNode(node);
+        if (rep != nullptr) {
+          MS_LOG(ERROR) << "xxxxrep 0 " << rep->DebugString(4);
+          if (rep->isa<ValueNode>()) {
+            MS_LOG(ERROR) << "xxxxrep 0 " << rep->DebugString(4);
+            auto value_node = rep->cast<ValueNodePtr>();
+            value_node->set_value(FillZero(value_node->value()));
+            return rep;
+          }
+        }
+    }
+
+    MS_LOG(ERROR) << "---------11111 end startreplace " << node->DebugString(4);
+    auto resolve1 = PPrimitive(prim::kPrimResolve, symbol_str_vnode, zeros_like_vnode);
+    auto pattern1 = PCNode(resolve1, arg);
+
+    if ((pattern1).TryCapture(node) && (CheckNameSpaceVNode(symbol_str_vnode.GetNode(node), "SymbolStr") &&
+                                        CheckSymbolVNode(zeros_like_vnode.GetNode(node), "zeros_like"))) {
+      auto rep = (arg).GetNode(node);
+        if (rep != nullptr) {
+          MS_LOG(ERROR) << "xxxxrep 2 " << rep->DebugString(4);
+          if (rep->isa<ValueNode>()) {
+            MS_LOG(ERROR) << "xxxxrep 3 " << rep->DebugString(4);
+            auto value_node = rep->cast<ValueNodePtr>();
+            value_node->set_value(FillZero(value_node->value()));
+            return rep;
+          }
+        }
+    }
+
+    MS_LOG(ERROR) << "---------end startreplace " << node->DebugString(4);
     return nullptr;
   }
 };

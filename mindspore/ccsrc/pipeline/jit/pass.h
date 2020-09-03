@@ -30,12 +30,14 @@ using PassItem = std::pair<std::string, std::function<bool(ResourcePtr)>>;
 extern std::vector<PassItem> kGePasses;
 extern std::vector<PassItem> kVmPasses;
 extern std::vector<PassItem> kPynativePasses;
+extern std::vector<PassItem> kPynativePasses1;
 
 bool CconvPass(const ResourcePtr &res);
 bool ValidatePass(const ResourcePtr &res);
 bool ConvertPrepareAdapt(const ResourcePtr &res);
 bool AddControlDependPass(const ResourcePtr &res);
 bool InferenceOptPreparePass(const ResourcePtr &res);
+bool PynativeOptPass(const ResourcePtr &res);
 void ReclaimOptimizer();
 }  // namespace pipeline
 }  // namespace mindspore

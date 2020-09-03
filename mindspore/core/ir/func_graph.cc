@@ -414,6 +414,9 @@ const FuncGraphSet &FuncGraph::scope() {
 
 bool FuncGraph::recursive() {
   auto mng = manager_.lock();
+  if (nullptr == mng) {
+    MS_LOG(ERROR) << "fg:" << output()->DebugString(4);
+  }
   MS_EXCEPTION_IF_NULL(mng);
   return mng->recursive(shared_from_base<FuncGraph>());
 }

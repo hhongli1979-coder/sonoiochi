@@ -30,6 +30,8 @@
 #include "frontend/operator/ops.h"
 #include "utils/symbolic.h"
 #include "utils/ms_context.h"
+#include "pipeline/jit/action.h"
+#include "pipeline/jit/parse/resolve.h"
 
 namespace mindspore {
 namespace ad {
@@ -183,6 +185,7 @@ void DFunctor::BackPropagate(const CNodePtr &cnode_morph, const CNodePtr &k_app,
 
 // Map a morphism.
 AdjointPtr DFunctor::MapMorphism(const AnfNodePtr &morph) {
+  MS_LOG(ERROR) << "------------------start MapMorphism:" << morph->DebugString(4);
   // MapMorphism All type except CNode should already be mapped by MapObject.
   if (!morph->isa<CNode>()) {
     return nullptr;
@@ -239,31 +242,38 @@ AdjointPtr DFunctor::MapMorphism(const AnfNodePtr &morph) {
   // Do sens backpropagation
   BackPropagate(cnode_morph, k_app, node_adjoint);
   MS_LOG(DEBUG) << "MapMorphism node " << morph->ToString() << ".";
+  MS_LOG(ERROR) << "end ------------------start MapMorphism:" << morph->DebugString(4);
   return node_adjoint;
 }
 
 void DFunctor::ReplaceEquivdout(const CNodePtr &cnode, const CNodePtr &cnode_morph) {
+  MS_LOG(ERROR) << "------------------start ReplaceEquivdout:" << cnode->DebugString(4);
   auto forward = cnode_morph->forward().first;
   auto forward_id = cnode_morph->forward().second;
   if (forward == nullptr) {
+    MS_LOG(ERROR) << "------------------forward null:";
     return;
   }
   auto &input = cnode->input(0);
   if (!IsValueNode<FuncGraph>(input)) {
+    MS_LOG(ERROR) << "------------------node func null:";
     return;
   }
   auto fg = GetValueNode<FuncGraphPtr>(input);
   auto output = fg->output();
   if (!output->isa<CNode>()) {
+    MS_LOG(ERROR) << "------------------out not null:";
     return;
   }
   auto cnode_output = output->cast<CNodePtr>();
   auto &cnode_input = cnode_output->input(1);
   if (!cnode_input->isa<CNode>()) {
+    MS_LOG(ERROR) << "------------------444:";
     return;
   }
   auto &input_fg = cnode_output->input(2);
   if (!IsValueNode<FuncGraph>(input_fg)) {
+    MS_LOG(ERROR) << "------------------55:";
     return;
   }
   auto equivdout = cnode_input->cast<CNodePtr>();
@@ -286,6 +296,7 @@ void DFunctor::ReplaceEquivdout(const CNodePtr &cnode, const CNodePtr &cnode_mor
   auto value_node = NewValueNode(forward_value);
   value_node->set_has_new_value(true);
   manager->Replace(equivdout, value_node);
+
   auto paras = fg->parameters();
   auto inputs_value = cnode_morph->inputs_value();
   if (inputs_value.size() == 0) {
@@ -298,14 +309,24 @@ void DFunctor::ReplaceEquivdout(const CNodePtr &cnode, const CNodePtr &cnode_mor
     auto para_ref_size = manager->node_users()[paras[i]].size();
     auto input_value = inputs_value[i];
     if (para_ref_size > 0 && input_value.first != nullptr) {
-      MS_LOG(DEBUG) << "Replace: " << paras[i]->ToString() << " with " << input_value.first;
+      MS_LOG(ERROR) << "Replace: " << paras[i]->ToString() << " with " << input_value.first;
       auto inst = pynative::PynativeExecutor::GetInstance();
       inst->SaveOpForwardValue(input_value.second, input_value.first);
       auto input_value_node = NewValueNode(input_value.first);
       manager->Replace(paras[i], input_value_node);
     }
   }
+  MS_LOG(ERROR) << "==============start opt node" << fg->output()->DebugString(4);
+  auto res = std::make_shared<pipeline::Resource>();
+  res->set_manager(manager);
+  res->set_func_graph(fg);
+  PynativeOptimizeAction1(res);
+  MS_LOG(ERROR) << "==============end opt node" << fg->output()->DebugString(4);
   cnode_morph->clear_inputs_value();
+  MS_LOG(ERROR) << "==============end opt node" << fg->output()->DebugString(4);
+  fg->ClearAllManagerInfo();
+  func_graph->ClearAllManagerInfo();
+
   return;
 }
 
