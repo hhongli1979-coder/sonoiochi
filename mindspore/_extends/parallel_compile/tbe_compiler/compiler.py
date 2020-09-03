@@ -20,6 +20,8 @@ from te.platform.cce_conf import te_set_version
 from te.platform.fusion_manager import op_build_cfg_dis, op_build_cfg_en, set_current_op_name, \
     init_op_pattern, set_op_params, set_op_build_type, get_op_pattern, set_current_op_func_name
 from te.platform.fusion_util import fusion_op
+from te.op import get_compile_info
+import te.op.dynamic as te_op_dynamic
 from common import check_kernel_info, get_args, get_build_in_impl_path, get_ddk_version
 
 ddk_version = get_ddk_version()
@@ -133,7 +135,12 @@ def build_op(build_type, json_str):
         if kernel_name[0:19] == "bounding_box_encode":
             return op_func(*inputs_args, *outputs_args, *attrs_args, kernel_name_val=kernel_name)
 
-        return op_func(*inputs_args, *outputs_args, *attrs_args, kernel_name=kernel_name)
+        if is_dynamic_shape:
+            with te_op_dynamic():
+                op_func(*inputs_args, *outputs_args, *attrs_args, kernel_name=kernel_name)
+                return get_compile_info()
+        else:
+            return op_func(*inputs_args, *outputs_args, *attrs_args, kernel_name=kernel_name)
 
     except Exception as e:
         if build_type == op_pre_build:
