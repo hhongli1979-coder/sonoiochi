@@ -246,6 +246,23 @@ AdjointPtr DFunctor::MapMorphism(const AnfNodePtr &morph) {
   return node_adjoint;
 }
 
+void tensor_set_address(const ValuePtr &value) {
+  if (value->isa<tensor::Tensor>()) {
+    auto tnode = value->cast<tensor::TensorPtr>();
+    if (tuple_tensors.find(tnode->id()) != tuple_tensors.end()) {
+      MS_LOG(ERROR) << "==============11111 kpy set tensor";
+      tuple_tensors[tnode->id()]->set_device_address(tnode->device_address());
+    }
+  }
+  if (value->isa<ValueTuple>()) {
+    auto tuple = value->cast<ValueTuplePtr>();
+    for (size_t i = 0; i < tuple->size(); i++) {
+      MS_LOG(ERROR) << "==============11111 kpy set tuple tensor";
+      tensor_set_address(tuple[i]);
+    }
+  }
+}
+
 void DFunctor::ReplaceEquivdout(const CNodePtr &cnode, const CNodePtr &cnode_morph) {
   MS_LOG(ERROR) << "------------------start ReplaceEquivdout:" << cnode->DebugString(4);
   auto forward = cnode_morph->forward().first;
@@ -333,14 +350,7 @@ void DFunctor::ReplaceEquivdout(const CNodePtr &cnode, const CNodePtr &cnode_mor
     for (auto &g : manager->func_graphs()) {
       for (auto & node : g->value_nodes()) {
         auto vnode = node.first->cast<ValueNodePtr>()->value();
-        if (vnode->isa<tensor::Tensor>()) {
-          auto tnode = vnode->cast<tensor::TensorPtr>();
-          if (tuple_tensors.find(tnode->id()) != tuple_tensors.end()) {
-            MS_LOG(ERROR) << "==============11111 kpy set tensor";
-            tuple_tensors[tnode->id()]->set_device_address(tnode->device_address());
-
-          }
-        }
+        tensor_set_address(vnode);
       }
     }
   }
