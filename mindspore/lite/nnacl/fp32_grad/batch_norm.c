@@ -15,7 +15,7 @@
  */
 #include <math.h>
 #include <string.h>
-#include "src/runtime/kernel/arm/nnacl/fp32_grad/batch_norm.h"
+#include "nnacl/fp32_grad/batch_norm.h"
 
 static void sumSpatialBatch(const float *in, int size, int ch, float *out) {
   memset(out, 0, ch * sizeof(float));

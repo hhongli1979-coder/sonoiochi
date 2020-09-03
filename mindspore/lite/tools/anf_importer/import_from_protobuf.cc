@@ -609,7 +609,7 @@ bool AnfImporterFromProtobuf::BuildFuncGraph(const FuncGraphPtr &outputFuncGraph
   if (!ImportParametersForGraph(outputFuncGraph, importProto)) {
     return false;
   }
-  return ImportNodesForGraph(outputFuncGraph, importProto);
+  return ImportNodesForGraph(outputFuncGraph, importProto, quantType);
 }
 
 bool AnfImporterFromProtobuf::ParseModelConfigureInfo(const onnx::ModelProto &model_proto) {
