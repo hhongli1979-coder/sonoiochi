@@ -750,7 +750,7 @@ ValuePtr GenTensorId(const ValueTuplePtr &tuple, std::map<std::string, tensor::T
     ValuePtr tuple_i = (*tuple)[i];
       if (tuple_i->isa<tensor::Tensor>()) {
         auto t = tuple_i->cast<tensor::TensorPtr>();
-        auto new_tensor = std::make_shared<tensor::Tensor>(t);
+        auto new_tensor = std::make_shared<tensor::Tensor>(*t);
         (*t_map)[t->id()] = new_tensor;
         new_tensor->set_device_address(nullptr);
         value_list.push_back(new_tensor);
