@@ -398,7 +398,8 @@ bool IsNopNode(const AnfNodePtr &node) {
       context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) != kGPUDevice) {
     return false;
   }
-  static std::unordered_set<std::string> nop_nodes = {prim::kPrimReshape->name(), kExpandDimsOpName,
+  // TODO: Remove Hard Code
+  static std::unordered_set<std::string> nop_nodes = {kExpandDimsOpName,
                                                       prim::kPrimSqueeze->name(), prim::kPrimFlatten->name(),
                                                       kFlattenGradOpName};
   if (node == nullptr || !node->isa<CNode>()) {
