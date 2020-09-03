@@ -178,7 +178,7 @@ union PrimitiveType {
     Conv2DGradFilter,
     Conv2DGradInput,
     PoolingGrad,
-    BNGradInput,
+    BNGrad,
     ApplyMomentum,
     BiasGrad,
     SoftmaxCrossEntropy,
