@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
+#include <string.h>
 #include "nnacl/fp32_grad/reduce_grad.h"
 
 static inline int NextIndex(const int num_dims, const int *dims, int *current) {
