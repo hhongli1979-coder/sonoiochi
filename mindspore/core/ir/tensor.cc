@@ -366,9 +366,10 @@ class TensorDataImpl : public TensorData {
       }
       // Handle the second half.
       if (num > kThreshold / 2) {
-        auto continue_pos = num - kThreshold / 2;
-        for (ssize_t i = continue_pos; i < num; i++) {
-          if (use_comma && i != continue_pos) {
+        ssize_t circle_times =
+          std::min(static_cast<ssize_t>(num - kThreshold / 2), static_cast<ssize_t>(kThreshold / 2));
+        for (ssize_t i = 0; i < circle_times; i++) {
+          if (use_comma && i != 0) {
             ss << ',';
           }
           ss << '\n';
