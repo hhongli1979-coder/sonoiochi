@@ -758,7 +758,7 @@ ValuePtr GenTensorId(const ValueTuplePtr &tuple, std::map<std::string, tensor::T
         value_list.push_back(GenTensorId(tuple_i->cast<ValueTuplePtr>(), t_map));
       } else {
         MS_LOG(ERROR) << "in value" << tuple_i->ToString();
-        value_list.push_back(t);
+        value_list.push_back(tuple_i);
       }
   }
   MS_LOG(ERROR) << "end GenTensorid";
@@ -771,7 +771,7 @@ void PynativeExecutor::SaveOpForwardValue(const std::string &id, const ValuePtr 
     return;
   }
   if (value->isa<ValueTuple>()) {
-    op_forward_map_[id] = GenTensorId(i->cast<ValueTuplePtr>(), t_map);
+    op_forward_map_[id] = GenTensorId(value->cast<ValueTuplePtr>(), t_map);
   } else {
     op_forward_map_[id] = value;
   }
