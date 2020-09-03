@@ -196,13 +196,13 @@ void MatMulCost::CalculateInputsInMemory(const std::map<size_t, bool> &prev_outp
 }
 
 // Return the per device communication cost in the forward phase.
-double SqrtCost::GetForwardCommCost(const std::vector<TensorInfo> &, const std::vector<TensorInfo> &, int32_t) const {
+double ExpCost::GetForwardCommCost(const std::vector<TensorInfo> &, const std::vector<TensorInfo> &, int32_t) const {
   // ReLU is the element-wise operator, thus it does not need communication in the forward phase
   return 0.0;
 }
 
 // Return the per device communication cost in the backward phase.
-double SqrtCost::GetBackwardCommCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &,
+double ExpCost::GetBackwardCommCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &,
                                      int32_t stage_id) const {
   double result = 0.0;
   if (is_parameter_[0]) {
@@ -224,7 +224,7 @@ double SqrtCost::GetBackwardCommCost(const std::vector<TensorInfo> &inputs, cons
 
 // Return the per device computation cost in the forward phase. The cost is calculated according to the bytes
 // this operator uses
-double SqrtCost::GetForwardComputationCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &,
+double ExpCost::GetForwardComputationCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &,
                                            int32_t) const {
   TensorInfo input0 = inputs[0];
   Shape input0_slice_shape = input0.slice_shape();
@@ -233,17 +233,23 @@ double SqrtCost::GetForwardComputationCost(const std::vector<TensorInfo> &inputs
 
 // Return the per device computation cost in the forward phase. The cost is calculated according to the bytes
 // this operator uses
-double SqrtCost::GetBackwardComputationCost(const std::vector<TensorInfo> &, const std::vector<TensorInfo> &,
+double ExpCost::GetBackwardComputationCost(const std::vector<TensorInfo> &, const std::vector<TensorInfo> &,
                                             int32_t) const {
   return 0.0;
 }
 
-void SqrtCost::CalculateOutputInMemory() {
-  is_output_should_in_memory_ = is_parameter_involve[0];
+void ExpCost::CalculateOutputInMemory() {
+  is_output_should_in_memory_ = false;
 }
 
-void SqrtCost::CalculateInputsInMemory(const std::map<size_t, bool>& prev_output_in_mem) {
-  is_inputs_should_in_memory_[0] = is_parameter_[0];
+void ExpCost::CalculateInputsInMemory(const std::map<size_t, bool>& prev_output_in_mem) {
+  if(is_parameter_[0]){
+    is_inputs_should_in_memory_[0] = true;
+  }else if(is_parameter_involve_[0]){
+    if((prev_output_in_mem.find(0) == prev_output_in_mem.end()) || (!prev_output_in_mem.at(0))){
+      is_inputs_should_in_memory_[0] = true;
+    }
+  }
 }
 
 void CastCost::CalculateInputsInMemory(const std::map<size_t, bool>&) {
@@ -724,6 +730,9 @@ void DivCost::CalculateInputsInMemory(const std::map<size_t, bool> &prev_output_
       is_inputs_should_in_memory_[0] = true;
     }
     // if x is parameter involved or y is parameter involved
+    // notice that if y is parameter, y is parameter involved.
+    // At the same time, if y is parameter, this conditional judgement is always true
+    // because y is not the last operator's output
     if ((prev_output_in_mem.find(1) == prev_output_in_mem.end()) || (!prev_output_in_mem.at(1))) {
       is_inputs_should_in_memory_[1] = true;
     }
@@ -735,6 +744,7 @@ void PowCost::CalculateOutputInMemory() {
 }
 
 void PowCost::CalculateInputsInMemory(const std::map<size_t, bool> &prev_output_in_mem) {
+  // calculating grads of x and y uses x
   // 0th input memory cost
   if (is_parameter_involve_[0]) {
     if ((prev_output_in_mem.find(0) == prev_output_in_mem.end()) || (!prev_output_in_mem.at(0))) {
@@ -745,9 +755,10 @@ void PowCost::CalculateInputsInMemory(const std::map<size_t, bool> &prev_output_
     }
   }
   // 1th input memory cost
-  if (is_parameter_[1]) {
-    is_inputs_should_in_memory_[1] = true;
-  } else if (is_parameter_involve_[1]) {
+  if (is_parameter_[1]||is_parameter_involve_[1]) {
+    if(is_parameter_[1]){
+      is_inputs_should_in_memory_[1] = true;
+    }
     if ((prev_output_in_mem.find(0) == prev_output_in_mem.end()) || (!prev_output_in_mem.at(0))) {
       is_inputs_should_in_memory_[0] = true;
     }

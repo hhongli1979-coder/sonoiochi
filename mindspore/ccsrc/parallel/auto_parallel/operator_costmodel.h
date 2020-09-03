@@ -127,6 +127,8 @@ class OperatorCost {
 };
 using OperatorCostPtr = std::shared_ptr<OperatorCost>;
 
+// in grad_math_ops.py
+// calculate grad of x with w, calculate grad of w with x
 class MatMulCost : public OperatorCost {
  public:
   explicit MatMulCost(bool is_inputs_related) : OperatorCost(is_inputs_related) {}
@@ -158,12 +160,12 @@ class MatMulCost : public OperatorCost {
 using MatMulCostPtr = std::shared_ptr<MatMulCost>;
 
 // in grad_math_ops.py
-// one parameter x input with using out while not using x
-class SqrtCost : public OperatorCost {
+// calculate grad of x with x
+class ExpCost : public OperatorCost {
  public:
-  explicit SqrtCost(bool is_inputs_related) : OperatorCost(is_inputs_related) {}
-  SqrtCost() : OperatorCost(false) {}
-  ~SqrtCost() override = default;
+  explicit ExpCost(bool is_inputs_related) : OperatorCost(is_inputs_related) {}
+  ExpCost() : OperatorCost(false) {}
+  ~ExpCost() override = default;
 
   double GetCommCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &outputs,
                      int32_t stage_id) const override {
@@ -186,21 +188,16 @@ class SqrtCost : public OperatorCost {
   // Taking account of input
   void CalculateInputsInMemory(const std::map<size_t, bool>& prev_output_in_mem) override;
 };
-using LogSoftmaxCost = SqrtCost;
-using GeluCost = SqrtCost;
-using TanhCost = SqrtCost;
-using SigmoidCost = SqrtCost;
-using ReluCost = SqrtCost;
-using ActivationCost = SqrtCost;// activation_type: relu, relu6, sigmoid
+using LogCost = ExpCost;
+using CosCost = ExpCost;
+using ACosCost = ExpCost;
+
+
 //***** the following cost use the x and don't use out with one input**************
 using SquareCost = SqrtCost;
-using ExpCost = SqrtCost;
-using LogCost = SqrtCost;
-using CosCost = SqrtCost;
-using ACosCost = SqrtCost;
 
 // in grad_array_ops.py
-// one parameter inputs without using x and out
+// calculate grad of x without using anything
 class CastCost : public SqrtCost {
  public:
   explicit CastCost(bool is_inputs_related) : SqrtCost(is_inputs_related) {}
@@ -215,7 +212,7 @@ using SqueezeCost = CastCost;
 using LogicalNotCost = CastCost;
 
 // in grad_nn_ops.py
-// one parameter x inputs without using x while using out
+// calculate grad of x with out
 class SoftmaxCost : public OperatorCost {
  public:
   explicit SoftmaxCost(bool is_inputs_related) : OperatorCost(is_inputs_related) {}
@@ -244,8 +241,15 @@ class SoftmaxCost : public OperatorCost {
   void CalculateInputsInMemory(const std::map<size_t, bool>& prev_output_in_mem) override;
 };
 using SoftmaxCostPtr = std::shared_ptr<SoftmaxCost>;
+using LogSoftmaxCost = SoftmaxCost;
+using SqrtCost = SoftmaxCost;
+using GeluCost = SoftmaxCost;
+using TanhCost = SoftmaxCost;
+using SigmoidCost = SoftmaxCost;
+using ReluCost = SoftmaxCost;
+using ActivationCost = SoftmaxCost;// activation_type: relu, relu6, sigmoid
 
-
+/* can't find the definition of the operator */
 class TmpIdentityCost : public OperatorCost {
  public:
   explicit TmpIdentityCost(bool is_inputs_related) : OperatorCost(is_inputs_related) {}
@@ -273,6 +277,7 @@ class TmpIdentityCost : public OperatorCost {
 };
 using TmpIdentityCostPtr = std::shared_ptr<TmpIdentityCost>;
 
+/* can't find the definition of the operator */
 class BatchParallelCost : public OperatorCost {
  public:
   explicit BatchParallelCost(bool is_inputs_related) : OperatorCost(is_inputs_related) {}
@@ -425,6 +430,8 @@ class OneHotCost : public OperatorCost {
 };
 using OneHotCostPtr = std::shared_ptr<OneHotCost>;
 
+// in grad_nn_ops.py
+// calculate grad with out
 class SoftmaxCrossEntropyWithLogitsCost : public OperatorCost {
  public:
   explicit SoftmaxCrossEntropyWithLogitsCost(bool is_inputs_related) : OperatorCost(is_inputs_related) {}
@@ -487,7 +494,7 @@ class ReshapeCost : public OperatorCost {
 using ReshapeCostPtr = std::shared_ptr<ReshapeCost>;
 
 // in grad_math_ops.py
-// not using x, y and out
+// two parameters, not using x, y and out
 class SubCost : public OperatorCost {
  public:
   explicit SubCost(bool is_inputs_related) : OperatorCost(is_inputs_related) {}
@@ -517,15 +524,16 @@ class SubCost : public OperatorCost {
   void CalculateInputsInMemory(const std::map<size_t, bool>& prev_output_in_mem) override;
 };
 using TensorAddCost = SubCost;
-//**** reinspect these operator because of the change of sub operator ******
-using BiasAddCost = SubCost;
+using FloorDivCost = SubCost;
 using GreaterCost = SubCost;
 using AssignSubCost = SubCost;
+//**** reinspect these operator because of the change of sub operator ******
+using BiasAddCost = SubCost;
 using EqualCost = SubCost;
 using NotEqualCost = SubCost;
 
 // in grad_math_ops.py
-// x, y inputs without using out, calculating x uses y while calculating y uses x
+// two parameters, calculate x with y, calculate y with x
 class MulCost : public SubCost {
  public:
   explicit MulCost(bool is_inputs_related) : SubCost(is_inputs_related) {}
@@ -535,6 +543,8 @@ class MulCost : public SubCost {
   void CalculateInputsInMemory(const std::map<size_t, bool>& prev_output_in_mem) override;
 };
 
+// in grad_nn_ops.py
+// calculate grad of x with x and y
 class SigmoidCrossEntropyWithLogitsCost : public SubCost {
  public:
   explicit SigmoidCrossEntropyWithLogitsCost(bool is_inputs_related) : SubCost(is_inputs_related) {}
@@ -555,7 +565,7 @@ class MaximumCost : public SubCost {
 using MinimumCost = MaximumCost;
 
 // in grad_math_ops.py
-// x, y input and calculating x uses y, calculating y uses y as well as using out
+// two parameters, calculate x with y, calculate y with y
 class DivCost : public SubCost {
  public:
   explicit DivCost(bool is_inputs_related) : SubCost(is_inputs_related) {}
@@ -567,8 +577,9 @@ class DivCost : public SubCost {
   void CalculateInputsInMemory(const std::map<size_t, bool>& prev_output_in_mem) override;
 };
 using RealDivCost = DivCost;
-using FloorDivCost = DivCost;
 
+// in grad_math_ops.py
+// calculate grad of x with x and y, calculate grad of y with x and out
 class PowCost : public SubCost {
  public:
   explicit PowCost(bool is_inputs_related) : SubCost(is_inputs_related) {}
