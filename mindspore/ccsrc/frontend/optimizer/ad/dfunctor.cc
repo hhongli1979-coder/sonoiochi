@@ -286,7 +286,7 @@ void DFunctor::ReplaceEquivdout(const CNodePtr &cnode, const CNodePtr &cnode_mor
   auto forward_value = forward;
   if (!forward_id.empty() && ref_size > 1) {
     auto inst = pynative::PynativeExecutor::GetInstance();
-    inst->SaveOpForwardValue(forward_id, forward_value, tuple_tensors);
+    inst->SaveOpForwardValue(forward_id, forward_value, &tuple_tensors);
   }
   if (ref_size < 2) {
     auto tensor = forward->cast<tensor::TensorPtr>();
@@ -314,7 +314,7 @@ void DFunctor::ReplaceEquivdout(const CNodePtr &cnode, const CNodePtr &cnode_mor
     if (para_ref_size > 0 && input_value.first != nullptr) {
       MS_LOG(ERROR) << "Replace: " << paras[i]->ToString() << " with " << input_value.first;
       auto inst = pynative::PynativeExecutor::GetInstance();
-      inst->SaveOpForwardValue(input_value.second, input_value.first, tuple_tensors);
+      inst->SaveOpForwardValue(input_value.second, input_value.first, &tuple_tensors);
       auto input_value_node = NewValueNode(input_value.first);
       manager->Replace(paras[i], input_value_node);
     }
@@ -332,7 +332,7 @@ void DFunctor::ReplaceEquivdout(const CNodePtr &cnode, const CNodePtr &cnode_mor
     MS_LOG(ERROR) << "==============start tupleout" << fg->output()->DebugString(4);
     for (auto &g : manager->func_graphs()) {
       for (auto & node : g->value_nodes()) {
-        auto vnode = node->value();
+        auto vnode = node.first->value();
         if (vnode->isa<tensor::Tensor>()) {
           auto tnode = vnode->cast<tensor::TensorPtr>();
           if (tuple_tensors.find(tnode->id()) != tuple_tensors.end()) {
