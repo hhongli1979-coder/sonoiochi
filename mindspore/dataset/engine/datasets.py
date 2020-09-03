@@ -38,7 +38,7 @@ from mindspore._c_expression import typing
 
 from mindspore import log as logger
 from . import samplers
-from .iterators import DictIterator, TupleIterator, DummyIterator, SaveOp
+from .iterators import DictIterator, TupleIterator, DummyIterator, SaveOp, Iterator
 from .validators import check_batch, check_shuffle, check_map, check_filter, check_repeat, check_skip, check_zip, \
     check_rename, check_numpyslicesdataset, check_device_send, \
     check_take, check_project, check_imagefolderdatasetv2, check_mnist_cifar_dataset, check_manifestdataset, \
@@ -1202,6 +1202,12 @@ class Dataset:
         self._num_classes = device_iter.num_classes()
         self._repeat_count = device_iter.get_repeat_count()
         device_iter.stop()
+
+    def get_col_names(self):
+        """
+        Get names of the columns in the dataset
+        """
+        return Iterator(self).get_col_names()
 
     def output_shapes(self):
         """
@@ -5140,7 +5146,7 @@ class CSVDataset(SourceDataset):
             columns as string type.
         column_names (list[str], optional): List of column names of the dataset (default=None). If this
             is not provided, infers the column_names from the first row of CSV file.
-        num_samples (int, optional): number of samples(rows) to read (default=-1, reads the full dataset).
+        num_samples (int, optional): number of samples(rows) to read (default=None, reads the full dataset).
         num_parallel_workers (int, optional): number of workers to read the data
             (default=None, number set in the config).
         shuffle (Union[bool, Shuffle level], optional): perform reshuffling of the data every epoch
@@ -5164,7 +5170,7 @@ class CSVDataset(SourceDataset):
     """
 
     @check_csvdataset
-    def __init__(self, dataset_files, field_delim=',', column_defaults=None, column_names=None, num_samples=-1,
+    def __init__(self, dataset_files, field_delim=',', column_defaults=None, column_names=None, num_samples=None,
                  num_parallel_workers=None, shuffle=Shuffle.GLOBAL, num_shards=None, shard_id=None):
         super().__init__(num_parallel_workers)
         self.dataset_files = self._find_files(dataset_files)
@@ -5215,7 +5221,7 @@ class CSVDataset(SourceDataset):
         if self.dataset_size is None:
             num_rows = CsvOp.get_num_rows(self.dataset_files, self.column_names is None)
             self.dataset_size = get_num_rows(num_rows, self.num_shards)
-            if self.num_samples != -1 and self.num_samples < self.dataset_size:
+            if self.num_samples is not None and self.num_samples < self.dataset_size:
                 self.dataset_size = num_rows
         return self.dataset_size
 
