@@ -19,10 +19,10 @@
 
 #include <vector>
 #include "src/lite_kernel.h"
-
 #include "nnacl/winograd_transform.h"
+#include "nnacl/minimal_filtering_generator.h"
 #include "src/runtime/kernel/arm/base/convolution_base.h"
-#include "src/runtime/kernel/arm/base/matrix.h"
+#include "nnacl/minimal_filtering_generator.h"
 
 namespace mindspore::kernel {
 class ConvolutionWinogradCPUKernel : public ConvolutionBaseCPUKernel {
@@ -35,9 +35,10 @@ class ConvolutionWinogradCPUKernel : public ConvolutionBaseCPUKernel {
         trans_weight_(nullptr) {}
   ~ConvolutionWinogradCPUKernel() override {
     if (trans_weight_ != nullptr) {
-      delete trans_weight_;
+      free(trans_weight_);
       trans_weight_ = nullptr;
     }
+    FreeTransformMatrices();
   };
   int Init() override;
   int ReSize() override;
@@ -45,9 +46,12 @@ class ConvolutionWinogradCPUKernel : public ConvolutionBaseCPUKernel {
   int RunImpl(int task_id);
   int InitWeightBias();
   int MallocFilterMatrix(int oc_block, int oc_block_num);
+  int MallocTransformMatrices();
+  void FreeTransformMatrices();
   int InitTmpBuffer();
   int ConfigInputOutput();
   int PostProcess();
+  int WinogradFilterTransform(const float *weight_data, float *matrix_g, float *matrix_gt, int oc_block);
 
  private:
   void FreeTmpBuffer() {
@@ -80,13 +84,17 @@ class ConvolutionWinogradCPUKernel : public ConvolutionBaseCPUKernel {
   float *gemm_out_ = nullptr;
   float *tmp_out_data_ = nullptr;
   float *col_buffer_ = nullptr;
-  Matrix *trans_weight_ = nullptr;
+  float *matrix_a_ = nullptr;
+  float *matrix_at_ = nullptr;
+  float *matrix_b_ = nullptr;
+  float *matrix_bt_ = nullptr;
+  float *trans_weight_ = nullptr;
   InputTransformUnitFunc input_trans_func_;
   OutputTransformUnitFunc output_trans_func_;
   TmpBufferAddress tmp_buffer_address_list_[5];
+  Matrices matrices_[4];
   GEMM_FUNC_FP32 gemm_func_ = nullptr;
 };
-int WinogradFilterTransform(const float *weight_data, Matrix *trans_weight, int kernel_unit, int input_unit,
-                            ConvParameter *conv_param, int oc_block);
+
 }  // namespace mindspore::kernel
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_CONVOLUTION_WINOGRAD_H_
