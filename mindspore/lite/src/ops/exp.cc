@@ -15,10 +15,22 @@
  */
 
 #include "src/ops/exp.h"
+#include "include/errorcode.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace lite {
-#ifndef PRIMITIVE_WRITEABLE
+#ifdef PRIMITIVE_WRITEABLE
+float Exp::GetBase() const { return this->primitive_->value.AsExp()->base; }
+void Exp::SetBase(float base) { this->primitive_->value.AsExp()->base = base; }
+
+float Exp::GetShift() const { return this->primitive_->value.AsExp()->shift; }
+void Exp::SetShift(float shift) { this->primitive_->value.AsExp()->shift = shift; }
+
+float Exp::GetScale() const { return this->primitive_->value.AsExp()->scale; }
+void Exp::SetScale(float scale) { this->primitive_->value.AsExp()->scale = scale; }
+
+#else
 int Exp::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) {
   MS_ASSERT(nullptr != primitive);
   MS_ASSERT(nullptr != fbb);
@@ -28,6 +40,10 @@ int Exp::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::Fl
   return RET_OK;
 }
 
+float Exp::GetBase() const { return this->primitive_->value_as_Exp()->base(); }
+float Exp::GetShift() const { return this->primitive_->value_as_Exp()->shift(); }
+float Exp::GetScale() const { return this->primitive_->value_as_Exp()->scale(); }
 #endif
+
 }  // namespace lite
 }  // namespace mindspore

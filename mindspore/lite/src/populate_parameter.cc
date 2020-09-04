@@ -140,6 +140,7 @@
 #include "nnacl/fp32/range.h"
 #include "nnacl/fp32/local_response_norm.h"
 #include "nnacl/fp32/expandDims.h"
+#include "nnacl/fp32/exp.h"
 #include "nnacl/arithmetic_self_parameter.h"
 #include "nnacl/pad_parameter.h"
 #include "nnacl/fp32/fill.h"
@@ -232,6 +233,21 @@ OpParameter *PopulateExpandDimsParameter(const mindspore::lite::PrimitiveC *prim
   expand_dims_param->op_parameter_.type_ = primitive->Type();
   expand_dims_param->dim_ = param->GetDim();
   return reinterpret_cast<OpParameter *>(expand_dims_param);
+}
+
+OpParameter *PopulateExpParameter(const mindspore::lite::PrimitiveC *primitive) {
+  auto param = reinterpret_cast<mindspore::lite::Exp *>(const_cast<mindspore::lite::PrimitiveC *>(primitive));
+  ExpParameter *exp_param = reinterpret_cast<ExpParameter *>(malloc(sizeof(ExpParameter)));
+  if (exp_param == nullptr) {
+    MS_LOG(ERROR) << "malloc ExpParameter failed.";
+    return nullptr;
+  }
+  memset(exp_param, 0, sizeof(ExpParameter));
+  exp_param->op_parameter_.type_ = primitive->Type();
+  exp_param->base_ = param->GetBase();
+  exp_param->shift_ = param->GetShift();
+  exp_param->scale_ = param->GetScale();
+  return reinterpret_cast<OpParameter *>(exp_param);
 }
 
 OpParameter *PopulatePReLUParameter(const mindspore::lite::PrimitiveC *primitive) {
@@ -1555,7 +1571,7 @@ PopulateParameterRegistry::PopulateParameterRegistry() {
   populate_parameter_funcs_[schema::PrimitiveType_Abs] = PopulateArithmeticSelf;
   populate_parameter_funcs_[schema::PrimitiveType_Cos] = PopulateArithmeticSelf;
   populate_parameter_funcs_[schema::PrimitiveType_Sin] = PopulateArithmeticSelf;
-  populate_parameter_funcs_[schema::PrimitiveType_Exp] = PopulateArithmeticSelf;
+  populate_parameter_funcs_[schema::PrimitiveType_Exp] = PopulateExpParameter;
   populate_parameter_funcs_[schema::PrimitiveType_Log] = PopulateArithmeticSelf;
   populate_parameter_funcs_[schema::PrimitiveType_Square] = PopulateArithmeticSelf;
   populate_parameter_funcs_[schema::PrimitiveType_Sqrt] = PopulateArithmeticSelf;
