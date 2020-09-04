@@ -30,6 +30,7 @@ import mindspore as ms
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
 from mindspore import amp
 from mindspore.train.loss_scale_manager import FixedLossScaleManager
+from mindspore.common import set_seed
 
 from src.yolo import YOLOV3DarkNet53, YoloWithLossCell, TrainingWrapper
 from src.logger import get_logger
@@ -41,6 +42,7 @@ from src.initializer import default_recurisive_init
 from src.config import ConfigYOLOV3DarkNet53
 from src.util import keep_loss_fp32
 
+set_seed(1)
 
 class BuildTrainNetwork(nn.Cell):
     def __init__(self, network, criterion):
@@ -176,7 +178,7 @@ def train():
     else:
         parallel_mode = ParallelMode.STAND_ALONE
         degree = 1
-    context.set_auto_parallel_context(parallel_mode=parallel_mode, mirror_mean=True, device_num=degree)
+    context.set_auto_parallel_context(parallel_mode=parallel_mode, gradients_mean=True, device_num=degree)
 
     network = YOLOV3DarkNet53(is_training=True)
     # default is kaiming-normal

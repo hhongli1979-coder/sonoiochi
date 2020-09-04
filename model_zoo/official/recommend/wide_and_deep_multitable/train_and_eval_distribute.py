@@ -16,12 +16,12 @@
 
 import os
 import sys
-import numpy as np
 from mindspore import Model, context
 from mindspore.train.callback import ModelCheckpoint, CheckpointConfig
 from mindspore.train.callback import TimeMonitor
 from mindspore.context import ParallelMode
 from mindspore.communication.management import get_rank, get_group_size, init
+from mindspore.common import set_seed
 
 from src.wide_and_deep import PredictWithSigmoid, TrainStepWrap, NetWithLossClass, WideDeepModel
 from src.callbacks import LossCallBack, EvalCallBack
@@ -69,7 +69,7 @@ def train_and_eval(config):
     """
     train_and_eval
     """
-    np.random.seed(1000)
+    set_seed(1000)
     data_path = config.data_path
     epochs = config.epochs
     print("epochs is {}".format(epochs))
@@ -114,6 +114,6 @@ if __name__ == "__main__":
     context.set_context(mode=context.GRAPH_MODE, device_target="Davinci",
                         save_graphs=True)
     init()
-    context.set_auto_parallel_context(parallel_mode=ParallelMode.DATA_PARALLEL, mirror_mean=True,
+    context.set_auto_parallel_context(parallel_mode=ParallelMode.DATA_PARALLEL, gradients_mean=True,
                                       device_num=get_group_size())
     train_and_eval(wide_and_deep_config)
