@@ -263,6 +263,31 @@ void tensor_set_address(const ValuePtr &value, std::map<std::string, tensor::Ten
   }
 }
 
+ValuePtr GenNewTensorInner(const ValuePtr &value) {
+  std::vector<ValuePtr> value_list;
+  if (value->isa<tensor::Tensor>()) {
+    auto tensor = value->cast<tensor::TensorPtr>();
+    return std::make_shared<tensor::Tensor>(tensor->data_type(), tensor->shape());
+  }
+  if (value->isa<ValueTuple>()) {
+    auto tuple = value->cast<ValueTuplePtr>();
+    for (size_t i = 0; i < tuple->size(); i++) {
+      value_list.push_back(GenNewTensorInner((*tuple)[i]));
+    }
+    return std::make_shared<ValueTuple>(value_list);
+  }
+  return value;
+}
+
+ValuePtr GenNewTensor(const FuncGraphManagerPtr &mng, const AnfNodePtr &node, const ValuePtr &value) {
+  ValuePtr out = value;
+  auto ref_size = mng->node_users()[node].size();
+  if (ref_size < 2) {
+    out = GenNewTensorInner(value); 
+  }
+  return out
+}
+
 void DFunctor::ReplaceEquivdout(const CNodePtr &cnode, const CNodePtr &cnode_morph) {
   MS_LOG(ERROR) << "------------------start ReplaceEquivdout:" << cnode->DebugString(4);
   auto forward = cnode_morph->forward().first;
@@ -305,13 +330,9 @@ void DFunctor::ReplaceEquivdout(const CNodePtr &cnode, const CNodePtr &cnode_mor
     auto inst = pynative::PynativeExecutor::GetInstance();
     inst->SaveOpForwardValue(forward_id, forward_value, &tuple_tensors);
   }
-  if (ref_size < 2) {
-    auto tensor = forward->cast<tensor::TensorPtr>();
-    if (tensor != nullptr) {
-      auto new_tensor = std::make_shared<tensor::Tensor>(tensor->data_type(), tensor->shape());
-      forward_value = new_tensor;
-    }
-  }
+
+  forward_value = GenNewTensor(manager, node, forward);
+  
   MS_LOG(DEBUG) << "Replace: " << equivdout->ToString() << " with " << forward;
   auto value_node = NewValueNode(forward_value);
   value_node->set_has_new_value(true);
@@ -341,6 +362,16 @@ void DFunctor::ReplaceEquivdout(const CNodePtr &cnode, const CNodePtr &cnode_mor
   res->set_manager(manager);
   res->set_func_graph(fg);
   PynativeOptimizeAction1(res);
+  auto out = fg->output()->cast<CNodePtr>();
+  auto &cnode_input = out->input(1);
+  if (!cnode_input->isa<ValueNode>()) {
+    MS_LOG(ERROR) << "==============not a valuenode";
+    return;
+  }
+
+  auto out_node = cnode_input->cast<ValueNodePtr>();
+  out_value->set_value(GenNewTensor(manager, out_node, out_node->value()));
+
   MS_LOG(ERROR) << "==============end opt node" << fg->output()->DebugString(4);
   cnode_morph->clear_inputs_value();
   MS_LOG(ERROR) << "==============end opt node" << fg->output()->DebugString(4);
