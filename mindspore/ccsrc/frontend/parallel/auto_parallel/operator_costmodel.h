@@ -529,6 +529,11 @@ using AssignSubCost = SubCost;
 using BiasAddCost = SubCost;
 using EqualCost = SubCost;
 using NotEqualCost = SubCost;
+using ApproximateEqualCost = SubCost;
+using GreaterCost = SubCost;
+using GreaterEqualCost = SubCost;
+using LessCost = SubCost;
+using LessEqualCost = SubCost;
 
 // in grad_math_ops.py
 // two parameters, calculate x with y, calculate y with x
