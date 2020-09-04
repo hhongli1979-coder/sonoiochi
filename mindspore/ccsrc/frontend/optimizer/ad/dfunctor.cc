@@ -363,13 +363,13 @@ void DFunctor::ReplaceEquivdout(const CNodePtr &cnode, const CNodePtr &cnode_mor
   res->set_func_graph(fg);
   PynativeOptimizeAction1(res);
   auto out = fg->output()->cast<CNodePtr>();
-  auto cnode_input = out->input(1);
-  if (!cnode_input->isa<ValueNode>()) {
+  auto c_input = out->input(1);
+  if (!c_input->isa<ValueNode>()) {
     MS_LOG(ERROR) << "==============not a valuenode";
     return;
   }
 
-  auto out_node = cnode_input->cast<ValueNodePtr>();
+  auto out_node = c_input->cast<ValueNodePtr>();
   out_value->set_value(GenNewTensor(manager, out_node, out_node->value()));
 
   MS_LOG(ERROR) << "==============end opt node" << fg->output()->DebugString(4);
