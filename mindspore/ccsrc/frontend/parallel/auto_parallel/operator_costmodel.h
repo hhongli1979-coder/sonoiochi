@@ -526,7 +526,6 @@ class SubCost : public OperatorCost {
 using TensorAddCost = SubCost;
 using FloorDivCost = SubCost;
 using AssignSubCost = SubCost;
-//**** reinspect these operator because of the change of sub operator ******
 using BiasAddCost = SubCost;
 using EqualCost = SubCost;
 using NotEqualCost = SubCost;
