@@ -250,7 +250,7 @@ void tensor_set_address(const ValuePtr &value, std::map<std::string, tensor::Ten
   if (value->isa<tensor::Tensor>()) {
     auto tnode = value->cast<tensor::TensorPtr>();
     if (tuple_tensors->find(tnode->id()) != tuple_tensors->end()) {
-      MS_LOG(ERROR) << "==============11111 kpy set tensor";
+      MS_LOG(ERROR) << "==============11111 kpy set tensor" << tnode->device_address();
       (*tuple_tensors)[tnode->id()]->set_device_address(tnode->device_address());
     }
   }
@@ -370,8 +370,7 @@ void DFunctor::ReplaceEquivdout(const CNodePtr &cnode, const CNodePtr &cnode_mor
   }
 
   auto out_node = c_input->cast<ValueNodePtr>();
-  auto input_value_node = NewValueNode(GenNewTensor(manager, out_node, out_node->value()));
-  manager->Replace(out_node, input_value_node);
+  out_node->set_value(GenNewTensor(manager, out_node, out_node->value()));
 
   MS_LOG(ERROR) << "==============end opt node" << fg->output()->DebugString(4);
   cnode_morph->clear_inputs_value();
