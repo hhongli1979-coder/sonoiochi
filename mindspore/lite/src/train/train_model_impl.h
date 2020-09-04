@@ -42,7 +42,10 @@ class TrainModelImpl : public ModelImpl {
 //  virtual lite::Primitive *GetOp(const std::string &name) const override ;
 
  protected:
-  lite::Primitive *CopyPrimitive(const schema::Primitive *srcPrim) override;
+//  lite::PrimitiveC *CopyPrimitive(const schema::Primitive *srcPrim) override;
+ // virtual PrimitiveC *GetOp(const std::string &name) const;
+ private:
+  std::map<std::string, PrimitiveC *> train_ops_;
 };
 }  // namespace train
 }  // namespace mindspore::lite
