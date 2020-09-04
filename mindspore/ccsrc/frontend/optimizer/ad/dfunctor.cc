@@ -370,7 +370,8 @@ void DFunctor::ReplaceEquivdout(const CNodePtr &cnode, const CNodePtr &cnode_mor
   }
 
   auto out_node = c_input->cast<ValueNodePtr>();
-  out_node->set_value(GenNewTensor(manager, out_node, out_node->value()));
+  auto input_value_node = NewValueNode(GenNewTensor(manager, out_node, out_node->value()));
+  manager->Replace(out_node, input_value_node);
 
   MS_LOG(ERROR) << "==============end opt node" << fg->output()->DebugString(4);
   cnode_morph->clear_inputs_value();
@@ -382,9 +383,7 @@ void DFunctor::ReplaceEquivdout(const CNodePtr &cnode, const CNodePtr &cnode_mor
       for (auto & node : g->value_nodes()) {
         MS_LOG(ERROR) << "==============start node " << node.first->ToString();
         auto vnode = node.first->cast<ValueNodePtr>()->value();
-        if (vnode->isa<tensor::Tensor>()) {
-          tensor_set_address(vnode, &tuple_tensors);
-        }
+        tensor_set_address(vnode, &tuple_tensors);
       }
     }
   }
