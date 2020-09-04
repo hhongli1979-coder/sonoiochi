@@ -473,7 +473,7 @@ _set_auto_parallel_context_func_map = {
     "loss_repeated_mean": auto_parallel_context().set_loss_repeated_mean,
     "parallel_mode": auto_parallel_context().set_parallel_mode,
     "auto_parallel_search_mode": auto_parallel_context().set_strategy_search_mode,
-    "parameter_broadcast": auto_parallel_context().set_parameter_broadcast,
+    "parameter_broadcast": auto_parallel_context().set_broadcast,
     "strategy_ckpt_load_file": auto_parallel_context().set_strategy_ckpt_load_file,
     "strategy_ckpt_save_file": auto_parallel_context().set_strategy_ckpt_save_file,
     "full_batch": auto_parallel_context().set_full_batch,

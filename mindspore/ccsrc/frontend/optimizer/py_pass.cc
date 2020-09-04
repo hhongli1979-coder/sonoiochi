@@ -37,7 +37,7 @@ const char PARAMETER_CLASS[] = "Parameter";
 const char SET_PARAM[] = "__setattr__";
 AnfNodePtr ProcessSinglePattern(const PatternPtr &pattern, const MatchResultPtr &res, const FuncGraphPtr &func_graph);
 AnfNodePtr BuildTarget(const PatternPtr &pattern, const FuncGraphPtr &func_graph, const MatchResultPtr &res);
-void ReflectParamBackToPython(const AnfNodePtr &param, string param_name, tensor::TensorPtr default_input,
+void ReflectParamBackToPython(const AnfNodePtr &param, string param_name, tensor::TensorPtr data,
                               bool requires_grad, bool layerwise_parallel);
 
 bool IsTraversable(const AnfNodePtr &node) {
@@ -190,7 +190,7 @@ AnfNodePtr BuildTarget(const PatternPtr &pattern, const FuncGraphPtr &func_graph
   return new_node;
 }
 
-void ReflectParamBackToPython(const AnfNodePtr &param, string param_name, tensor::TensorPtr default_input,
+void ReflectParamBackToPython(const AnfNodePtr &param, string param_name, tensor::TensorPtr data,
                               bool requires_grad, bool layerwise_parallel) {
   // 1. Get current cell object
   auto ppm = opt::python_pass::PyPassManager::GetInstance();
@@ -199,9 +199,9 @@ void ReflectParamBackToPython(const AnfNodePtr &param, string param_name, tensor
   if (py::isinstance<py::none>(top_cell)) {
     MS_LOG(EXCEPTION) << "Failed to get top cell from resource.";
   }
-  // 2. Clone default_input tensor
-  auto default_tensor = std::make_shared<tensor::Tensor>(default_input->data_type(), default_input->shape_c(),
-                                                         default_input->data_c(), (size_t)default_input->Size());
+  // 2. Clone data tensor
+  auto default_tensor = std::make_shared<tensor::Tensor>(data->data_type(), data->shape_c(),
+                                                         data->data_c(), (size_t)data->Size());
   // 3. New a Parameter object with the above-specified args
   py::object parameter_class = py::module::import(PARAMETER_MODULE).attr(PARAMETER_CLASS);
   py::object new_parameter = parameter_class(default_tensor, param_name, requires_grad, layerwise_parallel);

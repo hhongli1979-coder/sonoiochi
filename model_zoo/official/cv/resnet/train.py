@@ -111,11 +111,11 @@ if __name__ == '__main__':
     else:
         for _, cell in net.cells_and_names():
             if isinstance(cell, nn.Conv2d):
-                cell.weight.default_input = weight_init.initializer(weight_init.XavierUniform(),
+                cell.weight.data = weight_init.initializer(weight_init.XavierUniform(),
                                                                     cell.weight.shape,
                                                                     cell.weight.dtype)
             if isinstance(cell, nn.Dense):
-                cell.weight.default_input = weight_init.initializer(weight_init.TruncatedNormal(),
+                cell.weight.data = weight_init.initializer(weight_init.TruncatedNormal(),
                                                                     cell.weight.shape,
                                                                     cell.weight.dtype)
 

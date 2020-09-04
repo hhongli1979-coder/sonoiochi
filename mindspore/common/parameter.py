@@ -48,7 +48,7 @@ class Parameter(MetaTensor):
         Each parameter of Cell is represented by Parameter class.
 
     Args:
-        default_input (Union[Tensor, Initializer, Number]): Parameter data, to be set initialized.
+        data (Union[Tensor, Initializer, Number]): Parameter data, to be set initialized.
         name (str): Name of the child parameter.
         requires_grad (bool): True if the parameter requires gradient. Default: True.
         layerwise_parallel (bool): A kind of model parallel mode. When layerwise_parallel is true in parallel mode,
@@ -77,24 +77,24 @@ class Parameter(MetaTensor):
         >>> x = Tensor(np.ones((2,1)))
         >>> net(x)
         [[2.]]
-        >>> net.weight.set_parameter_data(Tensor(np.zeros((1,2))))
+        >>> net.weight.set_data(Tensor(np.zeros((1,2))))
         >>> net(x)
         [[0.]]
     """
     __base_type__ = {}
 
-    def __new__(cls, default_input, name, *args, **kwargs):
-        input_class, *class_init_args = Parameter._get_parameter_new_args(default_input)
+    def __new__(cls, data, name, *args, **kwargs):
+        input_class, *class_init_args = Parameter._get_parameter_new_args(data)
         new_type = Parameter._get_base_class(input_class)
         obj = input_class.__new__(new_type)
         input_class.__init__(obj, *class_init_args)
         # it's better to make the Initializer a kind of metatensor.
         obj.init_mode = None
         obj.is_default_input_initializer = False
-        if isinstance(default_input, Initializer):
+        if isinstance(data, Initializer):
             obj.is_default_input_initializer = True
         if not isinstance(obj, Tensor):
-            obj.init_mode = default_input
+            obj.init_mode = data
         return obj
 
     def __reduce_ex__(self, _):
@@ -107,7 +107,7 @@ class Parameter(MetaTensor):
         return (
             Parameter, (data, self.name, self.requires_grad, self.layerwise_parallel))
 
-    def __init__(self, default_input, name, requires_grad=True, layerwise_parallel=False):
+    def __init__(self, data, name, requires_grad=True, layerwise_parallel=False):
         self._param_info = ParamInfo()
         self.name = name
         self.requires_grad = requires_grad
@@ -135,7 +135,7 @@ class Parameter(MetaTensor):
 
     @staticmethod
     def _get_parameter_new_args(data):
-        """Set `default_input` of current `Parameter`."""
+        """Set `data` of current `Parameter`."""
         if isinstance(data, bool):
             raise ValueError('Parameter data can not be `bool`')
         if isinstance(data, Initializer):
@@ -260,7 +260,7 @@ class Parameter(MetaTensor):
         if init != 'same':
             shape = self.shape
             dtype = self.dtype
-            x.default_input = initializer(init, shape=shape, dtype=dtype)
+            x.data = initializer(init, shape=shape, dtype=dtype)
         return x
 
     @property
@@ -286,15 +286,7 @@ class Parameter(MetaTensor):
 
     @property
     def data(self):
-        return self.default_input
-
-    @property
-    def default_input(self):
         return self
-
-    @default_input.setter
-    def default_input(self, data):
-        self.set_parameter_data(data)
 
     def _update_tensor_data(self, data):
         "Update the parameter by a Tensor."
@@ -305,9 +297,9 @@ class Parameter(MetaTensor):
         # create a new tensor
         return Parameter(data, self.name, self.requires_grad)
 
-    def set_parameter_data(self, data, slice_shape=False):
+    def set_data(self, data, slice_shape=False):
         """
-        Set `default_input` of current `Parameter`.
+        Set `data` of current `Parameter`.
 
         Args:
             data (Union[Tensor, Initializer, int, float]): new data.
@@ -333,7 +325,7 @@ class Parameter(MetaTensor):
         is_current_tensor = isinstance(self, Tensor)
 
         if is_incoming_tensor and not is_current_tensor:
-            raise TypeError("Parameter is a `MetaTensor` and not initializered, `data` for `set_parameter_data`"
+            raise TypeError("Parameter is a `MetaTensor` and not initializered, `data` for `set_data`"
                             "should be a Initializer. If you want to update it by Tensor, call method"
                             "`init_parameters_data` of `Cell` to init and replace all the Parameter of"
                             "network, then call this method.")
@@ -354,7 +346,7 @@ class Parameter(MetaTensor):
             else:
                 # also update the related inited parameter data
                 if self.inited_param is not None:
-                    self.inited_param.set_parameter_data(data)
+                    self.inited_param.set_data(data)
                 self.init_mode = data
         elif is_incoming_tensor or is_current_tensor:
             self._update_tensor_data(data)
