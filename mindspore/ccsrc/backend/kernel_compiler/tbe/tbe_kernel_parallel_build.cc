@@ -190,7 +190,7 @@ void ParallelBuildManager::PreTaskFinishProcess(int32_t task_id, const std::stri
 
 std::pair<int32_t, KernelModPtr> ParallelBuildManager::TaskFinishProcess(int32_t task_id, const std::string &build_ret,
                                                                          bool set_kernel_mod) {
-  auto compile_info = ProcessCompileInfo(build_ret);
+  auto compile_info = ProcessBuildRetStr(build_ret);
   MS_LOG(DEBUG) << "Tbe build ret:"
                 << "compile_info";
   auto task_iter = task_map_.find(task_id);
@@ -296,24 +296,18 @@ void ParallelBuildManager::ResetTaskInfo() {
   AscendKernelBuildClient::Instance().TbeReset();
 }
 
-std::string ParallelBuildManager::ProcessCompileInfo(const std::string &build_result) {
-  const std::string end = "fusion_pattern_end";
-  const std::string key = "compile_info";
-  auto key_pos = build_result.rfind(key);
-  if (key_pos == std::string::npos) {
-    MS_LOG(INFO) << "Build result does not have compile info";
-    return "";
+std::string ParallelBuildManager::ProcessBuildRetStr(const std::string &build_result) {
+  std::string start_flag = "fusion_pattern_start";
+  std::string end_flag = "fusion_pattern_end";
+  int start = build_result.find(start_flag);
+  int end = build_result.find(end_flag);
+  if (start != -1 && end != -1 && end >= start) {
+    std::string result = build_result.substr(start + start_flag.size(), end - start - start_flag.size());
+    if (!result.empty()) {
+      return result;
+    }
   }
-  auto end_pos = build_result.rfind(end);
-  if (end_pos == std::string::npos) {
-    MS_LOG(INFO) << "Build result(" << build_result << ") format is error.";
-    return "";
-  }
-  auto ret = build_result.substr(key_pos - 2, (end_pos - 1) - (key_pos - 2));
-  if (!ret.empty()) {
-    MS_LOG(INFO) << "Compile info is " << ret;
-  }
-  return ret;
+  return "";
 }
 
 }  // namespace kernel

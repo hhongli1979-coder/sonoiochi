@@ -25,7 +25,6 @@
 #include "utils/ms_context.h"
 #include "runtime/device/kernel_runtime_manager.h"
 #include "pipeline/jit/static_analysis/static_analysis.h"
-#include "ir/tensor.h"
 #include "common/trans.h"
 
 namespace mindspore {
@@ -71,17 +70,14 @@ void AiCoreDynamicKernel::ParseCompileJson() {
     MS_LOG(EXCEPTION) << "Get compile_info failed";
   }
   auto compile_info_attr = AnfAlgo::GetNodeAttr<std::string>(cnode_ptr_, kAttrCompileInfo);
-
-  auto colon_pos = compile_info_attr.find(':');
-  auto compile_info_str = compile_info_attr.substr(colon_pos + 1, compile_info_attr.size() - colon_pos - 2);
-  std::replace(compile_info_str.begin(), compile_info_str.end(), '\'', '\"');
-  compile_info_str = ReplaceInvalidJsonStr(compile_info_str);
-  MS_LOG(INFO) << "Get compile_info:" << compile_info_str;
+  std::replace(compile_info_attr.begin(), compile_info_attr.end(), '\'', '\"');
+  compile_info_attr = ReplaceInvalidJsonStr(compile_info_attr);
+  MS_LOG(INFO) << "Get compile_info:" << compile_info_attr;
 
   try {
-    compile_info_json_ = std::make_shared<nlohmann::json>(nlohmann::json::parse(compile_info_str));
+    compile_info_json_ = std::make_shared<nlohmann::json>(nlohmann::json::parse(compile_info_attr));
   } catch (nlohmann::json::parse_error &e) {
-    MS_LOG(EXCEPTION) << "[DataDump] parse json failed, error:" << e.what();
+    MS_LOG(EXCEPTION) << "parse json failed, error:" << e.what();
   }
 
   if (AnfAlgo::HasNodeAttr(kAttrFusionType, cnode_ptr_)) {

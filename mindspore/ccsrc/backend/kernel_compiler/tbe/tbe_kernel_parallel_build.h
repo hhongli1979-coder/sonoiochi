@@ -70,7 +70,7 @@ class ParallelBuildManager {
   void ResetTaskInfo();
 
  private:
-  std::string ProcessCompileInfo(const std::string &build_result);
+  std::string ProcessBuildRetStr(const std::string &build_result);
 
  private:
   std::map<int32_t, AnfNodePtr> pre_task_map_;
