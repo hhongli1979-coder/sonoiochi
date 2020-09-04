@@ -349,7 +349,7 @@ void DFunctor::ReplaceEquivdout(const CNodePtr &cnode, const CNodePtr &cnode_mor
     MS_LOG(ERROR) << "==============start tupleout" << fg->output()->DebugString(4);
     for (auto &g : manager->func_graphs()) {
       for (auto & node : g->value_nodes()) {
-        MS_LOG(ERROR) << "==============start tupleout" << node.first->ToString();
+        MS_LOG(ERROR) << "==============start node " << node.first->ToString();
         auto vnode = node.first->cast<ValueNodePtr>()->value();
         if (vnode->isa<tensor::Tensor>()) {
           tensor_set_address(vnode, &tuple_tensors);
