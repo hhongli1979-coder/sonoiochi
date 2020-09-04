@@ -286,15 +286,7 @@ class Parameter(MetaTensor):
 
     @property
     def data(self):
-        return self.default_input
-
-    @property
-    def default_input(self):
         return self
-
-    @default_input.setter
-    def default_input(self, data):
-        self.set_parameter_data(data)
 
     def _update_tensor_data(self, data):
         "Update the parameter by a Tensor."
@@ -305,7 +297,7 @@ class Parameter(MetaTensor):
         # create a new tensor
         return Parameter(data, self.name, self.requires_grad)
 
-    def set_parameter_data(self, data, slice_shape=False):
+    def set_data(self, data, slice_shape=False):
         """
         Set `default_input` of current `Parameter`.
 
