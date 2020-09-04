@@ -29,7 +29,7 @@ class ModelImpl {
     meta_graph_ = schema::GetMetaGraph(model_buf);
   }
   virtual ~ModelImpl();
-  PrimitiveC *GetOp(const std::string &name) const;
+  virtual PrimitiveC *GetOp(const std::string &name) const;
   const schema::MetaGraph *meta_graph() const;
   void FreeMetaGraph();
   int BuildOps();

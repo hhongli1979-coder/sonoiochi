@@ -128,9 +128,9 @@ kernel::LiteKernel *CpuBNGradFp32KernelCreator(const std::vector<lite::tensor::T
   MS_ASSERT(desc.type == schema::PrimitiveType_BNGrad);
   //  parameter->name = opDef.name()->str().data();
   //  parameter->type = opDef.attr_type();
-  auto *kernel = new (std::nothrow) BNGradInputCPUKernel(opParameter, inputs, outputs, ctx, primitive);
+  auto *kernel = new (std::nothrow) BNGradCPUKernel(opParameter, inputs, outputs, ctx, primitive);
   if (kernel == nullptr) {
-    MS_LOG(ERROR) << "new BNGradInputCPUKernel fail!";
+    MS_LOG(ERROR) << "new BNGradCPUKernel fail!";
     return nullptr;
   }
   auto ret = kernel->Init();

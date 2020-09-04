@@ -38,7 +38,7 @@ class ApplyMomentumCPUKernel : public LiteKernel {
     float *workspace;
 };
 
-OpParameter *PopulateApplyMomentumParameter(const lite::Primitive *primitive);
+// OpParameter *PopulateApplyMomentumParameter(const lite::Primitive *primitive);
 
 }  // namespace mindspore::kernel
 

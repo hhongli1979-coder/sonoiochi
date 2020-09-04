@@ -62,7 +62,7 @@ void* TrainModelImpl::ExportToBuf(void* buf, size_t* len) const {
   *len = buf_size_;
   return buf;
 }
-
+#if 0
 lite::Primitive *TrainModelImpl::CopyPrimitive(const schema::Primitive *srcPrim) {
   MS_EXCEPTION_IF_NULL(srcPrim);
   auto op_type = srcPrim->value_type();
@@ -96,7 +96,8 @@ lite::Primitive *TrainModelImpl::CopyPrimitive(const schema::Primitive *srcPrim)
   }
   return ModelImpl::CopyPrimitive(srcPrim);
 }
+#endif
 
-// lite::Primitive *TrainModelImpl::GetOp(const std::string &name) const { }
+
 
 }  // namespace mindspore::lite::train

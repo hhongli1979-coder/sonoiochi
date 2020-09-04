@@ -38,7 +38,7 @@ class ConvolutionGradInputCPUKernel : public LiteKernel {
   float *workspace;
 };
 
-OpParameter *PopulateConvolutionGradInputParameter(const lite::Primitive *primitive);
+// OpParameter *PopulateConvolutionGradInputParameter(const lite::Primitive *primitive);
 
 }  // namespace mindspore::kernel
 

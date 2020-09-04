@@ -113,6 +113,7 @@ int ConvolutionGradInputCPUKernel::Run() {
   return 0;
 }
 
+#if 0
 OpParameter *PopulateConvolutionGradInputParameter(const lite::Primitive *primitive) {
   ConvParameter *param = new (std::nothrow) ConvParameter();
   if (param == nullptr) {
@@ -153,6 +154,7 @@ OpParameter *PopulateConvolutionGradInputParameter(const lite::Primitive *primit
 
   return reinterpret_cast<OpParameter *>(param);
 }
+#endif
 
 kernel::LiteKernel *CpuConvGradInputFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
                                                       const std::vector<lite::tensor::Tensor *> &outputs,
