@@ -331,7 +331,7 @@ void DFunctor::ReplaceEquivdout(const CNodePtr &cnode, const CNodePtr &cnode_mor
     inst->SaveOpForwardValue(forward_id, forward_value, &tuple_tensors);
   }
 
-  forward_value = GenNewTensor(manager, node, forward);
+  forward_value = GenNewTensor(manager, equivdout, forward);
   
   MS_LOG(DEBUG) << "Replace: " << equivdout->ToString() << " with " << forward;
   auto value_node = NewValueNode(forward_value);
@@ -363,7 +363,7 @@ void DFunctor::ReplaceEquivdout(const CNodePtr &cnode, const CNodePtr &cnode_mor
   res->set_func_graph(fg);
   PynativeOptimizeAction1(res);
   auto out = fg->output()->cast<CNodePtr>();
-  auto &cnode_input = out->input(1);
+  auto cnode_input = out->input(1);
   if (!cnode_input->isa<ValueNode>()) {
     MS_LOG(ERROR) << "==============not a valuenode";
     return;
