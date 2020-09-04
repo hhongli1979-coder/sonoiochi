@@ -64,7 +64,7 @@ class ActivationInfo : public Activation {
  public:
   ActivationInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
                  const PrimitiveAttrs &attrs)
-    : Activation(name, inputs_shape, outputs_shape, attrs, std::make_shared<ActivationCost>(false)) {}
+    : Activation(name, inputs_shape, outputs_shape, attrs, std::make_shared<ActivationCost>()) {}
   ~ActivationInfo() override = default;
 
  protected:
@@ -86,7 +86,7 @@ class GeluInfo : public ActivationOther {
  public:
   GeluInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
            const PrimitiveAttrs &attrs)
-    : ActivationOther(name, inputs_shape, outputs_shape, attrs, std::make_shared<GeLUCost>(false)) {}
+    : ActivationOther(name, inputs_shape, outputs_shape, attrs, std::make_shared<GeLUCost>()) {}
   ~GeluInfo() override = default;
 };
 
@@ -94,7 +94,7 @@ class TanhInfo : public ActivationOther {
  public:
   TanhInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
            const PrimitiveAttrs &attrs)
-    : ActivationOther(name, inputs_shape, outputs_shape, attrs, std::make_shared<TanhCost>(false)) {}
+    : ActivationOther(name, inputs_shape, outputs_shape, attrs, std::make_shared<TanhCost>()) {}
   ~TanhInfo() override = default;
 };
 
@@ -102,7 +102,7 @@ class Softmax : public ActivationBase {
  public:
   explicit Softmax(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
                    const PrimitiveAttrs &attrs)
-    : ActivationBase(name, inputs_shape, outputs_shape, attrs, std::make_shared<SoftmaxCost>(false)) {}
+    : ActivationBase(name, inputs_shape, outputs_shape, attrs, std::make_shared<SoftmaxCost>()) {}
   ~Softmax() override = default;
   Status GenerateStrategies(int32_t stage_id) override;
   Status SetCostUnderStrategy(const StrategyPtr &strategy) override;
@@ -135,7 +135,7 @@ class ReLUInfo : public ActivationOther {
  public:
   ReLUInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
            const PrimitiveAttrs &attrs)
-    : ActivationOther(name, inputs_shape, outputs_shape, attrs, std::make_shared<ReLUCost>(false)) {}
+    : ActivationOther(name, inputs_shape, outputs_shape, attrs, std::make_shared<ReLUCost>()) {}
   ~ReLUInfo() override = default;
 };
 
@@ -143,7 +143,7 @@ class CastInfo : public ActivationOther {
  public:
   CastInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
            const PrimitiveAttrs &attrs)
-    : ActivationOther(name, inputs_shape, outputs_shape, attrs, std::make_shared<CastCost>(false)) {}
+    : ActivationOther(name, inputs_shape, outputs_shape, attrs, std::make_shared<CastCost>()) {}
   ~CastInfo() override = default;
 
  protected:
@@ -154,14 +154,14 @@ class SqrtInfo : public ActivationOther {
  public:
   SqrtInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
            const PrimitiveAttrs &attrs)
-    : ActivationOther(name, inputs_shape, outputs_shape, attrs, std::make_shared<SqrtCost>(false)) {}
+    : ActivationOther(name, inputs_shape, outputs_shape, attrs, std::make_shared<SqrtCost>()) {}
   ~SqrtInfo() override = default;
 };
 
 class NegInfo : public ActivationOther {
  public:
   NegInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape, const PrimitiveAttrs &attrs)
-    : ActivationOther(name, inputs_shape, outputs_shape, attrs, std::make_shared<NegCost>(false)) {}
+    : ActivationOther(name, inputs_shape, outputs_shape, attrs, std::make_shared<NegCost>()) {}
   ~NegInfo() override = default;
 };
 
@@ -169,7 +169,7 @@ class ExpandDimsInfo : public ActivationOther {
  public:
   ExpandDimsInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
                  const PrimitiveAttrs &attrs)
-    : ActivationOther(name, inputs_shape, outputs_shape, attrs, std::make_shared<ExpandDimsCost>(false)) {}
+    : ActivationOther(name, inputs_shape, outputs_shape, attrs, std::make_shared<ExpandDimsCost>()) {}
   ~ExpandDimsInfo() override = default;
 
  protected:
@@ -189,7 +189,7 @@ class SqueezeInfo : public ActivationOther {
  public:
   SqueezeInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
               const PrimitiveAttrs &attrs)
-    : ActivationOther(name, inputs_shape, outputs_shape, attrs, std::make_shared<SqueezeCost>(false)) {}
+    : ActivationOther(name, inputs_shape, outputs_shape, attrs, std::make_shared<SqueezeCost>()) {}
   ~SqueezeInfo() override = default;
 
  protected:
@@ -208,7 +208,7 @@ class SquareInfo : public ActivationOther {
  public:
   SquareInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
              const PrimitiveAttrs &attrs)
-    : ActivationOther(name, inputs_shape, outputs_shape, attrs, std::make_shared<SquareCost>(false)) {}
+    : ActivationOther(name, inputs_shape, outputs_shape, attrs, std::make_shared<SquareCost>()) {}
   ~SquareInfo() override = default;
 };
 
@@ -216,7 +216,7 @@ class SigmoidInfo : public ActivationOther {
  public:
   SigmoidInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
               const PrimitiveAttrs &attrs)
-    : ActivationOther(name, inputs_shape, outputs_shape, attrs, std::make_shared<SigmoidCost>(false)) {}
+    : ActivationOther(name, inputs_shape, outputs_shape, attrs, std::make_shared<SigmoidCost>()) {}
   ~SigmoidInfo() override = default;
 };
 
@@ -224,7 +224,7 @@ class DropoutInfo : public ActivationOther {
  public:
   DropoutInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
               const PrimitiveAttrs &attrs)
-    : ActivationOther(name, inputs_shape, outputs_shape, attrs, std::make_shared<DropOutCost>(false)) {}
+    : ActivationOther(name, inputs_shape, outputs_shape, attrs, std::make_shared<DropOutCost>()) {}
   ~DropoutInfo() override = default;
   Status GenerateStrategies(int32_t stage_id) override;
 

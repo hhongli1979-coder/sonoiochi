@@ -30,21 +30,21 @@ namespace parallel {
 class ExpInfo : public ActivationOther {
  public:
   ExpInfo(const std::string& name, const Shapes& inputs_shape, const Shapes& outputs_shape, const PrimitiveAttrs& attrs)
-      : ActivationOther(name, inputs_shape, outputs_shape, attrs) {}
+      : ActivationOther(name, inputs_shape, outputs_shape, attrs, std::make_shared<ExpCost>()) {}
   ~ExpInfo() override = default;
 };
 
 class LogInfo : public ActivationOther {
  public:
   LogInfo(const std::string& name, const Shapes& inputs_shape, const Shapes& outputs_shape, const PrimitiveAttrs& attrs)
-      : ActivationOther(name, inputs_shape, outputs_shape, attrs) {}
+      : ActivationOther(name, inputs_shape, outputs_shape, attrs, std::make_shared<LogCost>()) {}
   ~LogInfo() override = default;
 };
 
 class CosInfo : public ActivationOther {
  public:
   CosInfo(const std::string& name, const Shapes& inputs_shape, const Shapes& outputs_shape, const PrimitiveAttrs& attrs)
-      : ActivationOther(name, inputs_shape, outputs_shape, attrs) {}
+      : ActivationOther(name, inputs_shape, outputs_shape, attrs, std::make_shared<CosCost>()) {}
   ~CosInfo() override = default;
 };
 
@@ -52,7 +52,7 @@ class ACosInfo : public ActivationOther {
  public:
   ACosInfo(const std::string& name, const Shapes& inputs_shape, const Shapes& outputs_shape,
            const PrimitiveAttrs& attrs)
-      : ActivationOther(name, inputs_shape, outputs_shape, attrs) {}
+      : ActivationOther(name, inputs_shape, outputs_shape, attrs, std::make_shared<ACosCost>()) {}
   ~ACosInfo() override = default;
 };
 
@@ -60,7 +60,7 @@ class LogicalNotInfo : public ActivationOther {
  public:
   LogicalNotInfo(const std::string& name, const Shapes& inputs_shape, const Shapes& outputs_shape,
                  const PrimitiveAttrs& attrs)
-      : ActivationOther(name, inputs_shape, outputs_shape, attrs) {}
+      : ActivationOther(name, inputs_shape, outputs_shape, attrs, std::make_shared<LogicalNotCost>()) {}
   ~LogicalNotInfo() override = default;
 };
 }  // namespace parallel
