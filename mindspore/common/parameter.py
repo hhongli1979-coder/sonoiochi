@@ -285,16 +285,8 @@ class Parameter(MetaTensor):
         self._param_info.requires_grad = value
 
     @property
-    def data(self):
-        return self.default_input
-
-    @property
-    def default_input(self):
-        return self
-
-    @default_input.setter
     def default_input(self, data):
-        self.set_parameter_data(data)
+        return data
 
     def _update_tensor_data(self, data):
         "Update the parameter by a Tensor."
