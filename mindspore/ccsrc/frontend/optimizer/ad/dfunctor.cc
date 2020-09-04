@@ -370,7 +370,7 @@ void DFunctor::ReplaceEquivdout(const CNodePtr &cnode, const CNodePtr &cnode_mor
   }
 
   auto out_node = c_input->cast<ValueNodePtr>();
-  out_value->set_value(GenNewTensor(manager, out_node, out_node->value()));
+  out_node->set_value(GenNewTensor(manager, out_node, out_node->value()));
 
   MS_LOG(ERROR) << "==============end opt node" << fg->output()->DebugString(4);
   cnode_morph->clear_inputs_value();
