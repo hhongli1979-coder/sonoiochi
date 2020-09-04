@@ -247,7 +247,7 @@ AdjointPtr DFunctor::MapMorphism(const AnfNodePtr &morph) {
 }
 
 void tensor_set_address(const ValuePtr &value, std::map<std::string, tensor::TensorPtr> *tuple_tensors) {
-  MS_LOG(ERROR) << "==============start kpy tensor" << value->ToString();
+  MS_LOG(ERROR) << "==============start kpy tensor" << value->ToString() << value->isa<tensor::Tensor>();
   if (value->isa<tensor::Tensor>()) {
     auto tnode = value->cast<tensor::TensorPtr>();
     if (tuple_tensors->find(tnode->id()) != tuple_tensors->end()) {
@@ -268,7 +268,10 @@ ValuePtr GenNewTensorInner(const ValuePtr &value) {
   std::vector<ValuePtr> value_list;
   if (value->isa<tensor::Tensor>()) {
     auto tensor = value->cast<tensor::TensorPtr>();
-    return std::make_shared<tensor::Tensor>(tensor->data_type(), tensor->shape());
+    //return std::make_shared<tensor::Tensor>(tensor->data_type(), tensor->shape());
+    auto new_tensor = std::make_shared<tensor::Tensor>(*tensor);
+    new_tensor->set_device_address(nullptr);
+    return new_tensor;
   }
   if (value->isa<ValueTuple>()) {
     auto tuple = value->cast<ValueTuplePtr>();
