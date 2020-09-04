@@ -125,7 +125,7 @@ def build_op(build_type, json_str):
             raise ValueError("Op:{} function {} is not supported by Tbe.".format(op_name, build_type))
 
         # pre build
-        if build_type == op_pre_build:
+        if build_type == op_pre_build and is_dynamic_shape is False:
             op_func(*inputs_args, *outputs_args, *attrs_args, kernel_name=kernel_name)
             # disable only pattern configuration
             op_build_cfg_en()
