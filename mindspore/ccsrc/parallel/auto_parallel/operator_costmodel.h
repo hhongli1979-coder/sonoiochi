@@ -191,10 +191,7 @@ class ExpCost : public OperatorCost {
 using LogCost = ExpCost;
 using CosCost = ExpCost;
 using ACosCost = ExpCost;
-
-
-//***** the following cost use the x and don't use out with one input**************
-using SquareCost = SqrtCost;
+using SquareCost = ExpCost;
 
 // in grad_array_ops.py
 // calculate grad of x without using anything
@@ -527,7 +524,6 @@ using TensorAddCost = SubCost;
 using FloorDivCost = SubCost;
 using GreaterCost = SubCost;
 using AssignSubCost = SubCost;
-//**** reinspect these operator because of the change of sub operator ******
 using BiasAddCost = SubCost;
 using EqualCost = SubCost;
 using NotEqualCost = SubCost;
@@ -563,6 +559,8 @@ class MaximumCost : public SubCost {
   void CalculateInputsInMemory(const std::map<size_t, bool>& prev_output_in_mem) override;
 };
 using MinimumCost = MaximumCost;
+/** need to be reviewed **/
+using SpareseSoftmaxCrossEntropyWithLogitsCost = MaximumCost;
 
 // in grad_math_ops.py
 // two parameters, calculate x with y, calculate y with y
