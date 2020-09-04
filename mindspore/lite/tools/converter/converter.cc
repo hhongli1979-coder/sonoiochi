@@ -33,6 +33,7 @@
 #include "tools/converter/parser/onnx/onnx.pb.h"
 #include "tools/converter/quantizer/post_training_quantizer.h"
 #include "tools/converter/quantizer/quant_cast.h"
+#include "include/version.h"
 
 namespace mindspore {
 namespace lite {
