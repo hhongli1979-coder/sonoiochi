@@ -34,7 +34,7 @@ from ..context import ParallelMode
 from ..parallel._utils import _need_to_full, _to_full_tensor
 from ..parallel._cost_model_context import _set_multi_subgraphs
 from ..common import dtype as mstype
-from .dataset_helper import DatasetHelper
+from .dataset_helper import combine_dataset_with_network, DatasetHelper
 from . import amp
 
 
@@ -248,23 +248,11 @@ class Model:
 
     def _exec_preprocess(self, network, is_train, phase, dataset, dataset_sink_mode, sink_size=-1, epoch_num=1):
         """Initializes dataset."""
-        need_wrap = False
-        if dataset_sink_mode:
-            # remove later to deal with loop sink
-            if not hasattr(dataset, '__ME_INITED__') and context.get_context("device_target") == "Ascend" \
-                    and not context.get_context("enable_ge"):
-                need_wrap = True
-
-            if not is_train:
-                dataset.__loop_size__ = 1
-
         dataset_helper = DatasetHelper(dataset, dataset_sink_mode, sink_size, epoch_num)
-
-        # remove later to deal with loop sink
-        if need_wrap:
-            network = nn.DataWrapper(network, *(dataset_helper.types_shapes()), dataset.__ME_INITED__)
-            network.set_train(is_train)
-            network.phase = phase
+        if dataset_sink_mode:
+            network = combine_dataset_with_network(network, dataset_helper)
+        network.set_train(is_train)
+        network.phase = phase
 
         if self._parallel_mode in (ParallelMode.SEMI_AUTO_PARALLEL, ParallelMode.AUTO_PARALLEL):
             network.set_auto_parallel()
@@ -605,7 +593,8 @@ class Model:
                                                              is_train=False,
                                                              phase='eval',
                                                              dataset=valid_dataset,
-                                                             dataset_sink_mode=True)
+                                                             dataset_sink_mode=True,
+                                                             sink_size=1)
         self._eval_network = eval_network
         cb_params.eval_network = self._eval_network
         list_callback.begin(run_context)

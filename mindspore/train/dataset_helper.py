@@ -17,11 +17,12 @@ import math
 import os
 
 from mindspore._checkparam import check_bool, check_int
-from .. import context
+from .. import context, nn
 from ._utils import _exec_datagraph, _get_types_and_shapes, _to_tensor, \
     _construct_tensor_list
 from ..nn.wrap import GetNextSingleOp
 from ..parallel._utils import _get_device_num, _get_global_rank, _need_to_full, _to_full_shapes
+from ..ops import operations as P
 
 
 def _send_data(dataset, epoch_num):
@@ -35,6 +36,33 @@ def _send_data_no_flag(dataset, epoch_num):
     """Engine dataset to write data to tdt queue directly."""
     exec_dataset = dataset.__TRANSFER_DATASET__
     exec_dataset.send(epoch_num)
+
+
+def combine_dataset_with_network(network, dataset_helper):
+    """  TODO  """
+    class DataWrapper(nn.Cell):
+        def __init__(self, network, dataset_types, dataset_shapes, queue_name):
+            super(DataWrapper, self).__init__(auto_prefix=False, flags=network.get_flags())
+            # Also copy the flag in `network` construct
+            flags = getattr(network.__class__.construct, "_mindspore_flags", {})
+            self.add_flags(**flags)
+            self.get_next = P.GetNext(dataset_types, dataset_shapes, len(dataset_types), queue_name)
+            self.network = network
+
+        def construct(self):
+            outputs = self.get_next()
+            return self.network(*outputs)
+
+    dataset = dataset_helper.dataset
+
+    if not hasattr(dataset, '__ME_INITED__') and context.get_context("device_target") == "Ascend" \
+            and not context.get_context("enable_ge"):
+        dataset.__ME_INITED__ = True
+        dataset_types, dataset_shapes = dataset_helper.types_shapes()
+        queue_name = dataset.__TRANSFER_DATASET__.queue_name
+
+        network = DataWrapper(network, dataset_types, dataset_shapes, queue_name)
+    return network, dataset_helper
 
 
 class DatasetHelper:
@@ -114,7 +142,6 @@ class _DatasetIter:
             if hasattr(dataset, '__loop_size__'):
                 self.sink_size = dataset.__loop_size__
             dataset.__TRANSFER_DATASET__ = _exec_datagraph(dataset, self.sink_size)
-            dataset.__ME_INITED__ = dataset.__TRANSFER_DATASET__.queue_name
 
             if not hasattr(dataset, '__no_send__'):
                 _send_data(dataset, epoch_num)
@@ -207,7 +234,7 @@ class _DatasetIterMS(_DatasetIter):
         else:
             self.sink_count = dataset.get_dataset_size()
 
-        queue_name = dataset.__ME_INITED__
+        queue_name = dataset.__TRANSFER_DATASET__.queue_name
         self.op = GetNextSingleOp(self.dataset_types, self.dataset_shapes, queue_name)
 
 

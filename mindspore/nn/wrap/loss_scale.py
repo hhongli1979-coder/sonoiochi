@@ -17,6 +17,7 @@ import mindspore.context as context
 from mindspore.nn.wrap.grad_reducer import DistributedGradReducer
 from mindspore.context import ParallelMode
 from mindspore.parallel._utils import _get_device_num, _get_parallel_mode, _get_mirror_mean
+from .cell_wrapper import TrainOneStepCell
 from ..cell import Cell
 from ...common import Tensor, RowTensor
 from ...common.parameter import Parameter
@@ -48,6 +49,7 @@ grad_overflow = P.FloatStatus()
 @_grad_overflow.register("Tensor")
 def _tensor_grad_overflow(grad):
     return grad_overflow(grad)
+
 
 class DynamicLossScaleUpdateCell(Cell):
     r"""
@@ -162,7 +164,7 @@ class FixedLossScaleUpdateCell(Cell):
         return overflow
 
 
-class TrainOneStepWithLossScaleCell(Cell):
+class TrainOneStepWithLossScaleCell(TrainOneStepCell):
     r"""
     Network training with loss scaling.
 
@@ -204,74 +206,70 @@ class TrainOneStepWithLossScaleCell(Cell):
     """
 
     def __init__(self, network, optimizer, scale_update_cell=None):
-        super(TrainOneStepWithLossScaleCell, self).__init__(auto_prefix=False)
-        self.network = network
-        self.network.set_grad()
-        self.network.add_flags(defer_inline=True)
-        self.weights = optimizer.parameters
-        self.optimizer = optimizer
-        self.grad = C.GradOperation(get_by_list=True, sens_param=True)
+        super(TrainOneStepWithLossScaleCell, self).__init__(network, optimizer)
         self.hyper_map = C.HyperMap()
-        if context.get_context("device_target") == "GPU":
-            self.gpu_target = True
-            self.float_status = P.FloatStatus()
-            self.addn = P.AddN()
-            self.reshape = P.Reshape()
-        else:
-            self.gpu_target = False
-            self.alloc_status = NPUAllocFloatStatus()
-            self.get_status = NPUGetFloatStatus()
-            self.clear_status = NPUClearFloatStatus()
-        self.reduce_sum = ReduceSum(keep_dims=False)
         self.base = Tensor(1, mstype.float32)
         self.less_equal = LessEqual()
         self.depend_parameter_use = ControlDepend(depend_mode=1)
         self.allreduce = P.AllReduce()
-        self.parallel_mode = _get_parallel_mode()
-        self.grad_reducer = F.identity
-        self.reducer_flag = self.parallel_mode in [ParallelMode.DATA_PARALLEL, ParallelMode.HYBRID_PARALLEL]
-        if self.reducer_flag:
-            mean = _get_mirror_mean()
-            degree = _get_device_num()
-            self.grad_reducer = DistributedGradReducer(optimizer.parameters, mean, degree)
         self.is_distributed = self.parallel_mode != ParallelMode.STAND_ALONE
-
         self.loss_scale = None
         self.loss_scaling_manager = scale_update_cell
+
         if scale_update_cell:
             self.loss_scale = Parameter(Tensor(scale_update_cell.get_loss_scale(), dtype=mstype.float32),
                                         name="loss_scale")
+        self.gpu_target = False
+        if context.get_context("device_target") == "GPU":
+            self.gpu_target = True
 
     @C.add_flags(has_effect=True)
     def construct(self, data, label, sens=None):
         weights = self.weights
         loss = self.network(data, label)
-        init = False
-        if not self.gpu_target:
-            # init overflow buffer
-            init = self.alloc_status()
-            # clear overflow buffer
-            self.clear_status(init)
         if sens is None:
             scaling_sens = self.loss_scale
         else:
             scaling_sens = sens
-
         scaling_sens_filled = C.ones_like(loss) * F.cast(scaling_sens, F.dtype(loss))
+
+        init = self.overflow_preprocess()
         grads = self.grad(self.network, weights)(data, label, scaling_sens_filled)
-        grads = self.hyper_map(F.partial(_grad_scale, scaling_sens), grads)
+        grads = self.hyper_map(F.partial(_grad_scale, scaling_sens), grads) # why need this
         # apply grad reducer on grads
         grads = self.grad_reducer(grads)
+
         # get the overflow buffer
+        overflow, cond = self.overflow_postprocess(init, grads, sens)
+        if overflow:
+            opt = False
+        else:
+            opt = self.optimizer(grads)
+
+        ret = (loss, cond, scaling_sens)
+        return F.depend(ret, opt)
+
+    def overflow_preprocess(self):
+        """----"""
+        init = False
         if not self.gpu_target:
-            self.get_status(init)
+            # init overflow buffer
+            init = NPUAllocFloatStatus()()
+            # clear overflow buffer
+            NPUClearFloatStatus()(init)
+        return init
+
+    def overflow_postprocess(self, init, grads, sens):
+        """-----"""
+        if not self.gpu_target:
+            NPUGetFloatStatus()(init)
             # sum overflow buffer elements, 0:not overflow , >0:overflow
-            flag_sum = self.reduce_sum(init, (0,))
+            flag_sum = ReduceSum(keep_dims=False)(init, (0,))
         else:
             flag_sum = self.hyper_map(F.partial(_grad_overflow), grads)
-            flag_sum = self.addn(flag_sum)
+            flag_sum = P.AddN()(flag_sum)
             # convert flag_sum to scalar
-            flag_sum = self.reshape(flag_sum, (()))
+            flag_sum = P.Reshape()(flag_sum, (()))
         if self.is_distributed:
             # sum overflow flag over devices
             flag_reduce = self.allreduce(flag_sum)
@@ -281,10 +279,4 @@ class TrainOneStepWithLossScaleCell(Cell):
         overflow = cond
         if sens is None:
             overflow = self.loss_scaling_manager(self.loss_scale, cond)
-        # if there is no overflow, do optimize
-        if overflow:
-            opt = False
-        else:
-            opt = self.optimizer(grads)
-        ret = (loss, cond, scaling_sens)
-        return F.depend(ret, opt)
+        return overflow, cond
