@@ -285,7 +285,7 @@ ValuePtr GenNewTensor(const FuncGraphManagerPtr &mng, const AnfNodePtr &node, co
   if (ref_size < 2) {
     out = GenNewTensorInner(value); 
   }
-  return out
+  return out;
 }
 
 void DFunctor::ReplaceEquivdout(const CNodePtr &cnode, const CNodePtr &cnode_morph) {
