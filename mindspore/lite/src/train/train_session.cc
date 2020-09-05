@@ -19,11 +19,9 @@
 #include "include/context.h"
 #include "include/train_session.h"
 #include "src/common/utils.h"
-#include "mindspore/lite/src/ops/ops.h"
 #include "mindspore/lite/src/ir/tensor.h"
 #include "src/train/loss_kernel.h"
 #include "src/train/train_model_impl.h"
-#include "src/train/train_populate_parameter.h"
 #include "src/runtime/runtime_api.h"
 #include "src/executor.h"
 #include "src/kernel_registry.h"
@@ -31,7 +29,7 @@
 
 namespace mindspore::session {
 
-TrainSession::TrainSession() { kernel::PopulateTrainParameters(); }
+TrainSession::TrainSession() { /* kernel::PopulateTrainParameters(); */ }
 
 void TrainSession::ReplaceOps() {
   mindspore::lite::KernelRegistrar tmp(mindspore::kernel::KERNEL_ARCH::kCPU, kNumberTypeFloat32,
@@ -46,7 +44,7 @@ int TrainSession::CompileGraph(lite::Model *model) {
 }
 
 void* TrainSession::ExportToBuf(void* buf, size_t *len) const {
-  auto train_model_impl = (dynamic_cast<lite::train::TrainModelImpl*>(model_->model_impl()));
+  auto train_model_impl = (dynamic_cast<lite::train::TrainModelImpl*>(model_->model_impl_()));
   return train_model_impl->ExportToBuf(buf, len);
 }
 

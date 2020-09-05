@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <math.h>
 #include "src/kernel_registry.h"
 #include "nnacl/softmax_parameter.h"
 #include "nnacl/fp32/softmax.h"
@@ -88,26 +89,19 @@ int SparseSoftmaxCrossEntropyWithLogitsCPUKernel::Run() {
   if (is_train() && out_tensors_.size() > 1) {
     grads = reinterpret_cast<float *>(out_tensors_.at(1)->Data());
   }
-  size_t data_size = inputs_.at(0)->ElementsNum();
+  size_t data_size = in_tensors_.at(0)->ElementsNum();
   float *losses = new (std::nothrow) float[data_size];
   if (losses == nullptr) {
     MS_LOG(ERROR) << "losses is null";
-    return nullptr;
+    return RET_ERROR;
   }
-
-  std::fill(losses, losses + data_size, 0);
 
   MS_ASSERT(out != nullptr);
   MS_ASSERT(labels != nullptr);
   MS_ASSERT(ins != nullptr);
-
-  size_t data_size = in_tensors_.at(0)->ElementsNum();
-
   std::fill(losses_, losses_ + data_size, 0);
   std::fill(sum_data_, sum_data_ + sm_params_.input_shape_[0], 0);
-
   Softmax(ins, losses_, sum_data_, &sm_params_);
-
   if (is_train()) {
     GradPostExecute(labels, losses_, grads, out);
   } else if (out != nullptr) {
@@ -117,10 +111,10 @@ int SparseSoftmaxCrossEntropyWithLogitsCPUKernel::Run() {
 }
 
 int SparseSoftmaxCrossEntropyWithLogitsCPUKernel::Init() {
-  if (context_ && context_->infer_shape_interrupt_ && !context_->running_) {
-    set_need_reinit();
-    return RET_OK;
-  }
+  // if (context_ && context_->infer_shape_interrupt_ && !context_->running_) {
+  // set_need_reinit();
+  //  return RET_OK;
+  // }
   auto dims = in_tensors_[0]->shape();
   param->n_dim_ = 2;
   param->number_of_classes_ = dims[1];
@@ -168,16 +162,6 @@ kernel::LiteKernel *CpuSoftmaxCrossEntropyFp32KernelCreator(const std::vector<li
     return nullptr;
   }
   return kernel;
-}
-
-OpParameter *PopulateSoftmaxCrossEntropyParameter(const lite::Primitive *primitive) {
-  SoftmaxCrossEntropyParameter *sce_param = new (std::nothrow) SoftmaxCrossEntropyParameter();
-  if (sce_param == nullptr) {
-    MS_LOG(ERROR) << "new SoftmaxCrossEntropyParameter failed.";
-    return nullptr;
-  }
-  sce_param->op_parameter.type_ = primitive->Type();
-  return reinterpret_cast<OpParameter *>(sce_param);
 }
 
 

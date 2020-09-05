@@ -47,8 +47,6 @@ class PoolingGradCPUKernel : public LiteKernel {
   uint8_t data_shape_{0};
 };
 
-OpParameter *PopulatePoolingGradParameter(const lite::Primitive *primitive);
-
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_GRAD_POOLING_GRAD_H_

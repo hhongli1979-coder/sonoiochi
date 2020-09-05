@@ -20,6 +20,7 @@
 #include <vector>
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
+#include "nnacl/fp32/activation.h"
 
 
 namespace mindspore::kernel {
@@ -43,8 +44,6 @@ class ActivationGradCPUKernel : public LiteKernel {
   int thread_count_;
   ActivationParameter *param_act_grad_;
 };
-
-OpParameter *PopulateActivationGradParameter(const lite::Primitive *primitive);
 
 }  // namespace mindspore::kernel
 

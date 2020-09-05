@@ -47,19 +47,6 @@ int PowerGradCPUKernel::Run() {
   return RET_OK;
 }
 
-OpParameter *PopulatePowerGradParameter(const lite::Primitive *primitive) {
-  PowerParameter *power_param = new (std::nothrow) PowerParameter();
-  if (power_param == nullptr) {
-    MS_LOG(ERROR) << "new PowerParameter failed.";
-    return nullptr;
-  }
-  power_param->op_parameter_.type_ = primitive->Type();
-  auto power = primitive->Value()->value_as_PowerGrad();
-  power_param->power_ = power->power();
-  power_param->scale_ = power->scale();
-  power_param->shift_ = power->shift();
-  return reinterpret_cast<OpParameter *>(power_param);
-}
 
 kernel::LiteKernel *CpuPowerGradFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
                                                   const std::vector<lite::tensor::Tensor *> &outputs,

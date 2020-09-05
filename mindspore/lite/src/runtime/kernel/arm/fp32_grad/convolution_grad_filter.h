@@ -38,7 +38,6 @@ class ConvolutionGradFilterCPUKernel : public LiteKernel {
   float *workspace = nullptr;
 };
 
-OpParameter *PopulateConvolutionGradFilterParameter(const lite::Primitive *primitive);
 
 }  // namespace mindspore::kernel
 
