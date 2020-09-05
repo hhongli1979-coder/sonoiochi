@@ -53,7 +53,6 @@ int BiasGradCPUKernel::Run() {
   }
   auto in = reinterpret_cast<float *>(in_tensors_.at(0)->Data());
   auto out = reinterpret_cast<float *>(out_tensors_.at(0)->Data());
-  // size_t data_size = in_tensors_.at(0)->ElementsNum();
 
   size_t nhw_size = 1;
   size_t channels = bias_param->in_shape0_[bias_param->ndim_ - 1];  // C in NHWC

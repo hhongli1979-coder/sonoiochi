@@ -126,8 +126,6 @@ kernel::LiteKernel *CpuBNGradFp32KernelCreator(const std::vector<lite::tensor::T
                                                const mindspore::lite::PrimitiveC *primitive) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_BNGrad);
-  //  parameter->name = opDef.name()->str().data();
-  //  parameter->type = opDef.attr_type();
   auto *kernel = new (std::nothrow) BNGradCPUKernel(opParameter, inputs, outputs, ctx, primitive);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "new BNGradCPUKernel fail!";
