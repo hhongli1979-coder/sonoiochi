@@ -20,7 +20,7 @@
 #include "src/common/file_utils.h"
 #include "src/common/file_utils_ext.h"
 #include "src/runtime/kernel/arm/fp32_grad/bn_grad.h"
-#include "src/runtime/kernel/arm/nnacl/fp32_grad/batch_norm.h"
+#include "nnacl/fp32_grad/batch_norm.h"
 #include "src/kernel_registry.h"
 #
 

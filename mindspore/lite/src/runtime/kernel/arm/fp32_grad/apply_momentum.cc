@@ -15,9 +15,9 @@
  * limitations under the License.
  */
 
+#include "src/runtime/kernel/arm/fp32_grad/apply_momentum.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "src/runtime/kernel/arm/fp32_grad/apply_momentum.h"
 #include "include/errorcode.h"
 #include "src/runtime/kernel/arm/fp32/nchw2nhwc.h"
 
