@@ -32,6 +32,7 @@ void HostMetadataInfo(const CNodePtr &kernel_node, std::vector<std::shared_ptr<K
     std::string op_name = AnfAlgo::GetCNodeName(kernel_node);
     if (op_name == kDynamicShape) {
         MS_LOG(DEBUG) << "Host does not have op [" << op_name << "]";
+        return;
     }
 
     std::vector<std::string> inputs_format{};

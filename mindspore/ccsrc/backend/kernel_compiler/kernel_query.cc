@@ -82,13 +82,13 @@ void KernelQueryAll(const CNodePtr &kernel_node,
     }
   }
   if (kernel_info_list->empty()) {
-    HostMetadataInfo(kernel_node, kernel_info_list);
-  }
-  if (kernel_info_list->empty()) {
     GetRtKelInfo(kernel_node, kernel_info_list);
   }
   if (kernel_info_list->empty()) {
     HcclMetadataInfo(kernel_node, kernel_info_list);
+  }
+  if (kernel_info_list->empty()) {
+    HostMetadataInfo(kernel_node, kernel_info_list);
   }
   if (kernel_info_list->empty()) {
     MS_EXCEPTION(NotExistsError)
