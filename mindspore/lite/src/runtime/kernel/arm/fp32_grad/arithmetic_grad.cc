@@ -14,11 +14,11 @@
  * limitations under the License.
  */
 
+#include "src/runtime/kernel/arm/fp32_grad/arithmetic_grad.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "nnacl/fp32_grad/reduce_grad.h"
 #include "nnacl/fp32_grad/arithmetic_grad.h"
-#include "src/runtime/kernel/arm/fp32_grad/arithmetic_grad.h"
 #include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
@@ -134,7 +134,7 @@ int ArithmeticGradCPUKernel::InferShape() {
     }
 
     if (Type() == PrimitiveType_DivGrad) {
-      tile_data2 = new (std::nothrow) floatin_tensors_.at(0)->ElementsNum()];
+      tile_data2 = new (std::nothrow) float[in_tensors_.at(0)->ElementsNum()];
       if (tile_data2 == nullptr) {
         MS_LOG(ERROR) << "new data2 fail!";
         delete tile_data0;

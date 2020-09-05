@@ -17,7 +17,6 @@
 #include <string>
 #define NEED_MODEL_IMPL
 #include "src/train/train_model_impl.h"
-#include "src/train/ops/train_ops.h"
 #include "schema/model_generated.h"
 #include "utils/log_adapter.h"
 

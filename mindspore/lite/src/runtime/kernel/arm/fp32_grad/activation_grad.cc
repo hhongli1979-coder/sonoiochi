@@ -15,6 +15,7 @@
  */
 
 #include "src/runtime/kernel/arm/fp32_grad/activation_grad.h"
+#include "nnacl/fp32_grad/activation_grad.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "src/runtime/runtime_api.h"
@@ -92,17 +93,6 @@ int ActivationGradCPUKernel::Run() {
   return RET_OK;
 }
 
-OpParameter *PopulateActivationGradParameter(const lite::Primitive *primitive) {
-  ActivationParameter *act_param = new (std::nothrow) ActivationParameter();
-  if (act_param == nullptr) {
-    MS_LOG(ERROR) << "new ActivationParameter failed.";
-    return nullptr;
-  }
-  auto activation = primitive->Value()->value_as_ActivationGrad();
-  act_param->type_ = static_cast<int>(activation->type());
-  act_param->alpha_ = activation->alpha();
-  return reinterpret_cast<OpParameter *>(act_param);
-}
 
 kernel::LiteKernel *CpuActivationGradFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
                                                        const std::vector<lite::tensor::Tensor *> &outputs,

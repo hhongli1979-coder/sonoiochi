@@ -46,7 +46,6 @@ class PowerGradCPUKernel : public LiteKernel {
   float shift_;
 };
 
-OpParameter *PopulatePowerGradParameter(const lite::Primitive *primitive);
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_GRAD_POWER_GRAD_H_
