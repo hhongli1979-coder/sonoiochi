@@ -393,8 +393,11 @@ def _get_bbox(rank, shape, central_fraction):
     else:
         n, c, h, w = shape
 
-    bbox_h_start = int(np.round((float(h) - float(h) * central_fraction) / 2))
-    bbox_w_start = int(np.round((float(w) - float(w) * central_fraction) / 2))
+    if isinstance(central_fraction, tuple):
+        central_fraction = central_fraction[0] / central_fraction[1]
+
+    bbox_h_start = int((float(h) - float(h) * central_fraction) / 2)
+    bbox_w_start = int((float(w) - float(w) * central_fraction) / 2)
     bbox_h_size = h - bbox_h_start * 2
     bbox_w_size = w - bbox_w_start * 2
 
@@ -412,7 +415,9 @@ class CentralCrop(Cell):
     Crop the centeral region of the images with the central_fraction.
 
     Args:
-        central_fraction (float): Fraction of size to crop. It must be float and in range (0.0, 1.0].
+        central_fraction (Union[float, tuple]): Fraction of size to crop. If `central_fraction` is one integer,
+            it must be float and in range (0.0, 1.0]. If `central_fraction` is tuple with two integer,
+            size after crop and origin size equal to central_fraction[0], central_fraction[1].
 
     Inputs:
         - **image** (Tensor) - A 3-D tensor of shape [C, H, W], or a 4-D tensor of shape [N, C, H, W].
@@ -428,9 +433,16 @@ class CentralCrop(Cell):
 
     def __init__(self, central_fraction):
         super(CentralCrop, self).__init__()
-        validator.check_value_type("central_fraction", central_fraction, [float], self.cls_name)
-        self.central_fraction = validator.check_number_range('central_fraction', central_fraction,
-                                                             0.0, 1.0, Rel.INC_RIGHT, self.cls_name)
+        validator.check_value_type("central_fraction", central_fraction, [float, tuple], self.cls_name)
+        if isinstance(central_fraction, float):
+            validator.check_number_range('central_fraction', central_fraction, 0.0, 1.0, Rel.INC_RIGHT, self.cls_name)
+        else:
+            validator.check_integer("length of central_fraction", len(central_fraction), 2, Rel.EQ, self.cls_name)
+            validator.check_integer("first item of central_fraction", central_fraction[0], 0, Rel.GT, self.cls_name)
+            validator.check_integer("second item of central_fraction", central_fraction[1], 0, Rel.GT, self.cls_name)
+            validator.check('central_fraction[0]', central_fraction[0],
+                            'central_fraction[1]', central_fraction[1], Rel.LE, self.cls_name)
+        self.central_fraction = central_fraction
         self.slice = P.Slice()
 
     def construct(self, image):
@@ -438,8 +450,6 @@ class CentralCrop(Cell):
         rank = len(image_shape)
         if not rank in (3, 4):
             return _raise_dims_rank_error(image_shape, "image", self.cls_name)
-        if self.central_fraction == 1.0:
-            return image
 
         bbox_begin, bbox_size = _get_bbox(rank, image_shape, self.central_fraction)
         image = self.slice(image, bbox_begin, bbox_size)
