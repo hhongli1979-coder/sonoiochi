@@ -61,8 +61,7 @@ TEST_F(TestPoolingGradFp32, AvgPoolingGradFp32) {
   auto pooling_param = new PoolingParameter();
   InitPoolingParamFP32(pooling_param);
   pooling_param->output_channel_ = 3;
-  pooling_param->avg_pooling_ = true;
-  pooling_param->max_pooling_ = false;
+  pooling_param->pool_mode_ = PoolMode_AvgPool ;
 
   // runtime part
   printf("Calculating runtime cost...\n");
@@ -233,8 +232,7 @@ TEST_F(TestPoolingGradFp32, AvgPoolGradStride2Fp32) {
   auto pool = new PoolingParameter();
   InitPoolingParamFP32(pool);
   pool->output_channel_ = 3;
-  pool->avg_pooling_ = true;
-  pool->max_pooling_ = false;
+  pool->pool_mode_ = PoolMode_AvgPool;
   pool->input_batch_ = 3;
   pool->output_batch_ = 3;
   pool->output_h_ = 14;
@@ -299,8 +297,7 @@ TEST_F(TestPoolingGradFp32, AvgPoolGradStride3Fp32) {
   auto pool = new PoolingParameter();
   InitPoolingParamFP32(pool);
   pool->output_channel_ = 3;
-  pool->avg_pooling_ = true;
-  pool->max_pooling_ = false;
+  pool->pool_mode_ = PoolMode_AvgPool;
   pool->input_batch_ = 3;
   pool->output_batch_ = 3;
   pool->output_h_ = 10;
@@ -537,8 +534,7 @@ TEST_F(TestPoolingGradFp32, MaxPoolGradBatchFp32) {
   auto maxpool = new PoolingParameter();
   InitPoolingParamFP32(maxpool);
   maxpool->output_channel_ = 3;
-  maxpool->avg_pooling_ = false;
-  maxpool->max_pooling_ = true;
+  maxpool->pool_mode_ = PoolMode_MaxPool;
   maxpool->input_batch_ = 3;
   maxpool->output_batch_ = 3;
 
@@ -606,8 +602,7 @@ TEST_F(TestPoolingGradFp32, MaxPoolGradStride2Fp32) {
   InitPoolingParamFP32(maxpool);
   maxpool->output_channel_ = 3;
   maxpool->input_channel_ = 3;
-  maxpool->avg_pooling_ = false;
-  maxpool->max_pooling_ = true;
+  maxpool->pool_mode_ = PoolMode_MaxPool;
   maxpool->input_batch_ = 3;
   maxpool->output_batch_ = 3;
   maxpool->output_h_ = 14;
@@ -679,8 +674,7 @@ TEST_F(TestPoolingGradFp32, MaxPoolGradStride3Fp32) {
   InitPoolingParamFP32(maxpool);
   maxpool->output_channel_ = 3;
   maxpool->input_channel_ = 3;
-  maxpool->avg_pooling_ = false;
-  maxpool->max_pooling_ = true;
+  maxpool->pool_mode_ = PoolMode_MaxPool;
   maxpool->input_batch_ = 3;
   maxpool->output_batch_ = 3;
   maxpool->output_h_ = 10;

@@ -14,10 +14,10 @@
  * limitations under the License.
  */
 
+#include "include/train_session.h"
 #include <algorithm>
 #include "utils/log_adapter.h"
 #include "include/context.h"
-#include "include/train_session.h"
 #include "src/common/utils.h"
 #include "mindspore/lite/src/ir/tensor.h"
 #include "src/train/loss_kernel.h"
@@ -103,7 +103,7 @@ void TrainSession::eval() {
   train_mode_ = false;
   kernel::LiteKernel* last_kernel = nullptr;
   // We should get in_kernels and then get all last kernels
-  ext_output_map_ = output_map_;
+  ext_output_map_ = output_node_map_;
   for (auto kernel : this->kernels_) {
     if ((dynamic_cast<const kernel::LossKernel*>(kernel) != nullptr) &&
         (last_kernel != nullptr)) {
@@ -118,7 +118,7 @@ std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> Trai
   return ext_output_map_;
 }
 std::vector<tensor::MSTensor *> TrainSession::GetOutputsByName(const std::string &name) const {
-  auto ret_vect = LiteSession::GetOutputsByName(name);
+  auto ret_vect = LiteSession::GetOutputsByNodeName(name);  // TODO(emir):  GetOutputsByTensorName?
   if (ret_vect.size() > 0)
     return ret_vect;
   auto ret = ext_output_map_.find(name);
