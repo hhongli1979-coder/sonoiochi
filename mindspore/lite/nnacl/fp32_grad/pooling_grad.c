@@ -35,15 +35,9 @@ void AvgPoolingGrad(const float *input_ptr, float *output_ptr, PoolingParameter 
   // for (int i = 0; i < output_h * output_w * channel * output_batch; i++) output_ptr[i] = 0.0;
   for (int i = 0; i < in_h * in_w * channel * output_batch; i++) output_ptr[i] = 0.0;
 
-  // int pad_top = padding[2];
-
   float kk = (float)(win_h * win_w);
 
   for (uint16_t ib = 0; ib < output_batch; ib++) {
-    // int in_batch_offset = batch * in_h * in_w * channel;
-    // int out_batch_offset = batch * output_h * output_w * channel;
-    // out = grads->getData(ib*grads->imgSize());
-    // inPtr = in->getData(ib*in->imgSize());
     float *out;
     // out = &output_ptr[(ib * output_h * output_w)];
     out = &output_ptr[(ib * in_h * in_w * channel)];
@@ -102,7 +96,6 @@ void AvgPoolingGrad(const float *input_ptr, float *output_ptr, PoolingParameter 
   }
 }
 
-// void MaxPoolingGrad(const float *dy, const int *indices, float *output_ptr, PoolingParameter *pooling_param) {
 void MaxPoolingGrad(const float *input_ptr, const float *dx_ptr, const float *dy_ptr, float *output_ptr,
                     PoolingParameter *pooling_param) {
   int stride_w = pooling_param->stride_w_;

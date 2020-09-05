@@ -250,11 +250,6 @@ int ConvolutionBaseCPUKernel::SetOutputTensorQuantParam() {
   } else {
     MS_LOG(ERROR) << "Not Support Per Channel for input now.";
     return RET_ERROR;
-    //    auto output_quant_arg = output_tensor->GetQuantParams();
-    //    for (int i = 0; i < out_arg_num; ++i) {
-    //      conv_quant_arg_->output_quant_args_[i].zp_ = output_quant_arg[i].zeroPoint;
-    //      conv_quant_arg_->output_quant_args_[i].scale_ = output_quant_arg[i].scale;
-    //    }
   }
   return RET_OK;
 }
@@ -273,9 +268,9 @@ int ConvolutionBaseCPUKernel::SetQuantMultiplier() {
   conv_quant_arg_->out_act_max_ = reinterpret_cast<int32_t *>(malloc(sizeof(int32_t)));
 
   for (int i = 0; i < weight_arg_num; ++i) {
-    double real_multiplier = conv_quant_arg_->filter_quant_args_[i].scale_ *
-                             conv_quant_arg_->input_quant_args_[0].scale_ /
-                             conv_quant_arg_->output_quant_args_[0].scale_;
+    const double in_scale =
+      static_cast<double>(conv_quant_arg_->input_quant_args_[0].scale_ * conv_quant_arg_->filter_quant_args_[i].scale_);
+    double real_multiplier = in_scale / static_cast<double>(conv_quant_arg_->output_quant_args_[0].scale_);
     conv_quant_arg_->real_multiplier_[i] = real_multiplier;
     QuantizeRoundParameter(real_multiplier, &conv_quant_arg_->quant_multiplier_[i], &conv_quant_arg_->left_shift_[i],
                            &conv_quant_arg_->right_shift_[i]);
@@ -352,6 +347,7 @@ int ConvolutionBaseCPUKernel::RestoreFilter(lite::tensor::Tensor *input_tensor) 
     size_t channels = static_cast<size_t>(input_tensor->Batch());
     if (input_tensor->GetQuantParams().size() != channels) {
       MS_LOG(ERROR) << "Quant param not equal channel num " << input_tensor->GetQuantParams().size() << channels;
+      free(dequant_data);
       return RET_ERROR;
     }
     size_t per_channel_size = input_tensor->DataSize() / channels;
