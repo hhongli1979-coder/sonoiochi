@@ -52,6 +52,8 @@ class HcclDynamicKernel : public DynamicKernel {
   int32_t root_{0};
   std::mutex hccl_mutex_;
   std::condition_variable cond_;
+
+  void StaticShapeExecute();
 };
 
 class HcclExecutorManager {

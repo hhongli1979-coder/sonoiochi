@@ -77,8 +77,24 @@ bool HcclDynamicKernel::UpdateArgs() {
   return true;
 }
 
+void HcclDynamicKernel::StaticShapeExecute() {
+  MS_EXCEPTION_IF_NULL(cnode_ptr_);
+  auto kernel_mod = AnfAlgo::GetKernelMod(cnode_ptr_);
+  MS_EXCEPTION_IF_NULL(kernel_mod);
+  AddressPtrList kernel_inputs;
+  AddressPtrList kernel_workspaces;
+  AddressPtrList kernel_outputs;
+  KernelRuntime::GenLaunchArgs(*kernel_mod, cnode_ptr_, &kernel_inputs, &kernel_workspaces, &kernel_outputs);
+  kernel_mod->Launch(kernel_inputs, kernel_workspaces, kernel_outputs, stream_);
+}
+
 bool HcclDynamicKernel::Execute() {
   MS_LOG(INFO) << "Start Execute";
+  if (!is_dynamic_shape_) {
+    MS_LOG(INFO) << "Not Dynamic, call hcom api";
+    StaticShapeExecute();
+    return true;
+  }
   auto handle = HcclExecutorManager::GetInstance().handle();
   auto EnqueueHcomOperation =
     (hcclResult_t(*)(ge::HcomOpertion, std::function<void(hcclResult_t status)>))dlsym(handle, "EnqueueHcomOpertion");
