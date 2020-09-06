@@ -62,11 +62,6 @@ int ArithmeticGrad::InferShape(std::vector<lite::tensor::Tensor *> inputs_,
     // if (inShape0.size() < inShape1.size())
     if (dx1->ElementsNum() < dx2->ElementsNum()) {
       ndim_ = inShape1.size();
-      // if (Type() == schema::PrimitiveType_MulGrad)
-      //   arithmetic_grad_ = &ArithmeticGradCPUKernel::ArithmeticGradMul2L;
-      // else if (Type() == schema::PrimitiveType_DivGrad)
-      //   arithmetic_grad_ = &ArithmeticGradCPUKernel::ArithmeticGradDiv2L;
-
       auto fillDimNum = inShape1.size() - inShape0.size();  // This will not work for batch!
       int j = 0;
       for (unsigned int i = 0; i < inShape1.size(); i++) {
@@ -80,10 +75,6 @@ int ArithmeticGrad::InferShape(std::vector<lite::tensor::Tensor *> inputs_,
       }
     } else if (dx2->ElementsNum() < dx1->ElementsNum()) {  // if (inShape0.size() > inShape1.size())
       ndim_ = inShape0.size();
-      // if (Type() == PrimitiveType_MulGrad)
-      //   arithmetic_grad_ = &ArithmeticGradCPUKernel::ArithmeticGradMul1L;
-      // else if (Type() == PrimitiveType_DivGrad)
-      //   arithmetic_grad_ = &ArithmeticGradCPUKernel::ArithmeticGradDiv1L;
       broadcasting_ = true;
       ndim_ = inShape0.size();
       int j = 0;
@@ -105,7 +96,6 @@ int ArithmeticGrad::InferShape(std::vector<lite::tensor::Tensor *> inputs_,
         dy_shape_[i] = outShape[i];
       }
     }
-
   }
 
   dx1->set_shape(x1->shape());

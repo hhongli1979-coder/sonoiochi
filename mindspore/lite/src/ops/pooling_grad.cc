@@ -98,10 +98,9 @@ int PoolingGrad::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<t
 
   auto window_h = GetWindowH();
   auto window_w = GetWindowW();
-  if (GetGlobal())
-  {
+  if (GetGlobal()) {
     window_h = input_h;
-    window_w = input_w;    
+    window_w = input_w;
   }
 
   int output_h = 0;
@@ -147,7 +146,7 @@ int PoolingGrad::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<t
   grad_output->set_data_type(input->data_type());
   // todo: temp fix
   grad_output->SetFormat(input->GetFormat());
-  return RET_OK;  
+  return RET_OK;
 }
 
 }  // namespace lite
