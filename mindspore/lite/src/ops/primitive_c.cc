@@ -136,6 +136,7 @@
 #include "src/ops/power_grad.h"
 #include "src/ops/softmax_cross_entropy.h"
 #include "src/ops/bn_grad.h"
+#include "src/ops/arithmetic_grad.h"
 #endif
 
 
@@ -595,6 +596,8 @@ PrimitiveC *PrimitiveC::UnPackFromSchemaPrimitiveT(mindspore::schema::PrimitiveT
       return new ApplyMomentum(primitive);
     case schema::PrimitiveType_BNGrad:
       return new BNGrad(primitive);
+    case schema::PrimitiveType_ArithmeticGrad:
+      return new ArithmeticGrad(primitive);
 #endif
 
     default:
@@ -827,6 +830,8 @@ PrimitiveC *PrimitiveC::UnPackFromSchemaPrimitive(const schema::Primitive *primi
       return NewPrimitiveC<ApplyMomentum>(primitive);
     case schema::PrimitiveType_BNGrad:
       return NewPrimitiveC<BNGrad>(primitive);
+    case schema::PrimitiveType_ArithmeticGrad:
+      return new ArithmeticGrad(primitive);
 #endif
     default:
       MS_LOG(ERROR) << "Unsupported primitive type in UnPackFromSchemaPrimitive : "
