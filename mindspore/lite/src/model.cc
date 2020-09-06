@@ -21,6 +21,26 @@
 
 namespace mindspore::lite {
 
+class ModelImpl {
+ public:
+  static ModelImpl *Import(const char *model_buf, size_t size);
+  ModelImpl() = default;
+  explicit ModelImpl(const char *model_buf, size_t size) : model_buf_(model_buf), buf_size_(size) {
+    meta_graph_ = schema::GetMetaGraph(model_buf);
+  }
+  virtual ~ModelImpl();
+  PrimitiveC *GetOp(const std::string &name) const;
+  const schema::MetaGraph *meta_graph() const;
+  void FreeMetaGraph();
+  int BuildOps();
+
+ protected:
+  const char *model_buf_;
+  size_t buf_size_;
+  const schema::MetaGraph *meta_graph_ = nullptr;
+  std::map<std::string, PrimitiveC *> ops_;
+};
+
 ModelImpl *ModelImpl::Import(const char *model_buf, size_t size) {
   if (model_buf == nullptr) {
     MS_LOG(ERROR) << "The model buf is nullptr";
