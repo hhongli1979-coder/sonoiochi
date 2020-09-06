@@ -33,7 +33,7 @@ class TestBNGradFp32 : public mindspore::CommonTest {
 };
 
 lite::tensor::Tensor *TestBNGradFp32::CreateInTensor(std::string file_name, std::vector<int> dim) {
-  size_t input_size=0;
+  size_t input_size = 0;
   auto input_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(file_name.c_str(), &input_size));
   auto tensor = new lite::tensor::Tensor(TypeId::kNumberTypeFloat32, dim);
   tensor->SetData(input_data);
@@ -71,7 +71,7 @@ TEST_F(TestBNGradFp32, BNGradFp32) {
 
   auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
   auto kernel_obj = creator(inputs, outputs, reinterpret_cast<OpParameter *>(bn_param), NULL, desc, nullptr);
-  
+
   for (int i = 0; i < 3; i++) {
     kernel_obj->Run();
   }

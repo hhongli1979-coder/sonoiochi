@@ -33,7 +33,6 @@ constexpr int kArithGradOpOutputNum = 2;
 }  // namespace
 
 int ArithmeticGradCPUKernel::Init() {
-  
   auto dx1 = out_tensors_[0];
   auto dx2 = out_tensors_[1];
 
@@ -49,7 +48,6 @@ int ArithmeticGradCPUKernel::Init() {
         arithmetic_grad_ = &ArithmeticGradCPUKernel::ArithmeticGradDiv2L;
 
     } else if (dx2->ElementsNum() < dx1->ElementsNum()) {  // if (inShape0.size() > inShape1.size())
-      
       if (Type() == PrimitiveType_MulGrad)
         arithmetic_grad_ = &ArithmeticGradCPUKernel::ArithmeticGradMul1L;
       else if (Type() == PrimitiveType_DivGrad)

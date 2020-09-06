@@ -41,7 +41,7 @@ int ActivationGradCPUKernel::DoActivation(int task_id) {
   auto input_addr = reinterpret_cast<float *>(in_tensors_.at(1)->Data());
   auto output_addr = reinterpret_cast<float *>(out_tensors_.at(0)->Data());
   int length = in_tensors_.at(0)->ElementsNum();
-  
+
   auto error_code = RET_OK;
 
   if (param_act_grad_->type_ == schema::ActivationType_RELU) {
@@ -92,7 +92,6 @@ int ActivationGradCPUKernel::Run() {
   }
   return RET_OK;
 }
-
 
 kernel::LiteKernel *CpuActivationGradFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
                                                        const std::vector<lite::tensor::Tensor *> &outputs,
