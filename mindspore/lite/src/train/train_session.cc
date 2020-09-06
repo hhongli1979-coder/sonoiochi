@@ -68,9 +68,9 @@ int TrainSession::RunGraph(const session::KernelCallBack &before, const session:
   }
 
   MS_EXCEPTION_IF_NULL(this->context_);
- // TODO
- // SetMaxWokerNum(context_->thread_num_);
- // context_->running_ = true;
+  // TODO(Emir)
+  // SetMaxWokerNum(context_->thread_num_);
+  // context_->running_ = true;
   lite::Executor executor;
   if (before == nullptr && after == nullptr) {
     return executor.Run(this->inputs_, this->outputs_, infference_kernels, this->context_->allocator.get());
