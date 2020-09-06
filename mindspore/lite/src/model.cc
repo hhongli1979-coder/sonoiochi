@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#include "src/model_impl.h"
 #include "src/ops/primitive_c.h"
+#include "src/model_impl.h"
 #include "include/model.h"
 #include "utils/log_adapter.h"
 
