@@ -49,9 +49,8 @@ if (SUPPORT_TRAIN)
             ${LITE_SRC}
             ${ANF_SRC}
         #   ${CMAKE_CURRENT_SOURCE_DIR}/train/ops/train_ops.cc
-        #   ${CMAKE_CURRENT_SOURCE_DIR}/train/train_populate_parameter.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/train/train_populate_parameter.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/train/train_session.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/train/train_model_impl.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/lite_session.cc
             )
             

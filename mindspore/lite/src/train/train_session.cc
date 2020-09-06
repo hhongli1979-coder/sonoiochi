@@ -21,7 +21,6 @@
 #include "src/common/utils.h"
 #include "mindspore/lite/src/ir/tensor.h"
 #include "src/train/loss_kernel.h"
-#include "src/train/train_model_impl.h"
 #include "src/runtime/runtime_api.h"
 #include "src/executor.h"
 #include "src/kernel_registry.h"
@@ -29,7 +28,7 @@
 
 namespace mindspore::session {
 
-TrainSession::TrainSession() { /* kernel::PopulateTrainParameters(); */ }
+TrainSession::TrainSession() { kernel::PopulateTrainParameters(); }
 
 void TrainSession::ReplaceOps() {
   mindspore::lite::KernelRegistrar tmp(mindspore::kernel::KERNEL_ARCH::kCPU, kNumberTypeFloat32,
@@ -44,8 +43,9 @@ int TrainSession::CompileGraph(lite::Model *model) {
 }
 
 void* TrainSession::ExportToBuf(void* buf, size_t *len) const {
-  auto train_model_impl = (dynamic_cast<lite::train::TrainModelImpl*>(model_->model_impl()));
-  return train_model_impl->ExportToBuf(buf, len);
+//  auto train_model_impl = (dynamic_cast<lite::train::TrainModelImpl*>(model_->model_impl()));
+//  return train_model_impl->ExportToBuf(buf, len);
+  return nullptr;
 }
 
 
@@ -68,9 +68,9 @@ int TrainSession::RunGraph(const session::KernelCallBack &before, const session:
   }
 
   MS_EXCEPTION_IF_NULL(this->context_);
- // TODO
- // SetMaxWokerNum(context_->thread_num_);
- // context_->running_ = true;
+  // TODO(Emir)
+  // SetMaxWokerNum(context_->thread_num_);
+  // context_->running_ = true;
   lite::Executor executor;
   if (before == nullptr && after == nullptr) {
     return executor.Run(this->inputs_, this->outputs_, infference_kernels, this->context_->allocator.get());

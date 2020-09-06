@@ -14,11 +14,8 @@
  * limitations under the License.
  */
 
-#ifdef SUPPORT_TRAIN
-#include "src/train/train_model_impl.h"
-#endif
-#include "src/model_impl.h"
 #include "src/ops/primitive_c.h"
+#include "src/model_impl.h"
 #include "include/model.h"
 #include "utils/log_adapter.h"
 
@@ -96,11 +93,7 @@ int ModelImpl::BuildOps() {
 
 Model *Model::Import(const char *model_buf, size_t size) {
   auto model = new Model();
-#ifdef SUPPORT_TRAIN
-  model->model_impl_ = train::TrainModelImpl::Import(model_buf, size);
-#else
   model->model_impl_ = ModelImpl::Import(model_buf, size);
-#endif
   if (model_buf == nullptr) {
     MS_LOG(ERROR) << "model buf is null";
     return nullptr;
