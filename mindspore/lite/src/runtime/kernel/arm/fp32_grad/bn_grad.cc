@@ -19,7 +19,6 @@
 #include <vector>
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "src/runtime/kernel/arm/fp32_grad/bn_grad.h"
 #include "nnacl/fp32_grad/batch_norm.h"
 #include "include/errorcode.h"
 
@@ -58,7 +57,7 @@ int BNGradCPUKernel::Init() {
   auto *input_x = in_tensors_.at(1);
   int channels = input_x->shape().at(kNHWC_C);
   workspace_size = 5 * channels;
-  workspace = new  (std::nothrow) float[workspace_size];
+  workspace = new (std::nothrow) float[workspace_size];
   if (workspace == nullptr) {
     MS_LOG(ERROR) << "new workspace fail!";
     return RET_ERROR;
@@ -79,8 +78,6 @@ int BNGradCPUKernel::Run() {
   auto *input_yt = in_tensors_.at(0);
   auto *input_x = in_tensors_.at(1);
   auto *input_scale = in_tensors_.at(2);
-  auto *input_mean = in_tensors_.at(3);
-  auto *input_var = in_tensors_.at(4);
   auto *output_dx = out_tensors_.at(0);
   auto *output_scale = out_tensors_.at(1);
   auto *output_bias = out_tensors_.at(2);
@@ -99,8 +96,6 @@ int BNGradCPUKernel::Run() {
   float *x = reinterpret_cast<float *>(input_x->Data());
   float *yt = reinterpret_cast<float *>(input_yt->Data());
   float *scale = reinterpret_cast<float *>(input_scale->Data());
-  float *sv_mean = reinterpret_cast<float *>(input_mean->Data());
-  float *sv_variance = reinterpret_cast<float *>(input_var->Data());
   float *dx = reinterpret_cast<float *>(output_dx->Data());
   float *dscale = reinterpret_cast<float *>(output_scale->Data());
   float *dbias = reinterpret_cast<float *>(output_bias->Data());

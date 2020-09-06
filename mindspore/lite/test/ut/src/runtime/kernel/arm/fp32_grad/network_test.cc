@@ -462,9 +462,8 @@ int32_t fileIterator(mindspore::session::TrainSession *session, const std::strin
   }
   return res;
 }
-
-void replaceExt(const std::string &src, std::string &dst) {
-  dst = src.substr(0, src.find_last_of('.')) + ".emb";
+void replaceExt(const std::string &src, std::string *dst) {
+  *dst = src.substr(0, src.find_last_of('.')) + ".emb";
 }
 
 int32_t runEffNet(mindspore::session::TrainSession *session, const std::string &in, const std::string &out) {
@@ -520,7 +519,7 @@ TEST_F(NetworkTest, efficient_net) {
     int32_t res = 0;
     if (in.find(".bin") != std::string::npos) {
       std::string out;
-      replaceExt(in, out);
+      replaceExt(in, &out);
       res = runEffNet(session, in, out);
       std::cout << "input file: " << in << (res ?  " Fail" : " Pass") << std::endl;
     }

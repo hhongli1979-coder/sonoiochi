@@ -22,7 +22,6 @@
 #include "ir/anf.h"
 #include "nnacl/fp32/activation.h"
 
-
 namespace mindspore::kernel {
 class ActivationGradCPUKernel : public LiteKernel {
  public:
@@ -31,7 +30,6 @@ class ActivationGradCPUKernel : public LiteKernel {
                                    const mindspore::lite::PrimitiveC *primitive)
       : LiteKernel(param, inputs, outputs, ctx, primitive) {
     param_act_grad_ = reinterpret_cast<ActivationParameter *>(param);
-
   }
   ~ActivationGradCPUKernel() override = default;
 

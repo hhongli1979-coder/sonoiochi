@@ -61,9 +61,6 @@ int PoolingGradCPUKernel::Init() {
   pool_param->output_batch_ = out_shape[kNHWC_N];
   pool_param->output_channel_ = out_shape[kNHWC_C];
 
-
-
- 
   return RET_OK;
 }
 
@@ -88,7 +85,6 @@ int PoolingGradCPUKernel::Run() {
   }
   return RET_OK;
 }
-
 
 kernel::LiteKernel *CpuPoolingGradFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
                                                     const std::vector<lite::tensor::Tensor *> &outputs,

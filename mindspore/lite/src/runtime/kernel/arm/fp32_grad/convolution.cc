@@ -83,8 +83,8 @@ int ConvolutionTrainCPUKernel::Run() {
 
   memset(y_addr, 0, out_y->Size());
 
-  for (int i = 0; i < batch; ++i) {
-    for (int j = 0; j < groups; ++j) {
+  for (i = 0; i < batch; ++i) {
+    for (j = 0; j < groups; ++j) {
       float *mat_a = workspace;
       float *mat_b = w_addr + j * nweights / groups;
       float *mat_c = y_addr + (i * groups) * n * m + j * (out_ch / groups);

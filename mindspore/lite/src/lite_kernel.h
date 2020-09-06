@@ -27,7 +27,6 @@
 #include "src/ir/tensor.h"
 #include "include/errorcode.h"
 
-
 // using mindspore::kernel::AddressPtr;
 namespace mindspore::kernel {
 using mindspore::lite::RET_ERROR;
@@ -57,9 +56,9 @@ class LiteKernel {
              const std::vector<lite::tensor::Tensor *> &out_tensors, const lite::Context *ctx,
              const mindspore::lite::PrimitiveC *primitive)
       : op_parameter_(parameter),
-       in_tensors_(in_tensors),
-       out_tensors_(out_tensors), 
-       primitive_(primitive),
+        in_tensors_(in_tensors),
+        out_tensors_(out_tensors),
+        primitive_(primitive),
         context_(ctx) {
     if (op_parameter_ != nullptr && ctx != nullptr) {
       op_parameter_->thread_num_ = ctx->thread_num_;

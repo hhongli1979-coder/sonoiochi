@@ -61,7 +61,7 @@ TEST_F(TestPoolingGradFp32, AvgPoolingGradFp32) {
   auto pooling_param = new PoolingParameter();
   InitPoolingParamFP32(pooling_param);
   pooling_param->output_channel_ = 3;
-  pooling_param->pool_mode_ = PoolMode_AvgPool ;
+  pooling_param->pool_mode_ = PoolMode_AvgPool;
 
   // runtime part
   printf("Calculating runtime cost...\n");
@@ -225,7 +225,6 @@ TEST_F(TestPoolingGradFp32, AvgPoolingBatchGradFp32) {
   MS_LOG(INFO) << "TestAvgPoolingGradBatchFp32 passed";
 }
 
-
 TEST_F(TestPoolingGradFp32, AvgPoolGradStride2Fp32) {
   // prepare stage
   // input size will be equal to the original size of x, output size will be the output size as in forward
@@ -264,8 +263,7 @@ TEST_F(TestPoolingGradFp32, AvgPoolGradStride2Fp32) {
   // ----------------------------------------
   kernel::KernelKey pool_desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_PoolingGrad};
   auto pool_creator = lite::KernelRegistry::GetInstance()->GetCreator(pool_desc);
-  auto kernel =
-    pool_creator(inputs, outputs, reinterpret_cast<OpParameter *>(pool), NULL, pool_desc, nullptr);
+  auto kernel = pool_creator(inputs, outputs, reinterpret_cast<OpParameter *>(pool), NULL, pool_desc, nullptr);
 
   kernel->Init();
 
@@ -289,7 +287,6 @@ TEST_F(TestPoolingGradFp32, AvgPoolGradStride2Fp32) {
   delete kernel;
   MS_LOG(INFO) << "AvgPoolGradStride2Fp32 Filter Grad passed";
 }
-
 
 TEST_F(TestPoolingGradFp32, AvgPoolGradStride3Fp32) {
   // prepare stage
@@ -329,8 +326,7 @@ TEST_F(TestPoolingGradFp32, AvgPoolGradStride3Fp32) {
   // ----------------------------------------
   kernel::KernelKey pool_desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_PoolingGrad};
   auto pool_creator = lite::KernelRegistry::GetInstance()->GetCreator(pool_desc);
-  auto kernel =
-    pool_creator(inputs, outputs, reinterpret_cast<OpParameter *>(pool), NULL, pool_desc, nullptr);
+  auto kernel = pool_creator(inputs, outputs, reinterpret_cast<OpParameter *>(pool), NULL, pool_desc, nullptr);
 
   kernel->Init();
 
@@ -354,7 +350,6 @@ TEST_F(TestPoolingGradFp32, AvgPoolGradStride3Fp32) {
   delete kernel;
   MS_LOG(INFO) << "AvgPoolGradStride3Fp32 Filter Grad passed";
 }
-
 
 TEST_F(TestPoolingGradFp32, MaxPoolingGradFp32) {
   // prepare stage
@@ -567,8 +562,8 @@ TEST_F(TestPoolingGradFp32, MaxPoolGradBatchFp32) {
   // ----------------------------------------
   kernel::KernelKey maxpool_desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_PoolingGrad};
   auto maxpool_creator = lite::KernelRegistry::GetInstance()->GetCreator(maxpool_desc);
-  auto kernel =
-    maxpool_creator(maxpool_inputs, maxpool_outputs, reinterpret_cast<OpParameter *>(maxpool), NULL, maxpool_desc, nullptr);
+  auto kernel = maxpool_creator(maxpool_inputs, maxpool_outputs, reinterpret_cast<OpParameter *>(maxpool), NULL,
+                                maxpool_desc, nullptr);
 
   kernel->Init();
 
@@ -639,8 +634,8 @@ TEST_F(TestPoolingGradFp32, MaxPoolGradStride2Fp32) {
   // ----------------------------------------
   kernel::KernelKey maxpool_desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_PoolingGrad};
   auto maxpool_creator = lite::KernelRegistry::GetInstance()->GetCreator(maxpool_desc);
-  auto kernel =
-    maxpool_creator(maxpool_inputs, maxpool_outputs, reinterpret_cast<OpParameter *>(maxpool), NULL, maxpool_desc, nullptr);
+  auto kernel = maxpool_creator(maxpool_inputs, maxpool_outputs, reinterpret_cast<OpParameter *>(maxpool), NULL,
+                                maxpool_desc, nullptr);
 
   kernel->Init();
 
@@ -711,8 +706,8 @@ TEST_F(TestPoolingGradFp32, MaxPoolGradStride3Fp32) {
   // ----------------------------------------
   kernel::KernelKey maxpool_desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_PoolingGrad};
   auto maxpool_creator = lite::KernelRegistry::GetInstance()->GetCreator(maxpool_desc);
-  auto kernel =
-    maxpool_creator(maxpool_inputs, maxpool_outputs, reinterpret_cast<OpParameter *>(maxpool), NULL, maxpool_desc, nullptr);
+  auto kernel = maxpool_creator(maxpool_inputs, maxpool_outputs, reinterpret_cast<OpParameter *>(maxpool), NULL,
+                                maxpool_desc, nullptr);
 
   kernel->Init();
 

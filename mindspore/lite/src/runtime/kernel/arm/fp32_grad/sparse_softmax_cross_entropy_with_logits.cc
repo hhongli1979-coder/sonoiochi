@@ -47,8 +47,8 @@ void SparseSoftmaxCrossEntropyWithLogitsCPUKernel::ForwardPostExecute(const int 
   output[0] = total_loss / param->batch_size_;
 }
 
-void SparseSoftmaxCrossEntropyWithLogitsCPUKernel::GradPostExecute(const int *labels, const float *losses,
-                                                                   float *grads, float *output) const {
+void SparseSoftmaxCrossEntropyWithLogitsCPUKernel::GradPostExecute(const int *labels, const float *losses, float *grads,
+                                                                   float *output) const {
   size_t row_start = 0;
   float total_loss = 0;
   for (int i = 0; i < param->batch_size_; ++i) {
@@ -72,7 +72,6 @@ void SparseSoftmaxCrossEntropyWithLogitsCPUKernel::GradPostExecute(const int *la
     row_start += param->number_of_classes_;
   }
   output[0] = total_loss / param->batch_size_;
-
 }
 
 int SparseSoftmaxCrossEntropyWithLogitsCPUKernel::Run() {
@@ -163,7 +162,6 @@ kernel::LiteKernel *CpuSoftmaxCrossEntropyFp32KernelCreator(const std::vector<li
   }
   return kernel;
 }
-
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_SoftmaxCrossEntropy, CpuSoftmaxCrossEntropyFp32KernelCreator)
 }  // namespace mindspore::kernel
