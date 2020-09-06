@@ -88,7 +88,7 @@ lite::Primitive *TrainModelImpl::CopyPrimitive(const schema::Primitive *srcPrim)
     case schema::PrimitiveType_PoolingGrad:
       return new lite::PoolingGrad(const_cast<schema::Primitive *>(srcPrim));
     case schema::PrimitiveType_PowerGrad:
-      return new lite::PowerGrad(const_cast<schema::Primitive *>(srcPrim));  
+      return new lite::PowerGrad(const_cast<schema::Primitive *>(srcPrim));
     default:
       break;
   }
