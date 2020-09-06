@@ -31,7 +31,7 @@ void WeightFormatTransformPass::SetDstFormat(Format format) { this->dstFormat = 
 
 STATUS WeightFormatTransformPass::Run(MetaGraphT *graph) {
   MS_ASSERT(graph != nullptr);
-  if (this->quantType == QuantType_AwareTraining) {
+  if (this->quantType == QuantType_AwareTraining || this->quantType == QuantType_WeightQuant) {
     auto status = QuantDataFormatTrans(graph);
     if (status != RET_OK) {
       MS_LOG(ERROR) << "QuantDataFormatTrans failed: " << status;
@@ -71,7 +71,6 @@ STATUS WeightFormatTransformPass::QuantDataFormatTrans(MetaGraphT *graph) {
       }
       status = TransFilterFormat(weightTensor.get(), curDstFormat);
       if (status == RET_OK) {
-        //        node->primitive->value.AsConv2D()->format = schema::Format_NHWC;
         weightTensor->format = curDstFormat;
       } else {
         MS_LOG(ERROR) << "TransFilter " << EnumNameFormat(weightTensor->format) << "To"

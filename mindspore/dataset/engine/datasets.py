@@ -38,7 +38,7 @@ from mindspore._c_expression import typing
 
 from mindspore import log as logger
 from . import samplers
-from .iterators import DictIterator, TupleIterator, DummyIterator, SaveOp
+from .iterators import DictIterator, TupleIterator, DummyIterator, SaveOp, Iterator
 from .validators import check_batch, check_shuffle, check_map, check_filter, check_repeat, check_skip, check_zip, \
     check_rename, check_numpyslicesdataset, check_device_send, \
     check_take, check_project, check_imagefolderdatasetv2, check_mnist_cifar_dataset, check_manifestdataset, \
@@ -434,8 +434,8 @@ class Dataset:
                 same).
             num_parallel_workers (int, optional): Number of threads used to process the dataset in
                 parallel (default=None, the value from the config will be used).
-            python_multiprocessing (bool, optional): Parallelize python operations with multiple worker process. This
-                option could be beneficial if the python operation is computational heavy (default=False).
+            python_multiprocessing (bool, optional): Parallelize Python operations with multiple worker process. This
+                option could be beneficial if the Python operation is computational heavy (default=False).
             cache (DatasetCache, optional): Tensor cache to use. (default=None which means no cache is used).
                 The cache feature is under development and is not recommended.
             callbacks: (DSCallback, list[DSCallback], optional): list of Dataset callbacks to be called (Default=None).
@@ -565,7 +565,7 @@ class Dataset:
              If input_columns not provided or empty, all columns will be used.
 
         Args:
-            predicate(callable): python callable which returns a boolean value, if False then filter the element.
+            predicate(callable): Python callable which returns a boolean value, if False then filter the element.
             input_columns: (list[str], optional): List of names of the input columns, when
                 default=None, the predicate will be applied on all columns in the dataset.
             num_parallel_workers (int, optional): Number of workers to process the Dataset
@@ -1181,7 +1181,7 @@ class Dataset:
 
     def __iter__(self):
         """Create an Iterator over the dataset."""
-        return self.create_tuple_iterator()
+        return self.create_tuple_iterator(num_epochs=1)
 
     @property
     def input_indexs(self):
@@ -1202,6 +1202,12 @@ class Dataset:
         self._num_classes = device_iter.num_classes()
         self._repeat_count = device_iter.get_repeat_count()
         device_iter.stop()
+
+    def get_col_names(self):
+        """
+        Get names of the columns in the dataset
+        """
+        return Iterator(self).get_col_names()
 
     def output_shapes(self):
         """
@@ -1541,7 +1547,7 @@ class MappableDataset(SourceDataset):
 
 class DatasetOp(Dataset):
     """
-    Abstract class to represent a operations on dataset.
+    Abstract class to represent an operation on a dataset.
     """
 
     # No need for __init__ since it is the same as the super's init
@@ -1598,7 +1604,7 @@ class BucketBatchByLengthDataset(DatasetOp):
         """
         if self.dataset_size is None:
             num_rows = 0
-            for _ in self.create_dict_iterator():
+            for _ in self.create_dict_iterator(num_epochs=1):
                 num_rows += 1
             self.dataset_size = num_rows
         return self.dataset_size
@@ -1907,7 +1913,7 @@ _GLOBAL_PYFUNC_LIST = []
 
 # Pyfunc worker init function
 # Python multiprocessing library forbid sending lambda function through pipe.
-# This init function allow us to add all python function to a global collection and then fork afterwards.
+# This init function allow us to add all Python function to a global collection and then fork afterwards.
 def _pyfunc_worker_init(pyfunc_list):
     global _GLOBAL_PYFUNC_LIST
     _GLOBAL_PYFUNC_LIST = pyfunc_list
@@ -1925,11 +1931,11 @@ def _pyfunc_worker_exec(index, *args):
 # PythonCallable wrapper for multiprocess pyfunc
 class _PythonCallable:
     """
-    Internal python function wrapper for multiprocessing pyfunc.
+    Internal Python function wrapper for multiprocessing pyfunc.
     """
 
     def __init__(self, py_callable, idx, pool=None):
-        # Original python callable from user.
+        # Original Python callable from user.
         self.py_callable = py_callable
         # Process pool created for current iterator.
         self.pool = pool
@@ -1946,7 +1952,7 @@ class _PythonCallable:
                 self.pool.terminate()
                 self.pool.join()
                 raise Exception("Multiprocess MapOp worker receives KeyboardInterrupt")
-        # Invoke original python callable in master process in case the pool is gone.
+        # Invoke original Python callable in master process in case the pool is gone.
         return self.py_callable(*args)
 
 
@@ -1969,8 +1975,8 @@ class MapDataset(DatasetOp):
             The argument is mandatory if len(input_columns) != len(output_columns).
         num_parallel_workers (int, optional): Number of workers to process the Dataset
             in parallel (default=None).
-        python_multiprocessing (bool, optional): Parallelize python operations with multiple worker process. This
-            option could be beneficial if the python operation is computational heavy (default=False).
+        python_multiprocessing (bool, optional): Parallelize Python operations with multiple worker process. This
+            option could be beneficial if the Python operation is computational heavy (default=False).
         cache (DatasetCache, optional): Tensor cache to use. (default=None which means no cache is used).
             The cache feature is under development and is not recommended.
         callbacks: (DSCallback, list[DSCallback], optional): list of Dataset callbacks to be called (Default=None)
@@ -2065,7 +2071,7 @@ class MapDataset(DatasetOp):
             iter_specific_operations = []
             callable_list = []
 
-            # Pass #1, look for python callables and build list
+            # Pass #1, look for Python callables and build list
             for op in self.operations:
                 if callable(op):
                     callable_list.append(op)
@@ -2080,7 +2086,7 @@ class MapDataset(DatasetOp):
                 idx = 0
                 for op in self.operations:
                     if callable(op):
-                        # Wrap python callable into _PythonCallable
+                        # Wrap Python callable into _PythonCallable
                         iter_specific_operations.append(_PythonCallable(op, idx, self.process_pool))
                         idx += 1
                     else:
@@ -2099,7 +2105,7 @@ class FilterDataset(DatasetOp):
 
     Args:
         input_dataset: Input Dataset to be mapped.
-        predicate: python callable which returns a boolean value, if False then filter the element.
+        predicate: Python callable which returns a boolean value, if False then filter the element.
         input_columns: (list[str]): List of names of the input columns, when
         default=None, the predicate will be applied all columns in the dataset.
         num_parallel_workers (int, optional): Number of workers to process the Dataset
@@ -2130,7 +2136,7 @@ class FilterDataset(DatasetOp):
         """
         if self.dataset_size is None:
             num_rows = 0
-            for _ in self.create_dict_iterator():
+            for _ in self.create_dict_iterator(num_epochs=1):
                 num_rows += 1
             self.dataset_size = num_rows
         return self.dataset_size
@@ -2367,7 +2373,7 @@ class ConcatDataset(DatasetOp):
         """
         if self.dataset_size is None:
             num_rows = 0
-            for _ in self.create_dict_iterator():
+            for _ in self.create_dict_iterator(num_epochs=1):
                 num_rows += 1
             self.dataset_size = num_rows
         return self.dataset_size
@@ -3079,7 +3085,7 @@ def _generator_fn(generator, num_samples):
 
 def _py_sampler_fn(sampler, num_samples, dataset):
     """
-    Generator function wrapper for mappable dataset with python sampler.
+    Generator function wrapper for mappable dataset with Python sampler.
     """
     if num_samples is not None:
         sampler_iter = iter(sampler)
@@ -3120,7 +3126,7 @@ def _cpp_sampler_fn_mp(sampler, dataset, num_worker, multi_process):
 
 def _py_sampler_fn_mp(sampler, num_samples, dataset, num_worker, multi_process):
     """
-    Multiprocessing generator function wrapper for mappable dataset with python sampler.
+    Multiprocessing generator function wrapper for mappable dataset with Python sampler.
     """
     indices = _fetch_py_sampler_indices(sampler, num_samples)
     sample_fn = SamplerFn(dataset, num_worker, multi_process)
@@ -3129,7 +3135,7 @@ def _py_sampler_fn_mp(sampler, num_samples, dataset, num_worker, multi_process):
 
 def _fetch_py_sampler_indices(sampler, num_samples):
     """
-    Indice fetcher for python sampler.
+    Indice fetcher for Python sampler.
     """
     if num_samples is not None:
         sampler_iter = iter(sampler)
@@ -3316,7 +3322,7 @@ class _GeneratorWorkerMp(multiprocessing.Process):
 
 class GeneratorDataset(MappableDataset):
     """
-    A source dataset that generates data from python by invoking python data source each epoch.
+    A source dataset that generates data from Python by invoking Python data source each epoch.
 
     This dataset can take in a sampler. sampler and shuffle are mutually exclusive. Table
     below shows what input args are allowed and their expected behavior.
@@ -3349,10 +3355,11 @@ class GeneratorDataset(MappableDataset):
 
     Args:
         source (Union[Callable, Iterable, Random Accessible]):
-            A generator callable object, an iterable python object or a random accessible python object.
-            Callable source is required to return a tuple of numpy array as a row of the dataset on source().next().
-            Iterable source is required to return a tuple of numpy array as a row of the dataset on iter(source).next().
-            Random accessible source is required to return a tuple of numpy array as a row of the dataset on
+            A generator callable object, an iterable Python object or a random accessible Python object.
+            Callable source is required to return a tuple of NumPy arrays as a row of the dataset on source().next().
+            Iterable source is required to return a tuple of NumPy arrays as a row of the dataset on
+            iter(source).next().
+            Random accessible source is required to return a tuple of NumPy arrays as a row of the dataset on
             source[idx].
         column_names (list[str], optional): List of column names of the dataset (default=None). Users are required to
             provide either column_names or schema.
@@ -3371,8 +3378,8 @@ class GeneratorDataset(MappableDataset):
             When this argument is specified, 'num_samples' will not effect. Random accessible input is required.
         shard_id (int, optional): The shard ID within num_shards (default=None). This argument should be specified only
             when num_shards is also specified. Random accessible input is required.
-        python_multiprocessing (bool, optional): Parallelize python operations with multiple worker process. This
-            option could be beneficial if the python operation is computational heavy (default=True).
+        python_multiprocessing (bool, optional): Parallelize Python operations with multiple worker process. This
+            option could be beneficial if the Python operation is computational heavy (default=True).
 
     Examples:
         >>> import mindspore.dataset as ds
@@ -3463,7 +3470,7 @@ class GeneratorDataset(MappableDataset):
                     self.dataset_size = rows_from_sampler
             else:
                 num_rows = 0
-                for _ in self.create_dict_iterator():
+                for _ in self.create_dict_iterator(num_epochs=1):
                     num_rows += 1
                 self.dataset_size = num_rows
         return self.dataset_size
@@ -3541,7 +3548,7 @@ class TFRecordDataset(SourceDataset):
             If the schema is not provided, the meta data from the TFData file is considered the schema.
         columns_list (list[str], optional): List of columns to be read (default=None, read all columns)
         num_samples (int, optional): number of samples(rows) to read (default=None).
-            If num_samples is None and numRows(parsed from schema) is not exist, read the full dataset;
+            If num_samples is None and numRows(parsed from schema) does not exist, read the full dataset;
             If num_samples is None and numRows(parsed from schema) is greater than 0, read numRows rows;
             If both num_samples and numRows(parsed from schema) are greater than 0, read num_samples rows.
         num_parallel_workers (int, optional): number of workers to read the data
@@ -3560,8 +3567,8 @@ class TFRecordDataset(SourceDataset):
             into (default=None).
         shard_id (int, optional): The shard ID within num_shards (default=None). This
             argument should be specified only when num_shards is also specified.
-        shard_equal_rows (bool): Get equal rows for all shards(default=False). If shard_equal_rows is false, number
-            of rows of each shard may be not equal.
+        shard_equal_rows (bool, optional): Get equal rows for all shards(default=False). If shard_equal_rows
+            is false, number of rows of each shard may be not equal.
         cache (DatasetCache, optional): Tensor cache to use. (default=None which means no cache is used).
             The cache feature is under development and is not recommended.
     Examples:
@@ -4456,8 +4463,8 @@ class VOCDataset(MappableDataset):
         task (str): Set the task type of reading voc data, now only support "Segmentation" or "Detection"
             (default="Segmentation").
         mode (str): Set the data list txt file to be readed (default="train").
-        class_indexing (dict, optional): A str-to-int mapping from label name to index
-            (default=None, the folder names will be sorted alphabetically and each
+        class_indexing (dict, optional): A str-to-int mapping from label name to index, only valid in
+            "Detection" task (default=None, the folder names will be sorted alphabetically and each
             class will be given a unique index starting from 0).
         num_samples (int, optional): The number of images to be included in the dataset
             (default=None, all images).
@@ -4474,7 +4481,7 @@ class VOCDataset(MappableDataset):
             argument should be specified only when num_shards is also specified.
 
     Raises:
-        RuntimeError: If xml of Annotations is a invalid format.
+        RuntimeError: If xml of Annotations is an invalid format.
         RuntimeError: If xml of Annotations loss attribution of "object".
         RuntimeError: If xml of Annotations loss attribution of "bndbox".
         RuntimeError: If sampler and shuffle are specified at the same time.
@@ -5139,7 +5146,7 @@ class CSVDataset(SourceDataset):
             columns as string type.
         column_names (list[str], optional): List of column names of the dataset (default=None). If this
             is not provided, infers the column_names from the first row of CSV file.
-        num_samples (int, optional): number of samples(rows) to read (default=-1, reads the full dataset).
+        num_samples (int, optional): number of samples(rows) to read (default=None, reads the full dataset).
         num_parallel_workers (int, optional): number of workers to read the data
             (default=None, number set in the config).
         shuffle (Union[bool, Shuffle level], optional): perform reshuffling of the data every epoch
@@ -5163,7 +5170,7 @@ class CSVDataset(SourceDataset):
     """
 
     @check_csvdataset
-    def __init__(self, dataset_files, field_delim=',', column_defaults=None, column_names=None, num_samples=-1,
+    def __init__(self, dataset_files, field_delim=',', column_defaults=None, column_names=None, num_samples=None,
                  num_parallel_workers=None, shuffle=Shuffle.GLOBAL, num_shards=None, shard_id=None):
         super().__init__(num_parallel_workers)
         self.dataset_files = self._find_files(dataset_files)
@@ -5214,7 +5221,7 @@ class CSVDataset(SourceDataset):
         if self.dataset_size is None:
             num_rows = CsvOp.get_num_rows(self.dataset_files, self.column_names is None)
             self.dataset_size = get_num_rows(num_rows, self.num_shards)
-            if self.num_samples != -1 and self.num_samples < self.dataset_size:
+            if self.num_samples is not None and self.num_samples < self.dataset_size:
                 self.dataset_size = num_rows
         return self.dataset_size
 
@@ -5322,7 +5329,7 @@ class TextFileDataset(SourceDataset):
 
 class _NumpySlicesDataset:
     """
-    Mainly for dealing with several kinds of format of python data, and return one row each time.
+    Mainly for dealing with several kinds of format of Python data, and return one row each time.
     """
 
     def __init__(self, data, column_list=None):
@@ -5388,7 +5395,7 @@ class _NumpySlicesDataset:
 
 class NumpySlicesDataset(GeneratorDataset):
     """
-    Create a dataset with given data slices, mainly for loading python data into dataset.
+    Create a dataset with given data slices, mainly for loading Python data into dataset.
 
     This dataset can take in a sampler. sampler and shuffle are mutually exclusive. Table
     below shows what input args are allowed and their expected behavior.
@@ -5421,7 +5428,7 @@ class NumpySlicesDataset(GeneratorDataset):
 
     Args:
         data (Union[list, tuple, dict]) Input of Given data, supported data type includes list, tuple, dict and other
-            numpy format. Input data will be sliced in first dimension and generate many rows, large data is not
+            NumPy format. Input data will be sliced in first dimension and generate many rows, large data is not
             recommend to load in this way as data is loading into memory.
         column_names (list[str], optional): List of column names of the dataset (default=None). If column_names not
             provided, when data is dict, column_names will be its key, otherwise it will be like column_1, column_2 ...
@@ -5444,7 +5451,7 @@ class NumpySlicesDataset(GeneratorDataset):
         >>> # 2) Input data can be a dict, and column_names will be its key
         >>> data = {"a": [1, 2], "b": [3, 4]}
         >>> dataset2 = ds.NumpySlicesDataset(data)
-        >>> # 3) Input data can be a tuple of lists (or numpy arrays), each tuple element refers to data in each column
+        >>> # 3) Input data can be a tuple of lists (or NumPy arrays), each tuple element refers to data in each column
         >>> data = ([1, 2], [3, 4], [5, 6])
         >>> dataset3 = ds.NumpySlicesDataset(data, column_names=["column_1", "column_2", "column_3"])
         >>> # 4) Load data from csv file

@@ -351,10 +351,11 @@ table DetectionPostProcess {
     NmsIouThreshold: float;
     NmsScoreThreshold: float;
     MaxDetections: long;
-    DetectionsPreClass: long;
-    MaxClassesPreDetection: long;
+    DetectionsPerClass: long;
+    MaxClassesPerDetection: long;
     NumClasses: long;
     UseRegularNms: bool;
+    OutQuantized: bool;
 }
 
 table FullConnection {
@@ -472,6 +473,9 @@ table Neg {
 }
 
 table Exp {
+    base : float;
+    scale : float;
+    shift : float;
 }
 
 table Cos {
@@ -648,6 +652,7 @@ table Reduce {
     axes: [int];
     keepDims: int;
     mode: ReduceMode;
+    reduceToEnd: bool = false;
 }
 
 table Transpose {
@@ -698,16 +703,12 @@ table SpaceToBatch {
 }
 
 table SparseToDense {
-    outputShape: [int];
-    sparseValue: [int];
-    defaultValue: [int];
     validateIndices: bool;
 }
 
 table ReverseSequence {
     seqAxis: int;
     batchAxis: int;
-    seqLengths: [int];
 }
 
 table Rank {
@@ -895,4 +896,8 @@ table Proposal {
     pre_nms_topn : int;
     post_nms_topn : int;
     nms_thresh : float;
+}
+
+table Custom {
+    custom : [ubyte];
 }
