@@ -17,14 +17,12 @@
  */
 
 #include "frontend/optimizer/clean.h"
-#include <map>
 #include <string>
 #include <vector>
 #include <algorithm>
-#include <utility>
-#include "./common.h"
 #include "debug/trace.h"
 #include "frontend/operator/composite/composite.h"
+#include "pipeline/jit/parse/resolve.h"
 
 namespace mindspore {
 /* namespace to support opt */

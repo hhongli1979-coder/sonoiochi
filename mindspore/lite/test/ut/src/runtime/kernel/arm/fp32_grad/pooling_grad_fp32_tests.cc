@@ -24,7 +24,7 @@
 #include "src/common/file_utils.h"
 #include "src/common/file_utils_ext.h"
 #include "src/runtime/kernel/arm/fp32_grad/pooling_grad.h"
-#include "src/runtime/kernel/arm/nnacl/fp32_grad/pooling_grad.h"
+#include "nnacl/fp32_grad/pooling_grad.h"
 
 namespace mindspore {
 class TestPoolingGradFp32 : public mindspore::CommonTest {
@@ -61,8 +61,7 @@ TEST_F(TestPoolingGradFp32, AvgPoolingGradFp32) {
   auto pooling_param = new PoolingParameter();
   InitPoolingParamFP32(pooling_param);
   pooling_param->output_channel_ = 3;
-  pooling_param->avg_pooling_ = true;
-  pooling_param->max_pooling_ = false;
+  pooling_param->pool_mode_ = PoolMode_AvgPool;
 
   // runtime part
   printf("Calculating runtime cost...\n");
@@ -226,15 +225,13 @@ TEST_F(TestPoolingGradFp32, AvgPoolingBatchGradFp32) {
   MS_LOG(INFO) << "TestAvgPoolingGradBatchFp32 passed";
 }
 
-
 TEST_F(TestPoolingGradFp32, AvgPoolGradStride2Fp32) {
   // prepare stage
   // input size will be equal to the original size of x, output size will be the output size as in forward
   auto pool = new PoolingParameter();
   InitPoolingParamFP32(pool);
   pool->output_channel_ = 3;
-  pool->avg_pooling_ = true;
-  pool->max_pooling_ = false;
+  pool->pool_mode_ = PoolMode_AvgPool;
   pool->input_batch_ = 3;
   pool->output_batch_ = 3;
   pool->output_h_ = 14;
@@ -266,15 +263,14 @@ TEST_F(TestPoolingGradFp32, AvgPoolGradStride2Fp32) {
   // ----------------------------------------
   kernel::KernelKey pool_desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_PoolingGrad};
   auto pool_creator = lite::KernelRegistry::GetInstance()->GetCreator(pool_desc);
-  auto kernel =
-    pool_creator(inputs, outputs, reinterpret_cast<OpParameter *>(pool), NULL, pool_desc, nullptr);
+  auto kernel = pool_creator(inputs, outputs, reinterpret_cast<OpParameter *>(pool), NULL, pool_desc, nullptr);
 
   kernel->Init();
 
   auto time_start = mindspore::lite::GetTimeUs();
   kernel->Run();
   auto time_end = mindspore::lite::GetTimeUs();
-  printf("single thread running time : %f ms\n", time_end - time_start);
+  printf("single thread running time : %ld ms\n", time_end - time_start);
 
   std::string output_path = "./test_data/pooling/avgpoolgradfp32_s2_dx_3_28_28_3.bin";
   auto res = lite::CompareRelativeOutput(out_data, output_path);
@@ -292,15 +288,13 @@ TEST_F(TestPoolingGradFp32, AvgPoolGradStride2Fp32) {
   MS_LOG(INFO) << "AvgPoolGradStride2Fp32 Filter Grad passed";
 }
 
-
 TEST_F(TestPoolingGradFp32, AvgPoolGradStride3Fp32) {
   // prepare stage
   // input size will be equal to the original size of x, output size will be the output size as in forward
   auto pool = new PoolingParameter();
   InitPoolingParamFP32(pool);
   pool->output_channel_ = 3;
-  pool->avg_pooling_ = true;
-  pool->max_pooling_ = false;
+  pool->pool_mode_ = PoolMode_AvgPool;
   pool->input_batch_ = 3;
   pool->output_batch_ = 3;
   pool->output_h_ = 10;
@@ -332,15 +326,14 @@ TEST_F(TestPoolingGradFp32, AvgPoolGradStride3Fp32) {
   // ----------------------------------------
   kernel::KernelKey pool_desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_PoolingGrad};
   auto pool_creator = lite::KernelRegistry::GetInstance()->GetCreator(pool_desc);
-  auto kernel =
-    pool_creator(inputs, outputs, reinterpret_cast<OpParameter *>(pool), NULL, pool_desc, nullptr);
+  auto kernel = pool_creator(inputs, outputs, reinterpret_cast<OpParameter *>(pool), NULL, pool_desc, nullptr);
 
   kernel->Init();
 
   auto time_start = mindspore::lite::GetTimeUs();
   kernel->Run();
   auto time_end = mindspore::lite::GetTimeUs();
-  printf("single thread running time : %f ms\n", time_end - time_start);
+  printf("single thread running time : %ld ms\n", time_end - time_start);
 
   std::string output_path = "./test_data/pooling/avgpoolgradfp32_s3_dx_3_28_28_3.bin";
   auto res = lite::CompareRelativeOutput(out_data, output_path);
@@ -358,15 +351,12 @@ TEST_F(TestPoolingGradFp32, AvgPoolGradStride3Fp32) {
   MS_LOG(INFO) << "AvgPoolGradStride3Fp32 Filter Grad passed";
 }
 
-
 TEST_F(TestPoolingGradFp32, MaxPoolingGradFp32) {
   // prepare stage
   auto pooling_param = new PoolingParameter();
   InitPoolingParamFP32(pooling_param);
   pooling_param->output_channel_ = 3;
-  pooling_param->avg_pooling_ = false;
-  pooling_param->max_pooling_ = true;
-
+  pooling_param->pool_mode_ = PoolMode_MaxPool;
   // runtime part
   printf("Calculating runtime cost...\n");
   uint64_t time_avg = 0;
@@ -420,8 +410,7 @@ TEST_F(TestPoolingGradFp32, MaxPoolingKernelGradFp32) {
   // prepare stage
   auto maxpool = new PoolingParameter();
   InitPoolingParamFP32(maxpool);
-  maxpool->avg_pooling_ = false;
-  maxpool->max_pooling_ = true;
+  maxpool->pool_mode_ = PoolMode_MaxPool;
   maxpool->input_h_ = 30;
   maxpool->input_w_ = 30;
   maxpool->input_channel_ = 3;
@@ -473,8 +462,7 @@ TEST_F(TestPoolingGradFp32, MaxPoolingKernelGradFp32) {
 
   auto pooling_param = new PoolingParameter();
   InitPoolingParamFP32(pooling_param);
-  pooling_param->avg_pooling_ = false;
-  pooling_param->max_pooling_ = true;
+  pooling_param->pool_mode_ = PoolMode_MaxPool;
   pooling_param->input_h_ = 10;
   pooling_param->input_w_ = 10;
   pooling_param->input_channel_ = 3;
@@ -541,8 +529,7 @@ TEST_F(TestPoolingGradFp32, MaxPoolGradBatchFp32) {
   auto maxpool = new PoolingParameter();
   InitPoolingParamFP32(maxpool);
   maxpool->output_channel_ = 3;
-  maxpool->avg_pooling_ = false;
-  maxpool->max_pooling_ = true;
+  maxpool->pool_mode_ = PoolMode_MaxPool;
   maxpool->input_batch_ = 3;
   maxpool->output_batch_ = 3;
 
@@ -575,15 +562,15 @@ TEST_F(TestPoolingGradFp32, MaxPoolGradBatchFp32) {
   // ----------------------------------------
   kernel::KernelKey maxpool_desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_PoolingGrad};
   auto maxpool_creator = lite::KernelRegistry::GetInstance()->GetCreator(maxpool_desc);
-  auto kernel =
-    maxpool_creator(maxpool_inputs, maxpool_outputs, reinterpret_cast<OpParameter *>(maxpool), NULL, maxpool_desc, nullptr);
+  auto kernel = maxpool_creator(maxpool_inputs, maxpool_outputs, reinterpret_cast<OpParameter *>(maxpool), NULL,
+                                maxpool_desc, nullptr);
 
   kernel->Init();
 
   auto time_start = mindspore::lite::GetTimeUs();
   kernel->Run();
   auto time_end = mindspore::lite::GetTimeUs();
-  printf("single thread running time : %f ms\n", time_end - time_start);
+  printf("single thread running time : %ld ms\n", time_end - time_start);
 
   std::string output_path = "./test_data/pooling/maxpoolgradfp32_1_xgrad_3_28_28_3.bin";
   auto res = lite::CompareRelativeOutput(out_data, output_path);
@@ -610,8 +597,7 @@ TEST_F(TestPoolingGradFp32, MaxPoolGradStride2Fp32) {
   InitPoolingParamFP32(maxpool);
   maxpool->output_channel_ = 3;
   maxpool->input_channel_ = 3;
-  maxpool->avg_pooling_ = false;
-  maxpool->max_pooling_ = true;
+  maxpool->pool_mode_ = PoolMode_MaxPool;
   maxpool->input_batch_ = 3;
   maxpool->output_batch_ = 3;
   maxpool->output_h_ = 14;
@@ -648,15 +634,15 @@ TEST_F(TestPoolingGradFp32, MaxPoolGradStride2Fp32) {
   // ----------------------------------------
   kernel::KernelKey maxpool_desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_PoolingGrad};
   auto maxpool_creator = lite::KernelRegistry::GetInstance()->GetCreator(maxpool_desc);
-  auto kernel =
-    maxpool_creator(maxpool_inputs, maxpool_outputs, reinterpret_cast<OpParameter *>(maxpool), NULL, maxpool_desc, nullptr);
+  auto kernel = maxpool_creator(maxpool_inputs, maxpool_outputs, reinterpret_cast<OpParameter *>(maxpool), NULL,
+                                maxpool_desc, nullptr);
 
   kernel->Init();
 
   auto time_start = mindspore::lite::GetTimeUs();
   kernel->Run();
   auto time_end = mindspore::lite::GetTimeUs();
-  printf("single thread running time : %f ms\n", time_end - time_start);
+  printf("single thread running time : %ld ms\n", time_end - time_start);
 
   std::string output_path = "./test_data/pooling/maxpoolgradfp32_s2_xgrad_3_28_28_3.bin";
   auto res = lite::CompareRelativeOutput(out_data, output_path);
@@ -683,8 +669,7 @@ TEST_F(TestPoolingGradFp32, MaxPoolGradStride3Fp32) {
   InitPoolingParamFP32(maxpool);
   maxpool->output_channel_ = 3;
   maxpool->input_channel_ = 3;
-  maxpool->avg_pooling_ = false;
-  maxpool->max_pooling_ = true;
+  maxpool->pool_mode_ = PoolMode_MaxPool;
   maxpool->input_batch_ = 3;
   maxpool->output_batch_ = 3;
   maxpool->output_h_ = 10;
@@ -721,15 +706,15 @@ TEST_F(TestPoolingGradFp32, MaxPoolGradStride3Fp32) {
   // ----------------------------------------
   kernel::KernelKey maxpool_desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_PoolingGrad};
   auto maxpool_creator = lite::KernelRegistry::GetInstance()->GetCreator(maxpool_desc);
-  auto kernel =
-    maxpool_creator(maxpool_inputs, maxpool_outputs, reinterpret_cast<OpParameter *>(maxpool), NULL, maxpool_desc, nullptr);
+  auto kernel = maxpool_creator(maxpool_inputs, maxpool_outputs, reinterpret_cast<OpParameter *>(maxpool), NULL,
+                                maxpool_desc, nullptr);
 
   kernel->Init();
 
   auto time_start = mindspore::lite::GetTimeUs();
   kernel->Run();
   auto time_end = mindspore::lite::GetTimeUs();
-  printf("single thread running time : %f ms\n", time_end - time_start);
+  printf("single thread running time : %ld ms\n", time_end - time_start);
 
   std::string output_path = "./test_data/pooling/maxpoolgradfp32_s3_xgrad_3_28_28_3.bin";
   auto res = lite::CompareRelativeOutput(out_data, output_path);

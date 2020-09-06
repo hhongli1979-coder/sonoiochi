@@ -17,8 +17,8 @@
 #include <vector>
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "src/runtime/kernel/arm/nnacl/fp16/cast_fp16.h"
-#include "src/runtime/kernel/arm/nnacl/op_base.h"
+#include "nnacl/fp16/cast_fp16.h"
+#include "nnacl/op_base.h"
 #include "src/runtime/runtime_api.h"
 #include "include/errorcode.h"
 
@@ -30,13 +30,13 @@ using mindspore::schema::PrimitiveType_Cast;
 
 namespace mindspore::kernel {
 namespace {
-int CastRun(int thread_id, LiteParallelGroupEnv *penv, void *cdata) {
+int CastRun(void *cdata, int task_id) {
   if (cdata == nullptr) {
     MS_LOG(ERROR) << "input cdata is nullptr!";
     return RET_ERROR;
   }
 
-  return reinterpret_cast<CastFp16CPUKernel *>(cdata)->DoCast(thread_id);
+  return reinterpret_cast<CastFp16CPUKernel *>(cdata)->DoCast(task_id);
 }
 }  // namespace
 
@@ -76,7 +76,7 @@ int CastFp16CPUKernel::DoCast(int thread_id) {
                        reinterpret_cast<float *>(output_data) + offset, data_num);
       break;
     default:
-      MS_LOG(ERROR) << "Unsupport input data type " << input->data_type();
+      MS_LOG(ERROR) << "Unsupported input data type " << input->data_type();
       return RET_ERROR;
   }
   return RET_OK;
@@ -91,13 +91,14 @@ int CastFp16CPUKernel::Run() {
   if (data_num_ == 0) {
     return RET_OK;
   }
-  return LiteBackendParallelLaunch(CastRun, this, op_parameter_->thread_num_);
+  return ParallelLaunch(THREAD_POOL_DEFAULT, CastRun, this, op_parameter_->thread_num_);
 }
 
 kernel::LiteKernel *CpuCastFp16KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
                                              const std::vector<lite::tensor::Tensor *> &outputs,
                                              OpParameter *opParameter, const lite::Context *ctx,
-                                             const kernel::KernelKey &desc, const lite::Primitive *primitive) {
+                                             const kernel::KernelKey &desc,
+                                             const mindspore::lite::PrimitiveC *primitive) {
   if (opParameter == nullptr) {
     MS_LOG(ERROR) << "Input opParameter is nullptr!";
     return nullptr;

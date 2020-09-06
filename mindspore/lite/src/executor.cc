@@ -15,7 +15,7 @@
  */
 
 #include "mindspore/lite/src/executor.h"
-#include "src/runtime/kernel/arm/nnacl/pack.h"
+#include "nnacl/pack.h"
 #include "include/errorcode.h"
 #include "src/common/ms_tensor_utils.h"
 
@@ -27,6 +27,10 @@ int Executor::Run(std::vector<tensor::Tensor *> &in_tensors, std::vector<tensor:
   for (auto &inTensor : in_tensors) {
     if (inTensor == nullptr) {
       MS_LOG(ERROR) << "Graph input tensor is nullptr";
+      return RET_ERROR;
+    }
+    if (inTensor->Data() == nullptr) {
+      MS_LOG(ERROR) << "Graph input tensor data is nullptr";
       return RET_ERROR;
     }
     if (inTensor->GetFormat() != schema::Format_NHWC) {
@@ -49,7 +53,7 @@ int Executor::Run(std::vector<tensor::Tensor *> &in_tensors, std::vector<tensor:
       }
     }
     // JBDEBUG
-    //std::cout << "executing kernel " << kernel->name() << "\n";
+    // std::cout << "executing kernel " << kernel->name() << "\n";
     auto ret = kernel->Run();
     if (0 != ret) {
       MS_LOG(ERROR) << "run kernel failed, name: " << kernel->name();
@@ -120,8 +124,6 @@ int Executor::TransformTensorLayoutUint8(tensor::Tensor *tensor, schema::Format 
   MS_ASSERT(nullptr != tensor);
   MS_ASSERT(nullptr != allocator);
   MS_ASSERT(4 == tensor->shape().size());
-  //  auto src_format = tensor->GetFormat();
-  // todo
   MS_LOG(ERROR) << "Unsupported layout transform: " << schema::EnumNameFormat(tensor->GetFormat()) << " to "
                 << schema::EnumNameFormat(dst_format) << " in uint8";
   return RET_ERROR;

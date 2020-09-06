@@ -17,7 +17,9 @@ from mindspore.common import dtype as mstype
 from mindspore.ops import operations as P
 from mindspore.ops import composite as C
 from .distribution import Distribution
-from ._utils.utils import cast_to_tensor, check_prob, check_type
+from ._utils.utils import cast_to_tensor, check_prob, check_type, check_distribution_name, raise_none_error
+from ._utils.custom_ops import exp_generic, log_generic, erf_generic
+
 
 class Bernoulli(Distribution):
     """
@@ -25,12 +27,12 @@ class Bernoulli(Distribution):
 
     Args:
         probs (float, list, numpy.ndarray, Tensor, Parameter): probability of 1 as outcome.
-        seed (int): seed to use in sampling. Default: 0.
+        seed (int): seed to use in sampling. Global seed is used if it is None. Default: None.
         dtype (mindspore.dtype): type of the distribution. Default: mstype.int32.
         name (str): name of the distribution. Default: Bernoulli.
 
     Note:
-        probs should be proper probabilities (0 <= p <= 1).
+        probs should be proper probabilities (0 < p < 1).
         Dist_spec_args is probs.
 
     Examples:
@@ -89,30 +91,33 @@ class Bernoulli(Distribution):
 
     def __init__(self,
                  probs=None,
-                 seed=0,
+                 seed=None,
                  dtype=mstype.int32,
                  name="Bernoulli"):
         """
         Constructor of Bernoulli distribution.
         """
         param = dict(locals())
-        valid_dtype = mstype.int_type + mstype.uint_type
-        check_type(dtype, valid_dtype, "Bernoulli")
+        valid_dtype = mstype.int_type + mstype.uint_type + mstype.float_type
+        check_type(dtype, valid_dtype, type(self).__name__)
         super(Bernoulli, self).__init__(seed, dtype, name, param)
+        self.parameter_type = mstype.float32
         if probs is not None:
-            self._probs = cast_to_tensor(probs, hint_dtype=mstype.float32)
+            self._probs = cast_to_tensor(probs, mstype.float32)
             check_prob(self.probs)
         else:
             self._probs = probs
 
         # ops needed for the class
+        self.exp = exp_generic
+        self.log = log_generic
+        self.erf = erf_generic
+        self.squeeze = P.Squeeze(0)
         self.cast = P.Cast()
         self.const = P.ScalarToArray()
         self.dtypeop = P.DType()
-        self.erf = P.Erf()
-        self.exp = P.Exp()
+        self.floor = P.Floor()
         self.fill = P.Fill()
-        self.log = P.Log()
         self.less = P.Less()
         self.shape = P.Shape()
         self.select = P.Select()
@@ -134,19 +139,32 @@ class Bernoulli(Distribution):
         """
         return self._probs
 
+    def _check_param(self, probs1):
+        """
+        Check availablity of distribution specific args probs1.
+        """
+        if probs1 is not None:
+            if self.context_mode == 0:
+                self.checktensor(probs1, 'probs1')
+            else:
+                probs1 = self.checktensor(probs1, 'probs1')
+            return self.cast(probs1, self.parameter_type)
+        return self.probs if self.probs is not None else raise_none_error('probs1')
+
     def _mean(self, probs1=None):
         r"""
         .. math::
             MEAN(B) = probs1
         """
-        return self.probs if probs1 is None else probs1
+        probs1 = self._check_param(probs1)
+        return probs1
 
     def _mode(self, probs1=None):
         r"""
         .. math::
             MODE(B) = 1 if probs1 > 0.5 else = 0
         """
-        probs1 = self.probs if probs1 is None else probs1
+        probs1 = self._check_param(probs1)
         prob_type = self.dtypeop(probs1)
         zeros = self.fill(prob_type, self.shape(probs1), 0.0)
         ones = self.fill(prob_type, self.shape(probs1), 1.0)
@@ -158,20 +176,20 @@ class Bernoulli(Distribution):
         .. math::
             VAR(B) = probs1 * probs0
         """
-        probs1 = self.probs if probs1 is None else probs1
+        probs1 = self._check_param(probs1)
         probs0 = 1.0 - probs1
         return self.exp(self.log(probs0) + self.log(probs1))
 
-    def _entropy(self, probs=None):
+    def _entropy(self, probs1=None):
         r"""
         .. math::
             H(B) = -probs0 * \log(probs0) - probs1 * \log(probs1)
         """
-        probs1 = self.probs if probs is None else probs
-        probs0 = 1 - probs1
-        return -1 * (probs0 * self.log(probs0)) - (probs1 * self.log(probs1))
+        probs1 = self._check_param(probs1)
+        probs0 = 1.0 - probs1
+        return -(probs0 * self.log(probs0)) - (probs1 * self.log(probs1))
 
-    def _cross_entropy(self, dist, probs1_b, probs1_a=None):
+    def _cross_entropy(self, dist, probs1_b, probs1=None):
         """
         Evaluate cross_entropy between Bernoulli distributions.
 
@@ -180,11 +198,10 @@ class Bernoulli(Distribution):
             probs1_b (Tensor): probs1 of distribution b.
             probs1_a (Tensor): probs1 of distribution a. Default: self.probs.
         """
-        if dist == 'Bernoulli':
-            return self._entropy(probs=probs1_a) + self._kl_loss(dist, probs1_b, probs1_a)
-        return None
+        check_distribution_name(dist, 'Bernoulli')
+        return self._entropy(probs1) + self._kl_loss(dist, probs1_b, probs1)
 
-    def _log_prob(self, value, probs=None):
+    def _log_prob(self, value, probs1=None):
         r"""
         pmf of Bernoulli distribution.
 
@@ -196,11 +213,13 @@ class Bernoulli(Distribution):
             pmf(k) = probs1 if k = 1;
             pmf(k) = probs0 if k = 0;
         """
-        probs1 = self.probs if probs is None else probs
+        value = self._check_value(value, 'value')
+        value = self.cast(value, mstype.float32)
+        probs1 = self._check_param(probs1)
         probs0 = 1.0 - probs1
         return self.log(probs1) * value + self.log(probs0) * (1.0 - value)
 
-    def _cdf(self, value, probs=None):
+    def _cdf(self, value, probs1=None):
         r"""
         cdf of Bernoulli distribution.
 
@@ -213,7 +232,10 @@ class Bernoulli(Distribution):
             cdf(k) = probs0 if 0 <= k <1;
             cdf(k) = 1 if k >=1;
         """
-        probs1 = self.probs if probs is None else probs
+        value = self._check_value(value, 'value')
+        value = self.cast(value, mstype.float32)
+        value = self.floor(value)
+        probs1 = self._check_param(probs1)
         prob_type = self.dtypeop(probs1)
         value = value * self.fill(prob_type, self.shape(probs1), 1.0)
         probs0 = 1.0 - probs1 * self.fill(prob_type, self.shape(value), 1.0)
@@ -224,40 +246,50 @@ class Bernoulli(Distribution):
         less_than_zero = self.select(comp_zero, zeros, probs0)
         return self.select(comp_one, less_than_zero, ones)
 
-    def _kl_loss(self, dist, probs1_b, probs1_a=None):
+    def _kl_loss(self, dist, probs1_b, probs1=None):
         r"""
         Evaluate bernoulli-bernoulli kl divergence, i.e. KL(a||b).
 
         Args:
             dist (str): type of the distributions. Should be "Bernoulli" in this case.
-            probs1_b (Tensor): probs1 of distribution b.
-            probs1_a (Tensor): probs1 of distribution a. Default: self.probs.
+            probs1_b (Tensor, Number): probs1 of distribution b.
+            probs1_a (Tensor, Number): probs1 of distribution a. Default: self.probs.
 
         .. math::
             KL(a||b) = probs1_a * \log(\frac{probs1_a}{probs1_b}) +
                        probs0_a * \log(\frac{probs0_a}{probs0_b})
         """
-        if dist == 'Bernoulli':
-            probs1_a = self.probs if probs1_a is None else probs1_a
-            probs0_a = 1.0 - probs1_a
-            probs0_b = 1.0 - probs1_b
-            return probs1_a * self.log(probs1_a / probs1_b) + probs0_a * self.log(probs0_a / probs0_b)
-        return None
+        check_distribution_name(dist, 'Bernoulli')
+        probs1_b = self._check_value(probs1_b, 'probs1_b')
+        probs1_b = self.cast(probs1_b, self.parameter_type)
+        probs1_a = self._check_param(probs1)
+        probs0_a = 1.0 - probs1_a
+        probs0_b = 1.0 - probs1_b
+        return probs1_a * self.log(probs1_a / probs1_b) + probs0_a * self.log(probs0_a / probs0_b)
 
-    def _sample(self, shape=(), probs=None):
+    def _sample(self, shape=(), probs1=None):
         """
         Sampling.
 
         Args:
             shape (tuple): shape of the sample. Default: ().
-            probs (Tensor): probs1 of the samples. Default: self.probs.
+            probs (Tensor, Number): probs1 of the samples. Default: self.probs.
 
         Returns:
             Tensor, shape is shape + batch_shape.
         """
-        probs1 = self.probs if probs is None else probs
+        shape = self.checktuple(shape, 'shape')
+        probs1 = self._check_param(probs1)
+        origin_shape = shape + self.shape(probs1)
+        if origin_shape == ():
+            sample_shape = (1,)
+        else:
+            sample_shape = origin_shape
         l_zero = self.const(0.0)
         h_one = self.const(1.0)
-        sample_uniform = self.uniform(shape + self.shape(probs1), l_zero, h_one, self.seed)
+        sample_uniform = self.uniform(sample_shape, l_zero, h_one, self.seed)
         sample = self.less(sample_uniform, probs1)
-        return self.cast(sample, self.dtype)
+        value = self.cast(sample, self.dtype)
+        if origin_shape == ():
+            value = self.squeeze(value)
+        return value

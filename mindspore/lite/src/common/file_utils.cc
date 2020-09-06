@@ -72,7 +72,11 @@ std::string RealPath(const char *path) {
     MS_LOG(ERROR) << "new resolvedPath failed";
     return "";
   }
+#ifdef _WIN32
+  char *real_path = _fullpath(resolvedPath.get(), path, 1024);
+#else
   char *real_path = realpath(path, resolvedPath.get());
+#endif
   if (real_path == nullptr || strlen(real_path) == 0) {
     MS_LOG(ERROR) << "Proto file path is not valid";
     return "";
@@ -99,11 +103,7 @@ int WriteToBin(const std::string &file_path, void *data, size_t size) {
 
 int CompareOutputData(float *output_data, float *correct_data, int data_size) {
   float error = 0;
-  for (size_t i = 0; i < data_size; i++) {
-    if (std::isnan(output_data[i])) {
-      printf("result is nan on %d\n", i);
-      return 1;
-    }
+  for (int i = 0; i < data_size; i++) {
     float abs = fabs(output_data[i] - correct_data[i]);
     if (abs > 0.00001) {
       error += abs;
@@ -128,46 +128,5 @@ int  CompareOutput(float *output_data, std::string file_path) {
   delete [] ground_truth;
   return res;
 }
-
-// std::string GetAndroidPackageName() {
-//  static std::string packageName;
-//
-//  if (!packageName.empty()) {
-//    return packageName;
-//  }
-//
-//  char cmdline[MAX_FILENAME_LEN] = {0};
-//  int fd = open("/proc/self/cmdline", O_RDONLY);
-//
-//  if (fd >= 0) {
-//    char ch;
-//    int i = 0;
-//    while (read(fd, &ch, sizeof(ch)) > 0 && !isspace(ch)) {
-//      if (':' == ch) {
-//        break;
-//      }
-//
-//      if (('/' == ch) || ('\\' == ch)) {
-//        (void)memset(cmdline, 0, sizeof(cmdline));
-//        i = 0;
-//      } else {
-//        cmdline[i] = ch;
-//        i++;
-//      }
-//    }
-//    close(fd);
-//  }
-//  packageName = std::string(cmdline);
-//  return packageName;
-//}
-
-// std::string GetAndroidPackagePath() {
-//  std::string packageName = GetAndroidPackageName();
-//  if (packageName.empty()) {
-//    return "./";
-//  }
-//  return "/data/data/" + packageName + '/';
-//}
-
 }  // namespace lite
 }  // namespace mindspore

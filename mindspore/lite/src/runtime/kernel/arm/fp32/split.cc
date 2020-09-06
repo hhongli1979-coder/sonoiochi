@@ -16,8 +16,8 @@
 
 #include "src/runtime/kernel/arm/fp32/split.h"
 #include "src/runtime/kernel/arm/base/split_base.h"
-#include "src/runtime/kernel/arm/nnacl/split.h"
-#include "src/runtime/kernel/arm/nnacl/split_parameter.h"
+#include "nnacl/split.h"
+#include "nnacl/split_parameter.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
 #include "src/runtime/runtime_api.h"
@@ -62,7 +62,7 @@ int SplitCPUKernel::Split(int task_id) {
   return RET_OK;
 }
 
-int SplitRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+int SplitRun(void *cdata, int task_id) {
   auto g_kernel = reinterpret_cast<SplitCPUKernel *>(cdata);
   auto ret = g_kernel->Split(task_id);
   if (ret != RET_OK) {
@@ -83,7 +83,7 @@ int SplitCPUKernel::Run() {
   for (int i = 0; i < param->num_split_; i++) {
     output_ptr_[i] = reinterpret_cast<float *>(out_tensors_.at(i)->Data());
   }
-  ret = LiteBackendParallelLaunch(SplitRun, this, thread_n_num_);
+  ret = ParallelLaunch(THREAD_POOL_DEFAULT, SplitRun, this, thread_n_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Scale error error_code[" << ret << "]";
     return RET_ERROR;

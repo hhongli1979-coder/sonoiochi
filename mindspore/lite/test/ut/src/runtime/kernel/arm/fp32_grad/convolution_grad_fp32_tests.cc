@@ -24,7 +24,7 @@
 #include "mindspore/lite/src/runtime/kernel/arm/fp32_grad/convolution.h"
 #include "mindspore/lite/src/runtime/kernel/arm/fp32_grad/convolution_grad_filter.h"
 #include "mindspore/lite/src/runtime/kernel/arm/fp32_grad/convolution_grad_input.h"
-#include "mindspore/lite/src/runtime/kernel/arm/nnacl/conv_parameter.h"
+#include "mindspore/lite/nnacl/conv_parameter.h"
 #include "mindspore/lite/src/kernel_registry.h"
 
 namespace mindspore {
@@ -53,12 +53,11 @@ void InitConvParamGroup1FP32(ConvParameter *conv_param) {
   conv_param->dilation_h_ = 1;
   conv_param->dilation_w_ = 1;
 
-  conv_param->pad_h_ = 1;
-  conv_param->pad_w_ = 1;
+  conv_param->pad_u_ = 1;
+  conv_param->pad_l_ = 1;
 
   conv_param->group_ = 1;
-  conv_param->is_relu_ = false;
-  conv_param->is_relu6_ = false;
+  conv_param->act_type_ = ActType_No;
   conv_param->thread_num_ = 1;
 }
 

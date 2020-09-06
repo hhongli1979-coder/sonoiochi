@@ -253,6 +253,10 @@ table PoolingGrad {
 table Shape {
 }
 
+table ConstantOfShape{
+    value: float = 0;
+}
+
 table Nchw2Nhwc {
 
 }
@@ -290,6 +294,7 @@ table Pooling {
     padLeft: int;
     padRight: int;
     roundMode: RoundMode;
+    activationType: ActivationType = 0;
 }
 
 table DepthwiseConv2D {
@@ -350,10 +355,11 @@ table DetectionPostProcess {
     NmsIouThreshold: float;
     NmsScoreThreshold: float;
     MaxDetections: long;
-    DetectionsPreClass: long;
-    MaxClassesPreDetection: long;
+    DetectionsPerClass: long;
+    MaxClassesPerDetection: long;
     NumClasses: long;
     UseRegularNms: bool;
+    OutQuantized: bool;
 }
 
 table FullConnection {
@@ -457,6 +463,7 @@ table Min {
 
 table Slice {
     format: Format = 0;
+    axes: [int];
     begin: [int];
     size: [int];
 }
@@ -471,6 +478,9 @@ table Neg {
 }
 
 table Exp {
+    base : float;
+    scale : float;
+    shift : float;
 }
 
 table Cos {
@@ -539,7 +549,7 @@ table MatMul {
     transposeB : bool = false;
 }
 
-table CaffePReLU {
+table PReLU {
     channelShared : bool = false;
     slope: [float];
 }
@@ -579,6 +589,7 @@ table ExpandDims {
 
 table Tile {
     multiples: [int];
+    dims: [int];
 }
 
 table Cast {
@@ -646,10 +657,7 @@ table Reduce {
     axes: [int];
     keepDims: int;
     mode: ReduceMode;
-}
-
-table Prelu {
-    slope: [float];
+    reduceToEnd: bool = false;
 }
 
 table Transpose {
@@ -700,16 +708,12 @@ table SpaceToBatch {
 }
 
 table SparseToDense {
-    outputShape: [int];
-    sparseValue: [int];
-    defaultValue: [int];
     validateIndices: bool;
 }
 
 table ReverseSequence {
     seqAxis: int;
     batchAxis: int;
-    seqLengths: [int];
 }
 
 table Rank {
@@ -880,12 +884,12 @@ table SpaceToBatchND {
     paddings : [int];
 }
 
-table TopKV2 {
-    k : [int];
-    sorted : bool = true;
+table MakeTuple {
 }
 
-table MakeTuple {
+table ToFormat {
+    srcT: int;
+    dstT: int;
 }
 
 
@@ -893,5 +897,19 @@ table Depend {
 }
 
 table Return {
+}
 
+table Proposal {
+    feat_stride : float;
+    base_size : float;
+    min_size : float;
+    ratio : [float];
+    scale : [float];
+    pre_nms_topn : int;
+    post_nms_topn : int;
+    nms_thresh : float;
+}
+
+table Custom {
+    custom : [ubyte];
 }

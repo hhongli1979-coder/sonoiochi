@@ -14,15 +14,13 @@
  * limitations under the License.
  */
 
+#include "include/train_session.h"
 #include <algorithm>
 #include "utils/log_adapter.h"
 #include "include/context.h"
-#include "include/train_session.h"
 #include "src/common/utils.h"
-#include "mindspore/lite/src/ops/ops.h"
 #include "mindspore/lite/src/ir/tensor.h"
 #include "src/train/loss_kernel.h"
-#include "src/train/train_model_impl.h"
 #include "src/train/train_populate_parameter.h"
 #include "src/runtime/runtime_api.h"
 #include "src/executor.h"
@@ -46,8 +44,9 @@ int TrainSession::CompileGraph(lite::Model *model) {
 }
 
 void* TrainSession::ExportToBuf(void* buf, size_t *len) const {
-  auto train_model_impl = (dynamic_cast<lite::train::TrainModelImpl*>(model_->model_impl()));
-  return train_model_impl->ExportToBuf(buf, len);
+//  auto train_model_impl = (dynamic_cast<lite::train::TrainModelImpl*>(model_->model_impl()));
+//  return train_model_impl->ExportToBuf(buf, len);
+  return nullptr;
 }
 
 
@@ -70,8 +69,9 @@ int TrainSession::RunGraph(const session::KernelCallBack &before, const session:
   }
 
   MS_EXCEPTION_IF_NULL(this->context_);
-  SetMaxWokerNum(context_->thread_num_);
-  context_->running_ = true;
+  // TODO(Emir)
+  // SetMaxWokerNum(context_->thread_num_);
+  // context_->running_ = true;
   lite::Executor executor;
   if (before == nullptr && after == nullptr) {
     return executor.Run(this->inputs_, this->outputs_, infference_kernels, this->context_->allocator.get());
@@ -104,7 +104,7 @@ void TrainSession::eval() {
   train_mode_ = false;
   kernel::LiteKernel* last_kernel = nullptr;
   // We should get in_kernels and then get all last kernels
-  ext_output_map_ = output_map_;
+  ext_output_map_ = output_node_map_;
   for (auto kernel : this->kernels_) {
     if ((dynamic_cast<const kernel::LossKernel*>(kernel) != nullptr) &&
         (last_kernel != nullptr)) {
@@ -119,7 +119,7 @@ std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> Trai
   return ext_output_map_;
 }
 std::vector<tensor::MSTensor *> TrainSession::GetOutputsByName(const std::string &name) const {
-  auto ret_vect = LiteSession::GetOutputsByName(name);
+  auto ret_vect = LiteSession::GetOutputsByNodeName(name);  // TODO(emir):  GetOutputsByTensorName?
   if (ret_vect.size() > 0)
     return ret_vect;
   auto ret = ext_output_map_.find(name);

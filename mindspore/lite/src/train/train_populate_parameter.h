@@ -17,10 +17,7 @@
 #ifndef MINDSPORE_LITE_SRC_TRAIN_TRAIN_POPULATE_PARAMETER_H_
 #define MINDSPORE_LITE_SRC_TRAIN_TRAIN_POPULATE_PARAMETER_H_
 
-#include "schema/model_generated.h"
-#include "src/ops/ops.h"
-#include "src/populate_parameter.h"
-#include "src/runtime/kernel/arm/nnacl/op_base.h"
+#include "src/ops/primitive_c.h"
 
 namespace mindspore::kernel {
 

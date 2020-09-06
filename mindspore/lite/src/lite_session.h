@@ -21,11 +21,11 @@
 #include <vector>
 #include <string>
 #include <unordered_map>
+#include "src/lite_kernel.h"
 #include "include/ms_tensor.h"
 #include "include/lite_session.h"
 #include "include/model.h"
 #include "include/context.h"
-#include "src/lite_kernel.h"
 #include "schema/model_generated.h"
 #include "src/executor.h"
 
@@ -50,29 +50,44 @@ class LiteSession : public session::LiteSession {
   int RunGraph(const session::KernelCallBack &before = nullptr,
                const session::KernelCallBack &after = nullptr) override;
 
-  std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> GetOutputs() const override;
+  std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> GetOutputMapByNode() const override;
 
-  std::vector<mindspore::tensor::MSTensor *> GetOutputsByName(const std::string &name) const override;
+  std::vector<mindspore::tensor::MSTensor *> GetOutputsByNodeName(const std::string &node_name) const override;
+
+  std::vector<std::string> GetOutputTensorNames() const override;
+
+  mindspore::tensor::MSTensor *GetOutputByTensorName(const std::string &tensor_name) const override;
+
+  std::unordered_map<std::string, mindspore::tensor::MSTensor *> GetOutputMapByTensor() const override;
+
+  int Resize(const std::vector<mindspore::tensor::MSTensor *> &inputs) override;
 
  protected:
   int ConvertTensors(const lite::Model *model);
 
   void InitGraphInOutTensors(const lite::Model *model);
-  // init this->inputs_
+
   void InitGraphInputTensors(const lite::Model *model);
-  // init this->input_vec_
-  void InitGraphInputMSTensors(const lite::Model *model);
-  // init this->outputs_
+
+  void InitGraphInputMSTensors();
+
   void InitGraphOutputTensors(const lite::Model *model);
-  // init this->input_map_
+
   void InitGraphInputMap(const lite::Model *model);
-  // init this->output_map_
-  void InitGraphOutputMap(const lite::Model *model);
+
+  void InitGraphOutputNodeMap(const lite::Model *model);
+
+  void InitGraphOutputTensorNames(const lite::Model *model);
+
+  void InitGraphOutputTensorMap(const lite::Model *model);
+
+  int ResizeInputs(const std::vector<mindspore::tensor::MSTensor *> &inputs);
 
  protected:
   Context *context_ = nullptr;
   std::vector<kernel::LiteKernel *> kernels_;
   std::vector<tensor::Tensor *> tensors_;
+  std::vector<size_t> copyed_tensor_idxes_;
   // graph input tensors
   std::vector<tensor::Tensor *> inputs_;
   // graph output tensors
@@ -82,7 +97,11 @@ class LiteSession : public session::LiteSession {
   // graph input node name -- input tensors
   std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> input_map_;
   // graph output node name -- output tensors
-  std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> output_map_;
+  std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> output_node_map_;
+
+  std::vector<std::string> output_tensor_names_;
+  // graph output tensor name -- output tensor
+  std::unordered_map<std::string, mindspore::tensor::MSTensor *> output_tensor_map_;
   Executor *executor = nullptr;
 };
 }  // namespace lite

@@ -15,11 +15,7 @@
  */
 
 #include "backend/kernel_compiler/hccl/hcom_all_reduce_scatter.h"
-
-#include <algorithm>
-#include <string>
 #include <memory>
-
 #include "utils/ms_context.h"
 
 namespace mindspore {
@@ -29,7 +25,7 @@ bool HcomAllReduceScatterKernel::Launch(const std::vector<AddressPtr> &inputs,
                                         const std::vector<AddressPtr> &outputs, void *stream_ptr) {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  if (context_ptr->enable_task_sink()) {
+  if (context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK)) {
     return true;
   }
   if (inputs.empty() || outputs.empty() || hccl_data_type_list_.empty()) {

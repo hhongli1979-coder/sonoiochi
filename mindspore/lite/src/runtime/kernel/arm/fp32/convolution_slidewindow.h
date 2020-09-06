@@ -19,28 +19,29 @@
 
 #include <vector>
 #include "src/lite_kernel.h"
-#include "src/runtime/kernel/arm/nnacl/op_base.h"
+#include "nnacl/op_base.h"
 #include "src/runtime/kernel/arm/base/convolution_base.h"
-#include "src/runtime/kernel/arm/nnacl/fp32/conv.h"
-#include "src/runtime/kernel/arm/nnacl/fp32/conv_depthwise.h"
+#include "nnacl/fp32/conv.h"
+#include "nnacl/fp32/conv_depthwise.h"
 
 namespace mindspore::kernel {
 class ConvolutionSWCPUKernel : public ConvolutionBaseCPUKernel {
  public:
   ConvolutionSWCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
                          const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx,
-                         const lite::Primitive *primitive)
+                         const mindspore::lite::PrimitiveC *primitive)
       : ConvolutionBaseCPUKernel(parameter, inputs, outputs, ctx, primitive) {}
 
   ~ConvolutionSWCPUKernel() override {
     if (packed_weight_ != nullptr) {
       free(packed_weight_);
+      packed_weight_ = nullptr;
     }
-    if (tmp_output_block_ != nullptr) {
-      free(tmp_output_block_);
+    if (slidingWindow_param_ != nullptr) {
+      delete slidingWindow_param_;
+      slidingWindow_param_ = nullptr;
     }
-    delete slidingWindow_param_;
-  };
+  }
 
   int Init() override;
   int ReSize() override;
@@ -51,9 +52,15 @@ class ConvolutionSWCPUKernel : public ConvolutionBaseCPUKernel {
   void ConfigInputOutput();
 
  private:
-  float *packed_weight_;
-  float *tmp_output_block_;
-  SlidingWindowParam *slidingWindow_param_;
+  void FreeTmpBuffer() {
+    if (tmp_output_block_ != nullptr) {
+      ctx_->allocator->Free(tmp_output_block_);
+      tmp_output_block_ = nullptr;
+    }
+  }
+  float *packed_weight_ = nullptr;
+  float *tmp_output_block_ = nullptr;
+  SlidingWindowParam *slidingWindow_param_ = nullptr;
 };
 }  // namespace mindspore::kernel
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_CONVOLUTION_SLIDEWINDOW_H_

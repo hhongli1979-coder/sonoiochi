@@ -15,9 +15,9 @@
  * limitations under the License.
  */
 
+#include "src/runtime/kernel/arm/fp32_grad/apply_momentum.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "src/runtime/kernel/arm/fp32_grad/apply_momentum.h"
 #include "include/errorcode.h"
 #include "src/runtime/kernel/arm/fp32/nchw2nhwc.h"
 
@@ -71,7 +71,7 @@ int ApplyMomentumCPUKernel::Init() {
   workspace = new float[elem_num];
   return 0;
 }
-
+#if 0
 OpParameter *PopulateApplyMomentumParameter(const lite::Primitive *primitive) {
   OpParameter *param = new (std::nothrow) OpParameter();
   if (param == nullptr) {
@@ -81,12 +81,12 @@ OpParameter *PopulateApplyMomentumParameter(const lite::Primitive *primitive) {
   param->type_ = primitive->Type();
   return param;
 }
-
+#endif
 
 kernel::LiteKernel *CpuApplyMomentumFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
                                                     const std::vector<lite::tensor::Tensor *> &outputs,
                                                     OpParameter *opParameter, const lite::Context *ctx,
-                                                    const kernel::KernelKey &desc, const lite::Primitive *primitive) {
+                                                    const kernel::KernelKey &desc, const lite::PrimitiveC *primitive) {
   MS_ASSERT(desc.type == schema::PrimitiveType_ApplyMomentum);
   auto *kernel = new (std::nothrow) ApplyMomentumCPUKernel(opParameter, inputs, outputs, ctx, primitive);
   MS_ASSERT(kernel != nullptr);

@@ -1,4 +1,4 @@
-﻿![MindSpore标志](docs/MindSpore-logo.png "MindSpore logo")
+![MindSpore标志](docs/MindSpore-logo.png "MindSpore logo")
 ============================================================
 
 [View English](./README.md)
@@ -24,10 +24,7 @@
 MindSpore是一种适用于端边云场景的新型开源深度学习训练/推理框架。
 MindSpore提供了友好的设计和高效的执行，旨在提升数据科学家和算法工程师的开发体验，并为Ascend AI处理器提供原生支持，以及软硬件协同优化。
 
-
 同时，MindSpore作为全球AI开源社区，致力于进一步开发和丰富AI软硬件应用生态。
-
-
 
 <img src="docs/MindSpore-architecture.png" alt="MindSpore Architecture" width="600"/>
 
@@ -70,6 +67,7 @@ MindSpore提供跨多个后端的构建选项：
 |               | EulerOS-aarch64 | ✔️   |
 | GPU CUDA 10.1 | Ubuntu-x86      | ✔️   |
 | CPU           | Ubuntu-x86      | ✔️   |
+|               | Ubuntu-aarch64  | ✔️   |
 |               | Windows-x86     | ✔️   |
 
 使用`pip`命令安装，以`CPU`和`Ubuntu-x86`build版本为例：
@@ -77,7 +75,7 @@ MindSpore提供跨多个后端的构建选项：
 1. 请从[MindSpore下载页面](https://www.mindspore.cn/versions)下载并安装whl包。
 
     ```
-    pip install https://ms-release.obs.cn-north-4.myhuaweicloud.com/0.6.0-beta/MindSpore/cpu/ubuntu_x86/mindspore-0.6.0-cp37-cp37m-linux_x86_64.whl
+    pip install https://ms-release.obs.cn-north-4.myhuaweicloud.com/0.7.0-beta/MindSpore/cpu/ubuntu_x86/mindspore-0.7.0-cp37-cp37m-linux_x86_64.whl
     ```
 
 2. 执行以下命令，验证安装结果。
@@ -133,8 +131,8 @@ MindSpore的Docker镜像托管在[Docker Hub](https://hub.docker.com/r/mindspore
 
     对于`CPU`后端，可以直接使用以下命令获取并运行最新的稳定镜像：
     ```
-    docker pull mindspore/mindspore-cpu:0.6.0-beta
-    docker run -it mindspore/mindspore-cpu:0.6.0-beta /bin/bash
+    docker pull mindspore/mindspore-cpu:0.7.0-beta
+    docker run -it mindspore/mindspore-cpu:0.7.0-beta /bin/bash
     ```
 
 * GPU
@@ -148,11 +146,27 @@ MindSpore的Docker镜像托管在[Docker Hub](https://hub.docker.com/r/mindspore
     sudo apt-get update && sudo apt-get install -y nvidia-container-toolkit nvidia-docker2
     sudo systemctl restart docker
     ```
-
+    编辑文件 daemon.json:
+    ```
+    $ vim /etc/docker/daemon.json
+    {
+        "runtimes": {
+            "nvidia": {
+                "path": "nvidia-container-runtime",
+                "runtimeArgs": []
+            }
+        }
+    }
+    ```
+    再次重启docker:
+    ```
+    sudo systemctl daemon-reload
+    sudo systemctl restart docker
+    ```
     使用以下命令获取并运行最新的稳定镜像：
     ```
-    docker pull mindspore/mindspore-gpu:0.6.0-beta
-    docker run -it --runtime=nvidia --privileged=true mindspore/mindspore-gpu:0.6.0-beta /bin/bash
+    docker pull mindspore/mindspore-gpu:0.7.0-beta
+    docker run -it --runtime=nvidia --privileged=true mindspore/mindspore-gpu:0.7.0-beta /bin/bash
     ```
 
     要测试Docker是否正常工作，请运行下面的Python代码并检查输出：
@@ -162,7 +176,7 @@ MindSpore的Docker镜像托管在[Docker Hub](https://hub.docker.com/r/mindspore
     from mindspore import Tensor
     from mindspore.ops import functional as F
 
-    context.set_context(device_target="GPU")
+    context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU")
 
     x = Tensor(np.ones([1,3,3,4]).astype(np.float32))
     y = Tensor(np.ones([1,3,3,4]).astype(np.float32))
@@ -209,7 +223,6 @@ MindSpore的Docker镜像托管在[Docker Hub](https://hub.docker.com/r/mindspore
 ## 贡献
 
 欢迎参与贡献。更多详情，请参阅我们的[贡献者Wiki](CONTRIBUTING.md)。
-
 
 ## 版本说明
 

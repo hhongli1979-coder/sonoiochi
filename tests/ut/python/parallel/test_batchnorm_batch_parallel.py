@@ -26,7 +26,8 @@ from mindspore.nn.layer.pooling import MaxPool2d
 from mindspore.nn.loss import SoftmaxCrossEntropyWithLogits
 from mindspore.nn.optim.momentum import Momentum
 from mindspore.ops import operations as P
-from mindspore.train import Model, ParallelMode
+from mindspore.train import Model
+from mindspore.context import ParallelMode
 from tests.dataset_mock import MindData
 
 dev_num = 8
@@ -118,6 +119,9 @@ def batchnorm_net(num_classes):
 
 
 def test_batchnorm_batch_parallel():
+    context.reset_auto_parallel_context()
+    context.set_auto_parallel_context(parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL, device_num=dev_num)
+    context.set_context(mode=context.GRAPH_MODE)
     num_classes = 1001
     batch_size = 32
     learning_rate = 0.1
@@ -130,13 +134,10 @@ def test_batchnorm_batch_parallel():
     dataset = DatasetLenet(predict, label, 2)
     net = batchnorm_net(num_classes)
 
-    loss = SoftmaxCrossEntropyWithLogits(is_grad=False, sparse=True)
+    loss = SoftmaxCrossEntropyWithLogits(sparse=True, reduction='mean')
     loss.softmax_cross_entropy.set_strategy(((dev_num, 1), (dev_num, 1)))
     opt = Momentum(filter(lambda x: x.requires_grad, net.get_parameters()), learning_rate, momentum)
 
-    context.reset_auto_parallel_context()
-    context.set_auto_parallel_context(parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL, device_num=dev_num)
-    context.set_context(mode=context.GRAPH_MODE)
     model = Model(net, loss, opt)
     model.train(epoch_size, dataset, dataset_sink_mode=False)
 

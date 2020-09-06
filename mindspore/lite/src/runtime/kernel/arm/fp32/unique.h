@@ -18,14 +18,14 @@
 
 #include <vector>
 #include "src/lite_kernel.h"
-#include "src/runtime/kernel/arm/nnacl/fp32/unique.h"
+#include "nnacl/fp32/unique.h"
 
 namespace mindspore::kernel {
 class UniqueCPUKernel : public LiteKernel {
  public:
   UniqueCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
                   const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx,
-                  const lite::Primitive *primitive)
+                  const mindspore::lite::PrimitiveC *primitive)
       : LiteKernel(parameter, inputs, outputs, ctx, primitive) {}
   ~UniqueCPUKernel() = default;
 

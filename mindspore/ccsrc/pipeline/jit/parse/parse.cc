@@ -21,7 +21,6 @@
 #include <utility>
 #include <string>
 #include <memory>
-#include <sstream>
 #include <unordered_map>
 #include <algorithm>
 #include "pipeline/jit/parse/resolve.h"
@@ -37,7 +36,7 @@ namespace parse {
 FuncGraphPtr ParsePythonCode(const py::object &obj, const std::string &python_mod_get_parse_method) {
   (void)python_adapter::set_python_scoped();
 
-  if (obj == nullptr || py::isinstance<py::none>(obj)) {
+  if (!obj || py::isinstance<py::none>(obj)) {
     MS_LOG(ERROR) << "Parse the python code failed, obj is nullptr or none";
     return nullptr;
   }
@@ -60,14 +59,13 @@ FuncGraphPtr ParsePythonCode(const py::object &obj, const std::string &python_mo
   return func_graph;
 }
 
-ValuePtr GetMixedPrecisionTargetType(const FuncGraphPtr &func_graph, const AnfNodePtr &param) {
-  TypePtr dst_type;
+TypePtr GetMixedPrecisionTargetType(const FuncGraphPtr &func_graph) {
   if (func_graph->has_flag(GRAPH_FLAG_MIX_PRECISION_FP32)) {
     return kFloat32;
   } else if (func_graph->has_flag(GRAPH_FLAG_MIX_PRECISION_FP16)) {
     return kFloat16;
   } else {
-    return kNone;
+    return nullptr;
   }
 }
 
@@ -154,6 +152,23 @@ FuncGraphPtr Parser::ParseFuncGraph() {
   RemoveUnnecessaryPhis();
 
   MS_EXCEPTION_IF_NULL(pFnBlock);
+
+  // check whether the functions refered by this function and itself are missing 'return' statement
+  auto mng = Manage(pFnBlock->func_graph(), false);
+  for (auto func_graph : mng->func_graphs()) {
+    if (func_graph->get_return() != nullptr) {
+      continue;
+    }
+    py::list ret = ast_->CallParserObjMethod(PYTHON_PARSE_GET_LOCATION, node);
+    py::str desc =
+      python_adapter::CallPyModFn(ast_->module(), PYTHON_MOD_GET_OBJECT_DESCRIPTION, ast_->function(), ret[0], ret[1]);
+    MS_EXCEPTION(TypeError) << "Missing return statement in " << desc.cast<std::string>() << ".";
+  }
+  // clear manager info after checking missing return
+  for (auto fg : mng->func_graphs()) {
+    fg->ClearAllManagerInfo();
+  }
+
   return pFnBlock->func_graph();
 }
 
@@ -249,7 +264,7 @@ FunctionBlockPtr Parser::ParseFunction(const py::object &node, const FunctionBlo
   }
 
   bool set_flag = UpdateFuncGraphFlags(ast_->function(), current_fg);
-  if (ast_->obj() != ast_->function()) {
+  if (!ast_->obj().is(ast_->function())) {
     set_flag = set_flag && UpdateFuncGraphFlags(ast_->obj(), current_fg);
   }
 
@@ -271,9 +286,9 @@ FunctionBlockPtr Parser::ParseFunction(const py::object &node, const FunctionBlo
   (void)ParseStatements(pFunBlock, funcObj);
 
   if (current_fg->get_return() == nullptr) {
-    MS_LOG(ERROR) << "Graph return node is null, loc:" << GetLocation(node)->ToString();
-    errcode_ = PARSE_NO_RETURN;
-    return pFunBlock;
+    py::list ret = ast_->CallParserObjMethod(PYTHON_PARSE_GET_LOCATION, node);
+    py::str desc = python_adapter::CallPyModFn(ast_->module(), PYTHON_MOD_GET_OBJECT_DESCRIPTION, node, ret[0], ret[1]);
+    MS_EXCEPTION(TypeError) << "Missing return statement in " << desc.cast<std::string>() << ".";
   }
   GenerateArgsDefaultValueForFunction(pFunBlock, node);
   return pFunBlock;
@@ -323,7 +338,11 @@ FunctionBlockPtr Parser::ParseStatement(const FunctionBlockPtr &block, const py:
     }
     auto filename = location[0].cast<std::string>();
     auto line_no = location[1].cast<int>();
-    MS_LOG(EXCEPTION) << "Unsupported syntax '" << node_name << "' at " << filename << ":" << line_no;
+    auto fn_loc = block->func_graph()->debug_info()->location();
+    py::str desc = python_adapter::CallPyModFn(ast_->module(), PYTHON_MOD_GET_OBJECT_DESCRIPTION, ast_->function(),
+                                               fn_loc->file_name(), fn_loc->line());
+    MS_LOG(EXCEPTION) << "Unsupported syntax '" << node_name << "' at " << filename << ":" << line_no << " in "
+                      << desc.cast<std::string>() << ".";
   }
 }
 
@@ -350,7 +369,11 @@ AnfNodePtr Parser::ParseExprNode(const FunctionBlockPtr &block, const py::object
     py::list ret = ast_->CallParserObjMethod(PYTHON_PARSE_GET_LOCATION, node);
     auto filename = ret[0].cast<std::string>();
     auto line_no = ret[1].cast<int>();
-    MS_LOG(EXCEPTION) << "Unsupported syntax '" << node_name << "' at " << filename << ":" << line_no;
+    auto fn_loc = block->func_graph()->debug_info()->location();
+    py::str desc = python_adapter::CallPyModFn(ast_->module(), PYTHON_MOD_GET_OBJECT_DESCRIPTION, ast_->function(),
+                                               fn_loc->file_name(), fn_loc->line());
+    MS_LOG(EXCEPTION) << "Unsupported syntax '" << node_name << "' at " << filename << ":" << line_no << " in "
+                      << desc.cast<std::string>() << ".";
   }
 }
 
@@ -713,8 +736,7 @@ AnfNodePtr Parser::ParseCompare(const FunctionBlockPtr &block, const py::object 
   return block->func_graph()->NewCNode({op_node, left_node, right_node});
 }
 
-AnfNodePtr Parser::ProcessBoolOpValueList(const FunctionBlockPtr &block, const py::list &value_list,
-                                          const py::object &op) {
+AnfNodePtr Parser::ProcessBoolOpValueList(const FunctionBlockPtr &block, const py::list &value_list, AstSubType mode) {
   // if there is only one bool op now
   if (value_list.size() == 1) {
     AnfNodePtr first_node = ParseExprNode(block, value_list[0]);
@@ -725,11 +747,41 @@ AnfNodePtr Parser::ProcessBoolOpValueList(const FunctionBlockPtr &block, const p
     for (size_t i = 1; i < value_list.size(); i++) {
       rest.append(value_list[i]);
     }
+    MS_EXCEPTION_IF_NULL(block);
+    TraceManager::DebugTrace(std::make_shared<TraceIfExpTrueBranch>(block->func_graph()->debug_info()));
+    FunctionBlockPtr true_block = MakeFunctionBlock(*this);
+    TraceManager::EndTrace();
+    TraceManager::DebugTrace(std::make_shared<TraceIfExpFalseBranch>(block->func_graph()->debug_info()));
+    FunctionBlockPtr false_block = MakeFunctionBlock(*this);
+    TraceManager::EndTrace();
+    MakeConditionBlocks(block, true_block, false_block);
+    FunctionBlockPtr b1, b2;
 
-    AnfNodePtr first_node = ParseExprNode(block, first);
-    AnfNodePtr rest_node = ProcessBoolOpValueList(block, rest, op);
-    auto op_node = block->MakeResolveAstOp(op);
-    return block->func_graph()->NewCNode({op_node, first_node, rest_node});
+    // if it is and, we need to process the rest nodes;
+    // if it is or, we continue to next
+    if (mode == AST_SUB_TYPE_AND) {
+      b1 = true_block;
+      b2 = false_block;
+    } else if (mode == AST_SUB_TYPE_OR) {
+      b2 = true_block;
+      b1 = false_block;
+    } else {
+      MS_LOG(ERROR) << "Not supported mode: " << mode;
+      return nullptr;
+    }
+    AnfNodePtr test_node = ParseExprNode(block, first);
+    AnfNodePtr rest_node = ProcessBoolOpValueList(b1, rest, mode);
+    b1->func_graph()->set_output(rest_node);
+    b2->func_graph()->set_output(test_node);
+
+    auto cond_node = block->ForceToBoolNode(test_node);
+    auto switch_app =
+      block->func_graph()->NewCNode({NewValueNode(prim::kPrimSwitch), cond_node, NewValueNode(true_block->func_graph()),
+                                     NewValueNode(false_block->func_graph())});
+
+    std::vector<AnfNodePtr> call_graph_nodes{switch_app};
+    auto switch_app_call = block->func_graph()->NewCNode(call_graph_nodes);
+    return switch_app_call;
   }
 }
 
@@ -737,8 +789,13 @@ AnfNodePtr Parser::ProcessBoolOpValueList(const FunctionBlockPtr &block, const p
 AnfNodePtr Parser::ParseBoolOp(const FunctionBlockPtr &block, const py::object &node) {
   MS_LOG(DEBUG) << "Process ast BoolOp";
   py::object op_node = python_adapter::GetPyObjAttr(node, "op");
+  AstSubType op_type = ast_->GetOpType(op_node);
+  if (op_type == AST_SUB_TYPE_UNKNOWN) {
+    MS_LOG(WARNING) << "ProcessBoolOp, got unkown op type";
+    return nullptr;
+  }
   py::list op_values = python_adapter::GetPyObjAttr(node, "values");
-  return ProcessBoolOpValueList(block, op_values, op_node);
+  return ProcessBoolOpValueList(block, op_values, op_type);
 }
 
 // Process a function def
@@ -970,6 +1027,12 @@ FunctionBlockPtr Parser::ParseIf(const FunctionBlockPtr &block, const py::object
   TraceManager::DebugTrace(std::make_shared<TraceIfStmtAfterBranch>(block->func_graph()->debug_info()));
   FunctionBlockPtr after_block = MakeFunctionBlock(*this);
   TraceManager::EndTrace();
+
+  if (MsContext::GetInstance()->backend_policy() != "ge") {
+    // for backends excludes 'ge', it can handle multi graph call, use this flag to
+    // generate call not inline `after_block` graph to reduce if by if switch expansion.
+    after_block->func_graph()->set_flag(FUNC_GRAPH_FLAG_AFTER_BLOCK, true);
+  }
 
   // process the if-true branch
   py::object bodyNode = python_adapter::GetPyObjAttr(node, "body");

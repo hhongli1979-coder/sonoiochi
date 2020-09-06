@@ -33,6 +33,7 @@
 #include "ir/value.h"
 #include "ir/tensor.h"
 #include "abstract/dshape.h"
+#include "utils/shape_utils.h"
 
 namespace mindspore {
 namespace abstract {
@@ -69,7 +70,14 @@ class AbstractBase : public Base {
   virtual TypePtr BuildType() const = 0;
   virtual BaseShapePtr BuildShape() const { return kNoShape; }
   virtual AbstractBasePtr Clone() const = 0;
-  virtual AbstractBasePtr Broaden() const;
+
+  // mask for Broaden config
+  inline static const uint8_t kBroadenTensorOnly = 1;
+  inline static const uint8_t kBroadenParameterOnly = 2;
+  // Each bit for on config.
+  // 00000001 -> 1: only boarden tensor
+  // 00000010 -> 2: only boarden parameter
+  virtual AbstractBasePtr Broaden(uint8_t config = 0) const;
   virtual AbstractBasePtr Join(const AbstractBasePtr &) { return shared_from_base<AbstractBase>(); }
 
   friend std::ostream &operator<<(std::ostream &os, const std::shared_ptr<AbstractBase> &a) {
@@ -108,7 +116,7 @@ class AbstractScalar : public AbstractBase {
   AbstractBasePtr Clone() const override {
     return std::make_shared<AbstractScalar>(GetValueTrack(), GetTypeTrack()->Clone());
   }
-  AbstractBasePtr Broaden() const override;
+  AbstractBasePtr Broaden(uint8_t config = 0) const override;
   AbstractBasePtr Join(const AbstractBasePtr &other) override;
 };
 using AbstractScalarPtr = std::shared_ptr<AbstractScalar>;
@@ -128,7 +136,7 @@ class AbstractType : public AbstractBase {
 
   TypePtr BuildType() const override { return std::make_shared<TypeType>(); }
   AbstractBasePtr Clone() const override;
-  AbstractBasePtr Broaden() const override { return Clone(); }
+  AbstractBasePtr Broaden(uint8_t config = 0) const override { return Clone(); }
 };
 using AbstractTypePtr = std::shared_ptr<AbstractType>;
 
@@ -143,7 +151,7 @@ class AbstractError : public AbstractBase {
   MS_DECLARE_PARENT(AbstractError, AbstractBase)
 
   TypePtr BuildType() const override { return std::make_shared<Problem>(); }
-  AbstractBasePtr Broaden() const override { return Clone(); }
+  AbstractBasePtr Broaden(uint8_t config = 0) const override { return Clone(); }
 
   AbstractBasePtr Clone() const override {
     return std::make_shared<AbstractError>(GetValueTrack()->cast<StringImmPtr>(), node_);
@@ -180,7 +188,7 @@ class AbstractFunction : public AbstractBase {
   TypePtr BuildType() const override { return std::make_shared<Function>(); }
   AbstractBasePtr Clone() const override { return Copy(); }
   // For Function, no need to broaden.
-  AbstractBasePtr Broaden() const override {
+  AbstractBasePtr Broaden(uint8_t config = 0) const override {
     return const_cast<AbstractFunction *>(this)->shared_from_base<AbstractFunction>();
   }
   virtual AbstractFunctionPtr Copy() const = 0;
@@ -209,7 +217,7 @@ class AbstractKeywordArg : public AbstractBase {
 
   TypePtr BuildType() const override;
   AbstractBasePtr Clone() const override;
-  AbstractBasePtr Broaden() const override;
+  AbstractBasePtr Broaden(uint8_t config = 0) const override;
   std::size_t hash() const override;
 
   bool operator==(const AbstractKeywordArg &other) const;
@@ -243,7 +251,7 @@ class AbstractUndetermined : public AbstractBase {
     }
     set_shape(shape);
   }
-  AbstractUndetermined(const TypePtr &element_type, const std::vector<int> &shape)
+  AbstractUndetermined(const TypePtr &element_type, const ShapeVector &shape)
       : AbstractBase(kAnyValue), element_(std::make_shared<AbstractScalar>(kAnyValue, element_type)) {
     if (element_type == nullptr) {
       MS_LOG(EXCEPTION) << "element_type is nullptr";
@@ -266,8 +274,7 @@ class AbstractTensor : public AbstractUndetermined {
   // only element_ and value, shape track are valid member, type track are unknown.
   explicit AbstractTensor(const AbstractBasePtr &element, const BaseShapePtr &shape = std::make_shared<Shape>())
       : AbstractUndetermined(element, shape) {}
-  AbstractTensor(const TypePtr &element_type, const std::vector<int> &shape)
-      : AbstractUndetermined(element_type, shape) {}
+  AbstractTensor(const TypePtr &element_type, const ShapeVector &shape) : AbstractUndetermined(element_type, shape) {}
   explicit AbstractTensor(const tensor::TensorPtr &tensor) : AbstractUndetermined(tensor->Dtype(), tensor->shape()) {}
   ~AbstractTensor() override = default;
   MS_DECLARE_PARENT(AbstractTensor, AbstractUndetermined)
@@ -275,15 +282,11 @@ class AbstractTensor : public AbstractUndetermined {
   TypePtr BuildType() const override;
   BaseShapePtr BuildShape() const override;
   AbstractBasePtr Clone() const override;
-  AbstractBasePtr Broaden() const override;
+  AbstractBasePtr Broaden(uint8_t config = 0) const override;
   AbstractBasePtr BroadenWithShape() const;
-  AbstractBasePtr Join(const AbstractBasePtr &other) final;
-  int format() const { return this->format_; }
-  void set_format(int format) { this->format_ = format; }
-
+  AbstractBasePtr Join(const AbstractBasePtr &other);
   bool operator==(const AbstractTensor &other) const;
   bool operator==(const AbstractBase &other) const override;
-
   std::string ToString() const override;
   std::size_t hash() const override {
     auto value = GetValueTrack();
@@ -298,7 +301,7 @@ class AbstractTensor : public AbstractUndetermined {
   }
 
  protected:
-  int format_ = 0;
+  bool equal_to(const AbstractTensor &other) const;
 };
 using AbstractTensorPtr = std::shared_ptr<AbstractTensor>;
 using AbstractTensorPtrList = std::vector<AbstractTensorPtr>;
@@ -312,7 +315,7 @@ class AbstractSequeue : public AbstractBase {
   TypePtrList ElementsType() const;
   BaseShapePtrList ElementsShape() const;
   AbstractBasePtrList ElementsClone() const;
-  AbstractBasePtrList ElementsBroaden() const;
+  AbstractBasePtrList ElementsBroaden(uint8_t config = 0) const;
 
   template <typename T>
   ValuePtr ElementsBuildValue() const;
@@ -345,7 +348,9 @@ class AbstractTuple : public AbstractSequeue {
 
   AbstractBasePtr Clone() const override { return std::make_shared<AbstractTuple>(ElementsClone()); }
 
-  AbstractBasePtr Broaden() const override { return std::make_shared<AbstractTuple>(ElementsBroaden()); }
+  AbstractBasePtr Broaden(uint8_t config = 0) const override {
+    return std::make_shared<AbstractTuple>(ElementsBroaden(config));
+  }
 
   AbstractBasePtr Join(const AbstractBasePtr &other) override { return ElementsJoin<AbstractTuple>(other); }
 
@@ -372,7 +377,9 @@ class AbstractList : public AbstractSequeue {
 
   AbstractBasePtr Clone() const override { return std::make_shared<AbstractList>(ElementsClone()); }
 
-  AbstractBasePtr Broaden() const override { return std::make_shared<AbstractList>(ElementsBroaden()); }
+  AbstractBasePtr Broaden(uint8_t config = 0) const override {
+    return std::make_shared<AbstractList>(ElementsBroaden(config));
+  }
 
   AbstractBasePtr Join(const AbstractBasePtr &other) override { return ElementsJoin<AbstractList>(other); }
 
@@ -403,7 +410,7 @@ class AbstractClass : public AbstractBase {
   AbstractBasePtr GetAttribute(const std::string &name);
   ValuePtr GetMethod(const std::string &name);
   AbstractBasePtr Clone() const override;
-  AbstractBasePtr Broaden() const override;
+  AbstractBasePtr Broaden(uint8_t config = 0) const override;
   std::string ToString() const override;
   Named tag() const { return tag_; }
   std::size_t hash() const override;
@@ -428,7 +435,7 @@ class AbstractDictionary : public AbstractBase {
   bool operator==(const AbstractDictionary &other) const;
   bool operator==(const AbstractBase &other) const override;
   AbstractBasePtr Clone() const override;
-  AbstractBasePtr Broaden() const override;
+  AbstractBasePtr Broaden(uint8_t config = 0) const override;
   std::string ToString() const override;
   std::size_t hash() const override;
   std::size_t size() const { return key_values_.size(); }
@@ -452,7 +459,7 @@ class AbstractSlice : public AbstractBase {
   bool operator==(const AbstractSlice &other) const;
   bool operator==(const AbstractBase &other) const override;
   AbstractBasePtr Clone() const override;
-  AbstractBasePtr Broaden() const override;
+  AbstractBasePtr Broaden(uint8_t config = 0) const override;
   std::string ToString() const override;
   std::size_t hash() const override;
   AbstractBasePtr start() const { return start_; }
@@ -478,7 +485,9 @@ class AbstractJTagged : public AbstractBase {
 
   TypePtr BuildType() const override;
   AbstractBasePtr Clone() const override { return std::make_shared<AbstractJTagged>(element_->Clone()); }
-  AbstractBasePtr Broaden() const override { return std::make_shared<AbstractJTagged>(element_->Broaden()); }
+  AbstractBasePtr Broaden(uint8_t config = 0) const override {
+    return std::make_shared<AbstractJTagged>(element_->Broaden(config));
+  }
   AbstractBasePtr Join(const AbstractBasePtr &other) override;
 
   bool operator==(const AbstractJTagged &other) const;
@@ -558,7 +567,7 @@ class AbstractRefKey : public AbstractBase {
   }
   RefKeyPtr ref_key_value() const { return ref_key_value_; }
   AbstractBasePtr Join(const AbstractBasePtr &other) override;
-  AbstractBasePtr Broaden() const override;
+  AbstractBasePtr Broaden(uint8_t config = 0) const override;
   std::string ToString() const override;
 
  private:
@@ -567,41 +576,42 @@ class AbstractRefKey : public AbstractBase {
 };
 using AbstractRefKeyPtr = std::shared_ptr<AbstractRefKey>;
 
-class AbstractRef : public AbstractBase {
+class AbstractRef : public AbstractTensor {
  public:
-  AbstractRef(const AbstractBasePtr &ref_key, const AbstractBasePtr &ref_value, bool need_cast = false,
-              TypePtr cast_target = nullptr);
+  AbstractRef(const AbstractBasePtr &ref_key, const AbstractTensorPtr &ref_value);
 
   ~AbstractRef() override = default;
-  MS_DECLARE_PARENT(AbstractRef, AbstractBase)
+  MS_DECLARE_PARENT(AbstractRef, AbstractTensor)
 
   TypePtr BuildType() const override;
-  BaseShapePtr BuildShape() const override;
   bool operator==(const AbstractRef &other) const;
   bool operator==(const AbstractBase &other) const override;
   AbstractBasePtr Clone() const override {
-    return std::make_shared<AbstractRef>(ref_key_->Clone(), ref_->Clone(), need_cast_, target_type_);
+    auto abs_tensor = AbstractTensor::Clone()->cast<AbstractTensorPtr>();
+    if (abs_tensor == nullptr) {
+      return nullptr;
+    }
+    return std::make_shared<AbstractRef>(ref_key_->Clone(), abs_tensor);
   }
   std::string ToString() const override;
-  inline AbstractBasePtr ref() const { return ref_; }
+  inline AbstractTensorPtr ref() { return shared_from_base<AbstractTensor>(); }
   inline AbstractBasePtr ref_key() const { return ref_key_; }
   inline RefKeyPtr ref_key_value() const { return ref_key_value_; }
-  inline TypePtr target_type() const { return target_type_; }
-  inline bool need_cast() const { return need_cast_; }
-  AbstractBasePtr Broaden() const override {
-    return std::make_shared<AbstractRef>(ref_key_->Broaden(), ref_->Broaden(), need_cast_, target_type_);
+  AbstractBasePtr Broaden(uint8_t config = 0) const override {
+    // always broaden for ref
+    auto abs_tensor = AbstractTensor::Broaden()->cast<AbstractTensorPtr>();
+    if (abs_tensor == nullptr) {
+      return nullptr;
+    }
+    return std::make_shared<AbstractRef>(ref_key_->Broaden(config), abs_tensor);
   }
   AbstractBasePtr Join(const AbstractBasePtr &other) override;
   std::size_t hash() const override {
-    return ref_->hash() ^ (std::hash<uint32_t>{}(this->tid()) << 1);  // ref_key_->hash() ^
+    return AbstractTensor::hash() ^ (std::hash<uint32_t>{}(this->tid()) << 1);  // ref_key_->hash() ^
   }
 
  private:
   AbstractBasePtr ref_key_;
-  AbstractBasePtr ref_;
-  // For mix presicion, only float type need to cast to float16 of float32
-  bool need_cast_;
-  TypePtr target_type_;
   // cache for ref_key after build value, when value is null, return nullptr.
   RefKeyPtr ref_key_value_;
 };
@@ -623,7 +633,7 @@ class AbstractRowTensor : public AbstractUndetermined {
  public:
   explicit AbstractRowTensor(const AbstractBasePtr &element, const BaseShapePtr &shape = std::make_shared<Shape>())
       : AbstractUndetermined(element, shape) {}
-  AbstractRowTensor(const TypePtr &element_type, const std::vector<int> &shape)
+  AbstractRowTensor(const TypePtr &element_type, const ShapeVector &shape)
       : AbstractUndetermined(element_type, shape) {}
   ~AbstractRowTensor() override = default;
   MS_DECLARE_PARENT(AbstractRowTensor, AbstractUndetermined)
@@ -636,7 +646,7 @@ class AbstractRowTensor : public AbstractUndetermined {
   void set_dense_shape(const AbstractTuplePtr &dense_shape) { dense_shape_ = dense_shape; }
   TypePtr BuildType() const override;
   AbstractBasePtr Clone() const override;
-  AbstractBasePtr Broaden() const override;
+  AbstractBasePtr Broaden(uint8_t config = 0) const override;
   AbstractBasePtr BroadenWithShape() const;
 
   std::string ToString() const override;
@@ -652,7 +662,7 @@ class AbstractSparseTensor : public AbstractUndetermined {
  public:
   explicit AbstractSparseTensor(const AbstractBasePtr &element, const BaseShapePtr &shape = std::make_shared<Shape>())
       : AbstractUndetermined(element, shape) {}
-  AbstractSparseTensor(const TypePtr &element_type, const std::vector<int> &shape)
+  AbstractSparseTensor(const TypePtr &element_type, const ShapeVector &shape)
       : AbstractUndetermined(element_type, shape) {}
   ~AbstractSparseTensor() override = default;
   MS_DECLARE_PARENT(AbstractSparseTensor, AbstractUndetermined)
@@ -665,7 +675,7 @@ class AbstractSparseTensor : public AbstractUndetermined {
   void set_dense_shape(const AbstractTuplePtr &dense_shape) { dense_shape_ = dense_shape; }
   TypePtr BuildType() const override;
   AbstractBasePtr Clone() const override;
-  AbstractBasePtr Broaden() const override;
+  AbstractBasePtr Broaden(uint8_t config = 0) const override;
   AbstractBasePtr BroadenWithShape() const;
 
   std::string ToString() const override;

@@ -16,8 +16,6 @@
 
 import time
 import argparse
-import random
-import numpy as np
 
 import mindspore.common.dtype as mstype
 from mindspore.common.tensor import Tensor
@@ -27,10 +25,10 @@ from mindspore.train.loss_scale_manager import DynamicLossScaleManager
 from mindspore.train.callback import CheckpointConfig, ModelCheckpoint
 from mindspore.train.callback import Callback, TimeMonitor
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
-import mindspore.dataset.engine as de
 import mindspore.communication.management as D
-from mindspore.train.parallel_utils import ParallelMode
+from mindspore.context import ParallelMode
 from mindspore import context
+from mindspore.common import set_seed
 
 from src.transformer_for_train import TransformerTrainOneStepCell, TransformerNetworkWithLoss, \
                                       TransformerTrainOneStepWithLossScaleCell
@@ -38,10 +36,7 @@ from src.config import cfg, transformer_net_cfg
 from src.dataset import create_transformer_dataset
 from src.lr_schedule import create_dynamic_lr
 
-random_seed = 1
-random.seed(random_seed)
-np.random.seed(random_seed)
-de.config.set_seed(random_seed)
+set_seed(1)
 
 def get_ms_timestamp():
     t = time.time()
@@ -89,16 +84,20 @@ def argparse_init():
     Argparse init.
     """
     parser = argparse.ArgumentParser(description='transformer')
-    parser.add_argument("--distribute", type=str, default="false", help="Run distribute, default is false.")
+    parser.add_argument("--distribute", type=str, default="false", choices=['true', 'false'],
+                        help="Run distribute, default is false.")
     parser.add_argument("--epoch_size", type=int, default=52, help="Epoch size, default is 52.")
     parser.add_argument("--device_id", type=int, default=0, help="Device id, default is 0.")
     parser.add_argument("--device_num", type=int, default=1, help="Use device nums, default is 1.")
-    parser.add_argument("--enable_lossscale", type=str, default="true", help="Use lossscale or not, default is true.")
-    parser.add_argument("--do_shuffle", type=str, default="true", help="Enable shuffle for dataset, default is true.")
-    parser.add_argument("--enable_data_sink", type=str, default="false", help="Enable data sink, default is false.")
+    parser.add_argument("--enable_lossscale", type=str, default="true", choices=['true', 'false'],
+                        help="Use lossscale or not, default is true.")
+    parser.add_argument("--do_shuffle", type=str, default="true", choices=['true', 'false'],
+                        help="Enable shuffle for dataset, default is true.")
+    parser.add_argument("--enable_data_sink", type=str, default="false", choices=['true', 'false'],
+                        help="Enable data sink, default is false.")
     parser.add_argument("--checkpoint_path", type=str, default="", help="Checkpoint file path")
-    parser.add_argument("--enable_save_ckpt", type=str, default="true", help="Enable save checkpoint, "
-                                                                             "default is true.")
+    parser.add_argument("--enable_save_ckpt", type=str, default="true", choices=['true', 'false'],
+                        help="Enable save checkpoint, default is true.")
     parser.add_argument("--save_checkpoint_steps", type=int, default=2500, help="Save checkpoint steps, "
                                                                                 "default is 2500.")
     parser.add_argument("--save_checkpoint_num", type=int, default=30, help="Save checkpoint numbers, default is 30.")
@@ -119,7 +118,7 @@ def run_transformer_train():
     if args.distribute == "true":
         device_num = args.device_num
         context.reset_auto_parallel_context()
-        context.set_auto_parallel_context(parallel_mode=ParallelMode.DATA_PARALLEL, mirror_mean=True,
+        context.set_auto_parallel_context(parallel_mode=ParallelMode.DATA_PARALLEL, gradients_mean=True,
                                           parameter_broadcast=True, device_num=device_num)
         D.init()
         rank_id = args.device_id % device_num
@@ -166,7 +165,14 @@ def run_transformer_train():
 
     netwithgrads.set_train(True)
     model = Model(netwithgrads)
-    model.train(args.epoch_size, dataset, callbacks=callbacks, dataset_sink_mode=(args.enable_data_sink == "true"))
+
+    enable_sink = (args.enable_data_sink == "true")
+    if enable_sink:
+        sink_size = args.save_checkpoint_steps
+        model.train(args.epoch_size*dataset.get_dataset_size()//sink_size, dataset, callbacks=callbacks,
+                    dataset_sink_mode=enable_sink, sink_size=sink_size)
+    else:
+        model.train(args.epoch_size, dataset, callbacks=callbacks, dataset_sink_mode=enable_sink)
 
 if __name__ == '__main__':
     run_transformer_train()

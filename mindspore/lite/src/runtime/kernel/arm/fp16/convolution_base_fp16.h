@@ -21,16 +21,16 @@
 #include <vector>
 #include "src/lite_kernel.h"
 #include "src/runtime/kernel/arm/base/convolution_base.h"
-#include "src/runtime/kernel/arm/nnacl/optimized_kernel.h"
+#include "nnacl/optimized_kernel.h"
 
 namespace mindspore::kernel {
 class ConvolutionBaseFP16CPUKernel : public ConvolutionBaseCPUKernel {
  public:
   ConvolutionBaseFP16CPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
                                const std::vector<lite::tensor::Tensor *> &outputs, const Context *ctx,
-                               const lite::Primitive *primitive)
+                               const mindspore::lite::PrimitiveC *primitive)
       : ConvolutionBaseCPUKernel(parameter, inputs, outputs, ctx, primitive) {}
-  ~ConvolutionBaseFP16CPUKernel() override = default;
+  ~ConvolutionBaseFP16CPUKernel() override;
 
   int Init() override { return RET_OK; }
   int ReSize() override { return RET_OK; }
@@ -43,9 +43,9 @@ class ConvolutionBaseFP16CPUKernel : public ConvolutionBaseCPUKernel {
 
  protected:
   float16_t *fp16_weight_ = nullptr;
-  float16_t *execute_input_;  // ctx allocator malloc and free
-  float16_t *execute_weight_;
-  float16_t *execute_output_;  // ctx allocator malloc and free
+  float16_t *execute_input_ = nullptr;
+  float16_t *execute_weight_ = nullptr;
+  float16_t *execute_output_ = nullptr;
   TypeId in_data_type_;
   TypeId out_data_type_;
 };

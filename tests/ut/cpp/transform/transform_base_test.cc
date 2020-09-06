@@ -17,6 +17,7 @@
 #include "common/common_test.h"
 #include "transform/transform_base_test.h"
 #include "pybind_api/ir/tensor_py.h"
+#include "pipeline/jit/parse/resolve.h"
 
 using mindspore::tensor::TensorPy;
 
@@ -61,7 +62,7 @@ void PrintMeTensor(MeTensor* tensor) {
   py::array tensor_data = TensorPy::AsNumpy(*tensor);
   std::cout << std::string(py::str(tensor_data)) << std::endl;
 
-  std::cout << "tensor dtype is: " << std::string(tensor_data.dtype().str()) << std::endl;
+  std::cout << "tensor dtype is: " << py::str(tensor_data.dtype()) << std::endl;
 }
 
 FuncGraphPtr MakeFuncGraph(const PrimitivePtr prim, unsigned int nparam) {

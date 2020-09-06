@@ -15,18 +15,21 @@
 * limitations under the License.
 */
 
+#include "tools/converter/parser/tflite/tflite_topk_v2_parser.h"
 #include <vector>
 #include <memory>
-#include "tools/converter/parser/tflite/tflite_topk_v2_parser.h"
+#include <map>
 
 namespace mindspore {
 namespace lite {
 STATUS TfliteTopKV2Parser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
                                  const std::vector<std::unique_ptr<tflite::TensorT>> &tflite_tensors,
                                  const std::vector<std::unique_ptr<tflite::BufferT>> &tflite_model_buffer,
-                                 const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tflite_opset,
                                  schema::CNodeT *op,
-                                 TensorCache *tensor_cache, bool quantized_model) {
+                                 std::vector<int32_t> *tensors_id,
+                                 std::vector<schema::Format> *tensors_format,
+                                 std::map<int, int>  *tensors_id_map) {
+  MS_LOG(DEBUG) << "parse TfliteTopKV2Parser";
   if (op == nullptr) {
     MS_LOG(ERROR) << "op is null";
     return RET_NULL_PTR;
@@ -37,16 +40,29 @@ STATUS TfliteTopKV2Parser::Parse(const std::unique_ptr<tflite::OperatorT> &tflit
     return RET_NULL_PTR;
   }
 
-  MS_LOG(DEBUG) << "parse TfliteTopKV2Parser";
-  std::unique_ptr<schema::TopKV2T> attr(new schema::TopKV2T());
+  std::unique_ptr<schema::TopKT> attr = std::make_unique<schema::TopKT>();
+  if (attr == nullptr) {
+    MS_LOG(ERROR) << "new op failed";
+    return RET_NULL_PTR;
+  }
 
-  if (GetTfliteData(tflite_op->inputs[1], tflite_tensors, tflite_model_buffer, attr->k)) {
+  attr->sorted = true;
+  std::vector<int32_t> k;
+  if (GetTfliteData(tflite_op->inputs[1], tflite_tensors, tflite_model_buffer, k)) {
     MS_LOG(ERROR) << "get topKV2 -> k failed";
     return RET_ERROR;
   }
+  attr->k = k.front();
 
-  op->primitive->value.type = schema::PrimitiveType_TopKV2;
+  op->primitive->value.type = schema::PrimitiveType_TopK;
   op->primitive->value.value = attr.release();
+
+  AddOpInput(op, tensors_id, tensors_format, tensors_id_map,
+             tflite_op->inputs[0], tensors_id->size(), tflite_tensors.size(), schema::Format_NHWC);
+  for (size_t i = 0; i < tflite_op->outputs.size(); i++) {
+    AddOpOutput(op, tensors_id, tensors_format, tensors_id_map,
+                tflite_op->outputs[i], tensors_id->size(), tflite_tensors.size(), schema::Format_NHWC);
+  }
   return RET_OK;
 }
 

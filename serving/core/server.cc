@@ -14,23 +14,25 @@
  * limitations under the License.
  */
 #include "core/server.h"
+#include <evhttp.h>
+#include <event.h>
+#include <event2/thread.h>
+#include <event2/listener.h>
 #include <grpcpp/grpcpp.h>
 #include <grpcpp/health_check_service_interface.h>
 #include <grpcpp/ext/proto_server_reflection_plugin.h>
+#include <future>
+#include <memory>
 #include <string>
-#include <map>
 #include <vector>
 #include <utility>
-#include <memory>
-#include <future>
-#include <chrono>
-
 #include "include/infer_log.h"
 #include "serving/ms_service.grpc.pb.h"
 #include "core/util/option_parser.h"
 #include "core/version_control/version_controller.h"
-#include "core/util/file_system_operation.h"
+#include "core/session.h"
 #include "core/serving_tensor.h"
+#include "core/http_process.h"
 
 using ms_serving::MSService;
 using ms_serving::PredictReply;
@@ -38,93 +40,6 @@ using ms_serving::PredictRequest;
 
 namespace mindspore {
 namespace serving {
-
-#define MSI_TIME_STAMP_START(name) auto time_start_##name = std::chrono::steady_clock::now();
-#define MSI_TIME_STAMP_END(name)                                                                             \
-  {                                                                                                          \
-    auto time_end_##name = std::chrono::steady_clock::now();                                                 \
-    auto time_cost = std::chrono::duration<double, std::milli>(time_end_##name - time_start_##name).count(); \
-    MSI_LOG_INFO << #name " Time Cost # " << time_cost << " ms ---------------------";                          \
-  }
-
-Status Session::CreatDeviceSession(const std::string &device, uint32_t device_id) {
-  session_ = inference::InferSession::CreateSession(device, device_id);
-  if (session_ == nullptr) {
-    MSI_LOG(ERROR) << "Creat Session Failed";
-    return FAILED;
-  }
-  device_type_ = device;
-  return SUCCESS;
-}
-
-Session &Session::Instance() {
-  static Session instance;
-  return instance;
-}
-
-Status Session::Predict(const PredictRequest &request, PredictReply &reply) {
-  if (!model_loaded_) {
-    MSI_LOG(ERROR) << "the model has not loaded";
-    return FAILED;
-  }
-  if (session_ == nullptr) {
-    MSI_LOG(ERROR) << "the inference session has not be initialized";
-    return FAILED;
-  }
-  std::lock_guard<std::mutex> lock(mutex_);
-  MSI_LOG(INFO) << "run Predict";
-
-  if (request.images_size() > 0) {
-    ServingImagesRequest serving_images(request);
-    ServingRequest serving_request(request);
-    ServingReply serving_reply(reply);
-    Status ret = session_->ExecuteModel(graph_id_, serving_images, serving_request, serving_reply);
-    if (ret != SUCCESS) {
-      MSI_LOG(ERROR) << "execute model with images return failed";
-      return ret;
-    }
-  } else if (request.data_size() > 0) {
-    ServingRequest serving_request(request);
-    ServingReply serving_reply(reply);
-    Status ret = session_->ExecuteModel(graph_id_, serving_request, serving_reply);
-    if (ret != SUCCESS) {
-      MSI_LOG(ERROR) << "execute model with datas return failed";
-      return ret;
-    }
-  }
-
-  MSI_LOG(INFO) << "run Predict finished";
-  return SUCCESS;
-}
-
-Status Session::Warmup(const MindSporeModelPtr model) {
-  if (session_ == nullptr) {
-    MSI_LOG(ERROR) << "The CreatDeviceSession should be called, before warmup";
-    return FAILED;
-  }
-  std::lock_guard<std::mutex> lock(mutex_);
-  std::string file_name = model->GetModelPath() + '/' + model->GetModelName();
-  model_loaded_ = false;
-  MSI_TIME_STAMP_START(LoadModelFromFile)
-  auto ret = session_->LoadModelFromFile(file_name, graph_id_);
-  MSI_TIME_STAMP_END(LoadModelFromFile)
-  if (ret != SUCCESS) {
-    MSI_LOG(ERROR) << "Load graph model failed, file name is " << file_name.c_str();
-    return ret;
-  }
-  model_loaded_ = true;
-  MSI_LOG(INFO) << "Session Warmup finished";
-  return SUCCESS;
-}
-
-Status Session::Clear() {
-  if (session_ != nullptr) {
-    session_->UnloadModel(graph_id_);
-    session_->FinalizeEnv();
-    session_ = nullptr;
-  }
-  return SUCCESS;
-}
 
 namespace {
 static const uint32_t uint32max = 0x7FFFFFFF;
@@ -174,11 +89,61 @@ class MSServiceImpl final : public MSService::Service {
   std::mutex mutex_;
 };
 
+static std::pair<struct evhttp *, struct event_base *> NewHttpServer() {
+  auto option_args = Options::Instance().GetArgs();
+  int32_t http_port = option_args->rest_api_port;
+  // init http server
+  event_init();
+  evthread_use_pthreads();
+  struct event_base *eb = event_base_new();
+  if (eb == nullptr) {
+    MSI_LOG(ERROR) << "Serving Error: RESTful server start failed, new http event failed";
+    std::cout << "Serving Error: RESTful server start failed, new http event failed" << std::endl;
+    return std::make_pair(nullptr, nullptr);
+  }
+  struct evhttp *http_server = evhttp_new(eb);
+  if (http_server == nullptr) {
+    MSI_LOG(ERROR) << "Serving Error: RESTful server start failed, create http server faild";
+    std::cout << "Serving Error: RESTful server start failed, create http server faild" << std::endl;
+    event_base_free(eb);
+    return std::make_pair(nullptr, nullptr);
+  }
+
+  struct sockaddr_in sin = {};
+  sin.sin_family = AF_INET;
+  sin.sin_port = htons(http_port);
+  auto listener =
+    evconnlistener_new_bind(eb, nullptr, nullptr, LEV_OPT_REUSEABLE | LEV_OPT_CLOSE_ON_EXEC | LEV_OPT_CLOSE_ON_FREE, -1,
+                            reinterpret_cast<struct sockaddr *>(&sin), sizeof(sin));
+
+  if (listener == nullptr) {
+    MSI_LOG_ERROR << "Serving Error: RESTful server start failed, create http listener faild, port " << http_port;
+    std::cout << "Serving Error: RESTful server start failed, create http listener faild, port " << http_port
+              << std::endl;
+    event_base_free(eb);
+    evhttp_free(http_server);
+    return std::make_pair(nullptr, nullptr);
+  }
+  auto bound = evhttp_bind_listener(http_server, listener);
+  if (bound == nullptr) {
+    MSI_LOG_ERROR << "Serving Error: RESTful server start failed, bind http listener to server faild, port "
+                  << http_port;
+    std::cout << "Serving Error: RESTful server start failed, bind http listener  to server faild, port " << http_port
+              << std::endl;
+    evconnlistener_free(listener);
+    event_base_free(eb);
+    evhttp_free(http_server);
+    return std::make_pair(nullptr, nullptr);
+  }
+  return std::make_pair(http_server, eb);
+}
+
 Status Server::BuildAndStart() {
   // handle exit signal
   signal(SIGINT, HandleSignal);
   signal(SIGTERM, HandleSignal);
   Status res;
+
   auto option_args = Options::Instance().GetArgs();
   std::string server_address = "0.0.0.0:" + std::to_string(option_args->grpc_port);
   std::string model_path = option_args->model_path;
@@ -187,17 +152,43 @@ Status Server::BuildAndStart() {
   auto device_id = option_args->device_id;
   res = Session::Instance().CreatDeviceSession(device_type, device_id);
   if (res != SUCCESS) {
-    MSI_LOG(ERROR) << "creat session failed";
+    MSI_LOG(ERROR) << "Serving Error: create inference session failed, device type  " << device_type << " device id "
+                   << device_id;
+    std::cout << "Serving Error: create inference session failed, device type  " << device_type << " device id "
+              << device_id << std::endl;
     ClearEnv();
     return res;
   }
   VersionController version_controller(option_args->poll_model_wait_seconds, model_path, model_name);
   res = version_controller.Run();
   if (res != SUCCESS) {
-    MSI_LOG(ERROR) << "load model failed";
+    MSI_LOG(ERROR) << "Serving Error: load model failed, model directory " << option_args->model_path << " model name "
+                   << option_args->model_name;
+    std::cout << "Serving Error: load model failed, model directory " << option_args->model_path << " model name "
+              << option_args->model_name << std::endl;
     ClearEnv();
     return res;
   }
+  auto http_server_new_ret = NewHttpServer();
+  struct evhttp *http_server = http_server_new_ret.first;
+  struct event_base *eb = http_server_new_ret.second;
+  if (http_server == nullptr || eb == nullptr) {
+    MSI_LOG(ERROR) << "Serving Error: RESTful server start failed";
+    std::cout << "Serving Error: RESTful server start failed" << std::endl;
+    ClearEnv();
+    return FAILED;
+  }
+  auto exit_http = [eb, http_server]() {
+    evhttp_free(http_server);
+    event_base_free(eb);
+  };
+  int32_t http_port = option_args->rest_api_port;
+  std::string http_addr = "0.0.0.0";
+
+  evhttp_set_timeout(http_server, 60);
+  evhttp_set_gencb(http_server, http_handler_msg, nullptr);
+
+  // grpc server
   MSServiceImpl ms_service;
   grpc::EnableDefaultHealthCheckService(true);
   grpc::reflection::InitProtoReflectionServerBuilderPlugin();
@@ -210,18 +201,39 @@ Status Server::BuildAndStart() {
   serverBuilder.RegisterService(&ms_service);
   std::unique_ptr<grpc::Server> server(serverBuilder.BuildAndStart());
   if (server == nullptr) {
-    MSI_LOG(ERROR) << "The serving server create failed";
+    MSI_LOG(ERROR) << "Serving Error: create server failed, gRPC address " << server_address << ", RESTful address "
+                   << http_addr << ":" << http_port << ", model directory " << option_args->model_path << " model name "
+                   << option_args->model_name << ", device type " << option_args->device_type << ", device id "
+                   << option_args->device_id;
+    std::cout << "Serving Error: create server failed, gRPC address " << server_address << ", RESTful address "
+              << http_addr << ":" << http_port << ", model directory " << option_args->model_path << " model name "
+              << option_args->model_name << ", device type " << option_args->device_type << ", device id "
+              << option_args->device_id << std::endl;
     ClearEnv();
+    exit_http();
     return FAILED;
   }
-  auto grpc_server_run = [&server]() { server->Wait(); };
-  std::thread serving_thread(grpc_server_run);
-  MSI_LOG(INFO) << "MS Serving listening on " << server_address;
+  auto grpc_server_run = [&server, &server_address]() {
+    MSI_LOG(INFO) << "MS Serving grpc listening on " << server_address;
+    std::cout << "Serving: MS Serving gRPC start success, listening on " << server_address << std::endl;
+    server->Wait();
+  };
+  auto http_server_run = [&eb, &http_addr, &http_port]() {
+    MSI_LOG(INFO) << "MS Serving restful listening on " << http_addr << ":" << http_port;
+    std::cout << "Serving: MS Serving RESTful start success, listening on " << http_addr << ":" << http_port
+              << std::endl;
+    event_base_dispatch(eb);
+  };
+  std::thread grpc_thread(grpc_server_run);
+  std::thread restful_thread(http_server_run);
   auto exit_future = exit_requested.get_future();
   exit_future.wait();
   ClearEnv();
   server->Shutdown();
-  serving_thread.join();
+  event_base_loopexit(eb, nullptr);
+  exit_http();
+  grpc_thread.join();
+  restful_thread.join();
   return SUCCESS;
 }
 }  // namespace serving

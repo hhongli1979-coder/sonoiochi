@@ -18,15 +18,13 @@
 import copy
 import numpy as np
 from ... import context
-from ..._c_expression import signature_rw as sig_rw
-from ..._c_expression import signature_kind as sig_kind
-from ..._c_expression import signature_dtype as sig_dtype
+from .. import signature as sig
 from ..._checkparam import Validator as validator
 from ..._checkparam import Rel
 from ...common import dtype as mstype
 from ...common.tensor import Tensor
 from .._utils import get_broadcast_shape
-from ..primitive import PrimitiveWithInfer, prim_attr_register, _run_op
+from ..primitive import PrimitiveWithInfer, PrimitiveWithCheck, prim_attr_register, _run_op
 
 
 def _infer_shape_reduce(x, axis, keep_dims, prim_name):
@@ -68,7 +66,7 @@ class _BinaryOp(PrimitiveWithInfer):
     Define binary operators.
     """
 
-    __mindspore_signature__ = (sig_dtype.T, sig_dtype.T)
+    __mindspore_signature__ = (sig.sig_dtype.T, sig.sig_dtype.T)
 
     @prim_attr_register
     def __init__(self):
@@ -119,9 +117,10 @@ class TensorAdd(_MathBinaryOp):
     """
     Adds two input tensors element-wise.
 
+    Inputs of `input_x` and `input_y` comply with the implicit type conversion rules to make the data types consistent.
     The inputs must be two tensors or one tensor and one scalar.
     When the inputs are two tensors,
-    both dtypes cannot be bool, and the shapes of them could be broadcast.
+    dtypes of them cannot be both bool, and the shapes of them could be broadcast.
     When the inputs are one tensor and one scalar,
     the scalar only could be a constant.
 
@@ -132,7 +131,7 @@ class TensorAdd(_MathBinaryOp):
           a bool when the first input is a tensor or a tensor whose data type is number or bool.
 
     Outputs:
-        Tensor, the shape is the same as the shape after broadcasting,
+        Tensor, the shape is the same as the one after broadcasting,
         and the data type is the one with high precision or high digits among the two inputs.
 
     Examples:
@@ -157,6 +156,13 @@ class AssignAdd(PrimitiveWithInfer):
     """
     Updates a `Parameter` by adding a value to it.
 
+    Inputs of `variable` and `value` comply with the implicit type conversion rules to make the data types consistent.
+    If they have different data types, lower priority data type will be converted to
+    relatively highest priority data type.
+    If `value` is a number, the number is automatically converted to Tensor,
+    and the data type is consistent with the Tensor data type involved in the operation.
+    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
+
     Inputs:
         - **variable** (Parameter) - The `Parameter`.
         - **value** (Union[numbers.Number, Tensor]) - The value to be added to the `variable`.
@@ -178,8 +184,8 @@ class AssignAdd(PrimitiveWithInfer):
         >>> net(value)
     """
     __mindspore_signature__ = (
-        ('variable', sig_rw.RW_WRITE, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('value', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T)
+        sig.make_sig('x', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('value', dtype=sig.sig_dtype.T)
     )
 
     @prim_attr_register
@@ -199,6 +205,13 @@ class AssignAdd(PrimitiveWithInfer):
 class AssignSub(PrimitiveWithInfer):
     """
     Updates a `Parameter` by subtracting a value from it.
+
+    Inputs of `variable` and `value` comply with the implicit type conversion rules to make the data types consistent.
+    If they have different data types, lower priority data type will be converted to
+    relatively highest priority data type.
+    If `value` is a number, the number is automatically converted to Tensor,
+    and the data type is consistent with the Tensor data type involved in the operation.
+    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
 
     Inputs:
         - **variable** (Parameter) - The `Parameter`.
@@ -222,8 +235,8 @@ class AssignSub(PrimitiveWithInfer):
     """
 
     __mindspore_signature__ = (
-        ('variable', sig_rw.RW_WRITE, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('value', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T)
+        sig.make_sig('variable', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('value', dtype=sig.sig_dtype.T)
     )
 
     @prim_attr_register
@@ -249,8 +262,8 @@ class _Reduce(PrimitiveWithInfer):
     """
 
     __mindspore_signature__ = (
-        ('input_x', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD),
-        ('axis', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, ()),
+        sig.make_sig('input_x'),
+        sig.make_sig('axis', default=())
     )
 
     @prim_attr_register
@@ -258,6 +271,7 @@ class _Reduce(PrimitiveWithInfer):
         """init Reduce"""
         validator.check_value_type('keep_dims', keep_dims, [bool], self.name)
         self.init_prim_io_names(inputs=['input_x', 'axis'], outputs=['y'])
+        self.add_prim_attr("io_format", "ND")
 
     def __call__(self, x, axis=()):
         args = [x, axis]
@@ -318,7 +332,7 @@ class ReduceMean(_Reduce):
         Tensor, has the same dtype as the 'input_x'.
 
         - If axis is (), and keep_dims is false,
-          the output is a 0-D tensor representing the sum of all elements in the input tensor.
+          the output is a 0-D tensor representing the mean of all elements in the input tensor.
         - If axis is int, set as 2, and keep_dims is false,
           the shape of output is :math:`(x_1, x_3, ..., x_R)`.
         - If axis is tuple(int), set as (2, 3), and keep_dims is false,
@@ -573,6 +587,7 @@ class CumProd(PrimitiveWithInfer):
         >>> op3 = P.CumProd(exclusive=True, reverse=True)
         >>> output = op3(input_x, 0) # output=[b * c, c, 1]
     """
+
     @prim_attr_register
     def __init__(self, exclusive=False, reverse=False):
         cls_name = self.name
@@ -626,6 +641,7 @@ class MatMul(PrimitiveWithInfer):
         cls_name = self.name
         validator.check_value_type("transpose_a", transpose_a, [bool], cls_name)
         validator.check_value_type("transpose_b", transpose_b, [bool], cls_name)
+        self.add_prim_attr("io_format", "ND")
 
     def check_shape_size(self, x, y):
         if len(x) != 2 or len(y) != 2:
@@ -671,12 +687,12 @@ class BatchMatMul(MatMul):
 
     `result[..., :, :] = tensor(a[..., :, :]) * tensor(b[..., :, :])`.
 
-    The two input tensors must have same rank and the rank must be `3` at least.
+    The two input tensors must have the same rank and the rank must be not less than `3`.
 
     Args:
-        transpose_a (bool): If True, `a` is transposed on the last two dimensions before multiplication.
+        transpose_a (bool): If True, the last two dimensions of `a` is transposed before multiplication.
             Default: False.
-        transpose_b (bool): If True, `b` is transposed on the last two dimensions before multiplication.
+        transpose_b (bool): If True, the last two dimensions of `b` is transposed before multiplication.
             Default: False.
 
     Inputs:
@@ -725,6 +741,7 @@ class CumSum(PrimitiveWithInfer):
     Inputs:
         - **input** (Tensor) - The input tensor to accumulate.
         - **axis**  (int) - The axis to accumulate the tensor's value. Only constant value is allowed.
+          Must be in the range [-rank(input), rank(input)).
 
     Outputs:
         Tensor, the shape of the output tensor is consistent with the input tensor's.
@@ -786,7 +803,7 @@ class AddN(PrimitiveWithInfer):
         >>> input_x = Tensor(np.array([1, 2, 3]), mindspore.float32)
         >>> input_y = Tensor(np.array([4, 5, 6]), mindspore.float32)
         >>> net(input_x, input_y, input_x, input_y)
-        Tensor([10, 14, 18], shape=(3,), dtype=mindspore.int32)
+        [10.0, 14.0, 18.0]
     """
 
     @prim_attr_register
@@ -842,11 +859,11 @@ class AccumulateNV2(PrimitiveWithInfer):
     """
     Computes accumulation of all input tensors element-wise.
 
-    AccumulateNV2 is like AddN with a significant difference: AccumulateNV2 won't
-    wait for all of its inputs to be ready before beginning to sum. That is to say,
-    AccumulateNV2 will be able to save memory when inputs are ready at different
-    times since minimum temporary storage is proportional to the output size rather
-    than the inputs size.
+    AccumulateNV2 is similar to AddN, but there is a significant difference
+    among them: AccumulateNV2 will not wait for all of its inputs to be ready
+    before summing. That is to say, AccumulateNV2 is able to save
+    memory when inputs are ready at different time since the minimum temporary
+    storage is proportional to the output size rather than the input size.
 
     Inputs:
         - **input_x** (Union(tuple[Tensor], list[Tensor])) - The input tuple or list
@@ -1054,9 +1071,10 @@ class Sub(_MathBinaryOp):
     """
     Subtracts the second input tensor from the first input tensor element-wise.
 
+    Inputs of `input_x` and `input_y` comply with the implicit type conversion rules to make the data types consistent.
     The inputs must be two tensors or one tensor and one scalar.
     When the inputs are two tensors,
-    both dtypes cannot be bool, and the shapes of them could be broadcast.
+    dtypes of them cannot be both bool, and the shapes of them could be broadcast.
     When the inputs are one tensor and one scalar,
     the scalar only could be a constant.
 
@@ -1067,7 +1085,7 @@ class Sub(_MathBinaryOp):
           a bool when the first input is a tensor or a tensor whose data type is number or bool.
 
     Outputs:
-        Tensor, the shape is the same as the shape after broadcasting,
+        Tensor, the shape is the same as the one after broadcasting,
         and the data type is the one with high precision or high digits among the two inputs.
 
     Examples:
@@ -1092,9 +1110,10 @@ class Mul(_MathBinaryOp):
     """
     Multiplies two tensors element-wise.
 
+    Inputs of `input_x` and `input_y` comply with the implicit type conversion rules to make the data types consistent.
     The inputs must be two tensors or one tensor and one scalar.
     When the inputs are two tensors,
-    both dtypes cannot be bool, and the shapes of them could be broadcast.
+    dtypes of them cannot be both bool, and the shapes of them could be broadcast.
     When the inputs are one tensor and one scalar,
     the scalar only could be a constant.
 
@@ -1105,7 +1124,7 @@ class Mul(_MathBinaryOp):
           a bool when the first input is a tensor or a tensor whose data type is number or bool.
 
     Outputs:
-        Tensor, the shape is the same as the shape after broadcasting,
+        Tensor, the shape is the same as the one after broadcasting,
         and the data type is the one with high precision or high digits among the two inputs.
 
     Examples:
@@ -1130,6 +1149,7 @@ class SquaredDifference(_MathBinaryOp):
     """
     Subtracts the second input tensor from the first input tensor element-wise and returns square of it.
 
+    Inputs of `input_x` and `input_y` comply with the implicit type conversion rules to make the data types consistent.
     The inputs must be two tensors or one tensor and one scalar.
     When the inputs are two tensors,
     dtypes of them cannot be both bool, and the shapes of them could be broadcast.
@@ -1144,7 +1164,7 @@ class SquaredDifference(_MathBinaryOp):
           float16, float32, int32 or bool.
 
     Outputs:
-        Tensor, the shape is the same as the shape after broadcasting,
+        Tensor, the shape is the same as the one after broadcasting,
         and the data type is the one with high precision or high digits among the two inputs.
 
     Examples:
@@ -1236,7 +1256,7 @@ class Rsqrt(PrimitiveWithInfer):
         return None
 
 
-class Sqrt(PrimitiveWithInfer):
+class Sqrt(PrimitiveWithCheck):
     """
     Returns square root of a tensor element-wise.
 
@@ -1258,12 +1278,8 @@ class Sqrt(PrimitiveWithInfer):
         """init Sqrt"""
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
 
-    def infer_shape(self, x_shape):
-        return x_shape
-
-    def infer_dtype(self, x_type):
+    def check_dtype(self, x_type):
         validator.check_tensor_type_same({"x": x_type}, mstype.number_type, self.name)
-        return x_type
 
     def infer_value(self, x):
         if x is not None:
@@ -1320,9 +1336,10 @@ class Pow(_MathBinaryOp):
     """
     Computes a tensor to the power of the second input.
 
+    Inputs of `input_x` and `input_y` comply with the implicit type conversion rules to make the data types consistent.
     The inputs must be two tensors or one tensor and one scalar.
     When the inputs are two tensors,
-    both dtypes cannot be bool, and the shapes of them could be broadcast.
+    dtypes of them cannot be both bool, and the shapes of them could be broadcast.
     When the inputs are one tensor and one scalar,
     the scalar only could be a constant.
 
@@ -1333,7 +1350,7 @@ class Pow(_MathBinaryOp):
           a bool when the first input is a tensor or a tensor whose data type is number or bool.
 
     Outputs:
-        Tensor, the shape is the same as the shape after broadcasting,
+        Tensor, the shape is the same as the one after broadcasting,
         and the data type is the one with high precision or high digits among the two inputs.
 
     Examples:
@@ -1605,9 +1622,10 @@ class Minimum(_MathBinaryOp):
     """
     Computes the element-wise minimum of input tensors.
 
+    Inputs of `input_x` and `input_y` comply with the implicit type conversion rules to make the data types consistent.
     The inputs must be two tensors or one tensor and one scalar.
     When the inputs are two tensors,
-    both dtypes cannot be bool, and the shapes of them could be broadcast.
+    dtypes of them cannot be both bool, and the shapes of them could be broadcast.
     When the inputs are one tensor and one scalar,
     the scalar only could be a constant.
 
@@ -1618,7 +1636,7 @@ class Minimum(_MathBinaryOp):
           a bool when the first input is a tensor or a tensor whose data type is number or bool.
 
     Outputs:
-        Tensor, the shape is the same as the shape after broadcasting,
+        Tensor, the shape is the same as the one after broadcasting,
         and the data type is the one with high precision or high digits among the two inputs.
 
     Examples:
@@ -1643,9 +1661,10 @@ class Maximum(_MathBinaryOp):
     """
     Computes the element-wise maximum of input tensors.
 
+    Inputs of `input_x` and `input_y` comply with the implicit type conversion rules to make the data types consistent.
     The inputs must be two tensors or one tensor and one scalar.
     When the inputs are two tensors,
-    both dtypes cannot be bool, and the shapes of them could be broadcast.
+    dtypes of them cannot be both bool, and the shapes of them could be broadcast.
     When the inputs are one tensor and one scalar,
     the scalar only could be a constant.
 
@@ -1656,7 +1675,7 @@ class Maximum(_MathBinaryOp):
           a bool when the first input is a tensor or a tensor whose data type is number or bool.
 
     Outputs:
-        Tensor, the shape is the same as the shape after broadcasting,
+        Tensor, the shape is the same as the one after broadcasting,
         and the data type is the one with high precision or high digits among the two inputs.
 
     Examples:
@@ -1681,9 +1700,10 @@ class RealDiv(_MathBinaryOp):
     """
     Divide the first input tensor by the second input tensor in floating-point type element-wise.
 
+    Inputs of `input_x` and `input_y` comply with the implicit type conversion rules to make the data types consistent.
     The inputs must be two tensors or one tensor and one scalar.
     When the inputs are two tensors,
-    both dtypes cannot be bool, and the shapes of them could be broadcast.
+    dtypes of them cannot be both bool, and the shapes of them could be broadcast.
     When the inputs are one tensor and one scalar,
     the scalar only could be a constant.
 
@@ -1694,7 +1714,7 @@ class RealDiv(_MathBinaryOp):
           a bool when the first input is a tensor or a tensor whose data type is number or bool.
 
     Outputs:
-        Tensor, the shape is the same as the shape after broadcasting,
+        Tensor, the shape is the same as the one after broadcasting,
         and the data type is the one with high precision or high digits among the two inputs.
 
     Examples:
@@ -1719,9 +1739,10 @@ class Div(_MathBinaryOp):
     """
     Computes the quotient of dividing the first input tensor by the second input tensor element-wise.
 
+    Inputs of `input_x` and `input_y` comply with the implicit type conversion rules to make the data types consistent.
     The inputs must be two tensors or one tensor and one scalar.
     When the inputs are two tensors,
-    both dtypes cannot be bool, and the shapes of them could be broadcast.
+    dtypes of them cannot be both bool, and the shapes of them could be broadcast.
     When the inputs are one tensor and one scalar,
     the scalar only could be a constant.
 
@@ -1733,7 +1754,7 @@ class Div(_MathBinaryOp):
           is a number or a bool, the second input should be a tensor whose data type is number or bool.
 
     Outputs:
-        Tensor, the shape is the same as the shape after broadcasting,
+        Tensor, the shape is the same as the one after broadcasting,
         and the data type is the one with high precision or high digits among the two inputs.
 
     Raises:
@@ -1744,6 +1765,7 @@ class Div(_MathBinaryOp):
         >>> input_y = Tensor(np.array([3.0, 2.0, 3.0]), mindspore.float32)
         >>> div = P.Div()
         >>> div(input_x, input_y)
+        [-1.3, 2.5, 2.0]
     """
 
     def infer_value(self, x, y):
@@ -1759,9 +1781,10 @@ class DivNoNan(_MathBinaryOp):
     """
     Computes a safe divide which returns 0 if the y is zero.
 
+    Inputs of `input_x` and `input_y` comply with the implicit type conversion rules to make the data types consistent.
     The inputs must be two tensors or one tensor and one scalar.
     When the inputs are two tensors,
-    both dtypes cannot be bool, and the shapes of them could be broadcast.
+    dtypes of them cannot be both bool, and the shapes of them could be broadcast.
     When the inputs are one tensor and one scalar,
     the scalar only could be a constant.
 
@@ -1772,7 +1795,7 @@ class DivNoNan(_MathBinaryOp):
           a bool when the first input is a tensor or a tensor whose data type is number or bool.
 
     Outputs:
-        Tensor, the shape is the same as the shape after broadcasting,
+        Tensor, the shape is the same as the one after broadcasting,
         and the data type is the one with high precision or high digits among the two inputs.
 
     Raises:
@@ -1801,9 +1824,10 @@ class FloorDiv(_MathBinaryOp):
     """
     Divide the first input tensor by the second input tensor element-wise and rounds down to the closest integer.
 
+    Inputs of `input_x` and `input_y` comply with the implicit type conversion rules to make the data types consistent.
     The inputs must be two tensors or one tensor and one scalar.
     When the inputs are two tensors,
-    both dtypes cannot be bool, and the shapes of them could be broadcast.
+    dtypes of them cannot be both bool, and the shapes of them could be broadcast.
     When the inputs are one tensor and one scalar,
     the scalar only could be a constant.
 
@@ -1814,7 +1838,7 @@ class FloorDiv(_MathBinaryOp):
           a bool when the first input is a tensor or a tensor whose data type is number or bool.
 
     Outputs:
-        Tensor, the shape is the same as the shape after broadcasting,
+        Tensor, the shape is the same as the one after broadcasting,
         and the data type is the one with high precision or high digits among the two inputs.
 
     Examples:
@@ -1831,6 +1855,7 @@ class TruncateDiv(_MathBinaryOp):
     Divide the first input tensor by the second input tensor element-wise for integer types, negative numbers will
     round fractional quantities towards zero.
 
+    Inputs of `input_x` and `input_y` comply with the implicit type conversion rules to make the data types consistent.
     The inputs must be two tensors or one tensor and one scalar.
     When the inputs are two tensors,
     dtypes of them cannot be both bool, and the shapes of them could be broadcast.
@@ -1844,7 +1869,7 @@ class TruncateDiv(_MathBinaryOp):
           a bool when the first input is a tensor or a tensor whose data type is number or bool.
 
     Outputs:
-        Tensor, the shape is the same as the shape after broadcasting,
+        Tensor, the shape is the same as the one after broadcasting,
         and the data type is the one with high precision or high digits among the two inputs.
 
     Examples:
@@ -1860,6 +1885,7 @@ class TruncateMod(_MathBinaryOp):
     """
     Returns element-wise remainder of division.
 
+    Inputs of `input_x` and `input_y` comply with the implicit type conversion rules to make the data types consistent.
     The inputs must be two tensors or one tensor and one scalar.
     When the inputs are two tensors,
     dtypes of them cannot be both bool, and the shapes of them could be broadcast.
@@ -1873,7 +1899,7 @@ class TruncateMod(_MathBinaryOp):
           a bool when the first input is a tensor or a tensor whose data type is number or bool.
 
     Outputs:
-        Tensor, the shape is the same as the shape after broadcasting,
+        Tensor, the shape is the same as the one after broadcasting,
         and the data type is the one with high precision or high digits among the two inputs.
 
     Examples:
@@ -1889,6 +1915,7 @@ class Mod(_MathBinaryOp):
     """
     Computes the remainder of dividing the first input tensor by the second input tensor element-wise.
 
+    Inputs of `input_x` and `input_y` comply with the implicit type conversion rules to make the data types consistent.
     The inputs must be two tensors or one tensor and one scalar. When the inputs are two tensors,
     both dtypes cannot be bool, and the shapes of them could be broadcast. When the inputs are one tensor
     and one scalar, the scalar only could be a constant.
@@ -1900,7 +1927,7 @@ class Mod(_MathBinaryOp):
           the second input should be a tensor whose data type is number.
 
     Outputs:
-        Tensor, the shape is the same as the shape after broadcasting,
+        Tensor, the shape is the same as the one after broadcasting,
         and the data type is the one with high precision or high digits among the two inputs.
 
     Raises:
@@ -1954,9 +1981,10 @@ class FloorMod(_MathBinaryOp):
     """
     Compute element-wise remainder of division.
 
+    Inputs of `input_x` and `input_y` comply with the implicit type conversion rules to make the data types consistent.
     The inputs must be two tensors or one tensor and one scalar.
     When the inputs are two tensors,
-    both dtypes cannot be bool, and the shapes of them could be broadcast.
+    dtypes of them cannot be both bool , and the shapes of them could be broadcast.
     When the inputs are one tensor and one scalar,
     the scalar only could be a constant.
 
@@ -1967,7 +1995,7 @@ class FloorMod(_MathBinaryOp):
           a bool when the first input is a tensor or a tensor whose data type is number or bool.
 
     Outputs:
-        Tensor, the shape is the same as the shape after broadcasting,
+        Tensor, the shape is the same as the one after broadcasting,
         and the data type is the one with high precision or high digits among the two inputs.
 
     Examples:
@@ -2012,6 +2040,7 @@ class Xdivy(_MathBinaryOp):
     """
     Divide the first input tensor by the second input tensor element-wise. Returns zero when `x` is zero.
 
+    Inputs of `input_x` and `input_y` comply with the implicit type conversion rules to make the data types consistent.
     The inputs must be two tensors or one tensor and one scalar.
     When the inputs are two tensors,
     dtypes of them cannot be both bool, and the shapes of them could be broadcast.
@@ -2025,7 +2054,7 @@ class Xdivy(_MathBinaryOp):
           a bool when the first input is a tensor or a tensor whose data type is float16, float32 or bool.
 
     Outputs:
-        Tensor, the shape is the same as the shape after broadcasting,
+        Tensor, the shape is the same as the one after broadcasting,
         and the data type is the one with high precision or high digits among the two inputs.
 
     Examples:
@@ -2045,6 +2074,7 @@ class Xlogy(_MathBinaryOp):
     Computes first input tensor multiplied by the logarithm of second input tensor element-wise.
     Returns zero when `x` is zero.
 
+    Inputs of `input_x` and `input_y` comply with the implicit type conversion rules to make the data types consistent.
     The inputs must be two tensors or one tensor and one scalar.
     When the inputs are two tensors,
     dtypes of them cannot be both bool, and the shapes of them could be broadcast.
@@ -2059,14 +2089,14 @@ class Xlogy(_MathBinaryOp):
           The value must be positive.
 
     Outputs:
-        Tensor, the shape is the same as the shape after broadcasting,
+        Tensor, the shape is the same as the one after broadcasting,
         and the data type is the one with high precision or high digits among the two inputs.
 
     Examples:
         >>> input_x = Tensor(np.array([-5, 0, 4]), mindspore.float32)
-        >>> input_y = Tensor(np.array([2， 2， 2]), mindspore.float32)
+        >>> input_y = Tensor(np.array([2, 2, 2]), mindspore.float32)
         >>> xlogy = P.Xlogy()
-        >>> Xlogy(input_x, input_y)
+        >>> xlogy(input_x, input_y)
         [-3.465736, 0.0, 2.7725887]
     """
 
@@ -2076,7 +2106,7 @@ class Xlogy(_MathBinaryOp):
 
 class Acosh(PrimitiveWithInfer):
     """
-    Compute inverse hyperbolic cosine of x element-wise.
+    Compute inverse hyperbolic cosine of the input element-wise.
 
     Inputs:
         - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
@@ -2133,7 +2163,7 @@ class Cosh(PrimitiveWithInfer):
 
 class Asinh(PrimitiveWithInfer):
     """
-    Compute inverse hyperbolic sine of x element-wise.
+    Compute inverse hyperbolic sine of the input element-wise.
 
     Inputs:
         - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
@@ -2208,18 +2238,19 @@ class Equal(_LogicBinaryOp):
     """
     Computes the equivalence between two tensors element-wise.
 
+    Inputs of `input_x` and `input_y` comply with the implicit type conversion rules to make the data types consistent.
     The inputs must be two tensors or one tensor and one scalar.
     When the inputs are two tensors, the shapes of them could be broadcast.
     When the inputs are one tensor and one scalar, the scalar only could be a constant.
 
     Inputs:
-        - **input_x** (Union[Tensor, Number, bool]) - The first input is a number or
-          a bool or a tensor whose data type is number or bool.
-        - **input_y** (Union[Tensor, Number, bool]) - The second input is a number or
-          a bool when the first input is a tensor or a tensor whose data type is number or bool.
+        - **input_x** (Union[Tensor, Number]) - The first input is a number or
+          a tensor whose data type is number.
+        - **input_y** (Union[Tensor, Number]) - The second input is a number
+          when the first input is a tensor or a tensor whose data type is number.
 
     Outputs:
-        Tensor, the shape is the same as the shape after broadcasting,and the data type is bool.
+        Tensor, the shape is the same as the one after broadcasting,and the data type is bool.
 
     Examples:
         >>> input_x = Tensor(np.array([1, 2, 3]), mindspore.float32)
@@ -2240,7 +2271,12 @@ class Equal(_LogicBinaryOp):
 
 class ApproximateEqual(_LogicBinaryOp):
     """
-    Returns the truth value of abs(x1-x2) < tolerance element-wise.
+    Returns true if abs(x1-x2) is smaller than tolerance element-wise, otherwise false.
+
+    Inputs of `x1` and `x2` comply with the implicit type conversion rules to make the data types consistent.
+    If they have different data types, lower priority data type will be converted to
+    relatively highest priority data type.
+    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
 
     Args:
         tolerance (float): The maximum deviation that two elements can be considered equal. Default: 1e-05.
@@ -2280,7 +2316,7 @@ class EqualCount(PrimitiveWithInfer):
     """
     Computes the number of the same elements of two tensors.
 
-    The two input tensors should have same data type and shape.
+    The two input tensors should have the same data type and shape.
 
     Inputs:
         - **input_x** (Tensor) - The first input tensor.
@@ -2317,6 +2353,7 @@ class NotEqual(_LogicBinaryOp):
     """
     Computes the non-equivalence of two tensors element-wise.
 
+    Inputs of `input_x` and `input_y` comply with the implicit type conversion rules to make the data types consistent.
     The inputs must be two tensors or one tensor and one scalar.
     When the inputs are two tensors, the shapes of them could be broadcast.
     When the inputs are one tensor and one scalar, the scalar only could be a constant.
@@ -2328,7 +2365,7 @@ class NotEqual(_LogicBinaryOp):
           a bool when the first input is a tensor or a tensor whose data type is number or bool.
 
     Outputs:
-        Tensor, the shape is the same as the shape after broadcasting,and the data type is bool.
+        Tensor, the shape is the same as the one after broadcasting,and the data type is bool.
 
     Examples:
         >>> input_x = Tensor(np.array([1, 2, 3]), mindspore.float32)
@@ -2351,9 +2388,10 @@ class Greater(_LogicBinaryOp):
     """
     Computes the boolean value of :math:`x > y` element-wise.
 
+    Inputs of `input_x` and `input_y` comply with the implicit type conversion rules to make the data types consistent.
     The inputs must be two tensors or one tensor and one scalar.
     When the inputs are two tensors,
-    both dtypes cannot be bool, and the shapes of them could be broadcast.
+    dtypes of them cannot be both bool, and the shapes of them could be broadcast.
     When the inputs are one tensor and one scalar,
     the scalar only could be a constant.
 
@@ -2364,7 +2402,7 @@ class Greater(_LogicBinaryOp):
           a bool when the first input is a tensor or a tensor whose data type is number or bool.
 
     Outputs:
-        Tensor, the shape is the same as the shape after broadcasting,and the data type is bool.
+        Tensor, the shape is the same as the one after broadcasting,and the data type is bool.
 
     Examples:
         >>> input_x = Tensor(np.array([1, 2, 3]), mindspore.int32)
@@ -2373,6 +2411,7 @@ class Greater(_LogicBinaryOp):
         >>> greater(input_x, input_y)
         [False, True, False]
     """
+
     def infer_value(self, x, y):
         if x is not None and y is not None:
             x = x.asnumpy()
@@ -2386,9 +2425,10 @@ class GreaterEqual(_LogicBinaryOp):
     """
     Computes the boolean value of :math:`x >= y` element-wise.
 
+    Inputs of `input_x` and `input_y` comply with the implicit type conversion rules to make the data types consistent.
     The inputs must be two tensors or one tensor and one scalar.
     When the inputs are two tensors,
-    both dtypes cannot be bool, and the shapes of them could be broadcast.
+    dtypes of them cannot be both bool, and the shapes of them could be broadcast.
     When the inputs are one tensor and one scalar,
     the scalar only could be a constant.
 
@@ -2399,7 +2439,7 @@ class GreaterEqual(_LogicBinaryOp):
           a bool when the first input is a tensor or a tensor whose data type is number or bool.
 
     Outputs:
-        Tensor, the shape is the same as the shape after broadcasting,and the data type is bool.
+        Tensor, the shape is the same as the one after broadcasting,and the data type is bool.
 
     Examples:
         >>> input_x = Tensor(np.array([1, 2, 3]), mindspore.int32)
@@ -2408,6 +2448,7 @@ class GreaterEqual(_LogicBinaryOp):
         >>> greater_equal(input_x, input_y)
         [True, True, False]
     """
+
     def infer_value(self, x, y):
         if x is not None and y is not None:
             x = x.asnumpy()
@@ -2421,9 +2462,10 @@ class Less(_LogicBinaryOp):
     """
     Computes the boolean value of :math:`x < y` element-wise.
 
+    Inputs of `input_x` and `input_y` comply with the implicit type conversion rules to make the data types consistent.
     The inputs must be two tensors or one tensor and one scalar.
     When the inputs are two tensors,
-    both dtypes cannot be bool, and the shapes of them could be broadcast.
+    dtypes of them cannot be both bool, and the shapes of them could be broadcast.
     When the inputs are one tensor and one scalar,
     the scalar only could be a constant.
 
@@ -2434,7 +2476,7 @@ class Less(_LogicBinaryOp):
           a bool when the first input is a tensor or a tensor whose data type is number or bool.
 
     Outputs:
-        Tensor, the shape is the same as the shape after broadcasting,and the data type is bool.
+        Tensor, the shape is the same as the one after broadcasting,and the data type is bool.
 
     Examples:
         >>> input_x = Tensor(np.array([1, 2, 3]), mindspore.int32)
@@ -2443,6 +2485,7 @@ class Less(_LogicBinaryOp):
         >>> less(input_x, input_y)
         [False, False, True]
     """
+
     def infer_value(self, x, y):
         if x is not None and y is not None:
             x = x.asnumpy()
@@ -2456,9 +2499,10 @@ class LessEqual(_LogicBinaryOp):
     """
     Computes the boolean value of :math:`x <= y` element-wise.
 
+    Inputs of `input_x` and `input_y` comply with the implicit type conversion rules to make the data types consistent.
     The inputs must be two tensors or one tensor and one scalar.
     When the inputs are two tensors,
-    both dtypes cannot be bool, and the shapes of them could be broadcast.
+    dtypes of them cannot be both bool , and the shapes of them could be broadcast.
     When the inputs are one tensor and one scalar,
     the scalar only could be a constant.
 
@@ -2469,7 +2513,7 @@ class LessEqual(_LogicBinaryOp):
           a bool when the first input is a tensor or a tensor whose data type is number or bool.
 
     Outputs:
-        Tensor, the shape is the same as the shape after broadcasting,and the data type is bool.
+        Tensor, the shape is the same as the one after broadcasting,and the data type is bool.
 
     Examples:
         >>> input_x = Tensor(np.array([1, 2, 3]), mindspore.int32)
@@ -2478,6 +2522,7 @@ class LessEqual(_LogicBinaryOp):
         >>> less_equal(input_x, input_y)
         [True, False, True]
     """
+
     def infer_value(self, x, y):
         if x is not None and y is not None:
             x = x.asnumpy()
@@ -2521,6 +2566,7 @@ class LogicalAnd(_LogicBinaryOp):
     """
     Computes the "logical AND" of two tensors element-wise.
 
+    Inputs of `input_x` and `input_y` comply with the implicit type conversion rules to make the data types consistent.
     The inputs must be two tensors or one tensor and one bool.
     When the inputs are two tensors, the shapes of them could be broadcast,
     and the data types of them should be bool.
@@ -2533,7 +2579,7 @@ class LogicalAnd(_LogicBinaryOp):
           a tensor whose data type is bool.
 
     Outputs:
-        Tensor, the shape is the same as the shape after broadcasting, and the data type is bool.
+        Tensor, the shape is the same as the one after broadcasting, and the data type is bool.
 
     Examples:
         >>> input_x = Tensor(np.array([True, False, True]), mindspore.bool_)
@@ -2551,6 +2597,7 @@ class LogicalOr(_LogicBinaryOp):
     """
     Computes the "logical OR" of two tensors element-wise.
 
+    Inputs of `input_x` and `input_y` comply with the implicit type conversion rules to make the data types consistent.
     The inputs must be two tensors or one tensor and one bool.
     When the inputs are two tensors, the shapes of them could be broadcast,
     and the data types of them should be bool.
@@ -2563,7 +2610,7 @@ class LogicalOr(_LogicBinaryOp):
           a tensor whose data type is bool.
 
     Outputs:
-        Tensor, the shape is the same as the shape after broadcasting,and the data type is bool.
+        Tensor, the shape is the same as the one after broadcasting,and the data type is bool.
 
     Examples:
         >>> input_x = Tensor(np.array([True, False, True]), mindspore.bool_)
@@ -3112,13 +3159,13 @@ class Tan(PrimitiveWithInfer):
 
 class Atan(PrimitiveWithInfer):
     """
-    Computes the trignometric inverse tangent of x element-wise.
+    Computes the trigonometric inverse tangent of the input element-wise.
 
     Inputs:
         - **input_x** (Tensor): The input tensor.
 
     Outputs:
-        A Tensor. Has the same type as x.
+        A Tensor, has the same type as the input.
 
     Examples:
         >>> input_x = Tensor(np.array([1.047, 0.785]), mindspore.float32)
@@ -3143,13 +3190,13 @@ class Atan(PrimitiveWithInfer):
 
 class Atanh(PrimitiveWithInfer):
     """
-    Computes inverse hyperbolic tangent of x element-wise.
+    Computes inverse hyperbolic tangent of the input element-wise.
 
     Inputs:
         - **input_x** (Tensor): The input tensor.
 
     Outputs:
-        A Tensor. Has the same type as x.
+        A Tensor, has the same type as the input.
 
     Examples:
         >>> input_x = Tensor(np.array([1.047, 0.785]), mindspore.float32)
@@ -3177,12 +3224,17 @@ class Atan2(_MathBinaryOp):
     It returns :math:`\theta\ \in\ [-\pi, \pi]`
     such that :math:`x = r*\sin(\theta), y = r*\cos(\theta)`, where :math:`r = \sqrt{x^2 + y^2}`.
 
+    Inputs of `input_x` and `input_y` comply with the implicit type conversion rules to make the data types consistent.
+    If they have different data types, lower priority data type will be converted to
+    relatively highest priority data type.
+    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
+
     Inputs:
         - **input_x** (Tensor) - The input tensor.
         - **input_y** (Tensor) - The input tensor.
 
     Outputs:
-        Tensor, the shape is the same as the shape after broadcasting,and the data type is same as `input_x`.
+        Tensor, the shape is the same as the one after broadcasting,and the data type is same as `input_x`.
 
     Examples:
          >>> input_x = Tensor(np.array([[0, 1]]), mindspore.float32)
@@ -3233,6 +3285,12 @@ class BitwiseAnd(_BitwiseBinaryOp):
     """
     Returns bitwise `and` of two tensors element-wise.
 
+    Inputs of `input_x1` and `input_x2` comply with the implicit type conversion rules to
+    make the data types consistent.
+    If they have different data types, lower priority data type will be converted to
+    relatively highest priority data type.
+    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
+
     Inputs:
         - **input_x1** (Tensor) - The input tensor with int16, int32 or uint16 data type.
         - **input_x2** (Tensor) - The input tensor with same type as the `input_x1`.
@@ -3253,6 +3311,12 @@ class BitwiseOr(_BitwiseBinaryOp):
     """
     Returns bitwise `or` of two tensors element-wise.
 
+    Inputs of `input_x1` and `input_x2` comply with the implicit type conversion rules to
+    make the data types consistent.
+    If they have different data types, lower priority data type will be converted to
+    relatively highest priority data type.
+    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
+
     Inputs:
         - **input_x1** (Tensor) - The input tensor with int16, int32 or uint16 data type.
         - **input_x2** (Tensor) - The input tensor with same type as the `input_x1`.
@@ -3272,6 +3336,12 @@ class BitwiseOr(_BitwiseBinaryOp):
 class BitwiseXor(_BitwiseBinaryOp):
     """
     Returns bitwise `xor` of two tensors element-wise.
+
+    Inputs of `input_x1` and `input_x2` comply with the implicit type conversion rules to
+    make the data types consistent.
+    If they have different data types, lower priority data type will be converted to
+    relatively highest priority data type.
+    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
 
     Inputs:
         - **input_x1** (Tensor) - The input tensor with int16, int32 or uint16 data type.

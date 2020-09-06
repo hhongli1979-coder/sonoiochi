@@ -25,9 +25,12 @@ class ClassWrap:
     def __init__(self, cls):
         self._cls = cls
         self.bnn_loss_file = None
+        self.__doc__ = cls.__doc__
+        self.__name__ = cls.__name__
+        self.__bases__ = cls.__bases__
 
-    def __call__(self, backbone, loss_fn, backbone_factor, kl_factor):
-        obj = self._cls(backbone, loss_fn, backbone_factor, kl_factor)
+    def __call__(self, backbone, loss_fn, dnn_factor, bnn_factor):
+        obj = self._cls(backbone, loss_fn, dnn_factor, bnn_factor)
         bnn_with_loss = obj()
         self.bnn_loss_file = obj.bnn_loss_file
         return bnn_with_loss
@@ -65,6 +68,16 @@ class WithBNNLossCell:
     """
 
     def __init__(self, backbone, loss_fn, dnn_factor=1, bnn_factor=1):
+        if isinstance(dnn_factor, bool) or not isinstance(dnn_factor, (int, float)):
+            raise TypeError('The type of `dnn_factor` should be `int` or `float`')
+        if dnn_factor < 0:
+            raise ValueError('The value of `dnn_factor` should >= 0')
+
+        if isinstance(bnn_factor, bool) or not isinstance(bnn_factor, (int, float)):
+            raise TypeError('The type of `bnn_factor` should be `int` or `float`')
+        if bnn_factor < 0:
+            raise ValueError('The value of `bnn_factor` should >= 0')
+
         self.backbone = backbone
         self.loss_fn = loss_fn
         self.dnn_factor = dnn_factor

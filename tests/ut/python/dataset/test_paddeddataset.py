@@ -1,8 +1,13 @@
+from io import BytesIO
+import copy
 import os
 import numpy as np
 import pytest
 import mindspore.dataset as ds
 from mindspore.mindrecord import FileWriter
+import mindspore.dataset.transforms.vision.c_transforms as V_C
+from PIL import Image
+
 FILES_NUM = 4
 CV_FILE_NAME = "../data/mindrecord/imagenet.mindrecord"
 CV_DIR_NAME = "../data/mindrecord/testImageNetData"
@@ -47,7 +52,7 @@ def test_TFRecord_Padded():
         testsampler = ds.DistributedSampler(num_shards=shard_num, shard_id=i, shuffle=False, num_samples=None)
         concat_ds.use_sampler(testsampler)
         shard_list = []
-        for item in concat_ds.create_dict_iterator():
+        for item in concat_ds.create_dict_iterator(num_epochs=1):
             shard_list.append(len(item['image']))
         verify_list.append(shard_list)
     assert verify_list == result_list
@@ -69,7 +74,7 @@ def test_GeneratorDataSet_Padded():
         distributed_sampler = ds.DistributedSampler(num_shards=shard_num, shard_id=i, shuffle=False, num_samples=None)
         data3.use_sampler(distributed_sampler)
         tem_list = []
-        for ele in data3.create_dict_iterator():
+        for ele in data3.create_dict_iterator(num_epochs=1):
             tem_list.append(ele['col1'][0])
         verify_list.append(tem_list)
 
@@ -93,7 +98,7 @@ def test_Reapeat_afterPadded():
     ds3.use_sampler(testsampler)
     repeat_num = 2
     ds3 = ds3.repeat(repeat_num)
-    for item in ds3.create_dict_iterator():
+    for item in ds3.create_dict_iterator(num_epochs=1):
         verify_list.append(len(item['image']))
 
     assert verify_list == result_list * repeat_num
@@ -135,7 +140,7 @@ def test_Unevenly_distributed():
         tem_list = []
         testsampler = ds.DistributedSampler(num_shards=numShard, shard_id=i, shuffle=False, num_samples=None)
         ds3.use_sampler(testsampler)
-        for item in ds3.create_dict_iterator():
+        for item in ds3.create_dict_iterator(num_epochs=1):
             tem_list.append(len(item['image']))
         verify_list.append(tem_list)
     assert verify_list == result_list
@@ -159,7 +164,7 @@ def test_three_datasets_connected():
         distributed_sampler = ds.DistributedSampler(num_shards=shard_num, shard_id=i, shuffle=False, num_samples=None)
         data4.use_sampler(distributed_sampler)
         tem_list = []
-        for ele in data4.create_dict_iterator():
+        for ele in data4.create_dict_iterator(num_epochs=1):
             tem_list.append(ele['col1'][0])
         verify_list.append(tem_list)
 
@@ -197,7 +202,7 @@ def test_raise_error():
         ds3.use_sampler(testsampler)
         assert excinfo.type == 'ValueError'
 
-def test_imagefolden_padded():
+def test_imagefolder_padded():
     DATA_DIR = "../data/dataset/testPK/data"
     data = ds.ImageFolderDatasetV2(DATA_DIR)
 
@@ -215,10 +220,68 @@ def test_imagefolden_padded():
     assert sum([1 for _ in data3]) == 10
     verify_list = []
 
-    for ele in data3.create_dict_iterator():
+    for ele in data3.create_dict_iterator(num_epochs=1):
         verify_list.append(len(ele['image']))
     assert verify_list[8] == 1
     assert verify_list[9] == 6
+
+def test_imagefolder_padded_with_decode():
+    num_shards = 5
+    count = 0
+    for shard_id in range(num_shards):
+        DATA_DIR = "../data/dataset/testPK/data"
+        data = ds.ImageFolderDatasetV2(DATA_DIR)
+
+        white_io = BytesIO()
+        Image.new('RGB', (224, 224), (255, 255, 255)).save(white_io, 'JPEG')
+        padded_sample = {}
+        padded_sample['image'] = np.array(bytearray(white_io.getvalue()), dtype='uint8')
+        padded_sample['label'] = np.array(-1, np.int32)
+
+        white_samples = [padded_sample, padded_sample, padded_sample, padded_sample]
+        data2 = ds.PaddedDataset(white_samples)
+        data3 = data + data2
+
+        testsampler = ds.DistributedSampler(num_shards=num_shards, shard_id=shard_id, shuffle=False, num_samples=None)
+        data3.use_sampler(testsampler)
+        data3 = data3.map(input_columns="image", operations=V_C.Decode())
+        shard_sample_count = 0
+        for ele in data3.create_dict_iterator(num_epochs=1):
+            print("label: {}".format(ele['label']))
+            count += 1
+            shard_sample_count += 1
+        assert shard_sample_count in (9, 10)
+    assert count == 48
+
+def test_imagefolder_padded_with_decode_and_get_dataset_size():
+    num_shards = 5
+    count = 0
+    for shard_id in range(num_shards):
+        DATA_DIR = "../data/dataset/testPK/data"
+        data = ds.ImageFolderDatasetV2(DATA_DIR)
+
+        white_io = BytesIO()
+        Image.new('RGB', (224, 224), (255, 255, 255)).save(white_io, 'JPEG')
+        padded_sample = {}
+        padded_sample['image'] = np.array(bytearray(white_io.getvalue()), dtype='uint8')
+        padded_sample['label'] = np.array(-1, np.int32)
+
+        white_samples = [padded_sample, padded_sample, padded_sample, padded_sample]
+        data2 = ds.PaddedDataset(white_samples)
+        data3 = data + data2
+
+        testsampler = ds.DistributedSampler(num_shards=num_shards, shard_id=shard_id, shuffle=False, num_samples=None)
+        data3.use_sampler(testsampler)
+        shard_dataset_size = data3.get_dataset_size()
+        data3 = data3.map(input_columns="image", operations=V_C.Decode())
+        shard_sample_count = 0
+        for ele in data3.create_dict_iterator(num_epochs=1):
+            print("label: {}".format(ele['label']))
+            count += 1
+            shard_sample_count += 1
+        assert shard_sample_count in (9, 10)
+        assert shard_dataset_size == shard_sample_count
+    assert count == 48
 
 def test_more_shard_padded():
     result_list = []
@@ -235,7 +298,7 @@ def test_more_shard_padded():
         tem_list = []
         testsampler = ds.DistributedSampler(num_shards=numShard, shard_id=i, shuffle=False, num_samples=None)
         data3.use_sampler(testsampler)
-        for item in data3.create_dict_iterator():
+        for item in data3.create_dict_iterator(num_epochs=1):
             tem_list.append(item['col1'])
         vertifyList.append(tem_list)
 
@@ -261,7 +324,7 @@ def test_more_shard_padded():
         tem_list = []
         testsampler = ds.DistributedSampler(num_shards=numShard, shard_id=i, shuffle=False, num_samples=None)
         ds3.use_sampler(testsampler)
-        for item in ds3.create_dict_iterator():
+        for item in ds3.create_dict_iterator(num_epochs=1):
             tem_list.append(len(item['image']))
         vertifyList1.append(tem_list)
 
@@ -345,11 +408,66 @@ def test_Mindrecord_Padded(remove_mindrecord_file):
         testsampler = ds.DistributedSampler(num_shards=shard_num, shard_id=i, shuffle=False, num_samples=None)
         ds2.use_sampler(testsampler)
         tem_list = []
-        for ele in ds2.create_dict_iterator():
+        for ele in ds2.create_dict_iterator(num_epochs=1):
             tem_list.append(int(ele['file_name'].tostring().decode().lstrip('image_').rstrip('.jpg')))
         result_list.append(tem_list)
     assert result_list == verify_list
 
+def test_clue_padded_and_skip_with_0_samples():
+    """
+    Test num_samples param of CLUE dataset
+    """
+    TRAIN_FILE = '../data/dataset/testCLUE/afqmc/train.json'
+
+    data = ds.CLUEDataset(TRAIN_FILE, task='AFQMC', usage='train')
+    count = 0
+    for _ in data.create_dict_iterator(num_epochs=1):
+        count += 1
+    assert count == 3
+
+    data_copy1 = copy.deepcopy(data)
+
+    sample = {"label": np.array(1, np.string_),
+              "sentence1": np.array(1, np.string_),
+              "sentence2": np.array(1, np.string_)}
+    samples = [sample]
+    padded_ds = ds.PaddedDataset(samples)
+    dataset = data + padded_ds
+    testsampler = ds.DistributedSampler(num_shards=2, shard_id=1, shuffle=False, num_samples=None)
+    dataset.use_sampler(testsampler)
+    assert dataset.get_dataset_size() == 2
+    count = 0
+    for data in dataset.create_dict_iterator(num_epochs=1):
+        count += 1
+    assert count == 2
+
+    dataset = dataset.skip(count=2)    # dataset2 has none samples
+    count = 0
+    for data in dataset.create_dict_iterator(num_epochs=1):
+        count += 1
+    assert count == 0
+
+    with pytest.raises(ValueError, match="There is no samples in the "):
+        dataset = dataset.concat(data_copy1)
+        count = 0
+        for data in dataset.create_dict_iterator(num_epochs=1):
+            count += 1
+        assert count == 2
+
+def test_celeba_padded():
+    data = ds.CelebADataset("../data/dataset/testCelebAData/")
+
+    padded_samples = [{'image': np.zeros(1, np.uint8), 'attr': np.zeros(1, np.uint32)}]
+    padded_ds = ds.PaddedDataset(padded_samples)
+    data = data + padded_ds
+    dis_sampler = ds.DistributedSampler(num_shards=2, shard_id=1, shuffle=False, num_samples=None)
+    data.use_sampler(dis_sampler)
+    data = data.repeat(2)
+
+    count = 0
+    for _ in data.create_dict_iterator():
+        count = count + 1
+    assert count == 2
 
 if __name__ == '__main__':
     test_TFRecord_Padded()

@@ -15,8 +15,7 @@
 
 """Operators for gradients."""
 
-from ..._c_expression import signature_rw as sig_rw
-from ..._c_expression import signature_kind as sig_kind
+from .. import signature as sig
 from ..primitive import Primitive, PrimitiveWithInfer, prim_attr_register
 from ..._checkparam import Validator as validator, Rel
 from .._utils import get_concat_offset
@@ -489,6 +488,22 @@ class FusedBatchNormGrad(Primitive):
 
     def __call__(self, dy, x, scale, save_mean, save_inv_variance):
         raise NotImplementedError
+
+
+class FusedBatchNormGradEx(PrimitiveWithInfer):
+    """Gradients of FusedBatchNormEx operation."""
+
+    @prim_attr_register
+    def __init__(self, epsilon=0.0, momentum=0.1):
+        self.init_prim_io_names(inputs=['dy', 'x', 'scale', 'save_mean', 'save_inv_variance', 'reserve'],
+                                outputs=['dx', 'bn_scale', 'bn_bias'])
+        self.add_prim_attr('data_format', "NCHW")
+
+    def infer_shape(self, y_backprop_shape, x_shape, scale_shape, save_mean_shape, save_variance_shape, reserve_shape):
+        return (x_shape, scale_shape, scale_shape)
+
+    def infer_dtype(self, y_backprop_type, x_type, scale_type, save_mean_type, save_variance_type, reserve_type):
+        return (x_type, scale_type, scale_type)
 
 
 class UniqueGrad(Primitive):
@@ -1109,7 +1124,7 @@ class ResizeBilinearGrad(PrimitiveWithInfer):
         return orig_shape
 
     def infer_dtype(self, dout_dtype, orig_type):
-        return dout_dtype
+        return orig_type
 
 
 class ResizeNearestNeighborGrad(PrimitiveWithInfer):
@@ -1258,7 +1273,7 @@ class SmoothL1LossGrad(PrimitiveWithInfer):
     """Computes gradient for prediction on SmoothL1Loss."""
 
     @prim_attr_register
-    def __init__(self, sigma=1.0):
+    def __init__(self, beta=1.0):
         pass
 
     def infer_shape(self, prediction, target, dloss):
@@ -1484,7 +1499,7 @@ class RefToEmbed(Primitive):
         >>>         return key, self.weight
     """
     __mindspore_signature__ = (
-        ('variable', sig_rw.RW_REF, sig_kind.KIND_POSITIONAL_KEYWORD),
+        sig.make_sig('variable', sig.sig_rw.RW_REF),
     )
 
     @prim_attr_register
@@ -1521,6 +1536,7 @@ class BasicLSTMCellCStateGrad(PrimitiveWithInfer):
     def __init__(self, forget_bias, activation):
         self.forget_bias = validator.check_value_type("forget_bias", forget_bias, [float], self.name)
         self.activation = validator.check_string("activation", activation, ['tanh'], self.name)
+        self.add_prim_attr("io_format", "ND")
 
     def infer_shape(self, c_shape, dht_shape, dct_shape, it_shape, jt_shape, ft_shape, ot_shape, tanhct_shape):
         # dhy and dcy should be same shape
@@ -1570,7 +1586,7 @@ class BasicLSTMCellWeightGrad(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self):
-        pass
+        self.add_prim_attr("io_format", "HWCN")
 
     def infer_shape(self, x_shape, h_shape, dgate_shape):
         validator.check_integer("x rank", len(x_shape), 2, Rel.EQ, self.name)
@@ -1579,8 +1595,10 @@ class BasicLSTMCellWeightGrad(PrimitiveWithInfer):
         validator.check("h_shape[0]", h_shape[0], "x_shape[0]", x_shape[0], Rel.EQ, self.name)
         validator.check("dgate_shape[0]", dgate_shape[0], "h_shape[0]", h_shape[0], Rel.EQ, self.name)
         validator.check("dgate_shape[1]", dgate_shape[1], "4*h_shape[1]", 4 * h_shape[1], Rel.EQ, self.name)
-        dw_shape = (dgate_shape[1], x_shape[1] + h_shape[1], 1, 1)
-        db_shape = (dgate_shape[1], 1, 1, 1)
+        input_size = x_shape[1]
+        hidden_size = h_shape[1]
+        dw_shape = (input_size + hidden_size, 4 * hidden_size)
+        db_shape = (4 * hidden_size,)
         return (dw_shape, db_shape)
 
     def infer_dtype(self, x_dtype, h_dtype, dgate_dtype):
@@ -1600,13 +1618,17 @@ class BasicLSTMCellInputGrad(PrimitiveWithInfer):
     def __init__(self, keep_prob):
         self.keep_prob = validator.check_value_type("keep_prob", keep_prob, [float], self.name)
         self.keep_prob = validator.check_number_range("keep_prob", keep_prob, 0.0, 1.0, Rel.INC_BOTH, self.name)
+        self.add_prim_attr("io_format", "ND")
 
     def infer_shape(self, dgate_shape, w_shape):
         validator.check_integer("dgate rank", len(dgate_shape), 2, Rel.EQ, self.name)
-        validator.check_integer("w rank", len(w_shape), 4, Rel.EQ, self.name)
-        validator.check("dgate_shape[1]", dgate_shape[1], "w_shape[0]", w_shape[0], Rel.EQ, self.name)
-        dxt_shape = (dgate_shape[0], w_shape[1] - w_shape[0] // 4)
-        dht_shape = (dgate_shape[0], dgate_shape[1] // 4)
+        validator.check_integer("w rank", len(w_shape), 2, Rel.EQ, self.name)
+        validator.check("dgate_shape[1]", dgate_shape[1], "w_shape[1]", w_shape[1], Rel.EQ, self.name)
+        batch_size = dgate_shape[0]
+        hidden_size = dgate_shape[1] // 4
+        input_size = w_shape[0] - hidden_size
+        dxt_shape = (batch_size, input_size)
+        dht_shape = (batch_size, hidden_size)
         return (dxt_shape, dht_shape)
 
     def infer_dtype(self, dgate_dtype, w_dtype):

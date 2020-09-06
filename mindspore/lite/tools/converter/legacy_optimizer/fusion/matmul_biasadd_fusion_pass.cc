@@ -22,7 +22,6 @@
 #include "tools/converter/legacy_optimizer/fusion/matmul_biasadd_fusion_pass.h"
 #include "utils/log_adapter.h"
 #include "securec/include/securec.h"
-// #include "utils/log_adapter.h"
 #include "tools/common/graph_util.h"
 #include "include/errorcode.h"
 #include "schema/inner/model_generated.h"
@@ -108,7 +107,6 @@ STATUS MatMulBiasAddFusionPass::DoFusion(MetaGraphT *graph, const std::string &p
   transA = matMulNode->primitive->value.AsMatMul()->transposeA;
   transB = matMulNode->primitive->value.AsMatMul()->transposeB;
   MS_ASSERT(matMulNode->primitive->value.value != nullptr);
-  delete (matMulNode->primitive->value.value);
   matMulNode->primitive->value.type = schema::PrimitiveType_FullConnection;
   matMulNode->primitive->value.value = fcAttr.release();
 
@@ -135,11 +133,6 @@ STATUS MatMulBiasAddFusionPass::DoFusion(MetaGraphT *graph, const std::string &p
 STATUS MatMulBiasAddFusionPass::InsertTransposeNode(MetaGraphT *graph, const std::shared_ptr<Path> &matMulPath) {
   MS_ASSERT(graph != nullptr);
   MS_ASSERT(matMulPath != nullptr);
-  auto &matMulNode = graph->nodes.at(matMulPath->nodeIdx);
-  MS_ASSERT(graph->allTensors.size() > matMulNode->inputIndex.at(0));
-  MS_ASSERT(graph->allTensors.size() > matMulNode->inputIndex.at(2));
-  const auto &tensorA = graph->allTensors.at(matMulNode->inputIndex.at(0));
-  const auto &tensorB = graph->allTensors.at(matMulNode->inputIndex.at(1));
 
   std::vector<size_t> insertNodeIdxList;
   if (transA) {
@@ -208,9 +201,8 @@ STATUS MatMulBiasAddFusionPass::AddFullConnectionBiasTensor(const std::shared_pt
     return RET_ERROR;
   }
   if (!biasDims.empty() && biasDims.size() != BIASADD_WEIGHT_SHAPE_SIZE) {
-    MS_LOG(ERROR)
-      << "BiasAdd bias tensor should has one dimension, current number of dimension %zu. or bias tensor is a scaler";
-    //   biasDims.size());
+    MS_LOG(ERROR) << "BiasAdd bias tensor should has one dimension, current number of dimension " << biasDims.size()
+                  << ". or bias tensor is a scaler";
     return RET_ERROR;
   }
   // add biasTensor to matmul

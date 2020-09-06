@@ -19,7 +19,7 @@
 #include "mindspore/core/utils/log_adapter.h"
 #include "common/common_test.h"
 #include "mindspore/lite/src/common/file_utils.h"
-#include "mindspore/lite/src/runtime/kernel/arm/nnacl/pack.h"
+#include "mindspore/lite/nnacl/pack.h"
 
 namespace mindspore {
 class TestPack : public mindspore::CommonTest {
@@ -47,8 +47,8 @@ void InitConvParamPack(ConvParameter *conv_param) {
   conv_param->dilation_h_ = 1;
   conv_param->dilation_w_ = 1;
 
-  conv_param->pad_h_ = 1;
-  conv_param->pad_w_ = 1;
+  conv_param->pad_u_ = 1;
+  conv_param->pad_l_ = 1;
 }
 
 TEST_F(TestPack, PackInputFp32) {
@@ -138,7 +138,6 @@ TEST_F(TestPack, PackWeightFp32) {
 
 #ifdef ENABLE_FP16
 TEST_F(TestPack, PackInputFp16) {
-  // todo
   size_t input_size;
   std::string input_path = "./test_data/conv/convfp32_input_1_28_28_3.bin";
   auto input_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(input_path.c_str(), &input_size));

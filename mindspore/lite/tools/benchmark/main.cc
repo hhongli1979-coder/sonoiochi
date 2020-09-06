@@ -15,6 +15,10 @@
  */
 
 #include "tools/benchmark/benchmark.h"
+#include "include/version.h"
 
-int main(int argc, const char **argv) { return mindspore::lite::RunBenchmark(argc, argv); }
+int main(int argc, const char **argv) {
+  MS_LOG(INFO) << mindspore::lite::Version();
+  return mindspore::lite::RunBenchmark(argc, argv);
+}
 

@@ -26,7 +26,7 @@ from mindspore.common import dtype as mstype
 from mindspore.common.parameter import Parameter
 from mindspore.communication.management import get_group_size
 from mindspore.nn.wrap.grad_reducer import DistributedGradReducer
-from mindspore.train.parallel_utils import ParallelMode
+from mindspore.context import ParallelMode
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
 from .tinybert_model import BertModel, TinyBertModel, BertModelCLS
 
@@ -218,8 +218,7 @@ class BertTrainWithLossScaleCell(nn.Cell):
         self.network = network
         self.weights = optimizer.parameters
         self.optimizer = optimizer
-        self.grad = C.GradOperation('grad',
-                                    get_by_list=True,
+        self.grad = C.GradOperation(get_by_list=True,
                                     sens_param=True)
         self.reducer_flag = False
         self.allreduce = P.AllReduce()
@@ -310,8 +309,7 @@ class BertTrainCell(nn.Cell):
         self.weights = optimizer.parameters
         self.optimizer = optimizer
         self.sens = sens
-        self.grad = C.GradOperation('grad',
-                                    get_by_list=True,
+        self.grad = C.GradOperation(get_by_list=True,
                                     sens_param=True)
         self.reducer_flag = False
         self.parallel_mode = context.get_auto_parallel_context("parallel_mode")
@@ -320,7 +318,7 @@ class BertTrainCell(nn.Cell):
         self.grad_reducer = F.identity
         self.degree = 1
         if self.reducer_flag:
-            mean = context.get_auto_parallel_context("mirror_mean")
+            mean = context.get_auto_parallel_context("gradients_mean")
             self.degree = get_group_size()
             self.grad_reducer = DistributedGradReducer(optimizer.parameters, mean, self.degree)
         self.cast = P.Cast()
@@ -474,8 +472,7 @@ class BertEvaluationWithLossScaleCell(nn.Cell):
         self.network = network
         self.weights = optimizer.parameters
         self.optimizer = optimizer
-        self.grad = C.GradOperation('grad',
-                                    get_by_list=True,
+        self.grad = C.GradOperation(get_by_list=True,
                                     sens_param=True)
         self.reducer_flag = False
         self.allreduce = P.AllReduce()
@@ -562,8 +559,7 @@ class BertEvaluationCell(nn.Cell):
         self.weights = optimizer.parameters
         self.optimizer = optimizer
         self.sens = sens
-        self.grad = C.GradOperation('grad',
-                                    get_by_list=True,
+        self.grad = C.GradOperation(get_by_list=True,
                                     sens_param=True)
         self.reducer_flag = False
         self.parallel_mode = context.get_auto_parallel_context("parallel_mode")
@@ -572,7 +568,7 @@ class BertEvaluationCell(nn.Cell):
         self.grad_reducer = F.identity
         self.degree = 1
         if self.reducer_flag:
-            mean = context.get_auto_parallel_context("mirror_mean")
+            mean = context.get_auto_parallel_context("gradients_mean")
             self.degree = get_group_size()
             self.grad_reducer = DistributedGradReducer(optimizer.parameters, mean, self.degree)
         self.is_distributed = (self.parallel_mode != ParallelMode.STAND_ALONE)

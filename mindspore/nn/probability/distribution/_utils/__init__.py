@@ -16,6 +16,7 @@
 Distribution operation utility functions.
 """
 from .utils import *
+from .custom_ops import *
 
 __all__ = [
     'convert_to_batch',
@@ -27,4 +28,10 @@ __all__ = [
     'check_scalar_from_param',
     'check_prob',
     'check_type',
+    'exp_generic',
+    'expm1_generic',
+    'log_generic',
+    'log1p_generic',
+    'erf_generic',
+    'erfc_generic',
 ]

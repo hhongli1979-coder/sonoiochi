@@ -19,7 +19,8 @@ namespace mindspore {
 namespace dataset {
 namespace gnn {
 
-Feature::Feature(FeatureType type_name, std::shared_ptr<Tensor> value) : type_name_(type_name), value_(value) {}
+Feature::Feature(FeatureType type_name, std::shared_ptr<Tensor> value, bool is_shared_memory)
+    : type_name_(type_name), value_(value), is_shared_memory_(is_shared_memory) {}
 
 }  // namespace gnn
 }  // namespace dataset

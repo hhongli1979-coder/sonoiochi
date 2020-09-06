@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_OPENCL_SUBGRAPH_OPENCL_KENEL_H_
-#define MINDSPORE_LITE_SRC_BACKEND_OPENCL_SUBGRAPH_OPENCL_KENEL_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_OPENCL_KERNEL_SUBGRAPH_OPENCL_KENEL_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_OPENCL_KERNEL_SUBGRAPH_OPENCL_KENEL_H_
 
 #include <vector>
 #include "src/runtime/kernel/opencl/opencl_kernel.h"
@@ -45,11 +45,27 @@ class SubGraphOpenCLKernel : public SubGraphKernel {
   int Run() override;
   int UnInit();
 
+ protected:
+  int UpdateTensorDataType();
+  int MallocTensorWithReuse();
+  int GenToFormatOp(const std::vector<lite::tensor::Tensor *> &in_tensors,
+                    const std::vector<std::vector<kernel::LiteKernel *>> in_kernels,
+                    std::vector<lite::tensor::Tensor *> *out_tensors,
+                    std::vector<OpenCLToFormatParameter *> *out_parameters, std::vector<LiteKernel *> *out_convert_ops,
+                    OpenCLMemType mem_type);
+  int GetKernelFromToTensor(const std::vector<lite::tensor::Tensor *> &in_tensors,
+                            const std::vector<kernel::LiteKernel *> &in_kernels,
+                            std::vector<std::vector<kernel::LiteKernel *>> *out_kernels, bool is_from);
+
  private:
-  SubGraphOpenCLParameter *subgraph_ocl_parameter_;
   lite::opencl::OpenCLAllocator *allocator_;
+  std::vector<lite::tensor::Tensor *> in_convert_tensors_;
+  std::vector<lite::tensor::Tensor *> out_convert_tensors_;
+  std::vector<OpenCLToFormatParameter *> in_parameters_;
+  std::vector<OpenCLToFormatParameter *> out_parameters_;
+  std::vector<LiteKernel *> in_convert_ops_;
+  std::vector<LiteKernel *> out_convert_ops_;
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_OPENCL_SUBGRAPH_OPENCL_KERNEL_H_
-
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_OPENCL_KERNEL_SUBGRAPH_OPENCL_KERNEL_H_

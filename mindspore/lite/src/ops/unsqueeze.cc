@@ -14,14 +14,47 @@
  * limitations under the License.
  */
 
-#include "src/ops/ops.h"
+#include "src/ops/unsqueeze.h"
 #include "include/errorcode.h"
 #include "utils/log_adapter.h"
 #include "src/ir/tensor.h"
 
-namespace mindspore::lite {
+namespace mindspore {
+namespace lite {
+#ifdef PRIMITIVE_WRITEABLE
+std::vector<int> Unsqueeze::GetAxis() const { return this->primitive_->value.AsUnsqueeze()->axis; }
+
+void Unsqueeze::SetAxis(const std::vector<int> &axis) { this->primitive_->value.AsUnsqueeze()->axis = axis; }
+
+#else
+bool predicate(int n) { return n != 1; }
+std::vector<int> Unsqueeze::GetAxis() const {
+  auto fb_vector = this->primitive_->value_as_Unsqueeze()->axis();
+  return std::vector<int>(fb_vector->begin(), fb_vector->end());
+}
+int Unsqueeze::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) {
+  MS_ASSERT(nullptr != primitive);
+  MS_ASSERT(nullptr != fbb);
+  auto attr = primitive->value_as_Unsqueeze();
+  if (attr == nullptr) {
+    MS_LOG(ERROR) << "value_as_Unsqueeze return nullptr";
+    return RET_ERROR;
+  }
+  std::vector<int32_t> axis;
+  if (attr->axis() != nullptr) {
+    for (int i = 0; i < static_cast<int>(attr->axis()->size()); i++) {
+      axis.push_back(attr->axis()->data()[i]);
+    }
+  }
+  auto val_offset = schema::CreateUnsqueezeDirect(*fbb, &axis);
+  auto prim_offset = schema::CreatePrimitive(*fbb, schema::PrimitiveType_Unsqueeze, val_offset.o);
+  fbb->Finish(prim_offset);
+  return RET_OK;
+}
+#endif
+
 int Unsqueeze::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) {
-  MS_ASSERT(this->primitive != nullptr);
+  MS_ASSERT(this->primitive_ != nullptr);
   auto input = inputs_.front();
   MS_ASSERT(input != nullptr);
   auto output = outputs_.front();
@@ -32,13 +65,17 @@ int Unsqueeze::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<ten
   if (outputs_.size() != kSingleNum) {
     MS_LOG(ERROR) << "output size is invalid";
   }
-  auto unsqueeze_prim = this->primitive->value_as_Unsqueeze();
-  auto dims = unsqueeze_prim->axis()->data();
+  output->set_data_type(input->data_type());
+  output->SetFormat(input->GetFormat());
+  if (!GetInferFlag()) {
+    return RET_OK;
+  }
+
+  auto dims = GetAxis();
   auto in_shape = input->shape();
   auto in_rank = in_shape.size();
-  auto dim_rank = unsqueeze_prim->axis()->size();
+  auto dim_rank = GetAxis().size();
   std::vector<int> out_shape;
-
   if (dim_rank == 0) {
     for (auto d : in_shape) {
       if (d != 1) {
@@ -47,10 +84,10 @@ int Unsqueeze::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<ten
     }
   } else {
     auto sz = in_rank + dim_rank;
-    int in_itr = 0;
-    int ax_itr = 0;
-    for (int i = 0; i < sz; i++) {
-      if (ax_itr < dim_rank && dims[ax_itr] == i) {
+    size_t in_itr = 0;
+    size_t ax_itr = 0;
+    for (size_t i = 0; i < sz; i++) {
+      if (ax_itr < dim_rank && dims[ax_itr] == static_cast<int>(i)) {
         out_shape.emplace_back(1);
         ax_itr++;
       } else if (ax_itr < dim_rank && dims[ax_itr] + sz == i) {
@@ -64,10 +101,8 @@ int Unsqueeze::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<ten
       }
     }
   }
-
-  output->SetFormat(input->GetFormat());
   output->set_shape(out_shape);
-  output->set_data_type(input->data_type());
   return RET_OK;
 }
-}  // namespace mindspore::lite
+}  // namespace lite
+}  // namespace mindspore

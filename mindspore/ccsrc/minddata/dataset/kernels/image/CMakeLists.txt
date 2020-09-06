@@ -4,9 +4,11 @@ add_subdirectory(soft_dvpp)
 add_library(kernels-image OBJECT
     affine_op.cc
     auto_contrast_op.cc
+    bounding_box.cc
     center_crop_op.cc
     crop_op.cc
     cut_out_op.cc
+    cutmix_batch_op.cc
     decode_op.cc
     equalize_op.cc
     hwc_to_chw_op.cc
@@ -16,6 +18,7 @@ add_library(kernels-image OBJECT
     mixup_batch_op.cc
     normalize_op.cc
     pad_op.cc
+    posterize_op.cc
     random_affine_op.cc
     random_color_adjust_op.cc
     random_crop_decode_resize_op.cc
@@ -26,6 +29,7 @@ add_library(kernels-image OBJECT
     random_horizontal_flip_op.cc
     random_horizontal_flip_with_bbox_op.cc
     bounding_box_augment_op.cc
+    random_posterize_op.cc
     random_resize_op.cc
     random_rotation_op.cc
     random_select_subpolicy_op.cc
@@ -34,7 +38,6 @@ add_library(kernels-image OBJECT
     random_vertical_flip_with_bbox_op.cc
     random_sharpness_op.cc
     rescale_op.cc
-    resize_bilinear_op.cc
     resize_op.cc
     rgba_to_bgr_op.cc
     rgba_to_rgb_op.cc

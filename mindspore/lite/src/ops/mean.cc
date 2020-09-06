@@ -14,12 +14,47 @@
  * limitations under the License.
  */
 
-#include "src/ops/ops.h"
-#include "include/errorcode.h"
-#include "utils/log_adapter.h"
-#include "src/ir/tensor.h"
+#include "src/ops/mean.h"
 
-namespace mindspore::lite {
+namespace mindspore {
+namespace lite {
+#ifdef PRIMITIVE_WRITEABLE
+std::vector<int> Mean::GetAxis() const { return this->primitive_->value.AsMean()->axis; }
+bool Mean::GetKeepDims() const { return this->primitive_->value.AsMean()->keepDims; }
+
+void Mean::SetAxis(const std::vector<int> &axis) { this->primitive_->value.AsMean()->axis = axis; }
+void Mean::SetKeepDims(bool keep_dims) { this->primitive_->value.AsMean()->keepDims = keep_dims; }
+
+#else
+
+std::vector<int> Mean::GetAxis() const {
+  auto fb_vector = this->primitive_->value_as_Mean()->axis();
+  return std::vector<int>(fb_vector->begin(), fb_vector->end());
+}
+bool Mean::GetKeepDims() const { return this->primitive_->value_as_Mean()->keepDims(); }
+
+int Mean::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) {
+  MS_ASSERT(nullptr != primitive);
+  MS_ASSERT(nullptr != fbb);
+  auto attr = primitive->value_as_Mean();
+  if (attr == nullptr) {
+    MS_LOG(ERROR) << "value_as_Mean return nullptr";
+    return RET_ERROR;
+  }
+  std::vector<int32_t> axis;
+  if (attr->axis() != nullptr) {
+    for (int i = 0; i < static_cast<int>(attr->axis()->size()); i++) {
+      axis.push_back(attr->axis()->data()[i]);
+    }
+  }
+  auto val_offset = schema::CreateMeanDirect(*fbb, &axis, attr->keepDims());
+  auto prim_offset = schema::CreatePrimitive(*fbb, schema::PrimitiveType_Mean, val_offset.o);
+  fbb->Finish(prim_offset);
+  return RET_OK;
+}
+
+#endif
+
 namespace {
 constexpr size_t kInputSize = 1;
 constexpr size_t kOutputSize = 1;
@@ -33,19 +68,24 @@ int Mean::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::
   if (input == nullptr || output == nullptr) {
     return RET_NULL_PTR;
   }
-  if (this->primitive == nullptr) {
+  output->set_data_type(input->data_type());
+  output->SetFormat(input->GetFormat());
+  if (!GetInferFlag()) {
+    return RET_OK;
+  }
+  if (this->primitive_ == nullptr) {
     return RET_NULL_PTR;
   }
-  auto mean_prim = this->primitive->value_as_Mean();
-  bool keep_dims = static_cast<bool>(mean_prim->keepDims());
+
+  bool keep_dims = static_cast<bool>(GetKeepDims());
   std::vector<int> in_shape = input->shape();
   std::vector<int> out_shape;
-  const auto &axes = mean_prim->axis();
-  auto num_axes = axes->size();
+  const auto &axes = GetAxis();
+  auto num_axes = axes.size();
   // reduce on all axes
   if (num_axes == 0) {
     if (keep_dims) {
-      for (auto i = 0; i < in_shape.size(); i++) {
+      for (size_t i = 0; i < in_shape.size(); i++) {
         out_shape.push_back(1);
       }
     }
@@ -53,12 +93,11 @@ int Mean::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::
     output->set_data_type(input->data_type());
     return RET_OK;
   }
-
   // reduce on selected axes
   for (size_t i = 0; i < in_shape.size(); i++) {
     bool reduce_axis = false;
-    for (int idx = 0; idx < num_axes; ++idx) {
-      if (static_cast<size_t>((*axes)[idx]) == i) {
+    for (size_t idx = 0; idx < num_axes; ++idx) {
+      if (static_cast<size_t>(axes[idx]) == i) {
         reduce_axis = true;
         break;
       }
@@ -72,8 +111,7 @@ int Mean::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::
     }
   }
   output->set_shape(out_shape);
-  output->set_data_type(input->data_type());
-  output->SetFormat(input->GetFormat());
   return RET_OK;
 }
-}  // namespace mindspore::lite
+}  // namespace lite
+}  // namespace mindspore

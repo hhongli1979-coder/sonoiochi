@@ -17,7 +17,7 @@
 #include "src/runtime/kernel/arm/fp32/softmax.h"
 #include <string.h>
 #include <vector>
-#include "src/runtime/kernel/arm/nnacl/fp32/softmax.h"
+#include "nnacl/fp32/softmax.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
@@ -48,10 +48,6 @@ int SoftmaxCPUKernel::ReSize() {
   }
   auto n_dim = softmax_param_->n_dim_;
   auto axis = softmax_param_->axis_;
-  if (axis == -1) {
-    softmax_param_->axis_ += n_dim;
-    axis = softmax_param_->axis_;
-  }
   auto in_shape = in_tensors_.front()->shape();
   int out_plane_size = 1;
   for (int i = 0; i < axis; ++i) {
@@ -61,6 +57,8 @@ int SoftmaxCPUKernel::ReSize() {
   for (int i = axis + 1; i < n_dim; i++) {
     in_plane_size *= in_shape[i];
   }
+  in_plane_size_ = in_plane_size;
+  out_plane_size_ = out_plane_size;
   if (sum_data_ != nullptr) {
     free(sum_data_);
   }
@@ -69,7 +67,6 @@ int SoftmaxCPUKernel::ReSize() {
     MS_LOG(ERROR) << "malloc data for softmax fail!";
     return RET_ERROR;
   }
-  memset(sum_data_, 0, out_plane_size * in_plane_size * sizeof(float));
   return RET_OK;
 }
 
@@ -79,6 +76,7 @@ int SoftmaxCPUKernel::Run() {
     MS_LOG(ERROR) << "Prepare fail!ret: " << ret;
     return RET_ERROR;
   }
+  memset(sum_data_, 0, in_plane_size_ * out_plane_size_ * sizeof(float));
   auto input_ptr = reinterpret_cast<float *>(in_tensors_.at(kInputIndex)->Data());
   auto output_ptr = reinterpret_cast<float *>(out_tensors_.at(kOutputIndex)->Data());
   Softmax(input_ptr, output_ptr, sum_data_, softmax_param_);

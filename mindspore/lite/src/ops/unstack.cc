@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2019-2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,23 +14,54 @@
  * limitations under the License.
  */
 
-#include "src/ops/ops.h"
-#include "include/errorcode.h"
-#include "utils/log_adapter.h"
-#include "src/ir/tensor.h"
+#include "src/ops/unstack.h"
 
-namespace mindspore::lite {
+namespace mindspore {
+namespace lite {
+#ifdef PRIMITIVE_WRITEABLE
+int Unstack::GetNum() const { return this->primitive_->value.AsUnstack()->num; }
+int Unstack::GetAxis() const { return this->primitive_->value.AsUnstack()->axis; }
+
+void Unstack::SetNum(int num) { this->primitive_->value.AsUnstack()->num = num; }
+void Unstack::SetAxis(int axis) { this->primitive_->value.AsUnstack()->axis = axis; }
+
+#else
+
+int Unstack::GetNum() const { return this->primitive_->value_as_Unstack()->num(); }
+int Unstack::GetAxis() const { return this->primitive_->value_as_Unstack()->axis(); }
+int Unstack::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) {
+  MS_ASSERT(nullptr != primitive);
+  MS_ASSERT(nullptr != fbb);
+  auto attr = primitive->value_as_Unstack();
+  if (attr == nullptr) {
+    MS_LOG(ERROR) << "value_as_Unstack return nullptr";
+    return RET_ERROR;
+  }
+  auto val_offset = schema::CreateUnstack(*fbb, attr->num(), attr->axis());
+  auto prim_offset = schema::CreatePrimitive(*fbb, schema::PrimitiveType_Unstack, val_offset.o);
+  fbb->Finish(prim_offset);
+  return RET_OK;
+}
+#endif
+
 int Unstack::InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) {
   auto input = inputs.at(0);
   MS_ASSERT(input != nullptr);
   auto input_shape = input->shape();
-  auto prim = this->primitive->value_as_Unstack();
-  int axis = prim->axis() < 0 ? prim->axis() + input_shape.size() : prim->axis();
+
+  auto axis = GetAxis() < 0 ? GetAxis() + input_shape.size() : GetAxis();
   if (axis < 0 || axis >= input_shape.size()) {
-    MS_LOG(ERROR) << "Invalid axis " << prim->axis();
+    MS_LOG(ERROR) << "Invalid axis " << GetAxis();
     return RET_PARAM_INVALID;
   }
-
+  for (auto &out : outputs) {
+    MS_ASSERT(out != nullptr);
+    out->set_data_type(input->data_type());
+    out->SetFormat(input->GetFormat());
+  }
+  if (!GetInferFlag()) {
+    return RET_OK;
+  }
   std::vector<int> output_shape;
   for (size_t i = 0; i < input_shape.size(); ++i) {
     if (i != axis) {
@@ -40,9 +71,8 @@ int Unstack::InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor
   for (auto &out : outputs) {
     MS_ASSERT(out != nullptr);
     out->set_shape(output_shape);
-    out->set_data_type(input->data_type());
-    out->SetFormat(input->GetFormat());
   }
   return RET_OK;
 }
-}  // namespace mindspore::lite
+}  // namespace lite
+}  // namespace mindspore

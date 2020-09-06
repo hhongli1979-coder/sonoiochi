@@ -25,6 +25,7 @@
 #include "abstract/utils.h"
 #include "utils/ms_context.h"
 #include "utils/symbolic.h"
+#include "utils/shape_utils.h"
 
 namespace mindspore {
 namespace abstract {
@@ -50,7 +51,7 @@ AbstractBasePtr InferImplEnvGetItem(const AnalysisEnginePtr &, const PrimitivePt
 
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  bool enable_sparse = context->enable_sparse();
+  bool enable_sparse = context->get_param<bool>(MS_CTX_ENABLE_SPARSE);
   if (enable_sparse && dflt->isa<AbstractTensor>()) {
     auto dflt_tensor = dflt->cast<AbstractTensorPtr>();
     return std::make_shared<AbstractUndetermined>(dflt_tensor->element()->Clone(), dflt_tensor->shape()->Clone());
@@ -113,17 +114,8 @@ AbstractBasePtr InferImplMakeRef(const AnalysisEnginePtr &, const PrimitivePtr &
     MS_LOG(EXCEPTION) << "make_ref evaluator requires 3 parameters, while the input size is " << args_spec_list.size()
                       << ".";
   }
-  TypePtr type = args_spec_list[0]->GetTypeTrack();
-  ValuePtr tensor_target_v = args_spec_list[2]->BuildValue();
-  if (type->type_id() != kObjectTypeRefKey) {
-    MS_LOG(EXCEPTION) << "First input of make_ref should be a RefKey but a " << type->ToString();
-  }
-  auto need_cast = !tensor_target_v->isa<None>();
-  if (need_cast && !tensor_target_v->isa<Type>()) {
-    MS_LOG(EXCEPTION) << "Third input of make_ref should be a Type but a " << tensor_target_v->ToString();
-  }
-  TypePtr cast_target = tensor_target_v->cast<TypePtr>();
-  return std::make_shared<AbstractRef>(args_spec_list[0], args_spec_list[1], need_cast, cast_target);
+  auto tensor = args_spec_list[1]->cast<abstract::AbstractTensorPtr>();
+  return std::make_shared<AbstractRef>(args_spec_list[0], tensor);
 }
 
 AbstractBasePtr InferImplGetRefKey(const AnalysisEnginePtr &, const PrimitivePtr &,
@@ -224,7 +216,7 @@ AbstractBasePtr InferImplMakeRowTensor(const AnalysisEnginePtr &, const Primitiv
   auto dense_shape_value = dense_shape->BuildValue()->cast<ValueTuplePtr>();
   MS_EXCEPTION_IF_NULL(dense_shape_value);
   auto shp = dense_shape_value->value();
-  std::vector<int> dense_shape_vec;
+  ShapeVector dense_shape_vec;
   (void)std::transform(std::begin(shp), std::end(shp), std::back_inserter(dense_shape_vec),
                        [](const ValuePtr &e) -> int {
                          auto elem = GetValue<int>(e);
@@ -318,7 +310,7 @@ AbstractBasePtr InferImplMakeSparseTensor(const AnalysisEnginePtr &, const Primi
   auto dense_shape_value = dense_shape->BuildValue()->cast<ValueTuplePtr>();
   MS_EXCEPTION_IF_NULL(dense_shape_value);
   auto shp = dense_shape_value->value();
-  std::vector<int> dense_shape_vec;
+  ShapeVector dense_shape_vec;
   (void)std::transform(std::begin(shp), std::end(shp), std::back_inserter(dense_shape_vec),
                        [](const ValuePtr &e) -> int {
                          auto elem = GetValue<int>(e);

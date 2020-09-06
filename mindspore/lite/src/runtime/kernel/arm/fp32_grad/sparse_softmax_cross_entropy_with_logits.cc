@@ -14,8 +14,10 @@
  * limitations under the License.
  */
 
+#include <math.h>
 #include "src/kernel_registry.h"
-#include "src/runtime/kernel/arm/nnacl/fp32/softmax.h"
+#include "nnacl/softmax_parameter.h"
+#include "nnacl/fp32/softmax.h"
 #include "src/runtime/kernel/arm/fp32_grad/sparse_softmax_cross_entropy_with_logits.h"
 #include "include/errorcode.h"
 
@@ -45,8 +47,8 @@ void SparseSoftmaxCrossEntropyWithLogitsCPUKernel::ForwardPostExecute(const int 
   output[0] = total_loss / param->batch_size_;
 }
 
-void SparseSoftmaxCrossEntropyWithLogitsCPUKernel::GradPostExecute(const int *labels, const float *losses,
-                                                                   float *grads, float *output) const {
+void SparseSoftmaxCrossEntropyWithLogitsCPUKernel::GradPostExecute(const int *labels, const float *losses, float *grads,
+                                                                   float *output) const {
   size_t row_start = 0;
   float total_loss = 0;
   for (int i = 0; i < param->batch_size_; ++i) {
@@ -70,7 +72,6 @@ void SparseSoftmaxCrossEntropyWithLogitsCPUKernel::GradPostExecute(const int *la
     row_start += param->number_of_classes_;
   }
   output[0] = total_loss / param->batch_size_;
-
 }
 
 int SparseSoftmaxCrossEntropyWithLogitsCPUKernel::Run() {
@@ -87,18 +88,19 @@ int SparseSoftmaxCrossEntropyWithLogitsCPUKernel::Run() {
   if (is_train() && out_tensors_.size() > 1) {
     grads = reinterpret_cast<float *>(out_tensors_.at(1)->Data());
   }
+  size_t data_size = in_tensors_.at(0)->ElementsNum();
+  float *losses = new (std::nothrow) float[data_size];
+  if (losses == nullptr) {
+    MS_LOG(ERROR) << "losses is null";
+    return RET_ERROR;
+  }
 
   MS_ASSERT(out != nullptr);
   MS_ASSERT(labels != nullptr);
   MS_ASSERT(ins != nullptr);
-
-  size_t data_size = in_tensors_.at(0)->ElementsNum();
-
   std::fill(losses_, losses_ + data_size, 0);
   std::fill(sum_data_, sum_data_ + sm_params_.input_shape_[0], 0);
-
   Softmax(ins, losses_, sum_data_, &sm_params_);
-
   if (is_train()) {
     GradPostExecute(labels, losses_, grads, out);
   } else if (out != nullptr) {
@@ -108,10 +110,10 @@ int SparseSoftmaxCrossEntropyWithLogitsCPUKernel::Run() {
 }
 
 int SparseSoftmaxCrossEntropyWithLogitsCPUKernel::Init() {
-  if (context_ && context_->infer_shape_interrupt_ && !context_->running_) {
-    set_need_reinit();
-    return RET_OK;
-  }
+  // if (context_ && context_->infer_shape_interrupt_ && !context_->running_) {
+  // set_need_reinit();
+  //  return RET_OK;
+  // }
   auto dims = in_tensors_[0]->shape();
   param->n_dim_ = 2;
   param->number_of_classes_ = dims[1];
@@ -145,7 +147,7 @@ kernel::LiteKernel *CpuSoftmaxCrossEntropyFp32KernelCreator(const std::vector<li
                                                             const std::vector<lite::tensor::Tensor *> &outputs,
                                                             OpParameter *opParameter, const lite::Context *ctx,
                                                             const kernel::KernelKey &desc,
-                                                            const lite::Primitive *primitive) {
+                                                            const mindspore::lite::PrimitiveC *primitive) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_SoftmaxCrossEntropy);
   auto *kernel =
@@ -160,17 +162,6 @@ kernel::LiteKernel *CpuSoftmaxCrossEntropyFp32KernelCreator(const std::vector<li
   }
   return kernel;
 }
-
-OpParameter *PopulateSoftmaxCrossEntropyParameter(const lite::Primitive *primitive) {
-  SoftmaxCrossEntropyParameter *sce_param = new (std::nothrow) SoftmaxCrossEntropyParameter();
-  if (sce_param == nullptr) {
-    MS_LOG(ERROR) << "new SoftmaxCrossEntropyParameter failed.";
-    return nullptr;
-  }
-  sce_param->op_parameter.type_ = primitive->Type();
-  return reinterpret_cast<OpParameter *>(sce_param);
-}
-
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_SoftmaxCrossEntropy, CpuSoftmaxCrossEntropyFp32KernelCreator)
 }  // namespace mindspore::kernel

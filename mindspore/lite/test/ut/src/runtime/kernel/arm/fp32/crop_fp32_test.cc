@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 #include "common/common_test.h"
-#include "mindspore/lite/src/runtime/kernel/arm/nnacl/fp32/crop.h"
+#include "mindspore/lite/nnacl/fp32/crop.h"
 #include "mindspore/lite/src/runtime/kernel/arm/fp32/crop.h"
 
 namespace mindspore {
@@ -319,6 +319,4 @@ TEST_F(CropTestFp32, CropTest11) {
   std::cout << "\n";
   CompareOutputData(output, expect_out, kOutSize, 0.000001);
 }
-
 }  // namespace mindspore
-

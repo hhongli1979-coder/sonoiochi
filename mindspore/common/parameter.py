@@ -15,7 +15,7 @@
 
 """Parameter for cell."""
 from copy import copy
-from .._c_expression import ParamValue
+from .._c_expression import ParamInfo
 from . import dtype as mstype
 from .initializer import initializer, Initializer
 from .tensor import Tensor, MetaTensor
@@ -40,20 +40,46 @@ class Parameter(MetaTensor):
     After initialized `Parameter` is a subtype of `Tensor`.
 
     In auto_parallel mode of  "semi_auto_parallel" and "auto_parallel", if init `Parameter` by
-    a `Initializer`, the type of Parameter will be a `MetaTensor` not a `Tensor`. `MetaTensor`
-    only save the shape type info of a tensor with no memory usage. The shape can be change while
-    compile for auto-parallel. Call `init_data` will return a Tensor Parameter with initialized data.
+    an `Initializer`, the type of Parameter will be `MetaTensor` not `Tensor`. `MetaTensor`
+    only saves the shape and type info of a tensor with no memory usage. The shape can be changed while
+    compiling for auto-parallel. Call `init_data` will return a Tensor Parameter with initialized data.
 
     Note:
         Each parameter of Cell is represented by Parameter class.
 
     Args:
-        default_input (Union[Tensor, Initializer]): Parameter data, when `default_input` is` Initializer`,
-            the data stored by Parameter is `MetaTensor`, otherwise it is `Tensor`.
+        default_input (Union[Tensor, Initializer, Number]): Parameter data, to be set initialized.
         name (str): Name of the child parameter.
         requires_grad (bool): True if the parameter requires gradient. Default: True.
-        layerwise_parallel (bool): A kind of model parallel mode. When layerwise_parallel is true in paralle mode,
+        layerwise_parallel (bool): A kind of model parallel mode. When layerwise_parallel is true in parallel mode,
             broadcast and gradients communication would not be applied to parameters. Default: False.
+
+    Example:
+        >>> from mindspore import Parameter, Tensor
+        >>> from mindspore.common import initializer as init
+        >>> from mindspore.ops import operations as P
+        >>> from mindspore.nn import Cell
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import context
+        >>>
+        >>> class Net(Cell):
+        >>>     def __init__(self):
+        >>>         super(Net, self).__init__()
+        >>>         self.matmul = P.MatMul()
+        >>>         self.weight = Parameter(Tensor(np.ones((1,2))), name="w", requires_grad=True)
+        >>>
+        >>>     def construct(self, x):
+        >>>         out = self.matmul(self.weight, x)
+        >>>         return out
+        >>> context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
+        >>> net = Net()
+        >>> x = Tensor(np.ones((2,1)))
+        >>> net(x)
+        [[2.]]
+        >>> net.weight.set_parameter_data(Tensor(np.zeros((1,2))))
+        >>> net(x)
+        [[0.]]
     """
     __base_type__ = {}
 
@@ -64,6 +90,9 @@ class Parameter(MetaTensor):
         input_class.__init__(obj, *class_init_args)
         # it's better to make the Initializer a kind of metatensor.
         obj.init_mode = None
+        obj.is_default_input_initializer = False
+        if isinstance(default_input, Initializer):
+            obj.is_default_input_initializer = True
         if not isinstance(obj, Tensor):
             obj.init_mode = default_input
         return obj
@@ -79,7 +108,7 @@ class Parameter(MetaTensor):
             Parameter, (data, self.name, self.requires_grad, self.layerwise_parallel))
 
     def __init__(self, default_input, name, requires_grad=True, layerwise_parallel=False):
-        self._value = ParamValue()
+        self._param_info = ParamInfo()
         self.name = name
         self.requires_grad = requires_grad
         self.layerwise_parallel = layerwise_parallel
@@ -92,6 +121,7 @@ class Parameter(MetaTensor):
         self.is_param_ps = False
         self._cast_type = None
         self.init_in_server = False
+        self.is_in_parallel = _is_in_parallel_mode()
 
     @staticmethod
     def _get_base_class(input_class):
@@ -126,13 +156,13 @@ class Parameter(MetaTensor):
         value_str = MetaTensor.__str__(self)
         if isinstance(self, Tensor):
             value_str = Tensor.__str__(self)
-        return f'Parameter (name={self._value.name}, value={value_str})'
+        return f'Parameter (name={self._param_info.name}, value={value_str})'
 
     def __repr__(self):
         value_str = MetaTensor.__repr__(self)
         if isinstance(self, Tensor):
             value_str = Tensor.__repr__(self)
-        return f'Parameter (name={self._value.name}, value={value_str})'
+        return f'Parameter (name={self._param_info.name}, value={value_str})'
 
     def __parameter__(self):
         """For parse check."""
@@ -151,7 +181,7 @@ class Parameter(MetaTensor):
     @property
     def name(self):
         """Get the name of the parameter."""
-        return self._value.name
+        return self._param_info.name
 
     @name.setter
     def name(self, name_):
@@ -173,7 +203,7 @@ class Parameter(MetaTensor):
                                  format(name_, PARAMETER_NAME_PREFIX_MAX_LEN))
         else:
             raise ValueError("The type of the name should be `str` or `None`.")
-        self._value.name = name_
+        self._param_info.name = name_
 
     @property
     def cast_type(self):
@@ -224,8 +254,8 @@ class Parameter(MetaTensor):
         _check_str_by_regular(prefix)
         x = copy(self)
         # pylint: disable=protected-access
-        x._value = self._value.clone()
-        x._value.name = prefix + '.' + self._value.name
+        x._param_info = self._param_info.clone()
+        x._param_info.name = prefix + '.' + self._param_info.name
         x.is_init = False
         if init != 'same':
             shape = self.shape
@@ -235,24 +265,24 @@ class Parameter(MetaTensor):
 
     @property
     def layerwise_parallel(self):
-        return self._value.layerwise_parallel
+        return self._param_info.layerwise_parallel
 
     @layerwise_parallel.setter
     def layerwise_parallel(self, value=True):
         if not isinstance(value, bool):
             raise TypeError("`layerwise_parallel` parameter must be bool type")
-        self._value.layerwise_parallel = value
+        self._param_info.layerwise_parallel = value
 
     @property
     def requires_grad(self):
         """Return whether the parameter requires gradient."""
-        return self._value.requires_grad
+        return self._param_info.requires_grad
 
     @requires_grad.setter
     def requires_grad(self, value=True):
         if not isinstance(value, bool):
             raise TypeError("`requires_grad` parameter must be bool type")
-        self._value.requires_grad = value
+        self._param_info.requires_grad = value
 
     @property
     def data(self):
@@ -287,8 +317,9 @@ class Parameter(MetaTensor):
             Parameter, the parameter after set data.
         """
         def raise_type_error(incoming):
-            raise TypeError(f"Can not change the Parameter dtype. Current dtype is {self.set_dtype}"
-                            f", and incoming is {incoming}. Use .set_dtype(xxx) to change the dtype.")
+            raise TypeError(f"Incoming Parameter dtype can not be converted to current dtype implicitly. "
+                            f"Current dtype is {self.dtype}, and incoming is {incoming}. "
+                            f"Use .set_dtype(xxx) to change the dtype.")
 
         if not isinstance(data, (MetaTensor, Initializer, int, float)):
             raise TypeError(f"Parameter data must be [`Initializer`, `int`, `float`] or a kind of `MetaTensor` "
@@ -312,7 +343,10 @@ class Parameter(MetaTensor):
                 raise ValueError(f"Can not change the shape of Parameter which has been initialized."
                                  f" Current shape is {self.shape}, and incoming is {data.shape}.")
         if self.dtype != data.dtype:
-            raise_type_error(data.dtype)
+            if mstype.implicit_conversion_seq[self.dtype] < mstype.implicit_conversion_seq[data.dtype]:
+                raise_type_error(data.dtype)
+            else:
+                data = Tensor(data, self.dtype)
         if isinstance(data, Initializer):
             # The parameter has been initializered, directly update by the data
             if is_current_tensor:
@@ -342,12 +376,21 @@ class Parameter(MetaTensor):
             set_sliced (bool): True if the parameter is set sliced after initializing the data.
                 Default: False.
 
+        Raises:
+            RuntimeError: If it is from Initializer, and parallel mode has changed after the Initializer created.
+
         Returns:
             Parameter, the `Parameter` after initializing data. If current `Parameter` was already initialized before,
             returns the same initialized `Parameter`.
         """
+        if self.is_default_input_initializer:
+            is_current_in_parallel = _is_in_parallel_mode()
+            if self.is_in_parallel != is_current_in_parallel:
+                raise RuntimeError("Must set or change parallel mode before any Initializer created.")
         if self.init_mode is None:
             return self
+        if self.inited_param is not None:
+            return self.inited_param
         if layout is not None:
             if not isinstance(layout, list):
                 raise TypeError("The layout should be list! layout is {}.".format(layout))
