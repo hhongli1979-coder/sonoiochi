@@ -71,7 +71,8 @@ OpParameter *PopulatePoolingGradParameter(const mindspore::lite::PrimitiveC *pri
     return nullptr;
   }
   pooling_param->op_parameter_.type_ = primitive->Type();
-  auto pooling_primitive = reinterpret_cast<mindspore::lite::PoolingGrad *>(const_cast<mindspore::lite::PrimitiveC *>(primitive));
+  auto pooling_primitive =
+         reinterpret_cast<mindspore::lite::PoolingGrad *>(const_cast<mindspore::lite::PrimitiveC *>(primitive));
 
   pooling_param->global_ = pooling_primitive->GetGlobal();
   pooling_param->window_w_ = pooling_primitive->GetWindowW();
@@ -123,7 +124,8 @@ OpParameter *PopulateActivationGradParameter(const mindspore::lite::PrimitiveC *
     return nullptr;
   }
   act_param->op_parameter_.type_ = primitive->Type();
-  auto activation = reinterpret_cast<mindspore::lite::ActivationGrad *>(const_cast<mindspore::lite::PrimitiveC *>(primitive));
+  auto activation =
+    reinterpret_cast<mindspore::lite::ActivationGrad *>(const_cast<mindspore::lite::PrimitiveC *>(primitive));
   act_param->type_ = static_cast<int>(activation->GetType());
   act_param->alpha_ = activation->GetAlpha();
   return reinterpret_cast<OpParameter *>(act_param);
@@ -142,7 +144,8 @@ OpParameter *PopulateConvolutionGradFilterParameter(const mindspore::lite::Primi
   }
   param->op_parameter_.type_ = primitive->Type();
 
-  auto convg_primitive = reinterpret_cast<mindspore::lite::Conv2DGradFilter *>(const_cast<mindspore::lite::PrimitiveC *>(primitive)); 
+  auto convg_primitive =
+    reinterpret_cast<mindspore::lite::Conv2DGradFilter *>(const_cast<mindspore::lite::PrimitiveC *>(primitive));
   param->kernel_h_   = convg_primitive->GetKernelH();
   param->kernel_w_   = convg_primitive->GetKernelW();
   param->stride_h_   = convg_primitive->GetStrideH();
@@ -182,7 +185,8 @@ OpParameter *PopulateConvolutionGradInputParameter(const mindspore::lite::Primit
   }
   param->op_parameter_.type_ = primitive->Type();
 
-  auto convg_primitive = reinterpret_cast<mindspore::lite::Conv2DGradInput *>(const_cast<mindspore::lite::PrimitiveC *>(primitive)); 
+  auto convg_primitive =
+    reinterpret_cast<mindspore::lite::Conv2DGradInput *>(const_cast<mindspore::lite::PrimitiveC *>(primitive));
   param->kernel_h_   = convg_primitive->GetKernelH();
   param->kernel_w_   = convg_primitive->GetKernelW();
   param->stride_h_   = convg_primitive->GetStrideH();
@@ -221,7 +225,7 @@ OpParameter *PopulatePowerGradParameter(const mindspore::lite::PrimitiveC *primi
     return nullptr;
   }
   power_param->op_parameter_.type_ = primitive->Type();
-  auto power = reinterpret_cast<mindspore::lite::PowerGrad *>(const_cast<mindspore::lite::PrimitiveC *>(primitive)); 
+  auto power = reinterpret_cast<mindspore::lite::PowerGrad *>(const_cast<mindspore::lite::PrimitiveC *>(primitive));
   power_param->power_ = power->GetPower();
   power_param->scale_ = power->GetScale();
   power_param->shift_ = power->GetShift();
