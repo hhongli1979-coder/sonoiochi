@@ -15,9 +15,9 @@
  */
 
 #include <vector>
-#include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "nnacl/int8/resize.h"
+#include "schema/model_generated.h"
 #include "include/errorcode.h"
 #include "src/runtime/kernel/arm/int8/resize_int8.h"
 #include "src/runtime/runtime_api.h"
@@ -30,12 +30,6 @@ using mindspore::lite::RET_NULL_PTR;
 using mindspore::lite::RET_OK;
 
 namespace mindspore::kernel {
-namespace {
-constexpr int kInputNum = 1;
-constexpr int kOutputNum = 1;
-constexpr size_t kRank = 4;
-}  // namespace
-
 int ResizeInt8CPUKernel::Init() {
   auto ret = ResizeBaseCPUKernel::Init();
   if (ret != RET_OK) {
@@ -62,7 +56,7 @@ int ResizeInt8CPUKernel::Init() {
   return ReSize();
 }
 
-int ResizeInt8Impl(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+int ResizeInt8Impl(void *cdata, int task_id) {
   auto resize = reinterpret_cast<ResizeInt8CPUKernel *>(cdata);
   auto error_code = resize->RunImpl(task_id);
   if (error_code != RET_OK) {
@@ -91,9 +85,14 @@ int ResizeInt8CPUKernel::RunImpl(int task_id) {
   int ret = 0;
   switch (method_) {
     case static_cast<int>(schema::ResizeMethod_BILINEAR): {
-      ret = ResizeBilinearInt8(input_data, output_data, input_shape.data(), out_tensors_[0]->shape().data(),
-                               align_corners_, quant_in_, quant_out_, multiplier_, task_id, context_->thread_num_);
-
+      if (quant_in_->zp_ == 0) {
+        ret = ResizeBilinearInt8(input_data, output_data, input_shape.data(), out_tensors_[0]->shape().data(),
+                                 align_corners_, quant_in_, quant_out_, multiplier_, task_id, context_->thread_num_);
+      } else {
+        ret = ResizeBilinearInt8WithFloatWeight(input_data, output_data, input_shape.data(),
+                                                out_tensors_[0]->shape().data(), align_corners_, quant_in_, quant_out_,
+                                                multiplier_, task_id, context_->thread_num_);
+      }
       break;
     }
     case static_cast<int>(schema::ResizeMethod_NEAREST_NEIGHBOR): {
@@ -125,7 +124,7 @@ int ResizeInt8CPUKernel::Run() {
     MS_LOG(ERROR) << "Prepare failed.";
     return RET_ERROR;
   }
-  int error_code = LiteBackendParallelLaunch(ResizeInt8Impl, this, context_->thread_num_);
+  int error_code = ParallelLaunch(THREAD_POOL_DEFAULT, ResizeInt8Impl, this, context_->thread_num_);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "Resize run error, error_code[" << error_code << "]";
     return RET_ERROR;

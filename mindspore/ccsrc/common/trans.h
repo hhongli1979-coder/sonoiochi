@@ -26,6 +26,7 @@
 #include "ir/dtype.h"
 #include "backend/kernel_compiler/kernel.h"
 #include "ir/dtype/type.h"
+#include "utils/shape_utils.h"
 
 namespace mindspore {
 namespace trans {
@@ -51,9 +52,8 @@ size_t TypeIdSize(const TypeId data_type);
 size_t ShapeSize(const std::vector<size_t> &shape);
 size_t CubeSizeByType(const TypeId data_type);
 
-std::vector<size_t> PaddingShapeTo4d(const std::vector<size_t> &shape,
-                                     const std::vector<kernel::Axis> &padding_axis = {});
-std::vector<int> GetRuntimePaddingShape(const AnfNodePtr &node, size_t index);
+std::vector<size_t> PaddingShapeTo4d(const std::vector<size_t> &shape, const std::vector<Axis> &padding_axis = {});
+ShapeVector GetRuntimePaddingShape(const AnfNodePtr &node, size_t index);
 bool IsNeedPadding(const std::string &format, const size_t shape_size);
 std::vector<size_t> TransShapeToDevice(const std::vector<size_t> &shape, const std::string &format);
 bool TransDataType(const TypeIdArgs &args, void *result);

@@ -16,9 +16,9 @@
 
 #include "src/runtime/kernel/arm/fp32_grad/convolution_grad_filter.h"
 #include "src/kernel_registry.h"
-#include "src/runtime/kernel/arm/nnacl/pack.h"
-#include "src/runtime/kernel/arm/nnacl/fp32_grad/pack_ext.h"
-#include "src/runtime/kernel/arm/nnacl/fp32_grad/gemm.h"
+#include "nnacl/pack.h"
+#include "nnacl/fp32_grad/pack_ext.h"
+#include "nnacl/fp32_grad/gemm.h"
 #include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
@@ -54,7 +54,12 @@ int ConvolutionGradFilterCPUKernel::Init() {
 
   int ws_size = conv_param->output_h_ * conv_param->output_w_ * conv_param->kernel_h_ * conv_param->kernel_w_ *
                 conv_param->input_channel_ / conv_param->group_;
-  workspace = new float[ws_size];
+
+  workspace = new (std::nothrow) float[ws_size];
+  if (workspace == nullptr) {
+    MS_LOG(ERROR) << "new workspace fail!";
+    return RET_ERROR;
+  }
 
   return RET_OK;
 }
@@ -111,7 +116,7 @@ int ConvolutionGradFilterCPUKernel::Run() {
   // std::cout << "run succ" << std::endl;
   return RET_OK;
 }
-
+#if 0
 OpParameter *PopulateConvolutionGradFilterParameter(const lite::Primitive *primitive) {
   ConvParameter *param = new (std::nothrow) ConvParameter();
   if (param == nullptr) {
@@ -152,17 +157,20 @@ OpParameter *PopulateConvolutionGradFilterParameter(const lite::Primitive *primi
 
   return reinterpret_cast<OpParameter *>(param);
 }
-
+#endif
 kernel::LiteKernel *CpuConvGradFilterFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
                                                        const std::vector<lite::tensor::Tensor *> &outputs,
                                                        OpParameter *opParameter, const lite::Context *ctx,
                                                        const kernel::KernelKey &desc,
-                                                       const lite::Primitive *primitive) {
+                                                       const mindspore::lite::PrimitiveC *primitive) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_Conv2DGradFilter);
 
   auto *kernel = new (std::nothrow) ConvolutionGradFilterCPUKernel(opParameter, inputs, outputs, ctx, primitive);
-  MS_ASSERT(kernel != nullptr);
+  if (kernel == nullptr) {
+    MS_LOG(ERROR) << "new kernel fail!";
+    return nullptr;
+  }
 
   auto ret = kernel->Init();
   if (RET_OK != ret) {

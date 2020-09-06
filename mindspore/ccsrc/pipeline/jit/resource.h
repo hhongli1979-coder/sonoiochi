@@ -31,7 +31,6 @@
 #include "ir/manager.h"
 #include "pipeline/jit/static_analysis/prim.h"
 #include "pipeline/jit/static_analysis/static_analysis.h"
-#include "./common.h"
 
 namespace mindspore {
 namespace pipeline {
@@ -41,6 +40,7 @@ namespace py = pybind11;
 const char kBackend[] = "backend";
 const char kStepParallelGraph[] = "step_parallel";
 const char kOutput[] = "output";
+const char kPynativeGraphId[] = "graph_id";
 
 class InferenceResource;
 

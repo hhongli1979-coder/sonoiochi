@@ -26,19 +26,21 @@ class ConvolutionSWFP16CPUKernel : public ConvolutionBaseFP16CPUKernel {
  public:
   ConvolutionSWFP16CPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
                              const std::vector<lite::tensor::Tensor *> &outputs, const Context *ctx,
-                             const lite::Primitive *primitive)
+                             const mindspore::lite::PrimitiveC *primitive)
       : ConvolutionBaseFP16CPUKernel(parameter, inputs, outputs, ctx, primitive) {}
   ~ConvolutionSWFP16CPUKernel() override {
     if (fp16_weight_ != nullptr) {
       free(fp16_weight_);
+      fp16_weight_ = nullptr;
     }
     if (packed_weight_ != nullptr) {
       free(packed_weight_);
+      packed_weight_ = nullptr;
     }
-    if (tmp_output_block_ != nullptr) {
-      free(tmp_output_block_);
+    if (slidingWindow_param_ != nullptr) {
+      delete slidingWindow_param_;
+      slidingWindow_param_ = nullptr;
     }
-    delete slidingWindow_param_;
   }
 
   int Init() override;
@@ -51,9 +53,15 @@ class ConvolutionSWFP16CPUKernel : public ConvolutionBaseFP16CPUKernel {
   int ProcessFilter();
 
  private:
-  float16_t *packed_weight_;
-  float16_t *tmp_output_block_;
-  SlidingWindowParam *slidingWindow_param_;
+  void FreeTmpBuffer() {
+    if (tmp_output_block_ != nullptr) {
+      ctx_->allocator->Free(tmp_output_block_);
+      tmp_output_block_ = nullptr;
+    }
+  }
+  float16_t *packed_weight_ = nullptr;
+  float16_t *tmp_output_block_ = nullptr;
+  SlidingWindowParam *slidingWindow_param_ = nullptr;
 };
 }  // namespace mindspore::kernel
 

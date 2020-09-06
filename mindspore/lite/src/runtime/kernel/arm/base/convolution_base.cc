@@ -17,7 +17,7 @@
 #include "src/runtime/kernel/arm/base/convolution_base.h"
 #include <float.h>
 #include "schema/model_generated.h"
-#include "src/kernel_factory.h"
+#include "src/kernel_registry.h"
 #include "include/errorcode.h"
 
 using mindspore::lite::KernelRegistrar;
@@ -93,6 +93,18 @@ int ConvolutionBaseCPUKernel::Init() {
   return RET_OK;
 }
 
+int ConvolutionBaseCPUKernel::CheckResizeValid() {
+  // ===============check in channel================= //
+  auto filter_tensor = in_tensors_.at(kWeightIndex);
+  auto filter_in_channel = filter_tensor->Channel();
+  int resize_in_channel = in_tensors_.at(kInputIndex)->Channel();
+  if (filter_in_channel != resize_in_channel) {
+    MS_LOG(ERROR) << "Channel of resized input should be equal to in channel of filter.";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
 int ConvolutionBaseCPUKernel::CheckLayout(lite::tensor::Tensor *input_tensor) {
   auto data_type = input_tensor->data_type();
   auto input_format = input_tensor->GetFormat();
@@ -106,10 +118,13 @@ int ConvolutionBaseCPUKernel::CheckLayout(lite::tensor::Tensor *input_tensor) {
 }
 
 int ConvolutionBaseCPUKernel::SetIfPerChannel() {
+  auto filter_tensor = in_tensors_.at(kWeightIndex);
+  auto input_channel = filter_tensor->Channel();
+  auto output_channel = filter_tensor->Batch();
+
   uint8_t per_channel = 0b0;
   if (conv_quant_arg_->input_arg_num_ != kPerTensor) {
-    int in_channel = conv_param_->input_channel_;
-    if (conv_quant_arg_->input_arg_num_ != in_channel) {
+    if (static_cast<int>(conv_quant_arg_->input_arg_num_) != input_channel) {
       MS_LOG(ERROR) << "input per channel quant param length is not equal to input channel.";
       return RET_ERROR;
     }
@@ -117,8 +132,7 @@ int ConvolutionBaseCPUKernel::SetIfPerChannel() {
   }
 
   if (conv_quant_arg_->filter_arg_num_ != kPerTensor) {
-    int filter_num = conv_param_->output_channel_;
-    if (conv_quant_arg_->filter_arg_num_ != filter_num) {
+    if (static_cast<int>(conv_quant_arg_->filter_arg_num_) != output_channel) {
       MS_LOG(ERROR) << "weight per channel quant param length is not equal to filter num.";
       return RET_ERROR;
     }
@@ -126,8 +140,7 @@ int ConvolutionBaseCPUKernel::SetIfPerChannel() {
   }
 
   if (conv_quant_arg_->output_arg_num_ != kPerTensor) {
-    int out_channel = conv_param_->output_channel_;
-    if (conv_quant_arg_->output_arg_num_ != out_channel) {
+    if (static_cast<int>(conv_quant_arg_->output_arg_num_) != output_channel) {
       MS_LOG(ERROR) << "output per channel quant param length is not equal to output channel.";
       return RET_ERROR;
     }
@@ -206,11 +219,6 @@ int ConvolutionBaseCPUKernel::SetInputTensorQuantParam() {
     // per channel
     MS_LOG(ERROR) << "Not Support Per Channel for input now.";
     return RET_ERROR;
-    //    auto input_quant_arg = input_tensor->GetQuantParams();
-    //    for (int i = 0; i < in_arg_num; ++i) {
-    //      conv_quant_arg_->input_quant_args_[i].zp_ = input_quant_arg[i].zeroPoint;
-    //      conv_quant_arg_->input_quant_args_[i].scale_ = input_quant_arg[i].scale;
-    //    }
   }
   return RET_OK;
 }
@@ -224,7 +232,7 @@ int ConvolutionBaseCPUKernel::SetFilterTensorQuantParam() {
     conv_quant_arg_->filter_quant_args_[0].scale_ = weight_quant_arg.scale;
   } else {
     auto weight_quant_arg = weight_tensor->GetQuantParams();
-    for (int i = 0; i < weight_arg_num; ++i) {
+    for (size_t i = 0; i < weight_arg_num; ++i) {
       conv_quant_arg_->filter_quant_args_[i].zp_ = weight_quant_arg[i].zeroPoint;
       conv_quant_arg_->filter_quant_args_[i].scale_ = weight_quant_arg[i].scale;
     }
@@ -242,11 +250,6 @@ int ConvolutionBaseCPUKernel::SetOutputTensorQuantParam() {
   } else {
     MS_LOG(ERROR) << "Not Support Per Channel for input now.";
     return RET_ERROR;
-    //    auto output_quant_arg = output_tensor->GetQuantParams();
-    //    for (int i = 0; i < out_arg_num; ++i) {
-    //      conv_quant_arg_->output_quant_args_[i].zp_ = output_quant_arg[i].zeroPoint;
-    //      conv_quant_arg_->output_quant_args_[i].scale_ = output_quant_arg[i].scale;
-    //    }
   }
   return RET_OK;
 }
@@ -265,9 +268,9 @@ int ConvolutionBaseCPUKernel::SetQuantMultiplier() {
   conv_quant_arg_->out_act_max_ = reinterpret_cast<int32_t *>(malloc(sizeof(int32_t)));
 
   for (int i = 0; i < weight_arg_num; ++i) {
-    double real_multiplier = conv_quant_arg_->filter_quant_args_[i].scale_ *
-                             conv_quant_arg_->input_quant_args_[0].scale_ /
-                             conv_quant_arg_->output_quant_args_[0].scale_;
+    const double in_scale =
+      static_cast<double>(conv_quant_arg_->input_quant_args_[0].scale_ * conv_quant_arg_->filter_quant_args_[i].scale_);
+    double real_multiplier = in_scale / static_cast<double>(conv_quant_arg_->output_quant_args_[0].scale_);
     conv_quant_arg_->real_multiplier_[i] = real_multiplier;
     QuantizeRoundParameter(real_multiplier, &conv_quant_arg_->quant_multiplier_[i], &conv_quant_arg_->left_shift_[i],
                            &conv_quant_arg_->right_shift_[i]);
@@ -296,16 +299,6 @@ int ConvolutionBaseCPUKernel::SetQuantParam() {
     MS_LOG(ERROR) << "Set Output Tensor Quant Param Failed.";
     return ret;
   }
-  ret = SetQuantMultiplier();
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Set Quant Multiplier Failed.";
-    return ret;
-  }
-  // now only consider per tensor for output
-  CalculateActivationRangeQuantized(
-    conv_param_->is_relu_, conv_param_->is_relu6_, conv_param_->conv_quant_arg_.output_quant_args_[0].zp_,
-    conv_param_->conv_quant_arg_.output_quant_args_[0].scale_, &conv_param_->conv_quant_arg_.out_act_min_[0],
-    &conv_param_->conv_quant_arg_.out_act_max_[0]);
 
   ret = SetIfPerChannel();
   if (ret != RET_OK) {
@@ -317,6 +310,67 @@ int ConvolutionBaseCPUKernel::SetQuantParam() {
     MS_LOG(ERROR) << "Set if per asymmetric failed.";
     return ret;
   }
+
+  ret = SetQuantMultiplier();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Set Quant Multiplier Failed.";
+    return ret;
+  }
+  // now only consider per tensor for output
+  bool relu = conv_param_->act_type_ == ActType_Relu;
+  bool relu6 = conv_param_->act_type_ == ActType_Relu6;
+  CalculateActivationRangeQuantized(relu, relu6, conv_param_->conv_quant_arg_.output_quant_args_[0].zp_,
+                                    conv_param_->conv_quant_arg_.output_quant_args_[0].scale_,
+                                    &conv_param_->conv_quant_arg_.out_act_min_[0],
+                                    &conv_param_->conv_quant_arg_.out_act_max_[0]);
+
+  return RET_OK;
+}
+int ConvolutionBaseCPUKernel::RestoreFilter(lite::tensor::Tensor *input_tensor) {
+  MS_ASSERT(input_tensor != nullptr);
+  if (input_tensor->data_type() != kNumberTypeUInt8) {
+    MS_LOG(ERROR) << "conv weight input type error" << input_tensor->data_type();
+    return RET_ERROR;
+  }
+  if (input_tensor->GetQuantParams().empty()) {
+    MS_LOG(ERROR) << "no quant param";
+    return RET_ERROR;
+  }
+  const auto* quant_data = static_cast<const uint8_t*>(input_tensor->Data());
+  auto* dequant_data = static_cast<float *>(malloc(input_tensor->DataSize() * sizeof(float)));
+  if (dequant_data == nullptr) {
+    MS_LOG(ERROR) << "malloc faile";
+    return RET_ERROR;
+  }
+
+  if (input_tensor->GetQuantParams().size() != kPerTensor) {
+    size_t channels = static_cast<size_t>(input_tensor->Batch());
+    if (input_tensor->GetQuantParams().size() != channels) {
+      MS_LOG(ERROR) << "Quant param not equal channel num " << input_tensor->GetQuantParams().size() << channels;
+      free(dequant_data);
+      return RET_ERROR;
+    }
+    size_t per_channel_size = input_tensor->DataSize() / channels;
+    auto quant_param = input_tensor->GetQuantParams();
+    for (size_t i = 0; i < channels; i++) {
+      auto param = quant_param.at(i);
+      auto scale = param.scale;
+      auto zero_point = param.zeroPoint;
+      for (size_t j = 0; j < per_channel_size; j++) {
+        dequant_data[per_channel_size * i + j] = static_cast<float>(
+          (quant_data[per_channel_size * i + j] - zero_point) * scale);
+      }
+    }
+  } else {
+    auto quant_param = input_tensor->GetQuantParams();
+    auto param = quant_param.front();
+    auto scale = param.scale;
+    auto zero_point = param.zeroPoint;
+    for (int64_t j = 0; j < input_tensor->DataSize(); j++) {
+      dequant_data[j] = static_cast<float>((quant_data[j] - zero_point) * scale);
+    }
+  }
+  input_tensor->SetData(dequant_data);
   return RET_OK;
 }
 }  // namespace mindspore::kernel

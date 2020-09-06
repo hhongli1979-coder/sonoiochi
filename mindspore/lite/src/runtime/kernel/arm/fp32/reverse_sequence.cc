@@ -24,15 +24,37 @@ using mindspore::schema::PrimitiveType_ReverseSequence;
 
 namespace mindspore::kernel {
 int ReverseSequenceCPUKernel::Init() {
-  if (context_->infer_shape_interrupt_ && !context_->running_) {
-    set_need_reinit();
+  if (!InferShapeDone()) {
     return RET_OK;
   }
+  return ReSize();
+}
+
+void ReverseSequenceCPUKernel::ConvertAxisToPositive(const std::vector<int> shape, int *axis) {
+  if (axis != nullptr && *axis < 0) {
+    *axis += shape.size();
+  }
+}
+
+int ReverseSequenceCPUKernel::CalcCountPreAxis(const std::vector<int> shape, int axis) {
+  int count = 1;
+  for (int i = 0; i < axis; ++i) {
+    count *= shape[i];
+  }
+  return count;
+}
+int ReverseSequenceCPUKernel::CalcCountAfterAxis(const std::vector<int> shape, int axis) {
+  int count = 1;
+  for (size_t i = axis + 1; i < shape.size(); ++i) {
+    count *= shape[i];
+  }
+  return count;
+}
+
+int ReverseSequenceCPUKernel::ReSize() {
   auto input0 = in_tensors_.at(0);
-  auto input1 = in_tensors_.at(1);
   auto output = out_tensors_.at(0);
   MS_ASSERT(input0 != nullptr);
-  MS_ASSERT(input1 != nullptr);
   MS_ASSERT(output != nullptr);
 
   auto para = reinterpret_cast<ReverseSequenceParameter *>(op_parameter_);
@@ -64,34 +86,11 @@ int ReverseSequenceCPUKernel::Init() {
   return RET_OK;
 }
 
-void ReverseSequenceCPUKernel::ConvertAxisToPositive(const std::vector<int> shape, int *axis) {
-  if (axis != nullptr && *axis < 0) {
-    *axis += shape.size();
-  }
-}
-
-int ReverseSequenceCPUKernel::CalcCountPreAxis(const std::vector<int> shape, int axis) {
-  int count = 1;
-  for (int i = 0; i < axis; ++i) {
-    count *= shape[i];
-  }
-  return count;
-}
-int ReverseSequenceCPUKernel::CalcCountAfterAxis(const std::vector<int> shape, int axis) {
-  int count = 1;
-  for (int i = axis + 1; i < shape.size(); ++i) {
-    count *= shape[i];
-  }
-  return count;
-}
-
-int ReverseSequenceCPUKernel::ReSize() { return RET_OK; }
-
 int ReverseSequenceCPUKernel::Run() {
   auto ret = Prepare();
   if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Prepare failed.";
-    return RET_ERROR;
+    MS_LOG(ERROR) << "Prepare fail!ret: " << ret;
+    return ret;
   }
   float *input0 = reinterpret_cast<float *>(in_tensors_.at(0)->Data());
   int *input1 = reinterpret_cast<int *>(in_tensors_.at(1)->Data());
@@ -103,7 +102,8 @@ int ReverseSequenceCPUKernel::Run() {
 kernel::LiteKernel *CpuReverseSequenceFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
                                                         const std::vector<lite::tensor::Tensor *> &outputs,
                                                         OpParameter *parameter, const lite::Context *ctx,
-                                                        const KernelKey &desc, const lite::Primitive *primitive) {
+                                                        const KernelKey &desc,
+                                                        const mindspore::lite::PrimitiveC *primitive) {
   MS_ASSERT(parameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_ReverseSequence);
   auto *kernel = new (std::nothrow) ReverseSequenceCPUKernel(parameter, inputs, outputs, ctx, primitive);

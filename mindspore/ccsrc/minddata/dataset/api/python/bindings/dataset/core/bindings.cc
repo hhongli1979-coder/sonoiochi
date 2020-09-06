@@ -45,6 +45,8 @@ PYBIND_REGISTER(ConfigManager, 0, ([](const py::module *m) {
                     .def("get_op_connector_size", &ConfigManager::op_connector_size)
                     .def("get_seed", &ConfigManager::seed)
                     .def("get_monitor_sampling_interval", &ConfigManager::monitor_sampling_interval)
+                    .def("get_callback_timeout", &ConfigManager::callback_timeout)
+                    .def("set_callback_timeout", &ConfigManager::set_callback_timeout)
                     .def("load", [](ConfigManager &c, std::string s) { THROW_IF_ERROR(c.LoadFile(s)); });
                 }));
 
@@ -107,6 +109,13 @@ PYBIND_REGISTER(InterpolationMode, 0, ([](const py::module *m) {
                     .value("DE_INTER_CUBIC", InterpolationMode::kCubic)
                     .value("DE_INTER_AREA", InterpolationMode::kArea)
                     .value("DE_INTER_NEAREST_NEIGHBOUR", InterpolationMode::kNearestNeighbour)
+                    .export_values();
+                }));
+
+PYBIND_REGISTER(ImageBatchFormat, 0, ([](const py::module *m) {
+                  (void)py::enum_<ImageBatchFormat>(*m, "ImageBatchFormat", py::arithmetic())
+                    .value("DE_IMAGE_BATCH_FORMAT_NHWC", ImageBatchFormat::kNHWC)
+                    .value("DE_IMAGE_BATCH_FORMAT_NCHW", ImageBatchFormat::kNCHW)
                     .export_values();
                 }));
 

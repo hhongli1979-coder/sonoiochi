@@ -19,7 +19,7 @@
 #include "backend/session/anf_runtime_algorithm.h"
 #include "ir/primitive.h"
 #include "utils/utils.h"
-#include "frontend/operator/ops.h"
+#include "base/core_ops.h"
 #include "abstract/abstract_value.h"
 #include "backend/optimizer/common/helper.h"
 
@@ -121,7 +121,9 @@ const AnfNodePtr BatchNorm2BNInfer::Process(const FuncGraphPtr &graph, const Anf
   if (!NeedFusion(graph, node, &batchnorm)) {
     return nullptr;
   }
-  return CreateBNInfer(graph, batchnorm, node);
+  auto bn_infer = CreateBNInfer(graph, batchnorm, node);
+  TransferDepend(batchnorm, graph, bn_infer);
+  return bn_infer;
 }
 }  // namespace opt
 }  // namespace mindspore

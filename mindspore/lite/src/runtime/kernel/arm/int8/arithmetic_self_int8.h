@@ -19,8 +19,8 @@
 
 #include <vector>
 #include "src/lite_kernel.h"
-#include "src/runtime/kernel/arm/nnacl/arithmetic_self_parameter.h"
-#include "src/runtime/kernel/arm/nnacl/int8/arithmetic_self_int8.h"
+#include "nnacl/arithmetic_self_parameter.h"
+#include "nnacl/int8/arithmetic_self_int8.h"
 #include "schema/model_generated.h"
 #include "include/context.h"
 
@@ -44,8 +44,8 @@ class ArithmeticSelfInt8CPUKernel : public LiteKernel {
  public:
   explicit ArithmeticSelfInt8CPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
                                        const std::vector<lite::tensor::Tensor *> &outputs, const Context *ctx,
-                                       const lite::Primitive *primitive)
-      : LiteKernel(parameter, inputs, outputs, ctx, primitive), ctx_(ctx), thread_count_(ctx->thread_num_) {
+                                       const mindspore::lite::PrimitiveC *primitive)
+      : LiteKernel(parameter, inputs, outputs, ctx, primitive), thread_count_(ctx->thread_num_) {
     switch (parameter->type_) {
       case PrimitiveType_Round:
         arithmeticSelf_run_ = Int8ElementRound;
@@ -93,13 +93,12 @@ class ArithmeticSelfInt8CPUKernel : public LiteKernel {
   int DoArithmeticSelf(int task_id);
 
  private:
-  int thread_count_;
   int thread_sz_count_;
   int thread_sz_stride_;
   size_t data_size_;
   ArithmeticSelfParameter *para_;
   ArithmeticSelfInt8Run arithmeticSelf_run_;
-  const Context *ctx_;
+  int thread_count_;
   int8_t *in_ptr_;
   int8_t *out_ptr_;
 };

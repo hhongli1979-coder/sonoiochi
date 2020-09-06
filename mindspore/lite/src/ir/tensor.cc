@@ -75,6 +75,7 @@ Tensor::~Tensor() {
     } else {
       free(this->data_);
     }
+    this->data_ = nullptr;
   }
 }
 
@@ -237,7 +238,7 @@ std::string Tensor::ToString() const {
       if (data == nullptr) {
         return "Data of tensor is nullptr";
       } else {
-        for (size_t i = 0; i < 40 && i < this->ElementsNum(); i++) {
+        for (int i = 0; i < 40 && i < this->ElementsNum(); i++) {
           oss << " " << data[i];
         }
       }
@@ -247,8 +248,18 @@ std::string Tensor::ToString() const {
       if (data == nullptr) {
         return "Data of tensor is nullptr";
       } else {
-        for (size_t i = 0; i < 40 && i < this->ElementsNum(); i++) {
+        for (int i = 0; i < 40 && i < this->ElementsNum(); i++) {
           oss << " " << data[i];
+        }
+      }
+    } break;
+    case kNumberTypeInt8: {
+      auto data = static_cast<int8_t *>(this->data_);
+      if (data == nullptr) {
+        return "Data of tensor is nullptr";
+      } else {
+        for (int i = 0; i < 40 && i < this->ElementsNum(); i++) {
+          oss << " " << static_cast<int32_t >(data[i]);
         }
       }
     } break;
@@ -318,6 +329,7 @@ size_t LiteTensor::Size() const {
 
 void *LiteTensor::MutableData() const {
   MS_ASSERT(this->tensor_impl_ != nullptr);
+  this->tensor_impl_->Prepare();
   auto data = this->tensor_impl_->Data();
   if (nullptr == data) {
     auto ret = tensor_impl_->MallocData();

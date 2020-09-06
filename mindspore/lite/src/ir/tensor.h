@@ -29,7 +29,6 @@
 namespace mindspore {
 namespace lite {
 namespace tensor {
-
 struct QuantArg {
   double scale;
   int32_t zeroPoint;
@@ -148,6 +147,7 @@ class Tensor : public mindspore::tensor::MetaTensor {
     }
     if (nullptr == allocator_) {
       free(this->data_);
+      this->data_ = nullptr;
     } else {
       allocator_->Free(this->data_);
       this->data_ = nullptr;
@@ -178,11 +178,17 @@ class Tensor : public mindspore::tensor::MetaTensor {
 
   std::vector<tensor::QuantArg> GetQuantParams() const;
 
+  void Prepare() {
+    if (allocator_ != nullptr) {
+      data_ = allocator_->Prepare(data_);
+    }
+  }
+
  protected:
   void *data_ = nullptr;
   void *device_data_ = nullptr;
-  schema::NodeType tensorType;
   schema::Format format_;
+  schema::NodeType tensorType;
   size_t refCount = 0;
   std::vector<tensor::QuantArg> quant_params_;
   mindspore::lite::Allocator *allocator_ = nullptr;

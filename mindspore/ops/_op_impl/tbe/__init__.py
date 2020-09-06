@@ -23,7 +23,6 @@ from .acos_grad import _acos_grad_tbe
 from .acosh import _acosh_tbe
 from .acosh_grad import _acosh_grad_tbe
 from .adam_apply_one_with_decay import _adam_apply_one_with_decay_tbe
-from .add import _add_tbe
 from .apply_centered_rms_prop import _apply_centered_rms_prop_tbe
 from .add_n import _add_n_tbe
 from .accumulate_n_v2 import _accumulate_n_v2_tbe
@@ -305,3 +304,5 @@ from .max_pool_grad_grad_with_argmax import _max_pool_grad_grad_with_argmax_tbe
 from .tensor_move import _tensor_move_tbe
 from .population_count import _population_count_tbe
 from .parallel_concat import _parallel_concat_tbe
+from .adam_apply_one_assign import _adam_apply_one_assign_tbe
+from .adam_apply_one_with_decay_assign import _adam_apply_one_with_decay_assign_tbe

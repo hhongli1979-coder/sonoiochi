@@ -238,6 +238,9 @@ Status TFReaderOp::CalculateNumRowsPerShard() {
 Status TFReaderOp::operator()() {
   RETURN_IF_NOT_OK(CalculateNumRowsPerShard());
 
+  // Put here to avoid register failed when Worker_Entry thread exits unexpected
+  RETURN_IF_NOT_OK(io_block_queue_wait_post_.Register(tree_->AllTasks()));
+
   // launch one thread, responsible for filling mIOBlockQueue
   RETURN_IF_NOT_OK(tree_->LaunchWorkers(1, std::bind(&TFReaderOp::WaitToFillIOBlockQueue, this)));
 
@@ -249,8 +252,6 @@ Status TFReaderOp::operator()() {
   // must be called after launching workers. workers can't be spawned after this post,
   // so workers have to be kept alive until the end of the program
   TaskManager::FindMe()->Post();
-
-  RETURN_IF_NOT_OK(io_block_queue_wait_post_.Register(tree_->AllTasks()));
 
   NotifyToFillIOBlockQueue();
   while (!finished_reading_dataset_) {
@@ -580,6 +581,7 @@ Status TFReaderOp::LoadFile(const std::string &filename, const int64_t start_off
     if (!load_jagged_connector_) {
       break;
     }
+    RETURN_IF_INTERRUPTED();
 
     // read length
     int64_t record_length = 0;
@@ -635,7 +637,11 @@ Status TFReaderOp::LoadExample(const dataengine::Example *tf_file, std::unique_p
     const ColDescriptor current_col = data_schema_->column(col);
     const dataengine::Features &example_features = tf_file->features();
     const google::protobuf::Map<std::string, dataengine::Feature> &feature_map = example_features.feature();
-    const dataengine::Feature &column_values_list = feature_map.at(current_col.name());
+    auto iter_column = feature_map.find(current_col.name());
+    if (iter_column == feature_map.end()) {
+      RETURN_STATUS_UNEXPECTED("key not found: " + current_col.name());
+    }
+    const dataengine::Feature &column_values_list = iter_column->second;
     RETURN_IF_NOT_OK(LoadFeature(tensor_table, column_values_list, current_col, row, col));
   }
 

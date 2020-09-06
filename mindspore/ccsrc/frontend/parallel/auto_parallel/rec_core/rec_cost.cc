@@ -17,9 +17,7 @@
 #include "frontend/parallel/auto_parallel/rec_core/rec_cost.h"
 
 #include <algorithm>
-#include <iostream>
 #include <limits>
-#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -28,7 +26,6 @@
 
 namespace mindspore {
 namespace parallel {
-
 // Compute redistributed cost
 double CostRedis(const Graph::NodeType &node,
                  const std::vector<std::pair<std::string, StrategyRec>> &node_name_to_strategy,

@@ -15,21 +15,24 @@
 
 """Other operators."""
 import functools
-from ..._c_expression import signature_rw as sig_rw
-from ..._c_expression import signature_kind as sig_kind
-from ..._c_expression import signature_dtype as sig_dtype
+from .. import signature as sig
 from ..._checkparam import Validator as validator, Rel
 from ...common import dtype as mstype
 from ..primitive import Primitive, PrimitiveWithInfer, prim_attr_register
 
 
-class Assign(PrimitiveWithInfer):
+class Assign(Primitive):
     """
     Assign `Parameter` with a value.
 
+    Inputs of `variable` and `value` comply with the implicit type conversion rules to make the data types consistent.
+    If they have different data types, lower priority data type will be converted to
+    relatively highest priority data type.
+    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
+
     Inputs:
         - **variable** (Parameter) - The `Parameter`.
-        - **value** (Tensor) - The value to assign.
+        - **value** (Tensor) - The value to be assigned.
 
     Outputs:
         Tensor, has the same type as original `variable`.
@@ -48,8 +51,8 @@ class Assign(PrimitiveWithInfer):
         >>> net(x)
     """
     __mindspore_signature__ = (
-        ('variable', sig_rw.RW_WRITE, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('value', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T)
+        sig.make_sig('variable', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('value', dtype=sig.sig_dtype.T)
     )
 
     @prim_attr_register
@@ -72,7 +75,7 @@ class BoundingBoxEncode(PrimitiveWithInfer):
 
     Args:
         means (tuple): Means for encoding bounding boxes calculation. Default: (0.0, 0.0, 0.0, 0.0).
-        stds (tuple): Stds for encoding bounding boxes calculation. Default: (1.0, 1.0, 1.0, 1.0).
+        stds (tuple): The standard deviations of deltas calculation. Default: (1.0, 1.0, 1.0, 1.0).
 
     Inputs:
         - **anchor_box** (Tensor) - Anchor boxes. The shape of anchor_box must be (n, 4).
@@ -128,8 +131,8 @@ class BoundingBoxDecode(PrimitiveWithInfer):
         wh_ratio_clip (float): The limit of width and height ratio for decoding box calculation. Default: 0.016.
 
     Inputs:
-        - **anchor_box** (Tensor) - Anchor boxes. The shape of anchor_box must be (n, 4).
-        - **deltas** (Tensor) - Delta of boxes. Which has the same shape with anchor_box.
+        - **anchor_box** (Tensor) - Anchor boxes. The shape of `anchor_box` must be (n, 4).
+        - **deltas** (Tensor) - Delta of boxes. Which has the same shape with `anchor_box`.
 
     Outputs:
         Tensor, decoded boxes.
@@ -178,11 +181,11 @@ class CheckValid(PrimitiveWithInfer):
     """
     Check bounding box.
 
-    Check whether the bounding box cross data and data border.
+    Check whether the bounding box cross data and data border are valid.
 
     Inputs:
         - **bboxes** (Tensor) - Bounding boxes tensor with shape (N, 4). Data type should be float16 or float32.
-        - **img_metas** (Tensor) - Raw image size information, format (height, width, ratio).
+        - **img_metas** (Tensor) - Raw image size information with the format of (height, width, ratio).
           Data type should be float16 or float32.
 
     Outputs:
@@ -246,9 +249,9 @@ class IOU(PrimitiveWithInfer):
 
     Inputs:
         - **anchor_boxes** (Tensor) - Anchor boxes, tensor of shape (N, 4). "N" indicates the number of anchor boxes,
-          and the value "4" refers to "x0", "x1", "y0", and "y1". Data type must be float16 or float32.
+          and the value "4" refers to "x0", "y0", "x1", and "y1". Data type must be float16 or float32.
         - **gt_boxes** (Tensor) - Ground truth boxes, tensor of shape (M, 4). "M" indicates the number of ground
-          truth boxes, and the value "4" refers to "x0", "x1", "y0", and "y1". Data type must be float16 or float32.
+          truth boxes, and the value "4" refers to "x0", "y0", "x1", and "y1". Data type must be float16 or float32.
 
     Outputs:
         Tensor, the 'iou' values, tensor of shape (M, N), with the same data type as `anchor_boxes`.
@@ -367,17 +370,17 @@ class Depend(Primitive):
 
 class CheckBprop(PrimitiveWithInfer):
     """
-    Checks whether data type and shape of corresponding element from tuple x and y are the same.
+    Checks whether the data type and the shape of corresponding elements from tuples x and y are the same.
 
     Raises:
-        TypeError: If not the same.
+        TypeError: If tuples x and y are not the same.
 
     Inputs:
-        - **input_x** (tuple[Tensor]) - The input_x contains the outputs of bprop to be checked.
-        - **input_y** (tuple[Tensor]) - The input_y contains the inputs of bprop to check against.
+        - **input_x** (tuple[Tensor]) - The `input_x` contains the outputs of bprop to be checked.
+        - **input_y** (tuple[Tensor]) - The `input_y` contains the inputs of bprop to check against.
 
     Outputs:
-        (tuple[Tensor]), the input_x,
+        (tuple[Tensor]), the `input_x`,
         if data type and shape of corresponding elements from `input_x` and `input_y` are the same.
 
     Examples:
@@ -560,3 +563,21 @@ class Pull(PrimitiveWithInfer):
 
     def infer_dtype(self, key_dtype, weight_dtype):
         return mstype.float32
+
+class identity(Primitive):
+    """
+    Make a identify primitive, used for pynative mode.
+
+    Inputs:
+        - **x** (Any) - identity input value.
+
+    Outputs:
+        The same as input.
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        pass
+
+    def __call__(self, x):
+        return x

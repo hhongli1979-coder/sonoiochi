@@ -18,14 +18,14 @@
 
 #include <vector>
 #include "src/lite_kernel.h"
-#include "src/runtime/kernel/arm/nnacl/fp32/roi_pooling.h"
+#include "nnacl/fp32/roi_pooling.h"
 
 namespace mindspore::kernel {
 class ROIPoolingCPUKernel : public LiteKernel {
  public:
   ROIPoolingCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
                       const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx,
-                      const lite::Primitive *primitive)
+                      const mindspore::lite::PrimitiveC *primitive)
       : LiteKernel(parameter, inputs, outputs, ctx, primitive) {
     param_ = reinterpret_cast<ROIPoolingParameter *>(parameter);
   }
@@ -40,11 +40,7 @@ class ROIPoolingCPUKernel : public LiteKernel {
   float *in_ptr_;
   float *out_ptr_;
   float *roi_ptr_;
-  const int *in_shape_;
-  const int *out_shape_;
   ROIPoolingParameter *param_;
-  int dim_;
-  int thread_count_;
 };
 }  // namespace mindspore::kernel
 

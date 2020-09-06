@@ -16,7 +16,7 @@
 
 #include "src/runtime/kernel/arm/int8/crop_int8.h"
 #include <limits>
-#include "src/runtime/kernel/arm/nnacl/int8/crop_int8.h"
+#include "nnacl/int8/crop_int8.h"
 #include "include/errorcode.h"
 #include "src/runtime/runtime_api.h"
 
@@ -67,7 +67,7 @@ int CropInt8CPUKernel::Run() {
     MS_LOG(ERROR) << "Prepare fail!ret: " << ret;
     return ret;
   }
-  ret = LiteBackendParallelLaunch(CropInt8Run, this, thread_count_);
+  ret = ParallelLaunch(THREAD_POOL_DEFAULT, CropInt8Run, this, thread_count_);
   return ret;
 }
 
@@ -91,7 +91,7 @@ void PadOffset(int input_dim, CropParameter *crop_para) {
   }
 }
 
-int CropInt8Run(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+int CropInt8Run(void *cdata, int task_id) {
   auto crop = reinterpret_cast<CropInt8CPUKernel *>(cdata);
   crop->DoExecute(task_id);
   return RET_OK;

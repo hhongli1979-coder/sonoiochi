@@ -24,74 +24,6 @@
 
 namespace mindspore {
 namespace lite {
-STATUS BroadCastQuantParam(schema::MetaGraphT *graphT, const std::unique_ptr<CNodeT> &node) {
-  MS_ASSERT(graphT != nullptr);
-  MS_ASSERT(node != nullptr);
-  // set quantParam to preNode
-  for (size_t i = 0; i < node->inputIndex.size(); i++) {
-    auto preNodeIdexes = GetInputNodeIdx(*graphT, *(node.get()), i);
-    for (auto preNodeIdx : preNodeIdexes) {
-      MS_ASSERT(graphT->nodes.size() > preNodeIdx);
-      auto &preNode = graphT->nodes.at(preNodeIdx);
-      MS_ASSERT(preNode != nullptr);
-      // if preNode is not init, it maybe not a quantNode, so skip
-      //      if (preNode->inputIndex.size() + preNode->outputIndex.size() != preNode->quantParam.size()) {
-      //        continue;
-      //      }
-      auto preNodeOutputIndexes = preNode->outputIndex;
-      int32_t currentNodeIndexInPre = -1;
-      for (auto index : preNodeOutputIndexes) {
-        currentNodeIndexInPre++;
-        if (index == node->inputIndex.at(i)) {
-          break;
-        }
-      }
-      MS_ASSERT(currentNodeIndexInPre != -1);
-      MS_ASSERT(node->quantParam.size() > i);
-      MS_ASSERT(node->quantParam.at(i) != nullptr);
-      //      auto quantParamArrayCopy = CopyQuantParamArrayT(node->quantParam.at(i));
-      //      if (quantParamArrayCopy == nullptr) {
-      //        //MS_LOG(ERROR)("CopyQuantParamArray return nullptr, node: %s", node->name.c_str());
-      //        return RET_ERROR;
-      //      }
-      //      preNode->quantParam.at(preNode->inputIndex.size() + currentNodeIndexInPre) =
-      //        std::move(CopyQuantParamArrayT(quantParamArrayCopy));
-    }
-  }
-
-  // set quantParam to postNode
-  for (size_t i = 0; i < node->outputIndex.size(); i++) {
-    auto postNodeIdexes = GetOutputNodeIdx(*graphT, *(node.get()), i);
-    for (auto postNodeIdx : postNodeIdexes) {
-      MS_ASSERT(graphT->nodes.size() > postNodeIdx);
-      auto &postNode = graphT->nodes.at(postNodeIdx);
-      MS_ASSERT(postNode != nullptr);
-      // if postNode is not init, it maybe not a quantNode, so skip
-      //      if (postNode->inputIndex.size() + postNode->outputIndex.size() != postNode->quantParam.size()) {
-      //        continue;
-      //      }
-      auto postNodeInputIndexes = postNode->inputIndex;
-      int32_t currentNodeIndexInPost = -1;
-      for (auto index : postNodeInputIndexes) {
-        currentNodeIndexInPost++;
-        if (index == node->outputIndex.at(i)) {
-          break;
-        }
-      }
-      MS_ASSERT(currentNodeIndexInPost != -1);
-      MS_ASSERT(node->quantParam.size() > node->inputIndex.size() + i);
-      MS_ASSERT(node->quantParam.at(node->inputIndex.size() + i) != nullptr);
-      //      auto quantParamArrayCopy = CopyQuantParamArrayT(node->quantParam.at(node->inputIndex.size() + i));
-      //      if (quantParamArrayCopy == nullptr) {
-      //        //MS_LOG(ERROR)("CopyQuantParamArray return nullptr, node: %s", node->name.c_str());
-      //        return RET_ERROR;
-      //      }
-      //      postNode->quantParam.at(currentNodeIndexInPost) = std::move(CopyQuantParamArrayT(quantParamArrayCopy));
-    }
-  }
-  return RET_OK;
-}
-
 static const std::vector<schema::PrimitiveType> nhwcOpList = {
 #ifdef SUPPORT_TRAIN
   schema::PrimitiveType_Conv2DGradFilter, schema::PrimitiveType_Conv2DGradInput,
@@ -101,41 +33,49 @@ static const std::vector<schema::PrimitiveType> nhwcOpList = {
   schema::PrimitiveType_DepthwiseConv2D, schema::PrimitiveType_DeDepthwiseConv2D,
   schema::PrimitiveType_Pooling,         schema::PrimitiveType_Resize,
   schema::PrimitiveType_BatchNorm,       schema::PrimitiveType_FusedBatchNorm,
-  schema::PrimitiveType_BiasAdd };
-
-static const std::vector<schema::PrimitiveType> nhwcOpDualInputList = {
-#ifdef SUPPORT_TRAIN
-  schema::PrimitiveType_Conv2DGradFilter, schema::PrimitiveType_PoolingGrad
-#endif
-};
+  schema::PrimitiveType_PReLU};
 
 static const std::vector<schema::PrimitiveType> fp32FullOpList = {
   schema::PrimitiveType_Concat, schema::PrimitiveType_Add,
   schema::PrimitiveType_Floor};  // fp32 ops support C4 and nhwc in fp32
 
-static const std::vector<schema::PrimitiveType> uint8NeedNhwcOpList = {};
+static const std::vector<schema::PrimitiveType> int8NeedNhwcOpList = {};
 
-static const std::vector<schema::PrimitiveType> uint8OpList = {
-  schema::PrimitiveType_Nchw2Nhwc,       schema::PrimitiveType_Nhwc2Nchw, schema::PrimitiveType_Conv2D,
-  schema::PrimitiveType_DepthwiseConv2D, schema::PrimitiveType_Add,       schema::PrimitiveType_Pooling,
-  schema::PrimitiveType_Concat,          schema::PrimitiveType_SoftMax,   schema::PrimitiveType_Reshape,
-  schema::PrimitiveType_Activation};
+static const std::vector<schema::PrimitiveType> int8OpList = {
+  schema::PrimitiveType_Nchw2Nhwc, schema::PrimitiveType_Nhwc2Nchw,
+  schema::PrimitiveType_Conv2D,    schema::PrimitiveType_DepthwiseConv2D,
+  schema::PrimitiveType_Add,       schema::PrimitiveType_Pooling,
+  schema::PrimitiveType_Concat,    schema::PrimitiveType_SoftMax,
+  schema::PrimitiveType_Reshape,   schema::PrimitiveType_Activation,
+  schema::PrimitiveType_Resize,    schema::PrimitiveType_FullConnection,
+  schema::PrimitiveType_ArgMax,    schema::PrimitiveType_ArgMin,
+  schema::PrimitiveType_BatchNorm, schema::PrimitiveType_FusedBatchNorm,
+  schema::PrimitiveType_BiasAdd,   schema::PrimitiveType_Div,
+  schema::PrimitiveType_Mul,       schema::PrimitiveType_Slice,
+  schema::PrimitiveType_SoftMax,   schema::PrimitiveType_Split,
+  schema::PrimitiveType_Squeeze,   schema::PrimitiveType_Sub,
+  schema::PrimitiveType_TopK,      schema::PrimitiveType_Unsqueeze,
+  schema::PrimitiveType_MatMul};
+
+static const std::vector<schema::PrimitiveType> needInsertOpList = {
+  schema::PrimitiveType_Eltwise, schema::PrimitiveType_Activation,
+  schema::PrimitiveType_Concat, schema::PrimitiveType_Power};
+
+std::vector<schema::PrimitiveType> GetInsertOpList() { return needInsertOpList; }
 
 std::vector<schema::PrimitiveType> Getfp32FullOpList() { return fp32FullOpList; }
 
 std::vector<schema::PrimitiveType> GetNhwcOpList() { return nhwcOpList; }
 
-std::vector<schema::PrimitiveType> GetNhwcDualInputOpList() { return nhwcOpDualInputList; }
+std::vector<schema::PrimitiveType> GetUint8NhwcOpList() { return int8NeedNhwcOpList; }
 
-std::vector<schema::PrimitiveType> GetUint8NhwcOpList() { return uint8NeedNhwcOpList; }
-
-std::vector<schema::PrimitiveType> GetUint8OpList() { return uint8OpList; }
+std::vector<schema::PrimitiveType> GetUint8OpList() { return int8OpList; }
 
 STATUS NodeUtils::ConvertDims(mindspore::lite::Format src_format, const std::vector<int32_t> &src_dims,
                               mindspore::lite::Format dst_format, std::vector<int32_t> *dst_dims) {
   if ((src_dims.size() != DIM_DEFAULT_SIZE && src_dims.size() != 3) || src_format == dst_format) {
-    // MS_LOG(ERROR)("Convert format , src size %lu <3 or src format is equal to dst format,not need convert",
-    // src_dims.size());
+    MS_LOG(ERROR) << "Convert format , src size " << src_dims.size()
+                  << " <3 or src format is equal to dst format,not need convert";
     *dst_dims = src_dims;
     return RET_PARAM_INVALID;
   }
@@ -158,12 +98,12 @@ STATUS NodeUtils::ConvertDims(mindspore::lite::Format src_format, const std::vec
       }
       break;
     default:
-      // MS_LOG(ERROR)("Not support src format: %d", src_format);
+      MS_LOG(ERROR) << "Not support src format: " << schema::EnumNameFormat(src_format);
       return RET_ERROR;
   }
 
   if (nchw_dim.size() == 0) {
-    // MS_LOG(ERROR)("Param nchw_dim is empty!");
+    MS_LOG(ERROR) << "Param nchw_dim is empty!";
     return RET_ERROR;
   }
 
@@ -180,12 +120,322 @@ STATUS NodeUtils::ConvertDims(mindspore::lite::Format src_format, const std::vec
       }
       break;
     default:
-      // MS_LOG(ERROR)("Not support dst format: %d", dst_format);
+      MS_LOG(ERROR) << "Not support dst format: " << dst_format;
       return RET_ERROR;
+  }
+  return RET_OK;
+}
+
+STATUS GetFilterDim(const std::vector<int32_t> &oriDims, kTransFilterType type, int32_t* filterK, int32_t* filterC,
+                           int32_t* filterH, int32_t* filterW) {
+  MS_ASSERT(oriDims.size() == 4);
+  if (type == kKCHW2HWCK || type == kKCHW2HWKC || type == kKCHW2KHWC || type == kKCHW2CKHW) {
+    *filterK = oriDims.at(KCHW_K);
+    *filterC = oriDims.at(KCHW_C);
+    *filterH = oriDims.at(KCHW_H);
+    *filterW = oriDims.at(KCHW_W);
+  } else if (type == kCKHW2HWCK || type == kCKHW2HWKC || type == kCKHW2KHWC) {
+    *filterC = oriDims.at(CKHW_C);
+    *filterK = oriDims.at(CKHW_K);
+    *filterH = oriDims.at(CKHW_H);
+    *filterW = oriDims.at(CKHW_W);
+  } else if (type == kHWCK2KCHW || type == kHWCK2CKHW) {
+    *filterH = oriDims.at(HWCK_H);
+    *filterW = oriDims.at(HWCK_W);
+    *filterC = oriDims.at(HWCK_C);
+    *filterK = oriDims.at(HWCK_K);
+  } else if (type == kHWKC2KCHW || type == kHWKC2CKHW) {
+    *filterH = oriDims.at(HWKC_H);
+    *filterW = oriDims.at(HWKC_W);
+    *filterK = oriDims.at(HWKC_K);
+    *filterC = oriDims.at(HWKC_C);
+  } else if (type == kNHWC2KCHW || type == kNHWC2HWCK || type == kNHWC2CKHW) {
+    *filterK = oriDims.at(NHWC_N);
+    *filterH = oriDims.at(NHWC_H);
+    *filterW = oriDims.at(NHWC_W);
+    *filterC = oriDims.at(NHWC_C);
+  } else if (type == kCHWK2HWCK || type == kCHWK2KHWC) {
+    *filterC = oriDims.at(CHWK_C);
+    *filterH = oriDims.at(CHWK_H);
+    *filterW = oriDims.at(CHWK_W);
+    *filterK = oriDims.at(CHWK_K);
+  } else if (type == kKHWC2HWCK || type == kKHWC2CHWK) {
+    *filterK = oriDims.at(KHWC_K);
+    *filterH = oriDims.at(KHWC_H);
+    *filterW = oriDims.at(KHWC_W);
+    *filterC = oriDims.at(KHWC_C);
+  } else {
+    MS_LOG(ERROR) << "Unsupported transFilterType: " << type;
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
+STATUS SetFilterDim(schema::TensorT *tensor, kTransFilterType type, int32_t filterK, int32_t filterC,
+                           int32_t filterH, int32_t filterW) {
+  MS_ASSERT(tensor != nullptr);
+  if (type == kKCHW2HWCK || type == kCKHW2HWCK || type == kNHWC2HWCK || type == kKHWC2HWCK || type == kCHWK2HWCK) {
+    tensor->dims = {filterH, filterW, filterC, filterK};
+  } else if (type == kKCHW2HWKC || type == kCKHW2HWKC) {
+    tensor->dims = {filterH, filterW, filterK, filterC};
+  } else if (type == kHWCK2KCHW || type == kHWKC2KCHW || type == kNHWC2KCHW) {
+    tensor->dims = {filterK, filterC, filterH, filterW};
+  } else if (type == kHWCK2CKHW || type == kHWKC2CKHW || type == kNHWC2CKHW || type == kKCHW2CKHW) {
+    tensor->dims = {filterC, filterK, filterH, filterW};
+  } else if (type == kKHWC2CHWK) {
+    tensor->dims = {filterC, filterH, filterW, filterK};
+  } else if (type == kKCHW2KHWC || type == kCKHW2KHWC || type == kCHWK2KHWC) {
+    tensor->dims = {filterK, filterH, filterW, filterC};
+  } else {
+    MS_LOG(ERROR) << "Unsupported transFilterType: " << type;
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
+STATUS TransFilterFormat(schema::TensorT *tensor, schema::Format dstFormat) {
+  if (tensor == nullptr) {
+    return RET_NULL_PTR;
+  }
+  std::vector<int32_t> oriDims = tensor->dims;
+  if (oriDims.size() != (size_t)DIM_DEFAULT_SIZE) {
+    MS_LOG(ERROR) << "Filter dim-num is not supported, dim-num: " << oriDims.size();
+    return RET_ERROR;
+  }
+  auto srcFormat = tensor->format;
+  auto dataType = tensor->dataType;
+  STATUS status;
+  switch (dstFormat) {
+    case schema::Format_KHWC: {
+      switch (srcFormat) {
+        case schema::Format_KCHW:
+          if (dataType == kNumberTypeFloat32) {
+            status = TransFilterFormat<float>(tensor, kKCHW2KHWC);
+          } else if (dataType == kNumberTypeUInt8) {
+            status = TransFilterFormat<uint8_t>(tensor, kKCHW2KHWC);
+          } else if (dataType == kNumberTypeInt8) {
+            status = TransFilterFormat<int8_t>(tensor, kKCHW2KHWC);
+          } else {
+            MS_LOG(ERROR) << "Unsupported dataType: " << dataType;
+            return RET_ERROR;
+          }
+          break;
+        case schema::Format_CKHW:
+          if (dataType == kNumberTypeFloat32) {
+            status = TransFilterFormat<float>(tensor, kCKHW2KHWC);
+          } else if (dataType == kNumberTypeUInt8) {
+            status = TransFilterFormat<uint8_t>(tensor, kCKHW2KHWC);
+          } else if (dataType == kNumberTypeInt8) {
+            status = TransFilterFormat<int8_t>(tensor, kCKHW2KHWC);
+          } else {
+            MS_LOG(ERROR) << "Unsupported dataType: " << dataType;
+            return RET_ERROR;
+          }
+          break;
+        case schema::Format_CHWK:
+          if (dataType == kNumberTypeFloat32) {
+            status = TransFilterFormat<float>(tensor, kCHWK2KHWC);
+          } else if (dataType == kNumberTypeUInt8) {
+            status = TransFilterFormat<uint8_t>(tensor, kCHWK2KHWC);
+          } else if (dataType == kNumberTypeInt8) {
+            status = TransFilterFormat<int8_t>(tensor, kCHWK2KHWC);
+          } else {
+            MS_LOG(ERROR) << "Unsupported dataType: " << dataType;
+            return RET_ERROR;
+          }
+          break;
+        case schema::Format_KHWC:
+          return RET_OK;
+        default:
+          MS_LOG(ERROR) << "Unsupported transform from " << schema::EnumNameFormat(srcFormat) << " to "
+                        << schema::EnumNameFormat(dstFormat);
+          return RET_ERROR;
+      }
+    } break;
+    case schema::Format_HWCK: {
+      switch (srcFormat) {
+        case schema::Format_KCHW:
+          if (dataType == kNumberTypeFloat32) {
+            status = TransFilterFormat<float>(tensor, kKCHW2HWCK);
+          } else if (dataType == kNumberTypeUInt8) {
+            status = TransFilterFormat<uint8_t>(tensor, kKCHW2HWCK);
+          } else if (dataType == kNumberTypeInt8) {
+            status = TransFilterFormat<int8_t>(tensor, kKCHW2HWCK);
+          } else {
+            MS_LOG(ERROR) << "Unsupported dataType: " << dataType;
+            return RET_ERROR;
+          }
+          break;
+        case schema::Format_KHWC:
+          if (dataType == kNumberTypeFloat32) {
+            status = TransFilterFormat<float>(tensor, kKHWC2HWCK);
+          } else if (dataType == kNumberTypeUInt8) {
+            status = TransFilterFormat<uint8_t>(tensor, kKHWC2HWCK);
+          } else if (dataType == kNumberTypeInt8) {
+            status = TransFilterFormat<int8_t>(tensor, kKHWC2HWCK);
+          } else {
+            MS_LOG(ERROR) << "Unsupported dataType: " << dataType;
+            return RET_ERROR;
+          }
+          break;
+        case schema::Format_CKHW:
+          if (dataType == kNumberTypeFloat32) {
+            status = TransFilterFormat<float>(tensor, kCKHW2HWCK);
+          } else if (dataType == kNumberTypeUInt8) {
+            status = TransFilterFormat<uint8_t>(tensor, kCKHW2HWCK);
+          } else if (dataType == kNumberTypeInt8) {
+            status = TransFilterFormat<int8_t>(tensor, kCKHW2HWCK);
+          } else {
+            MS_LOG(ERROR) << "Unsupported dataType: " << dataType;
+            return RET_ERROR;
+          }
+          break;
+        case schema::Format_CHWK:
+          if (dataType == kNumberTypeFloat32) {
+            status = TransFilterFormat<float>(tensor, kCHWK2HWCK);
+          } else if (dataType == kNumberTypeUInt8) {
+            status = TransFilterFormat<uint8_t>(tensor, kCHWK2HWCK);
+          } else if (dataType == kNumberTypeInt8) {
+            status = TransFilterFormat<int8_t>(tensor, kCHWK2HWCK);
+          } else {
+            MS_LOG(ERROR) << "Unsupported dataType: " << dataType;
+            return RET_ERROR;
+          }
+          break;
+        case schema::Format_HWCK:
+          return RET_OK;
+        default:
+          MS_LOG(ERROR) << "Unsupported transform from " << schema::EnumNameFormat(srcFormat) << " to "
+                        << schema::EnumNameFormat(dstFormat);
+          return RET_ERROR;
+      }
+    } break;
+    case schema::Format_KCHW: {
+      switch (srcFormat) {
+        case schema::Format_KCHW:
+          return RET_OK;
+        case schema::Format_HWCK:
+          if (dataType == kNumberTypeFloat32) {
+            status = TransFilterFormat<float>(tensor, kHWCK2KCHW);
+          } else if (dataType == kNumberTypeUInt8) {
+            status = TransFilterFormat<uint8_t>(tensor, kHWCK2KCHW);
+          } else if (dataType == kNumberTypeInt8) {
+            status = TransFilterFormat<int8_t>(tensor, kHWCK2KCHW);
+          } else {
+            MS_LOG(ERROR) << "Unsupported dataType: " << dataType;
+            return RET_ERROR;
+          }
+          break;
+        case schema::Format_HWKC:
+          if (dataType == kNumberTypeFloat32) {
+            status = TransFilterFormat<float>(tensor, kHWKC2KCHW);
+          } else if (dataType == kNumberTypeUInt8) {
+            status = TransFilterFormat<uint8_t>(tensor, kHWKC2KCHW);
+          } else if (dataType == kNumberTypeInt8) {
+            status = TransFilterFormat<int8_t>(tensor, kHWKC2KCHW);
+          } else {
+            MS_LOG(ERROR) << "Unsupported dataType: " << dataType;
+            return RET_ERROR;
+          }
+          break;
+        case schema::Format_KHWC:
+          if (dataType == kNumberTypeFloat32) {
+            status = TransFilterFormat<float>(tensor, kKHWC2KCHW);
+          } else if (dataType == kNumberTypeUInt8) {
+            status = TransFilterFormat<uint8_t>(tensor, kKHWC2KCHW);
+          } else if (dataType == kNumberTypeInt8) {
+            status = TransFilterFormat<int8_t>(tensor, kKHWC2KCHW);
+          } else {
+            MS_LOG(ERROR) << "Unsupported dataType: " << dataType;
+            return RET_ERROR;
+          }
+          break;
+        case schema::Format_CKHW:
+          if (dataType == kNumberTypeFloat32) {
+            status = TransFilterFormat<float>(tensor, kCKHW2KCHW);
+          } else if (dataType == kNumberTypeUInt8) {
+            status = TransFilterFormat<uint8_t>(tensor, kCKHW2KCHW);
+          } else if (dataType == kNumberTypeInt8) {
+            status = TransFilterFormat<int8_t>(tensor, kCKHW2KCHW);
+          } else {
+            MS_LOG(ERROR) << "Unsupported dataType: " << dataType;
+            return RET_ERROR;
+          }
+          break;
+        case schema::Format_CHWK:
+          if (dataType == kNumberTypeFloat32) {
+            status = TransFilterFormat<float>(tensor, kCHWK2KCHW);
+          } else if (dataType == kNumberTypeUInt8) {
+            status = TransFilterFormat<uint8_t>(tensor, kCHWK2KCHW);
+          } else if (dataType == kNumberTypeInt8) {
+            status = TransFilterFormat<int8_t>(tensor, kCHWK2KCHW);
+          } else {
+            MS_LOG(ERROR) << "Unsupported dataType: " << dataType;
+            return RET_ERROR;
+          }
+          break;
+        default:
+          MS_LOG(ERROR) << "Unsupported transform from " << schema::EnumNameFormat(srcFormat) << " to "
+                        << schema::EnumNameFormat(dstFormat);
+          return RET_ERROR;
+      }
+    } break;
+    case schema::Format_CKHW: {
+      switch (srcFormat) {
+        case schema::Format_HWCK:
+          if (dataType == kNumberTypeFloat32) {
+            status = TransFilterFormat<float>(tensor, kHWCK2CKHW);
+          } else if (dataType == kNumberTypeUInt8) {
+            status = TransFilterFormat<uint8_t>(tensor, kHWCK2CKHW);
+          } else if (dataType == kNumberTypeInt8) {
+            status = TransFilterFormat<int8_t>(tensor, kHWCK2CKHW);
+          } else {
+            MS_LOG(ERROR) << "Unsupported dataType: " << dataType;
+            return RET_ERROR;
+          }
+          break;
+        case schema::Format_HWKC:
+          if (dataType == kNumberTypeFloat32) {
+            status = TransFilterFormat<float>(tensor, kHWKC2CKHW);
+          } else if (dataType == kNumberTypeUInt8) {
+            status = TransFilterFormat<uint8_t>(tensor, kHWKC2CKHW);
+          } else if (dataType == kNumberTypeInt8) {
+            status = TransFilterFormat<int8_t>(tensor, kHWKC2CKHW);
+          } else {
+            MS_LOG(ERROR) << "Unsupported dataType: " << dataType;
+            return RET_ERROR;
+          }
+          break;
+        case schema::Format_KCHW:
+          if (dataType == kNumberTypeFloat32) {
+            status = TransFilterFormat<float>(tensor, kKCHW2CKHW);
+          } else if (dataType == kNumberTypeUInt8) {
+            status = TransFilterFormat<uint8_t>(tensor, kKCHW2CKHW);
+          } else if (dataType == kNumberTypeInt8) {
+            status = TransFilterFormat<int8_t>(tensor, kKCHW2CKHW);
+          } else {
+            MS_LOG(ERROR) << "Unsupported dataType: " << dataType;
+            return RET_ERROR;
+          }
+          break;
+        case schema::Format_CKHW:
+          return RET_OK;
+        default:
+          MS_LOG(ERROR) << "Unsupported transform from " << schema::EnumNameFormat(srcFormat) << " to "
+                        << schema::EnumNameFormat(dstFormat);
+          return RET_ERROR;
+      }
+    } break;
+    default:
+      MS_LOG(ERROR) << "Unsupported transform from " << schema::EnumNameFormat(srcFormat) << " to "
+                    << schema::EnumNameFormat(dstFormat);
+      return RET_ERROR;
+  }
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "TransFilterData failed: " << status;
+    return status;
   }
   return RET_OK;
 }
 }  // namespace lite
 }  // namespace mindspore
-
-

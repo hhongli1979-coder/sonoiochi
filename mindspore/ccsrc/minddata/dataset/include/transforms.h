@@ -49,6 +49,7 @@ namespace vision {
 // Transform Op classes (in alphabetical order)
 class CenterCropOperation;
 class CropOperation;
+class CutMixBatchOperation;
 class CutOutOperation;
 class DecodeOperation;
 class HwcToChwOperation;
@@ -61,6 +62,7 @@ class RandomColorOperation;
 class RandomColorAdjustOperation;
 class RandomCropOperation;
 class RandomHorizontalFlipOperation;
+class RandomPosterizeOperation;
 class RandomRotationOperation;
 class RandomSharpnessOperation;
 class RandomSolarizeOperation;
@@ -85,6 +87,16 @@ std::shared_ptr<CenterCropOperation> CenterCrop(std::vector<int32_t> size);
 /// \param[in] size Size of the cropped area. Must be a vector of two values, in the form of {height, width}
 /// \return Shared pointer to the current TensorOp
 std::shared_ptr<CropOperation> Crop(std::vector<int32_t> coordinates, std::vector<int32_t> size);
+
+/// \brief Function to apply CutMix on a batch of images
+/// \notes Masks a random section of each image with the corresponding part of another randomly selected image in
+///     that batch
+/// \param[in] image_batch_format The format of the batch
+/// \param[in] alpha The hyperparameter of beta distribution (default = 1.0)
+/// \param[in] prob The probability by which CutMix is applied to each image (default = 1.0)
+/// \return Shared pointer to the current TensorOp
+std::shared_ptr<CutMixBatchOperation> CutMixBatch(ImageBatchFormat image_batch_format, float alpha = 1.0,
+                                                  float prob = 1.0);
 
 /// \brief Function to create a CutOut TensorOp
 /// \notes Randomly cut (mask) out a given number of square patches from the input image
@@ -149,16 +161,21 @@ std::shared_ptr<PadOperation> Pad(std::vector<int32_t> padding, std::vector<uint
 /// \brief Function to create a RandomAffine TensorOperation.
 /// \notes Applies a Random Affine transformation on input image in RGB or Greyscale mode.
 /// \param[in] degrees A float vector size 2, representing the starting and ending degree
-/// \param[in] translate_range A float vector size 2, representing percentages of translation on x and y axes.
+/// \param[in] translate_range A float vector size 2 or 4, representing percentages of translation on x and y axes.
+///    if size is 2, (min_dx, max_dx, 0, 0)
+///    if size is 4, (min_dx, max_dx, min_dy, max_dy)
+///    all values are in range [-1, 1]
 /// \param[in] scale_range A float vector size 2, representing the starting and ending scales in the range.
-/// \param[in] shear_ranges A float vector size 4, representing the starting and ending shear degrees vertically and
-///    horizontally.
+/// \param[in] shear_ranges A float vector size 2 or 4, representing the starting and ending shear degrees vertically
+///    and horizontally.
+///    if size is 2, (min_shear_x, max_shear_x, 0, 0)
+///    if size is 4, (min_shear_x, max_shear_x, min_shear_y, max_shear_y)
 /// \param[in] interpolation An enum for the mode of interpolation
 /// \param[in] fill_value A uint8_t vector size 3, representing the pixel intensity of the borders, it is used to
 ///    fill R, G, B channels respectively.
 /// \return Shared pointer to the current TensorOperation.
 std::shared_ptr<RandomAffineOperation> RandomAffine(
-  const std::vector<float_t> &degrees, const std::vector<float_t> &translate_range = {0.0, 0.0},
+  const std::vector<float_t> &degrees, const std::vector<float_t> &translate_range = {0.0, 0.0, 0.0, 0.0},
   const std::vector<float_t> &scale_range = {1.0, 1.0}, const std::vector<float_t> &shear_ranges = {0.0, 0.0, 0.0, 0.0},
   InterpolationMode interpolation = InterpolationMode::kNearestNeighbour,
   const std::vector<uint8_t> &fill_value = {0, 0, 0});
@@ -209,6 +226,12 @@ std::shared_ptr<RandomCropOperation> RandomCrop(std::vector<int32_t> size, std::
 /// \return Shared pointer to the current TensorOperation.
 std::shared_ptr<RandomHorizontalFlipOperation> RandomHorizontalFlip(float prob = 0.5);
 
+/// \brief Function to create a RandomPosterize TensorOperation.
+/// \notes Tensor operation to perform random posterize.
+/// \param[in] bit_range - uint8_t vector representing the minimum and maximum bit in range. (Default={4, 8})
+/// \return Shared pointer to the current TensorOperation.
+std::shared_ptr<RandomPosterizeOperation> RandomPosterize(const std::vector<uint8_t> &bit_range = {4, 8});
+
 /// \brief Function to create a RandomRotation TensorOp
 /// \notes Rotates the image according to parameters
 /// \param[in] degrees A float vector size 2, representing the starting and ending degree
@@ -230,10 +253,9 @@ std::shared_ptr<RandomSharpnessOperation> RandomSharpness(std::vector<float> deg
 
 /// \brief Function to create a RandomSolarize TensorOperation.
 /// \notes Invert pixels within specified range. If min=max, then it inverts all pixel above that threshold
-/// \param[in] threshold_min - lower limit
-/// \param[in] threshold_max - upper limit
+/// \param[in] threshold - a vector with two elements specifying the pixel range to invert.
 /// \return Shared pointer to the current TensorOperation.
-std::shared_ptr<RandomSolarizeOperation> RandomSolarize(uint8_t threshold_min = 0, uint8_t threshold_max = 255);
+std::shared_ptr<RandomSolarizeOperation> RandomSolarize(std::vector<uint8_t> threshold = {0, 255});
 
 /// \brief Function to create a RandomVerticalFlip TensorOperation.
 /// \notes Tensor operation to perform random vertical flip.
@@ -305,6 +327,22 @@ class CropOperation : public TensorOperation {
   std::vector<int32_t> size_;
 };
 
+class CutMixBatchOperation : public TensorOperation {
+ public:
+  explicit CutMixBatchOperation(ImageBatchFormat image_batch_format, float alpha = 1.0, float prob = 1.0);
+
+  ~CutMixBatchOperation() = default;
+
+  std::shared_ptr<TensorOp> Build() override;
+
+  bool ValidateParams() override;
+
+ private:
+  float alpha_;
+  float prob_;
+  ImageBatchFormat image_batch_format_;
+};
+
 class CutOutOperation : public TensorOperation {
  public:
   explicit CutOutOperation(int32_t length, int32_t num_patches = 1);
@@ -318,6 +356,7 @@ class CutOutOperation : public TensorOperation {
  private:
   int32_t length_;
   int32_t num_patches_;
+  ImageBatchFormat image_batch_format_;
 };
 
 class DecodeOperation : public TensorOperation {
@@ -493,6 +532,20 @@ class RandomHorizontalFlipOperation : public TensorOperation {
   float probability_;
 };
 
+class RandomPosterizeOperation : public TensorOperation {
+ public:
+  explicit RandomPosterizeOperation(const std::vector<uint8_t> &bit_range = {4, 8});
+
+  ~RandomPosterizeOperation() = default;
+
+  std::shared_ptr<TensorOp> Build() override;
+
+  bool ValidateParams() override;
+
+ private:
+  std::vector<uint8_t> bit_range_;
+};
+
 class RandomRotationOperation : public TensorOperation {
  public:
   RandomRotationOperation(std::vector<float> degrees, InterpolationMode interpolation_mode, bool expand,
@@ -606,7 +659,7 @@ class SwapRedBlueOperation : public TensorOperation {
 
 class RandomSolarizeOperation : public TensorOperation {
  public:
-  explicit RandomSolarizeOperation(uint8_t threshold_min, uint8_t threshold_max);
+  explicit RandomSolarizeOperation(std::vector<uint8_t> threshold);
 
   ~RandomSolarizeOperation() = default;
 
@@ -615,8 +668,7 @@ class RandomSolarizeOperation : public TensorOperation {
   bool ValidateParams() override;
 
  private:
-  uint8_t threshold_min_;
-  uint8_t threshold_max_;
+  std::vector<uint8_t> threshold_;
 };
 }  // namespace vision
 }  // namespace api

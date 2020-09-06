@@ -120,7 +120,7 @@ void ProfilingUtils::GetCNodeOutputRealNode(const std::string &node_name, const 
     }
   }
   if (getnext_outputs->empty()) {
-    MS_LOG(WARNING) << "GetNext not found";
+    MS_LOG(INFO) << "GetNext not found";
   }
 }
 
@@ -174,7 +174,7 @@ std::string ProfilingUtils::GetGraphLastTbeKernelName(const std::vector<CNodePtr
     }
   }
   if (last_tbe_kernel_name.empty()) {
-    MS_LOG(WARNING) << "tbe kernel not found in graph";
+    MS_LOG(INFO) << "tbe kernel not found in graph";
   }
   return last_tbe_kernel_name;
 }
@@ -330,7 +330,7 @@ bool ProfilingUtils::ValidComputeGraph(NotNull<const session::KernelGraph *> gra
 void ProfilingUtils::ReportProfilingData(const std::vector<uint32_t> &task_ids, const std::vector<uint32_t> &stream_ids,
                                          NotNull<const session::KernelGraph *> graph) {
   if (!ValidComputeGraph(graph)) {
-    MS_LOG(WARNING) << "Not a valid compute graph:" << graph->graph_id();
+    MS_LOG(INFO) << "Not a valid compute graph:" << graph->graph_id();
     return;
   }
 
@@ -342,12 +342,12 @@ void ProfilingUtils::ReportProfilingData(const std::vector<uint32_t> &task_ids, 
 
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  TaskDescReporter task_reporter(context->device_id(), "vm.task_desc_info", ret->second);
+  TaskDescReporter task_reporter(context->get_param<uint32_t>(MS_CTX_DEVICE_ID), "vm.task_desc_info", ret->second);
   task_reporter.set_task_ids(task_ids);
   task_reporter.set_stream_ids(stream_ids);
   task_reporter.ReportData();
 
-  GraphDescReporter graph_reporter(context->device_id(), "vm.graph_desc_info", ret->second);
+  GraphDescReporter graph_reporter(context->get_param<uint32_t>(MS_CTX_DEVICE_ID), "vm.graph_desc_info", ret->second);
   graph_profiling_cnode_.erase(ret);
   graph_reporter.ReportData();
 
@@ -357,7 +357,7 @@ void ProfilingUtils::ReportProfilingData(const std::vector<uint32_t> &task_ids, 
     MS_LOG(ERROR) << "Graph id not found in graph_point";
     return;
   }
-  PointReporter point_reporter(context->device_id(), "vm.point");
+  PointReporter point_reporter(context->get_param<uint32_t>(MS_CTX_DEVICE_ID), "vm.point");
   for (const auto &point : point_iter->second) {
     point_reporter.AddReportData(point);
   }

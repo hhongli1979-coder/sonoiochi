@@ -15,6 +15,7 @@
  */
 
 #include "tools/common/flag_parser.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace lite {
@@ -134,7 +135,7 @@ Option<std::string> FlagParser::InnerParseFlags(std::multimap<std::string, Optio
 
 void Replaceall(std::string *str, const std::string &oldValue, const std::string &newValue) {
   if (str == nullptr) {
-    // MS_LOG(ERROR)("Input str is nullptr");
+     MS_LOG(ERROR) << "Input str is nullptr";
     return;
   }
   while (true) {
@@ -160,7 +161,7 @@ std::string FlagParser::Usage(const Option<std::string> &usgMsg) const {
     std::string flagName = flag->second.flagName;
     std::string helpInfo = flag->second.helpInfo;
     // parameter line
-    std::string thisLine = flag->second.isBoolean ? " --[no-]" + flagName : " --" + flagName + "=VALUE";
+    std::string thisLine = flagName == "help" ? " --" + flagName : " --" + flagName + "=VALUE";
     if (++i <= flags.size()) {
       // add parameter help message of each line
       thisLine += " " + helpInfo;

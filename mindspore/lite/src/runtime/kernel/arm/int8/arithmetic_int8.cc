@@ -15,7 +15,7 @@
  */
 
 #include "src/runtime/kernel/arm/int8/arithmetic_int8.h"
-#include "src/runtime/kernel/arm/nnacl/arithmetic_common.h"
+#include "nnacl/arithmetic_common.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "src/runtime/runtime_api.h"
@@ -36,42 +36,16 @@ using mindspore::schema::PrimitiveType_NotEqual;
 
 namespace mindspore::kernel {
 namespace {
-int ArithmeticsInt8Launch(int thread_id, LiteParallelGroupEnv *penv, void *cdata) {
+int ArithmeticsInt8Launch(void *cdata, int task_id) {
   auto arithmetic_kernel = reinterpret_cast<ArithmeticInt8CPUKernel *>(cdata);
-  auto error_code = arithmetic_kernel->DoArithmetic(thread_id);
+  auto error_code = arithmetic_kernel->DoArithmetic(task_id);
   if (error_code != RET_OK) {
-    MS_LOG(ERROR) << "ArithmeticsRun error thread_id[" << thread_id << "] error_code[" << error_code << "]";
+    MS_LOG(ERROR) << "ArithmeticsRun error thread_id[" << task_id << "] error_code[" << error_code << "]";
     return error_code;
   }
   return RET_OK;
 }
 }  // namespace
-
-void ArithmeticInt8CPUKernel::FreeTileData() {
-  auto param = reinterpret_cast<ArithmeticParameter *>(op_parameter_);
-  if (!param->broadcasting_) {
-    return;
-  }
-  if (context_->allocator != nullptr) {
-    if (tile_data0_ != nullptr) {
-      context_->allocator->Free(tile_data0_);
-    }
-    if (tile_data1_ != nullptr) {
-      context_->allocator->Free(tile_data1_);
-    }
-  } else {
-    if (tile_data0_ != nullptr) {
-      free(tile_data0_);
-    }
-    if (tile_data1_ != nullptr) {
-      free(tile_data1_);
-    }
-  }
-  tile_data0_ = nullptr;
-  tile_data1_ = nullptr;
-}
-
-ArithmeticInt8CPUKernel::~ArithmeticInt8CPUKernel() { FreeTileData(); }
 
 int ArithmeticInt8CPUKernel::Init() {
   switch (op_parameter_->type_) {
@@ -121,21 +95,6 @@ int ArithmeticInt8CPUKernel::Init() {
 }
 
 int ArithmeticInt8CPUKernel::ReSize() {
-  FreeTileData();
-  auto data_size = out_tensors_[0]->Size();
-  auto param = reinterpret_cast<ArithmeticParameter *>(op_parameter_);
-  if (param->broadcasting_) {
-    if (context_->allocator != nullptr) {
-      tile_data0_ = reinterpret_cast<int8_t *>(context_->allocator->Malloc(data_size));
-      tile_data1_ = reinterpret_cast<int8_t *>(context_->allocator->Malloc(data_size));
-    } else {
-      tile_data0_ = reinterpret_cast<int8_t *>(malloc(data_size));
-      tile_data1_ = reinterpret_cast<int8_t *>(malloc(data_size));
-    }
-  } else {
-    tile_data0_ = nullptr;
-    tile_data1_ = nullptr;
-  }
   return RET_OK;
 }
 
@@ -182,20 +141,32 @@ int ArithmeticInt8CPUKernel::Run() {
   if (param->broadcasting_) {
     auto input_data0 = reinterpret_cast<int8_t *>(in_tensors_[0]->Data());
     auto input_data1 = reinterpret_cast<int8_t *>(in_tensors_[1]->Data());
+    tile_data0_ = reinterpret_cast<int8_t *>(context_->allocator->Malloc(out_tensors_[0]->Size()));
+    tile_data1_ = reinterpret_cast<int8_t *>(context_->allocator->Malloc(out_tensors_[0]->Size()));
+    if (tile_data0_ == nullptr || tile_data1_ == nullptr) {
+      MS_LOG(ERROR) << "Memory allocation failed";
+      context_->allocator->Free(tile_data0_);
+      context_->allocator->Free(tile_data1_);
+      return RET_ERROR;
+    }
     TileDimensionsInt8(input_data0, input_data1, tile_data0_, tile_data1_, param);
   }
-  int error_code = LiteBackendParallelLaunch(ArithmeticsInt8Launch, this, op_parameter_->thread_num_);
-  if (error_code != RET_OK) {
-    MS_LOG(ERROR) << "Arithmetic launch function fail! ret: " << error_code;
-    return RET_ERROR;
+  ret = ParallelLaunch(THREAD_POOL_DEFAULT, ArithmeticsInt8Launch, this, op_parameter_->thread_num_);
+  if (param->broadcasting_) {
+    context_->allocator->Free(tile_data0_);
+    context_->allocator->Free(tile_data1_);
   }
-  return RET_OK;
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Arithmetic launch function fail! ret: " << ret;
+  }
+  return ret;
 }
 
 kernel::LiteKernel *CpuArithmeticInt8KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
                                                    const std::vector<lite::tensor::Tensor *> &outputs,
                                                    OpParameter *parameter, const lite::Context *ctx,
-                                                   const kernel::KernelKey &desc, const lite::Primitive *primitive) {
+                                                   const kernel::KernelKey &desc,
+                                                   const mindspore::lite::PrimitiveC *primitive) {
   if (parameter == nullptr) {
     MS_LOG(ERROR) << "Input parameter is null!";
     return nullptr;

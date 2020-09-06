@@ -33,7 +33,8 @@ using std::string;
 using std::vector;
 
 namespace py = pybind11;
-namespace mindspore::inference {
+namespace mindspore {
+namespace inference {
 
 std::shared_ptr<InferSession> InferSession::CreateSession(const std::string &device, uint32_t device_id) {
   try {
@@ -141,7 +142,7 @@ Status ServingTensor2MSTensor(size_t index, const InferTensorBase &out_tensor, t
   }
 
   ms_tensor = std::make_shared<tensor::Tensor>(data_type, shape);
-  if (ms_tensor->Size() != out_tensor.data_size()) {
+  if (out_tensor.data_size() == 0 || ms_tensor->Size() != out_tensor.data_size()) {
     MSI_LOG_ERROR << "input " << std::to_string(index)
                   << " data size not match shape and dtype, calculated required size " << ms_tensor->Size()
                   << ", given " << out_tensor.data_size();
@@ -149,7 +150,14 @@ Status ServingTensor2MSTensor(size_t index, const InferTensorBase &out_tensor, t
                                         << " data size not match shape and dtype, calculated required size "
                                         << ms_tensor->Size() << ", given " << out_tensor.data_size();
   }
-  memcpy_s(ms_tensor->data_c(), ms_tensor->Size(), out_tensor.data(), out_tensor.data_size());
+  if (out_tensor.data() == nullptr || ms_tensor->data_c() == nullptr) {
+    MSI_LOG_ERROR << "invalid data buffer";
+    return FAILED;
+  }
+  auto ret_code = memcpy_s(ms_tensor->data_c(), ms_tensor->Size(), out_tensor.data(), out_tensor.data_size());
+  if (ret_code != 0) {
+    MS_LOG(ERROR) << "Failed to copy data from ms_tensor to out_tensor.";
+  }
   return SUCCESS;
 }
 
@@ -220,7 +228,7 @@ Status MSInferSession::ExecuteModel(uint32_t model_id, const RequestBase &reques
   for (const auto &tensor : outputs) {
     auto out_tensor = reply.add();
     if (out_tensor == nullptr) {
-      MS_LOG(ERROR) << "Execute Model " << model_id << " Failed， add output tensor failed";
+      MS_LOG(ERROR) << "Execute Model " << model_id << " Failed add output tensor failed";
       return FAILED;
     }
     MSTensor2ServingTensor(tensor, *out_tensor);
@@ -260,7 +268,7 @@ void MSInferSession::RegAllOp() {
     return;
   }
   Initialized = true;
-  MsContext::GetInstance()->set_execution_mode(kGraphMode);
+  MsContext::GetInstance()->set_param<int>(MS_CTX_EXECUTION_MODE, kGraphMode);
   Py_Initialize();
   auto c_expression = PyImport_ImportModule("mindspore._c_expression");
   if (c_expression == nullptr) {
@@ -268,6 +276,10 @@ void MSInferSession::RegAllOp() {
     return;
   }
   PyObject *c_expression_dict = PyModule_GetDict(c_expression);
+  if (c_expression_dict == nullptr) {
+    MS_LOG(EXCEPTION) << "Failed to get dict from mindspore._c_expression  module.";
+    return;
+  }
 
   PyObject *op_info_loader_class = PyDict_GetItemString(c_expression_dict, "OpInfoLoaderPy");
   if (op_info_loader_class == nullptr) {
@@ -306,7 +318,7 @@ void MSInferSession::RegAllOp() {
 Status MSInferSession::CompileGraph(std::shared_ptr<FuncGraph> funcGraphPtr, uint32_t &model_id) {
   MS_ASSERT(session_impl_ != nullptr);
   try {
-    auto graph_id = session_impl_->CompileGraph(NOT_NULL(funcGraphPtr));
+    auto graph_id = session_impl_->CompileGraphAsync(NOT_NULL(funcGraphPtr));
     py::gil_scoped_release gil_release;
     model_id = graph_id;
     return SUCCESS;
@@ -320,7 +332,7 @@ std::vector<tensor::TensorPtr> MSInferSession::RunGraph(uint32_t graph_id,
                                                         const std::vector<tensor::TensorPtr> &inputs) {
   try {
     VectorRef outputs;
-    session_impl_->RunGraph(graph_id, inputs, &outputs);
+    session_impl_->RunGraphAsync(graph_id, inputs, &outputs);
 
     return TransformVectorRefToMultiTensor(outputs);
   } catch (std::exception &e) {
@@ -345,23 +357,23 @@ Status MSInferSession::InitEnv(const std::string &device, uint32_t device_id) {
     MS_LOG(ERROR) << "Get Context failed!";
     return FAILED;
   }
-  ms_context->set_execution_mode(kGraphMode);
-  ms_context->set_device_id(device_id);
+  ms_context->set_param<int>(MS_CTX_EXECUTION_MODE, kGraphMode);
+  ms_context->set_param<uint32_t>(MS_CTX_DEVICE_ID, device_id);
   auto ajust_device = AjustTargetName(device);
   if (ajust_device == "") {
     return FAILED;
   }
-  ms_context->set_device_target(device);
+  ms_context->set_param<std::string>(MS_CTX_DEVICE_TARGET, device);
+  if (!context::OpenTsd(ms_context)) {
+    MS_LOG(ERROR) << "Session init OpenTsd failed!";
+    return FAILED;
+  }
   session_impl_ = session::SessionFactory::Get().Create(ajust_device);
   if (session_impl_ == nullptr) {
     MS_LOG(ERROR) << "Session create failed!, please make sure target device:" << device << " is available.";
     return FAILED;
   }
   session_impl_->Init(device_id);
-  if (!context::OpenTsd(ms_context)) {
-    MS_LOG(ERROR) << "Session init OpenTsd failed!";
-    return FAILED;
-  }
   return SUCCESS;
 }
 
@@ -374,4 +386,19 @@ Status MSInferSession::CheckModelInputs(uint32_t graph_id, const std::vector<ten
   return SUCCESS;
 }
 
-}  // namespace mindspore::inference
+Status MSInferSession::GetModelInputsInfo(uint32_t model_id, std::vector<inference::InferTensor> *tensor_list) const {
+  vector<tensor::TensorPtr> inputs;
+  session_impl_->GetModelInputsInfo(model_id, &inputs);
+  if (inputs.size() == 0) {
+    MS_LOG(ERROR) << "The model inputs is NULL";
+    return FAILED;
+  }
+  for (const auto &tensor : inputs) {
+    InferTensor infer_tensor = InferTensor();
+    MSTensor2ServingTensor(tensor, infer_tensor);
+    tensor_list->push_back(infer_tensor);
+  }
+  return SUCCESS;
+}
+}  // namespace inference
+}  // namespace mindspore

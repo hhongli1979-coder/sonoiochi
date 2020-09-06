@@ -15,8 +15,8 @@
  */
 
 #include "src/runtime/kernel/arm/fp32_grad/convolution.h"
-#include "src/runtime/kernel/arm/nnacl/fp32_grad/pack_ext.h"
-#include "src/runtime/kernel/arm/nnacl/fp32_grad/gemm.h"
+#include "nnacl/fp32_grad/pack_ext.h"
+#include "nnacl/fp32_grad/gemm.h"
 #include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
@@ -83,8 +83,8 @@ int ConvolutionTrainCPUKernel::Run() {
 
   memset(y_addr, 0, out_y->Size());
 
-  for (int i = 0; i < batch; ++i) {
-    for (int j = 0; j < groups; ++j) {
+  for (i = 0; i < batch; ++i) {
+    for (j = 0; j < groups; ++j) {
       float *mat_a = workspace;
       float *mat_b = w_addr + j * nweights / groups;
       float *mat_c = y_addr + (i * groups) * n * m + j * (out_ch / groups);
@@ -101,7 +101,7 @@ int ConvolutionTrainCPUKernel::Run() {
 kernel::LiteKernel *CpuConvTrainFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
                                                   const std::vector<lite::tensor::Tensor *> &outputs,
                                                   OpParameter *opParameter, const lite::Context *ctx,
-                                                  const kernel::KernelKey &desc, const lite::Primitive *primitive) {
+                                                  const kernel::KernelKey &desc, const lite::PrimitiveC *primitive) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_Conv2D);
 

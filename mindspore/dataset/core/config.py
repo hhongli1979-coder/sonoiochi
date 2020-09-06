@@ -33,8 +33,8 @@ def set_seed(seed):
     Set the seed to be used in any random generator. This is used to produce deterministic results.
 
     Note:
-        This set_seed function sets the seed in the python random library and numpy.random library
-        for deterministic python augmentations using randomness. This set_seed function should
+        This set_seed function sets the seed in the Python random library and numpy.random library
+        for deterministic Python augmentations using randomness. This set_seed function should
         be called with every iterator created to reset the random seed. In our pipeline this
         does not guarantee deterministic results with num_parallel_workers > 1.
 
@@ -155,6 +155,38 @@ def get_monitor_sampling_interval():
         Interval: interval(ms) of performance monitor sampling.
     """
     return _config.get_monitor_sampling_interval()
+
+
+def set_callback_timeout(timeout):
+    """
+    Set the default timeout (in seconds) for DSWaitedCallback.
+    In case of a deadlock, the wait function will exit after the timeout period.
+
+    Args:
+        timeout (int): timeout(s) to be used to end teh wait in DSWaitedCallback in case of a deadlock.
+
+    Raises:
+        ValueError: If timeout is invalid (<= 0 or > MAX_INT_32).
+
+    Examples:
+        >>> import mindspore.dataset as ds
+        >>> # sets the new timout value.
+        >>> ds.config.set_callback_timeout(100)
+    """
+    if timeout <= 0 or timeout > INT32_MAX:
+        raise ValueError("timeout given is not within the required range.")
+    _config.set_callback_timeout(timeout)
+
+
+def get_callback_timeout():
+    """
+    Get the default timeout for DSWaitedCallback.
+    In case of a deadlock, the wait function will exit after the timeout period.
+
+    Returns:
+        Int, the duration in seconds
+    """
+    return _config.get_callback_timeout()
 
 
 def __str__():

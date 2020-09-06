@@ -20,9 +20,9 @@
 #include <vector>
 #include "src/train/loss_kernel.h"
 #include "ir/anf.h"
-#include "src/runtime/kernel/arm/nnacl/fp32_grad/softmax_grad.h"
-#include "src/runtime/kernel/arm/nnacl/softmax_parameter.h"
-#include "src/runtime/kernel/arm/nnacl/fp32/arithmetic.h"
+#include "nnacl/fp32_grad/softmax_grad.h"
+#include "nnacl/fp32/arithmetic.h"
+#include "nnacl/softmax_parameter.h"
 
 namespace mindspore::kernel {
 
@@ -31,7 +31,8 @@ class SparseSoftmaxCrossEntropyWithLogitsCPUKernel : public LossKernel {
   explicit SparseSoftmaxCrossEntropyWithLogitsCPUKernel(OpParameter *parameter,
                                                         const std::vector<lite::tensor::Tensor *> &inputs,
                                                         const std::vector<lite::tensor::Tensor *> &outputs,
-                                                        const lite::Context *ctx, const lite::Primitive *primitive)
+                                                        const lite::Context *ctx,
+                                                        const mindspore::lite::PrimitiveC *primitive)
       : LossKernel(parameter, inputs, outputs, ctx, primitive) {
     param = reinterpret_cast<SoftmaxCrossEntropyParameter *>(parameter);
   }
@@ -50,8 +51,6 @@ class SparseSoftmaxCrossEntropyWithLogitsCPUKernel : public LossKernel {
   float *losses_ = nullptr;
   float *sum_data_ = nullptr;
 };
-
-OpParameter *PopulateSoftmaxCrossEntropyParameter(const lite::Primitive *primitive);
 
 }  // namespace mindspore::kernel
 

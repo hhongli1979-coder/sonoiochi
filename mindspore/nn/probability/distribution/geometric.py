@@ -18,7 +18,10 @@ from mindspore.ops import operations as P
 from mindspore.ops import composite as C
 from mindspore.common import dtype as mstype
 from .distribution import Distribution
-from ._utils.utils import cast_to_tensor, check_prob, check_type
+from ._utils.utils import cast_to_tensor, check_prob, check_type, check_distribution_name,\
+    raise_none_error
+from ._utils.custom_ops import exp_generic, log_generic
+
 
 class Geometric(Distribution):
     """
@@ -27,12 +30,12 @@ class Geometric(Distribution):
 
     Args:
         probs (float, list, numpy.ndarray, Tensor, Parameter): probability of success.
-        seed (int): seed to use in sampling. Default: 0.
+        seed (int): seed to use in sampling. Global seed is used if it is None. Default: None.
         dtype (mindspore.dtype): type of the distribution. Default: mstype.int32.
         name (str): name of the distribution. Default: Geometric.
 
     Note:
-        probs should be proper probabilities (0 <= p <= 1).
+        probs should be proper probabilities (0 < p < 1).
         Dist_spec_args is probs.
 
     Examples:
@@ -91,18 +94,19 @@ class Geometric(Distribution):
 
     def __init__(self,
                  probs=None,
-                 seed=0,
+                 seed=None,
                  dtype=mstype.int32,
                  name="Geometric"):
         """
         Constructor of Geometric distribution.
         """
         param = dict(locals())
-        valid_dtype = mstype.int_type + mstype.uint_type
-        check_type(dtype, valid_dtype, "Geometric")
+        valid_dtype = mstype.int_type + mstype.uint_type + mstype.float_type
+        check_type(dtype, valid_dtype, type(self).__name__)
         super(Geometric, self).__init__(seed, dtype, name, param)
+        self.parameter_type = mstype.float32
         if probs is not None:
-            self._probs = cast_to_tensor(probs, hint_dtype=mstype.float32)
+            self._probs = cast_to_tensor(probs, self.parameter_type)
             check_prob(self._probs)
         else:
             self._probs = probs
@@ -110,15 +114,16 @@ class Geometric(Distribution):
         self.minval = np.finfo(np.float).tiny
 
         # ops needed for the class
+        self.exp = exp_generic
+        self.log = log_generic
+        self.squeeze = P.Squeeze(0)
         self.cast = P.Cast()
         self.const = P.ScalarToArray()
         self.dtypeop = P.DType()
-        self.exp = P.Exp()
         self.fill = P.Fill()
         self.floor = P.Floor()
         self.issubclass = P.IsSubClass()
         self.less = P.Less()
-        self.log = P.Log()
         self.pow = P.Pow()
         self.select = P.Select()
         self.shape = P.Shape()
@@ -136,16 +141,28 @@ class Geometric(Distribution):
     @property
     def probs(self):
         """
-        Returns the probability for the outcome is 1.
+        Returns the probability of success of the Bernoulli trail.
         """
         return self._probs
+
+    def _check_param(self, probs1):
+        """
+        Check availablity of distribution specific args probs1.
+        """
+        if probs1 is not None:
+            if self.context_mode == 0:
+                self.checktensor(probs1, 'probs1')
+            else:
+                probs1 = self.checktensor(probs1, 'probs1')
+            return self.cast(probs1, self.parameter_type)
+        return self.probs if self.probs is not None else raise_none_error('probs1')
 
     def _mean(self, probs1=None):
         r"""
         .. math::
             MEAN(Geo) = \fratc{1 - probs1}{probs1}
         """
-        probs1 = self.probs if probs1 is None else probs1
+        probs1 = self._check_param(probs1)
         return (1. - probs1) / probs1
 
     def _mode(self, probs1=None):
@@ -153,7 +170,7 @@ class Geometric(Distribution):
         .. math::
             MODE(Geo) = 0
         """
-        probs1 = self.probs if probs1 is None else probs1
+        probs1 = self._check_param(probs1)
         return self.fill(self.dtypeop(probs1), self.shape(probs1), 0.)
 
     def _var(self, probs1=None):
@@ -161,19 +178,19 @@ class Geometric(Distribution):
         .. math::
             VAR(Geo) = \frac{1 - probs1}{probs1 ^ {2}}
         """
-        probs1 = self.probs if probs1 is None else probs1
+        probs1 = self._check_param(probs1)
         return (1.0 - probs1) / self.sq(probs1)
 
-    def _entropy(self, probs=None):
+    def _entropy(self, probs1=None):
         r"""
         .. math::
             H(Geo) = \frac{-1 * probs0 \log_2 (1-probs0)\ - prob1 * \log_2 (1-probs1)\ }{probs1}
         """
-        probs1 = self.probs if probs is None else probs
+        probs1 = self._check_param(probs1)
         probs0 = 1.0 - probs1
         return (-probs0 * self.log(probs0) - probs1 * self.log(probs1)) / probs1
 
-    def _cross_entropy(self, dist, probs1_b, probs1_a=None):
+    def _cross_entropy(self, dist, probs1_b, probs1=None):
         r"""
         Evaluate cross_entropy between Geometric distributions.
 
@@ -182,11 +199,10 @@ class Geometric(Distribution):
             probs1_b (Tensor): probability of success of distribution b.
             probs1_a (Tensor): probability of success of distribution a. Default: self.probs.
         """
-        if dist == 'Geometric':
-            return self._entropy(probs=probs1_a) + self._kl_loss(dist, probs1_b, probs1_a)
-        return None
+        check_distribution_name(dist, 'Geometric')
+        return self._entropy(probs1) + self._kl_loss(dist, probs1_b, probs1)
 
-    def _prob(self, value, probs=None):
+    def _prob(self, value, probs1=None):
         r"""
         pmf of Geometric distribution.
 
@@ -198,20 +214,16 @@ class Geometric(Distribution):
             pmf(k) = probs0 ^k * probs1 if k >= 0;
             pmf(k) = 0 if k < 0.
         """
-        probs1 = self.probs if probs is None else probs
-        dtype = self.dtypeop(value)
-        if self.issubclass(dtype, mstype.int_):
-            pass
-        elif self.issubclass(dtype, mstype.float_):
-            value = self.floor(value)
-        else:
-            return None
+        value = self._check_value(value, 'value')
+        value = self.cast(value, mstype.float32)
+        value = self.floor(value)
+        probs1 = self._check_param(probs1)
         pmf = self.exp(self.log(1.0 - probs1) * value + self.log(probs1))
         zeros = self.fill(self.dtypeop(probs1), self.shape(pmf), 0.0)
         comp = self.less(value, zeros)
         return self.select(comp, zeros, pmf)
 
-    def _cdf(self, value, probs=None):
+    def _cdf(self, value, probs1=None):
         r"""
         cdf of Geometric distribution.
 
@@ -224,22 +236,17 @@ class Geometric(Distribution):
             cdf(k) = 0 if k < 0.
 
         """
-        probs1 = self.probs if probs is None else probs
+        value = self._check_value(value, 'value')
+        value = self.cast(value, mstype.float32)
+        value = self.floor(value)
+        probs1 = self._check_param(probs1)
         probs0 = 1.0 - probs1
-        dtype = self.dtypeop(value)
-        if self.issubclass(dtype, mstype.int_):
-            pass
-        elif self.issubclass(dtype, mstype.float_):
-            value = self.floor(value)
-        else:
-            return None
         cdf = 1.0 - self.pow(probs0, value + 1.0)
         zeros = self.fill(self.dtypeop(probs1), self.shape(cdf), 0.0)
         comp = self.less(value, zeros)
         return self.select(comp, zeros, cdf)
 
-
-    def _kl_loss(self, dist, probs1_b, probs1_a=None):
+    def _kl_loss(self, dist, probs1_b, probs1=None):
         r"""
         Evaluate Geometric-Geometric kl divergence, i.e. KL(a||b).
 
@@ -251,14 +258,15 @@ class Geometric(Distribution):
         .. math::
             KL(a||b) = \log(\frac{probs1_a}{probs1_b}) + \frac{probs0_a}{probs1_a} * \log(\frac{probs0_a}{probs0_b})
         """
-        if dist == 'Geometric':
-            probs1_a = self.probs if probs1_a is None else probs1_a
-            probs0_a = 1.0 - probs1_a
-            probs0_b = 1.0 - probs1_b
-            return self.log(probs1_a / probs1_b) + (probs0_a / probs1_a) * self.log(probs0_a / probs0_b)
-        return None
+        check_distribution_name(dist, 'Geometric')
+        probs1_b = self._check_value(probs1_b, 'probs1_b')
+        probs1_b = self.cast(probs1_b, self.parameter_type)
+        probs1_a = self._check_param(probs1)
+        probs0_a = 1.0 - probs1_a
+        probs0_b = 1.0 - probs1_b
+        return self.log(probs1_a / probs1_b) + (probs0_a / probs1_a) * self.log(probs0_a / probs0_b)
 
-    def _sample(self, shape=(), probs=None):
+    def _sample(self, shape=(), probs1=None):
         """
         Sampling.
 
@@ -269,9 +277,18 @@ class Geometric(Distribution):
         Returns:
             Tensor, shape is shape + batch_shape.
         """
-        probs = self.probs if probs is None else probs
+        shape = self.checktuple(shape, 'shape')
+        probs1 = self._check_param(probs1)
+        origin_shape = shape + self.shape(probs1)
+        if origin_shape == ():
+            sample_shape = (1,)
+        else:
+            sample_shape = origin_shape
         minval = self.const(self.minval)
         maxval = self.const(1.0)
-        sample_uniform = self.uniform(shape + self.shape(probs), minval, maxval, self.seed)
-        sample = self.floor(self.log(sample_uniform) / self.log(1.0 - probs))
-        return self.cast(sample, self.dtype)
+        sample_uniform = self.uniform(sample_shape, minval, maxval, self.seed)
+        sample = self.floor(self.log(sample_uniform) / self.log(1.0 - probs1))
+        value = self.cast(sample, self.dtype)
+        if origin_shape == ():
+            value = self.squeeze(value)
+        return value

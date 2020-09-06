@@ -38,7 +38,7 @@ def _cleanup():
 
 
 def alter_tree(node):
-    """Traversing the python Dataset tree/graph to perform some alteration to some specific nodes."""
+    """Traversing the Python dataset tree/graph to perform some alteration to some specific nodes."""
     if not node.children:
         return _alter_node(node)
 
@@ -93,14 +93,14 @@ class Iterator:
 
         root = self.__convert_node_postorder(self.dataset)
         self.depipeline.AssignRootNode(root)
-        self.depipeline.LaunchTreeExec(self.num_epochs)
+        self.depipeline.PrepareTree(self.num_epochs)
         self._index = 0
 
     def stop(self):
         """
-        Manually terminate python iterator instead of relying on out of scope destruction.
+        Manually terminate Python iterator instead of relying on out of scope destruction.
         """
-        logger.info("terminating python iterator. This will also terminate c++ pipeline.")
+        logger.info("terminating Python iterator. This will also terminate c++ pipeline.")
         if hasattr(self, 'depipeline') and self.depipeline:
             del self.depipeline
 
@@ -193,7 +193,7 @@ class Iterator:
 
         return op_type
 
-    # Convert python node into C node and add to C layer execution tree in postorder traversal.
+    # Convert Python node into C node and add to C layer execution tree in postorder traversal.
     def __convert_node_postorder(self, node):
         self.check_node_type(node)
         op_type = self.__get_dataset_type(node)
@@ -276,6 +276,9 @@ class Iterator:
     def num_classes(self):
         return self.depipeline.GetNumClasses()
 
+    def get_col_names(self):
+        return self.depipeline.GetColumnNames()
+
     def __deepcopy__(self, memo):
         return self
 
@@ -283,6 +286,10 @@ class SaveOp(Iterator):
     """
     The derived class of Iterator with dict type.
     """
+    def __init__(self, dataset, num_epochs=-1):
+        super().__init__(dataset, num_epochs)
+        self.depipeline.LaunchTreeExec()
+
     def get_next(self):
         pass
 
@@ -298,6 +305,10 @@ class DictIterator(Iterator):
     """
     The derived class of Iterator with dict type.
     """
+    def __init__(self, dataset, num_epochs=-1):
+        super().__init__(dataset, num_epochs)
+        self.depipeline.LaunchTreeExec()
+
     def check_node_type(self, node):
         pass
 
@@ -328,6 +339,7 @@ class TupleIterator(Iterator):
                 columns = [columns]
             dataset = dataset.project(columns)
         super().__init__(dataset, num_epochs)
+        self.depipeline.LaunchTreeExec()
 
     def __iter__(self):
         return self

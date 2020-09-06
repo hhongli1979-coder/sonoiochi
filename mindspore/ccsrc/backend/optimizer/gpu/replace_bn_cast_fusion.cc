@@ -28,7 +28,7 @@ namespace mindspore {
 namespace opt {
 const BaseRef ReplaceBNCastFusion::DefinePattern() const {
   VectorRef in_cast = VectorRef({prim::kPrimCast, x_});
-  VectorRef fbn2 = VectorRef({prim::kPrimFusedBatchNorm, in_cast, scale_, bias_, mean_, var_});
+  VectorRef fbn2 = VectorRef({prim::kPrimFusedBatchNormEx, in_cast, scale_, bias_, mean_, var_});
   VectorRef tupleget = VectorRef({prim::kPrimTupleGetItem, fbn2, index_});
   return tupleget;
 }
@@ -38,28 +38,18 @@ const AnfNodePtr ReplaceBNCastFusion::Process(const FuncGraphPtr &graph, const A
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(equiv);
-
   auto fbn2 = AnfAlgo::GetInputNode(utils::cast<CNodePtr>(node), 0);
   auto x_after = AnfAlgo::GetInputNode(utils::cast<CNodePtr>(fbn2), 0);
   auto x_before = AnfAlgo::GetInputNode(utils::cast<CNodePtr>(x_after), 0);
-  auto scale = AnfAlgo::GetInputNode(utils::cast<CNodePtr>(fbn2), 1);
-  auto bias = AnfAlgo::GetInputNode(utils::cast<CNodePtr>(fbn2), 2);
-  auto mean = AnfAlgo::GetInputNode(utils::cast<CNodePtr>(fbn2), 3);
-  auto var = AnfAlgo::GetInputNode(utils::cast<CNodePtr>(fbn2), 4);
-
   MS_EXCEPTION_IF_NULL(fbn2);
   MS_EXCEPTION_IF_NULL(x_after);
   MS_EXCEPTION_IF_NULL(x_before);
-  MS_EXCEPTION_IF_NULL(scale);
-  MS_EXCEPTION_IF_NULL(bias);
-  MS_EXCEPTION_IF_NULL(mean);
-  MS_EXCEPTION_IF_NULL(var);
   std::vector<TypeId> outputs_type;
   std::vector<std::vector<size_t>> outputs_shape;
   auto manager = graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
-
   auto outlist = GetRealNodeUsedList(graph, fbn2);
+  bool changed = false;
   for (size_t i = 0; i < outlist->size(); i++) {
     auto index_node = AnfAlgo::GetInputNode(utils::cast<CNodePtr>(outlist->at(i).first), 1);
     auto value_node = index_node->cast<ValueNodePtr>();
@@ -68,15 +58,18 @@ const AnfNodePtr ReplaceBNCastFusion::Process(const FuncGraphPtr &graph, const A
     if (item_idx == 0) {
       auto cast = GetRealNodeUsedList(graph, outlist->at(i).first);
       if (AnfAlgo::GetCNodeName(cast->at(0).first) != "Cast") {
-        return nullptr;
+        continue;
       }
       manager->Replace(utils::cast<CNodePtr>(cast->at(0).first), utils::cast<CNodePtr>(outlist->at(i).first));
       outputs_type.push_back(kNumberTypeFloat16);
       outputs_shape.push_back(AnfAlgo::GetOutputInferShape(outlist->at(i).first, 0));
       AnfAlgo::SetOutputInferTypeAndShape(outputs_type, outputs_shape, outlist->at(i).first.get());
+      changed = true;
     }
   }
-
+  if (!changed) {
+    return nullptr;
+  }
   manager->Replace(utils::cast<CNodePtr>(x_after), utils::cast<CNodePtr>(x_before));
   outputs_type.clear();
   outputs_shape.clear();

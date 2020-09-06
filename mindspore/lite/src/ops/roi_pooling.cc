@@ -14,14 +14,43 @@
  * limitations under the License.
  */
 
-#include "src/ops/ops.h"
-#include "include/errorcode.h"
-#include "utils/log_adapter.h"
-#include "src/ir/tensor.h"
+#include "src/ops/roi_pooling.h"
 
-namespace mindspore::lite {
+namespace mindspore {
+namespace lite {
+#ifdef PRIMITIVE_WRITEABLE
+int ROIPooling::GetPooledH() const { return this->primitive_->value.AsROIPooling()->pooledH; }
+int ROIPooling::GetPooledW() const { return this->primitive_->value.AsROIPooling()->pooledW; }
+float ROIPooling::GetScale() const { return this->primitive_->value.AsROIPooling()->scale; }
+
+void ROIPooling::SetPooledH(int pooled_h) { this->primitive_->value.AsROIPooling()->pooledH = pooled_h; }
+void ROIPooling::SetPooledW(int pooled_w) { this->primitive_->value.AsROIPooling()->pooledW = pooled_w; }
+void ROIPooling::SetScale(float scale) { this->primitive_->value.AsROIPooling()->scale = scale; }
+
+#else
+
+int ROIPooling::GetPooledH() const { return this->primitive_->value_as_ROIPooling()->pooledH(); }
+int ROIPooling::GetPooledW() const { return this->primitive_->value_as_ROIPooling()->pooledW(); }
+float ROIPooling::GetScale() const { return this->primitive_->value_as_ROIPooling()->scale(); }
+int ROIPooling::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) {
+  MS_ASSERT(nullptr != primitive);
+  MS_ASSERT(nullptr != fbb);
+
+  auto attr = primitive->value_as_ROIPooling();
+  if (attr == nullptr) {
+    MS_LOG(ERROR) << "value_as_ROIPooling return nullptr";
+    return RET_ERROR;
+  }
+
+  auto val_offset = schema::CreateROIPooling(*fbb, attr->pooledH(), attr->pooledW(), attr->scale());
+  auto prim_offset = schema::CreatePrimitive(*fbb, schema::PrimitiveType_ROIPooling, val_offset.o);
+  fbb->Finish(prim_offset);
+  return RET_OK;
+}
+#endif
+
 int ROIPooling::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) {
-  MS_ASSERT(this->primitive != nullptr);
+  MS_ASSERT(this->primitive_ != nullptr);
   if (inputs_.size() != kDoubleNum) {
     MS_LOG(ERROR) << "inputs number is not equal to " << kDoubleNum;
     return RET_ERROR;
@@ -38,21 +67,22 @@ int ROIPooling::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<te
   if (output == nullptr) {
     return RET_NULL_PTR;
   }
-  auto ROIPooling = GetAttribute();
-  auto new_h = ROIPooling->pooledH();
-  auto new_w = ROIPooling->pooledW();
+  output->set_data_type(input->data_type());
+  output->SetFormat(input->GetFormat());
+  if (!GetInferFlag()) {
+    return RET_OK;
+  }
 
+  auto new_h = GetPooledH();
+  auto new_w = GetPooledW();
   auto shape_data = roi->shape();
-
   std::vector<int> output_shape;
   output_shape.push_back(shape_data[0]);
   output_shape.push_back(new_h);
   output_shape.push_back(new_w);
   output_shape.push_back(input->Channel());
   output->set_shape(output_shape);
-  output->set_data_type(input->data_type());
-  output->SetFormat(input->GetFormat());
-
   return RET_OK;
 }
-}  // namespace mindspore::lite
+}  // namespace lite
+}  // namespace mindspore

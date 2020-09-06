@@ -14,25 +14,43 @@
  * limitations under the License.
  */
 
-#include "src/ops/ops.h"
-#include "include/errorcode.h"
-#include "utils/log_adapter.h"
-#include "src/ir/tensor.h"
+#include "src/ops/one_hot.h"
 
-namespace mindspore::lite {
+namespace mindspore {
+namespace lite {
+#ifdef PRIMITIVE_WRITEABLE
+int OneHot::GetAxis() const { return this->primitive_->value.AsOneHot()->axis; }
+
+void OneHot::SetAxis(int axis) { this->primitive_->value.AsOneHot()->axis = axis; }
+
+#else
+
+int OneHot::GetAxis() const { return this->primitive_->value_as_OneHot()->axis(); }
+
+int OneHot::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) {
+  MS_ASSERT(nullptr != primitive);
+  MS_ASSERT(nullptr != fbb);
+  auto attr = primitive->value_as_OneHot();
+  if (attr == nullptr) {
+    MS_LOG(ERROR) << "value_as_OneHot return nullptr";
+    return RET_ERROR;
+  }
+  auto val_offset = schema::CreateOneHot(*fbb, attr->axis());
+  auto prim_offset = schema::CreatePrimitive(*fbb, schema::PrimitiveType_OneHot, val_offset.o);
+  fbb->Finish(prim_offset);
+  return RET_OK;
+}
+#endif
+
 namespace {
 constexpr size_t kOneHotInputNum = 4;
 }
 int OneHot::InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) {
-  if (this->primitive == nullptr) {
+  if (this->primitive_ == nullptr) {
     return RET_NULL_PTR;
   }
-  auto one_hot_prim = this->primitive->value_as_OneHot();
-  if (one_hot_prim == nullptr) {
-    return RET_NULL_PTR;
-  }
-  int axis = one_hot_prim->axis();
 
+  int axis = GetAxis();
   // indices, depth, on_value, off_value
   if (inputs.size() != kOneHotInputNum) {
     MS_LOG(ERROR) << "OneHot got inputs num " << inputs.size() << ", should be " << kOneHotInputNum;
@@ -43,10 +61,22 @@ int OneHot::InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor:
     return RET_NULL_PTR;
   }
   const int *depth = static_cast<int *>(depth_tensor->Data());
-
   auto input = inputs.front();
   if (input == nullptr) {
     return RET_NULL_PTR;
+  }
+  auto on_value = inputs.at(2);
+  if (on_value == nullptr) {
+    return RET_NULL_PTR;
+  }
+  auto output = outputs.front();
+  if (output == nullptr) {
+    return RET_NULL_PTR;
+  }
+  output->set_data_type(on_value->data_type());
+  output->SetFormat(on_value->GetFormat());
+  if (!GetInferFlag()) {
+    return RET_OK;
   }
   const auto input_shape = input->shape();
   int input_rank = static_cast<int>(input_shape.size());
@@ -55,20 +85,8 @@ int OneHot::InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor:
   }
   std::vector<int> output_shape(input_shape);
   output_shape.insert(output_shape.cbegin() + axis, *depth);
-
-  auto output = outputs.front();
-  if (output == nullptr) {
-    return RET_NULL_PTR;
-  }
   output->set_shape(output_shape);
-
-  auto on_value = inputs.at(2);
-  if (on_value == nullptr) {
-    return RET_NULL_PTR;
-  }
-  output->set_data_type(on_value->data_type());
-  output->SetFormat(on_value->GetFormat());
-
   return RET_OK;
 }
-}  // namespace mindspore::lite
+}  // namespace lite
+}  // namespace mindspore

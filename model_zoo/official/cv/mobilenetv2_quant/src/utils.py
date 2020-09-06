@@ -25,7 +25,6 @@ from mindspore.ops import operations as P
 from mindspore.ops import functional as F
 from mindspore.common import dtype as mstype
 
-
 class Monitor(Callback):
     """
     Monitor loss and time.

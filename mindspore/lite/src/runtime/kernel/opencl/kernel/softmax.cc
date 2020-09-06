@@ -22,8 +22,7 @@
 #include "src/runtime/opencl/opencl_runtime.h"
 #include "src/runtime/kernel/opencl/utils.h"
 #ifndef PROGRAM_WITH_IL
-#include "src/runtime/kernel/opencl/cl/fp32/softmax.cl.inc"
-#include "src/runtime/kernel/opencl/cl/fp32/softmax1x1.cl.inc"
+#include "src/runtime/kernel/opencl/cl/softmax.cl.inc"
 #endif
 
 using mindspore::kernel::KERNEL_ARCH::kGPU;
@@ -33,7 +32,7 @@ using mindspore::schema::PrimitiveType_SoftMax;
 namespace mindspore::kernel {
 
 std::vector<float> SoftmaxOpenCLKernel::GetMaskForLastChannel(int channels) {
-  std::vector<float> mask{4, 0.0f};
+  std::vector<float> mask{0.0f, 0.0f, 0.0f, 0.0f};
   const int reminder = channels % 4 == 0 ? 4 : channels % 4;
   for (int i = 0; i < reminder; ++i) {
     mask[i] = 1.0f;
@@ -42,8 +41,8 @@ std::vector<float> SoftmaxOpenCLKernel::GetMaskForLastChannel(int channels) {
 }
 
 int SoftmaxOpenCLKernel::InitGlobalSize() {
-  const size_t global_x = out_tensors_[0]->Height();
-  const size_t global_y = out_tensors_[0]->Width();
+  const size_t global_x = out_tensors_[0]->shape()[1];
+  const size_t global_y = out_tensors_[0]->shape()[2];
   const size_t global_z = 1;
   global_size_ = {global_x, global_y, global_z};
   return lite::RET_OK;
@@ -74,11 +73,10 @@ int SoftmaxOpenCLKernel::GetImageSize(size_t idx, std::vector<size_t> *img_size)
     im_dst_x = out_tensors_[0]->Width() * CO4;
     im_dst_y = out_tensors_[0]->Height();
   }
-#ifdef ENABLE_FP16
-  size_t img_dtype = CL_HALF_FLOAT;
-#else
   size_t img_dtype = CL_FLOAT;
-#endif
+  if (enable_fp16_) {
+    img_dtype = CL_HALF_FLOAT;
+  }
   img_size->clear();
   std::vector<size_t> vec{im_dst_x, im_dst_y, img_dtype};
   *img_size = vec;
@@ -88,25 +86,34 @@ int SoftmaxOpenCLKernel::GetImageSize(size_t idx, std::vector<size_t> *img_size)
 int SoftmaxOpenCLKernel::Init() {
   std::string kernel_name = "SoftMax";
   std::string program_name = "SoftMax";
-  std::string source = softmax_source_fp32;
-  runtime_ = lite::opencl::OpenCLRuntime::GetInstance();
 
-  if (in_tensors_[0]->shape().size() == 4 && parameter_->axis_ == 3) {
+  std::string source = softmax_source;
+  runtime_ = lite::opencl::OpenCLRuntime::GetInstance();
+  enable_fp16_ = runtime_->GetFp16Enable();
+  // framework not set this param yet! just use default.
+  if (in_tensors_[0]->shape().size() == 4) {
     // support 4d tensor
     onexone_flag_ = false;
-  } else if (in_tensors_[0]->shape().size() == 2 && parameter_->axis_ == 1) {
+  } else if (in_tensors_[0]->shape().size() == 2) {
     // support 2d tensor
     kernel_name += "1x1";
     program_name += "1x1";
-    source = softmax1x1_source_fp32;
     onexone_flag_ = true;
   } else {
-    MS_LOG(EXCEPTION) << "Init `Softmax` kernel failed: Unsupported axis: " << parameter_->axis_;
+    MS_LOG(ERROR) << "Init `Softmax` kernel failed: Unsupported shape size: " << in_tensors_[0]->shape().size();
+    return RET_ERROR;
   }
+  kernel_name += "_" + std::string(EnumNameFormat(op_format_));
 #ifdef PROGRAM_WITH_IL
-  runtime_->CreateKernelFromIL(kernel_(), kernel_name);
+  kernel_ = ocl_runtime->GetKernelFromBinary(kernel_name);
 #else
-  if (mem_type_ == MEM_TYPE::BUF) {
+  if (!is_image_out_) {
+    out_mem_type_ = OpenCLMemType::BUF;
+  } else {
+    MS_LOG(ERROR) << "image2d output not support yet.";
+    return RET_ERROR;
+  }
+  if (out_mem_type_ == OpenCLMemType::BUF) {
     kernel_name += "_BUF";
     program_name += "_BUF";
   } else {
@@ -115,9 +122,15 @@ int SoftmaxOpenCLKernel::Init() {
   }
   std::set<std::string> build_options;
   runtime_->LoadSource(program_name, source);
-  out_tensors_[0]->SetFormat(schema::Format_NHWC4);
   runtime_->BuildKernel(kernel_, program_name, kernel_name, build_options);
 #endif
+  in_ori_format_ = in_tensors_[0]->GetFormat();
+  out_ori_format_ = out_tensors_[0]->GetFormat();
+  in_tensors_[0]->SetFormat(op_format_);
+  out_tensors_[0]->SetFormat(op_format_);
+  if (!is_image_out_) {
+    out_tensors_[0]->SetFormat(out_ori_format_);
+  }
   MS_LOG(DEBUG) << kernel_name << " Init Done!";
   return lite::RET_OK;
 }
@@ -134,17 +147,25 @@ int SoftmaxOpenCLKernel::Run() {
     cl_float4 mask = {mask_[0], mask_[1], mask_[2], mask_[3]};
 
     runtime_->SetKernelArg(kernel_, arg_idx++, in_tensors_[0]->Data());
-    runtime_->SetKernelArg(kernel_, arg_idx++, out_tensors_[0]->Data());
+    if (is_image_out_) {
+      runtime_->SetKernelArg(kernel_, arg_idx++, out_tensors_[0]->Data());
+    } else {
+      runtime_->SetKernelArg(kernel_, arg_idx++, out_tensors_[0]->Data(), lite::opencl::MemType::BUF);
+    }
     runtime_->SetKernelArg(kernel_, arg_idx++, mask);
     runtime_->SetKernelArg(kernel_, arg_idx++, slices);
     runtime_->SetKernelArg(kernel_, arg_idx, slices_x32);
     SetWorkGroupSize1x1();
   } else {
-    int slices = UP_DIV(out_tensors_[0]->Channel(), C4NUM);
-    cl_int4 input_shape = {in_tensors_[0]->Height(), in_tensors_[0]->Width(), in_tensors_[0]->Channel(), slices};
+    int slices = UP_DIV(out_tensors_[0]->shape()[3], C4NUM);
+    cl_int4 input_shape = {in_tensors_[0]->shape()[1], in_tensors_[0]->shape()[2], in_tensors_[0]->shape()[3], slices};
 
     runtime_->SetKernelArg(kernel_, arg_idx++, in_tensors_[0]->Data());
-    runtime_->SetKernelArg(kernel_, arg_idx++, out_tensors_[0]->Data());
+    if (is_image_out_) {
+      runtime_->SetKernelArg(kernel_, arg_idx++, out_tensors_[0]->Data());
+    } else {
+      runtime_->SetKernelArg(kernel_, arg_idx++, out_tensors_[0]->Data(), lite::opencl::MemType::BUF);
+    }
     runtime_->SetKernelArg(kernel_, arg_idx, input_shape);
     SetWorkGroupSize();
   }
@@ -157,17 +178,21 @@ int SoftmaxOpenCLKernel::Run() {
 kernel::LiteKernel *OpenCLSoftMaxKernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
                                                const std::vector<lite::tensor::Tensor *> &outputs,
                                                OpParameter *opParameter, const lite::Context *ctx,
-                                               const kernel::KernelKey &desc, const lite::Primitive *primitive) {
-  auto *kernel = new (std::nothrow)SoftmaxOpenCLKernel(reinterpret_cast<OpParameter *>(opParameter), inputs, outputs);
+                                               const kernel::KernelKey &desc,
+                                               const mindspore::lite::PrimitiveC *primitive) {
+  auto *kernel = new (std::nothrow) SoftmaxOpenCLKernel(reinterpret_cast<OpParameter *>(opParameter), inputs, outputs);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "kernel " << opParameter->name_ << "is nullptr.";
+    delete kernel;
     return nullptr;
   }
   if (inputs[0]->shape()[0] > 1) {
     MS_LOG(ERROR) << "Init `Softmax` kernel failed: Unsupported multi-batch.";
+    delete kernel;
+    return nullptr;
   }
   auto ret = kernel->Init();
-  if (0 != ret) {
+  if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init `Softmax` kernel failed!";
     delete kernel;
     return nullptr;
@@ -176,4 +201,5 @@ kernel::LiteKernel *OpenCLSoftMaxKernelCreator(const std::vector<lite::tensor::T
 }
 
 REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_SoftMax, OpenCLSoftMaxKernelCreator)
+REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_SoftMax, OpenCLSoftMaxKernelCreator)
 }  // namespace mindspore::kernel

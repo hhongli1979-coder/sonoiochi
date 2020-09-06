@@ -14,18 +14,13 @@
 # ============================================================================
 
 """primitive"""
-
 import inspect
 import copy
 from mindspore.common.api import _wrap_func
-from mindspore.common import Parameter
 from mindspore.common._register_for_tensor import tensor_operator_registry
 from mindspore import context
 from .._c_expression import Primitive_, real_run_op, prim_type
-from .._c_expression import signature_rw as sig_rw
-from .._c_expression import signature_kind as sig_kind
-from .._c_expression import signature_dtype as sig_dtype
-
+from . import signature as sig
 
 class Primitive(Primitive_):
     """
@@ -55,24 +50,21 @@ class Primitive(Primitive_):
         self._update_parameter = False
         Primitive_.__init__(self, name, self)
         if hasattr(self.__class__, '__mindspore_signature__'):
-            sig = self._fill_signature(self.__class__.__mindspore_signature__)
-            self.set_signatures(sig)
+            out = self._fill_signature(self.__class__.__mindspore_signature__)
+            self.set_signatures(out)
 
     def _fill_signature(self, signatures):
         """fills signature."""
         signatures_new = []
         for signature in signatures:
-            if isinstance(signature, sig_dtype):
-                signatures_new.append(("argument", sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD,
-                                       sig_kind.KIND_EMPTY_DEFAULT_VALUE, signature))
+            if isinstance(signature, sig.Signature):
+                signatures_new.append(signature)
+            elif isinstance(signature, sig.sig_dtype):
+                signatures_new.append(sig.make_sig(dtype=signature))
             else:
                 if len(signature) < 3:
                     raise ValueError(f"[Internal Error]Signature for one parameter len must > 3, but {signature}")
-                if len(signature) == 3:
-                    signature += (sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T_EMPTY_DEFAULT_VALUE)
-                if len(signature) == 4:
-                    signature += (sig_dtype.T_EMPTY_DEFAULT_VALUE,)
-                signatures_new.append(signature)
+                signatures_new.append(sig.make_sig(*signature))
         return tuple(signatures_new)
 
     def _clone(self):
@@ -152,7 +144,7 @@ class Primitive(Primitive_):
         Check if certain inputs should go to the backend. Subclass in need should override this method.
 
         Args:
-            *args(Primitive args): Same as arguments of current Primitive.
+            args(Primitive args): Same as arguments of current Primitive.
 
         Returns:
             A tuple consisting of two elements. The first element indicates whether we should filter out current
@@ -199,6 +191,84 @@ class Primitive(Primitive_):
     def update_parameter(self):
         """ Whether the primitive will update the value of parameter."""
         return self._update_parameter
+
+
+class PrimitiveWithCheck(Primitive):
+    """
+    PrimitiveWithCheck is the base class of primitives in python defines functions for checking operator input arguments
+    but used the infer method registed in c++ source codes.
+
+    There are three methods can be overide to define the check logic of the primitive: __check__(), check_shape(),
+    check_dtype(). If __check__() is defined in primitive, the __check__() has highest priority to be called.
+    If __check__() is not defined, infer_shape() and infer_dtype() can be defined to describe the check logic of
+    the shape and type.
+
+    Args:
+        name (str): Name of the current Primitive.
+
+    Examples:
+        >>> # init a Primitive class with check
+        >>> class Flatten(PrimitiveWithCheck):
+        >>>     @prim_attr_register
+        >>>     def __init__(self):
+        >>>         pass
+        >>>     def check_shape(self, input_x):
+        >>>         validator.check_integer('input_x rank', len(input_x), 1, Rel.GE, self.name)
+        >>>
+        >>>     def check_dtype(self, input_x):
+        >>>         validator.check_subclass("input_x", input_x, mstype.tensor, self.name)
+        >>>
+        >>> # init a Primitive obj
+        >>> add = Flatten()
+    """
+
+    def __init__(self, name):
+        Primitive.__init__(self, name)
+        self.set_prim_type(prim_type.py_infer_check)
+
+    def _clone(self):
+        """
+        Deeply clones the primitive object.
+
+        Calls the __init__() method with the same arguments. This method is called in parser if the
+        flag self.__setattr_flag__ is True.
+        """
+        cloned_prim = Primitive._clone(self)
+        return cloned_prim
+
+    def check_shape(self, *args):
+        """
+        Check shapes of input args.
+
+        Note:
+            The shape of scalar is an empty tuple.
+
+        Args:
+            args (tuple(int)): shapes of input tensors.
+
+        Return:
+            None.
+        """
+        return None
+
+    def check_dtype(self, *args):
+        """
+        Check data types of input args.
+
+        Args:
+            args (:class:`mindspore.dtype`): data type of inputs.
+
+        Return:
+            None.
+        """
+        return None
+
+    def __check__(self, *args):
+        """Check shape, type, and value at the same time by using dictionary as arguments."""
+        tracks = ['dtype', 'shape']
+        for track in tracks:
+            fn = getattr(self, 'check_' + track)
+            fn(*(x[track] for x in args))
 
 
 class PrimitiveWithInfer(Primitive):
@@ -307,6 +377,18 @@ class PrimitiveWithInfer(Primitive):
         if not is_graph_mode:
             return out
 
+        # output does not contain dynamic shape, no need to calculate min/max shape
+        def has_dynamic_shape(shp):
+            if isinstance(shp, int):
+                return shp < 0
+            if isinstance(shp, (list, tuple)):
+                return any(has_dynamic_shape(e) for e in shp)
+            return False
+
+        if not has_dynamic_shape(out['shape']):
+            return out
+
+        # calculate min/max shape for output
         def get_specified_shape(elems, attr):
             has_specified_shape = False
             ret_vals = []
@@ -346,6 +428,8 @@ def prim_attr_register(fn):
     def deco(self, *args, **kwargs):
         if isinstance(self, PrimitiveWithInfer):
             PrimitiveWithInfer.__init__(self, self.__class__.__name__)
+        elif isinstance(self, PrimitiveWithCheck):
+            PrimitiveWithCheck.__init__(self, self.__class__.__name__)
         else:
             Primitive.__init__(self, self.__class__.__name__)
         bound_args = inspect.signature(fn).bind(self, *args, **kwargs)
@@ -391,7 +475,7 @@ def constexpr(fn=None, get_instance=True, name=None):
             def __init__(self):
                 op_name = name if name else fn.__name__
                 PrimitiveWithInfer.__init__(self, op_name)
-                self.set_is_const_value(True)
+                self.set_const_prim(True)
 
             def infer_value(self, *args):
                 return fn(*args)
@@ -410,16 +494,12 @@ def _run_op(obj, op_name, args):
     if op_name == "Cast" or obj.update_parameter:
         cast_args = args
     else:
-        cast_args = list()
-        for arg in args:
-            if isinstance(arg, Parameter):
-                if arg.cast_type:
-                    cast_args.append(cast(arg, arg.cast_type))
-                else:
-                    cast_args.append(arg)
-            else:
-                cast_args.append(arg)
-    output = real_run_op(obj, op_name, tuple(cast_args))
+        cast_args = list(args)
+        for idx, arg in enumerate(args):
+            cast_type = getattr(arg, "cast_type", None)
+            if cast_type:
+                cast_args[idx] = cast(arg, cast_type)
+    output = real_run_op(obj, op_name, cast_args)
     if not output:
         raise RuntimeError("Pynative run op %s failed!" % op_name)
     if len(output) == 1:

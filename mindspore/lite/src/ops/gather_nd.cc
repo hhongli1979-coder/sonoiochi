@@ -14,14 +14,36 @@
  * limitations under the License.
  */
 
-#include "src/ops/ops.h"
-#include "include/errorcode.h"
-#include "utils/log_adapter.h"
-#include "src/ir/tensor.h"
+#include "src/ops/gather_nd.h"
 
-namespace mindspore::lite {
+namespace mindspore {
+namespace lite {
+#ifdef PRIMITIVE_WRITEABLE
+int GatherNd::GetBatchDims() const { return this->primitive_->value.AsGatherNd()->batchDims; }
+
+void GatherNd::SetBatchDims(int batch_dims) { this->primitive_->value.AsGatherNd()->batchDims = batch_dims; }
+
+#else
+int GatherNd::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) {
+  MS_ASSERT(nullptr != primitive);
+  MS_ASSERT(nullptr != fbb);
+  auto attr = primitive->value_as_GatherNd();
+  if (attr == nullptr) {
+    MS_LOG(ERROR) << "value_as_GatherNd return nullptr";
+    return RET_ERROR;
+  }
+
+  auto val_offset = schema::CreateGatherNd(*fbb, attr->batchDims());
+  auto prim_offset = schema::CreatePrimitive(*fbb, schema::PrimitiveType_GatherNd, val_offset.o);
+  fbb->Finish(prim_offset);
+  return RET_OK;
+}
+int GatherNd::GetBatchDims() const { return this->primitive_->value_as_GatherNd()->batchDims(); }
+
+#endif
+
 int GatherNd::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) {
-  MS_ASSERT(this->primitive != nullptr);
+  MS_ASSERT(this->primitive_ != nullptr);
   if (inputs_.size() != kDoubleNum) {
     MS_LOG(ERROR) << "GatherNd should have two inputs";
     return RET_INPUT_TENSOR_ERROR;
@@ -30,7 +52,6 @@ int GatherNd::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tens
     MS_LOG(ERROR) << "GatherNd should have one outputs";
     return RET_INPUT_TENSOR_ERROR;
   }
-
   auto input = inputs_.at(0);
   MS_ASSERT(input != nullptr);
   auto indices = inputs_.at(1);
@@ -38,16 +59,19 @@ int GatherNd::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tens
   auto output = outputs_.front();
   MS_ASSERT(output != nullptr);
 
+  output->set_data_type(input->data_type());
+  output->SetFormat(input->GetFormat());
+  if (!GetInferFlag()) {
+    return RET_OK;
+  }
   auto in_shape = input->shape();
   int in_rank = in_shape.size();
   auto indices_shape = indices->shape();
   int indices_rank = indices_shape.size();
-
   if (indices_shape[indices_rank - 1] > in_rank) {
     MS_LOG(ERROR) << "Input of indices data is error!";
     return RET_ERROR;
   }
-
   std::vector<int> out_shape;
   int i = 0;
   for (i = 0; i < indices_rank - 1; ++i) {
@@ -56,11 +80,8 @@ int GatherNd::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tens
   for (i = indices_shape[indices_rank - 1]; i < in_rank; ++i) {
     out_shape.emplace_back(in_shape[i]);
   }
-
   output->set_shape(out_shape);
-  output->set_data_type(input->data_type());
-  output->SetFormat(input->GetFormat());
-
   return RET_OK;
 }
-}  // namespace mindspore::lite
+}  // namespace lite
+}  // namespace mindspore

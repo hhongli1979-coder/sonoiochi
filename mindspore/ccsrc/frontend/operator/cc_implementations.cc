@@ -15,12 +15,10 @@
  */
 
 #include "frontend/operator/cc_implementations.h"
-#include <cassert>
 #include <limits>
 #include <algorithm>
 #include <cmath>
 #include <cfloat>
-#include "utils/misc.h"
 #include "utils/log_adapter.h"
 #include "utils/convert_utils.h"
 #include "utils/ms_utils.h"
@@ -135,11 +133,7 @@ T InnerScalarMod(T x, T y) {
   if (std::is_integral<T>::value) {
     return static_cast<int>(x) % static_cast<int>(y);
   }
-  int x_int = std::floor(x);
-  int y_int = std::ceil(y);
-  int max = x_int / y_int;
-  float ret = x - y * max;
-  return ret;
+  return x - y * std::floor(x / y);
 }
 
 template <typename T, typename U>

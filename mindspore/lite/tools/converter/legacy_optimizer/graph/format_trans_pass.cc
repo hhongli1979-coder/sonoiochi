@@ -65,7 +65,6 @@ STATUS FormatTransPass::DoModelInputFormatTrans(schema::MetaGraphT *graph) {
       continue;
     }
 
-    bool addToIdx = false;
     for (auto iter = graph->nodes.begin(); iter != graph->nodes.end(); iter++) {
       auto &node = *iter;
       for (size_t inputIndexIdx = 0; inputIndexIdx < node->inputIndex.size(); inputIndexIdx++) {
@@ -86,11 +85,8 @@ STATUS FormatTransPass::DoModelInputFormatTrans(schema::MetaGraphT *graph) {
           // assume parser not reformat shape
           auto oldDims = graphInTensor->dims;
           graphInTensor->dims = {oldDims[NCHW_N], oldDims[NCHW_H], oldDims[NCHW_W], oldDims[NCHW_C]};
-          addToIdx = true;
           break;
         }
-        if (addToIdx)
-          break;
       }
     }
   }
@@ -107,30 +103,8 @@ STATUS FormatTransPass::DoNodeInoutFormatTrans(schema::MetaGraphT *graph) {
   for (auto iter = graph->nodes.begin(); iter != graph->nodes.end(); iter++) {
     FormatTransNodeType beforeNodeType, afterNodeType;
     if (fmkType == converter::FmkType_TFLITE) {  // inference by nhwc
-      //      if (quantType == QuantType_AwareTraining) {                                   // AwareTraining op use
-      //      nhwc
-      //        if (IsContain(GetUint8NhwcOpList(), GetCNodeTType(**iter))) {                    // uint8NhwcOp only
-      //        support nhwc
-      //          continue;
-      //        }
-      //        if (!IsContain(GetNhwcOpList(), GetCNodeTType(**iter))) {
-      //          continue;
-      //        }
-      //      } else {
-      //        if (!IsContain(GetNhwcOpList(), GetCNodeTType(**iter))) {
       continue;
-      //        }
-      //      }
-      //      beforeNodeType = kNCHW2NHWC;
-      //      afterNodeType = kNHWC2NCHW;
     } else if (fmkType == converter::FmkType_CAFFE) {  // inference by nchw
-      //      if (quantType == QuantType_AwareTraining) {                  // AwareTraining op use nhwc
-      //        if (!IsContain(GetUint8NhwcOpList(), GetCNodeTType(**iter))) {  // uint8NhwcOp only support nhwc
-      //          continue;
-      //        }
-      //      } else {
-      //        continue;
-      //      }
       if (!IsContain(GetNhwcOpList(), GetCNodeTType(**iter))) {
         continue;
       }
@@ -158,30 +132,17 @@ STATUS FormatTransPass::DoNodeInoutFormatTrans(schema::MetaGraphT *graph) {
       MS_LOG(ERROR) << "Op should have " << kMinInputNum << " input tensor at least";
       return RET_ERROR;
     }
-    // if (node->outputIndex.size() != kOutputNum) { Haim FixMe TODO XXX
-    //   MS_LOG(ERROR) << "Op should have " << kOutputNum << " output tensor";
-    //   return RET_ERROR;
-    // }
-    STATUS status;
-
-    if (IsContain(GetNhwcDualInputOpList(), GetCNodeTType(**iter))) {
-        iter = InsertFormatTransNode(graph, iter, kBefore, 0, beforeNodeType, &status);
-        if (status != RET_OK) {
-          MS_LOG(ERROR) << "InsertNchw2NhwcNode before " << nodeName << "failed";
-          return RET_ERROR;
-        }
-        iter = InsertFormatTransNode(graph, iter, kBefore, 1, beforeNodeType, &status);
-        if (status != RET_OK) {
-          MS_LOG(ERROR) << "InsertNchw2NhwcNode before " << nodeName << "failed";
-          return RET_ERROR;
-        }
-    } else {
-      iter = InsertFormatTransNode(graph, iter, kBefore, 0, beforeNodeType, &status);
-      if (status != RET_OK) {
-        MS_LOG(ERROR) << "InsertNhwc2NchwNode before " << nodeName << "failed";
-        return RET_ERROR;
-      }
+    if (node->outputIndex.size() != kOutputNum) {
+      MS_LOG(ERROR) << "Op should have " << kOutputNum << " output tensor";
+      return RET_ERROR;
     }
+    STATUS status;
+    iter = InsertFormatTransNode(graph, iter, kBefore, 0, beforeNodeType, &status);
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "InsertNhwc2NchwNode before " << nodeName << "failed";
+      return RET_ERROR;
+    }
+
     iter = InsertFormatTransNode(graph, iter, kAfter, 0, afterNodeType, &status);
     if (status != RET_OK) {
       MS_LOG(ERROR) << "InsertNhwc2NchwNode after " << nodeName << "failed";
@@ -217,6 +178,5 @@ NodeIter FormatTransPass::InsertFormatTransNode(schema::MetaGraphT *graph, NodeI
 void FormatTransPass::SetQuantType(QuantType quantType) { this->quantType = quantType; }
 
 void FormatTransPass::SetFmk(converter::FmkType fmkType) { this->fmkType = fmkType; }
-
 }  // namespace lite
 }  // namespace mindspore

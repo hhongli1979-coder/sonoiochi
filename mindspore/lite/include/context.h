@@ -28,17 +28,17 @@ namespace mindspore::lite {
 class Allocator;
 
 /// \brief CpuBindMode defined for holding bind cpu strategy argument.
-enum CpuBindMode {
+typedef enum {
   MID_CPU = -1,   /**< bind middle cpu first */
   HIGHER_CPU = 1, /**< bind higher cpu first */
   NO_BIND = 0     /**< no bind */
-};
+} CpuBindMode;
 
 /// \brief DeviceType defined for holding user's preferred backend.
 typedef enum {
   DT_CPU, /**< CPU device type */
   DT_GPU, /**< GPU device type */
-  DT_NPU  /**< NPU device type */
+  DT_NPU  /**< NPU device type, not supported yet */
 } DeviceType;
 
 /// \brief DeviceContext defined for holding DeviceType.
@@ -64,17 +64,12 @@ class MS_API Context {
   /// \brief Destructor of MindSpore Lite Context.
   virtual ~Context();
 
-  void InferShapeInterrupt() {
-    infer_shape_interrupt_ = true;
-  }
-
  public:
+  bool float16_priority = false; /**< prior enable float16 inference */
   DeviceContext device_ctx_{DT_CPU};
   int thread_num_ = 2; /**< thread number config for thread pool */
   std::shared_ptr<Allocator> allocator = nullptr;
   CpuBindMode cpu_bind_mode_ = MID_CPU;
-  bool infer_shape_interrupt_ = false;
-  bool running_ = false;
 };
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_INCLUDE_CONTEXT_H_

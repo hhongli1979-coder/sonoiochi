@@ -18,11 +18,11 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_GATHERND_H_
 
 #include <vector>
-#include "src/runtime/kernel/arm/nnacl/fp32/gatherNd.h"
+#include "nnacl/fp32/gatherNd.h"
 #include "src/lite_kernel.h"
 
 #include "include/context.h"
-#include "src/runtime/kernel/arm/nnacl/op_base.h"
+#include "nnacl/op_base.h"
 
 using mindspore::lite::Context;
 
@@ -31,8 +31,8 @@ class GatherNdCPUKernel : public LiteKernel {
  public:
   GatherNdCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
                     const std::vector<lite::tensor::Tensor *> &outputs, const Context *ctx,
-                    const lite::Primitive *primitive)
-      : LiteKernel(parameter, inputs, outputs, ctx, primitive), ctx_(ctx), thread_count_(ctx->thread_num_) {}
+                    const mindspore::lite::PrimitiveC *primitive)
+      : LiteKernel(parameter, inputs, outputs, ctx, primitive), thread_count_(ctx->thread_num_) {}
   ~GatherNdCPUKernel() override;
 
   int Init() override;
@@ -41,7 +41,6 @@ class GatherNdCPUKernel : public LiteKernel {
   int DoGatherNd(int task_id);
 
  private:
-  int thread_count_;
   int thread_sz_count_;
   int thread_sz_stride_;
   int count_;
@@ -49,7 +48,7 @@ class GatherNdCPUKernel : public LiteKernel {
   int *in_offset_ = nullptr;
   float *in_ptr_;
   float *out_ptr_;
-  const Context *ctx_;
+  int thread_count_;
 };
 }  // namespace mindspore::kernel
 

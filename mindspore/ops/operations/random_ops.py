@@ -27,8 +27,8 @@ class StandardNormal(PrimitiveWithInfer):
     Generates random numbers according to the standard Normal (or Gaussian) random number distribution.
 
     Args:
-        seed (int): Random seed. Default: 0.
-        seed2 (int): Random seed2. Default: 0.
+        seed (int): Random seed. Must be non-negative. Default: 0.
+        seed2 (int): Random seed2. Must be non-negative. Default: 0.
 
     Inputs:
         - **shape** (tuple) - The shape of random tensor to be generated. Only constant value is allowed.
@@ -125,8 +125,8 @@ class Gamma(PrimitiveWithInfer):
         \text{P}(x|α,β) = \frac{\exp(-x/β)}{{β^α}\cdot{\Gamma(α)}}\cdot{x^{α-1}},
 
     Args:
-        seed (int): Random seed. Default: 0.
-        seed2 (int): Random seed2. Default: 0.
+        seed (int): Random seed. Must be non-negative. Default: 0.
+        seed2 (int): Random seed2. Must be non-negative. Default: 0.
 
     Inputs:
         - **shape** (tuple) - The shape of random tensor to be generated. Only constant value is allowed.
@@ -180,8 +180,8 @@ class Poisson(PrimitiveWithInfer):
         \text{P}(i|μ) = \frac{\exp(-μ)μ^{i}}{i!},
 
     Args:
-        seed (int): Random seed. Default: 0.
-        seed2 (int): Random seed2. Default: 0.
+        seed (int): Random seed. Must be non-negative. Default: 0.
+        seed2 (int): Random seed2. Must be non-negative. Default: 0.
 
     Inputs:
         - **shape** (tuple) - The shape of random tensor to be generated. Only constant value is allowed.
@@ -224,24 +224,24 @@ class Poisson(PrimitiveWithInfer):
 
 class UniformInt(PrimitiveWithInfer):
     r"""
-    Produces random integer values i, uniformly distributed on the closed interval [a, b), that is,
+    Produces random integer values i, uniformly distributed on the closed interval [minval, maxval), that is,
     distributed according to the discrete probability function:
 
     .. math::
         \text{P}(i|a,b) = \frac{1}{b-a+1},
 
     Note:
-        The number in tensor a should be strictly less than b at any position after broadcasting.
+        The number in tensor minval should be strictly less than maxval at any position after broadcasting.
 
     Args:
-        seed (int): Random seed. Default: 0.
-        seed2 (int): Random seed2. Default: 0.
+        seed (int): Random seed. Must be non-negative. Default: 0.
+        seed2 (int): Random seed2. Must be non-negative. Default: 0.
 
     Inputs:
         - **shape** (tuple) - The shape of random tensor to be generated. Only constant value is allowed.
-        - **a** (Tensor) - The a distribution parameter.
+        - **minval** (Tensor) - The a distribution parameter.
           It defines the minimum possibly generated value. With int32 data type. Only one number is supported.
-        - **b** (Tensor) - The b distribution parameter.
+        - **maxval** (Tensor) - The b distribution parameter.
           It defines the maximum possibly generated value. With int32 data type. Only one number is supported.
 
     Outputs:
@@ -249,32 +249,32 @@ class UniformInt(PrimitiveWithInfer):
 
     Examples:
         >>> shape = (4, 16)
-        >>> a = Tensor(1, mstype.int32)
-        >>> b = Tensor(5, mstype.int32)
+        >>> minval = Tensor(1, mstype.int32)
+        >>> maxval = Tensor(5, mstype.int32)
         >>> uniform_int = P.UniformInt(seed=10)
-        >>> output = uniform_int(shape, a, b)
+        >>> output = uniform_int(shape, minval, maxval)
     """
 
     @prim_attr_register
     def __init__(self, seed=0, seed2=0):
         """Init UniformInt"""
-        self.init_prim_io_names(inputs=['shape', 'a', 'b'], outputs=['output'])
+        self.init_prim_io_names(inputs=['shape', 'minval', 'maxval'], outputs=['output'])
         validator.check_integer("seed", seed, 0, Rel.GE, self.name)
         validator.check_integer("seed2", seed2, 0, Rel.GE, self.name)
 
-    def __infer__(self, shape, a, b):
+    def __infer__(self, shape, minval, maxval):
         shape_v = shape["value"]
         if shape_v is None:
             raise ValueError(f"For {self.name}, shape must be const.")
         validator.check_value_type("shape", shape_v, [tuple], self.name)
         for i, shape_i in enumerate(shape_v):
             validator.check_integer("shape[%d]" % i, shape_i, 0, Rel.GT, self.name)
-        validator.check_tensor_type_same({"a": a["dtype"]}, [mstype.int32], self.name)
-        validator.check_tensor_type_same({"b": b["dtype"]}, [mstype.int32], self.name)
-        a_shape = a['shape']
-        b_shape = b['shape']
-        validator.check("dim of a", len(a_shape), '0(scalar)', 0, Rel.EQ, self.name)
-        validator.check("dim of b", len(b_shape), '0(scalar)', 0, Rel.EQ, self.name)
+        validator.check_tensor_type_same({"minval": minval["dtype"]}, [mstype.int32], self.name)
+        validator.check_tensor_type_same({"maxval": maxval["dtype"]}, [mstype.int32], self.name)
+        minval_shape = minval['shape']
+        maxval_shape = maxval['shape']
+        validator.check("dim of minval", len(minval_shape), '0(scalar)', 0, Rel.EQ, self.name)
+        validator.check("dim of maxval", len(maxval_shape), '0(scalar)', 0, Rel.EQ, self.name)
         out = {
             'shape': shape_v,
             'dtype': mstype.int32,
@@ -287,8 +287,8 @@ class UniformReal(PrimitiveWithInfer):
     Produces random floating-point values i, uniformly distributed on the interval [0, 1).
 
     Args:
-        seed (int): Random seed. Default: 0.
-        seed2 (int): Random seed2. Default: 0.
+        seed (int): Random seed. Must be non-negative. Default: 0.
+        seed2 (int): Random seed2. Must be non-negative. Default: 0.
 
     Inputs:
         - **shape** (tuple) - The shape of random tensor to be generated. Only constant value is allowed.
@@ -438,25 +438,28 @@ class Multinomial(PrimitiveWithInfer):
         but must be non-negative, finite and have a non-zero sum.
     Args:
         seed (int): Seed data is used as entropy source for Random number engines generating pseudo-random numbers.
-          Default: 0.
+          Must be non-negative. Default: 0.
+        replacement(bool): Whether to draw with replacement or not.
 
     Inputs:
         - **input** (Tensor[float32]) - the input tensor containing the cumsum of probabilities, must be 1 or 2 dims.
-        - **num_samples** (int) - number of samples to draw.
+        - **num_samples** (int32) - number of samples to draw.
 
     Outputs:
         Tensor. have the same rows with input, each row has num_samples sampled indices.
 
     Examples:
         >>> input = Tensor([0., 9., 4., 0.], mstype.float32)
-        >>> multinomial = P.Multinomial(seed=10)
+        >>> multinomial = P.Multinomial(replacement=True, seed=10)
         >>> output = multinomial(input, 2)
     """
 
     @prim_attr_register
-    def __init__(self, seed=0):
+    def __init__(self, replacement=True, seed=0):
         """init"""
         validator.check_value_type("seed", seed, [int], self.name)
+        validator.check_integer("seed", seed, 0, Rel.GE, self.name)
+        validator.check_value_type("replacement", replacement, [bool], self.name)
         self.init_prim_io_names(inputs=['input', 'num_sample'], outputs=['output'])
 
     def __infer__(self, inputs, num_samples):
@@ -467,7 +470,7 @@ class Multinomial(PrimitiveWithInfer):
         num_samples_value = num_samples["value"]
         if num_samples_value is None:
             raise ValueError(f"For {self.name}, shape nust be const")
-        validator.check_value_type("num_samples", num_samples_value, [int], self.name)
+        validator.check_value_type("num_samples", num_samples_value, (int,), self.name)
         validator.check_integer("num_samples", num_samples_value, 0, Rel.GT, None)
         y_shape = (num_samples_value,)
         if len(input_shape) == 2:

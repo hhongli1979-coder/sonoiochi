@@ -18,7 +18,7 @@
 #include <vector>
 #include <string>
 #include <unordered_map>
-#include "include/lite_session.h"
+// #include "include/lite_session.h"
 #include "src/lite_session.h"
 
 namespace mindspore {
@@ -42,8 +42,8 @@ class TrainSession : public lite::LiteSession {
   virtual void ReplaceOps();
   virtual void* ExportToBuf(void* buf, size_t* len) const;
 
-  std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> GetOutputs() const override;
-  std::vector<tensor::MSTensor *> GetOutputsByName(const std::string &node_name) const override;
+  std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> GetOutputs() const;
+  std::vector<tensor::MSTensor *> GetOutputsByName(const std::string &node_name) const;
 
   virtual void train();
   bool is_train() { return train_mode_ == true; }

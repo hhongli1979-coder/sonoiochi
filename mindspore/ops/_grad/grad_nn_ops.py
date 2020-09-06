@@ -232,6 +232,8 @@ def _get_mean_matrix(x_shape, ksize, stride, padding, x_dtype):
 
     n_input, c_input, h_input, w_input = x_shape
     h_ksize, w_ksize = ksize[2], ksize[3]
+    if h_ksize == h_input and w_ksize == w_input and padding == "VALID":
+        return None
     h_stride, w_stride = stride[2], stride[3]
     n_output = n_input
     c_output = c_input
@@ -268,7 +270,11 @@ def _get_mean_matrix(x_shape, ksize, stride, padding, x_dtype):
 
 
 @constexpr
-def _get_kernel_matrix(kernel_matrix_shape, x_dtype):
+def _get_kernel_matrix(x_shape_nchw, kernel_matrix_shape, padding, x_dtype):
+    if x_shape_nchw[2] == kernel_matrix_shape[2] \
+        and x_shape_nchw[3] == kernel_matrix_shape[3] \
+        and padding == 'VALID':
+        return None
     kernel_matrix = np.ones(kernel_matrix_shape)
     return Tensor(kernel_matrix, x_dtype)
 
@@ -319,7 +325,7 @@ def get_bprop_avg_pool_grad(self):
                                    k_size_nchw[2],
                                    k_size_nchw[3])
             mean_matrix = _get_mean_matrix(x_shape_nchw, k_size_nchw, stride_nchw, padding, x_dtype)
-            kernel_matrix = _get_kernel_matrix(kernel_matrix_shape, x_dtype)
+            kernel_matrix = _get_kernel_matrix(x_shape_nchw, kernel_matrix_shape, padding, x_dtype)
             dx = avgpool_grad_vm(x_shape_nchw, dout, mean_matrix, kernel_matrix)
             return (dx,)
 
@@ -529,6 +535,24 @@ def get_bprop_fused_batch_norm(self):
     return bprop
 
 
+@bprop_getters.register(P.FusedBatchNormEx)
+def get_bprop_fused_batch_norm_ex(self):
+    """Grad definition for `FusedBatchNormEx` operation."""
+    input_grad = G.FusedBatchNormGradEx(self.epsilon, self.momentum)
+
+    def bprop(x, scale, b, mean, variance, out, dout):
+        saved_mean = out[3]
+        saved_variance = out[4]
+        reserve = out[5]
+        out = input_grad(dout[0], x, scale, saved_mean, saved_variance, reserve)
+        dx = out[0]
+        dscale = out[1]
+        dbias = out[2]
+        return dx, dscale, dbias, zeros_like(mean), zeros_like(variance)
+
+    return bprop
+
+
 @bprop_getters.register(P.BatchNorm)
 def get_bprop_batch_norm(self):
     """Grad definition for `BatchNorm` operation."""
@@ -689,7 +713,7 @@ def get_bprop_top_kv2(self):
 @bprop_getters.register(P.SmoothL1Loss)
 def get_bprop_smooth_l1_loss(self):
     """Grad definition for `SmoothL1Loss` operation."""
-    grad = G.SmoothL1LossGrad(self.sigma)
+    grad = G.SmoothL1LossGrad(self.beta)
 
     def bprop(prediction, target, out, dout):
         dx = grad(prediction, target, dout)

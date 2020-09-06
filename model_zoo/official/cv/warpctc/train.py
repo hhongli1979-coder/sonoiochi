@@ -15,13 +15,12 @@
 """Warpctc training"""
 import os
 import math as m
-import random
 import argparse
-import numpy as np
 import mindspore.nn as nn
 from mindspore import context
-from mindspore import dataset as de
-from mindspore.train.model import Model, ParallelMode
+from mindspore.common import set_seed
+from mindspore.train.model import Model
+from mindspore.context import ParallelMode
 from mindspore.nn.wrap import WithLossCell
 from mindspore.train.callback import TimeMonitor, LossMonitor, CheckpointConfig, ModelCheckpoint
 from mindspore.communication.management import init, get_group_size, get_rank
@@ -33,9 +32,7 @@ from src.warpctc import StackedRNN, StackedRNNForGPU
 from src.warpctc_for_train import TrainOneStepCellWithGradClip
 from src.lr_schedule import get_lr
 
-random.seed(1)
-np.random.seed(1)
-de.config.set_seed(1)
+set_seed(1)
 
 parser = argparse.ArgumentParser(description="Warpctc training")
 parser.add_argument("--run_distribute", action='store_true', help="Run distribute, default is false.")
@@ -60,14 +57,14 @@ if __name__ == '__main__':
             device_num = int(os.environ.get("RANK_SIZE"))
             rank = int(os.environ.get("RANK_ID"))
         else:
-            init('nccl')
+            init()
             lr_scale = 0.5
             device_num = get_group_size()
             rank = get_rank()
         context.reset_auto_parallel_context()
         context.set_auto_parallel_context(device_num=device_num,
                                           parallel_mode=ParallelMode.DATA_PARALLEL,
-                                          mirror_mean=True)
+                                          gradients_mean=True)
     else:
         device_num = 1
         rank = 0

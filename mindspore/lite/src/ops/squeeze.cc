@@ -14,18 +14,48 @@
  * limitations under the License.
  */
 
-#include "src/ops/ops.h"
-#include "include/errorcode.h"
-#include "utils/log_adapter.h"
-#include "src/ir/tensor.h"
+#include "src/ops/squeeze.h"
 
-namespace mindspore::lite {
+namespace mindspore {
+namespace lite {
+#ifdef PRIMITIVE_WRITEABLE
+std::vector<int> Squeeze::GetAxis() const { return this->primitive_->value.AsSqueeze()->axis; }
+
+void Squeeze::SetAxis(const std::vector<int> &axis) { this->primitive_->value.AsSqueeze()->axis = axis; }
+
+#else
+
+std::vector<int> Squeeze::GetAxis() const {
+  auto fb_vector = this->primitive_->value_as_Squeeze()->axis();
+  return std::vector<int>(fb_vector->begin(), fb_vector->end());
+}
+int Squeeze::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) {
+  MS_ASSERT(nullptr != primitive);
+  MS_ASSERT(nullptr != fbb);
+  auto attr = primitive->value_as_Squeeze();
+  if (attr == nullptr) {
+    MS_LOG(ERROR) << "value_as_Squeeze return nullptr";
+    return RET_ERROR;
+  }
+  std::vector<int32_t> axis;
+  if (attr->axis() != nullptr) {
+    for (int i = 0; i < static_cast<int>(attr->axis()->size()); i++) {
+      axis.push_back(attr->axis()->data()[i]);
+    }
+  }
+  auto val_offset = schema::CreateSqueezeDirect(*fbb, &axis);
+  auto prim_offset = schema::CreatePrimitive(*fbb, schema::PrimitiveType_Squeeze, val_offset.o);
+  fbb->Finish(prim_offset);
+  return RET_OK;
+}
+#endif
+
 namespace {
 constexpr int kSqueezeInputNum = 1;
 constexpr int kSqueezeOutputNum = 1;
 }  // namespace
 int Squeeze::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) {
-  MS_ASSERT(this->primitive != nullptr);
+  MS_ASSERT(this->primitive_ != nullptr);
   if (kSqueezeInputNum != inputs_.size()) {
     MS_LOG(ERROR) << "Add should has " << kSqueezeInputNum << " inputs";
     return -1;
@@ -35,28 +65,29 @@ int Squeeze::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tenso
     return -1;
   }
   auto *in_tensor = inputs_.front();
+  outputs_.front()->set_data_type(in_tensor->data_type());
+  outputs_.front()->SetFormat(in_tensor->GetFormat());
+  if (!GetInferFlag()) {
+    return RET_OK;
+  }
   auto in_shape = in_tensor->shape();
   std::vector<int> out_shape;
 
-  // todo: getAxis
-  auto squeeze_prim = this->primitive->value_as_Squeeze();
-  MS_EXCEPTION_IF_NULL(squeeze_prim);
-  auto axis = squeeze_prim->axis();
+  auto axis = GetAxis();
   std::vector<int> axes_;
-  for (auto iter = axis->begin(); iter != axis->end(); iter++) {
+  for (auto iter = axis.begin(); iter != axis.end(); iter++) {
     axes_.push_back(*iter);
   }
-
   if (axes_.size() == 0) {
-    for (int i = 0; i < in_shape.size(); i++) {
+    for (size_t i = 0; i < in_shape.size(); i++) {
       if (in_shape[i] != 1) {
         out_shape.push_back(in_shape[i]);
       }
     }
   } else {
-    int axisIdx = 0;
-    for (int i = 0; i < in_shape.size(); i++) {
-      if (axisIdx < axes_.size() && axes_[axisIdx] == i) {
+    size_t axisIdx = 0;
+    for (size_t i = 0; i < in_shape.size(); i++) {
+      if (axisIdx < axes_.size() && axes_[axisIdx] == static_cast<int>(i)) {
         MS_ASSERT(in_shape[i] == 1);
         axisIdx++;
         continue;
@@ -65,11 +96,8 @@ int Squeeze::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tenso
       }
     }
   }
-
   outputs_.front()->set_shape(out_shape);
-  outputs_.front()->set_data_type(in_tensor->data_type());
-  outputs_.front()->SetFormat(in_tensor->GetFormat());
-
   return 0;
 }
-}  // namespace mindspore::lite
+}  // namespace lite
+}  // namespace mindspore

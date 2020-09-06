@@ -14,6 +14,7 @@
 # ============================================================================
 """Convolutional variational layers."""
 from mindspore.ops import operations as P
+from mindspore.common.tensor import Tensor
 from mindspore._checkparam import twice
 from ...layer.conv import _Conv
 from ...cell import Cell
@@ -82,8 +83,20 @@ class _ConvVariational(_Conv):
             self.weight_prior = weight_prior_fn
         else:
             self.weight_prior = weight_prior_fn()
+        for prior_name, prior_dist in self.weight_prior.name_cells().items():
+            if prior_name != 'normal':
+                raise TypeError("The type of distribution of `weight_prior_fn` should be `normal`")
+            if not (isinstance(getattr(prior_dist, '_mean_value'), Tensor) and
+                    isinstance(getattr(prior_dist, '_sd_value'), Tensor)):
+                raise TypeError("The input form of `weight_prior_fn` is incorrect")
 
-        self.weight_posterior = weight_posterior_fn(shape=self.shape, name='bnn_weight')
+        try:
+            self.weight_posterior = weight_posterior_fn(shape=self.shape, name='bnn_weight')
+        except TypeError:
+            raise TypeError('The input form of `weight_posterior_fn` is incorrect')
+        for posterior_name, _ in self.weight_posterior.name_cells().items():
+            if posterior_name != 'normal':
+                raise TypeError("The type of distribution of `weight_posterior_fn` should be `normal`")
 
         if self.has_bias:
             self.bias.requires_grad = False
@@ -92,8 +105,20 @@ class _ConvVariational(_Conv):
                 self.bias_prior = bias_prior_fn
             else:
                 self.bias_prior = bias_prior_fn()
+            for prior_name, prior_dist in self.bias_prior.name_cells().items():
+                if prior_name != 'normal':
+                    raise TypeError("The type of distribution of `bias_prior_fn` should be `normal`")
+                if not (isinstance(getattr(prior_dist, '_mean_value'), Tensor) and
+                        isinstance(getattr(prior_dist, '_sd_value'), Tensor)):
+                    raise TypeError("The input form of `bias_prior_fn` is incorrect")
 
-            self.bias_posterior = bias_posterior_fn(shape=[self.out_channels], name='bnn_bias')
+            try:
+                self.bias_posterior = bias_posterior_fn(shape=[self.out_channels], name='bnn_bias')
+            except TypeError:
+                raise TypeError('The type of `bias_posterior_fn` should be `NormalPosterior`')
+            for posterior_name, _ in self.bias_posterior.name_cells().items():
+                if posterior_name != 'normal':
+                    raise TypeError("The type of distribution of `bias_posterior_fn` should be `normal`")
 
         # mindspore operations
         self.bias_add = P.BiasAdd()
@@ -116,8 +141,8 @@ class _ConvVariational(_Conv):
         return outputs
 
     def extend_repr(self):
-        str_info = 'in_channels={}, out_channels={}, kernel_size={}, weight_mean={}, stride={},  pad_mode={}, ' \
-                    'padding={}, dilation={}, group={}, weight_std={}, has_bias={}'\
+        str_info = 'in_channels={}, out_channels={}, kernel_size={}, stride={},  pad_mode={}, ' \
+                    'padding={}, dilation={}, group={}, weight_mean={}, weight_std={}, has_bias={}'\
             .format(self.in_channels, self.out_channels, self.kernel_size, self.stride, self.pad_mode, self.padding,
                     self.dilation, self.group, self.weight_posterior.mean, self.weight_posterior.untransformed_std,
                     self.has_bias)
@@ -153,13 +178,12 @@ class ConvReparam(_ConvVariational):
     r"""
     Convolutional variational layers with Reparameterization.
 
-    See more details in paper `Auto-Encoding Variational Bayes
-    <https://arxiv.org/abs/1312.6114>`
+    See more details in paper `Auto-Encoding Variational Bayes <https://arxiv.org/abs/1312.6114>`_.
 
     Args:
         in_channels (int): The number of input channel :math:`C_{in}`.
         out_channels (int): The number of output channel :math:`C_{out}`.
-            kernel_size (Union[int, tuple[int]]): The data type is int or
+        kernel_size (Union[int, tuple[int]]): The data type is int or
             tuple with 2 integers. Specifies the height and width of the 2D
             convolution window. Single int means the value if for both
             height and width of the kernel. A tuple of 2 ints means the
@@ -202,22 +226,22 @@ class ConvReparam(_ConvVariational):
             Default: 1.
         has_bias (bool): Specifies whether the layer uses a bias vector.
             Default: False.
-        weight_prior_fn: prior distribution for convolution kernel.
+        weight_prior_fn: prior distribution for weight.
             It should return a mindspore distribution instance.
             Default: NormalPrior. (which creates an instance of standard
-            normal distribution).
-        weight_posterior_fn: posterior distribution for sampling convolution
-            kernel. It should be a function handle which returns a mindspore
-            distribution instance.
-            Default: NormalPosterior.
+            normal distribution). The current version only supports normal distribution.
+        weight_posterior_fn: posterior distribution for sampling weight.
+            It should be a function handle which returns a mindspore
+            distribution instance. Default: lambda name, shape: NormalPosterior(name=name, shape=shape).
+            The current version only supports normal distribution.
         bias_prior_fn: prior distribution for bias vector. It should return
-            a mindspore distribution.
-            Default: NormalPrior(which creates an instance of standard
-            normal distribution).
+            a mindspore distribution. Default: NormalPrior(which creates an
+            instance of standard normal distribution). The current version
+            only supports normal distribution.
         bias_posterior_fn: posterior distribution for sampling bias vector.
             It should be a function handle which returns a mindspore
-            distribution instance.
-            Default: NormalPosterior.
+            distribution instance. Default: lambda name, shape: NormalPosterior(name=name, shape=shape).
+            The current version only supports normal distribution.
 
     Inputs:
         - **input** (Tensor) - Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})`.
@@ -226,11 +250,10 @@ class ConvReparam(_ConvVariational):
         Tensor of shape :math:`(N, C_{out}, H_{out}, W_{out})`.
 
     Examples:
-        Examples:
-    >>> net = ConvReparam(120, 240, 4, has_bias=False)
-    >>> input = Tensor(np.ones([1, 120, 1024, 640]), mindspore.float32)
-    >>> net(input).shape
-    (1, 240, 1024, 640)
+        >>> net = ConvReparam(120, 240, 4, has_bias=False)
+        >>> input = Tensor(np.ones([1, 120, 1024, 640]), mindspore.float32)
+        >>> net(input).shape
+        (1, 240, 1024, 640)
     """
 
     def __init__(

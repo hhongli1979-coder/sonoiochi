@@ -18,10 +18,12 @@ Built-in validators.
 """
 import inspect as ins
 import os
+import re
 from functools import wraps
 
 import numpy as np
 from mindspore._c_expression import typing
+from mindspore.dataset.callback import DSCallback
 from ..core.validator_helpers import parse_user_args, type_check, type_check_list, check_value, \
     INT32_MAX, check_valid_detype, check_dir, check_file, check_sampler_shuffle_shard_options, \
     validate_dataset_param_value, check_padding_options, check_gnn_list_or_ndarray, check_num_parallel_workers, \
@@ -30,10 +32,11 @@ from ..core.validator_helpers import parse_user_args, type_check, type_check_lis
 from . import datasets
 from . import samplers
 from . import cache_client
+from .. import callback
 
 
 def check_imagefolderdatasetv2(method):
-    """A wrapper that wraps a parameter checker to the original Dataset(ImageFolderDatasetV2)."""
+    """A wrapper that wraps a parameter checker around the original Dataset(ImageFolderDatasetV2)."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
@@ -59,7 +62,7 @@ def check_imagefolderdatasetv2(method):
 
 
 def check_mnist_cifar_dataset(method):
-    """A wrapper that wraps a parameter checker to the original Dataset(ManifestDataset, Cifar10/100Dataset)."""
+    """A wrapper that wraps a parameter checker around the original Dataset(ManifestDataset, Cifar10/100Dataset)."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
@@ -82,7 +85,7 @@ def check_mnist_cifar_dataset(method):
 
 
 def check_manifestdataset(method):
-    """A wrapper that wraps a parameter checker to the original Dataset(ManifestDataset)."""
+    """A wrapper that wraps a parameter checker around the original Dataset(ManifestDataset)."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
@@ -109,7 +112,7 @@ def check_manifestdataset(method):
 
 
 def check_tfrecorddataset(method):
-    """A wrapper that wraps a parameter checker to the original Dataset(TFRecordDataset)."""
+    """A wrapper that wraps a parameter checker around the original Dataset(TFRecordDataset)."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
@@ -135,7 +138,7 @@ def check_tfrecorddataset(method):
 
 
 def check_vocdataset(method):
-    """A wrapper that wraps a parameter checker to the original Dataset(VOCDataset)."""
+    """A wrapper that wraps a parameter checker around the original Dataset(VOCDataset)."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
@@ -176,7 +179,7 @@ def check_vocdataset(method):
 
 
 def check_cocodataset(method):
-    """A wrapper that wraps a parameter checker to the original Dataset(CocoDataset)."""
+    """A wrapper that wraps a parameter checker around the original Dataset(CocoDataset)."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
@@ -212,7 +215,7 @@ def check_cocodataset(method):
 
 
 def check_celebadataset(method):
-    """A wrapper that wraps a parameter checker to the original Dataset(CelebADataset)."""
+    """A wrapper that wraps a parameter checker around the original Dataset(CelebADataset)."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
@@ -246,8 +249,9 @@ def check_celebadataset(method):
 
     return new_method
 
+
 def check_save(method):
-    """A wrapper that wrap a parameter checker to the save op."""
+    """A wrapper that wraps a parameter checker around the saved operator."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
@@ -256,7 +260,7 @@ def check_save(method):
         nreq_param_int = ['num_files']
         nreq_param_str = ['file_name', 'file_type']
         validate_dataset_param_value(nreq_param_int, param_dict, int)
-        if(param_dict.get('num_files') <= 0 or param_dict.get('num_files') > 1000):
+        if (param_dict.get('num_files') <= 0 or param_dict.get('num_files') > 1000):
             raise ValueError("num_files should between {} and {}.".format(1, 1000))
         validate_dataset_param_value(nreq_param_str, param_dict, str)
         if param_dict.get('file_type') != 'mindrecord':
@@ -264,8 +268,10 @@ def check_save(method):
         return method(self, *args, **kwargs)
 
     return new_method
+
+
 def check_minddataset(method):
-    """A wrapper that wraps a parameter checker to the original Dataset(MindDataset)."""
+    """A wrapper that wraps a parameter checker around the original Dataset(MindDataset)."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
@@ -297,7 +303,7 @@ def check_minddataset(method):
 
 
 def check_generatordataset(method):
-    """A wrapper that wraps a parameter checker to the original Dataset(GeneratorDataset)."""
+    """A wrapper that wraps a parameter checker around the original Dataset(GeneratorDataset)."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
@@ -361,8 +367,9 @@ def check_generatordataset(method):
 
     return new_method
 
+
 def check_random_dataset(method):
-    """A wrapper that wraps a parameter checker to the original Dataset(RandomDataset)."""
+    """A wrapper that wraps a parameter checker around the original Dataset(RandomDataset)."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
@@ -544,10 +551,11 @@ def check_map(method):
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
-        [input_columns, _, output_columns, columns_order, num_parallel_workers, python_multiprocessing, cache], _ = \
+        [input_columns, _, output_columns, columns_order, num_parallel_workers, python_multiprocessing, cache,
+         callbacks], _ = \
             parse_user_args(method, *args, **kwargs)
 
-        nreq_param_columns = ['input_columns', 'output_columns']
+        nreq_param_columns = ['input_columns', 'output_columns', 'columns_order']
 
         if columns_order is not None:
             type_check(columns_order, (list,), "columns_order")
@@ -557,9 +565,17 @@ def check_map(method):
         if cache is not None:
             type_check(cache, (cache_client.DatasetCache,), "cache")
 
-        for param_name, param in zip(nreq_param_columns, [input_columns, output_columns]):
+        if callbacks is not None:
+            if isinstance(callbacks, (list, tuple)):
+                type_check_list(callbacks, (callback.DSCallback,), "callbacks")
+            else:
+                type_check(callbacks, (callback.DSCallback,), "callbacks")
+
+        for param_name, param in zip(nreq_param_columns, [input_columns, output_columns, columns_order]):
             if param is not None:
                 check_columns(param, param_name)
+        if callbacks is not None:
+            type_check(callbacks, (list, DSCallback), "callbacks")
 
         return method(self, *args, **kwargs)
 
@@ -573,7 +589,7 @@ def check_filter(method):
     def new_method(self, *args, **kwargs):
         [predicate, input_columns, num_parallel_workers], _ = parse_user_args(method, *args, **kwargs)
         if not callable(predicate):
-            raise TypeError("Predicate should be a python function or a callable python object.")
+            raise TypeError("Predicate should be a Python function or a callable Python object.")
 
         check_num_parallel_workers(num_parallel_workers)
 
@@ -778,7 +794,7 @@ def check_add_column(method):
 
 
 def check_cluedataset(method):
-    """A wrapper that wraps a parameter checker to the original Dataset(CLUEDataset)."""
+    """A wrapper that wraps a parameter checker around the original Dataset(CLUEDataset)."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
@@ -808,21 +824,17 @@ def check_cluedataset(method):
 
 
 def check_csvdataset(method):
-    """A wrapper that wrap a parameter checker to the original Dataset(CSVDataset)."""
+    """A wrapper that wraps a parameter checker around the original Dataset(CSVDataset)."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
         _, param_dict = parse_user_args(method, *args, **kwargs)
 
-        nreq_param_int = ['num_parallel_workers', 'num_shards', 'shard_id']
+        nreq_param_int = ['num_samples', 'num_parallel_workers', 'num_shards', 'shard_id']
 
         # check dataset_files; required argument
         dataset_files = param_dict.get('dataset_files')
         type_check(dataset_files, (str, list), "dataset files")
-
-        # check num_samples
-        num_samples = param_dict.get('num_samples')
-        check_value(num_samples, [-1, INT32_MAX], "num_samples")
 
         # check field_delim
         field_delim = param_dict.get('field_delim')
@@ -855,7 +867,7 @@ def check_csvdataset(method):
 
 
 def check_textfiledataset(method):
-    """A wrapper that wraps a parameter checker to the original Dataset(TextFileDataset)."""
+    """A wrapper that wraps a parameter checker around the original Dataset(TextFileDataset)."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
@@ -912,23 +924,43 @@ def check_split(method):
     return new_method
 
 
+def check_hostname(hostname):
+    if not hostname or len(hostname) > 255:
+        return False
+    if hostname[-1] == ".":
+        hostname = hostname[:-1]  # strip exactly one dot from the right, if present
+    allowed = re.compile("(?!-)[A-Z\\d-]{1,63}(?<!-)$", re.IGNORECASE)
+    return all(allowed.match(x) for x in hostname.split("."))
+
+
 def check_gnn_graphdata(method):
     """check the input arguments of graphdata."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
-        [dataset_file, num_parallel_workers], _ = parse_user_args(method, *args, **kwargs)
+        [dataset_file, num_parallel_workers, working_mode, hostname,
+         port, num_client, auto_shutdown], _ = parse_user_args(method, *args, **kwargs)
         check_file(dataset_file)
-
         if num_parallel_workers is not None:
             check_num_parallel_workers(num_parallel_workers)
+        type_check(hostname, (str,), "hostname")
+        if check_hostname(hostname) is False:
+            raise ValueError("The hostname is illegal")
+        type_check(working_mode, (str,), "working_mode")
+        if working_mode not in {'local', 'client', 'server'}:
+            raise ValueError("Invalid working mode, please enter 'local', 'client' or 'server'")
+        type_check(port, (int,), "port")
+        check_value(port, (1024, 65535), "port")
+        type_check(num_client, (int,), "num_client")
+        check_value(num_client, (1, 255), "num_client")
+        type_check(auto_shutdown, (bool,), "auto_shutdown")
         return method(self, *args, **kwargs)
 
     return new_method
 
 
 def check_gnn_get_all_nodes(method):
-    """A wrapper that wraps a parameter checker to the GNN `get_all_nodes` function."""
+    """A wrapper that wraps a parameter checker around the GNN `get_all_nodes` function."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
@@ -941,7 +973,7 @@ def check_gnn_get_all_nodes(method):
 
 
 def check_gnn_get_all_edges(method):
-    """A wrapper that wraps a parameter checker to the GNN `get_all_edges` function."""
+    """A wrapper that wraps a parameter checker around the GNN `get_all_edges` function."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
@@ -954,7 +986,7 @@ def check_gnn_get_all_edges(method):
 
 
 def check_gnn_get_nodes_from_edges(method):
-    """A wrapper that wraps a parameter checker to the GNN `get_nodes_from_edges` function."""
+    """A wrapper that wraps a parameter checker around the GNN `get_nodes_from_edges` function."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
@@ -967,7 +999,7 @@ def check_gnn_get_nodes_from_edges(method):
 
 
 def check_gnn_get_all_neighbors(method):
-    """A wrapper that wraps a parameter checker to the GNN `get_all_neighbors` function."""
+    """A wrapper that wraps a parameter checker around the GNN `get_all_neighbors` function."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
@@ -982,7 +1014,7 @@ def check_gnn_get_all_neighbors(method):
 
 
 def check_gnn_get_sampled_neighbors(method):
-    """A wrapper that wraps a parameter checker to the GNN `get_sampled_neighbors` function."""
+    """A wrapper that wraps a parameter checker around the GNN `get_sampled_neighbors` function."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
@@ -1010,7 +1042,7 @@ def check_gnn_get_sampled_neighbors(method):
 
 
 def check_gnn_get_neg_sampled_neighbors(method):
-    """A wrapper that wraps a parameter checker to the GNN `get_neg_sampled_neighbors` function."""
+    """A wrapper that wraps a parameter checker around the GNN `get_neg_sampled_neighbors` function."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
@@ -1026,7 +1058,7 @@ def check_gnn_get_neg_sampled_neighbors(method):
 
 
 def check_gnn_random_walk(method):
-    """A wrapper that wraps a parameter checker to the GNN `random_walk` function."""
+    """A wrapper that wraps a parameter checker around the GNN `random_walk` function."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
@@ -1074,7 +1106,7 @@ def check_aligned_list(param, param_name, member_type):
 
 
 def check_gnn_get_node_feature(method):
-    """A wrapper that wraps a parameter checker to the GNN `get_node_feature` function."""
+    """A wrapper that wraps a parameter checker around the GNN `get_node_feature` function."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
@@ -1096,7 +1128,7 @@ def check_gnn_get_node_feature(method):
 
 
 def check_gnn_get_edge_feature(method):
-    """A wrapper that wrap a parameter checker to the GNN `get_edge_feature` function."""
+    """A wrapper that wraps a parameter checker around the GNN `get_edge_feature` function."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
@@ -1118,7 +1150,7 @@ def check_gnn_get_edge_feature(method):
 
 
 def check_numpyslicesdataset(method):
-    """A wrapper that wraps a parameter checker to the original Dataset(NumpySlicesDataset)."""
+    """A wrapper that wraps a parameter checker around the original Dataset(NumpySlicesDataset)."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
@@ -1159,17 +1191,17 @@ def check_numpyslicesdataset(method):
 
 
 def check_paddeddataset(method):
-    """A wrapper that wraps a parameter checker to the original Dataset(PaddedDataset)."""
+    """A wrapper that wraps a parameter checker around the original Dataset(PaddedDataset)."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
         _, param_dict = parse_user_args(method, *args, **kwargs)
 
-        paddedSamples = param_dict.get("padded_samples")
-        if not paddedSamples:
+        padded_samples = param_dict.get("padded_samples")
+        if not padded_samples:
             raise ValueError("Argument padded_samples cannot be empty")
-        type_check(paddedSamples, (list,), "padded_samples")
-        type_check(paddedSamples[0], (dict,), "padded_element")
+        type_check(padded_samples, (list,), "padded_samples")
+        type_check(padded_samples[0], (dict,), "padded_element")
         return method(self, *args, **kwargs)
 
     return new_method

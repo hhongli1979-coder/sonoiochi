@@ -14,18 +14,99 @@
  * limitations under the License.
  */
 
-#include "src/ops/ops.h"
+#include "src/ops/reshape.h"
+#include <memory>
+#include <algorithm>
 #include "include/errorcode.h"
 #include "utils/log_adapter.h"
 #include "src/ir/tensor.h"
 
-namespace mindspore::lite {
+namespace mindspore {
+namespace lite {
+#ifdef PRIMITIVE_WRITEABLE
+int Reshape::GetFormat() const { return this->primitive_->value.AsReshape()->format; }
+std::vector<int64_t> Reshape::GetShape() const { return this->primitive_->value.AsReshape()->shape; }
+
+void Reshape::SetFormat(int format) { this->primitive_->value.AsReshape()->format = (schema::Format)format; }
+void Reshape::SetShape(const std::vector<int64_t> &shape) { this->primitive_->value.AsReshape()->shape = shape; }
+int Reshape::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) {
+  if (this->primitive_ == nullptr) {
+    this->primitive_ = new (std::nothrow) schema::PrimitiveT;
+    if (this->primitive_ == nullptr) {
+      MS_LOG(ERROR) << "new primitiveT failed";
+      return RET_ERROR;
+    }
+    this->primitive_->value.type = schema::PrimitiveType_Reshape;
+  }
+  if (this->primitive_->value.type != schema::PrimitiveType_Reshape) {
+    MS_LOG(ERROR) << "Primitive type is error :" << this->primitive_->value.type;
+    return RET_ERROR;
+  }
+  if (this->primitive_->value.value == nullptr) {
+    auto attr = new (std::nothrow) schema::ReshapeT();
+    MS_ASSERT(inputs.size() == kAnfPopulaterThree - 1);
+    auto inputNode = inputs[kAnfPopulaterTwo - 1];
+    if (inputNode->isa<ValueNode>()) {
+      auto valueNode = inputNode->cast<ValueNodePtr>();
+      MS_ASSERT(valueNode != nullptr);
+      auto val = valueNode->value();
+      MS_ASSERT(val != nullptr);
+      if (val->isa<ValueTuple>()) {
+        auto tuple = val->cast<ValueTuplePtr>();
+        MS_ASSERT(tuple != nullptr);
+        for (size_t i = 0; i < tuple->size(); ++i) {
+          auto elem = tuple->value()[i]->cast<Int32ImmPtr>();
+          MS_ASSERT(elem != nullptr);
+          attr->shape.emplace_back(static_cast<int>(elem->value()));
+        }
+      }
+    }
+    if (attr == nullptr) {
+      MS_LOG(ERROR) << "new primitiveT value failed";
+      return RET_ERROR;
+    }
+    this->primitive_->value.value = attr;
+    if (this->primitive_->value.value == nullptr) {
+      MS_LOG(ERROR) << "primitive value is nullptr";
+      return RET_ERROR;
+    }
+  }
+  return RET_OK;
+}
+
+#else
+
+int Reshape::GetFormat() const { return this->primitive_->value_as_Reshape()->format(); }
+std::vector<int64_t> Reshape::GetShape() const {
+  auto fb_vector = this->primitive_->value_as_Reshape()->shape();
+  return std::vector<int64_t>(fb_vector->begin(), fb_vector->end());
+}
+int Reshape::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) {
+  MS_ASSERT(nullptr != primitive);
+  MS_ASSERT(nullptr != fbb);
+  auto attr = primitive->value_as_Reshape();
+  if (attr == nullptr) {
+    MS_LOG(ERROR) << "value_as_Reshape return nullptr";
+    return RET_ERROR;
+  }
+  std::vector<int64_t> shape;
+  if (attr->shape() != nullptr) {
+    for (int i = 0; i < static_cast<int>(attr->shape()->size()); i++) {
+      shape.push_back(attr->shape()->data()[i]);
+    }
+  }
+  auto val_offset = schema::CreateReshapeDirect(*fbb, attr->format(), &shape);
+  auto prim_offset = schema::CreatePrimitive(*fbb, schema::PrimitiveType_Reshape, val_offset.o);
+  fbb->Finish(prim_offset);
+  return RET_OK;
+}
+#endif
+
 int Reshape::CalNewShape(const tensor::Tensor *in_tensor, std::vector<int> *out_shape) const {
   size_t in_shape_size = 1;
   for (size_t i = 0; i < in_tensor->shape().size(); i++) {
     in_shape_size *= in_tensor->shape()[i];
   }
-
   int64_t inferIndex = -1;
   size_t out_shapeSize = 1;
   for (size_t i = 0; i < out_shape->size(); i++) {
@@ -46,7 +127,6 @@ int Reshape::CalNewShape(const tensor::Tensor *in_tensor, std::vector<int> *out_
       out_shapeSize *= out_shape->at(i);
     }
   }
-
   if (inferIndex == -1 && out_shapeSize != in_shape_size) {
     MS_LOG(ERROR) << "output shapeSize: " << out_shapeSize << " should be equal to input shapeSize: " << in_shape_size;
     return RET_INFER_ERR;
@@ -56,35 +136,36 @@ int Reshape::CalNewShape(const tensor::Tensor *in_tensor, std::vector<int> *out_
   }
   return RET_OK;
 }
-
 template <typename T>
 void CalShape(const T *data, const std::vector<tensor::Tensor *> &inputs, std::vector<int> *out_shape, int shape_size) {
   int input_count = inputs[0]->ElementsNum();
-
   int index = 0;
   int size = 1;
-  for (size_t i = 0; i < shape_size; i++) {
-    if (data[i] == -1) {
+  for (int i = 0; i < shape_size; i++) {
+    if (static_cast<int>(data[i]) == -1) {
       index = i;
     } else {
       size *= data[i];
     }
     out_shape->push_back(data[i]);
   }
-  if (data[index] == -1) {
+  if (static_cast<int>(data[index]) == -1) {
     (*out_shape)[index] = input_count / size;
   }
 }
-
 int Reshape::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) {
-  MS_ASSERT(this->primitive != nullptr);
+  MS_ASSERT(this->primitive_ != nullptr);
   auto input = inputs_.front();
   MS_ASSERT(input != nullptr);
   auto output = outputs_.front();
   MS_ASSERT(output != nullptr);
-  auto reshape_prim = this->primitive->value_as_Reshape();
-  MS_ASSERT(reshape_prim != nullptr);
+  output->set_data_type(input->data_type());
+  output->SetFormat(input->GetFormat());
+  if (!GetInferFlag()) {
+    return RET_OK;
+  }
 
+  MS_ASSERT(reshape_prim != nullptr);
   std::vector<int> out_shape;
   if (inputs_.size() == kDoubleNum) {
     auto shape_tensor = inputs_.at(1);
@@ -120,22 +201,20 @@ int Reshape::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tenso
       }
     }
   } else if (inputs_.size() == kSingleNum) {
-    std::copy(reshape_prim->shape()->begin(), reshape_prim->shape()->end(), std::back_inserter(out_shape));
+    for (size_t i = 0; i < GetShape().size(); ++i) {
+      out_shape.push_back(GetShape()[i]);
+    }
   } else {
     MS_LOG(ERROR) << "inputs tensor size invalid.";
     return RET_INFER_ERR;
   }
-
   auto ret = CalNewShape(inputs_.front(), &out_shape);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "CalNewShape error";
     return ret;
   }
-
   output->set_shape(out_shape);
-  output->set_data_type(input->data_type());
-  output->SetFormat(input->GetFormat());
-
   return RET_OK;
 }
-}  // namespace mindspore::lite
+}  // namespace lite
+}  // namespace mindspore

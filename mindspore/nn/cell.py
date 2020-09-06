@@ -16,6 +16,7 @@
 import inspect
 import time
 import gc
+import os
 from collections import OrderedDict
 import numpy
 from mindspore import log as logger
@@ -73,8 +74,11 @@ class Cell:
         self._parameter_layout_dict = {}
         self._create_time = int(time.time() * 1e9)
         init_backend()
+
         # call gc to release GE session resources used by non-used cell objects
-        gc.collect()
+        if os.getenv('GC_COLLECT_IN_CELL') == '1':
+            gc.collect()
+
         self._construct_inputs_num = 0
         self._construct_inputs_names = []
         self._auto_parallel_mode = False
@@ -223,6 +227,15 @@ class Cell:
         else:
             object.__delattr__(self, name)
 
+    def cast_inputs(self, inputs, dst_type):
+        res = list()
+        for item in inputs:
+            if isinstance(item, tuple):
+                res.append(self.cast_inputs(item, dst_type))
+            else:
+                res.append(cast(item, dst_type))
+        return tuple(res)
+
     def __call__(self, *inputs, **kwargs):
         if context.get_context("mode") == context.GRAPH_MODE:
             if kwargs:
@@ -250,14 +263,10 @@ class Cell:
         cast_inputs = list()
         if hasattr(self, "_mindspore_flags"):
             if self._mindspore_flags.get('fp16'):
-                for item in inputs:
-                    cast_inputs.append(cast(item, mstype.float16))
+                cast_inputs = self.cast_inputs(inputs, mstype.float16)
             if self._mindspore_flags.get('fp32'):
-                for item in inputs:
-                    cast_inputs.append(cast(item, mstype.float32))
-        if cast_inputs:
-            cast_inputs = tuple(cast_inputs)
-        else:
+                cast_inputs = self.cast_inputs(inputs, mstype.float32)
+        if not cast_inputs:
             cast_inputs = inputs
         if self.enable_hook:
             output = self._hook_construct(*cast_inputs, **kwargs)
@@ -848,8 +857,15 @@ class Cell:
         self.add_flags_recursive(**flags)
         return self
 
-    def set_grad(self, mode=True):
-        self.requires_grad = mode
+    def set_grad(self, requires_grad=True):
+        """
+        Sets the cell flag for gradient.
+
+        Args:
+            requires_grad (bool): Specifies if the net need to grad, if it is
+                True, cell will construct backward network in pynative mode. Default: True.
+        """
+        self.requires_grad = requires_grad
         return self
 
     def set_train(self, mode=True):

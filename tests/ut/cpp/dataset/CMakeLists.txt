@@ -5,6 +5,7 @@ SET(DE_UT_SRCS
         common/cvop_common.cc
         common/bboxop_common.cc
         auto_contrast_op_test.cc
+	album_op_test.cc
         batch_op_test.cc
         bit_functions_test.cc
         storage_container_test.cc
@@ -15,11 +16,13 @@ SET(DE_UT_SRCS
         bounding_box_augment_op_test.cc
         arena_test.cc
         btree_test.cc
+        callback_test.cc
         center_crop_op_test.cc
         channel_swap_test.cc
         circular_pool_test.cc
         client_config_test.cc
         connector_test.cc
+        cutmix_batch_op_test.cc
         cut_out_op_test.cc
         datatype_test.cc
         decode_op_test.cc
@@ -57,7 +60,6 @@ SET(DE_UT_SRCS
         rename_op_test.cc
         repeat_op_test.cc
         rescale_op_test.cc
-        resize_bilinear_op_test.cc
         resize_op_test.cc
         resize_with_bbox_op_test.cc
 	rgba_to_bgr_op_test.cc
@@ -96,16 +98,23 @@ SET(DE_UT_SRCS
         concatenate_op_test.cc
         cyclic_array_test.cc
         perf_data_test.cc
+        build_vocab_test.cc
         c_api_samplers_test.cc
         c_api_transforms_test.cc
         c_api_dataset_ops_test.cc
+        c_api_dataset_album_test.cc
         c_api_dataset_cifar_test.cc
         c_api_dataset_clue_test.cc
         c_api_dataset_coco_test.cc
-        c_api_dataset_filetext_test.cc
+        c_api_dataset_csv_test.cc
+        c_api_dataset_manifest_test.cc
+        c_api_dataset_randomdata_test.cc
+	c_api_dataset_textfile_test.cc
+	c_api_dataset_tfrecord_test.cc
         c_api_dataset_voc_test.cc
         c_api_datasets_test.cc
         c_api_dataset_iterator_test.cc
+        c_api_dataset_vocab.cc
         tensor_op_fusion_pass_test.cc
         sliding_window_op_test.cc
         epoch_ctrl_op_test.cc
@@ -113,6 +122,7 @@ SET(DE_UT_SRCS
         solarize_op_test.cc
         swap_red_blue_test.cc
         distributed_sampler_test.cc
+	data_helper_test.cc
         )
 
 if (ENABLE_PYTHON)

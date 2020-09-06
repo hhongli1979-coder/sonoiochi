@@ -153,12 +153,11 @@ def MLM_eval():
     net = Model(net_for_pretraining, eval_network=net_for_pretraining, eval_indexes=[0, 1, 2],
                 metrics={'name': myMetric()})
     res = net.eval(dataset, dataset_sink_mode=False)
-    print("==============================================================")
     for _, v in res.items():
-        print("Accuracy is: ")
-        print(v)
-    print("==============================================================")
+        print("Accuracy is: ", v)
 
 
 if __name__ == "__main__":
+    DEVICE_ID = 1
+    os.environ['DEVICE_ID'] = str(DEVICE_ID)
     MLM_eval()
