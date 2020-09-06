@@ -43,7 +43,7 @@ class TrainModelImpl : public ModelImpl {
 
  protected:
 //  lite::PrimitiveC *CopyPrimitive(const schema::Primitive *srcPrim) override;
- // virtual PrimitiveC *GetOp(const std::string &name) const;
+//  virtual PrimitiveC *GetOp(const std::string &name) const;
  private:
   std::map<std::string, PrimitiveC *> train_ops_;
 };
