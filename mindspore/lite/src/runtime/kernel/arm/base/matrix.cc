@@ -16,6 +16,7 @@
 
 #include "src/runtime/kernel/arm/base/matrix.h"
 #include "utils/log_adapter.h"
+#include "nnacl/minimal_filtering_generator.h"
 
 namespace mindspore::kernel {
 Matrix *TransformMatrixGenerator(int m, int k) {
@@ -65,22 +66,6 @@ void ChooseMatrixG(Matrix *matrix_g, Matrix *matrix_gt) {
   } else {
     MS_LOG(ERROR) << "Unsupported input unit or kernel unit.";
     return;
-  }
-}
-
-void MatrixMultiply(const float *matrix_a, const float *matrix_b, float *matrix_c, int m, int k, int n, bool row) {
-  // row-major implementation
-  int count = 0;
-  for (int h = 0; h < m; h++) {
-    int h_offset = h * k;
-    for (int w = 0; w < n; w++) {
-      float res = 0;
-      for (int i = 0; i < k; i++) {
-        res += *(matrix_a + h_offset + i) * *(matrix_b + w + i * n);
-      }
-      *(matrix_c + count) = res;
-      count++;
-    }
   }
 }
 }  // namespace mindspore::kernel
