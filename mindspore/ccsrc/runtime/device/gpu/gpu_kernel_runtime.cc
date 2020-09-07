@@ -128,7 +128,6 @@ void DumpOutput(mindspore::session::KernelGraph *graph, const string &dump_path,
       size_t slot = j;
       auto ret = tensor_loader->DumpTensorToFile(original_kernel_name, trans_flag, filepath, format, int_shapes, type,
                                                  addr_type_id, addr_format, slot);
-
       if (!ret) {
         std::string error = "DumpTensorToFile Failed: flag:" + std::to_string(trans_flag) + ", path:" + filepath +
                             ", host_format:" + format + ".!";
@@ -174,7 +173,6 @@ void DumpParameters(mindspore::session::KernelGraph *graph, const string &dump_p
     size_t slot = 0;
     auto ret = tensor_loader->DumpTensorToFile(original_kernel_name, trans_flag, filepath, format, int_shapes, type,
                                                addr_type_id, addr_format, slot);
-
     if (!ret) {
       std::string error = "DumpTensorToFile Failed: flag:" + std::to_string(trans_flag) + ", path:" + filepath +
                           ", host_format:" + format + ".!";
