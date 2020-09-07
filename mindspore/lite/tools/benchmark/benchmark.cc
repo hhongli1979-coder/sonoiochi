@@ -166,7 +166,6 @@ int Benchmark::ReadCalibData() {
   return RET_OK;
 }
 
-
 int Benchmark::CompareOutput() {
   std::cout << "================ Comparing Output data ================" << std::endl;
   float totalBias = 0;
@@ -294,26 +293,26 @@ int Benchmark::MarkAccuracy() {
   MS_LOG(INFO) << "MarkAccuracy";
   std::cout << "MarkAccuracy" << std::endl;
   for (size_t i = 0; i < msInputs.size(); i++) {
-      switch (msInputs.at(i)->data_type()) {
-        case TypeId::kNumberTypeFloat:
-          PrintInputData<float>(msInputs.at(i));
-          break;
-        case TypeId::kNumberTypeFloat32:
-          PrintInputData<float>(msInputs.at(i));
-          break;
-        case TypeId::kNumberTypeInt8:
-          PrintInputData<int8_t>(msInputs.at(i));
-          break;
-        case TypeId::kNumberTypeUInt8:
-          PrintInputData<uint8_t>(msInputs.at(i));
-          break;
-        case TypeId::kNumberTypeInt32:
-          PrintInputData<int>(msInputs.at(i));
-          break;
-        default:
-          MS_LOG(ERROR) << "Datatype " << msInputs.at(i)->data_type() << " is not supported.";
-          return RET_ERROR;
-      }
+    switch (msInputs.at(i)->data_type()) {
+      case TypeId::kNumberTypeFloat:
+        PrintInputData<float>(msInputs.at(i));
+        break;
+      case TypeId::kNumberTypeFloat32:
+        PrintInputData<float>(msInputs.at(i));
+        break;
+      case TypeId::kNumberTypeInt8:
+        PrintInputData<int8_t>(msInputs.at(i));
+        break;
+      case TypeId::kNumberTypeUInt8:
+        PrintInputData<uint8_t>(msInputs.at(i));
+        break;
+      case TypeId::kNumberTypeInt32:
+        PrintInputData<int>(msInputs.at(i));
+        break;
+      default:
+        MS_LOG(ERROR) << "Datatype " << msInputs.at(i)->data_type() << " is not supported.";
+        return RET_ERROR;
+    }
   }
   auto status = session->RunGraph();
   if (status != RET_OK) {
@@ -355,7 +354,7 @@ int Benchmark::RunBenchmark(const std::string &deviceType) {
   auto model = lite::Model::Import(graphBuf, size);
   auto model_version = model->version_;
   if (model_version != Version()) {
-    MS_LOG(WARNING) << "model version is "<< model_version << ", inference version is " << Version() << " not equal";
+    MS_LOG(WARNING) << "model version is " << model_version << ", inference version is " << Version() << " not equal";
   }
   if (model == nullptr) {
     MS_LOG(ERROR) << "Import model file failed while running " << modelName.c_str();
@@ -371,11 +370,11 @@ int Benchmark::RunBenchmark(const std::string &deviceType) {
     return RET_ERROR;
   }
   if (_flags->device == "CPU") {
-    context->device_ctx_.type = lite::DT_CPU;
+    context->device_type_ = lite::DT_CPU;
   } else if (_flags->device == "GPU") {
-    context->device_ctx_.type = lite::DT_GPU;
+    context->device_type_ = lite::DT_GPU;
   } else {
-    context->device_ctx_.type = lite::DT_NPU;
+    context->device_type_ = lite::DT_NPU;
   }
 
   if (_flags->cpuBindMode == -1) {
