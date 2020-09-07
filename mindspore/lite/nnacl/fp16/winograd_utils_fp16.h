@@ -23,10 +23,6 @@
 
 #define MAX_LEN 256
 
-typedef void (*InputTransformUnitFp16Func)(const float16_t *src_data, float16_t *dst_data, int src_step, int dst_step);
-typedef void (*OutputTransformUnitFp16Func)(const float16_t *src_data, float16_t *dst_data, const float16_t *bias_data,
-                                            int src_step, int dst_step);
-
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -36,39 +32,6 @@ void GeneralInputTransformUnitFp16(const float16_t *src_data, float16_t *dst_dat
 void GeneralOutputTransformUnitFp16(const float16_t *src_data, float16_t *dst_data, const float16_t *bias_data,
                                     float16_t *matrix_a, float16_t *matrix_at, int src_step, int dst_step, int in_unit,
                                     int out_unit);
-
-void InputTransform4x4UnitFp16(const float16_t *src_data, float16_t *dst_data, int src_step, int dst_step);
-
-void InputTransform8x8UnitFp16(const float16_t *src_data, float16_t *dst_data, int src_step, int dst_step);
-
-void OutputTransform4x2UnitFp16(const float16_t *src_data, float16_t *dst_data, const float16_t *bias_data,
-                                int src_step, int dst_step);
-
-void OutputTransform4x3UnitFp16(const float16_t *src_data, float16_t *dst_data, const float16_t *bias_data,
-                                int src_step, int dst_step);
-
-void OutputTransform8x2UnitFp16(const float16_t *src_data, float16_t *dst_data, const float16_t *bias_data,
-                                int src_step, int dst_step);
-
-void OutputTransform8x3UnitFp16(const float16_t *src_data, float16_t *dst_data, const float16_t *bias_data,
-                                int src_step, int dst_step);
-
-void OutputTransform8x4UnitFp16(const float16_t *src_data, float16_t *dst_data, const float16_t *bias_data,
-                                int src_step, int dst_step);
-
-void OutputTransform8x5UnitFp16(const float16_t *src_data, float16_t *dst_data, const float16_t *bias_data,
-                                int src_step, int dst_step);
-
-void OutputTransform8x6UnitFp16(const float16_t *src_data, float16_t *dst_data, const float16_t *bias_data,
-                                int src_step, int dst_step);
-
-void OutputTransform8x7UnitFp16(const float16_t *src_data, float16_t *dst_data, const float16_t *bias_data,
-                                int src_step, int dst_step);
-
-InputTransformUnitFp16Func GetInputTransFuncFp16(int input_unit);
-
-OutputTransformUnitFp16Func GetOutputTransFuncFp16(int input_unit, int output_unit);
-
 #ifdef __cplusplus
 }
 #endif

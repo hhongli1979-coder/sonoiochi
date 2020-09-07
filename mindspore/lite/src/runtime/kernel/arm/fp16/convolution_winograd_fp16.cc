@@ -15,7 +15,7 @@
  */
 
 #include "src/runtime/kernel/arm/fp16/convolution_winograd_fp16.h"
-#include "src/runtime/kernel/arm/fp16/matrix_fp16.h"
+#include "nnacl/fp16/matrix_fp16.h"
 #include "nnacl/fp16/conv_fp16.h"
 #include "nnacl/fp16/cast_fp16.h"
 #include "nnacl/fp16/pack_fp16.h"
@@ -90,9 +90,9 @@ int ConvolutionWinogradFP16CPUKernel::WinogradFilterTransformFp16(const float16_
       }
       // now we only support row-major matrix-multiply
       // tmp = G * g
-      MatrixMultiplyFp16(matrix_g_data_fp16, tmp_weight_data, tmp_data, input_unit_, kernel_unit_, kernel_unit_, true);
+      MatrixMultiplyFp16(matrix_g_data_fp16, tmp_weight_data, tmp_data, input_unit_, kernel_unit_, kernel_unit_);
       // out = tmp * GT
-      MatrixMultiplyFp16(tmp_data, matrix_gt_data_fp16, trans_out_data, input_unit_, kernel_unit_, input_unit_, true);
+      MatrixMultiplyFp16(tmp_data, matrix_gt_data_fp16, trans_out_data, input_unit_, kernel_unit_, input_unit_);
 
       for (int z = 0; z < input_unit_square; z++) {
         int output_xy_offset = output_iz_offset + z * strides[1];
@@ -228,49 +228,6 @@ int ConvolutionWinogradFP16CPUKernel::InitWeightBias() {
   return RET_OK;
 }
 
-int ConvolutionWinogradFP16CPUKernel::MallocFilterMatrix(int oc_block, int oc_block_num) {
-  //  int channel_in = conv_param_->input_channel_;
-  //  int ic8 = UP_DIV(channel_in, C8NUM);
-  //  int ic4 = ic8 * 2;
-  //
-  //  // set data
-  //  auto trans_matrix_data_size = input_unit_ * input_unit_ * ic8 * C8NUM * oc_block_num * oc_block * sizeof(float);
-  //  auto matrix_buffer = malloc(trans_matrix_data_size);
-  //  if (matrix_buffer == nullptr) {
-  //    MS_LOG(ERROR) << "malloc matrix_buffer failed.";
-  //    return RET_ERROR;
-  //  }
-  //  memset(matrix_buffer, 0, trans_matrix_data_size);
-  //  trans_weight_ = new (std::nothrow) Matrix();
-  //  if (trans_weight_ == nullptr) {
-  //    MS_LOG(ERROR) << "new Matrix fail!";
-  //    free(matrix_buffer);
-  //    return RET_ERROR;
-  //  }
-  //  trans_weight_->SetData(matrix_buffer);
-  //  trans_weight_->SetNDim(5);
-  //
-  //  std::vector<int> shapes;
-  //  std::vector<int> strides;
-  //  // set shape
-  //  shapes.push_back(input_unit_ * input_unit_);
-  //  shapes.push_back(oc_block_num);
-  //  shapes.push_back(ic4);
-  //  shapes.push_back(C4NUM);
-  //  shapes.push_back(oc_block);
-  //  // set stride
-  //  for (int i = 0; i < 4; i++) {
-  //    int stride = 1;
-  //    for (int j = i + 1; j < 5; j++) {
-  //      stride *= shapes[j];
-  //    }
-  //    strides.push_back(stride);
-  //  }
-  //  trans_weight_->SetShape(shapes);
-  //  trans_weight_->SetStride(strides);
-  return RET_OK;
-}
-
 int ConvolutionWinogradFP16CPUKernel::InitTmpBuffer() {
   int cal_num = 16;
   int channel_out = conv_param_->output_channel_;
@@ -320,18 +277,6 @@ int ConvolutionWinogradFP16CPUKernel::InitTmpBuffer() {
 int ConvolutionWinogradFP16CPUKernel::ConfigInputOutput() {
   auto output_tensor = out_tensors_.at(kOutputIndex);
   output_tensor->SetFormat(schema::Format_NHWC);
-
-  // choose input transformer function (4x4 unit or 8x8 unit)
-  input_trans_func_ = GetInputTransFuncFp16(input_unit_);
-  if (input_trans_func_ == nullptr) {
-    MS_LOG(ERROR) << "Get input_trans_func failed.";
-    return RET_ERROR;
-  }
-  output_trans_func_ = GetOutputTransFuncFp16(input_unit_, output_unit_);
-  if (output_trans_func_ == nullptr) {
-    MS_LOG(ERROR) << "Get output_trans_func_ failed.";
-    return RET_ERROR;
-  }
   return RET_OK;
 }
 

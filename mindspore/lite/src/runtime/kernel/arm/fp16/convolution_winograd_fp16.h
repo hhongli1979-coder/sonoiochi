@@ -22,7 +22,6 @@
 #include "src/lite_kernel.h"
 #include "src/runtime/kernel/arm/fp16/convolution_base_fp16.h"
 #include "nnacl/fp16/conv_fp16.h"
-#include "src/runtime/kernel/arm/fp16/matrix_fp16.h"
 #include "nnacl/fp16/winograd_utils_fp16.h"
 #include "nnacl/optimized_kernel.h"
 #include "nnacl/minimal_filtering_generator.h"
@@ -51,7 +50,6 @@ class ConvolutionWinogradFP16CPUKernel : public ConvolutionBaseFP16CPUKernel {
   int Run() override;
   int RunImpl(int task_id);
   int InitWeightBias();
-  int MallocFilterMatrix(int oc_block, int oc_block_num);
   int MallocTransformMatrices();
   void FreeTransformMatrices();
   int InitTmpBuffer();
@@ -90,8 +88,6 @@ class ConvolutionWinogradFP16CPUKernel : public ConvolutionBaseFP16CPUKernel {
   float16_t *matrix_b_ = nullptr;
   float16_t *matrix_bt_ = nullptr;
   float16_t *trans_weight_ = nullptr;
-  InputTransformUnitFp16Func input_trans_func_;
-  OutputTransformUnitFp16Func output_trans_func_;
   TmpBufferAddressFp16 tmp_buffer_address_list_[4];
   MatricesFp16 matrices_[4];
 };
