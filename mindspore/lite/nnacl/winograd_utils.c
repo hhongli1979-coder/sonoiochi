@@ -4761,8 +4761,7 @@ int SelectOutputUnit(ConvParameter *conv_param) {
 
   for (int i = MIN_UNIT; i <= max_out_unit; ++i) {
     int input_unit = i + kernel_w - 1;
-    OutputTransformUnitFunc output_trans_func = GetOutputTransFunc(input_unit, i);
-    if (output_trans_func == NULL) {
+    if (input_unit != 4 || input_unit != 6 || input_unit != 8) {
       continue;
     }
     float penalty = ((float)input_unit * input_unit) / ((float)kernel_h * kernel_w) * 0.12f;
@@ -4805,8 +4804,7 @@ OutputTransformUnitFunc GetOutputTransFunc(int input_unit, int output_unit) {
   }
 }
 
-void CheckIfUseWinograd(bool *use_winograd, int *output_unit, ConvParameter *conv_param,
-                        InputTransformUnitFunc input_trans_func, OutputTransformUnitFunc output_trans_func) {
+void CheckIfUseWinograd(bool *use_winograd, int *output_unit, ConvParameter *conv_param) {
   if (conv_param->kernel_w_ == conv_param->kernel_h_ && conv_param->dilation_h_ == 1 && conv_param->dilation_w_ == 1 &&
       conv_param->stride_h_ == 1 && conv_param->stride_w_ == 1) {
     *output_unit = SelectOutputUnit(conv_param);

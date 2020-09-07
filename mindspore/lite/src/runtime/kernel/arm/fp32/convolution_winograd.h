@@ -22,7 +22,6 @@
 #include "nnacl/winograd_transform.h"
 #include "nnacl/minimal_filtering_generator.h"
 #include "src/runtime/kernel/arm/base/convolution_base.h"
-#include "nnacl/minimal_filtering_generator.h"
 
 namespace mindspore::kernel {
 class ConvolutionWinogradCPUKernel : public ConvolutionBaseCPUKernel {
@@ -45,7 +44,6 @@ class ConvolutionWinogradCPUKernel : public ConvolutionBaseCPUKernel {
   int Run() override;
   int RunImpl(int task_id);
   int InitWeightBias();
-  int MallocFilterMatrix(int oc_block, int oc_block_num);
   int MallocTransformMatrices();
   void FreeTransformMatrices();
   int InitTmpBuffer();
@@ -89,8 +87,6 @@ class ConvolutionWinogradCPUKernel : public ConvolutionBaseCPUKernel {
   float *matrix_b_ = nullptr;
   float *matrix_bt_ = nullptr;
   float *trans_weight_ = nullptr;
-  InputTransformUnitFunc input_trans_func_;
-  OutputTransformUnitFunc output_trans_func_;
   TmpBufferAddress tmp_buffer_address_list_[5];
   Matrices matrices_[4];
   GEMM_FUNC_FP32 gemm_func_ = nullptr;

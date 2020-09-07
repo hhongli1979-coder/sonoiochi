@@ -193,48 +193,6 @@ int ConvolutionWinogradCPUKernel::InitWeightBias() {
   return RET_OK;
 }
 
-int ConvolutionWinogradCPUKernel::MallocFilterMatrix(int oc_block, int oc_block_num) {
-  //  int channel_in = conv_param_->input_channel_;
-  //  int ic4 = UP_DIV(channel_in, C4NUM);
-  //
-  //  // set data
-  //  auto trans_matrix_data_size = input_unit_ * input_unit_ * ic4 * C4NUM * oc_block_num * oc_block * sizeof(float);
-  //  auto matrix_buffer = malloc(trans_matrix_data_size);
-  //  if (matrix_buffer == nullptr) {
-  //    MS_LOG(ERROR) << "malloc matrix_buffer failed.";
-  //    return RET_ERROR;
-  //  }
-  //  memset(matrix_buffer, 0, trans_matrix_data_size);
-  //  trans_weight_ = new (std::nothrow) Matrix();
-  //  if (trans_weight_ == nullptr) {
-  //    MS_LOG(ERROR) << "new Matrix fail!";
-  //    free(matrix_buffer);
-  //    return RET_ERROR;
-  //  }
-  //  trans_weight_->SetData(matrix_buffer);
-  //  trans_weight_->SetNDim(5);
-  //
-  //  std::vector<int> shapes;
-  //  std::vector<int> strides;
-  //  // set shape
-  //  shapes.push_back(input_unit_ * input_unit_);
-  //  shapes.push_back(oc_block_num);
-  //  shapes.push_back(ic4);
-  //  shapes.push_back(C4NUM);
-  //  shapes.push_back(oc_block);
-  //  // set stride
-  //  for (int i = 0; i < 4; i++) {
-  //    int stride = 1;
-  //    for (int j = i + 1; j < 5; j++) {
-  //      stride *= shapes[j];
-  //    }
-  //    strides.push_back(stride);
-  //  }
-  //  trans_weight_->SetShape(shapes);
-  //  trans_weight_->SetStride(strides);
-  return RET_OK;
-}
-
 int ConvolutionWinogradCPUKernel::InitTmpBuffer() {
   int channel_out = conv_param_->output_channel_;
   int output_h = conv_param_->output_h_;
@@ -294,17 +252,6 @@ int ConvolutionWinogradCPUKernel::ConfigInputOutput() {
   auto output_tensor = out_tensors_.at(kOutputIndex);
   output_tensor->SetFormat(schema::Format_NHWC);
 
-  // choose input transformer function (4x4 unit or 8x8 unit)
-  input_trans_func_ = GetInputTransFunc(input_unit_);
-  if (input_trans_func_ == nullptr) {
-    MS_LOG(ERROR) << "Get input_trans_func failed.";
-    return RET_ERROR;
-  }
-  output_trans_func_ = GetOutputTransFunc(input_unit_, output_unit_);
-  if (output_trans_func_ == nullptr) {
-    MS_LOG(ERROR) << "Get output_trans_func_ failed.";
-    return RET_ERROR;
-  }
   // #ifdef ENABLE_ARM32
   //   gemm_func_ = IndirectGemmFp32_8x4;
   // #else
@@ -376,8 +323,7 @@ int ConvolutionWinogradCPUKernel::RunImpl(int task_id) {
     return RET_ERROR;
   }
   ConvWinogardFp32(reinterpret_cast<float *>(nhwc4_input_), trans_weight_, reinterpret_cast<const float *>(bias_data_),
-                   tmp_buffer_address_list_, task_id, conv_param_, matrices_, input_trans_func_, output_trans_func_,
-                   gemm_func_);
+                   tmp_buffer_address_list_, task_id, conv_param_, matrices_, gemm_func_);
   return RET_OK;
 }
 
