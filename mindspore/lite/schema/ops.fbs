@@ -730,7 +730,7 @@ table GatherNd {
 }
 
 table Fill {
-    dims: [int];
+    value: float;
 }
 
 table DepthToSpace {
