@@ -27,7 +27,9 @@
 
 namespace mindspore {
 
-ArithmeticParameter* PopulateArithmeticParameter(mindspore::schema::PrimitiveType type, std::vector<lite::tensor::Tensor *> inputs,  std::vector<lite::tensor::Tensor *> outputs) {
+ArithmeticParameter* PopulateArithmeticParameter(mindspore::schema::PrimitiveType type,
+                                                 std::vector<lite::tensor::Tensor *> inputs,
+                                                 std::vector<lite::tensor::Tensor *> outputs) {
 
   ArithmeticParameter *arithmetic_param = new (std::nothrow) ArithmeticParameter();
   if (arithmetic_param == nullptr) {
@@ -37,13 +39,13 @@ ArithmeticParameter* PopulateArithmeticParameter(mindspore::schema::PrimitiveTyp
   arithmetic_param->op_parameter_.type_ = type;
   schema::PrimitiveT* prim = new schema::PrimitiveT;
   prim->value.type = type;
-  auto arithemtic_grad = mindspore::lite::ArithmeticGrad(prim);
-  arithemtic_grad.InferShape(inputs, outputs);
+  auto agrad = mindspore::lite::ArithmeticGrad(prim);
+  agrad.InferShape(inputs, outputs);
 
-  arithmetic_param->ndim_      = arithemtic_grad.NDims();
-  for (int i=0; i < arithemtic_grad.dyShape().size(); i++) arithmetic_param->out_shape_[i] = (arithemtic_grad.dyShape())[i];
-  for (int i=0; i < arithemtic_grad.x1Shape().size(); i++) arithmetic_param->in_shape0_[i] = (arithemtic_grad.x1Shape())[i];
-  for (int i=0; i < arithemtic_grad.x2Shape().size(); i++) arithmetic_param->in_shape1_[i] = (arithemtic_grad.x2Shape())[i];
+  arithmetic_param->ndim_      = agrad.NDims();
+  for (int i=0; i < agrad.dyShape().size(); i++) arithmetic_param->out_shape_[i] = (agrad.dyShape())[i];
+  for (int i=0; i < agrad.x1Shape().size(); i++) arithmetic_param->in_shape0_[i] = (agrad.x1Shape())[i];
+  for (int i=0; i < agrad.x2Shape().size(); i++) arithmetic_param->in_shape1_[i] = (agrad.x2Shape())[i];
   return arithmetic_param;
 }
 
