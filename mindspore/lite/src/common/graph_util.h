@@ -25,16 +25,17 @@
 #include "schema/model_generated.h"
 #include "utils//log_adapter.h"
 #include "include/errorcode.h"
+#include "include/model.h"
 
 namespace mindspore {
 namespace lite {
 using NODE_ID = std::string;
 
-std::vector<size_t> GetGraphInputNodes(const schema::MetaGraph *meta_graph);
+std::vector<size_t> GetGraphInputNodes(const lite::Model *model);
 
-std::vector<size_t> GetGraphOutputNodes(const schema::MetaGraph *meta_graph);
+std::vector<size_t> GetGraphOutputNodes(const lite::Model *model);
 
-std::vector<size_t> GetLinkedPostNodeIdx(const schema::MetaGraph &graph, const size_t &tensor_idx);
+std::vector<size_t> GetLinkedPostNodeIdx(const lite::Model *model, const size_t tensor_idx);
 }  // namespace lite
 }  // namespace mindspore
 
