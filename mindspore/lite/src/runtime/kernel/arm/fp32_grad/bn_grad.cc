@@ -56,7 +56,7 @@ OpParameter *PopulateBNGradParameter(const lite::Primitive *primitive) {
 int BNGradCPUKernel::Init() {
   auto *input_x = in_tensors_.at(1);
   int channels = input_x->shape().at(kNHWC_C);
-  workspace_size = 5 * channels;
+  workspace_size = 4 * channels;
   workspace = new (std::nothrow) float[workspace_size];
   if (workspace == nullptr) {
     MS_LOG(ERROR) << "new workspace fail!";
