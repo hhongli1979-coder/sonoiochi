@@ -383,6 +383,8 @@ std::shared_ptr<PrimitiveC> PrimitiveC::UnPackFromPrimitive(const Primitive &pri
     return NewPrimitiveC<ApplyMomentum>(prim, inputs, quantType);
   } else if (op_type == "BatchNormGrad") {
     return NewPrimitiveC<BNGrad>(prim, inputs, quantType);
+  } else if (op_type == "SoftmaxCrossEntropy") {
+    return NewPrimitiveC<SoftmaxCrossEntropy>(prim, inputs, quantType);
 #endif
   } else {
     MS_LOG(ERROR) << "Unsupported primitive type in UnPackFromPrimitive : " << op_type;
@@ -620,6 +622,8 @@ PrimitiveC *PrimitiveC::UnPackFromSchemaPrimitiveT(mindspore::schema::PrimitiveT
       return new ArithmeticGrad(primitive);
     case schema::PrimitiveType_DivGrad:
       return new ArithmeticGrad(primitive);
+    case schema::PrimitiveType_SoftmaxCrossEntropy:
+      return new SoftmaxCrossEntropy(primitive);
 #endif
 
     default:
@@ -860,6 +864,8 @@ PrimitiveC *PrimitiveC::UnPackFromSchemaPrimitive(const schema::Primitive *primi
       return NewPrimitiveC<ArithmeticGrad>(primitive);
     case schema::PrimitiveType_DivGrad:
      return NewPrimitiveC<ArithmeticGrad>(primitive);
+    case schema::PrimitiveType_SoftmaxCrossEntropy:
+      return  NewPrimitiveC<SoftmaxCrossEntropy>(primitive);
 #endif
     default:
       MS_LOG(ERROR) << "Unsupported primitive type in UnPackFromSchemaPrimitive : "
