@@ -208,7 +208,7 @@ void MatrixMultiplyVec(const float32x4_t *matrix_a, const float32x4_t *matrix_b,
       for (int w = 0; w < n; w++) {
         float32x4_t res = vmovq_n_f32(0);
         for (int i = 0; i < k; i++) {
-          res = vaddq_f32(res, vmulq_f32(matrix_a[h_offset + i], matrix_b[w + i * n]));
+          res = vmlaq_f32(res, matrix_a[h_offset + i], matrix_b[w + i * n]);
         }
         matrix_c[count] = res;
         count++;
@@ -222,7 +222,7 @@ void MatrixMultiplyVec(const float32x4_t *matrix_a, const float32x4_t *matrix_b,
       for (int w = 0; w < n; w++) {
         float32x4_t res = vmovq_n_f32(0);
         for (int i = 0; i < k; i++) {
-          res = vaddq_f32(res, vmulq_f32(matrix_a[h_offset + i], matrix_b[w + i * n]));
+          res = vmlaq_f32(res, matrix_a[h_offset + i], matrix_b[w + i * n]);
         }
         matrix_c[count] = vaddq_f32(res, bias_ptr);
         count++;
