@@ -18,8 +18,8 @@
 
 // fp32 conv winograd
 void WinogradInputTransform(const float *input_data, float *trans_input, float *tmp_data, int cal_num,
-                            int out_tile_index, int out_w_block_num, ConvParameter *conv_param,
-                            InputTransformUnitFunc input_trans_func, float *matrix_b, float *matrix_bt) {
+                            int out_tile_index, int out_w_block_num, ConvParameter *conv_param, float *matrix_b,
+                            float *matrix_bt) {
   int input_unit = conv_param->input_unit_;
   int output_unit = conv_param->output_unit_;
   int in_channel = conv_param->input_channel_;
@@ -77,8 +77,8 @@ void WinogradInputTransform(const float *input_data, float *trans_input, float *
 }
 
 void WinogradOutputTransform(const float *gemm_out, float *tmp_out_data, const float *bias_data, int cal_num,
-                             int out_tile_index, int output_unit_num, ConvParameter *conv_param,
-                             OutputTransformUnitFunc output_trans_func, float *matrix_a, float *matrix_at) {
+                             int out_tile_index, int output_unit_num, ConvParameter *conv_param, float *matrix_a,
+                             float *matrix_at) {
   int output_unit = conv_param->output_unit_;
   int output_w = conv_param->output_w_;
   int output_h = conv_param->output_h_;

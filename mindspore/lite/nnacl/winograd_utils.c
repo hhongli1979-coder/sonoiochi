@@ -32,6 +32,8 @@ static OutputTransformUnitFunc outputTransformUnit[] = {
   OutputTransform8x7Unit,
 };
 
+static bool InputUnitList[] = {false, false, false, false, true, false, true, false, true};
+
 void GeneralInputTransformUnit(const float *src_data, float *dst_data, float *matrix_b, float *matrix_bt, int src_step,
                                int dst_step, int in_unit) {
   int len = in_unit * in_unit;
@@ -4761,8 +4763,7 @@ int SelectOutputUnit(ConvParameter *conv_param) {
 
   for (int i = MIN_UNIT; i <= max_out_unit; ++i) {
     int input_unit = i + kernel_w - 1;
-    OutputTransformUnitFunc output_trans_func = GetOutputTransFunc(input_unit, i);
-    if (output_trans_func == NULL) {
+    if (!InputUnitList[input_unit] || input_unit > MAX_UNIT) {
       continue;
     }
     float penalty = ((float)input_unit * input_unit) / ((float)kernel_h * kernel_w) * 0.12f;
@@ -4805,8 +4806,7 @@ OutputTransformUnitFunc GetOutputTransFunc(int input_unit, int output_unit) {
   }
 }
 
-void CheckIfUseWinograd(bool *use_winograd, int *output_unit, ConvParameter *conv_param,
-                        InputTransformUnitFunc input_trans_func, OutputTransformUnitFunc output_trans_func) {
+void CheckIfUseWinograd(bool *use_winograd, int *output_unit, ConvParameter *conv_param) {
   if (conv_param->kernel_w_ == conv_param->kernel_h_ && conv_param->dilation_h_ == 1 && conv_param->dilation_w_ == 1 &&
       conv_param->stride_h_ == 1 && conv_param->stride_w_ == 1) {
     *output_unit = SelectOutputUnit(conv_param);

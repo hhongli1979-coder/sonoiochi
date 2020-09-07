@@ -54,9 +54,7 @@ void ConvFp32(float *input_data, float *packed_input, float *packed_weight, cons
 
 // fp32 convolution winograd
 void ConvWinogardFp32(float *input_data, float *trans_weight, const float *bias_data, TmpBufferAddress *buffer_list,
-                      int task_id, ConvParameter *conv_param, Matrices *matrices,
-                      InputTransformUnitFunc input_trans_func, OutputTransformUnitFunc output_trans_func,
-                      GEMM_FUNC_FP32 gemm_func);
+                      int task_id, ConvParameter *conv_param, Matrices *matrices, GEMM_FUNC_FP32 gemm_func);
 
 void UnPackWinogradOutput(const float *src, float *dst, int batch, int height, int width, int channel, int output_unit);
 
