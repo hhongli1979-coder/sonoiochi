@@ -115,6 +115,8 @@ class ExpandDims(PrimitiveWithInfer):
         >>> input_tensor = Tensor(np.array([[2, 2], [2, 2]]), mindspore.float32)
         >>> expand_dims = P.ExpandDims()
         >>> output = expand_dims(input_tensor, 0)
+        [[[2.0, 2.0],
+          [2.0, 2.0]]]
     """
 
     @prim_attr_register
@@ -887,6 +889,8 @@ class Fill(PrimitiveWithInfer):
     Examples:
         >>> fill = P.Fill()
         >>> fill(mindspore.float32, (2, 2), 1)
+        [[1.0, 1.0],
+         [1.0, 1.0]]
     """
 
     @prim_attr_register
@@ -2257,10 +2261,10 @@ class Diag(PrimitiveWithInfer):
     :math:`output[i_1,..., i_k, i_1,..., i_k] = input_x[i_1,..., i_k]` and 0 everywhere else.
 
     Inputs:
-        - **input_x** (Tensor) - The input tensor.
+        - **input_x** (Tensor) - The input tensor. The input shape should be less than 5d.
 
     Outputs:
-        Tensor.
+        Tensor, has the same dtype as the 'input_x'.
 
     Examples:
         >>> input_x = Tensor([1, 2, 3, 4])
@@ -2364,6 +2368,8 @@ class Eye(PrimitiveWithInfer):
     Examples:
         >>> eye = P.Eye()
         >>> out_tensor = eye(2, 2, mindspore.int32)
+        [[1, 0],
+         [0, 1]]
     """
 
     @prim_attr_register
