@@ -16,7 +16,9 @@
 
 #include "frontend/parallel/ps/util.h"
 #include <unordered_map>
+#include <vector>
 #include "frontend/parallel/ps/common.h"
+#include "frontend/parallel/ps/ps_context.h"
 #include "utils/ms_utils.h"
 
 namespace mindspore {
@@ -45,34 +47,13 @@ std::unordered_map<int, std::string> Util::id_to_optimizer_nodes{
   {3, kSparseFtrlOp},
 };
 
-bool Util::IsParamServerMode() { return IsRoleOfWorker() || IsRoleOfPServer() || IsRoleOfScheduler(); }
+bool Util::IsParamServerMode() { return PSContext::instance()->is_ps_enabled(); }
 
-bool Util::IsRoleOfWorker() {
-  auto role = common::GetEnv(kEnvRole);
-  if (strcmp(role.c_str(), kEnvRoleOfWorker) == 0) {
-    return true;
-  } else {
-    return false;
-  }
-}
+bool Util::IsRoleOfWorker() { return PSContext::instance()->is_role_worker(); }
 
-bool Util::IsRoleOfPServer() {
-  auto role = common::GetEnv(kEnvRole);
-  if (strcmp(role.c_str(), kEnvRoleOfPServer) == 0) {
-    return true;
-  } else {
-    return false;
-  }
-}
+bool Util::IsRoleOfPServer() { return PSContext::instance()->is_role_pserver(); }
 
-bool Util::IsRoleOfScheduler() {
-  auto role = common::GetEnv(kEnvRole);
-  if (strcmp(role.c_str(), kEnvRoleOfScheduler) == 0) {
-    return true;
-  } else {
-    return false;
-  }
-}
+bool Util::IsRoleOfScheduler() { return PSContext::instance()->is_role_sched(); }
 
 void Util::SetInternalEnvVar() {
   if (IsParamServerMode()) {
@@ -134,32 +115,47 @@ std::string Util::optimizer_node_name(int id) {
 bool Util::is_optimizer(std::string name) { return optimizer_to_ids.count(name) > 0; }
 
 int Util::LocalShard(int first_dim, int rank_id, int server_num) {
-  int shard_size = std::round((static_cast<float>(first_dim)) / server_num);
-  int remain_size = first_dim % server_num;
-  if (remain_size == 0 || rank_id < server_num - 1) {
-    return shard_size;
-  } else {
-    return first_dim - (shard_size * (server_num - 1));
+  std::map<int, int> shard_dims = AllRankLocalShard(first_dim, rank_id, server_num);
+  if (shard_dims.count(rank_id) == 0) {
+    MS_LOG(EXCEPTION) << "Invalid rank id " << rank_id;
   }
+  return shard_dims[rank_id];
 }
 
-void Util::SetRankId(int rank_id) { rank_id_ = rank_id; }
-
-int Util::GetRankId() { return rank_id_; }
+std::map<int, int> Util::AllRankLocalShard(int first_dim, int rank_id, int server_num) {
+  if (rank_id >= server_num) {
+    MS_LOG(EXCEPTION) << "The rank ID " << rank_id << " should be less than the number of servers " << server_num;
+  }
+  std::map<int, int> shard_dims;
+  for (int i = 0; i < server_num; i++) {
+    shard_dims[i] = 0;
+  }
+  if (server_num != static_cast<int>(shard_dims.size())) {
+    MS_LOG(EXCEPTION) << "Inconsistent server num " << server_num << " shard dims counter size " << shard_dims.size();
+  }
+  int server_index = -1;
+  for (int i = 0; i < first_dim; i++) {
+    server_index = (server_index + 1) % server_num;
+    shard_dims[server_index] = shard_dims[server_index] + 1;
+  }
+  if (shard_dims.count(rank_id) == 0) {
+    MS_LOG(EXCEPTION) << "Invalid rank id " << rank_id << ", total server num " << server_num;
+  }
+  return shard_dims;
+}
 
 void Util::ReduceSparseGradient(float *gradients, int *indices, const size_t indices_size, size_t segment_size,
                                 const size_t first_dim_size, const size_t outer_dim_size,
                                 mindspore::kernel::SparseGradient<int> *unique_sparse_grad) {
   size_t slice_segment_size = indices_size * segment_size;
-  auto workspace_grad = new float[slice_segment_size];
-  auto workspace_indices = new int[indices_size];
+  std::vector<float> workspace_grad(slice_segment_size);
+  std::vector<int> workspace_indices(indices_size);
 
   MS_EXCEPTION_IF_NULL(gradients);
   MS_EXCEPTION_IF_NULL(indices);
-  MS_EXCEPTION_IF_NULL(workspace_grad);
-  MS_EXCEPTION_IF_NULL(workspace_indices);
 
-  mindspore::kernel::SparseGradient<int> workspace_sparse_grad({workspace_grad, workspace_indices, indices_size});
+  mindspore::kernel::SparseGradient<int> workspace_sparse_grad(
+    {workspace_grad.data(), workspace_indices.data(), indices_size});
   mindspore::kernel::SparseGradient<int> input_sparse_grad({gradients, indices, indices_size});
   mindspore::kernel::ReduceSparseGradientParam<int> param;
   param.input_grad_ = &input_sparse_grad;
@@ -169,8 +165,6 @@ void Util::ReduceSparseGradient(float *gradients, int *indices, const size_t ind
   param.value_stride_ = outer_dim_size;
 
   mindspore::kernel::SparseOptimizerCPUKernel::BucketReduceSparseGradient(param);
-  delete[] workspace_grad;
-  delete[] workspace_indices;
 }
 }  // namespace ps
 }  // namespace parallel

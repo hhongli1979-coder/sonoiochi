@@ -14,14 +14,12 @@
 # ============================================================================
 """train resnet."""
 import os
-import random
 import argparse
 import numpy as np
 
 from mindspore import context
 from mindspore import Tensor
-from mindspore import dataset as de
-from mindspore.parallel._auto_parallel_context import auto_parallel_context
+from mindspore.common import set_seed
 from mindspore.context import ParallelMode
 from mindspore.train.callback import ModelCheckpoint, CheckpointConfig, TimeMonitor, LossMonitor
 from mindspore.train.loss_scale_manager import FixedLossScaleManager
@@ -46,9 +44,7 @@ else:
     from src.thor import THOR_GPU as THOR
     from src.config import config_gpu as config
 
-random.seed(1)
-np.random.seed(1)
-de.config.set_seed(1)
+set_seed(1)
 
 
 def get_model_lr(global_step, lr_init, decay, total_epochs, steps_per_epoch, decay_epochs=100):
@@ -97,18 +93,13 @@ if __name__ == '__main__':
             device_id = int(os.getenv('DEVICE_ID'))
             context.set_context(device_id=device_id, enable_auto_mixed_precision=True)
             context.set_auto_parallel_context(device_num=args_opt.device_num, parallel_mode=ParallelMode.DATA_PARALLEL,
-                                              mirror_mean=True)
-            auto_parallel_context().set_all_reduce_fusion_split_indices([107], "hccl_world_groupsum1")
-            auto_parallel_context().set_all_reduce_fusion_split_indices([27], "hccl_world_groupsum2")
-            auto_parallel_context().set_all_reduce_fusion_split_indices([27], "hccl_world_groupsum3")
-            auto_parallel_context().set_all_reduce_fusion_split_indices([27], "hccl_world_groupsum4")
-            auto_parallel_context().set_all_reduce_fusion_split_indices([27], "hccl_world_groupsum5")
+                                              gradients_mean=True, all_reduce_fusion_config=[107])
             init()
         # GPU target
         else:
-            init("nccl")
+            init()
             context.set_auto_parallel_context(device_num=get_group_size(), parallel_mode=ParallelMode.DATA_PARALLEL,
-                                              mirror_mean=True)
+                                              gradients_mean=True, all_reduce_fusion_config=[104])
             ckpt_save_dir = config.save_checkpoint_path + "ckpt_" + str(get_rank()) + "/"
 
     # create dataset
@@ -117,7 +108,7 @@ if __name__ == '__main__':
 
     # define net
     step_size = dataset.get_dataset_size()
-    damping = get_model_damping(0, config.damping_init, config.damping_decay, 90, step_size)
+    damping = get_model_damping(0, config.damping_init, config.damping_decay, 70, step_size)
     lr = get_model_lr(0, config.lr_init, config.lr_decay, config.lr_end_epoch, step_size, decay_epochs=39)
     net = resnet50(class_num=config.class_num, damping=damping, loss_scale=config.loss_scale,
                    frequency=config.frequency, batch_size=config.batch_size)

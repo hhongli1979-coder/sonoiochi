@@ -27,12 +27,6 @@
 #include "src/ir/tensor.h"
 #include "include/errorcode.h"
 
-#ifdef ENABLE_FP16
-using FLOAT_t = float16_t;
-#else
-using FLOAT_t = float;
-#endif
-
 // using mindspore::kernel::AddressPtr;
 namespace mindspore::kernel {
 using mindspore::lite::RET_ERROR;
@@ -74,7 +68,10 @@ class LiteKernel {
   }
 
   virtual ~LiteKernel() {
-    free(op_parameter_);
+    if (op_parameter_ != nullptr) {
+      free(op_parameter_);
+      op_parameter_ = nullptr;
+    }
   }
 
   virtual int Prepare();

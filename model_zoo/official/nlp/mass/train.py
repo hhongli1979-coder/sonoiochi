@@ -30,6 +30,7 @@ from mindspore import context, Parameter
 from mindspore.context import ParallelMode
 from mindspore.communication import management as MultiAscend
 from mindspore.train.serialization import load_checkpoint
+from mindspore.common import set_seed
 
 from config import TransformerConfig
 from src.dataset import load_dataset
@@ -228,15 +229,12 @@ def _build_training_pipeline(config: TransformerConfig,
 
 def _setup_parallel_env(platform):
     context.reset_auto_parallel_context()
-    if platform == "GPU":
-        MultiAscend.init("nccl")
-    else:
-        MultiAscend.init()
+    MultiAscend.init()
     context.set_auto_parallel_context(
         parallel_mode=ParallelMode.DATA_PARALLEL,
         device_num=MultiAscend.get_group_size(),
         parameter_broadcast=True,
-        mirror_mean=True
+        gradients_mean=True
     )
 
 
@@ -340,7 +338,7 @@ if __name__ == '__main__':
     _check_args(args.config)
     _config = get_config(args.config)
 
-    np.random.seed(_config.random_seed)
+    set_seed(_config.random_seed)
     context.set_context(save_graphs=_config.save_graphs)
 
     if _rank_size is not None and int(_rank_size) > 1:

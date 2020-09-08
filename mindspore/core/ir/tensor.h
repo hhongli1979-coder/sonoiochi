@@ -21,6 +21,8 @@
 #include <string>
 #include <vector>
 #include <numeric>
+#include <mutex>
+#include <condition_variable>
 
 #include "ir/device_sync.h"
 #include "ir/meta_tensor.h"
@@ -34,12 +36,14 @@
 // Other namespace should be a sub namespace of mindspore namespace in the ME project.
 namespace mindspore {
 // brief mindspore::tensor namespace
-//
+enum TensorSyncStatus { kNoNeedSync, kNeedSyncHostToDevice, kNeedSyncDeviceToHost, kNeedSyncDeviceToHostImmediately };
 // A sub namespace in ME to support tensor related definition.
 namespace tensor {
 // Tensor data interface.
 class TensorData {
  public:
+  /// virtual destructor is required for base classes.
+  virtual ~TensorData() = default;
   /// Total number of elements.
   virtual ssize_t size() const = 0;
   /// Byte size of a single element.
@@ -72,6 +76,30 @@ class TensorData {
 };
 
 using TensorDataPtr = std::shared_ptr<TensorData>;
+
+struct WaitEvent {
+  bool need_wait_{false};
+  mutable std::mutex mutex_;
+  mutable std::condition_variable cond_var_;
+
+  void Wait() const {
+    std::unique_lock<std::mutex> lock(mutex_);
+    if (!need_wait_) {
+      return;
+    }
+    cond_var_.wait(lock, [this] { return !need_wait_; });
+  }
+
+  void set_need_wait(bool need_wait) {
+    std::unique_lock<std::mutex> lock(mutex_);
+    need_wait_ = need_wait;
+    if (!need_wait_) {
+      cond_var_.notify_all();
+    }
+  }
+
+  bool need_wait() const { return need_wait_; }
+};
 
 // Tensor entity class
 class Tensor : public MetaTensor {
@@ -234,9 +262,6 @@ class Tensor : public MetaTensor {
   bool is_init() const { return init_flag_; }
   void set_init_flag(bool flag) { init_flag_ = flag; }
 
-  bool is_dirty() const { return dirty_; }
-  void set_dirty(const bool dirty) { dirty_ = dirty; }
-
   DeviceSyncPtr device_address() const { return device_sync_; }
   void set_device_address(const DeviceSyncPtr &device_sync) { device_sync_ = device_sync; }
   void set_padding_type(std::vector<Axis> padding_type) { padding_type_ = padding_type; }
@@ -244,11 +269,45 @@ class Tensor : public MetaTensor {
 
   std::string id() const { return id_; }
 
+  void SetNeedWait(bool need_wait) {
+    if (event_ != nullptr) {
+      event_->set_need_wait(need_wait);
+    } else if (need_wait) {
+      event_ = std::make_shared<WaitEvent>();
+      event_->set_need_wait(need_wait);
+    }
+  }
+
+  bool NeedWait() const {
+    if (event_ != nullptr) {
+      return event_->need_wait();
+    }
+    return false;
+  }
+
+  void Wait() const {
+    if (event_ != nullptr) {
+      event_->Wait();
+    }
+    event_ == nullptr;
+  }
+
+  void set_sync_status(TensorSyncStatus sync_status) { sync_status_ = sync_status; }
+
+  TensorSyncStatus sync_status() const { return sync_status_; }
+
+  bool NeedSyncDeviceToHostImmediately() const { return sync_status_ == kNeedSyncDeviceToHostImmediately; }
+
+  bool NeedSyncDeviceToHost() const { return sync_status_ == kNeedSyncDeviceToHost; }
+
+  bool NeedSyncHostToDevice() const { return sync_status_ == kNeedSyncHostToDevice; }
+
  private:
   bool init_flag_{false};
   TensorDataPtr data_{nullptr};
-  bool dirty_{true};
   std::string id_{""};
+  std::shared_ptr<WaitEvent> event_{nullptr};
+  mutable TensorSyncStatus sync_status_{kNeedSyncHostToDevice};
   DeviceSyncPtr device_sync_{nullptr};
   std::vector<Axis> padding_type_;
 };

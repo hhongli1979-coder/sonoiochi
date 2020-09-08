@@ -336,7 +336,14 @@ void Cloner::AddInputs(const FuncGraphPtr &func_graph_user, const FuncGraphPtr &
   }
   auto cnode = node->cast<CNodePtr>();
   auto inputs = cnode->inputs();
-  (void)std::copy(params.begin(), params.end(), std::back_inserter(inputs));
+  std::vector<AnfNodePtr> add_params{params.begin(), params.end()};
+  for (size_t i = 2; i < inputs.size(); i++) {
+    auto ret = std::find(add_params.begin(), add_params.end(), inputs[i]);
+    if (ret != add_params.end()) {
+      add_params.erase(ret);
+    }
+  }
+  (void)std::copy(add_params.begin(), add_params.end(), std::back_inserter(inputs));
   cnode->set_inputs(inputs);
   OrderParameters(func_graph, inputs);
 }
@@ -652,7 +659,7 @@ FuncGraphPtr TransformableClone(const FuncGraphPtr &func_graph, const TraceInfoP
     new_func_graph->set_param_default_value(item.first, cloner[item.second]);
   }
 
-  if (MsContext::GetInstance()->is_multi_graph_sink()) {
+  if (MsContext::GetInstance()->get_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK)) {
     if (func_graph->has_flag(FUNC_GRAPH_FLAG_IGNORE_VALUES)) {
       new_func_graph->set_flag(FUNC_GRAPH_FLAG_IGNORE_VALUES, true);
     }

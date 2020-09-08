@@ -19,9 +19,6 @@ python train.py --data_path=$DATA_HOME --device_id=$DEVICE_ID
 import argparse
 import datetime
 import os
-import random
-
-import numpy as np
 
 import mindspore.nn as nn
 from mindspore import Tensor
@@ -33,6 +30,7 @@ from mindspore.train.model import Model
 from mindspore.context import ParallelMode
 from mindspore.train.serialization import load_param_into_net, load_checkpoint
 from mindspore.train.loss_scale_manager import FixedLossScaleManager
+from mindspore.common import set_seed
 from src.dataset import vgg_create_dataset
 from src.dataset import classification_dataset
 
@@ -45,8 +43,7 @@ from src.utils.util import get_param_groups
 from src.vgg import vgg16
 
 
-random.seed(1)
-np.random.seed(1)
+set_seed(1)
 
 
 def parse_args(cloud_args=None):
@@ -136,14 +133,14 @@ if __name__ == '__main__':
             init()
             context.set_context(device_id=args.device_id)
         elif args.device_target == "GPU":
-            init("nccl")
+            init()
 
         args.rank = get_rank()
         args.group_size = get_group_size()
         device_num = args.group_size
         context.reset_auto_parallel_context()
         context.set_auto_parallel_context(device_num=device_num, parallel_mode=ParallelMode.DATA_PARALLEL,
-                                          parameter_broadcast=True, mirror_mean=True)
+                                          parameter_broadcast=True, gradients_mean=True)
     else:
         context.set_context(device_id=args.device_id)
     context.set_context(mode=context.GRAPH_MODE, device_target=args.device_target)
@@ -211,7 +208,7 @@ if __name__ == '__main__':
                    loss_scale=args.loss_scale)
 
     if args.dataset == "cifar10":
-        loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True, reduction='mean', is_grad=False)
+        loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True, reduction='mean')
         model = Model(network, loss_fn=loss, optimizer=opt, metrics={'acc'},
                       amp_level="O2", keep_batchnorm_fp32=False, loss_scale_manager=None)
     else:

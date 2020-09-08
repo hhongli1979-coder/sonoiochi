@@ -32,9 +32,13 @@
 #include "minddata/dataset/engine/datasetops/source/mnist_op.h"
 #include "minddata/dataset/engine/datasetops/source/random_data_op.h"
 #include "minddata/dataset/engine/datasetops/source/text_file_op.h"
+#include "minddata/dataset/engine/datasetops/source/tf_reader_op.h"
+#ifndef ENABLE_ANDROID
 #include "minddata/dataset/engine/datasetops/source/voc_op.h"
+#endif
 // Dataset operator headers (in alphabetical order)
 #include "minddata/dataset/engine/datasetops/batch_op.h"
+#include "minddata/dataset/engine/datasetops/bucket_batch_by_length_op.h"
 #include "minddata/dataset/engine/datasetops/build_vocab_op.h"
 #include "minddata/dataset/engine/datasetops/concat_op.h"
 #include "minddata/dataset/engine/datasetops/map_op/map_op.h"
@@ -200,6 +204,7 @@ std::shared_ptr<ImageFolderDataset> ImageFolder(const std::string &dataset_dir, 
   return ds->ValidateParams() ? ds : nullptr;
 }
 
+#ifndef ENABLE_ANDROID
 // Function to create a ManifestDataset.
 std::shared_ptr<ManifestDataset> Manifest(const std::string &dataset_file, const std::string &usage,
                                           const std::shared_ptr<SamplerObj> &sampler,
@@ -209,6 +214,7 @@ std::shared_ptr<ManifestDataset> Manifest(const std::string &dataset_file, const
   // Call derived class validation method.
   return ds->ValidateParams() ? ds : nullptr;
 }
+#endif
 
 // Function to create a MnistDataset.
 std::shared_ptr<MnistDataset> Mnist(const std::string &dataset_dir, const std::shared_ptr<SamplerObj> &sampler) {
@@ -236,6 +242,7 @@ std::shared_ptr<TextFileDataset> TextFile(const std::vector<std::string> &datase
   return ds->ValidateParams() ? ds : nullptr;
 }
 
+#ifndef ENABLE_ANDROID
 // Function to create a VOCDataset.
 std::shared_ptr<VOCDataset> VOC(const std::string &dataset_dir, const std::string &task, const std::string &mode,
                                 const std::map<std::string, int32_t> &class_indexing, bool decode,
@@ -245,6 +252,7 @@ std::shared_ptr<VOCDataset> VOC(const std::string &dataset_dir, const std::strin
   // Call derived class validation method.
   return ds->ValidateParams() ? ds : nullptr;
 }
+#endif
 
 // Function to create a ZipDataset.
 std::shared_ptr<ZipDataset> Zip(const std::vector<std::shared_ptr<Dataset>> &datasets) {
@@ -274,6 +282,26 @@ std::shared_ptr<BatchDataset> Dataset::Batch(int32_t batch_size, bool drop_remai
   return ds;
 }
 
+// Function to create a BucketBatchByLength dataset
+std::shared_ptr<BucketBatchByLengthDataset> Dataset::BucketBatchByLength(
+  const std::vector<std::string> &column_names, const std::vector<int32_t> &bucket_boundaries,
+  const std::vector<int32_t> &bucket_batch_sizes, TensorRow (*element_length_function)(TensorRow),
+  const std::map<std::string, std::pair<TensorShape, std::shared_ptr<Tensor>>> &pad_info, bool pad_to_bucket_boundary,
+  bool drop_remainder) {
+  auto ds = std::make_shared<BucketBatchByLengthDataset>(column_names, bucket_boundaries, bucket_batch_sizes,
+                                                         element_length_function, pad_info, pad_to_bucket_boundary,
+                                                         drop_remainder);
+
+  if (!ds->ValidateParams()) {
+    return nullptr;
+  }
+
+  ds->children.push_back(shared_from_this());
+
+  return ds;
+}
+
+#ifndef ENABLE_ANDROID
 // Function to create a Vocab from dataset
 std::shared_ptr<Vocab> Dataset::BuildVocab(const std::vector<std::string> &columns,
                                            const std::pair<int64_t, int64_t> &freq_range, int64_t top_k,
@@ -297,13 +325,14 @@ std::shared_ptr<Vocab> Dataset::BuildVocab(const std::vector<std::string> &colum
   // Finish building vocab by triggering GetNextRow
   std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
   iter->GetNextRow(&row);
-  if (vocab == nullptr) {
+  if (vocab->vocab().empty()) {
     MS_LOG(ERROR) << "Fail to build vocab.";
     return nullptr;
   }
 
   return vocab;
 }
+#endif
 
 // Function to create a Concat dataset
 std::shared_ptr<ConcatDataset> Dataset::Concat(const std::vector<std::shared_ptr<Dataset>> &datasets) {
@@ -446,6 +475,10 @@ bool SchemaObj::init() {
     try {
       std::ifstream in(schema_file_);
       in >> js;
+      if (js.find("columns") == js.end()) {
+        MS_LOG(ERROR) << "\"columns\" node is required in the schema json file.";
+        return false;
+      }
     } catch (const std::exception &err) {
       MS_LOG(ERROR) << "Schema file failed to load";
       return false;
@@ -698,7 +731,7 @@ bool ValidateDatasetSampler(const std::string &dataset_name, const std::shared_p
 bool ValidateDatasetColumnParam(const std::string &dataset_name, const std::string &column_param,
                                 const std::vector<std::string> &columns) {
   if (columns.empty()) {
-    MS_LOG(ERROR) << dataset_name << ":" << column_param << " should not be empty";
+    MS_LOG(ERROR) << dataset_name << ":" << column_param << " should not be empty string";
     return false;
   }
   for (uint32_t i = 0; i < columns.size(); ++i) {
@@ -1168,12 +1201,17 @@ bool CSVDataset::ValidateParams() {
     return false;
   }
 
-  if (num_samples_ < -1) {
+  if (num_samples_ < 0) {
     MS_LOG(ERROR) << "CSVDataset: Invalid number of samples: " << num_samples_;
     return false;
   }
 
   if (!ValidateDatasetShardParams("CSVDataset", num_shards_, shard_id_)) {
+    return false;
+  }
+
+  if (find(column_defaults_.begin(), column_defaults_.end(), nullptr) != column_defaults_.end()) {
+    MS_LOG(ERROR) << "CSVDataset: column_default should not be null.";
     return false;
   }
 
@@ -1266,12 +1304,22 @@ std::vector<std::shared_ptr<DatasetOp>> ImageFolderDataset::Build() {
   return node_ops;
 }
 
+#ifndef ENABLE_ANDROID
 ManifestDataset::ManifestDataset(const std::string &dataset_file, const std::string &usage,
                                  const std::shared_ptr<SamplerObj> &sampler,
                                  const std::map<std::string, int32_t> &class_indexing, bool decode)
     : dataset_file_(dataset_file), usage_(usage), decode_(decode), class_index_(class_indexing), sampler_(sampler) {}
 
 bool ManifestDataset::ValidateParams() {
+  std::vector<char> forbidden_symbols = {':', '*', '?', '"', '<', '>', '|', '`', '&', '\'', ';'};
+  for (char c : dataset_file_) {
+    auto p = std::find(forbidden_symbols.begin(), forbidden_symbols.end(), c);
+    if (p != forbidden_symbols.end()) {
+      MS_LOG(ERROR) << "filename should not contains :*?\"<>|`&;\'";
+      return false;
+    }
+  }
+
   Path manifest_file(dataset_file_);
   if (!manifest_file.Exists()) {
     MS_LOG(ERROR) << "dataset file: [" << dataset_file_ << "] is invalid or not exist";
@@ -1310,6 +1358,7 @@ std::vector<std::shared_ptr<DatasetOp>> ManifestDataset::Build() {
   node_ops.push_back(manifest_op);
   return node_ops;
 }
+#endif
 
 MnistDataset::MnistDataset(std::string dataset_dir, std::shared_ptr<SamplerObj> sampler)
     : dataset_dir_(dataset_dir), sampler_(sampler) {}
@@ -1337,7 +1386,7 @@ std::vector<std::shared_ptr<DatasetOp>> MnistDataset::Build() {
 // ValideParams for RandomDataset
 bool RandomDataset::ValidateParams() {
   if (total_rows_ < 0) {
-    MS_LOG(ERROR) << "RandomDataset: total_rows must be greater than 0, now get " << total_rows_;
+    MS_LOG(ERROR) << "RandomDataset: total_rows must be greater than or equal 0, now get " << total_rows_;
     return false;
   }
   if (!ValidateDatasetSampler("RandomDataset", sampler_)) {
@@ -1364,10 +1413,11 @@ std::vector<std::shared_ptr<DatasetOp>> RandomDataset::Build() {
   rand_gen_.seed(GetSeed());  // seed the random generator
   // If total rows was not given, then randomly pick a number
   std::shared_ptr<SchemaObj> schema_obj;
-  if (!schema_path_.empty()) schema_obj = std::make_shared<SchemaObj>(schema_path_);
-
-  if (schema_obj != nullptr && total_rows_ == 0) {
-    total_rows_ = schema_obj->get_num_rows();
+  if (!schema_path_.empty()) {
+    schema_obj = Schema(schema_path_);
+    if (schema_obj == nullptr) {
+      return {};
+    }
   }
 
   std::string schema_json_string, schema_file_path;
@@ -1383,6 +1433,9 @@ std::vector<std::shared_ptr<DatasetOp>> RandomDataset::Build() {
 
   std::unique_ptr<DataSchema> data_schema;
   std::vector<std::string> columns_to_load;
+  if (columns_list_.size() > 0) {
+    columns_to_load = columns_list_;
+  }
   if (!schema_file_path.empty() || !schema_json_string.empty()) {
     data_schema = std::make_unique<DataSchema>();
     if (!schema_file_path.empty()) {
@@ -1465,6 +1518,57 @@ std::vector<std::shared_ptr<DatasetOp>> TextFileDataset::Build() {
   return node_ops;
 }
 
+// Validator for TFRecordDataset
+bool TFRecordDataset::ValidateParams() { return true; }
+
+// Function to build TFRecordDataset
+std::vector<std::shared_ptr<DatasetOp>> TFRecordDataset::Build() {
+  // A vector containing shared pointer to the Dataset Ops that this object will create
+  std::vector<std::shared_ptr<DatasetOp>> node_ops;
+
+  // Sort the datasets file in a lexicographical order
+  std::vector<std::string> sorted_dir_files = dataset_files_;
+  std::sort(sorted_dir_files.begin(), sorted_dir_files.end());
+
+  // Create Schema Object
+  std::unique_ptr<DataSchema> data_schema = std::make_unique<DataSchema>();
+  if (!schema_path_.empty()) {
+    RETURN_EMPTY_IF_ERROR(data_schema->LoadSchemaFile(schema_path_, columns_list_));
+  } else if (schema_obj_ != nullptr) {
+    std::string schema_json_string = schema_obj_->to_json();
+    RETURN_EMPTY_IF_ERROR(data_schema->LoadSchemaString(schema_json_string, columns_list_));
+  }
+
+  bool shuffle_files = (shuffle_ == ShuffleMode::kGlobal || shuffle_ == ShuffleMode::kFiles);
+
+  // Create and initalize TFReaderOp
+  std::shared_ptr<TFReaderOp> tf_reader_op = std::make_shared<TFReaderOp>(
+    num_workers_, worker_connector_size_, rows_per_buffer_, num_samples_, sorted_dir_files, std::move(data_schema),
+    connector_que_size_, columns_list_, shuffle_files, num_shards_, shard_id_, shard_equal_rows_, nullptr);
+
+  RETURN_EMPTY_IF_ERROR(tf_reader_op->Init());
+
+  if (shuffle_ == ShuffleMode::kGlobal) {
+    // Inject ShuffleOp
+
+    std::shared_ptr<DatasetOp> shuffle_op = nullptr;
+    int64_t num_rows = 0;
+
+    // First, get the number of rows in the dataset
+    RETURN_EMPTY_IF_ERROR(TFReaderOp::CountTotalRows(&num_rows, sorted_dir_files));
+
+    // Add the shuffle op after this op
+    RETURN_EMPTY_IF_ERROR(AddShuffleOp(sorted_dir_files.size(), num_shards_, num_rows, 0, connector_que_size_,
+                                       rows_per_buffer_, &shuffle_op));
+    node_ops.push_back(shuffle_op);
+  }
+
+  // Add TFReaderOp
+  node_ops.push_back(tf_reader_op);
+  return node_ops;
+}
+
+#ifndef ENABLE_ANDROID
 // Constructor for VOCDataset
 VOCDataset::VOCDataset(const std::string &dataset_dir, const std::string &task, const std::string &mode,
                        const std::map<std::string, int32_t> &class_indexing, bool decode,
@@ -1542,6 +1646,7 @@ std::vector<std::shared_ptr<DatasetOp>> VOCDataset::Build() {
   node_ops.push_back(voc_op);
   return node_ops;
 }
+#endif
 
 // DERIVED DATASET CLASSES LEAF-NODE DATASETS
 // (In alphabetical order)
@@ -1578,6 +1683,80 @@ bool BatchDataset::ValidateParams() {
   return true;
 }
 
+BucketBatchByLengthDataset::BucketBatchByLengthDataset(
+  const std::vector<std::string> &column_names, const std::vector<int32_t> &bucket_boundaries,
+  const std::vector<int32_t> &bucket_batch_sizes, TensorRow (*element_length_function)(TensorRow),
+  const std::map<std::string, std::pair<TensorShape, std::shared_ptr<Tensor>>> &pad_info, bool pad_to_bucket_boundary,
+  bool drop_remainder)
+    : column_names_(column_names),
+      bucket_boundaries_(bucket_boundaries),
+      bucket_batch_sizes_(bucket_batch_sizes),
+      element_length_function_(element_length_function),
+      pad_info_(pad_info),
+      pad_to_bucket_boundary_(pad_to_bucket_boundary),
+      drop_remainder_(drop_remainder) {}
+
+std::vector<std::shared_ptr<DatasetOp>> BucketBatchByLengthDataset::Build() {
+  // A vector containing shared pointer to the Dataset Ops that this object will create
+  std::vector<std::shared_ptr<DatasetOp>> node_ops;
+
+  std::shared_ptr<TensorOp> c_func;
+  if (element_length_function_ != nullptr) {
+    c_func = std::make_shared<CFuncOp>(element_length_function_);
+  } else {
+    c_func = nullptr;
+  }
+  node_ops.push_back(std::make_shared<BucketBatchByLengthOp>(column_names_, bucket_boundaries_, bucket_batch_sizes_,
+                                                             c_func, pad_info_, pad_to_bucket_boundary_,
+                                                             drop_remainder_, connector_que_size_));
+  return node_ops;
+}
+
+bool BucketBatchByLengthDataset::ValidateParams() {
+  if (element_length_function_ == nullptr && column_names_.size() != 1) {
+    MS_LOG(ERROR) << "BucketBatchByLength: If element_length_function is not specified, exactly one column name "
+                     "should be passed.";
+    return false;
+  }
+
+  // Check bucket_boundaries: must be positive and strictly increasing
+  if (bucket_boundaries_.empty()) {
+    MS_LOG(ERROR) << "BucketBatchByLength: bucket_boundaries cannot be empty.";
+    return false;
+  }
+  for (int i = 0; i < bucket_boundaries_.size(); i++) {
+    if (bucket_boundaries_[i] <= 0) {
+      MS_LOG(ERROR)
+        << "BucketBatchByLength: bucket_boundaries must only contain positive numbers. However, the element at index: "
+        << i << " was: " << bucket_boundaries_[i];
+      return false;
+    }
+    if (i > 0 && bucket_boundaries_[i - 1] >= bucket_boundaries_[i]) {
+      MS_LOG(ERROR)
+        << "BucketBatchByLength: bucket_boundaries must be strictly increasing. However, the elements at index: "
+        << i - 1 << " and " << i << " were: " << bucket_boundaries_[i - 1] << " and " << bucket_boundaries_[i]
+        << " respectively.";
+      return false;
+    }
+  }
+
+  // Check bucket_batch_sizes: must be positive
+  if (bucket_batch_sizes_.empty()) {
+    MS_LOG(ERROR) << "BucketBatchByLength: bucket_batch_sizes must be non-empty";
+    return false;
+  }
+  if (bucket_batch_sizes_.size() != bucket_boundaries_.size() + 1) {
+    MS_LOG(ERROR) << "BucketBatchByLength: bucket_batch_sizes's size must equal the size of bucket_boundaries + 1";
+    return false;
+  }
+  if (std::any_of(bucket_batch_sizes_.begin(), bucket_batch_sizes_.end(), [](int i) { return i <= 0; })) {
+    MS_LOG(ERROR) << "BucketBatchByLength: bucket_batch_sizes must only contain positive numbers.";
+    return false;
+  }
+  return true;
+}
+
+#ifndef ENABLE_ANDROID
 BuildVocabDataset::BuildVocabDataset(std::shared_ptr<Vocab> vocab, const std::vector<std::string> &columns,
                                      const std::pair<int64_t, int64_t> &freq_range, int64_t top_k,
                                      const std::vector<std::string> &special_tokens, bool special_first)
@@ -1614,8 +1793,14 @@ bool BuildVocabDataset::ValidateParams() {
                   << "but got [" << freq_range_.first << ", " << freq_range_.second << "]";
     return false;
   }
+  if (!columns_.empty()) {
+    if (!ValidateDatasetColumnParam("BuildVocab", "columns", columns_)) {
+      return false;
+    }
+  }
   return true;
 }
+#endif
 
 // Function to build ConcatOp
 ConcatDataset::ConcatDataset(const std::vector<std::shared_ptr<Dataset>> &datasets) : datasets_(datasets) {
@@ -1701,7 +1886,10 @@ ProjectDataset::ProjectDataset(const std::vector<std::string> &columns) : column
 
 bool ProjectDataset::ValidateParams() {
   if (columns_.empty()) {
-    MS_LOG(ERROR) << "No columns are specified.";
+    MS_LOG(ERROR) << "ProjectDataset: No columns are specified.";
+    return false;
+  }
+  if (!ValidateDatasetColumnParam("ProjectDataset", "columns", columns_)) {
     return false;
   }
   return true;
@@ -1837,6 +2025,10 @@ ZipDataset::ZipDataset(const std::vector<std::shared_ptr<Dataset>> &datasets) : 
 bool ZipDataset::ValidateParams() {
   if (datasets_.empty()) {
     MS_LOG(ERROR) << "Zip: dataset to zip are not specified.";
+    return false;
+  }
+  if (find(datasets_.begin(), datasets_.end(), nullptr) != datasets_.end()) {
+    MS_LOG(ERROR) << "ZipDataset: zip dataset should not be null.";
     return false;
   }
   return true;

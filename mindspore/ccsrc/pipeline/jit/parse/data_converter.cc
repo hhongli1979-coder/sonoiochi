@@ -27,6 +27,7 @@
 #include "frontend/operator/ops.h"
 #include "frontend/operator/composite/composite.h"
 #include "ir/func_graph_cloner.h"
+#include "ir/cell.h"
 #include "utils/symbolic.h"
 #include "utils/ms_context.h"
 
@@ -223,7 +224,8 @@ bool ConvertSlice(const py::object &obj, ValuePtr *const data) {
   return true;
 }
 
-bool ConvertCellObjToFuncGraph(py::object obj, ValuePtr *const data) {
+bool ConvertCellObjToFuncGraph(const CellPtr &cell, ValuePtr *const data) {
+  auto obj = py::cast(cell);
   FuncGraphPtr func_graph = ConvertToFuncGraph(obj);
   if (func_graph == nullptr) {
     MS_LOG(ERROR) << "Parse resolve function error.";
@@ -271,10 +273,6 @@ bool ConvertOtherObj(py::object obj, ValuePtr *const data) {
   if (obj_type == RESOLVE_TYPE_CLASS_INSTANCE) {
     // Create the namespace for common class instance
     // When the obj is Cell, default parse the 'construct'
-    if (data_converter::IsCellInstance(obj)) {
-      return ConvertCellObjToFuncGraph(obj, data);
-    }
-
     py::module mod = python_adapter::GetPyModule(PYTHON_MOD_PARSE_MODULE);
     py::object namespace_var = python_adapter::CallPyModFn(mod, PYTHON_MOD_GET_MEMBER_NAMESPACE_SYMBOL, obj);
     *data = std::make_shared<NameSpace>(RESOLVE_NAMESPACE_NAME_CLASS_MEMBER, namespace_var);
@@ -284,17 +282,13 @@ bool ConvertOtherObj(py::object obj, ValuePtr *const data) {
   return false;
 }
 
-bool ConvertIntegerWithType(const int &obj, ValuePtr *const data, TypePtr dtype = nullptr) {
-  if (dtype == nullptr) {
-    *data = std::make_shared<Int32Imm>(obj);
-    return true;
-  }
-
+template <typename T>
+bool ConvertNumberWithType(const T &obj, ValuePtr *const data, TypePtr dtype) {
   auto int_dypte = dyn_cast<Int>(dtype);
   if (int_dypte != nullptr) {
     switch (int_dypte->nbits()) {
       case 8:
-        *data = std::make_shared<Int8Imm>(static_cast<int8_t>(obj));
+        *data = std::make_shared<Int8Imm>(obj);
         break;
       case 16:
         *data = std::make_shared<Int16Imm>(obj);
@@ -312,7 +306,7 @@ bool ConvertIntegerWithType(const int &obj, ValuePtr *const data, TypePtr dtype 
   }
 
   auto uint_dypte = dyn_cast<UInt>(dtype);
-  if (int_dypte != nullptr) {
+  if (uint_dypte != nullptr) {
     switch (uint_dypte->nbits()) {
       case 8:
         *data = std::make_shared<UInt8Imm>(obj);
@@ -350,28 +344,22 @@ bool ConvertIntegerWithType(const int &obj, ValuePtr *const data, TypePtr dtype 
   return false;
 }
 
+bool ConvertIntegerWithType(const int &obj, ValuePtr *const data, TypePtr dtype = nullptr) {
+  if (dtype == nullptr) {
+    *data = std::make_shared<Int32Imm>(obj);
+    return true;
+  }
+
+  return ConvertNumberWithType<int>(obj, data, dtype);
+}
+
 bool ConvertFloatWithType(const float &obj, ValuePtr *const data, TypePtr dtype = nullptr) {
   if (dtype == nullptr) {
     *data = std::make_shared<FP32Imm>(obj);
     return true;
   }
 
-  auto float_dypte = dyn_cast<Float>(dtype);
-  if (float_dypte == nullptr) {
-    return false;
-  }
-
-  switch (float_dypte->nbits()) {
-    case 32:
-      *data = std::make_shared<FP32Imm>(obj);
-      break;
-    case 64:
-      *data = std::make_shared<FP64Imm>(obj);
-      break;
-    default:
-      *data = std::make_shared<FP32Imm>(obj);
-  }
-  return true;
+  return ConvertNumberWithType<float>(obj, data, dtype);
 }
 }  // namespace
 
@@ -404,6 +392,8 @@ bool ConvertData(const py::object &obj, ValuePtr *const data, bool use_signature
     ret = ConvertTuple(obj, &converted, use_signature);
   } else if (py::hasattr(obj, PYTHON_CELL_AS_LIST)) {
     ret = ConvertCellList(obj, &converted, use_signature);
+  } else if (py::isinstance<Cell>(obj)) {
+    return ConvertCellObjToFuncGraph(obj.cast<CellPtr>(), data);
   } else if (py::isinstance<py::list>(obj)) {
     ret = ConvertList(obj, &converted, use_signature);
   } else if (py::isinstance<py::module>(obj)) {

@@ -95,42 +95,42 @@ class _AutoParallelContext:
         self.check_context_handle()
         return self._context_handle.get_global_rank()
 
-    def set_mirror_mean(self, mirror_mean):
+    def set_gradients_mean(self, gradients_mean):
         """
-        Set mirror_mean flag.
+        Set gradients_mean flag.
 
         Note:
-            If mirror_mean is true, it will insert a div operator after parameter gradients allreduce.
+            If gradients_mean is true, it will insert a div operator after parameter gradients allreduce.
 
         Args:
-            mirror_mean (bool): The mirror_mean flag.
+            gradients_mean (bool): The gradients_mean flag.
         """
         self.check_context_handle()
-        self._context_handle.set_mirror_mean(mirror_mean)
+        self._context_handle.set_gradients_mean(gradients_mean)
 
-    def get_mirror_mean(self):
-        """Get mirror_mean flag."""
+    def get_gradients_mean(self):
+        """Get gradients_mean flag."""
         self.check_context_handle()
-        return self._context_handle.get_mirror_mean()
+        return self._context_handle.get_gradients_mean()
 
-    def set_cast_before_mirror(self, cast_before_mirror):
+    def set_gradient_fp32_sync(self, gradient_fp32_sync):
         """
-        Set cast_before_mirror.
+        Set gradient_fp32_sync.
 
         Note:
-            If cast_before_mirror is true,
+            If gradient_fp32_sync is true,
             it will convert tensor type from fp16 to fp32 before parameter gradients allreduce.
 
         Args:
-            cast_before_mirror (bool): The cast_before_mirror flag.
+            gradient_fp32_sync (bool): The gradient_fp32_sync flag.
         """
         self.check_context_handle()
-        self._context_handle.set_cast_before_mirror(cast_before_mirror)
+        self._context_handle.set_gradient_fp32_sync(gradient_fp32_sync)
 
-    def get_cast_before_mirror(self):
-        """Get cast_before_mirror flag."""
+    def get_gradient_fp32_sync(self):
+        """Get gradient_fp32_sync flag."""
         self.check_context_handle()
-        return self._context_handle.get_cast_before_mirror()
+        return self._context_handle.get_gradient_fp32_sync()
 
     def set_loss_repeated_mean(self, loss_repeated_mean):
         """
@@ -151,21 +151,6 @@ class _AutoParallelContext:
         """Get loss_repeated_mean flag."""
         self.check_context_handle()
         return self._context_handle.get_loss_repeated_mean()
-
-    def set_communication_backend(self, communication_backend):
-        """
-        Set communication backend.
-
-        Args:
-            communication_backend (str): The communication backend.
-        """
-        self.check_context_handle()
-        self._context_handle.set_communication_backend(communication_backend)
-
-    def get_communication_backend(self):
-        """Get communication backend."""
-        self.check_context_handle()
-        return self._context_handle.get_communication_backend()
 
     def set_parallel_mode(self, parallel_mode):
         """
@@ -468,8 +453,8 @@ def auto_parallel_context():
 _set_auto_parallel_context_func_map = {
     "device_num": auto_parallel_context().set_device_num,
     "global_rank": auto_parallel_context().set_global_rank,
-    "mirror_mean": auto_parallel_context().set_mirror_mean,
-    "cast_before_mirror": auto_parallel_context().set_cast_before_mirror,
+    "gradients_mean": auto_parallel_context().set_gradients_mean,
+    "gradient_fp32_sync": auto_parallel_context().set_gradient_fp32_sync,
     "loss_repeated_mean": auto_parallel_context().set_loss_repeated_mean,
     "parallel_mode": auto_parallel_context().set_parallel_mode,
     "auto_parallel_search_mode": auto_parallel_context().set_strategy_search_mode,
@@ -477,14 +462,15 @@ _set_auto_parallel_context_func_map = {
     "strategy_ckpt_load_file": auto_parallel_context().set_strategy_ckpt_load_file,
     "strategy_ckpt_save_file": auto_parallel_context().set_strategy_ckpt_save_file,
     "full_batch": auto_parallel_context().set_full_batch,
-    "enable_parallel_optimizer": auto_parallel_context().set_enable_parallel_optimizer}
+    "enable_parallel_optimizer": auto_parallel_context().set_enable_parallel_optimizer,
+    "all_reduce_fusion_config": auto_parallel_context().set_all_reduce_fusion_split_indices}
 
 
 _get_auto_parallel_context_func_map = {
     "device_num": auto_parallel_context().get_device_num,
     "global_rank": auto_parallel_context().get_global_rank,
-    "mirror_mean": auto_parallel_context().get_mirror_mean,
-    "cast_before_mirror": auto_parallel_context().get_cast_before_mirror,
+    "gradients_mean": auto_parallel_context().get_gradients_mean,
+    "gradient_fp32_sync": auto_parallel_context().get_gradient_fp32_sync,
     "loss_repeated_mean": auto_parallel_context().get_loss_repeated_mean,
     "parallel_mode": auto_parallel_context().get_parallel_mode,
     "auto_parallel_search_mode": auto_parallel_context().get_strategy_search_mode,
@@ -492,13 +478,15 @@ _get_auto_parallel_context_func_map = {
     "strategy_ckpt_load_file": auto_parallel_context().get_strategy_ckpt_load_file,
     "strategy_ckpt_save_file": auto_parallel_context().get_strategy_ckpt_save_file,
     "full_batch": auto_parallel_context().get_full_batch,
-    "enable_parallel_optimizer": auto_parallel_context().get_enable_parallel_optimizer}
+    "enable_parallel_optimizer": auto_parallel_context().get_enable_parallel_optimizer,
+    "all_reduce_fusion_config": auto_parallel_context().get_all_reduce_fusion_split_indices}
 
 
-@args_type_check(device_num=int, global_rank=int, mirror_mean=bool, cast_before_mirror=bool,
+@args_type_check(device_num=int, global_rank=int, gradients_mean=bool, gradient_fp32_sync=bool,
                  loss_repeated_mean=bool, parallel_mode=str, auto_parallel_search_mode=str,
                  parameter_broadcast=bool, strategy_ckpt_load_file=str,
-                 strategy_ckpt_save_file=str, full_batch=bool, enable_parallel_optimizer=bool)
+                 strategy_ckpt_save_file=str, full_batch=bool, enable_parallel_optimizer=bool,
+                 all_reduce_fusion_config=list)
 
 def _set_auto_parallel_context(**kwargs):
     """
@@ -510,10 +498,11 @@ def _set_auto_parallel_context(**kwargs):
     Args:
         device_num (int): Available device number, the value must be in [1, 4096]. Default: 1.
         global_rank (int): Global rank id, the value must be in [0, 4095]. Default: 0.
-        mirror_mean (bool): Whether to perform mean operator after all-reduce of mirror. Default: False.
+        gradients_mean (bool): Whether to perform mean operator after all-reduce of mirror. Default: False.
         loss_repeated_mean (bool): Whether to perform mean operator in backward in the case of repeated
-                          calculations. Default: True.
-        cast_before_mirror (bool): Insert Mirror Op after the cast if this flag is True. Default: True.
+                        calculations. Default: True.
+        gradient_fp32_sync (bool): Gradients allreduce by fp32 even though gradients is fp16 if this flag is True.
+                        Default: True.
         parallel_mode (str): There are five kinds of parallel modes, "stand_alone", "data_parallel",
                      "hybrid_parallel", "semi_auto_parallel" and "auto_parallel". Default: "stand_alone".
 
@@ -540,6 +529,7 @@ def _set_auto_parallel_context(**kwargs):
         strategy_ckpt_save_file (str): The path to save parallel strategy checkpoint. Default: ''
         full_batch (bool): Whether to load the whole batch on each device. Default: False.
         enable_parallel_optimizer (bool): Enable using optimizer segmentation or not. Default: False.
+        all_reduce_fusion_config (list): Set allreduce fusion strategy by parameters indices.
 
     Raises:
         ValueError: If input key is not attribute in auto parallel context.
@@ -576,8 +566,8 @@ def _reset_auto_parallel_context():
 
     - device_num: 1.
     - global_rank: 0.
-    - mirror_mean: False.
-    - cast_before_mirror: True.
+    - gradients_mean: False.
+    - gradient_fp32_sync: True.
     - parallel_mode: "stand_alone".
     - parameter_broadcast: False.
     - strategy_ckpt_load_file: ""

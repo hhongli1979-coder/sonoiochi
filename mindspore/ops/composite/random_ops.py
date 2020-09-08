@@ -20,34 +20,14 @@ from .. import functional as F
 from ..primitive import constexpr
 from .multitype_ops import _constexpr_utils as const_utils
 from ...common import dtype as mstype
-
-# set graph-level RNG seed
-_GRAPH_SEED = 0
-
-@constexpr
-def set_seed(seed):
-    """
-    Set the graph-level seed.
-    Graph-level seed is used as a global variable, that can be used in different ops in case op-level seed is not set.
-    If op-level seed is 0, use graph-level seed; if op-level seed is also 0, the system would generate a
-    random seed.
-
-    Args:
-        seed(Int): the graph-level seed value that to be set. Must be non-negative.
-
-    Examples:
-        >>> C.set_seed(10)
-    """
-    const_utils.check_non_negative("seed", seed, "set_seed")
-    global _GRAPH_SEED
-    _GRAPH_SEED = seed
+from ...common import get_seed as get_global_seed
 
 @constexpr
 def get_seed():
     """
     Get the graph-level seed.
     Graph-level seed is used as a global variable, that can be used in different ops in case op-level seed is not set.
-    If op-level seed is 0, use graph-level seed; if op-level seed is also 0, the system would generate a
+    If op-level seed is 0, use graph-level seed; if graph-level seed is also 0, the system would generate a
     random seed.
 
     Returns:
@@ -56,7 +36,10 @@ def get_seed():
     Examples:
         >>> C.get_seed()
     """
-    return _GRAPH_SEED
+    global_seed = get_global_seed()
+    if global_seed is None:
+        return 0
+    return global_seed
 
 def normal(shape, mean, stddev, seed=0):
     """
@@ -109,6 +92,9 @@ def uniform(shape, minval, maxval, seed=0, dtype=mstype.float32):
           If dtype is int32, only one number is allowed.
         seed (int): Seed is used as entropy source for Random number engines generating pseudo-random numbers.
           Must be non-negative. Default: 0.
+        dtype (mindspore.dtype): type of the Uniform distribution. If it is int32, it generates numbers from discrete
+          uniform distribution; if it is float32, it generates numbers from continuous uniform distribution. It only
+          supports these two data types. Default: mstype.float32.
 
     Returns:
         Tensor. The shape should be the broadcasted shape of Input "shape" and shapes of minval and maxval.
@@ -129,6 +115,7 @@ def uniform(shape, minval, maxval, seed=0, dtype=mstype.float32):
     """
     minval_dtype = F.dtype(minval)
     maxval_dtype = F.dtype(maxval)
+    const_utils.check_valid_type(dtype, [mstype.int32, mstype.float32], 'uniform')
     const_utils.check_tensors_dtype_same(minval_dtype, dtype, "uniform")
     const_utils.check_tensors_dtype_same(maxval_dtype, dtype, "uniform")
     const_utils.check_non_negative("seed", seed, "uniform")

@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_OPENCL_CONCAT_H_
-#define MINDSPORE_LITE_SRC_BACKEND_OPENCL_CONCAT_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_OPENCL_KERNEL_CONCAT_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_OPENCL_KERNEL_CONCAT_H_
 
 #include <vector>
 #include "ir/anf.h"
@@ -36,8 +36,6 @@ class ConcatOpenCLKernel : public OpenCLKernel {
   int Init() override;
 
   int ReSize() override;
-
-  int Run_axis0();
 
   int Run() override;
   int GetImageSize(size_t idx, std::vector<size_t> *img_size) override;

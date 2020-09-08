@@ -35,9 +35,6 @@ class PoolingGradCPUKernel : public LiteKernel {
       : LiteKernel(parameter, inputs, outputs, ctx, primitive) {}
   ~PoolingGradCPUKernel() override = default;
 
-  // int TfPadding(int input_w, int input_h, int &output_w, int &output_h);
-  // int CaffePadding(int input_w, int input_h, int &output_w, int &output_h);
-  // int OnnxPadding(int input_w, int input_h, int &output_w, int &output_h);
 
   int Init() override;
   int ReSize() override;
@@ -46,6 +43,7 @@ class PoolingGradCPUKernel : public LiteKernel {
  private:
   uint8_t data_shape_{0};
 };
+
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_GRAD_POOLING_GRAD_H_

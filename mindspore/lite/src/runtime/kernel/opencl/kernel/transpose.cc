@@ -35,7 +35,10 @@ namespace mindspore::kernel {
 int TransposeOpenCLKernel::Init() {
   std::string kernel_name = "transpose";
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
-  if (!is_image_out_) {
+  enable_fp16_ = ocl_runtime->GetFp16Enable();
+  out_mem_type_ = OpenCLMemType::BUF;
+  kernel_name += "_" + std::string(EnumNameFormat(op_format_));
+  if (out_mem_type_ == OpenCLMemType::BUF) {
     kernel_name += "_BUF";
   } else {
     kernel_name += "_IMG";
@@ -49,17 +52,19 @@ int TransposeOpenCLKernel::Init() {
   ocl_runtime->LoadSource(program_name, source);
   ocl_runtime->BuildKernel(kernel_, program_name, kernel_name, build_options);
 #endif
-  if ((in_tensors_[0]->Height() * in_tensors_[0]->Width()) % 4 != 0) {
+  if ((in_tensors_[0]->shape()[1] * in_tensors_[0]->shape()[2]) % 4 != 0) {
     MS_LOG(ERROR) << "input H * W % 4 != 0 not support!";
     return RET_ERROR;
   }
   in_ori_format_ = in_tensors_[0]->GetFormat();
-  in_tensors_[0]->SetFormat(schema::Format_NHWC4);
-  out_ori_format_ = schema::Format_NCHW;
-  out_tensors_[0]->SetFormat(schema::Format_NCHW);
-  if (!is_image_out_) {
-    out_mem_type_ = OpenCLMemType::BUF;
+  out_ori_format_ = out_tensors_[0]->GetFormat();
+  in_tensors_[0]->SetFormat(op_format_);
+  out_tensors_[0]->SetFormat(op_format_);
+  if (out_mem_type_ == OpenCLMemType::BUF) {
+    out_ori_format_ = schema::Format_NCHW;
+    out_tensors_[0]->SetFormat(schema::Format_NCHW);
   }
+
   MS_LOG(DEBUG) << kernel_name << " Init Done!";
   return RET_OK;
 }
@@ -68,13 +73,24 @@ int TransposeOpenCLKernel::ReSize() { return RET_OK; }
 
 int TransposeOpenCLKernel::GetImageSize(size_t idx, std::vector<size_t> *img_size) {
   size_t im_dst_x, im_dst_y;
-  im_dst_x = UP_DIV(out_tensors_[0]->Height() * out_tensors_[0]->Width(), C4NUM);
-  im_dst_y = out_tensors_[0]->Channel();
-#ifdef ENABLE_FP16
-  size_t img_dtype = CL_HALF_FLOAT;
-#else
+  int n = out_tensors_[0]->shape()[0];
+  int h = out_tensors_[0]->shape()[1];
+  int w = out_tensors_[0]->shape()[2];
+  int c = out_tensors_[0]->shape()[3];
+  if (op_format_ == schema::Format_NHWC4) {
+    im_dst_x = w * UP_DIV(c, C4NUM);
+    im_dst_y = n * h;
+  } else if (op_format_ == schema::Format_NC4HW4) {
+    im_dst_x = w;
+    im_dst_y = n * UP_DIV(c, C4NUM) * h;
+  } else {
+    MS_LOG(ERROR) << "not support op format:" << EnumNameFormat(op_format_);
+    return RET_ERROR;
+  }
   size_t img_dtype = CL_FLOAT;
-#endif
+  if (enable_fp16_) {
+    img_dtype = CL_HALF_FLOAT;
+  }
   img_size->clear();
   std::vector<size_t> vec{im_dst_x, im_dst_y, img_dtype};
   *img_size = vec;
@@ -82,6 +98,7 @@ int TransposeOpenCLKernel::GetImageSize(size_t idx, std::vector<size_t> *img_siz
 }
 
 int TransposeOpenCLKernel::Run() {
+  // notice: input image2d size = {c/4, h * w}
   MS_LOG(DEBUG) << this->name() << " Running!";
   std::vector<int> shapex = in_tensors_[0]->shape();
   int h = shapex[1];
@@ -95,10 +112,17 @@ int TransposeOpenCLKernel::Run() {
 
   cl_int2 HW = {h * w, hw4};
   cl_int2 C = {c, c4};
-  ocl_runtime->SetKernelArg(kernel_, 0, in_tensors_[0]->Data());
-  ocl_runtime->SetKernelArg(kernel_, 1, out_tensors_[0]->Data());
-  ocl_runtime->SetKernelArg(kernel_, 2, HW);
-  ocl_runtime->SetKernelArg(kernel_, 3, C);
+  int arg_idx = 0;
+  ocl_runtime->SetKernelArg(kernel_, arg_idx++, in_tensors_[0]->Data());
+  if (out_mem_type_ == OpenCLMemType::BUF) {
+    ocl_runtime->SetKernelArg(kernel_, arg_idx++, out_tensors_[0]->Data(), lite::opencl::MemType::BUF);
+  } else {
+    ocl_runtime->SetKernelArg(kernel_, arg_idx++, out_tensors_[0]->Data());
+  }
+  ocl_runtime->SetKernelArg(kernel_, arg_idx++, HW);
+  ocl_runtime->SetKernelArg(kernel_, arg_idx++, C);
+  ocl_runtime->SetKernelArg(kernel_, arg_idx++, w);
+  ocl_runtime->SetKernelArg(kernel_, arg_idx++, h);
   ocl_runtime->RunKernel(kernel_, global, local, nullptr);
   return RET_OK;
 }

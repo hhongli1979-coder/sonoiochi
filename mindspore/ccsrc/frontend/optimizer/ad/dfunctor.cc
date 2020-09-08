@@ -302,6 +302,7 @@ void DFunctor::ReplaceEquivdout(const CNodePtr &cnode, const CNodePtr &cnode_mor
       auto inst = pynative::PynativeExecutor::GetInstance();
       inst->SaveOpForwardValue(input_value.second, input_value.first);
       auto input_value_node = NewValueNode(input_value.first);
+      input_value_node->set_has_new_value(true);
       manager->Replace(paras[i], input_value_node);
     }
   }
@@ -435,7 +436,7 @@ FuncGraphPtr DFunctor::KUserDefined(const FuncGraphPtr &primal) {
     FuncGraphPtr bprop_graph = bprop->second.func_graph();
     resources_->manager()->AddFuncGraph(bprop_graph);
 
-    if (bprop_graph->free_variables_nodes().size() != 0 || primal->free_variables_nodes().size() != 0) {
+    if (!bprop_graph->free_variables_nodes().empty() || !primal->free_variables_nodes().empty()) {
       MS_LOG(EXCEPTION) << "User defined Cell bprop " << primal->ToString() << " in scope "
                         << primal->output()->scope()->name() << " does not support Parameter data type.";
     }

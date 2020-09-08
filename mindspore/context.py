@@ -22,13 +22,15 @@ import threading
 from collections import namedtuple
 from types import FunctionType
 from mindspore import log as logger
-from mindspore._c_expression import MSContext
+from mindspore._c_expression import MSContext, ms_ctx_param
 from mindspore._checkparam import args_type_check
 from mindspore.parallel._auto_parallel_context import _set_auto_parallel_context, _get_auto_parallel_context, \
     _reset_auto_parallel_context
+from mindspore.parallel._ps_context import _set_ps_context, _get_ps_context, _reset_ps_context
 
 __all__ = ['GRAPH_MODE', 'PYNATIVE_MODE', 'set_context', 'get_context', 'set_auto_parallel_context',
-           'get_auto_parallel_context', 'reset_auto_parallel_context', 'ParallelMode']
+           'get_auto_parallel_context', 'reset_auto_parallel_context', 'ParallelMode', 'set_ps_context',
+           'get_ps_context', 'reset_ps_context']
 
 GRAPH_MODE = 0
 PYNATIVE_MODE = 1
@@ -157,156 +159,113 @@ class _Context:
             raise ValueError("Context handle is none in context!!!")
         return value
 
-    @property
-    def mode(self):
-        return self._context_handle.get_execution_mode()
+    def get_param(self, param):
+        return self._context_handle.get_param(param)
 
-    @mode.setter
-    def mode(self, mode):
+    def set_param(self, param, value):
+        self._context_handle.set_param(param, value)
+
+    def set_mode(self, mode):
         """
         Switch between Graph mode and PyNative mode.
 
         Args:
             mode (int): GRAPH_MODE or PYNATIVE_MODE.
         """
-        self._context_handle.set_execution_mode(mode)
         if mode == PYNATIVE_MODE:
             if self.enable_debug_runtime:
                 self.set_backend_policy("vm")
             self._context_switches.push(True, None)
-        else:
+        elif mode == GRAPH_MODE:
             if self.enable_debug_runtime:
                 self.set_backend_policy("ge")
             self._context_switches.push(False, None)
+        else:
+            raise ValueError(f'The execution mode {mode} is invalid!')
+        self.set_param(ms_ctx_param.mode, mode)
 
     def set_backend_policy(self, policy):
         success = self._context_handle.set_backend_policy(policy)
         if not success:
             raise RuntimeError("Backend policy must be one of ge, vm, ms.")
 
-    @property
-    def precompile_only(self):
-        return self._context_handle.get_precompile_only()
+    def set_save_graphs_path(self, save_graphs_path):
+        self.set_param(ms_ctx_param.save_graphs_path, _make_directory(save_graphs_path))
 
-    @precompile_only.setter
-    def precompile_only(self, precompile_only):
-        self._context_handle.set_precompile_only(precompile_only)
-
-    @property
-    def save_graphs(self):
-        return self._context_handle.get_save_graphs_flag()
-
-    @save_graphs.setter
-    def save_graphs(self, save_graphs_flag):
-        self._context_handle.set_save_graphs_flag(save_graphs_flag)
-
-    @property
-    def save_graphs_path(self):
-        return self._context_handle.get_save_graphs_path()
-
-    @save_graphs_path.setter
-    def save_graphs_path(self, save_graphs_path):
-        self._context_handle.set_save_graphs_path(
-            _make_directory(save_graphs_path))
-
-    @property
-    def device_target(self):
-        return self._context_handle.get_device_target()
-
-    @device_target.setter
-    def device_target(self, target):
-        success = self._context_handle.set_device_target(target)
-        if not success:
-            raise ValueError("Target device name is invalid!!!")
-        if self.enable_debug_runtime and self.device_target == "CPU":
+    def set_device_target(self, target):
+        valid_targets = ["CPU", "GPU", "Ascend", "Davinci"]
+        if not target in valid_targets:
+            raise ValueError(f"Target device name {target} is invalid! It must be one of {valid_targets}")
+        if target == "Davinci":
+            target = "Ascend"
+        self.set_param(ms_ctx_param.device_target, target)
+        if self.enable_debug_runtime and target == "CPU":
             self.set_backend_policy("vm")
 
-    @property
-    def device_id(self):
-        return self._context_handle.get_device_id()
-
-    @device_id.setter
-    def device_id(self, device_id):
+    def set_device_id(self, device_id):
         if device_id < 0 or device_id > 4095:
-            raise ValueError(
-                "Device id must be in [0, 4095], but got {}".format(device_id))
-        success = self._context_handle.set_device_id(device_id)
-        if not success:
-            raise RuntimeError("Device id set failed!!!")
+            raise ValueError(f"Device id must be in [0, 4095], but got {device_id}")
+        self.set_param(ms_ctx_param.device_id, device_id)
 
-    @property
-    def max_call_depth(self):
-        return self._context_handle.get_max_call_depth()
-
-    @max_call_depth.setter
-    def max_call_depth(self, max_call_depth):
+    def set_max_call_depth(self, max_call_depth):
         if max_call_depth <= 0:
-            raise ValueError(
-                "Max call depth must be greater than 0, but got {}".format(max_call_depth))
-        self._context_handle.set_max_call_depth(max_call_depth)
+            raise ValueError(f"Max call depth must be greater than 0, but got {max_call_depth}")
+        self.set_param(ms_ctx_param.max_call_depth, max_call_depth)
 
-    @property
-    def enable_auto_mixed_precision(self):
-        return self._context_handle.get_auto_mixed_precision_flag()
-
-    @enable_auto_mixed_precision.setter
-    def enable_auto_mixed_precision(self, enable_auto_mixed_precision):
-        self._context_handle.set_auto_mixed_precision_flag(
-            enable_auto_mixed_precision)
-
-    @property
-    def enable_reduce_precision(self):
-        return self._context_handle.get_enable_reduce_precision_flag()
-
-    @enable_reduce_precision.setter
-    def enable_reduce_precision(self, enable_reduce_precision):
-        self._context_handle.set_enable_reduce_precision_flag(
-            enable_reduce_precision)
-
-    @property
-    def enable_dump(self):
-        return self._context_handle.get_enable_dump()
-
-    @enable_dump.setter
-    def enable_dump(self, enable_dump):
-        self._context_handle.set_enable_dump(enable_dump)
-
-    @property
-    def save_dump_path(self):
-        return self._context_handle.get_save_dump_path()
-
-    @save_dump_path.setter
-    def save_dump_path(self, save_dump_path):
-        self._context_handle.set_save_dump_path(save_dump_path)
-
-    @property
-    def enable_profiling(self):
-        return self._context_handle.get_enable_profiling()
-
-    @enable_profiling.setter
-    def enable_profiling(self, flag):
-        self._context_handle.set_enable_profiling(flag)
-
-    @property
-    def profiling_options(self):
-        return self._context_handle.get_profiling_options()
-
-    @profiling_options.setter
-    def profiling_options(self, option):
+    def set_profiling_options(self, option):
         options = ["training_trace", "task_trace",
                    "task_trace:training_trace", "training_trace:task_trace", "op_trace"]
         if option not in options:
             raise ValueError("Profiling options must be in 'training_trace' 'task_trace' "
                              "'task_trace:training_trace' 'training_trace:task_trace' or 'op_trace'.")
-        self._context_handle.set_profiling_options(option)
+        self.set_param(ms_ctx_param.profiling_options, option)
 
-    @property
-    def enable_graph_kernel(self):
-        return self._context_handle.get_enable_graph_kernel()
+    def set_variable_memory_max_size(self, variable_memory_max_size):
+        if not _check_input_format(variable_memory_max_size):
+            raise ValueError("Context param variable_memory_max_size should be in correct format! Such as \"5GB\"")
+        if int(variable_memory_max_size[:-2]) >= _DEVICE_APP_MEMORY_SIZE:
+            raise ValueError("Context param variable_memory_max_size should be less than 31GB.")
+        variable_memory_max_size_ = variable_memory_max_size[:-2] + " * 1024 * 1024 * 1024"
+        graph_memory_max_size = _DEVICE_APP_MEMORY_SIZE - int(variable_memory_max_size[:-2])
+        graph_memory_max_size_ = str(graph_memory_max_size) + " * 1024 * 1024 * 1024"
+        self.set_param(ms_ctx_param.variable_memory_max_size, variable_memory_max_size_)
+        self.set_param(ms_ctx_param.graph_memory_max_size, graph_memory_max_size_)
 
-    @enable_graph_kernel.setter
-    def enable_graph_kernel(self, graph_kernel_switch_):
-        self._context_handle.set_enable_graph_kernel(graph_kernel_switch_)
+    def set_max_device_memory(self, max_device_memory):
+        if not _check_input_format(max_device_memory):
+            raise ValueError("Context param max_device_memory should be in correct format! Such as \"3.5GB\"")
+        max_device_memory_value = float(max_device_memory[:-2])
+        if max_device_memory_value == 0:
+            raise ValueError("Context param max_device_memory should be in correct format! Such as \"3.5GB\"")
+        self.set_param(ms_ctx_param.max_device_memory, max_device_memory_value)
+
+    def set_print_file_path(self, file_path):
+        """Add timestamp suffix to file name. Sets print file path."""
+        print_file_path = os.path.realpath(file_path)
+        if os.path.isdir(print_file_path):
+            raise IOError("Print_file_path should be file path, but got {}.".format(file_path))
+
+        if os.path.exists(print_file_path):
+            _path, _file_name = os.path.split(print_file_path)
+            path = _make_directory(_path)
+            file_name = _get_print_file_name(_file_name)
+            full_file_name = os.path.join(path, file_name)
+        else:
+            full_file_name = print_file_path
+        self.set_param(ms_ctx_param.print_file_path, full_file_name)
+
+    setters = {
+        'mode': set_mode,
+        'backend_policy': set_backend_policy,
+        'save_graphs_path': set_save_graphs_path,
+        'device_target': set_device_target,
+        'device_id': set_device_id,
+        'max_call_depth': set_max_call_depth,
+        'profiling_options': set_profiling_options,
+        'variable_memory_max_size': set_variable_memory_max_size,
+        'max_device_memory': set_max_device_memory,
+        'print_file_path': set_print_file_path
+    }
 
     @property
     def reserve_class_name_in_scope(self):
@@ -317,28 +276,6 @@ class _Context:
     def reserve_class_name_in_scope(self, reserve_class_name_in_scope):
         """Sets whether to save the network class name in the scope."""
         self._thread_local_info.reserve_class_name_in_scope = reserve_class_name_in_scope
-
-    @property
-    def variable_memory_max_size(self):
-        return None
-
-    @variable_memory_max_size.setter
-    def variable_memory_max_size(self, variable_memory_max_size):
-        if not check_input_format(variable_memory_max_size):
-            raise ValueError(
-                "Context param variable_memory_max_size should be in correct format! Such as \"5GB\"")
-        if int(variable_memory_max_size[:-2]) >= _DEVICE_APP_MEMORY_SIZE:
-            raise ValueError(
-                "Context param variable_memory_max_size should be less than 31GB.")
-        variable_memory_max_size_ = variable_memory_max_size[:-
-                                                             2] + " * 1024 * 1024 * 1024"
-        graph_memory_max_size = _DEVICE_APP_MEMORY_SIZE - \
-            int(variable_memory_max_size[:-2])
-        graph_memory_max_size_ = str(
-            graph_memory_max_size) + " * 1024 * 1024 * 1024"
-        self._context_handle.set_variable_memory_max_size(
-            variable_memory_max_size_)
-        self._context_handle.set_graph_memory_max_size(graph_memory_max_size_)
 
     @property
     def enable_ge(self):
@@ -353,56 +290,8 @@ class _Context:
         thread_info = self._thread_local_info
         thread_info.debug_runtime = enable
 
-    @property
-    def check_bprop(self):
-        return self._context_handle.get_check_bprop_flag()
 
-    @check_bprop.setter
-    def check_bprop(self, check_bprop_flag):
-        self._context_handle.set_check_bprop_flag(check_bprop_flag)
-
-    @property
-    def max_device_memory(self):
-        return self._context_handle.get_max_device_memory()
-
-    @max_device_memory.setter
-    def max_device_memory(self, max_device_memory):
-        if not check_input_format(max_device_memory):
-            raise ValueError("Context param max_device_memory should be in correct format! Such as \"3.5GB\"")
-        max_device_memory_value = float(max_device_memory[:-2])
-        if max_device_memory_value == 0:
-            raise ValueError("Context param max_device_memory should be in correct format! Such as \"3.5GB\"")
-        self._context_handle.set_max_device_memory(max_device_memory_value)
-
-    @property
-    def print_file_path(self):
-        return None
-
-    @print_file_path.setter
-    def print_file_path(self, file_path):
-        """Add timestamp suffix to file name. Sets print file path."""
-        print_file_path = os.path.realpath(file_path)
-        if os.path.isdir(print_file_path):
-            raise IOError("Print_file_path should be file path, but got {}.".format(file_path))
-
-        if os.path.exists(print_file_path):
-            _path, _file_name = os.path.split(print_file_path)
-            path = _make_directory(_path)
-            file_name = _get_print_file_name(_file_name)
-            full_file_name = os.path.join(path, file_name)
-        else:
-            full_file_name = print_file_path
-        self._context_handle.set_print_file_path(full_file_name)
-
-    @property
-    def enable_sparse(self):
-        return self._context_handle.get_enable_sparse()
-
-    @enable_sparse.setter
-    def enable_sparse(self, enable_sparse):
-        self._context_handle.set_enable_sparse(enable_sparse)
-
-def check_input_format(x):
+def _check_input_format(x):
     import re
     pattern = r'[1-9][0-9]*(\.)?[0-9]*GB|0\.[0-9]*GB'
     result = re.match(pattern, x)
@@ -436,9 +325,10 @@ def _context():
     return _k_context
 
 
-@args_type_check(device_num=int, global_rank=int, mirror_mean=bool, cast_before_mirror=bool, parallel_mode=str,
+@args_type_check(device_num=int, global_rank=int, gradients_mean=bool, gradient_fp32_sync=bool, parallel_mode=str,
                  auto_parallel_search_mode=str, parameter_broadcast=bool, strategy_ckpt_load_file=str,
-                 strategy_ckpt_save_file=str, full_batch=bool, enable_parallel_optimizer=bool)
+                 strategy_ckpt_save_file=str, full_batch=bool, enable_parallel_optimizer=bool,
+                 all_reduce_fusion_config=list)
 def set_auto_parallel_context(**kwargs):
     """
     Set auto parallel context.
@@ -454,11 +344,11 @@ def set_auto_parallel_context(**kwargs):
     Args:
         device_num (int): Available device number, the value must be in [1, 4096]. Default: 1.
         global_rank (int): Global rank id, the value must be in [0, 4095]. Default: 0.
-        mirror_mean (bool): Whether to perform mean operator after all-reduce of mirror.
-                     "stand_alone" do not support mirror_mean. Default: False.
-        cast_before_mirror (bool): Insert Mirror Op after the cast if this flag is True.
+        gradients_mean (bool): Whether to perform mean operator after all-reduce of mirror.
+                     "stand_alone" do not support gradients_mean. Default: False.
+        gradient_fp32_sync (bool): Gradients allreduce by fp32 even though gradients is fp16 if this flag is True..
                      "stand_alone", "data_parallel" and "hybrid_parallel" do not support
-                     cast_before_mirror. Default: True.
+                     gradient_fp32_sync. Default: True.
         parallel_mode (str): There are five kinds of parallel modes, "stand_alone", "data_parallel",
                      "hybrid_parallel", "semi_auto_parallel" and "auto_parallel". Default: "stand_alone".
 
@@ -484,10 +374,9 @@ def set_auto_parallel_context(**kwargs):
         strategy_ckpt_load_file (str): The path to load parallel strategy checkpoint. Default: ''
         strategy_ckpt_save_file (str): The path to save parallel strategy checkpoint. Default: ''
         full_batch (bool): Whether to load the whole batch on each device. Default: False.
-        enable_parallel_optimizer(bool): This is a developing feature, which shards the weight update  computation in
+        enable_parallel_optimizer (bool): This is a developing feature, which shards the weight update  computation in
                        data parallel training in the benefit of time and memory saving.
-        max_call_depth(int): Specify the function call depth limit. Default: 1000.
-
+        all_reduce_fusion_config (list): Set allreduce fusion strategy by parameters indices.
 
     Raises:
         ValueError: If input key is not attribute in auto parallel context.
@@ -495,13 +384,12 @@ def set_auto_parallel_context(**kwargs):
     Examples:
         >>> context.set_auto_parallel_context(device_num=8)
         >>> context.set_auto_parallel_context(global_rank=0)
-        >>> context.set_auto_parallel_context(mirror_mean=True)
-        >>> context.set_auto_parallel_context(cast_before_mirror=False)
+        >>> context.set_auto_parallel_context(gradients_mean=True)
+        >>> context.set_auto_parallel_context(gradient_fp32_sync=False)
         >>> context.set_auto_parallel_context(parallel_mode="auto_parallel")
         >>> context.set_auto_parallel_context(parameter_broadcast=False)
         >>> context.set_auto_parallel_context(strategy_ckpt_load_file="./strategy_stage1.ckpt")
         >>> context.set_auto_parallel_context(strategy_ckpt_save_file="./strategy_stage1.ckpt")
-        >>> context.set_auto_parallel_context(max_call_depth=80)
     """
     _set_auto_parallel_context(**kwargs)
 
@@ -528,8 +416,8 @@ def reset_auto_parallel_context():
 
     - device_num: 1.
     - global_rank: 0.
-    - mirror_mean: False.
-    - cast_before_mirror: True.
+    - gradients_mean: False.
+    - gradient_fp32_sync: True.
     - parallel_mode: "stand_alone".
     - parameter_broadcast: False.
     - strategy_ckpt_load_file: "".
@@ -603,6 +491,7 @@ def set_context(**kwargs):
             a file by default, and turn off printing to the screen. If the file already exists, add a timestamp
             suffix to the file.
         enable_sparse (bool): Whether to enable sparsity feature. Default: False.
+        max_call_depth(int): Specify the function call depth limit. Default: 1000.
 
     Raises:
         ValueError: If input key is not an attribute in context.
@@ -623,11 +512,20 @@ def set_context(**kwargs):
         >>> context.set_context(enable_profiling=True, profiling_options="training_trace")
         >>> context.set_context(max_device_memory="3.5GB")
         >>> context.set_context(print_file_path="print.pb")
+        >>> context.set_context(max_call_depth=80)
     """
+    ctx = _context()
     for key, value in kwargs.items():
-        if not hasattr(_context(), key):
-            raise ValueError("Set context keyword %s is not recognized!" % key)
-        setattr(_context(), key, value)
+        if hasattr(ctx, key):
+            setattr(ctx, key, value)
+            continue
+        if key in ctx.setters:
+            ctx.setters[key](ctx, value)
+            continue
+        if key in ms_ctx_param.__members__:
+            ctx.set_param(ms_ctx_param.__members__[key], value)
+            continue
+        raise ValueError("Set context keyword %s is not recognized!" % key)
 
 
 def get_context(attr_key):
@@ -643,10 +541,13 @@ def get_context(attr_key):
     Raises:
         ValueError: If input key is not an attribute in context.
     """
-    if not hasattr(_context(), attr_key):
-        raise ValueError(
-            "Get context keyword %s is not recognized!" % attr_key)
-    return getattr(_context(), attr_key)
+    ctx = _context()
+    if hasattr(ctx, attr_key):
+        return getattr(ctx, attr_key)
+    if attr_key in ms_ctx_param.__members__:
+        return ctx.get_param(ms_ctx_param.__members__[attr_key])
+    raise ValueError("Get context keyword %s is not recognized!" % attr_key)
+
 
 class ParallelMode:
     """
@@ -670,3 +571,58 @@ class ParallelMode:
     SEMI_AUTO_PARALLEL = "semi_auto_parallel"
     AUTO_PARALLEL = "auto_parallel"
     MODE_LIST = [STAND_ALONE, DATA_PARALLEL, HYBRID_PARALLEL, SEMI_AUTO_PARALLEL, AUTO_PARALLEL]
+
+@args_type_check(enable_ps=bool)
+def set_ps_context(**kwargs):
+    """
+    Set parameter server training mode context.
+
+    Note:
+        Some other environment variables should also be set for parameter server training mode.
+        These environment variables are listed below:
+        MS_SERVER_NUM  # Server number
+        MS_WORKER_NUM  # Worker number
+        MS_SCHED_HOST  # Scheduler IP address
+        MS_SCHED_PORT  # Scheduler port
+        MS_ROLE        # The role of this process:
+                         MS_SCHED represents the scheduler,
+                         MS_WORKER represents the worker,
+                         MS_PSERVER represents the Server
+
+
+    Args:
+        enable_ps (bool): Whether to enable parameter server training mode.
+                          Only after enable_ps is set True, the environment variables will be effective.
+                          Default: False.
+
+    Raises:
+        ValueError: If input key is not the attribute in parameter server training mode context.
+
+    Examples:
+        >>> context.set_ps_context(enable_ps=True)
+    """
+    _set_ps_context(**kwargs)
+
+
+def get_ps_context(attr_key):
+    """
+    Get parameter server training mode context attribute value according to the key.
+
+    Args:
+        attr_key (str): The key of the attribute.
+
+    Returns:
+        Returns attribute value according to the key.
+
+    Raises:
+        ValueError: If input key is not attribute in auto parallel context.
+    """
+    return _get_ps_context(attr_key)
+
+def reset_ps_context():
+    """
+    Reset parameter server training mode context attributes to the default values:
+
+    - enable_ps: False.
+    """
+    _reset_ps_context()

@@ -36,7 +36,7 @@ class Scheduler {
   kernel::LiteKernel *ScheduleNode(const std::vector<tensor::Tensor *> &in_tensors,
                                    const std::vector<tensor::Tensor *> &out_tensors,
                                    const mindspore::lite::PrimitiveC *primitive,
-                                   const schema::CNode *cnode);
+                                   const Model::Node *cnode);
 
  private:
   int InitOp2Kernel(const lite::Model *model, std::vector<tensor::Tensor *> *tensors,
@@ -47,6 +47,7 @@ class Scheduler {
   void ConstructSubgraphs(std::vector<kernel::LiteKernel *> *kernels);
 
   kernel::LiteKernel *CreateSubKernel(const std::vector<kernel::LiteKernel *> &kernels, kernel::KERNEL_ARCH arch);
+  TypeId GetFirstFp32Fp16OrInt8Type(const std::vector<tensor::Tensor *> &in_tensors);
   void SetKernelTensorDataType(kernel::LiteKernel *kernel);
 
  protected:

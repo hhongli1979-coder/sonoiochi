@@ -34,6 +34,7 @@ namespace mindspore::kernel {
 
 int MatMulOpenCLKernel::Init() {
   std::string kernel_name = "MatMul";
+  kernel_name += "_" + std::string(EnumNameFormat(op_format_));
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
   enable_fp16_ = ocl_runtime->GetFp16Enable();
 #ifdef PROGRAM_WITH_IL
@@ -46,6 +47,10 @@ int MatMulOpenCLKernel::Init() {
   ocl_runtime->BuildKernel(kernel_, program_name, kernel_name, build_options);
 #endif
   int ci, co;
+  if (in_tensors_[1]->shape().size() != 2) {
+    MS_LOG(ERROR) << "matmul do not support input shape size=" << in_tensors_[1]->shape().size();
+    return RET_ERROR;
+  }
   if (in_tensors_[1]->shape().size() == 2) {
     ci = in_tensors_[1]->shape()[1];
     co = in_tensors_[1]->shape()[0];
@@ -58,15 +63,9 @@ int MatMulOpenCLKernel::Init() {
   sizeCO = {co, UP_DIV(co, C4NUM)};
   PadWeight();
   in_ori_format_ = in_tensors_[0]->GetFormat();
-  in_tensors_[0]->SetFormat(schema::Format_NHWC4);
   out_ori_format_ = out_tensors_[0]->GetFormat();
-  out_tensors_[0]->SetFormat(schema::Format_NHWC4);
-  if (out_tensors_[0]->shape().size() == 2) {
-    out_ori_format_ = schema::Format_NC;
-    out_tensors_[0]->SetFormat(schema::Format_NC4);
-    in_ori_format_ = schema::Format_NC;
-    in_tensors_[0]->SetFormat(schema::Format_NC4);
-  }
+  in_tensors_[0]->SetFormat(op_format_);
+  out_tensors_[0]->SetFormat(op_format_);
   MS_LOG(DEBUG) << kernel_name << " Init Done!";
   return RET_OK;
 }
@@ -76,7 +75,7 @@ int MatMulOpenCLKernel::ReSize() { return RET_OK; }
 void MatMulOpenCLKernel::PadWeight() {
   auto allocator = lite::opencl::OpenCLRuntime::GetInstance()->GetAllocator();
 
-  size_t dtype_size = enable_fp16_ ? sizeof(float16_t) : sizeof(float);
+  size_t dtype_size = enable_fp16_ ? sizeof(int16_t) : sizeof(float);
   padWeight_ = allocator->Malloc(sizeCI.s[1] * sizeCO.s[1] * C4NUM * C4NUM * dtype_size);
   padWeight_ = allocator->MapBuffer(padWeight_, CL_MAP_WRITE, nullptr, true);
   memset(padWeight_, 0x00, sizeCI.s[1] * sizeCO.s[1] * C4NUM * C4NUM * dtype_size);
@@ -143,8 +142,16 @@ void MatMulOpenCLKernel::PadWeight() {
 
 int MatMulOpenCLKernel::GetImageSize(size_t idx, std::vector<size_t> *img_size) {
   size_t im_dst_x, im_dst_y;
-  im_dst_x = sizeCO.s[1];
-  im_dst_y = 1;
+  if (op_format_ == schema::Format_NHWC4) {
+    im_dst_x = sizeCO.s[1];
+    im_dst_y = 1;
+  } else if (op_format_ == schema::Format_NC4HW4) {
+    im_dst_x = 1;
+    im_dst_y = sizeCO.s[1];
+  } else {
+    MS_LOG(ERROR) << "not support op format:" << EnumNameFormat(op_format_);
+    return RET_ERROR;
+  }
   size_t img_dtype = CL_FLOAT;
   if (enable_fp16_) {
     img_dtype = CL_HALF_FLOAT;
@@ -164,7 +171,7 @@ int MatMulOpenCLKernel::Run() {
   int arg_count = 0;
   ocl_runtime->SetKernelArg(kernel_, arg_count++, in_tensors_[0]->Data());
   ocl_runtime->SetKernelArg(kernel_, arg_count++, padWeight_, lite::opencl::MemType::BUF);
-  ocl_runtime->SetKernelArg(kernel_, arg_count++, bias_, lite::opencl::MemType::BUF);
+  ocl_runtime->SetKernelArg(kernel_, arg_count++, bias_);
   ocl_runtime->SetKernelArg(kernel_, arg_count++, out_tensors_[0]->Data());
   ocl_runtime->SetKernelArg(kernel_, arg_count++, sizeCI);
   ocl_runtime->SetKernelArg(kernel_, arg_count++, sizeCO);

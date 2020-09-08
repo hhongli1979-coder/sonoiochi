@@ -28,7 +28,6 @@ using mindspore::lite::Context;
 using mindspore::schema::PrimitiveType_Abs;
 using mindspore::schema::PrimitiveType_Ceil;
 using mindspore::schema::PrimitiveType_Cos;
-using mindspore::schema::PrimitiveType_Exp;
 using mindspore::schema::PrimitiveType_Floor;
 using mindspore::schema::PrimitiveType_Log;
 using mindspore::schema::PrimitiveType_LogicalNot;
@@ -37,6 +36,7 @@ using mindspore::schema::PrimitiveType_Rsqrt;
 using mindspore::schema::PrimitiveType_Sin;
 using mindspore::schema::PrimitiveType_Sqrt;
 using mindspore::schema::PrimitiveType_Square;
+static constexpr int kPerTensor = 1;
 
 namespace mindspore::kernel {
 class ArithmeticSelfCPUKernel : public LiteKernel {
@@ -53,9 +53,6 @@ class ArithmeticSelfCPUKernel : public LiteKernel {
         break;
       case PrimitiveType_Cos:
         arithmeticSelf_run_ = ElementCos;
-        break;
-      case PrimitiveType_Exp:
-        arithmeticSelf_run_ = ElementExp;
         break;
       case PrimitiveType_Log:
         arithmeticSelf_run_ = ElementLog;

@@ -32,14 +32,14 @@ class BNGradInput : public PrimitiveC {
   BNGradInput() = default;
   explicit BNGradInput(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
   void SetEps(float eps);
-  void SetChannels(int channels);
+  void SetMomentum(float momentum);
+  int UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) override;
 #else
   BNGradInput() = default;
-
   int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
 #endif
   float GetEps() const;
-  int GetChannels() const;
+  float GetMomentum() const;
 };
 }  // namespace lite
 }  // namespace mindspore
