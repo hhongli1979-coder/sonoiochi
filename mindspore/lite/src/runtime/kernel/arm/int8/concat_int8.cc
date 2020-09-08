@@ -100,9 +100,9 @@ int ConcatInt8CPUKernel::Run() {
   concat_param_->count_unit_ = count_unit_;
 
   for (int i = 0; i < input_num; i++) {
-    input_data_[i] = static_cast<int8_t *>(in_tensors_.at(i)->Data());
+    input_data_[i] = static_cast<int8_t *>(in_tensors_.at(i)->MutableData());
   }
-  output_data_ = reinterpret_cast<int8_t *>(out_tensors_.at(0)->Data());
+  output_data_ = reinterpret_cast<int8_t *>(out_tensors_.at(0)->MutableData());
 
   ret = ParallelLaunch(THREAD_POOL_DEFAULT, ConcatInt8Run, this, thread_count_);
 

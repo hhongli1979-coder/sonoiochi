@@ -27,7 +27,7 @@
 #include <vector>
 #include <fstream>
 #include "schema/inner/model_generated.h"
-#include "src/ir/tensor.h"
+#include "src/tensor.h"
 #include "tools/anf_exporter/anf_exporter.h"
 #include "tools/converter/quantizer/quantize_util.h"
 #include "utils/log_adapter.h"
@@ -528,9 +528,8 @@ STATUS PostTrainingQuantizer::DoWeightQuant(AnfNodePtr weight, std::shared_ptr<P
     MS_LOG(ERROR) << weight->fullname_with_scope() << " can not get value";
     return RET_ERROR;
   }
-  auto status =
-    QuantFilter<int8_t>(paramValue, primitive_c, QuantType_PostTraining, quant_max,
-      quant_min, bit_num, perchanel, depthwise);
+  auto status = QuantFilter<int8_t>(paramValue, primitive_c, QuantType_PostTraining, quant_max, quant_min, bit_num,
+                                    perchanel, depthwise);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "QuantFilter failed: " << status;
     return status;
@@ -955,7 +954,7 @@ STATUS PostTrainingQuantizer::DoQuantize(FuncGraphPtr funcGraph) {
   auto model = lite::Model::Import(content, size);
 
   Context ctx;
-  ctx.device_ctx_.type = DT_CPU;
+  ctx.device_type_ = DT_CPU;
   ctx.thread_num_ = calibrator_->GetThreadNum();
   ctx.cpu_bind_mode_ = MID_CPU;
 
