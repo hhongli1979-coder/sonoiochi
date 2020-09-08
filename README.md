@@ -201,7 +201,7 @@ currently the containerized build options are supported as follows:
     ```
 
 If you want to learn more about the building process of MindSpore docker images,
-please check out [docker](docker/README.md) repo for the details.
+please check out [docker](docker/README.md) repo for the details. 
 
 ## Quickstart
 
