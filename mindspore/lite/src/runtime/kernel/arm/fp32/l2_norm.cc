@@ -28,9 +28,25 @@ using mindspore::schema::PrimitiveType_L2Norm;
 
 namespace mindspore::kernel {
 int L2NormCPUKernel::Init() {
+  if (!InferShapeDone()) {
+    return RET_OK;
+  }
+  return ReSize();
+}
+
+int L2NormCPUKernel::ReSize() {
   l2_norm_param_->data_num_ = in_tensors_.at(kInputIndex)->DataSize();
   auto shape = in_tensors_.at(kInputIndex)->shape();
+
+  if (l2_norm_param_->shape_ != nullptr) {
+    free(l2_norm_param_->shape_);
+    l2_norm_param_->shape_ = nullptr;
+  }
   l2_norm_param_->shape_ = reinterpret_cast<int *>(malloc(shape.size() * sizeof(int)));
+  if (l2_norm_param_->shape_ == nullptr) {
+    MS_LOG(ERROR) << "Malloc data failed";
+    return RET_ERROR;
+  }
   l2_norm_param_->shape_num_ = shape.size();
   for (size_t i = 0; i < shape.size(); i++) {
     l2_norm_param_->shape_[i] = shape[i];
