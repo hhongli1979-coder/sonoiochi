@@ -32,7 +32,7 @@ class BNGradCPUKernel : public LiteKernel {
                                 const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx,
                                 const mindspore::lite::PrimitiveC *primitive)
       : LiteKernel(parameter, inputs, outputs, ctx, primitive) {}
-  ~BNGradCPUKernel() override { delete workspace; }
+  ~BNGradCPUKernel() override { delete [] workspace; }
 
   int Init() override;
   int ReSize() override;
