@@ -213,6 +213,10 @@ Status DeviceQueueOp::SendDataToGPU() {
           }
           is_open = true;
         }
+        if (stop_send_) {
+          is_break_loop = true;
+          break;
+        }
         RETURN_IF_NOT_OK(RetryPushGPUData(data_size, curr_row, handle));
         total_batch++;
       }
