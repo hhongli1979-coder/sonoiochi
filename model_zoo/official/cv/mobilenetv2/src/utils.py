@@ -63,7 +63,7 @@ def set_context(config):
                             device_id=config.device_id, save_graphs=False)
     elif config.platform == "GPU":
         context.set_context(mode=context.GRAPH_MODE,
-                            device_target=args_opt.platform, save_graphs=False)
+                            device_target=config.platform, save_graphs=False)
 
 def config_ckpoint(config, lr, step_size):
     cb = None
