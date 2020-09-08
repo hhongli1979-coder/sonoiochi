@@ -132,6 +132,5 @@ int PoolingGrad::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<t
   grad_output->SetFormat(input->GetFormat());
   return RET_OK;
 }
-
 }  // namespace lite
 }  // namespace mindspore

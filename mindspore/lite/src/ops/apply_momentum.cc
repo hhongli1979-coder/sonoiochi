@@ -16,8 +16,6 @@
 #include "src/ops/apply_momentum.h"
 namespace mindspore {
 namespace lite {
-
-
 #ifdef PRIMITIVE_WRITEABLE
 
 #else

@@ -143,6 +143,5 @@ int Conv2DGradInput::InferShape(std::vector<tensor::Tensor *> inputs, std::vecto
 
   return RET_OK;
 }
-
 }  // namespace lite
 }  // namespace mindspore
