@@ -237,7 +237,8 @@ int StridedSlice::InferShape(std::vector<lite::Tensor *> inputs, std::vector<lit
     if (i < ndim_ && new_axis_mask_.at(i)) {
       output_shape.at(i) = 1;
     } else {
-      output_shape.at(i) = (ends_.at(i) - begins_.at(i)) / strides_.at(i);
+      output_shape.at(i) = ends_.at(i) > 0 ? (ends_.at(i) - begins_.at(i)) / strides_.at(i)
+                           : (input_shape.at(i) + ends_.at(i) - begins_.at(i)) % input_shape.at(i) / strides_.at(i);
     }
   }
 
