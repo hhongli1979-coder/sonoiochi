@@ -164,12 +164,15 @@ int ConvolutionWinogradCPUKernel::InitWeightBias() {
     MS_LOG(ERROR) << "Malloc transform matrices failed.";
     return ret;
   }
-
-  CookToomFilter(matrix_a_, matrix_at_, matrix_b_, matrix_bt_, matrix_g, matrix_gt, 0.5f, output_unit_, kernel_unit_);
-  matrices_[0] = matrix_a_;
-  matrices_[1] = matrix_at_;
-  matrices_[2] = matrix_b_;
-  matrices_[3] = matrix_bt_;
+  float matrix_a[64];
+  float matrix_at[64];
+  float matrix_b[64];
+  float matrix_bt[64];
+  CookToomFilter(matrix_a, matrix_at, matrix_b, matrix_bt, matrix_g, matrix_gt, 1.0f, output_unit_, kernel_unit_);
+//  matrices_[0] = matrix_a_;
+//  matrices_[1] = matrix_at_;
+//  matrices_[2] = matrix_b_;
+//  matrices_[3] = matrix_bt_;
 
   auto weight_data = reinterpret_cast<float *>(filter_tensor->Data());
   ret = WinogradFilterTransform(weight_data, matrix_g, matrix_gt, oc_block);
@@ -252,6 +255,17 @@ int ConvolutionWinogradCPUKernel::ConfigInputOutput() {
   auto output_tensor = out_tensors_.at(kOutputIndex);
   output_tensor->SetFormat(schema::Format_NHWC);
 
+  in_func_ = GetInputTransFunc(input_unit_);
+  if (in_func_ == nullptr) {
+    MS_LOG(ERROR) << "in_func_ is null.";
+    return RET_ERROR;
+  }
+  out_func_ = GetOutputTransFunc(input_unit_, output_unit_);
+  if (out_func_ == nullptr) {
+    MS_LOG(ERROR) << "out_func_ is null.";
+    return RET_ERROR;
+  }
+
   // #ifdef ENABLE_ARM32
   //   gemm_func_ = IndirectGemmFp32_8x4;
   // #else
@@ -323,7 +337,7 @@ int ConvolutionWinogradCPUKernel::RunImpl(int task_id) {
     return RET_ERROR;
   }
   ConvWinogardFp32(reinterpret_cast<float *>(nhwc4_input_), trans_weight_, reinterpret_cast<const float *>(bias_data_),
-                   tmp_buffer_address_list_, task_id, conv_param_, matrices_, gemm_func_);
+                   tmp_buffer_address_list_, task_id, conv_param_, in_func_, out_func_, matrices_, gemm_func_);
   return RET_OK;
 }
 

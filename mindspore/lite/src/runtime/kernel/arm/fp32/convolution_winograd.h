@@ -89,6 +89,8 @@ class ConvolutionWinogradCPUKernel : public ConvolutionBaseCPUKernel {
   float *trans_weight_ = nullptr;
   TmpBufferAddress tmp_buffer_address_list_[5];
   Matrices matrices_[4];
+  InputTransFunc in_func_;
+  OutputTransFunc out_func_;
   GEMM_FUNC_FP32 gemm_func_ = nullptr;
 };
 

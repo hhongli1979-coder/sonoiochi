@@ -33,12 +33,12 @@ extern "C" {
 #endif
 // for fp32 winograd input/output transform
 void WinogradInputTransform(const float *input_data, float *trans_input, float *tmp_data, int cal_num,
-                            int out_tile_index, int out_w_block_num, ConvParameter *conv_param, float *matrix_b,
-                            float *matrix_bt);
+                            int out_tile_index, int out_w_block_num, ConvParameter *conv_param, InputTransFunc func,
+                            float *matrix_b, float *matrix_bt);
 
 void WinogradOutputTransform(const float *gemm_out, float *tmp_out_data, const float *bias_data, int cal_num,
-                             int out_tile_index, int output_unit_num, ConvParameter *conv_param, float *matrix_a,
-                             float *matrix_at);
+                             int out_tile_index, int output_unit_num, ConvParameter *conv_param, OutputTransFunc func,
+                             float *matrix_a, float *matrix_at);
 
 // for fp32 convolution 3x3 filter/input/output transform
 void Conv3x3Fp32InputUnit(const float *tmp_data, float *trans_input_data, size_t step);

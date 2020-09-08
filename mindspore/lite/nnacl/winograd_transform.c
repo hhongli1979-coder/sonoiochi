@@ -18,8 +18,8 @@
 
 // fp32 conv winograd
 void WinogradInputTransform(const float *input_data, float *trans_input, float *tmp_data, int cal_num,
-                            int out_tile_index, int out_w_block_num, ConvParameter *conv_param, float *matrix_b,
-                            float *matrix_bt) {
+                            int out_tile_index, int out_w_block_num, ConvParameter *conv_param, InputTransFunc func,
+                            float *matrix_b, float *matrix_bt) {
   int input_unit = conv_param->input_unit_;
   int output_unit = conv_param->output_unit_;
   int in_channel = conv_param->input_channel_;
@@ -31,6 +31,7 @@ void WinogradInputTransform(const float *input_data, float *trans_input, float *
   if (out_w_block_num == 0) {
     return;
   }
+
   for (int c = 0; c < cal_num; c++) {  // actual tiled number
     int src_x_s = (out_tile_index % out_w_block_num) * output_unit - pad_w;
     int src_y_s = (out_tile_index / out_w_block_num) * output_unit - pad_h;
@@ -70,15 +71,16 @@ void WinogradInputTransform(const float *input_data, float *trans_input, float *
       int dst_ic4_offset = dst_plane_offset + ic * C4NUM;
       size_t dst_step = C12NUM * ic4 * C4NUM;
       float *trans_input_ptr = trans_input + dst_ic4_offset;
-      GeneralInputTransformUnit(tmp_data, trans_input_ptr, matrix_b, matrix_bt, C4NUM, dst_step, input_unit);
+      func(tmp_data, trans_input_ptr, C4NUM, dst_step);
+      //      GeneralInputTransformUnit(tmp_data, trans_input_ptr, matrix_b, matrix_bt, C4NUM, dst_step, input_unit);
     }
     out_tile_index++;
   }  // cal_tile_num loop
 }
 
 void WinogradOutputTransform(const float *gemm_out, float *tmp_out_data, const float *bias_data, int cal_num,
-                             int out_tile_index, int output_unit_num, ConvParameter *conv_param, float *matrix_a,
-                             float *matrix_at) {
+                             int out_tile_index, int output_unit_num, ConvParameter *conv_param, OutputTransFunc func,
+                             float *matrix_a, float *matrix_at) {
   int output_unit = conv_param->output_unit_;
   int output_w = conv_param->output_w_;
   int output_h = conv_param->output_h_;
@@ -106,8 +108,9 @@ void WinogradOutputTransform(const float *gemm_out, float *tmp_out_data, const f
       const float *src_ptr = gemm_out + src_oc4_offset;
       const float *bias_ptr = bias_data + j * C4NUM;
       float *dst_ptr = tmp_out_data + dst_oc4_offset;
-      GeneralOutputTransformUnit(src_ptr, dst_ptr, bias_ptr, matrix_a, matrix_at, C8NUM,
-                                 output_w_unit_block * output_unit, input_unit, output_unit);
+      func(src_ptr, dst_ptr, bias_ptr, C8NUM, output_w_unit_block * output_unit);
+//      GeneralOutputTransformUnit(src_ptr, dst_ptr, bias_ptr, matrix_a, matrix_at, C8NUM,
+//                                 output_w_unit_block * output_unit, input_unit, output_unit);
     }
     out_tile_index++;
   }
