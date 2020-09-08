@@ -465,7 +465,7 @@ void replaceExt(const std::string &src, std::string *dst) {
   *dst = src.substr(0, src.find_last_of('.')) + ".emb";
 }
 
-int32_t runEffNet(mindspore::session::TrainSession *session, const std::string &in, const std::string &out) {
+int32_t runEffNet(mindspore::lite::LiteSession *session, const std::string &in, const std::string &out) {
   // setup input
   auto inputs = session->GetInputs();
   // ASSERT_EQ(inputs.size(), 1);
@@ -484,7 +484,7 @@ int32_t runEffNet(mindspore::session::TrainSession *session, const std::string &
   session->RunGraph();
 
   // compare outputs
-  auto outputs = session->GetOutputs();
+  auto outputs = session->GetOutputMapByNode();
   auto output = ((outputs.begin())->second);
   float *output_data = reinterpret_cast<float *>(output.at(0)->MutableData());
 
@@ -503,13 +503,14 @@ TEST_F(NetworkTest, efficient_net) {
   context->thread_num_ = 1;
 
 
-  auto session = new mindspore::session::TrainSession();
+  //auto session = new mindspore::session::TrainSession();
+  auto session = new mindspore::lite::LiteSession();
   ASSERT_NE(session, nullptr);
   auto ret = session->Init(context);
   ASSERT_EQ(lite::RET_OK, ret);
   ret = session->CompileGraph(model);
   ASSERT_EQ(lite::RET_OK, ret);
-  session->eval();
+  // session->eval();
 
 #if 0
   std::string path = "/opt/share/MiniBinEmbDataset/";
