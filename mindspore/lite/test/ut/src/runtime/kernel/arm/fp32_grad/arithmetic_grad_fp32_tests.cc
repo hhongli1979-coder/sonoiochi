@@ -31,7 +31,7 @@ ArithmeticParameter* PopulateArithmeticParameter(mindspore::schema::PrimitiveTyp
                                                  std::vector<lite::tensor::Tensor *> inputs,
                                                  std::vector<lite::tensor::Tensor *> outputs) {
 
-  ArithmeticParameter *arithmetic_param = new (std::nothrow) ArithmeticParameter();
+  ArithmeticParameter *arithmetic_param = static_cast<ArithmeticParameter *>(malloc(sizeof(ArithmeticParameter)));
   if (arithmetic_param == nullptr) {
     MS_LOG(ERROR) << "new ArithmeticParameter failed.";
     return nullptr;
