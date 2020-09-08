@@ -190,6 +190,7 @@ class ExpCost : public OperatorCost {
 using LogCost = ExpCost;
 using CosCost = ExpCost;
 using ACosCost = ExpCost;
+using ConcatCost = ExpCost;
 
 
 //***** the following cost use the x and don't use out with one input**************
