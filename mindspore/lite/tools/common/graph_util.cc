@@ -415,10 +415,10 @@ NodeIter InsertNodeBefore(schema::MetaGraphT *graphT, NodeIter existNodeIter, si
       return graphT->nodes.end();
     }
     toAddNode->inputIndex.clear();
-    toAddNode->inputIndex.push_back(toAddTensorIdx);
+    toAddNode->inputIndex.push_back(preTensorIdx);
     toAddNode->outputIndex.clear();
-    toAddNode->outputIndex.push_back(preTensorIdx);
-    for (auto iter = graphT->inputIndex.begin(); iter != graphT->inputIndex.end(); iter++) {
+    toAddNode->outputIndex.push_back(toAddTensorIdx);
+    for (auto iter = existNode->inputIndex.begin(); iter != existNode->inputIndex.end(); iter++) {
       if (*iter == preTensorIdx) {
         *iter = toAddTensorIdx;
         break;

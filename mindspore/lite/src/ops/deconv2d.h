@@ -31,6 +31,8 @@ class DeConv2D : public PrimitiveC {
   MS_DECLARE_PARENT(DeConv2D, PrimitiveC);
   DeConv2D() = default;
   explicit DeConv2D(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
+  int UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) override;
+  void PopulaterDeConv2DSingleGroup(const Primitive &prim, schema::PrimitiveT *primitive, const int &group);
   void SetFormat(int format);
   void SetGroup(int group);
   void SetChannelIn(int channel_in);
