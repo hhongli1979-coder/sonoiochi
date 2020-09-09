@@ -21,10 +21,7 @@
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
 
-
 namespace mindspore::kernel {
-
-
 
 class BNGradCPUKernel : public LiteKernel {
  public:
@@ -42,8 +39,5 @@ class BNGradCPUKernel : public LiteKernel {
   float *workspace;
   int workspace_size;
 };
-
-// OpParameter *PopulateBNGradParameter(const lite::Primitive *primitive);
-
 }  // namespace mindspore::kernel
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_GRAD_BN_GRAD_H_

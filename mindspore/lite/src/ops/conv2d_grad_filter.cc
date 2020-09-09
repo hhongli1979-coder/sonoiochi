@@ -146,6 +146,5 @@ int Conv2DGradFilter::InferShape(std::vector<tensor::Tensor *> inputs, std::vect
 
   return RET_OK;
 }
-
 }  // namespace lite
 }  // namespace mindspore
