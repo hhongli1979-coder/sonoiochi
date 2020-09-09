@@ -76,6 +76,5 @@ int SoftmaxCrossEntropy::InferShape(std::vector<tensor::Tensor *> inputs, std::v
   }
   return RET_OK;
 }
-
 }  // namespace lite
 }  // namespace mindspore

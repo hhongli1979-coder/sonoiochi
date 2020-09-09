@@ -105,9 +105,8 @@ TEST_F(TestPoolingGradFp32, AvgPoolingGradFp32) {
 
 TEST_F(TestPoolingGradFp32, AvgPoolingKernelGradFp32) {
   // prepare stage
-  auto pooling_param = new PoolingParameter();
+  auto pooling_param = static_cast<PoolingParameter *>(malloc(sizeof(PoolingParameter)));
   InitPoolingParamFP32(pooling_param);
-
   pooling_param->output_channel_ = 3;
 
   // runtime part

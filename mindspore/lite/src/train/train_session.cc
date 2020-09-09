@@ -130,7 +130,4 @@ std::vector<tensor::MSTensor *> TrainSession::GetOutputsByName(const std::string
   }
   return ret->second;
 }
-
-
-
 }  // namespace mindspore::session

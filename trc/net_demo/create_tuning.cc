@@ -200,17 +200,13 @@ Model* CreateTuning(int feature_dim, int num_classes, int batch_size) {
   weight->dataType = mindspore::TypeId::kNumberTypeFloat32;
   weight->dims = {NUM_CLASSES, FEATURE_SIZE};
   size_t weight_size = NUM_CLASSES*FEATURE_SIZE*sizeof(float);
-  //char *buf;
-  //std::string weight_path = "./test_data/train/train_weight_10_1000.bin";
-  //ReadFile(weight_path.c_str(), &weight_size, &buf);
-  //ASSERT_NE(nullptr, buf);
   weight->data.resize(weight_size);
   auto data =  reinterpret_cast<float *>(weight->data.data());
   for (int i=0; i < NUM_CLASSES*FEATURE_SIZE; i++) {
-    data[i]= (float)rand()/RAND_MAX -1.0;
+    data[i]= ((float)rand()/RAND_MAX -0.5)*2.0;
   }
-  //std::copy(buf, buf + weight_size, weight->data.data());
   meta_graph->allTensors.emplace_back(std::move(weight));
+
   // tensor 3 - matmul
   auto input3 = std::make_unique<mindspore::schema::TensorT>();
   input3->nodeType = mindspore::schema::NodeType::NodeType_Parameter;
@@ -230,13 +226,8 @@ Model* CreateTuning(int feature_dim, int num_classes, int batch_size) {
   bias->data.resize(bias_size);
   data =  reinterpret_cast<float *>(bias->data.data());
   for (int i=0; i < NUM_CLASSES; i++) {
-    data[i]= (float)rand()/RAND_MAX -1.0;
+    data[i]= ((float)rand()/RAND_MAX -0.5)*2.0;
   }
-
-  //std::string bias_path = "./test_data/train/train_bias_10.bin";
-  //ReadFile(bias_path.c_str(), &bias_size, &buf);
-  //ASSERT_NE(nullptr, buf);
-  //std::copy(buf, buf + bias_size, bias->data.data());
   meta_graph->allTensors.emplace_back(std::move(bias));
 
   // tensor 5 - bias_add
