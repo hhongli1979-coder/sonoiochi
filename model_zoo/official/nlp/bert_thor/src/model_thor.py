@@ -14,7 +14,6 @@
 # ============================================================================
 """Model."""
 import math
-import os
 from collections.abc import Iterable
 
 import numpy as np
@@ -405,9 +404,6 @@ class Model:
         cb_params.list_callback = self._transform_callbacks(callbacks)
         cb_params.train_dataset_element = None
         cb_params.network = self._network
-        ms_role = os.getenv("MS_ROLE")
-        if ms_role in ("MS_PSERVER", "MS_SCHED"):
-            epoch = 1
 
         # build callback list
         with _CallbackManager(callbacks) as list_callback:
@@ -482,6 +478,7 @@ class Model:
             for inputs in dataset_helper:
                 if _need_to_full():
                     inputs = _to_full_tensor(inputs, self._device_number, self._global_rank)
+                cb_params.train_dataset_element = inputs
                 list_callback.step_begin(run_context)
                 if switch_branch_one:
                     cb_params.cur_step_num += dataset_helper.sink_size()
@@ -546,7 +543,6 @@ class Model:
                     raise ValueError("when loss_fn is not None, train_dataset should"
                                      "return two elements, but got {}".format(len_element))
                 cb_params.cur_step_num += 1
-                list_callback.step_begin(run_context)
 
                 overflow = False
                 if self._loss_scale_manager and self._loss_scale_manager.get_drop_overflow_update():
@@ -554,6 +550,7 @@ class Model:
                     next_element = tuple(next_element) + (Tensor(scaling_sens, mstype.float32),)
 
                 cb_params.train_dataset_element = next_element
+                list_callback.step_begin(run_context)
                 outputs = self._train_network(*next_element)
                 cb_params.net_outputs = outputs
                 if self._loss_scale_manager and self._loss_scale_manager.get_drop_overflow_update():

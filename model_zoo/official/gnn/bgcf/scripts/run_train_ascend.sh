@@ -1,3 +1,4 @@
+#!/bin/bash
 # Copyright 2020 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -12,12 +13,26 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-"""Utils for parameter server training mode"""
 
-from mindspore._c_expression import get_ps_mode_rank
+ulimit -u unlimited
+export DEVICE_NUM=1
+export RANK_SIZE=$DEVICE_NUM
+export DEVICE_ID=0
+export RANK_ID=0
 
-def _get_ps_mode_rank():
-    ps_rank = get_ps_mode_rank()
-    if ps_rank == -1:
-        raise RuntimeError("The parameter server mode training is not launched yet.")
-    return ps_rank
+if [ -d "train" ];
+then
+    rm -rf ./train
+fi
+mkdir ./train
+cp ../*.py ./train
+cp *.sh ./train
+cp -r ../src ./train
+cd ./train || exit
+mkdir ./ckpts
+env > env.log
+echo "start training for device $DEVICE_ID"
+
+python train.py --datapath=../data_mr &> log &
+
+cd ..
