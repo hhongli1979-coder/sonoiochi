@@ -178,8 +178,9 @@ union PrimitiveType {
     Conv2DGradFilter,
     Conv2DGradInput,
     PoolingGrad,
+    BNGrad,
     BNGradInput,
-    OptMomentum,
+    ApplyMomentum,
     BiasGrad,
     SoftmaxCrossEntropy,
     AddGrad,
@@ -190,6 +191,7 @@ union PrimitiveType {
     ActivationGrad,
     PriorBox,
     SpaceToBatchND,
+    Depend,
     Return,
     MakeTuple,
     ToFormat,
@@ -219,6 +221,7 @@ table CNode {
 
 table MetaGraph {
     name: string;
+    version: string;
     fmkType: int; // 0:tf,1:caffe
     inputIndex: [uint];
     outputIndex: [uint];
