@@ -43,7 +43,7 @@ lite::tensor::Tensor *TestBNGradFp32::CreateInTensor(std::string file_name, std:
 
 TEST_F(TestBNGradFp32, BNGradFp32) {
   // prepare stage
-  auto bn_param = new BNGradParameter();
+  auto bn_param = static_cast<BNGradParameter*>(malloc(sizeof(BNGradParameter)));
   bn_param->epsilon_ = 0.00001;
   bn_param->momentum_ = 0.1;
   const int batch = 2;
@@ -105,7 +105,7 @@ TEST_F(TestBNGradFp32, BNGradFp32) {
   for (auto v : inputs) {
     delete[] reinterpret_cast<float *>(v->Data());
     v->SetData(nullptr);
-    // delete v;
+    delete v;
   }
   delete kernel_obj;
   MS_LOG(INFO) << "BNGradFp32 passed";
