@@ -58,7 +58,7 @@ void InitPoolingParamFP32(PoolingParameter *pooling_param) {
 
 TEST_F(TestPoolingGradFp32, AvgPoolingGradFp32) {
   // prepare stage
-  auto pooling_param = new PoolingParameter();
+  auto pooling_param = static_cast<PoolingParameter*>(malloc(sizeof(PoolingParameter)));
   InitPoolingParamFP32(pooling_param);
   pooling_param->output_channel_ = 3;
   pooling_param->pool_mode_ = PoolMode_AvgPool;
@@ -193,10 +193,10 @@ TEST_F(TestPoolingGradFp32, AvgPoolingBatchGradFp32) {
 
   std::vector<lite::tensor::Tensor *> inputs = {&dy_tensor, &x_tensor};
 
-  auto output_data = new float[output_data_size];
   std::vector<int> dim_dx({1, 28, 28, 3});
   lite::tensor::Tensor dx_tensor(TypeId::kNumberTypeFloat32, dim_dx);
-  dx_tensor.SetData(output_data);
+  dx_tensor.MallocData();
+  float *output_data = static_cast<float *>(dx_tensor.Data());
   std::vector<lite::tensor::Tensor *> outputs = {&dx_tensor};
 
   kernel::KernelKey desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_PoolingGrad};
@@ -216,8 +216,6 @@ TEST_F(TestPoolingGradFp32, AvgPoolingBatchGradFp32) {
 
   delete[] input_data;
   delete[] input1_data;
-  delete[] output_data;
-  dx_tensor.SetData(nullptr);
   x_tensor.SetData(nullptr);
   dy_tensor.SetData(nullptr);
   // delete pooling_param;
@@ -253,11 +251,9 @@ TEST_F(TestPoolingGradFp32, AvgPoolGradStride2Fp32) {
   std::vector<int> dim_y({pool->output_batch_, pool->output_h_, pool->output_w_, pool->output_channel_});
   lite::tensor::Tensor yt_tensor(TypeId::kNumberTypeFloat32, dim_y);
   yt_tensor.SetData(yt_data);
-
-  auto out_data = new float[y_data_size];
   lite::tensor::Tensor out_tensor(TypeId::kNumberTypeFloat32, dim_x);
-  out_tensor.SetData(out_data);
-
+  out_tensor.MallocData();
+  float *out_data = static_cast<float *>(out_tensor.Data());
   std::vector<lite::tensor::Tensor *> inputs = {&yt_tensor, &x_tensor};
   std::vector<lite::tensor::Tensor *> outputs = {&out_tensor};
   // ----------------------------------------
@@ -283,7 +279,6 @@ TEST_F(TestPoolingGradFp32, AvgPoolGradStride2Fp32) {
   // delete conv_param;
   x_tensor.SetData(nullptr);
   yt_tensor.SetData(nullptr);
-  out_tensor.SetData(nullptr);
   delete kernel;
   MS_LOG(INFO) << "AvgPoolGradStride2Fp32 Filter Grad passed";
 }
@@ -317,9 +312,9 @@ TEST_F(TestPoolingGradFp32, AvgPoolGradStride3Fp32) {
   lite::tensor::Tensor yt_tensor(TypeId::kNumberTypeFloat32, dim_y);
   yt_tensor.SetData(yt_data);
 
-  auto out_data = new float[y_data_size];
   lite::tensor::Tensor out_tensor(TypeId::kNumberTypeFloat32, dim_x);
-  out_tensor.SetData(out_data);
+  out_tensor.MallocData();
+  auto out_data = static_cast<float *>(out_tensor.Data());
 
   std::vector<lite::tensor::Tensor *> inputs = {&yt_tensor, &x_tensor};
   std::vector<lite::tensor::Tensor *> outputs = {&out_tensor};
@@ -346,7 +341,6 @@ TEST_F(TestPoolingGradFp32, AvgPoolGradStride3Fp32) {
   // delete conv_param;
   x_tensor.SetData(nullptr);
   yt_tensor.SetData(nullptr);
-  out_tensor.SetData(nullptr);
   delete kernel;
   MS_LOG(INFO) << "AvgPoolGradStride3Fp32 Filter Grad passed";
 }
@@ -553,10 +547,9 @@ TEST_F(TestPoolingGradFp32, MaxPoolGradBatchFp32) {
   lite::tensor::Tensor yt_tensor(TypeId::kNumberTypeFloat32, dim_y);
   yt_tensor.SetData(yt_data);
 
-  auto out_data = new float[y_data_size];
   lite::tensor::Tensor out_tensor(TypeId::kNumberTypeFloat32, dim_x);
-  out_tensor.SetData(out_data);
-
+  out_tensor.MallocData();
+  auto out_data = static_cast<float *>(out_tensor.Data());
   std::vector<lite::tensor::Tensor *> maxpool_inputs = {&x_tensor, &y_tensor, &yt_tensor};
   std::vector<lite::tensor::Tensor *> maxpool_outputs = {&out_tensor};
   // ----------------------------------------
@@ -585,7 +578,6 @@ TEST_F(TestPoolingGradFp32, MaxPoolGradBatchFp32) {
   x_tensor.SetData(nullptr);
   y_tensor.SetData(nullptr);
   yt_tensor.SetData(nullptr);
-  out_tensor.SetData(nullptr);
   delete kernel;
   MS_LOG(INFO) << "MaxPoolGradBatchFp32 Filter Grad passed";
 }
@@ -625,9 +617,9 @@ TEST_F(TestPoolingGradFp32, MaxPoolGradStride2Fp32) {
   lite::tensor::Tensor yt_tensor(TypeId::kNumberTypeFloat32, dim_y);
   yt_tensor.SetData(yt_data);
 
-  auto out_data = new float[y_data_size];
   lite::tensor::Tensor out_tensor(TypeId::kNumberTypeFloat32, dim_x);
-  out_tensor.SetData(out_data);
+  out_tensor.MallocData();
+  auto out_data = static_cast<float *>(out_tensor.Data());
 
   std::vector<lite::tensor::Tensor *> maxpool_inputs = {&x_tensor, &y_tensor, &yt_tensor};
   std::vector<lite::tensor::Tensor *> maxpool_outputs = {&out_tensor};
@@ -657,7 +649,6 @@ TEST_F(TestPoolingGradFp32, MaxPoolGradStride2Fp32) {
   x_tensor.SetData(nullptr);
   y_tensor.SetData(nullptr);
   yt_tensor.SetData(nullptr);
-  out_tensor.SetData(nullptr);
   delete kernel;
   MS_LOG(INFO) << "MaxPoolGradStride2Fp32 Filter Grad passed";
 }
@@ -697,9 +688,9 @@ TEST_F(TestPoolingGradFp32, MaxPoolGradStride3Fp32) {
   lite::tensor::Tensor yt_tensor(TypeId::kNumberTypeFloat32, dim_y);
   yt_tensor.SetData(yt_data);
 
-  auto out_data = new float[y_data_size];
   lite::tensor::Tensor out_tensor(TypeId::kNumberTypeFloat32, dim_x);
-  out_tensor.SetData(out_data);
+  out_tensor.MallocData();
+  auto out_data = static_cast<float *>(out_tensor.Data());
 
   std::vector<lite::tensor::Tensor *> maxpool_inputs = {&x_tensor, &y_tensor, &yt_tensor};
   std::vector<lite::tensor::Tensor *> maxpool_outputs = {&out_tensor};
@@ -729,7 +720,6 @@ TEST_F(TestPoolingGradFp32, MaxPoolGradStride3Fp32) {
   x_tensor.SetData(nullptr);
   y_tensor.SetData(nullptr);
   yt_tensor.SetData(nullptr);
-  out_tensor.SetData(nullptr);
   delete kernel;
   MS_LOG(INFO) << "MaxPoolGradStride3Fp32 Filter Grad passed";
 }
