@@ -74,6 +74,7 @@ std::vector<int> BiasGrad::GetAxis() const {
   auto fb_vector = this->primitive_->value_as_BiasGrad()->axis();
   return std::vector<int>(fb_vector->begin(), fb_vector->end());
 }
+#endif
 
 int BiasGrad::InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) {
   if (1 != inputs.size()) {
@@ -99,8 +100,5 @@ int BiasGrad::InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tenso
 
   return RET_OK;
 }
-
-
-#endif
 }  // namespace lite
 }  // namespace mindspore
