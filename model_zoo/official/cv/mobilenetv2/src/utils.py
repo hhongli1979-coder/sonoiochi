@@ -18,7 +18,7 @@ from mindspore import nn
 from mindspore.common import dtype as mstype
 from mindspore.train.model import ParallelMode
 from mindspore.train.callback import ModelCheckpoint, CheckpointConfig
-from mindspore.communication.management import get_rank, init
+from mindspore.communication.management import get_rank, init, get_group_size
 
 from src.models import Monitor
 
@@ -47,8 +47,8 @@ def context_device_init(config):
         if config.run_distribute:
             context.set_auto_parallel_context(device_num=config.rank_size,
                                               parallel_mode=ParallelMode.DATA_PARALLEL,
-                                              parameter_broadcast=True, gradients_mean=True)
-            auto_parallel_context().set_all_reduce_fusion_split_indices([140])
+                                              parameter_broadcast=True, gradients_mean=True,
+                                              all_reduce_fusion_config=[140])
             init()
     else:
         raise ValueError("Only support CPU, GPU and Ascend.")
@@ -62,7 +62,7 @@ def set_context(config):
                             device_id=config.device_id, save_graphs=False)
     elif config.platform == "GPU":
         context.set_context(mode=context.GRAPH_MODE,
-                            device_target=args_opt.platform, save_graphs=False)
+                            device_target=config.platform, save_graphs=False)
 
 def config_ckpoint(config, lr, step_size):
     cb = None
