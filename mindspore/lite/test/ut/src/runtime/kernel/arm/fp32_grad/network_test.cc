@@ -445,8 +445,8 @@ TEST_F(NetworkTest, tuning_layer) {
   MS_LOG(INFO) << "Passed";
 }
 
-int32_t fileIterator(mindspore::session::TrainSession *session, const std::string &path,
- std::function<int32_t(mindspore::session::TrainSession *session,
+int32_t fileIterator(mindspore::lite::LiteSession *session, const std::string &path,
+ std::function<int32_t(mindspore::lite::LiteSession *session,
   const std::string &)> cb) {
   int32_t res = 0;
   if (auto dir = opendir(path.c_str())) {
@@ -516,7 +516,7 @@ TEST_F(NetworkTest, efficient_net) {
 
 #if 0
   std::string path = "/opt/share/MiniBinEmbDataset/";
-  auto res = fileIterator(session, path, [](mindspore::session::TrainSession *session, const std::string &in) {
+  auto res = fileIterator(session, path, [](mindspore::lite::LiteSession *session, const std::string &in) {
     int32_t res = 0;
     if (in.find(".bin") != std::string::npos) {
       std::string out;

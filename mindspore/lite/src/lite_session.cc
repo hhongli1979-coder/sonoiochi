@@ -32,7 +32,6 @@
 
 namespace mindspore {
 namespace lite {
-
 static std::vector<schema::PrimitiveType> packed_op = {
   schema::PrimitiveType_Conv2D,          schema::PrimitiveType_DeConv2D,
   schema::PrimitiveType_DepthwiseConv2D, schema::PrimitiveType_DeDepthwiseConv2D,

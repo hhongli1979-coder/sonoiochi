@@ -46,7 +46,7 @@ int CompareRelativeOutput(float *output_data, std::string file_path) {
   size_t output_size;
   auto ground_truth = reinterpret_cast<float *>(mindspore::lite::ReadFile(file_path.c_str(), &output_size));
   size_t output_num = output_size / sizeof(float);
-  std::cout << "output num : " << output_num << "\n";
+  // std::cout << "output num : " << output_num << "\n";
   int res = CompareOutputRelativeData(output_data, ground_truth, output_num);
   delete [] ground_truth;
   return res;
