@@ -640,8 +640,6 @@ PrimitiveC *PrimitiveC::UnPackFromSchemaPrimitiveT(mindspore::schema::PrimitiveT
       return new SoftmaxCrossEntropy(primitive);
     case schema::PrimitiveType_PowerGrad:
       return new PowerGrad(primitive);
-    case schema::PrimitiveType_BNGrad:
-      return new BNGrad(primitive);
 #endif
 
     default:
