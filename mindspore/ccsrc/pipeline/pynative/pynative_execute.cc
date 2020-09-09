@@ -176,7 +176,7 @@ std::map<SignatureEnumDType, std::vector<size_t>> GetTypeIndex(const std::vector
   return type_indexes;
 }
 
-std::map<SignatureEnumDType, TypeId> GetDstType(const py::tuple &py_args,
+std::map<SignatureEnumDType, TypeId> &GetDstType(const py::tuple &py_args,
                                                 const std::map<SignatureEnumDType, std::vector<size_t>> &type_indexes) {
   std::map<SignatureEnumDType, TypeId> dst_type;
   for (auto it = type_indexes.begin(); it != type_indexes.end(); (void)++it) {
@@ -257,19 +257,28 @@ py::object DoAutoCast(const py::object &arg, const TypeId &type_id) {
   return RunOp(args)[0];
 }
 
-void ConvertInputs(const PrimitivePyPtr &prim, const py::list &args, const OpExecInfoPtr &op_exec_info) {
-  auto &out_args = op_exec_info->op_inputs;
+bool GetSignatureType(const PrimitivePyPtr &prim, std::map<SignatureEnumDType> &dtypes) {
   auto signature = prim->signatures();
-  std::vector<SignatureEnumDType> dtypes;
+  std::map<SignatureEnumDType, std::vector<size_t>> type_indexes;
   (void)std::transform(signature.begin(), signature.end(), std::back_inserter(dtypes),
-                       [](const Signature &sig) { return sig.dtype; });
+                       [](const Signature &sig) {
+                       auto dtype = sig.dtype;
+                       auto it = type_indexes.find(dtype );
+                       if (it == type_indexes.end()) {
+                       (void)type_indexes.insert(std::make_pair(dtype, std::vector<size_t>{i}));
+                       } else {
+                       it->second.push_back(i);
+                       }
+                       return dtype; });
   int empty_dtype_count = std::count(dtypes.begin(), dtypes.end(), SignatureEnumDType::kDTypeEmptyDefaultValue);
   if (dtypes.empty() || static_cast<int>(dtypes.size()) == empty_dtype_count) {
-    return;
+    return false;
   }
-  auto type_indexes = GetTypeIndex(dtypes);
-  auto dst_type = GetDstType(out_args, type_indexes);
+  return true;
+}
 
+void DoImplicitCast(const PrimitivePyPtr &prim, SignatureEnumDType &dtype, const OpExecInfoPtr &op_exec_info) {
+  auto &out_args = op_exec_info->op_inputs;
   for (size_t i = 0; i < dtypes.size(); ++i) {
     if (dtypes[i] == SignatureEnumDType::kDTypeEmptyDefaultValue) {
       continue;
@@ -288,19 +297,18 @@ void ConvertInputs(const PrimitivePyPtr &prim, const py::list &args, const OpExe
       }
       if (signature[i].rw == SignatureEnumRW::kRWWrite) {
         prim::RaiseExceptionForConvertRefDtype(prim->name(), TypeIdToMsTypeStr(arg_type_id),
-                                               TypeIdToMsTypeStr(it->second));
+            TypeIdToMsTypeStr(it->second));
       }
     }
 
     if (!py::isinstance<tensor::Tensor>(obj) && !py::isinstance<py::int_>(obj) && !py::isinstance<py::float_>(obj)) {
       MS_EXCEPTION(TypeError) << "For '" << prim->name() << "', the " << i
-                              << "th input is a not support implicit conversion type: "
-                              << py::cast<std::string>(obj.attr("__class__").attr("__name__")) << ", and the value is "
-                              << py::cast<py::str>(obj) << ".";
+        << "th input is a not support implicit conversion type: "
+        << py::cast<std::string>(obj.attr("__class__").attr("__name__")) << ", and the value is "
+        << py::cast<py::str>(obj) << ".";
     }
     py::object cast_output = DoAutoCast(out_args[i], it->second);
     out_args[i] = cast_output;
-    ValuePtr input_value = PyAttrValue(cast_output);
   }
 }
 
@@ -329,7 +337,7 @@ OpExecInfoPtr GenerateOpExecInfo(const py::args &args) {
   op_exec_info->py_primitive = prim;
   op_exec_info->op_attrs = py::getattr(args[PY_PRIM], "attrs");
   op_exec_info->op_inputs = args[PY_INPUTS];
-  ConvertInputs(prim, args[PY_INPUTS], op_exec_info);
+  //ConvertInputs(prim, args[PY_INPUTS], op_exec_info);
   return op_exec_info;
 }
 
@@ -680,6 +688,14 @@ ValuePtr PynativeExecutor::GetForwardValue(const OpExecInfoPtr &op_exec_info) {
   return nullptr;
 }
 
+void DoParamMixPrecisionCast(const OpExecInfoPtr &op_exec_info,const py::object obj) {
+  auto param_cast_type = py::cast<tensor::TensorPtr>(obj)->cast_type();
+  if (param_cast_type != kTypeUnknown) {
+    py::object cast_output = DoAutoCast(out_args[i], param_cast_type);
+    op_exec_info->op_inputs[i] = cast_output;
+  }
+}
+
 AnfNodePtr PynativeExecutor::MakeCNode(const OpExecInfoPtr &op_exec_info, std::vector<bool> *op_masks,
                                        abstract::AbstractBasePtrList *args_spec_list) {
   CNodePtr cnode = nullptr;
@@ -688,11 +704,13 @@ AnfNodePtr PynativeExecutor::MakeCNode(const OpExecInfoPtr &op_exec_info, std::v
   inputs.push_back(NewValueNode(prim));
 
   size_t size = op_exec_info->op_inputs.size();
-  auto const_input_index = prim->get_const_input_indexes();
-  bool have_const_input = !const_input_index.empty();
-  bool is_const_prim = prim->is_const_prim();
+
+  std::vector<SignatureEnumDType> dtypes;
+  bool has_sig = GetSignatureType(prim, dtypes);
+  std::map<SignatureEnumDType, TypeId> dst_type_map;
+  
   for (size_t i = 0; i < size; i++) {
-    auto obj = op_exec_info->op_inputs[i];
+    auto &obj = op_exec_info->op_inputs[i];
     bool op_mask = false;
     if (py::isinstance<tensor::MetaTensor>(obj)) {
       auto meta_tensor = obj.cast<tensor::MetaTensorPtr>();
@@ -700,16 +718,26 @@ AnfNodePtr PynativeExecutor::MakeCNode(const OpExecInfoPtr &op_exec_info, std::v
         op_mask = meta_tensor->is_parameter();
       }
     }
-
     (*op_masks).push_back(op_mask);
     MS_LOG(DEBUG) << "gen " << op_exec_info->op_name << " arg " << i << ": op mask " << op_mask << " grad_flag_ "
                   << grad_flag_;
+    // mix precision 
+    if (op_mask) {
+      DoParamMixPrecisionCast(op_exec_info, obj);
+    }
+
+    MS_LOG(DEBUG) << "gen args i " << i << op_exec_info->op_name << " op mask" << op_mask << "grad_flag_" << grad_flag_;
 
     AnfNodePtr node = nullptr;
     abstract::AbstractBasePtr abs = nullptr;
     auto id = GetId(obj);
     if (node_abs_map_.find(id) != node_abs_map_.end()) {
       abs = node_abs_map_[id];
+    } else {
+      // const tensor
+      if (curr_g_->cast_flag() != kTypeUnknown) {
+        obj = DoAutoCast(out_args[i], curr_g_->cast_flag());
+      }
     }
     if (!graph_info_map_.empty()) {
       node = GetInput(obj, op_mask);
@@ -717,6 +745,10 @@ AnfNodePtr PynativeExecutor::MakeCNode(const OpExecInfoPtr &op_exec_info, std::v
     if (node != nullptr && node->abstract() != nullptr) {
       abs = node->abstract();
     }
+
+    auto const_input_index = prim->get_const_input_indexes();
+    bool have_const_input = !const_input_index.empty();
+    bool is_const_prim = prim->is_const_prim();
     MS_LOG(DEBUG) << prim->ToString() << " abs is nullptr " << (abs == nullptr) << " is_const_value "
                   << prim->is_const_prim();
     bool is_const_input = have_const_input && std::count(const_input_index.begin(), const_input_index.end(), i);
@@ -733,6 +765,15 @@ AnfNodePtr PynativeExecutor::MakeCNode(const OpExecInfoPtr &op_exec_info, std::v
     }
     (*args_spec_list).push_back(abs);
     inputs.push_back(node);
+  }
+
+  if (has_sig) {
+    auto &type_indexes = GetTypeIndex(dtypes);
+    dst_type_map = GetDstType(op_exec_info->op_inputs, type_indexes);
+  }
+
+  if (has_sig) {
+    DoImplicitCast(prim, dtypes, op_exec_info);
   }
 
   MS_LOG(DEBUG) << "MakeCnode args end";
@@ -1041,6 +1082,12 @@ void PynativeExecutor::NewGraphInner(const py::object &cell, const py::args &arg
 
   auto g = std::make_shared<FuncGraph>();
 
+  // TODO(kpy):new_graph add a param to show type_ptr
+  if (type_ptr == nullptr) {
+    MS_LOG(ERROR) << "Dtype to be set is nullptr.";
+    return nullptr;
+  }
+  g->set_cast_flag(type_ptr->type_id());
   if (top_g_ == nullptr) {
     top_g_ = curr_g_ = g;
     resource_ = std::make_shared<pipeline::Resource>();
@@ -1139,6 +1186,7 @@ AnfNodePtr PynativeExecutor::GetInput(const py::object &obj, bool op_mask) {
     node = cnode;
   } else {
     node = MakeValueNode(obj, obj_id);
+
   }
 
   MS_LOG(DEBUG) << "Now getinput node " << node->ToString() << obj_id;
@@ -1536,6 +1584,15 @@ FuncGraphPtr PynativeExecutor::GradGraph(FuncGraphPtr g, const GradOperationPtr 
   return df_builder_;
 }
 
+void PynativeExecutor::SetCastDtype(const TypePtr type_ptr) {
+  if (type_ptr == nullptr) {
+    MS_LOG(ERROR) << "Dtype to be set is nullptr.";
+    return nullptr;
+  }
+  MS_LOG(INFO) << "set cast Dtype." << type_ptr->type_id();
+  curr_g_->set_cast_type(type_ptr->type_id());
+}
+
 void PynativeExecutor::NewGraph(const py::object &cell, const py::args &args) {
   PynativeExecutorTry(this, &PynativeExecutor::NewGraphInner, cell, args);
 }
@@ -1553,6 +1610,7 @@ REGISTER_PYBIND_DEFINE(PynativeExecutor_, ([](const py::module *m) {
                          (void)py::class_<PynativeExecutor, std::shared_ptr<PynativeExecutor>>(*m, "PynativeExecutor_")
                            .def_static("get_instance", &PynativeExecutor::GetInstance, "PynativeExecutor get_instance.")
                            .def("new_graph", &PynativeExecutor::NewGraph, "pynative new a graph.")
+                           .def("set_cast_dtype", &PynativeExecutorTensor::SetCastDtype)
                            .def("end_graph", &PynativeExecutor::EndGraph, "pynative end a graph.")
                            .def("grad_net", &PynativeExecutor::GradNet, "pynative grad graph.")
                            .def("clear", &PynativeExecutor::Clear, "pynative clear status.")

@@ -566,5 +566,15 @@ TypeId Tensor::set_data_type(const TypeId data_type) {
   }
   return data_type;
 }
+
+TypePtr Tensor::SetCastDtype(const TypePtr type_ptr) {
+  if (type_ptr == nullptr) {
+    MS_LOG(ERROR) << "Dtype to be set is nullptr.";
+    return nullptr;
+  }
+  MS_LOG(INFO) << "set cast Dtype." << type_ptr->type_id();
+  (void)set_cast_type(type_ptr->type_id());
+  return type_ptr;
+}
 }  // namespace tensor
 }  // namespace mindspore
