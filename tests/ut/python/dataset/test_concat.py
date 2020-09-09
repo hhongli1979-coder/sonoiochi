@@ -17,7 +17,8 @@ import numpy as np
 import mindspore.common.dtype as mstype
 import mindspore.dataset as ds
 import mindspore.dataset.transforms.c_transforms as C
-import mindspore.dataset.transforms.vision.py_transforms as F
+import mindspore.dataset.transforms.py_transforms
+import mindspore.dataset.vision.py_transforms as F
 from mindspore import log as logger
 
 
@@ -261,9 +262,6 @@ def test_concat_12():
     data1 = ds.GeneratorDataset(generator, ["col1"])
     data2 = ds.GeneratorDataset(generator_10, ["col1"])
 
-    data1.set_dataset_size(3)
-    data2.set_dataset_size(7)
-
     data3 = data1 + data2
     res = [8, 6, 2, 5, 0, 4, 9, 3, 7, 1]
 
@@ -286,9 +284,6 @@ def test_concat_13():
     logger.info("test_concat_13")
     data1 = ds.GeneratorDataset(generator, ["col1"])
     data2 = ds.GeneratorDataset(generator_20, ["col1"])
-
-    data1.set_dataset_size(3)
-    data2.set_dataset_size(10)
 
     data1 = data1.batch(3)
     data2 = data2.batch(5)
@@ -317,15 +312,15 @@ def test_concat_14():
     DATA_DIR = "../data/dataset/testPK/data"
     DATA_DIR2 = "../data/dataset/testImageNetData/train/"
 
-    data1 = ds.ImageFolderDatasetV2(DATA_DIR, num_samples=3)
-    data2 = ds.ImageFolderDatasetV2(DATA_DIR2, num_samples=2)
+    data1 = ds.ImageFolderDataset(DATA_DIR, num_samples=3)
+    data2 = ds.ImageFolderDataset(DATA_DIR2, num_samples=2)
 
-    transforms1 = F.ComposeOp([F.Decode(),
-                               F.Resize((224, 224)),
-                               F.ToTensor()])
+    transforms1 = mindspore.dataset.transforms.py_transforms.Compose([F.Decode(),
+                                                                      F.Resize((224, 224)),
+                                                                      F.ToTensor()])
 
-    data1 = data1.map(input_columns=["image"], operations=transforms1())
-    data2 = data2.map(input_columns=["image"], operations=transforms1())
+    data1 = data1.map(input_columns=["image"], operations=transforms1)
+    data2 = data2.map(input_columns=["image"], operations=transforms1)
     data3 = data1 + data2
 
     expected, output = [], []
@@ -351,7 +346,7 @@ def test_concat_15():
     DATA_DIR = "../data/dataset/testPK/data"
     DATA_DIR2 = ["../data/dataset/test_tf_file_3_images/train-0000-of-0001.data"]
 
-    data1 = ds.ImageFolderDatasetV2(DATA_DIR)
+    data1 = ds.ImageFolderDataset(DATA_DIR)
     data2 = ds.TFRecordDataset(DATA_DIR2, columns_list=["image"])
 
     data1 = data1.project(["image"])
