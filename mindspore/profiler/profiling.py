@@ -29,7 +29,7 @@ from mindspore.profiler.parser.aicpu_data_parser import DataPreProcessParser
 from mindspore.profiler.parser.framework_parser import FrameworkParser
 from mindspore.profiler.parser.hwts_log_parser import HWTSLogParser
 from mindspore.profiler.parser.integrator import Integrator
-from mindspore.profiler.parser.integrator import TimelineAnalyser
+from mindspore.profiler.parser.integrator import GpuTimelineGenerator, AscendTimelineGenerator
 from mindspore.profiler.parser.minddata_parser import MinddataParser
 from mindspore.profiler.parser.minddata_pipeline_parser import \
     MinddataPipelineParser
@@ -89,7 +89,7 @@ class Profiler:
         else:
             logger.warning("The target dir already exists. "
                            "There may be some old profiling data, and they will be rewrote in the end.")
-
+        
         if self._device_target and self._device_target == "GPU":
             from mindspore._c_expression import GPUProfiler
             self._gpu_profiler = GPUProfiler.get_instance()
@@ -138,6 +138,8 @@ class Profiler:
         """
         if self._device_target and self._device_target == "GPU":
             self._gpu_profiler.stop()
+            self._generate_timeline()
+
         elif self._device_target and (self._device_target == "Ascend" or self._device_target != "Davinci"):
             release()
 
@@ -249,7 +251,7 @@ class Profiler:
             optime_parser (OPComputeTimeParserParser): The parser instance for AI Core
                 operator execution time calculation.
         """
-        timeline_analyser = TimelineAnalyser(self._output_path, self._dev_id)
+        timeline_analyser = AscendTimelineGenerator(self._output_path, self._dev_id)
         # Get framework info
         integrator = Integrator(self._output_path, self._dev_id)
         aicore_detail_data = integrator.get_aicore_detail_data()
@@ -272,8 +274,20 @@ class Profiler:
         aicpu_info = aicpu_parser.query_aicpu_data()
         min_cycle_counter = min(aicpu_parser.min_cycle_counter, optime_parser.min_cycle_counter)
         timeline_analyser.init_timeline(all_reduce_info, framework_info, aicpu_info, min_cycle_counter)
-        timeline_analyser.write_timeline()
+        size_limit = 20 * 1024 * 1024  # 20MB
+        timeline_analyser.write_timeline(size_limit)
         timeline_analyser.write_timeline_summary()
+
+    def _generate_timeline(self):
+        """Used for Gpu, generate timeline info, write to json format file."""
+        try:
+            size_limit = 100 * 1024 * 1024  # 100MB
+            timeline_generator = GpuTimelineGenerator(self._output_path, self._dev_id)
+            timeline_generator.init_timeline()
+            timeline_generator.write_timeline(size_limit)
+            timeline_generator.write_timeline_summary()
+        except (ProfilerIOException, ProfilerFileNotFoundException, RuntimeError) as err:
+            logger.warning('Fail to write timeline data: %s', err)
 
     def __del__(self):
         """Disable the profiling collection service, called after training."""
