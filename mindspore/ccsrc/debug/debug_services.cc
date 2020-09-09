@@ -116,9 +116,9 @@ DebugServices::tensor_stats DebugServices::SummarizeTensor(const T *start, unsig
     if (need_mean_sd) {
       // for mean and sd calculation see
       // https://en.wikipedia.org/wiki/Algorithms_for_calculating_variance#Welford's_online_algorithm
-      double delta = (double)val - stats.mean;
+      double delta = val - stats.mean;
       stats.mean += delta / (i + 1);
-      stats.m2 += delta * ((double)val - stats.mean);
+      stats.m2 += delta * (val - stats.mean);
     }
   }
   stats.n = n;
