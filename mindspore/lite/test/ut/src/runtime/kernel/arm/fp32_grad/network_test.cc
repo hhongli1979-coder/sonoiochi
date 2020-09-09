@@ -465,7 +465,7 @@ void replaceExt(const std::string &src, std::string *dst) {
   *dst = src.substr(0, src.find_last_of('.')) + ".emb";
 }
 
-int32_t runEffNet(mindspore::session::TrainSession *session, const std::string &in, const std::string &out) {
+int32_t runEffNet(mindspore::lite::LiteSession *session, const std::string &in, const std::string &out) {
   // setup input
   auto inputs = session->GetInputs();
   // ASSERT_EQ(inputs.size(), 1);
@@ -484,7 +484,7 @@ int32_t runEffNet(mindspore::session::TrainSession *session, const std::string &
   session->RunGraph();
 
   // compare outputs
-  auto outputs = session->GetOutputs();
+  auto outputs = session->GetOutputMapByNode();
   auto output = ((outputs.begin())->second);
   float *output_data = reinterpret_cast<float *>(output.at(0)->MutableData());
 
@@ -494,7 +494,9 @@ int32_t runEffNet(mindspore::session::TrainSession *session, const std::string &
 TEST_F(NetworkTest, efficient_net) {
   char *buf = nullptr;
   size_t net_size = 0;
-  std::string net = "./test_data/nets/efficientnet_b0_f.ms";
+  // std::string net = "./test_data/nets/efficientnet_b0_f.ms";
+
+  std::string net = "./test_data/nets/effnetb0_fwd_nofuse.ms";
   ReadFile(net.c_str(), &net_size, &buf);
   auto model = lite::Model::Import(buf, net_size);
   auto context = new lite::Context;
@@ -504,6 +506,7 @@ TEST_F(NetworkTest, efficient_net) {
 
 
   auto session = new mindspore::session::TrainSession();
+  // auto session = new mindspore::lite::LiteSession();
   ASSERT_NE(session, nullptr);
   auto ret = session->Init(context);
   ASSERT_EQ(lite::RET_OK, ret);
