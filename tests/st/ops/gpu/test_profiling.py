@@ -19,10 +19,6 @@ import os
 import numpy as np
 import mindspore.dataset as ds
 
-# FILES = ["../data/dataset/testTFTestAllTypes/test.data"]
-# DATASET_ROOT = "../data/dataset/testTFTestAllTypes/"
-# SCHEMA_FILE = "../data/dataset/testTFTestAllTypes/datasetSchema.json"
-
 GPU_UTIL_FILE = "./pipeline_profiling_Gpu_Utilization_Sampling_1.json"
 PIPELINE_FILE_SIZE = "./pipeline_profiling_1.json"
 PIPELINE_FILE_THR = "./pipeline_profiling_Connector_Throughput_Sampling_1.json"
@@ -55,40 +51,6 @@ def test_profiling_simple_pipeline():
     os.remove(DATASET_ITERATOR_FILE)
     del os.environ['PROFILING_MODE']
     del os.environ['MINDDATA_PROFILING_DIR']
-
-
-# def test_profiling_complex_pipeline():
-#     """
-#     Generator -> Map     ->
-#                              -> Zip -> Batch
-#     TFReader  -> Shuffle ->
-#     """
-#     os.environ['PROFILING_MODE'] = 'true'
-#     os.environ['MINDDATA_PROFILING_DIR'] = '.'
-#     os.environ['DEVICE_ID'] = '1'
-
-#     source = [(np.array([x]),) for x in range(1024)]
-#     data1 = ds.GeneratorDataset(source, ["gen"])
-#     data1 = data1.map("gen", operations=[(lambda x: x + 1)])
-
-#     pattern = DATASET_ROOT + "/test.data"
-#     data2 = ds.TFRecordDataset(pattern, SCHEMA_FILE, shuffle=ds.Shuffle.FILES)
-#     data2 = data2.shuffle(4)
-
-#     data3 = ds.zip((data1, data2))
-
-#     for _ in data3:
-#         pass
-
-#     assert os.path.exists(PIPELINE_FILE_SIZE) is True
-#     os.remove(PIPELINE_FILE_SIZE)
-#     assert os.path.exists(PIPELINE_FILE_THR) is True
-#     os.remove(PIPELINE_FILE_THR)
-#     assert os.path.exists(DATASET_ITERATOR_FILE) is True
-#     os.remove(DATASET_ITERATOR_FILE)
-#     del os.environ['PROFILING_MODE']
-#     del os.environ['MINDDATA_PROFILING_DIR']
-
 
 def test_profiling_sampling_iterval():
     """
@@ -127,5 +89,4 @@ def test_profiling_sampling_iterval():
 
 if __name__ == "__main__":
     test_profiling_simple_pipeline()
-    # test_profiling_complex_pipeline()
     test_profiling_sampling_iterval()
