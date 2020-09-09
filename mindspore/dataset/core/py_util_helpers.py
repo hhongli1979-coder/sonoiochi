@@ -11,13 +11,21 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-# ============================================================================
-"""Utils for parameter server training mode"""
+# ==============================================================================
+"""
+General py_transforms_utils functions.
+"""
+import numpy as np
 
-from mindspore._c_expression import get_ps_mode_rank
 
-def _get_ps_mode_rank():
-    ps_rank = get_ps_mode_rank()
-    if ps_rank == -1:
-        raise RuntimeError("The parameter server mode training is not launched yet.")
-    return ps_rank
+def is_numpy(img):
+    """
+    Check if the input image is Numpy format.
+
+    Args:
+        img: Image to be checked.
+
+    Returns:
+        Bool, True if input is Numpy image.
+    """
+    return isinstance(img, np.ndarray)

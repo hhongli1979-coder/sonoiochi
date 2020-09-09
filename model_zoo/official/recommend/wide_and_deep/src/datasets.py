@@ -165,7 +165,6 @@ def _get_h5_dataset(data_dir, train_mode=True, epochs=1, batch_size=1000):
             yield train_eval_gen.__next__()
 
     ds = de.GeneratorDataset(_iter_h5_data(), ["ids", "weights", "labels"])
-    ds.set_dataset_size(numbers_of_batch)
     ds = ds.repeat(epochs)
     return ds
 
@@ -230,7 +229,7 @@ def _get_tf_dataset(data_dir, train_mode=True, epochs=1, batch_size=1000,
 
     ds = ds.map(operations=_padding_func(batch_size, manual_shape, target_column),
                 input_columns=['feat_ids', 'feat_vals', 'label'],
-                columns_order=['feat_ids', 'feat_vals', 'label'], num_parallel_workers=8)
+                column_order=['feat_ids', 'feat_vals', 'label'], num_parallel_workers=8)
     # if train_mode:
     ds = ds.repeat(epochs)
     return ds
@@ -270,7 +269,7 @@ def _get_mindrecord_dataset(directory, train_mode=True, epochs=1, batch_size=100
     ds = ds.batch(int(batch_size / line_per_sample), drop_remainder=True)
     ds = ds.map(_padding_func(batch_size, manual_shape, target_column),
                 input_columns=['feat_ids', 'feat_vals', 'label'],
-                columns_order=['feat_ids', 'feat_vals', 'label'],
+                column_order=['feat_ids', 'feat_vals', 'label'],
                 num_parallel_workers=8)
     ds = ds.repeat(epochs)
     return ds
