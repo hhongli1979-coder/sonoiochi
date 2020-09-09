@@ -494,7 +494,9 @@ int32_t runEffNet(mindspore::lite::LiteSession *session, const std::string &in, 
 TEST_F(NetworkTest, efficient_net) {
   char *buf = nullptr;
   size_t net_size = 0;
-  std::string net = "./test_data/nets/efficientnet_b0_f.ms";
+  // std::string net = "./test_data/nets/efficientnet_b0_f.ms";
+
+  std::string net = "./test_data/nets/effnetb0_fwd_nofuse.ms";
   ReadFile(net.c_str(), &net_size, &buf);
   auto model = lite::Model::Import(buf, net_size);
   auto context = new lite::Context;
@@ -503,14 +505,14 @@ TEST_F(NetworkTest, efficient_net) {
   context->thread_num_ = 1;
 
 
-  //auto session = new mindspore::session::TrainSession();
-  auto session = new mindspore::lite::LiteSession();
+  auto session = new mindspore::session::TrainSession();
+  // auto session = new mindspore::lite::LiteSession();
   ASSERT_NE(session, nullptr);
   auto ret = session->Init(context);
   ASSERT_EQ(lite::RET_OK, ret);
   ret = session->CompileGraph(model);
   ASSERT_EQ(lite::RET_OK, ret);
-  // session->eval();
+  session->eval();
 
 #if 0
   std::string path = "/opt/share/MiniBinEmbDataset/";
