@@ -96,11 +96,12 @@ TEST_F(TestPoolingGradFp32, AvgPoolingGradFp32) {
   }
   std::cout << std::endl;
   std::string output_path = "./test_data/pooling/avgpoolgradfp32_1_dx_1_28_28_3.bin";
-  lite::CompareOutput(output_data, output_path);
+  auto res = lite::CompareOutput(output_data, output_path);
+  EXPECT_EQ(res, 0);
 
   delete[] input_data;
   delete[] output_data;
-  delete pooling_param;
+  free(pooling_param);
   MS_LOG(INFO) << "TestAvgPoolingGradFp32 passed";
 }
 
@@ -151,7 +152,8 @@ TEST_F(TestPoolingGradFp32, AvgPoolingKernelGradFp32) {
   }
   std::cout << std::endl;
   std::string output_path = "./test_data/pooling/avgpoolgradfp32_1_dx_1_28_28_3.bin";
-  lite::CompareOutput(output_data, output_path);
+  auto res = lite::CompareOutput(output_data, output_path);
+  EXPECT_EQ(res, 0);
 
   delete[] input_data;
   delete[] input1_data;
@@ -180,19 +182,19 @@ TEST_F(TestPoolingGradFp32, AvgPoolingBatchGradFp32) {
   size_t input_size;
   std::string input_path = "./test_data/pooling/avgpoolgradfp32_1_dy_3_28_28_3.bin";
   auto input_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(input_path.c_str(), &input_size));
-  std::vector<int> dim_dy({1, 28, 28, 3});
+  std::vector<int> dim_dy({3, 28, 28, 3});
   lite::tensor::Tensor dy_tensor(TypeId::kNumberTypeFloat32, dim_dy);
   dy_tensor.SetData(input_data);
 
   std::string input1_path = "./test_data/pooling/avgpoolgradfp32_1_x_3_28_28_3.bin";
   auto input1_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(input1_path.c_str(), &input_size));
-  std::vector<int> dim_x({1, 28, 28, 3});
+  std::vector<int> dim_x({3, 28, 28, 3});
   lite::tensor::Tensor x_tensor(TypeId::kNumberTypeFloat32, dim_x);
   x_tensor.SetData(input1_data);
 
   std::vector<lite::tensor::Tensor *> inputs = {&dy_tensor, &x_tensor};
 
-  std::vector<int> dim_dx({1, 28, 28, 3});
+  std::vector<int> dim_dx({3, 28, 28, 3});
   lite::tensor::Tensor dx_tensor(TypeId::kNumberTypeFloat32, dim_dx);
   dx_tensor.MallocData();
   float *output_data = static_cast<float *>(dx_tensor.Data());
@@ -211,7 +213,8 @@ TEST_F(TestPoolingGradFp32, AvgPoolingBatchGradFp32) {
   }
   std::cout << std::endl;
   std::string output_path = "./test_data/pooling/avgpoolgradfp32_1_dx_3_28_28_3.bin";
-  lite::CompareOutput(output_data, output_path);
+  auto res = lite::CompareOutput(output_data, output_path);
+  EXPECT_EQ(res, 0);
 
   delete[] input_data;
   delete[] input1_data;
@@ -269,7 +272,6 @@ TEST_F(TestPoolingGradFp32, AvgPoolGradStride2Fp32) {
 
   std::string output_path = "./test_data/pooling/avgpoolgradfp32_s2_dx_3_28_28_3.bin";
   auto res = lite::CompareRelativeOutput(out_data, output_path);
-
   EXPECT_EQ(res, 0);
 
   delete[] x_data;
@@ -387,7 +389,9 @@ TEST_F(TestPoolingGradFp32, MaxPoolingGradFp32) {
   }
   std::cout << std::endl;
   std::string output_path = "./test_data/pooling/maxpoolgradfp32_1_xgrad_1_28_28_3.bin";
-  lite::CompareOutput(output_data, output_path);
+  auto res = lite::CompareOutput(output_data, output_path);
+  EXPECT_EQ(res, 0);
+
   free(pooling_param);
   delete[] in_data;
   delete[] dy_data;
