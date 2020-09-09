@@ -20,6 +20,7 @@
 #include <vector>
 #include <set>
 #include <cmath>
+#include <memory>
 #include "ir/dtype/type_id.h"
 #include "src/ops/primitive_c.h"
 
@@ -31,6 +32,7 @@ class ApplyMomentum : public PrimitiveC {
   MS_DECLARE_PARENT(ApplyMomentum, PrimitiveC);
   ApplyMomentum() = default;
   explicit ApplyMomentum(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
+  int UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) override;
 #else
   ApplyMomentum() = default;
 
