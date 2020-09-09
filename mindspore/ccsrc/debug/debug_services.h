@@ -141,11 +141,11 @@ class DebugServices {
 
   TensorLoader *tensor_loader_;
 
-  void HandleWatchpointHits(std::vector<std::string> *name, std::vector<std::string> *slot,
-                            std::vector<int> *condition, std::vector<unsigned int> *watchpoint_id,
-                            const std::string& current_tensor_name,
+  void HandleWatchpointHits(std::vector<std::string> *name, std::vector<std::string> *slot, std::vector<int> *condition,
+                            std::vector<unsigned int> *watchpoint_id, const std::string &current_tensor_name,
                             std::unordered_map<unsigned int, watchpoint_t> *watchpoints_to_check_table,
-                            const std::string& tensor_slot, tensor_stats stats, const std::vector<std::string> &op_overflows);
+                            const std::string &tensor_slot, tensor_stats stats,
+                            const std::vector<std::string> &op_overflows);
   template <typename T>
   static tensor_stats SummarizeTensor(const T *start, unsigned int n, bool need_min_max, bool need_inf_nan,
                                       bool need_mean_sd);

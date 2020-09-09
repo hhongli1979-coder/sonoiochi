@@ -160,40 +160,40 @@ void DebugServices::CheckWatchpoints(std::vector<std::string> *name, std::vector
           auto start_addr = reinterpret_cast<uint8_t *>(tensor_ptr->data_c());
           unsigned int num_elements = (tensor_ptr->data().nbytes()) / sizeof(uint8_t);
           stats = SummarizeTensor(start_addr, num_elements, min_max_enabled, inf_nan_enabled, mean_sd_enabled);
-          HandleWatchpointHits(name, slot, condition, watchpoint_id, tensor_name,
-                               &watchpoints_to_check_table, tensor_slot, stats, op_overflows);
+          HandleWatchpointHits(name, slot, condition, watchpoint_id, tensor_name, &watchpoints_to_check_table,
+                               tensor_slot, stats, op_overflows);
           break;
         }
         case kNumberTypeInt8: {
           auto start_addr = reinterpret_cast<int8_t *>(tensor_ptr->data_c());
           unsigned int num_elements = (tensor_ptr->data().nbytes()) / sizeof(int8_t);
           stats = SummarizeTensor(start_addr, num_elements, min_max_enabled, inf_nan_enabled, mean_sd_enabled);
-          HandleWatchpointHits(name, slot, condition, watchpoint_id, tensor_name,
-                               &watchpoints_to_check_table, tensor_slot, stats, op_overflows);
+          HandleWatchpointHits(name, slot, condition, watchpoint_id, tensor_name, &watchpoints_to_check_table,
+                               tensor_slot, stats, op_overflows);
           break;
         }
         case kNumberTypeUInt16: {
           auto start_addr = reinterpret_cast<uint16_t *>(tensor_ptr->data_c());
           unsigned int num_elements = (tensor_ptr->data().nbytes()) / sizeof(uint16_t);
           stats = SummarizeTensor(start_addr, num_elements, min_max_enabled, inf_nan_enabled, mean_sd_enabled);
-          HandleWatchpointHits(name, slot, condition, watchpoint_id, tensor_name,
-                               &watchpoints_to_check_table, tensor_slot, stats, op_overflows);
+          HandleWatchpointHits(name, slot, condition, watchpoint_id, tensor_name, &watchpoints_to_check_table,
+                               tensor_slot, stats, op_overflows);
           break;
         }
         case kNumberTypeInt16: {
           auto start_addr = reinterpret_cast<int16_t *>(tensor_ptr->data_c());
           unsigned int num_elements = (tensor_ptr->data().nbytes()) / sizeof(int16_t);
           stats = SummarizeTensor(start_addr, num_elements, min_max_enabled, inf_nan_enabled, mean_sd_enabled);
-          HandleWatchpointHits(name, slot, condition, watchpoint_id, tensor_name,
-                               &watchpoints_to_check_table, tensor_slot, stats, op_overflows);
+          HandleWatchpointHits(name, slot, condition, watchpoint_id, tensor_name, &watchpoints_to_check_table,
+                               tensor_slot, stats, op_overflows);
           break;
         }
         case kNumberTypeUInt32: {
           auto start_addr = reinterpret_cast<uint32_t *>(tensor_ptr->data_c());
           unsigned int num_elements = (tensor_ptr->data().nbytes()) / sizeof(uint32_t);
           stats = SummarizeTensor(start_addr, num_elements, min_max_enabled, inf_nan_enabled, mean_sd_enabled);
-          HandleWatchpointHits(name, slot, condition, watchpoint_id, tensor_name,
-                               &watchpoints_to_check_table, tensor_slot, stats, op_overflows);
+          HandleWatchpointHits(name, slot, condition, watchpoint_id, tensor_name, &watchpoints_to_check_table,
+                               tensor_slot, stats, op_overflows);
           break;
         }
         case kNumberTypeInt32:
@@ -201,32 +201,32 @@ void DebugServices::CheckWatchpoints(std::vector<std::string> *name, std::vector
           auto start_addr = reinterpret_cast<int32_t *>(tensor_ptr->data_c());
           unsigned int num_elements = (tensor_ptr->data().nbytes()) / sizeof(int32_t);
           stats = SummarizeTensor(start_addr, num_elements, min_max_enabled, inf_nan_enabled, mean_sd_enabled);
-          HandleWatchpointHits(name, slot, condition, watchpoint_id, tensor_name,
-                               &watchpoints_to_check_table, tensor_slot, stats, op_overflows);
+          HandleWatchpointHits(name, slot, condition, watchpoint_id, tensor_name, &watchpoints_to_check_table,
+                               tensor_slot, stats, op_overflows);
           break;
         }
         case kNumberTypeUInt64: {
           auto start_addr = reinterpret_cast<uint64_t *>(tensor_ptr->data_c());
           unsigned int num_elements = (tensor_ptr->data().nbytes()) / sizeof(uint64_t);
           stats = SummarizeTensor(start_addr, num_elements, min_max_enabled, inf_nan_enabled, mean_sd_enabled);
-          HandleWatchpointHits(name, slot, condition, watchpoint_id, tensor_name,
-                               &watchpoints_to_check_table, tensor_slot, stats, op_overflows);
+          HandleWatchpointHits(name, slot, condition, watchpoint_id, tensor_name, &watchpoints_to_check_table,
+                               tensor_slot, stats, op_overflows);
           break;
         }
         case kNumberTypeInt64: {
           auto start_addr = reinterpret_cast<int64_t *>(tensor_ptr->data_c());
           unsigned int num_elements = (tensor_ptr->data().nbytes()) / sizeof(int64_t);
           stats = SummarizeTensor(start_addr, num_elements, min_max_enabled, inf_nan_enabled, mean_sd_enabled);
-          HandleWatchpointHits(name, slot, condition, watchpoint_id, tensor_name,
-                               &watchpoints_to_check_table, tensor_slot, stats, op_overflows);
+          HandleWatchpointHits(name, slot, condition, watchpoint_id, tensor_name, &watchpoints_to_check_table,
+                               tensor_slot, stats, op_overflows);
           break;
         }
         case kNumberTypeFloat16: {
           auto start_addr = reinterpret_cast<float16 *>(tensor_ptr->data_c());
           unsigned int num_elements = (tensor_ptr->data().nbytes()) / sizeof(float16);
           stats = SummarizeTensor(start_addr, num_elements, min_max_enabled, inf_nan_enabled, mean_sd_enabled);
-          HandleWatchpointHits(name, slot, condition, watchpoint_id, tensor_name,
-                               &watchpoints_to_check_table, tensor_slot, stats, op_overflows);
+          HandleWatchpointHits(name, slot, condition, watchpoint_id, tensor_name, &watchpoints_to_check_table,
+                               tensor_slot, stats, op_overflows);
           break;
         }
         case kNumberTypeFloat32:
@@ -234,19 +234,20 @@ void DebugServices::CheckWatchpoints(std::vector<std::string> *name, std::vector
           auto start_addr = reinterpret_cast<float *>(tensor_ptr->data_c());
           unsigned int num_elements = (tensor_ptr->data().nbytes()) / sizeof(float);
           stats = SummarizeTensor(start_addr, num_elements, min_max_enabled, inf_nan_enabled, mean_sd_enabled);
-          HandleWatchpointHits(name, slot, condition, watchpoint_id, tensor_name,
-                               &watchpoints_to_check_table, tensor_slot, stats, op_overflows);
+          HandleWatchpointHits(name, slot, condition, watchpoint_id, tensor_name, &watchpoints_to_check_table,
+                               tensor_slot, stats, op_overflows);
           break;
         }
         case kNumberTypeFloat64: {
           auto start_addr = reinterpret_cast<double *>(tensor_ptr->data_c());
           unsigned int num_elements = (tensor_ptr->data().nbytes()) / sizeof(double);
           stats = SummarizeTensor(start_addr, num_elements, min_max_enabled, inf_nan_enabled, mean_sd_enabled);
-          HandleWatchpointHits(name, slot, condition, watchpoint_id, tensor_name,
-                               &watchpoints_to_check_table, tensor_slot, stats, op_overflows);
+          HandleWatchpointHits(name, slot, condition, watchpoint_id, tensor_name, &watchpoints_to_check_table,
+                               tensor_slot, stats, op_overflows);
           break;
         }
-        default: break;
+        default:
+          break;
       }
     }
   }
@@ -254,16 +255,10 @@ void DebugServices::CheckWatchpoints(std::vector<std::string> *name, std::vector
 
 void DebugServices::HandleWatchpointHits(std::vector<std::string> *name, std::vector<std::string> *slot,
                                          std::vector<int> *condition, std::vector<unsigned int> *watchpoint_id,
-                                         const std::string& current_tensor_name,
+                                         const std::string &current_tensor_name,
                                          std::unordered_map<unsigned int, watchpoint_t> *watchpoints_to_check_table,
-                                         const std::string& tensor_slot, tensor_stats stats, const std::vector<std::string> &op_overflows) {
-  MS_LOG(ERROR) << "MIN: " << stats.min;
-  MS_LOG(ERROR) << "MAX: " << stats.max;
-  MS_LOG(ERROR) << "MEAN: " << stats.getMean();
-  MS_LOG(ERROR) << "SD: " << stats.getStandardDeviation();
-  MS_LOG(ERROR) << "HAS INF: " << stats.has_inf;
-  MS_LOG(ERROR) << "HAS NAN: " << stats.has_nan;
-
+                                         const std::string &tensor_slot, tensor_stats stats,
+                                         const std::vector<std::string> &op_overflows) {
   const auto tensor_name_no_slot = current_tensor_name.substr(0, current_tensor_name.find_first_of(':'));
   std::vector<unsigned int> hit_encountered;
   for (auto &it : *watchpoints_to_check_table) {
@@ -315,8 +310,7 @@ void DebugServices::HandleWatchpointHits(std::vector<std::string> *name, std::ve
       }
     } else if (wp_conditions.sd_gt.enabled) {
       if (stats.has_nan || stats.has_inf) {
-        MS_LOG(WARNING)
-            << "NaN or/and INF present in tensor. Cannot check STANDARD DEVIATION GREATER THAN watchpoint";
+        MS_LOG(WARNING) << "NaN or/and INF present in tensor. Cannot check STANDARD DEVIATION GREATER THAN watchpoint";
       } else if (stats.getStandardDeviation() > wp_conditions.sd_gt.parameter) {
         hit_encountered.push_back(wp_id);
       }
