@@ -54,6 +54,7 @@ void InitPoolingParamFP32(PoolingParameter *pooling_param) {
   pooling_param->pad_l_ = 1;
   pooling_param->pad_r_ = 1;
   pooling_param->thread_num_ = 1;
+  pooling_param->global_ = false;
 }
 
 TEST_F(TestPoolingGradFp32, AvgPoolingGradFp32) {
@@ -108,6 +109,7 @@ TEST_F(TestPoolingGradFp32, AvgPoolingKernelGradFp32) {
   auto pooling_param = static_cast<PoolingParameter *>(malloc(sizeof(PoolingParameter)));
   InitPoolingParamFP32(pooling_param);
   pooling_param->output_channel_ = 3;
+  pooling_param->pool_mode_ = PoolMode_AvgPool;
 
   // runtime part
   printf("Calculating runtime cost...\n");
@@ -164,12 +166,13 @@ TEST_F(TestPoolingGradFp32, AvgPoolingKernelGradFp32) {
 
 TEST_F(TestPoolingGradFp32, AvgPoolingBatchGradFp32) {
   // prepare stage
-  auto pooling_param = new PoolingParameter();
+  auto pooling_param = static_cast<PoolingParameter *>(malloc(sizeof(PoolingParameter)));
   InitPoolingParamFP32(pooling_param);
 
   pooling_param->output_channel_ = 3;
   pooling_param->input_batch_ = 3;
   pooling_param->output_batch_ = 3;
+  pooling_param->pool_mode_ = PoolMode_AvgPool;
 
   // runtime part
   printf("Calculating runtime cost...\n");
@@ -222,7 +225,7 @@ TEST_F(TestPoolingGradFp32, AvgPoolingBatchGradFp32) {
 TEST_F(TestPoolingGradFp32, AvgPoolGradStride2Fp32) {
   // prepare stage
   // input size will be equal to the original size of x, output size will be the output size as in forward
-  auto pool = new PoolingParameter();
+  auto pool = static_cast<PoolingParameter *>(malloc(sizeof(PoolingParameter)));
   InitPoolingParamFP32(pool);
   pool->output_channel_ = 3;
   pool->pool_mode_ = PoolMode_AvgPool;
@@ -282,7 +285,7 @@ TEST_F(TestPoolingGradFp32, AvgPoolGradStride2Fp32) {
 TEST_F(TestPoolingGradFp32, AvgPoolGradStride3Fp32) {
   // prepare stage
   // input size will be equal to the original size of x, output size will be the output size as in forward
-  auto pool = new PoolingParameter();
+  auto pool = static_cast<PoolingParameter *>(malloc(sizeof(PoolingParameter)));
   InitPoolingParamFP32(pool);
   pool->output_channel_ = 3;
   pool->pool_mode_ = PoolMode_AvgPool;
@@ -342,7 +345,7 @@ TEST_F(TestPoolingGradFp32, AvgPoolGradStride3Fp32) {
 
 TEST_F(TestPoolingGradFp32, MaxPoolingGradFp32) {
   // prepare stage
-  auto pooling_param = new PoolingParameter();
+  auto pooling_param = static_cast<PoolingParameter *>(malloc(sizeof(PoolingParameter)));
   InitPoolingParamFP32(pooling_param);
   pooling_param->output_channel_ = 3;
   pooling_param->pool_mode_ = PoolMode_MaxPool;
@@ -385,9 +388,8 @@ TEST_F(TestPoolingGradFp32, MaxPoolingGradFp32) {
   std::cout << std::endl;
   std::string output_path = "./test_data/pooling/maxpoolgradfp32_1_xgrad_1_28_28_3.bin";
   lite::CompareOutput(output_data, output_path);
-
+  free(pooling_param);
   delete[] in_data;
-  delete pooling_param;
   delete[] dy_data;
   delete[] dx_data;
   delete[] output_data;
@@ -515,7 +517,7 @@ TEST_F(TestPoolingGradFp32, MaxPoolingKernelGradFp32) {
 TEST_F(TestPoolingGradFp32, MaxPoolGradBatchFp32) {
   // prepare stage
   // input size will be equal to the original size of x, output size will be the output size as in forward
-  auto maxpool = new PoolingParameter();
+  auto maxpool = static_cast<PoolingParameter *>(malloc(sizeof(PoolingParameter)));
   InitPoolingParamFP32(maxpool);
   maxpool->output_channel_ = 3;
   maxpool->pool_mode_ = PoolMode_MaxPool;
@@ -579,7 +581,7 @@ TEST_F(TestPoolingGradFp32, MaxPoolGradBatchFp32) {
 TEST_F(TestPoolingGradFp32, MaxPoolGradStride2Fp32) {
   // prepare stage
   // input size will be equal to the original size of x, output size will be the output size as in forward
-  auto maxpool = new PoolingParameter();
+  auto maxpool = static_cast<PoolingParameter *>(malloc(sizeof(PoolingParameter)));
   InitPoolingParamFP32(maxpool);
   maxpool->output_channel_ = 3;
   maxpool->input_channel_ = 3;
@@ -650,7 +652,7 @@ TEST_F(TestPoolingGradFp32, MaxPoolGradStride2Fp32) {
 TEST_F(TestPoolingGradFp32, MaxPoolGradStride3Fp32) {
   // prepare stage
   // input size will be equal to the original size of x, output size will be the output size as in forward
-  auto maxpool = new PoolingParameter();
+  auto maxpool = static_cast<PoolingParameter *>(malloc(sizeof(PoolingParameter)));
   InitPoolingParamFP32(maxpool);
   maxpool->output_channel_ = 3;
   maxpool->input_channel_ = 3;
