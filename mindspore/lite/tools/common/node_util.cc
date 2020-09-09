@@ -28,6 +28,7 @@ static const std::vector<schema::PrimitiveType> nhwcOpList = {
 #ifdef SUPPORT_TRAIN
   schema::PrimitiveType_Conv2DGradFilter, schema::PrimitiveType_Conv2DGradInput,
   schema::PrimitiveType_PoolingGrad, schema::PrimitiveType_BiasGrad,
+  schema::PrimitiveType_BiasAdd,
 #endif
   schema::PrimitiveType_Conv2D,          schema::PrimitiveType_DeConv2D,
   schema::PrimitiveType_DepthwiseConv2D, schema::PrimitiveType_DeDepthwiseConv2D,
