@@ -223,7 +223,7 @@ void DumpOperator(const AnfNodePtr &op, const std::shared_ptr<SubGraphIRInfo> &g
 }
 
 void DumpOperands(const AnfNodePtr &nd, OrderedMap<AnfNodePtr, int32_t> *para_map,
-                  const std::shared_ptr<SubGraphIRInfo> &gsub) {
+                  const std::shared_ptr<SubGraphIRInfo> &gsub, const FuncGraphPtr &sub_graph) {
   if (nd == nullptr || para_map == nullptr || gsub == nullptr) {
     return;
   }
@@ -363,7 +363,7 @@ void DumpCNode(const CNodePtr &nd, const FuncGraphPtr &sub_graph, OrderedMap<Anf
   DumpOperator(op, gsub);
 
   // print operands
-  DumpOperands(nd, para_map, gsub);
+  DumpOperands(nd, para_map, gsub, sub_graph);
 
   // print operator attrs
   DumpOperateAttrs(op, gsub);
@@ -414,7 +414,7 @@ void DumpIRInSubgraph(const std::vector<AnfNodePtr> &nodes, OrderedMap<AnfNodePt
 }
 
 void DumpSubgraph(const OrderedMap<FuncGraphPtr, std::shared_ptr<SubGraphIRInfo>> *sub_graphs,
-                  const FuncGraphPtr &graph, std::ofstream &fout) {
+                  const FuncGraphPtr &graph, std::ofstream &fout, OrderedMap<AnfNodePtr, int32_t> *para_map) {
   if (sub_graphs == nullptr || graph == nullptr) {
     return;
   }
@@ -521,7 +521,7 @@ void DumpIR(const std::string &filename, const FuncGraphPtr &graph, bool dump_fu
   fout << buffer.str() << std::endl;
 
   // output each sub graph
-  DumpSubgraph(&sub_graphs, graph, fout);
+  DumpSubgraph(&sub_graphs, graph, fout, &para_map);
 
   fout.close();
   // set file mode to read only by user
