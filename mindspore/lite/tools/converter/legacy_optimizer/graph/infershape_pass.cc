@@ -39,7 +39,12 @@ std::vector<tensor::Tensor *> ConvertTensorToLiteTensor(MetaGraphT *graph, const
       return std::vector<tensor::Tensor *>();
     }
     // reshape op must get tensor data to infershape
-    if (node_type == schema::PrimitiveType_Reshape && i == 1 && tensorT->nodeType == NodeType_ValueNode) {
+    if ((node_type == schema::PrimitiveType_Reshape && i == 1 && tensorT->nodeType == NodeType_ValueNode)
+#ifdef SUPPORT_TRAIN
+        || (node_type == schema::PrimitiveType_Conv2DGradFilter && i == 2 && tensorT->nodeType == NodeType_ValueNode) ||
+        (node_type == schema::PrimitiveType_Conv2DGradInput && i == 2 && tensorT->nodeType == NodeType_ValueNode)
+#endif
+    ) {
       auto lite_tensor_size = tensorT->data.size() * sizeof(uint8_t);
       // when tensorT as param input
       if (lite_tensor_size == 0) {
