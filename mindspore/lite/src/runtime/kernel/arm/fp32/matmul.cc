@@ -167,10 +167,10 @@ int MatmulCPUKernel::Run() {
   auto b_src = reinterpret_cast<float *>(in_tensors_[1]->Data());
   auto c_src = reinterpret_cast<float *>(out_tensors_[0]->Data());
 
-  if (params_->a_const_ == false) {
+  if (params_->a_const_ == false || is_train()) {
     InitMatrixA(a_src, a_c12_ptr_);
   }
-  if (params_->b_const_ == false) {
+  if (params_->b_const_ == false || is_train()) {
     InitMatrixB(b_src, b_r8_ptr_);
   }
 
@@ -182,4 +182,16 @@ int MatmulCPUKernel::Run() {
   }
   return RET_OK;
 }
+
+void  MatmulCPUKernel::eval() {
+  // Copy weights after training
+  LiteKernel::eval();
+  if (params_->a_const_ == true) {
+    InitMatrixA(reinterpret_cast<float *>(in_tensors_[0]->Data()), a_c12_ptr_);
+  }
+  if (params_->b_const_ == true) {
+    InitMatrixB(reinterpret_cast<float *>(in_tensors_[1]->Data()), b_r8_ptr_);
+  }
+}
+
 }  // namespace mindspore::kernel
