@@ -36,8 +36,8 @@ def train():
     parser.add_argument('--eval_nodes_num', type=int, default=500, help='Nodes numbers for evaluation')
     parser.add_argument('--test_nodes_num', type=int, default=1000, help='Nodes numbers for test')
     args = parser.parse_args()
-    if not os.path.exists("ckpts"):
-        os.mkdir("ckpts")
+    if not os.path.exists("ckpt_0"):
+        os.mkdir("ckpt_0")
     context.set_context(mode=context.GRAPH_MODE,
                         device_target="Ascend",
                         save_graphs=False)
@@ -119,7 +119,7 @@ def train():
                        n_heads,
                        attn_drop=0.0,
                        ftr_drop=0.0)
-    load_checkpoint("ckpts/gat.ckpt", net=gat_net_test)
+    load_checkpoint("ckpt_0/gat.ckpt", net=gat_net_test)
     gat_net_test.add_flags_recursive(fp16=True)
 
     test_net = LossAccuracyWrapper(gat_net_test,
