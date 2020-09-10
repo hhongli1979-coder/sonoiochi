@@ -41,7 +41,52 @@ int ConcatFp16CPUKernel::Init() {
   return ReSize();
 }
 
-int ConcatFp16CPUKernel::ReSize() { return ConcatBaseCPUKernel::ReSize(); }
+int ConcatFp16CPUKernel::ReSize() {
+  auto ret = ConcatBaseCPUKernel::ReSize();
+  if (ret != RET_OK) {
+    return ret;
+  }
+  FreeConstTensor();
+  return InitConstTensor();
+}
+
+int ConcatFp16CPUKernel::InitConstTensor() {
+  const_tensors_.clear();
+  for (const auto &tensor : in_tensors_) {
+    if (tensor->TensorType() == schema::NodeType_ValueNode && tensor->Data() != nullptr) {
+      auto buffer = reinterpret_cast<float16_t *>(malloc(sizeof(float16_t) * tensor->ElementsNum()));
+      if (buffer == nullptr) {
+        MS_LOG(ERROR) << "malloc memory failed";
+        FreeConstTensor();
+        return RET_ERROR;
+      }
+
+      if (tensor->data_type() == kNumberTypeFloat32) {
+        auto in_tensor_data = reinterpret_cast<float *>(tensor->Data());
+        if (in_tensor_data == nullptr) {
+          MS_LOG(ERROR) << "got nullptr when cast in_tensor to float ptr";
+          FreeConstTensor();
+          return RET_ERROR;
+        }
+        Float32ToFloat16(in_tensor_data, buffer, tensor->ElementsNum());
+      } else {
+        memcpy(buffer, tensor->Data(), tensor->Size());
+      }
+      const_tensors_.emplace_back(buffer);
+    }
+  }
+  return RET_OK;
+}
+
+void ConcatFp16CPUKernel::FreeConstTensor() {
+  for (auto buffer : const_tensors_) {
+    if (buffer != nullptr) {
+      free(buffer);
+      buffer = nullptr;
+    }
+  }
+  const_tensors_.clear();
+}
 
 int ConcatFp16CPUKernel::MallocTmpBuffer() {
   for (const auto &in_tensor : in_tensors_) {
@@ -108,19 +153,24 @@ int ConcatFp16CPUKernel::Run() {
   std::vector<int *> inputs_output_shape(input_num + 1, nullptr);
 
   std::vector<std::vector<int>> shapes;
+  int const_tensor_index = 0;
   for (size_t i = 0; i < input_num; ++i) {
     const auto in_tensor = in_tensors_[i];
-    if (in_tensor->data_type() == kNumberTypeFloat || in_tensor->data_type() == kNumberTypeFloat32) {
-      auto in_tensor_data = reinterpret_cast<float *>(in_tensor->Data());
-      if (in_tensor_data == nullptr) {
-        MS_LOG(ERROR) << "got nullptr when cast in_tensor to float ptr";
-        return RET_ERROR;
-      }
-      Float32ToFloat16(in_tensor_data, fp16_inputs_[i], in_tensor->ElementsNum());
+    if (in_tensor->TensorType() == schema::NodeType_ValueNode) {
+      fp16_inputs_[i] = const_tensors_[const_tensor_index];
+      const_tensor_index++;
     } else {
-      fp16_inputs_[i] = reinterpret_cast<float16_t *>(in_tensor->Data());
+      if (in_tensor->data_type() == kNumberTypeFloat || in_tensor->data_type() == kNumberTypeFloat32) {
+        auto in_tensor_data = reinterpret_cast<float *>(in_tensor->Data());
+        if (in_tensor_data == nullptr) {
+          MS_LOG(ERROR) << "got nullptr when cast in_tensor to float ptr";
+          return RET_ERROR;
+        }
+        Float32ToFloat16(in_tensor_data, fp16_inputs_[i], in_tensor->ElementsNum());
+      } else {
+        fp16_inputs_[i] = reinterpret_cast<float16_t *>(in_tensor->Data());
+      }
     }
-
     shapes.push_back(in_tensors_[i]->shape());
     inputs_output_shape[i] = shapes[i].data();
   }

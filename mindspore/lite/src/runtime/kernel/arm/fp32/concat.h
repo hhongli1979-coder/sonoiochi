@@ -32,13 +32,22 @@ class ConcatCPUKernel : public ConcatBaseCPUKernel {
                   const mindspore::lite::PrimitiveC *primitive)
       : ConcatBaseCPUKernel(parameter, inputs, outputs, ctx, primitive) {}
 
-  ~ConcatCPUKernel() = default;
+  ~ConcatCPUKernel() {
+    FreeConstTensor();
+  }
 
   int Init() override;
 
   int ReSize() override;
 
   int Run() override;
+
+  int InitConstTensor();
+
+  void FreeConstTensor();
+
+ private:
+  std::vector<float *> const_tensors_;
 };
 }  // namespace mindspore::kernel
 

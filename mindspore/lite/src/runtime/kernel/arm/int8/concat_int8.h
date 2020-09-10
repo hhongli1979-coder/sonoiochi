@@ -42,18 +42,22 @@ class ConcatInt8CPUKernel : public ConcatBaseCPUKernel {
     if (concat_param_->quant_arg_.in_args_ != nullptr) {
       free(concat_param_->quant_arg_.in_args_);
     }
+    FreeConstTensor();
   }
 
   int Init() override;
   int ReSize() override;
   int Run() override;
   int DoExecute(int task_id);
+  int InitConstTensor();
+  void FreeConstTensor();
 
  private:
   int64_t before_axis_size;
   int64_t count_unit_;
   int8_t **input_data_ = nullptr;
   int8_t *output_data_ = nullptr;
+  std::vector<int8_t *> const_tensors_;
 };
 
 int ConcatInt8Run(void *cdata, int task_id);
