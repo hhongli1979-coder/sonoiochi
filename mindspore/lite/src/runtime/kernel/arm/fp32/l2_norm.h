@@ -40,7 +40,7 @@ class L2NormCPUKernel : public LiteKernel {
   ~L2NormCPUKernel();
 
   int Init() override;
-  int ReSize() override { return 0; }
+  int ReSize() override;
   int Run() override;
 
  private:
