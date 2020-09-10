@@ -233,6 +233,7 @@ TEST_F(NetworkTest, tuning_layer) {
   bias->data.resize(bias_size);
   std::copy(buf, buf + bias_size, bias->data.data());
   meta_graph->allTensors.emplace_back(std::move(bias));
+  delete [] buf;
 
   // tensor 5 - bias_add
   auto input5 = std::make_unique<schema::TensorT>();
@@ -394,7 +395,7 @@ TEST_F(NetworkTest, tuning_layer) {
   //===================================================
   ASSERT_EQ(input_size, inTensor->Size());
   memcpy(data, input_data, input_size);
-
+  delete [] buf;
   auto labelTensor = inputs.at(1);
   ASSERT_NE(nullptr, labelTensor);
   ASSERT_EQ(BATCH_SIZE, labelTensor->ElementsNum());
@@ -499,12 +500,11 @@ TEST_F(NetworkTest, efficient_net) {
   std::string net = "./test_data/nets/effnetb0_fwd_nofuse.ms";
   ReadFile(net.c_str(), &net_size, &buf);
   auto model = lite::Model::Import(buf, net_size);
+  delete [] buf;
   auto context = new lite::Context;
   context->device_ctx_.type = lite::DT_CPU;
   context->cpu_bind_mode_ = lite::NO_BIND;
   context->thread_num_ = 1;
-
-
   auto session = new mindspore::session::TrainSession();
   // auto session = new mindspore::lite::LiteSession();
   ASSERT_NE(session, nullptr);
@@ -559,6 +559,8 @@ TEST_F(NetworkTest, efficient_net) {
   // float* output_data = reinterpret_cast<float *>(output.at(0)->MutableData());
   // int res = lite::CompareRelativeOutput(output_data, output_path);
   ASSERT_EQ(res, 0);
+  delete model;
+  delete session;
 }
 
 }  // namespace mindspore
