@@ -31,6 +31,7 @@ class Elu : public PrimitiveC {
   MS_DECLARE_PARENT(Elu, PrimitiveC);
   Elu() = default;
   explicit Elu(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
+  int UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) override;
   void SetAlpha(float alpha);
 
 #else
