@@ -57,7 +57,8 @@ if __name__ == "__main__":
     time_cb = TimeMonitor(data_size=ds_train.get_dataset_size())
     config_ck = CheckpointConfig(save_checkpoint_steps=cfg.save_checkpoint_steps,
                                  keep_checkpoint_max=cfg.keep_checkpoint_max)
-    ckpoint_cb = ModelCheckpoint(prefix="checkpoint_lenet", directory=args.ckpt_path, config=config_ck)
+    save_ckpt_path = os.path.join(args.ckpt_path, 'ckpt_0')
+    ckpoint_cb = ModelCheckpoint(prefix="checkpoint_lenet", directory=save_ckpt_path, config=config_ck)
     model = Model(network, net_loss, net_opt, metrics={"Accuracy": Accuracy()})
 
     print("============== Starting Training ==============")
