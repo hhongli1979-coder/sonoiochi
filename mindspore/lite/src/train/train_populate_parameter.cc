@@ -27,8 +27,6 @@
 #include "nnacl/conv_parameter.h"
 #include "src/ops/power_grad.h"
 #include "nnacl/power_parameter.h"
-#include "src/ops/softmax_grad.h"
-#include "nnacl/softmax_parameter.h"
 
 namespace mindspore::kernel {
 
@@ -234,23 +232,6 @@ OpParameter *PopulatePowerGradParameter(const mindspore::lite::PrimitiveC *primi
   return reinterpret_cast<OpParameter *>(power_param);
 }
 
-OpParameter *PopulateSoftmaxGradParameter(const mindspore::lite::PrimitiveC *primitive) {
-  if (primitive == nullptr) {
-    MS_LOG(ERROR) << "Primitive is nullptr when populating parameter for op.";
-    return nullptr;
-  }
-
-  SoftmaxParameter *softmax_param = new (std::nothrow) SoftmaxParameter();
-  if (softmax_param == nullptr) {
-    MS_LOG(ERROR) << "new SoftmaxGradParameter failed.";
-    return nullptr;
-  }
-  softmax_param->op_parameter_.type_ = primitive->Type();
-  auto softmax_primitive = reinterpret_cast<mindspore::lite::SoftMaxGrad *>(const_cast<mindspore::lite::PrimitiveC *>(primitive));
-  softmax_param->axis_ = softmax_primitive->GetAxis();
-  return reinterpret_cast<OpParameter *>(softmax_param);
-}
-
 void PopulateTrainParameters() {
   auto ppr = PopulateParameterRegistry::GetInstance();
   ppr->AddPopulateParameterFunc(schema::PrimitiveType_ApplyMomentum, DefaultPopulateParameter);
@@ -264,7 +245,6 @@ void PopulateTrainParameters() {
   ppr->AddPopulateParameterFunc(schema::PrimitiveType_Conv2DGradInput, PopulateConvolutionGradInputParameter);
   ppr->AddPopulateParameterFunc(schema::PrimitiveType_PoolingGrad, PopulatePoolingGradParameter);
   ppr->AddPopulateParameterFunc(schema::PrimitiveType_PowerGrad, PopulatePowerGradParameter);
-  ppr->AddPopulateParameterFunc(schema::PrimitiveType_SoftMaxGrad, PopulateSoftmaxGradParameter);
 }
 
 }  // namespace mindspore::kernel

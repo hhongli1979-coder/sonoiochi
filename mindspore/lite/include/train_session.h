@@ -23,13 +23,12 @@
 
 namespace mindspore {
 namespace lite {
-class Model;
+struct Model;
 }
 namespace lite::tensor {
 class Tensor;
 }
 namespace session {
-
 class TrainSession : public lite::LiteSession {
  public:
   TrainSession();
@@ -54,9 +53,6 @@ class TrainSession : public lite::LiteSession {
   bool  train_mode_ = false;
   lite::Model* model_ = nullptr;
   std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> ext_output_map_;
-
-
-  // private:
 };
 }  // namespace session
 }  // namespace mindspore

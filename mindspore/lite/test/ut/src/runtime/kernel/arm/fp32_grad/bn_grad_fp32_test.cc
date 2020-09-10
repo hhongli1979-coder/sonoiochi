@@ -43,7 +43,7 @@ lite::tensor::Tensor *TestBNGradFp32::CreateInTensor(std::string file_name, std:
 
 TEST_F(TestBNGradFp32, BNGradFp32) {
   // prepare stage
-  auto bn_param = new BNGradParameter();
+  auto bn_param = static_cast<BNGradParameter*>(malloc(sizeof(BNGradParameter)));
   bn_param->epsilon_ = 0.00001;
   bn_param->momentum_ = 0.1;
   const int batch = 2;
@@ -89,10 +89,12 @@ TEST_F(TestBNGradFp32, BNGradFp32) {
   auto dx = reinterpret_cast<float *>(outputs[0]->Data());
   for (int i = 0; i < 7; i++) std::cout << dx[i] << " ";
   std::cout << "\n=======dscale=======\n";
+  int res = mindspore::lite::CompareRelativeOutput(dx, "./test_data/bngrad/output_dx_2_4_5_3.bin");
+  EXPECT_EQ(res, 0);
   auto dscale = reinterpret_cast<float *>(outputs[1]->Data());
   for (int i = 0; i < channels; i++) std::cout << dscale[i] << " ";
   std::cout << "\n";
-  int res = mindspore::lite::CompareRelativeOutput(dscale, "./test_data/bngrad/output_dscale_3.bin");
+  res = mindspore::lite::CompareRelativeOutput(dscale, "./test_data/bngrad/output_dscale_3.bin");
   EXPECT_EQ(res, 0);
   std::cout << "==========dbias==========\n";
   auto dbias = reinterpret_cast<float *>(outputs[2]->Data());
@@ -103,7 +105,7 @@ TEST_F(TestBNGradFp32, BNGradFp32) {
   for (auto v : inputs) {
     delete[] reinterpret_cast<float *>(v->Data());
     v->SetData(nullptr);
-    // delete v;
+    delete v;
   }
   delete kernel_obj;
   MS_LOG(INFO) << "BNGradFp32 passed";

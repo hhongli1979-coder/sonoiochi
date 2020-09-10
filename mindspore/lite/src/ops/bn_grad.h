@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef LITE_MINDSPORE_LITE_C_OPS_B_N_GRAD_INPUT_H_
-#define LITE_MINDSPORE_LITE_C_OPS_B_N_GRAD_INPUT_H_
+#ifndef LITE_MINDSPORE_LITE_C_OPS_B_N_GRAD_H_
+#define LITE_MINDSPORE_LITE_C_OPS_B_N_GRAD_H_
 
 #include <vector>
 #include <set>
@@ -37,6 +37,8 @@ class BNGrad : public PrimitiveC {
   BNGrad() = default;
   int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
 #endif
+  int InferShape(std::vector<lite::tensor::Tensor *> inputs_,
+                               std::vector<lite::tensor::Tensor *> outputs_) override;
   float GetEps() const;
   float GetMomentum() const;
 };
