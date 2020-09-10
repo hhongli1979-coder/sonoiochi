@@ -1,19 +1,32 @@
 # Contents
+- [Contents](#contents)
 - [BERT Description](#bert-description)
 - [Model Architecture](#model-architecture)
 - [Dataset](#dataset)
 - [Environment Requirements](#environment-requirements)
 - [Quick Start](#quick-start)
 - [Script Description](#script-description)
-    - [Script and Sample Code](#script-and-sample-code)
-    - [Script Parameters](#script-parameters)
-    - [Dataset Preparation](#dataset-preparation)
-    - [Training Process](#training-process)
-    - [Evaluation Process](#evaluation-process)
-- [Model Description](#model-description)
-    - [Performance](#performance)
-        - [Training Performance](#training-performance)
-        - [Evaluation Performance](#evaluation-performance)
+  - [Script and Sample Code](#script-and-sample-code)
+  - [Script Parameters](#script-parameters)
+    - [Pre-Training](#pre-training)
+    - [Fine-Tuning and Evaluation](#fine-tuning-and-evaluation)
+  - [Options and Parameters](#options-and-parameters)
+    - [Options:](#options)
+    - [Parameters:](#parameters)
+  - [Training Process](#training-process)
+    - [Training](#training)
+      - [Running on Ascend](#running-on-ascend)
+    - [Distributed Training](#distributed-training)
+      - [Running on Ascend](#running-on-ascend-1)
+  - [Evaluation Process](#evaluation-process)
+    - [Evaluation](#evaluation)
+      - [evaluation on cola dataset when running on Ascend](#evaluation-on-cola-dataset-when-running-on-ascend)
+      - [evaluation on cluener dataset when running on Ascend](#evaluation-on-cluener-dataset-when-running-on-ascend)
+      - [evaluation on squad v1.1 dataset when running on Ascend](#evaluation-on-squad-v11-dataset-when-running-on-ascend)
+  - [Model Description](#model-description)
+  - [Performance](#performance)
+    - [Pretraining Performance](#pretraining-performance)
+      - [Inference Performance](#inference-performance)
 - [Description of Random Situation](#description-of-random-situation)
 - [ModelZoo Homepage](#modelzoo-homepage)
 
@@ -74,7 +87,7 @@ Please follow the instructions in the link below:
 https:gitee.com/mindspore/mindspore/tree/master/model_zoo/utils/hccl_tools.
 
 For dataset, if you want to set the format and parameters, a schema configuration file with JSON format needs to be created, please refer to [tfrecord](https://www.mindspore.cn/tutorial/zh-CN/master/use/data_preparation/loading_the_datasets.html#tfrecord) format.
-```
+
 For pretraining, schema file contains ["input_ids", "input_mask", "segment_ids", "next_sentence_labels", "masked_lm_positions", "masked_lm_ids", "masked_lm_weights"]. 
 
 For ner or classification task, schema file contains ["input_ids", "input_mask", "segment_ids", "label_ids"].
@@ -84,6 +97,8 @@ For squad task, training: schema file contains ["start_positions", "end_position
 `numRows` is the only option which could be set by user, other values must be set according to the dataset.
 
 For example, the schema file of cn-wiki-128 dataset for pretraining shows as follows:
+
+```
 {
     "datasetType": "TF",
     "numRows": 7680,
@@ -163,7 +178,6 @@ For example, the schema file of cn-wiki-128 dataset for pretraining shows as fol
     ├─finetune_eval_model.py                  # backbone code of network
     ├─sample_process.py                       # sample processing
     ├─utils.py                                # util function
-  ├─pretrain_eval.py                          # train and eval net  
   ├─run_classifier.py                         # finetune and eval net for classifier task
   ├─run_ner.py                                # finetune and eval net for ner task
   ├─run_pretrain.py                           # train net for pretraining phase
@@ -182,6 +196,8 @@ usage: run_pretrain.py  [--distribute DISTRIBUTE] [--epoch_size N] [----device_n
                         [--load_checkpoint_path LOAD_CHECKPOINT_PATH]
                         [--save_checkpoint_steps N] [--save_checkpoint_num N] 
                         [--data_dir DATA_DIR] [--schema_dir SCHEMA_DIR] [train_steps N]
+                        [--do_train DO_TRAIN] [--do_eval DO_EVAL]
+                        [--eval_data_dir EVAL_DATA_DIR]
 
 options:
     --device_target            device where the code will be implemented: "Ascend" | "GPU", default is "Ascend"
@@ -202,6 +218,9 @@ options:
     --train_steps              Training Steps: N, default is -1
     --data_dir                 path to dataset directory: PATH, default is ""
     --schema_dir               path to schema.json file, PATH, default is ""
+    --do_train                 whether do training: "true" | "false", default is "true"
+    --do_eval                  whether do evaluation: "true" | "false", default is "false"
+    --eval_data_dir            path to evaluation dataset directory: PATH, default is ""
 ```
 ### Fine-Tuning and Evaluation
 ```

@@ -498,12 +498,11 @@ class BertTrainAccumulateStepsWithLossScaleCell(nn.Cell):
 
         self.grad = C.GradOperation(get_by_list=True, sens_param=True)
         self.reducer_flag = False
+        self.degree = 1
+        self.grad_reducer = F.identity
         self.parallel_mode = context.get_auto_parallel_context("parallel_mode")
         if self.parallel_mode in [ParallelMode.DATA_PARALLEL, ParallelMode.HYBRID_PARALLEL]:
             self.reducer_flag = True
-        self.grad_reducer = F.identity
-        self.degree = 1
-        if self.reducer_flag:
             self.degree = get_group_size()
             self.grad_reducer = DistributedGradReducer(optimizer.parameters, False, self.degree)
         self.is_distributed = (self.parallel_mode != ParallelMode.STAND_ALONE)
@@ -590,7 +589,7 @@ class BertTrainAccumulateStepsWithLossScaleCell(nn.Cell):
             scaling = scaling_sens * self.degree * self.accumulation_steps
             grads = self.hyper_map(F.partial(grad_scale, scaling), grads)
             if self.enable_global_norm:
-                grads = ClipByGlobalNorm()(grad)
+                grads = ClipByGlobalNorm()(grads)
             else:
                 grads = self.hyper_map(F.partial(clip_grad, GRADIENT_CLIP_TYPE, GRADIENT_CLIP_VALUE), grads)
             accu_overflow = self.overflow_reducer(accu_overflow)
@@ -608,3 +607,50 @@ class BertTrainAccumulateStepsWithLossScaleCell(nn.Cell):
 
         ret = (mean_loss, overflow, scaling_sens)
         return F.depend(ret, succ)
+
+
+class BertPretrainEval(nn.Cell):
+    '''
+    Evaluate MaskedLM prediction scores
+    '''
+    def __init__(self, config):
+        super(BertPretrainEval, self).__init__()
+        self.bert = BertPreTraining(config, False, False)
+        self.argmax = P.Argmax(axis=-1, output_type=mstype.int32)
+        self.sum = P.ReduceSum()
+        self.reducer_flag = False
+        self.allreduce = P.AllReduce()
+        self.parallel_mode = context.get_auto_parallel_context("parallel_mode")
+        if self.parallel_mode in [ParallelMode.DATA_PARALLEL, ParallelMode.HYBRID_PARALLEL]:
+            self.reducer_flag = True
+
+    def construct(self, input_ids, input_mask, token_type_id, nsp_label, masked_pos, masked_ids, masked_weights):
+        """Calculate prediction scores"""
+        bs, _ = F.shape(input_ids)
+        mlm, nsp = self.bert(input_ids, input_mask, token_type_id, masked_pos)
+        mlm_index = self.argmax(mlm)
+        mlm_index = F.reshape(mlm_index, (bs, -1))
+        mlm_acc = F.equal(mlm_index, masked_ids)
+        mlm_acc = F.cast(mlm_acc, mstype.float32)
+        mlm_acc = mlm_acc * masked_weights
+        mlm_acc = self.sum(mlm_acc)
+        mlm_total = self.sum(masked_weights)
+
+        nsp_index = self.argmax(nsp)
+        nsp_index = F.reshape(nsp_index, (bs, -1))
+        nsp_acc = F.equal(nsp_index, nsp_label)
+        nsp_acc = F.cast(nsp_acc, mstype.float32)
+        masks = self.sum(masked_weights, (-1,))
+        masks = F.cast(F.tensor_gt(masks, 0), mstype.float32)
+        masks = F.expand_dims(masks, -1)
+        nsp_acc = nsp_acc * masks
+        nsp_acc = self.sum(nsp_acc)
+        nsp_total = self.sum(masks)
+
+        if self.reducer_flag:
+            mlm_acc = self.allreduce(mlm_acc)
+            mlm_total = self.allreduce(mlm_total)
+            nsp_acc = self.allreduce(nsp_acc)
+            nsp_total = self.allreduce(nsp_total)
+
+        return mlm_acc, mlm_total, nsp_acc, nsp_total
