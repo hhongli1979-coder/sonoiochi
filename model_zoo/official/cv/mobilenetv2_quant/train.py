@@ -127,8 +127,9 @@ def train_on_ascend():
         if config.save_checkpoint:
             config_ck = CheckpointConfig(save_checkpoint_steps=config.save_checkpoint_epochs * step_size,
                                          keep_checkpoint_max=config.keep_checkpoint_max)
+            save_ckpt_path = os.path.join(config.save_checkpoint_path, 'ckpt_' + str(rank_id) + '/')
             ckpt_cb = ModelCheckpoint(prefix="mobilenetV2",
-                                      directory=config.save_checkpoint_path,
+                                      directory=save_ckpt_path,
                                       config=config_ck)
             callback += [ckpt_cb]
     model.train(epoch_size, dataset, callbacks=callback)
