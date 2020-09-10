@@ -25,27 +25,27 @@
 #include "src/kernel_registry.h"
 #include "src/ops/arithmetic_grad.h"
 
+#ifdef PRIMITIVE_WRITEABLE
 namespace mindspore {
 
-ArithmeticParameter* PopulateArithmeticParameter(mindspore::schema::PrimitiveType type,
+ArithmeticParameter *PopulateArithmeticParameter(mindspore::schema::PrimitiveType type,
                                                  std::vector<lite::tensor::Tensor *> inputs,
                                                  std::vector<lite::tensor::Tensor *> outputs) {
-
   ArithmeticParameter *arithmetic_param = static_cast<ArithmeticParameter *>(malloc(sizeof(ArithmeticParameter)));
   if (arithmetic_param == nullptr) {
     MS_LOG(ERROR) << "new ArithmeticParameter failed.";
     return nullptr;
   }
   arithmetic_param->op_parameter_.type_ = type;
-  schema::PrimitiveT* prim = new schema::PrimitiveT;
+  schema::PrimitiveT *prim = new schema::PrimitiveT;
   prim->value.type = type;
   auto agrad = mindspore::lite::ArithmeticGrad(prim);
   agrad.InferShape(inputs, outputs);
 
-  arithmetic_param->ndim_      = agrad.NDims();
-  for (int i=0; i < agrad.dyShape().size(); i++) arithmetic_param->out_shape_[i] = (agrad.dyShape())[i];
-  for (int i=0; i < agrad.x1Shape().size(); i++) arithmetic_param->in_shape0_[i] = (agrad.x1Shape())[i];
-  for (int i=0; i < agrad.x2Shape().size(); i++) arithmetic_param->in_shape1_[i] = (agrad.x2Shape())[i];
+  arithmetic_param->ndim_ = agrad.NDims();
+  for (int i = 0; i < agrad.dyShape().size(); i++) arithmetic_param->out_shape_[i] = (agrad.dyShape())[i];
+  for (int i = 0; i < agrad.x1Shape().size(); i++) arithmetic_param->in_shape0_[i] = (agrad.x1Shape())[i];
+  for (int i = 0; i < agrad.x2Shape().size(); i++) arithmetic_param->in_shape1_[i] = (agrad.x2Shape())[i];
   return arithmetic_param;
 }
 
@@ -119,7 +119,9 @@ TEST_F(TestArithmeticGradFp32, TestAddGradFp32) {
 
   float *output_ptr = reinterpret_cast<float *>(outputs[1]->Data());
   printf("==================output data=================\n");
-  for (int i = 0; i < 6; i++) { std::cout << output_ptr[i] << " ,"; }
+  for (int i = 0; i < 6; i++) {
+    std::cout << output_ptr[i] << " ,";
+  }
   std::cout << std::endl;
 
   std::string output_path = "./test_data/operators/arithmetic_fp32_1_dx1_4_6.bin";
@@ -151,7 +153,9 @@ TEST_F(TestArithmeticGradFp32, TestAddGrad2Fp32) {
 
   float *output_ptr = reinterpret_cast<float *>(outputs[0]->Data());
   printf("==================output data=================\n");
-  for (int i = 0; i < 6; i++) { std::cout << output_ptr[i] << " ,"; }
+  for (int i = 0; i < 6; i++) {
+    std::cout << output_ptr[i] << " ,";
+  }
   std::cout << std::endl;
 
   std::string output_path = "./test_data/operators/arithmetic_fp32_1_dx1_4_6.bin";
@@ -576,3 +580,5 @@ TEST_F(TestArithmeticGradFp32, Test3DDivGrad2Fp32) {
 }
 
 }  // namespace mindspore
+
+#endif

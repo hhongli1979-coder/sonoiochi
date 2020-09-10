@@ -76,7 +76,7 @@ class NetworkTest : public mindspore::CommonTest {
 //               +-----------Update-----+
 
 
-TEST_F(NetworkTest, tuning_layer) {
+TEST_F(NetworkTest, TuningLayer) {
   const int BATCH_SIZE = 32;
   const int NUM_CLASSES = 10;
   const int FEATURE_SIZE = 1000;
@@ -179,7 +179,7 @@ TEST_F(NetworkTest, tuning_layer) {
     node->name = "Momentum";
     meta_graph->nodes.emplace_back(std::move(node));
   }
-  meta_graph->inputIndex = {6, 0};  // XXX TODO why is it reverse?
+  meta_graph->inputIndex = {0, 6};
   meta_graph->outputIndex = {5, 14};
 
   auto input0 = std::make_unique<schema::TensorT>();
@@ -410,7 +410,7 @@ TEST_F(NetworkTest, tuning_layer) {
   ASSERT_EQ(TypeId::kNumberTypeFloat32, outTensor->data_type());
   auto *outData = reinterpret_cast<float *>(outTensor->MutableData());
   ASSERT_NE(nullptr, outData);
-  std::cout << "========================dW=====================" << std::endl;
+  std::cout << "==============Initial=Scores===================" << std::endl;
   for (int i = 0; i < 20; i++) {
     std::cout << outData[i] << ", ";
   }
@@ -424,25 +424,14 @@ TEST_F(NetworkTest, tuning_layer) {
   ASSERT_EQ(TypeId::kNumberTypeFloat32, outTensor->data_type());
   outData = reinterpret_cast<float *>(outTensor->MutableData());
   ASSERT_NE(nullptr, outData);
-  std::cout << "========================dW=====================" << std::endl;
+  std::cout << "==============Scores=after-single=train========" << std::endl;
   for (int i = 0; i < 20; i++) {
     std::cout << outData[i] << ", ";
   }
-//===================================================
-#if 0
-  size_t output_size;
-  std::string output_path = "./convfp32_out_1_28_28_32.bin";
-  buf = mindspore::lite::ReadFile(output_path.c_str(), &output_size);
-  ASSERT_NE(nullptr, buf);
-  auto output_data = reinterpret_cast<float *>(buf);
-  ASSERT_NE(nullptr, output_data);
-  //===================================================
-  ASSERT_EQ(output_size, runOutput->Size());
-  for (size_t i = 0; i < runOutput->ElementsNum(); i++) {
-    ASSERT_EQ(output_data[i], outData[i]);
-  }
-#endif
-  MS_LOG(INFO) << "Passed";
+  std::string output_path = "./test_data/train/train_output_32_10.bin";
+  auto error = lite::RelativeOutputError(outData, output_path);
+  EXPECT_LT(error, 2e-3);
+  MS_LOG(INFO) << "TuningLayer passed";
 }
 
 int32_t fileIterator(mindspore::lite::LiteSession *session, const std::string &path,
