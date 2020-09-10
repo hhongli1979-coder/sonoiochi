@@ -24,6 +24,7 @@
 #include <unordered_map>
 #include <mutex>
 #include <stack>
+#include <set>
 
 #include "pybind11/pybind11.h"
 #include "pybind11/numpy.h"
@@ -145,6 +146,7 @@ class PynativeExecutor : public std::enable_shared_from_this<PynativeExecutor> {
   static ResourcePtr resource_;
   static int graph_id_;
   bool grad_flag_;
+  bool first_grad_step_;
   std::unordered_map<std::string, FuncGraphPtr> graph_map_;
   std::unordered_map<std::string, FuncGraphPtr> cell_graph_map_;
   std::unordered_map<std::string, ResourcePtr> cell_resource_map_;
@@ -153,11 +155,14 @@ class PynativeExecutor : public std::enable_shared_from_this<PynativeExecutor> {
   std::unordered_map<std::string, size_t> op_id_map_;
   std::unordered_map<std::string, std::string> obj_to_forward_id_;
   std::unordered_map<std::string, abstract::AbstractBasePtr> node_abs_map_;
-  std::stack<FuncGraphPtr> graph_p_;
+  std::unordered_map<std::string, FuncGraphPtr> df_builder_map_;
+  // the stack that records the context of graph created, the bottom is the top graph
+  std::stack<FuncGraphPtr> graph_context_;
   FuncGraphPtr top_g_;
   FuncGraphPtr df_builder_;
   FuncGraphPtr curr_g_;
   std::unordered_map<std::string, AbstractListMap> prim_abs_list_;
+  std::set<std::string> top_graph_cells_;
 };
 
 using PynativeExecutorPtr = std::shared_ptr<PynativeExecutor>;

@@ -20,11 +20,34 @@
 #include "common/common_test.h"
 #include "src/common/file_utils.h"
 #include "src/common/file_utils_ext.h"
-#include "mindspore/lite/nnacl/fp32/reduce.h"
-#include "mindspore/lite/src/runtime/kernel/arm/fp32_grad/arithmetic_grad.h"
-#include "mindspore/lite/src/kernel_registry.h"
+#include "nnacl/fp32/reduce.h"
+#include "src/runtime/kernel/arm/fp32_grad/arithmetic_grad.h"
+#include "src/kernel_registry.h"
+#include "src/ops/arithmetic_grad.h"
 
+#ifdef PRIMITIVE_WRITEABLE
 namespace mindspore {
+
+ArithmeticParameter *PopulateArithmeticParameter(mindspore::schema::PrimitiveType type,
+                                                 std::vector<lite::tensor::Tensor *> inputs,
+                                                 std::vector<lite::tensor::Tensor *> outputs) {
+  ArithmeticParameter *arithmetic_param = static_cast<ArithmeticParameter *>(malloc(sizeof(ArithmeticParameter)));
+  if (arithmetic_param == nullptr) {
+    MS_LOG(ERROR) << "new ArithmeticParameter failed.";
+    return nullptr;
+  }
+  arithmetic_param->op_parameter_.type_ = type;
+  schema::PrimitiveT *prim = new schema::PrimitiveT;
+  prim->value.type = type;
+  auto agrad = mindspore::lite::ArithmeticGrad(prim);
+  agrad.InferShape(inputs, outputs);
+
+  arithmetic_param->ndim_ = agrad.NDims();
+  for (int i = 0; i < agrad.dyShape().size(); i++) arithmetic_param->out_shape_[i] = (agrad.dyShape())[i];
+  for (int i = 0; i < agrad.x1Shape().size(); i++) arithmetic_param->in_shape0_[i] = (agrad.x1Shape())[i];
+  for (int i = 0; i < agrad.x2Shape().size(); i++) arithmetic_param->in_shape1_[i] = (agrad.x2Shape())[i];
+  return arithmetic_param;
+}
 
 class TestArithmeticGradFp32 : public mindspore::CommonTest {
  public:
@@ -82,13 +105,13 @@ std::vector<lite::tensor::Tensor *> GenerateTensorsForTest(const char *test, int
 }
 
 TEST_F(TestArithmeticGradFp32, TestAddGradFp32) {
-  auto param = new ArithmeticParameter();
-  param->op_parameter_.type_ = PrimitiveType_AddGrad;
   std::vector<lite::tensor::Tensor *> all_tensors =
     GenerateTensorsForTest("./test_data/operators/arithmetic_fp32_1_dy_4_6.bin", 1);
 
   std::vector<lite::tensor::Tensor *> inputs = {all_tensors[0], all_tensors[1], all_tensors[2]};
   std::vector<lite::tensor::Tensor *> outputs = {all_tensors[3], all_tensors[4]};
+  auto param = PopulateArithmeticParameter(schema::PrimitiveType_AddGrad, inputs, outputs);
+
   kernel::KernelKey desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_AddGrad};
   auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
   auto kernel_obj = creator(inputs, outputs, reinterpret_cast<OpParameter *>(param), NULL, desc, nullptr);
@@ -111,20 +134,18 @@ TEST_F(TestArithmeticGradFp32, TestAddGradFp32) {
     tensor->SetData(nullptr);
     delete tensor;
   }
-  // delete all_tensors;
-  // delete param;
   delete kernel_obj;
   MS_LOG(INFO) << "TestAddGradFp32 passed";
 }
 
 TEST_F(TestArithmeticGradFp32, TestAddGrad2Fp32) {
-  auto param = new ArithmeticParameter();
-  param->op_parameter_.type_ = PrimitiveType_AddGrad;
   std::vector<lite::tensor::Tensor *> all_tensors =
     GenerateTensorsForTest("./test_data/operators/arithmetic_fp32_1_dy_4_6.bin", 1);
 
   std::vector<lite::tensor::Tensor *> inputs = {all_tensors[0], all_tensors[2], all_tensors[1]};
   std::vector<lite::tensor::Tensor *> outputs = {all_tensors[4], all_tensors[3]};
+  auto param = PopulateArithmeticParameter(schema::PrimitiveType_AddGrad, inputs, outputs);
+
   kernel::KernelKey desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_AddGrad};
   auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
   auto kernel_obj = creator(inputs, outputs, reinterpret_cast<OpParameter *>(param), NULL, desc, nullptr);
@@ -154,13 +175,13 @@ TEST_F(TestArithmeticGradFp32, TestAddGrad2Fp32) {
 }
 
 TEST_F(TestArithmeticGradFp32, TestAddGrad3Fp32) {
-  auto param = new ArithmeticParameter();
-  param->op_parameter_.type_ = PrimitiveType_AddGrad;
   std::vector<lite::tensor::Tensor *> all_tensors =
     GenerateTensorsForTest("./test_data/operators/arithmetic_fp32_8_dy_5_4_6.bin", 8);
 
   std::vector<lite::tensor::Tensor *> inputs = {all_tensors[0], all_tensors[1], all_tensors[2]};
   std::vector<lite::tensor::Tensor *> outputs = {all_tensors[3], all_tensors[4]};
+  auto param = PopulateArithmeticParameter(schema::PrimitiveType_AddGrad, inputs, outputs);
+
   kernel::KernelKey desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_AddGrad};
   auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
   auto kernel_obj = creator(inputs, outputs, reinterpret_cast<OpParameter *>(param), NULL, desc, nullptr);
@@ -191,13 +212,13 @@ TEST_F(TestArithmeticGradFp32, TestAddGrad3Fp32) {
 }
 
 TEST_F(TestArithmeticGradFp32, TestSubGradFp32) {
-  auto param = new ArithmeticParameter();
-  param->op_parameter_.type_ = PrimitiveType_SubGrad;
   std::vector<lite::tensor::Tensor *> all_tensors =
     GenerateTensorsForTest("./test_data/operators/arithmetic_fp32_2_dy_4_6.bin", 2);
 
   std::vector<lite::tensor::Tensor *> inputs = {all_tensors[0], all_tensors[1], all_tensors[2]};
   std::vector<lite::tensor::Tensor *> outputs = {all_tensors[3], all_tensors[4]};
+  auto param = PopulateArithmeticParameter(schema::PrimitiveType_SubGrad, inputs, outputs);
+
   kernel::KernelKey desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_SubGrad};
   auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
   auto kernel_obj = creator(inputs, outputs, reinterpret_cast<OpParameter *>(param), NULL, desc, nullptr);
@@ -228,13 +249,13 @@ TEST_F(TestArithmeticGradFp32, TestSubGradFp32) {
 }
 
 TEST_F(TestArithmeticGradFp32, TestSubGrad2Fp32) {
-  auto param = new ArithmeticParameter();
-  param->op_parameter_.type_ = PrimitiveType_SubGrad;
   std::vector<lite::tensor::Tensor *> all_tensors =
     GenerateTensorsForTest("./test_data/operators/arithmetic_fp32_3_dy_4_6.bin", 3);
 
   std::vector<lite::tensor::Tensor *> inputs = {all_tensors[0], all_tensors[2], all_tensors[1]};
   std::vector<lite::tensor::Tensor *> outputs = {all_tensors[4], all_tensors[3]};
+  auto param = PopulateArithmeticParameter(schema::PrimitiveType_SubGrad, inputs, outputs);
+
   kernel::KernelKey desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_SubGrad};
   auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
   auto kernel_obj = creator(inputs, outputs, reinterpret_cast<OpParameter *>(param), NULL, desc, nullptr);
@@ -263,13 +284,13 @@ TEST_F(TestArithmeticGradFp32, TestSubGrad2Fp32) {
 }
 
 TEST_F(TestArithmeticGradFp32, TestMulGradFp32) {
-  auto param = new ArithmeticParameter();
-  param->op_parameter_.type_ = PrimitiveType_MulGrad;
   std::vector<lite::tensor::Tensor *> all_tensors =
     GenerateTensorsForTest("./test_data/operators/arithmetic_fp32_4_dy_4_6.bin", 4);
 
   std::vector<lite::tensor::Tensor *> inputs = {all_tensors[0], all_tensors[1], all_tensors[2]};
   std::vector<lite::tensor::Tensor *> outputs = {all_tensors[3], all_tensors[4]};
+  auto param = PopulateArithmeticParameter(schema::PrimitiveType_MulGrad, inputs, outputs);
+
   kernel::KernelKey desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_MulGrad};
   auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
   auto kernel_obj = creator(inputs, outputs, reinterpret_cast<OpParameter *>(param), NULL, desc, nullptr);
@@ -308,13 +329,13 @@ TEST_F(TestArithmeticGradFp32, TestMulGradFp32) {
 }
 
 TEST_F(TestArithmeticGradFp32, TestMulGrad2Fp32) {
-  auto param = new ArithmeticParameter();
-  param->op_parameter_.type_ = PrimitiveType_MulGrad;
   std::vector<lite::tensor::Tensor *> all_tensors =
     GenerateTensorsForTest("./test_data/operators/arithmetic_fp32_4_dy_4_6.bin", 4);
 
   std::vector<lite::tensor::Tensor *> inputs = {all_tensors[0], all_tensors[2], all_tensors[1]};
   std::vector<lite::tensor::Tensor *> outputs = {all_tensors[4], all_tensors[3]};
+  auto param = PopulateArithmeticParameter(schema::PrimitiveType_MulGrad, inputs, outputs);
+
   kernel::KernelKey desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_MulGrad};
   auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
   auto kernel_obj = creator(inputs, outputs, reinterpret_cast<OpParameter *>(param), NULL, desc, nullptr);
@@ -344,13 +365,13 @@ TEST_F(TestArithmeticGradFp32, TestMulGrad2Fp32) {
 }
 
 TEST_F(TestArithmeticGradFp32, TestMulGrad3Fp32) {
-  auto param = new ArithmeticParameter();
-  param->op_parameter_.type_ = PrimitiveType_MulGrad;
   std::vector<lite::tensor::Tensor *> all_tensors =
     GenerateTensorsForTest("./test_data/operators/arithmetic_fp32_9_dy_5_4_6.bin", 9);
 
   std::vector<lite::tensor::Tensor *> inputs = {all_tensors[0], all_tensors[1], all_tensors[2]};
   std::vector<lite::tensor::Tensor *> outputs = {all_tensors[3], all_tensors[4]};
+  auto param = PopulateArithmeticParameter(schema::PrimitiveType_MulGrad, inputs, outputs);
+
   kernel::KernelKey desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_MulGrad};
   auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
   auto kernel_obj = creator(inputs, outputs, reinterpret_cast<OpParameter *>(param), NULL, desc, nullptr);
@@ -380,13 +401,13 @@ TEST_F(TestArithmeticGradFp32, TestMulGrad3Fp32) {
 }
 
 TEST_F(TestArithmeticGradFp32, TestMulGrad4Fp32) {
-  auto param = new ArithmeticParameter();
-  param->op_parameter_.type_ = PrimitiveType_MulGrad;
   std::vector<lite::tensor::Tensor *> all_tensors =
     GenerateTensorsForTest("./test_data/operators/arithmetic_fp32_9_dy_5_4_6.bin", 9);
 
   std::vector<lite::tensor::Tensor *> inputs = {all_tensors[0], all_tensors[2], all_tensors[1]};
   std::vector<lite::tensor::Tensor *> outputs = {all_tensors[4], all_tensors[3]};
+  auto param = PopulateArithmeticParameter(schema::PrimitiveType_MulGrad, inputs, outputs);
+
   kernel::KernelKey desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_MulGrad};
   auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
   auto kernel_obj = creator(inputs, outputs, reinterpret_cast<OpParameter *>(param), NULL, desc, nullptr);
@@ -416,13 +437,13 @@ TEST_F(TestArithmeticGradFp32, TestMulGrad4Fp32) {
 }
 
 TEST_F(TestArithmeticGradFp32, TestDivGradFp32) {
-  auto param = new ArithmeticParameter();
-  param->op_parameter_.type_ = PrimitiveType_DivGrad;
   std::vector<lite::tensor::Tensor *> all_tensors =
     GenerateTensorsForTest("./test_data/operators/arithmetic_fp32_5_dy_4_6.bin", 5);
 
   std::vector<lite::tensor::Tensor *> inputs = {all_tensors[0], all_tensors[1], all_tensors[2]};
   std::vector<lite::tensor::Tensor *> outputs = {all_tensors[3], all_tensors[4]};
+  auto param = PopulateArithmeticParameter(schema::PrimitiveType_DivGrad, inputs, outputs);
+
   kernel::KernelKey desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_DivGrad};
   auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
   auto kernel_obj = creator(inputs, outputs, reinterpret_cast<OpParameter *>(param), NULL, desc, nullptr);
@@ -452,13 +473,13 @@ TEST_F(TestArithmeticGradFp32, TestDivGradFp32) {
 }
 
 TEST_F(TestArithmeticGradFp32, TestDivGrad2Fp32) {
-  auto param = new ArithmeticParameter();
-  param->op_parameter_.type_ = PrimitiveType_DivGrad;
   std::vector<lite::tensor::Tensor *> all_tensors =
     GenerateTensorsForTest("./test_data/operators/arithmetic_fp32_6_dy_4_6.bin", 6);
 
   std::vector<lite::tensor::Tensor *> inputs = {all_tensors[0], all_tensors[2], all_tensors[1]};
   std::vector<lite::tensor::Tensor *> outputs = {all_tensors[4], all_tensors[3]};
+  auto param = PopulateArithmeticParameter(schema::PrimitiveType_DivGrad, inputs, outputs);
+
   kernel::KernelKey desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_DivGrad};
   auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
   auto kernel_obj = creator(inputs, outputs, reinterpret_cast<OpParameter *>(param), NULL, desc, nullptr);
@@ -489,13 +510,13 @@ TEST_F(TestArithmeticGradFp32, TestDivGrad2Fp32) {
 }
 
 TEST_F(TestArithmeticGradFp32, TestDivGrad3Fp32) {
-  auto param = new ArithmeticParameter();
-  param->op_parameter_.type_ = PrimitiveType_DivGrad;
   std::vector<lite::tensor::Tensor *> all_tensors =
     GenerateTensorsForTest("./test_data/operators/arithmetic_fp32_10_dy_5_4_6.bin", 10);
 
   std::vector<lite::tensor::Tensor *> inputs = {all_tensors[0], all_tensors[1], all_tensors[2]};
   std::vector<lite::tensor::Tensor *> outputs = {all_tensors[3], all_tensors[4]};
+  auto param = PopulateArithmeticParameter(schema::PrimitiveType_DivGrad, inputs, outputs);
+
   kernel::KernelKey desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_DivGrad};
   auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
   auto kernel_obj = creator(inputs, outputs, reinterpret_cast<OpParameter *>(param), NULL, desc, nullptr);
@@ -525,13 +546,13 @@ TEST_F(TestArithmeticGradFp32, TestDivGrad3Fp32) {
 }
 
 TEST_F(TestArithmeticGradFp32, Test3DDivGrad2Fp32) {
-  auto param = new ArithmeticParameter();
-  param->op_parameter_.type_ = PrimitiveType_DivGrad;
   std::vector<lite::tensor::Tensor *> all_tensors =
     GenerateTensorsForTest("./test_data/operators/arithmetic_fp32_7_dy_4_5_6.bin", 7);
 
   std::vector<lite::tensor::Tensor *> inputs = {all_tensors[0], all_tensors[1], all_tensors[2]};
   std::vector<lite::tensor::Tensor *> outputs = {all_tensors[3], all_tensors[4]};
+  auto param = PopulateArithmeticParameter(schema::PrimitiveType_DivGrad, inputs, outputs);
+
   kernel::KernelKey desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_DivGrad};
   auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
   auto kernel_obj = creator(inputs, outputs, reinterpret_cast<OpParameter *>(param), NULL, desc, nullptr);
@@ -559,3 +580,5 @@ TEST_F(TestArithmeticGradFp32, Test3DDivGrad2Fp32) {
 }
 
 }  // namespace mindspore
+
+#endif

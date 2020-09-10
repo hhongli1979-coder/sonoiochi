@@ -25,6 +25,7 @@
 
 #include "ir/func_graph_cloner.h"
 #include "ir/param_info.h"
+#include "ir/cell.h"
 #include "frontend/parallel/costmodel_context.h"
 #include "frontend/parallel/context.h"
 #include "pipeline/jit/pass.h"
@@ -122,17 +123,29 @@ bool ParseAction(const ResourcePtr &res) {
   parse::python_adapter::set_python_env_flag(true);
   parse::python_adapter::SetPythonPath(dir);
 
-  FuncGraphPtr fg = parse::ConvertToFuncGraph(input);
-  if (fg == nullptr) {
-    MS_LOG(EXCEPTION) << "Parse error.";
+  ValuePtr converted_ret = nullptr;
+  bool converted = parse::ConvertData(input, &converted_ret, true);
+  if (!converted) {
+    MS_LOG(EXCEPTION) << "Attribute convert error with type:" << std::string(py::str(input));
   }
-  res->set_func_graph(fg);
+
+  FuncGraphPtr top_graph = nullptr;
+  if (py::isinstance<Cell>(input)) {
+    top_graph = parse::MakeTopGraph(input, converted_ret);
+  } else if (converted_ret->isa<FuncGraph>()) {
+    top_graph = converted_ret->cast<FuncGraphPtr>();
+  } else {
+    MS_LOG(EXCEPTION) << "Object to parse " << std::string(py::str(input)) << " is not function or cell.";
+  }
+  parse::Parser::UpdateTopFuncGraph(top_graph);
+
+  res->set_func_graph(top_graph);
 
   FuncGraphManagerPtr manager = res->manager();
   if (manager == nullptr) {
     MS_LOG(EXCEPTION) << "Manager is nullptr.";
   }
-  manager->AddFuncGraph(fg);
+  manager->AddFuncGraph(top_graph);
   return true;
 }
 
@@ -287,6 +300,8 @@ bool OptimizeAction(const ResourcePtr &res, const std::vector<PassItem> &passes)
 
   return true;
 }
+
+bool OptInlineAction(const ResourcePtr &res) { return OptimizeAction(res, kInlinePasses); }
 
 bool GeOptimizeAction(const ResourcePtr &res) { return OptimizeAction(res, kGePasses); }
 
@@ -460,7 +475,12 @@ bool ActionPyStub(const ResourcePtr &res, opt::python_pass::Phase phase) {
   return ppm->GetPassGroup(phase)->Run(res->func_graph());
 }
 
-bool ResolveActionPyStub(const ResourcePtr &res) { return true || ActionPyStub(res, opt::python_pass::Phase::RESOLVE); }
+bool PreAdActionPyStub(const ResourcePtr &res) {
+  if (!ActionPyStub(res, opt::python_pass::Phase::PREAD)) {
+    MS_LOG(DEBUG) << "No Match.";
+  }
+  return true;
+}
 
 bool OptActionVmPyStub(const ResourcePtr &res) {
   if (ActionPyStub(res, opt::python_pass::Phase::OPT)) {
@@ -516,12 +536,14 @@ static std::vector<ActionItem> CommonPipeline() {
   if (!multi_graphs) {
     actions.emplace_back(std::make_pair("combine_like_graphs", CombineLikeGraphs));
   }
-  // Add resolve-stage python pass stub
-  actions.emplace_back(std::make_pair("py_resolve", ResolveActionPyStub));
 
   actions.emplace_back(std::make_pair("inference_opt_prepare", InferenceOptPrepareAction));
   // Evaluate type and shape, and specialize
   actions.emplace_back(std::make_pair("abstract_specialize", AbstractSpecializeAction));
+  // Do data structure simplifications and inline
+  actions.emplace_back(std::make_pair("inline", OptInlineAction));
+  // Add pre-ad, post-inline python pass stub
+  actions.emplace_back(std::make_pair("py_pre_ad", PreAdActionPyStub));
 
   return actions;
 }

@@ -26,9 +26,11 @@ from mindspore._c_expression import MSContext, ms_ctx_param
 from mindspore._checkparam import args_type_check
 from mindspore.parallel._auto_parallel_context import _set_auto_parallel_context, _get_auto_parallel_context, \
     _reset_auto_parallel_context
+from mindspore.parallel._ps_context import _set_ps_context, _get_ps_context, _reset_ps_context
 
 __all__ = ['GRAPH_MODE', 'PYNATIVE_MODE', 'set_context', 'get_context', 'set_auto_parallel_context',
-           'get_auto_parallel_context', 'reset_auto_parallel_context', 'ParallelMode']
+           'get_auto_parallel_context', 'reset_auto_parallel_context', 'ParallelMode', 'set_ps_context',
+           'get_ps_context', 'reset_ps_context']
 
 GRAPH_MODE = 0
 PYNATIVE_MODE = 1
@@ -219,6 +221,7 @@ class _Context:
         self.set_param(ms_ctx_param.profiling_options, option)
 
     def set_variable_memory_max_size(self, variable_memory_max_size):
+        """set values of variable_memory_max_size and graph_memory_max_size"""
         if not _check_input_format(variable_memory_max_size):
             raise ValueError("Context param variable_memory_max_size should be in correct format! Such as \"5GB\"")
         if int(variable_memory_max_size[:-2]) >= _DEVICE_APP_MEMORY_SIZE:
@@ -227,7 +230,8 @@ class _Context:
         graph_memory_max_size = _DEVICE_APP_MEMORY_SIZE - int(variable_memory_max_size[:-2])
         graph_memory_max_size_ = str(graph_memory_max_size) + " * 1024 * 1024 * 1024"
         self.set_param(ms_ctx_param.variable_memory_max_size, variable_memory_max_size_)
-        self.set_param(ms_ctx_param.graph_memory_max_size, graph_memory_max_size_)
+        # pylint: disable=protected-access
+        self.set_param(ms_ctx_param._graph_memory_max_size, graph_memory_max_size_)
 
     def set_max_device_memory(self, max_device_memory):
         if not _check_input_format(max_device_memory):
@@ -325,7 +329,8 @@ def _context():
 
 @args_type_check(device_num=int, global_rank=int, gradients_mean=bool, gradient_fp32_sync=bool, parallel_mode=str,
                  auto_parallel_search_mode=str, parameter_broadcast=bool, strategy_ckpt_load_file=str,
-                 strategy_ckpt_save_file=str, full_batch=bool, enable_parallel_optimizer=bool)
+                 strategy_ckpt_save_file=str, full_batch=bool, enable_parallel_optimizer=bool,
+                 all_reduce_fusion_config=list)
 def set_auto_parallel_context(**kwargs):
     """
     Set auto parallel context.
@@ -371,8 +376,9 @@ def set_auto_parallel_context(**kwargs):
         strategy_ckpt_load_file (str): The path to load parallel strategy checkpoint. Default: ''
         strategy_ckpt_save_file (str): The path to save parallel strategy checkpoint. Default: ''
         full_batch (bool): Whether to load the whole batch on each device. Default: False.
-        enable_parallel_optimizer(bool): This is a developing feature, which shards the weight update  computation in
+        enable_parallel_optimizer (bool): This is a developing feature, which shards the weight update  computation in
                        data parallel training in the benefit of time and memory saving.
+        all_reduce_fusion_config (list): Set allreduce fusion strategy by parameters indices.
 
     Raises:
         ValueError: If input key is not attribute in auto parallel context.
@@ -423,6 +429,26 @@ def reset_auto_parallel_context():
     _reset_auto_parallel_context()
 
 
+def _check_target_specific_cfgs(device, arg_key):
+    """Checking whether a config is sutable for a specified device"""
+    device_cfgs = {
+        'enable_auto_mixed_precision': ['Ascend'],
+        'enable_dump': ['Ascend'],
+        'enable_profiling': ['Ascend'],
+        'variable_memory_max_size': ['Ascend'],
+        'max_device_memory': ['GPU']
+    }
+    # configs not in map device_cfgs are supposed to be suitable for all devices
+    if not arg_key in device_cfgs:
+        return True
+    supported_devices = device_cfgs[arg_key]
+    if device in supported_devices:
+        return True
+    logger.warning(f"Config '{arg_key}' only supports devices in {supported_devices}, current device is '{device}'"
+                   ", ignore it.")
+    return False
+
+
 @args_type_check(mode=int, precompile_only=bool, device_target=str, device_id=int, save_graphs=bool,
                  save_graphs_path=str, enable_dump=bool,
                  save_dump_path=str, enable_reduce_precision=bool, variable_memory_max_size=str,
@@ -447,6 +473,26 @@ def set_context(**kwargs):
         Attribute name is required for setting attributes.
         The mode is not recommended to be changed after net was initilized because the implementations of some
         operations are different in graph mode and pynative mode. Default: PYNATIVE_MODE.
+
+    Some configurations are device specific, see the bellow table for details:
+
+    ===========================  ===========================  =================
+    Common(CPU/GPU/Asecend)      Ascend                       GPU
+    ===========================  ===========================  =================
+    check_bprop                  enable_auto_mixed_precision  max_device_memory
+    device_id                    enable_dump
+    device_target                enable_profiling
+    enable_graph_kernel          variable_memory_max_size
+    enable_reduce_precision
+    enable_sparse
+    mode
+    print_file_path
+    profiling_options
+    reserve_class_name_in_scope
+    save_dump_path
+    save_graphs
+    save_graphs_path
+    ===========================  ===========================  =================
 
     Args:
         mode (int): Running in GRAPH_MODE(0) or PYNATIVE_MODE(1).
@@ -511,14 +557,21 @@ def set_context(**kwargs):
         >>> context.set_context(max_call_depth=80)
     """
     ctx = _context()
+    # set device target first
+    if 'device_target' in kwargs:
+        ctx.set_device_target(kwargs['device_target'])
+    device = ctx.get_param(ms_ctx_param.device_target)
     for key, value in kwargs.items():
+        if not _check_target_specific_cfgs(device, key):
+            continue
         if hasattr(ctx, key):
             setattr(ctx, key, value)
             continue
         if key in ctx.setters:
             ctx.setters[key](ctx, value)
             continue
-        if key in ms_ctx_param.__members__:
+        # enum variables begining with '_' are for internal use
+        if key in ms_ctx_param.__members__ and key[0] != '_':
             ctx.set_param(ms_ctx_param.__members__[key], value)
             continue
         raise ValueError("Set context keyword %s is not recognized!" % key)
@@ -538,9 +591,12 @@ def get_context(attr_key):
         ValueError: If input key is not an attribute in context.
     """
     ctx = _context()
+    device = ctx.get_param(ms_ctx_param.device_target)
+    _ = _check_target_specific_cfgs(device, attr_key)
     if hasattr(ctx, attr_key):
         return getattr(ctx, attr_key)
-    if attr_key in ms_ctx_param.__members__:
+    # enum variables begining with '_' are for internal use
+    if attr_key in ms_ctx_param.__members__ and attr_key[0] != '_':
         return ctx.get_param(ms_ctx_param.__members__[attr_key])
     raise ValueError("Get context keyword %s is not recognized!" % attr_key)
 
@@ -567,3 +623,58 @@ class ParallelMode:
     SEMI_AUTO_PARALLEL = "semi_auto_parallel"
     AUTO_PARALLEL = "auto_parallel"
     MODE_LIST = [STAND_ALONE, DATA_PARALLEL, HYBRID_PARALLEL, SEMI_AUTO_PARALLEL, AUTO_PARALLEL]
+
+@args_type_check(enable_ps=bool)
+def set_ps_context(**kwargs):
+    """
+    Set parameter server training mode context.
+
+    Note:
+        Some other environment variables should also be set for parameter server training mode.
+        These environment variables are listed below:
+        MS_SERVER_NUM  # Server number
+        MS_WORKER_NUM  # Worker number
+        MS_SCHED_HOST  # Scheduler IP address
+        MS_SCHED_PORT  # Scheduler port
+        MS_ROLE        # The role of this process:
+                         MS_SCHED represents the scheduler,
+                         MS_WORKER represents the worker,
+                         MS_PSERVER represents the Server
+
+
+    Args:
+        enable_ps (bool): Whether to enable parameter server training mode.
+                          Only after enable_ps is set True, the environment variables will be effective.
+                          Default: False.
+
+    Raises:
+        ValueError: If input key is not the attribute in parameter server training mode context.
+
+    Examples:
+        >>> context.set_ps_context(enable_ps=True)
+    """
+    _set_ps_context(**kwargs)
+
+
+def get_ps_context(attr_key):
+    """
+    Get parameter server training mode context attribute value according to the key.
+
+    Args:
+        attr_key (str): The key of the attribute.
+
+    Returns:
+        Returns attribute value according to the key.
+
+    Raises:
+        ValueError: If input key is not attribute in auto parallel context.
+    """
+    return _get_ps_context(attr_key)
+
+def reset_ps_context():
+    """
+    Reset parameter server training mode context attributes to the default values:
+
+    - enable_ps: False.
+    """
+    _reset_ps_context()

@@ -21,7 +21,7 @@
 namespace mindspore {
 namespace session {
 namespace {
-void UpdateOutputTensors(VectorRef *outputs,
+void UpdateOutputTensors(const VectorRef *outputs,
                          const std::map<tensor::TensorPtr, session::KernelWithIndex> &tensor_to_node) {
   MS_EXCEPTION_IF_NULL(outputs);
   for (auto item : *outputs) {
@@ -42,6 +42,7 @@ void UpdateOutputTensors(VectorRef *outputs,
       if (tensor->NeedSyncDeviceToHostImmediately()) {
         tensor->data_sync();
         tensor->set_device_address(nullptr);
+        tensor->set_sync_status(kNeedSyncHostToDevice);
       }
     }
   }

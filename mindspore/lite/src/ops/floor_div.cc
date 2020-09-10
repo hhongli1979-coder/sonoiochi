@@ -23,7 +23,7 @@ namespace lite {
 int FloorDiv::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) {
   MS_ASSERT(nullptr != primitive);
   MS_ASSERT(nullptr != fbb);
-  auto val_offset = schema::CreateFloor(*fbb);
+  auto val_offset = schema::CreateFloorDiv(*fbb);
   auto prim_offset = schema::CreatePrimitive(*fbb, schema::PrimitiveType_FloorDiv, val_offset.o);
   fbb->Finish(prim_offset);
   return RET_OK;

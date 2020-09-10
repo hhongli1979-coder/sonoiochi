@@ -76,7 +76,7 @@ class NetworkTest : public mindspore::CommonTest {
 //               +-----------Update-----+
 
 
-TEST_F(NetworkTest, tuning_layer) {
+TEST_F(NetworkTest, TuningLayer) {
   const int BATCH_SIZE = 32;
   const int NUM_CLASSES = 10;
   const int FEATURE_SIZE = 1000;
@@ -179,9 +179,8 @@ TEST_F(NetworkTest, tuning_layer) {
     node->name = "Momentum";
     meta_graph->nodes.emplace_back(std::move(node));
   }
-  meta_graph->inputIndex = {6, 0};  // XXX TODO why is it reverse?
+  meta_graph->inputIndex = {0, 6};
   meta_graph->outputIndex = {5, 14};
-  const int NUM_OF_OUTPUTS = 2;
 
   auto input0 = std::make_unique<schema::TensorT>();
   input0->nodeType = schema::NodeType::NodeType_ValueNode;
@@ -411,7 +410,7 @@ TEST_F(NetworkTest, tuning_layer) {
   ASSERT_EQ(TypeId::kNumberTypeFloat32, outTensor->data_type());
   auto *outData = reinterpret_cast<float *>(outTensor->MutableData());
   ASSERT_NE(nullptr, outData);
-  std::cout << "========================dW=====================" << std::endl;
+  std::cout << "==============Initial=Scores===================" << std::endl;
   for (int i = 0; i < 20; i++) {
     std::cout << outData[i] << ", ";
   }
@@ -425,34 +424,23 @@ TEST_F(NetworkTest, tuning_layer) {
   ASSERT_EQ(TypeId::kNumberTypeFloat32, outTensor->data_type());
   outData = reinterpret_cast<float *>(outTensor->MutableData());
   ASSERT_NE(nullptr, outData);
-  std::cout << "========================dW=====================" << std::endl;
+  std::cout << "==============Scores=after-single=train========" << std::endl;
   for (int i = 0; i < 20; i++) {
     std::cout << outData[i] << ", ";
   }
-//===================================================
-#if 0
-  size_t output_size;
-  std::string output_path = "./convfp32_out_1_28_28_32.bin";
-  buf = mindspore::lite::ReadFile(output_path.c_str(), &output_size);
-  ASSERT_NE(nullptr, buf);
-  auto output_data = reinterpret_cast<float *>(buf);
-  ASSERT_NE(nullptr, output_data);
-  //===================================================
-  ASSERT_EQ(output_size, runOutput->Size());
-  for (size_t i = 0; i < runOutput->ElementsNum(); i++) {
-    ASSERT_EQ(output_data[i], outData[i]);
-  }
-#endif
-  MS_LOG(INFO) << "Passed";
+  std::string output_path = "./test_data/train/train_output_32_10.bin";
+  auto error = lite::RelativeOutputError(outData, output_path);
+  EXPECT_LT(error, 2e-3);
+  MS_LOG(INFO) << "TuningLayer passed";
 }
 
-int32_t fileIterator(mindspore::session::TrainSession *session, const std::string &path,
- std::function<int32_t(mindspore::session::TrainSession *session,
+int32_t fileIterator(mindspore::lite::LiteSession *session, const std::string &path,
+ std::function<int32_t(mindspore::lite::LiteSession *session,
   const std::string &)> cb) {
   int32_t res = 0;
   if (auto dir = opendir(path.c_str())) {
     while (auto f = readdir(dir)) {
-      if (!f->d_name || f->d_name[0] == '.') continue;
+      if (f->d_name[0] == '.') continue;
       if (f->d_type == DT_DIR) fileIterator(session, path + f->d_name + "/", cb);
 
       if (f->d_type == DT_REG)
@@ -466,7 +454,7 @@ void replaceExt(const std::string &src, std::string *dst) {
   *dst = src.substr(0, src.find_last_of('.')) + ".emb";
 }
 
-int32_t runEffNet(mindspore::session::TrainSession *session, const std::string &in, const std::string &out) {
+int32_t runEffNet(mindspore::lite::LiteSession *session, const std::string &in, const std::string &out) {
   // setup input
   auto inputs = session->GetInputs();
   // ASSERT_EQ(inputs.size(), 1);
@@ -485,7 +473,7 @@ int32_t runEffNet(mindspore::session::TrainSession *session, const std::string &
   session->RunGraph();
 
   // compare outputs
-  auto outputs = session->GetOutputs();
+  auto outputs = session->GetOutputMapByNode();
   auto output = ((outputs.begin())->second);
   float *output_data = reinterpret_cast<float *>(output.at(0)->MutableData());
 
@@ -493,10 +481,11 @@ int32_t runEffNet(mindspore::session::TrainSession *session, const std::string &
 }
 
 TEST_F(NetworkTest, efficient_net) {
-  const int NUM_OF_INPUTS = 1;
   char *buf = nullptr;
   size_t net_size = 0;
-  std::string net = "./test_data/nets/efficientnet_b0_f.ms";
+  // std::string net = "./test_data/nets/efficientnet_b0_f.ms";
+
+  std::string net = "./test_data/nets/effnetb0_fwd_nofuse.ms";
   ReadFile(net.c_str(), &net_size, &buf);
   auto model = lite::Model::Import(buf, net_size);
   auto context = new lite::Context;
@@ -506,6 +495,7 @@ TEST_F(NetworkTest, efficient_net) {
 
 
   auto session = new mindspore::session::TrainSession();
+  // auto session = new mindspore::lite::LiteSession();
   ASSERT_NE(session, nullptr);
   auto ret = session->Init(context);
   ASSERT_EQ(lite::RET_OK, ret);
@@ -515,7 +505,7 @@ TEST_F(NetworkTest, efficient_net) {
 
 #if 0
   std::string path = "/opt/share/MiniBinEmbDataset/";
-  auto res = fileIterator(session, path, [](mindspore::session::TrainSession *session, const std::string &in) {
+  auto res = fileIterator(session, path, [](mindspore::lite::LiteSession *session, const std::string &in) {
     int32_t res = 0;
     if (in.find(".bin") != std::string::npos) {
       std::string out;

@@ -22,11 +22,11 @@
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
+// using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
-using mindspore::schema::PrimitiveType_SoftMaxGrad;
+// using mindspore::schema::PrimitiveType_SoftMaxGrad;
 
 namespace mindspore::kernel {
 int SoftmaxGradCPUKernel::Init() {
