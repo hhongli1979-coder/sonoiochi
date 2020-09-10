@@ -104,11 +104,11 @@ def _update_run_op(beta1, beta2, eps, global_step, lr, weight_decay, param, m, v
 
         next_param = param_fp32 - op_reshape(update_with_lr, op_shape(param_fp32))
 
-        next_param = F.depend(next_param, F.assign(param, next_param))
-        next_param = F.depend(next_param, F.assign(m, next_m))
-        next_param = F.depend(next_param, F.assign(v, next_v))
+        next_param = F.depend(next_param, F.assign(param, op_cast(next_param, F.dtype(param))))
+        next_param = F.depend(next_param, F.assign(m, op_cast(next_m, F.dtype(m))))
+        next_param = F.depend(next_param, F.assign(v, op_cast(next_v, F.dtype(v))))
 
-        return next_param
+        return op_cast(next_param, F.dtype(param))
     return gradient
 
 
@@ -273,7 +273,8 @@ class Lamb(Optimizer):
             self.global_step = Parameter(initializer(0, [1]), name='global_step')
             self.assignadd = P.AssignAdd()
         self.hyper_map = C.HyperMap()
-        self.enable_graph_kernel = context.get_context("enable_graph_kernel")
+        self.enable_graph_kernel = context.get_context("enable_graph_kernel") and \
+            context.get_context("device_target") == "Ascend"
 
     def construct(self, gradients):
         lr = self.get_lr()

@@ -32,6 +32,7 @@ namespace mindspore {
 // op name. Op which not exists in operator/ops.h, so define it's name here
 constexpr auto kFour2FiveOpName = "Four2Five";
 constexpr auto kFive2FourOpName = "Five2Four";
+constexpr auto kConv2DOpName = "Conv2D";
 constexpr auto kConvBN1OpName = "ConvBN1";
 constexpr auto kBN2AddReluOpName = "BN2AddRelu";
 constexpr auto kBN2ReLUOpName = "BN2Relu";
@@ -193,6 +194,26 @@ constexpr auto kPaddingOpName = "Padding";
 constexpr auto kAvgPoolOpName = "AvgPool";
 constexpr auto kAvgPoolGradGpuOpName = "AvgPoolGradGpu";
 constexpr auto kTensorAddOpName = "TensorAdd";
+constexpr auto kCastOpName = "Cast";
+constexpr auto kGreaterEqualOpName = "GreaterEqual";
+constexpr auto kAbsOpName = "Abs";
+constexpr auto kExpOpName = "Exp";
+constexpr auto kNegOpName = "Neg";
+constexpr auto kMinimumOpName = "Minimum";
+constexpr auto kMaximumOpName = "Maximum";
+constexpr auto kMulOpName = "Mul";
+constexpr auto kSubOpName = "Sub";
+constexpr auto kLogOpName = "Log";
+constexpr auto kPowOpName = "Pow";
+constexpr auto kReciprocalOpName = "Reciprocal";
+constexpr auto kEqualOpName = "Equal";
+constexpr auto kLessOpName = "Less";
+constexpr auto kLessEqualOpName = "LessEqual";
+constexpr auto kSquareOpName = "Square";
+constexpr auto kSelectOpName = "Select";
+constexpr auto kReduceSumOpName = "ReduceSum";
+constexpr auto kReduceMinOpName = "ReduceMin";
+constexpr auto kReduceMaxOpName = "ReduceMax";
 constexpr auto kFusedWeightScaleApplyMomentum = "FusedWeightScaleApplyMomentum";
 constexpr auto kFusedScaleApplyMomentum = "FusedScaleApplyMomentum";
 
@@ -273,6 +294,7 @@ constexpr auto kAttrPadDimSize = "pad_dim_size";
 constexpr auto kAttrNumSegments = "num_segments";
 constexpr auto kAttrBegin = "begin";
 constexpr auto kAttrSize = "size";
+constexpr auto kAttrIsDynamicShape = "is_dynamic_shape";
 
 // attr value
 constexpr auto kValueTargetSwitch = "target_switch";
