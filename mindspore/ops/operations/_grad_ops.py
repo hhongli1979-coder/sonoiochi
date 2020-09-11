@@ -600,6 +600,22 @@ class GeluGrad(PrimitiveWithInfer):
         return x_dtype
 
 
+class FastGeluGrad(PrimitiveWithInfer):
+    """Gradients of FastGelu operation."""
+
+    @prim_attr_register
+    def __init__(self):
+        """init FastGeluGrad"""
+
+    def infer_shape(self, y_backprop_shape, x_shape):
+        return x_shape
+
+    def infer_dtype(self, y_backprop_dtype, x_dtype):
+        validator.check_tensor_type_same({"y_backprop": y_backprop_dtype}, (mstype.float16, mstype.float32), self.name)
+        validator.check_tensor_type_same({"x": x_dtype}, (mstype.float16, mstype.float32), self.name)
+        return x_dtype
+
+
 class _PoolGrad(PrimitiveWithInfer):
     """Gradients of the max/avg pool operation."""
 

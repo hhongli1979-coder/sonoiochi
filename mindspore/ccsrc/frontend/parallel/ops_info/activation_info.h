@@ -90,6 +90,14 @@ class GeluInfo : public ActivationOther {
   ~GeluInfo() override = default;
 };
 
+class FastGeluInfo : public ActivationOther {
+ public:
+  FastGeluInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
+               const PrimitiveAttrs &attrs)
+      : ActivationOther(name, inputs_shape, outputs_shape, attrs) {}
+  ~FastGeluInfo() override = default;
+};
+
 class TanhInfo : public ActivationOther {
  public:
   TanhInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,

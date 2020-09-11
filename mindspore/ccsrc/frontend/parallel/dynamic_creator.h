@@ -78,6 +78,7 @@ class RegisterAction {
 // operator register
 REGISTER(MatMulInfo);
 REGISTER(GeluInfo);
+REGISTER(FastGeluInfo);
 REGISTER(VirtualDatasetInfo);
 REGISTER(BatchParallelInfo);
 REGISTER(TanhInfo);
