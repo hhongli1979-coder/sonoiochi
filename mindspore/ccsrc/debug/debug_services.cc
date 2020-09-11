@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <algorithm>
 #include "debug/debug_services.h"
 namespace mindspore {
 
@@ -37,7 +38,7 @@ DebugServices &DebugServices::operator=(const DebugServices &other) {
 
 DebugServices::~DebugServices() { delete tensor_loader_; }
 
-void DebugServices::AddWatchpoint(unsigned int id, unsigned int watch_condition,
+void DebugServices::AddWatchpoint(unsigned int id, unsigned int watch_condition, float parameter,
                                   const std::vector<std::tuple<std::string, bool>> &check_node_list) {
   std::lock_guard<std::mutex> lg(lock_);
 
@@ -52,10 +53,38 @@ void DebugServices::AddWatchpoint(unsigned int id, unsigned int watch_condition,
     watchpoint_item.conditions.neg_inf.enabled = true;
   } else if (watch_condition == 2) {
     watchpoint_item.conditions.overflow.enabled = true;
+  } else if (watch_condition == 3) {
+    watchpoint_item.conditions.max_gt.enabled = true;
+    watchpoint_item.conditions.max_gt.parameter = parameter;
+  } else if (watch_condition == 4) {
+    watchpoint_item.conditions.max_lt.enabled = true;
+    watchpoint_item.conditions.max_lt.parameter = parameter;
+  } else if (watch_condition == 5) {
+    watchpoint_item.conditions.min_gt.enabled = true;
+    watchpoint_item.conditions.min_gt.parameter = parameter;
+  } else if (watch_condition == 6) {
+    watchpoint_item.conditions.min_lt.enabled = true;
+    watchpoint_item.conditions.min_lt.parameter = parameter;
+  } else if (watch_condition == 7) {
+    watchpoint_item.conditions.max_min_gt.enabled = true;
+    watchpoint_item.conditions.max_min_gt.parameter = parameter;
+  } else if (watch_condition == 8) {
+    watchpoint_item.conditions.max_min_lt.enabled = true;
+    watchpoint_item.conditions.max_min_lt.parameter = parameter;
+  } else if (watch_condition == 9) {
+    watchpoint_item.conditions.mean_gt.enabled = true;
+    watchpoint_item.conditions.mean_gt.parameter = parameter;
+  } else if (watch_condition == 10) {
+    watchpoint_item.conditions.mean_lt.enabled = true;
+    watchpoint_item.conditions.mean_lt.parameter = parameter;
+  } else if (watch_condition == 11) {
+    watchpoint_item.conditions.sd_gt.enabled = true;
+    watchpoint_item.conditions.sd_gt.parameter = parameter;
+  } else if (watch_condition == 12) {
+    watchpoint_item.conditions.sd_lt.enabled = true;
+    watchpoint_item.conditions.sd_lt.parameter = parameter;
   }
-
   watchpoint_item.check_node_list = check_node_list;
-
   watchpoint_table[id] = watchpoint_item;
 }
 
@@ -63,120 +92,252 @@ void DebugServices::RemoveWatchpoint(unsigned int id) {
   std::lock_guard<std::mutex> lg(lock_);
   watchpoint_table.erase(id);
 }
+template <typename T>
+DebugServices::tensor_stats DebugServices::SummarizeTensor(const T *start, unsigned int n, bool need_min_max,
+                                                           bool need_inf_nan, bool need_mean_sd) {
+  tensor_stats stats;
+  for (unsigned int i = 0; i < n; ++i) {
+    auto val = static_cast<double>(start[i]);
+    if (need_inf_nan) {
+      stats.has_nan = stats.has_nan || Eigen::numext::isnan(val);
+      stats.has_inf = stats.has_inf || Eigen::numext::isinf(val);
+    }
+
+    if (stats.has_inf && stats.has_nan) {
+      // other statistics don't make sense in this case
+      break;
+    }
+
+    if (need_min_max) {
+      stats.min = Eigen::numext::mini(stats.min, val);
+      stats.max = Eigen::numext::maxi(stats.max, val);
+    }
+
+    if (need_mean_sd) {
+      // for mean and sd calculation see
+      // https://en.wikipedia.org/wiki/Algorithms_for_calculating_variance#Welford's_online_algorithm
+      double delta = val - stats.mean;
+      stats.mean += delta / (i + 1);
+      stats.m2 += delta * (val - stats.mean);
+    }
+  }
+  stats.n = n;
+  return stats;
+}
 
 void DebugServices::CheckWatchpoints(std::vector<std::string> *name, std::vector<std::string> *slot,
                                      std::vector<int> *condition, std::vector<unsigned int> *watchpoint_id,
                                      const std::vector<std::string> &op_overflows,
                                      const std::vector<std::shared_ptr<TensorData>> &tensor_list) {
   std::lock_guard<std::mutex> lg(lock_);
-  std::string current_tensor_name;
-  std::unordered_map<unsigned int, watchpoint_t> watchpoints_to_check_table;
-  const size_t location = 0;
+  if (watchpoint_table.empty()) {
+    return;
+  }
 
-  for (std::size_t i = 0; i < tensor_list.size(); i++) {
-    current_tensor_name = tensor_list[i]->GetName();
-    std::string tensor_slot = std::to_string(tensor_list[i]->GetSlot());
-    mindspore::tensor::TensorPtr tensor_ptr = tensor_list[i]->GetTensor();
-    int tensor_data_type = tensor_ptr->data_type_c();
-
-    // check if we need to analyze this node and for which watchpoints we will check
-    // create a list of watchpoints to check
-    watchpoints_to_check_table.clear();
+  for (const auto &tensor : tensor_list) {
+    const auto tensor_name = tensor->GetName();
+    const auto tensor_name_no_slot = tensor_name.substr(0, tensor_name.find_first_of(':'));
+    const auto tensor_slot = std::to_string(tensor->GetSlot());
+    mindspore::tensor::TensorPtr tensor_ptr = tensor->GetTensor();
+    int tensor_dtype = tensor_ptr->data_type_c();
+    std::unordered_map<unsigned int, watchpoint_t> watchpoints_to_check_table;
+    bool min_max_enabled = false;
+    bool mean_sd_enabled = false;
+    bool inf_nan_enabled = false;
     for (auto w_table_item : watchpoint_table) {
-      // if the watchpoint is checking for a nan or inf and the current tensor is not of a float type, then
-      // don't check the watchpoint for this tensor
-      if (std::get<1>(w_table_item).conditions.inf.enabled || std::get<1>(w_table_item).conditions.neg_inf.enabled ||
-          std::get<1>(w_table_item).conditions.nan.enabled) {
-        if (tensor_data_type != kNumberTypeFloat16 && tensor_data_type != kNumberTypeFloat &&
-            tensor_data_type != kNumberTypeFloat32 && tensor_data_type != kNumberTypeFloat64) {
-          continue;
-        }
+      auto wp = std::get<1>(w_table_item);
+      if (wp.IsNodeIncluded(tensor_name_no_slot)) {
+        min_max_enabled |= wp.conditions.min_max_enabled();
+        mean_sd_enabled |= wp.conditions.mean_sd_enabled();
+        inf_nan_enabled |= wp.conditions.inf_nan_enabled();
+        watchpoints_to_check_table[w_table_item.second.id] = w_table_item.second;
       }
-
-      auto check_node_list = std::get<1>(w_table_item).check_node_list;
-
-      for (auto check_node : check_node_list) {
-        std::string w_name = std::get<0>(check_node);
-        bool w_type = std::get<1>(check_node);
-
-        // check if the current node tensor name is included the watchpoint
-        std::string current_node_name = current_tensor_name.substr(0, current_tensor_name.find_first_of(":"));
-        if ((w_type == true && (current_tensor_name.find(w_name) == location || w_name == "*")) ||
-            (w_type == false && current_node_name == w_name)) {
-          watchpoints_to_check_table[w_table_item.second.id] = w_table_item.second;
+    }
+    tensor_stats stats;
+    if (min_max_enabled || mean_sd_enabled || inf_nan_enabled) {
+      switch (tensor_dtype) {
+        case kNumberTypeUInt8: {
+          auto start_addr = reinterpret_cast<uint8_t *>(tensor_ptr->data_c());
+          unsigned int num_elements = (tensor_ptr->data().nbytes()) / sizeof(uint8_t);
+          stats = SummarizeTensor(start_addr, num_elements, min_max_enabled, inf_nan_enabled, mean_sd_enabled);
+          HandleWatchpointHits(name, slot, condition, watchpoint_id, tensor_name, &watchpoints_to_check_table,
+                               tensor_slot, stats, op_overflows);
           break;
         }
-      }
-    }
-    std::vector<unsigned int> hit_encountered;
-
-    // handle watchpoint conditions that do not require per element checks
-    for (auto it_w_table_check = watchpoints_to_check_table.begin();
-         it_w_table_check != watchpoints_to_check_table.end(); ++it_w_table_check) {
-      if (it_w_table_check->second.conditions.overflow.enabled) {
-        std::string name_no_slot = current_tensor_name.substr(0, current_tensor_name.find_first_of(":"));
-        if (std::find(op_overflows.begin(), op_overflows.end(), name_no_slot) != op_overflows.end()) {
-          hit_encountered.push_back(it_w_table_check->second.id);
+        case kNumberTypeInt8: {
+          auto start_addr = reinterpret_cast<int8_t *>(tensor_ptr->data_c());
+          unsigned int num_elements = (tensor_ptr->data().nbytes()) / sizeof(int8_t);
+          stats = SummarizeTensor(start_addr, num_elements, min_max_enabled, inf_nan_enabled, mean_sd_enabled);
+          HandleWatchpointHits(name, slot, condition, watchpoint_id, tensor_name, &watchpoints_to_check_table,
+                               tensor_slot, stats, op_overflows);
+          break;
         }
-      }
-    }
-
-    if (hit_encountered.size()) {
-      HandleWatchpointHits(hit_encountered, name, slot, condition, watchpoint_id, current_tensor_name,
-                           &watchpoints_to_check_table, tensor_slot);
-      hit_encountered.clear();
-    }
-
-    // need to add support for float16 and float64, and other types when we support conditions beyond inf and nan
-    if (tensor_data_type != kNumberTypeFloat && tensor_data_type != kNumberTypeFloat32) {
-      continue;
-    }
-
-    // check if no watchpoints are remaining
-    if (watchpoints_to_check_table.empty()) {
-      continue;
-    }
-
-    float *start_addr = reinterpret_cast<float *>(tensor_ptr->data_c());
-    unsigned int num_elements = (tensor_ptr->data().nbytes()) / sizeof(float);
-    std::unordered_map<unsigned int, watchpoint_t>::iterator it_w_table_check;
-
-    for (unsigned int index = 0; index < num_elements; index++) {
-      float x = start_addr[index];
-      it_w_table_check = watchpoints_to_check_table.begin();
-
-      while (it_w_table_check != watchpoints_to_check_table.end()) {
-        if ((it_w_table_check->second.conditions.inf.enabled || it_w_table_check->second.conditions.neg_inf.enabled) &&
-            isinf(x)) {
-          hit_encountered.push_back(it_w_table_check->second.id);
-        } else if (it_w_table_check->second.conditions.nan.enabled && isnan(x)) {
-          hit_encountered.push_back(it_w_table_check->second.id);
+        case kNumberTypeUInt16: {
+          auto start_addr = reinterpret_cast<uint16_t *>(tensor_ptr->data_c());
+          unsigned int num_elements = (tensor_ptr->data().nbytes()) / sizeof(uint16_t);
+          stats = SummarizeTensor(start_addr, num_elements, min_max_enabled, inf_nan_enabled, mean_sd_enabled);
+          HandleWatchpointHits(name, slot, condition, watchpoint_id, tensor_name, &watchpoints_to_check_table,
+                               tensor_slot, stats, op_overflows);
+          break;
         }
-        ++it_w_table_check;
-      }
-
-      if (hit_encountered.size()) {
-        HandleWatchpointHits(hit_encountered, name, slot, condition, watchpoint_id, current_tensor_name,
-                             &watchpoints_to_check_table, tensor_slot);
-        hit_encountered.clear();
-      }
-
-      if (watchpoints_to_check_table.empty()) {
-        break;
+        case kNumberTypeInt16: {
+          auto start_addr = reinterpret_cast<int16_t *>(tensor_ptr->data_c());
+          unsigned int num_elements = (tensor_ptr->data().nbytes()) / sizeof(int16_t);
+          stats = SummarizeTensor(start_addr, num_elements, min_max_enabled, inf_nan_enabled, mean_sd_enabled);
+          HandleWatchpointHits(name, slot, condition, watchpoint_id, tensor_name, &watchpoints_to_check_table,
+                               tensor_slot, stats, op_overflows);
+          break;
+        }
+        case kNumberTypeUInt32: {
+          auto start_addr = reinterpret_cast<uint32_t *>(tensor_ptr->data_c());
+          unsigned int num_elements = (tensor_ptr->data().nbytes()) / sizeof(uint32_t);
+          stats = SummarizeTensor(start_addr, num_elements, min_max_enabled, inf_nan_enabled, mean_sd_enabled);
+          HandleWatchpointHits(name, slot, condition, watchpoint_id, tensor_name, &watchpoints_to_check_table,
+                               tensor_slot, stats, op_overflows);
+          break;
+        }
+        case kNumberTypeInt32:
+        case kNumberTypeInt: {
+          auto start_addr = reinterpret_cast<int32_t *>(tensor_ptr->data_c());
+          unsigned int num_elements = (tensor_ptr->data().nbytes()) / sizeof(int32_t);
+          stats = SummarizeTensor(start_addr, num_elements, min_max_enabled, inf_nan_enabled, mean_sd_enabled);
+          HandleWatchpointHits(name, slot, condition, watchpoint_id, tensor_name, &watchpoints_to_check_table,
+                               tensor_slot, stats, op_overflows);
+          break;
+        }
+        case kNumberTypeUInt64: {
+          auto start_addr = reinterpret_cast<uint64_t *>(tensor_ptr->data_c());
+          unsigned int num_elements = (tensor_ptr->data().nbytes()) / sizeof(uint64_t);
+          stats = SummarizeTensor(start_addr, num_elements, min_max_enabled, inf_nan_enabled, mean_sd_enabled);
+          HandleWatchpointHits(name, slot, condition, watchpoint_id, tensor_name, &watchpoints_to_check_table,
+                               tensor_slot, stats, op_overflows);
+          break;
+        }
+        case kNumberTypeInt64: {
+          auto start_addr = reinterpret_cast<int64_t *>(tensor_ptr->data_c());
+          unsigned int num_elements = (tensor_ptr->data().nbytes()) / sizeof(int64_t);
+          stats = SummarizeTensor(start_addr, num_elements, min_max_enabled, inf_nan_enabled, mean_sd_enabled);
+          HandleWatchpointHits(name, slot, condition, watchpoint_id, tensor_name, &watchpoints_to_check_table,
+                               tensor_slot, stats, op_overflows);
+          break;
+        }
+        case kNumberTypeFloat16: {
+          auto start_addr = reinterpret_cast<float16 *>(tensor_ptr->data_c());
+          unsigned int num_elements = (tensor_ptr->data().nbytes()) / sizeof(float16);
+          stats = SummarizeTensor(start_addr, num_elements, min_max_enabled, inf_nan_enabled, mean_sd_enabled);
+          HandleWatchpointHits(name, slot, condition, watchpoint_id, tensor_name, &watchpoints_to_check_table,
+                               tensor_slot, stats, op_overflows);
+          break;
+        }
+        case kNumberTypeFloat32:
+        case kNumberTypeFloat: {
+          auto start_addr = reinterpret_cast<float *>(tensor_ptr->data_c());
+          unsigned int num_elements = (tensor_ptr->data().nbytes()) / sizeof(float);
+          stats = SummarizeTensor(start_addr, num_elements, min_max_enabled, inf_nan_enabled, mean_sd_enabled);
+          HandleWatchpointHits(name, slot, condition, watchpoint_id, tensor_name, &watchpoints_to_check_table,
+                               tensor_slot, stats, op_overflows);
+          break;
+        }
+        case kNumberTypeFloat64: {
+          auto start_addr = reinterpret_cast<double *>(tensor_ptr->data_c());
+          unsigned int num_elements = (tensor_ptr->data().nbytes()) / sizeof(double);
+          stats = SummarizeTensor(start_addr, num_elements, min_max_enabled, inf_nan_enabled, mean_sd_enabled);
+          HandleWatchpointHits(name, slot, condition, watchpoint_id, tensor_name, &watchpoints_to_check_table,
+                               tensor_slot, stats, op_overflows);
+          break;
+        }
+        default:
+          break;
       }
     }
   }
 }
 
-void DebugServices::HandleWatchpointHits(const std::vector<unsigned int> &hit_encountered,
-                                         std::vector<std::string> *name, std::vector<std::string> *slot,
+void DebugServices::HandleWatchpointHits(std::vector<std::string> *name, std::vector<std::string> *slot,
                                          std::vector<int> *condition, std::vector<unsigned int> *watchpoint_id,
-                                         std::string current_tensor_name,
+                                         const std::string &current_tensor_name,
                                          std::unordered_map<unsigned int, watchpoint_t> *watchpoints_to_check_table,
-                                         std::string tensor_slot) {
+                                         const std::string &tensor_slot, tensor_stats stats,
+                                         const std::vector<std::string> &op_overflows) {
+  const auto tensor_name_no_slot = current_tensor_name.substr(0, current_tensor_name.find_first_of(':'));
+  std::vector<unsigned int> hit_encountered;
+  for (auto &it : *watchpoints_to_check_table) {
+    auto wp_conditions = it.second.conditions;
+    auto wp_id = it.second.id;
+
+    if ((wp_conditions.inf.enabled || wp_conditions.neg_inf.enabled)) {
+      if (stats.has_inf) hit_encountered.push_back(wp_id);
+    } else if (wp_conditions.nan.enabled) {
+      if (stats.has_nan) hit_encountered.push_back(wp_id);
+    } else if (wp_conditions.overflow.enabled) {
+      if (std::find(op_overflows.begin(), op_overflows.end(), tensor_name_no_slot) != op_overflows.end())
+        hit_encountered.push_back(wp_id);
+    } else if (wp_conditions.max_gt.enabled) {
+      if (stats.has_nan || stats.has_inf) {
+        MS_LOG(WARNING) << "NaN or/and INF present in tensor. Cannot check MAX GREATER THAN watchpoint";
+      } else if (stats.max > wp_conditions.max_gt.parameter) {
+        hit_encountered.push_back(wp_id);
+      }
+    } else if (wp_conditions.max_lt.enabled) {
+      if (stats.has_nan || stats.has_inf) {
+        MS_LOG(WARNING) << "NaN or/and INF present in tensor. Cannot check MAX LESS THAN watchpoint";
+      } else if (stats.max < wp_conditions.max_lt.parameter) {
+        hit_encountered.push_back(wp_id);
+      }
+    } else if (wp_conditions.min_gt.enabled) {
+      if (stats.has_nan || stats.has_inf) {
+        MS_LOG(WARNING) << "NaN or/and INF present in tensor. Cannot check MIN GREATER THAN watchpoint";
+      } else if (stats.min > wp_conditions.min_gt.parameter) {
+        hit_encountered.push_back(wp_id);
+      }
+    } else if (wp_conditions.min_lt.enabled) {
+      if (stats.has_nan || stats.has_inf) {
+        MS_LOG(WARNING) << "NaN or/and INF present in tensor. Cannot check MIN LESS THAN watchpoint";
+      } else if (stats.min < wp_conditions.min_lt.parameter) {
+        hit_encountered.push_back(wp_id);
+      }
+    } else if (wp_conditions.mean_gt.enabled) {
+      if (stats.has_nan || stats.has_inf) {
+        MS_LOG(WARNING) << "NaN or/and INF present in tensor. Cannot check MEAN GREATER THAN watchpoint";
+      } else if (stats.getMean() > wp_conditions.mean_gt.parameter) {
+        hit_encountered.push_back(wp_id);
+      }
+    } else if (wp_conditions.mean_lt.enabled) {
+      if (stats.has_nan || stats.has_inf) {
+        MS_LOG(WARNING) << "NaN or/and INF present in tensor. Cannot check MEAN LESS THAN watchpoint";
+      } else if (stats.getMean() < wp_conditions.mean_lt.parameter) {
+        hit_encountered.push_back(wp_id);
+      }
+    } else if (wp_conditions.sd_gt.enabled) {
+      if (stats.has_nan || stats.has_inf) {
+        MS_LOG(WARNING) << "NaN or/and INF present in tensor. Cannot check STANDARD DEVIATION GREATER THAN watchpoint";
+      } else if (stats.getStandardDeviation() > wp_conditions.sd_gt.parameter) {
+        hit_encountered.push_back(wp_id);
+      }
+    } else if (wp_conditions.sd_lt.enabled) {
+      if (stats.has_nan || stats.has_inf) {
+        MS_LOG(WARNING) << "NaN or/and INF present in tensor. Cannot check STANDARD DEVIATION LESS THAN watchpoint";
+      } else if (stats.getStandardDeviation() < wp_conditions.sd_lt.parameter) {
+        hit_encountered.push_back(wp_id);
+      }
+    } else if (wp_conditions.max_min_gt.enabled) {
+      if (stats.has_nan || stats.has_inf) {
+        MS_LOG(WARNING) << "NaN or/and INF present in tensor. Cannot check (MAX - MIN) GREATER THAN watchpoint";
+      } else if (stats.max - stats.min > wp_conditions.max_min_gt.parameter) {
+        hit_encountered.push_back(wp_id);
+      }
+    } else if (wp_conditions.max_min_lt.enabled) {
+      if (stats.has_nan || stats.has_inf) {
+        MS_LOG(WARNING) << "NaN or/and INF present in tensor. Cannot check (MAX - MIN) LESS THAN watchpoint";
+      } else if (stats.max - stats.min < wp_conditions.max_min_lt.parameter) {
+        hit_encountered.push_back(wp_id);
+      }
+    }
+  }
+
   for (auto it_hit_id = hit_encountered.begin(); it_hit_id != hit_encountered.end(); ++it_hit_id) {
     if (watchpoint_table.find(*it_hit_id) != watchpoint_table.end()) {
-      std::string name_no_slot = current_tensor_name.substr(0, current_tensor_name.find_first_of(":"));
+      std::string name_no_slot = current_tensor_name.substr(0, current_tensor_name.find_first_of(':'));
       name->push_back(name_no_slot);
       slot->push_back(tensor_slot);
 

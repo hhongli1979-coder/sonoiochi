@@ -23,6 +23,7 @@
 #include <tuple>
 #include <unordered_map>
 #include <mutex>
+#include <limits>
 #include "debug/tensor_load.h"
 #include "debug/tensor_data.h"
 #include "ir/dtype.h"
@@ -52,25 +53,69 @@ class DebugServices {
     condition_no_param_t neg_inf;
     condition_no_param_t nan;
     condition_no_param_t overflow;
-    condition_with_param_t max_below;
-    condition_with_param_t max_above;
-    condition_with_param_t min_below;
-    condition_with_param_t min_above;
-    condition_with_param_t max_minus_min_below;
-    condition_with_param_t max_minus_min_above;
-    condition_with_param_t mean_below;
-    condition_with_param_t mean_above;
-    condition_with_param_t std_dev_below;
-    condition_with_param_t std_dev_above;
+    condition_with_param_t max_lt;
+    condition_with_param_t max_gt;
+    condition_with_param_t min_lt;
+    condition_with_param_t min_gt;
+    condition_with_param_t max_min_lt;
+    condition_with_param_t max_min_gt;
+    condition_with_param_t mean_lt;
+    condition_with_param_t mean_gt;
+    condition_with_param_t sd_lt;
+    condition_with_param_t sd_gt;
+    // min or max related condition set
+    bool min_max_enabled() {
+      return max_lt.enabled || max_gt.enabled || min_lt.enabled || min_gt.enabled || max_min_lt.enabled ||
+             max_min_gt.enabled;
+    }
+    // inf or nan related condition set
+    bool inf_nan_enabled() { return inf.enabled || neg_inf.enabled || nan.enabled; }
+    // mean or sd related condition set
+    bool mean_sd_enabled() { return mean_lt.enabled || mean_gt.enabled || sd_lt.enabled || sd_gt.enabled; }
   } conditions_t;
 
   typedef struct watchpoint {
     unsigned int id;
     conditions_t conditions;
     std::vector<std::tuple<std::string, bool>> check_node_list;
+    size_t location = 0;
+
+    bool IsNodeIncluded(const std::string &tensor_name) {
+      std::string node_name = tensor_name.substr(0, tensor_name.find_first_of(':'));
+      for (auto check_node : check_node_list) {
+        std::string w_name = std::get<0>(check_node);
+        bool w_type = std::get<1>(check_node);
+        if ((w_type && (tensor_name.find(w_name) == location || w_name == "*")) || (!w_type && node_name == w_name)) {
+          return true;
+        }
+      }
+      return false;
+    }
   } watchpoint_t;
 
-  void AddWatchpoint(unsigned int id, unsigned int watch_condition,
+  struct tensor_stats {
+    double min = std::numeric_limits<double>::max();
+    double max = std::numeric_limits<double>::lowest();
+    bool has_inf = false;
+    bool has_nan = false;
+    unsigned int n = 0;
+    double mean = 0.0;
+    double m2 = 0.0;
+
+    double getMean() const { return mean; }
+
+    double getVariance() const {
+      if (n > 1) {
+        return m2 / (n - 1);
+      } else {
+        return 0.0;
+      }
+    }
+
+    double getStandardDeviation() const { return sqrt(getVariance()); }
+  };
+
+  void AddWatchpoint(unsigned int id, unsigned int watch_condition, float parameter,
                      const std::vector<std::tuple<std::string, bool>> &check_node_list);
 
   void RemoveWatchpoint(unsigned int id);
@@ -96,11 +141,14 @@ class DebugServices {
 
   TensorLoader *tensor_loader_;
 
-  void HandleWatchpointHits(const std::vector<unsigned int> &hit_encountered, std::vector<std::string> *name,
-                            std::vector<std::string> *slot, std::vector<int> *condition,
-                            std::vector<unsigned int> *watchpoint_id, std::string current_tensor_name,
+  void HandleWatchpointHits(std::vector<std::string> *name, std::vector<std::string> *slot, std::vector<int> *condition,
+                            std::vector<unsigned int> *watchpoint_id, const std::string &current_tensor_name,
                             std::unordered_map<unsigned int, watchpoint_t> *watchpoints_to_check_table,
-                            std::string tensor_slot);
+                            const std::string &tensor_slot, tensor_stats stats,
+                            const std::vector<std::string> &op_overflows);
+  template <typename T>
+  static tensor_stats SummarizeTensor(const T *start, unsigned int n, bool need_min_max, bool need_inf_nan,
+                                      bool need_mean_sd);
 };
 }  // namespace mindspore
 
