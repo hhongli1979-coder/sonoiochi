@@ -38,7 +38,7 @@ namespace lite {
 class TfliteModelParser : public ModelParser {
  public:
   TfliteModelParser();
-
+  explicit TfliteModelParser(ReturnCode *return_code);
   ~TfliteModelParser() override;
 
   schema::MetaGraphT *ParseToFb(const std::string &model_file, const std::string &weight_file,

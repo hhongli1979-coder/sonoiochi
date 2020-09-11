@@ -931,7 +931,7 @@ STATUS PostTrainingQuantizer::DoQuantize(FuncGraphPtr funcGraph) {
   }
 
   // anf -- fb
-  auto meta_graph = Export(funcGraph, true);
+  auto meta_graph = Export(funcGraph, nullptr, true);
   if (meta_graph == nullptr) {
     MS_LOG(ERROR) << "Export to meta_graph return nullptr";
     return RET_ERROR;
