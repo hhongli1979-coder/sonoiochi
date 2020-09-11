@@ -22,7 +22,12 @@
 #include <openssl/pkcs12.h>
 #include <openssl/x509.h>
 #include <openssl/evp.h>
+#include <openssl/opensslv.h>
 
+#include <iostream>
+#include <cstdio>
+#include <fstream>
+#include <sstream>
 #include <thread>
 #include <vector>
 #include "utils/log_adapter.h"
@@ -37,6 +42,20 @@ using debugger::TensorProto;
 using debugger::WatchpointHit;
 
 #define CHUNK_SIZE 1024 * 1024 * 3
+
+int read(const std::string &filepath, std::string *data) {
+  std::ifstream fi(filepath.c_str(), std::ios::in);
+  if (fi.is_open()) {
+    std::stringstream out;
+    out << fi.rdbuf();
+    fi.close();
+    *data = out.str();
+  } else {
+    MS_LOG(ERROR) << "Error in parsing certificate";
+    return -1;
+  }
+  return 0;
+}
 
 namespace mindspore {
 GrpcClient::GrpcClient(const std::string &host, const std::string &port, const bool &ssl_certificate,
@@ -57,10 +76,11 @@ void GrpcClient::Init(const std::string &host, const std::string &port, const bo
     X509 *cert = NULL;
     STACK_OF(X509) *ca = NULL;
     PKCS12 *p12 = NULL;
+    RSA *rsakey = NULL;
 
     if ((fp = fopen(certificate_dir.c_str(), "rb")) == NULL) {
       MS_LOG(ERROR) << "Error opening file: " << certificate_dir;
-      exit(EXIT_FAILURE);
+      return;
     }
     p12 = d2i_PKCS12_fp(fp, NULL);
     fclose(fp);
@@ -69,33 +89,34 @@ void GrpcClient::Init(const std::string &host, const std::string &port, const bo
       X509_free(cert);
       EVP_PKEY_free(pkey);
       sk_X509_pop_free(ca, X509_free);
-      exit(EXIT_FAILURE);
+      return;
     }
     if (!PKCS12_parse(p12, certificate_passphrase.c_str(), &pkey, &cert, &ca)) {
       MS_LOG(ERROR) << "Error parsing PKCS#12 file";
       X509_free(cert);
       EVP_PKEY_free(pkey);
       sk_X509_pop_free(ca, X509_free);
-      exit(EXIT_FAILURE);
+      return;
     }
-    std::string strca;
-    std::string strcert;
-    std::string strkey;
+    std::string strca = "";
+    std::string strcert = "";
+    std::string strkey = "";
 
     if (pkey == NULL || cert == NULL || ca == NULL) {
       MS_LOG(ERROR) << "Error private key or cert or CA certificate.";
       X509_free(cert);
       EVP_PKEY_free(pkey);
       sk_X509_pop_free(ca, X509_free);
-      exit(EXIT_FAILURE);
+      return;
     } else {
-      ASN1_TIME *validtime = X509_getm_notAfter(cert);
+      ASN1_TIME *validtime = NULL;
+      validtime = X509_getm_notAfter(cert);
       if (X509_cmp_current_time(validtime) < 0) {
         MS_LOG(ERROR) << "This certificate is over its valid time, please use a new certificate.";
         X509_free(cert);
         EVP_PKEY_free(pkey);
         sk_X509_pop_free(ca, X509_free);
-        exit(EXIT_FAILURE);
+        return;
       }
       int nid = X509_get_signature_nid(cert);
       int keybit = EVP_PKEY_bits(pkey);
@@ -104,24 +125,29 @@ void GrpcClient::Init(const std::string &host, const std::string &port, const bo
       } else if (keybit < 2048) {
         MS_LOG(WARNING) << "The private key bits is: " << keybit << ", which maybe not secure enough.";
       }
-      int dwPriKeyLen = i2d_PrivateKey(pkey, NULL);  // get the length of private key
-      unsigned char *pribuf = (unsigned char *)malloc(sizeof(unsigned char) * dwPriKeyLen);
-      i2d_PrivateKey(pkey, &pribuf);  // PrivateKey DER code
-      strkey = std::string(reinterpret_cast<char const *>(pribuf), dwPriKeyLen);
-
-      int dwcertLen = i2d_X509(cert, NULL);  // get the length of private key
-      unsigned char *certbuf = (unsigned char *)malloc(sizeof(unsigned char) * dwcertLen);
-      i2d_X509(cert, &certbuf);  // PrivateKey DER code
-      strcert = std::string(reinterpret_cast<char const *>(certbuf), dwcertLen);
-
-      int dwcaLen = i2d_X509(sk_X509_value(ca, 0), NULL);  // get the length of private key
-      unsigned char *cabuf = (unsigned char *)malloc(sizeof(unsigned char) * dwcaLen);
-      i2d_X509(sk_X509_value(ca, 0), &cabuf);  // PrivateKey DER code
-      strca = std::string(reinterpret_cast<char const *>(cabuf), dwcaLen);
-
-      free(pribuf);
-      free(certbuf);
-      free(cabuf);
+      rsakey = EVP_PKEY_get1_RSA(pkey);
+      if (rsakey == NULL) {
+        MS_LOG(ERROR) << "Error ins privatekey converting";
+        X509_free(cert);
+        EVP_PKEY_free(pkey);
+        sk_X509_pop_free(ca, X509_free);
+        return;
+      }
+      fp = fopen("tmpkey", "w");
+      PEM_write_RSAPrivateKey(fp, rsakey, NULL, NULL, 0, NULL, NULL);
+      fclose(fp);
+      fp = fopen("tmpcert", "w");
+      PEM_write_X509(fp, cert);
+      fclose(fp);
+      fp = fopen("tmproot", "w");
+      PEM_write_X509(fp, sk_X509_value(ca, 0));
+      fclose(fp);
+      if (read("tmpkey", &strkey) < 0) return;
+      if (read("tmpcert", &strcert) < 0) return;
+      if (read("tmproot", &strca) < 0) return;
+      remove("tmpkey");
+      remove("tmpcert");
+      remove("tmproot");
     }
 
     grpc::SslCredentialsOptions opts = {strca, strkey, strcert};
