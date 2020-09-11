@@ -61,7 +61,6 @@ std::vector<Tensor *> ConvertTensorToLiteTensor(MetaGraphT *graph, const std::ve
 }  // namespace
 STATUS InferShapePass::Run(MetaGraphT *graph) {
   MS_ASSERT(graph != nullptr);
-  bool infer_shape_interrupt = false;
   for (auto iter = graph->nodes.begin(); iter != graph->nodes.end(); iter++) {
     auto &node = *iter;
     auto input_tensors = ConvertTensorToLiteTensor(graph, node->inputIndex, node->primitive->value.type);
@@ -84,13 +83,10 @@ STATUS InferShapePass::Run(MetaGraphT *graph) {
       MS_LOG(ERROR) << "unpack primitiveT error";
       return RET_ERROR;
     }
-    primitiveC->SetInferFlag(!infer_shape_interrupt);
     auto ret = primitiveC->InferShape(input_tensors, output_tensors);
     if (ret == RET_INFER_INVALID) {
       MS_LOG(INFO) << "InferShape shouldn't be done before runtime, name: " << node->name
                    << ", type: " << schema::EnumNamePrimitiveType(node->primitive->value.type) << "flag set to false.";
-      primitiveC->SetInferFlag(false);
-      infer_shape_interrupt = true;
     } else if (ret != RET_OK) {
       MS_LOG(WARNING) << "InferShape failed, name: " << node->name
                       << ", type: " << schema::EnumNamePrimitiveType(node->primitive->value.type);

@@ -37,7 +37,7 @@ namespace lite {
 class OnnxModelParser : public ModelParser {
  public:
   OnnxModelParser();
-  explicit OnnxModelParser(ReturnCode *return_code) { returnCode = return_code; }
+
   virtual ~OnnxModelParser();
 
   schema::MetaGraphT *ParseToFb(const std::string &modelFile, const std::string &weightFile,

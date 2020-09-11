@@ -23,7 +23,6 @@
 #include "tools/converter/converter_flags.h"
 #include "ir/anf.h"
 #include "tools/converter/quantizer/quantizer.h"
-#include "tools/converter/return_code.h"
 
 namespace mindspore {
 namespace lite {
@@ -31,14 +30,10 @@ class AnfTransform {
  public:
   AnfTransform();
   virtual ~AnfTransform();
-  void SetReturnCode(ReturnCode *return_code) { returnCode = return_code; }
-  void UpdateReturnCode(int ret);
   FuncGraphPtr Transform(const FuncGraphPtr &old_graph, const converter::Flags *config = nullptr);
 
  private:
   std::unique_ptr<quant::Quantizer> mQuantizer = nullptr;
- protected:
-  ReturnCode *returnCode = nullptr;
 };
 }  // namespace lite
 }  // namespace mindspore

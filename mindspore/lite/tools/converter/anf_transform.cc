@@ -35,17 +35,12 @@ AnfTransform::AnfTransform() = default;
 
 AnfTransform::~AnfTransform() = default;
 
-void AnfTransform::UpdateReturnCode(int ret) {
-  if (returnCode != nullptr) {
-      returnCode->UpdateCode(ret);
-  }
-}
 FuncGraphPtr AnfTransform::Transform(const FuncGraphPtr &old_graph, const converter::Flags *config) {
   MS_ASSERT(nullptr != old_graph);
   // fusion const_fold
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto pm = std::make_shared<opt::PassManager>("anf fusion pass manager", false);
-  pm->AddPass(std::make_shared<opt::ConvBiasaddFusion>(returnCode));
+  pm->AddPass(std::make_shared<opt::ConvBiasaddFusion>());
   pm->AddPass(std::make_shared<opt::ConvBatchNormFusion>());
   pm->AddPass(std::make_shared<opt::ConvScaleFusion>());
   pm->AddPass(std::make_shared<opt::ConvActivationFusion>(true, "conv_relu", schema::PrimitiveType_Activation,
@@ -59,17 +54,13 @@ FuncGraphPtr AnfTransform::Transform(const FuncGraphPtr &old_graph, const conver
   pm->AddPass(std::make_shared<opt::ConstFoldPass>());
   optimizer->AddPassManager(pm);
   FuncGraphPtr new_graph = optimizer->Optimize(old_graph);
-  if (new_graph == nullptr) {
-    UpdateReturnCode(RET_NULL_PTR);
-    return nullptr;
-  }
+
   // quant
   if (config != nullptr) {
     if (config->quantType == schema::QuantType_PostTraining) {
       this->mQuantizer = std::make_unique<quant::PostTrainingQuantizer>(new_graph, config->configFile, 8);
       if (mQuantizer == nullptr) {
         MS_LOG(ERROR) << "New PostTrainingQuantizer failed";
-        UpdateReturnCode(RET_MEMORY_FAILED);
         return nullptr;
       }
     } else if (config->quantType == schema::QuantType_WeightQuant) {
@@ -82,7 +73,6 @@ FuncGraphPtr AnfTransform::Transform(const FuncGraphPtr &old_graph, const conver
         new_graph, config->quantSize, config->convWeightQuantChannelThreshold, config->bitNum);
       if (mQuantizer == nullptr) {
         MS_LOG(ERROR) << "New WeightQuantizer failed";
-        UpdateReturnCode(RET_NULL_PTR);
         return nullptr;
       }
     }
@@ -92,7 +82,6 @@ FuncGraphPtr AnfTransform::Transform(const FuncGraphPtr &old_graph, const conver
     auto status = mQuantizer->DoQuantize(new_graph);
     if (status != RET_OK) {
       MS_LOG(ERROR) << "Quant failed " << status;
-      UpdateReturnCode(status);
       return nullptr;
     }
     if (config->quantType == schema::QuantType_PostTraining) {
@@ -101,7 +90,6 @@ FuncGraphPtr AnfTransform::Transform(const FuncGraphPtr &old_graph, const conver
       status = quant_cast.Run(new_graph);
       if (status != RET_OK) {
         MS_LOG(ERROR) << "add QuantCast error";
-        UpdateReturnCode(status);
         return nullptr;
       }
     }

@@ -458,18 +458,14 @@ void OnnxModelParser::FindGraphInputAndConst(const onnx::GraphProto &onnx_graph)
 
 schema::MetaGraphT *OnnxModelParser::ParseToFb(const std::string &modelFile, const std::string &weightFile,
                                                const QuantType &quantType) {
-  int status = ValidateFileStr(modelFile, ".onnx");
-  if (status != RET_OK) {
+  if (ValidateFileStr(modelFile, ".onnx") != RET_OK) {
     MS_LOG(ERROR) << "Input illegal: modelFile must be *.onnx";
-    UpdateReturnCode(status);
     return nullptr;
   }
 
   onnx::ModelProto onnx_model;
-  status = ReadProtoFromBinaryFile((const char *)modelFile.c_str(), &onnx_model);
-  if (status != RET_OK) {
+  if (ReadProtoFromBinaryFile((const char *)modelFile.c_str(), &onnx_model) != RET_OK) {
     MS_LOG(ERROR) << "Read onnx model file failed, model path: " << modelFile;
-    UpdateReturnCode(status);
     return nullptr;
   }
   const onnx::GraphProto &onnx_graph = onnx_model.graph();
@@ -479,25 +475,19 @@ schema::MetaGraphT *OnnxModelParser::ParseToFb(const std::string &modelFile, con
   // find out input names and const names
   FindGraphInputAndConst(onnx_graph);
   // set const tensor
-  status = SetGraphConstTensor(onnx_graph, &tensor_cache);
-  if (status != RET_OK) {
+  if (SetGraphConstTensor(onnx_graph, &tensor_cache)) {
     MS_LOG(ERROR) << "SetGraphConstTensor failed";
-    UpdateReturnCode(status);
     return nullptr;
   }
   auto dst_graph = std::make_unique<schema::MetaGraphT>();
   // init onnx model graph input tensor
-  status = SetGraphInputTensor(onnx_graph, dst_graph.get(), &tensor_cache);
-  if (status != RET_OK) {
+  if (SetGraphInputTensor(onnx_graph, dst_graph.get(), &tensor_cache)) {
     MS_LOG(ERROR) << "SetGraphInputTensor failed";
-    UpdateReturnCode(status);
     return nullptr;
   }
   // init onnx model graph output tensor
-  status = SetGraphOutputTensor(onnx_graph, dst_graph.get(), &tensor_cache);
-  if (status != RET_OK) {
+  if (SetGraphOutputTensor(onnx_graph, dst_graph.get(), &tensor_cache)) {
     MS_LOG(ERROR) << "SetGraphOutputTensor failed";
-    UpdateReturnCode(status);
     return nullptr;
   }
   // init op node input/output tensor, and dst_op attr
@@ -509,10 +499,9 @@ schema::MetaGraphT *OnnxModelParser::ParseToFb(const std::string &modelFile, con
       ParseOnnxGemmNode(onnx_graph, onnx_node, dst_graph.get(), &tensor_cache);
       continue;
     } else if (onnx_node.op_type() == "Int8GivenIntTensorFill" || onnx_node.op_type() == "Int8GivenTensorFill") {
-      status = ParseOnnxGivenFillNode(onnx_node, &tensor_cache);
+      auto status = ParseOnnxGivenFillNode(onnx_node, &tensor_cache);
       if (status != RET_OK) {
         MS_LOG(ERROR) << "ParseOnnxGivenFillNode failed: " << status;
-        UpdateReturnCode(status);
         return nullptr;
       }
       continue;
@@ -520,10 +509,9 @@ schema::MetaGraphT *OnnxModelParser::ParseToFb(const std::string &modelFile, con
 
     std::unique_ptr<schema::CNodeT> dst_op = std::make_unique<schema::CNodeT>();
     std::unique_ptr<schema::TensorT> dst_tensor = std::make_unique<schema::TensorT>();
-    status = ParseOnnxNodeToDstOp(onnx_graph, onnx_node, dst_op.get(), dst_tensor.get(), &tensor_cache);
+    auto status = ParseOnnxNodeToDstOp(onnx_graph, onnx_node, dst_op.get(), dst_tensor.get(), &tensor_cache);
     if (status != RET_OK) {
       MS_LOG(ERROR) << "parse node " << onnx_node.op_type() << " failed";
-      UpdateReturnCode(status);
       return nullptr;
     }
     dst_graph->nodes.emplace_back(std::move(dst_op));

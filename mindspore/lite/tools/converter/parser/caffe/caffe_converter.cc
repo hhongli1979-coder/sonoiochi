@@ -18,6 +18,6 @@
 
 namespace mindspore {
 namespace lite {
-CaffeConverter::CaffeConverter() { modelParser = new CaffeModelParser(returnCode); }
+CaffeConverter::CaffeConverter() { modelParser = new CaffeModelParser(); }
 }  // namespace lite
 }  // namespace mindspore

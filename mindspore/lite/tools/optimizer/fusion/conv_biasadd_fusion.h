@@ -18,19 +18,15 @@
 #define MINDSPORE_LITE_SRC_PASS_FUSION_CONV_BIASADD_FUSION_H_
 
 #include "backend/optimizer/common/optimizer.h"
-#include "tools/converter/return_code.h"
 
 namespace mindspore {
 namespace opt {
 class ConvBiasaddFusion : public PatternProcessPass {
  public:
-  explicit ConvBiasaddFusion(lite::ReturnCode *return_code, bool multigraph = true)
-     : PatternProcessPass("conv_biasadd_fusion", multigraph), returnCode(return_code) {}
+  explicit ConvBiasaddFusion(bool multigraph = true) : PatternProcessPass("conv_biasadd_fusion", multigraph) {}
   ~ConvBiasaddFusion() override = default;
   const BaseRef DefinePattern() const override;
   const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
- protected:
-  lite::ReturnCode *returnCode = nullptr;
 };
 }  // namespace opt
 }  // namespace mindspore

@@ -26,30 +26,25 @@
 namespace mindspore {
 namespace lite {
 CaffeModelParser::CaffeModelParser() {}
-CaffeModelParser::CaffeModelParser(ReturnCode *return_code) { returnCode = return_code; }
+
 CaffeModelParser::~CaffeModelParser() {}
 
 const std::set<std::string> CaffeModelParser::skipedLayerType = {"Dropout"};
 
 schema::MetaGraphT *CaffeModelParser::ParseToFb(const std::string &modelFile, const std::string &weightFile,
                                                 const QuantType &quantType) {
-  int status = ValidateFileStr(modelFile, ".prototxt");
-  if (status != RET_OK) {
+  if (ValidateFileStr(modelFile, ".prototxt") != RET_OK) {
     MS_LOG(ERROR) << "INPUT ILLEGAL: modelFile must be *.prototxt";
-    UpdateReturnCode(status);
     return nullptr;
   }
 
   if (weightFile.empty()) {
     MS_LOG(ERROR) << "INPUT MISSING: weightFile is necessary";
-    UpdateReturnCode(RET_GRAPH_FILE_ERR);
     return nullptr;
   }
 
-  status = ValidateFileStr(weightFile, ".caffemodel");
-  if (status != RET_OK) {
+  if (ValidateFileStr(weightFile, ".caffemodel") != RET_OK) {
     MS_LOG(ERROR) << "INPUT ILLEGAL: weightFile must be *.caffemodel";
-    UpdateReturnCode(status);
     return nullptr;
   }
 
@@ -57,40 +52,33 @@ schema::MetaGraphT *CaffeModelParser::ParseToFb(const std::string &modelFile, co
   TensorCache tensorCache;
 
   caffe::NetParameter proto;
-  status = ReadProtoFromText((const char *)modelFile.c_str(), &proto);
-  if (status != RET_OK) {
+  if (ReadProtoFromText((const char *)modelFile.c_str(), &proto) != RET_OK) {
     MS_LOG(ERROR) << "Read prototxt file failed, model path: " << modelFile;
-    UpdateReturnCode(status);
     return nullptr;
   }
   metaGraph->name = proto.name();
 
   caffe::NetParameter weight;
-  status = ReadProtoFromBinaryFile((const char *)weightFile.c_str(), &weight);
-  if (status != RET_OK) {
+  if (ReadProtoFromBinaryFile((const char *)weightFile.c_str(), &weight) != RET_OK) {
     MS_LOG(ERROR) << "Read caffemodel file failed, model path: " << weightFile;
-    UpdateReturnCode(status);
     return nullptr;
   }
 
-  status = GetModelInput(proto, &tensorCache);
+  auto status = GetModelInput(proto, &tensorCache);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "GetModelInput failed " << status;
-    UpdateReturnCode(status);
     return nullptr;
   }
 
   status = ParseLayer(proto, weight, &tensorCache, metaGraph.get());
   if (status != RET_OK) {
     MS_LOG(ERROR) << "ParseLayer failed " << status;
-    UpdateReturnCode(status);
     return nullptr;
   }
 
   status = SetGraphTensorIndex(proto, &tensorCache, metaGraph.get());
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Set inputTensor index and outputTensor index for graph failed!";
-    UpdateReturnCode(status);
     return nullptr;
   }
   metaGraph->name = GetModelName(modelFile);
@@ -160,12 +148,7 @@ STATUS CaffeModelParser::SetGraphTensorIndex(const caffe::NetParameter &proto, T
   }
 
   for (auto iter : caffeInspector.GetGraphOutput()) {
-    int index = -1;
-    if (splitLayer.find(iter) != splitLayer.end()) {
-      index = tensorCache->FindTensor(splitLayer.find(iter)->second);
-    } else {
-      index = tensorCache->FindTensor(iter);
-    }
+    int index = tensorCache->FindTensor(iter);
     if (index >= 0) {
       subGraphDef->outputIndex.emplace_back(index);
     } else {
@@ -216,9 +199,7 @@ STATUS CaffeModelParser::ParseLayer(const caffe::NetParameter &proto, const caff
       op->name = layer.name();
 
       if (layer.type() == "Split") {
-        for (int j = 0; j < layer.top_size(); ++j) {
-          splitLayer.emplace(layer.top(j), layer.bottom(0));
-        }
+        splitLayer.emplace(layer.name(), layer.bottom(0));
         continue;
       }
       auto status = SetOpInputIdx(layer, op.get(), tensorCache);

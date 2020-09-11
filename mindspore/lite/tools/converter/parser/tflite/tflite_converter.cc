@@ -18,6 +18,6 @@
 
 namespace mindspore {
 namespace lite {
-TfliteConverter::TfliteConverter() { modelParser = new TfliteModelParser(returnCode); }
+TfliteConverter::TfliteConverter() { modelParser = new TfliteModelParser(); }
 }  // namespace lite
 }  // namespace mindspore

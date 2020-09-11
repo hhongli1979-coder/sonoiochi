@@ -31,7 +31,7 @@ namespace lite {
 class CaffeModelParser : public ModelParser {
  public:
   CaffeModelParser();
-  explicit CaffeModelParser(ReturnCode *returnCode);
+
   virtual ~CaffeModelParser();
 
   schema::MetaGraphT *ParseToFb(const std::string &modelFile, const std::string &weightFile,

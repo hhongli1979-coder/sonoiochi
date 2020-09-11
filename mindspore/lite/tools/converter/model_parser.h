@@ -22,7 +22,7 @@
 #include "schema/inner/model_generated.h"
 #include "tools/anf_importer/import_from_meta_graphT.h"
 #include "ir/anf.h"
-#include "tools/converter/return_code.h"
+#include "include/errorcode.h"
 
 namespace mindspore::lite {
 using namespace schema;
@@ -32,21 +32,11 @@ class ModelParser {
 
   virtual ~ModelParser() {}
 
-  virtual void UpdateReturnCode(int ret) {
-    if (returnCode != nullptr) {
-      returnCode->UpdateCode(ret);
-    }
-  }
-
   FuncGraphPtr Parse(const std::string &modelFile, const std::string &weightFile,
                      const QuantType &quantType = QuantType_QUANT_NONE) {
     auto *meta_graph = ParseToFb(modelFile, weightFile, quantType);
-    if (meta_graph == nullptr) {
-      MS_LOG(ERROR) << "parse model to fb failed";
-      return nullptr;
-    }
-    auto func_graph = this->Fb2Anf(meta_graph, this->returnCode);
-    delete(meta_graph);
+    auto func_graph = this->Fb2Anf(meta_graph);
+    delete (meta_graph);
     return func_graph;
   }
 
@@ -54,23 +44,17 @@ class ModelParser {
                                         const QuantType &quantType = QuantType_QUANT_NONE) = 0;
 
  public:
-  static FuncGraphPtr Fb2Anf(schema::MetaGraphT *meta_graph, ReturnCode *return_code = nullptr) {
+  static FuncGraphPtr Fb2Anf(schema::MetaGraphT *meta_graph) {
     MS_EXCEPTION_IF_NULL(meta_graph);
     auto func_graph = std::make_shared<FuncGraph>();
     AnfImporterFromMetaGraphT importer(meta_graph, func_graph);
     auto ret = importer.Import();
     if (RET_OK != ret) {
       MS_LOG(ERROR) << "Import anf_graph from meta_graphT failed, ret: " << ret;
-      if (return_code != nullptr) {
-        return_code->UpdateCode(ret);
-      }
       return nullptr;
     }
     return func_graph;
   }
-
- protected:
-  ReturnCode *returnCode = nullptr;
 };
 }  // namespace mindspore::lite
 

@@ -19,6 +19,7 @@
 
 namespace mindspore {
 namespace lite {
-OnnxConverter::OnnxConverter() { modelParser = new OnnxModelParser(returnCode); }
+OnnxConverter::OnnxConverter() { modelParser = new OnnxModelParser(); }
+
 }  // namespace lite
 }  // namespace mindspore
