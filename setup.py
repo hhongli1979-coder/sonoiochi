@@ -94,6 +94,7 @@ required_package = [
     'cffi >= 1.13.2',
     'decorator >= 4.4.0',
     'astunparse >= 1.6.3'
+    'pycocotools >= 2.0.0'
 ]
 
 package_data = {
