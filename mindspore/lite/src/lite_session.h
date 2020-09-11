@@ -59,7 +59,7 @@ class LiteSession : public session::LiteSession {
 
   std::unordered_map<std::string, mindspore::tensor::MSTensor *> GetOutputs() const override;
 
-  int Resize(const std::vector<mindspore::tensor::MSTensor *> &inputs) override;
+  int Resize(const std::vector<std::vector<int>> &inputs_dims) override;
 
  protected:
   int ConvertTensors(const lite::Model *model);
@@ -80,7 +80,7 @@ class LiteSession : public session::LiteSession {
 
   void InitGraphOutputTensorMap(const lite::Model *model);
 
-  int ResizeInputs(const std::vector<mindspore::tensor::MSTensor *> &inputs);
+  int ResizeInputs(const std::vector<std::vector<int>> &inputs_dims);
 
  protected:
   Context *context_ = nullptr;

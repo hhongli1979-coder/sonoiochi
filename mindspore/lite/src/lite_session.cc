@@ -390,25 +390,25 @@ std::unordered_map<std::string, mindspore::tensor::MSTensor *> LiteSession::GetO
   return this->output_tensor_map_;
 }
 
-int LiteSession::ResizeInputs(const std::vector<mindspore::tensor::MSTensor *> &inputs) {
-  if (inputs.size() != inputs_.size()) {
-    MS_LOG(ERROR) << "Inputs size " << inputs.size() << " is not equal to " << inputs_.size();
+int LiteSession::ResizeInputs(const std::vector<std::vector<int>> &inputs_dims) {
+  if (inputs_dims.size() != inputs_.size()) {
+    MS_LOG(ERROR) << "Inputs size " << inputs_dims.size() << " is not equal to " << inputs_.size();
     return RET_PARAM_INVALID;
   }
 
-  for (size_t i = 0; i < inputs.size(); ++i) {
-    if (inputs[i] == nullptr) {
+  for (size_t i = 0; i < inputs_dims.size(); ++i) {
+    if (inputs_dims[i].empty()) {
       MS_LOG(ERROR) << "Input tensor is nullptr!";
       return RET_PARAM_INVALID;
     }
-    inputs_[i]->set_shape(inputs[i]->shape());
+    inputs_[i]->set_shape(inputs_dims[i]);
   }
   return RET_OK;
 }
 
-int LiteSession::Resize(const std::vector<mindspore::tensor::MSTensor *> &inputs) {
+int LiteSession::Resize(const std::vector<std::vector<int>> &inputs_dims) {
   std::vector<Tensor *> inputs_old(inputs_);
-  auto ret = ResizeInputs(inputs);
+  auto ret = ResizeInputs(inputs_dims);
   if (ret != RET_OK) {
     inputs_ = inputs_old;
     return ret;
