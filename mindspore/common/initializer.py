@@ -298,7 +298,7 @@ class HeUniform(Initializer):
     Initialize the array with He kaiming uniform algorithm, and from a uniform distribution collect samples within
     U[-boundary, boundary] The boundary is defined as :
 
-                    math:`boundary = \sqrt{\frac{6}{n_{in}}}`
+                    math:`boundary = gain * \sqrt{\frac{6}{n_{in}}}`.
 
     math:`n_{in}` is the number of input units in the weight tensor.
 
