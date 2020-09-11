@@ -25,6 +25,7 @@
 #include "tools/anf_importer/anf_importer.h"
 #include "tools/converter/converter_flags.h"
 #include "tools/converter/anf_transform.h"
+#include "tools/converter/return_code.h"
 
 namespace mindspore {
 namespace lite {
@@ -33,12 +34,15 @@ class Converter {
   Converter();
   virtual ~Converter();
   virtual schema::MetaGraphT *Convert(const lite::converter::Flags *flags);
-
+  virtual int GetErrorCode() {
+    return returnCode->GetReturnCode();
+  }
  protected:
   ModelParser *modelParser = nullptr;
   AnfImporter *modelImporter = nullptr;
   GraphDefTransform *transform = nullptr;
   AnfTransform *anfTransform = nullptr;
+  ReturnCode *returnCode;
 };
 
 int RunConverter(int argc, const char **argv);
