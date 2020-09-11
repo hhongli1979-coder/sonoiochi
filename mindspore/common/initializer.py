@@ -270,8 +270,8 @@ class XavierUniform(Initializer):
 
                     where :math:`boundary = gain * \sqrt{\frac{6}{n_{in} + n_{out}}}`.
 
-    math:`n_{in}` is the number of input units in the weight tensor.
-    math:`n_{out}` is the number of output units in the weight tensor.
+    where :math:`n_{in}` is the number of input units in the weight tensor.
+    where :math:`n_{out}` is the number of output units in the weight tensor.
 
     Args:
         gain (Array): The array to be assigned. Default: 1.
@@ -300,7 +300,7 @@ class HeUniform(Initializer):
 
                     where :math:`boundary = \sqrt{\frac{6}{n_{in}}}`.
 
-    math:`n_{in}` is the number of input units in the weight tensor.
+    where :math:`n_{in}` is the number of input units in the weight tensor.
 
     Args:
         arr (Array): The array to be assigned.
