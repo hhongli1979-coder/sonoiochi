@@ -16,8 +16,7 @@ import numpy as np
 
 import mindspore as ms
 from mindspore import context, Tensor, Parameter
-from mindspore.common.api import _executor
-from mindspore.nn import Cell, TrainOneStepCell, Momentum
+from mindspore.nn import Cell, Momentum
 from mindspore.ops import operations as P
 from mindspore.train import Model
 from tests.dataset_mock import MindData
@@ -116,7 +115,8 @@ def compile_net(net):
 
 
 def test_concat_parameter():
-    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
+    context.set_auto_parallel_context(
+        parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     strategy1 = ((1, 4, 2), (1, 4, 2))
     strategy2 = ((1, 4, 2), (1, 4, 2))
     net = Net(_w1, _w2, strategy1, strategy2, is_parameter=True)
@@ -124,7 +124,8 @@ def test_concat_parameter():
 
 
 def test_concat_parameter_no_full_split():
-    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
+    context.set_auto_parallel_context(
+        parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     strategy1 = ((1, 2, 2), (1, 2, 2))
     strategy2 = ((1, 4, 2), (1, 4, 2))
     net = Net(_w1, _w2, strategy1, strategy2, is_parameter=True)
@@ -132,7 +133,8 @@ def test_concat_parameter_no_full_split():
 
 
 def test_concat_tensor_and_parameter():
-    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
+    context.set_auto_parallel_context(
+        parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     strategy1 = ((1, 2, 2), (1, 2, 2))
     strategy2 = ((1, 4, 2), (1, 4, 2))
     net = Net(_w1, _w2, strategy1, strategy2, is_parameter=False)
@@ -140,7 +142,8 @@ def test_concat_tensor_and_parameter():
 
 
 def test_concat_output():
-    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
+    context.set_auto_parallel_context(
+        parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     strategy1 = ((2, 2, 2), (2, 2, 2))
     strategy2 = ((1, 4, 2), (1, 4, 2))
     net = Net2(_w1, strategy1, strategy2)
@@ -148,7 +151,8 @@ def test_concat_output():
 
 
 def test_concat_output_no_full_split():
-    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
+    context.set_auto_parallel_context(
+        parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     strategy1 = ((2, 2, 2), (2, 2, 2))
     strategy2 = ((1, 2, 2), (1, 2, 2))
     net = Net2(_w1, strategy1, strategy2)
@@ -156,7 +160,8 @@ def test_concat_output_no_full_split():
 
 
 def test_concat_no_strategy():
-    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
+    context.set_auto_parallel_context(
+        parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     strategy1 = ((2, 2, 2), (2, 2, 2))
     strategy2 = None
     net = Net2(_w3, strategy1, strategy2, axis=1)
@@ -164,13 +169,15 @@ def test_concat_no_strategy():
 
 
 def test_concat_auto_parallel():
-    context.set_auto_parallel_context(parallel_mode="auto_parallel", device_num=8, global_rank=0)
+    context.set_auto_parallel_context(
+        parallel_mode="auto_parallel", device_num=8, global_rank=0)
     net = Net2(_w2)
     compile_net(net)
 
 
 def test_concat_auto_parallel2():
-    context.set_auto_parallel_context(parallel_mode="auto_parallel", device_num=8, global_rank=0)
+    context.set_auto_parallel_context(
+        parallel_mode="auto_parallel", device_num=8, global_rank=0)
     strategy1 = None
     strategy2 = None
     net = Net2(_w3, strategy1, strategy2, axis=1)
@@ -178,6 +185,7 @@ def test_concat_auto_parallel2():
 
 
 def test_concat_auto_parallel_3_tensor():
-    context.set_auto_parallel_context(parallel_mode="auto_parallel", device_num=8, global_rank=0)
+    context.set_auto_parallel_context(
+        parallel_mode="auto_parallel", device_num=8, global_rank=0)
     net = Net3(w1, w2, w3)
     compile_net(net)
