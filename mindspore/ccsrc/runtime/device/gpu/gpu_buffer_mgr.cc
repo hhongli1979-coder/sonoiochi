@@ -183,8 +183,7 @@ bool GpuBufferMgr::CloseNotify() {
   // wati for the dataset threads' ack
   for (int i = 0; i < open_by_dataset_; i++) {
     if (sema.Wait() == false) {
-      MS_LOG(ERROR) << "time out of receiving signals";
-      result = false;
+      MS_LOG(WARNING) << "time out of receiving signals";
     }
     MS_LOG(DEBUG) << "receive one signal (" << i + 1 << "/" << open_by_dataset_ << ")";
   }
