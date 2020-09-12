@@ -49,6 +49,7 @@ import platform
 import numpy as np
 
 import mindspore._c_dataengine as cde
+import mindspore.common.dtype as mstype
 
 from .utils import JiebaMode, NormalizeForm, to_str, SPieceTokenizerOutType, SPieceTokenizerLoadType
 from .validators import check_lookup, check_jieba_add_dict, \
@@ -66,11 +67,12 @@ class Lookup(cde.LookupOp):
         vocab(Vocab): a Vocab object.
         unknown_token(str, optional): word to use for lookup if the word being looked up is out of Vocabulary (oov).
             If unknown_token is oov, runtime error will be thrown (default=None).
+        data_type (mindspore.dtype, optional): mindspore.dtype lookup maps string to (default=mstype.int32)
     """
 
     @check_lookup
-    def __init__(self, vocab, unknown_token=None):
-        super().__init__(vocab, unknown_token)
+    def __init__(self, vocab, unknown_token=None, data_type=mstype.int32):
+        super().__init__(vocab, unknown_token, mstype_to_detype(data_type))
 
 
 class SlidingWindow(cde.SlidingWindowOp):
@@ -101,7 +103,6 @@ class SlidingWindow(cde.SlidingWindowOp):
     @check_slidingwindow
     def __init__(self, width, axis=0):
         super().__init__(width, axis)
-
 
 
 class Ngram(cde.NgramOp):
@@ -161,8 +162,9 @@ class JiebaTokenizer(cde.JiebaTokenizerOp):
         >>> # If with_offsets=False, then output three columns {["token", dtype=str], ["offsets_start", dtype=uint32],
         >>> #                                                   ["offsets_limit", dtype=uint32]}
         >>> tokenizer_op = JiebaTokenizer(HMM_FILE, MP_FILE, mode=JiebaMode.MP, with_offsets=True)
-        >>> data = data.map(input_columns=["text"], output_columns=["token", "offsets_start", "offsets_limit"],
-        >>>                 columns_order=["token", "offsets_start", "offsets_limit"], operations=tokenizer_op)
+        >>> data = data.map(operations=tokenizer_op, input_columns=["text"],
+        >>>                 output_columns=["token", "offsets_start", "offsets_limit"],
+        >>>                 column_order=["token", "offsets_start", "offsets_limit"])
     """
 
     @check_jieba_init
@@ -280,8 +282,9 @@ class UnicodeCharTokenizer(cde.UnicodeCharTokenizerOp):
         >>> # If with_offsets=False, then output three columns {["token", dtype=str], ["offsets_start", dtype=uint32],
         >>> #                                                   ["offsets_limit", dtype=uint32]}
         >>> tokenizer_op = text.UnicodeCharTokenizer(True)
-        >>> data = data.map(input_columns=["text"], output_columns=["token", "offsets_start", "offsets_limit"],
-        >>>                 columns_order=["token", "offsets_start", "offsets_limit"], operations=tokenizer_op)
+        >>> data = data.map(operations=tokenizer_op, input_columns=["text"],
+        >>>                 output_columns=["token", "offsets_start", "offsets_limit"],
+        >>>                 column_order=["token", "offsets_start", "offsets_limit"])
     """
 
     @check_with_offsets
@@ -311,8 +314,9 @@ class WordpieceTokenizer(cde.WordpieceTokenizerOp):
         >>> #                                                   ["offsets_limit", dtype=uint32]}
         >>> tokenizer_op = text.WordpieceTokenizer(vocab=vocab, unknown_token=['UNK'],
         >>>                                       max_bytes_per_token=100, with_offsets=True)
-        >>> data = data.map(input_columns=["text"], output_columns=["token", "offsets_start", "offsets_limit"],
-        >>>                 columns_order=["token", "offsets_start", "offsets_limit"], operations=tokenizer_op)
+        >>> data = data.map(operations=tokenizer_op,
+        >>>                 input_columns=["text"], output_columns=["token", "offsets_start", "offsets_limit"],
+        >>>                 column_order=["token", "offsets_start", "offsets_limit"])
     """
 
     @check_wordpiece_tokenizer
@@ -376,8 +380,9 @@ if platform.system().lower() != 'windows':
             >>> #                                                   ["offsets_start", dtype=uint32],
             >>> #                                                   ["offsets_limit", dtype=uint32]}
             >>> tokenizer_op = text.WhitespaceTokenizer(True)
-            >>> data = data.map(input_columns=["text"], output_columns=["token", "offsets_start", "offsets_limit"],
-            >>>                 columns_order=["token", "offsets_start", "offsets_limit"], operations=tokenizer_op)
+            >>> data = data.map(operations=tokenizer_op, input_columns=["text"],
+            >>>                 output_columns=["token", "offsets_start", "offsets_limit"],
+            >>>                 column_order=["token", "offsets_start", "offsets_limit"])
         """
 
         @check_with_offsets
@@ -402,8 +407,9 @@ if platform.system().lower() != 'windows':
             >>> #                                                   ["offsets_start", dtype=uint32],
             >>> #                                                   ["offsets_limit", dtype=uint32]}
             >>> tokenizer_op = text.UnicodeScriptTokenizerOp(keep_whitespace=True, with_offsets=True)
-            >>> data = data.map(input_columns=["text"], output_columns=["token", "offsets_start", "offsets_limit"],
-            >>>                 columns_order=["token", "offsets_start", "offsets_limit"], operations=tokenizer_op)
+            >>> data = data.map(operations=tokenizer_op, input_columns=["text"],
+            >>>                 output_columns=["token", "offsets_start", "offsets_limit"],
+            >>>                 column_order=["token", "offsets_start", "offsets_limit"])
         """
 
         @check_unicode_script_tokenizer
@@ -495,8 +501,9 @@ if platform.system().lower() != 'windows':
             >>> #                                                   ["offsets_start", dtype=uint32],
             >>> #                                                   ["offsets_limit", dtype=uint32]}
             >>> tokenizer_op = text.RegexTokenizer(delim_pattern, keep_delim_pattern, with_offsets=True)
-            >>> data = data.map(input_columns=["text"], output_columns=["token", "offsets_start", "offsets_limit"],
-            >>>                 columns_order=["token", "offsets_start", "offsets_limit"], operations=tokenizer_op)
+            >>> data = data.map(operations=tokenizer_op, input_columns=["text"],
+            >>>                 output_columns=["token", "offsets_start", "offsets_limit"],
+            >>>                 column_order=["token", "offsets_start", "offsets_limit"])
         """
 
         @check_regex_tokenizer
@@ -538,8 +545,9 @@ if platform.system().lower() != 'windows':
             >>>                                   normalization_form=NormalizeForm.NONE,
             >>>                                   preserve_unused_token=True,
             >>>                                   with_offsets=True)
-            >>> data = data.map(input_columns=["text"], output_columns=["token", "offsets_start", "offsets_limit"],
-            >>>                 columns_order=["token", "offsets_start", "offsets_limit"], operations=tokenizer_op)
+            >>> data = data.map(operations=tokenizer_op, input_columns=["text"],
+            >>>                 output_columns=["token", "offsets_start", "offsets_limit"],
+            >>>                 column_order=["token", "offsets_start", "offsets_limit"])
         """
 
         @check_basic_tokenizer
@@ -591,8 +599,9 @@ if platform.system().lower() != 'windows':
             >>>                                  unknown_token=100, lower_case=False, keep_whitespace=False,
             >>>                                  normalization_form=NormalizeForm.NONE, preserve_unused_token=True,
             >>>                                  with_offsets=True)
-            >>> data = data.map(input_columns=["text"], output_columns=["token", "offsets_start", "offsets_limit"],
-            >>>                 columns_order=["token", "offsets_start", "offsets_limit"], operations=tokenizer_op)
+            >>> data = data.map(operations=tokenizer_op, input_columns=["text"],
+            >>>                 output_columns=["token", "offsets_start", "offsets_limit"],
+            >>>                 column_order=["token", "offsets_start", "offsets_limit"])
         """
 
         @check_bert_tokenizer

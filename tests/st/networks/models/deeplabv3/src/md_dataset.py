@@ -15,7 +15,7 @@
 """Dataset module."""
 from PIL import Image
 import mindspore.dataset as de
-import mindspore.dataset.transforms.vision.c_transforms as C
+import mindspore.dataset.vision.c_transforms as C
 import numpy as np
 
 from .ei_dataset import HwVocRawDataset
@@ -94,15 +94,13 @@ def create_dataset(args, data_url, epoch_num=1, batch_size=1, usage="train", shu
     """
     # create iter dataset
     dataset = HwVocRawDataset(data_url, usage=usage)
-    dataset_len = len(dataset)
 
     # wrapped with GeneratorDataset
     dataset = de.GeneratorDataset(dataset, ["image", "label"], sampler=None)
-    dataset.set_dataset_size(dataset_len)
-    dataset = dataset.map(input_columns=["image", "label"], operations=DataTransform(args, usage=usage))
+    dataset = dataset.map(operations=DataTransform(args, usage=usage), input_columns=["image", "label"])
 
     channelswap_op = C.HWC2CHW()
-    dataset = dataset.map(input_columns="image", operations=channelswap_op)
+    dataset = dataset.map(operations=channelswap_op, input_columns="image")
 
     # 1464 samples / batch_size 8 = 183 batches
     # epoch_num is num of steps

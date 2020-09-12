@@ -134,7 +134,8 @@ table Minimum {
 
 table Flatten {
 }
-
+table FlattenGrad {
+}
 table Concat {
     axis: int;
     n: int;
@@ -398,7 +399,10 @@ table BNGrad {
     eps : float;
     momentum: float;
 }
-
+table BNGradInput {
+    eps : float;
+    momentum: float;
+}
 table Scale {
     axis: int;
 }
@@ -477,6 +481,9 @@ table Abs {
 table Neg {
 }
 
+table NegGrad {
+}
+
 table Exp {
     base : float = -1.0;
     scale : float = 1.0;
@@ -499,6 +506,9 @@ table Ceil {
 }
 
 table Log {
+}
+
+table LogGrad {
 }
 
 table Tan {
@@ -545,6 +555,7 @@ table NetOutput {
 }
 
 table MatMul {
+    broadcast : bool = false;
     transposeA : bool = false;
     transposeB : bool = false;
 }
@@ -744,6 +755,11 @@ table BatchToSpace {
     crops: [int];
 }
 
+table BatchToSpaceND {
+    blockShape: [int];
+    crops: [int];
+}
+
 table AddN {
     N: int;
 }
@@ -769,6 +785,7 @@ table FloorMod {
 table L2Norm {
     axis: [int];
     epsilon: float;
+    activationType: ActivationType;
 }
 
 table LogicalAnd {
@@ -912,4 +929,11 @@ table Proposal {
 
 table Custom {
     custom : [ubyte];
+}
+
+
+table BlackBox {
+    id : string;
+    size : int;
+    address : [ubyte];
 }

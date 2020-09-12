@@ -24,9 +24,9 @@ def test_random_apply():
     def test_config(arr, op_list, prob=0.5):
         try:
             data = ds.NumpySlicesDataset(arr, column_names="col", shuffle=False)
-            data = data.map(input_columns=["col"], operations=ops.RandomApply(op_list, prob))
+            data = data.map(operations=ops.RandomApply(op_list, prob), input_columns=["col"])
             res = []
-            for i in data.create_dict_iterator(num_epochs=1):
+            for i in data.create_dict_iterator(num_epochs=1, output_numpy=True):
                 res.append(i["col"].tolist())
             return res
         except (TypeError, ValueError) as e:

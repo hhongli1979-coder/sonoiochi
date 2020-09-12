@@ -170,6 +170,7 @@ union PrimitiveType {
     AddFold,
     SquaredDifference,
     Flatten,
+    FlattenGrad,
     TupleGetItem,
     Div,
     Where,
@@ -179,6 +180,7 @@ union PrimitiveType {
     Conv2DGradInput,
     PoolingGrad,
     BNGrad,
+    BNGradInput,
     ApplyMomentum,
     BiasGrad,
     SoftmaxCrossEntropy,
@@ -196,6 +198,10 @@ union PrimitiveType {
     ToFormat,
     Proposal,
     Custom,
+    BlackBox,
+    NegGrad,
+    LogGrad,
+    BatchToSpaceND,
 }
 
 enum QuantType: int {

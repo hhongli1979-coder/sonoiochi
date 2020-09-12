@@ -15,7 +15,7 @@
 import numpy as np
 
 import mindspore.dataset as ds
-import mindspore.dataset.transforms.vision.c_transforms as vision
+import mindspore.dataset.vision.c_transforms as vision
 
 CELEBA_DIR = "../data/dataset/testCelebAData"
 CIFAR10_DIR = "../data/dataset/testCifar10Data"
@@ -75,7 +75,7 @@ def test_get_column_name_generator():
 
 
 def test_get_column_name_imagefolder():
-    data = ds.ImageFolderDatasetV2(IMAGE_FOLDER_DIR)
+    data = ds.ImageFolderDataset(IMAGE_FOLDER_DIR)
     assert data.get_col_names() == ["image", "label"]
 
 
@@ -95,17 +95,17 @@ def test_get_column_name_manifest():
 def test_get_column_name_map():
     data = ds.Cifar10Dataset(CIFAR10_DIR)
     center_crop_op = vision.CenterCrop(10)
-    data = data.map(input_columns=["image"], operations=center_crop_op)
+    data = data.map(operations=center_crop_op, input_columns=["image"])
     assert data.get_col_names() == ["image", "label"]
     data = ds.Cifar10Dataset(CIFAR10_DIR)
-    data = data.map(input_columns=["image"], operations=center_crop_op, output_columns=["image"])
+    data = data.map(operations=center_crop_op, input_columns=["image"], output_columns=["image"])
     assert data.get_col_names() == ["image", "label"]
     data = ds.Cifar10Dataset(CIFAR10_DIR)
-    data = data.map(input_columns=["image"], operations=center_crop_op, output_columns=["col1"])
+    data = data.map(operations=center_crop_op, input_columns=["image"], output_columns=["col1"])
     assert data.get_col_names() == ["col1", "label"]
     data = ds.Cifar10Dataset(CIFAR10_DIR)
-    data = data.map(input_columns=["image"], operations=center_crop_op, output_columns=["col1", "col2"],
-                    columns_order=["col2", "col1"])
+    data = data.map(operations=center_crop_op, input_columns=["image"], output_columns=["col1", "col2"],
+                    column_order=["col2", "col1"])
     assert data.get_col_names() == ["col2", "col1"]
 
 
@@ -149,7 +149,7 @@ def test_get_column_name_to_device():
 
 
 def test_get_column_name_voc():
-    data = ds.VOCDataset(VOC_DIR, task="Segmentation", mode="train", decode=True, shuffle=False)
+    data = ds.VOCDataset(VOC_DIR, task="Segmentation", usage="train", decode=True, shuffle=False)
     assert data.get_col_names() == ["image", "target"]
 
 

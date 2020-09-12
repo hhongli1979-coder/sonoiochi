@@ -21,7 +21,7 @@ import pytest
 import mindspore.common.dtype as mstype
 import mindspore.dataset as ds
 import mindspore.dataset.transforms.c_transforms as C
-import mindspore.dataset.transforms.vision.c_transforms as vision
+import mindspore.dataset.vision.c_transforms as vision
 import mindspore.nn as nn
 import mindspore.ops.functional as F
 
@@ -351,8 +351,8 @@ def create_dataset(repeat_num=1, training=True, batch_size=32):
                 changeswap_op]
 
     # apply map operations on images
-    data_set = data_set.map(input_columns="label", operations=type_cast_op)
-    data_set = data_set.map(input_columns="image", operations=c_trans)
+    data_set = data_set.map(operations=type_cast_op, input_columns="label")
+    data_set = data_set.map(operations=c_trans, input_columns="image")
 
     # apply shuffle operations
     data_set = data_set.shuffle(buffer_size=1000)
@@ -423,8 +423,8 @@ def test_pynative_resnet50():
         if step > max_step:
             break
         start_time = time.time()
-        input_data = Tensor(element["image"])
-        input_label = Tensor(element["label"])
+        input_data = element["image"]
+        input_label = element["label"]
         loss_output = net_with_criterion(input_data, input_label)
         grads = train_network(input_data, input_label)
         optimizer(grads)

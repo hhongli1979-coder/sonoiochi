@@ -19,8 +19,7 @@
 
 namespace mindspore {
 namespace lite {
-STATUS OnnxMatmulParser::Parse(const onnx::GraphProto &onnx_graph,
-                               const onnx::NodeProto &onnx_node,
+STATUS OnnxMatmulParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node,
                                schema::CNodeT *op) {
   MS_LOG(DEBUG) << "onnx MatMulParser";
   if (op == nullptr) {
@@ -43,6 +42,9 @@ STATUS OnnxMatmulParser::Parse(const onnx::GraphProto &onnx_graph,
   float beta = 1.0f;
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto &attribute_name = onnx_node_attr.name();
+    if (attribute_name == "broadcast") {
+        attr->broadcast = static_cast<bool>(onnx_node_attr.i());
+    }
     if (attribute_name == "transA") {
       attr->transposeA = static_cast<bool>(onnx_node_attr.i());
     } else if (attribute_name == "transB") {

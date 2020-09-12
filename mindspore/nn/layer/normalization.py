@@ -112,12 +112,12 @@ class _BatchNorm(Cell):
 
         data_parallel_strategy = ((1,), (1,))
         data_parallel_strategy_one = ((1,), ())
-        self.sub_mean = P.Sub().set_strategy(data_parallel_strategy)
-        self.sub_var = P.Sub().set_strategy(data_parallel_strategy)
-        self.mul_mean = P.Mul().set_strategy(data_parallel_strategy_one)
-        self.mul_var = P.Mul().set_strategy(data_parallel_strategy_one)
-        self.assign_sub_mean = P.AssignSub().set_strategy(data_parallel_strategy)
-        self.assign_sub_var = P.AssignSub().set_strategy(data_parallel_strategy)
+        self.sub_mean = P.Sub().shard(data_parallel_strategy)
+        self.sub_var = P.Sub().shard(data_parallel_strategy)
+        self.mul_mean = P.Mul().shard(data_parallel_strategy_one)
+        self.mul_var = P.Mul().shard(data_parallel_strategy_one)
+        self.assign_sub_mean = P.AssignSub().shard(data_parallel_strategy)
+        self.assign_sub_var = P.AssignSub().shard(data_parallel_strategy)
 
     def _check_data_dim(self, x):
         raise NotImplementedError
@@ -585,9 +585,18 @@ class GroupNorm(Cell):
         Tensor, the normalized and scaled offset tensor, has the same shape and data type as the `input_x`.
 
     Examples:
-        >>> goup_norm_op = nn.GroupNorm(16, 64)
-        >>> x = Tensor(np.ones([1, 64, 256, 256], np.float32))
+        >>> goup_norm_op = nn.GroupNorm(2, 2)
+        >>> x = Tensor(np.ones([1, 2, 4, 4], np.float32))
         >>> goup_norm_op(x)
+        [[[[0. 0. 0. 0.]
+           [0. 0. 0. 0.]
+           [0. 0. 0. 0.]
+           [0. 0. 0. 0.]]
+
+          [[0. 0. 0. 0.]
+           [0. 0. 0. 0.]
+           [0. 0. 0. 0.]
+           [0. 0. 0. 0.]]]]
     """
 
     def __init__(self, num_groups, num_channels, eps=1e-05, affine=True, gamma_init='ones', beta_init='zeros'):

@@ -113,6 +113,7 @@
 #include "src/ops/round.h"
 #include "src/ops/sparse_to_dense.h"
 #include "src/ops/l2_norm.h"
+#include "src/ops/neg.h"
 #include "src/ops/detection_post_process.h"
 #include "nnacl/op_base.h"
 #include "nnacl/fp32/arg_min_max.h"
@@ -170,7 +171,7 @@
 #include "nnacl/fp32/embedding_lookup.h"
 #include "nnacl/fp32/elu.h"
 #include "nnacl/leaky_relu_parameter.h"
-#include "nnacl/sparse_to_dense.h"
+#include "mindspore/lite/nnacl/fp32/sparse_to_dense.h"
 #include "nnacl/l2_norm_parameter.h"
 #include "nnacl/detection_post_process_parameter.h"
 #include "nnacl/fp32/exp.h"
@@ -1210,7 +1211,7 @@ OpParameter *PopulateSpaceToDepthParameter(const mindspore::lite::PrimitiveC *pr
   auto param = reinterpret_cast<mindspore::lite::SpaceToDepth *>(const_cast<mindspore::lite::PrimitiveC *>(primitive));
   space_depth_param->op_parameter_.type_ = primitive->Type();
   space_depth_param->block_size_ = param->GetBlockSize();
-  if (param->GetFormat() != schema::Format_NHWC) {
+  if (param->GetFormat() != schema::Format::Format_NHWC) {
     MS_LOG(ERROR) << "Currently only NHWC format is supported.";
     free(space_depth_param);
     return nullptr;
@@ -1535,10 +1536,17 @@ OpParameter *PopulateL2NormParameter(const mindspore::lite::PrimitiveC *primitiv
   for (size_t i = 0; i < axis_vec.size(); i++) {
     l2_norm_parameter->axis_[i] = axis_vec[i];
   }
-  if (param->GetEpsilon() < 1e-12) {
-    l2_norm_parameter->epsilon_ = 1e-12;
+  if (param->GetEpsilon() < 1e-6) {
+    l2_norm_parameter->epsilon_ = 1e-6;
   } else {
     l2_norm_parameter->epsilon_ = param->GetEpsilon();
+  }
+  if (param->GetActivationType() == static_cast<int>(schema::ActivationType_RELU)) {
+    l2_norm_parameter->act_type_ = ActType_Relu;
+  } else if (param->GetActivationType() == static_cast<int>(schema::ActivationType_RELU6)) {
+    l2_norm_parameter->act_type_ = ActType_Relu6;
+  } else {
+    l2_norm_parameter->act_type_ = ActType_No;
   }
   return reinterpret_cast<OpParameter *>(l2_norm_parameter);
 }
@@ -1632,6 +1640,9 @@ PopulateParameterRegistry::PopulateParameterRegistry() {
   populate_parameter_funcs_[schema::PrimitiveType_Sin] = PopulateArithmeticSelf;
   populate_parameter_funcs_[schema::PrimitiveType_Exp] = PopulateExpParameter;
   populate_parameter_funcs_[schema::PrimitiveType_Log] = PopulateArithmeticSelf;
+  populate_parameter_funcs_[schema::PrimitiveType_Neg] = PopulateArithmeticSelf;
+  populate_parameter_funcs_[schema::PrimitiveType_NegGrad] = PopulateArithmeticSelf;
+  populate_parameter_funcs_[schema::PrimitiveType_LogGrad] = PopulateArithmeticSelf;
   populate_parameter_funcs_[schema::PrimitiveType_Square] = PopulateArithmeticSelf;
   populate_parameter_funcs_[schema::PrimitiveType_Sqrt] = PopulateArithmeticSelf;
   populate_parameter_funcs_[schema::PrimitiveType_Rsqrt] = PopulateArithmeticSelf;
@@ -1665,6 +1676,7 @@ PopulateParameterRegistry::PopulateParameterRegistry() {
   populate_parameter_funcs_[schema::PrimitiveType_Pad] = PopulatePadParameter;
   populate_parameter_funcs_[schema::PrimitiveType_Resize] = PopulateResizeParameter;
   populate_parameter_funcs_[schema::PrimitiveType_BatchToSpace] = PopulateBatchToSpaceParameter;
+  populate_parameter_funcs_[schema::PrimitiveType_BatchToSpaceND] = PopulateBatchToSpaceParameter;
   populate_parameter_funcs_[schema::PrimitiveType_SpaceToDepth] = PopulateSpaceToDepthParameter;
   populate_parameter_funcs_[schema::PrimitiveType_SpaceToBatch] = PopulateSpaceToBatchParameter;
   populate_parameter_funcs_[schema::PrimitiveType_SpaceToBatchND] = PopulateSpaceToBatchNDParameter;
@@ -1699,9 +1711,8 @@ PopulateParameterFunc PopulateParameterRegistry::GetParameterFunc(int type) {
 }
 
 int PopulateParameterRegistry::AddPopulateParameterFunc(const schema::PrimitiveType &type, PopulateParameterFunc func) {
-  if ((type <  schema::PrimitiveType_MIN)|| (type > schema::PrimitiveType_MAX))
-    return -1;
-  populate_parameter_funcs_[type]  = func;
+  if ((type < schema::PrimitiveType_MIN) || (type > schema::PrimitiveType_MAX)) return -1;
+  populate_parameter_funcs_[type] = func;
   return 0;
 }
 

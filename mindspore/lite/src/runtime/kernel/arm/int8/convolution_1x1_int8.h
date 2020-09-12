@@ -30,8 +30,8 @@
 namespace mindspore::kernel {
 class Convolution1x1Int8CPUKernel : public ConvolutionBaseCPUKernel {
  public:
-  Convolution1x1Int8CPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                              const std::vector<lite::tensor::Tensor *> &outputs, const Context *ctx,
+  Convolution1x1Int8CPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                              const std::vector<lite::Tensor *> &outputs, const Context *ctx,
                               const mindspore::lite::PrimitiveC *primitive)
       : ConvolutionBaseCPUKernel(parameter, inputs, outputs, ctx, primitive) {}
   ~Convolution1x1Int8CPUKernel() override;
@@ -52,11 +52,14 @@ class Convolution1x1Int8CPUKernel : public ConvolutionBaseCPUKernel {
   void FreeResizeBuf();
   int InitParam();
   int InitWeightBias();
+  int InitWeightBiasArm32();
   void Pre1x1Trans(int8_t *src_input, int8_t *src_output);
   void CheckSupportOptimize();
+  int InitBiasByzp(void *src_weight, int input_channel, int output_channel);
 
  private:
-  int32_t *input_sum_ = nullptr; /* per-channel: oc4 format */
+  int32_t *input_sum_ = nullptr;     /* per-channel: oc4 format */
+  int32_t *filter_zp_ptr_ = nullptr; /* oc - per - channel */
   int8_t *packed_weight_ = nullptr;
   int8_t *packed_input_ = nullptr;
   int8_t *input_ptr_ = nullptr;
@@ -70,6 +73,7 @@ class Convolution1x1Int8CPUKernel : public ConvolutionBaseCPUKernel {
   MatMulParameter *matmul_param_ = nullptr;
   MATMUL_OPT_R_FUNC matmul_func_ = nullptr;
   bool support_optimize_ = false;
+  bool filter_peroc_ = false;
 };
 }  // namespace mindspore::kernel
 

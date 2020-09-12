@@ -18,8 +18,9 @@ Testing CutOut op in DE
 import numpy as np
 
 import mindspore.dataset as ds
-import mindspore.dataset.transforms.vision.c_transforms as c
-import mindspore.dataset.transforms.vision.py_transforms as f
+import mindspore.dataset.transforms.py_transforms
+import mindspore.dataset.vision.c_transforms as c
+import mindspore.dataset.vision.py_transforms as f
 from mindspore import log as logger
 from util import visualize_image, visualize_list, diff_mse, save_and_check_md5, \
     config_get_set_seed, config_get_set_num_parallel_workers
@@ -28,6 +29,7 @@ DATA_DIR = ["../data/dataset/test_tf_file_3_images/train-0000-of-0001.data"]
 SCHEMA_DIR = "../data/dataset/test_tf_file_3_images/datasetSchema.json"
 
 GENERATE_GOLDEN = False
+
 
 def test_cut_out_op(plot=False):
     """
@@ -43,8 +45,8 @@ def test_cut_out_op(plot=False):
         f.ToTensor(),
         f.RandomErasing(value='random')
     ]
-    transform_1 = f.ComposeOp(transforms_1)
-    data1 = data1.map(input_columns=["image"], operations=transform_1())
+    transform_1 = mindspore.dataset.transforms.py_transforms.Compose(transforms_1)
+    data1 = data1.map(operations=transform_1, input_columns=["image"])
 
     # Second dataset
     data2 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
@@ -56,10 +58,11 @@ def test_cut_out_op(plot=False):
         cut_out_op
     ]
 
-    data2 = data2.map(input_columns=["image"], operations=transforms_2)
+    data2 = data2.map(operations=transforms_2, input_columns=["image"])
 
     num_iter = 0
-    for item1, item2 in zip(data1.create_dict_iterator(num_epochs=1), data2.create_dict_iterator(num_epochs=1)):
+    for item1, item2 in zip(data1.create_dict_iterator(num_epochs=1, output_numpy=True),
+                            data2.create_dict_iterator(num_epochs=1, output_numpy=True)):
         num_iter += 1
         image_1 = (item1["image"].transpose(1, 2, 0) * 255).astype(np.uint8)
         # C image doesn't require transpose
@@ -89,8 +92,8 @@ def test_cut_out_op_multicut(plot=False):
         f.Decode(),
         f.ToTensor(),
     ]
-    transform_1 = f.ComposeOp(transforms_1)
-    data1 = data1.map(input_columns=["image"], operations=transform_1())
+    transform_1 = mindspore.dataset.transforms.py_transforms.Compose(transforms_1)
+    data1 = data1.map(operations=transform_1, input_columns=["image"])
 
     # Second dataset
     data2 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
@@ -102,11 +105,12 @@ def test_cut_out_op_multicut(plot=False):
         cut_out_op
     ]
 
-    data2 = data2.map(input_columns=["image"], operations=transforms_2)
+    data2 = data2.map(operations=transforms_2, input_columns=["image"])
 
     num_iter = 0
     image_list_1, image_list_2 = [], []
-    for item1, item2 in zip(data1.create_dict_iterator(num_epochs=1), data2.create_dict_iterator(num_epochs=1)):
+    for item1, item2 in zip(data1.create_dict_iterator(num_epochs=1, output_numpy=True),
+                            data2.create_dict_iterator(num_epochs=1, output_numpy=True)):
         num_iter += 1
         image_1 = (item1["image"].transpose(1, 2, 0) * 255).astype(np.uint8)
         # C image doesn't require transpose
@@ -135,8 +139,8 @@ def test_cut_out_md5():
     data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
     decode_op = c.Decode()
     cut_out_op = c.CutOut(100)
-    data1 = data1.map(input_columns=["image"], operations=decode_op)
-    data1 = data1.map(input_columns=["image"], operations=cut_out_op)
+    data1 = data1.map(operations=decode_op, input_columns=["image"])
+    data1 = data1.map(operations=cut_out_op, input_columns=["image"])
 
     data2 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
     transforms = [
@@ -144,8 +148,8 @@ def test_cut_out_md5():
         f.ToTensor(),
         f.Cutout(100)
     ]
-    transform = f.ComposeOp(transforms)
-    data2 = data2.map(input_columns=["image"], operations=transform())
+    transform = mindspore.dataset.transforms.py_transforms.Compose(transforms)
+    data2 = data2.map(operations=transform, input_columns=["image"])
 
     # Compare with expected md5 from images
     filename1 = "cut_out_01_c_result.npz"
@@ -172,8 +176,8 @@ def test_cut_out_comp(plot=False):
         f.ToTensor(),
         f.Cutout(200)
     ]
-    transform_1 = f.ComposeOp(transforms_1)
-    data1 = data1.map(input_columns=["image"], operations=transform_1())
+    transform_1 = mindspore.dataset.transforms.py_transforms.Compose(transforms_1)
+    data1 = data1.map(operations=transform_1, input_columns=["image"])
 
     # Second dataset
     data2 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
@@ -183,11 +187,12 @@ def test_cut_out_comp(plot=False):
         c.CutOut(200)
     ]
 
-    data2 = data2.map(input_columns=["image"], operations=transforms_2)
+    data2 = data2.map(operations=transforms_2, input_columns=["image"])
 
     num_iter = 0
     image_list_1, image_list_2 = [], []
-    for item1, item2 in zip(data1.create_dict_iterator(num_epochs=1), data2.create_dict_iterator(num_epochs=1)):
+    for item1, item2 in zip(data1.create_dict_iterator(num_epochs=1, output_numpy=True),
+                            data2.create_dict_iterator(num_epochs=1, output_numpy=True)):
         num_iter += 1
         image_1 = (item1["image"].transpose(1, 2, 0) * 255).astype(np.uint8)
         # C image doesn't require transpose

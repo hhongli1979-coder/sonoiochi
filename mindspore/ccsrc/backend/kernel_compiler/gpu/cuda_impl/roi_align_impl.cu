@@ -18,15 +18,14 @@
 #include "util.cuh"
 #include "runtime/device/gpu/cuda_common.h"
 
-inline __device__ int roi_cast_int(float x) { return static_cast<int>(x); }
+inline __device__ int roi_cast_int(float x) { return __float2int_rd(x); }
 inline __device__ int roi_cast_int(half x) { return __half2int_rd(x); }
 
 template <typename T>
 __device__ void bilinear_interpolate(const int height, const int width, T y, T x, int *x_low, int *y_low, int *x_high,
                                      int *y_high, T *w1, T *w2, T *w3, T *w4) {
   // return 0 if out of map boundary
-  if (y <= static_cast<T>(-1.0) || y >= static_cast<T>(height) || x <= static_cast<T>(-1.0) ||
-      x >= static_cast<T>(width)) {
+  if (y < static_cast<T>(-1.0) || y > static_cast<T>(height) || x < static_cast<T>(-1.0) || x > static_cast<T>(width)) {
     *w1 = *w2 = *w3 = *w4 = 0;
     *x_low = *x_high = *y_low = *y_high = -1;
     return;
@@ -117,7 +116,15 @@ __global__ void ROIAlignKernel(size_t size, const T *input, const T *roi_boxes, 
                                const int height, const int width, const int pooled_height, const int pooled_width) {
   for (int thread_idx = blockIdx.x * blockDim.x + threadIdx.x; thread_idx < size;
        thread_idx += blockDim.x * gridDim.x) {
-    int offset, n, c, ph, pw, roi_bin_grid_h, roi_bin_grid_w;
+    int n = thread_idx / pooled_width / pooled_height / channels;
+    const T *roi_box = roi_boxes + n * roi_cols;
+    if (roi_box[0] < static_cast<T>(0.001) && roi_box[1] < static_cast<T>(0.001) &&
+        roi_box[2] < static_cast<T>(0.001) && roi_box[3] < static_cast<T>(0.001) &&
+        roi_box[0] > static_cast<T>(-0.001) && roi_box[1] > static_cast<T>(-0.001) &&
+        roi_box[2] > static_cast<T>(-0.001) && roi_box[3] > static_cast<T>(-0.001)) {
+      continue;
+    }
+    int offset, c, ph, pw, roi_bin_grid_h, roi_bin_grid_w;
     T bin_size_h, bin_size_w, roi_start_h, roi_start_w;
 
     bin_box(thread_idx, roi_boxes, roi_cols, spatial_scale, sample_num, roi_end_mode, channels, height, width,
@@ -137,16 +144,18 @@ __global__ void ROIAlignKernel(size_t size, const T *input, const T *roi_boxes, 
                     static_cast<T>(ix + .5f) * bin_size_w / static_cast<T>(roi_bin_grid_w);
         // bilinear interpolate by shifted y / x
         // calculate bilinear interpolation
-        int x_low, y_low, x_high, y_high;
+        int x_low = 0, y_low = 0, x_high = 0, y_high = 0;
         T w1, w2, w3, w4;
         bilinear_interpolate(height, width, y, x, &x_low, &y_low, &x_high, &y_high, &w1, &w2, &w3, &w4);
-        T v1 = input[y_low * width + x_low + offset];
-        T v2 = input[y_low * width + x_high + offset];
-        T v3 = input[y_high * width + x_low + offset];
-        T v4 = input[y_high * width + x_high + offset];
+        if (x_low != -1 || x_high != -1 || y_low != -1 || y_high != -1) {
+          T v1 = input[offset + y_low * width + x_low];
+          T v2 = input[offset + y_low * width + x_high];
+          T v3 = input[offset + y_high * width + x_low];
+          T v4 = input[offset + y_high * width + x_high];
 
-        T val = (w1 * v1 + w2 * v2 + w3 * v3 + w4 * v4);
-        accumulate_val += val;
+          T val = (w1 * v1 + w2 * v2 + w3 * v3 + w4 * v4);
+          accumulate_val += val;
+        }
       }
     }
     accumulate_val /= count_points_in_grid_cell;
@@ -182,7 +191,16 @@ __global__ void ROIAlignGradKernel(size_t size, const T *dy, const T *roi_boxes,
                                    const int height, const int width, const int pooled_height, const int pooled_width) {
   for (int thread_idx = blockIdx.x * blockDim.x + threadIdx.x; thread_idx < size;
        thread_idx += blockDim.x * gridDim.x) {
-    int offset, n, c, ph, pw, roi_bin_grid_h, roi_bin_grid_w;
+    int n = thread_idx / pooled_width / pooled_height / channels;
+    const T *roi_box = roi_boxes + n * roi_cols;
+    if (roi_box[0] < static_cast<T>(0.001) && roi_box[1] < static_cast<T>(0.001) &&
+        roi_box[2] < static_cast<T>(0.001) && roi_box[3] < static_cast<T>(0.001) &&
+        roi_box[0] > static_cast<T>(-0.001) && roi_box[1] > static_cast<T>(-0.001) &&
+        roi_box[2] > static_cast<T>(-0.001) && roi_box[3] > static_cast<T>(-0.001)) {
+      continue;
+    }
+
+    int offset, c, ph, pw, roi_bin_grid_h, roi_bin_grid_w;
     T bin_size_h, bin_size_w, roi_start_h, roi_start_w;
 
     bin_box(thread_idx, roi_boxes, roi_cols, spatial_scale, sample_num, roi_end_mode, channels, height, width,
@@ -205,23 +223,25 @@ __global__ void ROIAlignGradKernel(size_t size, const T *dy, const T *roi_boxes,
                     static_cast<T>(ix + .5f) * bin_size_w / static_cast<T>(roi_bin_grid_w);
         // bilinear interpolate by shifted y / x
         // calculate bilinear interpolation
-        int x_low, y_low, x_high, y_high;
+        int x_low = 0, y_low = 0, x_high = 0, y_high = 0;
         T w1, w2, w3, w4;
         bilinear_interpolate(height, width, y, x, &x_low, &y_low, &x_high, &y_high, &w1, &w2, &w3, &w4);
-        T g1 = top_diff_this_bin * w1 / count_points_in_grid_cell;
-        T g2 = top_diff_this_bin * w2 / count_points_in_grid_cell;
-        T g3 = top_diff_this_bin * w3 / count_points_in_grid_cell;
-        T g4 = top_diff_this_bin * w4 / count_points_in_grid_cell;
+        if (x_low != -1 || x_high != -1 || y_low != -1 || y_high != -1) {
+          T g1 = top_diff_this_bin * w1 / count_points_in_grid_cell;
+          T g2 = top_diff_this_bin * w2 / count_points_in_grid_cell;
+          T g3 = top_diff_this_bin * w3 / count_points_in_grid_cell;
+          T g4 = top_diff_this_bin * w4 / count_points_in_grid_cell;
 
-        T *dx_1 = dx + offset + y_low * width + x_low;
-        T *dx_2 = dx + offset + y_low * width + x_high;
-        T *dx_3 = dx + offset + y_high * width + x_low;
-        T *dx_4 = dx + offset + y_high * width + x_high;
-        if (x_low >= 0 && x_high >= 0 && y_low >= 0 && y_high >= 0) {
-          MsAtomicAdd(dx_1, g1);
-          MsAtomicAdd(dx_2, g2);
-          MsAtomicAdd(dx_3, g3);
-          MsAtomicAdd(dx_4, g4);
+          T *dx_1 = dx + offset + y_low * width + x_low;
+          T *dx_2 = dx + offset + y_low * width + x_high;
+          T *dx_3 = dx + offset + y_high * width + x_low;
+          T *dx_4 = dx + offset + y_high * width + x_high;
+          if (x_low >= 0 && x_high >= 0 && y_low >= 0 && y_high >= 0) {
+            MsAtomicAdd(dx_1, g1);
+            MsAtomicAdd(dx_2, g2);
+            MsAtomicAdd(dx_3, g3);
+            MsAtomicAdd(dx_4, g4);
+          }
         }
       }
     }

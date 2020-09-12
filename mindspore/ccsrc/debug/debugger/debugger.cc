@@ -30,11 +30,6 @@
 #include "backend/session/anf_runtime_algorithm.h"
 #include "runtime/device/kernel_runtime_manager.h"
 
-#include "utils/system/file_system.h"
-#include "utils/system/env.h"
-#include <nlohmann/json.hpp>
-using json = nlohmann::json;
-
 using debugger::EventReply;
 using debugger::GraphProto;
 using debugger::ModelProto;
@@ -62,13 +57,11 @@ Debugger::Debugger()
       run_level_(""),
       node_name_(""),
       cur_name_(""),
+      training_done_(false),
       is_dataset_graph_(false),
       partial_memory_(false),
       last_overflow_bin_(0),
-      overflow_bin_path_(""),
-      ssl_certificate(true),
-      certificate_dir(""),
-      certificate_passphrase("") {}
+      overflow_bin_path_("") {}
 
 void Debugger::Init(const uint32_t device_id, const std::string device_target) {
   // access lock for public method
@@ -88,25 +81,16 @@ void Debugger::EnableDebugger() {
   grpc_client_ = nullptr;
   debug_services_ = nullptr;
 
-  // see if dump is enabled
-  bool dump_enabled = false;
-  if (device_target_ == kGPUDevice) {
-    auto runtime_instance = device::KernelRuntimeManager::Instance().GetSingleKernelRuntime(kGPUDevice, device_id_);
-    MS_EXCEPTION_IF_NULL(runtime_instance);
-    dump_enabled = runtime_instance->DumpDataEnabled();
-  }
+  // see if dump using debugger backend is enabled
+  bool dump_enabled = CheckDebuggerDumpEnabled();
+  MS_LOG(INFO) << "dump using debugger backend = " << dump_enabled;
 
-  // get env variables to configure debugger
-  const char *env_enable_str = std::getenv("ENABLE_MS_DEBUGGER");
-  if (env_enable_str != nullptr) {
-    MS_LOG(INFO) << "Getenv ENABLE_MS_DEBUGGER: " << env_enable_str;
-    if (std::strcmp(env_enable_str, "1") == 0) {
-      debugger_enabled_ = true;
-    }
-  }
+  // check if debugger enabled
+  debugger_enabled_ = CheckDebuggerEnabled();
+  MS_LOG(INFO) << "debugger_enabled_ = " << debugger_enabled_;
 
   if (!debugger_enabled_ && !dump_enabled) {
-    MS_LOG(WARNING) << "Not enabling debugger. Set environment variable ENABLE_MS_DEBUGGER=1 to enable debugger.";
+    MS_LOG(INFO) << "Not enabling debugger. Set environment variable ENABLE_MS_DEBUGGER=1 to enable debugger.";
     return;
   }
 
@@ -117,7 +101,7 @@ void Debugger::EnableDebugger() {
     MS_LOG(INFO) << "Getenv MS_DEBUGGER_HOST: " << env_host_str;
     host = std::string(env_host_str);
   } else {
-    MS_LOG(WARNING) << "Environment variable MS_DEBUGGER_HOST doesn't exist. Using default debugger host: localhost";
+    MS_LOG(INFO) << "Environment variable MS_DEBUGGER_HOST doesn't exist. Using default debugger host: localhost";
     host = "localhost";
   }
   // configure grpc port
@@ -127,7 +111,7 @@ void Debugger::EnableDebugger() {
     MS_LOG(INFO) << "Getenv MS_DEBUGGER_PORT: " << env_port_str;
     port = std::string(env_port_str);
   } else {
-    MS_LOG(WARNING) << "Environment variable MS_DEBUGGER_PORT doesn't exist. Using default debugger port: 50051";
+    MS_LOG(INFO) << "Environment variable MS_DEBUGGER_PORT doesn't exist. Using default debugger port: 50051";
     port = "50051";
   }
 
@@ -148,8 +132,8 @@ void Debugger::EnableDebugger() {
     MS_LOG(WARNING) << "Partial Memory Reuse is enabled. Note: 1. Please only set watchpoints before running the first "
                        "step. 2. Tensor values are only available for nodes that are watched by any watchpoint.";
   } else {
-    MS_LOG(WARNING) << "Memory Reuse is disabled. Set environment variable MS_DEBUGGER_PARTIAL_MEM=1 to reduce memory "
-                       "usage for large models.";
+    MS_LOG(INFO) << "Memory Reuse is disabled. Set environment variable MS_DEBUGGER_PARTIAL_MEM=1 to reduce memory "
+                    "usage for large models.";
   }
 #ifdef ENABLE_D
   // set operation overflow info
@@ -182,12 +166,34 @@ void Debugger::EnableDebugger() {
 
   // initialize grpc client
   if (debugger_enabled_) {
-    SetDebuggerConfFromJsonFile();
-    grpc_client_ = std::make_unique<GrpcClient>(host, port, ssl_certificate, certificate_dir, certificate_passphrase);
+    grpc_client_ = std::make_unique<GrpcClient>(host, port);
   }
 
   debug_services_ = std::make_unique<DebugServices>();
 }
+
+bool Debugger::CheckDebuggerDumpEnabled() {
+  // see if dump is enabled
+  if (device_target_ == kGPUDevice) {
+    auto runtime_instance = device::KernelRuntimeManager::Instance().GetSingleKernelRuntime(kGPUDevice, device_id_);
+    MS_EXCEPTION_IF_NULL(runtime_instance);
+    return runtime_instance->DumpDataEnabled();
+  }
+  return false;
+}
+
+bool Debugger::CheckDebuggerEnabled() {
+  // get env variables to configure debugger
+  const char *env_enable_str = std::getenv("ENABLE_MS_DEBUGGER");
+  if (env_enable_str != nullptr) {
+    if (std::strcmp(env_enable_str, "1") == 0) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool Debugger::DebuggerBackendEnabled() { return CheckDebuggerDumpEnabled() || CheckDebuggerEnabled(); }
 
 void Debugger::Reset() {
   // access lock for public method
@@ -210,25 +216,29 @@ void Debugger::Reset() {
 void Debugger::PreExecute(const KernelGraphPtr &graph_ptr) {
   // access lock for public method
   std::lock_guard<std::mutex> a_lock(access_lock_);
-  // check and save graph_ptr, suspend if graph is new
-  CheckGraphPtr(graph_ptr);
+  if (debugger_->DebuggerBackendEnabled()) {
+    // check and save graph_ptr, suspend if graph is new
+    CheckGraphPtr(graph_ptr);
+  }
 }
 
 void Debugger::PostExecute() {
   // access lock for public method
   std::lock_guard<std::mutex> a_lock(access_lock_);
-  // analyze tensor data and send the watchpoints been hit
-  if (run_level_ == "node") {
-    MS_LOG(INFO) << "Debugger is in node level mode ";
-    return;
-  }
-  if (debugger_enabled_ && !is_dataset_graph_) {
-    if (device_target_ != kGPUDevice) {
-      num_step_++;
-      MS_LOG(INFO) << "Debugger suspend at end of step; number of steps executed: " << num_step_;
-      SendWatchpointsAndSuspend(CheckWatchpoints());
-    } else {
-      CommandLoop();
+  if (debugger_->DebuggerBackendEnabled()) {
+    // analyze tensor data and send the watchpoints been hit
+    if (run_level_ == "node") {
+      MS_LOG(INFO) << "Debugger is in node level mode ";
+      return;
+    }
+    if (debugger_enabled_ && !is_dataset_graph_) {
+      if (device_target_ != kGPUDevice) {
+        num_step_++;
+        MS_LOG(INFO) << "Debugger suspend at end of step; number of steps executed: " << num_step_;
+        SendWatchpointsAndSuspend(CheckWatchpoints());
+      } else {
+        CommandLoop();
+      }
     }
   }
 }
@@ -311,8 +321,8 @@ void Debugger::CheckDatasetGraph() {
     auto node_name = AnfAlgo::GetCNodeName(node);
     MS_LOG(INFO) << "node: " << node->fullname_with_scope();
     if (node_name == "GetNext" || node_name == "InitDataSetQueue") {
-      MS_LOG(WARNING) << "Not enabling debugger for graph " << graph_ptr_->graph_id() << ": found dataset graph node "
-                      << node_name;
+      MS_LOG(INFO) << "Not enabling debugger for graph " << graph_ptr_->graph_id() << ": found dataset graph node "
+                   << node_name;
       is_dataset_graph_ = true;
       return;
     }
@@ -327,17 +337,7 @@ GraphProto Debugger::GetGraphProto() const {
 }
 
 void Debugger::SendGraphAndSuspend(const GraphProto &graph_proto) {
-  // prepare metadata
-  std::string device_name = std::to_string(device_id_) + ":" + std::to_string(graph_ptr_->graph_id());
-  Metadata metadata;
-  metadata.set_device_name(device_name);
-  metadata.set_cur_step(num_step_);
-  metadata.set_backend(device_target_);
-  metadata.set_cur_node(cur_name_);
-  EventReply reply_metadata = grpc_client_->SendMetadata(metadata);
-  if (reply_metadata.status() != reply_metadata.OK) {
-    MS_LOG(ERROR) << "Error: SendMetadata failed";
-  }
+  SendMetadata();
   // send graph to mindinght server
   EventReply reply = grpc_client_->SendGraph(graph_proto);
   if (reply.status() != reply.OK) {
@@ -345,6 +345,22 @@ void Debugger::SendGraphAndSuspend(const GraphProto &graph_proto) {
   }
   // enter command loop, wait and process commands
   CommandLoop();
+}
+
+void Debugger::SendMetadata() {
+  // prepare metadata
+  std::string device_name = std::to_string(device_id_) + ":" + std::to_string(graph_ptr_->graph_id());
+  Metadata metadata;
+  metadata.set_device_name(device_name);
+  metadata.set_cur_step(num_step_);
+  metadata.set_backend(device_target_);
+  metadata.set_cur_node(cur_name_);
+  metadata.set_training_done(training_done_);
+  MS_LOG(INFO) << "Is training done?" << training_done_;
+  EventReply reply_metadata = grpc_client_->SendMetadata(metadata);
+  if (reply_metadata.status() != reply_metadata.OK) {
+    MS_LOG(ERROR) << "Error: SendMetadata failed";
+  }
 }
 
 void Debugger::CommandLoop() {
@@ -356,6 +372,7 @@ void Debugger::CommandLoop() {
   metadata.set_cur_step(num_step_);
   metadata.set_backend(device_target_);
   metadata.set_cur_node(cur_name_);
+  metadata.set_training_done(training_done_);
 
   // loop exit flag
   bool run = false;
@@ -484,7 +501,7 @@ void Debugger::SetWatchpoint(const ProtoVector<WatchNode> &nodes, const WatchCon
                  [](WatchNode node) -> std::tuple<std::string, bool> {
                    return make_tuple(node.node_name(), node.node_type() == "scope");
                  });
-  debug_services_->AddWatchpoint(id, condition.condition(), check_node_list);
+  debug_services_->AddWatchpoint(id, condition.condition(), condition.value(), check_node_list);
 }
 
 void Debugger::RemoveWatchpoint(const int32_t id) { debug_services_->RemoveWatchpoint(id); }
@@ -778,88 +795,6 @@ std::vector<std::string> Debugger::CheckOpOverflow() {
   return op_names;
 }
 
-bool Debugger::SetDebuggerConfFromJsonFile() {
-  const char *config_path_str = std::getenv("MINDSPORE_CONFIG_PATH");
-  if (config_path_str != nullptr) {
-    MS_LOG(INFO) << "Getenv MINDSPORE_CONFIG_PATH :" << config_path_str;
-  } else {
-    MS_LOG(INFO) << "No need debugger config path. please export MINDSPORE_CONFIG_PATH eg: MINDSPORE_CONFIG_PATH=/etc";
-    ssl_certificate = false;
-    return false;
-  }
-  char real_path[4096] = {0};
-  if (nullptr == realpath(config_path_str, real_path)) {
-    MS_LOG(ERROR) << "Env debugger config path error, " << config_path_str;
-    ssl_certificate = false;
-    return false;
-  }
-  std::string debugger_config_file = std::string(real_path) + "/debugger_config.json";
-  std::shared_ptr<system::FileSystem> fs = system::Env::GetFileSystem();
-  MS_EXCEPTION_IF_NULL(fs);
-  if (!fs->FileExist(debugger_config_file)) {
-    MS_LOG(ERROR) << debugger_config_file << " not exist.";
-    ssl_certificate = false;
-    return false;
-  }
-
-  return ParseDebuggerConfig(debugger_config_file);
-}
-
-bool Debugger::ParseDebuggerConfig(const std::string &debugger_config_file) {
-  std::ifstream jsonFile(debugger_config_file);
-  if (!jsonFile.is_open()) {
-    MS_LOG(ERROR) << debugger_config_file << " open failed.";
-    ssl_certificate = false;
-    return false;
-  }
-  json j;
-  jsonFile >> j;
-  if (j.find("DebuggerSettings") == j.end()) {
-    MS_LOG(ERROR) << "DebuggerSettings is not exist.";
-    ssl_certificate = false;
-    return false;
-  } else {
-    json debuggerSettings = j.at("DebuggerSettings");
-    // convert json to string
-    std::stringstream ss;
-    ss << debuggerSettings;
-    std::string cfg = ss.str();
-    MS_LOG(INFO) << "Debugger Settings Json: " << cfg;
-    if (!IsConfigExist(debuggerSettings)) {
-      return false;
-    }
-    if (!IsConfigValid(debuggerSettings)) {
-      return false;
-    }
-  }
-  return true;
-}
-
-bool Debugger::IsConfigExist(const nlohmann::json &debuggerSettings) {
-  if (debuggerSettings.find("ssl_certificate") == debuggerSettings.end() ||
-      debuggerSettings.find("certificate_dir") == debuggerSettings.end() ||
-      debuggerSettings.find("certificate_passphrase") == debuggerSettings.end()) {
-    MS_LOG(ERROR) << "DebuggerSettings keys is not exist.";
-    ssl_certificate = false;
-    return false;
-  }
-  return true;
-}
-
-bool Debugger::IsConfigValid(const nlohmann::json &debuggerSettings) {
-  auto enable_secure = debuggerSettings.at("ssl_certificate");
-  auto certificate_dir_ = debuggerSettings.at("certificate_dir");
-  auto certificate_passphrase_ = debuggerSettings.at("certificate_passphrase");
-  if (!(enable_secure.is_boolean() && certificate_dir_.is_string() && certificate_passphrase_.is_string())) {
-    MS_LOG(ERROR) << "Element's type in Debugger config json is invalid.";
-    ssl_certificate = false;
-    return false;
-  }
-
-  ssl_certificate = enable_secure;
-  certificate_dir = certificate_dir_;
-  certificate_passphrase = certificate_passphrase_;
-  return true;
-}
+void Debugger::SetTrainingDone(bool training_done) { training_done_ = training_done; }
 
 }  // namespace mindspore

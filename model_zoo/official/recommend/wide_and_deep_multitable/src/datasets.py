@@ -161,7 +161,6 @@ def _get_h5_dataset(data_dir, train_mode=True, epochs=1, batch_size=1000):
 
     ds = de.GeneratorDataset(_iter_h5_data(),
                              ["ids", "weights", "labels"])
-    ds.set_dataset_size(numbers_of_batch)
     ds = ds.repeat(epochs)
     return ds
 
@@ -263,7 +262,7 @@ def _get_tf_dataset(data_dir,
             'multi_doc_ad_topic_id_mask', 'ad_id', 'display_ad_and_is_leak',
             'display_id', 'is_leak'
         ],
-        columns_order=[
+        column_order=[
             'label', 'continue_val', 'indicator_id', 'emb_128_id',
             'emb_64_single_id', 'multi_doc_ad_category_id',
             'multi_doc_ad_category_id_mask', 'multi_doc_event_entity_id',

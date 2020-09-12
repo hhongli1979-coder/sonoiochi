@@ -18,7 +18,7 @@ Test Repeat Op
 import numpy as np
 import pytest
 import mindspore.dataset as ds
-import mindspore.dataset.transforms.vision.c_transforms as vision
+import mindspore.dataset.vision.c_transforms as vision
 from mindspore import log as logger
 from util import save_and_check_dict
 
@@ -78,8 +78,8 @@ def test_tf_repeat_03():
     resize_height, resize_width = 32, 32
     decode_op = vision.Decode()
     resize_op = vision.Resize((resize_height, resize_width), interpolation=ds.transforms.vision.Inter.LINEAR)
-    data1 = data1.map(input_columns=["image"], operations=decode_op)
-    data1 = data1.map(input_columns=["image"], operations=resize_op)
+    data1 = data1.map(operations=decode_op, input_columns=["image"])
+    data1 = data1.map(operations=resize_op, input_columns=["image"])
     data1 = data1.repeat(22)
     data1 = data1.batch(batch_size, drop_remainder=True)
 
@@ -117,7 +117,7 @@ def test_nested_repeat1():
     data = data.repeat(2)
     data = data.repeat(3)
 
-    for i, d in enumerate(data):
+    for i, d in enumerate(data.create_tuple_iterator(output_numpy=True)):
         assert i % 3 == d[0][0]
 
     assert sum([1 for _ in data]) == 2 * 3 * 3
@@ -129,7 +129,7 @@ def test_nested_repeat2():
     data = data.repeat(1)
     data = data.repeat(1)
 
-    for i, d in enumerate(data):
+    for i, d in enumerate(data.create_tuple_iterator(output_numpy=True)):
         assert i % 3 == d[0][0]
 
     assert sum([1 for _ in data]) == 3
@@ -141,7 +141,7 @@ def test_nested_repeat3():
     data = data.repeat(1)
     data = data.repeat(2)
 
-    for i, d in enumerate(data):
+    for i, d in enumerate(data.create_tuple_iterator(output_numpy=True)):
         assert i % 3 == d[0][0]
 
     assert sum([1 for _ in data]) == 2 * 3
@@ -153,7 +153,7 @@ def test_nested_repeat4():
     data = data.repeat(2)
     data = data.repeat(1)
 
-    for i, d in enumerate(data):
+    for i, d in enumerate(data.create_tuple_iterator(output_numpy=True)):
         assert i % 3 == d[0][0]
 
     assert sum([1 for _ in data]) == 2 * 3
@@ -167,7 +167,7 @@ def test_nested_repeat5():
     data = data.repeat(3)
 
     for _, d in enumerate(data):
-        np.testing.assert_array_equal(d[0], np.asarray([[0], [1], [2]]))
+        np.testing.assert_array_equal(d[0].asnumpy(), np.asarray([[0], [1], [2]]))
 
     assert sum([1 for _ in data]) == 6
 
@@ -180,7 +180,7 @@ def test_nested_repeat6():
     data = data.repeat(3)
 
     for _, d in enumerate(data):
-        np.testing.assert_array_equal(d[0], np.asarray([[0], [1], [2]]))
+        np.testing.assert_array_equal(d[0].asnumpy(), np.asarray([[0], [1], [2]]))
 
     assert sum([1 for _ in data]) == 6
 
@@ -193,7 +193,7 @@ def test_nested_repeat7():
     data = data.batch(3)
 
     for _, d in enumerate(data):
-        np.testing.assert_array_equal(d[0], np.asarray([[0], [1], [2]]))
+        np.testing.assert_array_equal(d[0].asnumpy(), np.asarray([[0], [1], [2]]))
 
     assert sum([1 for _ in data]) == 6
 
@@ -207,9 +207,9 @@ def test_nested_repeat8():
 
     for i, d in enumerate(data):
         if i % 2 == 0:
-            np.testing.assert_array_equal(d[0], np.asarray([[0], [1]]))
+            np.testing.assert_array_equal(d[0].asnumpy(), np.asarray([[0], [1]]))
         else:
-            np.testing.assert_array_equal(d[0], np.asarray([[2]]))
+            np.testing.assert_array_equal(d[0].asnumpy(), np.asarray([[2]]))
 
     assert sum([1 for _ in data]) == 6 * 2
 
@@ -221,7 +221,7 @@ def test_nested_repeat9():
     data = data.repeat(3)
 
     for i, d in enumerate(data):
-        assert i % 3 == d[0][0]
+        assert i % 3 == d[0].asnumpy()[0]
         if i == 10:
             break
 
@@ -233,7 +233,7 @@ def test_nested_repeat10():
     data = data.repeat()
 
     for i, d in enumerate(data):
-        assert i % 3 == d[0][0]
+        assert i % 3 == d[0].asnumpy()[0]
         if i == 10:
             break
 
@@ -247,9 +247,10 @@ def test_nested_repeat11():
     data = data.repeat(5)
 
     for i, d in enumerate(data):
-        assert i % 3 == d[0][0]
+        assert i % 3 == d[0].asnumpy()[0]
 
     assert sum([1 for _ in data]) == 2 * 3 * 4 * 5 * 3
+
 
 def test_repeat_count1():
     data1 = ds.TFRecordDataset(DATA_DIR_TF2, SCHEMA_DIR_TF2, shuffle=False)
@@ -260,8 +261,8 @@ def test_repeat_count1():
     resize_height, resize_width = 32, 32
     decode_op = vision.Decode()
     resize_op = vision.Resize((resize_height, resize_width), interpolation=ds.transforms.vision.Inter.LINEAR)
-    data1 = data1.map(input_columns=["image"], operations=decode_op)
-    data1 = data1.map(input_columns=["image"], operations=resize_op)
+    data1 = data1.map(operations=decode_op, input_columns=["image"])
+    data1 = data1.map(operations=resize_op, input_columns=["image"])
     data1 = data1.repeat(repeat_count)
     data1 = data1.batch(batch_size, drop_remainder=False)
     dataset_size = data1.get_dataset_size()
@@ -273,6 +274,7 @@ def test_repeat_count1():
     assert data1_size == 3
     assert dataset_size == num1_iter == 6
 
+
 def test_repeat_count2():
     data1 = ds.TFRecordDataset(DATA_DIR_TF2, SCHEMA_DIR_TF2, shuffle=False)
     data1_size = data1.get_dataset_size()
@@ -282,8 +284,8 @@ def test_repeat_count2():
     resize_height, resize_width = 32, 32
     decode_op = vision.Decode()
     resize_op = vision.Resize((resize_height, resize_width), interpolation=ds.transforms.vision.Inter.LINEAR)
-    data1 = data1.map(input_columns=["image"], operations=decode_op)
-    data1 = data1.map(input_columns=["image"], operations=resize_op)
+    data1 = data1.map(operations=decode_op, input_columns=["image"])
+    data1 = data1.map(operations=resize_op, input_columns=["image"])
     data1 = data1.batch(batch_size, drop_remainder=False)
     data1 = data1.repeat(repeat_count)
     dataset_size = data1.get_dataset_size()
@@ -295,6 +297,7 @@ def test_repeat_count2():
     assert data1_size == 3
     assert dataset_size == num1_iter == 8
 
+
 def test_repeat_count0():
     """
     Test Repeat with invalid count 0.
@@ -305,6 +308,7 @@ def test_repeat_count0():
         data1.repeat(0)
     assert "count" in str(info.value)
 
+
 def test_repeat_countneg2():
     """
     Test Repeat with invalid count -2.
@@ -314,6 +318,7 @@ def test_repeat_countneg2():
         data1 = ds.TFRecordDataset(DATA_DIR_TF2, SCHEMA_DIR_TF2, shuffle=False)
         data1.repeat(-2)
     assert "count" in str(info.value)
+
 
 if __name__ == "__main__":
     test_tf_repeat_01()

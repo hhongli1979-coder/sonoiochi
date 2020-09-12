@@ -19,6 +19,7 @@ from ..cell import Cell
 
 __all__ = ['SequentialCell', 'CellList']
 
+
 def _valid_index(cell_num, index):
     if not isinstance(index, int):
         raise TypeError("Index {} is not int type")
@@ -46,7 +47,6 @@ class _CellListBase():
     by iterator or subscript , it will be interpretated as a list of cells.
     """
     def __init__(self):
-        super(_CellListBase, self).__init__()
         self.__cell_as_list__ = True
 
     @abstractmethod
@@ -145,6 +145,12 @@ class SequentialCell(Cell):
         for cell in self._cells.values():
             cell.set_grad(flag)
 
+    def append(self, cell):
+        """Appends a given cell to the end of the list."""
+        if _valid_cell(cell):
+            self._cells[str(len(self))] = cell
+        return self
+
     def construct(self, input_data):
         for cell in self.cell_list:
             input_data = cell(input_data)
@@ -177,7 +183,8 @@ class CellList(_CellListBase, Cell):
                   (2): ReLU<> >
     """
     def __init__(self, *args):
-        super(CellList, self).__init__()
+        _CellListBase.__init__(self)
+        Cell.__init__(self)
         if len(args) == 1:
             self.extend(args[0])
 
