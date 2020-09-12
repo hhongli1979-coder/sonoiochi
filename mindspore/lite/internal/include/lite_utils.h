@@ -16,17 +16,52 @@
 
 #ifndef MINDSPORE_LITE_INTERNAL_INCLUDE_LITE_UTILS_H_
 #define MINDSPORE_LITE_INTERNAL_INCLUDE_LITE_UTILS_H_
+
 #include <vector>
 #include <string>
+#define DEFAULT_CAPACITY 1
+#define ELEMENT_SIZE sizeof(uint32_t)
 
 struct MSTensor;
 struct Node;
 using TensorPtrVector = std::vector<MSTensor *>;
-using Uint32Vector = std::vector<uint32_t>;
+// using Uint32Vector = std::vector<uint32_t>;
 using String = std::string;
 using StringVector = std::vector<std::string>;
 using ShapeVector = std::vector<int>;
 using NodePtrVector = std::vector<struct Node *>;
 using Int32Vector = std::vector<int32_t>;
 using Int32VectorVector = std::vector<Int32Vector>;
+
+typedef struct Uint32Vector {
+  int size_;
+
+  int capacity_;
+
+  uint32_t *data_;
+
+  Uint32Vector();
+
+  Uint32Vector(int size);
+
+  Uint32Vector(const Uint32Vector& vector);
+
+  void destroy();
+
+  void push_back(uint32_t elem);
+
+  void pop_back();
+
+  void insert(uint32_t elem, int index);
+
+  uint32_t at(int index) const;
+
+  uint32_t& operator[](int index);
+
+  int size() const;
+
+  void resize(int size);
+
+  void reserve(int capacity);
+} Uint32Vector;
 #endif  // MINDSPORE_LITE_INCLUDE_LITE_UTILS_H_
