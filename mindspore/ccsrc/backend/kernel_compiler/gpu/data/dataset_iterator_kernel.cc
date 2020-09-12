@@ -16,11 +16,14 @@
 
 #include "backend/kernel_compiler/gpu/data/dataset_iterator_kernel.h"
 #include <cuda_runtime_api.h>
+#include <pybind11/pybind11.h>
 #include <string>
 #include <vector>
 #include "runtime/device/gpu/gpu_buffer_mgr.h"
 #include "runtime/device/gpu/gpu_common.h"
 #include "backend/kernel_compiler/gpu/data/dataset_utils.h"
+
+namespace py = pybind11;
 
 namespace mindspore {
 namespace kernel {
@@ -67,6 +70,7 @@ void DatasetIteratorKernel::InitSizeLists() { return; }
 
 bool DatasetIteratorKernel::Launch(const std::vector<AddressPtr> &, const std::vector<AddressPtr> &,
                                    const std::vector<AddressPtr> &outputs, void *stream) {
+  py::gil_scoped_release gil_release;
   void *addr = nullptr;
   size_t len = 0;
 
