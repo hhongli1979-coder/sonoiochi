@@ -169,6 +169,11 @@ Status DeviceQueueOp::SendDataToAscend() {
       connector_capacity = ChildOpConnectorCapacity();
       tree_->SetEpochEnd();
     }
+    while (stop_send_) {
+      MS_LOG(INFO) << "Device queue has sent batch num is " << total_batch;
+      std::this_thread::sleep_for(std::chrono::milliseconds(1000));
+      MS_LOG(DEBUG) << "stop_send flag has received, maybe resend later";
+    }
     RETURN_IF_NOT_OK(GetNextInput(&current_buffer));
   }
 
@@ -191,12 +196,11 @@ Status DeviceQueueOp::SendDataToGPU() {
   std::unique_ptr<DataBuffer> current_buffer;
   RETURN_IF_NOT_OK(GetNextInput(&current_buffer));
 
-  while (!current_buffer->eof() && !is_break_loop && !GpuBufferMgr::GetInstance().IsClosed()) {
-    while (!current_buffer->eoe() && !is_break_loop && !GpuBufferMgr::GetInstance().IsClosed()) {
+  while (!current_buffer->eof() && !is_break_loop) {
+    while (!current_buffer->eoe() && !is_break_loop) {
       RETURN_IF_NOT_OK(CheckExceptions(current_buffer));
       TensorRow curr_row;  // batch data
-      for (int row_id = 0;
-           row_id < current_buffer->NumRows() && !is_break_loop && !GpuBufferMgr::GetInstance().IsClosed(); row_id++) {
+      for (int row_id = 0; row_id < current_buffer->NumRows() && !is_break_loop; row_id++) {
         RETURN_IF_NOT_OK(current_buffer->GetRow(row_id, &curr_row));
 
         std::vector<size_t> data_size;
@@ -218,6 +222,17 @@ Status DeviceQueueOp::SendDataToGPU() {
       else
         is_break_loop = true;
     }
+    if (stop_send_) {
+      GpuBufferMgr::GetInstance().Close(handle);
+      GpuBufferMgr::GetInstance().CloseConfirm();
+      is_open = false;
+      while (stop_send_) {
+        MS_LOG(INFO) << "Device queue has sent batch num is " << total_batch;
+        std::this_thread::sleep_for(std::chrono::milliseconds(1000));
+        MS_LOG(DEBUG) << "stop_send flag has received, maybe resent later";
+      }
+      MS_LOG(INFO) << "Device queue continue to send data";
+    }
     if (!TaskManager::FindMe()->Interrupted() && !GpuBufferMgr::GetInstance().IsClosed())
       RETURN_IF_NOT_OK(GetNextInput(&current_buffer));
     else
@@ -233,6 +248,9 @@ Status DeviceQueueOp::SendDataToGPU() {
 
 Status DeviceQueueOp::RetryPushGPUData(const std::vector<size_t> &data_size, const TensorRow &curr_row,
                                        uint32_t handle) {
+  if (GpuBufferMgr::GetInstance().IsClosed()) {
+    RETURN_STATUS_UNEXPECTED("GPU data queue has closed.");
+  }
   std::vector<device::DataItemGpu> items;
   for (int i = 0; i < data_size.size(); i++) {
     device::DataItemGpu data_item;
