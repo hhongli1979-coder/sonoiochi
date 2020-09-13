@@ -52,7 +52,7 @@ int SoftmaxGradCPUKernel::Init() {
   }
 
   int inner_size = 1;
-  for (int i = axis + 1; i < in_dims; i++) {
+  for (size_t i = axis + 1; i < in_dims; i++) {
     inner_size *= in_shape[i];
   }
 
