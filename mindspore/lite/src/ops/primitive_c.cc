@@ -371,6 +371,7 @@ std::shared_ptr<PrimitiveC> PrimitiveC::UnPackFromPrimitive(const Primitive &pri
   } else if (op_type == "Softmax") {
     return NewPrimitiveC<SoftMax>(prim, inputs, quantType);
 
+#ifdef SUPPORT_TRAIN
   } else if (op_type == "SoftmaxCrossEntropyWithLogits") {
     return NewPrimitiveC<SoftmaxCrossEntropy>(prim, inputs, quantType);
   } else if (op_type == "BiasAddGrad") {
@@ -387,26 +388,9 @@ std::shared_ptr<PrimitiveC> PrimitiveC::UnPackFromPrimitive(const Primitive &pri
     return NewPrimitiveC<Conv2DGradFilter>(prim, inputs, quantType);
   } else if (op_type == "Conv2DBackpropInput") {
     return NewPrimitiveC<Conv2DGradInput>(prim, inputs, quantType);
+#endif    
 #ifdef SUPPORT_TRAIN0
-  } else if (op_type == "BiasAddGrad") {
-    return NewPrimitiveC<BiasGrad>(prim, inputs, quantType);
-  } else if (op_type == "ApplyMomentum") {
-    return NewPrimitiveC<ApplyMomentum>(prim, inputs, quantType);
   } else if (op_type == "BatchNormGrad") {
-    return NewPrimitiveC<BNGrad>(prim, inputs, quantType);
-  } else if (op_type == "SoftmaxCrossEntropy") {
-    return NewPrimitiveC<SoftmaxCrossEntropy>(prim, inputs, quantType);
-  } else if (op_type == "Conv2DGradInput") {
-    return NewPrimitiveC<Conv2DGradInput>(prim, inputs, quantType);
-  } else if (op_type == "Conv2DGradFilter") {
-    return NewPrimitiveC<Conv2DGradFilter>(prim, inputs, quantType);
-  } else if (op_type == "BiasGrad") {
-    return NewPrimitiveC<BiasGrad>(prim, inputs, quantType);
-  } else if (op_type == "ActivationGrad") {
-    return NewPrimitiveC<ActivationGrad>(prim, inputs, quantType);
-  } else if (op_type == "PoolingGrad") {
-    return NewPrimitiveC<PoolingGrad>(prim, inputs, quantType);
-  } else if (op_type == "BNGrad") {
     return NewPrimitiveC<BNGrad>(prim, inputs, quantType);
   } else if (op_type == "PowerGrad") {
     return NewPrimitiveC<PowerGrad>(prim, inputs, quantType);
