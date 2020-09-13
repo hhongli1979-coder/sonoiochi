@@ -431,6 +431,10 @@ TEST_F(NetworkTest, tuning_layer) {
   auto error = lite::RelativeOutputError(outData, output_path);
   EXPECT_LT(error, 2e-3);
   MS_LOG(INFO) << "TuningLayer passed";
+
+  delete model;
+  delete session;
+  delete context;
 }
 
 int32_t fileIterator(mindspore::session::TrainSession *session, const std::string &path,
