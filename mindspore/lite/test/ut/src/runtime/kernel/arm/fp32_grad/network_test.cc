@@ -39,7 +39,6 @@ class NetworkTest : public mindspore::CommonTest {
   NetworkTest() {}
 };
 
-
 //             INPUT(0)
 //                V
 //        +-------------+
@@ -75,8 +74,7 @@ class NetworkTest : public mindspore::CommonTest {
 //               V dw(9)                |
 //               +-----------Update-----+
 
-
-TEST_F(NetworkTest, TuningLayer) {
+TEST_F(NetworkTest, tuning_layer) {
   const int BATCH_SIZE = 32;
   const int NUM_CLASSES = 10;
   const int FEATURE_SIZE = 1000;
@@ -370,7 +368,7 @@ TEST_F(NetworkTest, TuningLayer) {
   meta_graph.reset();
   content = nullptr;
   auto context = new lite::Context;
-  context->device_ctx_.type = lite::DT_CPU;
+  context->device_type_ = lite::DT_CPU;
   context->cpu_bind_mode_ = lite::NO_BIND;
   context->thread_num_ = 1;
   auto session = new session::TrainSession();
@@ -435,25 +433,21 @@ TEST_F(NetworkTest, TuningLayer) {
   MS_LOG(INFO) << "TuningLayer passed";
 }
 
-int32_t fileIterator(mindspore::lite::LiteSession *session, const std::string &path,
- std::function<int32_t(mindspore::lite::LiteSession *session,
-  const std::string &)> cb) {
+int32_t fileIterator(mindspore::session::TrainSession *session, const std::string &path,
+                     std::function<int32_t(mindspore::session::TrainSession *session, const std::string &)> cb) {
   int32_t res = 0;
   if (auto dir = opendir(path.c_str())) {
     while (auto f = readdir(dir)) {
       if (f->d_name[0] == '.') continue;
       if (f->d_type == DT_DIR) fileIterator(session, path + f->d_name + "/", cb);
 
-      if (f->d_type == DT_REG)
-       res |= cb(session, path + f->d_name);
+      if (f->d_type == DT_REG) res |= cb(session, path + f->d_name);
     }
     closedir(dir);
   }
   return res;
 }
-void replaceExt(const std::string &src, std::string *dst) {
-  *dst = src.substr(0, src.find_last_of('.')) + ".emb";
-}
+void replaceExt(const std::string &src, std::string *dst) { *dst = src.substr(0, src.find_last_of('.')) + ".emb"; }
 
 int32_t runEffNet(mindspore::lite::LiteSession *session, const std::string &in, const std::string &out) {
   // setup input
@@ -464,7 +458,7 @@ int32_t runEffNet(mindspore::lite::LiteSession *session, const std::string &in, 
   float *data = reinterpret_cast<float *>(inTensor->MutableData());
 
   size_t input_size;
-  float *in_buf =  reinterpret_cast<float *>(lite::ReadFile(in.c_str(), &input_size));
+  float *in_buf = reinterpret_cast<float *>(lite::ReadFile(in.c_str(), &input_size));
   // ASSERT_NE(nullptr, data);
   auto input_data = reinterpret_cast<float *>(in_buf);
   // ASSERT_EQ(input_size, inTensor->Size());
@@ -474,9 +468,9 @@ int32_t runEffNet(mindspore::lite::LiteSession *session, const std::string &in, 
   session->RunGraph();
 
   // compare outputs
-  auto outputs = session->GetOutputMapByNode();
+  auto outputs = session->GetOutputs();
   auto output = ((outputs.begin())->second);
-  float *output_data = reinterpret_cast<float *>(output.at(0)->MutableData());
+  float *output_data = reinterpret_cast<float *>(output->MutableData());
 
   return mindspore::lite::CompareRelativeOutput(output_data, out.c_str());
 }
@@ -491,9 +485,10 @@ TEST_F(NetworkTest, efficient_net) {
   auto model = lite::Model::Import(buf, net_size);
   delete [] buf;
   auto context = new lite::Context;
-  context->device_ctx_.type = lite::DT_CPU;
+  context->device_type_ = lite::DT_CPU;
   context->cpu_bind_mode_ = lite::NO_BIND;
   context->thread_num_ = 1;
+
   auto session = new mindspore::session::TrainSession();
   // auto session = new mindspore::lite::LiteSession();
   ASSERT_NE(session, nullptr);

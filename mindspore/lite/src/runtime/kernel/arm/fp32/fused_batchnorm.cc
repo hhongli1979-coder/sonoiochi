@@ -56,10 +56,10 @@ int FusedBatchnormCPUKernel::InitConstTensor() {
     MS_LOG(ERROR) << "Memory allocation failed";
     return RET_ERROR;
   }
-  memcpy(scale_, scale->Data(), scale->Size());
-  memcpy(offset_, offset->Data(), offset->Size());
-  memcpy(mean_, mean->Data(), mean->Size());
-  memcpy(variance_, variance->Data(), variance->Size());
+  memcpy(scale_, scale->MutableData(), scale->Size());
+  memcpy(offset_, offset->MutableData(), offset->Size());
+  memcpy(mean_, mean->MutableData(), mean->Size());
+  memcpy(variance_, variance->MutableData(), variance->Size());
   return RET_OK;
 }
 
@@ -71,11 +71,11 @@ int FusedBatchnormCPUKernel::Run() {
   }
   auto param = reinterpret_cast<BatchNormParameter *>(op_parameter_);
   if (is_train()) {
-    float *in = static_cast<float *>(in_tensors_[0]->Data());
-    float *run_mean = static_cast<float *>(out_tensors_[1]->Data());
-    float *run_var = static_cast<float *>(out_tensors_[2]->Data());
-    float *save_mean = static_cast<float *>(out_tensors_[3]->Data());
-    float *save_inv_var = static_cast<float *>(out_tensors_[4]->Data());
+    float *in = static_cast<float *>(in_tensors_[0]->MutableData());
+    float *run_mean = static_cast<float *>(out_tensors_[1]->MutableData());
+    float *run_var = static_cast<float *>(out_tensors_[2]->MutableData());
+    float *save_mean = static_cast<float *>(out_tensors_[3]->MutableData());
+    float *save_inv_var = static_cast<float *>(out_tensors_[4]->MutableData());
     std::fill(run_mean, run_mean+param->channel_, 0.f);
     std::fill(run_var, run_var+param->channel_, 0.f);
     FusedBatchNormFp32MeanVar(in, 0.9, run_mean, run_var, param, save_mean, save_inv_var);
@@ -89,13 +89,13 @@ int FusedBatchnormCPUKernel::Run() {
 
 int FusedBatchnormCPUKernel::DoExecute(int task_id) {
   auto param = reinterpret_cast<BatchNormParameter *>(op_parameter_);
-  FusedBatchNormFp32(in_tensors_.at(0)->Data(), scale_, offset_, mean_, variance_, param, task_id,
-                     out_tensors_.at(0)->Data());
+  FusedBatchNormFp32(in_tensors_.at(0)->MutableData(), scale_, offset_, mean_, variance_, param, task_id,
+                     out_tensors_.at(0)->MutableData());
   return mindspore::lite::RET_OK;
 }
 
-kernel::LiteKernel *CpuFusedBatchnormKernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                                   const std::vector<lite::tensor::Tensor *> &outputs,
+kernel::LiteKernel *CpuFusedBatchnormKernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                                   const std::vector<lite::Tensor *> &outputs,
                                                    OpParameter *op_parameter, const lite::Context *ctx,
                                                    const kernel::KernelKey &desc,
                                                    const mindspore::lite::PrimitiveC *primitive) {

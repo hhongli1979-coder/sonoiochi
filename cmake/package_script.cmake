@@ -1,5 +1,5 @@
 # find exec
-find_package(Python3 3.7 COMPONENTS Interpreter Development)
+find_package(Python3 3.7 COMPONENTS Interpreter)
 if (NOT Python3_FOUND)
     message(FATAL_ERROR "No python3 found.")
 endif ()
@@ -61,6 +61,7 @@ execute_process(
 string(REPLACE " " "" GIT_COMMIT_ID ${GIT_COMMIT_ID})
 
 set(ENV{BACKEND_POLICY} ${CPACK_MS_BACKEND})
+set(ENV{BACKEND_TARGET} ${CPACK_MS_TARGET})
 set(ENV{MS_PACKAGE_NAME} ${CPACK_MS_PACKAGE_NAME})
 set(ENV{COMMIT_ID} ${GIT_COMMIT_ID})
 

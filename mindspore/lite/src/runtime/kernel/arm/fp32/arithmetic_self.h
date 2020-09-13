@@ -36,15 +36,15 @@ using mindspore::schema::PrimitiveType_Rsqrt;
 using mindspore::schema::PrimitiveType_Sin;
 using mindspore::schema::PrimitiveType_Sqrt;
 using mindspore::schema::PrimitiveType_Square;
-static constexpr int kPerTensor = 1;
+using mindspore::schema::PrimitiveType_Neg;
 
 namespace mindspore::kernel {
 class ArithmeticSelfCPUKernel : public LiteKernel {
   typedef int (*ArithmeticSelfRun)(float *input, float *output, int element_size);
 
  public:
-  explicit ArithmeticSelfCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                                   const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx,
+  explicit ArithmeticSelfCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                                   const std::vector<lite::Tensor *> &outputs, const lite::Context *ctx,
                                    const mindspore::lite::PrimitiveC *primitive)
       : LiteKernel(parameter, inputs, outputs, ctx, primitive), thread_count_(ctx->thread_num_) {
     switch (parameter->type_) {
@@ -80,6 +80,9 @@ class ArithmeticSelfCPUKernel : public LiteKernel {
         break;
       case PrimitiveType_Round:
         arithmeticSelf_run_ = ElementRound;
+        break;
+      case PrimitiveType_Neg:
+        arithmeticSelf_run_ = ElementNegative;
         break;
       default:
         break;

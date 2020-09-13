@@ -29,8 +29,8 @@
 namespace mindspore {
 
 ArithmeticParameter *PopulateArithmeticParameter(mindspore::schema::PrimitiveType type,
-                                                 std::vector<lite::tensor::Tensor *> inputs,
-                                                 std::vector<lite::tensor::Tensor *> outputs) {
+                                                 std::vector<lite::Tensor *> inputs,
+                                                 std::vector<lite::Tensor *> outputs) {
   ArithmeticParameter *arithmetic_param = static_cast<ArithmeticParameter *>(malloc(sizeof(ArithmeticParameter)));
   if (arithmetic_param == nullptr) {
     MS_LOG(ERROR) << "new ArithmeticParameter failed.";
@@ -43,9 +43,9 @@ ArithmeticParameter *PopulateArithmeticParameter(mindspore::schema::PrimitiveTyp
   agrad.InferShape(inputs, outputs);
 
   arithmetic_param->ndim_ = agrad.NDims();
-  for (int i = 0; i < agrad.dyShape().size(); i++) arithmetic_param->out_shape_[i] = (agrad.dyShape())[i];
-  for (int i = 0; i < agrad.x1Shape().size(); i++) arithmetic_param->in_shape0_[i] = (agrad.x1Shape())[i];
-  for (int i = 0; i < agrad.x2Shape().size(); i++) arithmetic_param->in_shape1_[i] = (agrad.x2Shape())[i];
+  for (size_t i = 0; i < agrad.dyShape().size(); i++) arithmetic_param->out_shape_[i] = (agrad.dyShape())[i];
+  for (size_t i = 0; i < agrad.x1Shape().size(); i++) arithmetic_param->in_shape0_[i] = (agrad.x1Shape())[i];
+  for (size_t i = 0; i < agrad.x2Shape().size(); i++) arithmetic_param->in_shape1_[i] = (agrad.x2Shape())[i];
   return arithmetic_param;
 }
 
@@ -54,7 +54,7 @@ class TestArithmeticGradFp32 : public mindspore::CommonTest {
   TestArithmeticGradFp32() {}
 };
 
-std::vector<lite::tensor::Tensor *> GenerateTensorsForTest(const char *test, int test_id) {
+std::vector<lite::Tensor *> GenerateTensorsForTest(const char *test, int test_id) {
   size_t input_size;
   std::vector<int> large_dim({4, 6});
   std::vector<int> small_dim({6});
@@ -81,35 +81,35 @@ std::vector<lite::tensor::Tensor *> GenerateTensorsForTest(const char *test, int
   }
 
   auto dy_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(test, &input_size));
-  lite::tensor::Tensor *dy_tensor = new lite::tensor::Tensor(TypeId::kNumberTypeFloat32, large_dim);
+  lite::Tensor *dy_tensor = new lite::Tensor(TypeId::kNumberTypeFloat32, large_dim);
   dy_tensor->SetData(dy_data);
 
   auto x1_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(dx1_file, &input_size));
-  lite::tensor::Tensor *x1_tensor = new lite::tensor::Tensor(TypeId::kNumberTypeFloat32, large_dim);
+  lite::Tensor *x1_tensor = new lite::Tensor(TypeId::kNumberTypeFloat32, large_dim);
   x1_tensor->SetData(x1_data);
 
   auto x2_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(dx2_file, &input_size));
-  lite::tensor::Tensor *x2_tensor = new lite::tensor::Tensor(TypeId::kNumberTypeFloat32, small_dim);
+  lite::Tensor *x2_tensor = new lite::Tensor(TypeId::kNumberTypeFloat32, small_dim);
   x2_tensor->SetData(x2_data);
 
   auto dx1_data = new float[large_size];
-  lite::tensor::Tensor *dx1_tensor = new lite::tensor::Tensor(TypeId::kNumberTypeFloat32, large_dim);
+  lite::Tensor *dx1_tensor = new lite::Tensor(TypeId::kNumberTypeFloat32, large_dim);
   dx1_tensor->SetData(dx1_data);
 
   auto dx2_data = new float[small_size];
-  lite::tensor::Tensor *dx2_tensor = new lite::tensor::Tensor(TypeId::kNumberTypeFloat32, small_dim);
+  lite::Tensor *dx2_tensor = new lite::Tensor(TypeId::kNumberTypeFloat32, small_dim);
   dx2_tensor->SetData(dx2_data);
 
-  std::vector<lite::tensor::Tensor *> ret_vector = {dy_tensor, x1_tensor, x2_tensor, dx1_tensor, dx2_tensor};
+  std::vector<lite::Tensor *> ret_vector = {dy_tensor, x1_tensor, x2_tensor, dx1_tensor, dx2_tensor};
   return ret_vector;
 }
 
 TEST_F(TestArithmeticGradFp32, TestAddGradFp32) {
-  std::vector<lite::tensor::Tensor *> all_tensors =
+  std::vector<lite::Tensor *> all_tensors =
     GenerateTensorsForTest("./test_data/operators/arithmetic_fp32_1_dy_4_6.bin", 1);
 
-  std::vector<lite::tensor::Tensor *> inputs = {all_tensors[0], all_tensors[1], all_tensors[2]};
-  std::vector<lite::tensor::Tensor *> outputs = {all_tensors[3], all_tensors[4]};
+  std::vector<lite::Tensor *> inputs = {all_tensors[0], all_tensors[1], all_tensors[2]};
+  std::vector<lite::Tensor *> outputs = {all_tensors[3], all_tensors[4]};
   auto param = PopulateArithmeticParameter(schema::PrimitiveType_AddGrad, inputs, outputs);
 
   kernel::KernelKey desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_AddGrad};
@@ -117,7 +117,7 @@ TEST_F(TestArithmeticGradFp32, TestAddGradFp32) {
   auto kernel_obj = creator(inputs, outputs, reinterpret_cast<OpParameter *>(param), NULL, desc, nullptr);
   kernel_obj->Run();
 
-  float *output_ptr = reinterpret_cast<float *>(outputs[1]->Data());
+  float *output_ptr = reinterpret_cast<float *>(outputs[1]->MutableData());
   printf("==================output data=================\n");
   for (int i = 0; i < 6; i++) {
     std::cout << output_ptr[i] << " ,";
@@ -125,12 +125,12 @@ TEST_F(TestArithmeticGradFp32, TestAddGradFp32) {
   std::cout << std::endl;
 
   std::string output_path = "./test_data/operators/arithmetic_fp32_1_dx1_4_6.bin";
-  EXPECT_EQ(0, lite::CompareRelativeOutput(reinterpret_cast<float *>(outputs[0]->Data()), output_path));
+  EXPECT_EQ(0, lite::CompareRelativeOutput(reinterpret_cast<float *>(outputs[0]->MutableData()), output_path));
 
   std::string dx2_path = "./test_data/operators/arithmetic_fp32_1_dx2_1_6.bin";
   EXPECT_EQ(0, lite::CompareRelativeOutput(output_ptr, dx2_path));
   for (auto tensor : all_tensors) {
-    delete[] reinterpret_cast<float *>(tensor->Data());
+    delete[] reinterpret_cast<float *>(tensor->MutableData());
     tensor->SetData(nullptr);
     delete tensor;
   }
@@ -139,11 +139,11 @@ TEST_F(TestArithmeticGradFp32, TestAddGradFp32) {
 }
 
 TEST_F(TestArithmeticGradFp32, TestAddGrad2Fp32) {
-  std::vector<lite::tensor::Tensor *> all_tensors =
+  std::vector<lite::Tensor *> all_tensors =
     GenerateTensorsForTest("./test_data/operators/arithmetic_fp32_1_dy_4_6.bin", 1);
 
-  std::vector<lite::tensor::Tensor *> inputs = {all_tensors[0], all_tensors[2], all_tensors[1]};
-  std::vector<lite::tensor::Tensor *> outputs = {all_tensors[4], all_tensors[3]};
+  std::vector<lite::Tensor *> inputs = {all_tensors[0], all_tensors[2], all_tensors[1]};
+  std::vector<lite::Tensor *> outputs = {all_tensors[4], all_tensors[3]};
   auto param = PopulateArithmeticParameter(schema::PrimitiveType_AddGrad, inputs, outputs);
 
   kernel::KernelKey desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_AddGrad};
@@ -151,7 +151,7 @@ TEST_F(TestArithmeticGradFp32, TestAddGrad2Fp32) {
   auto kernel_obj = creator(inputs, outputs, reinterpret_cast<OpParameter *>(param), NULL, desc, nullptr);
   kernel_obj->Run();
 
-  float *output_ptr = reinterpret_cast<float *>(outputs[0]->Data());
+  float *output_ptr = reinterpret_cast<float *>(outputs[0]->MutableData());
   printf("==================output data=================\n");
   for (int i = 0; i < 6; i++) {
     std::cout << output_ptr[i] << " ,";
@@ -159,12 +159,12 @@ TEST_F(TestArithmeticGradFp32, TestAddGrad2Fp32) {
   std::cout << std::endl;
 
   std::string output_path = "./test_data/operators/arithmetic_fp32_1_dx1_4_6.bin";
-  EXPECT_EQ(0, lite::CompareRelativeOutput(reinterpret_cast<float *>(outputs[1]->Data()), output_path));
+  EXPECT_EQ(0, lite::CompareRelativeOutput(reinterpret_cast<float *>(outputs[1]->MutableData()), output_path));
 
   std::string dx2_path = "./test_data/operators/arithmetic_fp32_1_dx2_1_6.bin";
   EXPECT_EQ(0, lite::CompareRelativeOutput(output_ptr, dx2_path));
   for (auto tensor : all_tensors) {
-    delete[] reinterpret_cast<float *>(tensor->Data());
+    delete[] reinterpret_cast<float *>(tensor->MutableData());
     tensor->SetData(nullptr);
     delete tensor;
   }
@@ -175,11 +175,11 @@ TEST_F(TestArithmeticGradFp32, TestAddGrad2Fp32) {
 }
 
 TEST_F(TestArithmeticGradFp32, TestAddGrad3Fp32) {
-  std::vector<lite::tensor::Tensor *> all_tensors =
+  std::vector<lite::Tensor *> all_tensors =
     GenerateTensorsForTest("./test_data/operators/arithmetic_fp32_8_dy_5_4_6.bin", 8);
 
-  std::vector<lite::tensor::Tensor *> inputs = {all_tensors[0], all_tensors[1], all_tensors[2]};
-  std::vector<lite::tensor::Tensor *> outputs = {all_tensors[3], all_tensors[4]};
+  std::vector<lite::Tensor *> inputs = {all_tensors[0], all_tensors[1], all_tensors[2]};
+  std::vector<lite::Tensor *> outputs = {all_tensors[3], all_tensors[4]};
   auto param = PopulateArithmeticParameter(schema::PrimitiveType_AddGrad, inputs, outputs);
 
   kernel::KernelKey desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_AddGrad};
@@ -187,7 +187,7 @@ TEST_F(TestArithmeticGradFp32, TestAddGrad3Fp32) {
   auto kernel_obj = creator(inputs, outputs, reinterpret_cast<OpParameter *>(param), NULL, desc, nullptr);
   kernel_obj->Run();
 
-  float *output_ptr = reinterpret_cast<float *>(outputs[0]->Data());
+  float *output_ptr = reinterpret_cast<float *>(outputs[0]->MutableData());
   printf("==================output data=================\n");
   for (int i = 0; i < 6; i++) {
     std::cout << output_ptr[i] << " ,";
@@ -195,13 +195,13 @@ TEST_F(TestArithmeticGradFp32, TestAddGrad3Fp32) {
   std::cout << std::endl;
 
   std::string output_path = "./test_data/operators/arithmetic_fp32_8_dx2_5_1_6.bin";
-  EXPECT_EQ(0, lite::CompareRelativeOutput(reinterpret_cast<float *>(outputs[1]->Data()), output_path));
+  EXPECT_EQ(0, lite::CompareRelativeOutput(reinterpret_cast<float *>(outputs[1]->MutableData()), output_path));
 
   std::string dx2_path = "./test_data/operators/arithmetic_fp32_8_dx1_5_4_6.bin";
   EXPECT_EQ(0, lite::CompareRelativeOutput(output_ptr, dx2_path));
 
   for (auto tensor : all_tensors) {
-    delete[] reinterpret_cast<float *>(tensor->Data());
+    delete[] reinterpret_cast<float *>(tensor->MutableData());
     tensor->SetData(nullptr);
     delete tensor;
   }
@@ -212,11 +212,11 @@ TEST_F(TestArithmeticGradFp32, TestAddGrad3Fp32) {
 }
 
 TEST_F(TestArithmeticGradFp32, TestSubGradFp32) {
-  std::vector<lite::tensor::Tensor *> all_tensors =
+  std::vector<lite::Tensor *> all_tensors =
     GenerateTensorsForTest("./test_data/operators/arithmetic_fp32_2_dy_4_6.bin", 2);
 
-  std::vector<lite::tensor::Tensor *> inputs = {all_tensors[0], all_tensors[1], all_tensors[2]};
-  std::vector<lite::tensor::Tensor *> outputs = {all_tensors[3], all_tensors[4]};
+  std::vector<lite::Tensor *> inputs = {all_tensors[0], all_tensors[1], all_tensors[2]};
+  std::vector<lite::Tensor *> outputs = {all_tensors[3], all_tensors[4]};
   auto param = PopulateArithmeticParameter(schema::PrimitiveType_SubGrad, inputs, outputs);
 
   kernel::KernelKey desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_SubGrad};
@@ -224,7 +224,7 @@ TEST_F(TestArithmeticGradFp32, TestSubGradFp32) {
   auto kernel_obj = creator(inputs, outputs, reinterpret_cast<OpParameter *>(param), NULL, desc, nullptr);
   kernel_obj->Run();
 
-  float *output_ptr = reinterpret_cast<float *>(outputs[1]->Data());
+  float *output_ptr = reinterpret_cast<float *>(outputs[1]->MutableData());
   printf("==================output data=================\n");
   for (int i = 0; i < 6; i++) {
     std::cout << output_ptr[i] << " ,";
@@ -232,13 +232,13 @@ TEST_F(TestArithmeticGradFp32, TestSubGradFp32) {
   std::cout << std::endl;
 
   std::string output_path = "./test_data/operators/arithmetic_fp32_2_dx1_4_6.bin";
-  EXPECT_EQ(0, lite::CompareRelativeOutput(reinterpret_cast<float *>(outputs[0]->Data()), output_path));
+  EXPECT_EQ(0, lite::CompareRelativeOutput(reinterpret_cast<float *>(outputs[0]->MutableData()), output_path));
 
   std::string dx2_path = "./test_data/operators/arithmetic_fp32_2_dx2_1_6.bin";
   EXPECT_EQ(0, lite::CompareRelativeOutput(output_ptr, dx2_path));
 
   for (auto tensor : all_tensors) {
-    delete[] reinterpret_cast<float *>(tensor->Data());
+    delete[] reinterpret_cast<float *>(tensor->MutableData());
     tensor->SetData(nullptr);
     delete tensor;
   }
@@ -249,11 +249,11 @@ TEST_F(TestArithmeticGradFp32, TestSubGradFp32) {
 }
 
 TEST_F(TestArithmeticGradFp32, TestSubGrad2Fp32) {
-  std::vector<lite::tensor::Tensor *> all_tensors =
+  std::vector<lite::Tensor *> all_tensors =
     GenerateTensorsForTest("./test_data/operators/arithmetic_fp32_3_dy_4_6.bin", 3);
 
-  std::vector<lite::tensor::Tensor *> inputs = {all_tensors[0], all_tensors[2], all_tensors[1]};
-  std::vector<lite::tensor::Tensor *> outputs = {all_tensors[4], all_tensors[3]};
+  std::vector<lite::Tensor *> inputs = {all_tensors[0], all_tensors[2], all_tensors[1]};
+  std::vector<lite::Tensor *> outputs = {all_tensors[4], all_tensors[3]};
   auto param = PopulateArithmeticParameter(schema::PrimitiveType_SubGrad, inputs, outputs);
 
   kernel::KernelKey desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_SubGrad};
@@ -261,7 +261,7 @@ TEST_F(TestArithmeticGradFp32, TestSubGrad2Fp32) {
   auto kernel_obj = creator(inputs, outputs, reinterpret_cast<OpParameter *>(param), NULL, desc, nullptr);
   kernel_obj->Run();
 
-  float *output_ptr = reinterpret_cast<float *>(outputs[0]->Data());
+  float *output_ptr = reinterpret_cast<float *>(outputs[0]->MutableData());
   printf("==================output data=================\n");
   for (int i = 0; i < 6; i++) {
     std::cout << output_ptr[i] << " ,";
@@ -269,13 +269,13 @@ TEST_F(TestArithmeticGradFp32, TestSubGrad2Fp32) {
   std::cout << std::endl;
 
   std::string output_path = "./test_data/operators/arithmetic_fp32_3_dx1_4_6.bin";
-  EXPECT_EQ(0, lite::CompareRelativeOutput(reinterpret_cast<float *>(outputs[1]->Data()), output_path));
+  EXPECT_EQ(0, lite::CompareRelativeOutput(reinterpret_cast<float *>(outputs[1]->MutableData()), output_path));
 
   std::string dx2_path = "./test_data/operators/arithmetic_fp32_3_dx2_1_6.bin";
   EXPECT_EQ(0, lite::CompareRelativeOutput(output_ptr, dx2_path));
 
   for (auto tensor : all_tensors) {
-    delete[] reinterpret_cast<float *>(tensor->Data());
+    delete[] reinterpret_cast<float *>(tensor->MutableData());
     tensor->SetData(nullptr);
     delete tensor;
   }
@@ -284,11 +284,11 @@ TEST_F(TestArithmeticGradFp32, TestSubGrad2Fp32) {
 }
 
 TEST_F(TestArithmeticGradFp32, TestMulGradFp32) {
-  std::vector<lite::tensor::Tensor *> all_tensors =
+  std::vector<lite::Tensor *> all_tensors =
     GenerateTensorsForTest("./test_data/operators/arithmetic_fp32_4_dy_4_6.bin", 4);
 
-  std::vector<lite::tensor::Tensor *> inputs = {all_tensors[0], all_tensors[1], all_tensors[2]};
-  std::vector<lite::tensor::Tensor *> outputs = {all_tensors[3], all_tensors[4]};
+  std::vector<lite::Tensor *> inputs = {all_tensors[0], all_tensors[1], all_tensors[2]};
+  std::vector<lite::Tensor *> outputs = {all_tensors[3], all_tensors[4]};
   auto param = PopulateArithmeticParameter(schema::PrimitiveType_MulGrad, inputs, outputs);
 
   kernel::KernelKey desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_MulGrad};
@@ -306,7 +306,7 @@ TEST_F(TestArithmeticGradFp32, TestMulGradFp32) {
   // auto time_avg = cost / loop_count;
   // printf("single thread running time : %f ms\n", time_avg / 1000.0f);
 
-  float *output_ptr = reinterpret_cast<float *>(outputs[1]->Data());
+  float *output_ptr = reinterpret_cast<float *>(outputs[1]->MutableData());
   printf("==================output data=================\n");
   for (int i = 0; i < 6; i++) {
     std::cout << output_ptr[i] << " ,";
@@ -314,12 +314,12 @@ TEST_F(TestArithmeticGradFp32, TestMulGradFp32) {
   std::cout << std::endl;
 
   std::string output_path = "./test_data/operators/arithmetic_fp32_4_dx1_4_6.bin";
-  EXPECT_EQ(0, lite::CompareRelativeOutput(reinterpret_cast<float *>(outputs[0]->Data()), output_path));
+  EXPECT_EQ(0, lite::CompareRelativeOutput(reinterpret_cast<float *>(outputs[0]->MutableData()), output_path));
 
   std::string dx2_path = "./test_data/operators/arithmetic_fp32_4_dx2_1_6.bin";
   EXPECT_EQ(0, lite::CompareRelativeOutput(output_ptr, dx2_path));
   for (auto tensor : all_tensors) {
-    delete[] reinterpret_cast<float *>(tensor->Data());
+    delete[] reinterpret_cast<float *>(tensor->MutableData());
     tensor->SetData(nullptr);
     delete tensor;
   }
@@ -329,11 +329,11 @@ TEST_F(TestArithmeticGradFp32, TestMulGradFp32) {
 }
 
 TEST_F(TestArithmeticGradFp32, TestMulGrad2Fp32) {
-  std::vector<lite::tensor::Tensor *> all_tensors =
+  std::vector<lite::Tensor *> all_tensors =
     GenerateTensorsForTest("./test_data/operators/arithmetic_fp32_4_dy_4_6.bin", 4);
 
-  std::vector<lite::tensor::Tensor *> inputs = {all_tensors[0], all_tensors[2], all_tensors[1]};
-  std::vector<lite::tensor::Tensor *> outputs = {all_tensors[4], all_tensors[3]};
+  std::vector<lite::Tensor *> inputs = {all_tensors[0], all_tensors[2], all_tensors[1]};
+  std::vector<lite::Tensor *> outputs = {all_tensors[4], all_tensors[3]};
   auto param = PopulateArithmeticParameter(schema::PrimitiveType_MulGrad, inputs, outputs);
 
   kernel::KernelKey desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_MulGrad};
@@ -341,7 +341,7 @@ TEST_F(TestArithmeticGradFp32, TestMulGrad2Fp32) {
   auto kernel_obj = creator(inputs, outputs, reinterpret_cast<OpParameter *>(param), NULL, desc, nullptr);
   kernel_obj->Run();
 
-  float *output_ptr = reinterpret_cast<float *>(outputs[0]->Data());
+  float *output_ptr = reinterpret_cast<float *>(outputs[0]->MutableData());
   printf("==================output data=================\n");
   for (int i = 0; i < 6; i++) {
     std::cout << output_ptr[i] << " ,";
@@ -349,12 +349,12 @@ TEST_F(TestArithmeticGradFp32, TestMulGrad2Fp32) {
   std::cout << std::endl;
 
   std::string output_path = "./test_data/operators/arithmetic_fp32_4_dx1_4_6.bin";
-  EXPECT_EQ(0, lite::CompareRelativeOutput(reinterpret_cast<float *>(outputs[1]->Data()), output_path));
+  EXPECT_EQ(0, lite::CompareRelativeOutput(reinterpret_cast<float *>(outputs[1]->MutableData()), output_path));
 
   std::string dx2_path = "./test_data/operators/arithmetic_fp32_4_dx2_1_6.bin";
   EXPECT_EQ(0, lite::CompareRelativeOutput(output_ptr, dx2_path));
   for (auto tensor : all_tensors) {
-    delete[] reinterpret_cast<float *>(tensor->Data());
+    delete[] reinterpret_cast<float *>(tensor->MutableData());
     tensor->SetData(nullptr);
     delete tensor;
   }
@@ -365,11 +365,11 @@ TEST_F(TestArithmeticGradFp32, TestMulGrad2Fp32) {
 }
 
 TEST_F(TestArithmeticGradFp32, TestMulGrad3Fp32) {
-  std::vector<lite::tensor::Tensor *> all_tensors =
+  std::vector<lite::Tensor *> all_tensors =
     GenerateTensorsForTest("./test_data/operators/arithmetic_fp32_9_dy_5_4_6.bin", 9);
 
-  std::vector<lite::tensor::Tensor *> inputs = {all_tensors[0], all_tensors[1], all_tensors[2]};
-  std::vector<lite::tensor::Tensor *> outputs = {all_tensors[3], all_tensors[4]};
+  std::vector<lite::Tensor *> inputs = {all_tensors[0], all_tensors[1], all_tensors[2]};
+  std::vector<lite::Tensor *> outputs = {all_tensors[3], all_tensors[4]};
   auto param = PopulateArithmeticParameter(schema::PrimitiveType_MulGrad, inputs, outputs);
 
   kernel::KernelKey desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_MulGrad};
@@ -377,7 +377,7 @@ TEST_F(TestArithmeticGradFp32, TestMulGrad3Fp32) {
   auto kernel_obj = creator(inputs, outputs, reinterpret_cast<OpParameter *>(param), NULL, desc, nullptr);
   kernel_obj->Run();
 
-  float *output_ptr = reinterpret_cast<float *>(outputs[1]->Data());
+  float *output_ptr = reinterpret_cast<float *>(outputs[1]->MutableData());
   printf("==================output data=================\n");
   for (int i = 0; i < 6; i++) {
     std::cout << output_ptr[i] << " ,";
@@ -385,12 +385,12 @@ TEST_F(TestArithmeticGradFp32, TestMulGrad3Fp32) {
   std::cout << std::endl;
 
   std::string output_path = "./test_data/operators/arithmetic_fp32_9_dx1_5_4_6.bin";
-  EXPECT_EQ(0, lite::CompareRelativeOutput(reinterpret_cast<float *>(outputs[0]->Data()), output_path));
+  EXPECT_EQ(0, lite::CompareRelativeOutput(reinterpret_cast<float *>(outputs[0]->MutableData()), output_path));
 
   std::string dx2_path = "./test_data/operators/arithmetic_fp32_9_dx2_5_1_6.bin";
   EXPECT_EQ(0, lite::CompareRelativeOutput(output_ptr, dx2_path));
   for (auto tensor : all_tensors) {
-    delete[] reinterpret_cast<float *>(tensor->Data());
+    delete[] reinterpret_cast<float *>(tensor->MutableData());
     tensor->SetData(nullptr);
     delete tensor;
   }
@@ -401,11 +401,11 @@ TEST_F(TestArithmeticGradFp32, TestMulGrad3Fp32) {
 }
 
 TEST_F(TestArithmeticGradFp32, TestMulGrad4Fp32) {
-  std::vector<lite::tensor::Tensor *> all_tensors =
+  std::vector<lite::Tensor *> all_tensors =
     GenerateTensorsForTest("./test_data/operators/arithmetic_fp32_9_dy_5_4_6.bin", 9);
 
-  std::vector<lite::tensor::Tensor *> inputs = {all_tensors[0], all_tensors[2], all_tensors[1]};
-  std::vector<lite::tensor::Tensor *> outputs = {all_tensors[4], all_tensors[3]};
+  std::vector<lite::Tensor *> inputs = {all_tensors[0], all_tensors[2], all_tensors[1]};
+  std::vector<lite::Tensor *> outputs = {all_tensors[4], all_tensors[3]};
   auto param = PopulateArithmeticParameter(schema::PrimitiveType_MulGrad, inputs, outputs);
 
   kernel::KernelKey desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_MulGrad};
@@ -413,7 +413,7 @@ TEST_F(TestArithmeticGradFp32, TestMulGrad4Fp32) {
   auto kernel_obj = creator(inputs, outputs, reinterpret_cast<OpParameter *>(param), NULL, desc, nullptr);
   kernel_obj->Run();
 
-  float *output_ptr = reinterpret_cast<float *>(outputs[0]->Data());
+  float *output_ptr = reinterpret_cast<float *>(outputs[0]->MutableData());
   printf("==================output data=================\n");
   for (int i = 0; i < 6; i++) {
     std::cout << output_ptr[i] << " ,";
@@ -421,12 +421,12 @@ TEST_F(TestArithmeticGradFp32, TestMulGrad4Fp32) {
   std::cout << std::endl;
 
   std::string output_path = "./test_data/operators/arithmetic_fp32_9_dx1_5_4_6.bin";
-  EXPECT_EQ(0, lite::CompareRelativeOutput(reinterpret_cast<float *>(outputs[1]->Data()), output_path));
+  EXPECT_EQ(0, lite::CompareRelativeOutput(reinterpret_cast<float *>(outputs[1]->MutableData()), output_path));
 
   std::string dx2_path = "./test_data/operators/arithmetic_fp32_9_dx2_5_1_6.bin";
   EXPECT_EQ(0, lite::CompareRelativeOutput(output_ptr, dx2_path));
   for (auto tensor : all_tensors) {
-    delete[] reinterpret_cast<float *>(tensor->Data());
+    delete[] reinterpret_cast<float *>(tensor->MutableData());
     tensor->SetData(nullptr);
     delete tensor;
   }
@@ -437,11 +437,11 @@ TEST_F(TestArithmeticGradFp32, TestMulGrad4Fp32) {
 }
 
 TEST_F(TestArithmeticGradFp32, TestDivGradFp32) {
-  std::vector<lite::tensor::Tensor *> all_tensors =
+  std::vector<lite::Tensor *> all_tensors =
     GenerateTensorsForTest("./test_data/operators/arithmetic_fp32_5_dy_4_6.bin", 5);
 
-  std::vector<lite::tensor::Tensor *> inputs = {all_tensors[0], all_tensors[1], all_tensors[2]};
-  std::vector<lite::tensor::Tensor *> outputs = {all_tensors[3], all_tensors[4]};
+  std::vector<lite::Tensor *> inputs = {all_tensors[0], all_tensors[1], all_tensors[2]};
+  std::vector<lite::Tensor *> outputs = {all_tensors[3], all_tensors[4]};
   auto param = PopulateArithmeticParameter(schema::PrimitiveType_DivGrad, inputs, outputs);
 
   kernel::KernelKey desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_DivGrad};
@@ -449,7 +449,7 @@ TEST_F(TestArithmeticGradFp32, TestDivGradFp32) {
   auto kernel_obj = creator(inputs, outputs, reinterpret_cast<OpParameter *>(param), NULL, desc, nullptr);
   kernel_obj->Run();
 
-  float *output_ptr = reinterpret_cast<float *>(outputs[1]->Data());
+  float *output_ptr = reinterpret_cast<float *>(outputs[1]->MutableData());
   printf("==================output data=================\n");
   for (int i = 0; i < 6; i++) {
     std::cout << output_ptr[i] << " ,";
@@ -457,12 +457,12 @@ TEST_F(TestArithmeticGradFp32, TestDivGradFp32) {
   std::cout << std::endl;
 
   std::string output_path = "./test_data/operators/arithmetic_fp32_5_dx1_4_6.bin";
-  EXPECT_EQ(0, lite::CompareRelativeOutput(reinterpret_cast<float *>(outputs[0]->Data()), output_path));
+  EXPECT_EQ(0, lite::CompareRelativeOutput(reinterpret_cast<float *>(outputs[0]->MutableData()), output_path));
 
   std::string dx2_path = "./test_data/operators/arithmetic_fp32_5_dx2_1_6.bin";
   EXPECT_EQ(0, lite::CompareRelativeOutput(output_ptr, dx2_path));
   for (auto tensor : all_tensors) {
-    delete[] reinterpret_cast<float *>(tensor->Data());
+    delete[] reinterpret_cast<float *>(tensor->MutableData());
     tensor->SetData(nullptr);
     delete tensor;
   }
@@ -473,11 +473,11 @@ TEST_F(TestArithmeticGradFp32, TestDivGradFp32) {
 }
 
 TEST_F(TestArithmeticGradFp32, TestDivGrad2Fp32) {
-  std::vector<lite::tensor::Tensor *> all_tensors =
+  std::vector<lite::Tensor *> all_tensors =
     GenerateTensorsForTest("./test_data/operators/arithmetic_fp32_6_dy_4_6.bin", 6);
 
-  std::vector<lite::tensor::Tensor *> inputs = {all_tensors[0], all_tensors[2], all_tensors[1]};
-  std::vector<lite::tensor::Tensor *> outputs = {all_tensors[4], all_tensors[3]};
+  std::vector<lite::Tensor *> inputs = {all_tensors[0], all_tensors[2], all_tensors[1]};
+  std::vector<lite::Tensor *> outputs = {all_tensors[4], all_tensors[3]};
   auto param = PopulateArithmeticParameter(schema::PrimitiveType_DivGrad, inputs, outputs);
 
   kernel::KernelKey desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_DivGrad};
@@ -485,7 +485,7 @@ TEST_F(TestArithmeticGradFp32, TestDivGrad2Fp32) {
   auto kernel_obj = creator(inputs, outputs, reinterpret_cast<OpParameter *>(param), NULL, desc, nullptr);
   kernel_obj->Run();
 
-  float *output_ptr = reinterpret_cast<float *>(outputs[0]->Data());
+  float *output_ptr = reinterpret_cast<float *>(outputs[0]->MutableData());
   printf("==================output data=================\n");
   for (int i = 0; i < 6; i++) {
     std::cout << output_ptr[i] << " ,";
@@ -493,13 +493,13 @@ TEST_F(TestArithmeticGradFp32, TestDivGrad2Fp32) {
   std::cout << std::endl;
 
   std::string dx2_path = "./test_data/operators/arithmetic_fp32_6_dx2_4_6.bin";
-  EXPECT_EQ(0, lite::CompareRelativeOutput(reinterpret_cast<float *>(outputs[1]->Data()), dx2_path));
+  EXPECT_EQ(0, lite::CompareRelativeOutput(reinterpret_cast<float *>(outputs[1]->MutableData()), dx2_path));
 
   std::string output_path = "./test_data/operators/arithmetic_fp32_6_dx1_1_6.bin";
   EXPECT_EQ(0, lite::CompareRelativeOutput(output_ptr, output_path));
 
   for (auto tensor : all_tensors) {
-    delete[] reinterpret_cast<float *>(tensor->Data());
+    delete[] reinterpret_cast<float *>(tensor->MutableData());
     tensor->SetData(nullptr);
     delete tensor;
   }
@@ -510,11 +510,11 @@ TEST_F(TestArithmeticGradFp32, TestDivGrad2Fp32) {
 }
 
 TEST_F(TestArithmeticGradFp32, TestDivGrad3Fp32) {
-  std::vector<lite::tensor::Tensor *> all_tensors =
+  std::vector<lite::Tensor *> all_tensors =
     GenerateTensorsForTest("./test_data/operators/arithmetic_fp32_10_dy_5_4_6.bin", 10);
 
-  std::vector<lite::tensor::Tensor *> inputs = {all_tensors[0], all_tensors[1], all_tensors[2]};
-  std::vector<lite::tensor::Tensor *> outputs = {all_tensors[3], all_tensors[4]};
+  std::vector<lite::Tensor *> inputs = {all_tensors[0], all_tensors[1], all_tensors[2]};
+  std::vector<lite::Tensor *> outputs = {all_tensors[3], all_tensors[4]};
   auto param = PopulateArithmeticParameter(schema::PrimitiveType_DivGrad, inputs, outputs);
 
   kernel::KernelKey desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_DivGrad};
@@ -522,7 +522,7 @@ TEST_F(TestArithmeticGradFp32, TestDivGrad3Fp32) {
   auto kernel_obj = creator(inputs, outputs, reinterpret_cast<OpParameter *>(param), NULL, desc, nullptr);
   kernel_obj->Run();
 
-  float *output_ptr = reinterpret_cast<float *>(outputs[1]->Data());
+  float *output_ptr = reinterpret_cast<float *>(outputs[1]->MutableData());
   printf("==================output data=================\n");
   for (int i = 0; i < 6; i++) {
     std::cout << output_ptr[i] << " ,";
@@ -530,12 +530,12 @@ TEST_F(TestArithmeticGradFp32, TestDivGrad3Fp32) {
   std::cout << std::endl;
 
   std::string dx1_path = "./test_data/operators/arithmetic_fp32_10_dx1_5_4_6.bin";
-  EXPECT_EQ(0, lite::CompareRelativeOutput(reinterpret_cast<float *>(outputs[0]->Data()), dx1_path));
+  EXPECT_EQ(0, lite::CompareRelativeOutput(reinterpret_cast<float *>(outputs[0]->MutableData()), dx1_path));
 
   std::string output_path = "./test_data/operators/arithmetic_fp32_10_dx2_5_1_6.bin";
   EXPECT_EQ(0, lite::CompareRelativeOutput(output_ptr, output_path));
   for (auto tensor : all_tensors) {
-    delete[] reinterpret_cast<float *>(tensor->Data());
+    delete[] reinterpret_cast<float *>(tensor->MutableData());
     tensor->SetData(nullptr);
     delete tensor;
   }
@@ -546,11 +546,11 @@ TEST_F(TestArithmeticGradFp32, TestDivGrad3Fp32) {
 }
 
 TEST_F(TestArithmeticGradFp32, Test3DDivGrad2Fp32) {
-  std::vector<lite::tensor::Tensor *> all_tensors =
+  std::vector<lite::Tensor *> all_tensors =
     GenerateTensorsForTest("./test_data/operators/arithmetic_fp32_7_dy_4_5_6.bin", 7);
 
-  std::vector<lite::tensor::Tensor *> inputs = {all_tensors[0], all_tensors[1], all_tensors[2]};
-  std::vector<lite::tensor::Tensor *> outputs = {all_tensors[3], all_tensors[4]};
+  std::vector<lite::Tensor *> inputs = {all_tensors[0], all_tensors[1], all_tensors[2]};
+  std::vector<lite::Tensor *> outputs = {all_tensors[3], all_tensors[4]};
   auto param = PopulateArithmeticParameter(schema::PrimitiveType_DivGrad, inputs, outputs);
 
   kernel::KernelKey desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_DivGrad};
@@ -558,7 +558,7 @@ TEST_F(TestArithmeticGradFp32, Test3DDivGrad2Fp32) {
   auto kernel_obj = creator(inputs, outputs, reinterpret_cast<OpParameter *>(param), NULL, desc, nullptr);
   kernel_obj->Run();
 
-  float *output_ptr = reinterpret_cast<float *>(outputs[1]->Data());
+  float *output_ptr = reinterpret_cast<float *>(outputs[1]->MutableData());
   printf("==================output data=================\n");
   for (int i = 0; i < 6; i++) {
     std::cout << output_ptr[i] << " ,";
@@ -566,12 +566,12 @@ TEST_F(TestArithmeticGradFp32, Test3DDivGrad2Fp32) {
   std::cout << std::endl;
 
   std::string dx1_path = "./test_data/operators/arithmetic_fp32_7_dx1_4_5_6.bin";
-  EXPECT_EQ(0, lite::CompareRelativeOutput(reinterpret_cast<float *>(outputs[0]->Data()), dx1_path));
+  EXPECT_EQ(0, lite::CompareRelativeOutput(reinterpret_cast<float *>(outputs[0]->MutableData()), dx1_path));
 
   std::string output_path = "./test_data/operators/arithmetic_fp32_7_dx2_1_1_6.bin";
   EXPECT_EQ(0, lite::CompareRelativeOutput(output_ptr, output_path));
   for (auto tensor : all_tensors) {
-    delete[] reinterpret_cast<float *>(tensor->Data());
+    delete[] reinterpret_cast<float *>(tensor->MutableData());
     tensor->SetData(nullptr);
     delete tensor;
   }
