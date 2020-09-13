@@ -15,17 +15,14 @@
  */
 #include "nnacl/fp32/space_to_batch.h"
 #include "nnacl/arithmetic_common.h"
-#include "nnacl/errorcode.h"
-#include "nnacl/op_base.h"
 
-void DoSpaceToBatchNHWC(const float *input, float *output, SpaceToBatchParameter *param, int *in_shape,
-                        int *out_shape) {
+void DoSpaceToBatchNHWC(const float *input, float *output, int *block_sizes, int *in_shape, int *out_shape) {
   int out_dim0 = out_shape[0];
   int out_dim1 = out_shape[1];
   int out_dim2 = out_shape[2];
   int copy_num = out_shape[3];
-  int block_w = param->block_sizes_[1];
-  int block_h = param->block_sizes_[0];
+  int block_w = block_sizes[1];
+  int block_h = block_sizes[0];
   int in_strides[4];
   ComputeStrides(in_shape, in_strides, 4);
   int out_strides[4];
@@ -48,8 +45,7 @@ void DoSpaceToBatchNHWC(const float *input, float *output, SpaceToBatchParameter
   }
 }
 
-void DoSpaceToBatchPaddingNHWC(const float *input, float *output, int *in_shape, int *padding, int *out_shape,
-                              const float *pedding_h_data, const float *pedding_w_data) {
+void DoSpaceToBatchPaddingNHWC(const float *input, float *output, int *in_shape, int *padding, int *out_shape) {
   int in_h = in_shape[1];
   int in_w = in_shape[2];
   int in_c = in_shape[3];
@@ -67,13 +63,13 @@ void DoSpaceToBatchPaddingNHWC(const float *input, float *output, int *in_shape,
   for (int i = 0; i < in_shape[0]; ++i) {
     size_t in_offset0 = i * in_strides[0];
     for (int pad_h_top = 0; pad_h_top < padding[0]; ++pad_h_top) {
-        memcpy(output + out_offset, pedding_h_data, ped_h_size);
+        memset(output + out_offset, 0, ped_h_size);
         out_offset += ped_h_num;
     }
     for (int j = 0; j < in_h; ++j) {
       size_t in_offset1 = in_offset0 + j * in_strides[1];
       for (int pad_w_left = 0; pad_w_left < padding[2]; ++pad_w_left) {
-        memcpy(output + out_offset, pedding_w_data, ped_w_size);
+        memset(output + out_offset, 0, ped_w_size);
         out_offset += out_c;
       }
       for (int k = 0; k < in_w; ++k) {
@@ -82,12 +78,12 @@ void DoSpaceToBatchPaddingNHWC(const float *input, float *output, int *in_shape,
         out_offset += in_c;
       }
       for (int pad_w_right = 0; pad_w_right < padding[3]; ++pad_w_right) {
-        memcpy(output + out_offset, pedding_w_data, ped_w_size);
+        memset(output + out_offset, 0, ped_w_size);
         out_offset += out_c;
       }
     }
     for (int pad_h_bottom = 0; pad_h_bottom < padding[1]; ++pad_h_bottom) {
-      memcpy(output + out_offset, pedding_h_data, ped_h_size);
+      memset(output + out_offset, 0, ped_h_size);
       out_offset += ped_h_num;
     }
   }

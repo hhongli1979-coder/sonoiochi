@@ -52,15 +52,16 @@ Status BucketBatchByLengthOp::Builder::SanityCheck() {
   std::string error_message;
 
   if (builder_length_dependent_columns_.empty()) {
-    error_message += "At least 1 column must be specified for element length calculation.\n";
+    error_message += "Invalid parameter, at least 1 column must be specified for element length calculation.\n";
   }
 
   if (builder_bucket_boundaries_.empty()) {
-    error_message += "At least 1 bucket boundary must be specified.\n";
+    error_message += "Invalid parameter, at least 1 bucket boundary must be specified.\n";
   }
 
   if (builder_bucket_batch_sizes_.size() != builder_bucket_boundaries_.size() + 1) {
-    error_message += "There must be exactly one bucket batch size specified for each bucket boundary.\n";
+    error_message +=
+      "Invalid parameter, there must be exactly one bucket batch size specified for each bucket boundary.\n";
   }
 
   CHECK_FAIL_RETURN_UNEXPECTED(error_message.empty(), error_message);
@@ -155,11 +156,21 @@ Status BucketBatchByLengthOp::ObtainElementLength(int32_t *out_element_length, T
   // call pyfunc here if given pyfunc, otherwise return 0th dimension of shape of
   // the single column specified in length_dependent_columns_
   if (element_length_function_) {
-    TensorRow output;
-    RETURN_IF_NOT_OK(element_length_function_->Compute(element, &output));
+    TensorRow input, output;
+    size_t number_of_arguments = length_dependent_columns_.size();
+    for (size_t i = 0; i < number_of_arguments; i++) {
+      auto map_item = column_name_id_map_.find(length_dependent_columns_[i]);
+      if (map_item == column_name_id_map_.end()) {
+        RETURN_STATUS_UNEXPECTED("BucketBatchByLength: Couldn't find the specified column in the dataset");
+      }
+      int32_t column_index = map_item->second;
+      input.push_back(element[column_index]);
+    }
+    RETURN_IF_NOT_OK(element_length_function_->Compute(input, &output));
     RETURN_IF_NOT_OK(output.at(0)->GetItemAt(out_element_length, {0}));
     if (*out_element_length < 0) {
-      RETURN_STATUS_UNEXPECTED("BucketBatchByLength: element_length_function returned negative integer");
+      RETURN_STATUS_UNEXPECTED(
+        "Invalid parameter, element_length_function must return an integer greater than or equal to 0.");
     }
   } else {
     *out_element_length = element[0]->shape()[0];
@@ -178,7 +189,8 @@ Status BucketBatchByLengthOp::PadAndBatchBucket(int32_t bucket_index, int32_t ba
       for (size_t i = 0; i < pad_shape.size(); i++) {
         if (pad_shape[i] == TensorShape::kDimUnknown) {
           if (bucket_index + 1 >= bucket_boundaries_.size()) {
-            std::string error_message = "Requested to pad to bucket boundary, element falls in last bucket";
+            std::string error_message =
+              "Invalid data, requested to pad to bucket boundary, element falls in last bucket.";
             return Status(StatusCode::kUnexpectedError, __LINE__, __FILE__, error_message);
           }
 
@@ -213,6 +225,20 @@ Status BucketBatchByLengthOp::Reset() {
     buckets_[i] = std::make_unique<TensorQTable>();
   }
 
+  return Status::OK();
+}
+
+// Computing the assignment of the column name map and check compute input columns.
+Status BucketBatchByLengthOp::ComputeColMap() {
+  RETURN_IF_NOT_OK(DatasetOp::ComputeColMap());
+
+  for (const auto &inCol : length_dependent_columns_) {
+    bool found = column_name_id_map_.find(inCol) != column_name_id_map_.end() ? true : false;
+    if (!found) {
+      std::string err_msg = "input column name: " + inCol + " doesn't exist in the dataset columns.";
+      RETURN_STATUS_UNEXPECTED(err_msg);
+    }
+  }
   return Status::OK();
 }
 }  // namespace dataset

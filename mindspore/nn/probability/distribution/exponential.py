@@ -18,8 +18,7 @@ from mindspore.ops import operations as P
 from mindspore.ops import composite as C
 from mindspore.common import dtype as mstype
 from .distribution import Distribution
-from ._utils.utils import cast_to_tensor, check_greater_zero, check_type, check_distribution_name,\
-                          raise_none_error
+from ._utils.utils import cast_to_tensor, check_greater_zero, check_type, check_distribution_name, set_param_type
 from ._utils.custom_ops import exp_generic, log_generic
 
 class Exponential(Distribution):
@@ -27,17 +26,17 @@ class Exponential(Distribution):
     Example class: Exponential Distribution.
 
     Args:
-        rate (float, list, numpy.ndarray, Tensor, Parameter): inverse scale.
-        seed (int): seed to use in sampling. Global seed is used if it is None. Default: None.
-        dtype (mindspore.dtype): type of the distribution. Default: mstype.float32.
-        name (str): name of the distribution. Default: Exponential.
+        rate (float, list, numpy.ndarray, Tensor, Parameter): The inverse scale.
+        seed (int): The seed used in sampling. Global seed is used if it is None. Default: None.
+        dtype (mindspore.dtype): The type of the distribution. Default: mstype.float32.
+        name (str): The name of the distribution. Default: Exponential.
 
     Note:
-        rate should be strictly greater than 0.
-        dist_spec_args is rate.
-        dtype should be float type because Exponential distributions are continuous.
+        `rate` should be strictly greater than 0.
+        dist_spec_args is `rate`.
+        `dtype` should be float type because Exponential distributions are continuous.
 
-    Examples:
+        Examples:
         >>> # To initialize an Exponential distribution of rate 0.5
         >>> import mindspore.nn.probability.distribution as msd
         >>> e = msd.Exponential(0.5, dtype=mstype.float32)
@@ -121,14 +120,18 @@ class Exponential(Distribution):
         valid_dtype = mstype.float_type
         check_type(dtype, valid_dtype, type(self).__name__)
         super(Exponential, self).__init__(seed, dtype, name, param)
-        self.parameter_type = dtype
+        self.parameter_type = set_param_type({'rate': rate}, self.dtype)
         if rate is not None:
             self._rate = cast_to_tensor(rate, self.parameter_type)
             check_greater_zero(self._rate, "rate")
         else:
             self._rate = rate
 
+        self.default_parameters = [self.rate]
+        self.parameter_names = ['rate']
+
         self.minval = np.finfo(np.float).tiny
+
 
         # ops needed for the class
         self.exp = exp_generic
@@ -156,28 +159,16 @@ class Exponential(Distribution):
     @property
     def rate(self):
         """
-        Return rate of the distribution.
+        Return `rate` of the distribution.
         """
         return self._rate
-
-    def _check_param(self, rate):
-        """
-        Check availablity of distribution specific args rate.
-        """
-        if rate is not None:
-            if self.context_mode == 0:
-                self.checktensor(rate, 'rate')
-            else:
-                rate = self.checktensor(rate, 'rate')
-            return self.cast(rate, self.parameter_type)
-        return self.rate if self.rate is not None else raise_none_error('rate')
 
     def _mean(self, rate=None):
         r"""
         .. math::
             MEAN(EXP) = \frac{1.0}{\lambda}.
         """
-        rate = self._check_param(rate)
+        rate = self._check_param_type(rate)
         return 1.0 / rate
 
     def _mode(self, rate=None):
@@ -185,7 +176,7 @@ class Exponential(Distribution):
         .. math::
             MODE(EXP) = 0.
         """
-        rate = self._check_param(rate)
+        rate = self._check_param_type(rate)
         return self.fill(self.dtype, self.shape(rate), 0.)
 
     def _sd(self, rate=None):
@@ -193,7 +184,7 @@ class Exponential(Distribution):
         .. math::
             sd(EXP) = \frac{1.0}{\lambda}.
         """
-        rate = self._check_param(rate)
+        rate = self._check_param_type(rate)
         return 1.0 / rate
 
     def _entropy(self, rate=None):
@@ -201,7 +192,7 @@ class Exponential(Distribution):
         .. math::
             H(Exp) = 1 - \log(\lambda).
         """
-        rate = self._check_param(rate)
+        rate = self._check_param_type(rate)
         return 1.0 - self.log(rate)
 
     def _cross_entropy(self, dist, rate_b, rate=None):
@@ -209,9 +200,9 @@ class Exponential(Distribution):
         Evaluate cross_entropy between Exponential distributions.
 
         Args:
-            dist (str): type of the distributions. Should be "Exponential" in this case.
-            rate_b (Tensor): rate of distribution b.
-            rate_a (Tensor): rate of distribution a. Default: self.rate.
+            dist (str): The type of the distributions. Should be "Exponential" in this case.
+            rate_b (Tensor): The rate of distribution b.
+            rate_a (Tensor): The rate of distribution a. Default: self.rate.
         """
         check_distribution_name(dist, 'Exponential')
         return self._entropy(rate) + self._kl_loss(dist, rate_b, rate)
@@ -223,18 +214,18 @@ class Exponential(Distribution):
 
         Args:
             Args:
-            value (Tensor): value to be evaluated.
-            rate (Tensor): rate of the distribution. Default: self.rate.
+            value (Tensor): The value to be evaluated.
+            rate (Tensor): The rate of the distribution. Default: self.rate.
 
         Note:
-            Value should be greater or equal to zero.
+            `value` should be greater or equal to zero.
 
         .. math::
             log_pdf(x) = \log(rate) - rate * x if x >= 0 else 0
         """
         value = self._check_value(value, "value")
         value = self.cast(value, self.dtype)
-        rate = self._check_param(rate)
+        rate = self._check_param_type(rate)
         prob = self.log(rate) - rate * value
         zeros = self.fill(self.dtypeop(prob), self.shape(prob), 0.0)
         neginf = self.fill(self.dtypeop(prob), self.shape(prob), -np.inf)
@@ -243,21 +234,21 @@ class Exponential(Distribution):
 
     def _cdf(self, value, rate=None):
         r"""
-        cdf of Exponential distribution.
+        Cumulative distribution function (cdf) of Exponential distribution.
 
         Args:
-            value (Tensor): value to be evaluated.
-            rate (Tensor): rate of the distribution. Default: self.rate.
+            value (Tensor): The value to be evaluated.
+            rate (Tensor): The rate of the distribution. Default: self.rate.
 
         Note:
-            Value should be greater or equal to zero.
+            `value` should be greater or equal to zero.
 
         .. math::
             cdf(x) = 1.0 - \exp(-1 * \lambda * x) if x >= 0 else 0
         """
         value = self._check_value(value, 'value')
         value = self.cast(value, self.dtype)
-        rate = self._check_param(rate)
+        rate = self._check_param_type(rate)
         cdf = 1.0 - self.exp(-1. * rate * value)
         zeros = self.fill(self.dtypeop(cdf), self.shape(cdf), 0.0)
         comp = self.less(value, zeros)
@@ -268,18 +259,18 @@ class Exponential(Distribution):
         log survival_function of Exponential distribution.
 
         Args:
-            value (Tensor): value to be evaluated.
-            rate (Tensor): rate of the distribution. Default: self.rate.
+            value (Tensor): The value to be evaluated.
+            rate (Tensor): The rate of the distribution. Default: self.rate.
 
         Note:
-            Value should be greater or equal to zero.
+            `value` should be greater or equal to zero.
 
         .. math::
             log_survival_function(x) = -1 * \lambda * x if x >= 0 else 0
         """
         value = self._check_value(value, 'value')
         value = self.cast(value, self.dtype)
-        rate = self._check_param(rate)
+        rate = self._check_param_type(rate)
         sf = -1. * rate * value
         zeros = self.fill(self.dtypeop(sf), self.shape(sf), 0.0)
         comp = self.less(value, zeros)
@@ -290,14 +281,14 @@ class Exponential(Distribution):
         Evaluate exp-exp kl divergence, i.e. KL(a||b).
 
         Args:
-            dist (str): type of the distributions. Should be "Exponential" in this case.
-            rate_b (Tensor): rate of distribution b.
-            rate_a (Tensor): rate of distribution a. Default: self.rate.
+            dist (str): The type of the distributions. Should be "Exponential" in this case.
+            rate_b (Tensor): The rate of distribution b.
+            rate_a (Tensor): The rate of distribution a. Default: self.rate.
         """
         check_distribution_name(dist, 'Exponential')
         rate_b = self._check_value(rate_b, 'rate_b')
         rate_b = self.cast(rate_b, self.parameter_type)
-        rate_a = self._check_param(rate)
+        rate_a = self._check_param_type(rate)
         return self.log(rate_a) - self.log(rate_b) + rate_b / rate_a - 1.0
 
     def _sample(self, shape=(), rate=None):
@@ -305,14 +296,14 @@ class Exponential(Distribution):
         Sampling.
 
         Args:
-            shape (tuple): shape of the sample. Default: ().
-            rate (Tensor): rate of the distribution. Default: self.rate.
+            shape (tuple): The shape of the sample. Default: ().
+            rate (Tensor): The rate of the distribution. Default: self.rate.
 
         Returns:
             Tensor, shape is shape + batch_shape.
         """
         shape = self.checktuple(shape, 'shape')
-        rate = self._check_param(rate)
+        rate = self._check_param_type(rate)
         origin_shape = shape + self.shape(rate)
         if origin_shape == ():
             sample_shape = (1,)

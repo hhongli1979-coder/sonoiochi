@@ -34,7 +34,6 @@
 #include "utils/context/context_extends.h"
 #include "utils/config_manager.h"
 #include "utils/convert_utils_py.h"
-#include "utils/base_ref_extends.h"
 #include "frontend/operator/ops.h"
 #include "frontend/operator/composite/composite.h"
 #include "frontend/operator/composite/do_signature.h"
@@ -280,16 +279,34 @@ void ConvertInputs(const PrimitivePyPtr &prim, const py::list &args, const OpExe
     }
 
     auto obj = out_args[i];
-    if (py::isinstance<tensor::Tensor>(obj)) {
-      auto arg = py::cast<tensor::TensorPtr>(obj);
-      TypeId arg_type_id = arg->data_type();
-      if (prim::type_map.find(arg_type_id) == prim::type_map.end() || arg_type_id == it->second) {
-        continue;
+    auto sig = signature[i].rw;
+    bool is_parameter = false;
+    bool is_same_type = false;
+    TypeId arg_type_id = kTypeUnknown;
+    bool is_sig_write = (sig == SignatureEnumRW::kRWWrite);
+    if (py::isinstance<tensor::MetaTensor>(obj)) {
+      auto arg = py::cast<tensor::MetaTensorPtr>(obj);
+      if (arg->is_parameter()) {
+        is_parameter = true;
       }
-      if (signature[i].rw == SignatureEnumRW::kRWWrite) {
-        prim::RaiseExceptionForConvertRefDtype(prim->name(), TypeIdToMsTypeStr(arg_type_id),
-                                               TypeIdToMsTypeStr(it->second));
+      arg_type_id = arg->data_type();
+    }
+    if (arg_type_id != 0) {
+      is_same_type = (prim::type_map.find(arg_type_id) == prim::type_map.end() || arg_type_id == it->second);
+    }
+    if (is_sig_write) {
+      if (!is_parameter) {
+        prim::RaiseExceptionForCheckParameter(prim->name(), i, "not");
       }
+      if (arg_type_id != 0) {
+        if (!is_same_type) {
+          prim::RaiseExceptionForConvertRefDtype(prim->name(), TypeIdToMsTypeStr(arg_type_id),
+                                                 TypeIdToMsTypeStr(it->second));
+        }
+      }
+    }
+    if (is_same_type) {
+      continue;
     }
 
     if (!py::isinstance<tensor::Tensor>(obj) && !py::isinstance<py::int_>(obj) && !py::isinstance<py::float_>(obj)) {
@@ -605,21 +622,13 @@ py::object RunOpInMs(const OpExecInfoPtr &op_exec_info, PynativeStatusCode *stat
   ConstructInputTensor(op_exec_info, &tensors_mask, &input_tensors);
   // get graph info for checking it whether existing in the cache
   std::string graph_info = GetSingleOpGraphInfo(op_exec_info, input_tensors);
-  session->BuildOpAsync(op_exec_info.get(), graph_info, input_tensors, tensors_mask);
+  session::OpRunInfo op_run_info = {op_exec_info->op_name, op_exec_info->py_primitive, op_exec_info->abstract,
+                                    op_exec_info->value};
+  session->BuildOpAsync(&op_run_info, graph_info, input_tensors, tensors_mask);
   EraseValueNodeTensor(tensors_mask, &input_tensors);
-
   VectorRef outputs;
-  session->RunOpAsync(op_exec_info.get(), graph_info, input_tensors, &outputs);
-
-  // Trans output to tuple
-  auto output_tensors = TransformBaseRefListToTuple(outputs);
-  if (!utils::isa<PyObjectRef>(output_tensors) ||
-      !py::isinstance<py::tuple>(utils::cast<PyObjectRef>(output_tensors).object_)) {
-    MS_EXCEPTION(NotSupportError) << "The output tensors should be a tuple !";
-  }
-  py::object tuple_obj = utils::cast<PyObjectRef>(output_tensors).object_;
-  py::tuple result = py::cast<py::tuple>(tuple_obj);
-
+  session->RunOpAsync(&op_run_info, graph_info, input_tensors, &outputs);
+  auto result = BaseRefToPyData(outputs);
   ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, false);
   *status = PYNATIVE_SUCCESS;
   MS_LOG(INFO) << "End run op[" << op_exec_info->op_name << "] with backend policy ms";
@@ -776,9 +785,14 @@ void PynativeExecutor::SaveOpForwardValue(const std::string &id, const ValuePtr 
   if (iter != op_forward_map_.end()) {
     return;
   }
-  op_forward_map_[id] = value;
+  auto tuple_info_iter = obj_to_forward_id_tuple_info_.find(id);
+  ValuePtr temp_value = value;
+  if (tuple_info_iter != obj_to_forward_id_tuple_info_.end()) {
+    temp_value = tuple_info_iter->second;
+  }
+  op_forward_map_[id] = temp_value;
   MS_LOG(DEBUG) << "Save op forward value: "
-                << "(" << id << "), " << value;
+                << "(" << id << "), " << temp_value;
 }
 
 void PynativeExecutor::SaveAllResult(const OpExecInfoPtr &op_exec_info, const CNodePtr &cnode, const py::tuple &out) {
@@ -808,6 +822,14 @@ void PynativeExecutor::SaveAllResult(const OpExecInfoPtr &op_exec_info, const CN
     cnode->set_forward(value, op_id);
     ++op_id_map_[id];
     auto out_id = GetId(out_real);
+    if (py::isinstance<py::tuple>(out_real)) {
+      auto tuple_item = py::cast<py::tuple>(out_real);
+      for (size_t i = 0; i < tuple_item.size(); i++) {
+        auto tuple_item_id = GetId(tuple_item[i]);
+        obj_to_forward_id_[tuple_item_id] = op_id;
+      }
+      obj_to_forward_id_tuple_info_[op_id] = value;
+    }
     obj_to_forward_id_[out_id] = op_id;
   }
 }
@@ -1257,7 +1279,7 @@ void PynativeExecutor::EndGraphByOutId(const std::string &out_id, const py::obje
   if (need_replace_param) {
     auto params = newfg->parameters();
     auto manager = Manage({newfg}, false);
-    for (size_t i = 0; i < params.size(); i++) {
+    for (size_t i = 0; i < args.size(); i++) {
       ValuePtr value = PyAttrValue(args[i]);
       auto v_node = NewValueNode(value);
       manager->Replace(params[i], v_node);

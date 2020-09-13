@@ -20,14 +20,14 @@ DATA_DIR = "../data/dataset/testCelebAData/"
 
 
 def test_celeba_dataset_label():
-    data = ds.CelebADataset(DATA_DIR, decode=True, shuffle=False)
+    data = ds.CelebADataset(DATA_DIR, shuffle=False, decode=True)
     expect_labels = [
         [0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 1, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 1, 0, 1, 0, 1,
          0, 0, 1],
         [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0,
          0, 0, 1]]
     count = 0
-    for item in data.create_dict_iterator(num_epochs=1):
+    for item in data.create_dict_iterator(num_epochs=1, output_numpy=True):
         logger.info("----------image--------")
         logger.info(item["image"])
         logger.info("----------attr--------")
@@ -46,8 +46,8 @@ def test_celeba_dataset_op():
     data = data.repeat(2)
     center_crop = vision.CenterCrop(crop_size)
     resize_op = vision.Resize(resize_size, Inter.LINEAR)  # Bilinear mode
-    data = data.map(input_columns=["image"], operations=center_crop)
-    data = data.map(input_columns=["image"], operations=resize_op)
+    data = data.map(operations=center_crop, input_columns=["image"])
+    data = data.map(operations=resize_op, input_columns=["image"])
 
     count = 0
     for item in data.create_dict_iterator(num_epochs=1):
@@ -63,7 +63,7 @@ def test_celeba_dataset_ext():
     expect_labels = [0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 1, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 1,
                      0, 1, 0, 1, 0, 0, 1],
     count = 0
-    for item in data.create_dict_iterator(num_epochs=1):
+    for item in data.create_dict_iterator(num_epochs=1, output_numpy=True):
         logger.info("----------image--------")
         logger.info(item["image"])
         logger.info("----------attr--------")
@@ -85,10 +85,12 @@ def test_celeba_dataset_distribute():
         count = count + 1
     assert count == 1
 
+
 def test_celeba_get_dataset_size():
-    data = ds.CelebADataset(DATA_DIR, decode=True, shuffle=False)
+    data = ds.CelebADataset(DATA_DIR, shuffle=False, decode=True)
     size = data.get_dataset_size()
     assert size == 2
+
 
 if __name__ == '__main__':
     test_celeba_dataset_label()

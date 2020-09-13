@@ -103,6 +103,16 @@ class Cell(Cell_):
     def already_run(self):
         return self._already_run
 
+    def __getstate__(self):
+        base = Cell_.__getstate__(self)
+        return base, self.__dict__
+
+    def __setstate__(self, state):
+        base, dict_ = state
+        Cell_.__setstate__(self, base)
+        self.__dict__ = dict_
+        self._attr_synced = False
+
     @property
     def _cell_tag(self):
         # `<class 'xxxxxxx'>`
@@ -294,7 +304,7 @@ class Cell(Cell_):
             _pynative_exec.end_graph(self, output, *inputs, **kwargs)
             for i, cell in enumerate(self.cells()):
                 cell.set_grad(origin_grad[i])
-        self._already_run = True
+            self._already_run = True
         return output
 
     def _add_attr(self, name, value):
@@ -364,7 +374,7 @@ class Cell(Cell_):
             cells[name] = value
         elif params and name in params:
             if isinstance(value, Tensor) and self._params[name] is not None:
-                self._params[name].set_parameter_data(value)
+                self._params[name].set_data(value)
             elif value is not None:
                 raise TypeError("Expected type in (Parameter, ParameterTuple), but got {}.".format(type(value)))
             else:
@@ -387,6 +397,9 @@ class Cell(Cell_):
         To print customized extended information, re-implement this method in your own cells.
         """
         return ''
+
+    def __str__(self):
+        return self.__repr__()
 
     def __repr__(self):
         extra_str = self.extend_repr()
@@ -425,7 +438,7 @@ class Cell(Cell_):
                     continue
                 layout = self.parameter_layout_dict[key]
                 new_tensor = _load_tensor_by_layout(tensor, layout)
-                params[key].set_parameter_data(new_tensor, True)
+                params[key].set_data(new_tensor, True)
         else:
             raise TypeError('Parameters need OrderedDict type, but got {}'.
                             format(type(params)))

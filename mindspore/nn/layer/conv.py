@@ -567,8 +567,8 @@ class Conv2dTranspose(_Conv):
         else:
             self.padding_top, self.padding_bottom, self.padding_left, self.padding_right = self.padding
 
-    def set_strategy(self, strategy):
-        self.conv2d_transpose.set_strategy(strategy)
+    def shard(self, strategy):
+        self.conv2d_transpose.shard(strategy)
         return self
 
     def _deconv_output_length(self, input_length, filter_size, stride_size, dilation_size, padding):
@@ -744,8 +744,8 @@ class Conv1dTranspose(_Conv):
         self.expand_dims = P.ExpandDims()
         self.squeeze = P.Squeeze(2)
 
-    def set_strategy(self, strategy):
-        self.conv2d_transpose.set_strategy(strategy)
+    def shard(self, strategy):
+        self.conv2d_transpose.shard(strategy)
         return self
 
     def _deconv_output_length(self, input_length, filter_size, stride_size, dilation_size, padding):
@@ -884,8 +884,8 @@ class DepthwiseConv2d(Cell):
         Tensor of shape :math:`(N, C_{out}, H_{out}, W_{out})`.
 
     Examples:
-        >>> net = nn.DepthwiseConv2d(120, 240, 4, has_bias=False, weight_init='normal')
-        >>> input = Tensor(np.ones([1, 120, 1024, 640]), mindspore.float32)
+        >>> net = nn.DepthwiseConv2d(240, 240, 4, group=None, has_bias=False, weight_init='normal')
+        >>> input = Tensor(np.ones([1, 240, 1024, 640]), mindspore.float32)
         >>> net(input).shape
         (1, 240, 1024, 640)
     """

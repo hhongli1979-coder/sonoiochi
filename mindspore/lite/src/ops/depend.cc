@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 #include "src/ops/depend.h"
 #include <vector>
 #include <memory>
@@ -31,13 +30,13 @@ int Depend::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inp
     this->primitive_->value.type = schema::PrimitiveType_Depend;
   }
   if (this->primitive_->value.type != schema::PrimitiveType_Depend) {
-    MS_LOG(ERROR) << "Primitive type is error :" << this->primitive_->value.type;
+    MS_LOG(ERROR) << "primitive_ type is error:" << this->primitive_->value.type;
     return RET_ERROR;
   }
   if (this->primitive_->value.value == nullptr) {
-    auto attr = new (std::nothrow) schema::DependT();
+    auto attr = new (std::nothrow)(schema::DependT);
     if (attr == nullptr) {
-      MS_LOG(ERROR) << "new primitiveT value failed";
+      MS_LOG(ERROR) << "attr is nullptr";
       return RET_ERROR;
     }
     this->primitive_->value.value = attr;

@@ -140,7 +140,7 @@ def test_rgb_hsv_pipeline():
     ]
     transforms1 = mindspore.dataset.transforms.py_transforms.Compose(transforms1)
     ds1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
-    ds1 = ds1.map(input_columns=["image"], operations=transforms1)
+    ds1 = ds1.map(operations=transforms1, input_columns=["image"])
 
     # Second dataset
     transforms2 = [
@@ -152,13 +152,13 @@ def test_rgb_hsv_pipeline():
     ]
     transform2 = mindspore.dataset.transforms.py_transforms.Compose(transforms2)
     ds2 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
-    ds2 = ds2.map(input_columns=["image"], operations=transform2)
+    ds2 = ds2.map(operations=transform2, input_columns=["image"])
 
     num_iter = 0
     for data1, data2 in zip(ds1.create_dict_iterator(num_epochs=1), ds2.create_dict_iterator(num_epochs=1)):
         num_iter += 1
-        ori_img = data1["image"]
-        cvt_img = data2["image"]
+        ori_img = data1["image"].asnumpy()
+        cvt_img = data2["image"].asnumpy()
         assert_allclose(ori_img.flatten(), cvt_img.flatten(), rtol=1e-5, atol=0)
         assert ori_img.shape == cvt_img.shape
 
