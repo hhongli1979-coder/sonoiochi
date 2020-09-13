@@ -209,6 +209,7 @@ TEST_F(NetworkTest, tuning_layer) {
   weight->data.resize(weight_size);
   std::copy(buf, buf + weight_size, weight->data.data());
   meta_graph->allTensors.emplace_back(std::move(weight));
+  delete [] buf;
   // tensor 3 - matmul
   auto input3 = std::make_unique<schema::TensorT>();
   input3->nodeType = schema::NodeType::NodeType_Parameter;
@@ -367,13 +368,13 @@ TEST_F(NetworkTest, tuning_layer) {
   ASSERT_NE(nullptr, model);
   meta_graph.reset();
   content = nullptr;
-  auto context = new lite::Context;
-  context->device_type_ = lite::DT_CPU;
-  context->cpu_bind_mode_ = lite::NO_BIND;
-  context->thread_num_ = 1;
+  lite::Context context;
+  context.device_type_ = lite::DT_CPU;
+  context.cpu_bind_mode_ = lite::NO_BIND;
+  context.thread_num_ = 1;
   auto session = new session::TrainSession();
   ASSERT_NE(nullptr, session);
-  session->Init(context);
+  session->Init(&context);
   auto ret = session->CompileGraph(model);
   ASSERT_EQ(lite::RET_OK, ret);
   session->train();
@@ -431,6 +432,7 @@ TEST_F(NetworkTest, tuning_layer) {
   auto error = lite::RelativeOutputError(outData, output_path);
   EXPECT_LT(error, 2e-3);
   MS_LOG(INFO) << "TuningLayer passed";
+  delete session;
 }
 
 int32_t fileIterator(mindspore::session::TrainSession *session, const std::string &path,
