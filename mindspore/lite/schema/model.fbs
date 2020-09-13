@@ -170,6 +170,7 @@ union PrimitiveType {
     AddFold,
     SquaredDifference,
     Flatten,
+    FlattenGrad,
     TupleGetItem,
     Div,
     Where,
@@ -197,6 +198,10 @@ union PrimitiveType {
     ToFormat,
     Proposal,
     Custom,
+    BlackBox,
+    NegGrad,
+    LogGrad,
+    BatchToSpaceND,
 }
 
 enum QuantType: int {

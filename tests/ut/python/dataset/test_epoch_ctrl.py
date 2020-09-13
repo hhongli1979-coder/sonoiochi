@@ -35,6 +35,7 @@ def diff_mse(in1, in2):
     mse = (np.square(in1.astype(float) / 255 - in2.astype(float) / 255)).mean()
     return mse * 100
 
+
 def test_cifar10():
     """
     dataset parameter
@@ -45,7 +46,7 @@ def test_cifar10():
     batch_size = 32
     limit_dataset = 100
     # apply dataset operations
-    data1 = ds.Cifar10Dataset(data_dir_10, limit_dataset)
+    data1 = ds.Cifar10Dataset(data_dir_10, num_samples=limit_dataset)
     data1 = data1.repeat(num_repeat)
     data1 = data1.batch(batch_size, True)
     num_epoch = 5
@@ -78,16 +79,16 @@ def test_decode_op():
     data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
 
     # Serialize and Load dataset requires using vision.Decode instead of vision.Decode().
-    data1 = data1.map(input_columns=["image"], operations=[vision.Decode(True)])
+    data1 = data1.map(operations=[vision.Decode(True)], input_columns=["image"])
 
     # Second dataset
     data2 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
 
     num_epoch = 5
     # iter1 will always assume there is a next epoch and never shutdown.
-    iter1 = data1.create_dict_iterator()
+    iter1 = data1.create_dict_iterator(output_numpy=True)
     # iter 2 will stop and shutdown pipeline after num_epoch
-    iter2 = data2.create_dict_iterator(num_epoch)
+    iter2 = data2.create_dict_iterator(num_epoch, output_numpy=True)
     for _ in range(num_epoch):
         i = 0
         for item1, item2 in itertools.zip_longest(iter1, iter2):
@@ -134,10 +135,11 @@ def test_generator_dict_0():
 
     i = 0
     # create the iterator inside the loop declaration
-    for item in data1.create_dict_iterator(num_epochs=1):  # each data is a dictionary
+    for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):  # each data is a dictionary
         golden = np.array([i])
         np.testing.assert_array_equal(item["data"], golden)
         i = i + 1
+
 
 def test_generator_dict_1():
     """
@@ -152,11 +154,12 @@ def test_generator_dict_1():
         i = 0
         # BAD. Do not create iterator every time inside.
         # Create iterator outside the epoch for loop.
-        for item in data1.create_dict_iterator(num_epochs=1):  # each data is a dictionary
+        for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):  # each data is a dictionary
             golden = np.array([i])
             np.testing.assert_array_equal(item["data"], golden)
             i = i + 1
         assert i == 64
+
 
 def test_generator_dict_2():
     """
@@ -171,7 +174,7 @@ def test_generator_dict_2():
         i = 0
         for item in iter1:  # each data is a dictionary
             golden = np.array([i])
-            np.testing.assert_array_equal(item["data"], golden)
+            np.testing.assert_array_equal(item["data"].asnumpy(), golden)
             i = i + 1
         assert i == 64
 
@@ -179,6 +182,7 @@ def test_generator_dict_2():
     item1 = iter1.__next__()
     assert item1
     # rely on garbage collector to destroy iter1
+
 
 def test_generator_dict_3():
     """
@@ -193,7 +197,7 @@ def test_generator_dict_3():
         i = 0
         for item in iter1:  # each data is a dictionary
             golden = np.array([i])
-            np.testing.assert_array_equal(item["data"], golden)
+            np.testing.assert_array_equal(item["data"].asnumpy(), golden)
             i = i + 1
         assert i == 64
     # optional
@@ -217,7 +221,7 @@ def test_generator_dict_4():
         i = 0
         for item in iter1:  # each data is a dictionary
             golden = np.array([i])
-            np.testing.assert_array_equal(item["data"], golden)
+            np.testing.assert_array_equal(item["data"].asnumpy(), golden)
             i = i + 1
         assert i == 64
 
@@ -225,6 +229,7 @@ def test_generator_dict_4():
         iter1.__next__()
     err_msg = "EOF buffer encountered. Users try to fetch data beyond the specified number of epochs."
     assert err_msg in str(info.value)
+
 
 def test_generator_dict_4_1():
     """
@@ -235,7 +240,7 @@ def test_generator_dict_4_1():
     # apply dataset operations
     data1 = ds.GeneratorDataset(generator_1d, ["data"])
     # epoch ctrl op will not be injected if num_epochs is 1.
-    iter1 = data1.create_dict_iterator(num_epochs=1)
+    iter1 = data1.create_dict_iterator(num_epochs=1, output_numpy=True)
     for _ in range(1):
         i = 0
         for item in iter1:  # each data is a dictionary
@@ -248,6 +253,7 @@ def test_generator_dict_4_1():
         iter1.__next__()
     err_msg = "EOF buffer encountered. Users try to fetch data beyond the specified number of epochs."
     assert err_msg in str(info.value)
+
 
 def test_generator_dict_4_2():
     """
@@ -260,7 +266,7 @@ def test_generator_dict_4_2():
     # repeat will not be injected when num repeat is 1.
     data1 = data1.repeat(1)
     # epoch ctrl op will not be injected if num_epochs is 1.
-    iter1 = data1.create_dict_iterator(num_epochs=1)
+    iter1 = data1.create_dict_iterator(num_epochs=1, output_numpy=True)
     for _ in range(1):
         i = 0
         for item in iter1:  # each data is a dictionary
@@ -274,6 +280,7 @@ def test_generator_dict_4_2():
     err_msg = "EOF buffer encountered. Users try to fetch data beyond the specified number of epochs."
     assert err_msg in str(info.value)
 
+
 def test_generator_dict_5():
     """
     test generator dict 5
@@ -282,7 +289,7 @@ def test_generator_dict_5():
 
     # apply dataset operations
     data1 = ds.GeneratorDataset(generator_1d, ["data"])
-    iter1 = data1.create_dict_iterator(num_epochs=11)
+    iter1 = data1.create_dict_iterator(num_epochs=11, output_numpy=True)
     for _ in range(10):
         i = 0
         for item in iter1:  # each data is a dictionary
@@ -305,6 +312,7 @@ def test_generator_dict_5():
     err_msg = "EOF buffer encountered. Users try to fetch data beyond the specified number of epochs."
     assert err_msg in str(info.value)
 
+
 # Test tuple iterator
 
 def test_generator_tuple_0():
@@ -318,10 +326,11 @@ def test_generator_tuple_0():
 
     i = 0
     # create the iterator inside the loop declaration
-    for item in data1.create_tuple_iterator(num_epochs=1):  # each data is a dictionary
+    for item in data1.create_tuple_iterator(num_epochs=1, output_numpy=True):  # each data is a dictionary
         golden = np.array([i])
         np.testing.assert_array_equal(item[0], golden)
         i = i + 1
+
 
 def test_generator_tuple_1():
     """
@@ -336,11 +345,12 @@ def test_generator_tuple_1():
         i = 0
         # BAD. Do not create iterator every time inside.
         # Create iterator outside the epoch for loop.
-        for item in data1.create_tuple_iterator(num_epochs=1):  # each data is a dictionary
+        for item in data1.create_tuple_iterator(num_epochs=1, output_numpy=True):  # each data is a dictionary
             golden = np.array([i])
             np.testing.assert_array_equal(item[0], golden)
             i = i + 1
         assert i == 64
+
 
 def test_generator_tuple_2():
     """
@@ -350,7 +360,7 @@ def test_generator_tuple_2():
 
     # apply dataset operations
     data1 = ds.GeneratorDataset(generator_1d, ["data"])
-    iter1 = data1.create_tuple_iterator()
+    iter1 = data1.create_tuple_iterator(output_numpy=True)
     for _ in range(10):
         i = 0
         for item in iter1:  # each data is a dictionary
@@ -364,6 +374,7 @@ def test_generator_tuple_2():
     assert item1
     # rely on garbage collector to destroy iter1
 
+
 def test_generator_tuple_3():
     """
     test generator tuple 3
@@ -372,7 +383,7 @@ def test_generator_tuple_3():
 
     # apply dataset operations
     data1 = ds.GeneratorDataset(generator_1d, ["data"])
-    iter1 = data1.create_tuple_iterator()
+    iter1 = data1.create_tuple_iterator(output_numpy=True)
     for _ in range(10):
         i = 0
         for item in iter1:  # each data is a dictionary
@@ -396,7 +407,7 @@ def test_generator_tuple_4():
 
     # apply dataset operations
     data1 = ds.GeneratorDataset(generator_1d, ["data"])
-    iter1 = data1.create_tuple_iterator(num_epochs=10)
+    iter1 = data1.create_tuple_iterator(num_epochs=10, output_numpy=True)
     for _ in range(10):
         i = 0
         for item in iter1:  # each data is a dictionary
@@ -419,7 +430,7 @@ def test_generator_tuple_5():
 
     # apply dataset operations
     data1 = ds.GeneratorDataset(generator_1d, ["data"])
-    iter1 = data1.create_tuple_iterator(num_epochs=11)
+    iter1 = data1.create_tuple_iterator(num_epochs=11, output_numpy=True)
     for _ in range(10):
         i = 0
         for item in iter1:  # each data is a dictionary
@@ -442,6 +453,7 @@ def test_generator_tuple_5():
     err_msg = "EOF buffer encountered. Users try to fetch data beyond the specified number of epochs."
     assert err_msg in str(info.value)
 
+
 # Test with repeat
 def test_generator_tuple_repeat_1():
     """
@@ -452,7 +464,7 @@ def test_generator_tuple_repeat_1():
     # apply dataset operations
     data1 = ds.GeneratorDataset(generator_1d, ["data"])
     data1 = data1.repeat(2)
-    iter1 = data1.create_tuple_iterator(num_epochs=11)
+    iter1 = data1.create_tuple_iterator(num_epochs=11, output_numpy=True)
     for _ in range(10):
         i = 0
         for item in iter1:  # each data is a dictionary
@@ -487,7 +499,7 @@ def test_generator_tuple_repeat_repeat_1():
     data1 = ds.GeneratorDataset(generator_1d, ["data"])
     data1 = data1.repeat(2)
     data1 = data1.repeat(3)
-    iter1 = data1.create_tuple_iterator(num_epochs=11)
+    iter1 = data1.create_tuple_iterator(num_epochs=11, output_numpy=True)
     for _ in range(10):
         i = 0
         for item in iter1:  # each data is a dictionary
@@ -521,7 +533,7 @@ def test_generator_tuple_repeat_repeat_2():
     data1 = ds.GeneratorDataset(generator_1d, ["data"])
     data1 = data1.repeat(2)
     data1 = data1.repeat(3)
-    iter1 = data1.create_tuple_iterator()
+    iter1 = data1.create_tuple_iterator(output_numpy=True)
     for _ in range(10):
         i = 0
         for item in iter1:  # each data is a dictionary
@@ -536,6 +548,7 @@ def test_generator_tuple_repeat_repeat_2():
         iter1.__next__()
     assert "object has no attribute 'depipeline'" in str(info.value)
 
+
 def test_generator_tuple_repeat_repeat_3():
     """
     test generator tuple repeat repeat 3
@@ -546,7 +559,7 @@ def test_generator_tuple_repeat_repeat_3():
     data1 = ds.GeneratorDataset(generator_1d, ["data"])
     data1 = data1.repeat(2)
     data1 = data1.repeat(3)
-    iter1 = data1.create_tuple_iterator()
+    iter1 = data1.create_tuple_iterator(output_numpy=True)
     for _ in range(10):
         i = 0
         for item in iter1:  # each data is a dictionary
@@ -576,7 +589,7 @@ def test_generator_tuple_infinite_repeat_repeat_1():
     data1 = ds.GeneratorDataset(generator_1d, ["data"])
     data1 = data1.repeat()
     data1 = data1.repeat(3)
-    iter1 = data1.create_tuple_iterator(num_epochs=11)
+    iter1 = data1.create_tuple_iterator(num_epochs=11, output_numpy=True)
 
     i = 0
     for item in iter1:  # each data is a dictionary
@@ -599,7 +612,7 @@ def test_generator_tuple_infinite_repeat_repeat_2():
     data1 = ds.GeneratorDataset(generator_1d, ["data"])
     data1 = data1.repeat(3)
     data1 = data1.repeat()
-    iter1 = data1.create_tuple_iterator(num_epochs=11)
+    iter1 = data1.create_tuple_iterator(num_epochs=11, output_numpy=True)
 
     i = 0
     for item in iter1:  # each data is a dictionary
@@ -622,7 +635,7 @@ def test_generator_tuple_infinite_repeat_repeat_3():
     data1 = ds.GeneratorDataset(generator_1d, ["data"])
     data1 = data1.repeat()
     data1 = data1.repeat()
-    iter1 = data1.create_tuple_iterator(num_epochs=11)
+    iter1 = data1.create_tuple_iterator(num_epochs=11, output_numpy=True)
 
     i = 0
     for item in iter1:  # each data is a dictionary
@@ -645,7 +658,7 @@ def test_generator_tuple_infinite_repeat_repeat_4():
     data1 = ds.GeneratorDataset(generator_1d, ["data"])
     data1 = data1.repeat()
     data1 = data1.repeat()
-    iter1 = data1.create_tuple_iterator()
+    iter1 = data1.create_tuple_iterator(output_numpy=True)
 
     i = 0
     for item in iter1:  # each data is a dictionary
@@ -667,7 +680,7 @@ def test_generator_reusedataset():
     # apply dataset operations
     data1 = ds.GeneratorDataset(generator_1d, ["data"])
     data1 = data1.repeat(2)
-    iter1 = data1.create_tuple_iterator()
+    iter1 = data1.create_tuple_iterator(output_numpy=True)
     for _ in range(10):
         i = 0
         for item in iter1:  # each data is a dictionary
@@ -677,7 +690,7 @@ def test_generator_reusedataset():
         assert i == 64 * 2
 
     data1 = data1.repeat(3)
-    iter1 = data1.create_tuple_iterator()
+    iter1 = data1.create_tuple_iterator(output_numpy=True)
     for _ in range(5):
         i = 0
         for item in iter1:  # each data is a dictionary
@@ -687,7 +700,7 @@ def test_generator_reusedataset():
         assert i == 64 * 2 * 3
 
     data1 = data1.batch(2)
-    iter1 = data1.create_dict_iterator()
+    iter1 = data1.create_dict_iterator(output_numpy=True)
     for _ in range(5):
         i = 0
         sample = 0

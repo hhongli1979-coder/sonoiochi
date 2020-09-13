@@ -20,6 +20,7 @@
 #include <set>
 #include <string>
 #include <list>
+
 #include "base/core_ops.h"
 #include "ir/tensor.h"
 #include "ir/anf.h"
@@ -33,15 +34,14 @@
 #include "runtime/device/kernel_adjust.h"
 #include "runtime/device/ascend/ascend_stream_assign.h"
 #include "backend/session/anf_runtime_algorithm.h"
-#include "debug/anf_ir_dump.h"
-#include "debug/dump_proto.h"
 #include "utils/ms_utils.h"
 #include "backend/optimizer/common/helper.h"
 #include "runtime/device/kernel_runtime_manager.h"
 #include "utils/config_manager.h"
-#include "utils/base_ref_extends.h"
 #include "debug/tensor_load.h"
 #include "backend/optimizer/graph_kernel/basic_ops_fusion.h"
+#include "debug/anf_ir_dump.h"
+#include "debug/dump_proto.h"
 
 namespace mindspore {
 namespace session {
@@ -605,16 +605,18 @@ void AscendSession::LoadTensor(const std::shared_ptr<KernelGraph> &kernel_graph)
   MS_LOG(INFO) << "Start!";
   MS_EXCEPTION_IF_NULL(kernel_graph);
 #ifdef ENABLE_DEBUGGER
-  auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id_);
-  MS_EXCEPTION_IF_NULL(runtime_instance);
-  DebugServices *debug_services = debugger_->debug_services();
-  TensorLoader *tensor_loader = debug_services->tensor_loader();
-  // TensorData will be freed up here
-  tensor_loader->EmptyTensor();
-  uint32_t iter_num = tensor_loader->GetIterNum();
-  tensor_loader->set_iter_num(++iter_num);
-  (void)runtime_instance->LoadData(kernel_graph.get(), debugger_.get());
-  tensor_loader->EmptyPrevTensor();
+  if (debugger_->DebuggerBackendEnabled()) {
+    auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id_);
+    MS_EXCEPTION_IF_NULL(runtime_instance);
+    DebugServices *debug_services = debugger_->debug_services();
+    TensorLoader *tensor_loader = debug_services->tensor_loader();
+    // TensorData will be freed up here
+    tensor_loader->EmptyTensor();
+    uint32_t iter_num = tensor_loader->GetIterNum();
+    tensor_loader->set_iter_num(++iter_num);
+    (void)runtime_instance->LoadData(kernel_graph.get(), debugger_.get());
+    tensor_loader->EmptyPrevTensor();
+  }
 #endif
   MS_LOG(INFO) << "Finish!";
 }
