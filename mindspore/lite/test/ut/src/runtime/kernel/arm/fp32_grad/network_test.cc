@@ -463,6 +463,7 @@ int32_t runEffNet(mindspore::lite::LiteSession *session, const std::string &in, 
   auto input_data = reinterpret_cast<float *>(in_buf);
   // ASSERT_EQ(input_size, inTensor->Size());
   std::copy(input_data, input_data + inTensor->ElementsNum(), data);
+  delete [] in_buf;
 
   // execute network
   session->RunGraph();
@@ -545,6 +546,7 @@ TEST_F(NetworkTest, efficient_net) {
   ASSERT_EQ(res, 0);
   delete model;
   delete session;
+  delete context;
 }
 
 }  // namespace mindspore
