@@ -64,6 +64,7 @@ void Conv2DGradInput::SetHasBias(bool has_bias) { this->primitive_->value.AsConv
 void Conv2DGradInput::SetActivationType(int activation_type) {
   this->primitive_->value.AsConv2DGradInput()->activationType = (schema::ActivationType)activation_type;
 }
+
 int Conv2DGradInput::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) {
   if (this->primitive_ == nullptr) {
     this->primitive_ = new (std::nothrow) schema::PrimitiveT;
@@ -84,7 +85,7 @@ int Conv2DGradInput::UnPackAttr(const Primitive &prim, const std::vector<AnfNode
       MS_LOG(ERROR) << "new primitiveT value failed";
       return RET_ERROR;
     }
-    attr->group =  GetValue<int>(prim.GetAttr("group"));
+    attr->group = GetValue<int>(prim.GetAttr("group"));
     auto format = GetValue<std::string>(prim.GetAttr("data_format"));
     if (format == "NCHW") {
       attr->format = schema::Format_NCHW;
@@ -176,7 +177,7 @@ int Conv2DGradInput::GetActivationType() const {
 
 #endif
 
-int Conv2DGradInput::InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) {
+int Conv2DGradInput::InferShape(std::vector<Tensor *> inputs, std::vector<Tensor *> outputs) {
   if (3 != inputs.size()) {
     MS_LOG(ERROR) << "Conv2d Grad Input should have 3 inputs";
     return RET_ERROR;
@@ -191,7 +192,7 @@ int Conv2DGradInput::InferShape(std::vector<tensor::Tensor *> inputs, std::vecto
   MS_ASSERT(out != nullptr);
 
   std::vector<int> output_shape;
-  int *out_shape = reinterpret_cast<int *>(in->Data());
+  int *out_shape = reinterpret_cast<int *>(in->MutableData());
   int new_size = in->ElementsNum();
   if (in0->GetFormat() == in->GetFormat()) {
     for (int i = 0; i < new_size; i++) output_shape.push_back(out_shape[i]);

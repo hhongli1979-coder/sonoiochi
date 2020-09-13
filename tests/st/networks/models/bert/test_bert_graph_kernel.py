@@ -92,12 +92,12 @@ def me_de_train_dataset():
                                                                 "next_sentence_labels", "masked_lm_positions",
                                                                 "masked_lm_ids", "masked_lm_weights"], shuffle=False)
     type_cast_op = C.TypeCast(mstype.int32)
-    ds = ds.map(input_columns="masked_lm_ids", operations=type_cast_op)
-    ds = ds.map(input_columns="masked_lm_positions", operations=type_cast_op)
-    ds = ds.map(input_columns="next_sentence_labels", operations=type_cast_op)
-    ds = ds.map(input_columns="segment_ids", operations=type_cast_op)
-    ds = ds.map(input_columns="input_mask", operations=type_cast_op)
-    ds = ds.map(input_columns="input_ids", operations=type_cast_op)
+    ds = ds.map(operations=type_cast_op, input_columns="masked_lm_ids")
+    ds = ds.map(operations=type_cast_op, input_columns="masked_lm_positions")
+    ds = ds.map(operations=type_cast_op, input_columns="next_sentence_labels")
+    ds = ds.map(operations=type_cast_op, input_columns="segment_ids")
+    ds = ds.map(operations=type_cast_op, input_columns="input_mask")
+    ds = ds.map(operations=type_cast_op, input_columns="input_ids")
     # apply batch operations
     batch_size = int(os.getenv('BATCH_SIZE', '16'))
     ds = ds.batch(batch_size, drop_remainder=True)
@@ -173,22 +173,22 @@ def test_bert_tdt():
     netwithloss.init_parameters_data()
     params = netwithloss.trainable_params()
     for param in params:
-        value = param.default_input
+        value = param.data
         name = param.name
         if isinstance(value, Tensor):
             if name.split('.')[-1] in ['weight']:
                 if name.split('.')[-3] in ['cls2']:
                     logger.info("***************** BERT param name is 1 {}".format(name))
-                    param.default_input = weight_variable(value.asnumpy().shape)
+                    param.set_data(weight_variable(value.asnumpy().shape))
                 else:
                     logger.info("***************** BERT param name is 2 {}".format(name))
                     tempshape = value.asnumpy().shape
                     shape = (tempshape[1], tempshape[0])
                     weight_value = weight_variable(shape).asnumpy()
-                    param.default_input = Tensor(np.transpose(weight_value, [1, 0]))
+                    param.set_data(Tensor(np.transpose(weight_value, [1, 0])))
             else:
                 logger.info("***************** BERT param name is 3 {}".format(name))
-                param.default_input = weight_variable(value.asnumpy().shape)
+                param.set_data(weight_variable(value.asnumpy().shape))
     model.train(1, ds, callbacks=callback, dataset_sink_mode=False)
 
     # assertion occurs while the loss value, overflow state or loss_scale value is wrong

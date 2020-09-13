@@ -60,7 +60,7 @@ namespace {
 constexpr int kStackOutputNum = 1;
 constexpr int kStackMinInputNum = 1;
 }  // namespace
-int Stack::InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) {
+int Stack::InferShape(std::vector<Tensor *> inputs, std::vector<Tensor *> outputs) {
   MS_ASSERT(this->primitive_ != nullptr);
   if (outputs.size() != kStackOutputNum) {
     MS_LOG(ERROR) << "Invalid output size:" << outputs.size();
@@ -80,7 +80,7 @@ int Stack::InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::
   auto input_shape = input->shape();
 
   std::vector<int32_t> output_shape = input_shape;
-  auto axis = GetAxis() < 0 ? GetAxis() + input_shape.size() : GetAxis();
+  auto axis = GetAxis() < 0 ? GetAxis() + input_shape.size() + 1 : GetAxis();
   if (axis < 0 || axis > input_shape.size()) {
     MS_LOG(ERROR) << "Invalid axis " << GetAxis();
     return RET_PARAM_INVALID;

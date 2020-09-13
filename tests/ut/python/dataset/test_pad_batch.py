@@ -62,7 +62,7 @@ def test_batch_padding_01():
     data1 = ds.GeneratorDataset((lambda: gen_2cols(2)), ["col1d", "col2d"])
     data1 = data1.batch(batch_size=2, drop_remainder=False, pad_info={"col2d": ([2, 2], -2), "col1d": ([2], -1)})
     data1 = data1.repeat(2)
-    for data in data1.create_dict_iterator(num_epochs=1):
+    for data in data1.create_dict_iterator(num_epochs=1, output_numpy=True):
         np.testing.assert_array_equal([[0, -1], [1, -1]], data["col1d"])
         np.testing.assert_array_equal([[[100, -2], [200, -2]], [[101, -2], [201, -2]]], data["col2d"])
 
@@ -71,7 +71,7 @@ def test_batch_padding_02():
     data1 = ds.GeneratorDataset((lambda: gen_2cols(2)), ["col1d", "col2d"])
     data1 = data1.batch(batch_size=2, drop_remainder=False, pad_info={"col2d": ([1, 2], -2)})
     data1 = data1.repeat(2)
-    for data in data1.create_dict_iterator(num_epochs=1):
+    for data in data1.create_dict_iterator(num_epochs=1, output_numpy=True):
         np.testing.assert_array_equal([[0], [1]], data["col1d"])
         np.testing.assert_array_equal([[[100, -2]], [[101, -2]]], data["col2d"])
 
@@ -81,7 +81,7 @@ def test_batch_padding_03():
     data1 = data1.batch(batch_size=2, drop_remainder=False, pad_info={"col": (None, -1)})  # pad automatically
     data1 = data1.repeat(2)
     res = dict()
-    for ind, data in enumerate(data1.create_dict_iterator(num_epochs=1)):
+    for ind, data in enumerate(data1.create_dict_iterator(num_epochs=1, output_numpy=True)):
         res[ind] = data["col"].copy()
     np.testing.assert_array_equal(res[0], [[0, -1], [0, 1]])
     np.testing.assert_array_equal(res[1], [[0, 1, 2, -1], [0, 1, 2, 3]])
@@ -93,7 +93,7 @@ def test_batch_padding_04():
     data1 = ds.GeneratorDataset((lambda: gen_var_cols(2)), ["col1", "col2"])
     data1 = data1.batch(batch_size=2, drop_remainder=False, pad_info={})  # pad automatically
     data1 = data1.repeat(2)
-    for data in data1.create_dict_iterator(num_epochs=1):
+    for data in data1.create_dict_iterator(num_epochs=1, output_numpy=True):
         np.testing.assert_array_equal(data["col1"], [[0, 0], [0, 1]])
         np.testing.assert_array_equal(data["col2"], [[100, 0], [100, 101]])
 
@@ -102,7 +102,7 @@ def test_batch_padding_05():
     data1 = ds.GeneratorDataset((lambda: gen_var_cols_2d(3)), ["col1", "col2"])
     data1 = data1.batch(batch_size=3, drop_remainder=False,
                         pad_info={"col2": ([2, None], -2), "col1": (None, -1)})  # pad automatically
-    for data in data1.create_dict_iterator(num_epochs=1):
+    for data in data1.create_dict_iterator(num_epochs=1, output_numpy=True):
         np.testing.assert_array_equal(data["col1"], [[[0, -1, -1]], [[0, 1, -1]], [[0, 1, 2]]])
         np.testing.assert_array_equal(data["col2"], [[[100, -2, -2], [-2, -2, -2]], [[100, 101, -2], [-2, -2, -2]],
                                                      [[100, 101, 102], [-2, -2, -2]]])
@@ -127,7 +127,7 @@ def batch_padding_performance_1d():
     cifar10_dir = "../data/dataset/testCifar10Data"
     data1 = ds.Cifar10Dataset(cifar10_dir, shuffle=False)  # shape = [32,32,3]
     data1 = data1.repeat(24)
-    data1 = data1.map(input_columns="image", operations=(lambda x: x.reshape(-1)))
+    data1 = data1.map(operations=(lambda x: x.reshape(-1)), input_columns="image")
     pad_info = {"image": ([3888], 0)}  # 3888 =36*36*3
     # pad_info = None
     data1 = data1.batch(batch_size=24, drop_remainder=True, pad_info=pad_info)
@@ -144,7 +144,7 @@ def batch_pyfunc_padding_3d():
     data1 = ds.Cifar10Dataset(cifar10_dir, shuffle=False)  # shape = [32,32,3]
     data1 = data1.repeat(24)
     # pad_info = {"image": ([36, 36, 3], 0)}
-    data1 = data1.map(input_columns="image", operations=(lambda x: np.pad(x, ((0, 4), (0, 4), (0, 0)))),
+    data1 = data1.map(operations=(lambda x: np.pad(x, ((0, 4), (0, 4), (0, 0)))), input_columns="image",
                       python_multiprocessing=False)
     data1 = data1.batch(batch_size=24, drop_remainder=True)
     start_time = time.time()
@@ -159,8 +159,8 @@ def batch_pyfunc_padding_1d():
     cifar10_dir = "../data/dataset/testCifar10Data"
     data1 = ds.Cifar10Dataset(cifar10_dir, shuffle=False)  # shape = [32,32,3]
     data1 = data1.repeat(24)
-    data1 = data1.map(input_columns="image", operations=(lambda x: x.reshape(-1)))
-    data1 = data1.map(input_columns="image", operations=(lambda x: np.pad(x, (0, 816))), python_multiprocessing=False)
+    data1 = data1.map(operations=(lambda x: x.reshape(-1)), input_columns="image")
+    data1 = data1.map(operations=(lambda x: np.pad(x, (0, 816))), input_columns="image", python_multiprocessing=False)
     data1 = data1.batch(batch_size=24, drop_remainder=True)
     start_time = time.time()
     num_batches = 0
@@ -176,20 +176,20 @@ def test_pad_via_map():
 
     def pad_map_config():
         data1 = ds.Cifar10Dataset(cifar10_dir, shuffle=False, num_samples=1000)  # shape = [32,32,3]
-        data1 = data1.map(input_columns="image", operations=(lambda x: x.reshape(-1)))  # reshape to 1d
-        data1 = data1.map(input_columns="image", operations=(lambda x: np.pad(x, (0, 816))))
+        data1 = data1.map(operations=(lambda x: x.reshape(-1)), input_columns="image")  # reshape to 1d
+        data1 = data1.map(operations=(lambda x: np.pad(x, (0, 816))), input_columns="image")
         data1 = data1.batch(batch_size=25, drop_remainder=True)
         res = []
-        for data in data1.create_dict_iterator(num_epochs=1):
+        for data in data1.create_dict_iterator(num_epochs=1, output_numpy=True):
             res.append(data["image"])
         return res
 
     def pad_batch_config():
         data2 = ds.Cifar10Dataset(cifar10_dir, shuffle=False, num_samples=1000)  # shape = [32,32,3]
-        data2 = data2.map(input_columns="image", operations=(lambda x: x.reshape(-1)))  # reshape to 1d
+        data2 = data2.map(operations=(lambda x: x.reshape(-1)), input_columns="image")  # reshape to 1d
         data2 = data2.batch(batch_size=25, drop_remainder=True, pad_info={"image": ([3888], 0)})
         res = []
-        for data in data2.create_dict_iterator(num_epochs=1):
+        for data in data2.create_dict_iterator(num_epochs=1, output_numpy=True):
             res.append(data["image"])
         return res
 

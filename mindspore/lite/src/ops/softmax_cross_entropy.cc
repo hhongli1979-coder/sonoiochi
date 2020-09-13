@@ -24,7 +24,6 @@ std::vector<int> SoftmaxCrossEntropy::GetAxis() const { return this->primitive_-
 void SoftmaxCrossEntropy::SetAxis(const std::vector<int> &axis) {
   this->primitive_->value.AsSoftmaxCrossEntropy()->axis = axis;
 }
-
 int SoftmaxCrossEntropy::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) {
   if (this->primitive_ == nullptr) {
     this->primitive_ = new (std::nothrow) schema::PrimitiveT;
@@ -81,7 +80,7 @@ int SoftmaxCrossEntropy::UnPackToFlatBuilder(const schema::Primitive *primitive,
 }
 #endif
 
-int SoftmaxCrossEntropy::InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) {
+int SoftmaxCrossEntropy::InferShape(std::vector<Tensor *> inputs, std::vector<Tensor *> outputs) {
   if (1 > outputs.size()) {
     MS_LOG(ERROR) << "SoftmaxCrossEntropy should have at least one output";
     return RET_ERROR;

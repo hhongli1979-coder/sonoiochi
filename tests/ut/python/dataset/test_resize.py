@@ -42,12 +42,13 @@ def test_resize_op(plot=False):
         resize_op = vision.Resize(size)
 
         # apply map operations on images
-        data1 = data1.map(input_columns=["image"], operations=decode_op)
+        data1 = data1.map(operations=decode_op, input_columns=["image"])
 
-        data2 = data1.map(input_columns=["image"], operations=resize_op)
+        data2 = data1.map(operations=resize_op, input_columns=["image"])
         image_original = []
         image_resized = []
-        for item1, item2 in zip(data1.create_dict_iterator(num_epochs=1), data2.create_dict_iterator(num_epochs=1)):
+        for item1, item2 in zip(data1.create_dict_iterator(num_epochs=1, output_numpy=True),
+                                data2.create_dict_iterator(num_epochs=1, output_numpy=True)):
             image_1 = item1["image"]
             image_2 = item2["image"]
             image_original.append(image_1)
@@ -72,14 +73,15 @@ def test_resize_md5(plot=False):
         data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
         decode_op = vision.Decode()
         resize_op = vision.Resize(size)
-        data1 = data1.map(input_columns=["image"], operations=decode_op)
-        data2 = data1.map(input_columns=["image"], operations=resize_op)
+        data1 = data1.map(operations=decode_op, input_columns=["image"])
+        data2 = data1.map(operations=resize_op, input_columns=["image"])
         image_original = []
         image_resized = []
         # Compare with expected md5 from images
         save_and_check_md5(data1, filename, generate_golden=GENERATE_GOLDEN)
 
-        for item1, item2 in zip(data1.create_dict_iterator(num_epochs=1), data2.create_dict_iterator(num_epochs=1)):
+        for item1, item2 in zip(data1.create_dict_iterator(num_epochs=1, output_numpy=True),
+                                data2.create_dict_iterator(num_epochs=1, output_numpy=True)):
             image_1 = item1["image"]
             image_2 = item2["image"]
             image_original.append(image_1)

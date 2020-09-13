@@ -41,7 +41,7 @@ def test_five_crop_op(plot=False):
         vision.ToTensor(),
     ]
     transform_1 = mindspore.dataset.transforms.py_transforms.Compose(transforms_1)
-    data1 = data1.map(input_columns=["image"], operations=transform_1)
+    data1 = data1.map(operations=transform_1, input_columns=["image"])
 
     # Second dataset
     data2 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
@@ -51,10 +51,11 @@ def test_five_crop_op(plot=False):
         lambda images: np.stack([vision.ToTensor()(image) for image in images])  # 4D stack of 5 images
     ]
     transform_2 = mindspore.dataset.transforms.py_transforms.Compose(transforms_2)
-    data2 = data2.map(input_columns=["image"], operations=transform_2)
+    data2 = data2.map(operations=transform_2, input_columns=["image"])
 
     num_iter = 0
-    for item1, item2 in zip(data1.create_dict_iterator(num_epochs=1), data2.create_dict_iterator(num_epochs=1)):
+    for item1, item2 in zip(data1.create_dict_iterator(num_epochs=1, output_numpy=True),
+                            data2.create_dict_iterator(num_epochs=1, output_numpy=True)):
         num_iter += 1
         image_1 = (item1["image"].transpose(1, 2, 0) * 255).astype(np.uint8)
         image_2 = item2["image"]
@@ -85,7 +86,7 @@ def test_five_crop_error_msg():
         vision.ToTensor()
     ]
     transform = mindspore.dataset.transforms.py_transforms.Compose(transforms)
-    data = data.map(input_columns=["image"], operations=transform)
+    data = data.map(operations=transform, input_columns=["image"])
 
     with pytest.raises(RuntimeError) as info:
         for _ in data:
@@ -110,7 +111,7 @@ def test_five_crop_md5():
         lambda images: np.stack([vision.ToTensor()(image) for image in images])  # 4D stack of 5 images
     ]
     transform = mindspore.dataset.transforms.py_transforms.Compose(transforms)
-    data = data.map(input_columns=["image"], operations=transform)
+    data = data.map(operations=transform, input_columns=["image"])
     # Compare with expected md5 from images
     filename = "five_crop_01_result.npz"
     save_and_check_md5(data, filename, generate_golden=GENERATE_GOLDEN)

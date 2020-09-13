@@ -17,22 +17,21 @@
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_NNACL_FP32_SPACE_TO_BATCH_H_
 #include "nnacl/op_base.h"
 
-#define SPACE_TO_BATCH_BLOCK_SIZES_SIZE 2
-#define SPACE_TO_BATCH_PADDINGS_SIZE 4
-
 typedef struct SpaceToBatchParameter {
   OpParameter op_parameter_;
   bool need_paddings_;
   int block_sizes_[4];
   int paddings_[4];
+  int input_shape_[4];
+  int output_shape_[4];
+  int padded_in_shape_[4];
+  int padded_input_element_num;
 } SpaceToBatchParameter;
 #ifdef __cplusplus
 extern "C" {
 #endif
-void DoSpaceToBatchNHWC(const float *input, float *output, SpaceToBatchParameter *param, int *in_shape,
-                        int *out_shape);
-void DoSpaceToBatchPaddingNHWC(const float *input, float *output, int *in_shape, int *padding, int *out_shape,
-                               const float *pedding_h_data, const float *pedding_w_data);
+void DoSpaceToBatchNHWC(const float *input, float *output, int *block_sizes, int *in_shape, int *out_shape);
+void DoSpaceToBatchPaddingNHWC(const float *input, float *output, int *in_shape, int *padding, int *out_shape);
 #ifdef __cplusplus
 }
 #endif

@@ -17,7 +17,7 @@ Testing RandomApply op in DE
 """
 import numpy as np
 import mindspore.dataset as ds
-import mindspore.dataset.transforms.py_transforms
+import mindspore.dataset.transforms.py_transforms as py_transforms
 import mindspore.dataset.vision.py_transforms as py_vision
 from mindspore import log as logger
 from util import visualize_list, config_get_set_seed, \
@@ -38,27 +38,28 @@ def test_random_apply_op(plot=False):
     transforms_list = [py_vision.CenterCrop(64), py_vision.RandomRotation(30)]
     transforms1 = [
         py_vision.Decode(),
-        py_vision.RandomApply(transforms_list, prob=0.6),
+        py_transforms.RandomApply(transforms_list, prob=0.6),
         py_vision.ToTensor()
     ]
-    transform1 = mindspore.dataset.transforms.py_transforms.Compose(transforms1)
+    transform1 = py_transforms.Compose(transforms1)
 
     transforms2 = [
         py_vision.Decode(),
         py_vision.ToTensor()
     ]
-    transform2 = mindspore.dataset.transforms.py_transforms.Compose(transforms2)
+    transform2 = py_transforms.Compose(transforms2)
 
     #  First dataset
     data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
-    data1 = data1.map(input_columns=["image"], operations=transform1)
+    data1 = data1.map(operations=transform1, input_columns=["image"])
     #  Second dataset
     data2 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
-    data2 = data2.map(input_columns=["image"], operations=transform2)
+    data2 = data2.map(operations=transform2, input_columns=["image"])
 
     image_apply = []
     image_original = []
-    for item1, item2 in zip(data1.create_dict_iterator(num_epochs=1), data2.create_dict_iterator(num_epochs=1)):
+    for item1, item2 in zip(data1.create_dict_iterator(num_epochs=1, output_numpy=True),
+                            data2.create_dict_iterator(num_epochs=1, output_numpy=True)):
         image1 = (item1["image"].transpose(1, 2, 0) * 255).astype(np.uint8)
         image2 = (item2["image"].transpose(1, 2, 0) * 255).astype(np.uint8)
         image_apply.append(image1)
@@ -79,14 +80,14 @@ def test_random_apply_md5():
     transforms = [
         py_vision.Decode(),
         # Note: using default value "prob=0.5"
-        py_vision.RandomApply(transforms_list),
+        py_transforms.RandomApply(transforms_list),
         py_vision.ToTensor()
     ]
-    transform = mindspore.dataset.transforms.py_transforms.Compose(transforms)
+    transform = py_transforms.Compose(transforms)
 
     #  Generate dataset
     data = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
-    data = data.map(input_columns=["image"], operations=transform)
+    data = data.map(operations=transform, input_columns=["image"])
 
     # check results with md5 comparison
     filename = "random_apply_01_result.npz"
@@ -111,13 +112,13 @@ def test_random_apply_exception_random_crop_badinput():
                        py_vision.RandomRotation(30)]
     transforms = [
         py_vision.Decode(),
-        py_vision.RandomApply(transforms_list, prob=0.6),
+        py_transforms.RandomApply(transforms_list, prob=0.6),
         py_vision.ToTensor()
     ]
-    transform = mindspore.dataset.transforms.py_transforms.Compose(transforms)
+    transform = py_transforms.Compose(transforms)
     #  Generate dataset
     data = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
-    data = data.map(input_columns=["image"], operations=transform)
+    data = data.map(operations=transform, input_columns=["image"])
     try:
         _ = data.create_dict_iterator(num_epochs=1).get_next()
     except RuntimeError as e:

@@ -129,7 +129,7 @@ STATUS AwareQuantizer::GenerateQuantParam() {
         GetCNodeTType(*node) == schema::PrimitiveType_FakeQuantWithMinMaxVars) {
       MS_ASSERT(false);
     }
-    auto *quantParamCalcer = quantParamRegister->GetQuantParamCalcer(GetCNodeTType(*node));
+    auto quantParamCalcer = quantParamRegister->GetQuantParamCalcer(GetCNodeTType(*node));
     if (quantParamCalcer == nullptr) {
       MS_LOG(ERROR) << "Can not find QuantParamCalcer for " << node->name.c_str()
                     << ", type: " << GetCNodeTTypeName(*node).c_str() << " set node to QuantNone and skip";
@@ -248,7 +248,8 @@ STATUS AwareQuantizer::QuantDetectionPostProcessConstTensor(const schema::MetaGr
   MS_ASSERT(constTensor != nullptr);
   const auto *constData = reinterpret_cast<const float *>(constTensor->data.data());
 
-  if (constTensor->nodeType == schema::NodeType_ValueNode && constTensor->dataType == TypeId::kNumberTypeFloat) {
+  if (constTensor->nodeType == schema::NodeType::NodeType_ValueNode &&
+      constTensor->dataType == TypeId::kNumberTypeFloat) {
     size_t constTensorShapeSize = GetShapeSize(*constTensor);
     std::unique_ptr<QuantParamT> quantParam = GetTensorQuantParam(constTensor);
     if (quantParam == nullptr) {

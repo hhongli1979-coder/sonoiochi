@@ -120,13 +120,16 @@
 #include "src/ops/quant.h"
 #include "src/ops/tuple_get_item.h"
 #include "src/ops/l2_norm.h"
+#include "src/ops/neg.h"
 #include "src/ops/sparse_to_dense.h"
 #include "src/ops/detection_post_process.h"
+#include "src/ops/dropout.h"
 #ifdef PRIMITIVE_WRITEABLE
 #include "tools/converter/quantizer/quantize_util.h"
 #endif
 
 #ifdef SUPPORT_TRAIN
+#include "src/ops/neg_grad.h"
 #include "src/ops/activation_grad.h"
 #include "src/ops/apply_momentum.h"
 #include "src/ops/bias_grad.h"
@@ -136,11 +139,12 @@
 #include "src/ops/power_grad.h"
 #include "src/ops/softmax_cross_entropy.h"
 #include "src/ops/bn_grad.h"
+#include "src/ops/bn_grad_input.h"
 #include "src/ops/arithmetic_grad.h"
 #include "src/ops/depend.h"
-
+#include "src/ops/flatten_grad.h"
+#include "src/ops/log_grad.h"
 #endif
-
 
 namespace mindspore {
 namespace lite {
@@ -175,10 +179,10 @@ void PrimitiveC::PopulaterQuantParam(const Primitive &prim,
   } else {
     auto inputMin = prim.GetAttr("input_minq");
     auto inputMax = prim.GetAttr("input_maxq");
-    auto inputMinPtr = inputMin->cast<lite::tensor::TensorPtr>();
-    auto inputMaxPtr = inputMax->cast<lite::tensor::TensorPtr>();
-    float *minBuf = static_cast<float *>(inputMinPtr->Data());
-    float *maxBuf = static_cast<float *>(inputMaxPtr->Data());
+    auto inputMinPtr = inputMin->cast<TensorPtr>();
+    auto inputMaxPtr = inputMax->cast<TensorPtr>();
+    float *minBuf = static_cast<float *>(inputMinPtr->data_c());
+    float *maxBuf = static_cast<float *>(inputMaxPtr->data_c());
     quantParam.min = *minBuf;
     quantParam.max = *maxBuf;
   }
@@ -191,13 +195,13 @@ void PrimitiveC::PopulaterQuantParam(const Primitive &prim,
   auto filterMin = prim.GetAttr("filter_minq");
   auto filterMax = prim.GetAttr("filter_maxq");
   if (filterMin != nullptr && filterMax != nullptr) {
-    auto filterMinPtr = filterMin->cast<lite::tensor::TensorPtr>();
-    auto filterMaxPtr = filterMax->cast<lite::tensor::TensorPtr>();
-    float *minBuf = static_cast<float *>(filterMinPtr->Data());
-    float *maxBuf = static_cast<float *>(filterMaxPtr->Data());
+    auto filterMinPtr = filterMin->cast<TensorPtr>();
+    auto filterMaxPtr = filterMax->cast<TensorPtr>();
+    float *minBuf = static_cast<float *>(filterMinPtr->data_c());
+    float *maxBuf = static_cast<float *>(filterMaxPtr->data_c());
     quantParam.min = FLT_MAX;
     quantParam.max = FLT_MIN;
-    for (int i = 0; i < filterMinPtr->DataSize(); ++i) {
+    for (int i = 0; i < filterMinPtr->ElementsNum(); ++i) {
       quantParam.min = (*(minBuf) < quantParam.min) ? (*minBuf) : quantParam.min;
       quantParam.max = (*(maxBuf) > quantParam.max) ? (*maxBuf) : quantParam.max;
       minBuf++;
@@ -220,10 +224,10 @@ void PrimitiveC::PopulaterQuantParam(const Primitive &prim,
   auto outputMin = prim.GetAttr("output_minq");
   auto outputMax = prim.GetAttr("output_maxq");
   if (outputMin != nullptr && outputMax != nullptr) {
-    auto outputMinPtr = outputMin->cast<lite::tensor::TensorPtr>();
-    auto outputMaxPtr = outputMax->cast<lite::tensor::TensorPtr>();
-    float *minBuf = static_cast<float *>(outputMinPtr->Data());
-    float *maxBuf = static_cast<float *>(outputMaxPtr->Data());
+    auto outputMinPtr = outputMin->cast<TensorPtr>();
+    auto outputMaxPtr = outputMax->cast<TensorPtr>();
+    float *minBuf = static_cast<float *>(outputMinPtr->data_c());
+    float *maxBuf = static_cast<float *>(outputMaxPtr->data_c());
     quantParam.min = *minBuf;
     quantParam.max = *maxBuf;
     quant::CalQuantizationParams(&quantParam, quantParam.min, quantParam.max, narrowRangeQuantParam,
@@ -232,6 +236,25 @@ void PrimitiveC::PopulaterQuantParam(const Primitive &prim,
     vecOutputQuantParam->emplace_back(quants);
   }
 }
+
+void PrimitiveC::GetAttrDataFromInput(const AnfNodePtr inputNode, std::vector<int> *data) {
+  if (inputNode->isa<ValueNode>()) {
+    auto valNode = inputNode->cast<ValueNodePtr>();
+    MS_ASSERT(valNode != nullptr);
+    auto val = valNode->value();
+    MS_ASSERT(val != nullptr);
+    if (val->isa<ValueTuple>()) {
+      auto tuple = val->cast<ValueTuplePtr>();
+      MS_ASSERT(tuple != nullptr);
+      for (size_t i = 0; i < tuple->size(); i++) {
+        auto elem = tuple->value()[i]->cast<Int32ImmPtr>();
+        MS_ASSERT(elem != nullptr);
+        data->emplace_back(static_cast<int>(elem->value()));
+      }
+    }
+  }
+}
+
 schema::PrimitiveT *PrimitiveC::GetPrimitiveT() const { return this->primitive_; }
 
 void PrimitiveC::ClearPrimitiveT() { this->primitive_ = nullptr; }
@@ -328,9 +351,8 @@ std::shared_ptr<PrimitiveC> NewPrimitiveC(const Primitive &prim, const std::vect
   return primc;
 }
 
-std::shared_ptr<PrimitiveC> PrimitiveC::UnPackFromPrimitive(const Primitive &prim,
-                                                            const std::vector<AnfNodePtr> &inputs,
-                                                            const schema::QuantType &quantType) {
+std::shared_ptr<PrimitiveC> PrimitiveC::Create(const Primitive &prim, const std::vector<AnfNodePtr> &inputs,
+                                               const schema::QuantType &quantType) {
   const auto &op_type = prim.name();
   if (op_type == "ReLU" || op_type == "ReLU6" || op_type == "Sigmoid") {
     return NewPrimitiveC<Activation>(prim, inputs, quantType);
@@ -366,6 +388,12 @@ std::shared_ptr<PrimitiveC> PrimitiveC::UnPackFromPrimitive(const Primitive &pri
     return NewPrimitiveC<Add>(prim, inputs, quantType);
   } else if (op_type == "Transpose") {
     return NewPrimitiveC<Transpose>(prim, inputs, quantType);
+  } else if (op_type == "Elu") {
+    return NewPrimitiveC<Elu>(prim, inputs, quantType);
+  } else if (op_type == "Log") {
+    return NewPrimitiveC<Log>(prim, inputs, quantType);
+  } else if (op_type == "Conv2DBackpropInput") {
+    return NewPrimitiveC<DeConv2D>(prim, inputs, quantType);
   } else if (op_type == "tuple_getitem") {
     return NewPrimitiveC<TupleGetItem>(prim, inputs, quantType);
   } else if (op_type == "Softmax") {
@@ -388,20 +416,26 @@ std::shared_ptr<PrimitiveC> PrimitiveC::UnPackFromPrimitive(const Primitive &pri
     return NewPrimitiveC<Conv2DGradFilter>(prim, inputs, quantType);
   } else if (op_type == "Conv2DBackpropInput") {
     return NewPrimitiveC<Conv2DGradInput>(prim, inputs, quantType);
-#endif    
 #ifdef SUPPORT_TRAIN0
+  } else if (op_type == "NegGrad") {
+    return NewPrimitiveC<NegGrad>(prim, inputs, quantType);
+  } else if (op_type == "LogGrad") {
+    return NewPrimitiveC<LogGrad>(prim, inputs, quantType);
+#endif
   } else if (op_type == "BatchNormGrad") {
     return NewPrimitiveC<BNGrad>(prim, inputs, quantType);
   } else if (op_type == "PowerGrad") {
     return NewPrimitiveC<PowerGrad>(prim, inputs, quantType);
+  } else if (op_type == "FlattenGrad") {
+    return NewPrimitiveC<FlattenGrad>(prim, inputs, quantType);
 #endif
   } else {
-    MS_LOG(ERROR) << "Unsupported primitive type in UnPackFromPrimitive : " << op_type;
+    MS_LOG(ERROR) << "Unsupported primitive type in Create : " << op_type;
     return nullptr;
   }
 }
 
-PrimitiveC *PrimitiveC::UnPackFromSchemaPrimitiveT(mindspore::schema::PrimitiveT *primitive) {
+PrimitiveC *PrimitiveC::Create(mindspore::schema::PrimitiveT *primitive) {
   MS_ASSERT(primitive != nullptr);
   auto op_type = primitive->value.type;
   switch (op_type) {
@@ -580,6 +614,7 @@ PrimitiveC *PrimitiveC::UnPackFromSchemaPrimitiveT(mindspore::schema::PrimitiveT
     case schema::PrimitiveType_Unsqueeze:
       return new Unsqueeze(primitive);
     case schema::PrimitiveType_BatchToSpace:
+    case schema::PrimitiveType_BatchToSpaceND:
       return new BatchToSpace(primitive);
     case schema::PrimitiveType_SpaceToBatch:
       return new SpaceToBatch(primitive);
@@ -607,6 +642,10 @@ PrimitiveC *PrimitiveC::UnPackFromSchemaPrimitiveT(mindspore::schema::PrimitiveT
       return new SparseToDense(primitive);
     case schema::PrimitiveType_DetectionPostProcess:
       return new DetectionPostProcess(primitive);
+    case schema::PrimitiveType_Dropout:
+      return new Dropout(primitive);
+    case schema::PrimitiveType_Neg:
+      return new Neg(primitive);
 
 #ifdef SUPPORT_TRAIN
     case schema::PrimitiveType_ActivationGrad:
@@ -635,17 +674,24 @@ PrimitiveC *PrimitiveC::UnPackFromSchemaPrimitiveT(mindspore::schema::PrimitiveT
       return new SoftmaxCrossEntropy(primitive);
     case schema::PrimitiveType_PowerGrad:
       return new PowerGrad(primitive);
+    case schema::PrimitiveType_Depend:
+      return new Depend(primitive);
+    case schema::PrimitiveType_FlattenGrad:
+      return new FlattenGrad(primitive);
+    case schema::PrimitiveType_NegGrad:
+      return new NegGrad(primitive);
+    case schema::PrimitiveType_LogGrad:
+      return new LogGrad(primitive);
 #endif
 
     default:
-      MS_LOG(ERROR) << "Unsupported primitive type in UnPackFromSchemaPrimitiveT : "
-                    << schema::EnumNamePrimitiveType(op_type);
+      MS_LOG(ERROR) << "Unsupported primitive type in Create : " << schema::EnumNamePrimitiveType(op_type);
       break;
   }
   return nullptr;
 }
 #else
-PrimitiveC *PrimitiveC::UnPackFromSchemaPrimitive(const schema::Primitive *primitive) {
+PrimitiveC *PrimitiveC::Create(const schema::Primitive *primitive) {
   MS_ASSERT(primitive);
   auto op_type = primitive->value_type();
   switch (op_type) {
@@ -737,6 +783,8 @@ PrimitiveC *PrimitiveC::UnPackFromSchemaPrimitive(const schema::Primitive *primi
       return NewPrimitiveC<Cos>(primitive);
     case schema::PrimitiveType_Log:
       return NewPrimitiveC<Log>(primitive);
+    case schema::PrimitiveType_Neg:
+      return NewPrimitiveC<Neg>(primitive);
     case schema::PrimitiveType_Sqrt:
       return NewPrimitiveC<Sqrt>(primitive);
     case schema::PrimitiveType_Rsqrt:
@@ -824,6 +872,7 @@ PrimitiveC *PrimitiveC::UnPackFromSchemaPrimitive(const schema::Primitive *primi
     case schema::PrimitiveType_Unsqueeze:
       return NewPrimitiveC<Unsqueeze>(primitive);
     case schema::PrimitiveType_BatchToSpace:
+    case schema::PrimitiveType_BatchToSpaceND:
       return NewPrimitiveC<BatchToSpace>(primitive);
     case schema::PrimitiveType_SpaceToBatch:
       return NewPrimitiveC<SpaceToBatch>(primitive);
@@ -851,6 +900,8 @@ PrimitiveC *PrimitiveC::UnPackFromSchemaPrimitive(const schema::Primitive *primi
       return NewPrimitiveC<SparseToDense>(primitive);
     case schema::PrimitiveType_DetectionPostProcess:
       return NewPrimitiveC<DetectionPostProcess>(primitive);
+    case schema::PrimitiveType_Dropout:
+      return NewPrimitiveC<Dropout>(primitive);
 
 #ifdef SUPPORT_TRAIN
     case schema::PrimitiveType_ActivationGrad:
@@ -877,18 +928,19 @@ PrimitiveC *PrimitiveC::UnPackFromSchemaPrimitive(const schema::Primitive *primi
      return NewPrimitiveC<ArithmeticGrad>(primitive);
     case schema::PrimitiveType_SoftmaxCrossEntropy:
       return  NewPrimitiveC<SoftmaxCrossEntropy>(primitive);
+    case schema::PrimitiveType_NegGrad:
+      return NewPrimitiveC<NegGrad>(primitive);
+    case schema::PrimitiveType_LogGrad:
+      return NewPrimitiveC<LogGrad>(primitive);
 #endif
     default:
-      MS_LOG(ERROR) << "Unsupported primitive type in UnPackFromSchemaPrimitive : "
-                    << schema::EnumNamePrimitiveType(op_type);
+      MS_LOG(ERROR) << "Unsupported primitive type in Create : " << schema::EnumNamePrimitiveType(op_type);
       break;
   }
   return nullptr;
 }
-void PrimitiveC::SetQuantType(schema::QuantType quant_type) {
-  this->quant_type_ = quant_type;
-}
-schema::QuantType PrimitiveC::GetQuantType() const { return quant_type_;}
+void PrimitiveC::SetQuantType(schema::QuantType quant_type) { this->quant_type_ = quant_type; }
+schema::QuantType PrimitiveC::GetQuantType() const { return quant_type_; }
 #endif
 
 int PrimitiveC::Type() const {
@@ -905,7 +957,7 @@ bool PrimitiveC::GetInferFlag() const { return this->infer_flag_; }
 
 void PrimitiveC::SetInferFlag(bool flag) { this->infer_flag_ = flag; }
 
-int PrimitiveC::InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) {
+int PrimitiveC::InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Tensor *> outputs_) {
   auto input = inputs_.front();
   MS_ASSERT(input != nullptr);
   auto output = outputs_.front();
