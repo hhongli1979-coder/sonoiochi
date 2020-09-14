@@ -173,6 +173,91 @@ def _update_run_op_graph_kernel(beta1, beta2, eps, global_step, lr, weight_decay
     return next_v
 
 
+@_lamb_opt.register("Tensor", "Tensor", "Tensor", "Tensor", "Function", "Function", "Number", "Tensor", "Number", "Tensor", "Tensor", "Tensor",
+                   "Tensor", "Bool", "Bool")
+def _update_run_op_parallel(beta1, beta2, eps, global_step, allgather, op_split, local_rank, lr, weight_decay_tensor, param, m, v, gradient, decay_flag, split_filter):
+    """
+    Update parameters.
+
+    Args:
+        beta1 (Tensor): The exponential decay rate for the 1st moment estimates. Should be in range (0.0, 1.0).
+        beta2 (Tensor): The exponential decay rate for the 2nd moment estimates. Should be in range (0.0, 1.0).
+        eps (Tensor): Term added to the denominator to improve numerical stability. Should be greater than 0.
+        lr (Tensor): Learning rate.
+        weight_decay_tensor (Tensor): Weight decay. Should be equal to or greater than 0.
+        global_step (Tensor): Global step.
+        param (Tensor): Parameters.
+        m (Tensor): m value of parameters.
+        v (Tensor): v value of parameters.
+        gradient (Tensor): Gradient of parameters.
+        decay_flag (bool): Specifies whether param update with weight decay.
+
+    Returns:
+        Tensor, the new value of v after updating.
+    """
+    op_mul = P.Mul()
+    op_sqrt = P.Sqrt()
+    op_rsqrt = P.Rsqrt()
+    op_square = P.Square()
+    op_cast = P.Cast()
+    op_reshape = P.Reshape()
+    op_shape = P.Shape()
+    op_pow = P.Pow()
+    op_norm = layer.Norm()
+    op_select = P.Select()
+    op_greater = P.Greater()
+    op_fill = P.Fill()
+    op_dtype = P.DType()
+    
+    if split_filter:
+        slice_param = op_split(param)[local_rank]
+        param_fp32 = op_cast(slice_param, mstype.float32)
+    else:
+        param_fp32 = op_cast(param, mstype.float32)
+    
+    m_fp32 = op_cast(m, mstype.float32)
+    v_fp32 = op_cast(v, mstype.float32)
+    gradient_fp32 = op_cast(gradient, mstype.float32)
+
+    next_m = op_mul(beta1, m_fp32) + op_mul(op_cast(num_one, mstype.float32) - beta1, gradient_fp32)
+
+    next_v = op_mul(beta2, v_fp32) + op_mul(op_cast(num_one, mstype.float32) - beta2, op_square(gradient_fp32))
+
+    next_mm = next_m / (op_cast(num_one, mstype.float32)
+                        - op_pow(beta1, op_cast(global_step + num_one, mstype.float32)))
+    next_vv = next_v / (op_cast(num_one, mstype.float32) -
+                        op_pow(beta2, op_cast(global_step + num_one, mstype.float32)))
+    w_norm = op_norm(param_fp32)
+    g_norm = op_norm(gradient_fp32)
+
+    g_norm_hat = op_norm(op_mul(next_mm, op_rsqrt(next_vv + eps)) + weight_decay_tensor * param_fp32)
+    zeros = F.zeros_like_tensor(w_norm)
+    ones = op_fill(op_dtype(w_norm), op_shape(w_norm), 1.0)
+    trust_ratio = op_select(
+        op_greater(w_norm, zeros),
+        op_select(op_greater(g_norm, zeros), w_norm / g_norm_hat, ones),
+        ones)
+    tens = op_fill(op_dtype(trust_ratio), op_shape(trust_ratio), 10.0)
+    trust_ratio = C.clip_by_value(trust_ratio, zeros, tens)
+    update = next_mm / (op_sqrt(next_vv) + eps)
+
+    if decay_flag:
+        update = update + op_mul(weight_decay_tensor, param_fp32)
+
+    update_with_lr = op_mul(op_mul(trust_ratio, lr), update)
+
+    next_param = param_fp32 - op_reshape(update_with_lr, op_shape(param_fp32))
+
+    if split_filter:
+        next_param = allgather(next_param)
+
+    next_v = F.depend(next_v, F.assign(param, next_param))
+    next_v = F.depend(next_v, F.assign(m, next_m))
+    next_v = F.depend(next_v, F.assign(v, next_v))
+
+    return next_v
+
+
 def _check_param_value(beta1, beta2, eps, prim_name):
     validator.check_value_type("beta1", beta1, [float], prim_name)
     validator.check_value_type("beta2", beta2, [float], prim_name)
@@ -180,7 +265,6 @@ def _check_param_value(beta1, beta2, eps, prim_name):
     validator.check_number_range("beta1", beta1, 0.0, 1.0, Rel.INC_NEITHER, prim_name)
     validator.check_number_range("beta2", beta2, 0.0, 1.0, Rel.INC_NEITHER, prim_name)
     validator.check_number_range("eps", eps, 0.0, float("inf"), Rel.INC_NEITHER, prim_name)
-
 
 class Lamb(Optimizer):
     """
@@ -257,8 +341,8 @@ class Lamb(Optimizer):
         >>> model = Model(net, loss_fn=loss, optimizer=optim)
     """
 
-    def __init__(self, params, learning_rate, beta1=0.9, beta2=0.999, eps=1e-6, weight_decay=0.0):
-        super(Lamb, self).__init__(learning_rate, params, weight_decay)
+    def __init__(self, params, learning_rate, beta1=0.9, beta2=0.999, eps=1e-6, weight_decay=0.0, use_split=False):
+        super(Lamb, self).__init__(learning_rate, params, weight_decay, use_split=use_split)
         _check_param_value(beta1, beta2, eps, self.cls_name)
 
         # turn them to scalar when me support scalar/tensor mix operations
@@ -268,6 +352,10 @@ class Lamb(Optimizer):
         self.params = self.parameters
         self.moments1 = self.params.clone(prefix="lamb_m", init='zeros')
         self.moments2 = self.params.clone(prefix="lamb_v", init='zeros')
+        if use_split:
+            self.get_moment_slice(self.moments1)
+            self.get_moment_slice(self.moments2)
+        self.decay_flag = tuple(decay_filter(x) for x in self.params)
 
         if not self.dynamic_lr:
             self.global_step = Parameter(initializer(0, [1]), name='global_step')
@@ -297,10 +385,16 @@ class Lamb(Optimizer):
         else:
             if self.is_group:
                 if self.is_group_lr:
-                    optim_result = self.hyper_map(F.partial(_lamb_opt, self.beta1, self.beta2, self.eps,
-                                                            self.global_step),
-                                                  lr, self.weight_decay, self.params, self.moments1, self.moments2,
-                                                  gradients, self.decay_flags, self.optim_filter)
+                    if use_split:
+                        optim_result = self.hyper_map(F.partial(_lamb_opt, self.beta1, self.beta2, self.eps,
+                                                                self.global_step, self.allgather, self.op_split, self.local_rank),
+                                                    lr, self.weight_decay, self.params, self.moments1, self.moments2,
+                                                    gradients, self.decay_flags, self.split_filter)
+                    else:
+                        optim_result = self.hyper_map(F.partial(_lamb_opt, self.beta1, self.beta2, self.eps,
+                                                                self.global_step),
+                                                    lr, self.weight_decay, self.params, self.moments1, self.moments2,
+                                                    gradients, self.decay_flags, self.optim_filter)
                 else:
                     optim_result = self.hyper_map(F.partial(_lamb_opt, self.beta1, self.beta2, self.eps,
                                                             self.global_step, lr),

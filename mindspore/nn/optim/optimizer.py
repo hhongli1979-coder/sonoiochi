@@ -86,7 +86,7 @@ class Optimizer(Cell):
         TypeError: If the learning_rate is not any of the three types: float, Tensor, nor Iterable.
     """
 
-    def __init__(self, learning_rate, parameters, weight_decay=0.0, loss_scale=1.0):
+    def __init__(self, learning_rate, parameters, weight_decay=0.0, loss_scale=1.0, use_split=False):
         super(Optimizer, self).__init__(auto_prefix=False)
         if parameters is not None and not isinstance(parameters, list):
             parameters = list(parameters)
@@ -169,6 +169,23 @@ class Optimizer(Cell):
 
         else:
             self.optim_filter = (True,) * self.param_length
+        self.use_split = use_split
+        validator.check_value_type("use_split", use_split, [bool], None)
+        if use_split:
+            if _get_parallel_mode() != ParallelMode.DATA_PARALLEL:
+                raise RuntimeError("Optimizer segmentation only surports data parallel mode.")
+            self.dev_num = _get_device_num()
+            self.local_rank = _get_global_rank()
+            self.allgather = P.AllGather().add_prim_attr('fusion', 1)
+            self.op_split = P.Split(axis=0, output_num=self.dev_num)
+            self.split_filter = ()
+            for param in self.parameters:
+                shape = param.default_input.shape
+                if shape[0] % self.dev_num != 0:
+                    self.split_filter = self.split_filter + (False,)
+                    logger.error("Optimizer segmentation can not be applied since {} is not splittable.".format(param.name))
+                else:
+                    self.split_filter = self.split_filter + (True,)
 
     def decay_weight(self, gradients):
         """
@@ -480,6 +497,18 @@ class Optimizer(Cell):
             status = F.depend(F.control_depend(new_param_group[i], new_param_group[i+1][0]), status)
 
         return status
+
+    def get_moment_slice(self, moments):
+        for i in range(self.param_length):
+            moment = moments[i]
+            is_split = self.split_filter[i]
+            if is_split:
+                dtype = moment.default_input.dtype()
+                shape = moment.default_input.shape()
+                slice_shape = list(shape)
+                slice_shape[0] = int(slice_shape[0] / self.dev_num)
+                slice_shape = tuple(slice_shape)
+                moment.set_parameter_data(initializer('zeros', slice_shape, dtype))
 
     def construct(self, *hyper_params):
         raise NotImplementedError

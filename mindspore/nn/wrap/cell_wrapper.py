@@ -193,6 +193,12 @@ class TrainOneStepCell(Cell):
             mean = _get_gradients_mean()
             degree = _get_device_num()
             self.grad_reducer = DistributedGradReducer(optimizer.parameters, mean, degree)
+        self.use_split = optimizer.use_split
+        if self.use_split:
+            self.local_rank = optimizer.local_rank
+            self.op_split = optimizer.op_split
+            self.split_filter = optimizer.split_filter
+            self.param_len = optimizer.param_length
 
     def construct(self, *inputs):
         weights = self.weights
@@ -202,7 +208,21 @@ class TrainOneStepCell(Cell):
         if self.reducer_flag:
             # apply grad reducer on grads
             grads = self.grad_reducer(grads)
+        if self.use_split:
+            for i in range(self.param_len):
+                if self.split_filter[i]:
+                    slice = self.op_split(grads[i])[self.local_rank]
+                    grads = F.tuple_setitem(grads, i, slice)
         return F.depend(loss, self.optimizer(grads))
+
+
+slice_param = C.MultitypeFuncGraph("slice_param")
+
+
+@slice_param.register("Function", "Number", "Tensor")
+def tensor_slice_param(op_split, local_rank, param):
+    slices = op_split(param)
+    return F.tuple_getitem(slices, local_rank)
 
 
 class DataWrapper(Cell):
