@@ -64,112 +64,7 @@ void Conv2DGradInput::SetHasBias(bool has_bias) { this->primitive_->value.AsConv
 void Conv2DGradInput::SetActivationType(int activation_type) {
   this->primitive_->value.AsConv2DGradInput()->activationType = (schema::ActivationType)activation_type;
 }
-void Conv2DGradInput::PopulaterConv2DMultiGroup(const Primitive &prim, schema::PrimitiveT *primitive, const int &group,
-                                       const std::vector<AnfNodePtr> &inputs) {
-  auto attr = std::make_unique<schema::DepthwiseConv2DT>();
-  auto format = GetValue<std::string>(prim.GetAttr("data_format"));
-  if (format == "NCHW") {
-    attr->format = schema::Format_NCHW;
-  } else if (format == "NHWC") {
-    attr->format = schema::Format_NHWC;
-  } else {
-    attr->format = schema::Format_NUM_OF_FORMAT;
-  }
-  auto pad_list = GetValue<std::vector<int>>(prim.GetAttr("pad_list"));
-  attr->padUp = pad_list[0];
-  attr->padDown = pad_list[1];
-  attr->padLeft = pad_list[2];
-  attr->padRight = pad_list[3];
 
-  auto dilation = GetValue<std::vector<int>>(prim.GetAttr("dilation"));
-  attr->dilateH = dilation[0];
-  attr->dilateW = dilation[1];
-
-  auto kernel_size = GetValue<std::vector<int>>(prim.GetAttr("kernel_size"));
-  attr->kernelH = kernel_size[0];
-  attr->kernelW = kernel_size[1];
-
-  auto stride = GetValue<std::vector<int>>(prim.GetAttr("stride"));
-  attr->strideH = stride[2];
-  attr->strideW = stride[3];
-
-  auto pad_mode = GetValue<std::string>(prim.GetAttr("pad_mode"));
-  if (pad_mode == "valid") {
-    attr->padMode = schema::PadMode_VALID;
-  } else if (pad_mode == "same") {
-    attr->padMode = schema::PadMode_SAME;
-  } else {
-    attr->padMode = schema::PadMode_NOTSET;
-  }
-
-  if (prim.GetAttr("activation_name") != nullptr) {
-    std::string activate_name = GetValue<std::string>(prim.GetAttr("activation_name"));
-    attr->activationType = kActivationTypeMap[activate_name];
-  } else {
-    attr->activationType = schema::ActivationType_NO_ACTIVATION;
-  }
-
-  int channel_mutiplier = 1;
-  if (prim.GetAttr("channel_mutiplier") != nullptr) {
-    channel_mutiplier = GetValue<int>(prim.GetAttr("channel_multiplier"));
-  }
-  attr->channelMultiplier = channel_mutiplier;
-
-  primitive->value.type = schema::PrimitiveType_DepthwiseConv2D;
-  primitive->value.value = attr.release();
-}
-
-void Conv2DGradInput::PopulaterConv2DSingleGroup(const Primitive &prim,
-  schema::PrimitiveT *primitive, const int &group) {
-  auto attr = std::make_unique<schema::Conv2DT>();
-  attr->group = group;
-  auto format = GetValue<std::string>(prim.GetAttr("data_format"));
-  if (format == "NCHW") {
-    attr->format = schema::Format_NCHW;
-  } else if (format == "NHWC") {
-    attr->format = schema::Format_NHWC;
-  } else {
-    attr->format = schema::Format_NUM_OF_FORMAT;
-  }
-  auto pad_list = GetValue<std::vector<int>>(prim.GetAttr("pad_list"));
-  attr->padUp = pad_list[0];
-  attr->padDown = pad_list[1];
-  attr->padLeft = pad_list[2];
-  attr->padRight = pad_list[3];
-
-  auto dilation = GetValue<std::vector<int>>(prim.GetAttr("dilation"));
-  attr->dilateH = dilation[0];
-  attr->dilateW = dilation[1];
-
-  auto kernel_size = GetValue<std::vector<int>>(prim.GetAttr("kernel_size"));
-  attr->kernelH = kernel_size[0];
-  attr->kernelW = kernel_size[1];
-
-  auto stride = GetValue<std::vector<int>>(prim.GetAttr("stride"));
-  attr->strideH = stride[2];
-  attr->strideW = stride[3];
-
-  attr->channelOut = GetValue<int>(prim.GetAttr("out_channel"));
-
-  auto pad_mode = GetValue<std::string>(prim.GetAttr("pad_mode"));
-  if (pad_mode == "valid") {
-    attr->padMode = schema::PadMode_VALID;
-  } else if (pad_mode == "same") {
-    attr->padMode = schema::PadMode_SAME;
-  } else {
-    attr->padMode = schema::PadMode_NOTSET;
-  }
-
-  if (prim.GetAttr("activation_name") != nullptr) {
-    std::string activate_name = GetValue<std::string>(prim.GetAttr("activation_name"));
-    attr->activationType = kActivationTypeMap[activate_name];
-  } else {
-    attr->activationType = schema::ActivationType_NO_ACTIVATION;
-  }
-
-  primitive->value.type = schema::PrimitiveType_Conv2D;
-  primitive->value.value = attr.release();
-}
 int Conv2DGradInput::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) {
   if (this->primitive_ == nullptr) {
     this->primitive_ = new (std::nothrow) schema::PrimitiveT;
@@ -183,11 +78,63 @@ int Conv2DGradInput::UnPackAttr(const Primitive &prim, const std::vector<AnfNode
     MS_LOG(ERROR) << "primitive_ type is error:" << this->primitive_->value.type;
     return RET_ERROR;
   }
-  int group = GetValue<int>(prim.GetAttr("group"));
-  if (group > 1) {
-    PopulaterConv2DMultiGroup(prim, this->primitive_, group, inputs);
-  } else {
-    PopulaterConv2DSingleGroup(prim, this->primitive_, group);
+
+  if (this->primitive_->value.value == nullptr) {
+    auto attr = new (std::nothrow) schema::Conv2DGradInputT();
+    if (attr == nullptr) {
+      MS_LOG(ERROR) << "new primitiveT value failed";
+      return RET_ERROR;
+    }
+    attr->group = GetValue<int>(prim.GetAttr("group"));
+    auto format = GetValue<std::string>(prim.GetAttr("data_format"));
+    if (format == "NCHW") {
+      attr->format = schema::Format_NCHW;
+    } else if (format == "NHWC") {
+      attr->format = schema::Format_NHWC;
+    } else {
+      attr->format = schema::Format_NUM_OF_FORMAT;
+    }
+    auto pad_list = GetValue<std::vector<int>>(prim.GetAttr("pad_list"));
+    attr->padUp = pad_list[0];
+    attr->padDown = pad_list[1];
+    attr->padLeft = pad_list[2];
+    attr->padRight = pad_list[3];
+
+    auto dilation = GetValue<std::vector<int>>(prim.GetAttr("dilation"));
+    attr->dilateH = dilation[0];
+    attr->dilateW = dilation[1];
+
+    auto kernel_size = GetValue<std::vector<int>>(prim.GetAttr("kernel_size"));
+    attr->kernelH = kernel_size[0];
+    attr->kernelW = kernel_size[1];
+
+    auto stride = GetValue<std::vector<int>>(prim.GetAttr("stride"));
+    attr->strideH = stride[0];
+    attr->strideW = stride[1];
+
+    attr->channelOut = GetValue<int>(prim.GetAttr("out_channel"));
+
+    auto pad_mode = GetValue<std::string>(prim.GetAttr("pad_mode"));
+    if (pad_mode == "valid") {
+      attr->padMode = schema::PadMode_VALID;
+    } else if (pad_mode == "same") {
+      attr->padMode = schema::PadMode_SAME;
+    } else {
+      attr->padMode = schema::PadMode_NOTSET;
+    }
+
+    if (prim.GetAttr("activation_name") != nullptr) {
+      std::string activate_name = GetValue<std::string>(prim.GetAttr("activation_name"));
+      attr->activationType = kActivationTypeMap[activate_name];
+    } else {
+      attr->activationType = schema::ActivationType_NO_ACTIVATION;
+    }
+
+    this->primitive_->value.value = attr;
+    if (this->primitive_->value.value == nullptr) {
+      MS_LOG(ERROR) << "primitive value is nullptr";
+      return RET_ERROR;
+    }
   }
   return RET_OK;
 }
@@ -230,7 +177,7 @@ int Conv2DGradInput::GetActivationType() const {
 
 #endif
 
-int Conv2DGradInput::InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) {
+int Conv2DGradInput::InferShape(std::vector<Tensor *> inputs, std::vector<Tensor *> outputs) {
   if (3 != inputs.size()) {
     MS_LOG(ERROR) << "Conv2d Grad Input should have 3 inputs";
     return RET_ERROR;
@@ -245,7 +192,7 @@ int Conv2DGradInput::InferShape(std::vector<tensor::Tensor *> inputs, std::vecto
   MS_ASSERT(out != nullptr);
 
   std::vector<int> output_shape;
-  int *out_shape = reinterpret_cast<int *>(in->Data());
+  int *out_shape = reinterpret_cast<int *>(in->MutableData());
   int new_size = in->ElementsNum();
   if (in0->GetFormat() == in->GetFormat()) {
     for (int i = 0; i < new_size; i++) output_shape.push_back(out_shape[i]);

@@ -76,20 +76,14 @@ void SparseSoftmaxCrossEntropyWithLogitsCPUKernel::GradPostExecute(const int *la
 }
 
 int SparseSoftmaxCrossEntropyWithLogitsCPUKernel::DoActivation(int task_id) {
-  auto ins = reinterpret_cast<float *>(in_tensors_.at(0)->Data());
-  auto labels = reinterpret_cast<int *>(in_tensors_.at(1)->Data());
-  float *out = reinterpret_cast<float *>(out_tensors_.at(0)->Data());
+  auto ins = reinterpret_cast<float *>(in_tensors_.at(0)->MutableData());
+  auto labels = reinterpret_cast<int *>(in_tensors_.at(1)->MutableData());
+  float *out = reinterpret_cast<float *>(out_tensors_.at(0)->MutableData());
   float *grads = NULL;
   if (is_train() && out_tensors_.size() > 1) {
-    grads = reinterpret_cast<float *>(out_tensors_.at(1)->Data());
+    grads = reinterpret_cast<float *>(out_tensors_.at(1)->MutableData());
   }
   size_t data_size = in_tensors_.at(0)->ElementsNum();
-  float *losses = new (std::nothrow) float[data_size];
-  if (losses == nullptr) {
-    MS_LOG(ERROR) << "losses is null";
-    return RET_ERROR;
-  }
-
   MS_ASSERT(out != nullptr);
   MS_ASSERT(labels != nullptr);
   MS_ASSERT(ins != nullptr);
@@ -147,12 +141,19 @@ int SparseSoftmaxCrossEntropyWithLogitsCPUKernel::Init() {
     MS_LOG(ERROR) << "softmax etropy loss in0 have no data";
     return RET_ERROR;
   }
-
   size_t data_size = in_tensors_.at(0)->ElementsNum();
   losses_ = new (std::nothrow) float[data_size];
+  if (losses_ == nullptr) {
+    MS_LOG(ERROR) << "failed to malloc losses!";
+    return RET_ERROR;
+  }
+
   sum_data_ = new (std::nothrow) float[dims[0]];
-  MS_ASSERT(losses_ != nullptr);
-  MS_ASSERT(sum_data_ != nullptr);
+  if (sum_data_ == nullptr) {
+    MS_LOG(ERROR) << "failed to malloc sum_data_!";
+    delete[] losses_;
+    return RET_ERROR;
+  }
 
   sm_params_.n_dim_ = 2;
   sm_params_.element_size_ = data_size;
@@ -162,8 +163,8 @@ int SparseSoftmaxCrossEntropyWithLogitsCPUKernel::Init() {
   return RET_OK;
 }
 
-kernel::LiteKernel *CpuSparseSoftmaxCrossEntropyFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                                                  const std::vector<lite::tensor::Tensor *> &outputs,
+kernel::LiteKernel *CpuSparseSoftmaxCrossEntropyFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                                                  const std::vector<lite::Tensor *> &outputs,
                                                                   OpParameter *opParameter, const lite::Context *ctx,
                                                                   const kernel::KernelKey &desc,
                                                                   const mindspore::lite::PrimitiveC *primitive) {

@@ -29,7 +29,7 @@ using mindspore::schema::PrimitiveType_TupleGetItem;
 
 namespace mindspore::kernel {
 
-int TupleGetItemCPUKernel::Init() { 
+int TupleGetItemCPUKernel::Init() {
   if (1 != in_tensors_.size()) {
     MS_LOG(ERROR) << "Tuple Grad Filter should have one input";
     return RET_ERROR;
@@ -44,8 +44,8 @@ int TupleGetItemCPUKernel::Init() {
 int TupleGetItemCPUKernel::ReSize() { return RET_OK; }
 
 int TupleGetItemCPUKernel::DoActivation(int task_id) {
-  auto in = reinterpret_cast<float *>(in_tensors_.at(0)->Data());
-  auto out = reinterpret_cast<float *>(out_tensors_.at(0)->Data());
+  auto in = reinterpret_cast<float *>(in_tensors_.at(0)->MutableData());
+  auto out = reinterpret_cast<float *>(out_tensors_.at(0)->MutableData());
 
   memcpy(out, in, in_tensors_.at(0)->Size());
 
@@ -76,8 +76,8 @@ int TupleGetItemCPUKernel::Run() {
   return RET_OK;
 }
 
-kernel::LiteKernel *CpuTupleGetItemFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                                     const std::vector<lite::tensor::Tensor *> &outputs,
+kernel::LiteKernel *CpuTupleGetItemFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                                     const std::vector<lite::Tensor *> &outputs,
                                                      OpParameter *opParameter, const lite::Context *ctx,
                                                      const kernel::KernelKey &desc, const lite::PrimitiveC *primitive) {
   MS_ASSERT(opParameter != nullptr);

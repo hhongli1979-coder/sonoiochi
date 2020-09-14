@@ -198,31 +198,31 @@ class WideDeepModel(nn.Cell):
         self.concat = P.Concat(axis=1)
         self.cast = P.Cast()
         if is_auto_parallel and host_device_mix and not is_field_slice:
-            self.dense_layer_1.dropout.dropout_do_mask.set_strategy(((1, get_group_size()),))
-            self.dense_layer_1.dropout.dropout.set_strategy(((1, get_group_size()),))
-            self.dense_layer_1.matmul.set_strategy(((1, get_group_size()), (get_group_size(), 1)))
+            self.dense_layer_1.dropout.dropout_do_mask.shard(((1, get_group_size()),))
+            self.dense_layer_1.dropout.dropout.shard(((1, get_group_size()),))
+            self.dense_layer_1.matmul.shard(((1, get_group_size()), (get_group_size(), 1)))
             self.deep_embeddinglookup = nn.EmbeddingLookup(self.vocab_size, self.emb_dim,
-                                                           slice_mode=nn.EmbeddingLookUpSplitMode.TABLE_COLUMN_SLICE)
+                                                           slice_mode=nn.EmbeddingLookup.TABLE_COLUMN_SLICE)
             self.wide_embeddinglookup = nn.EmbeddingLookup(self.vocab_size, 1,
-                                                           slice_mode=nn.EmbeddingLookUpSplitMode.TABLE_ROW_SLICE)
-            self.deep_mul.set_strategy(((1, 1, get_group_size()), (1, 1, 1)))
+                                                           slice_mode=nn.EmbeddingLookup.TABLE_ROW_SLICE)
+            self.deep_mul.shard(((1, 1, get_group_size()), (1, 1, 1)))
             self.deep_reshape.add_prim_attr("skip_redistribution", True)
             self.reduce_sum.add_prim_attr("cross_batch", True)
             self.embedding_table = self.deep_embeddinglookup.embedding_table
         elif is_auto_parallel and host_device_mix and is_field_slice and config.full_batch and config.manual_shape:
             manual_shapes = tuple((s[0] for s in config.manual_shape))
             self.deep_embeddinglookup = nn.EmbeddingLookup(self.vocab_size, self.emb_dim,
-                                                           slice_mode=nn.EmbeddingLookUpSplitMode.FIELD_SLICE,
+                                                           slice_mode=nn.EmbeddingLookup.FIELD_SLICE,
                                                            manual_shapes=manual_shapes)
             self.wide_embeddinglookup = nn.EmbeddingLookup(self.vocab_size, 1,
-                                                           slice_mode=nn.EmbeddingLookUpSplitMode.FIELD_SLICE,
+                                                           slice_mode=nn.EmbeddingLookup.FIELD_SLICE,
                                                            manual_shapes=manual_shapes)
-            self.deep_mul.set_strategy(((1, get_group_size(), 1), (1, get_group_size(), 1)))
-            self.wide_mul.set_strategy(((1, get_group_size(), 1), (1, get_group_size(), 1)))
-            self.reduce_sum.set_strategy(((1, get_group_size(), 1),))
-            self.dense_layer_1.dropout.dropout_do_mask.set_strategy(((1, get_group_size()),))
-            self.dense_layer_1.dropout.dropout.set_strategy(((1, get_group_size()),))
-            self.dense_layer_1.matmul.set_strategy(((1, get_group_size()), (get_group_size(), 1)))
+            self.deep_mul.shard(((1, get_group_size(), 1), (1, get_group_size(), 1)))
+            self.wide_mul.shard(((1, get_group_size(), 1), (1, get_group_size(), 1)))
+            self.reduce_sum.shard(((1, get_group_size(), 1),))
+            self.dense_layer_1.dropout.dropout_do_mask.shard(((1, get_group_size()),))
+            self.dense_layer_1.dropout.dropout.shard(((1, get_group_size()),))
+            self.dense_layer_1.matmul.shard(((1, get_group_size()), (get_group_size(), 1)))
             self.embedding_table = self.deep_embeddinglookup.embedding_table
         elif parameter_server:
             self.deep_embeddinglookup = nn.EmbeddingLookup(self.vocab_size, self.emb_dim)
@@ -400,6 +400,6 @@ class PredictWithSigmoid(nn.Cell):
         self.sigmoid = P.Sigmoid()
 
     def construct(self, batch_ids, batch_wts, labels):
-        logits, _, _, = self.network(batch_ids, batch_wts)
+        logits, _, = self.network(batch_ids, batch_wts)
         pred_probs = self.sigmoid(logits)
         return logits, pred_probs, labels

@@ -41,7 +41,7 @@ int BiasGrad::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &i
       MS_LOG(ERROR) << "new primitiveT value failed";
       return RET_ERROR;
     }
-    attr->axis = GetValue<std::vector<int>>(prim.GetAttr("axis"));
+    attr->axis = {0};  // GetValue<std::vector<int>>(prim.GetAttr("axis"));
     this->primitive_->value.value = attr;
     if (this->primitive_->value.value == nullptr) {
       MS_LOG(ERROR) << "primitive value is nullptr";
@@ -76,7 +76,7 @@ std::vector<int> BiasGrad::GetAxis() const {
 }
 #endif
 
-int BiasGrad::InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) {
+int BiasGrad::InferShape(std::vector<Tensor *> inputs, std::vector<Tensor *> outputs) {
   if (1 != inputs.size()) {
     MS_LOG(ERROR) << "BiasGrad should have one input";
     return RET_ERROR;
@@ -100,5 +100,6 @@ int BiasGrad::InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tenso
 
   return RET_OK;
 }
+
 }  // namespace lite
 }  // namespace mindspore

@@ -251,7 +251,7 @@ class Cast(PrimitiveWithInfer):
             if isinstance(x, numbers.Number):
                 return (True, Tensor(x, dtype=dtype))
             if isinstance(x, Parameter):
-                data = x.default_input
+                data = x.data
                 if data.dtype == dtype:
                     return (True, x)
         return (False, None)
@@ -300,6 +300,7 @@ class IsSubClass(PrimitiveWithInfer):
 
     Examples:
         >>> result = P.IsSubClass()(mindspore.int32,  mindspore.intc)
+        True
     """
 
     @prim_attr_register
@@ -402,16 +403,18 @@ class Reshape(PrimitiveWithInfer):
                 dim_prod *= shp_i
         arr_prod = np.prod(x_shp)
         if dim_prod <= 0 or arr_prod % dim_prod != 0:
-            raise ValueError(f'For \'{self.name}\' the product of shape should > 0 and'
-                             f' can be divided by prod of input {arr_prod},'
-                             f' but shape {shape}, product of shape {dim_prod}.')
+            raise ValueError(f'For \'{self.name}\' input_x\'s shape is {x_shp}, input_shape\'s value is {shape_v}.'
+                             f'The product of input_x\'s shape should > 0, '
+                             f'and can be divided by product of input_shape, '
+                             f'but product of input_x\'s shape is {arr_prod}, product of input_shape is {dim_prod}.')
 
         if neg_index != -1:
             shape_v[neg_index] = int(arr_prod / dim_prod)
             dim_prod *= shape_v[neg_index]
         if dim_prod != arr_prod:
-            raise ValueError(f'For \'{self.name}\' The shape arg for reshape must match array''s size'
-                             f' input shape {arr_prod}, shape {dim_prod}.')
+            raise ValueError(f'For \'{self.name}\' input_x\'s shape is {x_shp}, input_shape\'s value is {shape_v}.'
+                             f'The product of input_x\'s shape should be equal to product of input_shape, '
+                             f'but product of input_x\'s shape is {arr_prod}, product of input_shape is {dim_prod}.')
 
         value = None
         if x['value'] is not None:
@@ -1097,7 +1100,7 @@ class InvertPermutation(PrimitiveWithInfer):
         - **input_x** (Union(tuple[int], list[int]) - The input is constructed by multiple
           integers, i.e., :math:`(y_1, y_2, ..., y_S)` representing the indices.
           The values must include 0. There can be no duplicate values or negative values.
-          Only constant value is allowed.
+          Only constant value is allowed. The maximum value msut be equal to length of input_x.
 
     Outputs:
         tuple[int]. It has the same length as the input.
@@ -1360,7 +1363,7 @@ class Tile(PrimitiveWithInfer):
 
         - **multiples** (tuple[int]) - The input tuple is constructed by multiple
           integers, i.e., :math:`(y_1, y_2, ..., y_S)`. The length of `multiples`
-          can't be smaller than the length of shape in `input_x`.
+          can't be smaller than the length of shape in `input_x`. Only constant value is allowed.
 
     Outputs:
         Tensor, has the same type as the `input_x`.
@@ -1400,7 +1403,7 @@ class Tile(PrimitiveWithInfer):
     def __infer__(self, x, multiples):
         multiples_v = multiples['value']
         x_shp = x['shape']
-        validator.check_value_type("shape", multiples_v, [tuple], self.name)
+        validator.check_value_type("multiples", multiples_v, [tuple], self.name)
         for i, multiple in enumerate(multiples_v):
             validator.check_value_type("multiples[%d]" % i, multiple, [int], self.name)
         validator.check_value_type("x[\'dtype\']", x["dtype"], mstype.tensor_type, self.name)
@@ -1597,7 +1600,7 @@ class Concat(PrimitiveWithInfer):
 
     Note:
         The input data is a tuple of tensors. These tensors have the same rank `R`. Set the given axis as `m`, and
-        :math:`0 \le m < N`. Set the number of input tensors as `N`. For the :math:`i`-th tensor :math:`t_i`, it has
+        :math:`0 \le m < R`. Set the number of input tensors as `N`. For the :math:`i`-th tensor :math:`t_i`, it has
         the shape of :math:`(x_1, x_2, ..., x_{mi}, ..., x_R)`. :math:`x_{mi}` is the :math:`m`-th dimension of the
         :math:`i`-th tensor. Then, the shape of the output tensor is
 
@@ -3449,7 +3452,8 @@ class InplaceUpdate(PrimitiveWithInfer):
     Updates specified rows with values in `v`.
 
     Args:
-        indices (Union[int, tuple]): Indices into the left-most dimension of `x`.
+        indices (Union[int, tuple]): Indices into the left-most dimension of `x`, and determines which rows of x
+            to update with v. It is a int or tuple, whose value is in [0, the first dimension size of x).
 
     Inputs:
         - **x** (Tensor) - A tensor which to be inplace updated. It can be one of the following data types:
@@ -3461,22 +3465,14 @@ class InplaceUpdate(PrimitiveWithInfer):
         Tensor, with the same type and shape as the input `x`.
 
     Examples:
-        >>> x = Tensor(np.arange(24).reshape(3, 4, 2), mindspore.float32)
-        >>> v = Tensor(np.arange(-8, 8).reshape(2, 4, 2), mindspore.float32)
-        >>> inplace_update = P.InplaceUpdate((0, 2))
+        >>> indices = (0, 1)
+        >>> x = Tensor(np.array([[1, 2], [3, 4], [5, 6]]), mindspore.float32)
+        >>> v = Tensor(np.array([[0.5, 1.0], [1.0, 1.5]]), mindspore.float32)
+        >>> inplace_update = P.InplaceUpdate(indices)
         >>> result = inplace_update(x, v)
-        [[[-8.  -7.]
-          [-6.  -5.]
-          [-4.  -3.]
-          [-2.  -1.]]
-         [[ 8.   9.]
-          [10.  11.]
-          [12.  13.]
-          [14.  15.]]
-         [[ 0.   1.]
-          [ 2.   3.]
-          [ 4.   5.]
-          [ 6.   7.]]]
+        [[0.5, 1.0],
+         [1.0, 1.5],
+         [5.0, 6.0]]
     """
 
     @prim_attr_register
@@ -3668,6 +3664,44 @@ class TransShape(PrimitiveWithInfer):
         return {'shape': shp,
                 'dtype': dtype,
                 'value': None}
+
+
+class Sort(PrimitiveWithInfer):
+    """
+    Sorts the elements of the input tensor along a given dimension in ascending order by value.
+
+    Args:
+        axis (int): The dimension to sort along. Default: -1.
+        descending (bool): Controls the sorting order. If descending is True then the elements
+            are sorted in descending order by value. Default: False.
+
+    Inputs:
+        - **x** (Tensor) - The input to sort, with float16 or float32 data type.
+
+    Outputs:
+        - **y1** (Tensor) - A tensor whose values are the sorted values, with the same shape and data type as input.
+        - **y2** (Tensor) - The indices of the elements in the original input tensor. Data type is int32.
+
+    Examples:
+        >>> x = Tensor(np.array([[8, 2, 1], [5, 9, 3], [4, 6, 7]]), mindspore.float16)
+        >>> sort = P.Sort()
+        >>> sort(x)
+        >>> ([[1.0, 2.0, 8.0], [3.0, 5.0, 9.0], [4.0, 6.0 ,7.0]],
+             [[2, 1, 0], [2, 0, 1], [0, 1, 2]])
+    """
+
+    @prim_attr_register
+    def __init__(self, axis=-1, descending=False):
+        """init Sort"""
+        self.axis = validator.check_value_type("axis", axis, [int], self.name)
+        self.descending = validator.check_value_type("descending", descending, [bool], self.name)
+
+    def infer_shape(self, x_shape):
+        return x_shape, x_shape
+
+    def infer_dtype(self, x_dtype):
+        validator.check_tensor_type_same({"x_dtype": x_dtype}, [mstype.float32, mstype.float16], self.name)
+        return x_dtype, mstype.tensor_type(mstype.int32)
 
 
 class EmbeddingLookup(PrimitiveWithInfer):

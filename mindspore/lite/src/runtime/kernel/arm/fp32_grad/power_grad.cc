@@ -27,7 +27,7 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_PowerGrad;
 
 namespace mindspore::kernel {
-int PowerGradCPUKernel::Init() { 
+int PowerGradCPUKernel::Init() {
   if (2 != in_tensors_.size()) {
     MS_LOG(ERROR) << "Power Grad Filter should have 2 inputs";
     return RET_ERROR;
@@ -42,9 +42,9 @@ int PowerGradCPUKernel::Init() {
 int PowerGradCPUKernel::ReSize() { return RET_OK; }
 
 int PowerGradCPUKernel::DoActivation(int task_id) {
-  auto dy_addr = reinterpret_cast<float *>(in_tensors_.at(0)->Data());
-  auto x_addr = reinterpret_cast<float *>(in_tensors_.at(1)->Data());
-  auto dx_addr = reinterpret_cast<float *>(out_tensors_.at(0)->Data());
+  auto dy_addr = reinterpret_cast<float *>(in_tensors_.at(0)->MutableData());
+  auto x_addr = reinterpret_cast<float *>(in_tensors_.at(1)->MutableData());
+  auto dx_addr = reinterpret_cast<float *>(out_tensors_.at(0)->MutableData());
   auto size = in_tensors_.at(0)->ElementsNum();
 
   float exp = power_ - 1;
@@ -74,7 +74,7 @@ int PowerGradCPUKernel::Run() {
     MS_LOG(ERROR) << "PowerGradCPUKernel Prepare failed.";
     return RET_ERROR;
   }
-  int error_code = ParallelLaunch(THREAD_POOL_DEFAULT, PowerGradRun, this, 1/*thread_count_*/);
+  int error_code = ParallelLaunch(THREAD_POOL_DEFAULT, PowerGradRun, this, 1 /*thread_count_*/);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "power grad function error error_code[" << error_code << "]";
     return RET_ERROR;
@@ -82,11 +82,9 @@ int PowerGradCPUKernel::Run() {
   return RET_OK;
 }
 
-
-kernel::LiteKernel *CpuPowerGradFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                                  const std::vector<lite::tensor::Tensor *> &outputs,
-                                                  OpParameter *opParameter, const lite::Context *ctx,
-                                                  const kernel::KernelKey &desc,
+kernel::LiteKernel *CpuPowerGradFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                                  const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
+                                                  const lite::Context *ctx, const kernel::KernelKey &desc,
                                                   const mindspore::lite::PrimitiveC *primitive) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_PowerGrad);

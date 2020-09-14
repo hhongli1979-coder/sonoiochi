@@ -33,15 +33,16 @@ namespace lite {
 namespace quant {
 class WeightQuantizer : public Quantizer {
  public:
-  WeightQuantizer(FuncGraphPtr graph, const std::string& weightSize,
-                  const std::string& covWeightChannelThreshold, const std::string& bitNum);
+  WeightQuantizer(FuncGraphPtr graph, const std::string &weightSize, const std::string &covWeightChannelThreshold,
+                  const std::string &bitNum);
 
   ~WeightQuantizer() = default;
 
   STATUS DoQuantize(FuncGraphPtr funcGraph) override;
   STATUS DoConvQuantize(const std::list<CNodePtr> &nodes);
   STATUS DoMulQuantize(const std::list<CNodePtr> &nodes);
-
+  int quant_max{INT8_MAX};
+  int quant_min{INT8_MIN};
  private:
   std::unique_ptr<QuantStrategy> mStrategy;
   size_t bitNum;
@@ -50,4 +51,3 @@ class WeightQuantizer : public Quantizer {
 }  // namespace lite
 }  // namespace mindspore
 #endif
-

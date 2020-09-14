@@ -4,7 +4,6 @@ message("build ut testcases...")
 project(ut)
 
 set(PROJECT_DIR "${PROJECT_SOURCE_DIR}/../../..")
-add_compile_definitions(ENABLE_DUMP_E2E)
 if(ENABLE_DUMP_IR)
     add_compile_definitions(ENABLE_DUMP_IR)
 endif(ENABLE_DUMP_IR)
@@ -33,12 +32,14 @@ if(ENABLE_MINDDATA)
 endif()
 # fetch ut test files
 if(ENABLE_MINDDATA)
+    include_directories(${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/kernels/image)
     file(GLOB_RECURSE UT_SRCS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
             ./stub/*.cc
             ./common/*.cc
             ./abstract/*.cc
             ./base/*.cc
             ./dataset/*.cc
+            ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/kernels/image/lite_cv/*.cc
             ./debug/*.cc
             ./device/*.cc
             ./ir/*.cc
@@ -55,6 +56,7 @@ if(ENABLE_MINDDATA)
             ./utils/*.cc
             ./vm/*.cc
             )
+   
     if(NOT ENABLE_PYTHON)
         set(PYTHON_RELATED_SRCS
             dataset/filter_op_test.cc
@@ -81,9 +83,8 @@ file(GLOB_RECURSE MINDSPORE_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "../../../mindspore/ccsrc/frontend/parallel/*.cc"
         "../../../mindspore/ccsrc/frontend/operator/*.cc"
         # dont remove the 4 lines above
-        "../../../mindspore/ccsrc/debug/e2e_dump.cc"
+        "../../../mindspore/ccsrc/debug/data_dump/dump_json_parser.cc"
         "../../../mindspore/ccsrc/debug/common.cc"
-        "../../../mindspore/ccsrc/debug/data_dump_parser.cc"
         "../../../mindspore/ccsrc/runtime/device/ascend/profiling/profiling_manager.cc"
         "../../../mindspore/ccsrc/runtime/device/ascend/profiling/profiling_engine_impl.cc"
         "../../../mindspore/ccsrc/runtime/device/kernel_runtime.cc"
@@ -115,6 +116,7 @@ file(GLOB_RECURSE MINDSPORE_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "../../../mindspore/ccsrc/backend/kernel_compiler/rts/rt_kernel_info.cc"
         "../../../mindspore/ccsrc/backend/kernel_compiler/tbe/*.cc"
         "../../../mindspore/ccsrc/backend/optimizer/ascend/*.cc"
+        "../../../mindspore/ccsrc/backend/optimizer/graph_kernel/*.cc"
         "../../../mindspore/ccsrc/backend/session/anf_runtime_algorithm.cc"
         "../../../mindspore/ccsrc/backend/session/ascend_session.cc"
         "../../../mindspore/ccsrc/backend/session/ascend_control_parser.cc"
@@ -158,6 +160,11 @@ endif()
 if (CMAKE_SYSTEM_NAME MATCHES "Linux")
     target_link_libraries(ut_tests PRIVATE mindspore::gtest mindspore::event mindspore::event_pthreads mindspore_gvar ${PYTHON_LIBRARIES} pthread util dl)
     if (ENABLE_MINDDATA)
+      
+        # AUX_SOURCE_DIRECTORY(LITE_CV_FILES)
+        # message(STATUS "xxxxxxxxxxxxxxxxx"${LITE_CV_FILES} )
+        # add_library(_live_cv OBJECT ${LITE_CV_FILES})
+
         target_link_libraries(ut_tests PRIVATE _c_dataengine _c_mindrecord)
     endif()
 else()

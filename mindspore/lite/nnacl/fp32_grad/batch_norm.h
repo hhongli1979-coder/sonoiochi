@@ -29,7 +29,6 @@ typedef struct BNGradParameter {
 extern "C" {
 #endif
 
-
 void sumSpatialBatch(const float *in, int size, int ch, float *out);
 void backwardX(const float *in, const float *dout, const float *scale, const int size, int channels, float eps,
                float *mean, float *invar, float *xhat_sum, float *dxhat_sum, float *out);

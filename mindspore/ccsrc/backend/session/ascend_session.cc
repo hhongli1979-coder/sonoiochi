@@ -20,6 +20,7 @@
 #include <set>
 #include <string>
 #include <list>
+
 #include "base/core_ops.h"
 #include "ir/tensor.h"
 #include "ir/anf.h"
@@ -33,14 +34,16 @@
 #include "runtime/device/kernel_adjust.h"
 #include "runtime/device/ascend/ascend_stream_assign.h"
 #include "backend/session/anf_runtime_algorithm.h"
-#include "debug/anf_ir_dump.h"
-#include "debug/dump_proto.h"
 #include "utils/ms_utils.h"
 #include "backend/optimizer/common/helper.h"
 #include "runtime/device/kernel_runtime_manager.h"
 #include "utils/config_manager.h"
-#include "utils/base_ref_extends.h"
+#include "debug/data_dump/dump_json_parser.h"
 #include "debug/tensor_load.h"
+#include "backend/optimizer/graph_kernel/basic_ops_fusion.h"
+#include "debug/data_dump/e2e_dump_util.h"
+#include "debug/anf_ir_dump.h"
+#include "debug/dump_proto.h"
 
 namespace mindspore {
 namespace session {
@@ -328,8 +331,6 @@ void AscendSession::RunGraph(const GraphId &graph_id, const std::vector<tensor::
     LoadTensor(kernel_graph);
   }
 #endif
-  // dump used for debug
-  Dump(kernel_graph);
 #ifdef ENABLE_DEBUGGER
   // debugger post-execution processing
   if (debugger_) {
@@ -564,6 +565,7 @@ void AscendSession::Execute(const std::shared_ptr<KernelGraph> &kernel_graph, bo
   auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id_);
   MS_EXCEPTION_IF_NULL(runtime_instance);
   bool ret_ok = runtime_instance->Run(kernel_graph.get(), is_task_sink);
+  Dump(kernel_graph);
   if (!ret_ok) {
     MS_LOG(EXCEPTION) << "run task error!";
   }
@@ -573,9 +575,7 @@ void AscendSession::Execute(const std::shared_ptr<KernelGraph> &kernel_graph, bo
 void AscendSession::Dump(const std::shared_ptr<KernelGraph> &kernel_graph) const {
   MS_LOG(INFO) << "Start!";
   MS_EXCEPTION_IF_NULL(kernel_graph);
-  auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id_);
-  MS_EXCEPTION_IF_NULL(runtime_instance);
-  (void)runtime_instance->DumpData(kernel_graph.get());
+  E2eDumpUtil::DumpData(kernel_graph.get());
   MS_LOG(INFO) << "Finish!";
 }
 
@@ -604,16 +604,18 @@ void AscendSession::LoadTensor(const std::shared_ptr<KernelGraph> &kernel_graph)
   MS_LOG(INFO) << "Start!";
   MS_EXCEPTION_IF_NULL(kernel_graph);
 #ifdef ENABLE_DEBUGGER
-  auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id_);
-  MS_EXCEPTION_IF_NULL(runtime_instance);
-  DebugServices *debug_services = debugger_->debug_services();
-  TensorLoader *tensor_loader = debug_services->tensor_loader();
-  // TensorData will be freed up here
-  tensor_loader->EmptyTensor();
-  uint32_t iter_num = tensor_loader->GetIterNum();
-  tensor_loader->set_iter_num(++iter_num);
-  (void)runtime_instance->LoadData(kernel_graph.get(), debugger_.get());
-  tensor_loader->EmptyPrevTensor();
+  if (debugger_->DebuggerBackendEnabled()) {
+    auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id_);
+    MS_EXCEPTION_IF_NULL(runtime_instance);
+    DebugServices *debug_services = debugger_->debug_services();
+    TensorLoader *tensor_loader = debug_services->tensor_loader();
+    // TensorData will be freed up here
+    tensor_loader->EmptyTensor();
+    uint32_t iter_num = tensor_loader->GetIterNum();
+    tensor_loader->set_iter_num(++iter_num);
+    (void)runtime_instance->LoadData(kernel_graph.get(), debugger_.get());
+    tensor_loader->EmptyPrevTensor();
+  }
 #endif
   MS_LOG(INFO) << "Finish!";
 }
@@ -856,6 +858,7 @@ void AscendSession::CreateMultiBranchOutput(NotNull<KernelGraphPtr> graph, NotNu
       std::vector<AnfNodePtr> depend_inputs = {
         graph->NewValueNode(NewValueNode(std::make_shared<Primitive>(prim::kPrimDepend->name()))), output_param, node};
       auto depend = graph->NewCNode(depend_inputs);
+      depend->set_abstract(output_param->abstract());
       need_replace_list.emplace(node, depend);
       MS_LOG(INFO) << "Create parameter " << output_param->DebugString() << " for call node " << node->DebugString()
                    << ", depend node is " << depend->DebugString();

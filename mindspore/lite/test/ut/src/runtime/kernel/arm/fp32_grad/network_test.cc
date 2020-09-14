@@ -39,7 +39,6 @@ class NetworkTest : public mindspore::CommonTest {
   NetworkTest() {}
 };
 
-
 //             INPUT(0)
 //                V
 //        +-------------+
@@ -74,9 +73,7 @@ class NetworkTest : public mindspore::CommonTest {
 //        +-------------+               |
 //               V dw(9)                |
 //               +-----------Update-----+
-
-
-TEST_F(NetworkTest, TuningLayer) {
+TEST_F(NetworkTest, tuning_layer) {
   const int BATCH_SIZE = 32;
   const int NUM_CLASSES = 10;
   const int FEATURE_SIZE = 1000;
@@ -211,6 +208,7 @@ TEST_F(NetworkTest, TuningLayer) {
   weight->data.resize(weight_size);
   std::copy(buf, buf + weight_size, weight->data.data());
   meta_graph->allTensors.emplace_back(std::move(weight));
+  delete [] buf;
   // tensor 3 - matmul
   auto input3 = std::make_unique<schema::TensorT>();
   input3->nodeType = schema::NodeType::NodeType_Parameter;
@@ -233,6 +231,7 @@ TEST_F(NetworkTest, TuningLayer) {
   bias->data.resize(bias_size);
   std::copy(buf, buf + bias_size, bias->data.data());
   meta_graph->allTensors.emplace_back(std::move(bias));
+  delete [] buf;
 
   // tensor 5 - bias_add
   auto input5 = std::make_unique<schema::TensorT>();
@@ -248,12 +247,15 @@ TEST_F(NetworkTest, TuningLayer) {
     label->nodeType = schema::NodeType::NodeType_ValueNode;
     label->format = schema::Format_NHWC;
     label->dataType = TypeId::kNumberTypeInt32;
-    label->dims = {BATCH_SIZE};
+    label->dims = {BATCH_SIZE*NUM_CLASSES};
     label->offset = -1;
-    label->data.resize(BATCH_SIZE * NUM_CLASSES * sizeof(float));
-    int *data = reinterpret_cast<int *>(label->data.data());
-    for (int i = 0; i < BATCH_SIZE; i++)
-      for (int j = 0; j < NUM_CLASSES; j++) *(data + i * NUM_CLASSES + j) = j;
+    // label->data.resize(BATCH_SIZE * NUM_CLASSES * sizeof(float));
+    // int *data = reinterpret_cast<int *>(label->data.data());
+    // for (int i = 0; i < BATCH_SIZE; i++) {
+    //   for (int j = 0; j < NUM_CLASSES; j++) {
+    //     *(data + i * NUM_CLASSES + j) = j;
+    //   }
+    // }
     meta_graph->allTensors.emplace_back(std::move(label));
   }
   // tensor 7 - Softmaxentropy
@@ -368,16 +370,17 @@ TEST_F(NetworkTest, TuningLayer) {
   ASSERT_NE(nullptr, model);
   meta_graph.reset();
   content = nullptr;
-  auto context = new lite::Context;
-  context->device_ctx_.type = lite::DT_CPU;
-  context->cpu_bind_mode_ = lite::NO_BIND;
-  context->thread_num_ = 1;
+  lite::Context context;
+  context.device_type_ = lite::DT_CPU;
+  context.cpu_bind_mode_ = lite::NO_BIND;
+  context.thread_num_ = 1;
   auto session = new session::TrainSession();
   ASSERT_NE(nullptr, session);
-  session->Init(context);
+  session->Init(&context);
   auto ret = session->CompileGraph(model);
   ASSERT_EQ(lite::RET_OK, ret);
   session->train();
+  session->train();  // Just double check that calling train twice does not cause a problem
 
   auto inputs = session->GetInputs();
   ASSERT_EQ(inputs.size(), 2);
@@ -394,10 +397,10 @@ TEST_F(NetworkTest, TuningLayer) {
   //===================================================
   ASSERT_EQ(input_size, inTensor->Size());
   memcpy(data, input_data, input_size);
-
+  delete [] buf;
   auto labelTensor = inputs.at(1);
   ASSERT_NE(nullptr, labelTensor);
-  ASSERT_EQ(BATCH_SIZE, labelTensor->ElementsNum());
+  ASSERT_EQ(BATCH_SIZE*NUM_CLASSES, labelTensor->ElementsNum());
   auto labels = reinterpret_cast<int *>(labelTensor->MutableData());
   for (int i = 0; i < BATCH_SIZE; i++) labels[i] = (i * 97) % NUM_CLASSES;
 
@@ -411,48 +414,82 @@ TEST_F(NetworkTest, TuningLayer) {
   auto *outData = reinterpret_cast<float *>(outTensor->MutableData());
   ASSERT_NE(nullptr, outData);
   std::cout << "==============Initial=Scores===================" << std::endl;
-  for (int i = 0; i < 20; i++) {
+  for (int i = 0; i < 10; i++) {
     std::cout << outData[i] << ", ";
   }
   std::cout << std::endl;
+  session->eval();
+  session->eval();  // Just double check that calling eval twice does not cause a problem
   ret = session->RunGraph();
   outputs = session->GetOutputsByName("BiasAdd");
   ASSERT_EQ(outputs.size(), 1);
   outTensor = (outputs.at(0));
   ASSERT_NE(nullptr, outTensor);
-  // ASSERT_EQ(28 * 28 * 32, outTensor->ElementsNum());
   ASSERT_EQ(TypeId::kNumberTypeFloat32, outTensor->data_type());
   outData = reinterpret_cast<float *>(outTensor->MutableData());
   ASSERT_NE(nullptr, outData);
   std::cout << "==============Scores=after-single=train========" << std::endl;
-  for (int i = 0; i < 20; i++) {
+  for (int i = 0; i < 10; i++) {
     std::cout << outData[i] << ", ";
   }
   std::string output_path = "./test_data/train/train_output_32_10.bin";
   auto error = lite::RelativeOutputError(outData, output_path);
   EXPECT_LT(error, 2e-3);
+
+  ret = session->RunGraph();
+  outputs = session->GetOutputsByName("BiasAdd");
+  ASSERT_EQ(outputs.size(), 1);
+  outTensor = (outputs.at(0));
+  ASSERT_NE(nullptr, outTensor);
+  ASSERT_EQ(TypeId::kNumberTypeFloat32, outTensor->data_type());
+  outData = reinterpret_cast<float *>(outTensor->MutableData());
+  ASSERT_NE(nullptr, outData);
+  std::cout << "==============Scores=eval-second-time==========" << std::endl;
+  for (int i = 0; i < 10; i++) {
+    std::cout << outData[i] << ", ";
+  }
+  error = lite::RelativeOutputError(outData, output_path);
+  EXPECT_LT(error, 2e-3);
+
+  session->train();
+  session->eval();   // do some more zig-zags
+  ret = session->RunGraph();
+  outputs = session->GetOutputsByName("BiasAdd");
+  ASSERT_EQ(outputs.size(), 1);
+  outTensor = (outputs.at(0));
+  ASSERT_NE(nullptr, outTensor);
+  ASSERT_EQ(TypeId::kNumberTypeFloat32, outTensor->data_type());
+  outData = reinterpret_cast<float *>(outTensor->MutableData());
+  ASSERT_NE(nullptr, outData);
+  std::cout << "==============Scores=Just Checking 3rd time====" << std::endl;
+  for (int i = 0; i < 10; i++) {
+    std::cout << outData[i] << ", ";
+  }
+  error = lite::RelativeOutputError(outData, output_path);
+  EXPECT_LT(error, 2e-3);
+
+
+
+  delete model;
+  delete session;
   MS_LOG(INFO) << "TuningLayer passed";
 }
 
-int32_t fileIterator(mindspore::lite::LiteSession *session, const std::string &path,
- std::function<int32_t(mindspore::lite::LiteSession *session,
-  const std::string &)> cb) {
+int32_t fileIterator(mindspore::session::TrainSession *session, const std::string &path,
+                     std::function<int32_t(mindspore::session::TrainSession *session, const std::string &)> cb) {
   int32_t res = 0;
   if (auto dir = opendir(path.c_str())) {
     while (auto f = readdir(dir)) {
       if (f->d_name[0] == '.') continue;
       if (f->d_type == DT_DIR) fileIterator(session, path + f->d_name + "/", cb);
 
-      if (f->d_type == DT_REG)
-       res |= cb(session, path + f->d_name);
+      if (f->d_type == DT_REG) res |= cb(session, path + f->d_name);
     }
     closedir(dir);
   }
   return res;
 }
-void replaceExt(const std::string &src, std::string *dst) {
-  *dst = src.substr(0, src.find_last_of('.')) + ".emb";
-}
+void replaceExt(const std::string &src, std::string *dst) { *dst = src.substr(0, src.find_last_of('.')) + ".emb"; }
 
 int32_t runEffNet(mindspore::lite::LiteSession *session, const std::string &in, const std::string &out) {
   // setup input
@@ -463,19 +500,20 @@ int32_t runEffNet(mindspore::lite::LiteSession *session, const std::string &in, 
   float *data = reinterpret_cast<float *>(inTensor->MutableData());
 
   size_t input_size;
-  float *in_buf =  reinterpret_cast<float *>(lite::ReadFile(in.c_str(), &input_size));
+  float *in_buf = reinterpret_cast<float *>(lite::ReadFile(in.c_str(), &input_size));
   // ASSERT_NE(nullptr, data);
   auto input_data = reinterpret_cast<float *>(in_buf);
   // ASSERT_EQ(input_size, inTensor->Size());
   std::copy(input_data, input_data + inTensor->ElementsNum(), data);
+  delete [] in_buf;
 
   // execute network
   session->RunGraph();
 
   // compare outputs
-  auto outputs = session->GetOutputMapByNode();
+  auto outputs = session->GetOutputs();
   auto output = ((outputs.begin())->second);
-  float *output_data = reinterpret_cast<float *>(output.at(0)->MutableData());
+  float *output_data = reinterpret_cast<float *>(output->MutableData());
 
   return mindspore::lite::CompareRelativeOutput(output_data, out.c_str());
 }
@@ -488,11 +526,11 @@ TEST_F(NetworkTest, efficient_net) {
   std::string net = "./test_data/nets/effnetb0_fwd_nofuse.ms";
   ReadFile(net.c_str(), &net_size, &buf);
   auto model = lite::Model::Import(buf, net_size);
+  delete [] buf;
   auto context = new lite::Context;
-  context->device_ctx_.type = lite::DT_CPU;
+  context->device_type_ = lite::DT_CPU;
   context->cpu_bind_mode_ = lite::NO_BIND;
   context->thread_num_ = 1;
-
 
   auto session = new mindspore::session::TrainSession();
   // auto session = new mindspore::lite::LiteSession();
@@ -548,6 +586,9 @@ TEST_F(NetworkTest, efficient_net) {
   // float* output_data = reinterpret_cast<float *>(output.at(0)->MutableData());
   // int res = lite::CompareRelativeOutput(output_data, output_path);
   ASSERT_EQ(res, 0);
+  delete model;
+  delete session;
+  delete context;
 }
 
 }  // namespace mindspore

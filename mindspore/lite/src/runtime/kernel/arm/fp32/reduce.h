@@ -28,23 +28,20 @@ using mindspore::schema::ReduceMode;
 namespace mindspore::kernel {
 class ReduceCPUKernel : public ReduceBaseCPUKernel {
   typedef int (*Reducer)(const int outer_size, const int inner_size, const int axis_size, const float *src_data,
-                         const int *src_shape, float *dst_data, const int tid, const int thread_num);
+                         float *dst_data, const int tid, const int thread_num);
+  typedef int (*IntReducer)(const int outer_size, const int inner_size, const int axis_size, const int *src_data,
+                            int *dst_data, const int tid, const int thread_num);
 
  public:
-  ReduceCPUKernel(OpParameter *param, const std::vector<lite::tensor::Tensor *> &inputs,
-                  const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx,
+  ReduceCPUKernel(OpParameter *param, const std::vector<lite::Tensor *> &inputs,
+                  const std::vector<lite::Tensor *> &outputs, const lite::Context *ctx,
                   const mindspore::lite::PrimitiveC *primitive)
       : ReduceBaseCPUKernel(param, inputs, outputs, ctx, primitive) {}
   ~ReduceCPUKernel() {
-    for (size_t i = 0; i < data_buffers_.size(); i++) {
-      float *buffer = data_buffers_[i];
-      if (buffer != nullptr) {
-        free(buffer);
-        buffer = nullptr;
-      }
-    }
     src_data_ = nullptr;
     dst_data_ = nullptr;
+    reducer_ = nullptr;
+    int_reducer_ = nullptr;
   }
 
   int Init() override;
@@ -54,12 +51,16 @@ class ReduceCPUKernel : public ReduceBaseCPUKernel {
 
  private:
   Reducer reducer_ = nullptr;
-  std::vector<float *> data_buffers_;
-  const float *src_data_ = nullptr;
-  float *dst_data_ = nullptr;
+  IntReducer int_reducer_ = nullptr;
+  std::vector<void *> data_buffers_;
+  LiteDataType data_type_;
+
+  const void *src_data_ = nullptr;
+  void *dst_data_ = nullptr;
 
  private:
   int MallocTmpBuffer();
+  void FreeTmpBuffer();
 };
 }  // namespace mindspore::kernel
 

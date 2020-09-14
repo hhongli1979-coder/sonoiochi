@@ -20,16 +20,16 @@
 #include <vector>
 
 #include "src/runtime/kernel/opencl/opencl_kernel.h"
-#include "nnacl/conv_parameter.h"
+#include "nnacl/matmul_parameter.h"
 #include "src/runtime/opencl/opencl_runtime.h"
 
 namespace mindspore::kernel {
 
 class MatMulOpenCLKernel : public OpenCLKernel {
  public:
-  explicit MatMulOpenCLKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                              const std::vector<lite::tensor::Tensor *> &outputs, bool hasBias)
-      : OpenCLKernel(parameter, inputs, outputs) {
+  explicit MatMulOpenCLKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                              const std::vector<lite::Tensor *> &outputs, bool hasBias)
+      : OpenCLKernel(parameter, inputs, outputs), inShape(MAX_DIMS, 1), outShape(MAX_DIMS, 1) {
     hasBias_ = hasBias;
   }
   ~MatMulOpenCLKernel() override{};
@@ -46,8 +46,12 @@ class MatMulOpenCLKernel : public OpenCLKernel {
   void *bias_;
   bool hasBias_{false};
   bool enable_fp16_{false};
-  cl_int2 sizeCI;
-  cl_int2 sizeCO;
+  bool transposeA{false};
+  bool transposeB{true};
+  int dims;
+  static constexpr int MAX_DIMS = 4;  // max supported matmul dims
+  std::vector<int> inShape;
+  std::vector<int> outShape;
 };
 }  // namespace mindspore::kernel
 

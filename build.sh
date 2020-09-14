@@ -23,9 +23,9 @@ usage()
 {
   echo "Usage:"
   echo "bash build.sh [-d] [-r] [-v] [-c on|off] [-t on|off] [-g on|off] [-h] [-b ge] [-m infer|train] \\"
-  echo "              [-a on|off] [-Q on|off] [-p on|off] [-i] [-L] [-R] [-D on|off] [-j[n]] [-e gpu|d|cpu] \\"
+  echo "              [-a on|off] [-p on|off] [-i] [-L] [-R] [-D on|off] [-j[n]] [-e gpu|d|cpu] \\"
   echo "              [-P on|off] [-z [on|off]] [-M on|off] [-V 9.2|10.1] [-I arm64|arm32|x86_64] [-K] \\"
-  echo "              [-B on|off] [-w on|off] [-E] [-l on|off] [-n full|lite|off]"
+  echo "              [-B on|off] [-w on|off] [-E] [-l on|off] [-n full|lite|off] [-T on|off]"
   echo ""
   echo "Options:"
   echo "    -d Debug mode"
@@ -46,7 +46,6 @@ usage()
   echo "    -j[n] Set the threads when building (Default: -j8)"
   echo "    -e Use gpu, d or cpu"
   echo "    -P Enable dump anf graph to file in ProtoBuffer format, default on"
-  echo "    -Q Enable dump memory, default off"
   echo "    -D Enable dumping of function graph ir, default on"
   echo "    -z Compile dataset & mindrecord, default on"
   echo "    -n Compile minddata with mindspore lite, available: off, lite, full, default is lite"
@@ -56,9 +55,10 @@ usage()
   echo "    -K Compile with AKG, default on"
   echo "    -s Enable serving module, default off"
   echo "    -w Enable acl module, default off"
-  echo "    -B Enable debugger, default off"
+  echo "    -B Enable debugger, default on"
   echo "    -E Enable IBVERBS for parameter server, default off"
   echo "    -l Compile with python dependency, default on"
+  echo "    -T Enable on-device training, default off"
 }
 
 # check value of input is 'on' or 'off'
@@ -89,7 +89,6 @@ checkopts()
   ENABLE_LOAD_IR="off"
   ENABLE_TIMELINE="off"
   ENABLE_DUMP2PROTO="on"
-  ENABLE_DUMPE2E="off"
   ENABLE_DUMP_IR="on"
   COMPILE_MINDDATA="on"
   COMPILE_MINDDATA_LITE="off"
@@ -102,13 +101,13 @@ checkopts()
   ENABLE_AKG="on"
   ENABLE_SERVING="off"
   ENABLE_ACL="off"
-  ENABLE_DEBUGGER="off"
+  ENABLE_DEBUGGER="on"
   ENABLE_IBVERBS="off"
   ENABLE_PYTHON="on"
   ENABLE_GPU="off"
 
   # Process the options
-  while getopts 'drvj:c:t:hsb:a:g:p:ie:m:l:I:LRP:Q:D:zM:V:K:swB:En:T:' opt
+  while getopts 'drvj:c:t:hsb:a:g:p:ie:m:l:I:LRP:D:zM:V:K:swB:En:T:' opt
   do
     OPTARG=$(echo ${OPTARG} | tr '[A-Z]' '[a-z]')
     case "${opt}" in
@@ -116,7 +115,7 @@ checkopts()
         DEBUG_MODE="on"
         ;;
       n)
-        if [[ "X$OPTARG" == "Xoff" || "X$OPTARG" == "Xlite" || "X$OPTARG" == "Xfull" ]]; then
+        if [[ "X$OPTARG" == "Xoff" || "X$OPTARG" == "Xlite" || "X$OPTARG" == "Xfull" || "X$OPTARG" == "Xlite_cv" ]]; then
           COMPILE_MINDDATA_LITE="$OPTARG"
         else
           echo "Invalid value ${OPTARG} for option -n"
@@ -229,11 +228,6 @@ checkopts()
         ENABLE_DUMP2PROTO="$OPTARG"
         echo "enable dump anf graph to proto file"
         ;;
-      Q)
-        check_on_off $OPTARG Q
-        ENABLE_DUMPE2E="$OPTARG"
-        echo "enable dump end to end"
-        ;;
       D)
         check_on_off $OPTARG D
         ENABLE_DUMP_IR="$OPTARG"
@@ -282,8 +276,7 @@ checkopts()
         ;;
       B)
         check_on_off $OPTARG B
-        ENABLE_DEBUGGER="on"
-        echo "enable debugger"
+        ENABLE_DEBUGGER="$OPTARG"
         ;;
       E)
         ENABLE_IBVERBS="on"
@@ -302,9 +295,6 @@ checkopts()
   done
 }
 checkopts "$@"
-if [[ "X$ENABLE_GPU" = "Xon" ]] && [[ "X$ENABLE_DUMPE2E" = "Xon" ]]; then
-    ENABLE_DEBUGGER="on"
-fi
 echo "---------------- MindSpore: build start ----------------"
 mkdir -pv "${BUILD_PATH}/package/mindspore/lib"
 git submodule update --init graphengine
@@ -350,9 +340,6 @@ build_mindspore()
     fi
     if [[ "X$ENABLE_DUMP2PROTO" = "Xon" ]]; then
         CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_DUMP_PROTO=ON"
-    fi
-    if [[ "X$ENABLE_DUMPE2E" = "Xon" ]]; then
-        CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_DUMP_E2E=ON"
     fi
     CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_DUMP_IR=${ENABLE_DUMP_IR}"
     CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_PYTHON=${ENABLE_PYTHON}"
@@ -541,9 +528,27 @@ build_opencl() {
 }
 
 build_opencv() {
+    # check what platform we are building opencv on
     cd ${BASEPATH}
-    if [[ "${INC_BUILD}" == "off" ]]; then
-        git submodule update --init --recursive third_party/opencv
+    if [[ "${LITE_PLATFORM}" == "x86_64" ]]; then
+        OPENCV_BIN="${BASEPATH}"/third_party/opencv/build/lib/libopencv_core.so.4.2.0
+    elif [[ "${LITE_PLATFORM}" == "arm32" ]]; then
+        OPENCV_BIN="${BASEPATH}"/third_party/opencv/build/lib/armeabi-v7a/libopencv_core.so
+    else
+        OPENCV_BIN="${BASEPATH}"/third_party/opencv/build/lib/arm64-v8a/libopencv_core.so
+	
+    fi
+    if [[ ! -f "${OPENCV_BIN}" ]]; then
+        if [[ ${MSLIBS_SERVER} ]]; then
+	    cd "${BASEPATH}"/third_party/
+	    rm -rf 4.2.0.tar.gz ./opencv
+	    wget http://${MSLIBS_SERVER}:8081/libs/opencv/4.2.0.tar.gz
+            tar -zxvf ./4.2.0.tar.gz
+	    mv ./opencv-4.2.0 ./opencv
+            rm -rf 4.2.0.tar.gz
+	else
+            git submodule update --init --recursive third_party/opencv
+        fi
         cd ${BASEPATH}/third_party/opencv
         rm -rf build && mkdir -p build && cd build && cmake ${CMAKE_MINDDATA_ARGS} -DBUILD_SHARED_LIBS=ON -DBUILD_ANDROID_PROJECTS=OFF \
           -DBUILD_LIST=core,imgcodecs,imgproc -DBUILD_ZLIB=ON .. && make -j$THREAD_NUM
@@ -552,8 +557,24 @@ build_opencv() {
 
 build_jpeg_turbo() {
     cd ${BASEPATH}
-    if [[ "${INC_BUILD}" == "off" ]]; then
-        git submodule update --init --recursive third_party/libjpeg-turbo
+    if [[ "${LITE_PLATFORM}" == "x86_64" ]]; then
+        JPEG_TURBO="${BASEPATH}"/third_party/libjpeg-turbo/lib/libjpeg.so.62.3.0
+    else
+        JPEG_TURBO="${BASEPATH}"/third_party/libjpeg-turbo/lib/libjpeg.so
+    fi
+
+    if [[ ! -f "${JPEG_TURBO}" ]]; then
+        if [[ ${MSLIBS_SERVER} ]]; then
+            cd "${BASEPATH}"/third_party/
+	    rm -rf 2.0.4.tar.gz ./libjpeg-turbo
+	    wget http://${MSLIBS_SERVER}:8081/libs/jpeg_turbo/2.0.4.tar.gz
+	    tar -zxvf ./2.0.4.tar.gz
+	    mv ./libjpeg-turbo-2.0.4 ./libjpeg-turbo
+	    rm -rf ./2.0.4.tar.gz
+        else
+            git submodule update --init --recursive third_party/libjpeg-turbo
+        fi
+
         cd ${BASEPATH}/third_party/libjpeg-turbo
         rm -rf build && mkdir -p build && cd build && cmake ${CMAKE_MINDDATA_ARGS} -DCMAKE_BUILD_TYPE=Release \
           -DCMAKE_INSTALL_PREFIX="${BASEPATH}/third_party/libjpeg-turbo" .. && make -j$THREAD_NUM && make install
@@ -562,7 +583,17 @@ build_jpeg_turbo() {
 
 build_eigen() {
     cd ${BASEPATH}
-    git submodule update --init --recursive third_party/eigen
+    if [[ ${MSLIBS_SERVER} ]]; then
+        cd "${BASEPATH}"/third_party/
+	rm -rf ./eigen-3.*.tar.gz ./eigen
+        wget http://${MSLIBS_SERVER}:8081/libs/eigen3/eigen-3.3.7.tar.gz
+        tar -zxvf ./eigen-3.3.7.tar.gz
+        mv ./eigen-3.3.7 ./eigen
+	rm -rf ./eigen-3.*.tar.gz
+    else
+        git submodule update --init --recursive third_party/eigen
+
+    fi
 }
 
 build_minddata_lite_deps()
