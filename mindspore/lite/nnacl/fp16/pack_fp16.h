@@ -41,8 +41,6 @@ void PackNHWCToNC4HW4Fp16(const void *src, void *dst, int batch, int plane, int 
 
 void PackNCHWToNC4HW4Fp16(const void *src, void *dst, int batch, int plane, int channel);
 
-void PackNCHWToNHWCFp16(const void *src, void *dst, int batch, int plane, int channel);
-
 void PackNHWCToNHWC4Fp16(const void *src, void *dst, int batch, int plane, int channel);
 
 void PackNHWCToNHWC8Fp16(const void *src, void *dst, int batch, int plane, int channel);
@@ -68,6 +66,10 @@ void PackNHWCFp32ToC8HWN8Fp16(float *src, float16_t *dst, int batch, int plane, 
 void PackNHWC8Fp16ToNHWCFp32(float16_t *src, float *dst, int batch, int plane, int channel);
 
 void PackNHWC8ToNHWCFp16(float16_t *src, float16_t *dst, int batch, int plane, int channel);
+
+void PackNHWCToNCHWFp16(const void *src, void *dst, int batch, int plane, int channel);
+
+void PackNCHWToNHWCFp16(const void *src, void *dst, int batch, int plane, int channel);
 #ifdef __cplusplus
 }
 #endif
