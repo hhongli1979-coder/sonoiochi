@@ -16,11 +16,11 @@
 #include "minddata/dataset/engine/perf/gpu_utilization.h"
 #include <algorithm>
 #include <fstream>
-#include <nvml.h>
 #include <string>
 #include <nlohmann/json.hpp>
 #include "minddata/dataset/core/config_manager.h"
 #include "minddata/dataset/core/global_context.h"
+#include <nvml.h>
 #include "utils/log_adapter.h"
 
 namespace mindspore {
