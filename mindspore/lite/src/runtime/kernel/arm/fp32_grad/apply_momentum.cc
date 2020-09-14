@@ -19,6 +19,7 @@
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
+#include "src/runtime/runtime_api.h"
 #include "src/runtime/kernel/arm/fp32/nchw2nhwc.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
@@ -31,13 +32,7 @@ namespace mindspore::kernel {
 
 int ApplyMomentumCPUKernel::ReSize() { return RET_OK; }
 
-int ApplyMomentumCPUKernel::Run() {
-  auto prepare_ret = Prepare();
-  if (prepare_ret != RET_OK) {
-    MS_LOG(ERROR) << "Prepare fail!ret: " << prepare_ret;
-    return prepare_ret;
-  }
-
+int ApplyMomentumCPUKernel::DoActivation(int task_id) {
   auto weight = reinterpret_cast<float *>(in_tensors_[0]->Data());
   auto accumulate = reinterpret_cast<float *>(in_tensors_[1]->Data());
   float learning_rate = reinterpret_cast<float *>(in_tensors_[2]->Data())[0];
@@ -46,8 +41,7 @@ int ApplyMomentumCPUKernel::Run() {
   size_t elem_num = in_tensors_[0]->ElementsNum();
 
   // align format
-  if (in_tensors_[3]->shape().size() == 4 &&
-      in_tensors_[3]->GetFormat() == schema::Format_NCHW &&
+  if (in_tensors_[3]->shape().size() == 4 && in_tensors_[3]->GetFormat() == schema::Format_NCHW &&
       in_tensors_[0]->GetFormat() == schema::Format_KHWC) {
     PackNCHWToNHWCFp32(gradient, workspace, in_tensors_[0]->Batch(), in_tensors_[0]->Height() * in_tensors_[0]->Width(),
                        in_tensors_[0]->Channel());
@@ -59,6 +53,29 @@ int ApplyMomentumCPUKernel::Run() {
     accumulate[i] = accumulate[i] * moment + workspace[i];  // * (1.0 - moment);
     weight[i] -= accumulate[i] * learning_rate;
   }
+}
+
+int ApplyMomentumRun(void *cdata, int task_id) {
+  auto applyMomentum_kernel = reinterpret_cast<ApplyMomentumCPUKernel *>(cdata);
+  auto error_code = applyMomentum_kernel->DoActivation(task_id);
+  if (error_code != RET_OK) {
+    MS_LOG(ERROR) << "apply Momentum run error task_id[" << task_id << "] error_code[" << error_code << "]";
+    return RET_ERROR;
+  }
+}
+
+int ApplyMomentumCPUKernel::Run() {
+  auto prepare_ret = Prepare();
+  if (prepare_ret != RET_OK) {
+    MS_LOG(ERROR) << "ApplyMomentumCPUKernel Prepare fail!ret: " << prepare_ret;
+    return prepare_ret;
+  }
+
+  int error_code = ParallelLaunch(THREAD_POOL_DEFAULT, ApplyMomentumRun, this, 1 /*thread_count_*/);
+  if (error_code != RET_OK) {
+    MS_LOG(ERROR) << "Apply Momentum function error error_code[" << error_code << "]";
+    return RET_ERROR;
+  }
   return RET_OK;
 }
 
@@ -66,27 +83,21 @@ int ApplyMomentumCPUKernel::Init() {
   // Only for test with uninitialized Data
   size_t elem_num = in_tensors_[0]->ElementsNum();
   auto accumulate = reinterpret_cast<float *>(in_tensors_[1]->Data());
-  for (size_t i =0; i < elem_num; i++) accumulate[i] = 0.0;
+  for (size_t i = 0; i < elem_num; i++) accumulate[i] = 0.0;
 
   workspace = new float[elem_num];
+  if (workspace == nullptr) {
+    MS_LOG(ERROR) << "new workspace fail!";
+    return RET_ERROR;
+  }
   return 0;
 }
-#if 0
-OpParameter *PopulateApplyMomentumParameter(const lite::Primitive *primitive) {
-  OpParameter *param = new (std::nothrow) OpParameter();
-  if (param == nullptr) {
-    MS_LOG(ERROR) << "new Param for OptMomentum failed.";
-    return nullptr;
-  }
-  param->type_ = primitive->Type();
-  return param;
-}
-#endif
 
 kernel::LiteKernel *CpuApplyMomentumFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                                    const std::vector<lite::tensor::Tensor *> &outputs,
-                                                    OpParameter *opParameter, const lite::Context *ctx,
-                                                    const kernel::KernelKey &desc, const lite::PrimitiveC *primitive) {
+                                                      const std::vector<lite::tensor::Tensor *> &outputs,
+                                                      OpParameter *opParameter, const lite::Context *ctx,
+                                                      const kernel::KernelKey &desc,
+                                                      const lite::PrimitiveC *primitive) {
   MS_ASSERT(desc.type == schema::PrimitiveType_ApplyMomentum);
   auto *kernel = new (std::nothrow) ApplyMomentumCPUKernel(opParameter, inputs, outputs, ctx, primitive);
   MS_ASSERT(kernel != nullptr);

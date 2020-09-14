@@ -26,14 +26,15 @@ namespace mindspore::kernel {
 class BNGradCPUKernel : public LiteKernel {
  public:
   explicit BNGradCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                                const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx,
-                                const mindspore::lite::PrimitiveC *primitive)
+                           const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx,
+                           const mindspore::lite::PrimitiveC *primitive)
       : LiteKernel(parameter, inputs, outputs, ctx, primitive) {}
-  ~BNGradCPUKernel() override { delete [] workspace; }
+  ~BNGradCPUKernel() override { delete[] workspace; }
 
   int Init() override;
   int ReSize() override;
   int Run() override;
+  int DoActivation(int task_id);
 
  private:
   float *workspace;

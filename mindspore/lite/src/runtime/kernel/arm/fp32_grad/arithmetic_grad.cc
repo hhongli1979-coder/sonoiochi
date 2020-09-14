@@ -20,6 +20,7 @@
 #include "nnacl/fp32_grad/reduce_grad.h"
 #include "nnacl/fp32_grad/arithmetic_grad.h"
 #include "include/errorcode.h"
+#include "src/runtime/runtime_api.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -183,7 +184,7 @@ void ArithmeticGradCPUKernel::ArithmeticGradDiv2L(float *dy, int dy_size, float 
 
 int ArithmeticGradCPUKernel::ReSize() { return RET_OK; }
 
-int ArithmeticGradCPUKernel::Run() {
+int ArithmeticGradCPUKernel::DoActivation(int task_id) {
   auto dy = reinterpret_cast<float *>(in_tensors_[0]->Data());
   auto dx1 = reinterpret_cast<float *>(out_tensors_[0]->Data());
   auto dx2 = reinterpret_cast<float *>(out_tensors_[1]->Data());
@@ -192,6 +193,30 @@ int ArithmeticGradCPUKernel::Run() {
   size_t dx1_size = out_tensors_.at(0)->ElementsNum();
   size_t dx2_size = out_tensors_[1]->ElementsNum();
   (this->*arithmetic_grad_)(dy, dy_size, dx1, dx1_size, dx2, dx2_size);
+  return RET_OK;
+}
+
+int ArithmeticGradRun(void *cdata, int task_id) {
+  auto Arithmetic_kernel = reinterpret_cast<ArithmeticGradCPUKernel *>(cdata);
+  auto error_code = Arithmetic_kernel->DoActivation(task_id);
+  if (error_code != RET_OK) {
+    MS_LOG(ERROR) << "ArithmeticGradRun error task_id[" << task_id << "] error_code[" << error_code << "]";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
+int ArithmeticGradCPUKernel::Run() {
+  auto ret = Prepare();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "ArithmeticGradCPUKernel Prepare failed.";
+    return ret;
+  }
+  int error_code = ParallelLaunch(THREAD_POOL_DEFAULT, ArithmeticGradRun, this, 1 /*thread_count_*/);
+  if (error_code != RET_OK) {
+    MS_LOG(ERROR) << "Arithmetic Grad function error error_code[" << error_code << "]";
+    return RET_ERROR;
+  }
   return RET_OK;
 }
 

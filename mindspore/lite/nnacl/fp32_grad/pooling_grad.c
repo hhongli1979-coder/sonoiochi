@@ -17,7 +17,7 @@
 #include <float.h>
 #include "nnacl/fp32_grad/pooling_grad.h"
 
-void AvgPoolingGrad(const float *input_ptr, float *output_ptr, PoolingParameter *pooling_param) {
+void AvgPoolingGrad(const float *input_ptr, float *output_ptr, PoolingParameter *pooling_param, int task_id) {
   int stride_w = pooling_param->stride_w_;
   int stride_h = pooling_param->stride_h_;
   int pad_w = pooling_param->pad_l_;
@@ -32,16 +32,13 @@ void AvgPoolingGrad(const float *input_ptr, float *output_ptr, PoolingParameter 
   int output_batch = pooling_param->output_batch_;
 
   const float *inPtr = NULL;
-  // for (int i = 0; i < output_h * output_w * channel * output_batch; i++) output_ptr[i] = 0.0;
-  for (int i = 0; i < in_h * in_w * channel * output_batch; i++) output_ptr[i] = 0.0;
+  // for (int i = 0; i < in_h * in_w * channel * output_batch; i++) output_ptr[i] = 0.0;
 
   float kk = (float)(win_h * win_w);
 
   for (uint16_t ib = 0; ib < output_batch; ib++) {
     float *out;
-    // out = &output_ptr[(ib * output_h * output_w)];
     out = &output_ptr[(ib * in_h * in_w * channel)];
-    // inPtr = (float *)(&input_ptr[(ib * in_h * in_w)]);
     inPtr = (float *)(&input_ptr[(ib * output_h * output_w * channel)]);
     if (1) {  // in->layout() == Tensor::nhwc)
       // iterate over yt
@@ -61,7 +58,6 @@ void AvgPoolingGrad(const float *input_ptr, float *output_ptr, PoolingParameter 
                   continue;
                 }
 
-                // out[(xw + output_w * xh) * channel + ic] += delta;
                 out[(xw + in_w * xh) * channel + ic] += delta;
               }
             }
@@ -85,7 +81,7 @@ void AvgPoolingGrad(const float *input_ptr, float *output_ptr, PoolingParameter 
                 if ((xw < 0) || (xw >= in_w)) {
                   continue;
                 }
-                // out[(ic * output_h * output_w) + (xh * output_w) + xw] += delta;
+                
                 out[(ic * in_h * in_w) + (xh * in_w) + xw] += delta;
               }
             }
@@ -97,7 +93,7 @@ void AvgPoolingGrad(const float *input_ptr, float *output_ptr, PoolingParameter 
 }
 
 void MaxPoolingGrad(const float *input_ptr, const float *dx_ptr, const float *dy_ptr, float *output_ptr,
-                    PoolingParameter *pooling_param) {
+                    PoolingParameter *pooling_param, int task_id) {
   int stride_w = pooling_param->stride_w_;
   int stride_h = pooling_param->stride_h_;
   int pad_w = pooling_param->pad_l_;
@@ -114,7 +110,7 @@ void MaxPoolingGrad(const float *input_ptr, const float *dx_ptr, const float *dy
   const float *inPtr;
   const float *dyPtr;
 
-  for (int i = 0; i < in_h * in_w * channel * output_batch; i++) output_ptr[i] = 0.0;
+  // for (int i = 0; i < in_h * in_w * channel * output_batch; i++) output_ptr[i] = 0.0;
 
   for (uint16_t ib = 0; ib < output_batch; ib++) {
     float *out;

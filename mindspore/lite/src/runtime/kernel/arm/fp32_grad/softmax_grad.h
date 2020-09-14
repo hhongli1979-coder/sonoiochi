@@ -21,7 +21,6 @@
 #include "src/lite_kernel.h"
 #include "nnacl/softmax_parameter.h"
 
-
 namespace mindspore::kernel {
 class SoftmaxGradCPUKernel : public LiteKernel {
  public:
@@ -29,16 +28,18 @@ class SoftmaxGradCPUKernel : public LiteKernel {
                                 const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx,
                                 const lite::PrimitiveC *primitive)
       : LiteKernel(parameter, inputs, outputs, ctx, primitive) {
-        param = reinterpret_cast<SoftmaxParameter *>(parameter);
-      }
-  ~SoftmaxGradCPUKernel() override = default;
+    param = reinterpret_cast<SoftmaxParameter *>(parameter);
+  }
+  ~SoftmaxGradCPUKernel() override { delete[] sum_mul_; delete[] sum_data_; }
 
   int Init() override;
   int ReSize() override;
   int Run() override;
+  int DoActivation(int task_id);
 
  private:
   SoftmaxParameter *param;
+  int thread_count_;
   float *sum_data_ = nullptr;
   float *sum_mul_ = nullptr;
 };
@@ -46,4 +47,3 @@ class SoftmaxGradCPUKernel : public LiteKernel {
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_GRAD_SOFTMAX_GRAD_H_
-

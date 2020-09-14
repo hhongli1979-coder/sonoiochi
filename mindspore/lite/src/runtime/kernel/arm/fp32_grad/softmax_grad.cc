@@ -20,6 +20,7 @@
 #include "nnacl/fp32_grad/softmax_grad.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
+#include "src/runtime/runtime_api.h"
 #include "include/errorcode.h"
 
 // using mindspore::kernel::KERNEL_ARCH::kCPU;
@@ -60,17 +61,44 @@ int SoftmaxGradCPUKernel::Init() {
   MS_ASSERT(sum_data_ != nullptr);
   sum_mul_ = new (std::nothrow) float[inner_size * in_shape[axis]];
   MS_ASSERT(sum_mul_ != nullptr);
+  for (int i = 0; i < inner_size * param->input_shape_[axis]; i++) sum_mul_[i] = 1.0;
   return RET_OK;
 }
 
 int SoftmaxGradCPUKernel::ReSize() { return RET_OK; }
 
-int SoftmaxGradCPUKernel::Run() {
+int SoftmaxGradCPUKernel::DoActivation(int task_id) {
   // auto input_ptr = reinterpret_cast<float *>(in_tensors_.at(kInputIndex)->Data());
   auto input_ptr = reinterpret_cast<float *>(in_tensors_.at(kInputIndex)->Data());
   auto yt_ptr = reinterpret_cast<float *>(in_tensors_.at(1)->Data());
   auto output_ptr = reinterpret_cast<float *>(out_tensors_.at(kOutputIndex)->Data());
   SoftmaxGrad(input_ptr, yt_ptr, output_ptr, sum_data_, sum_mul_, reinterpret_cast<SoftmaxParameter *>(op_parameter_));
+
+  return RET_OK;
+}
+
+int SoftmaxGradRun(void *cdata, int task_id) {
+  auto softmax_kernel = reinterpret_cast<SoftmaxGradCPUKernel *>(cdata);
+  auto error_code = softmax_kernel->DoActivation(task_id);
+  if (error_code != RET_OK) {
+    MS_LOG(ERROR) << "softmax_kernel SoftmaxGradRun task_id[" << task_id << "] error_code[" << error_code << "]";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
+int SoftmaxGradCPUKernel::Run() {
+  auto ret = Prepare();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "SoftmaxGradCPUKernel Prepare failed.";
+    return ret;
+  }
+
+  int error_code = ParallelLaunch(THREAD_POOL_DEFAULT, SoftmaxGradRun, this, 1 /*thread_count_*/);
+  if (error_code != RET_OK) {
+    MS_LOG(ERROR) << "SoftmaxGradRun function error error_code[" << error_code << "]";
+    return RET_ERROR;
+  }
   return RET_OK;
 }
 

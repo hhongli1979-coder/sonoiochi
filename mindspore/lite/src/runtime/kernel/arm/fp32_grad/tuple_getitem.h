@@ -27,8 +27,8 @@ namespace mindspore::kernel {
 class TupleGetItemCPUKernel : public LiteKernel {
  public:
   explicit TupleGetItemCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                             const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx,
-                             const lite::PrimitiveC *primitive)
+                                 const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx,
+                                 const lite::PrimitiveC *primitive)
       : LiteKernel(parameter, inputs, outputs, ctx, primitive) {
     param = parameter;
   }
@@ -37,6 +37,7 @@ class TupleGetItemCPUKernel : public LiteKernel {
   int Init() override;
   int ReSize() override;
   int Run() override;
+  int DoActivation(int task_id);
 
  private:
   OpParameter *param;
