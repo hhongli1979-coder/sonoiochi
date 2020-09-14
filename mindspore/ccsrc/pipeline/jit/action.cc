@@ -271,6 +271,12 @@ bool AbstractSpecializeAction(const ResourcePtr &res) {
   FuncGraphPtr new_fg = ProgramSpecialize(res, result.context->func_graph(), result.context);
   res->set_func_graph(new_fg);
 
+  new_fg->CheckEffectOrder();
+  new_fg->ExpireUselessEffectNodes();
+  for (auto fg : new_fg->func_graphs_used_total()) {
+    MS_EXCEPTION_IF_NULL(fg);
+    fg->ExpireUselessEffectNodes();
+  }
   MS_LOG(DEBUG) << "End graph: " << new_fg->ToString() << ", return: " << new_fg->get_return()->DebugString(true);
   return true;
 }

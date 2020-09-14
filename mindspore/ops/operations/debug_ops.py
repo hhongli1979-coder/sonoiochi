@@ -328,6 +328,7 @@ class Print(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         self.add_prim_attr("_side_effect", True)
+        self.add_prim_attr("_io_side_effect_flag", True)
 
     def __call__(self, *args):
         for arg in args:

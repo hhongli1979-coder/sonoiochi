@@ -1733,6 +1733,7 @@ class ApplyMomentum(PrimitiveWithInfer):
     def __init__(self, use_nesterov=False, use_locking=False, gradient_scale=1.0):
         self.init_prim_io_names(inputs=['variable', 'accumulation', 'learning_rate', 'gradient', 'momentum'],
                                 outputs=['output'])
+        self.add_prim_attr("_mem_side_effect_flag", True)
         self.is_tbe = context.get_context("device_target") == "Ascend"
         self.is_ge = context.get_context("enable_ge")
 
