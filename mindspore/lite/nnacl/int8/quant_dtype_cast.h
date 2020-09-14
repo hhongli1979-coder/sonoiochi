@@ -30,6 +30,8 @@ extern "C" {
 #endif
 int DoDequantizeInt8(int8_t *quant_values, float *real_values, float scale, int32_t zp, int size);
 int DoQuantizeToInt8(float *real_values, int8_t *quant_values, float scale, int32_t zp, int size);
+int DoDequantizeUInt8(uint8_t *quant_values, float *real_values, float scale, int32_t zp, int size);
+int DoQuantizeToUInt8(float *real_values, uint8_t *quant_values, float scale, int32_t zp, int size);
 #ifdef __cplusplus
 }
 #endif
