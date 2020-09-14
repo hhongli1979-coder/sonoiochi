@@ -77,13 +77,13 @@ TEST_F(TestPoolingGradFp32, AvgPoolingGradFp32) {
   auto output_data = new float[output_data_size];
   // warm up loop
   for (int i = 0; i < 3; i++) {
-    AvgPoolingGrad(input_data, output_data, pooling_param);
+    AvgPoolingGrad(input_data, output_data, pooling_param, 1);
   }
 
   int loop_count = 100;
   auto time_start = mindspore::lite::GetTimeUs();
   for (int i = 0; i < loop_count; i++) {
-    AvgPoolingGrad(input_data, output_data, pooling_param);
+    AvgPoolingGrad(input_data, output_data, pooling_param, 1);
   }
   auto time_end = mindspore::lite::GetTimeUs();
   auto cost = time_end - time_start;
@@ -370,13 +370,13 @@ TEST_F(TestPoolingGradFp32, MaxPoolingGradFp32) {
   auto output_data = new float[output_data_size];
   // warm up loop
   for (int i = 0; i < 3; i++) {
-    MaxPoolingGrad(in_data, dx_data, dy_data, output_data, pooling_param);
+    MaxPoolingGrad(in_data, dx_data, dy_data, output_data, pooling_param, 1);
   }
 
   int loop_count = 100;
   auto time_start = mindspore::lite::GetTimeUs();
   for (int i = 0; i < loop_count; i++) {
-    MaxPoolingGrad(in_data, dx_data, dy_data, output_data, pooling_param);
+    MaxPoolingGrad(in_data, dx_data, dy_data, output_data, pooling_param, 1);
   }
   auto time_end = mindspore::lite::GetTimeUs();
   auto cost = time_end - time_start;

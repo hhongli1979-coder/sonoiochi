@@ -34,7 +34,7 @@ void SoftmaxGrad(const float *input_ptr, const float *yt_ptr, float *output_ptr,
     inner_size *= input_shape[i];
   }
 
-  for (int i = 0; i < inner_size * input_shape[axis]; i++) sum_mul[i] = 1.0;
+  // for (int i = 0; i < inner_size * input_shape[axis]; i++) sum_mul[i] = 1.0;
   for (int i = 0; i < n_dim; i++) dim *= input_shape[i];
   dim /= outter_size;
   memcpy(output_ptr, yt_ptr, ele_size * sizeof(float));

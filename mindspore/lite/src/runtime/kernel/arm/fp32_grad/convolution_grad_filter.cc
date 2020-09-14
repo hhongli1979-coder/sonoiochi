@@ -20,6 +20,7 @@
 #include "nnacl/fp32_grad/pack_ext.h"
 #include "nnacl/fp32_grad/gemm.h"
 #include "include/errorcode.h"
+#include "src/runtime/runtime_api.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -67,12 +68,7 @@ int ConvolutionGradFilterCPUKernel::Init() {
 
 int ConvolutionGradFilterCPUKernel::ReSize() { return RET_OK; }
 
-int ConvolutionGradFilterCPUKernel::Run() {
-  auto prepare_ret = Prepare();
-  if (prepare_ret != RET_OK) {
-    MS_LOG(ERROR) << "Prepare fail!ret: " << prepare_ret;
-    return prepare_ret;
-  }
+int ConvolutionGradFilterCPUKernel::DoActivation(int task_id) {
   auto conv_param = reinterpret_cast<ConvParameter *>(op_parameter_);
   auto *input_dy = in_tensors_.at(0);
   auto *input_x = in_tensors_.at(1);
@@ -113,52 +109,33 @@ int ConvolutionGradFilterCPUKernel::Run() {
       gemm(1, 1, k, n, m, 1, mat_a, out_ch, mat_b, m, 1, mat_c, n);
     }
   }
-
-  // std::cout << "run succ" << std::endl;
   return RET_OK;
 }
-#if 0
-OpParameter *PopulateConvolutionGradFilterParameter(const lite::Primitive *primitive) {
-  ConvParameter *param = new (std::nothrow) ConvParameter();
-  if (param == nullptr) {
-    MS_LOG(ERROR) << "new Param for conv grad filter failed.";
-    return nullptr;
-  }
-  param->op_parameter_.type_ = primitive->Type();
 
-  auto convg_primitive = primitive->Value()->value_as_Conv2DGradFilter();
-  param->kernel_h_ = convg_primitive->kernelH();
-  param->kernel_w_ = convg_primitive->kernelW();
-  param->stride_h_ = convg_primitive->strideH();
-  param->stride_w_ = convg_primitive->strideW();
-  param->dilation_h_ = convg_primitive->dilateH();
-  param->dilation_w_ = convg_primitive->dilateW();
-  param->pad_h_ = convg_primitive->padUp();
-  param->pad_w_ = convg_primitive->padLeft();
-  param->pad_u_ = convg_primitive->padUp();
-  param->pad_d_ = convg_primitive->padDown();
-  param->pad_l_ = convg_primitive->padLeft();
-  param->pad_r_ = convg_primitive->padRight();
-  param->group_ = convg_primitive->group();
-  auto act_type = convg_primitive->activationType();
-  switch (act_type) {
-    case schema::ActivationType_RELU:
-      param->is_relu_ = true;
-      param->is_relu6_ = false;
-      break;
-    case schema::ActivationType_RELU6:
-      param->is_relu_ = false;
-      param->is_relu6_ = true;
-      break;
-    default:
-      param->is_relu_ = false;
-      param->is_relu6_ = false;
-      break;
+int ConvolutionGradFilterRun(void *cdata, int task_id) {
+  auto convfilter_kernel = reinterpret_cast<ConvolutionGradFilterCPUKernel *>(cdata);
+  auto error_code = convfilter_kernel->DoActivation(task_id);
+  if (error_code != RET_OK) {
+    MS_LOG(ERROR) << "ConvolutionGradFilterRun error task_id[" << task_id << "] error_code[" << error_code << "]";
+    return RET_ERROR;
   }
-
-  return reinterpret_cast<OpParameter *>(param);
+  return RET_OK;
 }
-#endif
+
+int ConvolutionGradFilterCPUKernel::Run() {
+  auto prepare_ret = Prepare();
+  if (prepare_ret != RET_OK) {
+    MS_LOG(ERROR) << "ConvolutionGradFilterCPUKernel Prepare fail!ret: " << prepare_ret;
+    return prepare_ret;
+  }
+  int error_code = ParallelLaunch(THREAD_POOL_DEFAULT, ConvolutionGradFilterRun, this, 1 /*thread_count_*/);
+  if (error_code != RET_OK) {
+    MS_LOG(ERROR) << "conv filter function error error_code[" << error_code << "]";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
 kernel::LiteKernel *CpuConvGradFilterFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
                                                        const std::vector<lite::tensor::Tensor *> &outputs,
                                                        OpParameter *opParameter, const lite::Context *ctx,

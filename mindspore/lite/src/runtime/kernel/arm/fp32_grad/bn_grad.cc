@@ -21,6 +21,7 @@
 #include "src/kernel_registry.h"
 #include "nnacl/fp32_grad/batch_norm.h"
 #include "include/errorcode.h"
+#include "src/runtime/runtime_api.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -29,30 +30,8 @@ using mindspore::lite::RET_OK;
 // using mindspore::lite::REG_OP;
 using mindspore::schema::PrimitiveType_BNGrad;
 
-/*
-{dy}
-{x }
-{scale }
-{save_mean }
-{save_inv_variance }
-*/
 namespace mindspore::kernel {
 
-#if 0
-OpParameter *PopulateBNGradParameter(const lite::Primitive *primitive) {
-  BNGradParameter *param = new (std::nothrow) BNGradParameter();
-  if (param == nullptr) {
-    MS_LOG(ERROR) << "new Param for conv grad filter failed.";
-    return nullptr;
-  }
-  param->op_parameter_.type_ = primitive->Type();
-
-  auto bngrad_primitive = primitive->Value()->value_as_BNGrad();
-  param->epsilon_ = bngrad_primitive->eps();
-  param->momentum_ = bngrad_primitive->momentum();
-  return reinterpret_cast<OpParameter *>(param);
-}
-#endif
 int BNGradCPUKernel::Init() {
   auto *input_x = in_tensors_.at(1);
   int channels = input_x->shape().at(kNHWC_C);
@@ -67,13 +46,7 @@ int BNGradCPUKernel::Init() {
 
 int BNGradCPUKernel::ReSize() { return RET_OK; }
 
-int BNGradCPUKernel::Run() {
-  // std::cout << "run succ" << std::endl;
-  auto prepare_ret = Prepare();
-  if (prepare_ret != RET_OK) {
-    MS_LOG(ERROR) << "Prepare fail!ret: " << prepare_ret;
-    return prepare_ret;
-  }
+int BNGradCPUKernel::DoActivation(int task_id) {
   auto bn_param = reinterpret_cast<BNGradParameter *>(op_parameter_);
   auto *input_yt = in_tensors_.at(0);
   auto *input_x = in_tensors_.at(1);
@@ -104,6 +77,31 @@ int BNGradCPUKernel::Run() {
   sumSpatialBatch(yt, batch * spatial, channels, dbias);
   // dscale
   backwardScale(x, mean, invar, yt, batch, channels, spatial, dscale);
+  return RET_OK;
+}
+
+int BNGradRun(void *cdata, int task_id) {
+  auto bn_kernel = reinterpret_cast<BNGradCPUKernel *>(cdata);
+  auto error_code = bn_kernel->DoActivation(task_id);
+  if (error_code != RET_OK) {
+    MS_LOG(ERROR) << "BNGradRun error task_id[" << task_id << "] error_code[" << error_code << "]";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
+int BNGradCPUKernel::Run() {
+  // std::cout << "run succ" << std::endl;
+  auto prepare_ret = Prepare();
+  if (prepare_ret != RET_OK) {
+    MS_LOG(ERROR) << "BNGradCPUKernel Prepare fail!ret: " << prepare_ret;
+    return prepare_ret;
+  }
+  int error_code = ParallelLaunch(THREAD_POOL_DEFAULT, BNGradRun, this, 1 /*thread_count_*/);
+  if (error_code != RET_OK) {
+    MS_LOG(ERROR) << "BN function error error_code[" << error_code << "]";
+    return RET_ERROR;
+  }
   return RET_OK;
 }
 

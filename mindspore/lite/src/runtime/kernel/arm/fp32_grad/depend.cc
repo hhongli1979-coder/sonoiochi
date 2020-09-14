@@ -34,6 +34,8 @@ int DependCPUKernel::Init() {
 
 int DependCPUKernel::ReSize() { return 0; }
 
+int DependCPUKernel::DoActivation(int task_id) { return RET_OK; }
+
 int DependCPUKernel::Run() {
 #if 0
   auto ret = Prepare();
