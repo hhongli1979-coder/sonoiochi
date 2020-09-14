@@ -35,14 +35,14 @@ void AvgPoolingGrad(const float *input_ptr, float *output_ptr, PoolingParameter 
   // for (int i = 0; i < output_h * output_w * channel * output_batch; i++) output_ptr[i] = 0.0;
   for (int i = 0; i < in_h * in_w * channel * output_batch; i++) output_ptr[i] = 0.0;
 
-  float kk = (float)(win_h * win_w);
+  float kk = static_cast<float>(win_h * win_w);
 
   for (uint16_t ib = 0; ib < output_batch; ib++) {
     float *out;
     // out = &output_ptr[(ib * output_h * output_w)];
     out = &output_ptr[(ib * in_h * in_w * channel)];
     // inPtr = (float *)(&input_ptr[(ib * in_h * in_w)]);
-    inPtr = (float *)(&input_ptr[(ib * output_h * output_w * channel)]);
+    inPtr = reinterpret_cast<float *>(&input_ptr[(ib * output_h * output_w * channel)]);
     if (1) {  // in->layout() == Tensor::nhwc)
       // iterate over yt
       for (uint16_t yh = 0; yh < output_h; yh++) {
