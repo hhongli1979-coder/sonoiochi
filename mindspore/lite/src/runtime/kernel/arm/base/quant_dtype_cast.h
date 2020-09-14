@@ -39,7 +39,7 @@ class QuantDTypeCastCPUKernel : public LiteKernel {
   int thread_n_num_;
   int thread_n_stride_;
   int num_unit_;
-  int8_t *int8_ptr_;
+  void *intk_ptr_;
   float *float32_ptr_;
   bool inverse_;
 };
