@@ -46,3 +46,32 @@ int DoQuantizeToInt8(float *real_values, int8_t *quant_values, float scale, int3
   }
   return NNACL_OK;
 }
+
+int DoDequantizeUInt8(uint8_t *quant_values, float *real_values, float scale, int32_t zp, int size) {
+  if (quant_values == NULL || real_values == NULL) {
+    return NNACL_PARAM_INVALID;
+  }
+
+  for (int i = 0; i < size; ++i) {
+    real_values[i] = (quant_values[i] - zp) * scale;
+  }
+  return NNACL_OK;
+}
+
+int DoQuantizeToUInt8(float *real_values, uint8_t *quant_values, float scale, int32_t zp, int size) {
+  if (quant_values == NULL || real_values == NULL) {
+    return NNACL_PARAM_INVALID;
+  }
+
+  for (int i = 0; i < size; ++i) {
+    float temp = round(real_values[i] / scale + zp);
+    if (temp > 255) {
+      quant_values[i] = 255;
+    } else if (temp < 0) {
+      quant_values[i] = 0;
+    } else {
+      quant_values[i] = (uint8_t)temp;
+    }
+  }
+  return NNACL_OK;
+}
