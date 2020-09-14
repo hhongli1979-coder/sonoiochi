@@ -73,6 +73,10 @@ int ArgMinMaxBaseCPUKernel::Run() {
 
   auto in_tensor = in_tensors_.at(0)->shape();
   auto shape = reinterpret_cast<int *>(malloc(in_tensor.size() * sizeof(int)));
+  if (shape == nullptr) {
+      MS_LOG(ERROR) << "malloc shape failed.";
+      return RET_ERROR;
+  }
   memcpy(shape, in_tensor.data(), in_tensor.size() * sizeof(int));
 
   auto param = reinterpret_cast<ArgMinMaxParameter *>(op_parameter_);
@@ -93,7 +97,7 @@ int ArgMinMaxBaseCPUKernel::Run() {
 
 kernel::LiteKernel *CpuArgMinMaxInt8KernelCreator(const std::vector<lite::Tensor *> &inputs,
                                                   const std::vector<lite::Tensor *> &outputs, OpParameter *op_parameter,
-                                                  const lite::Context *ctx, const kernel::KernelKey &desc,
+                                                  const lite::InnerContext *ctx, const kernel::KernelKey &desc,
                                                   const mindspore::lite::PrimitiveC *primitive) {
   if (op_parameter == nullptr) {
     MS_LOG(ERROR) << "Input op_parameter is nullptr!";
@@ -117,7 +121,7 @@ kernel::LiteKernel *CpuArgMinMaxInt8KernelCreator(const std::vector<lite::Tensor
 
 kernel::LiteKernel *CpuArgMinMaxFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
                                                   const std::vector<lite::Tensor *> &outputs, OpParameter *op_parameter,
-                                                  const lite::Context *ctx, const kernel::KernelKey &desc,
+                                                  const lite::InnerContext *ctx, const kernel::KernelKey &desc,
                                                   const mindspore::lite::PrimitiveC *primitive) {
   if (op_parameter == nullptr) {
     MS_LOG(ERROR) << "Input op_parameter is nullptr!";

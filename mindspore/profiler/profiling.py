@@ -107,6 +107,7 @@ class Profiler:
             os.environ['PROFILING_MODE'] = 'true'
             os.environ['MINDDATA_PROFILING_DIR'] = self._output_path
             os.environ['DEVICE_ID'] = self._dev_id
+            os.environ['AICPU_PROFILING_MODE'] = 'true'
 
             # use context interface to open profiling, for the new mindspore version(after 2020.5.21)
             context.set_context(enable_profiling=True, profiling_options="training_trace:task_trace")
@@ -322,15 +323,16 @@ class Profiler:
             if not item_dict:
                 logger.error("Profiling: job path %s, fail to get job start info.", path)
                 continue
-            if self._start_time > int(item_dict["start_time"]):
-                logger.info("Profiling: job path %s, start_time %s, training start_time %d.",
-                            path, item_dict["start_time"], self._start_time)
-                break
 
             if self._dev_id != item_dict["device_id"]:
                 logger.info("Profiling: job path %s, dev id %s, training device id %s.",
                             path, item_dict["device_id"], self._dev_id)
                 continue
+
+            if self._start_time > int(item_dict["start_time"]):
+                logger.info("Profiling: job path %s, start_time %s, training start_time %d.",
+                            path, item_dict["start_time"], self._start_time)
+                break
 
             job_id = item.strip()
             break

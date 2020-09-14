@@ -31,6 +31,9 @@ static const std::vector<schema::PrimitiveType> nhwcOpList = {
   schema::PrimitiveType_PoolingGrad,
   schema::PrimitiveType_BiasGrad,
   schema::PrimitiveType_BNGrad,
+  schema::PrimitiveType_ActivationGrad,
+  schema::PrimitiveType_ApplyMomentum,
+
 #endif
   schema::PrimitiveType_Conv2D,
   schema::PrimitiveType_DeConv2D,
@@ -51,7 +54,8 @@ static const std::vector<schema::PrimitiveType> nhwcOpDualInputList = {
 
 static const std::vector<schema::PrimitiveType> nhwcOpAllInputList = {
 #ifdef SUPPORT_TRAIN
-  schema::PrimitiveType_PoolingGrad
+  schema::PrimitiveType_PoolingGrad,
+  schema::PrimitiveType_ActivationGrad
 #endif
 };
 
@@ -75,7 +79,7 @@ static const std::vector<schema::PrimitiveType> int8OpList = {
   schema::PrimitiveType_SoftMax,   schema::PrimitiveType_Split,
   schema::PrimitiveType_Squeeze,   schema::PrimitiveType_Sub,
   schema::PrimitiveType_TopK,      schema::PrimitiveType_Unsqueeze,
-  schema::PrimitiveType_MatMul};
+  schema::PrimitiveType_MatMul,    schema::PrimitiveType_Pad};
 
 static const std::vector<schema::PrimitiveType> needInsertOpList = {
   schema::PrimitiveType_Eltwise, schema::PrimitiveType_Activation, schema::PrimitiveType_Concat,

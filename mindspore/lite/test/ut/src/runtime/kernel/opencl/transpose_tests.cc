@@ -37,6 +37,17 @@ void RunTestTranspose(const std::vector<int> &shape, void *input_data, void *out
     ocl_runtime->SetFp16Enable(true);
     dtype_size = sizeof(float16_t);
   }
+  auto param_ptr = std::make_unique<TransposeParameter>();
+  auto param = param_ptr.get();
+  if (param == nullptr) {
+    MS_LOG(ERROR) << "param_ptr create error.";
+    return;
+  }
+  param->num_axes_ = 4;
+  param->perm_[0] = shape[3];
+  param->perm_[1] = shape[4];
+  param->perm_[2] = shape[5];
+  param->perm_[3] = shape[6];
   auto allocator = ocl_runtime->GetAllocator();
   int h = shape[0];
   int w = shape[1];
@@ -49,9 +60,10 @@ void RunTestTranspose(const std::vector<int> &shape, void *input_data, void *out
     MS_LOG(ERROR) << "tensor_x create error.";
     return;
   }
-  std::vector<int> out_shape = {1, c, h, w};
+  std::vector<int> out_shape = {input_shape[param->perm_[0]], input_shape[param->perm_[1]],
+                                input_shape[param->perm_[2]], input_shape[param->perm_[3]]};
   auto tensor_out_ptr = std::make_unique<lite::Tensor>(TypeId(enable_fp16 ? kNumberTypeFloat16 : kNumberTypeFloat32),
-                                                       out_shape, schema::Format_NCHW);
+                                                       out_shape, schema::Format_NHWC);
   auto tensor_out = tensor_out_ptr.get();
   if (tensor_out == nullptr) {
     MS_LOG(ERROR) << "tensor_out create error.";
@@ -59,7 +71,8 @@ void RunTestTranspose(const std::vector<int> &shape, void *input_data, void *out
   }
   std::vector<lite::Tensor *> inputs{tensor_x};
   std::vector<lite::Tensor *> outputs{tensor_out};
-  auto arith_kernel_ptr = std::make_unique<kernel::TransposeOpenCLKernel>(nullptr, inputs, outputs);
+  auto arith_kernel_ptr =
+    std::make_unique<kernel::TransposeOpenCLKernel>(reinterpret_cast<OpParameter *>(param), inputs, outputs);
   auto arith_kernel = arith_kernel_ptr.get();
   if (arith_kernel == nullptr) {
     MS_LOG(ERROR) << "arith_kernel create error.";
@@ -77,13 +90,13 @@ void RunTestTranspose(const std::vector<int> &shape, void *input_data, void *out
     return;
   }
   pGraph->Init();
-  memcpy(inputs[0]->MutableData(), input_data, h * w * c * dtype_size);
+  memcpy(inputs[0]->data_c(), input_data, h * w * c * dtype_size);
   pGraph->Run();
 
   if (enable_fp16) {
-    CompareOutput(outputs[0]->MutableData(), output_data, h * w * c, static_cast<float16_t>(1e-3), 2e-2);
+    CompareOutput(outputs[0]->data_c(), output_data, h * w * c, static_cast<float16_t>(1e-3), 2e-2);
   } else {
-    CompareOutput(outputs[0]->MutableData(), output_data, h * w * c, static_cast<float>(1e-5));
+    CompareOutput(outputs[0]->data_c(), output_data, h * w * c, static_cast<float>(1e-5));
   }
 
   inputs[0]->SetData(nullptr);
@@ -93,36 +106,62 @@ void RunTestTranspose(const std::vector<int> &shape, void *input_data, void *out
   lite::opencl::OpenCLRuntime::DeleteInstance();
 }
 
-TEST_F(TestTransposeOpenCL, TransposeFp32) {
-  int h = 1;
-  int w = 64;
-  int c = 7360;
-  std::vector<int> shape = {h, w, c};
-  size_t input_size;
-  std::string input_path = "./test_data/transpose/transpose_fp32_input.bin";
-  auto input_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(input_path.c_str(), &input_size));
-  if (input_data == nullptr) {
-    MS_LOG(ERROR) << "input_data load error.";
-    return;
-  }
-
-  size_t output_size;
-  std::string output_path = "./test_data/transpose/transpose_fp32_output.bin";
-  auto correct_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(output_path.c_str(), &output_size));
-  if (correct_data == nullptr) {
-    MS_LOG(ERROR) << "correct_data create error.";
-    return;
-  }
-  RunTestTranspose(shape, input_data, correct_data, false);
-}
-
-TEST_F(TestTransposeOpenCL, TransposeFp16) {
+TEST_F(TestTransposeOpenCL, TransposeNHWC2NCHWFp32) {
   int h = 2;
   int w = 2;
   int c = 3;
-  std::vector<int> shape = {h, w, c};
+  int perm0 = 0;
+  int perm1 = 3;
+  int perm2 = 1;
+  int perm3 = 2;
+  std::vector<int> shape = {h, w, c, perm0, perm1, perm2, perm3};
+  std::vector<float> input_data = {0.0f, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, 9.0f, 10.0f, 11.0f};
+  std::vector<float> output_data = {0.0f, 3.0f, 6.0f, 9.0f, 1.0f, 4.0f, 7.0f, 10.0f, 2.0f, 5.0f, 8.0f, 11.0f};
+
+  RunTestTranspose(shape, input_data.data(), output_data.data(), false);
+}
+
+TEST_F(TestTransposeOpenCL, TransposeNHWC2NCHWFp16) {
+  int h = 2;
+  int w = 2;
+  int c = 3;
+  int perm0 = 0;
+  int perm1 = 3;
+  int perm2 = 1;
+  int perm3 = 2;
+  std::vector<int> shape = {h, w, c, perm0, perm1, perm2, perm3};
   std::vector<float16_t> input_data = {0.0f, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, 9.0f, 10.0f, 11.0f};
   std::vector<float16_t> output_data = {0.0f, 3.0f, 6.0f, 9.0f, 1.0f, 4.0f, 7.0f, 10.0f, 2.0f, 5.0f, 8.0f, 11.0f};
+
+  RunTestTranspose(shape, input_data.data(), output_data.data(), true);
+}
+
+TEST_F(TestTransposeOpenCL, TransposeNCHW2NHWCFp32) {
+  int h = 2;
+  int w = 2;
+  int c = 3;
+  int perm0 = 0;
+  int perm1 = 2;
+  int perm2 = 3;
+  int perm3 = 1;
+  std::vector<int> shape = {h, w, c, perm0, perm1, perm2, perm3};
+  std::vector<float> input_data = {0.0f, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, 9.0f, 10.0f, 11.0f};
+  std::vector<float> output_data = {0.0f, 6.0f, 1.0f, 7.0f, 2.0f, 8.0f, 3.0f, 9.0f, 4.0f, 10.0f, 5.0f, 11.0f};
+
+  RunTestTranspose(shape, input_data.data(), output_data.data(), false);
+}
+
+TEST_F(TestTransposeOpenCL, TransposeNCHW2NHWCFp16) {
+  int h = 2;
+  int w = 2;
+  int c = 3;
+  int perm0 = 0;
+  int perm1 = 2;
+  int perm2 = 3;
+  int perm3 = 1;
+  std::vector<int> shape = {h, w, c, perm0, perm1, perm2, perm3};
+  std::vector<float16_t> input_data = {0.0f, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, 9.0f, 10.0f, 11.0f};
+  std::vector<float16_t> output_data = {0.0f, 6.0f, 1.0f, 7.0f, 2.0f, 8.0f, 3.0f, 9.0f, 4.0f, 10.0f, 5.0f, 11.0f};
 
   RunTestTranspose(shape, input_data.data(), output_data.data(), true);
 }

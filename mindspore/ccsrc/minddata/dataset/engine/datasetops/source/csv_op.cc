@@ -479,6 +479,7 @@ Status CsvOp::CsvParser::InitCsvParser() {
 }
 
 Status CsvOp::Reset() {
+  MS_LOG(DEBUG) << Name() << " performing a self-reset.";
   load_jagged_connector_ = true;
   load_io_block_queue_ = true;
 
@@ -494,6 +495,9 @@ Status CsvOp::LoadFile(const std::string &file, const int64_t start_offset, cons
   csv_parser.SetEndOffset(end_offset);
   std::ifstream ifs;
   ifs.open(file, std::ifstream::in);
+  if (!ifs.is_open()) {
+    RETURN_STATUS_UNEXPECTED("Error opening file: " + file);
+  }
   if (column_name_list_.empty()) {
     std::string tmp;
     getline(ifs, tmp);
@@ -572,6 +576,8 @@ Status CsvOp::operator()() {
     } else {
       jagged_buffer_connector_->DoReset();
       buffer_id = 0;
+      // Self-reset to start a new iteration
+      RETURN_IF_NOT_OK(Reset());
     }
     UpdateRepeatAndEpochCounter();
   }
@@ -790,6 +796,9 @@ int64_t CsvOp::CountTotalRows(const std::string &file) {
   CsvParser csv_parser(0, jagged_buffer_connector_, rows_per_buffer_, field_delim_, column_default_list_);
   std::ifstream ifs;
   ifs.open(file, std::ifstream::in);
+  if (!ifs.is_open()) {
+    return 0;
+  }
   if (column_name_list_.empty()) {
     std::string tmp;
     getline(ifs, tmp);

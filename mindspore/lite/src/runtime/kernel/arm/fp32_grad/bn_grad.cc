@@ -29,30 +29,8 @@ using mindspore::lite::RET_OK;
 // using mindspore::lite::REG_OP;
 using mindspore::schema::PrimitiveType_BNGrad;
 
-/*
-{dy}
-{x }
-{scale }
-{save_mean }
-{save_inv_variance }
-*/
+
 namespace mindspore::kernel {
-
-#if 0
-OpParameter *PopulateBNGradParameter(const lite::Primitive *primitive) {
-  BNGradParameter *param = new (std::nothrow) BNGradParameter();
-  if (param == nullptr) {
-    MS_LOG(ERROR) << "new Param for conv grad filter failed.";
-    return nullptr;
-  }
-  param->op_parameter_.type_ = primitive->Type();
-
-  auto bngrad_primitive = primitive->Value()->value_as_BNGrad();
-  param->epsilon_ = bngrad_primitive->eps();
-  param->momentum_ = bngrad_primitive->momentum();
-  return reinterpret_cast<OpParameter *>(param);
-}
-#endif
 int BNGradCPUKernel::Init() {
   auto *input_x = in_tensors_.at(1);
   int channels = input_x->shape().at(kNHWC_C);
@@ -68,7 +46,6 @@ int BNGradCPUKernel::Init() {
 int BNGradCPUKernel::ReSize() { return RET_OK; }
 
 int BNGradCPUKernel::Run() {
-  // std::cout << "run succ" << std::endl;
   auto prepare_ret = Prepare();
   if (prepare_ret != RET_OK) {
     MS_LOG(ERROR) << "Prepare fail!ret: " << prepare_ret;
@@ -81,7 +58,6 @@ int BNGradCPUKernel::Run() {
   auto *output_dx = out_tensors_.at(0);
   auto *output_scale = out_tensors_.at(1);
   auto *output_bias = out_tensors_.at(2);
-  // Tensor *bias = input[5];
   int batch = input_x->Batch();
   int channels = input_x->Channel();
   int spatial = input_x->Height() * input_x->Width();
@@ -109,7 +85,7 @@ int BNGradCPUKernel::Run() {
 
 kernel::LiteKernel *CpuBNGradFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
                                                const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
-                                               const lite::Context *ctx, const kernel::KernelKey &desc,
+                                               const lite::InnerContext *ctx, const kernel::KernelKey &desc,
                                                const mindspore::lite::PrimitiveC *primitive) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_BNGrad);

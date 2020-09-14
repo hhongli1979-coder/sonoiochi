@@ -27,8 +27,8 @@ enum NodeType {
   NodeType_MAX = NodeType_CNode
 };
 
-enum KernelType {
-    Concat,
+enum KernelType : int {
+    Concat = 0,
     SoftMax,
     Activation,
     Conv2D,
@@ -203,6 +203,18 @@ enum ActivationType {
     THRESHOLDRELU = 14,
     LINEAR = 15,
     UNKNOW = 16
+};
+
+enum ReduceMode {
+  ReduceMode_ReduceMean = 0,
+  ReduceMode_ReduceMax = 1,
+  ReduceMode_ReduceMin = 2,
+  ReduceMode_ReduceProd = 3,
+  ReduceMode_ReduceSum = 4,
+  ReduceMode_ReduceSumSquare = 5,
+  ReduceMode_ReduceASum = 6,
+  ReduceMode_MIN = ReduceMode_ReduceMean,
+  ReduceMode_MAX = ReduceMode_ReduceASum
 };
 
 typedef struct Node {

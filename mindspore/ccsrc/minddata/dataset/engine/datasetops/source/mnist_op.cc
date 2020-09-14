@@ -135,8 +135,16 @@ Status MnistOp::operator()() {
     } else {
       RETURN_IF_NOT_OK(
         io_block_queues_[(buf_cnt_++) % num_workers_]->Add(std::make_unique<IOBlock>(IOBlock::kDeIoBlockFlagEoe)));
-      RETURN_IF_NOT_OK(wp_.Wait());  // Master thread goes to sleep after it has made all the IOBlocks
-      wp_.Clear();
+    }
+
+    if (epoch_sync_flag_) {
+      // If epoch_sync_flag_ is set, then master thread sleeps until all the worker threads have finished their job for
+      // the current epoch.
+      RETURN_IF_NOT_OK(WaitForWorkers());
+    }
+    // If not the last repeat, self-reset and go to loop again.
+    if (!IsLastIteration()) {
+      RETURN_IF_NOT_OK(Reset());
       RETURN_IF_NOT_OK(sampler_->GetNextSample(&sampler_buffer));
     }
     UpdateRepeatAndEpochCounter();
@@ -150,7 +158,13 @@ Status MnistOp::WorkerEntry(int32_t worker_id) {
   std::unique_ptr<IOBlock> iOBlock;
   RETURN_IF_NOT_OK(io_block_queues_[worker_id]->PopFront(&iOBlock));
   while (iOBlock != nullptr) {
-    if (iOBlock->eoe() == true) {
+    if (iOBlock->wait() == true) {
+      // Sync io_block is a signal that master thread wants us to pause and sync with other workers.
+      // The last guy who comes to this sync point should reset the counter and wake up the master thread.
+      if (++num_workers_paused_ == num_workers_) {
+        wait_for_workers_post_.Set();
+      }
+    } else if (iOBlock->eoe() == true) {
       RETURN_IF_NOT_OK(out_connector_->Add(worker_id, std::make_unique<DataBuffer>(0, DataBuffer::kDeBFlagEOE)));
       buffer_id = worker_id;
     } else if (iOBlock->eof() == true) {
@@ -208,9 +222,9 @@ void MnistOp::Print(std::ostream &out, bool show_all) const {
 
 // Reset Sampler and wakeup Master thread (functor)
 Status MnistOp::Reset() {
+  MS_LOG(DEBUG) << Name() << " performing a self-reset.";
   RETURN_IF_NOT_OK(sampler_->ResetSampler());
   row_cnt_ = 0;
-  wp_.Set();  // wake up master thread after reset is done
   return Status::OK();
 }
 
@@ -362,8 +376,8 @@ Status MnistOp::ParseMnistData() {
 }
 
 Status MnistOp::WalkAllFiles() {
-  const std::string kImageExtension = "idx3-ubyte";
-  const std::string kLabelExtension = "idx1-ubyte";
+  const std::string img_ext = "idx3-ubyte";
+  const std::string lbl_ext = "idx1-ubyte";
   const std::string train_prefix = "train";
   const std::string test_prefix = "t10k";
 
@@ -374,13 +388,13 @@ Status MnistOp::WalkAllFiles() {
   if (dir_it != nullptr) {
     while (dir_it->hasNext()) {
       Path file = dir_it->next();
-      std::string filename = file.Basename();
-      if (filename.find(prefix + "-images-" + kImageExtension) != std::string::npos) {
+      std::string fname = file.Basename();  // name of the mnist file
+      if ((fname.find(prefix + "-images") != std::string::npos) && (fname.find(img_ext) != std::string::npos)) {
         image_names_.push_back(file.toString());
-        MS_LOG(INFO) << "Mnist operator found image file at " << filename << ".";
-      } else if (filename.find(prefix + "-labels-" + kLabelExtension) != std::string::npos) {
+        MS_LOG(INFO) << "Mnist operator found image file at " << fname << ".";
+      } else if ((fname.find(prefix + "-labels") != std::string::npos) && (fname.find(lbl_ext) != std::string::npos)) {
         label_names_.push_back(file.toString());
-        MS_LOG(INFO) << "Mnist Operator found label file at " << filename << ".";
+        MS_LOG(INFO) << "Mnist Operator found label file at " << fname << ".";
       }
     }
   } else {
@@ -401,7 +415,7 @@ Status MnistOp::LaunchThreadsAndInitOp() {
     RETURN_STATUS_UNEXPECTED("Pipeline init failed, Execution tree not set.");
   }
   RETURN_IF_NOT_OK(io_block_queues_.Register(tree_->AllTasks()));
-  RETURN_IF_NOT_OK(wp_.Register(tree_->AllTasks()));
+  RETURN_IF_NOT_OK(wait_for_workers_post_.Register(tree_->AllTasks()));
   RETURN_IF_NOT_OK(tree_->LaunchWorkers(num_workers_, std::bind(&MnistOp::WorkerEntry, this, std::placeholders::_1)));
   TaskManager::FindMe()->Post();
   RETURN_IF_NOT_OK(this->WalkAllFiles());

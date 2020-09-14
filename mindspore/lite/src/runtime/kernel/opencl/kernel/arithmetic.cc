@@ -28,12 +28,13 @@
 
 using mindspore::kernel::KERNEL_ARCH::kGPU;
 using mindspore::lite::KernelRegistrar;
+using mindspore::schema::PrimitiveType_Eltwise;
 
 namespace mindspore::kernel {
 
 ArithmeticOpenCLKernel::~ArithmeticOpenCLKernel() {
   if (weight_ptr_ != nullptr) {
-    auto allocator = runtime_->GetAllocator();
+    auto allocator = ocl_runtime_->GetAllocator();
     allocator->Free(weight_ptr_);
     weight_ptr_ = nullptr;
   }
@@ -104,8 +105,8 @@ int ArithmeticOpenCLKernel::GetImageSize(size_t idx, std::vector<size_t> *img_si
 int ArithmeticOpenCLKernel::InitBuffer() {
   const ArithmeticParameter *arithmetic_parameter = reinterpret_cast<const ArithmeticParameter *>(op_parameter_);
   if (!arithmetic_parameter->broadcasting_) {
-    if (in_tensors_[1]->category() == lite::Tensor::Category::CONST && in_tensors_[1]->MutableData() != nullptr) {
-      auto allocator = runtime_->GetAllocator();
+    if (in_tensors_[1]->category() == lite::Tensor::Category::CONST && in_tensors_[1]->data_c() != nullptr) {
+      auto allocator = ocl_runtime_->GetAllocator();
       std::vector<size_t> img_size;
       GetImageSize(0, &img_size);
       int pack_weight_size = in_tensors_[1]->ElementsC4Num();
@@ -116,7 +117,7 @@ int ArithmeticOpenCLKernel::InitBuffer() {
       if (in_tensors_[0]->GetFormat() == in_tensors_[1]->GetFormat()) {
         if (in_tensors_[0]->data_type() == in_tensors_[1]->data_type()) {
           weight_ptr_ =
-            allocator->CreateImageFromHost(in_tensors_[1]->MutableData(), in_tensors_[1]->ElementsNum(), img_size);
+            allocator->CreateImageFromHost(in_tensors_[1]->data_c(), in_tensors_[1]->ElementsNum(), img_size);
         } else {
           MS_LOG(ERROR) << "Unsupport data type transpose from " << in_tensors_[1]->data_type() << "to "
                         << in_tensors_[0]->data_type();
@@ -130,18 +131,18 @@ int ArithmeticOpenCLKernel::InitBuffer() {
               MS_LOG(ERROR) << "Malloc buffer failed!";
               return RET_ERROR;
             }
-            std::function<float(float)> to_dtype = [](float x) -> float { return (float)x; };
-            PackNHWCToNC4HW4<float, float>(in_tensors_[1]->MutableData(), weight, batch, plane, channel, to_dtype);
+            std::function<float(float)> to_dtype = [](float x) -> float { return x; };
+            PackNHWCToNC4HW4<float, float>(in_tensors_[1]->data_c(), weight, batch, plane, channel, to_dtype);
             weight_ptr_ = allocator->CreateImageFromHost(weight, in_tensors_[1]->ElementsNum(), img_size);
             delete[] weight;
           } else if (in_tensors_[0]->data_type() == kNumberTypeFloat16) {
-            int16_t *weight = new (std::nothrow) int16_t[pack_weight_size];
+            float16_t *weight = new (std::nothrow) float16_t[pack_weight_size];
             if (weight == nullptr) {
               MS_LOG(ERROR) << "Malloc buffer failed!";
               return RET_ERROR;
             }
-            std::function<int16_t(float)> to_dtype = Float32ToShort;
-            PackNHWCToNC4HW4<float, int16_t>(in_tensors_[1]->MutableData(), weight, batch, plane, channel, to_dtype);
+            std::function<float16_t(float)> to_dtype = [](float x) -> float16_t { return static_cast<float16_t>(x); };
+            PackNHWCToNC4HW4<float, float16_t>(in_tensors_[1]->data_c(), weight, batch, plane, channel, to_dtype);
             weight_ptr_ = allocator->CreateImageFromHost(weight, in_tensors_[1]->ElementsNum(), img_size);
             delete[] weight;
           } else {
@@ -162,18 +163,18 @@ int ArithmeticOpenCLKernel::InitBuffer() {
               MS_LOG(ERROR) << "Malloc buffer failed!";
               return RET_ERROR;
             }
-            std::function<float(float)> to_dtype = [](float x) -> float { return (float)x; };
-            PackNHWCToNHWC4<float, float>(in_tensors_[1]->MutableData(), weight, batch, plane, channel, to_dtype);
+            std::function<float(float)> to_dtype = [](float x) -> float { return x; };
+            PackNHWCToNHWC4<float, float>(in_tensors_[1]->data_c(), weight, batch, plane, channel, to_dtype);
             weight_ptr_ = allocator->CreateImageFromHost(weight, in_tensors_[1]->ElementsNum(), img_size);
             delete[] weight;
           } else if (in_tensors_[0]->data_type() == kNumberTypeFloat16) {
-            int16_t *weight = new (std::nothrow) int16_t[pack_weight_size];
+            float16_t *weight = new (std::nothrow) float16_t[pack_weight_size];
             if (weight == nullptr) {
               MS_LOG(ERROR) << "Malloc buffer failed!";
               return RET_ERROR;
             }
-            std::function<int16_t(float)> to_dtype = Float32ToShort;
-            PackNHWCToNHWC4<float, int16_t>(in_tensors_[1]->MutableData(), weight, batch, plane, channel, to_dtype);
+            std::function<float16_t(float)> to_dtype = [](float x) -> float16_t { return static_cast<float16_t>(x); };
+            PackNHWCToNHWC4<float, float16_t>(in_tensors_[1]->data_c(), weight, batch, plane, channel, to_dtype);
             weight_ptr_ = allocator->CreateImageFromHost(weight, in_tensors_[1]->ElementsNum(), img_size);
             delete[] weight;
           } else {
@@ -193,37 +194,77 @@ int ArithmeticOpenCLKernel::InitBuffer() {
 }
 
 int ArithmeticOpenCLKernel::Init() {
-  runtime_ = lite::opencl::OpenCLRuntime::GetInstance();
   std::string kernel_name;
 
   const ArithmeticParameter *arithmetic_parameter = reinterpret_cast<const ArithmeticParameter *>(op_parameter_);
+
   if (arithmetic_parameter->broadcasting_) {
     element_flag_ = false;
-    kernel_name = "BoardcastArith";
+    kernel_name = "Broadcast";
   } else {
-    element_flag_ = true;
-    switch (op_parameter_->type_) {
-      case PrimitiveType_Mul:
-        kernel_name = "ElementMul";
-        break;
-      case PrimitiveType_Add:
-        kernel_name = "ElementAdd";
-        break;
-      case PrimitiveType_Sub:
-        kernel_name = "ElementSub";
-        break;
-      case PrimitiveType_Div:
-        kernel_name = "ElementDiv";
-        break;
-      default:
-        MS_LOG(ERROR) << "Error Operator type " << op_parameter_->type_;
-        break;
-    }
+    kernel_name = "Element";
+  }
+
+  switch (op_parameter_->type_) {
+    case PrimitiveType_Mul:
+      kernel_name += "Mul";
+      break;
+    case PrimitiveType_Add:
+      kernel_name += "Add";
+      break;
+    case PrimitiveType_Sub:
+      kernel_name += "Sub";
+      break;
+    case PrimitiveType_Div:
+      kernel_name += "Div";
+      break;
+    case PrimitiveType_LogicalAnd:
+      kernel_name += "And";
+      break;
+    case PrimitiveType_LogicalOr:
+      kernel_name += "Or";
+      break;
+    case PrimitiveType_Maximum:
+      kernel_name += "Max";
+      break;
+    case PrimitiveType_Minimum:
+      kernel_name += "Min";
+      break;
+    case PrimitiveType_FloorDiv:
+      kernel_name += "FloorDiv";
+      break;
+    case PrimitiveType_FloorMod:
+      kernel_name += "FloorMod";
+      break;
+    case PrimitiveType_SquaredDifference:
+      kernel_name += "SquaredDifference";
+      break;
+    case PrimitiveType_Equal:
+      kernel_name += "Equal";
+      break;
+    case PrimitiveType_NotEqual:
+      kernel_name += "NotEqual";
+      break;
+    case PrimitiveType_Less:
+      kernel_name += "Less";
+      break;
+    case PrimitiveType_LessEqual:
+      kernel_name += "LessEqual";
+      break;
+    case PrimitiveType_Greater:
+      kernel_name += "Greater";
+      break;
+    case PrimitiveType_GreaterEqual:
+      kernel_name += "GreaterEqual";
+      break;
+    default:
+      MS_LOG(ERROR) << "Error Operator type " << op_parameter_->type_;
+      return RET_ERROR;
   }
 
   lite::STATUS error_code = RET_OK;
 #ifdef PROGRAM_WITH_IL
-  kernel_ = runtime_->GetKernelFromBinary(kernel_name);
+  kernel_ = ocl_runtime_->GetKernelFromBinary(kernel_name);
 #else
   if (out_mem_type_ == OpenCLMemType::IMG) {
     kernel_name += "_IMG";
@@ -233,8 +274,8 @@ int ArithmeticOpenCLKernel::Init() {
   std::string program_name = "Arithmetic";
   std::set<std::string> build_options;
   std::string source = arithmetic_source;
-  runtime_->LoadSource(program_name, source);
-  error_code = runtime_->BuildKernel(kernel_, program_name, kernel_name, build_options);
+  ocl_runtime_->LoadSource(program_name, source);
+  error_code = ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name, build_options);
 #endif
   if (error_code != RET_OK) {
     return error_code;
@@ -260,33 +301,23 @@ int ArithmeticOpenCLKernel::Run() {
   MS_LOG(DEBUG) << this->name() << " Running!";
 
   int arg_idx = 0;
-  runtime_->SetKernelArg(kernel_, arg_idx++, in_tensors_[0]->MutableData());
+  ocl_runtime_->SetKernelArg(kernel_, arg_idx++, in_tensors_[0]->data_c());
   if (element_flag_) {
-    void *weight = weight_ptr_ == nullptr ? in_tensors_[1]->MutableData() : weight_ptr_;
-    runtime_->SetKernelArg(kernel_, arg_idx++, weight);
+    void *weight = weight_ptr_ == nullptr ? in_tensors_[1]->data_c() : weight_ptr_;
+    ocl_runtime_->SetKernelArg(kernel_, arg_idx++, weight);
   } else {
-    float value = static_cast<float *>(in_tensors_[1]->MutableData())[0];
-    switch (op_parameter_->type_) {
-      case PrimitiveType_Mul:
-        weight_ = value;
-        break;
-      case PrimitiveType_Add:
-        bias_ = value;
-        break;
-      case PrimitiveType_Sub:
-        bias_ = -1 * value;
-        break;
-      case PrimitiveType_Div:
-        weight_ = 1 / value;
-        break;
-      default:
-        MS_LOG(ERROR) << "Error Operator type " << op_parameter_->type_;
-        break;
+    float weight = 0.f;
+    if (in_tensors_[1]->data_type() == kNumberTypeFloat32) {
+      weight = static_cast<float *>(in_tensors_[1]->data_c())[0];
+    } else if (in_tensors_[1]->data_type() == kNumberTypeFloat16) {
+      weight = static_cast<float>(static_cast<float16_t *>(in_tensors_[1]->data_c())[0]);
+    } else {
+      MS_LOG(ERROR) << "Unsupport data type " << in_tensors_[1]->data_type();
+      return RET_ERROR;
     }
-    runtime_->SetKernelArg(kernel_, arg_idx++, weight_);
-    runtime_->SetKernelArg(kernel_, arg_idx++, bias_);
+    ocl_runtime_->SetKernelArg(kernel_, arg_idx++, weight);
   }
-  runtime_->SetKernelArg(kernel_, arg_idx++, out_tensors_[0]->MutableData());
+  ocl_runtime_->SetKernelArg(kernel_, arg_idx++, out_tensors_[0]->data_c());
 
   int H = 0;
   int W = 0;
@@ -304,19 +335,19 @@ int ArithmeticOpenCLKernel::Run() {
     return RET_ERROR;
   }
   cl_int2 output_shape{W, H};
-  runtime_->SetKernelArg(kernel_, arg_idx++, output_shape);
-  runtime_->RunKernel(kernel_, global_size_, local_size_, nullptr);
+  ocl_runtime_->SetKernelArg(kernel_, arg_idx++, output_shape);
+  ocl_runtime_->RunKernel(kernel_, global_size_, local_size_, nullptr);
   return RET_OK;
 }
 
 kernel::LiteKernel *OpenCLBiasAddKernelCreator(const std::vector<lite::Tensor *> &inputs,
                                                const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
-                                               const lite::Context *ctx, const kernel::KernelKey &desc,
+                                               const lite::InnerContext *ctx, const kernel::KernelKey &desc,
                                                const lite::PrimitiveC *primitive);
 
 kernel::LiteKernel *OpenCLArithmeticKernelCreator(const std::vector<lite::Tensor *> &inputs,
                                                   const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
-                                                  const lite::Context *ctx, const kernel::KernelKey &desc,
+                                                  const lite::InnerContext *ctx, const kernel::KernelKey &desc,
                                                   const mindspore::lite::PrimitiveC *primitive) {
   const ArithmeticParameter *arithmetic_parameter = reinterpret_cast<const ArithmeticParameter *>(opParameter);
   if (arithmetic_parameter->broadcasting_) {
@@ -345,4 +376,36 @@ REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_Mul, OpenCLArithmeticKernelCr
 REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_Add, OpenCLArithmeticKernelCreator)
 REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_Sub, OpenCLArithmeticKernelCreator)
 REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_Div, OpenCLArithmeticKernelCreator)
+REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_LogicalAnd, OpenCLArithmeticKernelCreator)
+REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_LogicalOr, OpenCLArithmeticKernelCreator)
+REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_Maximum, OpenCLArithmeticKernelCreator)
+REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_Minimum, OpenCLArithmeticKernelCreator)
+REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_FloorDiv, OpenCLArithmeticKernelCreator)
+REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_FloorMod, OpenCLArithmeticKernelCreator)
+REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_SquaredDifference, OpenCLArithmeticKernelCreator)
+REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_Equal, OpenCLArithmeticKernelCreator)
+REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_NotEqual, OpenCLArithmeticKernelCreator)
+REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_Less, OpenCLArithmeticKernelCreator)
+REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_LessEqual, OpenCLArithmeticKernelCreator)
+REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_Greater, OpenCLArithmeticKernelCreator)
+REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_GreaterEqual, OpenCLArithmeticKernelCreator)
+REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_Eltwise, OpenCLArithmeticKernelCreator)
+REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_Mul, OpenCLArithmeticKernelCreator)
+REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_Add, OpenCLArithmeticKernelCreator)
+REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_Sub, OpenCLArithmeticKernelCreator)
+REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_Div, OpenCLArithmeticKernelCreator)
+REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_LogicalAnd, OpenCLArithmeticKernelCreator)
+REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_LogicalOr, OpenCLArithmeticKernelCreator)
+REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_Maximum, OpenCLArithmeticKernelCreator)
+REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_Minimum, OpenCLArithmeticKernelCreator)
+REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_FloorDiv, OpenCLArithmeticKernelCreator)
+REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_FloorMod, OpenCLArithmeticKernelCreator)
+REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_SquaredDifference, OpenCLArithmeticKernelCreator)
+REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_Equal, OpenCLArithmeticKernelCreator)
+REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_NotEqual, OpenCLArithmeticKernelCreator)
+REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_Less, OpenCLArithmeticKernelCreator)
+REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_LessEqual, OpenCLArithmeticKernelCreator)
+REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_Greater, OpenCLArithmeticKernelCreator)
+REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_GreaterEqual, OpenCLArithmeticKernelCreator)
+REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_Eltwise, OpenCLArithmeticKernelCreator)
 }  // namespace mindspore::kernel

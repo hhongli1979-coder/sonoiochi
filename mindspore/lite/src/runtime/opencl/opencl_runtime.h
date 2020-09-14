@@ -16,7 +16,8 @@ j* you may not use this file except in compliance with the License.
 
 #ifndef MINDSPORE_LITE_SRC_OPENCL_RUNTIME_H_
 #define MINDSPORE_LITE_SRC_OPENCL_RUNTIME_H_
-
+// Get from Device?
+#define MAX_IMAGE2D_SIZE 65535
 #include <vector>
 #include <map>
 #include <memory>
@@ -95,6 +96,7 @@ class OpenCLRuntime {
       }
       default:
         MS_LOG(ERROR) << "Unsupport opencl memory type: " << static_cast<int>(mem_type);
+        return CL_IMAGE_FORMAT_NOT_SUPPORTED;
     }
   }
 

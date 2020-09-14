@@ -22,7 +22,6 @@
 #include "src/tensor.h"
 #include "src/runtime/kernel/opencl/opencl_kernel.h"
 #include "schema/model_generated.h"
-#include "src/runtime/opencl/opencl_runtime.h"
 #include "nnacl/conv_parameter.h"
 
 namespace mindspore::kernel {
@@ -68,9 +67,7 @@ class ConvolutionOpenCLKernel : public OpenCLKernel {
 
   int InitWeight();
   int InitBias();
-  int RearrangeWinogradWeight();
-  template <typename SRC_T, typename DST_T>
-  int OHWI2OHWIOGroupI4O4(void *weight_OHWI, size_t KH, size_t KW, size_t OGroup);
+  int GenerateWinogradWeight();
 
   std::string CodeGenConvolutionNHWC4();
   std::string CodeGenConvolutionNC4HW4();
@@ -84,34 +81,13 @@ class ConvolutionOpenCLKernel : public OpenCLKernel {
 
   bool UseWinograd4x4To6x6() {
     auto param = reinterpret_cast<ConvParameter *>(op_parameter_);
-    const bool attr_valid = param->kernel_h_ == 3 && param->kernel_w_ == 3 && param->dilation_h_ == 1 &&
-                            param->dilation_w_ == 1 && param->stride_h_ == 1 && param->stride_w_ == 1;
+    const bool attr_valid = param->kernel_h_ == 3 && param->kernel_w_ == 3 && param->stride_h_ == 1 &&
+                            param->stride_w_ == 1 && param->pad_u_ == 1 && param->pad_d_ == 1 && param->pad_l_ == 1 &&
+                            param->pad_r_ == 1 && param->dilation_h_ == 1 && param->dilation_w_ == 1 && IH_ == OH_ &&
+                            IW_ == OW_;
     const bool channel_good = CI_SLICES_ >= 12 && CO_SLICES_ >= 12;
     const bool hw_good = TILES_X_ * TILES_Y_ >= 16;
     return attr_valid && channel_good && hw_good;
-  }
-
-  static std::vector<float> MatrixMultiply(const float A[], const float B[], int M, int N, int K) {
-    std::vector<float> C(M * K);
-    for (int i = 0; i < M; ++i) {
-      for (int j = 0; j < K; ++j) {
-        float s = 0.0f;
-        for (int k = 0; k < N; ++k) {
-          s += A[i * N + k] * B[k * K + j];
-        }
-        C[i * K + j] = s;
-      }
-    }
-    return C;
-  }
-
-  static int GetBiggestDivider(int x, int y) {
-    for (int i = y; i != 0; i--) {
-      if (x % i == 0) {
-        return i;
-      }
-    }
-    return 1;
   }
 };
 }  // namespace mindspore::kernel

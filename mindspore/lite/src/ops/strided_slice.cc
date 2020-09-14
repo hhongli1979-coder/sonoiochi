@@ -156,8 +156,9 @@ int StridedSlice::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbu
 }
 #endif
 namespace {
-constexpr int kStridedSliceOutputNum = 1;
-constexpr int kStridedSliceInputNum = 1;
+constexpr size_t kStridedSliceOutputNum = 1;
+constexpr size_t kStridedSliceInputNum = 1;
+constexpr size_t kStridedSliceMultiInputNum = 4;
 }  // namespace
 
 void StridedSlice::ApplyNewAxisMask() {
@@ -225,13 +226,24 @@ void StridedSlice::ApplyEndMask() {
   }
 }
 
+void StridedSlice::TransIndexToPositive() {
+  for (int i = 0; i < static_cast<int>(begins_.size()); ++i) {
+    if (begins_.at(i) < 0) {
+      begins_.at(i) += in_shape_.at(i);
+    }
+    if (ends_.at(i) < 0) {
+      ends_.at(i) += in_shape_.at(i);
+    }
+  }
+}
+
 int StridedSlice::InferShape(std::vector<lite::Tensor *> inputs, std::vector<lite::Tensor *> outputs) {
   MS_ASSERT(this->primitive_ != nullptr);
   if (outputs.size() != kStridedSliceOutputNum) {
     MS_LOG(ERROR) << "Invalid output size:" << outputs.size();
     return RET_PARAM_INVALID;
   }
-  if (inputs.size() != kStridedSliceInputNum) {
+  if (inputs.size() != kStridedSliceInputNum && inputs.size() != kStridedSliceMultiInputNum) {
     MS_LOG(ERROR) << "Invalid input size " << inputs.size();
     return RET_PARAM_INVALID;
   }
@@ -244,13 +256,33 @@ int StridedSlice::InferShape(std::vector<lite::Tensor *> inputs, std::vector<lit
   MS_ASSERT(input != nullptr);
   auto input_shape = input->shape();
   std::vector<int> output_shape;
-  ndim_ = static_cast<int>(GetBegin().size());
 
-  for (int i = 0; i < ndim_; i++) {
-    in_shape_.emplace_back(input_shape.at(i));
-    begins_.emplace_back((GetBegin())[i]);
-    ends_.emplace_back((GetEnd())[i]);
-    strides_.emplace_back((GetStride())[i]);
+  if (inputs.size() == kStridedSliceInputNum) {
+    ndim_ = static_cast<int>(GetBegin().size());
+
+    for (int i = 0; i < ndim_; i++) {
+      in_shape_.emplace_back(input_shape.at(i));
+      begins_.emplace_back((GetBegin())[i]);
+      ends_.emplace_back((GetEnd())[i]);
+      strides_.emplace_back((GetStride())[i]);
+    }
+  } else {
+    auto begin_tensor = inputs.at(1);
+    int *begin_data = reinterpret_cast<int *>(begin_tensor->MutableData());
+    auto end_tensor = inputs.at(2);
+    int *end_data = reinterpret_cast<int *>(end_tensor->MutableData());
+    auto stride_tensor = inputs.at(3);
+    int *stride_data = reinterpret_cast<int *>(stride_tensor->MutableData());
+    if (begin_data == nullptr || end_data == nullptr || stride_data == nullptr) {
+      return RET_INFER_ERR;
+    }
+    ndim_ = begin_tensor->ElementsNum();
+    for (int i = 0; i < ndim_; ++i) {
+      in_shape_.emplace_back(input_shape.at(i));
+      begins_.emplace_back(begin_data[i]);
+      ends_.emplace_back(end_data[i]);
+      strides_.emplace_back(stride_data[i]);
+    }
   }
 
   // set all mask to original input shape
@@ -276,13 +308,13 @@ int StridedSlice::InferShape(std::vector<lite::Tensor *> inputs, std::vector<lit
 
   output_shape.clear();
   output_shape.resize(in_shape_.size());
+
+  TransIndexToPositive();
   for (int i = 0; i < static_cast<int>(in_shape_.size()); i++) {
     if (i < ndim_ && new_axis_mask_.at(i)) {
       output_shape.at(i) = 1;
-    } else if (ends_.at(i) > 0) {
-      output_shape.at(i) = (ends_.at(i) - begins_.at(i)) / strides_.at(i);
     } else {
-      output_shape.at(i) = (input_shape.at(i) + ends_.at(i) - begins_.at(i)) % input_shape.at(i) / strides_.at(i);
+      output_shape.at(i) = (ends_.at(i) - begins_.at(i)) / strides_.at(i);
     }
   }
 

@@ -25,6 +25,7 @@
 #include <mutex>
 #include <stack>
 #include <set>
+#include <map>
 
 #include "pybind11/pybind11.h"
 #include "pybind11/numpy.h"
@@ -38,7 +39,6 @@
 
 namespace mindspore {
 namespace pynative {
-
 namespace py = pybind11;
 using ResourcePtr = std::shared_ptr<pipeline::Resource>;
 using GradOperationPtr = std::shared_ptr<prim::GradOperation>;
@@ -122,7 +122,8 @@ class PynativeExecutor : public std::enable_shared_from_this<PynativeExecutor> {
                        abstract::AbstractBasePtrList *args_spec_list);
   void MakeCNode(const OpExecInfoPtr &op_exec_info, const py::object &out, const AnfNodePtr &cnode);
   ValuePtr GetForwardValue(const OpExecInfoPtr &op_exec_info);
-  void SaveOpForwardValue(const std::string &id, const ValuePtr &value);
+  void SaveOpForwardValue(const std::string &id, const ValuePtr &value,
+                          std::map<std::string, tensor::TensorPtr> *t_map);
   void SaveForwardResult(const CNodePtr &cnode, const py::object &out);
   void SaveAllResult(const OpExecInfoPtr &op_exec_info, const CNodePtr &cnode, const py::tuple &out);
 
@@ -155,7 +156,6 @@ class PynativeExecutor : public std::enable_shared_from_this<PynativeExecutor> {
   std::unordered_map<std::string, ValuePtr> op_forward_map_;
   std::unordered_map<std::string, size_t> op_id_map_;
   std::unordered_map<std::string, std::string> obj_to_forward_id_;
-  std::unordered_map<std::string, ValuePtr> obj_to_forward_id_tuple_info_;
   std::unordered_map<std::string, abstract::AbstractBasePtr> node_abs_map_;
   std::unordered_map<std::string, FuncGraphPtr> df_builder_map_;
   // the stack that records the context of graph created, the bottom is the top graph
@@ -168,7 +168,6 @@ class PynativeExecutor : public std::enable_shared_from_this<PynativeExecutor> {
 };
 
 using PynativeExecutorPtr = std::shared_ptr<PynativeExecutor>;
-
 }  // namespace pynative
 }  // namespace mindspore
 

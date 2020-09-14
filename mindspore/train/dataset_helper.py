@@ -89,7 +89,7 @@ def connect_network_with_dataset(network, dataset_helper):
         raise RuntimeError("Dataset should be connected with network only in sink mode.")
 
     if not hasattr(dataset, '__ME_INITED__') and context.get_context("device_target") == "Ascend" and \
-            context.get_context("mode") == context.GRAPH_MODE and not context.get_context("enable_ge"):
+            not context.get_context("enable_ge"):
         dataset.__ME_INITED__ = True
         dataset_types, dataset_shapes = dataset_helper.types_shapes()
         queue_name = dataset.__TRANSFER_DATASET__.queue_name
@@ -163,6 +163,10 @@ class DatasetHelper:
         """Free up resources about data sink."""
         self.iter.stop_send()
 
+    def continue_send(self):
+        """continue send data to device at the beginning of epoch."""
+        self.iter.continue_send()
+
 
 class _DatasetIter:
     """Base iter for dataset helper"""
@@ -182,6 +186,7 @@ class _DatasetIter:
             _send_data_no_flag(dataset, epoch_num)
 
         self.stop_send = dataset.__TRANSFER_DATASET__.stop_send
+        self.continue_send = dataset.__TRANSFER_DATASET__.continue_send
         self.dataset_types, self.dataset_shapes = _get_types_and_shapes(dataset)
 
     def __iter__(self):
@@ -297,3 +302,6 @@ class _DatasetIterNormal:
     def __next__(self):
         data = self.iter.__next__()
         return data
+
+
+__all__ = ["DatasetHelper", "connect_network_with_dataset"]

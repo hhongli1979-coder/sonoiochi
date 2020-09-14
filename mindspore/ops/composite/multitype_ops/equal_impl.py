@@ -13,7 +13,7 @@
 # limitations under the License.
 # ============================================================================
 
-"""equal_impl"""
+"""Implementation for internal polymorphism `equal` operations."""
 from . import _constexpr_utils as const_utils
 from ...composite import base
 from ... import functional as F
@@ -24,6 +24,21 @@ equal = base.MultitypeFuncGraph("equal", True)
 equal is a metafuncgraph object which will determine if two objects are equal according to input type
 using ".register" decorator
 """
+
+
+@equal.register("Bool", "Bool")
+def _equal_bool(x, y):
+    """
+    Determine if two bool objects are equal.
+
+    Args:
+       x (bool): first input bool object.
+       y (bool): second input bool object.
+
+    Returns:
+       bool, if x == y return true, x != y return false.
+   """
+    return F.bool_eq(x, y)
 
 
 @equal.register("Number", "Number")

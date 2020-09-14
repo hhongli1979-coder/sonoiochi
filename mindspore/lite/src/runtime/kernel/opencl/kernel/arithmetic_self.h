@@ -18,10 +18,9 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_OPENCL_KERNEL_ARITHMETIC_SELF_PARAMETER_H_
 
 #include <vector>
-#include<string>
+#include <string>
 #include "ir/anf.h"
 #include "src/runtime/kernel/opencl/opencl_kernel.h"
-#include "src/runtime/opencl/opencl_runtime.h"
 #include "nnacl/arithmetic_self_parameter.h"
 
 namespace mindspore::kernel {

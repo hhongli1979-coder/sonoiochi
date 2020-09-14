@@ -236,7 +236,7 @@ checkopts()
       z)
         eval ARG=\$\{$OPTIND\}
         if [[ -n $ARG && $ARG != -* ]]; then
-          OPTARG=$ARG
+          OPTARG="$ARG"
           check_on_off $OPTARG z
           OPTIND=$((OPTIND + 1))
         else
@@ -687,7 +687,6 @@ build_lite()
 
 if [[ "X$COMPILE_LITE" = "Xon" ]]; then
     build_lite
-    exit
 else
     build_mindspore
 fi

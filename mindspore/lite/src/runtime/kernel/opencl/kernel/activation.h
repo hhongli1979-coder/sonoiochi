@@ -19,7 +19,6 @@
 
 #include <vector>
 
-#include "src/runtime/opencl/opencl_runtime.h"
 #include "src/runtime/kernel/opencl/opencl_kernel.h"
 #include "nnacl/fp32/activation.h"
 
@@ -39,7 +38,7 @@ class ActivationOpenClKernel : public OpenCLKernel {
   int Run() override;
   int GetImageSize(size_t idx, std::vector<size_t> *img_size) override;
   cl_int4 GetImg2dShape();
-  void InitBuffer();
+  void InitBuffer() {}
 
  private:
   cl::Kernel kernel_;
