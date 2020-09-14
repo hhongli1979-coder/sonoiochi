@@ -671,12 +671,23 @@ table Reduce {
     reduceToEnd: bool = false;
 }
 
+table ReduceGrad {
+    axes: [int];
+    keepDims: int;
+    mode: ReduceMode;
+    reduceToEnd: bool = false;
+}
+
 table Transpose {
     perm: [int];
     conjugate: bool = false;
 }
 
 table Squeeze {
+    axis: [int];
+}
+
+table SqueezeGrad {
     axis: [int];
 }
 
@@ -732,6 +743,11 @@ table Rank {
 
 
 table Gather {
+    axis: int;
+    batchDims: int;
+}
+
+table GatherGrad {
     axis: int;
     batchDims: int;
 }
