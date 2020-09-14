@@ -43,11 +43,14 @@ STATUS TfliteFillParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_
     return RET_NULL_PTR;
   }
 
-  if (tflite_op->inputs.size() > 1) {
-    if (GetTfliteData(tflite_op->inputs[1], tflite_tensors, tflite_model_buffer, attr->dims)) {
-      MS_LOG(ERROR) << "get fill -> dims failed";
-      return RET_ERROR;
-    }
+  if (tflite_op->inputs.size() < 2) {
+    MS_LOG(ERROR) << "the input size should be 2";
+    return RET_ERROR;
+  }
+
+  if (GetTfliteData(tflite_op->inputs[1], tflite_tensors, tflite_model_buffer, attr->value)) {
+    MS_LOG(ERROR) << "get fill -> dims failed";
+    return RET_ERROR;
   }
 
   op->primitive->value.type = schema::PrimitiveType_Fill;
