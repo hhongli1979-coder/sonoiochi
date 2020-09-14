@@ -29,12 +29,12 @@ int DoActivationGradInferShape(const TensorPtrVector &in_tensors, const TensorPt
 
 int DoActivationGrad(const TensorPtrVector &in_tensors, const TensorPtrVector &out_tensors, Node *node,
                      mindspore::lite::Allocator *allocator) {
-  ActivationGradParameter *param = reinterpret_cast<ActivationGradParameter *> node->primitive_;
+  ActivationGradParameter *param = (ActivationGradParameter *)node->primitive_;
   int ret = RET_OK;
   size_t length = in_tensors[0]->ElementsNum();
-  float *dy_data = reinterpret_cast<float *>(in_tensors[0]->data_);
-  float *x_data = reinterpret_cast<float *>(in_tensors[1]->data_);
-  float *dx_data = reinterpret_cast<float *>(out_tensors[0]->data_);
+  float *dy_data = (float *)in_tensors[0]->data_;
+  float *x_data = (float *)in_tensors[1]->data_;
+  float *dx_data = (float *)(float *)out_tensors[0]->data_;
   if (param->type_ == ActivationType::RELU) {
     ret = ReluGrad(dy_data, x_data, length, dx_data);
   } else if (param->type_ == ActivationType::SIGMOID) {
