@@ -25,14 +25,20 @@ then
     rm -rf ./train
 fi
 mkdir ./train
+
+if [ -d "ckpts" ];
+then
+    rm -rf ./ckpts
+fi
+mkdir ./ckpts
+
 cp ../*.py ./train
 cp *.sh ./train
 cp -r ../src ./train
 cd ./train || exit
-mkdir ./ckpts
 env > env.log
 echo "start training for device $DEVICE_ID"
 
-python train.py --datapath=../data_mr &> log &
+python train.py --datapath=../data_mr --ckptpath=../ckpts &> log &
 
 cd ..
