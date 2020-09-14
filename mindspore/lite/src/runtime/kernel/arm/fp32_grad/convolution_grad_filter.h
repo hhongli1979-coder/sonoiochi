@@ -30,7 +30,7 @@ class ConvolutionGradFilterCPUKernel : public LiteKernel {
       : LiteKernel(parameter, inputs, outputs, ctx, primitive), workspace(nullptr) {}
   ~ConvolutionGradFilterCPUKernel() override  {
     if (workspace)
-    delete[] workspace;
+      delete[] workspace;
   }
 
   int Init() override;

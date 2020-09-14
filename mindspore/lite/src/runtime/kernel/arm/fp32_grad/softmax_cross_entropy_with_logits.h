@@ -40,7 +40,7 @@ class SoftmaxCrossEntropyWithLogitsCPUKernel : public LossKernel {
     if (losses_)
       delete[] losses_;
     if (sum_data_)
-    delete[] sum_data_;
+      delete[] sum_data_;
   }
 
   void ForwardPostExecute(const float *labels, const float *logits,
