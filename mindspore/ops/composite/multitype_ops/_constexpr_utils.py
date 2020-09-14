@@ -48,6 +48,9 @@ def raise_index_error(msg):
 def raise_type_error(msg):
     raise TypeError(msg)
 
+@constexpr
+def raise_value_error(msg):
+    raise ValueError(msg)
 
 @constexpr
 def check_equal(param1, param2, msg="{},{}"):
