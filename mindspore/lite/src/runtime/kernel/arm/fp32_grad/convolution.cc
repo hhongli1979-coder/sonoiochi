@@ -47,6 +47,10 @@ int ConvolutionTrainCPUKernel::Init() {
                 conv_param_->input_channel_ / conv_param_->group_;
 
   workspace = new (std::nothrow) float[ws_size];
+  if (workspace == nullptr) {
+    MS_LOG(ERROR) << "new workspace fail!";
+    return RET_ERROR;
+  }
   return RET_OK;
 }
 

@@ -133,6 +133,7 @@ int SparseSoftmaxCrossEntropyWithLogitsCPUKernel::Init() {
   if (sum_data_ == nullptr) {
     MS_LOG(ERROR) << "failed to malloc sum_data_!";
     delete [] losses_;
+    losses_ = nullptr;
     return RET_ERROR;
   }
 
