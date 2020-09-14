@@ -88,6 +88,10 @@ int ApplyMomentumCPUKernel::Init() {
   for (size_t i = 0; i < elem_num; i++) accumulate[i] = 0.0;
 
   workspace = new float[elem_num];
+  if (workspace == nullptr) {
+    MS_LOG(ERROR) << "apply momentum workspace fail to malloc!";
+    return RET_ERROR;
+  }
   return 0;
 }
 

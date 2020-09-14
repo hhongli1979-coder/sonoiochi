@@ -42,7 +42,6 @@ int SoftmaxGradCPUKernel::Init() {
   }
   param->element_size_ = ele_size;
 
-  // malloc tmp buffer
   auto axis = param->axis_;
   if ((axis < -1) || (axis > param->n_dim_)) {
     MS_LOG(ERROR) << "SoftmaxGrad axis is invalid!";
@@ -56,10 +55,17 @@ int SoftmaxGradCPUKernel::Init() {
   }
 
   sum_data_ = new (std::nothrow) float[inner_size];
-  MS_ASSERT(sum_data_ != nullptr);
+  if (sum_data_ == nullptr) {
+    MS_LOG(ERROR) << "failed to malloc sum_data_!";
+    return RET_ERROR;
+  }
+
   sum_mul_ = new (std::nothrow) float[inner_size * in_shape[axis]];
-  MS_ASSERT(sum_mul_ != nullptr);
-  for (int i = 0; i < inner_size * param->input_shape_[axis]; i++) sum_mul_[i] = 1.0;
+  if (sum_mul_ == nullptr) {
+    MS_LOG(ERROR) << "failed to malloc sum_mul_!";
+    return RET_ERROR;
+  }
+
   return RET_OK;
 }
 

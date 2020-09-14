@@ -48,7 +48,6 @@ int ConvolutionGradInputCPUKernel::Init() {
   conv_param->input_channel_ = dx_tensor->shape()[(kNHWC_C)];
   conv_param->output_channel_ = weight_tensor->shape()[(kNHWC_N)];
 
-  // TBD
   conv_param->output_h_ = dy_tensor->shape()[kNHWC_H];
   conv_param->output_w_ = dy_tensor->shape()[kNHWC_W];
 
