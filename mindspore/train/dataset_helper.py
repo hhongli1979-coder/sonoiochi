@@ -52,7 +52,7 @@ class DatasetHelper:
         dataset_sink_mode (bool): If true use GetNext to fetch the data, or else feed the data from host. Default: True.
         sink_size (int): Control the amount of data in each sink.
                              If sink_size=-1, sink the complete dataset for each epoch.
-                             If sink_size>0, sink sink_size data for each epoch. Default: None.
+                             If sink_size>0, sink sink_size data for each epoch. Default: -1.
         epoch_num (int): Control the number of epoch data to send. Default: 1.
 
     Examples:
@@ -61,10 +61,8 @@ class DatasetHelper:
         >>>     outputs = network(*inputs)
     """
 
-    def __init__(self, dataset, dataset_sink_mode=True, sink_size=None, epoch_num=1):
+    def __init__(self, dataset, dataset_sink_mode=True, sink_size=-1, epoch_num=1):
         check_bool(dataset_sink_mode)
-        if sink_size is None:
-            sink_size = dataset.get_dataset_size()
         check_int(sink_size)
         if sink_size < -1 or sink_size == 0:
             raise ValueError("The sink_size must be -1 or positive, but got sink_size {}.".format(sink_size))
