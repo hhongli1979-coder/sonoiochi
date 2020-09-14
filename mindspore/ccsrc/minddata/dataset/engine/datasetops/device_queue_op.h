@@ -117,13 +117,14 @@ class DeviceQueueOp : public PipelineOp {
   /// DeviceQueue op is a special case where it's not an inline op but the out connector is not used.
   /// \return connector size of current op
   int32_t ConnectorSize() const override {
+    // Return child connector size
     return ChildOpConnectorSize();
   }
   /// \brief Getter function overriding base class.
   /// DeviceQueue op is a special case where it's not an inline op but the out connector is not used.
   /// \return connector size of current op
   int32_t ConnectorCapacity() const override {
-    // Return child connector capacity for inlined op
+    // Return child connector capacity
     return ChildOpConnectorCapacity();
   }
 

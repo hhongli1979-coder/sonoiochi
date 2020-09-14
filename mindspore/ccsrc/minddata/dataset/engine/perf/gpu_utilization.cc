@@ -14,7 +14,8 @@
  * limitations under the License.
  */
 #include "minddata/dataset/engine/perf/gpu_utilization.h"
-#include <nvml.h>
+#include "nvml.h"
+#include <algorithm>
 #include <fstream>
 #include <string>
 #include <nlohmann/json.hpp>
@@ -74,7 +75,7 @@ Status GpuUtilization::SaveToFile() {
   output["sampling_interval"] = cfg->monitor_sampling_interval();
   output["average_over_period"] = period_;
   output["temporal gpu utilization average"] = avg_gpu_util_;
-  for (int i = 0; i < std::min(50, (int)samples_.size()); i++) {
+  for (int i = 0; i < std::min(50, static_cast<int>(samples_.size())); i++) {
     output["actual gpu util"][i] = samples_[i];
   }
   os << output;
