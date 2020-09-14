@@ -15,5 +15,5 @@ git apply tod.diff
 # https://gitee.com/mindspore/mindspore/issues/I1PMAL
 
 #issues:
-#if change in submodule:
-#git submodule deinit -f <module name>
+# if change in submodule:
+# git submodule update
