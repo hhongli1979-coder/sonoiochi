@@ -120,7 +120,10 @@ void Executor::CheckException() {
 
 void Executor::WorkerJoin() {
   StopWorker();
-  worker_->join();
+  // mindspore debugger is running in a worker thread, it can not join itself
+  if (worker_->joinable() && worker_->get_id() != std::this_thread::get_id()) {
+    worker_->join();
+  }
 }
 
 void Executor::WorkerLoop() {
