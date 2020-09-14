@@ -107,8 +107,6 @@ int SoftmaxCrossEntropyWithLogitsCPUKernel::Init() {
   sum_data_ = new (std::nothrow) float[dims[0]];
   if (sum_data_ == nullptr) {
     MS_LOG(ERROR) << "failed to malloc sum_data_!";
-    delete [] losses_;
-    losses_ = nullptr;
     return RET_ERROR;
   }
 
