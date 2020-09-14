@@ -52,7 +52,6 @@ int PoolingGradCPUKernel::Init() {
   pool_param->input_w_ = in_shape[kNHWC_W];
   pool_param->input_batch_ = in_shape[kNHWC_N];
   pool_param->input_channel_ = in_shape[kNHWC_C];
-
   pool_param->output_h_ = out_shape[kNHWC_H];
   pool_param->output_w_ = out_shape[kNHWC_W];
   pool_param->output_batch_ = out_shape[kNHWC_N];
