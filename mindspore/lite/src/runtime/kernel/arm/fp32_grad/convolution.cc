@@ -95,8 +95,6 @@ int ConvolutionTrainCPUKernel::Run() {
       gemm(0, 1, m, n, k, 1, mat_a, k, mat_b, k, 1, mat_c, out_ch);
     }
   }
-
-  // std::cout << "run succ" << std::endl;
   return RET_OK;
 }
 
