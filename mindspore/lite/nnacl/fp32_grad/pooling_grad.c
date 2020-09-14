@@ -31,18 +31,12 @@ void AvgPoolingGrad(const float *input_ptr, float *output_ptr, PoolingParameter 
   int output_h = pooling_param->output_h_;
   int output_batch = pooling_param->output_batch_;
 
-  const float *inPtr = NULL;
-  // for (int i = 0; i < output_h * output_w * channel * output_batch; i++) output_ptr[i] = 0.0;
   for (int i = 0; i < in_h * in_w * channel * output_batch; i++) output_ptr[i] = 0.0;
 
   float kk = (float)(win_h * win_w);
-
   for (uint16_t ib = 0; ib < output_batch; ib++) {
-    // out = &output_ptr[(ib * output_h * output_w)];
     float *out = &output_ptr[(ib * in_h * in_w * channel)];
-    // inPtr = (float *)(&input_ptr[(ib * in_h * in_w)]);
-    inPtr = &input_ptr[(ib * output_h * output_w * channel)];
-    // in->layout() == Tensor::nhwc)
+    const float *inPtr = &input_ptr[(ib * output_h * output_w * channel)];
     // iterate over yt
     for (uint16_t yh = 0; yh < output_h; yh++) {
       for (uint16_t yw = 0; yw < output_w; yw++) {
@@ -59,8 +53,6 @@ void AvgPoolingGrad(const float *input_ptr, float *output_ptr, PoolingParameter 
               if ((xw < 0) || (xw >= in_w)) {
                 continue;
               }
-
-              // out[(xw + output_w * xh) * channel + ic] += delta;
               out[(xw + in_w * xh) * channel + ic] += delta;
             }
           }
@@ -88,8 +80,7 @@ void MaxPoolingGrad(const float *input_ptr, const float *dx_ptr, const float *dy
   for (int i = 0; i < in_h * in_w * channel * output_batch; i++) output_ptr[i] = 0.0;
 
   for (uint16_t ib = 0; ib < output_batch; ib++) {
-    float *out;
-    out = &output_ptr[(ib * in_h * in_w * channel)];
+    float *out = &output_ptr[(ib * in_h * in_w * channel)];
     const float *inPtr = (const float *)(&input_ptr[(ib * in_h * in_w * channel)]);
     const float *dyPtr = (const float *)(&dy_ptr[(ib * output_h * output_w * channel)]);
 
