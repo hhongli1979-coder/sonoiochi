@@ -248,12 +248,15 @@ TEST_F(NetworkTest, tuning_layer) {
     label->nodeType = schema::NodeType::NodeType_ValueNode;
     label->format = schema::Format_NHWC;
     label->dataType = TypeId::kNumberTypeInt32;
-    label->dims = {BATCH_SIZE};
+    label->dims = {BATCH_SIZE*NUM_CLASSES};
     label->offset = -1;
-    label->data.resize(BATCH_SIZE * NUM_CLASSES * sizeof(float));
-    int *data = reinterpret_cast<int *>(label->data.data());
-    for (int i = 0; i < BATCH_SIZE; i++)
-      for (int j = 0; j < NUM_CLASSES; j++) *(data + i * NUM_CLASSES + j) = j;
+    // label->data.resize(BATCH_SIZE * NUM_CLASSES * sizeof(float));
+    // int *data = reinterpret_cast<int *>(label->data.data());
+    // for (int i = 0; i < BATCH_SIZE; i++) {
+    //   for (int j = 0; j < NUM_CLASSES; j++) {
+    //     *(data + i * NUM_CLASSES + j) = j;
+    //   }
+    // }
     meta_graph->allTensors.emplace_back(std::move(label));
   }
   // tensor 7 - Softmaxentropy
@@ -397,7 +400,7 @@ TEST_F(NetworkTest, tuning_layer) {
   delete [] buf;
   auto labelTensor = inputs.at(1);
   ASSERT_NE(nullptr, labelTensor);
-  ASSERT_EQ(BATCH_SIZE, labelTensor->ElementsNum());
+  ASSERT_EQ(BATCH_SIZE*NUM_CLASSES, labelTensor->ElementsNum());
   auto labels = reinterpret_cast<int *>(labelTensor->MutableData());
   for (int i = 0; i < BATCH_SIZE; i++) labels[i] = (i * 97) % NUM_CLASSES;
 
