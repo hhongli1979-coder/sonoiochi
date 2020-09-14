@@ -21,7 +21,6 @@
 #include "minddata/dataset/core/config_manager.h"
 #include "minddata/dataset/core/global_context.h"
 #include "utils/log_adapter.h"
-#include <nvml.h>
 
 namespace mindspore {
 namespace dataset {
