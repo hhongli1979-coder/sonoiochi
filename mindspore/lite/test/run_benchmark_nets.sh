@@ -567,6 +567,7 @@ while read line; do
       continue
     fi
     echo ${model_name} >> "${run_benchmark_log_file}"
+    echo "converter aware training model: "${model_name}
     echo './converter_lite  --fmk=TFLITE --modelFile='${models_path}'/'${model_name}' --outputFile='${ms_models_path}'/'${model_name}' --quantType=AwareTraining' >> "${run_benchmark_log_file}"
     ./converter_lite  --fmk=TFLITE --modelFile=${models_path}/${model_name} --outputFile=${ms_models_path}/${model_name} --quantType=AwareTraining || Convert_status=$?
 done < ${models_tflite_awaretraining_config}
