@@ -70,17 +70,6 @@ int ApplyMomentumCPUKernel::Init() {
   workspace = new float[elem_num];
   return 0;
 }
-#if 0
-OpParameter *PopulateApplyMomentumParameter(const lite::Primitive *primitive) {
-  OpParameter *param = new (std::nothrow) OpParameter();
-  if (param == nullptr) {
-    MS_LOG(ERROR) << "new Param for OptMomentum failed.";
-    return nullptr;
-  }
-  param->type_ = primitive->Type();
-  return param;
-}
-#endif
 
 kernel::LiteKernel *CpuApplyMomentumFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
                                                       const std::vector<lite::Tensor *> &outputs,
