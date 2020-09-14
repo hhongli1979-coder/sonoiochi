@@ -53,6 +53,18 @@ int QuantDTypeCastCPUKernel::Init() {
       return RET_ERROR;
     }
     inverse_ = true;
+  } else if (param->srcT == kNumberTypeFloat32 && param->dstT == kNumberTypeUInt8) {
+    if (in_tensor->data_type() != kNumberTypeFloat32 || out_tensor->data_type() != kNumberTypeUInt8) {
+      MS_LOG(ERROR) << "param data type and tensor data type do not match.";
+      return RET_ERROR;
+    }
+    inverse_ = false;
+  } else if (param->srcT == kNumberTypeUInt8 && param->dstT == kNumberTypeFloat32) {
+    if (in_tensor->data_type() != kNumberTypeUInt8 || out_tensor->data_type() != kNumberTypeFloat32) {
+      MS_LOG(ERROR) << "param data type and tensor data type do not match.";
+      return RET_ERROR;
+    }
+    inverse_ = true;
   } else {
     MS_LOG(ERROR) << "param data type not supported:"
                   << " src: " << param->srcT << " dst: " << param->dstT;
@@ -79,14 +91,25 @@ int QuantDTypeCastCPUKernel::QuantDTypeCast(int task_id) {
     return RET_OK;
   }
   int thread_offset = task_id * thread_n_stride_;
-  auto quant_arg = in_tensors_.front()->GetQuantParams().front();
-  int ret;
+  int ret = 0;
   if (inverse_) {
-    ret = DoDequantizeInt8(int8_ptr_ + thread_offset, float32_ptr_ + thread_offset, quant_arg.scale,
-                           quant_arg.zeroPoint, num_unit_thread);
+    auto quant_arg = in_tensors_.front()->GetQuantParams().front();
+    if (in_tensors_[0]->data_type() == kNumberTypeInt8) {
+      ret = DoDequantizeInt8(reinterpret_cast<int8_t *>(intk_ptr_) + thread_offset, float32_ptr_ + thread_offset,
+                quant_arg.scale, quant_arg.zeroPoint, num_unit_thread);
+    } else if (in_tensors_[0]->data_type() == kNumberTypeUInt8) {
+      ret = DoDequantizeUInt8(reinterpret_cast<uint8_t *>(intk_ptr_) + thread_offset, float32_ptr_ + thread_offset,
+                quant_arg.scale, quant_arg.zeroPoint, num_unit_thread);
+    }
   } else {
-    ret = DoQuantizeToInt8(float32_ptr_ + thread_offset, int8_ptr_ + thread_offset, quant_arg.scale,
-                           quant_arg.zeroPoint, num_unit_thread);
+    auto quant_arg = out_tensors_.front()->GetQuantParams().front();
+    if (out_tensors_[0]->data_type() == kNumberTypeInt8) {
+      ret = DoQuantizeToInt8(float32_ptr_ + thread_offset, reinterpret_cast<int8_t *>(intk_ptr_) + thread_offset,
+                quant_arg.scale, quant_arg.zeroPoint, num_unit_thread);
+    } else if (out_tensors_[0]->data_type() == kNumberTypeUInt8) {
+      ret = DoQuantizeToUInt8(float32_ptr_ + thread_offset, reinterpret_cast<uint8_t *>(intk_ptr_) + thread_offset,
+                quant_arg.scale, quant_arg.zeroPoint, num_unit_thread);
+    }
   }
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "QuantDTypeCast error task_id[" << task_id << "] error_code[" << ret << "]";
@@ -112,11 +135,19 @@ int QuantDTypeCastCPUKernel::Run() {
     return prepare_ret;
   }
   if (inverse_) {
-    int8_ptr_ = reinterpret_cast<int8_t *>(in_tensors_[0]->MutableData());
+    if (in_tensors_[0]->data_type() == kNumberTypeInt8) {
+      intk_ptr_ = reinterpret_cast<int8_t *>(in_tensors_[0]->MutableData());
+    } else if (in_tensors_[0]->data_type() == kNumberTypeUInt8) {
+      intk_ptr_ = reinterpret_cast<uint8_t *>(in_tensors_[0]->MutableData());
+    }
     float32_ptr_ = reinterpret_cast<float *>(out_tensors_[0]->MutableData());
   } else {
     float32_ptr_ = reinterpret_cast<float *>(in_tensors_[0]->MutableData());
-    int8_ptr_ = reinterpret_cast<int8_t *>(out_tensors_[0]->MutableData());
+    if (out_tensors_[0]->data_type() == kNumberTypeInt8) {
+      intk_ptr_ = reinterpret_cast<int8_t *>(out_tensors_[0]->MutableData());
+    } else if (out_tensors_[0]->data_type() == kNumberTypeUInt8) {
+      intk_ptr_ = reinterpret_cast<uint8_t *>(out_tensors_[0]->MutableData());
+    }
   }
 
   auto ret = ParallelLaunch(THREAD_POOL_DEFAULT, QuantDTypeCastRun, this, thread_n_num_);
@@ -152,5 +183,6 @@ kernel::LiteKernel *CpuQuantDTypeCastFp32KernelCreator(const std::vector<lite::T
   return kernel;
 }
 REG_KERNEL(kCPU, kNumberTypeInt8, PrimitiveType_QuantDTypeCast, CpuQuantDTypeCastFp32KernelCreator)
+REG_KERNEL(kCPU, kNumberTypeUInt8, PrimitiveType_QuantDTypeCast, CpuQuantDTypeCastFp32KernelCreator)
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_QuantDTypeCast, CpuQuantDTypeCastFp32KernelCreator)
 }  // namespace mindspore::kernel
