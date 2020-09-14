@@ -81,7 +81,7 @@ def transformer_infer(config, dataset):
     weights = load_infer_weights(config)
 
     for param in params:
-        value = param.default_input
+        value = param.data
         name = param.name
         if name not in weights:
             raise ValueError(f"{name} is not found in weights.")
@@ -93,7 +93,7 @@ def transformer_infer(config, dataset):
                 print(name, value.asnumpy().shape)
                 if weights_name in weights:
                     assert weights_name in weights
-                    param.default_input = Tensor(weights[weights_name], mstype.float32)
+                    param.set_data(Tensor(weights[weights_name], mstype.float32))
                 else:
                     raise ValueError(f"{weights_name} is not found in checkpoint.")
             else:
@@ -107,7 +107,7 @@ def transformer_infer(config, dataset):
     probs = []
     source_sentences = []
     target_sentences = []
-    for batch in dataset.create_dict_iterator():
+    for batch in dataset.create_dict_iterator(output_numpy=True):
         source_sentences.append(batch["source_eos_ids"])
         target_sentences.append(batch["target_eos_ids"])
 
@@ -232,7 +232,7 @@ def transformer_infer_ppl(config, dataset):
     lengths = []
     source_sentences = []
     target_sentences = []
-    for batch in dataset.create_dict_iterator():
+    for batch in dataset.create_dict_iterator(output_numpy=True):
         source_sentences.append(batch["source_eos_ids"])
         target_sentences.append(batch["target_eos_ids"])
 

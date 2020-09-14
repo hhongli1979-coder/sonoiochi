@@ -28,6 +28,8 @@
 #include "include/context.h"
 #include "include/errorcode.h"
 #include "create_tuning.h"
+#include "tools/common/storage.h"
+#include "src/common/file_utils.h"
 
 
 //             INPUT(0)
@@ -69,6 +71,40 @@
 using Model = mindspore::lite::Model;
 using mindspore::schema::MetaGraphT;
 using mindspore::schema::CNodeT;
+
+static char *ReadFile(const char *file, size_t *size) {
+  if (file == nullptr) {
+    std::cerr << "file is nullptr";
+    return nullptr;
+  }
+  assert(size != nullptr);
+  std::string realPath(file);
+  std::ifstream ifs(realPath);
+  if (!ifs.good()) {
+    std::cerr << "file: " << realPath << " is not exist";
+    return nullptr;
+  }
+
+  if (!ifs.is_open()) {
+    std::cerr << "file: " << realPath << " open failed";
+    return nullptr;
+  }
+
+  ifs.seekg(0, std::ios::end);
+  *size = ifs.tellg();
+  std::unique_ptr<char[]> buf(new (std::nothrow) char[*size]);
+  if (buf == nullptr) {
+    std::cerr << "malloc buf failed, file: " << realPath;
+    ifs.close();
+    return nullptr;
+  }
+
+  ifs.seekg(0, std::ios::beg);
+  ifs.read(buf.get(), *size);
+  ifs.close();
+
+  return buf.release();
+}
 
 
 Model* CreateTuning(int feature_dim, int num_classes, int batch_size) {
@@ -355,84 +391,88 @@ Model* CreateTuning(int feature_dim, int num_classes, int batch_size) {
   return model;
 }
 
+void EnlargeTensor(std::unique_ptr<struct mindspore::schema::TensorT>& t, int num_of_classes) {
+  const int ORIG_NUM_OF_CLASSES = t->dims[0];
+  const int FEATURE_SIZE        = (t->dims.size() > 1)? t->dims[1] : 1;
+
+  int classes_to_add = num_of_classes-ORIG_NUM_OF_CLASSES;
+  auto data =  reinterpret_cast<float *>(t->data.data());
+
+  std::vector<uint8_t> new_data_vec;
+  int new_size = num_of_classes*FEATURE_SIZE*sizeof(float);
+  new_data_vec.resize(new_size);
+  auto new_data =  reinterpret_cast<float *>(new_data_vec.data());
 #if 0
-{
-  content = nullptr;
-  auto context = new lite::Context;
-  context->device_ctx_.type = lite::DT_CPU;
-  context->cpu_bind_mode_ = lite::NO_BIND;
-  context->thread_num_ = 1;
-  auto session = new session::TrainSession();
-  ASSERT_NE(nullptr, session);
-  session->Init(context);
-  auto ret = session->CompileGraph(model);
-  ASSERT_EQ(lite::RET_OK, ret);
-  session->train();
-
-  auto inputs = session->GetInputs();
-  ASSERT_EQ(inputs.size(), 2);
-  auto inTensor = inputs.at(0);
-  ASSERT_NE(nullptr, inTensor);
-  auto data = inTensor->MutableData();
-  //===================================================
-  size_t input_size;
-  std::string input_path = "./test_data/train/train_input_32_1000.bin";
-  ReadFile(input_path.c_str(), &input_size, &buf);
-  ASSERT_NE(nullptr, buf);
-  auto input_data = reinterpret_cast<float *>(buf);
-  ASSERT_NE(nullptr, input_data);
-  //===================================================
-  ASSERT_EQ(input_size, inTensor->Size());
-  memcpy(data, input_data, input_size);
-
-  auto labelTensor = inputs.at(1);
-  ASSERT_NE(nullptr, labelTensor);
-  ASSERT_EQ(BATCH_SIZE, labelTensor->ElementsNum());
-  auto labels = reinterpret_cast<int *>(labelTensor->MutableData());
-  for (int i = 0; i < BATCH_SIZE; i++) labels[i] = (i * 97) % NUM_CLASSES;
-
-  ret = session->RunGraph();
-  ASSERT_EQ(lite::RET_OK, ret);
-  auto outputs = session->GetOutputsByName("BiasAdd");
-  ASSERT_EQ(outputs.size(), 1);
-  auto outTensor = (outputs.at(0));
-  ASSERT_NE(nullptr, outTensor);
-  ASSERT_EQ(TypeId::kNumberTypeFloat32, outTensor->data_type());
-  auto *outData = reinterpret_cast<float *>(outTensor->MutableData());
-  ASSERT_NE(nullptr, outData);
-  std::cout << "========================dW=====================" << std::endl;
-  for (int i = 0; i < 20; i++) {
-    std::cout << outData[i] << ", ";
+  for (int f=0; f < FEATURE_SIZE; f++) {
+    for (int c = 0; c < ORIG_NUM_OF_CLASSES; c++)
+      new_data[f*num_of_classes + c] = data[f*ORIG_NUM_OF_CLASSES + c];
+    for (int c = ORIG_NUM_OF_CLASSES; c < num_of_classes; c++)
+      new_data[f*num_of_classes + c] = data[f*ORIG_NUM_OF_CLASSES + ORIG_NUM_OF_CLASSES-1];
   }
-  std::cout << std::endl;
-  ret = session->RunGraph();
-  outputs = session->GetOutputsByName("BiasAdd");
-  ASSERT_EQ(outputs.size(), 1);
-  outTensor = (outputs.at(0));
-  ASSERT_NE(nullptr, outTensor);
-  // ASSERT_EQ(28 * 28 * 32, outTensor->ElementsNum());
-  ASSERT_EQ(TypeId::kNumberTypeFloat32, outTensor->data_type());
-  outData = reinterpret_cast<float *>(outTensor->MutableData());
-  ASSERT_NE(nullptr, outData);
-  std::cout << "========================dW=====================" << std::endl;
-  for (int i = 0; i < 20; i++) {
-    std::cout << outData[i] << ", ";
+#else
+  memcpy(new_data, data, t->data.size()); //copy original weights
+  for (int c=0; c < classes_to_add; c++) { //duplicate others to new classes
+    int src_base  = (ORIG_NUM_OF_CLASSES-1)*FEATURE_SIZE;
+    int dest_base = (ORIG_NUM_OF_CLASSES+c)*FEATURE_SIZE;
+    memcpy(&(new_data[dest_base]), &(data[src_base]), FEATURE_SIZE*sizeof(float));
   }
-//===================================================
-  size_t output_size;
-  std::string output_path = "./convfp32_out_1_28_28_32.bin";
-  buf = mindspore::lite::ReadFile(output_path.c_str(), &output_size);
-  ASSERT_NE(nullptr, buf);
-  auto output_data = reinterpret_cast<float *>(buf);
-  ASSERT_NE(nullptr, output_data);
-  //===================================================
-  ASSERT_EQ(output_size, runOutput->Size());
-  for (size_t i = 0; i < runOutput->ElementsNum(); i++) {
-    ASSERT_EQ(output_data[i], outData[i]);
-  }
-  MS_LOG(INFO) << "Passed";
+#endif
+  if (t->dims.size() > 1) 
+    t->dims = {num_of_classes, FEATURE_SIZE};
+  else
+    t->dims = {num_of_classes};
+
+  t->data = new_data_vec;
 }
 
-#endif
+mindspore::lite::Model* TuningAddClasses(const char* original_model, int num_of_classes) {
+  // mindspore::lite::Storage storage_util;
+  // auto original_graph = storage_util.Load(original_model);
+  size_t size;
+  auto buf = ReadFile(original_model, &size);
+  if (buf == nullptr) {
+    MS_LOG(ERROR) << "the file buffer is nullptr";
+    return nullptr;
+  }
+
+  flatbuffers::Verifier verify((const uint8_t *)buf, size);
+  if (false == mindspore::schema::VerifyMetaGraphBuffer(verify)) {
+    MS_LOG(ERROR) << "the buffer is invalid and fail to create meta graph";
+    return nullptr;
+  }
+
+  auto graphDefT = mindspore::schema::UnPackMetaGraph(buf);
+  auto original_graph = graphDefT.release();
+
+  const int ORIG_NUM_OF_CLASSES = original_graph->allTensors[2]->dims[0];
+  const int FEATURE_SIZE = original_graph->allTensors[2]->dims[1];
+  const int BATCH_SIZE = original_graph->allTensors[0]->dims[0];
+
+  EnlargeTensor(original_graph->allTensors[2],num_of_classes);
+  EnlargeTensor(original_graph->allTensors[4],num_of_classes);
+  EnlargeTensor(original_graph->allTensors[10],num_of_classes);
+  EnlargeTensor(original_graph->allTensors[13],num_of_classes);
+
+  original_graph->allTensors[3]->dims = {BATCH_SIZE, num_of_classes};
+  original_graph->allTensors[5]->dims = {BATCH_SIZE, num_of_classes};
+  original_graph->allTensors[7]->dims = {BATCH_SIZE, num_of_classes};
+  original_graph->allTensors[8]->dims = {num_of_classes};
+  original_graph->allTensors[9]->dims = {num_of_classes, FEATURE_SIZE};
+
+  flatbuffers::FlatBufferBuilder builder(1024);
+  auto offset = mindspore::schema::MetaGraph::Pack(builder, original_graph);
+  builder.Finish(offset);
+  size = builder.GetSize();
+  const char *content = reinterpret_cast<char *>(builder.GetBufferPointer());
+  std::cout << "build fb size= " << size << "\n";
+
+  auto model = mindspore::lite::Model::Import(content, size);
+
+  //original_graph.reset();
+  assert(model != nullptr);
+  return model;
+}
+
+
 
 

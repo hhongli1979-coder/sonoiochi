@@ -29,22 +29,35 @@ using mindspore::lite::Context;
 namespace mindspore::kernel {
 class L2NormCPUKernel : public LiteKernel {
  public:
-  L2NormCPUKernel(OpParameter *parameter,
-                  const std::vector<lite::tensor::Tensor *> &inputs,
-                  const std::vector<lite::tensor::Tensor *> &outputs,
-                  const Context *ctx,
+  L2NormCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                  const std::vector<lite::Tensor *> &outputs, const Context *ctx,
                   const mindspore::lite::PrimitiveC *primitive)
       : LiteKernel(parameter, inputs, outputs, ctx, primitive) {
     l2_norm_param_ = reinterpret_cast<L2NormParameter *>(op_parameter_);
   }
-  ~L2NormCPUKernel();
+  ~L2NormCPUKernel() {
+    FreeTmpBuffer();
+    if (l2_norm_param_->axis_ != nullptr) {
+      free(l2_norm_param_->axis_);
+    }
+  }
+
+  int CalcSquareSum(int task_id);
+  int DivSqrtSum(int task_id);
+  int CalcL2NormTrailingAxis(int task_id);
 
   int Init() override;
-  int ReSize() override { return 0; }
+  int ReSize() override;
   int Run() override;
 
  private:
-  L2NormParameter * l2_norm_param_;
+  int MallocTmpBuffer();
+  void FreeTmpBuffer();
+  L2NormParameter *l2_norm_param_;
+  float sqrt_sum_;
+  float *input_ptr_;
+  float *output_ptr_;
+  float *tmp_sum_ = nullptr;
 };
 }  // namespace mindspore::kernel
 

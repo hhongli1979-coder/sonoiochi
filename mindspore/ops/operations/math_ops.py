@@ -965,7 +965,7 @@ class InplaceAdd(PrimitiveWithInfer):
           the first dimension, which must be the same as indices's size. It has the same data type with `input_x`.
 
     Outputs:
-        Tensor, has the same shape and dtype as input.
+        Tensor, has the same shape and dtype as input_x.
 
     Examples:
         >>> indices = (0, 1)
@@ -1011,7 +1011,7 @@ class InplaceAdd(PrimitiveWithInfer):
 
 class InplaceSub(PrimitiveWithInfer):
     """
-    Subtracts v into specified rows of x. Computes y = x; y[i, :] -= v; return y.
+    Subtracts v into specified rows of x. Computes y = x; y[i, :] -= v.
 
     Args:
         indices (Union[int, tuple]): Indices into the left-most dimension of x, and determines which rows of x
@@ -1023,7 +1023,7 @@ class InplaceSub(PrimitiveWithInfer):
           the first dimension, which must be the same as indices's size. It has the same data type with `input_x`.
 
     Outputs:
-        Tensor, has the same shape and dtype as input.
+        Tensor, has the same shape and dtype as input_x.
 
     Examples:
         >>> indices = (0, 1)
@@ -1382,10 +1382,10 @@ class Exp(PrimitiveWithInfer):
     Returns exponential of a tensor element-wise.
 
     Inputs:
-        - **input_x** (Tensor) - The input tensor.
+        - **input_x** (Tensor) - The input tensor. The data type mast be float16 or float32.
 
     Outputs:
-        Tensor, has the same shape as the `input_x`.
+        Tensor, has the same shape and dtype as the `input_x`.
 
     Examples:
         >>> input_x = Tensor(np.array([1.0, 2.0, 4.0]), mindspore.float32)
@@ -1452,7 +1452,7 @@ class HistogramFixedWidth(PrimitiveWithInfer):
     width and determined by the arguments range and nbins.
 
     Args:
-        dtype (string): An optional attribute. Must be one of the following types: "int32", "int64". Default: "int32".
+        dtype (str): An optional attribute. Must be one of the following types: "int32", "int64". Default: "int32".
         nbins (int): The number of histogram bins, the type is a positive integer.
 
     Inputs:
@@ -1496,7 +1496,7 @@ class Log(PrimitiveWithInfer):
     Returns the natural logarithm of a tensor element-wise.
 
     Inputs:
-        - **input_x** (Tensor) - The input tensor.
+        - **input_x** (Tensor) - The input tensor. With float16 or float32 data type. The value must be greater than 0.
 
     Outputs:
         Tensor, has the same shape as the `input_x`.
@@ -1533,7 +1533,7 @@ class Log1p(PrimitiveWithInfer):
     Returns the natural logarithm of one plus the input tensor element-wise.
 
     Inputs:
-        - **input_x** (Tensor) - The input tensor. With float16 or float32 data type.
+        - **input_x** (Tensor) - The input tensor. With float16 or float32 data type. The value must be greater than -1.
 
     Outputs:
         Tensor, has the same shape as the `input_x`.

@@ -101,8 +101,8 @@ int MatmulInt8CPUKernel::RunImpl(int task_id) {
   auto &p = quant_params_;
 #ifdef ENABLE_ARM64
   MatmulInt8Neon64(a_r4x16_ptr_, cur_b, cur_c, r4_, cur_oc * C4NUM, d16_, input_sums_, cur_bias, INT8_MIN, INT8_MAX,
-                   p.output.zp_, p.quant_multiplier, p.left_shift, p.right_shift, params_->row_, cur_oc_res,
-                   params_->col_ * sizeof(int8_t));
+                   p.output.zp_, &p.quant_multiplier, &p.left_shift, &p.right_shift, params_->row_, cur_oc_res,
+                   params_->col_ * sizeof(int8_t), false);
 #else
   MatmulInt8(a_r4x16_ptr_, cur_b, cur_c, input_sums_, cur_bias, INT8_MIN, INT8_MAX, p.output.zp_, p.quant_multiplier,
              p.left_shift, p.right_shift, params_->row_, cur_oc_res, d16_, params_->col_);
@@ -127,9 +127,9 @@ int MatmulInt8CPUKernel::Run() {
     MS_LOG(ERROR) << "Prepare failed.";
     return RET_ERROR;
   }
-  auto a_ptr = reinterpret_cast<int8_t *>(in_tensors_[0]->Data());
-  auto b_ptr = reinterpret_cast<int8_t *>(in_tensors_[1]->Data());
-  auto c_ptr = reinterpret_cast<int8_t *>(out_tensors_[0]->Data());
+  auto a_ptr = reinterpret_cast<int8_t *>(in_tensors_[0]->MutableData());
+  auto b_ptr = reinterpret_cast<int8_t *>(in_tensors_[1]->MutableData());
+  auto c_ptr = reinterpret_cast<int8_t *>(out_tensors_[0]->MutableData());
   auto a_stride = params_->row_ * params_->deep_;
   auto b_stride = params_->deep_ * params_->col_;
   auto c_stride = params_->row_ * params_->col_;

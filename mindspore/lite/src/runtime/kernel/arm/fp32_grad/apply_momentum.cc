@@ -33,11 +33,11 @@ namespace mindspore::kernel {
 int ApplyMomentumCPUKernel::ReSize() { return RET_OK; }
 
 int ApplyMomentumCPUKernel::DoActivation(int task_id) {
-  auto weight = reinterpret_cast<float *>(in_tensors_[0]->Data());
-  auto accumulate = reinterpret_cast<float *>(in_tensors_[1]->Data());
-  float learning_rate = reinterpret_cast<float *>(in_tensors_[2]->Data())[0];
-  auto gradient = reinterpret_cast<float *>(in_tensors_[3]->Data());
-  float moment = reinterpret_cast<float *>(in_tensors_[4]->Data())[0];
+  auto weight = reinterpret_cast<float *>(in_tensors_[0]->MutableData());
+  auto accumulate = reinterpret_cast<float *>(in_tensors_[1]->MutableData());
+  float learning_rate = reinterpret_cast<float *>(in_tensors_[2]->MutableData())[0];
+  auto gradient = reinterpret_cast<float *>(in_tensors_[3]->MutableData());
+  float moment = reinterpret_cast<float *>(in_tensors_[4]->MutableData())[0];
   size_t elem_num = in_tensors_[0]->ElementsNum();
 
   // align format
@@ -53,6 +53,7 @@ int ApplyMomentumCPUKernel::DoActivation(int task_id) {
     accumulate[i] = accumulate[i] * moment + workspace[i];  // * (1.0 - moment);
     weight[i] -= accumulate[i] * learning_rate;
   }
+  return RET_OK;
 }
 
 int ApplyMomentumRun(void *cdata, int task_id) {
@@ -62,6 +63,7 @@ int ApplyMomentumRun(void *cdata, int task_id) {
     MS_LOG(ERROR) << "apply Momentum run error task_id[" << task_id << "] error_code[" << error_code << "]";
     return RET_ERROR;
   }
+  return RET_OK;
 }
 
 int ApplyMomentumCPUKernel::Run() {
@@ -82,19 +84,15 @@ int ApplyMomentumCPUKernel::Run() {
 int ApplyMomentumCPUKernel::Init() {
   // Only for test with uninitialized Data
   size_t elem_num = in_tensors_[0]->ElementsNum();
-  auto accumulate = reinterpret_cast<float *>(in_tensors_[1]->Data());
+  auto accumulate = reinterpret_cast<float *>(in_tensors_[1]->MutableData());
   for (size_t i = 0; i < elem_num; i++) accumulate[i] = 0.0;
 
   workspace = new float[elem_num];
-  if (workspace == nullptr) {
-    MS_LOG(ERROR) << "new workspace fail!";
-    return RET_ERROR;
-  }
   return 0;
 }
 
-kernel::LiteKernel *CpuApplyMomentumFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                                      const std::vector<lite::tensor::Tensor *> &outputs,
+kernel::LiteKernel *CpuApplyMomentumFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                                      const std::vector<lite::Tensor *> &outputs,
                                                       OpParameter *opParameter, const lite::Context *ctx,
                                                       const kernel::KernelKey &desc,
                                                       const lite::PrimitiveC *primitive) {

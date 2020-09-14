@@ -31,8 +31,6 @@ using mindspore::lite::RET_OK;
 
 namespace mindspore::kernel {
 int SoftmaxGradCPUKernel::Init() {
-  // auto input_tensor =in_tensors_.at(0);
-
   param = reinterpret_cast<SoftmaxParameter *>(op_parameter_);
   auto in_shape = in_tensors_.at(0)->shape();
   auto in_dims = in_shape.size();
@@ -53,7 +51,7 @@ int SoftmaxGradCPUKernel::Init() {
   }
 
   int inner_size = 1;
-  for (int i = axis + 1; i < in_dims; i++) {
+  for (size_t i = axis + 1; i < in_dims; i++) {
     inner_size *= in_shape[i];
   }
 
@@ -69,9 +67,9 @@ int SoftmaxGradCPUKernel::ReSize() { return RET_OK; }
 
 int SoftmaxGradCPUKernel::DoActivation(int task_id) {
   // auto input_ptr = reinterpret_cast<float *>(in_tensors_.at(kInputIndex)->Data());
-  auto input_ptr = reinterpret_cast<float *>(in_tensors_.at(kInputIndex)->Data());
-  auto yt_ptr = reinterpret_cast<float *>(in_tensors_.at(1)->Data());
-  auto output_ptr = reinterpret_cast<float *>(out_tensors_.at(kOutputIndex)->Data());
+  auto input_ptr = reinterpret_cast<float *>(in_tensors_.at(kInputIndex)->MutableData());
+  auto yt_ptr = reinterpret_cast<float *>(in_tensors_.at(1)->MutableData());
+  auto output_ptr = reinterpret_cast<float *>(out_tensors_.at(kOutputIndex)->MutableData());
   SoftmaxGrad(input_ptr, yt_ptr, output_ptr, sum_data_, sum_mul_, reinterpret_cast<SoftmaxParameter *>(op_parameter_));
 
   return RET_OK;
@@ -102,8 +100,8 @@ int SoftmaxGradCPUKernel::Run() {
   return RET_OK;
 }
 
-kernel::LiteKernel *CpuSoftmaxGradFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                                    const std::vector<lite::tensor::Tensor *> &outputs,
+kernel::LiteKernel *CpuSoftmaxGradFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                                    const std::vector<lite::Tensor *> &outputs,
                                                     OpParameter *opParameter, const lite::Context *ctx,
                                                     const kernel::KernelKey &desc,
                                                     const mindspore::lite::PrimitiveC *primitive) {

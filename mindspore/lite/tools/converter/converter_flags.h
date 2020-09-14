@@ -25,20 +25,12 @@
 namespace mindspore {
 namespace lite {
 using mindspore::schema::QuantType;
+using mindspore::schema::QuantType_AwareTraining;
 using mindspore::schema::QuantType_PostTraining;
 using mindspore::schema::QuantType_QUANT_NONE;
-using mindspore::schema::QuantType_AwareTraining;
 using mindspore::schema::QuantType_WeightQuant;
-using mindspore::schema::QuantType_PostTraining;
-using mindspore::schema::QuantType_PostTraining;
 namespace converter {
-enum FmkType {
-  FmkType_TF = 0,
-  FmkType_CAFFE = 1,
-  FmkType_ONNX = 2,
-  FmkType_MS = 3,
-  FmkType_TFLITE = 4
-};
+enum FmkType { FmkType_TF = 0, FmkType_CAFFE = 1, FmkType_ONNX = 2, FmkType_MS = 3, FmkType_TFLITE = 4 };
 
 class Flags : public virtual mindspore::lite::FlagParser {
  public:
@@ -76,10 +68,11 @@ class Flags : public virtual mindspore::lite::FlagParser {
   std::string configFile;
   bool formatTrans = true;
   std::string convWeightQuantChannelThreshold;
+  std::string trainModelIn;
+  bool trainModel = false;
 };
 }  // namespace converter
 }  // namespace lite
 }  // namespace mindspore
 
 #endif
-

@@ -16,6 +16,7 @@
 import os
 
 import multiprocessing
+import cv2
 from PIL import Image
 from pycocotools.coco import COCO
 import mindspore.dataset as de
@@ -143,6 +144,8 @@ class COCOYoloDataset:
 def create_yolo_dataset(image_dir, anno_path, batch_size, max_epoch, device_num, rank,
                         config=None, is_training=True, shuffle=True):
     """Create dataset for YOLOV3."""
+    cv2.setNumThreads(0)
+
     if is_training:
         filter_crowd = True
         remove_empty_anno = True
@@ -176,11 +179,11 @@ def create_yolo_dataset(image_dir, anno_path, batch_size, max_epoch, device_num,
         ds = de.GeneratorDataset(yolo_dataset, column_names=["image", "img_id"],
                                  sampler=distributed_sampler)
         compose_map_func = (lambda image, img_id: reshape_fn(image, img_id, config))
-        ds = ds.map(input_columns=["image", "img_id"],
+        ds = ds.map(operations=compose_map_func, input_columns=["image", "img_id"],
                     output_columns=["image", "image_shape", "img_id"],
                     column_order=["image", "image_shape", "img_id"],
-                    operations=compose_map_func, num_parallel_workers=8)
-        ds = ds.map(input_columns=["image"], operations=hwc_to_chw, num_parallel_workers=8)
+                    num_parallel_workers=8)
+        ds = ds.map(operations=hwc_to_chw, input_columns=["image"], num_parallel_workers=8)
         ds = ds.batch(batch_size, drop_remainder=True)
     ds = ds.repeat(max_epoch)
 

@@ -122,31 +122,17 @@ class Conv2dBnAct(Cell):
                  after_fake=True):
         super(Conv2dBnAct, self).__init__()
 
-        if context.get_context('device_target') == "Ascend" and group > 1:
-            self.conv = conv.DepthwiseConv2d(in_channels,
-                                             out_channels,
-                                             kernel_size=kernel_size,
-                                             stride=stride,
-                                             pad_mode=pad_mode,
-                                             padding=padding,
-                                             dilation=dilation,
-                                             group=group,
-                                             has_bias=has_bias,
-                                             weight_init=weight_init,
-                                             bias_init=bias_init)
-        else:
-            self.conv = conv.Conv2d(in_channels,
-                                    out_channels,
-                                    kernel_size=kernel_size,
-                                    stride=stride,
-                                    pad_mode=pad_mode,
-                                    padding=padding,
-                                    dilation=dilation,
-                                    group=group,
-                                    has_bias=has_bias,
-                                    weight_init=weight_init,
-                                    bias_init=bias_init)
-
+        self.conv = conv.Conv2d(in_channels,
+                                out_channels,
+                                kernel_size=kernel_size,
+                                stride=stride,
+                                pad_mode=pad_mode,
+                                padding=padding,
+                                dilation=dilation,
+                                group=group,
+                                has_bias=has_bias,
+                                weight_init=weight_init,
+                                bias_init=bias_init)
         self.has_bn = validator.check_bool("has_bn", has_bn)
         self.has_act = activation is not None
         self.after_fake = after_fake
@@ -372,7 +358,8 @@ class FakeQuantWithMinMax(Cell):
         if self.is_ascend:
             self.fake_quant_train = quant_fun(num_bits=self.num_bits,
                                               symmetric=self.symmetric,
-                                              narrow_range=self.narrow_range)
+                                              narrow_range=self.narrow_range,
+                                              quant_delay=self.quant_delay)
             self.fake_quant_infer = self.fake_quant_train
         else:
             quant_fun = partial(quant_fun,
@@ -419,8 +406,11 @@ class Conv2dBnFoldQuant(Cell):
         padding (int): Implicit paddings on both sides of the input. Default: 0.
         eps (float): Parameters for BatchNormal. Default: 1e-5.
         momentum (float): Parameters for BatchNormal op. Default: 0.997.
+        has_bias (bool): Specifies whether the layer uses a bias vector. Default: False.
         weight_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the
             convolution kernel. Default: 'normal'.
+        bias_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the
+            bias vector. Default: 'zeros'.
         beta_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the
             beta vector. Default: 'zeros'.
         gamma_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the
@@ -460,7 +450,9 @@ class Conv2dBnFoldQuant(Cell):
                  group=1,
                  eps=1e-5,
                  momentum=0.997,
+                 has_bias=False,
                  weight_init='normal',
+                 bias_init='zeros',
                  beta_init='zeros',
                  gamma_init='ones',
                  mean_init='zeros',
@@ -484,6 +476,7 @@ class Conv2dBnFoldQuant(Cell):
         self.group = group
         self.eps = eps
         self.momentum = momentum
+        self.has_bias = has_bias
         self.quant_delay = quant_delay
         self.freeze_bn = freeze_bn
         self.fake = fake
@@ -516,6 +509,11 @@ class Conv2dBnFoldQuant(Cell):
             weight_shape = [out_channels, in_channels // group, *self.kernel_size]
             channel_axis = 0
         self.weight = Parameter(initializer(weight_init, weight_shape), name='weight')
+        self.bias_add = P.BiasAdd()
+        if check_bool(has_bias):
+            self.bias = Parameter(initializer(bias_init, [out_channels]), name='bias')
+        else:
+            self.bias = None
 
         # initialize BatchNorm Parameter
         self.gamma = Parameter(initializer(gamma_init, [out_channels]), name='gamma')
@@ -562,6 +560,8 @@ class Conv2dBnFoldQuant(Cell):
 
     def construct(self, x):
         out_conv = self.conv(x, self.weight)
+        if self.has_bias:
+            out_conv = self.bias_add(out_conv, self.bias)
         # BN fold1
         batch_mean, batch_std, running_mean, running_std = self.batchnorm_fold(out_conv,
                                                                                self.moving_mean,
@@ -572,6 +572,8 @@ class Conv2dBnFoldQuant(Cell):
         if self.fake:
             weight = self.fake_quant_weight(weight)
         out = self.conv(x, weight)
+        if self.has_bias:
+            out = self.bias_add(out, self.bias)
         # BN fold2
         if self.is_gpu:
             if self.training:
@@ -664,28 +666,40 @@ class Conv2dBnWithoutFoldQuant(Cell):
         self.group = group
         self.quant_delay = quant_delay
 
-        weight_shape = [out_channels, in_channels // group, *self.kernel_size]
-        self.weight = Parameter(initializer(weight_init, weight_shape), name='weight')
-
         self.bias_add = P.BiasAdd()
         if check_bool(has_bias):
             self.bias = Parameter(initializer(bias_init, [out_channels]), name='bias')
         else:
             self.bias = None
-
-        self.conv = P.Conv2D(out_channel=self.out_channels,
-                             kernel_size=self.kernel_size,
-                             mode=1,
-                             pad_mode=self.pad_mode,
-                             pad=self.padding,
-                             stride=self.stride,
-                             dilation=self.dilation,
-                             group=self.group)
+        # initialize convolution op and Parameter
+        if context.get_context('device_target') == "Ascend" and group > 1:
+            validator.check_integer('group', group, in_channels, Rel.EQ)
+            validator.check_integer('group', group, out_channels, Rel.EQ)
+            self.conv = P.DepthwiseConv2dNative(channel_multiplier=1,
+                                                kernel_size=self.kernel_size,
+                                                pad_mode=pad_mode,
+                                                pad=padding,
+                                                stride=self.stride,
+                                                dilation=self.dilation)
+            weight_shape = [1, in_channels, *self.kernel_size]
+            channel_axis = 1
+        else:
+            self.conv = P.Conv2D(out_channel=self.out_channels,
+                                 kernel_size=self.kernel_size,
+                                 mode=1,
+                                 pad_mode=self.pad_mode,
+                                 pad=self.padding,
+                                 stride=self.stride,
+                                 dilation=self.dilation,
+                                 group=self.group)
+            weight_shape = [out_channels, in_channels // group, *self.kernel_size]
+            channel_axis = 0
+        self.weight = Parameter(initializer(weight_init, weight_shape), name='weight')
         self.fake_quant_weight = FakeQuantWithMinMax(min_init=-6,
                                                      max_init=6,
                                                      ema=False,
                                                      per_channel=per_channel,
-                                                     channel_axis=0,
+                                                     channel_axis=channel_axis,
                                                      num_channels=out_channels,
                                                      num_bits=num_bits,
                                                      symmetric=symmetric,
@@ -994,6 +1008,7 @@ class ActQuant(_QuantActivation):
     def get_origin(self):
         return self.act
 
+
 class LeakyReLUQuant(_QuantActivation):
     r"""
     LeakyReLUQuant activation function. Add Fake Quant OP after HSwish OP.
@@ -1061,7 +1076,6 @@ class LeakyReLUQuant(_QuantActivation):
 
     def get_origin(self):
         return self.act
-
 
 
 class HSwishQuant(_QuantActivation):

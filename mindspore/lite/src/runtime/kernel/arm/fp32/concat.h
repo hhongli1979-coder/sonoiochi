@@ -27,17 +27,16 @@ using mindspore::lite::Context;
 namespace mindspore::kernel {
 class ConcatCPUKernel : public ConcatBaseCPUKernel {
  public:
-  ConcatCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                  const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx,
+  ConcatCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                  const std::vector<lite::Tensor *> &outputs, const lite::Context *ctx,
                   const mindspore::lite::PrimitiveC *primitive)
       : ConcatBaseCPUKernel(parameter, inputs, outputs, ctx, primitive) {}
 
   ~ConcatCPUKernel() = default;
 
   int Init() override;
-
   int ReSize() override;
-
+  int DoConcat(int task_id);
   int Run() override;
 };
 }  // namespace mindspore::kernel

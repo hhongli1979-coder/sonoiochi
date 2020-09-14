@@ -128,24 +128,24 @@ def _build_training_pipeline(config: TransformerConfig,
                 raise ValueError(f"Param {weights_name} is not found in ckpt file.")
 
             if isinstance(weights[weights_name], Parameter):
-                param.default_input = weights[weights_name].default_input
+                param.set_data(weights[weights_name].data)
             elif isinstance(weights[weights_name], Tensor):
-                param.default_input = Tensor(weights[weights_name].asnumpy(), config.dtype)
+                param.set_data(Tensor(weights[weights_name].asnumpy(), config.dtype))
             elif isinstance(weights[weights_name], np.ndarray):
-                param.default_input = Tensor(weights[weights_name], config.dtype)
+                param.set_data(Tensor(weights[weights_name], config.dtype))
             else:
-                param.default_input = weights[weights_name]
+                param.set_data(weights[weights_name])
     else:
         for param in net_with_loss.trainable_params():
             name = param.name
-            value = param.default_input
+            value = param.data
             if isinstance(value, Tensor):
                 if name.endswith(".gamma"):
-                    param.default_input = one_weight(value.asnumpy().shape)
+                    param.set_data(one_weight(value.asnumpy().shape))
                 elif name.endswith(".beta") or name.endswith(".bias"):
-                    param.default_input = zero_weight(value.asnumpy().shape)
+                    param.set_data(zero_weight(value.asnumpy().shape))
                 else:
-                    param.default_input = weight_variable(value.asnumpy().shape)
+                    param.set_data(weight_variable(value.asnumpy().shape))
 
     dataset = pre_training_dataset if pre_training_dataset is not None \
         else fine_tune_dataset
@@ -199,24 +199,28 @@ def _build_training_pipeline(config: TransformerConfig,
                                                               scale_update_cell=scale_manager.get_update_cell())
     net_with_grads.set_train(True)
     model = Model(net_with_grads)
-    loss_monitor = LossCallBack(config)
     ckpt_config = CheckpointConfig(save_checkpoint_steps=config.save_ckpt_steps,
                                    keep_checkpoint_max=config.keep_ckpt_max)
 
     rank_size = os.getenv('RANK_SIZE')
-    callbacks = [loss_monitor]
-    if rank_size is not None and int(rank_size) > 1 and MultiAscend.get_rank() % 8 == 0:
-        ckpt_callback = ModelCheckpoint(
-            prefix=config.ckpt_prefix,
-            directory=os.path.join(config.ckpt_path, 'ckpt_{}'.format(os.getenv('DEVICE_ID'))),
-            config=ckpt_config)
-        callbacks.append(ckpt_callback)
+    callbacks = []
+    if rank_size is not None and int(rank_size) > 1:
+        loss_monitor = LossCallBack(config, rank_id=MultiAscend.get_rank())
+        callbacks.append(loss_monitor)
+        if MultiAscend.get_rank() % 8 == 0:
+            ckpt_callback = ModelCheckpoint(
+                prefix=config.ckpt_prefix,
+                directory=os.path.join(config.ckpt_path, 'ckpt_{}'.format(MultiAscend.get_rank())),
+                config=ckpt_config)
+            callbacks.append(ckpt_callback)
 
     if rank_size is None or int(rank_size) == 1:
         ckpt_callback = ModelCheckpoint(
             prefix=config.ckpt_prefix,
             directory=os.path.join(config.ckpt_path, 'ckpt_{}'.format(os.getenv('DEVICE_ID'))),
             config=ckpt_config)
+        loss_monitor = LossCallBack(config, rank_id=os.getenv('DEVICE_ID'))
+        callbacks.append(loss_monitor)
         callbacks.append(ckpt_callback)
 
     print(f" | ALL SET, PREPARE TO TRAIN.")

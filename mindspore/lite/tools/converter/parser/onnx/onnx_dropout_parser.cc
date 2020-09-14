@@ -19,8 +19,7 @@
 
 namespace mindspore {
 namespace lite {
-STATUS OnnxDropoutParser::Parse(const onnx::GraphProto &onnx_graph,
-                                const onnx::NodeProto &onnx_node,
+STATUS OnnxDropoutParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node,
                                 schema::CNodeT *op) {
   MS_LOG(DEBUG) << "onnx DropoutParser";
   if (op == nullptr) {
@@ -42,7 +41,7 @@ STATUS OnnxDropoutParser::Parse(const onnx::GraphProto &onnx_graph,
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto &attribute_name = onnx_node_attr.name();
     if (attribute_name == "ratio") {
-      attr->ratio = static_cast<int32_t>(onnx_node_attr.i());
+      attr->ratio = static_cast<float>(onnx_node_attr.f());
     }
   }
 
@@ -54,4 +53,3 @@ STATUS OnnxDropoutParser::Parse(const onnx::GraphProto &onnx_graph,
 OnnxNodeRegistrar g_onnxDropoutParser("Dropout", new OnnxDropoutParser());
 }  // namespace lite
 }  // namespace mindspore
-
