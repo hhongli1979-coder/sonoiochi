@@ -87,7 +87,7 @@ void ReduceMeanByAxes(const float *input_data, int *input_iter, const int *input
   }
 
   for (size_t idx = 0; idx < num_outputs; ++idx) {
-    output_data[idx] = output_data[idx] / static_cast<float>(num_elements_in_axis);
+    output_data[idx] = output_data[idx] / (float)(num_elements_in_axis);
   }
 }
 

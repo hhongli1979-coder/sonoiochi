@@ -277,7 +277,7 @@ TEST_F(TestConvolutionGradFp32, ConvFp32GroupFilterGrad) {
 
 TEST_F(TestConvolutionGradFp32, ConvFp32GroupInputGrad) {
   // prepare stage
- auto conv_param = static_cast<ConvParameter *>(malloc(sizeof(ConvParameter)));
+  auto conv_param = static_cast<ConvParameter *>(malloc(sizeof(ConvParameter)));
   InitConvParamGroup3FP32(conv_param);
 
   size_t dy_size;
