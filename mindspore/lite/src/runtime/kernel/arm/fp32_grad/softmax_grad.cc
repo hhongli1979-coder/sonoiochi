@@ -62,8 +62,6 @@ int SoftmaxGradCPUKernel::Init() {
   sum_mul_ = new (std::nothrow) float[inner_size * in_shape[axis]];
   if (sum_mul_ == nullptr) {
     MS_LOG(ERROR) << "failed to malloc sum_mul_!";
-    delete[] sum_data_;
-    sum_data_ = nullptr;
     return RET_ERROR;
   }
 

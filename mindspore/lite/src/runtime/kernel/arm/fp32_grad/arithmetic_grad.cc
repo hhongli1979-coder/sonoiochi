@@ -58,8 +58,6 @@ int ArithmeticGradCPUKernel::Init() {
     tile_data1 = new (std::nothrow) float[in_tensors_.at(0)->ElementsNum()];
     if (tile_data1 == nullptr) {
       MS_LOG(ERROR) << "new data1 fail!";
-      delete tile_data0;
-      tile_data0 = nullptr;
       return RET_ERROR;
     }
 
@@ -67,10 +65,6 @@ int ArithmeticGradCPUKernel::Init() {
       tile_data2 = new (std::nothrow) float[in_tensors_.at(0)->ElementsNum()];
       if (tile_data2 == nullptr) {
         MS_LOG(ERROR) << "new data2 fail!";
-        delete tile_data0;
-        delete tile_data1;
-        tile_data0 = nullptr;
-        tile_data1 = nullptr;
         return RET_ERROR;
       }
     }
