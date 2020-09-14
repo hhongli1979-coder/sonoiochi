@@ -447,6 +447,7 @@ while read line; do
     echo ${model_name} >> "${run_benchmark_log_file}"
     pwd >> "${run_benchmark_log_file}"
     echo './converter_lite  --fmk=MS --modelFile='${models_path}'/'${model_name}' --outputFile='${ms_models_path}'/'${model_name}'' >> "${run_benchmark_log_file}"
+    echo './converter_lite  --fmk=MS --modelFile='${models_path}'/'${model_name}' --outputFile='${ms_models_path}'/'${model_name}''
     ./converter_lite  --fmk=MS --modelFile=${models_path}/${model_name} --outputFile=${ms_models_path}/${model_name} || Convert_status=$?
 done < ${models_mindspore_config}
 
