@@ -148,12 +148,12 @@ void DataDumper::SetOpMappingInfo(NotNull<aicpu::dump::OpMappingInfo *> dump_inf
   void *current_epoch = currnet_epoch_tensor->device_address()->GetMutablePtr();
   void *steps_per_epoch = steps_per_epoch_tensor->device_address()->GetMutablePtr();
 
-  if (current_epoch != nullptr && current_step != nullptr && steps_per_epoch != nullptr) {
+  if (current_epoch != nullptr && current_step != nullptr && steps_per_epoch != nullptr && DataDumpParser::GetInstance().iteration_mode() != 0) {
     dump_info->set_step_id_addr(reinterpret_cast<uint64_t>(current_epoch));
     dump_info->set_loop_cond_addr(reinterpret_cast<uint64_t>(current_step));
     dump_info->set_iterations_per_loop_addr(reinterpret_cast<uint64_t>(steps_per_epoch));
   } else {
-    MS_LOG(INFO) << "Invalid ctrl tensor device address";
+    MS_LOG(INFO) << "Dump All Iteration";
   }
 }
 
