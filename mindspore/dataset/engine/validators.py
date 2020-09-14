@@ -23,7 +23,6 @@ from functools import wraps
 
 import numpy as np
 from mindspore._c_expression import typing
-from mindspore.dataset.callback import DSCallback
 from ..core.validator_helpers import parse_user_args, type_check, type_check_list, check_value, \
     INT32_MAX, check_valid_detype, check_dir, check_file, check_sampler_shuffle_shard_options, \
     validate_dataset_param_value, check_padding_options, check_gnn_list_or_ndarray, check_num_parallel_workers, \
@@ -31,8 +30,6 @@ from ..core.validator_helpers import parse_user_args, type_check, type_check_lis
 
 from . import datasets
 from . import samplers
-from . import cache_client
-from .. import callback
 
 
 def check_imagefolderdataset(method):
@@ -55,6 +52,9 @@ def check_imagefolderdataset(method):
         validate_dataset_param_value(nreq_param_list, param_dict, list)
         validate_dataset_param_value(nreq_param_dict, param_dict, dict)
         check_sampler_shuffle_shard_options(param_dict)
+
+        cache = param_dict.get('cache')
+        check_cache_option(cache)
 
         return method(self, *args, **kwargs)
 
@@ -135,6 +135,9 @@ def check_tfrecorddataset(method):
         validate_dataset_param_value(nreq_param_bool, param_dict, bool)
 
         check_sampler_shuffle_shard_options(param_dict)
+
+        cache = param_dict.get('cache')
+        check_cache_option(cache)
 
         return method(self, *args, **kwargs)
 
@@ -389,6 +392,9 @@ def check_random_dataset(method):
 
         check_sampler_shuffle_shard_options(param_dict)
 
+        cache = param_dict.get('cache')
+        check_cache_option(cache)
+
         return method(self, *args, **kwargs)
 
     return new_method
@@ -501,14 +507,14 @@ def check_batch(method):
             for k, v in param_dict.get('pad_info').items():
                 check_pad_info(k, v)
 
+        if (per_batch_map is None) != (input_columns is None):
+            # These two parameters appear together.
+            raise ValueError("per_batch_map and input_columns need to be passed in together.")
+
         if input_columns is not None:
             check_columns(input_columns, "input_columns")
             if len(input_columns) != (len(ins.signature(per_batch_map).parameters) - 1):
                 raise ValueError("the signature of per_batch_map should match with input columns")
-
-        if (per_batch_map is None) != (input_columns is None):
-            # These two parameters appear together.
-            raise ValueError("per_batch_map and input_columns need to be passed in together.")
 
         if output_columns is not None:
             raise ValueError("output_columns is currently not implemented.")
@@ -557,6 +563,7 @@ def check_map(method):
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
+        from mindspore.dataset.callback import DSCallback
         [_, input_columns, output_columns, column_order, num_parallel_workers, python_multiprocessing, cache,
          callbacks], _ = \
             parse_user_args(method, *args, **kwargs)
@@ -568,14 +575,13 @@ def check_map(method):
         if num_parallel_workers is not None:
             check_num_parallel_workers(num_parallel_workers)
         type_check(python_multiprocessing, (bool,), "python_multiprocessing")
-        if cache is not None:
-            type_check(cache, (cache_client.DatasetCache,), "cache")
+        check_cache_option(cache)
 
         if callbacks is not None:
             if isinstance(callbacks, (list, tuple)):
-                type_check_list(callbacks, (callback.DSCallback,), "callbacks")
+                type_check_list(callbacks, (DSCallback,), "callbacks")
             else:
-                type_check(callbacks, (callback.DSCallback,), "callbacks")
+                type_check(callbacks, (DSCallback,), "callbacks")
 
         for param_name, param in zip(nreq_param_columns, [input_columns, output_columns, column_order]):
             if param is not None:
@@ -1211,3 +1217,11 @@ def check_paddeddataset(method):
         return method(self, *args, **kwargs)
 
     return new_method
+
+
+def check_cache_option(cache):
+    """Sanity check for cache parameter"""
+    if cache is not None:
+        # temporary disable cache feature in the current release
+        # type_check(cache, (cache_client.DatasetCache,), "cache")
+        raise ValueError("Caching is disabled in the current release")
