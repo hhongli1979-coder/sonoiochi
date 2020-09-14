@@ -42,14 +42,6 @@ void ConvDwFp32Center(float *dst, const float *src, const float *weight, const f
 void DeconvDwFp32Center(float *dst, const float *src, const float *weight, size_t height, size_t width, size_t kernel_h,
                         size_t kernel_w, size_t out_h_step, size_t block_channel, size_t in_sh_step, size_t in_sw_step,
                         size_t in_kh_step, size_t in_kw_step);
-#endif
-
-#ifdef ENABLE_ARM64
-void BiasAdd(const float *bias, float *data, size_t oc4, size_t plan_size);
-void BiasAddRelu6(const float *bias, float *data, size_t oc4, size_t plan_size);
-void BiasAddRelu(const float *bias, float *data, size_t oc4, size_t plan_size);
-void Relu6(float *data, size_t element4);
-void Relu(float *data, size_t element4);
 void C4BiasAdd(float *dst, const float *input, const float *bias, size_t oc, size_t plane_size, size_t stride);
 void C4BiasAddRelu(float *dst, const float *input, const float *bias, size_t oc, size_t plane_size, size_t stride);
 void C4BiasAddRelu6(float *dst, const float *input, const float *bias, size_t oc, size_t plane_size, size_t stride);
@@ -61,7 +53,14 @@ void ConvDwFp32Row(float *output_ptr, const float *input_ptr, const float *weigh
 
 void ConvDwFp32Border(float *dst, const float *src, const float *weight, const float *bias, size_t height, size_t width,
                       size_t in_kh_step, size_t in_kw_step, size_t kernel_w, size_t relu, size_t relu6);
+#endif
 
+#ifdef ENABLE_ARM64
+void BiasAdd(const float *bias, float *data, size_t oc4, size_t plan_size);
+void BiasAddRelu6(const float *bias, float *data, size_t oc4, size_t plan_size);
+void BiasAddRelu(const float *bias, float *data, size_t oc4, size_t plan_size);
+void Relu6(float *data, size_t element4);
+void Relu(float *data, size_t element4);
 void DeconvDwFp32Border(float *dst, const float *src, const float *weight, size_t height, size_t width,
                         size_t in_kh_step, size_t in_kw_step, size_t kernel_w);
 
