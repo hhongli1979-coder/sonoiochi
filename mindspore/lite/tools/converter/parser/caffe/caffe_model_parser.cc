@@ -97,7 +97,7 @@ schema::MetaGraphT *CaffeModelParser::ParseToFb(const std::string &modelFile, co
 
   SetAllTensors(tensorCache, metaGraph.get());
 
-  return metaGraph.release();
+  return nullptr;
 }
 
 STATUS CaffeModelParser::SetOpInputIdx(const caffe::LayerParameter &layer, schema::CNodeT *op,
