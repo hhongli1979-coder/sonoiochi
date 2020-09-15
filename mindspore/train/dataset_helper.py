@@ -163,6 +163,10 @@ class DatasetHelper:
         """Free up resources about data sink."""
         self.iter.stop_send()
 
+    def continue_send(self):
+        """continue to send data to device"""
+        self.iter.continue_send()
+
 
 class _DatasetIter:
     """Base iter for dataset helper"""
@@ -170,6 +174,7 @@ class _DatasetIter:
         self.dataset = dataset
         self.sink_size = sink_size
         self.sink_count = 1
+        self.epoch_num = epoch_num
 
         if not hasattr(dataset, '__TRANSFER_DATASET__'):
             if hasattr(dataset, '__loop_size__'):
@@ -177,15 +182,17 @@ class _DatasetIter:
             dataset.__TRANSFER_DATASET__ = _exec_datagraph(dataset, self.sink_size)
 
             if not hasattr(dataset, '__no_send__'):
-                _send_data(dataset, epoch_num)
+                _send_data(dataset, -1)
         else:
-            _send_data_no_flag(dataset, epoch_num)
+            _send_data(dataset, -1)
 
+        self.continue_send = dataset.__TRANSFER_DATASET__.continue_send
         self.stop_send = dataset.__TRANSFER_DATASET__.stop_send
         self.dataset_types, self.dataset_shapes = _get_types_and_shapes(dataset)
 
     def __iter__(self):
         self.index = 0
+        self.epoch_num -= 1
         return self
 
     def __next__(self):
