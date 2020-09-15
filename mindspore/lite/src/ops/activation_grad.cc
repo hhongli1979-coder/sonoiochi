@@ -39,11 +39,11 @@ int ActivationGrad::UnPackAttr(const Primitive &prim, const std::vector<AnfNodeP
     return RET_ERROR;
   }
   auto attr = std::make_unique<schema::ActivationGradT>();
-  if (prim.name() == "ReLUGrad") {
+  if (prim.name() == "ReluGrad") {
     attr->type = schema::ActivationType_RELU;
   } else if (prim.name() == "SigmoidGrad") {
     attr->type = schema::ActivationType_SIGMOID;
-  } else if (prim.name() == "ReLU6Grad") {
+  } else if (prim.name() == "Relu6Grad") {
     attr->type = schema::ActivationType_RELU6;
   }
   // auto alpha = GetValue<float>(prim.GetAttr("alpha"));
