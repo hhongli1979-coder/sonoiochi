@@ -20,12 +20,12 @@ import time
 from multiprocessing import Process, Queue
 import pytest
 import numpy as np
-import mindspore.dataset as ds
+import mindspore.dataset as dataset
 import mindspore.common.dtype as mstype
 import mindspore.communication.management as D
 from mindspore import context
 from mindspore import log as logger
-from mindspore.train.callback import Callback, ModelCheckpoint, CheckpointConfig
+from mindspore.train.callback import Callback
 from mindspore.context import ParallelMode
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
 import mindspore.dataset.engine.datasets as de
@@ -45,7 +45,7 @@ train_steps = 200
 batch_size = 12
 
 np.random.seed(1)
-ds.config.set_seed(1)
+dataset.config.set_seed(1)
 os.environ['GLOG_v'] = str(2)
 
 class TimeMonitor(Callback):
@@ -208,3 +208,4 @@ def test_bert_thor_mlperf_8p():
 
 if __name__ == '__main__':
     test_bert_thor_mlperf_8p()
+
