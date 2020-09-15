@@ -25,8 +25,8 @@ class NetRunner {
   void usage();
   char *ReadFile(const std::string &file, size_t *size) const;
   void InitializeDatabase(std::string dpath, std::vector<DataLabelTuple> &dataset);
-  std::vector<mindspore::tensor::MSTensor *> SearchOutputs(
-    const char *str, std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> map) const;
+  mindspore::tensor::MSTensor* SearchOutputs(
+    const char *str, std::unordered_map<std::string, mindspore::tensor::MSTensor *> map) const;
   int FillData(std::vector<mindspore::tensor::MSTensor *> inputs, const std::vector<DataLabelTuple> &dataset) const;
   int CheckAccuracy(mindspore::session::TrainSession *session) const;
   void FigureInputs(std::vector<mindspore::tensor::MSTensor *> inputs);
@@ -154,12 +154,12 @@ void NetRunner::InitializeDatabase(std::string dpath, std::vector<DataLabelTuple
   }
 }
 
-std::vector<mindspore::tensor::MSTensor *> NetRunner::SearchOutputs(
-  const char *str, std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> map) const {
+mindspore::tensor::MSTensor* NetRunner::SearchOutputs(
+  const char *str, std::unordered_map<std::string, mindspore::tensor::MSTensor *> map) const {
   for (const auto tuple : map)  {
     if ((tuple.first).find(str) != std::string::npos) return tuple.second;
   }
-  std::vector<mindspore::tensor::MSTensor *> empty_ret;
+  mindspore::tensor::MSTensor* empty_ret=nullptr;
   return empty_ret;
 }
 
@@ -202,10 +202,10 @@ int NetRunner::CheckAccuracy(mindspore::session::TrainSession *session) const {
     // float* scores = nullptr;
     auto outputsv = SearchOutputs("BiasAdd", outputs);
     // auto outputsv = (outputs.begin())->second;
-    int num = outputsv.at(0)->ElementsNum() / batch_size;
-    assert(outputsv.size() > 0);
+    assert(outputsv!=nullptr);
+    int num = outputsv->ElementsNum() / batch_size;
 
-    auto scores = reinterpret_cast<float *>(outputsv.at(0)->MutableData());
+    auto scores = reinterpret_cast<float *>(outputsv->MutableData());
     auto labels = reinterpret_cast<int *>(inputs.at(label_index)->MutableData());
     for (int b = 0; b < batch_size; b++) {
       int max_idx = 0;
@@ -235,7 +235,7 @@ int NetRunner::train()  {
   assert(model != nullptr);
 
   auto context = new mindspore::lite::Context;
-  context->device_ctx_.type = mindspore::lite::DT_CPU;
+  context->device_type_ = mindspore::lite::DT_CPU;
   context->cpu_bind_mode_ = mindspore::lite::NO_BIND;
   context->thread_num_ = 1;
   auto session = new mindspore::session::TrainSession();
@@ -257,8 +257,8 @@ int NetRunner::train()  {
       session->RunGraph();
       auto outputs = session->GetOutputs();
       auto outputsv = SearchOutputs("SoftmaxCrossEntropy", outputs);
-      if (outputsv.size() > 0) {
-        auto loss = reinterpret_cast<float *>(outputsv.at(0)->MutableData());
+      if (outputsv != nullptr) {
+        auto loss = reinterpret_cast<float *>(outputsv->MutableData());
         std::cout << "Loss is " << loss[0] << "\n";
       }
       // CheckAccuracy(session, database);
@@ -266,21 +266,21 @@ int NetRunner::train()  {
   }
   session->eval();
   CheckAccuracy(session);
-  if (!eval_mode) {
-    if (epochs > 0) {
-      char *buf = new char[fb_size + 1];
-      assert(session->ExportToBuf(buf, &fb_size) != NULL);
-      std::string path = fb_name.substr(0, fb_name.find_last_of('.') - 1) + "traind.fb";
+  // if (!eval_mode) {
+  //   if (epochs > 0) {
+  //     char *buf = new char[fb_size + 1];
+  //     assert(session->ExportToBuf(buf, &fb_size) != NULL);
+  //     std::string path = fb_name.substr(0, fb_name.find_last_of('.') - 1) + "traind.fb";
 
-      std::ofstream ofs(path);
-      assert(true == ofs.good());
-      assert(true == ofs.is_open());
+  //     std::ofstream ofs(path);
+  //     assert(true == ofs.good());
+  //     assert(true == ofs.is_open());
 
-      ofs.seekp(0, std::ios::beg);
-      ofs.write(buf, fb_size);
-      ofs.close();
-    }
-  }
+  //     ofs.seekp(0, std::ios::beg);
+  //     ofs.write(buf, fb_size);
+  //     ofs.close();
+  //   }
+  // }
   return 0;
 }
 

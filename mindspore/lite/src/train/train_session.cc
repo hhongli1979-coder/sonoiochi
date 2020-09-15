@@ -48,14 +48,14 @@ int TrainSession::CompileGraph(lite::Model *model) {
 }
 
 TrainSession::~TrainSession() {
-  for (auto it1 = ext_output_map_.begin(); it1 != ext_output_map_.end(); ++it1) {
-    if ((output_node_map_.find(it1->first) == output_node_map_.end()) || train_mode_)  {
-      // Delete if not from output_node_map_
-      auto tensor_ptr = it1->second.back();
-      delete tensor_ptr;
-      it1->second.pop_back();
-    }
-  }
+  // for (auto it1 = ext_output_map_.begin(); it1 != ext_output_map_.end(); ++it1) {
+  //   if ((output_node_map_.find(it1->first) == output_node_map_.end()) || train_mode_)  {
+  //     // Delete if not from output_node_map_
+  //     auto tensor_ptr = it1->second.back();
+  //     delete tensor_ptr;
+  //     it1->second.pop_back();
+  //   }
+  // }
 }
 
 void *TrainSession::ExportToBuf(lite::Model *model, void *buf, size_t *len) const {
@@ -96,19 +96,20 @@ void TrainSession::train() {
     MS_ASSERT(nullptr != kernel);
     kernel->train();
   }
-  for (auto it1 = ext_output_map_.begin(); it1 != ext_output_map_.end(); ++it1) {
-    if ((output_node_map_.find(it1->first) == output_node_map_.end()) || train_mode_)  {
-      // Delete if not from output_node_map_
-      auto tensor_ptr = it1->second.back();
-      delete tensor_ptr;
-      it1->second.pop_back();
-    }
-  }
+  // for (auto it1 = ext_output_map_.begin(); it1 != ext_output_map_.end(); ++it1) {
+  //   if ((output_node_map_.find(it1->first) == output_node_map_.end()) || train_mode_)  {
+  //     // Delete if not from output_node_map_
+  //     auto tensor_ptr = it1->second.back();
+  //     delete tensor_ptr;
+  //     it1->second.pop_back();
+  //   }
+  // }
   ext_output_map_.clear();
   train_mode_ = true;
   for (auto kernel : this->kernels_) {
     if (dynamic_cast<const kernel::LossKernel *>(kernel) != nullptr) {
-      auto *ms_tensor = new lite::Tensor(*kernel->out_tensors().at(0));
+      // auto *ms_tensor = new lite::Tensor(*kernel->out_tensors().at(0));
+      auto *ms_tensor = kernel->out_tensors().at(0);
       ext_output_map_[kernel->name()].emplace_back(ms_tensor);
     }
   }
@@ -120,20 +121,21 @@ void TrainSession::eval() {
     kernel->eval();
   }
   kernel::LiteKernel *last_kernel = nullptr;
-  for (auto it1 = ext_output_map_.begin(); it1 != ext_output_map_.end(); ++it1) {
-    if ((output_node_map_.find(it1->first) == output_node_map_.end()) || train_mode_)  {
-      // Delete if not from output_node_map_
-      auto tensor_ptr = it1->second.back();
-      delete tensor_ptr;
-      it1->second.pop_back();
-    }
-  }
+  // for (auto it1 = ext_output_map_.begin(); it1 != ext_output_map_.end(); ++it1) {
+  //   if ((output_node_map_.find(it1->first) == output_node_map_.end()) || train_mode_)  {
+  //     // Delete if not from output_node_map_
+  //     auto tensor_ptr = it1->second.back();
+  //     delete tensor_ptr;
+  //     it1->second.pop_back();
+  //   }
+  // }
   ext_output_map_ = output_node_map_;
   train_mode_ = false;
   for (auto kernel : this->kernels_) {
     if ((dynamic_cast<const kernel::LossKernel *>(kernel) != nullptr) && (last_kernel != nullptr)) {
       if (ext_output_map_.find(last_kernel->name()) == ext_output_map_.end()) {
-        auto *ms_tensor = new lite::Tensor(*last_kernel->out_tensors().at(0));
+        // auto *ms_tensor = new lite::Tensor(*last_kernel->out_tensors().at(0));
+        auto *ms_tensor = last_kernel->out_tensors().at(0);
         ext_output_map_[last_kernel->name()].emplace_back(ms_tensor);
       }
     }
