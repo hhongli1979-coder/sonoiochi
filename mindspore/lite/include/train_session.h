@@ -36,24 +36,19 @@ class TrainSession : public lite::LiteSession {
                const session::KernelCallBack &after = nullptr) override;
 
   int CompileGraph(lite::Model *model) override;
-  virtual void ReplaceOps();
   virtual void* ExportToBuf(lite::Model *model, void* buf, size_t* len) const;
 
-  // todo: output tensors by tensor name
-  std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> GetOutputMap() const;
-  std::vector<tensor::MSTensor *> GetOutputsByName(const std::string &node_name) const;
-
-  virtual void train();
-  bool is_train() { return train_mode_ == true; }
-  virtual void eval();
-  bool is_eval() { return train_mode_ == false; }
+  virtual void Train();
+  bool IsTrain() { return train_mode_ == true; }
+  virtual void Eval();
+  bool IsEval() { return train_mode_ == false; }
 
  protected:
+  virtual void ReplaceOps();
   bool train_mode_ = false;
   lite::Model *model_ = nullptr;
-  std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> ext_output_map_;
-
-  // private:
+  std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> orig_output_map_;
+  std::unordered_map<std::string, mindspore::tensor::MSTensor *> orig_output_tensor_map_;
 };
 }  // namespace session
 }  // namespace mindspore
