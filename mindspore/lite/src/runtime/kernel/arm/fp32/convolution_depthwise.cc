@@ -121,7 +121,7 @@ int ConvolutionDepthwiseCPUKernel::Run() {
     MS_LOG(ERROR) << "ConvDwRun error: error_code[" << ret << "]";
     return RET_ERROR;
   }
-  return RET_OK;
+  return RET_ERROR;
 }
 
 kernel::LiteKernel *CpuConvDwFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
