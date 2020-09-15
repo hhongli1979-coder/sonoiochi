@@ -25,8 +25,8 @@ class NetRunner {
   void usage();
   char *ReadFile(const std::string &file, size_t *size) const;
   void InitializeDatabase(std::string dpath, std::vector<DataLabelTuple> &dataset);
-  mindspore::tensor::MSTensor* SearchOutputs(
-    const char *str, std::unordered_map<std::string, mindspore::tensor::MSTensor *> map) const;
+  std::vector<mindspore::tensor::MSTensor *> SearchOutputs(
+    const char *str, std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> map) const;
   int FillData(std::vector<mindspore::tensor::MSTensor *> inputs, const std::vector<DataLabelTuple> &dataset) const;
   int CheckAccuracy(mindspore::session::TrainSession *session) const;
   void FigureInputs(std::vector<mindspore::tensor::MSTensor *> inputs);
@@ -154,12 +154,12 @@ void NetRunner::InitializeDatabase(std::string dpath, std::vector<DataLabelTuple
   }
 }
 
-mindspore::tensor::MSTensor* NetRunner::SearchOutputs(
-  const char *str, std::unordered_map<std::string, mindspore::tensor::MSTensor *> map) const {
+std::vector<mindspore::tensor::MSTensor *> NetRunner::SearchOutputs(
+  const char *str, std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> map) const {
   for (const auto tuple : map)  {
     if ((tuple.first).find(str) != std::string::npos) return tuple.second;
   }
-  mindspore::tensor::MSTensor* empty_ret=nullptr;
+  std::vector<mindspore::tensor::MSTensor *> empty_ret;
   return empty_ret;
 }
 
@@ -198,14 +198,14 @@ int NetRunner::CheckAccuracy(mindspore::session::TrainSession *session) const {
   for (int i = 0; i < tests; i++) {
     FillData(inputs,test_set);
     session->RunGraph();
-    auto outputs = session->GetOutputs();
+    auto outputs = session->GetOutputMap(); //  session->GetOutputs();session->GetOutputs();
     // float* scores = nullptr;
     auto outputsv = SearchOutputs("BiasAdd", outputs);
     // auto outputsv = (outputs.begin())->second;
-    assert(outputsv!=nullptr);
-    int num = outputsv->ElementsNum() / batch_size;
+    int num = outputsv.at(0)->ElementsNum() / batch_size;
+    assert(outputsv.size() > 0);
 
-    auto scores = reinterpret_cast<float *>(outputsv->MutableData());
+    auto scores = reinterpret_cast<float *>(outputsv.at(0)->MutableData());
     auto labels = reinterpret_cast<int *>(inputs.at(label_index)->MutableData());
     for (int b = 0; b < batch_size; b++) {
       int max_idx = 0;
@@ -255,10 +255,10 @@ int NetRunner::train()  {
       FillData(inputs,train_set);
       // Create Input Tensors -- Data And Labels
       session->RunGraph();
-      auto outputs = session->GetOutputs();
+      auto outputs = session->GetOutputMap(); //  session->GetOutputs();
       auto outputsv = SearchOutputs("SoftmaxCrossEntropy", outputs);
-      if (outputsv != nullptr) {
-        auto loss = reinterpret_cast<float *>(outputsv->MutableData());
+      if (outputsv.size() > 0) {
+        auto loss = reinterpret_cast<float *>(outputsv.at(0)->MutableData());
         std::cout << "Loss is " << loss[0] << "\n";
       }
       // CheckAccuracy(session, database);
