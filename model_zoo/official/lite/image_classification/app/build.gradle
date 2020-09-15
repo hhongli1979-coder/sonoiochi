@@ -49,8 +49,6 @@ android {
         }
     }
     packagingOptions{
-        pickFirst 'lib/arm64-v8a/libminddata-lite.so'
-        pickFirst 'lib/arm64-v8a/libmindspore-lite.so'
         pickFirst 'lib/arm64-v8a/libmlkit-label-MS.so'
     }
 
@@ -61,10 +59,6 @@ android {
 // Before gradle build.
 // To download some necessary libraries.
 apply from:'download.gradle'
-/*if (!file("libs/arm64-v8a/libmindspore-lite.so").exists() ||
-        !file("libs/arm64-v8a/libopencv_java4.so").exists()){
-    apply from:'download.gradle'
-}*/
 
 
 
