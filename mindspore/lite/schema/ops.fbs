@@ -671,6 +671,11 @@ enum ReduceMode : byte {
     ReduceASum = 6
 }
 
+enum MirrorPadMode : byte {
+    REFLECT = 0,
+    SYMMETRIC = 1
+}
+
 table Reduce {
     axes: [int];
     keepDims: int;
@@ -947,4 +952,8 @@ table BlackBox {
 
 table LshProjection {
     type : LshProjectionType;
+}
+
+table MirrorPad {
+    mirrorPadMode : MirrorPadMode;
 }

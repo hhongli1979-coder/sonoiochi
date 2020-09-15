@@ -203,6 +203,7 @@ union PrimitiveType {
     LogGrad,
     BatchToSpaceND,
     LshProjection,
+    MirrorPad,
 }
 
 enum QuantType: int {
