@@ -80,6 +80,7 @@ FuncGraphPtr AnfTransform::Transform(const FuncGraphPtr &old_graph, const conver
     }
   }
 
+
   return new_graph;
 }
 }  // namespace lite
