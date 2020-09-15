@@ -208,4 +208,3 @@ def test_bert_thor_mlperf_8p():
 
 if __name__ == '__main__':
     test_bert_thor_mlperf_8p()
-
