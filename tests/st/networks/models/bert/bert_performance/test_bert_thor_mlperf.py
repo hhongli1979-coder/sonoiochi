@@ -38,7 +38,7 @@ from model_zoo.official.nlp.bert_thor.src.model_thor import Model
 from model_zoo.official.nlp.bert_thor.src.thor_for_bert_arg import THOR
 
 MINDSPORE_HCCL_CONFIG_PATH = "/home/workspace/mindspore_config/hccl/rank_tabel_4p/rank_table_4p_1.json"
-DATASET_PATH = "/home/workspace/mindspore_dataset/bert_thor/en-wiki-512_test_first1wan"
+DATASET_PATH = "/home/workspace/mindspore_dataset/bert/thor/en-wiki-512_test_first1wan"
 load_checkpoint_path = ""
 data_sink_steps = 100
 train_steps = 200
