@@ -39,16 +39,20 @@ def test_compose():
 
     # Test simple compose with only 1 op, this would generate a warning
     assert test_config([[1, 0], [3, 4]], ops.Compose([ops.Fill(2)])) == [[2, 2], [2, 2]]
+
     # Test 1 column -> 2 columns -> 1 -> 2 -> 1
     assert test_config([[1, 0]],
                        ops.Compose([ops.Duplicate(), ops.Concatenate(), ops.Duplicate(), ops.Concatenate()])) \
            == [[1, 0] * 4]
-    # Test one Python transform followed by a C transform. Type after OneHot is a float (mixed use-case)
+
+    # Test one Python transform followed by a C++ transform. Type after OneHot is a float (mixed use-case)
     assert test_config([1, 0], ops.Compose([py_ops.OneHotOp(2), ops.TypeCast(mstype.int32)])) == [[[0, 1]], [[1, 0]]]
+
     # Test exceptions.
     with pytest.raises(TypeError) as error_info:
         ops.Compose([1, ops.TypeCast(mstype.int32)])
     assert "op_list[0] is not a c_transform op (TensorOp) nor a callable pyfunc." in str(error_info.value)
+
     # Test empty op list
     with pytest.raises(ValueError) as error_info:
         test_config([1, 0], ops.Compose([]))
@@ -57,16 +61,58 @@ def test_compose():
     # Test Python compose op
     assert test_config([1, 0], py_ops.Compose([py_ops.OneHotOp(2)])) == [[[0, 1]], [[1, 0]]]
     assert test_config([1, 0], py_ops.Compose([py_ops.OneHotOp(2), (lambda x: x + x)])) == [[[0, 2]], [[2, 0]]]
+
     # Test nested Python compose op
     assert test_config([1, 0],
                        py_ops.Compose([py_ops.Compose([py_ops.OneHotOp(2)]), (lambda x: x + x)])) \
            == [[[0, 2]], [[2, 0]]]
 
+    # Test passing a list of Python ops without Compose wrapper
+    assert test_config([1, 0],
+                       [py_ops.Compose([py_ops.OneHotOp(2)]), (lambda x: x + x)]) \
+           == [[[0, 2]], [[2, 0]]]
+    assert test_config([1, 0], [py_ops.OneHotOp(2), (lambda x: x + x)]) == [[[0, 2]], [[2, 0]]]
+
+    # Test a non callable function
+    with pytest.raises(ValueError) as error_info:
+        py_ops.Compose([1])
+    assert "transforms[0] is not callable." in str(error_info.value)
+
+    # Test empty Python op list
+    with pytest.raises(ValueError) as error_info:
+        test_config([1, 0], py_ops.Compose([]))
+    assert "transforms list is empty." in str(error_info.value)
+
+    # Pass in extra brackets
     with pytest.raises(TypeError) as error_info:
         py_ops.Compose([(lambda x: x + x)])()
     assert "Compose was called without an image. Fix invocation (avoid it being invoked as Compose([...])())." in str(
         error_info.value)
 
 
+def test_lambdas():
+    ds.config.set_seed(0)
+
+    def test_config(arr, input_columns, output_cols, op_list):
+        data = ds.NumpySlicesDataset(arr, column_names=input_columns, shuffle=False)
+        data = data.map(operations=op_list, input_columns=input_columns, output_columns=output_cols,
+                        column_order=output_cols)
+        res = []
+        for i in data.create_dict_iterator(output_numpy=True):
+            for col_name in output_cols:
+                res.append(i[col_name].tolist())
+        return res
+
+    arr = ([[1]], [[3]])
+
+    assert test_config(arr, ["col0", "col1"], ["a"], py_ops.Compose([(lambda x, y: x)])) == [[1]]
+    assert test_config(arr, ["col0", "col1"], ["a"], py_ops.Compose([lambda x, y: x, lambda x: x])) == [[1]]
+    assert test_config(arr, ["col0", "col1"], ["a", "b"], py_ops.Compose([lambda x, y: x, lambda x: (x, x * 2)])) == [
+        [1], [2]]
+    assert test_config(arr, ["col0", "col1"], ["a", "b"],
+                       [lambda x, y: (x, x + y), lambda x, y: (x, y * 2)]) == [[1], [8]]
+
+
 if __name__ == "__main__":
     test_compose()
+    test_lambdas()
