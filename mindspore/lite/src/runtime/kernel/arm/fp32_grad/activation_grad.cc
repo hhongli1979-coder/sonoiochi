@@ -32,12 +32,12 @@ using mindspore::schema::ActivationType_RELU6;
 using mindspore::schema::PrimitiveType_ActivationGrad;
 
 namespace mindspore::kernel {
-int ActivationGradCPUKernel::Init() { 
+int ActivationGradCPUKernel::Init() {
   if (2 != in_tensors_.size()) {
     MS_LOG(ERROR) << "ActivationGrad should have 2 input tensors";
     return RET_ERROR;
   }
-  return RET_OK; 
+  return RET_OK;
 }
 
 int ActivationGradCPUKernel::ReSize() { return RET_OK; }
@@ -101,7 +101,7 @@ int ActivationGradCPUKernel::Run() {
     return ret;
   }
 
-  int error_code = ParallelLaunch(THREAD_POOL_DEFAULT, ActivationGradRun, this, thread_count_);
+  int error_code = ParallelLaunch(THREAD_POOL_DEFAULT, ActivationGradRun, this, 1 /*thread_count_*/);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "Activation Grad function error error_code[" << error_code << "]";
     return RET_ERROR;
