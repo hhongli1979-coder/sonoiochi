@@ -46,6 +46,7 @@ int TransposeCPUKernel::ReSize() {
   auto &outTensor = out_tensors_.front();
   auto in_shape = inTensor->shape();
   auto out_shape = outTensor->shape();
+  thread_h_stride_ = UP_DIV(num_unit_, thread_h_num_);
   param->strides_[param->num_axes_ - 1] = 1;
   param->out_strides_[param->num_axes_ - 1] = 1;
   param->data_size_ = inTensor->Size();
