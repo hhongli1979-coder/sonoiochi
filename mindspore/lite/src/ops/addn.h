@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef LITE_MINDSPORE_LITE_C_OPS_ADD_N_H_
-#define LITE_MINDSPORE_LITE_C_OPS_ADD_N_H_
+#ifndef MINDSPORE_LITE_SRC_OPS_ADDN_H_
+#define MINDSPORE_LITE_SRC_OPS_ADDN_H_
 
 #include <vector>
 #include <set>
@@ -32,6 +32,7 @@ class AddN : public PrimitiveC {
   AddN() = default;
   explicit AddN(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
   void SetN(int n);
+  int UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) override;
 #else
   AddN() = default;
 
@@ -43,4 +44,4 @@ class AddN : public PrimitiveC {
 }  // namespace lite
 }  // namespace mindspore
 
-#endif  // LITE_MINDSPORE_LITE_C_OPS_ADD_N_H_
+#endif  // MINDSPORE_LITE_SRC_OPS_ADDN_H_
