@@ -174,7 +174,10 @@ class FrameworkParser:
         output_path (str): The directory of the parsed file. Default: `./`.
     """
     _raw_data_dir = '/var/log/npu/profiling'
-    _regex_framework = r'Framework\.host\.(?P<data_type>.+)\.(?P<device_id>\d).+'
+    _regex_framework_old = r'Framework\.host\.(?P<data_type>.+)\.(?P<device_id>\d).+'
+    _regex_framework = r'Framework\.(?P<data_type>.+)\.(?P<device_id>\d).+'
+    _regex_framework_in_data_old = r'Framework\.(?P<data_type>.+)\.' \
+                               r'(?P<device_id>\d)\.(?P<profiling_id>[a-zA-Z0-9]+).+'
     _regex_framework_in_data = r'Framework\.host\.(?P<data_type>.+)\.' \
                                r'(?P<device_id>\d)\.(?P<profiling_id>[a-zA-Z0-9]+).+'
     _col_names = [
@@ -330,7 +333,9 @@ class FrameworkParser:
         for file in files:
             pattern = re.search(self._regex_framework, file)
             if not pattern or file.endswith('.done'):
-                continue
+                pattern = re.search(self._regex_framework_old, file)
+                if not pattern or file.endswith('.done'):
+                    continue
             attrs = pattern.groupdict()
 
             device_id_in_path = attrs.get('device_id')
@@ -383,7 +388,9 @@ class FrameworkParser:
         for file in files:
             pattern = re.search(self._regex_framework_in_data, file)
             if not pattern or file.endswith('.done') or file.endswith('.zip'):
-                continue
+                pattern = re.search(self._regex_framework_in_data_old, file)
+                if not pattern or file.endswith('.done') or file.endswith('.zip'):
+                    continue
             attrs = pattern.groupdict()
 
             profiling_id_in_path = attrs.get('profiling_id')
