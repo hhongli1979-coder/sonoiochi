@@ -21,8 +21,8 @@
 #include "src/common/file_utils_ext.h"
 #include "src/runtime/kernel/arm/fp32_grad/bn_grad.h"
 #include "nnacl/fp32_grad/batch_norm.h"
+#include "nnacl/fp32/batchnorm.h"
 #include "src/kernel_registry.h"
-#
 
 namespace mindspore {
 
@@ -111,15 +111,15 @@ TEST_F(TestBNGradFp32, BNGradFp32) {
   MS_LOG(INFO) << "BNGradFp32 passed";
 }
 
-#if 0
+#if 1
 TEST_F(TestBNGradFp32, BNTtrainFp32) {
-  auto bn_param = static_cast<BNGradParameter *>(malloc(sizeof(BNGradParameter)));
+  auto bn_param = static_cast<BatchNormParameter *>(malloc(sizeof(BatchNormParameter)));
   bn_param->epsilon_ = 0.00001;
-  bn_param->momentum_ = 0.1;
   const int batch = 2;
   const int channels = 3;
   const int height = 4;
   const int width = 5;
+  bn_param->channel_ = channels;
   auto x_tensor = CreateInTensor("./test_data/bngrad/input_x_2_4_5_3.bin", {batch, height, width, channels});
 
   lite::Tensor scale_tensor(TypeId::kNumberTypeFloat32, {1, 1, 1, channels});
@@ -129,17 +129,17 @@ TEST_F(TestBNGradFp32, BNTtrainFp32) {
 
   lite::Tensor bias_tensor(TypeId::kNumberTypeFloat32, {1, 1, 1, channels});
   bias_tensor.MallocData();
-  auto bias = reinterpret_cast<float *>(scale_tensor.MutableData());
+  auto bias = reinterpret_cast<float *>(bias_tensor.MutableData());
   std::fill(bias, bias + channels, 1.0f);
 
   lite::Tensor mean_tensor(TypeId::kNumberTypeFloat32, {1, 1, 1, channels});
   mean_tensor.MallocData();
-  auto mean = reinterpret_cast<float *>(scale_tensor.MutableData());
+  auto mean = reinterpret_cast<float *>(mean_tensor.MutableData());
   std::fill(mean, mean + channels, 0.0f);
 
   lite::Tensor var_tensor(TypeId::kNumberTypeFloat32, {1, 1, 1, channels});
   var_tensor.MallocData();
-  auto var = reinterpret_cast<float *>(scale_tensor.MutableData());
+  auto var = reinterpret_cast<float *>(var_tensor.MutableData());
   std::fill(var, var + channels, 1.0f);
 
   std::vector<lite::Tensor *> inputs = {x_tensor, &scale_tensor, &bias_tensor, &mean_tensor, &var_tensor};
@@ -163,19 +163,36 @@ TEST_F(TestBNGradFp32, BNTtrainFp32) {
                                          &save_var_tensor};
 
   kernel::KernelKey desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_FusedBatchNorm};
+  
+  lite::Context context;
+  context.device_type_ = lite::DT_CPU;
+  context.thread_num_ = 1;
 
   auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
-  auto kernel_obj = creator(inputs, outputs, reinterpret_cast<OpParameter *>(bn_param), NULL, desc, nullptr);
+  auto kernel_obj = creator(inputs, outputs, reinterpret_cast<OpParameter *>(bn_param), &context, desc, nullptr);
 
   kernel_obj->train();
   kernel_obj->Run();
 
-  float *out = reinterpret_cast<float *>(out_tensor.MutableData());
+  // float *out = reinterpret_cast<float *>(out_tensor.MutableData());
   float *run_mean = reinterpret_cast<float *>(run_mean_tensor.MutableData());
   float *run_var = reinterpret_cast<float *>(run_var_tensor.MutableData());
-  float *save_mean = reinterpret_cast<float *>(save_mean_tensor.MutableData());
-  float *save_var =  reinterpret_cast<float *>(save_var_tensor.MutableData());
-
+  // float *save_mean = reinterpret_cast<float *>(save_mean_tensor.MutableData());
+  // float *save_var = reinterpret_cast<float *>(save_var_tensor.MutableData());
+  std::cout << "================run_mean==============================\n";
+  for (int i = 0; i < channels; i++) std::cout << run_mean[i] << " ";
+  std::cout << "\n";
+  std::cout << "================run_var==============================\n";
+  for (int i = 0; i < channels; i++) std::cout << run_var[i] << " ";
+  std::cout << "\n";
+  delete[] reinterpret_cast<float *>(x_tensor->MutableData());
+  x_tensor->SetData(nullptr);
+  auto res = mindspore::lite::CompareRelativeOutput(run_mean, "./test_data/bngrad/running_mean_3.bin");
+  EXPECT_EQ(res, 0);
+  res = mindspore::lite::CompareRelativeOutput(run_var, "./test_data/bngrad/running_var_3.bin");
+  EXPECT_EQ(res, 0);
+  delete x_tensor;
+  delete kernel_obj;
 }
 #endif
 }  // namespace mindspore
