@@ -62,22 +62,22 @@ void GraphDefTransform::CreateQuantizer(const converter::Flags *flags) {
 
 int GraphDefTransform::Transform(const converter::Flags &ctx) {
   STATUS status;
-  {
-    Optimizer weightFormatOptimizer;
-    auto weightHardCodePass = new WeightFormatHardCodePass();
-    auto weightFormatPass = new WeightFormatTransformPass();
-    weightHardCodePass->SetQuantType(ctx.quantType);
-    weightHardCodePass->SetFmkType(ctx.fmk);
-    weightFormatPass->SetQuantType(ctx.quantType);
-    weightFormatPass->SetFmkType(ctx.fmk);
-    weightFormatOptimizer.AddPass(weightHardCodePass);
-    weightFormatOptimizer.AddPass(weightFormatPass);
-    status = weightFormatOptimizer.Run(graphDefT);
-    if (status != RET_OK && status != RET_NO_CHANGE) {
-      MS_LOG(ERROR) << "Run weightFormatOptimizer graphPasses Failed";
-      return status;
-    }
-  }
+  // {
+  //   Optimizer weightFormatOptimizer;
+  //   auto weightHardCodePass = new WeightFormatHardCodePass();
+  //   auto weightFormatPass = new WeightFormatTransformPass();
+  //   weightHardCodePass->SetQuantType(ctx.quantType);
+  //   weightHardCodePass->SetFmkType(ctx.fmk);
+  //   weightFormatPass->SetQuantType(ctx.quantType);
+  //   weightFormatPass->SetFmkType(ctx.fmk);
+  //   weightFormatOptimizer.AddPass(weightHardCodePass);
+  //   weightFormatOptimizer.AddPass(weightFormatPass);
+  //   status = weightFormatOptimizer.Run(graphDefT);
+  //   if (status != RET_OK && status != RET_NO_CHANGE) {
+  //     MS_LOG(ERROR) << "Run weightFormatOptimizer graphPasses Failed";
+  //     return status;
+  //   }
+  // }
 
   {
     Optimizer unusedOpRemoveOptimizer;
