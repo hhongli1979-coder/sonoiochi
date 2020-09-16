@@ -27,6 +27,7 @@ class NetRunner {
   void InitializeDatabase(std::string dpath, std::vector<DataLabelTuple> &dataset);
   std::vector<mindspore::tensor::MSTensor *> SearchOutputs(
     const char *str, std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> map) const;
+  mindspore::tensor::MSTensor* SearchOutputsForSize(mindspore::session::TrainSession *session, size_t size) const;
   int FillData(std::vector<mindspore::tensor::MSTensor *> inputs, const std::vector<DataLabelTuple> &dataset) const;
   int CheckAccuracy(mindspore::session::TrainSession *session) const;
   void FigureInputs(std::vector<mindspore::tensor::MSTensor *> inputs);
@@ -45,6 +46,7 @@ class NetRunner {
   size_t batch_size;
   int data_index;
   int label_index;
+  int num_of_classes = 0;
   float const_data;
   float const_flag = false;
   bool eval_mode = false;
@@ -122,6 +124,7 @@ std::vector<FileTuple>  NetRunner::ReadDir(const std::string dpath) {
         label_id[path] = class_id;
         class_label = class_id;
         class_id++;
+        num_of_classes = class_id;
       } else {
         class_label = label->second;
       }
@@ -153,6 +156,17 @@ void NetRunner::InitializeDatabase(std::string dpath, std::vector<DataLabelTuple
     if (file_size == data_size) dataset.push_back(data_entry);
   }
 }
+
+mindspore::tensor::MSTensor* NetRunner::SearchOutputsForSize(mindspore::session::TrainSession *session, 
+		                                             size_t size) const {
+  auto outputs = session->GetOutputs(); //  session->GetOutputs();session->GetOutputs();
+  for (auto it = outputs.begin(); it != outputs.end(); ++it) {
+    if (it->second->ElementsNum() == size)
+      return it->second;
+  }
+  return nullptr;
+}
+
 
 std::vector<mindspore::tensor::MSTensor *> NetRunner::SearchOutputs(
   const char *str, std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> map) const {
@@ -194,25 +208,27 @@ int NetRunner::CheckAccuracy(mindspore::session::TrainSession *session) const {
   auto inputs = session->GetInputs();
   int tests = test_set.size() / batch_size;
 
-  session->eval();
+  session->Eval();
   for (int i = 0; i < tests; i++) {
     FillData(inputs,test_set);
     session->RunGraph();
-    auto outputs = session->GetOutputs();
+    // auto outputs = session->GetOutputMap(); //  session->GetOutputs();session->GetOutputs();
     // float* scores = nullptr;
-    auto outputsv = SearchOutputs("BiasAdd", outputs);
+    // auto outputsv = SearchOutputs("BiasAdd", outputs);
+    auto outputsv = SearchOutputsForSize(session, batch_size*num_of_classes);
     // auto outputsv = (outputs.begin())->second;
-    int num = outputsv.at(0)->ElementsNum() / batch_size;
-    assert(outputsv.size() > 0);
+    //int num = outputsv.at(0)->ElementsNum() / batch_size;
+    // assert(outputsv.size() > 0);
 
-    auto scores = reinterpret_cast<float *>(outputsv.at(0)->MutableData());
+    //auto scores = reinterpret_cast<float *>(outputsv.at(0)->MutableData());
+    auto scores = reinterpret_cast<float *>(outputsv->MutableData());
     auto labels = reinterpret_cast<int *>(inputs.at(label_index)->MutableData());
     for (int b = 0; b < batch_size; b++) {
       int max_idx = 0;
       float max_score = scores[0];
-      for (int c = 0; c < num; c++) {
-        if (scores[num * b + c] > max_score) {
-          max_score = scores[num * b + c];
+      for (int c = 0; c < num_of_classes; c++) {
+        if (scores[num_of_classes * b + c] > max_score) {
+          max_score = scores[num_of_classes * b + c];
           max_idx = c;
         }
       }
@@ -220,7 +236,7 @@ int NetRunner::CheckAccuracy(mindspore::session::TrainSession *session) const {
     }
   }
   std::cout << "Accuracy is: " << accuracy / static_cast<float>(batch_size * tests) << "\n";
-  session->train();
+  session->Train();
   return 0;
 }
 
@@ -235,7 +251,7 @@ int NetRunner::train()  {
   assert(model != nullptr);
 
   auto context = new mindspore::lite::Context;
-  context->device_ctx_.type = mindspore::lite::DT_CPU;
+  context->device_type_ = mindspore::lite::DT_CPU;
   context->cpu_bind_mode_ = mindspore::lite::NO_BIND;
   context->thread_num_ = 1;
   auto session = new mindspore::session::TrainSession();
@@ -249,38 +265,36 @@ int NetRunner::train()  {
   if (!const_flag) InitializeDatabase(test_path,test_set);
   if (eval_mode == false) {
     if (!const_flag) InitializeDatabase(train_path,train_set);
-    session->train();
+    session->Train();
     for (int i = 0; i < epochs; i++) {
-      // auto inputs = session->GetInputs();
       FillData(inputs,train_set);
-      // Create Input Tensors -- Data And Labels
       session->RunGraph();
-      auto outputs = session->GetOutputs();
-      auto outputsv = SearchOutputs("SoftmaxCrossEntropy", outputs);
-      if (outputsv.size() > 0) {
-        auto loss = reinterpret_cast<float *>(outputsv.at(0)->MutableData());
-        std::cout << "Loss is " << loss[0] << "\n";
+      auto outputsv = SearchOutputsForSize(session, 1); //Search for Loss which is a single value tensor
+
+      if (outputsv != nullptr) {
+        auto loss = reinterpret_cast<float *>(outputsv->MutableData());
+	if (i%10 == 9) printf("%d: Loss is %f\n",i+1, loss[0]);
       }
       // CheckAccuracy(session, database);
     }
   }
-  session->eval();
+  session->Eval();
   CheckAccuracy(session);
-  if (!eval_mode) {
-    if (epochs > 0) {
-      char *buf = new char[fb_size + 1];
-      assert(session->ExportToBuf(buf, &fb_size) != NULL);
-      std::string path = fb_name.substr(0, fb_name.find_last_of('.') - 1) + "traind.fb";
+  // if (!eval_mode) {
+  //   if (epochs > 0) {
+  //     char *buf = new char[fb_size + 1];
+  //     assert(session->ExportToBuf(buf, &fb_size) != NULL);
+  //     std::string path = fb_name.substr(0, fb_name.find_last_of('.') - 1) + "traind.fb";
 
-      std::ofstream ofs(path);
-      assert(true == ofs.good());
-      assert(true == ofs.is_open());
+  //     std::ofstream ofs(path);
+  //     assert(true == ofs.good());
+  //     assert(true == ofs.is_open());
 
-      ofs.seekp(0, std::ios::beg);
-      ofs.write(buf, fb_size);
-      ofs.close();
-    }
-  }
+  //     ofs.seekp(0, std::ios::beg);
+  //     ofs.write(buf, fb_size);
+  //     ofs.close();
+  //   }
+  // }
   return 0;
 }
 

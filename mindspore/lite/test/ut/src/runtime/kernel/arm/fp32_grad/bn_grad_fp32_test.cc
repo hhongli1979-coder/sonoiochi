@@ -111,7 +111,7 @@ TEST_F(TestBNGradFp32, BNGradFp32) {
   MS_LOG(INFO) << "BNGradFp32 passed";
 }
 
-#if 1
+#if 0
 TEST_F(TestBNGradFp32, BNTtrainFp32) {
   auto bn_param = static_cast<BNGradParameter *>(malloc(sizeof(BNGradParameter)));
   bn_param->epsilon_ = 0.00001;
