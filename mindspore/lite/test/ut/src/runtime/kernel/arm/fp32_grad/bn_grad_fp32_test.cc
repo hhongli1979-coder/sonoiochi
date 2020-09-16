@@ -164,7 +164,7 @@ TEST_F(TestBNGradFp32, BNTtrainFp32) {
 
   kernel::KernelKey desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_FusedBatchNorm};
   
-  lite::Context context;
+  mindspore::lite::InnerContext context;
   context.device_type_ = lite::DT_CPU;
   context.thread_num_ = 1;
 
