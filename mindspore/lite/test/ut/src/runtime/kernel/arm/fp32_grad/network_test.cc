@@ -23,7 +23,7 @@
 #include <functional>
 
 #include "mindspore/lite/schema/inner/model_generated.h"
-#include "mindspore/lite/include/model.h"
+#include "mindspore/lite/include/train_model.h"
 #include "common/common_test.h"
 #include "include/train_session.h"
 // #include "include/lite_session.h"
@@ -366,7 +366,7 @@ TEST_F(NetworkTest, tuning_layer) {
   ofs.close();
 #endif
 
-  auto model = lite::Model::Import(content, size);
+  auto model = lite::TrainModel::Import(content, size);
   ASSERT_NE(nullptr, model);
   meta_graph.reset();
   content = nullptr;
@@ -488,7 +488,8 @@ int32_t fileIterator(mindspore::session::TrainSession *session, const std::strin
 }
 void replaceExt(const std::string &src, std::string *dst) { *dst = src.substr(0, src.find_last_of('.')) + ".emb"; }
 
-int32_t runEffNet(mindspore::lite::LiteSession *session, const std::string &in, const std::string &out) {
+int32_t runNet(mindspore::lite::LiteSession *session, const std::string &in, const std::string &out,
+ const char* tensor_name) {
   // setup input
   auto inputs = session->GetInputs();
   // ASSERT_EQ(inputs.size(), 1);
@@ -508,11 +509,11 @@ int32_t runEffNet(mindspore::lite::LiteSession *session, const std::string &in, 
   session->RunGraph();
 
   // compare outputs
-  auto outputs = session->GetOutputs();
-  auto output = ((outputs.begin())->second);
+  auto output = session->GetOutputByTensorName(tensor_name);
+  // auto output = ((outputs.begin())->second);
   float *output_data = reinterpret_cast<float *>(output->MutableData());
 
-  return mindspore::lite::CompareRelativeOutput(output_data, out.c_str());
+  return mindspore::lite::CompareRelativeOutput(output_data, out);
 }
 
 TEST_F(NetworkTest, efficient_net) {
@@ -522,7 +523,7 @@ TEST_F(NetworkTest, efficient_net) {
 
   std::string net = "./test_data/nets/effnetb0_fwd_nofuse.ms";
   ReadFile(net.c_str(), &net_size, &buf);
-  auto model = lite::Model::Import(buf, net_size);
+  auto model = lite::TrainModel::Import(buf, net_size);
   delete [] buf;
   auto context = new lite::Context;
   context->device_type_ = lite::DT_CPU;
@@ -545,7 +546,7 @@ TEST_F(NetworkTest, efficient_net) {
     if (in.find(".bin") != std::string::npos) {
       std::string out;
       replaceExt(in, &out);
-      res = runEffNet(session, in, out);
+      res = runNet(session, in, out, "0");
       std::cout << "input file: " << in << (res ?  " Fail" : " Pass") << std::endl;
     }
     return res;
@@ -553,35 +554,40 @@ TEST_F(NetworkTest, efficient_net) {
 #else
   std::string in = "./test_data/nets/effNet_input_x_1_3_224_224.bin";
   std::string out = "./test_data/nets/effNet_output_y_1_1000.bin";
-  auto res = runEffNet(session, in, out);
+  auto res = runNet(session, in, out, "631");
 #endif
-  // auto inputs = session->GetInputs();
-  // ASSERT_EQ(inputs.size(), NUM_OF_INPUTS);
-  // auto inTensor = inputs.at(0);
-  // ASSERT_NE(nullptr, inTensor);
-  // float *data = reinterpret_cast<float *>(inTensor->MutableData());
 
-  // // fill input
-  // std::string input_path = "./test_data/nets/effNet_input_x_1_3_224_224.bin";
-  // // std::string input_path = "/opt/share/MiniBinEmbDataset/2_pet/n02099601_3111.bin";
-  // size_t input_size;
-  // char *in_buf = nullptr;
-  // ReadFile(input_path.c_str(), &input_size, &in_buf);
-  // ASSERT_NE(nullptr, data);
-  // auto input_data = reinterpret_cast<float *>(in_buf);
-  // ASSERT_EQ(input_size, inTensor->Size());
-  // std::copy(input_data, input_data+inTensor->ElementsNum(), data);
+  ASSERT_EQ(res, 0);
+  delete session;
+  delete context;
+}
 
-  // // execute network
-  // ret = session->RunGraph();
 
-  // // compare outputs
-  // std::string output_path = "./test_data/nets/effNet_output_y_1_1000.bin";
-  // // std::string output_path = "/opt/share/MiniBinEmbDataset/2_pet/n02099601_3111.emb";
-  // auto outputs = session->GetOutputs();
-  // auto output = ((outputs.begin())->second);
-  // float* output_data = reinterpret_cast<float *>(output.at(0)->MutableData());
-  // int res = lite::CompareRelativeOutput(output_data, output_path);
+TEST_F(NetworkTest, lenetnet) {
+  char *buf = nullptr;
+  size_t net_size = 0;
+  std::string net = "./test_data/nets/lenet_train.ms";
+  ReadFile(net.c_str(), &net_size, &buf);
+  auto model = lite::Model::Import(buf, net_size);
+  delete [] buf;
+  auto context = new lite::Context;
+  context->device_type_ = lite::DT_CPU;
+  context->cpu_bind_mode_ = lite::NO_BIND;
+  context->thread_num_ = 1;
+
+  auto session = new mindspore::session::TrainSession();
+  ASSERT_NE(session, nullptr);
+  auto ret = session->Init(context);
+  ASSERT_EQ(lite::RET_OK, ret);
+  ret = session->CompileGraph(model);
+  ASSERT_EQ(lite::RET_OK, ret);
+  session->Eval();
+
+
+  std::string in = "./test_data/nets/x_lenet.bin";
+  std::string out = "./test_data/nets/y_lenet.bin";
+  auto res = runNet(session, in, out, "24");
+
   ASSERT_EQ(res, 0);
   delete session;
   delete context;
