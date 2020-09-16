@@ -270,9 +270,7 @@ int LiteSession::CompileGraph(Model *model) {
   }
 
   executor->Prepare(this->kernels_);
-#ifndef SUPPORT_TRAIN
   model->Free();
-#endif
   return RET_OK;
 }
 
