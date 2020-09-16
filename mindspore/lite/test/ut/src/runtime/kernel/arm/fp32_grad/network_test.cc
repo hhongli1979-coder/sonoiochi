@@ -23,7 +23,7 @@
 #include <functional>
 
 #include "mindspore/lite/schema/inner/model_generated.h"
-#include "mindspore/lite/include/model.h"
+#include "mindspore/lite/include/train_model.h"
 #include "common/common_test.h"
 #include "include/train_session.h"
 // #include "include/lite_session.h"
@@ -366,7 +366,7 @@ TEST_F(NetworkTest, tuning_layer) {
   ofs.close();
 #endif
 
-  auto model = lite::Model::Import(content, size);
+  auto model = lite::TrainModel::Import(content, size);
   ASSERT_NE(nullptr, model);
   meta_graph.reset();
   content = nullptr;
@@ -522,7 +522,7 @@ TEST_F(NetworkTest, efficient_net) {
 
   std::string net = "./test_data/nets/effnetb0_fwd_nofuse.ms";
   ReadFile(net.c_str(), &net_size, &buf);
-  auto model = lite::Model::Import(buf, net_size);
+  auto model = lite::TrainModel::Import(buf, net_size);
   delete [] buf;
   auto context = new lite::Context;
   context->device_type_ = lite::DT_CPU;
