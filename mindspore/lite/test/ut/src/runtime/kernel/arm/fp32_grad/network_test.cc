@@ -353,7 +353,7 @@ TEST_F(NetworkTest, tuning_layer) {
   builder.Finish(offset);
   size_t size = builder.GetSize();
   const char *content = reinterpret_cast<char *>(builder.GetBufferPointer());
-  std::cout << "build fb size= " << size << "\n";
+  std::cout << "build fb size= " << size << std::endl;
 
 #if 0  // EXPORT_FILE
   std::string path = std::string("hcdemo_train.fb");
@@ -379,8 +379,8 @@ TEST_F(NetworkTest, tuning_layer) {
   session->Init(&context);
   auto ret = session->CompileGraph(model);
   ASSERT_EQ(lite::RET_OK, ret);
-  session->train();
-  session->train();  // Just double check that calling train twice does not cause a problem
+  session->Train();
+  session->Train();  // Just double check that calling Train twice does not cause a problem
 
   auto inputs = session->GetInputs();
   ASSERT_EQ(inputs.size(), 2);
@@ -406,22 +406,20 @@ TEST_F(NetworkTest, tuning_layer) {
 
   ret = session->RunGraph();
   ASSERT_EQ(lite::RET_OK, ret);
-  auto outputs = session->GetOutputsByName("BiasAdd");
+  auto outputs = session->GetOutputsByNodeName("SoftmaxCrossEntropy");
   ASSERT_EQ(outputs.size(), 1);
   auto outTensor = (outputs.at(0));
   ASSERT_NE(nullptr, outTensor);
   ASSERT_EQ(TypeId::kNumberTypeFloat32, outTensor->data_type());
   auto *outData = reinterpret_cast<float *>(outTensor->MutableData());
   ASSERT_NE(nullptr, outData);
-  std::cout << "==============Initial=Scores===================" << std::endl;
-  for (int i = 0; i < 10; i++) {
-    std::cout << outData[i] << ", ";
-  }
-  std::cout << std::endl;
-  session->eval();
-  session->eval();  // Just double check that calling eval twice does not cause a problem
+  std::cout << "==============Initial=Loss=====================" << std::endl;
+  std::cout << outData[0] << ", " << std::endl;
+
+  session->Eval();
+  session->Eval();  // Just double check that calling eval twice does not cause a problem
   ret = session->RunGraph();
-  outputs = session->GetOutputsByName("BiasAdd");
+  outputs = session->GetOutputsByNodeName("BiasAdd");
   ASSERT_EQ(outputs.size(), 1);
   outTensor = (outputs.at(0));
   ASSERT_NE(nullptr, outTensor);
@@ -432,14 +430,16 @@ TEST_F(NetworkTest, tuning_layer) {
   for (int i = 0; i < 10; i++) {
     std::cout << outData[i] << ", ";
   }
+  std::cout << std::endl;
   std::string output_path = "./test_data/train/train_output_32_10.bin";
   auto error = lite::RelativeOutputError(outData, output_path);
   EXPECT_LT(error, 2e-3);
 
   ret = session->RunGraph();
-  outputs = session->GetOutputsByName("BiasAdd");
-  ASSERT_EQ(outputs.size(), 1);
-  outTensor = (outputs.at(0));
+  auto all_output_tensors = session->GetOutputs();
+  // outputs = session->GetOutputsByNodeName("BiasAdd");
+  // ASSERT_EQ(all_output_tensors.size(), 2);
+  outTensor = (all_output_tensors["5"]);
   ASSERT_NE(nullptr, outTensor);
   ASSERT_EQ(TypeId::kNumberTypeFloat32, outTensor->data_type());
   outData = reinterpret_cast<float *>(outTensor->MutableData());
@@ -448,15 +448,14 @@ TEST_F(NetworkTest, tuning_layer) {
   for (int i = 0; i < 10; i++) {
     std::cout << outData[i] << ", ";
   }
+  std::cout << std::endl;
   error = lite::RelativeOutputError(outData, output_path);
   EXPECT_LT(error, 2e-3);
 
-  session->train();
-  session->eval();   // do some more zig-zags
+  session->Train();
+  session->Eval();   // do some more zig-zags
   ret = session->RunGraph();
-  outputs = session->GetOutputsByName("BiasAdd");
-  ASSERT_EQ(outputs.size(), 1);
-  outTensor = (outputs.at(0));
+  outTensor = session->GetOutputByTensorName("5");
   ASSERT_NE(nullptr, outTensor);
   ASSERT_EQ(TypeId::kNumberTypeFloat32, outTensor->data_type());
   outData = reinterpret_cast<float *>(outTensor->MutableData());
@@ -465,12 +464,10 @@ TEST_F(NetworkTest, tuning_layer) {
   for (int i = 0; i < 10; i++) {
     std::cout << outData[i] << ", ";
   }
+  std::cout << std::endl;
   error = lite::RelativeOutputError(outData, output_path);
   EXPECT_LT(error, 2e-3);
 
-
-
-  delete model;
   delete session;
   MS_LOG(INFO) << "TuningLayer passed";
 }
@@ -539,7 +536,7 @@ TEST_F(NetworkTest, efficient_net) {
   ASSERT_EQ(lite::RET_OK, ret);
   ret = session->CompileGraph(model);
   ASSERT_EQ(lite::RET_OK, ret);
-  session->eval();
+  session->Eval();
 
 #if 0
   std::string path = "/opt/share/MiniBinEmbDataset/";
@@ -586,7 +583,6 @@ TEST_F(NetworkTest, efficient_net) {
   // float* output_data = reinterpret_cast<float *>(output.at(0)->MutableData());
   // int res = lite::CompareRelativeOutput(output_data, output_path);
   ASSERT_EQ(res, 0);
-  delete model;
   delete session;
   delete context;
 }
