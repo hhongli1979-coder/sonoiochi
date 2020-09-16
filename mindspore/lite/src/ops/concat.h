@@ -14,31 +14,34 @@
  * limitations under the License.
  */
 
+#ifndef LITE_MINDSPORE_LITE_C_OPS_CONCAT_H_
+#define LITE_MINDSPORE_LITE_C_OPS_CONCAT_H_
+
 #include <vector>
 #include <set>
 #include <cmath>
 #include "ir/dtype/type_id.h"
 #include "src/ops/primitive_c.h"
-#ifdef PRIMITIVE_WRITEABLE
-#include "schema/inner/model_generated.h"
-#else
-#include "schema/model_generated.h"
-#endif
-
-#ifndef LITE_MINDSPORE_LITE_C_OPS_CONCAT_H_
-#define LITE_MINDSPORE_LITE_C_OPS_CONCAT_H_
 
 namespace mindspore {
 namespace lite {
 class Concat : public PrimitiveC {
  public:
-  explicit Concat(OriginPrimitive *primitive) : PrimitiveC(primitive) {}
-
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
-  int GetAxis() const;
-  int GetN() const;
+#ifdef PRIMITIVE_WRITEABLE
+  MS_DECLARE_PARENT(Concat, PrimitiveC);
+  Concat() = default;
+  explicit Concat(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
+  int UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) override;
   void SetAxis(int axis);
   void SetN(int n);
+#else
+  Concat() = default;
+
+  int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
+#endif
+  int InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Tensor *> outputs_) override;
+  int GetAxis() const;
+  int GetN() const;
 };
 }  // namespace lite
 }  // namespace mindspore

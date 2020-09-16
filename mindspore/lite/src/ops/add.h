@@ -14,27 +14,31 @@
  * limitations under the License.
  */
 
+#ifndef LITE_MINDSPORE_LITE_C_OPS_ADD_H_
+#define LITE_MINDSPORE_LITE_C_OPS_ADD_H_
+
 #include <vector>
 #include <set>
 #include <cmath>
 #include "ir/dtype/type_id.h"
 #include "src/ops/arithmetic.h"
-#ifdef PRIMITIVE_WRITEABLE
-#include "schema/inner/model_generated.h"
-#else
-#include "schema/model_generated.h"
-#endif
-#ifndef LITE_MINDSPORE_LITE_C_OPS_ADD_H_
-#define LITE_MINDSPORE_LITE_C_OPS_ADD_H_
 
 namespace mindspore {
 namespace lite {
 class Add : public Arithmetic {
  public:
-  explicit Add(OriginPrimitive *primitive) : Arithmetic(primitive) {}
-
-  int GetActivationType() const;
+#ifdef PRIMITIVE_WRITEABLE
+  MS_DECLARE_PARENT(Add, Arithmetic);
+  Add() = default;
+  explicit Add(schema::PrimitiveT *primitive) : Arithmetic(primitive) {}
+  int UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) override;
   void SetActivationType(int activation_type);
+#else
+  Add() = default;
+
+  int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
+#endif
+  int GetActivationType() const;
 };
 }  // namespace lite
 }  // namespace mindspore

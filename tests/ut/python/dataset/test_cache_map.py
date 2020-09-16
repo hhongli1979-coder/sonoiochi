@@ -18,7 +18,7 @@ Testing cache operator with mappable datasets
 import os
 import pytest
 import mindspore.dataset as ds
-import mindspore.dataset.transforms.vision.c_transforms as c_vision
+import mindspore.dataset.vision.c_transforms as c_vision
 from mindspore import log as logger
 from util import save_and_check_md5
 
@@ -46,9 +46,9 @@ def test_cache_map_basic1():
     some_cache = ds.DatasetCache(session_id=1, size=0, spilling=True)
 
     # This DATA_DIR only has 2 images in it
-    ds1 = ds.ImageFolderDatasetV2(dataset_dir=DATA_DIR, cache=some_cache)
+    ds1 = ds.ImageFolderDataset(dataset_dir=DATA_DIR, cache=some_cache)
     decode_op = c_vision.Decode()
-    ds1 = ds1.map(input_columns=["image"], operations=decode_op)
+    ds1 = ds1.map(operations=decode_op, input_columns=["image"])
     ds1 = ds1.repeat(4)
 
     filename = "cache_map_01_result.npz"
@@ -75,9 +75,9 @@ def test_cache_map_basic2():
     some_cache = ds.DatasetCache(session_id=1, size=0, spilling=True)
 
     # This DATA_DIR only has 2 images in it
-    ds1 = ds.ImageFolderDatasetV2(dataset_dir=DATA_DIR)
+    ds1 = ds.ImageFolderDataset(dataset_dir=DATA_DIR)
     decode_op = c_vision.Decode()
-    ds1 = ds1.map(input_columns=["image"], operations=decode_op, cache=some_cache)
+    ds1 = ds1.map(operations=decode_op, input_columns=["image"], cache=some_cache)
     ds1 = ds1.repeat(4)
 
     filename = "cache_map_02_result.npz"
@@ -104,14 +104,14 @@ def test_cache_map_basic3():
     some_cache = ds.DatasetCache(session_id=1, size=0, spilling=True)
 
     # This DATA_DIR only has 2 images in it
-    ds1 = ds.ImageFolderDatasetV2(dataset_dir=DATA_DIR)
+    ds1 = ds.ImageFolderDataset(dataset_dir=DATA_DIR)
     decode_op = c_vision.Decode()
     ds1 = ds1.repeat(4)
-    ds1 = ds1.map(input_columns=["image"], operations=decode_op, cache=some_cache)
+    ds1 = ds1.map(operations=decode_op, input_columns=["image"], cache=some_cache)
     logger.info("ds1.dataset_size is ", ds1.get_dataset_size())
 
     num_iter = 0
-    for _ in ds1.create_dict_iterator():
+    for _ in ds1.create_dict_iterator(num_epochs=1):
         logger.info("get data from dataset")
         num_iter += 1
 
@@ -128,15 +128,15 @@ def test_cache_map_basic4():
     some_cache = ds.DatasetCache(session_id=1, size=0, spilling=True)
 
     # This DATA_DIR only has 2 images in it
-    ds1 = ds.ImageFolderDatasetV2(dataset_dir=DATA_DIR, cache=some_cache)
+    ds1 = ds.ImageFolderDataset(dataset_dir=DATA_DIR, cache=some_cache)
     decode_op = c_vision.Decode()
     ds1 = ds1.repeat(4)
-    ds1 = ds1.map(input_columns=["image"], operations=decode_op)
+    ds1 = ds1.map(operations=decode_op, input_columns=["image"])
     logger.info("ds1.dataset_size is ", ds1.get_dataset_size())
     shape = ds1.output_shapes()
     logger.info(shape)
     num_iter = 0
-    for _ in ds1.create_dict_iterator():
+    for _ in ds1.create_dict_iterator(num_epochs=1):
         logger.info("get data from dataset")
         num_iter += 1
 
@@ -165,14 +165,14 @@ def test_cache_map_failure1():
     some_cache = ds.DatasetCache(session_id=1, size=0, spilling=True)
 
     # This DATA_DIR only has 2 images in it
-    ds1 = ds.ImageFolderDatasetV2(dataset_dir=DATA_DIR, cache=some_cache)
+    ds1 = ds.ImageFolderDataset(dataset_dir=DATA_DIR, cache=some_cache)
     decode_op = c_vision.Decode()
-    ds1 = ds1.map(input_columns=["image"], operations=decode_op, cache=some_cache)
+    ds1 = ds1.map(operations=decode_op, input_columns=["image"], cache=some_cache)
     ds1 = ds1.repeat(4)
 
     try:
         num_iter = 0
-        for _ in ds1.create_dict_iterator():
+        for _ in ds1.create_dict_iterator(num_epochs=1):
             num_iter += 1
     except RuntimeError as e:
         logger.info("Got an exception in DE: {}".format(str(e)))

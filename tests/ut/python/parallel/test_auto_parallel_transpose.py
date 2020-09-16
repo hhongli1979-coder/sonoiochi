@@ -25,6 +25,9 @@ from mindspore.parallel._utils import _reset_op_id as reset_op_id
 from tests.ut.python.ops.test_math_ops import VirtualLoss
 
 
+grad_all = C.GradOperation(get_all=True)
+
+
 class NetWithLoss(nn.Cell):
     def __init__(self, network):
         super(NetWithLoss, self).__init__()
@@ -42,7 +45,7 @@ class GradWrap(nn.Cell):
         self.network = network
 
     def construct(self, x, y, b):
-        return C.grad_all(self.network)(x, y, b)
+        return grad_all(self.network)(x, y, b)
 
 
 # core dump, step_auto_parallel should SetInputs for transpose axis
@@ -74,7 +77,7 @@ def test_two_matmul_transpose():
     reset_op_id()
 
     _executor.compile(net, x, y, b, phase='train')
-    strategies = _executor._get_strategy(net)
+    strategies = _executor._get_shard_strategy(net)
     expected_strategies = {'Default/network-Net/Transpose-op0': [[1, 16]],
                            'Default/network-Net/Transpose-op1': [[16, 1]],
                            'Default/network-Net/MatMul-op2': [[16, 1], [1, 1]],

@@ -16,46 +16,55 @@
 from mindspore.ops import operations as P
 from mindspore._checkparam import Validator as validator
 from ..distribution._utils.utils import cast_to_tensor
+from ..distribution._utils.custom_ops import log_generic
 from .bijector import Bijector
+
 
 class ScalarAffine(Bijector):
     """
     Scalar Affine Bijector.
-    This Bijector performs the operation: Y = a * X + b, where a is the scale
-    factor and b is the shift factor.
+    This Bijector performs the operation:
+
+    .. math::
+        Y = a * X + b
+    where a is the scale factor and b is the shift factor.
 
     Args:
-        scale (float): scale factor. Default: 1.0.
-        shift (float): shift factor. Default: 0.0.
+        scale (float): The scale factor. Default: 1.0.
+        shift (float): The shift factor. Default: 0.0.
+        name (str): The name of the bijector. Default: 'ScalarAffine'.
 
     Examples:
-        >>> # To initialize a ScalarAffine bijector of scale 1 and shift 2
+        >>> # To initialize a ScalarAffine bijector of scale 1 and shift 2.
         >>> scalaraffine = nn.probability.bijector.ScalarAffine(1, 2)
         >>>
-        >>> # To use ScalarAffine bijector in a network
+        >>> # To use a ScalarAffine bijector in a network.
         >>> class net(Cell):
         >>>     def __init__(self):
         >>>         super(net, self).__init__():
         >>>         self.s1 = nn.probability.bijector.ScalarAffine(1, 2)
         >>>
         >>>     def construct(self, value):
-        >>>         # Similar calls can be made to other probability functions
-        >>>         # by replacing 'forward' with the name of the function
-        >>>         ans = self.s1.forward(value)
-        >>>         ans = self.s1.inverse(value)
-        >>>         ans = self.s1.forward_log_jacobian(value)
-        >>>         ans = self.s1.inverse_log_jacobian(value)
+        >>>         # Similar calls can be made to other functions
+        >>>         # by replacing 'forward' by the name of the function.
+        >>>         ans1 = self.s1.forward(value)
+        >>>         ans2 = self.s1.inverse(value)
+        >>>         ans3 = self.s1.forward_log_jacobian(value)
+        >>>         ans4 = self.s1.inverse_log_jacobian(value)
     """
+
     def __init__(self,
                  scale=1.0,
                  shift=0.0,
                  name='ScalarAffine'):
         """
-        Constructor of scalar affine bijector.
+        Constructor of ScalarAffine Bijector.
         """
         param = dict(locals())
-        validator.check_value_type('scale', scale, [float], name)
-        validator.check_value_type('shift', shift, [float], name)
+        validator.check_value_type(
+            'scale', scale, [int, float], type(self).__name__)
+        validator.check_value_type(
+            'shift', shift, [int, float], type(self).__name__)
         self._scale = cast_to_tensor(scale)
         self._shift = cast_to_tensor(shift)
         super(ScalarAffine, self).__init__(
@@ -65,8 +74,9 @@ class ScalarAffine(Bijector):
             dtype=None,
             param=param)
 
-        self.log = P.Log()
+        self.abs = P.Abs()
         self.oneslike = P.OnesLike()
+        self.log = log_generic
 
     @property
     def scale(self):
@@ -88,29 +98,33 @@ class ScalarAffine(Bijector):
         .. math::
             f(x) = a * x + b
         """
-        return self.scale * x + self.shift
+        x = self._check_value(x, 'value')
+        return self.scale * x + self.shift * self.oneslike(x)
 
     def _inverse(self, y):
         r"""
         .. math::
             f(y) = \frac{y - b}{a}
         """
+        y = self._check_value(y, 'value')
         return (y - self.shift) / self.scale
 
-    def _forward_log_jacobian(self, value):
+    def _forward_log_jacobian(self, x):
         r"""
         .. math::
             f(x) = a * x + b
             f'(x) = a
             \log(f'(x)) = \log(a)
         """
-        return self.log(self.scale) * self.oneslike(value)
+        x = self._check_value(x, 'value')
+        return self.log(self.abs(self.scale))
 
-    def _inverse_log_jacobian(self, value):
+    def _inverse_log_jacobian(self, y):
         r"""
         .. math::
             f(y) = \frac{(y - b)}{a}
             f'(x) = \frac{1.0}{a}
             \log(f'(x)) = - \log(a)
         """
-        return -1. * self.log(self.scale) * self.oneslike(value)
+        y = self._check_value(y, 'value')
+        return -1. * self.log(self.abs(self.scale))

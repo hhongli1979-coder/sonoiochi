@@ -19,8 +19,9 @@ import sys
 from mindspore import Model, context
 from mindspore.train.callback import ModelCheckpoint, CheckpointConfig
 from mindspore.train.callback import TimeMonitor
-from mindspore.train import ParallelMode
+from mindspore.context import ParallelMode
 from mindspore.communication.management import get_rank, get_group_size, init
+from mindspore.common import set_seed
 
 from src.wide_and_deep import PredictWithSigmoid, TrainStepWrap, NetWithLossClass, WideDeepModel
 from src.callbacks import LossCallBack, EvalCallBack
@@ -68,6 +69,7 @@ def train_and_eval(config):
     """
     train_and_eval
     """
+    set_seed(1000)
     data_path = config.data_path
     epochs = config.epochs
     print("epochs is {}".format(epochs))
@@ -92,23 +94,25 @@ def train_and_eval(config):
 
     eval_callback = EvalCallBack(model, ds_eval, auc_metric, config)
     callback = LossCallBack(config)
-    ckptconfig = CheckpointConfig(save_checkpoint_steps=ds_train.get_dataset_size(),
+    # Only save the last checkpoint at the last epoch. For saving epochs at each epoch, please
+    ckptconfig = CheckpointConfig(save_checkpoint_steps=ds_train.get_dataset_size()*config.epochs,
                                   keep_checkpoint_max=10)
     ckpoint_cb = ModelCheckpoint(prefix='widedeep_train',
-                                 directory=config.ckpt_path, config=ckptconfig)
+                                 directory=config.ckpt_path + '/ckpt_' + str(get_rank()) + '/',
+                                 config=ckptconfig)
     callback_list = [TimeMonitor(ds_train.get_dataset_size()), eval_callback, callback]
     if int(get_rank()) == 0:
         callback_list.append(ckpoint_cb)
-    model.train(epochs, ds_train, callbacks=callback_list)
+    model.train(epochs, ds_train, callbacks=callback_list, sink_size=ds_train.get_dataset_size())
 
 
 if __name__ == "__main__":
     wide_and_deep_config = WideDeepConfig()
     wide_and_deep_config.argparse_init()
     compute_emb_dim(wide_and_deep_config)
-    context.set_context(mode=context.GRAPH_MODE, device_target="Davinci",
+    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend",
                         save_graphs=True)
     init()
-    context.set_auto_parallel_context(parallel_mode=ParallelMode.DATA_PARALLEL, mirror_mean=True,
+    context.set_auto_parallel_context(parallel_mode=ParallelMode.DATA_PARALLEL, gradients_mean=True,
                                       device_num=get_group_size())
     train_and_eval(wide_and_deep_config)

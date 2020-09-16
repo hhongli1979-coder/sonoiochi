@@ -28,12 +28,16 @@ from mindspore.ops import functional as F
 from mindspore.ops import operations as P
 from mindspore.ops.operations.comm_ops import _VirtualDataset
 from mindspore.parallel import set_algo_parameters
-from mindspore.train import Model, ParallelMode
+from mindspore.train import Model
+from mindspore.context import ParallelMode
 from tests.dataset_mock import MindData
 from tests.ut.python.ops.test_math_ops import VirtualLoss
 
 context.set_context(mode=context.GRAPH_MODE)
 context.reset_auto_parallel_context()
+
+
+grad_all = C.GradOperation(get_all=True)
 
 
 class Dataset(MindData):
@@ -63,9 +67,9 @@ class Dataset(MindData):
 class ReshapeNet(nn.Cell):
     def __init__(self, strategy0, strategy1, strategy2):
         super(ReshapeNet, self).__init__()
-        self.relu = P.ReLU().set_strategy(strategy0)
-        self.reshape = P.Reshape().set_strategy(strategy1)
-        self.matmul = P.MatMul().set_strategy(strategy2)
+        self.relu = P.ReLU().shard(strategy0)
+        self.reshape = P.Reshape().shard(strategy1)
+        self.matmul = P.MatMul().shard(strategy2)
         self.matmul_weight = Parameter(Tensor(np.ones([25088, 256]), dtype=ms.float32), name="weight")
 
     def construct(self, x):
@@ -91,9 +95,9 @@ def reshape_common(parallel_mode, strategy0, strategy1, strategy2, strategy_loss
     dataset = Dataset(predict, label, 2)
     net = reshape_net(strategy0, strategy1, strategy2)
 
-    loss = SoftmaxCrossEntropyWithLogits(is_grad=False, sparse=True)
-    loss.softmax_cross_entropy.set_strategy(strategy_loss)
-    loss.one_hot.set_strategy(((8, 1), (), ()))
+    loss = SoftmaxCrossEntropyWithLogits(sparse=True, reduction='mean')
+    loss.softmax_cross_entropy.shard(strategy_loss)
+    loss.one_hot.shard(((8, 1), (), ()))
     opt = Momentum(net.trainable_params(), learning_rate, momentum)
     model = Model(net, loss, opt)
     model.train(epoch_size, dataset, dataset_sink_mode=False)
@@ -194,7 +198,7 @@ class GradWrap(nn.Cell):
         self.network = network
 
     def construct(self, x):
-        return C.grad_all(self.network)(x)
+        return grad_all(self.network)(x)
 
 
 class ReshapeNet1(nn.Cell):
@@ -202,7 +206,7 @@ class ReshapeNet1(nn.Cell):
         super(ReshapeNet1, self).__init__()
         self.virtual_dataset = _VirtualDataset()
         self.reshape = P.Reshape()
-        self.matmul = P.MatMul().set_strategy(strategy0)
+        self.matmul = P.MatMul().shard(strategy0)
         self.matmul_weight = Parameter(Tensor(np.ones([25088, 256]), dtype=ms.float32), name="weight")
         self.reshape2 = P.Reshape()
 
@@ -219,7 +223,7 @@ class ReshapeNet2(nn.Cell):
         super(ReshapeNet2, self).__init__()
         self.virtual_dataset = _VirtualDataset()
         self.reshape = P.Reshape()
-        self.matmul = P.MatMul().set_strategy(strategy0)
+        self.matmul = P.MatMul().shard(strategy0)
         self.matmul_weight = Parameter(Tensor(np.ones([25088, 256]), dtype=ms.float32), name="weight")
         self.reshape2 = P.Reshape()
         self.reduce_sum = P.ReduceSum(keep_dims=True)
@@ -240,7 +244,7 @@ class ReshapeNet3(nn.Cell):
         super(ReshapeNet3, self).__init__()
         self.virtual_dataset = _VirtualDataset()
         self.reshape = P.Reshape()
-        self.matmul = P.MatMul().set_strategy(strategy0)
+        self.matmul = P.MatMul().shard(strategy0)
         self.matmul_weight = Parameter(Tensor(np.ones([25088, 256]), dtype=ms.float32), name="weight")
         self.reshape2 = P.Reshape()
         self.reduce_sum = P.ReduceSum(keep_dims=False)
@@ -262,7 +266,7 @@ class ReshapeNet4(nn.Cell):
         self.virtual_dataset = _VirtualDataset()
         self.reshape = P.Reshape()
         self.reshape2 = P.Reshape()
-        self.matmul = P.MatMul().set_strategy(strategy0)
+        self.matmul = P.MatMul().shard(strategy0)
         self.matmul_weight = Parameter(Tensor(np.ones([25088, 256]), dtype=ms.float32), name="weight")
 
     def construct(self, x):
@@ -278,9 +282,9 @@ class ReshapeNet5(nn.Cell):
         super(ReshapeNet5, self).__init__()
         self.virtual_dataset = _VirtualDataset()
         self.reshape = P.Reshape()
-        self.matmul1 = P.MatMul().set_strategy(strategy0)
+        self.matmul1 = P.MatMul().shard(strategy0)
         self.matmul1_weight = Parameter(Tensor(np.ones([25088, 256]), dtype=ms.float32), name="weight")
-        self.matmul2 = P.MatMul().set_strategy(strategy0)
+        self.matmul2 = P.MatMul().shard(strategy0)
 
     def construct(self, x):
         x = self.virtual_dataset(x)
@@ -295,10 +299,10 @@ class ReshapeNet6(nn.Cell):
         super(ReshapeNet6, self).__init__()
         self.virtual_dataset = _VirtualDataset()
         self.reshape = P.Reshape()
-        self.matmul1_1 = P.MatMul().set_strategy(strategy0)
-        self.matmul1_2 = P.MatMul().set_strategy(strategy0)
+        self.matmul1_1 = P.MatMul().shard(strategy0)
+        self.matmul1_2 = P.MatMul().shard(strategy0)
         self.matmul1_weight = Parameter(Tensor(np.ones([25088, 256]), dtype=ms.float32), name="weight")
-        self.matmul2 = P.MatMul().set_strategy(strategy0)
+        self.matmul2 = P.MatMul().shard(strategy0)
         self.add = P.TensorAdd()
 
     def construct(self, x):
@@ -320,10 +324,10 @@ def reshape_net2(backbone):
     batch_size = 16
     device_num = 16
     context.set_auto_parallel_context(device_num=device_num, global_rank=0)
+    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
     input_ = Tensor(np.ones([batch_size * device_num, 512, 7, 7]).astype(np.float32) * 0.01)
 
     net = GradWrap(NetWithLoss(backbone))
-    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
 
     compile_net(net, input_)
 
@@ -416,8 +420,7 @@ class TrainOneStepCell(nn.Cell):
         self.network.add_flags(defer_inline=True)
         self.weights = ParameterTuple(network.trainable_params())
         self.optimizer = optimizer
-        self.grad = C.GradOperation('grad',
-                                    get_by_list=True,
+        self.grad = C.GradOperation(get_by_list=True,
                                     sens_param=True)
         self.sens = sens
 
@@ -530,10 +533,10 @@ def test_bn_reshape_dense_bn_train():
     batch_size = 16
     device_num = 16
     context.set_auto_parallel_context(device_num=device_num, global_rank=0)
+    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
     input_ = Tensor(np.ones([batch_size, 2, 32, 32]).astype(np.float32) * 0.01)
 
     net = GradWrap(NetWithLoss(BNReshapeDenseBNNet()))
-    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
 
     compile_net(net, input_)
 
@@ -549,7 +552,7 @@ class ParallelReduceMeanNet(nn.Cell):
         self.flat = nn.Flatten()
         self.reducemean_axis = reducemean_axis
         if strategy is not None:
-            self.reduce_mean.set_strategy(strategy)
+            self.reduce_mean.shard(strategy)
 
     def construct(self, inputs):
         x = self.conv(inputs)
@@ -623,7 +626,7 @@ class ParallelReshapeNet(nn.Cell):
                               has_bias=True)
         self.reshape = P.Reshape()
         self.shape = shape
-        self.reshape.set_strategy(strategy)
+        self.reshape.shard(strategy)
 
     def construct(self, inputs):
         x = self.flat(inputs)

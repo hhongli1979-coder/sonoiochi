@@ -14,37 +14,39 @@
  * limitations under the License.
  */
 
+#ifndef LITE_MINDSPORE_LITE_C_OPS_ARG_MAX_H_
+#define LITE_MINDSPORE_LITE_C_OPS_ARG_MAX_H_
+
 #include <vector>
 #include <set>
 #include <cmath>
 #include "ir/dtype/type_id.h"
 #include "src/ops/primitive_c.h"
-#ifdef PRIMITIVE_WRITEABLE
-#include "schema/inner/model_generated.h"
-#else
-#include "schema/model_generated.h"
-#endif
-
-#ifndef LITE_MINDSPORE_LITE_C_OPS_ARG_MAX_H_
-#define LITE_MINDSPORE_LITE_C_OPS_ARG_MAX_H_
 
 namespace mindspore {
 namespace lite {
 class ArgMax : public PrimitiveC {
  public:
-  explicit ArgMax(OriginPrimitive *primitive) : PrimitiveC(primitive) {}
-
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
-  int GetAxis() const;
-  bool GetOutMaxValue() const;
-  int GetTopK() const;
-  bool GetKeepDims() const;
-  int GetAxisType() const;
+#ifdef PRIMITIVE_WRITEABLE
+  MS_DECLARE_PARENT(ArgMax, PrimitiveC);
+  ArgMax() = default;
+  explicit ArgMax(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
   void SetAxis(int axis);
   void SetOutMaxValue(bool out_max_value);
   void SetTopK(int top_k);
   void SetKeepDims(bool keep_dims);
   void SetAxisType(int axis_type);
+#else
+  ArgMax() = default;
+
+  int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
+#endif
+  int InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Tensor *> outputs_) override;
+  int GetAxis() const;
+  bool GetOutMaxValue() const;
+  int GetTopK() const;
+  bool GetKeepDims() const;
+  int GetAxisType() const;
 };
 }  // namespace lite
 }  // namespace mindspore

@@ -19,7 +19,7 @@
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
 #include "mindspore/lite/src/runtime/kernel/arm/fp32/transpose.h"
-#include "mindspore/lite/src/runtime/kernel/arm/nnacl/transpose.h"
+#include "mindspore/lite/nnacl/transpose.h"
 #include "mindspore/lite/src/kernel_registry.h"
 #include "mindspore/lite/src/lite_kernel.h"
 
@@ -65,7 +65,7 @@ TEST_F(TestTransposeFp32, TransposeFp32_axes4) {
   }
 
   auto ret = DoTranspose(in, out, input_shape, output_shape, param, 0, 3);
-  MS_ASSERT(ret == 0);
+  ASSERT_EQ(ret, 0);
   delete param;
   CompareOutputData(out, correct, 24, 0.000001);
 }
@@ -105,7 +105,7 @@ TEST_F(TestTransposeFp32, TransposeFp32_axes3) {
   }
 
   auto ret = DoTranspose(in, out, input_shape, output_shape, param, 0, 3);
-  MS_ASSERT(ret == 0);
+  ASSERT_EQ(ret, 0);
   delete param;
   CompareOutputData(out, correct, 24, 0.000001);
 }
@@ -146,7 +146,7 @@ TEST_F(TestTransposeFp32, TransposeFp32_axes2) {
   }
 
   auto ret = DoTranspose(in, out, input_shape, output_shape, param, 0, 6);
-  MS_ASSERT(ret == 0);
+  ASSERT_EQ(ret, 0);
   delete param;
   CompareOutputData(out, correct, 24, 0.000001);
 }
@@ -182,20 +182,20 @@ TEST_F(TestTransposeFp32, TransposeFp32_test5) {
     param.out_strides_[i] = out_strides[i];
   }
 
-  lite::tensor::Tensor input_tensor;
+  lite::Tensor input_tensor;
   input_tensor.SetData(input.data());
   input_tensor.set_shape(input_shape);
   input_tensor.SetFormat(schema::Format_NHWC);
   input_tensor.set_data_type(kNumberTypeFloat32);
-  std::vector<lite::tensor::Tensor *> inputs_tensor;
+  std::vector<lite::Tensor *> inputs_tensor;
   inputs_tensor.emplace_back(&input_tensor);
 
-  lite::tensor::Tensor output_tensor;
+  lite::Tensor output_tensor;
   output_tensor.SetData(output.data());
   output_tensor.set_shape(output_shape);
   output_tensor.SetFormat(schema::Format_NHWC);
   output_tensor.set_data_type(kNumberTypeFloat32);
-  std::vector<lite::tensor::Tensor *> outputs_tensor;
+  std::vector<lite::Tensor *> outputs_tensor;
   outputs_tensor.emplace_back(&output_tensor);
 
   lite::Context ctx;

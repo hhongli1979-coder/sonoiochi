@@ -230,11 +230,9 @@ class OpenCLWrapper {
   bool LoadLibraryFromPath(const std::string &path);
 
  private:
-  static std::shared_ptr<OpenCLWrapper> opencl_wrapper_singleton_;
-  void *handle_ = nullptr;
+  void *handle_{nullptr};
 };
 
 }  // namespace mindspore::lite::opencl
 #endif  // USE_OPENCL_WRAPPER
 #endif  // MINDSPORE_LITE_SRC_OPENCL_WRAPPER_H_
-

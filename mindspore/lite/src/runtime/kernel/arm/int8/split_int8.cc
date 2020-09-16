@@ -16,8 +16,8 @@
 
 #include "src/runtime/kernel/arm/int8/split_int8.h"
 #include <limits>
-#include "src/runtime/kernel/arm/nnacl/split_parameter.h"
-#include "src/runtime/kernel/arm/nnacl/int8/split_int8.h"
+#include "nnacl/split_parameter.h"
+#include "nnacl/int8/split_int8.h"
 #include "include/errorcode.h"
 #include "src/runtime/runtime_api.h"
 
@@ -71,7 +71,7 @@ int SplitInt8CPUKernel::Split(int task_id) {
   return RET_OK;
 }
 
-int SplitInt8Run(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+int SplitInt8Run(void *cdata, int task_id) {
   auto g_kernel = reinterpret_cast<SplitInt8CPUKernel *>(cdata);
   auto ret = g_kernel->Split(task_id);
   if (ret != RET_OK) {
@@ -88,13 +88,13 @@ int SplitInt8CPUKernel::Run() {
     return ret;
   }
   auto in_tensor = in_tensors_.at(kInputIndex);
-  input_ptr_ = reinterpret_cast<int8_t *>(in_tensor->Data());
+  input_ptr_ = reinterpret_cast<int8_t *>(in_tensor->MutableData());
   MS_ASSERT(param->num_split_ == outputs_.size());
   for (int i = 0; i < param->num_split_; i++) {
-    output_ptr_.push_back(reinterpret_cast<int8_t *>(out_tensors_.at(i)->Data()));
+    output_ptr_.push_back(reinterpret_cast<int8_t *>(out_tensors_.at(i)->MutableData()));
   }
 
-  ret = LiteBackendParallelLaunch(SplitInt8Run, this, thread_n_num_);
+  ret = ParallelLaunch(THREAD_POOL_DEFAULT, SplitInt8Run, this, thread_n_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Scale error error_code[" << ret << "]";
     return RET_ERROR;

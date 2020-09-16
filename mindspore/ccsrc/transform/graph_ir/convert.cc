@@ -27,7 +27,6 @@
 #include "utils/symbolic.h"
 #include "utils/config_manager.h"
 #include "utils/convert_utils.h"
-#include "./common.h"
 #include "utils/ms_context.h"
 #include "transform/graph_ir/op_adapter_map.h"
 #include "ops/state_ops.h"
@@ -1071,7 +1070,7 @@ void DfGraphConvertor::ProcessSubgraph(AnfNodePtr node, const std::vector<AnfNod
   convertor.inputs_ = inputs;
   (void)convertor.ConvertAllNode().BuildGraph();
   std::string name = graph_node->ToString() + "_ge_graph.dot";
-  if (MsContext::GetInstance()->save_graphs_flag()) {
+  if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG)) {
     convertor.DrawComputeGraph(name);
   }
   branches_map_[node.get()] = *(convertor.df_graph_);
@@ -1706,6 +1705,5 @@ void DfGraphConvertor::RegisterAdapter(const std::string &name, OpAdapterPtr adp
 void DfGraphConvertor::RegisterAdapter(const std::string &name, OpAdapterPtr train_adpt, OpAdapterPtr infer_adpt) {
   OpAdapterMap::get()[name] = std::make_shared<OpAdapterDesc>(train_adpt, infer_adpt);
 }
-
 }  // namespace transform
 }  // namespace mindspore

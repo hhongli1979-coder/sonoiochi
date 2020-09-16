@@ -58,6 +58,7 @@ STATUS FormatTransPass::DoModelInputFormatTrans(schema::MetaGraphT *graph) {
   }
   auto graphInputIdxes = graph->inputIndex;
   for (size_t i = 0; i < graphInputIdxes.size(); i++) {
+    bool transed = false;
     auto inputIdx = graphInputIdxes.at(i);
     MS_ASSERT(inputIdx < subGraph->allTensors.size());
     auto &tensor = graph->allTensors.at(inputIdx);
@@ -81,10 +82,13 @@ STATUS FormatTransPass::DoModelInputFormatTrans(schema::MetaGraphT *graph) {
           MS_ASSERT(transNode->inputIndex.size() == 1);
           MS_ASSERT(subGraph->allTensors.size() > transNode->inputIndex.front());
           auto &graphInTensor = graph->allTensors.at(transNode->inputIndex.front());
-          graphInTensor->format = schema::Format_NHWC;
+          graphInTensor->format = schema::Format::Format_NHWC;
           // assume parser not reformat shape
           auto oldDims = graphInTensor->dims;
-          graphInTensor->dims = {oldDims[NCHW_N], oldDims[NCHW_H], oldDims[NCHW_W], oldDims[NCHW_C]};
+          if (!transed) {
+            graphInTensor->dims = {oldDims[NCHW_N], oldDims[NCHW_H], oldDims[NCHW_W], oldDims[NCHW_C]};
+            transed = true;
+          }
           break;
         }
       }
@@ -103,30 +107,8 @@ STATUS FormatTransPass::DoNodeInoutFormatTrans(schema::MetaGraphT *graph) {
   for (auto iter = graph->nodes.begin(); iter != graph->nodes.end(); iter++) {
     FormatTransNodeType beforeNodeType, afterNodeType;
     if (fmkType == converter::FmkType_TFLITE) {  // inference by nhwc
-      //      if (quantType == QuantType_AwareTraining) {                                   // AwareTraining op use
-      //      nhwc
-      //        if (IsContain(GetUint8NhwcOpList(), GetCNodeTType(**iter))) {                    // uint8NhwcOp only
-      //        support nhwc
-      //          continue;
-      //        }
-      //        if (!IsContain(GetNhwcOpList(), GetCNodeTType(**iter))) {
-      //          continue;
-      //        }
-      //      } else {
-      //        if (!IsContain(GetNhwcOpList(), GetCNodeTType(**iter))) {
       continue;
-      //        }
-      //      }
-      //      beforeNodeType = kNCHW2NHWC;
-      //      afterNodeType = kNHWC2NCHW;
     } else if (fmkType == converter::FmkType_CAFFE) {  // inference by nchw
-      //      if (quantType == QuantType_AwareTraining) {                  // AwareTraining op use nhwc
-      //        if (!IsContain(GetUint8NhwcOpList(), GetCNodeTType(**iter))) {  // uint8NhwcOp only support nhwc
-      //          continue;
-      //        }
-      //      } else {
-      //        continue;
-      //      }
       if (!IsContain(GetNhwcOpList(), GetCNodeTType(**iter))) {
         continue;
       }
@@ -164,11 +146,29 @@ STATUS FormatTransPass::DoNodeInoutFormatTrans(schema::MetaGraphT *graph) {
       MS_LOG(ERROR) << "InsertNhwc2NchwNode before " << nodeName << "failed";
       return RET_ERROR;
     }
-
-    iter = InsertFormatTransNode(graph, iter, kAfter, 0, afterNodeType, &status);
-    if (status != RET_OK) {
-      MS_LOG(ERROR) << "InsertNhwc2NchwNode after " << nodeName << "failed";
-      return RET_ERROR;
+    if (IsContain(GetNhwcAllInputOpList(), GetCNodeTType(**iter))) {
+          int idx_num = node->inputIndex.size();
+          for (int i = 0; i < idx_num; i++) {
+            iter = InsertFormatTransNode(graph, iter, kBefore, i, beforeNodeType, &status);
+            if (status != RET_OK) {
+              MS_LOG(ERROR) << "InsertNchw2NhwcNode before " << nodeName << "failed";
+              return RET_ERROR;
+            }
+          }
+    } else if (IsContain(GetNhwcDualInputOpList(), GetCNodeTType(**iter))) {
+      for (int i = 0; i < 2; i++) {
+        iter = InsertFormatTransNode(graph, iter, kBefore, i, beforeNodeType, &status);
+        if (status != RET_OK) {
+          MS_LOG(ERROR) << "InsertNchw2NhwcNode before " << nodeName << "failed";
+          return RET_ERROR;
+        }
+      }
+    } else {
+      iter = InsertFormatTransNode(graph, iter, kAfter, 0, afterNodeType, &status);
+      if (status != RET_OK) {
+        MS_LOG(ERROR) << "InsertNhwc2NchwNode after " << nodeName << "failed";
+        return RET_ERROR;
+      }
     }
   }
   return RET_OK;

@@ -14,44 +14,23 @@
  * limitations under the License.
  */
 
+#ifndef LITE_MINDSPORE_LITE_C_OPS_DE_CONV2_D_H_
+#define LITE_MINDSPORE_LITE_C_OPS_DE_CONV2_D_H_
+
 #include <vector>
 #include <set>
 #include <cmath>
 #include "ir/dtype/type_id.h"
 #include "src/ops/primitive_c.h"
-#ifdef PRIMITIVE_WRITEABLE
-#include "schema/inner/model_generated.h"
-#else
-#include "schema/model_generated.h"
-#endif
-
-#ifndef LITE_MINDSPORE_LITE_C_OPS_DE_CONV2_D_H_
-#define LITE_MINDSPORE_LITE_C_OPS_DE_CONV2_D_H_
 
 namespace mindspore {
 namespace lite {
 class DeConv2D : public PrimitiveC {
  public:
-  explicit DeConv2D(OriginPrimitive *primitive) : PrimitiveC(primitive) {}
-
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
-  int GetFormat() const;
-  int GetGroup() const;
-  int GetChannelIn() const;
-  int GetChannelOut() const;
-  int GetKernelW() const;
-  int GetKernelH() const;
-  int GetStrideW() const;
-  int GetStrideH() const;
-  int GetPadMode() const;
-  int GetPadUp() const;
-  int GetPadDown() const;
-  int GetPadLeft() const;
-  int GetPadRight() const;
-  int GetDilateW() const;
-  int GetDilateH() const;
-  bool GetHasBias() const;
-  int GetActivationType() const;
+#ifdef PRIMITIVE_WRITEABLE
+  MS_DECLARE_PARENT(DeConv2D, PrimitiveC);
+  DeConv2D() = default;
+  explicit DeConv2D(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
   void SetFormat(int format);
   void SetGroup(int group);
   void SetChannelIn(int channel_in);
@@ -69,6 +48,32 @@ class DeConv2D : public PrimitiveC {
   void SetDilateH(int dilate_h);
   void SetHasBias(bool has_bias);
   void SetActivationType(int activation_type);
+  void PopulaterDeConv2DSingleGroup(const Primitive &prim, schema::PrimitiveT *primitive, const int &group);
+  int UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) override;
+
+#else
+  DeConv2D() = default;
+
+  int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
+#endif
+  int InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Tensor *> outputs_) override;
+  int GetFormat() const;
+  int GetGroup() const;
+  int GetChannelIn() const;
+  int GetChannelOut() const;
+  int GetKernelW() const;
+  int GetKernelH() const;
+  int GetStrideW() const;
+  int GetStrideH() const;
+  int GetPadMode() const;
+  int GetPadUp() const;
+  int GetPadDown() const;
+  int GetPadLeft() const;
+  int GetPadRight() const;
+  int GetDilateW() const;
+  int GetDilateH() const;
+  bool GetHasBias() const;
+  int GetActivationType() const;
 
   int PadUp() const { return this->pad_u_; }
   int PadDown() const { return this->pad_d_; }

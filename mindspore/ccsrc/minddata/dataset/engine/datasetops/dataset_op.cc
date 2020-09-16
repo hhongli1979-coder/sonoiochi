@@ -262,7 +262,8 @@ Status DatasetOp::GetNextInput(std::unique_ptr<DataBuffer> *p_buffer, int32_t wo
   if (child_.size() == 0) {
     return this->GetNextBuffer(p_buffer, worker_id);
   }
-  CHECK_FAIL_RETURN_UNEXPECTED(child_index < child_.size(), "Child index too big : " + std::to_string(child_index));
+  CHECK_FAIL_RETURN_UNEXPECTED(child_index < child_.size(),
+                               "Invalid data, child index too big : " + std::to_string(child_index));
   std::shared_ptr<DatasetOp> child = child_[child_index];
   std::unique_ptr<DataBuffer> buf;
   RETURN_IF_NOT_OK(child->GetNextBuffer(&buf, worker_id));
@@ -390,7 +391,8 @@ uint32_t DatasetOp::GenerateCRC(const std::shared_ptr<DatasetOp> &op) {
 
   // Filter out the Num workers field when generating the check sum
   ss_str = std::regex_replace(ss_str, std::regex("Num workers.*\n"), "");
-  ss_str = std::regex_replace(ss_str, std::regex("\\[workers.*\\]"), "");
+  ss_str = std::regex_replace(ss_str, std::regex("\\[workers.*?\\]"), "");
+  ss_str = std::regex_replace(ss_str, std::regex("Connector queue size.*\n"), "");
 
   // Filter out tcp/ip information
   ss_str = std::regex_replace(ss_str, std::regex("Hostname.*\n"), "");
@@ -409,6 +411,15 @@ uint32_t DatasetOp::GenerateCRC(const std::shared_ptr<DatasetOp> &op) {
   ss_str = std::regex_replace(ss_str, std::regex("Device id.*\n"), "");
   ss_str = std::regex_replace(ss_str, std::regex("device_id.*\n"), "");
 
+  // Filter out the operator id field
+  ss_str = std::regex_replace(ss_str, std::regex("Parent.*\n"), "");
+  ss_str = std::regex_replace(ss_str, std::regex("Child.*\n"), "");
+  ss_str = std::regex_replace(ss_str, std::regex(R"(\(\s*\d+?\))"), "");
+
+  // Filter out the total repeats and number repeats per epoch field
+  ss_str = std::regex_replace(ss_str, std::regex("Total repeats.*\n"), "");
+  ss_str = std::regex_replace(ss_str, std::regex("Number repeats per epoch.*\n"), "");
+
   // The Cache crc and Server cache id field is different when creating new cache_client and re-using the same
   // cache_client later. So we filter out these two fields to allow cache sharing.
   ss_str = std::regex_replace(ss_str, std::regex("Cache crc.*\n"), "");
@@ -423,6 +434,7 @@ uint32_t DatasetOp::GenerateCRC(const std::shared_ptr<DatasetOp> &op) {
 void DatasetOp::UpdateRepeatAndEpochCounter() {
   op_current_repeats_++;
   if (op_current_repeats_ % op_num_repeats_per_epoch_ == 0) op_current_epochs_++;
+  MS_LOG(DEBUG) << Name() << " current repeats: " << op_current_repeats_ << ", current epochs: " << op_current_epochs_;
 }
 }  // namespace dataset
 }  // namespace mindspore

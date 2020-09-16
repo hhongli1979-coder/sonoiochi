@@ -13,45 +13,54 @@
 # limitations under the License.
 # ============================================================================
 """Bijector"""
+from mindspore import context
 from mindspore.nn.cell import Cell
 from mindspore._checkparam import Validator as validator
+from ..distribution._utils.utils import CheckTensor
 from ..distribution import Distribution
 from ..distribution import TransformedDistribution
+
 
 class Bijector(Cell):
     """
     Bijecotr class.
 
     Args:
-        is_constant_jacobian (bool): if the bijector has constant derivative. Default: False.
-        is_injective (bool): if the bijector is an one-to-one mapping. Default: True.
-        name (str): name of the bijector. Default: None.
-        dtype (mindspore.dtype): type of the distribution the bijector can operate on. Default: None.
-        param (dict): parameters used to initialize the bijector. Default: None.
+        is_constant_jacobian (bool): Whether the Bijector has constant derivative. Default: False.
+        is_injective (bool): Whether the Bijector is a one-to-one mapping. Default: True.
+        name (str): The name of the Bijector. Default: None.
+        dtype (mindspore.dtype): The type of the distributions that the Bijector can operate on. Default: None.
+        param (dict): The parameters used to initialize the Bijector. Default: None.
     """
+
     def __init__(self,
                  is_constant_jacobian=False,
                  is_injective=True,
                  name=None,
                  dtype=None,
                  param=None):
-
         """
-        Constructor of bijector class.
+        Constructor of Bijector class.
         """
         super(Bijector, self).__init__()
-        validator.check_value_type('name', name, [str], 'Bijector')
-        validator.check_value_type('is_constant_jacobian', is_constant_jacobian, [bool], name)
+        validator.check_value_type('name', name, [str], type(self).__name__)
+        validator.check_value_type(
+            'is_constant_jacobian', is_constant_jacobian, [bool], name)
         validator.check_value_type('is_injective', is_injective, [bool], name)
         self._name = name
         self._dtype = dtype
         self._parameters = {}
         # parsing parameters
         for k in param.keys():
+            if k == 'param':
+                continue
             if not(k == 'self' or k.startswith('_')):
                 self._parameters[k] = param[k]
         self._is_constant_jacobian = is_constant_jacobian
         self._is_injective = is_injective
+
+        self.context_mode = context.get_context('mode')
+        self.checktensor = CheckTensor()
 
     @property
     def name(self):
@@ -73,6 +82,15 @@ class Bijector(Cell):
     def is_injective(self):
         return self._is_injective
 
+    def _check_value(self, value, name):
+        """
+        Check availability of `value` as a Tensor.
+        """
+        if self.context_mode == 0:
+            self.checktensor(value, name)
+            return value
+        return self.checktensor(value, name)
+
     def forward(self, *args, **kwargs):
         """
         Forward transformation: transform the input value to another distribution.
@@ -87,13 +105,13 @@ class Bijector(Cell):
 
     def forward_log_jacobian(self, *args, **kwargs):
         """
-        Logarithm of the derivative of forward transformation.
+        Logarithm of the derivative of the forward transformation.
         """
         return self._forward_log_jacobian(*args, **kwargs)
 
     def inverse_log_jacobian(self, *args, **kwargs):
         """
-        Logarithm of the derivative of forward transformation.
+        Logarithm of the derivative of the inverse transformation.
         """
         return self._inverse_log_jacobian(*args, **kwargs)
 
@@ -103,11 +121,11 @@ class Bijector(Cell):
         This __call__ may go into two directions:
         If args[0] is a distribution instance, the call will generate a new distribution derived from
         the input distribution.
-        Otherwise, input[0] should be the name of a bijector function, e.g. "forward", then this call will
-        go in the construct and invoke the correstpoding bijector function.
+        Otherwise, input[0] should be the name of a Bijector function, e.g. "forward", then this call will
+        go in the construct and invoke the correstpoding Bijector function.
 
         Args:
-            *args: args[0] shall be either a distribution or the name of a bijector function.
+            *args: args[0] shall be either a distribution or the name of a Bijector function.
         """
         if isinstance(args[0], Distribution):
             return TransformedDistribution(self, args[0], self.distribution.dtype)
@@ -115,13 +133,16 @@ class Bijector(Cell):
 
     def construct(self, name, *args, **kwargs):
         """
-        Override construct in Cell.
+        Override `construct` in Cell.
+
+        Note:
+            Names of supported functions include:
+            'forward', 'inverse', 'forward_log_jacobian', and 'inverse_log_jacobian'.
 
         Args:
-            *inputs: inputs[0] is always the name of a function.
-
-        Notes:
-            Always raise RuntimeError as Distribution should not be called directly.
+            name (str): The name of the function.
+            *args (list): A list of positional arguments that the function needs.
+            **kwargs (dictionary): A dictionary of keyword arguments that the function needs.
         """
         if name == 'forward':
             return self.forward(*args, **kwargs)

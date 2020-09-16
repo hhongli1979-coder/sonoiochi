@@ -18,37 +18,26 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_FUSED_BATCHNORM_H_
 
 #include <vector>
-#include "src/lite_kernel.h"
-#include "src/runtime/kernel/arm/nnacl/batchnorm_parameter.h"
+#include "src/runtime/kernel/arm/fp32/batchnorm.h"
 
 namespace mindspore::kernel {
-class FusedBatchnormCPUKernel : public LiteKernel {
+class FusedBatchnormCPUKernel : public BatchnormCPUKernel {
  public:
-  FusedBatchnormCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                          const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx,
+  FusedBatchnormCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                          const std::vector<lite::Tensor *> &outputs, const lite::Context *ctx,
                           const mindspore::lite::PrimitiveC *primitive)
-      : LiteKernel(parameter, inputs, outputs, ctx, primitive) {
-    batchnorm_param_ = reinterpret_cast<BatchNormParameter *>(parameter);
-  }
-  ~FusedBatchnormCPUKernel() override;
+      : BatchnormCPUKernel(parameter, inputs, outputs, ctx, primitive) {}
+  ~FusedBatchnormCPUKernel() { FreeScaleAndOffset(); }
 
-  int Init() override;
   int ReSize() override;
   int Run() override;
+  int InitConstTensor() override;
+  int DoExecute(int task_id) override;
 
-  int InitConstTensor();
-  int Execute(int task_id);
-
- private:
-  void FreeTmpBuffer();
-  float *in_addr_ = nullptr;
-  float *mean_addr_ = nullptr;
-  float *var_addr_ = nullptr;
-  float *scale_addr_ = nullptr;
-  float *offset_addr_ = nullptr;
-  float *out_addr_ = nullptr;
-
-  BatchNormParameter *batchnorm_param_;
+ protected:
+  void FreeScaleAndOffset();
+  void *scale_ = nullptr;
+  void *offset_ = nullptr;
 };
 }  // namespace mindspore::kernel
 

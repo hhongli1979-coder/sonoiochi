@@ -17,7 +17,7 @@
 #include "src/runtime/kernel/arm/int8/div_int8.h"
 #include <limits>
 #include <algorithm>
-#include "src/runtime/kernel/arm/nnacl/arithmetic_common.h"
+#include "nnacl/arithmetic_common.h"
 #include "src/runtime/runtime_api.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
@@ -29,9 +29,9 @@ using mindspore::schema::PrimitiveType_Div;
 namespace mindspore::kernel {
 
 int DivInt8CPUKernel::Init() {
-  lite::tensor::Tensor *input0 = in_tensors_.at(0);
-  lite::tensor::Tensor *input1 = in_tensors_.at(1);
-  lite::tensor::Tensor *output = out_tensors_.at(0);
+  lite::Tensor *input0 = in_tensors_.at(0);
+  lite::Tensor *input1 = in_tensors_.at(1);
+  lite::Tensor *output = out_tensors_.at(0);
   MS_ASSERT(input0);
   MS_ASSERT(input1);
   MS_ASSERT(output);
@@ -58,57 +58,12 @@ int DivInt8CPUKernel::Init() {
   return ReSize();
 }
 
-int DivInt8CPUKernel::ReSize() {
-  if (broadcast_) {
-    if (tile0_data_ != nullptr) {
-      if (context_ != nullptr && context_->allocator != nullptr) {
-        context_->allocator->Free(tile0_data_);
-      } else {
-        free(tile0_data_);
-      }
-    }
-    if (tile1_data_ != nullptr) {
-      if (context_ != nullptr && context_->allocator != nullptr) {
-        context_->allocator->Free(tile1_data_);
-      } else {
-        free(tile1_data_);
-      }
-    }
-
-    if (context_ != nullptr && context_->allocator != nullptr) {
-      tile0_data_ = static_cast<int8_t *>(context_->allocator->Malloc(out_tensors_.at(0)->Size()));
-      tile1_data_ = static_cast<int8_t *>(context_->allocator->Malloc(out_tensors_.at(0)->Size()));
-    } else {
-      tile0_data_ = static_cast<int8_t *>(malloc(sizeof(int8_t) * out_tensors_.at(0)->Size()));
-      tile1_data_ = static_cast<int8_t *>(malloc(sizeof(int8_t) * out_tensors_.at(0)->Size()));
-    }
-
-    if (tile0_data_ == nullptr || tile1_data_ == nullptr) {
-      if (tile0_data_ != nullptr) {
-        if (context_ != nullptr && context_->allocator != nullptr) {
-          context_->allocator->Free(tile0_data_);
-        } else {
-          free(tile0_data_);
-        }
-      }
-      if (tile1_data_ != nullptr) {
-        if (context_ != nullptr && context_->allocator != nullptr) {
-          context_->allocator->Free(tile1_data_);
-        } else {
-          free(tile1_data_);
-        }
-      }
-      MS_LOG(ERROR) << "malloc memroy fail!";
-      return RET_ERROR;
-    }
-  }
-  return RET_OK;
-}
+int DivInt8CPUKernel::ReSize() { return RET_OK; }
 
 int DivInt8CPUKernel::DoExecute(int task_id) {
-  auto input0_data_ = static_cast<int8_t *>(in_tensors_.at(0)->Data());
-  auto input1_data_ = static_cast<int8_t *>(in_tensors_.at(1)->Data());
-  auto output_data_ = static_cast<int8_t *>(out_tensors_.at(0)->Data());
+  auto input0_data_ = static_cast<int8_t *>(in_tensors_.at(0)->MutableData());
+  auto input1_data_ = static_cast<int8_t *>(in_tensors_.at(1)->MutableData());
+  auto output_data_ = static_cast<int8_t *>(out_tensors_.at(0)->MutableData());
   auto element_num = out_tensors_[0]->ElementsNum();
 
   MS_ASSERT(op_parameter_->thread_num_ != 0);
@@ -130,7 +85,7 @@ int DivInt8CPUKernel::DoExecute(int task_id) {
   return ret;
 }
 
-int DivInt8Run(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+int DivInt8Run(void *cdata, int task_id) {
   auto div_kernel = reinterpret_cast<DivInt8CPUKernel *>(cdata);
   auto ret = div_kernel->DoExecute(task_id);
   if (ret != RET_OK) {
@@ -147,27 +102,38 @@ int DivInt8CPUKernel::Run() {
   }
 
   if (broadcast_) {
-    ArithmeticParameter tile_para = {0};
+    ArithmeticParameter tile_para;
     tile_para.ndim_ = out_tensors_.at(0)->shape().size();
     for (size_t i = 0; i < tile_para.ndim_; i++) {
       tile_para.in_shape0_[i] = in_tensors_.at(0)->DimensionSize(i);
       tile_para.in_shape1_[i] = in_tensors_.at(1)->DimensionSize(i);
       tile_para.out_shape_[i] = out_tensors_.at(0)->DimensionSize(i);
     }
-    TileDimensionsUint8(static_cast<uint8_t *>(in_tensors_.at(0)->Data()),
-                        static_cast<uint8_t *>(in_tensors_.at(1)->Data()), reinterpret_cast<uint8_t *>(tile0_data_),
-                        reinterpret_cast<uint8_t *>(tile1_data_), &tile_para);
+    tile0_data_ = static_cast<int8_t *>(context_->allocator->Malloc(out_tensors_.at(0)->Size()));
+    tile1_data_ = static_cast<int8_t *>(context_->allocator->Malloc(out_tensors_.at(0)->Size()));
+    if (tile0_data_ == nullptr || tile1_data_ == nullptr) {
+      MS_LOG(ERROR) << "Memory allocation failed";
+      context_->allocator->Free(tile0_data_);
+      context_->allocator->Free(tile1_data_);
+      return RET_ERROR;
+    }
+    TileDimensionsUint8(static_cast<uint8_t *>(in_tensors_.at(0)->MutableData()),
+                        static_cast<uint8_t *>(in_tensors_.at(1)->MutableData()),
+                        reinterpret_cast<uint8_t *>(tile0_data_), reinterpret_cast<uint8_t *>(tile1_data_), &tile_para);
   }
-  ret = LiteBackendParallelLaunch(DivInt8Run, this, op_parameter_->thread_num_);
-
+  ret = ParallelLaunch(THREAD_POOL_DEFAULT, DivInt8Run, this, op_parameter_->thread_num_);
+  if (broadcast_) {
+    context_->allocator->Free(tile0_data_);
+    context_->allocator->Free(tile1_data_);
+  }
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "DivInt8Run function error error_code[" << ret << "]";
   }
   return ret;
 }
 
-kernel::LiteKernel *CpuDivInt8KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                            const std::vector<lite::tensor::Tensor *> &outputs, OpParameter *parameter,
+kernel::LiteKernel *CpuDivInt8KernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                            const std::vector<lite::Tensor *> &outputs, OpParameter *parameter,
                                             const lite::Context *ctx, const KernelKey &desc,
                                             const mindspore::lite::PrimitiveC *primitive) {
   if (parameter == nullptr || ctx == nullptr) {

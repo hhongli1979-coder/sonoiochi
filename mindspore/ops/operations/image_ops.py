@@ -14,6 +14,7 @@
 # ============================================================================
 
 """image_ops"""
+from ... import context
 from ..._checkparam import Validator as validator
 from ..._checkparam import Rel
 from ...common import dtype as mstype
@@ -28,9 +29,9 @@ class CropAndResize(PrimitiveWithInfer):
         In case that the output shape depends on crop_size, the crop_size should be constant.
 
     Args:
-        method (str):  	An optional string specifying the sampling method for resizing.
-            It can be either "bilinear" or "nearest" and default to "bilinear"
-        extrapolation_value (float): An optional float defaults to 0. Value used for extrapolation, when applicable.
+        method (str):  	An optional string that specifies the sampling method for resizing.
+            It can be either "bilinear" or "nearest". Default: "bilinear"
+        extrapolation_value (float): An optional float value used extrapolation, if applicable. Default: 0.
 
     Inputs:
         - **x** (Tensor) - The input image must be a 4-D tensor of shape [batch, image_height, image_width, depth].
@@ -84,6 +85,7 @@ class CropAndResize(PrimitiveWithInfer):
         self.method = method
         validator.check_value_type("extrapolation_value", extrapolation_value, [float], self.name)
         self.extrapolation_value = extrapolation_value
+        self.is_ge = context.get_context("enable_ge")
 
     def __infer__(self, x, boxes, box_index, crop_size):
         # get shape
@@ -124,6 +126,9 @@ class CropAndResize(PrimitiveWithInfer):
         crop_height = crop_size_value[0]
         crop_width = crop_size_value[1]
         depth = x_shape[3]
-        return {'shape': (num_boxes, crop_height, crop_width, depth),
+        out_shape = (num_boxes, crop_height, crop_width, depth)
+        if self.is_ge:
+            out_shape = (num_boxes, x_shape[1], crop_height, crop_width)
+        return {'shape': out_shape,
                 'dtype': mstype.float32,
                 'value': None}

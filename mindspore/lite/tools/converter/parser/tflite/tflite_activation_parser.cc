@@ -25,10 +25,8 @@ namespace lite {
 STATUS TfliteActivationParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
                                      const std::vector<std::unique_ptr<tflite::TensorT>> &tflite_tensors,
                                      const std::vector<std::unique_ptr<tflite::BufferT>> &tflite_model_buffer,
-                                     schema::CNodeT *op,
-                                     std::vector<int32_t> *tensors_id,
-                                     std::vector<schema::Format> *tensors_format,
-                                     std::map<int, int>  *tensors_id_map) {
+                                     schema::CNodeT *op, std::vector<int32_t> *tensors_id,
+                                     std::vector<schema::Format> *tensors_format, std::map<int, int> *tensors_id_map) {
   if (op == nullptr) {
     MS_LOG(ERROR) << "op is null";
     return RET_NULL_PTR;
@@ -38,108 +36,48 @@ STATUS TfliteActivationParser::Parse(const std::unique_ptr<tflite::OperatorT> &t
     MS_LOG(ERROR) << "op->primitive is null";
     return RET_NULL_PTR;
   }
+
   std::unique_ptr<schema::ActivationT> attr = std::make_unique<schema::ActivationT>();
+  if (attr == nullptr) {
+    MS_LOG(ERROR) << "new op failed";
+    return RET_NULL_PTR;
+  }
 
   std::vector<std::string> node_name_str;
   Split(op->name, &node_name_str, "-");
   const char *node_name = node_name_str.data()->c_str();
-  if (std::strcmp(node_name,  "Relu") == 0) {
+  if (std::strcmp(node_name, "Relu") == 0) {
     MS_LOG(DEBUG) << "parse TfliteReluParser";
     attr->type = schema::ActivationType_RELU;
-  } else if (std::strcmp(node_name,  "Relu6") == 0) {
+  } else if (std::strcmp(node_name, "Relu6") == 0) {
     MS_LOG(DEBUG) << "parse TfliteRelu6Parser";
     attr->type = schema::ActivationType_RELU6;
-  } else if (std::strcmp(node_name,  "Tanh") == 0) {
+  } else if (std::strcmp(node_name, "Tanh") == 0) {
     MS_LOG(DEBUG) << "parse TfliteTanhParser";
     attr->type = schema::ActivationType_TANH;
-  } else if (std::strcmp(node_name,  "Logistic") == 0) {
+  } else if (std::strcmp(node_name, "Logistic") == 0) {
     MS_LOG(DEBUG) << "parse TfliteLogisticParser";
     attr->type = schema::ActivationType_SIGMOID;
-  } else if (std::strcmp(node_name,  "HardSwish") == 0) {
+  } else if (std::strcmp(node_name, "HardSwish") == 0) {
     MS_LOG(DEBUG) << "parse TfliteHardSwishParser";
-    attr->type = schema::ActivationType_SIGMOID;
+    attr->type = schema::ActivationType_HSWISH;
+  } else if (std::strcmp(node_name, "LeakyRelu") == 0) {
+    const auto &tflite_attr = tflite_op->builtin_options.AsLeakyReluOptions();
+    if (tflite_attr == nullptr) {
+      MS_LOG(ERROR) << "get op: " << op->name.c_str() << " attr failed";
+      return RET_NULL_PTR;
+    }
+    attr->alpha = tflite_attr->alpha;
+    attr->type = schema::ActivationType_LEAKY_RELU;
   }
 
-  attr->alpha = 0.2f;
   op->primitive->value.type = schema::PrimitiveType_Activation;
   op->primitive->value.value = attr.release();
 
-  AddOpInput(op, tensors_id, tensors_format, tensors_id_map,
-             tflite_op->inputs[0], tensors_id->size(), tflite_tensors.size(), schema::Format_NHWC);
-  AddOpOutput(op, tensors_id, tensors_format, tensors_id_map,
-              tflite_op->outputs[0], tensors_id->size(), tflite_tensors.size(), schema::Format_NHWC);
-  return RET_OK;
-}
-
-STATUS TflitePreluParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                const std::vector<std::unique_ptr<tflite::TensorT>> &tflite_tensors,
-                                const std::vector<std::unique_ptr<tflite::BufferT>> &tflite_model_buffer,
-                                schema::CNodeT *op,
-                                std::vector<int32_t> *tensors_id,
-                                std::vector<schema::Format> *tensors_format,
-                                std::map<int, int>  *tensors_id_map) {
-  MS_LOG(DEBUG) << "parse TflitePreluParser";
-
-  if (op == nullptr) {
-    MS_LOG(ERROR) << "op is null";
-    return RET_NULL_PTR;
-  }
-  op->primitive = std::make_unique<schema::PrimitiveT>();
-  if (op->primitive == nullptr) {
-    MS_LOG(ERROR) << "op->primitive is null";
-    return RET_NULL_PTR;
-  }
-  std::unique_ptr<schema::PreluT> attr = std::make_unique<schema::PreluT>();
-
-  if (GetTfliteData(tflite_op->inputs[1], tflite_tensors, tflite_model_buffer, attr->slope)) {
-    MS_LOG(ERROR) << "get pRelu -> slope failed";
-    return RET_ERROR;
-  }
-  op->primitive->value.type = schema::PrimitiveType_Prelu;
-  op->primitive->value.value = attr.release();
-
-  AddOpInput(op, tensors_id, tensors_format, tensors_id_map,
-             tflite_op->inputs[0], tensors_id->size(), tflite_tensors.size(), schema::Format_NHWC);
-  AddOpOutput(op, tensors_id, tensors_format, tensors_id_map,
-              tflite_op->outputs[0], tensors_id->size(), tflite_tensors.size(), schema::Format_NHWC);
-  return RET_OK;
-}
-
-STATUS TfliteLeakyReluParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                    const std::vector<std::unique_ptr<tflite::TensorT>> &tflite_tensors,
-                                    const std::vector<std::unique_ptr<tflite::BufferT>> &tflite_model_buffer,
-                                    schema::CNodeT *op,
-                                    std::vector<int32_t> *tensors_id,
-                                    std::vector<schema::Format> *tensors_format,
-                                    std::map<int, int>  *tensors_id_map) {
-  MS_LOG(DEBUG) << "parse TfliteLeakyReluParser";
-
-  if (op == nullptr) {
-    MS_LOG(ERROR) << "op is null";
-    return RET_NULL_PTR;
-  }
-  op->primitive = std::make_unique<schema::PrimitiveT>();
-  if (op->primitive == nullptr) {
-    MS_LOG(ERROR) << "op->primitive is null";
-    return RET_NULL_PTR;
-  }
-
-  std::unique_ptr<schema::LeakyReLUT> attr = std::make_unique<schema::LeakyReLUT>();
-
-  const auto &tflite_attr = tflite_op->builtin_options.AsLeakyReluOptions();
-  if (tflite_attr == nullptr) {
-    MS_LOG(ERROR) << "get op: " << op->name.c_str() << " attr failed";
-    return RET_NULL_PTR;
-  }
-  attr->negativeSlope = tflite_attr->alpha;
-
-  op->primitive->value.type = schema::PrimitiveType_LeakyReLU;
-  op->primitive->value.value = attr.release();
-
-  AddOpInput(op, tensors_id, tensors_format, tensors_id_map,
-             tflite_op->inputs[0], tensors_id->size(), tflite_tensors.size(), schema::Format_NHWC);
-  AddOpOutput(op, tensors_id, tensors_format, tensors_id_map,
-              tflite_op->outputs[0], tensors_id->size(), tflite_tensors.size(), schema::Format_NHWC);
+  AddOpInput(op, tensors_id, tensors_format, tensors_id_map, tflite_op->inputs[0], tensors_id->size(),
+             tflite_tensors.size(), schema::Format::Format_NHWC);
+  AddOpOutput(op, tensors_id, tensors_format, tensors_id_map, tflite_op->outputs[0], tensors_id->size(),
+              tflite_tensors.size(), schema::Format::Format_NHWC);
   return RET_OK;
 }
 
@@ -148,7 +86,6 @@ TfliteNodeRegister g_TfliteRelu6Parser("Relu6", new TfliteRelu6Parser());
 TfliteNodeRegister g_TfliteTanhParser("Tanh", new TfliteTanhParser());
 TfliteNodeRegister g_TfliteHardSwishParser("HardSwish", new TfliteHardSwishParser());
 TfliteNodeRegister g_tfliteLogisticParser("Logistic", new TfliteLogisticParser());
-TfliteNodeRegister g_tflitePreluParser("Prelu", new TflitePreluParser());
 TfliteNodeRegister g_TfliteLeakyReluParser("LeakyRelu", new TfliteLeakyReluParser());
 }  // namespace lite
 }  // namespace mindspore

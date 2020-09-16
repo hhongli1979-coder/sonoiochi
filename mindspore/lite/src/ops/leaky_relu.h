@@ -14,28 +14,31 @@
  * limitations under the License.
  */
 
+#ifndef LITE_MINDSPORE_LITE_C_OPS_LEAKY_RE_L_U_H_
+#define LITE_MINDSPORE_LITE_C_OPS_LEAKY_RE_L_U_H_
+
 #include <vector>
 #include <set>
 #include <cmath>
 #include "ir/dtype/type_id.h"
 #include "src/ops/primitive_c.h"
-#ifdef PRIMITIVE_WRITEABLE
-#include "schema/inner/model_generated.h"
-#else
-#include "schema/model_generated.h"
-#endif
-
-#ifndef LITE_MINDSPORE_LITE_C_OPS_LEAKY_RE_L_U_H_
-#define LITE_MINDSPORE_LITE_C_OPS_LEAKY_RE_L_U_H_
 
 namespace mindspore {
 namespace lite {
 class LeakyReLU : public PrimitiveC {
  public:
-  explicit LeakyReLU(OriginPrimitive *primitive) : PrimitiveC(primitive) {}
-
-  float GetNegativeSlope() const;
+#ifdef PRIMITIVE_WRITEABLE
+  MS_DECLARE_PARENT(LeakyReLU, PrimitiveC);
+  LeakyReLU() = default;
+  explicit LeakyReLU(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
   void SetNegativeSlope(float negative_slope);
+
+#else
+  LeakyReLU() = default;
+
+  int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
+#endif
+  float GetNegativeSlope() const;
 };
 }  // namespace lite
 }  // namespace mindspore

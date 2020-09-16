@@ -63,7 +63,7 @@ static void RecursiveReplaceNode(NotNull<KernelGraphPtr> kg, NotNull<AnfNodePtr>
   }
 
   for (auto &child : kg->child_graph_order()) {
-    RecursiveReplaceNode(NOT_NULL(child), main_parameter, parameter_reuse_set, memo);
+    RecursiveReplaceNode(NOT_NULL(child.lock()), main_parameter, parameter_reuse_set, memo);
   }
 }
 
@@ -177,13 +177,14 @@ void AscendControlParser::AttachChildGraphToReturnNode(NotNull<KernelGraphPtr> g
     return;
   }
   memo->insert(graph.get());
-  const std::vector<std::shared_ptr<KernelGraph>> &child_graph_order = graph->child_graph_order();
+  const std::vector<std::weak_ptr<KernelGraph>> &child_graph_order = graph->child_graph_order();
   if (child_graph_order.empty()) {
     return;
   }
 
   std::vector<AnfNodePtr> depend_inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimPartial->name()))};
-  for (auto &cg : child_graph_order) {
+  for (auto &kg : child_graph_order) {
+    std::shared_ptr<KernelGraph> cg = kg.lock();
     MS_EXCEPTION_IF_NULL(cg);
     auto fg = cg->cast<FuncGraphPtr>();
     MS_EXCEPTION_IF_NULL(fg);
@@ -207,7 +208,7 @@ void AscendControlParser::LinkGraph(NotNull<KernelGraphPtr> kg) {
   memo.clear();
   // assign label resource
   device::ascend::AscendLabelAssign::GetInstance().AssignLabel(kg);
-  AttachChildGraphToReturnNode(kg, NOT_NULL(&memo));
+  // AttachChildGraphToReturnNode(kg, NOT_NULL(&memo));
 }
 
 void AscendControlParser::EraseParameter(NotNull<KernelGraphPtr> root_graph,
@@ -261,8 +262,16 @@ void AscendControlParser::EraseParameter(NotNull<KernelGraphPtr> root_graph,
     }
   }
 
-  while (parameter_count.HasValidElem()) {
-    auto [para, read, written] = parameter_count.GetOneValidElem();
+  EraseAssign(std::make_shared<ReferenceCounter>(parameter_count), all_nodes, para_to_written_node, root_graph);
+}
+
+void AscendControlParser::EraseAssign(std::shared_ptr<ReferenceCounter> parameter_count,
+                                      const std::set<CNodePtr> &all_nodes,
+                                      const std::map<AnfNodePtr, CNodePtr> &para_to_written_node,
+                                      NotNull<KernelGraphPtr> root_graph) {
+  std::vector<CNodePtr> exec_order = root_graph->execution_order();
+  while (parameter_count->HasValidElem()) {
+    auto [para, read, written] = parameter_count->GetOneValidElem();
     MS_LOG(INFO) << para->DebugString() << " was read " << read << " times, written " << written << " times.";
     auto assign_iter = para_to_written_node.find(para);
     if (assign_iter == para_to_written_node.end()) {
@@ -271,7 +280,7 @@ void AscendControlParser::EraseParameter(NotNull<KernelGraphPtr> root_graph,
     auto &assign_node = assign_iter->second;
     MS_EXCEPTION_IF_NULL(assign_node);
     if (!IsPrimitiveCNode(assign_node, prim::kPrimAssign)) {
-      parameter_count.EraseElem(para);
+      parameter_count->EraseElem(para);
       continue;
     }
     MS_LOG(INFO) << "Erase " << assign_node->DebugString(5);
@@ -279,10 +288,10 @@ void AscendControlParser::EraseParameter(NotNull<KernelGraphPtr> root_graph,
     auto source = assign_node->input(kCNodeAssignSource);
     MS_EXCEPTION_IF_NULL(source);
     auto visit_source = AnfAlgo::VisitKernelWithReturnType(source, 0).first;
-    parameter_count.AddWriteCount(para, -1);
-    parameter_count.AddReadCount(para, -1);
+    parameter_count->AddWriteCount(para, -1);
+    parameter_count->AddReadCount(para, -1);
     if (visit_source->isa<Parameter>()) {
-      parameter_count.AddReadCount(visit_source, read - 1);
+      parameter_count->AddReadCount(visit_source, read - 1);
     }
     for (auto &node : all_nodes) {
       for (size_t i = 0; i < node->size(); ++i) {
@@ -351,11 +360,11 @@ void AscendControlParser::ExecutorValidate(NotNull<KernelGraphPtr> root_graph) {
 
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  auto save_graphs_path = context_ptr->save_graphs_path();
+  auto save_graphs_path = context_ptr->get_param<std::string>(MS_CTX_SAVE_GRAPHS_PATH);
   if (save_graphs_path.empty()) {
     save_graphs_path = ".";
   }
-  if (context_ptr->save_graphs_flag()) {
+  if (context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG)) {
     std::string file_path = save_graphs_path + "/after_erase_label_and_parameter.ir";
     DumpIR(file_path, root_graph.get());
   }
@@ -420,7 +429,7 @@ void AscendControlParser::ChildGraphDataAssign(
   }
   kg->SetExecOrderByDefault();
   for (auto &child_graph : kg->child_graph_order()) {
-    ChildGraphDataAssign(NOT_NULL(child_graph), link_list, memo);
+    ChildGraphDataAssign(NOT_NULL(child_graph.lock()), link_list, memo);
   }
 }
 
@@ -515,12 +524,22 @@ void AscendControlParser::LinkParentGraph(NotNull<KernelGraphPtr> kg, const CNod
   }
 }
 
+void AscendControlParser::AttachOriginalInputsToGraph(NotNull<KernelGraphPtr> graph,
+                                                      const std::vector<AnfNodePtr> orig_inputs) {
+  std::vector<AnfNodePtr> make_tuple_inputs = {
+    mindspore::NewValueNode(std::make_shared<Primitive>(prim::kPrimMakeTuple->name()))};
+  std::copy(orig_inputs.begin(), orig_inputs.end(), std::back_inserter(make_tuple_inputs));
+  auto make_tuple = graph->NewCNode(make_tuple_inputs);
+
+  InsertDependToGraph(graph, NOT_NULL(make_tuple));
+}
+
 void AscendControlParser::RecurseCall(NotNull<KernelGraphPtr> kg, NotNull<CNodePtr> cur_node, const CNodePtr &next_node,
                                       const NotNull<std::set<KernelGraphPtr> *> memo) {
   MS_LOG(INFO) << "Process call func " << cur_node->DebugString();
 
   // 1 get kernel graph
-  const std::vector<AnfNodePtr> &origin_inputs = cur_node->inputs();
+  std::vector<AnfNodePtr> origin_inputs = cur_node->inputs();
   if (kCNodeCallArg >= origin_inputs.size()) {
     MS_LOG(EXCEPTION) << "Index out of range,size:" << origin_inputs.size();
   }
@@ -547,6 +566,8 @@ void AscendControlParser::RecurseCall(NotNull<KernelGraphPtr> kg, NotNull<CNodeP
   cur_node->set_inputs(new_inputs);
   cur_node->set_abstract(nullptr);
   AnfAlgo::SetNodeAttr(kAttrChildGraph, MakeValue<std::vector<KernelGraphPtr>>({call_kg}), cur_node.get());
+  origin_inputs.assign(origin_inputs.begin() + kCNodeCallArg + 1, origin_inputs.end());
+  AttachOriginalInputsToGraph(kg, origin_inputs);
   MS_LOG(INFO) << "Succeed processing call func " << cur_node->DebugString();
 }
 
@@ -579,11 +600,13 @@ void AscendControlParser::RecurseSwitch(NotNull<KernelGraphPtr> kg, NotNull<CNod
   for (size_t i = kCNodeSwitchCond + 1; i < kCNodeSwitchLength; ++i) {
     // 3.1 branch kernel graph and args
     KernelGraphPtr branch_fg;
-    std::tie(branch_fg, std::ignore) = ParsePartial(NOT_NULL(origin_switch_inputs[i]));
+    std::vector<AnfNodePtr> origin_inputs;
+    std::tie(branch_fg, origin_inputs) = ParsePartial(NOT_NULL(origin_switch_inputs[i]));
     child_graphs.push_back(branch_fg);
     // 3.2 recurse sub graph
     CNodePtr branch_label = ProcessKernelGraph(NOT_NULL(branch_fg), cur_node, back_label, memo);
     new_switch_inputs.push_back(branch_label);
+    AttachOriginalInputsToGraph(kg, origin_inputs);
   }
   std::swap(new_switch_inputs[kCNodeSwitchTrue], new_switch_inputs[kCNodeSwitchFalse]);
 
@@ -627,11 +650,13 @@ void AscendControlParser::RecurseSwitchLayer(NotNull<KernelGraphPtr> kg, NotNull
   for (size_t i = 0; i < branch_partial.size(); ++i) {
     // 3.1 branch kernel graph and args
     KernelGraphPtr branch_fg;
-    std::tie(branch_fg, std::ignore) = ParsePartial(NOT_NULL(origin_switch_inputs[i]));
+    std::vector<AnfNodePtr> origin_inputs;
+    std::tie(branch_fg, origin_inputs) = ParsePartial(NOT_NULL(origin_switch_inputs[i]));
     child_graphs.push_back(branch_fg);
     // 3.2 recurse sub graph
     CNodePtr branch_label = ProcessKernelGraph(NOT_NULL(branch_fg), cur_node, back_label, memo);
     new_switch_inputs.push_back(branch_label);
+    AttachOriginalInputsToGraph(kg, origin_inputs);
   }
   new_switch_inputs.insert(new_switch_inputs.end(), branch_partial.begin(), branch_partial.end());
   cur_node->set_inputs(new_switch_inputs);
@@ -740,6 +765,18 @@ std::vector<CNodePtr> AscendControlParser::RecurseGraph(NotNull<KernelGraphPtr> 
 
   std::vector<CNodePtr> execution_order;
   uint32_t child_order_index = 0;
+  auto recurse_child_graph = [&](uint32_t index, uint32_t label_index, const CNodePtr &node) {
+    if (!CheckLabelIndex(index, label_index, node)) {
+      MS_LOG(EXCEPTION) << "Check label index fail";
+    }
+    if (child_order_index >= graph->child_graph_order().size()) {
+      MS_LOG(EXCEPTION) << "Index out of range:" << graph->child_graph_order().size();
+    }
+    auto child_graph = graph->child_graph_order()[child_order_index++];
+    auto child_execution_order = RecurseGraph(NOT_NULL(child_graph.lock()), memo);
+    execution_order.insert(execution_order.end(), child_execution_order.begin(), child_execution_order.end());
+  };
+
   for (auto &node : cnodes) {
     uint32_t child_graph_index = 0;
     execution_order.push_back(node);
@@ -749,27 +786,15 @@ std::vector<CNodePtr> AscendControlParser::RecurseGraph(NotNull<KernelGraphPtr> 
     if (AnfAlgo::CheckPrimitiveType(node, prim::kPrimLabelSwitch)) {
       std::vector<uint32_t> label_switch_list = AnfAlgo::GetNodeAttr<std::vector<uint32_t>>(node, kAttrLabelSwitchList);
       for (auto iter = label_switch_list.rbegin(); iter != label_switch_list.rend(); ++iter) {
-        if (!CheckLabelIndex(child_graph_index++, *iter, node)) {
-          MS_LOG(EXCEPTION) << "Check label index fail";
-        }
-        if (child_order_index >= graph->child_graph_order().size()) {
-          MS_LOG(EXCEPTION) << "Index out of range:" << graph->child_graph_order().size();
-        }
-        auto child_graph = graph->child_graph_order()[child_order_index++];
-        auto child_execution_order = RecurseGraph(NOT_NULL(child_graph), memo);
-        execution_order.insert(execution_order.end(), child_execution_order.begin(), child_execution_order.end());
+        recurse_child_graph(child_graph_index++, *iter, node);
       }
     } else if (AnfAlgo::CheckPrimitiveType(node, prim::kPrimLabelGoto)) {
       uint32_t label_index = AnfAlgo::GetNodeAttr<uint32_t>(node, kAttrLabelIndex);
-      if (!CheckLabelIndex(child_graph_index, label_index, node)) {
-        MS_LOG(EXCEPTION) << "Check label index fail";
-      }
-      if (child_order_index >= graph->child_graph_order().size()) {
-        MS_LOG(EXCEPTION) << "Index out of range:" << graph->child_graph_order().size();
-      }
-      auto child_graph = graph->child_graph_order()[child_order_index++];
-      auto child_execution_order = RecurseGraph(NOT_NULL(child_graph), memo);
-      execution_order.insert(execution_order.end(), child_execution_order.begin(), child_execution_order.end());
+      recurse_child_graph(child_graph_index, label_index, node);
+    }
+    // erase kAttrChildGraph after finish using
+    if (AnfAlgo::HasNodeAttr(kAttrChildGraph, node)) {
+      AnfAlgo::EraseNodeAttr(kAttrChildGraph, node);
     }
   }
   graph->set_execution_order(execution_order);

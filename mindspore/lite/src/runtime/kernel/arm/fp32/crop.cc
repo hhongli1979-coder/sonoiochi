@@ -16,8 +16,8 @@
 #include "src/runtime/kernel/arm/fp32/crop.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "src/runtime/kernel/arm/nnacl/fp32/crop.h"
-#include "src/runtime/kernel/arm/nnacl/crop_parameter.h"
+#include "nnacl/fp32/crop.h"
+#include "nnacl/crop_parameter.h"
 #include "include/errorcode.h"
 #include "src/runtime/runtime_api.h"
 
@@ -30,13 +30,13 @@ using mindspore::schema::PrimitiveType_Crop;
 
 namespace mindspore::kernel {
 namespace {
-int CropLaunch(int thread_id, LiteParallelGroupEnv *penv, void *cdata) {
+int CropLaunch(void *cdata, int task_id) {
   if (cdata == nullptr) {
     MS_LOG(ERROR) << "Input cdata is nullptr!";
     return RET_NULL_PTR;
   }
   auto kernel = reinterpret_cast<CropCPUKernel *>(cdata);
-  return kernel->CropParallelRun(thread_id);
+  return kernel->CropParallelRun(task_id);
 }
 }  // namespace
 
@@ -45,8 +45,8 @@ int CropCPUKernel::Init() { return RET_OK; }
 int CropCPUKernel::CropParallelRun(int thread_id) {
   auto input = in_tensors_[0];
   auto output = out_tensors_[0];
-  float *input_data = reinterpret_cast<float *>(input->Data());
-  float *output_data = reinterpret_cast<float *>(output->Data());
+  float *input_data = reinterpret_cast<float *>(input->MutableData());
+  float *output_data = reinterpret_cast<float *>(output->MutableData());
   auto param = reinterpret_cast<CropParameter *>(op_parameter_);
   Crop4D(input_data, output_data, input->shape().data(), output->shape().data(), param, thread_id);
   return RET_OK;
@@ -62,13 +62,13 @@ int CropCPUKernel::Run() {
   auto output = out_tensors_[0];
   auto param = reinterpret_cast<CropParameter *>(op_parameter_);
   if (output->shape()[1] < param->op_parameter_.thread_num_) {
-    float *input_data = reinterpret_cast<float *>(input->Data());
-    float *output_data = reinterpret_cast<float *>(output->Data());
+    float *input_data = reinterpret_cast<float *>(input->MutableData());
+    float *output_data = reinterpret_cast<float *>(output->MutableData());
     Crop4DNoParallel(input_data, output_data, input->shape().data(), output->shape().data(), param);
     return RET_OK;
   }
 
-  auto ret = LiteBackendParallelLaunch(CropLaunch, this, param->op_parameter_.thread_num_);
+  auto ret = ParallelLaunch(THREAD_POOL_DEFAULT, CropLaunch, this, param->op_parameter_.thread_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Crop launch fail!ret: " << ret;
     return RET_ERROR;

@@ -15,6 +15,7 @@
 """basic"""
 import numpy as np
 import mindspore.common.dtype as mstype
+from mindspore.common.seed import get_seed
 from mindspore.common.tensor import Tensor
 from mindspore.common.initializer import initializer
 from mindspore._checkparam import check_int_positive, check_bool
@@ -60,42 +61,44 @@ class Dropout(Cell):
     Args:
         keep_prob (float): The keep rate, greater than 0 and less equal than 1. E.g. rate=0.9,
                    dropping out 10% of input units. Default: 0.5.
-        seed0 (int): The first random seed. Default: 0.
-        seed1 (int): The second random seed. Default: 0.
         dtype (:class:`mindspore.dtype`): Data type of input. Default: mindspore.float32.
 
     Raises:
-        ValueError: If `keep_prob` is not in range (0, 1).
+        ValueError: If `keep_prob` is not in range (0, 1].
 
     Inputs:
-        - **input** (Tensor) - An N-D Tensor.
+        - **input** (Tensor) - The input tensor.
 
     Outputs:
         Tensor, output tensor with the same shape as the input.
 
     Examples:
-        >>> x = Tensor(np.ones([20, 16, 50]), mindspore.float32)
+        >>> x = Tensor(np.ones([2, 2, 3]), mindspore.float32)
         >>> net = nn.Dropout(keep_prob=0.8)
         >>> net(x)
+        [[[1.0, 1.0, 1.0],
+          [1.0, 1.0, 1.0]],
+         [[1.0, 1.0, 1.0],
+          [1.0, 1.0, 1.0]]]
     """
 
-    def __init__(self, keep_prob=0.5, seed0=0, seed1=0, dtype=mstype.float32):
+    def __init__(self, keep_prob=0.5, dtype=mstype.float32):
         super(Dropout, self).__init__()
         if keep_prob <= 0 or keep_prob > 1:
             raise ValueError("dropout probability should be a number in range (0, 1], but got {}".format(keep_prob))
         validator.check_subclass("dtype", dtype, mstype.number_type, self.cls_name)
+        validator.check_value_type('keep_prob', keep_prob, [float], self.cls_name)
         self.keep_prob = keep_prob
-        self.seed0 = seed0
-        self.seed1 = seed1
+        seed0 = get_seed()
+        self.seed0 = seed0 if seed0 is not None else 0
+        self.seed1 = 0
         self.dtype = dtype
         self.get_shape = P.Shape()
-        self.dropout_gen_mask = P.DropoutGenMask(Seed0=seed0, Seed1=seed1)
+        self.dropout_gen_mask = P.DropoutGenMask(Seed0=self.seed0, Seed1=self.seed1)
         self.dropout_do_mask = P.DropoutDoMask()
         self.cast = P.Cast()
         self.is_gpu = context.get_context('device_target') in ["GPU"]
-
-        if self.is_gpu:
-            self.dropout = P.Dropout(keep_prob)
+        self.dropout = P.Dropout(keep_prob)
 
     def construct(self, x):
         if not self.training:
@@ -110,13 +113,15 @@ class Dropout(Cell):
 
         shape = self.get_shape(x)
         dtype = P.DType()(x)
-        keep_prob = self.cast(self.keep_prob, dtype)
+        if _is_float_dtype(dtype):
+            keep_prob = self.cast(self.keep_prob, dtype)
+        else:
+            keep_prob = self.cast(self.keep_prob, mstype.float16)
         output = self.dropout_gen_mask(shape, keep_prob)
         return self.dropout_do_mask(x, output, keep_prob)
 
     def extend_repr(self):
-        str_info = 'keep_prob={}, Seed0={}, Seed1={}, dtype={}' \
-                   .format(self.keep_prob, self.seed0, self.seed1, self.dtype)
+        str_info = 'keep_prob={}, dtype={}'.format(self.keep_prob, self.dtype)
         return str_info
 
 
@@ -255,6 +260,12 @@ def _dtype_check(x_dtype):
     if x_dtype not in [mstype.float32, mstype.float16]:
         raise  TypeError("The input type must be float32 or float16.")
 
+@constexpr
+def _is_float_dtype(dtype):
+    if dtype in [mstype.float32, mstype.float16]:
+        return True
+    return False
+
 class ClipByNorm(Cell):
     r"""
     Clips tensor values to a maximum :math:`L_2`-norm.
@@ -324,7 +335,7 @@ class Norm(Cell):
     Computes the norm of vectors, currently including Euclidean norm, i.e., :math:`L_2`-norm.
 
     Args:
-        axis (tuple): The axis over which to compute vector norms. Default: ().
+        axis (Union[tuple, int]): The axis over which to compute vector norms. Default: ().
         keep_dims (bool): If True, the axis indicated in `axis` are kept with size 1. Otherwise,
                    the dimensions in `axis` are removed from the output shape. Default: False.
 
@@ -337,12 +348,14 @@ class Norm(Cell):
 
     Examples:
         >>> net = nn.Norm(axis=0)
-        >>> input = Tensor(np.random.randint(0, 10, [4, 16]), mindspore.float32)
+        >>> input = Tensor(np.random.randint(0, 10, [2, 4]), mindspore.float32)
         >>> net(input)
+        [2.236068 9.848858 4. 5.656854]
     """
 
     def __init__(self, axis=(), keep_dims=False):
         super(Norm, self).__init__()
+        validator.check_value_type("keep_dims", keep_dims, [bool], self.cls_name)
         self.axis = axis
         self.keep_dims = keep_dims
         self.reduce_sum = P.ReduceSum(True)
@@ -472,6 +485,8 @@ class Pad(Cell):
         for item in paddings:
             if len(item) != 2:
                 raise ValueError('The shape of paddings must be (n, 2).')
+        if len(paddings) > 4:
+            raise ValueError('Only padding up to 4 dims is supported')
         if mode == "CONSTANT":
             self.pad = P.Pad(self.paddings)
         else:

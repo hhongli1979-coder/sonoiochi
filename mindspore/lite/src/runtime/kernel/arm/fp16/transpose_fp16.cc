@@ -16,7 +16,7 @@
 
 #include "src/runtime/kernel/arm/fp16/transpose_fp16.h"
 #include <vector>
-#include "src/runtime/kernel/arm/nnacl/fp16/transpose_fp16.h"
+#include "nnacl/fp16/transpose_fp16.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
@@ -30,10 +30,6 @@ using mindspore::lite::RET_OP_EXECUTE_FAILURE;
 using mindspore::schema::PrimitiveType_Transpose;
 
 namespace mindspore::kernel {
-namespace {
-constexpr int kTransposeInputNum = 1;
-constexpr int kTransposeOutputNum = 1;
-}  // namespace
 int TransposeFp16CPUKernel::Init() {
   TransposeParameter *param = reinterpret_cast<TransposeParameter *>(this->op_parameter_);
   num_unit_ = static_cast<int>(in_tensors_[kInputIndex]->shape().at(param->perm_[kNHWC_H]));
@@ -59,12 +55,6 @@ int TransposeFp16CPUKernel::ReSize() {
     param->out_strides_[i] = out_shape[i + 1] * param->out_strides_[i + 1];
   }
 
-  FreeFp16Buffer();
-  auto ret = MallocFp16Buffer();
-  if (ret != RET_OK) {
-    FreeFp16Buffer();
-    return ret;
-  }
   return RET_OK;
 }
 
@@ -127,7 +117,7 @@ int TransposeFp16CPUKernel::TransposeParallel(int task_id) {
   return RET_OK;
 }
 
-int TransposeRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+static int TransposeRun(void *cdata, int task_id) {
   auto g_kernel = reinterpret_cast<TransposeFp16CPUKernel *>(cdata);
   auto ret = g_kernel->TransposeParallel(task_id);
   if (ret != RET_OK) {
@@ -149,24 +139,30 @@ int TransposeFp16CPUKernel::Run() {
   auto &out_tensor = out_tensors_.front();
   if (in_tensor == nullptr || out_tensor == nullptr) {
     MS_LOG(ERROR) << "null pointer referencing.";
-    FreeFp16Buffer();
     return RET_ERROR;
   }
 
+  // malloc when Run
+  ret = MallocFp16Buffer();
+  if (ret != RET_OK) {
+    FreeFp16Buffer();
+    return ret;
+  }
+
   if (in_tensor->data_type() == kNumberTypeFloat || in_tensor->data_type() == kNumberTypeFloat32) {
-    in_data_ = reinterpret_cast<float *>(in_tensor->Data());
+    in_data_ = reinterpret_cast<float *>(in_tensor->MutableData());
     Float32ToFloat16(in_data_, fp16_in_data_, in_tensor->ElementsNum());
   } else {
-    fp16_in_data_ = reinterpret_cast<float16_t *>(in_tensor->Data());
+    fp16_in_data_ = reinterpret_cast<float16_t *>(in_tensor->MutableData());
   }
   if (out_tensor->data_type() == kNumberTypeFloat16) {
-    fp16_out_data_ = reinterpret_cast<float16_t *>(out_tensor->Data());
+    fp16_out_data_ = reinterpret_cast<float16_t *>(out_tensor->MutableData());
   }
 
   in_shape_ = const_cast<int *>(in_tensor->shape().data());
   out_shape_ = const_cast<int *>(out_tensor->shape().data());
 
-  ret = LiteBackendParallelLaunch(TransposeRun, this, thread_h_num_);
+  ret = ParallelLaunch(THREAD_POOL_DEFAULT, TransposeRun, this, thread_h_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Tranpose error error_code[" << ret << "]";
     FreeFp16Buffer();
@@ -174,7 +170,7 @@ int TransposeFp16CPUKernel::Run() {
   }
 
   if (out_tensor->data_type() == kNumberTypeFloat || out_tensor->data_type() == kNumberTypeFloat32) {
-    out_data_ = reinterpret_cast<float *>(out_tensor->Data());
+    out_data_ = reinterpret_cast<float *>(out_tensor->MutableData());
     Float16ToFloat32(fp16_out_data_, out_data_, out_tensor->ElementsNum());
   }
   FreeFp16Buffer();
@@ -182,10 +178,9 @@ int TransposeFp16CPUKernel::Run() {
   return ret;
 }
 
-kernel::LiteKernel *CpuTransposeFp16KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                                  const std::vector<lite::tensor::Tensor *> &outputs,
-                                                  OpParameter *opParameter, const lite::Context *ctx,
-                                                  const kernel::KernelKey &desc,
+kernel::LiteKernel *CpuTransposeFp16KernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                                  const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
+                                                  const lite::Context *ctx, const kernel::KernelKey &desc,
                                                   const mindspore::lite::PrimitiveC *primitive) {
   MS_ASSERT(desc.type == schema::PrimitiveType_Transpose);
   if (opParameter == nullptr) {

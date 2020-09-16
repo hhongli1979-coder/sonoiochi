@@ -27,7 +27,7 @@ from mindspore.nn.optim.momentum import Momentum
 from mindspore.ops import functional as F
 from mindspore.ops import operations as P
 from mindspore.train.model import Model
-from mindspore.train.parallel_utils import ParallelMode
+from mindspore.context import ParallelMode
 from tests.dataset_mock import MindData
 
 
@@ -87,18 +87,18 @@ class FusedBatchNorm(nn.Cell):
                                     epsilon=self.eps)
         self.bn_infer = P.BatchNorm(is_training=False,
                                     epsilon=self.eps)
-        self.sub_mean = P.Sub().set_strategy(((1), (1)))
-        self.sub_var = P.Sub().set_strategy(((1), (1)))
-        self.mul_mean = P.Mul().set_strategy(((1,), ()))
-        self.mul_var = P.Mul().set_strategy(((1,), ()))
-        self.assign_sub_mean = P.AssignSub().set_strategy(((1,), (1,)))
-        self.assign_sub_var = P.AssignSub().set_strategy(((1), (1)))
-        self.sub_mean2 = P.Sub().set_strategy(((1), (1)))
-        self.sub_var2 = P.Sub().set_strategy(((1), (1)))
+        self.sub_mean = P.Sub().shard(((1), (1)))
+        self.sub_var = P.Sub().shard(((1), (1)))
+        self.mul_mean = P.Mul().shard(((1,), ()))
+        self.mul_var = P.Mul().shard(((1,), ()))
+        self.assign_sub_mean = P.AssignSub().shard(((1,), (1,)))
+        self.assign_sub_var = P.AssignSub().shard(((1), (1)))
+        self.sub_mean2 = P.Sub().shard(((1), (1)))
+        self.sub_var2 = P.Sub().shard(((1), (1)))
 
-    def set_strategy(self, strategy):
-        self.bn_train.set_strategy(strategy)
-        self.bn_infer.set_strategy(strategy)
+    def shard(self, strategy):
+        self.bn_train.shard(strategy)
+        self.bn_infer.shard(strategy)
 
     def _check_data_dim(self, x):
         raise NotImplementedError
@@ -173,7 +173,7 @@ class PReLU(nn.Cell):
             w = Tensor(w)
         self.w = Parameter(initializer(w, [channel,]), name='a')
         self.prelu = P.PReLU()
-        self.relu = P.ReLU().set_strategy(((1)))
+        self.relu = P.ReLU().shard(((1)))
 
     def construct(self, x):
         self.w = self.relu(self.w)
@@ -198,6 +198,7 @@ def bn_net():
 
 def bn_common(parallel_mode, train_flag, strategy_loss=None):
     context.set_context(mode=context.GRAPH_MODE)
+    context.set_auto_parallel_context(parallel_mode=parallel_mode, device_num=8)
     learning_rate = 0.1
     momentum = 0.9
     epoch_size = 2
@@ -208,8 +209,8 @@ def bn_common(parallel_mode, train_flag, strategy_loss=None):
     dataset = Dataset(predict, label, 2)
     net = bn_net()
 
-    loss = SoftmaxCrossEntropyWithLogits(is_grad=False, sparse=True)
-    loss.softmax_cross_entropy.set_strategy(strategy_loss)
+    loss = SoftmaxCrossEntropyWithLogits(sparse=True, reduction='mean')
+    loss.softmax_cross_entropy.shard(strategy_loss)
     opt = Momentum(net.trainable_params(), learning_rate, momentum, 0.0001, 1024 * rank_size)
 
     if not train_flag:
@@ -218,7 +219,6 @@ def bn_common(parallel_mode, train_flag, strategy_loss=None):
 
     if parallel_mode == ParallelMode.DATA_PARALLEL:
         context.set_auto_parallel_context(parameter_broadcast=True)
-    context.set_auto_parallel_context(parallel_mode=parallel_mode, device_num=8)
     model = Model(net, loss, opt)
     if train_flag:
         model.train(epoch_size, dataset, dataset_sink_mode=False)

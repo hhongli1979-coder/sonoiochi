@@ -23,6 +23,7 @@ from mindspore import log as logger
 
 from . import dtype as mstype
 from .tensor import Tensor
+from .seed import get_seed
 from .._c_expression import random_normal
 
 _INITIALIZER_ALIAS = dict()
@@ -31,12 +32,13 @@ _INITIALIZER_ALIAS = dict()
 class Initializer:
     """
     The base class of the initializer.
+    Initialization of tensor basic attributes and model weight values.
 
     Args:
         kwargs (dict): Keyword arguments for Initializer.
 
     Returns:
-        Array, assigned array.
+        Array, an array after being initialized.
     """
     def __init__(self, **kwargs):
         self._kwargs = kwargs
@@ -71,9 +73,9 @@ class Initializer:
 
         Args:
             slice_index (int): Slice index of a parameter's slices.
-                Used when initialize a slice of a parameter, it guarantee that
-                devices use the same slice can generate the same tensor.
-            shape (list[int]): Shape of the slice, used when initialize a slice of the parameter.
+                It is used when initialize a slice of a parameter, it guarantees that devices
+                using the same slice can generate the same tensor.
+            shape (list[int]): Shape of the slice, it is used when initialize a slice of the parameter.
         """
         arr = None
         if shape is None:
@@ -86,10 +88,16 @@ class Initializer:
             logger.error(msg)
             raise ValueError(msg)
 
-        if slice_index is not None:
+        global_seed = get_seed()
+        need_set_seed = ((slice_index is not None) and (global_seed is None))
+        seed_saved = np.random.get_state()[1][0]
+        if need_set_seed:
             np.random.seed(slice_index)
         self.__call__(arr)
+        if need_set_seed:
+            np.random.seed(seed_saved)
         return Tensor(arr, dtype=self.dtype)
+
 
 def _register(*aliases):
     """Return the alias register."""
@@ -131,7 +139,7 @@ class Zero(Initializer):
         arr (Array): The array to be assigned.
 
     Returns:
-        Array, assigned array.
+        Array, an array after being assigned.
     """
     def _initialize(self, arr):
         _assignment(arr, 0)
@@ -258,7 +266,12 @@ def _calculate_in_and_out(arr):
 class XavierUniform(Initializer):
     r"""
     Initialize the array with xavier uniform algorithm, and from a uniform distribution collect samples within
-    U[-boundary, boundary] where :math:`boundary = gain * \sqrt{\frac{6}{n_{in} + n_{out}}}`.
+    U[-boundary, boundary] The boundary is defined as :
+
+                    where :math:`boundary = gain * \sqrt{\frac{6}{n_{in} + n_{out}}}`.
+
+    where :math:`n_{in}` is the number of input units in the weight tensor.
+    where :math:`n_{out}` is the number of output units in the weight tensor.
 
     Args:
         gain (Array): The array to be assigned. Default: 1.
@@ -283,8 +296,11 @@ class XavierUniform(Initializer):
 class HeUniform(Initializer):
     r"""
     Initialize the array with He kaiming uniform algorithm, and from a uniform distribution collect samples within
-    U[-boundary, boundary] where :math:`boundary = \sqrt{\frac{6}{n_{in}}}` where :math:`n_{in}` is the number of
-    input units in the weight tensor.
+    U[-boundary, boundary] The boundary is defined as :
+
+                    where :math:`boundary = \sqrt{\frac{6}{n_{in}}}`.
+
+    where :math:`n_{in}` is the number of input units in the weight tensor.
 
     Args:
         arr (Array): The array to be assigned.
@@ -339,7 +355,7 @@ class Constant(Initializer):
         value (Union[int, numpy.ndarray]): The value to initialize.
 
     Returns:
-        Array, initialize array.
+        Array, an array after being assigned.
     """
     def __init__(self, value):
         super(Constant, self).__init__(value=value)
@@ -456,6 +472,10 @@ def initializer(init, shape=None, dtype=mstype.float32):
         shape = tuple(shape)
     elif isinstance(shape, numbers.Number):
         shape = (shape,)
+
+    for value in shape if shape is not None else ():
+        if not isinstance(value, int) or value <= 0:
+            raise ValueError(f"shape is invalid, shape value must be positive integer, shape:{shape}")
 
     if isinstance(init, Initializer):
         init.shape = init.shape if init.shape is not None else shape

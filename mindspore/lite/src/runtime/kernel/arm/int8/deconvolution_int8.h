@@ -21,19 +21,19 @@
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
-#include "src/runtime/kernel/arm/nnacl/matmul_parameter.h"
-#include "src/runtime/kernel/arm/nnacl/int8/deconv.h"
-#include "src/runtime/kernel/arm/nnacl/int8/common_func.h"
-#include "src/runtime/kernel/arm/nnacl/int8/matmul_int8.h"
+#include "nnacl/matmul_parameter.h"
+#include "nnacl/int8/deconv.h"
+#include "nnacl/int8/common_func.h"
+#include "nnacl/int8/matmul_int8.h"
 #include "src/runtime/kernel/arm/base/layout_transform.h"
 #include "src/runtime/kernel/arm/base/convolution_base.h"
-#include "src/runtime/kernel/arm/nnacl/arithmetic_common.h"
+#include "nnacl/arithmetic_common.h"
 
 namespace mindspore::kernel {
 class DeConvInt8CPUKernel : public ConvolutionBaseCPUKernel {
  public:
-  DeConvInt8CPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                      const std::vector<lite::tensor::Tensor *> &outputs, const Context *ctx,
+  DeConvInt8CPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                      const std::vector<lite::Tensor *> &outputs, const Context *ctx,
                       const mindspore::lite::PrimitiveC *primitive)
       : ConvolutionBaseCPUKernel(parameter, inputs, outputs, ctx, primitive) {}
   ~DeConvInt8CPUKernel() override;
@@ -51,6 +51,8 @@ class DeConvInt8CPUKernel : public ConvolutionBaseCPUKernel {
   int InitParam();
   int InitBiasWeight();
   void CheckSupportOptimize();
+  int InitRunBuf();
+  void FreeRunBuf();
 
  private:
   int32_t *tmp_buffer_ = nullptr; /* record matmul result */
@@ -63,7 +65,6 @@ class DeConvInt8CPUKernel : public ConvolutionBaseCPUKernel {
   size_t thread_count_ = 1;
   size_t thread_stride_ = 0;
   MATMUL_OPT_R4_FUNC matmul_func_;
-  MAT_TRANS_FUNC input_trans_func_;
   MatMulParameter *matmul_param_ = nullptr;
   bool support_optimize_ = true;
 };

@@ -14,28 +14,31 @@
  * limitations under the License.
  */
 
+#ifndef LITE_MINDSPORE_LITE_C_OPS_ELTWISE_H_
+#define LITE_MINDSPORE_LITE_C_OPS_ELTWISE_H_
+
 #include <vector>
 #include <set>
 #include <cmath>
 #include "ir/dtype/type_id.h"
 #include "src/ops/primitive_c.h"
-#ifdef PRIMITIVE_WRITEABLE
-#include "schema/inner/model_generated.h"
-#else
-#include "schema/model_generated.h"
-#endif
-
-#ifndef LITE_MINDSPORE_LITE_C_OPS_ELTWISE_H_
-#define LITE_MINDSPORE_LITE_C_OPS_ELTWISE_H_
 
 namespace mindspore {
 namespace lite {
 class Eltwise : public PrimitiveC {
  public:
-  explicit Eltwise(OriginPrimitive *primitive) : PrimitiveC(primitive) {}
-
-  int GetMode() const;
+#ifdef PRIMITIVE_WRITEABLE
+  MS_DECLARE_PARENT(Eltwise, PrimitiveC);
+  Eltwise() = default;
+  explicit Eltwise(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
   void SetMode(int mode);
+
+#else
+  Eltwise() = default;
+
+  int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
+#endif
+  int GetMode() const;
 };
 }  // namespace lite
 }  // namespace mindspore

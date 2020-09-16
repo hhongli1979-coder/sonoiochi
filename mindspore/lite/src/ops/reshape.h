@@ -14,36 +14,40 @@
  * limitations under the License.
  */
 
+#ifndef MINDSPORE_LITE_SRC_OPS_RESHAPE_H_
+#define MINDSPORE_LITE_SRC_OPS_RESHAPE_H_
+
 #include <vector>
 #include <set>
 #include <cmath>
+#include <memory>
 #include "ir/dtype/type_id.h"
 #include "src/ops/primitive_c.h"
-#ifdef PRIMITIVE_WRITEABLE
-#include "schema/inner/model_generated.h"
-#else
-#include "schema/model_generated.h"
-#endif
-
-#ifndef LITE_MINDSPORE_LITE_C_OPS_RESHAPE_H_
-#define LITE_MINDSPORE_LITE_C_OPS_RESHAPE_H_
 
 namespace mindspore {
 namespace lite {
 class Reshape : public PrimitiveC {
  public:
-  explicit Reshape(OriginPrimitive *primitive) : PrimitiveC(primitive) {}
-
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
-  int GetFormat() const;
-  std::vector<long> GetShape() const;
+#ifdef PRIMITIVE_WRITEABLE
+  MS_DECLARE_PARENT(Reshape, PrimitiveC);
+  Reshape() = default;
+  explicit Reshape(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
+  int UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) override;
   void SetFormat(int format);
-  void SetShape(const std::vector<long> &shape);
+  void SetShape(const std::vector<int64_t> &shape);
+#else
+  Reshape() = default;
+
+  int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
+#endif
+  int InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Tensor *> outputs_) override;
+  int GetFormat() const;
+  std::vector<int64_t> GetShape() const;
 
  private:
-  int CalNewShape(const lite::tensor::Tensor *in_tensor, std::vector<int> *out_shape) const;
+  int CalNewShape(const lite::Tensor *in_tensor, std::vector<int> *out_shape) const;
 };
 }  // namespace lite
 }  // namespace mindspore
 
-#endif  // LITE_MINDSPORE_LITE_C_OPS_RESHAPE_H_
+#endif  // MINDSPORE_LITE_SRC_OPS_RESHAPE_H_

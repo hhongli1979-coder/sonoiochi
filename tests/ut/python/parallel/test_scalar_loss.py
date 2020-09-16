@@ -24,22 +24,25 @@ from mindspore.ops import functional as F
 from mindspore.ops import operations as P
 
 
+grad_all = C.GradOperation(get_all=True)
+
+
 class GradWrap(nn.Cell):
     def __init__(self, network):
         super(GradWrap, self).__init__()
         self.network = network
 
     def construct(self, x, y):
-        return C.grad_all(self.network)(x, y)
+        return grad_all(self.network)(x, y)
 
 
 def test_sum_as_loss():
     class Net(nn.Cell):
         def __init__(self, strategy0, strategy1):
             super().__init__()
-            self.fc_nobias = P.MatMul(transpose_b=True).set_strategy(strategy0)
-            self.reduce_sum = P.ReduceSum(keep_dims=False).set_strategy(strategy1)
-            self.mul = P.Mul().set_strategy(strategy=((), ()))
+            self.fc_nobias = P.MatMul(transpose_b=True).shard(strategy0)
+            self.reduce_sum = P.ReduceSum(keep_dims=False).shard(strategy1)
+            self.mul = P.Mul().shard(strategy=((), ()))
 
         def construct(self, x, y):
             out = self.fc_nobias(x, y)

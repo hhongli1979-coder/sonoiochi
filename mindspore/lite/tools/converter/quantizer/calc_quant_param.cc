@@ -21,9 +21,9 @@
 #include <utility>
 #include "tools/common/graph_util.h"
 #include "tools/common/tensor_util.h"
-#include "tools/converter/quantizer/quantize_util.h"
 #include "schema/inner/ops_generated.h"
 #include "src/common/utils.h"
+#include "tools/converter/quantizer/quantize_util.h"
 
 namespace mindspore::lite {
 STATUS QuantParamCalcer::ComputeConstQuantParam(const schema::TensorT &tensor, QuantParamT *quantParam) {
@@ -33,7 +33,7 @@ STATUS QuantParamCalcer::ComputeConstQuantParam(const schema::TensorT &tensor, Q
     return RET_OK;
   }
   if (tensor.dataType != TypeId::kNumberTypeFloat) {
-    // MS_LOGW("Const Tensor without quantParam should has float dataType, in fact: %d", tensor.dataType);
+    MS_LOG(WARNING) << "Const Tensor without quantParam should has float dataType, in fact: " << tensor.dataType;
     return RET_ERROR;
   }
   const auto *constData = reinterpret_cast<const float *>(tensor.data.data());
@@ -53,7 +53,7 @@ STATUS QuantParamCalcer::ComputeConstQuantParam(const schema::TensorT &tensor, Q
     isQuantExact &= (constData[i] == min || constData[i] == max);
   }
   if (!isQuantExact) {
-    //    //MS_LOGD("compute quantParam for const tensor may be a cause of poor inference accuracy");
+    MS_LOG(DEBUG) << "compute quantParam for const tensor may be a cause of poor inference accuracy";
   }
   return quant::CalQuantizationParams(quantParam, min, max);
 }
@@ -70,6 +70,9 @@ int QuantParamCalcer::Calc(MetaGraphT *graph, const CNodeT &node) {
     auto &tensor = graph->allTensors.at(node.inputIndex.at(i));
     MS_ASSERT(tensor != nullptr);
     auto quantParam = GetTensorQuantParam(tensor);
+    if (quantParam == nullptr) {
+      continue;
+    }
     if (quantParam->inited) {  // inited
       inputParamDone++;
       continue;
@@ -77,10 +80,10 @@ int QuantParamCalcer::Calc(MetaGraphT *graph, const CNodeT &node) {
     MS_ASSERT(graph->allTensors.size() > node.inputIndex.at(i));
 
     MS_ASSERT(tensor != nullptr);
-    if (tensor->refCount == schema::NodeType_ValueNode && !IsContain(graph->inputIndex, node.inputIndex.at(i))) {
+    if (!tensor->data.empty() && !IsContain(graph->inputIndex, node.inputIndex.at(i))) {
       auto status = ComputeConstQuantParam((*tensor), quantParam.get());
       if (status != RET_OK) {
-        // MS_LOGW("ComputeConstQuantParam failed: %d", status);
+        MS_LOG(WARNING) << "ComputeConstQuantParam failed: " << status;
         return status;
       }
       tensor->quantParams.front() = std::move(quantParam);
@@ -94,13 +97,12 @@ int QuantParamCalcer::Calc(MetaGraphT *graph, const CNodeT &node) {
     auto &tensor = graph->allTensors.at(i);
     MS_ASSERT(tensor != nullptr);
     auto quantParam = GetTensorQuantParam(tensor);
-    MS_ASSERT(quantParam != nullptr);
-    if (quantParam->inited) {  // inited
+    if (quantParam != nullptr && quantParam->inited) {  // inited
       outputParamDone++;
       continue;
     }
 
-    if (tensor->refCount == 999) {
+    if (!tensor->data.empty()) {
       MS_ASSERT(false);
     }
   }
@@ -110,15 +112,15 @@ int QuantParamCalcer::Calc(MetaGraphT *graph, const CNodeT &node) {
 int CommonCalcer::Calc(MetaGraphT *subGraph, const CNodeT &node) {
   auto status = QuantParamCalcer::Calc(subGraph, node);
   if (status != RET_OK) {
-    // MS_LOGW("Call QuantParamCalcer::Calc failed: %d", status);
+    MS_LOG(WARNING) << "Call QuantParamCalcer::Calc failed: " << status;
     return status;
   }
   if (inputParamDone != node.inputIndex.size()) {
-    MS_LOG(ERROR) << "Can not determine inputTensor quantParam, node " << node.name.c_str();
+    MS_LOG(ERROR) << "Can not determine inputTensor quantParam, node " << node.name;
     return RET_ERROR;
   }
   if (outputParamDone != node.outputIndex.size()) {
-    MS_LOG(ERROR) << "Can not determine outputTensor quantParam, node " << node.name.c_str();
+    MS_LOG(ERROR) << "Can not determine outputTensor quantParam, node " << node.name;
     return RET_ERROR;
   }
   return RET_OK;
@@ -127,7 +129,7 @@ int CommonCalcer::Calc(MetaGraphT *subGraph, const CNodeT &node) {
 int LinearCalcer::Calc(MetaGraphT *graph, const CNodeT &node) {
   auto status = QuantParamCalcer::Calc(graph, node);
   if (status != RET_OK) {
-    // MS_LOGW("Call QuantParamCalcer::Calc failed: %d", status);
+    MS_LOG(WARNING) << "Call QuantParamCalcer::Calc failed: " << status;
     return status;
   }
   if (inputParamDone != node.inputIndex.size()) {
@@ -137,7 +139,7 @@ int LinearCalcer::Calc(MetaGraphT *graph, const CNodeT &node) {
     auto outputQuantParam = GetTensorQuantParam(outTensor);
     MS_ASSERT(outputQuantParam != nullptr);
     if (!outputQuantParam->inited) {
-      // MS_LOGW("Can not determine inputTensor quantParam from outputTensor for node %s", node.name.c_str());
+      MS_LOG(WARNING) << "Can not determine inputTensor quantParam from outputTensor for node " << node.name;
       return RET_ERROR;
     }
     for (unsigned int i : node.inputIndex) {
@@ -145,10 +147,10 @@ int LinearCalcer::Calc(MetaGraphT *graph, const CNodeT &node) {
       auto &inTensor = graph->allTensors.at(i);
       MS_ASSERT(inTensor != nullptr);
       auto inQuantParam = GetTensorQuantParam(inTensor);
-      if (inQuantParam->inited) {
+      if (inQuantParam == nullptr || inQuantParam->inited) {
         continue;
       }
-      inTensor->quantParams.front() = std::move(inQuantParam);
+      inTensor->quantParams.front() = std::move(outputQuantParam);
     }
   }
   if (outputParamDone != node.outputIndex.size()) {
@@ -156,8 +158,8 @@ int LinearCalcer::Calc(MetaGraphT *graph, const CNodeT &node) {
     auto &inTensor = graph->allTensors.at(node.inputIndex.at(0));
     MS_ASSERT(inTensor != nullptr);
     auto inQuantParam = GetTensorQuantParam(inTensor);
-    if (!inQuantParam->inited) {
-      // MS_LOGW("Can not determine outputTensor quantParam from inputTensor for node %s", node.name.c_str());
+    if (inQuantParam == nullptr || !inQuantParam->inited) {
+      MS_LOG(WARNING) << "Can not determine outputTensor quantParam from inputTensor for node %s" << node.name;
       return RET_ERROR;
     }
     for (size_t i = 0; i < node.outputIndex.size(); i++) {
@@ -165,11 +167,10 @@ int LinearCalcer::Calc(MetaGraphT *graph, const CNodeT &node) {
       auto &outTensor = graph->allTensors.at(node.outputIndex.at(i));
       MS_ASSERT(outTensor != nullptr);
       auto outQuantParam = GetTensorQuantParam(outTensor);
-      if (outQuantParam->inited) {
+      if (outQuantParam == nullptr || outQuantParam->inited) {
         continue;
       }
-      // todo copy quant params
-      outTensor->quantParams.front() = std::move(outQuantParam);
+      outTensor->quantParams.front() = std::move(inQuantParam);
     }
   }
   return RET_OK;
@@ -183,12 +184,12 @@ class CalcConcat : public QuantParamCalcer {
     MS_ASSERT(node.outputIndex.size() == 1);
     auto status = QuantParamCalcer::Calc(graph, node);
     if (status != RET_OK) {
-      // MS_LOGW("Call QuantParamCalcer::Calc failed: %d", status);
+      MS_LOG(WARNING) << "Call QuantParamCalcer::Calc failed: " << status;
       return status;
     }
 
     if (inputParamDone != node.inputIndex.size()) {
-      // MS_LOGW("Can not determine concat inputTensor quantParam, node %s", node.name.c_str());
+      MS_LOG(WARNING) << "Can not determine concat inputTensor quantParam, node " << node.name;
       return RET_ERROR;
     }
 
@@ -225,13 +226,14 @@ class CalcConcat : public QuantParamCalcer {
       MS_ASSERT(graph->allTensors.size() > node.outputIndex.front());
       auto &outTensor = graph->allTensors.at(node.outputIndex.front());
       MS_ASSERT(outTensor != nullptr);
-      auto outQuantParam = GetTensorQuantParam(outTensor);
+      auto outQuantParam = std::make_unique<QuantParamT>();
 
       status = quant::CalQuantizationParams(outQuantParam.get(), minMin, maxMax, narrowRange, numBits);
       if (status != RET_OK) {
-        // MS_LOGW("in aware quantization run CalQuantizationParams failed!");
+        MS_LOG(WARNING) << "in aware quantization run CalQuantizationParams failed!";
         return RET_ERROR;
       }
+      outTensor->quantParams.front() = std::move(outQuantParam);
       outputParamDone++;
     }
 
@@ -248,12 +250,12 @@ class CalcAdd : public QuantParamCalcer {
     MS_ASSERT(node.outputIndex.size() == 1);
     auto status = QuantParamCalcer::Calc(graph, node);
     if (status != RET_OK) {
-      // MS_LOGW("Call QuantParamCalcer::Calc failed: %d", status);
+      MS_LOG(WARNING) << "Call QuantParamCalcer::Calc failed: " << status;
       return status;
     }
 
     if (inputParamDone != 2) {
-      // MS_LOGW("Can not determine add inputTensor quantParam, node %s", node.name.c_str());
+      MS_LOG(WARNING) << "Can not determine add inputTensor quantParam, node " << node.name;
       return RET_ERROR;
     }
     if (outputParamDone != 1) {
@@ -261,7 +263,7 @@ class CalcAdd : public QuantParamCalcer {
       MS_ASSERT(graph->allTensors.size() > node.outputIndex.front());
       auto &outTensor = graph->allTensors.at(node.outputIndex.front());
       MS_ASSERT(outTensor != nullptr);
-      auto outQuantParam = GetTensorQuantParam(outTensor);
+      auto outQuantParam = std::make_unique<QuantParamT>();
 
       MS_ASSERT(graph->allTensors.size() > node.inputIndex.at(0));
       auto &tensor0 = graph->allTensors.at(node.inputIndex.at(0));
@@ -271,14 +273,14 @@ class CalcAdd : public QuantParamCalcer {
       MS_ASSERT(tensor1 != nullptr);
       auto biasTensor = &tensor0;
       auto paramTensor = &tensor1;
-      if (tensor0->refCount == 999 && (tensor0->dims.empty() || tensor0->dims.size() == 1)) {
+      if (!tensor0->data.empty() && (tensor0->dims.empty() || tensor0->dims.size() == 1)) {
         biasTensor = &tensor0;
         paramTensor = &tensor1;
-      } else if (tensor1->refCount == 999 && (tensor1->dims.empty() || tensor1->dims.size() == 1)) {
+      } else if (!tensor1->data.empty() && (tensor1->dims.empty() || tensor1->dims.size() == 1)) {
         biasTensor = &tensor1;
         paramTensor = &tensor0;
       } else {
-        // MS_LOGW("Can not determine add outputTensor quantParam, node %s", node.name.c_str());
+        MS_LOG(WARNING) << "Can not determine add outputTensor quantParam, node " << node.name;
         return RET_ERROR;
       }
       auto quantParam = GetTensorQuantParam(*paramTensor);
@@ -293,7 +295,7 @@ class CalcAdd : public QuantParamCalcer {
           auto *bias = static_cast<float *>(oriTensorData);
           status = quant::CalQuantizationParams(outQuantParam.get(), min + (*bias), max + (*bias));
           if (status != RET_OK) {
-            // MS_LOGW("in aware quantization run CalQuantizationParams failed!");
+            MS_LOG(WARNING) << "in aware quantization run CalQuantizationParams failed!";
             return RET_ERROR;
           }
         } else if ((*biasTensor)->dataType == TypeId::kNumberTypeUInt8) {
@@ -302,14 +304,15 @@ class CalcAdd : public QuantParamCalcer {
           auto *bias = static_cast<uint8_t *>(oriTensorData);
           status = quant::CalQuantizationParams(outQuantParam.get(), min + (*bias), max + (*bias));
           if (status != RET_OK) {
-            // MS_LOGW("in aware quantization run CalQuantizationParams failed!");
+            MS_LOG(WARNING) << "in aware quantization run CalQuantizationParams failed!";
             return RET_ERROR;
           }
         } else {
-          // MS_LOGW("Unsupported tensor dataType: %d", (*biasTensor)->dataType);
+          MS_LOG(WARNING) << "Unsupported tensor dataType: " << (*biasTensor)->dataType;
           return RET_ERROR;
         }
       }
+      outTensor->quantParams.front() = std::move(outQuantParam);
     }
     return RET_OK;
   }
@@ -324,12 +327,12 @@ class CalcRealDiv : public QuantParamCalcer {
     MS_ASSERT(node.outputIndex.size() == 1);
     auto status = QuantParamCalcer::Calc(graph, node);
     if (status != RET_OK) {
-      // MS_LOGW("Call QuantParamCalcer::Calc failed: %d", status);
+      MS_LOG(WARNING) << "Call QuantParamCalcer::Calc failed: " << status;
       return status;
     }
 
     if (inputParamDone != 2) {
-      // MS_LOGW("Can not determine realdiv inputTensor quantParam, node %s", node.name.c_str());
+      MS_LOG(WARNING) << "Can not determine realdiv inputTensor quantParam, node " << node.name;
       return RET_ERROR;
     }
     if (outputParamDone != 1) {
@@ -337,15 +340,13 @@ class CalcRealDiv : public QuantParamCalcer {
       MS_ASSERT(graph->allTensors.size() > node.outputIndex.front());
       auto &outTensor = graph->allTensors.at(node.outputIndex.front());
       MS_ASSERT(outTensor != nullptr);
-      auto outQuantParam = GetTensorQuantParam(outTensor);
+      auto outQuantParam = std::make_unique<QuantParamT>();
 
       MS_ASSERT(graph->allTensors.size() > node.inputIndex.at(0));
-      auto &tensor0 = graph->allTensors.at(node.inputIndex.at(0));
-      MS_ASSERT(tensor0 != nullptr);
       MS_ASSERT(graph->allTensors.size() > node.inputIndex.at(1));
       auto &tensor1 = graph->allTensors.at(node.inputIndex.at(1));
       MS_ASSERT(tensor1 != nullptr);
-      if (tensor1->refCount == 999 && (tensor1->dims.empty() || tensor1->dims.size() == 1)) {
+      if (!tensor1->data.empty() && (tensor1->dims.empty() || tensor1->dims.size() == 1)) {
         auto quantParam = GetTensorQuantParam(tensor1);
         auto min = quantParam->min;
         auto max = quantParam->max;
@@ -357,7 +358,7 @@ class CalcRealDiv : public QuantParamCalcer {
             MS_ASSERT(*div != 0);
             status = quant::CalQuantizationParams(outQuantParam.get(), min / (*div), max / (*div));
             if (status != RET_OK) {
-              // MS_LOGW("in aware quantization run CalQuantizationParams failed!");
+              MS_LOG(WARNING) << "in aware quantization run CalQuantizationParams failed!";
               return RET_ERROR;
             }
           } else if (tensor1->dataType == TypeId::kNumberTypeUInt8) {
@@ -366,16 +367,17 @@ class CalcRealDiv : public QuantParamCalcer {
             auto *div = static_cast<uint8_t *>(oriTensorData);
             status = quant::CalQuantizationParams(outQuantParam.get(), min / (*div), max + (*div));
             if (status != RET_OK) {
-              // MS_LOGW("in aware quantization run CalQuantizationParams failed!");
+              MS_LOG(WARNING) << "in aware quantization run CalQuantizationParams failed!";
               return RET_ERROR;
             }
           } else {
-            // MS_LOGW("Unsupported tensor dataType: %d", tensor1->dataType);
+            MS_LOG(WARNING) << "Unsupported tensor dataType: " << tensor1->dataType;
             return RET_ERROR;
           }
+          outTensor->quantParams.front() = std::move(outQuantParam);
         }
       } else {
-        // MS_LOGW("Can not determine realDiv outputTensor quantParam, node %s", node.name.c_str());
+        MS_LOG(WARNING) << "Can not determine realDiv outputTensor quantParam, node " << node.name;
         return RET_ERROR;
       }
     }
@@ -392,30 +394,33 @@ class CalcToSet : public QuantParamCalcer {
     MS_ASSERT(node.outputIndex.size() == 1);
     auto status = QuantParamCalcer::Calc(graph, node);
     if (status != RET_OK) {
-      // MS_LOGW("Call QuantParamCalcer::Calc failed: %d", status);
+      MS_LOG(WARNING) << "Call QuantParamCalcer::Calc failed: %d" << status;
       return status;
     }
     // input
     if (inputParamDone != node.inputIndex.size()) {
-      // MS_LOGW("Can not determine inputTensor quantParam, node %s", node.name.c_str());
+      MS_LOG(WARNING) << "Can not determine inputTensor quantParam, node " << node.name;
       return RET_ERROR;
     }
     // output
-    std::unique_ptr<QuantParamT> quantParam(new (std::nothrow) QuantParamT());
-    if (quantParam == nullptr) {
-      // MS_LOGW("new QuantParamT failed");
-      return RET_ERROR;
+    if (outputParamDone != node.outputIndex.size()) {
+      std::unique_ptr<QuantParamT> quantParam = std::make_unique<QuantParamT>();
+      if (quantParam == nullptr) {
+        MS_LOG(WARNING) << "new QuantParamT failed";
+        return RET_ERROR;
+      }
+      quantParam->scale = (max - min) / 256;
+      MS_ASSERT(quantParam->scale != 0);
+      quantParam->zeroPoint = int32_t(std::round(256 - max / quantParam->scale));
+      quantParam->min = min;
+      quantParam->max = max;
+      quantParam->inited = true;
+      MS_ASSERT(graph->allTensors.size() > node.outputIndex.front());
+      auto &outTensor = graph->allTensors.at(node.outputIndex.front());
+      MS_ASSERT(outTensor != nullptr);
+      outTensor->quantParams.front() = std::move(quantParam);
+      outputParamDone++;
     }
-    quantParam->scale = (max - min) / 256;
-    MS_ASSERT(quantParam->scale != 0);
-    quantParam->zeroPoint = int32_t(std::round(256 - max / quantParam->scale));
-    quantParam->min = min;
-    quantParam->max = max;
-    quantParam->inited = true;
-    MS_ASSERT(graph->allTensors.size() > node.outputIndex.front());
-    auto &outTensor = graph->allTensors.at(node.outputIndex.front());
-    MS_ASSERT(outTensor != nullptr);
-    outTensor->quantParams.front() = std::move(quantParam);
     return RET_OK;
   }
 
@@ -441,38 +446,40 @@ class CalcActivation : public QuantParamCalcer {
     }
   }
 };
+QuantParamCalcRegister::~QuantParamCalcRegister() {}
 
 QuantParamCalcRegister::QuantParamCalcRegister() {
   bool hasError = false;
-  auto baseCalcer = new (std::nothrow) QuantParamCalcer();
+  std::shared_ptr<QuantParamCalcer> baseCalcer = std::make_shared<QuantParamCalcer>();
   if (baseCalcer == nullptr) {
-    // MS_LOGW("new QuantParamCalcer failed");
+    MS_LOG(ERROR) << "new QuantParamCalcer failed";
     hasError = true;
   }
-  auto commonCalcer = new (std::nothrow) CommonCalcer();
+  std::shared_ptr<QuantParamCalcer> commonCalcer = std::make_shared<CommonCalcer>();
   if (commonCalcer == nullptr) {
-    // MS_LOGW("new commonCalcer failed");
+    MS_LOG(ERROR) << "new commonCalcer failed";
     hasError = true;
   }
-  auto linearCalcer = new (std::nothrow) LinearCalcer();
+
+  std::shared_ptr<QuantParamCalcer> linearCalcer = std::make_shared<LinearCalcer>();
   if (linearCalcer == nullptr) {
-    // MS_LOGW("new linearCalcer failed");
+    MS_LOG(ERROR) << "new linearCalcer failed";
     hasError = true;
   }
   if (!hasError) {
-    _registerMap[schema::PrimitiveType_Concat] = new CalcConcat();
-    _registerMap[schema::PrimitiveType_Activation] = new CalcActivation();
-    _registerMap[schema::PrimitiveType_Add] = new CalcAdd();
+    _registerMap[schema::PrimitiveType_Concat] = std::make_shared<CalcConcat>();
+    _registerMap[schema::PrimitiveType_Activation] = std::make_shared<CalcActivation>();
+    _registerMap[schema::PrimitiveType_Add] = std::make_shared<CalcAdd>();
     _registerMap[schema::PrimitiveType_Mul] = commonCalcer;
     _registerMap[schema::PrimitiveType_Conv2D] = commonCalcer;
     _registerMap[schema::PrimitiveType_DepthwiseConv2D] = commonCalcer;
     _registerMap[schema::PrimitiveType_Pooling] = linearCalcer;
     _registerMap[schema::PrimitiveType_Resize] = linearCalcer;
     _registerMap[schema::PrimitiveType_Reshape] = linearCalcer;
-    _registerMap[schema::PrimitiveType_Shape] = linearCalcer;  // todo if shape influence postNode's output quantParam
-    _registerMap[schema::PrimitiveType_SoftMax] = new CalcToSet(0, 1);
+    _registerMap[schema::PrimitiveType_Shape] = linearCalcer;
+    _registerMap[schema::PrimitiveType_SoftMax] = std::make_shared<CalcToSet>(0, 1);
     _registerMap[schema::PrimitiveType_Squeeze] = linearCalcer;
-    _registerMap[schema::PrimitiveType_RealDiv] = new CalcRealDiv();
+    _registerMap[schema::PrimitiveType_RealDiv] = std::make_shared<CalcRealDiv>();
     _registerMap[schema::PrimitiveType_Reduce] = commonCalcer;
     _registerMap[schema::PrimitiveType_BiasAdd] = commonCalcer;
     _registerMap[schema::PrimitiveType_Mean] = linearCalcer;
@@ -481,7 +488,6 @@ QuantParamCalcRegister::QuantParamCalcRegister() {
     _registerMap[schema::PrimitiveType_FullConnection] = commonCalcer;
     _registerMap[schema::PrimitiveType_Nchw2Nhwc] = linearCalcer;
     _registerMap[schema::PrimitiveType_Nhwc2Nchw] = linearCalcer;
-    // todo
     // detection_postprocess op's quant param will not infer only fetch from preNode or postNode
     // because we will not insert quantTransNode after this node in tflite_graph_8bit model if input data is float.
     // if quantTransNode is inserted after detection_postprocess node, there will be some errors
@@ -494,7 +500,7 @@ QuantParamCalcRegister *QuantParamCalcRegister::GetInstance() {
   return &instance;
 }
 
-QuantParamCalcer *QuantParamCalcRegister::GetQuantParamCalcer(schema::PrimitiveType opType) {
+std::shared_ptr<QuantParamCalcer> QuantParamCalcRegister::GetQuantParamCalcer(schema::PrimitiveType opType) {
   auto it = _registerMap.find(opType);
   if (it != _registerMap.end()) {
     return it->second;

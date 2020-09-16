@@ -14,28 +14,31 @@
  * limitations under the License.
  */
 
+#ifndef LITE_MINDSPORE_LITE_C_OPS_ELU_H_
+#define LITE_MINDSPORE_LITE_C_OPS_ELU_H_
+
 #include <vector>
 #include <set>
 #include <cmath>
 #include "ir/dtype/type_id.h"
 #include "src/ops/primitive_c.h"
-#ifdef PRIMITIVE_WRITEABLE
-#include "schema/inner/model_generated.h"
-#else
-#include "schema/model_generated.h"
-#endif
-
-#ifndef LITE_MINDSPORE_LITE_C_OPS_ELU_H_
-#define LITE_MINDSPORE_LITE_C_OPS_ELU_H_
 
 namespace mindspore {
 namespace lite {
 class Elu : public PrimitiveC {
  public:
-  explicit Elu(OriginPrimitive *primitive) : PrimitiveC(primitive) {}
-
-  float GetAlpha() const;
+#ifdef PRIMITIVE_WRITEABLE
+  MS_DECLARE_PARENT(Elu, PrimitiveC);
+  Elu() = default;
+  explicit Elu(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
   void SetAlpha(float alpha);
+  int UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) override;
+#else
+  Elu() = default;
+
+  int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
+#endif
+  float GetAlpha() const;
 };
 }  // namespace lite
 }  // namespace mindspore

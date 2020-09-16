@@ -14,31 +14,34 @@
  * limitations under the License.
  */
 
+#ifndef LITE_MINDSPORE_LITE_C_OPS_CAST_H_
+#define LITE_MINDSPORE_LITE_C_OPS_CAST_H_
+
 #include <vector>
 #include <set>
 #include <cmath>
 #include "ir/dtype/type_id.h"
 #include "src/ops/primitive_c.h"
-#ifdef PRIMITIVE_WRITEABLE
-#include "schema/inner/model_generated.h"
-#else
-#include "schema/model_generated.h"
-#endif
-
-#ifndef LITE_MINDSPORE_LITE_C_OPS_CAST_H_
-#define LITE_MINDSPORE_LITE_C_OPS_CAST_H_
 
 namespace mindspore {
 namespace lite {
 class Cast : public PrimitiveC {
  public:
-  explicit Cast(OriginPrimitive *primitive) : PrimitiveC(primitive) {}
-
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
-  int GetSrcT() const;
-  int GetDstT() const;
+#ifdef PRIMITIVE_WRITEABLE
+  MS_DECLARE_PARENT(Cast, PrimitiveC);
+  Cast() = default;
+  explicit Cast(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
   void SetSrcT(int src_t);
   void SetDstT(int dst_t);
+  int UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs);
+#else
+  Cast() = default;
+
+  int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
+#endif
+  int InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Tensor *> outputs_) override;
+  int GetSrcT() const;
+  int GetDstT() const;
 };
 }  // namespace lite
 }  // namespace mindspore

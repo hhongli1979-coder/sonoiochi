@@ -228,12 +228,6 @@ class MapOp : public ParallelOp {
   // Indices of the columns to process.
   std::vector<size_t> to_process_indices_;
 
-  // wait post used to perform the pausing logic in MapOp
-  WaitPost master_pause_wp_;
-
-  // count number of workers that have signaled master
-  std::atomic_int num_workers_paused_;
-
   // Private function for worker/thread to loop continuously. It comprises the main
   // logic of MapOp: getting the data from previous Op, validating user specified column names,
   // applying a list of TensorOps to each of the data, process the results and then
@@ -272,7 +266,7 @@ class MapOp : public ParallelOp {
   // Workers upon receiving the suspension token from master thread, increment an atomic count, the last worker
   // who does the increment wakes up the master.
   // @return - Status
-  Status PauseFromMaster() override;
+  Status WaitForWorkers() override;
 };
 }  // namespace dataset
 }  // namespace mindspore

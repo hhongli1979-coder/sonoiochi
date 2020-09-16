@@ -19,7 +19,6 @@
 
 #include <string>
 #include <unordered_map>
-#include "tools/common/node_util.h"
 #include "tools/converter/parser/tflite/tflite_node_parser.h"
 
 namespace mindspore {
@@ -47,4 +46,3 @@ class TfliteNodeRegister {
 }  // namespace mindspore
 
 #endif  // MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_TFLITE_NODE_PARSER_REGISTRY_H
-

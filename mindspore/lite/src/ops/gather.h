@@ -14,31 +14,33 @@
  * limitations under the License.
  */
 
+#ifndef LITE_MINDSPORE_LITE_C_OPS_GATHER_H_
+#define LITE_MINDSPORE_LITE_C_OPS_GATHER_H_
+
 #include <vector>
 #include <set>
 #include <cmath>
 #include "ir/dtype/type_id.h"
 #include "src/ops/primitive_c.h"
-#ifdef PRIMITIVE_WRITEABLE
-#include "schema/inner/model_generated.h"
-#else
-#include "schema/model_generated.h"
-#endif
-
-#ifndef LITE_MINDSPORE_LITE_C_OPS_GATHER_H_
-#define LITE_MINDSPORE_LITE_C_OPS_GATHER_H_
 
 namespace mindspore {
 namespace lite {
 class Gather : public PrimitiveC {
  public:
-  explicit Gather(OriginPrimitive *primitive) : PrimitiveC(primitive) {}
-
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
-  int GetAxis() const;
-  int GetBatchDims() const;
+#ifdef PRIMITIVE_WRITEABLE
+  MS_DECLARE_PARENT(Gather, PrimitiveC);
+  Gather() = default;
+  explicit Gather(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
   void SetAxis(int axis);
   void SetBatchDims(int batch_dims);
+#else
+  Gather() = default;
+
+  int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
+#endif
+  int InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Tensor *> outputs_) override;
+  int GetAxis() const;
+  int GetBatchDims() const;
 };
 }  // namespace lite
 }  // namespace mindspore

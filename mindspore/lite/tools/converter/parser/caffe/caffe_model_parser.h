@@ -14,14 +14,15 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_TOOLS_LITE_CONVERTER_PARSER_CAFFE_CAFFE_MODEL_PARSER_H_
-#define MINDSPORE_CCSRC_TOOLS_LITE_CONVERTER_PARSER_CAFFE_CAFFE_MODEL_PARSER_H_
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_CAFFE_CAFFE_MODEL_PARSER_H_
+#define MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_CAFFE_CAFFE_MODEL_PARSER_H_
 
 #include <string>
 #include <vector>
 #include <memory>
 #include <set>
-#include "mindspore/lite/tools/converter/model_parser.h"
+#include <unordered_map>
+#include "tools/converter/model_parser.h"
 #include "tools/converter/parser/caffe/caffe.pb.h"
 #include "tools/common/tensor_util.h"
 
@@ -33,12 +34,10 @@ class CaffeModelParser : public ModelParser {
 
   virtual ~CaffeModelParser();
 
-  MetaGraphT *Parse(const std::string &modelFile, const std::string &weightFile,
-                    const QuantType &quantType = QuantType_QUANT_NONE) override;
+  schema::MetaGraphT *ParseToFb(const std::string &modelFile, const std::string &weightFile,
+                                const QuantType &quantType = QuantType_QUANT_NONE) override;
 
  private:
-  void ConvertCaffeBatchNorm(MetaGraphT *meta_graphT);
-
   STATUS SetOpInputIdx(const caffe::LayerParameter &layer, schema::CNodeT *op, TensorCache *tensorCache);
 
   STATUS SetOpOutputIdx(const caffe::LayerParameter &layer, schema::CNodeT *op, TensorCache *tensorCache);
@@ -47,8 +46,7 @@ class CaffeModelParser : public ModelParser {
 
   STATUS SetAllTensors(const TensorCache &tensorCache, schema::MetaGraphT *subGraphDef);
 
-  STATUS SetGraphTensorIndex(const caffe::NetParameter &proto,
-                             TensorCache *tensorCache,
+  STATUS SetGraphTensorIndex(const caffe::NetParameter &proto, TensorCache *tensorCache,
                              schema::MetaGraphT *subGraphDef);
 
   STATUS ParseLayer(const caffe::NetParameter &proto, const caffe::NetParameter &weight, TensorCache *tensorCache,
@@ -57,9 +55,10 @@ class CaffeModelParser : public ModelParser {
   STATUS GetModelInput(const caffe::NetParameter &proto, TensorCache *tensorCache);
 
   static const std::set<std::string> skipedLayerType;
+
+  std::unordered_map<std::string, std::string> splitLayer;
 };
 }  // namespace lite
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_TOOLS_LITE_CONVERTER_PARSER_CAFFE_CAFFE_MODEL_PARSER_H_
-
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_CAFFE_CAFFE_MODEL_PARSER_H_

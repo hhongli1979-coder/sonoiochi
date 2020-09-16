@@ -14,39 +14,42 @@
  * limitations under the License.
  */
 
+#ifndef LITE_MINDSPORE_LITE_C_OPS_RESIZE_H_
+#define LITE_MINDSPORE_LITE_C_OPS_RESIZE_H_
+
 #include <vector>
 #include <set>
 #include <cmath>
 #include "ir/dtype/type_id.h"
 #include "src/ops/primitive_c.h"
-#ifdef PRIMITIVE_WRITEABLE
-#include "schema/inner/model_generated.h"
-#else
-#include "schema/model_generated.h"
-#endif
-
-#ifndef LITE_MINDSPORE_LITE_C_OPS_RESIZE_H_
-#define LITE_MINDSPORE_LITE_C_OPS_RESIZE_H_
 
 namespace mindspore {
 namespace lite {
 class Resize : public PrimitiveC {
  public:
-  explicit Resize(OriginPrimitive *primitive) : PrimitiveC(primitive) {}
-
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
-  int GetFormat() const;
-  int GetMethod() const;
-  long GetNewHeight() const;
-  long GetNewWidth() const;
-  bool GetAlignCorners() const;
-  bool GetPreserveAspectRatio() const;
+#ifdef PRIMITIVE_WRITEABLE
+  MS_DECLARE_PARENT(Resize, PrimitiveC);
+  Resize() = default;
+  explicit Resize(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
   void SetFormat(int format);
   void SetMethod(int method);
-  void SetNewHeight(long new_height);
-  void SetNewWidth(long new_width);
+  void SetNewHeight(int64_t new_height);
+  void SetNewWidth(int64_t new_width);
   void SetAlignCorners(bool align_corners);
   void SetPreserveAspectRatio(bool preserve_aspect_ratio);
+  int UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs);
+#else
+  Resize() = default;
+
+  int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
+#endif
+  int InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Tensor *> outputs_) override;
+  int GetFormat() const;
+  int GetMethod() const;
+  int64_t GetNewHeight() const;
+  int64_t GetNewWidth() const;
+  bool GetAlignCorners() const;
+  bool GetPreserveAspectRatio() const;
 };
 }  // namespace lite
 }  // namespace mindspore

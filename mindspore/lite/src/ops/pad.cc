@@ -19,34 +19,48 @@
 namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
-std::vector<int> Pad::GetPaddings() const { return this->primitive->value.AsPad()->paddings; }
-int Pad::GetPaddingMode() const { return this->primitive->value.AsPad()->paddingMode; }
-float Pad::GetConstantValue() const { return this->primitive->value.AsPad()->constantValue; }
+std::vector<int> Pad::GetPaddings() const { return this->primitive_->value.AsPad()->paddings; }
+int Pad::GetPaddingMode() const { return this->primitive_->value.AsPad()->paddingMode; }
+float Pad::GetConstantValue() const { return this->primitive_->value.AsPad()->constantValue; }
 
-void Pad::SetPaddings(const std::vector<int> &paddings) { this->primitive->value.AsPad()->paddings = paddings; }
-void Pad::SetPaddingMode(int padding_mode) { this->primitive->value.AsPad()->paddingMode = padding_mode; }
-void Pad::SetConstantValue(float constant_value) { this->primitive->value.AsPad()->constantValue = constant_value; }
+void Pad::SetPaddings(const std::vector<int> &paddings) { this->primitive_->value.AsPad()->paddings = paddings; }
+void Pad::SetPaddingMode(int padding_mode) {
+  this->primitive_->value.AsPad()->paddingMode = (schema::PaddingMode)padding_mode;
+}
+void Pad::SetConstantValue(float constant_value) { this->primitive_->value.AsPad()->constantValue = constant_value; }
 
 #else
 
 std::vector<int> Pad::GetPaddings() const {
-  auto fb_vector = this->primitive->value_as_Pad()->paddings();
+  auto fb_vector = this->primitive_->value_as_Pad()->paddings();
   return std::vector<int>(fb_vector->begin(), fb_vector->end());
 }
-int Pad::GetPaddingMode() const { return this->primitive->value_as_Pad()->paddingMode(); }
-float Pad::GetConstantValue() const { return this->primitive->value_as_Pad()->constantValue(); }
+int Pad::GetPaddingMode() const { return this->primitive_->value_as_Pad()->paddingMode(); }
+float Pad::GetConstantValue() const { return this->primitive_->value_as_Pad()->constantValue(); }
 
-void Pad::SetPaddings(const std::vector<int> &paddings) {}
-void Pad::SetPaddingMode(int padding_mode) {}
-void Pad::SetConstantValue(float constant_value) {}
+int Pad::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) {
+  MS_ASSERT(nullptr != primitive);
+  MS_ASSERT(nullptr != fbb);
+  auto attr = primitive->value_as_Pad();
+  if (attr == nullptr) {
+    MS_LOG(ERROR) << "value_as_Pad return nullptr";
+    return RET_ERROR;
+  }
+  std::vector<int32_t> paddings;
+  if (attr->paddings() != nullptr) {
+    for (int i = 0; i < static_cast<int>(attr->paddings()->size()); i++) {
+      paddings.push_back(attr->paddings()->data()[i]);
+    }
+  }
+  auto val_offset = schema::CreatePadDirect(*fbb, &paddings, attr->paddingMode(), attr->constantValue());
+  auto prim_offset = schema::CreatePrimitive(*fbb, schema::PrimitiveType_Pad, val_offset.o);
+  fbb->Finish(prim_offset);
+  return RET_OK;
+}
 #endif
-namespace {
-const size_t kPaddingsSize = 8;
-const size_t kInputRank = 4;
-}  // namespace
-int Pad::InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) {
-  MS_ASSERT(this->primitive != nullptr);
-  if (this->primitive == nullptr) {
+int Pad::InferShape(std::vector<Tensor *> inputs, std::vector<Tensor *> outputs) {
+  MS_ASSERT(this->primitive_ != nullptr);
+  if (this->primitive_ == nullptr) {
     return RET_NULL_PTR;
   }
 
@@ -67,9 +81,9 @@ int Pad::InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Te
   }
   auto input_shape = input->shape();
   std::vector<int> output_shape;
-  MS_ASSERT(input->shape().size() <= kInputRank);
+  MS_ASSERT(input->shape().size() <= 4);
   for (size_t i = 0; i < input_shape.size(); i++) {
-    auto paddings_index = i + kInputRank - input_shape.size();
+    auto paddings_index = i;
     auto shape = input_shape[i] + paddings[2 * paddings_index] + paddings[2 * paddings_index + 1];
     output_shape.push_back(shape);
   }

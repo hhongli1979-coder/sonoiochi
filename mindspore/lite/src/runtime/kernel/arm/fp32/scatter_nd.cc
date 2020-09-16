@@ -30,8 +30,6 @@ using mindspore::schema::PrimitiveType_ScatterND;
 
 namespace mindspore::kernel {
 namespace {
-constexpr int kScatterNDInputNum = 3;
-constexpr int kScatterNDOutputNum = 1;
 constexpr int kScatterShapeIndex = 0;
 constexpr int kScatterIndicesIndex = 1;
 constexpr int kScatterUpdateIndex = 2;
@@ -48,12 +46,12 @@ int ScatterNDCPUKernel::ReSize() {
   auto indices = in_tensors_.at(kScatterIndicesIndex);
   auto update = in_tensors_.at(kScatterUpdateIndex);
 
-  update_ptr_ = reinterpret_cast<float *>(update->Data());
-  output_ptr_ = reinterpret_cast<float *>(out_tensors_.at(0)->Data());
+  update_ptr_ = reinterpret_cast<float *>(update->MutableData());
+  output_ptr_ = reinterpret_cast<float *>(out_tensors_.at(0)->MutableData());
 
   // check indices shape
   auto shape_rank = shape->ElementsNum();
-  auto shape_data = reinterpret_cast<int *>(shape->Data());
+  auto shape_data = reinterpret_cast<int *>(shape->MutableData());
   auto indice_unit_rank = indices->shape().back();
   if (indice_unit_rank > shape_rank) {
     MS_LOG(ERROR) << "Value of last dimension of indices is greater than shape rank.";
@@ -68,7 +66,7 @@ int ScatterNDCPUKernel::ReSize() {
   // check consistency of the shape indices and shape
   auto update_rank = static_cast<int>(update->shape().size());
   auto indices_shape = indices->shape();
-  if (update_rank != indices->shape().size() - 1 + shape_rank - indice_unit_rank) {
+  if (update_rank != static_cast<int>(indices->shape().size() - 1 + shape_rank - indice_unit_rank)) {
     MS_LOG(ERROR) << "Update, shape rank and indices rank inconsistent.";
     return RET_ERROR;
   }
@@ -87,7 +85,6 @@ int ScatterNDCPUKernel::ReSize() {
       return RET_ERROR;
     }
   }
-  // todo check indeices out of range
   // for (size_t i = 0; i < static_cast<size_t>(indice_unit_rank); i++) {}
 
   // calculate unit_size_
@@ -110,7 +107,7 @@ int ScatterNDCPUKernel::ReSize() {
     num_unit_ *= update_shape[i];
   }
 
-  int *indices_ptr = reinterpret_cast<int *>(indices->Data());
+  int *indices_ptr = reinterpret_cast<int *>(indices->MutableData());
   for (int i = 0; i < num_unit_; i++) {
     int tmp_stride = 0;
     for (int j = 0; j < indice_unit_rank; j++) {
@@ -140,7 +137,7 @@ int ScatterNDCPUKernel::ScatterND(int task_id) {
   return RET_OK;
 }
 
-int ScatterNDRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+int ScatterNDRun(void *cdata, int task_id) {
   auto g_kernel = reinterpret_cast<ScatterNDCPUKernel *>(cdata);
   auto ret = g_kernel->ScatterND(task_id);
   if (ret != RET_OK) {
@@ -156,7 +153,7 @@ int ScatterNDCPUKernel::Run() {
     MS_LOG(ERROR) << "Prepare fail!ret: " << ret;
     return ret;
   }
-  ret = LiteBackendParallelLaunch(ScatterNDRun, this, thread_n_num_);
+  ret = ParallelLaunch(THREAD_POOL_DEFAULT, ScatterNDRun, this, thread_n_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ScatterND error error_code[" << ret << "]";
     return RET_ERROR;
@@ -165,10 +162,9 @@ int ScatterNDCPUKernel::Run() {
   return RET_OK;
 }
 
-kernel::LiteKernel *CpuScatterNDFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                                  const std::vector<lite::tensor::Tensor *> &outputs,
-                                                  OpParameter *opParameter, const lite::Context *ctx,
-                                                  const kernel::KernelKey &desc,
+kernel::LiteKernel *CpuScatterNDFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                                  const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
+                                                  const lite::Context *ctx, const kernel::KernelKey &desc,
                                                   const mindspore::lite::PrimitiveC *primitive) {
   MS_ASSERT(desc.type == schema::PrimitiveType_ScatterND);
   if (opParameter == nullptr) {

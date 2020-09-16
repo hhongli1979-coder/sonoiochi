@@ -18,8 +18,9 @@ Testing RandomSharpness op in DE
 import numpy as np
 import mindspore.dataset as ds
 import mindspore.dataset.engine as de
-import mindspore.dataset.transforms.vision.py_transforms as F
-import mindspore.dataset.transforms.vision.c_transforms as C
+import mindspore.dataset.transforms.py_transforms
+import mindspore.dataset.vision.py_transforms as F
+import mindspore.dataset.vision.c_transforms as C
 from mindspore import log as logger
 from util import visualize_list, visualize_one_channel_dataset, diff_mse, save_and_check_md5, \
     config_get_set_seed, config_get_set_num_parallel_workers
@@ -37,18 +38,17 @@ def test_random_sharpness_py(degrees=(0.7, 0.7), plot=False):
     logger.info("Test RandomSharpness python op")
 
     # Original Images
-    data = de.ImageFolderDatasetV2(dataset_dir=DATA_DIR, shuffle=False)
+    data = de.ImageFolderDataset(dataset_dir=DATA_DIR, shuffle=False)
 
-    transforms_original = F.ComposeOp([F.Decode(),
-                                       F.Resize((224, 224)),
-                                       F.ToTensor()])
+    transforms_original = mindspore.dataset.transforms.py_transforms.Compose([F.Decode(),
+                                                                              F.Resize((224, 224)),
+                                                                              F.ToTensor()])
 
-    ds_original = data.map(input_columns="image",
-                           operations=transforms_original())
+    ds_original = data.map(operations=transforms_original, input_columns="image")
 
     ds_original = ds_original.batch(512)
 
-    for idx, (image, _) in enumerate(ds_original):
+    for idx, (image, _) in enumerate(ds_original.create_tuple_iterator(output_numpy=True)):
         if idx == 0:
             images_original = np.transpose(image, (0, 2, 3, 1))
         else:
@@ -57,23 +57,22 @@ def test_random_sharpness_py(degrees=(0.7, 0.7), plot=False):
                                         axis=0)
 
     # Random Sharpness Adjusted Images
-    data = de.ImageFolderDatasetV2(dataset_dir=DATA_DIR, shuffle=False)
+    data = de.ImageFolderDataset(dataset_dir=DATA_DIR, shuffle=False)
 
     py_op = F.RandomSharpness()
     if degrees is not None:
         py_op = F.RandomSharpness(degrees)
 
-    transforms_random_sharpness = F.ComposeOp([F.Decode(),
-                                               F.Resize((224, 224)),
-                                               py_op,
-                                               F.ToTensor()])
+    transforms_random_sharpness = mindspore.dataset.transforms.py_transforms.Compose([F.Decode(),
+                                                                                      F.Resize((224, 224)),
+                                                                                      py_op,
+                                                                                      F.ToTensor()])
 
-    ds_random_sharpness = data.map(input_columns="image",
-                                   operations=transforms_random_sharpness())
+    ds_random_sharpness = data.map(operations=transforms_random_sharpness, input_columns="image")
 
     ds_random_sharpness = ds_random_sharpness.batch(512)
 
-    for idx, (image, _) in enumerate(ds_random_sharpness):
+    for idx, (image, _) in enumerate(ds_random_sharpness.create_tuple_iterator(output_numpy=True)):
         if idx == 0:
             images_random_sharpness = np.transpose(image, (0, 2, 3, 1))
         else:
@@ -103,14 +102,14 @@ def test_random_sharpness_py_md5():
     # define map operations
     transforms = [
         F.Decode(),
-        F.RandomSharpness((0.1, 1.9)),
+        F.RandomSharpness((20.0, 25.0)),
         F.ToTensor()
     ]
-    transform = F.ComposeOp(transforms)
+    transform = mindspore.dataset.transforms.py_transforms.Compose(transforms)
 
     #  Generate dataset
-    data = de.ImageFolderDatasetV2(dataset_dir=DATA_DIR, shuffle=False)
-    data = data.map(input_columns=["image"], operations=transform())
+    data = de.ImageFolderDataset(dataset_dir=DATA_DIR, shuffle=False)
+    data = data.map(operations=transform, input_columns=["image"])
 
     # check results with md5 comparison
     filename = "random_sharpness_py_01_result.npz"
@@ -129,17 +128,16 @@ def test_random_sharpness_c(degrees=(1.6, 1.6), plot=False):
     logger.info("Test RandomSharpness cpp op")
 
     # Original Images
-    data = de.ImageFolderDatasetV2(dataset_dir=DATA_DIR, shuffle=False)
+    data = de.ImageFolderDataset(dataset_dir=DATA_DIR, shuffle=False)
 
     transforms_original = [C.Decode(),
                            C.Resize((224, 224))]
 
-    ds_original = data.map(input_columns="image",
-                           operations=transforms_original)
+    ds_original = data.map(operations=transforms_original, input_columns="image")
 
     ds_original = ds_original.batch(512)
 
-    for idx, (image, _) in enumerate(ds_original):
+    for idx, (image, _) in enumerate(ds_original.create_tuple_iterator(output_numpy=True)):
         if idx == 0:
             images_original = image
         else:
@@ -148,7 +146,7 @@ def test_random_sharpness_c(degrees=(1.6, 1.6), plot=False):
                                         axis=0)
 
             # Random Sharpness Adjusted Images
-    data = de.ImageFolderDatasetV2(dataset_dir=DATA_DIR, shuffle=False)
+    data = de.ImageFolderDataset(dataset_dir=DATA_DIR, shuffle=False)
 
     c_op = C.RandomSharpness()
     if degrees is not None:
@@ -158,12 +156,11 @@ def test_random_sharpness_c(degrees=(1.6, 1.6), plot=False):
                                    C.Resize((224, 224)),
                                    c_op]
 
-    ds_random_sharpness = data.map(input_columns="image",
-                                   operations=transforms_random_sharpness)
+    ds_random_sharpness = data.map(operations=transforms_random_sharpness, input_columns="image")
 
     ds_random_sharpness = ds_random_sharpness.batch(512)
 
-    for idx, (image, _) in enumerate(ds_random_sharpness):
+    for idx, (image, _) in enumerate(ds_random_sharpness.create_tuple_iterator(output_numpy=True)):
         if idx == 0:
             images_random_sharpness = image
         else:
@@ -193,12 +190,12 @@ def test_random_sharpness_c_md5():
     # define map operations
     transforms = [
         C.Decode(),
-        C.RandomSharpness((0.1, 1.9))
+        C.RandomSharpness((10.0, 15.0))
     ]
 
     #  Generate dataset
-    data = de.ImageFolderDatasetV2(dataset_dir=DATA_DIR, shuffle=False)
-    data = data.map(input_columns=["image"], operations=transforms)
+    data = de.ImageFolderDataset(dataset_dir=DATA_DIR, shuffle=False)
+    data = data.map(operations=transforms, input_columns=["image"])
 
     # check results with md5 comparison
     filename = "random_sharpness_cpp_01_result.npz"
@@ -216,24 +213,21 @@ def test_random_sharpness_c_py(degrees=(1.0, 1.0), plot=False):
     logger.info("Test RandomSharpness C and python Op")
 
     # RandomSharpness Images
-    data = de.ImageFolderDatasetV2(dataset_dir=DATA_DIR, shuffle=False)
-    data = data.map(input_columns=["image"],
-                    operations=[C.Decode(),
-                                C.Resize((200, 300))])
+    data = de.ImageFolderDataset(dataset_dir=DATA_DIR, shuffle=False)
+    data = data.map(operations=[C.Decode(), C.Resize((200, 300))], input_columns=["image"])
 
     python_op = F.RandomSharpness(degrees)
     c_op = C.RandomSharpness(degrees)
 
-    transforms_op = F.ComposeOp([lambda img: F.ToPIL()(img.astype(np.uint8)),
-                                 python_op,
-                                 np.array])()
+    transforms_op = mindspore.dataset.transforms.py_transforms.Compose([lambda img: F.ToPIL()(img.astype(np.uint8)),
+                                                                        python_op,
+                                                                        np.array])
 
-    ds_random_sharpness_py = data.map(input_columns="image",
-                                      operations=transforms_op)
+    ds_random_sharpness_py = data.map(operations=transforms_op, input_columns="image")
 
     ds_random_sharpness_py = ds_random_sharpness_py.batch(512)
 
-    for idx, (image, _) in enumerate(ds_random_sharpness_py):
+    for idx, (image, _) in enumerate(ds_random_sharpness_py.create_tuple_iterator(output_numpy=True)):
         if idx == 0:
             images_random_sharpness_py = image
 
@@ -242,17 +236,14 @@ def test_random_sharpness_c_py(degrees=(1.0, 1.0), plot=False):
                                                    image,
                                                    axis=0)
 
-    data = de.ImageFolderDatasetV2(dataset_dir=DATA_DIR, shuffle=False)
-    data = data.map(input_columns=["image"],
-                    operations=[C.Decode(),
-                                C.Resize((200, 300))])
+    data = de.ImageFolderDataset(dataset_dir=DATA_DIR, shuffle=False)
+    data = data.map(operations=[C.Decode(), C.Resize((200, 300))], input_columns=["image"])
 
-    ds_images_random_sharpness_c = data.map(input_columns="image",
-                                            operations=c_op)
+    ds_images_random_sharpness_c = data.map(operations=c_op, input_columns="image")
 
     ds_images_random_sharpness_c = ds_images_random_sharpness_c.batch(512)
 
-    for idx, (image, _) in enumerate(ds_images_random_sharpness_c):
+    for idx, (image, _) in enumerate(ds_images_random_sharpness_c.create_tuple_iterator(output_numpy=True)):
         if idx == 0:
             images_random_sharpness_c = image
 
@@ -281,7 +272,7 @@ def test_random_sharpness_one_channel_c(degrees=(1.4, 1.4), plot=False):
         c_op = C.RandomSharpness(degrees)
     # RandomSharpness Images
     data = de.MnistDataset(dataset_dir=MNIST_DATA_DIR, num_samples=2, shuffle=False)
-    ds_random_sharpness_c = data.map(input_columns="image", operations=c_op)
+    ds_random_sharpness_c = data.map(operations=c_op, input_columns="image")
     # Original images
     data = de.MnistDataset(dataset_dir=MNIST_DATA_DIR, num_samples=2, shuffle=False)
 
@@ -291,9 +282,9 @@ def test_random_sharpness_one_channel_c(degrees=(1.4, 1.4), plot=False):
     for _, (data_orig, data_trans) in enumerate(zip(data, ds_random_sharpness_c)):
         image_orig, label_orig = data_orig
         image_trans, _ = data_trans
-        images.append(image_orig)
-        labels.append(label_orig)
-        images_trans.append(image_trans)
+        images.append(image_orig.asnumpy())
+        labels.append(label_orig.asnumpy())
+        images_trans.append(image_trans.asnumpy())
 
     if plot:
         visualize_one_channel_dataset(images, images_trans, labels)
@@ -305,31 +296,25 @@ def test_random_sharpness_invalid_params():
     """
     logger.info("Test RandomSharpness with invalid input parameters.")
     try:
-        data = de.ImageFolderDatasetV2(dataset_dir=DATA_DIR, shuffle=False)
-        data = data.map(input_columns=["image"],
-                        operations=[C.Decode(),
-                                    C.Resize((224, 224)),
-                                    C.RandomSharpness(10)])
+        data = de.ImageFolderDataset(dataset_dir=DATA_DIR, shuffle=False)
+        data = data.map(operations=[C.Decode(), C.Resize((224, 224)),
+                                    C.RandomSharpness(10)], input_columns=["image"])
     except TypeError as error:
         logger.info("Got an exception in DE: {}".format(str(error)))
         assert "tuple" in str(error)
 
     try:
-        data = de.ImageFolderDatasetV2(dataset_dir=DATA_DIR, shuffle=False)
-        data = data.map(input_columns=["image"],
-                        operations=[C.Decode(),
-                                    C.Resize((224, 224)),
-                                    C.RandomSharpness((-10, 10))])
+        data = de.ImageFolderDataset(dataset_dir=DATA_DIR, shuffle=False)
+        data = data.map(operations=[C.Decode(), C.Resize((224, 224)),
+                                    C.RandomSharpness((-10, 10))], input_columns=["image"])
     except ValueError as error:
         logger.info("Got an exception in DE: {}".format(str(error)))
         assert "interval" in str(error)
 
     try:
-        data = de.ImageFolderDatasetV2(dataset_dir=DATA_DIR, shuffle=False)
-        data = data.map(input_columns=["image"],
-                        operations=[C.Decode(),
-                                    C.Resize((224, 224)),
-                                    C.RandomSharpness((10, 5))])
+        data = de.ImageFolderDataset(dataset_dir=DATA_DIR, shuffle=False)
+        data = data.map(operations=[C.Decode(), C.Resize((224, 224)),
+                                    C.RandomSharpness((10, 5))], input_columns=["image"])
     except ValueError as error:
         logger.info("Got an exception in DE: {}".format(str(error)))
         assert "(min,max)" in str(error)
@@ -337,14 +322,18 @@ def test_random_sharpness_invalid_params():
 
 if __name__ == "__main__":
     test_random_sharpness_py(plot=True)
-    test_random_sharpness_py(None, plot=True)  # test with default values
+    test_random_sharpness_py(None, plot=True)  # Test with default values
+    test_random_sharpness_py(degrees=(20.0, 25.0),
+                             plot=True)  # Test with degree values that show more obvious transformation
     test_random_sharpness_py_md5()
     test_random_sharpness_c(plot=True)
     test_random_sharpness_c(None, plot=True)  # test with default values
+    test_random_sharpness_c(degrees=[10, 15],
+                            plot=True)  # Test with degrees values that show more obvious transformation
     test_random_sharpness_c_md5()
     test_random_sharpness_c_py(degrees=[1.5, 1.5], plot=True)
     test_random_sharpness_c_py(degrees=[1, 1], plot=True)
     test_random_sharpness_c_py(degrees=[10, 10], plot=True)
     test_random_sharpness_one_channel_c(degrees=[1.7, 1.7], plot=True)
-    test_random_sharpness_one_channel_c(degrees=None, plot=True)  # test with default values
+    test_random_sharpness_one_channel_c(degrees=None, plot=True)  # Test with default values
     test_random_sharpness_invalid_params()

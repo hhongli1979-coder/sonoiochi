@@ -19,24 +19,41 @@
 namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
-std::vector<bool> Where::GetCondition() const { return this->primitive->value.AsWhere()->condition; }
+std::vector<bool> Where::GetCondition() const { return this->primitive_->value.AsWhere()->condition; }
 
 void Where::SetCondition(const std::vector<bool> &condition) {
-  this->primitive->value.AsWhere()->condition = condition;
+  this->primitive_->value.AsWhere()->condition = condition;
 }
 
 #else
 
 std::vector<bool> Where::GetCondition() const {
-  auto fb_vector = this->primitive->value_as_Where()->condition();
+  auto fb_vector = this->primitive_->value_as_Where()->condition();
   return std::vector<bool>(fb_vector->begin(), fb_vector->end());
 }
-
-void Where::SetCondition(const std::vector<bool> &condition) {}
+int Where::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) {
+  MS_ASSERT(nullptr != primitive);
+  MS_ASSERT(nullptr != fbb);
+  auto attr = primitive->value_as_Where();
+  if (attr == nullptr) {
+    MS_LOG(ERROR) << "value_as_Where return nullptr";
+    return RET_ERROR;
+  }
+  std::vector<uint8_t> condition;
+  if (attr->condition() != nullptr) {
+    for (int i = 0; i < static_cast<int>(attr->condition()->size()); i++) {
+      condition.push_back(attr->condition()->data()[i]);
+    }
+  }
+  auto val_offset = schema::CreateWhereDirect(*fbb, &condition);
+  auto prim_offset = schema::CreatePrimitive(*fbb, schema::PrimitiveType_Where, val_offset.o);
+  fbb->Finish(prim_offset);
+  return RET_OK;
+}
 #endif
 
-int Where::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) {
-  MS_ASSERT(this->primitive != nullptr);
+int Where::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outputs_) {
+  MS_ASSERT(this->primitive_ != nullptr);
   auto input = inputs_.front();
   MS_ASSERT(input != nullptr);
   auto output = outputs_.front();

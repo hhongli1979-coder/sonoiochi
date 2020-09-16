@@ -14,33 +14,36 @@
  * limitations under the License.
  */
 
+#ifndef LITE_MINDSPORE_LITE_C_OPS_STACK_H_
+#define LITE_MINDSPORE_LITE_C_OPS_STACK_H_
+
 #include <vector>
 #include <set>
 #include <cmath>
+#include <memory>
 #include "ir/dtype/type_id.h"
 #include "src/ops/primitive_c.h"
-#ifdef PRIMITIVE_WRITEABLE
-#include "schema/inner/model_generated.h"
-#else
-#include "schema/model_generated.h"
-#endif
-
-#ifndef LITE_MINDSPORE_LITE_C_OPS_STACK_H_
-#define LITE_MINDSPORE_LITE_C_OPS_STACK_H_
 
 namespace mindspore {
 namespace lite {
 class Stack : public PrimitiveC {
  public:
-  explicit Stack(OriginPrimitive *primitive) : PrimitiveC(primitive) {}
-
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
-  int GetAxis() const;
-  int GetN() const;
-  std::vector<int> GetIsScale() const;
+#ifdef PRIMITIVE_WRITEABLE
+  MS_DECLARE_PARENT(Stack, PrimitiveC);
+  Stack() = default;
+  explicit Stack(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
   void SetAxis(int axis);
   void SetN(int n);
   void SetIsScale(const std::vector<int> &is_scale);
+#else
+  Stack() = default;
+
+  int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
+#endif
+  int InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Tensor *> outputs_) override;
+  int GetAxis() const;
+  int GetN() const;
+  std::vector<int> GetIsScale() const;
 };
 }  // namespace lite
 }  // namespace mindspore

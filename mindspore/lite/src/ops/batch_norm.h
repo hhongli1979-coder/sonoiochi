@@ -14,28 +14,31 @@
  * limitations under the License.
  */
 
+#ifndef LITE_MINDSPORE_LITE_C_OPS_BATCH_NORM_H_
+#define LITE_MINDSPORE_LITE_C_OPS_BATCH_NORM_H_
+
 #include <vector>
 #include <set>
 #include <cmath>
 #include "ir/dtype/type_id.h"
 #include "src/ops/primitive_c.h"
-#ifdef PRIMITIVE_WRITEABLE
-#include "schema/inner/model_generated.h"
-#else
-#include "schema/model_generated.h"
-#endif
-
-#ifndef LITE_MINDSPORE_LITE_C_OPS_BATCH_NORM_H_
-#define LITE_MINDSPORE_LITE_C_OPS_BATCH_NORM_H_
 
 namespace mindspore {
 namespace lite {
 class BatchNorm : public PrimitiveC {
  public:
-  explicit BatchNorm(OriginPrimitive *primitive) : PrimitiveC(primitive) {}
-
-  float GetEpsilon() const;
+#ifdef PRIMITIVE_WRITEABLE
+  MS_DECLARE_PARENT(BatchNorm, PrimitiveC);
+  BatchNorm() = default;
+  explicit BatchNorm(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
+  int UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) override;
   void SetEpsilon(float epsilon);
+#else
+  BatchNorm() = default;
+
+  int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
+#endif
+  float GetEpsilon() const;
 };
 }  // namespace lite
 }  // namespace mindspore

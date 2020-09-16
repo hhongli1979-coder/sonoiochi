@@ -15,6 +15,8 @@
  */
 
 #include "debug/draw.h"
+
+#include <algorithm>
 #include <iostream>
 #include <iterator>
 #include <vector>
@@ -25,6 +27,7 @@
 #include "ir/graph_utils.h"
 #include "utils/utils.h"
 #include "frontend/operator/composite/composite.h"
+#include "pipeline/jit/parse/resolve.h"
 #include "ir/tensor.h"
 
 namespace mindspore {

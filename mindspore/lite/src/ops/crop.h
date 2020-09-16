@@ -14,31 +14,34 @@
  * limitations under the License.
  */
 
+#ifndef LITE_MINDSPORE_LITE_C_OPS_CROP_H_
+#define LITE_MINDSPORE_LITE_C_OPS_CROP_H_
+
 #include <vector>
 #include <set>
 #include <cmath>
+#include <memory>
 #include "ir/dtype/type_id.h"
 #include "src/ops/primitive_c.h"
-#ifdef PRIMITIVE_WRITEABLE
-#include "schema/inner/model_generated.h"
-#else
-#include "schema/model_generated.h"
-#endif
-
-#ifndef LITE_MINDSPORE_LITE_C_OPS_CROP_H_
-#define LITE_MINDSPORE_LITE_C_OPS_CROP_H_
 
 namespace mindspore {
 namespace lite {
 class Crop : public PrimitiveC {
  public:
-  explicit Crop(OriginPrimitive *primitive) : PrimitiveC(primitive) {}
+#ifdef PRIMITIVE_WRITEABLE
+  MS_DECLARE_PARENT(Crop, PrimitiveC);
+  Crop() = default;
+  explicit Crop(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
+  void SetAxis(int64_t axis);
+  void SetOffsets(const std::vector<int64_t> &offsets);
+#else
+  Crop() = default;
 
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
-  long GetAxis() const;
-  std::vector<long> GetOffsets() const;
-  void SetAxis(long axis);
-  void SetOffsets(const std::vector<long> &offsets);
+  int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
+#endif
+  int InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Tensor *> outputs_) override;
+  int64_t GetAxis() const;
+  std::vector<int64_t> GetOffsets() const;
 };
 }  // namespace lite
 }  // namespace mindspore

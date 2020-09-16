@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "mindspore/lite/tools/converter/parser/caffe/caffe_inspector.h"
+#include "tools/converter/parser/caffe/caffe_inspector.h"
 #include "utils/log_adapter.h"
 
 namespace mindspore {
@@ -32,13 +32,14 @@ STATUS CaffeInspector::InspectModel(const caffe::NetParameter &proto) {
   SetTopsAndBottoms();
 
   FindInputAndOutput();
+
   return RET_OK;
 }
 
 STATUS CaffeInspector::ParseInput() {
   if (net.input_size() > 0) {
     MS_LOG(INFO) << "This net exist input.";
-    for (size_t i = 0; i < net.input_size(); i++) {
+    for (int i = 0; i < net.input_size(); i++) {
       graphInput.insert(net.input(i));
     }
   }
@@ -79,4 +80,3 @@ STATUS CaffeInspector::SetTopsAndBottoms() {
 }
 }  // namespace lite
 }  // namespace mindspore
-

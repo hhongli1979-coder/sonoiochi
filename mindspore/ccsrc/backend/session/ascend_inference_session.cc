@@ -24,7 +24,6 @@
 #include "utils/ms_utils.h"
 #include "common/trans.h"
 #include "utils/config_manager.h"
-#include "utils/base_ref_extends.h"
 
 namespace mindspore {
 namespace session {
@@ -149,7 +148,10 @@ bool AscendInferenceSession::CompareInput(const tensor::TensorPtr &input, const 
   vector<size_t> trans_input;
   (void)std::transform(input_shape.begin(), input_shape.end(), std::back_inserter(trans_input),
                        [](const int dim) { return static_cast<size_t>(dim); });
-  if (trans_input != parameter_shape) {
+  auto is_scalar_shape = [](const vector<size_t> &shape) {
+    return shape.empty() || (shape.size() == 1 && shape[0] == 1);
+  };
+  if ((!is_scalar_shape(trans_input) || !is_scalar_shape(parameter_shape)) && (trans_input != parameter_shape)) {
     MS_LOG(ERROR) << "Input shape is inconsistent. The actual shape is " << PrintInputShape(trans_input)
                   << ", but the parameter shape is " << PrintInputShape(parameter_shape)
                   << ". parameter : " << parameter->DebugString();
@@ -236,6 +238,5 @@ void AscendInferenceSession::GetModelInputsInfo(uint32_t graph_id, std::vector<t
     }
   }
 }
-
 }  // namespace session
 }  // namespace mindspore

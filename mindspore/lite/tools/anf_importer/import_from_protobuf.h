@@ -42,47 +42,16 @@ class AnfImporterFromProtobuf : public AnfImporter {
   int Import(const schema::QuantType &quantType = schema::QuantType_QUANT_NONE) override;
 
  private:
-  int ConverterConstTensor() override{ return RET_ERROR; };
-  int ConverterCNode() override{ return RET_ERROR; };
-  int AddReturnCNode() override{ return RET_ERROR; };
-  bool ParseModelConfigureInfo(const onnx::ModelProto &model_proto);
-  bool BuildFuncGraph(const FuncGraphPtr &outputFuncGraph, const onnx::GraphProto &importProto,
+  int ConverterConstTensor() override { return RET_ERROR; };
+  int ConverterCNode() override { return RET_ERROR; };
+  int AddReturnCNode() override { return RET_ERROR; };
+  int ParseModelConfigureInfo(const onnx::ModelProto &model_proto);
+  int BuildFuncGraph(const FuncGraphPtr &outputFuncGraph, const onnx::GraphProto &importProto,
                       const schema::QuantType &quantType);
-#if 0
-  bool ImportParametersForGraph(const FuncGraphPtr &outputFuncGraph,
-                                const onnx::GraphProto &importProto);
-  bool ImportNodesForGraph(const FuncGraphPtr &outputFuncGraph,
-                           const onnx::GraphProto &importProto);
-  bool BuildParameterForFuncGraph(const ParameterPtr &node,
-                                  const onnx::ValueInfoProto &value_proto);
-  CNodePtr BuildCNodeForFuncGraph(const FuncGraphPtr &outputFuncGraph,
-                                  const onnx::NodeProto &node_proto);
-  bool BuildReturnForFuncGraph(const FuncGraphPtr &outputFuncGraph,
-                               const onnx::GraphProto &importProto,
-                               const CNodePtr &cnode_ptr);
-  bool GetAttrValueForCNode(const PrimitivePtr &prim,
-                            const onnx::AttributeProto &attr_proto);
-  bool ObtainCNodeAttrInTypeForm(const PrimitivePtr &prim,
-                                 const std::string &attr_name,
-                                 const onnx::TensorProto &attr_tensor);
-  ValuePtr ObtainCNodeAttrInScalarForm(const onnx::TensorProto &attr_tensor);
-  bool ObtainCNodeAttrInTensorForm(const PrimitivePtr &prim,
-                                   const std::string &attr_name,
-                                   const onnx::TensorProto &attr_tensor);
-  bool BuildValueNodeForFuncGraph(const onnx::NodeProto &node_proto);
-  bool ObtainValueNodeInTensorForm(const std::string &value_node_name,
-                                   const onnx::TensorProto &attr_tensor);
-  bool GetAttrValueForValueNode(const std::string &value_node_name,
-                                const onnx::AttributeProto &attr_tensor);
-  bool ObtainValueNodeInTypeForm(const std::string &value_node_name,
-                                 const onnx::TensorProto &attr_tensor);
-  std::unordered_map<std::string, abstract::AbstractTensorPtr>
-          GetAbstractForCNode(const onnx::AttributeProto &attr_proto);
-#else
-  bool ImportParametersForGraph(const FuncGraphPtr &outputFuncGraph, const onnx::GraphProto &importProto);
-  bool ImportNodesForGraph(const FuncGraphPtr &outputFuncGraph, const onnx::GraphProto &importProto,
+  int ImportParametersForGraph(const FuncGraphPtr &outputFuncGraph, const onnx::GraphProto &importProto);
+  int ImportNodesForGraph(const FuncGraphPtr &outputFuncGraph, const onnx::GraphProto &importProto,
                            const schema::QuantType &quantType);
-  bool BuildParameterForFuncGraph(const ParameterPtr &node, const onnx::ValueInfoProto &value_proto);
+  int BuildParameterForFuncGraph(const ParameterPtr &node, const onnx::ValueInfoProto &value_proto);
   CNodePtr BuildCNodeForFuncGraph(const FuncGraphPtr &outputFuncGraph, const onnx::NodeProto &node_proto,
                                   const schema::QuantType &quantType);
   bool BuildReturnForFuncGraph(const FuncGraphPtr &outputFuncGraph, const onnx::GraphProto &importProto,
@@ -90,20 +59,15 @@ class AnfImporterFromProtobuf : public AnfImporter {
   bool GetAttrValueForCNode(const PrimitivePtr &prim, const onnx::AttributeProto &attr_proto);
   bool ObtainCNodeAttrInTypeForm(const PrimitivePtr &prim, const std::string &attr_name,
                                  const onnx::TensorProto &attr_tensor);
-  bool ObtainCNodeAttrInScalarForm(const PrimitivePtr &prim, const std::string &attr_name,
-                                   const onnx::TensorProto &attr_tensor);
+  ValuePtr ObtainCNodeAttrInScalarForm(const onnx::TensorProto &attr_tensor);
   bool ObtainCNodeAttrInTensorForm(const PrimitivePtr &prim, const std::string &attr_name,
                                    const onnx::TensorProto &attr_tensor);
   bool BuildValueNodeForFuncGraph(const onnx::NodeProto &node_proto);
   bool ObtainValueNodeInTensorForm(const string &value_node_name, const onnx::TensorProto &attr_tensor);
-
-  bool ObtainValueNodeInScalarForm(const string &value_node_name, const onnx::TensorProto &attr_tensor);
-  bool GetAttrValueForValueNode(const string &ref_attr_name, const std::string &value_node_name,
-                                const onnx::TensorProto &attr_tensor);
+  bool GetAttrValueForValueNode(const std::string &value_node_name, const onnx::AttributeProto &attr_proto);
   bool ObtainValueNodeInTypeForm(const string &value_node_name, const onnx::TensorProto &attr_tensor);
-  abstract::AbstractTensorPtr GetAbstractForCNode(const onnx::AttributeProto &attr_proto);
-
-#endif
+  std::unordered_map<std::string, abstract::AbstractTensorPtr> GetAbstractForCNode(
+    const onnx::AttributeProto &attr_proto);
 
  private:
   std::string producer_name_;

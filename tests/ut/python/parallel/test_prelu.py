@@ -24,6 +24,9 @@ from mindspore.ops import operations as P
 from tests.ut.python.ops.test_math_ops import VirtualLoss
 
 
+grad_all = C.GradOperation(get_all=True)
+
+
 class NetWithLoss(nn.Cell):
     def __init__(self, network):
         super(NetWithLoss, self).__init__()
@@ -41,7 +44,7 @@ class GradWrap(nn.Cell):
         self.network = network
 
     def construct(self, x, y):
-        return C.grad_all(self.network)(x, y)
+        return grad_all(self.network)(x, y)
 
 
 def compile_net(net, x, y):
@@ -87,7 +90,7 @@ def test_prelu_parallel_success1():
     class Net(nn.Cell):
         def __init__(self, strategy):
             super().__init__()
-            self.prelu = P.PReLU().set_strategy(strategy)
+            self.prelu = P.PReLU().shard(strategy)
 
         def construct(self, x, y):
             out = self.prelu(x, y)
@@ -107,7 +110,7 @@ def test_prelu_parallel_success2():
     class Net(nn.Cell):
         def __init__(self, strategy):
             super().__init__()
-            self.prelu = P.PReLU().set_strategy(strategy)
+            self.prelu = P.PReLU().shard(strategy)
 
         def construct(self, x, y):
             out = self.prelu(x, y)
@@ -140,13 +143,13 @@ def test_prelu_parallel_success3():
             self.network = network
 
         def construct(self, x, y, w):
-            return C.grad_all(self.network)(x, y, w)
+            return grad_all(self.network)(x, y, w)
 
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2):
             super().__init__()
-            self.matmul = P.MatMul().set_strategy(strategy1)
-            self.prelu = P.PReLU().set_strategy(strategy2)
+            self.matmul = P.MatMul().shard(strategy1)
+            self.prelu = P.PReLU().shard(strategy2)
 
         def construct(self, x, y, w):
             out = self.matmul(x, y)
@@ -170,7 +173,7 @@ def test_prelu_parallel_success4():
     class Net(nn.Cell):
         def __init__(self, strategy):
             super().__init__()
-            self.prelu = P.PReLU().set_strategy(strategy)
+            self.prelu = P.PReLU().shard(strategy)
 
         def construct(self, x, y):
             out = self.prelu(x, y)
@@ -190,7 +193,7 @@ def test_prelu_parallel_success5():
     class Net(nn.Cell):
         def __init__(self, strategy):
             super().__init__()
-            self.prelu = P.PReLU().set_strategy(strategy)
+            self.prelu = P.PReLU().shard(strategy)
 
         def construct(self, x, y):
             out = self.prelu(x, y)

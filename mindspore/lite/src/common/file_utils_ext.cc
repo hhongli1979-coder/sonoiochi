@@ -21,7 +21,7 @@
 
 namespace mindspore {
 namespace lite {
-static int CompareOutputRelativeData(float *output_data, float *correct_data, int data_size) {
+static float CompareOutputRelativeData(float *output_data, float *correct_data, int data_size) {
   float error = 0;
 
   // relative error
@@ -35,19 +35,29 @@ static int CompareOutputRelativeData(float *output_data, float *correct_data, in
     diffSum += diff;
   }
   error = diffSum / sum;
-  if (error > 1e-4) {
-    std::cout << "has accuracy error!\n" << error << "\n";
-    return 1;
-  }
-  return 0;
+  return error;
 }
 
 int CompareRelativeOutput(float *output_data, std::string file_path) {
   size_t output_size;
   auto ground_truth = reinterpret_cast<float *>(mindspore::lite::ReadFile(file_path.c_str(), &output_size));
   size_t output_num = output_size / sizeof(float);
-  std::cout << "output num : " << output_num << "\n";
-  return CompareOutputRelativeData(output_data, ground_truth, output_num);
+  int error = CompareOutputRelativeData(output_data, ground_truth, output_num);
+  delete [] ground_truth;
+  if (error > 1e-4) {
+    return 1;
+  }
+  return 0;
+}
+
+float RelativeOutputError(float *output_data, std::string file_path) {
+  size_t output_size;
+  auto ground_truth = reinterpret_cast<float *>(mindspore::lite::ReadFile(file_path.c_str(), &output_size));
+  size_t output_num = output_size / sizeof(float);
+  float error = CompareOutputRelativeData(output_data, ground_truth, output_num);
+  delete [] ground_truth;
+  return error;
 }
 }  // namespace lite
 }  // namespace mindspore
+

@@ -18,7 +18,7 @@ Testing RandomSolarizeOp op in DE
 import pytest
 import mindspore.dataset as ds
 import mindspore.dataset.engine as de
-import mindspore.dataset.transforms.vision.c_transforms as vision
+import mindspore.dataset.vision.c_transforms as vision
 from mindspore import log as logger
 from util import visualize_list, save_and_check_md5, config_get_set_seed, config_get_set_num_parallel_workers, \
     visualize_one_channel_dataset
@@ -48,12 +48,12 @@ def test_random_solarize_op(threshold=(10, 150), plot=False, run_golden=True):
     else:
         solarize_op = vision.RandomSolarize(threshold)
 
-    data1 = data1.map(input_columns=["image"], operations=decode_op)
-    data1 = data1.map(input_columns=["image"], operations=solarize_op)
+    data1 = data1.map(operations=decode_op, input_columns=["image"])
+    data1 = data1.map(operations=solarize_op, input_columns=["image"])
 
     # Second dataset
     data2 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
-    data2 = data2.map(input_columns=["image"], operations=decode_op)
+    data2 = data2.map(operations=decode_op, input_columns=["image"])
 
     if run_golden:
         filename = "random_solarize_01_result.npz"
@@ -62,7 +62,8 @@ def test_random_solarize_op(threshold=(10, 150), plot=False, run_golden=True):
     image_solarized = []
     image = []
 
-    for item1, item2 in zip(data1.create_dict_iterator(), data2.create_dict_iterator()):
+    for item1, item2 in zip(data1.create_dict_iterator(num_epochs=1, output_numpy=True),
+                            data2.create_dict_iterator(num_epochs=1, output_numpy=True)):
         image_solarized.append(item1["image"].copy())
         image.append(item2["image"].copy())
     if plot:
@@ -79,7 +80,7 @@ def test_random_solarize_mnist(plot=False, run_golden=True):
 
     mnist_1 = de.MnistDataset(dataset_dir=MNIST_DATA_DIR, num_samples=2, shuffle=False)
     mnist_2 = de.MnistDataset(dataset_dir=MNIST_DATA_DIR, num_samples=2, shuffle=False)
-    mnist_2 = mnist_2.map(input_columns="image", operations=vision.RandomSolarize((0, 255)))
+    mnist_2 = mnist_2.map(operations=vision.RandomSolarize((0, 255)), input_columns="image")
 
     images = []
     images_trans = []
@@ -88,9 +89,9 @@ def test_random_solarize_mnist(plot=False, run_golden=True):
     for _, (data_orig, data_trans) in enumerate(zip(mnist_1, mnist_2)):
         image_orig, label_orig = data_orig
         image_trans, _ = data_trans
-        images.append(image_orig)
-        labels.append(label_orig)
-        images_trans.append(image_trans)
+        images.append(image_orig.asnumpy())
+        labels.append(label_orig.asnumpy())
+        images_trans.append(image_trans.asnumpy())
 
     if plot:
         visualize_one_channel_dataset(images, images_trans, labels)

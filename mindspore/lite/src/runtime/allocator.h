@@ -41,6 +41,7 @@ class Allocator {
   virtual size_t GetTotalSize() { return 0; }
   virtual void Clear() {}
   static std::shared_ptr<Allocator> Create();
+  virtual void *Prepare(void *ptr) { return ptr; }
   std::string name;
 };
 
@@ -71,9 +72,8 @@ class DefaultAllocator : public Allocator {
   bool lockFlag = false;
 };
 
-#define MAX_MALLOC_SIZE 500 * 1024 * 1024
+#define MAX_MALLOC_SIZE (2000 * 1024 * 1024)
 
 }  // namespace mindspore::lite
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_ALLOCATOR_H_
-

@@ -19,12 +19,12 @@
 #include <vector>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include "runtime/device/kernel_runtime.h"
 #include "runtime/context.h"
 #include "framework/ge_runtime/davinci_model.h"
 #include "runtime/device/kernel_runtime_manager.h"
 #include "backend/session/session_basic.h"
-#include "debug/data_dump_parser.h"
 #include "runtime/device/ascend/dump/data_dumper.h"
 
 using ge::model_runner::TaskInfo;
@@ -38,12 +38,16 @@ class AscendKernelRuntime : public KernelRuntime {
   AscendKernelRuntime() = default;
   ~AscendKernelRuntime() override;
   bool Init() override;
-  bool DumpData(session::KernelGraph *graph, Debugger *debugger = nullptr) override;
   bool LoadData(session::KernelGraph *graph, Debugger *debugger) override;
-  bool GenTask(const session::KernelGraph *graph) override;
-  bool RunTask(const session::KernelGraph *graph) override;
-  bool LoadTask(const session::KernelGraph *graph) override;
-  void ClearGraphRuntimeResource(uint32_t graph_id) override;
+  bool GenTask(const session::KernelGraph *graph);
+  bool LoadTask(const session::KernelGraph *graph);
+  bool RunTask(const session::KernelGraph *graph);
+  bool Load(session::KernelGraph *graph, bool is_task_sink) override;
+  bool Run(session::KernelGraph *graph, bool is_task_sink, Debugger *debugger = nullptr) override;
+  void ClearGraphRuntimeResource(uint32_t graph_id, const std::vector<AnfNodePtr> &inputs,
+                                 const std::unordered_set<ValueNodePtr> &value_nodes,
+                                 const std::vector<CNodePtr> &execution_order) override;
+  void ClearGlobalIdleMem() override;
   bool SyncStream() override;
 
  protected:
@@ -57,6 +61,7 @@ class AscendKernelRuntime : public KernelRuntime {
   bool HcclInit();
   bool NeedDestroyHccl();
   bool DestroyHccl();
+  void SetContext();
 
   void ClearGraphModelMap();
   void ReleaseDeviceRes() override;

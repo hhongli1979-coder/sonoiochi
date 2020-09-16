@@ -19,7 +19,6 @@ import os
 import re
 import argparse
 import mindspore.common.dtype as mstype
-from mindspore import Tensor
 from mindspore import context
 from mindspore.train.model import Model
 from mindspore.train.callback import TimeMonitor
@@ -27,7 +26,7 @@ from mindspore.train.serialization import load_checkpoint, load_param_into_net
 from mindspore.nn.wrap.loss_scale import DynamicLossScaleUpdateCell
 from mindspore.nn.optim import AdamWeightDecay
 from mindspore import log as logger
-from src.dataset import create_tinybert_dataset
+from src.dataset import create_tinybert_dataset, DataType
 from src.utils import LossCallBack, ModelSaveCkpt, EvalCallBack, BertLearningRate
 from src.assessment_method import Accuracy
 from src.td_config import phase1_cfg, phase2_cfg, td_teacher_net_cfg, td_student_net_cfg
@@ -49,14 +48,18 @@ def parse_args():
     parser = argparse.ArgumentParser(description='tinybert task distill')
     parser.add_argument("--device_target", type=str, default="Ascend", choices=['Ascend', 'GPU'],
                         help='device where the code will be implemented. (Default: Ascend)')
-    parser.add_argument("--do_train", type=str, default="true", help="Do train task, default is true.")
-    parser.add_argument("--do_eval", type=str, default="true", help="Do eval task, default is true.")
+    parser.add_argument("--do_train", type=str, default="true", choices=["true", "false"],
+                        help="Do train task, default is true.")
+    parser.add_argument("--do_eval", type=str, default="true", choices=["true", "false"],
+                        help="Do eval task, default is true.")
     parser.add_argument("--td_phase1_epoch_size", type=int, default=10,
                         help="Epoch size for td phase 1, default is 10.")
     parser.add_argument("--td_phase2_epoch_size", type=int, default=3, help="Epoch size for td phase 2, default is 3.")
     parser.add_argument("--device_id", type=int, default=0, help="Device id, default is 0.")
-    parser.add_argument("--do_shuffle", type=str, default="true", help="Enable shuffle for dataset, default is true.")
-    parser.add_argument("--enable_data_sink", type=str, default="true", help="Enable data sink, default is true.")
+    parser.add_argument("--do_shuffle", type=str, default="true", choices=["true", "false"],
+                        help="Enable shuffle for dataset, default is true.")
+    parser.add_argument("--enable_data_sink", type=str, default="true", choices=["true", "false"],
+                        help="Enable data sink, default is true.")
     parser.add_argument("--save_ckpt_step", type=int, default=100, help="Enable data sink, default is true.")
     parser.add_argument("--max_ckpt_num", type=int, default=1, help="Enable data sink, default is true.")
     parser.add_argument("--data_sink_steps", type=int, default=1, help="Sink steps for each epoch, default is 1.")
@@ -68,7 +71,8 @@ def parse_args():
     parser.add_argument("--schema_dir", type=str, default="", help="Schema path, it is better to use absolute path")
     parser.add_argument("--task_name", type=str, default="", choices=["SST-2", "QNLI", "MNLI"],
                         help="The name of the task to train.")
-
+    parser.add_argument("--dataset_type", type=str, default="tfrecord",
+                        help="dataset type tfrecord/mindrecord, default is tfrecord")
     args = parser.parse_args()
     return args
 
@@ -119,9 +123,17 @@ def run_predistill():
 
     rank = 0
     device_num = 1
+
+    if args_opt.dataset_type == "tfrecord":
+        dataset_type = DataType.TFRECORD
+    elif args_opt.dataset_type == "mindrecord":
+        dataset_type = DataType.MINDRECORD
+    else:
+        raise Exception("dataset format is not supported yet")
     dataset = create_tinybert_dataset('td', td_teacher_net_cfg.batch_size,
                                       device_num, rank, args_opt.do_shuffle,
-                                      args_opt.train_data_dir, args_opt.schema_dir)
+                                      args_opt.train_data_dir, args_opt.schema_dir,
+                                      data_type=dataset_type)
 
     dataset_size = dataset.get_dataset_size()
     print('td1 dataset size: ', dataset_size)
@@ -269,7 +281,7 @@ def do_eval_standalone():
     for data in eval_dataset.create_dict_iterator():
         input_data = []
         for i in columns_list:
-            input_data.append(Tensor(data[i]))
+            input_data.append(data[i])
         input_ids, input_mask, token_type_id, label_ids = input_data
         logits = eval_model(input_ids, token_type_id, input_mask)
         callback.update(logits[3], label_ids)

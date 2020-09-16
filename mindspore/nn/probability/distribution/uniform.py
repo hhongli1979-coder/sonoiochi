@@ -17,72 +17,97 @@ from mindspore.ops import operations as P
 from mindspore.ops import composite as C
 from mindspore.common import dtype as mstype
 from .distribution import Distribution
-from ._utils.utils import convert_to_batch, check_greater, check_type, check_distribution_name,\
-                          raise_none_error
+from ._utils.utils import cast_to_tensor, check_greater, check_type, check_distribution_name,\
+    set_param_type
+from ._utils.custom_ops import exp_generic, log_generic
+
 
 class Uniform(Distribution):
     """
     Example class: Uniform Distribution.
 
     Args:
-        low (int, float, list, numpy.ndarray, Tensor, Parameter): lower bound of the distribution.
-        high (int, float, list, numpy.ndarray, Tensor, Parameter): upper bound of the distribution.
-        seed (int): seed to use in sampling. Default: 0.
-        dtype (mindspore.dtype): type of the distribution. Default: mstype.float32.
-        name (str): name of the distribution. Default: Uniform.
+        low (int, float, list, numpy.ndarray, Tensor, Parameter): The lower bound of the distribution.
+        high (int, float, list, numpy.ndarray, Tensor, Parameter): The upper bound of the distribution.
+        seed (int): The seed uses in sampling. The global seed is used if it is None. Default: None.
+        dtype (mindspore.dtype): The type of the event samples. Default: mstype.float32.
+        name (str): The name of the distribution. Default: 'Uniform'.
 
     Note:
-        low should be stricly less than high.
-        Dist_spec_args are high and low.
+        `low` should be stricly less than `high`.
+        `dist_spec_args` are `high` and `low`.
+        `dtype` should be float type because Uniform distributions are continuous.
 
     Examples:
-        >>> # To initialize a Uniform distribution of mean 3.0 and standard deviation 4.0
+        >>> # To initialize a Uniform distribution of the lower bound 0.0 and the higher bound 1.0.
         >>> import mindspore.nn.probability.distribution as msd
         >>> u = msd.Uniform(0.0, 1.0, dtype=mstype.float32)
         >>>
-        >>> # The following creates two independent Uniform distributions
+        >>> # The following creates two independent Uniform distributions.
         >>> u = msd.Uniform([0.0, 0.0], [1.0, 2.0], dtype=mstype.float32)
         >>>
-        >>> # A Uniform distribution can be initilized without arguments
-        >>> # In this case, high and low must be passed in through args during function calls.
+        >>> # A Uniform distribution can be initilized without arguments.
+        >>> # In this case, `high` and `low` must be passed in through arguments during function calls.
         >>> u = msd.Uniform(dtype=mstype.float32)
         >>>
-        >>> # To use Uniform in a network
+        >>> # To use a Uniform distribution in a network.
         >>> class net(Cell):
         >>>     def __init__(self)
         >>>         super(net, self).__init__():
         >>>         self.u1 = msd.Uniform(0.0, 1.0, dtype=mstype.float32)
         >>>         self.u2 = msd.Uniform(dtype=mstype.float32)
         >>>
-        >>>     # All the following calls in construct are valid
+        >>>     # All the following calls in construct are valid.
         >>>     def construct(self, value, low_b, high_b, low_a, high_a):
         >>>
-        >>>         # Similar calls can be made to other probability functions
-        >>>         # by replacing 'prob' with the name of the function
-        >>>         ans = self.u1.prob(value)
-        >>>         # Evaluate with the respect to distribution b
-        >>>         ans = self.u1.prob(value, low_b, high_b)
+        >>>         # Private interfaces of probability functions corresponding to public interfaces, including
+        >>>         # `prob`, `log_prob`, `cdf`, `log_cdf`, `survival_function`, and `log_survival`, have the same arguments.
+        >>>         # Args:
+        >>>         #     value (Tensor): the value to be evaluated.
+        >>>         #     low (Tensor): the lower bound of distribution. Default: self.low.
+        >>>         #     high (Tensor): the higher bound of distribution. Default: self.high.
         >>>
-        >>>         # High and low must be passed in during function calls
+        >>>         # Examples of `prob`.
+        >>>         # Similar calls can be made to other probability functions
+        >>>         # by replacing 'prob' by the name of the function.
+        >>>         ans = self.u1.prob(value)
+        >>>         # Evaluate with respect to distribution b.
+        >>>         ans = self.u1.prob(value, low_b, high_b)
+        >>>         # `high` and `low` must be passed in during function calls.
         >>>         ans = self.u2.prob(value, low_a, high_a)
         >>>
-        >>>         # Functions 'sd', 'var', 'entropy' have the same usage as 'mean'
-        >>>         # Will return 0.5
-        >>>         ans = self.u1.mean()
-        >>>         # Will return (low_b + high_b) / 2
-        >>>         ans = self.u1.mean(low_b, high_b)
         >>>
-        >>>         # High and low must be passed in during function calls
+        >>>         # Functions `mean`, `sd`, `var`, and `entropy` have the same arguments.
+        >>>         # Args:
+        >>>         #     low (Tensor): the lower bound of distribution. Default: self.low.
+        >>>         #     high (Tensor): the higher bound of distribution. Default: self.high.
+        >>>
+        >>>         # Examples of `mean`. `sd`, `var`, and `entropy` are similar.
+        >>>         ans = self.u1.mean() # return 0.5
+        >>>         ans = self.u1.mean(low_b, high_b) # return (low_b + high_b) / 2
+        >>>         # `high` and `low` must be passed in during function calls.
         >>>         ans = self.u2.mean(low_a, high_a)
         >>>
-        >>>         # Usage of 'kl_loss' and 'cross_entropy' are similar
+        >>>         # Interfaces of 'kl_loss' and 'cross_entropy' are the same.
+        >>>         # Args:
+        >>>         #     dist (str): the type of the distributions. Should be "Uniform" in this case.
+        >>>         #     low_b (Tensor): the lower bound of distribution b.
+        >>>         #     high_b (Tensor): the upper bound of distribution b.
+        >>>         #     low_a (Tensor): the lower bound of distribution a. Default: self.low.
+        >>>         #     high_a (Tensor): the upper bound of distribution a. Default: self.high.
+        >>>
+        >>>         # Examples of `kl_loss`. `cross_entropy` is similar.
         >>>         ans = self.u1.kl_loss('Uniform', low_b, high_b)
         >>>         ans = self.u1.kl_loss('Uniform', low_b, high_b, low_a, high_a)
-        >>>
-        >>>         # Additional high and low must be passed
+        >>>         # Additional `high` and `low` must be passed in.
         >>>         ans = self.u2.kl_loss('Uniform', low_b, high_b, low_a, high_a)
         >>>
-        >>>         # Sample
+        >>>
+        >>>         # Examples of `sample`.
+        >>>         # Args:
+        >>>         #     shape (tuple): the shape of the sample. Default: ()
+        >>>         #     low (Tensor): the lower bound of the distribution. Default: self.low.
+        >>>         #     high (Tensor): the upper bound of the distribution. Default: self.high.
         >>>         ans = self.u1.sample()
         >>>         ans = self.u1.sample((2,3))
         >>>         ans = self.u1.sample((2,3), low_b, high_b)
@@ -92,7 +117,7 @@ class Uniform(Distribution):
     def __init__(self,
                  low=None,
                  high=None,
-                 seed=0,
+                 seed=None,
                  dtype=mstype.float32,
                  name="Uniform"):
         """
@@ -100,27 +125,33 @@ class Uniform(Distribution):
         """
         param = dict(locals())
         valid_dtype = mstype.float_type
-        check_type(dtype, valid_dtype, "Uniform")
+        check_type(dtype, valid_dtype, type(self).__name__)
         super(Uniform, self).__init__(seed, dtype, name, param)
-        self.parameter_type = dtype
+        self.parameter_type = set_param_type(
+            {'low': low, 'high': high}, self.dtype)
         if low is not None and high is not None:
-            self._low = convert_to_batch(low, self.broadcast_shape, dtype)
-            self._high = convert_to_batch(high, self.broadcast_shape, dtype)
+            self._low = cast_to_tensor(low, self.parameter_type)
+            self._high = cast_to_tensor(high, self.parameter_type)
             check_greater(self.low, self.high, "low value", "high value")
         else:
-            self._low = low
-            self._high = high
+            self._low = low if low is None else cast_to_tensor(
+                low, self.parameter_type)
+            self._high = high if high is None else cast_to_tensor(
+                high, self.parameter_type)
+
+        self.default_parameters = [self.low, self.high]
+        self.parameter_names = ['low', 'high']
 
         # ops needed for the class
+        self.exp = exp_generic
+        self.log = log_generic
         self.squeeze = P.Squeeze(0)
         self.cast = P.Cast()
         self.const = P.ScalarToArray()
         self.dtypeop = P.DType()
-        self.exp = P.Exp()
         self.fill = P.Fill()
         self.less = P.Less()
         self.lessequal = P.LessEqual()
-        self.log = P.Log()
         self.logicaland = P.LogicalAnd()
         self.select = P.Select()
         self.shape = P.Shape()
@@ -128,6 +159,8 @@ class Uniform(Distribution):
         self.sqrt = P.Sqrt()
         self.zeroslike = P.ZerosLike()
         self.uniform = C.uniform
+
+        self.sametypeshape = P.SameTypeShape()
 
     def extend_repr(self):
         if self.is_scalar_batch:
@@ -139,29 +172,25 @@ class Uniform(Distribution):
     @property
     def low(self):
         """
-        Return lower bound of the distribution.
+        Return the lower bound of the distribution.
         """
         return self._low
 
     @property
     def high(self):
         """
-        Return upper bound of the distribution.
+        Return the upper bound of the distribution.
         """
         return self._high
 
     def _range(self, low=None, high=None):
         r"""
         Return the range of the distribution.
+
         .. math::
             range(U) = high -low
         """
-        low = self.cast(low, self.parameter_type) if low is not None else self.low
-        if low is None:
-            raise_none_error("low")
-        high = self.cast(high, self.parameter_type) if high is not None else self.high
-        if high is None:
-            raise_none_error("high")
+        low, high = self._check_param_type(low, high)
         return high - low
 
     def _mean(self, low=None, high=None):
@@ -169,12 +198,7 @@ class Uniform(Distribution):
         .. math::
             MEAN(U) = \frac{low + high}{2}.
         """
-        low = self.cast(low, self.parameter_type) if low is not None else self.low
-        if low is None:
-            raise_none_error("low")
-        high = self.cast(high, self.parameter_type) if high is not None else self.high
-        if high is None:
-            raise_none_error("high")
+        low, high = self._check_param_type(low, high)
         return (low + high) / 2.
 
     def _var(self, low=None, high=None):
@@ -182,12 +206,7 @@ class Uniform(Distribution):
         .. math::
             VAR(U) = \frac{(high -low) ^ 2}{12}.
         """
-        low = self.cast(low, self.parameter_type) if low is not None else self.low
-        if low is None:
-            raise_none_error("low")
-        high = self.cast(high, self.parameter_type) if high is not None else self.high
-        if high is None:
-            raise_none_error("high")
+        low, high = self._check_param_type(low, high)
         return self.sq(high - low) / 12.0
 
     def _entropy(self, low=None, high=None):
@@ -195,51 +214,40 @@ class Uniform(Distribution):
         .. math::
             H(U) = \log(high - low).
         """
-        low = self.cast(low, self.parameter_type) if low is not None else self.low
-        if low is None:
-            raise_none_error("low")
-        high = self.cast(high, self.parameter_type) if high is not None else self.high
-        if high is None:
-            raise_none_error("high")
+        low, high = self._check_param_type(low, high)
         return self.log(high - low)
 
-    def _cross_entropy(self, dist, low_b, high_b, low_a=None, high_a=None):
+    def _cross_entropy(self, dist, low_b, high_b, low=None, high=None):
         """
-        Evaluate cross_entropy between Uniform distributoins.
+        Evaluate cross entropy between Uniform distributoins.
 
         Args:
-            dist (str): type of the distributions. Should be "Uniform" in this case.
-            low_b (Tensor): lower bound of distribution b.
-            high_b (Tensor): upper bound of distribution b.
-            low_a (Tensor): lower bound of distribution a. Default: self.low.
-            high_a (Tensor): upper bound of distribution a. Default: self.high.
+            dist (str): The type of the distributions. Should be "Uniform" in this case.
+            low_b (Tensor): The lower bound of distribution b.
+            high_b (Tensor): The upper bound of distribution b.
+            low_a (Tensor): The lower bound of distribution a. Default: self.low.
+            high_a (Tensor): The upper bound of distribution a. Default: self.high.
         """
         check_distribution_name(dist, 'Uniform')
-        return self._entropy(low=low_a, high=high_a) + self._kl_loss(dist, low_b, high_b, low_a, high_a)
+        return self._entropy(low, high) + self._kl_loss(dist, low_b, high_b, low, high)
 
     def _prob(self, value, low=None, high=None):
         r"""
         pdf of Uniform distribution.
 
         Args:
-            value (Tensor): value to be evaluated.
-            low (Tensor): lower bound of the distribution. Default: self.low.
-            high (Tensor): upper bound of the distribution. Default: self.high.
+            value (Tensor): The value to be evaluated.
+            low (Tensor): The lower bound of the distribution. Default: self.low.
+            high (Tensor): The upper bound of the distribution. Default: self.high.
 
         .. math::
             pdf(x) = 0 if x < low;
             pdf(x) = \frac{1.0}{high -low} if low <= x <= high;
             pdf(x) = 0 if x > high;
         """
-        if value is None:
-            raise_none_error("value")
+        value = self._check_value(value, 'value')
         value = self.cast(value, self.dtype)
-        low = self.cast(low, self.parameter_type) if low is not None else self.low
-        if low is None:
-            raise_none_error("low")
-        high = self.cast(high, self.parameter_type) if high is not None else self.high
-        if high is None:
-            raise_none_error("high")
+        low, high = self._check_param_type(low, high)
         neg_ones = self.fill(self.dtype, self.shape(value), -1.0)
         prob = self.exp(neg_ones * self.log(high - low))
         broadcast_shape = self.shape(prob)
@@ -249,57 +257,45 @@ class Uniform(Distribution):
         less_than_low = self.select(comp_lo, zeros, prob)
         return self.select(comp_hi, less_than_low, zeros)
 
-    def _kl_loss(self, dist, low_b, high_b, low_a=None, high_a=None):
+    def _kl_loss(self, dist, low_b, high_b, low=None, high=None):
         """
-        Evaluate uniform-uniform kl divergence, i.e. KL(a||b).
+        Evaluate uniform-uniform KL divergence, i.e. KL(a||b).
 
         Args:
-            dist (str): type of the distributions. Should be "Uniform" in this case.
-            low_b (Tensor): lower bound of distribution b.
-            high_b (Tensor): upper bound of distribution b.
-            low_a (Tensor): lower bound of distribution a. Default: self.low.
-            high_a (Tensor): upper bound of distribution a. Default: self.high.
+            dist (str): The type of the distributions. Should be "Uniform" in this case.
+            low_b (Tensor): The lower bound of distribution b.
+            high_b (Tensor): The upper bound of distribution b.
+            low_a (Tensor): The lower bound of distribution a. Default: self.low.
+            high_a (Tensor): The upper bound of distribution a. Default: self.high.
         """
         check_distribution_name(dist, 'Uniform')
-        if low_b is None:
-            raise_none_error("low_b")
-        if high_b is None:
-            raise_none_error("high_b")
+        low_b = self._check_value(low_b, 'low_b')
         low_b = self.cast(low_b, self.parameter_type)
+        high_b = self._check_value(high_b, 'high_b')
         high_b = self.cast(high_b, self.parameter_type)
-        low_a = self.cast(low_a, self.parameter_type) if low_a is not None else self.low
-        if low_a is None:
-            raise_none_error("low_a")
-        high_a = self.cast(high_a, self.parameter_type) if high_a is not None else self.high
-        if high_a is None:
-            raise_none_error("high_a")
-        kl = self.log(high_b - low_b) / self.log(high_a - low_a)
-        comp = self.logicaland(self.lessequal(low_b, low_a), self.lessequal(high_a, high_b))
+        low_a, high_a = self._check_param_type(low, high)
+        kl = self.log(high_b - low_b) - self.log(high_a - low_a)
+        comp = self.logicaland(self.lessequal(
+            low_b, low_a), self.lessequal(high_a, high_b))
         return self.select(comp, kl, self.log(self.zeroslike(kl)))
 
     def _cdf(self, value, low=None, high=None):
         r"""
-        cdf of Uniform distribution.
+        The cumulative distribution function of Uniform distribution.
 
         Args:
-            value (Tensor): value to be evaluated.
-            low (Tensor): lower bound of the distribution. Default: self.low.
-            high (Tensor): upper bound of the distribution. Default: self.high.
+            value (Tensor): The value to be evaluated.
+            low (Tensor): The lower bound of the distribution. Default: self.low.
+            high (Tensor): The upper bound of the distribution. Default: self.high.
 
         .. math::
             cdf(x) = 0 if x < low;
             cdf(x) = \frac{x - low}{high -low} if low <= x <= high;
             cdf(x) = 1 if x > high;
         """
-        if value is None:
-            raise_none_error("value")
+        value = self._check_value(value, 'value')
         value = self.cast(value, self.dtype)
-        low = self.cast(low, self.parameter_type) if low is not None else self.low
-        if low is None:
-            raise_none_error("low")
-        high = self.cast(high, self.parameter_type) if high is not None else self.high
-        if high is None:
-            raise_none_error("high")
+        low, high = self._check_param_type(low, high)
         prob = (value - low) / (high - low)
         broadcast_shape = self.shape(prob)
         zeros = self.fill(self.dtypeop(prob), broadcast_shape, 0.0)
@@ -314,19 +310,15 @@ class Uniform(Distribution):
         Sampling.
 
         Args:
-            shape (tuple): shape of the sample. Default: ().
-            low (Tensor): lower bound of the distribution. Default: self.low.
-            high (Tensor): upper bound of the distribution. Default: self.high.
+            shape (tuple): The shape of the sample. Default: ().
+            low (Tensor): The lower bound of the distribution. Default: self.low.
+            high (Tensor): The upper bound of the distribution. Default: self.high.
 
         Returns:
-            Tensor, shape is shape + batch_shape.
+            Tensor, with the shape being shape + batch_shape.
         """
-        low = self.cast(low, self.parameter_type) if low is not None else self.low
-        if low is None:
-            raise_none_error("low")
-        high = self.cast(high, self.parameter_type) if high is not None else self.high
-        if high is None:
-            raise_none_error("high")
+        shape = self.checktuple(shape, 'shape')
+        low, high = self._check_param_type(low, high)
         broadcast_shape = self.shape(low + high)
         origin_shape = shape + broadcast_shape
         if origin_shape == ():

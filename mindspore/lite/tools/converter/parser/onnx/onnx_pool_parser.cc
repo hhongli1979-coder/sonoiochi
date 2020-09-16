@@ -14,16 +14,30 @@
  * limitations under the License.
  */
 
-#include <memory>
 #include "tools/converter/parser/onnx/onnx_pool_parser.h"
+#include <memory>
 
 namespace mindspore {
 namespace lite {
 STATUS OnnxPoolParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
   MS_LOG(DEBUG) << "onnx PoolParser";
-  std::unique_ptr<schema::PoolingT> attr(new schema::PoolingT());
+  if (op == nullptr) {
+    MS_LOG(ERROR) << "op is null";
+    return RET_NULL_PTR;
+  }
+  op->primitive = std::make_unique<schema::PrimitiveT>();
+  if (op->primitive == nullptr) {
+    MS_LOG(ERROR) << "op->primitive is null";
+    return RET_NULL_PTR;
+  }
 
-  attr->format = schema::Format_NCHW;
+  std::unique_ptr<schema::PoolingT> attr = std::make_unique<schema::PoolingT>();
+  if (attr == nullptr) {
+    MS_LOG(ERROR) << "new op failed";
+    return RET_NULL_PTR;
+  }
+
+  attr->format = schema::Format::Format_NCHW;
   const auto &pool_type = onnx_node.op_type();
   if (pool_type == "MaxPool") {
     attr->poolingMode = schema::PoolMode_MAX_POOLING;
@@ -37,6 +51,9 @@ STATUS OnnxPoolParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::Nod
   } else if (pool_type == "GlobalAveragePool") {
     attr->poolingMode = schema::PoolMode_MEAN_POOLING;
     attr->global = true;
+  } else if (pool_type == "Int8AveragePool") {
+    attr->poolingMode = schema::PoolMode_MEAN_POOLING;
+    attr->global = false;
   } else {
     MS_LOG(ERROR) << "Pooling param`s PoolingMode is not MAX either AVE. MindSpore support MAX and AVE only.";
     return RET_ERROR;
@@ -72,18 +89,16 @@ STATUS OnnxPoolParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::Nod
       }
     }
     if (attribute_name == "ceil_mode") {
-      MS_ASSERT(false);  // todo (h00500767)
       attr->roundMode = schema::RoundMode_CEIL;
     }
     if (attribute_name == "dilations") {
-      MS_ASSERT(false);  // todo pooling op not support dilations now
+      MS_LOG(ERROR) << "pooling op not support dilations now";
+      return RET_ERROR;
     }
   }
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_Pooling;
-    op->primitive->value.value = attr.release();
-  }
+
+  op->primitive->value.type = schema::PrimitiveType_Pooling;
+  op->primitive->value.value = attr.release();
   return RET_OK;
 }
 
@@ -91,5 +106,6 @@ OnnxNodeRegistrar g_onnxMaxPoolParser("MaxPool", new OnnxPoolParser());
 OnnxNodeRegistrar g_onnxAveragePoolParser("AveragePool", new OnnxPoolParser());
 OnnxNodeRegistrar g_onnxGlobalAveragePoolParser("GlobalAveragePool", new OnnxPoolParser());
 OnnxNodeRegistrar g_onnxGlobalMaxPoolParser("GlobalMaxPool", new OnnxPoolParser());
+OnnxNodeRegistrar g_onnxInt8AveragePoolParser("Int8AveragePool", new OnnxPoolParser());
 }  // namespace lite
 }  // namespace mindspore

@@ -14,39 +14,24 @@
  * limitations under the License.
  */
 
+#ifndef MINDSPORE_LITE_SRC_OPS_POOLING_GRAD_H_
+#define MINDSPORE_LITE_SRC_OPS_POOLING_GRAD_H_
+
 #include <vector>
 #include <set>
 #include <cmath>
+#include <string>
 #include "ir/dtype/type_id.h"
 #include "src/ops/primitive_c.h"
-#ifdef PRIMITIVE_WRITEABLE
-#include "schema/inner/model_generated.h"
-#else
-#include "schema/model_generated.h"
-#endif
-
-#ifndef LITE_MINDSPORE_LITE_C_OPS_POOLING_GRAD_H_
-#define LITE_MINDSPORE_LITE_C_OPS_POOLING_GRAD_H_
 
 namespace mindspore {
 namespace lite {
 class PoolingGrad : public PrimitiveC {
  public:
-  explicit PoolingGrad(OriginPrimitive *primitive) : PrimitiveC(primitive) {}
-
-  int GetFormat() const;
-  int GetPoolingMode() const;
-  bool GetGlobal() const;
-  int GetWindowW() const;
-  int GetWindowH() const;
-  int GetStrideW() const;
-  int GetStrideH() const;
-  int GetPadMode() const;
-  int GetPadUp() const;
-  int GetPadDown() const;
-  int GetPadLeft() const;
-  int GetPadRight() const;
-  int GetRoundMode() const;
+#ifdef PRIMITIVE_WRITEABLE
+  MS_DECLARE_PARENT(PoolingGrad, PrimitiveC);
+  PoolingGrad() = default;
+  explicit PoolingGrad(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
   void SetFormat(int format);
   void SetPoolingMode(int pooling_mode);
   void SetGlobal(bool global);
@@ -60,8 +45,34 @@ class PoolingGrad : public PrimitiveC {
   void SetPadLeft(int pad_left);
   void SetPadRight(int pad_right);
   void SetRoundMode(int round_mode);
+  int UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) override;
+#else
+  PoolingGrad() = default;
+
+  int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
+#endif
+  int InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Tensor *> outputs_) override;
+  int GetFormat() const;
+  int GetPoolingMode() const;
+  bool GetGlobal() const;
+  int GetWindowW() const;
+  int GetWindowH() const;
+  int GetStrideW() const;
+  int GetStrideH() const;
+  int GetPadMode() const;
+  int GetPadUp() const;
+  int GetPadDown() const;
+  int GetPadLeft() const;
+  int GetPadRight() const;
+  int GetRoundMode() const;
+
+ protected:
+  int pad_u_ = 0;
+  int pad_d_ = 0;
+  int pad_l_ = 0;
+  int pad_r_ = 0;
 };
 }  // namespace lite
 }  // namespace mindspore
 
-#endif  // LITE_MINDSPORE_LITE_C_OPS_POOLING_GRAD_H_
+#endif  // MINDSPORE_LITE_SRC_OPS_POOLING_GRAD_H_

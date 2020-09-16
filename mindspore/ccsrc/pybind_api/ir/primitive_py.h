@@ -42,9 +42,7 @@ class PrimitivePy : public Primitive {
   MS_DECLARE_PARENT(PrimitivePy, Primitive);
   py::function GetBpropFunction();
 
-  void set_signatures(
-    std::vector<std::tuple<std::string, SignatureEnumRW, SignatureEnumKind, py::object, SignatureEnumDType>>
-      signatures);
+  void set_signatures(const std::vector<Signature> &signatures);
 
   const std::vector<Signature> &signatures() const { return signatures_; }
 
@@ -62,8 +60,10 @@ class PrimitivePy : public Primitive {
   const bool parse_info_ = true;
   const py::object &GetPyObj() const { return python_obj_; }
   py::dict RunInfer(const py::tuple &args);
+  void RunCheck(const py::tuple &args);
+  py::object RunInferValue(const py::tuple &args);
   bool ObjHasAttr(const char *attr_name) { return py::hasattr(python_obj_, attr_name); }
-  bool HasPyObj() { return python_obj_ != nullptr; }
+  bool HasPyObj() { return python_obj_.operator bool(); }
   PrimitivePtr Clone() override;
   bool is_tuple_input_ = false;
 

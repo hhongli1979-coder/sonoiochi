@@ -26,7 +26,7 @@ void CallbackManager::AddCallbacks(std::vector<std::shared_ptr<DSCallback>> call
   callbacks_.insert(callbacks_.end(), callbacks.begin(), callbacks.end());
 }
 
-Status CallbackManager::Init(std::shared_ptr<DatasetOp> op) {
+Status CallbackManager::Init(DatasetOp *op) {
   RETURN_UNEXPECTED_IF_NULL(op);
   op_ = op;
   // turn the flag on if callback is set
@@ -42,6 +42,7 @@ Status CallbackManager::Init(std::shared_ptr<DatasetOp> op) {
 
 Status CallbackManager::Begin(const CallbackParam &cb_param) {
   RETURN_OK_IF_TRUE(!enabled_);
+  RETURN_UNEXPECTED_IF_NULL(op_);
   std::vector<size_t> callback_inds;
   // go through all callback functions to see if each function is needed
   for (size_t ind = 0; ind < callbacks_.size(); ind++) {
@@ -50,7 +51,7 @@ Status CallbackManager::Begin(const CallbackParam &cb_param) {
   // return Status::OK() if no begin is needed
   RETURN_OK_IF_TRUE(callback_inds.empty());
 
-  RETURN_IF_NOT_OK(op_->PauseFromMaster());
+  RETURN_IF_NOT_OK(op_->WaitForWorkers());
 
   // Now do the actual callback
   for (size_t ind : callback_inds) {
@@ -61,6 +62,7 @@ Status CallbackManager::Begin(const CallbackParam &cb_param) {
 
 Status CallbackManager::EpochBegin(const CallbackParam &cb_param) {
   RETURN_OK_IF_TRUE(!enabled_);
+  RETURN_UNEXPECTED_IF_NULL(op_);
   std::vector<size_t> callback_inds;
   // go through all callback functions to see if each function is needed
   for (size_t ind = 0; ind < callbacks_.size(); ind++) {
@@ -69,7 +71,7 @@ Status CallbackManager::EpochBegin(const CallbackParam &cb_param) {
   // return Status::OK() if no epoch_begin is needed
   RETURN_OK_IF_TRUE(callback_inds.empty());
 
-  RETURN_IF_NOT_OK(op_->PauseFromMaster());
+  RETURN_IF_NOT_OK(op_->WaitForWorkers());
 
   // Now do the actual callback
   for (size_t ind : callback_inds) {
@@ -80,6 +82,7 @@ Status CallbackManager::EpochBegin(const CallbackParam &cb_param) {
 
 Status CallbackManager::StepBegin(const CallbackParam &cb_param) {
   RETURN_OK_IF_TRUE(!enabled_);
+  RETURN_UNEXPECTED_IF_NULL(op_);
   std::vector<size_t> callback_inds;
   // go through all callback functions to see if each function is needed
   for (size_t ind = 0; ind < callbacks_.size(); ind++) {
@@ -89,7 +92,7 @@ Status CallbackManager::StepBegin(const CallbackParam &cb_param) {
   // return Status::OK() if no step_begin is needed
   RETURN_OK_IF_TRUE(callback_inds.empty());
 
-  RETURN_IF_NOT_OK(op_->PauseFromMaster());
+  RETURN_IF_NOT_OK(op_->WaitForWorkers());
 
   // Now do the actual callback
   for (size_t ind : callback_inds) {
@@ -100,6 +103,7 @@ Status CallbackManager::StepBegin(const CallbackParam &cb_param) {
 
 Status CallbackManager::End(const CallbackParam &cb_param) {
   RETURN_OK_IF_TRUE(!enabled_);
+  RETURN_UNEXPECTED_IF_NULL(op_);
   std::vector<size_t> callback_inds;
   // go through all callback functions to see if each function is needed
   for (size_t ind = 0; ind < callbacks_.size(); ind++) {
@@ -108,7 +112,7 @@ Status CallbackManager::End(const CallbackParam &cb_param) {
   // return Status::OK() if no end is needed
   RETURN_OK_IF_TRUE(callback_inds.empty());
 
-  RETURN_IF_NOT_OK(op_->PauseFromMaster());
+  RETURN_IF_NOT_OK(op_->WaitForWorkers());
 
   // Now do the actual callback
   for (size_t ind : callback_inds) {
@@ -119,6 +123,7 @@ Status CallbackManager::End(const CallbackParam &cb_param) {
 
 Status CallbackManager::EpochEnd(const CallbackParam &cb_param) {
   RETURN_OK_IF_TRUE(!enabled_);
+  RETURN_UNEXPECTED_IF_NULL(op_);
   std::vector<size_t> callback_inds;
   // go through all callback functions to see if each function is needed
   for (size_t ind = 0; ind < callbacks_.size(); ind++) {
@@ -127,7 +132,7 @@ Status CallbackManager::EpochEnd(const CallbackParam &cb_param) {
   // return Status::OK() if no epoch_end is needed
   RETURN_OK_IF_TRUE(callback_inds.empty());
 
-  RETURN_IF_NOT_OK(op_->PauseFromMaster());
+  RETURN_IF_NOT_OK(op_->WaitForWorkers());
 
   // Now do the actual callback
   for (size_t ind : callback_inds) {
@@ -138,6 +143,7 @@ Status CallbackManager::EpochEnd(const CallbackParam &cb_param) {
 
 Status CallbackManager::StepEnd(const CallbackParam &cb_param) {
   RETURN_OK_IF_TRUE(!enabled_);
+  RETURN_UNEXPECTED_IF_NULL(op_);
   std::vector<size_t> callback_inds;
   // go through all callback functions to see if each function is needed
   for (size_t ind = 0; ind < callbacks_.size(); ind++) {
@@ -147,7 +153,7 @@ Status CallbackManager::StepEnd(const CallbackParam &cb_param) {
   // return Status::OK() if no step_end is needed
   RETURN_OK_IF_TRUE(callback_inds.empty());
 
-  RETURN_IF_NOT_OK(op_->PauseFromMaster());
+  RETURN_IF_NOT_OK(op_->WaitForWorkers());
 
   // Now do the actual callback
   for (size_t ind : callback_inds) {

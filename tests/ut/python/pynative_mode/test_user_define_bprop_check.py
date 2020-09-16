@@ -21,6 +21,9 @@ from mindspore import dtype as mstype
 from mindspore.ops import composite as C
 
 
+grad_all_with_sens = C.GradOperation(get_all=True, sens_param=True)
+
+
 def test_user_define_bprop_check_ok():
     class Net(nn.Cell):
         def __init__(self):
@@ -40,7 +43,7 @@ def test_user_define_bprop_check_ok():
             self.net = net
 
         def construct(self, x, sens):
-            return C.grad_all_with_sens(self.net)(x, sens)
+            return grad_all_with_sens(self.net)(x, sens)
 
     x = Tensor(np.array([[0.1, 0.2, 0.3], [0.4, 0.5, 0.6]], dtype=np.float32))
     sens = Tensor(np.array([[1.0, 2.0, 0.0], [0.0, 3.0, 4.0]], dtype=np.float32))
@@ -72,7 +75,7 @@ def test_user_define_bprop_no_check_dtype():
             self.net = net
 
         def construct(self, x, sens):
-            return C.grad_all_with_sens(self.net)(x, sens)
+            return grad_all_with_sens(self.net)(x, sens)
 
     x = Tensor(np.array([[0.1, 0.2, 0.3], [0.4, 0.5, 0.6]], dtype=np.float32))
     sens = Tensor(np.array([[1.0, 2.0, 0.0], [0.0, 3.0, 4.0]], dtype=np.float32))
@@ -104,7 +107,7 @@ def test_user_define_bprop_check_shape():
             self.net = net
 
         def construct(self, x, sens):
-            return C.grad_all_with_sens(self.net)(x, sens)
+            return grad_all_with_sens(self.net)(x, sens)
 
     x = Tensor(np.array([[0.1, 0.2, 0.3], [0.4, 0.5, 0.6]], dtype=np.float32))
     sens = Tensor(np.array([[1.0, 2.0, 0.0], [0.0, 3.0, 4.0]], dtype=np.float32))
@@ -113,7 +116,6 @@ def test_user_define_bprop_check_shape():
     grad_net = GradNet(net)
     with pytest.raises(ValueError) as ex:
         ret = grad_net(x, sens)
-    assert "the gradient of the 0th arg should have the same shape and dtype as the 0th arg" in str(ex.value)
 
 
 def test_user_define_bprop_check_dtype():
@@ -135,16 +137,15 @@ def test_user_define_bprop_check_dtype():
             self.net = net
 
         def construct(self, x, sens):
-            return C.grad_all_with_sens(self.net)(x, sens)
+            return grad_all_with_sens(self.net)(x, sens)
 
     x = Tensor(np.array([[0.1, 0.2, 0.3], [0.4, 0.5, 0.6]], dtype=np.float32))
     sens = Tensor(np.array([[1.0, 2.0, 0.0], [0.0, 3.0, 4.0]], dtype=np.float32))
     context.set_context(mode=context.PYNATIVE_MODE, check_bprop=True)
     net = Net()
     grad_net = GradNet(net)
-    with pytest.raises(ValueError) as ex:
+    with pytest.raises(TypeError) as ex:
         ret = grad_net(x, sens)
-    assert "the gradient of the 0th arg should have the same shape and dtype as the 0th arg" in str(ex.value)
 
 
 def test_user_define_bprop_check_parameter():
@@ -167,7 +168,7 @@ def test_user_define_bprop_check_parameter():
             self.net = net
 
         def construct(self, x, sens):
-            return C.grad_all_with_sens(self.net)(x, sens)
+            return grad_all_with_sens(self.net)(x, sens)
 
     x = Tensor(np.array([[0.1, 0.2, 0.3], [0.4, 0.5, 0.6]], dtype=np.float32))
     sens = Tensor(np.array([[1.0, 2.0, 0.0], [0.0, 3.0, 4.0]], dtype=np.float32))
@@ -176,7 +177,7 @@ def test_user_define_bprop_check_parameter():
     grad_net = GradNet(net)
     with pytest.raises(RuntimeError) as ex:
         ret = grad_net(x, sens)
-    assert "in scope Default does not support Parameter data type." in str(ex.value)
+    assert "When user defines the net bprop, there are 1 parameters that is not supported in the net." in str(ex.value)
 
 
 def test_user_define_bprop_check_number():
@@ -198,7 +199,7 @@ def test_user_define_bprop_check_number():
             self.net = net
 
         def construct(self, x, y, sens):
-            return C.grad_all_with_sens(self.net)(x, y, sens)
+            return grad_all_with_sens(self.net)(x, y, sens)
 
     x = Tensor(np.array([[0.1, 0.2, 0.3], [0.4, 0.5, 0.6]], dtype=np.float32))
     y = Tensor(np.array([[0.1, 0.2, 0.3], [0.4, 0.5, 0.6]], dtype=np.float32))

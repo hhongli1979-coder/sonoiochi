@@ -19,22 +19,34 @@
 namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
-int OneHot::GetAxis() const { return this->primitive->value.AsOneHot()->axis; }
+int OneHot::GetAxis() const { return this->primitive_->value.AsOneHot()->axis; }
 
-void OneHot::SetAxis(int axis) { this->primitive->value.AsOneHot()->axis = axis; }
+void OneHot::SetAxis(int axis) { this->primitive_->value.AsOneHot()->axis = axis; }
 
 #else
 
-int OneHot::GetAxis() const { return this->primitive->value_as_OneHot()->axis(); }
+int OneHot::GetAxis() const { return this->primitive_->value_as_OneHot()->axis(); }
 
-void OneHot::SetAxis(int axis) {}
+int OneHot::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) {
+  MS_ASSERT(nullptr != primitive);
+  MS_ASSERT(nullptr != fbb);
+  auto attr = primitive->value_as_OneHot();
+  if (attr == nullptr) {
+    MS_LOG(ERROR) << "value_as_OneHot return nullptr";
+    return RET_ERROR;
+  }
+  auto val_offset = schema::CreateOneHot(*fbb, attr->axis());
+  auto prim_offset = schema::CreatePrimitive(*fbb, schema::PrimitiveType_OneHot, val_offset.o);
+  fbb->Finish(prim_offset);
+  return RET_OK;
+}
 #endif
 
 namespace {
 constexpr size_t kOneHotInputNum = 4;
 }
-int OneHot::InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) {
-  if (this->primitive == nullptr) {
+int OneHot::InferShape(std::vector<Tensor *> inputs, std::vector<Tensor *> outputs) {
+  if (this->primitive_ == nullptr) {
     return RET_NULL_PTR;
   }
 
@@ -48,7 +60,7 @@ int OneHot::InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor:
   if (depth_tensor == nullptr) {
     return RET_NULL_PTR;
   }
-  const int *depth = static_cast<int *>(depth_tensor->Data());
+  const int *depth = static_cast<int *>(depth_tensor->MutableData());
   auto input = inputs.front();
   if (input == nullptr) {
     return RET_NULL_PTR;

@@ -35,18 +35,11 @@ class ReduceInt8CPUKernel : public ReduceBaseCPUKernel {
                              int8_t *dst_data, const ReduceQuantArg *quant, const int tid, const int thread_num);
 
  public:
-  ReduceInt8CPUKernel(OpParameter *param, const std::vector<lite::tensor::Tensor *> &inputs,
-                      const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx,
+  ReduceInt8CPUKernel(OpParameter *param, const std::vector<lite::Tensor *> &inputs,
+                      const std::vector<lite::Tensor *> &outputs, const lite::Context *ctx,
                       const mindspore::lite::PrimitiveC *primitive)
       : ReduceBaseCPUKernel(param, inputs, outputs, ctx, primitive) {}
   ~ReduceInt8CPUKernel() {
-    for (auto i = 0; i < data_buffers_.size(); i++) {
-      int32_t *buffer = data_buffers_[i];
-      if (buffer != nullptr) {
-        free(buffer);
-        buffer = nullptr;
-      }
-    }
     for (auto qm : mean_multipliers_) {
       delete qm;
       qm = nullptr;
@@ -64,7 +57,7 @@ class ReduceInt8CPUKernel : public ReduceBaseCPUKernel {
   }
 
   int Init() override;
-  int ReSize() override { return 0; };
+  int ReSize() override;
   int Run() override;
   int CallReduceUnit(int task_id);
   int ReduceLastAxis(int task_id);
@@ -74,7 +67,10 @@ class ReduceInt8CPUKernel : public ReduceBaseCPUKernel {
 
  private:
   int MallocTmpBuffer();
+  void FreeTmpBuffer();
+
   int CalculateQuantArgs();
+  void GetQuantArgs(size_t i);
 
  private:
   ReduceParameter *param_ = nullptr;

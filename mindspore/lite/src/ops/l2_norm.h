@@ -14,30 +14,35 @@
  * limitations under the License.
  */
 
+#ifndef LITE_MINDSPORE_LITE_C_OPS_L2_NORM_H_
+#define LITE_MINDSPORE_LITE_C_OPS_L2_NORM_H_
+
 #include <vector>
 #include <set>
 #include <cmath>
+#include <memory>
 #include "ir/dtype/type_id.h"
 #include "src/ops/primitive_c.h"
-#ifdef PRIMITIVE_WRITEABLE
-#include "schema/inner/model_generated.h"
-#else
-#include "schema/model_generated.h"
-#endif
-
-#ifndef LITE_MINDSPORE_LITE_C_OPS_L2_NORM_H_
-#define LITE_MINDSPORE_LITE_C_OPS_L2_NORM_H_
 
 namespace mindspore {
 namespace lite {
 class L2Norm : public PrimitiveC {
  public:
-  explicit L2Norm(OriginPrimitive *primitive) : PrimitiveC(primitive) {}
-
-  std::vector<int> GetAxis() const;
-  float GetEpsilon() const;
+#ifdef PRIMITIVE_WRITEABLE
+  MS_DECLARE_PARENT(L2Norm, PrimitiveC);
+  L2Norm() = default;
+  explicit L2Norm(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
   void SetAxis(const std::vector<int> &axis);
   void SetEpsilon(float epsilon);
+  void SetActivationType(int activationType);
+#else
+  L2Norm() = default;
+
+  int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
+#endif
+  std::vector<int> GetAxis() const;
+  float GetEpsilon() const;
+  int GetActivationType() const;
 };
 }  // namespace lite
 }  // namespace mindspore

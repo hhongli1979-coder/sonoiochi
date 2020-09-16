@@ -68,6 +68,7 @@ class SummaryCollector(Callback):
         1. Multiple SummaryCollector instances in callback list are not allowed.
         2. Not all information is collected at the training phase or at the eval phase.
         3. SummaryCollector always record the data collected by the summary operator.
+        4. SummaryCollector only supports Linux systems.
 
     Args:
         summary_dir (str): The collected data will be persisted to this directory.
@@ -111,7 +112,7 @@ class SummaryCollector(Callback):
             and float. Default: None, it means there is no custom data.
         collect_tensor_freq (Optional[int]): The same semantics as the `collect_freq`, but controls TensorSummary only.
             Because TensorSummary data is too large to be compared with other summary data, this parameter is used to
-            reduce its collection. By default, The maximum number of steps for collecting TensorSummary data is 21,
+            reduce its collection. By default, The maximum number of steps for collecting TensorSummary data is 20,
             but it will not exceed the number of steps for collecting other summary data.
             Default: None, which means to follow the behavior as described above. For example, given `collect_freq=10`,
             when the total steps is 600, TensorSummary will be collected 20 steps, while other summary data 61 steps,
@@ -259,7 +260,7 @@ class SummaryCollector(Callback):
         """Check specified data type and value."""
         if specified_data is None:
             if action:
-                return self._DEFAULT_SPECIFIED_DATA
+                return dict(self._DEFAULT_SPECIFIED_DATA)
             return dict()
 
         check_value_type('collect_specified_data', specified_data, [dict, type(None)])
@@ -414,11 +415,11 @@ class SummaryCollector(Callback):
             logger.info("The 'train_dataset_element' in cb_params is None, maybe there is dataset sink mode.")
             return
 
-        if isinstance(input_data, (list, tuple)):
+        if isinstance(input_data, (list, tuple)) and input_data:
             input_data = input_data[0]
         try:
             self._record.add_value(PluginEnum.IMAGE.value, 'input_data/auto', input_data)
-        except ValueError:
+        except (TypeError, ValueError):
             logger.warning('The input data of network are not image, so will not collect by SummaryCollector.')
             self._collect_specified_data['collect_input_data'] = False
             return
@@ -602,7 +603,7 @@ class SummaryCollector(Callback):
             return
         train_lineage = {}
         loss = self._get_loss(cb_params)
-        if loss:
+        if loss is not None:
             loss_numpy = loss.asnumpy()
             loss = float(np.atleast_1d(loss_numpy)[0])
             train_lineage[LineageMetadata.loss] = loss
@@ -727,7 +728,7 @@ class SummaryCollector(Callback):
         Get dataset path of MindDataset object.
 
         Args:
-            output_dataset (Union[Dataset, ImageFolderDatasetV2, MnistDataset, Cifar10Dataset, Cifar100Dataset,
+            output_dataset (Union[Dataset, ImageFolderDataset, MnistDataset, Cifar10Dataset, Cifar100Dataset,
                 VOCDataset, CelebADataset, MindDataset, ManifestDataset, TFRecordDataset, TextFileDataset]):
                 Refer to mindspore.dataset.Dataset.
 
@@ -738,7 +739,7 @@ class SummaryCollector(Callback):
             IndexError: it means get dataset path failed.
         """
         dataset_package = import_module('mindspore.dataset')
-        dataset_dir_set = (dataset_package.ImageFolderDatasetV2, dataset_package.MnistDataset,
+        dataset_dir_set = (dataset_package.ImageFolderDataset, dataset_package.MnistDataset,
                            dataset_package.Cifar10Dataset, dataset_package.Cifar100Dataset,
                            dataset_package.VOCDataset, dataset_package.CelebADataset)
         dataset_file_set = (dataset_package.MindDataset, dataset_package.ManifestDataset)

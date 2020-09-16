@@ -14,29 +14,35 @@
  * limitations under the License.
  */
 
+#ifndef LITE_MINDSPORE_LITE_C_OPS_TILE_H_
+#define LITE_MINDSPORE_LITE_C_OPS_TILE_H_
+
 #include <vector>
 #include <set>
 #include <cmath>
+#include <memory>
 #include "ir/dtype/type_id.h"
 #include "src/ops/primitive_c.h"
-#ifdef PRIMITIVE_WRITEABLE
-#include "schema/inner/model_generated.h"
-#else
-#include "schema/model_generated.h"
-#endif
-
-#ifndef LITE_MINDSPORE_LITE_C_OPS_TILE_H_
-#define LITE_MINDSPORE_LITE_C_OPS_TILE_H_
 
 namespace mindspore {
 namespace lite {
 class Tile : public PrimitiveC {
  public:
-  explicit Tile(OriginPrimitive *primitive) : PrimitiveC(primitive) {}
-
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
-  std::vector<int> GetMultiples() const;
+#ifdef PRIMITIVE_WRITEABLE
+  MS_DECLARE_PARENT(Tile, PrimitiveC);
+  Tile() = default;
+  explicit Tile(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
   void SetMultiples(const std::vector<int> &multiples);
+  void SetDims(const std::vector<int> &dims);
+
+#else
+  Tile() = default;
+
+  int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
+#endif
+  int InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Tensor *> outputs_) override;
+  std::vector<int> GetMultiples() const;
+  std::vector<int> GetDims() const;
 };
 }  // namespace lite
 }  // namespace mindspore

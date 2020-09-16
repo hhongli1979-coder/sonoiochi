@@ -17,7 +17,7 @@
 #include "src/runtime/kernel/arm/fp32/flatten.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "src/runtime/kernel/arm/nnacl/flatten.h"
+#include "nnacl/flatten.h"
 #include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
@@ -37,7 +37,7 @@ int FlattenCPUKernel::Init() {
 int FlattenCPUKernel::ReSize() {
   auto output_shape = out_tensors_[0]->shape();
   flatten_param_->size = sizeof(float);
-  for (int i = 0; i < output_shape.size(); i++) {
+  for (size_t i = 0; i < output_shape.size(); i++) {
     flatten_param_->size *= output_shape[i];
   }
   return RET_OK;
@@ -49,16 +49,15 @@ int FlattenCPUKernel::Run() {
     MS_LOG(ERROR) << "Prepare fail!ret: " << prepare_ret;
     return prepare_ret;
   }
-  auto input = reinterpret_cast<float *>(in_tensors_[0]->Data());
-  auto output = reinterpret_cast<float *>(out_tensors_[0]->Data());
+  auto input = reinterpret_cast<float *>(in_tensors_[0]->MutableData());
+  auto output = reinterpret_cast<float *>(out_tensors_[0]->MutableData());
   Flatten(input, output, flatten_param_);
   return RET_OK;
 }
 
-kernel::LiteKernel *CpuFlattenFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                                const std::vector<lite::tensor::Tensor *> &outputs,
-                                                OpParameter *opParameter, const lite::Context *ctx,
-                                                const kernel::KernelKey &desc,
+kernel::LiteKernel *CpuFlattenFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                                const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
+                                                const lite::Context *ctx, const kernel::KernelKey &desc,
                                                 const mindspore::lite::PrimitiveC *primitive) {
   MS_ASSERT(opParameter != nullptr);
   if (opParameter == nullptr) {

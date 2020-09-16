@@ -16,7 +16,7 @@
 
 #include "src/runtime/kernel/arm/fp32/reshape.h"
 #include <vector>
-#include "src/runtime/kernel/arm/nnacl/reshape.h"
+#include "nnacl/reshape.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
@@ -41,8 +41,8 @@ int ReshapeCPUKernel::Run() {
     MS_LOG(ERROR) << "Prepare fail!ret: " << ret;
     return ret;
   }
-  auto input_ptr = in_tensors_.at(kInputIndex)->Data();
-  auto output_ptr = out_tensors_.at(kOutputIndex)->Data();
+  auto input_ptr = in_tensors_.at(kInputIndex)->MutableData();
+  auto output_ptr = out_tensors_.at(kOutputIndex)->MutableData();
   size_t data_size = in_tensors_.at(kInputIndex)->Size();
   Reshape(input_ptr, output_ptr, data_size);
   return RET_OK;

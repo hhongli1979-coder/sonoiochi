@@ -16,7 +16,7 @@
 
 #include "src/runtime/kernel/arm/int8/reshape_int8.h"
 #include <limits>
-#include "src/runtime/kernel/arm/nnacl/int8/reshape_int8.h"
+#include "nnacl/int8/reshape_int8.h"
 #include "schema/model_generated.h"
 #include "include/errorcode.h"
 
@@ -54,17 +54,17 @@ int ReshapeInt8CPUKernel::Run() {
   }
   MS_ASSERT(in_tensors_.size() == 1);
   MS_ASSERT(out_tensors_.size() == 1);
-  input_data_ = static_cast<int8_t *>(in_tensors_.at(kInputIndex)->Data());
-  output_data_ = static_cast<int8_t *>(out_tensors_.at(kOutputIndex)->Data());
+  input_data_ = static_cast<int8_t *>(in_tensors_.at(kInputIndex)->MutableData());
+  output_data_ = static_cast<int8_t *>(out_tensors_.at(kOutputIndex)->MutableData());
 
   elements_num_ = in_tensors_.at(kInputIndex)->ElementsNum();
   count_unit_ = op_parameter_->thread_num_ > 1 ? UP_DIV(elements_num_, op_parameter_->thread_num_) : elements_num_;
 
-  ret = LiteBackendParallelLaunch(ReshapeInt8Run, this, op_parameter_->thread_num_);
+  ret = ParallelLaunch(THREAD_POOL_DEFAULT, ReshapeInt8Run, this, op_parameter_->thread_num_);
   return ret;
 }
 
-int ReshapeInt8Run(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+int ReshapeInt8Run(void *cdata, int task_id) {
   auto reshape = reinterpret_cast<ReshapeInt8CPUKernel *>(cdata);
   reshape->DoExecute(task_id);
   return lite::RET_OK;

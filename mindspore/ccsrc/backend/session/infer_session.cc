@@ -17,13 +17,19 @@
 #include "backend/session/infer_session.h"
 #include <memory>
 #include <algorithm>
+#include <fstream>
+
 #include "include/inference.h"
 #include "utils/load_onnx/anf_converter.h"
 #include "backend/session/session_basic.h"
 #include "backend/session/session_factory.h"
+#include "backend/session/executor_manager.h"
 #include "base/base_ref_utils.h"
 #include "backend/kernel_compiler/oplib/oplib.h"
 #include "utils/context/context_extends.h"
+#include "runtime/device/kernel_runtime_manager.h"
+
+#include "pybind11/pybind11.h"
 
 #ifdef ENABLE_D
 #include "utils/ms_context.h"
@@ -33,8 +39,8 @@ using std::string;
 using std::vector;
 
 namespace py = pybind11;
-namespace mindspore::inference {
-
+namespace mindspore {
+namespace inference {
 std::shared_ptr<InferSession> InferSession::CreateSession(const std::string &device, uint32_t device_id) {
   try {
     auto session = std::make_shared<MSInferSession>();
@@ -153,7 +159,10 @@ Status ServingTensor2MSTensor(size_t index, const InferTensorBase &out_tensor, t
     MSI_LOG_ERROR << "invalid data buffer";
     return FAILED;
   }
-  memcpy_s(ms_tensor->data_c(), ms_tensor->Size(), out_tensor.data(), out_tensor.data_size());
+  auto ret_code = memcpy_s(ms_tensor->data_c(), ms_tensor->Size(), out_tensor.data(), out_tensor.data_size());
+  if (ret_code != 0) {
+    MS_LOG(ERROR) << "Failed to copy data from ms_tensor to out_tensor.";
+  }
   return SUCCESS;
 }
 
@@ -233,6 +242,8 @@ Status MSInferSession::ExecuteModel(uint32_t model_id, const RequestBase &reques
 }
 
 Status MSInferSession::FinalizeEnv() {
+  session::ExecutorManager::Instance().Clear();
+  device::KernelRuntimeManager::Instance().ClearRuntimeResource();
   auto ms_context = MsContext::GetInstance();
   if (ms_context == nullptr) {
     MS_LOG(ERROR) << "Get Context failed!";
@@ -264,35 +275,21 @@ void MSInferSession::RegAllOp() {
     return;
   }
   Initialized = true;
-  MsContext::GetInstance()->set_execution_mode(kGraphMode);
+  MsContext::GetInstance()->set_param<int>(MS_CTX_EXECUTION_MODE, kGraphMode);
   Py_Initialize();
   auto c_expression = PyImport_ImportModule("mindspore._c_expression");
-  if (c_expression == nullptr) {
-    MS_LOG(EXCEPTION) << "Failed to import mindspore._c_expression  module.";
-    return;
-  }
+  MS_EXCEPTION_IF_NULL(c_expression);
   PyObject *c_expression_dict = PyModule_GetDict(c_expression);
+  MS_EXCEPTION_IF_NULL(c_expression_dict);
 
   PyObject *op_info_loader_class = PyDict_GetItemString(c_expression_dict, "OpInfoLoaderPy");
-  if (op_info_loader_class == nullptr) {
-    MS_LOG(EXCEPTION) << "Failed to get op_info_loader_class from mindspore._c_expression.";
-    return;
-  }
+  MS_EXCEPTION_IF_NULL(op_info_loader_class);
   PyObject *op_info_loader = PyInstanceMethod_New(op_info_loader_class);
-  if (op_info_loader == nullptr) {
-    MS_LOG(EXCEPTION) << "Failed to create op_info_loader instance.";
-    return;
-  }
+  MS_EXCEPTION_IF_NULL(op_info_loader);
   PyObject *op_info_loader_ins = PyObject_CallObject(op_info_loader, nullptr);
-  if (op_info_loader_ins == nullptr) {
-    MS_LOG(EXCEPTION) << "Failed to call op_info_loader instance.";
-    return;
-  }
+  MS_EXCEPTION_IF_NULL(op_info_loader_ins);
   auto all_ops_info_vector_addr_ul = PyObject_CallMethod(op_info_loader_ins, "get_all_ops_info", nullptr);
-  if (all_ops_info_vector_addr_ul == nullptr) {
-    MS_LOG(EXCEPTION) << "Failed to call get_all_ops_addr.";
-    return;
-  }
+  MS_EXCEPTION_IF_NULL(all_ops_info_vector_addr_ul);
   auto all_ops_info_vector_addr = PyLong_AsVoidPtr(all_ops_info_vector_addr_ul);
   auto all_ops_info = static_cast<std::vector<kernel::OpInfo *> *>(all_ops_info_vector_addr);
   for (auto op_info : *all_ops_info) {
@@ -310,7 +307,7 @@ void MSInferSession::RegAllOp() {
 Status MSInferSession::CompileGraph(std::shared_ptr<FuncGraph> funcGraphPtr, uint32_t &model_id) {
   MS_ASSERT(session_impl_ != nullptr);
   try {
-    auto graph_id = session_impl_->CompileGraph(NOT_NULL(funcGraphPtr));
+    auto graph_id = session_impl_->CompileGraphAsync(NOT_NULL(funcGraphPtr));
     py::gil_scoped_release gil_release;
     model_id = graph_id;
     return SUCCESS;
@@ -324,7 +321,7 @@ std::vector<tensor::TensorPtr> MSInferSession::RunGraph(uint32_t graph_id,
                                                         const std::vector<tensor::TensorPtr> &inputs) {
   try {
     VectorRef outputs;
-    session_impl_->RunGraph(graph_id, inputs, &outputs);
+    session_impl_->RunGraphAsync(graph_id, inputs, &outputs);
 
     return TransformVectorRefToMultiTensor(outputs);
   } catch (std::exception &e) {
@@ -349,23 +346,23 @@ Status MSInferSession::InitEnv(const std::string &device, uint32_t device_id) {
     MS_LOG(ERROR) << "Get Context failed!";
     return FAILED;
   }
-  ms_context->set_execution_mode(kGraphMode);
-  ms_context->set_device_id(device_id);
+  ms_context->set_param<int>(MS_CTX_EXECUTION_MODE, kGraphMode);
+  ms_context->set_param<uint32_t>(MS_CTX_DEVICE_ID, device_id);
   auto ajust_device = AjustTargetName(device);
   if (ajust_device == "") {
     return FAILED;
   }
-  ms_context->set_device_target(device);
+  ms_context->set_param<std::string>(MS_CTX_DEVICE_TARGET, device);
+  if (!context::OpenTsd(ms_context)) {
+    MS_LOG(ERROR) << "Session init OpenTsd failed!";
+    return FAILED;
+  }
   session_impl_ = session::SessionFactory::Get().Create(ajust_device);
   if (session_impl_ == nullptr) {
     MS_LOG(ERROR) << "Session create failed!, please make sure target device:" << device << " is available.";
     return FAILED;
   }
   session_impl_->Init(device_id);
-  if (!context::OpenTsd(ms_context)) {
-    MS_LOG(ERROR) << "Session init OpenTsd failed!";
-    return FAILED;
-  }
   return SUCCESS;
 }
 
@@ -392,4 +389,5 @@ Status MSInferSession::GetModelInputsInfo(uint32_t model_id, std::vector<inferen
   }
   return SUCCESS;
 }
-}  // namespace mindspore::inference
+}  // namespace inference
+}  // namespace mindspore

@@ -19,22 +19,32 @@
 namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
-int Unstack::GetNum() const { return this->primitive->value.AsUnstack()->num; }
-int Unstack::GetAxis() const { return this->primitive->value.AsUnstack()->axis; }
+int Unstack::GetNum() const { return this->primitive_->value.AsUnstack()->num; }
+int Unstack::GetAxis() const { return this->primitive_->value.AsUnstack()->axis; }
 
-void Unstack::SetNum(int num) { this->primitive->value.AsUnstack()->num = num; }
-void Unstack::SetAxis(int axis) { this->primitive->value.AsUnstack()->axis = axis; }
+void Unstack::SetNum(int num) { this->primitive_->value.AsUnstack()->num = num; }
+void Unstack::SetAxis(int axis) { this->primitive_->value.AsUnstack()->axis = axis; }
 
 #else
 
-int Unstack::GetNum() const { return this->primitive->value_as_Unstack()->num(); }
-int Unstack::GetAxis() const { return this->primitive->value_as_Unstack()->axis(); }
-
-void Unstack::SetNum(int num) {}
-void Unstack::SetAxis(int axis) {}
+int Unstack::GetNum() const { return this->primitive_->value_as_Unstack()->num(); }
+int Unstack::GetAxis() const { return this->primitive_->value_as_Unstack()->axis(); }
+int Unstack::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) {
+  MS_ASSERT(nullptr != primitive);
+  MS_ASSERT(nullptr != fbb);
+  auto attr = primitive->value_as_Unstack();
+  if (attr == nullptr) {
+    MS_LOG(ERROR) << "value_as_Unstack return nullptr";
+    return RET_ERROR;
+  }
+  auto val_offset = schema::CreateUnstack(*fbb, attr->num(), attr->axis());
+  auto prim_offset = schema::CreatePrimitive(*fbb, schema::PrimitiveType_Unstack, val_offset.o);
+  fbb->Finish(prim_offset);
+  return RET_OK;
+}
 #endif
 
-int Unstack::InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) {
+int Unstack::InferShape(std::vector<Tensor *> inputs, std::vector<Tensor *> outputs) {
   auto input = inputs.at(0);
   MS_ASSERT(input != nullptr);
   auto input_shape = input->shape();

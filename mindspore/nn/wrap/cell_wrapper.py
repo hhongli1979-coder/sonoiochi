@@ -13,9 +13,9 @@
 # limitations under the License.
 # ============================================================================
 """Cell_wrapper."""
-from mindspore.parallel._utils import (_get_device_num, _get_mirror_mean,
+from mindspore.parallel._utils import (_get_device_num, _get_gradients_mean,
                                        _get_parallel_mode)
-from mindspore.train.parallel_utils import ParallelMode
+from mindspore.context import ParallelMode
 from ...common import dtype as mstype
 from ...common.parameter import Parameter, ParameterTuple
 from ...ops import composite as C
@@ -82,13 +82,13 @@ class WithGradCell(Cell):
 
     Wraps the network with backward cell to compute gradients. A network with a loss function is necessary
     as argument. If loss function in None, the network must be a wrapper of network and loss function. This
-    Cell accepts *inputs as inputs and returns gradients for each trainable parameter.
+    Cell accepts '*inputs' as inputs and returns gradients for each trainable parameter.
 
     Note:
         Run in PyNative mode.
 
     Args:
-        network (Cell): The target network to wrap.
+        network (Cell): The target network to wrap. The network only supports single output.
         loss_fn (Cell): Primitive loss function used to compute gradients. Default: None.
         sens (Union[None, Tensor, Scalar, Tuple ...]): The sensitive for backpropagation, the type and shape
             should be same as the `network` output. If None, we will fill one to a same type shape of
@@ -117,7 +117,7 @@ class WithGradCell(Cell):
         self.network = network
         self.loss_fn = loss_fn
         self.weights = ParameterTuple(network.trainable_params())
-        self.grad = C.GradOperation('grad', get_by_list=True, sens_param=(sens is not None))
+        self.grad = C.GradOperation(get_by_list=True, sens_param=(sens is not None))
         self.sens = sens
         if loss_fn is None:
             self.network_with_loss = network
@@ -143,7 +143,7 @@ class TrainOneStepCell(Cell):
     parallel modes are available for training.
 
     Args:
-        network (Cell): The training network.
+        network (Cell): The training network. The network only supports single output.
         optimizer (Cell): Optimizer for updating the weights.
         sens (Number): The scaling number to be filled as the input of backpropagation. Default value is 1.0.
 
@@ -182,66 +182,25 @@ class TrainOneStepCell(Cell):
         self.network.add_flags(defer_inline=True)
         self.weights = optimizer.parameters
         self.optimizer = optimizer
-        self.grad = C.GradOperation('grad', get_by_list=True, sens_param=True)
+        self.grad = C.GradOperation(get_by_list=True, sens_param=True)
         self.sens = sens
         self.reducer_flag = False
-        self.grad_reducer = None
-        parallel_mode = _get_parallel_mode()
-        if parallel_mode in (ParallelMode.DATA_PARALLEL, ParallelMode.HYBRID_PARALLEL):
+        self.grad_reducer = F.identity
+        self.parallel_mode = _get_parallel_mode()
+        if self.parallel_mode in (ParallelMode.DATA_PARALLEL, ParallelMode.HYBRID_PARALLEL):
             self.reducer_flag = True
         if self.reducer_flag:
-            mean = _get_mirror_mean()
+            mean = _get_gradients_mean()
             degree = _get_device_num()
-            self.grad_reducer = DistributedGradReducer(optimizer.parameters, mean, degree)
+            self.grad_reducer = DistributedGradReducer(self.weights, mean, degree)
 
     def construct(self, *inputs):
         weights = self.weights
         loss = self.network(*inputs)
         sens = P.Fill()(P.DType()(loss), P.Shape()(loss), self.sens)
         grads = self.grad(self.network, weights)(*inputs, sens)
-        if self.reducer_flag:
-            # apply grad reducer on grads
-            grads = self.grad_reducer(grads)
+        grads = self.grad_reducer(grads)
         return F.depend(loss, self.optimizer(grads))
-
-
-class DataWrapper(Cell):
-    """
-    Network training package class for dataset.
-
-    DataWrapper wraps the input network with a dataset which automatically fetches data with 'GetNext'
-    function from the dataset channel 'queue_name' and does forward computation in the construct function.
-
-    Args:
-        network (Cell): The training network for dataset.
-        dataset_types (list): The type of dataset. The list contains the types of the inputs.
-        dataset_shapes (list): The shapes of dataset. The list contains multiple sublists that describe
-            the shape of the inputs.
-        queue_name (str): The identification of dataset channel which specifies the dataset channel to supply
-            data for the network.
-
-    Outputs:
-        Tensor, network output whose shape depends on the network.
-
-    Examples:
-        >>> # call create_dataset function to create a regular dataset, refer to mindspore.dataset
-        >>> train_dataset = create_dataset()
-        >>> dataset_helper = mindspore.DatasetHelper(train_dataset)
-        >>> net = Net()
-        >>> net = DataWrapper(net, *(dataset_helper.types_shapes()), train_dataset.queue_name)
-    """
-
-    def __init__(self, network, dataset_types, dataset_shapes, queue_name):
-        super(DataWrapper, self).__init__(auto_prefix=False, flags=network.get_flags())
-        # Also copy the flag in `network` construct
-        flags = getattr(network.__class__.construct, "_mindspore_flags", {})
-        self.add_flags(**flags)
-        self.get_next = P.GetNext(dataset_types, dataset_shapes, len(dataset_types), queue_name)
-        self.network = network
-
-    def construct(self):
-        outputs = self.get_next()
-        return self.network(*outputs)
 
 
 class GetNextSingleOp(Cell):

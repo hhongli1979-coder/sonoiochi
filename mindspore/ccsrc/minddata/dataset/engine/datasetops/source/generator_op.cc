@@ -83,7 +83,8 @@ void GeneratorOp::Dealloc() noexcept {
   PyGILState_STATE gstate;
   gstate = PyGILState_Ensure();
   // GC the generator object within GIL
-  (void)generator_.dec_ref();
+  if (generator_function_.ref_count() == 1) generator_function_.dec_ref();
+  if (generator_.ref_count() == 1) (void)generator_.dec_ref();
   // Release GIL
   PyGILState_Release(gstate);
 }
@@ -111,26 +112,29 @@ Status GeneratorOp::Init() {
 
 Status GeneratorOp::PyRowToTensorRow(py::object py_data, TensorRow *tensor_row) {
   if (!py::isinstance<py::tuple>(py_data)) {
-    return Status(StatusCode::kPyFuncException, __LINE__, __FILE__, "Generator should return a tuple of numpy arrays.");
+    return Status(StatusCode::kPyFuncException, __LINE__, __FILE__,
+                  "Invalid parameter, Generator should return a tuple of numpy arrays.");
   }
   py::tuple py_row = py_data.cast<py::tuple>();
   // Check if returned number of columns matches with column names
   if (py_row.size() != column_names_.size()) {
-    return Status(StatusCode::kPyFuncException, __LINE__, __FILE__,
-                  "Generator should return same number of numpy arrays as specified in column names.");
+    return Status(
+      StatusCode::kPyFuncException, __LINE__, __FILE__,
+      "Invalid parameter, Generator should return same number of numpy arrays as specified in column names.");
   }
   // Iterate over two containers simultaneously for memory copy
   for (int i = 0; i < py_row.size(); ++i) {
     py::object ret_py_ele = py_row[i];
     if (!py::isinstance<py::array>(ret_py_ele)) {
       return Status(StatusCode::kPyFuncException, __LINE__, __FILE__,
-                    "Generator should return a tuple of numpy arrays.");
+                    "Invalid parameter, Generator should return a tuple of numpy arrays.");
     }
     std::shared_ptr<Tensor> tensor;
     RETURN_IF_NOT_OK(Tensor::CreateFromNpArray(ret_py_ele.cast<py::array>(), &tensor));
     if ((!column_types_.empty()) && (column_types_[i] != DataType::DE_UNKNOWN) &&
         (column_types_[i] != tensor->type())) {
-      return Status(StatusCode::kPyFuncException, __LINE__, __FILE__, "Generator type check failed.");
+      return Status(StatusCode::kPyFuncException, __LINE__, __FILE__,
+                    "Invalid parameter, input column type is not same with output tensor type.");
     }
     tensor_row->push_back(tensor);
   }
@@ -182,7 +186,6 @@ Status GeneratorOp::FillBuffer(TensorQTable *tt) {
 Status GeneratorOp::operator()() {
   // Handshake with TaskManager to synchronize thread creation
   TaskManager::FindMe()->Post();
-  RETURN_IF_NOT_OK(wp_.Register(tree_->AllTasks()));
   std::unique_ptr<DataBuffer> fetched_buffer;
   bool eof = false;
   while (!eof) {
@@ -224,12 +227,8 @@ Status GeneratorOp::operator()() {
         MS_LOG(DEBUG) << "Generator operator main execution loop complete.";
         eof = true;
       } else {
-        // Waiting for repeatOp to start new epoch
-        // If Reset() is called first by repeat op, this wait() will return right away.
-        // If Reset() is not called yet, this wait() will block until reset.
-        RETURN_IF_NOT_OK(wp_.Wait());
-        // Clear the status of the wait post
-        wp_.Clear();
+        // Self-reset to start a new iteration
+        RETURN_IF_NOT_OK(Reset());
       }
       UpdateRepeatAndEpochCounter();
     }
@@ -239,9 +238,8 @@ Status GeneratorOp::operator()() {
 
 Status GeneratorOp::Reset() {
   // Reset Op state
+  MS_LOG(DEBUG) << Name() << " performing a self-reset.";
   RETURN_IF_NOT_OK(this->Init());
-  // Wake up master thread
-  wp_.Set();
   return Status(StatusCode::kOK, "GeneratorOp Reset Succeed");
 }
 

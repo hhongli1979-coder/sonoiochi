@@ -15,10 +15,10 @@
  */
 #include "src/runtime/kernel/arm/fp16/convolution_sw_fp16.h"
 #include <vector>
-#include "src/runtime/kernel/arm/nnacl/fp16/conv_fp16.h"
-#include "src/runtime/kernel/arm/nnacl/fp16/cast_fp16.h"
-#include "src/runtime/kernel/arm/nnacl/fp16/pack_fp16.h"
-#include "src/runtime/kernel/arm/nnacl/fp32/conv_depthwise.h"
+#include "nnacl/fp16/conv_fp16.h"
+#include "nnacl/fp16/cast_fp16.h"
+#include "nnacl/fp16/pack_fp16.h"
+#include "nnacl/fp32/conv_depthwise.h"
 #include "src/runtime/kernel/arm/fp16/layout_transform_fp16.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
@@ -71,7 +71,6 @@ int ConvolutionSWFP16CPUKernel::InitWeightBias() {
   int kernel_plane = kernel_h * kernel_w;
   int pack_weight_size = oc4 * ic4 * C4NUM * C4NUM * kernel_plane;
 
-  // ========================init weight==================== //
   packed_weight_ = reinterpret_cast<float16_t *>(malloc(pack_weight_size * sizeof(float16_t)));
   if (packed_weight_ == nullptr) {
     MS_LOG(ERROR) << "malloc packed_weight_ failed.";
@@ -84,7 +83,6 @@ int ConvolutionSWFP16CPUKernel::InitWeightBias() {
     return ret;
   }
 
-  // =======================init bias====================== //
   bias_data_ = malloc(oc4 * C4NUM * sizeof(float16_t));
   if (bias_data_ == nullptr) {
     MS_LOG(ERROR) << "malloc bias_data_ failed.";
@@ -93,7 +91,7 @@ int ConvolutionSWFP16CPUKernel::InitWeightBias() {
   memset(bias_data_, 0, oc4 * C4NUM * sizeof(float16_t));
   auto fp16_bias_data = reinterpret_cast<float16_t *>(bias_data_);
   if (in_tensors_.size() == kInputSize2) {
-    auto ori_bias = reinterpret_cast<float *>(in_tensors_.at(kBiasIndex)->Data());
+    auto ori_bias = reinterpret_cast<float *>(in_tensors_.at(kBiasIndex)->MutableData());
     for (int i = 0; i < out_channel; ++i) {
       fp16_bias_data[i] = (float16_t)ori_bias[i];
     }
@@ -107,7 +105,15 @@ int ConvolutionSWFP16CPUKernel::InitTmpBuffer() {
   int out_channel = conv_param_->output_channel_;
   int oc4 = UP_DIV(out_channel, C4NUM);
 
-  /*=============================tmp_output_block_============================*/
+  int ic4 = UP_DIV(conv_param_->input_channel_, C4NUM);
+  size_t nhwc4_input_size =
+    ic4 * C4NUM * conv_param_->input_batch_ * conv_param_->input_h_ * conv_param_->input_w_ * sizeof(float16_t);
+  nhwc4_input_ = ctx_->allocator->Malloc(nhwc4_input_size);
+  if (nhwc4_input_ == nullptr) {
+    MS_LOG(ERROR) << "malloc nhwc4_input_ failed.";
+    return RET_ERROR;
+  }
+
   tmp_output_block_ = reinterpret_cast<float16_t *>(ctx_->allocator->Malloc(
     conv_param_->output_batch_ * conv_param_->output_h_ * conv_param_->output_w_ * oc4 * C4NUM * sizeof(float16_t)));
   if (tmp_output_block_ == nullptr) {
@@ -120,7 +126,7 @@ int ConvolutionSWFP16CPUKernel::InitTmpBuffer() {
 void ConvolutionSWFP16CPUKernel::ConfigInputOutput() {
   auto input_tensor = in_tensors_.at(kInputIndex);
   auto input_format = input_tensor->GetFormat();
-  schema::Format execute_format = schema::Format_NHWC4;
+  schema::Format execute_format = schema::Format::Format_NHWC4;
   convert_func_ = LayoutTransformFp16(input_format, execute_format);
   if (convert_func_ == nullptr) {
     MS_LOG(ERROR) << "layout convert func is nullptr.";
@@ -129,13 +135,13 @@ void ConvolutionSWFP16CPUKernel::ConfigInputOutput() {
 }
 
 int ConvolutionSWFP16CPUKernel::Init() {
-  if (!InferShapeDone()) {
-    return RET_OK;
-  }
   auto ret = InitWeightBias();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init weight bias failed.";
     return RET_ERROR;
+  }
+  if (!InferShapeDone()) {
+    return RET_OK;
   }
   ConfigInputOutput();
   return ReSize();
@@ -148,10 +154,9 @@ int ConvolutionSWFP16CPUKernel::ReSize() {
     return ret;
   }
 
-  FreeTmpBuffer();
-  if (nhwc4_input_ != nullptr) {
-    free(nhwc4_input_);
-    nhwc4_input_ = nullptr;
+  if (slidingWindow_param_ != nullptr) {
+    delete slidingWindow_param_;
+    slidingWindow_param_ = nullptr;
   }
 
   ret = ConvolutionBaseCPUKernel::Init();
@@ -160,19 +165,12 @@ int ConvolutionSWFP16CPUKernel::ReSize() {
     return ret;
   }
 
-  /*=============================nhwc4_input_============================*/
-  int ic4 = UP_DIV(conv_param_->input_channel_, C4NUM);
-  size_t nhwc4_input_size = ic4 * C4NUM * conv_param_->input_batch_ * conv_param_->input_h_ *
-                            conv_param_->input_w_ * sizeof(float16_t);
-  nhwc4_input_ = malloc(nhwc4_input_size);
-  if (nhwc4_input_ == nullptr) {
-    MS_LOG(ERROR) << "malloc nhwc4_input_ failed.";
+  // init sliding window param
+  slidingWindow_param_ = new (std::nothrow) SlidingWindowParam;
+  if (slidingWindow_param_ == nullptr) {
+    MS_LOG(ERROR) << "new SlidingWindowParam fail!";
     return RET_ERROR;
   }
-  memset(nhwc4_input_, 0, nhwc4_input_size);
-
-  // init sliding window param
-  slidingWindow_param_ = new SlidingWindowParam;
   InitSlidingParamConv(slidingWindow_param_, conv_param_, C4NUM);
   return RET_OK;
 }
@@ -183,7 +181,7 @@ int ConvolutionSWFP16CPUKernel::RunImpl(int task_id) {
   return RET_OK;
 }
 
-int ConvolutionSWFp16Impl(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+static int ConvolutionSWFp16Impl(void *cdata, int task_id) {
   auto conv = reinterpret_cast<ConvolutionSWFP16CPUKernel *>(cdata);
   auto error_code = conv->RunImpl(task_id);
   if (error_code != RET_OK) {
@@ -216,7 +214,7 @@ int ConvolutionSWFP16CPUKernel::Run() {
   int in_channel = conv_param_->input_channel_;
   convert_func_(reinterpret_cast<void *>(execute_input_), nhwc4_input_, in_batch, in_h * in_w, in_channel);
 
-  int error_code = LiteBackendParallelLaunch(ConvolutionSWFp16Impl, this, thread_count_);
+  int error_code = ParallelLaunch(THREAD_POOL_DEFAULT, ConvolutionSWFp16Impl, this, thread_count_);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "conv fp16 error error_code[" << error_code << "]";
     FreeTmpBuffer();

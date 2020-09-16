@@ -19,9 +19,9 @@ import numpy as np
 
 import mindspore.dataset as ds
 import mindspore.dataset.transforms.c_transforms as data_trans
-import mindspore.dataset.transforms.vision.c_transforms as c_vision
+import mindspore.dataset.vision.c_transforms as c_vision
 from mindspore import log as logger
-from util import diff_mse
+from util import dataset_equal_with_function
 
 DATA_DIR = ["../data/dataset/test_tf_file_3_images/train-0000-of-0001.data"]
 SCHEMA_DIR = "../data/dataset/test_tf_file_3_images/datasetSchema.json"
@@ -47,21 +47,13 @@ def test_one_hot():
     # First dataset
     data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, shuffle=False)
     one_hot_op = data_trans.OneHot(num_classes=depth)
-    data1 = data1.map(input_columns=["label"], operations=one_hot_op, columns_order=["label"])
+    data1 = data1.map(operations=one_hot_op, input_columns=["label"], column_order=["label"])
 
     # Second dataset
     data2 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["label"], shuffle=False)
 
-    num_iter = 0
-    for item1, item2 in zip(data1.create_dict_iterator(), data2.create_dict_iterator()):
-        assert len(item1) == len(item2)
-        label1 = item1["label"]
-        label2 = one_hot(item2["label"][0], depth)
-        mse = diff_mse(label1, label2)
-        logger.info("DE one_hot: {}, Numpy one_hot: {}, diff: {}".format(label1, label2, mse))
-        assert mse == 0
-        num_iter += 1
-    assert num_iter == 3
+    assert dataset_equal_with_function(data1, data2, 0, one_hot, depth)
+
 
 def test_one_hot_post_aug():
     """
@@ -81,14 +73,14 @@ def test_one_hot_post_aug():
     resize_op = c_vision.Resize((resize_height, resize_width))
 
     # Apply map operations on images
-    data1 = data1.map(input_columns=["image"], operations=decode_op)
-    data1 = data1.map(input_columns=["image"], operations=rescale_op)
-    data1 = data1.map(input_columns=["image"], operations=resize_op)
+    data1 = data1.map(operations=decode_op, input_columns=["image"])
+    data1 = data1.map(operations=rescale_op, input_columns=["image"])
+    data1 = data1.map(operations=resize_op, input_columns=["image"])
 
     # Apply one-hot encoding on labels
     depth = 4
     one_hot_encode = data_trans.OneHot(depth)
-    data1 = data1.map(input_columns=["label"], operations=one_hot_encode)
+    data1 = data1.map(operations=one_hot_encode, input_columns=["label"])
 
     # Apply datasets ops
     buffer_size = 100
@@ -99,7 +91,7 @@ def test_one_hot_post_aug():
     data1 = data1.batch(batch_size, drop_remainder=True)
 
     num_iter = 0
-    for item in data1.create_dict_iterator():
+    for item in data1.create_dict_iterator(num_epochs=1):
         logger.info("image is: {}".format(item["image"]))
         logger.info("label is: {}".format(item["label"]))
         num_iter += 1

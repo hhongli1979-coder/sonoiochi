@@ -14,36 +14,24 @@
  * limitations under the License.
  */
 
+#ifndef LITE_MINDSPORE_LITE_C_OPS_STRIDED_SLICE_H_
+#define LITE_MINDSPORE_LITE_C_OPS_STRIDED_SLICE_H_
+
 #include <vector>
 #include <set>
 #include <cmath>
+#include <memory>
 #include "ir/dtype/type_id.h"
 #include "src/ops/primitive_c.h"
-#ifdef PRIMITIVE_WRITEABLE
-#include "schema/inner/model_generated.h"
-#else
-#include "schema/model_generated.h"
-#endif
-
-#ifndef LITE_MINDSPORE_LITE_C_OPS_STRIDED_SLICE_H_
-#define LITE_MINDSPORE_LITE_C_OPS_STRIDED_SLICE_H_
 
 namespace mindspore {
 namespace lite {
 class StridedSlice : public PrimitiveC {
  public:
-  explicit StridedSlice(OriginPrimitive *primitive) : PrimitiveC(primitive) {}
-
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
-  int GetBeginMask() const;
-  int GetEndMask() const;
-  int GetEllipsisMask() const;
-  int GetNewAxisMask() const;
-  int GetShrinkAxisMask() const;
-  std::vector<int> GetBegin() const;
-  std::vector<int> GetEnd() const;
-  std::vector<int> GetStride() const;
-  std::vector<int> GetIsScale() const;
+#ifdef PRIMITIVE_WRITEABLE
+  MS_DECLARE_PARENT(StridedSlice, PrimitiveC);
+  StridedSlice() = default;
+  explicit StridedSlice(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
   void SetBeginMask(int begin_mask);
   void SetEndMask(int end_mask);
   void SetEllipsisMask(int ellipsis_mask);
@@ -53,6 +41,22 @@ class StridedSlice : public PrimitiveC {
   void SetEnd(const std::vector<int> &end);
   void SetStride(const std::vector<int> &stride);
   void SetIsScale(const std::vector<int> &is_scale);
+  int UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs);
+#else
+  StridedSlice() = default;
+
+  int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
+#endif
+  int InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Tensor *> outputs_) override;
+  int GetBeginMask() const;
+  int GetEndMask() const;
+  int GetEllipsisMask() const;
+  int GetNewAxisMask() const;
+  int GetShrinkAxisMask() const;
+  std::vector<int> GetBegin() const;
+  std::vector<int> GetEnd() const;
+  std::vector<int> GetStride() const;
+  std::vector<int> GetIsScale() const;
 
   int NDims() { return this->ndim_; }
   void ApplyNewAxisMask();

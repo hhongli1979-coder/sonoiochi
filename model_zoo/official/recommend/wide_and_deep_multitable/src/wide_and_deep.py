@@ -16,7 +16,7 @@
 import numpy as np
 
 import mindspore.common.dtype as mstype
-from mindspore import nn
+from mindspore import nn, context
 from mindspore import Tensor, Parameter, ParameterTuple
 from mindspore.ops import functional as F
 from mindspore.ops import composite as C
@@ -24,8 +24,7 @@ from mindspore.ops import operations as P
 from mindspore.nn import Dropout, Flatten
 from mindspore.nn.optim import Adam, FTRL
 from mindspore.common.initializer import Uniform, initializer
-from mindspore.parallel._utils import _get_device_num, _get_parallel_mode, _get_mirror_mean
-from mindspore.train.parallel_utils import ParallelMode
+from mindspore.context import ParallelMode
 from mindspore.nn.wrap.grad_reducer import DistributedGradReducer
 
 
@@ -157,7 +156,6 @@ class WideDeepModel(nn.Cell):
         emb64_multi_size = 20900
         indicator_size = 16
         deep_dim_list = [1024, 1024, 1024, 1024, 1024]
-        # deep_dropout=0.0
         wide_reg_coef = [0.0, 0.0]
         deep_reg_coef = [0.0, 0.0]
         wide_lr = 0.2
@@ -530,7 +528,6 @@ class TrainStepWrap(nn.Cell):
                                 initial_accum=0.1,
                                 loss_scale=sens)
 
-        #self.optimizer_d = ProximalAdagrad(self.weights_d, learning_rate=config.adam_lr,loss_scale=sens)
         self.optimizer_d = Adam(self.weights_d,
                                 learning_rate=config.adam_lr,
                                 eps=1e-6,
@@ -538,27 +535,27 @@ class TrainStepWrap(nn.Cell):
 
         self.hyper_map = C.HyperMap()
 
-        self.grad_w = C.GradOperation('grad_w',
-                                      get_by_list=True,
+        self.grad_w = C.GradOperation(get_by_list=True,
                                       sens_param=True)
-        self.grad_d = C.GradOperation('grad_d',
-                                      get_by_list=True,
+        self.grad_d = C.GradOperation(get_by_list=True,
                                       sens_param=True)
 
         self.sens = sens
         self.loss_net_w = IthOutputCell(network, output_index=0)
         self.loss_net_d = IthOutputCell(network, output_index=1)
+        self.loss_net_w.set_grad()
+        self.loss_net_w.set_grad()
 
         self.reducer_flag = False
         self.grad_reducer_w = None
         self.grad_reducer_d = None
-        parallel_mode = _get_parallel_mode()
+        parallel_mode = context.get_auto_parallel_context("parallel_mode")
         if parallel_mode in (ParallelMode.DATA_PARALLEL,
                              ParallelMode.HYBRID_PARALLEL):
             self.reducer_flag = True
         if self.reducer_flag:
-            mean = _get_mirror_mean()
-            degree = _get_device_num()
+            mean = context.get_auto_parallel_context("gradients_mean")
+            degree = context.get_auto_parallel_context("device_num")
             self.grad_reducer_w = DistributedGradReducer(
                 self.optimizer_w.parameters, mean, degree)
             self.grad_reducer_d = DistributedGradReducer(

@@ -20,8 +20,9 @@ import pytest
 
 import mindspore.dataset as ds
 import mindspore.dataset.engine as de
-import mindspore.dataset.transforms.vision.c_transforms as vision
-import mindspore.dataset.transforms.vision.py_transforms as F
+import mindspore.dataset.transforms.py_transforms
+import mindspore.dataset.vision.c_transforms as vision
+import mindspore.dataset.vision.py_transforms as F
 from mindspore import log as logger
 from util import visualize_list, diff_mse, save_and_check_md5, \
     config_get_set_seed, config_get_set_num_parallel_workers
@@ -43,44 +44,42 @@ def test_random_color_py(degrees=(0.1, 1.9), plot=False):
     logger.info("Test RandomColor")
 
     # Original Images
-    data = de.ImageFolderDatasetV2(dataset_dir=DATA_DIR, shuffle=False)
+    data = de.ImageFolderDataset(dataset_dir=DATA_DIR, shuffle=False)
 
-    transforms_original = F.ComposeOp([F.Decode(),
-                                       F.Resize((224, 224)),
-                                       F.ToTensor()])
+    transforms_original = mindspore.dataset.transforms.py_transforms.Compose([F.Decode(),
+                                                                              F.Resize((224, 224)),
+                                                                              F.ToTensor()])
 
-    ds_original = data.map(input_columns="image",
-                           operations=transforms_original())
+    ds_original = data.map(operations=transforms_original, input_columns="image")
 
     ds_original = ds_original.batch(512)
 
     for idx, (image, _) in enumerate(ds_original):
         if idx == 0:
-            images_original = np.transpose(image, (0, 2, 3, 1))
+            images_original = np.transpose(image.asnumpy(), (0, 2, 3, 1))
         else:
             images_original = np.append(images_original,
-                                        np.transpose(image, (0, 2, 3, 1)),
+                                        np.transpose(image.asnumpy(), (0, 2, 3, 1)),
                                         axis=0)
 
             # Random Color Adjusted Images
-    data = de.ImageFolderDatasetV2(dataset_dir=DATA_DIR, shuffle=False)
+    data = de.ImageFolderDataset(dataset_dir=DATA_DIR, shuffle=False)
 
-    transforms_random_color = F.ComposeOp([F.Decode(),
-                                           F.Resize((224, 224)),
-                                           F.RandomColor(degrees=degrees),
-                                           F.ToTensor()])
+    transforms_random_color = mindspore.dataset.transforms.py_transforms.Compose([F.Decode(),
+                                                                                  F.Resize((224, 224)),
+                                                                                  F.RandomColor(degrees=degrees),
+                                                                                  F.ToTensor()])
 
-    ds_random_color = data.map(input_columns="image",
-                               operations=transforms_random_color())
+    ds_random_color = data.map(operations=transforms_random_color, input_columns="image")
 
     ds_random_color = ds_random_color.batch(512)
 
     for idx, (image, _) in enumerate(ds_random_color):
         if idx == 0:
-            images_random_color = np.transpose(image, (0, 2, 3, 1))
+            images_random_color = np.transpose(image.asnumpy(), (0, 2, 3, 1))
         else:
             images_random_color = np.append(images_random_color,
-                                            np.transpose(image, (0, 2, 3, 1)),
+                                            np.transpose(image.asnumpy(), (0, 2, 3, 1)),
                                             axis=0)
 
     num_samples = images_original.shape[0]
@@ -112,13 +111,14 @@ def test_random_color_c(degrees=(0.1, 1.9), plot=False, run_golden=True):
     else:
         c_op = vision.RandomColor(degrees)
 
-    data1 = data1.map(input_columns=["image"], operations=[vision.Decode()])
-    data2 = data2.map(input_columns=["image"], operations=[vision.Decode(), c_op])
+    data1 = data1.map(operations=[vision.Decode()], input_columns=["image"])
+    data2 = data2.map(operations=[vision.Decode(), c_op], input_columns=["image"])
 
     image_random_color_op = []
     image = []
 
-    for item1, item2 in zip(data1.create_dict_iterator(), data2.create_dict_iterator()):
+    for item1, item2 in zip(data1.create_dict_iterator(num_epochs=1, output_numpy=True),
+                            data2.create_dict_iterator(num_epochs=1, output_numpy=True)):
         actual = item1["image"]
         expected = item2["image"]
         image.append(actual)
@@ -146,13 +146,13 @@ def test_random_color_py_md5():
     original_num_parallel_workers = config_get_set_num_parallel_workers(1)
 
     # Generate dataset
-    data = de.ImageFolderDatasetV2(dataset_dir=DATA_DIR, shuffle=False)
+    data = de.ImageFolderDataset(dataset_dir=DATA_DIR, shuffle=False)
 
-    transforms = F.ComposeOp([F.Decode(),
-                              F.RandomColor((0.1, 1.9)),
-                              F.ToTensor()])
+    transforms = mindspore.dataset.transforms.py_transforms.Compose([F.Decode(),
+                                                                     F.RandomColor((2.0, 2.5)),
+                                                                     F.ToTensor()])
 
-    data = data.map(input_columns="image", operations=transforms())
+    data = data.map(operations=transforms, input_columns="image")
     # Compare with expected md5 from images
     filename = "random_color_01_result.npz"
     save_and_check_md5(data, filename, generate_golden=GENERATE_GOLDEN)
@@ -183,17 +183,19 @@ def test_compare_random_color_op(degrees=None, plot=False):
         c_op = vision.RandomColor(degrees)
         p_op = F.RandomColor(degrees)
 
-    transforms_random_color_py = F.ComposeOp([lambda img: img.astype(np.uint8), F.ToPIL(),
-                                              p_op, np.array])
+    transforms_random_color_py = mindspore.dataset.transforms.py_transforms.Compose(
+        [lambda img: img.astype(np.uint8), F.ToPIL(),
+         p_op, np.array])
 
-    data1 = data1.map(input_columns=["image"], operations=[vision.Decode(), c_op])
-    data2 = data2.map(input_columns=["image"], operations=[vision.Decode()])
-    data2 = data2.map(input_columns=["image"], operations=transforms_random_color_py())
+    data1 = data1.map(operations=[vision.Decode(), c_op], input_columns=["image"])
+    data2 = data2.map(operations=[vision.Decode()], input_columns=["image"])
+    data2 = data2.map(operations=transforms_random_color_py, input_columns=["image"])
 
     image_random_color_op = []
     image = []
 
-    for item1, item2 in zip(data1.create_dict_iterator(), data2.create_dict_iterator()):
+    for item1, item2 in zip(data1.create_dict_iterator(num_epochs=1, output_numpy=True),
+                            data2.create_dict_iterator(num_epochs=1, output_numpy=True)):
         actual = item1["image"]
         expected = item2["image"]
         image_random_color_op.append(actual)
@@ -233,7 +235,7 @@ def test_random_color_c_errors():
 
     # RandomColor Cpp Op will fail with one channel input
     mnist_ds = de.MnistDataset(dataset_dir=MNIST_DATA_DIR, num_samples=2, shuffle=False)
-    mnist_ds = mnist_ds.map(input_columns="image", operations=vision.RandomColor())
+    mnist_ds = mnist_ds.map(operations=vision.RandomColor(), input_columns="image")
 
     with pytest.raises(RuntimeError) as error_info:
         for _ in enumerate(mnist_ds):
@@ -244,12 +246,13 @@ def test_random_color_c_errors():
 if __name__ == "__main__":
     test_random_color_py()
     test_random_color_py(plot=True)
-    test_random_color_py(degrees=(0.5, 1.5), plot=True)
+    test_random_color_py(degrees=(2.0, 2.5), plot=True)  # Test with degree values that show more obvious transformation
     test_random_color_py_md5()
 
     test_random_color_c()
     test_random_color_c(plot=True)
-    test_random_color_c(degrees=(0.5, 1.5), plot=True, run_golden=False)
+    test_random_color_c(degrees=(2.0, 2.5), plot=True,
+                        run_golden=False)  # Test with degree values that show more obvious transformation
     test_random_color_c(degrees=(0.1, 0.1), plot=True, run_golden=False)
     test_compare_random_color_op(plot=True)
     test_random_color_c_errors()

@@ -117,6 +117,55 @@ static bool IsCContiguous(const py::array &input) {
   return (flags & pybind11::detail::npy_api::NPY_ARRAY_C_CONTIGUOUS_) != 0;
 }
 
+// TensorDataNumpy implements TensorData using numpy array.
+class TensorDataNumpy : public TensorData {
+ public:
+  explicit TensorDataNumpy(py::buffer_info &&buffer) : buffer_(std::move(buffer)) {}
+
+  ~TensorDataNumpy() override = default;
+
+  /// Total number of elements.
+  ssize_t size() const override { return buffer_.size; }
+
+  /// Byte size of a single element.
+  ssize_t itemsize() const override { return buffer_.itemsize; }
+
+  /// Total number of bytes.
+  ssize_t nbytes() const override { return buffer_.itemsize * buffer_.size; }
+
+  /// Number of dimensions.
+  ssize_t ndim() const override { return buffer_.ndim; }
+
+  /// Data pointer.
+  void *data() override { return buffer_.ptr; }
+
+  const void *const_data() const override { return buffer_.ptr; }
+
+  /// To string.
+  std::string ToString(const TypeId type, const ShapeVector &shape, bool use_comma) const override {
+    if (use_comma) {
+      // Call python np.array2string(data_, separator=', ') to convert string with comma.
+      py::dict kwargs;
+      kwargs["separator"] = ", ";
+      auto np = py::module::import("numpy");
+      auto array2string = np.attr("array2string");
+      return py::str(array2string(py_array(), **kwargs));
+    }
+    // without comma.
+    return py::str(py_array());
+  }
+
+  /// py::array object.
+  py::array py_array() const {
+    // Use dummy owner to avoid copy data.
+    py::str dummyOwner;
+    return py::array(py::dtype(buffer_), buffer_.shape, buffer_.strides, buffer_.ptr, dummyOwner);
+  }
+
+  // The internal buffer.
+  py::buffer_info buffer_;
+};
+
 TensorPtr TensorPy::MakeTensor(const py::array &input, const TypePtr &type_ptr) {
   // Get input buffer info.
   py::buffer_info buf = input.request();
@@ -145,13 +194,33 @@ TensorPtr TensorPy::MakeTensor(const py::array &input, const TypePtr &type_ptr) 
     buf.ptr = tmp_buf.get();
   }
   // Get tensor shape.
-  std::vector<int> shape(buf.shape.begin(), buf.shape.end());
+  ShapeVector shape(buf.shape.begin(), buf.shape.end());
   if (data_type == buf_type) {
     // Use memory copy if input data type is the same as the required type.
     return std::make_shared<Tensor>(data_type, shape, buf.ptr, buf.size * buf.itemsize);
   }
   // Create tensor with data type converted.
   return std::make_shared<Tensor>(data_type, shape, buf.ptr, buf_type);
+}
+
+/// Creates a Tensor from a numpy array without copy
+TensorPtr TensorPy::MakeTensorNoCopy(const py::array &input) {
+  // Check format.
+  if (!IsCContiguous(input)) {
+    MS_LOG(EXCEPTION) << "Array should be C contiguous.";
+  }
+  // Get input buffer info.
+  py::buffer_info buf = input.request();
+  // Get tensor dtype and check it.
+  auto dtype = GetDataType(buf);
+  if (dtype == TypeId::kTypeUnknown) {
+    MS_LOG(EXCEPTION) << "Unsupported data type!";
+  }
+  // Get tensor shape.
+  ShapeVector shape(buf.shape.begin(), buf.shape.end());
+  // Make a tensor with shared data with numpy array.
+  auto tensor_data = std::make_shared<TensorDataNumpy>(std::move(buf));
+  return std::make_shared<Tensor>(dtype, shape, tensor_data);
 }
 
 static std::vector<ssize_t> GetStrides(const std::vector<ssize_t> &shape, ssize_t item_size) {
@@ -186,19 +255,23 @@ py::tuple TensorPy::GetPyTupleShape(const Tensor &tensor) {
 
 py::array TensorPy::SyncAsNumpy(const Tensor &tensor) {
   tensor.data_sync();
-  auto info = GetPyBufferInfo(tensor);
-  py::object self = py::cast(&tensor);
-  return py::array(py::dtype(info), info.shape, info.strides, info.ptr, self);
+  return AsNumpy(tensor);
 }
 
 py::array TensorPy::AsNumpy(const Tensor &tensor) {
+  auto data_numpy = dynamic_cast<const TensorDataNumpy *>(&tensor.data());
+  if (data_numpy != nullptr) {
+    // Return internal numpy array if tensor data is implemented base on it.
+    return data_numpy->py_array();
+  }
+  // Otherwise, create numpy array by buffer protocol.
   auto info = GetPyBufferInfo(tensor);
   py::object self = py::cast(&tensor);
   return py::array(py::dtype(info), info.shape, info.strides, info.ptr, self);
 }
 
-static std::vector<int> GetShapeFromTuple(const py::tuple &tuple) {
-  std::vector<int> shape;
+static ShapeVector GetShapeFromTuple(const py::tuple &tuple) {
+  ShapeVector shape;
   const size_t size = tuple.size();
   shape.reserve(tuple.size());
   for (size_t i = 0; i < size; ++i) {
@@ -210,9 +283,10 @@ static std::vector<int> GetShapeFromTuple(const py::tuple &tuple) {
 REGISTER_PYBIND_DEFINE(Tensor, ([](const py::module *m) {
                          // Define python MetaTensor class.
                          (void)py::class_<MetaTensor, std::shared_ptr<MetaTensor>>(*m, "MetaTensor")
-                           .def(py::init<TypePtr, const std::vector<int>>(), py::arg("dtype"), py::arg("shape"))
+                           .def(py::init<TypePtr, const ShapeVector>(), py::arg("dtype"), py::arg("shape"))
                            .def_property_readonly("dtype", &MetaTensor::Dtype, "Get the MetaTensor's dtype.")
                            .def_property_readonly("shape", &MetaTensor::shape, "Get the MetaTensor's shape.")
+                           .def_property("_param_info", &MetaTensor::param_info, &MetaTensor::set_param_info)
                            .def(py::pickle(
                              [](const MetaTensor &t) {  // __getstate__
                                /* Return a tuple that fully encodes the state of the object */
@@ -223,7 +297,7 @@ REGISTER_PYBIND_DEFINE(Tensor, ([](const py::module *m) {
                                  throw std::runtime_error("Invalid state!");
                                }
                                /* Create a new C++ instance */
-                               MetaTensor tensor(TypeId(t[0].cast<int>()), t[1].cast<std::vector<int>>());
+                               MetaTensor tensor(TypeId(t[0].cast<int>()), t[1].cast<ShapeVector>());
                                return tensor;
                              }));
                          // Define python Tensor class.
@@ -286,6 +360,19 @@ REGISTER_PYBIND_DEFINE(Tensor, ([](const py::module *m) {
                                  >>> data = mindspore.Tensor(np.ones((3, 3)))
                                  >>> data.shape()
                                  (3, 3)
+                             )mydelimiter")
+                           .def("from_numpy", TensorPy::MakeTensorNoCopy, R"mydelimiter(
+                             Creates a Tensor from a numpy.ndarray without copy.
+
+                             Arg:
+                                 array (numpy.ndarray): The input ndarray.
+
+                             Returns:
+                                 Tensor, tensor with shared data to input ndarray.
+
+                             Examples:
+                                 >>> a = np.ones((2, 3))
+                                 >>> t = mindspore.Tensor.from_numpy(a)
                              )mydelimiter")
                            .def("asnumpy", TensorPy::SyncAsNumpy, R"mydelimiter(
                              Convert tensor to numpy.ndarray.

@@ -16,12 +16,12 @@
 
 #include "tools/optimizer/fusion/conv_transform_fusion.h"
 #include <memory>
+#include "src/ops/primitive_c.h"
+#include "src/ops/conv2d.h"
+#include "src/ops/depthwise_conv2d.h"
 #include "src/param_value_lite.h"
 #include "schema/inner/model_generated.h"
-#include "src/ir/primitive_t_value.h"
-#include "utils/utils.h"
 #include "tools/optimizer/common/gllo_utils.h"
-#include "include/errorcode.h"
 #include "securec/include/securec.h"
 
 namespace mindspore::opt {
@@ -38,14 +38,20 @@ int Get_Kenrnel_nums(const CNodePtr &conv_node) {
   MS_ASSERT(value_node != nullptr);
   auto value = value_node->value();
   MS_ASSERT(value != nullptr);
-  auto primitive = value->cast<PrimitiveTValuePtr>();
+  auto primitive = value->cast<PrimitiveCPtr>();
   MS_ASSERT(primitive != nullptr);
-  auto type = primitive->GetPrimitiveT()->value.type;
+  auto type = (schema::PrimitiveType)primitive->Type();
+
   if (type == schema::PrimitiveType_Conv2D) {
-    return primitive->GetPrimitiveT()->value.AsConv2D()->channelOut;
+    MS_ASSERT(utils::isa<std::shared_ptr<mindspore::lite::Conv2D>>(primitive));
+    auto primc = utils::cast<std::shared_ptr<mindspore::lite::Conv2D>>(primitive);
+    MS_ASSERT(primc != nullptr);
+    return primc->GetChannelOut();
   } else if (type == schema::PrimitiveType_DepthwiseConv2D) {
-    return primitive->GetPrimitiveT()->value.AsDepthwiseConv2D()->channelMultiplier *
-           primitive->GetPrimitiveT()->value.AsDepthwiseConv2D()->channelIn;
+    MS_ASSERT(utils::isa<std::shared_ptr<mindspore::lite::DepthwiseConv2D>>(primitive));
+    auto primc = utils::cast<std::shared_ptr<mindspore::lite::DepthwiseConv2D>>(primitive);
+    MS_ASSERT(primc != nullptr);
+    return primc->GetChannelMultiplier() * primc->GetChannelIn();
   } else {
     MS_LOG(ERROR) << "Unsupported opType, " << type;
     return 0;
@@ -73,32 +79,41 @@ const AnfNodePtr ConvTransformFusion::Process(const FuncGraphPtr &func_graph, co
   auto abstr = transform_node->abstract();
   int kernel_nums = Get_Kenrnel_nums(conv_node);
   if (kernel_nums <= 0) {
-    MS_LOG(ERROR) << "Unsupported conv node, " << conv_node->DebugString();
+    MS_LOG(INFO) << "Unsupported conv node, " << conv_node->DebugString();
     return node;
   }
-  auto trans_scale = new(std::nothrow) float[kernel_nums];
+  auto trans_scale = new (std::nothrow) float[kernel_nums];
   if (trans_scale == nullptr) {
     MS_LOG(ERROR) << "tensor_data is nullptr";
+    delete[] trans_scale;
     return nullptr;
   }
-  auto trans_bias = new(std::nothrow) float[kernel_nums];
+  auto trans_bias = new (std::nothrow) float[kernel_nums];
   if (trans_bias == nullptr) {
     MS_LOG(ERROR) << "tensor_data is nullptr";
+    delete[] trans_bias;
     return nullptr;
   }
   GenTransParam(transform_node, kernel_nums, trans_scale, trans_bias);
   GenNewConvTensor(func_graph, conv_node, kernel_nums, trans_scale, trans_bias);
   delete[] trans_bias;
   delete[] trans_scale;
-  auto primitiveT_value = GetValueNode<std::shared_ptr<lite::PrimitiveTValue>>(conv_node->input(0));
-  MS_ASSERT(primitiveT_value != nullptr);
-  auto type = primitiveT_value->GetPrimitiveT()->value.type;
+  auto primitive_c = GetValueNode<std::shared_ptr<lite::PrimitiveC>>(conv_node->input(0));
+  MS_ASSERT(primitive_c != nullptr);
+  auto type = primitive_c->Type();
   if (type == schema::PrimitiveType_Conv2D) {
-    primitiveT_value->GetPrimitiveT()->value.AsConv2D()->hasBias = true;
+    MS_ASSERT(utils::isa<std::shared_ptr<mindspore::lite::Conv2D>>(primitive_c));
+    auto primc = utils::cast<std::shared_ptr<mindspore::lite::Conv2D>>(primitive_c);
+    MS_ASSERT(primc != nullptr);
+    primc->SetHasBias(true);
   } else if (type == schema::PrimitiveType_DepthwiseConv2D) {
-    primitiveT_value->GetPrimitiveT()->value.AsDepthwiseConv2D()->hasBias = true;
+    MS_ASSERT(utils::isa<std::shared_ptr<mindspore::lite::DepthwiseConv2D>>(primitive_c));
+    auto primc = utils::cast<std::shared_ptr<mindspore::lite::DepthwiseConv2D>>(primitive_c);
+    MS_ASSERT(primc != nullptr);
+    primc->SetHasBias(true);
   } else {
-    MS_LOG(EXCEPTION) << "Unsupported opType, " << type;
+    MS_LOG(ERROR) << "Unsupported opType, " << type;
+    return nullptr;
   }
   pre_node->set_abstract(abstr);
   return pre_node;
@@ -163,9 +178,10 @@ const void ConvTransformFusion::GenNewConvTensor(const FuncGraphPtr &func_graph,
     bias_data = reinterpret_cast<float *>(bias_tensor->tensor_addr());
     bias_flag = true;
   } else {
-    bias_data = new(std::nothrow) float[kernel_num];
-    if (trans_scale == nullptr) {
+    bias_data = new (std::nothrow) float[kernel_num];
+    if (bias_data == nullptr) {
       MS_LOG(ERROR) << "tensor_data is nullptr";
+      delete[] bias_data;
       return;
     }
   }
@@ -188,8 +204,8 @@ const void ConvTransformFusion::CalNewWeightTensor(float *weight_data, int kerne
     return;
   }
 
-  for (size_t i = 0; i < kernel_num; i++) {
-    for (size_t j = 0; j < kernel_size; j++) {
+  for (int i = 0; i < kernel_num; i++) {
+    for (int j = 0; j < kernel_size; j++) {
       tmp_weight_data[i * kernel_size + j] = weight_data[i * kernel_size + j] * trans_scale[i];
     }
   }
@@ -205,7 +221,7 @@ const void ConvTransformFusion::CalNewBiasTensor(float *bias_data, int kernel_nu
                                                  const float *trans_scale, const float *trans_bias) const {
   MS_ASSERT(bias_data != nullptr);
   if (bias_flag) {
-    auto tmp_bias_data = new(std::nothrow) float[kernel_num];
+    auto tmp_bias_data = new (std::nothrow) float[kernel_num];
     if (tmp_bias_data == nullptr) {
       MS_LOG(ERROR) << "tensor_data is nullptr";
       return;
@@ -213,7 +229,7 @@ const void ConvTransformFusion::CalNewBiasTensor(float *bias_data, int kernel_nu
     if (EOK != memset_s(tmp_bias_data, kernel_num * sizeof(float), 0, kernel_num * sizeof(float))) {
       MS_LOG(EXCEPTION) << "memset bias data failed";
     }
-    for (size_t i = 0; i < kernel_num; i++) {
+    for (int i = 0; i < kernel_num; i++) {
       tmp_bias_data[i] = bias_data[i] * trans_scale[i] + trans_bias[i];
     }
 

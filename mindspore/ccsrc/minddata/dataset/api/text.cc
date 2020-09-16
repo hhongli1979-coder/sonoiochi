@@ -22,8 +22,9 @@ namespace dataset {
 namespace api {
 namespace text {
 
-std::shared_ptr<LookupOperation> Lookup(const std::shared_ptr<Vocab> &vocab, const std::string &unknown_token) {
-  auto op = std::make_shared<LookupOperation>(vocab, unknown_token);
+std::shared_ptr<LookupOperation> Lookup(const std::shared_ptr<Vocab> &vocab, const std::string &unknown_token,
+                                        const DataType &data_type) {
+  auto op = std::make_shared<LookupOperation>(vocab, unknown_token, data_type);
 
   if (!op->ValidateParams()) {
     return nullptr;
@@ -32,21 +33,22 @@ std::shared_ptr<LookupOperation> Lookup(const std::shared_ptr<Vocab> &vocab, con
 }
 
 // LookupOperation
-LookupOperation::LookupOperation(const std::shared_ptr<Vocab> &vocab, const std::string &unknown_token)
-    : vocab_(vocab), unknown_token_(unknown_token), default_id_(Vocab::kNoTokenExists) {}
+LookupOperation::LookupOperation(const std::shared_ptr<Vocab> &vocab, const std::string &unknown_token,
+                                 const DataType &data_type)
+    : vocab_(vocab), unknown_token_(unknown_token), default_id_(Vocab::kNoTokenExists), data_type_(data_type) {}
 
 bool LookupOperation::ValidateParams() {
   if (vocab_ == nullptr) {
-    LOG(ERROR) << "Lookup: vocab object type is incorrect or null.";
+    MS_LOG(ERROR) << "Lookup: vocab object type is incorrect or null.";
     return false;
   }
   if (unknown_token_.empty()) {
-    LOG(ERROR) << "Lookup: no unknown token is specified.";
+    MS_LOG(ERROR) << "Lookup: no unknown token is specified.";
     return false;
   } else {
     default_id_ = vocab_->Lookup(unknown_token_);
     if (default_id_ == Vocab::kNoTokenExists) {
-      LOG(ERROR) << "Lookup: unknown_token: [" + unknown_token_ + "], does not exist in vocab.";
+      MS_LOG(ERROR) << "Lookup: unknown_token: [" + unknown_token_ + "], does not exist in vocab.";
       return false;
     }
   }
@@ -54,7 +56,7 @@ bool LookupOperation::ValidateParams() {
 }
 
 std::shared_ptr<TensorOp> LookupOperation::Build() {
-  std::shared_ptr<LookupOp> tensor_op = std::make_shared<LookupOp>(vocab_, default_id_);
+  std::shared_ptr<LookupOp> tensor_op = std::make_shared<LookupOp>(vocab_, default_id_, data_type_);
   return tensor_op;
 }
 

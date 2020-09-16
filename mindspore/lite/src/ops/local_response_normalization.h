@@ -14,34 +14,36 @@
  * limitations under the License.
  */
 
+#ifndef LITE_MINDSPORE_LITE_C_OPS_LOCAL_RESPONSE_NORMALIZATION_H_
+#define LITE_MINDSPORE_LITE_C_OPS_LOCAL_RESPONSE_NORMALIZATION_H_
+
 #include <vector>
 #include <set>
 #include <cmath>
 #include "ir/dtype/type_id.h"
 #include "src/ops/primitive_c.h"
-#ifdef PRIMITIVE_WRITEABLE
-#include "schema/inner/model_generated.h"
-#else
-#include "schema/model_generated.h"
-#endif
-
-#ifndef LITE_MINDSPORE_LITE_C_OPS_LOCAL_RESPONSE_NORMALIZATION_H_
-#define LITE_MINDSPORE_LITE_C_OPS_LOCAL_RESPONSE_NORMALIZATION_H_
 
 namespace mindspore {
 namespace lite {
 class LocalResponseNormalization : public PrimitiveC {
  public:
-  explicit LocalResponseNormalization(OriginPrimitive *primitive) : PrimitiveC(primitive) {}
-
-  int GetDepthRadius() const;
-  float GetBias() const;
-  float GetAlpha() const;
-  float GetBeta() const;
+#ifdef PRIMITIVE_WRITEABLE
+  MS_DECLARE_PARENT(LocalResponseNormalization, PrimitiveC);
+  LocalResponseNormalization() = default;
+  explicit LocalResponseNormalization(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
   void SetDepthRadius(int depth_radius);
   void SetBias(float bias);
   void SetAlpha(float alpha);
   void SetBeta(float beta);
+#else
+  LocalResponseNormalization() = default;
+
+  int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
+#endif
+  int GetDepthRadius() const;
+  float GetBias() const;
+  float GetAlpha() const;
+  float GetBeta() const;
 };
 }  // namespace lite
 }  // namespace mindspore

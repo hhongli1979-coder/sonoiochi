@@ -13,30 +13,33 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#ifndef LITE_MINDSPORE_LITE_C_OPS_ACTIVATION_H_
+#define LITE_MINDSPORE_LITE_C_OPS_ACTIVATION_H_
 
 #include <vector>
 #include <set>
 #include <cmath>
 #include "ir/dtype/type_id.h"
 #include "src/ops/primitive_c.h"
-#ifdef PRIMITIVE_WRITEABLE
-#include "schema/inner/model_generated.h"
-#else
-#include "schema/model_generated.h"
-#endif
-
-#ifndef LITE_MINDSPORE_LITE_C_OPS_ACTIVATION_H_
-#define LITE_MINDSPORE_LITE_C_OPS_ACTIVATION_H_
 
 namespace mindspore {
 namespace lite {
 class Activation : public PrimitiveC {
  public:
-  explicit Activation(OriginPrimitive *primitive) : PrimitiveC(primitive) {}
-  int GetType() const;
-  float GetAlpha() const;
+#ifdef PRIMITIVE_WRITEABLE
+  MS_DECLARE_PARENT(Activation, PrimitiveC);
+  Activation() = default;
+  explicit Activation(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
+  int UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) override;
   void SetType(int type);
   void SetAlpha(float alpha);
+#else
+  Activation() = default;
+
+  int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
+#endif
+  int GetType() const;
+  float GetAlpha() const;
 };
 }  // namespace lite
 }  // namespace mindspore

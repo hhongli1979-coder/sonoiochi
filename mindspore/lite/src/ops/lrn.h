@@ -14,34 +14,36 @@
  * limitations under the License.
  */
 
+#ifndef LITE_MINDSPORE_LITE_C_OPS_LRN_H_
+#define LITE_MINDSPORE_LITE_C_OPS_LRN_H_
+
 #include <vector>
 #include <set>
 #include <cmath>
 #include "ir/dtype/type_id.h"
 #include "src/ops/primitive_c.h"
-#ifdef PRIMITIVE_WRITEABLE
-#include "schema/inner/model_generated.h"
-#else
-#include "schema/model_generated.h"
-#endif
-
-#ifndef LITE_MINDSPORE_LITE_C_OPS_LRN_H_
-#define LITE_MINDSPORE_LITE_C_OPS_LRN_H_
 
 namespace mindspore {
 namespace lite {
 class Lrn : public PrimitiveC {
  public:
-  explicit Lrn(OriginPrimitive *primitive) : PrimitiveC(primitive) {}
-
-  float GetAlpha() const;
-  float GetBeta() const;
-  float GetBias() const;
-  int GetSize() const;
+#ifdef PRIMITIVE_WRITEABLE
+  MS_DECLARE_PARENT(Lrn, PrimitiveC);
+  Lrn() = default;
+  explicit Lrn(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
   void SetAlpha(float alpha);
   void SetBeta(float beta);
   void SetBias(float bias);
   void SetSize(int size);
+#else
+  Lrn() = default;
+
+  int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
+#endif
+  float GetAlpha() const;
+  float GetBeta() const;
+  float GetBias() const;
+  int GetSize() const;
 };
 }  // namespace lite
 }  // namespace mindspore

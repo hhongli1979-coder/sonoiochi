@@ -25,7 +25,7 @@
 #include <utility>
 #include <map>
 #include "debug/debugger/debugger.h"
-#include "debug/data_dump_parser.h"
+#include "debug/data_dump/dump_json_parser.h"
 #include "pipeline/jit/pipeline.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "runtime/device/kernel_runtime_manager.h"
@@ -39,6 +39,8 @@ using debugger::WatchCondition_Condition_inf;
 using debugger::WatchCondition_Condition_nan;
 using debugger::WatchNode;
 using debugger::WatchpointHit;
+
+#define CHUNK_SIZE 1024 * 1024 * 3
 
 namespace mindspore {
 
@@ -55,6 +57,7 @@ Debugger::Debugger()
       run_level_(""),
       node_name_(""),
       cur_name_(""),
+      training_done_(false),
       is_dataset_graph_(false),
       partial_memory_(false),
       last_overflow_bin_(0),
@@ -78,25 +81,16 @@ void Debugger::EnableDebugger() {
   grpc_client_ = nullptr;
   debug_services_ = nullptr;
 
-  // see if dump is enabled
-  bool dump_enabled = false;
-  if (device_target_ == kGPUDevice) {
-    auto runtime_instance = device::KernelRuntimeManager::Instance().GetSingleKernelRuntime(kGPUDevice, device_id_);
-    MS_EXCEPTION_IF_NULL(runtime_instance);
-    dump_enabled = runtime_instance->DumpDataEnabled();
-  }
+  // see if dump using debugger backend is enabled
+  bool dump_enabled = CheckDebuggerDumpEnabled();
+  MS_LOG(INFO) << "dump using debugger backend = " << dump_enabled;
 
-  // get env variables to configure debugger
-  const char *env_enable_str = std::getenv("ENABLE_MS_DEBUGGER");
-  if (env_enable_str != nullptr) {
-    MS_LOG(INFO) << "Getenv ENABLE_MS_DEBUGGER: " << env_enable_str;
-    if (std::strcmp(env_enable_str, "1") == 0) {
-      debugger_enabled_ = true;
-    }
-  }
+  // check if debugger enabled
+  debugger_enabled_ = CheckDebuggerEnabled();
+  MS_LOG(INFO) << "debugger_enabled_ = " << debugger_enabled_;
 
   if (!debugger_enabled_ && !dump_enabled) {
-    MS_LOG(WARNING) << "Not enabling debugger. Set environment variable ENABLE_MS_DEBUGGER=1 to enable debugger.";
+    MS_LOG(INFO) << "Not enabling debugger. Set environment variable ENABLE_MS_DEBUGGER=1 to enable debugger.";
     return;
   }
 
@@ -107,7 +101,7 @@ void Debugger::EnableDebugger() {
     MS_LOG(INFO) << "Getenv MS_DEBUGGER_HOST: " << env_host_str;
     host = std::string(env_host_str);
   } else {
-    MS_LOG(WARNING) << "Environment variable MS_DEBUGGER_HOST doesn't exist. Using default debugger host: localhost";
+    MS_LOG(INFO) << "Environment variable MS_DEBUGGER_HOST doesn't exist. Using default debugger host: localhost";
     host = "localhost";
   }
   // configure grpc port
@@ -117,7 +111,7 @@ void Debugger::EnableDebugger() {
     MS_LOG(INFO) << "Getenv MS_DEBUGGER_PORT: " << env_port_str;
     port = std::string(env_port_str);
   } else {
-    MS_LOG(WARNING) << "Environment variable MS_DEBUGGER_PORT doesn't exist. Using default debugger port: 50051";
+    MS_LOG(INFO) << "Environment variable MS_DEBUGGER_PORT doesn't exist. Using default debugger port: 50051";
     port = "50051";
   }
 
@@ -132,44 +126,43 @@ void Debugger::EnableDebugger() {
   // switch memory reuse on or off
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  context_ptr->set_enable_mem_reuse(partial_memory_);
+  context_ptr->set_param<bool>(MS_CTX_ENABLE_MEM_REUSE, partial_memory_);
   // print some message about memory reuse to user
   if (partial_memory_) {
     MS_LOG(WARNING) << "Partial Memory Reuse is enabled. Note: 1. Please only set watchpoints before running the first "
                        "step. 2. Tensor values are only available for nodes that are watched by any watchpoint.";
   } else {
-    MS_LOG(WARNING) << "Memory Reuse is disabled. Set environment variable MS_DEBUGGER_PARTIAL_MEM=1 to reduce memory "
-                       "usage for large models.";
+    MS_LOG(INFO) << "Memory Reuse is disabled. Set environment variable MS_DEBUGGER_PARTIAL_MEM=1 to reduce memory "
+                    "usage for large models.";
   }
-
-  if (device_target_ == kAscendDevice) {
-    // set operation overflow info
-    overflow_bin_path_ = DataDumpParser::GetInstance().GetOpOverflowBinPath(graph_ptr_->graph_id(), device_id_);
-    // new overflow dump files will have a timestamp greater than last_overflow_bin_
-    last_overflow_bin_ = 0;
-    DIR *d;
-    d = opendir(overflow_bin_path_.c_str());
-    if (d) {
-      struct dirent *dir;
-      while ((dir = readdir(d)) != NULL) {
-        if (dir->d_type == DT_REG) {
-          std::string file_path = overflow_bin_path_;
-          file_path.append(dir->d_name);
-          std::size_t found = file_path.find_last_of(".");
-          if (found == std::string::npos) {
-            continue;
-          }
-          std::string overflow_time = file_path.substr(found + 1);
-          if (stod(overflow_time) <= last_overflow_bin_) {
-            MS_LOG(INFO) << "Old op overflow bin folder" << file_path;
-            continue;
-          }
-          last_overflow_bin_ = stod(overflow_time);
+#ifdef ENABLE_D
+  // set operation overflow info
+  overflow_bin_path_ = DumpJsonParser::GetInstance().GetOpOverflowBinPath(graph_ptr_->graph_id(), device_id_);
+  // new overflow dump files will have a timestamp greater than last_overflow_bin_
+  last_overflow_bin_ = 0;
+  DIR *d;
+  d = opendir(overflow_bin_path_.c_str());
+  if (d != nullptr) {
+    struct dirent *dir;
+    while ((dir = readdir(d)) != NULL) {
+      if (dir->d_type == DT_REG) {
+        std::string file_path = overflow_bin_path_;
+        file_path.append(dir->d_name);
+        std::size_t found = file_path.find_last_of(".");
+        if (found == std::string::npos) {
+          continue;
         }
+        std::string overflow_time = file_path.substr(found + 1);
+        if (stod(overflow_time) <= last_overflow_bin_) {
+          MS_LOG(INFO) << "Old op overflow bin folder" << file_path;
+          continue;
+        }
+        last_overflow_bin_ = stod(overflow_time);
       }
-      MS_LOG(INFO) << "last op overflow bin folder" << last_overflow_bin_;
     }
+    MS_LOG(INFO) << "last op overflow bin folder" << last_overflow_bin_;
   }
+#endif
 
   // initialize grpc client
   if (debugger_enabled_) {
@@ -178,6 +171,29 @@ void Debugger::EnableDebugger() {
 
   debug_services_ = std::make_unique<DebugServices>();
 }
+
+bool Debugger::CheckDebuggerDumpEnabled() {
+  // see if dump is enabled
+  if (device_target_ == kGPUDevice) {
+    auto runtime_instance = device::KernelRuntimeManager::Instance().GetSingleKernelRuntime(kGPUDevice, device_id_);
+    MS_EXCEPTION_IF_NULL(runtime_instance);
+    return runtime_instance->DumpDataEnabled();
+  }
+  return false;
+}
+
+bool Debugger::CheckDebuggerEnabled() {
+  // get env variables to configure debugger
+  const char *env_enable_str = std::getenv("ENABLE_MS_DEBUGGER");
+  if (env_enable_str != nullptr) {
+    if (std::strcmp(env_enable_str, "1") == 0) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool Debugger::DebuggerBackendEnabled() { return CheckDebuggerDumpEnabled() || CheckDebuggerEnabled(); }
 
 void Debugger::Reset() {
   // access lock for public method
@@ -200,25 +216,29 @@ void Debugger::Reset() {
 void Debugger::PreExecute(const KernelGraphPtr &graph_ptr) {
   // access lock for public method
   std::lock_guard<std::mutex> a_lock(access_lock_);
-  // check and save graph_ptr, suspend if graph is new
-  CheckGraphPtr(graph_ptr);
+  if (debugger_->DebuggerBackendEnabled()) {
+    // check and save graph_ptr, suspend if graph is new
+    CheckGraphPtr(graph_ptr);
+  }
 }
 
 void Debugger::PostExecute() {
   // access lock for public method
   std::lock_guard<std::mutex> a_lock(access_lock_);
-  // analyze tensor data and send the watchpoints been hit
-  if (run_level_ == "node") {
-    MS_LOG(INFO) << "Debugger is in node level mode ";
-    return;
-  }
-  if (debugger_enabled_ && !is_dataset_graph_) {
-    if (device_target_ != kGPUDevice) {
-      num_step_++;
-      MS_LOG(INFO) << "Debugger suspend at end of step; number of steps executed: " << num_step_;
-      SendWatchpointsAndSuspend(CheckWatchpoints());
-    } else {
-      CommandLoop();
+  if (debugger_->DebuggerBackendEnabled()) {
+    // analyze tensor data and send the watchpoints been hit
+    if (run_level_ == "node") {
+      MS_LOG(INFO) << "Debugger is in node level mode ";
+      return;
+    }
+    if (debugger_enabled_ && !is_dataset_graph_) {
+      if (device_target_ != kGPUDevice) {
+        num_step_++;
+        MS_LOG(INFO) << "Debugger suspend at end of step; number of steps executed: " << num_step_;
+        SendWatchpointsAndSuspend(CheckWatchpoints());
+      } else {
+        CommandLoop();
+      }
     }
   }
 }
@@ -244,7 +264,7 @@ void Debugger::PostExecuteNode() {
 
     // if kernel is watchpoint,and get hit. suspend.
     if (is_watchpoint) {
-      auto hits = CheckSingleWatchpoint(cur_name_);
+      auto hits = CheckWatchpoints(cur_name_);
       if (!hits.empty()) {
         SendWatchpointsAndSuspend(hits);
       }
@@ -301,8 +321,8 @@ void Debugger::CheckDatasetGraph() {
     auto node_name = AnfAlgo::GetCNodeName(node);
     MS_LOG(INFO) << "node: " << node->fullname_with_scope();
     if (node_name == "GetNext" || node_name == "InitDataSetQueue") {
-      MS_LOG(WARNING) << "Not enabling debugger for graph " << graph_ptr_->graph_id() << ": found dataset graph node "
-                      << node_name;
+      MS_LOG(INFO) << "Not enabling debugger for graph " << graph_ptr_->graph_id() << ": found dataset graph node "
+                   << node_name;
       is_dataset_graph_ = true;
       return;
     }
@@ -317,17 +337,7 @@ GraphProto Debugger::GetGraphProto() const {
 }
 
 void Debugger::SendGraphAndSuspend(const GraphProto &graph_proto) {
-  // prepare metadata
-  std::string device_name = std::to_string(device_id_) + ":" + std::to_string(graph_ptr_->graph_id());
-  Metadata metadata;
-  metadata.set_device_name(device_name);
-  metadata.set_cur_step(num_step_);
-  metadata.set_backend(device_target_);
-  metadata.set_cur_node(cur_name_);
-  EventReply reply_metadata = grpc_client_->SendMetadata(metadata);
-  if (reply_metadata.status() != reply_metadata.OK) {
-    MS_LOG(ERROR) << "Error: SendMetadata failed";
-  }
+  SendMetadata();
   // send graph to mindinght server
   EventReply reply = grpc_client_->SendGraph(graph_proto);
   if (reply.status() != reply.OK) {
@@ -335,6 +345,22 @@ void Debugger::SendGraphAndSuspend(const GraphProto &graph_proto) {
   }
   // enter command loop, wait and process commands
   CommandLoop();
+}
+
+void Debugger::SendMetadata() {
+  // prepare metadata
+  std::string device_name = std::to_string(device_id_) + ":" + std::to_string(graph_ptr_->graph_id());
+  Metadata metadata;
+  metadata.set_device_name(device_name);
+  metadata.set_cur_step(num_step_);
+  metadata.set_backend(device_target_);
+  metadata.set_cur_node(cur_name_);
+  metadata.set_training_done(training_done_);
+  MS_LOG(INFO) << "Is training done?" << training_done_;
+  EventReply reply_metadata = grpc_client_->SendMetadata(metadata);
+  if (reply_metadata.status() != reply_metadata.OK) {
+    MS_LOG(ERROR) << "Error: SendMetadata failed";
+  }
 }
 
 void Debugger::CommandLoop() {
@@ -346,6 +372,7 @@ void Debugger::CommandLoop() {
   metadata.set_cur_step(num_step_);
   metadata.set_backend(device_target_);
   metadata.set_cur_node(cur_name_);
+  metadata.set_training_done(training_done_);
 
   // loop exit flag
   bool run = false;
@@ -458,13 +485,23 @@ void Debugger::CommandLoop() {
   }
 }
 
+void AddTensorProtoInfo(TensorProto *tensor_item, TensorProto tensor) {
+  tensor_item->set_node_name(tensor.node_name());
+  tensor_item->set_slot(tensor.slot());
+  tensor_item->set_iter(tensor.iter());
+  tensor_item->set_truncate(tensor.truncate());
+  tensor_item->clear_tensor_content();
+  tensor_item->clear_data_type();
+  tensor_item->clear_dims();
+}
+
 void Debugger::SetWatchpoint(const ProtoVector<WatchNode> &nodes, const WatchCondition &condition, const int32_t id) {
   std::vector<std::tuple<std::string, bool>> check_node_list;
   std::transform(nodes.begin(), nodes.end(), std::back_inserter(check_node_list),
                  [](WatchNode node) -> std::tuple<std::string, bool> {
                    return make_tuple(node.node_name(), node.node_type() == "scope");
                  });
-  debug_services_->AddWatchpoint(id, condition.condition(), check_node_list);
+  debug_services_->AddWatchpoint(id, condition.condition(), condition.value(), check_node_list);
 }
 
 void Debugger::RemoveWatchpoint(const int32_t id) { debug_services_->RemoveWatchpoint(id); }
@@ -482,35 +519,40 @@ std::list<TensorProto> Debugger::LoadTensors(const ProtoVector<TensorProto> &ten
   // ret_name will contain tensor names that are found in TensorLoader
   // items in ret_name will be in the same order with tensors if found
   debug_services_->ReadNodesTensors(name, &ret_name, &data_ptr, &data_size, &dtype, &shape);
-
   std::list<TensorProto> tensor_list;
   unsigned int result_index = 0;
-  for (auto tensor : tensors) {
-    TensorProto tensor_item;
-    tensor_item.set_node_name(tensor.node_name());
-    tensor_item.set_slot(tensor.slot());
-    tensor_item.set_iter(tensor.iter());
-    tensor_item.set_truncate(tensor.truncate());
-    tensor_item.clear_tensor_content();
-    tensor_item.clear_data_type();
-    tensor_item.clear_dims();
-    // always set finished to true before big tensor splitting is supported
-    tensor_item.set_finished(true);
 
-    // return empty tensor if didn't find the requested tensor
+  for (auto tensor : tensors) {
+    int size_iter = 0;
     if (result_index >= ret_name.size() || ret_name[result_index] != GetTensorFullName(tensor)) {
+      TensorProto tensor_item;
+      tensor_item.set_finished(true);
+      AddTensorProtoInfo(&tensor_item, tensor);
       tensor_list.push_back(tensor_item);
       continue;
     }
+    int tensor_size = data_size[result_index];
+    while (size_iter < tensor_size) {
+      int chunk_size = CHUNK_SIZE;
+      TensorProto tensor_item;
+      tensor_item.set_finished(false);
+      if (tensor_size - size_iter <= CHUNK_SIZE) {
+        chunk_size = tensor_size - size_iter;
+        tensor_item.set_finished(true);
+      }
+      AddTensorProtoInfo(&tensor_item, tensor);
+      // return empty tensor if didn't find the requested tensor
 
-    tensor_item.set_tensor_content(data_ptr[result_index], data_size[result_index]);
-    tensor_item.set_data_type(GetDebuggerNumberDataType(dtype[result_index]));
-    for (auto &elem : shape[result_index]) {
-      tensor_item.add_dims(elem);
+      tensor_item.set_tensor_content(data_ptr[result_index] + size_iter, chunk_size);
+
+      tensor_item.set_data_type(GetDebuggerNumberDataType(dtype[result_index]));
+      for (auto &elem : shape[result_index]) {
+        tensor_item.add_dims(elem);
+      }
+      // add tensor to result list and increment result_index to check next item in ret_name
+      tensor_list.push_back(tensor_item);
+      size_iter += CHUNK_SIZE;
     }
-
-    // add tensor to result list and increment result_index to check next item in ret_name
-    tensor_list.push_back(tensor_item);
     result_index++;
   }
   return tensor_list;
@@ -522,15 +564,24 @@ void Debugger::Exit() {
   std::exit(EXIT_FAILURE);
 }
 
-std::list<WatchpointHit> Debugger::CheckWatchpoints() {
+std::list<WatchpointHit> Debugger::CheckWatchpoints(const std::string &watchnode) {
   std::vector<std::string> name;
   std::vector<std::string> slot;
   std::vector<int> condition;
   std::vector<unsigned int> watchpoint_id;
   std::vector<std::string> overflow_ops;
-
+#ifdef ENABLE_D
   overflow_ops = CheckOpOverflow();
-  debug_services_->CheckWatchpoints(&name, &slot, &condition, &watchpoint_id, overflow_ops);
+#endif
+  auto tensor_loader = debug_services_->tensor_loader();
+  std::vector<std::shared_ptr<TensorData>> tensor_list;
+  if (watchnode.empty()) {
+    tensor_list = tensor_loader->GetTensor();
+  } else {
+    tensor_list = tensor_loader->GetNodeTensorMap(watchnode);
+  }
+
+  debug_services_->CheckWatchpoints(&name, &slot, &condition, &watchpoint_id, overflow_ops, tensor_list);
   std::list<WatchpointHit> hits;
   for (unsigned int i = 0; i < name.size(); i++) {
     WatchpointHit hit;
@@ -546,35 +597,6 @@ std::list<WatchpointHit> Debugger::CheckWatchpoints() {
     condition_item->set_condition(debugger::WatchCondition_Condition(condition[i]));
 
     hits.push_back(hit);
-  }
-  return hits;
-}
-
-std::list<WatchpointHit> Debugger::CheckSingleWatchpoint(std::string watchnode) const {
-  auto tensor_loader = debug_services_->tensor_loader();
-  auto tensors = tensor_loader->GetNodeTensorMap(watchnode);
-  std::list<WatchpointHit> hits;
-  for (std::vector<std::shared_ptr<TensorData>>::iterator it = tensors.begin(); it != tensors.end(); ++it) {
-    auto cur_tensor = *it;
-    std::string name = "";
-    std::string slot = "";
-    char *data_ptr = nullptr;
-    unsigned int data_size = 0;
-    int condition = -1;
-    unsigned int watchpoint_id = -1;
-    WatchpointHit hit;
-    debug_services_->CheckSingleWatchpoint(cur_tensor, &name, &slot, &data_ptr, &data_size, &condition, &watchpoint_id);
-    if (name != "") {
-      hit.set_id(watchpoint_id);
-      // here TensorProto act as a tensor indicator, not sending tensor content
-      TensorProto *tensor_item = hit.mutable_tensor();
-      tensor_item->set_node_name(name);
-      tensor_item->set_slot(slot);
-      tensor_item->set_finished(true);
-      WatchCondition *condition_item = hit.mutable_watch_condition();
-      condition_item->set_condition(debugger::WatchCondition_Condition(condition));
-      hits.push_back(hit);
-    }
   }
   return hits;
 }
@@ -718,9 +740,9 @@ std::vector<std::string> Debugger::CheckOpOverflow() {
   std::vector<double> bin_list;
   std::vector<std::string> op_names;
   DIR *d;
-  struct dirent *dir;
+  struct dirent *dir = nullptr;
   d = opendir(overflow_bin_path_.c_str());
-  if (d) {
+  if (d != nullptr) {
     while ((dir = readdir(d)) != NULL) {
       if (dir->d_type == DT_REG) {
         std::string file_path = overflow_bin_path_;
@@ -759,7 +781,10 @@ std::vector<std::string> Debugger::CheckOpOverflow() {
     MS_LOG(INFO) << "OverFlow bin directory does not exist!";
   }
   closedir(d);
-  MS_LOG(ERROR) << "These operation overflows are detected " << op_names;
+
+  if (op_names.size()) {
+    MS_LOG(ERROR) << "These operation overflows are detected " << op_names;
+  }
 
   for (auto &i : bin_list) {
     if (i > last_overflow_bin_) {
@@ -769,5 +794,7 @@ std::vector<std::string> Debugger::CheckOpOverflow() {
 
   return op_names;
 }
+
+void Debugger::SetTrainingDone(bool training_done) { training_done_ = training_done; }
 
 }  // namespace mindspore

@@ -16,7 +16,6 @@
 
 #include "src/lite_kernel.h"
 #include <algorithm>
-#include "src/common/utils.h"
 
 namespace mindspore::kernel {
 void LiteKernel::InitOutTensorRefCount() {
@@ -37,6 +36,30 @@ int LiteKernel::DecOutTensorRefCount() {
     }
   }
   return 0;
+}
+
+int LiteKernel::Prepare() {
+  if (!InferShapeDone()) {
+    (const_cast<mindspore::lite::PrimitiveC *>(primitive_))->SetInferFlag(true);
+    auto ret = (const_cast<mindspore::lite::PrimitiveC *>(primitive_))->InferShape(in_tensors_, out_tensors_);
+    if (ret != 0) {
+      (const_cast<mindspore::lite::PrimitiveC *>(primitive_))->SetInferFlag(false);
+      MS_LOG(ERROR) << "InferShape fail!";
+      return ret;
+    }
+    ret = ReSize();
+    if (ret != 0) {
+      MS_LOG(ERROR) << "ReSize fail!ret: " << ret;
+      return ret;
+    }
+  }
+
+  auto &outputs = this->out_tensors();
+  for (auto *output : outputs) {
+    MS_ASSERT(output != nullptr);
+    output->MallocData();
+  }
+  return RET_OK;
 }
 
 std::vector<kernel::LiteKernel *> LiteKernelUtil::SubgraphInputKernels(
@@ -77,10 +100,9 @@ std::vector<kernel::LiteKernel *> LiteKernelUtil::SubgraphOutputKernels(
   return output_kernels;
 }
 
-std::vector<lite::tensor::Tensor *> LiteKernelUtil::SubgraphInputTensors(
-  const std::vector<kernel::LiteKernel *> &kernels) {
-  std::vector<lite::tensor::Tensor *> input_tensors;
-  std::vector<lite::tensor::Tensor *> all_output_tensors;
+std::vector<lite::Tensor *> LiteKernelUtil::SubgraphInputTensors(const std::vector<kernel::LiteKernel *> &kernels) {
+  std::vector<lite::Tensor *> input_tensors;
+  std::vector<lite::Tensor *> all_output_tensors;
   for (const auto &kernel : kernels) {
     all_output_tensors.insert(all_output_tensors.end(), kernel->out_tensors().begin(), kernel->out_tensors().end());
   }
@@ -88,7 +110,7 @@ std::vector<lite::tensor::Tensor *> LiteKernelUtil::SubgraphInputTensors(
   for (const auto &kernel : input_kernels) {
     for (const auto &tensor : kernel->in_tensors()) {
       auto iter = std::find(all_output_tensors.begin(), all_output_tensors.end(), tensor);
-      if (iter == all_output_tensors.end() && tensor->Data() == nullptr) {
+      if (iter == all_output_tensors.end() && tensor->data_c() == nullptr) {
         input_tensors.emplace_back(tensor);
       }
     }
@@ -96,10 +118,9 @@ std::vector<lite::tensor::Tensor *> LiteKernelUtil::SubgraphInputTensors(
   return input_tensors;
 }
 
-std::vector<lite::tensor::Tensor *> LiteKernelUtil::SubgraphOutputTensors(
-  const std::vector<kernel::LiteKernel *> &kernels) {
-  std::vector<lite::tensor::Tensor *> output_tensors;
-  std::vector<lite::tensor::Tensor *> all_input_tensors;
+std::vector<lite::Tensor *> LiteKernelUtil::SubgraphOutputTensors(const std::vector<kernel::LiteKernel *> &kernels) {
+  std::vector<lite::Tensor *> output_tensors;
+  std::vector<lite::Tensor *> all_input_tensors;
   for (const auto &kernel : kernels) {
     all_input_tensors.insert(all_input_tensors.end(), kernel->in_tensors().begin(), kernel->in_tensors().end());
   }
@@ -141,5 +162,52 @@ void LiteKernelUtil::InitTensorRefCount(std::vector<kernel::LiteKernel *> &kerne
   }
 }
 
-int LiteKernelUtil::SetInput(LiteKernel &kernelMod, std::vector<lite::tensor::Tensor *> inputs) { return -1; }
+int LiteKernelUtil::SetInput(LiteKernel &kernelMod, std::vector<lite::Tensor *> inputs) { return -1; }
+
+float *LiteKernelUtil::DequantWeight(lite::Tensor *input_tensor) {
+  MS_ASSERT(input_tensor != nullptr);
+  if (input_tensor->data_type() != kNumberTypeInt8) {
+    MS_LOG(ERROR) << "conv weight input type error" << input_tensor->data_type();
+    return nullptr;
+  }
+  if (input_tensor->GetQuantParams().empty()) {
+    MS_LOG(ERROR) << "no quant param";
+    return nullptr;
+  }
+  const auto *quant_data = static_cast<const int8_t *>(input_tensor->MutableData());
+  auto *dequant_data = static_cast<float *>(malloc(input_tensor->ElementsNum() * sizeof(float)));
+  if (dequant_data == nullptr) {
+    MS_LOG(ERROR) << "malloc faile";
+    return nullptr;
+  }
+
+  if (input_tensor->GetQuantParams().size() != kPerTensor) {
+    size_t channels = static_cast<size_t>(input_tensor->Batch());
+    if (input_tensor->GetQuantParams().size() != channels) {
+      MS_LOG(ERROR) << "Quant param not equal channel num " << input_tensor->GetQuantParams().size() << channels;
+      free(dequant_data);
+      return nullptr;
+    }
+    size_t per_channel_size = input_tensor->ElementsNum() / channels;
+    auto quant_param = input_tensor->GetQuantParams();
+    for (size_t i = 0; i < channels; i++) {
+      auto param = quant_param.at(i);
+      auto scale = param.scale;
+      auto zero_point = param.zeroPoint;
+      for (size_t j = 0; j < per_channel_size; j++) {
+        dequant_data[per_channel_size * i + j] =
+          static_cast<float>((quant_data[per_channel_size * i + j] - zero_point) * scale);
+      }
+    }
+  } else {
+    auto quant_param = input_tensor->GetQuantParams();
+    auto param = quant_param.front();
+    auto scale = param.scale;
+    auto zero_point = param.zeroPoint;
+    for (int64_t j = 0; j < input_tensor->ElementsNum(); j++) {
+      dequant_data[j] = static_cast<float>((quant_data[j] - zero_point) * scale);
+    }
+  }
+  return dequant_data;
+}
 }  // namespace mindspore::kernel

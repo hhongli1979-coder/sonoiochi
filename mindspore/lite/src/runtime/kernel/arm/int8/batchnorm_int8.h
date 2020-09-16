@@ -20,16 +20,16 @@
 #include <vector>
 #include "src/lite_kernel.h"
 #include "include/context.h"
-#include "src/runtime/kernel/arm/nnacl/int8/batchnorm_int8.h"
-#include "src/runtime/kernel/arm/nnacl/batchnorm_parameter.h"
+#include "nnacl/int8/batchnorm_int8.h"
+#include "nnacl/batchnorm_parameter.h"
 
 using mindspore::lite::Context;
 
 namespace mindspore::kernel {
 class BatchnormInt8CPUKernel : public LiteKernel {
  public:
-  BatchnormInt8CPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                         const std::vector<lite::tensor::Tensor *> &outputs, const Context *ctx,
+  BatchnormInt8CPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                         const std::vector<lite::Tensor *> &outputs, const Context *ctx,
                          const mindspore::lite::PrimitiveC *primitive)
       : LiteKernel(parameter, inputs, outputs, ctx, primitive) {
     batchnorm_param_ = reinterpret_cast<BatchNormParameter *>(parameter);
@@ -40,6 +40,7 @@ class BatchnormInt8CPUKernel : public LiteKernel {
   int ReSize() override;
   int Run() override;
   int InitConstTensor();
+  int InitFusedConstTensor();
   int DoExecute(int tid);
 
  private:

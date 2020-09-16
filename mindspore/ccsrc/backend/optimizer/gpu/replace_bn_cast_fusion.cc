@@ -28,7 +28,7 @@ namespace mindspore {
 namespace opt {
 const BaseRef ReplaceBNCastFusion::DefinePattern() const {
   VectorRef in_cast = VectorRef({prim::kPrimCast, x_});
-  VectorRef fbn2 = VectorRef({prim::kPrimFusedBatchNorm, in_cast, scale_, bias_, mean_, var_});
+  VectorRef fbn2 = VectorRef({prim::kPrimFusedBatchNormEx, in_cast, scale_, bias_, mean_, var_});
   VectorRef tupleget = VectorRef({prim::kPrimTupleGetItem, fbn2, index_});
   return tupleget;
 }
@@ -49,6 +49,7 @@ const AnfNodePtr ReplaceBNCastFusion::Process(const FuncGraphPtr &graph, const A
   auto manager = graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
   auto outlist = GetRealNodeUsedList(graph, fbn2);
+  bool changed = false;
   for (size_t i = 0; i < outlist->size(); i++) {
     auto index_node = AnfAlgo::GetInputNode(utils::cast<CNodePtr>(outlist->at(i).first), 1);
     auto value_node = index_node->cast<ValueNodePtr>();
@@ -57,13 +58,17 @@ const AnfNodePtr ReplaceBNCastFusion::Process(const FuncGraphPtr &graph, const A
     if (item_idx == 0) {
       auto cast = GetRealNodeUsedList(graph, outlist->at(i).first);
       if (AnfAlgo::GetCNodeName(cast->at(0).first) != "Cast") {
-        return nullptr;
+        continue;
       }
       manager->Replace(utils::cast<CNodePtr>(cast->at(0).first), utils::cast<CNodePtr>(outlist->at(i).first));
       outputs_type.push_back(kNumberTypeFloat16);
       outputs_shape.push_back(AnfAlgo::GetOutputInferShape(outlist->at(i).first, 0));
       AnfAlgo::SetOutputInferTypeAndShape(outputs_type, outputs_shape, outlist->at(i).first.get());
+      changed = true;
     }
+  }
+  if (!changed) {
+    return nullptr;
   }
   manager->Replace(utils::cast<CNodePtr>(x_after), utils::cast<CNodePtr>(x_before));
   outputs_type.clear();

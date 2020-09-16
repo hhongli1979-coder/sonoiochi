@@ -14,30 +14,32 @@
  * limitations under the License.
  */
 
+#ifndef LITE_MINDSPORE_LITE_C_OPS_CLIP_H_
+#define LITE_MINDSPORE_LITE_C_OPS_CLIP_H_
+
 #include <vector>
 #include <set>
 #include <cmath>
 #include "ir/dtype/type_id.h"
 #include "src/ops/primitive_c.h"
-#ifdef PRIMITIVE_WRITEABLE
-#include "schema/inner/model_generated.h"
-#else
-#include "schema/model_generated.h"
-#endif
-
-#ifndef LITE_MINDSPORE_LITE_C_OPS_CLIP_H_
-#define LITE_MINDSPORE_LITE_C_OPS_CLIP_H_
 
 namespace mindspore {
 namespace lite {
 class Clip : public PrimitiveC {
  public:
-  explicit Clip(OriginPrimitive *primitive) : PrimitiveC(primitive) {}
-
-  float GetMax() const;
-  float GetMin() const;
+#ifdef PRIMITIVE_WRITEABLE
+  MS_DECLARE_PARENT(Clip, PrimitiveC);
+  Clip() = default;
+  explicit Clip(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
   void SetMax(float max);
   void SetMin(float min);
+#else
+  Clip() = default;
+
+  int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
+#endif
+  float GetMax() const;
+  float GetMin() const;
 };
 }  // namespace lite
 }  // namespace mindspore

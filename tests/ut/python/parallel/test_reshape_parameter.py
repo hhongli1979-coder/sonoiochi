@@ -24,6 +24,9 @@ from mindspore.ops import operations as P
 from tests.ut.python.ops.test_math_ops import VirtualLoss
 
 
+grad_all = C.GradOperation(get_all=True)
+
+
 class NetWithLoss(nn.Cell):
     def __init__(self, network):
         super(NetWithLoss, self).__init__()
@@ -41,14 +44,14 @@ class GradWrap(nn.Cell):
         self.network = network
 
     def construct(self, x, y):
-        return C.grad_all(self.network)(x, y)
+        return grad_all(self.network)(x, y)
 
 
 class Net(nn.Cell):
     def __init__(self, strategy):
         super().__init__()
         self.reshape = P.Reshape()
-        self.mul = P.Mul().set_strategy(strategy)
+        self.mul = P.Mul().shard(strategy)
         self.relu = P.ReLU()
 
     def construct(self, x, y):

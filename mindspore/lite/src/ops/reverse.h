@@ -14,28 +14,32 @@
  * limitations under the License.
  */
 
+#ifndef LITE_MINDSPORE_LITE_C_OPS_REVERSE_H_
+#define LITE_MINDSPORE_LITE_C_OPS_REVERSE_H_
+
 #include <vector>
 #include <set>
 #include <cmath>
+#include <memory>
 #include "ir/dtype/type_id.h"
 #include "src/ops/primitive_c.h"
-#ifdef PRIMITIVE_WRITEABLE
-#include "schema/inner/model_generated.h"
-#else
-#include "schema/model_generated.h"
-#endif
-
-#ifndef LITE_MINDSPORE_LITE_C_OPS_REVERSE_H_
-#define LITE_MINDSPORE_LITE_C_OPS_REVERSE_H_
 
 namespace mindspore {
 namespace lite {
 class Reverse : public PrimitiveC {
  public:
-  explicit Reverse(OriginPrimitive *primitive) : PrimitiveC(primitive) {}
-
-  std::vector<int> GetAxis() const;
+#ifdef PRIMITIVE_WRITEABLE
+  MS_DECLARE_PARENT(Reverse, PrimitiveC);
+  Reverse() = default;
+  explicit Reverse(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
   void SetAxis(const std::vector<int> &axis);
+
+#else
+  Reverse() = default;
+
+  int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
+#endif
+  std::vector<int> GetAxis() const;
 };
 }  // namespace lite
 }  // namespace mindspore

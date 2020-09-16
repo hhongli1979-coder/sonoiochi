@@ -25,6 +25,9 @@ class ClassWrap:
     def __init__(self, cls):
         self._cls = cls
         self.bnn_loss_file = None
+        self.__doc__ = cls.__doc__
+        self.__name__ = cls.__name__
+        self.__bases__ = cls.__bases__
 
     def __call__(self, backbone, loss_fn, dnn_factor, bnn_factor):
         obj = self._cls(backbone, loss_fn, dnn_factor, bnn_factor)
@@ -36,13 +39,13 @@ class ClassWrap:
 @ClassWrap
 class WithBNNLossCell:
     r"""
-    Generate WithLossCell suitable for BNN.
+    Generate a suitable WithLossCell for BNN to wrap the bayesian network with loss function.
 
     Args:
         backbone (Cell): The target network.
         loss_fn (Cell): The loss function used to compute loss.
-        dnn_factor(int, float): The coefficient of backbone's loss, which is computed by loss functin. Default: 1.
-        bnn_factor(int, float): The coefficient of kl loss, which is kl divergence of Bayesian layer. Default: 1.
+        dnn_factor(int, float): The coefficient of backbone's loss, which is computed by the loss function. Default: 1.
+        bnn_factor(int, float): The coefficient of KL loss, which is the KL divergence of Bayesian layer. Default: 1.
 
     Inputs:
         - **data** (Tensor) - Tensor of shape :math:`(N, \ldots)`.
@@ -65,10 +68,15 @@ class WithBNNLossCell:
     """
 
     def __init__(self, backbone, loss_fn, dnn_factor=1, bnn_factor=1):
-        if not isinstance(dnn_factor, (int, float)):
+        if isinstance(dnn_factor, bool) or not isinstance(dnn_factor, (int, float)):
             raise TypeError('The type of `dnn_factor` should be `int` or `float`')
-        if not isinstance(bnn_factor, (int, float)):
+        if dnn_factor < 0:
+            raise ValueError('The value of `dnn_factor` should >= 0')
+
+        if isinstance(bnn_factor, bool) or not isinstance(bnn_factor, (int, float)):
             raise TypeError('The type of `bnn_factor` should be `int` or `float`')
+        if bnn_factor < 0:
+            raise ValueError('The value of `bnn_factor` should >= 0')
 
         self.backbone = backbone
         self.loss_fn = loss_fn

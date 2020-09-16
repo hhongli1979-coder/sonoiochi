@@ -22,7 +22,7 @@ def argparse_init():
     parser = argparse.ArgumentParser(description='WideDeep')
 
     parser.add_argument("--data_path", type=str, default="./test_raw_data/")  # The location of the input data.
-    parser.add_argument("--epochs", type=int, default=200)  # The number of epochs used to train.
+    parser.add_argument("--epochs", type=int, default=8)  # The number of epochs used to train.
     parser.add_argument("--batch_size", type=int, default=131072)  # Batch size for training and evaluation
     parser.add_argument("--eval_batch_size", type=int, default=131072)  # The batch size used for evaluation.
     parser.add_argument("--deep_layers_dim", type=int, nargs='+', default=[1024, 512, 256, 128])  # The sizes of hidden layers for MLP
@@ -31,11 +31,11 @@ def argparse_init():
     parser.add_argument("--adam_lr", type=float, default=0.003)  # The Adam lr
     parser.add_argument("--ftrl_lr", type=float, default=0.1)  # The ftrl lr.
     parser.add_argument("--l2_coef", type=float, default=0.0)  # The l2 coefficient.
-    parser.add_argument("--is_tf_dataset", type=bool, default=True)  # The l2 coefficient.
+    parser.add_argument("--is_tf_dataset", type=int, default=1)  # The l2 coefficient.
     parser.add_argument("--dropout_flag", type=int, default=1) # The dropout rate
 
     parser.add_argument("--output_path", type=str, default="./output/")  # The location of the output file.
-    parser.add_argument("--ckpt_path", type=str, default="./checkpoints/")  # The location of the checkpoints file.
+    parser.add_argument("--ckpt_path", type=str, default="./")  # The location of the checkpoints file.
     parser.add_argument("--eval_file_name", type=str, default="eval.log")  # Eval output file.
     parser.add_argument("--loss_file_name", type=str, default="loss.log")  # Loss output file.
     return parser
@@ -67,7 +67,7 @@ class WideDeepConfig():
         self.output_path = "./output/"
         self.eval_file_name = "eval.log"
         self.loss_file_name = "loss.log"
-        self.ckpt_path = "./checkpoints/"
+        self.ckpt_path = "./"
 
     def argparse_init(self):
         """
@@ -87,7 +87,7 @@ class WideDeepConfig():
         self.l2_coef = args.l2_coef
         self.ftrl_lr = args.ftrl_lr
         self.adam_lr = args.adam_lr
-        self.is_tf_dataset = args.is_tf_dataset
+        self.is_tf_dataset = bool(args.is_tf_dataset)
 
         self.output_path = args.output_path
         self.eval_file_name = args.eval_file_name

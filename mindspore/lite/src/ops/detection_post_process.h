@@ -14,39 +14,23 @@
  * limitations under the License.
  */
 
+#ifndef LITE_MINDSPORE_LITE_C_OPS_DETECTION_POST_PROCESS_H_
+#define LITE_MINDSPORE_LITE_C_OPS_DETECTION_POST_PROCESS_H_
+
 #include <vector>
 #include <set>
 #include <cmath>
 #include "ir/dtype/type_id.h"
 #include "src/ops/primitive_c.h"
-#ifdef PRIMITIVE_WRITEABLE
-#include "schema/inner/model_generated.h"
-#else
-#include "schema/model_generated.h"
-#endif
-
-#ifndef LITE_MINDSPORE_LITE_C_OPS_DETECTION_POST_PROCESS_H_
-#define LITE_MINDSPORE_LITE_C_OPS_DETECTION_POST_PROCESS_H_
 
 namespace mindspore {
 namespace lite {
 class DetectionPostProcess : public PrimitiveC {
  public:
-  explicit DetectionPostProcess(OriginPrimitive *primitive) : PrimitiveC(primitive) {}
-
-  int GetFormat() const;
-  int GetInputSize() const;
-  float GetHScale() const;
-  float GetWScale() const;
-  float GetXScale() const;
-  float GetYScale() const;
-  float GetNmsIouThreshold() const;
-  float GetNmsScoreThreshold() const;
-  long GetMaxDetections() const;
-  long GetDetectionsPreClass() const;
-  long GetMaxClassesPreDetection() const;
-  long GetNumClasses() const;
-  bool GetUseRegularNms() const;
+#ifdef PRIMITIVE_WRITEABLE
+  MS_DECLARE_PARENT(DetectionPostProcess, PrimitiveC);
+  DetectionPostProcess() = default;
+  explicit DetectionPostProcess(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
   void SetFormat(int format);
   void SetInputSize(int input_size);
   void SetHScale(float h_scale);
@@ -55,11 +39,32 @@ class DetectionPostProcess : public PrimitiveC {
   void SetYScale(float y_scale);
   void SetNmsIouThreshold(float nms_iou_threshold);
   void SetNmsScoreThreshold(float nms_score_threshold);
-  void SetMaxDetections(long max_detections);
-  void SetDetectionsPreClass(long detections_pre_class);
-  void SetMaxClassesPreDetection(long max_classes_pre_detection);
-  void SetNumClasses(long num_classes);
+  void SetMaxDetections(int64_t max_detections);
+  void SetDetectionsPerClass(int64_t detections_per_class);
+  void SetMaxClassesPerDetection(int64_t max_classes_per_detection);
+  void SetNumClasses(int64_t num_classes);
   void SetUseRegularNms(bool use_regular_nms);
+  void SetOutQuantized(bool out_quantized);
+#else
+  DetectionPostProcess() = default;
+
+  int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
+#endif
+  int InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Tensor *> outputs_) override;
+  int GetFormat() const;
+  int GetInputSize() const;
+  float GetHScale() const;
+  float GetWScale() const;
+  float GetXScale() const;
+  float GetYScale() const;
+  float GetNmsIouThreshold() const;
+  float GetNmsScoreThreshold() const;
+  int64_t GetMaxDetections() const;
+  int64_t GetDetectionsPerClass() const;
+  int64_t GetMaxClassesPerDetection() const;
+  int64_t GetNumClasses() const;
+  bool GetUseRegularNms() const;
+  bool GetOutQuantized() const;
 };
 }  // namespace lite
 }  // namespace mindspore

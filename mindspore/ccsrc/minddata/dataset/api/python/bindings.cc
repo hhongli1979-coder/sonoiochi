@@ -44,7 +44,14 @@ PYBIND_REGISTER(
            [](DEPipeline &de, const DsOpPtr &dataset_op) { THROW_IF_ERROR(de.AssignRootNode(dataset_op)); })
       .def("SetBatchParameters",
            [](DEPipeline &de, const py::dict &args) { THROW_IF_ERROR(de.SetBatchParameters(args)); })
-      .def("LaunchTreeExec", [](DEPipeline &de, int32_t num_epochs) { THROW_IF_ERROR(de.LaunchTreeExec(num_epochs)); })
+      .def("PrepareTree", [](DEPipeline &de, int32_t num_epochs) { THROW_IF_ERROR(de.PrepareTree(num_epochs)); })
+      .def("LaunchTreeExec", [](DEPipeline &de) { THROW_IF_ERROR(de.LaunchTreeExec()); })
+      .def("GetColumnNames",
+           [](DEPipeline &de) {
+             py::list out;
+             THROW_IF_ERROR(de.GetColumnNames(&out));
+             return out;
+           })
       .def("GetNextAsMap",
            [](DEPipeline &de) {
              py::dict out;
@@ -74,6 +81,7 @@ PYBIND_REGISTER(
       .def("GetNumClasses", &DEPipeline::GetNumClasses)
       .def("GetRepeatCount", &DEPipeline::GetRepeatCount)
       .def("StopSend", [](DEPipeline &de) { THROW_IF_ERROR(de.StopSend()); })
+      .def("ContinueSend", [](DEPipeline &de) { THROW_IF_ERROR(de.ContinueSend()); })
       .def("SaveDataset", [](DEPipeline &de, const std::vector<std::string> &file_names, const std::string &file_type) {
         THROW_IF_ERROR(de.SaveDataset(file_names, file_type));
         return true;

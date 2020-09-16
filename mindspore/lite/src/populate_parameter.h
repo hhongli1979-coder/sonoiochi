@@ -17,10 +17,9 @@
 #ifndef MINDSPORE_LITE_SRC_POPULATE_PARAMETER_H_
 #define MINDSPORE_LITE_SRC_POPULATE_PARAMETER_H_
 
-#include "schema/model_generated.h"
-
-#include "src/runtime/kernel/arm/nnacl/op_base.h"
 #include "src/ops/primitive_c.h"
+#include "schema/model_generated.h"
+#include "nnacl/op_base.h"
 
 namespace mindspore::kernel {
 typedef OpParameter *(*PopulateParameterFunc)(const mindspore::lite::PrimitiveC *);
@@ -31,11 +30,15 @@ class PopulateParameterRegistry {
   ~PopulateParameterRegistry() = default;
 
   static PopulateParameterRegistry *GetInstance();
+  int AddPopulateParameterFunc(const schema::PrimitiveType &type, PopulateParameterFunc func);
   PopulateParameterFunc GetParameterFunc(int type);
 
  protected:
   PopulateParameterFunc populate_parameter_funcs_[schema::PrimitiveType_MAX + 1];
 };
+
+OpParameter *PopulateActivationParameter(const lite::PrimitiveC *primitive);
+OpParameter *PopulateArithmetic(const lite::PrimitiveC *primitive);
 
 OpParameter *PopulateParameter(const mindspore::lite::PrimitiveC *primitive);
 }  // namespace mindspore::kernel

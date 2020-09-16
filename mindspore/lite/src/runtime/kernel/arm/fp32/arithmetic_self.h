@@ -19,8 +19,8 @@
 
 #include <vector>
 #include "src/lite_kernel.h"
-#include "src/runtime/kernel/arm/nnacl/fp32/arithmetic_self.h"
-#include "src/runtime/kernel/arm/nnacl/arithmetic_self_parameter.h"
+#include "nnacl/fp32/arithmetic_self.h"
+#include "nnacl/arithmetic_self_parameter.h"
 #include "schema/model_generated.h"
 #include "include/context.h"
 
@@ -28,7 +28,6 @@ using mindspore::lite::Context;
 using mindspore::schema::PrimitiveType_Abs;
 using mindspore::schema::PrimitiveType_Ceil;
 using mindspore::schema::PrimitiveType_Cos;
-using mindspore::schema::PrimitiveType_Exp;
 using mindspore::schema::PrimitiveType_Floor;
 using mindspore::schema::PrimitiveType_Log;
 using mindspore::schema::PrimitiveType_LogicalNot;
@@ -37,25 +36,23 @@ using mindspore::schema::PrimitiveType_Rsqrt;
 using mindspore::schema::PrimitiveType_Sin;
 using mindspore::schema::PrimitiveType_Sqrt;
 using mindspore::schema::PrimitiveType_Square;
+using mindspore::schema::PrimitiveType_Neg;
 
 namespace mindspore::kernel {
 class ArithmeticSelfCPUKernel : public LiteKernel {
   typedef int (*ArithmeticSelfRun)(float *input, float *output, int element_size);
 
  public:
-  explicit ArithmeticSelfCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                                   const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx,
+  explicit ArithmeticSelfCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                                   const std::vector<lite::Tensor *> &outputs, const lite::Context *ctx,
                                    const mindspore::lite::PrimitiveC *primitive)
-      : LiteKernel(parameter, inputs, outputs, ctx, primitive), ctx_(ctx), thread_count_(ctx->thread_num_) {
+      : LiteKernel(parameter, inputs, outputs, ctx, primitive), thread_count_(ctx->thread_num_) {
     switch (parameter->type_) {
       case PrimitiveType_Abs:
         arithmeticSelf_run_ = ElementAbs;
         break;
       case PrimitiveType_Cos:
         arithmeticSelf_run_ = ElementCos;
-        break;
-      case PrimitiveType_Exp:
-        arithmeticSelf_run_ = ElementExp;
         break;
       case PrimitiveType_Log:
         arithmeticSelf_run_ = ElementLog;
@@ -84,6 +81,9 @@ class ArithmeticSelfCPUKernel : public LiteKernel {
       case PrimitiveType_Round:
         arithmeticSelf_run_ = ElementRound;
         break;
+      case PrimitiveType_Neg:
+        arithmeticSelf_run_ = ElementNegative;
+        break;
       default:
         break;
     }
@@ -97,13 +97,12 @@ class ArithmeticSelfCPUKernel : public LiteKernel {
   int DoArithmeticSelf(int task_id);
 
  private:
-  int thread_count_;
   int thread_sz_count_;
   int thread_sz_stride_;
   size_t data_size_;
   ArithmeticSelfParameter *arithmeticSelfParameter_;
   ArithmeticSelfRun arithmeticSelf_run_;
-  const Context *ctx_;
+  int thread_count_;
   float *in_ptr_;
   float *out_ptr_;
 };

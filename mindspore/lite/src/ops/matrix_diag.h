@@ -14,34 +14,36 @@
  * limitations under the License.
  */
 
+#ifndef LITE_MINDSPORE_LITE_C_OPS_MATRIX_DIAG_H_
+#define LITE_MINDSPORE_LITE_C_OPS_MATRIX_DIAG_H_
+
 #include <vector>
 #include <set>
 #include <cmath>
 #include "ir/dtype/type_id.h"
 #include "src/ops/primitive_c.h"
-#ifdef PRIMITIVE_WRITEABLE
-#include "schema/inner/model_generated.h"
-#else
-#include "schema/model_generated.h"
-#endif
-
-#ifndef LITE_MINDSPORE_LITE_C_OPS_MATRIX_DIAG_H_
-#define LITE_MINDSPORE_LITE_C_OPS_MATRIX_DIAG_H_
 
 namespace mindspore {
 namespace lite {
 class MatrixDiag : public PrimitiveC {
  public:
-  explicit MatrixDiag(OriginPrimitive *primitive) : PrimitiveC(primitive) {}
-
-  int GetK() const;
-  int GetNumRows() const;
-  int GetNumCols() const;
-  float GetPaddingValue() const;
+#ifdef PRIMITIVE_WRITEABLE
+  MS_DECLARE_PARENT(MatrixDiag, PrimitiveC);
+  MatrixDiag() = default;
+  explicit MatrixDiag(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
   void SetK(int k);
   void SetNumRows(int num_rows);
   void SetNumCols(int num_cols);
   void SetPaddingValue(float padding_value);
+#else
+  MatrixDiag() = default;
+
+  int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
+#endif
+  int GetK() const;
+  int GetNumRows() const;
+  int GetNumCols() const;
+  float GetPaddingValue() const;
 };
 }  // namespace lite
 }  // namespace mindspore

@@ -75,13 +75,18 @@ struct Event {
   uint32_t device_id;
   uint32_t correlation_id;
   uint32_t thread_id;
-  int64_t context_id;
+  uint32_t context_id;
   uint32_t stream_id;
   CUpti_CallbackId cb_id;
   union {
     MemcpyInfo memcpy_info;
     KernelInfo kernel_info;
   };
+};
+
+struct StartDuration {
+  uint64_t start_timestamp = 0l;
+  float duration = 0l;
 };
 
 struct OpInfo {
@@ -92,10 +97,8 @@ struct OpInfo {
   int op_kernel_api_count = 0;
   int op_kernel_count = 0;
   int op_count = 0;
+  std::vector<StartDuration> start_duration;
   void *stream;
-
-  MemcpyInfo memcpy_info = {0};
-  KernelInfo kernel_info = {0};
 };
 
 struct BaseTime {
@@ -131,11 +134,12 @@ class GPUProfiler {
   GPUProfiler() = default;
   void OpsParser();
   void EventLog(const Event &event);
-
+  void ClearInst();
   void HandleActivityRecord(CUpti_Activity *record);
   void AddEvent(Event &&event);
   void SetRunTimeData(const std::string &op_name, void *stream);
   void SetRunTimeData(const std::string &op_name, const float time_elapsed);
+  void SetRunTimeData(const std::string &op_name, const uint64_t start, const float duration);
   void FixOpNameByCorrelationId(Event *event);
 
   static std::shared_ptr<GPUProfiler> profiler_inst_;

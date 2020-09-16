@@ -14,31 +14,34 @@
  * limitations under the License.
  */
 
-#include <string>
+#ifndef LITE_MINDSPORE_LITE_C_OPS_UPSAMPLE_H_
+#define LITE_MINDSPORE_LITE_C_OPS_UPSAMPLE_H_
+
 #include <vector>
 #include <set>
 #include <cmath>
+#include <string>
+#include <memory>
 #include "ir/dtype/type_id.h"
 #include "src/ops/primitive_c.h"
-#ifdef PRIMITIVE_WRITEABLE
-#include "schema/inner/model_generated.h"
-#else
-#include "schema/model_generated.h"
-#endif
-
-#ifndef LITE_MINDSPORE_LITE_C_OPS_UPSAMPLE_H_
-#define LITE_MINDSPORE_LITE_C_OPS_UPSAMPLE_H_
 
 namespace mindspore {
 namespace lite {
 class Upsample : public PrimitiveC {
  public:
-  explicit Upsample(OriginPrimitive *primitive) : PrimitiveC(primitive) {}
-
-  std::string GetMode() const;
-  std::vector<float> GetScales() const;
+#ifdef PRIMITIVE_WRITEABLE
+  MS_DECLARE_PARENT(Upsample, PrimitiveC);
+  Upsample() = default;
+  explicit Upsample(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
   void SetMode(std::string mode);
   void SetScales(const std::vector<float> &scales);
+#else
+  Upsample() = default;
+  int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
+
+#endif
+  std::string GetMode() const;
+  std::vector<float> GetScales() const;
 };
 }  // namespace lite
 }  // namespace mindspore

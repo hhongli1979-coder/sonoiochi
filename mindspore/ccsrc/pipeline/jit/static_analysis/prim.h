@@ -42,6 +42,8 @@ class StandardPrimEvaluator : public TrivialPrimEvaluator {
   std::string ToString() const override { return identifier_ + prim_->name(); }
 
  private:
+  EvalResultPtr EvalPyCheckPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args);
+
   PrimitivePtr prim_;
   const StandardPrimitiveEvalImpl eval_impl_;
 };
@@ -109,7 +111,7 @@ class MixedPrecisionCastEvaluator : public Evaluator {
   PrimitivePtr prim_;
 };
 
-bool IsInWhiteList(PrimitivePtr primitive);
+bool IsInWhiteList(const PrimitivePtr &primitive);
 StandardPrimitiveEvalImpl GetPrimitiveInferImpl(const PrimitivePtr &primitive);
 
 using ValuePtrList = std::vector<ValuePtr>;

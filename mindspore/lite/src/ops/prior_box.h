@@ -14,38 +14,24 @@
  * limitations under the License.
  */
 
+#ifndef LITE_MINDSPORE_LITE_C_OPS_PRIOR_BOX_H_
+#define LITE_MINDSPORE_LITE_C_OPS_PRIOR_BOX_H_
+
 #include <vector>
 #include <set>
 #include <cmath>
+#include <memory>
 #include "ir/dtype/type_id.h"
 #include "src/ops/primitive_c.h"
-#ifdef PRIMITIVE_WRITEABLE
-#include "schema/inner/model_generated.h"
-#else
-#include "schema/model_generated.h"
-#endif
-
-#ifndef LITE_MINDSPORE_LITE_C_OPS_PRIOR_BOX_H_
-#define LITE_MINDSPORE_LITE_C_OPS_PRIOR_BOX_H_
 
 namespace mindspore {
 namespace lite {
 class PriorBox : public PrimitiveC {
  public:
-  explicit PriorBox(OriginPrimitive *primitive) : PrimitiveC(primitive) {}
-
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
-  std::vector<int> GetMinSizes() const;
-  std::vector<int> GetMaxSizes() const;
-  std::vector<float> GetAspectRatios() const;
-  std::vector<float> GetVariances() const;
-  int GetImageSizeW() const;
-  int GetImageSizeH() const;
-  float GetStepW() const;
-  float GetStepH() const;
-  bool GetClip() const;
-  bool GetFlip() const;
-  float GetOffset() const;
+#ifdef PRIMITIVE_WRITEABLE
+  MS_DECLARE_PARENT(PriorBox, PrimitiveC);
+  PriorBox() = default;
+  explicit PriorBox(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
   void SetMinSizes(const std::vector<int> &min_sizes);
   void SetMaxSizes(const std::vector<int> &max_sizes);
   void SetAspectRatios(const std::vector<float> &aspect_ratios);
@@ -57,6 +43,23 @@ class PriorBox : public PrimitiveC {
   void SetClip(bool clip);
   void SetFlip(bool flip);
   void SetOffset(float offset);
+#else
+  PriorBox() = default;
+
+  int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
+#endif
+  int InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Tensor *> outputs_) override;
+  std::vector<int> GetMinSizes() const;
+  std::vector<int> GetMaxSizes() const;
+  std::vector<float> GetAspectRatios() const;
+  std::vector<float> GetVariances() const;
+  int GetImageSizeW() const;
+  int GetImageSizeH() const;
+  float GetStepW() const;
+  float GetStepH() const;
+  bool GetClip() const;
+  bool GetFlip() const;
+  float GetOffset() const;
 };
 }  // namespace lite
 }  // namespace mindspore

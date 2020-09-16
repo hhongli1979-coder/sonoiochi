@@ -16,37 +16,54 @@
 from mindspore.ops import operations as P
 from mindspore._checkparam import Validator as validator
 from mindspore._checkparam import Rel
+from ..distribution._utils.custom_ops import exp_generic, expm1_generic, log_generic, log1p_generic
 from .bijector import Bijector
+
 
 class PowerTransform(Bijector):
     r"""
     Power Bijector.
-    This Bijector performs the operation: Y = g(X) = (1 + X * c)^(1 / c), X >= -1 / c, where c is power.
+    This Bijector performs the operation:
+
+    .. math::
+        Y = g(X) = (1 + X * c)^{1 / c}, X >= -1 / c
+    where c >= 0 is the power.
 
     The power transform maps inputs from `[-1/c, inf]` to `[0, inf]`.
 
-    This bijector is equivalent to the `Exp` bijector when `c=0`
+    This Bijector is equivalent to the `Exp` bijector when `c=0`.
+
+    Raises:
+        ValueError: When the power is less than 0 or is not known statically.
 
     Args:
-        power (int or float): scale factor. Default: 0.
+        power (int or float): The scale factor. Default: 0.
+        name (str): The name of the bijector. Default: 'PowerTransform'.
+        param (dict): The parameters used to initialize the bijector. These parameters are only used when other
+            Bijectors inherit from powertransform to pass in parameters. In this case the derived Bijector may overwrite
+            the argument `param`.
+          Default: None.
 
     Examples:
-        >>> # To initialize a PowerTransform bijector of power 0.5
+        >>> # To initialize a PowerTransform bijector of power 0.5.
         >>> import mindspore.nn.probability.bijector as msb
         >>> n = msb.PowerTransform(0.5)
         >>>
-        >>> # To use PowerTransform distribution in a network
+        >>> # To use a PowerTransform bijector in a network.
         >>> class net(Cell):
         >>>     def __init__(self):
         >>>         super(net, self).__init__():
         >>>         self.p1 = msb.PowerTransform(0.5)
         >>>
         >>>     def construct(self, value):
-        >>>
-        >>>         # Similar calls can be made to other probability functions
-        >>>         # by replacing 'forward' with the name of the function
-        >>>         ans = self.p1.forward(, value)
+        >>>         # Similar calls can be made to other functions
+        >>>         # by replacing 'forward' by the name of the function.
+        >>>         ans1 = self.s1.forward(value)
+        >>>         ans2 = self.s1.inverse(value)
+        >>>         ans3 = self.s1.forward_log_jacobian(value)
+        >>>         ans4 = self.s1.inverse_log_jacobian(value)
     """
+
     def __init__(self,
                  power=0,
                  name='PowerTransform',
@@ -57,22 +74,10 @@ class PowerTransform(Bijector):
         validator.check_number("power", power, 0, Rel.GE, self.name)
         self._power = power
         self.pow = P.Pow()
-        self.exp = P.Exp()
-        self.log = P.Log()
-        self.log1p = self._log1p_by_step
-        self.expm1 = self._expm1_by_step
-
-    def _log1p_by_step(self, x):
-        """
-        Log1p ops on GPU device or when device_target == GPU.
-        """
-        return self.log(x + 1.0)
-
-    def _expm1_by_step(self, x):
-        """
-        Expm1 ops on GPU device or when device_target == GPU.
-        """
-        return self.exp(x) - 1.0
+        self.exp = exp_generic
+        self.expm1 = expm1_generic
+        self.log = log_generic
+        self.log1p = log1p_generic
 
     @property
     def power(self):
@@ -86,11 +91,13 @@ class PowerTransform(Bijector):
         return shape
 
     def _forward(self, x):
+        x = self._check_value(x, 'value')
         if self.power == 0:
             return self.exp(x)
         return self.exp(self.log1p(x * self.power) / self.power)
 
     def _inverse(self, y):
+        y = self._check_value(y, 'value')
         if self.power == 0:
             return self.log(y)
         return self.expm1(self.log(y) * self.power) / self.power
@@ -107,6 +114,7 @@ class PowerTransform(Bijector):
                 f'(x) = e^\frac{\log(xc + 1)}{c} * \frac{1}{xc + 1}
                 \log(f'(x)) =  (\frac{1}{c} - 1) * \log(xc + 1)
         """
+        x = self._check_value(x, 'value')
         if self.power == 0:
             return x
         return (1. / self.power - 1) * self.log1p(x * self.power)
@@ -123,4 +131,5 @@ class PowerTransform(Bijector):
                 f'(x) = \frac{e^c\log(y)}{y}
                 \log(f'(x)) =  \log(\frac{e^c\log(y)}{y}) = (c-1) * \log(y)
         """
+        y = self._check_value(y, 'value')
         return (self.power - 1) * self.log(y)

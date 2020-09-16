@@ -27,11 +27,11 @@ using mindspore::schema::ReduceMode;
 namespace mindspore::kernel {
 class ReduceFp16CPUKernel : public ReduceBaseCPUKernel {
   typedef int (*Reducer)(const int outer_size, const int inner_size, const int axis_size, const float16_t *src_data,
-                         const int *src_shape, float16_t *dst_data, const int tid, const int thread_num);
+                         float16_t *dst_data, const int tid, const int thread_num);
 
  public:
-  ReduceFp16CPUKernel(OpParameter *param, const std::vector<lite::tensor::Tensor *> &inputs,
-                      const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx,
+  ReduceFp16CPUKernel(OpParameter *param, const std::vector<lite::Tensor *> &inputs,
+                      const std::vector<lite::Tensor *> &outputs, const lite::Context *ctx,
                       const mindspore::lite::PrimitiveC *primitive)
       : ReduceBaseCPUKernel(param, inputs, outputs, ctx, primitive) {}
   ~ReduceFp16CPUKernel() = default;
@@ -44,7 +44,6 @@ class ReduceFp16CPUKernel : public ReduceBaseCPUKernel {
  private:
   Reducer reducer_ = nullptr;
   std::vector<float16_t *> data_buffers_;
-  const float *src_data_ = nullptr;
   float *dst_data_ = nullptr;
   float16_t *fp16_input_ = nullptr;
   const float16_t *fp16_src_data_ = nullptr;

@@ -57,7 +57,7 @@ std::map<tflite::BuiltinOperator, std::string> tfMsOpTypeMap{
   {tflite::BuiltinOperator_POW, "Pow"},
   {tflite::BuiltinOperator_ARG_MIN, "Argmin"},
   {tflite::BuiltinOperator_CEIL, "Ceil"},
-  // {tflite::BuiltinOperator_EXPAND_DIMS, "ExpandDims"},
+  {tflite::BuiltinOperator_EXPAND_DIMS, "ExpandDims"},
   {tflite::BuiltinOperator_FILL, "Fill"},
   {tflite::BuiltinOperator_DIV, "Div"},
   {tflite::BuiltinOperator_FLOOR, "flOOR"},
@@ -107,7 +107,6 @@ std::map<tflite::BuiltinOperator, std::string> tfMsOpTypeMap{
   {tflite::BuiltinOperator_DEPTH_TO_SPACE, "DepthToSpace"},
   {tflite::BuiltinOperator_SPACE_TO_BATCH_ND, "SpaceToBatchND"},
   {tflite::BuiltinOperator_SPACE_TO_DEPTH, "SpaceToDepth"},
-  {tflite::BuiltinOperator_PRELU, "Prelu"},
   {tflite::BuiltinOperator_ROUND, "Round"},
   {tflite::BuiltinOperator_WHERE, "Where"},
   {tflite::BuiltinOperator_SPARSE_TO_DENSE, "SparseToDense"},
@@ -117,6 +116,8 @@ std::map<tflite::BuiltinOperator, std::string> tfMsOpTypeMap{
   {tflite::BuiltinOperator_REVERSE_SEQUENCE, "ReverseSequence"},
   {tflite::BuiltinOperator_UNIQUE, "Unique"},
   {tflite::BuiltinOperator_UNPACK, "Unstack"},
+  {tflite::BuiltinOperator_CUSTOM, "Custom"},
+  {tflite::BuiltinOperator_MIRROR_PAD, "MirrorPad"},
 };
 
 std::map<tflite::ActivationFunctionType, schema::ActivationType> tfMsActivationFunctionMap{
@@ -127,14 +128,10 @@ std::map<tflite::ActivationFunctionType, schema::ActivationType> tfMsActivationF
 };
 
 std::map<int, TypeId> type_map = {
-  {tflite::TensorType_FLOAT64, TypeId::kNumberTypeFloat64},
-  {tflite::TensorType_FLOAT32, TypeId::kNumberTypeFloat32},
-  {tflite::TensorType_FLOAT16, TypeId::kNumberTypeFloat16},
-  {tflite::TensorType_INT32, TypeId::kNumberTypeInt32},
-  {tflite::TensorType_INT16, TypeId::kNumberTypeInt16},
-  {tflite::TensorType_INT8, TypeId::kNumberTypeInt8},
-  {tflite::TensorType_INT64, TypeId::kNumberTypeInt64},
-  {tflite::TensorType_UINT8, TypeId::kNumberTypeUInt8},
+  {tflite::TensorType_FLOAT64, TypeId::kNumberTypeFloat64}, {tflite::TensorType_FLOAT32, TypeId::kNumberTypeFloat32},
+  {tflite::TensorType_FLOAT16, TypeId::kNumberTypeFloat16}, {tflite::TensorType_INT32, TypeId::kNumberTypeInt32},
+  {tflite::TensorType_INT16, TypeId::kNumberTypeInt16},     {tflite::TensorType_INT8, TypeId::kNumberTypeInt8},
+  {tflite::TensorType_INT64, TypeId::kNumberTypeInt64},     {tflite::TensorType_UINT8, TypeId::kNumberTypeUInt8},
   {tflite::TensorType_BOOL, TypeId::kNumberTypeBool},
 };
 
@@ -145,7 +142,6 @@ schema::ActivationType GetActivationFunctionType(tflite::ActivationFunctionType 
 std::string GetMSOpType(tflite::BuiltinOperator tfliteOpType) {
   auto iter = tfMsOpTypeMap.find(tfliteOpType);
   if (iter == tfMsOpTypeMap.end()) {
-    // return "unsupported_op_type";
     return tflite::EnumNameBuiltinOperator(tfliteOpType);
   }
   return iter->second;
@@ -191,11 +187,8 @@ size_t GetDataTypeSize(const TypeId &data_type) {
   }
 }
 
-STATUS getPaddingParam(const std::unique_ptr<tflite::TensorT> &tensor,
-                       schema::PadMode pad_mode,
-                       int strideH, int strideW,
-                       int windowH, int windowW,
-                       std::vector<int> *params) {
+STATUS getPaddingParam(const std::unique_ptr<tflite::TensorT> &tensor, schema::PadMode pad_mode, int strideH,
+                       int strideW, int windowH, int windowW, std::vector<int> *params) {
   if (tensor == nullptr) {
     MS_LOG(ERROR) << "the input tensor is null";
     return RET_ERROR;
@@ -209,12 +202,18 @@ STATUS getPaddingParam(const std::unique_ptr<tflite::TensorT> &tensor,
     auto shape = tensor->shape;
     int H_input = shape.at(1);
     int W_input = shape.at(2);
-
+    if (strideH == 0) {
+      MS_LOG(ERROR) << "strideH is zero";
+      return RET_ERROR;
+    }
     int H_output = ceil(H_input * 1.0 / strideH);
     int pad_needed_H = (H_output - 1) * strideH + windowH - H_input;
     padUp = floor(pad_needed_H / 2.0);
     padDown = pad_needed_H - padUp;
-
+    if (strideW == 0) {
+      MS_LOG(ERROR) << "strideW is zero";
+      return RET_ERROR;
+    }
     int W_output = ceil(W_input * 1.0 / strideW);
     int pad_needed_W = (W_output - 1) * strideW + windowW - W_input;
     padLeft = floor(pad_needed_W / 2.0);

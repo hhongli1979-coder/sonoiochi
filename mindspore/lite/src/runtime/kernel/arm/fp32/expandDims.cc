@@ -37,13 +37,13 @@ int ExpandDimsCPUKernel::Init() {
 
 int ExpandDimsCPUKernel::ReSize() {
   data_size_ = in_tensors_.at(0)->ElementsNum();
-  thread_sz_count_ = MSMIN(thread_count_, data_size_);
+  thread_sz_count_ = MSMIN(thread_count_, static_cast<int>(data_size_));
   thread_sz_stride_ = UP_DIV(data_size_, thread_sz_count_);
   return RET_OK;
 }
 
 int ExpandDimsCPUKernel::DoExpandDims(int task_id) {
-  size_t size = MSMIN(thread_sz_stride_, data_size_ - task_id * thread_sz_stride_);
+  size_t size = MSMIN(thread_sz_stride_, static_cast<int>(data_size_ - task_id * thread_sz_stride_));
   if (size == 0) {
     return RET_OK;
   }
@@ -56,7 +56,7 @@ int ExpandDimsCPUKernel::DoExpandDims(int task_id) {
   return RET_OK;
 }
 
-int ExpandDimsRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+int ExpandDimsRun(void *cdata, int task_id) {
   auto g_kernel = reinterpret_cast<ExpandDimsCPUKernel *>(cdata);
   auto ret = g_kernel->DoExpandDims(task_id);
   if (ret != RET_OK) {
@@ -72,9 +72,9 @@ int ExpandDimsCPUKernel::Run() {
     MS_LOG(ERROR) << "Prepare fail!ret: " << prepare_ret;
     return prepare_ret;
   }
-  in_ptr_ = reinterpret_cast<float *>(in_tensors_.at(0)->Data());
-  out_ptr_ = reinterpret_cast<float *>(out_tensors_.at(0)->Data());
-  auto ret = LiteBackendParallelLaunch(ExpandDimsRun, this, thread_sz_count_);
+  in_ptr_ = reinterpret_cast<float *>(in_tensors_.at(0)->MutableData());
+  out_ptr_ = reinterpret_cast<float *>(out_tensors_.at(0)->MutableData());
+  auto ret = ParallelLaunch(THREAD_POOL_DEFAULT, ExpandDimsRun, this, thread_sz_count_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ExpandDimsRun error error_code[" << ret << "]";
     return ret;
@@ -82,8 +82,8 @@ int ExpandDimsCPUKernel::Run() {
   return RET_OK;
 }
 
-kernel::LiteKernel *CpuExpandsDimsFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                                    const std::vector<lite::tensor::Tensor *> &outputs,
+kernel::LiteKernel *CpuExpandsDimsFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                                    const std::vector<lite::Tensor *> &outputs,
                                                     OpParameter *opParameter, const lite::Context *ctx,
                                                     const kernel::KernelKey &desc,
                                                     const mindspore::lite::PrimitiveC *primitive) {

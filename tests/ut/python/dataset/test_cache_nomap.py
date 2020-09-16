@@ -19,7 +19,7 @@ import os
 import pytest
 import mindspore.common.dtype as mstype
 import mindspore.dataset as ds
-import mindspore.dataset.transforms.vision.c_transforms as c_vision
+import mindspore.dataset.vision.c_transforms as c_vision
 from mindspore import log as logger
 
 DATA_DIR = ["../data/dataset/test_tf_file_3_images/train-0000-of-0001.data"]
@@ -48,7 +48,7 @@ def test_cache_nomap_basic1():
     ds1 = ds1.repeat(4)
 
     num_iter = 0
-    for data in ds1.create_dict_iterator():
+    for data in ds1.create_dict_iterator(num_epochs=1):
         logger.info("printing the label: {}".format(data["label"]))
         num_iter += 1
 
@@ -80,7 +80,7 @@ def test_cache_nomap_basic2():
     ds1 = ds1.repeat(2)
 
     num_iter = 0
-    for data in ds1.create_dict_iterator():
+    for data in ds1.create_dict_iterator(num_epochs=1):
         logger.info("printing the label: {}".format(data["label"]))
         num_iter += 1
 
@@ -108,11 +108,11 @@ def test_cache_nomap_basic3():
     some_cache = ds.DatasetCache(session_id=1, size=0, spilling=True)
     ds1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False, cache=some_cache)
     decode_op = c_vision.Decode()
-    ds1 = ds1.map(input_columns=["image"], operations=decode_op)
+    ds1 = ds1.map(operations=decode_op, input_columns=["image"])
     ds1 = ds1.repeat(4)
 
     num_iter = 0
-    for _ in ds1.create_dict_iterator():
+    for _ in ds1.create_dict_iterator(num_epochs=1):
         num_iter += 1
 
     logger.info("Number of data in ds1: {} ".format(num_iter))
@@ -160,11 +160,11 @@ def test_cache_nomap_basic4():
     ds1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=ds.Shuffle.GLOBAL)
     decode_op = c_vision.Decode()
 
-    ds1 = ds1.map(input_columns=["image"], operations=decode_op, cache=some_cache)
+    ds1 = ds1.map(operations=decode_op, input_columns=["image"], cache=some_cache)
     ds1 = ds1.repeat(4)
 
     num_iter = 0
-    for _ in ds1.create_dict_iterator():
+    for _ in ds1.create_dict_iterator(num_epochs=1):
         num_iter += 1
 
     logger.info("Number of data in ds1: {} ".format(num_iter))
@@ -197,11 +197,11 @@ def test_cache_nomap_basic5():
     some_cache = ds.DatasetCache(session_id=1, size=0, spilling=True)
     ds1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], cache=some_cache)
     decode_op = c_vision.Decode()
-    ds1 = ds1.map(input_columns=["image"], operations=decode_op)
+    ds1 = ds1.map(operations=decode_op, input_columns=["image"])
     ds1 = ds1.repeat(4)
 
     num_iter = 0
-    for _ in ds1.create_dict_iterator():
+    for _ in ds1.create_dict_iterator(num_epochs=1):
         num_iter += 1
 
     logger.info("Number of data in ds1: {} ".format(num_iter))
@@ -237,11 +237,11 @@ def test_cache_nomap_basic6():
     # there was not any cache.
     ds1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], num_shards=3, shard_id=1, cache=some_cache)
     decode_op = c_vision.Decode()
-    ds1 = ds1.map(input_columns=["image"], operations=decode_op)
+    ds1 = ds1.map(operations=decode_op, input_columns=["image"])
     ds1 = ds1.repeat(4)
 
     num_iter = 0
-    for _ in ds1.create_dict_iterator():
+    for _ in ds1.create_dict_iterator(num_epochs=1):
         num_iter += 1
 
     logger.info("Number of data in ds1: {} ".format(num_iter))
@@ -273,11 +273,11 @@ def test_cache_nomap_basic7():
 
     ds1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=ds.Shuffle.GLOBAL, cache=some_cache)
     decode_op = c_vision.Decode()
-    ds1 = ds1.map(input_columns=["image"], operations=decode_op)
+    ds1 = ds1.map(operations=decode_op, input_columns=["image"])
     ds1 = ds1.repeat(4)
 
     num_iter = 0
-    for _ in ds1.create_dict_iterator():
+    for _ in ds1.create_dict_iterator(num_epochs=1):
         num_iter += 1
 
     logger.info("Number of data in ds1: {} ".format(num_iter))
@@ -309,13 +309,13 @@ def test_cache_nomap_allowed_share1():
     ds2 = ds2.shuffle(buffer_size=2)
 
     num_iter = 0
-    for _ in ds1.create_dict_iterator():
+    for _ in ds1.create_dict_iterator(num_epochs=1):
         num_iter += 1
     assert num_iter == 12
     logger.info("Number of data in ds1: {} ".format(num_iter))
 
     num_iter = 0
-    for _ in ds2.create_dict_iterator():
+    for _ in ds2.create_dict_iterator(num_epochs=1):
         num_iter += 1
     assert num_iter == 3
     logger.info("test_cache_nomap_allowed_share1 Ended.\n")
@@ -343,21 +343,21 @@ def test_cache_nomap_allowed_share2():
     decode_op = c_vision.Decode()
 
     ds1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
-    ds1 = ds1.map(input_columns=["image"], operations=decode_op, cache=some_cache)
+    ds1 = ds1.map(operations=decode_op, input_columns=["image"], cache=some_cache)
     ds1 = ds1.repeat(4)
 
     ds2 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
-    ds2 = ds2.map(input_columns=["image"], operations=decode_op, cache=some_cache)
+    ds2 = ds2.map(operations=decode_op, input_columns=["image"], cache=some_cache)
     ds2 = ds2.shuffle(buffer_size=2)
 
     num_iter = 0
-    for _ in ds1.create_dict_iterator():
+    for _ in ds1.create_dict_iterator(num_epochs=1):
         num_iter += 1
     logger.info("Number of data in ds1: {} ".format(num_iter))
     assert num_iter == 12
 
     num_iter = 0
-    for _ in ds2.create_dict_iterator():
+    for _ in ds2.create_dict_iterator(num_epochs=1):
         num_iter += 1
     assert num_iter == 3
     logger.info("test_cache_nomap_allowed_share2 Ended.\n")
@@ -387,13 +387,13 @@ def test_cache_nomap_allowed_share3():
     ds2 = ds2.repeat(4)
 
     num_iter = 0
-    for _ in ds1.create_dict_iterator():
+    for _ in ds1.create_dict_iterator(num_epochs=1):
         num_iter += 1
     logger.info("Number of data in ds1: {} ".format(num_iter))
     assert num_iter == 12
 
     num_iter = 0
-    for _ in ds2.create_dict_iterator():
+    for _ in ds2.create_dict_iterator(num_epochs=1):
         num_iter += 1
     assert num_iter == 12
     logger.info("test_cache_nomap_allowed_share3 Ended.\n")
@@ -418,19 +418,19 @@ def test_cache_nomap_allowed_share4():
     decode_op = c_vision.Decode()
 
     ds1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
-    ds1 = ds1.map(input_columns=["image"], operations=decode_op, cache=some_cache, num_parallel_workers=1)
+    ds1 = ds1.map(operations=decode_op, input_columns=["image"], cache=some_cache, num_parallel_workers=1)
 
     ds2 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
-    ds2 = ds2.map(input_columns=["image"], operations=decode_op, cache=some_cache, num_parallel_workers=2)
+    ds2 = ds2.map(operations=decode_op, input_columns=["image"], cache=some_cache, num_parallel_workers=2)
 
     num_iter = 0
-    for _ in ds1.create_dict_iterator():
+    for _ in ds1.create_dict_iterator(num_epochs=1):
         num_iter += 1
     logger.info("Number of data in ds1: {} ".format(num_iter))
     assert num_iter == 3
 
     num_iter = 0
-    for _ in ds2.create_dict_iterator():
+    for _ in ds2.create_dict_iterator(num_epochs=1):
         num_iter += 1
     logger.info("Number of data in ds2: {} ".format(num_iter))
     assert num_iter == 3
@@ -458,13 +458,13 @@ def test_cache_nomap_disallowed_share1():
     rescale_op = c_vision.Rescale(1.0 / 255.0, -1.0)
 
     ds1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
-    ds1 = ds1.map(input_columns=["image"], operations=decode_op, cache=some_cache)
+    ds1 = ds1.map(operations=decode_op, input_columns=["image"], cache=some_cache)
 
     ds2 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
-    ds2 = ds2.map(input_columns=["image"], operations=rescale_op, cache=some_cache)
+    ds2 = ds2.map(operations=rescale_op, input_columns=["image"], cache=some_cache)
 
     num_iter = 0
-    for _ in ds1.create_dict_iterator():
+    for _ in ds1.create_dict_iterator(num_epochs=1):
         num_iter += 1
     logger.info("Number of data in ds1: {} ".format(num_iter))
     assert num_iter == 3

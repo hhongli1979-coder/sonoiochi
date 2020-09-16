@@ -41,11 +41,14 @@ static const std::vector<std::string> g_opencl_library_paths = {
   "/system/lib64/libOpenCL.so",
 #else
   // Qualcomm Adreno
-  "/system/vendor/lib/libOpenCL.so", "/system/lib/libOpenCL.so",
+  "/system/vendor/lib/libOpenCL.so",
+  "/system/lib/libOpenCL.so",
   // Mali
-  "/system/vendor/lib/egl/libGLES_mali.so", "/system/lib/egl/libGLES_mali.so",
+  "/system/vendor/lib/egl/libGLES_mali.so",
+  "/system/lib/egl/libGLES_mali.so",
   // other
-  "/system/vendor/lib/libPVROCL.so", "/data/data/org.pocl.libs/files/lib/libpocl.so"
+  "/system/vendor/lib/libPVROCL.so",
+  "/data/data/org.pocl.libs/files/lib/libpocl.so"
 #endif
   "libOpenCL.so",
   "libGLES_mali.so",
@@ -63,19 +66,13 @@ static const std::vector<std::string> g_opencl_library_paths = {
 };
 
 OpenCLWrapper *OpenCLWrapper::GetInstance() {
-  static std::once_flag opencl_wrapper_once;
-  std::call_once(opencl_wrapper_once,
-                 []() { opencl_wrapper_singleton_ = std::shared_ptr<OpenCLWrapper>(new OpenCLWrapper()); });
-
-  return opencl_wrapper_singleton_.get();
+  static OpenCLWrapper ocl_wrapper;
+  return &ocl_wrapper;
 }
 
 OpenCLWrapper::OpenCLWrapper() {}
 
-OpenCLWrapper::~OpenCLWrapper() {
-  if (nullptr == opencl_wrapper_singleton_.get()) return;
-  opencl_wrapper_singleton_->UnLoadOpenCLLibrary();
-}
+OpenCLWrapper::~OpenCLWrapper() {}
 
 // load default library path
 bool OpenCLWrapper::LoadOpenCLLibrary() {
@@ -171,7 +168,6 @@ bool OpenCLWrapper::LoadLibraryFromPath(const std::string &library_path) {
   LOAD_OPENCL_FUNCTION_PTR(clCreateImage);
 #endif
 #if CL_HPP_TARGET_OPENCL_VERSION >= 200
-  // LOAD_OPENCL_FUNCTION_PTR(clGetKernelSubGroupInfoKHR);
   LOAD_OPENCL_FUNCTION_PTR(clCreateCommandQueueWithProperties);
   LOAD_OPENCL_FUNCTION_PTR(clGetExtensionFunctionAddress);
   LOAD_OPENCL_FUNCTION_PTR(clSVMAlloc);
@@ -268,6 +264,15 @@ cl_program clCreateProgramWithSource(cl_context context, cl_uint count, const ch
   auto func = mindspore::lite::opencl::OpenCLWrapper::GetInstance()->clCreateProgramWithSource;
   MS_ASSERT(func != nullptr);
   return func(context, count, strings, lengths, errcode_ret);
+}
+
+// clCreateProgramWithBinary wrapper, use OpenCLWrapper function.
+cl_program clCreateProgramWithBinary(cl_context context, cl_uint num_devices, const cl_device_id *devices_list,
+                                     const size_t *lengths, const unsigned char **binaries, cl_int *binary_status,
+                                     cl_int *errcode_ret) {
+  auto func = mindspore::lite::opencl::OpenCLWrapper::GetInstance()->clCreateProgramWithBinary;
+  MS_ASSERT(func != nullptr);
+  return func(context, num_devices, devices_list, lengths, binaries, binary_status, errcode_ret);
 }
 
 // clGetProgramInfo wrapper, use OpenCLWrapper function.
@@ -608,17 +613,6 @@ cl_mem clCreateImage(cl_context context, cl_mem_flags flags, const cl_image_form
 #endif
 
 #if CL_HPP_TARGET_OPENCL_VERSION >= 200
-#if 0
-// clGetKernelSubGroupInfoKHR wrapper, use OpenCLWrapper function.
-cl_int clGetKernelSubGroupInfoKHR(cl_kernel kernel, cl_device_id device, cl_kernel_sub_group_info param_name,
-                                  size_t input_value_size, const void *input_value, size_t param_value_size,
-                                  void *param_value, size_t *param_value_size_ret) {
-  auto func = mindspore::lite::opencl::OpenCLWrapper::GetInstance()->clGetKernelSubGroupInfoKHR;
-  MS_ASSERT(func != nullptr);
-  return func(kernel, device, param_name, input_value_size, input_value, param_value_size, param_value,
-              param_value_size_ret);
-}
-#endif
 
 // clCreateCommandQueueWithProperties wrapper, use OpenCLWrapper function.
 cl_command_queue clCreateCommandQueueWithProperties(cl_context context, cl_device_id device,
@@ -680,4 +674,3 @@ cl_int clSetKernelArgSVMPointer(cl_kernel kernel, cl_uint index, const void *hos
 #endif
 
 #endif  // USE_OPENCL_WRAPPER
-

@@ -22,7 +22,7 @@
 #include "src/common/file_utils.h"
 #include "mindspore/lite/src/runtime/kernel/arm/fp16/convolution_fp16.h"
 #include "mindspore/lite/src/runtime/kernel/arm/fp16/convolution_3x3_fp16.h"
-#include "src/runtime/kernel/arm/nnacl/fp16/conv_fp16.h"
+#include "nnacl/fp16/conv_fp16.h"
 
 namespace mindspore {
 class TestConvolutionFp16 : public mindspore::CommonTest {
@@ -50,8 +50,8 @@ void InitConvParamGroup1Fp16(ConvParameter *conv_param) {
   conv_param->dilation_h_ = 1;
   conv_param->dilation_w_ = 1;
 
-  conv_param->pad_h_ = 1;
-  conv_param->pad_w_ = 1;
+  conv_param->pad_u_ = 1;
+  conv_param->pad_l_ = 1;
   conv_param->thread_num_ = 1;
 }
 
@@ -75,8 +75,8 @@ void InitConvParamGroup2Fp16(ConvParameter *conv_param) {
   conv_param->dilation_h_ = 1;
   conv_param->dilation_w_ = 1;
 
-  conv_param->pad_h_ = 1;
-  conv_param->pad_w_ = 1;
+  conv_param->pad_u_ = 1;
+  conv_param->pad_l_ = 1;
   conv_param->thread_num_ = 1;
 }
 
@@ -144,7 +144,7 @@ TEST_F(TestConvolutionFp16, ConvTest1) {
     fp16_input_data[i] = static_cast<float16_t>(input_data[i]);
   }
 
-  auto nhwc4_input_data = reinterpret_cast<float16_t *>(malloc(i_h * i_w * ic4 * C4NUM* sizeof(float16_t)));
+  auto nhwc4_input_data = reinterpret_cast<float16_t *>(malloc(i_h * i_w * ic4 * C4NUM * sizeof(float16_t)));
   PackNHWCToNHWC4Fp32(fp16_input_data, nhwc4_input_data, 1, i_h * i_w, in_channel);
 
   std::cout << "==============fp16 input data===========" << std::endl;
@@ -328,7 +328,6 @@ TEST_F(TestConvolutionFp16, ConvTest2) {
 TEST_F(TestConvolutionFp16, Conv3x3Test1) {
   auto conv_param = new ConvParameter();
   InitConvParamGroup1Fp16(conv_param);
-  // todo
   int thread_count = 1;
   int tile_num = 16;
   int output_batch = conv_param->output_batch_;
@@ -474,7 +473,6 @@ TEST_F(TestConvolutionFp16, Conv3x3Test1) {
 TEST_F(TestConvolutionFp16, Conv3x3Test2) {
   auto conv_param = new ConvParameter();
   InitConvParamGroup2Fp16(conv_param);
-  // todo
   int thread_count = 1;
   int tile_num = 16;
   int output_batch = conv_param->output_batch_;

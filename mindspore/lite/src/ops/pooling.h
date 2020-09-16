@@ -14,40 +14,23 @@
  * limitations under the License.
  */
 
+#ifndef LITE_MINDSPORE_LITE_C_OPS_POOLING_H_
+#define LITE_MINDSPORE_LITE_C_OPS_POOLING_H_
+
 #include <vector>
 #include <set>
 #include <cmath>
 #include "ir/dtype/type_id.h"
 #include "src/ops/primitive_c.h"
-#ifdef PRIMITIVE_WRITEABLE
-#include "schema/inner/model_generated.h"
-#else
-#include "schema/model_generated.h"
-#endif
-
-#ifndef LITE_MINDSPORE_LITE_C_OPS_POOLING_H_
-#define LITE_MINDSPORE_LITE_C_OPS_POOLING_H_
 
 namespace mindspore {
 namespace lite {
 class Pooling : public PrimitiveC {
  public:
-  explicit Pooling(OriginPrimitive *primitive) : PrimitiveC(primitive) {}
-
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
-  int GetFormat() const;
-  int GetPoolingMode() const;
-  bool GetGlobal() const;
-  int GetWindowW() const;
-  int GetWindowH() const;
-  int GetStrideW() const;
-  int GetStrideH() const;
-  int GetPadMode() const;
-  int GetPadUp() const;
-  int GetPadDown() const;
-  int GetPadLeft() const;
-  int GetPadRight() const;
-  int GetRoundMode() const;
+#ifdef PRIMITIVE_WRITEABLE
+  MS_DECLARE_PARENT(Pooling, PrimitiveC);
+  Pooling() = default;
+  explicit Pooling(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
   void SetFormat(int format);
   void SetPoolingMode(int pooling_mode);
   void SetGlobal(bool global);
@@ -61,6 +44,28 @@ class Pooling : public PrimitiveC {
   void SetPadLeft(int pad_left);
   void SetPadRight(int pad_right);
   void SetRoundMode(int round_mode);
+  void SetActivationType(int activation_type);
+  int UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) override;
+#else
+  Pooling() = default;
+
+  int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
+#endif
+  int InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Tensor *> outputs_) override;
+  int GetFormat() const;
+  int GetPoolingMode() const;
+  bool GetGlobal() const;
+  int GetWindowW() const;
+  int GetWindowH() const;
+  int GetStrideW() const;
+  int GetStrideH() const;
+  int GetPadMode() const;
+  int GetPadUp() const;
+  int GetPadDown() const;
+  int GetPadLeft() const;
+  int GetPadRight() const;
+  int GetRoundMode() const;
+  int GetActivationType() const;
 
   int PadUp() const;
   int PadDown() const;
@@ -72,7 +77,7 @@ class Pooling : public PrimitiveC {
   int pad_d_ = 0;
   int pad_l_ = 0;
   int pad_r_ = 0;
-};
+};  // namespace lite
 }  // namespace lite
 }  // namespace mindspore
 

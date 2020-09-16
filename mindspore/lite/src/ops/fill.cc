@@ -19,22 +19,39 @@
 namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
-std::vector<int> Fill::GetDims() const { return this->primitive->value.AsFill()->dims; }
+std::vector<int> Fill::GetDims() const { return this->primitive_->value.AsFill()->dims; }
 
-void Fill::SetDims(const std::vector<int> &dims) { this->primitive->value.AsFill()->dims = dims; }
+void Fill::SetDims(const std::vector<int> &dims) { this->primitive_->value.AsFill()->dims = dims; }
 
 #else
-
+int Fill::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) {
+  MS_ASSERT(nullptr != primitive);
+  MS_ASSERT(nullptr != fbb);
+  auto attr = primitive->value_as_Fill();
+  if (attr == nullptr) {
+    MS_LOG(ERROR) << "value_as_Fill return nullptr";
+    return RET_ERROR;
+  }
+  std::vector<int32_t> dims;
+  if (attr->dims() != nullptr) {
+    for (int i = 0; i < static_cast<int>(attr->dims()->size()); i++) {
+      dims.push_back(attr->dims()->data()[i]);
+    }
+  }
+  auto val_offset = schema::CreateFillDirect(*fbb, &dims);
+  auto prim_offset = schema::CreatePrimitive(*fbb, schema::PrimitiveType_Fill, val_offset.o);
+  fbb->Finish(prim_offset);
+  return RET_OK;
+}
 std::vector<int> Fill::GetDims() const {
-  auto fb_vector = this->primitive->value_as_Fill()->dims();
+  auto fb_vector = this->primitive_->value_as_Fill()->dims();
   return std::vector<int>(fb_vector->begin(), fb_vector->end());
 }
 
-void Fill::SetDims(const std::vector<int> &dims) {}
 #endif
 
-int Fill::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) {
-  MS_ASSERT(this->primitive != nullptr);
+int Fill::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outputs_) {
+  MS_ASSERT(this->primitive_ != nullptr);
   auto input = inputs_.front();
   auto output = outputs_.front();
   if (input == nullptr || output == nullptr) {
@@ -50,13 +67,11 @@ int Fill::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::
   if (!GetInferFlag()) {
     return RET_OK;
   }
-  auto fill_prim = this->primitive->value_as_Fill();
-  if (fill_prim == nullptr) {
-    MS_LOG(ERROR) << "Fill primitive is null!";
-    return RET_ERROR;
-  }
+
   std::vector<int> output_shape;
-  (void)output_shape.insert(output_shape.begin(), fill_prim->dims()->begin(), fill_prim->dims()->end());
+  for (size_t i = 0; i < GetDims().size(); i++) {
+    output_shape.push_back(GetDims()[i]);
+  }
   output->set_shape(output_shape);
   return RET_OK;
 }

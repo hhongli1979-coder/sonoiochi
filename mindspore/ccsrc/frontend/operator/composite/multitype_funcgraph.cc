@@ -26,8 +26,8 @@
 #include "frontend/optimizer/opt.h"
 #include "utils/ms_context.h"
 #include "pybind_api/api_register.h"
-#include "./common.h"
 #include "ir/signature.h"
+#include "ir/dtype.h"
 #include "debug/trace.h"
 
 namespace mindspore {
@@ -49,7 +49,8 @@ void MultitypeFuncGraph::Register(const TypePtrList &types, specialize_fn s_fn) 
 }
 
 void MultitypeFuncGraph::Register(const TypePtrList &types, const py::function &py_fn) {
-  MS_LOG(DEBUG) << "Register type (" << ::mindspore::ToString(types) << ", " << std::string(py_fn.str()) << ").";
+  MS_LOG(DEBUG) << "Register type (" << ::mindspore::ToString(types) << ", " << py::str(py_fn.cast<py::object>())
+                << ").";
   auto fn = fn_cache_.find(types);
   if (fn != fn_cache_.end()) {
     MS_LOG(EXCEPTION) << "Cannot register as (" << ::mindspore::ToString(types) << ", already registered.";
@@ -57,35 +58,25 @@ void MultitypeFuncGraph::Register(const TypePtrList &types, const py::function &
   fn_cache_py_[types] = py_fn;
 }
 
-void MultitypeFuncGraph::Register(const std::vector<std::string> &types_name, const py::function &py_fn) {
+void MultitypeFuncGraph::PyRegister(const py::tuple &tuple, const py::function &py_fn) {
   TypePtrList types;
-  for (auto &type_name : types_name) {
-    auto type_ptr = StringToType(type_name);
-    if (type_ptr == nullptr) {
-      MS_LOG(EXCEPTION) << type_name << " convert from string error ";
+  for (size_t it = 0; it < tuple.size(); ++it) {
+    py::object type_in = tuple[it];
+    TypePtr type_ptr = nullptr;
+    if (py::isinstance<py::str>(type_in)) {
+      auto type_name = type_in.cast<std::string>();
+      type_ptr = StringToType(type_name);
+      if (type_ptr == nullptr) {
+        MS_LOG(EXCEPTION) << type_name << " convert from string error ";
+      }
+    } else if (py::isinstance<Type>(type_in)) {
+      type_ptr = type_in.cast<TypePtr>();
+    } else {
+      MS_LOG(EXCEPTION) << "Register must be string or `mindspore.dtype.Type`";
     }
     types.push_back(type_ptr);
   }
   Register(types, py_fn);
-}
-
-void MultitypeFuncGraph::PyRegister(const py::tuple &tuple, const py::function &py_fn) {
-  std::vector<std::string> types_name;
-  for (size_t it = 0; it < tuple.size(); ++it) {
-    py::object name_py = tuple[it];
-    if (py::isinstance<py::str>(name_py)) {
-      types_name.push_back(name_py.cast<std::string>());
-      continue;
-    }
-    MS_LOG(EXCEPTION) << "Register must be string";
-  }
-  Register(types_name, py_fn);
-}
-static TypePtr UnwrapRef(const TypePtr &type) {
-  if (type->isa<RefType>()) {
-    return type->cast<RefTypePtr>()->subtype();
-  }
-  return type;
 }
 
 // Return Exact match if exists,  else return non ambiguous sub class match
@@ -99,7 +90,7 @@ const py::function MultitypeFuncGraph::SignMatch(const TypePtrList &types) {
     }
     auto match = true;
     for (size_t i = 0; i < sign.size(); ++i) {
-      if (!IsIdentidityOrSubclass(UnwrapRef(types[i]), sign[i])) {
+      if (!IsIdentidityOrSubclass(types[i], sign[i])) {
         match = false;
         break;
       }
@@ -116,7 +107,7 @@ FuncGraphPtr MultitypeFuncGraph::GenerateFromTypes(const TypePtrList &types) {
   auto py_fn = SignMatch(types);
   std::ostringstream buffer;
   buffer << types;
-  if (py_fn != py::none()) {
+  if (!py_fn.is_none()) {
     FuncGraphPtr func_graph = parse::ParsePythonCode(py_fn);
     if (func_graph == nullptr) {
       MS_LOG(EXCEPTION) << "Fail to parse overload function " << buffer.str();

@@ -19,22 +19,33 @@
 namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
-int AddN::GetN() const { return this->primitive->value.AsAddN()->N; }
+int AddN::GetN() const { return this->primitive_->value.AsAddN()->N; }
 
-void AddN::SetN(int n) { this->primitive->value.AsAddN()->N = n; }
+void AddN::SetN(int n) { this->primitive_->value.AsAddN()->N = n; }
 
 #else
+int AddN::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) {
+  MS_ASSERT(nullptr != primitive);
+  MS_ASSERT(nullptr != fbb);
+  auto attr = primitive->value_as_AddN();
+  if (attr == nullptr) {
+    MS_LOG(ERROR) << "value_as_AddN return nullptr";
+    return RET_ERROR;
+  }
+  auto val_offset = schema::CreateAddN(*fbb, attr->N());
+  auto prim_offset = schema::CreatePrimitive(*fbb, schema::PrimitiveType_AddN, val_offset.o);
+  fbb->Finish(prim_offset);
+  return RET_OK;
+}
+int AddN::GetN() const { return this->primitive_->value_as_AddN()->N(); }
 
-int AddN::GetN() const { return this->primitive->value_as_AddN()->N(); }
-
-void AddN::SetN(int n) {}
 #endif
 
 namespace {
 constexpr int kLeastInputNum = 2;
 }
-int AddN::InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) {
-  MS_ASSERT(this->primitive != nullptr);
+int AddN::InferShape(std::vector<Tensor *> inputs, std::vector<Tensor *> outputs) {
+  MS_ASSERT(this->primitive_ != nullptr);
   auto input = inputs.front();
   MS_ASSERT(input != nullptr);
   auto output = outputs.front();

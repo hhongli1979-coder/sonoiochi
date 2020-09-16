@@ -19,14 +19,14 @@
 
 #include <vector>
 #include "src/lite_kernel.h"
-#include "src/runtime/kernel/arm/nnacl/scatter_nd.h"
+#include "nnacl/scatter_nd.h"
 
 namespace mindspore::kernel {
 
 class ScatterNDCPUKernel : public LiteKernel {
  public:
-  explicit ScatterNDCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                              const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx,
+  explicit ScatterNDCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                              const std::vector<lite::Tensor *> &outputs, const lite::Context *ctx,
                               const mindspore::lite::PrimitiveC *primitive)
       : LiteKernel(parameter, inputs, outputs, ctx, primitive) {}
   ~ScatterNDCPUKernel() override = default;

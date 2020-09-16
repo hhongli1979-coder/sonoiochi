@@ -16,6 +16,7 @@ import numpy as np
 
 import mindspore.dataset as ds
 
+
 # tests the construction of multiple ops from a single dataset.
 # map dataset with columns order arguments should produce a ProjectOp over MapOp
 # This test does not utilize the compiling passes at this time.
@@ -27,11 +28,12 @@ def test_map_reorder0():
     # Generator -> Map
     data0 = ds.GeneratorDataset(generator_mc, ["col0", "col1"])
 
-    data0 = data0.map(input_columns="col0", output_columns="out", columns_order=["col1", "out"],
-                      operations=(lambda x: x))
+    data0 = data0.map(operations=(lambda x: x), input_columns="col0", output_columns="out",
+                      column_order=["col1", "out"])
 
-    for item in data0.create_tuple_iterator():  # each data is a dictionary
+    for item in data0.create_tuple_iterator(num_epochs=1, output_numpy=True):  # each data is a dictionary
         assert item == [np.array(1), np.array(0)]
+
 
 # tests the construction of multiple ops from a single dataset.
 # map dataset with columns order arguments should produce a ProjectOp over MapOp
@@ -43,20 +45,20 @@ def test_map_reorder1():
 
     # Three map and zip
     data0 = ds.GeneratorDataset(generator_mc, ["a0", "a1", "a2"])
-    data0 = data0.map(input_columns="a0", columns_order=["a2", "a1", "a0"], operations=(lambda x: x))
+    data0 = data0.map(operations=(lambda x: x), input_columns="a0", column_order=["a2", "a1", "a0"])
     data1 = ds.GeneratorDataset(generator_mc, ["b0", "b1", "b2"])
-    data1 = data1.map(input_columns="b0", columns_order=["b1", "b2", "b0"], operations=(lambda x: x))
+    data1 = data1.map(operations=(lambda x: x), input_columns="b0", column_order=["b1", "b2", "b0"])
     data2 = ds.zip((data0, data1))
-    data2 = data2.map(input_columns="a0", columns_order=["b2", "a2", "b1", "a1", "b0", "a0"], operations=(lambda x: x))
+    data2 = data2.map(operations=(lambda x: x), input_columns="a0", column_order=["b2", "a2", "b1", "a1", "b0", "a0"])
 
-    for item in data2.create_tuple_iterator():
+    for item in data2.create_tuple_iterator(num_epochs=1, output_numpy=True):
         assert item == [np.array(2), np.array(2), np.array(1), np.array(1), np.array(0), np.array(0)]
+
 
 # tests the construction of multiple ops from a single dataset.
 # TFRecordDataset with global shuffle should produce a ShuffleOp over TfReaderOp.
 # This test does not utilize the compiling passes at this time.
 def test_shuffle():
-
     FILES = ["../data/dataset/testTFTestAllTypes/test.data"]
     SCHEMA_FILE = "../data/dataset/testTFTestAllTypes/datasetSchema.json"
 
@@ -65,7 +67,7 @@ def test_shuffle():
     data2 = ds.TFRecordDataset(FILES, schema=SCHEMA_FILE, shuffle=ds.Shuffle.FILES)
     data2 = data2.shuffle(10000)
 
-    for d1, d2 in zip(data1, data2):
+    for d1, d2 in zip(data1.create_tuple_iterator(output_numpy=True), data2.create_tuple_iterator(output_numpy=True)):
         for t1, t2 in zip(d1, d2):
             np.testing.assert_array_equal(t1, t2)
 
@@ -75,7 +77,7 @@ def test_shuffle():
     data2 = ds.TextFileDataset(DATA_ALL_FILE, shuffle=ds.Shuffle.FILES)
     data2 = data2.shuffle(10000)
 
-    for d1, d2 in zip(data1, data2):
+    for d1, d2 in zip(data1.create_tuple_iterator(output_numpy=True), data2.create_tuple_iterator(output_numpy=True)):
         for t1, t2 in zip(d1, d2):
             np.testing.assert_array_equal(t1, t2)
 
@@ -85,7 +87,7 @@ def test_shuffle():
     data2 = ds.CLUEDataset(TRAIN_FILE, task='AFQMC', usage='train', shuffle=ds.Shuffle.FILES)
     data2 = data2.shuffle(10000)
 
-    for d1, d2 in zip(data1, data2):
+    for d1, d2 in zip(data1.create_tuple_iterator(output_numpy=True), data2.create_tuple_iterator(output_numpy=True)):
         for t1, t2 in zip(d1, d2):
             np.testing.assert_array_equal(t1, t2)
 

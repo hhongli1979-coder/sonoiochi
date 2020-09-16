@@ -21,9 +21,10 @@
 #include "utils/log_adapter.h"
 #include "ir/anf.h"
 #include "utils/callbacks.h"
-#include "utils/base_ref_extends.h"
+#include "utils/convert_utils.h"
 #include "backend/session/session_factory.h"
 #include "utils/ms_utils.h"
+#include "pybind_api/ir/base_ref_py.h"
 #ifdef ENABLE_GE
 #include "utils/callbacks_ge.h"
 #endif
@@ -54,19 +55,19 @@ LinConvertResult MsBackend::MsConvert(const AnfNodePtrList &lst, const std::stri
   GraphId graph_id = kInvalidGraphId;
   if (target != target_device_ && !target.empty()) {
     CreateOtherSession(target);
-    graph_id = other_sess_->CompileGraph(lst, outputs);
+    graph_id = other_sess_->CompileGraphAsync(lst, outputs);
   } else {
-    graph_id = target_sess_->CompileGraph(lst, outputs);
+    graph_id = target_sess_->CompileGraphAsync(lst, outputs);
   }
 
-  if (MsContext::GetInstance()->precompile_only()) {
+  if (MsContext::GetInstance()->get_param<bool>(MS_CTX_PRECOMPILE_ONLY)) {
     MS_LOG(INFO) << "PrecompileOnly, stop run graph";
     return result;
   }
   if (target != target_device_ && !target.empty()) {
-    other_sess_->BuildGraph(graph_id);
+    other_sess_->BuildGraphAsync(graph_id);
   } else if (!is_multi_graph_sink_) {
-    target_sess_->BuildGraph(graph_id);
+    target_sess_->BuildGraphAsync(graph_id);
   }
   result.run = std::make_shared<RunFunc>(
     [graph_id, target, this](const VectorRef &args) -> VectorRef { return MsRunGraph(graph_id, args, target); });
@@ -104,9 +105,8 @@ void PushInputTensor(const BaseRef &arg, std::vector<tensor::TensorPtr> *inputs)
       auto value_tuple = value->cast<ValueTuplePtr>();
       MS_EXCEPTION_IF_NULL(value_tuple);
       auto tuple_value = value_tuple->value();
-      for (const auto &v : tuple_value) {
-        PushInputTensor(v, inputs);
-      }
+      (void)std::transform(tuple_value.begin(), tuple_value.end(), std::back_inserter(*inputs),
+                           [](const ValuePtr &v) { return v->cast<tensor::TensorPtr>(); });
     } else if (value->isa<Scalar>()) {
       tensor::TensorPtr scalar_tensor = ScalarToTensor(value->cast<ScalarPtr>());
       inputs->push_back(scalar_tensor);
@@ -138,9 +138,9 @@ VectorRef MsBackend::MsRunGraph(const GraphId &g, const VectorRef &args, const s
   VectorRef outputs;
   // call ms rungraph (graphId, input ,output)
   if (target != target_device_ && !target.empty()) {
-    other_sess_->RunGraph(g, inputs, &outputs);
+    other_sess_->RunGraphAsync(g, inputs, &outputs);
   } else {
-    target_sess_->RunGraph(g, inputs, &outputs);
+    target_sess_->RunGraphAsync(g, inputs, &outputs);
   }
 
   MS_LOG(DEBUG) << "RunGraph finished:" << outputs.size();
@@ -151,7 +151,7 @@ void MsBackend::Link(GraphId graph_id) {
   if (graph_id == kInvalidGraphId) {
     graph_id = target_sess_->GetFinalRunGraph();
   }
-  target_sess_->BuildGraph(graph_id);
+  target_sess_->BuildGraphAsync(graph_id);
 }
 
 Backend::Backend(const std::string &name) : name_(name) {
@@ -181,13 +181,13 @@ void MsBackend::CreateOtherSession(const std::string &target) {
   }
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  uint32_t device_id = context_ptr->device_id();
+  uint32_t device_id = context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   other_sess_->Init(device_id);
   other_sess_->RegisterSummaryCallBackFunc(callbacks::SummarySaveCallback);
   other_device_ = target;
 }
 
-GraphId MsBackend::CompileGraph(NotNull<FuncGraphPtr> fg) { return target_sess_->CompileGraph(fg); }
+GraphId MsBackend::CompileGraph(NotNull<FuncGraphPtr> fg) { return target_sess_->CompileGraphAsync(fg); }
 
 VectorRef MsBackend::RunGraph(GraphId graph_id, const VectorRef &args) { return MsRunGraph(graph_id, args); }
 

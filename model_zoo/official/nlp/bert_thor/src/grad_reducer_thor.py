@@ -102,7 +102,8 @@ class DistributedGradReducerThor(Cell):
         >>> from mindspore.ops import functional as F
         >>> from mindspore import context
         >>> from mindspore import nn
-        >>> from mindspore import ParallelMode, ParameterTuple
+        >>> from mindspore import ParameterTuple
+        >>> from mindspore.context import ParallelMode
         >>>
         >>> device_id = int(os.environ["DEVICE_ID"])
         >>> context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", save_graphs=True,
@@ -119,7 +120,7 @@ class DistributedGradReducerThor(Cell):
         >>>         self.network.add_flags(defer_inline=True)
         >>>         self.weights = ParameterTuple(network.trainable_params())
         >>>         self.optimizer = optimizer
-        >>>         self.grad = C.GradOperation('grad', get_by_list=True, sens_param=True)
+        >>>         self.grad = C.GradOperation(get_by_list=True, sens_param=True)
         >>>         self.sens = sens
         >>>         self.reducer_flag = False
         >>>         self.grad_reducer = None
@@ -128,7 +129,7 @@ class DistributedGradReducerThor(Cell):
         >>>                                            ParallelMode.HYBRID_PARALLEL]:
         >>>             self.reducer_flag = True
         >>>         if self.reducer_flag:
-        >>>             mean = context.get_auto_parallel_context("mirror_mean")
+        >>>             mean = context.get_auto_parallel_context("gradients_mean")
         >>>             if mean.get_device_num_is_set():
         >>>                 degree = context.get_auto_parallel_context("device_num")
         >>>             else:

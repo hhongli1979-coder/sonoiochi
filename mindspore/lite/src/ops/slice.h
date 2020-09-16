@@ -14,33 +14,45 @@
  * limitations under the License.
  */
 
-#include <vector>
-#include <set>
-#include <cmath>
-#include "ir/dtype/type_id.h"
-#include "src/ops/primitive_c.h"
-#ifdef PRIMITIVE_WRITEABLE
-#include "schema/inner/model_generated.h"
-#else
-#include "schema/model_generated.h"
-#endif
-
 #ifndef LITE_MINDSPORE_LITE_C_OPS_SLICE_H_
 #define LITE_MINDSPORE_LITE_C_OPS_SLICE_H_
 
+#include <vector>
+#include <set>
+#include <cmath>
+#include <memory>
+#include "ir/dtype/type_id.h"
+#include "src/ops/primitive_c.h"
+
 namespace mindspore {
 namespace lite {
-class SliceOp : public PrimitiveC {
+class Slice : public PrimitiveC {
  public:
-  explicit SliceOp(OriginPrimitive *primitive) : PrimitiveC(primitive) {}
-
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
-  int GetFormat() const;
-  std::vector<int> GetBegin() const;
-  std::vector<int> GetSize() const;
+#ifdef PRIMITIVE_WRITEABLE
+  MS_DECLARE_PARENT(Slice, PrimitiveC);
+  Slice() = default;
+  explicit Slice(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
   void SetFormat(int format);
   void SetBegin(const std::vector<int> &begin);
   void SetSize(const std::vector<int> &size);
+#else
+  Slice() = default;
+
+  int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
+#endif
+  int InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Tensor *> outputs_) override;
+  int GetFormat() const;
+  std::vector<int> GetBegin() const;
+  std::vector<int> GetSize() const;
+  std::vector<int> GetAxes() const;
+  // due to difference between tflite and onnx, when inferring shape, construct new parameters of begin and size.
+  // when running graph, we need to obtain new begins and sizes using the two function as below.
+  std::vector<int> GetPostProcessBegin() const;
+  std::vector<int> GetPostProcessSize() const;
+
+ protected:
+  std::vector<int> begin = {0};
+  std::vector<int> size = {-1};
 };
 }  // namespace lite
 }  // namespace mindspore

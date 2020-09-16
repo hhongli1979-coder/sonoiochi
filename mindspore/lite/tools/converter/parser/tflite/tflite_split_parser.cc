@@ -24,13 +24,9 @@ namespace lite {
 STATUS TfliteSplitParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
                                 const std::vector<std::unique_ptr<tflite::TensorT>> &tflite_tensors,
                                 const std::vector<std::unique_ptr<tflite::BufferT>> &tflite_model_buffer,
-                                schema::CNodeT *op,
-                                std::vector<int32_t> *tensors_id,
-                                std::vector<schema::Format> *tensors_format,
-                                std::map<int, int>  *tensors_id_map) {
+                                schema::CNodeT *op, std::vector<int32_t> *tensors_id,
+                                std::vector<schema::Format> *tensors_format, std::map<int, int> *tensors_id_map) {
   MS_LOG(DEBUG) << "parse TfliteSplitParser";
-
-  // set attr
   if (op == nullptr) {
     MS_LOG(ERROR) << "op is null";
     return RET_NULL_PTR;
@@ -42,6 +38,10 @@ STATUS TfliteSplitParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite
   }
 
   std::unique_ptr<schema::SplitT> attr = std::make_unique<schema::SplitT>();
+  if (attr == nullptr) {
+    MS_LOG(ERROR) << "new op failed";
+    return RET_NULL_PTR;
+  }
 
   const auto &tflite_attr = tflite_op->builtin_options.AsSplitOptions();
   if (tflite_attr == nullptr) {
@@ -65,7 +65,7 @@ STATUS TfliteSplitParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite
   if (axis < 0) {
     axis += tensor_shape.size();
   }
-  if (axis >= tensor_shape.size()) {
+  if (axis >= static_cast<int>(tensor_shape.size())) {
     MS_LOG(ERROR) << "axis value is too large";
     return RET_ERROR;
   }
@@ -83,11 +83,11 @@ STATUS TfliteSplitParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite
   op->primitive->value.type = schema::PrimitiveType_Split;
   op->primitive->value.value = attr.release();
 
-  AddOpInput(op, tensors_id, tensors_format, tensors_id_map,
-             tflite_op->inputs[1], tensors_id->size(), tflite_tensors.size(), schema::Format_NHWC);
-  for (int i = 0; i < tflite_op->outputs.size(); i++) {
-    AddOpOutput(op, tensors_id, tensors_format, tensors_id_map,
-                tflite_op->outputs[i], tensors_id->size(), tflite_tensors.size(), schema::Format_NHWC);
+  AddOpInput(op, tensors_id, tensors_format, tensors_id_map, tflite_op->inputs[1], tensors_id->size(),
+             tflite_tensors.size(), schema::Format::Format_NHWC);
+  for (size_t i = 0; i < tflite_op->outputs.size(); i++) {
+    AddOpOutput(op, tensors_id, tensors_format, tensors_id_map, tflite_op->outputs[i], tensors_id->size(),
+                tflite_tensors.size(), schema::Format::Format_NHWC);
   }
   return RET_OK;
 }

@@ -14,31 +14,35 @@
  * limitations under the License.
  */
 
+#ifndef LITE_MINDSPORE_LITE_C_OPS_TRANSPOSE_H_
+#define LITE_MINDSPORE_LITE_C_OPS_TRANSPOSE_H_
+
 #include <vector>
 #include <set>
 #include <cmath>
+#include <memory>
 #include "ir/dtype/type_id.h"
 #include "src/ops/primitive_c.h"
-#ifdef PRIMITIVE_WRITEABLE
-#include "schema/inner/model_generated.h"
-#else
-#include "schema/model_generated.h"
-#endif
-
-#ifndef LITE_MINDSPORE_LITE_C_OPS_TRANSPOSE_H_
-#define LITE_MINDSPORE_LITE_C_OPS_TRANSPOSE_H_
 
 namespace mindspore {
 namespace lite {
 class Transpose : public PrimitiveC {
  public:
-  explicit Transpose(OriginPrimitive *primitive) : PrimitiveC(primitive) {}
-
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
-  std::vector<int> GetPerm() const;
-  bool GetConjugate() const;
+#ifdef PRIMITIVE_WRITEABLE
+  MS_DECLARE_PARENT(Transpose, PrimitiveC);
+  Transpose() = default;
+  explicit Transpose(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
+  int UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) override;
   void SetPerm(const std::vector<int> &perm);
   void SetConjugate(bool conjugate);
+#else
+  Transpose() = default;
+
+  int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
+#endif
+  int InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Tensor *> outputs_) override;
+  std::vector<int> GetPerm() const;
+  bool GetConjugate() const;
 };
 }  // namespace lite
 }  // namespace mindspore

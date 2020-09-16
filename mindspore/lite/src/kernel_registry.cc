@@ -21,7 +21,7 @@
 #include <asm/hwcap.h>
 #include "common/utils.h"
 #include "utils/log_adapter.h"
-#include "src/runtime/kernel/arm/nnacl/optimized_kernel.h"
+#include "nnacl/optimized_kernel.h"
 #endif
 
 using mindspore::kernel::kCPU;
@@ -96,12 +96,11 @@ bool KernelRegistry::Merge(const std::unordered_map<KernelKey, KernelCreator> &n
 
 const kernel::KernelCreator *KernelRegistry::GetCreatorArrays() { return creator_arrays_; }
 
-kernel::LiteKernel *KernelRegistry::GetKernel(const std::vector<tensor::Tensor *> &in_tensors,
-                                              const std::vector<tensor::Tensor *> &out_tensors,
-                                              const PrimitiveC *primitive, const Context *ctx,
-                                              const kernel::KernelKey &key) {
-  MS_EXCEPTION_IF_NULL(primitive);
-  MS_EXCEPTION_IF_NULL(ctx);
+kernel::LiteKernel *KernelRegistry::GetKernel(const std::vector<Tensor *> &in_tensors,
+                                              const std::vector<Tensor *> &out_tensors, const PrimitiveC *primitive,
+                                              const Context *ctx, const kernel::KernelKey &key) {
+  MS_ASSERT(nullptr != primitive);
+  MS_ASSERT(nullptr != ctx);
   auto parameter = kernel::PopulateParameter(primitive);
   if (parameter == nullptr) {
     MS_LOG(ERROR) << "PopulateParameter return nullptr, type: "
@@ -115,4 +114,6 @@ kernel::LiteKernel *KernelRegistry::GetKernel(const std::vector<tensor::Tensor *
   }
   return nullptr;
 }
+
+KernelRegistry::~KernelRegistry() {}
 }  // namespace mindspore::lite

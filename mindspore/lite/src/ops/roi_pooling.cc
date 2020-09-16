@@ -19,27 +19,38 @@
 namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
-int ROIPooling::GetPooledH() const { return this->primitive->value.AsROIPooling()->pooledH; }
-int ROIPooling::GetPooledW() const { return this->primitive->value.AsROIPooling()->pooledW; }
-float ROIPooling::GetScale() const { return this->primitive->value.AsROIPooling()->scale; }
+int ROIPooling::GetPooledH() const { return this->primitive_->value.AsROIPooling()->pooledH; }
+int ROIPooling::GetPooledW() const { return this->primitive_->value.AsROIPooling()->pooledW; }
+float ROIPooling::GetScale() const { return this->primitive_->value.AsROIPooling()->scale; }
 
-void ROIPooling::SetPooledH(int pooled_h) { this->primitive->value.AsROIPooling()->pooledH = pooled_h; }
-void ROIPooling::SetPooledW(int pooled_w) { this->primitive->value.AsROIPooling()->pooledW = pooled_w; }
-void ROIPooling::SetScale(float scale) { this->primitive->value.AsROIPooling()->scale = scale; }
+void ROIPooling::SetPooledH(int pooled_h) { this->primitive_->value.AsROIPooling()->pooledH = pooled_h; }
+void ROIPooling::SetPooledW(int pooled_w) { this->primitive_->value.AsROIPooling()->pooledW = pooled_w; }
+void ROIPooling::SetScale(float scale) { this->primitive_->value.AsROIPooling()->scale = scale; }
 
 #else
 
-int ROIPooling::GetPooledH() const { return this->primitive->value_as_ROIPooling()->pooledH(); }
-int ROIPooling::GetPooledW() const { return this->primitive->value_as_ROIPooling()->pooledW(); }
-float ROIPooling::GetScale() const { return this->primitive->value_as_ROIPooling()->scale(); }
+int ROIPooling::GetPooledH() const { return this->primitive_->value_as_ROIPooling()->pooledH(); }
+int ROIPooling::GetPooledW() const { return this->primitive_->value_as_ROIPooling()->pooledW(); }
+float ROIPooling::GetScale() const { return this->primitive_->value_as_ROIPooling()->scale(); }
+int ROIPooling::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) {
+  MS_ASSERT(nullptr != primitive);
+  MS_ASSERT(nullptr != fbb);
 
-void ROIPooling::SetPooledH(int pooled_h) {}
-void ROIPooling::SetPooledW(int pooled_w) {}
-void ROIPooling::SetScale(float scale) {}
+  auto attr = primitive->value_as_ROIPooling();
+  if (attr == nullptr) {
+    MS_LOG(ERROR) << "value_as_ROIPooling return nullptr";
+    return RET_ERROR;
+  }
+
+  auto val_offset = schema::CreateROIPooling(*fbb, attr->pooledH(), attr->pooledW(), attr->scale());
+  auto prim_offset = schema::CreatePrimitive(*fbb, schema::PrimitiveType_ROIPooling, val_offset.o);
+  fbb->Finish(prim_offset);
+  return RET_OK;
+}
 #endif
 
-int ROIPooling::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) {
-  MS_ASSERT(this->primitive != nullptr);
+int ROIPooling::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outputs_) {
+  MS_ASSERT(this->primitive_ != nullptr);
   if (inputs_.size() != kDoubleNum) {
     MS_LOG(ERROR) << "inputs number is not equal to " << kDoubleNum;
     return RET_ERROR;

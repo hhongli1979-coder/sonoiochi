@@ -22,7 +22,7 @@
 #include "schema/inner/model_generated.h"
 #include "tools/anf_importer/import_from_meta_graphT.h"
 #include "ir/anf.h"
-#include "include/errorcode.h"
+#include "tools/converter/return_code.h"
 
 namespace mindspore::lite {
 using namespace schema;
@@ -32,25 +32,30 @@ class ModelParser {
 
   virtual ~ModelParser() {}
 
-  virtual FuncGraphPtr ParseToAnf(const std::string &modelFile, const std::string &weightFile) {
-    auto *meta_graph = Parse(modelFile, weightFile);
+  FuncGraphPtr Parse(const std::string &modelFile, const std::string &weightFile,
+                     const QuantType &quantType = QuantType_QUANT_NONE) {
+    auto *meta_graph = ParseToFb(modelFile, weightFile, quantType);
     if (meta_graph == nullptr) {
-      MS_LOG(ERROR) << "Parse to metaGraph return nullptr";
+      MS_LOG(ERROR) << "parse model to fb failed";
       return nullptr;
     }
-    return Fb2Anf(Parse(modelFile, weightFile));
+    auto func_graph = this->Fb2Anf(meta_graph);
+    delete(meta_graph);
+    return func_graph;
   }
-  virtual schema::MetaGraphT *Parse(const std::string &modelFile, const std::string &weightFile,
-                                    const QuantType &quantType = QuantType_QUANT_NONE) = 0;
+
+  virtual schema::MetaGraphT *ParseToFb(const std::string &modelFile, const std::string &weightFile,
+                                        const QuantType &quantType = QuantType_QUANT_NONE) = 0;
 
  public:
   static FuncGraphPtr Fb2Anf(schema::MetaGraphT *meta_graph) {
     MS_EXCEPTION_IF_NULL(meta_graph);
     auto func_graph = std::make_shared<FuncGraph>();
-    auto importer = new AnfImporterFromMetaGraphT(meta_graph, func_graph);
-    auto ret = importer->Import();
-    if (RET_OK != ret) {
-      MS_LOG(ERROR) << "Import anf_graph from meta_graphT failed, ret: " << ret;
+    AnfImporterFromMetaGraphT importer(meta_graph, func_graph);
+    auto status = importer.Import();
+    if (RET_OK != status) {
+      MS_LOG(ERROR) << "Import anf_graph from meta_graphT failed, ret: " << status;
+      ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
       return nullptr;
     }
     return func_graph;
@@ -59,5 +64,3 @@ class ModelParser {
 }  // namespace mindspore::lite
 
 #endif
-
-

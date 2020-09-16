@@ -14,30 +14,32 @@
  * limitations under the License.
  */
 
-#include <vector>
-#include <set>
-#include <cmath>
-#include "ir/dtype/type_id.h"
-#include "src/ops/primitive_c.h"
-#ifdef PRIMITIVE_WRITEABLE
-#include "schema/inner/model_generated.h"
-#else
-#include "schema/model_generated.h"
-#endif
-
 #ifndef LITE_MINDSPORE_LITE_C_OPS_SPACE_TO_BATCH_N_D_H_
 #define LITE_MINDSPORE_LITE_C_OPS_SPACE_TO_BATCH_N_D_H_
+
+#include <vector>
+#include <memory>
+#include "ir/dtype/type_id.h"
+#include "src/ops/primitive_c.h"
 
 namespace mindspore {
 namespace lite {
 class SpaceToBatchND : public PrimitiveC {
  public:
-  explicit SpaceToBatchND(OriginPrimitive *primitive) : PrimitiveC(primitive) {}
-
-  std::vector<int> GetBlockShape() const;
-  std::vector<int> GetPaddings() const;
+#ifdef PRIMITIVE_WRITEABLE
+  MS_DECLARE_PARENT(SpaceToBatchND, PrimitiveC);
+  SpaceToBatchND() = default;
+  explicit SpaceToBatchND(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
   void SetBlockShape(const std::vector<int> &block_shape);
   void SetPaddings(const std::vector<int> &paddings);
+#else
+  SpaceToBatchND() = default;
+
+  int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
+#endif
+  std::vector<int> GetBlockShape() const;
+  std::vector<int> GetPaddings() const;
+  int InferShape(std::vector<lite::Tensor *> inputs, std::vector<lite::Tensor *> outputs) override;
 };
 }  // namespace lite
 }  // namespace mindspore

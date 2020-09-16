@@ -24,12 +24,9 @@ namespace lite {
 STATUS TfliteExpandDimsParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
                                      const std::vector<std::unique_ptr<tflite::TensorT>> &tflite_tensors,
                                      const std::vector<std::unique_ptr<tflite::BufferT>> &tflite_model_buffer,
-                                     schema::CNodeT *op,
-                                     std::vector<int32_t> *tensors_id,
-                                     std::vector<schema::Format> *tensors_format,
-                                     std::map<int, int>  *tensors_id_map) {
+                                     schema::CNodeT *op, std::vector<int32_t> *tensors_id,
+                                     std::vector<schema::Format> *tensors_format, std::map<int, int> *tensors_id_map) {
   MS_LOG(DEBUG) << "parse TfliteExpandDimsParser";
-
   if (op == nullptr) {
     MS_LOG(ERROR) << "op is null";
     return RET_NULL_PTR;
@@ -41,30 +38,24 @@ STATUS TfliteExpandDimsParser::Parse(const std::unique_ptr<tflite::OperatorT> &t
   }
 
   std::unique_ptr<schema::ExpandDimsT> attr = std::make_unique<schema::ExpandDimsT>();
-
-  const auto &tflite_attr = tflite_op->builtin_options.AsExpandDimsOptions();
-  if (tflite_attr == nullptr) {
-    MS_LOG(ERROR) << "get op: " << op->name.c_str() << " attr failed";
+  if (attr == nullptr) {
+    MS_LOG(ERROR) << "new op failed";
     return RET_NULL_PTR;
   }
-
-  attr->dim = -1;
-
-  MS_LOG(ERROR) << "The attr dim is folded by TFLite.";
-  return RET_ERROR;
-
-  /*
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_ExpandDims;
-    op->primitive->value.value = attr.release();
+  std::vector<int> dims;
+  if (GetTfliteData(tflite_op->inputs[1], tflite_tensors, tflite_model_buffer, dims)) {
+    MS_LOG(ERROR) << "get expand_dims -> dim failed";
+    return RET_ERROR;
   }
+  attr->dim = dims[0];
+  op->primitive->value.type = schema::PrimitiveType_ExpandDims;
+  op->primitive->value.value = attr.release();
+  AddOpInput(op, tensors_id, tensors_format, tensors_id_map, tflite_op->inputs[0], tensors_id->size(),
+             tflite_tensors.size(), schema::Format::Format_NHWC);
+  AddOpOutput(op, tensors_id, tensors_format, tensors_id_map, tflite_op->outputs[0], tensors_id->size(),
+              tflite_tensors.size(), schema::Format::Format_NHWC);
   return RET_OK;
-   */
 }
-
 TfliteNodeRegister g_tfliteExpandDimsParser("ExpandDims", new TfliteExpandDimsParser());
 }  // namespace lite
 }  // namespace mindspore
-
-

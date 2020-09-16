@@ -14,27 +14,31 @@
  * limitations under the License.
  */
 
+#ifndef LITE_MINDSPORE_LITE_SRC_OPS_CONSTANT_OF_SHAPE_H_
+#define LITE_MINDSPORE_LITE_SRC_OPS_CONSTANT_OF_SHAPE_H_
+
 #include <vector>
 #include <set>
 #include <cmath>
 #include "ir/dtype/type_id.h"
 #include "src/ops/primitive_c.h"
-#ifdef PRIMITIVE_WRITEABLE
-#include "schema/inner/model_generated.h"
-#else
-#include "schema/model_generated.h"
-#endif
 
-#ifndef LITE_MINDSPORE_LITE_SRC_OPS_CONSTANT_OF_SHAPE_H_
-#define LITE_MINDSPORE_LITE_SRC_OPS_CONSTANT_OF_SHAPE_H_
 namespace mindspore {
 namespace lite {
 class ConstantOfShape : public PrimitiveC {
  public:
-  explicit ConstantOfShape(OriginPrimitive *primitive) : PrimitiveC(primitive) {}
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
-  float GetValue() const;
+#ifdef PRIMITIVE_WRITEABLE
+  MS_DECLARE_PARENT(ConstantOfShape, PrimitiveC);
+  ConstantOfShape() = default;
+  explicit ConstantOfShape(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
   void SetValue(float value);
+#else
+  ConstantOfShape() = default;
+
+  int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
+#endif
+  int InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Tensor *> outputs_) override;
+  float GetValue() const;
 };
 }  // namespace lite
 }  // namespace mindspore

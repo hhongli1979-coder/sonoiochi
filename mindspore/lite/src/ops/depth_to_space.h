@@ -14,31 +14,33 @@
  * limitations under the License.
  */
 
+#ifndef LITE_MINDSPORE_LITE_C_OPS_DEPTH_TO_SPACE_H_
+#define LITE_MINDSPORE_LITE_C_OPS_DEPTH_TO_SPACE_H_
+
 #include <vector>
 #include <set>
 #include <cmath>
 #include "ir/dtype/type_id.h"
 #include "src/ops/primitive_c.h"
-#ifdef PRIMITIVE_WRITEABLE
-#include "schema/inner/model_generated.h"
-#else
-#include "schema/model_generated.h"
-#endif
-
-#ifndef LITE_MINDSPORE_LITE_C_OPS_DEPTH_TO_SPACE_H_
-#define LITE_MINDSPORE_LITE_C_OPS_DEPTH_TO_SPACE_H_
 
 namespace mindspore {
 namespace lite {
 class DepthToSpace : public PrimitiveC {
  public:
-  explicit DepthToSpace(OriginPrimitive *primitive) : PrimitiveC(primitive) {}
-
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
-  int GetBlockSize() const;
-  int GetFormat() const;
+#ifdef PRIMITIVE_WRITEABLE
+  MS_DECLARE_PARENT(DepthToSpace, PrimitiveC);
+  DepthToSpace() = default;
+  explicit DepthToSpace(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
   void SetBlockSize(int block_size);
   void SetFormat(int format);
+#else
+  DepthToSpace() = default;
+
+  int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
+#endif
+  int InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Tensor *> outputs_) override;
+  int GetBlockSize() const;
+  int GetFormat() const;
 };
 }  // namespace lite
 }  // namespace mindspore

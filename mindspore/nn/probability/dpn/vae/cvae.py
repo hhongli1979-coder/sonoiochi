@@ -22,27 +22,29 @@ from ....layer.basic import Dense, OneHot
 
 class ConditionalVAE(Cell):
     r"""
-    Conditional Variational auto-encoder (CVAE).
+    Conditional Variational Auto-Encoder (CVAE).
 
     The difference with VAE is that CVAE uses labels information.
-    see more details in `<http://papers.nips.cc/paper/5775-learning-structured-output-representation-using-deep-
-    conditional-generative-models>`.
+    For more details, refer to `Learning Structured Output Representation using Deep Conditional Generative Models
+    <http://papers.nips.cc/paper/5775-learning-structured-output-representation-using-deep-conditional-
+    generative-models>`_.
 
     Note:
-        When define the encoder and decoder, the shape of the encoder's output tensor and decoder's input tensor
-        should be math:`(N, hidden_size)`.
+        When encoder and decoder ard defined, the shape of the encoder's output tensor and decoder's input tensor
+        should be :math:`(N, hidden\_size)`.
         The latent_size should be less than or equal to the hidden_size.
 
     Args:
-        encoder(Cell): The DNN model defined as encoder.
+        encoder(Cell): The Deep Neural Network (DNN) model defined as encoder.
         decoder(Cell): The DNN model defined as decoder.
         hidden_size(int): The size of encoder's output tensor.
         latent_size(int): The size of the latent space.
         num_classes(int): The number of classes.
 
     Inputs:
-        - **input_x** (Tensor) - the same shape as the input of encoder.
-        - **input_y** (Tensor) - the tensor of the target data, the shape is math:`(N, 1)`.
+        - **input_x** (Tensor) - The input tensor is the same shape as the input of encoder, with the shape
+        being :math:`(N, C, H, W)`.
+        - **input_y** (Tensor) - The tensor of the target data, the shape is :math:`(N,)`.
 
     Outputs:
         - **output** (tuple) - (recon_x(Tensor), x(Tensor), mu(Tensor), std(Tensor)).
@@ -93,18 +95,21 @@ class ConditionalVAE(Cell):
         recon_x = self._decode(z_c)
         return recon_x, x, mu, std
 
-    def generate_sample(self, sample_y, generate_nums=None, shape=None):
+    def generate_sample(self, sample_y, generate_nums, shape):
         """
-        Randomly sample from latent space to generate sample.
+        Randomly sample from the latent space to generate samples.
 
         Args:
-            sample_y (Tensor): Define the label of sample, int tensor.
+            sample_y (Tensor): Define the label of samples. Tensor of shape (generate_nums, ) and type mindspore.int32.
             generate_nums (int): The number of samples to generate.
-            shape(tuple): The shape of sample, it should be math:`(generate_nums, C, H, W)`.
+            shape(tuple): The shape of sample, which should be the format of (generate_nums, C, H, W) or (-1, C, H, W).
 
         Returns:
-            Tensor, the generated sample.
+            Tensor, the generated samples.
         """
+        generate_nums = check_int_positive(generate_nums)
+        if not isinstance(shape, tuple) or len(shape) != 4 or (shape[0] != -1 and shape[0] != generate_nums):
+            raise ValueError('The shape should be (generate_nums, C, H, W) or (-1, C, H, W).')
         sample_z = self.normal((generate_nums, self.latent_size), self.to_tensor(0.0), self.to_tensor(1.0), seed=0)
         sample_y = self.one_hot(sample_y)
         sample_c = self.concat((sample_z, sample_y))
@@ -114,11 +119,11 @@ class ConditionalVAE(Cell):
 
     def reconstruct_sample(self, x, y):
         """
-        Reconstruct sample from original data.
+        Reconstruct samples from original data.
 
         Args:
-            x (Tensor): The input tensor to be reconstructed.
-            y (Tensor): The label of the input tensor.
+            x (Tensor): The input tensor to be reconstructed, the shape is (N, C, H, W).
+            y (Tensor): The label of the input tensor, the shape is (N,).
 
         Returns:
             Tensor, the reconstructed sample.

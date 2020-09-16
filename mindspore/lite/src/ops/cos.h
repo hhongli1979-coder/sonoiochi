@@ -14,25 +14,27 @@
  * limitations under the License.
  */
 
+#ifndef LITE_MINDSPORE_LITE_C_OPS_COS_H_
+#define LITE_MINDSPORE_LITE_C_OPS_COS_H_
+
 #include <vector>
 #include <set>
 #include <cmath>
 #include "ir/dtype/type_id.h"
 #include "src/ops/arithmetic_self.h"
-#ifdef PRIMITIVE_WRITEABLE
-#include "schema/inner/model_generated.h"
-#else
-#include "schema/model_generated.h"
-#endif
-
-#ifndef LITE_MINDSPORE_LITE_C_OPS_COS_H_
-#define LITE_MINDSPORE_LITE_C_OPS_COS_H_
 
 namespace mindspore {
 namespace lite {
 class Cos : public ArithmeticSelf {
  public:
-  explicit Cos(OriginPrimitive *primitive) : ArithmeticSelf(primitive) {}
+#ifdef PRIMITIVE_WRITEABLE
+  Cos() = default;
+  explicit Cos(schema::PrimitiveT *primitive) : ArithmeticSelf(primitive) {}
+#else
+  Cos() = default;
+
+  int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
+#endif
 };
 }  // namespace lite
 }  // namespace mindspore

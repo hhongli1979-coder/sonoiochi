@@ -14,33 +14,36 @@
  * limitations under the License.
  */
 
+#ifndef LITE_MINDSPORE_LITE_C_OPS_SPLIT_H_
+#define LITE_MINDSPORE_LITE_C_OPS_SPLIT_H_
+
 #include <vector>
 #include <set>
 #include <cmath>
+#include <memory>
 #include "ir/dtype/type_id.h"
 #include "src/ops/primitive_c.h"
-#ifdef PRIMITIVE_WRITEABLE
-#include "schema/inner/model_generated.h"
-#else
-#include "schema/model_generated.h"
-#endif
-
-#ifndef LITE_MINDSPORE_LITE_C_OPS_SPLIT_H_
-#define LITE_MINDSPORE_LITE_C_OPS_SPLIT_H_
 
 namespace mindspore {
 namespace lite {
 class Split : public PrimitiveC {
  public:
-  explicit Split(OriginPrimitive *primitive) : PrimitiveC(primitive) {}
-
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
-  int GetNumberSplit() const;
-  std::vector<int> GetSizeSplits() const;
-  int GetSplitDim() const;
+#ifdef PRIMITIVE_WRITEABLE
+  MS_DECLARE_PARENT(Split, PrimitiveC);
+  Split() = default;
+  explicit Split(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
   void SetNumberSplit(int number_split);
   void SetSizeSplits(const std::vector<int> &size_splits);
   void SetSplitDim(int split_dim);
+#else
+  Split() = default;
+
+  int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
+#endif
+  int InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Tensor *> outputs_) override;
+  int GetNumberSplit() const;
+  std::vector<int> GetSizeSplits() const;
+  int GetSplitDim() const;
 };
 }  // namespace lite
 }  // namespace mindspore

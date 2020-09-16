@@ -31,7 +31,8 @@ from mindspore.common.api import _executor
 from mindspore.common import dtype as mstype
 from mindspore._checkparam import check_input_data
 
-__all__ = ["save_checkpoint", "load_checkpoint", "load_param_into_net", "export", "parse_print"]
+__all__ = ["save_checkpoint", "load_checkpoint", "load_param_into_net", "export", "parse_print",
+           "build_searched_strategy", "merge_sliced_parameter"]
 
 tensor_to_ms_type = {"Int8": mstype.int8, "Uint8": mstype.uint8, "Int16": mstype.int16, "Uint16": mstype.uint16,
                      "Int32": mstype.int32, "Uint32": mstype.uint32, "Int64": mstype.int64, "Uint64": mstype.uint64,
@@ -62,7 +63,7 @@ def _special_process_par(par, new_par):
     if delta_i == delta_len - 1:
         new_val = new_par.data.asnumpy()
         new_val = new_val.reshape(par.data.shape)
-        par.set_parameter_data(Tensor(new_val, par.data.dtype))
+        par.set_data(Tensor(new_val, par.data.dtype))
         return True
     return False
 
@@ -85,7 +86,7 @@ def _update_param(param, new_param):
                 raise RuntimeError(msg)
             return
 
-        param.set_parameter_data(new_param.data)
+        param.set_data(new_param.data)
         return
 
     if isinstance(param.data, Tensor) and not isinstance(new_param.data, Tensor):
@@ -94,7 +95,7 @@ def _update_param(param, new_param):
             msg = ("Net parameters {} shape({}) is not (1,), inconsitent with parameter_dict's(scalar)."
                    .format(param.name, param.data.shape))
             raise RuntimeError(msg)
-        param.set_parameter_data(initializer(new_param.data, param.data.shape, param.data.dtype))
+        param.set_data(initializer(new_param.data, param.data.shape, param.data.dtype))
 
     elif isinstance(new_param.data, Tensor) and not isinstance(param.data, Tensor):
         logger.error("Failed to combine the net and the parameters for param %s.", param.name)
@@ -103,7 +104,7 @@ def _update_param(param, new_param):
         raise RuntimeError(msg)
 
     else:
-        param.set_parameter_data(type(param.data)(new_param.data))
+        param.set_data(type(param.data)(new_param.data))
 
 
 def _exec_save(ckpt_file_name, data_list):
@@ -137,27 +138,56 @@ def _exec_save(ckpt_file_name, data_list):
 
     except BaseException as e:
         logger.error("Failed to save the checkpoint file %s.", ckpt_file_name)
-        raise RuntimeError(e.__str__())
+        raise e
 
 
-def save_checkpoint(parameter_list, ckpt_file_name, async_save=False):
+def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True, async_save=False):
     """
     Saves checkpoint info to a specified file.
 
     Args:
-        parameter_list (list): Parameters list, each element is a dictionary
-                               like {"name":xx, "type":xx, "shape":xx, "data":xx}.
-        ckpt_file_name (str): Checkpoint file name.
+        save_obj (nn.Cell or list): The cell object or data list(each element is a dictionary, like
+                                    [{"name": param_name, "data": param_data},...], the type of param_name would
+                                    be string, and the type of param_data would be parameter, tensor or numpy).
+        ckpt_file_name (str): Checkpoint file name. If the file name already exists, it will be overwritten.
+        integrated_save (bool): Whether to integrated save in automatic model parallel scene. Default: True
         async_save (bool): Whether asynchronous execution saves the checkpoint to a file. Default: False
 
     Raises:
+        TypeError: If the parameter save_obj is not nn.Cell or list type.
         RuntimeError: Failed to save the Checkpoint file.
     """
+
+    if not isinstance(save_obj, nn.Cell) and not isinstance(save_obj, list):
+        raise TypeError("The parameter save_obj should be nn.Cell or list, but got {}".format(type(save_obj)))
+
     logger.info("Execute save checkpoint process.")
+
+    if isinstance(save_obj, nn.Cell):
+        save_obj.init_parameters_data()
+        param_dict = {}
+        for _, param in save_obj.parameters_and_names():
+            param_dict[param.name] = param
+        param_list = []
+        for (key, value) in param_dict.items():
+            each_param = {"name": key}
+            if isinstance(value.data, Tensor):
+                param_data = value.data
+            else:
+                param_data = Tensor(value.data)
+
+            # in automatic model parallel scenario, some parameters were spliteds to all the devices,
+            # which should be combined before saving
+            if integrated_save and key in save_obj.parameter_layout_dict:
+                param_data = _get_merged_param_data(save_obj, key, param_data)
+
+            each_param["data"] = param_data
+            param_list.append(each_param)
+        save_obj = param_list
 
     data_list = {}
     with _ckpt_mutex:
-        for param in parameter_list:
+        for param in save_obj:
             key = param["name"]
             data_list[key] = []
             if isinstance(param["data"], Parameter):
@@ -179,6 +209,7 @@ def save_checkpoint(parameter_list, ckpt_file_name, async_save=False):
         thr.start()
     else:
         _exec_save(ckpt_file_name, data_list)
+
     logger.info("Save checkpoint process finish.")
 
 
@@ -308,6 +339,7 @@ def load_param_into_net(net, parameter_dict):
         logger.debug("%s", param_name)
 
     logger.info("Load parameter into net finish, {} parameters has not been loaded.".format(len(param_not_load)))
+    return param_not_load
 
 
 def _load_dismatch_prefix_params(net, parameter_dict, param_not_load):
@@ -350,39 +382,6 @@ def _save_graph(network, file_name):
         with open(file_name, "wb") as f:
             f.write(graph_proto)
         os.chmod(file_name, stat.S_IRUSR)
-
-
-def _exec_save_checkpoint(train_network, ckpt_file_name, integrated_save=True, async_save=False):
-    """
-    Saves checkpoint for 'ms' backend.
-
-    Args:
-        train_network (Network): The train network for training.
-        ckpt_file_name (str): The name of checkpoint file.
-        integrated_save (bool): Whether to integrated save in automatic model parallel scene.
-        async_save (bool): Whether asynchronous execute save checkpoint into file. Default: False.
-    """
-    train_network.init_parameters_data()
-    param_dict = {}
-    for _, param in train_network.parameters_and_names():
-        param_dict[param.name] = param
-    param_list = []
-    for (key, value) in param_dict.items():
-        each_param = {"name": key}
-        if isinstance(value.data, Tensor):
-            param_data = value.data
-        else:
-            param_data = Tensor(value.data)
-
-        # in automatic model parallel scenario, some parameters were spliteds to all the devices,
-        # which should be combined before saving
-        if integrated_save and key in train_network.parameter_layout_dict:
-            param_data = _get_merged_param_data(train_network, key, param_data)
-
-        each_param["data"] = param_data
-        param_list.append(each_param)
-
-    save_checkpoint(param_list, ckpt_file_name, async_save)
 
 
 def _get_merged_param_data(net, param_name, param_data):
@@ -476,9 +475,9 @@ def export(net, *inputs, file_name, file_format='AIR'):
     supported_formats = ['AIR', 'ONNX', 'MINDIR']
     if file_format not in supported_formats:
         raise ValueError(f'Illegal file format {file_format}, it must be one of {supported_formats}')
-    # switch network mode to infer when it is training
-    is_training = net.training
-    if is_training:
+    # When dumping ONNX file, switch network mode to infer when it is training(NOTE: ONNX only designed for prediction)
+    is_dump_onnx_in_training = net.training and file_format == 'ONNX'
+    if is_dump_onnx_in_training:
         net.set_train(mode=False)
     # export model
     net.init_parameters_data()
@@ -501,7 +500,7 @@ def export(net, *inputs, file_name, file_format='AIR'):
             os.chmod(file_name, stat.S_IWUSR | stat.S_IRUSR)
             f.write(onnx_stream)
     # restore network training mode
-    if is_training:
+    if is_dump_onnx_in_training:
         net.set_train(mode=True)
 
 
@@ -574,19 +573,19 @@ def parse_print(print_file_name):
 
 def _merge_param_with_strategy(sliced_data, parameter_name, strategy, is_even):
     """
-        Merge data slices to one tensor with whole data when strategy is not None.
+    Merge data slices to one tensor with whole data when strategy is not None.
 
-        Args:
-            sliced_data (list[numpy.ndarray]): data slices in order of rank_id.
-            parameter_name (str): name of parameter.
-            strategy (dict): parameter slice strategy.
-            is_even (bool): slice manner that True represents slicing evenly and False represents slicing unevenly.
+    Args:
+        sliced_data (list[numpy.ndarray]): Data slices in order of rank_id.
+        parameter_name (str): Name of parameter.
+        strategy (dict): Parameter slice strategy.
+        is_even (bool): Slice manner that True represents slicing evenly and False represents slicing unevenly.
 
-        Returns:
-            Tensor, the merged Tensor which has the whole data.
+    Returns:
+        Tensor, the merged Tensor which has the whole data.
 
-        Raises:
-            ValueError: failed to merge.
+    Raises:
+        ValueError: Failed to merge.
     """
     layout = strategy.get(parameter_name)
     try:
@@ -660,17 +659,17 @@ def _merge_param_with_strategy(sliced_data, parameter_name, strategy, is_even):
 
 def build_searched_strategy(strategy_filename):
     """
-    build strategy of every parameter in network.
+    Build strategy of every parameter in network.
 
     Args:
-        strategy_filename (str): name of strategy file.
+        strategy_filename (str): Name of strategy file.
 
     Returns:
         Dictionary, whose key is parameter name and value is slice strategy of this parameter.
 
     Raises:
-        ValueError: strategy file is incorrect.
-        TypeError: strategy_filename is not str.
+        ValueError: Strategy file is incorrect.
+        TypeError: Strategy_filename is not str.
 
     Examples:
         >>> strategy_filename = "./strategy_train.ckpt"
@@ -706,32 +705,36 @@ def build_searched_strategy(strategy_filename):
 
 def merge_sliced_parameter(sliced_parameters, strategy=None):
     """
-        Merge parameter slices to one whole parameter.
+    Merge parameter slices to one whole parameter.
 
-        Args:
-            sliced_parameters (list[Parameter]): parameter slices in order of rank_id.
-            strategy (dict): parameter slice strategy. Default: None.
+    Args:
+        sliced_parameters (list[Parameter]): Parameter slices in order of rank_id.
+        strategy (dict): Parameter slice strategy, the default is None.
+            If strategy is None, just merge parameter slices in 0 axis order.
 
-                If strategy is None, just merge parameter slices in 0 axis order.
-                - key (str): parameter name.
-                - value (<class 'node_strategy_pb2.ParallelLayouts'>): slice strategy of this parameter.
+            - key (str): Parameter name.
+            - value (<class 'node_strategy_pb2.ParallelLayouts'>): Slice strategy of this parameter.
 
-        Returns:
-            Parameter, the merged parameter which has the whole data.
+    Returns:
+        Parameter, the merged parameter which has the whole data.
 
-        Raises:
-            ValueError: failed to merge.
-            TypeError: the sliced_parameters is incorrect or strategy is not dict.
-            KeyError: the parameter name is not in keys of strategy.
+    Raises:
+        ValueError: Failed to merge.
+        TypeError: The sliced_parameters is incorrect or strategy is not dict.
+        KeyError: The parameter name is not in keys of strategy.
 
-        Examples:
-            >>> strategy = build_searched_strategy("./strategy_train.ckpt")
-            >>> sliced_parameters = [\
-            Parameter(Tensor(np.array([0.00023915, 0.00013939, -0.00098059])), "network.embedding_table"), \
-            Parameter(Tensor(np.array([0.00015815, 0.00015458, -0.00012125])), "network.embedding_table"), \
-            Parameter(Tensor(np.array([0.00042165, 0.00029692, -0.00007941])), "network.embedding_tabel"), \
-            Parameter(Tensor(np.array([0.00084451, 0.00089960, -0.00010431])), "network.embedding_table")]
-            >>> merged_parameter = merge_sliced_parameter(sliced_parameters, strategy)
+    Examples:
+        >>> strategy = build_searched_strategy("./strategy_train.ckpt")
+        >>> sliced_parameters = [
+        >>>                      Parameter(Tensor(np.array([0.00023915, 0.00013939, -0.00098059])),
+        >>>                                "network.embedding_table"),
+        >>>                      Parameter(Tensor(np.array([0.00015815, 0.00015458, -0.00012125])),
+        >>>                                "network.embedding_table"),
+        >>>                      Parameter(Tensor(np.array([0.00042165, 0.00029692, -0.00007941])),
+        >>>                                "network.embedding_table"),
+        >>>                      Parameter(Tensor(np.array([0.00084451, 0.00089960, -0.00010431])),
+        >>>                                "network.embedding_table")]
+        >>> merged_parameter = merge_sliced_parameter(sliced_parameters, strategy)
     """
     if not isinstance(sliced_parameters, list):
         raise TypeError(f"The sliced_parameters should be list, but got {type(sliced_parameters)}.")

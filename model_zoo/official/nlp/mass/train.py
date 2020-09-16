@@ -26,9 +26,11 @@ from mindspore.nn.optim import Adam, Lamb
 from mindspore.train.model import Model
 from mindspore.train.loss_scale_manager import DynamicLossScaleManager, FixedLossScaleManager
 from mindspore.train.callback import CheckpointConfig, ModelCheckpoint
-from mindspore import context, ParallelMode, Parameter
+from mindspore import context, Parameter
+from mindspore.context import ParallelMode
 from mindspore.communication import management as MultiAscend
 from mindspore.train.serialization import load_checkpoint
+from mindspore.common import set_seed
 
 from config import TransformerConfig
 from src.dataset import load_dataset
@@ -126,24 +128,24 @@ def _build_training_pipeline(config: TransformerConfig,
                 raise ValueError(f"Param {weights_name} is not found in ckpt file.")
 
             if isinstance(weights[weights_name], Parameter):
-                param.default_input = weights[weights_name].default_input
+                param.set_data(weights[weights_name].data)
             elif isinstance(weights[weights_name], Tensor):
-                param.default_input = Tensor(weights[weights_name].asnumpy(), config.dtype)
+                param.set_data(Tensor(weights[weights_name].asnumpy(), config.dtype))
             elif isinstance(weights[weights_name], np.ndarray):
-                param.default_input = Tensor(weights[weights_name], config.dtype)
+                param.set_data(Tensor(weights[weights_name], config.dtype))
             else:
-                param.default_input = weights[weights_name]
+                param.set_data(weights[weights_name])
     else:
         for param in net_with_loss.trainable_params():
             name = param.name
-            value = param.default_input
+            value = param.data
             if isinstance(value, Tensor):
                 if name.endswith(".gamma"):
-                    param.default_input = one_weight(value.asnumpy().shape)
+                    param.set_data(one_weight(value.asnumpy().shape))
                 elif name.endswith(".beta") or name.endswith(".bias"):
-                    param.default_input = zero_weight(value.asnumpy().shape)
+                    param.set_data(zero_weight(value.asnumpy().shape))
                 else:
-                    param.default_input = weight_variable(value.asnumpy().shape)
+                    param.set_data(weight_variable(value.asnumpy().shape))
 
     dataset = pre_training_dataset if pre_training_dataset is not None \
         else fine_tune_dataset
@@ -151,7 +153,7 @@ def _build_training_pipeline(config: TransformerConfig,
     if dataset is None:
         raise ValueError("pre-training dataset or fine-tuning dataset must be provided one.")
 
-    update_steps = dataset.get_repeat_count() * dataset.get_dataset_size()
+    update_steps = config.epochs * dataset.get_dataset_size()
     if config.lr_scheduler == "isr":
         lr = Tensor(square_root_schedule(lr=config.lr,
                                          update_num=update_steps,
@@ -187,34 +189,38 @@ def _build_training_pipeline(config: TransformerConfig,
         raise ValueError(f"optimizer only support `adam` and `momentum` now.")
 
     # loss scale.
-    if platform == "Ascend":
+    if config.loss_scale_mode == "dynamic":
         scale_manager = DynamicLossScaleManager(init_loss_scale=config.init_loss_scale,
                                                 scale_factor=config.loss_scale_factor,
                                                 scale_window=config.scale_window)
     else:
-        scale_manager = FixedLossScaleManager(loss_scale=1.0, drop_overflow_update=True)
+        scale_manager = FixedLossScaleManager(loss_scale=config.init_loss_scale, drop_overflow_update=True)
     net_with_grads = TransformerTrainOneStepWithLossScaleCell(network=net_with_loss, optimizer=optimizer,
                                                               scale_update_cell=scale_manager.get_update_cell())
     net_with_grads.set_train(True)
     model = Model(net_with_grads)
-    loss_monitor = LossCallBack(config)
     ckpt_config = CheckpointConfig(save_checkpoint_steps=config.save_ckpt_steps,
                                    keep_checkpoint_max=config.keep_ckpt_max)
 
     rank_size = os.getenv('RANK_SIZE')
-    callbacks = [loss_monitor]
-    if rank_size is not None and int(rank_size) > 1 and MultiAscend.get_rank() % 8 == 0:
-        ckpt_callback = ModelCheckpoint(
-            prefix=config.ckpt_prefix,
-            directory=os.path.join(config.ckpt_path, 'ckpt_{}'.format(os.getenv('DEVICE_ID'))),
-            config=ckpt_config)
-        callbacks.append(ckpt_callback)
+    callbacks = []
+    if rank_size is not None and int(rank_size) > 1:
+        loss_monitor = LossCallBack(config, rank_id=MultiAscend.get_rank())
+        callbacks.append(loss_monitor)
+        if MultiAscend.get_rank() % 8 == 0:
+            ckpt_callback = ModelCheckpoint(
+                prefix=config.ckpt_prefix,
+                directory=os.path.join(config.ckpt_path, 'ckpt_{}'.format(MultiAscend.get_rank())),
+                config=ckpt_config)
+            callbacks.append(ckpt_callback)
 
     if rank_size is None or int(rank_size) == 1:
         ckpt_callback = ModelCheckpoint(
             prefix=config.ckpt_prefix,
             directory=os.path.join(config.ckpt_path, 'ckpt_{}'.format(os.getenv('DEVICE_ID'))),
             config=ckpt_config)
+        loss_monitor = LossCallBack(config, rank_id=os.getenv('DEVICE_ID'))
+        callbacks.append(loss_monitor)
         callbacks.append(ckpt_callback)
 
     print(f" | ALL SET, PREPARE TO TRAIN.")
@@ -227,15 +233,12 @@ def _build_training_pipeline(config: TransformerConfig,
 
 def _setup_parallel_env(platform):
     context.reset_auto_parallel_context()
-    if platform == "GPU":
-        MultiAscend.init("nccl")
-    else:
-        MultiAscend.init()
+    MultiAscend.init()
     context.set_auto_parallel_context(
         parallel_mode=ParallelMode.DATA_PARALLEL,
         device_num=MultiAscend.get_group_size(),
         parameter_broadcast=True,
-        mirror_mean=True
+        gradients_mean=True
     )
 
 
@@ -331,14 +334,15 @@ if __name__ == '__main__':
         mode=context.GRAPH_MODE,
         device_target=args.platform,
         reserve_class_name_in_scope=False,
-        device_id=device_id)
+        device_id=device_id,
+        max_call_depth=2000)
 
     _rank_size = os.getenv('RANK_SIZE')
 
     _check_args(args.config)
     _config = get_config(args.config)
 
-    np.random.seed(_config.random_seed)
+    set_seed(_config.random_seed)
     context.set_context(save_graphs=_config.save_graphs)
 
     if _rank_size is not None and int(_rank_size) > 1:

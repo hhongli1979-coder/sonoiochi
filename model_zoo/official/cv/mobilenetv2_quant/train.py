@@ -16,30 +16,27 @@
 
 import os
 import argparse
-import random
-import numpy as np
 
 from mindspore import context
 from mindspore import Tensor
 from mindspore import nn
-from mindspore.train.model import Model, ParallelMode
+from mindspore.train.model import Model
+from mindspore.context import ParallelMode
 from mindspore.train.loss_scale_manager import FixedLossScaleManager
 from mindspore.train.callback import ModelCheckpoint, CheckpointConfig
 from mindspore.train.serialization import load_checkpoint
 from mindspore.communication.management import init, get_group_size, get_rank
 from mindspore.train.quant import quant
-import mindspore.dataset.engine as de
+from mindspore.train.quant.quant_utils import load_nonquant_param_into_quant_net
+from mindspore.common import set_seed
 
 from src.dataset import create_dataset
 from src.lr_generator import get_lr
 from src.utils import Monitor, CrossEntropyWithLabelSmooth
 from src.config import config_ascend_quant, config_gpu_quant
 from src.mobilenetV2 import mobilenetV2
-from src.utils import _load_param_into_net
 
-random.seed(1)
-np.random.seed(1)
-de.config.set_seed(1)
+set_seed(1)
 
 parser = argparse.ArgumentParser(description='Image classification')
 parser.add_argument('--dataset_path', type=str, default=None, help='Dataset path')
@@ -57,10 +54,10 @@ if args_opt.device_target == "Ascend":
                         device_target="Ascend",
                         device_id=device_id, save_graphs=False)
 elif args_opt.device_target == "GPU":
-    init("nccl")
+    init()
     context.set_auto_parallel_context(device_num=get_group_size(),
                                       parallel_mode=ParallelMode.DATA_PARALLEL,
-                                      mirror_mean=True)
+                                      gradients_mean=True)
     context.set_context(mode=context.GRAPH_MODE,
                         device_target="GPU",
                         save_graphs=False)
@@ -80,7 +77,7 @@ def train_on_ascend():
         context.set_auto_parallel_context(device_num=rank_size,
                                           parallel_mode=ParallelMode.DATA_PARALLEL,
                                           parameter_broadcast=True,
-                                          mirror_mean=True)
+                                          gradients_mean=True)
         init()
 
     # define network
@@ -89,7 +86,7 @@ def train_on_ascend():
     if config.label_smooth > 0:
         loss = CrossEntropyWithLabelSmooth(smooth_factor=config.label_smooth, num_classes=config.num_classes)
     else:
-        loss = nn.SoftmaxCrossEntropyWithLogits(is_grad=False, sparse=True, reduction='mean')
+        loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True, reduction='mean')
     # define dataset
     dataset = create_dataset(dataset_path=args_opt.dataset_path,
                              do_train=True,
@@ -101,7 +98,7 @@ def train_on_ascend():
     # load pre trained ckpt
     if args_opt.pre_trained:
         param_dict = load_checkpoint(args_opt.pre_trained)
-        _load_param_into_net(network, param_dict)
+        load_nonquant_param_into_quant_net(network, param_dict)
     # convert fusion network to quantization aware network
     network = quant.convert_quant_network(network,
                                           bn_fold=True,
@@ -150,7 +147,7 @@ def train_on_gpu():
         loss = CrossEntropyWithLabelSmooth(smooth_factor=config.label_smooth,
                                            num_classes=config.num_classes)
     else:
-        loss = nn.SoftmaxCrossEntropyWithLogits(is_grad=False, sparse=True, reduction='mean')
+        loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True, reduction='mean')
     # define dataset
     epoch_size = config.epoch_size
     dataset = create_dataset(dataset_path=args_opt.dataset_path,
@@ -163,7 +160,7 @@ def train_on_gpu():
     # resume
     if args_opt.pre_trained:
         param_dict = load_checkpoint(args_opt.pre_trained)
-        _load_param_into_net(network, param_dict)
+        load_nonquant_param_into_quant_net(network, param_dict)
 
     # convert fusion network to quantization aware network
     network = quant.convert_quant_network(network,

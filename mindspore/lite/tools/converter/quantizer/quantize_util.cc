@@ -13,13 +13,14 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
+#include "mindspore/lite/tools/converter/quantizer/quantize_util.h"
 #include <cmath>
 #include <string>
 #include <algorithm>
 #include <memory>
 #include <vector>
-#include "src/ir/primitive_t_value.h"
-#include "mindspore/lite/tools/converter/quantizer/quantize_util.h"
+#include "src/ops/primitive_c.h"
 #include "mindspore/lite/tools/converter/quantizer/general_bitpacking.h"
 #include "src/common/utils.h"
 #include "abstract/abstract_value.h"
@@ -73,7 +74,7 @@ bool QuantStrategy::CanConvOpQuantized(const CNodePtr &node) const {
     MS_LOG(INFO) << "shapeSize Invalid!" << shapeSize;
     return false;
   }
-  if (weight_shape[0] <= mConvWeightQuantChannelThreshold) {
+  if (weight_shape[0] <= static_cast<int>(mConvWeightQuantChannelThreshold)) {
     MS_LOG(INFO) << "channel less mConvWeightQuantChannelThreshold!" << weight_shape[0];
     return false;
   }
@@ -87,22 +88,21 @@ bool QuantStrategy::CanOpPostQuantized(AnfNodePtr &node) const {
   }
   auto cnode = std::dynamic_pointer_cast<CNode>(node);
 
-  auto primitiveT_value = GetValueNode<std::shared_ptr<PrimitiveTValue>>(cnode->input(0));
-  if (primitiveT_value == nullptr) {
-    MS_LOG(WARNING) << "PrimitiveT_value is nullptr: " << cnode->fullname_with_scope();
+  auto primitive_c = GetValueNode<std::shared_ptr<PrimitiveC>>(cnode->input(0));
+  if (primitive_c == nullptr) {
+    MS_LOG(WARNING) << "primitive_c is nullptr: " << cnode->fullname_with_scope();
     return false;
   }
 
-  auto type = primitiveT_value->GetPrimitiveT()->value.type;
+  auto type = (schema::PrimitiveType)primitive_c->Type();
   MS_LOG(INFO) << "Primitive type: " << type;
   static const std::vector<schema::PrimitiveType> uint8OpList = {
     schema::PrimitiveType_Nchw2Nhwc, schema::PrimitiveType_Nhwc2Nchw,
     schema::PrimitiveType_Conv2D,    schema::PrimitiveType_DepthwiseConv2D,
     schema::PrimitiveType_Add,       schema::PrimitiveType_Pooling,
-    schema::PrimitiveType_Concat,    /*schema::PrimitiveType_SoftMax,*/
-    schema::PrimitiveType_Reshape,   /*schema::PrimitiveType_FullConnection,*/
-    schema::PrimitiveType_MatMul,
-    schema::PrimitiveType_Activation};
+    schema::PrimitiveType_Concat, /*schema::PrimitiveType_SoftMax,*/
+    schema::PrimitiveType_Reshape,   schema::PrimitiveType_FullConnection,
+    schema::PrimitiveType_MatMul,    schema::PrimitiveType_Activation};
   return IsContain(uint8OpList, type);
 }
 
@@ -164,44 +164,15 @@ bool QuantStrategy::CanMulOpQuantized(const CNodePtr &node) const {
   return true;
 }
 
-void CalFakeNode(const AnfNodePtr &inTensor) {
-  // MS_ASSERT(inTensor != nullptr);
-  // MS_ASSERT(inTensor->dataType == DataType_DT_FLOAT);
-  // auto quantParam = GetTensorQuantParams(inTensor);
-  // if (quantParam == nullptr || !quantParam->inited) {
-  //   MS_LOGW("tensor quantParam has not been inited");
-  //   return;
-  // }
-
-  // float quantMin = quantParam->narrowRange ? 1 : 0;
-  // float quantMax = (1 << (unsigned int)(quantParam->numBits)) - 1;
-  // const float scale = quantParam->scale;
-  // const float nudgedMin = (quantMin - quantParam->zeroPoint) * scale;
-  // const float nudgedMax = (quantMax - quantParam->zeroPoint) * scale;
-  // // cal output
-  // float invNudgeScale = 1.0f / scale;
-  // void *inData = inTensor->data.data();
-  // if(inData == nullptr) {
-  //   MS_LOGE("null pointer dereferencing.");
-  //   return;
-  // }
-  // auto *data = static_cast<float *>(inData);
-  // for (size_t i = 0; i < GetShapeSize(*inTensor); i++) {
-  //   float clamped = std::min(nudgedMax, std::max(nudgedMin, data[i]));
-  //   float clampedShifted = clamped - nudgedMin;
-  //   data[i] = std::round(clampedShifted * invNudgeScale) * scale + nudgedMin;
-  // }
-}
-
-STATUS CalQuantizationParams(schema::QuantParamT *quantParam, double mMin, double mMax, bool narrowRange,
-                             int quant_max, int quant_min, int num_bits) {
+STATUS CalQuantizationParams(schema::QuantParamT *quantParam, double mMin, double mMax, bool narrowRange, int quant_max,
+                             int quant_min, int num_bits) {
   MS_ASSERT(quantParam != nullptr);
   if (mMin > 0.0f) {
-    MS_LOG(ERROR) << "min " << mMin << " is bigger then 0, set to 0, this may course low precision";
+    MS_LOG(DEBUG) << "min " << mMin << " is bigger then 0, set to 0, this may course low precision";
     mMin = 0.0f;
   }
   if (mMax < 0.0f) {
-    MS_LOG(ERROR) << "mMax " << mMax << " is smaller than 0, set to 0, this may course low precision";
+    MS_LOG(DEBUG) << "mMax " << mMax << " is smaller than 0, set to 0, this may course low precision";
     mMax = 0.0f;
   }
   if (mMin > mMax) {
@@ -227,7 +198,6 @@ STATUS CalQuantizationParams(schema::QuantParamT *quantParam, double mMin, doubl
   auto quantMaxFloat = static_cast<double>(quant_max);
   double scale = (mMax - mMin) / (quantMaxFloat - quantMinFloat);
   const double zeroPointFromMin = quantMinFloat - mMin / scale;
-  // const double zeroPointFromMax = quantMaxFloat - mMax / scale;
   int zeroPoint = static_cast<int32_t>(std::round(zeroPointFromMin));
 
   // The zero point should always be in the range of quantized value,
@@ -245,15 +215,14 @@ STATUS CalQuantizationParams(schema::QuantParamT *quantParam, double mMin, doubl
   return RET_OK;
 }
 
-STATUS CalQuantizationParams(schema::QuantParamT *quantParam, double mMin, double mMax,
-                             bool narrowRange, int numBits) {
+STATUS CalQuantizationParams(schema::QuantParamT *quantParam, double mMin, double mMax, bool narrowRange, int numBits) {
   MS_ASSERT(quantParam != nullptr);
   if (mMin > 0.0f) {
-    MS_LOG(ERROR) << "min " << mMin << " is bigger then 0, set to 0, this may course low precision";
+    MS_LOG(DEBUG) << "min " << mMin << " is bigger then 0, set to 0, this may course low precision";
     mMin = 0.0f;
   }
   if (mMax < 0.0f) {
-    MS_LOG(ERROR) << "mMax " << mMax << " is smaller than 0, set to 0, this may course low precision";
+    MS_LOG(DEBUG) << "mMax " << mMax << " is smaller than 0, set to 0, this may course low precision";
     mMax = 0.0f;
   }
   if (mMin > mMax) {
@@ -275,8 +244,8 @@ STATUS CalQuantizationParams(schema::QuantParamT *quantParam, double mMin, doubl
     return RET_OK;
   }
 
-  int quantMin = narrowRange ? 1 : 0;
-  int quantMax = (1 << (unsigned int)numBits) - 1;
+  const int8_t quantMin = std::numeric_limits<int8_t>::min() + (narrowRange ? 1 : 0);
+  const int8_t quantMax = std::numeric_limits<int8_t>::max();
   auto quantMinFloat = static_cast<double>(quantMin);
   auto quantMaxFloat = static_cast<double>(quantMax);
   double scale = (mMax - mMin) / (quantMaxFloat - quantMinFloat);
@@ -293,6 +262,9 @@ STATUS CalQuantizationParams(schema::QuantParamT *quantParam, double mMin, doubl
   } else {
     zeroPoint = static_cast<int32_t>(std::round(zpDouble));
   }
+  if (std::abs(mMin) == std::abs(mMax)) {
+    zeroPoint = 0;
+  }
   // The zero point should always be in the range of quantized value,
   // [qmin, qmax].
   MS_ASSERT(zeroPoint >= quantMin);
@@ -305,181 +277,6 @@ STATUS CalQuantizationParams(schema::QuantParamT *quantParam, double mMin, doubl
   quantParam->narrowRange = narrowRange;
   quantParam->numBits = numBits;
 
-  return RET_OK;
-}
-
-STATUS QuantFilter(ParamValueLitePtr weight, std::shared_ptr<PrimitiveTValue> primitiveT_value, QuantType quantType,
-                   int quant_max, int quant_min, size_t bitNum, bool per_channel, bool depth_wise) {
-  auto dims = weight->tensor_shape();
-  if (per_channel) {
-    if (dims.size() != 4) {
-      MS_LOG(ERROR) << "weight dims size error: " << dims.size() << " Back to per layer.";
-      per_channel = false;
-    } else {
-      uint32_t channels = dims[0];
-      if (channels == 0) {
-        MS_LOG(ERROR) << "channels is 0";
-        return RET_ERROR;
-      }
-    }
-  }
-
-  vector<schema::QuantParamT> quant_params;
-  size_t elem_count = weight->tensor_shape_size();
-  auto *raw_datas = static_cast<float *>(weight->tensor_addr());
-  if (raw_datas == nullptr) {
-    MS_LOG(ERROR) << "rawDatas is nullptr";
-    return RET_ERROR;
-  }
-  vector<int8_t> quant_datas(elem_count);
-
-  if (per_channel) {
-    // notice:
-    // at now for tflite model, Conv2D's weight format is KHWC, so is DepthwiseConv2D
-    // if TransWeightFormat is done before PostTraingingQuantization, the DepthwiseCon2D's weight is CHWK
-    if (depth_wise) {
-      // channel at last
-      auto channels = dims[3];
-      if (channels == 0) {
-        MS_LOG(ERROR) << "channels is zero";
-        return RET_ERROR;
-      }
-      size_t one_filter_size = elem_count / channels;
-
-      for (uint32_t i = 0; i < channels; i++) {
-        float min = FLT_MAX;
-        float max = -FLT_MAX;
-        // find min and max
-        for (uint32_t j = 0; j < one_filter_size; j++) {
-          auto index = i + j * channels;
-          if (index >= elem_count) {
-            MS_LOG(ERROR) << "over flow!";
-            return RET_ERROR;
-          }
-          min = std::min(min, raw_datas[index]);
-          max = std::max(max, raw_datas[index]);
-        }
-        schema::QuantParamT quant_param;
-        STATUS status = CalQuantizationParams(&quant_param, min, max, false, quant_max, quant_min, bitNum);
-        if (status != RET_OK) {
-          MS_LOG(ERROR) << "CalQuantizationParams failed" << status;
-          return status;
-        }
-        quant_params.emplace_back(quant_param);
-        // do quantization
-        for (uint32_t j = 0; j < one_filter_size; j++) {
-          auto index = i + j * channels;
-          if (index >= elem_count) {
-            MS_LOG(ERROR) << "over flow!";
-            return RET_ERROR;
-          }
-          float raw_data = raw_datas[index];
-          auto quant_data = QuantizeData<int8_t>(raw_data, quant_param, quant_max, quant_min);
-          quant_datas[index] = quant_data;
-        }
-      }
-      auto ret = memcpy_s(const_cast<float *>(raw_datas), weight->tensor_size(), quant_datas.data(),
-                          elem_count * sizeof(int8_t));
-      if (ret != EOK) {
-        MS_LOG(ERROR) << "memcpy error: " << ret;
-        return RET_ERROR;
-      }
-      if (quantType == QuantType_WeightQuant) {
-        PostBitPack(const_cast<float *>(raw_datas), elem_count, bitNum);
-      }
-
-      weight->set_tensor_size(elem_count * sizeof(int8_t));
-  } else {
-      // channel at first
-      auto channels = dims[0];
-      if (channels == 0) {
-        MS_LOG(ERROR) << "channels is zero";
-        return RET_ERROR;
-      }
-      size_t one_filter_size = elem_count / channels;
-
-      for (uint32_t i = 0; i < channels; i++) {
-        float min = FLT_MAX;
-        float max = -FLT_MAX;
-        // find min and max
-        for (uint32_t j = 0; j < one_filter_size; j++) {
-          auto index = j + i * one_filter_size;
-          if (index >= elem_count) {
-            MS_LOG(ERROR) << "over flow!";
-            return RET_ERROR;
-          }
-          min = std::min(min, raw_datas[index]);
-          max = std::max(max, raw_datas[index]);
-        }
-        schema::QuantParamT quant_param;
-        STATUS status = CalQuantizationParams(&quant_param, min, max, false, quant_max, quant_min, bitNum);
-        if (status != RET_OK) {
-          MS_LOG(ERROR) << "CalQuantizationParams failed" << status;
-          return status;
-        }
-        quant_params.emplace_back(quant_param);
-        // do quantization
-        for (uint32_t j = 0; j < one_filter_size; j++) {
-          auto index = j + i * one_filter_size;
-          if (index >= elem_count) {
-            MS_LOG(ERROR) << "over flow!";
-            return RET_ERROR;
-          }
-          float raw_data = raw_datas[index];
-          auto quant_data = QuantizeData<int8_t>(raw_data, quant_param, quant_max, quant_min);
-          quant_datas[index] = quant_data;
-        }
-      }
-      auto ret =
-        memcpy_s(raw_datas, weight->tensor_size(), quant_datas.data(), elem_count * sizeof(int8_t));
-      if (ret != EOK) {
-        MS_LOG(ERROR) << "memcpy error: " << ret;
-        return RET_ERROR;
-      }
-      if (quantType == QuantType_WeightQuant) {
-        PostBitPack(const_cast<float *>(raw_datas), elem_count, bitNum);
-      }
-      weight->set_tensor_size(elem_count * sizeof(int8_t));
-    }
-
-  } else {
-    // per layer
-    float min = FLT_MAX;
-    float max = -FLT_MIN;
-    for (uint32_t i = 0; i < elem_count; i++) {
-      // find max min
-      min = std::min(min, raw_datas[i]);
-      max = std::max(max, raw_datas[i]);
-    }
-
-    schema::QuantParamT quant_param;
-    STATUS status = CalQuantizationParams(&quant_param, min, max, false, quant_max, quant_min, bitNum);
-    if (status != RET_OK) {
-      MS_LOG(ERROR) << "CalQuantizationParams failed" << status;
-      return status;
-    }
-    quant_params.emplace_back(quant_param);
-    // update data and datatype
-    for (uint32_t i = 0; i < elem_count; i++) {
-      float raw_data = raw_datas[i];
-      auto quant_data = QuantizeData<int8_t>(raw_data, quant_param, quant_max, quant_min);
-      quant_datas[i] = quant_data;
-    }
-    auto ret = memcpy_s(raw_datas, weight->tensor_size(), quant_datas.data(), elem_count * sizeof(int8_t));
-    if (ret != EOK) {
-      MS_LOG(ERROR) << "memcpy error: " << ret;
-      return RET_ERROR;
-    }
-    if (quantType == QuantType_WeightQuant) {
-      PostBitPack(raw_datas, elem_count, bitNum);
-    }
-    weight->set_tensor_size(elem_count * sizeof(int8_t));
-  }
-  if (quant_params.empty()) {
-    MS_LOG(ERROR) << "quant_params empty";
-    return RET_ERROR;
-  }
-  primitiveT_value->AddInputQuantParam(quant_params);
   return RET_OK;
 }
 

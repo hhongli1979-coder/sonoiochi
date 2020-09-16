@@ -14,33 +14,40 @@
  * limitations under the License.
  */
 
+#ifndef LITE_MINDSPORE_LITE_C_OPS_REDUCE_H_
+#define LITE_MINDSPORE_LITE_C_OPS_REDUCE_H_
+
 #include <vector>
 #include <set>
 #include <cmath>
+#include <memory>
 #include "ir/dtype/type_id.h"
 #include "src/ops/primitive_c.h"
-#ifdef PRIMITIVE_WRITEABLE
-#include "schema/inner/model_generated.h"
-#else
 #include "schema/model_generated.h"
-#endif
-
-#ifndef LITE_MINDSPORE_LITE_C_OPS_REDUCE_H_
-#define LITE_MINDSPORE_LITE_C_OPS_REDUCE_H_
 
 namespace mindspore {
 namespace lite {
 class Reduce : public PrimitiveC {
  public:
-  explicit Reduce(OriginPrimitive *primitive) : PrimitiveC(primitive) {}
-
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
-  std::vector<int> GetAxes() const;
-  int GetKeepDims() const;
-  int GetMode() const;
+#ifdef PRIMITIVE_WRITEABLE
+  MS_DECLARE_PARENT(Reduce, PrimitiveC);
+  Reduce() = default;
+  explicit Reduce(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
+  int UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) override;
   void SetAxes(const std::vector<int> &axes);
   void SetKeepDims(int keep_dims);
   void SetMode(int mode);
+  void SetReduceToEnd(bool reduce_to_end);
+#else
+  Reduce() = default;
+
+  int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
+#endif
+  int InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Tensor *> outputs_) override;
+  std::vector<int> GetAxes() const;
+  int GetKeepDims() const;
+  int GetMode() const;
+  bool GetReduceToEnd() const;
 };
 }  // namespace lite
 }  // namespace mindspore

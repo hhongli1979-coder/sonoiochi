@@ -30,6 +30,7 @@
 #include "transform/graph_ir/graph_runner.h"
 #include "debug/draw.h"
 #include "abstract/abstract_value.h"
+#include "utils/convert_utils_py.h"
 
 namespace mindspore {
 namespace pipeline {
@@ -153,17 +154,17 @@ void ConvertObjectToTensors(const py::dict &dict, TensorOrderMap *const tensors)
     }
     std::shared_ptr<Tensor> tensor;
     std::string name = py::cast<std::string>(item.first);
-    if (py::isinstance<py::float_>(item.second.attr("default_input"))) {
+    if (py::isinstance<py::float_>(item.second.attr("data"))) {
       // convert float to tensor with shape([1])
       tensor = std::make_shared<Tensor>(kNumberTypeFloat32, std::vector<int>({1}));
-      *(static_cast<float *>(tensor->data_c())) = py::cast<float>(item.second.attr("default_input"));
-    } else if (py::isinstance<py::int_>(item.second.attr("default_input"))) {
+      *(static_cast<float *>(tensor->data_c())) = py::cast<float>(item.second.attr("data"));
+    } else if (py::isinstance<py::int_>(item.second.attr("data"))) {
       // convert int to tensor with shape([1])
       tensor = std::make_shared<Tensor>(kNumberTypeInt32, std::vector<int>({1}));
-      *(static_cast<float *>(tensor->data_c())) = py::cast<float>(item.second.attr("default_input"));
-    } else if (py::isinstance<Tensor>(item.second.attr("default_input"))) {
+      *(static_cast<float *>(tensor->data_c())) = py::cast<float>(item.second.attr("data"));
+    } else if (py::isinstance<Tensor>(item.second.attr("data"))) {
       // cast tensor
-      tensor = py::cast<std::shared_ptr<Tensor>>(item.second.attr("default_input"));
+      tensor = py::cast<std::shared_ptr<Tensor>>(item.second.attr("data"));
     }
 
     if (tensor == nullptr) {
@@ -190,7 +191,7 @@ bool AddDFGraph(const std::map<std::string, ExecutorInfoPtr> &info, const py::di
   ConvertObjectToTensors(init_params, &init_tensors);
   (void)convertor.ConvertAllNode().InitParam(init_tensors).BuildGraph();
 
-  if (broadcast_params != py::none()) {
+  if (!broadcast_params.is_none()) {
     if (!py::isinstance<py::dict>(broadcast_params)) {
       MS_LOG(ERROR) << "Invalid broadcast params, it must be py::dict type";
       return false;
@@ -213,7 +214,7 @@ bool AddDFGraph(const std::map<std::string, ExecutorInfoPtr> &info, const py::di
     return false;
   }
 
-  if (MsContext::GetInstance()->save_graphs_flag()) {
+  if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG)) {
     convertor.DrawComputeGraph(GetFilePathName("ge_graph.dot"));                      // for debug
     convertor.DrawInitGraph(GetFilePathName("init_graph.dot"));                       // for debug
     convertor.DrawSaveCheckpointGraph(GetFilePathName("save_checkpoint_graph.dot"));  // for debug
@@ -243,7 +244,7 @@ FuncGraphPtr BuildDFGraph(const std::map<std::string, ExecutorInfoPtr> &info, co
   }
   FuncGraphPtr anf_graph = info.at(phase)->func_graph;
 
-  if (MsContext::GetInstance()->save_graphs_flag()) {
+  if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG)) {
     draw::Draw(GetFilePathName("anf_graph.dot"), anf_graph);  // for debug
     DumpIR(GetFilePathName("anf_graph.ir"), anf_graph, true);
   }

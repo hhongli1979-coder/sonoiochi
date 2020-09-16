@@ -17,28 +17,39 @@
 #include "src/ops/gather.h"
 #include "include/errorcode.h"
 #include "utils/log_adapter.h"
-#include "src/ir/tensor.h"
+#include "src/tensor.h"
 
 namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
-int Gather::GetAxis() const { return this->primitive->value.AsGather()->axis; }
-int Gather::GetBatchDims() const { return this->primitive->value.AsGather()->batchDims; }
+int Gather::GetAxis() const { return this->primitive_->value.AsGather()->axis; }
+int Gather::GetBatchDims() const { return this->primitive_->value.AsGather()->batchDims; }
 
-void Gather::SetAxis(int axis) { this->primitive->value.AsGather()->axis = axis; }
-void Gather::SetBatchDims(int batch_dims) { this->primitive->value.AsGather()->batchDims = batch_dims; }
+void Gather::SetAxis(int axis) { this->primitive_->value.AsGather()->axis = axis; }
+void Gather::SetBatchDims(int batch_dims) { this->primitive_->value.AsGather()->batchDims = batch_dims; }
 
 #else
+int Gather::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) {
+  MS_ASSERT(nullptr != primitive);
+  MS_ASSERT(nullptr != fbb);
+  auto attr = primitive->value_as_Gather();
+  if (attr == nullptr) {
+    MS_LOG(ERROR) << "value_as_Gather return nullptr";
+    return RET_ERROR;
+  }
 
-int Gather::GetAxis() const { return this->primitive->value_as_Gather()->axis(); }
-int Gather::GetBatchDims() const { return this->primitive->value_as_Gather()->batchDims(); }
+  auto val_offset = schema::CreateGather(*fbb, attr->axis(), attr->batchDims());
+  auto prim_offset = schema::CreatePrimitive(*fbb, schema::PrimitiveType_Gather, val_offset.o);
+  fbb->Finish(prim_offset);
+  return RET_OK;
+}
+int Gather::GetAxis() const { return this->primitive_->value_as_Gather()->axis(); }
+int Gather::GetBatchDims() const { return this->primitive_->value_as_Gather()->batchDims(); }
 
-void Gather::SetAxis(int axis) {}
-void Gather::SetBatchDims(int batch_dims) {}
 #endif
 
-int Gather::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) {
-  MS_ASSERT(this->primitive != nullptr);
+int Gather::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outputs_) {
+  MS_ASSERT(this->primitive_ != nullptr);
   if (inputs_.size() != kDoubleNum) {
     MS_LOG(ERROR) << "Gather should have two inputs";
     return RET_INPUT_TENSOR_ERROR;
@@ -67,10 +78,6 @@ int Gather::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor
   }
   auto indices_shape = indices->shape();
   int indices_rank = indices_shape.size();
-  if (indices_rank < batch_dims + 1) {
-    MS_LOG(ERROR) << "input[1]'s rank is less than batchDim + 1";
-    return RET_ERROR;
-  }
   if (batch_dims != 0) {
     MS_LOG(ERROR) << "batchDims  " << batch_dims << " != 0, which is not support";
     return RET_ERROR;
@@ -83,8 +90,8 @@ int Gather::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor
   }
   std::vector<int> out_shape{in_shape};
   out_shape.erase(out_shape.begin() + axis);
-  for (int i = 0; i < indices_rank; i++) {
-    out_shape.insert(out_shape.begin() + axis, indices_shape[i]);
+  for (int i = indices_rank - 1; i >= 0; --i) {
+    out_shape.insert(out_shape.begin() + axis + i, indices_shape[i]);
   }
   output->set_shape(out_shape);
   return RET_OK;

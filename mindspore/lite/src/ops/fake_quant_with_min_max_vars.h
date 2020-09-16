@@ -14,30 +14,32 @@
  * limitations under the License.
  */
 
+#ifndef LITE_MINDSPORE_LITE_C_OPS_FAKE_QUANT_WITH_MIN_MAX_VARS_H_
+#define LITE_MINDSPORE_LITE_C_OPS_FAKE_QUANT_WITH_MIN_MAX_VARS_H_
+
 #include <vector>
 #include <set>
 #include <cmath>
 #include "ir/dtype/type_id.h"
 #include "src/ops/primitive_c.h"
-#ifdef PRIMITIVE_WRITEABLE
-#include "schema/inner/model_generated.h"
-#else
-#include "schema/model_generated.h"
-#endif
-
-#ifndef LITE_MINDSPORE_LITE_C_OPS_FAKE_QUANT_WITH_MIN_MAX_VARS_H_
-#define LITE_MINDSPORE_LITE_C_OPS_FAKE_QUANT_WITH_MIN_MAX_VARS_H_
 
 namespace mindspore {
 namespace lite {
 class FakeQuantWithMinMaxVars : public PrimitiveC {
  public:
-  explicit FakeQuantWithMinMaxVars(OriginPrimitive *primitive) : PrimitiveC(primitive) {}
-
-  bool GetNarrowRange() const;
-  int GetNumBits() const;
+#ifdef PRIMITIVE_WRITEABLE
+  MS_DECLARE_PARENT(FakeQuantWithMinMaxVars, PrimitiveC);
+  FakeQuantWithMinMaxVars() = default;
+  explicit FakeQuantWithMinMaxVars(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
   void SetNarrowRange(bool narrow_range);
   void SetNumBits(int num_bits);
+#else
+  FakeQuantWithMinMaxVars() = default;
+
+  int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
+#endif
+  bool GetNarrowRange() const;
+  int GetNumBits() const;
 };
 }  // namespace lite
 }  // namespace mindspore

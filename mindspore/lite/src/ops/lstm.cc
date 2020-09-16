@@ -19,21 +19,32 @@
 namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
-bool Lstm::GetBidirection() const { return this->primitive->value.AsLstm()->bidirection; }
+bool Lstm::GetBidirection() const { return this->primitive_->value.AsLstm()->bidirection; }
 
-void Lstm::SetBidirection(bool bidirection) { this->primitive->value.AsLstm()->bidirection = bidirection; }
+void Lstm::SetBidirection(bool bidirection) { this->primitive_->value.AsLstm()->bidirection = bidirection; }
 
 #else
 
-bool Lstm::GetBidirection() const { return this->primitive->value_as_Lstm()->bidirection(); }
-
-void Lstm::SetBidirection(bool bidirection) {}
+bool Lstm::GetBidirection() const { return this->primitive_->value_as_Lstm()->bidirection(); }
+int Lstm::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) {
+  MS_ASSERT(nullptr != primitive);
+  MS_ASSERT(nullptr != fbb);
+  auto attr = primitive->value_as_Lstm();
+  if (attr == nullptr) {
+    MS_LOG(ERROR) << "value_as_Lstm return nullptr";
+    return RET_ERROR;
+  }
+  auto val_offset = schema::CreateLstm(*fbb, attr->bidirection());
+  auto prim_offset = schema::CreatePrimitive(*fbb, schema::PrimitiveType_Lstm, val_offset.o);
+  fbb->Finish(prim_offset);
+  return RET_OK;
+}
 #endif
 
 const int kLstmInputNum = 6;
 const int kLstmOutputNum = 3;
-int Lstm::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) {
-  MS_ASSERT(this->primitive != nullptr);
+int Lstm::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outputs_) {
+  MS_ASSERT(this->primitive_ != nullptr);
   if (inputs_.size() != kLstmInputNum || outputs_.size() != kLstmOutputNum) {
     MS_LOG(ERROR) << "OpLstm inputs or outputs size error.";
     return RET_INPUT_TENSOR_ERROR;

@@ -18,14 +18,14 @@
 
 #include <vector>
 #include "src/lite_kernel.h"
-#include "src/runtime/kernel/arm/nnacl/int8/div_int8.h"
+#include "nnacl/int8/div_int8.h"
 #include "src/runtime/runtime_api.h"
 
 namespace mindspore::kernel {
 class DivInt8CPUKernel : public LiteKernel {
  public:
-  explicit DivInt8CPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                            const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx,
+  explicit DivInt8CPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                            const std::vector<lite::Tensor *> &outputs, const lite::Context *ctx,
                             const mindspore::lite::PrimitiveC *primitive)
       : LiteKernel(parameter, inputs, outputs, ctx, primitive) {}
   ~DivInt8CPUKernel() override {}

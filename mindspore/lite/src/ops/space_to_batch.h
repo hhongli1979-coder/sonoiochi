@@ -14,31 +14,35 @@
  * limitations under the License.
  */
 
+#ifndef LITE_MINDSPORE_LITE_C_OPS_SPACE_TO_BATCH_H_
+#define LITE_MINDSPORE_LITE_C_OPS_SPACE_TO_BATCH_H_
+
 #include <vector>
 #include <set>
 #include <cmath>
+#include <memory>
 #include "ir/dtype/type_id.h"
 #include "src/ops/primitive_c.h"
-#ifdef PRIMITIVE_WRITEABLE
-#include "schema/inner/model_generated.h"
-#else
-#include "schema/model_generated.h"
-#endif
-
-#ifndef LITE_MINDSPORE_LITE_C_OPS_SPACE_TO_BATCH_H_
-#define LITE_MINDSPORE_LITE_C_OPS_SPACE_TO_BATCH_H_
 
 namespace mindspore {
 namespace lite {
 class SpaceToBatch : public PrimitiveC {
  public:
-  explicit SpaceToBatch(OriginPrimitive *primitive) : PrimitiveC(primitive) {}
-
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
-  std::vector<int> GetBlockShape() const;
-  std::vector<int> GetPaddings() const;
+#ifdef PRIMITIVE_WRITEABLE
+  MS_DECLARE_PARENT(SpaceToBatch, PrimitiveC);
+  SpaceToBatch() = default;
+  explicit SpaceToBatch(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
   void SetBlockShape(const std::vector<int> &block_shape);
   void SetPaddings(const std::vector<int> &paddings);
+#else
+  SpaceToBatch() = default;
+
+  int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
+#endif
+  int InferShape(std::vector<lite::Tensor *> inputs, std::vector<lite::Tensor *> outputs) override;
+
+  std::vector<int> GetBlockShape() const;
+  std::vector<int> GetPaddings() const;
 
   std::vector<int> BlockSizes() { return block_sizes_; }
   std::vector<int> Paddings() { return block_sizes_; }

@@ -16,6 +16,7 @@
 
 #include "src/scheduler.h"
 #include <vector>
+#include <string>
 #include <algorithm>
 #include "include/errorcode.h"
 #include "src/kernel_registry.h"
@@ -26,7 +27,7 @@
 #endif
 
 namespace mindspore::lite {
-int Scheduler::Schedule(const lite::Model *model, std::vector<tensor::Tensor *> *tensors,
+int Scheduler::Schedule(const lite::Model *model, std::vector<Tensor *> *tensors,
                         std::vector<kernel::LiteKernel *> *kernels) {
   // 1. op ---> kernel
   // 2. sub graph
@@ -51,6 +52,7 @@ int Scheduler::Schedule(const lite::Model *model, std::vector<tensor::Tensor *> 
 }
 
 int Scheduler::ReSizeKernels(const std::vector<kernel::LiteKernel *> &kernels) {
+  bool infer_shape_interrupt = false;
   for (size_t i = 0; i < kernels.size(); ++i) {
     if (kernels[i] == nullptr) {
       MS_LOG(ERROR) << "input kernel is nullptr!";
@@ -61,96 +63,106 @@ int Scheduler::ReSizeKernels(const std::vector<kernel::LiteKernel *> &kernels) {
       MS_LOG(ERROR) << "kernel(" << kernels[i]->name() << ")'s primitive is nullptr!";
       return RET_ERROR;
     }
-    std::vector<tensor::Tensor *> &inputs = kernels[i]->in_tensors();
-    std::vector<tensor::Tensor *> &outputs = kernels[i]->out_tensors();
+    std::vector<Tensor *> &inputs = kernels[i]->in_tensors();
+    std::vector<Tensor *> &outputs = kernels[i]->out_tensors();
+    primitive->SetInferFlag(!infer_shape_interrupt);
     auto ret = primitive->InferShape(inputs, outputs);
-    if (ret != RET_OK) {
-      MS_LOG(ERROR) << "InferShape failed, name: " << kernels[i]->name() << ", ret = " << ret;
-      return ret;
+    if (ret == RET_INFER_INVALID) {
+      MS_LOG(INFO) << "InferShape shouldn't be done before runtime, type:"
+                   << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(primitive->Type()))
+                   << "flag set to false.";
+      primitive->SetInferFlag(false);
+      infer_shape_interrupt = true;
+    } else if (ret != RET_OK) {
+      MS_LOG(ERROR) << "InferShape failed, type: "
+                    << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(primitive->Type()));
+      return RET_INFER_ERR;
     }
-    ret = kernels[i]->ReSize();
-    if (ret != RET_OK) {
-      MS_LOG(ERROR) << "kernel " << kernels[i]->name() << " resize fail!ret = " << ret;
-      return ret;
+    if (!infer_shape_interrupt) {
+      ret = kernels[i]->ReSize();
+      if (ret != RET_OK) {
+        MS_LOG(ERROR) << "kernel " << kernels[i]->name() << " resize fail!ret = " << ret;
+        return ret;
+      }
     }
   }
   return RET_OK;
 }
 
-int Scheduler::InferShape(const lite::Model *model, std::vector<tensor::Tensor *> *tensors) {
-  MS_EXCEPTION_IF_NULL(model);
-  MS_EXCEPTION_IF_NULL(tensors);
-  auto meta_graph = model->GetMetaGraph();
-  MS_EXCEPTION_IF_NULL(meta_graph);
+int Scheduler::InferShape(const lite::Model *model, std::vector<Tensor *> *tensors) {
+  MS_ASSERT(model != nullptr);
+  MS_ASSERT(tensors != nullptr);
   bool infer_shape_interrupt = false;
-  uint32_t kernelCount = meta_graph->nodes()->size();
-  for (uint32_t i = 0; i < kernelCount; i++) {
-    auto cNode = meta_graph->nodes()->GetAs<schema::CNode>(i);
-    std::vector<tensor::Tensor *> inputs;
-    std::vector<tensor::Tensor *> outputs;
-    auto inIndexes = cNode->inputIndex();
-    for (size_t j = 0; j < inIndexes->size(); j++) {
-      inputs.emplace_back(tensors->at(size_t(inIndexes->GetAs<uint32_t>(j))));
+  uint32_t kernelCount = model->nodes_.size();
+  for (uint32_t i = 0; i < kernelCount; ++i) {
+    auto node = model->nodes_[i];
+    MS_ASSERT(node != nullptr);
+    std::vector<Tensor *> inputs;
+    std::vector<Tensor *> outputs;
+    auto in_size = node->input_indices_.size();
+    for (size_t j = 0; j < in_size; ++j) {
+      inputs.emplace_back(tensors->at(node->input_indices_[j]));
     }
-    auto outIndexes = cNode->outputIndex();
-    for (size_t j = 0; j < outIndexes->size(); j++) {
-      outputs.emplace_back(tensors->at(size_t(outIndexes->GetAs<uint32_t>(j))));
+    auto out_size = node->output_indices_.size();
+    for (size_t j = 0; j < out_size; ++j) {
+      outputs.emplace_back(tensors->at(node->output_indices_[j]));
     }
-    auto *primitive = model->GetOp(cNode->name()->str());
+    auto *primitive = node->primitive_;
     if (primitive == nullptr) {
-      MS_LOG(ERROR) << "Op " << cNode->name()->str() << " should exist in model, type: "
-                    << schema::EnumNamePrimitiveType(cNode->primitive()->value_type());
+      MS_LOG(ERROR) << "Op " << node->name_ << " should exist in model!";
       return RET_ERROR;
     }
     primitive->SetInferFlag(!infer_shape_interrupt);
     auto ret = primitive->InferShape(inputs, outputs);
     if (ret == RET_INFER_INVALID) {
-      MS_LOG(INFO) << "InferShape shouldn't be done before runtime, name: " << cNode->name()->str()
-                   << ", type: " << schema::EnumNamePrimitiveType(cNode->primitive()->value_type())
+      MS_LOG(INFO) << "InferShape shouldn't be done before runtime, name: " << node->name_
+                   << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(primitive->Type()))
                    << "flag set to false.";
       primitive->SetInferFlag(false);
       infer_shape_interrupt = true;
     } else if (ret != RET_OK) {
-      MS_LOG(ERROR) << "InferShape failed, name: " << cNode->name()->str()
-                    << ", type: " << schema::EnumNamePrimitiveType(cNode->primitive()->value_type());
+      MS_LOG(ERROR) << "InferShape failed, name: " << node->name_ << ", type: "
+                    << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(primitive->Type()));
       return RET_INFER_ERR;
     }
   }
+
   return RET_OK;
 }
 
-int Scheduler::InitOp2Kernel(const lite::Model *model, std::vector<tensor::Tensor *> *tensors,
+int Scheduler::InitOp2Kernel(const lite::Model *model, std::vector<Tensor *> *tensors,
                              std::vector<kernel::LiteKernel *> *kernels) {
-  MS_EXCEPTION_IF_NULL(model);
-  MS_EXCEPTION_IF_NULL(tensors);
-  auto meta_graph = model->GetMetaGraph();
-  MS_EXCEPTION_IF_NULL(meta_graph);
-  uint32_t kernelCount = meta_graph->nodes()->size();
-  auto graph_output_node_indexes = GetGraphOutputNodes(meta_graph);
-  for (uint32_t i = 0; i < kernelCount; i++) {
-    auto cNode = meta_graph->nodes()->GetAs<schema::CNode>(i);
-    std::vector<tensor::Tensor *> inputs;
-    std::vector<tensor::Tensor *> outputs;
-    auto inIndexes = cNode->inputIndex();
-    for (size_t j = 0; j < inIndexes->size(); j++) {
-      inputs.emplace_back(tensors->at(size_t(inIndexes->GetAs<uint32_t>(j))));
+  MS_ASSERT(model != nullptr);
+  MS_ASSERT(tensors != nullptr);
+  uint32_t kernelCount = model->nodes_.size();
+  auto graph_output_node_indexes = GetGraphOutputNodes(model);
+  for (uint32_t i = 0; i < kernelCount; ++i) {
+    auto node = model->nodes_[i];
+    MS_ASSERT(node != nullptr);
+    std::vector<Tensor *> inputs;
+    std::vector<Tensor *> outputs;
+    auto in_size = node->input_indices_.size();
+    for (size_t j = 0; j < in_size; ++j) {
+      inputs.emplace_back(tensors->at(node->input_indices_[j]));
     }
-    auto outIndexes = cNode->outputIndex();
-    for (size_t j = 0; j < outIndexes->size(); j++) {
-      outputs.emplace_back(tensors->at(size_t(outIndexes->GetAs<uint32_t>(j))));
+    auto out_size = node->output_indices_.size();
+    for (size_t j = 0; j < out_size; ++j) {
+      outputs.emplace_back(tensors->at(node->output_indices_[j]));
     }
-    auto *primitive = model->GetOp(cNode->name()->str());
-    auto *kernel = this->ScheduleNode(inputs, outputs, primitive);
-    if (nullptr == kernel) {
-      MS_LOG(ERROR) << "ScheduleNode return nullptr, name: " << cNode->name()->str()
-                    << ", type: " << schema::EnumNamePrimitiveType(cNode->primitive()->value_type());
+    auto *primitive = node->primitive_;
+    MS_ASSERT(primitive != nullptr);
+    auto *kernel = this->ScheduleNode(inputs, outputs, primitive, node);
+    if (kernel == nullptr) {
+      MS_LOG(ERROR) << "ScheduleNode return nullptr, name: " << node->name_ << ", type: "
+                    << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(primitive->Type()));
       return RET_ERROR;
     }
     SetKernelTensorDataType(kernel);
-    kernel->set_name(cNode->name()->str());
+    kernel->set_name(node->name_);
     kernel->set_is_model_output(IsContain(graph_output_node_indexes, size_t(i)));
     kernels->emplace_back(kernel);
   }
+
   return RET_OK;
 }
 
@@ -175,22 +187,29 @@ void Scheduler::ConstructSubgraphs(std::vector<kernel::LiteKernel *> *kernels) {
   }
 
   std::vector<kernel::LiteKernel *> subgraph_kernels;
+  size_t sub_cnt{0};
   for (auto temp_kernels : sub_kernels_list) {
+    std::vector<Tensor *> output_tensor = kernel::LiteKernelUtil::SubgraphOutputTensors(temp_kernels);
+    for (auto tensor : output_tensor) {
+      if (context_->float16_priority && tensor->data_type() == kNumberTypeFloat16) {
+        tensor->set_data_type(kNumberTypeFloat32);
+      }
+    }
     kernel::KERNEL_ARCH arch = temp_kernels.front()->desc().arch;
     if (arch == kernel::KERNEL_ARCH::kCPU) {
       for (auto kernel : temp_kernels) {
         for (auto tensor : kernel->out_tensors()) {
           tensor->set_allocator(context_->allocator.get());
-          if (context_->float16_priority && tensor->data_type() == kNumberTypeFloat16) {
-            tensor->set_data_type(kNumberTypeFloat32);
-          }
         }
       }
       std::copy(temp_kernels.begin(), temp_kernels.end(), std::back_inserter(subgraph_kernels));
     } else {
       auto subgraph_kernel = CreateSubKernel(temp_kernels, arch);
       subgraph_kernels.emplace_back(subgraph_kernel);
+      std::string arch_name = (arch == kernel::KERNEL_ARCH::kGPU) ? "GPU" : "NPU";
+      MS_LOG(INFO) << arch_name << " subgraph id" << sub_cnt << " created.";
     }
+    ++sub_cnt;
   }
   kernels->clear();
   kernels->insert(kernels->begin(), subgraph_kernels.begin(), subgraph_kernels.end());
@@ -201,28 +220,12 @@ kernel::LiteKernel *Scheduler::CreateSubKernel(const std::vector<kernel::LiteKer
   kernel::LiteKernel *sub_kernel = nullptr;
 #if SUPPORT_GPU
   if (arch == kernel::KERNEL_ARCH::kGPU) {
-    auto head_kernel = kernels.front();
-    auto tail_kernel = kernels.back();
-    std::vector<kernel::LiteKernel *> input_kernels{head_kernel};
-    std::vector<kernel::LiteKernel *> output_kernels{tail_kernel};
-    std::vector<tensor::Tensor *> input_tensors;
-    std::vector<tensor::Tensor *> output_tensors;
-    for (auto tensor : head_kernel->in_tensors()) {
-      if (tensor->Data() == nullptr) {
-        input_tensors.emplace_back(tensor);
-      }
-    }
-    for (auto tensor : tail_kernel->out_tensors()) {
-      if (tensor->Data() == nullptr) {
-        output_tensors.emplace_back(tensor);
-      }
-    }
-    //    std::vector<tensor::Tensor *> input_tensors = kernel::LiteKernelUtil::SubgraphInputTensors(kernels);
-    //    std::vector<tensor::Tensor *> output_tensors = kernel::LiteKernelUtil::SubgraphOutputTensors(kernels);
-    //    std::vector<kernel::LiteKernel *> input_kernels = kernel::LiteKernelUtil::SubgraphInputKernels(kernels);
-    //    std::vector<kernel::LiteKernel *> output_kernels = kernel::LiteKernelUtil::SubgraphOutputKernels(kernels);
-    sub_kernel =
-      new kernel::SubGraphOpenCLKernel(input_tensors, output_tensors, input_kernels, output_kernels, kernels);
+    std::vector<Tensor *> input_tensors = kernel::LiteKernelUtil::SubgraphInputTensors(kernels);
+    std::vector<Tensor *> output_tensors = kernel::LiteKernelUtil::SubgraphOutputTensors(kernels);
+    std::vector<kernel::LiteKernel *> input_kernels = kernel::LiteKernelUtil::SubgraphInputKernels(kernels);
+    std::vector<kernel::LiteKernel *> output_kernels = kernel::LiteKernelUtil::SubgraphOutputKernels(kernels);
+    sub_kernel = new kernel::SubGraphOpenCLKernel(input_tensors, output_tensors, input_kernels, output_kernels, kernels,
+                                                  context_, nullptr);
     sub_kernel->Init();
   } else if (arch == kernel::KERNEL_ARCH::kNPU) {
     MS_LOG(ERROR) << "NPU kernel is not supported";
@@ -233,19 +236,22 @@ kernel::LiteKernel *Scheduler::CreateSubKernel(const std::vector<kernel::LiteKer
   return sub_kernel;
 }
 
-kernel::LiteKernel *Scheduler::ScheduleNode(const std::vector<tensor::Tensor *> &in_tensors,
-                                            const std::vector<tensor::Tensor *> &out_tensors,
-                                            const mindspore::lite::PrimitiveC *primitive) {
-  // todo: support NPU, APU
-  MS_ASSERT(nullptr != primitive);
-  auto data_type = in_tensors.front()->data_type();
+kernel::LiteKernel *Scheduler::ScheduleNode(const std::vector<Tensor *> &in_tensors,
+                                            const std::vector<Tensor *> &out_tensors,
+                                            const mindspore::lite::PrimitiveC *primitive, const Model::Node *node) {
+  MS_ASSERT(primitive != nullptr);
+  TypeId data_type = GetFirstFp32Fp16OrInt8Type(in_tensors);
   kernel::KernelKey desc{kernel::KERNEL_ARCH::kCPU, data_type, static_cast<schema::PrimitiveType>(primitive->Type())};
-  if (context_->device_ctx_.type == DT_GPU) {
+  if (context_->device_type_ == DT_GPU) {
     desc.arch = kernel::KERNEL_ARCH::kGPU;
     auto *kernel = KernelRegistry::GetInstance()->GetKernel(in_tensors, out_tensors, primitive, context_, desc);
-    if (nullptr != kernel) {
+    if (kernel != nullptr) {
       kernel->set_desc(desc);
       return kernel;
+    } else {
+      MS_LOG(ERROR) << "Not supported GPU Op "
+                    << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(primitive->Type())) << " "
+                    << node->name_;
     }
   }
 
@@ -274,6 +280,16 @@ kernel::LiteKernel *Scheduler::ScheduleNode(const std::vector<tensor::Tensor *> 
   return nullptr;
 }
 
+TypeId Scheduler::GetFirstFp32Fp16OrInt8Type(const std::vector<Tensor *> &in_tensors) {
+  for (const auto &tensor : in_tensors) {
+    auto dtype = tensor->data_type();
+    if (dtype == kNumberTypeFloat32 || dtype == kNumberTypeFloat16 || dtype == kNumberTypeInt8) {
+      return dtype;
+    }
+  }
+  return kNumberTypeFloat32;
+}
+
 void Scheduler::SetKernelTensorDataType(kernel::LiteKernel *kernel) {
   if (kernel->desc().arch != kernel::KERNEL_ARCH::kCPU) {
     return;
@@ -286,7 +302,7 @@ void Scheduler::SetKernelTensorDataType(kernel::LiteKernel *kernel) {
     }
   } else if (kernel->desc().data_type == kNumberTypeFloat32) {
     for (auto tensor : kernel->in_tensors()) {
-      if (tensor->TensorType() != schema::NodeType_ValueNode && tensor->data_type() == kNumberTypeFloat16) {
+      if (tensor->category() != Tensor::Category::CONST && tensor->data_type() == kNumberTypeFloat16) {
         tensor->set_data_type(kNumberTypeFloat32);
       }
     }

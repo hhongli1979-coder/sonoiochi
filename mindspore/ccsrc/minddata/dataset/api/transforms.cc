@@ -219,8 +219,8 @@ std::shared_ptr<RandomHorizontalFlipOperation> RandomHorizontalFlip(float prob) 
 }
 
 // Function to create RandomPosterizeOperation.
-std::shared_ptr<RandomPosterizeOperation> RandomPosterize(uint8_t min_bit, uint8_t max_bit) {
-  auto op = std::make_shared<RandomPosterizeOperation>(min_bit, max_bit);
+std::shared_ptr<RandomPosterizeOperation> RandomPosterize(const std::vector<uint8_t> &bit_range) {
+  auto op = std::make_shared<RandomPosterizeOperation>(bit_range);
   // Input validation
   if (!op->ValidateParams()) {
     return nullptr;
@@ -321,6 +321,16 @@ std::shared_ptr<UniformAugOperation> UniformAugment(std::vector<std::shared_ptr<
   return op;
 }
 
+/* ####################################### Validator Functions ############################################ */
+bool CheckVectorPositive(const std::vector<int32_t> &size) {
+  for (int i = 0; i < size.size(); ++i) {
+    if (size[i] <= 0) return false;
+  }
+  return true;
+}
+
+bool CmpFloat(const float &a, const float &b, float epsilon = 0.0000000001f) { return (std::fabs(a - b) < epsilon); }
+
 /* ####################################### Derived TensorOperation classes ################################# */
 
 // CenterCropOperation
@@ -330,6 +340,13 @@ bool CenterCropOperation::ValidateParams() {
   if (size_.empty() || size_.size() > 2) {
     MS_LOG(ERROR) << "CenterCrop: size vector has incorrect size.";
     return false;
+  }
+  // We have to limit crop size due to library restrictions, optimized to only iterate over size_ once
+  for (int i = 0; i < size_.size(); ++i) {
+    if (size_[i] <= 0 || size_[i] == INT_MAX) {
+      MS_LOG(ERROR) << "Crop: invalid size, size must be greater than zero, got: " << size_[i];
+      return false;
+    }
   }
   return true;
 }
@@ -353,13 +370,21 @@ CropOperation::CropOperation(std::vector<int32_t> coordinates, std::vector<int32
 
 bool CropOperation::ValidateParams() {
   // Do some input validation.
-  if (coordinates_.empty() || coordinates_.size() > 2) {
-    MS_LOG(ERROR) << "Crop: coordinates must be a vector of one or two values";
+  if (coordinates_.size() != 2) {
+    MS_LOG(ERROR) << "Crop: coordinates must be a vector of two values";
     return false;
   }
+  // we don't check the coordinates here because we don't have access to image dimensions
   if (size_.empty() || size_.size() > 2) {
     MS_LOG(ERROR) << "Crop: size must be a vector of one or two values";
     return false;
+  }
+  // We have to limit crop size due to library restrictions, optimized to only iterate over size_ once
+  for (int i = 0; i < size_.size(); ++i) {
+    if (size_[i] <= 0 || size_[i] == INT_MAX) {
+      MS_LOG(ERROR) << "Crop: invalid size, size must be greater than zero, got: " << size_[i];
+      return false;
+    }
   }
   return true;
 }
@@ -382,8 +407,8 @@ CutMixBatchOperation::CutMixBatchOperation(ImageBatchFormat image_batch_format, 
     : image_batch_format_(image_batch_format), alpha_(alpha), prob_(prob) {}
 
 bool CutMixBatchOperation::ValidateParams() {
-  if (alpha_ < 0) {
-    MS_LOG(ERROR) << "CutMixBatch: alpha cannot be negative.";
+  if (alpha_ <= 0) {
+    MS_LOG(ERROR) << "CutMixBatch: alpha must be a positive floating value however it is: " << alpha_;
     return false;
   }
   if (prob_ < 0 || prob_ > 1) {
@@ -434,7 +459,7 @@ std::shared_ptr<TensorOp> HwcToChwOperation::Build() { return std::make_shared<H
 MixUpBatchOperation::MixUpBatchOperation(float alpha) : alpha_(alpha) {}
 
 bool MixUpBatchOperation::ValidateParams() {
-  if (alpha_ < 0) {
+  if (alpha_ <= 0) {
     MS_LOG(ERROR) << "MixUpBatch: alpha must be a positive floating value however it is: " << alpha_;
     return false;
   }
@@ -452,12 +477,24 @@ bool NormalizeOperation::ValidateParams() {
     MS_LOG(ERROR) << "Normalize: mean vector has incorrect size: " << mean_.size();
     return false;
   }
-
+  // check mean value
+  for (int i = 0; i < mean_.size(); ++i) {
+    if (mean_[i] < 0.0f || mean_[i] > 255.0f || CmpFloat(mean_[i], 0.0f)) {
+      MS_LOG(ERROR) << "Normalize: mean vector has incorrect value: " << mean_[i];
+      return false;
+    }
+  }
   if (std_.size() != 3) {
     MS_LOG(ERROR) << "Normalize: std vector has incorrect size: " << std_.size();
     return false;
   }
-
+  // check std value
+  for (int i = 0; i < std_.size(); ++i) {
+    if (std_[i] < 0.0f || mean_[i] > 255.0f || CmpFloat(std_[i], 0.0f)) {
+      MS_LOG(ERROR) << "Normalize: std vector has incorrect value: " << std_[i];
+      return false;
+    }
+  }
   return true;
 }
 
@@ -616,7 +653,7 @@ RandomAffineOperation::RandomAffineOperation(const std::vector<float_t> &degrees
 bool RandomAffineOperation::ValidateParams() {
   // Degrees
   if (degrees_.size() != 2) {
-    MS_LOG(ERROR) << "RandomAffine: degrees vector has incorrect size: degrees.size() = " << degrees_.size();
+    MS_LOG(ERROR) << "RandomAffine: degrees expecting size 2, got: degrees.size() = " << degrees_.size();
     return false;
   }
   if (degrees_[0] > degrees_[1]) {
@@ -625,15 +662,42 @@ bool RandomAffineOperation::ValidateParams() {
     return false;
   }
   // Translate
-  if (translate_range_.size() != 2) {
-    MS_LOG(ERROR) << "RandomAffine: translate_range vector has incorrect size: translate_range.size() = "
+  if (translate_range_.size() != 2 && translate_range_.size() != 4) {
+    MS_LOG(ERROR) << "RandomAffine: translate_range expecting size 2 or 4, got: translate_range.size() = "
                   << translate_range_.size();
     return false;
   }
   if (translate_range_[0] > translate_range_[1]) {
-    MS_LOG(ERROR) << "RandomAffine: minimum of translate range is greater than maximum: min = " << translate_range_[0]
-                  << ", max = " << translate_range_[1];
+    MS_LOG(ERROR) << "RandomAffine: minimum of translate range on x is greater than maximum: min = "
+                  << translate_range_[0] << ", max = " << translate_range_[1];
     return false;
+  }
+  if (translate_range_[0] < -1 || translate_range_[0] > 1) {
+    MS_LOG(ERROR) << "RandomAffine: minimum of translate range on x is out of range of [-1, 1], value = "
+                  << translate_range_[0];
+    return false;
+  }
+  if (translate_range_[1] < -1 || translate_range_[1] > 1) {
+    MS_LOG(ERROR) << "RandomAffine: maximum of translate range on x is out of range of [-1, 1], value = "
+                  << translate_range_[1];
+    return false;
+  }
+  if (translate_range_.size() == 4) {
+    if (translate_range_[2] > translate_range_[3]) {
+      MS_LOG(ERROR) << "RandomAffine: minimum of translate range on y is greater than maximum: min = "
+                    << translate_range_[2] << ", max = " << translate_range_[3];
+      return false;
+    }
+    if (translate_range_[2] < -1 || translate_range_[2] > 1) {
+      MS_LOG(ERROR) << "RandomAffine: minimum of translate range on y is out of range of [-1, 1], value = "
+                    << translate_range_[2];
+      return false;
+    }
+    if (translate_range_[3] < -1 || translate_range_[3] > 1) {
+      MS_LOG(ERROR) << "RandomAffine: maximum of translate range on y is out of range of [-1, 1], value = "
+                    << translate_range_[3];
+      return false;
+    }
   }
   // Scale
   if (scale_range_.size() != 2) {
@@ -647,8 +711,8 @@ bool RandomAffineOperation::ValidateParams() {
     return false;
   }
   // Shear
-  if (shear_ranges_.size() != 4) {
-    MS_LOG(ERROR) << "RandomAffine: shear_ranges vector has incorrect size: shear_ranges.size() = "
+  if (shear_ranges_.size() != 2 && shear_ranges_.size() != 4) {
+    MS_LOG(ERROR) << "RandomAffine: shear_ranges expecting size 2 or 4, got: shear_ranges.size() = "
                   << shear_ranges_.size();
     return false;
   }
@@ -657,7 +721,7 @@ bool RandomAffineOperation::ValidateParams() {
                   << shear_ranges_[0] << ", max = " << shear_ranges_[1];
     return false;
   }
-  if (shear_ranges_[2] > shear_ranges_[3]) {
+  if (shear_ranges_.size() == 4 && shear_ranges_[2] > shear_ranges_[3]) {
     MS_LOG(ERROR) << "RandomAffine: minimum of vertical shear range is greater than maximum: min = " << shear_ranges_[2]
                   << ", max = " << scale_range_[3];
     return false;
@@ -671,6 +735,12 @@ bool RandomAffineOperation::ValidateParams() {
 }
 
 std::shared_ptr<TensorOp> RandomAffineOperation::Build() {
+  if (shear_ranges_.size() == 2) {
+    shear_ranges_.resize(4);
+  }
+  if (translate_range_.size() == 2) {
+    translate_range_.resize(4);
+  }
   auto tensor_op = std::make_shared<RandomAffineOp>(degrees_, translate_range_, scale_range_, shear_ranges_,
                                                     interpolation_, fill_value_);
   return tensor_op;
@@ -737,27 +807,31 @@ std::shared_ptr<TensorOp> RandomHorizontalFlipOperation::Build() {
 }
 
 // RandomPosterizeOperation
-RandomPosterizeOperation::RandomPosterizeOperation(uint8_t min_bit, uint8_t max_bit)
-    : min_bit_(min_bit), max_bit_(max_bit) {}
+RandomPosterizeOperation::RandomPosterizeOperation(const std::vector<uint8_t> &bit_range) : bit_range_(bit_range) {}
 
 bool RandomPosterizeOperation::ValidateParams() {
-  if (min_bit_ < 1 || min_bit_ > 8) {
-    MS_LOG(ERROR) << "RandomPosterize: min_bit value is out of range [1-8]: " << min_bit_;
+  if (bit_range_.size() != 2) {
+    MS_LOG(ERROR) << "RandomPosterize: bit_range needs to be of size 2 but is of size: " << bit_range_.size();
     return false;
   }
-  if (max_bit_ < 1 || max_bit_ > 8) {
-    MS_LOG(ERROR) << "RandomPosterize: max_bit value is out of range [1-8]: " << max_bit_;
+  if (bit_range_[0] < 1 || bit_range_[0] > 8) {
+    MS_LOG(ERROR) << "RandomPosterize: min_bit value is out of range [1-8]: " << bit_range_[0];
     return false;
   }
-  if (max_bit_ < min_bit_) {
-    MS_LOG(ERROR) << "RandomPosterize: max_bit value is less than min_bit: max =" << max_bit_ << ", min = " << min_bit_;
+  if (bit_range_[1] < 1 || bit_range_[1] > 8) {
+    MS_LOG(ERROR) << "RandomPosterize: max_bit value is out of range [1-8]: " << bit_range_[1];
+    return false;
+  }
+  if (bit_range_[1] < bit_range_[0]) {
+    MS_LOG(ERROR) << "RandomPosterize: max_bit value is less than min_bit: max =" << bit_range_[1]
+                  << ", min = " << bit_range_[0];
     return false;
   }
   return true;
 }
 
 std::shared_ptr<TensorOp> RandomPosterizeOperation::Build() {
-  std::shared_ptr<RandomPosterizeOp> tensor_op = std::make_shared<RandomPosterizeOp>(min_bit_, max_bit_);
+  std::shared_ptr<RandomPosterizeOp> tensor_op = std::make_shared<RandomPosterizeOp>(bit_range_);
   return tensor_op;
 }
 
@@ -847,6 +921,9 @@ ResizeOperation::ResizeOperation(std::vector<int32_t> size, InterpolationMode in
 bool ResizeOperation::ValidateParams() {
   if (size_.empty() || size_.size() > 2) {
     MS_LOG(ERROR) << "Resize: size vector has incorrect size: " << size_.size();
+    return false;
+  }
+  if (!CheckVectorPositive(size_)) {
     return false;
   }
   return true;

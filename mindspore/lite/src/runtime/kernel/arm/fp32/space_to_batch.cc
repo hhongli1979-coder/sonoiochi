@@ -15,76 +15,52 @@
  */
 #include "src/runtime/kernel/arm/fp32/space_to_batch.h"
 #include <vector>
-#include "schema/ops_generated.h"
-#include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "src/runtime/kernel/arm/nnacl/fp32/space_to_batch.h"
-#include "src/runtime/kernel/arm/nnacl/errorcode.h"
+#include "nnacl/fp32/space_to_batch.h"
 #include "include/errorcode.h"
-#include "src/runtime/runtime_api.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_FORMAT_ERR;
 using mindspore::lite::RET_OK;
-using mindspore::lite::RET_OP_EXECUTE_FAILURE;
 using mindspore::schema::PrimitiveType_SpaceToBatch;
+using mindspore::schema::PrimitiveType_SpaceToBatchND;
 
 namespace mindspore::kernel {
-
 int SpaceToBatchCPUKernel::Init() {
-  SpaceToBatchParameter *param = reinterpret_cast<SpaceToBatchParameter *>(this->op_parameter_);
-  for (int i = 0; i < SPACE_TO_BATCH_PADDINGS_SIZE; ++i) {
-    if (param->paddings_[i] != 0) {
-      param->need_paddings_ = true;
-      break;
-    }
-  }
-  param->n_dims_ = DIMENSION_4D;
-  param->n_space_dims_ = SPACE_TO_BATCH_BLOCK_SIZES_SIZE;
   if (!InferShapeDone()) {
     return RET_OK;
   }
   return ReSize();
 }
 
-int SpaceToBatchCPUKernel::SpaceToBatchParallel(int task_id) {
-  int num_unit_thread = MSMIN(thread_h_stride_, num_unit_ - task_id * thread_h_stride_);
-  if (num_unit_thread <= 0) {
-    return RET_OK;
-  }
-  int thread_offset = task_id * thread_h_stride_;
-  SpaceToBatchParameter *param = reinterpret_cast<SpaceToBatchParameter *>(this->op_parameter_);
-  auto ret = SpaceToBatch(input_ptr_, output_ptr_, *param, thread_offset, thread_offset + num_unit_thread);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "SpaceToDepth error task_id[" << task_id << "] error_code[" << ret << "]";
-    return RET_ERROR;
-  }
-  return RET_OK;
-}
-
-int SpaceToBatchRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
-  auto g_kernel = reinterpret_cast<SpaceToBatchCPUKernel *>(cdata);
-  auto ret = g_kernel->SpaceToBatchParallel(task_id);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "SpaceToBatchRun error task_id[" << task_id << "] error_code[" << ret << "]";
-    return RET_OP_EXECUTE_FAILURE;
-  }
-  return RET_OK;
-}
-
 int SpaceToBatchCPUKernel::ReSize() {
-  if (in_tensors_[0]->GetFormat() != schema::Format_NHWC) {
+  auto input_tensor = in_tensors_.at(0);
+  auto output_tensor = out_tensors_.at(0);
+  if (input_tensor->GetFormat() != schema::Format_NHWC) {
     MS_LOG(ERROR) << "space_to_batch only support NHWC now!";
     return RET_FORMAT_ERR;
   }
   SpaceToBatchParameter *param = reinterpret_cast<SpaceToBatchParameter *>(this->op_parameter_);
-  param->num_elements_ = EnumElement(param->in_shape_, param->n_dims_);
-  param->num_elements_padded_ = EnumElement(param->padded_in_shape_, param->n_dims_);
-  num_unit_ = static_cast<int>(in_tensors_[kInputIndex]->shape().at(kNHWC_H));
-  num_unit_ /= param->block_sizes_[0];
-  thread_h_num_ = MSMIN(thread_num_, num_unit_);
-  thread_h_stride_ = UP_DIV(num_unit_, thread_h_num_);
+
+  for (size_t i = 0; i < DIMENSION_4D; i++) {
+    param->input_shape_[i] = input_tensor->shape().at(i);
+    param->output_shape_[i] = output_tensor->shape().at(i);
+  }
+  for (int i = 0; i < DIMENSION_4D; ++i) {
+    if (param->paddings_[i] != 0) {
+      param->need_paddings_ = true;
+      break;
+    }
+  }
+  if (param->need_paddings_) {
+    param->padded_in_shape_[kNHWC_N] = input_tensor->shape().at(kNHWC_N);
+    param->padded_in_shape_[kNHWC_H] = input_tensor->shape().at(kNHWC_H) + param->paddings_[0] + param->paddings_[1];
+    param->padded_in_shape_[kNHWC_W] = input_tensor->shape().at(kNHWC_W) + param->paddings_[2] + param->paddings_[3];
+    param->padded_in_shape_[kNHWC_C] = input_tensor->shape().at(kNHWC_C);
+    param->padded_input_element_num = param->padded_in_shape_[kNHWC_N] * param->padded_in_shape_[kNHWC_H] *
+                                      param->padded_in_shape_[kNHWC_W] * param->padded_in_shape_[kNHWC_C];
+  }
   return RET_OK;
 }
 
@@ -94,70 +70,58 @@ int SpaceToBatchCPUKernel::Run() {
     MS_LOG(ERROR) << "Prepare fail!ret: " << ret;
     return ret;
   }
-  auto input = in_tensors_[0];
-  auto output = out_tensors_[0];
-  input_ptr_ = reinterpret_cast<const float *>(input->Data());
-  output_ptr_ = reinterpret_cast<float *>(output->Data());
+  auto input_tensor = in_tensors_.at(0);
+  auto output_tensor = out_tensors_.at(0);
+  auto input_ptr = reinterpret_cast<const float *>(input_tensor->MutableData());
+  auto output_ptr = reinterpret_cast<float *>(output_tensor->MutableData());
   SpaceToBatchParameter *param = reinterpret_cast<SpaceToBatchParameter *>(this->op_parameter_);
 
-  float *tmp_space[3] = {nullptr, nullptr, nullptr};
   if (param->need_paddings_) {
-    for (int i = 0; i < 3; ++i) {
-      tmp_space[i] =
-        reinterpret_cast<float *>(context_->allocator->Malloc(param->num_elements_padded_ * sizeof(float)));
-      (void)memset(tmp_space[i], 0, param->num_elements_padded_ * sizeof(float));
-      if (tmp_space[i] == nullptr) {
-        MS_LOG(ERROR) << "malloc tmp buffer fail!";
-        return RET_ERROR;
-      }
+    padded_input_ = context_->allocator->Malloc(param->padded_input_element_num * sizeof(float));
+    if (padded_input_ == nullptr) {
+      MS_LOG(ERROR) << "Memory allocation failed";
+      return RET_ERROR;
     }
-    auto padded_input = tmp_space[0];
-    DoPadding(input_ptr_, padded_input, *param, tmp_space + 1);
-    input_ptr_ = padded_input;
-  }
-
-  if (input->GetFormat() == schema::Format_NHWC) {
-    ret = LiteBackendParallelLaunch(SpaceToBatchRun, this, thread_h_num_);
-    if (ret != RET_OK) {
-      MS_LOG(ERROR) << "SpaceToBatch error error_code[" << ret << "]";
-    }
+    auto padded_input = reinterpret_cast<float *>(padded_input_);
+    DoSpaceToBatchPaddingNHWC(input_ptr, padded_input, param->input_shape_, param->paddings_, param->padded_in_shape_);
+    DoSpaceToBatchNHWC(padded_input, output_ptr, param->block_sizes_, param->padded_in_shape_, param->output_shape_);
+    FreeTmpBuffer();
   } else {
-    MS_LOG(ERROR) << "Only support NHWC now!";
-    ret = RET_FORMAT_ERR;
+    DoSpaceToBatchNHWC(input_ptr, output_ptr, param->block_sizes_, param->input_shape_, param->output_shape_);
   }
-  if (param->need_paddings_) {
-    for (int i = 0; i < 3; ++i) {
-      context_->allocator->Free(tmp_space[i]);
-    }
+  return RET_OK;
+}
+
+void SpaceToBatchCPUKernel::FreeTmpBuffer() {
+  if (padded_input_ != nullptr) {
+    context_->allocator->Free(padded_input_);
+    padded_input_ = nullptr;
   }
+}
 
-  return ret;
-}  // namespace mindspore::kernel
-
-kernel::LiteKernel *CpuSpaceToBatchFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                                     const std::vector<lite::tensor::Tensor *> &outputs,
-                                                     OpParameter *opParameter, const lite::Context *ctx,
-                                                     const kernel::KernelKey &desc,
+kernel::LiteKernel *CpuSpaceToBatchFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                                     const std::vector<lite::Tensor *> &outputs, OpParameter *param,
+                                                     const lite::Context *ctx, const kernel::KernelKey &desc,
                                                      const mindspore::lite::PrimitiveC *primitive) {
-  if (opParameter == nullptr) {
-    MS_LOG(ERROR) << "Input opParameter is nullptr!";
+  if (param == nullptr) {
+    MS_LOG(ERROR) << "Input param is nullptr!";
     return nullptr;
   }
-  auto *kernel = new (std::nothrow) SpaceToBatchCPUKernel(opParameter, inputs, outputs, ctx, primitive);
+  auto *kernel = new (std::nothrow) SpaceToBatchCPUKernel(param, inputs, outputs, ctx, primitive);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "new SpaceToBatchCPUKernel fail!";
     return nullptr;
   }
-
   auto ret = kernel->Init();
   if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Init kernel failed, name: " << param->name_
+                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(param->type_));
     delete kernel;
-    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
-                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
     return nullptr;
   }
   return kernel;
 }
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_SpaceToBatch, CpuSpaceToBatchFp32KernelCreator)
+REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_SpaceToBatchND, CpuSpaceToBatchFp32KernelCreator)
 }  // namespace mindspore::kernel

@@ -15,38 +15,107 @@
  */
 
 #include "src/ops/reduce.h"
+#include <memory>
 
 namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
-std::vector<int> Reduce::GetAxes() const { return this->primitive->value.AsReduce()->axes; }
-int Reduce::GetKeepDims() const { return this->primitive->value.AsReduce()->keepDims; }
-int Reduce::GetMode() const { return this->primitive->value.AsReduce()->mode; }
+std::vector<int> Reduce::GetAxes() const { return this->primitive_->value.AsReduce()->axes; }
+int Reduce::GetKeepDims() const { return this->primitive_->value.AsReduce()->keepDims; }
+int Reduce::GetMode() const { return this->primitive_->value.AsReduce()->mode; }
+bool Reduce::GetReduceToEnd() const { return this->primitive_->value.AsReduce()->reduceToEnd; }
 
-void Reduce::SetAxes(const std::vector<int> &axes) { this->primitive->value.AsReduce()->axes = axes; }
-void Reduce::SetKeepDims(int keep_dims) { this->primitive->value.AsReduce()->keepDims = keep_dims; }
-void Reduce::SetMode(int mode) { this->primitive->value.AsReduce()->mode = (schema::ReduceMode)mode; }
+void Reduce::SetAxes(const std::vector<int> &axes) { this->primitive_->value.AsReduce()->axes = axes; }
+void Reduce::SetKeepDims(int keep_dims) { this->primitive_->value.AsReduce()->keepDims = keep_dims; }
+void Reduce::SetMode(int mode) { this->primitive_->value.AsReduce()->mode = (schema::ReduceMode)mode; }
+void Reduce::SetReduceToEnd(bool reduce_to_end) { this->primitive_->value.AsReduce()->reduceToEnd = reduce_to_end; }
+
+int Reduce::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) {
+  if (this->primitive_ == nullptr) {
+    this->primitive_ = new (std::nothrow) schema::PrimitiveT;
+    if (this->primitive_ == nullptr) {
+      MS_LOG(ERROR) << "new primitiveT failed";
+      return RET_ERROR;
+    }
+    this->primitive_->value.type = schema::PrimitiveType_Reduce;
+  }
+  if (this->primitive_->value.type != schema::PrimitiveType_Reduce) {
+    MS_LOG(ERROR) << "Primitive type is error :" << this->primitive_->value.type;
+    return RET_ERROR;
+  }
+  if (this->primitive_->value.value == nullptr) {
+    auto attr = new (std::nothrow) schema::ReduceT();
+    if (attr == nullptr) {
+      MS_LOG(ERROR) << "new primitiveT value failed";
+      return RET_ERROR;
+    }
+    attr->mode = schema::ReduceMode_ReduceMean;
+
+    attr->keepDims = GetValue<bool>(prim.GetAttr("keep_dims"));
+    if (inputs.size() == kAnfPopulaterTwo) {
+      auto inputNode = inputs[kAnfPopulaterOne];
+      MS_ASSERT(inputNode != nullptr);
+      if (inputNode->isa<ValueNode>()) {
+        auto valueNode = inputNode->cast<ValueNodePtr>();
+        MS_ASSERT(valueNode != nullptr);
+        auto value = valueNode->value();
+        MS_ASSERT(value != nullptr);
+        if (value->isa<ValueTuple>()) {
+          auto valTuplPtr = dyn_cast<ValueTuple>(value);
+          MS_ASSERT(valTuplPtr != nullptr);
+          for (size_t i = 0; i < valTuplPtr->size(); i++) {
+            auto elem = dyn_cast<Int32Imm>((*valTuplPtr)[i]);
+            MS_ASSERT(elem != nullptr);
+            attr->axes.emplace_back(elem->value());
+          }
+        }
+      }
+    }
+    this->primitive_->value.value = attr;
+    if (this->primitive_->value.value == nullptr) {
+      MS_LOG(ERROR) << "primitive value is nullptr";
+      return RET_ERROR;
+    }
+  }
+  return RET_OK;
+}
 
 #else
 
 std::vector<int> Reduce::GetAxes() const {
-  auto fb_vector = this->primitive->value_as_Reduce()->axes();
+  auto fb_vector = this->primitive_->value_as_Reduce()->axes();
   return std::vector<int>(fb_vector->begin(), fb_vector->end());
 }
-int Reduce::GetKeepDims() const { return this->primitive->value_as_Reduce()->keepDims(); }
-int Reduce::GetMode() const { return this->primitive->value_as_Reduce()->mode(); }
-
-void Reduce::SetAxes(const std::vector<int> &axes) {}
-void Reduce::SetKeepDims(int keep_dims) {}
-void Reduce::SetMode(int mode) {}
+int Reduce::GetKeepDims() const { return this->primitive_->value_as_Reduce()->keepDims(); }
+int Reduce::GetMode() const { return this->primitive_->value_as_Reduce()->mode(); }
+bool Reduce::GetReduceToEnd() const { return this->primitive_->value_as_Reduce()->reduceToEnd(); }
+int Reduce::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) {
+  MS_ASSERT(nullptr != primitive);
+  MS_ASSERT(nullptr != fbb);
+  auto attr = primitive->value_as_Reduce();
+  if (attr == nullptr) {
+    MS_LOG(ERROR) << "value_as_Reduce return nullptr";
+    return RET_ERROR;
+  }
+  std::vector<int32_t> axes;
+  if (attr->axes() != nullptr) {
+    for (int i = 0; i < static_cast<int>(attr->axes()->size()); i++) {
+      axes.push_back(attr->axes()->data()[i]);
+    }
+  }
+  auto val_offset = schema::CreateReduceDirect(*fbb, &axes, attr->keepDims(), attr->mode());
+  auto prim_offset = schema::CreatePrimitive(*fbb, schema::PrimitiveType_Reduce, val_offset.o);
+  fbb->Finish(prim_offset);
+  return RET_OK;
+}
 #endif
 
 namespace {
 constexpr size_t kInputSize = 1;
 constexpr size_t kOutputSize = 1;
 }  // namespace
-int Reduce::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) {
-  if (inputs_.size() != kInputSize || outputs_.size() != kOutputSize) {
+int Reduce::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outputs_) {
+  if (inputs_.size() < kInputSize || outputs_.size() != kOutputSize) {
     return RET_ERROR;
   }
   auto input = inputs_.front();
@@ -59,7 +128,7 @@ int Reduce::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor
   if (!GetInferFlag()) {
     return RET_OK;
   }
-  if (this->primitive == nullptr) {
+  if (this->primitive_ == nullptr) {
     return RET_NULL_PTR;
   }
 
@@ -68,6 +137,23 @@ int Reduce::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor
   std::vector<int> out_shape;
   const auto &axes = GetAxes();
   auto num_axes = axes.size();
+  int rank = static_cast<int>(in_shape.size());
+  std::vector<int> actual_axes(axes.begin(), axes.end());
+
+  if (GetReduceToEnd()) {
+    if (num_axes != 1) {
+      MS_LOG(ERROR) << "Reduce when reduce_to_end, num of axis should be 1, got " << num_axes;
+      return RET_ERROR;
+    }
+
+    int begin_axis;
+    begin_axis = axes[0] < 0 ? axes[0] + rank : axes[0];
+    for (auto i = begin_axis + 1; i < rank; ++i) {
+      actual_axes.emplace_back(i);
+    }
+    num_axes = rank - begin_axis;
+    keep_dims = false;
+  }
   // reduce on all axes
   if (num_axes == 0) {
     if (keep_dims) {
@@ -83,7 +169,7 @@ int Reduce::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor
   for (size_t i = 0; i < in_shape.size(); i++) {
     bool reduce_axis = false;
     for (size_t idx = 0; idx < num_axes; ++idx) {
-      if (static_cast<size_t>(axes[idx]) == i || static_cast<size_t>(axes[idx] + in_shape.size()) == i) {
+      if (static_cast<size_t>(actual_axes[idx]) == i || static_cast<size_t>(actual_axes[idx] + in_shape.size()) == i) {
         reduce_axis = true;
         break;
       }

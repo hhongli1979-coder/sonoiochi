@@ -16,7 +16,7 @@
 
 #include "src/runtime/kernel/arm/int8/softmax_int8.h"
 #include <limits>
-#include "src/runtime/kernel/arm/nnacl/int8/softmax_int8.h"
+#include "nnacl/int8/softmax_int8.h"
 #include "schema/model_generated.h"
 #include "src/runtime/runtime_api.h"
 #include "include/errorcode.h"
@@ -62,38 +62,14 @@ int SoftmaxInt8CPUKernel::Init() {
   return ReSize();
 }
 
-void SoftmaxInt8CPUKernel::FreeTmpBuffer() {
-  if (exp_data_ != nullptr) {
-    free(exp_data_);
-    exp_data_ = nullptr;
-  }
-  if (sum_data_ != nullptr) {
-    free(sum_data_);
-    sum_data_ = nullptr;
-  }
-}
-
-int SoftmaxInt8CPUKernel::ReSize() {
-  auto ret = SoftmaxBaseCPUKernel::ReSize();
-  if (ret != RET_OK) {
-    return ret;
-  }
-  FreeTmpBuffer();
-  exp_data_ = reinterpret_cast<int *>(malloc(softmax_param_->element_size_ * sizeof(int)));
-  int inner_size = 1;
-  for (int i = softmax_param_->axis_ + 1; i < softmax_param_->n_dim_; i++) {
-    inner_size *= softmax_param_->input_shape_[i];
-  }
-  sum_data_ = reinterpret_cast<int *>(malloc(inner_size * sizeof(int)));
-  return RET_OK;
-}
+int SoftmaxInt8CPUKernel::ReSize() { return SoftmaxBaseCPUKernel::ReSize(); }
 
 int SoftmaxInt8CPUKernel::DoSoftmax(int task_id) {
   MS_ASSERT(in_tensors_.size() == 1);
   MS_ASSERT(out_tensors_.size() == 1);
 
-  auto input_ptr = reinterpret_cast<int8_t *>(in_tensors_.at(0)->Data());
-  auto output_ptr = reinterpret_cast<int8_t *>(out_tensors_.at(0)->Data());
+  auto input_ptr = reinterpret_cast<int8_t *>(in_tensors_.at(0)->MutableData());
+  auto output_ptr = reinterpret_cast<int8_t *>(out_tensors_.at(0)->MutableData());
 
   int outter_size = 1, inner_size = 1;
   for (int i = 0; i < softmax_param_->axis_; i++) {
@@ -116,7 +92,7 @@ int SoftmaxInt8CPUKernel::DoSoftmax(int task_id) {
   return RET_OK;
 }
 
-int SoftmaxRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+int SoftmaxRun(void *cdata, int task_id) {
   auto softmax_kernel = reinterpret_cast<SoftmaxInt8CPUKernel *>(cdata);
   auto error_code = softmax_kernel->DoSoftmax(task_id);
   if (error_code != RET_OK) {
@@ -132,12 +108,24 @@ int SoftmaxInt8CPUKernel::Run() {
     MS_LOG(ERROR) << "Prepare fail!ret: " << ret;
     return RET_ERROR;
   }
-
-  int error_code = LiteBackendParallelLaunch(SoftmaxRun, this, thread_count_);
-  if (error_code != RET_OK) {
-    MS_LOG(ERROR) << "Softmax function error error_code[" << error_code << "]";
+  exp_data_ = reinterpret_cast<int *>(context_->allocator->Malloc(softmax_param_->element_size_ * sizeof(int)));
+  int inner_size = 1;
+  for (int i = softmax_param_->axis_ + 1; i < softmax_param_->n_dim_; i++) {
+    inner_size *= softmax_param_->input_shape_[i];
+  }
+  sum_data_ = reinterpret_cast<int *>(context_->allocator->Malloc(inner_size * sizeof(int)));
+  if (exp_data_ == nullptr || sum_data_ == nullptr) {
+    MS_LOG(ERROR) << "Memory allocation failed";
+    context_->allocator->Free(exp_data_);
+    context_->allocator->Free(sum_data_);
     return RET_ERROR;
   }
-  return RET_OK;
+  ret = ParallelLaunch(THREAD_POOL_DEFAULT, SoftmaxRun, this, thread_count_);
+  context_->allocator->Free(exp_data_);
+  context_->allocator->Free(sum_data_);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Softmax function error error_code[" << ret << "]";
+  }
+  return ret;
 }
 }  // namespace mindspore::kernel

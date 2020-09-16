@@ -18,22 +18,17 @@
 
 #include <vector>
 #include "src/lite_kernel.h"
-
 #include "include/context.h"
-#include "src/runtime/kernel/arm/nnacl/prelu.h"
-#include "src/runtime/kernel/arm/base/layout_transform.h"
-
-using mindspore::lite::Context;
+#include "nnacl/fp32/prelu.h"
 
 namespace mindspore::kernel {
 class PReluCPUKernel : public LiteKernel {
  public:
-  PReluCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                 const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx,
+  PReluCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                 const std::vector<lite::Tensor *> &outputs, const lite::Context *ctx,
                  const mindspore::lite::PrimitiveC *primitive)
-      : LiteKernel(parameter, inputs, outputs, ctx, primitive), ctx_(ctx), thread_count_(ctx->thread_num_) {
-    prelu_param_ = (reinterpret_cast<PReluParameter *>(op_parameter_));
-    primitive_ = primitive;
+      : LiteKernel(parameter, inputs, outputs, ctx, primitive) {
+    prelu_param_ = reinterpret_cast<PReluParameter *>(op_parameter_);
   }
   ~PReluCPUKernel() = default;
 
@@ -41,15 +36,14 @@ class PReluCPUKernel : public LiteKernel {
   int ReSize() override { return 0; }
   int Run() override;
   int DoExcute(int task_id);
-
- protected:
-  int thread_count_;
-  const Context *ctx_;
-  PReluParameter *prelu_param_;
+  int ProcessShareChannelInput();
+  int ProcessInput();
 
  private:
-  float *input_data;
-  float *output_data;
+  PReluParameter *prelu_param_;
+  float *ori_input_ = nullptr;
+  float *input_data_ = nullptr;
+  float *output_data_ = nullptr;
 };
 }  // namespace mindspore::kernel
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_PRELU_H_

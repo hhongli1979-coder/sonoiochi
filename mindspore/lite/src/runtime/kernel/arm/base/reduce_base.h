@@ -25,8 +25,8 @@
 namespace mindspore::kernel {
 class ReduceBaseCPUKernel : public LiteKernel {
  public:
-  ReduceBaseCPUKernel(OpParameter *param, const std::vector<lite::tensor::Tensor *> &inputs,
-                      const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx,
+  ReduceBaseCPUKernel(OpParameter *param, const std::vector<lite::Tensor *> &inputs,
+                      const std::vector<lite::Tensor *> &outputs, const lite::Context *ctx,
                       const mindspore::lite::PrimitiveC *primitive)
       : LiteKernel(param, inputs, outputs, ctx, primitive) {}
   virtual ~ReduceBaseCPUKernel() = default;
@@ -42,12 +42,18 @@ class ReduceBaseCPUKernel : public LiteKernel {
   int axes_[REDUCE_MAX_AXES_NUM];
   int num_axes_;
   int mode_;
+  bool reduce_to_end_;
 
  protected:
+  void CalculateTmpBufferSize();
+  void CalculateInnerOuterSize();
+  std::vector<size_t> buffer_sizes_;
+  std::vector<int> outer_sizes_;
+  std::vector<int> inner_sizes_;
+  std::vector<int> axis_sizes_;
   int outer_size_;
   int inner_size_;
   int axis_size_;
-  std::vector<int> tmp_shape_;
 };
 }  // namespace mindspore::kernel
 

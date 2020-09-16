@@ -15,11 +15,11 @@ add_library(caffe_parser_mid OBJECT
         ${CMAKE_CURRENT_SOURCE_DIR}/caffe_model_parser.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/caffe_node_parser.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/caffe_node_parser_registry.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/caffe_parse_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/caffe_pooling_parser.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/caffe_power_parser.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/caffe_prelu_parser.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/caffe_relu_parser.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/caffe_relu6_parser.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/caffe_reshape_parser.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/caffe_scale_parser.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/caffe_sigmoid_parser.cc
@@ -28,4 +28,8 @@ add_library(caffe_parser_mid OBJECT
         ${CMAKE_CURRENT_SOURCE_DIR}/caffe_interp_parser.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/caffe_permute_parser.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/caffe_tile_parser.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/caffe_proposal_parser.cc)
+        ${CMAKE_CURRENT_SOURCE_DIR}/caffe_tanh_parser.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/caffe_exp_parser.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/caffe_slice_parser.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/caffe_reduce_parser.cc
+    )

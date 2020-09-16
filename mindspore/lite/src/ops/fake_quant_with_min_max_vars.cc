@@ -20,28 +20,40 @@ namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
 bool FakeQuantWithMinMaxVars::GetNarrowRange() const {
-  return this->primitive->value.AsFakeQuantWithMinMaxVars()->narrowRange;
+  return this->primitive_->value.AsFakeQuantWithMinMaxVars()->narrowRange;
 }
-int FakeQuantWithMinMaxVars::GetNumBits() const { return this->primitive->value.AsFakeQuantWithMinMaxVars()->numBits; }
+int FakeQuantWithMinMaxVars::GetNumBits() const { return this->primitive_->value.AsFakeQuantWithMinMaxVars()->numBits; }
 
 void FakeQuantWithMinMaxVars::SetNarrowRange(bool narrow_range) {
-  this->primitive->value.AsFakeQuantWithMinMaxVars()->narrowRange = narrow_range;
+  this->primitive_->value.AsFakeQuantWithMinMaxVars()->narrowRange = narrow_range;
 }
 void FakeQuantWithMinMaxVars::SetNumBits(int num_bits) {
-  this->primitive->value.AsFakeQuantWithMinMaxVars()->numBits = num_bits;
+  this->primitive_->value.AsFakeQuantWithMinMaxVars()->numBits = num_bits;
 }
 
 #else
+int FakeQuantWithMinMaxVars::UnPackToFlatBuilder(const schema::Primitive *primitive,
+                                                 flatbuffers::FlatBufferBuilder *fbb) {
+  MS_ASSERT(nullptr != primitive);
+  MS_ASSERT(nullptr != fbb);
+  auto attr = primitive->value_as_FakeQuantWithMinMaxVars();
+  if (attr == nullptr) {
+    MS_LOG(ERROR) << "value_as_FakeQuantWithMinMaxVars return nullptr";
+    return RET_ERROR;
+  }
 
+  auto val_offset = schema::CreateFakeQuantWithMinMaxVars(*fbb, attr->narrowRange(), attr->numBits());
+  auto prim_offset = schema::CreatePrimitive(*fbb, schema::PrimitiveType_FakeQuantWithMinMaxVars, val_offset.o);
+  fbb->Finish(prim_offset);
+  return RET_OK;
+}
 bool FakeQuantWithMinMaxVars::GetNarrowRange() const {
-  return this->primitive->value_as_FakeQuantWithMinMaxVars()->narrowRange();
+  return this->primitive_->value_as_FakeQuantWithMinMaxVars()->narrowRange();
 }
 int FakeQuantWithMinMaxVars::GetNumBits() const {
-  return this->primitive->value_as_FakeQuantWithMinMaxVars()->numBits();
+  return this->primitive_->value_as_FakeQuantWithMinMaxVars()->numBits();
 }
 
-void FakeQuantWithMinMaxVars::SetNarrowRange(bool narrow_range) {}
-void FakeQuantWithMinMaxVars::SetNumBits(int num_bits) {}
 #endif
 }  // namespace lite
 }  // namespace mindspore

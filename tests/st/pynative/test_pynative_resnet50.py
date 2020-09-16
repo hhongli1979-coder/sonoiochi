@@ -21,7 +21,7 @@ import pytest
 import mindspore.common.dtype as mstype
 import mindspore.dataset as ds
 import mindspore.dataset.transforms.c_transforms as C
-import mindspore.dataset.transforms.vision.c_transforms as vision
+import mindspore.dataset.vision.c_transforms as vision
 import mindspore.nn as nn
 import mindspore.ops.functional as F
 
@@ -38,6 +38,9 @@ from mindspore.nn.wrap.cell_wrapper import WithLossCell
 random.seed(1)
 np.random.seed(1)
 ds.config.set_seed(1)
+
+
+grad_by_list = CP.GradOperation(get_by_list=True)
 
 
 def weight_variable(shape):
@@ -348,8 +351,8 @@ def create_dataset(repeat_num=1, training=True, batch_size=32):
                 changeswap_op]
 
     # apply map operations on images
-    data_set = data_set.map(input_columns="label", operations=type_cast_op)
-    data_set = data_set.map(input_columns="image", operations=c_trans)
+    data_set = data_set.map(operations=type_cast_op, input_columns="label")
+    data_set = data_set.map(operations=c_trans, input_columns="image")
 
     # apply shuffle operations
     data_set = data_set.shuffle(buffer_size=1000)
@@ -389,7 +392,7 @@ class GradWrap(Cell):
 
     def construct(self, x, label):
         weights = self.weights
-        return CP.grad_by_list(self.network, weights)(x, label)
+        return grad_by_list(self.network, weights)(x, label)
 
 
 @pytest.mark.level0
@@ -412,7 +415,7 @@ def test_pynative_resnet50():
     train_network.set_train()
 
     step = 0
-    max_step = 20
+    max_step = 21
     exceed_num = 0
     data_set = create_dataset(repeat_num=1, training=True, batch_size=batch_size)
     for element in data_set.create_dict_iterator():
@@ -420,15 +423,15 @@ def test_pynative_resnet50():
         if step > max_step:
             break
         start_time = time.time()
-        input_data = Tensor(element["image"])
-        input_label = Tensor(element["label"])
+        input_data = element["image"]
+        input_label = element["label"]
         loss_output = net_with_criterion(input_data, input_label)
         grads = train_network(input_data, input_label)
         optimizer(grads)
         end_time = time.time()
         cost_time = end_time - start_time
         print("======step: ", step, " loss: ", loss_output.asnumpy(), " cost time: ", cost_time)
-        if step > 1 and cost_time > 0.23:
+        if step > 1 and cost_time > 0.25:
             exceed_num = exceed_num + 1
-    assert exceed_num < 10
+    assert exceed_num < 20
     

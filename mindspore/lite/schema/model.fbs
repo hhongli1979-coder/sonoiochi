@@ -80,7 +80,7 @@ union PrimitiveType {
     Pad,
     Maximum,
     Minimum,
-    CaffePReLU,
+    PReLU,
     LeakyReLU,
     ArgMax,
     ArgMin,
@@ -126,7 +126,6 @@ union PrimitiveType {
     Broadcast,
     BroadcastTo,
     Lrn,
-    Prelu,
     ZerosLike,
     TopK,
     SpaceToDepth,
@@ -171,6 +170,7 @@ union PrimitiveType {
     AddFold,
     SquaredDifference,
     Flatten,
+    FlattenGrad,
     TupleGetItem,
     Div,
     Where,
@@ -179,8 +179,9 @@ union PrimitiveType {
     Conv2DGradFilter,
     Conv2DGradInput,
     PoolingGrad,
+    BNGrad,
     BNGradInput,
-    OptMomentum,
+    ApplyMomentum,
     BiasGrad,
     SoftmaxCrossEntropy,
     AddGrad,
@@ -191,10 +192,19 @@ union PrimitiveType {
     ActivationGrad,
     PriorBox,
     SpaceToBatchND,
+    Depend,
     Return,
     MakeTuple,
     ToFormat,
     Proposal,
+    Custom,
+    BlackBox,
+    NegGrad,
+    LogGrad,
+    BatchToSpaceND,
+    LshProjection,
+    HashtableLookup,
+    SkipGram,
 }
 
 enum QuantType: int {
@@ -219,6 +229,7 @@ table CNode {
 
 table MetaGraph {
     name: string;
+    version: string;
     fmkType: int; // 0:tf,1:caffe
     inputIndex: [uint];
     outputIndex: [uint];

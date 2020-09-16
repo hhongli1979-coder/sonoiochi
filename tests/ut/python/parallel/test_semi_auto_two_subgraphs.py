@@ -42,8 +42,8 @@ class Net(nn.Cell):
 class NetWithLoss(nn.Cell):
     def __init__(self, network):
         super(NetWithLoss, self).__init__()
-        self.sum = P.ReduceSum(keep_dims=False).set_strategy(strategy=((4, 1, 1, 1),))
-        self.mean = P.ReduceMean(keep_dims=False).set_strategy(strategy=((8, 1, 1, 1),))
+        self.sum = P.ReduceSum(keep_dims=False).shard(strategy=((4, 1, 1, 1),))
+        self.mean = P.ReduceMean(keep_dims=False).shard(strategy=((8, 1, 1, 1),))
         self.net = network
 
     def construct(self, x):
@@ -83,9 +83,9 @@ class TrainStepWrap(nn.Cell):
         self.optimizer_d = Adam(self.weights_d, learning_rate=3.5e-4, eps=1e-8,
                                 loss_scale=sens)
         self.hyper_map = C.HyperMap()
-        self.grad_w = C.GradOperation('grad_w', get_by_list=True,
+        self.grad_w = C.GradOperation(get_by_list=True,
                                       sens_param=True)
-        self.grad_d = C.GradOperation('grad_d', get_by_list=True,
+        self.grad_d = C.GradOperation(get_by_list=True,
                                       sens_param=True)
         self.sens = sens
         self.loss_net_w = IthOutputCell(network, output_index=0)

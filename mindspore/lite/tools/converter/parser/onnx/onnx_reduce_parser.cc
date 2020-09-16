@@ -14,16 +14,30 @@
  * limitations under the License.
  */
 
-#include <memory>
 #include "tools/converter/parser/onnx/onnx_reduce_parser.h"
+#include <memory>
 
 namespace mindspore {
 namespace lite {
-STATUS OnnxReduceParser::Parse(const onnx::GraphProto &onnx_graph,
-                               const onnx::NodeProto &onnx_node,
+STATUS OnnxReduceParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node,
                                schema::CNodeT *op) {
   MS_LOG(DEBUG) << "onnx ReduceParser";
-  std::unique_ptr<schema::ReduceT> attr(new schema::ReduceT());
+  if (op == nullptr) {
+    MS_LOG(ERROR) << "op is null";
+    return RET_NULL_PTR;
+  }
+  op->primitive = std::make_unique<schema::PrimitiveT>();
+  if (op->primitive == nullptr) {
+    MS_LOG(ERROR) << "op->primitive is null";
+    return RET_NULL_PTR;
+  }
+
+  std::unique_ptr<schema::ReduceT> attr = std::make_unique<schema::ReduceT>();
+  if (attr == nullptr) {
+    MS_LOG(ERROR) << "new op failed";
+    return RET_NULL_PTR;
+  }
+
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto &attribute_name = onnx_node_attr.name();
     if (attribute_name == "axes") {
@@ -45,13 +59,12 @@ STATUS OnnxReduceParser::Parse(const onnx::GraphProto &onnx_graph,
   } else if (type == "ReduceSum") {
     attr->mode = schema::ReduceMode_ReduceSum;
   } else {
-    // MS_LOGE("unsupoort type");
+    MS_LOG(ERROR) << "unsupported type";
+    return RET_ERROR;
   }
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_Reduce;
-    op->primitive->value.value = attr.release();
-  }
+
+  op->primitive->value.type = schema::PrimitiveType_Reduce;
+  op->primitive->value.value = attr.release();
   return RET_OK;
 }
 
@@ -63,4 +76,3 @@ OnnxNodeRegistrar g_onnxReduceSumParser("ReduceSum", new OnnxReduceParser());
 OnnxNodeRegistrar g_onnxReduceSumSquareParser("ReduceSumSquare", new OnnxReduceParser());
 }  // namespace lite
 }  // namespace mindspore
-

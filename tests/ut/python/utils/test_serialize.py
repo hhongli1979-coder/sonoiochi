@@ -31,7 +31,7 @@ from mindspore.nn.optim.momentum import Momentum
 from mindspore.ops import operations as P
 from mindspore.train.callback import _CheckpointManager
 from mindspore.train.serialization import save_checkpoint, load_checkpoint, load_param_into_net, \
-    _exec_save_checkpoint, export, _save_graph
+     export, _save_graph
 from ..ut_filter import non_graph_engine
 
 context.set_context(mode=context.GRAPH_MODE, print_file_path="print/print.pb")
@@ -95,8 +95,8 @@ def test_save_graph():
     os.remove(output_file)
 
 
-def test_save_checkpoint():
-    """ test_save_checkpoint """
+def test_save_checkpoint_for_list():
+    """ test save_checkpoint for list"""
     parameter_list = []
     one_param = {}
     param1 = {}
@@ -203,7 +203,7 @@ def test_load_param_into_net_error_dict():
 def test_load_param_into_net_erro_dict_param():
     net = Net(10)
     net.init_parameters_data()
-    assert net.conv1.weight.default_input.asnumpy()[0][0][0][0] == 0
+    assert net.conv1.weight.data.asnumpy()[0][0][0][0] == 0
 
     parameter_dict = {}
     one_param = ''
@@ -216,7 +216,7 @@ def test_load_param_into_net_has_more_param():
     """ test_load_param_into_net_has_more_param """
     net = Net(10)
     net.init_parameters_data()
-    assert net.conv1.weight.default_input.asnumpy()[0][0][0][0] == 0
+    assert net.conv1.weight.data.asnumpy()[0][0][0][0] == 0
 
     parameter_dict = {}
     one_param = Parameter(Tensor(np.ones(shape=(64, 3, 7, 7)), dtype=mstype.float32),
@@ -226,13 +226,13 @@ def test_load_param_into_net_has_more_param():
                           name="conv1.weight")
     parameter_dict["conv1.w"] = two_param
     load_param_into_net(net, parameter_dict)
-    assert net.conv1.weight.default_input.asnumpy()[0][0][0][0] == 1
+    assert net.conv1.weight.data.asnumpy()[0][0][0][0] == 1
 
 
 def test_load_param_into_net_param_type_and_shape_error():
     net = Net(10)
     net.init_parameters_data()
-    assert net.conv1.weight.default_input.asnumpy()[0][0][0][0] == 0
+    assert net.conv1.weight.data.asnumpy()[0][0][0][0] == 0
 
     parameter_dict = {}
     one_param = Parameter(Tensor(np.ones(shape=(64, 3, 7, 7))), name="conv1.weight")
@@ -244,7 +244,7 @@ def test_load_param_into_net_param_type_and_shape_error():
 def test_load_param_into_net_param_type_error():
     net = Net(10)
     net.init_parameters_data()
-    assert net.conv1.weight.default_input.asnumpy()[0][0][0][0] == 0
+    assert net.conv1.weight.data.asnumpy()[0][0][0][0] == 0
 
     parameter_dict = {}
     one_param = Parameter(Tensor(np.ones(shape=(64, 3, 7, 7)), dtype=mstype.int32),
@@ -257,7 +257,7 @@ def test_load_param_into_net_param_type_error():
 def test_load_param_into_net_param_shape_error():
     net = Net(10)
     net.init_parameters_data()
-    assert net.conv1.weight.default_input.asnumpy()[0][0][0][0] == 0
+    assert net.conv1.weight.data.asnumpy()[0][0][0][0] == 0
 
     parameter_dict = {}
     one_param = Parameter(Tensor(np.ones(shape=(64, 3, 7,)), dtype=mstype.int32),
@@ -270,24 +270,25 @@ def test_load_param_into_net_param_shape_error():
 def test_load_param_into_net():
     net = Net(10)
     net.init_parameters_data()
-    assert net.conv1.weight.default_input.asnumpy()[0][0][0][0] == 0
+    assert net.conv1.weight.data.asnumpy()[0][0][0][0] == 0
 
     parameter_dict = {}
     one_param = Parameter(Tensor(np.ones(shape=(64, 3, 7, 7)), dtype=mstype.float32),
                           name="conv1.weight")
     parameter_dict["conv1.weight"] = one_param
     load_param_into_net(net, parameter_dict)
-    assert net.conv1.weight.default_input.asnumpy()[0][0][0][0] == 1
+    assert net.conv1.weight.data.asnumpy()[0][0][0][0] == 1
 
 
-def test_exec_save_checkpoint():
+def test_save_checkpoint_for_network():
+    """ test save_checkpoint for network"""
     net = Net()
-    loss = SoftmaxCrossEntropyWithLogits(is_grad=False, sparse=True)
+    loss = SoftmaxCrossEntropyWithLogits(sparse=True)
     opt = Momentum(net.trainable_params(), 0.0, 0.9, 0.0001, 1024)
 
     loss_net = WithLossCell(net, loss)
     train_network = TrainOneStepCell(loss_net, opt)
-    _exec_save_checkpoint(train_network, ckpt_file_name="./new_ckpt.ckpt")
+    save_checkpoint(train_network, ckpt_file_name="./new_ckpt.ckpt")
 
     load_checkpoint("new_ckpt.ckpt")
 

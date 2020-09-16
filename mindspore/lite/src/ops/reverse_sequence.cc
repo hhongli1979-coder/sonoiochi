@@ -19,35 +19,35 @@
 namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
-int ReverseSequence::GetSeqAxis() const { return this->primitive->value.AsReverseSequence()->seqAxis; }
-int ReverseSequence::GetBatchAxis() const { return this->primitive->value.AsReverseSequence()->batchAxis; }
-std::vector<int> ReverseSequence::GetSeqLengths() const {
-  return this->primitive->value.AsReverseSequence()->seqLengths;
-}
+int ReverseSequence::GetSeqAxis() const { return this->primitive_->value.AsReverseSequence()->seqAxis; }
+int ReverseSequence::GetBatchAxis() const { return this->primitive_->value.AsReverseSequence()->batchAxis; }
 
-void ReverseSequence::SetSeqAxis(int seq_axis) { this->primitive->value.AsReverseSequence()->seqAxis = seq_axis; }
+void ReverseSequence::SetSeqAxis(int seq_axis) { this->primitive_->value.AsReverseSequence()->seqAxis = seq_axis; }
 void ReverseSequence::SetBatchAxis(int batch_axis) {
-  this->primitive->value.AsReverseSequence()->batchAxis = batch_axis;
-}
-void ReverseSequence::SetSeqLengths(const std::vector<int> &seq_lengths) {
-  this->primitive->value.AsReverseSequence()->seqLengths = seq_lengths;
+  this->primitive_->value.AsReverseSequence()->batchAxis = batch_axis;
 }
 
 #else
 
-int ReverseSequence::GetSeqAxis() const { return this->primitive->value_as_ReverseSequence()->seqAxis(); }
-int ReverseSequence::GetBatchAxis() const { return this->primitive->value_as_ReverseSequence()->batchAxis(); }
-std::vector<int> ReverseSequence::GetSeqLengths() const {
-  auto fb_vector = this->primitive->value_as_ReverseSequence()->seqLengths();
-  return std::vector<int>(fb_vector->begin(), fb_vector->end());
-}
+int ReverseSequence::GetSeqAxis() const { return this->primitive_->value_as_ReverseSequence()->seqAxis(); }
+int ReverseSequence::GetBatchAxis() const { return this->primitive_->value_as_ReverseSequence()->batchAxis(); }
+int ReverseSequence::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) {
+  MS_ASSERT(nullptr != primitive);
+  MS_ASSERT(nullptr != fbb);
 
-void ReverseSequence::SetSeqAxis(int seq_axis) {}
-void ReverseSequence::SetBatchAxis(int batch_axis) {}
-void ReverseSequence::SetSeqLengths(const std::vector<int> &seq_lengths) {}
+  auto attr = primitive->value_as_ReverseSequence();
+  if (attr == nullptr) {
+    MS_LOG(ERROR) << "value_as_ReverseSequence return nullptr";
+    return RET_ERROR;
+  }
+  auto val_offset = schema::CreateReverseSequence(*fbb, attr->seqAxis(), attr->batchAxis());
+  auto prim_offset = schema::CreatePrimitive(*fbb, schema::PrimitiveType_ReverseSequence, val_offset.o);
+  fbb->Finish(prim_offset);
+  return RET_OK;
+}
 #endif
 
-int ReverseSequence::InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) {
+int ReverseSequence::InferShape(std::vector<Tensor *> inputs, std::vector<Tensor *> outputs) {
   auto input = inputs.front();
   auto output = outputs.front();
   MS_ASSERT(input != nullptr);

@@ -14,31 +14,34 @@
  * limitations under the License.
  */
 
+#ifndef LITE_MINDSPORE_LITE_C_OPS_MEAN_H_
+#define LITE_MINDSPORE_LITE_C_OPS_MEAN_H_
+
 #include <vector>
 #include <set>
 #include <cmath>
+#include <memory>
 #include "ir/dtype/type_id.h"
 #include "src/ops/primitive_c.h"
-#ifdef PRIMITIVE_WRITEABLE
-#include "schema/inner/model_generated.h"
-#else
-#include "schema/model_generated.h"
-#endif
-
-#ifndef LITE_MINDSPORE_LITE_C_OPS_MEAN_H_
-#define LITE_MINDSPORE_LITE_C_OPS_MEAN_H_
 
 namespace mindspore {
 namespace lite {
 class Mean : public PrimitiveC {
  public:
-  explicit Mean(OriginPrimitive *primitive) : PrimitiveC(primitive) {}
-
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
-  std::vector<int> GetAxis() const;
-  bool GetKeepDims() const;
+#ifdef PRIMITIVE_WRITEABLE
+  MS_DECLARE_PARENT(Mean, PrimitiveC);
+  Mean() = default;
+  explicit Mean(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
   void SetAxis(const std::vector<int> &axis);
   void SetKeepDims(bool keep_dims);
+#else
+  Mean() = default;
+
+  int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
+#endif
+  int InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Tensor *> outputs_) override;
+  std::vector<int> GetAxis() const;
+  bool GetKeepDims() const;
 };
 }  // namespace lite
 }  // namespace mindspore

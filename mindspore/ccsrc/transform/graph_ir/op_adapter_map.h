@@ -189,8 +189,12 @@ constexpr const char kNameRange[] = "Range";
 constexpr const char kNameSquareSumAll[] = "SquareSumAll";
 constexpr const char kNameAscendQuant[] = "Quant";
 constexpr const char kNameAscendDequant[] = "Dequant";
+constexpr const char kNameCropAndResize[] = "CropAndResize";
 constexpr const char kNameReverseSequence[] = "ReverseSequence";
+constexpr const char kNameEditDistance[] = "EditDistance";
 constexpr const char kNameCase[] = "Case";
+constexpr const char kNameAssert[] = "Assert";
+constexpr const char kNameCTCGreedyDecoder[] = "CTCGreedyDecoder";
 
 class OpAdapterMap {
  public:
@@ -199,7 +203,6 @@ class OpAdapterMap {
  private:
   static std::unordered_map<std::string, OpAdapterDescPtr> adpt_map_;
 };
-
 }  // namespace transform
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_ADAPTER_MAP_H_

@@ -146,6 +146,20 @@ def scale_zp_from_fack_quant_cell(cell, data_type):
     return scale, zp
 
 
+def scale_zp_max_min_from_fack_quant_cell(cell, data_type):
+    """Get calculate quantization params for scale, zero point, max and min from `FakeQuantWithMinMax`."""
+    minq = cell.minq.data.asnumpy()
+    maxq = cell.maxq.data.asnumpy()
+    op = cell.fake_quant_infer
+
+    scale, zp = cal_quantization_params(
+        minq, maxq, data_type,
+        num_bits=op.num_bits,
+        symmetric=op.symmetric,
+        narrow_range=op.narrow_range)
+    return scale, zp, maxq, minq
+
+
 def scale_zp_from_data(op, minq, maxq, data_type):
     r"""
     Get calculate quantization params for scale and zero point.
@@ -172,6 +186,19 @@ def scale_zp_from_data(op, minq, maxq, data_type):
         symmetric=op.symmetric,
         narrow_range=op.narrow_range)
     return scale, zp
+
+
+def scale_zp_max_min_from_data(op, minq, maxq, data_type):
+    """Get calculate quantization params for scale, zero point, max and min."""
+    minq = minq.data.asnumpy()
+    maxq = maxq.data.asnumpy()
+
+    scale, zp = cal_quantization_params(
+        minq, maxq, data_type,
+        num_bits=op.num_bits,
+        symmetric=op.symmetric,
+        narrow_range=op.narrow_range)
+    return scale, zp, maxq, minq
 
 
 def fold_batchnorm(weight, cell_quant):
@@ -250,3 +277,38 @@ def without_fold_batchnorm(weight, cell_quant):
     weight = weight * _gamma / _sigma
     bias = beta - gamma * mean / sigma
     return weight, bias
+
+
+def load_nonquant_param_into_quant_net(quant_model, params_dict, quant_new_params=None):
+    """
+    load fp32 model parameters to quantization model.
+
+    Args:
+        quant_model: quantization model.
+        params_dict: f32 param.
+        quant_new_params:parameters that exist in quantative network but not in unquantative network.
+
+    Returns:
+        None
+    """
+    iterable_dict = {
+        'weight': iter([item for item in params_dict.items() if item[0].endswith('weight')]),
+        'bias': iter([item for item in params_dict.items() if item[0].endswith('bias')]),
+        'gamma': iter([item for item in params_dict.items() if item[0].endswith('gamma')]),
+        'beta': iter([item for item in params_dict.items() if item[0].endswith('beta')]),
+        'moving_mean': iter([item for item in params_dict.items() if item[0].endswith('moving_mean')]),
+        'moving_variance': iter(
+            [item for item in params_dict.items() if item[0].endswith('moving_variance')]),
+        'minq': iter([item for item in params_dict.items() if item[0].endswith('minq')]),
+        'maxq': iter([item for item in params_dict.items() if item[0].endswith('maxq')])
+    }
+    for name, param in quant_model.parameters_and_names():
+        key_name = name.split(".")[-1]
+        if key_name not in iterable_dict.keys():
+            if quant_new_params is not None and key_name in quant_new_params:
+                continue
+            raise ValueError(f"Can't find match parameter in ckpt,param name = {name}")
+        value_param = next(iterable_dict[key_name], None)
+        if value_param is not None:
+            param.set_data(value_param[1].data)
+            print(f'init model param {name} with checkpoint param {value_param[0]}')

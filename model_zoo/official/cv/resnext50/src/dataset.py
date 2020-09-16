@@ -19,11 +19,12 @@ import os
 from mindspore.common import dtype as mstype
 import mindspore.dataset as de
 import mindspore.dataset.transforms.c_transforms as C
-import mindspore.dataset.transforms.vision.c_transforms as V_C
+import mindspore.dataset.vision.c_transforms as V_C
 from PIL import Image, ImageFile
 from src.utils.sampler import DistributedSampler
 
 ImageFile.LOAD_TRUNCATED_IMAGES = True
+
 
 class TxtDataset():
     """
@@ -33,6 +34,7 @@ class TxtDataset():
     Returns:
         de_dataset.
     """
+
     def __init__(self, root, txt_name):
         super(TxtDataset, self).__init__()
         self.imgs = []
@@ -134,19 +136,18 @@ def classification_dataset(data_dir, image_size, per_batch_size, max_epoch, rank
         transform_label = target_transform
 
     if input_mode == 'folder':
-        de_dataset = de.ImageFolderDatasetV2(data_dir, num_parallel_workers=num_parallel_workers,
-                                             shuffle=shuffle, sampler=sampler, class_indexing=class_indexing,
-                                             num_shards=group_size, shard_id=rank)
+        de_dataset = de.ImageFolderDataset(data_dir, num_parallel_workers=num_parallel_workers,
+                                           shuffle=shuffle, sampler=sampler, class_indexing=class_indexing,
+                                           num_shards=group_size, shard_id=rank)
     else:
         dataset = TxtDataset(root, data_dir)
         sampler = DistributedSampler(dataset, rank, group_size, shuffle=shuffle)
         de_dataset = de.GeneratorDataset(dataset, ["image", "label"], sampler=sampler)
-        de_dataset.set_dataset_size(len(sampler))
 
-    de_dataset = de_dataset.map(input_columns="image", num_parallel_workers=num_parallel_workers,
-                                operations=transform_img)
-    de_dataset = de_dataset.map(input_columns="label", num_parallel_workers=num_parallel_workers,
-                                operations=transform_label)
+    de_dataset = de_dataset.map(operations=transform_img, input_columns="image",
+                                num_parallel_workers=num_parallel_workers)
+    de_dataset = de_dataset.map(operations=transform_label, input_columns="label",
+                                num_parallel_workers=num_parallel_workers)
 
     columns_to_project = ["image", "label"]
     de_dataset = de_dataset.project(columns=columns_to_project)

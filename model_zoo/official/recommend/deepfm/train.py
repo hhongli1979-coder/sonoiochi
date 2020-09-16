@@ -16,14 +16,13 @@
 import os
 import sys
 import argparse
-import random
-import numpy as np
 
-from mindspore import context, ParallelMode
+from mindspore import context
+from mindspore.context import ParallelMode
 from mindspore.communication.management import init, get_rank, get_group_size
 from mindspore.train.model import Model
 from mindspore.train.callback import ModelCheckpoint, CheckpointConfig, TimeMonitor
-import mindspore.dataset.engine as de
+from mindspore.common import set_seed
 
 from src.deepfm import ModelBuilder, AUCMetric
 from src.config import DataConfig, ModelConfig, TrainConfig
@@ -34,16 +33,18 @@ sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 parser = argparse.ArgumentParser(description='CTR Prediction')
 parser.add_argument('--dataset_path', type=str, default=None, help='Dataset path')
 parser.add_argument('--ckpt_path', type=str, default=None, help='Checkpoint path')
-parser.add_argument('--eval_file_name', type=str, default="./auc.log", help='eval file path')
-parser.add_argument('--loss_file_name', type=str, default="./loss.log", help='loss file path')
-parser.add_argument('--do_eval', type=bool, default=True, help='Do evaluation or not.')
-parser.add_argument('--device_target', type=str, default="Ascend", help='Ascend, GPU, or CPU')
+parser.add_argument('--eval_file_name', type=str, default="./auc.log",
+                    help='Auc log file path. Default: "./auc.log"')
+parser.add_argument('--loss_file_name', type=str, default="./loss.log",
+                    help='Loss log file path. Default: "./loss.log"')
+parser.add_argument('--do_eval', type=str, default='True',
+                    help='Do evaluation or not, only support "True" or "False". Default: "True"')
+parser.add_argument('--device_target', type=str, default="Ascend", help='Ascend or GPU. Default: Ascend')
 args_opt, _ = parser.parse_known_args()
+args_opt.do_eval = args_opt.do_eval == 'True'
 rank_size = int(os.environ.get("RANK_SIZE", 1))
 
-random.seed(1)
-np.random.seed(1)
-de.config.set_seed(1)
+set_seed(1)
 
 if __name__ == '__main__':
     data_config = DataConfig()
@@ -55,23 +56,29 @@ if __name__ == '__main__':
             device_id = int(os.getenv('DEVICE_ID'))
             context.set_context(mode=context.GRAPH_MODE, device_target=args_opt.device_target, device_id=device_id)
             context.reset_auto_parallel_context()
-            context.set_auto_parallel_context(parallel_mode=ParallelMode.DATA_PARALLEL, mirror_mean=True)
+            context.set_auto_parallel_context(parallel_mode=ParallelMode.DATA_PARALLEL, gradients_mean=True)
             init()
             rank_id = int(os.environ.get('RANK_ID'))
         elif args_opt.device_target == "GPU":
-            init("nccl")
+            init()
             context.set_context(mode=context.GRAPH_MODE, device_target=args_opt.device_target)
             context.reset_auto_parallel_context()
             context.set_auto_parallel_context(device_num=get_group_size(),
                                               parallel_mode=ParallelMode.DATA_PARALLEL,
-                                              mirror_mean=True)
+                                              gradients_mean=True)
             rank_id = get_rank()
         else:
             print("Unsupported device_target ", args_opt.device_target)
             exit()
     else:
-        device_id = int(os.getenv('DEVICE_ID'))
-        context.set_context(mode=context.GRAPH_MODE, device_target=args_opt.device_target, device_id=device_id)
+        if args_opt.device_target == "Ascend":
+            device_id = int(os.getenv('DEVICE_ID'))
+            context.set_context(mode=context.GRAPH_MODE, device_target=args_opt.device_target, device_id=device_id)
+        elif args_opt.device_target == "GPU":
+            context.set_context(mode=context.GRAPH_MODE, device_target=args_opt.device_target)
+        else:
+            print("Unsupported device_target ", args_opt.device_target)
+            exit()
         rank_size = None
         rank_id = None
 
@@ -82,6 +89,8 @@ if __name__ == '__main__':
                               data_type=DataType(data_config.data_format),
                               rank_size=rank_size,
                               rank_id=rank_id)
+
+    steps_size = ds_train.get_dataset_size()
 
     model_builder = ModelBuilder(ModelConfig, TrainConfig)
     train_net, eval_net = model_builder.get_train_eval_net()
@@ -95,8 +104,13 @@ if __name__ == '__main__':
     if train_config.save_checkpoint:
         if rank_size:
             train_config.ckpt_file_name_prefix = train_config.ckpt_file_name_prefix + str(get_rank())
-        config_ck = CheckpointConfig(save_checkpoint_steps=train_config.save_checkpoint_steps,
-                                     keep_checkpoint_max=train_config.keep_checkpoint_max)
+            args_opt.ckpt_path = os.path.join(args_opt.ckpt_path, 'ckpt_' + str(get_rank()) + '/')
+        if args_opt.device_target == "GPU":
+            config_ck = CheckpointConfig(save_checkpoint_steps=steps_size,
+                                         keep_checkpoint_max=train_config.keep_checkpoint_max)
+        else:
+            config_ck = CheckpointConfig(save_checkpoint_steps=train_config.save_checkpoint_steps,
+                                         keep_checkpoint_max=train_config.keep_checkpoint_max)
         ckpt_cb = ModelCheckpoint(prefix=train_config.ckpt_file_name_prefix,
                                   directory=args_opt.ckpt_path,
                                   config=config_ck)

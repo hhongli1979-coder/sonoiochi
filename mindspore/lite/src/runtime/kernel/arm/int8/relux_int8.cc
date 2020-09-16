@@ -28,8 +28,8 @@ using mindspore::schema::ActivationType_RELU;
 
 namespace mindspore::kernel {
 int ReluXInt8CPUKernel::Init() {
-  lite::tensor::Tensor *input = in_tensors_.at(0);
-  lite::tensor::Tensor *output = out_tensors_.at(0);
+  lite::Tensor *input = in_tensors_.at(0);
+  lite::Tensor *output = out_tensors_.at(0);
   MS_ASSERT(input);
   MS_ASSERT(output);
 
@@ -47,8 +47,8 @@ int ReluXInt8CPUKernel::Init() {
 int ReluXInt8CPUKernel::ReSize() { return RET_OK; }
 
 int ReluXInt8CPUKernel::DoActivation(int task_id) {
-  auto input_addr = reinterpret_cast<int8_t *>(in_tensors_.at(0)->Data());
-  auto output_addr = reinterpret_cast<int8_t *>(out_tensors_.at(0)->Data());
+  auto input_addr = reinterpret_cast<int8_t *>(in_tensors_.at(0)->MutableData());
+  auto output_addr = reinterpret_cast<int8_t *>(out_tensors_.at(0)->MutableData());
   auto length = in_tensors_.at(0)->ElementsNum();
 
   int stride = UP_DIV(length, op_parameter_->thread_num_);
@@ -58,7 +58,7 @@ int ReluXInt8CPUKernel::DoActivation(int task_id) {
   return RET_OK;
 }
 
-int ReluXInt8Run(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+int ReluXInt8Run(void *cdata, int task_id) {
   auto activation_kernel = reinterpret_cast<ReluXInt8CPUKernel *>(cdata);
   auto error_code = activation_kernel->DoActivation(task_id);
   if (error_code != RET_OK) {
@@ -74,7 +74,7 @@ int ReluXInt8CPUKernel::Run() {
     MS_LOG(ERROR) << "Prepare fail!ret: " << ret;
     return ret;
   }
-  int error_code = LiteBackendParallelLaunch(ReluXInt8Run, this, op_parameter_->thread_num_);
+  int error_code = ParallelLaunch(THREAD_POOL_DEFAULT, ReluXInt8Run, this, op_parameter_->thread_num_);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "ReluXInt8Run function error error_code[" << error_code << "]";
     return RET_ERROR;

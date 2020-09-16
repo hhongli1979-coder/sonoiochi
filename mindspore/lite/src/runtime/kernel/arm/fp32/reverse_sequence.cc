@@ -45,7 +45,7 @@ int ReverseSequenceCPUKernel::CalcCountPreAxis(const std::vector<int> shape, int
 }
 int ReverseSequenceCPUKernel::CalcCountAfterAxis(const std::vector<int> shape, int axis) {
   int count = 1;
-  for (int i = axis + 1; i < shape.size(); ++i) {
+  for (size_t i = axis + 1; i < shape.size(); ++i) {
     count *= shape[i];
   }
   return count;
@@ -53,10 +53,8 @@ int ReverseSequenceCPUKernel::CalcCountAfterAxis(const std::vector<int> shape, i
 
 int ReverseSequenceCPUKernel::ReSize() {
   auto input0 = in_tensors_.at(0);
-  auto input1 = in_tensors_.at(1);
   auto output = out_tensors_.at(0);
   MS_ASSERT(input0 != nullptr);
-  MS_ASSERT(input1 != nullptr);
   MS_ASSERT(output != nullptr);
 
   auto para = reinterpret_cast<ReverseSequenceParameter *>(op_parameter_);
@@ -94,15 +92,17 @@ int ReverseSequenceCPUKernel::Run() {
     MS_LOG(ERROR) << "Prepare fail!ret: " << ret;
     return ret;
   }
-  float *input0 = reinterpret_cast<float *>(in_tensors_.at(0)->Data());
-  int *input1 = reinterpret_cast<int *>(in_tensors_.at(1)->Data());
-  float *output = reinterpret_cast<float *>(out_tensors_.at(0)->Data());
-  ReverseSequence(input0, input1, output, reinterpret_cast<ReverseSequenceParameter *>(op_parameter_));
+  float *input0 = reinterpret_cast<float *>(in_tensors_.at(0)->MutableData());
+  void *input1 = in_tensors_.at(1)->MutableData();
+  float *output = reinterpret_cast<float *>(out_tensors_.at(0)->MutableData());
+  ReverseSequenceParameter *param = reinterpret_cast<ReverseSequenceParameter *>(op_parameter_);
+  param->is_seq_length_int32_ = in_tensors_.at(1)->data_type() == kNumberTypeInt32;
+  ReverseSequence(input0, input1, output, param);
   return RET_OK;
 }
 
-kernel::LiteKernel *CpuReverseSequenceFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                                        const std::vector<lite::tensor::Tensor *> &outputs,
+kernel::LiteKernel *CpuReverseSequenceFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                                        const std::vector<lite::Tensor *> &outputs,
                                                         OpParameter *parameter, const lite::Context *ctx,
                                                         const KernelKey &desc,
                                                         const mindspore::lite::PrimitiveC *primitive) {

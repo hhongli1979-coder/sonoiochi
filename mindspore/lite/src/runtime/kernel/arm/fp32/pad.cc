@@ -14,12 +14,11 @@
  * limitations under the License.
  */
 
-#include <vector>
-#include "schema/model_generated.h"
 #include "src/kernel_registry.h"
+#include "schema/model_generated.h"
 #include "src/runtime/kernel/arm/fp32/pad.h"
 #include "include/errorcode.h"
-#include "src/runtime/kernel/arm/nnacl/errorcode.h"
+#include "nnacl/errorcode.h"
 #include "src/runtime/runtime_api.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
@@ -62,14 +61,14 @@ int PadCPUKernel::ReSize() {
     return RET_ERROR;
   }
 
-  for (int i = 0; i < rank; i++) {
+  for (size_t i = 0; i < rank; i++) {
     in_[DEFAULT_PAD_NDIMS - rank + i] = input->shape()[i];
     out_[DEFAULT_PAD_NDIMS - rank + i] = output->shape()[i];
   }
   return RET_OK;
 }
 
-int PadImpl(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+int PadImpl(void *cdata, int task_id) {
   auto padKernel = reinterpret_cast<PadCPUKernel *>(cdata);
   int error_code = padKernel->RunImpl(task_id);
   if (error_code != NNACL_OK) {
@@ -83,8 +82,8 @@ int PadCPUKernel::RunImpl(int task_id) {
   auto input = in_tensors_.at(0);
   auto output = out_tensors_.at(0);
 
-  auto input_data = reinterpret_cast<float *>(input->Data());
-  auto output_data = reinterpret_cast<float *>(output->Data());
+  auto input_data = reinterpret_cast<float *>(input->MutableData());
+  auto output_data = reinterpret_cast<float *>(output->MutableData());
 
   Pad(input_data, output_data, in_, out_, pad_param_->paddings_, task_id, context_->thread_num_);
 
@@ -98,13 +97,12 @@ int PadCPUKernel::Run() {
     return prepare_ret;
   }
   auto output = out_tensors_.at(0);
-  int output_size = output->DataSize();
+  int output_size = output->ElementsNum();
 
-  auto output_data = reinterpret_cast<float *>(output->Data());
-  // todo parallel memset to save time
+  auto output_data = reinterpret_cast<float *>(output->MutableData());
   memset(output_data, 0, output_size * sizeof(float));
 
-  int error_code = LiteBackendParallelLaunch(PadImpl, this, context_->thread_num_);
+  int error_code = ParallelLaunch(THREAD_POOL_DEFAULT, PadImpl, this, context_->thread_num_);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "Pad run error, error_code[" << error_code << "]";
     return RET_ERROR;

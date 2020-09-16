@@ -14,34 +14,37 @@
  * limitations under the License.
  */
 
+#ifndef MINDSPORE_LITE_SRC_OPS_POWER_GRAD_H_
+#define MINDSPORE_LITE_SRC_OPS_POWER_GRAD_H_
+
 #include <vector>
 #include <set>
 #include <cmath>
 #include "ir/dtype/type_id.h"
 #include "src/ops/primitive_c.h"
-#ifdef PRIMITIVE_WRITEABLE
-#include "schema/inner/model_generated.h"
-#else
-#include "schema/model_generated.h"
-#endif
-
-#ifndef LITE_MINDSPORE_LITE_C_OPS_POWER_GRAD_H_
-#define LITE_MINDSPORE_LITE_C_OPS_POWER_GRAD_H_
 
 namespace mindspore {
 namespace lite {
 class PowerGrad : public PrimitiveC {
  public:
-  explicit PowerGrad(OriginPrimitive *primitive) : PrimitiveC(primitive) {}
-
-  float GetPower() const;
-  float GetScale() const;
-  float GetShift() const;
+#ifdef PRIMITIVE_WRITEABLE
+  MS_DECLARE_PARENT(PowerGrad, PrimitiveC);
+  PowerGrad() = default;
+  explicit PowerGrad(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
   void SetPower(float power);
   void SetScale(float scale);
   void SetShift(float shift);
+  int UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) override;
+#else
+  PowerGrad() = default;
+
+  int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
+#endif
+  float GetPower() const;
+  float GetScale() const;
+  float GetShift() const;
 };
 }  // namespace lite
 }  // namespace mindspore
 
-#endif  // LITE_MINDSPORE_LITE_C_OPS_POWER_GRAD_H_
+#endif  // MINDSPORE_LITE_SRC_OPS_POWER_GRAD_H_

@@ -14,27 +14,31 @@
  * limitations under the License.
  */
 
+#ifndef LITE_MINDSPORE_LITE_C_OPS_ARITHMETIC_H_
+#define LITE_MINDSPORE_LITE_C_OPS_ARITHMETIC_H_
+
 #include <vector>
 #include <set>
 #include <cmath>
 #include "ir/dtype/type_id.h"
 #include "src/ops/primitive_c.h"
-#ifdef PRIMITIVE_WRITEABLE
-#include "schema/inner/model_generated.h"
-#else
-#include "schema/model_generated.h"
-#endif
-
-#ifndef LITE_MINDSPORE_LITE_C_OPS_ARITHMETIC_H_
-#define LITE_MINDSPORE_LITE_C_OPS_ARITHMETIC_H_
 
 namespace mindspore {
 namespace lite {
 class Arithmetic : public PrimitiveC {
  public:
-  explicit Arithmetic(OriginPrimitive *primitive) : PrimitiveC(primitive) {}
-
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
+#ifdef PRIMITIVE_WRITEABLE
+  MS_DECLARE_PARENT(Arithmetic, PrimitiveC);
+  Arithmetic() = default;
+  explicit Arithmetic(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
+#else
+  //  explicit Arithmetic(schema::Primitive *primitive) : PrimitiveC(primitive) {}
+  Arithmetic() = default;
+  int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override {
+    return RET_ERROR;
+  }
+#endif
+  int InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Tensor *> outputs_) override;
   bool Broadcasting() { return this->broadcasting_; }
   int NDims() { return this->ndim_; }
   std::vector<int> InShape0() { return this->in_shape0_; }

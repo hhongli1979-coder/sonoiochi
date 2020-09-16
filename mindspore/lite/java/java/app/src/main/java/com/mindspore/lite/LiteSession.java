@@ -22,7 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import com.mindspore.lite.context.Context;
+import com.mindspore.lite.config.MSConfig;
 
 public class LiteSession {
     static {
@@ -31,12 +31,12 @@ public class LiteSession {
 
     private long sessionPtr;
 
-    LiteSession() {
+    public LiteSession() {
         this.sessionPtr = 0;
     }
 
-    public boolean init(Context context) {
-        this.sessionPtr = createSession(context.getContextPtr());
+    public boolean init(MSConfig config) {
+        this.sessionPtr = createSession(config.getMSConfigPtr());
         return this.sessionPtr != 0;
     }
 
@@ -76,25 +76,8 @@ public class LiteSession {
         return tensors;
     }
 
-    public Map<String, List<MSTensor>> getOutputs() {
-        Map<String, List<Long>> ret = this.getOutputs(this.sessionPtr);
-        Map<String, List<MSTensor>> tensorMap = new HashMap<>();
-        Set<Map.Entry<String, List<Long>>> entrySet = ret.entrySet();
-        for (Map.Entry<String, List<Long>> entry : entrySet) {
-            String name = entry.getKey();
-            List<Long> msTensorAddrs = entry.getValue();
-            ArrayList<MSTensor> msTensors = new ArrayList<>();
-            for (Long msTensorAddr : msTensorAddrs) {
-                MSTensor msTensor = new MSTensor(msTensorAddr);
-                msTensors.add(msTensor);
-            }
-            tensorMap.put(name, msTensors);
-        }
-        return tensorMap;
-    }
-
-    public List<MSTensor> getOutputsByName(String nodeName) {
-        List<Long> ret = this.getOutputsByName(this.sessionPtr, nodeName);
+    public List<MSTensor> getOutputsByNodeName(String nodeName) {
+        List<Long> ret = this.getOutputsByNodeName(this.sessionPtr, nodeName);
         ArrayList<MSTensor> tensors = new ArrayList<>();
         for (Long msTensorAddr : ret) {
             MSTensor msTensor = new MSTensor(msTensorAddr);
@@ -103,12 +86,33 @@ public class LiteSession {
         return tensors;
     }
 
+    public Map<String, MSTensor> getOutputMapByTensor() {
+        Map<String, Long> ret = this.getOutputMapByTensor(this.sessionPtr);
+        Map<String, MSTensor> tensorMap = new HashMap<>();
+        Set<Map.Entry<String, Long>> entrySet = ret.entrySet();
+        for (Map.Entry<String, Long> entry : entrySet) {
+            String name = entry.getKey();
+            Long msTensorAddr = entry.getValue();
+            tensorMap.put(name, new MSTensor(msTensorAddr));
+        }
+        return tensorMap;
+    }
+
+    public List<String> getOutputTensorNames() {
+        return getOutputTensorNames(this.sessionPtr);
+    }
+
+    public MSTensor getOutputByTensorName(String tensorName) {
+        Long tensor_addr = getOutputByTensorName(this.sessionPtr, tensorName);
+        return new MSTensor(tensor_addr);
+    }
+
     public void free() {
         this.free(this.sessionPtr);
         this.sessionPtr = 0;
     }
 
-    private native long createSession(long contextPtr);
+    private native long createSession(long msConfigPtr);
 
     private native boolean compileGraph(long sessionPtr, long modelPtr);
 
@@ -120,9 +124,13 @@ public class LiteSession {
 
     private native List<Long> getInputsByName(long sessionPtr, String nodeName);
 
-    private native Map<String, List<Long>> getOutputs(long sessionPtr);
+    private native List<Long> getOutputsByNodeName(long sessionPtr, String nodeName);
 
-    private native List<Long> getOutputsByName(long sessionPtr, String nodeName);
+    private native Map<String, Long> getOutputMapByTensor(long sessionPtr);
+
+    private native List<String> getOutputTensorNames(long sessionPtr);
+
+    private native Long getOutputByTensorName(long sessionPtr, String tensorName);
 
     private native void free(long sessionPtr);
 }

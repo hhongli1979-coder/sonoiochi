@@ -14,33 +14,34 @@
  * limitations under the License.
  */
 
+#ifndef LITE_MINDSPORE_LITE_C_OPS_REVERSE_SEQUENCE_H_
+#define LITE_MINDSPORE_LITE_C_OPS_REVERSE_SEQUENCE_H_
+
 #include <vector>
 #include <set>
 #include <cmath>
+#include <memory>
 #include "ir/dtype/type_id.h"
 #include "src/ops/primitive_c.h"
-#ifdef PRIMITIVE_WRITEABLE
-#include "schema/inner/model_generated.h"
-#else
-#include "schema/model_generated.h"
-#endif
-
-#ifndef LITE_MINDSPORE_LITE_C_OPS_REVERSE_SEQUENCE_H_
-#define LITE_MINDSPORE_LITE_C_OPS_REVERSE_SEQUENCE_H_
 
 namespace mindspore {
 namespace lite {
 class ReverseSequence : public PrimitiveC {
  public:
-  explicit ReverseSequence(OriginPrimitive *primitive) : PrimitiveC(primitive) {}
-
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
-  int GetSeqAxis() const;
-  int GetBatchAxis() const;
-  std::vector<int> GetSeqLengths() const;
+#ifdef PRIMITIVE_WRITEABLE
+  MS_DECLARE_PARENT(ReverseSequence, PrimitiveC);
+  ReverseSequence() = default;
+  explicit ReverseSequence(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
   void SetSeqAxis(int seq_axis);
   void SetBatchAxis(int batch_axis);
-  void SetSeqLengths(const std::vector<int> &seq_lengths);
+#else
+  ReverseSequence() = default;
+
+  int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
+#endif
+  int InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Tensor *> outputs_) override;
+  int GetSeqAxis() const;
+  int GetBatchAxis() const;
 };
 }  // namespace lite
 }  // namespace mindspore

@@ -19,28 +19,44 @@
 namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
-long Crop::GetAxis() const { return this->primitive->value.AsCrop()->axis; }
-std::vector<long> Crop::GetOffsets() const { return this->primitive->value.AsCrop()->offsets; }
+int64_t Crop::GetAxis() const { return this->primitive_->value.AsCrop()->axis; }
+std::vector<int64_t> Crop::GetOffsets() const { return this->primitive_->value.AsCrop()->offsets; }
 
-void Crop::SetAxis(long axis) { this->primitive->value.AsCrop()->axis = axis; }
-void Crop::SetOffsets(const std::vector<long> &offsets) { this->primitive->value.AsCrop()->offsets = offsets; }
+void Crop::SetAxis(int64_t axis) { this->primitive_->value.AsCrop()->axis = axis; }
+void Crop::SetOffsets(const std::vector<int64_t> &offsets) { this->primitive_->value.AsCrop()->offsets = offsets; }
 
 #else
-
-long Crop::GetAxis() const { return this->primitive->value_as_Crop()->axis(); }
-std::vector<long> Crop::GetOffsets() const {
-  auto fb_vector = this->primitive->value_as_Crop()->offsets();
-  return std::vector<long>(fb_vector->begin(), fb_vector->end());
+int Crop::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) {
+  MS_ASSERT(nullptr != primitive);
+  MS_ASSERT(nullptr != fbb);
+  auto attr = primitive->value_as_Crop();
+  if (attr == nullptr) {
+    MS_LOG(ERROR) << "value_as_Crop return nullptr";
+    return RET_ERROR;
+  }
+  std::vector<int64_t> offsets;
+  if (attr->offsets() != nullptr) {
+    for (int i = 0; i < static_cast<int>(attr->offsets()->size()); i++) {
+      offsets.push_back(attr->offsets()->data()[i]);
+    }
+  }
+  auto val_offset = schema::CreateCropDirect(*fbb, attr->axis(), &offsets);
+  auto prim_offset = schema::CreatePrimitive(*fbb, schema::PrimitiveType_Crop, val_offset.o);
+  fbb->Finish(prim_offset);
+  return RET_OK;
+}
+int64_t Crop::GetAxis() const { return this->primitive_->value_as_Crop()->axis(); }
+std::vector<int64_t> Crop::GetOffsets() const {
+  auto fb_vector = this->primitive_->value_as_Crop()->offsets();
+  return std::vector<int64_t>(fb_vector->begin(), fb_vector->end());
 }
 
-void Crop::SetAxis(long axis) {}
-void Crop::SetOffsets(const std::vector<long> &offsets) {}
 #endif
 namespace {
 constexpr int kCropOutputNum = 1;
 constexpr int kCropInputNum = 2;
 }  // namespace
-int Crop::InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) {
+int Crop::InferShape(std::vector<Tensor *> inputs, std::vector<Tensor *> outputs) {
   if (outputs.size() != kCropOutputNum || inputs.size() != kCropInputNum) {
     MS_LOG(ERROR) << "Invalid output/input size! output size: " << outputs.size() << ",input size: " << inputs.size();
     return RET_PARAM_INVALID;

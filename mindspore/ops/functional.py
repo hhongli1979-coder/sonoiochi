@@ -21,14 +21,13 @@ from mindspore.common._register_for_tensor import tensor_operator_registry
 from .primitive import Primitive
 from . import operations as P
 from .operations import _grad_ops
-from .._extends import builtin_operations as BP
 
 typeof = Primitive('typeof')
 hastype = Primitive('hastype')
 cast = P.Cast()
 dtype = P.DType()
 isconstant = Primitive('is_constant')
-isconstant.set_is_const_value(True)
+isconstant.set_const_prim(True)
 
 issubclass_ = P.IsSubClass()
 isinstance_ = P.IsInstance()
@@ -63,6 +62,7 @@ check_bprop = P.CheckBprop()
 equal = P.Equal()
 not_equal = P.NotEqual()
 assign_sub = P.AssignSub()
+assign_add = P.AssignAdd()
 assign = P.Assign()
 square = P.Square()
 sqrt = P.Sqrt()
@@ -82,6 +82,7 @@ pack = P.Pack()
 partial = P.Partial()
 # depend: mount a node to another node
 depend = P.Depend()
+identity = P.identity()
 
 tuple_setitem = Primitive('tuple_setitem')
 tuple_getitem = Primitive('tuple_getitem')
@@ -122,6 +123,7 @@ string_concat = Primitive('string_concat')
 bool_not = Primitive("bool_not")
 bool_or = Primitive("bool_or")
 bool_and = Primitive("bool_and")
+bool_eq = Primitive("bool_eq")
 logical_and = P.LogicalAnd()
 logical_or = P.LogicalOr()
 logical_not = P.LogicalNot()
@@ -135,7 +137,6 @@ broadcast_gradient_args = Primitive('BroadcastGradientArgs')
 dot = Primitive('dot')
 array_reduce = Primitive('array_reduce')
 zeros_like = P.ZerosLike()
-identity = Primitive('identity')
 distribute = Primitive('distribute')
 embed = Primitive('embed')
 ref_to_embed = _grad_ops.RefToEmbed()
@@ -181,5 +182,6 @@ tensor_operator_registry.register('__gt__', tensor_gt)
 tensor_operator_registry.register('__ge__', tensor_ge)
 tensor_operator_registry.register('shape', shape)
 # support GE backend for no compare operators
-tensor_operator_registry.register('vm_compare', BP.vm_compare)
 tensor_operator_registry.register('cast', cast)
+
+__all__ = [name for name in dir() if name[0] != "_"]

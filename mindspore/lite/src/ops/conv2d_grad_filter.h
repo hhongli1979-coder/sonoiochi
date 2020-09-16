@@ -14,43 +14,25 @@
  * limitations under the License.
  */
 
+#ifndef MINDSPORE_LITE_SRC_OPS_CONV2D_GRAD_FILTER_H_
+#define MINDSPORE_LITE_SRC_OPS_CONV2D_GRAD_FILTER_H_
+
 #include <vector>
 #include <set>
 #include <cmath>
+#include <memory>
+#include <string>
 #include "ir/dtype/type_id.h"
 #include "src/ops/primitive_c.h"
-#ifdef PRIMITIVE_WRITEABLE
-#include "schema/inner/model_generated.h"
-#else
-#include "schema/model_generated.h"
-#endif
-
-#ifndef LITE_MINDSPORE_LITE_C_OPS_CONV2_D_GRAD_FILTER_H_
-#define LITE_MINDSPORE_LITE_C_OPS_CONV2_D_GRAD_FILTER_H_
 
 namespace mindspore {
 namespace lite {
 class Conv2DGradFilter : public PrimitiveC {
  public:
-  explicit Conv2DGradFilter(OriginPrimitive *primitive) : PrimitiveC(primitive) {}
-
-  int GetFormat() const;
-  int GetGroup() const;
-  int GetChannelIn() const;
-  int GetChannelOut() const;
-  int GetKernelW() const;
-  int GetKernelH() const;
-  int GetStrideW() const;
-  int GetStrideH() const;
-  int GetPadMode() const;
-  int GetPadUp() const;
-  int GetPadDown() const;
-  int GetPadLeft() const;
-  int GetPadRight() const;
-  int GetDilateW() const;
-  int GetDilateH() const;
-  bool GetHasBias() const;
-  int GetActivationType() const;
+#ifdef PRIMITIVE_WRITEABLE
+  MS_DECLARE_PARENT(Conv2DGradFilter, PrimitiveC);
+  Conv2DGradFilter() = default;
+  explicit Conv2DGradFilter(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
   void SetFormat(int format);
   void SetGroup(int group);
   void SetChannelIn(int channel_in);
@@ -68,8 +50,32 @@ class Conv2DGradFilter : public PrimitiveC {
   void SetDilateH(int dilate_h);
   void SetHasBias(bool has_bias);
   void SetActivationType(int activation_type);
+  int UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) override;
+#else
+  Conv2DGradFilter() = default;
+
+  int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
+#endif
+  int InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Tensor *> outputs_) override;
+  int GetFormat() const;
+  int GetGroup() const;
+  int GetChannelIn() const;
+  int GetChannelOut() const;
+  int GetKernelW() const;
+  int GetKernelH() const;
+  int GetStrideW() const;
+  int GetStrideH() const;
+  int GetPadMode() const;
+  int GetPadUp() const;
+  int GetPadDown() const;
+  int GetPadLeft() const;
+  int GetPadRight() const;
+  int GetDilateW() const;
+  int GetDilateH() const;
+  bool GetHasBias() const;
+  int GetActivationType() const;
 };
 }  // namespace lite
 }  // namespace mindspore
 
-#endif  // LITE_MINDSPORE_LITE_C_OPS_CONV2_D_GRAD_FILTER_H_
+#endif  // MINDSPORE_LITE_SRC_OPS_CONV2D_GRAD_FILTER_H_

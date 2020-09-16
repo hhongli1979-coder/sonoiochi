@@ -19,46 +19,57 @@
 namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
-std::vector<int> SparseToDense::GetOutputShape() const { return this->primitive->value.AsSparseToDense()->outputShape; }
-std::vector<int> SparseToDense::GetSparseValue() const { return this->primitive->value.AsSparseToDense()->sparseValue; }
-std::vector<int> SparseToDense::GetDefaultValue() const {
-  return this->primitive->value.AsSparseToDense()->defaultValue;
-}
-bool SparseToDense::GetValidateIndices() const { return this->primitive->value.AsSparseToDense()->validateIndices; }
+bool SparseToDense::GetValidateIndices() const { return this->primitive_->value.AsSparseToDense()->validateIndices; }
 
-void SparseToDense::SetOutputShape(const std::vector<int> &output_shape) {
-  this->primitive->value.AsSparseToDense()->outputShape = output_shape;
-}
-void SparseToDense::SetSparseValue(const std::vector<int> &sparse_value) {
-  this->primitive->value.AsSparseToDense()->sparseValue = sparse_value;
-}
-void SparseToDense::SetDefaultValue(const std::vector<int> &default_value) {
-  this->primitive->value.AsSparseToDense()->defaultValue = default_value;
-}
 void SparseToDense::SetValidateIndices(bool validate_indices) {
-  this->primitive->value.AsSparseToDense()->validateIndices = validate_indices;
+  this->primitive_->value.AsSparseToDense()->validateIndices = validate_indices;
 }
 
 #else
 
-std::vector<int> SparseToDense::GetOutputShape() const {
-  auto fb_vector = this->primitive->value_as_SparseToDense()->outputShape();
-  return std::vector<int>(fb_vector->begin(), fb_vector->end());
+bool SparseToDense::GetValidateIndices() const { return this->primitive_->value_as_SparseToDense()->validateIndices(); }
+int SparseToDense::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) {
+  MS_ASSERT(nullptr != primitive);
+  MS_ASSERT(nullptr != fbb);
+  auto attr = primitive->value_as_SparseToDense();
+  if (attr == nullptr) {
+    MS_LOG(ERROR) << "value_as_SparseToDense return nullptr";
+    return RET_ERROR;
+  }
+  auto val_offset = schema::CreateSparseToDense(*fbb, attr->validateIndices());
+  auto prim_offset = schema::CreatePrimitive(*fbb, schema::PrimitiveType_SparseToDense, val_offset.o);
+  fbb->Finish(prim_offset);
+  return RET_OK;
 }
-std::vector<int> SparseToDense::GetSparseValue() const {
-  auto fb_vector = this->primitive->value_as_SparseToDense()->sparseValue();
-  return std::vector<int>(fb_vector->begin(), fb_vector->end());
-}
-std::vector<int> SparseToDense::GetDefaultValue() const {
-  auto fb_vector = this->primitive->value_as_SparseToDense()->defaultValue();
-  return std::vector<int>(fb_vector->begin(), fb_vector->end());
-}
-bool SparseToDense::GetValidateIndices() const { return this->primitive->value_as_SparseToDense()->validateIndices(); }
-
-void SparseToDense::SetOutputShape(const std::vector<int> &output_shape) {}
-void SparseToDense::SetSparseValue(const std::vector<int> &sparse_value) {}
-void SparseToDense::SetDefaultValue(const std::vector<int> &default_value) {}
-void SparseToDense::SetValidateIndices(bool validate_indices) {}
 #endif
+
+int SparseToDense::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outputs_) {
+  MS_ASSERT(this->primitive_ != nullptr);
+  MS_ASSERT(output_shape != nullptr);
+  auto output = outputs_.front();
+  if (output == nullptr) {
+    MS_LOG(ERROR) << "output null pointer dereferencing.";
+    return RET_ERROR;
+  }
+  auto input2 = inputs_.at(2);
+  outputs_[0]->set_data_type(input2->data_type());
+  outputs_[0]->SetFormat(input2->GetFormat());
+
+  if (!GetInferFlag()) {
+    return RET_OK;
+  }
+  if (this->primitive_ == nullptr) {
+    return RET_NULL_PTR;
+  }
+
+  auto input1 = inputs_.at(1);
+  int *input1_data = reinterpret_cast<int *>(input1->MutableData());
+  std::vector<int> output_shape;
+  for (int i = 0; i < input1->ElementsNum(); i++) {
+    output_shape.push_back(input1_data[i]);
+  }
+  outputs_[0]->set_shape(output_shape);
+  return RET_OK;
+}
 }  // namespace lite
 }  // namespace mindspore

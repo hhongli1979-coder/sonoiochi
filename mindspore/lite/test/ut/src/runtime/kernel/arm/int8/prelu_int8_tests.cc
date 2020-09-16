@@ -15,12 +15,13 @@
  */
 
 #include <iostream>
+#include "schema/inner/model_generated.h"
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
-#include "mindspore/lite/src/runtime/kernel/arm/nnacl/prelu_parameter.h"
+#include "mindspore/lite/nnacl/quantization/quantize.h"
 #include "mindspore/lite/src/kernel_registry.h"
 #include "mindspore/lite/src/lite_kernel.h"
-#include "mindspore/lite/src/ir/tensor.h"
+#include "mindspore/lite/src/tensor.h"
 
 namespace mindspore {
 
@@ -38,40 +39,40 @@ TEST_F(TestPreluInt8, prelu_1) {
   const int output_size = 8;
   int8_t output[8];
   std::vector<int> output_shape = {8};
-  lite::tensor::QuantArg input_quant_arg;
+  lite::QuantArg input_quant_arg;
   input_quant_arg.scale = 1.0;
   input_quant_arg.zeroPoint = 0;
-  lite::tensor::QuantArg output_quant_arg;
+  lite::QuantArg output_quant_arg;
   output_quant_arg.scale = 1.0;
   output_quant_arg.zeroPoint = 0;
 
-  lite::tensor::Tensor *input_tensor1 = new lite::tensor::Tensor;
+  lite::Tensor *input_tensor1 = new lite::Tensor;
   TypeId tid_int8 = kNumberTypeInt8;
   input_tensor1->SetData(input1.data());
   input_tensor1->set_shape(shape1);
   input_tensor1->AddQuantParam(input_quant_arg);
   input_tensor1->set_data_type(tid_int8);
 
-  std::vector<lite::tensor::Tensor *> inputs_tensor(1);
+  std::vector<lite::Tensor *> inputs_tensor(1);
   inputs_tensor[0] = input_tensor1;
 
-  std::vector<lite::tensor::Tensor *> outputs_tensor(1);
-  lite::tensor::Tensor *output0_tensor = new lite::tensor::Tensor;
+  std::vector<lite::Tensor *> outputs_tensor(1);
+  lite::Tensor *output0_tensor = new lite::Tensor;
   output0_tensor->SetData(output);
   output0_tensor->set_shape(output_shape);
   output0_tensor->AddQuantParam(output_quant_arg);
   output0_tensor->set_data_type(tid_int8);
   outputs_tensor[0] = output0_tensor;
 
-  PreluParameter op_param;
-  op_param.op_parameter_.type_ = schema::PrimitiveType_Prelu;
-
-  op_param.alpha_ = 0.25;
+  LeakyReluQuantArg op_param;
+  op_param.op_parameter_.type_ = schema::PrimitiveType_LeakyReLU;
+  op_param.slope_ = reinterpret_cast<float *>(malloc(sizeof(float)));
+  op_param.slope_[0] = 0.25;
 
   lite::Context *ctx = new lite::Context;
   ctx->thread_num_ = 2;
   op_param.axis_ = 0.25;
-  kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, kNumberTypeInt8, schema::PrimitiveType_Prelu};
+  kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, kNumberTypeInt8, schema::PrimitiveType_LeakyReLU};
   auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
   ASSERT_NE(creator, nullptr);
   kernel::LiteKernel *kernel =

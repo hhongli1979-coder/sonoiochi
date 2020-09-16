@@ -16,7 +16,7 @@
 
 #include "src/runtime/kernel/arm/int8/concat_int8.h"
 #include <limits>
-#include "src/runtime/kernel/arm/nnacl/int8/concat_int8.h"
+#include "nnacl/int8/concat_int8.h"
 #include "schema/model_generated.h"
 #include "include/errorcode.h"
 
@@ -65,14 +65,14 @@ int ConcatInt8CPUKernel::ReSize() {
   if (ret != RET_OK) {
     return ret;
   }
-  if (concat_param_->input_shapes_ != nullptr) {
-    //    free(concat_param_->input_shapes_);
-  }
   auto input_num = in_tensors_.size();
   concat_param_->input_num_ = input_num;
   concat_param_->input_shapes_ = reinterpret_cast<const int **>(malloc(sizeof(int *) * input_num));
   for (size_t i = 0; i < input_num; i++) {
-    concat_param_->input_shapes_[i] = reinterpret_cast<const int *>(in_tensors_.at(i)->shape().data());
+    auto in_shape = in_tensors_.at(i)->shape();
+    concat_param_->input_shapes_[i] = reinterpret_cast<int *>(malloc(in_shape.size() * sizeof(int)));
+    memcpy(reinterpret_cast<void *>(const_cast<int *>(concat_param_->input_shapes_[i])), in_shape.data(),
+           sizeof(int) * in_shape.size());
   }
 
   before_axis_size = 1;
@@ -82,8 +82,12 @@ int ConcatInt8CPUKernel::ReSize() {
 
   int64_t after_axis_size = 1;
   auto output_tensor = out_tensors_.at(kOutputIndex);
-  int output_dim = output_tensor->shape().size();
-  concat_param_->output_shapes_ = output_tensor->shape().data();
+  auto out_shape = output_tensor->shape();
+  size_t output_dim = out_shape.size();
+  concat_param_->output_shapes_ = reinterpret_cast<int *>(malloc(output_dim * sizeof(int)));
+  memcpy(reinterpret_cast<void *>(const_cast<int *>(concat_param_->output_shapes_)), output_tensor->shape().data(),
+         sizeof(int) * output_dim);
+
   for (size_t i = axis_ + 1; i < output_dim; i++) {
     after_axis_size *= concat_param_->output_shapes_[i];
   }
@@ -102,17 +106,17 @@ int ConcatInt8CPUKernel::Run() {
   count_unit_ = thread_count_ > 1 ? UP_DIV(before_axis_size, thread_count_) : before_axis_size;
   concat_param_->count_unit_ = count_unit_;
 
-  for (size_t i = 0; i < input_num; i++) {
-    input_data_[i] = static_cast<int8_t *>(in_tensors_.at(i)->Data());
+  for (int i = 0; i < input_num; i++) {
+    input_data_[i] = static_cast<int8_t *>(in_tensors_.at(i)->MutableData());
   }
-  output_data_ = reinterpret_cast<int8_t *>(out_tensors_.at(0)->Data());
+  output_data_ = reinterpret_cast<int8_t *>(out_tensors_.at(0)->MutableData());
 
-  ret = LiteBackendParallelLaunch(ConcatInt8Run, this, thread_count_);
+  ret = ParallelLaunch(THREAD_POOL_DEFAULT, ConcatInt8Run, this, thread_count_);
 
   return ret;
 }
 
-int ConcatInt8Run(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+int ConcatInt8Run(void *cdata, int task_id) {
   auto concat = reinterpret_cast<ConcatInt8CPUKernel *>(cdata);
   concat->DoExecute(task_id);
   return lite::RET_OK;

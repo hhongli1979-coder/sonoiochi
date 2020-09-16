@@ -74,7 +74,7 @@ class Tensor(Tensor_):
         self._virtual_flag = False
 
     def __repr__(self):
-        return str(Tensor_.__str__(self))
+        return Tensor_.__repr__(self)
 
     def __add__(self, other):
         out = tensor_operator_registry.get('__add__')(self, other)
@@ -232,6 +232,11 @@ class Tensor(Tensor_):
             raise TypeError("virtual_flag must be bool.")
         self._virtual_flag = value
 
+    @staticmethod
+    def from_numpy(array):
+        """Convert numpy array to Tensor without copy data."""
+        return Tensor(Tensor_.from_numpy(array))
+
     def asnumpy(self):
         """Convert tensor to numpy array."""
         return Tensor_.asnumpy(self)
@@ -288,7 +293,7 @@ class RowTensor:
     The dense tensor dense represented by an RowTensor slices has
     `dense[slices.indices[i], :, :, :, ...] = slices.values[i, :, :, :, ...]`.
 
-    RowTensor can only be used in the `Cell`'s contruct method.
+    RowTensor can only be used in the `Cell`'s construct method.
 
     It is not supported in pynative mode at the moment.
 
@@ -388,3 +393,24 @@ class SparseTensor:
     @property
     def dense_shape(self):
         return self.__dense_shape
+
+
+def _vm_compare(*args):
+    """Implement `vm_compare` for tensor."""
+    obj_str = args[-1]
+    if obj_str == "shape":
+        fn = getattr(args[0].asnumpy(), obj_str)
+        return fn
+    if len(args) == 2:
+        fn = getattr(args[0].asnumpy(), obj_str)
+        return Tensor(fn())
+    if isinstance(args[0], Tensor):
+        fn = getattr(args[0].asnumpy(), obj_str)
+        y = args[1].asnumpy() if isinstance(args[1], Tensor) else args[1]
+    else:
+        obj_str = "__r" + obj_str[2:]
+        fn = getattr(args[1].asnumpy(), obj_str)
+        y = args[0]
+    return Tensor(np.array(fn(y)))
+
+tensor_operator_registry.register('vm_compare', _vm_compare)

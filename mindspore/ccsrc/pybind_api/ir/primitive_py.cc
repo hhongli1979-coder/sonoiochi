@@ -17,13 +17,12 @@
 #include "pybind_api/ir/primitive_py.h"
 #include <mutex>
 #include "ir/signature.h"
-#include "./common.h"
 #include "pipeline/jit/parse/python_adapter.h"
 #include "pipeline/jit/parse/data_converter.h"
 #include "pybind11/pytypes.h"
 #include "utils/convert_utils_base.h"
+#include "utils/convert_utils_py.h"
 #include "utils/primitive_utils.h"
-#include "utils/base_ref_extends.h"
 #include "utils/ms_context.h"
 #include "pybind_api/api_register.h"
 #include "pybind_api/export_flags.h"
@@ -48,22 +47,9 @@ void SyncData(const py::object &arg) {
 }
 }  // namespace
 std::map<std::string, py::object> PrimitivePy::hook_grad_;
-static ValuePtr PyArgToValue(const py::object &arg) {
-  if (py::isinstance<SignatureEnumKind>(arg) &&
-      py::cast<SignatureEnumKind>(arg) == SignatureEnumKind::kKindEmptyDefaultValue) {
-    return nullptr;
-  }
-  return parse::data_converter::PyDataToValue(arg);
-}
 
-void PrimitivePy::set_signatures(
-  std::vector<std::tuple<std::string, SignatureEnumRW, SignatureEnumKind, py::object, SignatureEnumDType>> signatures) {
-  signatures_.clear();
-  for (auto &signature : signatures) {
-    auto [name, rw, kind, arg_default, dtype] = signature;
-    auto default_value = PyArgToValue(arg_default);
-    signatures_.emplace_back(name, rw, kind, default_value, dtype);
-  }
+void PrimitivePy::set_signatures(const std::vector<Signature> &signatures) {
+  signatures_ = signatures;
   set_has_signature(true);
 }
 
@@ -89,27 +75,31 @@ py::tuple check_bprop_out(const py::object &grads_obj, const py::tuple &py_args)
     MS_EXCEPTION(ValueError) << "For user define net bprop, the gradients number: " << grads.size()
                              << " is not equal to the args number: " << py_args.size() - 2 << ".";
   }
-  if (MsContext::GetInstance()->check_bprop_flag()) {
+  if (MsContext::GetInstance()->get_param<bool>(MS_CTX_CHECK_BPROP_FLAG)) {
     for (size_t i = 0; i < grads.size(); i++) {
       if (py::isinstance<tensor::Tensor>(py_args[i])) {
         if (!py::isinstance<tensor::Tensor>(grads[i])) {
-          MS_EXCEPTION(ValueError) << "For user define net bprop, the gradient of the " << i
+          MS_EXCEPTION(ValueError) << "When user defines the net bprop,, the gradient of the " << i
                                    << "th arg should be Tensor, but got "
                                    << py::cast<std::string>(grads[i].attr("__class__").attr("__name__"))
                                    << ", and the value is " << py::cast<py::str>(grads[i]) << ".";
         }
 
-        py::tuple grad_shape = grads[i].attr("shape");
+        py::object arg_dtype = py_args[i].attr("dtype");
         py::object grad_dtype = grads[i].attr("dtype");
         py::tuple arg_shape = py_args[i].attr("shape");
-        py::object arg_dtype = py_args[i].attr("dtype");
-        if (!grad_shape.equal(arg_shape) || grad_dtype != arg_dtype) {
-          MS_EXCEPTION(ValueError) << "For user define net bprop, the gradient of the " << i
-                                   << "th arg should have the same shape and dtype as the " << i << "th arg, but the "
-                                   << i << "th arg shape: " << py::cast<py::str>(arg_shape)
-                                   << " and dtype: " << py::cast<py::str>(arg_dtype)
-                                   << ", the gradient shape: " << py::cast<py::str>(grad_shape)
-                                   << " and dtype: " << py::cast<py::str>(grad_dtype) << ".";
+        py::tuple grad_shape = grads[i].attr("shape");
+        if (!grad_dtype.equal(arg_dtype)) {
+          MS_EXCEPTION(TypeError) << "When user defines the net bprop, the gradient of the " << i
+                                  << "th arg should have the same dtype as the " << i << "th arg, but the " << i
+                                  << "th arg dtype is: " << py::cast<py::str>(arg_dtype)
+                                  << ", the gradient dtype is: " << py::cast<py::str>(grad_dtype) << ".";
+        }
+        if (!grad_shape.equal(arg_shape)) {
+          MS_EXCEPTION(ValueError) << "When user defines the net bprop, the gradient of the " << i
+                                   << "th arg should have the same shape as the " << i << "th arg, but the " << i
+                                   << "th arg shape is: " << py::cast<py::str>(arg_shape)
+                                   << ", the gradient shape is: " << py::cast<py::str>(grad_shape) << ".";
         }
       }
     }
@@ -179,7 +169,7 @@ py::function PrimitivePy::GetComputeFunction() const {
   py::function get_fn = parse::python_adapter::GetPyFn(vm_module, get_vm_impl_fn);
   py::function vm_fn = get_fn(python_obj_);
   if (py::isinstance<py::none>(vm_fn)) {
-    MS_LOG(WARNING) << "Cannot find " << python_obj_.attr("__class__").attr("__name__").cast<std::string>();
+    MS_LOG(INFO) << "Cannot find " << python_obj_.attr("__class__").attr("__name__").cast<std::string>();
     vm_fn = mindspore::GetComputeFunction(Primitive::name());
   }
   return vm_fn;
@@ -236,10 +226,7 @@ py::object PrimitivePy::RunPyComputeFunction(const py::tuple &py_args) const {
 
 bool PrimitivePy::HasComputeFunction() const {
   auto func = GetComputeFunction();
-  if (py::isinstance<py::none>(func)) {
-    return false;
-  }
-  return true;
+  return !py::isinstance<py::none>(func);
 }
 
 PrimitivePtr PrimitivePy::Clone() {
@@ -253,8 +240,24 @@ py::dict PrimitivePy::RunInfer(const py::tuple &args) {
   if (!HasPyObj()) {
     MS_LOG(EXCEPTION) << "[" << this->ToString() << "]: pyobj is empty";
   }
-  auto infer_fuc = python_obj_.attr("__infer__");
+  auto infer_fuc = python_obj_.attr(PY_PRIM_METHOD_INFER);
   return infer_fuc(*args);
+}
+
+void PrimitivePy::RunCheck(const py::tuple &args) {
+  if (!HasPyObj()) {
+    MS_LOG(EXCEPTION) << "[" << this->ToString() << "]: pyobj is empty";
+  }
+  auto check_func = python_obj_.attr(PY_PRIM_METHOD_CHECK);
+  (void)check_func(*args);
+}
+
+py::object PrimitivePy::RunInferValue(const py::tuple &args) {
+  if (!HasPyObj()) {
+    MS_LOG(EXCEPTION) << "[" << this->ToString() << "]: pyobj is empty";
+  }
+  auto infer_value = python_obj_.attr(PY_PRIM_METHOD_INFER_VALUE);
+  return infer_value(*args);
 }
 
 REGISTER_PYBIND_DEFINE(Primitive_, ([](const py::module *m) {
@@ -262,14 +265,17 @@ REGISTER_PYBIND_DEFINE(Primitive_, ([](const py::module *m) {
                            .value("unknown", PrimType::kPrimTypeUnknown)
                            .value("builtin", PrimType::kPrimTypeBuiltIn)
                            .value("py_infer_shape", PrimType::kPrimTypePyInferShape)
-                           .value("user_custom", PrimType::kPrimTypeUserCustom);
+                           .value("user_custom", PrimType::kPrimTypeUserCustom)
+                           .value("py_infer_check", PrimType::kPrimTypePyInferCheck);
                          (void)py::class_<PrimitivePy, std::shared_ptr<PrimitivePy>>(*m, "Primitive_")
                            .def_readonly(PYTHON_PRIMITIVE_FLAG, &PrimitivePy::parse_info_)
                            .def(py::init<py::str &, py::object>())
                            .def("add_attr", &PrimitivePy::AddPyAttr, "add primitive attr")
                            .def("get_attr_dict", &PrimitivePy::GetAttrDict, "get primitive attr")
                            .def("set_prim_type", &PrimitivePy::set_prim_type, "Set primitive type.")
-                           .def("set_is_const_value", &PrimitivePy::set_is_const_value, "Set primitive is const value.")
+                           .def("set_const_prim", &PrimitivePy::set_const_prim, "Set primitive is const.")
+                           .def("set_const_input_indexes", &PrimitivePy::set_const_input_indexes,
+                                "Set primitive const input indexes.")
                            .def("set_signatures", &PrimitivePy::set_signatures, "Set primitive inputs signature.")
                            .def("register_hook", &PrimitivePy::set_hook, "Set primitive hook function.")
                            .def("set_instance_name", &PrimitivePy::set_instance_name, "Set primitive instance name.");

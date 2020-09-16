@@ -47,12 +47,16 @@ void ValidateOperation(const AnfNodePtr &node) {
   }
 
   // Primitive must in whitelist
-  PrimitivePtr prim = GetValueNode<PrimitivePtr>(node);
+  auto prim = GetValueNode<PrimitivePtr>(node);
   if (abstract::IsInWhiteList(prim)) {
     return;
   }
   if (prim->HasPyEvaluator()) {
     MS_LOG(DEBUG) << "Primitive " << prim->name() << " has python evaluator.";
+    return;
+  }
+  if (prim->prim_type() == PrimType::kPrimTypePyInferCheck) {
+    MS_LOG(DEBUG) << "Primitive " << prim->name() << " has python inference checking method.";
     return;
   }
   if (prim->name() == "fake_bprop") {

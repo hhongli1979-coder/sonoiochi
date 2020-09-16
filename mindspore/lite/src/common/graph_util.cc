@@ -24,57 +24,61 @@
 
 namespace mindspore {
 namespace lite {
-std::vector<size_t> GetGraphInputNodes(const schema::MetaGraph *meta_graph) {
-  MS_ASSERT(nullptr != meta_graph);
+std::vector<size_t> GetGraphInputNodes(const lite::Model *model) {
+  MS_ASSERT(model != nullptr);
   std::vector<size_t> ret;
-  for (size_t i = 0; i < meta_graph->inputIndex()->size(); i++) {
-    auto input_index = meta_graph->inputIndex()->GetAs<uint32_t>(i);
-    for (size_t j = 0; j < meta_graph->nodes()->size(); j++) {
-      auto *cNode = meta_graph->nodes()->GetAs<schema::CNode>(j);
-      MS_ASSERT(nullptr != cNode);
-      for (size_t k = 0; k < cNode->inputIndex()->size(); k++) {
-        if (cNode->inputIndex()->GetAs<uint32_t>(k) == input_index) {
-          if (!IsContain<size_t>(ret, j)) {
-            ret.emplace_back(j);
-          }
-          break;
+  for (auto graph_in_index : model->input_indices_) {
+    auto node_size = model->nodes_.size();
+    for (size_t j = 0; j < node_size; ++j) {
+      auto node = model->nodes_[j];
+      MS_ASSERT(node != nullptr);
+      if (std::any_of(node->input_indices_.begin(), node->input_indices_.end(),
+                      [&](const uint32_t &node_in_index) { return node_in_index == graph_in_index; })) {
+        if (!IsContain<size_t>(ret, j)) {
+          ret.emplace_back(j);
         }
       }
     }
   }
-  return std::move(ret);
+  return ret;
 }
 
-std::vector<size_t> GetGraphOutputNodes(const schema::MetaGraph *meta_graph) {
-  MS_ASSERT(nullptr != meta_graph);
+std::vector<size_t> GetGraphOutputNodes(const lite::Model *model) {
+  MS_ASSERT(model != nullptr);
   std::vector<size_t> ret;
-  for (size_t i = 0; i < meta_graph->outputIndex()->size(); i++) {
-    auto output_index = meta_graph->outputIndex()->GetAs<uint32_t>(i);
-    for (size_t j = 0; j < meta_graph->nodes()->size(); j++) {
-      auto *cNode = meta_graph->nodes()->GetAs<schema::CNode>(j);
-      MS_ASSERT(nullptr != cNode);
-      for (size_t k = 0; k < cNode->outputIndex()->size(); k++) {
-        if (cNode->outputIndex()->GetAs<uint32_t>(k) == output_index) {
-          if (!IsContain<size_t>(ret, j)) {
-            ret.emplace_back(j);
-          }
-          break;
+  for (auto graph_out_index : model->output_indices_) {
+    auto node_size = model->nodes_.size();
+    for (size_t j = 0; j < node_size; ++j) {
+      auto node = model->nodes_[j];
+      MS_ASSERT(node != nullptr);
+      if (std::any_of(node->output_indices_.begin(), node->output_indices_.end(),
+                      [&](const uint32_t &node_out_index) { return node_out_index == graph_out_index; })) {
+        if (!IsContain<size_t>(ret, j)) {
+          ret.emplace_back(j);
         }
       }
     }
   }
-  return std::move(ret);
+  return ret;
 }
 
-// NODE_ID OpNode::ID() { return id; }
-//
-// void OpNode::AddInEdge(NODE_ID nodeId) { inEdges.insert(nodeId); }
-//
-// void OpNode::AddOutEdge(NODE_ID nodeId) { outEdges.insert(nodeId); }
-//
-// std::unordered_set<NODE_ID> OpNode::GetAllInEdges() { return inEdges; }
-//
-// std::unordered_set<NODE_ID> OpNode::GetAllOutEdges() { return outEdges; }
+std::vector<size_t> GetLinkedPostNodeIdx(const lite::Model *model, const size_t tensor_idx) {
+  MS_ASSERT(model != nullptr);
+  std::vector<size_t> post_node_idxes;
+  auto nodes_size = model->nodes_.size();
+  for (size_t i = 0; i < nodes_size; ++i) {
+    auto node = model->nodes_[i];
+    if (node == nullptr) {
+      continue;
+    }
+
+    auto is_contain = std::any_of(node->input_indices_.begin(), node->input_indices_.end(),
+                                  [&](const uint32_t &node_input_idx) { return node_input_idx == tensor_idx; });
+    if (is_contain) {
+      post_node_idxes.emplace_back(i);
+    }
+  }
+  return post_node_idxes;
+}
 }  // namespace lite
 }  // namespace mindspore
-

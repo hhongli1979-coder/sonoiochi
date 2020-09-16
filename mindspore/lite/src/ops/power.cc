@@ -19,30 +19,39 @@
 namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
-float Power::GetPower() const { return this->primitive->value.AsPower()->power; }
-float Power::GetScale() const { return this->primitive->value.AsPower()->scale; }
-float Power::GetShift() const { return this->primitive->value.AsPower()->shift; }
+float Power::GetPower() const { return this->primitive_->value.AsPower()->power; }
+float Power::GetScale() const { return this->primitive_->value.AsPower()->scale; }
+float Power::GetShift() const { return this->primitive_->value.AsPower()->shift; }
 
-void Power::SetPower(float power) { this->primitive->value.AsPower()->power = power; }
-void Power::SetScale(float scale) { this->primitive->value.AsPower()->scale = scale; }
-void Power::SetShift(float shift) { this->primitive->value.AsPower()->shift = shift; }
+void Power::SetPower(float power) { this->primitive_->value.AsPower()->power = power; }
+void Power::SetScale(float scale) { this->primitive_->value.AsPower()->scale = scale; }
+void Power::SetShift(float shift) { this->primitive_->value.AsPower()->shift = shift; }
 
 #else
 
-float Power::GetPower() const { return this->primitive->value_as_Power()->power(); }
-float Power::GetScale() const { return this->primitive->value_as_Power()->scale(); }
-float Power::GetShift() const { return this->primitive->value_as_Power()->shift(); }
-
-void Power::SetPower(float power) {}
-void Power::SetScale(float scale) {}
-void Power::SetShift(float shift) {}
+float Power::GetPower() const { return this->primitive_->value_as_Power()->power(); }
+float Power::GetScale() const { return this->primitive_->value_as_Power()->scale(); }
+float Power::GetShift() const { return this->primitive_->value_as_Power()->shift(); }
+int Power::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) {
+  MS_ASSERT(nullptr != primitive);
+  MS_ASSERT(nullptr != fbb);
+  auto attr = primitive->value_as_Power();
+  if (attr == nullptr) {
+    MS_LOG(ERROR) << "value_as_Power return nullptr";
+    return RET_ERROR;
+  }
+  auto val_offset = schema::CreatePower(*fbb, attr->power(), attr->scale(), attr->shift());
+  auto prim_offset = schema::CreatePrimitive(*fbb, schema::PrimitiveType_Power, val_offset.o);
+  fbb->Finish(prim_offset);
+  return RET_OK;
+}
 #endif
 
-int Power::InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) {
-  MS_ASSERT(this->primitive != nullptr);
+int Power::InferShape(std::vector<Tensor *> inputs, std::vector<Tensor *> outputs) {
+  MS_ASSERT(this->primitive_ != nullptr);
   auto x_tensor = inputs[0];
   MS_ASSERT(x_tensor != nullptr);
-  tensor::Tensor *exp_tensor = nullptr;
+  Tensor *exp_tensor = nullptr;
   if (inputs.size() == 2) {
     exp_tensor = inputs[1];
     MS_ASSERT(exp_tensor != nullptr);
@@ -55,7 +64,9 @@ int Power::InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::
     return RET_OK;
   }
   if (exp_tensor != nullptr) {
-    if (exp_tensor->shape() != x_tensor->shape() || exp_tensor->data_type() != x_tensor->data_type()) {
+    if ((exp_tensor->shape().size() > 1 && exp_tensor->shape() != x_tensor->shape()) ||
+        (exp_tensor->shape().size() == 1 && exp_tensor->shape()[0] != 1) ||
+        exp_tensor->data_type() != x_tensor->data_type()) {
       MS_LOG(ERROR) << "Power inputs shape or type is not equal!";
       return RET_INPUT_TENSOR_ERROR;
     }

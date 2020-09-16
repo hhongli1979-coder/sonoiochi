@@ -14,28 +14,31 @@
  * limitations under the License.
  */
 
+#ifndef LITE_MINDSPORE_LITE_C_OPS_DROPOUT_H_
+#define LITE_MINDSPORE_LITE_C_OPS_DROPOUT_H_
+
 #include <vector>
 #include <set>
 #include <cmath>
-#include "ir/dtype/type_id.h"
 #include "src/ops/primitive_c.h"
-#ifdef PRIMITIVE_WRITEABLE
-#include "schema/inner/model_generated.h"
-#else
-#include "schema/model_generated.h"
-#endif
-
-#ifndef LITE_MINDSPORE_LITE_C_OPS_DROPOUT_H_
-#define LITE_MINDSPORE_LITE_C_OPS_DROPOUT_H_
+#include "ir/dtype/type_id.h"
 
 namespace mindspore {
 namespace lite {
 class Dropout : public PrimitiveC {
  public:
-  explicit Dropout(OriginPrimitive *primitive) : PrimitiveC(primitive) {}
-
-  float GetRatio() const;
+#ifdef PRIMITIVE_WRITEABLE
+  MS_DECLARE_PARENT(Dropout, PrimitiveC);
+  Dropout() = default;
+  explicit Dropout(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
   void SetRatio(float ratio);
+
+#else
+  Dropout() = default;
+
+  int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
+#endif
+  float GetRatio() const;
 };
 }  // namespace lite
 }  // namespace mindspore

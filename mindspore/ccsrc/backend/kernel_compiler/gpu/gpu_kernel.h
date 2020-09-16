@@ -21,6 +21,8 @@
 #include <cudnn.h>
 #include <string>
 #include <vector>
+#include <utility>
+#include <map>
 #include "backend/kernel_compiler/kernel.h"
 #include "backend/kernel_compiler/gpu/kernel_constants.h"
 #include "runtime/device/gpu/gpu_device_manager.h"
@@ -30,6 +32,19 @@ using AnfAlgo = mindspore::session::AnfRuntimeAlgorithm;
 
 namespace mindspore {
 namespace kernel {
+static std::map<int, int> kNCHWToNHWCAxisMap = {
+  {0, 0},
+  {1, 3},
+  {2, 1},
+  {3, 2},
+};
+static std::map<int, int> kNHWCToNCHWAxisMap = {
+  {0, 0},
+  {1, 2},
+  {2, 3},
+  {3, 1},
+};
+
 class GpuKernel : public KernelMod {
  public:
   virtual ~GpuKernel() = default;
@@ -71,6 +86,77 @@ class GpuKernel : public KernelMod {
     dst->push_back(src.size() < 3 ? 1 : SizeToInt(src[src.size() - 3]));
     dst->push_back(src.size() < 2 ? 1 : SizeToInt(src[src.size() - 2]));
     dst->push_back(src.size() == 0 ? 1 : SizeToInt(src[src.size() - 1]));
+  }
+
+  int AxisTransform(const std::string &origin_data_format, const std::string &cal_format, int axis) {
+    if (((origin_data_format == kOpFormat_DEFAULT) || (origin_data_format == kOpFormat_NCHW)) &&
+        (cal_format == kOpFormat_NHWC)) {
+      return kNCHWToNHWCAxisMap[axis];
+    } else if (((cal_format == kOpFormat_DEFAULT) || (cal_format == kOpFormat_NCHW)) &&
+               (origin_data_format == kOpFormat_NHWC)) {
+      return kNHWCToNCHWAxisMap[axis];
+    } else {
+      return axis;
+    }
+  }
+
+  // transpose shape: NCHW To NHWC
+  void ShapeNCHW2NHWC(std::vector<size_t> *shape) {
+    std::swap((*shape)[1], (*shape)[3]);
+    std::swap((*shape)[2], (*shape)[1]);
+  }
+
+  void SetDimA(const std::vector<size_t> &shape, int *dimA, size_t len, const std::string &format) {
+    if (shape.size() != len) {
+      MS_EXCEPTION(ValueError) << "Invalid size of input shape " << shape.size() << "-D with dimA " << len << "-D.";
+    }
+    if (format == "NCHW" || format == "DefaultFormat") {
+      dimA[0] = SizeToInt(shape[0]);
+      dimA[1] = SizeToInt(shape[1]);
+      dimA[2] = SizeToInt(shape[2]);
+      dimA[3] = SizeToInt(shape[3]);
+    } else if (format == "NHWC") {
+      dimA[0] = SizeToInt(shape[0]);
+      dimA[1] = SizeToInt(shape[3]);
+      dimA[2] = SizeToInt(shape[1]);
+      dimA[3] = SizeToInt(shape[2]);
+    } else {
+      MS_LOG(ERROR) << "Unsupported data format " << format;
+    }
+  }
+  void SetStrideA(const std::vector<size_t> &shape, int *strideA, size_t len, const std::string &format) {
+    if (shape.size() != len) {
+      MS_EXCEPTION(ValueError) << "Invalid size of input shape " << shape.size() << "-D with strideA " << len << "-D.";
+    }
+    if (format == "NCHW" || format == "DefaultFormat") {
+      strideA[0] = SizeToInt(shape[1] * shape[2] * shape[3]);
+      strideA[1] = SizeToInt(shape[2] * shape[3]);
+      strideA[2] = SizeToInt(shape[3]);
+      strideA[3] = 1;
+    } else if (format == "NHWC") {
+      strideA[0] = SizeToInt(shape[1] * shape[2] * shape[3]);
+      strideA[1] = 1;
+      strideA[2] = SizeToInt(shape[2] * shape[3]);
+      strideA[3] = SizeToInt(shape[3]);
+    } else {
+      MS_LOG(ERROR) << "Unsupported data format " << format;
+    }
+  }
+
+  void SetNCHW(const std::vector<size_t> &shape, int *n, int *c, int *h, int *w, const std::string &format) {
+    if (format == "NCHW" || format == "DefaultFormat") {
+      *n = SizeToInt(shape[0]);
+      *c = SizeToInt(shape[1]);
+      *h = SizeToInt(shape[2]);
+      *w = SizeToInt(shape[3]);
+    } else if (format == "NHWC") {
+      *n = SizeToInt(shape[0]);
+      *c = SizeToInt(shape[3]);
+      *h = SizeToInt(shape[1]);
+      *w = SizeToInt(shape[2]);
+    } else {
+      MS_LOG(ERROR) << "Unsupported data format " << format;
+    }
   }
 
   inline void CheckBroadcast4TensorOp(const std::vector<int> &A, const std::vector<int> &B,

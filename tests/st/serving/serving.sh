@@ -41,7 +41,7 @@ prepare_model()
   python3 generate_model.py &> generate_model_serving.log
   echo "### end to generate mode for serving test ###"
   result=`ls -l | grep -E '*mindir' | grep -v ".log" | wc -l`
-  if [ ${result} -ne 2 ]
+  if [ ${result} -ne 1 ]
   then
     cat generate_model_serving.log
     echo "### generate model for serving test failed ###" && exit 1
@@ -61,13 +61,15 @@ start_service()
     echo "$2 faile to start."
   fi
 
-  result=`grep -E 'MS Serving grpc listening on 0.0.0.0:5500|MS Serving listening on 0.0.0.0:5501' $2_service.log | wc -l`
+  result=`grep -E -A5 'MS Serving grpc listening on 0.0.0.0:5500' $2_service.log |
+          grep -E 'MS Serving restful listening on 0.0.0.0:5501'|wc -l`
   count=0
   while [[ ${result} -ne 1 && ${count} -lt 150 ]]
   do
     sleep 1
     count=$(($count+1))
-    result=`grep -E 'MS Serving grpc listening on 0.0.0.0:5500|MS Serving listening on 0.0.0.0:5501' $2_service.log | wc -l`
+    result=`grep -E -A5 'MS Serving grpc listening on 0.0.0.0:5500' $2_service.log |
+            grep -E 'MS Serving restful listening on 0.0.0.0:5501'|wc -l`
   done
 
   if [ ${count} -eq 150 ]
@@ -96,13 +98,6 @@ pytest_serving()
   echo "### $1 client end ###"
 }
 
-test_add_model()
-{
-  start_service 5500 add.mindir ${ENV_DEVICE_ID}
-  pytest_serving test_add
-  clean_pid
-}
-
 test_bert_model()
 {
   start_service 5500 bert.mindir ${ENV_DEVICE_ID}
@@ -113,5 +108,4 @@ test_bert_model()
 echo "-----serving start-----"
 rm -rf ms_serving *.log *.mindir *.dat ${CURRPATH}/model ${CURRPATH}/kernel_meta
 prepare_model
-test_add_model
 test_bert_model

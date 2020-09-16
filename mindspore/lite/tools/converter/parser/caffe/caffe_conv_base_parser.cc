@@ -35,7 +35,7 @@ STATUS CaffeConvBaseParser::ParsePads(const caffe::ConvolutionParameter &convPar
    */
   if (convParam.has_pad_h() || convParam.has_pad_w()) {
     if (convParam.pad_size() != 0) {
-      MS_LOG(ERROR) << "Either pad or pad_h/w should be specified; not both";
+      MS_LOG(ERROR) << "Either pad or pad_h/w should be specified; not both.";
       return RET_ERROR;
     }
 
@@ -158,7 +158,7 @@ int CaffeConvBaseParser::ParseGroup(const caffe::ConvolutionParameter &convParam
 }
 
 int CaffeConvBaseParser::ParseChannelOut(const caffe::ConvolutionParameter &convParam, int32_t *channelOut) {
-    MS_ASSERT(channelOut != nullptr);
+  MS_ASSERT(channelOut != nullptr);
   if (!convParam.has_num_output()) {
     MS_LOG(ERROR) << "Parse num_output for failed.";
     return RET_ERROR;
@@ -171,7 +171,7 @@ STATUS CaffeConvBaseParser::ParseWeight(const caffe::LayerParameter &weight,
                                         std::vector<schema::TensorT *> *weightVec) {
   // Layer must have Filter
   if (weight.blobs_size() == 0) {
-    MS_LOG(ERROR) << "No filter data in layer " <<  weight.name().c_str();
+    MS_LOG(ERROR) << "No filter data in layer " << weight.name().c_str();
     return RET_ERROR;
   }
 
@@ -193,7 +193,7 @@ STATUS CaffeConvBaseParser::ParseWeight(const caffe::LayerParameter &weight,
 
     std::vector<int32_t> shape = bias->dims;
     if (shape.size() != CAFFE_CONV_BIAS_DIM_NUM) {
-      MS_LOG(ERROR) << "Bias dim-num of layer "<< weight.name().c_str() << " is not supported";
+      MS_LOG(ERROR) << "Bias dim-num of layer " << weight.name().c_str() << " is not supported";
       return RET_ERROR;
     }
     weightVec->push_back(bias);
@@ -202,4 +202,3 @@ STATUS CaffeConvBaseParser::ParseWeight(const caffe::LayerParameter &weight,
 }
 }  // namespace lite
 }  // namespace mindspore
-

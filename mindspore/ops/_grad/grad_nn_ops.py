@@ -535,6 +535,24 @@ def get_bprop_fused_batch_norm(self):
     return bprop
 
 
+@bprop_getters.register(P.FusedBatchNormEx)
+def get_bprop_fused_batch_norm_ex(self):
+    """Grad definition for `FusedBatchNormEx` operation."""
+    input_grad = G.FusedBatchNormGradEx(self.epsilon, self.momentum)
+
+    def bprop(x, scale, b, mean, variance, out, dout):
+        saved_mean = out[3]
+        saved_variance = out[4]
+        reserve = out[5]
+        out = input_grad(dout[0], x, scale, saved_mean, saved_variance, reserve)
+        dx = out[0]
+        dscale = out[1]
+        dbias = out[2]
+        return dx, dscale, dbias, zeros_like(mean), zeros_like(variance)
+
+    return bprop
+
+
 @bprop_getters.register(P.BatchNorm)
 def get_bprop_batch_norm(self):
     """Grad definition for `BatchNorm` operation."""
@@ -695,7 +713,7 @@ def get_bprop_top_kv2(self):
 @bprop_getters.register(P.SmoothL1Loss)
 def get_bprop_smooth_l1_loss(self):
     """Grad definition for `SmoothL1Loss` operation."""
-    grad = G.SmoothL1LossGrad(self.sigma)
+    grad = G.SmoothL1LossGrad(self.beta)
 
     def bprop(prediction, target, out, dout):
         dx = grad(prediction, target, dout)
@@ -784,6 +802,22 @@ def get_bprop_lstm(self):
     if context.get_context('device_target') == "CPU":
         return bprop_cpu
 
+    return bprop
+
+
+@bprop_getters.register(inner.DynamicRNN)
+def get_bprop_dynamic_rnn(self):
+    """Grad definition for `DynamicRNN` operation."""
+    dynamic_rnn_grad = G.DynamicRNNGrad(forget_bias=self.forget_bias)
+
+    def bprop(x, w, b, seq_length, init_h, init_c, out, dout):
+        dy, dh, dc, _, _, _, _, _, = dout
+        dh = dh[-1]
+        dc = dc[-1]
+        y, h, c, i, j, f, o, tanhct = out
+        dw, db, dx, dh_prev, dc_prev = dynamic_rnn_grad(x, w, b, y, init_h[0], init_c[0], h,
+                                                        c, dy, dh, dc, i, j, f, o, tanhct)
+        return dx, dw, db, (0), dh_prev, dc_prev
     return bprop
 
 
@@ -896,7 +930,7 @@ def get_bprop_kl_div_loss(self):
 @bprop_getters.register(P.Dropout)
 def get_bprop_dropout(self):
     """Grad definition for `Dropout` operation."""
-    grad = P.DropoutGrad(self.keep_prob)
+    grad = G.DropoutGrad(self.keep_prob)
 
     def bprop(x, out, dout):
         _, mask = out

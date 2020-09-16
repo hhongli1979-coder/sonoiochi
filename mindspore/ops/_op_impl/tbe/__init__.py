@@ -23,7 +23,6 @@ from .acos_grad import _acos_grad_tbe
 from .acosh import _acosh_tbe
 from .acosh_grad import _acosh_grad_tbe
 from .adam_apply_one_with_decay import _adam_apply_one_with_decay_tbe
-from .add import _add_tbe
 from .apply_centered_rms_prop import _apply_centered_rms_prop_tbe
 from .add_n import _add_n_tbe
 from .accumulate_n_v2 import _accumulate_n_v2_tbe
@@ -205,6 +204,8 @@ from .batch_to_space import _batch_to_space_tbe
 from .space_to_batch import _space_to_batch_tbe
 from .depth_to_space import _depth_to_space_tbe
 from .space_to_depth import _space_to_depth_tbe
+from .extract_image_patches import _extract_image_patches_tbe
+from .sort import _sort_tbe
 from .floor import _floor_tbe
 from .ceil import _ceil_tbe
 from .log1p import _log1p_tbe
@@ -273,6 +274,8 @@ from .basic_lstm_cell import _basic_lstm_cell_tbe
 from .basic_lstm_cell_c_state_grad import _basic_lstm_cell_c_state_grad_tbe
 from .basic_lstm_cell_weight_grad import _basic_lstm_cell_weight_grad_tbe
 from .basic_lstm_cell_input_grad import _basic_lstm_cell_input_grad_tbe
+from .dynamic_rnn import _dynamic_rnn_tbe
+from .lstm_input_grad import _lstm_input_grad_tbe
 from .confusion_matrix import _confusion_matrix_tbe
 from .broadcast_to import _broadcast_to_tbe
 from .strided_read import _strided_read_tbe
@@ -305,3 +308,5 @@ from .max_pool_grad_grad_with_argmax import _max_pool_grad_grad_with_argmax_tbe
 from .tensor_move import _tensor_move_tbe
 from .population_count import _population_count_tbe
 from .parallel_concat import _parallel_concat_tbe
+from .adam_apply_one_assign import _adam_apply_one_assign_tbe
+from .adam_apply_one_with_decay_assign import _adam_apply_one_with_decay_assign_tbe

@@ -20,13 +20,13 @@
 #include <vector>
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
-#include "src/runtime/kernel/arm/nnacl/power.h"
+#include "nnacl/power.h"
 
 namespace mindspore::kernel {
 class PowerGradCPUKernel : public LiteKernel {
  public:
-  PowerGradCPUKernel(OpParameter *param, const std::vector<lite::tensor::Tensor *> &inputs,
-                     const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx,
+  PowerGradCPUKernel(OpParameter *param, const std::vector<lite::Tensor *> &inputs,
+                     const std::vector<lite::Tensor *> &outputs, const lite::Context *ctx,
                      const mindspore::lite::PrimitiveC *primitive)
       : LiteKernel(param, inputs, outputs, ctx, primitive) {
     PowerParameter *power_param = reinterpret_cast<PowerParameter *>(param);
@@ -45,6 +45,7 @@ class PowerGradCPUKernel : public LiteKernel {
   float scale_;
   float shift_;
 };
+
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_GRAD_POWER_GRAD_H_

@@ -14,25 +14,35 @@
  * limitations under the License.
  */
 
+#ifndef LITE_MINDSPORE_LITE_C_OPS_CEIL_H_
+#define LITE_MINDSPORE_LITE_C_OPS_CEIL_H_
+
 #include <vector>
 #include <set>
 #include <cmath>
-#include "ir/dtype/type_id.h"
 #include "src/ops/arithmetic_self.h"
-#ifdef PRIMITIVE_WRITEABLE
-#include "schema/inner/model_generated.h"
-#else
-#include "schema/model_generated.h"
-#endif
-
-#ifndef LITE_MINDSPORE_LITE_C_OPS_CEIL_H_
-#define LITE_MINDSPORE_LITE_C_OPS_CEIL_H_
+#include "ir/dtype/type_id.h"
 
 namespace mindspore {
 namespace lite {
 class Ceil : public ArithmeticSelf {
  public:
-  explicit Ceil(OriginPrimitive *primitive) : ArithmeticSelf(primitive) {}
+#ifdef PRIMITIVE_WRITEABLE
+  MS_DECLARE_PARENT(Ceil, ArithmeticSelf);
+  Ceil() = default;
+  explicit Ceil(schema::PrimitiveT *primitive) : ArithmeticSelf(primitive) {}
+#else
+  Ceil() = default;
+
+  int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override {
+    MS_ASSERT(nullptr != primitive);
+    MS_ASSERT(nullptr != fbb);
+    auto val_offset = schema::CreateCeil(*fbb);
+    auto prim_offset = schema::CreatePrimitive(*fbb, schema::PrimitiveType_Ceil, val_offset.o);
+    fbb->Finish(prim_offset);
+    return RET_OK;
+  }
+#endif
 };
 }  // namespace lite
 }  // namespace mindspore

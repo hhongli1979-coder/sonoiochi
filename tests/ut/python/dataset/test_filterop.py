@@ -16,7 +16,7 @@
 import numpy as np
 
 import mindspore.dataset as ds
-import mindspore.dataset.transforms.vision.c_transforms as cde
+import mindspore.dataset.vision.c_transforms as cde
 
 DATA_DIR = ["../data/dataset/test_tf_file_3_images/train-0000-of-0001.data"]
 SCHEMA_DIR = "../data/dataset/test_tf_file_3_images/datasetSchema.json"
@@ -30,12 +30,12 @@ def test_diff_predicate_func():
             cde.Resize([64, 64])
         ]
         dataset = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image", "label"], shuffle=False)
-        dataset = dataset.map(input_columns=["image"], operations=transforms, num_parallel_workers=1)
+        dataset = dataset.map(operations=transforms, input_columns=["image"], num_parallel_workers=1)
         dataset = dataset.filter(input_columns=["image", "label"], predicate=predicate_func, num_parallel_workers=4)
 
         num_iter = 0
         label_list = []
-        for data in dataset.create_dict_iterator():
+        for data in dataset.create_dict_iterator(num_epochs=1, output_numpy=True):
             num_iter += 1
             label = data["label"]
             label_list.append(label)
@@ -64,7 +64,7 @@ def test_filter_by_generator_with_no():
     dataset_f = dataset.filter(predicate=lambda data: data < 11, num_parallel_workers=4)
     num_iter = 0
     expected_rs = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
-    for item in dataset_f.create_dict_iterator():
+    for item in dataset_f.create_dict_iterator(num_epochs=1, output_numpy=True):
         assert item["data"] == expected_rs[num_iter]
         num_iter += 1
 
@@ -77,7 +77,7 @@ def test_filter_by_generator_with_repeat():
     num_iter = 0
     ret_data = []
     expected_rs = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
-    for item in dataset_f.create_dict_iterator():
+    for item in dataset_f.create_dict_iterator(num_epochs=1, output_numpy=True):
         num_iter += 1
         ret_data.append(item["data"])
     assert num_iter == 44
@@ -95,7 +95,7 @@ def test_filter_by_generator_with_repeat_after():
     num_iter = 0
     ret_data = []
     expected_rs = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
-    for item in dataset_r.create_dict_iterator():
+    for item in dataset_r.create_dict_iterator(num_epochs=1, output_numpy=True):
         num_iter += 1
         ret_data.append(item["data"])
     assert num_iter == 44
@@ -120,7 +120,7 @@ def test_filter_by_generator_with_batch():
     dataset_f = dataset_b.filter(predicate=filter_func_batch, num_parallel_workers=4)
     num_iter = 0
     ret_data = []
-    for item in dataset_f.create_dict_iterator():
+    for item in dataset_f.create_dict_iterator(num_epochs=1, output_numpy=True):
         num_iter += 1
         ret_data.append(item["data"])
     assert num_iter == 3
@@ -136,7 +136,7 @@ def test_filter_by_generator_with_batch_after():
     dataset_b = dataset_f.batch(4)
     num_iter = 0
     ret_data = []
-    for item in dataset_b.create_dict_iterator():
+    for item in dataset_b.create_dict_iterator(num_epochs=1, output_numpy=True):
         num_iter += 1
         ret_data.append(item["data"])
     assert num_iter == 6
@@ -155,7 +155,7 @@ def test_filter_by_generator_with_shuffle():
     dataset_s = dataset.shuffle(4)
     dataset_f = dataset_s.filter(predicate=filter_func_shuffle, num_parallel_workers=4)
     num_iter = 0
-    for _ in dataset_f.create_dict_iterator():
+    for _ in dataset_f.create_dict_iterator(num_epochs=1):
         num_iter += 1
     assert num_iter == 21
 
@@ -170,7 +170,7 @@ def test_filter_by_generator_with_shuffle_after():
     dataset_f = dataset.filter(predicate=filter_func_shuffle_after, num_parallel_workers=4)
     dataset_s = dataset_f.shuffle(4)
     num_iter = 0
-    for _ in dataset_s.create_dict_iterator():
+    for _ in dataset_s.create_dict_iterator(num_epochs=1):
         num_iter += 1
     assert num_iter == 21
 
@@ -202,7 +202,7 @@ def test_filter_by_generator_with_zip():
     dataset_f = dataz.filter(predicate=filter_func_zip, num_parallel_workers=1)
     num_iter = 0
     ret_data = []
-    for item in dataset_f.create_dict_iterator():
+    for item in dataset_f.create_dict_iterator(num_epochs=1, output_numpy=True):
         num_iter += 1
         ret_data.append({"data1": item["data1"], "data2": item["data2"]})
     assert num_iter == 21
@@ -221,7 +221,7 @@ def test_filter_by_generator_with_zip_after():
     dataz = ds.zip((dt1, dt2))
     num_iter = 0
     ret_data = []
-    for item in dataz.create_dict_iterator():
+    for item in dataz.create_dict_iterator(num_epochs=1, output_numpy=True):
         num_iter += 1
         ret_data.append({"data1": item["data1"], "data2": item["data2"]})
     assert num_iter == 21
@@ -261,12 +261,12 @@ def func_map_part(data_col1):
 # test with  map
 def test_filter_by_generator_with_map_all_col():
     dataset = ds.GeneratorDataset(generator_mc(12), ["col1", "col2"])
-    dataset_map = dataset.map(input_columns=["col1"], output_columns=["col1"], operations=func_map_part)
-    # dataset_map = dataset.map(  operations=func_map_part)
+    dataset_map = dataset.map(operations=func_map_part, input_columns=["col1"], output_columns=["col1"])
+    # dataset_map = dataset.map(operations=func_map_part)
     dataset_f = dataset_map.filter(input_columns=["col1"], predicate=filter_func_map_part, num_parallel_workers=1)
     num_iter = 0
     ret_data = []
-    for item in dataset_f.create_dict_iterator():
+    for item in dataset_f.create_dict_iterator(num_epochs=1, output_numpy=True):
         num_iter += 1
         ret_data.append(item["col1"])
     assert num_iter == 3
@@ -277,12 +277,12 @@ def test_filter_by_generator_with_map_all_col():
 # test with  map
 def test_filter_by_generator_with_map_part_col():
     dataset = ds.GeneratorDataset(generator_mc(12), ["col1", "col2"])
-    dataset_map = dataset.map(input_columns=["col1"], output_columns=["out1"], operations=func_map_part)
+    dataset_map = dataset.map(operations=func_map_part, input_columns=["col1"], output_columns=["out1"])
 
     dataset_f = dataset_map.filter(input_columns=["out1", "col2"], predicate=filter_func_map, num_parallel_workers=4)
     num_iter = 0
     ret_data = []
-    for item in dataset_f.create_dict_iterator():
+    for item in dataset_f.create_dict_iterator(num_epochs=1, output_numpy=True):
         num_iter += 1
         print(item)
         ret_data.append(item["out1"])
@@ -302,7 +302,7 @@ def test_filter_by_generator_with_rename():
     dataset_f = dataset_b.filter(predicate=filter_func_rename, num_parallel_workers=4)
     num_iter = 0
     ret_data = []
-    for item in dataset_f.create_dict_iterator():
+    for item in dataset_f.create_dict_iterator(num_epochs=1, output_numpy=True):
         num_iter += 1
         ret_data.append(item["col1"])
     assert num_iter == 55
@@ -328,7 +328,7 @@ def filter_func_input_column3(col1):
 # test with  input_columns
 def test_filter_by_generator_with_input_column():
     dataset = ds.GeneratorDataset(generator_mc(64), ["col1", "col2"])
-    dataset_map = dataset.map(input_columns=["col1"], output_columns=["out1"], operations=func_map_part)
+    dataset_map = dataset.map(operations=func_map_part, input_columns=["col1"], output_columns=["out1"])
     dataset_f1 = dataset_map.filter(input_columns=["out1", "col2"], predicate=filter_func_input_column1,
                                     num_parallel_workers=4)
     dataset_f2 = dataset_f1.filter(input_columns=["out1"], predicate=filter_func_input_column2, num_parallel_workers=4)
@@ -336,7 +336,7 @@ def test_filter_by_generator_with_input_column():
     dataset_f4 = dataset_f3.filter(predicate=filter_func_input_column1, num_parallel_workers=4)
     num_iter = 0
     ret_data = []
-    for item in dataset_f4.create_dict_iterator():
+    for item in dataset_f4.create_dict_iterator(num_epochs=1, output_numpy=True):
         num_iter += 1
         ret_data.append(item["out1"])
     assert num_iter == 8
@@ -370,7 +370,7 @@ def test_filter_by_generator_Partial0():
     dataset_zip = ds.zip((dataset1, dataset2))
     dataset_f1 = dataset_zip.filter(predicate=filter_func_Partial_0, num_parallel_workers=2)
     ret = []
-    for item in dataset_f1.create_dict_iterator():
+    for item in dataset_f1.create_dict_iterator(num_epochs=1, output_numpy=True):
         ret.append(item["col1"])
     assert ret[0] == 5
     assert ret[6] == 12
@@ -382,9 +382,9 @@ def test_filter_by_generator_Partial1():
     dataset2 = ds.GeneratorDataset(source=generator_mc_p1(), column_names=["col3", "col4"])
     dataset_zip = ds.zip((dataset1, dataset2))
     dataset_f1 = dataset_zip.filter(predicate=filter_func_Partial_0, num_parallel_workers=2)
-    dataset_map = dataset_f1.map(input_columns=["col1"], output_columns=["out1"], operations=lambda x1: x1 + 400)
+    dataset_map = dataset_f1.map(operations=lambda x1: x1 + 400, input_columns=["col1"], output_columns=["out1"])
     ret = []
-    for item in dataset_map.create_dict_iterator():
+    for item in dataset_map.create_dict_iterator(num_epochs=1, output_numpy=True):
         ret.append(item["out1"])
     assert ret[0] == 405
     assert ret[6] == 412
@@ -399,11 +399,11 @@ def test_filter_by_generator_Partial2():
     dataset2f = dataset2.filter(input_columns=["col3"], predicate=lambda x: x not in [203, 207, 209],
                                 num_parallel_workers=2)
     dataset_zip = ds.zip((dataset1f, dataset2f))
-    dataset_map = dataset_zip.map(input_columns=["col1", "col3"], output_columns=["out1", "out3"],
-                                  operations=lambda x1, x3: (x1 + 400, x3 + 500))
+    dataset_map = dataset_zip.map(operations=lambda x1, x3: (x1 + 400, x3 + 500), input_columns=["col1", "col3"],
+                                  output_columns=["out1", "out3"])
     ret1 = []
     ret3 = []
-    for item in dataset_map.create_dict_iterator():
+    for item in dataset_map.create_dict_iterator(num_epochs=1, output_numpy=True):
         ret1.append(item["out1"])
         ret3.append(item["out3"])
     assert ret1[0] == 400
@@ -424,11 +424,11 @@ def generator_big(maxid=20):
 
 # test with  row_data_buffer > 1
 def test_filter_by_generator_Partial():
-    dataset = ds.GeneratorDataset(source=generator_mc(99), column_names=["col1", "col2"])
+    dataset = ds.GeneratorDataset(source=(lambda: generator_mc(99)), column_names=["col1", "col2"])
     dataset_s = dataset.shuffle(4)
     dataset_f1 = dataset_s.filter(input_columns=["col1", "col2"], predicate=filter_func_Partial, num_parallel_workers=1)
 
-    for item in dataset_f1.create_dict_iterator():
+    for item in dataset_f1.create_dict_iterator(num_epochs=1, output_numpy=True):
         assert item["col1"] % 3 == 0
 
 
@@ -442,7 +442,7 @@ def test_filte_case_dataset_cifar10():
     DATA_DIR_10 = "../data/dataset/testCifar10Data"
     dataset_c = ds.Cifar10Dataset(dataset_dir=DATA_DIR_10, num_samples=100000, shuffle=False)
     dataset_f1 = dataset_c.filter(input_columns=["image", "label"], predicate=filter_func_cifar, num_parallel_workers=1)
-    for item in dataset_f1.create_dict_iterator():
+    for item in dataset_f1.create_dict_iterator(num_epochs=1, output_numpy=True):
         # in this example, each dictionary has keys "image" and "label"
         assert item["label"] % 3 == 0
 
@@ -476,7 +476,7 @@ def test_filter_by_generator_with_map_all_sort():
     dataset_f = dataz.filter(predicate=filter_func_part_sort, num_parallel_workers=1)
     num_iter = 0
     ret_data = []
-    for item in dataset_f.create_dict_iterator():
+    for item in dataset_f.create_dict_iterator(num_epochs=1, output_numpy=True):
         num_iter += 1
         ret_data.append(item)
 
@@ -484,13 +484,14 @@ def test_filter_by_generator_with_map_all_sort():
     assert ret_data[0]["col1"] == 0
     assert ret_data[9]["col6"] == 509
 
+
 def test_filter_by_generator_get_dataset_size():
     dataset = ds.GeneratorDataset(generator_1d, ["data"])
     dataset = dataset.filter(predicate=filter_func_shuffle_after, num_parallel_workers=4)
     data_sie = dataset.get_dataset_size()
 
     num_iter = 0
-    for _ in dataset.create_dict_iterator():
+    for _ in dataset.create_dict_iterator(num_epochs=1):
         num_iter += 1
     assert data_sie == num_iter
 

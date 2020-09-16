@@ -14,31 +14,33 @@
  * limitations under the License.
  */
 
+#ifndef LITE_MINDSPORE_LITE_C_OPS_UNSTACK_H_
+#define LITE_MINDSPORE_LITE_C_OPS_UNSTACK_H_
+
 #include <vector>
 #include <set>
 #include <cmath>
 #include "ir/dtype/type_id.h"
 #include "src/ops/primitive_c.h"
-#ifdef PRIMITIVE_WRITEABLE
-#include "schema/inner/model_generated.h"
-#else
-#include "schema/model_generated.h"
-#endif
-
-#ifndef LITE_MINDSPORE_LITE_C_OPS_UNSTACK_H_
-#define LITE_MINDSPORE_LITE_C_OPS_UNSTACK_H_
 
 namespace mindspore {
 namespace lite {
 class Unstack : public PrimitiveC {
  public:
-  explicit Unstack(OriginPrimitive *primitive) : PrimitiveC(primitive) {}
-
-  int InferShape(std::vector<lite::tensor::Tensor *> inputs_, std::vector<lite::tensor::Tensor *> outputs_) override;
-  int GetNum() const;
-  int GetAxis() const;
+#ifdef PRIMITIVE_WRITEABLE
+  MS_DECLARE_PARENT(Unstack, PrimitiveC);
+  Unstack() = default;
+  explicit Unstack(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
   void SetNum(int num);
   void SetAxis(int axis);
+#else
+  Unstack() = default;
+
+  int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
+#endif
+  int InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Tensor *> outputs_) override;
+  int GetNum() const;
+  int GetAxis() const;
 };
 }  // namespace lite
 }  // namespace mindspore

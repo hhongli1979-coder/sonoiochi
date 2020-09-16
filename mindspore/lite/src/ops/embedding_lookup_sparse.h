@@ -14,32 +14,35 @@
  * limitations under the License.
  */
 
+#ifndef LITE_MINDSPORE_LITE_C_OPS_EMBEDDING_LOOKUP_SPARSE_H_
+#define LITE_MINDSPORE_LITE_C_OPS_EMBEDDING_LOOKUP_SPARSE_H_
+
 #include <vector>
 #include <set>
 #include <cmath>
+#include <memory>
 #include "ir/dtype/type_id.h"
 #include "src/ops/primitive_c.h"
-#ifdef PRIMITIVE_WRITEABLE
-#include "schema/inner/model_generated.h"
-#else
-#include "schema/model_generated.h"
-#endif
-
-#ifndef LITE_MINDSPORE_LITE_C_OPS_EMBEDDING_LOOKUP_SPARSE_H_
-#define LITE_MINDSPORE_LITE_C_OPS_EMBEDDING_LOOKUP_SPARSE_H_
 
 namespace mindspore {
 namespace lite {
 class EmbeddingLookupSparse : public PrimitiveC {
  public:
-  explicit EmbeddingLookupSparse(OriginPrimitive *primitive) : PrimitiveC(primitive) {}
-
-  std::vector<int> GetSpIds() const;
-  std::vector<float> GetSpWeights() const;
-  float GetMaxNortm() const;
+#ifdef PRIMITIVE_WRITEABLE
+  MS_DECLARE_PARENT(EmbeddingLookupSparse, PrimitiveC);
+  EmbeddingLookupSparse() = default;
+  explicit EmbeddingLookupSparse(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
   void SetSpIds(const std::vector<int> &sp_ids);
   void SetSpWeights(const std::vector<float> &sp_weights);
   void SetMaxNortm(float max_nortm);
+#else
+  EmbeddingLookupSparse() = default;
+
+  int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
+#endif
+  std::vector<int> GetSpIds() const;
+  std::vector<float> GetSpWeights() const;
+  float GetMaxNortm() const;
 };
 }  // namespace lite
 }  // namespace mindspore

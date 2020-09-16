@@ -34,7 +34,7 @@ class StandardNormal(PrimitiveWithInfer):
         - **shape** (tuple) - The shape of random tensor to be generated. Only constant value is allowed.
 
     Outputs:
-        Tensor. The shape that the input 'shape' denotes. The dtype is float32.
+        Tensor. The shape is the same as the input `shape`. The dtype is float32.
 
     Examples:
         >>> shape = (4, 16)
@@ -63,55 +63,46 @@ class StandardNormal(PrimitiveWithInfer):
         return out
 
 
-class Laplace(PrimitiveWithInfer):
+class StandardLaplace(PrimitiveWithInfer):
     r"""
-    Generates random numbers according to the Laplace random number distribution.
+    Generates random numbers according to the Laplace random number distribution (mean=0, lambda=1).
     It is defined as:
 
     .. math::
-        \text{f}(x;μ,λ) = \frac{1}{2λ}\exp(-\frac{|x-μ|}{λ}),
+        \text{f}(x;0,1) = \frac{1}{2}\exp(-|x|),
 
     Args:
-        seed (int): Seed data is used as entropy source for Random number engines generating pseudo-random numbers.
-          Default: 0.
+        seed (int): Random seed. Default: 0.
+        seed2 (int): Random seed2. Default: 0.
 
     Inputs:
         - **shape** (tuple) - The shape of random tensor to be generated. Only constant value is allowed.
-        - **mean** (Tensor) - The mean μ distribution parameter, which specifies the location of the peak.
-          With float32 data type.
-        - **lambda_param** (Tensor) - The parameter used for controling the variance of this random distribution. The
-          variance of Laplace distribution is equal to twice the square of lambda_param. With float32 data type.
 
     Outputs:
-        Tensor, has the shape 'shape' input and dtype as float32.
+        Tensor. The shape that the input 'shape' denotes. The dtype is float32.
 
     Examples:
         >>> shape = (4, 16)
-        >>> mean = Tensor(1.0, mstype.float32)
-        >>> lambda_param = Tensor(1.0, mstype.float32)
-        >>> laplace = P.Laplace(seed=2)
-        >>> output = laplace(shape, mean, lambda_param)
+        >>> stdlaplace = P.StandardLaplace(seed=2)
+        >>> output = stdlaplace(shape)
     """
 
     @prim_attr_register
-    def __init__(self, seed=0):
-        """Init Laplace"""
-        self.init_prim_io_names(inputs=['shape', 'mean', 'lambda_param'], outputs=['output'])
+    def __init__(self, seed=0, seed2=0):
+        """Init StandardLaplace"""
+        self.init_prim_io_names(inputs=['shape'], outputs=['output'])
         validator.check_value_type('seed', seed, [int], self.name)
+        validator.check_value_type('seed2', seed2, [int], self.name)
 
-    def __infer__(self, shape, mean, lambda_param):
+    def __infer__(self, shape):
         shape_v = shape["value"]
         if shape_v is None:
             raise ValueError(f"For {self.name}, shape must be const.")
         validator.check_value_type("shape", shape_v, [tuple], self.name)
         for i, shape_i in enumerate(shape_v):
             validator.check_integer("shape[%d]" % i, shape_i, 0, Rel.GT, self.name)
-        validator.check_tensor_type_same({"mean": mean["dtype"]}, [mstype.float32], self.name)
-        validator.check_tensor_type_same({"lambda_param": lambda_param["dtype"]}, [mstype.float32], self.name)
-        broadcast_shape = get_broadcast_shape(mean['shape'], lambda_param['shape'], self.name)
-        broadcast_shape = get_broadcast_shape(broadcast_shape, shape_v, self.name)
         out = {
-            'shape': broadcast_shape,
+            'shape': shape_v,
             'dtype': mstype.float32,
             'value': None}
         return out
@@ -130,10 +121,10 @@ class Gamma(PrimitiveWithInfer):
 
     Inputs:
         - **shape** (tuple) - The shape of random tensor to be generated. Only constant value is allowed.
-        - **alpha** (Tensor) - The α distribution parameter.
-          It is also known as the shape parameter. With float32 data type.
-        - **beta** (Tensor) - The β distribution parameter.
-          It is also known as the scale parameter. With float32 data type.
+        - **alpha** (Tensor) - The α distribution parameter. It should be greater than 0.
+          It is also known as the shape parameter with float32 data type.
+        - **beta** (Tensor) - The β distribution parameter. It should be greater than 0.
+          It is also known as the scale parameter with float32 data type.
 
     Outputs:
         Tensor. The shape should be the broadcasted shape of Input "shape" and shapes of alpha and beta.
@@ -185,11 +176,11 @@ class Poisson(PrimitiveWithInfer):
 
     Inputs:
         - **shape** (tuple) - The shape of random tensor to be generated. Only constant value is allowed.
-        - **mean** (Tensor) - μ parameter the distribution was constructed with.
-          The parameter defines mean number of occurrences of the event. With float32 data type.
+        - **mean** (Tensor) - μ parameter the distribution was constructed with. The parameter defines mean number
+          of occurrences of the event. It should be greater than 0. With float32 data type.
 
     Outputs:
-        Tensor. The shape should be the broadcasted shape of Input "shape" and shape of mean.
+        Tensor. Its shape should be the broadcasted shape of `shape` and the shape of `mean`.
         The dtype is int32.
 
     Examples:
@@ -224,14 +215,14 @@ class Poisson(PrimitiveWithInfer):
 
 class UniformInt(PrimitiveWithInfer):
     r"""
-    Produces random integer values i, uniformly distributed on the closed interval [a, b), that is,
+    Produces random integer values i, uniformly distributed on the closed interval [minval, maxval), that is,
     distributed according to the discrete probability function:
 
     .. math::
         \text{P}(i|a,b) = \frac{1}{b-a+1},
 
     Note:
-        The number in tensor a should be strictly less than b at any position after broadcasting.
+        The number in tensor minval should be strictly less than maxval at any position after broadcasting.
 
     Args:
         seed (int): Random seed. Must be non-negative. Default: 0.
@@ -239,42 +230,42 @@ class UniformInt(PrimitiveWithInfer):
 
     Inputs:
         - **shape** (tuple) - The shape of random tensor to be generated. Only constant value is allowed.
-        - **a** (Tensor) - The a distribution parameter.
-          It defines the minimum possibly generated value. With int32 data type. Only one number is supported.
-        - **b** (Tensor) - The b distribution parameter.
-          It defines the maximum possibly generated value. With int32 data type. Only one number is supported.
+        - **minval** (Tensor) - The distribution parameter, a.
+          It defines the minimum possibly generated value, with int32 data type. Only one number is supported.
+        - **maxval** (Tensor) - The distribution parameter, b.
+          It defines the maximum possibly generated value, with int32 data type. Only one number is supported.
 
     Outputs:
-        Tensor. The shape that the input 'shape' denotes. The dtype is int32.
+        Tensor. The shape is the same as the input 'shape', and the data type is int32.
 
     Examples:
         >>> shape = (4, 16)
-        >>> a = Tensor(1, mstype.int32)
-        >>> b = Tensor(5, mstype.int32)
+        >>> minval = Tensor(1, mstype.int32)
+        >>> maxval = Tensor(5, mstype.int32)
         >>> uniform_int = P.UniformInt(seed=10)
-        >>> output = uniform_int(shape, a, b)
+        >>> output = uniform_int(shape, minval, maxval)
     """
 
     @prim_attr_register
     def __init__(self, seed=0, seed2=0):
         """Init UniformInt"""
-        self.init_prim_io_names(inputs=['shape', 'a', 'b'], outputs=['output'])
+        self.init_prim_io_names(inputs=['shape', 'minval', 'maxval'], outputs=['output'])
         validator.check_integer("seed", seed, 0, Rel.GE, self.name)
         validator.check_integer("seed2", seed2, 0, Rel.GE, self.name)
 
-    def __infer__(self, shape, a, b):
+    def __infer__(self, shape, minval, maxval):
         shape_v = shape["value"]
         if shape_v is None:
             raise ValueError(f"For {self.name}, shape must be const.")
         validator.check_value_type("shape", shape_v, [tuple], self.name)
         for i, shape_i in enumerate(shape_v):
             validator.check_integer("shape[%d]" % i, shape_i, 0, Rel.GT, self.name)
-        validator.check_tensor_type_same({"a": a["dtype"]}, [mstype.int32], self.name)
-        validator.check_tensor_type_same({"b": b["dtype"]}, [mstype.int32], self.name)
-        a_shape = a['shape']
-        b_shape = b['shape']
-        validator.check("dim of a", len(a_shape), '0(scalar)', 0, Rel.EQ, self.name)
-        validator.check("dim of b", len(b_shape), '0(scalar)', 0, Rel.EQ, self.name)
+        validator.check_tensor_type_same({"minval": minval["dtype"]}, [mstype.int32], self.name)
+        validator.check_tensor_type_same({"maxval": maxval["dtype"]}, [mstype.int32], self.name)
+        minval_shape = minval['shape']
+        maxval_shape = maxval['shape']
+        validator.check("dim of minval", len(minval_shape), '0(scalar)', 0, Rel.EQ, self.name)
+        validator.check("dim of maxval", len(maxval_shape), '0(scalar)', 0, Rel.EQ, self.name)
         out = {
             'shape': shape_v,
             'dtype': mstype.int32,
@@ -284,7 +275,7 @@ class UniformInt(PrimitiveWithInfer):
 
 class UniformReal(PrimitiveWithInfer):
     r"""
-    Produces random floating-point values i, uniformly distributed on the interval [0, 1).
+    Produces random floating-point values i, uniformly distributed to the interval [0, 1).
 
     Args:
         seed (int): Random seed. Must be non-negative. Default: 0.
@@ -325,9 +316,10 @@ class UniformReal(PrimitiveWithInfer):
 
 class RandomChoiceWithMask(PrimitiveWithInfer):
     """
-    Generates a random samply as index tensor with a mask tensor from a given tensor.
+    Generates a random sample as index tensor with a mask tensor from a given tensor.
 
-    The input must be a tensor of rank >= 1. If its rank >= 2, the first dimension specify the number of sample.
+    The input must be a tensor of rank not less than 1. If its rank is greater than or equal to 2,
+    the first dimension specifies the number of samples.
     The index tensor and the mask tensor have the fixed shapes. The index tensor denotes the index of the nonzero
     sample, while the mask tensor denotes which elements in the index tensor are valid.
 
@@ -337,7 +329,8 @@ class RandomChoiceWithMask(PrimitiveWithInfer):
         seed2 (int): Random seed2. Default: 0.
 
     Inputs:
-        - **input_x** (Tensor[bool]) - The input tensor. The input tensor rank should be >= 1 and <= 5.
+        - **input_x** (Tensor[bool]) - The input tensor.
+            The input tensor rank should be greater than or equal to 1 and less than or equal to 5.
 
     Outputs:
         Two tensors, the first one is the index tensor and the other one is the mask tensor.
@@ -374,8 +367,8 @@ class RandomCategorical(PrimitiveWithInfer):
     Generates random samples from a given categorical distribution tensor.
 
     Args:
-        dtype (mindspore.dtype): The type of output. Its value should be one of [mindspore.int16,
-            mindspore.int32, mindspore.int64]. Default: mindspore.int64.
+        dtype (mindspore.dtype): The type of output. Its value should be one of mindspore.int16,
+            mindspore.int32 and mindspore.int64. Default: mindspore.int64.
 
     Inputs:
         - **logits** (Tensor) - The input tensor. 2-D Tensor with shape [batch_size, num_classes].
@@ -437,26 +430,30 @@ class Multinomial(PrimitiveWithInfer):
         The rows of input do not need to sum to one (in which case we use the values as weights),
         but must be non-negative, finite and have a non-zero sum.
     Args:
-        seed (int): Seed data is used as entropy source for Random number engines generating pseudo-random numbers.
-          Default: 0.
+        seed (int): Seed data is used as entropy source for Random number engines to generate pseudo-random numbers.
+          Must be non-negative. Default: 0.
+        replacement(bool): Whether to draw with replacement or not.
 
     Inputs:
-        - **input** (Tensor[float32]) - the input tensor containing the cumsum of probabilities, must be 1 or 2 dims.
-        - **num_samples** (int) - number of samples to draw.
+        - **input** (Tensor[float32]) - the input tensor containing the cumsum of probabilities, must be 1 or 2
+            dimensions.
+        - **num_samples** (int32) - number of samples to draw.
 
     Outputs:
-        Tensor. have the same rows with input, each row has num_samples sampled indices.
+        Tensor with the same rows as input, each row has num_samples sampled indices.
 
     Examples:
         >>> input = Tensor([0., 9., 4., 0.], mstype.float32)
-        >>> multinomial = P.Multinomial(seed=10)
+        >>> multinomial = P.Multinomial(replacement=True, seed=10)
         >>> output = multinomial(input, 2)
     """
 
     @prim_attr_register
-    def __init__(self, seed=0):
+    def __init__(self, replacement=True, seed=0):
         """init"""
         validator.check_value_type("seed", seed, [int], self.name)
+        validator.check_integer("seed", seed, 0, Rel.GE, self.name)
+        validator.check_value_type("replacement", replacement, [bool], self.name)
         self.init_prim_io_names(inputs=['input', 'num_sample'], outputs=['output'])
 
     def __infer__(self, inputs, num_samples):
@@ -467,7 +464,7 @@ class Multinomial(PrimitiveWithInfer):
         num_samples_value = num_samples["value"]
         if num_samples_value is None:
             raise ValueError(f"For {self.name}, shape nust be const")
-        validator.check_value_type("num_samples", num_samples_value, [int], self.name)
+        validator.check_value_type("num_samples", num_samples_value, (int,), self.name)
         validator.check_integer("num_samples", num_samples_value, 0, Rel.GT, None)
         y_shape = (num_samples_value,)
         if len(input_shape) == 2:

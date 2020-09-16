@@ -18,7 +18,7 @@
 #include <vector>
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "src/runtime/kernel/arm/nnacl/arg_min_max.h"
+#include "nnacl/arg_min_max.h"
 #include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
@@ -42,10 +42,7 @@ int ArgMinMaxCPUKernel::Init() {
   return ReSize();
 }
 
-int ArgMinMaxCPUKernel::ReSize() {
-  ArgMinMaxBaseCPUKernel::FreeTmpMemory();
-  return ArgMinMaxBaseCPUKernel::ReSize();
-}
+int ArgMinMaxCPUKernel::ReSize() { return ArgMinMaxBaseCPUKernel::ReSize(); }
 
 int ArgMinMaxCPUKernel::Run() {
   auto ret = Prepare();

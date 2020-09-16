@@ -17,7 +17,8 @@ callbacks
 import time
 from mindspore.train.callback import Callback
 from mindspore import context
-from mindspore.train import ParallelMode
+from mindspore.context import ParallelMode
+from mindspore.communication.management import get_rank
 
 def add_write(file_path, out_str):
     """
@@ -35,6 +36,7 @@ class LossCallBack(Callback):
 
     Note:
         If per_print_times is 0, do NOT print loss.
+        If this process is MS_PSERVER role, do not run callbacks.
 
     Args:
         per_print_times (int): Print loss every times. Default: 1.
@@ -49,10 +51,19 @@ class LossCallBack(Callback):
     def step_end(self, run_context):
         """Monitor the loss in training."""
         cb_params = run_context.original_args()
+        if cb_params.net_outputs is None:
+            return
         wide_loss, deep_loss = cb_params.net_outputs[0].asnumpy(), cb_params.net_outputs[1].asnumpy()
         cur_step_in_epoch = (cb_params.cur_step_num - 1) % cb_params.batch_num + 1
         cur_num = cb_params.cur_step_num
-        print("===loss===", cb_params.cur_epoch_num, cur_step_in_epoch, wide_loss, deep_loss, flush=True)
+        rank_id = 0
+        parallel_mode = context.get_auto_parallel_context("parallel_mode")
+        if parallel_mode in (ParallelMode.SEMI_AUTO_PARALLEL, ParallelMode.AUTO_PARALLEL,
+                             ParallelMode.DATA_PARALLEL):
+            rank_id = get_rank()
+
+        print("===loss===", rank_id, cb_params.cur_epoch_num, cur_step_in_epoch,
+              wide_loss, deep_loss, flush=True)
 
         # raise ValueError
         if self._per_print_times != 0 and cur_num % self._per_print_times == 0 and self.config is not None:
@@ -89,6 +100,7 @@ class EvalCallBack(Callback):
         self.eval_file_name = config.eval_file_name
         self.eval_values = []
         self.host_device_mix = host_device_mix
+        self.config = config
 
     def epoch_end(self, run_context):
         """
@@ -98,14 +110,19 @@ class EvalCallBack(Callback):
         parallel_mode = context.get_auto_parallel_context("parallel_mode")
         if parallel_mode in (ParallelMode.SEMI_AUTO_PARALLEL, ParallelMode.AUTO_PARALLEL):
             context.set_auto_parallel_context(strategy_ckpt_save_file="",
-                                              strategy_ckpt_load_file="./strategy_train.ckpt")
+                                              strategy_ckpt_load_file=self.config.stra_ckpt)
+        rank_id = 0
+        if parallel_mode in (ParallelMode.SEMI_AUTO_PARALLEL, ParallelMode.AUTO_PARALLEL,
+                             ParallelMode.DATA_PARALLEL):
+            rank_id = get_rank()
         start_time = time.time()
         out = self.model.eval(self.eval_dataset, dataset_sink_mode=(not self.host_device_mix))
         end_time = time.time()
         eval_time = int(end_time - start_time)
 
         time_str = time.strftime("%Y-%m-%d %H:%M%S", time.localtime())
-        out_str = "{}==== EvalCallBack model.eval(): {}; eval_time: {}s".format(time_str, out.values(), eval_time)
+        out_str = "{} == Rank: {} == EvalCallBack model.eval(): {}; eval_time: {}s".\
+            format(time_str, rank_id, out.values(), eval_time)
         print(out_str)
         self.eval_values = out.values()
         add_write(self.eval_file_name, out_str)
