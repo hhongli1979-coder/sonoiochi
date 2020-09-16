@@ -568,7 +568,7 @@ TEST_F(NetworkTest, lenetnet) {
   size_t net_size = 0;
   std::string net = "./test_data/nets/lenet_train.ms";
   ReadFile(net.c_str(), &net_size, &buf);
-  auto model = lite::Model::Import(buf, net_size);
+  auto model = lite::TrainModel::Import(buf, net_size);
   delete [] buf;
   auto context = new lite::Context;
   context->device_type_ = lite::DT_CPU;
