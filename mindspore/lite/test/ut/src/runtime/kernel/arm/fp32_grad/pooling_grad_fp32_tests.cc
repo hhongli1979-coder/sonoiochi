@@ -196,7 +196,7 @@ TEST_F(TestPoolingGradFp32, AvgPoolingBatchGradFp32) {
 
   std::vector<int> dim_dx({3, 28, 28, 3});
   lite::Tensor dx_tensor(TypeId::kNumberTypeFloat32, dim_dx);
-  dx_tensor.MallocData();
+  ASSERT_EQ(dx_tensor.MallocData(), 0);
   auto output_data = reinterpret_cast<float *>(dx_tensor.MutableData());
   std::vector<lite::Tensor *> outputs = {&dx_tensor};
 
@@ -253,7 +253,7 @@ TEST_F(TestPoolingGradFp32, AvgPoolGradStride2Fp32) {
   lite::Tensor yt_tensor(TypeId::kNumberTypeFloat32, dim_y);
   yt_tensor.SetData(yt_data);
   lite::Tensor out_tensor(TypeId::kNumberTypeFloat32, dim_x);
-  out_tensor.MallocData();
+  ASSERT_EQ(out_tensor.MallocData(), 0);
   float *out_data = static_cast<float *>(out_tensor.MutableData());
   std::vector<lite::Tensor *> inputs = {&yt_tensor, &x_tensor};
   std::vector<lite::Tensor *> outputs = {&out_tensor};
@@ -312,7 +312,7 @@ TEST_F(TestPoolingGradFp32, AvgPoolGradStride3Fp32) {
   yt_tensor.SetData(yt_data);
 
   lite::Tensor out_tensor(TypeId::kNumberTypeFloat32, dim_x);
-  out_tensor.MallocData();
+  ASSERT_EQ(out_tensor.MallocData(), 0);
   auto out_data = static_cast<float *>(out_tensor.MutableData());
 
   std::vector<lite::Tensor *> inputs = {&yt_tensor, &x_tensor};
@@ -547,7 +547,7 @@ TEST_F(TestPoolingGradFp32, MaxPoolGradBatchFp32) {
   yt_tensor.SetData(yt_data);
 
   lite::Tensor out_tensor(TypeId::kNumberTypeFloat32, dim_x);
-  out_tensor.MallocData();
+  ASSERT_EQ(out_tensor.MallocData(), 0);
   auto out_data = static_cast<float *>(out_tensor.MutableData());
   std::vector<lite::Tensor *> maxpool_inputs = {&x_tensor, &y_tensor, &yt_tensor};
   std::vector<lite::Tensor *> maxpool_outputs = {&out_tensor};
@@ -616,7 +616,7 @@ TEST_F(TestPoolingGradFp32, MaxPoolGradStride2Fp32) {
   yt_tensor.SetData(yt_data);
 
   lite::Tensor out_tensor(TypeId::kNumberTypeFloat32, dim_x);
-  out_tensor.MallocData();
+  ASSERT_EQ(out_tensor.MallocData(), 0);
   auto out_data = static_cast<float *>(out_tensor.MutableData());
 
   std::vector<lite::Tensor *> maxpool_inputs = {&x_tensor, &y_tensor, &yt_tensor};
@@ -686,7 +686,7 @@ TEST_F(TestPoolingGradFp32, MaxPoolGradStride3Fp32) {
   yt_tensor.SetData(yt_data);
 
   lite::Tensor out_tensor(TypeId::kNumberTypeFloat32, dim_x);
-  out_tensor.MallocData();
+  ASSERT_EQ(out_tensor.MallocData(), 0);
   auto out_data = static_cast<float *>(out_tensor.MutableData());
 
   std::vector<lite::Tensor *> maxpool_inputs = {&x_tensor, &y_tensor, &yt_tensor};

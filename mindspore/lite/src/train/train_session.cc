@@ -32,7 +32,7 @@
 
 namespace mindspore::session {
 
-static size_t TSFindTensor(const std::vector<lite::Tensor *>& where, const lite::Tensor * searchParameter ) {
+static size_t TSFindTensor(const std::vector<lite::Tensor *> &where, const lite::Tensor *searchParameter) {
   for (size_t i = 0; i < where.size(); i++) {
     if (where[i] == searchParameter) {
       return i;

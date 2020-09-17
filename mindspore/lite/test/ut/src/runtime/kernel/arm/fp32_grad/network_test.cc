@@ -470,7 +470,7 @@ int32_t fileIterator(mindspore::session::TrainSession *session, const std::strin
 void replaceExt(const std::string &src, std::string *dst) { *dst = src.substr(0, src.find_last_of('.')) + ".emb"; }
 
 int32_t runNet(mindspore::lite::LiteSession *session, const std::string &in, const std::string &out,
- const char* tensor_name) {
+               const char *tensor_name) {
   // setup input
   auto inputs = session->GetInputs();
   auto inTensor = inputs.at(0);
@@ -499,7 +499,7 @@ TEST_F(NetworkTest, efficient_net) {
   std::string net = "./test_data/nets/effnetb0_fwd_nofuse.ms";
   ReadFile(net.c_str(), &net_size, &buf);
   auto model = lite::TrainModel::Import(buf, net_size);
-  delete [] buf;
+  delete[] buf;
   auto context = new lite::InnerContext;
   context->device_type_ = lite::DT_CPU;
   context->cpu_bind_mode_ = lite::NO_BIND;
@@ -530,7 +530,7 @@ TEST_F(NetworkTest, lenetnet) {
   std::string net = "./test_data/nets/lenet_train.ms";
   ReadFile(net.c_str(), &net_size, &buf);
   auto model = lite::TrainModel::Import(buf, net_size);
-  delete [] buf;
+  delete[] buf;
   auto context = new lite::Context;
   context->device_type_ = lite::DT_CPU;
   context->cpu_bind_mode_ = lite::NO_BIND;
