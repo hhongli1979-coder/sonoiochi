@@ -52,7 +52,6 @@ bool CheckKernelInfo(const std::shared_ptr<KernelBuildInfo> &alternative_kernel_
       return false;
     }
   }
-
   size_t selected_output_num = selected_kernel_info->GetOutputNum();
   size_t alternative_output_num = alternative_kernel_info->GetOutputNum();
   if (selected_output_num != alternative_output_num) {
@@ -104,7 +103,6 @@ bool SelectAkgKernel(const CNodePtr &kernel_node, const std::shared_ptr<KernelBu
   MS_EXCEPTION_IF_NULL(selected_kernel_info);
   std::vector<std::shared_ptr<KernelBuildInfo>> kernel_info_list;
   std::string op_name = AnfAlgo::GetCNodeName(kernel_node);
-
   auto op_info_ptr = mindspore::kernel::OpLib::FindOp(op_name, kernel::OpImplyType::kAKG);
   if (op_info_ptr == nullptr) {
     MS_LOG(ERROR) << "Not find op[" << op_name << "] in akg";
@@ -238,7 +236,6 @@ void UpdateKernelFormatInfo(const CNodePtr &kernel_node, const std::vector<TypeI
 void SetGraphKernelInfo(const CNodePtr &kernel_node, const FuncGraphPtr &func_graph) {
   std::vector<AnfNodePtr> node_list, input_list, output_list;
   kernel::GetValidKernelNodes(func_graph, &node_list, &input_list, &output_list);
-
   std::vector<std::string> graph_input_format;
   std::vector<TypeId> graph_input_type;
   // set graph kernel inputs kernel info.
@@ -252,7 +249,6 @@ void SetGraphKernelInfo(const CNodePtr &kernel_node, const FuncGraphPtr &func_gr
     builder.SetOutputsDeviceType(outputs_device_type);
     AnfAlgo::SetSelectKernelBuildInfo(builder.Build(), input_list[i].get());
   }
-
   // set graph kernel innner nodes kernel info.
   for (size_t i = 0; i < node_list.size(); ++i) {
     const auto &anf_node = node_list[i];
@@ -345,7 +341,6 @@ void SetKernelInfo(const CNodePtr &kernel_node, KernelType kernel_type) {
     SetGraphKernelInfo(kernel_node, func_graph);
     return;
   }
-
   std::vector<std::string> inputs_format;
   std::vector<TypeId> inputs_type;
   for (size_t input_index = 0; input_index < AnfAlgo::GetInputTensorNum(kernel_node); ++input_index) {
@@ -368,7 +363,6 @@ void SetKernelInfo(const CNodePtr &kernel_node, KernelType kernel_type) {
   builder->SetInputsDeviceType(inputs_type);
   builder->SetOutputsFormat(outputs_format);
   builder->SetOutputsDeviceType(outputs_type);
-
   bool result = false;
   if (kernel_type == UNKNOWN_KERNEL_TYPE) {
     result =
@@ -381,7 +375,6 @@ void SetKernelInfo(const CNodePtr &kernel_node, KernelType kernel_type) {
   } else if (kernel_type == AKG_KERNEL) {
     result = SelectAkgKernel(kernel_node, builder->Build());
   }
-
   if (!result) {
     PrintUnsupportedTypeException(kernel_node, inputs_type, outputs_type);
     return;
