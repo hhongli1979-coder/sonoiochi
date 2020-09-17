@@ -18,12 +18,11 @@
 #include <vector>
 #include <string>
 #include <unordered_map>
-// #include "include/lite_session.h"
 #include "src/lite_session.h"
 
 namespace mindspore {
 namespace lite {
-struct Model;
+struct TrainModel;
 }
 
 namespace session {
@@ -36,7 +35,7 @@ class TrainSession : public lite::LiteSession {
                const session::KernelCallBack &after = nullptr) override;
 
   int CompileGraph(lite::Model *model) override;
-  virtual void* ExportToBuf(lite::Model *model, void* buf, size_t* len) const;
+  virtual void* ExportToBuf(char* buf, size_t* len) const;
 
   virtual void Train();
   bool IsTrain() { return train_mode_ == true; }
@@ -46,7 +45,7 @@ class TrainSession : public lite::LiteSession {
  protected:
   virtual void ReplaceOps();
   bool train_mode_ = false;
-  lite::Model *model_ = nullptr;
+  lite::TrainModel *model_ = nullptr;
   std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> orig_output_map_;
   std::unordered_map<std::string, mindspore::tensor::MSTensor *> orig_output_tensor_map_;
 };

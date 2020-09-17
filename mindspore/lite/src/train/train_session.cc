@@ -18,23 +18,25 @@
 #include <algorithm>
 #include "utils/log_adapter.h"
 #include "include/context.h"
+#include "include/train_model.h"
+#include "include/errorcode.h"
 #include "src/common/utils.h"
-#include "mindspore/lite/src/tensor.h"
+#include "src/tensor.h"
 #include "src/train/loss_kernel.h"
 #include "src/train/train_populate_parameter.h"
 #include "src/runtime/runtime_api.h"
 #include "src/executor.h"
 #include "src/kernel_registry.h"
 #include "src/runtime/kernel/arm/fp32_grad/convolution.h"
-#include "src/tensor.h"
 
 
 namespace mindspore::session {
 
 static size_t TSFindTensor(const std::vector<lite::Tensor *>& where, const lite::Tensor * searchParameter ) {
   for (size_t i = 0; i < where.size(); i++) {
-    if (where[i] == searchParameter)
+    if (where[i] == searchParameter) {
       return i;
+    }
   }
   return where.size();
 }
@@ -52,7 +54,12 @@ void TrainSession::ReplaceOps() {
 }
 
 int TrainSession::CompileGraph(lite::Model *model) {
-  model_ = model;
+  model_ = dynamic_cast<lite::TrainModel *>(model);
+  if (model_ == nullptr) {
+    MS_LOG(ERROR) << "TrainSession can only compile TrainModels";
+    return lite::RET_ERROR;
+  }
+
   ReplaceOps();
   auto ret = LiteSession::CompileGraph(model);
   orig_output_map_        = output_node_map_;
@@ -64,9 +71,8 @@ TrainSession::~TrainSession() {
   delete model_;
 }
 
-void *TrainSession::ExportToBuf(lite::Model *model, void *buf, size_t *len) const {
-  // return model->ExportBuf(buf, len);
-  return nullptr;
+void *TrainSession::ExportToBuf(char *buf, size_t *len) const {
+  return model_->ExportBuf(buf, len);
 }
 
 int TrainSession::RunGraph(const session::KernelCallBack &before, const session::KernelCallBack &after) {
@@ -77,21 +83,18 @@ int TrainSession::RunGraph(const session::KernelCallBack &before, const session:
 
   // object is expected to run only inference part of graph
   // prepare a list of kernels till the loss function -- temporary solution
-  std::vector<kernel::LiteKernel *> infference_kernels;
+  std::vector<kernel::LiteKernel *> inference_kernels;
   for (auto kernel : this->kernels_) {
     if (dynamic_cast<const kernel::LossKernel *>(kernel) != nullptr) break;
-    infference_kernels.push_back(kernel);
+    inference_kernels.push_back(kernel);
   }
 
   MS_EXCEPTION_IF_NULL(this->context_);
-  // TODO(Emir)
-  // SetMaxWokerNum(context_->thread_num_);
-  // context_->running_ = true;
   lite::Executor executor;
   if (before == nullptr && after == nullptr) {
-    return executor.Run(this->inputs_, this->outputs_, infference_kernels, this->context_->allocator.get());
+    return executor.Run(this->inputs_, this->outputs_, inference_kernels, this->context_->allocator.get());
   } else {
-    return executor.Run(this->inputs_, this->outputs_, infference_kernels, this->context_->allocator.get(), before,
+    return executor.Run(this->inputs_, this->outputs_, inference_kernels, this->context_->allocator.get(), before,
                         after);
   }
 }

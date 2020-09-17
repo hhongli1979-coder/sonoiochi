@@ -44,8 +44,9 @@ int BNGrad::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inp
       return RET_ERROR;
     }
     attr->momentum = GetValue<float>(prim.GetAttr("momentum"));
-    if (prim.GetAttr("eps") != nullptr)  // FusedBatchNormGrad dows not get this attribute
+    if (prim.GetAttr("eps") != nullptr) {  // FusedBatchNormGrad does not get this attribute
       attr->eps = GetValue<float>(prim.GetAttr("eps"));
+    }
     this->primitive_->value.value = attr;
     if (this->primitive_->value.value == nullptr) {
       MS_LOG(ERROR) << "primitive value is nullptr";

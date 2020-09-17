@@ -25,7 +25,7 @@ namespace mindspore::kernel {
 class SoftmaxGradCPUKernel : public LiteKernel {
  public:
   explicit SoftmaxGradCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
-                                const std::vector<lite::Tensor *> &outputs, const lite::Context *ctx,
+                                const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx,
                                 const lite::PrimitiveC *primitive)
       : LiteKernel(parameter, inputs, outputs, ctx, primitive), sum_data_(nullptr), sum_mul_(nullptr) {
     param = reinterpret_cast<SoftmaxParameter *>(parameter);

@@ -114,7 +114,7 @@ int SparseSoftmaxCrossEntropyWithLogitsCPUKernel::Run() {
     MS_LOG(ERROR) << "SparseSoftmaxCrossEntropyWithLogitsCPUKernel Prepare failed.";
     return ret;
   }
-  int error_code = ParallelLaunch(THREAD_POOL_DEFAULT, SparseSoftmaxCrossEntropyRun, this, 1 /*thread_count_*/);
+  int error_code = ParallelLaunch(this->context_->thread_pool_, SparseSoftmaxCrossEntropyRun, this, 1);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "SparseSoftmaxCrossEntropy function error error_code[" << error_code << "]";
     return RET_ERROR;
@@ -123,10 +123,6 @@ int SparseSoftmaxCrossEntropyWithLogitsCPUKernel::Run() {
 }
 
 int SparseSoftmaxCrossEntropyWithLogitsCPUKernel::Init() {
-  // if (context_ && context_->infer_shape_interrupt_ && !context_->running_) {
-  // set_need_reinit();
-  //  return RET_OK;
-  // }
   auto dims = in_tensors_[0]->shape();
   param->n_dim_ = 2;
   param->number_of_classes_ = dims[1];
@@ -162,11 +158,9 @@ int SparseSoftmaxCrossEntropyWithLogitsCPUKernel::Init() {
   return RET_OK;
 }
 
-kernel::LiteKernel *CpuSparseSoftmaxCrossEntropyFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
-                                                                  const std::vector<lite::Tensor *> &outputs,
-                                                                  OpParameter *opParameter, const lite::Context *ctx,
-                                                                  const kernel::KernelKey &desc,
-                                                                  const mindspore::lite::PrimitiveC *primitive) {
+kernel::LiteKernel *CpuSparseSoftmaxCrossEntropyFp32KernelCreator(
+  const std::vector<lite::Tensor *> &inputs, const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
+  const lite::InnerContext *ctx, const kernel::KernelKey &desc, const mindspore::lite::PrimitiveC *primitive) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_SoftmaxCrossEntropy);
   auto *kernel =
