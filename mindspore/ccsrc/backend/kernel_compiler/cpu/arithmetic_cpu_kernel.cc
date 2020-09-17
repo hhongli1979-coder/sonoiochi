@@ -109,7 +109,10 @@ void ArithmeticCPUKernel::LaunchKernel(const std::vector<AddressPtr> &inputs, co
   T *input2 = reinterpret_cast<T *>(inputs[1]->addr);
   T *output = reinterpret_cast<T *>(outputs[0]->addr);
   auto lens = inputs[0]->size / sizeof(T);
-  MS_LOG(INFO) << "lens=" << lens;
+  if (lens < 1) {
+    MS_LOG(EXCEPTION) << "Fist input's length must greater than 0";
+  }
+  MS_LOG(DEBUG) << "lens=" << lens;
 
   const size_t thread_num = 24;
   std::vector<std::thread> threads;
