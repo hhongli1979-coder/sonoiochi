@@ -62,7 +62,7 @@ int TrainSession::CompileGraph(lite::Model *model) {
 
   ReplaceOps();
   auto ret = LiteSession::CompileGraph(model);
-  orig_output_map_        = output_node_map_;
+  orig_output_map_ = output_node_map_;
   orig_output_tensor_map_ = output_tensor_map_;
   return ret;
 }
