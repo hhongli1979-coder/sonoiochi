@@ -99,10 +99,9 @@ bool ProcessInner(const std::string &message, const int &bias, uint32_t *digest,
     w[i] = sigma3(w[i - 2]) + w[i - 7] + sigma2(w[i - 15]) + w[i - 16];
   }
 
-  uint32_t *hash = new uint32_t[digest_size];
-  auto ret = memcpy_s(hash, digest_size * sizeof(uint32_t), digest, digest_size * sizeof(uint32_t));
-  if (ret != 0) {
-    return false;
+  uint32_t hash[digest_size];
+  for (int i = 0; i < digest_size; ++i) {
+    hash[i] = digest[i];
   }
   for (int i = 0; i < kIterationNumber; ++i) {
     uint32_t t1 = w[i] + constant[i] + hash[7] + sigma1(hash[4]) + ch(hash[4], hash[5], hash[6]);
@@ -120,7 +119,6 @@ bool ProcessInner(const std::string &message, const int &bias, uint32_t *digest,
   for (int i = 0; i < digest_size; ++i) {
     digest[i] += hash[i];
   }
-  delete[](hash);
   return true;
 }
 
