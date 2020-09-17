@@ -26,6 +26,35 @@ from mindspore.ops import operations as P
 from mindspore.ops import functional as F
 from mindspore.ops import composite as C
 
+GRADIENT_CLIP_VALUE = 1.0
+
+clip_grad = C.MultitypeFuncGraph("clip_grad")
+
+
+# pylint: disable=consider-using-in
+@clip_grad.register("Number", "Number", "Tensor")
+def _clip_grad(clip_type, clip_value, grad):
+    """
+    Clip gradients.
+
+    Inputs:
+        clip_type (int): The way to clip, 0 for 'value', 1 for 'norm'.
+        clip_value (float): Specifies how much to clip.
+        grad (tuple[Tensor]): Gradients.
+
+    Outputs:
+        tuple[Tensor], clipped gradients.
+    """
+    if clip_type != 0 and clip_type != 1:
+        return grad
+    dt = F.dtype(grad)
+    if clip_type == 0:
+        new_grad = C.clip_by_value(grad, F.cast(F.tuple_to_array((-clip_value,)), dt),
+                                   F.cast(F.tuple_to_array((clip_value,)), dt))
+    else:
+        new_grad = nn.ClipByNorm()(grad, F.cast(F.tuple_to_array((clip_value,)), dt))
+    return new_grad
+
 
 def _make_divisible(v, divisor, min_value=None):
     """nsures that all layers have a channel number that is divisible by 8."""
@@ -250,6 +279,8 @@ class SSD300(nn.Cell):
         pred_loc, pred_label = self.multi_box(multi_feature)
         if not self.is_training:
             pred_label = self.activation(pred_label)
+        pred_loc = F.cast(pred_loc, mstype.float32)
+        pred_label = F.cast(pred_label, mstype.float32)
         return pred_loc, pred_label
 
 
@@ -338,7 +369,7 @@ class TrainingWrapper(nn.Cell):
         optimizer (Optimizer): Optimizer for updating the weights.
         sens (Number): The adjust parameter. Default: 1.0.
     """
-    def __init__(self, network, optimizer, sens=1.0):
+    def __init__(self, network, optimizer, sens=1.0, is_clip_grad=False):
         super(TrainingWrapper, self).__init__(auto_prefix=False)
         self.network = network
         self.network.set_grad()
@@ -348,6 +379,8 @@ class TrainingWrapper(nn.Cell):
         self.sens = sens
         self.reducer_flag = False
         self.grad_reducer = None
+        self.is_clip_grad = is_clip_grad
+        self.hyper_map = C.HyperMap()
         self.parallel_mode = context.get_auto_parallel_context("parallel_mode")
         if self.parallel_mode in [ParallelMode.DATA_PARALLEL, ParallelMode.HYBRID_PARALLEL]:
             self.reducer_flag = True
@@ -364,6 +397,9 @@ class TrainingWrapper(nn.Cell):
         loss = self.network(*args)
         sens = P.Fill()(P.DType()(loss), P.Shape()(loss), self.sens)
         grads = self.grad(self.network, weights)(*args, sens)
+        if self.is_clip_grad:
+            grads = self.hyper_map(F.partial(clip_grad, 1, GRADIENT_CLIP_VALUE), grads)
+            grads = self.hyper_map(F.partial(clip_grad, 0, GRADIENT_CLIP_VALUE), grads)
         if self.reducer_flag:
             # apply grad reducer on grads
             grads = self.grad_reducer(grads)
