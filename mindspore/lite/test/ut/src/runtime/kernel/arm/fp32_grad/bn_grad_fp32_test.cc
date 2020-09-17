@@ -58,11 +58,14 @@ TEST_F(TestBNGradFp32, BNGradFp32) {
   auto var_tensor = CreateInTensor("././test_data/bngrad/save_var_3.bin", {1, 1, 1, channels});
   // prepare output tensors
   lite::Tensor dx_tensor(TypeId::kNumberTypeFloat32, {batch, height, width, channels});
-  dx_tensor.MallocData();
+  auto mret = dx_tensor.MallocData();
+  EXPECT_EQ(mret, 0);
   lite::Tensor dscale_tensor(TypeId::kNumberTypeFloat32, {1, 1, 1, channels});
-  dscale_tensor.MallocData();
+  mret = dscale_tensor.MallocData();
+  EXPECT_EQ(mret, 0);
   lite::Tensor dbias_tensor(TypeId::kNumberTypeFloat32, {1, 1, 1, channels});
-  dbias_tensor.MallocData();
+  mret = dbias_tensor.MallocData();
+  EXPECT_EQ(mret, 0);
 
   std::vector<lite::Tensor *> inputs = {dy_tensor, x_tensor, scale_tensor, mean_tensor, var_tensor};
   std::vector<lite::Tensor *> outputs = {&dx_tensor, &dscale_tensor, &dbias_tensor};
@@ -123,41 +126,50 @@ TEST_F(TestBNGradFp32, BNTtrainFp32) {
   auto x_tensor = CreateInTensor("./test_data/bngrad/input_x_2_4_5_3.bin", {batch, height, width, channels});
 
   lite::Tensor scale_tensor(TypeId::kNumberTypeFloat32, {1, 1, 1, channels});
-  scale_tensor.MallocData();
+  auto mret = scale_tensor.MallocData();
+  EXPECT_EQ(mret, 0);
   auto scale = reinterpret_cast<float *>(scale_tensor.MutableData());
   std::fill(scale, scale + channels, 1.0f);
 
   lite::Tensor bias_tensor(TypeId::kNumberTypeFloat32, {1, 1, 1, channels});
-  bias_tensor.MallocData();
+  mret = bias_tensor.MallocData();
+  EXPECT_EQ(mret, 0);
   auto bias = reinterpret_cast<float *>(bias_tensor.MutableData());
   std::fill(bias, bias + channels, 1.0f);
 
   lite::Tensor mean_tensor(TypeId::kNumberTypeFloat32, {1, 1, 1, channels});
-  mean_tensor.MallocData();
+  mret = mean_tensor.MallocData();
+  EXPECT_EQ(mret, 0);
   auto mean = reinterpret_cast<float *>(mean_tensor.MutableData());
   std::fill(mean, mean + channels, 0.0f);
 
   lite::Tensor var_tensor(TypeId::kNumberTypeFloat32, {1, 1, 1, channels});
-  var_tensor.MallocData();
+  mret = var_tensor.MallocData();
+  EXPECT_EQ(mret, 0);
   auto var = reinterpret_cast<float *>(var_tensor.MutableData());
   std::fill(var, var + channels, 1.0f);
 
   std::vector<lite::Tensor *> inputs = {x_tensor, &scale_tensor, &bias_tensor, &mean_tensor, &var_tensor};
 
   lite::Tensor out_tensor(TypeId::kNumberTypeFloat32, {batch, height, width, channels});
-  out_tensor.MallocData();
+  mret = out_tensor.MallocData();
+  EXPECT_EQ(mret, 0);
 
   lite::Tensor run_mean_tensor(TypeId::kNumberTypeFloat32, {1, 1, 1, channels});
-  run_mean_tensor.MallocData();
+  mret = run_mean_tensor.MallocData();
+  EXPECT_EQ(mret, 0);
 
   lite::Tensor run_var_tensor(TypeId::kNumberTypeFloat32, {1, 1, 1, channels});
-  run_var_tensor.MallocData();
+  mret = run_var_tensor.MallocData();
+  EXPECT_EQ(mret, 0);
 
   lite::Tensor save_mean_tensor(TypeId::kNumberTypeFloat32, {1, 1, 1, channels});
-  save_mean_tensor.MallocData();
+  mret = save_mean_tensor.MallocData();
+  EXPECT_EQ(mret, 0);
 
   lite::Tensor save_var_tensor(TypeId::kNumberTypeFloat32, {1, 1, 1, channels});
-  save_var_tensor.MallocData();
+  mret = save_var_tensor.MallocData();
+  EXPECT_EQ(mret, 0);
 
   std::vector<lite::Tensor *> outputs = {&out_tensor, &run_mean_tensor, &run_var_tensor, &save_mean_tensor,
                                          &save_var_tensor};
@@ -167,6 +179,7 @@ TEST_F(TestBNGradFp32, BNTtrainFp32) {
   mindspore::lite::InnerContext context;
   context.device_type_ = lite::DT_CPU;
   context.thread_num_ = 1;
+  ASSERT_EQ(lite::RET_OK, context.Init());
 
   auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
   auto kernel_obj = creator(inputs, outputs, reinterpret_cast<OpParameter *>(bn_param), &context, desc, nullptr);
