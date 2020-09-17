@@ -49,8 +49,8 @@ void TrainSession::ReplaceOps() {
                                        mindspore::kernel::CpuConvTrainFp32KernelCreator);
 
   mindspore::lite::KernelRegistrar tmp0(mindspore::kernel::KERNEL_ARCH::kCPU, kNumberTypeFloat32,
-                                       mindspore::schema::PrimitiveType_DepthwiseConv2D,
-                                       mindspore::kernel::CpuConvTrainFp32KernelCreator);
+                                        mindspore::schema::PrimitiveType_DepthwiseConv2D,
+                                        mindspore::kernel::CpuConvTrainFp32KernelCreator);
 }
 
 int TrainSession::CompileGraph(lite::Model *model) {
