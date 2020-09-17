@@ -17,6 +17,7 @@ set(LITE_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/workspace_pool.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/tensor.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/executor.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/inner_context.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/kernel_registry.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/lite_kernel.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/populate_parameter.cc
@@ -48,6 +49,7 @@ if (SUPPORT_TRAIN)
             ${ANF_SRC}
             ${CMAKE_CURRENT_SOURCE_DIR}/train/train_populate_parameter.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/train/train_session.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/train/train_model.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/lite_session.cc
             )
 endif ()
@@ -93,5 +95,16 @@ if ("${CMAKE_BUILD_TYPE}" STREQUAL "Release" AND (PLATFORM_ARM64 OR PLATFORM_ARM
   add_custom_command(TARGET mindspore-lite POST_BUILD
       COMMAND ${ANDROID_NDK}/toolchains/aarch64-linux-android-4.9/prebuilt/linux-x86_64/aarch64-linux-android/bin/strip
       ${TOP_DIR}/mindspore/lite/build/src/libmindspore-lite.so)
+endif ()
+
+if ("${CMAKE_BUILD_TYPE}" STREQUAL "Release")
+  if (PLATFORM_ARM64 OR PLATFORM_ARM32)
+    add_custom_command(TARGET mindspore-lite POST_BUILD
+        COMMAND ${ANDROID_NDK}/toolchains/aarch64-linux-android-4.9/prebuilt/linux-x86_64/aarch64-linux-android/bin/strip
+        ${CMAKE_BINARY_DIR}/src/libmindspore-lite.so)
+  elseif (NOT WIN32)
+    add_custom_command(TARGET mindspore-lite POST_BUILD
+        COMMAND strip ${CMAKE_BINARY_DIR}/src/libmindspore-lite.so)
+  endif ()
 endif ()
 

@@ -5,7 +5,7 @@
 #include <tuple>
 #include <filesystem>
 #include "include/train_session.h"
-#include "include/model.h"
+#include "include/train_model.h"
 #include "include/ms_tensor.h"
 #include "include/context.h"
 
@@ -247,7 +247,7 @@ int NetRunner::train()  {
   assert(fb_size != 0);
   assert(fb != nullptr);
 
-  auto model = mindspore::lite::Model::Import(fb, fb_size);
+  auto model = mindspore::lite::TrainModel::Import(fb, fb_size);
   assert(model != nullptr);
 
   auto context = new mindspore::lite::Context;
@@ -280,21 +280,21 @@ int NetRunner::train()  {
   }
   session->Eval();
   CheckAccuracy(session);
-  // if (!eval_mode) {
-  //   if (epochs > 0) {
-  //     char *buf = new char[fb_size + 1];
-  //     assert(session->ExportToBuf(buf, &fb_size) != NULL);
-  //     std::string path = fb_name.substr(0, fb_name.find_last_of('.') - 1) + "traind.fb";
+  if (!eval_mode) {
+    if (epochs > 0) {
+      char *buf = new char[fb_size + 1];
+      assert(session->ExportToBuf(buf, &fb_size) != NULL);
+      std::string path = fb_name.substr(0, fb_name.find_last_of('.') - 1) + "traind.fb";
 
-  //     std::ofstream ofs(path);
-  //     assert(true == ofs.good());
-  //     assert(true == ofs.is_open());
+      std::ofstream ofs(path);
+      assert(true == ofs.good());
+      assert(true == ofs.is_open());
 
-  //     ofs.seekp(0, std::ios::beg);
-  //     ofs.write(buf, fb_size);
-  //     ofs.close();
-  //   }
-  // }
+      ofs.seekp(0, std::ios::beg);
+      ofs.write(buf, fb_size);
+      ofs.close();
+    }
+  }
   return 0;
 }
 

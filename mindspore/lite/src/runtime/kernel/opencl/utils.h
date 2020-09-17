@@ -27,7 +27,7 @@
 
 namespace mindspore::lite {
 kernel::LiteKernel *GetOpenCLKernel(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
-                                    OpParameter *parameter, const Context *ctx, const kernel::KernelKey &key);
+                                    OpParameter *parameter, const InnerContext *ctx, const kernel::KernelKey &key);
 }
 
 namespace mindspore::kernel {
@@ -126,7 +126,8 @@ std::vector<T> MatrixMultiply(const T A[], const T B[], int M, int N, int K) {
 
 template <typename SRC_T, typename DST_T>
 void ConvertConvWeight4DTo7D(void *src, void *dst, size_t CO, size_t KH, size_t KW, size_t CI, size_t OGroup = 1,
-                             size_t CI_TILE = 4, size_t CO_TILE = 4) {
+                             const size_t CI_TILE = 4, const size_t CO_TILE = 4) {
+  if (CO_TILE == 0 || CI_TILE == 0) return;
   auto origin_weight = reinterpret_cast<SRC_T *>(src);
   auto packed_weight = reinterpret_cast<DST_T *>(dst);
   auto CI_SLICES = UP_DIV(CI, CI_TILE);

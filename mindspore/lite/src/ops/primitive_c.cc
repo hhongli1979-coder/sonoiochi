@@ -416,8 +416,8 @@ std::shared_ptr<PrimitiveC> PrimitiveC::Create(const Primitive &prim, const std:
     return NewPrimitiveC<SoftMax>(prim, inputs, quantType);
   } else if (op_type == "StridedSlice") {
     return NewPrimitiveC<StridedSlice>(prim, inputs, quantType);
-  } else if (op_type == "AvgPool") {
-    return NewPrimitiveC<Pooling>(prim, inputs, quantType);
+  } else if (op_type == "Cast") {
+    return NewPrimitiveC<Cast>(prim, inputs, quantType);
 
 #ifdef SUPPORT_TRAIN
   } else if (op_type == "SoftmaxCrossEntropyWithLogits") {
@@ -444,14 +444,8 @@ std::shared_ptr<PrimitiveC> PrimitiveC::Create(const Primitive &prim, const std:
     return NewPrimitiveC<BNGrad>(prim, inputs, quantType);
   } else if (op_type == "Tile") {
     return NewPrimitiveC<Tile>(prim, inputs, quantType);
-#endif
-#ifdef SUPPORT_TRAIN0
   } else if (op_type == "PowerGrad") {
     return NewPrimitiveC<PowerGrad>(prim, inputs, quantType);
-  } else if (op_type == "NegGrad") {
-    return NewPrimitiveC<NegGrad>(prim, inputs, quantType);
-  } else if (op_type == "LogGrad") {
-    return NewPrimitiveC<LogGrad>(prim, inputs, quantType);
 #endif
   } else {
     MS_LOG(ERROR) << "Unsupported primitive type in Create : " << op_type;

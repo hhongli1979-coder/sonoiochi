@@ -56,6 +56,19 @@ int SubGraphOpenCLKernel::GenToFormatOp(const std::vector<lite::Tensor *> &in_te
   }
   for (size_t i = 0; i < in_tensors.size(); ++i) {
     if (in_tensors.at(i)->shape().size() <= 1) {
+      if (mem_type == OpenCLMemType::IMG) {
+        for (auto &iv : in_kernels[i]) {
+          auto tensors = iv->in_tensors();
+          tensors.emplace_back(in_tensors.at(i));
+          iv->set_in_tensors(tensors);
+        }
+      } else {
+        for (auto &iv : in_kernels[i]) {
+          auto tensors = iv->out_tensors();
+          tensors.emplace_back(in_tensors.at(i));
+          iv->set_out_tensors(tensors);
+        }
+      }
       continue;
     }
     OpenCLKernel *cur_opencl_op = reinterpret_cast<OpenCLKernel *>(in_kernels[i][0]);
@@ -299,7 +312,7 @@ int SubGraphOpenCLKernel::ReSize() { return RET_OK; }
 int SubGraphOpenCLKernel::Run() {
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
   for (auto &tensor : in_tensors_) {
-    allocator_->UnmapBuffer(tensor->MutableData());
+    allocator_->UnmapBuffer(tensor->data_c());
   }
 
   lite::opencl::OpenCLExecutor executor;

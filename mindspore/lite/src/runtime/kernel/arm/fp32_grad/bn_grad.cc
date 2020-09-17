@@ -53,7 +53,6 @@ int BNGradCPUKernel::DoActivation(int task_id) {
   auto *output_dx = out_tensors_.at(0);
   auto *output_scale = out_tensors_.at(1);
   auto *output_bias = out_tensors_.at(2);
-  // Tensor *bias = input[5];
   int batch = input_x->Batch();
   int channels = input_x->Channel();
   int spatial = input_x->Height() * input_x->Width();
@@ -96,7 +95,7 @@ int BNGradCPUKernel::Run() {
     MS_LOG(ERROR) << "BNGradCPUKernel Prepare fail!ret: " << prepare_ret;
     return prepare_ret;
   }
-  int error_code = ParallelLaunch(THREAD_POOL_DEFAULT, BNGradRun, this, 1 /*thread_count_*/);
+  int error_code = ParallelLaunch(this->context_->thread_pool_, BNGradRun, this, 1);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "BN function error error_code[" << error_code << "]";
     return RET_ERROR;
@@ -106,7 +105,7 @@ int BNGradCPUKernel::Run() {
 
 kernel::LiteKernel *CpuBNGradFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
                                                const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
-                                               const lite::Context *ctx, const kernel::KernelKey &desc,
+                                               const lite::InnerContext *ctx, const kernel::KernelKey &desc,
                                                const mindspore::lite::PrimitiveC *primitive) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_BNGrad);
