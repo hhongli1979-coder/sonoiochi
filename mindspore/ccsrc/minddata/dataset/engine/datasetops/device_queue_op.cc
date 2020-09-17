@@ -120,6 +120,10 @@ Status DeviceQueueOp::SendDataToAscend() {
       TensorRow currRow;
       for (int row_id = 0; row_id < current_buffer->NumRows(); row_id++) {
         RETURN_IF_NOT_OK(current_buffer->GetRow(row_id, &currRow));
+        while (stop_send_) {
+          MS_LOG(DEBUG) << "stop_send flag is set, waiting for continue signal...";
+          std::this_thread::sleep_for(std::chrono::microseconds(100));
+        }
         auto status = tdtInstancePtr->hostPush(currRow, true, channel_name_, isProfilingEnable, tdt_cost);
         if (status == TdtStatus::FAILED) {
           if (stop_send_) {
@@ -163,6 +167,8 @@ Status DeviceQueueOp::SendDataToAscend() {
           return Status(StatusCode::kTDTPushFailure, "TDT Push Failed");
         }
       }
+      MS_LOG(INFO) << "an epoch has already sent, now stop send data.";
+      stop_send_ = true;
     }
     if (isProfilingEnable) {
       connector_size = ChildOpConnectorSize();

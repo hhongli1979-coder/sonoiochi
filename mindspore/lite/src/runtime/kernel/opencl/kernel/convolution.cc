@@ -19,6 +19,7 @@
 #include <algorithm>
 #include "src/common/utils.h"
 #include "src/runtime/kernel/opencl/kernel/convolution.h"
+#include "src/runtime/kernel/opencl/utils.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
 
@@ -38,12 +39,11 @@ constexpr size_t CO_TILE = C4NUM;
 
 int ConvolutionOpenCLKernel::Init() {
   static int init_count = 0;
-  auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
-  auto allocator = ocl_runtime->GetAllocator();
+  auto allocator = ocl_runtime_->GetAllocator();
   auto param = reinterpret_cast<ConvParameter *>(op_parameter_);
   std::set<std::string> build_options;
   init_count++;
-  use_fp16_ = ocl_runtime->GetFp16Enable();
+  use_fp16_ = ocl_runtime_->GetFp16Enable();
 
   if (op_format_ != Format_NHWC4 && op_format_ != Format_NC4HW4) {
     MS_LOG(ERROR) << "op_format_ " << op_format_ << " not support!";
@@ -75,21 +75,21 @@ int ConvolutionOpenCLKernel::Init() {
     MS_LOG(DEBUG) << "use winograd";
     std::string program_name;
     program_name = "Winograd4x4To36" + std::to_string(init_count);
-    ocl_runtime->LoadSource(program_name, CodeGenWinograd4x4To36());
-    ocl_runtime->BuildKernel(kernel_4x4to36_, program_name, "Winograd4x4To36", build_options);
+    ocl_runtime_->LoadSource(program_name, CodeGenWinograd4x4To36());
+    ocl_runtime_->BuildKernel(kernel_4x4to36_, program_name, "Winograd4x4To36", build_options);
 
     program_name = "WinogradConvolution" + std::to_string(init_count);
-    ocl_runtime->LoadSource(program_name, CodeGenWinogradConvolution());
-    ocl_runtime->BuildKernel(kernel_conv_, program_name, "WinogradConvolution", build_options);
+    ocl_runtime_->LoadSource(program_name, CodeGenWinogradConvolution());
+    ocl_runtime_->BuildKernel(kernel_conv_, program_name, "WinogradConvolution", build_options);
 
     program_name = "Winograd36To4x4" + std::to_string(init_count);
-    ocl_runtime->LoadSource(program_name, CodeGenWinograd36To4x4());
-    ocl_runtime->BuildKernel(kernel_36to4x4_, program_name, "Winograd36To4x4", build_options);
+    ocl_runtime_->LoadSource(program_name, CodeGenWinograd36To4x4());
+    ocl_runtime_->BuildKernel(kernel_36to4x4_, program_name, "Winograd36To4x4", build_options);
   } else {
     std::string program_name = "convolution" + std::to_string(init_count);
     std::string source = op_format_ == Format_NHWC4 ? CodeGenConvolutionNHWC4() : CodeGenConvolutionNC4HW4();
-    ocl_runtime->LoadSource(program_name, source);
-    ocl_runtime->BuildKernel(kernel_conv_, program_name, "Convolution", build_options);
+    ocl_runtime_->LoadSource(program_name, source);
+    ocl_runtime_->BuildKernel(kernel_conv_, program_name, "Convolution", build_options);
   }
 
   // allocate winograd memory
@@ -113,7 +113,7 @@ int ConvolutionOpenCLKernel::Init() {
   return RET_OK;
 }
 
-int ConvolutionOpenCLKernel::RearrangeWinogradWeight() {
+int ConvolutionOpenCLKernel::GenerateWinogradWeight() {
   constexpr float Gt[] = {1.0000000000, 1.0000000000, 1.0000000000,  1.0000000000, 1.0000000000,  0.0000000000,
                           0.0000000000, 0.7071067691, -0.7071067691, 1.4142135382, -1.4142135382, 0.0000000000,
                           0.0000000000, 0.4999999702, 0.4999999702,  1.9999998808, 1.9999998808,  1.0000000000};
@@ -155,43 +155,18 @@ int ConvolutionOpenCLKernel::RearrangeWinogradWeight() {
   }
 
   if (use_fp16_) {
-    OHWI2OHWIOGroupI4O4<float, float16_t>(encoded_weight.data(), 6, 6, 2);
+    ConvertConvWeight4DTo7D<float, float16_t>(reinterpret_cast<void *>(encoded_weight.data()), packed_weight_, CO_, 6,
+                                              6, CI_, 2);
   } else {
-    OHWI2OHWIOGroupI4O4<float, float>(encoded_weight.data(), 6, 6, 2);
+    ConvertConvWeight4DTo7D<float, float>(reinterpret_cast<void *>(encoded_weight.data()), packed_weight_, CO_, 6, 6,
+                                          CI_, 2);
   }
 
-  return RET_OK;
-}
-
-template <typename SRC_T, typename DST_T>
-int ConvolutionOpenCLKernel::OHWI2OHWIOGroupI4O4(void *weight_OHWI, size_t KH, size_t KW, size_t OGroup) {
-  auto origin_weight = reinterpret_cast<SRC_T *>(weight_OHWI);
-  auto packed_weight = reinterpret_cast<DST_T *>(packed_weight_);
-
-  // OHWI -> O/OGroup/4 KH KW I/4 OGroup I4 O4
-  for (size_t co = 0, src_idx = 0; co < CO_; ++co) {
-    for (size_t kh = 0; kh < KH; ++kh) {
-      for (size_t kw = 0; kw < KW; ++kw) {
-        for (size_t ci = 0; ci < CI_; ++ci) {
-          size_t co_outer = co / (CO_TILE * OGroup);
-          size_t group_idx = co % (CO_TILE * OGroup) / CO_TILE;
-          size_t co_inner = co % CO_TILE;
-          size_t ci_outer = ci / CI_TILE;
-          size_t ci_inner = ci % CI_TILE;
-          size_t dst_idx =
-            (((((co_outer * KH + kh) * KW + kw) * CI_SLICES_ + ci_outer) * OGroup + group_idx) * CI_TILE + ci_inner) *
-              CO_TILE +
-            co_inner;
-          packed_weight[dst_idx] = static_cast<DST_T>(origin_weight[src_idx++]);
-        }
-      }
-    }
-  }
   return RET_OK;
 }
 
 int ConvolutionOpenCLKernel::InitWeight() {
-  auto allocator = lite::opencl::OpenCLRuntime::GetInstance()->GetAllocator();
+  auto allocator = ocl_runtime_->GetAllocator();
 
   // allocate memory
   size_t packed_weight_size;
@@ -206,20 +181,20 @@ int ConvolutionOpenCLKernel::InitWeight() {
 
   // rearrange weight
   if (use_winograd_) {
-    RearrangeWinogradWeight();
+    GenerateWinogradWeight();
   } else {
     auto weight_tensor = in_tensors_[1];
     if (weight_tensor->data_type() == kNumberTypeFloat16) {
       if (use_fp16_) {
-        OHWI2OHWIOGroupI4O4<float16_t, float16_t>(weight_tensor->data_c(), KH_, KW_, 1);
+        ConvertConvWeight4DTo7D<float16_t, float16_t>(weight_tensor->data_c(), packed_weight_, CO_, KH_, KW_, CI_);
       } else {
-        OHWI2OHWIOGroupI4O4<float16_t, float>(weight_tensor->data_c(), KH_, KW_, 1);
+        ConvertConvWeight4DTo7D<float16_t, float>(weight_tensor->data_c(), packed_weight_, CO_, KH_, KW_, CI_);
       }
     } else {
       if (use_fp16_) {
-        OHWI2OHWIOGroupI4O4<float, float16_t>(weight_tensor->data_c(), KH_, KW_, 1);
+        ConvertConvWeight4DTo7D<float, float16_t>(weight_tensor->data_c(), packed_weight_, CO_, KH_, KW_, CI_);
       } else {
-        OHWI2OHWIOGroupI4O4<float, float>(weight_tensor->data_c(), KH_, KW_, 1);
+        ConvertConvWeight4DTo7D<float, float>(weight_tensor->data_c(), packed_weight_, CO_, KH_, KW_, CI_);
       }
     }
   }
@@ -229,8 +204,7 @@ int ConvolutionOpenCLKernel::InitWeight() {
 }
 
 int ConvolutionOpenCLKernel::InitBias() {
-  auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
-  auto allocator = ocl_runtime->GetAllocator();
+  auto allocator = ocl_runtime_->GetAllocator();
 
   // align bias from C to C4
   auto bias_tensor = in_tensors_[2];
@@ -273,7 +247,7 @@ int ConvolutionOpenCLKernel::InitBuffer() {
 int ConvolutionOpenCLKernel::GetImageSize(size_t idx, std::vector<size_t> *img_size) {
   size_t im_dst_x, im_dst_y;
   if (in_tensors_[0]->GetFormat() == Format_NHWC4) {
-    if (out_tensors_[0]->Width() * CO_SLICES_ < 65536) {
+    if (out_tensors_[0]->Width() * CO_SLICES_ <= MAX_IMAGE2D_SIZE) {
       {
         im_dst_x = out_tensors_[0]->Width() * CO_SLICES_;
         im_dst_y = out_tensors_[0]->Height();
@@ -296,57 +270,57 @@ int ConvolutionOpenCLKernel::GetImageSize(size_t idx, std::vector<size_t> *img_s
 
 int ConvolutionOpenCLKernel::Run() {
   MS_LOG(DEBUG) << this->name() << " Running!";
-  auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
 
   int arg_cn = 0;
   if (use_winograd_) {
     arg_cn = 0;
     cl_int4 _4x4to36_in_shape = {1, IH_, IW_, CI_SLICES_};
     cl_int4 _4x4to36_out_shape = {1, 36, TILES_XY_, CI_SLICES_};
-    ocl_runtime->SetKernelArg(kernel_4x4to36_, arg_cn++, in_tensors_[0]->data_c(), lite::opencl::MemType::IMG);
-    ocl_runtime->SetKernelArg(kernel_4x4to36_, arg_cn++, winograd_mem0_, lite::opencl::MemType::IMG);
-    ocl_runtime->SetKernelArg(kernel_4x4to36_, arg_cn++, _4x4to36_in_shape);
-    ocl_runtime->SetKernelArg(kernel_4x4to36_, arg_cn++, _4x4to36_out_shape);
+    ocl_runtime_->SetKernelArg(kernel_4x4to36_, arg_cn++, in_tensors_[0]->data_c(), lite::opencl::MemType::IMG);
+    ocl_runtime_->SetKernelArg(kernel_4x4to36_, arg_cn++, winograd_mem0_, lite::opencl::MemType::IMG);
+    ocl_runtime_->SetKernelArg(kernel_4x4to36_, arg_cn++, _4x4to36_in_shape);
+    ocl_runtime_->SetKernelArg(kernel_4x4to36_, arg_cn++, _4x4to36_out_shape);
 
     arg_cn = 0;
     cl_int4 conv_in_shape = {1, 36, TILES_XY_, CI_SLICES_};
     cl_int4 conv_out_shape = {1, 36, TILES_XY_, CO_SLICES_};
-    ocl_runtime->SetKernelArg(kernel_conv_, arg_cn++, winograd_mem0_, lite::opencl::MemType::IMG);
-    ocl_runtime->SetKernelArg(kernel_conv_, arg_cn++, winograd_mem1_, lite::opencl::MemType::IMG);
-    ocl_runtime->SetKernelArg(kernel_conv_, arg_cn++, packed_weight_, lite::opencl::MemType::BUF);
-    ocl_runtime->SetKernelArg(kernel_conv_, arg_cn++, conv_in_shape);
-    ocl_runtime->SetKernelArg(kernel_conv_, arg_cn++, conv_out_shape);
+    ocl_runtime_->SetKernelArg(kernel_conv_, arg_cn++, winograd_mem0_, lite::opencl::MemType::IMG);
+    ocl_runtime_->SetKernelArg(kernel_conv_, arg_cn++, winograd_mem1_, lite::opencl::MemType::IMG);
+    ocl_runtime_->SetKernelArg(kernel_conv_, arg_cn++, packed_weight_, lite::opencl::MemType::BUF);
+    ocl_runtime_->SetKernelArg(kernel_conv_, arg_cn++, conv_in_shape);
+    ocl_runtime_->SetKernelArg(kernel_conv_, arg_cn++, conv_out_shape);
 
     arg_cn = 0;
     cl_int4 _36to4x4_in_shape = {1, 16, TILES_XY_, CO_SLICES_};
     cl_int4 _36to4x4_out_shape = {1, OH_, OW_, CO_SLICES_};
-    ocl_runtime->SetKernelArg(kernel_36to4x4_, arg_cn++, winograd_mem1_, lite::opencl::MemType::IMG);
-    ocl_runtime->SetKernelArg(kernel_36to4x4_, arg_cn++, out_tensors_[0]->data_c(), lite::opencl::MemType::IMG);
-    ocl_runtime->SetKernelArg(kernel_36to4x4_, arg_cn++, packed_bias_, lite::opencl::MemType::BUF);
-    ocl_runtime->SetKernelArg(kernel_36to4x4_, arg_cn++, _36to4x4_in_shape);
-    ocl_runtime->SetKernelArg(kernel_36to4x4_, arg_cn++, _36to4x4_out_shape);
+    ocl_runtime_->SetKernelArg(kernel_36to4x4_, arg_cn++, winograd_mem1_, lite::opencl::MemType::IMG);
+    ocl_runtime_->SetKernelArg(kernel_36to4x4_, arg_cn++, out_tensors_[0]->data_c(), lite::opencl::MemType::IMG);
+    ocl_runtime_->SetKernelArg(kernel_36to4x4_, arg_cn++, packed_bias_, lite::opencl::MemType::BUF);
+    ocl_runtime_->SetKernelArg(kernel_36to4x4_, arg_cn++, _36to4x4_in_shape);
+    ocl_runtime_->SetKernelArg(kernel_36to4x4_, arg_cn++, _36to4x4_out_shape);
   } else {
     arg_cn = 0;
-    ocl_runtime->SetKernelArg(kernel_conv_, arg_cn++, in_tensors_[0]->data_c(), lite::opencl::MemType::IMG);
-    ocl_runtime->SetKernelArg(kernel_conv_, arg_cn++, out_tensors_[0]->data_c(), lite::opencl::MemType::IMG);
-    ocl_runtime->SetKernelArg(kernel_conv_, arg_cn++, packed_weight_, lite::opencl::MemType::BUF);
-    ocl_runtime->SetKernelArg(kernel_conv_, arg_cn++, packed_bias_, lite::opencl::MemType::BUF);
+    ocl_runtime_->SetKernelArg(kernel_conv_, arg_cn++, in_tensors_[0]->data_c(), lite::opencl::MemType::IMG);
+    ocl_runtime_->SetKernelArg(kernel_conv_, arg_cn++, out_tensors_[0]->data_c(), lite::opencl::MemType::IMG);
+    ocl_runtime_->SetKernelArg(kernel_conv_, arg_cn++, packed_weight_, lite::opencl::MemType::BUF);
+    ocl_runtime_->SetKernelArg(kernel_conv_, arg_cn++, packed_bias_, lite::opencl::MemType::BUF);
     if (op_format_ == Format_NC4HW4) {
       cl_int4 input_shape = {1, IH_, IW_, CI_SLICES_};
       cl_int4 output_shape = {1, OH_, OW_, CO_SLICES_};
-      ocl_runtime->SetKernelArg(kernel_conv_, arg_cn++, input_shape);
-      ocl_runtime->SetKernelArg(kernel_conv_, arg_cn++, output_shape);
+      ocl_runtime_->SetKernelArg(kernel_conv_, arg_cn++, input_shape);
+      ocl_runtime_->SetKernelArg(kernel_conv_, arg_cn++, output_shape);
     }
   }
 
   if (use_winograd_) {
-    ocl_runtime->RunKernel(kernel_4x4to36_, {size_t(TILES_XY_), 6, size_t(CI_SLICES_)}, {8, 6, 4}, nullptr);
-    ocl_runtime->RunKernel(kernel_conv_, {size_t(TILES_XY_ / 2), 36, size_t(CO_SLICES_ / 2)}, {8, 6, 2}, nullptr);
-    ocl_runtime->RunKernel(kernel_36to4x4_, {size_t(TILES_XY_), 4, size_t(CO_SLICES_)}, {32, 4, 2}, nullptr);
+    ocl_runtime_->RunKernel(kernel_4x4to36_, {size_t(TILES_XY_), 6, size_t(CI_SLICES_)}, {8, 6, 4}, nullptr);
+    ocl_runtime_->RunKernel(kernel_conv_, {size_t(UP_DIV(TILES_XY_, 2)), 36, size_t(UP_DIV(CO_SLICES_, 2))}, {8, 6, 2},
+                            nullptr);
+    ocl_runtime_->RunKernel(kernel_36to4x4_, {size_t(TILES_XY_), 4, size_t(CO_SLICES_)}, {32, 4, 2}, nullptr);
   } else {
     std::vector<size_t> global, local;
     SetGlobalLocalConv(&global, &local);
-    ocl_runtime->RunKernel(kernel_conv_, global, local, nullptr);
+    ocl_runtime_->RunKernel(kernel_conv_, global, local, nullptr);
   }
 
   return RET_OK;
@@ -441,7 +415,7 @@ std::string ConvolutionOpenCLKernel::CodeGenConvolutionNHWC4() {
     code += "    out0_c4_bias = clamp(out0_c4_bias, (FLT4)(0.0f), (FLT4)(6.0f));\n";
   }
 
-  if (OW_ * CO_SLICES_ < 65536) {
+  if (OW_ * CO_SLICES_ <= MAX_IMAGE2D_SIZE) {
     code += "    WRITE_IMAGE(output, (int2)(ow * CO_SLICES + co_slice, oh), out0_c4_bias);// NHWC4: H WC\n}";
   } else {
     code += "    WRITE_IMAGE(output, (int2)(oh * CO_SLICES + co_slice, ow), out0_c4_bias);// NHWC4: H WC\n}";
@@ -635,7 +609,7 @@ std::string ConvolutionOpenCLKernel::CodeGenWinograd4x4To36() {
     "    }\n"
     "\n"
     "    int IH = input_shape.y, IW = input_shape.z;\n"
-    "    int TILE_X = IW / 4;\n"
+    "    int TILE_X = UP_DIV(IW, 4);\n"
     "    int tile_x = tile_xy % TILE_X;\n"
     "    int tile_y = tile_xy / TILE_X;\n"
     "\n"
@@ -643,23 +617,27 @@ std::string ConvolutionOpenCLKernel::CodeGenWinograd4x4To36() {
     "    FLT4 BtD_row[6] = {0};\n"
     "    for (int y = 0; y < 6; y++)\n"
     "    {\n"
-    "        int y_idx = tile_y * 4 - PAD + y;\n";
+    "        int ih = tile_y * 4 - PAD + y;\n";
+
+  if (op_format_ == Format_NHWC4) {
+    code += "        int y_idx = ih;\n";
+  } else if (op_format_ == Format_NC4HW4) {
+    code +=
+      "        if(ih < 0 || ih >= IH) {continue;}\n"
+      "        int y_idx = slice * IH + ih;\n";
+  }
+
+  code +=
+    "        for (int x = 0; x < 6; x++)\n"
+    "        {\n"
+    "            int iw = tile_x * 4 - PAD + x;\n";
 
   if (op_format_ == Format_NHWC4) {
     code +=
-      "        for (int x = 0; x < 6; x++)\n"
-      "        {\n"
-      "             int x_idx = (tile_x * 4 - PAD + x) * SLICES + slice;\n";
+      "            if(iw < 0 || iw >= IW) {continue;}\n"
+      "            int x_idx = iw * SLICES + slice;\n";
   } else if (op_format_ == Format_NC4HW4) {
-    code +=
-      "        if(y_idx < 0 || y_idx >= IH)\n"
-      "        {\n"
-      "            continue;\n"
-      "        }\n"
-      "        y_idx += slice * IH;\n"
-      "        for (int x = 0; x < 6; x++)\n"
-      "        {\n"
-      "            int x_idx = tile_x * 4 - PAD + x;\n";
+    code += "            int x_idx = iw;\n";
   }
 
   code +=
@@ -764,6 +742,8 @@ std::string ConvolutionOpenCLKernel::CodeGenWinogradConvolution() {
 std::string ConvolutionOpenCLKernel::CodeGenWinograd36To4x4() {
   std::string code =
     "#pragma OPENCL EXTENSION cl_khr_fp16 : enable\n"
+    "#define UP_DIV(x, y) (((x) + (y) - (1)) / (y))\n"
+    "\n"
     "__constant sampler_t\n"
     "smp_none = CLK_NORMALIZED_COORDS_FALSE | CLK_ADDRESS_NONE | CLK_FILTER_NEAREST;\n"
     "\n"
@@ -804,6 +784,7 @@ std::string ConvolutionOpenCLKernel::CodeGenWinograd36To4x4() {
     "        }\n"
     "    }\n"
     "\n"
+    "    int TILE_X = UP_DIV(OW, 4);\n"
     "    for (int x = 0; x < 4; x++)\n"
     "    {\n"
     "        FLT4 acc = (FLT4)(0.0f, 0.0f, 0.0f, 0.0f);\n"
@@ -816,20 +797,21 @@ std::string ConvolutionOpenCLKernel::CodeGenWinograd36To4x4() {
 
   auto param = reinterpret_cast<ConvParameter *>(op_parameter_);
   if (param->act_type_ == ActType_Relu) {
-    code += "    acc = max(acc, (FLT4)(0.0f));\n";
+    code += "        acc = max(acc, (FLT4)(0.0f));\n\n";
   } else if (param->act_type_ == ActType_Relu6) {
-    code += "    acc = clamp(acc, (FLT4)(0.0f), (FLT4)(6.0f));\n";
+    code += "        acc = clamp(acc, (FLT4)(0.0f), (FLT4)(6.0f));\n\n";
   }
 
   code +=
-    "        int TILE_X = OW / 4;\n"
-    "        int tile_x = tile_xy % TILE_X * 4;\n"
-    "        int tile_y = tile_xy / TILE_X * 4;\n";
+    "        int tile_x = tile_xy % TILE_X;\n"
+    "        int tile_y = tile_xy / TILE_X;\n"
+    "        int ow = tile_x * 4 + x;\n"
+    "        int oh = tile_y * 4 + row;\n";
 
   if (op_format_ == Format_NHWC4) {
-    code += "        WRITE_IMAGE(output, (int2)((tile_x + x) * SLICES + slice, tile_y + row), acc);\n";
+    code += "        if(ow < OW) { WRITE_IMAGE(output, (int2)(ow * SLICES + slice, oh), acc);}\n";
   } else if (op_format_ == Format_NC4HW4) {
-    code += "        WRITE_IMAGE(output, (int2)(tile_x + x, slice * OH + tile_y + row), acc);\n";
+    code += "        if(oh < OH) { WRITE_IMAGE(output, (int2)(ow, slice * OH + oh), acc);}\n";
   }
 
   code +=
@@ -839,17 +821,16 @@ std::string ConvolutionOpenCLKernel::CodeGenWinograd36To4x4() {
 }
 
 int ConvolutionOpenCLKernel::SetGlobalLocalConv(std::vector<size_t> *global, std::vector<size_t> *local) {
-  auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
   constexpr size_t work_group_size[] = {4, 4, 1};
-  auto max_work_item_sizes = ocl_runtime->GetWorkItemSize();
-  size_t max_work_group_size = ocl_runtime->GetKernelMaxWorkGroupSize(kernel_conv_(), (*ocl_runtime->Device())());
+  auto max_work_item_sizes = ocl_runtime_->GetWorkItemSize();
+  size_t max_work_group_size = ocl_runtime_->GetKernelMaxWorkGroupSize(kernel_conv_(), (*ocl_runtime_->Device())());
   const size_t max_z_size = std::min<size_t>(16, max_work_item_sizes[2]);
 
   size_t global_h = UP_DIV(OH_, work_group_size[0]) * work_group_size[0];
   size_t global_w = UP_DIV(OW_, work_group_size[1]) * work_group_size[1];
   size_t global_c = UP_DIV(CO_SLICES_, work_group_size[2]) * work_group_size[2];
 
-  size_t local_c = GetBiggestDivider(global_c, max_z_size);
+  size_t local_c = GetMaxDivisor(global_c, max_z_size);
   if (local_c == 0) {
     MS_LOG(ERROR) << "Divide by zero";
     return RET_ERROR;
@@ -862,7 +843,7 @@ int ConvolutionOpenCLKernel::SetGlobalLocalConv(std::vector<size_t> *global, std
   }
 
   if (op_format_ == Format_NHWC4) {
-    if (OW_ * CO_SLICES_ > 65536) {
+    if (OW_ * CO_SLICES_ > MAX_IMAGE2D_SIZE) {
       local_w = 4;
     }
   }
@@ -889,7 +870,7 @@ int ConvolutionOpenCLKernel::SetGlobalLocalConv(std::vector<size_t> *global, std
 
 kernel::LiteKernel *OpenCLConvolutionKernelCreator(const std::vector<lite::Tensor *> &inputs,
                                                    const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
-                                                   const lite::Context *ctx, const kernel::KernelKey &desc,
+                                                   const lite::InnerContext *ctx, const kernel::KernelKey &desc,
                                                    const mindspore::lite::PrimitiveC *primitive) {
   auto *kernel =
     new (std::nothrow) ConvolutionOpenCLKernel(reinterpret_cast<OpParameter *>(opParameter), inputs, outputs);

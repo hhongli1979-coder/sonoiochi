@@ -30,9 +30,8 @@ Flags::Flags() {
   AddFlag(&Flags::weightFile, "weightFile",
           "Input model weight file path. Needed when fmk is CAFFE. CAFFE: *.caffemodel", "");
   AddFlag(&Flags::inferenceTypeIn, "inferenceType",
-          "Real data type saved in output file, reserved param, NOT used for now. FLOAT | INT8", "FLOAT");
+          "Real data type saved in output file, reserved param, NOT used for now. SAME | FLOAT | INT8", "FLOAT");
   AddFlag(&Flags::quantTypeIn, "quantType", "Quantization Type. AwareTraining | PostTraining | WeightQuant", "");
-  AddFlag(&Flags::inputInferenceTypeIn, "inputInferenceType", "Input inference data type. FLOAT | INT8", "FLOAT");
   AddFlag(&Flags::stdDev, "stdDev", "Standard deviation value for aware-quantization", "128");
   AddFlag(&Flags::mean, "mean", "Mean value for aware-quantization", "-0.5");
   AddFlag(&Flags::bitNum, "bitNum", "Weight quantization bitNum", "8");
@@ -41,8 +40,10 @@ Flags::Flags() {
           "16");
   AddFlag(&Flags::configFile, "config_file", "Configuration for post-training.", "");
   AddFlag(&Flags::formatTrans, "formatTrans", "whether transform format. true | false", "true");
-  AddFlag(&Flags::trainModelIn, "trainModel", "whether the model is going to be trained on device."
-                                 " true | false", "false");
+  AddFlag(&Flags::trainModelIn, "trainModel",
+          "whether the model is going to be trained on device."
+          " true | false",
+          "false");
 }
 
 int Flags::Init(int argc, const char **argv) {
@@ -55,7 +56,7 @@ int Flags::Init(int argc, const char **argv) {
   if (err.IsSome()) {
     std::cerr << err.Get();
     std::cerr << this->Usage() << std::endl;
-    return 1;
+    return RET_INPUT_PARAM_INVALID;
   }
 
   if (this->help) {
@@ -64,40 +65,33 @@ int Flags::Init(int argc, const char **argv) {
   }
   if (this->modelFile.empty()) {
     std::cerr << "INPUT MISSING: model file path is necessary";
-    return 1;
+    return RET_INPUT_PARAM_LACK;
   }
   if (this->outputFile.empty()) {
     std::cerr << "INPUT MISSING: output file path is necessary";
-    return 1;
+    return RET_INPUT_PARAM_LACK;
   }
 
   if (this->outputFile.rfind('/') == this->outputFile.length() - 1) {
     std::cerr << "INPUT ILLEGAL: outputFile must be a valid file path";
-    return 1;
+    return RET_INPUT_PARAM_INVALID;
   }
 
   if (this->fmkIn.empty()) {
     std::cerr << "INPUT MISSING: fmk is necessary";
-    return 1;
-  }
-  if (this->inputInferenceTypeIn == "FLOAT") {
-    this->inputInferenceType = TypeId::kNumberTypeFloat;
-  } else if (this->inputInferenceTypeIn == "INT8") {
-    this->inputInferenceType = TypeId::kNumberTypeInt8;
-  } else {
-    std::cerr << "INPUT INVALID: inputInferenceType is invalid: %s, supported inputInferenceType: FLOAT | INT8",
-      this->inputInferenceTypeIn.c_str();
-    return 1;
+    return RET_INPUT_PARAM_LACK;
   }
 
   if (this->inferenceTypeIn == "FLOAT") {
     this->inferenceType = TypeId::kNumberTypeFloat;
   } else if (this->inferenceTypeIn == "INT8") {
     this->inferenceType = TypeId::kNumberTypeInt8;
+  } else if (this->inferenceTypeIn == "SAME") {
+    this->inferenceType = TypeId::kTypeUnknown;
   } else {
-    std::cerr << "INPUT INVALID: inferenceType is invalid: %s, supported inferenceType: FLOAT | INT8",
+    std::cerr << "INPUT INVALID: inferenceType is invalid: %s, supported inferenceType: FLOAT | INT8 | SAME",
       this->inferenceTypeIn.c_str();
-    return 1;
+    return RET_INPUT_PARAM_INVALID;
   }
 
   if (this->fmkIn == "CAFFE") {
@@ -110,12 +104,12 @@ int Flags::Init(int argc, const char **argv) {
     this->fmk = FmkType_ONNX;
   } else {
     std::cerr << "INPUT ILLEGAL: fmk must be TFLITE|CAFFE|MS|ONNX";
-    return 1;
+    return RET_INPUT_PARAM_INVALID;
   }
 
   if (this->fmk != FmkType_CAFFE && !weightFile.empty()) {
     std::cerr << "INPUT ILLEGAL: weightFile is not a valid flag";
-    return 1;
+    return RET_INPUT_PARAM_INVALID;
   }
   if (this->quantTypeIn == "AwareTraining") {
     this->quantType = QuantType_AwareTraining;
@@ -127,9 +121,8 @@ int Flags::Init(int argc, const char **argv) {
     this->quantType = QuantType_QUANT_NONE;
   } else {
     std::cerr << "INPUT ILLEGAL: quantType must be AwareTraining|WeightQuant|PostTraining";
-    return 1;
+    return RET_INPUT_PARAM_INVALID;
   }
-
 
   if (this->trainModelIn == "true") {
     this->trainModel = true;
@@ -137,9 +130,9 @@ int Flags::Init(int argc, const char **argv) {
     this->trainModel = false;
   } else {
     std::cerr << "INPUT ILLEGAL: trainModel must be true|false ";
-    return 1;
+    return RET_INPUT_PARAM_INVALID;
   }
-  return 0;
+  return RET_OK;
 }
 }  // namespace converter
 }  // namespace lite

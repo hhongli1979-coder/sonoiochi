@@ -23,6 +23,7 @@
 #include "tools/converter/converter_flags.h"
 #include "ir/anf.h"
 #include "tools/converter/quantizer/quantizer.h"
+#include "tools/converter/return_code.h"
 
 namespace mindspore {
 namespace lite {

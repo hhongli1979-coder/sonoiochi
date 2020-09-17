@@ -268,9 +268,8 @@ void Debugger::PostExecuteNode() {
       if (!hits.empty()) {
         SendWatchpointsAndSuspend(hits);
       }
-    }
-    // if kernel is not watchpoint and is next_to or continue_to node, suspend.
-    if (run_level_ == "node" && (node_name_ == "" || node_name_ == cur_name_)) {
+    } else if (run_level_ == "node" && (node_name_ == "" || node_name_ == cur_name_)) {
+      // if kernel is not watchpoint and is next_to or continue_to node, suspend
       CommandLoop();
     }
     return;
@@ -398,7 +397,7 @@ void Debugger::CommandLoop() {
     // get type of the command in reply
     DebuggerCommand cmd = GetCommand(reply);
     if (cmd == DebuggerCommand::kUnknownCMD) {
-      MS_LOG(ERROR) << "Error: debugger recieved unknown command";
+      MS_LOG(DEBUG) << "Debug: debugger recieved unknown command";
       continue;
     }
 
@@ -633,7 +632,7 @@ DebuggerCommand GetCommand(const EventReply &reply) {
       cmd = DebuggerCommand::kViewCMD;
       break;
     default:
-      MS_LOG(ERROR) << "Error: UnknownCMD";
+      MS_LOG(DEBUG) << "Debug: UnknownCMD";
       break;
   }
   return cmd;

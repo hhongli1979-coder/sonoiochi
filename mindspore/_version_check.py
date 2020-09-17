@@ -20,7 +20,7 @@ from abc import abstractmethod, ABCMeta
 from packaging import version
 from . import log as logger
 from .version import __version__
-from .package_name import __package_name__
+from .default_config import __package_name__
 
 
 class EnvChecker(metaclass=ABCMeta):
@@ -121,7 +121,7 @@ class AscendEnvChecker(EnvChecker):
     """ascend environment check"""
 
     def __init__(self):
-        self.version = ["1.75.T15.0.B150"]
+        self.version = ["1.75.22.0.220"]
         atlas_fwk_version = "/usr/local/Ascend/nnae/latest/fwkacllib/version.info"
         hisi_fwk_version = "/usr/local/Ascend/fwkacllib/version.info"
         if os.path.exists(atlas_fwk_version):

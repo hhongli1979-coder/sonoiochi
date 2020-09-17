@@ -22,16 +22,12 @@
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
 
-// using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
-// using mindspore::schema::PrimitiveType_SoftMaxGrad;
 
 namespace mindspore::kernel {
 int SoftmaxGradCPUKernel::Init() {
-  // auto input_tensor =in_tensors_.at(0);
-
   param = reinterpret_cast<SoftmaxParameter *>(op_parameter_);
   auto in_shape = in_tensors_.at(0)->shape();
   auto in_dims = in_shape.size();
@@ -43,7 +39,6 @@ int SoftmaxGradCPUKernel::Init() {
   }
   param->element_size_ = ele_size;
 
-  // malloc tmp buffer
   auto axis = param->axis_;
   if ((axis < -1) || (axis > param->n_dim_)) {
     MS_LOG(ERROR) << "SoftmaxGrad axis is invalid!";
@@ -57,16 +52,23 @@ int SoftmaxGradCPUKernel::Init() {
   }
 
   sum_data_ = new (std::nothrow) float[inner_size];
-  MS_ASSERT(sum_data_ != nullptr);
+  if (sum_data_ == nullptr) {
+    MS_LOG(ERROR) << "failed to malloc sum_data_!";
+    return RET_ERROR;
+  }
+
   sum_mul_ = new (std::nothrow) float[inner_size * in_shape[axis]];
-  MS_ASSERT(sum_mul_ != nullptr);
+  if (sum_mul_ == nullptr) {
+    MS_LOG(ERROR) << "failed to malloc sum_mul_!";
+    return RET_ERROR;
+  }
+
   return RET_OK;
 }
 
 int SoftmaxGradCPUKernel::ReSize() { return RET_OK; }
 
 int SoftmaxGradCPUKernel::Run() {
-  // auto input_ptr = reinterpret_cast<float *>(in_tensors_.at(kInputIndex)->MutableData());
   auto input_ptr = reinterpret_cast<float *>(in_tensors_.at(kInputIndex)->MutableData());
   auto yt_ptr = reinterpret_cast<float *>(in_tensors_.at(1)->MutableData());
   auto output_ptr = reinterpret_cast<float *>(out_tensors_.at(kOutputIndex)->MutableData());
@@ -76,11 +78,10 @@ int SoftmaxGradCPUKernel::Run() {
 
 kernel::LiteKernel *CpuSoftmaxGradFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
                                                     const std::vector<lite::Tensor *> &outputs,
-                                                    OpParameter *opParameter, const lite::Context *ctx,
+                                                    OpParameter *opParameter, const lite::InnerContext *ctx,
                                                     const kernel::KernelKey &desc,
                                                     const mindspore::lite::PrimitiveC *primitive) {
   MS_ASSERT(opParameter != nullptr);
-  // MS_ASSERT(desc.type == schema::PrimitiveType_SoftMaxGrad);
   auto *kernel = new (std::nothrow) SoftmaxGradCPUKernel(opParameter, inputs, outputs, ctx, primitive);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "new SoftmaxGradCPUKernel fail!";
@@ -96,5 +97,4 @@ kernel::LiteKernel *CpuSoftmaxGradFp32KernelCreator(const std::vector<lite::Tens
   return kernel;
 }
 
-// REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_SoftMaxGrad, CpuSoftmaxGradFp32KernelCreator)
 }  // namespace mindspore::kernel

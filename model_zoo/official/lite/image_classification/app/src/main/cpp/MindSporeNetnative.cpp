@@ -13,103 +13,124 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
+#include <jni.h>
 #include <android/bitmap.h>
 #include <android/asset_manager_jni.h>
 #include <android/log.h>
-#include <MindSpore/errorcode.h>
-#include <MindSpore/ms_tensor.h>
-#include <jni.h>
+#include <utility>
 #include <cstring>
 #include <vector>
 #include <string>
 #include <unordered_map>
 #include <set>
+#include "include/errorcode.h"
+#include "include/ms_tensor.h"
 #include "MindSporeNetnative.h"
-#include "opencv2/core.hpp"
-#include "opencv2/imgproc.hpp"
 #include "MSNetWork.h"
+#include "lite_cv/lite_mat.h"
+#include "lite_cv/image_process.h"
 
+using mindspore::dataset::LiteMat;
+using mindspore::dataset::LPixelType;
+using mindspore::dataset::LDataType;
 #define MS_PRINT(format, ...) __android_log_print(ANDROID_LOG_INFO, "MSJNI", format, ##__VA_ARGS__)
 
-void BitmapToMat2(JNIEnv *env, const jobject &bitmap, cv::Mat *mat,
-                  jboolean needUnPremultiplyAlpha) {
-  AndroidBitmapInfo info;
-  void *pixels = nullptr;
-  cv::Mat &dst = *mat;
-  CV_Assert(AndroidBitmap_getInfo(env, bitmap, &info) >= 0);
-  CV_Assert(info.format == ANDROID_BITMAP_FORMAT_RGBA_8888 ||
-      info.format == ANDROID_BITMAP_FORMAT_RGB_565);
-  CV_Assert(AndroidBitmap_lockPixels(env, bitmap, &pixels) >= 0);
-  CV_Assert(pixels);
-  dst.create(info.height, info.width, CV_8UC4);
-  if (info.format == ANDROID_BITMAP_FORMAT_RGBA_8888) {
-    cv::Mat tmp(info.height, info.width, CV_8UC4, pixels);
-    if (needUnPremultiplyAlpha) {
-      cvtColor(tmp, dst, cv::COLOR_RGBA2BGR);
-    } else {
-      tmp.copyTo(dst);
-    }
-  } else {
-    cv::Mat tmp(info.height, info.width, CV_8UC4, pixels);
-    cvtColor(tmp, dst, cv::COLOR_BGR5652RGBA);
-  }
-  AndroidBitmap_unlockPixels(env, bitmap);
-  return;
-}
-
-void BitmapToMat(JNIEnv *env, const jobject &bitmap, cv::Mat *mat) {
-  BitmapToMat2(env, bitmap, mat, true);
-}
-
-/**
- * Processing image with resize and normalize.
- */
-cv::Mat PreProcessImageData(cv::Mat input) {
-  cv::Mat imgFloatTmp, imgResized256, imgResized224;
-  int resizeWidth = 256;
-  int resizeHeight = 256;
-  float normalizMin = 1.0;
-  float normalizMax = 255.0;
-
-  cv::resize(input, imgFloatTmp, cv::Size(resizeWidth, resizeHeight));
-
-  imgFloatTmp.convertTo(imgResized256, CV_32FC3, normalizMin / normalizMax);
-
-  const int offsetX = 16;
-  const int offsetY = 16;
-  const int cropWidth = 224;
-  const int cropHeight = 224;
-
-  // Standardization processing.
-  float meanR = 0.485;
-  float meanG = 0.456;
-  float meanB = 0.406;
-  float varR = 0.229;
-  float varG = 0.224;
-  float varB = 0.225;
-
-  cv::Rect roi;
-  roi.x = offsetX;
-  roi.y = offsetY;
-  roi.width = cropWidth;
-  roi.height = cropHeight;
-
-  // The final image size of the incoming model is 224*224.
-  imgResized256(roi).copyTo(imgResized224);
-
-  cv::Scalar mean = cv::Scalar(meanR, meanG, meanB);
-  cv::Scalar var = cv::Scalar(varR, varG, varB);
-  cv::Mat imgResized1;
-  cv::Mat imgResized2;
-  cv::Mat imgMean(imgResized224.size(), CV_32FC3,
-                  mean);  // imgMean Each pixel channel is (0.485, 0.456, 0.406)
-  cv::Mat imgVar(imgResized224.size(), CV_32FC3,
-                 var);  // imgVar Each pixel channel is (0.229, 0.224, 0.225)
-  imgResized1 = imgResized224 - imgMean;
-  imgResized2 = imgResized1 / imgVar;
-  return imgResized2;
-}
+static const int RET_CATEGORY_SUM = 601;
+static const char *labels_name_map[RET_CATEGORY_SUM] = {
+        {"Tortoise"}, {"Container"}, {"Magpie"}, {"Seaturtle"}, {"Football"}, {"Ambulance"}, {"Ladder"},
+        {"Toothbrush"}, {"Syringe"}, {"Sink"}, {"Toy"}, {"Organ(MusicalInstrument) "}, {"Cassettedeck"},
+        {"Apple"}, {"Humaneye"}, {"Cosmetics"}, {"Paddle"}, {"Snowman"}, {"Beer"}, {"Chopsticks"},
+        {"Humanbeard"}, {"Bird"}, {"Parkingmeter"}, {"Trafficlight"}, {"Croissant"}, {"Cucumber"},
+        {"Radish"}, {"Towel"}, {"Doll"}, {"Skull"}, {"Washingmachine"}, {"Glove"}, {"Tick"}, {"Belt"},
+        {"Sunglasses"}, {"Banjo"}, {"Cart"}, {"Ball"}, {"Backpack"}, {"Bicycle"}, {"Homeappliance"},
+        {"Centipede"}, {"Boat"}, {"Surfboard"}, {"Boot"}, {"Headphones"}, {"Hotdog"}, {"Shorts"},
+        {"Fastfood"}, {"Bus"}, {"Boy "}, {"Screwdriver"}, {"Bicyclewheel"}, {"Barge"}, {"Laptop"},
+        {"Miniskirt"}, {"Drill(Tool)"}, {"Dress"}, {"Bear"}, {"Waffle"}, {"Pancake"}, {"Brownbear"},
+        {"Woodpecker"}, {"Bluejay"}, {"Pretzel"}, {"Bagel"}, {"Tower"}, {"Teapot"}, {"Person"},
+        {"Bowandarrow"}, {"Swimwear"}, {"Beehive"}, {"Brassiere"}, {"Bee"}, {"Bat(Animal)"},
+        {"Starfish"}, {"Popcorn"}, {"Burrito"}, {"Chainsaw"}, {"Balloon"}, {"Wrench"}, {"Tent"},
+        {"Vehicleregistrationplate"}, {"Lantern"}, {"Toaster"}, {"Flashlight"}, {"Billboard"},
+        {"Tiara"}, {"Limousine"}, {"Necklace"}, {"Carnivore"}, {"Scissors"}, {"Stairs"},
+        {"Computerkeyboard"}, {"Printer"}, {"Trafficsign"}, {"Chair"}, {"Shirt"}, {"Poster"},
+        {"Cheese"}, {"Sock"}, {"Firehydrant"}, {"Landvehicle"}, {"Earrings"}, {"Tie"}, {"Watercraft"},
+        {"Cabinetry"}, {"Suitcase"}, {"Muffin"}, {"Bidet"}, {"Snack"}, {"Snowmobile"}, {"Clock"},
+        {"Medicalequipment"}, {"Cattle"}, {"Cello"}, {"Jetski"}, {"Camel"}, {"Coat"}, {"Suit"},
+        {"Desk"}, {"Cat"}, {"Bronzesculpture"}, {"Juice"}, {"Gondola"}, {"Beetle"}, {"Cannon"},
+        {"Computermouse"}, {"Cookie"}, {"Officebuilding"}, {"Fountain"}, {"Coin"}, {"Calculator"},
+        {"Cocktail"}, {"Computermonitor"}, {"Box"}, {"Stapler"}, {"Christmastree"}, {"Cowboyhat"},
+        {"Hikingequipment"}, {"Studiocouch"}, {"Drum"}, {"Dessert"}, {"Winerack"}, {"Drink"},
+        {"Zucchini"}, {"Ladle"}, {"Humanmouth"}, {"DairyProduct"}, {"Dice"}, {"Oven"}, {"Dinosaur"},
+        {"Ratchet(Device)"}, {"Couch"}, {"Cricketball"}, {"Wintermelon"}, {"Spatula"}, {"Whiteboard"},
+        {"Pencilsharpener"}, {"Door"}, {"Hat"}, {"Shower"}, {"Eraser"}, {"Fedora"}, {"Guacamole"},
+        {"Dagger"}, {"Scarf"}, {"Dolphin"}, {"Sombrero"}, {"Tincan"}, {"Mug"}, {"Tap"}, {"Harborseal"},
+        {"Stretcher"}, {"Canopener"}, {"Goggles"}, {"Humanbody"}, {"Rollerskates"}, {"Coffeecup"},
+        {"Cuttingboard"}, {"Blender"}, {"Plumbingfixture"}, {"Stopsign"}, {"Officesupplies"},
+        {"Volleyball(Ball)"}, {"Vase"}, {"Slowcooker"}, {"Wardrobe"}, {"Coffee"}, {"Whisk"},
+        {"Papertowel"}, {"Personalcare"}, {"Food"}, {"Sunhat"}, {"Treehouse"}, {"Flyingdisc"},
+        {"Skirt"}, {"Gasstove"}, {"Saltandpeppershakers"}, {"Mechanicalfan"}, {"Facepowder"}, {"Fax"},
+        {"Fruit"}, {"Frenchfries"}, {"Nightstand"}, {"Barrel"}, {"Kite"}, {"Tart"}, {"Treadmill"},
+        {"Fox"}, {"Flag"}, {"Frenchhorn"}, {"Windowblind"}, {"Humanfoot"}, {"Golfcart"}, {"Jacket"},
+        {"Egg(Food)"}, {"Streetlight"}, {"Guitar"}, {"Pillow"}, {"Humanleg"}, {"Isopod"}, {"Grape"},
+        {"Humanear"}, {"Powerplugsandsockets"}, {"Panda"}, {"Giraffe"}, {"Woman"}, {"Doorhandle"},
+        {"Rhinoceros"}, {"Bathtub"}, {"Goldfish"}, {"Houseplant"}, {"Goat"}, {"Baseballbat"},
+        {"Baseballglove"}, {"Mixingbowl"}, {"Marineinvertebrates"}, {"Kitchenutensil"}, {"Lightswitch"},
+        {"House"}, {"Horse"}, {"Stationarybicycle"}, {"Hammer"}, {"Ceilingfan"}, {"Sofabed"},
+        {"Adhesivetape "}, {"Harp"}, {"Sandal"}, {"Bicyclehelmet"}, {"Saucer"}, {"Harpsichord"},
+        {"Humanhair"}, {"Heater"}, {"Harmonica"}, {"Hamster"}, {"Curtain"}, {"Bed"}, {"Kettle"},
+        {"Fireplace"}, {"Scale"}, {"Drinkingstraw"}, {"Insect"}, {"Hairdryer"}, {"Kitchenware"},
+        {"Indoorrower"}, {"Invertebrate"}, {"Foodprocessor"}, {"Bookcase"}, {"Refrigerator"},
+        {"Wood-burningstove"}, {"Punchingbag"}, {"Commonfig"}, {"Cocktailshaker"}, {"Jaguar(Animal)"},
+        {"Golfball"}, {"Fashionaccessory"}, {"Alarmclock"}, {"Filingcabinet"}, {"Artichoke"}, {"Table"},
+        {"Tableware"}, {"Kangaroo"}, {"Koala"}, {"Knife"}, {"Bottle"}, {"Bottleopener"}, {"Lynx"},
+        {"Lavender(Plant)"}, {"Lighthouse"}, {"Dumbbell"}, {"Humanhead"}, {"Bowl"}, {"Humidifier"},
+        {"Porch"}, {"Lizard"}, {"Billiardtable"}, {"Mammal"}, {"Mouse"}, {"Motorcycle"},
+        {"Musicalinstrument"}, {"Swimcap"}, {"Fryingpan"}, {"Snowplow"}, {"Bathroomcabinet"},
+        {"Missile"}, {"Bust"}, {"Man"}, {"Waffleiron"}, {"Milk"}, {"Ringbinder"}, {"Plate"},
+        {"Mobilephone"}, {"Bakedgoods"}, {"Mushroom"}, {"Crutch"}, {"Pitcher(Container)"}, {"Mirror"},
+        {"Personalflotationdevice"}, {"Tabletennisracket"}, {"Pencilcase"}, {"Musicalkeyboard"},
+        {"Scoreboard"}, {"Briefcase"}, {"Kitchenknife"}, {"Nail(Construction)"}, {"Tennisball"},
+        {"Plasticbag"}, {"Oboe"}, {"Chestofdrawers"}, {"Ostrich"}, {"Piano"}, {"Girl"}, {"Plant"},
+        {"Potato"}, {"Hairspray"}, {"Sportsequipment"}, {"Pasta"}, {"Penguin"}, {"Pumpkin"}, {"Pear"},
+        {"Infantbed"}, {"Polarbear"}, {"Mixer"}, {"Cupboard"}, {"Jacuzzi"}, {"Pizza"}, {"Digitalclock"},
+        {"Pig"}, {"Reptile"}, {"Rifle"}, {"Lipstick"}, {"Skateboard"}, {"Raven"}, {"Highheels"},
+        {"Redpanda"}, {"Rose"}, {"Rabbit"}, {"Sculpture"}, {"Saxophone"}, {"Shotgun"}, {"Seafood"},
+        {"Submarinesandwich"}, {"Snowboard"}, {"Sword"}, {"Pictureframe"}, {"Sushi"}, {"Loveseat"},
+        {"Ski"}, {"Squirrel"}, {"Tripod"}, {"Stethoscope"}, {"Submarine"}, {"Scorpion"}, {"Segway"},
+        {"Trainingbench"}, {"Snake"}, {"Coffeetable"}, {"Skyscraper"}, {"Sheep"}, {"Television"},
+        {"Trombone"}, {"Tea"}, {"Tank"}, {"Taco"}, {"Telephone"}, {"Torch"}, {"Tiger"}, {"Strawberry"},
+        {"Trumpet"}, {"Tree"}, {"Tomato"}, {"Train"}, {"Tool"}, {"Picnicbasket"}, {"Cookingspray"},
+        {"Trousers"}, {"Bowlingequipment"}, {"Footballhelmet"}, {"Truck"}, {"Measuringcup"},
+        {"Coffeemaker"}, {"Violin"}, {"Vehicle"}, {"Handbag"}, {"Papercutter"}, {"Wine"}, {"Weapon"},
+        {"Wheel"}, {"Worm"}, {"Wok"}, {"Whale"}, {"Zebra"}, {"Autopart"}, {"Jug"}, {"Pizzacutter"},
+        {"Cream"}, {"Monkey"}, {"Lion"}, {"Bread"}, {"Platter"}, {"Chicken"}, {"Eagle"}, {"Helicopter"},
+        {"Owl"}, {"Duck"}, {"Turtle"}, {"Hippopotamus"}, {"Crocodile"}, {"Toilet"}, {"Toiletpaper"},
+        {"Squid"}, {"Clothing"}, {"Footwear"}, {"Lemon"}, {"Spider"}, {"Deer"}, {"Frog"}, {"Banana"},
+        {"Rocket"}, {"Wineglass"}, {"Countertop"}, {"Tabletcomputer"}, {"Wastecontainer"},
+        {"Swimmingpool"}, {"Dog"}, {"Book"}, {"Elephant"}, {"Shark"}, {"Candle"}, {"Leopard"}, {"Axe"},
+        {"Handdryer"}, {"Soapdispenser"}, {"Porcupine"}, {"Flower"}, {"Canary"}, {"Cheetah"},
+        {"Palmtree"}, {"Hamburger"}, {"Maple"}, {"Building"}, {"Fish"}, {"Lobster"},
+        {"GardenAsparagus"}, {"Furniture"}, {"Hedgehog"}, {"Airplane"}, {"Spoon"}, {"Otter"}, {"Bull"},
+        {"Oyster"}, {"Horizontalbar"}, {"Conveniencestore"}, {"Bomb"}, {"Bench"}, {"Icecream"},
+        {"Caterpillar"}, {"Butterfly"}, {"Parachute"}, {"Orange"}, {"Antelope"}, {"Beaker"},
+        {"Mothsandbutterflies"}, {"Window"}, {"Closet"}, {"Castle"}, {"Jellyfish"}, {"Goose"}, {"Mule"},
+        {"Swan"}, {"Peach"}, {"Coconut"}, {"Seatbelt"}, {"Raccoon"}, {"Chisel"}, {"Fork"}, {"Lamp"},
+        {"Camera"}, {"Squash(Plant)"}, {"Racket"}, {"Humanface"}, {"Humanarm"}, {"Vegetable"},
+        {"Diaper"}, {"Unicycle"}, {"Falcon"}, {"Chime"}, {"Snail"}, {"Shellfish"}, {"Cabbage"},
+        {"Carrot"}, {"Mango"}, {"Jeans"}, {"Flowerpot"}, {"Pineapple"}, {"Drawer"}, {"Stool"},
+        {"Envelope"}, {"Cake"}, {"Dragonfly"}, {"Commonsunflower"}, {"Microwaveoven"}, {"Honeycomb"},
+        {"Marinemammal"}, {"Sealion"}, {"Ladybug"}, {"Shelf"}, {"Watch"}, {"Candy"}, {"Salad"},
+        {"Parrot"}, {"Handgun"}, {"Sparrow"}, {"Van"}, {"Grinder"}, {"Spicerack"}, {"Lightbulb"},
+        {"Cordedphone"}, {"Sportsuniform"}, {"Tennisracket"}, {"Wallclock"}, {"Servingtray"},
+        {"Kitchen&diningroomtable"}, {"Dogbed"}, {"Cakestand"}, {"Catfurniture"}, {"Bathroomaccessory"},
+        {"Facialtissueholder"}, {"Pressurecooker"}, {"Kitchenappliance"}, {"Tire"}, {"Ruler"},
+        {"Luggageandbags"}, {"Microphone"}, {"Broccoli"}, {"Umbrella"}, {"Pastry"}, {"Grapefruit"},
+        {"Band-aid"}, {"Animal"}, {"Bellpepper"}, {"Turkey"}, {"Lily"}, {"Pomegranate"}, {"Doughnut"},
+        {"Glasses"}, {"Humannose"}, {"Pen"}, {"Ant"}, {"Car"}, {"Aircraft"}, {"Humanhand"}, {"Skunk"},
+        {"Teddybear"}, {"Watermelon"}, {"Cantaloupe"}, {"Dishwasher"}, {"Flute"}, {"Balancebeam"},
+        {"Sandwich"}, {"Shrimp"}, {"Sewingmachine"}, {"Binoculars"}, {"Raysandskates"}, {"Ipod"},
+        {"Accordion"}, {"Willow"}, {"Crab"}, {"Crown"}, {"Seahorse"}, {"Perfume"}, {"Alpaca"}, {"Taxi"},
+        {"Canoe"}, {"Remotecontrol"}, {"Wheelchair"}, {"Rugbyball"}, {"Armadillo"}, {"Maracas"},
+        {"Helmet"}};
 
 char *CreateLocalModelBuffer(JNIEnv *env, jobject modelBuffer) {
   jbyte *modelAddr = static_cast<jbyte *>(env->GetDirectBufferAddress(modelBuffer));
@@ -126,21 +147,20 @@ char *CreateLocalModelBuffer(JNIEnv *env, jobject modelBuffer) {
  */
 std::string
 ProcessRunnetResult(const int RET_CATEGORY_SUM, const char *const labels_name_map[],
-                    std::unordered_map<std::string,
-                                       std::vector<mindspore::tensor::MSTensor *>> msOutputs) {
+                    std::unordered_map<std::string, mindspore::tensor::MSTensor *> msOutputs) {
   // Get the branch of the model output.
   // Use iterators to get map elements.
-  std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>>::iterator iter;
+  std::unordered_map<std::string, mindspore::tensor::MSTensor *>::iterator iter;
   iter = msOutputs.begin();
 
   // The mobilenetv2.ms model output just one branch.
   auto outputTensor = iter->second;
 
-  int tensorNum = outputTensor[0]->ElementsNum();
+  int tensorNum = outputTensor->ElementsNum();
   MS_PRINT("Number of tensor elements:%d", tensorNum);
 
   // Get a pointer to the first score.
-  float *temp_scores = static_cast<float * >(outputTensor[0]->MutableData());
+  float *temp_scores = static_cast<float * >(outputTensor->MutableData());
 
   float scores[RET_CATEGORY_SUM];
   for (int i = 0; i < RET_CATEGORY_SUM; ++i) {
@@ -163,6 +183,72 @@ ProcessRunnetResult(const int RET_CATEGORY_SUM, const char *const labels_name_ma
   return categoryScore;
 }
 
+bool BitmapToLiteMat(JNIEnv *env, const jobject &srcBitmap, LiteMat *lite_mat) {
+  bool ret = false;
+  AndroidBitmapInfo info;
+  void *pixels = nullptr;
+  LiteMat &lite_mat_bgr = *lite_mat;
+  AndroidBitmap_getInfo(env, srcBitmap, &info);
+  if (info.format != ANDROID_BITMAP_FORMAT_RGBA_8888) {
+    MS_PRINT("Image Err, Request RGBA");
+    return false;
+  }
+  AndroidBitmap_lockPixels(env, srcBitmap, &pixels);
+  if (info.stride == info.width*4) {
+    ret = InitFromPixel(reinterpret_cast<const unsigned char *>(pixels),
+               LPixelType::RGBA2RGB, LDataType::UINT8,
+                        info.width, info.height, lite_mat_bgr);
+    if (!ret) {
+      MS_PRINT("Init From RGBA error");
+    }
+  } else {
+    unsigned char *pixels_ptr = new unsigned char[info.width*info.height*4];
+    unsigned char *ptr = pixels_ptr;
+    unsigned char *data = reinterpret_cast<unsigned char *>(pixels);
+    for (int i = 0; i < info.height; i++) {
+      memcpy(ptr, data, info.width*4);
+      ptr += info.width*4;
+      data += info.stride;
+    }
+    ret = InitFromPixel(reinterpret_cast<const unsigned char *>(pixels_ptr),
+               LPixelType::RGBA2RGB, LDataType::UINT8,
+                        info.width, info.height, lite_mat_bgr);
+    if (!ret) {
+      MS_PRINT("Init From RGBA error");
+    }
+    delete[] (pixels_ptr);
+  }
+  AndroidBitmap_unlockPixels(env, srcBitmap);
+  return ret;
+}
+
+bool PreProcessImageData(const LiteMat &lite_mat_bgr, LiteMat *lite_norm_mat_ptr) {
+  bool ret = false;
+  LiteMat lite_mat_resize;
+  LiteMat &lite_norm_mat_cut = *lite_norm_mat_ptr;
+  ret = ResizeBilinear(lite_mat_bgr, lite_mat_resize, 256, 256);
+  if (!ret) {
+    MS_PRINT("ResizeBilinear error");
+    return false;
+  }
+  LiteMat lite_mat_convert_float;
+  ret = ConvertTo(lite_mat_resize, lite_mat_convert_float, 1.0 / 255.0);
+  if (!ret) {
+    MS_PRINT("ConvertTo error");
+    return false;
+  }
+  LiteMat lite_mat_cut;
+  ret = Crop(lite_mat_convert_float, lite_mat_cut, 16, 16, 224, 224);
+  if (!ret) {
+    MS_PRINT("Crop error");
+    return false;
+  }
+  float means[3] = {0.485, 0.456, 0.406};
+  float vars[3] = {1.0 / 0.229, 1.0 / 0.224, 1.0 / 0.225};
+  SubStractMeanNormalize(lite_mat_cut, lite_norm_mat_cut, means, vars);
+  return true;
+}
+
 
 /**
  * The Java layer reads the model into MappedByteBuffer or ByteBuffer to load the model.
@@ -170,9 +256,9 @@ ProcessRunnetResult(const int RET_CATEGORY_SUM, const char *const labels_name_ma
 extern "C"
 JNIEXPORT jlong JNICALL
 Java_com_mindspore_himindsporedemo_gallery_classify_TrackingMobile_loadModel(JNIEnv *env,
-                                                                             jobject thiz,
-                                                                             jobject model_buffer,
-                                                                             jint num_thread) {
+                         jobject thiz,
+                         jobject model_buffer,
+                         jint num_thread) {
   if (nullptr == model_buffer) {
     MS_PRINT("error, buffer is nullptr!");
     return (jlong) nullptr;
@@ -198,12 +284,12 @@ Java_com_mindspore_himindsporedemo_gallery_classify_TrackingMobile_loadModel(JNI
   context->thread_num_ = num_thread;
 
   labelNet->CreateSessionMS(modelBuffer, bufferLen, context);
-  delete (context);
+  delete context;
 
-  if (labelNet->session == nullptr) {
+  if (labelNet->session() == nullptr) {
     MS_PRINT("MindSpore create session failed!.");
-    delete (labelNet);
-    delete (labelEnv);
+    delete labelNet;
+    delete labelEnv;
     return (jlong) nullptr;
   }
 
@@ -220,16 +306,23 @@ Java_com_mindspore_himindsporedemo_gallery_classify_TrackingMobile_loadModel(JNI
  */
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_mindspore_himindsporedemo_gallery_classify_TrackingMobile_runNet(JNIEnv *env, jclass type,
-                                                                          jlong netEnv,
-                                                                          jobject srcBitmap) {
-  cv::Mat matImageSrc;
-  BitmapToMat(env, srcBitmap, &matImageSrc);
-  cv::Mat matImgPreprocessed = PreProcessImageData(matImageSrc);
+                      jlong netEnv,
+                      jobject srcBitmap) {
+  LiteMat lite_mat_bgr, lite_norm_mat_cut;
+
+  if (!BitmapToLiteMat(env, srcBitmap, &lite_mat_bgr)) {
+    MS_PRINT("BitmapToLiteMat error");
+    return NULL;
+  }
+  if (!PreProcessImageData(lite_mat_bgr, &lite_norm_mat_cut)) {
+    MS_PRINT("PreProcessImageData error");
+    return NULL;
+  }
 
   ImgDims inputDims;
-  inputDims.channel = matImgPreprocessed.channels();
-  inputDims.width = matImgPreprocessed.cols;
-  inputDims.height = matImgPreprocessed.rows;
+  inputDims.channel = lite_norm_mat_cut.channel_;
+  inputDims.width = lite_norm_mat_cut.width_;
+  inputDims.height = lite_norm_mat_cut.height_;
 
   // Get the mindsore inference environment which created in loadModel().
   void **labelEnv = reinterpret_cast<void **>(netEnv);
@@ -239,7 +332,7 @@ Java_com_mindspore_himindsporedemo_gallery_classify_TrackingMobile_runNet(JNIEnv
   }
   MSNetWork *labelNet = static_cast<MSNetWork *>(*labelEnv);
 
-  auto mSession = labelNet->session;
+  auto mSession = labelNet->session();
   if (mSession == nullptr) {
     MS_PRINT("MindSpore error, Session is a nullptr.");
     return NULL;
@@ -253,17 +346,10 @@ Java_com_mindspore_himindsporedemo_gallery_classify_TrackingMobile_runNet(JNIEnv
   }
   auto inTensor = msInputs.front();
 
-  // dataHWC is the tensor format.
-  float *dataHWC = new float[inputDims.channel * inputDims.width * inputDims.height];
-  float *ptrTmp = reinterpret_cast<float *>(matImgPreprocessed.data);
-  for (int i = 0; i < inputDims.channel * inputDims.width * inputDims.height; ++i) {
-    dataHWC[i] = ptrTmp[i];
-  }
-
+  float *dataHWC = reinterpret_cast<float *>(lite_norm_mat_cut.data_ptr_);
   // Copy dataHWC to the model input tensor.
   memcpy(inTensor->MutableData(), dataHWC,
          inputDims.channel * inputDims.width * inputDims.height * sizeof(float));
-  delete[] (dataHWC);
 
   // After the model and image tensor data is loaded, run inference.
   auto status = mSession->RunGraph();
@@ -277,10 +363,15 @@ Java_com_mindspore_himindsporedemo_gallery_classify_TrackingMobile_runNet(JNIEnv
    * Get the mindspore inference results.
    * Return the map of output node name and MindSpore Lite MSTensor.
    */
-  auto msOutputs = mSession->GetOutputMapByNode();
+  auto names = mSession->GetOutputTensorNames();
+  std::unordered_map<std::string, mindspore::tensor::MSTensor *> msOutputs;
+  for (const auto &name : names) {
+    auto temp_dat = mSession->GetOutputByTensorName(name);
+    msOutputs.insert(std::pair<std::string, mindspore::tensor::MSTensor *> {name, temp_dat});
+  }
 
-  std::string resultStr = ProcessRunnetResult(MSNetWork::RET_CATEGORY_SUM,
-                                              MSNetWork::labels_name_map, msOutputs);
+  std::string resultStr = ProcessRunnetResult(::RET_CATEGORY_SUM,
+                                              ::labels_name_map, msOutputs);
 
   const char *resultCharData = resultStr.c_str();
   return (env)->NewStringUTF(resultCharData);
@@ -288,8 +379,8 @@ Java_com_mindspore_himindsporedemo_gallery_classify_TrackingMobile_runNet(JNIEnv
 
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_mindspore_himindsporedemo_gallery_classify_TrackingMobile_unloadModel(JNIEnv *env,
-                                                                               jclass type,
-                                                                               jlong netEnv) {
+                           jclass type,
+                           jlong netEnv) {
   MS_PRINT("MindSpore release net.");
   void **labelEnv = reinterpret_cast<void **>(netEnv);
   if (labelEnv == nullptr) {
