@@ -97,6 +97,8 @@ tensor::TensorPtr CreateCNodeOutputTensor(const session::KernelWithIndex &node_o
   if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode &&
       ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET) != kGPUDevice) {
     tensor->set_sync_status(kNeedSyncDeviceToHostImmediately);
+  } else if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
+    tensor->set_sync_status(kNoNeedSync);
   } else {
     tensor->set_sync_status(kNeedSyncDeviceToHost);
   }
