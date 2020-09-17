@@ -15,7 +15,6 @@
  */
 
 #include "src/ops/pooling_grad.h"
-#include "schema/ops_generated.h"
 
 namespace mindspore {
 namespace lite {
@@ -152,11 +151,6 @@ int PoolingGrad::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *>
   }
   if (1 != outputs_.size()) {
     MS_LOG(ERROR) << "Pooling Grad Filter should have one output";
-    return RET_ERROR;
-  }
-
-  if (GetFormat() != mindspore::schema::Format_NHWC) {
-    MS_LOG(ERROR) << "Pooling Grad Format should be NHWC";
     return RET_ERROR;
   }
 

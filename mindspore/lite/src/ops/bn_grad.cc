@@ -15,7 +15,6 @@
  */
 
 #include "src/ops/bn_grad.h"
-#include "schema/ops_generated.h"
 
 namespace mindspore {
 namespace lite {
@@ -84,11 +83,6 @@ int BNGrad::InferShape(std::vector<lite::Tensor *> inputs, std::vector<lite::Ten
   }
   auto in = inputs[1];
   auto scale = inputs[2];
-
-  if ((in->GetFormat() != mindspore::schema::Format_NHWC) || (scale->GetFormat() != mindspore::schema::Format_NHWC)) {
-    MS_LOG(ERROR) << "BN Grad Format should be NHWC";
-    return RET_ERROR;
-  }
 
   outputs[0]->set_shape(in->shape());
   outputs[1]->set_shape(scale->shape());
