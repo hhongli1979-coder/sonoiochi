@@ -18,6 +18,7 @@
 #include "backend/session/executor_manager.h"
 #include "utils/comm_manager.h"
 #include "utils/scoped_long_running.h"
+#include "pipeline/jit/pipeline.h"
 
 namespace mindspore {
 namespace session {
@@ -92,6 +93,12 @@ Executor::Executor(const std::string &device_name, uint32_t device_id) {
 }
 
 void Executor::CheckException() {
+  if (need_terminate_){
+    std::cout<<"need terminate **************"<<std::endl;
+    //pipeline::ClearResAtexit();
+    device::KernelRuntimeManager::Instance().ClearRuntimeResource();
+    std::exit(EXIT_FAILURE);
+  }
   if (exception_ptr_ != nullptr) {
     auto exception_ptr = exception_ptr_;
     exception_ptr_ = nullptr;

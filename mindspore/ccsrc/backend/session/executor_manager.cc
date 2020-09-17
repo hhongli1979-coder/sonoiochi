@@ -46,6 +46,16 @@ void ExecutorManager::JoinExecutorWorkers() {
   }
 }
 
+void ExecutorManager::TerminateExecutorWorkers() {
+  std::cout<<"TerminateExecutorWorkers************"<<std::endl;
+  for (auto &item : executors_) {
+    auto &executor = item.second;
+    if (executor != nullptr) {
+      executor->Terminate();
+    }
+  }
+}
+
 void ExecutorManager::Clear() {
   JoinExecutorWorkers();
   executors_.clear();

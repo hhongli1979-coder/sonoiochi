@@ -161,6 +161,10 @@ class Executor {
   void OnRunGraphFinished();
   bool CreateCommGroup(const std::string &group_name, std::vector<uint32_t> ranks);
   bool DestroyCommGroup(const std::string &group_name);
+  void Terminate(){
+    std::cout<<"terminate**************"<<std::endl;
+    need_terminate_=true;
+    };
 
  private:
   void UpdateOutputTensors(VectorRef *outputs,
@@ -181,6 +185,7 @@ class Executor {
   std::list<std::shared_ptr<RunGraphTask>> pending_tasks_;
   std::shared_ptr<std::thread> worker_;
   std::exception_ptr exception_ptr_{nullptr};
+  bool need_terminate_{false};
 };
 }  // namespace session
 }  // namespace mindspore

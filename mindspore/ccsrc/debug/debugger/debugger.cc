@@ -29,6 +29,7 @@
 #include "pipeline/jit/pipeline.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "runtime/device/kernel_runtime_manager.h"
+#include "backend/session/executor_manager.h"
 
 using debugger::EventReply;
 using debugger::GraphProto;
@@ -409,6 +410,7 @@ void Debugger::CommandLoop() {
       case DebuggerCommand::kExitCMD:
         MS_LOG(INFO) << "ExitCMD";
         Exit();
+        run = true;
         break;
       case DebuggerCommand::kRunCMD:
         MS_LOG(INFO) << "RunCMD";
@@ -559,7 +561,11 @@ std::list<TensorProto> Debugger::LoadTensors(const ProtoVector<TensorProto> &ten
 
 void Debugger::Exit() {
   // clear resource before exit
-  pipeline::ClearResAtexit();
+  pipeline::ClearDebuggerResAtexit();
+  //device::KernelRuntimeManager::Instance().ClearRuntimeResource();
+  //std::cout<<"before TerminateExecutorWorkers************"<<std::endl;
+  //session::ExecutorManager::Instance().TerminateExecutorWorkers();
+  //std::cout<<"after TerminateExecutorWorkers************"<<std::endl;
   std::exit(EXIT_FAILURE);
 }
 

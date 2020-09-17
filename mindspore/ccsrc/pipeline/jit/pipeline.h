@@ -127,6 +127,7 @@ void InitBackend();
 void FinalizeBackend();
 
 void ClearResAtexit();
+void ClearDebuggerResAtexit();
 void ReleaseGeTsd();
 
 void ExportGraph(const std::string &file_name, const std::string &, const std::string &phase);

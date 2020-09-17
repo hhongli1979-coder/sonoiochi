@@ -749,6 +749,7 @@ void ExecutorPy::ProcessVmArg(const py::tuple &args, const std::string &phase, V
 }
 
 py::object ExecutorPy::Run(const py::tuple &args, const py::object &phase) {
+  std::cout<<"runnnnnnnnnnnnnnnnn"<<std::endl;
   std::size_t size = args.size();
   if (!py::isinstance<py::str>(phase)) {
     MS_LOG(EXCEPTION) << "Run failed, phase input is not a str";
@@ -996,7 +997,10 @@ void FinalizeBackend() {
   (void)context::FinalizeGe(context_ptr);
   (void)context::CloseTsd(context_ptr);
 }
+void ClearDebuggerResAtexit() {
+  session::ExecutorManager::Instance().TerminateExecutorWorkers();
 
+}
 void ClearResAtexit() {
   MS_LOG(DEBUG) << "Pipeline clear all resource";
   pynative::ClearPyNativeSession();

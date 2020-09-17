@@ -31,6 +31,7 @@ class ExecutorManager {
   }
   std::shared_ptr<Executor> GetExecutor(const std::string &device_name, int device_id);
   void OnRunGraphFinished();
+  void TerminateExecutorWorkers();
   void Clear();
 
  private:
