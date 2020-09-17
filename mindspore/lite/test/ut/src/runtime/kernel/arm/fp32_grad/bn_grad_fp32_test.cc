@@ -111,7 +111,6 @@ TEST_F(TestBNGradFp32, BNGradFp32) {
   MS_LOG(INFO) << "BNGradFp32 passed";
 }
 
-#if 1
 TEST_F(TestBNGradFp32, BNTtrainFp32) {
   auto bn_param = static_cast<BatchNormParameter *>(malloc(sizeof(BatchNormParameter)));
   bn_param->epsilon_ = 0.00001;
@@ -175,11 +174,8 @@ TEST_F(TestBNGradFp32, BNTtrainFp32) {
   kernel_obj->train();
   kernel_obj->Run();
 
-  // float *out = reinterpret_cast<float *>(out_tensor.MutableData());
   float *run_mean = reinterpret_cast<float *>(run_mean_tensor.MutableData());
   float *run_var = reinterpret_cast<float *>(run_var_tensor.MutableData());
-  // float *save_mean = reinterpret_cast<float *>(save_mean_tensor.MutableData());
-  // float *save_var = reinterpret_cast<float *>(save_var_tensor.MutableData());
   std::cout << "================run_mean==============================\n";
   for (int i = 0; i < channels; i++) std::cout << run_mean[i] << " ";
   std::cout << "\n";
@@ -187,13 +183,13 @@ TEST_F(TestBNGradFp32, BNTtrainFp32) {
   for (int i = 0; i < channels; i++) std::cout << run_var[i] << " ";
   std::cout << "\n";
   delete[] reinterpret_cast<float *>(x_tensor->MutableData());
-  x_tensor->SetData(nullptr);
   auto res = mindspore::lite::CompareRelativeOutput(run_mean, "./test_data/bngrad/running_mean_3.bin");
   EXPECT_EQ(res, 0);
   res = mindspore::lite::CompareRelativeOutput(run_var, "./test_data/bngrad/running_var_3.bin");
   EXPECT_EQ(res, 0);
+
+  x_tensor->SetData(nullptr);
   delete x_tensor;
   delete kernel_obj;
 }
-#endif
 }  // namespace mindspore
