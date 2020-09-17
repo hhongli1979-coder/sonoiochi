@@ -49,6 +49,23 @@ STATUS DivergInfo::RecordMaxValue(const std::vector<float> &datas) {
   return RET_OK;
 }
 
+STATUS DivergInfo::RecordMaxValueArray(const std::vector<float> &datas) {
+  if (datas.size() == 0) {
+    return RET_ERROR;
+  }
+
+  float max_num = datas.at(0);
+  float min_num = datas.at(0);
+  for (float data : datas) {
+    max_num = std::max(data, max_num);
+    min_num = std::min(data, min_num);
+  }
+
+  this->max_datas.emplace_back(max_num);
+  this->min_datas.emplace_back(min_num);
+  return RET_OK;
+}
+
 void DivergInfo::UpdateInterval() {
   auto max_value = std::max(fabs(this->max), fabs(this->min));
   this->interval = max_value / static_cast<float>(bin_num);
@@ -73,10 +90,76 @@ void DivergInfo::DumpHistogram() {
   std::cout << std::endl;
 }
 
+float CalPercentile(const std::vector<float> &datas, const int &percent){
+  const int size = datas.size();
+  float val = percent / 100.0 * size ;
+  int index = std::ceil(val);
+  float result = 0.0;
+  if (index - val > 0) {
+    result = datas.at(index-1);
+  } else {
+    result = (datas.at(index-1) + datas.at(index)) / 2;
+  }
+  return result;
+}
+
+std::pair<float, float> DivergInfo::PercentMethod(){
+  constexpr float ratio = 10.0;
+  std::cout << "Hello, World!" << std::endl;
+  //return 0;
+  std::sort(max_datas.begin(), max_datas.end());
+  std::sort(min_datas.begin(), min_datas.end());
+  float min_val = CalPercentile(min_datas, 10);
+  float max_val = CalPercentile(max_datas, 90);
+  std::reverse(max_datas.begin(), max_datas.end());
+  std::cout << max_datas[0] <<std::endl;
+  assert(min_val < max_val);
+  assert(min_datas.size() == max_datas.size());
+
+  float min_tmp = min_val;
+  float max_tmp = max_val;
+  size_t min_idx = 0;
+  size_t max_idx = 0;
+  size_t length = min_datas.size();
+  for (size_t i = 0; i < length; i++) {
+    if (min_datas.at(i) + 0.1 > max_tmp) {
+      break;
+    }
+
+    float min_range = (min_datas.at(i) - min_tmp) / (max_tmp - min_tmp);
+    float min_quantile = float(i - min_idx) / (length- min_idx);
+    float x = min_range / min_quantile;
+    if (min_quantile > 0 && x > ratio) {
+      min_idx = i;
+      min_tmp = min_datas.at(i);
+    }
+
+    if (min_tmp + 0.1 > max_datas.at(i)) {
+      break;
+    }
+
+    float max_range = (max_tmp - max_datas.at(i)) / (max_tmp - min_tmp);
+    float max_quantile = float(i - max_idx) / (length- max_idx);
+    x = max_range / max_quantile;
+    if (max_quantile > 0 && x > ratio) {
+      max_idx = i;
+      max_tmp = max_datas.at(i);
+    }
+
+  }
+  std::pair<float, float> result{min_tmp, max_tmp};
+  return result;
+}
+
 STATUS DivergInfo::ComputeThreshold() {
   if (method_x == kMethodMaxMin) {
     this->best_T = std::max(fabs(this->max), fabs(this->min));
     MS_LOG(DEBUG) << "using MAX_MIN, T: " << this->best_T;
+    return RET_OK;
+  }
+
+  if (method_x == kMethodPercent) {
+    this->best_T = std::max(std::fabs(this->PercentMethod().first), std::fabs(this->PercentMethod().second));
     return RET_OK;
   }
 
@@ -262,6 +345,7 @@ STATUS Calibrator::RecordMaxValue(const std::string &op_name, const vector<float
   auto got = (*diverg_info).find(op_name);
   if (got != (*diverg_info).end()) {
     ((*got).second)->RecordMaxValue(data);
+    ((*got).second)->RecordMaxValueArray(data);
   }
   return RET_OK;
 }
@@ -438,11 +522,15 @@ STATUS Calibrator::ReadConfig() {
     } else if (key == "thread_num") {
       config_param_.thread_num = std::stoul(value);
     } else if (key == "method_x") {
-      if (value != kMethodKL && value != kMethodMaxMin) {
+      if (value != kMethodKL && value != kMethodMaxMin && value != kMethodPercent) {
         MS_LOG(WARNING) << "unsupported method_x: " << value << ". Use default value.";
       } else {
         config_param_.method_x = value;
       }
+    } else if (key == "percent" && config_param_.method_x == kMethodPercent) {
+      config_param_.percent = std::stoul(value);
+    } else if (key == "ratio" && config_param_.method_x == kMethodPercent) {
+      config_param_.ratio = std::stoul(value);
     } else {
       MS_LOG(WARNING) << "unsupported parameter";
     }
@@ -608,7 +696,6 @@ STATUS PostTrainingQuantizer::DoBiasQuant(AnfNodePtr bias, std::shared_ptr<Primi
     quant_param.inited = true;
     quant_params.emplace_back(quant_param);
   }
-  primitive_c->AddInputQuantParam(quant_params);
   // quant bias data
   int32_t *quant_datas = new (std::nothrow) int32_t[shape_size];
   if (quant_datas == nullptr) {
@@ -617,15 +704,35 @@ STATUS PostTrainingQuantizer::DoBiasQuant(AnfNodePtr bias, std::shared_ptr<Primi
   }
   float *raw_datas = static_cast<float *>(bias_param->tensor_addr());
   double bias_scale_tmp;
+  constexpr int32_t quanted_bias_abs_limit = 0.5 * INT32_MAX;
   for (size_t i = 0; i < shape_size; i++) {
     if (bias_scales.size() == 1) {
       bias_scale_tmp = bias_scales[0];
     } else {
       bias_scale_tmp = bias_scales[i];
     }
+    if (std::abs(raw_datas[i] / bias_scale_tmp) >= quanted_bias_abs_limit) {
+      MS_LOG(DEBUG) << "quanted bias over flow, maybe the scale of weight: " << active_weight_quant_params[1][i].scale
+                    << " is too small, need to update";
+      // update filter scale and zp
+      if (input_scales.size() == 1 && active_weight_quant_params[1].size() == shape_size) {
+        double activate_scale = input_scales[0];
+        double filter_scale = std::abs(raw_datas[i]) / (activate_scale * quanted_bias_abs_limit);
+        active_weight_quant_params[1][i].scale = filter_scale;
+        active_weight_quant_params[1][i].zeroPoint = 0;
+        primitive_c->SetInputQuantParam(active_weight_quant_params);
+        bias_scale_tmp = std::abs(raw_datas[i]) / quanted_bias_abs_limit;
+        quant_params[i].scale = bias_scale_tmp;
+        MS_LOG(DEBUG) << "new filter scale: " << filter_scale;
+      } else {
+        MS_LOG(WARNING) << "unexpected input_scales size: " << input_scales.size() << " weight_scales size: "
+                        << active_weight_quant_params[1].size();
+      }
+    }
     auto quant_data = (int32_t)std::round(raw_datas[i] / bias_scale_tmp);
     quant_datas[i] = quant_data;
   }
+  primitive_c->AddInputQuantParam(quant_params);
   auto ret = memcpy_s(bias_param->tensor_addr(), bias_param->tensor_size(), quant_datas, shape_size * sizeof(int32_t));
   if (ret != EOK) {
     MS_LOG(ERROR) << "memcpy_s failed.";
