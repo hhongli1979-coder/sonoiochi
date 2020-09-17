@@ -28,16 +28,11 @@ class ApplyMomentumCPUKernel : public LiteKernel {
                                   const std::vector<lite::Tensor *> &outputs, const lite::Context *ctx,
                                   const mindspore::lite::PrimitiveC *primitive)
       : LiteKernel(parameter, inputs, outputs, ctx, primitive) {}
-  ~ApplyMomentumCPUKernel() override {
-    if (workspace) delete[] workspace;
-  }
+  ~ApplyMomentumCPUKernel() override {}
   int Init() override;
   int ReSize() override;
   int Run() override;
   int DoActivation(int task_id);
-
- private:
-  float *workspace;
 };
 }  // namespace mindspore::kernel
 

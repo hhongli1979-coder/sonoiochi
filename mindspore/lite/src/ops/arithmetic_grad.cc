@@ -18,7 +18,6 @@
 #include "include/errorcode.h"
 #include "utils/log_adapter.h"
 #include "src/tensor.h"
-#include "schema/ops_generated.h"
 
 namespace mindspore {
 namespace lite {
@@ -42,12 +41,6 @@ int ArithmeticGrad::InferShape(std::vector<lite::Tensor *> inputs_, std::vector<
   MS_ASSERT(x2 != nullptr);
   MS_ASSERT(dx1 != nullptr);
   MS_ASSERT(dx2 != nullptr);
-
-  if ((x1->GetFormat() != mindspore::schema::Format_NHWC) || (x2->GetFormat() != mindspore::schema::Format_NHWC) ||
-      (dy->GetFormat() != mindspore::schema::Format_NHWC)) {
-    MS_LOG(ERROR) << "Arithmetic Grad Format should be NHWC";
-    return RET_ERROR;
-  }
 
   auto inShape0 = x1->shape();
   auto inShape1 = x2->shape();
