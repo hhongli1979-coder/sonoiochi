@@ -67,9 +67,9 @@ void FusedBatchNormFp32MeanVar(const float *input, float momentum, float *run_me
   const float VN = (N > 1.0f)?(N-1.0f):1.0f;
   for (int f = 0; f < param->channel_; f++) {
     run_mean[f] = run_mean[f] / N;
-    run_var[f] = run_var[f]/VN - run_mean[f] * run_mean[f];
+    run_var[f] = run_var[f] / VN - run_mean[f] * run_mean[f];
     save_mean[f] = momentum * save_mean[f] + (1 - momentum) * run_mean[f];
-    const float inv_var = 1.f/sqrt(run_var[f]+param->epsilon_);
+    const float inv_var = 1.f / sqrt(run_var[f]+param->epsilon_);
     save_inv_var[f] = momentum * save_inv_var[f] + (1 - momentum) * inv_var;
   }
 }

@@ -249,13 +249,6 @@ TEST_F(NetworkTest, tuning_layer) {
     label->dataType = TypeId::kNumberTypeInt32;
     label->dims = {BATCH_SIZE * NUM_CLASSES};
     label->offset = -1;
-    // label->data.resize(BATCH_SIZE * NUM_CLASSES * sizeof(float));
-    // int *data = reinterpret_cast<int *>(label->data.data());
-    // for (int i = 0; i < BATCH_SIZE; i++) {
-    //   for (int j = 0; j < NUM_CLASSES; j++) {
-    //     *(data + i * NUM_CLASSES + j) = j;
-    //   }
-    // }
     meta_graph->allTensors.emplace_back(std::move(label));
   }
   // tensor 7 - Softmaxentropy
@@ -355,17 +348,6 @@ TEST_F(NetworkTest, tuning_layer) {
   const char *content = reinterpret_cast<char *>(builder.GetBufferPointer());
   std::cout << "build fb size= " << size << std::endl;
 
-#if 0  // EXPORT_FILE
-  std::string path = std::string("hcdemo_train.fb");
-  std::ofstream ofs(path);
-  ASSERT_EQ(true, ofs.good());
-  ASSERT_EQ(true, ofs.is_open());
-
-  ofs.seekp(0, std::ios::beg);
-  ofs.write(content, size);
-  ofs.close();
-#endif
-
   auto model = lite::TrainModel::Import(content, size);
   ASSERT_NE(nullptr, model);
   meta_graph.reset();
@@ -438,8 +420,6 @@ TEST_F(NetworkTest, tuning_layer) {
 
   ret = session->RunGraph();
   auto all_output_tensors = session->GetOutputs();
-  // outputs = session->GetOutputsByNodeName("BiasAdd");
-  // ASSERT_EQ(all_output_tensors.size(), 2);
   outTensor = (all_output_tensors["5"]);
   ASSERT_NE(nullptr, outTensor);
   ASSERT_EQ(TypeId::kNumberTypeFloat32, outTensor->data_type());
@@ -493,16 +473,12 @@ int32_t runNet(mindspore::lite::LiteSession *session, const std::string &in, con
  const char* tensor_name) {
   // setup input
   auto inputs = session->GetInputs();
-  // ASSERT_EQ(inputs.size(), 1);
   auto inTensor = inputs.at(0);
-  // ASSERT_NE(nullptr, inTensor);
   float *data = reinterpret_cast<float *>(inTensor->MutableData());
 
   size_t input_size;
   float *in_buf = reinterpret_cast<float *>(lite::ReadFile(in.c_str(), &input_size));
-  // ASSERT_NE(nullptr, data);
   auto input_data = reinterpret_cast<float *>(in_buf);
-  // ASSERT_EQ(input_size, inTensor->Size());
   std::copy(input_data, input_data + inTensor->ElementsNum(), data);
   delete[] in_buf;
 
@@ -511,7 +487,6 @@ int32_t runNet(mindspore::lite::LiteSession *session, const std::string &in, con
 
   // compare outputs
   auto output = session->GetOutputByTensorName(tensor_name);
-  // auto output = ((outputs.begin())->second);
   float *output_data = reinterpret_cast<float *>(output->MutableData());
 
   return mindspore::lite::CompareRelativeOutput(output_data, out);
@@ -520,7 +495,6 @@ int32_t runNet(mindspore::lite::LiteSession *session, const std::string &in, con
 TEST_F(NetworkTest, efficient_net) {
   char *buf = nullptr;
   size_t net_size = 0;
-  // std::string net = "./test_data/nets/efficientnet_b0_f.ms";
 
   std::string net = "./test_data/nets/effnetb0_fwd_nofuse.ms";
   ReadFile(net.c_str(), &net_size, &buf);
@@ -533,7 +507,6 @@ TEST_F(NetworkTest, efficient_net) {
   ASSERT_EQ(lite::RET_OK, context->Init());
 
   auto session = new mindspore::session::TrainSession();
-  // auto session = new mindspore::lite::LiteSession();
   ASSERT_NE(session, nullptr);
   auto ret = session->Init(context);
   ASSERT_EQ(lite::RET_OK, ret);
@@ -541,23 +514,9 @@ TEST_F(NetworkTest, efficient_net) {
   ASSERT_EQ(lite::RET_OK, ret);
   session->Eval();
 
-#if 0
-  std::string path = "/opt/share/MiniBinEmbDataset/";
-  auto res = fileIterator(session, path, [](mindspore::lite::LiteSession *session, const std::string &in) {
-    int32_t res = 0;
-    if (in.find(".bin") != std::string::npos) {
-      std::string out;
-      replaceExt(in, &out);
-      res = runNet(session, in, out, "0");
-      std::cout << "input file: " << in << (res ?  " Fail" : " Pass") << std::endl;
-    }
-    return res;
-  });
-#else
   std::string in = "./test_data/nets/effNet_input_x_1_3_224_224.bin";
   std::string out = "./test_data/nets/effNet_output_y_1_1000.bin";
   auto res = runNet(session, in, out, "631");
-#endif
 
   ASSERT_EQ(res, 0);
   delete session;
@@ -594,5 +553,4 @@ TEST_F(NetworkTest, lenetnet) {
   delete session;
   delete context;
 }
-
 }  // namespace mindspore
