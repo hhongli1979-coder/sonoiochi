@@ -122,25 +122,37 @@ __global__ void NmsPass(const int num, const float IOU_value, T *output, bool *s
   }
 }
 
-// Reduce pass runs on 1 block to allow thread sync
+template <int threads_per_warp>
 __global__ void ReducePass(const int num, bool *sel_boxes, bool *row_mask) {
-  // loop over every box in order of high to low confidence score
-  for (int i = 0; i < num - 1; ++i) {
-    if (!sel_boxes[i]) {
+  for (int tid = blockIdx.x * blockDim.x + threadIdx.x; tid < num * threads_per_warp; tid += blockDim.x * gridDim.x) {
+    int warp_id = tid / threads_per_warp;
+    if (!sel_boxes[warp_id]) {
       continue;
     }
-    // every thread handles a different set of boxes (per all boxes in order)
-    for (int j = blockIdx.x * blockDim.x + threadIdx.x; j < num; j += blockDim.x * gridDim.x) {
-      sel_boxes[j] = sel_boxes[j] && row_mask[i * num + j];
+    int lane_id = tid % threads_per_warp;
+    int t_mask = sel_boxes[warp_id] ? 1 : 0;
+    if (t_mask > 0) {
+      for (int j = lane_id; j < num; j += threads_per_warp) {
+        if (!row_mask[j * num + warp_id]) {
+          t_mask = 0;
+          break;
+        }
+      }
     }
-    __syncthreads();  // sync all threads before moving all active threads to next iteration
+    __syncwarp();
+    for (int offset = threads_per_warp / 2; offset > 0; offset /= 2) {
+      t_mask &= __shfl_down_sync(0xffffffff, t_mask, offset);
+    }
+    if (lane_id == 0) {
+      sel_boxes[warp_id] = t_mask > 0;
+    }
   }
 }
 
 // Sorting function based on BitonicSort from TopK kernel
 template <typename T>
 __global__ void NmsBitonicSortByKeyKernel(const int outer, const int inner, const int ceil_power2, T *input,
-                                           T *data_buff, int *index_buff, int box_size) {
+                                          T *data_buff, int *index_buff, int box_size) {
   for (int i = threadIdx.x; i < ceil_power2; i += blockDim.x) {
     data_buff[i] = (i < inner) ? input[(i * box_size) + 4] : std::numeric_limits<T>::max();
     index_buff[i] = i;
@@ -195,7 +207,7 @@ void CalNms(const int num, const float IOU_value, T *output, bool *sel_boxes, in
   int row_mask_size = num * num;
   NmsPass<<<GET_BLOCKS(row_mask_size), GET_THREADS, 0, cuda_stream>>>(num, IOU_value, output, sel_boxes, box_size,
                                                                       row_mask);
-  ReducePass<<<1, GET_THREADS, 0, cuda_stream>>>(num, sel_boxes, row_mask);
+  ReducePass<32><<<GET_BLOCKS(32 * num), 512, 0, cuda_stream>>>(num, sel_boxes, row_mask);
 }
 
 template void CalSort<float>(const int &inner, float *data_in, float *data_out, int *index_buff, float *data_buff,
