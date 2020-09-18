@@ -697,10 +697,10 @@ class Cell(Cell_):
         """
 
         _check_str_by_regular(prefix)
-        for name, param in self.parameters_and_names(expand=recurse):
+        for _, param in self.parameters_and_names(expand=recurse):
             if prefix != '':
                 param.is_init = False
-            param.name = prefix + name
+            param.name = prefix + param.name
 
     def trainable_params(self, recurse=True):
         """
