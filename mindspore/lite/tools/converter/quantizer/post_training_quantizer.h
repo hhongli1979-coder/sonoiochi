@@ -39,9 +39,16 @@ struct MaxMin {
   float min;
   float max;
 };
+//
+//struct MaxMinArray {
+//public:
+//    std::vector<float> min_array;
+//    std::vector<float> max_array;
+//};
 
 const char kMethodMaxMin[] = "MAX_MIN";
 const char kMethodKL[] = "KL";
+const char kMethodPercent[] = "Percent";
 constexpr int kDefaultBinNumber = 2048;
 
 struct ConfigParam {
@@ -49,6 +56,8 @@ struct ConfigParam {
   uint32_t batch_count{100};
   std::string method_x{kMethodKL};
   uint32_t thread_num{1};
+  int32_t percent{10};
+  float ratio{10.0};
 };
 
 class PostTrainingQuantizer : public Quantizer {
@@ -106,6 +115,8 @@ struct DivergInfo {
   int quant_max = 255;
   int quant_min = 0;
   std::string method_x = kMethodKL;
+  std::vector<float> min_datas;
+  std::vector<float> max_datas;
 
   DivergInfo(CNodePtr cnode, int bins, size_t bits, int quant_max, int quant_min, const std::string &method_x) {
     this->method_x = method_x;
@@ -122,6 +133,8 @@ struct DivergInfo {
 
   STATUS RecordMaxValue(const std::vector<float> &datas);
 
+  STATUS RecordMaxValueArray(const std::vector<float> &datas);
+
   void UpdateInterval();
 
   STATUS UpdateHistogram(const std::vector<float> &data);
@@ -133,6 +146,8 @@ struct DivergInfo {
   std::pair<CNodePtr, float> GetScale();
 
   std::pair<CNodePtr, int32_t> GetZeropoint();
+
+  std::pair<float, float> PercentMethod();
 };
 
 class Calibrator {
