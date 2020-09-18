@@ -22,9 +22,7 @@
 #include "src/kernel_registry.h"
 #include "nnacl/fp32/common_func.h"
 #include "src/runtime/kernel/opencl/utils.h"
-#ifndef PROGRAM_WITH_IL
 #include "src/runtime/kernel/opencl/cl/scale.cl.inc"
-#endif
 
 using mindspore::kernel::KERNEL_ARCH::kGPU;
 using mindspore::lite::KernelRegistrar;
@@ -269,9 +267,6 @@ int ScaleOpenCLKernel::Init() {
     kernel_name = "Scale";
   }
   lite::STATUS error_code = RET_OK;
-#ifdef PROGRAM_WITH_IL
-  kernel_ = ocl_runtime_->GetKernelFromBinary(kernel_name);
-#else
   if (out_mem_type_ == OpenCLMemType::IMG) {
     kernel_name += "_IMG";
   } else {
@@ -282,7 +277,6 @@ int ScaleOpenCLKernel::Init() {
   std::string source = scale_source;
   ocl_runtime_->LoadSource(program_name, source);
   error_code = ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name, build_options);
-#endif
   if (error_code != RET_OK) {
     return error_code;
   }

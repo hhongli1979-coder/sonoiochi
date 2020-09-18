@@ -23,9 +23,7 @@
 #include "include/errorcode.h"
 #include "src/runtime/kernel/opencl/utils.h"
 #include "src/runtime/opencl/opencl_allocator.h"
-#ifdef PROGRAM_WITH_IL
-#include "src/backend/opencl/cl/program.inc"
-#endif
+#include "src/runtime/kernel/opencl/cl/program.inc"
 
 #ifndef ROUND_UP
 #define ROUND_UP(x, y) ((static_cast<int>(x) + static_cast<int>(y) - (1)) / static_cast<int>(y) * static_cast<int>(y))
@@ -214,10 +212,16 @@ int OpenCLRuntime::Init() {
     MS_LOG(ERROR) << "Command OpenCL allocator failed!";
     return RET_ERROR;
   }
-#ifdef PROGRAM_WITH_IL
   std::string flag = "";
-  binary_program_ = CreateProgramFromIL(g_program_binary, flag);
-#endif
+  auto it = g_program_binary.find(device_name);
+  if (it != g_program_binary.end()) {
+    binary_program_ = new (std::nothrow) cl::Program();
+    if (binary_program_ == nullptr) {
+      MS_LOG(ERROR) << "Binary program create failed!";
+      return RET_ERROR;
+    }
+    *binary_program_ = CreateProgramFromBinary(it->second, flag);
+  }
   init_done_ = true;
   MS_LOG(INFO) << "OpenCLRuntime init done!";
 
@@ -226,6 +230,10 @@ int OpenCLRuntime::Init() {
 
 int OpenCLRuntime::Uninit() {
   program_map_.clear();
+  if (binary_program_ != nullptr) {
+    delete binary_program_;
+    binary_program_ = nullptr;
+  }
   delete allocator_;
   delete default_command_queue_;
   delete context_;
@@ -295,6 +303,13 @@ bool OpenCLRuntime::SetFp16Enable(bool enable) {
 
 int OpenCLRuntime::BuildKernel(cl::Kernel &kernel, const std::string &program_name, const std::string &kernel_name,
                                const std::set<std::string> &build_options) {
+  if (binary_program_ != nullptr) {
+    kernel = GetKernelFromBinary(kernel_name);
+    if (kernel() != nullptr) {
+      MS_LOG(DEBUG) << kernel_name << " create kernel from binary success!";
+      return RET_OK;
+    }
+  }
   std::string build_options_str;
   // set default macro
   if (fp16_enable_) {
@@ -568,7 +583,7 @@ int OpenCLRuntime::GetKernelMaxWorkGroupSize(cl_kernel kernel, cl_device_id devi
 
 cl::Kernel OpenCLRuntime::GetKernelFromBinary(const std::string &kernel_name) {
   cl_int ret = CL_SUCCESS;
-  cl::Kernel kernel = cl::Kernel(binary_program_, kernel_name.c_str(), &ret);
+  cl::Kernel kernel = cl::Kernel(*binary_program_, kernel_name.c_str(), &ret);
   if (ret != CL_SUCCESS) {
     MS_LOG(ERROR) << "Create kernel with binary program failed: " << CLErrorCode(ret);
   }
@@ -608,5 +623,12 @@ std::vector<std::vector<unsigned char>> OpenCLRuntime::GetProgramBinaries(const 
     MS_LOG(ERROR) << "Get program binary failed: " << CLErrorCode(ret);
   }
   return binary;
+}
+
+std::vector<std::vector<unsigned char>> OpenCLRuntime::GetBinariesFromSource(const std::string source,
+                                                                             const std::string build_options) {
+  cl::Program program = cl::Program(*context_, source);
+  BuildProgram(build_options + default_build_opts_, program);
+  return GetProgramBinaries(program);
 }
 }  // namespace mindspore::lite::opencl
