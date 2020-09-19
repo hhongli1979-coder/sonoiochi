@@ -82,7 +82,7 @@ class Initializer:
             shape = self.shape
 
         try:
-            arr = np.ndarray(shape)
+            arr = np.ndarray(shape, dtype=mstype.dtype_to_nptype(self.dtype))
         except ValueError:
             msg = "Error shape={}".format(shape)
             logger.error(msg)
@@ -478,9 +478,10 @@ def initializer(init, shape=None, dtype=mstype.float32):
             raise ValueError(f"shape is invalid, shape value must be positive integer, shape:{shape}")
 
     if isinstance(init, Initializer):
-        init.shape = init.shape if init.shape is not None else shape
-        init.dtype = init.dtype if init.dtype is not None else dtype
-        return init
+        init_obj = Constant(init)
+        init_obj.shape = init.shape if init.shape is not None else shape
+        init_obj.dtype = init.dtype if init.dtype is not None else dtype
+        return init_obj
 
     if isinstance(init, str):
         init_obj = _INITIALIZER_ALIAS[init.lower()]()
@@ -492,10 +493,10 @@ def initializer(init, shape=None, dtype=mstype.float32):
         return init
 
     if isinstance(init, numbers.Number):
-        init_obj = Constant(init)
-        init_obj.shape = shape
-        init_obj.dtype = dtype
-        return init_obj
+        init_copy = copy.deepcopy(init)
+        init_copy.shape = shape
+        init_copy.dtype = dtype
+        return init_copy
     raise TypeError("Unsupported init type '{}'.".format(type(init)))
 
 __all__ = [
