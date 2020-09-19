@@ -662,38 +662,36 @@ bool AscendKernelRuntime::RunDynamicKernelAsync(const session::KernelGraph *grap
   auto &async_profiler = AscendProfiler::GetInstance();
   auto &rt_callback = CallbackManager::GetInstance(stream_);
   rt_callback.Init();
-  auto executors = iter->second;
-  for (const auto &executor : executors) {
-    if (executor->have_depends()) {
-      MS_LOG(INFO) << "Match Dynamic Kernel, Start SyncStream";
+  auto dynamic_kernels = iter->second;
+  for (const auto &dynamic_kernel : dynamic_kernels) {
+    if (dynamic_kernel->have_depends()) {
+      MS_LOG(INFO) << "Have depends, Start SyncStream";
       if (!SyncStream()) {
         MS_LOG(ERROR) << "SyncStream failed";
         return false;
       }
     }
-
-    MS_LOG(INFO) << "is_dynamic_shape start";
-    if (executor->is_dynamic_shape()) {
+    if (dynamic_kernel->is_dynamic_shape()) {
       MS_LOG(INFO) << "RunAsync Match Dynamic Shape";
       ExecutorCallback::GetInstance().Consume();
-      if (!executor->InferShape()) {
+      if (!dynamic_kernel->InferShape()) {
         MS_LOG(ERROR) << "Infer Shape Failed";
         return false;
       }
 
-      if (!executor->UpdateArgs()) {
+      if (!dynamic_kernel->UpdateArgs()) {
         MS_LOG(ERROR) << "Update Args Failed";
         return false;
       }
     }
     MS_LOG(INFO) << "is_dynamic_shape end";
     // RECORD_CALLBACK_EVENT(&async_profiler, executor->GetKernelName().c_str(), "[Callback] start");
-    if (!executor->Execute()) {
+    if (!dynamic_kernel->Execute()) {
       MS_LOG(ERROR) << "Dynamic Kerenl Execute Failed";
       return false;
     }
     // RECORD_CALLBACK_EVENT(&async_profiler, executor->GetKernelName().c_str(), "[Callback] end");
-    ExecutorCallback::GetInstance().RegistCallback([&executor] { return executor->PostExecute(); });
+    ExecutorCallback::GetInstance().RegistCallback([&dynamic_kernel] { return dynamic_kernel->PostExecute(); });
   }
 
   if (!SyncStream()) {

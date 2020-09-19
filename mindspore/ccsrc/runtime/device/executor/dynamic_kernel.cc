@@ -73,6 +73,9 @@ bool IsTupleGetItem(const AnfNodePtr &anf_node) {
 
 bool DynamicKernel::InferShape() {
   MS_EXCEPTION_IF_NULL(cnode_ptr_);
+  if (!is_input_dynamic_shape_ && is_output_dynamic_shape_ && !have_depends()) {
+    return true;
+  }
   MS_LOG(INFO) << "InferShape start, node:" << cnode_ptr_->fullname_with_scope();
 
   auto inputs = cnode_ptr_->inputs();
@@ -111,9 +114,6 @@ bool DynamicKernel::InferShape() {
       } else {
         MS_LOG(EXCEPTION) << "Node:" << cnode_ptr_->fullname_with_scope() << " input is a tuple_get_item but real input node shape is not a TupleShape";
       }
-    } else if (cnode_input->isa<CNode>() && AnfAlgo::GetCNodeName(cnode_input) == "Reshape") {
-      args_spec_list.emplace_back(cnode_input->abstract());
-      continue;
     }
     args_spec_list.emplace_back(real_input->abstract());
   }
