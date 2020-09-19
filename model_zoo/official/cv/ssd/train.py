@@ -20,7 +20,7 @@ import argparse
 import ast
 import mindspore.nn as nn
 from mindspore import context, Tensor
-from mindspore.communication.management import init
+from mindspore.communication.management import init, get_rank
 from mindspore.train.callback import CheckpointConfig, ModelCheckpoint, LossMonitor, TimeMonitor
 from mindspore.train import Model
 from mindspore.context import ParallelMode
@@ -31,6 +31,7 @@ from src.config import config
 from src.dataset import create_ssd_dataset, data_to_mindrecord_byte_image, voc_data_to_mindrecord
 from src.lr_schedule import get_lr
 from src.init_params import init_net_param, filter_checkpoint_parameter
+from src.auto_mixed_precision import auto_mixed_precision
 
 set_seed(1)
 
@@ -53,20 +54,36 @@ def main():
     parser.add_argument("--loss_scale", type=int, default=1024, help="Loss scale, default is 1024.")
     parser.add_argument("--filter_weight", type=ast.literal_eval, default=False,
                         help="Filter weight parameters, default is False.")
+    parser.add_argument("--run_platform", type=str, default="Ascend", choices=("Ascend", "GPU"),
+                        help="run platform, only support Ascend and GPU.")
     args_opt = parser.parse_args()
 
-    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", device_id=args_opt.device_id)
-
-    if args_opt.distribute:
-        device_num = args_opt.device_num
-        context.reset_auto_parallel_context()
-        context.set_auto_parallel_context(parallel_mode=ParallelMode.DATA_PARALLEL, gradients_mean=True,
-                                          device_num=device_num)
+    if args_opt.run_platform == "Ascend":
+        context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", device_id=args_opt.device_id)
+        if args_opt.distribute:
+            device_num = args_opt.device_num
+            context.reset_auto_parallel_context()
+            context.set_auto_parallel_context(parallel_mode=ParallelMode.DATA_PARALLEL, gradients_mean=True,
+                                              device_num=device_num)
+            init()
+            rank = args_opt.device_id % device_num
+        else:
+            rank = 0
+            device_num = 1
+    elif args_opt.run_platform == "GPU":
+        context.set_context(mode=context.GRAPH_MODE, device_target="GPU", device_id=args_opt.device_id)
         init()
-        rank = args_opt.device_id % device_num
+        if args_opt.distribute:
+            device_num = args_opt.device_num
+            context.reset_auto_parallel_context()
+            context.set_auto_parallel_context(parallel_mode=ParallelMode.DATA_PARALLEL, gradients_mean=True,
+                                              device_num=device_num)
+            rank = get_rank()
+        else:
+            rank = 0
+            device_num = 1
     else:
-        rank = 0
-        device_num = 1
+        raise ValueError("Unsupported platform.")
 
     print("Start create dataset!")
 
@@ -113,6 +130,8 @@ def main():
 
         backbone = ssd_mobilenet_v2()
         ssd = SSD300(backbone=backbone, config=config)
+        if args_opt.run_platform == "GPU":
+            auto_mixed_precision(ssd)
         net = SSDWithLossCell(ssd, config)
         init_net_param(net)
 
@@ -136,7 +155,10 @@ def main():
                            steps_per_epoch=dataset_size))
         opt = nn.Momentum(filter(lambda x: x.requires_grad, net.get_parameters()), lr,
                           config.momentum, config.weight_decay, loss_scale)
-        net = TrainingWrapper(net, opt, loss_scale)
+        if args_opt.run_platform == "GPU":
+            net = TrainingWrapper(net, opt, loss_scale, True)
+        else:
+            net = TrainingWrapper(net, opt, loss_scale)
 
         callback = [TimeMonitor(data_size=dataset_size), LossMonitor(), ckpoint_cb]
 

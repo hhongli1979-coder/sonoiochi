@@ -19,18 +19,31 @@ import os
 import argparse
 import time
 import numpy as np
+import mindspore.nn as nn
 from mindspore import context, Tensor
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
 from src.ssd import SSD300, ssd_mobilenet_v2
 from src.dataset import create_ssd_dataset, data_to_mindrecord_byte_image, voc_data_to_mindrecord
 from src.config import config
 from src.coco_eval import metrics
+from src.auto_mixed_precision import auto_mixed_precision
 
-def ssd_eval(dataset_path, ckpt_path):
+class SSD300Eval(nn.Cell):
+    def __init__(self, network):
+        super(SSD300Eval, self).__init__()
+        self.network = network
+    def construct(self, x):
+        pred_loc, pred_label = self.network(x)
+        return pred_loc, pred_label
+
+def ssd_eval(dataset_path, ckpt_path, run_platform):
     """SSD evaluation."""
     batch_size = 1
     ds = create_ssd_dataset(dataset_path, batch_size=batch_size, repeat_num=1, is_training=False)
     net = SSD300(ssd_mobilenet_v2(), config, is_training=False)
+    if run_platform == "GPU":
+        auto_mixed_precision(net)
+        net = SSD300Eval(net)
     print("Load Checkpoint!")
     param_dict = load_checkpoint(ckpt_path)
     net.init_parameters_data()
@@ -71,9 +84,11 @@ if __name__ == '__main__':
     parser.add_argument("--device_id", type=int, default=0, help="Device id, default is 0.")
     parser.add_argument("--dataset", type=str, default="coco", help="Dataset, default is coco.")
     parser.add_argument("--checkpoint_path", type=str, required=True, help="Checkpoint file path.")
+    parser.add_argument("--run_platform", type=str, default="Ascend", choices=("Ascend", "GPU"),
+                        help="run platform, only support Ascend and GPU.")
     args_opt = parser.parse_args()
 
-    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", device_id=args_opt.device_id)
+    context.set_context(mode=context.GRAPH_MODE, device_target=args_opt.run_platform, device_id=args_opt.device_id)
 
     prefix = "ssd_eval.mindrecord"
     mindrecord_dir = config.mindrecord_dir
@@ -106,4 +121,4 @@ if __name__ == '__main__':
                 print("IMAGE_DIR or ANNO_PATH not exits.")
 
     print("Start Eval!")
-    ssd_eval(mindrecord_file, args_opt.checkpoint_path)
+    ssd_eval(mindrecord_file, args_opt.checkpoint_path, args_opt.run_platform)
