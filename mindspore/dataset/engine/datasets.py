@@ -3723,7 +3723,7 @@ class TFRecordDataset(SourceDataset):
 
     def get_dataset_size(self, estimate=False):
         """
-        Get the number of batches in an epoch.
+        Get the number of batches in an epoch. It will scan all the data which may cost a long time.
 
         Args:
             estimate (bool, optional): Fast estimation of the dataset size instead of a full scan.
