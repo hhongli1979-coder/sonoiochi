@@ -54,6 +54,7 @@ void ParallelContext::Reset() {
   device_num_is_set_ = false;
   global_rank_is_set_ = false;
   parallel_mode_ = STAND_ALONE;
+  strategy_search_mode_ = DYNAMIC_PROGRAMMING;
   parameter_broadcast_ = false;
   parameter_broadcast_is_set_ = false;
   enable_all_reduce_fusion_ = false;
