@@ -3333,8 +3333,12 @@ def _generator_worker_loop(dataset, idx_queue, result_queue, eoe, eof):
             return
         if eof.is_set():
             return
-        # Fetch data, any exception from __getitem__ will terminate worker and timeout master process
-        result = dataset[idx]
+        try:
+            # Fetch data, any exception from __getitem__ will terminate worker and timeout master process
+            result = dataset[idx]
+        except Exception:
+            eof.set()
+            raise Exception("Generater function execution error")
         # Send data, block
         while True:
             try:
@@ -3360,6 +3364,7 @@ class _GeneratorWorkerMt(threading.Thread):
     def __init__(self, dataset, eoe, eof):
         self.idx_queue = queue.Queue(16)
         self.res_queue = queue.Queue(16)
+        self.eof = eof
         super().__init__(target=_generator_worker_loop, args=(dataset, self.idx_queue, self.res_queue, eoe, eof))
 
     def put(self, item):
@@ -3372,7 +3377,15 @@ class _GeneratorWorkerMt(threading.Thread):
         """
         Get function for worker result queue. Block with timeout.
         """
-        return self.res_queue.get(timeout=10)
+        while True:
+            try:
+                result = self.res_queue.get(timeout=5)
+            except queue.Empty:
+                # If eof is not set, continue to get data from res_queue
+                if not self.eof.is_set():
+                    continue
+                raise queue.Empty
+            return result
 
 
 class _GeneratorWorkerMp(multiprocessing.Process):
@@ -3383,6 +3396,7 @@ class _GeneratorWorkerMp(multiprocessing.Process):
     def __init__(self, dataset, eoe, eof):
         self.idx_queue = multiprocessing.Queue(16)
         self.res_queue = multiprocessing.Queue(16)
+        self.eof = eof
         super().__init__(target=_generator_worker_loop, args=(dataset, self.idx_queue, self.res_queue, eoe, eof))
 
     def put(self, item):
@@ -3395,7 +3409,15 @@ class _GeneratorWorkerMp(multiprocessing.Process):
         """
         Get function for worker result queue. Block with timeout.
         """
-        return self.res_queue.get(timeout=10)
+        while True:
+            try:
+                result = self.res_queue.get(timeout=5)
+            except queue.Empty:
+                # If eof is not set, continue to get data from res_queue
+                if not self.eof.is_set():
+                    continue
+                raise queue.Empty
+            return result
 
     def __del__(self):
         self.terminate()
