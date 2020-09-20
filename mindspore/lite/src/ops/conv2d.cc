@@ -250,7 +250,12 @@ int Conv2D::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inp
     MS_LOG(ERROR) << "primitive_ type is error:" << this->primitive_->value.type;
     return RET_ERROR;
   }
-  int group = GetValue<int>(prim.GetAttr("group"));
+  auto groupAttr = prim.GetAttr("group");
+  if (groupAttr == nullptr) {
+     MS_LOG(ERROR) << "conv2d op has no group attr,please check pb model";
+    return RET_NULL_PTR;
+  }
+  int group = GetValue<int>(groupAttr);
   if (group > 1) {
     PopulaterConv2DMultiGroup(prim, this->primitive_, group, inputs);
   } else {
