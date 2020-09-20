@@ -22,14 +22,15 @@ from mindspore.common.tensor import Tensor
 from mindspore.ops import composite as C
 from mindspore.ops import operations as P
 
-context.set_context(mode=context.GRAPH_MODE)
-add1 = P.TensorAdd()
-mul1 = P.MatMul()
-add2 = P.TensorAdd()
+context.set_context(mode=context.GRAPH_MODE, save_graphs=False)
+
+add_1 = P.TensorAdd()
+mul_1 = P.MatMul()
+add_2 = P.TensorAdd()
 
 
 def add(x, y):
-    return add1(x, y)
+    return add_1(x, y)
 
 
 class Func(nn.Cell):
@@ -42,9 +43,9 @@ class Func(nn.Cell):
     def construct(self, x, y):
         init = self.alloc_status()
         sum_ = add(x, y)
-        product = mul1(x, y)
+        product = mul_1(x, y)
         flag = self.get_status(init)
-        out = add2(sum_, product)
+        out = add_2(sum_, product)
         clear = self.clear_status(flag)
         out = F.depend(out, clear)
         return out
@@ -66,9 +67,9 @@ class Net(nn.Cell):
         sum1 = add(x, y)
         dx = grad_s(self.func)(x, y, sens)
         flag = self.get_status(init)
-        sum2 = add2(sum1, dx[0])
-        sum3 = add2(y, dx[1])
-        out = add2(sum2, sum3)
+        sum2 = add_2(sum1, dx[0])
+        sum3 = add_2(y, dx[1])
+        out = add_2(sum2, sum3)
         clear = self.clear_status(flag)
         out = F.depend(out, clear)
         return out
@@ -105,8 +106,8 @@ class Net_hyper(nn.Cell):
         sum1 = C.hyper_add([add1, add1], [x, y])
         dx = grad_s(self.func)(x, y, sens)
         flag = self.get_status(init)
-        sum2 = add2(sum1[0], dx[0])
-        sum3 = add2(sum1[1], dx[1])
+        sum2 = add_2(sum1[0], dx[0])
+        sum3 = add_2(sum1[1], dx[1])
         out = C.hyper_add([sum2, sum2], [sum3, sum3])
         clear = self.clear_status(flag)
         out = F.depend(out, clear)
@@ -123,9 +124,9 @@ def test_hyper_add():
 
 
 def test_keep_order_io_effect_exception_return_dtype():
-    class Net(nn.Cell):
+    class DemoNet(nn.Cell):
         def __init__(self):
-            super().__init__()
+            super(DemoNet, self).__init__()
             self.alloc_status = P.NPUAllocFloatStatus()
             self.get_status = P.NPUGetFloatStatus()
             self.clear_status = P.NPUClearFloatStatus()
@@ -146,5 +147,28 @@ def test_keep_order_io_effect_exception_return_dtype():
     value = 655
     data = np.full((8, 5, 3, 1), value, dtype=np.float16)
     x = Tensor(data, dtype=mstype.float16)
-    net = Net()
+    net = DemoNet()
     data = net(x)
+
+
+def test_print():
+    class PrintNet(nn.Cell):
+        def __init__(self):
+            super(PrintNet, self).__init__()
+            self.print = P.Print()
+
+        @C.add_flags(has_effect=True)
+        def construct(self, x, x1, y1):
+            while x1 > y1:
+                self.print("m_print_1", x)
+                y1 = y1 + 1
+                self.print("m_print_2", x)
+            return x
+
+    value = 655
+    data = np.full((8, 5, 3, 1), value, dtype=np.float16)
+    x = Tensor(data, dtype=mstype.float16)
+    x1 = Tensor(1, dtype=mstype.int32)
+    y1 = Tensor(0, dtype=mstype.int32)
+    net = PrintNet()
+    data = net(x, x1, y1)

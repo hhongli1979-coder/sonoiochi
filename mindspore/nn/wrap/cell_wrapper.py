@@ -194,6 +194,7 @@ class TrainOneStepCell(Cell):
             degree = _get_device_num()
             self.grad_reducer = DistributedGradReducer(self.weights, mean, degree)
 
+    @C.add_flags(has_effect=True)
     def construct(self, *inputs):
         weights = self.weights
         loss = self.network(*inputs)

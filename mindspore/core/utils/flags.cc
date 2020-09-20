@@ -19,8 +19,14 @@ namespace mindspore {
 // flag names
 const char GRAPH_FLAG_MIX_PRECISION_FP16[] = "fp16";
 const char GRAPH_FLAG_MIX_PRECISION_FP32[] = "fp32";
+
 const char GRAPH_FLAG_HAS_EFFECT[] = "has_effect";
-const char GRAPH_FLAG_EFFECT_PATIAL_ORDER[] = "_effect_patial_order";
+
+// useless
+const char GRAPH_FLAG_HAS_IO_EFFECT[] = "has_io_effect";
+const char GRAPH_FLAG_HAS_MEM_EFFECT[] = "has_mem_effect";
+
+const char GRAPH_FLAG_EFFECT_PATIAL_ORDER[] = "_effect_partial_order";
 const char GRAPH_FLAG_RANDOM_EFFECT[] = "_random_effect";
 const char GRAPH_FLAG_SIDE_EFFECT[] = "_side_effect";
 
@@ -38,4 +44,11 @@ const char ATTR_DTYPE[] = "dtype";
 const char ATTR_SHAPE[] = "shape";
 const char ATTR_MIN_SHAPE[] = "min_shape";
 const char ATTR_MAX_SHAPE[] = "max_shape";
+const char kPrimHasIOEffect[] = "_io_side_effect_flag";
+const char kPrimHasMemEffect[] = "_mem_side_effect_flag";
+const char kPrimEffectExpired[] = "_side_effect_expired_flag";
+
+// use once
+const char kDependHasIOEffect[] = "_depend_io_side_effect_flag";
+const char kDependHasMemEffect[] = "_depend_mem_side_effect_flag";
 }  // namespace mindspore
