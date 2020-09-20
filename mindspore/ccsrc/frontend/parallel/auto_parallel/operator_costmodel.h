@@ -89,10 +89,17 @@ class OperatorCost {
                                            const std::vector<TensorInfo> &outputs, int32_t stage_id) const = 0;
   virtual double GetBackwardComputationCost(const std::vector<TensorInfo> &inputs,
                                             const std::vector<TensorInfo> &outputs, int32_t stage_id) const = 0;
+  virtual void CalculateOutputInMemory() = 0;
+  virtual void CalculateInputsInMemory(const std::map<size_t, bool>& prev_output_in_mem) = 0;
+  bool is_output_in_memory() const { return is_output_should_in_memory_; }
   // per device PEAK memory cost in a training iteration
   // Typically, the PEAK memory cost contributed by an operator is its output (if the output is parameter-invovled),
   // plus necessary inputs.
   virtual double GetMemoryCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &outputs) const;
+  // Contributing the input part for 'GetMemoryCost'
+  double GetInputMemoryCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &outputs) const;
+  // Contributing the output part for 'GetMemoryCost'
+  double GetOutputMemoryCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &outputs) const;
   // per device memory cost in a inference phase
   double GetMemoryCostForInference(const std::vector<TensorInfo> &, const std::vector<TensorInfo> &) const;
 
@@ -104,8 +111,13 @@ class OperatorCost {
   // Whether the inputs are related or not? For example, TensorAdd's two inputs are independent (not related), while
   // Mul's two inputs are dependent (related).
   bool inputs_related_;
-  // for each input in 'inputs_', there is a bool variable indicating whether that the corresponding input is parameter
+  // for each input in 'inputs_', there is a bool variable indicating whether that the corresponding input is parameter.
   std::vector<bool> is_parameter_;
+  // Whether the input should keep in memory in training phase. It depends on the operator and the operator's
+  // previous operators.
+  std::vector<bool> is_inputs_should_in_memory_;
+  // Whether the output should keep in memory in training phase. It depends on 'is_parameter_involve_' and the operator.
+  bool is_output_should_in_memory_ = false;
   // for each input and output, the followings record the number of bytes of each element
   std::vector<size_t> inputs_type_lengths_;
   std::vector<size_t> outputs_type_lengths_;
@@ -113,9 +125,10 @@ class OperatorCost {
   // in the inference phase.
   int is_outputs_critical_ = -1;
 };
-
 using OperatorCostPtr = std::shared_ptr<OperatorCost>;
 
+// in grad_math_ops.py
+// calculate grad of x with w, calculate grad of w with x
 class MatMulCost : public OperatorCost {
  public:
   explicit MatMulCost(bool is_inputs_related) : OperatorCost(is_inputs_related) {}
@@ -141,14 +154,17 @@ class MatMulCost : public OperatorCost {
                                    int32_t stage_id) const override;
   double GetBackwardComputationCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &outputs,
                                     int32_t stage_id) const override;
+  void CalculateOutputInMemory() override;
+  void CalculateInputsInMemory(const std::map<size_t, bool>& prev_output_in_mem) override;
 };
-using MatMulCostPtr = std::shared_ptr<MatMulCost>;
 
-class ActivationCost : public OperatorCost {
+// in grad_math_ops.py
+// calculate grad of x with x
+class ExpCost : public OperatorCost {
  public:
-  explicit ActivationCost(bool is_inputs_related) : OperatorCost(is_inputs_related) {}
-  ActivationCost() : OperatorCost(false) {}
-  ~ActivationCost() override = default;
+  explicit ExpCost(bool is_inputs_related) : OperatorCost(is_inputs_related) {}
+  ExpCost() : OperatorCost(false) {}
+  ~ExpCost() override = default;
 
   double GetCommCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &outputs,
                      int32_t stage_id) const override {
@@ -166,13 +182,37 @@ class ActivationCost : public OperatorCost {
                                    int32_t stage_id) const override;
   double GetBackwardComputationCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &outputs,
                                     int32_t stage_id) const override;
+  // Not taking account of output
+  void CalculateOutputInMemory() override;
+  // Taking account of input
+  void CalculateInputsInMemory(const std::map<size_t, bool>& prev_output_in_mem) override;
 };
-using ActivationCostPtr = std::shared_ptr<ActivationCost>;
-using TransposeCost = ActivationCost;
-using TransposeCostPtr = std::shared_ptr<TransposeCost>;
-using StridedSliceCost = ActivationCost;
-using StridedSliceCostPtr = std::shared_ptr<StridedSliceCost>;
+using LogCost = ExpCost;
+using CosCost = ExpCost;
+using ACosCost = ExpCost;
+using ConcatCost = ExpCost;
 
+
+//***** the following cost use the x and don't use out with one input**************
+using SquareCost = ExpCost;
+
+// in grad_array_ops.py
+// calculate grad of x without using anything
+class CastCost : public OperatorCost {
+ public:
+  explicit CastCost(bool is_inputs_related) : CastCost(is_inputs_related) {}
+  CastCost() : CastCost(false) {}
+  ~CastCost() override = default;
+  // Not taking account of output, not taking account of input
+  void CalculateInputsInMemory(const std::map<size_t, bool>& prev_output_in_mem) override;
+};
+using NegCost = CastCost;
+using ExpandDimsCost = CastCost;
+using SqueezeCost = CastCost;
+using LogicalNotCost = CastCost;
+
+// in grad_nn_ops.py
+// calculate grad of x with out
 class SoftmaxCost : public OperatorCost {
  public:
   explicit SoftmaxCost(bool is_inputs_related) : OperatorCost(is_inputs_related) {}
@@ -195,13 +235,20 @@ class SoftmaxCost : public OperatorCost {
                                    int32_t stage_id) const override;
   double GetBackwardComputationCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &outputs,
                                     int32_t) const override;
+  // Taking account of output
+  void CalculateOutputInMemory() override;
+  // Not taking account of input
+  void CalculateInputsInMemory(const std::map<size_t, bool>& prev_output_in_mem) override;
 };
-using SoftmaxCostPtr = std::shared_ptr<SoftmaxCost>;
-using TileCost = SoftmaxCost;
-using TileCostPtr = std::shared_ptr<TileCost>;
-using ConcatCost = TileCost;
-using ConcatCostPtr = std::shared_ptr<ConcatCost>;
+using LogSoftmaxCost = SoftmaxCost;
+using SqrtCost = SoftmaxCost;
+using GeluCost = SoftmaxCost;
+using TanhCost = SoftmaxCost;
+using SigmoidCost = SoftmaxCost;
+using ReluCost = SoftmaxCost;
+using ActivationCost = SoftmaxCost;// activation_type: relu, relu6, sigmoid
 
+/* can't find the definition of the operator */
 class TmpIdentityCost : public OperatorCost {
  public:
   explicit TmpIdentityCost(bool is_inputs_related) : OperatorCost(is_inputs_related) {}
@@ -227,8 +274,8 @@ class TmpIdentityCost : public OperatorCost {
   // per device PEAK memory cost in a training iteration
   double GetMemoryCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &outputs) const override;
 };
-using TmpIdentityCostPtr = std::shared_ptr<TmpIdentityCost>;
 
+/* can't find the definition of the operator */
 class BatchParallelCost : public OperatorCost {
  public:
   explicit BatchParallelCost(bool is_inputs_related) : OperatorCost(is_inputs_related) {}
@@ -251,8 +298,10 @@ class BatchParallelCost : public OperatorCost {
                                    int32_t stage_id) const override;
   double GetBackwardComputationCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &outputs,
                                     int32_t stage_id) const override;
+  // Taking account of input, not taking account of output
+  void CalculateInputsInMemory(const std::map<size_t, bool>& prev_output_in_mem) override;
+  void CalculateOutputInMemory() override;
 };
-using BatchParallelCostPtr = std::shared_ptr<BatchParallelCost>;
 
 class VirtualDatasetCost : public OperatorCost {
  public:
@@ -287,7 +336,6 @@ class VirtualDatasetCost : public OperatorCost {
     return 0.0;
   }
 };
-using VirtualDatasetCostPtr = std::shared_ptr<VirtualDatasetCost>;
 
 class GeneratorBaseCost : public OperatorCost {
  public:
@@ -320,7 +368,6 @@ class GeneratorBaseCost : public OperatorCost {
     return 0.0;
   }
 };
-using GeneratorBaseCostPtr = std::shared_ptr<GeneratorBaseCost>;
 
 class PReLUCost : public OperatorCost {
  public:
@@ -348,7 +395,6 @@ class PReLUCost : public OperatorCost {
   double GetBackwardComputationCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &outputs,
                                     int32_t stage_id) const override;
 };
-using PReLUCostPtr = std::shared_ptr<PReLUCost>;
 
 class OneHotCost : public OperatorCost {
  public:
@@ -376,8 +422,9 @@ class OneHotCost : public OperatorCost {
   double GetBackwardComputationCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &outputs,
                                     int32_t stage_id) const override;
 };
-using OneHotCostPtr = std::shared_ptr<OneHotCost>;
 
+// in grad_nn_ops.py
+// calculate grad with out
 class SoftmaxCrossEntropyWithLogitsCost : public OperatorCost {
  public:
   explicit SoftmaxCrossEntropyWithLogitsCost(bool is_inputs_related) : OperatorCost(is_inputs_related) {}
@@ -404,7 +451,6 @@ class SoftmaxCrossEntropyWithLogitsCost : public OperatorCost {
   double GetBackwardComputationCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &outputs,
                                     int32_t stage_id) const override;
 };
-using SoftmaxCrossEntropyWithLogitsCostPtr = std::shared_ptr<SoftmaxCrossEntropyWithLogitsCost>;
 
 class ReshapeCost : public OperatorCost {
  public:
@@ -437,13 +483,14 @@ class ReshapeCost : public OperatorCost {
   double GetBackwardComputationCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &outputs,
                                     int32_t stage_id) const override;
 };
-using ReshapeCostPtr = std::shared_ptr<ReshapeCost>;
 
-class ArithmeticCost : public OperatorCost {
+// in grad_math_ops.py
+// two parameters, not using x, y and out
+class SubCost : public OperatorCost {
  public:
-  explicit ArithmeticCost(bool is_inputs_related) : OperatorCost(is_inputs_related) {}
-  ArithmeticCost() : OperatorCost(false) {}
-  ~ArithmeticCost() override = default;
+  explicit SubCost(bool is_inputs_related) : OperatorCost(is_inputs_related) {}
+  SubCost() : OperatorCost(false) {}
+  ~SubCost() override = default;
 
   double GetCommCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &outputs,
                      int32_t stage_id) const override {
@@ -462,10 +509,83 @@ class ArithmeticCost : public OperatorCost {
                                    int32_t stage_id) const override;
   double GetBackwardComputationCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &outputs,
                                     int32_t stage_id) const override;
+  // Not taking account of output
+  void CalculateOutputInMemory() override;
+  // Not taking account of input
+  void CalculateInputsInMemory(const std::map<size_t, bool>& prev_output_in_mem) override;
 };
-using ArithmeticCostPtr = std::shared_ptr<ArithmeticCost>;
-using BiasAddCost = ArithmeticCost;
-using BiasAddCostPtr = std::shared_ptr<BiasAddCost>;
+using TensorAddCost = SubCost;
+using FloorDivCost = SubCost;
+using AssignSubCost = SubCost;
+using BiasAddCost = SubCost;
+using EqualCost = SubCost;
+using NotEqualCost = SubCost;
+using ApproximateEqualCost = SubCost;
+using GreaterCost = SubCost;
+using GreaterEqualCost = SubCost;
+using LessCost = SubCost;
+using LessEqualCost = SubCost;
+
+// in grad_math_ops.py
+// two parameters, calculate x with y, calculate y with x
+class MulCost : public SubCost {
+ public:
+  explicit MulCost(bool is_inputs_related) : SubCost(is_inputs_related) {}
+  MulCost() : SubCost(true) {}
+  ~MulCost() override = default;
+  // Taking account of input, not taking account of output
+  void CalculateInputsInMemory(const std::map<size_t, bool>& prev_output_in_mem) override;
+};
+
+// in grad_nn_ops.py
+// calculate grad of x with x and y
+class SigmoidCrossEntropyWithLogitsCost : public SubCost {
+ public:
+  explicit SigmoidCrossEntropyWithLogitsCost(bool is_inputs_related) : SubCost(is_inputs_related) {}
+  SigmoidCrossEntropyWithLogitsCost() : SubCost(true) {}
+  ~SigmoidCrossEntropyWithLogitsCost() override = default;
+  // Taking account of input, not taking account of output
+  void CalculateInputsInMemory(const std::map<size_t, bool>& prev_output_in_mem) override;
+};
+
+class MaximumCost : public SubCost {
+ public:
+  explicit MaximumCost(bool is_inputs_related) : SubCost(is_inputs_related) {}
+  MaximumCost() : SubCost(true) {}
+  ~MaximumCost() override = default;
+  // Taking account of input, not taking account of output
+  void CalculateInputsInMemory(const std::map<size_t, bool>& prev_output_in_mem) override;
+};
+using MinimumCost = MaximumCost;
+/** need to be reviewed **/
+using SpareseSoftmaxCrossEntropyWithLogitsCost = MaximumCost;
+
+// in grad_math_ops.py
+// two parameters, calculate x with y, calculate y with y
+class DivCost : public SubCost {
+ public:
+  explicit DivCost(bool is_inputs_related) : SubCost(is_inputs_related) {}
+  DivCost() : SubCost(true) {}
+  ~DivCost() override = default;
+  // Taking account of output
+  void CalculateOutputInMemory() override;
+  // Taking account of input
+  void CalculateInputsInMemory(const std::map<size_t, bool>& prev_output_in_mem) override;
+};
+using RealDivCost = DivCost;
+
+// in grad_math_ops.py
+// calculate grad of x with x and y, calculate grad of y with x and out
+class PowCost : public SubCost {
+ public:
+  explicit PowCost(bool is_inputs_related) : SubCost(is_inputs_related) {}
+  PowCost() : SubCost(true) {}
+  ~PowCost() override = default;
+  // Taking account of output
+  void CalculateOutputInMemory() override;
+  // Taking account of input
+  void CalculateInputsInMemory(const std::map<size_t, bool>& prev_output_in_mem) override;
+};
 
 class ReduceMethodCost : public OperatorCost {
  public:
@@ -496,7 +616,6 @@ class ReduceMethodCost : public OperatorCost {
  protected:
   bool cross_batch_ = false;
 };
-using ReduceMethodCostPtr = std::shared_ptr<ReduceMethodCost>;
 
 class ReduceMeanCost : public ReduceMethodCost {
  public:
@@ -507,7 +626,6 @@ class ReduceMeanCost : public ReduceMethodCost {
   double GetForwardComputationCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &outputs,
                                    int32_t stage_id) const override;
 };
-using ReduceMeanCostPtr = std::shared_ptr<ReduceMeanCost>;
 
 class GetNextCost : public OperatorCost {
  public:
@@ -540,8 +658,9 @@ class GetNextCost : public OperatorCost {
     return 0.0;
   }
 };
-using GetNextCostPtr = std::shared_ptr<GetNextCost>;
 
+// in grad_nn_ops.py
+// one parameter x input without using x while using out
 class DropOutCost : public OperatorCost {
  public:
   explicit DropOutCost(bool is_inputs_related) : OperatorCost(is_inputs_related) {}
@@ -568,9 +687,11 @@ class DropOutCost : public OperatorCost {
                                     int32_t) const override {
     return 0.0;
   }
+  // Not taking account of output
+  void CalculateOutputInMemory() override;
+  // Taking account of input
+  void CalculateInputsInMemory(const std::map<size_t, bool>& prev_output_in_mem) override;
 };
-
-using DropOutCostPtr = std::shared_ptr<DropOutCost>;
 
 class LayerNormCost : public OperatorCost {
  public:
@@ -598,8 +719,6 @@ class LayerNormCost : public OperatorCost {
   }
 };
 
-using DropOutCostPtr = std::shared_ptr<DropOutCost>;
-
 class GatherV2Cost : public OperatorCost {
  public:
   explicit GatherV2Cost(bool is_inputs_related) : OperatorCost(is_inputs_related) {}
@@ -623,8 +742,6 @@ class GatherV2Cost : public OperatorCost {
   double GetBackwardComputationCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &outputs,
                                     int32_t) const override;
 };
-
-using GatherV2CostPtr = std::shared_ptr<GatherV2Cost>;
 
 class GatherV2PCost : public OperatorCost {
  public:
@@ -656,7 +773,19 @@ class GatherV2PCost : public OperatorCost {
   Shape strategy_;
 };
 
-using GatherV2PCostPtr = std::shared_ptr<GatherV2PCost>;
+// in grad_math_ops.py
+// calculate grad of x without using anything, calculate grad of y with x, y and out
+class ModCost : public OperatorCost {
+ public:
+  explicit CastCost(bool is_inputs_related) : ModCost(is_inputs_related) {}
+  CastCost() : ModCost(false) {}
+  ~CastCost() override = default;
+  // Not taking account of output
+  void CalculateOutputInMemory() override;
+  // Taking account of input
+  void CalculateInputsInMemory(const std::map<size_t, bool>& prev_output_in_mem) override;
+};
+using FloorMod = ModCost;
 }  // namespace parallel
 }  // namespace mindspore
 #endif  // PARALLEL_AUTO_PARALLEL_OPERATOR_COSTMODEL_H_

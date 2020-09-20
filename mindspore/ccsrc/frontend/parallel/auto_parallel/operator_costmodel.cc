@@ -27,6 +27,7 @@ void OperatorCost::set_is_parameter(const std::vector<bool> &is_parameter) { is_
 
 void OperatorCost::set_is_parameter_involve(const std::vector<bool> &is_parameter_inv) {
   is_parameter_involve_ = is_parameter_inv;
+  is_inputs_should_in_memory_ = std::vector<bool>(is_parameter_involve_.size(), false);
 }
 
 void OperatorCost::set_output_parameter_involve(int output_para) { output_parameter_involve_ = output_para; }
@@ -41,27 +42,27 @@ void OperatorCost::set_output_critical(int critical) { is_outputs_critical_ = cr
 
 double OperatorCost::GetMemoryCost(const std::vector<TensorInfo> &inputs,
                                    const std::vector<TensorInfo> &outputs) const {
+  return GetInputMemoryCost(inputs, outputs) + GetOutputMemoryCost(inputs, outputs);
+}
+
+double OperatorCost::GetInputMemoryCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &) const {
   double result = 0.0;
-  if (output_parameter_involve_ == 1) {
+  for (size_t i = 0; i < inputs.size(); ++i) {
+    if (is_inputs_should_in_memory_[i]) {
+      result += ListProduct(inputs[i].slice_shape()) * static_cast<double>(inputs_type_lengths_[i]);
+    }
+  }
+  return result;
+}
+
+double OperatorCost::GetOutputMemoryCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &outputs) const {
+  double result = 0.0;
+  if (is_output_should_in_memory_) {
     // When this operator has multiple outputs, they all contributes to the memory.
     for (size_t i = 0; i < outputs.size(); ++i) {
       result += ListProduct(outputs[i].slice_shape()) * static_cast<double>(outputs_type_lengths_[i]);
     }
-    bool is_any_para_inv =
-      std::any_of(is_parameter_involve_.begin(), is_parameter_involve_.end(), [](bool value) { return value; });
-    if (is_any_para_inv) {
-      for (size_t i = 0; i < inputs.size(); ++i) {
-        if (is_parameter_[i]) {
-          result += ListProduct(inputs[i].slice_shape()) * static_cast<double>(inputs_type_lengths_[i]);
-        } else if (inputs_related_ && (!is_parameter_involve_[i])) {
-          // When the inputs of this operator are related, and they are not parameter-involved, then they are included
-          // in the memory cost.
-          result += ListProduct(inputs[i].slice_shape()) * static_cast<double>(inputs_type_lengths_[i]);
-        }
-      }
-    }
   }
-
   return result;
 }
 
@@ -166,16 +167,43 @@ double MatMulCost::GetBackwardComputationCost(const std::vector<TensorInfo> &inp
   return result;
 }
 
+void MatMulCost::CalculateOutputInMemory() {
+  is_output_should_in_memory_ = false;
+}
+
+void MatMulCost::CalculateInputsInMemory(const std::map<size_t, bool> &prev_output_in_mem) {
+  if (is_parameter_[0]) {
+    is_inputs_should_in_memory_[0] = true;
+    if ((prev_output_in_mem.find(1) == prev_output_in_mem.end()) || (!prev_output_in_mem.at(1))) {
+      is_inputs_should_in_memory_[1] = true;
+    }
+  } else if (is_parameter_involve_[0]) {
+    if ((prev_output_in_mem.find(1) == prev_output_in_mem.end()) || (!prev_output_in_mem.at(1))) {
+      is_inputs_should_in_memory_[1] = true;
+    }
+  }
+
+  if (is_parameter_[1]) {
+    is_inputs_should_in_memory_[1] = true;
+    if ((prev_output_in_mem.find(0) == prev_output_in_mem.end()) || (!prev_output_in_mem.at(0))) {
+      is_inputs_should_in_memory_[0] = true;
+    }
+  } else if (is_parameter_involve_[1]) {
+    if ((prev_output_in_mem.find(0) == prev_output_in_mem.end()) || (!prev_output_in_mem.at(0))) {
+      is_inputs_should_in_memory_[0] = true;
+    }
+  }
+}
+
 // Return the per device communication cost in the forward phase.
-double ActivationCost::GetForwardCommCost(const std::vector<TensorInfo> &, const std::vector<TensorInfo> &,
-                                          int32_t) const {
+double ExpCost::GetForwardCommCost(const std::vector<TensorInfo> &, const std::vector<TensorInfo> &, int32_t) const {
   // ReLU is the element-wise operator, thus it does not need communication in the forward phase
   return 0.0;
 }
 
 // Return the per device communication cost in the backward phase.
-double ActivationCost::GetBackwardCommCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &,
-                                           int32_t stage_id) const {
+double ExpCost::GetBackwardCommCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &,
+                                     int32_t stage_id) const {
   double result = 0.0;
   if (is_parameter_[0]) {
     TensorInfo input1 = inputs[0];
@@ -196,8 +224,8 @@ double ActivationCost::GetBackwardCommCost(const std::vector<TensorInfo> &inputs
 
 // Return the per device computation cost in the forward phase. The cost is calculated according to the bytes
 // this operator uses
-double ActivationCost::GetForwardComputationCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &,
-                                                 int32_t) const {
+double ExpCost::GetForwardComputationCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &,
+                                           int32_t) const {
   TensorInfo input0 = inputs[0];
   Shape input0_slice_shape = input0.slice_shape();
   return ListProduct(input0_slice_shape) * static_cast<double>(inputs_type_lengths_[0]);
@@ -205,9 +233,27 @@ double ActivationCost::GetForwardComputationCost(const std::vector<TensorInfo> &
 
 // Return the per device computation cost in the forward phase. The cost is calculated according to the bytes
 // this operator uses
-double ActivationCost::GetBackwardComputationCost(const std::vector<TensorInfo> &, const std::vector<TensorInfo> &,
-                                                  int32_t) const {
+double ExpCost::GetBackwardComputationCost(const std::vector<TensorInfo> &, const std::vector<TensorInfo> &,
+                                            int32_t) const {
   return 0.0;
+}
+
+void ExpCost::CalculateOutputInMemory() {
+  is_output_should_in_memory_ = false;
+}
+
+void ExpCost::CalculateInputsInMemory(const std::map<size_t, bool>& prev_output_in_mem) {
+  if(is_parameter_[0]){
+    is_inputs_should_in_memory_[0] = true;
+  }else if(is_parameter_involve_[0]){
+    if((prev_output_in_mem.find(0) == prev_output_in_mem.end()) || (!prev_output_in_mem.at(0))){
+      is_inputs_should_in_memory_[0] = true;
+    }
+  }
+}
+
+void CastCost::CalculateInputsInMemory(const std::map<size_t, bool>&) {
+  is_inputs_should_in_memory_[0] = is_parameter_[0];
 }
 
 // Return the per device communication cost in the forward phase.
@@ -257,6 +303,16 @@ double SoftmaxCost::GetForwardComputationCost(const std::vector<TensorInfo> &, c
 double SoftmaxCost::GetBackwardComputationCost(const std::vector<mindspore::parallel::TensorInfo> &,
                                                const std::vector<mindspore::parallel::TensorInfo> &, int32_t) const {
   return 0.0;
+}
+
+void SoftmaxCost::CalculateOutputInMemory() {
+  is_output_should_in_memory_ = is_parameter_involve[0];
+}
+
+void SoftmaxCost::CalculateInputsInMemory(const std::map<size_t, bool> &) {
+  if (is_parameter_[0]) {
+    is_inputs_should_in_memory_[0] = true;
+  }
 }
 
 // return the per device communication cost in the forward phase.
@@ -334,6 +390,34 @@ double BatchParallelCost::GetBackwardCommCost(const std::vector<TensorInfo> &inp
 
   return result;
 }
+void BatchParallelCost::CalculateOutputInMemory() {
+  is_output_should_in_memory_ = false;
+}
+
+void BatchParallelCost::CalculateInputsInMemory(const std::map<size_t, bool> &prev_output_in_mem) {
+  if (is_parameter_[0]) {
+    is_inputs_should_in_memory_[0] = true;
+    if ((prev_output_in_mem.find(1) == prev_output_in_mem.end()) || (!prev_output_in_mem.at(1))) {
+      is_inputs_should_in_memory_[1] = true;
+    }
+  } else if (is_parameter_involve_[0]) {
+    if ((prev_output_in_mem.find(1) == prev_output_in_mem.end()) || (!prev_output_in_mem.at(1))) {
+      is_inputs_should_in_memory_[1] = true;
+    }
+  }
+
+  if (is_parameter_[1]) {
+    is_inputs_should_in_memory_[1] = true;
+    if ((prev_output_in_mem.find(0) == prev_output_in_mem.end()) || (!prev_output_in_mem.at(0))) {
+      is_inputs_should_in_memory_[0] = true;
+    }
+  } else if (is_parameter_involve_[1]) {
+    if ((prev_output_in_mem.find(0) == prev_output_in_mem.end()) || (!prev_output_in_mem.at(0))) {
+      is_inputs_should_in_memory_[0] = true;
+    }
+  }
+}
+
 // return the per device communication cost in the forward phase.
 double PReLUCost::GetForwardCommCost(const std::vector<TensorInfo> &, const std::vector<TensorInfo> &, int32_t) const {
   // prelu does not need communication in the forward phase
@@ -524,16 +608,16 @@ double ReshapeCost::GetBackwardComputationCost(const std::vector<mindspore::para
   return 0.0;
 }
 
-double ArithmeticCost::GetForwardComputationCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &,
-                                                 int32_t) const {
+double SubCost::GetForwardComputationCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &,
+                                          int32_t) const {
   double result;
   result = ListProduct(inputs[0].slice_shape()) * static_cast<double>(inputs_type_lengths_[0]) +
            ListProduct(inputs[1].slice_shape()) * static_cast<double>(inputs_type_lengths_[1]);
   return result;
 }
 
-double ArithmeticCost::GetBackwardComputationCost(const std::vector<TensorInfo> &inputs,
-                                                  const std::vector<TensorInfo> &, int32_t stage_id) const {
+double SubCost::GetBackwardComputationCost(const std::vector<TensorInfo> &inputs,
+                                           const std::vector<TensorInfo> &, int32_t stage_id) const {
   double result = 0.0;
   CheckGlobalDeviceManager();
   MS_EXCEPTION_IF_NULL(g_device_manager);
@@ -567,8 +651,8 @@ double ArithmeticCost::GetBackwardComputationCost(const std::vector<TensorInfo> 
   return result;
 }
 
-double ArithmeticCost::GetBackwardCommCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &,
-                                           int32_t stage_id) const {
+double SubCost::GetBackwardCommCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &,
+                                    int32_t stage_id) const {
   double result = 0.0;
   CheckGlobalDeviceManager();
   MS_EXCEPTION_IF_NULL(g_device_manager);
@@ -601,6 +685,118 @@ double ArithmeticCost::GetBackwardCommCost(const std::vector<TensorInfo> &inputs
   }
 
   return result;
+}
+
+void SubCost::CalculateOutputInMemory() {
+  is_output_should_in_memory_ = false;
+}
+
+void SubCost::CalculateInputsInMemory(const std::map<size_t, bool> &) {
+  is_inputs_should_in_memory_[0] = is_parameter_[0];
+  is_inputs_should_in_memory_[1] = is_parameter_[1];
+}
+
+void MulCost::CalculateInputsInMemory(const std::map<size_t, bool>& prev_output_in_mem) {
+  // calculating y uses x, so if x is parameter x should be in the memory
+  // if x is parameter_involve_ and y hasn't been in the memory, put y in.
+  if (is_parameter_[0]||is_parameter_involve_[0]) {
+    if(is_parameter_[0]){
+      is_inputs_should_in_memory_[0] = true;
+    }
+    if ((prev_output_in_mem.find(1) == prev_output_in_mem.end()) || (!prev_output_in_mem.at(1))) {
+      is_inputs_should_in_memory_[1] = true;
+    }
+  }
+
+  // idem, calculating x uses y.
+  if (is_parameter_[1]||is_parameter_involve_[1]) {
+    if(is_parameter_[1]){
+      is_inputs_should_in_memory_[1] = true;
+    }
+    if ((prev_output_in_mem.find(0) == prev_output_in_mem.end()) || (!prev_output_in_mem.at(0))) {
+      is_inputs_should_in_memory_[0] = true;
+    }
+  }
+}
+
+void DivCost::CalculateOutputInMemory() {
+  is_output_should_in_memory_ = is_parameter_involve_[1];
+}
+
+void DivCost::CalculateInputsInMemory(const std::map<size_t, bool> &prev_output_in_mem) {
+  // 0th input memory cost
+  if (is_parameter_[0]||is_parameter_involve_[0]||is_parameter_involve_[1]) {
+    if(is_parameter_[0]){
+      is_inputs_should_in_memory_[0] = true;
+    }
+    // if x is parameter involved or y is parameter involved
+    // notice that if y is parameter, y is parameter involved.
+    // At the same time, if y is parameter, this conditional judgement is always true
+    // because y is not the last operator's output
+    if ((prev_output_in_mem.find(1) == prev_output_in_mem.end()) || (!prev_output_in_mem.at(1))) {
+      is_inputs_should_in_memory_[1] = true;
+    }
+  }
+}
+
+void PowCost::CalculateOutputInMemory() {
+  is_output_should_in_memory_ = is_parameter_involve_[1];
+}
+
+void PowCost::CalculateInputsInMemory(const std::map<size_t, bool> &prev_output_in_mem) {
+  // calculating grads of x and y uses x
+  // 0th input memory cost
+  if (is_parameter_involve_[0]) {
+    if ((prev_output_in_mem.find(0) == prev_output_in_mem.end()) || (!prev_output_in_mem.at(0))) {
+      is_inputs_should_in_memory_[0] = true;
+    }
+    if ((prev_output_in_mem.find(1) == prev_output_in_mem.end()) || (!prev_output_in_mem.at(1))) {
+      is_inputs_should_in_memory_[1] = true;
+    }
+  }
+  // 1th input memory cost
+  if (is_parameter_[1]||is_parameter_involve_[1]) {
+    if(is_parameter_[1]){
+      is_inputs_should_in_memory_[1] = true;
+    }
+    if ((prev_output_in_mem.find(0) == prev_output_in_mem.end()) || (!prev_output_in_mem.at(0))) {
+      is_inputs_should_in_memory_[0] = true;
+    }
+  }
+}
+
+void SigmoidCrossEntropyWithLogitsCost::CalculateInputsInMemory(const std::map<size_t, bool> &prev_output_in_mem) {
+  if (is_parameter_involve_[0]) {
+    if ((prev_output_in_mem.find(0) == prev_output_in_mem.end()) || (!prev_output_in_mem.at(0))) {
+      is_inputs_should_in_memory_[0] = true;
+    }
+    if ((prev_output_in_mem.find(1) == prev_output_in_mem.end()) || (!prev_output_in_mem.at(1))) {
+      is_inputs_should_in_memory_[1] = true;
+    }
+  }
+
+  is_inputs_should_in_memory_[1] = is_parameter_[1];
+}
+
+void MaximumCost::CalculateInputsInMemory(const std::map<size_t, bool> &prev_output_in_mem) {
+  // 0th input memory cost
+  if (is_parameter_involve_[0]) {
+    if ((prev_output_in_mem.find(0) == prev_output_in_mem.end()) || (!prev_output_in_mem.at(0))) {
+      is_inputs_should_in_memory_[0] = true;
+    }
+    if ((prev_output_in_mem.find(1) == prev_output_in_mem.end()) || (!prev_output_in_mem.at(1))) {
+      is_inputs_should_in_memory_[1] = true;
+    }
+  }
+  // 1th input memory cost
+  if (is_parameter_involve_[1]) {
+    if ((prev_output_in_mem.find(0) == prev_output_in_mem.end()) || (!prev_output_in_mem.at(0))) {
+      is_inputs_should_in_memory_[0] = true;
+    }
+    if ((prev_output_in_mem.find(1) == prev_output_in_mem.end()) || (!prev_output_in_mem.at(1))) {
+      is_inputs_should_in_memory_[1] = true;
+    }
+  }
 }
 
 bool IsDataParallel(const Shape &shape, const Shape &slice_shape, int32_t stage_id) {
@@ -709,6 +905,20 @@ double DropOutCost::GetForwardComputationCost(const std::vector<TensorInfo> &inp
   TensorInfo input0 = inputs[0];
   Shape input0_slice_shape = input0.slice_shape();
   return ListProduct(input0_slice_shape) * static_cast<double>(inputs_type_lengths_[0]) * DROPOUT_COST_RATE;
+}
+
+void DropOutCost::CalculateOutputInMemory() {
+  is_output_should_in_memory_ = is_paramater_involve[0];
+}
+
+void DropOutCost::CalculateInputsInMemory(const std::map<size_t, bool> &prev_output_in_mem) {
+  if (is_parameter_[0]) {
+    is_inputs_should_in_memory_[0] = true;
+  } else if (is_parameter_involve_[0]) {
+    if ((prev_output_in_mem.find(0) == prev_output_in_mem.end()) || (!prev_output_in_mem.at(0))) {
+      is_inputs_should_in_memory_[0] = true;
+    }
+  }
 }
 
 // return the per device communication cost in the forward phase.
@@ -891,6 +1101,20 @@ double GatherV2PCost::GetBackwardComputationCost(const std::vector<TensorInfo> &
   }
 
   return result;
+}
+
+void ModCost::CalculateOutputInMemory() {
+  is_output_should_in_memory_ = is_paramater_involve[1];
+}
+
+void ModCost::CalculateInputsInMemory(const std::map<size_t, bool> &prev_output_in_mem) {
+  if (is_parameter_[0] || is_parameter_involve_[0]) {
+    if(is_parameter_[0]){
+      is_inputs_should_in_memory_[0] = true;
+    }
+    if ((prev_output_in_mem.find(1) == prev_output_in_mem.end()) || (!prev_output_in_mem.at(1))) {
+      is_inputs_should_in_memory_[1] = true;
+  }
 }
 }  // namespace parallel
 }  // namespace mindspore
