@@ -17,8 +17,9 @@
 
 import re
 import json
+from src.tokenization import convert_tokens_to_ids
 
-def process_one_example_p(tokenizer, text, max_seq_len=128):
+def process_one_example_p(tokenizer, vocab, text, max_seq_len=128):
     """process one testline"""
     textlist = list(text)
     tokens = []
@@ -37,7 +38,7 @@ def process_one_example_p(tokenizer, text, max_seq_len=128):
         segment_ids.append(0)
     ntokens.append("[SEP]")
     segment_ids.append(0)
-    input_ids = tokenizer.convert_tokens_to_ids(ntokens)
+    input_ids = convert_tokens_to_ids(vocab, ntokens)
     input_mask = [1] * len(input_ids)
     while len(input_ids) < max_seq_len:
         input_ids.append(0)
