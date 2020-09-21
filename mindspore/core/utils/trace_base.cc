@@ -110,5 +110,44 @@ std::string GetDebugInfo(const DebugInfoPtr &info, const std::string &prefix, So
   oss << prefix << debug_info;
   return oss.str();
 }
+
+// record join location info for error reporting, including VirtualEvaluator, switch, SwitchLayer
+static std::pair<AbstractBasePtrList, AbstractBasePtrList> evaluator_join_info;  // for VirtualEvaluator
+static std::pair<PrimitivePtr, AbstractBasePtrList> prim_join_info;              // for switch, SwitchLayer
+
+void SetJoinInfo(const AbstractBasePtrList &params, const AbstractBasePtrList &args_spec_list) {
+  evaluator_join_info = {params, args_spec_list};
+}
+
+void SetJoinInfo(const PrimitivePtr &prim, const AbstractBasePtrList &args_spec_list) {
+  MS_LOG(WARNING) << (prim == nullptr ? "nullptr" : prim->name());
+  prim_join_info = {prim, args_spec_list};
+}
+
+void ClearJoinInfo() {
+  MS_LOG(WARNING) << "Clear info";
+  evaluator_join_info = {AbstractBasePtrList(), AbstractBasePtrList()};
+  prim_join_info = {nullptr, AbstractBasePtrList()};
+}
+
+std::string GetJoinInfo() {
+  std::ostringstream oss;
+  if (!evaluator_join_info.first.empty()) {
+    oss << "\nVirtualEvaluator join failed, parameters info: " << evaluator_join_info.first
+        << ", provided arguments info: " << evaluator_join_info.second;
+    return oss.str();
+  }
+  MS_LOG(WARNING) << (prim_join_info.first == nullptr ? "nullptr" : prim_join_info.first->name());
+  // switch or SwitchLayer
+  if (prim_join_info.first != nullptr) {
+    oss << "\nBranches of " << prim_join_info.first->name() << " join failed, types of all branch are:";
+    int idx = 0;
+    for (const auto &item : prim_join_info.second) {
+      oss << "\n branch " << idx++ << ": " << item->ToString();
+    }
+    return oss.str();
+  }
+  return oss.str();
+}
 }  // namespace trace
 }  // namespace mindspore

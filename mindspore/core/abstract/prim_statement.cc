@@ -18,6 +18,7 @@
 #include "abstract/infer_functions.h"
 #include "abstract/abstract_function.h"
 #include "abstract/utils.h"
+#include "utils/trace_base.h"
 #include "utils/symbolic.h"
 
 namespace mindspore {
@@ -81,7 +82,12 @@ AbstractBasePtr InferImplSwitch(const AnalysisEnginePtr &, const PrimitivePtr &p
   // for tensor as condition, keeps both true and false branch.
   if (v->isa<AnyValue>() || cond->isa<AbstractTensor>()) {
     MS_EXCEPTION_IF_NULL(tb);
-    return tb->Join(fb);
+    AbstractBasePtr ret = nullptr;
+    trace::SetJoinInfo(prim, {args_spec_list[1], args_spec_list[2]});
+    MS_LOG(WARNING) << "xxxxxx" << (prim == nullptr ? "null" : prim->name());
+    ret = tb->Join(fb);
+    trace::ClearJoinInfo();
+    return ret;
   }
 
   if (v->isa<Scalar>()) {
@@ -134,9 +140,11 @@ AbstractBasePtr InferImplSwitchLayer(const AnalysisEnginePtr &, const PrimitiveP
     AbstractFuncAtomPtrList func_list{b->cast<AbstractFuncAtomPtr>()};
     return std::make_shared<AbstractFuncUnion>(func_list);
   }
+  trace::SetJoinInfo(primitive, branches);
   for (size_t i = 1; i < branches.size(); i++) {
     b = b->Join(branches[i]);
   }
+  trace::ClearJoinInfo();
   return b;
 }
 
