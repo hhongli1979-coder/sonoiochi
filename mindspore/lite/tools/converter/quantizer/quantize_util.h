@@ -67,6 +67,11 @@ STATUS CalQuantizationParams(schema::QuantParamT *quantParam, double mMin, doubl
 STATUS CalQuantizationParams(schema::QuantParamT *quantParam, double mMin, double mMax, bool narrowRange = false,
                              int numBits = UINT8_QUANTIZATION);
 
+float CalPercentile(const std::vector<float> &datas, const int &percent);
+
+std::pair<float, float> PercentMethod(std::vector<float> min_datas,
+                                      std::vector<float> max_datas);
+
 template <typename T>
 T QuantizeData(const float originData, const schema::QuantParamT *quantParam) {
   MS_ASSERT(quantParam != nullptr);
@@ -118,6 +123,7 @@ T QuantizeData(float originData, const schema::QuantParamT &quantParam, int quan
     return static_cast<T>(quant_data);
   }();
 }
+
 template <typename T>
 STATUS QuantFilter(ParamValueLitePtr weight, std::shared_ptr<PrimitiveC> primitive_c, QuantType quantType,
                    int quant_max, int quant_min, size_t bitNum, bool per_channel) {
@@ -158,15 +164,39 @@ STATUS QuantFilter(ParamValueLitePtr weight, std::shared_ptr<PrimitiveC> primiti
       float min = FLT_MAX;
       float max = -FLT_MAX;
       // find min and max
-      for (size_t j = 0; j < one_filter_size; j++) {
-        auto index = j + i * one_filter_size;
-        if (index >= elem_count) {
-          MS_LOG(ERROR) << "over flow!";
-          return RET_ERROR;
+//      for (size_t j = 0; j < one_filter_size; j++) {
+//        auto index = j + i * one_filter_size;
+//        if (index >= elem_count) {
+//          MS_LOG(ERROR) << "over flow!";
+//          return RET_ERROR;
+//        }
+//        min = std::min(min, raw_datas[index]);
+//        max = std::max(max, raw_datas[index]);
+//      }
+
+      std::vector<float> max_data{};
+      std::vector<float> min_data{};
+      auto channel_in = dims[3];
+      size_t block_size = one_filter_size / channel_in;
+      for (int j = 0; j < channel_in; j++){
+        float min_tmp = FLT_MAX;
+        float max_tmp = -FLT_MAX;
+        for (size_t k = 0; k < block_size; k++) {
+          auto index = j * block_size + i * one_filter_size + k;
+          if (index >= elem_count) {
+            MS_LOG(ERROR) << "over flow!";
+            return RET_ERROR;
+          }
+          min_tmp = std::min(min_tmp, raw_datas[index]);
+          max_tmp = std::max(max_tmp, raw_datas[index]);
         }
-        min = std::min(min, raw_datas[index]);
-        max = std::max(max, raw_datas[index]);
+        max_data.emplace_back(max_tmp);
+        min_data.emplace_back(min_tmp);
       }
+      std::pair<float, float> result = PercentMethod(min_data, max_data);
+      min = result.second;
+      max = result.first;
+
       schema::QuantParamT quant_param;
       STATUS status = CalQuantizationParams(&quant_param, min, max, false, quant_max, quant_min, bitNum);
       if (status != RET_OK) {
