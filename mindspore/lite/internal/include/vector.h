@@ -48,22 +48,6 @@ class Vector {
 
   void insert(const T &elem, size_t index);
 
-  T *begin();
-
-  const T *begin() const;
-
-  T *end();
-
-  const T *end() const;
-
-  T &front();
-
-  const T &front() const;
-
-  T &back();
-
-  const T &back() const;
-
   T &at(size_t index);
 
   const T &at(size_t index) const;
@@ -77,8 +61,6 @@ class Vector {
   const T *data() const;
 
   size_t size() const;
-
-  size_t capacity() const;
 
   bool empty() const;
 
