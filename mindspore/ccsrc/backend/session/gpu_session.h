@@ -67,6 +67,9 @@ class GPUSession : public SessionBasic {
   void LoadInputData(const std::shared_ptr<KernelGraph> &kernel_graph,
                      const std::vector<tensor::TensorPtr> &inputs_const) const override;
 
+  void SyncDataToDevice(const AnfNodePtr &input_node, const DeviceAddressPtr &device_address, const AnfNodePtr &pk_node,
+                        const tensor::TensorPtr &tensor) const;
+
   void Execute(const std::shared_ptr<KernelGraph> &kernel_graph) const;
 
 #ifdef ENABLE_DEBUGGER
