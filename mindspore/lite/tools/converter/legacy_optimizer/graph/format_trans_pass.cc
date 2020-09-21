@@ -134,10 +134,17 @@ STATUS FormatTransPass::DoNodeInoutFormatTrans(schema::MetaGraphT *graph) {
       MS_LOG(ERROR) << "Op should have " << kMinInputNum << " input tensor at least";
       return RET_ERROR;
     }
-    if (node->outputIndex.size() != kOutputNum) {
+#ifdef SUPPORT_TRAIN
+    if ((node->outputIndex.size() != kOutputNum) && (GetCNodeTType(**iter) != schema::PrimitiveType_BNGrad)) {
       MS_LOG(ERROR) << "Op should have " << kOutputNum << " output tensor";
       return RET_ERROR;
     }
+#else
+    if (node->outputIndex.size() < kOutputNum) {
+      MS_LOG(ERROR) << "Op should have " << kOutputNum << " output tensor";
+      return RET_ERROR;
+    }
+#endif
     STATUS status;
 #ifdef SUPPORT_TRAIN
     if (IsContain(GetNhwcAllInputOpList(), GetCNodeTType(**iter))) {
