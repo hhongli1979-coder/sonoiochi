@@ -43,9 +43,13 @@ ScaleCPUKernel::~ScaleCPUKernel() {
 
 int ScaleCPUKernel::InitScaleOffset() {
   auto scale_tensor = in_tensors_.at(1);
-  float *scale_ptr = reinterpret_cast<float *>(in_tensors_.at(1)->MutableData());
+  float *scale_ptr = reinterpret_cast<float *>(in_tensors_.at(1)->data_c());
   if (scale_ptr != nullptr) {
     scale_param_->const_scale_ = true;
+    if (scale_ != nullptr) {
+      free(scale_);
+      scale_ = nullptr;
+    }
     scale_ = reinterpret_cast<float *>(malloc(scale_tensor->ElementsNum() * sizeof(float)));
     if (scale_ == nullptr) {
       MS_LOG(ERROR) << "Malloc buffer failed.";
@@ -57,6 +61,10 @@ int ScaleCPUKernel::InitScaleOffset() {
     scale_ = nullptr;
   }
 
+  if (offset_ != nullptr) {
+    free(offset_);
+    offset_ = nullptr;
+  }
   offset_ = reinterpret_cast<float *>(malloc(scale_param_->axis_size_ * sizeof(float)));
   if (offset_ == nullptr) {
     MS_LOG(ERROR) << "Malloc buffer failed.";
@@ -65,7 +73,9 @@ int ScaleCPUKernel::InitScaleOffset() {
   memset(offset_, 0, scale_param_->axis_size_ * sizeof(float));
   if (in_tensors_.size() == 3) {
     auto offset_tensor = in_tensors_.at(2);
-    memcpy(offset_, offset_tensor->MutableData(), offset_tensor->ElementsNum() * sizeof(float));
+    if (offset_tensor->data_c() != nullptr) {
+      memcpy(offset_, offset_tensor->data_c(), offset_tensor->ElementsNum() * sizeof(float));
+    }
   }
   return RET_OK;
 }
@@ -158,6 +168,10 @@ int ScaleCPUKernel::Run() {
   if (scale_ == nullptr) {
     auto scale_tensor = in_tensors_[1];
     scale_ = reinterpret_cast<float *>(scale_tensor->MutableData());
+  }
+  if (offset_ == nullptr) {
+    auto offset_tensor = in_tensors_.at(2);
+    memcpy(offset_, offset_tensor->data_c(), offset_tensor->ElementsNum() * sizeof(float));
   }
   auto out_tensor = out_tensors_.front();
   output_ptr_ = reinterpret_cast<float *>(out_tensor->MutableData());
