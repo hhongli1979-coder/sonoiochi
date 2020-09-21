@@ -144,7 +144,8 @@ void E2eDumpUtil::DumpInput(const session::KernelGraph *graph, const std::string
     GetFileKernelName(NOT_NULL(&kernel_name));
     auto input_size = AnfAlgo::GetInputTensorNum(node);
     for (size_t j = 0; j < input_size; ++j) {
-      auto kernel_with_index = AnfAlgo::GetPrevNodeOutput(node, j);
+      auto real_input_index = AnfAlgo::GetRealInputIndex(node, j);
+      auto kernel_with_index = AnfAlgo::GetPrevNodeOutput(node, real_input_index);
       auto input = kernel_with_index.first;
       auto index = kernel_with_index.second;
       auto addr = AnfAlgo::GetOutputAddr(input, index);
