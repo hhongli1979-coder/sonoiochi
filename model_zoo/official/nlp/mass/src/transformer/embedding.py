@@ -16,7 +16,7 @@
 import numpy as np
 import mindspore.common.dtype as mstype
 from mindspore import nn
-from mindspore.ops import operations as P
+from mindspore.ops import functional as F, operations as P
 from mindspore.common.tensor import Tensor
 from mindspore.common.parameter import Parameter
 
@@ -78,4 +78,5 @@ class EmbeddingLookup(nn.Cell):
             output_for_reshape = self.gather(self.embedding_table, flat_ids, 0)
 
         output = self.reshape(output_for_reshape, (_batch_size, _max_len, self.embedding_dim))
-        return output, self.embedding_table
+        embedding_table = F.depend(self.embedding_table, output)
+        return output, embedding_table
