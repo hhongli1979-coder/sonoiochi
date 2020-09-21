@@ -37,8 +37,6 @@ static OutputTransFunc OutputTransFuncList8[] = {NULL,
                                                  OutputTransform8x5Unit,
                                                  OutputTransform8x6Unit,
                                                  OutputTransform8x7Unit};
-//
-// static bool InputUnitList[] = {false, false, false, false, true, false, true, false, true};
 
 void GeneralInputTransformUnit(const float *src_data, float *dst_data, float *matrix_b, float *matrix_bt, int src_step,
                                int dst_step, int in_unit) {
