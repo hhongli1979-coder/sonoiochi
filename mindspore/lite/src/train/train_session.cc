@@ -29,7 +29,6 @@
 #include "src/kernel_registry.h"
 #include "src/runtime/kernel/arm/fp32_grad/convolution.h"
 
-
 namespace mindspore::session {
 
 static size_t TSFindTensor(const std::vector<lite::Tensor *> &where, const lite::Tensor *searchParameter) {
@@ -43,15 +42,29 @@ static size_t TSFindTensor(const std::vector<lite::Tensor *> &where, const lite:
 
 TrainSession::TrainSession() { kernel::PopulateTrainParameters(); }
 
-void TrainSession::ReplaceOps() {
-  mindspore::lite::KernelRegistrar tmp(mindspore::kernel::KERNEL_ARCH::kCPU, kNumberTypeFloat32,
-                                       mindspore::schema::PrimitiveType_Conv2D,
-                                       mindspore::kernel::CpuConvTrainFp32KernelCreator);
-
-  mindspore::lite::KernelRegistrar tmp0(mindspore::kernel::KERNEL_ARCH::kCPU, kNumberTypeFloat32,
-                                        mindspore::schema::PrimitiveType_DepthwiseConv2D,
-                                        mindspore::kernel::CpuConvTrainFp32KernelCreator);
+std::vector<CreatorOp> TrainSession::ReplaceOps() {
+  const std::vector<CreatorOp> replace = {
+    {{mindspore::kernel::KERNEL_ARCH::kCPU, kNumberTypeFloat32, mindspore::schema::PrimitiveType_Conv2D},
+     mindspore::kernel::CpuConvTrainFp32KernelCreator},
+    {{mindspore::kernel::KERNEL_ARCH::kCPU, kNumberTypeFloat32, mindspore::schema::PrimitiveType_DepthwiseConv2D},
+     mindspore::kernel::CpuConvTrainFp32KernelCreator}};
+  mindspore::lite::KernelRegistry *reg = mindspore::lite::KernelRegistry::GetInstance();
+  std::vector<CreatorOp> results;
+  for (auto v : replace) {
+    const CreatorOp cl = make_tuple(std::get<0>(v), reg->GetCreator(std::get<0>(v)));
+    results.push_back(cl);
+    reg->RegKernel(std::get<0>(v), std::get<1>(v));
+  }
+  return results;
 }
+
+void TrainSession::RestoreOps(const std::vector<CreatorOp> &restore) {
+  mindspore::lite::KernelRegistry *reg = mindspore::lite::KernelRegistry::GetInstance();
+  for (auto v : restore) {
+    reg->RegKernel(std::get<0>(v), std::get<1>(v));
+  }
+}
+
 
 int TrainSession::CompileGraph(lite::Model *model) {
   model_ = dynamic_cast<lite::TrainModel *>(model);
@@ -60,20 +73,17 @@ int TrainSession::CompileGraph(lite::Model *model) {
     return lite::RET_ERROR;
   }
 
-  ReplaceOps();
+  auto restore = ReplaceOps();
   auto ret = LiteSession::CompileGraph(model);
   orig_output_map_ = output_node_map_;
   orig_output_tensor_map_ = output_tensor_map_;
+  RestoreOps(restore);
   return ret;
 }
 
-TrainSession::~TrainSession() {
-  delete model_;
-}
+TrainSession::~TrainSession() { delete model_; }
 
-void *TrainSession::ExportToBuf(char *buf, size_t *len) const {
-  return model_->ExportBuf(buf, len);
-}
+void *TrainSession::ExportToBuf(char *buf, size_t *len) const { return model_->ExportBuf(buf, len); }
 
 int TrainSession::RunGraph(const session::KernelCallBack &before, const session::KernelCallBack &after) {
   this->outputs_.clear();
