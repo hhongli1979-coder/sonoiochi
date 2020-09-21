@@ -3287,8 +3287,6 @@ class SamplerFn:
             # Fetch result and put index
             try:
                 result = self.workers[i % self.num_worker].get()
-            except queue.Empty:
-                raise Exception("Generator worker process timeout")
             except KeyboardInterrupt:
                 self.eof.set()
                 for w in self.workers:
@@ -3398,7 +3396,7 @@ class _GeneratorWorkerMp(multiprocessing.Process):
         while check_iterator_cleanup() is False:
             try:
                 return self.res_queue.get(timeout=10)
-            except multiprocessing.TimeoutError:
+            except queue.Empty:
                 continue
 
         raise Exception("Generator worker process timeout")
