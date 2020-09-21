@@ -52,9 +52,8 @@ class MSNetWork {
 
   int ReleaseNets(void);
 
-  mindspore::session::LiteSession *session;
-  mindspore::lite::Model *model;
-  static const int RET_CATEGORY_SUM = 601;
-  static const char *labels_name_map[RET_CATEGORY_SUM];
+  mindspore::session::LiteSession * session() const { return session_; }
+ private:
+  mindspore::session::LiteSession *session_;
 };
 #endif

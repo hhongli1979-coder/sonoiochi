@@ -389,7 +389,7 @@ std::shared_ptr<PrimitiveC> PrimitiveC::Create(const Primitive &prim, const std:
   } else if (op_type == "ReduceMax") {
     return NewPrimitiveC<Reduce>(prim, inputs, quantType);
   } else if (op_type == "ReduceMean") {
-     return NewPrimitiveC<Reduce>(prim, inputs, quantType);
+    return NewPrimitiveC<Reduce>(prim, inputs, quantType);
   } else if (op_type == "ReduceMin") {
     return NewPrimitiveC<Reduce>(prim, inputs, quantType);
   } else if (op_type == "ReduceProd") {
@@ -943,9 +943,9 @@ PrimitiveC *PrimitiveC::Create(const schema::Primitive *primitive) {
     case schema::PrimitiveType_MulGrad:
       return NewPrimitiveC<ArithmeticGrad>(primitive);
     case schema::PrimitiveType_DivGrad:
-     return NewPrimitiveC<ArithmeticGrad>(primitive);
+      return NewPrimitiveC<ArithmeticGrad>(primitive);
     case schema::PrimitiveType_SoftmaxCrossEntropy:
-      return  NewPrimitiveC<SoftmaxCrossEntropy>(primitive);
+      return NewPrimitiveC<SoftmaxCrossEntropy>(primitive);
     case schema::PrimitiveType_NegGrad:
       return NewPrimitiveC<NegGrad>(primitive);
     case schema::PrimitiveType_LogGrad:
