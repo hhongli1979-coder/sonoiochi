@@ -32,7 +32,7 @@
 
 namespace mindspore::session {
 
-static size_t TSFindTensor(const std::vector<lite::Tensor *>& where, const lite::Tensor * searchParameter ) {
+static size_t TSFindTensor(const std::vector<lite::Tensor *> &where, const lite::Tensor *searchParameter) {
   for (size_t i = 0; i < where.size(); i++) {
     if (where[i] == searchParameter) {
       return i;
@@ -49,8 +49,8 @@ void TrainSession::ReplaceOps() {
                                        mindspore::kernel::CpuConvTrainFp32KernelCreator);
 
   mindspore::lite::KernelRegistrar tmp0(mindspore::kernel::KERNEL_ARCH::kCPU, kNumberTypeFloat32,
-                                       mindspore::schema::PrimitiveType_DepthwiseConv2D,
-                                       mindspore::kernel::CpuConvTrainFp32KernelCreator);
+                                        mindspore::schema::PrimitiveType_DepthwiseConv2D,
+                                        mindspore::kernel::CpuConvTrainFp32KernelCreator);
 }
 
 int TrainSession::CompileGraph(lite::Model *model) {
@@ -62,7 +62,7 @@ int TrainSession::CompileGraph(lite::Model *model) {
 
   ReplaceOps();
   auto ret = LiteSession::CompileGraph(model);
-  orig_output_map_        = output_node_map_;
+  orig_output_map_ = output_node_map_;
   orig_output_tensor_map_ = output_tensor_map_;
   return ret;
 }

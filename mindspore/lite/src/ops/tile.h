@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_OPS_TILE_H_
-#define MINDSPORE_LITE_SRC_OPS_TILE_H_
+#ifndef LITE_MINDSPORE_LITE_C_OPS_TILE_H_
+#define LITE_MINDSPORE_LITE_C_OPS_TILE_H_
 
 #include <vector>
 #include <set>
@@ -35,7 +35,7 @@ class Tile : public PrimitiveC {
   void SetMultiples(const std::vector<int> &multiples);
   void SetDims(const std::vector<int> &dims);
   int UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) override;
- 
+
 #else
   Tile() = default;
 
@@ -48,4 +48,4 @@ class Tile : public PrimitiveC {
 }  // namespace lite
 }  // namespace mindspore
 
-#endif  // MINDSPORE_LITE_SRC_OPS_TILE_H_
+#endif  // LITE_MINDSPORE_LITE_C_OPS_TILE_H_
