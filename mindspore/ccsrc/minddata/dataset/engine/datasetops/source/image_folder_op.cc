@@ -117,7 +117,7 @@ Status ImageFolderOp::PrescanMasterEntry(const std::string &filedir) {
   num_rows_ = image_label_pairs_.size();
   if (num_rows_ == 0) {
     RETURN_STATUS_UNEXPECTED(
-      "Invalid data, no valid data matching the dataset API ImageFolderDataset. "
+      "No valid data file matching the dataset API ImageFolderDataset. "
       "Please check file path or dataset API.");
   }
   // free memory of two queues used for pre-scan
@@ -290,6 +290,8 @@ Status ImageFolderOp::GetClassIds(std::map<int32_t, std::vector<int64_t>> *cls_i
 // push this pair to mImagenameQueue (which is again a Queue)
 Status ImageFolderOp::PrescanWorkerEntry(int32_t worker_id) {
   TaskManager::FindMe()->Post();
+  std::string support_list;
+  RETURN_IF_NOT_OK(FlatToString(extensions_, &support_list));
   std::string folder_name;
   RETURN_IF_NOT_OK(folder_name_queue_->PopFront(&folder_name));
   while (folder_name.empty() == false) {
@@ -305,7 +307,7 @@ Status ImageFolderOp::PrescanWorkerEntry(int32_t worker_id) {
         (void)imgs.insert(file.toString().substr(dirname_offset_));
       } else {
         MS_LOG(WARNING) << "Image folder operator unsupported file found: " << file.toString()
-                        << ", extension: " << file.Extension() << ".";
+                        << ", extension: " << file.Extension() << ", just support extension: " << support_list << ".";
       }
     }
     FolderImagesPair p = std::make_shared<std::pair<std::string, std::queue<ImageLabelPair>>>();

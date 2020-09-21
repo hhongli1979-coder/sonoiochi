@@ -352,12 +352,15 @@ Status CifarOp::GetCifarFiles() {
       Path file = dirIt->next();
       if (file.Extension() == kExtension) {
         cifar_files_.push_back(file.toString());
+      } else {
+        MS_LOG(WARNING) << "Unsupported file found at " << file.toString() << ", its extension is " << file.Extension()
+                        << ", just support extension: " << kExtension << ".";
       }
     }
   } else {
     RETURN_STATUS_UNEXPECTED("Invalid file, failed to open directory: " + dir_path.toString());
   }
-  CHECK_FAIL_RETURN_UNEXPECTED(!cifar_files_.empty(), "Invalid file, no .bin files found under " + folder_path_);
+  CHECK_FAIL_RETURN_UNEXPECTED(!cifar_files_.empty(), "No valid .bin files found under " + folder_path_);
   std::sort(cifar_files_.begin(), cifar_files_.end());
   return Status::OK();
 }
@@ -397,7 +400,7 @@ Status CifarOp::ParseCifarData() {
   num_rows_ = cifar_image_label_pairs_.size();
   if (num_rows_ == 0) {
     std::string api = cifar_type_ == kCifar10 ? "Cifar10Dataset" : "Cifar100Dataset";
-    RETURN_STATUS_UNEXPECTED("Invalid data, no valid data matching the dataset API " + api +
+    RETURN_STATUS_UNEXPECTED("No valid data file matching the dataset API " + api +
                              ". Please check file path or dataset API.");
   }
   cifar_raw_data_block_->Reset();

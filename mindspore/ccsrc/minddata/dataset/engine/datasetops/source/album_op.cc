@@ -107,13 +107,15 @@ Status AlbumOp::PrescanEntry() {
   }
   MS_LOG(INFO) << "Album folder Path found: " << folder_path_ << ".";
 
+  std::string support_list;
+  RETURN_IF_NOT_OK(FlatToString(extensions_, &support_list));
   while (dirItr->hasNext()) {
     Path file = dirItr->next();
     if (extensions_.empty() || extensions_.find(file.Extension()) != extensions_.end()) {
       (void)image_rows_.push_back(file.toString().substr(dirname_offset_));
     } else {
-      MS_LOG(INFO) << "Album operator unsupported file found: " << file.toString()
-                   << ", extension: " << file.Extension() << ".";
+      MS_LOG(WARNING) << "Album operator unsupported file found: " << file.toString()
+                      << ", extension: " << file.Extension() << ", just support extension: " << support_list << ".";
     }
   }
 
@@ -121,7 +123,7 @@ Status AlbumOp::PrescanEntry() {
   num_rows_ = image_rows_.size();
   if (num_rows_ == 0) {
     RETURN_STATUS_UNEXPECTED(
-      "Invalid data, no valid data matching the dataset API AlbumDataset. Please check file path or dataset API.");
+      "No valid data file matching the dataset API AlbumDataset. Please check file path or dataset API.");
   }
   return Status::OK();
 }

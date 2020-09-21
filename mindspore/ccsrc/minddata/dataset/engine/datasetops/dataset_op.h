@@ -18,6 +18,7 @@
 
 #include <memory>
 #include <mutex>
+#include <set>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -388,6 +389,12 @@ class DatasetOp : public std::enable_shared_from_this<DatasetOp> {
   /// Increase op_current_repeats_ by 1 when one repeat finished.
   /// If this repeat happen to be the last repeat in the current epoch, also increase op_current_epochs_ by 1.
   void UpdateRepeatAndEpochCounter();
+
+  /// \brief flat and split extensions to a string
+  /// \param[in] const std::set<string> &extensions list of support extensions
+  /// \param[inout] std::string flat_string split and connect extensions with ","
+  /// \return Status The error code return
+  Status FlatToString(const std::set<std::string> &extensions, std::string *flat_string);
 
   std::vector<std::shared_ptr<DatasetOp>> child_;                // Child nodes
   std::vector<DatasetOp *> parent_;                              // Parent nodes. No ownership

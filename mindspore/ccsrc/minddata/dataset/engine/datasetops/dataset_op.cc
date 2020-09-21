@@ -248,6 +248,19 @@ void DatasetOp::Print(std::ostream &out, bool show_all) const {
   }
 }
 
+// Flat and split extensions to a string
+Status DatasetOp::FlatToString(const std::set<std::string> &extensions, std::string *flat_string) {
+  auto index = 0;
+  for (auto iter = extensions.begin(); iter != extensions.end(); iter++) {
+    (*flat_string) += *iter;
+    if (index < extensions.size() - 1) {
+      (*flat_string) += ", ";
+    }
+    index++;
+  }
+  return Status::OK();
+}
+
 // Gets the next buffer from the given child
 Status DatasetOp::GetNextBuffer(std::unique_ptr<DataBuffer> *p_buffer, int32_t worker_id, bool retry_if_eoe) {
   // pop is a blocked call and will throw an interruption if the whole group shuts down.

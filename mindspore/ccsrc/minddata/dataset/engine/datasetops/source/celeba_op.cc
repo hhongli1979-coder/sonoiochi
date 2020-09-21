@@ -201,6 +201,8 @@ bool CelebAOp::CheckDatasetTypeValid() {
 Status CelebAOp::ParseImageAttrInfo() {
   std::vector<std::string> image_infos;
   bool needMoreData = true;
+  std::string support_list;
+  RETURN_IF_NOT_OK(FlatToString(extensions_, &support_list));
   RETURN_IF_NOT_OK(attr_info_queue_->PopFront(&image_infos));
   while (!image_infos.empty() && needMoreData) {
     for (uint32_t index = 0; index < image_infos.size(); index++) {
@@ -211,8 +213,8 @@ Status CelebAOp::ParseImageAttrInfo() {
       Path path(folder_path_);
       Path file_path = path / split[0];
       if (!extensions_.empty() && extensions_.find(file_path.Extension()) == extensions_.end()) {
-        MS_LOG(WARNING) << "Unsupported file found at " << file_path.toString().c_str() << ", its extension is "
-                        << file_path.Extension().c_str() << ".";
+        MS_LOG(WARNING) << "Unsupported file found at " << file_path.toString() << ", its extension is "
+                        << file_path.Extension() << ", just support extension: " << support_list << ".";
         continue;
       }
       image_labels.first = split[0];
@@ -237,7 +239,7 @@ Status CelebAOp::ParseImageAttrInfo() {
   num_rows_ = image_labels_vec_.size();
   if (num_rows_ == 0) {
     RETURN_STATUS_UNEXPECTED(
-      "Invalid data, no valid data matching the dataset API CelebADataset. Please check file path or dataset API.");
+      "No valid data file matching the dataset API CelebADataset. Please check file path or dataset API.");
   }
   MS_LOG(DEBUG) << "Celeba dataset rows number is " << num_rows_ << ".";
   return Status::OK();
