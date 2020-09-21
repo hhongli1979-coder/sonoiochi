@@ -48,7 +48,8 @@ static const std::vector<schema::PrimitiveType> nhwcOpList = {
 
 static const std::vector<schema::PrimitiveType> nhwcOpDualInputList = {
 #ifdef SUPPORT_TRAIN
-  schema::PrimitiveType_Conv2DGradFilter
+  schema::PrimitiveType_Conv2DGradFilter,
+  schema::PrimitiveType_BNGrad
 #endif
 };
 
