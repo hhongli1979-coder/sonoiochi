@@ -194,18 +194,22 @@ void GPUSession::LoadInputData(const std::shared_ptr<KernelGraph> &kernel_graph,
         }
       }
       if (need_sync) {
-        if (AnfAlgo::IsParameterWeight(input_node->cast<ParameterPtr>())) {
-          tensor->set_device_address(device_address);
-        }
-        MS_EXCEPTION_IF_NULL(device_address);
-        if (!device_address->SyncHostToDevice(trans::GetRuntimePaddingShape(pk_node, 0),
-                                              LongToSize(tensor->data().nbytes()), tensor->data_type(),
-                                              tensor->data_c())) {
-          MS_LOG(EXCEPTION) << "SyncHostToDevice failed.";
-        }
+        SyncDataToDevice(input_node, device_address, pk_node, tensor);
       }
     }
     tensor->set_sync_status(kNoNeedSync);
+  }
+}
+
+void GPUSession::SyncDataToDevice(const AnfNodePtr &input_node, const DeviceAddressPtr &device_address,
+                                  const AnfNodePtr &pk_node, const tensor::TensorPtr &tensor) const {
+  if (AnfAlgo::IsParameterWeight(input_node->cast<ParameterPtr>())) {
+    tensor->set_device_address(device_address);
+  }
+  MS_EXCEPTION_IF_NULL(device_address);
+  if (!device_address->SyncHostToDevice(trans::GetRuntimePaddingShape(pk_node, 0), LongToSize(tensor->data().nbytes()),
+                                        tensor->data_type(), tensor->data_c())) {
+    MS_LOG(EXCEPTION) << "SyncHostToDevice failed.";
   }
 }
 
