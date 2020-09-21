@@ -32,6 +32,8 @@
 #include "utils/log_adapter.h"
 #include "src/common/file_utils.h"
 #include "src/common/file_utils_ext.h"
+#include "src/kernel_registry.h"
+#include "src/runtime/kernel/arm/fp32_grad/convolution.h"
 
 namespace mindspore {
 class NetworkTest : public mindspore::CommonTest {
@@ -434,7 +436,7 @@ TEST_F(NetworkTest, tuning_layer) {
   EXPECT_LT(error, 2e-3);
 
   session->Train();
-  session->Eval();   // do some more zig-zags
+  session->Eval();  // do some more zig-zags
   ret = session->RunGraph();
   outTensor = session->GetOutputByTensorName("5");
   ASSERT_NE(nullptr, outTensor);
@@ -523,7 +525,6 @@ TEST_F(NetworkTest, efficient_net) {
   delete context;
 }
 
-
 TEST_F(NetworkTest, lenetnet) {
   char *buf = nullptr;
   size_t net_size = 0;
@@ -536,14 +537,29 @@ TEST_F(NetworkTest, lenetnet) {
   context->cpu_bind_mode_ = lite::NO_BIND;
   context->thread_num_ = 1;
 
+  // check registration
+  mindspore::lite::KernelRegistry *reg = mindspore::lite::KernelRegistry::GetInstance();
+  mindspore::kernel::KernelKey desc1 = {mindspore::kernel::KERNEL_ARCH::kCPU, kNumberTypeFloat32,
+                                        mindspore::schema::PrimitiveType_Conv2D};
+  mindspore::kernel::KernelKey desc2 = {mindspore::kernel::KERNEL_ARCH::kCPU, kNumberTypeFloat32,
+                                        mindspore::schema::PrimitiveType_DepthwiseConv2D};
+  auto regb1 = reg->GetCreator(desc1);
+  auto regb2 = reg->GetCreator(desc2);
+  ASSERT_NE(regb1, mindspore::kernel::CpuConvTrainFp32KernelCreator);
+
   auto session = new mindspore::session::TrainSession();
   ASSERT_NE(session, nullptr);
   auto ret = session->Init(context);
   ASSERT_EQ(lite::RET_OK, ret);
   ret = session->CompileGraph(model);
   ASSERT_EQ(lite::RET_OK, ret);
-  session->Eval();
 
+  auto rega1 = reg->GetCreator(desc1);
+  auto rega2 = reg->GetCreator(desc2);
+  ASSERT_EQ(regb1, rega1);
+  ASSERT_EQ(regb2, rega2);
+  ASSERT_NE(rega1, mindspore::kernel::CpuConvTrainFp32KernelCreator);
+  session->Eval();
 
   std::string in = "./test_data/nets/x_lenet.bin";
   std::string out = "./test_data/nets/y_lenet.bin";

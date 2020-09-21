@@ -17,6 +17,7 @@
 #define MINDSPORE_LITE_INCLUDE_TRAIN_SESSION_H_
 #include <vector>
 #include <string>
+#include <tuple>
 #include <unordered_map>
 #include "src/lite_session.h"
 
@@ -26,6 +27,7 @@ struct TrainModel;
 }
 
 namespace session {
+using CreatorOp = std::tuple<mindspore::kernel::KernelKey, mindspore::kernel::KernelCreator>;
 class TrainSession : public lite::LiteSession {
  public:
   TrainSession();
@@ -43,7 +45,8 @@ class TrainSession : public lite::LiteSession {
   bool IsEval() { return train_mode_ == false; }
 
  protected:
-  virtual void ReplaceOps();
+  virtual std::vector<CreatorOp> ReplaceOps();
+  virtual void RestoreOps(const std::vector<CreatorOp> &restore);
   bool train_mode_ = false;
   lite::TrainModel *model_ = nullptr;
   std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> orig_output_map_;
