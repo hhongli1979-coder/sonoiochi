@@ -17,7 +17,7 @@
 #include "tools/converter/anf_transform.h"
 #include <memory>
 #include <string>
-#include "utils/log_adapter.h"
+#include "src/common/log_adapter.h"
 #include "tools/optimizer/fusion/conv_biasadd_fusion.h"
 #include "tools/optimizer/fusion/conv_activation_fusion.h"
 #include "tools/optimizer/fusion/conv_tuple_activation_fusion.h"

@@ -20,7 +20,7 @@
 #ifdef ENABLE_ARM64
 #include <asm/hwcap.h>
 #include "common/utils.h"
-#include "utils/log_adapter.h"
+#include "src/common/log_adapter.h"
 #include "nnacl/optimized_kernel.h"
 #endif
 
