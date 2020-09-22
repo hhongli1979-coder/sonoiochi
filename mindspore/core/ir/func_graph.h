@@ -354,6 +354,9 @@ class FuncGraph : public FuncGraphBase {
   std::shared_ptr<bool> switch_layer_input() const { return switch_layer_input_; }
   void set_switch_layer_input(std::shared_ptr<bool> switch_layer_input) { switch_layer_input_ = switch_layer_input; }
 
+  int stage() const { return stage_; }
+  void set_stage(int stage) { stage_ = stage; }
+
  private:
   // graph is manipulated by manager and others
   friend FuncGraphManager;
@@ -417,6 +420,7 @@ class FuncGraph : public FuncGraphBase {
   // Design switch_layer_input as a ptr to
   // share between derived backpropagator and cloned graphs
   std::shared_ptr<bool> switch_layer_input_;
+  int stage_;
 };
 
 inline CNodePtr NewCNode(const std::vector<AnfNodePtr> &inputs, const FuncGraphPtr &fg) {

@@ -480,6 +480,7 @@ bool RemoveValueNodeDuplicationsAction(const ResourcePtr &res) {
   return true;
 }
 
+bool GpipeSplitAction(const ResourcePtr &res) { return GpipeSplitPass(res); }
 bool ValidateAction(const ResourcePtr &res) { return ValidatePass(res); }
 
 bool ActionPyStub(const ResourcePtr &res, opt::python_pass::Phase phase) {
@@ -570,6 +571,7 @@ std::vector<ActionItem> GePipeline() {
   // Add opt-stage python pass stub
   actions.emplace_back(std::make_pair("py_opt", OptActionGePyStub));
   actions.emplace_back(std::make_pair("remove_value_node_duplications", RemoveValueNodeDuplicationsAction));
+  actions.emplace_back(std::make_pair("gpipe_split", GpipeSplitAction));
   actions.emplace_back(std::make_pair("validate", ValidateAction));
   return actions;
 }
