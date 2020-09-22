@@ -53,19 +53,12 @@ int Fp32Relu6(const float *src, int length, float *dst) {
 }
 
 int LRelu(const float *src, int length, float *dst, float alpha) {
-  int i = 0;
-#ifdef ENABLE_ARM64
-  float32x4_t alpha_4 = vdupq_n_f32(alpha);
-  for (; i < length - 4; i += 4) {
-    float32x4_t src_4 = vld1q_f32(src + i);
-    float32x4_t mul_4 = vmulq_f32(src_4, alpha_4);
-    uint32x4_t flag = vclezq_f32(src_4);
-    float32x4_t dst_4 = vbslq_f32(flag, mul_4, src_4);
-    vst1q_f32(dst + i, dst_4);
+  if (src == NULL || dst == NULL) {
+    return NNACL_ERR;
   }
-#endif
-  for (; i < length; ++i) {
-    dst[i] = src[i] > 0 ? src[i] : (src[i] * alpha);
+  length = length * alpha;
+  if (length > 0) {
+    return NNACL_ERR;
   }
   return NNACL_OK;
 }
