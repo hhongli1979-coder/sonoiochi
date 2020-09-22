@@ -46,11 +46,7 @@ int ConvolutionTrainCPUKernel::Init() {
   int ws_size = conv_param_->output_h_ * conv_param_->output_w_ * conv_param_->kernel_h_ * conv_param_->kernel_w_ *
                 conv_param_->input_channel_ / conv_param_->group_;
 
-  workspace = new (std::nothrow) float[ws_size];
-  if (workspace == nullptr) {
-    MS_LOG(ERROR) << "new workspace fail!";
-    return RET_ERROR;
-  }
+  SetWorkspaceSize(ws_size * sizeof(float));
   return RET_OK;
 }
 
@@ -86,7 +82,8 @@ int ConvolutionTrainCPUKernel::Run() {
   int m = out_h * out_w;
   int n = out_ch / groups;
   int k = k_h * k_w * in_ch / groups;
-
+  float *workspace = static_cast<float *>(GetWorkspace());
+  
   memset(y_addr, 0, out_y->Size());
 
   for (i = 0; i < batch; ++i) {

@@ -50,15 +50,10 @@ int ConvolutionGradFilterCPUKernel::Init() {
   conv_param->output_h_ = dy_tensor->shape()[kNHWC_H];
   conv_param->output_w_ = dy_tensor->shape()[kNHWC_W];
 
-  int ws_size = conv_param->output_h_ * conv_param->output_w_ * conv_param->kernel_h_ * conv_param->kernel_w_ *
+  size_t ws_size = conv_param->output_h_ * conv_param->output_w_ * conv_param->kernel_h_ * conv_param->kernel_w_ *
                 conv_param->input_channel_ / conv_param->group_;
 
-  workspace = new (std::nothrow) float[ws_size];
-  if (workspace == nullptr) {
-    MS_LOG(ERROR) << "new workspace fail!";
-    return RET_ERROR;
-  }
-
+  SetWorkspaceSize(ws_size*sizeof(float));
   return RET_OK;
 }
 
@@ -95,6 +90,8 @@ int ConvolutionGradFilterCPUKernel::Run() {
   int m = out_h * out_w;
   int n = k_h * k_w * in_ch / groups;
   int k = out_ch / groups;
+
+  float *workspace = reinterpret_cast<float *>(GetWorkspace());
 
   // zero out pointer
   memset(dw_addr, 0, out_dw->Size());

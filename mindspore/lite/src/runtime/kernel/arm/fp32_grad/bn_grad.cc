@@ -34,12 +34,7 @@ namespace mindspore::kernel {
 int BNGradCPUKernel::Init() {
   auto *input_x = in_tensors_.at(1);
   int channels = input_x->shape().at(kNHWC_C);
-  workspace_size = 4 * channels;
-  workspace = new (std::nothrow) float[workspace_size];
-  if (workspace == nullptr) {
-    MS_LOG(ERROR) << "new workspace fail!";
-    return RET_ERROR;
-  }
+  SetWorkspaceSize(4 * channels * sizeof(float));
   return RET_OK;
 }
 
@@ -62,7 +57,9 @@ int BNGradCPUKernel::Run() {
   int channels = input_x->Channel();
   int spatial = input_x->Height() * input_x->Width();
   float eps = bn_param->epsilon_;
-  std::fill(workspace, workspace + workspace_size, 0.f);
+
+  float *workspace = static_cast<float *>(GetWorkspace());
+  std::fill(workspace, workspace + GetWorkspaceSize()/sizeof(*workspace), 0.f);
   float *mean = workspace;
   float *invar = mean + channels;
   float *dxhat_sum = invar + channels;

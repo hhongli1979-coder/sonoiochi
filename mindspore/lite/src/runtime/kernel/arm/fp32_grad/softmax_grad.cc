@@ -46,23 +46,11 @@ int SoftmaxGradCPUKernel::Init() {
     axis = param->axis_ = (in_dims - 1);
   }
 
-  int inner_size = 1;
+  inner_size_ = 1;
   for (size_t i = axis + 1; i < in_dims; i++) {
-    inner_size *= in_shape[i];
+    inner_size_ *= in_shape[i];
   }
-
-  sum_data_ = new (std::nothrow) float[inner_size];
-  if (sum_data_ == nullptr) {
-    MS_LOG(ERROR) << "failed to malloc sum_data_!";
-    return RET_ERROR;
-  }
-
-  sum_mul_ = new (std::nothrow) float[inner_size * in_shape[axis]];
-  if (sum_mul_ == nullptr) {
-    MS_LOG(ERROR) << "failed to malloc sum_mul_!";
-    return RET_ERROR;
-  }
-
+  SetWorkspaceSize(inner_size_ * (1 + in_shape[axis]) * sizeof(float));
   return RET_OK;
 }
 
@@ -72,6 +60,8 @@ int SoftmaxGradCPUKernel::Run() {
   auto input_ptr = reinterpret_cast<float *>(in_tensors_.at(kInputIndex)->MutableData());
   auto yt_ptr = reinterpret_cast<float *>(in_tensors_.at(1)->MutableData());
   auto output_ptr = reinterpret_cast<float *>(out_tensors_.at(kOutputIndex)->MutableData());
+  float *sum_data_ = static_cast<float *>(GetWorkspace());
+  float *sum_mul_ = sum_data_ + inner_size_;
   SoftmaxGrad(input_ptr, yt_ptr, output_ptr, sum_data_, sum_mul_, reinterpret_cast<SoftmaxParameter *>(op_parameter_));
   return RET_OK;
 }
