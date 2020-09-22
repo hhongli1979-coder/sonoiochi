@@ -15,13 +15,14 @@
 """Tensor implementation."""
 import numpy as np
 
+from mindspore import log as logger
 from .._c_expression import Tensor as Tensor_
 from .._c_expression import MetaTensor
 from .._checkparam import check_type, check_typename
 from . import dtype as mstype
 from ._register_for_tensor import tensor_operator_registry
 
-__all__ = ['Tensor', 'MetaTensor', 'RowTensor', 'SparseTensor']
+__all__ = ['Tensor', 'MetaTensorAs', 'RowTensor', 'SparseTensor']
 np_types = (np.int8, np.int16, np.int32, np.int64,
             np.uint8, np.uint16, np.uint32, np.uint64, np.float16,
             np.float32, np.float64, np.bool_)
@@ -394,6 +395,67 @@ class SparseTensor:
     def dense_shape(self):
         return self.__dense_shape
 
+class MetaTensorAs(MetaTensor):
+    """
+    The base class of the initializer.
+    Initialization of tensor basic attributes and model weight values.
+
+    Args:
+        kwargs (dict): Keyword arguments for Initializer.
+
+    Returns:
+        Array, an array after being initialized.
+    """
+    def __init__(self, init, dtype, shape):
+        #check param
+        self.init = init
+        self._dtype=dtype
+        self._shape = shape
+        MetaTensor.__init__(self, dtype, shape)
+
+    def _initialize(self, *kwargs):
+        raise NotImplementedError('Must be overridden!')
+
+    def __call__(self, arr):
+        return self.init._initialize(arr)
+
+    @property
+    def shape(self):
+        return self._shape
+
+    @property
+    def dtype(self):
+        return self._dtype
+
+    def to_tensor(self, slice_index=None, shape=None):
+        """
+        Get the tensor format data of this Initializer.
+
+        Args:
+            slice_index (int): Slice index of a parameter's slices.
+                It is used when initialize a slice of a parameter, it guarantees that devices
+                using the same slice can generate the same tensor.
+            shape (list[int]): Shape of the slice, it is used when initialize a slice of the parameter.
+        """
+        if shape is None:
+            shape = self.shape
+
+        try:
+            arr = np.ndarray(shape, dtype=mstype.dtype_to_nptype(self.dtype))
+        except ValueError:
+            msg = "Error shape={}".format(shape)
+            logger.error(msg)
+            raise ValueError(msg)
+        from .seed import get_seed
+        global_seed = get_seed()
+        need_set_seed = ((slice_index is not None) and (global_seed is None))
+        seed_saved = np.random.get_state()[1][0]
+        if need_set_seed:
+            np.random.seed(slice_index)
+        self.__call__(arr)
+        if need_set_seed:
+            np.random.seed(seed_saved)
+        return Tensor(arr, dtype=self.dtype)
 
 def _vm_compare(*args):
     """Implement `vm_compare` for tensor."""

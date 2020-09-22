@@ -23,7 +23,7 @@ from scipy.stats import truncnorm
 from mindspore import log as logger
 
 from . import dtype as mstype
-from .tensor import Tensor
+from .tensor import Tensor, MetaTensorAs
 from .seed import get_seed
 from .._c_expression import random_normal
 
@@ -88,7 +88,6 @@ class Initializer:
             msg = "Error shape={}".format(shape)
             logger.error(msg)
             raise ValueError(msg)
-
         global_seed = get_seed()
         need_set_seed = ((slice_index is not None) and (global_seed is None))
         seed_saved = np.random.get_state()[1][0]
@@ -132,7 +131,7 @@ def _assignment(arr, num):
 
 
 @_register('zeros')
-class Zero(Initializer):
+class Zero(MetaTensorAs):
     """
     Initialize the array to zero.
 
@@ -147,7 +146,7 @@ class Zero(Initializer):
 
 
 @_register('ones')
-class One(Initializer):
+class One(MetaTensorAs):
     """
     Initialize the array to one.
 
@@ -458,7 +457,7 @@ def initializer(init, shape=None, dtype=mstype.float32):
         >>> tensor = initializer(One(), [1, 2, 3], mindspore.float32)
         >>> tensor = initializer(0, [1, 2, 3], mindspore.float32)
     """
-    if not isinstance(init, (Tensor, numbers.Number, str, Initializer)):
+    if not isinstance(init, (Tensor, numbers.Number, str, Initializer, MetaTensorAs)):
         raise TypeError("Unsupported init type '{}'.".format(type(init)))
 
     if isinstance(init, Tensor):
@@ -483,6 +482,11 @@ def initializer(init, shape=None, dtype=mstype.float32):
         init_copy.shape = shape if shape is not None else init.shape
         init_copy.dtype = init.dtype if init.dtype is not None else dtype
         return init_copy
+
+    if isinstance(init, MetaTensorAs):
+        if shape is None:
+            shape = init.shape
+        return MetaTensorAs(init, dtype, shape)
 
     if isinstance(init, str):
         init_obj = _INITIALIZER_ALIAS[init.lower()]()
