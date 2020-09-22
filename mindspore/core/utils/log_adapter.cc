@@ -203,7 +203,23 @@ const char *EnumStrForMsLogLevel(MsLogLevel level) {
     return "NO_LEVEL";
   }
 }
+int EnvToInt(const char *env) {
+  if (env == nullptr) return 2;
+  if (strcmp(env, "DEBUG") == 0) return 0;
+  if (strcmp(env, "INFO") == 0) return 1;
+  if (strcmp(env, "WARNING") == 0) return 2;
+  if (strcmp(env, "ERROR") == 0) return 3;
+  return 2;
+}
 
+bool IsPrint(int level) {
+  static const char *env = std::getenv("MSLOG");
+  static int ms_level = EnvToInt(env);
+  if (ms_level < 0) {
+    ms_level = 2;
+  }
+  return level >= ms_level;
+}
 void LogWriter::OutputLog(const std::ostringstream &msg) const {
 #ifndef USE_ANDROID_LOG
 #ifdef USE_GLOG
@@ -219,8 +235,10 @@ void LogWriter::OutputLog(const std::ostringstream &msg) const {
        location_.func_, str_msg.c_str());
 #endif
 #else
-  printf("%s [%s:%d] %s] %s\n:", EnumStrForMsLogLevel(log_level_), location_.file_, location_.line_, location_.func_,
-         msg.str().c_str());
+  if (IsPrint(log_level_)) {
+    printf("%s [%s:%d] %s] %s\n:", EnumStrForMsLogLevel(log_level_), location_.file_, location_.line_, location_.func_,
+           msg.str().c_str());
+  }
 #endif
 }
 

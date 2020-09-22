@@ -13,9 +13,9 @@ STRING(REPLACE " -fvisibility=hidden " " -fvisibility=default " CMAKE_CXX_FLAGS 
 
 
 if(BUILD_CONVERTER)
-file (GLOB_RECURSE CORE_SRC
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../core/*.cc
-        )
+#file (GLOB_RECURSE CORE_SRC
+#        ${CMAKE_CURRENT_SOURCE_DIR}/../../core/*.cc
+#        )
 set(CCSRC_SRC
         ## ccsrc
         ${CCSRC_DIR}/backend/optimizer/common/pattern_engine.cc
@@ -312,6 +312,6 @@ if (BUILD_CONVERTER)
             protobuf
             mindspore::eigen
             mindspore::json
-            ${SECUREC_LIBRARY}
+            mindspore_core
             )
 endif()

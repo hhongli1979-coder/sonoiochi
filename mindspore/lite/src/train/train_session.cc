@@ -16,7 +16,7 @@
 
 #include "include/train_session.h"
 #include <algorithm>
-#include "utils/log_adapter.h"
+#include "src/common/log_adapter.h"
 #include "include/context.h"
 #include "include/train_model.h"
 #include "include/errorcode.h"
