@@ -17,9 +17,10 @@
 #define MINDSPORE_LITE_INTERNAL_INCLUDE_VECTOR_H
 
 #include <stdint.h>
-#include <initializer_list>
+#include <stdlib.h>
+#include <string.h>
 #include "internal/include/string.h"
-#define DEFAULT_CAPACITY 1
+#define DEFAULT_CAPACITY 4
 
 struct MSTensor;
 struct Node;
@@ -37,7 +38,12 @@ class Vector {
 
   explicit Vector(size_t size);
 
+  explicit Vector(size_t size, const T &value);
+
   Vector(const Vector<T> &vector);
+
+  template<typename... V>
+  Vector(V... args);
 
   ~Vector();
 
@@ -95,20 +101,30 @@ class Vector {
 };
 
 template <typename T>
+template <typename... V>
+Vector<T>::Vector(V... args) {
+  size_ = 0;
+  capacity_ = DEFAULT_CAPACITY;
+  elem_size_ = sizeof(T);
+  data_ = nullptr;
+  bool tmp[] = {(push_back(args), true)...};
+}
+
+template <typename T>
 bool operator==(const Vector<T> &lhs, const Vector<T> &rhs) {
-    if (lhs.size() != rhs.size()) {
-        return false;
+  if (lhs.size() != rhs.size()) {
+    return false;
+  }
+  for (int i = 0; i < lhs.size(); ++i) {
+    if (lhs[i] != rhs[i]) {
+      return false;
     }
-    for (int i = 0; i < lhs.size(); ++i) {
-        if (lhs[i] != rhs[i]) {
-            return false;
-        }
-    }
-    return true;
+  }
+  return true;
 }
 
 template <typename T>
 bool operator!=(const Vector<T> &lhs, const Vector<T> &rhs) {
-    return !(lhs == rhs);
+  return !(lhs == rhs);
 }
 #endif  // MINDSPORE_LITE_INTERNAL_INCLUDE_VECTOR_H
