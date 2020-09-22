@@ -59,11 +59,11 @@ def create_network(name, *args, **kwargs):
     if name == 'bert_base':
         if "seq_length" in kwargs:
             bert_net_cfg_base.seq_length = kwargs["seq_length"]
-        is_training = kwargs.get("is_training", default=False)
+        is_training = kwargs.get("is_training", False)
         return BertModel(bert_net_cfg_base, is_training, *args)
     if name == 'bert_nezha':
         if "seq_length" in kwargs:
             bert_net_cfg_nezha.seq_length = kwargs["seq_length"]
-        is_training = kwargs.get("is_training", default=False)
+        is_training = kwargs.get("is_training", False)
         return BertModel(bert_net_cfg_nezha, is_training, *args)
     raise NotImplementedError(f"{name} is not implemented in the repo")
