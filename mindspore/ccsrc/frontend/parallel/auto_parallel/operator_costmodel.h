@@ -172,6 +172,8 @@ using TransposeCost = ActivationCost;
 using TransposeCostPtr = std::shared_ptr<TransposeCost>;
 using StridedSliceCost = ActivationCost;
 using StridedSliceCostPtr = std::shared_ptr<StridedSliceCost>;
+using UniqueWithPadCost = ActivationCost;
+using UniqueWithPadCostPtr = std::shared_ptr<UniqueWithPadCost>;
 
 class SoftmaxCost : public OperatorCost {
  public:
