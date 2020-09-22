@@ -38,12 +38,11 @@ class SoftmaxCrossEntropyWithLogitsCPUKernel : public LossKernel {
   ~SoftmaxCrossEntropyWithLogitsCPUKernel() override {}
 
   void ForwardPostExecute(const float *labels, const float *logits, float *output1, float *output2) const;
-  // void ForwardPostExecute(const int *labels, const float *losses, float *output) const;
-  // void GradPostExecute(const int *labels, const float *losses, float* grads, float *output) const;
 
   int Init() override;
   int ReSize() override;
   int Run() override;
+  int DoActivation(int task_id);
 
  private:
   SoftmaxCrossEntropyParameter *param_;
