@@ -41,7 +41,6 @@ class SoftmaxGradCPUKernel : public LiteKernel {
 
  private:
   SoftmaxParameter *param;
-  int thread_count_;
   float *sum_data_ = nullptr;
   float *sum_mul_ = nullptr;
 };
