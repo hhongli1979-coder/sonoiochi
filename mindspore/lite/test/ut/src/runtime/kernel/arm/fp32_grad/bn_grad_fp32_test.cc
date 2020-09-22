@@ -71,6 +71,7 @@ TEST_F(TestBNGradFp32, BNGradFp32) {
 
   auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
   auto kernel_obj = creator(inputs, outputs, reinterpret_cast<OpParameter *>(bn_param), NULL, desc, nullptr);
+  mindspore::kernel::LiteKernel::AllocWorkspace(kernel_obj->GetWorkspaceSize());
 
   for (int i = 0; i < 3; i++) {
     kernel_obj->Run();
@@ -107,6 +108,7 @@ TEST_F(TestBNGradFp32, BNGradFp32) {
     v->SetData(nullptr);
     delete v;
   }
+  mindspore::kernel::LiteKernel::FreeWorkspace();
   delete kernel_obj;
   MS_LOG(INFO) << "BNGradFp32 passed";
 }
@@ -170,7 +172,7 @@ TEST_F(TestBNGradFp32, BNTtrainFp32) {
 
   auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
   auto kernel_obj = creator(inputs, outputs, reinterpret_cast<OpParameter *>(bn_param), &context, desc, nullptr);
-
+  mindspore::kernel::LiteKernel::AllocWorkspace(kernel_obj->GetWorkspaceSize());
   kernel_obj->train();
   kernel_obj->Run();
 
@@ -190,6 +192,7 @@ TEST_F(TestBNGradFp32, BNTtrainFp32) {
 
   x_tensor->SetData(nullptr);
   delete x_tensor;
+  mindspore::kernel::LiteKernel::FreeWorkspace();
   delete kernel_obj;
 }
 }  // namespace mindspore

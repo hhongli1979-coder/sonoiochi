@@ -33,15 +33,10 @@ class SparseSoftmaxCrossEntropyWithLogitsCPUKernel : public LossKernel {
                                                         const std::vector<lite::Tensor *> &outputs,
                                                         const lite::InnerContext *ctx,
                                                         const mindspore::lite::PrimitiveC *primitive)
-      : LossKernel(parameter, inputs, outputs, ctx, primitive), losses_(nullptr), sum_data_(nullptr)  {
+      : LossKernel(parameter, inputs, outputs, ctx, primitive){
     param = reinterpret_cast<SoftmaxCrossEntropyParameter *>(parameter);
   }
-  ~SparseSoftmaxCrossEntropyWithLogitsCPUKernel() override {
-    if (losses_)
-      delete[] losses_;
-    if (sum_data_)
-      delete[] sum_data_;
-  }
+  ~SparseSoftmaxCrossEntropyWithLogitsCPUKernel() override {}
 
   void ForwardPostExecute(const int *labels, const float *losses, float *output) const;
   void GradPostExecute(const int *labels, const float *losses, float *grads, float *output) const;
@@ -53,8 +48,6 @@ class SparseSoftmaxCrossEntropyWithLogitsCPUKernel : public LossKernel {
  private:
   SoftmaxCrossEntropyParameter *param;
   SoftmaxParameter sm_params_;
-  float *losses_ = nullptr;
-  float *sum_data_ = nullptr;
 };
 
 }  // namespace mindspore::kernel

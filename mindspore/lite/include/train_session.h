@@ -38,13 +38,14 @@ class TrainSession : public lite::LiteSession {
 
   int CompileGraph(lite::Model *model) override;
   virtual void* ExportToBuf(char* buf, size_t* len) const;
-
+  
   virtual void Train();
   bool IsTrain() { return train_mode_ == true; }
   virtual void Eval();
   bool IsEval() { return train_mode_ == false; }
 
  protected:
+  void AllocWorkSpace();
   virtual std::vector<CreatorOp> ReplaceOps();
   virtual void RestoreOps(const std::vector<CreatorOp> &restore);
   bool train_mode_ = false;

@@ -65,6 +65,15 @@ void TrainSession::RestoreOps(const std::vector<CreatorOp> &restore) {
   }
 }
 
+void TrainSession::AllocWorkSpace() {
+  size_t workspace_size = 0;
+  for (auto k : kernels_) {
+    if (workspace_size < k->GetWorkspaceSize()) {
+      workspace_size = k->GetWorkspaceSize();
+    }
+  }
+  mindspore::kernel::LiteKernel::AllocWorkspace(workspace_size);
+}
 
 int TrainSession::CompileGraph(lite::Model *model) {
   model_ = dynamic_cast<lite::TrainModel *>(model);
@@ -78,10 +87,14 @@ int TrainSession::CompileGraph(lite::Model *model) {
   orig_output_map_ = output_node_map_;
   orig_output_tensor_map_ = output_tensor_map_;
   RestoreOps(restore);
+  AllocWorkSpace();
   return ret;
 }
 
-TrainSession::~TrainSession() { delete model_; }
+TrainSession::~TrainSession() {
+  mindspore::kernel::LiteKernel::FreeWorkspace();
+  delete model_;
+}
 
 void *TrainSession::ExportToBuf(char *buf, size_t *len) const { return model_->ExportBuf(buf, len); }
 
