@@ -14,12 +14,14 @@
  * limitations under the License.
  */
 
-#include "include/train_session.h"
+#include "src/train/train_session.h"
 #include <algorithm>
+#include <utility>
+#include <vector>
 #include "utils/log_adapter.h"
 #include "include/context.h"
-#include "include/train_model.h"
 #include "include/errorcode.h"
+#include "include/train_model.h"
 #include "src/common/utils.h"
 #include "src/tensor.h"
 #include "src/train/loss_kernel.h"
@@ -30,7 +32,8 @@
 #include "src/runtime/kernel/arm/fp32_grad/convolution.h"
 
 
-namespace mindspore::session {
+namespace mindspore {
+namespace lite {
 
 static size_t TSFindTensor(const std::vector<lite::Tensor *> &where, const lite::Tensor *searchParameter) {
   for (size_t i = 0; i < where.size(); i++) {
@@ -148,4 +151,17 @@ void TrainSession::Eval() {
   }
 }
 
-}  // namespace mindspore::session
+}  // namespace lite
+
+session::TrainSession *session::TrainSession::CreateSession(lite::Context *context) {
+  auto session = new lite::TrainSession();
+  auto ret = session->Init(context);
+  if (ret != mindspore::lite::RET_OK) {
+    MS_LOG(ERROR) << "init sesssion failed";
+    delete session;
+    return nullptr;
+  }
+  return session;
+}
+
+}  // namespace mindspore
