@@ -111,7 +111,7 @@ STATUS WeightFormatTransformPass::NonQuantDataFormatTrans(MetaGraphT *graph) {
       }
       status = TransFilterFormat(weightTensor.get(), curDstFormat);
       if (status == RET_OK) {
-        //          node->attr.AsConv2D()->format = schema::Format::Format_NCHW;
+	//          node->attr.AsConv2D()->format = schema::Format::Format_NCHW;
         weightTensor->format = curDstFormat;
       } else {
         MS_LOG(ERROR) << "TransFilter " << EnumNameFormat(weightTensor->format) << "To" << EnumNameFormat(curDstFormat)
@@ -127,7 +127,7 @@ STATUS WeightFormatTransformPass::NonQuantDataFormatTrans(MetaGraphT *graph) {
       }
       status = TransFilterFormat(weightTensor.get(), curDstFormat);
       if (status == RET_OK) {
-        //          node->attr.AsDepthwiseConv2D()->format = schema::Format::Format_NCHW;
+	//          node->attr.AsDepthwiseConv2D()->format = schema::Format::Format_NCHW;
         weightTensor->format = curDstFormat;
       } else {
         MS_LOG(ERROR) << "TransFilter " << EnumNameFormat(weightTensor->format) << "To" << EnumNameFormat(curDstFormat)
