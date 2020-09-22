@@ -19,7 +19,6 @@
 
 #include <vector>
 #include "src/runtime/kernel/arm/fp32/arithmetic.h"
-#include "src/runtime/opencl/opencl_runtime.h"
 #include "src/runtime/kernel/opencl/opencl_kernel.h"
 
 namespace mindspore::kernel {
@@ -27,7 +26,7 @@ namespace mindspore::kernel {
 class ArithmeticOpenCLKernel : public OpenCLKernel {
  public:
   explicit ArithmeticOpenCLKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
-                                  const std::vector<lite::Tensor *> &outputs, const lite::Context *ctx)
+                                  const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
       : OpenCLKernel(parameter, inputs, outputs) {}
   ~ArithmeticOpenCLKernel() override;
 
@@ -42,7 +41,6 @@ class ArithmeticOpenCLKernel : public OpenCLKernel {
   int InitBuffer();
 
   cl::Kernel kernel_;
-  lite::opencl::OpenCLRuntime *runtime_;
   bool element_flag_{true};
   void *weight_ptr_{nullptr};
 

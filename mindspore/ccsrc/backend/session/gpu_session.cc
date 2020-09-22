@@ -45,6 +45,7 @@
 #include "backend/optimizer/graph_kernel/composite_ops_fusion.h"
 #include "runtime/device/kernel_runtime_manager.h"
 #include "utils/ms_utils.h"
+#include "utils/config_manager.h"
 #include "common/trans.h"
 #include "utils/ms_context.h"
 #include "debug/data_dump/e2e_dump_util.h"
@@ -81,8 +82,6 @@ void GPUSession::Optimize(const std::shared_ptr<KernelGraph> &kernel_graph) {
   auto pm = std::make_shared<opt::PassManager>();
   pm->AddPass(std::make_shared<opt::AdamWeightDecayFusion>());
   pm->AddPass(std::make_shared<opt::AdamFusion>());
-  // pm->AddPass(std::make_shared<opt::ApplyMomentumWeightDecayScaleFusion>());
-  // pm->AddPass(std::make_shared<opt::ApplyMomentumScaleFusion>());
   pm->AddPass(std::make_shared<opt::ReplaceBNCastFusion>());
   pm->AddPass(std::make_shared<opt::ReplaceBNGradCastFusion>());
   pm->AddPass(std::make_shared<opt::ReplaceMomentumCastFusion>());
@@ -98,7 +97,6 @@ void GPUSession::HardwareOptimize(const std::shared_ptr<KernelGraph> &kernel_gra
   pm->AddPass(std::make_shared<opt::BatchNormReluFusion>());
   pm->AddPass(std::make_shared<opt::BatchNormReluGradFusion>());
   pm->AddPass(std::make_shared<opt::BatchNormAddReluFusion>());
-  // pm->AddPass(std::make_shared<opt::BatchNormAddReluGradFusion>());
   pm->AddPass(std::make_shared<opt::InsertFormatTransformOp>());
   pm->AddPass(std::make_shared<opt::RemoveFormatTransformPair>());
   pm->AddPass(std::make_shared<opt::RemoveRedundantFormatTransform>());
@@ -196,7 +194,9 @@ void GPUSession::LoadInputData(const std::shared_ptr<KernelGraph> &kernel_graph,
         }
       }
       if (need_sync) {
-        tensor->set_device_address(device_address);
+        if (AnfAlgo::IsParameterWeight(input_node->cast<ParameterPtr>())) {
+          tensor->set_device_address(device_address);
+        }
         MS_EXCEPTION_IF_NULL(device_address);
         if (!device_address->SyncHostToDevice(trans::GetRuntimePaddingShape(pk_node, 0),
                                               LongToSize(tensor->data().nbytes()), tensor->data_type(),
@@ -282,9 +282,7 @@ GraphId GPUSession::CompileGraph(const AnfNodePtrList &lst, const AnfNodePtrList
 
 void GPUSession::RunGraph(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs, VectorRef *outputs) {
   auto &kernel_graph = graphs_[graph_id];
-#ifdef ENABLE_DEBUGGER
   PreIterationDbg(kernel_graph);
-#endif
   // Load input data from user input
   LoadInputData(kernel_graph, inputs);
 #if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
@@ -293,18 +291,14 @@ void GPUSession::RunGraph(const GraphId &graph_id, const std::vector<tensor::Ten
 #endif
   MS_EXCEPTION_IF_NULL(kernel_graph);
   Execute(kernel_graph);
-#ifdef ENABLE_DEBUGGER
   PostLoadTensor(kernel_graph);
-#endif
   // Summary
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
   if (context_ptr->get_param<bool>(MS_CTX_ENABLE_GPU_SUMMARY)) {
     Summary(kernel_graph.get());
   }
-#ifdef ENABLE_DEBUGGER
   PostIterationDbg(kernel_graph);
-#endif
 }
 
 void GPUSession::BuildOp(const OpRunInfo &op_run_info, const GraphInfo &graph_info,
@@ -335,26 +329,16 @@ void GPUSession::RunOp(const OpRunInfo &op_run_info, const GraphInfo &graph_info
   LoadInputData(kernel_graph, input_tensors);
   Execute(kernel_graph);
   // Fetch outputs
-  if (op_run_info.value != nullptr) {
-    std::vector<tensor::TensorPtr> pre_output_tensors;
-    TensorValueToTensor(op_run_info.value, &pre_output_tensors);
-    for (auto &pre_output : pre_output_tensors) {
-      tensor::TensorPtr tensor = std::make_shared<tensor::Tensor>(pre_output->data_type(), pre_output->shape());
-      tensor->set_device_address(pre_output->device_address());
-      tensor->set_sync_status(kNoNeedSync);
-      outputs->emplace_back(tensor);
-    }
-  } else {
-    UpdateOutputs(kernel_graph, outputs, input_tensors);
-  }
+  UpdateOutputs(kernel_graph, outputs, input_tensors);
   RunOpClearMemory(kernel_graph.get());
 }
 
-#ifdef ENABLE_DEBUGGER
 void GPUSession::Dump(const std::shared_ptr<KernelGraph> &kernel_graph) const {
   if (debugger_->DebuggerBackendEnabled()) {
     MS_EXCEPTION_IF_NULL(kernel_graph);
     E2eDumpUtil::DumpData(kernel_graph.get(), debugger_.get());
+  } else {
+    DumpJsonParser::GetInstance().UpdateDumpIter();
   }
 }
 
@@ -376,6 +360,8 @@ void GPUSession::PostIterationDbg(const std::shared_ptr<KernelGraph> &kernel_gra
   // debug used for dump
   if (debugger_ && dump_enabled) {
     Dump(kernel_graph);
+  } else {
+    DumpJsonParser::GetInstance().UpdateDumpIter();
   }
   if (debugger_) {
     debugger_->PostExecute();
@@ -383,7 +369,14 @@ void GPUSession::PostIterationDbg(const std::shared_ptr<KernelGraph> &kernel_gra
 }
 
 void GPUSession::PreLoadTensor(const std::shared_ptr<KernelGraph> &kernel_graph) const {
+  // check the dump_enabled and dataset_sink_mode
   bool dump_enabled = DumpDataEnabledIteration();
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  if (dump_enabled && ConfigManager::GetInstance().dataset_mode() == DS_SINK_MODE) {
+    MS_EXCEPTION(NotSupportError) << "Don't support set dataset_sink_mode to True when using e2e_dump";
+  }
+
   if (!(debugger_ && (debugger_->debugger_enabled() || dump_enabled))) {
     return;
   }
@@ -409,7 +402,6 @@ void GPUSession::PostLoadTensor(const std::shared_ptr<KernelGraph> &kernel_graph
   TensorLoader *tensor_loader = debug_services->tensor_loader();
   tensor_loader->EmptyPrevTensor();
 }
-#endif
 }  // namespace gpu
 }  // namespace session
 }  // namespace mindspore

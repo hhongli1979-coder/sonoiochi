@@ -45,15 +45,45 @@ int ConvolutionWinogradFP16CPUKernel::WinogradFilterTransformFp16(const float16_
   int oc_block_num = UP_DIV(channel_out, oc_block);
 
   auto matrix_g_data_fp16 = reinterpret_cast<float16_t *>(malloc(input_unit_ * kernel_unit_ * sizeof(float16_t)));
+  if (matrix_g_data_fp16 == nullptr) {
+    MS_LOG(ERROR) << "malloc matrix_g_data_fp16 failed.";
+    return RET_ERROR;
+  }
   auto matrix_gt_data_fp16 = reinterpret_cast<float16_t *>(malloc(input_unit_ * kernel_unit_ * sizeof(float16_t)));
+  if (matrix_gt_data_fp16 == nullptr) {
+    free(matrix_g_data_fp16);
+    MS_LOG(ERROR) << "malloc matrix_gt_data_fp16 failed.";
+    return RET_ERROR;
+  }
   Float32ToFloat16(matrix_g, matrix_g_data_fp16, input_unit_ * kernel_unit_);
   Float32ToFloat16(matrix_gt, matrix_gt_data_fp16, input_unit_ * kernel_unit_);
 
   // trans_filter = G*g*GT (g represents weight_data)
   // separate into two steps ===> tmp = G*g ===> out = tmp * GT
   auto tmp_weight_data = reinterpret_cast<float16_t *>(malloc(kernel_unit_ * kernel_unit_ * sizeof(float16_t)));
+  if (tmp_weight_data == nullptr) {
+    free(matrix_g_data_fp16);
+    free(matrix_gt_data_fp16);
+    MS_LOG(ERROR) << "malloc tmp_weight_data failed.";
+    return RET_ERROR;
+  }
   auto tmp_data = reinterpret_cast<float16_t *>(malloc(input_unit_ * kernel_unit_ * sizeof(float16_t)));
+  if (tmp_data == nullptr) {
+    free(tmp_weight_data);
+    free(matrix_g_data_fp16);
+    free(matrix_gt_data_fp16);
+    MS_LOG(ERROR) << "malloc tmp_data failed.";
+    return RET_ERROR;
+  }
   auto trans_out_data = reinterpret_cast<float16_t *>(malloc(input_unit_ * input_unit_ * sizeof(float16_t)));
+  if (trans_out_data == nullptr) {
+    free(tmp_data);
+    free(tmp_weight_data);
+    free(matrix_g_data_fp16);
+    free(matrix_gt_data_fp16);
+    MS_LOG(ERROR) << "malloc trans_out_data failed.";
+    return RET_ERROR;
+  }
   std::vector<int> shape{input_unit_ * input_unit_, oc_block_num, ic4, C4NUM, oc_block};
   std::vector<int> strides;
   for (int i = 0; i < 4; i++) {
@@ -180,9 +210,20 @@ int ConvolutionWinogradFP16CPUKernel::InitWeightBias() {
   }
   memset(trans_weight_, 0, trans_matrix_data_size);
   auto *matrix_g = reinterpret_cast<float *>(malloc(input_unit_ * kernel_unit_ * sizeof(float)));
+  if (matrix_g == nullptr) {
+    MS_LOG(ERROR) << "malloc matrix_g failed.";
+    return RET_ERROR;
+  }
   auto matrix_gt = reinterpret_cast<float *>(malloc(input_unit_ * kernel_unit_ * sizeof(float)));
+  if (matrix_gt == nullptr) {
+    free(matrix_g);
+    MS_LOG(ERROR) << "malloc matrix_gt failed.";
+    return RET_ERROR;
+  }
   ret = MallocTransformMatrices();
   if (ret != RET_OK) {
+    free(matrix_g);
+    free(matrix_gt);
     MS_LOG(ERROR) << "Malloc transform matrices failed.";
     return ret;
   }
@@ -191,7 +232,13 @@ int ConvolutionWinogradFP16CPUKernel::InitWeightBias() {
   float matrix_at[MAX_LEN];
   float matrix_b[MAX_LEN];
   float matrix_bt[MAX_LEN];
-  CookToomFilter(matrix_a, matrix_at, matrix_b, matrix_bt, matrix_g, matrix_gt, 0.5f, output_unit_, kernel_unit_);
+  ret = CookToomFilter(matrix_a, matrix_at, matrix_b, matrix_bt, matrix_g, matrix_gt, 0.5f, output_unit_, kernel_unit_);
+  if (ret != RET_OK) {
+    free(matrix_g);
+    free(matrix_gt);
+    MS_LOG(ERROR) << "get matrix g from CookToomFilter failed.";
+    return ret;
+  }
   Float32ToFloat16(matrix_a, matrix_a_, input_unit_ * output_unit_);
   Float32ToFloat16(matrix_at, matrix_at_, input_unit_ * output_unit_);
   Float32ToFloat16(matrix_b, matrix_b_, input_unit_ * input_unit_);
@@ -203,6 +250,8 @@ int ConvolutionWinogradFP16CPUKernel::InitWeightBias() {
 
   ret = WinogradFilterTransformFp16(execute_weight_, matrix_g, matrix_gt, oc_block);
   if (ret != RET_OK) {
+    free(matrix_g);
+    free(matrix_gt);
     MS_LOG(ERROR) << "winograd filter transfrom failed.";
     return ret;
   }
@@ -210,6 +259,8 @@ int ConvolutionWinogradFP16CPUKernel::InitWeightBias() {
   // init bias
   bias_data_ = malloc(oc_block_num * oc_block * sizeof(float16_t));
   if (bias_data_ == nullptr) {
+    free(matrix_g);
+    free(matrix_gt);
     MS_LOG(ERROR) << "malloc bias_data_ failed.";
     return RET_ERROR;
   }
@@ -393,7 +444,7 @@ int ConvolutionWinogradFP16CPUKernel::Run() {
   int in_channel = conv_param_->input_channel_;
   PackNHWCToNHWC8Fp16(execute_input_, nhwc4_input_, in_batch, in_h * in_w, in_channel);
 
-  int error_code = ParallelLaunch(THREAD_POOL_DEFAULT, ConvolutionWinogradFp16Impl, this, thread_count_);
+  int error_code = ParallelLaunch(this->context_->thread_pool_, ConvolutionWinogradFp16Impl, this, thread_count_);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "conv winograd error error_code[" << error_code << "]";
     FreeTmpBuffer();

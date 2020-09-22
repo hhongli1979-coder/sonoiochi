@@ -293,6 +293,7 @@ OpParameter *PopulatePoolingParameter(const mindspore::lite::PrimitiveC *primiti
   pooling_param->pad_r_ = pooling_lite_primitive->PadRight();
   pooling_param->stride_w_ = pooling_primitive->GetStrideW();
   pooling_param->stride_h_ = pooling_primitive->GetStrideH();
+  pooling_param->avg_mode_ = pooling_primitive->GetAvgMode();
 
   auto is_global = pooling_primitive->GetGlobal();
   pooling_param->global_ = is_global;
@@ -551,6 +552,7 @@ OpParameter *PopulateReduceParameter(const mindspore::lite::PrimitiveC *primitiv
   auto reduce = reinterpret_cast<mindspore::lite::Reduce *>(const_cast<mindspore::lite::PrimitiveC *>(primitive));
   reduce_param->keep_dims_ = reduce->GetKeepDims();
   reduce_param->reduce_to_end_ = reduce->GetReduceToEnd();
+  reduce_param->coeff = reduce->GetCoeff();
   auto axisVector = reduce->GetAxes();
   if (axisVector.size() > REDUCE_MAX_AXES_NUM) {
     MS_LOG(ERROR) << "Reduce axes size " << axisVector.size() << " exceed limit " << REDUCE_MAX_AXES_NUM;
@@ -601,24 +603,24 @@ OpParameter *PopulatePadParameter(const mindspore::lite::PrimitiveC *primitive) 
   pad_param->op_parameter_.type_ = primitive->Type();
   auto pad_node = reinterpret_cast<mindspore::lite::Pad *>(const_cast<mindspore::lite::PrimitiveC *>(primitive));
   pad_param->pad_mode_ = pad_node->GetPaddingMode();
-  if (pad_param->pad_mode_ == schema::PaddingMode_CONSTANT) {
+  if (pad_param->pad_mode_ == static_cast<int>(schema::PaddingMode_CONSTANT)) {
     pad_param->constant_value_ = pad_node->GetConstantValue();
-  } else {
-    MS_LOG(ERROR) << "Invalid padding mode: " << pad_param->pad_mode_;
-    free(pad_param);
-    return nullptr;
+    auto size = pad_node->GetPaddings().size();
+    if (size > MAX_PAD_SIZE) {
+      MS_LOG(ERROR) << "Invalid padding size: " << size;
+      free(pad_param);
+      return nullptr;
+    }
+
+    for (size_t i = 0; i < MAX_PAD_SIZE - size; ++i) {
+      pad_param->paddings_[i] = 0;
+    }
+    for (size_t i = 0; i < size; i++) {
+      pad_param->paddings_[MAX_PAD_SIZE - size + i] = pad_node->GetPaddings()[i];
+    }
+    pad_param->padding_length = MAX_PAD_SIZE;
   }
 
-  auto size = pad_node->GetPaddings().size();
-  if (size > MAX_PAD_SIZE) {
-    MS_LOG(ERROR) << "Invalid padding size: " << size;
-    free(pad_param);
-    return nullptr;
-  }
-
-  for (size_t i = 0; i < size; i++) {
-    pad_param->paddings_[MAX_PAD_SIZE - size + i] = pad_node->GetPaddings()[i];
-  }
   return reinterpret_cast<OpParameter *>(pad_param);
 }
 
@@ -1534,6 +1536,11 @@ OpParameter *PopulateL2NormParameter(const mindspore::lite::PrimitiveC *primitiv
   auto axis_vec = param->GetAxis();
   l2_norm_parameter->axis_num_ = axis_vec.size();
   l2_norm_parameter->axis_ = reinterpret_cast<int *>(malloc(axis_vec.size() * sizeof(int)));
+  if (l2_norm_parameter->axis_ == nullptr) {
+    MS_LOG(ERROR) << "malloc axis_ data failed";
+    free(l2_norm_parameter);
+    return nullptr;
+  }
   for (size_t i = 0; i < axis_vec.size(); i++) {
     l2_norm_parameter->axis_[i] = axis_vec[i];
   }

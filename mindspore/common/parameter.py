@@ -47,6 +47,9 @@ class Parameter(MetaTensor):
 
     Note:
         Each parameter of Cell is represented by Parameter class.
+        A Parameter has to belong to a Cell.
+        If there is an operator in the network that requires part of the inputs to be Parameter,
+        then the Parameters as this part of the inputs are not allowed to be cast.
 
     Args:
         default_input (Union[Tensor, Initializer, Number]): Parameter data, to be set initialized.
@@ -180,7 +183,12 @@ class Parameter(MetaTensor):
 
     @property
     def inited_param(self):
-        """Get the new parameter after call the init_data."""
+        """
+        Get the new parameter after call the init_data.
+
+        Default is a None, If `self` is a Parameter with out data, after call the
+        `init_data` the initialized Parameter with data will be recorded here.
+        """
         return self._inited_param
 
 
@@ -212,16 +220,6 @@ class Parameter(MetaTensor):
         self._param_info.name = name_
 
     @property
-    def cast_type(self):
-        return self._cast_type
-
-    @cast_type.setter
-    def cast_type(self, dst_type):
-        if dst_type not in (mstype.float16, mstype.float32, None):
-            raise ValueError("The type of the name should be type of [float32, float16] or `None`.")
-        self._cast_type = dst_type
-
-    @property
     def sliced(self):
         """Get slice status of the parameter."""
         return self._sliced
@@ -232,7 +230,14 @@ class Parameter(MetaTensor):
 
     @property
     def is_init(self):
-        """Get the initialization status of the parameter."""
+        """
+        Get the initialization status of the parameter.
+
+        In GE backend, the Parameter need a "init graph" to sync the data from host to device.
+        This flag indicates whether the data as been sync to the device.
+
+        This flag only work in GE, and it will be set to False in other backend.
+        """
         return self._is_init
 
     @is_init.setter
@@ -250,7 +255,8 @@ class Parameter(MetaTensor):
         Clone the parameter.
 
         Args:
-            prefix (str): Namespace of parameter.
+            prefix (str): Namespace of parameter. The cloned Parameter name is
+                combined of prefix and current name: `f"{perfix}.{self.name}"`.
             init (Union[Tensor, str, Initializer, numbers.Number]): Initialize the shape of the parameter.
                 Default: 'same'.
 

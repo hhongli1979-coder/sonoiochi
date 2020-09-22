@@ -24,7 +24,7 @@ namespace mindspore::kernel {
 class QuantDTypeCastCPUKernel : public LiteKernel {
  public:
   QuantDTypeCastCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
-                          const std::vector<lite::Tensor *> &outputs, const lite::Context *ctx,
+                          const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx,
                           const mindspore::lite::PrimitiveC *primitive)
       : LiteKernel(parameter, inputs, outputs, ctx, primitive), thread_num_(ctx->thread_num_) {}
   ~QuantDTypeCastCPUKernel() = default;
@@ -40,6 +40,7 @@ class QuantDTypeCastCPUKernel : public LiteKernel {
   int thread_n_stride_;
   int num_unit_;
   int8_t *int8_ptr_;
+  uint8_t *uint8_ptr_ = nullptr;
   float *float32_ptr_;
   bool inverse_;
 };

@@ -103,8 +103,7 @@ def argparse_init():
     parser.add_argument("--save_checkpoint_steps", type=int, default=2500, help="Save checkpoint steps, "
                                                                                 "default is 2500.")
     parser.add_argument("--save_checkpoint_num", type=int, default=30, help="Save checkpoint numbers, default is 30.")
-    parser.add_argument("--save_checkpoint_path", type=str, default="./checkpoint/", help="Save checkpoint file path, "
-                                                                                          "default is ./checkpoint/")
+    parser.add_argument("--save_checkpoint_path", type=str, default="./", help="Save checkpoint file path")
     parser.add_argument("--data_path", type=str, default="", help="Data path, it is better to use absolute path")
     parser.add_argument("--bucket_boundaries", type=ast.literal_eval, default=[16, 32, 48, 64, 128],
                         help="sequence length for different bucket")
@@ -124,13 +123,14 @@ def run_transformer_train():
         device_num = args.device_num
         context.reset_auto_parallel_context()
         context.set_auto_parallel_context(parallel_mode=ParallelMode.DATA_PARALLEL, gradients_mean=True,
-                                          parameter_broadcast=True, device_num=device_num)
+                                          device_num=device_num)
         D.init()
         rank_id = args.device_id % device_num
         save_ckpt_path = os.path.join(args.save_checkpoint_path, 'ckpt_' + str(get_rank()) + '/')
     else:
         device_num = 1
         rank_id = 0
+        save_ckpt_path = os.path.join(args.save_checkpoint_path, 'ckpt_0/')
     dataset = create_transformer_dataset(epoch_count=1, rank_size=device_num,
                                          rank_id=rank_id, do_shuffle=args.do_shuffle,
                                          dataset_path=args.data_path,

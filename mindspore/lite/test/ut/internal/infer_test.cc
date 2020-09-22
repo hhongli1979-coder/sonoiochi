@@ -33,6 +33,7 @@ class InferTest : public mindspore::CommonTest {
 TEST_F(InferTest, TestSession) {
   Model model;
   Node node;
+  node.name_ = String("node");
   model.nodes_.push_back(&node);
 
   node.node_type_ = NodeType::NodeType_CNode;
@@ -41,13 +42,17 @@ TEST_F(InferTest, TestSession) {
   node.primitive_ = &prim;
   node.input_indices_.push_back(0);
   node.output_indices_.push_back(1);
-  ShapeVector shape = {1, 1, 1, 10};
+  ShapeVector shape(4);
+  shape[0] = 1;
+  shape[1] = 1;
+  shape[2] = 1;
+  shape[3] = 10;
   MSTensor *in = CreateTensor(kNumberTypeFloat32, shape);
   model.all_tensors_.push_back(in);
   model.input_indices_.push_back(0);
 
   MSTensor *out = CreateTensor(kNumberTypeFloat32, shape);
-  model.all_tensors_.emplace_back(out);
+  model.all_tensors_.push_back(out);
   model.output_indices_.push_back(1);
 
   LiteSession session;
@@ -64,10 +69,12 @@ TEST_F(InferTest, TestSession) {
   TensorPtrVector outvec = session.GetOutputs();
   ASSERT_EQ(outvec.size(), 1);
   for (int i = 0; i < kOutSize; ++i) {
-    std::cout << *(reinterpret_cast<float *>(outvec.at(0)->data_)+ i) << " ";
+    std::cout << *(reinterpret_cast<float *>(outvec.at(0)->data_) + i) << " ";
   }
   std::cout << "\n";
   CompareOutputData(reinterpret_cast<float *>(outvec.at(0)->data_), expect_out, kOutSize, 0.000001);
+  DestroyTensor(in);
+  DestroyTensor(out);
 }
 
 }  // namespace mindspore

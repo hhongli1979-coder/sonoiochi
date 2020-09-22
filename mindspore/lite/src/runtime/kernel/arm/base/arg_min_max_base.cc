@@ -71,9 +71,7 @@ int ArgMinMaxBaseCPUKernel::Run() {
   auto input_data = in_tensors_.at(0)->MutableData();
   auto output_data = out_tensors_.at(0)->MutableData();
 
-  auto in_tensor = in_tensors_.at(0)->shape();
-  auto shape = reinterpret_cast<int *>(malloc(in_tensor.size() * sizeof(int)));
-  memcpy(shape, in_tensor.data(), in_tensor.size() * sizeof(int));
+  auto shape = in_tensors_.at(0)->shape();
 
   auto param = reinterpret_cast<ArgMinMaxParameter *>(op_parameter_);
   MS_ASSERT(context_->allocator != nullptr);
@@ -85,7 +83,7 @@ int ArgMinMaxBaseCPUKernel::Run() {
       return RET_ERROR;
     }
   }
-  ArgMinMax(input_data, output_data, reinterpret_cast<const int *>(shape), param);
+  ArgMinMax(input_data, output_data, reinterpret_cast<const int *>(shape.data()), param);
   context_->allocator->Free(param->arg_elements_);
   param->arg_elements_ = nullptr;
   return RET_OK;
@@ -93,7 +91,7 @@ int ArgMinMaxBaseCPUKernel::Run() {
 
 kernel::LiteKernel *CpuArgMinMaxInt8KernelCreator(const std::vector<lite::Tensor *> &inputs,
                                                   const std::vector<lite::Tensor *> &outputs, OpParameter *op_parameter,
-                                                  const lite::Context *ctx, const kernel::KernelKey &desc,
+                                                  const lite::InnerContext *ctx, const kernel::KernelKey &desc,
                                                   const mindspore::lite::PrimitiveC *primitive) {
   if (op_parameter == nullptr) {
     MS_LOG(ERROR) << "Input op_parameter is nullptr!";
@@ -117,7 +115,7 @@ kernel::LiteKernel *CpuArgMinMaxInt8KernelCreator(const std::vector<lite::Tensor
 
 kernel::LiteKernel *CpuArgMinMaxFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
                                                   const std::vector<lite::Tensor *> &outputs, OpParameter *op_parameter,
-                                                  const lite::Context *ctx, const kernel::KernelKey &desc,
+                                                  const lite::InnerContext *ctx, const kernel::KernelKey &desc,
                                                   const mindspore::lite::PrimitiveC *primitive) {
   if (op_parameter == nullptr) {
     MS_LOG(ERROR) << "Input op_parameter is nullptr!";

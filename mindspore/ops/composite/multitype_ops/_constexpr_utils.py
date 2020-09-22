@@ -39,6 +39,9 @@ TENSOR_GETITEM = "tensor getitem"
 SET_ITEM_BY_ONE_TENSOR = 0
 SET_ITEM_BY_TUPLE_OF_TENSOR = 1
 
+@constexpr
+def raise_value_error(msg):
+    raise ValueError(msg)
 
 @constexpr
 def raise_index_error(msg):
@@ -68,7 +71,7 @@ def check_int_positive(arg_name, arg_value, op_name):
 
 
 @constexpr
-def check_non_negative(arg_name, arg_value, op_name):
+def check_int_non_negative(arg_name, arg_value, op_name):
     """Int type judgment."""
     if isinstance(arg_value, int):
         if arg_value >= 0:
@@ -91,20 +94,16 @@ def check_tensor_setitem_index(index, element_type=None):
     """Checks tuple index type of tensor assignment."""
     if index is None:
         raise IndexError("Tensor's index cannot be None.")
-    # eg. Tensor[Slice] = u
     if isinstance(index, slice):
         return True
-    # eg. Tensor[tuple] = u
     if isinstance(index, tuple):
         if not index:
             raise IndexError("Tensor's index cannot be empty.")
-        # eg. Tensor[tuple(Slice,...)] = u
         for item in index:
             if not isinstance(item, (slice, type(...), int)):
                 raise IndexError(
                     "Index of type '{}' is not supported yet.".format(type(item)))
         return True
-    # eg. Tensor[Tensor[dtype=bool]] = u
     if isinstance(index, mstype.tensor_type):
         if element_type is None or element_type != mstype.bool_:
             raise TypeError(

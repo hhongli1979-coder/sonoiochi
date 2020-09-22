@@ -27,6 +27,33 @@ using std::vector;
 namespace mindspore {
 namespace lite {
 namespace quant {
+bool WeightQuantizer::IsPosNum(const std::string &str) {
+  for (size_t i = 0; i < str.size(); i++) {
+    if (str.at(i) < '0' || str.at(i) > '9') {
+      return false;
+    }
+    if (str.at(i) == '0' && i == 0 && str.size() != 1) {
+      return false;
+    }
+  }
+  return true;
+}
+STATUS WeightQuantizer::WeightQuantInputCheck(const converter::Flags *config) {
+  MS_ASSERT(config != nullptr);
+  if (!WeightQuantizer::IsPosNum(config->convWeightQuantChannelThreshold)) {
+    MS_LOG(ERROR) << "convWeightQuantChannelThreshold must be valid pos num.";
+    return RET_ERROR;
+  }
+  if (!WeightQuantizer::IsPosNum(config->quantSize)) {
+    MS_LOG(ERROR) << "quantSize must be valid pos num.";
+    return RET_ERROR;
+  }
+  if (!WeightQuantizer::IsPosNum(config->bitNum) || config->bitNum != "8") {
+    MS_LOG(ERROR) << "bitNum must be valid pos num, current only support 8 bit weight quant.";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
 WeightQuantizer::WeightQuantizer(FuncGraphPtr graph, const string &weightSize,
                                  const std::string &convWeightChannelThreshold, const std::string &bitNum)
     : Quantizer(graph) {
@@ -69,13 +96,9 @@ STATUS WeightQuantizer::DoConvQuantize(const std::list<CNodePtr> &nodes) {
 
     std::vector<schema::QuantParamT> quant_params;
     primitive_c->AddInputQuantParam(quant_params);
-
-    auto op_type = (schema::PrimitiveType)primitive_c->Type();
-    bool depthwise = op_type == schema::PrimitiveType_DepthwiseConv2D ? true : false;
-
     auto status =
       QuantFilter<int8_t>(param_value, primitive_c, QuantType_WeightQuant,
-        quant_max, quant_min, bitNum, true, depthwise);
+        quant_max, quant_min, bitNum, true, false);
     if (status != RET_OK) {
       MS_LOG(ERROR) << "QuantFilter failed : " << status;
       return status;

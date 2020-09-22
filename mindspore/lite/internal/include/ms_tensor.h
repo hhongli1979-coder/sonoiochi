@@ -107,7 +107,7 @@ typedef struct MSTensor {
   TypeId data_type_;
   Format format_ = Format_NHWC;
   Category category_ = VAR;
-  ShapeVector shape_ = {};
+  ShapeVector shape_;
   size_t refCount = 0;
 
   int32_t Batch() const;
@@ -136,7 +136,16 @@ typedef struct MSTensor {
   ///
   /// \return Byte size of data in MSTensor.
   size_t Size() const;
+
+  static void *operator new(size_t sz);
+
+  static void *operator new[](size_t sz);
+
+  static void operator delete(void *ptr, size_t sz);
+
+  static void operator delete[](void *ptr, size_t sz);
 } MSTensor;
 
 MSTensor *CreateTensor(TypeId data_type, const ShapeVector &shape);
+void DestroyTensor(MSTensor *ptr);
 #endif  // MINDSPORE_LITE_INCLUDE_MS_TENSOR_H_

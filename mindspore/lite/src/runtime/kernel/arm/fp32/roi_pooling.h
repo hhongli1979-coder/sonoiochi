@@ -24,12 +24,17 @@ namespace mindspore::kernel {
 class ROIPoolingCPUKernel : public LiteKernel {
  public:
   ROIPoolingCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
-                      const std::vector<lite::Tensor *> &outputs, const lite::Context *ctx,
+                      const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx,
                       const mindspore::lite::PrimitiveC *primitive)
       : LiteKernel(parameter, inputs, outputs, ctx, primitive) {
     param_ = reinterpret_cast<ROIPoolingParameter *>(parameter);
   }
-  ~ROIPoolingCPUKernel() override = default;
+  ~ROIPoolingCPUKernel() override {
+    if (max_c_ != nullptr) {
+      free(max_c_);
+      max_c_ = nullptr;
+    }
+  };
 
   int Init() override;
   int ReSize() override;
@@ -40,6 +45,7 @@ class ROIPoolingCPUKernel : public LiteKernel {
   float *in_ptr_;
   float *out_ptr_;
   float *roi_ptr_;
+  float *max_c_ = nullptr;
   ROIPoolingParameter *param_;
 };
 }  // namespace mindspore::kernel

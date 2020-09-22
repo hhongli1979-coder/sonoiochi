@@ -4,7 +4,7 @@
  * The libraries can be downloaded manually.
  */
 def targetMindSporeInclude = "src/main/cpp/"
-def mindsporeLite_Version = "mindspore-lite-0.7.0-minddata-arm64-cpu"
+def mindsporeLite_Version = "mindspore-lite-1.0.0-minddata-arm64-cpu"
 
 def targetModelFile = "src/main/assets/model/mobilenetv2.ms"
 def mindSporeLibrary_arm64 = "src/main/cpp/${mindsporeLite_Version}.tar.gz"
@@ -14,6 +14,10 @@ def mindsporeLiteDownloadUrl = "https://download.mindspore.cn/model_zoo/official
 
 def cleantargetMindSporeInclude = "src/main/cpp"
 
+task cleanCmakeCache(type: Delete) {
+    delete '.cxx/cmake/debug'
+    delete '.cxx/cmake/release'
+}
 
 task downloadModelFile(type: DownloadUrlTask) {
     doFirst {
@@ -45,7 +49,7 @@ task cleanUnusedmindsporeFiles(type: Delete, dependsOn: ['unzipMindSporeInclude'
     }
 }
 /*
- * Using preBuild to download mindspore library, opencv library and model file.
+ * Using preBuild to download mindspore library and model file.
  * Run before gradle build.
  */
 if (file("src/main/cpp/${mindsporeLite_Version}/lib/libmindspore-lite.so").exists()){
@@ -58,6 +62,7 @@ if (file("src/main/assets/model/mobilenetv2.ms").exists()){
     downloadModelFile.enabled = false
 }
 
+preBuild.dependsOn cleanCmakeCache
 preBuild.dependsOn downloadModelFile
 preBuild.dependsOn downloadMindSporeLibrary
 preBuild.dependsOn unzipMindSporeInclude

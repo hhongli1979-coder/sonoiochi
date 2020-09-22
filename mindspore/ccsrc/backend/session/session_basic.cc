@@ -36,9 +36,9 @@
 #include "ir/anf.h"
 #include "ir/func_graph_cloner.h"
 #if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
-#include "frontend/parallel/ps/worker.h"
-#include "frontend/parallel/ps/common.h"
-#include "frontend/parallel/ps/util.h"
+#include "ps/worker.h"
+#include "ps/common.h"
+#include "ps/util.h"
 #endif
 
 namespace mindspore {
@@ -1173,6 +1173,10 @@ bool CNodeFirstInputIsPrimitive(const AnfNodePtr &node) {
 void HandleInternalOutput(const AnfNodePtr &front_node, const AnfNodePtr &backend_node,
                           const FuncGraphManagerPtr &front_func_graph_manager,
                           const std::shared_ptr<KernelGraph> &backend_graph) {
+  // When init parameter from cnode of other graphs, the cnode will not be real kernel except for tuple_getitem.
+  if (!AnfAlgo::IsRealKernel(front_node) && !AnfAlgo::CheckPrimitiveType(front_node, prim::kPrimTupleGetItem)) {
+    return;
+  }
   auto node_users = front_func_graph_manager->node_users();
   auto users = node_users[front_node];
   auto front_real_kernel_pair = AnfAlgo::VisitKernel(front_node, 0);
@@ -1205,8 +1209,8 @@ void HandleInternalOutput(const AnfNodePtr &front_node, const AnfNodePtr &backen
     }
   }
   if (internal_output) {
-    MS_LOG(INFO) << "Internal output: " << front_node->DebugString() << "To "
-                 << backend_real_kernel_pair.first->DebugString();
+    MS_LOG(INFO) << "Internal output: " << front_node->DebugString() << " To "
+                 << backend_real_kernel_pair.first->DebugString() << ", unique_target: " << unique_target;
     backend_graph->AddInternalOutput(front_node, backend_real_kernel_pair.first, backend_real_kernel_pair.second,
                                      unique_target);
   }
@@ -1380,7 +1384,7 @@ void SessionBasic::RunGraphAsync(const GraphId &graph_id, const std::vector<tens
 
 #if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
 void SessionBasic::AssignParamKey(const KernelGraphPtr &kernel_graph) {
-  if (!parallel::ps::Util::IsRoleOfWorker()) {
+  if (!ps::Util::IsRoleOfWorker()) {
     MS_LOG(INFO) << "Not parameter server mode.";
     return;
   }
@@ -1393,7 +1397,7 @@ void SessionBasic::AssignParamKey(const KernelGraphPtr &kernel_graph) {
       if (AnfAlgo::GetCNodeName(node) == kEmbeddingLookupOpName) {
         size_t embedding_table_idx = 0;
         auto embedding_table = AnfAlgo::GetInputNode(node->cast<CNodePtr>(), embedding_table_idx);
-        size_t key = parallel::ps::worker.SetParamKey(embedding_table->fullname_with_scope());
+        size_t key = ps::worker.SetParamKey(embedding_table->fullname_with_scope());
         AnfAlgo::SetNodeAttr(kAttrPsKey, MakeValue(key), node);
       } else if (AnfAlgo::GetCNodeName(node) == kPushOpName) {
         auto pull_node = FindPullNode(node, node_list);
@@ -1404,12 +1408,12 @@ void SessionBasic::AssignParamKey(const KernelGraphPtr &kernel_graph) {
         // Second input of Pull node is the trainable parameter.
         size_t parameter_index = 1;
         auto parameter_node = AnfAlgo::GetInputNode(pull_node->cast<CNodePtr>(), parameter_index);
-        size_t key = parallel::ps::worker.SetParamKey(parameter_node->fullname_with_scope());
+        size_t key = ps::worker.SetParamKey(parameter_node->fullname_with_scope());
         AnfAlgo::SetNodeAttr(kAttrPsKey, MakeValue(key), node);
         AnfAlgo::SetNodeAttr(kAttrPsKey, MakeValue(key), pull_node);
 
         std::string optimizer_name = AnfAlgo::GetNodeAttr<std::string>(node, kAttrOptimizerType);
-        parallel::ps::worker.SetKeyOptimId(key, optimizer_name);
+        ps::worker.SetKeyOptimId(key, optimizer_name);
       }
     }
   }
@@ -1417,7 +1421,7 @@ void SessionBasic::AssignParamKey(const KernelGraphPtr &kernel_graph) {
 
 void SessionBasic::InitPSParamAndOptim(const KernelGraphPtr &kernel_graph,
                                        const std::vector<tensor::TensorPtr> &inputs_const) {
-  if (!parallel::ps::Util::IsRoleOfWorker()) {
+  if (!ps::Util::IsRoleOfWorker()) {
     return;
   }
   std::vector<tensor::TensorPtr> inputs(inputs_const);
@@ -1440,7 +1444,7 @@ void SessionBasic::InitPSParamAndOptim(const KernelGraphPtr &kernel_graph,
     MS_EXCEPTION_IF_NULL(input_node);
     if (input_node->isa<Parameter>() && AnfAlgo::OutputAddrExist(input_node, 0)) {
       auto pk_node = input_node->cast<ParameterPtr>();
-      parallel::ps::worker.InitPSParamAndOptim(pk_node->fullname_with_scope(), tensor);
+      ps::worker.InitPSParamAndOptim(pk_node->fullname_with_scope(), tensor);
     }
   }
 }

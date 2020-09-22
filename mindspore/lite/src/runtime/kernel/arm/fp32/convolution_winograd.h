@@ -27,7 +27,7 @@ namespace mindspore::kernel {
 class ConvolutionWinogradCPUKernel : public ConvolutionBaseCPUKernel {
  public:
   ConvolutionWinogradCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
-                               const std::vector<lite::Tensor *> &outputs, const lite::Context *ctx,
+                               const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx,
                                const mindspore::lite::PrimitiveC *primitive, int output_unit)
       : ConvolutionBaseCPUKernel(parameter, inputs, outputs, ctx, primitive),
         output_unit_(output_unit),
@@ -87,7 +87,6 @@ class ConvolutionWinogradCPUKernel : public ConvolutionBaseCPUKernel {
   TmpBufferAddress tmp_buffer_address_list_[5];
   InputTransFunc in_func_;
   OutputTransFunc out_func_;
-  GEMM_FUNC_FP32 gemm_func_ = nullptr;
 };
 
 }  // namespace mindspore::kernel

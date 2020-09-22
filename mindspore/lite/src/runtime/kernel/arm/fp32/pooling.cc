@@ -64,7 +64,11 @@ int PoolingCPUKernel::RunImpl(int task_id) {
   if (pooling_param_->pool_mode_ == PoolMode_MaxPool) {
     MaxPooling(input_ptr, output_ptr, pooling_param_, task_id, minf, maxf);
   } else {
-    AvgPooling(input_ptr, output_ptr, pooling_param_, task_id, minf, maxf);
+    auto ret = AvgPooling(input_ptr, output_ptr, pooling_param_, task_id, minf, maxf);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "AcgPooling run failed.";
+      return ret;
+    }
   }
   return RET_OK;
 }
@@ -85,7 +89,7 @@ int PoolingCPUKernel::Run() {
     MS_LOG(ERROR) << "Prepare fail!ret: " << prepare_ret;
     return prepare_ret;
   }
-  int error_code = ParallelLaunch(THREAD_POOL_DEFAULT, PoolingImpl, this, thread_count_);
+  int error_code = ParallelLaunch(this->context_->thread_pool_, PoolingImpl, this, thread_count_);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "pooling error error_code[" << error_code << "]";
     return RET_ERROR;

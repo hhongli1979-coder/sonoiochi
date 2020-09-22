@@ -27,8 +27,8 @@ class StandardNormal(PrimitiveWithInfer):
     Generates random numbers according to the standard Normal (or Gaussian) random number distribution.
 
     Args:
-        seed (int): Random seed. Must be non-negative. Default: 0.
-        seed2 (int): Random seed2. Must be non-negative. Default: 0.
+        seed (int): Random seed, must be non-negative. Default: 0.
+        seed2 (int): Random seed2, must be non-negative. Default: 0.
 
     Inputs:
         - **shape** (tuple) - The shape of random tensor to be generated. Only constant value is allowed.
@@ -44,7 +44,7 @@ class StandardNormal(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, seed=0, seed2=0):
-        """Init StandardNormal"""
+        """Initialize StandardNormal"""
         self.init_prim_io_names(inputs=['shape'], outputs=['output'])
         validator.check_integer("seed", seed, 0, Rel.GE, self.name)
         validator.check_integer("seed2", seed2, 0, Rel.GE, self.name)
@@ -63,58 +63,50 @@ class StandardNormal(PrimitiveWithInfer):
         return out
 
 
-class Laplace(PrimitiveWithInfer):
+class StandardLaplace(PrimitiveWithInfer):
     r"""
-    Generates random numbers according to the Laplace random number distribution.
+    Generates random numbers according to the Laplace random number distribution (mean=0, lambda=1).
     It is defined as:
 
     .. math::
-        \text{f}(x;μ,λ) = \frac{1}{2λ}\exp(-\frac{|x-μ|}{λ}),
+        \text{f}(x;0,1) = \frac{1}{2}\exp(-|x|),
 
     Args:
-        seed (int): Seed data is used as entropy source for Random number engines to generate pseudo-random numbers.
-          Default: 0.
+        seed (int): Random seed. Default: 0.
+        seed2 (int): Random seed2. Default: 0.
 
     Inputs:
         - **shape** (tuple) - The shape of random tensor to be generated. Only constant value is allowed.
-        - **mean** (Tensor) - The mean μ distribution parameter, which specifies the location of the peak.
-          With float32 data type.
-        - **lambda_param** (Tensor) - The parameter used for controling the variance of this random distribution. The
-          variance of Laplace distribution is equal to twice the square of lambda_param. With float32 data type.
 
     Outputs:
-        Tensor, has the specified shape and its dtype is float32.
+        Tensor. The shape that the input 'shape' denotes. The dtype is float32.
 
     Examples:
         >>> shape = (4, 16)
-        >>> mean = Tensor(1.0, mstype.float32)
-        >>> lambda_param = Tensor(1.0, mstype.float32)
-        >>> laplace = P.Laplace(seed=2)
-        >>> output = laplace(shape, mean, lambda_param)
+        >>> stdlaplace = P.StandardLaplace(seed=2)
+        >>> output = stdlaplace(shape)
     """
 
     @prim_attr_register
-    def __init__(self, seed=0):
-        """Init Laplace"""
-        self.init_prim_io_names(inputs=['shape', 'mean', 'lambda_param'], outputs=['output'])
+    def __init__(self, seed=0, seed2=0):
+        """Initialize StandardLaplace"""
+        self.init_prim_io_names(inputs=['shape'], outputs=['output'])
         validator.check_value_type('seed', seed, [int], self.name)
+        validator.check_value_type('seed2', seed2, [int], self.name)
 
-    def __infer__(self, shape, mean, lambda_param):
+    def __infer__(self, shape):
         shape_v = shape["value"]
         if shape_v is None:
             raise ValueError(f"For {self.name}, shape must be const.")
         validator.check_value_type("shape", shape_v, [tuple], self.name)
         for i, shape_i in enumerate(shape_v):
             validator.check_integer("shape[%d]" % i, shape_i, 0, Rel.GT, self.name)
-        validator.check_tensor_type_same({"mean": mean["dtype"]}, [mstype.float32], self.name)
-        validator.check_tensor_type_same({"lambda_param": lambda_param["dtype"]}, [mstype.float32], self.name)
-        broadcast_shape = get_broadcast_shape(mean['shape'], lambda_param['shape'], self.name)
-        broadcast_shape = get_broadcast_shape(broadcast_shape, shape_v, self.name)
         out = {
-            'shape': broadcast_shape,
+            'shape': shape_v,
             'dtype': mstype.float32,
             'value': None}
         return out
+
 
 
 class Gamma(PrimitiveWithInfer):
@@ -125,18 +117,18 @@ class Gamma(PrimitiveWithInfer):
         \text{P}(x|α,β) = \frac{\exp(-x/β)}{{β^α}\cdot{\Gamma(α)}}\cdot{x^{α-1}},
 
     Args:
-        seed (int): Random seed. Must be non-negative. Default: 0.
-        seed2 (int): Random seed2. Must be non-negative. Default: 0.
+        seed (int): Random seed, must be non-negative. Default: 0.
+        seed2 (int): Random seed2, must be non-negative. Default: 0.
 
     Inputs:
         - **shape** (tuple) - The shape of random tensor to be generated. Only constant value is allowed.
-        - **alpha** (Tensor) - The α distribution parameter. It should be greater than 0.
+        - **alpha** (Tensor) - The α distribution parameter. It must be greater than 0.
           It is also known as the shape parameter with float32 data type.
-        - **beta** (Tensor) - The β distribution parameter. It should be greater than 0.
+        - **beta** (Tensor) - The β distribution parameter. It must be greater than 0.
           It is also known as the scale parameter with float32 data type.
 
     Outputs:
-        Tensor. The shape should be the broadcasted shape of Input "shape" and shapes of alpha and beta.
+        Tensor. The shape must be the broadcasted shape of Input "shape" and shapes of alpha and beta.
         The dtype is float32.
 
     Examples:
@@ -149,7 +141,7 @@ class Gamma(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, seed=0, seed2=0):
-        """Init Gamma"""
+        """Initialize Gamma"""
         self.init_prim_io_names(inputs=['shape', 'alpha', 'beta'], outputs=['output'])
         validator.check_integer("seed", seed, 0, Rel.GE, self.name)
         validator.check_integer("seed2", seed2, 0, Rel.GE, self.name)
@@ -180,16 +172,16 @@ class Poisson(PrimitiveWithInfer):
         \text{P}(i|μ) = \frac{\exp(-μ)μ^{i}}{i!},
 
     Args:
-        seed (int): Random seed. Must be non-negative. Default: 0.
-        seed2 (int): Random seed2. Must be non-negative. Default: 0.
+        seed (int): Random seed, must be non-negative. Default: 0.
+        seed2 (int): Random seed2, must be non-negative. Default: 0.
 
     Inputs:
         - **shape** (tuple) - The shape of random tensor to be generated. Only constant value is allowed.
         - **mean** (Tensor) - μ parameter the distribution was constructed with. The parameter defines mean number
-          of occurrences of the event. It should be greater than 0. With float32 data type.
+          of occurrences of the event. It must be greater than 0. With float32 data type.
 
     Outputs:
-        Tensor. Its shape should be the broadcasted shape of `shape` and the shape of `mean`.
+        Tensor. Its shape must be the broadcasted shape of `shape` and the shape of `mean`.
         The dtype is int32.
 
     Examples:
@@ -201,7 +193,7 @@ class Poisson(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, seed=0, seed2=0):
-        """Init Poisson"""
+        """Initialize Poisson"""
         self.init_prim_io_names(inputs=['shape', 'mean'], outputs=['output'])
         validator.check_integer("seed", seed, 0, Rel.GE, self.name)
         validator.check_integer("seed2", seed2, 0, Rel.GE, self.name)
@@ -231,11 +223,11 @@ class UniformInt(PrimitiveWithInfer):
         \text{P}(i|a,b) = \frac{1}{b-a+1},
 
     Note:
-        The number in tensor minval should be strictly less than maxval at any position after broadcasting.
+        The number in tensor minval must be strictly less than maxval at any position after broadcasting.
 
     Args:
-        seed (int): Random seed. Must be non-negative. Default: 0.
-        seed2 (int): Random seed2. Must be non-negative. Default: 0.
+        seed (int): Random seed, must be non-negative. Default: 0.
+        seed2 (int): Random seed2, must be non-negative. Default: 0.
 
     Inputs:
         - **shape** (tuple) - The shape of random tensor to be generated. Only constant value is allowed.
@@ -257,7 +249,7 @@ class UniformInt(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, seed=0, seed2=0):
-        """Init UniformInt"""
+        """Initialize UniformInt"""
         self.init_prim_io_names(inputs=['shape', 'minval', 'maxval'], outputs=['output'])
         validator.check_integer("seed", seed, 0, Rel.GE, self.name)
         validator.check_integer("seed2", seed2, 0, Rel.GE, self.name)
@@ -287,8 +279,8 @@ class UniformReal(PrimitiveWithInfer):
     Produces random floating-point values i, uniformly distributed to the interval [0, 1).
 
     Args:
-        seed (int): Random seed. Must be non-negative. Default: 0.
-        seed2 (int): Random seed2. Must be non-negative. Default: 0.
+        seed (int): Random seed, must be non-negative. Default: 0.
+        seed2 (int): Random seed2, must be non-negative. Default: 0.
 
     Inputs:
         - **shape** (tuple) - The shape of random tensor to be generated. Only constant value is allowed.
@@ -304,7 +296,7 @@ class UniformReal(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, seed=0, seed2=0):
-        """Init UniformReal"""
+        """Initialize UniformReal"""
         self.init_prim_io_names(inputs=['shape'], outputs=['output'])
         validator.check_integer("seed", seed, 0, Rel.GE, self.name)
         validator.check_integer("seed2", seed2, 0, Rel.GE, self.name)
@@ -333,13 +325,13 @@ class RandomChoiceWithMask(PrimitiveWithInfer):
     sample, while the mask tensor denotes which elements in the index tensor are valid.
 
     Args:
-        count (int): Number of items expected to get and the number should be greater than 0. Default: 256.
+        count (int): Number of items expected to get and the number must be greater than 0. Default: 256.
         seed (int): Random seed. Default: 0.
         seed2 (int): Random seed2. Default: 0.
 
     Inputs:
         - **input_x** (Tensor[bool]) - The input tensor.
-            The input tensor rank should be greater than or equal to 1 and less than or equal to 5.
+            The input tensor rank must be greater than or equal to 1 and less than or equal to 5.
 
     Outputs:
         Two tensors, the first one is the index tensor and the other one is the mask tensor.
@@ -355,7 +347,7 @@ class RandomChoiceWithMask(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, count=256, seed=0, seed2=0):
-        """Init RandomChoiceWithMask"""
+        """Initialize RandomChoiceWithMask"""
         validator.check_value_type("count", count, [int], self.name)
         validator.check_integer("count", count, 0, Rel.GT, self.name)
         validator.check_value_type('seed', seed, [int], self.name)
@@ -376,7 +368,7 @@ class RandomCategorical(PrimitiveWithInfer):
     Generates random samples from a given categorical distribution tensor.
 
     Args:
-        dtype (mindspore.dtype): The type of output. Its value should be one of mindspore.int16,
+        dtype (mindspore.dtype): The type of output. Its value must be one of mindspore.int16,
             mindspore.int32 and mindspore.int64. Default: mindspore.int64.
 
     Inputs:
@@ -403,7 +395,7 @@ class RandomCategorical(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, dtype=mstype.int64):
-        """Init RandomCategorical"""
+        """Initialize RandomCategorical"""
         self.dtype = dtype
 
         valid_values = (mstype.int32, mstype.int16, mstype.int64)
@@ -441,8 +433,6 @@ class Multinomial(PrimitiveWithInfer):
     Args:
         seed (int): Seed data is used as entropy source for Random number engines to generate pseudo-random numbers.
           Must be non-negative. Default: 0.
-        replacement(bool): Whether to draw with replacement or not.
-
     Inputs:
         - **input** (Tensor[float32]) - the input tensor containing the cumsum of probabilities, must be 1 or 2
             dimensions.
@@ -453,16 +443,15 @@ class Multinomial(PrimitiveWithInfer):
 
     Examples:
         >>> input = Tensor([0., 9., 4., 0.], mstype.float32)
-        >>> multinomial = P.Multinomial(replacement=True, seed=10)
+        >>> multinomial = P.Multinomial(seed=10)
         >>> output = multinomial(input, 2)
     """
 
     @prim_attr_register
-    def __init__(self, replacement=True, seed=0):
+    def __init__(self, seed=0):
         """init"""
         validator.check_value_type("seed", seed, [int], self.name)
         validator.check_integer("seed", seed, 0, Rel.GE, self.name)
-        validator.check_value_type("replacement", replacement, [bool], self.name)
         self.init_prim_io_names(inputs=['input', 'num_sample'], outputs=['output'])
 
     def __infer__(self, inputs, num_samples):

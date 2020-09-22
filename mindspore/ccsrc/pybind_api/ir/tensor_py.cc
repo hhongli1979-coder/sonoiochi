@@ -19,6 +19,7 @@
 #include <vector>
 #include <sstream>
 #include <string>
+#include <utility>
 
 #include "pybind_api/api_register.h"
 #include "abstract/abstract_value.h"
@@ -137,7 +138,7 @@ class TensorDataNumpy : public TensorData {
   ssize_t ndim() const override { return buffer_.ndim; }
 
   /// Data pointer.
-  void *data() override { return buffer_.ptr; }
+  void *data() override { return buffer_data(); }
 
   const void *const_data() const override { return buffer_.ptr; }
 
@@ -161,6 +162,9 @@ class TensorDataNumpy : public TensorData {
     py::str dummyOwner;
     return py::array(py::dtype(buffer_), buffer_.shape, buffer_.strides, buffer_.ptr, dummyOwner);
   }
+
+ private:
+  void *buffer_data() { return buffer_.ptr; }
 
   // The internal buffer.
   py::buffer_info buffer_;
@@ -451,6 +455,7 @@ REGISTER_PYBIND_DEFINE(Tensor, ([](const py::module *m) {
                                   >>> data.set_dtype(mindspore.int32)
                                   mindspore.int32
                               )mydelimiter")
+                           .def("set_cast_dtype", &Tensor::set_cast_dtype, py::arg("dtype") = nullptr)
                            .def("__str__", &Tensor::ToString)
                            .def("__repr__", &Tensor::ToStringRepr)
                            .def(py::pickle(

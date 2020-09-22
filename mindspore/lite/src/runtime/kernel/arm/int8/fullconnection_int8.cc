@@ -33,8 +33,10 @@ int FullconnectionInt8CPUKernel::Init() {
 
 int FullconnectionInt8CPUKernel::ReSize() {
   FreeTmpBuffer();
-  fc_param_->row_ = (in_tensors_[0]->shape())[0];
-  fc_param_->col_ = (in_tensors_[1]->shape())[0];
+  int row = 1;
+  for (size_t i = 0; i < out_tensors_[0]->shape().size() - 1; ++i) row *= (out_tensors_[0]->shape())[i];
+  fc_param_->row_ = row;
+  fc_param_->col_ = out_tensors_[0]->shape().back();
   fc_param_->deep_ = (in_tensors_[1]->shape())[1];
   fc_param_->row_8_ = UP_ROUND(fc_param_->row_, 8);
   fc_param_->col_8_ = UP_ROUND(fc_param_->col_, 8);
@@ -137,7 +139,7 @@ int FullconnectionInt8CPUKernel::Run() {
   auto input_ptr = reinterpret_cast<int8_t *>(in_tensors_[0]->MutableData());
   RowMajor2Row16x4MajorInt8(input_ptr, a_r4x16_ptr_, fc_param_->row_, fc_param_->deep_);
   CalcInputSums(input_ptr, fc_param_->row_, fc_param_->deep_, quant_params_.weight.zp_, input_sums_, RowMajor);
-  ParallelLaunch(THREAD_POOL_DEFAULT, FcInt8Run, this, thread_count_);
+  ParallelLaunch(this->context_->thread_pool_, FcInt8Run, this, thread_count_);
   return RET_OK;
 }
 

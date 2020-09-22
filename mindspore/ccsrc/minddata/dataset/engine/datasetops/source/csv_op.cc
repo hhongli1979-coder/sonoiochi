@@ -268,7 +268,7 @@ int CsvOp::CsvParser::CountRows(int c) {
     m = Message::MS_NORMAL;
   }
   StateDiagram::iterator it = sdl.find({cur_state_, m});
-  if (it == sd.end()) {
+  if (it == sdl.end()) {
     return -1;
   }
   cur_state_ = it->second.first;
@@ -494,6 +494,9 @@ Status CsvOp::LoadFile(const std::string &file, const int64_t start_offset, cons
   csv_parser.SetEndOffset(end_offset);
   std::ifstream ifs;
   ifs.open(file, std::ifstream::in);
+  if (!ifs.is_open()) {
+    RETURN_STATUS_UNEXPECTED("Error opening file: " + file);
+  }
   if (column_name_list_.empty()) {
     std::string tmp;
     getline(ifs, tmp);
@@ -777,8 +780,7 @@ Status CsvOp::CalculateNumRowsPerShard() {
   }
   if (all_num_rows_ == 0) {
     RETURN_STATUS_UNEXPECTED(
-      "Invalid data, no valid data matching the dataset API CsvDataset. Please check file path or CSV format "
-      "validation first.");
+      "Invalid data, no valid data matching the dataset API CsvDataset. Please check file path or CSV format.");
   }
 
   num_rows_per_shard_ = static_cast<int64_t>(std::ceil(all_num_rows_ * 1.0 / num_devices_));
@@ -790,6 +792,9 @@ int64_t CsvOp::CountTotalRows(const std::string &file) {
   CsvParser csv_parser(0, jagged_buffer_connector_, rows_per_buffer_, field_delim_, column_default_list_);
   std::ifstream ifs;
   ifs.open(file, std::ifstream::in);
+  if (!ifs.is_open()) {
+    return 0;
+  }
   if (column_name_list_.empty()) {
     std::string tmp;
     getline(ifs, tmp);

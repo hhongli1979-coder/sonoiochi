@@ -105,6 +105,7 @@ checkopts()
   ENABLE_IBVERBS="off"
   ENABLE_PYTHON="on"
   ENABLE_GPU="off"
+  ENABLE_VERBOSE="off"
 
   # Process the options
   while getopts 'drvj:c:t:hsb:a:g:p:ie:m:l:I:LRP:D:zM:V:K:swB:En:T:' opt
@@ -127,6 +128,7 @@ checkopts()
         DEBUG_MODE="off"
         ;;
       v)
+        ENABLE_VERBOSE="on"
         VERBOSE="VERBOSE=1"
         ;;
       j)
@@ -235,8 +237,8 @@ checkopts()
         ;;
       z)
         eval ARG=\$\{$OPTIND\}
-        if [[ -n $ARG && $ARG != -* ]]; then
-          OPTARG=$ARG
+        if [[ -n "$ARG" && "$ARG" != -* ]]; then
+          OPTARG="$ARG"
           check_on_off $OPTARG z
           OPTIND=$((OPTIND + 1))
         else
@@ -412,7 +414,7 @@ build_flatbuffer() {
     cd ${BASEPATH}
     FLATC="${BASEPATH}"/third_party/flatbuffers/build/flatc
     if [[ ! -f "${FLATC}" ]]; then
-        if [[ ${MSLIBS_SERVER} ]]; then
+        if [[ "${MSLIBS_SERVER}" ]]; then
             cd "${BASEPATH}"/third_party/
             rm -rf ./v1.11.0.tar.gz ./flatbuffers
             wget http://${MSLIBS_SERVER}:8081/libs/flatbuffers/v1.11.0.tar.gz
@@ -441,7 +443,7 @@ build_protobuf() {
     cd ${BASEPATH}
     PROTOC="${BASEPATH}"/third_party/protobuf/build/bin/protoc
     if [[ ! -f "${PROTOC}" ]]; then
-        if [[ ${MSLIBS_SERVER} ]]; then
+        if [[ "${MSLIBS_SERVER}" ]]; then
             cd "${BASEPATH}"/third_party/
             rm -rf ./v3.8.0.tar.gz ./protobuf
             wget http://${MSLIBS_SERVER}:8081/libs/protobuf/v3.8.0.tar.gz
@@ -468,7 +470,7 @@ build_gtest() {
 
 gene_clhpp() {
     CL_SRC_DIR="${BASEPATH}/mindspore/lite/src/runtime/kernel/opencl/cl"
-    if [ ! -d ${CL_SRC_DIR} ]; then
+    if [ ! -d "${CL_SRC_DIR}" ]; then
       return
     fi
     cd ${CL_SRC_DIR}/
@@ -477,33 +479,33 @@ gene_clhpp() {
     for file_path in "${CL_SRC_DIR}"/*
     do
         file="$(basename ${file_path})"
-        inc_file=`echo ${CL_SRC_DIR}/${file} | sed 's/$/.inc/'`
+        inc_file=$(echo ${CL_SRC_DIR}/${file} | sed 's/$/.inc/')
         sed 's/^/\"/;s/$/    \\n\" \\/' ${CL_SRC_DIR}/${file} > ${inc_file}
-        kernel_name=`echo ${file} | sed s'/.\{3\}$//'`
+        kernel_name=$(echo ${file} | sed s'/.\{3\}$//')
   sed -i "1i\static const char *${kernel_name}_source =\"\\n\" \\" ${inc_file}
         sed -i '$a\;' ${inc_file}
     done
 }
 
 gene_ocl_program() {
-    CL_SRC_DIR="${BASEPATH}/mindspore/lite/src/runtime/kernel/opencl/cl"
+    OCL_SRC_DIR="${BASEPATH}/mindspore/lite/src/runtime/kernel/opencl/cl"
     SPIRV_DIR=build/spirv
-    rm -rf ${SPIRV_DIR}
+    [ -n "${SPIRV_DIR}" ] && rm -rf ${SPIRV_DIR}
     mkdir -pv ${SPIRV_DIR}
-    if [ ! -d ${CL_SRC_DIR} ]; then
+    if [ ! -d "${OCL_SRC_DIR}" ]; then
       return
     fi
-    for file_path in "${CL_SRC_DIR}"/*
+    for file_path in "${OCL_SRC_DIR}"/*
     do
-      file="$(basename ${file_path})"
-      if [ "${file##*.}" != "cl" ]; then
+      ocl_file="$(basename ${file_path})"
+      if [ "${ocl_file##*.}" != "cl" ]; then
         continue
       fi
       clang -Xclang -finclude-default-header -cl-std=CL2.0 --target=spir64-unknown-unknown -emit-llvm \
-            -c -O0 -o ${SPIRV_DIR}/${file%.*}.bc ${CL_SRC_DIR}/${file}
+            -c -O0 -o ${SPIRV_DIR}/${ocl_file%.*}.bc ${OCL_SRC_DIR}/${ocl_file}
     done
 
-    bcs=`ls ${SPIRV_DIR}/*.bc`
+    bcs=$(ls ${SPIRV_DIR}/*.bc)
     llvm-link ${bcs} -o ${SPIRV_DIR}/program.bc
     llvm-spirv -o ${SPIRV_DIR}/program.spv ${SPIRV_DIR}/program.bc
 
@@ -539,7 +541,7 @@ build_opencv() {
 	
     fi
     if [[ ! -f "${OPENCV_BIN}" ]]; then
-        if [[ ${MSLIBS_SERVER} ]]; then
+        if [[ "${MSLIBS_SERVER}" ]]; then
 	    cd "${BASEPATH}"/third_party/
 	    rm -rf 4.2.0.tar.gz ./opencv
 	    wget http://${MSLIBS_SERVER}:8081/libs/opencv/4.2.0.tar.gz
@@ -564,7 +566,7 @@ build_jpeg_turbo() {
     fi
 
     if [[ ! -f "${JPEG_TURBO}" ]]; then
-        if [[ ${MSLIBS_SERVER} ]]; then
+        if [[ "${MSLIBS_SERVER}" ]]; then
             cd "${BASEPATH}"/third_party/
 	    rm -rf 2.0.4.tar.gz ./libjpeg-turbo
 	    wget http://${MSLIBS_SERVER}:8081/libs/jpeg_turbo/2.0.4.tar.gz
@@ -583,7 +585,7 @@ build_jpeg_turbo() {
 
 build_eigen() {
     cd ${BASEPATH}
-    if [[ ${MSLIBS_SERVER} ]]; then
+    if [[ "${MSLIBS_SERVER}" ]]; then
         cd "${BASEPATH}"/third_party/
 	rm -rf ./eigen-3.*.tar.gz ./eigen
         wget http://${MSLIBS_SERVER}:8081/libs/eigen3/eigen-3.3.7.tar.gz
@@ -617,9 +619,9 @@ build_minddata_lite_deps()
 
 build_lite()
 {
-    VERSION_MAJOR=`grep "const int ms_version_major =" mindspore/lite/include/version.h | tr -dc "[0-9]"`
-    VERSION_MINOR=`grep "const int ms_version_minor =" mindspore/lite/include/version.h | tr -dc "[0-9]"`
-    VERSION_REVISION=`grep "const int ms_version_revision =" mindspore/lite/include/version.h | tr -dc "[0-9]"`
+    VERSION_MAJOR=$(grep "const int ms_version_major =" mindspore/lite/include/version.h | tr -dc "[0-9]")
+    VERSION_MINOR=$(grep "const int ms_version_minor =" mindspore/lite/include/version.h | tr -dc "[0-9]")
+    VERSION_REVISION=$(grep "const int ms_version_revision =" mindspore/lite/include/version.h | tr -dc "[0-9]")
     echo "============ Start building MindSpore Lite ${VERSION_MAJOR}.${VERSION_MINOR}.${VERSION_REVISION} ============"
     if [ "${ENABLE_GPU}" == "on" ] && [ "${LITE_PLATFORM}" == "arm64" ]; then
       echo "start build opencl"
@@ -654,7 +656,8 @@ build_lite()
               -DBUILD_DEVICE=on -DPLATFORM_ARM64=on -DBUILD_CONVERTER=off -DENABLE_NEON=on -DENABLE_FP16="off"      \
               -DSUPPORT_GPU=${ENABLE_GPU} -DOFFLINE_COMPILE=${OPENCL_OFFLINE_COMPILE} -DBUILD_MINDDATA=${COMPILE_MINDDATA_LITE} \
               -DCMAKE_INSTALL_PREFIX=${BASEPATH}/output/tmp -DMS_VERSION_MAJOR=${VERSION_MAJOR}                           \
-              -DMS_VERSION_MINOR=${VERSION_MINOR} -DMS_VERSION_REVISION=${VERSION_REVISION} "${BASEPATH}/mindspore/lite"
+              -DMS_VERSION_MINOR=${VERSION_MINOR} -DMS_VERSION_REVISION=${VERSION_REVISION} -DENABLE_VERBOSE=${ENABLE_VERBOSE} \
+              "${BASEPATH}/mindspore/lite"
     elif [[ "${LITE_PLATFORM}" == "arm32" ]]; then
         checkndk
         cmake -DCMAKE_TOOLCHAIN_FILE="${ANDROID_NDK}/build/cmake/android.toolchain.cmake" -DANDROID_NATIVE_API_LEVEL="19"      \
@@ -663,15 +666,16 @@ build_lite()
               -DBUILD_DEVICE=on -DPLATFORM_ARM32=on -DENABLE_NEON=on -DSUPPORT_TRAIN=${SUPPORT_TRAIN} -DBUILD_CONVERTER=off    \
               -DSUPPORT_GPU=${ENABLE_GPU} -DOFFLINE_COMPILE=${OPENCL_OFFLINE_COMPILE} -DBUILD_MINDDATA=${COMPILE_MINDDATA_LITE} \
               -DCMAKE_INSTALL_PREFIX=${BASEPATH}/output/tmp -DMS_VERSION_MAJOR=${VERSION_MAJOR}                           \
-              -DMS_VERSION_MINOR=${VERSION_MINOR} -DMS_VERSION_REVISION=${VERSION_REVISION} "${BASEPATH}/mindspore/lite"
+              -DMS_VERSION_MINOR=${VERSION_MINOR} -DMS_VERSION_REVISION=${VERSION_REVISION} -DENABLE_VERBOSE=${ENABLE_VERBOSE} \
+              "${BASEPATH}/mindspore/lite"
     else
         cmake -DBUILD_DEVICE=on -DPLATFORM_ARM64=off -DBUILD_CONVERTER=${ENABLE_CONVERTER} -DSUPPORT_TRAIN=${SUPPORT_TRAIN}   \
         -DCMAKE_BUILD_TYPE=${BUILD_TYPE} -DSUPPORT_GPU=${ENABLE_GPU} -DBUILD_MINDDATA=${COMPILE_MINDDATA_LITE} \
         -DOFFLINE_COMPILE=${OPENCL_OFFLINE_COMPILE} -DCMAKE_INSTALL_PREFIX=${BASEPATH}/output/tmp  \
         -DMS_VERSION_MAJOR=${VERSION_MAJOR} -DMS_VERSION_MINOR=${VERSION_MINOR} -DMS_VERSION_REVISION=${VERSION_REVISION} \
-        "${BASEPATH}/mindspore/lite"
+        -DENABLE_VERBOSE=${ENABLE_VERBOSE} "${BASEPATH}/mindspore/lite"
     fi
-    VERBOSE=2 make -j$THREAD_NUM && make install && make package
+    make -j$THREAD_NUM && make install && make package
     COMPILE_RET=$?
 
     if [[ "${COMPILE_RET}" -ne 0 ]]; then

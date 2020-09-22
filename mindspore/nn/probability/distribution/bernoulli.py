@@ -18,7 +18,7 @@ from mindspore.ops import operations as P
 from mindspore.ops import composite as C
 from .distribution import Distribution
 from ._utils.utils import cast_to_tensor, check_prob, check_type, check_distribution_name, set_param_type
-from ._utils.custom_ops import exp_generic, log_generic, erf_generic
+from ._utils.custom_ops import exp_generic, log_generic
 
 
 class Bernoulli(Distribution):
@@ -32,7 +32,7 @@ class Bernoulli(Distribution):
         name (str): The name of the distribution. Default: 'Bernoulli'.
 
     Note:
-        `probs` should be a proper probability (0 < p < 1).
+        `probs` must be a proper probability (0 < p < 1).
         `dist_spec_args` is `probs`.
 
     Examples:
@@ -132,7 +132,6 @@ class Bernoulli(Distribution):
         # ops needed for the class
         self.exp = exp_generic
         self.log = log_generic
-        self.erf = erf_generic
         self.squeeze = P.Squeeze(0)
         self.cast = P.Cast()
         self.const = P.ScalarToArray()
@@ -223,7 +222,7 @@ class Bernoulli(Distribution):
             pmf(k) = probs0 if k = 0;
         """
         value = self._check_value(value, 'value')
-        value = self.cast(value, mstype.float32)
+        value = self.cast(value, self.parameter_type)
         probs1 = self._check_param_type(probs1)
         probs0 = 1.0 - probs1
         return self.log(probs1) * value + self.log(probs0) * (1.0 - value)
@@ -242,7 +241,7 @@ class Bernoulli(Distribution):
             cdf(k) = 1 if k >=1;
         """
         value = self._check_value(value, 'value')
-        value = self.cast(value, mstype.float32)
+        value = self.cast(value, self.parameter_type)
         value = self.floor(value)
         probs1 = self._check_param_type(probs1)
         prob_type = self.dtypeop(probs1)

@@ -52,7 +52,6 @@ Status PyFuncOp::Compute(const TensorRow &input, TensorRow *output) {
       }
       if (output_type_ != DataType::DE_UNKNOWN) {
         RETURN_IF_NOT_OK(CastOutput(ret_py_obj, output));
-
       } else {
         if (py::isinstance<py::tuple>(ret_py_obj)) {
           // In case of a n-m mapping, the return value will be a tuple of numpy arrays
@@ -60,6 +59,11 @@ Status PyFuncOp::Compute(const TensorRow &input, TensorRow *output) {
           // Iterate over two containers simultaneously for memory copy
           for (size_t i = 0; i < ret_py_tuple.size(); i++) {
             py::object ret_py_ele = ret_py_tuple[i];
+            // Object is none if pyfunc timeout
+            if (ret_py_ele.is_none()) {
+              MS_LOG(INFO) << "PyFunc execute time out";
+              goto TimeoutError;
+            }
             if (!py::isinstance<py::array>(ret_py_ele)) {
               goto ShapeMisMatch;
             }
@@ -86,6 +90,10 @@ ComputeReturn:
 
 ShapeMisMatch:
   ret = Status(StatusCode::kShapeMisMatch, "PyFunc should return a numpy array or a numpy array tuple");
+  goto ComputeReturn;
+
+TimeoutError:
+  ret = Status(StatusCode::kTimeOut, "PyFunc execute time out");
   goto ComputeReturn;
 }
 

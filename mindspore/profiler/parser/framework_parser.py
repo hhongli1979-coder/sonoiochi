@@ -18,6 +18,7 @@ import enum
 import json
 import os
 import re
+import stat
 
 from mindspore.profiler.common.exceptions.exceptions import \
     ProfilerPathErrorException, ProfilerDirNotFoundException, \
@@ -174,8 +175,8 @@ class FrameworkParser:
         output_path (str): The directory of the parsed file. Default: `./`.
     """
     _raw_data_dir = '/var/log/npu/profiling'
-    _regex_framework = r'Framework\.host\.(?P<data_type>.+)\.(?P<device_id>\d).+'
-    _regex_framework_in_data = r'Framework\.host\.(?P<data_type>.+)\.' \
+    _regex_framework = r'Framework\.(?P<data_type>.+)\.(?P<device_id>\d).+'
+    _regex_framework_in_data = r'Framework\.(?P<data_type>.+)\.' \
                                r'(?P<device_id>\d)\.(?P<profiling_id>[a-zA-Z0-9]+).+'
     _col_names = [
         'task_id', 'stream_id', 'block_dim', 'full_op_name', 'op_name',
@@ -338,6 +339,7 @@ class FrameworkParser:
                 raise ProfilerDeviceIdMismatchException()
 
             data_type = attrs.get('data_type')
+            data_type = data_type.replace("host.", "")
             if data_type.startswith('vm.'):
                 if self._backend_type and self._backend_type != 'vm':
                     raise ProfilerRawFileException('Backend type is inconsistent.')
@@ -395,6 +397,7 @@ class FrameworkParser:
                 raise ProfilerDeviceIdMismatchException()
 
             data_type = attrs.get('data_type')
+            data_type = data_type.replace("host.", "")
             if data_type.startswith('vm.'):
                 if self._backend_type and self._backend_type != 'vm':
                     raise ProfilerRawFileException('Backend type is inconsistent.')
@@ -445,6 +448,7 @@ class FrameworkParser:
     def _parse_task_files(self):
         """Parse the framework task files."""
         for path in self._framework_path['task']:
+            path = validate_and_normalize_path(path)
             with open(path, 'r') as file:
                 for task_info in file:
                     infos = task_info.strip('\n').split(' ')
@@ -488,6 +492,7 @@ class FrameworkParser:
                 value.append(key)
                 value.extend(none_list)
                 csv_writer.writerow(value)
+        os.chmod(self._save_path, stat.S_IREAD | stat.S_IWRITE)
 
     def _parse_one_row_graph_info(self, row_info):
         """
@@ -589,6 +594,7 @@ class FrameworkParser:
     def _parse_point_files(self):
         """Parse the framework point files."""
         for path in self._framework_path['point']:
+            path = validate_and_normalize_path(path)
             with open(path, 'r') as file:
                 for point_info in file:
                     infos = point_info.strip('\n').split(' ')

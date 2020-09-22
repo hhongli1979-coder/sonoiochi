@@ -57,9 +57,8 @@ class QuantStrategy {
  private:
   size_t mWeightSize;
   size_t mConvWeightQuantChannelThreshold;
-
-  static const std::array<std::string, 4> mConvTypes;
-  static const std::array<std::string, 4> mMulTypes;
+  static const std::vector<schema::PrimitiveType> conv_types;
+  static const std::vector<schema::PrimitiveType> mul_types;
 };
 
 STATUS CalQuantizationParams(schema::QuantParamT *quantParam, double mMin, double mMax, bool narrowRange, int quant_max,
@@ -125,7 +124,7 @@ STATUS QuantFilter(ParamValueLitePtr weight, std::shared_ptr<PrimitiveC> primiti
   auto dims = weight->tensor_shape();
   if (per_channel) {
     if (dims.size() != 4) {
-      MS_LOG(ERROR) << "weight dims size error: " << dims.size() << " Back to per layer.";
+      MS_LOG(INFO) << "weight dims size: " << dims.size() << " switch to per-layer quant mode.";
       per_channel = false;
     } else {
       uint32_t channels = dims[0];

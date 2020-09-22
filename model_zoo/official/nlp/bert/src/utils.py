@@ -19,6 +19,7 @@ Functional Cells used in Bert finetune and evaluation.
 
 import os
 import math
+import collections
 import numpy as np
 import mindspore.nn as nn
 from mindspore import log as logger
@@ -145,11 +146,17 @@ class LossCallBack(Callback):
         super(LossCallBack, self).__init__()
         self._dataset_size = dataset_size
     def step_end(self, run_context):
+        """
+        Print loss after each step
+        """
         cb_params = run_context.original_args()
         if self._dataset_size > 0:
             percent, epoch_num = math.modf(cb_params.cur_step_num / self._dataset_size)
+            if percent == 0:
+                percent = 1
+                epoch_num -= 1
             print("epoch: {}, current epoch percent: {}, step: {}, outputs are {}"
-                  .format(epoch_num, "%.3f" % percent, cb_params.cur_step_num, str(cb_params.net_outputs)))
+                  .format(int(epoch_num), "%.3f" % percent, cb_params.cur_step_num, str(cb_params.net_outputs)))
         else:
             print("epoch: {}, step: {}, outputs are {}".format(cb_params.cur_epoch_num, cb_params.cur_step_num,
                                                                str(cb_params.net_outputs)))
@@ -165,7 +172,6 @@ def LoadNewestCkpt(load_finetune_checkpoint_dir, steps_per_epoch, epoch_num, pre
         name_ext = os.path.splitext(filename)
         if name_ext[-1] != ".ckpt":
             continue
-        #steps_per_epoch = ds.get_dataset_size()
         if filename.find(prefix) == 0 and not filename[pre_len].isalpha():
             index = filename[pre_len:].find("-")
             if index == 0 and max_num == 0:
@@ -208,3 +214,19 @@ class BertLearningRate(LearningRateSchedule):
         else:
             lr = decay_lr
         return lr
+
+
+def convert_labels_to_index(label_list):
+    """
+    Convert label_list to indices for NER task.
+    """
+    label2id = collections.OrderedDict()
+    label2id["O"] = 0
+    prefix = ["S_", "B_", "M_", "E_"]
+    index = 0
+    for label in label_list:
+        for pre in prefix:
+            index += 1
+            sub_label = pre + label
+            label2id[sub_label] = index
+    return label2id

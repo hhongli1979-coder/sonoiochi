@@ -17,10 +17,10 @@
 import inspect
 import copy
 from mindspore.common.api import _wrap_func
-from mindspore.common._register_for_tensor import tensor_operator_registry
 from mindspore import context
 from .._c_expression import Primitive_, real_run_op, prim_type
 from . import signature as sig
+
 
 class Primitive(Primitive_):
     """
@@ -168,7 +168,7 @@ class Primitive(Primitive_):
         return type(self)(**self.init_attrs)
 
     def __repr__(self):
-        attr = ', '.join([f'{k}={self.attrs[k]}'for k in self.attrs if not k in Primitive._repr_ignore_list])
+        attr = ', '.join([f'{k}={self.attrs[k]}' for k in self.attrs if not k in Primitive._repr_ignore_list])
         info_str = f'Prim[{self.name}]'
         if attr:
             info_str += f'<{attr}>'
@@ -425,6 +425,7 @@ def prim_attr_register(fn):
     Returns:
         function, original function.
     """
+
     def deco(self, *args, **kwargs):
         if isinstance(self, PrimitiveWithInfer):
             PrimitiveWithInfer.__init__(self, self.__class__.__name__)
@@ -442,6 +443,7 @@ def prim_attr_register(fn):
             self.add_prim_attr(name, value)
             self.init_attrs[name] = value
         fn(self, *args, **kwargs)
+
     deco.decorated_func = fn
     return deco
 
@@ -470,6 +472,7 @@ def constexpr(fn=None, get_instance=True, name=None):
         >>>     return len(x)
         >>> assert tuple_len_class()(a) == 2
     """
+
     def deco(fn):
         class CompileOp(PrimitiveWithInfer):
             def __init__(self):
@@ -479,9 +482,11 @@ def constexpr(fn=None, get_instance=True, name=None):
 
             def infer_value(self, *args):
                 return fn(*args)
+
         if get_instance:
             return CompileOp()
         return CompileOp
+
     if fn is not None:
         return deco(fn)
     return deco
@@ -490,16 +495,7 @@ def constexpr(fn=None, get_instance=True, name=None):
 @_wrap_func
 def _run_op(obj, op_name, args):
     """Single op execution function supported by ge in PyNative mode."""
-    cast = tensor_operator_registry.get("cast")
-    if op_name == "Cast" or obj.update_parameter:
-        cast_args = args
-    else:
-        cast_args = list(args)
-        for idx, arg in enumerate(args):
-            cast_type = getattr(arg, "cast_type", None)
-            if cast_type:
-                cast_args[idx] = cast(arg, cast_type)
-    output = real_run_op(obj, op_name, cast_args)
+    output = real_run_op(obj, op_name, args)
     if not output:
         raise RuntimeError("Pynative run op %s failed!" % op_name)
     if len(output) == 1:

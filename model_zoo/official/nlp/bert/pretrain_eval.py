@@ -105,7 +105,7 @@ class BertPretrainEva(nn.Cell):
 
 def get_enwiki_512_dataset(batch_size=1, repeat_count=1, distribute_file=''):
     '''
-    Get enwiki seq_length=512 dataset
+    Get enwiki dataset when seq_length is 512.
     '''
     ds = de.TFRecordDataset([cfg.data_file], cfg.schema_file, columns_list=["input_ids", "input_mask", "segment_ids",
                                                                             "masked_lm_positions", "masked_lm_ids",
@@ -131,7 +131,7 @@ def bert_predict():
     '''
     devid = int(os.getenv('DEVICE_ID'))
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", device_id=devid)
-    dataset = get_enwiki_512_dataset(bert_net_cfg.batch_size, 1)
+    dataset = get_enwiki_512_dataset(cfg.batch_size, 1)
     net_for_pretraining = BertPretrainEva(bert_net_cfg)
     net_for_pretraining.set_train(False)
     param_dict = load_checkpoint(cfg.finetune_ckpt)

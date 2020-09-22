@@ -51,6 +51,8 @@ class Vector {
 
   void push_back(const T &elem);
 
+  void push_back(T &&);
+
   void pop_back();
 
   void insert(const T &elem, size_t index);
@@ -94,6 +96,8 @@ class Vector {
   void resize(size_t size);
 
   void reserve(size_t capacity);
+
+  Vector<T> &operator=(const Vector<T> &v);
 };
 
 template <typename T>

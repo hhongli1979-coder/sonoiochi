@@ -21,41 +21,60 @@ from ..primitive import constexpr
 from .multitype_ops import _constexpr_utils as const_utils
 from ...common import dtype as mstype
 from ...common import get_seed as get_global_seed
+from ...common import _truncate_seed, _update_seeds, _get_op_seed
 
 @constexpr
-def get_seed():
+def get_seed(op_seed, kernel_name):
     """
     Get the graph-level seed.
     Graph-level seed is used as a global variable, that can be used in different ops in case op-level seed is not set.
     If op-level seed is 0, use graph-level seed; if graph-level seed is also 0, the system would generate a
     random seed.
 
+    Note:
+        For each seed, either op-seed or graph-seed, a random sequence will be generated relating to this seed.
+        So, the state of the seed regarding to this op should be recorded.
+        A simple illustration should be:
+          If a random op is called twice within one program, the two results should be different:
+          print(C.uniform((1, 4), seed=1))  # generates 'A1'
+          print(C.uniform((1, 4), seed=1))  # generates 'A2'
+          If the same program runs again, it repeat the results:
+          print(C.uniform((1, 4), seed=1))  # generates 'A1'
+          print(C.uniform((1, 4), seed=1))  # generates 'A2'
+
     Returns:
         Interger. The current graph-level seed.
 
     Examples:
-        >>> C.get_seed()
+        >>> C.get_seed(seed, 'normal')
     """
     global_seed = get_global_seed()
     if global_seed is None:
-        return 0
-    return global_seed
+        global_seed = 0
+    if op_seed is None:
+        temp_seed = _get_op_seed(0, kernel_name)
+    else:
+        temp_seed = _get_op_seed(op_seed, kernel_name)
+    seeds = _truncate_seed(global_seed), _truncate_seed(temp_seed)
+    _update_seeds(op_seed, kernel_name)
+    return seeds
 
-def normal(shape, mean, stddev, seed=0):
+def normal(shape, mean, stddev, seed=None):
     """
     Generates random numbers according to the Normal (or Gaussian) random number distribution.
 
     Args:
         shape (tuple): The shape of random tensor to be generated.
         mean (Tensor): The mean μ distribution parameter, which specifies the location of the peak.
-          With float32 data type.
+          with float32 data type.
         stddev (Tensor): The deviation σ distribution parameter. It should be greater than 0.
-          With float32 data type.
-        seed (int): Seed is used as entropy source for Random number engines generating pseudo-random numbers.
-          Must be non-negative. Default: 0.
+          with float32 data type.
+        seed (int): Seed is used as entropy source for the Random number engines to generate pseudo-random numbers.
+          must be non-negative. Default: None, which will be treated as 0.
 
     Returns:
-        Tensor. The shape should be the broadcasted shape of Input "shape" and shapes of mean and stddev.
+        Tensor. The shape should be equal to the broadcasted shape between the input `shape` and shapes
+        of `mean` and `stddev`.
         The dtype is float32.
 
     Examples:
@@ -68,15 +87,52 @@ def normal(shape, mean, stddev, seed=0):
     stddev_dtype = F.dtype(stddev)
     const_utils.check_tensors_dtype_same(mean_dtype, mstype.float32, "normal")
     const_utils.check_tensors_dtype_same(stddev_dtype, mstype.float32, "normal")
-    const_utils.check_non_negative("seed", seed, "normal")
-    seed1 = get_seed()
-    seed2 = seed
+    seed1, seed2 = get_seed(seed, "normal")
+    const_utils.check_int_non_negative("seed", seed2, "normal")
     stdnormal = P.StandardNormal(seed1, seed2)
     random_normal = stdnormal(shape)
     value = random_normal * stddev + mean
     return value
 
-def uniform(shape, minval, maxval, seed=0, dtype=mstype.float32):
+def laplace(shape, mean, lambda_param, seed=None):
+    r"""
+    Generates random numbers according to the Laplace random number distribution.
+    It is defined as:
+
+    .. math::
+        \text{f}(x;μ,λ) = \frac{1}{2λ}\exp(-\frac{|x-μ|}{λ}),
+
+    Args:
+        shape (tuple): The shape of random tensor to be generated.
+        mean (Tensor): The mean μ distribution parameter, which specifies the location of the peak.
+          With float32 data type.
+        lambda_param (Tensor): The parameter used for controling the variance of this random distribution. The
+          variance of Laplace distribution is equal to twice the square of lambda_param. With float32 data type.
+        seed (int): Seed is used as entropy source for Random number engines generating pseudo-random numbers.
+          Default: None, which will be treated as 0.
+
+    Returns:
+        Tensor. The shape should be the broadcasted shape of Input "shape" and shapes of mean and lambda_param.
+        The dtype is float32.
+
+    Examples:
+        >>> shape = (4, 16)
+        >>> mean = Tensor(1.0, mstype.float32)
+        >>> lambda_param = Tensor(1.0, mstype.float32)
+        >>> output = C.laplace(shape, mean, lambda_param, seed=5)
+    """
+    mean_dtype = F.dtype(mean)
+    lambda_param_dtype = F.dtype(lambda_param)
+    const_utils.check_tensors_dtype_same(mean_dtype, mstype.float32, "laplace")
+    const_utils.check_tensors_dtype_same(lambda_param_dtype, mstype.float32, "laplace")
+    seed1, seed2 = get_seed(seed, "laplace")
+    const_utils.check_int_non_negative("seed", seed2, "laplace")
+    stdlaplace = P.StandardLaplace(seed1, seed2)
+    rnd = stdlaplace(shape)
+    value = rnd * lambda_param + mean
+    return value
+
+def uniform(shape, minval, maxval, seed=None, dtype=mstype.float32):
     """
     Generates random numbers according to the Uniform random number distribution.
 
@@ -85,20 +141,21 @@ def uniform(shape, minval, maxval, seed=0, dtype=mstype.float32):
 
     Args:
         shape (tuple): The shape of random tensor to be generated.
-        minval (Tensor): The a distribution parameter.
-          It defines the minimum possibly generated value. With int32 or float32 data type.
+        minval (Tensor): The distribution parameter `a`.
+          It defines the minimum possible generated value, with int32 or float32 data type.
           If dtype is int32, only one number is allowed.
-        maxval (Tensor): The b distribution parameter.
-          It defines the maximum possibly generated value. With int32 or float32 data type.
+        maxval (Tensor): The distribution parameter `b`.
+          It defines the maximum possible generated value, with int32 or float32 data type.
           If dtype is int32, only one number is allowed.
-        seed (int): Seed is used as entropy source for Random number engines generating pseudo-random numbers.
-          Must be non-negative. Default: 0.
+        seed (int): Seed is used as entropy source for the random number engines to generate pseudo-random numbers,
+          must be non-negative. Default: None, which will be treated as 0.
         dtype (mindspore.dtype): type of the Uniform distribution. If it is int32, it generates numbers from discrete
           uniform distribution; if it is float32, it generates numbers from continuous uniform distribution. It only
           supports these two data types. Default: mstype.float32.
 
     Returns:
-        Tensor. The shape should be the broadcasted shape of Input "shape" and shapes of minval and maxval.
+        Tensor. The shape should be equal to the broadcasted shape between the input `shape` and shapes
+        of `minval` and `maxval`.
         The dtype is designated as the input `dtype`.
 
     Examples:
@@ -119,9 +176,8 @@ def uniform(shape, minval, maxval, seed=0, dtype=mstype.float32):
     const_utils.check_valid_type(dtype, [mstype.int32, mstype.float32], 'uniform')
     const_utils.check_tensors_dtype_same(minval_dtype, dtype, "uniform")
     const_utils.check_tensors_dtype_same(maxval_dtype, dtype, "uniform")
-    const_utils.check_non_negative("seed", seed, "uniform")
-    seed1 = get_seed()
-    seed2 = seed
+    seed1, seed2 = get_seed(seed, "uniform")
+    const_utils.check_int_non_negative("seed", seed2, "uniform")
     if const_utils.is_same_type(dtype, mstype.int32):
         random_uniform = P.UniformInt(seed1, seed2)
         value = random_uniform(shape, minval, maxval)
@@ -131,19 +187,20 @@ def uniform(shape, minval, maxval, seed=0, dtype=mstype.float32):
         value = random_uniform * (maxval - minval) + minval
     return value
 
-def gamma(shape, alpha, beta, seed=0):
+def gamma(shape, alpha, beta, seed=None):
     """
     Generates random numbers according to the Gamma random number distribution.
 
     Args:
         shape (tuple): The shape of random tensor to be generated.
-        alpha (Tensor): The alpha α distribution parameter. It should be greater than 0. With float32 data type.
-        beta (Tensor): The beta β distribution parameter. It should be greater than 0. With float32 data type.
-        seed (int): Seed is used as entropy source for Random number engines generating pseudo-random numbers.
-          Must be non-negative. Default: 0.
+        alpha (Tensor): The alpha α distribution parameter. It should be greater than 0 with float32 data type.
+        beta (Tensor): The beta β distribution parameter. It should be greater than 0 with float32 data type.
+        seed (int): Seed is used as entropy source for the random number engines to generate
+          pseudo-random numbers, must be non-negative. Default: None, which will be treated as 0.
 
     Returns:
-        Tensor. The shape should be the broadcasted shape of Input "shape" and shapes of alpha and beta.
+        Tensor. The shape should be equal to the broadcasted shape between the input "shape" and shapes
+        of `alpha` and `beta`.
         The dtype is float32.
 
     Examples:
@@ -152,25 +209,24 @@ def gamma(shape, alpha, beta, seed=0):
         >>> beta = Tensor(1.0, mstype.float32)
         >>> output = C.gamma(shape, alpha, beta, seed=5)
     """
-    const_utils.check_non_negative("seed", seed, "gamma")
-    seed1 = get_seed()
-    seed2 = seed
+    seed1, seed2 = get_seed(seed, "gamma")
+    const_utils.check_int_non_negative("seed", seed2, "gamma")
     random_gamma = P.Gamma(seed1, seed2)
     value = random_gamma(shape, alpha, beta)
     return value
 
-def poisson(shape, mean, seed=0):
+def poisson(shape, mean, seed=None):
     """
     Generates random numbers according to the Poisson random number distribution.
 
     Args:
         shape (tuple): The shape of random tensor to be generated.
-        mean (Tensor): The mean μ distribution parameter. It should be greater than 0. With float32 data type.
-        seed (int): Seed is used as entropy source for Random number engines generating pseudo-random numbers.
-          Must be non-negative. Default: 0.
+        mean (Tensor): The mean μ distribution parameter. It should be greater than 0 with float32 data type.
+        seed (int): Seed is used as entropy source for the random number engines to generate pseudo-random numbers
+          and must be non-negative. Default: None, which will be treated as 0.
 
     Returns:
-        Tensor. The shape should be the broadcasted shape of Input "shape" and shapes of mean.
+        Tensor. The shape should be equal to the broadcasted shape between the input "shape" and shapes of `mean`.
         The dtype is float32.
 
     Examples:
@@ -178,9 +234,8 @@ def poisson(shape, mean, seed=0):
         >>> mean = Tensor(1.0, mstype.float32)
         >>> output = C.poisson(shape, mean, seed=5)
     """
-    const_utils.check_non_negative("seed", seed, "poisson")
-    seed1 = get_seed()
-    seed2 = seed
+    seed1, seed2 = get_seed(seed, "poisson")
+    const_utils.check_int_non_negative("seed", seed2, "poisson")
     random_poisson = P.Poisson(seed1, seed2)
     value = random_poisson(shape, mean)
     return value
@@ -188,21 +243,23 @@ def poisson(shape, mean, seed=0):
 def multinomial(inputs, num_sample, replacement=True, seed=0):
     r"""
     Returns a tensor sampled from the multinomial probability distribution located in the corresponding
-    row of tensor input.
+    row of the input tensor.
 
     Note:
         The rows of input do not need to sum to one (in which case we use the values as weights),
         but must be non-negative, finite and have a non-zero sum.
 
     Args:
-        inputs (Tensor): the input tensor containing probabilities, must be 1 or 2 dims. With float32 data type.
-        num_sample (int): number of samples to draw.
-        replacement (bool, optional): whether to draw with replacement or not, default True.
-        seed (int, optional): used as entropy source for Random number engines generating pseudo-random numbers.
-          Must be non-negative. Default: 0.
+        inputs (Tensor): The input tensor containing probabilities, must be 1 or 2 dimensions, with
+        float32 data type.
+        num_sample (int): Number of samples to draw.
+        replacement (bool, optional): Whether to draw with replacement or not, default True.
+        seed (int, optional): Seed is used as entropy source for the random number engines to generate
+        pseudo-random numbers,
+          must be non-negative. Default: 0.
 
     Outputs:
-        Tensor. have the same rows with input, each row has num_samples sampled indices.
+        Tensor, has the same rows with input. The number of sampled indices of each row is `num_samples`.
         The dtype is float32.
 
     Examples:
@@ -212,11 +269,10 @@ def multinomial(inputs, num_sample, replacement=True, seed=0):
     shape = P.Shape()
     reshape = P.Reshape()
     if inputs.dim() != 1 and inputs.dim() != 2:
-        raise ValueError("inputs dim must be 1d or 2d")
+        const_utils.raise_value_error("inputs dim must be 1d or 2d")
     if not replacement:
-        P.Multinomial(replacement=replacement, seed=seed)(inputs, num_sample)
         if shape(inputs)[-1] < num_sample:
-            raise ValueError("num_sample must be less than shape(input)[-1] without replacement")
+            const_utils.raise_value_error("num_sample must be less than shape(input)[-1] without replacement")
         n_dist = 1
         if len(shape(inputs)) > 1:
             n_dist = shape(inputs)[-2]
@@ -226,4 +282,4 @@ def multinomial(inputs, num_sample, replacement=True, seed=0):
         vals = P.RealDiv()(P.Log()(random_uniform), inputs + 1e-6)
         _, indices = P.TopK()(vals, num_sample)
         return indices
-    return P.Multinomial(replacement=replacement, seed=seed)(inputs, num_sample)
+    return P.Multinomial(seed=seed)(inputs, num_sample)

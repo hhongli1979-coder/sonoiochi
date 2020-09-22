@@ -197,6 +197,9 @@ class _AutoParallelContext:
             parameter_broadcast (bool): Parameter broadcast or not.
         """
         self.check_context_handle()
+        if parameter_broadcast is True and context.get_context("enable_ge") is False:
+            raise RuntimeError("Parameter broadcast is a developing feature. For now we suggest to"
+                               " use mindspore.common.set_seed() to share parameters among devices.")
         self._context_handle.set_parameter_broadcast(parameter_broadcast)
 
     def get_parameter_broadcast(self):
@@ -242,6 +245,10 @@ class _AutoParallelContext:
             strategy_ckpt_save_file (bool): Path to save parallel strategy checkpoint.
         """
         self.check_context_handle()
+        import os
+        dir_path = os.path.dirname(strategy_ckpt_save_file)
+        if dir_path and not os.path.exists(dir_path):
+            os.makedirs(dir_path)
         self._context_handle.set_strategy_ckpt_save_file(strategy_ckpt_save_file)
 
     def get_strategy_ckpt_save_file(self):
@@ -573,5 +580,6 @@ def _reset_auto_parallel_context():
     - strategy_ckpt_load_file: ""
     - strategy_ckpt_save_file: ""
     - enable_parallel_optimizer: False
+    - auto_parallel_search_mode: dynamic_programming
     """
     auto_parallel_context().reset()

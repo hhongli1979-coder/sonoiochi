@@ -71,14 +71,13 @@ void test_main_gather(void *input_data, void *correct_data, const std::vector<in
   sub_graph->Init();
 
   MS_LOG(INFO) << " init tensors ";
-  memcpy(inputs[0]->MutableData(), input_data, input_size);
+  memcpy(inputs[0]->data_c(), input_data, input_size);
 
   sub_graph->Run();
 
   std::cout << "==================output data================" << std::endl;
   auto *output_data = reinterpret_cast<T *>(outputs[0]->data_c());
   CommonTest::CompareOutputData<T>(output_data, static_cast<T*>(correct_data), outputs[0]->ElementsNum(), 0.0001);
-  delete pkernel;
   delete sub_graph;
 }
 TEST_F(TestGatherOpenCL, Axis1Fp32) {

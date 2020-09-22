@@ -18,9 +18,10 @@
 #include "utils/log_adapter.h"
 #include "include/errorcode.h"
 #include "src/common/graph_util.h"
+#include "include/version.h"
 
 namespace mindspore::lite {
-namespace {
+
 bool ConvertNodes(const schema::MetaGraph *meta_graph, Model *model) {
   for (size_t i = 0; i < meta_graph->nodes()->size(); ++i) {
     Model::Node *node = new (std::nothrow) Model::Node();
@@ -33,6 +34,7 @@ bool ConvertNodes(const schema::MetaGraph *meta_graph, Model *model) {
     node->primitive_ = PrimitiveC::Create(const_cast<schema::Primitive *>(src_prim));
     if (node->primitive_ == nullptr) {
       MS_LOG(ERROR) << "unpack primitive == nullptr!";
+      delete node;
       return false;
     }
     node->primitive_->SetQuantType(c_node->quantType());
@@ -65,7 +67,6 @@ bool ConvertTensors(const schema::MetaGraph *meta_graph, Model *model) {
   }
   return true;
 }
-}  // namespace
 
 Model *Model::Import(const char *model_buf, size_t size) {
   if (model_buf == nullptr) {
@@ -85,12 +86,14 @@ Model *Model::Import(const char *model_buf, size_t size) {
   model->buf = reinterpret_cast<char *>(malloc(size));
   if (model->buf == nullptr) {
     MS_LOG(ERROR) << "new inner model buf fail!";
+    delete(model);
     return nullptr;
   }
   memcpy(model->buf, model_buf, size);
   auto meta_graph = schema::GetMetaGraph(model->buf);
   if (meta_graph == nullptr) {
     MS_LOG(ERROR) << "meta_graph is nullptr!";
+    delete(model);
     return nullptr;
   }
 
@@ -100,6 +103,11 @@ Model *Model::Import(const char *model_buf, size_t size) {
   if (meta_graph->version() != nullptr) {
     model->version_ = meta_graph->version()->c_str();
   }
+
+  if (model->version_ != Version()) {
+    MS_LOG(WARNING) << "model version is " << model->version_ << ", inference version is " << Version() << " not equal";
+  }
+
   auto in_count = meta_graph->inputIndex()->size();
   for (uint32_t i = 0; i < in_count; ++i) {
     model->input_indices_.push_back(size_t(meta_graph->inputIndex()->GetAs<uint32_t>(i)));

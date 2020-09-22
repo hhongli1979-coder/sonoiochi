@@ -50,12 +50,19 @@ Dataset used: [CIFAR-10](<http://www.cs.toronto.edu/~kriz/cifar.html>)
 - Data format：binary files
   - Note：Data will be processed in src/dataset.py
 
+Dataset used can refer to paper.
+
+- Dataset size: 125G, 1250k colorful images in 1000 classes
+	- Train: 120G, 1200k images
+	- Test: 5G, 50k images
+- Data format: RGB images.
+	- Note: Data will be processed in src/dataset.py 
 
 # [Features](#contents)
 
 ## Mixed Precision
 
-The [mixed precision](https://www.mindspore.cn/tutorial/zh-CN/master/advanced_use/mixed_precision.html) training method accelerates the deep learning neural network training process by using both the single-precision and half-precision data formats, and maintains the network precision achieved by the single-precision training at the same time. Mixed precision training can accelerate the computation process, reduce memory usage, and enable a larger model or batch size to be trained on specific hardware. 
+The [mixed precision](https://www.mindspore.cn/tutorial/training/en/master/advanced_use/enable_mixed_precision.html) training method accelerates the deep learning neural network training process by using both the single-precision and half-precision data formats, and maintains the network precision achieved by the single-precision training at the same time. Mixed precision training can accelerate the computation process, reduce memory usage, and enable a larger model or batch size to be trained on specific hardware. 
 For FP16 operators, if the input data type is FP32, the backend of MindSpore will automatically handle it with reduced precision. Users could check the reduced-precision operators by enabling INFO log and then searching ‘reduce precision’.
 
 
@@ -67,8 +74,8 @@ For FP16 operators, if the input data type is FP32, the backend of MindSpore wil
 - Framework
   - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below：
-  - [MindSpore tutorials](https://www.mindspore.cn/tutorial/zh-CN/master/index.html) 
-  - [MindSpore API](https://www.mindspore.cn/api/zh-CN/master/index.html)
+  - [MindSpore Tutorials](https://www.mindspore.cn/tutorial/training/en/master/index.html)
+  - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
 
 
 
@@ -116,6 +123,7 @@ After installing MindSpore via the official website, you can start training and 
   ```
 
 
+We use CIFAR-10 dataset by default. Your can also pass `$dataset_type` to the scripts so that select different datasets. For more details, please refer the specify script.
 
 
 # [Script Description](#contents)
@@ -167,6 +175,7 @@ Parameters for both training and evaluation can be set in config.py
   'geir_filename': 'googlenet.geir' # file name of the geir model used in export.py
   ```
 
+For more configuration details, please refer the script `config.py`.
 
 ## [Training Process](#contents)
 
@@ -297,6 +306,7 @@ Parameters for both training and evaluation can be set in config.py
 
 ### Evaluation Performance 
 
+#### GoogleNet on CIFAR-10
 | Parameters                 | Ascend                                                      | GPU                    |
 | -------------------------- | ----------------------------------------------------------- | ---------------------- |
 | Model Version              | Inception V1                                                | Inception V1           |
@@ -305,7 +315,7 @@ Parameters for both training and evaluation can be set in config.py
 | MindSpore Version          | 0.7.0-alpha                                                 | 0.6.0-alpha            |
 | Dataset                    | CIFAR-10                                                    | CIFAR-10               |
 | Training Parameters        | epoch=125, steps=390, batch_size = 128, lr=0.1              | epoch=125, steps=390, batch_size=128, lr=0.1    |
-| Optimizer                  | SGD                                                         | SGD                    |
+| Optimizer                  | Momentum                                                    | Momentum               |
 | Loss Function              | Softmax Cross Entropy                                       | Softmax Cross Entropy  |
 | outputs                    | probability                                                 | probobility            |
 | Loss                       | 0.0016                                                      | 0.0016                 |
@@ -316,9 +326,29 @@ Parameters for both training and evaluation can be set in config.py
 | Model for inference        | 21.50M (.onnx file),  21.60M(.air file)                     |      | 
 | Scripts                    | [googlenet script](https://gitee.com/mindspore/mindspore/tree/r0.7/model_zoo/official/cv/googlenet) | [googlenet script](https://gitee.com/mindspore/mindspore/tree/r0.6/model_zoo/official/cv/googlenet) |
 
+#### GoogleNet on 1200k images
+| Parameters                 | Ascend                                                      |
+| -------------------------- | ----------------------------------------------------------- |
+| Model Version              | Inception V1                                                |
+| Resource                   | Ascend 910, CPU 2.60GHz, 56cores, Memory 314G               |
+| uploaded Date              | 09/20/2020 (month/day/year)                                 |
+| MindSpore Version          | 0.7.0-alpha                                                 |
+| Dataset                    | 1200k images                                                |
+| Training Parameters        | epoch=300, steps=5000, batch_size=256, lr=0.1               |
+| Optimizer                  | Momentum                                                    |
+| Loss Function              | Softmax Cross Entropy                                       |
+| outputs                    | probability                                                 |
+| Loss                       | 2.0                                                         |
+| Speed                      | 1pc: 152 ms/step;  8pcs: 171 ms/step                        |
+| Total time                 | 8pcs: 8.8 hours                                             |
+| Parameters (M)             | 13.0                                                        |
+| Checkpoint for Fine tuning | 52M (.ckpt file)                                            |
+| Scripts                    | [googlenet script](https://gitee.com/mindspore/mindspore/tree/r0.7/model_zoo/official/cv/googlenet) | 
+
 
 ### Inference Performance
 
+#### GoogleNet on CIFAR-10
 | Parameters          | Ascend                      | GPU                         |
 | ------------------- | --------------------------- | --------------------------- |
 | Model Version       | Inception V1                | Inception V1                |
@@ -331,10 +361,22 @@ Parameters for both training and evaluation can be set in config.py
 | Accuracy            | 1pc: 93.4%;  8pcs: 92.17%   | 1pc: 93%, 8pcs: 92.89%      |
 | Model for inference | 21.50M (.onnx file)         |  |
 
+#### GoogleNet on 1200k images
+| Parameters          | Ascend                      |
+| ------------------- | --------------------------- |
+| Model Version       | Inception V1                |
+| Resource            | Ascend 910                  |
+| Uploaded Date       | 09/20/2020 (month/day/year) |
+| MindSpore Version   | 0.7.0-alpha                 |
+| Dataset             | 1200k images                |
+| batch_size          | 256                         |
+| outputs             | probability                 |
+| Accuracy            | 8pcs: 71.81%                |
+
 ## [How to use](#contents)
 ### Inference
 
-If you need to use the trained model to perform inference on multiple hardware platforms, such as GPU, Ascend 910 or Ascend 310, you can refer to this [Link](https://www.mindspore.cn/tutorial/zh-CN/master/advanced_use/network_migration.html). Following the steps below, this is a simple example:
+If you need to use the trained model to perform inference on multiple hardware platforms, such as GPU, Ascend 910 or Ascend 310, you can refer to this [Link](https://www.mindspore.cn/tutorial/training/en/master/advanced_use/migrate_3rd_scripts.html). Following the steps below, this is a simple example:
 
 - Running on Ascend
 

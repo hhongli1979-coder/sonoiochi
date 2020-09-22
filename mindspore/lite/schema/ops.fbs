@@ -103,9 +103,10 @@ enum EltwiseMode : byte {
 
 enum PadMode : byte {
     NOTSET = 0,
-    SAME = 1,
+    SAME_UPPER = 1,
     VALID = 2,
-    CAFFE = 4
+    CAFFE = 4,
+    SAME_LOWER = 5
 }
 
 enum RoundMode : byte {
@@ -302,6 +303,7 @@ table Pooling {
     padRight: int;
     roundMode: RoundMode;
     activationType: ActivationType = 0;
+    avgMode: int = 0;
 }
 
 table DepthwiseConv2D {
@@ -676,6 +678,7 @@ table Reduce {
     keepDims: int;
     mode: ReduceMode;
     reduceToEnd: bool = false;
+    coeff: float = 1.0;
 }
 
 table Transpose {

@@ -50,7 +50,7 @@ void LoadActivationData(void *dst, size_t dst_size, const std::string &file_path
 
 template <typename T>
 void CompareRes(lite::Tensor *output_tensor, const std::string &standard_answer_file) {
-  auto *output_data = reinterpret_cast<T *>(output_tensor->MutableData());
+  auto *output_data = reinterpret_cast<T *>(output_tensor->data_c());
   size_t output_size = output_tensor->Size();
   auto expect_data = reinterpret_cast<T *>(mindspore::lite::ReadFile(standard_answer_file.c_str(), &output_size));
   constexpr float atol = 0.001;
@@ -70,7 +70,7 @@ void CompareRes(lite::Tensor *output_tensor, const std::string &standard_answer_
 template <typename T>
 void printf_tensor(const std::string &str, mindspore::lite::Tensor *in_data) {
   MS_LOG(INFO) << str;
-  auto input_data = reinterpret_cast<T *>(in_data->MutableData());
+  auto input_data = reinterpret_cast<T *>(in_data->data_c());
   for (int i = 0; i < in_data->ElementsNum(); ++i) {
     printf("%f ", input_data[i]);
   }
@@ -107,7 +107,7 @@ TEST_F(TestActivationOpenCL, ReluFp_dim4) {
   std::vector<lite::Tensor *> inputs{input_tensor};
   std::vector<lite::Tensor *> outputs{output_tensor};
   inputs[0]->MallocData(allocator);
-  LoadActivationData(inputs[0]->MutableData(), inputs[0]->Size(), in_file);
+  LoadActivationData(inputs[0]->data_c(), inputs[0]->Size(), in_file);
   if (enable_fp16) {
     printf_tensor<float16_t>("ReluFp16:--input data---", inputs[0]);
   } else {
@@ -157,7 +157,6 @@ TEST_F(TestActivationOpenCL, ReluFp_dim4) {
   ret = sub_graph->Init();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init sub_graph error.";
-    delete kernel;
     delete param;
     delete input_tensor;
     delete output_tensor;
@@ -167,7 +166,6 @@ TEST_F(TestActivationOpenCL, ReluFp_dim4) {
   MS_LOG(INFO) << "Run SubGraphOpenCLKernel.";
   ret = sub_graph->Run();
   if (ret != RET_OK) {
-    delete kernel;
     delete param;
     delete input_tensor;
     delete output_tensor;
@@ -182,7 +180,6 @@ TEST_F(TestActivationOpenCL, ReluFp_dim4) {
     printf_tensor<float>("ReluFp32--output data--", outputs[0]);
     CompareRes<float>(output_tensor, out_file);
   }
-  delete kernel;
   delete param;
   delete input_tensor;
   delete output_tensor;
@@ -221,7 +218,7 @@ TEST_F(TestActivationOpenCL, Relu6Fp_dim4) {
   auto allocator = ocl_runtime->GetAllocator();
   inputs[0]->MallocData(allocator);
   MS_LOG(INFO) << "Initialize input data";
-  LoadActivationData(inputs[0]->MutableData(), inputs[0]->Size(), in_file);
+  LoadActivationData(inputs[0]->data_c(), inputs[0]->Size(), in_file);
   if (enable_fp16) {
     printf_tensor<float16_t>("Relu6:FP16--input data--", inputs[0]);
   } else {
@@ -271,7 +268,6 @@ TEST_F(TestActivationOpenCL, Relu6Fp_dim4) {
   ret = sub_graph->Init();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init sub_graph error.";
-    delete kernel;
     delete param;
     delete input_tensor;
     delete output_tensor;
@@ -281,7 +277,6 @@ TEST_F(TestActivationOpenCL, Relu6Fp_dim4) {
   MS_LOG(INFO) << "Run SubGraphOpenCLKernel.";
   ret = sub_graph->Run();
   if (ret != RET_OK) {
-    delete kernel;
     delete param;
     delete input_tensor;
     delete output_tensor;
@@ -297,7 +292,6 @@ TEST_F(TestActivationOpenCL, Relu6Fp_dim4) {
     printf_tensor<float>("Relu6:FP32--output data---", outputs[0]);
     CompareRes<float>(output_tensor, out_file);
   }
-  delete kernel;
   delete param;
   delete input_tensor;
   delete output_tensor;
@@ -336,7 +330,7 @@ TEST_F(TestActivationOpenCL, SigmoidFp_dim4) {
   auto allocator = ocl_runtime->GetAllocator();
   inputs[0]->MallocData(allocator);
   MS_LOG(INFO) << "Initialize input data";
-  LoadActivationData(inputs[0]->MutableData(), inputs[0]->Size(), in_file);
+  LoadActivationData(inputs[0]->data_c(), inputs[0]->Size(), in_file);
   if (enable_fp16) {
     printf_tensor<float16_t>("Sigmoid:FP16--input data--", inputs[0]);
   } else {
@@ -386,7 +380,6 @@ TEST_F(TestActivationOpenCL, SigmoidFp_dim4) {
   ret = sub_graph->Init();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init sub_graph error.";
-    delete kernel;
     delete param;
     delete input_tensor;
     delete output_tensor;
@@ -396,7 +389,6 @@ TEST_F(TestActivationOpenCL, SigmoidFp_dim4) {
   MS_LOG(INFO) << "Run SubGraphOpenCLKernel.";
   ret = sub_graph->Run();
   if (ret != RET_OK) {
-    delete kernel;
     delete param;
     delete input_tensor;
     delete output_tensor;
@@ -412,7 +404,6 @@ TEST_F(TestActivationOpenCL, SigmoidFp_dim4) {
     printf_tensor<float>("Sigmoid:FP32--output data---", outputs[0]);
     CompareRes<float>(output_tensor, out_file);
   }
-  delete kernel;
   delete param;
   delete input_tensor;
   delete output_tensor;
@@ -451,7 +442,7 @@ TEST_F(TestActivationOpenCL, LeakyReluFp_dim4) {
   auto allocator = ocl_runtime->GetAllocator();
   inputs[0]->MallocData(allocator);
   MS_LOG(INFO) << "Initialize input data";
-  LoadActivationData(inputs[0]->MutableData(), inputs[0]->Size(), in_file);
+  LoadActivationData(inputs[0]->data_c(), inputs[0]->Size(), in_file);
   if (enable_fp16) {
     printf_tensor<float16_t>("Leaky Relu:FP16--input data--", inputs[0]);
   } else {
@@ -502,7 +493,6 @@ TEST_F(TestActivationOpenCL, LeakyReluFp_dim4) {
   ret = sub_graph->Init();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init sub_graph error.";
-    delete kernel;
     delete param;
     delete input_tensor;
     delete output_tensor;
@@ -512,7 +502,6 @@ TEST_F(TestActivationOpenCL, LeakyReluFp_dim4) {
   MS_LOG(INFO) << "Run SubGraphOpenCLKernel.";
   ret = sub_graph->Run();
   if (ret != RET_OK) {
-    delete kernel;
     delete param;
     delete input_tensor;
     delete output_tensor;
@@ -527,21 +516,19 @@ TEST_F(TestActivationOpenCL, LeakyReluFp_dim4) {
     printf_tensor<float>("Leaky Relu:FP32--output data---", outputs[0]);
     CompareRes<float>(output_tensor, out_file);
   }
-  delete kernel;
   delete param;
   delete input_tensor;
   delete output_tensor;
-  delete sub_graph;
   lite::opencl::OpenCLRuntime::DeleteInstance();
 }
 
 TEST_F(TestActivationOpenCLTanh, TanhFp_dim4) {
-  std::string in_file = "/data/local/tmp/test_data/in_tanh.bin";
-  std::string out_file = "/data/local/tmp/test_data/out_tanh.bin";
+  std::string in_file = "/data/local/tmp/test_data/in_tanhfp16.bin";
+  std::string out_file = "/data/local/tmp/test_data/out_tanhfp16.bin";
   MS_LOG(INFO) << "Tanh Begin test!";
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
   ocl_runtime->Init();
-  auto data_type = kNumberTypeFloat32;
+  auto data_type = kNumberTypeFloat16;
   ocl_runtime->SetFp16Enable(data_type == kNumberTypeFloat16);
   bool enable_fp16 = ocl_runtime->GetFp16Enable();
 
@@ -566,14 +553,14 @@ TEST_F(TestActivationOpenCLTanh, TanhFp_dim4) {
   auto allocator = ocl_runtime->GetAllocator();
   inputs[0]->MallocData(allocator);
   MS_LOG(INFO) << "Initialize input data";
-  LoadActivationData(inputs[0]->MutableData(), inputs[0]->Size(), in_file);
+  LoadActivationData(inputs[0]->data_c(), inputs[0]->Size(), in_file);
   if (enable_fp16) {
     printf_tensor<float16_t>("Tanh:FP16--input data--", inputs[0]);
   } else {
     printf_tensor<float>("Tanh:FP32--input data--", inputs[0]);
   }
 
-  auto *param = new (std::nothrow) ActivationParameter();
+  auto param = reinterpret_cast<ActivationParameter *>(malloc(sizeof(ActivationParameter)));
   if (param == nullptr) {
     MS_LOG(ERROR) << "New ActivationParameter fail.";
     delete input_tensor;
@@ -616,7 +603,6 @@ TEST_F(TestActivationOpenCLTanh, TanhFp_dim4) {
   ret = sub_graph->Init();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init sub_graph error.";
-    delete kernel;
     delete param;
     delete input_tensor;
     delete output_tensor;
@@ -626,7 +612,6 @@ TEST_F(TestActivationOpenCLTanh, TanhFp_dim4) {
   MS_LOG(INFO) << "Run SubGraphOpenCLKernel.";
   ret = sub_graph->Run();
   if (ret != RET_OK) {
-    delete kernel;
     delete param;
     delete input_tensor;
     delete output_tensor;
@@ -642,11 +627,11 @@ TEST_F(TestActivationOpenCLTanh, TanhFp_dim4) {
     printf_tensor<float>("Tanh:FP32--output data---", outputs[0]);
     CompareRes<float>(output_tensor, out_file);
   }
-  delete kernel;
-  delete param;
+  lite::opencl::OpenCLRuntime::DeleteInstance();
+  input_tensor->SetData(nullptr);
   delete input_tensor;
+  output_tensor->SetData(nullptr);
   delete output_tensor;
   delete sub_graph;
-  lite::opencl::OpenCLRuntime::DeleteInstance();
 }
 }  // namespace mindspore

@@ -68,7 +68,11 @@ int PoolingInt8CPUKernel::RunImpl(int task_id) {
       MaxPoolingOptInt8(input_data, output_data, pooling_param_, task_id);
     }
   } else {
-    AvgPoolingOptInt8(input_data, output_data, pooling_param_, task_id);
+    auto ret = AvgPoolingOptInt8(input_data, output_data, pooling_param_, task_id);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "AvgPooling run failed.";
+      return ret;
+    }
   }
   return RET_OK;
 }
@@ -89,7 +93,7 @@ int PoolingInt8CPUKernel::Run() {
     MS_LOG(ERROR) << "Prepare failed.";
     return RET_ERROR;
   }
-  int error_code = ParallelLaunch(THREAD_POOL_DEFAULT, PoolingInt8Impl, this, thread_count_);
+  int error_code = ParallelLaunch(this->context_->thread_pool_, PoolingInt8Impl, this, thread_count_);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "poolingInt8 error error_code[" << error_code << "]";
     return RET_ERROR;

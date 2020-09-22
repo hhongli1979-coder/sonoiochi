@@ -174,11 +174,9 @@ GraphId AscendSession::CompileGraph(NotNull<FuncGraphPtr> func_graph) {
   device::KernelAdjust::GetInstance().Profiling(NOT_NULL(root_graph.get()));
   // build kernel
   BuildKernel(root_graph);
-#ifdef ENABLE_DEBUGGER
   if (debugger_) {
     debugger_->PreExecute(root_graph);
   }
-#endif
   // alloc mem
   MemoryAlloc(root_graph.get());
   // generate and load task into device
@@ -249,11 +247,9 @@ void AscendSession::BuildGraph(GraphId graph_id) {
   BuildKernel(graph);
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-#ifdef ENABLE_DEBUGGER
   if (debugger_) {
     debugger_->PreExecute(graph);
   }
-#endif
   if (ms_context->get_param<bool>(MS_CTX_PRECOMPILE_ONLY)) {
     MS_LOG(INFO) << "Precompile only, stop in build kernel step";
   } else {
@@ -325,18 +321,14 @@ void AscendSession::RunGraph(const GraphId &graph_id, const std::vector<tensor::
   }
   // summary
   Summary(kernel_graph.get());
-#ifdef ENABLE_DEBUGGER
   // load tensor from device for debugger
   if (debugger_ && debugger_->debugger_enabled()) {
     LoadTensor(kernel_graph);
   }
-#endif
-#ifdef ENABLE_DEBUGGER
   // debugger post-execution processing
   if (debugger_) {
     debugger_->PostExecute();
   }
-#endif
   MS_LOG(INFO) << "Finish!";
 }
 
@@ -390,18 +382,7 @@ void AscendSession::RunOp(const OpRunInfo &op_run_info, const GraphInfo &graph_i
   // run op
   Execute(graph, false);
   // get output
-  if (op_run_info.value != nullptr) {
-    std::vector<tensor::TensorPtr> pre_output_tensors;
-    TensorValueToTensor(op_run_info.value, &pre_output_tensors);
-    for (auto &pre_output : pre_output_tensors) {
-      tensor::TensorPtr tensor = std::make_shared<tensor::Tensor>(pre_output->data_type(), pre_output->shape());
-      tensor->set_device_address(pre_output->device_address());
-      tensor->set_sync_status(kNoNeedSync);
-      outputs->emplace_back(tensor);
-    }
-  } else {
-    UpdateOutputs(graph, outputs, input_tensors);
-  }
+  UpdateOutputs(graph, outputs, input_tensors);
   RunOpMemoryClear(graph.get());
   MS_LOG(INFO) << "Run op " << op_run_info.op_name << " finish!";
 }
@@ -609,7 +590,9 @@ void AscendSession::LoadTensor(const std::shared_ptr<KernelGraph> &kernel_graph)
     auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id_);
     MS_EXCEPTION_IF_NULL(runtime_instance);
     DebugServices *debug_services = debugger_->debug_services();
+    MS_EXCEPTION_IF_NULL(debug_services);
     TensorLoader *tensor_loader = debug_services->tensor_loader();
+    MS_EXCEPTION_IF_NULL(tensor_loader);
     // TensorData will be freed up here
     tensor_loader->EmptyTensor();
     uint32_t iter_num = tensor_loader->GetIterNum();

@@ -585,11 +585,11 @@ class NormalNet(nn.Cell):
 class LaplaceNet(nn.Cell):
     def __init__(self, shape=None, seed=0):
         super(LaplaceNet, self).__init__()
-        self.laplace = P.Laplace(seed=seed)
         self.shape = shape
+        self.seed = seed
 
     def construct(self, mean, lambda_param):
-        out = self.laplace(self.shape, mean, lambda_param)
+        out = C.laplace(self.shape, mean, lambda_param, self.seed)
         return out
 
 
@@ -1394,11 +1394,6 @@ test_case_nn_ops = [
         'desc_inputs': [[2, 16], [2, 16], [2, 16], [2, 16], [16]],
         'desc_bprop': [[2, 16], [16], [16]],
         'skip': ['backward']}),
-    ('FusedBatchNorm', {
-        'block': P.FusedBatchNorm(),
-        'desc_inputs': [[128, 64, 32, 64], [64], [64], [64], [64]],
-        'desc_bprop': [[128, 64, 32, 64], [64], [64], [64], [64]],
-        'skip': []}),
     ('FusedBatchNormGrad', {
         'block': G.FusedBatchNormGrad(),
         'desc_inputs': [[128, 64, 32, 64], [128, 64, 32, 64], [64], [64], [64]],
@@ -2328,21 +2323,6 @@ test_case_other_ops = [
         'block': SummaryNet(),
         'desc_inputs': [Tensor(np.array([1.1]).astype(np.float32)),
                         Tensor(np.array([1.2]).astype(np.float32))],
-        'skip': ['backward']}),
-    ('ConfusionMulGrad_1', {
-        'block': P.ConfusionMulGrad(axis=[0], keep_dims=False),
-        'desc_inputs': [[3, 2], [3, 2], [3, 2]],
-        'desc_bprop': [[3, 2], [2]],
-        'skip': ['backward']}),
-    ('ConfusionMulGrad_2', {
-        'block': P.ConfusionMulGrad(axis=[0], keep_dims=True),
-        'desc_inputs': [[3, 2], [3, 2], [3, 2]],
-        'desc_bprop': [[3, 2], [1, 2]],
-        'skip': ['backward']}),
-    ('ConfusionMulGrad_3', {
-        'block': P.ConfusionMulGrad(axis=(), keep_dims=True),
-        'desc_inputs': [[2, 3, 4], [2, 3, 4], [2, 3, 4]],
-        'desc_bprop': [[2, 3, 4], [1, 1, 1]],
         'skip': ['backward']}),
     ('HistogramSummary', {
         'block': HistogramSummaryNet(),

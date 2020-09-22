@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_INCLUDE_MODEL_H
-#define MINDSPORE_LITE_INCLUDE_MODEL_H
+#ifndef MINDSPORE_LITE_INCLUDE_MODEL_H_
+#define MINDSPORE_LITE_INCLUDE_MODEL_H_
 #include <vector>
 #include "include/lite_utils.h"
 
@@ -46,14 +46,14 @@ struct Model {
   static Model *Import(const char *model_buf, size_t size);
 
   /// \brief Free meta graph temporary buffer
-  void Free();
+  virtual void Free();
 
-  /// \brief Free all temporay buffer
+  /// \brief Free all temporay buffer.EG: nodes in the model.
   void Destroy();
 
   /// \brief Model destruct, free all memory
-  ~Model();
+  virtual ~Model();
 };
 }  // namespace mindspore::lite
 
-#endif  // MINDSPORE_LITE_INCLUDE_MODEL_H
+#endif  // MINDSPORE_LITE_INCLUDE_MODEL_H_
