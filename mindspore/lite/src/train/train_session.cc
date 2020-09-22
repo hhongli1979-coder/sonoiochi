@@ -64,7 +64,7 @@ int TrainSession::CompileGraph(lite::Model *model) {
   }
 
   ReplaceOps();
-  auto ret = LiteSession::CompileGraph(model);
+  auto ret = lite::LiteSession::CompileGraph(model);
   orig_output_map_ = output_node_map_;
   orig_output_tensor_map_ = output_tensor_map_;
   return ret;
@@ -82,7 +82,7 @@ int TrainSession::RunGraph(const session::KernelCallBack &before, const session:
   this->outputs_.clear();
   for (auto ms_tensors : output_node_map_)
     for (auto ms_tensor : ms_tensors.second) this->outputs_.push_back((dynamic_cast<lite::Tensor *>(ms_tensor)));
-  if (train_mode_) return LiteSession::RunGraph(before, after);
+  if (train_mode_) return lite::LiteSession::RunGraph(before, after);
 
   // object is expected to run only inference part of graph
   // prepare a list of kernels till the loss function -- temporary solution

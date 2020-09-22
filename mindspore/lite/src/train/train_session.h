@@ -24,13 +24,19 @@
 #include "src/lite_session.h"
 
 
-//        +-------------------------------+
-//        |     session::LiteSession      |
-//        +--------+------------+---------+
-//                       
-//                         
-session::TrainSession   lite::LiteSession 
-                lite::TrainSession
+//                 Inheritance Diagram
+//
+//            +-------------------------------+
+//            |     session::LiteSession      |
+//            +--------+------------+---------+
+//                    /              \
+// +-----------------+-----+  +-------+------------+
+// | session::TrainSession |  | lite::LiteSession  |
+// +-----------------+-----+  +-------+------------+
+//                    \              /
+//            +--------+------------+---------+
+//            |       lite::TrainSession      |
+//            +-------------------------------+
 
 namespace mindspore {
 namespace lite {
@@ -44,7 +50,7 @@ class TrainSession : virtual public session::TrainSession, virtual public lite::
                const session::KernelCallBack &after = nullptr) override;
 
   int CompileGraph(lite::Model *model) override;
-  virtual void* ExportToBuf(char* buf, size_t* len) const;
+  void* ExportToBuf(char* buf, size_t* len) const override;
 
   void Train() override;
   void Eval() override;
