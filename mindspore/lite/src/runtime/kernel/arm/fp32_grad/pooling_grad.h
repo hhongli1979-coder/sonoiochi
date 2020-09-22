@@ -41,7 +41,6 @@ class PoolingGradCPUKernel : public LiteKernel {
   int DoActivation(int task_id);
 
  private:
-  uint8_t data_shape_{0};
 };
 
 }  // namespace mindspore::kernel
