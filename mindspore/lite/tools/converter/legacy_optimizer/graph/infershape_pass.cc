@@ -16,7 +16,7 @@
 
 #include "tools/converter/legacy_optimizer/graph/infershape_pass.h"
 #include <vector>
-#include "utils/log_adapter.h"
+#include "src/common/log_adapter.h"
 #include "include/errorcode.h"
 #include "src/tensor.h"
 #include "src/ops/primitive_c.h"

@@ -16,7 +16,7 @@
 
 #include "tools/common/storage.h"
 #include "flatbuffers/flatbuffers.h"
-#include "utils/log_adapter.h"
+#include "src/common/log_adapter.h"
 #include "src/common/file_utils.h"
 
 namespace mindspore {

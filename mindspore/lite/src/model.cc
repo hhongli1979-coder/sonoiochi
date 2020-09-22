@@ -15,7 +15,7 @@
  */
 #include "src/ops/primitive_c.h"
 #include "include/model.h"
-#include "utils/log_adapter.h"
+#include "src/common/log_adapter.h"
 #include "include/errorcode.h"
 #include "src/common/graph_util.h"
 #include "include/version.h"
