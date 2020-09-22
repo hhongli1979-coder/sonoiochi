@@ -23,20 +23,21 @@
 #include "include/train_model.h"
 #include "src/lite_session.h"
 
+/*
+                 Inheritance Diagram
 
-//                 Inheritance Diagram
-//
-//            +-------------------------------+
-//            |     session::LiteSession      |
-//            +--------+------------+---------+
-//                    /              \
-// +-----------------+-----+  +-------+------------+
-// | session::TrainSession |  | lite::LiteSession  |
-// +-----------------+-----+  +-------+------------+
-//                    \              /
-//            +--------+------------+---------+
-//            |       lite::TrainSession      |
-//            +-------------------------------+
+            +-------------------------------+
+            |     session::LiteSession      |
+            +--------+------------+---------+
+                    /              \
+ +-----------------+-----+  +-------+------------+
+ | session::TrainSession |  | lite::LiteSession  |
+ +-----------------+-----+  +-------+------------+
+                    \              /
+            +--------+------------+---------+
+            |       lite::TrainSession      |
+            +-------------------------------+
+*/
 
 namespace mindspore {
 namespace lite {

@@ -572,7 +572,7 @@ TEST_F(NetworkTest, lenetnet) {
                                         mindspore::schema::PrimitiveType_DepthwiseConv2D};
   auto regb1 = reg->GetCreator(desc1);
   auto regb2 = reg->GetCreator(desc2);
-  ASSERT_NE(regb1, mindspore::kernel::CpuConvTrainFp32KernelCreator);
+  ASSERT_EQ(regb1 == mindspore::kernel::CpuConvTrainFp32KernelCreator, false);
 
   auto session = session::TrainSession::CreateSession(context);
   ASSERT_NE(session, nullptr);
@@ -583,7 +583,7 @@ TEST_F(NetworkTest, lenetnet) {
   auto rega2 = reg->GetCreator(desc2);
   ASSERT_EQ(regb1, rega1);
   ASSERT_EQ(regb2, rega2);
-  ASSERT_NE(rega1, mindspore::kernel::CpuConvTrainFp32KernelCreator);
+  ASSERT_EQ(rega1 == mindspore::kernel::CpuConvTrainFp32KernelCreator, false);
   session->Eval();
 
   std::string in = "./test_data/nets/x_lenet.bin";
