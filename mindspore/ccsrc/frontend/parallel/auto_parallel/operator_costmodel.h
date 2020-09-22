@@ -208,6 +208,31 @@ using ConcatCostPtr = std::shared_ptr<ConcatCost>;
 using BroadcastToCost = SoftmaxCost;
 using BroadcastToCostPtr = std::shared_ptr<BroadcastToCost>;
 
+class TopKCost : public OperatorCost {
+ public:
+  explicit TopKCost(bool is_inputs_related) : OperatorCost(is_inputs_related) {}
+  TopKCost() : OperatorCost(false) {}
+  ~TopKCost() override = default;
+
+  double GetCommCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &outputs,
+                     int32_t stage_id) const override {
+    return GetForwardCommCost(inputs, outputs, stage_id) + GetBackwardCommCost(inputs, outputs, stage_id);
+  }
+  double GetForwardCommCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &outputs,
+                            int32_t stage_id) const override;
+  double GetBackwardCommCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &outputs,
+                             int32_t stage_id) const override;
+  double GetComputationCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &outputs,
+                            int32_t stage_id) const override {
+    return GetForwardComputationCost(inputs, outputs, stage_id) + GetBackwardComputationCost(inputs, outputs, stage_id);
+  }
+  double GetForwardComputationCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &outputs,
+                                   int32_t stage_id) const override;
+  double GetBackwardComputationCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &outputs,
+                                    int32_t) const override;
+};
+using TopKCostPtr = std::shared_ptr<TopKCost>;
+
 class TmpIdentityCost : public OperatorCost {
  public:
   explicit TmpIdentityCost(bool is_inputs_related) : OperatorCost(is_inputs_related) {}
