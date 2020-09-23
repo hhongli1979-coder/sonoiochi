@@ -26,7 +26,6 @@
 #include "mindspore/lite/include/train_model.h"
 #include "common/common_test.h"
 #include "include/train_session.h"
-// #include "include/lite_session.h"
 #include "include/context.h"
 #include "include/errorcode.h"
 #include "utils/log_adapter.h"
@@ -40,6 +39,9 @@ class NetworkTest : public mindspore::CommonTest {
  public:
   NetworkTest() {}
 };
+
+int32_t runNet(mindspore::session::LiteSession *session, const std::string &in, const std::string &out,
+               const char *tensor_name, bool debug = false);
 
 //             INPUT(0)
 //                V
@@ -470,7 +472,7 @@ int32_t fileIterator(mindspore::session::TrainSession *session, const std::strin
 void replaceExt(const std::string &src, std::string *dst) { *dst = src.substr(0, src.find_last_of('.')) + ".emb"; }
 
 int32_t runNet(mindspore::session::LiteSession *session, const std::string &in, const std::string &out,
-               const char *tensor_name) {
+               const char *tensor_name, bool debug) {
   // setup input
   auto inputs = session->GetInputs();
   auto inTensor = inputs.at(0);
@@ -489,6 +491,13 @@ int32_t runNet(mindspore::session::LiteSession *session, const std::string &in, 
   auto output = session->GetOutputByTensorName(tensor_name);
   if (output != nullptr) {
     float *output_data = reinterpret_cast<float *>(output->MutableData());
+    if (debug) {
+      std::cout << "==============Output===========================" << std::endl;
+      for (int i = 0; i < 10; i++) { std::cout << output_data[i] << ", "; }
+      std::cout << std::endl;
+      return lite::RET_OK;
+    }
+
     return mindspore::lite::CompareRelativeOutput(output_data, out);
   }
   return lite::RET_ERROR;
@@ -515,7 +524,7 @@ TEST_F(NetworkTest, efficient_net) {
 
   std::string in = "./test_data/nets/effNet_input_x_1_3_224_224.bin";
   std::string out = "./test_data/nets/effNet_output_y_1_1000.bin";
-  auto res = runNet(session, in, out, "631");
+  auto res = runNet(session, in, out, "846");
 
   ASSERT_EQ(res, 0);
   delete session;
@@ -527,7 +536,7 @@ TEST_F(NetworkTest, EfficientNetTrain) {
   char *buf = nullptr;
   size_t net_size = 0;
 
-  std::string net = "./test_data/nets/effnetb0_fwd_nofuse.ms";
+  std::string net = "./test_data/nets/efficientnet_b0_train_10c.ms";
   ReadFile(net.c_str(), &net_size, &buf);
   auto model = lite::TrainModel::Import(buf, net_size);
   delete[] buf;
@@ -542,15 +551,55 @@ TEST_F(NetworkTest, EfficientNetTrain) {
   ASSERT_EQ(lite::RET_OK, ret);
   session->Eval();
 
-  std::string in = "./test_data/nets/effNet_input_x_1_3_224_224.bin";
-  std::string out = "./test_data/nets/effNet_output_y_1_1000.bin";
-  auto res = runNet(session, in, out, "846");
+  std::string in = "./test_data/nets/effnet_train_input_x_32_3_224_224.bin";
+  std::string out = "./test_data/nets/effnet_train_label_32.bin";
+  // auto res = runNet(session, in, out, "850", true);
 
-  ASSERT_EQ(res, 0);
+  session->Train();
+  auto inputs = session->GetInputs();
+  // ASSERT_EQ(inputs.size(), 2);
+  auto inTensor = inputs.at(0);
+  ASSERT_NE(nullptr, inTensor);
+  auto data = inTensor->MutableData();
+  //===================================================
+  buf = nullptr;
+  size_t input_size;
+  std::string input_path = "./test_data/nets/effnet_train_input_x_32_3_224_224.bin";
+  ReadFile(input_path.c_str(), &input_size, &buf);
+  ASSERT_NE(nullptr, buf);
+  // auto input_data = reinterpret_cast<float *>(buf);
+  memcpy(data, buf, input_size);
+  delete[] buf;
+
+  char* label_buf = nullptr;
+  size_t label_size;
+  std::string label = "./test_data/nets/effnet_train_label_32.bin";
+  ReadFile(label.c_str(), &label_size, &label_buf);
+  ASSERT_NE(nullptr, label_buf);
+  // auto input_labels = reinterpret_cast<int *>(label_buf);
+
+  auto labelTensor = inputs.at(1);
+  ASSERT_NE(nullptr, labelTensor);
+  auto labels = reinterpret_cast<int *>(labelTensor->MutableData());
+  memcpy(labels, label_buf, label_size);
+  // for (int i = 0; i < BATCH_SIZE; i++) labels[i] = input_labels[i];
+  std::cout << "Training 1" << std::endl;
+  session->RunGraph();
+  //std::cout << "Training 2" << std::endl;
+  //session->RunGraph();
+  //std::cout << "Training 3" << std::endl;
+  //session->RunGraph();
+
+  std::cout << "Evaluating" << std::endl;
+  session->Eval();
+  auto res = runNet(session, in, out, "850", true);
+
+  //ASSERT_EQ(res, 0);
   delete session;
   delete context;
 }
 #endif
+
 
 TEST_F(NetworkTest, lenetnet) {
   char *buf = nullptr;
