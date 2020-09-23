@@ -20,7 +20,7 @@
 #include "tools/converter/legacy_optimizer/graph/format_trans_pass.h"
 #include "tools/common/converter_op_utils.h"
 #include "tools/common/node_util.h"
-#include "utils/log_adapter.h"
+#include "src/common/log_adapter.h"
 #include "src/common/common.h"
 #include "src/common/utils.h"
 
