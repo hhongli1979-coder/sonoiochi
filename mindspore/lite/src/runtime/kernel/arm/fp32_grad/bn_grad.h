@@ -34,7 +34,6 @@ class BNGradCPUKernel : public LiteKernel {
   int ReSize() override;
   int Run() override;
   int DoActivation(int task_id);
-
 };
 }  // namespace mindspore::kernel
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_GRAD_BN_GRAD_H_

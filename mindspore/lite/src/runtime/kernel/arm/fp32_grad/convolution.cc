@@ -87,7 +87,7 @@ int ConvolutionTrainCPUKernel::DoActivation(int task_id) {
   int n = out_ch / groups;
   int k = k_h * k_w * in_ch / groups;
   float *workspace = static_cast<float *>(GetWorkspace());
-  
+
   memset(y_addr, 0, out_y->Size());
 
   for (i = 0; i < batch; ++i) {
