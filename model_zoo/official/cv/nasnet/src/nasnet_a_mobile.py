@@ -693,8 +693,9 @@ class NASNetAMobile(nn.Cell):
     """
 
     def __init__(self, num_classes, is_training=True,
-                 stem_filters=32, penultimate_filters=1056, filters_multiplier=2):
+                 stem_filters=32, penultimate_filters=1056, filters_multiplier=2, include_top=True):
         super(NASNetAMobile, self).__init__()
+        self.include_top = include_top
         self.is_training = is_training
         self.stem_filters = stem_filters
         self.penultimate_filters = penultimate_filters
@@ -867,6 +868,8 @@ class NASNetAMobile(nn.Cell):
         x_cell_15 = self.cell_15(x_cell_14, x_cell_13)
 
         x_cell_15 = self.relu(x_cell_15)
+        if not self.include_top:
+            return x_cell_15
         x_cell_15 = nn.AvgPool2d(F.shape(x_cell_15)[2:])(x_cell_15)  # global average pool
         x_cell_15 = self.reshape(x_cell_15, (self.shape(x_cell_15)[0], -1,))
         x_cell_15 = self.dropout(x_cell_15)
