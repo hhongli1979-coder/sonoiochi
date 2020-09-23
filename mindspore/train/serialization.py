@@ -68,15 +68,29 @@ def _special_process_par(par, new_par):
     return False
 
 
-def _update_param(param, new_param):
-    """Updates param's data from new_param's data."""
+def _update_param(param, new_param, ignore_type=False):
+    """
+    Updates param's data from new_param's data.
+    Args:
+        ignore_type (boolean) : If set to true, new_param's data type will be updated to be the same as param's data
+        type. Allowed types are lower precision floating point for new_param than param. If set to false, new_param's
+        data will be loaded into param only if the types match.
+    """
 
     if isinstance(param.data, Tensor) and isinstance(new_param.data, Tensor):
+        new_param_allowed = [mstype.float32, mstype.float16]
+        param_allowed = [mstype.float64, mstype.float32]
         if param.data.dtype != new_param.data.dtype:
-            logger.error("Failed to combine the net and the parameters for param %s.", param.name)
-            msg = ("Net parameters {} type({}) different from parameter_dict's({})"
-                   .format(param.name, param.data.dtype, new_param.data.dtype))
-            raise RuntimeError(msg)
+            if ignore_type and (new_param.data.dtype in new_param_allowed) and (param.data.dtype in param_allowed):
+                msg = ("Net parameters {} type({}) different from parameter_dict's({}), changing to match model"
+                       .format(param.name, param.data.dtype, new_param.data.dtype))
+                logger.info(msg)
+                new_param.data.set_dtype(param.data.dtype)
+            else:
+                logger.error("Failed to combine the net and the parameters for param %s.", param.name)
+                msg = ("Net parameters {} type ({}) different from parameter_dict's({})"
+                       .format(param.name, param.data.dtype, new_param.data.dtype))
+                raise RuntimeError(msg)
 
         if param.data.shape != new_param.data.shape:
             if not _special_process_par(param, new_param):
@@ -297,13 +311,16 @@ def load_checkpoint(ckpt_file_name, net=None):
     return parameter_dict
 
 
-def load_param_into_net(net, parameter_dict):
+def load_param_into_net(net, parameter_dict, ignore_type=False):
     """
     Loads parameters into network.
 
     Args:
         net (Cell): Cell network.
         parameter_dict (dict): Parameter dictionary.
+        ignore_type (boolean) : If set to true, parameter_dict's data type will be updated to be the same as net's data
+        type. Allowed types are lower precision floating point for parameter_dict than for net. If set to false,
+        parameters will be loaded into the network only if the types match.
 
     Raises:
         TypeError: Argument is not a Cell, or parameter_dict is not a Parameter dictionary.
@@ -328,7 +345,7 @@ def load_param_into_net(net, parameter_dict):
                 logger.error("Failed to combine the net and the parameters.")
                 msg = ("Argument parameter_dict element should be a Parameter, but got {}.".format(type(new_param)))
                 raise TypeError(msg)
-            _update_param(param, new_param)
+            _update_param(param, new_param, ignore_type)
         else:
             param_not_load.append(param.name)
 
