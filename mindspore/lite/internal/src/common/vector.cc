@@ -142,56 +142,6 @@ void Vector<T>::insert(const T &elem, size_t index) {
 }
 
 template<typename T>
-T *Vector<T>::begin() {
-  return data_;
-}
-
-template<typename T>
-const T *Vector<T>::begin() const {
-  return data_;
-}
-
-template<typename T>
-T *Vector<T>::end() {
-  return data_ + size_;
-}
-
-template<typename T>
-const T *Vector<T>::end() const {
-  return data_ + size_;
-}
-
-template<typename T>
-T &Vector<T>::front() {
-  if (size_ > 0) {
-    return *data_;
-  }
-  MS_C_EXCEPTION("Index is out of range!");
-}
-
-template<typename T>
-const T &Vector<T>::front() const {
-  if (size_ > 0) {
-    return *data_;
-  }
-  MS_C_EXCEPTION("Index is out of range!");
-}
-template<typename T>
-T &Vector<T>::back() {
-  if (size_ > 0) {
-    return *(data_ + size_ - 1);
-  }
-  MS_C_EXCEPTION("Index is out of range!");
-}
-template<typename T>
-const T &Vector<T>::back() const {
-  if (size_ > 0) {
-    return *(data_ + size_ - 1);
-  }
-  MS_C_EXCEPTION("Index is out of range!");
-}
-
-template<typename T>
 T &Vector<T>::at(size_t index) {
   if (index < size_) {
     return *(data_ + index);
@@ -236,11 +186,6 @@ const T *Vector<T>::data() const {
 template<typename T>
 size_t Vector<T>::size() const {
   return size_;
-}
-
-template<typename T>
-size_t Vector<T>::capacity() const {
-  return capacity_;
 }
 
 template<typename T>

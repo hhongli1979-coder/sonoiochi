@@ -113,7 +113,8 @@ LiteSession *LiteSession::CreateSession(Context *context) {
 int LiteSession::CompileGraph(Model *model) {
   InitFuncs();
   g_model = model;
-  for (auto in : g_model->input_indices_) {
+  for (int i = 0; i < g_model->input_indices_.size(); ++i) {
+    auto in = g_model->input_indices_[i];
     if (in >= g_model->all_tensors_.size() || in < 0) {
       LITE_LOG_ERROR("Invalid input indices!");
       return RET_PARAM_INVALID;
