@@ -3514,3 +3514,24 @@ class Eps(PrimitiveWithInfer):
             'dtype': input_x['dtype'],
         }
         return out
+
+
+class TensorAddV2(PrimitiveWithInfer):
+    """
+    Adds two input tensors element-wise.
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """init tensoraddv2"""
+        self.init_prim_io_names(inputs=['x1', 'x2'], outputs=['y'])
+
+    def infer_shape(self, x1_shape, x2_shape):
+        validator.check_integer('input dims', len(x1_shape), len(x2_shape), Rel.EQ, self.name)
+        for i in range(len(x1_shape)):
+            validator.check_integer('input_shape', x1_shape[i], x2_shape[i], Rel.EQ, self.name)
+        return x1_shape
+
+    def infer_dtype(self, x1_dtype, x2_type):
+        validator.check_tensor_type_same({'x_dtype': x1_dtype}, [mstype.float32], self.name)
+        return x1_dtype
