@@ -27,17 +27,14 @@ class DeConvolutionGradFilterCPUKernel : public LiteKernel {
   explicit DeConvolutionGradFilterCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                                             const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx,
                                             const mindspore::lite::PrimitiveC *primitive)
-      : LiteKernel(parameter, inputs, outputs, ctx, primitive), workspace(nullptr) {}
+      : LiteKernel(parameter, inputs, outputs, ctx, primitive) {}
   ~DeConvolutionGradFilterCPUKernel() override {
-    if (workspace) delete[] workspace;
   }
 
   int Init() override;
   int ReSize() override;
   int Run() override;
-
- private:
-  float *workspace = nullptr;
+  int Execute(int task_id);
 };
 
 }  // namespace mindspore::kernel

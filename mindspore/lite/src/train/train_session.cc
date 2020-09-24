@@ -14,12 +14,14 @@
  * limitations under the License.
  */
 
-#include "include/train_session.h"
+#include "src/train/train_session.h"
 #include <algorithm>
+#include <utility>
+#include <vector>
 #include "utils/log_adapter.h"
 #include "include/context.h"
-#include "include/train_model.h"
 #include "include/errorcode.h"
+#include "include/train_model.h"
 #include "src/common/utils.h"
 #include "src/tensor.h"
 #include "src/train/loss_kernel.h"
@@ -30,7 +32,8 @@
 #include "src/runtime/kernel/arm/fp32_grad/convolution.h"
 
 
-namespace mindspore::session {
+namespace mindspore {
+namespace lite {
 
 static size_t TSFindTensor(const std::vector<lite::Tensor *> &where, const lite::Tensor *searchParameter) {
   for (size_t i = 0; i < where.size(); i++) {
@@ -43,14 +46,37 @@ static size_t TSFindTensor(const std::vector<lite::Tensor *> &where, const lite:
 
 TrainSession::TrainSession() { kernel::PopulateTrainParameters(); }
 
-void TrainSession::ReplaceOps() {
-  mindspore::lite::KernelRegistrar tmp(mindspore::kernel::KERNEL_ARCH::kCPU, kNumberTypeFloat32,
-                                       mindspore::schema::PrimitiveType_Conv2D,
-                                       mindspore::kernel::CpuConvTrainFp32KernelCreator);
+std::vector<CreatorOp> TrainSession::ReplaceOps() {
+  const std::vector<CreatorOp> replace = {
+    {{mindspore::kernel::KERNEL_ARCH::kCPU, kNumberTypeFloat32, mindspore::schema::PrimitiveType_Conv2D},
+     mindspore::kernel::CpuConvTrainFp32KernelCreator},
+    {{mindspore::kernel::KERNEL_ARCH::kCPU, kNumberTypeFloat32, mindspore::schema::PrimitiveType_DepthwiseConv2D},
+     mindspore::kernel::CpuConvTrainFp32KernelCreator}};
+  mindspore::lite::KernelRegistry *reg = mindspore::lite::KernelRegistry::GetInstance();
+  std::vector<CreatorOp> results;
+  for (auto v : replace) {
+    const CreatorOp cl = make_tuple(std::get<0>(v), reg->GetCreator(std::get<0>(v)));
+    results.push_back(cl);
+    reg->RegKernel(std::get<0>(v), std::get<1>(v));
+  }
+  return results;
+}
 
-  mindspore::lite::KernelRegistrar tmp0(mindspore::kernel::KERNEL_ARCH::kCPU, kNumberTypeFloat32,
-                                        mindspore::schema::PrimitiveType_DepthwiseConv2D,
-                                        mindspore::kernel::CpuConvTrainFp32KernelCreator);
+void TrainSession::RestoreOps(const std::vector<CreatorOp> &restore) {
+  mindspore::lite::KernelRegistry *reg = mindspore::lite::KernelRegistry::GetInstance();
+  for (auto v : restore) {
+    reg->RegKernel(std::get<0>(v), std::get<1>(v));
+  }
+}
+
+void TrainSession::AllocWorkSpace() {
+  size_t workspace_size = 0;
+  for (auto k : kernels_) {
+    if (workspace_size < k->GetWorkspaceSize()) {
+      workspace_size = k->GetWorkspaceSize();
+    }
+  }
+  mindspore::kernel::LiteKernel::AllocWorkspace(workspace_size);
 }
 
 int TrainSession::CompileGraph(lite::Model *model) {
@@ -60,26 +86,27 @@ int TrainSession::CompileGraph(lite::Model *model) {
     return lite::RET_ERROR;
   }
 
-  ReplaceOps();
-  auto ret = LiteSession::CompileGraph(model);
+  auto restore = ReplaceOps();
+  auto ret = lite::LiteSession::CompileGraph(model);
   orig_output_map_ = output_node_map_;
   orig_output_tensor_map_ = output_tensor_map_;
+  RestoreOps(restore);
+  AllocWorkSpace();
   return ret;
 }
 
 TrainSession::~TrainSession() {
+  mindspore::kernel::LiteKernel::FreeWorkspace();
   delete model_;
 }
 
-void *TrainSession::ExportToBuf(char *buf, size_t *len) const {
-  return model_->ExportBuf(buf, len);
-}
+void *TrainSession::ExportToBuf(char *buf, size_t *len) const { return model_->ExportBuf(buf, len); }
 
 int TrainSession::RunGraph(const session::KernelCallBack &before, const session::KernelCallBack &after) {
   this->outputs_.clear();
   for (auto ms_tensors : output_node_map_)
     for (auto ms_tensor : ms_tensors.second) this->outputs_.push_back((dynamic_cast<lite::Tensor *>(ms_tensor)));
-  if (train_mode_) return LiteSession::RunGraph(before, after);
+  if (train_mode_) return lite::LiteSession::RunGraph(before, after);
 
   // object is expected to run only inference part of graph
   // prepare a list of kernels till the loss function -- temporary solution
@@ -148,4 +175,17 @@ void TrainSession::Eval() {
   }
 }
 
-}  // namespace mindspore::session
+}  // namespace lite
+
+session::TrainSession *session::TrainSession::CreateSession(lite::Context *context) {
+  auto session = new lite::TrainSession();
+  auto ret = session->Init(context);
+  if (ret != mindspore::lite::RET_OK) {
+    MS_LOG(ERROR) << "init sesssion failed";
+    delete session;
+    return nullptr;
+  }
+  return session;
+}
+
+}  // namespace mindspore
