@@ -143,6 +143,13 @@ class ConfigManager {
   // @return The timeout DSWaitedCallback would wait for before raising an error
   int32_t callback_timeout() const { return callback_timout_; }
 
+  // @param period The setting to be applied to the config
+  void set_gpu_average_period(uint32_t period);
+
+  // getter function
+  // @return The period of time where the gpu utilization over this time window is calculated.
+  int32_t gpu_average_period() const { return gpu_average_period_; }
+
  private:
   int32_t rows_per_buffer_;
   int32_t num_parallel_workers_;
@@ -153,6 +160,7 @@ class ConfigManager {
   uint32_t callback_timout_;
   std::string cache_host_;
   int32_t cache_port_;
+  uint32_t gpu_average_period_;
 
   // Private helper function that takes a nlohmann json format and populates the settings
   // @param j - The json nlohmann json info

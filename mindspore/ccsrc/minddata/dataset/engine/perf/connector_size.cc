@@ -27,6 +27,11 @@ namespace mindspore {
 namespace dataset {
 using Qrow = std::vector<int>;
 
+// Constructor
+ConnectorSize::ConnectorSize(ExecutionTree *tree) : tree_(tree) {
+  sampling_interval_ = GlobalContext::config_manager()->monitor_sampling_interval();
+}
+
 // Sample action
 Status ConnectorSize::Sample() {
   Qrow cur_row;
@@ -102,6 +107,23 @@ Status ConnectorSize::SaveToFile() {
 
 Status ConnectorSize::Init(const std::string &dir_path, const std::string &device_id) {
   file_path_ = (Path(dir_path) / Path("pipeline_profiling_" + device_id + ".json")).toString();
+  return Status::OK();
+}
+
+Status ConnectorSize::LastConnectorAverageSize(int32_t avg_period, int32_t* size) {
+  int32_t num_samples = avg_period / sampling_interval_;
+  if (num_samples == 0) {
+    RETURN_STATUS_UNEXPECTED("Average period is smaller than sampling interval.");
+  }
+
+  int32_t sum = 0;
+  int32_t count = 0;
+  for (auto rit = sample_table_.rbegin(); ((rit != sample_table_.rend()) && (count < num_samples)); ++rit) {
+    sum += rit->back();
+    count++;
+  }
+
+  *size = count == num_samples ? sum / count : -1;
   return Status::OK();
 }
 }  // namespace dataset

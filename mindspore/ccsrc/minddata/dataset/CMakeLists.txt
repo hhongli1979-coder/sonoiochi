@@ -136,7 +136,15 @@ endif()
 ######################################################################
 
 ################# Link with external libraries ########################
-target_link_libraries(_c_dataengine PRIVATE mindspore mindspore_gvar)
+target_link_libraries(_c_dataengine PRIVATE mindspore)
+if (ENABLE_GPU)
+    find_package(CUDA REQUIRED)
+    set(CUDA_PATH ${CUDA_TOOLKIT_ROOT_DIR})
+    message("perf CUDA_PATH: ${CUDA_PATH}")
+    # Required for gpu utilization statistic monitoring
+    target_link_libraries(_c_dataengine PRIVATE ${CUDA_PATH}/lib64/stubs/libnvidia-ml.so)
+endif()
+
 if (${CMAKE_SYSTEM_NAME} MATCHES "Windows")
     if (ENABLE_PYTHON)
         target_link_libraries(_c_dataengine PRIVATE mindspore::pybind11_module ${PYTHON_LIBRARIES} mindspore::protobuf ${SECUREC_LIBRARY})

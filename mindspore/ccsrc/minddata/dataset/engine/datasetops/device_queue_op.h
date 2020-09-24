@@ -113,9 +113,20 @@ class DeviceQueueOp : public PipelineOp {
   //  Description
   ~DeviceQueueOp();
 
-  /// \brief Getter function
+  /// \brief Getter function overriding base class.
+  /// DeviceQueue op is a special case where it's not an inline op but the out connector is not used.
   /// \return connector size of current op
-  int32_t ConnectorSize() const { return ChildOpConnectorSize(); }
+  int32_t ConnectorSize() const override {
+    // Return child connector size
+    return ChildOpConnectorSize();
+  }
+  /// \brief Getter function overriding base class.
+  /// DeviceQueue op is a special case where it's not an inline op but the out connector is not used.
+  /// \return connector size of current op
+  int32_t ConnectorCapacity() const override {
+    // Return child connector capacity
+    return ChildOpConnectorCapacity();
+  }
 
   Status EoeReceived(int32_t worker_id) override;
 
