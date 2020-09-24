@@ -4,6 +4,7 @@
 #include <fstream>
 #include <tuple>
 #include <filesystem>
+#include <map>
 #include "include/train_session.h"
 #include "include/train_model.h"
 #include "include/ms_tensor.h"
@@ -11,7 +12,7 @@
 
 using DataLabelTuple = std::tuple<char *, int>;
 using FileTuple = std::tuple<int, std::string>;
-using LabelId = std::map<std::string,int>;
+using LabelId = std::map<std::string, int>;
 
 
 
@@ -33,7 +34,7 @@ class NetRunner {
   void FigureInputs(std::vector<mindspore::tensor::MSTensor *> inputs);
   std::vector<FileTuple> ReadFileList(std::string dpath);
   std::vector<FileTuple> ReadDir(const std::string dpath);
-  
+
   const std::string test_path = "testing";
   const std::string train_path = "training";
   int epochs = 100;
@@ -131,7 +132,8 @@ std::vector<FileTuple>  NetRunner::ReadDir(const std::string dpath) {
       std::filesystem::directory_iterator ndir(dir_path +"/"+ path);
       for (const auto np : ndir) {
         if (np.path().extension().string() == ".bin") {
-          std::string entry = dpath + "/" + np.path().parent_path().stem().string() + "/" + np.path().filename().string();
+          std::string entry =
+            dpath + "/" + np.path().parent_path().stem().string() + "/" + np.path().filename().string();
           FileTuple ft = make_tuple(class_label, entry);
           vec.push_back(ft);
         }
@@ -157,9 +159,9 @@ void NetRunner::InitializeDatabase(std::string dpath, std::vector<DataLabelTuple
   }
 }
 
-mindspore::tensor::MSTensor* NetRunner::SearchOutputsForSize(mindspore::session::TrainSession *session, 
-		                                             size_t size) const {
-  auto outputs = session->GetOutputs(); //  session->GetOutputs();session->GetOutputs();
+mindspore::tensor::MSTensor* NetRunner::SearchOutputsForSize(mindspore::session::TrainSession *session,
+                                                             size_t size) const {
+  auto outputs = session->GetOutputs();  // session->GetOutputs();session->GetOutputs();
   for (auto it = outputs.begin(); it != outputs.end(); ++it) {
     if (it->second->ElementsNum() == size)
       return it->second;
@@ -177,7 +179,8 @@ std::vector<mindspore::tensor::MSTensor *> NetRunner::SearchOutputs(
   return empty_ret;
 }
 
-int NetRunner::FillData(std::vector<mindspore::tensor::MSTensor *> inputs,const std::vector<DataLabelTuple> &dataset) const {
+int NetRunner::FillData(std::vector<mindspore::tensor::MSTensor *> inputs,
+                        const std::vector<DataLabelTuple> &dataset) const {
   // mindspore::tensor::MSTensor* train_batch,
   // mindspore::tensor::MSTensor* train_labels) {
   static int idx = 1;
@@ -195,6 +198,22 @@ int NetRunner::FillData(std::vector<mindspore::tensor::MSTensor *> inputs,const 
       memcpy(data + i * data_size, data_, data_size);
       labels[i] = label;
     }
+#if 0
+    std::string path = "effnet_train_data_32_3_224_224.bin";
+    std::ofstream ofs(path);
+    assert(true == ofs.good());
+    assert(true == ofs.is_open());
+    ofs.seekp(0, std::ios::beg);
+    ofs.write(data, data_size*batch_size);
+    ofs.close();
+    path = "effnet_train_label_32.bin";
+    ofs = std::ofstream(path);
+    assert(true == ofs.good());
+    assert(true == ofs.is_open());
+    ofs.seekp(0, std::ios::beg);
+    ofs.write(reinterpret_cast<char *>(labels), sizeof(int)*batch_size);
+    ofs.close();
+#endif
   } else {
     float *float_data = reinterpret_cast<float *>(data);
     std::fill(float_data, float_data + batch_size * data_size / sizeof(float), const_data);
@@ -210,17 +229,10 @@ int NetRunner::CheckAccuracy(mindspore::session::TrainSession *session) const {
 
   session->Eval();
   for (int i = 0; i < tests; i++) {
-    FillData(inputs,test_set);
+    FillData(inputs, test_set);
     session->RunGraph();
-    // auto outputs = session->GetOutputMap(); //  session->GetOutputs();session->GetOutputs();
-    // float* scores = nullptr;
-    // auto outputsv = SearchOutputs("BiasAdd", outputs);
     auto outputsv = SearchOutputsForSize(session, batch_size*num_of_classes);
-    // auto outputsv = (outputs.begin())->second;
-    //int num = outputsv.at(0)->ElementsNum() / batch_size;
-    // assert(outputsv.size() > 0);
 
-    //auto scores = reinterpret_cast<float *>(outputsv.at(0)->MutableData());
     auto scores = reinterpret_cast<float *>(outputsv->MutableData());
     auto labels = reinterpret_cast<int *>(inputs.at(label_index)->MutableData());
     for (int b = 0; b < batch_size; b++) {
@@ -254,26 +266,26 @@ int NetRunner::train()  {
   context->device_type_ = mindspore::lite::DT_CPU;
   context->cpu_bind_mode_ = mindspore::lite::NO_BIND;
   context->thread_num_ = 1;
-  auto session = new mindspore::session::TrainSession();
+  auto session = mindspore::session::TrainSession::CreateSession(context);
   assert(nullptr != session);
-  session->Init(context);
   auto ret = session->CompileGraph(model);
   assert(ret == 0);
   auto inputs = session->GetInputs();
   FigureInputs(inputs);
   std::cout << "data size: " << data_size << "\nbatch size: " << batch_size << "\n";
-  if (!const_flag) InitializeDatabase(test_path,test_set);
+  if (!const_flag) InitializeDatabase(test_path, test_set);
   if (eval_mode == false) {
-    if (!const_flag) InitializeDatabase(train_path,train_set);
+    if (!const_flag) InitializeDatabase(train_path, train_set);
     session->Train();
     for (int i = 0; i < epochs; i++) {
-      FillData(inputs,train_set);
+      FillData(inputs, train_set);
       session->RunGraph();
-      auto outputsv = SearchOutputsForSize(session, 1); //Search for Loss which is a single value tensor
+      auto outputsv = SearchOutputsForSize(session, 1);  // Search for Loss which is a single value tensor
 
       if (outputsv != nullptr) {
         auto loss = reinterpret_cast<float *>(outputsv->MutableData());
-	if (i%10 == 9) printf("%d: Loss is %f\n",i+1, loss[0]);
+        //  if (i%10 == 9)
+        printf("%d: Loss is %f\n", i+1, loss[0]);
       }
       // CheckAccuracy(session, database);
     }

@@ -53,24 +53,16 @@ int DeConvolutionGradFilterCPUKernel::Init() {
   int ws_size = conv_param->input_h_ * conv_param->input_w_ * conv_param->kernel_h_ * conv_param->kernel_w_ *
                 conv_param->output_channel_ / conv_param->group_;
 
-  workspace = new (std::nothrow) float[ws_size];
-  if (workspace == nullptr) {
-    MS_LOG(ERROR) << "new workspace fail!";
-    return RET_ERROR;
-  }
+  SetWorkspaceSize(ws_size * sizeof(float));
 
   return RET_OK;
 }
 
 int DeConvolutionGradFilterCPUKernel::ReSize() { return RET_OK; }
 
-int DeConvolutionGradFilterCPUKernel::Run() {
-  auto prepare_ret = Prepare();
-  if (prepare_ret != RET_OK) {
-    MS_LOG(ERROR) << "Prepare fail!ret: " << prepare_ret;
-    return prepare_ret;
-  }
-  auto conv_param = reinterpret_cast<ConvParameter *>(op_parameter_);
+
+int DeConvolutionGradFilterCPUKernel::Execute(int task_id) {
+auto conv_param = reinterpret_cast<ConvParameter *>(op_parameter_);
   auto *input_dy = in_tensors_.at(0);
   auto *input_x = in_tensors_.at(1);
   auto *out_dw = out_tensors_.at(0);
@@ -96,6 +88,7 @@ int DeConvolutionGradFilterCPUKernel::Run() {
   int n = k_h * k_w * out_ch / groups;
   int k = in_h * in_w;
 
+  float *workspace = reinterpret_cast<float *>(GetWorkspace());
   // zero out pointer
   memset(dw_addr, 0, out_dw->Size());
   for (i = 0; i < batch; ++i) {
@@ -107,6 +100,31 @@ int DeConvolutionGradFilterCPUKernel::Run() {
       im2row_hwc(im, mat_b, conv_param, true);
       gemm(0, 0, n, m, k, 1, mat_b, k, mat_a, in_ch, 1, mat_c, in_ch);
     }
+  }
+  return RET_OK;
+}
+
+int DeConvolutionGradFilterRun(void *cdata, int task_id) {
+  auto convfilter_kernel = reinterpret_cast<DeConvolutionGradFilterCPUKernel *>(cdata);
+  auto error_code = convfilter_kernel->Execute(task_id);
+  if (error_code != RET_OK) {
+    MS_LOG(ERROR) << "DeConvolutionGradFilterRun error task_id[" << task_id << "] error_code[" << error_code << "]";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
+int DeConvolutionGradFilterCPUKernel::Run() {
+  auto prepare_ret = Prepare();
+  if (prepare_ret != RET_OK) {
+    MS_LOG(ERROR) << "Prepare fail!ret: " << prepare_ret;
+    return prepare_ret;
+  }
+
+  int error_code = ParallelLaunch(this->context_->thread_pool_, DeConvolutionGradFilterRun, this, 1);
+  if (error_code != RET_OK) {
+    MS_LOG(ERROR) << "conv filter function error error_code[" << error_code << "]";
+    return RET_ERROR;
   }
   return RET_OK;
 }

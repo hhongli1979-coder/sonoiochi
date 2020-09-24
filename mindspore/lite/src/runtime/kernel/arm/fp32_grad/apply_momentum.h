@@ -32,6 +32,7 @@ class ApplyMomentumCPUKernel : public LiteKernel {
   int Init() override;
   int ReSize() override;
   int Run() override;
+  int Execute(int task_id);
 };
 }  // namespace mindspore::kernel
 
