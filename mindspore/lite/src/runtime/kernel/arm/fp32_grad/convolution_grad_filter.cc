@@ -84,8 +84,8 @@ int ConvolutionGradFilterCPUKernel::Run() {
   int in_ch = conv_param->input_channel_;
   int in_h = conv_param->input_h_;
   int in_w = conv_param->input_w_;
-  int k_h = conv_param->kernel_h_;  // out_dw->shape()[1];
-  int k_w = conv_param->kernel_w_;  // out_dw->shape()[2];
+  int k_h = conv_param->kernel_h_;
+  int k_w = conv_param->kernel_w_;
   int batch = conv_param->output_batch_;
   int out_ch = conv_param->output_channel_;
   int groups = conv_param->group_;
@@ -104,9 +104,9 @@ int ConvolutionGradFilterCPUKernel::Run() {
       float *mat_a = dy_addr + (i * groups) * m * k + j * (out_ch / groups);
       float *mat_b = workspace;
       float *mat_c = dw_addr + j * nweights / groups;
-      float *im = x_addr + (i * groups) * (in_ch / groups) * in_h * in_w + j * (in_ch / groups);
+      float *im = x_addr + (i * in_ch * in_h * in_w) + j * (in_ch / groups);
 
-      im2row_hwc(im, mat_b, conv_param);
+      im2row_hwc(im, mat_b, conv_param, false);
       gemm(1, 1, k, n, m, 1, mat_a, out_ch, mat_b, m, 1, mat_c, n);
     }
   }

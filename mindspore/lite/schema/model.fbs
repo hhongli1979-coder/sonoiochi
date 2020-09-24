@@ -205,6 +205,7 @@ union PrimitiveType {
     LshProjection,
     HashtableLookup,
     SkipGram,
+    DeConv2DGradFilter
 }
 
 enum QuantType: int {
