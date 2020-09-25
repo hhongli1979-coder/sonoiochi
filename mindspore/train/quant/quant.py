@@ -342,6 +342,15 @@ class ExportToQuantInferNetwork:
         network = self._convert_quant2deploy(network)
         return network
 
+    def statistic_weight(self, weight):
+        out_nums = np.shape(weight)[0]
+        sta_metric = np.zeros((out_nums, 2), dtype=np.float32)
+        for num in range(out_nums):
+            sta_metric[num, 0] = np.min(weight[num])
+            sta_metric[num, 1] = np.max(weight[num])
+        return np.mean(sta_metric[:, 1]).tolist(), np.mean(sta_metric[:, 0]).tolist()
+
+
     def _get_quant_block(self, cell_core, activation, fake_quant_a_out):
         """convet network's quant subcell to deploy subcell"""
         # Calculate the scale and zero point
@@ -356,15 +365,50 @@ class ExportToQuantInferNetwork:
         param_dict["input_minq"] = None
         param_dict["mean"] = self.mean
         param_dict["std_dev"] = self.std_dev
-        param_dict["symmetric"] = fake_quant_a_out.symmetric
-        if self.is_mindir:
-            scale_w, zp_w, param_dict["filter_maxq"], param_dict["filter_minq"] = \
+        param_dict["symmetric"] = fake_quant_a_out.symmetric if fake_quant_a_out else None
+
+        if fake_quant_a_out is None and self.is_mindir:
+            scale_w, zp_w, _, _ = \
                 quant_utils.scale_zp_max_min_from_fake_quant_cell(cell_core.fake_quant_weight, np_type)
-            scale_a_out, _, param_dict["output_maxq"], param_dict["output_minq"] = \
-                quant_utils.scale_zp_max_min_from_fake_quant_cell(fake_quant_a_out, np_type)
-        else:
-            scale_w, zp_w = quant_utils.scale_zp_from_fake_quant_cell(cell_core.fake_quant_weight, np_type)
-            scale_a_out, _ = quant_utils.scale_zp_from_fake_quant_cell(fake_quant_a_out, np_type)
+            info = self.quant_info_table.get(w_minq_name, None)
+            if info:
+                fack_quant_a_in_op, minq_name = info
+                if minq_name == 'input':
+                    scale_a_in, zp_a_in = self.input_scale, self.input_zero_point
+                else:
+                    maxq = self.all_parameters[minq_name[:-4] + "maxq"]
+                    minq = self.all_parameters[minq_name]
+                    scale_a_in, zp_a_in, param_dict["input_maxq"], param_dict["input_minq"] = \
+                        quant_utils.scale_zp_max_min_from_data(fack_quant_a_in_op, minq, maxq, np_type)
+            activation = activation.get_origin() if activation else None
+            weight = cell_core.weight.data.asnumpy()
+            bias = None
+            if isinstance(cell_core, (quant.DenseQuant, quant.Conv2dQuant)):
+                if cell_core.has_bias:
+                    bias = cell_core.bias.data.asnumpy()
+            elif isinstance(cell_core, quant.Conv2dBnFoldQuant):
+                weight, bias = quant_utils.fold_batchnorm(weight, cell_core)
+            elif isinstance(cell_core, quant.Conv2dBnWithoutFoldQuant):
+                weight, bias = quant_utils.without_fold_batchnorm(weight, cell_core)
+            param_dict["filter_maxq"], param_dict["filter_minq"] = self.statistic_weight(weight)
+            weight_b = weight
+            bias_b = bias
+            if isinstance(cell_core, quant.DenseQuant):
+                op_core = P.MatMul()
+                weight_b = np.transpose(weight_b)
+            else:
+                op_core = cell_core.conv
+            weight_b = Tensor(weight_b)
+            if bias_b is not None:
+                bias_b = Tensor(bias_b, mstype.float32)
+            block = quant.QuantMindirBlock(op_core, weight_b, bias_b, activation, param_dict)
+            return block
+
+        scale_w, zp_w, _, _ = \
+            quant_utils.scale_zp_max_min_from_fake_quant_cell(cell_core.fake_quant_weight, np_type)
+        scale_a_out, _, param_dict["output_maxq"], param_dict["output_minq"] = \
+            quant_utils.scale_zp_max_min_from_fake_quant_cell(fake_quant_a_out, np_type)
+
         info = self.quant_info_table.get(w_minq_name, None)
         if info:
             fack_quant_a_in_op, minq_name = info
@@ -403,6 +447,8 @@ class ExportToQuantInferNetwork:
             weight, bias = quant_utils.fold_batchnorm(weight, cell_core)
         elif isinstance(cell_core, quant.Conv2dBnWithoutFoldQuant):
             weight, bias = quant_utils.without_fold_batchnorm(weight, cell_core)
+        if self.is_mindir:
+            param_dict["filter_maxq"], param_dict["filter_minq"] = self.statistic_weight(weight)
         weight_b = weight
         bias_b = bias
         # apply the quant
@@ -451,12 +497,20 @@ class ExportToQuantInferNetwork:
             activation = None
             if isinstance(subcell, quant.Conv2dBnAct):
                 cell_core = subcell.conv
-                activation = subcell.activation
-                fake_quant_act = activation.fake_quant_act
+                if subcell.activation not in _ACTIVATION_MAP.values():
+                    activation = subcell.activation if subcell.activation else None
+                    fake_quant_act = None
+                else:
+                    activation = subcell.activation
+                    fake_quant_act = activation.fake_quant_act
             elif isinstance(subcell, quant.DenseBnAct):
                 cell_core = subcell.dense
-                activation = subcell.activation
-                fake_quant_act = activation.fake_quant_act
+                if subcell.activation not in _ACTIVATION_MAP.values():
+                    activation = subcell.activation if subcell.activation else None
+                    fake_quant_act = None
+                else:
+                    activation = subcell.activation
+                    fake_quant_act = activation.fake_quant_act
             if cell_core is not None:
                 new_subcell = self._get_quant_block(cell_core, activation, fake_quant_act)
                 if new_subcell:
@@ -467,6 +521,9 @@ class ExportToQuantInferNetwork:
             elif isinstance(subcell, _AddFakeQuantAfterSubCell):
                 op = subcell.subcell
                 if op.name in ConvertToQuantNetwork.__quant_op_name__ and isinstance(op, ops.Primitive):
+                    if self.is_mindir:
+                        op.add_prim_attr('output_maxq', Tensor(subcell.fake_quant_act.maxq.data.asnumpy()))
+                        op.add_prim_attr('output_minq', Tensor(subcell.fake_quant_act.minq.data.asnumpy()))
                     network.__delattr__(name)
                     network.__setattr__(name, op)
                     change = True
@@ -576,3 +633,231 @@ def convert_quant_network(network,
                                 symmetric=symmetric,
                                 narrow_range=narrow_range)
     return net.run()
+
+
+"""
+Modified quant modules
+"""
+
+"""
+'ClientConv2dRegister'
+
+'conv2d+bn(fold)+act' 0
+'conv2d+bn(fold)' 1
+'conv2d+bn+act' 2
+'conv2d+bn' 3
+'conv2d+act' 4
+'conv2d' 5
+"""
+"""
+'ClientDenseRegister'
+
+'dense+bn+act'/'dense+act' 0
+'dense+bn'/'dense' 1
+"""
+
+cfg_dict = {
+    'subcell': '',
+    'func_mode': 0,
+    'diy_func': None,
+    'diy_name': None,
+    'mode': 'arithmetic',
+    'quant_delay': (0, 0),
+    'freeze_bn': 10000,
+    'bn_fold': False,
+    'num_bits': (8, 8),
+    'per_channel': (False, False),
+    'symmetric': (False, False),
+    'narrow_range': (False, False)
+}
+
+class Registry:
+    def __init__(self, name):
+        self._name = name
+        self._name2obj = {}
+
+    def register(self, name=None):
+        def decorator(obj):
+            obj_name = obj.__name__ if name is None else str(name)
+            self._name2obj[obj_name] = obj
+            return obj
+        return decorator
+
+    def get(self, name):
+        ret = self._name2obj.get(str(name))
+        return ret
+
+ClientMethod = Registry('client_convert')
+ClientDiy = Registry('client_diy')
+ClientDiy.register('FakeQuantWithMinMax')(quant.FakeQuantWithMinMax)
+
+def ClientRegister(**kwargs):
+    if isinstance(kwargs['subcell'], nn.Conv2dBnAct):
+        client_method = ClientMethod.get('conv')(**kwargs)
+    elif isinstance(kwargs['subcell'], nn.DenseBnAct):
+        client_method = ClientMethod.get('dense')(**kwargs)
+    elif kwargs['mode'] == 'arithmetic':
+        client_method = ClientMethod.get('arithmetic')(**kwargs)
+    elif kwargs['diy_func'] is not None:
+        client_method = ClientMethod.get('diy')(**kwargs)
+    return client_method.run()
+
+
+def ClientDiyRegister(*args, **kwargs):
+    func = ClientDiy.get(kwargs['diy_name'])
+    return AddQuantAfterDiy(func, *args, **kwargs)
+
+@ClientMethod.register('conv')
+class ClientConv2d:
+    def __init__(self, **kwargs):
+        self.act_bits = kwargs['num_bits'][-1]
+        self.act_qdelay = kwargs['quant_delay'][-1]
+        self.act_channel = kwargs['per_channel'][-1]
+        self.act_symmetric = kwargs['symmetric'][-1]
+        self.act_range = kwargs['narrow_range'][-1]
+        conv_inner = kwargs['subcell'].conv
+        if kwargs['func_mode'] in [0, 1]:
+            bn_inner = kwargs['subcell'].batchnorm
+            conv_inner = quant.Conv2dBnFoldQuant(in_channels=conv_inner.in_channels,
+                                                 out_channels=conv_inner.out_channels,
+                                                 kernel_size=conv_inner.kernel_size,
+                                                 stride=conv_inner.stride,
+                                                 pad_mode=conv_inner.pad_mode,
+                                                 padding=conv_inner.padding,
+                                                 dilation=conv_inner.dilation,
+                                                 group=conv_inner.group,
+                                                 eps=bn_inner.eps,
+                                                 momentum=bn_inner.momentum,
+
+                                                 quant_delay=kwargs['quant_delay'][0],
+                                                 freeze_bn=kwargs['freeze_bn'],
+                                                 per_channel=kwargs['per_channel'][0],
+                                                 num_bits=kwargs['num_bits'][0],
+                                                 fake=True,
+                                                 symmetric=kwargs['symmetric'][0],
+                                                 narrow_range=kwargs['narrow_range'][0],
+
+                                                 has_bias=conv_inner.has_bias,
+                                                 bias_init=conv_inner.bias_init)
+            conv_inner.gamma = kwargs['subcell'].batchnorm.gamma
+            conv_inner.beta = kwargs['subcell'].batchnorm.beta
+            conv_inner.moving_mean = kwargs['subcell'].batchnorm.moving_mean
+            conv_inner.moving_variance = kwargs['subcell'].batchnorm.moving_variance
+            del kwargs['subcell'].batchnorm
+            kwargs['subcell'].batchnorm = None
+            kwargs['subcell'].has_bn = False
+        elif kwargs['func_mode'] in [2, 3]:
+            bn_inner = kwargs['subcell'].batchnorm
+            conv_inner = quant.Conv2dBnWithoutFoldQuant(conv_inner.in_channels,
+                                                        conv_inner.out_channels,
+                                                        kernel_size=conv_inner.kernel_size,
+                                                        stride=conv_inner.stride,
+                                                        pad_mode=conv_inner.pad_mode,
+                                                        padding=conv_inner.padding,
+                                                        dilation=conv_inner.dilation,
+                                                        group=conv_inner.group,
+                                                        eps=bn_inner.eps,
+                                                        momentum=bn_inner.momentum,
+
+                                                        quant_delay=kwargs['quant_delay'][0],
+                                                        per_channel=kwargs['per_channel'][0],
+                                                        num_bits=kwargs['num_bits'][0],
+                                                        symmetric=kwargs['symmetric'][0],
+                                                        narrow_range=kwargs['narrow_range'][0],
+
+                                                        has_bias=conv_inner.has_bias,
+                                                        bias_init=conv_inner.bias_init)
+            # change original network BatchNormal OP parameters to quant network
+            conv_inner.batchnorm.gamma = kwargs['subcell'].batchnorm.gamma
+            conv_inner.batchnorm.beta = kwargs['subcell'].batchnorm.beta
+            conv_inner.batchnorm.moving_mean = kwargs['subcell'].batchnorm.moving_mean
+            conv_inner.batchnorm.moving_variance = kwargs['subcell'].batchnorm.moving_variance
+            del kwargs['subcell'].batchnorm
+            kwargs['subcell'].batchnorm = None
+            kwargs['subcell'].has_bn = False
+        elif kwargs['func_mode'] in [4, 5]:
+            conv_inner = quant.Conv2dQuant(conv_inner.in_channels,
+                                           conv_inner.out_channels,
+                                           kernel_size=conv_inner.kernel_size,
+                                           stride=conv_inner.stride,
+                                           pad_mode=conv_inner.pad_mode,
+                                           padding=conv_inner.padding,
+                                           dilation=conv_inner.dilation,
+                                           group=conv_inner.group,
+                                           has_bias=conv_inner.has_bias,
+
+                                           quant_delay=kwargs['quant_delay'][0],
+                                           per_channel=kwargs['per_channel'][0],
+                                           num_bits=kwargs['num_bits'][0],
+                                           symmetric=kwargs['symmetric'][0],
+                                           narrow_range=kwargs['narrow_range'][0])
+        conv_inner.weight = kwargs['subcell'].conv.weight
+        if kwargs['subcell'].conv.has_bias:
+            conv_inner.bias = kwargs['subcell'].conv.bias
+        kwargs['subcell'].conv = conv_inner
+
+        if kwargs['func_mode'] in [0, 2, 4]:
+            kwargs['subcell'].activation = self._convert_activation(kwargs['subcell'].activation)
+        self.subcell = kwargs['subcell']
+
+    def _convert_activation(self, activation):
+        act_class = activation.__class__
+        if act_class not in _ACTIVATION_MAP:
+            raise ValueError("Unsupported activation in auto quant: ", act_class)
+        return _ACTIVATION_MAP[act_class](activation=activation,
+                                          num_bits=self.act_bits,
+                                          quant_delay=self.act_qdelay,
+                                          per_channel=self.act_channel,
+                                          symmetric=self.act_symmetric,
+                                          narrow_range=self.act_range)
+
+    def run(self):
+        return self.subcell
+
+
+@ClientMethod.register('dense')
+class ClientDense(ClientConv2d):
+    def __init__(self, **kwargs):
+        # super(ClientDense, self).init(**kwargs)
+        dense_inner = kwargs['subcell'].dense
+        dense_inner = quant.DenseQuant(dense_inner.in_channels,
+                                       dense_inner.out_channels,
+                                       has_bias=dense_inner.has_bias,
+
+                                       num_bits=kwargs['num_bits'][0],
+                                       quant_delay=kwargs['quant_delay'][0],
+                                       per_channel=kwargs['per_channel'][0],
+                                       symmetric=kwargs['symmetric'][0],
+                                       narrow_range=kwargs['narrow_range'][0])
+
+        dense_inner.weight = kwargs['subcell'].dense.weight
+        if kwargs['subcell'].dense.has_bias:
+            dense_inner.bias = kwargs['subcell'].dense.bias
+        kwargs['subcell'].dense = dense_inner
+        if kwargs['func_mode'] in [0]:
+            kwargs['subcell'].activation = self._convert_activation(kwargs['subcell'].activation)
+        self.subcell = kwargs['subcell']
+
+
+@ClientMethod.register('arithmetic')
+class ClientArithmetic(ClientConv2d):
+    def __init__(self, **kwargs):
+        super(ClientArithmetic, self).init(**kwargs)
+        kwargs['subcell'] = _AddFakeQuantAfterSubCell(kwargs['subcell'],
+                                                      num_bits=self.act_bits,
+                                                      quant_delay=self.act_qdelay,
+                                                      per_channel=self.act_channel,
+                                                      symmetric=self.act_symmetric,
+                                                      narrow_range=self.act_range)
+        self.subcell = kwargs['subcell']
+
+class AddQuantAfterDiy(nn.Cell):
+    def __init__(self, func, *args, **kwargs):
+        super(AddQuantAfterDiy, self).init(auto_prefix=False)
+        self.subcell = kwargs['subcell']
+        self.fake_quant = func(*args)
+
+    def construct(self, *data):
+        output = self.subcell(*data)
+        output = self.fake_quant(output)
+        return output
