@@ -11,24 +11,23 @@ This is an example of training NASNet-A-Mobile in MindSpore.
 
 ## Structure
 
-```shell
-.
-└─nasnet      
-  ├─README.md
-  ├─scripts      
-    ├─run_standalone_train_for_gpu.sh         # launch standalone training with gpu platform(1p)
-    ├─run_distribute_train_for_gpu.sh         # launch distributed training with gpu platform(8p)
-    └─run_eval_for_gpu.sh                     # launch evaluating with gpu platform
-  ├─src
-    ├─config.py                       # parameter configuration
-    ├─dataset.py                      # data preprocessing
-    ├─loss.py                         # Customized CrossEntropy loss function
-    ├─lr_generator.py                 # learning rate generator
-    ├─nasnet_a_mobile.py              # network definition
-  ├─eval.py                           # eval net
-  ├─export.py                         # convert checkpoint
-  └─train.py                          # train net
-  
+```
+├── NASNet 
+  ├── README.md                             // descriptions about NASNet
+  ├── scripts        
+  │   ├── run_distribute_train_for_gpu.sh    // shell script for distributed training on GPU
+  │   ├── run_standalone_train_for_gpu.sh    // shell script for standalone training on GPU
+  │   ├── run_eval_for_gpu.sh                // shell script for evaluation
+  ├── src 
+  │   ├── config.py              // parameter configuration
+  │   ├── dataset.py             // creating dataset
+  │   ├── loss.py                // loss definition
+  │   ├── lr_generator.py        // learning rate config
+  │   ├── nasnet_a_mobile.py     // nasnet architecture
+  ├── train.py                   // training script 
+  ├── eval.py                    // evaluation script 
+  ├── export.py                  // evaluation script 
+  ├── mindspore_hub_conf.py      // mindspore hub interface
 ```
 
 ## Parameter Configuration
