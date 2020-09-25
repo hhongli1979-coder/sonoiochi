@@ -70,6 +70,13 @@ kernel::LiteKernel *CpuFullConnectionFp32KernelCreator(const std::vector<lite::T
       return nullptr;
     }
     weight_tensor->SetData(dequant_weight);
+  } else if (weight_tensor->data_type() == kNumberTypeFloat16) {
+    auto *fp32_weight = kernel::LiteKernelUtil::ConvertFp16TensorToFp32(weight_tensor);
+    if (fp32_weight == nullptr) {
+      MS_LOG(ERROR) << "fp32_weight data is nullptr.";
+      return nullptr;
+    }
+    weight_tensor->SetData(fp32_weight);
   }
   auto kernel = new (std::nothrow) FullconnectionCPUKernel(opParameter, inputs, outputs, ctx, primitive);
   if (!kernel) {
@@ -85,13 +92,15 @@ kernel::LiteKernel *CpuFullConnectionFp32KernelCreator(const std::vector<lite::T
     delete kernel;
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
                   << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
-    if (!weight_tensor->GetQuantParams().empty()) {
+    if ((!weight_tensor->GetQuantParams().empty() || weight_tensor->data_type() == kNumberTypeFloat16) &&
+        restore_data != nullptr) {
       weight_tensor->FreeData();
       weight_tensor->SetData(restore_data);
     }
     return nullptr;
   }
-  if (!weight_tensor->GetQuantParams().empty() && restore_data != nullptr) {
+  if ((!weight_tensor->GetQuantParams().empty() || weight_tensor->data_type() == kNumberTypeFloat16) &&
+      restore_data != nullptr) {
     weight_tensor->FreeData();
     weight_tensor->SetData(restore_data);
   }
