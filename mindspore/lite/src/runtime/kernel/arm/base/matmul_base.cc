@@ -35,8 +35,9 @@ kernel::LiteKernel *CpuMatmulKernelCreator(const std::vector<lite::Tensor *> &in
 
   auto *weight_tensor = inputs.at(kWeightIndex);
   auto *restore_data = weight_tensor->data_c();
-  auto is_const_quant_weight = (restore_data != nullptr) && (weight_tensor->data_type() == kNumberTypeInt8);
-  if (is_const_quant_weight) {
+  bool is_weight_dequant = false;
+  if (!weight_tensor->GetQuantParams().empty() && weight_tensor->GetQuantParams().front().inited &&
+      restore_data != nullptr) {
     auto *dequant_weight = kernel::LiteKernelUtil::DequantWeight(weight_tensor);
     if (dequant_weight == nullptr) {
       MS_LOG(ERROR) << "dequant data is nullptr.";
@@ -44,6 +45,15 @@ kernel::LiteKernel *CpuMatmulKernelCreator(const std::vector<lite::Tensor *> &in
       return nullptr;
     }
     weight_tensor->SetData(dequant_weight);
+    is_weight_dequant = true;
+  } else if (weight_tensor->data_type() == kNumberTypeFloat16) {
+    auto *fp32_weight = kernel::LiteKernelUtil::ConvertFp16TensorToFp32(weight_tensor);
+    if (fp32_weight == nullptr) {
+      MS_LOG(ERROR) << "fp32_weight data is nullptr.";
+      return nullptr;
+    }
+    weight_tensor->SetData(fp32_weight);
+    is_weight_dequant = true;
   }
 
   auto input_tensor = inputs.at(kInputIndex);
@@ -56,7 +66,7 @@ kernel::LiteKernel *CpuMatmulKernelCreator(const std::vector<lite::Tensor *> &in
   }
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "kernel is nullptr.";
-    if (is_const_quant_weight) {
+    if (is_weight_dequant) {
       weight_tensor->FreeData();
       weight_tensor->SetData(restore_data);
     }
@@ -68,14 +78,14 @@ kernel::LiteKernel *CpuMatmulKernelCreator(const std::vector<lite::Tensor *> &in
     delete kernel;
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
                   << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
-    if (is_const_quant_weight) {
+    if (is_weight_dequant) {
       weight_tensor->FreeData();
       weight_tensor->SetData(restore_data);
     }
     return nullptr;
   }
 
-  if (is_const_quant_weight) {
+  if (is_weight_dequant) {
     weight_tensor->FreeData();
     weight_tensor->SetData(restore_data);
   }

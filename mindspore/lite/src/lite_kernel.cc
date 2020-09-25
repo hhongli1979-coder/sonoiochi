@@ -16,6 +16,7 @@
 
 #include "src/lite_kernel.h"
 #include <algorithm>
+#include "mindspore/core/base/float16.h"
 
 namespace mindspore::kernel {
 
@@ -209,6 +210,10 @@ float *LiteKernelUtil::DequantWeight(lite::Tensor *input_tensor) {
     auto quant_param = input_tensor->GetQuantParams();
     for (size_t i = 0; i < channels; i++) {
       auto param = quant_param.at(i);
+      if (!param.inited) {
+        MS_LOG(ERROR) << "Quant param is not inited.";
+        return nullptr;
+      }
       auto scale = param.scale;
       auto zero_point = param.zeroPoint;
       auto var_corr = param.var_corr;
@@ -234,4 +239,14 @@ float *LiteKernelUtil::DequantWeight(lite::Tensor *input_tensor) {
 
   return dequant_datas;
 }
+
+float *LiteKernelUtil::ConvertFp16TensorToFp32(lite::Tensor *input_tensor) {
+  const auto *fp16_datas = static_cast<const float16 *>(input_tensor->MutableData());
+  auto *fp32_datas = static_cast<float *>(malloc(input_tensor->ElementsNum() * sizeof(float)));
+  for (int i = 0; i < input_tensor->ElementsNum(); i++) {
+    fp32_datas[i] = half_to_float(fp16_datas[i]);
+  }
+  return fp32_datas;
+}
+
 }  // namespace mindspore::kernel

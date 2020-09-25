@@ -63,18 +63,29 @@ kernel::LiteKernel *CpuFullConnectionFp32KernelCreator(const std::vector<lite::T
   auto *weight_tensor = inputs.at(kWeightIndex);
   // data of second tensor of fc may be nullptr
   auto *restore_data = weight_tensor->data_c();
-  if (!weight_tensor->GetQuantParams().empty() && restore_data != nullptr) {
+  bool is_weight_dequant = false;
+  if (!weight_tensor->GetQuantParams().empty() && weight_tensor->GetQuantParams().front().inited &&
+      restore_data != nullptr) {
     auto *dequant_weight = kernel::LiteKernelUtil::DequantWeight(weight_tensor);
     if (dequant_weight == nullptr) {
       MS_LOG(ERROR) << "dequant data is nullptr.";
       return nullptr;
     }
     weight_tensor->SetData(dequant_weight);
+    is_weight_dequant = true;
+  } else if (weight_tensor->data_type() == kNumberTypeFloat16 && restore_data != nullptr) {
+    auto *fp32_weight = kernel::LiteKernelUtil::ConvertFp16TensorToFp32(weight_tensor);
+    if (fp32_weight == nullptr) {
+      MS_LOG(ERROR) << "fp32_weight data is nullptr.";
+      return nullptr;
+    }
+    weight_tensor->SetData(fp32_weight);
+    is_weight_dequant = true;
   }
   auto kernel = new (std::nothrow) FullconnectionCPUKernel(opParameter, inputs, outputs, ctx, primitive);
   if (!kernel) {
     MS_LOG(ERROR) << "kernel is nullptr.";
-    if (!weight_tensor->GetQuantParams().empty()) {
+    if (is_weight_dequant) {
       weight_tensor->FreeData();
       weight_tensor->SetData(restore_data);
     }
@@ -86,13 +97,13 @@ kernel::LiteKernel *CpuFullConnectionFp32KernelCreator(const std::vector<lite::T
     delete kernel;
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
                   << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
-    if (!weight_tensor->GetQuantParams().empty()) {
+    if (is_weight_dequant) {
       weight_tensor->FreeData();
       weight_tensor->SetData(restore_data);
     }
     return nullptr;
   }
-  if (!weight_tensor->GetQuantParams().empty() && restore_data != nullptr) {
+  if (is_weight_dequant) {
     weight_tensor->FreeData();
     weight_tensor->SetData(restore_data);
   }

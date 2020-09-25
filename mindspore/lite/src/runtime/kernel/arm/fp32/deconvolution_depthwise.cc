@@ -201,6 +201,7 @@ kernel::LiteKernel *CpuDeconvDwFp32KernelCreator(const std::vector<lite::Tensor 
   MS_ASSERT(desc.type == schema::PrimitiveType_DeDepthwiseConv2D);
   auto *weight_tensor = inputs.at(kWeightIndex);
   auto *restore_data = weight_tensor->MutableData();
+  bool is_weight_dequant = false;
   if (weight_tensor->data_type() == kNumberTypeInt8) {
     auto *dequant_weight = kernel::LiteKernelUtil::DequantWeight(weight_tensor);
     if (dequant_weight == nullptr) {
@@ -209,14 +210,44 @@ kernel::LiteKernel *CpuDeconvDwFp32KernelCreator(const std::vector<lite::Tensor 
       return nullptr;
     }
     weight_tensor->SetData(dequant_weight);
+    is_weight_dequant = true;
+  } else if (weight_tensor->data_type() == kNumberTypeFloat16) {
+    auto *fp32_weight = kernel::LiteKernelUtil::ConvertFp16TensorToFp32(weight_tensor);
+    if (fp32_weight == nullptr) {
+      MS_LOG(ERROR) << "fp32_weight data is nullptr.";
+      return nullptr;
+    }
+    weight_tensor->SetData(fp32_weight);
+    is_weight_dequant = true;
+  }
+
+  lite::Tensor *bias_tensor = nullptr;
+  float *bias_restore_data = nullptr;
+  bool is_bias_dequant = false;
+  if (inputs.size() > kBiasIndex) {
+    bias_tensor = inputs.at(kBiasIndex);
+    bias_restore_data = static_cast<float *>(bias_tensor->MutableData());
+    if (bias_tensor->data_type() == kNumberTypeFloat16) {
+      auto *fp32_bias = kernel::LiteKernelUtil::ConvertFp16TensorToFp32(bias_tensor);
+      if (fp32_bias == nullptr) {
+        MS_LOG(ERROR) << "fp32_weight data is nullptr.";
+        return nullptr;
+      }
+      bias_tensor->SetData(fp32_bias);
+      is_bias_dequant = true;
+    }
   }
   auto kernel =
     new (std::nothrow) kernel::DeconvolutionDepthwiseCPUKernel(opParameter, inputs, outputs, ctx, primitive);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "kernel is nullptr.";
-    if (weight_tensor->data_type() == kNumberTypeInt8) {
+    if (is_weight_dequant) {
       weight_tensor->FreeData();
       weight_tensor->SetData(restore_data);
+    }
+    if (is_bias_dequant) {
+      bias_tensor->FreeData();
+      bias_tensor->SetData(bias_restore_data);
     }
     free(opParameter);
     return nullptr;
@@ -226,15 +257,23 @@ kernel::LiteKernel *CpuDeconvDwFp32KernelCreator(const std::vector<lite::Tensor 
     delete kernel;
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
                   << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
-    if (weight_tensor->data_type() == kNumberTypeInt8) {
+    if (is_weight_dequant) {
       weight_tensor->FreeData();
       weight_tensor->SetData(restore_data);
     }
+    if (is_bias_dequant) {
+      bias_tensor->FreeData();
+      bias_tensor->SetData(bias_restore_data);
+    }
     return nullptr;
   }
-  if (weight_tensor->data_type() == kNumberTypeInt8) {
+  if (is_weight_dequant) {
     weight_tensor->FreeData();
     weight_tensor->SetData(restore_data);
+  }
+  if (is_bias_dequant) {
+    bias_tensor->FreeData();
+    bias_tensor->SetData(bias_restore_data);
   }
   return kernel;
 }
