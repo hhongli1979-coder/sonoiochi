@@ -1425,9 +1425,12 @@ class QuantMindirBlock(Cell):
             self.core_op.add_prim_attr("activation_name", activation.__class__.__name__)
         self.core_op.add_prim_attr("filter_maxq", Tensor(param_dict["filter_maxq"]))
         self.core_op.add_prim_attr("filter_minq", Tensor(param_dict["filter_minq"]))
-        self.core_op.add_prim_attr("output_maxq", Tensor(param_dict["output_maxq"]))
-        self.core_op.add_prim_attr("output_minq", Tensor(param_dict["output_minq"]))
-        self.core_op.add_prim_attr("symmetric", Tensor(param_dict["symmetric"]))
+        self.core_op.add_prim_attr("output_maxq", Tensor(param_dict["output_maxq"])) if param_dict["output_maxq"] is not \
+                                                                                        None else self.core_op.add_prim_attr("output_maxq", Tensor(-1))
+        self.core_op.add_prim_attr("output_minq", Tensor(param_dict["output_minq"])) if param_dict["output_minq"] is not \
+                                                                                        None else self.core_op.add_prim_attr("output_minq", Tensor(-1))
+        self.core_op.add_prim_attr("symmetric", Tensor(param_dict["symmetric"])) if param_dict["symmetric"] is not \
+                                                                                    None else self.core_op.add_prim_attr("symmetric", Tensor(-1))
         if hasattr(core_op, 'pad_mode'):
             self.core_op.add_prim_attr("pad_mode", core_op.pad_mode)
         self.core_op.add_prim_attr("num_bits", Tensor(8))
