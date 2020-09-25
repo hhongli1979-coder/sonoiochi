@@ -25,7 +25,7 @@
 #include "src/common/log_adapter.h"
 #include "mindspore/lite/include/lite_session.h"
 #include "mindspore/lite/src/executor.h"
-#include "mindspore/lite/schema/inner/anf_ir_generated.h"
+#include "schema/inner/anf_ir_generated.h"
 
 namespace mindspore {
 class TestLiteInference : public mindspore::CommonTest {

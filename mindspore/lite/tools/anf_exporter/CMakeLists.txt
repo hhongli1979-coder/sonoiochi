@@ -5,3 +5,6 @@ set_property(SOURCE ${ANF_EXPORTER_SRC_LIST} PROPERTY COMPILE_DEFINITIONS SUBMOD
 add_library(anf_exporter_mid OBJECT
         ${ANF_EXPORTER_SRC_LIST}
         )
+
+add_dependencies(anf_exporter_mid generated_schema_files generated_schema_inner_files)
+
