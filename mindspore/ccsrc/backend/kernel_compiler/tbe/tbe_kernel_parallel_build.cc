@@ -29,6 +29,10 @@
 #include "backend/session/anf_runtime_algorithm.h"
 #include "backend/kernel_compiler/tbe/tbe_convert_utils.h"
 #include "backend/kernel_compiler/tbe/tbe_utils.h"
+#include "frontend/parallel/context.h"
+#if !defined(_WIN32) && !defined(_WIN64)
+#include <unistd.h>
+#endif
 
 namespace mindspore {
 namespace kernel {
@@ -195,7 +199,23 @@ KernelModPtr ParallelBuildManager::GenKernelMod(const string &json_name, const s
 }
 
 int ParallelBuildManager::StartCompileOp(const nlohmann::json &kernel_json) {
-  return AscendKernelBuildClient::Instance().TbeStart(kernel_json.dump());
+  static int process_num = []() -> int {
+#if !defined(_WIN32) && !defined(_WIN64)
+    auto parallel_context = parallel::ParallelContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(parallel_context);
+    int32_t device_num = parallel_context->device_num();
+    auto cpu_num = sysconf(_SC_NPROCESSORS_ONLN);
+    int process_num = cpu_num / device_num;
+    MS_LOG(INFO) << "Available cpu num is " << cpu_num << ", device num is " << device_num << ", tbe process num is "
+                 << process_num;
+#else
+    int process_num = 16;
+    MS_LOG(INFO) << "Tbe process num is " << process_num << " in windows.";
+#endif
+    return process_num;
+  }();
+
+  return AscendKernelBuildClient::Instance().TbeStart(process_num, kernel_json.dump());
 }
 
 bool ParallelBuildManager::WaitOne(int *task_id, std::string *task_result, std::string *pre_build_result) {

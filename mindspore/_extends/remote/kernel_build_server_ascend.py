@@ -24,8 +24,8 @@ class TbeBuilder:
     def __init__(self):
         self.tbe_builder = create_tbe_parallel_process()
 
-    def start(self, json):
-        return self.tbe_builder.start_compile_op(json)
+    def start(self, process_num, json):
+        return self.tbe_builder.start_compile_op(process_num, json)
 
     def wait(self):
         return self.tbe_builder.wait_one()
@@ -71,8 +71,10 @@ class AscendMessager(Messager):
         arg = self.get_message()
         if arg == 'TBE/START':
             self.send_ack()
+            process_num_str = self.get_message()
+            self.send_ack()
             json = self.get_message()
-            res = self.tbe_builder.start(json)
+            res = self.tbe_builder.start(int(process_num_str), json)
             self.send_res(res)
         elif arg == 'TBE/WAIT':
             self.send_ack()
