@@ -350,7 +350,6 @@ class ExportToQuantInferNetwork:
             sta_metric[num, 1] = np.max(weight[num])
         return np.mean(sta_metric[:, 1]).tolist(), np.mean(sta_metric[:, 0]).tolist()
 
-
     def _get_quant_block(self, cell_core, activation, fake_quant_a_out):
         """convet network's quant subcell to deploy subcell"""
         # Calculate the scale and zero point

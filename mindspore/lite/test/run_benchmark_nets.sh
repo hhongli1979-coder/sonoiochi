@@ -9,7 +9,7 @@ function Run_Converter() {
     tar -zxf mindspore-lite-${version}-converter-ubuntu.tar.gz || exit 1
     cd ${x86_path}/mindspore-lite-${version}-converter-ubuntu || exit 1
     cp converter/converter_lite ./ || exit 1
-    export LD_LIBRARY_PATH=${LD_LIBRARY_PATH}:./lib/:./third_party/protobuf/lib:./third_party/flatbuffers/lib
+    export LD_LIBRARY_PATH=${LD_LIBRARY_PATH}:./lib/:./third_party/protobuf/lib:./third_party/flatbuffers/lib:./third_party/glog/lib
 
     # Convert the models
     cd ${x86_path}/mindspore-lite-${version}-converter-ubuntu || exit 1
@@ -617,17 +617,9 @@ basepath=$(pwd)
 echo ${basepath}
 #set -e
 
-# Example:sh run_benchmark_nets.sh -a /home/temp_test -c /home/temp_test -r /home/temp_test -m /home/temp_test/models -d "8KE5T19620002408"
-while getopts "a:c:r:m:d:" opt; do
+# Example:sh run_benchmark_nets.sh -r /home/temp_test -m /home/temp_test/models -d "8KE5T19620002408"
+while getopts "r:m:d:" opt; do
     case ${opt} in
-        a)
-	    arm_path=${OPTARG}
-            echo "arm_path is ${OPTARG}"
-            ;;
-        c)
-	    converter_path=${OPTARG}
-            echo "converter_path is ${OPTARG}"
-            ;;
         r)
 	    release_path=${OPTARG}
             echo "release_path is ${OPTARG}"
@@ -646,11 +638,8 @@ while getopts "a:c:r:m:d:" opt; do
     esac
 done
 
-echo ${arm_path}
-echo ${converter_path}
-
 mkdir train
-arm64_path=${release_path}/andriod_aarch64
+arm64_path=${release_path}/android_aarch64
 mv ${arm64_path}/*runtime-*train* ./train
 file_name=$(ls ${arm64_path}/*runtime-arm64*.tar.gz)
 IFS="-" read -r -a file_name_array <<< "$file_name"
@@ -658,7 +647,7 @@ version=${file_name_array[2]}
 IFS="." read -r -a suffix <<< "${file_name_array[-1]}"
 process_unit_arm64=${suffix[0]}
 
-arm32_path=${release_path}/andriod_aarch32
+arm32_path=${release_path}/android_aarch32
 mv ${arm32_path}/*runtime-*train* ./train
 file_name=$(ls ${arm32_path}/*runtime-arm32*.tar.gz)
 IFS="-" read -r -a file_name_array <<< "$file_name"

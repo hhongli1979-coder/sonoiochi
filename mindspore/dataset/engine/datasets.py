@@ -37,6 +37,9 @@ from mindspore._c_dataengine import DataType, TFReaderOp, ImageFolderOp, CifarOp
 from mindspore._c_expression import typing
 
 from mindspore import log as logger
+
+import mindspore.dataset.transforms.py_transforms as py_transforms
+
 from . import samplers
 from .iterators import DictIterator, TupleIterator, DummyIterator, SaveOp, Iterator, check_iterator_cleanup
 from .validators import check_batch, check_shuffle, check_map, check_filter, check_repeat, check_skip, check_zip, \
@@ -54,6 +57,7 @@ try:
     context = import_module("mindspore.context")
 except ModuleNotFoundError:
     context = None
+
 
 class Shuffle(str, Enum):
     GLOBAL: str = "global"
@@ -271,14 +275,14 @@ class Dataset:
                 of Tensors on a given column. The number of lists should match with number of entries in input_columns.
                 The last parameter of the callable should always be a BatchInfo object.
             input_columns (list[str], optional): List of names of the input columns. The size of the list should
-                match with signature of the per_batch_map callable.
-            output_columns (list[str], optional): [Not currently implemented] List of names assigned to the columns
+                match with signature of per_batch_map callable.
+            output_columns (list[str], optional): List of names assigned to the columns
                 outputted by the last operation. This parameter is mandatory if len(input_columns) !=
                 len(output_columns). The size of this list must match the number of output
                 columns of the last operation. (default=None, output columns will have the same
                 name as the input columns, i.e., the columns will be replaced).
-            column_order (list[str], optional): [Not currently implemented] List of all the desired columns to
-                propagate to the child node. This list must be a subset of all the columns in the dataset after
+            column_order (list[str], optional): List of all the desired columns to propagate to
+                the child node. This list must be a subset of all the columns in the dataset after
                 all operations are applied. The order of the columns in each row propagated to the
                 child node follow the order they appear in this list. The parameter is mandatory
                 if the len(input_columns) != len(output_columns). (default=None, all columns
@@ -411,7 +415,7 @@ class Dataset:
         return dataset
 
     @check_map
-    def map(self, operations=None, input_columns=None, output_columns=None, column_order=None,
+    def map(self, operations, input_columns=None, output_columns=None, column_order=None,
             num_parallel_workers=None, python_multiprocessing=False, cache=None, callbacks=None):
         """
         Apply each operation in operations to this dataset.
@@ -432,7 +436,7 @@ class Dataset:
         Args:
             operations (Union[list[TensorOp], list[functions]]): List of operations to be
                 applied on the dataset. Operations are applied in the order they appear in this list.
-            input_columns (list[str]): List of the names of the columns that will be passed to
+            input_columns (list[str], optional): List of the names of the columns that will be passed to
                 the first operation as input. The size of this list must match the number of
                 input columns expected by the first operator. (default=None, the first
                 operation will be passed however many columns that is required, starting from
@@ -1700,9 +1704,9 @@ class BatchDataset(DatasetOp):
         self.batch_size = batch_size
         self.drop_remainder = drop_remainder
         self.per_batch_map = per_batch_map
-        self.input_columns = input_columns
-        self.output_columns = output_columns
-        self.column_order = column_order
+        self.input_columns = input_columns if not isinstance(input_columns, str) else [input_columns]
+        self.output_columns = output_columns if not isinstance(output_columns, str) else [output_columns]
+        self.column_order = column_order if not isinstance(column_order, str) else [column_order]
         self.pad_info = pad_info
         self.children.append(input_dataset)
         input_dataset.parent.append(self)
@@ -1714,6 +1718,8 @@ class BatchDataset(DatasetOp):
         args["drop_remainder"] = self.drop_remainder
         args["per_batch_map"] = self.per_batch_map
         args["input_columns"] = self.input_columns
+        args["output_columns"] = self.output_columns
+        args["column_order"] = self.column_order
         args["pad_info"] = self.pad_info
         return args
 
@@ -2061,8 +2067,25 @@ class MapDataset(DatasetOp):
                  num_parallel_workers=None, python_multiprocessing=False, cache=None, callbacks=None):
         super().__init__(num_parallel_workers)
         self.children.append(input_dataset)
-        if operations is not None and not isinstance(operations, list):
-            operations = [operations]
+        if operations is not None:
+            if not isinstance(operations, list):
+                operations = [operations]
+            elif isinstance(operations, list) and len(operations) > 1:
+                # wraps adjacent Python operations in a Compose to allow mixing of Python and C++ operations
+                new_ops, start_ind, end_ind = [], 0, 0
+                for i, op in enumerate(operations):
+                    if not callable(op):
+                        # reset counts
+                        if start_ind != end_ind:
+                            new_ops.append(py_transforms.Compose(operations[start_ind:end_ind]))
+                        new_ops.append(op)
+                        start_ind, end_ind = i + 1, i + 1
+                    else:
+                        end_ind += 1
+                # do additional check in case the last operation is a Python operation
+                if start_ind != end_ind:
+                    new_ops.append(py_transforms.Compose(operations[start_ind:end_ind]))
+                operations = new_ops
         self.operations = operations
         if input_columns is not None and not isinstance(input_columns, list):
             input_columns = [input_columns]

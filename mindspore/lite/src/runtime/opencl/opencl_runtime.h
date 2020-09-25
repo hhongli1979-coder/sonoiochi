@@ -24,7 +24,7 @@ j* you may not use this file except in compliance with the License.
 #include <set>
 #include <string>
 #include <type_traits>
-#include "utils/log_adapter.h"
+#include "src/common/log_adapter.h"
 #include "src/runtime/opencl/opencl_wrapper.h"
 #include "src/runtime/opencl/opencl_allocator.h"
 
@@ -166,6 +166,7 @@ class OpenCLRuntime {
   cl_device_svm_capabilities svm_capabilities_{0};
   cl_uint image_pitch_align_{0};
   std::vector<size_t> max_work_item_sizes_;
+  void *handle_{nullptr};
 };
 
 }  // namespace mindspore::lite::opencl

@@ -18,7 +18,7 @@
 #include <memory>
 #include <vector>
 #include "src/common/common.h"
-#include "utils/log_adapter.h"
+#include "src/common/log_adapter.h"
 #include "tools/common/graph_util.h"
 #include "tools/common/tensor_util.h"
 
@@ -79,11 +79,16 @@ static const std::vector<schema::PrimitiveType> int8OpList = {
   schema::PrimitiveType_Squeeze,      schema::PrimitiveType_Sub,
   schema::PrimitiveType_StridedSlice, schema::PrimitiveType_TopK,
   schema::PrimitiveType_Unsqueeze,    schema::PrimitiveType_MatMul,
-  schema::PrimitiveType_Pad};
+  schema::PrimitiveType_Pad,          schema::PrimitiveType_DeConv2D};
 
 static const std::vector<schema::PrimitiveType> needInsertOpList = {
-  schema::PrimitiveType_Eltwise, schema::PrimitiveType_Activation, schema::PrimitiveType_Concat,
-  schema::PrimitiveType_Power};
+  schema::PrimitiveType_Eltwise, schema::PrimitiveType_Activation,   schema::PrimitiveType_Concat,
+  schema::PrimitiveType_Power,   schema::PrimitiveType_StridedSlice, schema::PrimitiveType_Add,
+  schema::PrimitiveType_Split,   schema::PrimitiveType_Slice,        schema::PrimitiveType_Crop};
+
+static const std::unordered_map<int, int> nc2NhAxisMap = {{0, 0}, {1, -1}, {2, 1}, {3, 2}};
+
+std::unordered_map<int, int> GetNc2NhAxisMap() { return nc2NhAxisMap; }
 
 std::vector<schema::PrimitiveType> GetInsertOpList() { return needInsertOpList; }
 
