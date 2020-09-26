@@ -76,7 +76,8 @@ void printDWConv(const DepthwiseConv2D *c) {
 }
 
 void printNode(const CNode *node) {
-  std::cout << node->name()->str() << "\n";
+  std::cout << "full name: " << node->name()->str() << "\n";
+  std::cout << "primitive: " << EnumNamePrimitiveType(node->primitive()->value_type()) << "\n";
   std::cout << "inputs:\n";
   for (int i = 0; i < node->inputIndex()->size(); i++) {
     std::cout << " " << node->inputIndex()->Get(i);
