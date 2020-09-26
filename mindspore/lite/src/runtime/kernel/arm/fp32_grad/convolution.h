@@ -33,7 +33,7 @@ class ConvolutionTrainCPUKernel : public LiteKernel {
   int Init() override;
   int ReSize() override;
   int Run() override;
-  int DoActivation(int task_id);
+  int Execute(int task_id);
 };
 
 kernel::LiteKernel *CpuConvTrainFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,

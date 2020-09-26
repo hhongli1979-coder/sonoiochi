@@ -179,7 +179,7 @@ void ArithmeticGradCPUKernel::ArithmeticGradDiv2L(float *dy, int dy_size, float 
 
 int ArithmeticGradCPUKernel::ReSize() { return RET_OK; }
 
-int ArithmeticGradCPUKernel::DoActivation(int task_id) {
+int ArithmeticGradCPUKernel::Execute(int task_id) {
   auto dy = reinterpret_cast<float *>(in_tensors_[0]->MutableData());
   auto dx1 = reinterpret_cast<float *>(out_tensors_[0]->MutableData());
   auto dx2 = reinterpret_cast<float *>(out_tensors_[1]->MutableData());
@@ -193,7 +193,7 @@ int ArithmeticGradCPUKernel::DoActivation(int task_id) {
 
 int ArithmeticGradRun(void *cdata, int task_id) {
   auto Arithmetic_kernel = reinterpret_cast<ArithmeticGradCPUKernel *>(cdata);
-  auto error_code = Arithmetic_kernel->DoActivation(task_id);
+  auto error_code = Arithmetic_kernel->Execute(task_id);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "ArithmeticGradRun error task_id[" << task_id << "] error_code[" << error_code << "]";
     return RET_ERROR;

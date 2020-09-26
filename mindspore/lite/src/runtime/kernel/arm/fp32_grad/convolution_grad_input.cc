@@ -60,7 +60,7 @@ int ConvolutionGradInputCPUKernel::Init() {
 
 int ConvolutionGradInputCPUKernel::ReSize() { return RET_OK; }
 
-int ConvolutionGradInputCPUKernel::DoActivation(int task_id) {
+int ConvolutionGradInputCPUKernel::Execute(int task_id) {
   auto conv_param = reinterpret_cast<ConvParameter *>(op_parameter_);
   auto *input_dy = in_tensors_.at(0);
   auto *input_w = in_tensors_.at(1);
@@ -105,7 +105,7 @@ int ConvolutionGradInputCPUKernel::DoActivation(int task_id) {
 
 int ConvolutionGradInputRun(void *cdata, int task_id) {
   auto convinput_kernel = reinterpret_cast<ConvolutionGradInputCPUKernel *>(cdata);
-  auto error_code = convinput_kernel->DoActivation(task_id);
+  auto error_code = convinput_kernel->Execute(task_id);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "conv input error task_id[" << task_id << "] error_code[" << error_code << "]";
     return RET_ERROR;

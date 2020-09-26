@@ -46,7 +46,7 @@ int BiasGradCPUKernel::Init() {
 
 int BiasGradCPUKernel::ReSize() { return RET_OK; }
 
-int BiasGradCPUKernel::DoActivation(int task_id) {
+int BiasGradCPUKernel::Execute(int task_id) {
   auto in = reinterpret_cast<float *>(in_tensors_.at(0)->MutableData());
   auto out = reinterpret_cast<float *>(out_tensors_.at(0)->MutableData());
 
@@ -67,7 +67,7 @@ int BiasGradCPUKernel::DoActivation(int task_id) {
 
 int BiasGradRun(void *cdata, int task_id) {
   auto bias_kernel = reinterpret_cast<BiasGradCPUKernel *>(cdata);
-  auto error_code = bias_kernel->DoActivation(task_id);
+  auto error_code = bias_kernel->Execute(task_id);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "bias error task_id[" << task_id << "] error_code[" << error_code << "]";
     return RET_ERROR;

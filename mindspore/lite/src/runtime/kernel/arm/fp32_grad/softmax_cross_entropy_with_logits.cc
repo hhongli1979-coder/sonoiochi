@@ -58,7 +58,7 @@ void SoftmaxCrossEntropyWithLogitsCPUKernel::ForwardPostExecute(const float *lab
   output2[0] = total_loss / param_->batch_size_;
 }
 
-int SoftmaxCrossEntropyWithLogitsCPUKernel::DoActivation(int task_id) {
+int SoftmaxCrossEntropyWithLogitsCPUKernel::Execute(int task_id) {
   auto ins = reinterpret_cast<float *>(in_tensors_.at(0)->MutableData());
   auto labels = reinterpret_cast<float *>(in_tensors_.at(1)->MutableData());
   float *out = reinterpret_cast<float *>(out_tensors_.at(0)->MutableData());
@@ -82,7 +82,7 @@ int SoftmaxCrossEntropyWithLogitsCPUKernel::DoActivation(int task_id) {
 
 int SoftmaxCrossEntropyWithLogitsRun(void *cdata, int task_id) {
   auto softmax_kernel = reinterpret_cast<SoftmaxCrossEntropyWithLogitsCPUKernel *>(cdata);
-  auto error_code = softmax_kernel->DoActivation(task_id);
+  auto error_code = softmax_kernel->Execute(task_id);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "SoftmaxCrossEntropy error task_id[" << task_id << "] error_code[" << error_code << "]";
     return RET_ERROR;

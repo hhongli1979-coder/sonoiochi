@@ -32,7 +32,7 @@ namespace mindspore::kernel {
 
 int ApplyMomentumCPUKernel::ReSize() { return RET_OK; }
 
-int ApplyMomentumCPUKernel::DoActivation(int task_id) {
+int ApplyMomentumCPUKernel::Execute(int task_id) {
   auto weight = reinterpret_cast<float *>(in_tensors_[0]->MutableData());
   auto accumulate = reinterpret_cast<float *>(in_tensors_[1]->MutableData());
   float learning_rate = reinterpret_cast<float *>(in_tensors_[2]->MutableData())[0];
@@ -49,7 +49,7 @@ int ApplyMomentumCPUKernel::DoActivation(int task_id) {
 
 int ApplyMomentumRun(void *cdata, int task_id) {
   auto applyMomentum_kernel = reinterpret_cast<ApplyMomentumCPUKernel *>(cdata);
-  auto error_code = applyMomentum_kernel->DoActivation(task_id);
+  auto error_code = applyMomentum_kernel->Execute(task_id);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "apply Momentum run error task_id[" << task_id << "] error_code[" << error_code << "]";
     return RET_ERROR;
