@@ -58,7 +58,7 @@ void printTensor(onnx::TensorProto const &tensor) {
         for (int i = 0; i < tensor.int32_data_size(); i++) std::cout << tensor.int32_data(i) << " ";
         std::cout << "}\n";
         break;
-       case onnx::TensorProto_DataType_STRING:
+      case onnx::TensorProto_DataType_STRING:
         std::cout << "[" << tensor.string_data_size() << "] {";
         for (int i = 0; i < tensor.string_data_size(); i++) std::cout << tensor.string_data(i) << " ";
         std::cout << "}\n";
@@ -108,24 +108,32 @@ void printNode(int idx, onnx::NodeProto const &node) {
               << "( " << attr.ref_attr_name() << " ) " << attr.type() << "\n";
     switch (attr.type()) {
       case onnx::AttributeProto_AttributeType_TENSOR:
-       if (attr.has_t()) {
-       printTensor(attr.t());
-       } else {
-       std::cout << "no tensor\n";
-       }
-       break;
-      case  onnx::AttributeProto_AttributeType_TENSORS:
-       std::cout << "# tensors:" << attr.tensors_size() << "\n";
-       for (int i=0; i < attr.tensors_size() ; i++)
-        printTensor(attr.tensors(i));
-       break;
-       case onnx::AttributeProto_AttributeType_UNDEFINED:
+        if (attr.has_t()) {
+          printTensor(attr.t());
+        } else {
+          std::cout << "no tensor\n";
+        }
+        break;
+      case onnx::AttributeProto_AttributeType_TENSORS:
+        std::cout << "# tensors:" << attr.tensors_size() << "\n";
+        for (int i = 0; i < attr.tensors_size(); i++) printTensor(attr.tensors(i));
+        break;
+      case onnx::AttributeProto_AttributeType_UNDEFINED:
         std::cout << "undefined attribute type\n";
         break;
-       default:
+      default:
         std::cout << "un supported attribute type: " << attr.type() << "\n";
     }
   }
+}
+
+std::string trim(std::string name) {
+  size_t pos = name.find_last_of("_.");
+  if ((pos != string::npos) && (pos != 0)) pos = name.find_last_of("_.", pos - 1);
+  if (pos != string::npos)
+    return name.substr(pos+1, string::npos);
+  else
+    return name;
 }
 
 void createDot(onnx::GraphProto const &graph, std::fstream &outs) {
@@ -135,18 +143,22 @@ void createDot(onnx::GraphProto const &graph, std::fstream &outs) {
   for (int i = 0; i < graph.initializer_size(); i++) {
     const onnx::TensorProto &tensor = graph.initializer(i);
     map[tensor.name()] = std::make_tuple(i, etensor);
-    outs << '"' << tensor.name() << '"' << "[label=" << '"' << tensor.name() << '"' << " shape=box]\n";
+    outs << '"' << tensor.name() << '"' << "[label=" << '"' << trim(tensor.name()) << '"' << " shape=box]\n";
   }
 
   for (int i = 0; i < graph.node_size(); i++) {
     const onnx::NodeProto &node = graph.node(i);
-    map[node.name()] = std::make_tuple(i, enode);
     outs << '"' << node.name() << '"' << "[label=" << '"' << node.op_type() << '"' << "]\n";
+    for (int j = 0; j < node.output_size(); j++) {
+      map[node.output(j)] = std::make_tuple(i, enode);
+    }
   }
   for (int i = 0; i < graph.input_size(); i++) {
     const onnx::ValueInfoProto &val = graph.input(i);
-    map[val.name()] = std::make_tuple(i, einput);
-    outs << '"' << val.name() << '"' << "[label=" << '"' << val.name() << '"' << "shape=box]\n";
+    if (map.find(val.name()) != map.end()) {
+      map[val.name()] = std::make_tuple(i, einput);
+      outs << '"' << val.name() << '"' << "[label=" << '"' << trim(val.name()) << '"' << "shape=box]\n";
+    }
   }
 
   for (int i = 0; i < graph.node_size(); i++) {
