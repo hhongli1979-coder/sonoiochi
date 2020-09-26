@@ -40,7 +40,7 @@ int BNGradCPUKernel::Init() {
 
 int BNGradCPUKernel::ReSize() { return RET_OK; }
 
-int BNGradCPUKernel::DoActivation(int task_id) {
+int BNGradCPUKernel::Execute(int task_id) {
   auto bn_param = reinterpret_cast<BNGradParameter *>(op_parameter_);
   auto *input_yt = in_tensors_.at(0);
   auto *input_x = in_tensors_.at(1);
@@ -77,7 +77,7 @@ int BNGradCPUKernel::DoActivation(int task_id) {
 
 int BNGradRun(void *cdata, int task_id) {
   auto bn_kernel = reinterpret_cast<BNGradCPUKernel *>(cdata);
-  auto error_code = bn_kernel->DoActivation(task_id);
+  auto error_code = bn_kernel->Execute(task_id);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "BNGradRun error task_id[" << task_id << "] error_code[" << error_code << "]";
     return RET_ERROR;

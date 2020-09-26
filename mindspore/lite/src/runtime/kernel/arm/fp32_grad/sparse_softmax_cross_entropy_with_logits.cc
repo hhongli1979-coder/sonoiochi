@@ -75,7 +75,7 @@ void SparseSoftmaxCrossEntropyWithLogitsCPUKernel::GradPostExecute(const int *la
   output[0] = total_loss / param->batch_size_;
 }
 
-int SparseSoftmaxCrossEntropyWithLogitsCPUKernel::DoActivation(int task_id) {
+int SparseSoftmaxCrossEntropyWithLogitsCPUKernel::Execute(int task_id) {
   auto ins = reinterpret_cast<float *>(in_tensors_.at(0)->MutableData());
   auto labels = reinterpret_cast<int *>(in_tensors_.at(1)->MutableData());
   float *out = reinterpret_cast<float *>(out_tensors_.at(0)->MutableData());
@@ -103,7 +103,7 @@ int SparseSoftmaxCrossEntropyWithLogitsCPUKernel::DoActivation(int task_id) {
 
 int SparseSoftmaxCrossEntropyRun(void *cdata, int task_id) {
   auto sparse_kernel = reinterpret_cast<SparseSoftmaxCrossEntropyWithLogitsCPUKernel *>(cdata);
-  auto error_code = sparse_kernel->DoActivation(task_id);
+  auto error_code = sparse_kernel->Execute(task_id);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "SparseSoftmaxCrossEntropyRun error task_id[" << task_id << "] error_code[" << error_code << "]";
     return RET_ERROR;

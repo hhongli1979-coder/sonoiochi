@@ -42,7 +42,7 @@ class SoftmaxCrossEntropyWithLogitsCPUKernel : public LossKernel {
   int Init() override;
   int ReSize() override;
   int Run() override;
-  int DoActivation(int task_id);
+  int Execute(int task_id);
 
  private:
   SoftmaxCrossEntropyParameter *param_;

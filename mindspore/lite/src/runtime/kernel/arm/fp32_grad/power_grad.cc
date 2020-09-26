@@ -41,7 +41,7 @@ int PowerGradCPUKernel::Init() {
 
 int PowerGradCPUKernel::ReSize() { return RET_OK; }
 
-int PowerGradCPUKernel::DoActivation(int task_id) {
+int PowerGradCPUKernel::Execute(int task_id) {
   auto dy_addr = reinterpret_cast<float *>(in_tensors_.at(0)->MutableData());
   auto x_addr = reinterpret_cast<float *>(in_tensors_.at(1)->MutableData());
   auto dx_addr = reinterpret_cast<float *>(out_tensors_.at(0)->MutableData());
@@ -60,7 +60,7 @@ int PowerGradCPUKernel::DoActivation(int task_id) {
 
 int PowerGradRun(void *cdata, int task_id) {
   auto power_kernel = reinterpret_cast<PowerGradCPUKernel *>(cdata);
-  auto error_code = power_kernel->DoActivation(task_id);
+  auto error_code = power_kernel->Execute(task_id);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "power grad error task_id[" << task_id << "] error_code[" << error_code << "]";
     return RET_ERROR;

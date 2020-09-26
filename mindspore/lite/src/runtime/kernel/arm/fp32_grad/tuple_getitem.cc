@@ -43,7 +43,7 @@ int TupleGetItemCPUKernel::Init() {
 
 int TupleGetItemCPUKernel::ReSize() { return RET_OK; }
 
-int TupleGetItemCPUKernel::DoActivation(int task_id) {
+int TupleGetItemCPUKernel::Execute(int task_id) {
   auto in = reinterpret_cast<float *>(in_tensors_.at(0)->MutableData());
   auto out = reinterpret_cast<float *>(out_tensors_.at(0)->MutableData());
 
@@ -54,7 +54,7 @@ int TupleGetItemCPUKernel::DoActivation(int task_id) {
 
 int TupleRun(void *cdata, int task_id) {
   auto tuple_kernel = reinterpret_cast<TupleGetItemCPUKernel *>(cdata);
-  auto error_code = tuple_kernel->DoActivation(task_id);
+  auto error_code = tuple_kernel->Execute(task_id);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "tuple grad error task_id[" << task_id << "] error_code[" << error_code << "]";
     return RET_ERROR;
