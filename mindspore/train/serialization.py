@@ -472,14 +472,10 @@ def export(net, *inputs, file_name, file_format='AIR'):
     if file_format == 'GEIR':
         logger.warning(f"Format 'GEIR' is deprecated, it would be removed in future release, use 'AIR' instead.")
         file_format = 'AIR'
-
     supported_formats = ['AIR', 'ONNX', 'MINDIR']
     if file_format not in supported_formats:
         raise ValueError(f'Illegal file format {file_format}, it must be one of {supported_formats}')
-    # When dumping ONNX file, switch network mode to infer when it is training(NOTE: ONNX only designed for prediction)
-    is_dump_onnx_in_training = net.training and file_format == 'ONNX'
-    if is_dump_onnx_in_training:
-        net.set_train(mode=False)
+
     # export model
     net.init_parameters_data()
     if file_format == 'AIR':
@@ -487,22 +483,26 @@ def export(net, *inputs, file_name, file_format='AIR'):
         graph_id, _ = _executor.compile(net, *inputs, phase=phase_name)
         _executor.export(file_name, graph_id)
     elif file_format == 'ONNX':  # file_format is 'ONNX'
+        # When dumping ONNX file, switch network mode to infer when it is training (NOTE: ONNX only designed for prediction)
+        is_dump_onnx_in_training = net.training
+        if is_dump_onnx_in_training:
+            net.set_train(mode=False)
         phase_name = 'export.onnx'
         graph_id, _ = _executor.compile(net, *inputs, phase=phase_name, do_convert=False)
         onnx_stream = _executor._get_func_graph_proto(graph_id)
         with open(file_name, 'wb') as f:
             os.chmod(file_name, stat.S_IWUSR | stat.S_IRUSR)
             f.write(onnx_stream)
+        # restore network training mode after dumping ONNX file
+        if is_dump_onnx_in_training:
+            net.set_train(mode=True)
     elif file_format == 'MINDIR':  # file_format is 'MINDIR'
         phase_name = 'export.mindir'
         graph_id, _ = _executor.compile(net, *inputs, phase=phase_name, do_convert=False)
-        onnx_stream = _executor._get_func_graph_proto(graph_id, 'mind_ir')
+        mindir_stream = _executor._get_func_graph_proto(graph_id, 'mind_ir')
         with open(file_name, 'wb') as f:
             os.chmod(file_name, stat.S_IWUSR | stat.S_IRUSR)
-            f.write(onnx_stream)
-    # restore network training mode
-    if is_dump_onnx_in_training:
-        net.set_train(mode=True)
+            f.write(mindir_stream)
 
 
 def parse_print(print_file_name):
