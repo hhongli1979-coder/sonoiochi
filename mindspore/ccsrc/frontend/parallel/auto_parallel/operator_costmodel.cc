@@ -252,6 +252,16 @@ void ExpCost::CalculateInputsInMemory(const std::map<size_t, bool>& prev_output_
   }
 }
 
+void SquareCost::CalculateInputsInMemory(const std::map<size_t, bool>& prev_output_in_mem) {
+  if(is_parameter_[0]){
+    is_inputs_should_in_memory_[0] = true;
+  }else if(is_parameter_involve_[0]){
+    if((prev_output_in_mem.find(0) == prev_output_in_mem.end()) || (!prev_output_in_mem.at(0))){
+      is_inputs_should_in_memory_[0] = true;
+    }
+  }
+}
+
 void CastCost::CalculateInputsInMemory(const std::map<size_t, bool>&) {
   is_inputs_should_in_memory_[0] = is_parameter_[0];
 }
@@ -1109,12 +1119,52 @@ void ModCost::CalculateOutputInMemory() {
 
 void ModCost::CalculateInputsInMemory(const std::map<size_t, bool> &prev_output_in_mem) {
   if (is_parameter_[0] || is_parameter_involve_[0]) {
-    if(is_parameter_[0]){
+    if (is_parameter_[0]) {
       is_inputs_should_in_memory_[0] = true;
     }
     if ((prev_output_in_mem.find(1) == prev_output_in_mem.end()) || (!prev_output_in_mem.at(1))) {
       is_inputs_should_in_memory_[1] = true;
+    }
   }
 }
+
+void DropOutDoMaskCost::CalculateInputsInMemory() {
+  //check "y"
+  if (is_parameter_[1] || is_parameter_involve_[1]) {
+    if (is_parameter_[1]) {
+      is_inputs_should_in_memory_[1] = true;
+    }
+    if ((prev_output_in_mem.find(1) == prev_output_in_mem.end()) || (!prev_output_in_mem.at(1))) {
+      is_inputs_should_in_memory_[1] = true;
+    }
+  }
+
+  //check "keep_prob"
+  if (is_parameter_[2] || is_parameter_involve_[2]) {
+    if (is_parameter_[2]) {
+      is_inputs_should_in_memory_[2] = true;
+    }
+    if ((prev_output_in_mem.find(2) == prev_output_in_mem.end()) || (!prev_output_in_mem.at(2))) {
+      is_inputs_should_in_memory_[2] = true;
+    }
+  }
+}
+
+void BesselI0eCost::CalculateOutputInMemory(){
+  is_output_should_in_memory_ = is_paramater_involve[0];
+}
+
+void BesselI0eCost::CalculateInputsInMemory(){
+  //check "x"
+  if (is_parameter_[0] || is_parameter_involve_[0]) {
+    if (is_parameter_[0]) {
+      is_inputs_should_in_memory_[0] = true;
+    }
+    if ((prev_output_in_mem.find(0) == prev_output_in_mem.end()) || (!prev_output_in_mem.at(0))) {
+      is_inputs_should_in_memory_[0] = true;
+    }
+  }
+}
+
 }  // namespace parallel
 }  // namespace mindspore

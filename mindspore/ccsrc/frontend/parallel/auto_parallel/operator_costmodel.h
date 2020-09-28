@@ -191,10 +191,20 @@ using LogCost = ExpCost;
 using CosCost = ExpCost;
 using ACosCost = ExpCost;
 using ConcatCost = ExpCost;
-
-
-//***** the following cost use the x and don't use out with one input**************
+using AbsCost = ExpCost;
+using TanCost = ExpCost;
+using SinCost = ExpCost;
+using SinhCost = ExpCost;
+using CoshCost = ExpCost;
+using Log1pCost = ExpCost;
+using Expm1Cost = ExpCost;
+using AtanhCost = ExpCost;
+using AtanCost = ExpCost;
+using AsinCost = ExpCost;
+using ErfCost = ExpCost;
+using ErfcCost = ExpCost;
 using SquareCost = ExpCost;
+
 
 // in grad_array_ops.py
 // calculate grad of x without using anything
@@ -210,6 +220,12 @@ using NegCost = CastCost;
 using ExpandDimsCost = CastCost;
 using SqueezeCost = CastCost;
 using LogicalNotCost = CastCost;
+using SignCost = CastCost;
+using RoundCost = CastCost;
+using FloorCost = CastCost;
+using CeilCost = CastCost;
+using ZerosLikeCost = CastCost;
+using OnesLikeCost = CastCost;
 
 // in grad_nn_ops.py
 // calculate grad of x with out
@@ -247,8 +263,13 @@ using TanhCost = SoftmaxCost;
 using SigmoidCost = SoftmaxCost;
 using ReluCost = SoftmaxCost;
 using ActivationCost = SoftmaxCost;// activation_type: relu, relu6, sigmoid
+using ReciprocalCost = SoftmaxCost;
+using InvCost = SoftmaxCost;
+using RsqrtCost = SoftmaxCost;
+using AsinhCost = SoftmaxCost;
+using AcoshCost = SoftmaxCost;
 
-/* can't find the definition of the operator */
+/** can't find the definition of the operator **/
 class TmpIdentityCost : public OperatorCost {
  public:
   explicit TmpIdentityCost(bool is_inputs_related) : OperatorCost(is_inputs_related) {}
@@ -275,7 +296,7 @@ class TmpIdentityCost : public OperatorCost {
   double GetMemoryCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &outputs) const override;
 };
 
-/* can't find the definition of the operator */
+/** can't find the definition of the operator **/
 class BatchParallelCost : public OperatorCost {
  public:
   explicit BatchParallelCost(bool is_inputs_related) : OperatorCost(is_inputs_related) {}
@@ -556,7 +577,6 @@ class MaximumCost : public SubCost {
   // Taking account of input, not taking account of output
   void CalculateInputsInMemory(const std::map<size_t, bool>& prev_output_in_mem) override;
 };
-using MinimumCost = MaximumCost;
 /** need to be reviewed **/
 using SpareseSoftmaxCrossEntropyWithLogitsCost = MaximumCost;
 
@@ -627,6 +647,7 @@ class ReduceMeanCost : public ReduceMethodCost {
                                    int32_t stage_id) const override;
 };
 
+/** can't find the definition of the operator **/
 class GetNextCost : public OperatorCost {
  public:
   explicit GetNextCost(bool is_inputs_related) : OperatorCost(is_inputs_related) {}
@@ -719,6 +740,8 @@ class LayerNormCost : public OperatorCost {
   }
 };
 
+// in grad_array_ops.py
+// input x, indices and axis. calculate grad of x with x and indices
 class GatherV2Cost : public OperatorCost {
  public:
   explicit GatherV2Cost(bool is_inputs_related) : OperatorCost(is_inputs_related) {}
@@ -743,6 +766,7 @@ class GatherV2Cost : public OperatorCost {
                                     int32_t) const override;
 };
 
+/** can't find the definition of the operator **/
 class GatherV2PCost : public OperatorCost {
  public:
   explicit GatherV2PCost(bool is_inputs_related) : OperatorCost(is_inputs_related), axis_(0) {}
@@ -777,15 +801,42 @@ class GatherV2PCost : public OperatorCost {
 // calculate grad of x without using anything, calculate grad of y with x, y and out
 class ModCost : public OperatorCost {
  public:
-  explicit CastCost(bool is_inputs_related) : ModCost(is_inputs_related) {}
-  CastCost() : ModCost(false) {}
-  ~CastCost() override = default;
+  explicit ModCost(bool is_inputs_related) : OperatorCost(is_inputs_related) {}
+  ModCost() : OperatorCost(false) {}
+  ~ModCost() override = default;
   // Not taking account of output
   void CalculateOutputInMemory() override;
   // Taking account of input
   void CalculateInputsInMemory(const std::map<size_t, bool>& prev_output_in_mem) override;
 };
 using FloorMod = ModCost;
+
+// in grad_nn_ops.py
+// three parameters(x, y, keep_prob), calculate with y and keep_prob
+class DropOutDoMaskCost : public OperatorCost {
+ public:
+  explicit DropOutDoMaskCost(bool is_inputs_related) : OperatorCost(is_inputs_related) {}
+  DropOutDoMaskCost() : OperatorCost(false) {}
+  ~DropOutDoMaskCost() override = default;
+  // Taking account of input
+  void CalculateInputsInMemory(const std::map<size_t, bool>& prev_output_in_mem) override;
+};
+
+// in grad_math_ops.py
+// one parameter, calculate grad of x with out and x
+class BesselI0eCost : public OperatorCost {
+ public:
+  explicit BesselI0eCost(bool is_inputs_related) : OperatorCost(is_inputs_related) {}
+  BesselI0eCost() : OperatorCost(false) {}
+  ~BesselI0eCost() override = default;
+  // Not taking account of output
+  void CalculateOutputInMemory() override;
+  // Taking account of input
+  void CalculateInputsInMemory(const std::map<size_t, bool>& prev_output_in_mem) override;
+};
+using BesselI1eCost = BesselI0eCost;
+using L2NormalizeCost = BesselI0eCost;
+
 }  // namespace parallel
 }  // namespace mindspore
 #endif  // PARALLEL_AUTO_PARALLEL_OPERATOR_COSTMODEL_H_
