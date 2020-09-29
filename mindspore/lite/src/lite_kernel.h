@@ -206,6 +206,8 @@ class LiteKernelUtil {
   static int SetInput(LiteKernel &kernelMod, std::vector<lite::Tensor *> inputs);
 
   static float *DequantWeight(lite::Tensor *input_tensor);
+
+  static float *ConvertFp16TensorToFp32(lite::Tensor *input_tensor);
 };
 }  // namespace mindspore::kernel
 

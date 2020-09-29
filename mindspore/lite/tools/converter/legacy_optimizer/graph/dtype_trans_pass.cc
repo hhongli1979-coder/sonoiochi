@@ -27,8 +27,8 @@ namespace lite {
 #define kMinInputNum 1
 #define kOutputNum 1
 
-static const std::set<schema::PrimitiveType> NoNeedDtypeTransList = {
-  PrimitiveType_QuantDTypeCast, PrimitiveType_Nchw2Nhwc, PrimitiveType_Nhwc2Nchw};
+static const std::set<schema::PrimitiveType> NoNeedDtypeTransList = {PrimitiveType_QuantDTypeCast,
+                                                                     PrimitiveType_Nchw2Nhwc, PrimitiveType_Nhwc2Nchw};
 
 STATUS DTypeTransPass::Run(schema::MetaGraphT *graph) {
   MS_ASSERT(graph != nullptr);
@@ -68,7 +68,7 @@ STATUS DTypeTransPass::DoModelInputDTypeTrans(schema::MetaGraphT *graph) {
   for (auto graphInIdx : graphInIdxes) {
     MS_ASSERT(graphInIdx < graph->allTensors.size());
     auto &tensor = graph->allTensors.at(graphInIdx);
-    if (tensor->dims.size() != kNHWCDimNumber || tensor->dataType != kNumberTypeInt8) {
+    if (tensor->dataType != kNumberTypeInt8) {
       continue;
     }
 
