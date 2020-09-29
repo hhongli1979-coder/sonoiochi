@@ -47,14 +47,11 @@ std::unique_ptr<tflite::ModelT> TfliteModelParser::ReadTfliteModel(const char *m
 
 STATUS TfliteModelParser::CopyConstTensorData(const std::vector<std::unique_ptr<tflite::BufferT>> &tflite_model_buffer,
                                               const tflite::TensorT *tflite_tensor, schema::TensorT *tensor) {
-  auto count = 1;
-  std::for_each(tflite_tensor->shape.begin(), tflite_tensor->shape.end(), [&](int32_t sha) { count *= sha; });
-  auto data_size = count * GetDataTypeSize(TypeId(tensor->dataType));
   auto buffer_idx = tflite_tensor->buffer;
   if (!tflite_model_buffer[buffer_idx]->data.empty()) {
+    auto data_size = tflite_model_buffer[buffer_idx]->data.size();
     tensor->data.resize(data_size);
-    if (memcpy_s(tensor->data.data(), tensor->data.size(), tflite_model_buffer[buffer_idx]->data.data(),
-                 tflite_model_buffer[buffer_idx]->data.size())) {
+    if (memcpy_s(tensor->data.data(), data_size, tflite_model_buffer[buffer_idx]->data.data(), data_size) != EOK) {
       MS_LOG(ERROR) << "memcpy tensor data failed";
       return RET_MEMORY_FAILED;
     }
@@ -79,6 +76,7 @@ void TfliteModelParser::SetTensorQuantParam(const std::unique_ptr<tflite::Tensor
   // change quant param min to 0 to fit ms-lite ops
   if (GetTfliteDataType(tflite_tensor->type) == TypeId::kNumberTypeUInt8 && tensor->data.empty()) {
     quant_param->zeroPoint = quant_param->zeroPoint - 128;
+    tensor->dataType = TypeId::kNumberTypeInt8;
   }
 
   if (!tflite_tensor->quantization->min.empty()) {
@@ -97,6 +95,7 @@ STATUS TfliteModelParser::ConvertOp(const std::unique_ptr<tflite::ModelT> &tflit
                                     const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph,
                                     const QuantType &quant_type, schema::MetaGraphT *sub_graph) {
   int idx = 0;
+  int status = RET_OK;
   for (const auto &tflite_op : tflite_subgraph->operators) {
     auto tflite_op_type = (tflite_model->operator_codes[tflite_op->opcode_index])->builtin_code;
     auto op_type = GetMSOpType(tflite_op_type);
@@ -113,35 +112,37 @@ STATUS TfliteModelParser::ConvertOp(const std::unique_ptr<tflite::ModelT> &tflit
 
     auto node_parser = TfliteNodeParserRegistry::GetInstance()->GetNodeParser(op_type);
     if (node_parser == nullptr) {
-      MS_LOG(ERROR) << "cannot find node parser, opType: " << op_type.c_str();
-      return RET_NOT_FIND_OP;
+      NoSupportOp::GetInstance()->InsertOp(op_type);
+      status = (status == RET_OK ? RET_NOT_FIND_OP : status);
+      continue;
     }
-    int status = node_parser->Parse(tflite_op, tflite_subgraph->tensors, tflite_model->buffers, op.get(), &tensorsId,
-                           &tensorsFormat, &tensorsIdMap);
-    if (status != RET_OK) {
-      MS_LOG(ERROR) << "node " << op_type.c_str() << " parser failed";
-      return status;
-    }
+    if (status == RET_OK) {
+      status = node_parser->Parse(&tensorsInfo, tflite_op, tflite_model, op.get());
+      if (status != RET_OK) {
+        MS_LOG(ERROR) << "node " << op_type.c_str() << " parser failed";
+        continue;
+      }
 
-    sub_graph->nodes.emplace_back(op.release());
-    opMap[sub_graph->nodes.back()->name] = sub_graph->nodes.back().get();
-    tfliteOpMap[tflite_op.get()] = sub_graph->nodes.back().get();
+      sub_graph->nodes.emplace_back(op.release());
+      opMap[sub_graph->nodes.back()->name] = sub_graph->nodes.back().get();
+      tfliteOpMap[tflite_op.get()] = sub_graph->nodes.back().get();
+    }
   }
-  return RET_OK;
+  return status;
 }
 
 STATUS TfliteModelParser::ConvertTensor(const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph,
                                         const std::vector<std::unique_ptr<tflite::BufferT>> &tflite_model_buffer,
                                         schema::MetaGraphT *sub_graph) {
-  for (size_t i = 0; i < tensorsId.size(); i++) {
-    auto idx = tensorsId[i];
+  for (size_t i = 0; i < tensorsInfo.tensorsId.size(); i++) {
+    auto idx = tensorsInfo.tensorsId[i];
     if (idx < 0) {
       idx += tflite_subgraph->tensors.size();
     }
     const auto &tflite_tensor = tflite_subgraph->tensors[idx];
     std::unique_ptr<schema::TensorT> tensor = std::make_unique<schema::TensorT>();
 
-    tensor->format = tensorsFormat[i];
+    tensor->format = tensorsInfo.tensorsFormat[i];
     tensor->dataType = GetTfliteDataType(tflite_tensor->type);
     tensor->dims = tflite_tensor->shape;
 
@@ -161,14 +162,10 @@ STATUS TfliteModelParser::ConvertTensor(const std::unique_ptr<tflite::SubGraphT>
     if (isConst) {
       int status = CopyConstTensorData(tflite_model_buffer, tflite_tensor.get(), tensor.get());
       if (status != RET_OK) {
-          MS_LOG(ERROR) << "obtain const tensor failed";
-          return status;
+        MS_LOG(ERROR) << "obtain const tensor failed";
+        return status;
       }
-    } else if (quantType == QuantType_AwareTraining && tensor->dataType == TypeId::kNumberTypeUInt8) {
-      // set in/out tensor to int8 to fit ms-lite op
-      tensor->dataType = TypeId::kNumberTypeInt8;
     }
-
     // set tensor attr
     if (isInput || isConst) {
       tensor->nodeType = schema::NodeType::NodeType_ValueNode;
@@ -206,8 +203,8 @@ STATUS TfliteModelParser::GetGraphInfo(const std::unique_ptr<tflite::SubGraphT> 
     } else {
       id = idx;
     }
-    auto iter = tensorsIdMap.find(id);
-    if (iter != tensorsIdMap.end()) {
+    auto iter = tensorsInfo.tensorsIdMap.find(id);
+    if (iter != tensorsInfo.tensorsIdMap.end()) {
       graph_inputs.push_back(iter->second);
     } else {
       MS_LOG(ERROR) << "get graph input failed";
@@ -225,8 +222,8 @@ STATUS TfliteModelParser::GetGraphInfo(const std::unique_ptr<tflite::SubGraphT> 
     } else {
       id = idx;
     }
-    auto iter = tensorsIdMap.find(id);
-    if (iter != tensorsIdMap.end()) {
+    auto iter = tensorsInfo.tensorsIdMap.find(id);
+    if (iter != tensorsInfo.tensorsIdMap.end()) {
       graph_outputs.push_back(iter->second);
     } else {
       MS_LOG(ERROR) << "get graph output failed";

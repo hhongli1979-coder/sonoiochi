@@ -33,8 +33,8 @@ void Polynomial(float *interval, float *m, int degree) {
 void DiagonalPlusMatrix(float *matrix, float *diagonal_matrix, int degree) {
   int data_num = (degree + 1) * (degree + 1);
   memset(diagonal_matrix, 0, data_num * sizeof(float));
-  for (int i = 0; i < (degree + 1); ++i) {
-    for (int j = 0; j < (degree + 1); ++j) {
+  for (int i = 0; i < degree; ++i) {
+    for (int j = 0; j < degree; ++j) {
       if (j == i) diagonal_matrix[i * (degree + 1) + j] = matrix[i];
     }
   }
@@ -121,6 +121,25 @@ int B(float *poly_array, float *matrix_b, int in_unit) {
   return NNACL_OK;
 }
 
+#ifndef ENABLE_ARM64
+void MatrixMultiplyWinograd(const float *matix_a, const float *matrix_b, float *matrix_c, int m, int k, int n,
+                            int in_channel, int c4_channel) {
+  int cnt = 0;
+  for (int i = 0; i < m; ++i) {
+    for (int j = 0; j < n; ++j) {
+      for (int y = 0; y < in_channel; ++y) {
+        float tmp = 0;
+        for (int z = 0; z < k; ++z) {
+          tmp += matix_a[z * in_channel + y + i * in_channel * k] * matrix_b[j + z * n];
+        }
+        matrix_c[cnt++] = tmp;
+      }
+      cnt += c4_channel / 4 - in_channel;
+    }
+  }
+}
+#endif
+
 void GenerateIntervalArray(float *array, float interval, int degree) {
   array[0] = 0;
   for (int i = 1; i < degree; ++i) {
@@ -156,7 +175,7 @@ int CookToomFilter(float *matrix_a, float *matrix_at, float *matrix_b, float *ma
                    float *matrix_gt, float coefficient, int out_unit, int filter_size) {
   int in_unit = out_unit + filter_size - 1;
   int degree = in_unit - 1;
-  if (degree > MAX_LEN || (in_unit * in_unit) > MAX_LEN || degree > MAX_LEN || (in_unit * filter_size) > MAX_LEN) {
+  if (degree > MAX_LEN || (in_unit * in_unit) > MAX_LEN || (in_unit * filter_size) > MAX_LEN) {
     return NNACL_ERR;
   }
   float polynomial_m[MAX_LEN];             // degree

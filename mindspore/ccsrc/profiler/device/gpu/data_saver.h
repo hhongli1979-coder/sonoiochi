@@ -25,7 +25,6 @@
 namespace mindspore {
 namespace profiler {
 namespace gpu {
-
 struct OpDetailInfo {
   std::string op_type_;
   std::string op_name_;
@@ -145,6 +144,8 @@ class DataSaver {
   void WriteActivity(const std::string &saver_base_dir);
 
   void WriteOpTimestamp(const std::string &saver_base_dir);
+
+  void ChangeFileMode(const std::string &file_path);
 
   std::string device_id_;
   AllActivityInfos activity_infos_;

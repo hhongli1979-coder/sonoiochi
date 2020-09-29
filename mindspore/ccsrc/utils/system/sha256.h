@@ -20,6 +20,7 @@
 #include <string>
 #include <iomanip>
 #include <fstream>
+#include <memory>
 
 namespace mindspore {
 namespace system {
@@ -99,9 +100,10 @@ bool ProcessInner(const std::string &message, const int &bias, uint32_t *digest,
     w[i] = sigma3(w[i - 2]) + w[i - 7] + sigma2(w[i - 15]) + w[i - 16];
   }
 
-  uint32_t *hash = new uint32_t[digest_size];
-  auto ret = memcpy_s(hash, digest_size * sizeof(uint32_t), digest, digest_size * sizeof(uint32_t));
-  if (ret != 0) {
+  std::shared_ptr<uint32_t[]> hash(new uint32_t[digest_size]());
+  size_t mem_size = digest_size * sizeof(uint32_t);
+  auto ret = memcpy_s(hash.get(), mem_size, digest, mem_size);
+  if (ret != EOK) {
     return false;
   }
   for (int i = 0; i < kIterationNumber; ++i) {
@@ -120,7 +122,6 @@ bool ProcessInner(const std::string &message, const int &bias, uint32_t *digest,
   for (int i = 0; i < digest_size; ++i) {
     digest[i] += hash[i];
   }
-  delete[](hash);
   return true;
 }
 

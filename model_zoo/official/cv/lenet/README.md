@@ -56,10 +56,10 @@ Dataset used: [MNIST](<http://yann.lecun.com/exdb/mnist/>)
 - Hardware（Ascend/GPU/CPU）
   - Prepare hardware environment with Ascend, GPU, or CPU processor. 
 - Framework
-  - [MindSpore](http://10.90.67.50/mindspore/archive/20200506/OpenSource/me_vm_x86/)
+  - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below：
-  - [MindSpore tutorials](https://www.mindspore.cn/tutorial/zh-CN/master/index.html) 
-  - [MindSpore API](https://www.mindspore.cn/api/zh-CN/master/index.html)
+  - [MindSpore Tutorials](https://www.mindspore.cn/tutorial/training/en/master/index.html)
+  - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
 
 # [Quick Start](#contents)
 
@@ -164,7 +164,7 @@ You can view the results through the file "log.txt". The accuracy of the test da
 
 | Parameters                 | LeNet                                                   |
 | -------------------------- | ----------------------------------------------------------- |
-| Resource                   | Ascend 910 ；CPU 2.60GHz，56cores；Memory，314G             |
+| Resource                   | Ascend 910 ；CPU 2.60GHz，192cores；Memory，755G             |
 | uploaded Date              | 06/09/2020 (month/day/year)                                 |
 | MindSpore Version          | 0.5.0-beta                                                      |
 | Dataset                    | MNIST                                                    |

@@ -24,8 +24,11 @@ def exp_generic(input_x):
     """
     exp = P.Exp()
     cast = P.Cast()
+    dtype = P.DType()
+    checktype = P.IsSubClass()
 
-    input_x = cast(input_x, mstype.float32)
+    if not checktype(dtype(input_x), mstype.float_):
+        input_x = cast(input_x, mstype.float32)
     return exp(input_x)
 
 
@@ -51,8 +54,10 @@ def log_generic(input_x):
     dtype = P.DType()
     shape = P.Shape()
     select = P.Select()
+    checktype = P.IsSubClass()
 
-    input_x = cast(input_x, mstype.float32)
+    if not checktype(dtype(input_x), mstype.float_):
+        input_x = cast(input_x, mstype.float32)
     nan = fill(dtype(input_x), shape(input_x), np.nan)
     inf = fill(dtype(input_x), shape(input_x), np.inf)
     neg_x = less(input_x, 0.0)
@@ -67,3 +72,12 @@ def log1p_generic(x):
     Log1p ops on GPU device or when device_target == GPU.
     """
     return log_generic(x + 1.0)
+
+def broadcast_to(x, target):
+    """
+    Broadcast x to the shape of target.
+    """
+    shape = P.Shape()
+    if shape(x) == shape(target):
+        return x
+    return P.BroadcastTo(shape(target))(x)

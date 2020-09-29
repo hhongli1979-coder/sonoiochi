@@ -243,6 +243,10 @@ def get_bprop_embedding_lookup(self):
         return RowTensor(new_indices, actual_dout, x_shp), zeros_like(indices), zeros_like(offset)
     return bprop_sparse
 
+@constexpr
+def make_begin(shp):
+    begin = tuple([0 for _ in shp])
+    return begin
 
 @bprop_getters.register(P.Padding)
 def get_bprop_padding(self):
@@ -250,7 +254,7 @@ def get_bprop_padding(self):
 
     def bprop(x, out, dout):
         shp = shape_op(x)
-        begin = tuple([0 for _ in shp])
+        begin = make_begin(shp)
         dx = P.Slice()(dout, begin, shp)
         return (dx,)
 
@@ -776,7 +780,7 @@ def get_bprop_batch_to_space(self):
 @bprop_getters.register(P.SpaceToBatchND)
 def get_bprop_space_to_batch_nd(self):
     """Generate bprop for SpaceToBatchND"""
-    space_to_batch_nd_grad = P.BatchToSpaceND(self.block_shape, self.paddings)
+    space_to_batch_nd_grad = P.BatchToSpaceND(self.ori_block_shape, self.ori_paddings)
     def bprop(x, out, dout):
         dx = space_to_batch_nd_grad(dout)
         return (dx,)
@@ -786,7 +790,7 @@ def get_bprop_space_to_batch_nd(self):
 @bprop_getters.register(P.BatchToSpaceND)
 def get_bprop_batch_to_space_nd(self):
     """Generate bprop for BatchToSpaceND"""
-    batch_to_space_nd_grad = P.SpaceToBatchND(self.block_shape, self.crops)
+    batch_to_space_nd_grad = P.SpaceToBatchND(self.ori_block_shape, self.ori_crops)
     def bprop(x, out, dout):
         dx = batch_to_space_nd_grad(dout)
         return (dx,)

@@ -31,3 +31,18 @@ cp -fr $TEST_DATA_DIR/testPK ./data
 
 # for GPU OpenCL
 ./lite-test --gtest_filter="TestConvolutionOpenCL.simple_test*"
+./lite-test --gtest_filter="TestArithmeticSelfOpenCLCI.ArithmeticSelfRound*"
+./lite-test --gtest_filter="TestConcatOpenCLCI.ConcatFp32_2inputforCI*"
+./lite-test --gtest_filter="TestSliceOpenCLfp32.Slicefp32CI*"
+./lite-test --gtest_filter="TestBatchnormOpenCLCI.Batchnormfp32CI*"
+./lite-test --gtest_filter="TestAvgPoolingOpenCL*"
+./lite-test --gtest_filter="TestConv2dTransposeOpenCL*"
+./lite-test --gtest_filter="TestMatMulOpenCL.MatMul2D*"
+./lite-test --gtest_filter="TestMatMulOpenCL.MatMul4D*"
+./lite-test --gtest_filter="TestMaxPoolingOpenCL*"
+./lite-test --gtest_filter="TestReduceOpenCL*"
+./lite-test --gtest_filter="TestReshapeOpenCL*"
+./lite-test --gtest_filter="TestSoftmaxOpenCL*"
+./lite-test --gtest_filter="TestTransposeOpenCL*"
+./lite-test --gtest_filter="TestArithmeticOpenCL*"
+./lite-test --gtest_filter="TestScaleOpenCL*"

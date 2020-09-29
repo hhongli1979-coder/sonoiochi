@@ -129,6 +129,7 @@ class GPUProfiler {
   void CUPTIAPI ProcessBuffer(CUcontext ctx, uint32_t streamId, uint8_t *buffer, size_t size, size_t validSize);
   void OpDataProducerBegin(const std::string op_name, void *stream);
   void OpDataProducerEnd();
+  void ProcessEvents();
 
  private:
   GPUProfiler() = default;
@@ -169,6 +170,7 @@ class GPUProfiler {
   cudaEvent_t op_event_stop_;
   uint64_t op_host_time_start_;
   uint64_t op_host_time_stop_;
+  uint64_t op_cupti_time_start_;
   std::string profile_data_path_;
 };
 }  // namespace gpu

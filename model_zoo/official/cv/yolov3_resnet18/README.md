@@ -70,8 +70,8 @@ Dataset used: [COCO2017](<http://images.cocodataset.org/>)
 - Framework
   - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below：
-  - [MindSpore tutorials](https://www.mindspore.cn/tutorial/zh-CN/master/index.html) 
-  - [MindSpore API](https://www.mindspore.cn/api/zh-CN/master/index.html)
+  - [MindSpore Tutorials](https://www.mindspore.cn/tutorial/training/en/master/index.html)
+  - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
 
 
 
@@ -98,6 +98,7 @@ After installing MindSpore via the official website, you can start training and 
 ```
 └── cv
     ├── README.md                           // descriptions about all the models
+    ├── mindspore_hub_conf.md               // config for mindspore hub
     └── yolov3_resnet18        
         ├── README.md                       // descriptions about yolov3_resnet18
         ├── scripts 
@@ -135,7 +136,7 @@ After installing MindSpore via the official website, you can start training and 
 ## [Training Process](#contents)
 
 ### Training on Ascend
-To train the model, run `train.py` with the dataset `image_dir`, `anno_path` and `mindrecord_dir`. If the `mindrecord_dir` is empty, it wil generate [mindrecord](https://www.mindspore.cn/tutorial/en/master/use/data_preparation/converting_datasets.html) file by `image_dir` and `anno_path`(the absolute image path is joined by the `image_dir` and the relative path in `anno_path`). **Note if `mindrecord_dir` isn't empty, it will use `mindrecord_dir` rather than `image_dir` and `anno_path`.**
+To train the model, run `train.py` with the dataset `image_dir`, `anno_path` and `mindrecord_dir`. If the `mindrecord_dir` is empty, it wil generate [mindrecord](https://www.mindspore.cn/tutorial/training/zh-CN/master/advanced_use/convert_dataset.html) file by `image_dir` and `anno_path`(the absolute image path is joined by the `image_dir` and the relative path in `anno_path`). **Note if `mindrecord_dir` isn't empty, it will use `mindrecord_dir` rather than `image_dir` and `anno_path`.**
 
 - Stand alone mode
 
@@ -176,7 +177,7 @@ Note the results is two-classification(person and face) used our own annotations
 ## [Evaluation Process](#contents)
 ### Evaluation on Ascend
 
-To eval, run `eval.py` with the dataset `image_dir`, `anno_path`(eval txt), `mindrecord_dir` and `ckpt_path`. `ckpt_path` is the path of [checkpoint](https://www.mindspore.cn/tutorial/en/master/use/saving_and_loading_model_parameters.html) file.
+To eval, run `eval.py` with the dataset `image_dir`, `anno_path`(eval txt), `mindrecord_dir` and `ckpt_path`. `ckpt_path` is the path of [checkpoint](https://www.mindspore.cn/tutorial/training/en/master/use/save_model.html) file.
 
   ```
   sh run_eval.sh 0 yolo.ckpt ./Mindrecord_eval ./dataset ./dataset/eval.txt
@@ -202,7 +203,7 @@ Note the precision and recall values are results of two-classification(person an
 | Parameters                 | Ascend                                                      | 
 | -------------------------- | ----------------------------------------------------------- |
 | Model Version              | YOLOv3_Resnet18 V1                                          |
-| Resource                   | Ascend 910 ；CPU 2.60GHz，56cores；Memory，314G             | 
+| Resource                   | Ascend 910 ；CPU 2.60GHz，192cores；Memory，755G             | 
 | uploaded Date              | 06/01/2020 (month/day/year)                                 | 
 | MindSpore Version          | 0.2.0-alpha                                                 | 
 | Dataset                    | COCO2017                                                    | 

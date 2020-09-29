@@ -57,7 +57,8 @@ enum ActivationType : byte {
     HSIGMOID = 13,
     THRESHOLDRELU = 14,
     LINEAR = 15,
-    UNKNOW = 16
+    HARD_TANH = 16,
+    UNKNOW = 17
 }
 enum ActivationGradType : byte {
     NO_ACTIVATION = 0,
@@ -103,9 +104,10 @@ enum EltwiseMode : byte {
 
 enum PadMode : byte {
     NOTSET = 0,
-    SAME = 1,
+    SAME_UPPER = 1,
     VALID = 2,
-    CAFFE = 4
+    CAFFE = 4,
+    SAME_LOWER = 5
 }
 
 enum RoundMode : byte {
@@ -154,6 +156,8 @@ table SoftMax {
 table Activation {
     type: ActivationType = 0;
     alpha: float = 0.2;
+    min_val: float = -1.0;
+    max_val: float = 1.0;
 }
 table ActivationGrad {
     type: ActivationType = 0;
@@ -302,6 +306,7 @@ table Pooling {
     padRight: int;
     roundMode: RoundMode;
     activationType: ActivationType = 0;
+    avgMode: int = 0;
 }
 
 table DepthwiseConv2D {
@@ -432,6 +437,7 @@ table BNGradInput {
 }
 table Scale {
     axis: int;
+    activationType: ActivationType = 0;
 }
 
 table Eltwise {
@@ -697,6 +703,7 @@ table Reduce {
     keepDims: int;
     mode: ReduceMode;
     reduceToEnd: bool = false;
+    coeff: float = 1.0;
 }
 
 table Transpose {
@@ -977,4 +984,28 @@ table SkipGram {
     includeAllGrams : bool;
     maxSkipSize : int;
     ngramSize : int;
+}
+
+table CustomPredict {
+    outputNum : int;
+    weightThreshold : float;
+}
+
+table CustomNormalize {
+}
+
+table CustomExtractFeatures {
+}
+
+table AudioSpectrogram {
+    windowSize : int;
+    stride : int;
+    magSquare : bool;
+}
+
+table Mfcc {
+    freqUpperLimit : float;
+    freqLowerLimit : float;
+    filterBankChannelNum : int;
+    dctCoeffNum : int;
 }

@@ -94,7 +94,7 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
 
   int32_t step_num() const;
 
-  std::map<std::pair<uint32_t, uint32_t>, std::string> &GetStreamTaskToOpnameMap();
+  std::map<std::pair<uint32_t, uint32_t>, std::string> GetStreamTaskToOpnameMap() const;
 
   // check if any feature that uses the debugger backend is enabled
   bool DebuggerBackendEnabled();
@@ -156,6 +156,9 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
 
   // Find if any operation overflow happened and return their names
   std::vector<std::string> CheckOpOverflow();
+
+  // Check if the port is valid
+  bool CheckPort(const char *port);
 
   // class members
   std::unique_ptr<GrpcClient> grpc_client_;

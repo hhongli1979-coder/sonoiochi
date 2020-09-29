@@ -17,7 +17,7 @@
 #include "tools/converter/anf_transform.h"
 #include <memory>
 #include <string>
-#include "utils/log_adapter.h"
+#include "src/common/log_adapter.h"
 #include "tools/optimizer/fusion/conv_biasadd_fusion.h"
 #include "tools/optimizer/fusion/conv_activation_fusion.h"
 #include "tools/optimizer/fusion/conv_tuple_activation_fusion.h"
@@ -25,6 +25,9 @@
 #include "tools/optimizer/fusion/conv_bn_fusion.h"
 #include "tools/optimizer/fusion/constant_folding_fusion.h"
 #include "tools/optimizer/fusion/quant_dtype_cast_fusion.h"
+#include "tools/optimizer/graph/weight_format_hardcode_pass.h"
+#include "tools/optimizer/graph/weight_format_transform_pass.h"
+#include "tools/optimizer/graph/unused_cast_node_remove_pass.h"
 #include "tools/converter/quantizer/post_training_quantizer.h"
 #include "tools/converter/quantizer/quant_cast.h"
 #include "tools/converter/quantizer/weight_quantizer.h"
@@ -41,6 +44,7 @@ FuncGraphPtr AnfTransform::Transform(const FuncGraphPtr &old_graph, const conver
   // fusion const_fold
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto pm = std::make_shared<opt::PassManager>("anf fusion pass manager", false);
+  auto graph_pm = std::make_shared<opt::PassManager>("anf graph pass manager", true);
 
   // for now - trainning is not supporting fuse operations
   if (config != nullptr && config->trainModel == false) {
@@ -55,17 +59,29 @@ FuncGraphPtr AnfTransform::Transform(const FuncGraphPtr &old_graph, const conver
                                                             schema::ActivationType_RELU));
     pm->AddPass(std::make_shared<opt::ConvActivationFusion>(true, "conv_relu6", schema::PrimitiveType_Activation,
                                                             schema::ActivationType_RELU6));
-    pm->AddPass(std::make_shared<opt::ConvTupleActivationFusion>(true, "conv_tuple_relu",
-                                                                schema::PrimitiveType_Activation,
-                                                                schema::ActivationType_RELU));
-    pm->AddPass(std::make_shared<opt::ConvTupleActivationFusion>(true, "conv_tuple_relu6",
-                                                                schema::PrimitiveType_Activation,
-                                                                schema::ActivationType_RELU6));
+    pm->AddPass(std::make_shared<opt::ConvTupleActivationFusion>(
+      true, "conv_tuple_relu", schema::PrimitiveType_Activation, schema::ActivationType_RELU));
+    pm->AddPass(std::make_shared<opt::ConvTupleActivationFusion>(
+      true, "conv_tuple_relu6", schema::PrimitiveType_Activation, schema::ActivationType_RELU6));
+    auto weight_format_hardcode_pass = std::make_shared<opt::WeightFormatHardCodePass>();
+    weight_format_hardcode_pass->SetFmkType(config->fmk);
+    weight_format_hardcode_pass->SetQuantType(config->quantType);
+    graph_pm->AddPass(weight_format_hardcode_pass);
+    auto weight_format_transform_pass = std::make_shared<opt::WeightFormatTransformPass>();
+    weight_format_transform_pass->SetFmkType(config->fmk);
+    weight_format_transform_pass->SetQuantType(config->quantType);
+    graph_pm->AddPass(weight_format_transform_pass);
   }
 
+  if (config->fmk == lite::converter::FmkType_MS) {
+    auto remove_unused_cast_pass = std::make_shared<opt::RemoveUnusedCastOpPass>();
+    remove_unused_cast_pass->SetFmkType(config->fmk);
+    pm->AddPass(remove_unused_cast_pass);
+  }
   pm->AddPass(std::make_shared<opt::ConstFoldPass>());
   optimizer->AddPassManager(pm);
-  FuncGraphPtr new_graph = optimizer->Optimize(old_graph);
+  optimizer->AddPassManager(graph_pm);
+  auto new_graph = optimizer->Optimize(old_graph);
   if (new_graph == nullptr) {
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_NULL_PTR);
     return nullptr;
@@ -80,9 +96,8 @@ FuncGraphPtr AnfTransform::Transform(const FuncGraphPtr &old_graph, const conver
         return nullptr;
       }
     } else if (config->quantType == schema::QuantType_WeightQuant) {
-      auto bitNum = static_cast<size_t>(std::stoull(config->bitNum));
-      if (bitNum != quant::UINT8_QUANTIZATION) {
-        MS_LOG(ERROR) << "Current Only Support 8 bit weight quant";
+      if (quant::WeightQuantizer::WeightQuantInputCheck(config) != RET_OK) {
+        MS_LOG(ERROR) << "weight quant input param error";
         ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_ERROR);
         return nullptr;
       }
@@ -102,16 +117,6 @@ FuncGraphPtr AnfTransform::Transform(const FuncGraphPtr &old_graph, const conver
       MS_LOG(ERROR) << "Quant failed " << status;
       ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
       return nullptr;
-    }
-    if (config->quantType == schema::QuantType_PostTraining) {
-      quant::QuantCast quant_cast;
-      quant_cast.SetInputDataDType(kNumberTypeFloat32);
-      status = quant_cast.Run(new_graph);
-      if (status != RET_OK) {
-        MS_LOG(ERROR) << "add QuantCast error";
-        ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
-        return nullptr;
-      }
     }
   }
 

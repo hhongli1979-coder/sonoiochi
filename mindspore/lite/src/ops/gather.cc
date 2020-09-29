@@ -16,7 +16,7 @@
 
 #include "src/ops/gather.h"
 #include "include/errorcode.h"
-#include "utils/log_adapter.h"
+#include "src/common/log_adapter.h"
 #include "src/tensor.h"
 
 namespace mindspore {
@@ -91,7 +91,7 @@ int Gather::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outp
   std::vector<int> out_shape{in_shape};
   out_shape.erase(out_shape.begin() + axis);
   for (int i = indices_rank - 1; i >= 0; --i) {
-    out_shape.insert(out_shape.begin() + axis + i, indices_shape[i]);
+    out_shape.insert(out_shape.begin() + axis, indices_shape[i]);
   }
   output->set_shape(out_shape);
   return RET_OK;

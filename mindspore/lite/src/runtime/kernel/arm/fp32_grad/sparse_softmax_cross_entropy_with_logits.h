@@ -19,7 +19,6 @@
 
 #include <vector>
 #include "src/train/loss_kernel.h"
-#include "ir/anf.h"
 #include "nnacl/fp32_grad/softmax_grad.h"
 #include "nnacl/fp32/arithmetic.h"
 #include "nnacl/softmax_parameter.h"
@@ -38,8 +37,8 @@ class SparseSoftmaxCrossEntropyWithLogitsCPUKernel : public LossKernel {
   }
   ~SparseSoftmaxCrossEntropyWithLogitsCPUKernel() override {}
 
-  void ForwardPostExecute(const int *labels, const float *losses, float *output) const;
-  void GradPostExecute(const int *labels, const float *losses, float *grads, float *output) const;
+  int ForwardPostExecute(const int *labels, const float *losses, float *output) const;
+  int GradPostExecute(const int *labels, const float *losses, float *grads, float *output) const;
 
   int Init() override;
   int ReSize() override;

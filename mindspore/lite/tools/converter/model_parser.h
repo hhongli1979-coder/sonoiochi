@@ -22,7 +22,7 @@
 #include "schema/inner/model_generated.h"
 #include "tools/anf_importer/import_from_meta_graphT.h"
 #include "ir/anf.h"
-#include "tools/converter/return_code.h"
+#include "tools/converter/converter_context.h"
 
 namespace mindspore::lite {
 using namespace schema;
@@ -40,7 +40,7 @@ class ModelParser {
       return nullptr;
     }
     auto func_graph = this->Fb2Anf(meta_graph);
-    delete(meta_graph);
+    delete (meta_graph);
     return func_graph;
   }
 
@@ -49,7 +49,11 @@ class ModelParser {
 
  public:
   static FuncGraphPtr Fb2Anf(schema::MetaGraphT *meta_graph) {
-    MS_EXCEPTION_IF_NULL(meta_graph);
+    if (meta_graph == nullptr) {
+      MS_LOG(ERROR) << "meta_graph is null";
+      ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_NULL_PTR);
+      return nullptr;
+    }
     auto func_graph = std::make_shared<FuncGraph>();
     AnfImporterFromMetaGraphT importer(meta_graph, func_graph);
     auto status = importer.Import();
