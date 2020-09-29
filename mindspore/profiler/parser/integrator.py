@@ -16,6 +16,7 @@
 import csv
 import json
 import os
+import stat
 from decimal import Decimal
 
 from mindspore import log as logger
@@ -91,6 +92,7 @@ class Integrator:
             self._profiling_dir,
             self._file_name_framework.format(self._device_id)
         )
+        framework_file = validate_and_normalize_path(framework_file)
         if not os.path.isfile(framework_file):
             return
 
@@ -130,6 +132,7 @@ class Integrator:
             self._profiling_dir,
             self._file_name_aicore_detail_time.format(self._device_id)
         )
+        aicore_detail_file = validate_and_normalize_path(aicore_detail_file)
         if not os.path.isfile(aicore_detail_file):
             return
 
@@ -169,6 +172,7 @@ class Integrator:
             self._profiling_dir,
             self._file_name_aicpu_time.format(self._device_id)
         )
+        aicpu_file = validate_and_normalize_path(aicpu_file)
         if not os.path.isfile(aicpu_file):
             return
 
@@ -197,6 +201,7 @@ class Integrator:
             self._profiling_dir,
             self._file_name_aicore_type_time.format(self._device_id)
         )
+        op_type_file_path = validate_and_normalize_path(op_type_file_path)
         if not os.path.isfile(op_type_file_path):
             logger.warning('The file <%s> does not exist.', op_type_file_path)
             return
@@ -217,6 +222,8 @@ class Integrator:
             self._profiling_dir,
             self._file_name_framework.format(self._device_id)
         )
+        op_detail_file_path = validate_and_normalize_path(op_detail_file_path)
+        framework_file_path = validate_and_normalize_path(framework_file_path)
         if not os.path.isfile(op_detail_file_path):
             logger.warning('The file <%s> does not exist.', op_detail_file_path)
             return
@@ -251,6 +258,7 @@ class Integrator:
         if not file_path:
             logger.error("Failed to find parsed trace time file.")
             raise ProfilerFileNotFoundException('parsed step trace time file')
+        file_path = validate_and_normalize_path(file_path)
         with open(file_path, 'r') as handle:
             csv_reader = csv.reader(handle)
             self.__column__ = next(csv_reader)
@@ -261,6 +269,7 @@ class Integrator:
     def _load_point_info(self):
         """Load point info."""
         file_path = os.path.join(self._profiling_dir, 'step_trace_point_info.json')
+        file_path = validate_and_normalize_path(file_path)
         if os.path.isfile(file_path):
             with open(file_path, 'r', encoding='utf-8') as file:
                 try:
@@ -498,10 +507,6 @@ class BaseTimelineGenerator:
         'op_exe_times': 0
     }
 
-    def __init__(self, profiling_dir, device_id):
-        self._profiling_dir = profiling_dir
-        self._device_id = device_id
-
     def _load_timeline_data(self):
         """Load timeline data from file."""
 
@@ -540,6 +545,7 @@ class BaseTimelineGenerator:
                         break
                     json_file.write(',')
                 json_file.write(']')
+                os.chmod(display_file_path, stat.S_IREAD | stat.S_IWRITE)
         except (IOError, OSError) as err:
             logger.error('Error occurred when write timeline display file: %s', err)
             raise ProfilerIOException
@@ -556,6 +562,7 @@ class BaseTimelineGenerator:
         try:
             with open(timeline_summary_file_path, 'w') as json_file:
                 json.dump(self._timeline_summary, json_file)
+            os.chmod(timeline_summary_file_path, stat.S_IREAD | stat.S_IWRITE)
         except (IOError, OSError) as err:
             logger.error('Error occurred when write timeline summary file: %s', err)
             raise ProfilerIOException
@@ -639,6 +646,17 @@ class GpuTimelineGenerator(BaseTimelineGenerator):
     _output_activity_execute_time_file_path = "activity_execute_timestamp_{}.txt"
     _output_gpu_activity_info_file_path = "gpu_activity_data_{}.csv"
     _activity_keys_list = []
+
+    def __init__(self, profiling_dir, device_id):
+        self._profiling_dir = profiling_dir
+        self._device_id = device_id
+        self._timeline_meta = []
+        self._timeline_summary = {
+            'total_time': 0,
+            'num_of_streams': 0,
+            'num_of_ops': 0,
+            'op_exe_times': 0
+            }
 
     def _get_and_validate_path(self, file_name):
         """Generate op or activity file path from file name, and validate this path."""
@@ -744,15 +762,7 @@ class GpuTimelineGenerator(BaseTimelineGenerator):
 
 
     def init_timeline(self):
-        """
-        Init timeline metadata, adding all collected info.
-
-        Args:
-            all_reduce_info (list[list]): The metadata of AllReduce operator.
-            framework_info (dict): The framework metadata.
-            aicpu_info (dict): The metadata of AICPU operator.
-            min_cycle_counter (float): The minimum cycle counter of the timeline.
-        """
+        """Init timeline metadata, adding all collected info."""
         timeline_list = self._load_timeline_data()
 
         # Init a dict for counting the num of streams.
@@ -770,6 +780,10 @@ class AscendTimelineGenerator(BaseTimelineGenerator):
     """Generate ascend Timeline data from file."""
     _display_filename = 'ascend_timeline_display_{}.json'
     _timeline_summary_filename = 'ascend_timeline_summary_{}.json'
+
+    def __init__(self, profiling_dir, device_id):
+        self._profiling_dir = profiling_dir
+        self._device_id = device_id
 
     def _load_timeline_data(self):
         """Load timeline data from file."""

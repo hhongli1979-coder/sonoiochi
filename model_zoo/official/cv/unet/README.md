@@ -19,7 +19,6 @@
     - [How to use](#how-to-use)
         - [Inference](#inference) 
         - [Continue Training on the Pretrained Model](#continue-training-on-the-pretrained-model)
-       - [Transfer Learning](#transfer-learning)
 - [Description of Random Situation](#description-of-random-situation)
 - [ModelZoo Homepage](#modelzoo-homepage)
 
@@ -57,8 +56,8 @@ Dataset used: [ISBI Challenge](http://brainiac2.mit.edu/isbi_challenge/home)
 - Framework
   - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below：
-  - [MindSpore tutorials](https://www.mindspore.cn/tutorial/zh-CN/master/index.html) 
-  - [MindSpore API](https://www.mindspore.cn/api/zh-CN/master/index.html)
+  - [MindSpore Tutorials](https://www.mindspore.cn/tutorial/training/en/master/index.html)
+  - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
 
 
 
@@ -130,6 +129,8 @@ Parameters for both training and evaluation can be set in config.py
   'weight_decay': 0.0005,             # weight decay value
   'loss_scale': 1024.0,               # loss scale
   'FixedLossScaleManager': 1024.0,    # fix loss scale
+  'resume': False,                    # whether training with pretrain model
+  'resume_ckpt': './',                # pretrain model path
   ```
 
 
@@ -215,7 +216,7 @@ step: 300, loss is 0.18949677, fps is 57.63118508760329
 | Parameters                 | Ascend                                                       |
 | -------------------------- | ------------------------------------------------------------ |
 | Model Version              | Unet                                                         |
-| Resource                   | Ascend 910 ;CPU 2.60GHz,56cores; Memory,314G                 |
+| Resource                   | Ascend 910 ;CPU 2.60GHz,192cores; Memory,755G                 |
 | uploaded Date              | 09/15/2020 (month/day/year)                                  |
 | MindSpore Version          | 1.0.0                                                        |
 | Dataset                    | ISBI                                                         |
@@ -235,7 +236,7 @@ step: 300, loss is 0.18949677, fps is 57.63118508760329
 ## [How to use](#contents)
 ### Inference
 
-If you need to use the trained model to perform inference on multiple hardware platforms, such as Ascend 910 or Ascend 310, you can refer to this [Link](https://www.mindspore.cn/tutorial/zh-CN/master/advanced_use/network_migration.html). Following the steps below, this is a simple example:
+If you need to use the trained model to perform inference on multiple hardware platforms, such as Ascend 910 or Ascend 310, you can refer to this [Link](https://www.mindspore.cn/tutorial/training/en/master/advanced_use/migrate_3rd_scripts.html). Following the steps below, this is a simple example:
 
 - Running on Ascend
   
@@ -260,8 +261,42 @@ If you need to use the trained model to perform inference on multiple hardware p
   print("============== Cross valid dice coeff is:", dice_score) 
   ```
 
-### Transfer Learning
-To be added.
+### Continue Training on the Pretrained Model 
+
+- running on Ascend
+
+  ```
+  # Define model
+  net = UNet(n_channels=cfg['num_channels'], n_classes=cfg['num_classes'])
+  # Continue training if set 'resume' to be True
+  if cfg['resume']:
+      param_dict = load_checkpoint(cfg['resume_ckpt'])
+      load_param_into_net(net, param_dict)
+
+  # Load dataset
+  train_dataset, _ = create_dataset(data_dir, epochs, batch_size, True, cross_valid_ind, run_distribute)
+  train_data_size = train_dataset.get_dataset_size()
+  
+  optimizer = nn.Adam(params=net.trainable_params(), learning_rate=lr, weight_decay=cfg['weight_decay'],
+                        loss_scale=cfg['loss_scale'])
+  criterion = CrossEntropyWithLogits()
+  loss_scale_manager = mindspore.train.loss_scale_manager.FixedLossScaleManager(cfg['FixedLossScaleManager'], False)
+  
+  model = Model(net, loss_fn=criterion, loss_scale_manager=loss_scale_manager, optimizer=optimizer, amp_level="O3")
+
+  
+  # Set callbacks 
+  ckpt_config = CheckpointConfig(save_checkpoint_steps=train_data_size,
+                                 keep_checkpoint_max=cfg['keep_checkpoint_max'])
+  ckpoint_cb = ModelCheckpoint(prefix='ckpt_unet_medical_adam',
+                               directory='./ckpt_{}/'.format(device_id),
+                               config=ckpt_config)
+  
+  print("============== Starting Training ==============")
+  model.train(1, train_dataset, callbacks=[StepLossTimeMonitor(batch_size=batch_size), ckpoint_cb],
+              dataset_sink_mode=False)
+  print("============== End Training ==============")
+  ```
 
 
 # [Description of Random Situation](#contents)

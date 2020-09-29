@@ -104,8 +104,7 @@ def extract_features(net, dataset_path, config):
         os.makedirs(features_folder)
     dataset = create_dataset(dataset_path=dataset_path,
                              do_train=False,
-                             config=config,
-                             repeat_num=1)
+                             config=config)
     step_size = dataset.get_dataset_size()
     if step_size == 0:
         raise ValueError("The step_size of dataset is zero. Check if the images count of train dataset is more \
@@ -122,5 +121,5 @@ def extract_features(net, dataset_path, config):
             features = model.predict(Tensor(image))
             np.save(features_path, features.asnumpy())
             np.save(label_path, label)
-        print(f"Complete the batch {i}/{step_size}")
+        print(f"Complete the batch {i+1}/{step_size}")
     return step_size

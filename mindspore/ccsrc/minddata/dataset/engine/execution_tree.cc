@@ -18,6 +18,7 @@
 #include <string>
 #include "minddata/dataset/engine/datasetops/dataset_op.h"
 #include "minddata/dataset/engine/datasetops/shuffle_op.h"
+#include "minddata/dataset/engine/datasetops/device_queue_op.h"
 #include "minddata/dataset/util/task_manager.h"
 #include "minddata/dataset/engine/opt/pass.h"
 #include "minddata/dataset/engine/opt/pre/removal_pass.h"
@@ -25,6 +26,7 @@
 #include "minddata/dataset/engine/opt/pre/cache_transform_pass.h"
 #include "minddata/dataset/engine/opt/post/repeat_pass.h"
 #endif
+#include "minddata/dataset/engine/opt/pre/cache_error_pass.h"
 #include "minddata/dataset/engine/opt/pre/epoch_injection_pass.h"
 #include "mindspore/ccsrc/minddata/dataset/engine/opt/optional/tensor_op_fusion_pass.h"
 #include "minddata/dataset/engine/perf/profiling.h"
@@ -42,7 +44,15 @@ ExecutionTree::ExecutionTree() : id_count_(0) {
 }
 
 // Destructor
-ExecutionTree::~ExecutionTree() { (void)tg_->ServiceStop(); }
+ExecutionTree::~ExecutionTree() {
+#ifdef ENABLE_TDTQUE
+  DeviceQueueOp *op = dynamic_cast<DeviceQueueOp *>(root_.get());
+  if (op != nullptr) {
+    op->StopWaiting();
+  }
+#endif
+  (void)tg_->ServiceStop();
+}
 
 // Associates a DatasetOp with this tree. This assigns a valid node id to the operator and
 // provides it with a link to the tree. A node cannot form any relationships (parent/child) with
@@ -226,6 +236,7 @@ Status ExecutionTree::PrepareTreePreAction() {
   std::vector<std::unique_ptr<Pass>> pre_actions;
   // Construct pre actions
   MS_LOG(INFO) << "Running pre pass loops.";
+  pre_actions.push_back(std::make_unique<CacheErrorPass>());
   pre_actions.push_back(std::make_unique<EpochInjectionPass>());
   pre_actions.push_back(std::make_unique<RemovalPass>());
 #ifndef ENABLE_ANDROID

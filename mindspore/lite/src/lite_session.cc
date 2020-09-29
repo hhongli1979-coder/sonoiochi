@@ -19,16 +19,13 @@
 #include <utility>
 #include "src/runtime/runtime_api.h"
 #include "include/errorcode.h"
-#include "utils/log_adapter.h"
+#include "src/common/log_adapter.h"
 #include "src/scheduler.h"
 #include "src/runtime/allocator.h"
 #include "src/executor.h"
 #include "src/common/utils.h"
 #include "src/common/graph_util.h"
 #include "src/kernel_registry.h"
-#if SUPPORT_GPU
-#include "src/runtime/opencl/opencl_runtime.h"
-#endif
 
 namespace mindspore {
 namespace lite {
@@ -91,6 +88,7 @@ int LiteSession::ConvertTensors(const lite::Model *model) {
         auto dst_data = dstTensor->MutableData();
         if (dst_data == nullptr) {
           MS_LOG(ERROR) << "MutableData from " << i << "th tensor is nullptr";
+          delete dstTensor;
           return RET_ERROR;
         }
         memcpy(dst_data, srcTensor->data()->data(), dstTensor->Size());
@@ -105,6 +103,8 @@ int LiteSession::ConvertTensors(const lite::Model *model) {
         QuantArg quant_arg{};
         quant_arg.scale = quant_params->Get(j)->scale();
         quant_arg.zeroPoint = quant_params->Get(j)->zeroPoint();
+        quant_arg.var_corr = quant_params->Get(j)->var_corr();
+        quant_arg.mean_corr = quant_params->Get(j)->mean_corr();
         dstTensor->AddQuantParam(quant_arg);
       }
     }
@@ -284,7 +284,6 @@ int LiteSession::CompileGraph(Model *model) {
     is_running_.store(false);
     return ret;
   }
-  model->Free();
   is_running_.store(false);
   return RET_OK;
 }
@@ -341,7 +340,7 @@ int LiteSession::Init(Context *context) {
   }
 #if SUPPORT_GPU
   if (context_->device_type_ == DT_GPU) {
-    auto opencl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
+    auto opencl_runtime = ocl_runtime_wrap_.GetInstance();
     opencl_runtime->SetFp16Enable(context_->float16_priority);
     if (opencl_runtime->Init() != RET_OK) {
       context_->device_type_ = DT_CPU;
@@ -351,7 +350,7 @@ int LiteSession::Init(Context *context) {
     }
   }
 #endif
-  executor = new Executor();
+  executor = new (std::nothrow) Executor();
   if (nullptr == executor) {
     MS_LOG(ERROR) << "New Executor failed";
     is_running_.store(false);
@@ -392,11 +391,6 @@ LiteSession::~LiteSession() {
   for (auto *kernel : kernels_) {
     delete kernel;
   }
-#if SUPPORT_GPU
-  if (context_->device_type_ == DT_GPU) {
-    lite::opencl::OpenCLRuntime::DeleteInstance();
-  }
-#endif
   delete this->context_;
   delete this->executor;
   this->executor = nullptr;
@@ -455,7 +449,7 @@ int LiteSession::ResizeInputs(const std::vector<mindspore::tensor::MSTensor *> &
       MS_LOG(ERROR) << "Input[" << i << "] tensor is not equal to the inputs have been saved!";
       return RET_PARAM_INVALID;
     }
-
+    inputs_[i]->FreeData();
     inputs_[i]->set_shape(dims[i]);
   }
   return RET_OK;
@@ -463,6 +457,7 @@ int LiteSession::ResizeInputs(const std::vector<mindspore::tensor::MSTensor *> &
 
 void LiteSession::ResetInputsShape(const std::vector<std::vector<int>> &dims) {
   for (size_t i = 0; i < inputs_.size(); ++i) {
+    inputs_[i]->FreeData();
     inputs_[i]->set_shape(dims[i]);
   }
 }

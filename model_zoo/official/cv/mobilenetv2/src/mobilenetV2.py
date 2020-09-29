@@ -145,7 +145,7 @@ class MobileNetV2Backbone(nn.Cell):
     MobileNetV2 architecture.
 
     Args:
-        class_num (Cell): number of classes.
+        class_num (int): number of classes.
         width_mult (int): Channels multiplier for round to 8/16 and others. Default is 1.
         has_dropout (bool): Is dropout used. Default is false
         inverted_residual_setting (list): Inverted residual settings. Default is None
@@ -233,7 +233,7 @@ class MobileNetV2Head(nn.Cell):
     MobileNetV2 architecture.
 
     Args:
-        class_num (Cell): number of classes.
+        class_num (int): Number of classes. Default is 1000.
         has_dropout (bool): Is dropout used. Default is false
     Returns:
         Tensor, output tensor.
@@ -242,16 +242,25 @@ class MobileNetV2Head(nn.Cell):
         >>> MobileNetV2(num_classes=1000)
     """
 
-    def __init__(self, input_channel=1280, num_classes=1000, has_dropout=False):
+    def __init__(self, input_channel=1280, num_classes=1000, has_dropout=False, activation="None"):
         super(MobileNetV2Head, self).__init__()
         # mobilenet head
         head = ([GlobalAvgPooling(), nn.Dense(input_channel, num_classes, has_bias=True)] if not has_dropout else
                 [GlobalAvgPooling(), nn.Dropout(0.2), nn.Dense(input_channel, num_classes, has_bias=True)])
         self.head = nn.SequentialCell(head)
+        self.need_activation = True
+        if activation == "Sigmoid":
+            self.activation = P.Sigmoid()
+        elif activation == "Softmax":
+            self.activation = P.Softmax()
+        else:
+            self.need_activation = False
         self._initialize_weights()
 
     def construct(self, x):
         x = self.head(x)
+        if self.need_activation:
+            x = self.activation(x)
         return x
 
     def _initialize_weights(self):
@@ -284,7 +293,7 @@ class MobileNetV2(nn.Cell):
     MobileNetV2 architecture.
 
     Args:
-        class_num (Cell): number of classes.
+        class_num (int): number of classes.
         width_mult (int): Channels multiplier for round to 8/16 and others. Default is 1.
         has_dropout (bool): Is dropout used. Default is false
         inverted_residual_setting (list): Inverted residual settings. Default is None

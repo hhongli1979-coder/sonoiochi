@@ -731,7 +731,7 @@ void GetAllFatherRealNode(const AnfNodePtr &anf_node, std::vector<AnfNodePtr> *r
   MS_EXCEPTION_IF_NULL(result);
   MS_EXCEPTION_IF_NULL(visited);
   if (visited->find(anf_node) != visited->end()) {
-    MS_LOG(WARNING) << "Node:" << anf_node->fullname_with_scope() << " has alreday been visited";
+    MS_LOG(INFO) << "Node:" << anf_node->fullname_with_scope() << " has alreday been visited";
     return;
   }
   visited->insert(anf_node);
@@ -1186,6 +1186,19 @@ void KernelGraph::UpdateChildGraphOrder() {
     MS_LOG(INFO) << "Child graph[" << i << "][id:" << child_graph->graph_id() << "]";
   }
   child_graph_order_ = child_graph_order;
+}
+
+void KernelGraph::RemoveNodeFromGraph(const AnfNodePtr &node) {
+  if (backend_front_anf_map_.find(node) != backend_front_anf_map_.end()) {
+    auto front_node = backend_front_anf_map_[node];
+    (void)backend_front_anf_map_.erase(node);
+    (void)front_backend_anf_map_.erase(front_node);
+  }
+  if (node->isa<ValueNode>()) {
+    if (graph_value_nodes_.find(node->cast<ValueNodePtr>()) != graph_value_nodes_.end()) {
+      (void)graph_value_nodes_.erase(node->cast<ValueNodePtr>());
+    }
+  }
 }
 
 std::string KernelGraph::ToString() const { return std::string("kernel_graph_").append(std::to_string(graph_id_)); }

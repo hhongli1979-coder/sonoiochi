@@ -28,7 +28,7 @@
 #include "include/train_session.h"
 #include "include/context.h"
 #include "include/errorcode.h"
-#include "utils/log_adapter.h"
+#include "src/common/log_adapter.h"
 #include "src/common/file_utils.h"
 #include "src/common/file_utils_ext.h"
 #include "src/kernel_registry.h"
@@ -525,10 +525,10 @@ TEST_F(NetworkTest, efficient_net) {
   std::string in = "./test_data/nets/effNet_input_x_1_3_224_224.bin";
   std::string out = "./test_data/nets/effNet_output_y_1_1000.bin";
   auto res = runNet(session, in, out, "846");
-
-  ASSERT_EQ(res, 0);
   delete session;
   delete context;
+  ASSERT_EQ(res, 0);
+
 }
 
 TEST_F(NetworkTest, lenetnet) {
@@ -563,14 +563,15 @@ TEST_F(NetworkTest, lenetnet) {
   ASSERT_EQ(regb1, rega1);
   ASSERT_EQ(regb2, rega2);
   ASSERT_EQ(rega1 == mindspore::kernel::CpuConvTrainFp32KernelCreator, false);
-  session->Eval();
+  // end of check registration
 
+  session->Eval();
   std::string in = "./test_data/nets/x_lenet.bin";
   std::string out = "./test_data/nets/y_lenet.bin";
   auto res = runNet(session, in, out, "24");
-
-  ASSERT_EQ(res, 0);
   delete session;
   delete context;
+  ASSERT_EQ(res, 0);
+  
 }
 }  // namespace mindspore

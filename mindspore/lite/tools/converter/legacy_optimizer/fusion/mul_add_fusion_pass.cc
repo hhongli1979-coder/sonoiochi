@@ -20,7 +20,7 @@
 #include <utility>
 #include <memory>
 #include "tools/converter/legacy_optimizer/fusion/mul_add_fusion_pass.h"
-#include "utils/log_adapter.h"
+#include "src/common/log_adapter.h"
 #include "securec/include/securec.h"
 #include "tools/common/graph_util.h"
 #include "include/errorcode.h"
@@ -31,6 +31,7 @@ namespace mindspore {
 namespace lite {
 #define MUL_ADD_MATCH_PATH_LEN 2
 #define ADD_OP_BIAS_INDEX 1
+#define MUL_OP_INPUT_INDEX 0
 #define MUL_OP_BIAS_INDEX 1
 #define MUL_OP_INPUT_NUM 2
 #define ADD_OP_INPUT_NUM 2
@@ -58,6 +59,23 @@ STATUS MulAddFusionPass::DefinePattern() {
   this->patterns.emplace_back(fusionPattern.release());
 
   return RET_OK;
+}
+
+bool ScaleInputShapeValid(const std::vector<int> &input_shape, const std::vector<int> &scale_shape,
+                          const std::vector<int> &offset_shape) {
+  if (input_shape.size() < scale_shape.size() || scale_shape.size() == 0) {
+    return false;
+  }
+  size_t rank_diff = input_shape.size() - scale_shape.size();
+  for (size_t i = 0; i < scale_shape.size(); ++i) {
+    if (input_shape[i + rank_diff] != scale_shape[i]) {
+      return false;
+    }
+  }
+  if (scale_shape != offset_shape) {
+    return false;
+  }
+  return true;
 }
 
 STATUS MulAddFusionPass::DoFusion(MetaGraphT *graph, const std::string &patternName,
@@ -96,7 +114,11 @@ STATUS MulAddFusionPass::DoFusion(MetaGraphT *graph, const std::string &patternN
     // dont fusion, return
     return RET_OK;
   }
-
+  // scale requires scale shape tail sub of input shape, scale shape same as bias shape
+  const auto &mulNodeInputTensor = graph->allTensors.at(mulNodeInputIndex.at(MUL_OP_INPUT_INDEX));
+  if (!ScaleInputShapeValid(mulNodeInputTensor->dims, mulNodeBiasTensor->dims, addNodeBiasTensor->dims)) {
+    return RET_OK;
+  }
   // convert mul and add to scale
   auto status = AddNewScaleNode(graph, mulNode, addNode.get(), addNodeInputIndex.at(ADD_OP_BIAS_INDEX));
   if (RET_OK != status) {
@@ -122,23 +144,26 @@ STATUS MulAddFusionPass::AddNewScaleNode(MetaGraphT *graph, const std::unique_pt
   // NHWC
   int shape_size = graph->allTensors.at(addBiasIndex)->dims.size();
   scaleParam->axis = 0 - shape_size;
-  mulNode->primitive->value.value = scaleParam.release();
   mulNode->inputIndex.push_back(addBiasIndex);
-  if (addNode->primitive->value.AsAdd()->activationType != ActivationType_NO_ACTIVATION) {
+  auto activationType = addNode->primitive->value.AsAdd()->activationType;
+  if (activationType == ActivationType_RELU || activationType == ActivationType_RELU6 ||
+      activationType == ActivationType_NO_ACTIVATION) {
+    // delete addnode
+    scaleParam->activationType = activationType;
+    auto status = IsolateOneWayNode(graph, addNode);
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "IsolateOneWayNode failed";
+      return status;
+    }
+  } else {
     // repace addnode as activation
     std::unique_ptr<ActivationT> activationParam(new ActivationT());
     activationParam->type = addNode->primitive->value.AsAdd()->activationType;
     addNode->primitive->value.type = schema::PrimitiveType_Activation;
     addNode->primitive->value.value = activationParam.release();
     addNode->inputIndex.pop_back();
-    return RET_OK;
   }
-  // delete addnode
-  auto status = IsolateOneWayNode(graph, addNode);
-  if (status != RET_OK) {
-    MS_LOG(ERROR) << "IsolateOneWayNode failed";
-    return status;
-  }
+  mulNode->primitive->value.value = scaleParam.release();
   return RET_OK;
 }
 }  // namespace lite

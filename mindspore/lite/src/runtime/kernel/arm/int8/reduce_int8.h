@@ -22,7 +22,7 @@
 #include "nnacl/reduce_parameter.h"
 #include "nnacl/int8/reduce_int8.h"
 #include "nnacl/quantization/quantize.h"
-#include "ir/anf.h"
+
 #include "src/runtime/kernel/arm/base/reduce_base.h"
 
 using mindspore::schema::ReduceMode;
@@ -82,6 +82,7 @@ class ReduceInt8CPUKernel : public ReduceBaseCPUKernel {
   std::vector<int32_t *> data_buffers_;
   const int32_t *src_data_ = nullptr;
   int32_t *dst_data_ = nullptr;
+  bool valid_shape_ = false;
 
   Reducer reducer_ = nullptr;
   LastReducer last_reducer_ = nullptr;

@@ -29,7 +29,7 @@ class Categorical(Distribution):
         probs (Tensor, list, numpy.ndarray, Parameter): Event probabilities.
         logits (Tensor, list, numpy.ndarray, Parameter, float): Event log-odds.
         seed (int): The global seed is used in sampling. Global seed is used if it is None. Default: None.
-        dtype (mstype.int32): The type of the distribution. Default: mstype.int32.
+        dtype (mindspore.dtype): The type of the distribution. Default: mstype.int32.
         name (str): The name of the distribution. Default: Categorical.
 
     Note:
@@ -50,7 +50,7 @@ class Categorical(Distribution):
         >>>
         >>>         # Similar calls can be made to logits
         >>>         ans = self.ca.probs
-        >>>         # value should be Tensor(mstype.float32, bool, mstype.int32)
+        >>>         # value must be Tensor(mstype.float32, bool, mstype.int32)
         >>>         ans = self.ca.log_prob(value)
         >>>
         >>>         # Usage of enumerate_support
@@ -72,6 +72,7 @@ class Categorical(Distribution):
                  dtype=mstype.int32,
                  name="Categorical"):
         param = dict(locals())
+        param['param_dict'] = {'probs': probs, 'logits': logits}
         valid_dtype = mstype.int_type
         check_type(dtype, valid_dtype, "Categorical")
         super(Categorical, self).__init__(seed, dtype, name, param)

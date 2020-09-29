@@ -24,7 +24,7 @@ j* you may not use this file except in compliance with the License.
 #include <set>
 #include <string>
 #include <type_traits>
-#include "utils/log_adapter.h"
+#include "src/common/log_adapter.h"
 #include "src/runtime/opencl/opencl_wrapper.h"
 #include "src/runtime/opencl/opencl_allocator.h"
 
@@ -37,11 +37,10 @@ struct GpuInfo {
   int model_num = 0;
   float opencl_version = 0;
 };
-
+class OpenCLRuntimeWrapper;
 class OpenCLRuntime {
  public:
-  static OpenCLRuntime *GetInstance();
-  static void DeleteInstance();
+  friend OpenCLRuntimeWrapper;
 
   ~OpenCLRuntime();
   OpenCLRuntime(const OpenCLRuntime &) = delete;
@@ -138,6 +137,8 @@ class OpenCLRuntime {
   int GetKernelMaxWorkGroupSize(cl_kernel kernel, cl_device_id device_id);
 
  private:
+  static OpenCLRuntime *GetInstance();
+  static void DeleteInstance();
   OpenCLRuntime();
   GpuInfo ParseGpuInfo(std::string device_name, std::string device_version);
 
@@ -166,7 +167,19 @@ class OpenCLRuntime {
   cl_device_svm_capabilities svm_capabilities_{0};
   cl_uint image_pitch_align_{0};
   std::vector<size_t> max_work_item_sizes_;
+  void *handle_{nullptr};
 };
 
+class OpenCLRuntimeWrapper {
+ public:
+  OpenCLRuntimeWrapper() { ocl_runtime_ = OpenCLRuntime::GetInstance(); }
+  ~OpenCLRuntimeWrapper() { OpenCLRuntime::DeleteInstance(); }
+  explicit OpenCLRuntimeWrapper(const OpenCLRuntime &) = delete;
+  OpenCLRuntimeWrapper &operator=(const OpenCLRuntime &) = delete;
+  OpenCLRuntime *GetInstance() { return ocl_runtime_; }
+
+ private:
+  OpenCLRuntime *ocl_runtime_{nullptr};
+};
 }  // namespace mindspore::lite::opencl
 #endif  // MINDSPORE_LITE_SRC_OPENCL_RUNTIME_H_

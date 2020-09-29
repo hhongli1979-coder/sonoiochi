@@ -50,10 +50,10 @@ Dataset used: [CIFAR-10](<http://www.cs.toronto.edu/~kriz/cifar.html>)
 - Hardware（Ascend/GPU）
   - Prepare hardware environment with Ascend or GPU processor.
 - Framework
-  - [MindSpore](http://10.90.67.50/mindspore/archive/20200506/OpenSource/me_vm_x86/)
+  - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below：
-  - [MindSpore tutorials](https://www.mindspore.cn/tutorial/zh-CN/master/index.html)
-  - [MindSpore API](https://www.mindspore.cn/api/zh-CN/master/index.html)
+  - [MindSpore Tutorials](https://www.mindspore.cn/tutorial/training/en/master/index.html)
+  - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
 
 # [Quick Start](#contents)
 
@@ -193,7 +193,7 @@ Before running the command below, please check the checkpoint path used for eval
 
 | Parameters                 | Ascend                                                      | GPU                                              |
 | -------------------------- | ------------------------------------------------------------| -------------------------------------------------|
-| Resource                   | Ascend 910; CPU 2.60GHz, 56cores; Memory, 314G              | NV SMX2 V100-32G                                 |
+| Resource                   | Ascend 910; CPU 2.60GHz, 192cores; Memory, 755G              | NV SMX2 V100-32G                                 |
 | uploaded Date              | 06/09/2020 (month/day/year)                                 | 17/09/2020 (month/day/year)                      |
 | MindSpore Version          | 0.5.0-beta                                                  | 0.7.0-beta                                       |
 | Dataset                    | CIFAR-10                                                    | CIFAR-10                                         |

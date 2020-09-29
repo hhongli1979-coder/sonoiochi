@@ -18,8 +18,6 @@
 #include <algorithm>
 #include <utility>
 #include <vector>
-#include "utils/log_adapter.h"
-#include "include/context.h"
 #include "include/errorcode.h"
 #include "include/train_model.h"
 #include "src/common/utils.h"
@@ -80,7 +78,7 @@ void TrainSession::AllocWorkSpace() {
 }
 
 int TrainSession::CompileGraph(lite::Model *model) {
-  model_ = dynamic_cast<lite::TrainModel *>(model);
+  model_ = reinterpret_cast<lite::TrainModel *>(model);
   if (model_ == nullptr) {
     MS_LOG(ERROR) << "TrainSession can only compile TrainModels";
     return lite::RET_ERROR;
@@ -90,6 +88,7 @@ int TrainSession::CompileGraph(lite::Model *model) {
   auto ret = lite::LiteSession::CompileGraph(model);
   orig_output_map_ = output_node_map_;
   orig_output_tensor_map_ = output_tensor_map_;
+  for (auto inTensor : inputs_) inTensor->MallocData();
   RestoreOps(restore);
   AllocWorkSpace();
   return ret;
@@ -112,11 +111,14 @@ int TrainSession::RunGraph(const session::KernelCallBack &before, const session:
   // prepare a list of kernels till the loss function -- temporary solution
   std::vector<kernel::LiteKernel *> inference_kernels;
   for (auto kernel : this->kernels_) {
-    if (dynamic_cast<const kernel::LossKernel *>(kernel) != nullptr) break;
+    if (reinterpret_cast<const kernel::LossKernel *>(kernel) != nullptr) break;
     inference_kernels.push_back(kernel);
   }
 
-  MS_EXCEPTION_IF_NULL(this->context_);
+  if (this->context_ == nullptr) {
+    MS_LOG(ERROR) << "context is null";
+    return lite::RET_NULL_PTR;
+  }
   lite::Executor executor;
   if (before == nullptr && after == nullptr) {
     return executor.Run(this->inputs_, this->outputs_, inference_kernels, this->context_->allocator.get());

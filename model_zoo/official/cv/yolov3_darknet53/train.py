@@ -215,7 +215,7 @@ def train():
         loss_scale_value = 1.0
         loss_scale = FixedLossScaleManager(loss_scale_value, drop_overflow_update=False)
         network = amp.build_train_network(network, optimizer=opt, loss_scale_manager=loss_scale,
-                                          level="O2", keep_batchnorm_fp32=True)
+                                          level="O2", keep_batchnorm_fp32=False)
         keep_loss_fp32(network)
     else:
         network = TrainingWrapper(network, opt)
@@ -239,7 +239,7 @@ def train():
 
     old_progress = -1
     t_end = time.time()
-    data_loader = ds.create_dict_iterator(output_numpy=True)
+    data_loader = ds.create_dict_iterator(output_numpy=True, num_epochs=1)
 
     for i, data in enumerate(data_loader):
         images = data["image"]
