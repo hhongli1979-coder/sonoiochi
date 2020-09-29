@@ -312,14 +312,14 @@ void DfGraphConvertor::InitParamWithData(const TensorOrderMap &tensors) {
     }
     auto adpt = FindAdapter(kNameParam, training_);
     if (adpt == nullptr) continue;
-    auto param_op = adpt->generate(name + "_data");
+    auto param_op = adpt->Generate(name + "_data");
     MS_LOG(INFO) << "Add parameter " << name << " as input, index " << index << ".";
 
     if (!training_) {
       auto adpt_const = FindAdapter(kNameConst, training_);
       if (adpt_const == nullptr) continue;
-      auto const_op = adpt_const->generate(name + "_const");
-      (void)adpt_const->setAttr(const_op, "value", it.second);
+      auto const_op = adpt_const->Generate(name + "_const");
+      (void)adpt_const->SetAttr(const_op, "value", it.second);
 
       auto const_op_desc = TransformUtil::GetGeTensorDesc(it.second->shape_c(), it.second->data_type(), kOpFormat_NCHW);
       if (const_op_desc == nullptr) {
@@ -724,7 +724,7 @@ void DfGraphConvertor::SetSubgraph(AnfNodePtr node) {
   }
 
   OperatorPtr op = Convert(node);
-  adpt->setSubgraph(op, 0, branches);
+  adpt->GetSubgraph(op, 0, branches);
   return;
 }
 
@@ -999,7 +999,7 @@ void DfGraphConvertor::SetOpInput(const OpAdapterPtr &adpt, const CNodePtr &node
     // find in out_hadnle_cache_ first
     auto it = out_handle_cache_.find(pred.get());
     if (it != out_handle_cache_.end()) {
-      int ret = adpt->setInput(src, SizeToInt(i), it->second);
+      int ret = adpt->SetInput(src, SizeToInt(i), it->second);
       if (ret == 0) {
         if (pred->isa<CNode>() && GetCNodeTargetFuncName(pred->cast<CNodePtr>()) == "tuple_getitem") {
           compute_sout_ << op_draw_name_[pred->cast<CNodePtr>()->input(1).get()] << " -> " << op_draw_name_[node.get()]
@@ -1014,7 +1014,7 @@ void DfGraphConvertor::SetOpInput(const OpAdapterPtr &adpt, const CNodePtr &node
       }
     } else if (tuple_out_handle_cache_.find(pred.get()) != tuple_out_handle_cache_.end()) {
       std::shared_ptr<std::vector<OutHandler>> handler_vec = tuple_out_handle_cache_[pred.get()];
-      int ret = adpt->setInput(src, SizeToInt(i), handler_vec);
+      int ret = adpt->SetInput(src, SizeToInt(i), handler_vec);
       if ((ret == 0) && pred->isa<CNode>() && (pred->cast<CNodePtr>()->inputs().size() == handler_vec->size() + 1)) {
         for (unsigned int j = 0; j < handler_vec->size(); j++) {
           compute_sout_ << op_draw_name_[pred->cast<CNodePtr>()->input(j + 1).get()] << " -> "
@@ -1026,7 +1026,7 @@ void DfGraphConvertor::SetOpInput(const OpAdapterPtr &adpt, const CNodePtr &node
       }
     } else {
       auto op = Convert(pred);
-      int ret = adpt->setInput(src, SizeToInt(i), op);
+      int ret = adpt->SetInput(src, SizeToInt(i), op);
       if (ret == 0) {
         compute_sout_ << op_draw_name_[pred.get()] << " -> " << op_draw_name_[node.get()] << ":" << i << endl;
         AddGraphConstInput(op);
@@ -1095,7 +1095,7 @@ void DfGraphConvertor::UpdateOpDesc(const AnfNodePtr node) {
   // get Operator from op_cache_
   OperatorPtr op = Convert(node);
 
-  adpt->updateOutputDesc(op, node->Shape(), node->Type(), node);
+  adpt->UpdateOutputDesc(op, node->Shape(), node->Type(), node);
 }
 
 OperatorPtr DfGraphConvertor::Convert(const AnfNodePtr node) {
@@ -1204,7 +1204,7 @@ OutHandler DfGraphConvertor::GetHandler(const AnfNodePtr &node, const std::stack
       return OutHandler(nullptr, "");
     }
     op_draw_name_[draw_index] = ss.str();
-    return adpt->getOutput(Convert(node), UintToInt(index_stack.top()));
+    return adpt->GetOutput(Convert(node), UintToInt(index_stack.top()));
   }
 }
 
@@ -1557,11 +1557,11 @@ OperatorPtr DfGraphConvertor::ConvertCNode(const CNodePtr node) {
   if (it_op != op_cache_.end()) {
     op = it_op->second;
   } else {
-    op = adpt->generate(node);
+    op = adpt->Generate(node);
   }
 
   // set attribute for primitive
-  (void)adpt->setAttr(op, node);
+  (void)adpt->SetAttr(op, node);
 
   // add into cache
   (void)op_cache_.insert(std::make_pair(node.get(), op));
@@ -1573,7 +1573,7 @@ OperatorPtr DfGraphConvertor::ConvertCNode(const CNodePtr node) {
 
 OperatorPtr DfGraphConvertor::ConvertParameter(const AnfNodePtr node) {
   // convert Parameter in ANF to variable in DataFlow
-  auto op = FindAdapter(node, training_)->generate(node);
+  auto op = FindAdapter(node, training_)->Generate(node);
   op_cache_[node.get()] = op;
 
   // build index for parameter using name
@@ -1639,9 +1639,9 @@ OperatorPtr DfGraphConvertor::ConvertValueNode(const ValueNodePtr node) {
     error_ = NOT_FOUND;
     return nullptr;
   }
-  auto op = adpt->generate(node);
+  auto op = adpt->Generate(node);
   // set const's attrs
-  if (adpt->setAttr(op, "value", node->value()) != 0) {
+  if (adpt->SetAttr(op, "value", node->value()) != 0) {
     MS_LOG(WARNING) << "set attr value for const failed";
   }
 
@@ -1672,8 +1672,8 @@ void DfGraphConvertor::DrawCNode(const CNodePtr node, const OpAdapterPtr adpt) {
   compute_sout_ << ss.str() << "[label=<";
   compute_sout_ << "<table border='1' cellborder='1'>" << endl;
 
-  auto input_map = adpt->getInputMap();
-  auto dyn_input_map = adpt->getDynInputMap();
+  auto input_map = adpt->GetInputMap();
+  auto dyn_input_map = adpt->GetDynInputMap();
   if (input_map.size() + dyn_input_map.size() > 0) {
     compute_sout_ << "<tr>";
     for (auto &it : input_map) {
@@ -1695,7 +1695,7 @@ void DfGraphConvertor::DrawCNode(const CNodePtr node, const OpAdapterPtr adpt) {
                   << "\"</td></tr>";
   }
 
-  adpt->clearAttrVect();
+  adpt->ClearAttrVec();
 
   compute_sout_ << "</table>> shape=plaintext]" << endl;
 }
