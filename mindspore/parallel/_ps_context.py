@@ -52,14 +52,17 @@ def _set_ps_context(**kwargs):
     Note:
         Some other environment variables should also be set for parameter server training mode.
         These environment variables are listed below:
-        MS_SERVER_NUM  # Server number
-        MS_WORKER_NUM  # Worker number
-        MS_SCHED_HOST  # Scheduler IP address
-        MS_SCHED_PORT  # Scheduler port
-        MS_ROLE        # The role of this process:
-                         MS_SCHED represents the scheduler,
-                         MS_WORKER represents the worker,
-                         MS_PSERVER represents the Server
+
+        .. code-block::
+
+            MS_SERVER_NUM  # Server number
+            MS_WORKER_NUM  # Worker number
+            MS_SCHED_HOST  # Scheduler IP address
+            MS_SCHED_PORT  # Scheduler port
+            MS_ROLE        # The role of this process:
+                           # MS_SCHED represents the scheduler,
+                           # MS_WORKER represents the worker,
+                           # MS_PSERVER represents the Server
 
 
     Args:
@@ -92,10 +95,11 @@ def _get_ps_context(attr_key):
     Raises:
         ValueError: If input key is not attribute in auto parallel context.
     """
-    if key not in _get_ps_context_func_map:
-        raise ValueError("Get PS context keyword %s is not recognized!" % key)
+    if attr_key not in _get_ps_context_func_map:
+        raise ValueError("Get PS context keyword %s is not recognized!" % attr_key)
     get_func = _get_ps_context_func_map[attr_key]
-    get_func(attr_key)
+    value = get_func()
+    return value
 
 def _reset_ps_context():
     """

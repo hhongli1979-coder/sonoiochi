@@ -8,6 +8,7 @@
 - [Environment Requirements](#environment-requirements)
 - [Script Description](#script-description)
     - [Script and Sample Code](#script-and-sample-code)
+    - [Script Parameters](#script-parameters)
     - [Training Process](#training-process)
     - [Evaluation Process](#evaluation-process)
 - [Model Description](#model-description)
@@ -47,7 +48,7 @@ Dataset used: [imagenet](http://www.image-net.org/)
 
 ## [Mixed Precision](#contents)
 
-The [mixed precision](https://www.mindspore.cn/tutorial/zh-CN/master/advanced_use/mixed_precision.html) training method accelerates the deep learning neural network training process by using both the single-precision and half-precision data formats, and maintains the network precision achieved by the single-precision training at the same time. Mixed precision training can accelerate the computation process, reduce memory usage, and enable a larger model or batch size to be trained on specific hardware.
+The [mixed precision](https://www.mindspore.cn/tutorial/training/en/master/advanced_use/enable_mixed_precision.html) training method accelerates the deep learning neural network training process by using both the single-precision and half-precision data formats, and maintains the network precision achieved by the single-precision training at the same time. Mixed precision training can accelerate the computation process, reduce memory usage, and enable a larger model or batch size to be trained on specific hardware.
 For FP16 operators, if the input data type is FP32, the backend of MindSpore will automatically handle it with reduced precision. Users could check the reduced-precision operators by enabling INFO log and then searching ‘reduce precision’.
 
 # [Environment Requirements](#contents)
@@ -57,8 +58,8 @@ For FP16 operators, if the input data type is FP32, the backend of MindSpore wil
 - Framework
   - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below
-  - [MindSpore tutorials](https://www.mindspore.cn/tutorial/zh-CN/master/index.html)
-  - [MindSpore API](https://www.mindspore.cn/api/zh-CN/master/index.html)
+  - [MindSpore Tutorials](https://www.mindspore.cn/tutorial/training/en/master/index.html)
+  - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
 
 
 # [Script description](#contents)
@@ -82,6 +83,31 @@ For FP16 operators, if the input data type is FP32, the backend of MindSpore wil
   ├── eval.py       # evaluation script
   ├── export.py     # export checkpoint files into air/onnx
 ```
+
+
+## [Script Parameters](#contents)
+
+Parameters for both training and evaluation can be set in config.py
+
+- config for MobileNetV2-quant, ImageNet2012 dataset
+
+  ```python
+  'class_num': 1000         # the number of classes in the dataset
+  'batch_size': 134         # training batch size
+  'epoch_size': 60         # training epochs of mobilenetv2-quant
+  'start epoch':200         # pretraining epochs of unquantative network
+  'warmup_epochs': 0        # number of warmup epochs
+  'lr': 0.3                 #learning rate
+  'momentum': 0.9           # momentum
+  'weight_decay': 4e-5      # weight decay value
+  'loss_scale': 1024        # the initial loss_scale value
+  'label_smooth': 0.1       #label smooth factor
+  'loss_scale': 1024        # the initial loss_scale value
+  'save_checkpoint':True    # whether save checkpoint file after training finish
+  'save_checkpoint_epochs': 1 # the step from which start to save checkpoint file.
+  'keep_checkpoint_max': 300  #  only keep the last keep_checkpoint_max checkpoint
+  'save_checkpoint_path': './checkpoint'  # the absolute full path to save the checkpoint file
+  ```
 
 ## [Training process](#contents)
 
@@ -149,7 +175,7 @@ result: {'acc': 0.71976314102564111}
 | Parameters                 | MobilenetV2                                                |
 | -------------------------- | ---------------------------------------------------------- |
 | Model Version              | V2                                                         |
-| Resource                   | Ascend 910, cpu:2.60GHz 56cores, memory:314G               |
+| Resource                   | Ascend 910, cpu:2.60GHz 192cores, memory:755G               |
 | uploaded Date              | 06/06/2020                                                 |
 | MindSpore Version          | 0.3.0                                                      |
 | Dataset                    | ImageNet                                                   |

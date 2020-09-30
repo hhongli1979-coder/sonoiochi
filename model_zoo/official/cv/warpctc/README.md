@@ -42,8 +42,8 @@ The dataset is self-generated using a third-party library called [captcha](https
 - Framework
   - [MindSpore](https://gitee.com/mindspore/mindspore)
 - For more information, please check the resources below：
-  - [MindSpore tutorials](https://www.mindspore.cn/tutorial/en/master/index.html) 
-  - [MindSpore API](https://www.mindspore.cn/api/en/master/index.html)
+  - [MindSpore Tutorials](https://www.mindspore.cn/tutorial/training/en/master/index.html)
+  - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
 
 
 # [Quick Start](#contents)
@@ -118,6 +118,7 @@ The dataset is self-generated using a third-party library called [captcha](https
     ├── metric.py                       # accuracy metric for warpctc network
     ├── warpctc.py                      # warpctc network definition
     └── warpctc_for_train.py            # warpctc network with grad, loss and gradient clip
+  ├── mindspore_hub_conf.py             # mindspore hub interface
   ├── eval.py                           # eval net
   ├── process_data.py                   # dataset generation script
   └── train.py                          # train net
@@ -161,7 +162,7 @@ Parameters for both training and evaluation can be set in config.py.
 
 ## [Training Process](#contents)
 
-- Set options in `config.py`, including learning rate and other network hyperparameters. Click [MindSpore dataset preparation tutorial](https://www.mindspore.cn/tutorial/zh-CN/master/use/data_preparation/loading_the_datasets.html#mindspore) for more information about dataset.
+- Set options in `config.py`, including learning rate and other network hyperparameters. Click [MindSpore dataset preparation tutorial](https://www.mindspore.cn/tutorial/training/zh-CN/master/use/data_preparation.html) for more information about dataset.
    
 ### [Training](#contents)
 - Run `run_standalone_train.sh` for non-distributed training of WarpCTC model, either on Ascend or on GPU.
@@ -200,7 +201,7 @@ bash run_eval.sh [DATASET_PATH] [CHECKPOINT_PATH] [PLATFORM]
 | Parameters                 | Ascend 910                                    |   GPU |
 | -------------------------- | --------------------------------------------- |---------------------------------- |
 | Model Version              | v1.0                                          | v1.0 |
-| Resource                   | Ascend 910，CPU 2.60GHz 56cores，Memory 314G   | GPU(Tesla V100 SXM2)，CPU 2.1GHz 24cores，Memory 128G /
+| Resource                   | Ascend 910，CPU 2.60GHz 192cores，Memory 755G   | GPU(Tesla V100 SXM2)，CPU 2.1GHz 24cores，Memory 128G /
 | uploaded Date              | 07/01/2020 (month/day/year)                   | 08/01/2020 (month/day/year) |
 | MindSpore Version          | 0.5.0-alpha                                   | 0.6.0-alpha |
 | Dataset                    | Captcha                                       | Captcha |

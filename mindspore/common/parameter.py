@@ -48,6 +48,8 @@ class Parameter(MetaTensor):
     Note:
         Each parameter of Cell is represented by Parameter class.
         A Parameter has to belong to a Cell.
+        If there is an operator in the network that requires part of the inputs to be Parameter,
+        then the Parameters as this part of the inputs are not allowed to be cast.
 
     Args:
         default_input (Union[Tensor, Initializer, Number]): Parameter data, to be set initialized.
@@ -216,16 +218,6 @@ class Parameter(MetaTensor):
         else:
             raise ValueError("The type of the name should be `str` or `None`.")
         self._param_info.name = name_
-
-    @property
-    def cast_type(self):
-        return self._cast_type
-
-    @cast_type.setter
-    def cast_type(self, dst_type):
-        if dst_type not in (mstype.float16, mstype.float32, None):
-            raise ValueError("The type of the name should be type of [float32, float16] or `None`.")
-        self._cast_type = dst_type
 
     @property
     def sliced(self):

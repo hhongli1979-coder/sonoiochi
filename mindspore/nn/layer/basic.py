@@ -12,7 +12,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+
 """basic"""
+
 import numpy as np
 import mindspore.common.dtype as mstype
 from mindspore.common.seed import get_seed
@@ -28,7 +30,6 @@ from mindspore.common.parameter import Parameter
 from mindspore._extends import cell_attr_register
 from mindspore.common.api import ms_function
 from mindspore import context
-from mindspore.ops import _selected_ops
 from ..cell import Cell
 from .activation import get_activation
 from ..._checkparam import Validator as validator
@@ -139,10 +140,8 @@ class Flatten(Cell):
         the product of the remaining dimensions.
 
     Examples:
-        >>> net = nn.Flatten()
         >>> input = Tensor(np.array([[[1.2, 1.2], [2.1, 2.1]], [[2.2, 2.2], [3.2, 3.2]]]), mindspore.float32)
-        >>> input.shape
-        (2, 2, 2)
+        >>> net = nn.Flatten()
         >>> net(input)
         [[1.2 1.2 2.1 2.1]
          [2.2 2.2 3.2 3.2]]
@@ -157,15 +156,15 @@ class Flatten(Cell):
 
 class Dense(Cell):
     r"""
-    The fully connected layer.
+    The dense connected layer.
 
-    Applies dense-connected layer for the input. This layer implements the operation as:
+    Applies dense connected layer for the input. This layer implements the operation as:
 
     .. math::
         \text{outputs} = \text{activation}(\text{inputs} * \text{kernel} + \text{bias}),
 
     where :math:`\text{activation}` is the activation function passed as the activation
-    argument (if passed in), :math:`\text{activation}` is a weight matrix with the same
+    argument (if passed in), :math:`\text{kernel}` is a weight matrix with the same
     data type as the inputs created by the layer, and :math:`\text{bias}` is a bias vector
     with the same data type as the inputs created by the layer (only if has_bias is True).
 
@@ -190,8 +189,8 @@ class Dense(Cell):
         Tensor of shape :math:`(N, out\_channels)`.
 
     Examples:
-        >>> net = nn.Dense(3, 4)
         >>> input = Tensor(np.random.randint(0, 255, [2, 3]), mindspore.float32)
+        >>> net = nn.Dense(3, 4)
         >>> net(input)
         [[ 2.5246444   2.2738023   0.5711005  -3.9399147 ]
          [ 1.0739875   4.0155234   0.94188046 -5.459526  ]]
@@ -212,41 +211,36 @@ class Dense(Cell):
         if isinstance(weight_init, Tensor):
             if weight_init.dim() != 2 or weight_init.shape[0] != out_channels or \
                weight_init.shape[1] != in_channels:
-                raise ValueError("weight_init shape error")
-
+                raise ValueError("Weight init shape error.")
         self.weight = Parameter(initializer(weight_init, [out_channels, in_channels]), name="weight")
 
+        self.bias = None
         if self.has_bias:
             if isinstance(bias_init, Tensor):
                 if bias_init.dim() != 1 or bias_init.shape[0] != out_channels:
-                    raise ValueError("bias_init shape error")
-
+                    raise ValueError("Bias init shape error.")
             self.bias = Parameter(initializer(bias_init, [out_channels]), name="bias")
+            self.bias_add = P.BiasAdd()
 
         self.matmul = P.MatMul(transpose_b=True)
-        self.bias_add = _selected_ops.BiasAdd()
-
         self.activation = get_activation(activation)
         self.activation_flag = self.activation is not None
 
     def construct(self, x):
-        output = self.matmul(x, self.weight)
+        x = self.matmul(x, self.weight)
         if self.has_bias:
-            output = self.bias_add(output, self.bias)
+            x = self.bias_add(x, self.bias)
         if self.activation_flag:
-            return self.activation(output)
-        return output
+            x = self.activation(x)
+        return x
 
     def extend_repr(self):
-        str_info = 'in_channels={}, out_channels={}, weight={}, has_bias={}' \
-                   .format(self.in_channels, self.out_channels, self.weight, self.has_bias)
+        s = 'input_channels={}, output_channels={}'.format(self.in_channels, self.out_channels)
         if self.has_bias:
-            str_info = str_info + ', bias={}'.format(self.bias)
-
+            s += ', has_bias={}'.format(self.has_bias)
         if self.activation_flag:
-            str_info = str_info + ', activation={}'.format(self.activation)
-
-        return str_info
+            s += ', activation={}'.fomat(self.activation)
+        return s
 
 
 @constexpr
@@ -279,7 +273,7 @@ class ClipByNorm(Cell):
     where :math:`L_2(X)` is the :math:`L_2`-norm of :math:`X`.
 
     Inputs:
-        - **input** (Tensor) - Tensor of shape N-D. The type should be float32 or float16.
+        - **input** (Tensor) - Tensor of shape N-D. The type must be float32 or float16.
         - **clip_norm** (Tensor) - A scalar Tensor of shape :math:`()` or :math:`(1)`.
 
     Outputs:
@@ -336,7 +330,7 @@ class Norm(Cell):
 
     Args:
         axis (Union[tuple, int]): The axis over which to compute vector norms. Default: ().
-        keep_dims (bool): If True, the axis indicated in `axis` are kept with size 1. Otherwise,
+        keep_dims (bool): If true, the axis indicated in `axis` are kept with size 1. Otherwise,
                    the dimensions in `axis` are removed from the output shape. Default: False.
 
     Inputs:
@@ -507,12 +501,12 @@ class Unfold(Cell):
     The input tensor must be a 4-D tensor and the data format is NCHW.
 
     Args:
-        ksizes (Union[tuple[int], list[int]]): The size of sliding window, should be a tuple or a list of integers,
+        ksizes (Union[tuple[int], list[int]]): The size of sliding window, must be a tuple or a list of integers,
             and the format is [1, ksize_row, ksize_col, 1].
         strides (Union[tuple[int], list[int]]): Distance between the centers of the two consecutive patches,
-            should be a tuple or list of int, and the format is [1, stride_row, stride_col, 1].
+            must be a tuple or list of int, and the format is [1, stride_row, stride_col, 1].
         rates (Union[tuple[int], list[int]]): In each extracted patch, the gap between the corresponding dimension
-            pixel positions, should be a tuple or a list of integers, and the format is [1, rate_row, rate_col, 1].
+            pixel positions, must be a tuple or a list of integers, and the format is [1, rate_row, rate_col, 1].
         padding (str): The type of padding algorithm, is a string whose value is "same" or "valid",
             not case sensitive. Default: "valid".
 
@@ -542,12 +536,16 @@ class Unfold(Cell):
         self.transpose = P.Transpose()
         self.format_NHWC = (0, 2, 3, 1)
         self.format_NCHW = (0, 3, 1, 2)
+        self.is_ge = context.get_context("enable_ge")
 
     def construct(self, input_x):
-        x_transpose = self.transpose(input_x, self.format_NHWC)
-        ret = self.extract_image_patches(x_transpose)
-        ret_transpose = self.transpose(ret, self.format_NCHW)
-        return ret_transpose
+        if self.is_ge:
+            x_transpose = self.transpose(input_x, self.format_NHWC)
+            ret = self.extract_image_patches(x_transpose)
+            result = self.transpose(ret, self.format_NCHW)
+        else:
+            result = self.extract_image_patches(input_x)
+        return result
 
 
 @constexpr
@@ -575,7 +573,7 @@ class MatrixDiag(Cell):
           float32, float16, int32, int8, and uint8.
 
     Outputs:
-        Tensor, has the same type as input `x`. The shape should be x.shape + (x.shape[-1], ).
+        Tensor, has the same type as input `x`. The shape must be x.shape + (x.shape[-1], ).
 
     Examples:
         >>> x = Tensor(np.array([1, -1]), mstype.float32)
@@ -606,7 +604,7 @@ class MatrixDiagPart(Cell):
           float32, float16, int32, int8, and uint8.
 
     Outputs:
-        Tensor, has the same type as input `x`. The shape should be x.shape[:-2] + [min(x.shape[-2:])].
+        Tensor, has the same type as input `x`. The shape must be x.shape[:-2] + [min(x.shape[-2:])].
 
     Examples:
         >>> x = Tensor([[[-1, 0], [0, 1]], [[-1, 0], [0, 1]], [[-1, 0], [0, 1]]], mindspore.float32)

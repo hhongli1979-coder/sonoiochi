@@ -158,7 +158,8 @@ void PrimitiveC::CalQuantParam(const double &mean, const double &stdDev, float *
 
 void PrimitiveC::PopulaterQuantParam(const Primitive &prim,
                                      std::vector<std::vector<schema::QuantParamT>> *vecInputQuantParam,
-                                     std::vector<std::vector<schema::QuantParamT>> *vecOutputQuantParam) {
+                                     std::vector<std::vector<schema::QuantParamT>> *vecOutputQuantParam,
+                                     const std::vector<AnfNodePtr> &inputs) {
   auto narrow_range = prim.GetAttr("narrow_range");
   bool narrowRangeQuantParam = GetValue<bool>(narrow_range);
   auto num_bits = prim.GetAttr("num_bits");
@@ -179,12 +180,14 @@ void PrimitiveC::PopulaterQuantParam(const Primitive &prim,
   } else {
     auto inputMin = prim.GetAttr("input_minq");
     auto inputMax = prim.GetAttr("input_maxq");
-    auto inputMinPtr = inputMin->cast<TensorPtr>();
-    auto inputMaxPtr = inputMax->cast<TensorPtr>();
-    float *minBuf = static_cast<float *>(inputMinPtr->data_c());
-    float *maxBuf = static_cast<float *>(inputMaxPtr->data_c());
-    quantParam.min = *minBuf;
-    quantParam.max = *maxBuf;
+    if (inputMin != nullptr && inputMax != nullptr) {
+      auto inputMinPtr = inputMin->cast<TensorPtr>();
+      auto inputMaxPtr = inputMax->cast<TensorPtr>();
+      float *minBuf = static_cast<float *>(inputMinPtr->data_c());
+      float *maxBuf = static_cast<float *>(inputMaxPtr->data_c());
+      quantParam.min = *minBuf;
+      quantParam.max = *maxBuf;
+    }
   }
   quant::CalQuantizationParams(&quantParam, quantParam.min, quantParam.max, narrowRangeQuantParam,
                                numbitsRangeQuantParam);
@@ -212,13 +215,15 @@ void PrimitiveC::PopulaterQuantParam(const Primitive &prim,
     vecInputQuantParam->emplace_back(quants);
   }
 
-  quants.clear();
-  quantParam.min = 0.0;
-  quantParam.max = 0.0;
-  quantParam.zeroPoint = 0;
-  quantParam.scale = vecInputQuantParam->at(0).at(0).scale * vecInputQuantParam->at(1).at(0).scale;
-  quants.emplace_back(quantParam);
-  vecInputQuantParam->emplace_back(quants);
+  if (vecInputQuantParam->size() == kDoubleNum) {
+    quants.clear();
+    quantParam.min = 0.0;
+    quantParam.max = 0.0;
+    quantParam.zeroPoint = 0;
+    quantParam.scale = vecInputQuantParam->at(0).at(0).scale * vecInputQuantParam->at(1).at(0).scale;
+    quants.emplace_back(quantParam);
+    vecInputQuantParam->emplace_back(quants);
+  }
 
   quants.clear();
   auto outputMin = prim.GetAttr("output_minq");
@@ -372,7 +377,7 @@ std::shared_ptr<PrimitiveC> PrimitiveC::Create(const Primitive &prim, const std:
     return NewPrimitiveC<Dequant>(prim, inputs, quantType);
   } else if (op_type == "Flatten") {
     return NewPrimitiveC<Flatten>(prim, inputs, quantType);
-  } else if (op_type == "FusedBatchNorm") {
+  } else if ((op_type == "FusedBatchNorm") || (op_type == "FusedBatchNormEx")) {
     return NewPrimitiveC<FusedBatchNorm>(prim, inputs, quantType);
   } else if (op_type == "make_tuple") {
     return NewPrimitiveC<MakeTuple>(prim, inputs, quantType);
@@ -418,6 +423,10 @@ std::shared_ptr<PrimitiveC> PrimitiveC::Create(const Primitive &prim, const std:
     return NewPrimitiveC<StridedSlice>(prim, inputs, quantType);
   } else if (op_type == "Cast") {
     return NewPrimitiveC<Cast>(prim, inputs, quantType);
+  } else if (op_type == "Maximum") {
+    return NewPrimitiveC<Maximum>(prim, inputs, quantType);
+  } else if (op_type == "Split") {
+    return NewPrimitiveC<Split>(prim, inputs, quantType);
 
 #ifdef SUPPORT_TRAIN
   } else if (op_type == "SoftmaxCrossEntropyWithLogits") {
@@ -436,7 +445,7 @@ std::shared_ptr<PrimitiveC> PrimitiveC::Create(const Primitive &prim, const std:
     return NewPrimitiveC<Conv2DGradFilter>(prim, inputs, quantType);
   } else if (op_type == "Conv2DBackpropInput") {
     return NewPrimitiveC<Conv2DGradInput>(prim, inputs, quantType);
-  } else if (op_type == "BatchNormGrad") {
+  } else if ((op_type == "BatchNormGrad") || (op_type == "FusedBatchNormGradEx")) {
     return NewPrimitiveC<BNGrad>(prim, inputs, quantType);
   } else if (op_type == "FlattenGrad") {
     return NewPrimitiveC<FlattenGrad>(prim, inputs, quantType);
@@ -446,6 +455,9 @@ std::shared_ptr<PrimitiveC> PrimitiveC::Create(const Primitive &prim, const std:
     return NewPrimitiveC<Tile>(prim, inputs, quantType);
   } else if (op_type == "PowerGrad") {
     return NewPrimitiveC<PowerGrad>(prim, inputs, quantType);
+#else
+  } else if (op_type == "Conv2DBackpropInput") {
+    return NewPrimitiveC<DeConv2D>(prim, inputs, quantType);
 #endif
   } else {
     MS_LOG(ERROR) << "Unsupported primitive type in Create : " << op_type;

@@ -44,8 +44,8 @@ The FM and deep component share the same input raw feature vector, which enables
 - Framework
   - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below：
-  - [MindSpore tutorials](https://www.mindspore.cn/tutorial/zh-CN/master/index.html) 
-  - [MindSpore API](https://www.mindspore.cn/api/zh-CN/master/index.html)
+  - [MindSpore Tutorials](https://www.mindspore.cn/tutorial/training/en/master/index.html)
+  - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
 
 
 
@@ -117,6 +117,7 @@ After installing MindSpore via the official website, you can start training and 
 .
 └─deepfm      
   ├─README.md
+  ├─mindspore_hub_conf.md             # config for mindspore hub
   ├─scripts      
     ├─run_standalone_train.sh         # launch standalone training(1p) in Ascend or GPU
     ├─run_distribute_train.sh         # launch distributed training(8p) in Ascend
@@ -247,7 +248,7 @@ Parameters for both training and evaluation can be set in config.py
 | Parameters                 | Ascend                                                      | GPU                    |
 | -------------------------- | ----------------------------------------------------------- | ---------------------- |
 | Model Version              | DeepFM                                                      | To do                  |
-| Resource                   | Ascend 910; CPU 2.60GHz, 192cores; Memory 314G              | To do                  |
+| Resource                   | Ascend 910; CPU 2.60GHz, 192cores; Memory 755G              | To do                  |
 | uploaded Date              | 05/17/2020 (month/day/year)                                 | To do                  |
 | MindSpore Version          | 0.3.0-alpha                                                 | To do                  |
 | Dataset                    | [1]                                                         | To do                  |

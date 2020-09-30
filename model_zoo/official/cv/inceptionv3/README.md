@@ -45,7 +45,7 @@ Dataset used can refer to paper.
 
 ## [Mixed Precision(Ascend)](#contents)
 
-The [mixed precision](https://www.mindspore.cn/tutorial/zh-CN/master/advanced_use/mixed_precision.html) training method accelerates the deep learning neural network training process by using both the single-precision and half-precision data formats, and maintains the network precision achieved by the single-precision training at the same time. Mixed precision training can accelerate the computation process, reduce memory usage, and enable a larger model or batch size to be trained on specific hardware. 
+The [mixed precision](https://www.mindspore.cn/tutorial/training/en/master/advanced_use/enable_mixed_precision.html) training method accelerates the deep learning neural network training process by using both the single-precision and half-precision data formats, and maintains the network precision achieved by the single-precision training at the same time. Mixed precision training can accelerate the computation process, reduce memory usage, and enable a larger model or batch size to be trained on specific hardware. 
 
 For FP16 operators, if the input data type is FP32, the backend of MindSpore will automatically handle it with reduced precision. Users could check the reduced-precision operators by enabling INFO log and then searching ‘reduce precision’.
 
@@ -54,10 +54,10 @@ For FP16 operators, if the input data type is FP32, the backend of MindSpore wil
 - Hardware（Ascend/GPU）
   - Prepare hardware environment with Ascend or GPU processor. If you want to try Ascend  , please send the [application form](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx) to ascend@huawei.com. Once approved, you can get the resources. 
 - Framework
-  - [MindSpore](http://10.90.67.50/mindspore/archive/20200506/OpenSource/me_vm_x86/)
+  - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below：
-  - [MindSpore tutorials](https://www.mindspore.cn/tutorial/zh-CN/master/index.html) 
-  - [MindSpore API](https://www.mindspore.cn/api/zh-CN/master/index.html)
+  - [MindSpore Tutorials](https://www.mindspore.cn/tutorial/training/en/master/index.html)
+  - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
 
 # [Script description](#contents)
 
@@ -127,19 +127,21 @@ You can start training using python or shell scripts. The usage of shell scripts
 - Ascend: 
 ```
 # distribute training example(8p)
-sh run_distribute_train.sh RANK_TABLE_FILE DATA_PATH
+sh scripts/run_distribute_train.sh RANK_TABLE_FILE DATA_PATH
 # standalone training
-sh run_standalone_train.sh DEVICE_ID DATA_PATH
+sh scripts/run_standalone_train.sh DEVICE_ID DATA_PATH
 ```
 > Notes: 
-    RANK_TABLE_FILE can refer to [Link](https://www.mindspore.cn/tutorial/en/master/advanced_use/distributed_training_ascend.html)  , and the device_ip can be got as [Link]https://gitee.com/mindspore/mindspore/tree/master/model_zoo/utils/hccl_tools.
+    RANK_TABLE_FILE can refer to [Link](https://www.mindspore.cn/tutorial/training/en/master/advanced_use/distributed_training_ascend.html)  , and the device_ip can be got as [Link]https://gitee.com/mindspore/mindspore/tree/master/model_zoo/utils/hccl_tools.
+
+> This is processor cores binding operation regarding the `device_num` and total processor numbers. If you are not expect to do it, remove the operations `taskset` in `scripts/run_distribute_train.sh`
 
 - GPU:
 ```
 # distribute training example(8p)
-sh run_distribute_train_gpu.sh DATA_DIR 
+sh scripts/run_distribute_train_gpu.sh DATA_DIR 
 # standalone training
-sh run_standalone_train_gpu.sh DEVICE_ID DATA_DIR
+sh scripts/run_standalone_train_gpu.sh DEVICE_ID DATA_DIR
 ```
 
 ### Launch
@@ -153,9 +155,9 @@ sh run_standalone_train_gpu.sh DEVICE_ID DATA_DIR
   shell:
       Ascend:
       # distribute training example(8p)
-      sh run_distribute_train.sh RANK_TABLE_FILE DATA_PATH
+      sh scripts/run_distribute_train.sh RANK_TABLE_FILE DATA_PATH
       # standalone training
-      sh run_standalone_train.sh DEVICE_ID DATA_PATH
+      sh scripts/run_standalone_train.sh DEVICE_ID DATA_PATH
 	  GPU:
       # distributed training example(8p)
 	  sh scripts/run_distribute_train_gpu.sh /dataset/train
@@ -181,11 +183,11 @@ You can start training using python or shell scripts. The usage of shell scripts
 
 - Ascend:
 ```
-	sh run_eval.sh DEVICE_ID DATA_DIR PATH_CHECKPOINT
+	sh scripts/run_eval.sh DEVICE_ID DATA_DIR PATH_CHECKPOINT
 ```
 - GPU:
 ```
-	sh run_eval_gpu.sh DEVICE_ID DATA_DIR PATH_CHECKPOINT
+	sh scripts/run_eval_gpu.sh DEVICE_ID DATA_DIR PATH_CHECKPOINT
 ```
 
 ### Launch
@@ -197,8 +199,8 @@ You can start training using python or shell scripts. The usage of shell scripts
       GPU: python eval.py --dataset_path DATA_DIR --checkpoint PATH_CHECKPOINT --platform GPU
 
   shell:
-      Ascend: sh run_eval.sh DEVICE_ID DATA_DIR PATH_CHECKPOINT
-      GPU: sh run_eval_gpu.sh DEVICE_ID DATA_DIR PATH_CHECKPOINT
+      Ascend: sh scripts/run_eval.sh DEVICE_ID DATA_DIR PATH_CHECKPOINT
+      GPU: sh scripts/run_eval_gpu.sh DEVICE_ID DATA_DIR PATH_CHECKPOINT
 ```
 
 > checkpoint can be produced in training process. 
@@ -220,7 +222,7 @@ metric: {'Loss': 1.778, 'Top1-Acc':0.788, 'Top5-Acc':0.942}
 | Parameters                 | Ascend                                    |      GPU                     |
 | -------------------------- | ---------------------------------------------- | ------------------------- |
 | Model Version              | InceptionV3                                    | InceptionV3                           |
-| Resource                   | Ascend 910, cpu:2.60GHz 56cores, memory:314G   | NV SMI V100-16G(PCIE),cpu:2.10GHz 96cores, memory:250G           |
+| Resource                   | Ascend 910, cpu:2.60GHz 192cores, memory:755G   | NV SMI V100-16G(PCIE),cpu:2.10GHz 96cores, memory:250G           |
 | uploaded Date              | 08/21/2020                                     | 08/21/2020                |
 | MindSpore Version          | 0.6.0-beta                                     | 0.6.0-beta                |
 | Dataset                    | 1200k images                                   | 1200k images              |
@@ -242,7 +244,7 @@ metric: {'Loss': 1.778, 'Top1-Acc':0.788, 'Top5-Acc':0.942}
 | Parameters          | Ascend                 |
 | ------------------- | --------------------------- |
 | Model Version       | InceptionV3 				|
-| Resource            | Ascend 910, cpu:2.60GHz 56cores, memory:314G                  |
+| Resource            | Ascend 910, cpu:2.60GHz 192cores, memory:755G                  |
 | Uploaded Date       | 08/22/2020                  |
 | MindSpore Version   | 0.6.0-beta                  |
 | Dataset             | 50k images                  |

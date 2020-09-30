@@ -21,7 +21,7 @@
 #include "include/lite_session.h"
 #include "include/context.h"
 #include "include/errorcode.h"
-#include "utils/log_adapter.h"
+#include "src/common/log_adapter.h"
 #include "tools/converter/model_parser.h"
 #include "tools/converter/anf_transform.h"
 #include "tools/anf_exporter/anf_exporter.h"
@@ -42,7 +42,7 @@ CNodeTptr BuildConv2D() {
   convNode->primitive = std::make_unique<schema::PrimitiveT>();
   convNode->primitive->value.type = schema::PrimitiveType_Conv2D;
   auto prim1 = new schema::Conv2DT;
-  prim1->padMode = schema::PadMode_SAME;
+  prim1->padMode = schema::PadMode_SAME_UPPER;
   prim1->format = schema::Format_NHWC;
   prim1->strideH = 1;
   prim1->strideW = 1;
@@ -62,7 +62,7 @@ CNodeTptr BuildDepthwiseConv2D() {
   convNode->primitive = std::make_unique<schema::PrimitiveT>();
   convNode->primitive->value.type = schema::PrimitiveType_DepthwiseConv2D;
   auto prim1 = new schema::DepthwiseConv2DT;
-  prim1->padMode = schema::PadMode_SAME;
+  prim1->padMode = schema::PadMode_SAME_UPPER;
   prim1->format = schema::Format_NHWC;
   prim1->strideH = 1;
   prim1->strideW = 1;

@@ -41,13 +41,13 @@ def train_parse_args():
     train_parser.add_argument('--platform', type=str, default="Ascend", choices=("CPU", "GPU", "Ascend"), \
         help='run platform, only support CPU, GPU and Ascend')
     train_parser.add_argument('--dataset_path', type=str, required=True, help='Dataset path')
-    train_parser.add_argument('--train_method', type=str, choices=("train", "fine_tune", "incremental_learn"), \
-        help="\"fine_tune\"or \"incremental_learn\" if to fine tune the net  after loading the ckpt, \"train\" to \
-        train from initialization model")
-    train_parser.add_argument('--pretrain_ckpt', type=str, default=None, help='Pretrained checkpoint path \
+    train_parser.add_argument('--pretrain_ckpt', type=str, default="", help='Pretrained checkpoint path \
         for fine tune or incremental learning')
+    train_parser.add_argument('--freeze_layer', type=str, default="", choices=["", "none", "backbone"], \
+        help="freeze the weights of network from start to which layers")
     train_parser.add_argument('--run_distribute', type=ast.literal_eval, default=True, help='Run distribute')
     train_args = train_parser.parse_args()
+    train_args.is_training = True
     return train_args
 
 def eval_parse_args():
@@ -57,9 +57,8 @@ def eval_parse_args():
     eval_parser.add_argument('--dataset_path', type=str, required=True, help='Dataset path')
     eval_parser.add_argument('--pretrain_ckpt', type=str, required=True, help='Pretrained checkpoint path \
         for fine tune or incremental learning')
-    eval_parser.add_argument('--head_ckpt', type=str, default=None, help='Pretrained checkpoint path \
-        for incremental learning')
     eval_parser.add_argument('--run_distribute', type=ast.literal_eval, default=False, help='If run distribute in GPU.')
     eval_args = eval_parser.parse_args()
+    eval_args.is_training = False
     return eval_args
     

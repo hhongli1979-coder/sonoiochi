@@ -28,7 +28,7 @@
 #include "include/train_session.h"
 #include "include/context.h"
 #include "include/errorcode.h"
-#include "utils/log_adapter.h"
+#include "src/common/log_adapter.h"
 #include "src/common/file_utils.h"
 #include "src/common/file_utils_ext.h"
 #include "src/kernel_registry.h"
@@ -477,7 +477,6 @@ int32_t runNet(mindspore::session::LiteSession *session, const std::string &in, 
   auto inputs = session->GetInputs();
   auto inTensor = inputs.at(0);
   float *data = reinterpret_cast<float *>(inTensor->MutableData());
-
   size_t input_size;
   float *in_buf = reinterpret_cast<float *>(lite::ReadFile(in.c_str(), &input_size));
   auto input_data = reinterpret_cast<float *>(in_buf);
@@ -491,11 +490,10 @@ int32_t runNet(mindspore::session::LiteSession *session, const std::string &in, 
 
   // execute network
   session->RunGraph();
-
-  // compare outputs
   auto output = session->GetOutputByTensorName(tensor_name);
   if (output != nullptr) {
     float *output_data = reinterpret_cast<float *>(output->MutableData());
+    // compare outputs
     if (debug) {
       std::cout << "==============Output===========================" << std::endl;
       for (int i = 0; i < 10; i++) {
@@ -504,9 +502,9 @@ int32_t runNet(mindspore::session::LiteSession *session, const std::string &in, 
       std::cout << std::endl;
       return lite::RET_OK;
     }
-
-    return mindspore::lite::CompareRelativeOutput(output_data, out);
+  return mindspore::lite::CompareRelativeOutput(output_data, out);
   }
+
   return lite::RET_ERROR;
 }
 
@@ -570,15 +568,16 @@ TEST_F(NetworkTest, lenetnet) {
   ASSERT_EQ(regb1, rega1);
   ASSERT_EQ(regb2, rega2);
   ASSERT_EQ(rega1 == mindspore::kernel::CpuConvTrainFp32KernelCreator, false);
-  session->Eval();
+  // end of check registration
 
+  session->Eval();
   std::string in = "./test_data/nets/x_lenet.bin";
   std::string out = "./test_data/nets/y_lenet.bin";
   auto res = runNet(session, in, out, "24");
-
-  ASSERT_EQ(res, 0);
   delete session;
   delete context;
+  ASSERT_EQ(res, 0);
+  
 }
 
 TEST_F(NetworkTest, retina_net) {

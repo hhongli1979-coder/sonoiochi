@@ -15,10 +15,14 @@
 
 import pytest
 import numpy as np
+from mindspore import context
 from mindspore.nn import ReLU
 from mindspore.nn import Cell
 from mindspore.common.tensor import Tensor
 from mindspore.common.api import ms_function
+
+def setup_module():
+    context.set_context(mode=context.PYNATIVE_MODE, device_target="Ascend")
 
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training

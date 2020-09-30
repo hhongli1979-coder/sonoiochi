@@ -41,6 +41,7 @@ if __name__ == "__main__":
                             path where the trained ckpt file')
     parser.add_argument('--dataset_sink_mode', type=ast.literal_eval,
                         default=True, help='dataset_sink_mode is False or True')
+    parser.add_argument('--device_id', type=int, default=0, help='device id of GPU or Ascend. (Default: 0)')
     args = parser.parse_args()
 
     context.set_context(mode=context.GRAPH_MODE, device_target=args.device_target)
@@ -76,6 +77,9 @@ if __name__ == "__main__":
 
     else:
         raise ValueError("Unsupport dataset.")
+
+    if ds_eval.get_dataset_size() == 0:
+        raise ValueError("Please check dataset size > 0 and batch_size <= dataset size")
 
     result = model.eval(ds_eval, dataset_sink_mode=args.dataset_sink_mode)
     print("result : {}".format(result))

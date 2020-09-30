@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_LITE_NNACL_SCALE_H_
 #define MINDSPORE_LITE_NNACL_SCALE_H_
 
+#include <mindspore/lite/nnacl/quantization/quantize.h>
 #include "nnacl/op_base.h"
 typedef struct ScaleParameter {
   OpParameter op_parameter_;
@@ -25,6 +26,14 @@ typedef struct ScaleParameter {
   int inner_size_;
   int axis_;
   bool const_scale_;
+  bool const_offset_;
+  QuantMulArg scale_mul_arg_;
+  QuantMulArg offset_mul_arg_;
+  int input_zp_;
+  int scale_zp_;
+  int offset_zp_;
+  int output_zp_;
+  int activation_type_;
 } ScaleParameter;
 
 #endif  // MINDSPORE_LITE_NNACL_SCALE_H_

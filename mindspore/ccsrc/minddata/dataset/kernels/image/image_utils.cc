@@ -161,7 +161,13 @@ static void JpegInitSource(j_decompress_ptr cinfo) {}
 
 static boolean JpegFillInputBuffer(j_decompress_ptr cinfo) {
   if (cinfo->src->bytes_in_buffer == 0) {
-    ERREXIT(cinfo, JERR_INPUT_EMPTY);
+    // Under ARM platform raise runtime_error may cause core problem,
+    // so we catch runtime_error and just return FALSE.
+    try {
+      ERREXIT(cinfo, JERR_INPUT_EMPTY);
+    } catch (std::runtime_error &e) {
+      return FALSE;
+    }
     return FALSE;
   }
   return TRUE;
@@ -351,6 +357,14 @@ Status Crop(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *outpu
   }
   if (input_cv->Rank() != 3 && input_cv->Rank() != 2) {
     RETURN_STATUS_UNEXPECTED("Shape not <H,W,C> or <H,W>");
+  }
+  // account for integer overflow
+  if (y < 0 || (y + h) > input_cv->shape()[0] || (y + h) < 0) {
+    RETURN_STATUS_UNEXPECTED("Invalid y coordinate value for crop");
+  }
+  // account for integer overflow
+  if (x < 0 || (x + w) > input_cv->shape()[1] || (x + w) < 0) {
+    RETURN_STATUS_UNEXPECTED("Invalid x coordinate value for crop");
   }
   try {
     TensorShape shape{h, w};
