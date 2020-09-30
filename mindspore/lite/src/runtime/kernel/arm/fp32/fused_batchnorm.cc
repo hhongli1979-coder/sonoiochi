@@ -70,21 +70,40 @@ int FusedBatchnormCPUKernel::Run() {
     return ret;
   }
   auto param = reinterpret_cast<BatchNormParameter *>(op_parameter_);
-  if (is_train()) {
+  if (is_train() && in_tensors_.size() >= 5) {
     float *in = static_cast<float *>(in_tensors_[0]->MutableData());
-    float *run_mean = static_cast<float *>(out_tensors_[1]->MutableData());
-    float *run_var = static_cast<float *>(out_tensors_[2]->MutableData());
+    float *mean = static_cast<float *>(in_tensors_[3]->MutableData());
+    float *var = static_cast<float *>(in_tensors_[4]->MutableData());
     float *save_mean = static_cast<float *>(out_tensors_[3]->MutableData());
-    float *save_inv_var = static_cast<float *>(out_tensors_[4]->MutableData());
-    std::fill(run_mean, run_mean + param->channel_, 0.f);
-    std::fill(run_var, run_var + param->channel_, 0.f);
-    FusedBatchNormFp32MeanVar(in, run_mean, run_var, param, save_mean, save_inv_var);
+    float *save_var = static_cast<float *>(out_tensors_[4]->MutableData());
+    std::fill(mean, mean + in_tensors_[3]->ElementsNum(), 0.f);
+    std::fill(var, var + in_tensors_[4]->ElementsNum(), 0.f);
+    FusedBatchNormFp32MeanVar(in, mean, var, param, save_mean, save_var);
+    memcpy(mean_, mean, in_tensors_[3]->Size());
+    memcpy(variance_, var, in_tensors_[4]->Size());
+    trained_ = true;  // trained at least once
   }
   ret = ParallelLaunch(this->context_->thread_pool_, BatchNormRun, this, op_parameter_->thread_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "BatchnormRun error error_code[" << ret << "]";
   }
   return ret;
+}
+
+void FusedBatchnormCPUKernel::eval() {
+  LiteKernel::eval();
+  if (trained_) {
+    float *run_mean = static_cast<float *>(in_tensors_[3]->MutableData());
+    float *run_var = static_cast<float *>(in_tensors_[4]->MutableData());
+    float *save_mean = static_cast<float *>(out_tensors_[3]->MutableData());
+    float *save_var = static_cast<float *>(out_tensors_[4]->MutableData());
+    // Copy to input tensors for Model export
+    memcpy(run_mean, save_mean, in_tensors_[3]->Size());
+    memcpy(run_var, save_var, in_tensors_[4]->Size());
+    // Copy to local variables
+    memcpy(mean_, run_mean, in_tensors_[3]->Size());
+    memcpy(variance_, run_var, in_tensors_[4]->Size());
+  }
 }
 
 int FusedBatchnormCPUKernel::DoExecute(int task_id) {
