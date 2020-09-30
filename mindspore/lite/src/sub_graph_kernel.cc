@@ -16,6 +16,7 @@
 
 #include "src/sub_graph_kernel.h"
 #include "src/tensor.h"
+#include "src/runtime/kernel/arm/base/dequant.h"
 #ifdef ENABLE_ARM64
 #include "nnacl/optimized_kernel.h"
 #endif
@@ -194,7 +195,51 @@ int CpuSubGraph::Prepare() {
   return RET_OK;
 }
 
-int CpuFp32SubGraph::PreProcess() { return RET_OK; }
+int CpuFp32SubGraph::PreProcess() {
+  auto fp16_to_fp32_cast_func = Float16CastUtil::GetInstance()->float16_to_float32_func_;
+  if (fp16_to_fp32_cast_func == nullptr) {
+    MS_LOG(ERROR) << "Can not find cast fp16 to fp32 func";
+    return RET_ERROR;
+  }
+  for (auto tensor : this->in_tensors_) {
+    bool is_tensor_quantized = !tensor->GetQuantParams().empty() && tensor->GetQuantParams().front().inited;
+    if (tensor->data_type() == kNumberTypeFloat16 || is_tensor_quantized) {
+      void *origin_data = nullptr;
+      if (this->context_ != nullptr && this->context_->allocator != nullptr) {
+        origin_data = this->context_->allocator->Malloc(tensor->Size());
+      } else {
+        origin_data = malloc(tensor->Size());
+      }
+      if (origin_data == nullptr) {
+        MS_LOG(ERROR) << "malloc data failed";
+        return RET_ERROR;
+      }
+      memcpy(origin_data, tensor->data_c(), tensor->Size());
+      auto ret = tensor->FreeData();
+      if (RET_OK != ret) {
+        MS_LOG(ERROR) << "free data failed";
+        return RET_ERROR;
+      }
+      tensor->set_data_type(TypeId::kNumberTypeFloat32);
+      ret = tensor->MallocData();
+      if (RET_OK != ret) {
+        MS_LOG(ERROR) << "malloc data failed";
+        return RET_ERROR;
+      }
+      if (is_tensor_quantized) {
+        kernel::DequantUtil::DequantWeight(origin_data, tensor);
+      } else {
+        fp16_to_fp32_cast_func(origin_data, tensor->data_c(), tensor->ElementsNum());
+      }
+      if (this->context_ != nullptr && this->context_->allocator != nullptr) {
+        this->context_->allocator->Free(origin_data);
+      } else {
+        free(origin_data);
+      }
+    }
+  }
+  return RET_OK;
+}
 
 int CpuFp16SubGraph::PreProcess() {
   for (auto kernel : this->nodes_) {

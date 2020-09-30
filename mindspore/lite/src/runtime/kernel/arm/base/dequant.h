@@ -25,29 +25,20 @@
 namespace mindspore::kernel {
 class DequantUtil {
  public:
-  static float *DequantWeight(lite::Tensor *input_tensor);
+  static void DequantWeight(const void *src_data, lite::Tensor *input_tensor);
 
   template <typename T>
-  static float *DequantData(lite::Tensor *input_tensor) {
-    const auto *quant_datas = static_cast<const T *>(input_tensor->MutableData());
-    if (quant_datas == nullptr) {
-      MS_LOG(ERROR) << "Get quant tensor failed.";
-      return nullptr;
-    }
-    auto *dequant_datas = static_cast<float *>(malloc(input_tensor->ElementsNum() * sizeof(float)));
-    if (dequant_datas == nullptr) {
-      MS_LOG(ERROR) << "Malloc failed.";
-      return nullptr;
-    }
-    if (input_tensor->GetQuantParams().size() != kPerTensor) {
-      size_t channels = static_cast<size_t>(input_tensor->Batch());
-      if (input_tensor->GetQuantParams().size() != channels) {
-        MS_LOG(ERROR) << "Quant param not equal channel num " << input_tensor->GetQuantParams().size() << channels;
-        free(dequant_datas);
-        return nullptr;
+  static void DequantData(const void *src_data, lite::Tensor *dst_tensor) {
+    const T *quant_data = static_cast<const T *>(src_data);
+    auto dequant_data = static_cast<float *>(dst_tensor->data_c());
+    if (dst_tensor->GetQuantParams().size() != kPerTensor) {
+      size_t channels = static_cast<size_t>(dst_tensor->Batch());
+      if (dst_tensor->GetQuantParams().size() != channels) {
+        MS_LOG(ERROR) << "Quant param not equal channel num " << dst_tensor->GetQuantParams().size() << channels;
+        return;
       }
-      size_t per_channel_size = input_tensor->ElementsNum() / channels;
-      auto quant_param = input_tensor->GetQuantParams();
+      size_t per_channel_size = dst_tensor->ElementsNum() / channels;
+      auto quant_param = dst_tensor->GetQuantParams();
       for (size_t i = 0; i < channels; i++) {
         auto param = quant_param.at(i);
         auto scale = param.scale;
@@ -59,20 +50,20 @@ class DequantUtil {
           var_corr = 1;
         }
         for (size_t j = 0; j < per_channel_size; j++) {
-          auto dequant_data = (quant_datas[per_channel_size * i + j] - zero_point) * scale;
-          dequant_datas[per_channel_size * i + j] = static_cast<float>(dequant_data * var_corr + mean_corr);
+          auto tmp_dequant_data = (quant_data[per_channel_size * i + j] - zero_point) * scale;
+          dequant_data[per_channel_size * i + j] = static_cast<float>(tmp_dequant_data * var_corr + mean_corr);
         }
       }
     } else {
-      auto quant_param = input_tensor->GetQuantParams();
+      auto quant_param = dst_tensor->GetQuantParams();
       auto param = quant_param.front();
       auto scale = param.scale;
       auto zero_point = param.zeroPoint;
-      for (int64_t j = 0; j < input_tensor->ElementsNum(); j++) {
-        dequant_datas[j] = static_cast<float>((quant_datas[j] - zero_point) * scale);
+      for (int64_t j = 0; j < dst_tensor->ElementsNum(); j++) {
+        dequant_data[j] = static_cast<float>((quant_data[j] - zero_point) * scale);
       }
     }
-    return dequant_datas;
+    return;
   }
 };
 }  // namespace mindspore::kernel
