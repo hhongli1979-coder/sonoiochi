@@ -88,7 +88,7 @@ int TrainSession::CompileGraph(lite::Model *model) {
   auto ret = lite::LiteSession::CompileGraph(model);
   orig_output_map_ = output_node_map_;
   orig_output_tensor_map_ = output_tensor_map_;
-  for (auto inTensor : inputs_) inTensor->MallocData();
+  for (auto inTensor : inputs_) inTensor->MutableData();
   RestoreOps(restore);
   AllocWorkSpace();
   return ret;
@@ -111,7 +111,7 @@ int TrainSession::RunGraph(const session::KernelCallBack &before, const session:
   // prepare a list of kernels till the loss function -- temporary solution
   std::vector<kernel::LiteKernel *> inference_kernels;
   for (auto kernel : this->kernels_) {
-    if (reinterpret_cast<const kernel::LossKernel *>(kernel) != nullptr) break;
+    if (dynamic_cast<const kernel::LossKernel *>(kernel) != nullptr) break;
     inference_kernels.push_back(kernel);
   }
 
@@ -140,6 +140,7 @@ void TrainSession::Train() {
     if (dynamic_cast<const kernel::LossKernel *>(kernel) != nullptr) {
       auto *ms_tensor = kernel->out_tensors().at(0);
       if (ms_tensor != nullptr) {
+        ms_tensor->MutableData();
         output_node_map_[kernel->name()].emplace_back(ms_tensor);
         auto index = TSFindTensor(tensors_, ms_tensor);
         if (index != tensors_.size()) {
