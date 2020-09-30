@@ -35,128 +35,15 @@ namespace somas {
 
 bool SomasTensorMemAssigner::GetSomasTensorsFromGraph(const session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
-  // Read input file and keep info
-  MS_LOG(INFO) << "Start reading input";
-  std::vector<std::vector<size_t>> contiguous_tensors_input_;
-  std::vector<std::vector<size_t>> contiguous_tensors_output_;
   InitBasicInfo(graph);
   GetNextOutputProcess(graph);
   SummaryInputProcess(graph);
   RefNodeProcess(graph);
-  UnReuseNodeProcess(graph);
-  for (auto &node : nodes_list_) {
-    if (node->GetType() != kCommunicationNode) {
-      continue;
-    }
-    std::vector<size_t> inputs;
-    for (auto &input_tensor : node->input_tensors) {
-      inputs.push_back(input_tensor->GetId());
-    }
-    contiguous_tensors_input_.push_back(inputs);
-
-    std::vector<size_t> outputs;
-    for (auto &output_tensor : node->output_tensors) {
-      outputs.push_back(output_tensor->GetId());
-    }
-    contiguous_tensors_output_.push_back(outputs);
-  }
-
-  // Read file
-  std::string file_path = "./somas_model_info.ir";
-  DumpSomasModelIR(file_path);
-  MS_LOG(INFO) << "End reading input";
+  GenContiguousList(graph);
 
   if (tensors_list_.empty()) {
     MS_LOG(INFO) << "Tensors list is empty from graph " << graph->graph_id();
     return true;
-  }
-
-  // Compute Lifetime Lower Bound
-  size_t *lifetime_lb = nullptr, MaxEnd = 0;
-
-  for (auto tensor : tensors_list_) {
-    if (tensor->lifetime_.end_ > MaxEnd) {
-      MaxEnd = tensor->lifetime_.end_;
-    }
-  }
-
-  lifetime_lb = new size_t[MaxEnd + 1];
-  for (size_t time = 0; time <= MaxEnd; time++) lifetime_lb[time] = 0;
-
-  size_t lower, upper;
-  for (auto tensor : tensors_list_) {
-    if (tensor->lifelong_ == true) {
-      // if (false){  //to ignore lifelong
-      lower = 0;
-      upper = MaxEnd;
-    } else {
-      lower = tensor->lifetime_.start_;
-      upper = tensor->lifetime_.end_;
-    }
-
-    for (size_t time = lower; time <= upper; time++) lifetime_lb[time] += tensor->GetSize();
-  }
-  size_t max_lifetime = 0;
-  for (size_t time = 0; time <= MaxEnd; time++)
-    if (max_lifetime < lifetime_lb[time]) max_lifetime = lifetime_lb[time];
-  MS_LOG(INFO) << "Lifetime Lower Bound: " << max_lifetime << " (" << max_lifetime / 1024.0 / 1024.0 / 1024.0 << " GB)";
-  free(lifetime_lb);
-
-  // Prepare contiguous list
-  size_t tensor_id_temp = tensors_list_.size();
-
-  // Loop for input lists
-  for (auto input_list : contiguous_tensors_input_) {
-    contiguous_tensors_list_.emplace_back();
-    SomasTensorPtr gap_tensor = nullptr;
-
-    // Add 512 gap tensor before contiguous list
-    gap_tensor = std::make_shared<SomasTensor>(
-      tensor_id_temp++, nullptr, nullptr, 512, 1, false,
-      false);  // real_size_ = 512, lifelong_value_ = 1 meaning lifelong_ = true (same for all gaps)
-    gap_tensor->gap_ = true;
-    tensors_map_[gap_tensor->GetId()] = gap_tensor;
-    tensors_list_.push_back(gap_tensor);
-    contiguous_tensors_list_.back().push_back(gap_tensor->GetId());
-
-    // Loop tensors
-    for (size_t tid : input_list) {
-      contiguous_tensors_list_.back().push_back(tid);
-    }
-
-    // Add 512 gap after contiguous list
-    gap_tensor = std::make_shared<SomasTensor>(tensor_id_temp++, nullptr, nullptr, 512, 1, false, false);
-    gap_tensor->gap_ = true;
-    tensors_map_[gap_tensor->GetId()] = gap_tensor;
-    tensors_list_.push_back(gap_tensor);
-    contiguous_tensors_list_.back().push_back(gap_tensor->GetId());
-  }
-
-  // Loop for output lists
-  for (auto output_list : contiguous_tensors_output_) {
-    contiguous_tensors_list_.emplace_back();
-    SomasTensorPtr gap_tensor = nullptr;
-
-    // Add 512 gap tensor before contiguous list
-    gap_tensor = std::make_shared<SomasTensor>(tensor_id_temp++, nullptr, nullptr, 512, 1, false, false);
-    gap_tensor->gap_ = true;
-    tensors_map_[gap_tensor->GetId()] = gap_tensor;
-    tensors_list_.push_back(gap_tensor);
-    contiguous_tensors_list_.back().push_back(gap_tensor->GetId());
-
-    // Loop tensors (and set as semi_lifelong_start_ for contiguous output)
-    for (size_t tid : output_list) {
-      SomasTensorPtr tensor = tensors_map_[tid];
-      tensor->semi_lifelong_start_ = true;
-      contiguous_tensors_list_.back().push_back(tid);
-    }
-
-    // Add 512 gap after contiguous list
-    gap_tensor = std::make_shared<SomasTensor>(tensor_id_temp++, nullptr, nullptr, 512, 1, false, false);
-    gap_tensor->gap_ = true;
-    tensors_map_[gap_tensor->GetId()] = gap_tensor;
-    tensors_list_.push_back(gap_tensor);
-    contiguous_tensors_list_.back().push_back(gap_tensor->GetId());
   }
 
   MS_LOG(INFO) << "Created " << streams_list_.size() << " streams (" << streams_groups_.size() << " groups), "
@@ -188,7 +75,46 @@ bool SomasTensorMemAssigner::GetSomasTensorsFromGraph(const session::KernelGraph
   return SUCCESS;
 }
 
-bool SomasTensorMemAssigner::InitBasicInfo(const session::KernelGraph *graph) {
+size_t SomasTensorMemAssigner::CalcLowerBound() const {
+  size_t max_node_id = 0;
+
+  for (auto tensor : tensors_list_) {
+    if (tensor->lifetime_.end_ > max_node_id) {
+      max_node_id = tensor->lifetime_.end_;
+    }
+  }
+
+  size_t *lifetime_lb = new size_t[max_node_id + 1];
+  for (size_t time = 0; time <= max_node_id; time++) {
+    lifetime_lb[time] = 0;
+  }
+
+  size_t lower, upper;
+  for (auto tensor : tensors_list_) {
+    if (tensor->lifelong_ == true) {
+      lower = 0;
+      upper = max_node_id;
+    } else {
+      lower = tensor->lifetime_.start_;
+      upper = tensor->lifetime_.end_;
+    }
+
+    for (size_t time = lower; time <= upper; time++) {
+      lifetime_lb[time] += tensor->GetSize();
+    }
+  }
+
+  size_t max_lifetime = 0;
+  for (size_t time = 0; time <= max_node_id; time++) {
+    if (max_lifetime < lifetime_lb[time]) {
+      max_lifetime = lifetime_lb[time];
+    }
+  }
+  free(lifetime_lb);
+  return max_lifetime;
+}
+
+void SomasTensorMemAssigner::InitBasicInfo(const session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
   streams_list_ = vector<SomasStreamPtr>();
   nodes_list_ = vector<SomasNodePtr>();
@@ -426,10 +352,9 @@ bool SomasTensorMemAssigner::InitBasicInfo(const session::KernelGraph *graph) {
     std::string file_path = save_graphs_path_ + "/" + "somas_basic_info.ir";
     DumpSomasBasicIR(file_path);
   }
-  return true;
 }
 
-bool SomasTensorMemAssigner::GetNextOutputProcess(const session::KernelGraph *graph) {
+void SomasTensorMemAssigner::GetNextOutputProcess(const session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
   auto kernel_cnodes = graph->execution_order();
   size_t total_size = 0;
@@ -455,19 +380,18 @@ bool SomasTensorMemAssigner::GetNextOutputProcess(const session::KernelGraph *gr
     std::string file_path = save_graphs_path_ + "/" + "somas_getnext_process.ir";
     DumpSomasBasicIR(file_path);
   }
-  return true;
 }
 
-bool SomasTensorMemAssigner::SummaryInputProcess(const session::KernelGraph *graph) {
+void SomasTensorMemAssigner::SummaryInputProcess(const session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
   bool summary_exist = graph->summary_node_exist();
   if (!summary_exist) {
-    return true;
+    return;
   }
 
   auto summary_nodes = graph->summary_nodes();
   if (summary_nodes.empty()) {
-    return true;
+    return;
   }
 
   size_t total_summary_size = 0;
@@ -499,10 +423,9 @@ bool SomasTensorMemAssigner::SummaryInputProcess(const session::KernelGraph *gra
     std::string file_path = save_graphs_path_ + "/" + "somas_summary_process.ir";
     DumpSomasBasicIR(file_path);
   }
-  return true;
 }
 
-bool SomasTensorMemAssigner::RefNodeProcess(const session::KernelGraph *graph) {
+void SomasTensorMemAssigner::RefNodeProcess(const session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
   auto kernel_cnodes = graph->execution_order();
   size_t total_output_size = 0;
@@ -549,93 +472,48 @@ bool SomasTensorMemAssigner::RefNodeProcess(const session::KernelGraph *graph) {
     std::string file_path = save_graphs_path_ + "/" + "somas_refnode_process.ir";
     DumpSomasBasicIR(file_path);
   }
-  return true;
 }
 
-bool SomasTensorMemAssigner::UnReuseNodeProcess(const session::KernelGraph *graph) {
+SomasTensorPtr SomasTensorMemAssigner::CreateGapTensor(size_t gap_tensor_id) {
+  // real_size_ = 512, lifelong_value_ = 1 meaning lifelong_ = true (same for all gaps)
+  SomasTensorPtr gap_tensor = std::make_shared<SomasTensor>(gap_tensor_id++, nullptr, nullptr, 512, 1, false, false);
+  gap_tensor->gap_ = true;
+  tensors_map_[gap_tensor->GetId()] = gap_tensor;
+  tensors_list_.push_back(gap_tensor);
+  return gap_tensor;
+}
+
+void SomasTensorMemAssigner::GenContiguousList(const session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
-  auto kernel_cnodes = graph->execution_order();
-  //  vector<string> full_name_list = {"Default/AllReduce-op6318", "Default/AllReduce-op6723"};  --- Pass
-  //  vector<string> full_name_list = {"Default/AllReduce-op6723"}; --- Failed
-  //  vector<string> full_name_list = {"Default/AllReduce-op6318"};  --- Pass
-  // vector<string> full_name_list = {"Default/AllReduce-op6318"};
-  vector<string> full_name_list = {};
-  /*
-    for(auto t : tensors_list_) {
-      t->lifelong_value_ = 1;
-      t->lifelong_ = true;
+  size_t gap_tensor_id = tensors_list_.size();
+  for (auto &node : nodes_list_) {
+    if (node->GetType() != kCommunicationNode) {
+      continue;
     }
-  */
-
-  bool input_not_reuse = false;
-  bool output_not_reuse = false;
-  bool workspace_not_reuse = false;
-
-  for (auto &kernel : kernel_cnodes) {
-    auto full_name = kernel->fullname_with_scope();
-    auto iter = std::find(full_name_list.begin(), full_name_list.end(), full_name);
-    if (iter != full_name_list.end()) {
-      MS_LOG(INFO) << "Set UnReuse Node in somas, Node:" << full_name << " input: " << input_not_reuse
-                   << " output: " << output_not_reuse << " workspace: " << workspace_not_reuse;
-      auto key = kernel.get();
-      auto somas_node = nodes_map_[key];
-      if (input_not_reuse) {
-        auto inputs = somas_node->input_tensors;
-        for (auto &input : inputs) {
-          input->lifelong_ = true;
-        }
-      }
-
-      if (output_not_reuse) {
-        auto outputs = somas_node->output_tensors;
-        MS_LOG(INFO) << "Output size of " << kernel->fullname_with_scope() << " is  " << outputs.size();
-        size_t start = 0;
-        size_t end = 83;
-        size_t index = 0;
-        MS_LOG(INFO) << "Set lifelong to " << kernel->fullname_with_scope() << "'s output " << index
-                     << " start: " << start << " end: " << end;
-        for (auto &output : outputs) {
-          if (index >= start && index < end) {
-            output->semi_lifelong_start_ = true;
-            //            MS_LOG(INFO) << "Set lifelong to " << kernel->fullname_with_scope() << "'s output " << index
-            //                         << " start: " << start << " end: " << end;
-          }
-          //          if (index == 1) {
-          //            auto src_node = nodes_list_[0];
-          //            output->lifetime_.start_ = src_node->GetId();
-          //            output->GetSourceNode() = src_node;
-          //            output->source_stream_ = src_node->GetStream();
-          //            src_node->tensors_.insert(output);
-          //            src_node->output_tensors.push_back(output);
-          //
-          //            auto dst_node = nodes_list_[output->lifetime_.end_];
-          //            output->lifetime_.end_ = dst_node->GetId();
-          //            output->destinations_.insert(dst_node);
-          //            output->destinationStreams_.insert(dst_node->GetStream());
-          //            dst_node->input_tensors.push_back(output);
-          //            dst_node->ancestor_nodes_.insert(src_node);
-          //            MS_LOG(INFO) << "Set lifelong to " << kernel->fullname_with_scope() << "'s output " << index
-          //                         << " lifetime_ start: " << output->lifetime_.start_ << " lifetime_ end: " <<
-          //                         output->lifetime_.end_;
-          //          }
-          index++;
-        }
-      }
-
-      if (workspace_not_reuse) {
-        auto workspaces = somas_node->workspace_tensors;
-        for (auto &workspace : workspaces) {
-          workspace->lifelong_ = true;
-        }
-      }
+    std::vector<size_t> inputs;
+    auto input_before_gap = CreateGapTensor(gap_tensor_id);
+    gap_tensor_id++;
+    inputs.push_back(input_before_gap->GetId());
+    for (auto &input_tensor : node->input_tensors) {
+      inputs.push_back(input_tensor->GetId());
     }
-  }
+    auto input_after_gap = CreateGapTensor(gap_tensor_id);
+    gap_tensor_id++;
+    inputs.push_back(input_after_gap->GetId());
+    contiguous_tensors_list_.push_back(inputs);
 
-  if (save_graphs_) {
-    std::string file_path = save_graphs_path_ + "/" + "somas_unreuse_node_process.ir";
-    DumpSomasBasicIR(file_path);
+    std::vector<size_t> outputs;
+    auto output_before_gap = CreateGapTensor(gap_tensor_id);
+    gap_tensor_id++;
+    outputs.push_back(output_before_gap->GetId());
+    for (auto &output_tensor : node->output_tensors) {
+      outputs.push_back(output_tensor->GetId());
+    }
+    auto output_after_gap = CreateGapTensor(gap_tensor_id);
+    gap_tensor_id++;
+    outputs.push_back(output_after_gap->GetId());
+    contiguous_tensors_list_.push_back(outputs);
   }
-  return true;
 }
 
 bool SomasTensorMemAssigner::Assign() {
@@ -1198,107 +1076,6 @@ void SomasTensorMemAssigner::DumpOfflineIR(const string filename) {
   ofs.close();
 }
 
-void SomasTensorMemAssigner::DumpSomasModelIR(const string filename) {
-  if (filename.size() > PATH_MAX) {
-    MS_LOG(ERROR) << "File path " << filename << " is too long.";
-    return;
-  }
-  char real_path[PATH_MAX] = {0};
-#if defined(_WIN32) || defined(_WIN64)
-  if (_fullpath(real_path, filename.c_str(), PATH_MAX) == nullptr) {
-    MS_LOG(DEBUG) << "dir " << filename << " does not exit.";
-  }
-#else
-  if (nullptr == realpath(filename.c_str(), real_path)) {
-    MS_LOG(DEBUG) << "Dir " << filename << " does not exit.";
-  }
-#endif
-
-  std::string path_string = real_path;
-  ChangeFileMode(path_string, S_IRWXU);
-  std::ofstream ofs(real_path);
-
-  if (!ofs.is_open()) {
-    MS_LOG(ERROR) << "Open dump file '" << real_path << "' failed!";
-    return;
-  }
-  ofs << "All Tensors:\n\n";
-  ofs << "index:"
-      << "\tnode:"
-      << "\tstream:"
-      << "\tsize:"
-      << "\treal_size:"
-      << "\tstart:"
-      << "\tend:"
-      << "\tworkspace:"
-      << "\toutput:"
-      << "\tbetween_streams:"
-      << "\tgap:\n";
-
-  for (auto &tensor : tensors_list_) {
-    ofs << "%" << tensor->GetId() << "T"
-        << "\t"
-        << "$" << tensor->GetSourceNode()->GetId() << "N\t"
-        << "#" << tensor->GetSourceStream()->GetId() << "\t"
-        << "#" << tensor->GetSize() << "S"
-        << "\t"
-        << "#" << tensor->GetRealSize() << "S"
-        << "\t$" << tensor->lifetime_.start_ << "N\t$" << tensor->lifetime_.end_ << "N\t" << tensor->IsWorkspace()
-        << "w\t" << tensor->IsOutput() << "o\t" << tensor->between_streams_ << "bt\t" << tensor->gap_ << "g\t"
-        << "\tdstNode[";
-    for (auto &node : tensor->destinations_) {
-      ofs << "$" << node->GetId() << "N ";
-    }
-    ofs << "]";
-    ofs << "\tdstStream[";
-    for (auto &stream : tensor->destinationStreams_) {
-      ofs << stream->GetId() << " ";
-    }
-    ofs << "]\n";
-  }
-
-  ofs << "\n\nAll Nodes:\n\n";
-  ofs << "index:"
-      << "\tstream:"
-      << "\tIsOutput:"
-      << "\ttensors:"
-      << "\tancestor_nodes:\n";
-  for (auto &node : nodes_list_) {
-    ofs << "$" << node->GetId() << "N\t" << node->GetStream()->GetId() << "\t" << node->output_ << "\t";
-    for (auto &tensor : node->tensors_) {
-      ofs << "%" << tensor->GetId() << "T ";
-    }
-    ofs << "\t### ";
-    for (auto &ancestor_node : node->ancestor_nodes_) {
-      ofs << "$" << ancestor_node->GetId() << "N ";
-    }
-    ofs << "\n";
-  }
-
-  ofs << "\n\nAll Stream Groups:\n";
-  for (auto &stream_group : streams_groups_) {
-    for (auto &stream : stream_group) {
-      ofs << "stm" << stream << " ";
-    }
-    ofs << "\n";
-  }
-
-  ofs << "\n\nAll Streams:\n\n";
-  for (auto &stream : streams_list_) {
-    ofs << "#" << stream->GetId() << "\n";
-    ofs << "Tensors[";
-    for (auto &tensor : stream->tensors_) {
-      ofs << "%" << tensor->GetId() << "T ";
-    }
-    ofs << "]\n";
-    ofs << "AncestorStreams[";
-    for (auto &ancestor : stream->ancestor_streams_) {
-      ofs << ancestor->GetId() << " ";
-    }
-    ofs << "]\n";
-  }
-}
-
 void SomasTensorMemAssigner::DumpSomasMemoryIR(const string filename) {
   if (filename.size() > PATH_MAX) {
     MS_LOG(ERROR) << "File path " << filename << " is too long.";
@@ -1323,9 +1100,11 @@ void SomasTensorMemAssigner::DumpSomasMemoryIR(const string filename) {
     MS_LOG(ERROR) << "Open dump file '" << real_path << "' failed!";
     return;
   }
-
+  auto lower_bound = CalcLowerBound();
+  size_t upper_bound = 0;
   std::map<size_t, std::map<size_t, SomasTensorPtr>> mem_list;
   for (auto &tensor : tensors_list_) {
+    upper_bound += tensor->size_;
     size_t key = tensor->offset_;
     auto iter = mem_list.find(key);
     if (iter == mem_list.end()) {
@@ -1336,6 +1115,12 @@ void SomasTensorMemAssigner::DumpSomasMemoryIR(const string filename) {
       iter->second[tensor->GetId()] = tensor;
     }
   }
+  MS_LOG(INFO) << "Lower Bound: " << lower_bound << " (" << lower_bound / 1024.0 / 1024.0 / 1024.0
+               << " GB), Upper Bound: " << upper_bound << " (" << upper_bound / 1024.0 / 1024.0 / 1024.0 << " GB)";
+
+  ofs << "Total Dynamic Size (Upper Bound):" << upper_bound << "\n"
+      << "Theoretical Optimal Size (Lower Bound):" << lower_bound << "\n"
+      << "Reused Size(Allocate Size):" << GetAllocatedSize() << "\n\n";
 
   ofs << "start_offset:"
       << "\tend_offset:"
