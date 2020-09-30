@@ -362,7 +362,7 @@ TEST_F(NetworkTest, tuning_layer) {
   context.thread_num_ = 1;
   auto session = session::TrainSession::CreateSession(&context);
   ASSERT_NE(nullptr, session);
-  auto ret = session->CompileGraph(model);
+  auto ret = session->CompileTrainGraph(model);
   ASSERT_EQ(lite::RET_OK, ret);
   session->Train();
   session->Train();  // Just double check that calling Train twice does not cause a problem
@@ -523,7 +523,7 @@ TEST_F(NetworkTest, efficient_net) {
 
   auto session = session::TrainSession::CreateSession(context);
   ASSERT_NE(session, nullptr);
-  auto ret = session->CompileGraph(model);
+  auto ret = session->CompileTrainGraph(model);
   ASSERT_EQ(lite::RET_OK, ret);
   session->Eval();
 
@@ -533,7 +533,6 @@ TEST_F(NetworkTest, efficient_net) {
   delete session;
   delete context;
   ASSERT_EQ(res, 0);
-
 }
 
 TEST_F(NetworkTest, lenetnet) {
@@ -560,7 +559,7 @@ TEST_F(NetworkTest, lenetnet) {
 
   auto session = session::TrainSession::CreateSession(context);
   ASSERT_NE(session, nullptr);
-  auto ret = session->CompileGraph(model);
+  auto ret = session->CompileTrainGraph(model);
   ASSERT_EQ(lite::RET_OK, ret);
 
   auto rega1 = reg->GetCreator(desc1);
@@ -577,7 +576,6 @@ TEST_F(NetworkTest, lenetnet) {
   delete session;
   delete context;
   ASSERT_EQ(res, 0);
-  
 }
 
 TEST_F(NetworkTest, retina_net) {
