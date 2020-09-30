@@ -47,6 +47,45 @@ void MemoryManager::MallocReusedDynamicMem(const session::KernelGraph *graph) {
   mem_reuse_util_ptr_->set_mem_base(base_ptr);
 }
 
+void MemoryManager::MallocSomasDynamicMem(const session::KernelGraph *graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  SomasTensorMemAssignerPtr somas_reuse_util_ptr = std::make_shared<somas::SomasTensorMemAssigner>();
+  MS_EXCEPTION_IF_NULL(somas_reuse_util_ptr);
+
+  // get tensors offset
+  if (somas_reuse_util_ptr->GetSomasTensorsFromGraph(graph) != true) {
+    printf("Somas Preprocessing Failed!\n");
+    return;
+  }
+
+  if (somas_reuse_util_ptr->Assign() != true) {
+    printf("Somas Assign Failed!\n");
+    return;
+  }
+
+  size_t total_allocated_size = somas_reuse_util_ptr->GetAllocatedSize();
+  MS_LOG(INFO) << "TotalSomasReuseDynamicSize [" << total_allocated_size << "]";
+
+  somas_reuse_util_ptr_ = somas_reuse_util_ptr;
+  auto base_ptr = MallocDynamicMem(total_allocated_size, false);
+  MS_LOG(INFO) << "Somas Reuse Memory Base Address [" << static_cast<void *>(base_ptr) << "]";
+  somas_reuse_util_ptr_->set_mem_base_addr(base_ptr);
+
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  bool save_graphs = context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
+  auto save_graphs_path = context_ptr->get_param<std::string>(MS_CTX_SAVE_GRAPHS_PATH);
+  if (save_graphs_path.empty()) {
+    save_graphs_path = ".";
+  }
+  if (save_graphs) {
+    std::string file_path = save_graphs_path + "/" + "somas_after_solver.ir";
+    somas_reuse_util_ptr_->DumpSomasBasicIR(file_path);
+    std::string mem_file_path = save_graphs_path + "/" + "somas_mem_info.ir";
+    somas_reuse_util_ptr_->DumpSomasMemoryIR(mem_file_path);
+  }
+}
+
 uint8_t *MemoryManager::MallocOutputMem(const AnfNodePtr &node, size_t index, MemType type, size_t size,
                                         const DeviceAddressPtr &address) {
   MS_EXCEPTION_IF_NULL(node);
@@ -68,6 +107,9 @@ uint8_t *MemoryManager::MallocOutputMem(const AnfNodePtr &node, size_t index, Me
     } else if (type == kReuseDynamicCommMem) {
       MS_EXCEPTION_IF_NULL(mem_reuse_util_ptr_);
       ptr = mem_reuse_util_ptr_->GetNodeOutputPtr(node, index);
+    } else if (type == kDynamicSomasReuse) {
+      MS_EXCEPTION_IF_NULL(somas_reuse_util_ptr_);
+      ptr = somas_reuse_util_ptr_->GetNodeOutputPtr(node, index);
     } else {
       ptr = MallocDynamicMem(size, communication_mem);
     }
@@ -83,6 +125,9 @@ uint8_t *MemoryManager::MallocOutputMem(const AnfNodePtr &node, size_t index, Me
   } else if (type == kReuseDynamicMem) {
     MS_EXCEPTION_IF_NULL(mem_reuse_util_ptr_);
     ptr = mem_reuse_util_ptr_->GetNodeOutputPtr(node, index);
+  } else if (type == kDynamicSomasReuse) {
+    MS_EXCEPTION_IF_NULL(somas_reuse_util_ptr_);
+    ptr = somas_reuse_util_ptr_->GetNodeOutputPtr(node, index);
   }
   address->ptr_ = ptr;
   return ptr;
@@ -92,6 +137,9 @@ uint8_t *MemoryManager::MallocWorkSpaceMem(const AnfNodePtr &node, size_t index,
   if (type == kReuseDynamicMem) {
     MS_EXCEPTION_IF_NULL(mem_reuse_util_ptr_);
     return mem_reuse_util_ptr_->GetNodeWorkSpacePtr(node, index);
+  } else if (type == kDynamicSomasReuse) {
+    MS_EXCEPTION_IF_NULL(somas_reuse_util_ptr_);
+    return somas_reuse_util_ptr_->GetNodeWorkSpacePtr(node, index);
   }
   return MallocDynamicMem(size, false);
 }

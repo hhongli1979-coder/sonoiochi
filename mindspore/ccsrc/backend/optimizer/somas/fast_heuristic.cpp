@@ -1,0 +1,248 @@
+/**
+ * Copyright 2020 Huawei Technologies Co., Ltd
+
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+
+ * http://www.apache.org/licenses/LICENSE-2.0
+
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+*/
+
+#include "fast_heuristic.hpp"
+#include <stack>
+
+namespace mindspore {
+namespace somas {
+
+// offset picking heuristics
+bool smallest(const pair<size_t, size_t> &a, const pair<size_t, size_t> &b) { return a.first < b.first; }
+bool largest(const pair<size_t, size_t> &a, const pair<size_t, size_t> &b) { return a.first > b.first; }
+bool bestfit(const pair<size_t, size_t> &a, const pair<size_t, size_t> &b) { return a.second < b.second; }
+bool worstfit(const pair<size_t, size_t> &a, const pair<size_t, size_t> &b) { return a.second > b.second; }
+size_t sharedObjects(Footprint *p) { return p->Next()->getOffset(); }
+size_t singleObject(Footprint *p) { return SIZE_MAX; }
+#define F_NUM 4
+#define A_NUM 2
+bool (*pBranching[F_NUM])(const pair<size_t, size_t> &a, const pair<size_t, size_t> &b) = {bestfit, smallest, largest,
+                                                                                           worstfit};
+size_t (*algorithm[A_NUM])(Footprint *p) = {sharedObjects, singleObject};
+
+size_t Footprint::Result() {
+  Footprint *pFootprint = this;
+  size_t upperbound = 0;
+  uint total_block = 0;
+  uint total_footprints = 0;
+  while (NULL != pFootprint) {
+    pFootprint->printStats();
+
+    upperbound = pFootprint->getOffset();
+    total_block += pFootprint->m_starts.size();
+    pFootprint = pFootprint->Next();
+    total_footprints++;
+  }
+#ifdef DEBUG_VERBOSE
+  printf("\n%d footprints allocated", total_footprints);
+#endif
+  return upperbound;
+}
+bool Footprint::findFirst(stack<Interval> &merged, BlockTensor &block, size_t &offset) {
+  bool bfound = false;
+  set<pair<size_t, size_t>, bool (*)(const pair<size_t, size_t> &a, const pair<size_t, size_t> &b)> offsetcandidates(
+    pBranching[m_branching_strategy]);
+  size_t gap = 0;
+
+  Interval a;
+  Interval it;
+
+  a.ub() = algorithm[m_algorithm](this);
+  while (!merged.empty()) {
+    it = merged.top();
+    merged.pop();
+    a.lb() = it.ub();
+    if (a.contains(block.m_size)) {
+      gap = a.ub() - a.lb() - block.m_size;
+      offsetcandidates.emplace(pair<size_t, size_t>(a.lb(), gap));
+    }
+    a.ub() = it.lb();
+  }
+  a.lb() = m_offset;
+  gap = a.ub() - a.lb() - block.m_size;
+  if (a.contains(block.m_size)) offsetcandidates.emplace(pair<size_t, size_t>(a.lb(), gap));
+
+  if (offsetcandidates.size() > 0) {
+    offset = (*offsetcandidates.begin()).first;
+    m_pnext->m_offset = std::max(m_pnext->m_offset, offset + block.m_size);
+    offsetcandidates.erase(offsetcandidates.begin());
+    bfound = true;
+  }
+
+  return bfound;
+}
+void Footprint::Merge(vector<Interval> &interval_v, stack<Interval> &s) {
+  sort(interval_v.begin(), interval_v.end(), [](Interval &i1, Interval &i2) { return (i1.lb() < i2.lb()); });
+  s.push(interval_v[0]);
+
+  for (size_t i = 1; i < interval_v.size(); i++) {
+    Interval &top = s.top();
+    Interval &b = interval_v[i];
+    if (top.ub() < b.lb())
+      s.push(b);
+
+    else if (top.ub() < b.ub())
+      top.ub() = b.ub();
+  }
+
+  return;
+}
+void Footprint::ConstrainedBLocks(Array *constraints, BlockTensor &b1, BlockTensor &b2, vector<Interval> &oInterval) {
+  // propagate
+  size_t acum = m_offset;
+  ;
+  for (SomasSolverTensorDesc *p1 = b1.m_pStartTensor; NULL != p1; p1 = p1->pright_) {
+    for (SomasSolverTensorDesc *p2 = b2.m_pStartTensor; NULL != p2; p2 = p2->pright_) {
+      if ((*constraints)(p1->index_, p2->index_) == 1) {
+        Interval a = Interval(acum, acum + p1->size_);
+        Interval b = Interval(p2);
+        if (a.lb() < b.ub()) {
+          oInterval.emplace_back(b);
+        }
+      }
+    }
+    acum += p1->size_;
+  }
+}
+bool Footprint::findOffset(Array *constraints, BlockTensor &block, size_t &offset) {
+  bool bretval = true;
+  vector<Interval> l_interval;
+  l_interval.reserve(1000 * sizeof(Interval));
+
+  offset = m_offset;
+  bretval = true;
+
+  // transform constrainted tensors in non elegible intervals
+  for (size_t i = 0; i < m_starts.size(); i++) {
+    if (block.Alone() && m_starts[i]->Alone() &&  // single tensors, run like somas2
+        (*constraints)(block.m_pStartTensor->index_, m_starts[i]->m_pStartTensor->index_)) {
+      if (m_algorithm != 1 && i == 0) return false;
+      Interval It = Interval(m_starts[i]->m_pStartTensor);
+      l_interval.emplace_back(It);
+    } else
+      ConstrainedBLocks(constraints, block, *m_starts[i], l_interval);  // solve multple tensor block
+  }
+  // merge non-eligible intervals and find a slot to allocate the tensor block
+  if (!l_interval.empty()) {
+    stack<Interval> l_mergedIntervals;
+    Merge(l_interval, l_mergedIntervals);
+    bretval = findFirst(l_mergedIntervals, block, offset);
+  }
+
+  return bretval;
+}
+void Footprint::addElem(BlockTensor *block, const size_t &offset) {
+  if (m_pnext == NULL) {
+    m_pnext = new Footprint;
+    size_t newoffset = m_offset + block->m_size;
+    m_pnext->setOffset(newoffset);
+    m_pnext->setAlignment(m_alignment);
+    m_pnext->m_solId = m_solId;
+    m_starts.clear();
+#ifdef DEBUG_VERBOSE
+    printf("\nCreating footprint at  offset:%zu", m_offset);
+#endif
+  }
+
+  addStart(block);
+  size_t offset1 = offset;
+  SomasSolverTensorDesc *tensor = block->m_pStartTensor;
+#ifdef DEBUG_VERBOSE
+  printf("\nAllocating block:%zu in offset:%zu", tensor->index_, offset);
+#endif
+  pair<uint, size_t> sol_offset;
+  sol_offset.first = block->m_currentSol;
+  sol_offset.second = offset;
+  if (block->offsets.count(sol_offset.first))
+    printf("\nWarning addElem: Offset overwritten at solution %d for block %zu", block->m_currentSol,
+           block->m_pStartTensor->index_);
+  block->offsets.insert(sol_offset);
+  while (tensor) {
+    tensor->offset_ = offset1;
+    offset1 += tensor->size_;
+#ifdef DEBUG_VERBOSE
+    printf("\n%zu %zu %zu", tensor->index_, tensor->size_, tensor->offset_);
+#endif
+    tensor = tensor->pright_;
+  }
+}
+void Footprint::printStats() {
+#ifdef DEBUG_VERBOSE
+  printf("\nfootprint blocks: %zu\toffset: %zu", m_starts.size(), m_offset);
+#endif
+}
+bool FastHeuristic::Eval(unordered_map<size_t, SomasSolverTensorDesc *> &tensors_m,
+                         vector<BlockTensor> &block_tensors_v, Footprint *pFootprint, Array *pConstraints) {
+#ifdef DEBUG_TIMING
+  auto start = std::chrono::system_clock::now();
+#endif
+
+  Footprint *p = pFootprint;
+  bool bpushed = false;
+  uint startscount = 0;
+  size_t offset = pFootprint->getOffset();
+  m_TensorsAllocated = 0;
+  SomasSolverTensorDesc *tensor = NULL;
+
+  for (size_t i = 0; i < block_tensors_v.size(); i++) {
+    BlockTensor &block = block_tensors_v[i];
+    if (block.m_breallocate == false) {
+      offset = block.m_pStartTensor->offset_;
+      pair<uint, size_t> aux;
+      aux.first = pFootprint->m_solId;
+      aux.second = block.m_pStartTensor->offset_;
+      if (block.offsets.count(aux.first)) {
+        printf("\nWarning: Offset overwritten at solution %d  for block %zu", aux.first, block.m_pStartTensor->index_);
+      }
+      block.offsets.insert(aux);
+      continue;
+    }
+    bpushed = false;
+    p = pFootprint;
+    block.m_currentSol = pFootprint->m_solId;
+    while (!bpushed) {
+      if (p->findOffset(pConstraints, block, offset)) {
+        p->addElem(&block, offset);
+        startscount++;
+        tensor = block.m_pStartTensor;
+        while (tensor) {
+          m_TensorsAllocated++;
+          tensor = tensor->pright_;
+        }
+        bpushed = true;
+        break;
+      }
+      // go to the next footprint slot
+      if (NULL != p->Next())
+        p = p->Next();
+      else if (bpushed == false)  // something went wrong
+      {
+        printf("\nCould not allocate memory for tensor:%ld", tensor->index_);
+        return false;
+      }
+    }
+  }
+
+#ifdef DEBUG_TIMING
+  std::cout << "\nElapsed time of Fast Heuristic search: "
+            << std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now() - start).count()
+            << " ms";
+  start = std::chrono::system_clock::now();
+#endif
+  return true;
+}
+}  // namespace somas
+}  // namespace mindspore
