@@ -166,15 +166,12 @@ if __name__ == '__main__':
                 parameter_name = x.name
                 if parameter_name.endswith('.bias'):
                     # all bias not using weight decay
-                    # print('no decay:{}'.format(parameter_name))
                     no_decay_params.append(x)
                 elif parameter_name.endswith('.gamma'):
                     # bn weight bias not using weight decay, be carefully for now x not include BN
-                    # print('no decay:{}'.format(parameter_name))
                     no_decay_params.append(x)
                 elif parameter_name.endswith('.beta'):
                     # bn weight bias not using weight decay, be carefully for now x not include BN
-                    # print('no decay:{}'.format(parameter_name))
                     no_decay_params.append(x)
                 else:
                     decay_params.append(x)
@@ -200,12 +197,8 @@ if __name__ == '__main__':
         else:
             loss_scale_manager = FixedLossScaleManager(cfg.loss_scale, drop_overflow_update=False)
 
-    if device_target == "Ascend":
-        model = Model(net, loss_fn=loss, optimizer=opt, metrics={'acc'},
-                      amp_level="O2", keep_batchnorm_fp32=False, loss_scale_manager=loss_scale_manager)
-    else:  # GPU
-        model = Model(net, loss_fn=loss, optimizer=opt, metrics={'acc'},
-                      amp_level="O2", keep_batchnorm_fp32=True, loss_scale_manager=loss_scale_manager)
+    model = Model(net, loss_fn=loss, optimizer=opt, metrics={'acc'},
+                  amp_level="O2", keep_batchnorm_fp32=False, loss_scale_manager=loss_scale_manager)
 
     config_ck = CheckpointConfig(save_checkpoint_steps=batch_num * 5, keep_checkpoint_max=cfg.keep_checkpoint_max)
     time_cb = TimeMonitor(data_size=batch_num)

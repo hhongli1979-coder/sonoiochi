@@ -252,6 +252,7 @@ void LoadOutput(mindspore::session::KernelGraph *graph, Debugger *debugger) {
       auto format = kOpFormat_DEFAULT;
       string tensor_name = kernel_name + ':' + std::to_string(j);
       auto ascend_addr = dynamic_cast<const mindspore::device::ascend::AscendDeviceAddress *>(addr);
+      MS_EXCEPTION_IF_NULL(ascend_addr);
       ShapeVector int_shapes;
       if (trans_flag) {
         int_shapes = trans::GetRuntimePaddingShape(node, j);
@@ -288,6 +289,7 @@ void LoadParameters(mindspore::session::KernelGraph *graph, Debugger *debugger) 
     auto format = kOpFormat_DEFAULT;
     string tensor_name = parameter_name + ':' + "0";
     auto ascend_addr = dynamic_cast<const mindspore::device::ascend::AscendDeviceAddress *>(addr);
+    MS_EXCEPTION_IF_NULL(ascend_addr);
     ShapeVector int_shapes;
     if (trans_flag) {
       int_shapes = trans::GetRuntimePaddingShape(item, PRAMATER_OUTPUT_INDEX);
@@ -329,6 +331,18 @@ bool AscendKernelRuntime::NodeOutputDeviceAddressExist(const AnfNodePtr &kernel,
     return address->DeviceType() == DeviceAddressType::kAscend;
   }
   return false;
+}
+
+bool AscendKernelRuntime::KernelMemNotReuse(const AnfNodePtr &node) {
+  bool need_dump = false;
+  auto &dump_json_parser = DumpJsonParser::GetInstance();
+  if (dump_json_parser.e2e_dump_enabled() && dump_json_parser.dump_mode() == 1) {
+    auto op_name = node->fullname_with_scope();
+    if (dump_json_parser.NeedDump(op_name)) {
+      need_dump = true;
+    }
+  }
+  return need_dump;
 }
 
 DeviceAddressPtr AscendKernelRuntime::CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format,

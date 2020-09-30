@@ -32,6 +32,8 @@ table QuantParam {
     narrowRange: bool = true;
     numBits: int = 8;
     inited: bool = false;
+    var_corr: double = 1;
+    mean_corr: double = 0;
 }
 
 table Tensor {
@@ -205,7 +207,12 @@ union PrimitiveType {
     LshProjection,
     HashtableLookup,
     SkipGram,
-    DeConv2DGradFilter
+    DeConv2DGradFilter,
+    CustomPredict,
+    CustomNormalize,
+    CustomExtractFeatures,
+    AudioSpectrogram,
+    Mfcc,
 }
 
 enum QuantType: int {

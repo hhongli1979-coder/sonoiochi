@@ -14,10 +14,9 @@
 # ============================================================================
 """Transformed Distribution"""
 from mindspore._checkparam import Validator as validator
-from mindspore.common import dtype as mstype
 import mindspore.nn as nn
 from .distribution import Distribution
-from ._utils.utils import check_type, raise_not_impl_error
+from ._utils.utils import raise_not_impl_error
 from ._utils.custom_ops import exp_generic, log_generic
 
 
@@ -30,6 +29,7 @@ class TransformedDistribution(Distribution):
     Args:
         bijector (Bijector): The transformation to perform.
         distribution (Distribution): The original distribution.
+        seed (int): The seed is used in sampling. The global seed is used if it is None.
         name (str): The name of the transformed distribution. Default: 'transformed_distribution'.
 
     Note:
@@ -43,16 +43,14 @@ class TransformedDistribution(Distribution):
         >>> import mindspore.nn.probability.distribution as msd
         >>> import mindspore.nn.probability.bijector as msb
         >>> ln = msd.TransformedDistribution(msb.Exp(),
-        >>>                                  msd.Normal(0.0, 1.0, dtype=mstype.float32),
-        >>>                                  dtype=mstype.float32)
+        >>>                                  msd.Normal(0.0, 1.0, dtype=mstype.float32))
         >>>
         >>> # To use a transformed distribution in a network.
         >>> class net(Cell):
         >>>     def __init__(self):
         >>>         super(net, self).__init__():
         >>>         self.ln = msd.TransformedDistribution(msb.Exp(),
-        >>>                                               msd.Normal(0.0, 1.0, dtype=mstype.float32),
-        >>>                                               dtype=mstype.float32)
+        >>>                                               msd.Normal(0.0, 1.0, dtype=mstype.float32))
         >>>
         >>>     def construct(self, value):
         >>>         # Similar calls can be made to other functions
@@ -63,7 +61,6 @@ class TransformedDistribution(Distribution):
     def __init__(self,
                  bijector,
                  distribution,
-                 dtype,
                  seed=None,
                  name="transformed_distribution"):
         """
@@ -74,13 +71,13 @@ class TransformedDistribution(Distribution):
                                    [nn.probability.bijector.Bijector], type(self).__name__)
         validator.check_value_type('distribution', distribution,
                                    [Distribution], type(self).__name__)
-        valid_dtype = mstype.number_type
-        check_type(dtype, valid_dtype, type(self).__name__)
-        super(TransformedDistribution, self).__init__(seed, dtype, name, param)
+        super(TransformedDistribution, self).__init__(seed, distribution.dtype, name, param)
 
         self._bijector = bijector
         self._distribution = distribution
         self._is_linear_transformation = bijector.is_constant_jacobian
+        self.default_parameters = distribution.default_parameters
+        self.parameter_names = distribution.parameter_names
         self.exp = exp_generic
         self.log = log_generic
 
@@ -93,41 +90,45 @@ class TransformedDistribution(Distribution):
         return self._distribution
 
     @property
+    def dtype(self):
+        return self.distribution.dtype
+
+    @property
     def is_linear_transformation(self):
         return self._is_linear_transformation
 
-    def _cdf(self, *args, **kwargs):
+    def _cdf(self, value, *args, **kwargs):
         r"""
         .. math::
             Y = g(X)
             P(Y <= a) = P(X <= g^{-1}(a))
         """
-        inverse_value = self.bijector("inverse", *args, **kwargs)
-        return self.distribution("cdf", inverse_value)
+        inverse_value = self.bijector("inverse", value)
+        return self.distribution("cdf", inverse_value, *args, **kwargs)
 
-    def _log_cdf(self, *args, **kwargs):
-        return self.log(self._cdf(*args, **kwargs))
+    def _log_cdf(self, value, *args, **kwargs):
+        return self.log(self._cdf(value, *args, **kwargs))
 
-    def _survival_function(self, *args, **kwargs):
-        return 1.0 - self._cdf(*args, **kwargs)
+    def _survival_function(self, value, *args, **kwargs):
+        return 1.0 - self._cdf(value, *args, **kwargs)
 
-    def _log_survival(self, *args, **kwargs):
-        return self.log(self._survival_function(*args, **kwargs))
+    def _log_survival(self, value, *args, **kwargs):
+        return self.log(self._survival_function(value, *args, **kwargs))
 
-    def _log_prob(self, *args, **kwargs):
+    def _log_prob(self, value, *args, **kwargs):
         r"""
         .. math::
             Y = g(X)
             Py(a) = Px(g^{-1}(a)) * (g^{-1})'(a)
             \log(Py(a)) = \log(Px(g^{-1}(a))) + \log((g^{-1})'(a))
         """
-        inverse_value = self.bijector("inverse", *args, **kwargs)
-        unadjust_prob = self.distribution("log_prob", inverse_value)
-        log_jacobian = self.bijector("inverse_log_jacobian", *args, **kwargs)
+        inverse_value = self.bijector("inverse", value)
+        unadjust_prob = self.distribution("log_prob", inverse_value, *args, **kwargs)
+        log_jacobian = self.bijector("inverse_log_jacobian", value)
         return unadjust_prob + log_jacobian
 
-    def _prob(self, *args, **kwargs):
-        return self.exp(self._log_prob(*args, **kwargs))
+    def _prob(self, value, *args, **kwargs):
+        return self.exp(self._log_prob(value, *args, **kwargs))
 
     def _sample(self, *args, **kwargs):
         org_sample = self.distribution("sample", *args, **kwargs)

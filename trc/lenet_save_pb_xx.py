@@ -24,7 +24,7 @@ class TrainStepWrap(nn.Cell):
         self.weights = ParameterTuple(network.trainable_params())
         self.optimizer = nn.Momentum(self.weights, 0.01, 0.9)
         self.hyper_map = C.HyperMap()
-        self.grad = C.GradOperation( get_by_list=True)
+        self.grad = C.GradOperation(get_by_list=True)
 
     def construct(self, x, label):
         weights = self.weights
@@ -115,6 +115,10 @@ class LeNet5(nn.Cell):
         
         return x
 
+def saveT(t,file):
+    x = t.asnumpy()
+    x.tofile(file)
+
 
 #M.context.set_context(mode=M.context.GRAPH_MODE,device_target="CPU", save_graphs=False)
 M.context.set_context(mode=M.context.PYNATIVE_MODE,device_target="GPU", save_graphs=False)
@@ -128,8 +132,10 @@ predict = M.Tensor(np.ones([32, 1, 32, 32]).astype(np.float32) * 0.01)
 label = M.Tensor(np.zeros([32,10]).astype(np.float32))
 #label = M.Tensor(np.zeros([32]).astype(np.int32))
 net = TrainStepWrap(NetWithLossClass(network))
-#y=network(predict)
-#print(y)
+y=network(predict)
+
+saveT(y, "y_lenet.bin")
+saveT(predict, "x_lenet.bin")
 #net(predict, label)
 print("end_train")
 export(net, predict, label, file_name="lenet_train.pb", file_format='MINDIR')

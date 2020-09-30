@@ -83,9 +83,9 @@ class L1Loss(_Loss):
             Default: "mean".
 
     Inputs:
-        - **input_data** (Tensor) - Tensor of shape :math:`(x_1, x_2, ..., x_R)`. The data type should be float16 or
+        - **input_data** (Tensor) - Tensor of shape :math:`(x_1, x_2, ..., x_R)`. The data type must be float16 or
           float32.
-        - **target_data** (Tensor) - Tensor of shape :math:`(y_1, y_2, ..., y_S)`. The data type should be float16 or
+        - **target_data** (Tensor) - Tensor of shape :math:`(y_1, y_2, ..., y_S)`. The data type must be float16 or
           float32.
 
     Outputs:
@@ -158,16 +158,16 @@ class SmoothL1Loss(_Loss):
     .. math::
         L_{i} =
         \begin{cases}
-        0.5 (x_i - y_i)^2, & \text{if } |x_i - y_i| < \text{sigma}; \\
-        |x_i - y_i| - 0.5, & \text{otherwise. }
+        \frac{0.5 (x_i - y_i)^{2}}{\text{beta}}, & \text{if } |x_i - y_i| < \text{beta} \\
+        |x_i - y_i| - 0.5 \text{beta}, & \text{otherwise. }
         \end{cases}
 
-    Here :math:`\text{sigma}` controls the point where the loss function changes from quadratic to linear.
+    Here :math:`\text{beta}` controls the point where the loss function changes from quadratic to linear.
     Its default value is 1.0. :math:`N` is the batch size. This function returns an
     unreduced loss Tensor.
 
     Args:
-        sigma (float): A parameter used to control the point where the function will change from
+        beta (float): A parameter used to control the point where the function will change from
             quadratic to linear. Default: 1.0.
 
     Inputs:
@@ -183,10 +183,10 @@ class SmoothL1Loss(_Loss):
         >>> target_data = Tensor(np.array([1, 2, 2]), mindspore.float32)
         >>> loss(input_data, target_data)
     """
-    def __init__(self, sigma=1.0):
+    def __init__(self, beta=1.0):
         super(SmoothL1Loss, self).__init__()
-        self.sigma = sigma
-        self.smooth_l1_loss = P.SmoothL1Loss(self.sigma)
+        self.beta = beta
+        self.smooth_l1_loss = P.SmoothL1Loss(self.beta)
 
     def construct(self, base, target):
         return self.smooth_l1_loss(base, target)
@@ -262,70 +262,6 @@ class SoftmaxCrossEntropyWithLogits(_Loss):
         return self.get_loss(x)
 
 
-class SoftmaxCrossEntropyExpand(Cell):
-    r"""
-    Computes softmax cross entropy between logits and labels. Implemented by expanded formula.
-
-    This is a wrapper of several functions.
-
-    .. math::
-        \ell(x_i, t_i) = -log\left(\frac{\exp(x_{t_i})}{\sum_j \exp(x_j)}\right),
-    where :math:`x_i` is a 1D score Tensor, :math:`t_i` is the target class.
-
-    Note:
-        When argument sparse is set to True, the format of the label is the index
-        ranging from :math:`0` to :math:`C - 1` instead of one-hot vectors.
-
-    Args:
-        sparse(bool): Specifies whether labels use sparse format or not. Default: False.
-
-    Inputs:
-        - **input_data** (Tensor) - Tensor of shape :math:`(x_1, x_2, ..., x_R)`.
-        - **label** (Tensor) - Tensor of shape :math:`(y_1, y_2, ..., y_S)`.
-
-    Outputs:
-        Tensor, a scalar tensor including the mean loss.
-
-    Examples:
-        >>> loss = nn.SoftmaxCrossEntropyExpand(sparse=True)
-        >>> input_data = Tensor(np.ones([64, 512]), dtype=mindspore.float32)
-        >>> label = Tensor(np.ones([64]), dtype=mindspore.int32)
-        >>> loss(input_data, label)
-    """
-    def __init__(self, sparse=False):
-        super(SoftmaxCrossEntropyExpand, self).__init__()
-        self.exp = P.Exp()
-        self.reduce_sum = P.ReduceSum(keep_dims=True)
-        self.onehot = P.OneHot()
-        self.on_value = Tensor(1.0, mstype.float32)
-        self.off_value = Tensor(0.0, mstype.float32)
-        self.div = P.Div()
-        self.log = P.Log()
-        self.sum_cross_entropy = P.ReduceSum(keep_dims=False)
-        self.mul = P.Mul()
-        self.mul2 = P.Mul()
-        self.cast = P.Cast()
-        self.reduce_mean = P.ReduceMean(keep_dims=False)
-        self.sparse = sparse
-        self.reduce_max = P.ReduceMax(keep_dims=True)
-        self.sub = P.Sub()
-
-    def construct(self, logit, label):
-        logit_max = self.reduce_max(logit, -1)
-        exp = self.exp(self.sub(logit, logit_max))
-        exp_sum = self.reduce_sum(exp, -1)
-        softmax_result = self.div(exp, exp_sum)
-        if self.sparse:
-            label = self.onehot(label, F.shape(logit)[1], self.on_value, self.off_value)
-
-        softmax_result_log = self.log(softmax_result)
-        loss = self.sum_cross_entropy((self.mul(softmax_result_log, label)), -1)
-        loss = self.mul2(F.scalar_to_array(-1.0), loss)
-        loss = self.reduce_mean(loss, -1)
-
-        return loss
-
-
 @constexpr
 def _check_reduced_shape_valid(ori_shape, reduced_shape, axis, cls_name):
     validator.check_reduce_shape(ori_shape, reduced_shape, axis, cls_name)
@@ -344,14 +280,14 @@ class CosineEmbeddingLoss(_Loss):
 
     Args:
         margin (float): Should be in [-1.0, 1.0]. Default 0.0.
-        reduction (str): Specifies which reduction to be applied to the output. It should be one of
+        reduction (str): Specifies which reduction to be applied to the output. It must be one of
           "none", "mean", and "sum", meaning no reduction, reduce mean and sum on output, respectively. Default "mean".
 
     Inputs:
         - **input_x1** (Tensor) - Input tensor.
-        - **input_x2** (Tensor) - Its shape and data type should be the same as `input_x1`'s shape and data type.
+        - **input_x2** (Tensor) - Its shape and data type must be the same as `input_x1`'s shape and data type.
         - **y** (Tensor) - Contains value 1 or -1. Suppose the shape of `input_x1` is
-          :math:`(x_1, x_2, x_3,..., x_R)`, then the shape of `target` should be :math:`(x_1, x_3, x_4, ..., x_R)`.
+          :math:`(x_1, x_2, x_3,..., x_R)`, then the shape of `target` must be :math:`(x_1, x_3, x_4, ..., x_R)`.
 
     Outputs:
         - **loss** (Tensor) - If `reduction` is "none", its shape is the same as `y`'s shape, otherwise a scalar value

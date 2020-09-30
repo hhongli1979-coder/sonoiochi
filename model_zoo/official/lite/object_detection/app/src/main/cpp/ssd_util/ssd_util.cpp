@@ -20,6 +20,7 @@
 
 #define MS_PRINT(format, ...) __android_log_print(ANDROID_LOG_INFO, "MSJNI", format, ##__VA_ARGS__)
 
+SSDModelUtil::~SSDModelUtil(void) {}
 
 /**
  * SSD model util constructor.
@@ -61,8 +62,7 @@ std::string SSDModelUtil::getDecodeResult(float *branchScores, float *branchBoxD
     }
 
     // NMS processing.
-    ssd_boxes_decode(tmpBox, decodedBoxes);
-  //  const float nms_threshold = 0.6;
+    ssd_boxes_decode(tmpBox, decodedBoxes, 0.1, 0.2, 1917);
     const float nms_threshold = 0.3;
     for (int i = 1; i < 81; i++) {
         std::vector<int> in_indexes;
@@ -106,7 +106,6 @@ std::string SSDModelUtil::getDecodeResult(float *branchScores, float *branchBoxD
         std::string tmpid_str = std::to_string(outBuff[i][0]);
         result += tmpid_str;
         result += "_";
-        // tmpid_str = std::to_string(outBuff[i][1]);
         MS_PRINT("label_classes i %d, outBuff %d", i, (int) outBuff[i][1]);
         tmpid_str = label_classes[static_cast<int>(outBuff[i][1])];
         // label id
@@ -177,7 +176,6 @@ void SSDModelUtil::getDefaultBoxes() {
             tempWHBox.boxw = h;
             tempWHBox.boxh = w;
             all_sizes.push_back(tempWHBox);
-
         } else {
             // len(all_sizes) = 6.
             tempWHBox.boxw = sk1;

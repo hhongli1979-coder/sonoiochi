@@ -92,6 +92,7 @@ dict_getitem = Primitive('dict_getitem')
 dict_setitem = Primitive('dict_setitem')
 tuple_div = Primitive("tuple_div")
 tuple_len = Primitive("tuple_len")
+list_len = Primitive("list_len")
 tuple_reversed = Primitive("tuple_reversed")
 make_range = Primitive("make_range")
 make_tuple = Primitive('make_tuple')
@@ -185,3 +186,4 @@ tensor_operator_registry.register('shape', shape)
 tensor_operator_registry.register('cast', cast)
 
 __all__ = [name for name in dir() if name[0] != "_"]
+__all__.remove('Primitive')

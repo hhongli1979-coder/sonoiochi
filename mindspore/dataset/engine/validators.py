@@ -277,6 +277,19 @@ def check_save(method):
     return new_method
 
 
+def check_iterator(method):
+    """A wrapper that wraps a parameter checker around the original create_tuple_iterator and create_dict_iterator."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        _, param_dict = parse_user_args(method, *args, **kwargs)
+        nreq_param_bool = ['output_numpy']
+        validate_dataset_param_value(nreq_param_bool, param_dict, bool)
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
 def check_minddataset(method):
     """A wrapper that wraps a parameter checker around the original Dataset(MindDataset)."""
 
@@ -517,10 +530,10 @@ def check_batch(method):
                 raise ValueError("the signature of per_batch_map should match with input columns")
 
         if output_columns is not None:
-            raise ValueError("output_columns is currently not implemented.")
+            check_columns(output_columns, "output_columns")
 
         if column_order is not None:
-            raise ValueError("column_order is currently not implemented.")
+            check_columns(column_order, "column_order")
 
         return method(self, *args, **kwargs)
 
@@ -1222,6 +1235,8 @@ def check_paddeddataset(method):
 def check_cache_option(cache):
     """Sanity check for cache parameter"""
     if cache is not None:
-        # temporary disable cache feature in the current release
-        # type_check(cache, (cache_client.DatasetCache,), "cache")
-        raise ValueError("Caching is disabled in the current release")
+        if os.getenv('MS_ENABLE_CACHE') != 'TRUE':
+            # temporary disable cache feature in the current release
+            raise ValueError("Caching is disabled in the current release")
+        from . import cache_client
+        type_check(cache, (cache_client.DatasetCache,), "cache")

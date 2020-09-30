@@ -37,13 +37,13 @@ class ReduceLogSumExp(Cell):
 
     Args:
         keep_dims (bool): If True, keep these reduced dimensions and the length is 1.
-                          If False, don't keep these dimensions.
-                          Default : False.
+            If False, don't keep these dimensions.
+            Default : False.
+        axis (Union[int, tuple(int), list(int)]) - The dimensions to reduce. Default: (), reduce all dimensions.
+            Only constant value is allowed.
 
     Inputs:
-        - **input_x** (Tensor[Number]) - The input tensor.
-        - **axis** (Union[int, tuple(int), list(int)]) - The dimensions to reduce. Default: (), reduce all dimensions.
-          Only constant value is allowed.
+        - **input_x** (Tensor[Number]) - The input tensor. With float16 or float32 data type.
 
     Outputs:
         Tensor, has the same dtype as the `input_x`.
@@ -57,8 +57,10 @@ class ReduceLogSumExp(Cell):
 
     Examples:
         >>> input_x = Tensor(np.random.randn(3, 4, 5, 6).astype(np.float32))
-        >>> op = nn.ReduceLogSumExp(keep_dims=True)
-        >>> output = op(input_x, 1)
+        >>> op = nn.ReduceLogSumExp(keep_dims=True, 1)
+        >>> output = op(input_x)
+        >>> output.shape
+        (3, 1, 5, 6)
     """
 
     def __init__(self, axis, keep_dims=False):
@@ -217,9 +219,10 @@ class LGamma(Cell):
         Tensor, has the same shape and dtype as the `input_x`.
 
     Examples:
-        >>> input_x = Tensor(np.array(2, 3, 4).astype(np.float32))
+        >>> input_x = Tensor(np.array([2, 3, 4]).astype(np.float32))
         >>> op = nn.LGamma()
         >>> output = op(input_x)
+        [3.5762787e-07 6.9314754e-01 1.7917603e+00]
     """
 
     def __init__(self):
@@ -354,16 +357,16 @@ class MatMul(Cell):
     will be broadcasted and must be broadcastable.
 
     Args:
-        transpose_x1 (bool): If True, `a` is transposed before multiplication. Default: False.
-        transpose_x2 (bool): If True, `b` is transposed before multiplication. Default: False.
+        transpose_x1 (bool): If true, `a` is transposed before multiplication. Default: False.
+        transpose_x2 (bool): If true, `b` is transposed before multiplication. Default: False.
 
     Inputs:
         - **input_x1** (Tensor) - The first tensor to be multiplied. The shape of the tensor is :math:`(*A, N, C)`,
           where :math:`*A` represents the batch size of `x1` which can be multidimensional.
-          If `transpose_a` is True, its shape should be :math:`(*A, N, C)` after transposing.
+          If `transpose_a` is True, its shape must be :math:`(*A, N, C)` after transposing.
         - **input_x2** (Tensor) - The second tensor to be multiplied. The shape of the tensor is :math:`(*B, C, M)`,
           where :math:`*B` represents the batch size of `x2` which can be multidimensional.
-          If `transpose_b` is True, its shape should be :math:`(*B, C, M)` after transposing.
+          If `transpose_b` is True, its shape must be :math:`(*B, C, M)` after transposing.
 
     Outputs:
         Tensor, the shape of the output tensor is :math:`(*L, N, M)`. :math:`*L` is the batch size after broadcasting.
