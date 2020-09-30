@@ -20,7 +20,7 @@ from collections import OrderedDict
 from functools import wraps
 from mindspore import context
 from mindspore import log as logger
-from .._c_expression import generate_key, Executor_, Tensor, MetaTensor, PynativeExecutor_
+from .._c_expression import generate_key, Executor_, Tensor, MetaTensor_, PynativeExecutor_
 from .._c_expression import verify_inputs_signature, init_exec_dataset, _set_dataset_mode_config, init_backend
 from .tensor import Tensor as MsTensor
 from ..parallel._utils import _get_device_num, _get_global_rank, _need_to_full, _check_full_batch, _to_full_tensor
@@ -148,8 +148,8 @@ class _MindSporeFunction:
         if self.input_signature is not None:
             signatures = []
             for sig_spec in self.input_signature:
-                if not isinstance(sig_spec, MetaTensor):
-                    raise TypeError("Input_signature is not MetaTensor")
+                if not isinstance(sig_spec, MetaTensor_):
+                    raise TypeError("Input_signature is not MetaTensor_")
                 signatures.append(sig_spec)
             is_valid_input = verify_inputs_signature(signatures, args_list)
             if not is_valid_input:
@@ -215,7 +215,7 @@ def ms_function(fn=None, obj=None, input_signature=None):
         fn (Function): The Python function that will be run as a graph. Default: None.
         obj (Object): The Python Object that provides the information for identifying the compiled function.Default:
             None.
-        input_signature (MetaTensor): The MetaTensor which describes the input arguments. The MetaTensor specifies
+        input_signature (MetaTensor_): The MetaTensor which describes the input arguments. The MetaTensor specifies
             the shape and dtype of the Tensor and they will be supplied to this function. If input_signature
             is specified, each input to `fn` must be a `Tensor`. And the input parameters of `fn` cannot accept
             `**kwargs`. The shape and dtype of actual inputs should keep the same as input_signature. Otherwise,
@@ -236,8 +236,8 @@ def ms_function(fn=None, obj=None, input_signature=None):
         >>>     z = F.tensor_add(x, y)
         >>>     return z
         >>>
-        >>> @ms_function(input_signature=(MetaTensor(mindspore.float32, (1, 1, 3, 3)),
-        >>>                               MetaTensor(mindspore.float32, (1, 1, 3, 3))))
+        >>> @ms_function(input_signature=(MetaTensor_(mindspore.float32, (1, 1, 3, 3)),
+        >>>                               MetaTensor_(mindspore.float32, (1, 1, 3, 3))))
         >>> def tensor_add_with_sig(x, y):
         >>>     z = F.tensor_add(x, y)
         >>>     return z

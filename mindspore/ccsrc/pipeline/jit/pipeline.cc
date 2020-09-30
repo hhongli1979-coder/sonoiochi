@@ -63,7 +63,7 @@ namespace mindspore {
 // namespace to support intermediate representation definition
 namespace pipeline {
 using Tensor = mindspore::tensor::Tensor;
-using MetaTensor = mindspore::tensor::MetaTensor;
+using MetaTensor = mindspore::tensor::MetaTensor_;
 using TensorOrderMap = std::map<std::string, std::shared_ptr<Tensor>>;
 using mindspore::abstract::AbstractTensor;
 using mindspore::abstract::AbstractTensorPtr;

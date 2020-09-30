@@ -102,7 +102,7 @@ struct WaitEvent {
 };
 
 // Tensor entity class
-class Tensor : public MetaTensor {
+class Tensor : public MetaTensor_ {
  public:
   abstract::AbstractBasePtr ToAbstract() override;
 
@@ -172,7 +172,7 @@ class Tensor : public MetaTensor {
 
   ~Tensor() override = default;
 
-  MS_DECLARE_PARENT(Tensor, MetaTensor);
+  MS_DECLARE_PARENT(Tensor, MetaTensor_);
 
   // brief Compares two Tensor objects.
   //

@@ -35,7 +35,7 @@ namespace mindspore {
 namespace parse {
 using Tensor = mindspore::tensor::Tensor;
 using TensorPtr = mindspore::tensor::TensorPtr;
-using MetaTensor = mindspore::tensor::MetaTensor;
+using MetaTensor = mindspore::tensor::MetaTensor_;
 using MetaTensorPtr = mindspore::tensor::MetaTensorPtr;
 
 FuncGraphPtr ConvertToBpropCut(const py::object &obj) {
