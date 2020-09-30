@@ -120,6 +120,7 @@ TEST_F(TestBNGradFp32, BNGradFp32) {
 TEST_F(TestBNGradFp32, BNTtrainFp32) {
   auto bn_param = static_cast<BatchNormParameter *>(malloc(sizeof(BatchNormParameter)));
   bn_param->epsilon_ = 0.00001;
+  bn_param->momentum_ = 0.;
   const int batch = 2;
   const int channels = 3;
   const int height = 4;
@@ -177,15 +178,19 @@ TEST_F(TestBNGradFp32, BNTtrainFp32) {
   auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
   auto kernel_obj = creator(inputs, outputs, reinterpret_cast<OpParameter *>(bn_param), &context, desc, nullptr);
   mindspore::kernel::LiteKernel::AllocWorkspace(kernel_obj->GetWorkspaceSize());
+  
+  float *save_mean = reinterpret_cast<float *>(save_mean_tensor.MutableData());
+  float *save_var = reinterpret_cast<float *>(save_var_tensor.MutableData());
+  std::fill(save_mean, save_mean+channels, 0.f);
+  std::fill(save_var, save_var+channels, 0.f);
+
   kernel_obj->train();
   kernel_obj->Run();
 
-  float *save_mean = reinterpret_cast<float *>(save_mean_tensor.MutableData());
-  float *save_var = reinterpret_cast<float *>(save_var_tensor.MutableData());
-  std::cout << "================run_mean==============================\n";
+  std::cout << "================save_mean==============================\n";
   for (int i = 0; i < channels; i++) std::cout << save_mean[i] << " ";
   std::cout << "\n";
-  std::cout << "================run_var==============================\n";
+  std::cout << "===============save_var==============================\n";
   for (int i = 0; i < channels; i++) std::cout << save_var[i] << " ";
   std::cout << "\n";
   delete[] reinterpret_cast<float *>(x_tensor->MutableData());
