@@ -14,17 +14,17 @@
  * limitations under the License.
 */
 
-#ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_TENSOR_HPP_
-#define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_TENSOR_HPP_
+#ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_TENSOR_H_
+#define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_TENSOR_H_
 
 #include <unordered_map>
 #include <vector>
 #include <set>
 #include <memory>
 
-#include "somas_solver.h"
-#include "somas_stream.h"
-#include "somas_node.h"
+#include "backend/optimizer/somas/somas_solver.h"
+#include "backend/optimizer/somas/somas_stream.h"
+#include "backend/optimizer/somas/somas_node.h"
 
 namespace mindspore {
 namespace somas {
@@ -97,7 +97,7 @@ class SomasTensor {
                        size_t lifelong_value = 0, bool workspace = false, bool output = false);
   SomasTensor(const SomasTensor &) = delete;
   SomasTensor &operator=(const SomasTensor &) = delete;
-  ~SomasTensor() { free(solver_tensor_desc_); }
+  ~SomasTensor() { delete solver_tensor_desc_; }
 
   // Accessors
   const size_t &GetId() { return id_; }
@@ -126,4 +126,4 @@ class SomasTensor {
 }  // namespace somas
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_TENSOR_HPP_
+#endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_TENSOR_H_

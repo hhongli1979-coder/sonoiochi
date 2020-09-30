@@ -14,8 +14,8 @@
  * limitations under the License.
 */
 
-#ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_TENSOR_MEM_ASSIGNER_HPP_
-#define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_TENSOR_MEM_ASSIGNER_HPP_
+#ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_TENSOR_MEM_ASSIGNER_H_
+#define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_TENSOR_MEM_ASSIGNER_H_
 
 #include <map>
 #include <string>
@@ -23,11 +23,12 @@
 #include <unordered_set>
 #include <utility>
 #include <vector>
+#include <memory>
 
-#include "somas_tensor.h"
-#include "somas_node.h"
-#include "somas_stream.h"
-#include "somas_solver.h"
+#include "backend/optimizer/somas/somas_tensor.h"
+#include "backend/optimizer/somas/somas_node.h"
+#include "backend/optimizer/somas/somas_stream.h"
+#include "backend/optimizer/somas/somas_solver.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "backend/session/kernel_graph.h"
 #include "backend/kernel_compiler/tbe/tbe_utils.h"
@@ -75,14 +76,10 @@ class SomasTensorMemAssigner {
 
  public:
   // Constructors/Destructors
-  SomasTensorMemAssigner() {
-    mem_offset_ = 0;
-    somas_solver_ = nullptr;
-    cannot_reuse_ = nullptr;
-  }
+  SomasTensorMemAssigner() : mem_offset_(0), somas_solver_(nullptr), cannot_reuse_(nullptr) {}
   SomasTensorMemAssigner(const SomasTensorMemAssigner &) = delete;
   SomasTensorMemAssigner &operator=(const SomasTensorMemAssigner &) = delete;
-  ~SomasTensorMemAssigner(){};
+  ~SomasTensorMemAssigner(){}
 
   // Functionality
   bool Assign();
@@ -117,4 +114,4 @@ class SomasTensorMemAssigner {
 using SomasTensorMemAssignerPtr = std::shared_ptr<SomasTensorMemAssigner>;
 }  // namespace somas
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_TENSOR_MEM_ASSIGNER_HPP_
+#endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_TENSOR_MEM_ASSIGNER_H_

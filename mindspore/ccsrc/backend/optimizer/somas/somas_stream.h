@@ -14,11 +14,12 @@
  * limitations under the License.
 */
 
-#ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_STREAM_HPP_
-#define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_STREAM_HPP_
+#ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_STREAM_H_
+#define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_STREAM_H_
 
-#include "somas_tensor.h"
-#include "somas_node.h"
+#include "backend/optimizer/somas/somas_tensor.h"
+#include "backend/optimizer/somas/somas_node.h"
+
 #include <vector>
 #include <set>
 #include <memory>
@@ -43,7 +44,7 @@ class SomasStream {
   std::set<SomasStreamPtr> ancestor_streams_group_;
 
   // Constructors/Destructors
-  explicit SomasStream(int64_t id) : id_(id){};
+  explicit SomasStream(int64_t id) : id_(id) {}
   SomasStream(const SomasStream &) = delete;
   SomasStream &operator=(const SomasStream &) = delete;
   ~SomasStream() {}
@@ -60,4 +61,4 @@ class SomasStream {
 }  // namespace somas
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_STREAM_HPP_
+#endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_STREAM_H_

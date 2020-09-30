@@ -14,6 +14,8 @@
  * limitations under the License.
 */
 
+#include <algorithm>
+
 #include "somas_node.h"
 
 namespace mindspore {

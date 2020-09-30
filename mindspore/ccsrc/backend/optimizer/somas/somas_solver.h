@@ -14,8 +14,8 @@
  * limitations under the License.
 */
 
-#ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_SOLVER_HPP_
-#define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_SOLVER_HPP_
+#ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_SOLVER_H_
+#define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_SOLVER_H_
 
 #include <cstddef>
 #include <cstring>
@@ -64,6 +64,10 @@ class Array {
     for (uint i = 0; i < array.rows_ * array.cols_; i++) {
       conflicts_array_[i] = array.conflicts_array_[i];
     }
+  }
+
+  Array &operator=(const Array &array) {
+      return *this;
   }
 
   int &operator()(const size_t &i, const size_t &j) {
@@ -155,4 +159,4 @@ using SomasSolverPtr = std::shared_ptr<SomasSolver>;
 }  // namespace somas
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_SOLVER_HPP_
+#endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_SOLVER_H_
