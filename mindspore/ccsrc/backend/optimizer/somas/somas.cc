@@ -18,10 +18,10 @@
 #include <string>
 #include <vector>
 #include <algorithm>
-#include "somas.hpp"
+#include "somas.h"
 #include <ctime>
 #include <chrono>
-#include "fast_heuristic.hpp"
+#include "fast_heuristic.h"
 
 using std::vector;
 using std::unordered_map;

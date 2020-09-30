@@ -14,7 +14,7 @@
  * limitations under the License.
 */
 
-#include "somas_node.hpp"
+#include "somas_node.h"
 
 namespace mindspore {
 namespace somas {

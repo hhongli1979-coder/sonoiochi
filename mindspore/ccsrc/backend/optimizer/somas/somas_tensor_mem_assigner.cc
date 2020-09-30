@@ -19,11 +19,11 @@
 #include <fstream>
 #include <cstdio>
 
-#include "somas_node.hpp"
-#include "somas_tensor.hpp"
-#include "somas_stream.hpp"
-#include "somas_solver.hpp"
-#include "somas_tensor_mem_assigner.hpp"
+#include "somas_node.h"
+#include "somas_tensor.h"
+#include "somas_stream.h"
+#include "somas_solver.h"
+#include "somas_tensor_mem_assigner.h"
 #ifdef ENABLE_D
 #include "runtime/device/ascend/ascend_stream_assign.h"
 #endif
