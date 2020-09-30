@@ -14,8 +14,13 @@
  * limitations under the License.
 */
 
+#ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_FAST_HEURISTIC_H
+#define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_FAST_HEURISTIC_H
+
 #include "fast_heuristic.h"
 #include <stack>
+#include <algorithm>
+#include <utility>
 
 namespace mindspore {
 namespace somas {
@@ -218,9 +223,9 @@ bool FastHeuristic::Eval(  // unordered_map<size_t, SomasSolverTensorDesc *> &te
         break;
       }
       // go to the next footprint slot
-      if (NULL != p->Next())
-        p = p->Next();
-      else if (bpushed == false) {  // something went wrong
+      if (NULL != p->Next()) {
+          p = p->Next();
+      } else if (bpushed == false) {  // something went wrong
         MS_LOG(WARNING) << "Could not allocate memory for tensor: " << tensor->index_;
         return false;
       }
@@ -235,3 +240,5 @@ bool FastHeuristic::Eval(  // unordered_map<size_t, SomasSolverTensorDesc *> &te
 }
 }  // namespace somas
 }  // namespace mindspore
+
+#endif // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_FAST_HEURISTIC_H

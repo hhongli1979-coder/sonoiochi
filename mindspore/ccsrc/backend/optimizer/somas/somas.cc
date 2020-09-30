@@ -18,9 +18,12 @@
 #include <string>
 #include <vector>
 #include <algorithm>
-#include "somas.h"
 #include <ctime>
 #include <chrono>
+#include <unordered_map>
+
+
+#include "somas.h"
 #include "fast_heuristic.h"
 
 using std::sort;
@@ -35,7 +38,6 @@ Status Solver::Memory_allocation_solver() {
 
   Status retval = SUCCESS;
   size_t best = SIZE_MAX;
-  size_t worst = 0;
   size_t best_timing = SIZE_MAX;
   uint best_branching = 0;
   uint best_sorting = 0;
@@ -43,6 +45,7 @@ Status Solver::Memory_allocation_solver() {
   uint best_sol = 0;
 
   if (all_) {  // loop over 40 heuristics
+    size_t worst = 0;
     BuildBlocks();
     Clean();
     MS_LOG(INFO) << "\n\033[1;38mtime\tSol#\tResult\t\t\t\tAlgorithm\tSorting Strategy\tOffset Strategy\033[0m";
@@ -103,7 +106,7 @@ Status Solver::Memory_allocation_solver() {
   } else {
     MS_LOG(INFO) << "Algorithm strategy: " << algorithm_type[algorithm_].c_str();
     MS_LOG(INFO) << "Sorting strategy: " << sorting[sort_strategy_].c_str();
-    MS_LOG(INFO) << "Offset stratey: " << branching[branching_strategy_].c_str();
+    MS_LOG(INFO) << "Offset strategy: " << branching[branching_strategy_].c_str();
     BuildBlocks();
     SortTensors();
     upperbound_ = FindSolutions();
@@ -327,15 +330,15 @@ size_t Solver::Search(Footprint *pFootprint) {
     auto end = std::chrono::system_clock::now();
     timing_ = std::chrono::duration_cast<std::chrono::milliseconds>((end - start)).count();
     if (all_) {
-      snprintf(aux, 255,
-               "\n%zu ms\t%02d/40\t\033[1;32m%ld\033[0m Bytes (%4.3f "
+      snprintf(aux, sizeof(aux),
+               "\n%zu ms\t%02d/40\t\033[1;32m%zu\033[0m Bytes (%4.3f "
                "GB)\t\033[1;38m%s\033[0m\t\033[1;38m%s\033[0m\t\033[1;38m%s\033[0m",
                timing_, sol_count_ + 1, retval, retval / 1073741824., algorithm_type[algorithm_].c_str(),
                sorting[sort_strategy_].c_str(), branching[branching_strategy_].c_str());
       MS_LOG(INFO) << aux;
     }
   } else {
-    snprintf(aux, 255, "\033[1;31mFastSolver could not find solution\033[0m");
+    snprintf(aux, sizeof(aux), "\033[1;31mFastSolver could not find solution\033[0m");
     MS_LOG(INFO) << aux;
   }
 

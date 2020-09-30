@@ -15,6 +15,9 @@
 */
 
 #include <cstdio>
+#include <utility>
+#include <string>
+
 #include "somas_solver.h"
 #include "somas.h"
 
@@ -28,9 +31,10 @@ Status SomasSolver::Solving(std::unordered_map<size_t, SomasSolverTensorDesc *> 
   Status retval = SUCCESS;
 
   Solver *pSolver = NULL;
-  std::unordered_map<size_t, SomasSolverTensorDesc *> &tensors = *ptensors;
+
   try {
     size_t maxIndex = 0;
+    std::unordered_map<size_t, SomasSolverTensorDesc *> &tensors = *ptensors;
     std::unordered_map<size_t, SomasSolverTensorDesc *>::iterator max =
       std::max_element(tensors.begin(), tensors.end(),
                        [](const std::pair<size_t, SomasSolverTensorDesc *> &a,
@@ -138,7 +142,7 @@ void SomasSolver::Log(const unordered_map<size_t, SomasSolverTensorDesc *> &tens
     fprintf(fi, "S");
     std::string str;
     for (auto idx : s) {
-      snprintf(buff, 256, " %zu", idx);
+      snprintf(buff, sizeof(buff), " %zu", idx);
       str += buff;
     }
     fprintf(fi, "%s\n", str.c_str());

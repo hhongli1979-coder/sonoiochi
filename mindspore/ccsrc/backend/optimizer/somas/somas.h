@@ -14,15 +14,17 @@
  * limitations under the License.
 */
 
-#ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_HPP_
-#define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_HPP_
+#ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_H_
+#define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_H_
 
-#include "somas_solver.h"
 #include <string>
 #include <algorithm>
 #include <vector>
 #include <chrono>
-#include "fast_heuristic.h"
+#include <unordered_map>
+
+#include "backend/optimizer/somas/somas_solver.h"
+#include "backend/optimizer/somas/fast_heuristic.h"
 
 namespace mindspore {
 namespace somas {
@@ -90,4 +92,4 @@ class Solver {
 }  // namespace somas
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_HPP_
+#endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_H_

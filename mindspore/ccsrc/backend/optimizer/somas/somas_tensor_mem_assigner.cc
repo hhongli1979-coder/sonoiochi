@@ -18,6 +18,8 @@
 #include <sstream>
 #include <fstream>
 #include <cstdio>
+#include <memory>
+#include <set>
 
 #include "somas_node.h"
 #include "somas_tensor.h"
@@ -131,7 +133,7 @@ void SomasTensorMemAssigner::InitBasicInfo(const session::KernelGraph *graph) {
     SomasStreamPtr stream;
     auto stream_id = AnfAlgo::GetStreamId(kernel);
     auto it = find_if(streams_list_.begin(), streams_list_.end(),
-                      [stream_id](SomasStreamPtr &s) { return s->GetId() == stream_id; });
+                      [stream_id](const SomasStreamPtr &s) { return s->GetId() == stream_id; });
     if (it == streams_list_.end()) {
       stream = std::make_shared<SomasStream>(stream_id);
       streams_list_.push_back(stream);
@@ -248,7 +250,7 @@ void SomasTensorMemAssigner::InitBasicInfo(const session::KernelGraph *graph) {
   for (auto &kernel : kernel_cnodes) {
     // Input Tensor
     if (AnfAlgo::GetCNodeName(kernel) != kAtomicAddrCleanOpName) {
-      // TODO: todo further check
+      // TODO(unknown): todo further check
       continue;
     }
 
@@ -638,7 +640,7 @@ void SomasTensorMemAssigner::PreprocessingConflicts() {
     vector<SomasStreamPtr> previous_streams;
     for (int64_t stream_id : group) {
       auto it = std::find_if(streams_list_.begin(), streams_list_.end(),
-                             [stream_id](SomasStreamPtr &stream) { return stream->GetId() == stream_id; });
+                             [stream_id](const SomasStreamPtr &stream) { return stream->GetId() == stream_id; });
       if (it != streams_list_.end()) {
         for (SomasStreamPtr stream : previous_streams) {
           (*it)->ancestor_streams_group_.insert(stream);

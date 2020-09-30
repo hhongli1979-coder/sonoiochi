@@ -14,13 +14,12 @@
  * limitations under the License.
 */
 
-#ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_FAST_HEURISTIC_HPP_
-#define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_FAST_HEURISTIC_HPP_
+#ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_FAST_HEURISTIC_H_
+#define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_FAST_HEURISTIC_H_
 
 #include <cstddef>
 #include <list>
 #include <cstring>
-#include "somas_solver.h"
 #include <cassert>
 #include <numeric>
 #include <vector>
@@ -28,6 +27,10 @@
 #include <set>
 #include <unordered_map>
 #include <chrono>
+#include <algorithm>
+#include <utility>
+
+#include "backend/optimizer/somas/somas_solver.h"
 #include "utils/ms_context.h"
 
 using std::pair;
@@ -69,7 +72,7 @@ class Interval {
   size_t &ub() { return m_b; }
   bool contains(size_t width) { return (m_b - m_a) >= width; }
   bool contains(const Interval &a) { return ((a.m_a >= m_a) && (a.m_b <= m_b)); }
-  Interval operator=(const Interval &in) {
+  Interval &operator=(const Interval &in) {
     m_a = in.m_a;
     m_b = in.m_b;
     return *this;
@@ -89,7 +92,7 @@ class BlockTensor {
   BlockTensor()
       : m_pStartTensor(NULL), offsetscandidates(), m_currentSol(0), m_breallocate(true), offsets(), m_size(0) {}
 
-  BlockTensor operator=(const BlockTensor &bt) {
+  BlockTensor &operator=(const BlockTensor &bt) {
     m_breallocate = bt.m_breallocate;
     m_currentSol = 0;
     m_pStartTensor = bt.m_pStartTensor;
@@ -164,4 +167,4 @@ class FastHeuristic {
 }  // namespace somas
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_FAST_HEURISTIC_HPP_
+#endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_FAST_HEURISTIC_H_
