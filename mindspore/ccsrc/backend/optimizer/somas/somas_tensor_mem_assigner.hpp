@@ -37,21 +37,21 @@ namespace somas {
 class SomasTensorMemAssigner {
  private:
   // Maps
-  std::unordered_map<size_t, SomasTensor *> tensors_map_;
-  std::map<void *, SomasNodePtr> nodes_map_;
-
+  std::unordered_map<size_t, SomasTensorPtr> tensors_map_;
+  std::map<void*, SomasNodePtr> nodes_map_;
+  
   // Vectors
   vector<SomasNodePtr> nodes_list_;
-  vector<SomasStream *> streams_list_;
-  vector<SomasTensor *> tensors_list_;
+  vector<SomasStreamPtr> streams_list_;
+  vector<SomasTensorPtr> tensors_list_;
 
   // Stream groups
   vector<vector<uint32_t>> streams_groups_;
   std::map<size_t, std::vector<CNodePtr>> event_map_;
 
   // Solver
-  std::unordered_map<size_t, SomasSolverTensorDesc *> solver_tensor_desc_list_;
-  SomasSolver *somas_solver_;
+  std::unordered_map<size_t, SomasSolverTensorDesc*> solver_tensor_desc_list_;
+  SomasSolverPtr somas_solver_;
 
   // Constraints
   Array *cannot_reuse_;
@@ -75,10 +75,10 @@ class SomasTensorMemAssigner {
 
  public:
   // Constructors/Destructors
-  SomasTensorMemAssigner() { mem_offset_ = 0; }
+  SomasTensorMemAssigner() { mem_offset_ = 0; somas_solver_ = nullptr; cannot_reuse_ = nullptr; }
   SomasTensorMemAssigner(const SomasTensorMemAssigner &) = delete;
   SomasTensorMemAssigner &operator=(const SomasTensorMemAssigner &) = delete;
-  ~SomasTensorMemAssigner(){};
+  ~SomasTensorMemAssigner() {};
 
   // Functionality
   bool Assign();
@@ -90,10 +90,10 @@ class SomasTensorMemAssigner {
   size_t GetMemOffset() { return mem_offset_; }
 
   // Node sort
-  static bool nodeSort(SomasNodePtr, SomasNodePtr);
+  static bool NodeSort(SomasNodePtr, SomasNodePtr);
 
   // Add for mindspore
-  size_t GetAllocatedSize() { return mem_offset_; };
+  size_t GetAllocatedSize() { return mem_offset_; }
   void set_mem_base_addr(uint8_t *mem_base_addr) { mem_base_addr_ = mem_base_addr; }
   uint8_t *GetNodeOutputPtr(const AnfNodePtr &node, size_t index) const;
   uint8_t *GetNodeWorkSpacePtr(const AnfNodePtr &node, size_t index) const;
@@ -105,8 +105,8 @@ class SomasTensorMemAssigner {
   void DumpSomasBasicIR(const string filename);
   void DumpOfflineIR(const string filename);
   void DumpSomasModelIR(const string filename);
-  void DumpSomasMemoryIR(const string filename);  // is this used ???
-  string GetSplitName(const string &scope_name) const;
+  void DumpSomasMemoryIR(const string filename);	// is this used ???
+  std::string GetSplitName(const string &scope_name) const;
 };
 
 using SomasTensorMemAssignerPtr = std::shared_ptr<SomasTensorMemAssigner>;
