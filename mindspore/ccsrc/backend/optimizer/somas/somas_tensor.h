@@ -22,9 +22,9 @@
 #include <set>
 #include <memory>
 
-#include "somas_solver.hpp"
-#include "somas_stream.hpp"
-#include "somas_node.hpp"
+#include "somas_solver.h"
+#include "somas_stream.h"
+#include "somas_node.h"
 
 namespace mindspore {
 namespace somas {

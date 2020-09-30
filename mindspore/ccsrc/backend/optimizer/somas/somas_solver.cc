@@ -15,8 +15,8 @@
 */
 
 #include <cstdio>
-#include "somas_solver.hpp"
-#include "somas.hpp"
+#include "somas_solver.h"
+#include "somas.h"
 
 namespace mindspore {
 namespace somas {

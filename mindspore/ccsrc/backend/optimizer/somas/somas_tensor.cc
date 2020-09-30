@@ -14,10 +14,10 @@
  * limitations under the License.
 */
 
-#include "somas_tensor.hpp"
-#include "somas_stream.hpp"
-#include "somas_node.hpp"
-#include "somas_tensor_mem_assigner.hpp"
+#include "somas_tensor.h"
+#include "somas_stream.h"
+#include "somas_node.h"
+#include "somas_tensor_mem_assigner.h"
 
 namespace mindspore {
 namespace somas {

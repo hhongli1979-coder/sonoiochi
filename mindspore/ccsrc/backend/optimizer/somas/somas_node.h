@@ -17,8 +17,8 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_NODE_HPP_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_NODE_HPP_
 
-#include "somas_stream.hpp"
-#include "somas_tensor.hpp"
+#include "somas_stream.h"
+#include "somas_tensor.h"
 #include <vector>
 #include <set>
 #include <memory>

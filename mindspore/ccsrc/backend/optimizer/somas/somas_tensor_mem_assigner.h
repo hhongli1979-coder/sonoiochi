@@ -24,10 +24,10 @@
 #include <utility>
 #include <vector>
 
-#include "somas_tensor.hpp"
-#include "somas_node.hpp"
-#include "somas_stream.hpp"
-#include "somas_solver.hpp"
+#include "somas_tensor.h"
+#include "somas_node.h"
+#include "somas_stream.h"
+#include "somas_solver.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "backend/session/kernel_graph.h"
 #include "backend/kernel_compiler/tbe/tbe_utils.h"

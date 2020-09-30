@@ -21,7 +21,7 @@
 #include <utility>
 #include "backend/optimizer/mem_reuse/mem_reuse.h"
 #include "backend/optimizer/mem_reuse/mem_reuse_allocator.h"
-#include "backend/optimizer/somas/somas_tensor_mem_assigner.hpp"
+#include "backend/optimizer/somas/somas_tensor_mem_assigner.h"
 namespace mindspore {
 namespace device {
 enum MemType { kStaticMem, kDynamicMem, kReuseDynamicMem, kReuseDynamicCommMem, kDynamicSomasReuse };

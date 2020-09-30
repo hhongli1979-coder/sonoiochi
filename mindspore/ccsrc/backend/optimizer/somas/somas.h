@@ -17,12 +17,12 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_HPP_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_HPP_
 
-#include "somas_solver.hpp"
+#include "somas_solver.h"
 #include <string>
 #include <algorithm>
 #include <vector>
 #include <chrono>
-#include "fast_heuristic.hpp"
+#include "fast_heuristic.h"
 
 namespace mindspore {
 namespace somas {

@@ -14,7 +14,7 @@
  * limitations under the License.
 */
 
-#include "fast_heuristic.hpp"
+#include "fast_heuristic.h"
 #include <stack>
 
 namespace mindspore {

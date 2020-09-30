@@ -20,7 +20,7 @@
 #include <cstddef>
 #include <list>
 #include <cstring>
-#include "somas_solver.hpp"
+#include "somas_solver.h"
 #include <cassert>
 #include <numeric>
 #include <vector>
