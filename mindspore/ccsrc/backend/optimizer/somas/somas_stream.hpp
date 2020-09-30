@@ -30,13 +30,13 @@ class SomasTensor;
 class SomasStream {
  private:
   int64_t id_;
-  
+
  public:
   // Attributes mutated in code
-  vector<SomasTensor*> tensors_;  				// vector needed for same-stream loop in ConflictComputing()
-  std::set<SomasStream*> ancestor_streams_;
-  std::set<SomasStream*> ancestor_streams_group_;
- 
+  vector<SomasTensor *> tensors_;  // vector needed for same-stream loop in ConflictComputing()
+  std::set<SomasStream *> ancestor_streams_;
+  std::set<SomasStream *> ancestor_streams_group_;
+
   // Constructors/Destructors
   SomasStream(int64_t id) { id_ = id; }
   SomasStream(const SomasStream &) = delete;
@@ -47,7 +47,7 @@ class SomasStream {
   int64_t GetId() { return this->id_; }
 
   // Ancestor Computing
-  void ComputeAncestorStreams();	// Given "ancestors at distance one" information, compute "ancestors at any distance"
+  void ComputeAncestorStreams();  // Given "ancestors at distance one" information, compute "ancestors at any distance"
 
   // Check if in group ancestor
   bool HasAncestorStreamGroup(SomasStream *stream) { return (this->ancestor_streams_group_.count(stream) > 0); }

@@ -67,7 +67,7 @@ Status Solver::memory_allocation_solver() {
           if (m_upperbound > worst) {
             worst = m_upperbound;
           }
-          //if (m_upperbound < best || (m_upperbound == best && m_timing < best_timing)) {
+          // if (m_upperbound < best || (m_upperbound == best && m_timing < best_timing)) {
           if (m_upperbound < best || m_upperbound == best) {
             best = m_upperbound;
             best_algorithm = m_algorithm;
@@ -164,14 +164,14 @@ bool Solver::Verify(const size_t &upperbound) {
 
   for (auto t1_ : m_tensors) {
     // skip output tensors
-//    if (t1_.second->output_) continue;
+    //    if (t1_.second->output_) continue;
     // check alignment
     result = std::max(result, t1_.second->size_ + t1_.second->offset_);
     for (auto t2_ : m_tensors) {
       t1 = t1_.second;
       t2 = t2_.second;
       if (t1->index_ == t2->index_) continue;
-//      if (t2->output_) continue;
+      //      if (t2->output_) continue;
       bool blifelong = (t1->blifelong_ || t2->blifelong_) && (t1->index_ != t2->index_);
       if ((*m_pConstraints)(t1->index_, t2->index_) == 2) {  // continusous
         // t1 must be continous to t2
@@ -225,10 +225,10 @@ void Solver::buildBlocks() {
   for (auto tensor : m_tensors) {
     SomasSolverTensorDesc *pTensor = tensor.second;
     if (pTensor->bblocked_) continue;
-//    if (pTensor->output_) {
-//      pTensor->offset_ = 0;
-//      continue;
-//    }
+    //    if (pTensor->output_) {
+    //      pTensor->offset_ = 0;
+    //      continue;
+    //    }
     if (pTensor->blifelong_) {
       m_lifelongmemory += pTensor->size_;
       continue;
