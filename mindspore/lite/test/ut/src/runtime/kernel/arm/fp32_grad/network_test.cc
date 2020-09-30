@@ -493,7 +493,9 @@ int32_t runNet(mindspore::session::LiteSession *session, const std::string &in, 
     float *output_data = reinterpret_cast<float *>(output->MutableData());
     if (debug) {
       std::cout << "==============Output===========================" << std::endl;
-      for (int i = 0; i < 10; i++) { std::cout << output_data[i] << ", "; }
+      for (int i = 0; i < 10; i++) {
+        std::cout << output_data[i] << ", ";
+      }
       std::cout << std::endl;
       return lite::RET_OK;
     }
@@ -528,7 +530,6 @@ TEST_F(NetworkTest, efficient_net) {
   delete session;
   delete context;
   ASSERT_EQ(res, 0);
-
 }
 
 TEST_F(NetworkTest, lenetnet) {
@@ -572,6 +573,76 @@ TEST_F(NetworkTest, lenetnet) {
   delete session;
   delete context;
   ASSERT_EQ(res, 0);
-  
+}
+
+TEST_F(NetworkTest, retina_net) {
+  char *buf = nullptr;
+  size_t net_size = 0;
+
+  std::string net = "./test_data/nets/retinaface0924.ms";
+  ReadFile(net.c_str(), &net_size, &buf);
+  auto model = lite::TrainModel::Import(buf, net_size);
+  // auto model = lite::Model::Import(buf, net_size);
+  delete[] buf;
+  auto context = new lite::Context;
+  context->device_type_ = lite::DT_CPU;
+  context->cpu_bind_mode_ = lite::NO_BIND;
+  context->thread_num_ = 1;
+
+  // auto session = session::TrainSession::CreateSession(context);
+  auto session = session::LiteSession::CreateSession(context);
+  ASSERT_NE(session, nullptr);
+  auto ret = session->CompileGraph(model);
+  ASSERT_EQ(lite::RET_OK, ret);
+  // session->Eval();
+
+  std::string in = "./test_data/nets/retinaface_input.f32";
+  std::cout << "----- Output 0 -----" << std::endl;
+  std::string out = "./test_data/nets/retinaface_out_0.f32";
+  auto res = runNet(session, in, out, "448", true);
+  ASSERT_EQ(res, 0);
+
+  std::cout << "----- Output 1 -----" << std::endl;
+  out = "./test_data/nets/retinaface_out_1.f32";
+  res = runNet(session, in, out, "435", true);
+  ASSERT_EQ(res, 0);
+
+  std::cout << "----- Output 2 -----" << std::endl;
+  out = "./test_data/nets/retinaface_out_2.f32";
+  res = runNet(session, in, out, "421", true);
+  ASSERT_EQ(res, 0);
+
+  delete session;
+  delete context;
+}
+
+TEST_F(NetworkTest, mobileface_net) {
+  char *buf = nullptr;
+  size_t net_size = 0;
+
+  std::string net = "./test_data/nets/mobilefacenet0924.ms";
+  ReadFile(net.c_str(), &net_size, &buf);
+  auto model = lite::TrainModel::Import(buf, net_size);
+  // auto model = lite::Model::Import(buf, net_size);
+  delete[] buf;
+  auto context = new lite::Context;
+  context->device_type_ = lite::DT_CPU;
+  context->cpu_bind_mode_ = lite::NO_BIND;
+  context->thread_num_ = 1;
+
+  // auto session = session::TrainSession::CreateSession(context);
+  auto session = session::LiteSession::CreateSession(context);
+  ASSERT_NE(session, nullptr);
+  auto ret = session->CompileGraph(model);
+  ASSERT_EQ(lite::RET_OK, ret);
+  // session->Eval();
+
+  std::string in = "./test_data/nets/facenet_input.f32";
+  std::string out = "./test_data/nets/facenet_output.f32";
+  auto res = runNet(session, in, out, "354", true);
+
+  ASSERT_EQ(res, 0);
+  delete session;
+  delete context;
 }
 }  // namespace mindspore
