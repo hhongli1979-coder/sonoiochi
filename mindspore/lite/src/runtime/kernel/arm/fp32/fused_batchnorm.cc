@@ -78,7 +78,7 @@ int FusedBatchnormCPUKernel::Run() {
     float *save_inv_var = static_cast<float *>(out_tensors_[4]->MutableData());
     std::fill(run_mean, run_mean + param->channel_, 0.f);
     std::fill(run_var, run_var + param->channel_, 0.f);
-    FusedBatchNormFp32MeanVar(in, 0.9, run_mean, run_var, param, save_mean, save_inv_var);
+    FusedBatchNormFp32MeanVar(in, run_mean, run_var, param, save_mean, save_inv_var);
   }
   ret = ParallelLaunch(this->context_->thread_pool_, BatchNormRun, this, op_parameter_->thread_num_);
   if (ret != RET_OK) {
