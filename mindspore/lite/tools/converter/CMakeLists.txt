@@ -117,12 +117,6 @@ if (PLATFORM_ARM64)
     set(KERNEL_SRC ${KERNEL_SRC} ${ASSEMBLY_SRC})
 endif ()
 
-if (WIN32)
-    set(PROTO_LIBRARY mindspore::protobuf)
-else()
-    set(PROTO_LIBRARY protobuf)
-endif()
-
 set_property(SOURCE ${CONVERTER_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_LITE)
 set_property(SOURCE ${CCSRC_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_LITE)
 set_property(SOURCE ${OPS_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_LITE)
@@ -136,6 +130,13 @@ add_executable(converter_lite
         ${KERNEL_SRC}
         ${LITE_SRC}
         )
+
+add_dependencies(caffe_parser_mid caffe_proto)
+target_link_libraries(caffe_proto mindspore::protobuf)
+
+add_dependencies(onnx_parser_mid onnx_proto)
+target_link_libraries(onnx_proto mindspore::protobuf)
+
 if (WIN32)
     add_library(converter_mid OBJECT
             ${CCSRC_SRC}
@@ -144,6 +145,7 @@ if (WIN32)
             ${KERNEL_SRC}
             ${LITE_SRC}
             )
+
     add_library(converter_parser STATIC
             $<TARGET_OBJECTS:tflite_parser_mid>
             $<TARGET_OBJECTS:caffe_parser_mid>
@@ -157,6 +159,7 @@ if (WIN32)
             )
 endif()
 
+
 target_link_libraries(converter_lite PRIVATE
         tflite_parser_mid
         caffe_parser_mid
@@ -167,12 +170,14 @@ target_link_libraries(converter_lite PRIVATE
         fusion_mid
         quantizer_mid
         pthread
-        ${PROTO_LIBRARY}
         ${SECUREC_LIBRARY}
         mindspore::json
         mindspore::eigen
         mindspore_core
         mindspore::glog
+        caffe_proto
+        onnx_proto
+        mindspore::protobuf
         )
 
 if (NOT PLATFORM_ARM64 AND NOT PLATFORM_ARM32)

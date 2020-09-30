@@ -58,15 +58,20 @@ include_directories(${CCSRC_DIR})
 include_directories(${CMAKE_CURRENT_SOURCE_DIR})
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/src/runtime/kernel/arm)
 include_directories(${TOP_DIR}/third_party)
-include_directories(${TOP_DIR}/third_party/flatbuffers/include)
+include_directories(${CMAKE_BINARY_DIR})
 
-include(${TOP_DIR}/cmake/utils.cmake)
+include(${TOP_DIR}/cmake/utils_lite.cmake)
 include(${TOP_DIR}/cmake/dependency_utils.cmake)
 include(${TOP_DIR}/cmake/dependency_securec.cmake)
-if (WIN32)
-    include(${TOP_DIR}/cmake/external_libs/protobuf.cmake)
-    include(${TOP_DIR}/cmake/external_libs/flatbuffers.cmake)
-endif()
+
+include(${TOP_DIR}/cmake/external_libs/flatbuffers_lite.cmake)
+
+SET(FLAT_DIR ${TOP_DIR}/mindspore/lite/schema)
+list(APPEND lite_schema_srcs
+        "${FLAT_DIR}/model.fbs"
+        "${FLAT_DIR}/ops.fbs")
+ms_build_flatbuffers_lite(lite_schema_srcs ${FLAT_DIR} generated_schema_files ${CMAKE_BINARY_DIR}/schema "")
+ms_build_flatbuffers_lite(lite_schema_srcs ${FLAT_DIR} generated_schema_inner_files ${CMAKE_BINARY_DIR}/schema/inner "inner")
 
 option(CMAKE_BUILD_TYPE "build type" Release)
 option(BUILD_DEVICE "if build device" on)
@@ -134,6 +139,12 @@ if (BUILD_CONVERTER)
     if (PLATFORM_ARM64 OR PLATFORM_ARM32)
         MESSAGE(FATAL_ERROR "Cannot build converter in arm platform")
     endif()
+
+    SET(FLAT_DIR ${TOP_DIR}/mindspore/lite/tools/converter/parser/tflite)
+    list(APPEND tflite_schema_src
+            "${FLAT_DIR}/schema.fbs")
+    ms_build_flatbuffers_lite(tflite_schema_src ${FLAT_DIR} generated_converter_tflite_files ${CMAKE_BINARY_DIR}/tools/converter/parser/tflite "inner")
+
     find_package(Python3 3.7 COMPONENTS Interpreter Development)
     if (Python3_FOUND)
         set(PYTHON_INCLUDE_DIRS "${Python3_INCLUDE_DIRS}")
@@ -159,8 +170,26 @@ if (BUILD_CONVERTER)
     include(${TOP_DIR}/cmake/external_libs/json.cmake)
     include(${TOP_DIR}/cmake/external_libs/pybind11.cmake)
     include(${TOP_DIR}/cmake/external_libs/eigen.cmake)
-    include_directories(${TOP_DIR}/third_party/protobuf/build/include)
-    link_directories(${TOP_DIR}/third_party/protobuf/build/lib)
+    include(${TOP_DIR}/cmake/external_libs/protobuf.cmake)
+
+    file(COPY "${TOP_DIR}/mindspore/lite/tools/converter/parser/caffe/caffe.proto" DESTINATION ${CMAKE_BINARY_DIR}/proto)
+    file(GLOB CAFFE_PROTO "" ${CMAKE_BINARY_DIR}/proto/caffe.proto)
+    ms_protobuf_generate(CAFFE_PROTO_SRCS CAFFE_PROTO_HDRS ${CAFFE_PROTO})
+    list(APPEND generated_caffe_proto_files ${CAFFE_PROTO_SRCS})
+    if (generated_caffe_proto_files)
+        add_library(caffe_proto STATIC ${generated_caffe_proto_files})
+        set_target_properties(caffe_proto PROPERTIES COMPILE_FLAGS "-Wno-unused-variable")
+    endif ()
+
+    file(COPY "${TOP_DIR}/mindspore/lite/tools/converter/parser/onnx/onnx.proto" DESTINATION ${CMAKE_BINARY_DIR}/proto)
+    file(GLOB ONNX_PROTO "" ${CMAKE_BINARY_DIR}/proto/onnx.proto)
+    ms_protobuf_generate(ONNX_PROTO_SRCS ONNX_PROTO_HDRS ${ONNX_PROTO})
+    list(APPEND generated_onnx_proto_files ${ONNX_PROTO_SRCS})
+    if (generated_onnx_proto_files)
+        add_library(onnx_proto STATIC ${generated_onnx_proto_files})
+        set_target_properties(onnx_proto PROPERTIES COMPILE_FLAGS "-Wno-unused-variable")
+    endif ()
+
     add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/tools/converter)
 endif ()
 
