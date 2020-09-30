@@ -23,9 +23,9 @@
 #include <chrono>
 #include "fast_heuristic.h"
 
-using std::vector;
-using std::unordered_map;
 using std::sort;
+using std::unordered_map;
+using std::vector;
 
 namespace mindspore {
 namespace somas {
@@ -51,11 +51,11 @@ Status Solver::Memory_allocation_solver() {
         SortTensors();
         for (branching_strategy_ = 0; branching_strategy_ < 4; branching_strategy_++) {
           Clean();
-          
-		  MS_LOG(DEBUG) << "Timing Start " << tensors_.size() << " Tensors";
+
+          MS_LOG(DEBUG) << "Timing Start " << tensors_.size() << " Tensors";
           start = std::chrono::system_clock::now();
-          
-		  upperbound_ = FindSolutions();
+
+          upperbound_ = FindSolutions();
 
           MS_LOG(DEBUG)
             << "\nElapsed time of upper bound testing: "
@@ -66,7 +66,7 @@ Status Solver::Memory_allocation_solver() {
           if (upperbound_ > worst) {
             worst = upperbound_;
           }
-          //if (upperbound_ < best || (upperbound_ == best && timing_ < best_timing)) {
+          // if (upperbound_ < best || (upperbound_ == best && timing_ < best_timing)) {
           if (upperbound_ < best || upperbound_ == best) {
             best = upperbound_;
             best_algorithm = algorithm_;
@@ -87,17 +87,17 @@ Status Solver::Memory_allocation_solver() {
 
     MS_LOG(INFO) << "\033[1;38mSOMAS SOLVER RESUME:\033[0m";
     MS_LOG(INFO) << "\033[1;38mBest Solution\033[0m:[" << 1 + best_sol << "/" << sol_count_ << "] ";
-    MS_LOG(INFO) << "\033[1;38mBest result\033[0m:"
-				 << best << " Bytes " << (best) / (1024. * 1024. * 1024.) << " GB (" 
-				 << (best - lifelongmemory_) / (1024. * 1024. * 1024) << " GB + "
-				 << lifelongmemory_ / (1024. * 1024. * 1024.) << " GB from lifelong tensors)";
-	
-	MS_LOG(INFO) << "\033[1;38mBest timing\033[0m:" << best_timing << " ms";
+    MS_LOG(INFO) << "\033[1;38mBest result\033[0m:" << best << " Bytes " << (best) / (1024. * 1024. * 1024.) << " GB ("
+                 << (best - lifelongmemory_) / (1024. * 1024. * 1024) << " GB + "
+                 << lifelongmemory_ / (1024. * 1024. * 1024.) << " GB from lifelong tensors)";
+
+    MS_LOG(INFO) << "\033[1;38mBest timing\033[0m:" << best_timing << " ms";
     MS_LOG(INFO) << "\033[1;38mBest algorithm\033[0m: " << algorithm_type[best_algorithm].c_str();
     MS_LOG(INFO) << "\033[1;38mBest sorting strategy\033[0m: " << sorting[best_sorting].c_str();
     MS_LOG(INFO) << "\033[1;38mBest offset strategy\033[0m: " << branching[best_branching].c_str();
     MS_LOG(INFO) << "\033[1;38mTime elapsed\033[0m: " << total_time << " ms";
-    MS_LOG(INFO) << "\033[1;38mspread:\033[0m" << static_cast<double>((worst - best) / static_cast<double>(best * 100.)) << " %%";
+    MS_LOG(INFO) << "\033[1;38mspread:\033[0m" << static_cast<double>((worst - best) / static_cast<double>(best * 100.))
+                 << " %%";
     best_sol_ = best_sol;
     SetBestSolution();
   } else {
@@ -122,7 +122,8 @@ Status Solver::Verify() {
       retval = FAILED;
     } else {
       MS_LOG(INFO) << "\033[1;32mSolver Allocation Memory Check SUCCESS !!\033[0m";
-      MS_LOG(INFO) << "\033[1;32mResult: " << upperbound_ << " (" << (upperbound_) / (1024. * 1024. * 1024.) << " GB)\033[0m";
+      MS_LOG(INFO) << "\033[1;32mResult: " << upperbound_ << " (" << (upperbound_) / (1024. * 1024. * 1024.)
+                   << " GB)\033[0m";
       retval = SUCCESS;
     }
   }
@@ -137,14 +138,15 @@ Status Solver::Verify(unordered_map<size_t, SomasSolverTensorDesc *> *pTensor_ma
   MS_LOG(INFO) << "Checking tensors id, sizes..";
 
   for (auto ptensor : *pTensor_map) {
-    if (tensors_.count(ptensor.first) == 0){
+    if (tensors_.count(ptensor.first) == 0) {
       MS_LOG(WARNING) << "HQ Tensor id " << ptensor.first << " does not exists";
     } else if (tensors_[ptensor.first]->size_ != ptensor.second->size_) {
       size_t HQ_index = ptensor.first;
       size_t HQ_size = ptensor.second->size_;
       size_t index = ptensor.first;
       size_t size = tensors_[ptensor.first]->size_;
-      MS_LOG(WARNING) << "HQ Tensor Id: " << HQ_index << " with size: " << HQ_size << " is different from Tensor Id: " << index << " size: " << size;
+      MS_LOG(WARNING) << "HQ Tensor Id: " << HQ_index << " with size: " << HQ_size
+                      << " is different from Tensor Id: " << index << " size: " << size;
     }
   }
 
@@ -172,8 +174,9 @@ bool Solver::Verify(const size_t &upperbound) {
         // t1 must be continous to t2
         bool bcontinuous = t1->offset_ == (t2->offset_ + t2->size_);
         if (!bcontinuous) {
-          MS_LOG(WARNING) << "Continuous constraint violation in tensors " << t1->index_ << " and" <<  t2->index_;
-          //printf("off_%zu(%zu)==off_%zu(%zu)+size_%zu(%zu)==%zu", t1->index_, t1->offset_, t2->index_, t2->offset_, t2->index_, t2->size_, t2->offset_ + t2->size_);
+          MS_LOG(WARNING) << "Continuous constraint violation in tensors " << t1->index_ << " and" << t2->index_;
+          // printf("off_%zu(%zu)==off_%zu(%zu)+size_%zu(%zu)==%zu", t1->index_, t1->offset_, t2->index_, t2->offset_,
+          // t2->index_, t2->size_, t2->offset_ + t2->size_);
           retval = false;
         }
       } else if (blifelong || (*constraints_)(t1->index_, t2->index_) == 1) {  // non overlap constraint
@@ -184,19 +187,20 @@ bool Solver::Verify(const size_t &upperbound) {
         bool b_overlap = b_overlap_lb || b_overlap_ub;
         bool biszerosized = t1->size_ == 0 || t2->size_ == 0;
         if (b_overlap && !biszerosized /*&&!bistensorfiltered*/) {
-          MS_LOG(WARNING) << "Non-overlap constraint violation in tensors " << t1->index_ << " and" <<  t2->index_;
+          MS_LOG(WARNING) << "Non-overlap constraint violation in tensors " << t1->index_ << " and" << t2->index_;
           retval = false;
         }
       }
     }
   }
   if (upperbound != result) {
-    MS_LOG(WARNING) << "ERROR Invalid upperbound result --> Footprint Result: " <<  upperbound_ << " Tensor Result: " << result + lifelongmemory_;
+    MS_LOG(WARNING) << "ERROR Invalid upperbound result --> Footprint Result: " << upperbound_
+                    << " Tensor Result: " << result + lifelongmemory_;
     retval = false;
   }
-  MS_LOG(DEBUG) << "\nElapsed time of Fast Heuristic Check: "
-            << std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now() - start).count()
-            << " ms";
+  MS_LOG(DEBUG)
+    << "\nElapsed time of Fast Heuristic Check: "
+    << std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now() - start).count() << " ms";
   // start = std::chrono::system_clock::now();
 
   return retval;
@@ -209,7 +213,7 @@ void Solver::BuildBlocks() {
   ulong tensors_block_count = 0;
   for (auto tensor : tensors_) {
     SomasSolverTensorDesc *pTensor = tensor.second;
-	if (pTensor->bblocked_) continue;
+    if (pTensor->bblocked_) continue;
     if (pTensor->blifelong_) {
       lifelongmemory_ += pTensor->size_;
       continue;
@@ -236,8 +240,8 @@ void Solver::BuildBlocks() {
   }
 
   if (tensors_block_count != tensors_.size())
-    MS_LOG (INFO) << static_cast<int>(tensors_.size() - tensors_block_count) << " lifelong tensors found";
-  
+    MS_LOG(INFO) << static_cast<int>(tensors_.size() - tensors_block_count) << " lifelong tensors found";
+
   // for debug
   for (auto &b : block_tensors_) b.log();
 }
@@ -315,19 +319,19 @@ size_t Solver::Search(Footprint *pFootprint) {
 
   FastHeuristic fh;
   char aux[255];
-  MS_LOG(INFO) << "Calling FastSolver Search for " <<  block_tensors_.size() << " tensors ";
+  MS_LOG(INFO) << "Calling FastSolver Search for " << block_tensors_.size() << " tensors ";
   auto start = std::chrono::system_clock::now();
-  //if (fh.Eval(tensors_, &block_tensors_, pFootprint, constraints_)) {
+  // if (fh.Eval(tensors_, &block_tensors_, pFootprint, constraints_)) {
   if (fh.Eval(&block_tensors_, pFootprint, constraints_)) {
     retval = pFootprint->Result();
     auto end = std::chrono::system_clock::now();
     timing_ = std::chrono::duration_cast<std::chrono::milliseconds>((end - start)).count();
     if (all_) {
       snprintf(aux, 255,
-              "\n%zu ms\t%02d/40\t\033[1;32m%ld\033[0m Bytes (%4.3f "
-              "GB)\t\033[1;38m%s\033[0m\t\033[1;38m%s\033[0m\t\033[1;38m%s\033[0m",
-              timing_, sol_count_ + 1, retval, retval / 1073741824., algorithm_type[algorithm_].c_str(),
-              sorting[sort_strategy_].c_str(), branching[branching_strategy_].c_str());
+               "\n%zu ms\t%02d/40\t\033[1;32m%ld\033[0m Bytes (%4.3f "
+               "GB)\t\033[1;38m%s\033[0m\t\033[1;38m%s\033[0m\t\033[1;38m%s\033[0m",
+               timing_, sol_count_ + 1, retval, retval / 1073741824., algorithm_type[algorithm_].c_str(),
+               sorting[sort_strategy_].c_str(), branching[branching_strategy_].c_str());
       MS_LOG(INFO) << aux;
     }
   } else {
