@@ -113,6 +113,9 @@ int AnfExporter::ConvertQuantParam(const std::unique_ptr<schema::MetaGraphT> &me
             std::make_unique<schema::QuantParamT>(input_quant_param);
           MS_LOG(DEBUG) << "[input][" << i << "]node: " << dst_node->name << " scale: " << input_quant_param_ptr->scale
                         << " zp: " << input_quant_param_ptr->zeroPoint;
+          if (dst_node->quantType == schema::QuantType_WeightQuant) {
+            input_quant_param_ptr->dstDtype = TypeId::kNumberTypeFloat32;
+          }
           tensor_input->quantParams.emplace_back(std::move(input_quant_param_ptr));
         }
       }
@@ -544,6 +547,7 @@ void AnfExporter::SetOpOutputNode(const CNodePtr &cnode, const std::unique_ptr<s
   } else {
     auto ms_tensor = new schema::TensorT();
     ms_tensor->nodeType = schema::NodeType_CNode;
+    ms_tensor->dataType = TypeId::kNumberTypeFloat32;
     fb_node->outputIndex.emplace_back(meta_graphT->allTensors.size());
     node_id_map_[cnode_name] = meta_graphT->allTensors.size();
     meta_graphT->allTensors.emplace_back(ms_tensor);
