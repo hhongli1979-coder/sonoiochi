@@ -74,38 +74,34 @@ bool SomasTensorMemAssigner::GetSomasTensorsFromGraph(const session::KernelGraph
   // Compute Lifetime Lower Bound
   size_t *lifetime_lb = nullptr, MaxEnd = 0;
 
-  for( auto tensor : tensors_list_ ){
-    if(tensor->lifetime_.end_ > MaxEnd){
-	MaxEnd = tensor->lifetime_.end_;
+  for (auto tensor : tensors_list_) {
+    if (tensor->lifetime_.end_ > MaxEnd) {
+      MaxEnd = tensor->lifetime_.end_;
     }
   }
 
-  lifetime_lb = new size_t[MaxEnd+1];
-  for( size_t time = 0; time <= MaxEnd; time++ )
-      lifetime_lb[time] = 0;
+  lifetime_lb = new size_t[MaxEnd + 1];
+  for (size_t time = 0; time <= MaxEnd; time++) lifetime_lb[time] = 0;
 
   size_t lower, upper;
-  for( auto tensor : tensors_list_ ){
-      if (tensor->lifelong_ == true){
-      //if (false){  //to ignore lifelong
-          lower = 0;
-          upper = MaxEnd;
-      }
-      else{
-          lower = tensor->lifetime_.start_;
-          upper = tensor->lifetime_.end_;
-      }
+  for (auto tensor : tensors_list_) {
+    if (tensor->lifelong_ == true) {
+      // if (false){  //to ignore lifelong
+      lower = 0;
+      upper = MaxEnd;
+    } else {
+      lower = tensor->lifetime_.start_;
+      upper = tensor->lifetime_.end_;
+    }
 
-      for( size_t time = lower; time <= upper; time++)
-          lifetime_lb[time] += tensor->GetSize();
+    for (size_t time = lower; time <= upper; time++) lifetime_lb[time] += tensor->GetSize();
   }
   size_t max_lifetime = 0;
-  for( size_t time = 0; time <= MaxEnd; time++ )
-      if(max_lifetime < lifetime_lb[time])
-          max_lifetime = lifetime_lb[time];
-  MS_LOG(INFO) << "Lifetime Lower Bound: " << max_lifetime << " (" << max_lifetime/1024.0/1024.0/1024.0 << " GB)";
+  for (size_t time = 0; time <= MaxEnd; time++)
+    if (max_lifetime < lifetime_lb[time]) max_lifetime = lifetime_lb[time];
+  MS_LOG(INFO) << "Lifetime Lower Bound: " << max_lifetime << " (" << max_lifetime / 1024.0 / 1024.0 / 1024.0 << " GB)";
   free(lifetime_lb);
-  
+
   // Prepare contiguous list
   size_t tensor_id_temp = tensors_list_.size();
 
@@ -115,7 +111,9 @@ bool SomasTensorMemAssigner::GetSomasTensorsFromGraph(const session::KernelGraph
     SomasTensorPtr gap_tensor = nullptr;
 
     // Add 512 gap tensor before contiguous list
-    gap_tensor = std::make_shared<SomasTensor>(tensor_id_temp++, nullptr, nullptr, 512, 1, false, false);	// real_size_ = 512, lifelong_value_ = 1 meaning lifelong_ = true (same for all gaps)
+    gap_tensor = std::make_shared<SomasTensor>(
+      tensor_id_temp++, nullptr, nullptr, 512, 1, false,
+      false);  // real_size_ = 512, lifelong_value_ = 1 meaning lifelong_ = true (same for all gaps)
     gap_tensor->gap_ = true;
     tensors_map_[gap_tensor->GetId()] = gap_tensor;
     tensors_list_.push_back(gap_tensor);
@@ -140,7 +138,7 @@ bool SomasTensorMemAssigner::GetSomasTensorsFromGraph(const session::KernelGraph
     SomasTensorPtr gap_tensor = nullptr;
 
     // Add 512 gap tensor before contiguous list
-    gap_tensor =std:: make_shared<SomasTensor>(tensor_id_temp++, nullptr, nullptr, 512, 1, false, false);
+    gap_tensor = std::make_shared<SomasTensor>(tensor_id_temp++, nullptr, nullptr, 512, 1, false, false);
     gap_tensor->gap_ = true;
     tensors_map_[gap_tensor->GetId()] = gap_tensor;
     tensors_list_.push_back(gap_tensor);
@@ -161,13 +159,15 @@ bool SomasTensorMemAssigner::GetSomasTensorsFromGraph(const session::KernelGraph
     contiguous_tensors_list_.back().push_back(gap_tensor->GetId());
   }
 
-  MS_LOG(INFO) << "Created " << streams_list_.size() << " streams (" << streams_groups_.size() << " groups), " <<  nodes_list_.size() << " nodes, " << tensors_list_.size() << " tensors, and " << contiguous_tensors_list_.size() << " contiguous lists";
-  
-  if(save_graphs_) {
+  MS_LOG(INFO) << "Created " << streams_list_.size() << " streams (" << streams_groups_.size() << " groups), "
+               << nodes_list_.size() << " nodes, " << tensors_list_.size() << " tensors, and "
+               << contiguous_tensors_list_.size() << " contiguous lists";
+
+  if (save_graphs_) {
     std::string offline_file_path = save_graphs_path_ + "/" + "somas_offline_log.ir";
     DumpOfflineIR(offline_file_path);
   }
-  
+
   // Solver info
   /*
   MS_LOG(INFO) << "Start Loop to create solver info";
@@ -219,7 +219,7 @@ bool SomasTensorMemAssigner::InitBasicInfo(const session::KernelGraph *graph) {
       type = kCommunicationNode;
     }
     SomasNodePtr node = std::make_shared<SomasNode>(node_index, type, stream, true);
-//    SomasNodePtrnode = new SomasNode(node_index, type, stream, true);
+    //    SomasNodePtrnode = new SomasNode(node_index, type, stream, true);
     node->scope_full_name_ = kernel->fullname_with_scope();
     nodes_list_.push_back(node);
     auto key = kernel.get();
@@ -236,7 +236,7 @@ bool SomasTensorMemAssigner::InitBasicInfo(const session::KernelGraph *graph) {
       auto output_tensor_index = tensor_index;
       tensor_index++;
       node->output_ = false;
-        //Set all output tensor lifelong to true.
+      // Set all output tensor lifelong to true.
       SomasTensorPtr tensor = std::make_shared<SomasTensor>(output_tensor_index, node, stream, size, 0, false, true);
       tensor->lifetime_.start_ = node->GetId();
       tensor->lifetime_.end_ = node->GetId();
@@ -383,13 +383,13 @@ bool SomasTensorMemAssigner::InitBasicInfo(const session::KernelGraph *graph) {
   }
 
   // process event infos
-  for (auto &send_recv :send_recv_map) {
-    size_t event_id =  AnfAlgo::GetNodeAttr<uint32_t>(send_recv.first, kAttrEventId);
+  for (auto &send_recv : send_recv_map) {
+    size_t event_id = AnfAlgo::GetNodeAttr<uint32_t>(send_recv.first, kAttrEventId);
     std::vector<CNodePtr> send_recv_list = {send_recv.first, send_recv.second};
     event_map_[event_id] = send_recv_list;
   }
 
-  for (auto &event :event_map_) {
+  for (auto &event : event_map_) {
     std::vector<CNodePtr> send_recv_list = event.second;
     if (send_recv_list.size() < 2) {
       MS_LOG(ERROR) << "Event map error, event id:" << event.first << " list size  " << send_recv_list.size();
@@ -399,8 +399,8 @@ bool SomasTensorMemAssigner::InitBasicInfo(const session::KernelGraph *graph) {
     auto &dst_somas_node = nodes_map_[send_recv_list[1].get()];
     auto output_tensor_index = tensor_index;
     tensor_index++;
-    SomasTensorPtr tensor =
-      std::make_shared<SomasTensor>(output_tensor_index, src_somas_node, src_somas_node->GetStream(), 0, 0, false, true);
+    SomasTensorPtr tensor = std::make_shared<SomasTensor>(output_tensor_index, src_somas_node,
+                                                          src_somas_node->GetStream(), 0, 0, false, true);
     tensor->lifetime_.start_ = src_somas_node->GetId();
     tensor->lifetime_.end_ = dst_somas_node->GetId();
     tensor->type_ = kEventVirtualOutput;
@@ -558,14 +558,14 @@ bool SomasTensorMemAssigner::UnReuseNodeProcess(const session::KernelGraph *grap
   //  vector<string> full_name_list = {"Default/AllReduce-op6318", "Default/AllReduce-op6723"};  --- Pass
   //  vector<string> full_name_list = {"Default/AllReduce-op6723"}; --- Failed
   //  vector<string> full_name_list = {"Default/AllReduce-op6318"};  --- Pass
-  //vector<string> full_name_list = {"Default/AllReduce-op6318"};
+  // vector<string> full_name_list = {"Default/AllReduce-op6318"};
   vector<string> full_name_list = {};
-/* 
-  for(auto t : tensors_list_) {
-    t->lifelong_value_ = 1;
-    t->lifelong_ = true;
-  }
-*/
+  /*
+    for(auto t : tensors_list_) {
+      t->lifelong_value_ = 1;
+      t->lifelong_ = true;
+    }
+  */
 
   bool input_not_reuse = false;
   bool output_not_reuse = false;
@@ -597,26 +597,27 @@ bool SomasTensorMemAssigner::UnReuseNodeProcess(const session::KernelGraph *grap
         for (auto &output : outputs) {
           if (index >= start && index < end) {
             output->semi_lifelong_start_ = true;
-//            MS_LOG(INFO) << "Set lifelong to " << kernel->fullname_with_scope() << "'s output " << index
-//                         << " start: " << start << " end: " << end;
+            //            MS_LOG(INFO) << "Set lifelong to " << kernel->fullname_with_scope() << "'s output " << index
+            //                         << " start: " << start << " end: " << end;
           }
-//          if (index == 1) {
-//            auto src_node = nodes_list_[0];
-//            output->lifetime_.start_ = src_node->GetId();
-//            output->GetSourceNode() = src_node;
-//            output->source_stream_ = src_node->GetStream();
-//            src_node->tensors_.insert(output);
-//            src_node->output_tensors.push_back(output);
-//
-//            auto dst_node = nodes_list_[output->lifetime_.end_];
-//            output->lifetime_.end_ = dst_node->GetId();
-//            output->destinations_.insert(dst_node);
-//            output->destinationStreams_.insert(dst_node->GetStream());
-//            dst_node->input_tensors.push_back(output);
-//            dst_node->ancestor_nodes_.insert(src_node);
-//            MS_LOG(INFO) << "Set lifelong to " << kernel->fullname_with_scope() << "'s output " << index
-//                         << " lifetime_ start: " << output->lifetime_.start_ << " lifetime_ end: " << output->lifetime_.end_;
-//          }
+          //          if (index == 1) {
+          //            auto src_node = nodes_list_[0];
+          //            output->lifetime_.start_ = src_node->GetId();
+          //            output->GetSourceNode() = src_node;
+          //            output->source_stream_ = src_node->GetStream();
+          //            src_node->tensors_.insert(output);
+          //            src_node->output_tensors.push_back(output);
+          //
+          //            auto dst_node = nodes_list_[output->lifetime_.end_];
+          //            output->lifetime_.end_ = dst_node->GetId();
+          //            output->destinations_.insert(dst_node);
+          //            output->destinationStreams_.insert(dst_node->GetStream());
+          //            dst_node->input_tensors.push_back(output);
+          //            dst_node->ancestor_nodes_.insert(src_node);
+          //            MS_LOG(INFO) << "Set lifelong to " << kernel->fullname_with_scope() << "'s output " << index
+          //                         << " lifetime_ start: " << output->lifetime_.start_ << " lifetime_ end: " <<
+          //                         output->lifetime_.end_;
+          //          }
           index++;
         }
       }
@@ -637,102 +638,99 @@ bool SomasTensorMemAssigner::UnReuseNodeProcess(const session::KernelGraph *grap
   return true;
 }
 
-bool SomasTensorMemAssigner::Assign() {	
+bool SomasTensorMemAssigner::Assign() {
   // Ref Node Preprocessing
   MS_LOG(INFO) << "Start Solving Preprocessing for Ref Node";
-	
-  for(auto ref_node_list : ref_node_constraints_){
-	// Keep all constraints for first tensor in list
-	size_t tid_0 = ref_node_list[0];
-	for(SomasTensorPtr tensor : tensors_list_){
-		if((*cannot_reuse_) (tid_0, tensor->GetId()) == 1) continue;
-		for(size_t tid : ref_node_list){
-			if((*cannot_reuse_) (tid, tensor->GetId()) == 1){
-				(*cannot_reuse_) (tid_0, tensor->GetId()) = 1;
-				(*cannot_reuse_) (tensor->GetId(), tid_0) = 1;
-				break;
-			}						
-		}
-	}
-		
-	// Set rest to size 0, so that solver ignores them
-   for(size_t i = 1; i < ref_node_list.size(); ++i){
-		tensors_map_[ref_node_list[i]]->size_ = 0;
-   }
+
+  for (auto ref_node_list : ref_node_constraints_) {
+    // Keep all constraints for first tensor in list
+    size_t tid_0 = ref_node_list[0];
+    for (SomasTensorPtr tensor : tensors_list_) {
+      if ((*cannot_reuse_)(tid_0, tensor->GetId()) == 1) continue;
+      for (size_t tid : ref_node_list) {
+        if ((*cannot_reuse_)(tid, tensor->GetId()) == 1) {
+          (*cannot_reuse_)(tid_0, tensor->GetId()) = 1;
+          (*cannot_reuse_)(tensor->GetId(), tid_0) = 1;
+          break;
+        }
+      }
+    }
+
+    // Set rest to size 0, so that solver ignores them
+    for (size_t i = 1; i < ref_node_list.size(); ++i) {
+      tensors_map_[ref_node_list[i]]->size_ = 0;
+    }
   }
-	
+
   MS_LOG(INFO) << "End Solving Preprocessing for Ref Node";
-	
+
   // Ref Overlap Preprocessing
   MS_LOG(INFO) << "Start Solving Preprocessing for Ref Overlap";
-	
-  // In ConflictComputing(), by use of ref_overlap_ flag, each tensor in a ref_overlap_list has all entries 1 in cannot_reuse_ array 
-  // Here, we allow reuse only among tensors in same list
-	
-  for(auto ref_overlap_list : ref_overlap_constraints_){
-	for(size_t tid_1 : ref_overlap_list){
-		for(size_t tid_2 : ref_overlap_list){
-			(*cannot_reuse_) (tid_1, tid_2) = 0;
-			(*cannot_reuse_) (tid_2, tid_1) = 0;
-		}
-	}
+
+  // In ConflictComputing(), by use of ref_overlap_ flag, each tensor in a ref_overlap_list has all entries 1 in
+  // cannot_reuse_ array Here, we allow reuse only among tensors in same list
+
+  for (auto ref_overlap_list : ref_overlap_constraints_) {
+    for (size_t tid_1 : ref_overlap_list) {
+      for (size_t tid_2 : ref_overlap_list) {
+        (*cannot_reuse_)(tid_1, tid_2) = 0;
+        (*cannot_reuse_)(tid_2, tid_1) = 0;
+      }
+    }
   }
-	
+
   MS_LOG(INFO) << "End Solving Preprocessing for Ref Overlap";
-  
-  
+
   // Compute number of constraints for each tensor
-  for(SomasTensorPtr tensor1 : tensors_list_){
-	size_t count_constraints = 0;
-	for(SomasTensorPtr tensor2 : tensors_list_){
-		if((*cannot_reuse_) (tensor1->GetId(), tensor2->GetId()) == 1){
-			count_constraints++;
-		}
-	}
-	tensor1->num_constraints_ = count_constraints;
+  for (SomasTensorPtr tensor1 : tensors_list_) {
+    size_t count_constraints = 0;
+    for (SomasTensorPtr tensor2 : tensors_list_) {
+      if ((*cannot_reuse_)(tensor1->GetId(), tensor2->GetId()) == 1) {
+        count_constraints++;
+      }
+    }
+    tensor1->num_constraints_ = count_constraints;
   }
-  
-  
+
   // Solver info -- moved here because we set sizes to zero in ref node preprocessing (was before in GetSomasTensors())
-    MS_LOG(INFO) << "Start Loop to create solver info";
+  MS_LOG(INFO) << "Start Loop to create solver info";
   for (SomasTensorPtr tensor : tensors_list_) {
     if (nullptr != tensor->GetSolverTensorDesc()) {
       SomasSolverTensorDesc *pSolverTensor = tensor->GetSolverTensorDesc();
       solver_tensor_desc_list_.insert(std::pair<size_t, SomasSolverTensorDesc *>(pSolverTensor->index_, pSolverTensor));
     }
   }
-    MS_LOG(INFO) << "End Loop to create solver info";
-
+  MS_LOG(INFO) << "End Loop to create solver info";
 
   MS_LOG(INFO) << "\nStart Solving";
-  if(solver_tensor_desc_list_.empty()) {
+  if (solver_tensor_desc_list_.empty()) {
     MS_LOG(INFO) << "solver_tensor_desc_list is empty.";
     return true;
   }
-  
+
   somas_solver_ = std::make_shared<SomasSolver>();
   bool bVerifySolution = false;
   somas_solver_->Solving(NULL, &solver_tensor_desc_list_, cannot_reuse_, contiguous_tensors_list_, bVerifySolution);
 
   MS_LOG(INFO) << "\nEnd Solving";
-	
+
   // Update solver_tensor_desc offset to tensors list
   for (auto &tensor : tensors_list_) {
     tensor->SetOffset();
   }
-	
+
   // Ref Node Postprocessing
   MS_LOG(INFO) << "\nStart Solving Postprocessing for Ref Node";
-	
+
   // Set offset for rest of ref node list (ignored by solver due to ref node preprocessing)
-  for(auto ref_node_list : ref_node_constraints_){
-	for(size_t i = 1; i < ref_node_list.size(); ++i){
-		tensors_map_[ref_node_list[i]]->offset_ = tensors_map_[ref_node_list[0]]->offset_;
-	}
+  for (auto ref_node_list : ref_node_constraints_) {
+    for (size_t i = 1; i < ref_node_list.size(); ++i) {
+      tensors_map_[ref_node_list[i]]->offset_ = tensors_map_[ref_node_list[0]]->offset_;
+    }
   }
-	
+
   MS_LOG(INFO) << "\nEnd Solving Postprocessing for Ref Node";
-	
+
   // Set mem_offset_ value by solver result
   mem_offset_ = static_cast<size_t>(somas_solver_->GetMaxOffset());
 
@@ -744,28 +742,25 @@ bool SomasTensorMemAssigner::Assign() {
 
 void SomasTensorMemAssigner::PreprocessingConflicts() {
   // Compute ancestor streams
-  for (SomasStreamPtr stream : streams_list_)
-    stream->ComputeAncestorStreams();
-	
+  for (SomasStreamPtr stream : streams_list_) stream->ComputeAncestorStreams();
+
   // Preset ancestor streams for node
-  for (SomasNodePtr node : nodes_list_)
-    node->PresetAncestorStreams(streams_list_);
+  for (SomasNodePtr node : nodes_list_) node->PresetAncestorStreams(streams_list_);
 
   // Compute ancestor nodes : needs to be executed in topological order
   std::sort(nodes_list_.begin(), nodes_list_.end(), this->NodeSort);
-  for (SomasNodePtr node : nodes_list_)
-    node->ComputeAncestorNodes();
+  for (SomasNodePtr node : nodes_list_) node->ComputeAncestorNodes();
 
   // Compute MaxDestinationId for between-stream tensors
   for (SomasTensorPtr tensor : tensors_list_)
-    if (tensor->IsBetweenStreams()) 
-		tensor->ComputeMaxDestinationId();
+    if (tensor->IsBetweenStreams()) tensor->ComputeMaxDestinationId();
 
   // Preprocessing for stream groups
   for (auto group : streams_groups_) {
     vector<SomasStreamPtr> previous_streams;
     for (int64_t stream_id : group) {
-      auto it = std::find_if(streams_list_.begin(), streams_list_.end(), [stream_id](SomasStreamPtr &stream) { return stream->GetId() == stream_id; });
+      auto it = std::find_if(streams_list_.begin(), streams_list_.end(),
+                             [stream_id](SomasStreamPtr &stream) { return stream->GetId() == stream_id; });
       if (it != streams_list_.end()) {
         for (SomasStreamPtr stream : previous_streams) {
           (*it)->ancestor_streams_group_.insert(stream);
@@ -774,27 +769,28 @@ void SomasTensorMemAssigner::PreprocessingConflicts() {
       }
     }
   }
-  
+
   // Atomic: fix any issues on saved lifetimes of tensors
-  for (SomasTensorPtr tensor : tensors_list_){
+  for (SomasTensorPtr tensor : tensors_list_) {
     MS_EXCEPTION_IF_NULL(tensor);
-    if(tensor->IsGap()) continue;
-    for (SomasNodePtr node : tensor->destinations_){
+    if (tensor->IsGap()) continue;
+    for (SomasNodePtr node : tensor->destinations_) {
       MS_EXCEPTION_IF_NULL(node);
       MS_EXCEPTION_IF_NULL(tensor->GetSourceNode());
-        if(tensor->GetSourceNode()->GetId() > node->GetId()){
-            tensor->lifetime_.start_ = node->GetId();
-        }
+      if (tensor->GetSourceNode()->GetId() > node->GetId()) {
+        tensor->lifetime_.start_ = node->GetId();
+      }
     }
     MS_EXCEPTION_IF_NULL(tensor->GetSourceNode());
-    if(tensor->GetSourceNode()->GetId() > tensor->lifetime_.end_){
-        tensor->lifetime_.end_ = tensor->GetSourceNode()->GetId();
+    if (tensor->GetSourceNode()->GetId() > tensor->lifetime_.end_) {
+      tensor->lifetime_.end_ = tensor->GetSourceNode()->GetId();
     }
   }
-  
 }
 
-bool SomasTensorMemAssigner::NodeSort(SomasNodePtr node1, SomasNodePtr node2) { return (node1->GetId() < node2->GetId()); }
+bool SomasTensorMemAssigner::NodeSort(SomasNodePtr node1, SomasNodePtr node2) {
+  return (node1->GetId() < node2->GetId());
+}
 
 static bool lifetime_overlap(lifetime_t lifetime1, lifetime_t lifetime2) {
   size_t start1 = std::min(lifetime1.start_, lifetime1.end_);
@@ -806,8 +802,7 @@ static bool lifetime_overlap(lifetime_t lifetime1, lifetime_t lifetime2) {
 
 static bool subset(std::set<SomasStreamPtr> stream_set_1, std::set<SomasStreamPtr> stream_set_2) {
   for (SomasStreamPtr stream : stream_set_1)
-    if (stream_set_2.count(stream) == 0) 
-	  return false;
+    if (stream_set_2.count(stream) == 0) return false;
   return true;
 }
 
@@ -817,14 +812,16 @@ static void erase_set(std::set<SomasStreamPtr> *stream_set, std::set<SomasStream
   }
 }
 
-static bool valid_subset(std::set<SomasStreamPtr> dest_streams, std::set<SomasStreamPtr> ancestors_and_self, SomasTensorPtr ancestor_tensor, SomasTensorPtr tensor) {
+static bool valid_subset(std::set<SomasStreamPtr> dest_streams, std::set<SomasStreamPtr> ancestors_and_self,
+                         SomasTensorPtr ancestor_tensor, SomasTensorPtr tensor) {
   for (SomasStreamPtr stream : dest_streams) {
     if (ancestors_and_self.count(stream) == 0) {
       return false;
     }
     if (stream != tensor->GetSourceStream()) {
       if (tensor->GetSourceStream()->ancestor_streams_group_.count(stream) == 0 &&
-          ancestor_tensor->max_destination_id_[stream] > tensor->GetSourceNode()->anc_stream_max_order_[stream->GetId()]) {
+          ancestor_tensor->max_destination_id_[stream] >
+            tensor->GetSourceNode()->anc_stream_max_order_[stream->GetId()]) {
         return false;
       }
     } else {  // stream == tensor->GetSourceStream()
@@ -837,162 +834,162 @@ static bool valid_subset(std::set<SomasStreamPtr> dest_streams, std::set<SomasSt
 }
 
 void SomasTensorMemAssigner::ComputeConflictPairs() {
-	
-	MS_LOG(INFO) << "Start Preprocessing Conflicts";	
-	PreprocessingConflicts();
-	MS_LOG(INFO) << "End Preprocessing Conflicts";	
-	
-	MS_LOG(INFO) << "Start Array Initialization";	
-	cannot_reuse_ = new Array(tensors_list_.back()->GetId() + 1, tensors_list_.back()->GetId() + 1);	// array size is (max_id + 1) x (max_id + 1)
-	MS_LOG(INFO) << "End Array Initialization";	
-	
-	MS_LOG(INFO) << "Start Conflict Computing";	
-	
-	size_t count_reuse = 0;
-		
-	// Loop for ancestor stream groups reuse
-	for(SomasStreamPtr stream : streams_list_){
-		std::set<SomasStreamPtr> ancestors = stream->ancestor_streams_group_;
-		
-		std::set<SomasStreamPtr> ancestors_and_self = ancestors;
-		ancestors_and_self.insert(stream);
-		
-		for(SomasStreamPtr ancestor_stream : ancestors){
-			for(SomasTensorPtr ancestor_tensor : ancestor_stream->tensors_){ 
-				if (ancestor_tensor->GetSize() == 0) continue;
-		        if (ancestor_tensor->IsLifelong()) continue;
-				if (ancestor_tensor->IsSemiLifelongEnd()) continue; 
-				if (ancestor_tensor->IsRefOverlap()) continue; 
+  MS_LOG(INFO) << "Start Preprocessing Conflicts";
+  PreprocessingConflicts();
+  MS_LOG(INFO) << "End Preprocessing Conflicts";
 
-				if( !ancestor_tensor->IsBetweenStreams() || subset(ancestor_tensor->destinationStreams_, ancestors)){
-					for(SomasTensorPtr tensor : stream->tensors_){
-						if (tensor->IsGap()) continue;
-						if (tensor->GetSize() == 0) continue;
-				        if (tensor->IsLifelong()) continue;
-						if (tensor->IsSemiLifelongStart()) continue;
-						if (tensor->IsRefOverlap()) continue;
+  MS_LOG(INFO) << "Start Array Initialization";
+  cannot_reuse_ = new Array(tensors_list_.back()->GetId() + 1,
+                            tensors_list_.back()->GetId() + 1);  // array size is (max_id + 1) x (max_id + 1)
+  MS_LOG(INFO) << "End Array Initialization";
 
-						(*cannot_reuse_) (ancestor_tensor->GetId(), tensor->GetId()) = 0;
-                        (*cannot_reuse_) (tensor->GetId(), ancestor_tensor->GetId()) = 0;
-                        count_reuse++;
-					}
-				}
-				else{ 
-					for(SomasTensorPtr tensor : stream->tensors_){
-						if(subset(ancestor_tensor->destinationStreams_, ancestors_and_self) && 
-						   ancestor_tensor->max_destination_id_[tensor->GetSourceStream()] < tensor->lifetime_.start_
-						 ){
-							if (tensor->IsGap()) continue;
-        	                if (tensor->GetSize() == 0) continue;
-	                        if (tensor->IsLifelong()) continue;
-							if (tensor->IsSemiLifelongStart()) continue;
-							if (tensor->IsRefOverlap()) continue;
+  MS_LOG(INFO) << "Start Conflict Computing";
 
-							(*cannot_reuse_) (ancestor_tensor->GetId(), tensor->GetId()) = 0;
- 	                        (*cannot_reuse_) (tensor->GetId(), ancestor_tensor->GetId()) = 0;
-        	                count_reuse++;
-						}
-					}
-				}
-			}
-		}
-	}	
-	
-	// Loop for ancestor streams (no groups)
-	for(SomasStreamPtr stream : streams_list_){
-        std::set<SomasStreamPtr> ancestors_no_groups = stream->ancestor_streams_;
-		erase_set(&ancestors_no_groups, stream->ancestor_streams_group_);
+  size_t count_reuse = 0;
 
-        for(SomasStreamPtr ancestor_stream : ancestors_no_groups){
-            for(SomasTensorPtr ancestor_tensor : ancestor_stream->tensors_){
-                if (ancestor_tensor->GetSize() == 0) continue;
-                if (ancestor_tensor->IsLifelong()) continue;
-				if (ancestor_tensor->IsSemiLifelongEnd()) continue;
-				if (ancestor_tensor->IsRefOverlap()) continue;
-				
-                if( !ancestor_tensor->IsBetweenStreams() ){
-                    for(SomasTensorPtr tensor : stream->tensors_){
-                        if (tensor->IsGap()) continue;
-                        if (tensor->GetSize() == 0) continue;
-                        if (tensor->IsLifelong()) continue;
-						if (tensor->IsSemiLifelongStart()) continue;
-						if (tensor->IsRefOverlap()) continue;
-						
-						size_t max_ancestor_order = tensor->GetSourceNode()->anc_stream_max_order_[ancestor_stream->GetId()];
-						
-						if(ancestor_tensor->lifetime_.end_ <= max_ancestor_order){
-							(*cannot_reuse_) (ancestor_tensor->GetId(), tensor->GetId()) = 0;
-							(*cannot_reuse_) (tensor->GetId(), ancestor_tensor->GetId()) = 0;
-							count_reuse++;
-						}
-                    }
-                }
-                else{	// ancestor tensor goes to another stream (might go to same stream also)
-					std::set<SomasStreamPtr> dest_streams = ancestor_tensor->destinationStreams_;
-                    std::set<SomasStreamPtr> ancestors = stream->ancestor_streams_;
+  // Loop for ancestor stream groups reuse
+  for (SomasStreamPtr stream : streams_list_) {
+    std::set<SomasStreamPtr> ancestors = stream->ancestor_streams_group_;
 
-                    std::set<SomasStreamPtr> ancestors_and_self = ancestors;
-					ancestors_and_self.insert(stream);
+    std::set<SomasStreamPtr> ancestors_and_self = ancestors;
+    ancestors_and_self.insert(stream);
 
-					for(SomasTensorPtr tensor : stream->tensors_){
-						if (tensor->IsGap()) continue;
-						if (tensor->GetSize() == 0) continue;
-						if (tensor->IsLifelong()) continue;
-						if (tensor->IsSemiLifelongStart()) continue; 
-						if (tensor->IsRefOverlap()) continue;
+    for (SomasStreamPtr ancestor_stream : ancestors) {
+      for (SomasTensorPtr ancestor_tensor : ancestor_stream->tensors_) {
+        if (ancestor_tensor->GetSize() == 0) continue;
+        if (ancestor_tensor->IsLifelong()) continue;
+        if (ancestor_tensor->IsSemiLifelongEnd()) continue;
+        if (ancestor_tensor->IsRefOverlap()) continue;
 
-						if(valid_subset(dest_streams, ancestors_and_self, ancestor_tensor, tensor)){
-							(*cannot_reuse_) (ancestor_tensor->GetId(), tensor->GetId()) = 0;
-							(*cannot_reuse_) (tensor->GetId(), ancestor_tensor->GetId()) = 0;
-							count_reuse++;
-                        }      
-                    }
-                }                          
+        if (!ancestor_tensor->IsBetweenStreams() || subset(ancestor_tensor->destinationStreams_, ancestors)) {
+          for (SomasTensorPtr tensor : stream->tensors_) {
+            if (tensor->IsGap()) continue;
+            if (tensor->GetSize() == 0) continue;
+            if (tensor->IsLifelong()) continue;
+            if (tensor->IsSemiLifelongStart()) continue;
+            if (tensor->IsRefOverlap()) continue;
+
+            (*cannot_reuse_)(ancestor_tensor->GetId(), tensor->GetId()) = 0;
+            (*cannot_reuse_)(tensor->GetId(), ancestor_tensor->GetId()) = 0;
+            count_reuse++;
+          }
+        } else {
+          for (SomasTensorPtr tensor : stream->tensors_) {
+            if (subset(ancestor_tensor->destinationStreams_, ancestors_and_self) &&
+                ancestor_tensor->max_destination_id_[tensor->GetSourceStream()] < tensor->lifetime_.start_) {
+              if (tensor->IsGap()) continue;
+              if (tensor->GetSize() == 0) continue;
+              if (tensor->IsLifelong()) continue;
+              if (tensor->IsSemiLifelongStart()) continue;
+              if (tensor->IsRefOverlap()) continue;
+
+              (*cannot_reuse_)(ancestor_tensor->GetId(), tensor->GetId()) = 0;
+              (*cannot_reuse_)(tensor->GetId(), ancestor_tensor->GetId()) = 0;
+              count_reuse++;
             }
+          }
         }
+      }
     }
-	
-	// Loop for same stream
-	for(SomasStreamPtr stream : streams_list_){
-		for(SomasTensorPtr tensor1: stream->tensors_){
-			if(tensor1->GetSize() == 0) continue;
-            if(tensor1->IsLifelong()) continue;
-			if(tensor1->IsRefOverlap()) continue;
-			
-			for(SomasTensorPtr tensor2 : stream->tensors_){
-				if(tensor2->GetId() >= tensor1->GetId()) break; // keep only when tensors kept sorted in tensors-vector of each stream, otherwise remove
+  }
 
-        	    if(tensor2->GetSize() == 0) continue;
-				if(tensor2->IsLifelong()) continue;
-				if(tensor2->IsRefOverlap()) continue;
-	
-                // Between streams extra safety
-                if(tensor1->IsBetweenStreams() && tensor2->IsBetweenStreams()) continue;
+  // Loop for ancestor streams (no groups)
+  for (SomasStreamPtr stream : streams_list_) {
+    std::set<SomasStreamPtr> ancestors_no_groups = stream->ancestor_streams_;
+    erase_set(&ancestors_no_groups, stream->ancestor_streams_group_);
 
-				// Check lifetime overlap
-                lifetime_t lifetime1 = tensor1->lifetime_;
-				lifetime_t lifetime2 = tensor2->lifetime_;
-                        	
-				if (!lifetime_overlap(lifetime1, lifetime2)){
-					// Between-streams extra safety
-					if(tensor1->IsBetweenStreams() && lifetime1.end_ < lifetime2.start_) continue;
-					if(tensor2->IsBetweenStreams() && lifetime2.end_ < lifetime1.start_) continue;
-					
-					// Semi-lifelong extra safety
-					if(lifetime1.end_ < lifetime2.start_ && (tensor2->IsSemiLifelongStart() || tensor1->IsSemiLifelongEnd())) continue;
-					if(lifetime2.end_ < lifetime1.start_ && (tensor1->IsSemiLifelongStart() || tensor2->IsSemiLifelongEnd())) continue;
-					
-					// If arrived here, allow reuse
-					(*cannot_reuse_) (tensor2->GetId(), tensor1->GetId()) = 0;
-					(*cannot_reuse_) (tensor1->GetId(), tensor2->GetId()) = 0;
-					count_reuse++;
-                }
-			}
-		}
-	}
+    for (SomasStreamPtr ancestor_stream : ancestors_no_groups) {
+      for (SomasTensorPtr ancestor_tensor : ancestor_stream->tensors_) {
+        if (ancestor_tensor->GetSize() == 0) continue;
+        if (ancestor_tensor->IsLifelong()) continue;
+        if (ancestor_tensor->IsSemiLifelongEnd()) continue;
+        if (ancestor_tensor->IsRefOverlap()) continue;
 
-	MS_LOG(INFO) << "End Conflict Computing";	
-	MS_LOG(INFO) << "Found " << count_reuse << " tensor pairs of allowed reusability";
+        if (!ancestor_tensor->IsBetweenStreams()) {
+          for (SomasTensorPtr tensor : stream->tensors_) {
+            if (tensor->IsGap()) continue;
+            if (tensor->GetSize() == 0) continue;
+            if (tensor->IsLifelong()) continue;
+            if (tensor->IsSemiLifelongStart()) continue;
+            if (tensor->IsRefOverlap()) continue;
+
+            size_t max_ancestor_order = tensor->GetSourceNode()->anc_stream_max_order_[ancestor_stream->GetId()];
+
+            if (ancestor_tensor->lifetime_.end_ <= max_ancestor_order) {
+              (*cannot_reuse_)(ancestor_tensor->GetId(), tensor->GetId()) = 0;
+              (*cannot_reuse_)(tensor->GetId(), ancestor_tensor->GetId()) = 0;
+              count_reuse++;
+            }
+          }
+        } else {  // ancestor tensor goes to another stream (might go to same stream also)
+          std::set<SomasStreamPtr> dest_streams = ancestor_tensor->destinationStreams_;
+          std::set<SomasStreamPtr> ancestors = stream->ancestor_streams_;
+
+          std::set<SomasStreamPtr> ancestors_and_self = ancestors;
+          ancestors_and_self.insert(stream);
+
+          for (SomasTensorPtr tensor : stream->tensors_) {
+            if (tensor->IsGap()) continue;
+            if (tensor->GetSize() == 0) continue;
+            if (tensor->IsLifelong()) continue;
+            if (tensor->IsSemiLifelongStart()) continue;
+            if (tensor->IsRefOverlap()) continue;
+
+            if (valid_subset(dest_streams, ancestors_and_self, ancestor_tensor, tensor)) {
+              (*cannot_reuse_)(ancestor_tensor->GetId(), tensor->GetId()) = 0;
+              (*cannot_reuse_)(tensor->GetId(), ancestor_tensor->GetId()) = 0;
+              count_reuse++;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // Loop for same stream
+  for (SomasStreamPtr stream : streams_list_) {
+    for (SomasTensorPtr tensor1 : stream->tensors_) {
+      if (tensor1->GetSize() == 0) continue;
+      if (tensor1->IsLifelong()) continue;
+      if (tensor1->IsRefOverlap()) continue;
+
+      for (SomasTensorPtr tensor2 : stream->tensors_) {
+        if (tensor2->GetId() >= tensor1->GetId())
+          break;  // keep only when tensors kept sorted in tensors-vector of each stream, otherwise remove
+
+        if (tensor2->GetSize() == 0) continue;
+        if (tensor2->IsLifelong()) continue;
+        if (tensor2->IsRefOverlap()) continue;
+
+        // Between streams extra safety
+        if (tensor1->IsBetweenStreams() && tensor2->IsBetweenStreams()) continue;
+
+        // Check lifetime overlap
+        lifetime_t lifetime1 = tensor1->lifetime_;
+        lifetime_t lifetime2 = tensor2->lifetime_;
+
+        if (!lifetime_overlap(lifetime1, lifetime2)) {
+          // Between-streams extra safety
+          if (tensor1->IsBetweenStreams() && lifetime1.end_ < lifetime2.start_) continue;
+          if (tensor2->IsBetweenStreams() && lifetime2.end_ < lifetime1.start_) continue;
+
+          // Semi-lifelong extra safety
+          if (lifetime1.end_ < lifetime2.start_ && (tensor2->IsSemiLifelongStart() || tensor1->IsSemiLifelongEnd()))
+            continue;
+          if (lifetime2.end_ < lifetime1.start_ && (tensor1->IsSemiLifelongStart() || tensor2->IsSemiLifelongEnd()))
+            continue;
+
+          // If arrived here, allow reuse
+          (*cannot_reuse_)(tensor2->GetId(), tensor1->GetId()) = 0;
+          (*cannot_reuse_)(tensor1->GetId(), tensor2->GetId()) = 0;
+          count_reuse++;
+        }
+      }
+    }
+  }
+
+  MS_LOG(INFO) << "End Conflict Computing";
+  MS_LOG(INFO) << "Found " << count_reuse << " tensor pairs of allowed reusability";
 }
 
 uint8_t *SomasTensorMemAssigner::GetNodeOutputPtr(const AnfNodePtr &node, size_t index) const {
@@ -1163,8 +1160,8 @@ void SomasTensorMemAssigner::DumpOfflineIR(const string filename) {
           << ", srcstm=" << tensor->GetSourceStream()->GetId() << ", dst=nc"
           << ", dststm=nc"
           << ", workspace=0, size=" << tensor->GetSize() << ", lifelong=" << tensor->lifelong_
-          << ", tid=" << tensor->GetId() << ", start=" << tensor->lifetime_.start_
-          << ", end=" << tensor->lifetime_.end_ << std::endl;
+          << ", tid=" << tensor->GetId() << ", start=" << tensor->lifetime_.start_ << ", end=" << tensor->lifetime_.end_
+          << std::endl;
     } else {
       for (SomasNodePtr DestNode : tensor->destinations_) {
         ofs << "Somas EDGE src=n" << tensor->GetSourceNode()->GetId()
@@ -1246,9 +1243,8 @@ void SomasTensorMemAssigner::DumpSomasModelIR(const string filename) {
         << "#" << tensor->GetSize() << "S"
         << "\t"
         << "#" << tensor->GetRealSize() << "S"
-        << "\t$" << tensor->lifetime_.start_ << "N\t$" << tensor->lifetime_.end_ << "N\t"
-        << tensor->IsWorkspace() << "w\t" << tensor->IsOutput() << "o\t" << tensor->between_streams_ << "bt\t"
-        << tensor->gap_ << "g\t"
+        << "\t$" << tensor->lifetime_.start_ << "N\t$" << tensor->lifetime_.end_ << "N\t" << tensor->IsWorkspace()
+        << "w\t" << tensor->IsOutput() << "o\t" << tensor->between_streams_ << "bt\t" << tensor->gap_ << "g\t"
         << "\tdstNode[";
     for (auto &node : tensor->destinations_) {
       ofs << "$" << node->GetId() << "N ";
@@ -1370,9 +1366,10 @@ void SomasTensorMemAssigner::DumpSomasMemoryIR(const string filename) {
       std::string split_name = GetSplitName(scope_name);
       ofs << tensor->GetOffset() << "\t" << tensor->GetOffset() + tensor->GetSize() << "\t%" << tensor->GetId() << "T"
           << "\t#" << tensor->GetRealSize() << "S"
-          << "\t&" << static_cast<void *>(tensor->GetOffset() + mem_base_addr_)
-          << "\t&" << static_cast<void *>(tensor->GetOffset() + mem_base_addr_ + tensor->GetSize()) << "\t"
-          << static_cast<int>(tensor->type_) << "\t" << split_name << "\tstm" << src_stm_id << "\t" << src_node_id << "\n";
+          << "\t&" << static_cast<void *>(tensor->GetOffset() + mem_base_addr_) << "\t&"
+          << static_cast<void *>(tensor->GetOffset() + mem_base_addr_ + tensor->GetSize()) << "\t"
+          << static_cast<int>(tensor->type_) << "\t" << split_name << "\tstm" << src_stm_id << "\t" << src_node_id
+          << "\n";
     }
   }
 }

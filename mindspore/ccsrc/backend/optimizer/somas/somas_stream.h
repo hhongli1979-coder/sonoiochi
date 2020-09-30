@@ -33,26 +33,26 @@ using SomasTensorPtr = std::shared_ptr<SomasTensor>;
 class SomasStream {
  private:
   const int64_t id_;
-  
+
  public:
   using SomasStreamPtr = std::shared_ptr<SomasStream>;
 
   // Attributes mutated in code
-  vector<SomasTensorPtr> tensors_;  				// vector needed for same-stream loop in ConflictComputing()
+  vector<SomasTensorPtr> tensors_;  // vector needed for same-stream loop in ConflictComputing()
   std::set<SomasStreamPtr> ancestor_streams_;
   std::set<SomasStreamPtr> ancestor_streams_group_;
- 
+
   // Constructors/Destructors
-  explicit SomasStream(int64_t id):id_(id) {  };
+  explicit SomasStream(int64_t id) : id_(id){};
   SomasStream(const SomasStream &) = delete;
   SomasStream &operator=(const SomasStream &) = delete;
   ~SomasStream() {}
 
   // Accessors
-  const int64_t& GetId() const { return id_; }
+  const int64_t &GetId() const { return id_; }
 
   // Ancestor Computing
-  void ComputeAncestorStreams();	// Given "ancestors at distance one" information, compute "ancestors at any distance"
+  void ComputeAncestorStreams();  // Given "ancestors at distance one" information, compute "ancestors at any distance"
 
   // Check if in group ancestor
   bool HasAncestorStreamGroup(SomasStreamPtr stream) { return (this->ancestor_streams_group_.count(stream) > 0); }

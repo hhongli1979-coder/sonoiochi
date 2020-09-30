@@ -22,7 +22,8 @@
 namespace mindspore {
 namespace somas {
 
-SomasTensor::SomasTensor(size_t id, SomasNodePtr source_node, SomasStreamPtr source_stream, size_t real_size, size_t lifelong_value, bool workspace, bool output)
+SomasTensor::SomasTensor(size_t id, SomasNodePtr source_node, SomasStreamPtr source_stream, size_t real_size,
+                         size_t lifelong_value, bool workspace, bool output)
     : id_(id),
       source_node_(source_node),
       source_stream_(source_stream),
@@ -31,42 +32,48 @@ SomasTensor::SomasTensor(size_t id, SomasNodePtr source_node, SomasStreamPtr sou
       workspace_(workspace),
       output_(output),
       offset_(0) {
-	
-    lifelong_ = false;
-    semi_lifelong_start_ = false;
-    semi_lifelong_end_ = false;
+  lifelong_ = false;
+  semi_lifelong_start_ = false;
+  semi_lifelong_end_ = false;
 
-	switch (lifelong_value){
-		case 1: lifelong_ = true; break;
-		case 2: semi_lifelong_start_ = true; break;
-		case 3: semi_lifelong_end_ = true; break;
-		default: break;
-	}
+  switch (lifelong_value) {
+    case 1:
+      lifelong_ = true;
+      break;
+    case 2:
+      semi_lifelong_start_ = true;
+      break;
+    case 3:
+      semi_lifelong_end_ = true;
+      break;
+    default:
+      break;
+  }
 
-    size_ = (real_size > 0) ? (real_size + 512 + 31) / 512 * 512 : 0;
-    solver_tensor_desc_ = new SomasSolverTensorDesc(id_, size_, offset_, false, output);
+  size_ = (real_size > 0) ? (real_size + 512 + 31) / 512 * 512 : 0;
+  solver_tensor_desc_ = new SomasSolverTensorDesc(id_, size_, offset_, false, output);
 
-	ref_overlap_ = false;
-    between_streams_ = false;
-    gap_ = false;
-	num_constraints_ = 0;
+  ref_overlap_ = false;
+  between_streams_ = false;
+  gap_ = false;
+  num_constraints_ = 0;
 }
 
-SomasSolverTensorDesc* SomasTensor::GetSolverTensorDesc() {
-  if (gap_ == true)	// ignore lifelong_ value for gaps given to solver, and pass with real_size_
+SomasSolverTensorDesc *SomasTensor::GetSolverTensorDesc() {
+  if (gap_ == true)  // ignore lifelong_ value for gaps given to solver, and pass with real_size_
     solver_tensor_desc_->Update(id_, real_size_, offset_, false, output_, num_constraints_);
-  else 
+  else
     solver_tensor_desc_->Update(id_, size_, offset_, lifelong_, output_, num_constraints_);
-  
-  if (size_ == 0) // ignore zero-size tensors for solver
+
+  if (size_ == 0)  // ignore zero-size tensors for solver
     return nullptr;
   else
     return solver_tensor_desc_;
 }
 
 bool SomasTensor::SameDestStreams(SomasTensorPtr tensor) {
- std:: set<SomasStreamPtr> thisDestinationStreams = this->destinationStreams_;
- std:: set<SomasStreamPtr> tensorDestinationStreams = tensor->destinationStreams_;
+  std::set<SomasStreamPtr> thisDestinationStreams = this->destinationStreams_;
+  std::set<SomasStreamPtr> tensorDestinationStreams = tensor->destinationStreams_;
 
   thisDestinationStreams.erase(this->GetSourceStream());
   tensorDestinationStreams.erase(tensor->GetSourceStream());
@@ -75,12 +82,10 @@ bool SomasTensor::SameDestStreams(SomasTensorPtr tensor) {
 }
 
 void SomasTensor::ComputeMaxDestinationId() {
-  for (SomasStreamPtr stream : destinationStreams_) 
-	  max_destination_id_[stream] = 0;
+  for (SomasStreamPtr stream : destinationStreams_) max_destination_id_[stream] = 0;
 
   for (SomasNodePtr node : destinations_)
-    if (node->GetId() > max_destination_id_[node->GetStream()]) 
-		max_destination_id_[node->GetStream()] = node->GetId();
+    if (node->GetId() > max_destination_id_[node->GetStream()]) max_destination_id_[node->GetStream()] = node->GetId();
 }
 
 }  // namespace somas

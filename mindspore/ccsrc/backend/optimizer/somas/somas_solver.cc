@@ -22,13 +22,13 @@ namespace mindspore {
 namespace somas {
 
 Status SomasSolver::Solving(std::unordered_map<size_t, SomasSolverTensorDesc *> *pHQtensors,
-                             std::unordered_map<size_t, SomasSolverTensorDesc *>* ptensors, Array *pConstraints,
+                            std::unordered_map<size_t, SomasSolverTensorDesc *> *ptensors, Array *pConstraints,
                             const vector<vector<size_t>> &continuous_v, bool bVerifySolution, bool ball, uint sorting,
                             uint offsetpicking, uint algorithm) {
   Status retval = SUCCESS;
 
   Solver *pSolver = NULL;
-    std::unordered_map<size_t, SomasSolverTensorDesc *>& tensors=*ptensors;
+  std::unordered_map<size_t, SomasSolverTensorDesc *> &tensors = *ptensors;
   try {
     size_t maxIndex = 0;
     std::unordered_map<size_t, SomasSolverTensorDesc *>::iterator max =
@@ -55,16 +55,18 @@ Status SomasSolver::Solving(std::unordered_map<size_t, SomasSolverTensorDesc *> 
         }
         if (NULL == tensors[index2]) {
           MS_LOG(WARNING) << "NULL tensor received in continuous constraint (tensor index " << index2 << ")";
-          Finalize(reinterpret_cast<void*>(pSolver), reinterpret_cast<void*>(pConstraints));
+          Finalize(reinterpret_cast<void *>(pSolver), reinterpret_cast<void *>(pConstraints));
           return FAILED;
         }
 
         (*pConstraints)(index1, index2) = 0;  // if the are continuous, they cannot overlap
         (*pConstraints)(index2, index1) = 2;
         if (tensors[index1]->pright_)
-          MS_LOG(WARNING) << "Warning:tensor " << index1 << " already has a right tensor (id: " << tensors[index1]->pright_->index_;
+          MS_LOG(WARNING) << "Warning:tensor " << index1
+                          << " already has a right tensor (id: " << tensors[index1]->pright_->index_;
         if (tensors[index2]->pleft_)
-          MS_LOG(WARNING) << "Warning:tensor " << index2 << " already has a left tensor (id: " << tensors[index2]->pleft_->index_;
+          MS_LOG(WARNING) << "Warning:tensor " << index2
+                          << " already has a left tensor (id: " << tensors[index2]->pleft_->index_;
 
         tensors[index1]->pright_ = tensors[index2];
         tensors[index2]->pleft_ = tensors[index1];
@@ -90,7 +92,8 @@ Status SomasSolver::Solving(std::unordered_map<size_t, SomasSolverTensorDesc *> 
       if (SUCCESS == (pSolver->Memory_allocation_solver())) {
         max_offset_ = pSolver->GetUpperbound();
         MS_LOG(INFO) << "SomasSolver::Solving SUCCESS";
-        MS_LOG(INFO) << "SomasSolver::Solving RESULT: " << max_offset_ << " (" << max_offset_ / (1024. * 1024. * 1024.) << " GB)";
+        MS_LOG(INFO) << "SomasSolver::Solving RESULT: " << max_offset_ << " (" << max_offset_ / (1024. * 1024. * 1024.)
+                     << " GB)";
       }
 
       Log(tensors, pConstraints, continuous_v);  // uncomment if needed
@@ -108,11 +111,11 @@ Status SomasSolver::Solving(std::unordered_map<size_t, SomasSolverTensorDesc *> 
 
 void SomasSolver::Finalize(void *pSolver, void *pConstraints) {
   if (pSolver) {
-    delete reinterpret_cast<Solver*>(pSolver);
+    delete reinterpret_cast<Solver *>(pSolver);
     // pSolver = NULL;
   }
 }
-void SomasSolver::Log(const unordered_map<size_t, SomasSolverTensorDesc*> &tensors, Array *pConstraints,
+void SomasSolver::Log(const unordered_map<size_t, SomasSolverTensorDesc *> &tensors, Array *pConstraints,
                       const vector<vector<size_t>> &continuous_v) {
   MS_LOG(INFO) << "SomasSolver::Log Writing somas-input.txt..";
   FILE *fi = fopen("somas-input.txt", "w");
@@ -124,7 +127,7 @@ void SomasSolver::Log(const unordered_map<size_t, SomasSolverTensorDesc*> &tenso
     //	 continue;
     for (auto &t2 : tensors) {
       // if(t2.second->blifelong_==1)
-        // continue;
+      // continue;
       size_t idx1 = t1.first;
       size_t idx2 = t2.first;
       if ((idx1 != idx2) && (*pConstraints)(idx1, idx2) == 1) fprintf(fi, "C %zu %zu\n", idx1, idx2);

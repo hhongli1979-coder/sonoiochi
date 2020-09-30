@@ -59,53 +59,52 @@ using SomasStreamPtr = std::shared_ptr<SomasStream>;
 
 class SomasTensor {
  private:
-	const size_t id_;
-    	const SomasNodePtr  source_node_;
-	SomasStreamPtr const source_stream_;
-	const size_t real_size_;
+  const size_t id_;
+  const SomasNodePtr source_node_;
+  SomasStreamPtr const source_stream_;
+  const size_t real_size_;
 
-	SomasSolverTensorDesc *solver_tensor_desc_;
+  SomasSolverTensorDesc *solver_tensor_desc_;
 
  public:
   using SomasTensorPtr = std::shared_ptr<SomasTensor>;
 
   size_t size_;
-  size_t lifelong_value_;		// 0 -> nothing, 1 -> lifelong_, 2 -> semi_lifelong_start_, 3 -> semi_lifelong_end_
+  size_t lifelong_value_;  // 0 -> nothing, 1 -> lifelong_, 2 -> semi_lifelong_start_, 3 -> semi_lifelong_end_
   bool lifelong_;
   bool semi_lifelong_start_;
   bool semi_lifelong_end_;
-  
+
   bool workspace_;
   bool output_;
- 
+
   bool ref_overlap_;
   bool between_streams_;
   bool gap_;
-	
+
   lifetime_t lifetime_;
   TensorType type_;
-  
+
   size_t offset_;
   size_t num_constraints_;
-	
+
   std::set<SomasNodePtr> destinations_;
   std::set<SomasStreamPtr> destinationStreams_;
   unordered_map<SomasStreamPtr, size_t> max_destination_id_;
 
   // Constructors/Destructors
-  explicit SomasTensor(size_t id, SomasNodePtr source_node, SomasStreamPtr source_stream, size_t real_size, size_t lifelong_value = 0, bool workspace = false, bool output = false);
+  explicit SomasTensor(size_t id, SomasNodePtr source_node, SomasStreamPtr source_stream, size_t real_size,
+                       size_t lifelong_value = 0, bool workspace = false, bool output = false);
   SomasTensor(const SomasTensor &) = delete;
   SomasTensor &operator=(const SomasTensor &) = delete;
-  ~SomasTensor() {
-    free(solver_tensor_desc_);
-  }
+  ~SomasTensor() { free(solver_tensor_desc_); }
 
   // Accessors
-  const size_t& GetId() { return id_; }
+  const size_t &GetId() { return id_; }
   SomasNodePtr GetSourceNode() const { return source_node_; }
   SomasStreamPtr GetSourceStream() const { return source_stream_; }
-  const size_t& GetRealSize() { return real_size_; }
-  const size_t& GetSize() { return size_; }
+  const size_t &GetRealSize() { return real_size_; }
+  const size_t &GetSize() { return size_; }
   bool IsLifelong() { return lifelong_; }
   bool IsWorkspace() { return workspace_; }
   bool IsOutput() { return output_; }
@@ -117,8 +116,10 @@ class SomasTensor {
   bool IsGap() { return gap_; }
 
   // Computing functions
-  void SetOffset() { if (size_ != 0) offset_ = solver_tensor_desc_->offset_; }
-  SomasSolverTensorDesc* GetSolverTensorDesc();
+  void SetOffset() {
+    if (size_ != 0) offset_ = solver_tensor_desc_->offset_;
+  }
+  SomasSolverTensorDesc *GetSolverTensorDesc();
   bool SameDestStreams(SomasTensorPtr);
   void ComputeMaxDestinationId();
 };

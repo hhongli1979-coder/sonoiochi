@@ -683,8 +683,8 @@ void KernelRuntime::AssignDynamicMemory(session::KernelGraph *graph) {
 
   if (is_enable_mem_reuse) {
     MS_LOG(INFO) << "Memory Reuse is enable...";
-//    mem_manager_->MallocReusedDynamicMem(graph);
-//    mem_type = kReuseDynamicMem;
+    //    mem_manager_->MallocReusedDynamicMem(graph);
+    //    mem_type = kReuseDynamicMem;
     mem_manager_->MallocSomasDynamicMem(graph);
     mem_type = kDynamicSomasReuse;
   } else {

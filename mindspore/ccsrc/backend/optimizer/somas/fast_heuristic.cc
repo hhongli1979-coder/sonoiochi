@@ -53,8 +53,8 @@ size_t Footprint::Result() {
 }
 bool Footprint::findFirst(stack<Interval> *merged, const BlockTensor &block, size_t *offset) {
   bool bfound = false;
-  std::set<pair<size_t, size_t>, bool (*)(const pair<size_t, size_t> &a, const pair<size_t, size_t> &b)> offsetcandidates(
-    pBranching[m_branching_strategy]);
+  std::set<pair<size_t, size_t>, bool (*)(const pair<size_t, size_t> &a, const pair<size_t, size_t> &b)>
+    offsetcandidates(pBranching[m_branching_strategy]);
   size_t gap = 0;
 
   Interval a;
@@ -100,10 +100,11 @@ void Footprint::Merge(vector<Interval> *interval_v, stack<Interval> *s) {
 
   return;
 }
-void Footprint::ConstrainedBLocks(Array *constraints, const BlockTensor &b1, const BlockTensor &b2, vector<Interval> *oInterval) {
+void Footprint::ConstrainedBLocks(Array *constraints, const BlockTensor &b1, const BlockTensor &b2,
+                                  vector<Interval> *oInterval) {
   // propagate
   size_t acum = m_offset;
-  
+
   for (SomasSolverTensorDesc *p1 = b1.m_pStartTensor; NULL != p1; p1 = p1->pright_) {
     for (SomasSolverTensorDesc *p2 = b2.m_pStartTensor; NULL != p2; p2 = p2->pright_) {
       if ((*constraints)(p1->index_, p2->index_) == 1) {
@@ -159,12 +160,13 @@ void Footprint::addElem(BlockTensor *block, const size_t &offset) {
   addStart(block);
   size_t offset1 = offset;
   SomasSolverTensorDesc *tensor = block->m_pStartTensor;
-  MS_LOG(DEBUG) << "Allocating block: " <<  tensor->index_ << " in offset: " << offset;
+  MS_LOG(DEBUG) << "Allocating block: " << tensor->index_ << " in offset: " << offset;
   pair<uint, size_t> sol_offset;
   sol_offset.first = block->m_currentSol;
   sol_offset.second = offset;
   if (block->offsets.count(sol_offset.first))
-    MS_LOG(WARNING) << "Warning addElem: Offset overwritten at solution " << block->m_currentSol << " for block " << block->m_pStartTensor->index_;
+    MS_LOG(WARNING) << "Warning addElem: Offset overwritten at solution " << block->m_currentSol << " for block "
+                    << block->m_pStartTensor->index_;
   block->offsets.insert(sol_offset);
   while (tensor) {
     tensor->offset_ = offset1;
@@ -174,11 +176,9 @@ void Footprint::addElem(BlockTensor *block, const size_t &offset) {
     tensor = tensor->pright_;
   }
 }
-void Footprint::printStats() {
-  MS_LOG(DEBUG) << "Footprint blocks: " << m_starts.size() << " \toffset: " << m_offset;
-}
-bool FastHeuristic::Eval(//unordered_map<size_t, SomasSolverTensorDesc *> &tensors_m,
-                         vector<BlockTensor> *block_tensors_v, Footprint *pFootprint, Array *pConstraints) {
+void Footprint::printStats() { MS_LOG(DEBUG) << "Footprint blocks: " << m_starts.size() << " \toffset: " << m_offset; }
+bool FastHeuristic::Eval(  // unordered_map<size_t, SomasSolverTensorDesc *> &tensors_m,
+  vector<BlockTensor> *block_tensors_v, Footprint *pFootprint, Array *pConstraints) {
   auto start = std::chrono::system_clock::now();
 
   Footprint *p = pFootprint;
@@ -196,7 +196,8 @@ bool FastHeuristic::Eval(//unordered_map<size_t, SomasSolverTensorDesc *> &tenso
       aux.first = pFootprint->m_solId;
       aux.second = block.m_pStartTensor->offset_;
       if (block.offsets.count(aux.first)) {
-        MS_LOG(WARNING) << "Warning: Offset overwritten at solution " << aux.first << " for block " << block.m_pStartTensor->index_;
+        MS_LOG(WARNING) << "Warning: Offset overwritten at solution " << aux.first << " for block "
+                        << block.m_pStartTensor->index_;
       }
       block.offsets.insert(aux);
       continue;
@@ -219,16 +220,16 @@ bool FastHeuristic::Eval(//unordered_map<size_t, SomasSolverTensorDesc *> &tenso
       // go to the next footprint slot
       if (NULL != p->Next())
         p = p->Next();
-      else if (bpushed == false){  // something went wrong
-        MS_LOG(WARNING) << "Could not allocate memory for tensor: " <<  tensor->index_;
+      else if (bpushed == false) {  // something went wrong
+        MS_LOG(WARNING) << "Could not allocate memory for tensor: " << tensor->index_;
         return false;
       }
     }
   }
 
-  MS_LOG(DEBUG) << "\nElapsed time of Fast Heuristic search: "
-            << std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now() - start).count()
-            << " ms";
+  MS_LOG(DEBUG)
+    << "\nElapsed time of Fast Heuristic search: "
+    << std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now() - start).count() << " ms";
   // start = std::chrono::system_clock::now();
   return true;
 }

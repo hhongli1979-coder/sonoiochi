@@ -28,7 +28,7 @@ namespace mindspore {
 namespace somas {
 class Solver {
  private:
-  std::unordered_map<size_t, SomasSolverTensorDesc*> tensors_;
+  std::unordered_map<size_t, SomasSolverTensorDesc *> tensors_;
   vector<BlockTensor> block_tensors_;
   Array *constraints_;
   size_t upperbound_;
@@ -45,35 +45,36 @@ class Solver {
   uint algorithm_;
 
   size_t FindSolutions();
-  size_t Search(Footprint*);
+  size_t Search(Footprint *);
   void AppendLifelongTensors();
-  void Destroy(Footprint*);
-  
-  std::string sorting[5] = {"only sizes      ", "size & smaller index", "size & smaller constr.", "size & greater index", "size & greater constr."};
-	std::string branching[4] = {"bestfit", "smallest", "largest", "worstfit"};
-	std::string algorithm_type[2] = {"Shared Objects", "Single Object"};
+  void Destroy(Footprint *);
+
+  std::string sorting[5] = {"only sizes      ", "size & smaller index", "size & smaller constr.",
+                            "size & greater index", "size & greater constr."};
+  std::string branching[4] = {"bestfit", "smallest", "largest", "worstfit"};
+  std::string algorithm_type[2] = {"Shared Objects", "Single Object"};
 
  public:
   /// Interface Function: receive parameters, creates the model to solve and then save the result
-  Solver(const std::unordered_map<size_t, SomasSolverTensorDesc*> &tensors, Array *constraints)
+  Solver(const std::unordered_map<size_t, SomasSolverTensorDesc *> &tensors, Array *constraints)
       : tensors_(tensors),
         constraints_(constraints),
         upperbound_(SIZE_MAX),
-		timing_(0),
+        timing_(0),
         lifelongmemory_(0),
-		verify_(false),
+        verify_(false),
         all_(true),
         best_sol_(0),
         sort_strategy_(0),
         branching_strategy_(0),
         sol_count_(0),
         algorithm_(0) {}
-  ~Solver(){}
-  
+  ~Solver() {}
+
   Status Memory_allocation_solver();
   Status Verify();
-  bool Verify(const size_t&);
-  Status Verify(unordered_map<size_t, SomasSolverTensorDesc *>*);
+  bool Verify(const size_t &);
+  Status Verify(unordered_map<size_t, SomasSolverTensorDesc *> *);
   void VerifySolution(const bool verify) { verify_ = verify; }
   void SortTensors();
   void BuildBlocks();
@@ -84,9 +85,9 @@ class Solver {
   void SetOffsetStrategy(uint branching_strategy) { branching_strategy_ = branching_strategy; }
   void SetAlgorithmStrategy(uint algorithm_strategy) { algorithm_ = algorithm_strategy; }
   void SetAllStrategies(bool all) { all_ = all; }
-    const size_t&  GetUpperbound() const {return upperbound_ ;}
+  const size_t &GetUpperbound() const { return upperbound_; }
 };
 }  // namespace somas
 }  // namespace mindspore
 
-#endif // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_HPP_
+#endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_HPP_
