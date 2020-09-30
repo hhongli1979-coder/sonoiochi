@@ -523,7 +523,8 @@ void KernelRuntime::AssignCommunicationNodeInputMem(MemType type, const AnfNodeP
 void KernelRuntime::AssignNodeOutputMem(MemType type, const AnfNodePtr &node, int index) {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(mem_manager_);
-  if (AnfAlgo::IsGetNext(NOT_NULL(node)) && type == kReuseDynamicMem) {
+  if (AnfAlgo::IsGetNext(NOT_NULL(node)) && (type == kReuseDynamicMem || type == kDynamicSomasReuse)) {
+    // todo: remove workaround for somas
     MS_LOG(INFO) << "GetNext disable mem_reuse";
     type = kDynamicMem;
   }
@@ -541,6 +542,17 @@ void KernelRuntime::AssignNodeOutputMem(MemType type, const AnfNodePtr &node, in
     if (not_reuse) {
       type = kDynamicMem;
       MS_LOG(INFO) << "Disable Memory Reuse for " << node->fullname_with_scope() << "'s output.";
+    }
+  }
+
+  vector<string> full_name_list = {};
+
+  auto full_name = node->fullname_with_scope();
+  auto iter = std::find(full_name_list.begin(), full_name_list.end(), full_name);
+  if (iter != full_name_list.end()) {
+    if (type == kDynamicSomasReuse) {
+      MS_LOG(INFO) << "Disable mem_reuse for " << node->fullname_with_scope();
+      type = kDynamicMem;
     }
   }
 
@@ -671,8 +683,10 @@ void KernelRuntime::AssignDynamicMemory(session::KernelGraph *graph) {
 
   if (is_enable_mem_reuse) {
     MS_LOG(INFO) << "Memory Reuse is enable...";
-    mem_manager_->MallocReusedDynamicMem(graph);
-    mem_type = kReuseDynamicMem;
+//    mem_manager_->MallocReusedDynamicMem(graph);
+//    mem_type = kReuseDynamicMem;
+    mem_manager_->MallocSomasDynamicMem(graph);
+    mem_type = kDynamicSomasReuse;
   } else {
     MS_LOG(INFO) << "Memory Reuse is disable...";
   }
