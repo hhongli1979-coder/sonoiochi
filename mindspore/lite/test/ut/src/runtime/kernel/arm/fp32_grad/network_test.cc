@@ -477,7 +477,9 @@ int32_t runNet(mindspore::session::LiteSession *session, const std::string &in, 
   auto inputs = session->GetInputs();
   auto inTensor = inputs.at(0);
   float *data = reinterpret_cast<float *>(inTensor->MutableData());
-
+  auto output = session->GetOutputByTensorName(tensor_name);
+  if (output != nullptr) {
+    float *output_data = reinterpret_cast<float *>(output->MutableData());
   size_t input_size;
   float *in_buf = reinterpret_cast<float *>(lite::ReadFile(in.c_str(), &input_size));
   auto input_data = reinterpret_cast<float *>(in_buf);
@@ -488,10 +490,7 @@ int32_t runNet(mindspore::session::LiteSession *session, const std::string &in, 
   session->RunGraph();
 
   // compare outputs
-  auto output = session->GetOutputByTensorName(tensor_name);
-  if (output != nullptr) {
-    float *output_data = reinterpret_cast<float *>(output->MutableData());
-    if (debug) {
+  if (debug) {
       std::cout << "==============Output===========================" << std::endl;
       for (int i = 0; i < 10; i++) { std::cout << output_data[i] << ", "; }
       std::cout << std::endl;
@@ -507,24 +506,24 @@ TEST_F(NetworkTest, efficient_net) {
   char *buf = nullptr;
   size_t net_size = 0;
 
-  std::string net = "./test_data/nets/effnetb0_fwd_nofuse.ms";
+  std::string net = "./test_data/nets/effnetb0_fwd_fuse.ms";
   ReadFile(net.c_str(), &net_size, &buf);
-  auto model = lite::TrainModel::Import(buf, net_size);
+  auto model = lite::Model::Import(buf, net_size);
   delete[] buf;
   auto context = new lite::Context;
   context->device_type_ = lite::DT_CPU;
   context->cpu_bind_mode_ = lite::NO_BIND;
   context->thread_num_ = 1;
 
-  auto session = session::TrainSession::CreateSession(context);
+  auto session = session::LiteSession::CreateSession(context);
   ASSERT_NE(session, nullptr);
   auto ret = session->CompileGraph(model);
   ASSERT_EQ(lite::RET_OK, ret);
-  session->Eval();
+  //session->Eval();
 
   std::string in = "./test_data/nets/effNet_input_x_1_3_224_224.bin";
   std::string out = "./test_data/nets/effNet_output_y_1_1000.bin";
-  auto res = runNet(session, in, out, "846");
+  auto res = runNet(session, in, out, "486");
   delete session;
   delete context;
   ASSERT_EQ(res, 0);
