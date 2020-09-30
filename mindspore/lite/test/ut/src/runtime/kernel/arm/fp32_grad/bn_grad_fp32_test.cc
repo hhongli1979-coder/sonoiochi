@@ -152,11 +152,11 @@ TEST_F(TestBNGradFp32, BNTtrainFp32) {
   lite::Tensor out_tensor(TypeId::kNumberTypeFloat32, {batch, height, width, channels});
   ASSERT_EQ(out_tensor.MallocData(), 0);
 
-  lite::Tensor run_mean_tensor(TypeId::kNumberTypeFloat32, {1, 1, 1, channels});
-  ASSERT_EQ(run_mean_tensor.MallocData(), 0);
+  lite::Tensor save_scale_tensor(TypeId::kNumberTypeFloat32, {1, 1, 1, channels});
+  ASSERT_EQ(save_scale_tensor.MallocData(), 0);
 
-  lite::Tensor run_var_tensor(TypeId::kNumberTypeFloat32, {1, 1, 1, channels});
-  ASSERT_EQ(run_var_tensor.MallocData(), 0);
+  lite::Tensor save_bias_tensor(TypeId::kNumberTypeFloat32, {1, 1, 1, channels});
+  ASSERT_EQ(save_bias_tensor.MallocData(), 0);
 
   lite::Tensor save_mean_tensor(TypeId::kNumberTypeFloat32, {1, 1, 1, channels});
   ASSERT_EQ(save_mean_tensor.MallocData(), 0);
@@ -164,7 +164,7 @@ TEST_F(TestBNGradFp32, BNTtrainFp32) {
   lite::Tensor save_var_tensor(TypeId::kNumberTypeFloat32, {1, 1, 1, channels});
   ASSERT_EQ(save_var_tensor.MallocData(), 0);
 
-  std::vector<lite::Tensor *> outputs = {&out_tensor, &run_mean_tensor, &run_var_tensor, &save_mean_tensor,
+  std::vector<lite::Tensor *> outputs = {&out_tensor, &save_scale_tensor, &save_bias_tensor, &save_mean_tensor,
                                          &save_var_tensor};
 
   kernel::KernelKey desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_FusedBatchNorm};
@@ -180,18 +180,18 @@ TEST_F(TestBNGradFp32, BNTtrainFp32) {
   kernel_obj->train();
   kernel_obj->Run();
 
-  float *run_mean = reinterpret_cast<float *>(run_mean_tensor.MutableData());
-  float *run_var = reinterpret_cast<float *>(run_var_tensor.MutableData());
+  float *save_mean = reinterpret_cast<float *>(save_mean_tensor.MutableData());
+  float *save_var = reinterpret_cast<float *>(save_var_tensor.MutableData());
   std::cout << "================run_mean==============================\n";
-  for (int i = 0; i < channels; i++) std::cout << run_mean[i] << " ";
+  for (int i = 0; i < channels; i++) std::cout << save_mean[i] << " ";
   std::cout << "\n";
   std::cout << "================run_var==============================\n";
-  for (int i = 0; i < channels; i++) std::cout << run_var[i] << " ";
+  for (int i = 0; i < channels; i++) std::cout << save_var[i] << " ";
   std::cout << "\n";
   delete[] reinterpret_cast<float *>(x_tensor->MutableData());
-  auto res = mindspore::lite::CompareRelativeOutput(run_mean, "./test_data/bngrad/running_mean_3.bin");
+  auto res = mindspore::lite::CompareRelativeOutput(save_mean, "./test_data/bngrad/running_mean_3.bin");
   EXPECT_EQ(res, 0);
-  res = mindspore::lite::CompareRelativeOutput(run_var, "./test_data/bngrad/running_var_3.bin");
+  res = mindspore::lite::CompareRelativeOutput(save_var, "./test_data/bngrad/running_var_3.bin");
   EXPECT_EQ(res, 0);
 
   x_tensor->SetData(nullptr);

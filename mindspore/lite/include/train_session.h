@@ -20,15 +20,17 @@
 #include <tuple>
 #include <unordered_map>
 #include "include/lite_session.h"
+#include "include/train_model.h"
 
 namespace mindspore {
 namespace session {
-
 
 class TrainSession : public session::LiteSession {
  public:
   virtual ~TrainSession() = default;
   static TrainSession *CreateSession(lite::Context *context);
+
+  virtual int CompileTrainGraph(lite::TrainModel *model) = 0;
   virtual void* ExportToBuf(char* buf, size_t* len) const = 0;
   virtual void Train() = 0;
   bool IsTrain() { return train_mode_ == true; }
