@@ -41,6 +41,14 @@ inline const PrimitivePtr kPrimScalarUsub = std::make_shared<Primitive>("scalar_
 inline const PrimitivePtr kPrimScalarExp = std::make_shared<Primitive>("scalar_exp");
 inline const PrimitivePtr kPrimScalarLog = std::make_shared<Primitive>("scalar_log");
 inline const PrimitivePtr kPrimScalarSin = std::make_shared<Primitive>("scalar_sin");
+inline const PrimitivePtr kPrimScalarAsin = std::make_shared<Primitive>("scalar_asin");
+inline const PrimitivePtr kPrimScalarAsinGrad = std::make_shared<Primitive>("scalar_asingrad");
+inline const PrimitivePtr kPrimScalarAsinh = std::make_shared<Primitive>("scalar_asinh");
+inline const PrimitivePtr kPrimScalarAsinhGrad = std::make_shared<Primitive>("scalar_asinhgrad");
+inline const PrimitivePtr kPrimScalarAtan = std::make_shared<Primitive>("scalar_atan");
+inline const PrimitivePtr kPrimScalarAtanGrad = std::make_shared<Primitive>("scalar_atangrad");
+inline const PrimitivePtr kPrimScalarAtanh = std::make_shared<Primitive>("scalar_atanh");
+inline const PrimitivePtr kPrimScalarAtanhGrad = std::make_shared<Primitive>("scalar_atanhgrad");
 inline const PrimitivePtr kPrimScalarCos = std::make_shared<Primitive>("scalar_cos");
 inline const PrimitivePtr kPrimScalarTan = std::make_shared<Primitive>("scalar_tan");
 
