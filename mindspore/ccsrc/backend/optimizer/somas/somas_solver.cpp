@@ -37,7 +37,8 @@ Status SomasSolver::Solving(std::unordered_map<size_t, SomasSolverTensorDesc *> 
                           const std::pair<size_t, SomasSolverTensorDesc *> &b) { return a.first < b.first; });
     maxIndex = max->first;
     if (maxIndex > pConstraints->Rows() - 1) {
-      printf("\nERROR: Constraints matrix invalid. MaxIndex invalid, MaxIndex %zu, Indexi %zu", maxIndex, pConstraints->Rows());
+      printf("\nERROR: Constraints matrix invalid. MaxIndex invalid, MaxIndex %zu, Indexi %zu", maxIndex,
+             pConstraints->Rows());
       return FAILED;
     }
     printf("\nFilling constraints matrix..");

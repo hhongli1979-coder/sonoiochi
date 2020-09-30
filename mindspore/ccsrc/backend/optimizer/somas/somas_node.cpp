@@ -35,12 +35,13 @@ void SomasNode::ComputeAncestorNodes() {
     }
     for (SomasStream *stream : node->GetStream()->ancestor_streams_) {
       streamId = stream->GetId();
-      this->anc_stream_max_order_[streamId] = std::max(this->anc_stream_max_order_[streamId], node->anc_stream_max_order_[streamId]);
+      this->anc_stream_max_order_[streamId] =
+        std::max(this->anc_stream_max_order_[streamId], node->anc_stream_max_order_[streamId]);
     }
   }
 }
 
-void SomasNode::PresetAncestorStreams(vector<SomasStream*> stream_vector) {
+void SomasNode::PresetAncestorStreams(vector<SomasStream *> stream_vector) {
   for (SomasStream *stream : stream_vector) {
     anc_stream_max_order_[stream->GetId()] = 0;
   }

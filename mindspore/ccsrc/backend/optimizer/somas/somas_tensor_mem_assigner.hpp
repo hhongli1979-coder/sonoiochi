@@ -37,20 +37,20 @@ namespace somas {
 class SomasTensorMemAssigner {
  private:
   // Maps
-  std::unordered_map<size_t, SomasTensor*> tensors_map_;
-  std::map<void*, SomasNodePtr> nodes_map_;
-  
+  std::unordered_map<size_t, SomasTensor *> tensors_map_;
+  std::map<void *, SomasNodePtr> nodes_map_;
+
   // Vectors
   vector<SomasNodePtr> nodes_list_;
-  vector<SomasStream*> streams_list_;
-  vector<SomasTensor*> tensors_list_;
+  vector<SomasStream *> streams_list_;
+  vector<SomasTensor *> tensors_list_;
 
   // Stream groups
   vector<vector<uint32_t>> streams_groups_;
   std::map<size_t, std::vector<CNodePtr>> event_map_;
 
   // Solver
-  std::unordered_map<size_t, SomasSolverTensorDesc*> solver_tensor_desc_list_;
+  std::unordered_map<size_t, SomasSolverTensorDesc *> solver_tensor_desc_list_;
   SomasSolver *somas_solver_;
 
   // Constraints
@@ -78,7 +78,7 @@ class SomasTensorMemAssigner {
   SomasTensorMemAssigner() { mem_offset_ = 0; }
   SomasTensorMemAssigner(const SomasTensorMemAssigner &) = delete;
   SomasTensorMemAssigner &operator=(const SomasTensorMemAssigner &) = delete;
-  ~SomasTensorMemAssigner() {};
+  ~SomasTensorMemAssigner(){};
 
   // Functionality
   bool Assign();
@@ -105,7 +105,7 @@ class SomasTensorMemAssigner {
   void DumpSomasBasicIR(const string filename);
   void DumpOfflineIR(const string filename);
   void DumpSomasModelIR(const string filename);
-  void DumpSomasMemoryIR(const string filename);	// is this used ???
+  void DumpSomasMemoryIR(const string filename);  // is this used ???
   string GetSplitName(const string &scope_name) const;
 };
 

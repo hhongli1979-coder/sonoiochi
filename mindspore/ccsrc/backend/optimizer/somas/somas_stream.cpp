@@ -20,9 +20,10 @@ namespace mindspore {
 namespace somas {
 
 void SomasStream::ComputeAncestorStreams() {
-  // (Naive) algorithm: for a given stream, compute its ancestors assuming only distance 1 ancestors are known (handles cycles between streams)
+  // (Naive) algorithm: for a given stream, compute its ancestors assuming only distance 1 ancestors are known (handles
+  // cycles between streams)
 
-  std::set<SomasStream*> current_level, temp_level, already_visited;
+  std::set<SomasStream *> current_level, temp_level, already_visited;
 
   already_visited.insert(this);
   // Initialize current level to distance 2 ancestors

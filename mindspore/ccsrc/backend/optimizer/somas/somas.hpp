@@ -83,4 +83,4 @@ class Solver {
 }  // namespace somas
 }  // namespace mindspore
 
-#endif // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_HPP_
+#endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_HPP_
