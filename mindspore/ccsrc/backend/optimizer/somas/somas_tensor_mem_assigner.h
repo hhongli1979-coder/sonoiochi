@@ -101,16 +101,17 @@ class SomasTensorMemAssigner {
   void set_mem_base_addr(uint8_t *mem_base_addr) { mem_base_addr_ = mem_base_addr; }
   uint8_t *GetNodeOutputPtr(const AnfNodePtr &node, size_t index) const;
   uint8_t *GetNodeWorkSpacePtr(const AnfNodePtr &node, size_t index) const;
-  bool InitBasicInfo(const session::KernelGraph *graph);
-  bool GetNextOutputProcess(const session::KernelGraph *graph);
-  bool SummaryInputProcess(const session::KernelGraph *graph);
-  bool RefNodeProcess(const session::KernelGraph *graph);
-  bool UnReuseNodeProcess(const session::KernelGraph *graph);
+  void InitBasicInfo(const session::KernelGraph *graph);
+  void GetNextOutputProcess(const session::KernelGraph *graph);
+  void SummaryInputProcess(const session::KernelGraph *graph);
+  void RefNodeProcess(const session::KernelGraph *graph);
+  void GenContiguousList(const session::KernelGraph *graph);
   void DumpSomasBasicIR(const string filename);
   void DumpOfflineIR(const string filename);
-  void DumpSomasModelIR(const string filename);
   void DumpSomasMemoryIR(const string filename);  // is this used ???
   std::string GetSplitName(const string &scope_name) const;
+  SomasTensorPtr CreateGapTensor(size_t gap_tensor_id);
+  size_t CalcLowerBound() const;
 };
 
 using SomasTensorMemAssignerPtr = std::shared_ptr<SomasTensorMemAssigner>;
