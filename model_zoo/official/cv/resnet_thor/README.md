@@ -50,8 +50,8 @@ The classical first-order optimization algorithm, such as SGD, has a small amoun
 - Framework
   - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below：
-  - [MindSpore tutorials](https://www.mindspore.cn/tutorial/zh-CN/master/index.html) 
-  - [MindSpore API](https://www.mindspore.cn/api/zh-CN/master/index.html)
+  - [MindSpore Tutorials](https://www.mindspore.cn/tutorial/training/en/master/index.html)
+  - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
 
 ## Quick Start
 After installing MindSpore via the official website, you can start training and evaluation as follows: 
@@ -228,7 +228,7 @@ Inference result will be stored in the example path, whose folder name is "eval"
 | Parameters                 | Ascend 910                                                   |   GPU |
 | -------------------------- | -------------------------------------- |---------------------------------- |
 | Model Version              | ResNet50-v1.5                                                |ResNet50-v1.5|
-| Resource                   | Ascend 910，CPU 2.60GHz 56cores，Memory 314G  | GPU(Tesla V100 SXM2)，CPU 2.1GHz 24cores，Memory 128G
+| Resource                   | Ascend 910，CPU 2.60GHz 192cores，Memory 755G  | GPU(Tesla V100 SXM2)，CPU 2.1GHz 24cores，Memory 128G
 | uploaded Date              | 06/01/2020 (month/day/year)                       |   
 | MindSpore Version          | 0.3.0-alpha                                                       |  |
 | Dataset                    | ImageNet2012                                                    | ImageNet2012|

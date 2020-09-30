@@ -32,10 +32,10 @@ class LearningRateSchedule(Cell):
         """
         Defines the computation to get the current learning rate.
 
-        This method should be overridden by all subclasses.
+        This method must be overridden by all subclasses.
 
         Note:
-            The output should be a Tensor of scalar.
+            The output must be a Tensor of scalar.
 
         Inputs:
             Tensor. The current step number.
@@ -61,14 +61,21 @@ class ExponentialDecayLR(LearningRateSchedule):
     .. math::
         decayed\_learning\_rate[i] = learning\_rate * decay\_rate^{p}
 
-    Where :math:`p = \frac{current\_step}{decay\_steps}`, if `is_stair` is True, the formula
-    is :math:`p = floor(\frac{current\_step}{decay\_steps})`.
+    Where :
+
+    .. math::
+        p = \frac{current\_step}{decay\_steps}
+
+    If `is_stair` is True, the formula is :
+
+    .. math::
+        p = floor(\frac{current\_step}{decay\_steps})
 
     Args:
         learning_rate (float): The initial value of learning rate.
         decay_rate (float): The decay rate.
         decay_steps (int): A value used to calculate decayed learning rate.
-        is_stair (bool): If True, learning rate is decayed once every `decay_steps` time. Default: False.
+        is_stair (bool): If true, learning rate is decayed once every `decay_steps` time. Default: False.
 
     Inputs:
         Tensor. The current step number.
@@ -110,14 +117,21 @@ class NaturalExpDecayLR(LearningRateSchedule):
     .. math::
         decayed\_learning\_rate[i] = learning\_rate * e^{-decay\_rate * p}
 
-    Where :math:`p = \frac{current\_step}{decay\_steps}`, if `is_stair` is True, the formula
-    is :math:`p = floor(\frac{current\_step}{decay\_steps})`.
+    Where :
+
+    .. math::
+        p = \frac{current\_step}{decay\_steps}
+
+    If `is_stair` is True, the formula is :
+
+    .. math::
+        p = floor(\frac{current\_step}{decay\_steps})
 
     Args:
         learning_rate (float): The initial value of learning rate.
         decay_rate (float): The decay rate.
         decay_steps (int): A value used to calculate decayed learning rate.
-        is_stair (bool): If True, learning rate is decayed once every `decay_steps` time. Default: False.
+        is_stair (bool): If true, learning rate is decayed once every `decay_steps` time. Default: False.
 
     Inputs:
         Tensor. The current step number.
@@ -160,8 +174,15 @@ class InverseDecayLR(LearningRateSchedule):
     .. math::
         decayed\_learning\_rate[i] = learning\_rate / (1 + decay\_rate * p)
 
-    Where :math:`p = \frac{current\_step}{decay\_steps}`, if `is_stair` is True, The formula
-    is :math:`p = floor(\frac{current\_step}{decay\_steps})`.
+    Where :
+
+    .. math::
+        p = \frac{current\_step}{decay\_steps}
+
+    If `is_stair` is True, The formula is :
+
+    .. math::
+        p = floor(\frac{current\_step}{decay\_steps})
 
     Args:
         learning_rate (float): The initial value of learning rate.
@@ -264,19 +285,21 @@ class PolynomialDecayLR(LearningRateSchedule):
         (1 - tmp\_step / tmp\_decay\_steps)^{power} + end\_learning\_rate
 
     Where :
-    .. math::
-        `tmp\_step=min(current\_step, decay\_steps).
 
-    If `update_decay_steps` is true, update the value of `tmp_decay_step` every `decay_steps`. The formula is
     .. math::
-        `tmp\_decay\_steps = decay\_steps * ceil(current\_step / decay\_steps)`
+        tmp\_step=min(current\_step, decay\_steps)
+
+    If `update_decay_steps` is true, update the value of `tmp_decay_step` every `decay_steps`. The formula is :
+
+    .. math::
+        tmp\_decay\_steps = decay\_steps * ceil(current\_step / decay\_steps)
 
     Args:
         learning_rate (float): The initial value of learning rate.
         end_learning_rate (float): The end value of learning rate.
         decay_steps (int): A value used to calculate decayed learning rate.
-        power (float): A value used to calculate decayed learning rate. This parameter should be greater than 0.
-        update_decay_steps (bool): If True, learning rate is decayed once every `decay_steps` time. Default: False.
+        power (float): A value used to calculate decayed learning rate. This parameter must be greater than 0.
+        update_decay_steps (bool): If true, learning rate is decayed once every `decay_steps` time. Default: False.
 
     Inputs:
         Tensor. The current step number.
@@ -338,7 +361,10 @@ class WarmUpLR(LearningRateSchedule):
     .. math::
         warmup\_learning\_rate[i] = learning\_rate * tmp\_step / warmup\_steps
 
-    Where :math:`tmp\_step=min(current\_step, warmup\_steps)`.
+    Where :
+
+    .. math:
+        tmp\_step=min(current\_step, warmup\_steps)
 
     Args:
         learning_rate (float): The initial value of learning rate.

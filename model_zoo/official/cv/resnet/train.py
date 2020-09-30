@@ -168,7 +168,7 @@ if __name__ == '__main__':
             loss_scale = FixedLossScaleManager(config.loss_scale, drop_overflow_update=False)
             # Mixed precision
             model = Model(net, loss_fn=loss, optimizer=opt, loss_scale_manager=loss_scale, metrics={'acc'},
-                          amp_level="O2", keep_batchnorm_fp32=True)
+                          amp_level="O2", keep_batchnorm_fp32=False)
         else:
             ## fp32 training
             opt = Momentum(filter(lambda x: x.requires_grad, net.get_parameters()), lr, config.momentum, config.weight_decay)
@@ -188,4 +188,4 @@ if __name__ == '__main__':
     if args_opt.net == "se-resnet50":
         config.epoch_size = config.train_epoch_size
     model.train(config.epoch_size - config.pretrain_epoch_size, dataset, callbacks=cb,
-                dataset_sink_mode=(not args_opt.parameter_server))
+                sink_size=dataset.get_dataset_size(), dataset_sink_mode=(not args_opt.parameter_server))

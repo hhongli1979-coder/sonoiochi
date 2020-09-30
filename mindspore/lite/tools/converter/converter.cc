@@ -23,7 +23,7 @@
 #include "src/common/file_utils.h"
 #include "ir/func_graph.h"
 
-#include "utils/log_adapter.h"
+#include "src/common/log_adapter.h"
 #include "tools/common/storage.h"
 #include "parser/caffe/caffe_converter.h"
 #include "parser/tflite/tflite_converter.h"
@@ -152,6 +152,7 @@ int RunConverter(int argc, const char **argv) {
       return RET_INPUT_PARAM_INVALID;
     }
   }
+  NoSupportOp::GetInstance()->PrintOps();
   status = ReturnCode::GetSingleReturnCode()->GetReturnCode();
   if (fb_graph == nullptr) {
     MS_LOG(ERROR) << "Convert model return nullptr";

@@ -11,9 +11,8 @@ using namespace mindspore::schema;
 
 #define PRINT_ATTR(x, name) std::cout << #name << ": " << x->name() << "\n";
 
-std::string fmt_str(const MetaGraph *graph, int num) {
-  auto tensor = graph->allTensors()->Get(num);
-  int fmt = tensor->format();
+
+std::string fmt_str(int fmt) {
   switch (fmt) {
     case Format_NCHW:
       return "nchw";
@@ -26,6 +25,12 @@ std::string fmt_str(const MetaGraph *graph, int num) {
     default:
       return std::to_string(fmt);
   }
+}
+
+std::string fmt_str(const MetaGraph *graph, int num) {
+  auto tensor = graph->allTensors()->Get(num);
+  int fmt = tensor->format();
+  return fmt_str(fmt);
 }
 
 std::string trim(std::string name) { return name.substr(name.find_last_of("/") + 1); }
@@ -76,7 +81,8 @@ void printDWConv(const DepthwiseConv2D *c) {
 }
 
 void printNode(const CNode *node) {
-  std::cout << node->name()->str() << "\n";
+  std::cout << "full name: " << node->name()->str() << "\n";
+  std::cout << "primitive: " << EnumNamePrimitiveType(node->primitive()->value_type()) << "\n";
   std::cout << "inputs:\n";
   for (int i = 0; i < node->inputIndex()->size(); i++) {
     std::cout << " " << node->inputIndex()->Get(i);
@@ -124,7 +130,7 @@ int main(int argc, char **argv) {
     auto tensor = metaGraph->allTensors()->Get(i);
     std::cout << "tensor #" << i << "\n";
     std::cout << "type: " << tensor->nodeType() << "\n";
-    std::cout << "format:" << tensor->format() << "\n";
+    std::cout << "format:" << fmt_str(tensor->format()) << "\n";
     std::cout << "dim: ";
     auto dims = tensor->dims();
     if (dims != nullptr) {

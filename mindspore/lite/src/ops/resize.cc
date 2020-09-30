@@ -101,29 +101,45 @@ int Resize::InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Te
   MS_ASSERT(this->primitive_ != nullptr);
   auto input = inputs_.front();
   if (input == nullptr) {
-    return 1;
+    return RET_ERROR;
   }
-  if (input->shape().size() != kInputRank) {
+  if (!input->shape().empty() && input->shape().size() != kInputRank) {
     MS_LOG(ERROR) << "Size of input shape is wrong.";
     return RET_ERROR;
   }
 
   auto output = outputs_.front();
   if (output == nullptr) {
-    return 1;
+    return RET_NULL_PTR;
   }
   output->set_data_type(input->data_type());
   output->SetFormat(input->GetFormat());
   if (!GetInferFlag()) {
     return RET_OK;
   }
-  auto new_height = GetNewHeight();
-  auto new_width = GetNewWidth();
 
   std::vector<int> output_shape;
   output_shape.push_back(input->Batch());
-  output_shape.push_back(new_height);
-  output_shape.push_back(new_width);
+  if (inputs_.size() == kDoubleNum) {
+    auto shape_tensor = inputs_.at(1);
+    if (shape_tensor->data_c() == nullptr) {
+      MS_LOG(INFO) << "Do infer shape in runtime.";
+      return RET_INFER_INVALID;
+    }
+    size_t shape_size = shape_tensor->ElementsNum();
+    auto data = reinterpret_cast<int32_t *>(shape_tensor->data_c());
+    for (size_t i = 0; i < shape_size; i++) {
+      output_shape.push_back(data[i]);
+    }
+  } else if (inputs_.size() == kSingleNum) {
+    auto new_height = GetNewHeight();
+    auto new_width = GetNewWidth();
+    output_shape.push_back(new_height);
+    output_shape.push_back(new_width);
+  } else {
+    MS_LOG(ERROR) << "inputs tensor size invalid.";
+    return RET_INFER_ERR;
+  }
   output_shape.push_back(input->Channel());
   output->set_shape(output_shape);
 

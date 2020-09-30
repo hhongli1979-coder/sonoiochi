@@ -71,6 +71,7 @@ SET(DE_UT_SRCS
         status_test.cc
         task_manager_test.cc
         tensor_test.cc
+        tensor_row_test.cc
         tensor_string_test.cc
         tensorshape_test.cc
         tfReader_op_test.cc
@@ -122,8 +123,9 @@ SET(DE_UT_SRCS
         solarize_op_test.cc
         swap_red_blue_test.cc
         distributed_sampler_test.cc
-	data_helper_test.cc
-        image_process_test.cc
+        data_helper_test.cc
+				image_process_test.cc
+				slice_op_test.cc
         )
 
 if (ENABLE_PYTHON)

@@ -61,15 +61,17 @@ class Cell(Cell_):
     """
     IGNORE_LIST = ['_scope', '_cell_init_args', '_auto_prefix', '_cells', '_params', '_construct_inputs_names',
                    '_construct_inputs_num', '_create_time', '_mindspore_flags', '_parallel_inputs_run',
-                   '_parameter_layout_dict', '_already_run', '_params_list', '_phase', '_auto_parallel_mode',
-                   '_backward_hook', '_bprop_debug', '_is_run', '_param_prefix', '_attr_synced',
-                   'enable_hook', 'pynative', 'requires_grad', '_auto_parallel_compile_and_run', 'cell_type']
+                   '_parameter_layout_dict', '_already_run', '_params_list', '_tensor_list', '_phase',
+                   '_auto_parallel_mode', '_backward_hook', '_bprop_debug', '_is_run', '_param_prefix',
+                   '_attr_synced', 'enable_hook', 'pynative', 'requires_grad',
+                   '_auto_parallel_compile_and_run', 'cell_type']
 
     def __init__(self, auto_prefix=True, flags=None):
         Cell_.__init__(self, self._cell_tag)
         self._params = OrderedDict()
         self._cells = OrderedDict()
         self._params_list = OrderedDict()
+        self._tensor_list = OrderedDict()
         self.training = False
         self.requires_grad = False
         self.pynative = False
@@ -226,7 +228,11 @@ class Cell(Cell_):
             cells = self.__dict__['_cells']
             if name in cells:
                 return cells[name]
-        if context.get_context("mode") == context.PYNATIVE_MODE and '_params_list' in self.__dict__:
+        if '_tensor_list' in self.__dict__:
+            tensor_list = self.__dict__['_tensor_list']
+            if name in tensor_list:
+                return self.cast_param(tensor_list[name])
+        if '_params_list' in self.__dict__:
             params_list = self.__dict__['_params_list']
             if name in params_list:
                 para_list = params_list[name]
@@ -248,6 +254,10 @@ class Cell(Cell_):
         elif name in self._cells:
             del self._cells[name]
         else:
+            if '_params_list' in self.__dict__ and name in self._params_list:
+                del self._params_list[name]
+            elif '_tensor_list' in self.__dict__ and name in self._tensor_list:
+                del self._tensor_list[name]
             object.__delattr__(self, name)
         self._attr_synced = False
 
@@ -339,6 +349,7 @@ class Cell(Cell_):
         cells = self.__dict__.get('_cells')
         params = self.__dict__.get('_params')
         params_list = self.__dict__.get('_params_list')
+        tensor_list = self.__dict__.get('_tensor_list')
         if isinstance(value, Parameter):
             if params is None:
                 raise AttributeError("Can not assign params before Cell.__init__() call.")
@@ -383,6 +394,13 @@ class Cell(Cell_):
             if value is not None:
                 raise TypeError("Expected type is cell, but got {}.".format(type(value)))
             self._cells[name] = None
+        elif isinstance(value, Tensor):
+            if context.get_context("mode") == context.PYNATIVE_MODE:
+                if name in self.__dict__:
+                    del self.__dict__[name]
+                tensor_list[name] = value
+            else:
+                object.__setattr__(self, name, value)
         else:
             if isinstance(value, Primitive):
                 value.set_prim_instance_name(name)
@@ -569,12 +587,13 @@ class Cell(Cell_):
             param (Parameter): The parameter to cast.
         """
         if hasattr(self, "_mindspore_flags"):
-            if self._mindspore_flags.get('fp16'):
-                param.cast_type = mstype.float16
-            elif self._mindspore_flags.get('fp32'):
-                param.cast_type = mstype.float32
+            if self._mindspore_flags.get('fp32'):
+                param.set_cast_dtype(mstype.float32)
+            elif self._mindspore_flags.get('fp16'):
+                param.set_cast_dtype(mstype.float16)
             else:
-                param.cast_type = None
+                # retest dtype
+                param.set_cast_dtype()
         return param
 
     def insert_child_to_cell(self, child_name, child):
@@ -603,7 +622,7 @@ class Cell(Cell_):
         """
         Defines the computation to be performed.
 
-        This method should be overridden by all subclasses.
+        This method must be overridden by all subclasses.
 
         Note:
             The inputs of the top cell only allow Tensor.
@@ -737,7 +756,7 @@ class Cell(Cell_):
         Yields parameters of this cell. If `expand` is True, yield parameters of this cell and all subcells.
 
         Args:
-            expand (bool): If True, yields parameters of this cell and all subcells. Otherwise, only yield parameters
+            expand (bool): If true, yields parameters of this cell and all subcells. Otherwise, only yield parameters
                            that are direct members of this cell. Default: True.
 
         Examples:
@@ -764,7 +783,7 @@ class Cell(Cell_):
 
         Args:
             name_prefix (str): Namespace. Default: ''.
-            expand (bool): If True, yields parameters of this cell and all subcells. Otherwise, only yield parameters
+            expand (bool): If true, yields parameters of this cell and all subcells. Otherwise, only yield parameters
                            that are direct members of this cell. Default: True.
 
         Examples:
@@ -979,7 +998,7 @@ class Cell(Cell_):
         Set the cell backward hook function. Note that this function is only supported in Pynative Mode.
 
         Note:
-            fn should be defined as the following code. `cell_name` is the name of registered cell.
+            fn must be defined as the following code. `cell_name` is the name of registered cell.
             `grad_input` is gradient passed to the cell. `grad_output` is the gradient computed and passed to the
             next cell or primitve, which may be modified and returned.
             >>> hook_fn(cell_name, grad_input, grad_output) -> Tensor or None

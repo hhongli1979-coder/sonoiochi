@@ -193,8 +193,8 @@ class SSIM(Cell):
         k2 (float): The constant used to generate c2 in the contrast comparison function. Default: 0.03.
 
     Inputs:
-        - **img1** (Tensor) - The first image batch with format 'NCHW'. It should be the same shape and dtype as img2.
-        - **img2** (Tensor) - The second image batch with format 'NCHW'. It should be the same shape and dtype as img1.
+        - **img1** (Tensor) - The first image batch with format 'NCHW'. It must be the same shape and dtype as img2.
+        - **img2** (Tensor) - The second image batch with format 'NCHW'. It must be the same shape and dtype as img1.
 
     Outputs:
         Tensor, has the same dtype as img1. It is a 1-D tensor with shape N, where N is the batch num of img1.
@@ -267,8 +267,8 @@ class MSSSIM(Cell):
         k2 (float): The constant used to generate c2 in the contrast comparison function. Default: 0.03.
 
     Inputs:
-        - **img1** (Tensor) - The first image batch with format 'NCHW'. It should be the same shape and dtype as img2.
-        - **img2** (Tensor) - The second image batch with format 'NCHW'. It should be the same shape and dtype as img1.
+        - **img1** (Tensor) - The first image batch with format 'NCHW'. It must be the same shape and dtype as img2.
+        - **img2** (Tensor) - The second image batch with format 'NCHW'. It must be the same shape and dtype as img1.
 
     Outputs:
         Tensor, has the same dtype as img1. It is a 1-D tensor with shape N, where N is the batch num of img1.
@@ -349,11 +349,11 @@ class PSNR(Cell):
 
     Args:
         max_val (Union[int, float]): The dynamic range of the pixel values (255 for 8-bit grayscale images).
-          Default: 1.0.
+          The value must be greater than 0. Default: 1.0.
 
     Inputs:
-        - **img1** (Tensor) - The first image batch with format 'NCHW'. It should be the same shape and dtype as img2.
-        - **img2** (Tensor) - The second image batch with format 'NCHW'. It should be the same shape and dtype as img1.
+        - **img1** (Tensor) - The first image batch with format 'NCHW'. It must be the same shape and dtype as img2.
+        - **img2** (Tensor) - The second image batch with format 'NCHW'. It must be the same shape and dtype as img1.
 
     Outputs:
         Tensor, with dtype mindspore.float32. It is a 1-D tensor with shape N, where N is the batch num of img1.
@@ -380,7 +380,6 @@ class PSNR(Cell):
         img2 = _convert_img_dtype_to_float32(img2, self.max_val)
 
         mse = P.ReduceMean()(F.square(img1 - img2), (-3, -2, -1))
-        # 10*log_10(max_val^2/MSE)
         psnr = 10 * P.Log()(F.square(max_val) / mse) / F.scalar_log(10.0)
 
         return psnr

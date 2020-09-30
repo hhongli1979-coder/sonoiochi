@@ -153,9 +153,6 @@ GraphId AscendSession::CompileGraph(NotNull<FuncGraphPtr> func_graph) {
   HardwareOptimize(NOT_NULL(root_graph), NOT_NULL(&memo));
   memo.clear();
 
-  AssignStaticMemory(NOT_NULL(root_graph), NOT_NULL(&memo));
-  memo.clear();
-
   UpdateRefOutputMap(NOT_NULL(root_graph), NOT_NULL(&memo));
   memo.clear();
   // add make_tuple to the output graph
@@ -174,12 +171,14 @@ GraphId AscendSession::CompileGraph(NotNull<FuncGraphPtr> func_graph) {
   device::KernelAdjust::GetInstance().Profiling(NOT_NULL(root_graph.get()));
   // build kernel
   BuildKernel(root_graph);
-#ifdef ENABLE_DEBUGGER
   if (debugger_) {
     debugger_->PreExecute(root_graph);
   }
-#endif
-  // alloc mem
+  SetSummaryNodes(root_graph.get());
+  // Alloc memory for child graph's inputs
+  AssignStaticMemory(NOT_NULL(root_graph), NOT_NULL(&memo));
+  memo.clear();
+  // Alloc memory for root graph's inputs and node's outputs, workspace
   MemoryAlloc(root_graph.get());
   // generate and load task into device
   Load(root_graph);
@@ -249,11 +248,9 @@ void AscendSession::BuildGraph(GraphId graph_id) {
   BuildKernel(graph);
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-#ifdef ENABLE_DEBUGGER
   if (debugger_) {
     debugger_->PreExecute(graph);
   }
-#endif
   if (ms_context->get_param<bool>(MS_CTX_PRECOMPILE_ONLY)) {
     MS_LOG(INFO) << "Precompile only, stop in build kernel step";
   } else {
@@ -325,18 +322,14 @@ void AscendSession::RunGraph(const GraphId &graph_id, const std::vector<tensor::
   }
   // summary
   Summary(kernel_graph.get());
-#ifdef ENABLE_DEBUGGER
   // load tensor from device for debugger
   if (debugger_ && debugger_->debugger_enabled()) {
     LoadTensor(kernel_graph);
   }
-#endif
-#ifdef ENABLE_DEBUGGER
   // debugger post-execution processing
   if (debugger_) {
     debugger_->PostExecute();
   }
-#endif
   MS_LOG(INFO) << "Finish!";
 }
 
@@ -598,7 +591,9 @@ void AscendSession::LoadTensor(const std::shared_ptr<KernelGraph> &kernel_graph)
     auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id_);
     MS_EXCEPTION_IF_NULL(runtime_instance);
     DebugServices *debug_services = debugger_->debug_services();
+    MS_EXCEPTION_IF_NULL(debug_services);
     TensorLoader *tensor_loader = debug_services->tensor_loader();
+    MS_EXCEPTION_IF_NULL(tensor_loader);
     // TensorData will be freed up here
     tensor_loader->EmptyTensor();
     uint32_t iter_num = tensor_loader->GetIterNum();

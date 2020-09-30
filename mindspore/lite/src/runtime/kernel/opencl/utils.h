@@ -20,7 +20,7 @@
 #include <string>
 #include <vector>
 #include "CL/cl2.hpp"
-#include "utils/log_adapter.h"
+#include "src/common/log_adapter.h"
 #include "nnacl/op_base.h"
 #include "src/lite_kernel.h"
 #include "src/common/utils.h"
@@ -43,6 +43,10 @@ std::vector<size_t> GetCommonGlobalSize(const std::vector<size_t> &local, const 
 std::vector<size_t> GetCommonLocalSize(const std::vector<size_t> &global, int max_size);
 
 std::string CLErrorCode(cl_int error_code);
+
+void Write2File(void *mem, const std::string &file_name, int size);
+
+void PrintTensor(lite::Tensor *tensor, int num = 10, const std::string &out_file = "");
 
 template <class T1, class T2>
 void PackNCHWToNC4HW4(void *src, void *dst, int batch, int plane, int channel, const std::function<T2(T1)> &to_dtype) {
