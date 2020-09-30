@@ -128,6 +128,6 @@ GOTO:EOF
 :run_fail
     cd %BASEPATH%
     set errorlevel=1
-    EXIT
+    exit /b %errorlevel%
 
 :run_eof
