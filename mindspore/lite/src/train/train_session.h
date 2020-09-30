@@ -17,6 +17,7 @@
 #define MINDSPORE_LITE_SRC_TRAIN_TRAIN_SESSION_H_
 #include <vector>
 #include <string>
+#include <tuple>
 #include <unordered_map>
 #include "src/ops/primitive_c.h"
 #include "include/train_session.h"
@@ -52,6 +53,8 @@ class TrainSession : virtual public session::TrainSession, virtual public lite::
                const session::KernelCallBack &after = nullptr) override;
 
   int CompileGraph(lite::Model *model) override;
+  int CompileTrainGraph(lite::TrainModel *model) override;
+
   void* ExportToBuf(char* buf, size_t* len) const override;
 
   void Train() override;
@@ -78,10 +81,13 @@ class TrainSession : virtual public session::TrainSession, virtual public lite::
   }
 
 
+
+
  protected:
   void AllocWorkSpace();
   virtual std::vector<CreatorOp> ReplaceOps();
   virtual void RestoreOps(const std::vector<CreatorOp> &restore);
+  bool IsLossKernel(kernel::LiteKernel *kernel);
   TrainModel *model_ = nullptr;
   std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> orig_output_map_;
   std::unordered_map<std::string, mindspore::tensor::MSTensor *> orig_output_tensor_map_;

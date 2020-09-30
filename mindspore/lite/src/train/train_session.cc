@@ -78,11 +78,11 @@ void TrainSession::AllocWorkSpace() {
 }
 
 int TrainSession::CompileGraph(lite::Model *model) {
-  model_ = reinterpret_cast<lite::TrainModel *>(model);
-  if (model_ == nullptr) {
-    MS_LOG(ERROR) << "TrainSession can only compile TrainModels";
-    return lite::RET_ERROR;
-  }
+  return lite::RET_ERROR;
+}
+
+int TrainSession::CompileTrainGraph(mindspore::lite::TrainModel* model) {
+  model_ = model;
 
   auto restore = ReplaceOps();
   auto ret = lite::LiteSession::CompileGraph(model);
@@ -111,7 +111,7 @@ int TrainSession::RunGraph(const session::KernelCallBack &before, const session:
   // prepare a list of kernels till the loss function -- temporary solution
   std::vector<kernel::LiteKernel *> inference_kernels;
   for (auto kernel : this->kernels_) {
-    if (dynamic_cast<const kernel::LossKernel *>(kernel) != nullptr) break;
+    if (IsLossKernel(kernel)) break;
     inference_kernels.push_back(kernel);
   }
 
@@ -137,7 +137,7 @@ void TrainSession::Train() {
   output_tensor_map_.clear();
   train_mode_ = true;
   for (auto kernel : this->kernels_) {
-    if (dynamic_cast<const kernel::LossKernel *>(kernel) != nullptr) {
+    if (IsLossKernel(kernel)) {
       auto *ms_tensor = kernel->out_tensors().at(0);
       if (ms_tensor != nullptr) {
         ms_tensor->MutableData();
@@ -156,27 +156,32 @@ void TrainSession::Eval() {
     MS_ASSERT(nullptr != kernel);
     kernel->eval();
   }
-  kernel::LiteKernel *last_kernel = nullptr;
   output_node_map_ = orig_output_map_;
   output_tensor_map_ = orig_output_tensor_map_;
 
   train_mode_ = false;
   for (auto kernel : this->kernels_) {
-    if ((dynamic_cast<const kernel::LossKernel *>(kernel) != nullptr) && (last_kernel != nullptr)) {
-      if (output_node_map_.find(last_kernel->name()) == output_node_map_.end()) {
-        auto *ms_tensor = last_kernel->out_tensors().at(0);
-        if (ms_tensor != nullptr) {
-          output_node_map_[last_kernel->name()].emplace_back(ms_tensor);
-          auto index = TSFindTensor(tensors_, ms_tensor);
-          if (index != tensors_.size()) {
-            output_tensor_map_.insert(std::make_pair(std::to_string(index), ms_tensor));
+    if (IsLossKernel(kernel)) {
+      for (auto in_kernel : kernel->in_kernels()) {
+        if (output_node_map_.find(in_kernel->name()) == output_node_map_.end()) {
+          auto *ms_tensor = in_kernel->out_tensors().at(0);
+          if (ms_tensor != nullptr) {
+            output_node_map_[in_kernel->name()].emplace_back(ms_tensor);
+            auto index = TSFindTensor(tensors_, ms_tensor);
+            if (index != tensors_.size()) {
+              output_tensor_map_.insert(std::make_pair(std::to_string(index), ms_tensor));
+            }
           }
         }
       }
     }
-    last_kernel = kernel;
   }
 }
+
+bool TrainSession::IsLossKernel(kernel::LiteKernel *kernel) {
+  return (kernel->Type() == schema::PrimitiveType_SoftmaxCrossEntropy);
+}
+
 
 }  // namespace lite
 
