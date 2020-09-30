@@ -586,8 +586,8 @@ TEST_F(NetworkTest, retina_net) {
 
   std::string net = "./test_data/nets/retinaface0924.ms";
   ReadFile(net.c_str(), &net_size, &buf);
-  auto model = lite::TrainModel::Import(buf, net_size);
-  // auto model = lite::Model::Import(buf, net_size);
+  // auto model = lite::TrainModel::Import(buf, net_size);
+  auto model = lite::Model::Import(buf, net_size);
   delete[] buf;
   auto context = new lite::Context;
   context->device_type_ = lite::DT_CPU;
@@ -627,8 +627,8 @@ TEST_F(NetworkTest, mobileface_net) {
 
   std::string net = "./test_data/nets/mobilefacenet0924.ms";
   ReadFile(net.c_str(), &net_size, &buf);
-  auto model = lite::TrainModel::Import(buf, net_size);
-  // auto model = lite::Model::Import(buf, net_size);
+  // auto model = lite::TrainModel::Import(buf, net_size);
+  auto model = lite::Model::Import(buf, net_size);
   delete[] buf;
   auto context = new lite::Context;
   context->device_type_ = lite::DT_CPU;
