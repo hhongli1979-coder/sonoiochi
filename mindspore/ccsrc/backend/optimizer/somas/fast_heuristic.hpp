@@ -28,8 +28,13 @@
 #include <set>
 #include <unordered_map>
 #include <chrono>
+#include "utils/ms_context.h"
 
-using namespace std;
+using std::vector;
+using std::stack;
+using std::set;
+using std::unordered_map;
+using std::pair;
 
 namespace mindspore {
 namespace somas {
@@ -40,7 +45,7 @@ class Interval {
 
  public:
   Interval() { m_a = m_b = 0; }
-  Interval(SomasSolverTensorDesc *t) {
+  explicit Interval(SomasSolverTensorDesc *t) {
     m_a = t->offset_;
     m_b = m_a + t->size_;
   }
@@ -63,7 +68,7 @@ class Interval {
   size_t &lb() { return m_a; }
   size_t &ub() { return m_b; }
   bool contains(size_t width) { return (m_b - m_a) >= width; }
-  bool contains(const Interval &a) { return ((a.m_a >= m_a) && (a.m_b <= m_b)); };
+  bool contains(const Interval &a) { return ((a.m_a >= m_a) && (a.m_b <= m_b)); }
   Interval operator=(const Interval &in) {
     m_a = in.m_a;
     m_b = in.m_b;
@@ -74,17 +79,21 @@ class Interval {
 class BlockTensor {
  public:
   SomasSolverTensorDesc *m_pStartTensor;
-  unordered_map<uint, set<pair<size_t, size_t>, bool (*)(const pair<size_t, size_t> &, const pair<size_t, size_t> &)>>
+  unordered_map<uint, std::set<pair<size_t, size_t>, bool (*)(const pair<size_t, size_t> &, const pair<size_t, size_t> &)>>
     offsetscandidates;
   uint m_currentSol;
   bool m_breallocate;
   unordered_map<uint, size_t> offsets;
   size_t m_size;
-  BlockTensor() {
-    m_pStartTensor = NULL;
-    m_currentSol = 0;
-    m_breallocate = true;
-  }
+  BlockTensor(): 
+	m_pStartTensor(NULL),
+	offsetscandidates(),
+    m_currentSol(0),
+    m_breallocate(true),
+	offsets(),
+	m_size(0)
+    {}
+
   BlockTensor operator=(const BlockTensor &bt) {
     m_breallocate = bt.m_breallocate;
     m_currentSol = 0;
@@ -96,19 +105,19 @@ class BlockTensor {
   }
   void log() {
     SomasSolverTensorDesc *p = m_pStartTensor;
-    printf("\nBlock of Tensors [%zu]\nsize: %zu Tensors:", m_pStartTensor->index_, m_size);
+    MS_LOG(DEBUG) << "Block of Tensors [" << m_pStartTensor->index_ << "]\nsize:  " <<  m_size << "Tensors:";
     while (p) {
-      printf("[%ld,%zu] ", p->index_, p->size_);
+      MS_LOG(DEBUG) << "[" << p->index_ << "," <<  p->size_ << "]";
       p = p->pright_;
-    };
+    }
   }
-  bool Alone() { return ((NULL == m_pStartTensor->pright_) && (NULL == m_pStartTensor->pleft_)); }
+  bool Alone() const { return ((NULL == m_pStartTensor->pright_) && (NULL == m_pStartTensor->pleft_)); }
 };
 
 class Footprint {
  private:
   size_t m_offset;
-  vector<BlockTensor *> m_starts;
+  vector<BlockTensor*> m_starts;
   Footprint *m_pnext;
   size_t m_alignment;
   uint m_branching_strategy;
@@ -117,14 +126,14 @@ class Footprint {
  public:
   uint m_solId;
 
-  Footprint() {
-    m_algorithm = 0;
-    m_branching_strategy = 0;
-    m_alignment = 0;
-    m_solId = 0;
-    m_offset = 0;
-    m_pnext = NULL;
-  }
+  Footprint():
+	m_offset(0),
+	m_starts(),
+	m_pnext(NULL),
+	m_alignment(0),
+	m_branching_strategy(0),
+    m_algorithm(0)
+	{}
   void setAlignment(const size_t &a) { m_alignment = a; }
   void setBranchingStrategy(uint bs) { m_branching_strategy = bs; }
   //    void getBranchingStrategy(){return m_branching_strategy;}
@@ -132,8 +141,7 @@ class Footprint {
   void setAlgortihm(uint algorithm) { m_algorithm = algorithm; }
   void addStart(
     BlockTensor
-      *elemIndex) { /*for(auto
-                       t:m_starts){if(t->m_pStartTensor->index_==elemIndex->m_pStartTensor->index_)assert(false);};*/
+      *elemIndex) { // for(auto t:m_starts){if(t->m_pStartTensor->index_ == elemIndex->m_pStartTensor->index_) { assert(false); }};
     m_starts.push_back(elemIndex);
   }
   void addElem(BlockTensor *block, const size_t &offset);
@@ -142,10 +150,10 @@ class Footprint {
   void Destroy();
   const size_t getOffset() { return m_offset; }
   void setOffset(const size_t &offset) { m_offset = offset; }
-  bool findOffset(Array *constraints, BlockTensor &block, size_t &offset);
-  void ConstrainedBLocks(Array *constraints, BlockTensor &b1, BlockTensor &b2, vector<Interval> &oInterval_l);
-  void Merge(vector<Interval> &l_interval, stack<Interval> &l_merged);
-  bool findFirst(stack<Interval> &merged, BlockTensor &block, size_t &offset);
+  bool findOffset(Array *constraints, const BlockTensor &block, size_t *offset);
+  void ConstrainedBLocks(Array *constraints, const BlockTensor &b1, const BlockTensor &b2, vector<Interval> *oInterval_l);
+  void Merge(vector<Interval> *l_interval, stack<Interval> *l_merged);
+  bool findFirst(stack<Interval> *merged, const BlockTensor &block, size_t *offset);
   size_t Result();
   void printStats();
 };
@@ -162,10 +170,11 @@ class FastHeuristic {
   }
   void setAlignment(const size_t &a) { m_alignment = a; }
   void Destroy();
-  bool Eval(unordered_map<size_t, SomasSolverTensorDesc *> &tensors_m, vector<BlockTensor> &block_tensors_v,
-            Footprint *pFootprint, Array *pConstraints);
+  bool Eval(//unordered_map<size_t, SomasSolverTensorDesc *> &tensors_m, 
+            vector<BlockTensor> *block_tensors_v, Footprint *pFootprint, Array *pConstraints);
 };
 }  // namespace somas
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_FAST_HEURISTIC_HPP_
+

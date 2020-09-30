@@ -20,16 +20,14 @@ namespace mindspore {
 namespace somas {
 
 void SomasStream::ComputeAncestorStreams() {
-  // (Naive) algorithm: for a given stream, compute its ancestors assuming only distance 1 ancestors are known (handles
-  // cycles between streams)
-
-  std::set<SomasStream *> current_level, temp_level, already_visited;
-
-  already_visited.insert(this);
+  // (Naive) algorithm: for a given stream, compute its ancestors assuming only distance 1 ancestors are known (handles cycles between streams)
+  std::set<SomasStreamPtr> current_level, temp_level, already_visited;
+    SomasStreamPtr thisPtr =  std::make_shared<SomasStream>(this->id_);
+  already_visited.insert(thisPtr);
   // Initialize current level to distance 2 ancestors
-  for (SomasStream *stream1 : this->ancestor_streams_) {
+  for (SomasStreamPtr stream1 : this->ancestor_streams_) {
     already_visited.insert(stream1);
-    for (SomasStream *stream2 : stream1->ancestor_streams_) {
+    for (SomasStreamPtr stream2 : stream1->ancestor_streams_) {
       if (std::find(already_visited.begin(), already_visited.end(), stream2) == already_visited.end())
         current_level.insert(stream2);
     }
@@ -37,11 +35,11 @@ void SomasStream::ComputeAncestorStreams() {
 
   while (!current_level.empty()) {
     // Push current level into ancestors
-    for (SomasStream *stream1 : current_level) {
+    for (SomasStreamPtr stream1 : current_level) {
       this->ancestor_streams_.insert(stream1);
       already_visited.insert(stream1);
       // Keep next level of this ancestor
-      for (SomasStream *stream2 : stream1->ancestor_streams_) {
+      for (SomasStreamPtr stream2 : stream1->ancestor_streams_) {
         if (std::find(already_visited.begin(), already_visited.end(), stream2) == already_visited.end())
           temp_level.insert(stream2);
       }

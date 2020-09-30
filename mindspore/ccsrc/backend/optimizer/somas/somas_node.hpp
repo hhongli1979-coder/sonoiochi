@@ -30,47 +30,47 @@ class SomasTensor;
 
 enum NodeType { kCommonNode, kCommunicationNode };
 
+using SomasStreamPtr = std::shared_ptr<SomasStream>;
+using SomasTensorPtr = std::shared_ptr<SomasTensor>;
+
 class SomasNode {
+
  private:
-  size_t id_;
-  SomasStream *stream_;
-  NodeType type_;
+  const size_t id_;
+  SomasStreamPtr const stream_;
+  const NodeType type_;
 
  public:
-  using SomasNodePtr = std::shared_ptr<SomasNode>;
+    using SomasNodePtr = std::shared_ptr<SomasNode>;
   // Public attributes (mutated in code)
   bool output_;
   std::string scope_full_name_;
-
-  std::set<SomasNodePtr>
-    ancestor_nodes_;  // keeping only distance *one* ancestor nodes; enough to ComputeAncestorNodes()
-  std::set<SomasTensor *> tensors_;
-
-  std::vector<SomasTensor *> input_tensors;
-  std::vector<SomasTensor *> output_tensors;
-  std::vector<SomasTensor *> workspace_tensors;
-
+  
+  std::set<SomasNodePtr> ancestor_nodes_;		// keeping only distance *one* ancestor nodes; enough to ComputeAncestorNodes()
+  std::set<SomasTensorPtr> tensors_;
+  
+  std::vector<SomasTensorPtr> input_tensors;
+  std::vector<SomasTensorPtr> output_tensors;
+  std::vector<SomasTensorPtr> workspace_tensors;
+  
   unordered_map<int64_t, size_t> anc_stream_max_order_;
-
+  
   // Constructors/Destructors
-  SomasNode(size_t id, NodeType type, SomasStream *stream, bool output) {
-    id_ = id;
-    type_ = type;
-    stream_ = stream;
-    output_ = output;
-  }
+  SomasNode(size_t id, NodeType type, SomasStreamPtr stream, bool output) : id_(id),stream_(stream), type_(type),output_(output){}
   SomasNode(const SomasNode &) = delete;
   SomasNode &operator=(const SomasNode &) = delete;
   ~SomasNode() {}
 
   // Accessors
-  size_t GetId() { return id_; }
-  SomasStream *GetStream() { return stream_; }
-  NodeType GetType() { return type_; }
-
+  const size_t& GetId() { return id_; }
+  SomasStreamPtr GetStream() { return stream_; }
+  const NodeType& GetType() { return type_; }
+  
   // Computing ancestors
-  void PresetAncestorStreams(vector<SomasStream *>);
+  void PresetAncestorStreams(vector<SomasStreamPtr>);
   void ComputeAncestorNodes();
+
+
 };
 
 }  // namespace somas

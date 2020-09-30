@@ -22,13 +22,13 @@ namespace mindspore {
 namespace somas {
 
 Status SomasSolver::Solving(std::unordered_map<size_t, SomasSolverTensorDesc *> *pHQtensors,
-                            std::unordered_map<size_t, SomasSolverTensorDesc *> &tensors, Array *pConstraints,
-                            vector<vector<size_t>> &continuous_v, bool bVerifySolution, bool ball, uint sorting,
+                             std::unordered_map<size_t, SomasSolverTensorDesc *>* ptensors, Array *pConstraints,
+                            const vector<vector<size_t>> &continuous_v, bool bVerifySolution, bool ball, uint sorting,
                             uint offsetpicking, uint algorithm) {
   Status retval = SUCCESS;
 
   Solver *pSolver = NULL;
-
+    std::unordered_map<size_t, SomasSolverTensorDesc *>& tensors=*ptensors;
   try {
     size_t maxIndex = 0;
     std::unordered_map<size_t, SomasSolverTensorDesc *>::iterator max =
@@ -37,11 +37,10 @@ Status SomasSolver::Solving(std::unordered_map<size_t, SomasSolverTensorDesc *> 
                           const std::pair<size_t, SomasSolverTensorDesc *> &b) { return a.first < b.first; });
     maxIndex = max->first;
     if (maxIndex > pConstraints->Rows() - 1) {
-      printf("\nERROR: Constraints matrix invalid. MaxIndex invalid, MaxIndex %zu, Indexi %zu", maxIndex,
-             pConstraints->Rows());
+      MS_LOG(WARNING) << "ERROR: MaxIndex invalid, MaxIndex " << maxIndex << ", Rows " << pConstraints->Rows();
       return FAILED;
     }
-    printf("\nFilling constraints matrix..");
+    MS_LOG(INFO) << "Filling in constraints matrix..";
     uint continuous_cnt = 0;
 
     // creating S Lists
@@ -50,22 +49,22 @@ Status SomasSolver::Solving(std::unordered_map<size_t, SomasSolverTensorDesc *> 
         uint index1 = aux[i];
         uint index2 = aux[i + 1];
         if (NULL == tensors[index1]) {
-          printf("\nNULL tensor received in continuous constraint (tensor index %d)", index1);
-          finalize(pSolver, pConstraints);
+          MS_LOG(WARNING) << "NULL tensor received in continuous constraint (tensor index " << index1 << ")";
+          Finalize(pSolver, pConstraints);
           return FAILED;
         }
         if (NULL == tensors[index2]) {
-          printf("\nNULL tensor received in continous constraint (tensor index %d)", index2);
-          finalize((void *)pSolver, (void *)pConstraints);
+          MS_LOG(WARNING) << "NULL tensor received in continuous constraint (tensor index " << index2 << ")";
+          Finalize(reinterpret_cast<void*>(pSolver), reinterpret_cast<void*>(pConstraints));
           return FAILED;
         }
 
         (*pConstraints)(index1, index2) = 0;  // if the are continuous, they cannot overlap
         (*pConstraints)(index2, index1) = 2;
         if (tensors[index1]->pright_)
-          printf("\nWarning:tensor %d already has a right tensor (id:%zu)\n", index1, tensors[index1]->pright_->index_);
+          MS_LOG(WARNING) << "Warning:tensor " << index1 << " already has a right tensor (id: " << tensors[index1]->pright_->index_;
         if (tensors[index2]->pleft_)
-          printf("\nWarning:tensor %d already has a left tensor (id:%zu)\n", index2, tensors[index2]->pleft_->index_);
+          MS_LOG(WARNING) << "Warning:tensor " << index2 << " already has a left tensor (id: " << tensors[index2]->pleft_->index_;
 
         tensors[index1]->pright_ = tensors[index2];
         tensors[index2]->pleft_ = tensors[index1];
@@ -75,47 +74,47 @@ Status SomasSolver::Solving(std::unordered_map<size_t, SomasSolverTensorDesc *> 
     continuous_cnt++;
 
     pSolver = new Solver(tensors, pConstraints);
-    pSolver->setAlgorithmStrategy(algorithm);
-    pSolver->setSortingStrategy(sorting);
-    pSolver->setOffsetStrategy(offsetpicking);
-    pSolver->setAllStrategies(ball);
+    pSolver->SetAlgorithmStrategy(algorithm);
+    pSolver->SetSortingStrategy(sorting);
+    pSolver->SetOffsetStrategy(offsetpicking);
+    pSolver->SetAllStrategies(ball);
 
     if (NULL == pSolver) {
-      printf("\nSomasSolver::Solving could not allocate memory for Solver* pointer");
-      finalize(pSolver, pConstraints);
+      MS_LOG(WARNING) << "SomasSolver::Solving could not allocate memory for Solver* pointer";
+      Finalize(pSolver, pConstraints);
       return FAILED;
 
     } else {
       pSolver->VerifySolution(bVerifySolution);
 
-      if (SUCCESS == (pSolver->memory_allocation_solver())) {
-        max_offset_ = pSolver->upperBound();
-        printf("\nSomasSolver::Solving SUCCESS");
-        printf("\nSomasSolver::Solving RESULT:%zu (%f4.3 GB)\n", max_offset_, max_offset_ / (1024. * 1024. * 1024.));
+      if (SUCCESS == (pSolver->Memory_allocation_solver())) {
+        max_offset_ = pSolver->GetUpperbound();
+        MS_LOG(INFO) << "SomasSolver::Solving SUCCESS";
+        MS_LOG(INFO) << "SomasSolver::Solving RESULT: " << max_offset_ << " (" << max_offset_ / (1024. * 1024. * 1024.) << " GB)";
       }
 
-      log(tensors, pConstraints, continuous_v);  // uncomment if needed
+      Log(tensors, pConstraints, continuous_v);  // uncomment if needed
       pSolver->Verify(pHQtensors);
-      finalize(pSolver, pConstraints);
+      Finalize(pSolver, pConstraints);
     }
   } catch (const std::exception &e) {
-    printf("\nSomasSolver::Solving FAILED: %s", e.what());
-    finalize(pSolver, pConstraints);
+    MS_LOG(EXCEPTION) << "SomasSolver::Solving FAILED: " << e.what();
+    Finalize(pSolver, pConstraints);
     retval = FAILED;
   }
 
   return retval;
 }
 
-void SomasSolver::finalize(void *pSolver, void *pConstraints) {
+void SomasSolver::Finalize(void *pSolver, void *pConstraints) {
   if (pSolver) {
-    delete (Solver *)pSolver;
-    pSolver = NULL;
+    delete reinterpret_cast<Solver*>(pSolver);
+    // pSolver = NULL;
   }
 }
-void SomasSolver::log(unordered_map<size_t, SomasSolverTensorDesc *> &tensors, Array *pConstraints,
-                      vector<vector<size_t>> &continuous_v) {
-  printf("\nSomasSolver::log Writing somas-input.txt..");
+void SomasSolver::Log(const unordered_map<size_t, SomasSolverTensorDesc*> &tensors, Array *pConstraints,
+                      const vector<vector<size_t>> &continuous_v) {
+  MS_LOG(INFO) << "SomasSolver::Log Writing somas-input.txt..";
   FILE *fi = fopen("somas-input.txt", "w");
 
   for (auto &t : tensors) fprintf(fi, "T %zu %zu %d\n", t.second->index_, t.second->size_, t.second->blifelong_);
@@ -124,8 +123,8 @@ void SomasSolver::log(unordered_map<size_t, SomasSolverTensorDesc *> &tensors, A
     // if(t1.second->blifelong_==1)
     //	 continue;
     for (auto &t2 : tensors) {
-      //	if(t2.second->blifelong_==1)
-      //		continue;
+      // if(t2.second->blifelong_==1)
+        // continue;
       size_t idx1 = t1.first;
       size_t idx2 = t2.first;
       if ((idx1 != idx2) && (*pConstraints)(idx1, idx2) == 1) fprintf(fi, "C %zu %zu\n", idx1, idx2);
@@ -134,16 +133,16 @@ void SomasSolver::log(unordered_map<size_t, SomasSolverTensorDesc *> &tensors, A
   char buff[256];
   for (auto &s : continuous_v) {
     fprintf(fi, "S");
-    string str;
+    std::string str;
     for (auto idx : s) {
-      sprintf(buff, " %zu", idx);
+      snprintf(buff, 256, " %zu", idx);
       str += buff;
     }
     fprintf(fi, "%s\n", str.c_str());
   }
   fclose(fi);
 
-  printf("\nSomasSolver::log Writing somas-output.txt..");
+  MS_LOG(INFO) << "SomasSolver::Log Writing somas-output.txt..";
   FILE *fo = fopen("somas-output.txt", "w");
 
   for (auto &t : tensors) {
@@ -163,7 +162,7 @@ void SomasSolver::log(unordered_map<size_t, SomasSolverTensorDesc *> &tensors, A
   }
   fclose(fo);
 
-  printf("\nSomasSolver::log done!!");
+  MS_LOG(INFO) << "SomasSolver::Log done";
 }
 }  // namespace somas
 }  // namespace mindspore

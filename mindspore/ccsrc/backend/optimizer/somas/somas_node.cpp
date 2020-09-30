@@ -21,28 +21,23 @@ namespace somas {
 
 void SomasNode::ComputeAncestorNodes() {
   // Fast algorithm: assuming nodes execute this function in the received topological order
-
-  int64_t thisId, ancestorId, streamId;
-
-  thisId = this->GetStream()->GetId();
+  int64_t thisId = this->GetStream()->GetId();
 
   for (SomasNodePtr node : ancestor_nodes_) {
-    ancestorId = node->GetStream()->GetId();
-
+    int64_t ancestorId = node->GetStream()->GetId();
     // Map Improvement for max_ancestor_order
     if (thisId != ancestorId) {
       this->anc_stream_max_order_[ancestorId] = std::max(this->anc_stream_max_order_[ancestorId], node->GetId());
     }
-    for (SomasStream *stream : node->GetStream()->ancestor_streams_) {
-      streamId = stream->GetId();
-      this->anc_stream_max_order_[streamId] =
-        std::max(this->anc_stream_max_order_[streamId], node->anc_stream_max_order_[streamId]);
+    for (SomasStreamPtr stream : node->GetStream()->ancestor_streams_) {
+      int64_t streamId = stream->GetId();
+      this->anc_stream_max_order_[streamId] = std::max(this->anc_stream_max_order_[streamId], node->anc_stream_max_order_[streamId]);
     }
   }
 }
 
-void SomasNode::PresetAncestorStreams(vector<SomasStream *> stream_vector) {
-  for (SomasStream *stream : stream_vector) {
+void SomasNode::PresetAncestorStreams(vector<SomasStreamPtr> stream_vector) {
+  for (SomasStreamPtr stream : stream_vector) {
     anc_stream_max_order_[stream->GetId()] = 0;
   }
 }
