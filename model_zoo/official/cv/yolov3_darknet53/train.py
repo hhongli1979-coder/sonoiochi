@@ -30,6 +30,7 @@ import mindspore as ms
 from mindspore import amp
 from mindspore.train.loss_scale_manager import FixedLossScaleManager
 from mindspore.common import set_seed
+from mindspore.train.serialization import load_checkpoint, load_param_into_net
 
 from src.yolo import YOLOV3DarkNet53, YoloWithLossCell, TrainingWrapper
 from src.logger import get_logger
@@ -69,6 +70,8 @@ def parse_args():
     # network related
     parser.add_argument('--pretrained_backbone', default='', type=str,
                         help='The ckpt file of DarkNet53. Default: "".')
+    parser.add_argument('--ackbone_darknet53', default='', type=str,
+                        help='The ckpt file of ackbone_darknet53. Default: "".')
     parser.add_argument('--resume_yolov3', default='', type=str,
                         help='The ckpt file of YOLOv3, which used to fine tune. Default: ""')
 
@@ -179,6 +182,11 @@ def train():
     # default is kaiming-normal
     default_recurisive_init(network)
     load_yolov3_params(args, network)
+
+    if args.ackbone_darknet53:
+        load_ackbone_path = args.ackbone_darknet53
+        param_dict = load_checkpoint(load_ackbone_path)
+        load_param_into_net(network, param_dict)
 
     network = YoloWithLossCell(network)
     args.logger.info('finish get network')
