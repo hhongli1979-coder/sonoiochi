@@ -533,7 +533,6 @@ TEST_F(NetworkTest, efficient_net) {
   delete session;
   delete context;
   ASSERT_EQ(res, 0);
-
 }
 
 TEST_F(NetworkTest, lenetnet) {
@@ -577,7 +576,6 @@ TEST_F(NetworkTest, lenetnet) {
   delete session;
   delete context;
   ASSERT_EQ(res, 0);
-  
 }
 
 TEST_F(NetworkTest, retina_net) {
