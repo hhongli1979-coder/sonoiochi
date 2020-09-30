@@ -96,6 +96,7 @@ class CpuFp32SubGraph : public CpuSubGraph {
 
   ~CpuFp32SubGraph() override = default;
   int Init() override { return mindspore::lite::RET_ERROR; }
+  int Prepare() override;
   int PreProcess() override;
   int Run() override { return SubGraphKernel::Run(); }
   int Run(const KernelCallBack &before, const KernelCallBack &after) override {

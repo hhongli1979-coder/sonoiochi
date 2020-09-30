@@ -14,22 +14,23 @@
  * limitations under the License.
  */
 #include "src/runtime/kernel/arm/base/dequant.h"
+#include "mindspore/core/base/float16.h"
 
 namespace mindspore::kernel {
-float *DequantUtil::DequantWeight(lite::Tensor *input_tensor) {
+void DequantUtil::DequantWeight(const void *src_data, lite::Tensor *input_tensor) {
   MS_ASSERT(input_tensor != nullptr);
   if (input_tensor->data_type() != kNumberTypeInt8 && input_tensor->data_type() != kNumberTypeInt16) {
     MS_LOG(ERROR) << "Conv weight input type error." << input_tensor->data_type();
-    return nullptr;
+    return;
   }
-  if (input_tensor->GetQuantParams().empty()) {
+  if (input_tensor->GetQuantParams().empty() && !input_tensor->GetQuantParams().front().inited) {
     MS_LOG(ERROR) << "No quant param.";
-    return nullptr;
+    return;
   }
   if (input_tensor->data_type() == kNumberTypeInt16) {
-    return DequantData<int16_t>(input_tensor);
+    DequantData<int16_t>(src_data, input_tensor);
   } else {
-    return DequantData<int8_t>(input_tensor);
+    DequantData<int8_t>(src_data, input_tensor);
   }
 }
 }  // namespace mindspore::kernel
