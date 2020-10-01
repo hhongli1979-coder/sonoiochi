@@ -67,7 +67,7 @@ class Array {
     }
   }
 
-  Array &operator=(const Array &array) : {
+  Array &operator=(const Array &array) {
     // TODO(ioannis): add code or remove
     return *this;
   }
