@@ -99,6 +99,33 @@ void printNode(const CNode *node) {
     printDWConv(node->primitive()->value_as_DepthwiseConv2D());
 }
 
+void printTensor(const Tensor *tensor)
+{
+    union {
+      float x;
+      unsigned char b[4];
+    } val;
+
+    std::cout << "tensor type: " << tensor->nodeType() << "\n";
+    std::cout << "format:" << fmt_str(tensor->format()) << "\n";
+    std::cout << "data type:" << tensor->dataType() << "\n";
+    std::cout << "dim: ";
+    auto dims = tensor->dims();
+    if (dims != nullptr) {
+      for (int i = 0; i < dims->size(); i++) {
+        std::cout << " " << dims->Get(i);
+     }
+    }
+    std::cout << "\n";
+    int size = (tensor->data())?tensor->data()->size():0;
+    int min = std::min(size/static_cast<int>(sizeof(float)), 5);
+    for (int i = 0; i < min; i++) {
+      for (int j = 0; j < 4; j++) val.b[j] = tensor->data()->Get(i*4+j);
+      std::cout << val.x << " ";
+    }
+    std::cout << "\n";
+}
+
 int main(int argc, char **argv) {
   if (argc < 2) std::cout << "please enter fb file \n";
   std::ifstream infile;
@@ -128,17 +155,8 @@ int main(int argc, char **argv) {
   std::cout << "print tensors \n ==================\n";
   for (int i = 0; i < metaGraph->allTensors()->size(); i++) {
     auto tensor = metaGraph->allTensors()->Get(i);
-    std::cout << "tensor #" << i << "\n";
-    std::cout << "type: " << tensor->nodeType() << "\n";
-    std::cout << "format:" << fmt_str(tensor->format()) << "\n";
-    std::cout << "dim: ";
-    auto dims = tensor->dims();
-    if (dims != nullptr) {
-      for (int i = 0; i < dims->size(); i++) {
-        std::cout << " " << dims->Get(i);
-      }
-    }
-    std::cout << "\n";
+    std::cout << "tensor #" << i << "\n=============\n";
+    printTensor(tensor);
   }
   std::fstream outs("graph.dot", std::ios::out);
   createDot(metaGraph, outs);
