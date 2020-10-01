@@ -17,7 +17,8 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_FAST_HEURISTIC_H
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_FAST_HEURISTIC_H
 
-#include "fast_heuristic.h"
+#include "backend/optimizer/somas/fast_heuristic.h"
+
 #include <stack>
 #include <algorithm>
 #include <utility>

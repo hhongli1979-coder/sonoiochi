@@ -14,7 +14,7 @@
  * limitations under the License.
 */
 
-#include "somas_stream.h"
+#include "backend/optimizer/somas/somas_stream.h"
 
 namespace mindspore {
 namespace somas {

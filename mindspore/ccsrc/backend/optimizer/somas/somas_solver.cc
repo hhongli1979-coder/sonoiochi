@@ -18,8 +18,8 @@
 #include <utility>
 #include <string>
 
-#include "somas_solver.h"
-#include "somas.h"
+#include "backend/optimizer/somas/somas_solver.h"
+#include "backend/optimizer/somas/somas.h"
 
 namespace mindspore {
 namespace somas {

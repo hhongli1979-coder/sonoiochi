@@ -16,7 +16,7 @@
 
 #include <algorithm>
 
-#include "somas_node.h"
+#include "backend/optimizer/somas/somas_node.h"
 
 namespace mindspore {
 namespace somas {

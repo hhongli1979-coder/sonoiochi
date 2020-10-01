@@ -23,8 +23,8 @@
 #include <unordered_map>
 
 
-#include "somas.h"
-#include "fast_heuristic.h"
+#include "backend/optimizer/somas/somas.h"
+#include "backend/optimizer/somas/fast_heuristic.h"
 
 using std::sort;
 using std::unordered_map;

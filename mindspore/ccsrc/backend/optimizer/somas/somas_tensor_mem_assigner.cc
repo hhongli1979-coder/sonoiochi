@@ -21,11 +21,11 @@
 #include <memory>
 #include <set>
 
-#include "somas_node.h"
-#include "somas_tensor.h"
-#include "somas_stream.h"
-#include "somas_solver.h"
-#include "somas_tensor_mem_assigner.h"
+#include "backend/optimizer/somas/somas_node.h"
+#include "backend/optimizer/somas/somas_tensor.h"
+#include "backend/optimizer/somas/somas_stream.h"
+#include "backend/optimizer/somas/somas_solver.h"
+#include "backend/optimizer/somas/somas_tensor_mem_assigner.h"
 #ifdef ENABLE_D
 #include "runtime/device/ascend/ascend_stream_assign.h"
 #endif
