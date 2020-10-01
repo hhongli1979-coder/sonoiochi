@@ -268,7 +268,7 @@ int NetRunner::train()  {
   context->thread_num_ = 1;
   auto session = mindspore::session::TrainSession::CreateSession(context);
   assert(nullptr != session);
-  auto ret = session->CompileGraph(model);
+  auto ret = session->CompileTrainGraph(model);
   assert(ret == 0);
   auto inputs = session->GetInputs();
   FigureInputs(inputs);
