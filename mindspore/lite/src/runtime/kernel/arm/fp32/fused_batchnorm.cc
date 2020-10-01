@@ -79,6 +79,8 @@ int FusedBatchnormCPUKernel::Run() {
   auto param = reinterpret_cast<BatchNormParameter *>(op_parameter_);
   if (is_train() && in_tensors_.size() >= 5) {
     float *in = static_cast<float *>(in_tensors_[0]->MutableData());
+    float *scale = static_cast<float *>(in_tensors_[1]->MutableData());
+    float *bias = static_cast<float *>(in_tensors_[2]->MutableData());
     float *mean = static_cast<float *>(in_tensors_[3]->MutableData());
     float *var = static_cast<float *>(in_tensors_[4]->MutableData());
     float *save_mean = static_cast<float *>(out_tensors_[3]->MutableData());
@@ -88,6 +90,8 @@ int FusedBatchnormCPUKernel::Run() {
     FusedBatchNormFp32MeanVar(in, mean, var, param, save_mean, save_var);
     memcpy(mean_, mean, in_tensors_[3]->Size());
     memcpy(variance_, var, in_tensors_[4]->Size());
+    memcpy(scale_, scale, in_tensors_[1]->Size());
+    memcpy(offset_, bias, in_tensors_[2]->Size());
     trained_ = true;  // trained at least once
   }
   ret = ParallelLaunch(this->context_->thread_pool_, BatchNormRun, this, op_parameter_->thread_num_);
