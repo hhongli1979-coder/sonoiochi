@@ -67,7 +67,13 @@ class Array {
   }
 
   Array &operator=(const Array &array) {
-      return *this;
+    rows_ = arrray.rows_;
+    cols_ = array.cols_;
+    conflicts_array_ = new int[array.rows_ * array.cols_];
+    for (uint i = 0; i < array.rows_ * array.cols_; i++) {
+      conflicts_array_[i] = array.conflicts_array_[i];
+    }
+    return *this;
   }
 
   int &operator()(const size_t &i, const size_t &j) {

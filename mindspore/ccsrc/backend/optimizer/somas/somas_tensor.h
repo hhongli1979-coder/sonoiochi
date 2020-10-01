@@ -51,7 +51,8 @@ enum TensorType {
   kRefNodeInput,
   kRefNodeOutput,
   kEventVirtualOutput,
-  kGap
+  kGap,
+  kUnknown
 };
 
 using SomasNodePtr = std::shared_ptr<SomasNode>;

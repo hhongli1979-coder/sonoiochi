@@ -14,10 +14,10 @@
  * limitations under the License.
 */
 
-#include "somas_tensor.h"
-#include "somas_stream.h"
-#include "somas_node.h"
-#include "somas_tensor_mem_assigner.h"
+#include "backend/optimizer/somas/somas_tensor.h"
+#include "backend/optimizer/somas/somas_stream.h"
+#include "backend/optimizer/somas/somas_node.h"
+#include "backend/optimizer/somas/somas_tensor_mem_assigner.h"
 
 namespace mindspore {
 namespace somas {
@@ -31,6 +31,7 @@ SomasTensor::SomasTensor(size_t id, SomasNodePtr source_node, SomasStreamPtr sou
       lifelong_value_(lifelong_value),
       workspace_(workspace),
       output_(output),
+      type_(kUnknown),
       offset_(0) {
   lifelong_ = false;
   semi_lifelong_start_ = false;
