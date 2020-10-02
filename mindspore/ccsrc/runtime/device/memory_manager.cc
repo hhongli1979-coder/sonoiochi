@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <string>
 #include "runtime/device/memory_manager.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "utils/ms_context.h"

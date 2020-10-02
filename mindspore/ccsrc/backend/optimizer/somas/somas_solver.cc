@@ -128,7 +128,7 @@ void SomasSolver::Log(const unordered_map<size_t, SomasSolverTensorDesc *> &tens
 
   for (auto &t1 : tensors) {
     // if(t1.second->blifelong_==1)
-    //	 continue;
+    //   continue;
     for (auto &t2 : tensors) {
       // if(t2.second->blifelong_==1)
       // continue;
