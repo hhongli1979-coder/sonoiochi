@@ -40,9 +40,16 @@ int ApplyMomentumCPUKernel::Execute(int task_id) {
   float moment = reinterpret_cast<float *>(in_tensors_[4]->MutableData())[0];
   size_t elem_num = in_tensors_[0]->ElementsNum();
 
-  for (size_t i = 0; i < elem_num; ++i) {
-    accumulate[i] = accumulate[i] * moment + gradient[i];  // * (1.0 - moment);
-    weight[i] -= accumulate[i] * learning_rate;
+  if (apply_momentum_param_->use_nesterov_) {
+    for (size_t i = 0; i < elem_num; ++i) {
+      accumulate[i] = accumulate[i] * moment + gradient[i];
+      weight[i] -= (accumulate[i] * moment + gradient[i]) * learning_rate;
+    }
+  } else {
+    for (size_t i = 0; i < elem_num; ++i) {
+      accumulate[i] = accumulate[i] * moment + gradient[i];
+      weight[i] -= accumulate[i] * learning_rate;
+    }
   }
   return RET_OK;
 }
@@ -97,6 +104,7 @@ kernel::LiteKernel *CpuApplyMomentumFp32KernelCreator(const std::vector<lite::Te
     delete kernel;
     return nullptr;
   }
+
   return kernel;
 }
 
