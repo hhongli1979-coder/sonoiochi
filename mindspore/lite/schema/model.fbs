@@ -213,6 +213,7 @@ union PrimitiveType {
     CustomExtractFeatures,
     AudioSpectrogram,
     Mfcc,
+    Sgd,
 }
 
 enum QuantType: int {
