@@ -242,4 +242,4 @@ bool FastHeuristic::Eval(  // unordered_map<size_t, SomasSolverTensorDesc *> &te
 }  // namespace somas
 }  // namespace mindspore
 
-#endif // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_FAST_HEURISTIC_H
+#endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_FAST_HEURISTIC_H

@@ -20,6 +20,8 @@
 #include <cstdio>
 #include <memory>
 #include <set>
+#include <numeric>
+#include <iterator>
 
 #include "backend/optimizer/somas/somas_node.h"
 #include "backend/optimizer/somas/somas_tensor.h"
@@ -78,13 +80,18 @@ bool SomasTensorMemAssigner::GetSomasTensorsFromGraph(const session::KernelGraph
 }
 
 size_t SomasTensorMemAssigner::CalcLowerBound() const {
+  /*
   size_t max_node_id = 0;
-
   for (auto tensor : tensors_list_) {
     if (tensor->lifetime_.end_ > max_node_id) {
       max_node_id = tensor->lifetime_.end_;
     }
   }
+  */
+  size_t max_node_id = std::accumulate(tensors_list_.begin(), tensors_list_.end(), 0,
+                                       [](size_t max_id, auto tensor) {
+                                          return std::max(max_id, tensor->lifetime_.end_);
+                                       };)
 
   size_t *lifetime_lb = new size_t[max_node_id + 1];
   for (size_t time = 0; time <= max_node_id; time++) {
@@ -496,9 +503,18 @@ void SomasTensorMemAssigner::GenContiguousList(const session::KernelGraph *graph
     auto input_before_gap = CreateGapTensor(gap_tensor_id);
     gap_tensor_id++;
     inputs.push_back(input_before_gap->GetId());
+
+    /*
     for (auto &input_tensor : node->input_tensors) {
       inputs.push_back(input_tensor->GetId());
     }
+    */
+    std::transform(node->input_tensors.begin(), node->input_tensors.end(), std::back_inserter(inputs),
+                   [](auto input_tensor) {
+                     return input_tensor->GetId();
+                   };
+                   )
+
     auto input_after_gap = CreateGapTensor(gap_tensor_id);
     gap_tensor_id++;
     inputs.push_back(input_after_gap->GetId());
@@ -508,9 +524,19 @@ void SomasTensorMemAssigner::GenContiguousList(const session::KernelGraph *graph
     auto output_before_gap = CreateGapTensor(gap_tensor_id);
     gap_tensor_id++;
     outputs.push_back(output_before_gap->GetId());
+
+    /*
     for (auto &output_tensor : node->output_tensors) {
       outputs.push_back(output_tensor->GetId());
     }
+    */
+
+    std::transform(node->output_tensors.begin(), node->output_tensors.end(), std::back_inserter(outputs),
+                   [](auto output_tensor) {
+                     return output_tensor->GetId();
+                   };
+    )
+
     auto output_after_gap = CreateGapTensor(gap_tensor_id);
     gap_tensor_id++;
     outputs.push_back(output_after_gap->GetId());

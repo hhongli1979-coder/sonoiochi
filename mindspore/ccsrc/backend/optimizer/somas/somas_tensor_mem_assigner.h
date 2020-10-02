@@ -79,7 +79,7 @@ class SomasTensorMemAssigner {
   SomasTensorMemAssigner() : somas_solver_(nullptr), cannot_reuse_(nullptr), mem_offset_(0) {}
   SomasTensorMemAssigner(const SomasTensorMemAssigner &) = delete;
   SomasTensorMemAssigner &operator=(const SomasTensorMemAssigner &) = delete;
-  ~SomasTensorMemAssigner(){}
+  ~SomasTensorMemAssigner() {}
 
   // Functionality
   bool Assign();
