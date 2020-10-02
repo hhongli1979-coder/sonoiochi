@@ -32,7 +32,8 @@
 #include "nnacl/fp32_grad/optimizer.h"
 #include "src/ops/apply_momentum.h"
 #include "src/ops/sgd.h"
-
+#include "src/ops/bn_grad.h"
+#include "nnacl/fp32_grad/batch_norm.h"
 
 namespace mindspore::kernel {
 
@@ -301,6 +302,25 @@ OpParameter *PopulateBiasGradParameter(const mindspore::lite::PrimitiveC *primit
   return reinterpret_cast<OpParameter *>(arithmetic_param);
 }
 
+OpParameter *PopulateBNGradParameter(const mindspore::lite::PrimitiveC *primitive) {
+  if (primitive == nullptr) {
+    MS_LOG(ERROR) << "Primitive is nullptr when populating parameter for op.";
+    return nullptr;
+  }
+
+  BNGradParameter *bnGrad_param = reinterpret_cast<BNGradParameter *>(malloc(sizeof(BNGradParameter)));
+  if (bnGrad_param == nullptr) {
+    MS_LOG(ERROR) << "new BNGradParameter failed.";
+    return nullptr;
+  }
+  bnGrad_param->op_parameter_.type_ = primitive->Type();
+  auto bngrad = reinterpret_cast<mindspore::lite::BNGrad *>(const_cast<mindspore::lite::PrimitiveC *>(primitive));
+  bnGrad_param->epsilon_ = bngrad->GetEps();
+  bnGrad_param->momentum_ = 0.1;
+  return reinterpret_cast<OpParameter *>(bnGrad_param);
+}
+
+
 void PopulateTrainParameters() {
   auto ppr = PopulateParameterRegistry::GetInstance();
   ppr->AddPopulateParameterFunc(schema::PrimitiveType_ApplyMomentum, PopulateApplyMomentumParameter);
@@ -315,6 +335,7 @@ void PopulateTrainParameters() {
   ppr->AddPopulateParameterFunc(schema::PrimitiveType_PoolingGrad, PopulatePoolingGradParameter);
   ppr->AddPopulateParameterFunc(schema::PrimitiveType_PowerGrad, PopulatePowerGradParameter);
   ppr->AddPopulateParameterFunc(schema::PrimitiveType_Sgd, PopulateSgdParameter);
+  ppr->AddPopulateParameterFunc(schema::PrimitiveType_BNGrad, PopulateBNGradParameter);
 }
 
 }  // namespace mindspore::kernel

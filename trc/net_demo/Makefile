@@ -1,7 +1,7 @@
-APP:=net_runner
-
 BASE_DIR=$(realpath ../..)
-
+APP:=net_runner
+MSLIB:=mindspore-lite
+MSDIR:=$(BASE_DIR)/mindspore/lite/build/src
 
 SRC:=net_runner.cc 
 OBJ:=$(SRC:.cc=.o)
@@ -15,7 +15,7 @@ CFLAGS := -g -std=c++17  \
 
 
 
-LDFLAGS := -L$(BASE_DIR)/mindspore/lite/build/src/ -lmindspore-lite -lpthread -Wl,-rpath,$(BASE_DIR)/mindspore/lite/build/src/
+LDFLAGS := -L$(MSDIR) -l$(MSLIB) -lpthread -Wl,-rpath,$(MSDIR)
   
 
 #LDFLAGS += ../build/mindspore/_deps/protobuf-src/_build/libprotobuf.a
@@ -23,7 +23,7 @@ LDFLAGS := -L$(BASE_DIR)/mindspore/lite/build/src/ -lmindspore-lite -lpthread -W
 
 all:$(APP)
 
-$(APP): $(OBJ)
+$(APP): $(OBJ) $(MSDIR)/lib$(MSLIB).so
 	$(CXX)  $(OBJ) $(LDFLAGS) -o $@
 
 clean:
