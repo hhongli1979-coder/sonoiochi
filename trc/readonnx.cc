@@ -187,7 +187,7 @@ void createDot(onnx::GraphProto const &graph, std::fstream &outs, int flags) {
 
   for (int i = 0; i < graph.node_size(); i++) {
     const onnx::NodeProto &node = graph.node(i);
-    if (!is_removed(node)) {
+    if (((flags & FLAG_SIMPLE) == 0) ||  (!is_removed(node))) {
       outs << '"' << getNodeName(node) << '"' << "[label=" << '"' << node.op_type() << '"' << "]\n";
     }
     for (int j = 0; j < node.output_size(); j++) {
@@ -205,9 +205,10 @@ void createDot(onnx::GraphProto const &graph, std::fstream &outs, int flags) {
     for (int i = 0; i < graph.node_size(); i++) {
     const onnx::NodeProto &node = graph.node(i);
     std::list<std::tuple<int, type>> res;
-    if (is_removed(node)) continue;
     if (flags & FLAG_SIMPLE) {
-      res = getParents(graph, node, map);
+      if (is_removed(node)) continue;
+      else
+        res = getParents(graph, node, map);
     } else {
       for (int j = 0; j < node.input_size(); j++) {
         auto it = map.find(node.input(j));
