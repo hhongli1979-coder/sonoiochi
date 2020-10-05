@@ -225,7 +225,7 @@ bool FastHeuristic::Eval(  // unordered_map<size_t, SomasSolverTensorDesc *> &te
       }
       // go to the next footprint slot
       if (NULL != p->Next()) {
-          p = p->Next();
+        p = p->Next();
       } else if (bpushed == false) {  // something went wrong
         MS_LOG(WARNING) << "Could not allocate memory for tensor: " << tensor->index_;
         return false;
