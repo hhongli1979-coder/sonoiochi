@@ -127,9 +127,11 @@ void SomasTensorMemAssigner::InitBasicInfo(const session::KernelGraph *graph) {
   streams_list_ = vector<SomasStreamPtr>();
   nodes_list_ = vector<SomasNodePtr>();
   tensors_list_ = vector<SomasTensorPtr>();
-  streams_groups_ = device::ascend::AscendStreamAssign::GetInstance().get_stream_group();
   std::map<CNodePtr, CNodePtr> send_recv_map;
+#ifdef ENABLE_D
+  streams_groups_ = device::ascend::AscendStreamAssign::GetInstance().get_stream_group();
   send_recv_map = device::ascend::AscendStreamAssign::GetInstance().get_event_map();
+#endif
   bool is_all_nop_node = opt::IsAllNopNode(graph);
   auto kernel_cnodes = graph->execution_order();
   size_t node_index = 0;
