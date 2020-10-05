@@ -59,7 +59,6 @@ class Array {
     }
   }
 
-
   Array(const Array &array) : rows_(array.rows_), cols_(array.cols_) {
     conflicts_array_ = new int[array.rows_ * array.cols_];
     for (uint i = 0; i < array.rows_ * array.cols_; i++) {
@@ -71,7 +70,6 @@ class Array {
     // TODO(ioannis): add code or remove
     return *this;
   }
-
 
   int &operator()(const size_t &i, const size_t &j) {
     assert((i * cols_ + j) < (rows_ * cols_));
