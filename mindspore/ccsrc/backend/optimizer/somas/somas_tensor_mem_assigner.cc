@@ -88,9 +88,9 @@ size_t SomasTensorMemAssigner::CalcLowerBound() const {
     }
   }
   */
-  size_t max_node_id =
-    std::accumulate(tensors_list_.begin(), tensors_list_.end(), 0,
-                    [](size_t max_id, auto tensor) { return std::max(max_id, tensor->lifetime_.end_); });
+  size_t max_node_id = std::accumulate(tensors_list_.begin(), tensors_list_.end(), 0, [](size_t max_id, auto tensor) {
+    return std::max(max_id, tensor->lifetime_.end_);
+  });
 
   size_t *lifetime_lb = new size_t[max_node_id + 1];
   for (size_t time = 0; time <= max_node_id; time++) {
@@ -530,7 +530,7 @@ void SomasTensorMemAssigner::GenContiguousList(const session::KernelGraph *graph
     std::transform(node->output_tensors.begin(), node->output_tensors.end(), std::back_inserter(outputs),
                    [](auto output_tensor) { return output_tensor->GetId(); });
 
-      auto output_after_gap = CreateGapTensor(gap_tensor_id);
+    auto output_after_gap = CreateGapTensor(gap_tensor_id);
     gap_tensor_id++;
     outputs.push_back(output_after_gap->GetId());
     contiguous_tensors_list_.push_back(outputs);
