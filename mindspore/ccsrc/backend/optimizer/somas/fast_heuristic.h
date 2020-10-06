@@ -42,10 +42,6 @@ using std::vector;
 namespace mindspore {
 namespace somas {
 class Interval {
- private:
-  size_t m_a;
-  size_t m_b;
-
  public:
   Interval() { m_a = m_b = 0; }
   explicit Interval(SomasSolverTensorDesc *t) {
@@ -77,6 +73,10 @@ class Interval {
     m_b = in.m_b;
     return *this;
   }
+
+ private:
+  size_t m_a;
+  size_t m_b;
 };
 
 class BlockTensor {
@@ -113,25 +113,15 @@ class BlockTensor {
 };
 
 class Footprint {
- private:
-  size_t m_offset;
-  vector<BlockTensor *> m_starts;
-  Footprint *m_pnext;
-  size_t m_alignment;
-  uint32_t m_branching_strategy;
-  uint32_t m_algorithm;
-
  public:
   uint32_t m_solId;
 
   Footprint() : m_offset(0), m_starts(), m_pnext(NULL), m_alignment(0), m_branching_strategy(0), m_algorithm(0) {}
   void setAlignment(const size_t &a) { m_alignment = a; }
   void setBranchingStrategy(uint32_t bs) { m_branching_strategy = bs; }
-  //    void getBranchingStrategy(){return m_branching_strategy;}
   void setCurrentSol(uint32_t solId) { m_solId = solId; }
   void setAlgortihm(uint32_t algorithm) { m_algorithm = algorithm; }
-  void addStart(BlockTensor *elemIndex) {  // for(auto t:m_starts){if(t->m_pStartTensor->index_ ==
-                                           // elemIndex->m_pStartTensor->index_) { assert(false); }};
+  void addStart(BlockTensor *elemIndex) {
     m_starts.push_back(elemIndex);
   }
   void addElem(BlockTensor *block, const size_t &offset);
@@ -147,22 +137,28 @@ class Footprint {
   bool findFirst(stack<Interval> *merged, const BlockTensor &block, size_t *offset);
   size_t Result();
   void printStats();
+
+ private:
+  size_t m_offset;
+  vector<BlockTensor *> m_starts;
+  Footprint *m_pnext;
+  size_t m_alignment;
+  uint32_t m_branching_strategy;
+  uint32_t m_algorithm;
 };
 
 class FastHeuristic {
- private:
-  size_t m_alignment;
-  size_t m_TensorsAllocated;
-
  public:
-  FastHeuristic() {
-    m_TensorsAllocated = 0;
-    m_alignment = 512;
-  }
+  FastHeuristic() : m_alignment(512), m_TensorsAllocated(0) {}
+  
   void setAlignment(const size_t &a) { m_alignment = a; }
   void Destroy();
   bool Eval(  // unordered_map<size_t, SomasSolverTensorDesc *> &tensors_m,
     vector<BlockTensor> *block_tensors_v, Footprint *pFootprint, Array *pConstraints);
+
+ private:
+  size_t m_alignment;
+  size_t m_TensorsAllocated;
 };
 }  // namespace somas
 }  // namespace mindspore
