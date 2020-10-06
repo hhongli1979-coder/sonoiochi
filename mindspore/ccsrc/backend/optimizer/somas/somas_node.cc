@@ -20,7 +20,6 @@
 
 namespace mindspore {
 namespace somas {
-
 void SomasNode::ComputeAncestorNodes() {
   // Fast algorithm: assuming nodes execute this function in the received topological order
   int64_t thisId = this->GetStream()->GetId();
@@ -44,6 +43,5 @@ void SomasNode::PresetAncestorStreams(vector<SomasStreamPtr> stream_vector) {
     anc_stream_max_order_[stream->GetId()] = 0;
   }
 }
-
 }  // namespace somas
 }  // namespace mindspore

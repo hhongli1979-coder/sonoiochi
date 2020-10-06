@@ -37,11 +37,6 @@ using SomasStreamPtr = std::shared_ptr<SomasStream>;
 using SomasTensorPtr = std::shared_ptr<SomasTensor>;
 
 class SomasNode {
- private:
-  const size_t id_;
-  SomasStreamPtr const stream_;
-  const NodeType type_;
-
  public:
   using SomasNodePtr = std::shared_ptr<SomasNode>;
   // Public attributes (mutated in code)
@@ -73,8 +68,12 @@ class SomasNode {
   // Computing ancestors
   void PresetAncestorStreams(vector<SomasStreamPtr>);
   void ComputeAncestorNodes();
-};
 
+ private:
+  const size_t id_;
+  SomasStreamPtr const stream_;
+  const NodeType type_;
+};
 }  // namespace somas
 }  // namespace mindspore
 

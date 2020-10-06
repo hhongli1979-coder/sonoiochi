@@ -33,7 +33,6 @@ using std::vector;
 
 namespace mindspore {
 namespace somas {
-
 enum Status { FAILED, SUCCESS };
 enum e_Algorithm { Shared_Objects = 0, Single_Object };
 enum e_Sorting {
@@ -46,11 +45,6 @@ enum e_Sorting {
 enum e_Offset { Best = 0, Smallest, Largest, Worst };
 
 class Array {
- private:
-  const size_t rows_;
-  const size_t cols_;
-  int *conflicts_array_;
-
  public:
   Array(const size_t &rows, const size_t &cols) : rows_(rows), cols_(cols) {
     conflicts_array_ = new int[rows * cols];
@@ -67,7 +61,6 @@ class Array {
   }
 
   Array &operator=(const Array &array) {
-    // TODO(ioannis): add code or remove
     return *this;
   }
 
@@ -83,6 +76,11 @@ class Array {
   }
   const size_t &Rows() { return rows_; }
   const size_t &Cols() { return cols_; }
+
+ private:
+  const size_t rows_;
+  const size_t cols_;
+  int *conflicts_array_;
 };
 
 struct SomasSolverTensorDesc {
@@ -143,8 +141,8 @@ class SomasSolver {
     bool ball = true,  // true -> run full set of heuristics, false run heuristic specifed in sorting, offsetpicking and
                        // algorithm parameters.
     uint32_t sorting =
-      0,  // sorting strategy for the tensors:
-          // Only_Sizes=0,Size_Smaller_Index=1,Size_Smaller_Constraints=2,Size_Greater_Index=3,Size_Greater_Constraints=4
+      0, // sorting strategy for the tensors:
+         // Only_Sizes=0,Size_Smaller_Index=1,Size_Smaller_Constraints=2,Size_Greater_Index=3,Size_Greater_Constraints=4
     uint32_t offsetpicking = 0,  // offset picking strategy: Best=0,Smallest=1,Largest=2,Worst=3
     uint32_t algoritm = 0);      // algorithm: Shared_objects=0, Single_objects=1
 

@@ -29,33 +29,6 @@
 namespace mindspore {
 namespace somas {
 class Solver {
- private:
-  std::unordered_map<size_t, SomasSolverTensorDesc *> tensors_;
-  vector<BlockTensor> block_tensors_;
-  Array *constraints_;
-  size_t upperbound_;
-  size_t timing_;
-  size_t lifelongmemory_;
-  bool verify_;
-  bool all_;
-  uint32_t best_sol_;
-  uint32_t best_sort_;
-  uint32_t best_branching_;
-  uint32_t sort_strategy_;
-  uint32_t branching_strategy_;
-  uint32_t sol_count_;
-  uint32_t algorithm_;
-
-  size_t FindSolutions();
-  size_t Search(Footprint *);
-  void AppendLifelongTensors();
-  void Destroy(Footprint *);
-
-  std::string sorting[5] = {"only sizes      ", "size & smaller index", "size & smaller constr.",
-                            "size & greater index", "size & greater constr."};
-  std::string branching[4] = {"bestfit", "smallest", "largest", "worstfit"};
-  std::string algorithm_type[2] = {"Shared Objects", "Single Object"};
-
  public:
   /// Interface Function: receive parameters, creates the model to solve and then save the result
   Solver(const std::unordered_map<size_t, SomasSolverTensorDesc *> &tensors, Array *constraints)
@@ -88,6 +61,33 @@ class Solver {
   void SetAlgorithmStrategy(uint32_t algorithm_strategy) { algorithm_ = algorithm_strategy; }
   void SetAllStrategies(bool all) { all_ = all; }
   const size_t &GetUpperbound() const { return upperbound_; }
+
+ private:
+  std::unordered_map<size_t, SomasSolverTensorDesc *> tensors_;
+  vector<BlockTensor> block_tensors_;
+  Array *constraints_;
+  size_t upperbound_;
+  size_t timing_;
+  size_t lifelongmemory_;
+  bool verify_;
+  bool all_;
+  uint32_t best_sol_;
+  uint32_t best_sort_;
+  uint32_t best_branching_;
+  uint32_t sort_strategy_;
+  uint32_t branching_strategy_;
+  uint32_t sol_count_;
+  uint32_t algorithm_;
+
+  size_t FindSolutions();
+  size_t Search(Footprint *);
+  void AppendLifelongTensors();
+  void Destroy(Footprint *);
+
+  std::string sorting[5] = {"only sizes      ", "size & smaller index", "size & smaller constr.",
+                            "size & greater index", "size & greater constr."};
+  std::string branching[4] = {"bestfit", "smallest", "largest", "worstfit"};
+  std::string algorithm_type[2] = {"Shared Objects", "Single Object"};
 };
 }  // namespace somas
 }  // namespace mindspore
