@@ -150,7 +150,7 @@ class Footprint {
 class FastHeuristic {
  public:
   FastHeuristic() : m_alignment(512), m_TensorsAllocated(0) {}
-  
+
   void setAlignment(const size_t &a) { m_alignment = a; }
   void Destroy();
   bool Eval(  // unordered_map<size_t, SomasSolverTensorDesc *> &tensors_m,
