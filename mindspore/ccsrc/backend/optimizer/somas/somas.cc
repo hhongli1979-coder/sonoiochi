@@ -38,10 +38,10 @@ Status Solver::Memory_allocation_solver() {
   Status retval = SUCCESS;
   size_t best = SIZE_MAX;
   size_t best_timing = SIZE_MAX;
-  uint best_branching = 0;
-  uint best_sorting = 0;
-  uint best_algorithm = 0;
-  uint best_sol = 0;
+  uint32_t best_branching = 0;
+  uint32_t best_sorting = 0;
+  uint32_t best_algorithm = 0;
+  uint32_t best_sol = 0;
 
   if (all_) {  // loop over 40 heuristics
     size_t worst = 0;
@@ -301,7 +301,7 @@ void Solver::SortTensors() {  // need to sort the tensors for Fast Heuristic
 #endif
 }
 
-void Solver::RestoreSolution(uint sol_id) {
+void Solver::RestoreSolution(uint32_t sol_id) {
   for (auto block : block_tensors_) {
     if (block.offsets.count(sol_id) == 0) assert(0);
     size_t bestOffset = block.offsets[sol_id];

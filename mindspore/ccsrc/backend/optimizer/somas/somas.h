@@ -38,13 +38,13 @@ class Solver {
   size_t lifelongmemory_;
   bool verify_;
   bool all_;
-  uint best_sol_;
-  uint best_sort_;
-  uint best_branching_;
-  uint sort_strategy_;
-  uint branching_strategy_;
-  uint sol_count_;
-  uint algorithm_;
+  uint32_t best_sol_;
+  uint32_t best_sort_;
+  uint32_t best_branching_;
+  uint32_t sort_strategy_;
+  uint32_t branching_strategy_;
+  uint32_t sol_count_;
+  uint32_t algorithm_;
 
   size_t FindSolutions();
   size_t Search(Footprint *);
@@ -82,10 +82,10 @@ class Solver {
   void BuildBlocks();
   void Clean();
   void SetBestSolution() { RestoreSolution(best_sol_); }
-  void RestoreSolution(uint sol_id);
-  void SetSortingStrategy(uint sort_strategy) { sort_strategy_ = sort_strategy; }
-  void SetOffsetStrategy(uint branching_strategy) { branching_strategy_ = branching_strategy; }
-  void SetAlgorithmStrategy(uint algorithm_strategy) { algorithm_ = algorithm_strategy; }
+  void RestoreSolution(uint32_t sol_id);
+  void SetSortingStrategy(uint32_t sort_strategy) { sort_strategy_ = sort_strategy; }
+  void SetOffsetStrategy(uint32_t branching_strategy) { branching_strategy_ = branching_strategy; }
+  void SetAlgorithmStrategy(uint32_t algorithm_strategy) { algorithm_ = algorithm_strategy; }
   void SetAllStrategies(bool all) { all_ = all; }
   const size_t &GetUpperbound() const { return upperbound_; }
 };
