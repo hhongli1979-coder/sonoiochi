@@ -54,14 +54,14 @@ class Array {
  public:
   Array(const size_t &rows, const size_t &cols) : rows_(rows), cols_(cols) {
     conflicts_array_ = new int[rows * cols];
-    for (uint i = 0; i < rows * cols; i++) {
+    for (uint32_t i = 0; i < rows * cols; i++) {
       conflicts_array_[i] = 1;
     }
   }
 
   Array(const Array &array) : rows_(array.rows_), cols_(array.cols_) {
     conflicts_array_ = new int[array.rows_ * array.cols_];
-    for (uint i = 0; i < array.rows_ * array.cols_; i++) {
+    for (uint32_t i = 0; i < array.rows_ * array.cols_; i++) {
       conflicts_array_[i] = array.conflicts_array_[i];
     }
   }
@@ -142,11 +142,11 @@ class SomasSolver {
     bool bVerifySolution,  // true -> Check continuous and non overlapping constraints Solution when solver finish
     bool ball = true,  // true -> run full set of heuristics, false run heuristic specifed in sorting, offsetpicking and
                        // algorithm parameters.
-    uint sorting =
+    uint32_t sorting =
       0,  // sorting strategy for the tensors:
           // Only_Sizes=0,Size_Smaller_Index=1,Size_Smaller_Constraints=2,Size_Greater_Index=3,Size_Greater_Constraints=4
-    uint offsetpicking = 0,  // offset picking strategy: BestFit=0,Smallest=1,Largest+2,WorstFit=3
-    uint algoritm = 0);      // algorithm: Shared_objects=0, Single_objects=1
+    uint32_t offsetpicking = 0,  // offset picking strategy: BestFit=0,Smallest=1,Largest+2,WorstFit=3
+    uint32_t algoritm = 0);      // algorithm: Shared_objects=0, Single_objects=1
 
   void Log(const unordered_map<size_t, SomasSolverTensorDesc *> &tensors, Array *pConstraints_v,
            const vector<vector<size_t>> &continuous_v);

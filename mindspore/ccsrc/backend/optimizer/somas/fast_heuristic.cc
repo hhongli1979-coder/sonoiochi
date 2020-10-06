@@ -42,8 +42,8 @@ size_t (*algorithm[A_NUM])(Footprint *p) = {sharedObjects, singleObject};
 size_t Footprint::Result() {
   Footprint *pFootprint = this;
   size_t upperbound = 0;
-  // uint total_block = 0;
-  uint total_footprints = 0;
+  // uint32_t total_block = 0;
+  uint32_t total_footprints = 0;
   while (NULL != pFootprint) {
     pFootprint->printStats();
 
@@ -167,7 +167,7 @@ void Footprint::addElem(BlockTensor *block, const size_t &offset) {
   size_t offset1 = offset;
   SomasSolverTensorDesc *tensor = block->m_pStartTensor;
   MS_LOG(DEBUG) << "Allocating block: " << tensor->index_ << " in offset: " << offset;
-  pair<uint, size_t> sol_offset;
+  pair<uint32_t, size_t> sol_offset;
   sol_offset.first = block->m_currentSol;
   sol_offset.second = offset;
   if (block->offsets.count(sol_offset.first))
@@ -189,7 +189,7 @@ bool FastHeuristic::Eval(  // unordered_map<size_t, SomasSolverTensorDesc *> &te
 
   Footprint *p = pFootprint;
   bool bpushed = false;
-  uint startscount = 0;
+  uint32_t startscount = 0;
   size_t offset = pFootprint->getOffset();
   m_TensorsAllocated = 0;
   SomasSolverTensorDesc *tensor = NULL;
@@ -198,7 +198,7 @@ bool FastHeuristic::Eval(  // unordered_map<size_t, SomasSolverTensorDesc *> &te
     BlockTensor &block = (*block_tensors_v)[i];
     if (block.m_breallocate == false) {
       offset = block.m_pStartTensor->offset_;
-      pair<uint, size_t> aux;
+      pair<uint32_t, size_t> aux;
       aux.first = pFootprint->m_solId;
       aux.second = block.m_pStartTensor->offset_;
       if (block.offsets.count(aux.first)) {

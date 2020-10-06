@@ -82,12 +82,12 @@ class Interval {
 class BlockTensor {
  public:
   SomasSolverTensorDesc *m_pStartTensor;
-  unordered_map<uint,
+  unordered_map<uint32_t,
                 std::set<pair<size_t, size_t>, bool (*)(const pair<size_t, size_t> &, const pair<size_t, size_t> &)>>
     offsetscandidates;
-  uint m_currentSol;
+  uint32_t m_currentSol;
   bool m_breallocate;
-  unordered_map<uint, size_t> offsets;
+  unordered_map<uint32_t, size_t> offsets;
   size_t m_size;
   BlockTensor()
       : m_pStartTensor(NULL), offsetscandidates(), m_currentSol(0), m_breallocate(true), offsets(), m_size(0) {}
@@ -118,18 +118,18 @@ class Footprint {
   vector<BlockTensor *> m_starts;
   Footprint *m_pnext;
   size_t m_alignment;
-  uint m_branching_strategy;
-  uint m_algorithm;
+  uint32_t m_branching_strategy;
+  uint32_t m_algorithm;
 
  public:
-  uint m_solId;
+  uint32_t m_solId;
 
   Footprint() : m_offset(0), m_starts(), m_pnext(NULL), m_alignment(0), m_branching_strategy(0), m_algorithm(0) {}
   void setAlignment(const size_t &a) { m_alignment = a; }
-  void setBranchingStrategy(uint bs) { m_branching_strategy = bs; }
+  void setBranchingStrategy(uint32_t bs) { m_branching_strategy = bs; }
   //    void getBranchingStrategy(){return m_branching_strategy;}
-  void setCurrentSol(uint solId) { m_solId = solId; }
-  void setAlgortihm(uint algorithm) { m_algorithm = algorithm; }
+  void setCurrentSol(uint32_t solId) { m_solId = solId; }
+  void setAlgortihm(uint32_t algorithm) { m_algorithm = algorithm; }
   void addStart(BlockTensor *elemIndex) {  // for(auto t:m_starts){if(t->m_pStartTensor->index_ ==
                                            // elemIndex->m_pStartTensor->index_) { assert(false); }};
     m_starts.push_back(elemIndex);

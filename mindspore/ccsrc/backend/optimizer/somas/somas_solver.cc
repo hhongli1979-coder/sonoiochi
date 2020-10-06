@@ -26,8 +26,8 @@ namespace somas {
 
 Status SomasSolver::Solving(std::unordered_map<size_t, SomasSolverTensorDesc *> *pHQtensors,
                             std::unordered_map<size_t, SomasSolverTensorDesc *> *ptensors, Array *pConstraints,
-                            const vector<vector<size_t>> &continuous_v, bool bVerifySolution, bool ball, uint sorting,
-                            uint offsetpicking, uint algorithm) {
+                            const vector<vector<size_t>> &continuous_v, bool bVerifySolution, bool ball,
+                            uint32_t sorting, uint32_t offsetpicking, uint32_t algorithm) {
   Status retval = SUCCESS;
 
   Solver *pSolver = NULL;
@@ -45,13 +45,13 @@ Status SomasSolver::Solving(std::unordered_map<size_t, SomasSolverTensorDesc *> 
       return FAILED;
     }
     MS_LOG(INFO) << "Filling in constraints matrix..";
-    uint continuous_cnt = 0;
+    uint32_t continuous_cnt = 0;
 
     // creating S Lists
     for (auto &aux : continuous_v) {
-      for (uint i = 0; i < aux.size() - 1; i++) {
-        uint index1 = aux[i];
-        uint index2 = aux[i + 1];
+      for (uint32_t i = 0; i < aux.size() - 1; i++) {
+        uint32_t index1 = aux[i];
+        uint32_t index2 = aux[i + 1];
         if (NULL == tensors[index1]) {
           MS_LOG(WARNING) << "NULL tensor received in continuous constraint (tensor index " << index1 << ")";
           Finalize(pSolver, pConstraints);
