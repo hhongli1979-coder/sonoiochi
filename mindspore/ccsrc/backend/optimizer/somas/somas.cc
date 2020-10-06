@@ -31,14 +31,11 @@ using std::vector;
 
 namespace mindspore {
 namespace somas {
-
 Status Solver::Memory_allocation_solver() {
   auto start = std::chrono::system_clock::now();
-
   Status retval = SUCCESS;
   size_t best = SIZE_MAX;
   size_t best_timing = SIZE_MAX;
-
   if (all_) {  // loop over 40 heuristics
     uint32_t best_branching = 0;
     uint32_t best_sorting = 0;
@@ -48,17 +45,17 @@ Status Solver::Memory_allocation_solver() {
     BuildBlocks();
     Clean();
     MS_LOG(INFO) << "\n\033[1;38mtime\tSol#\tResult\t\t\t\tAlgorithm\tSorting Strategy\tOffset Strategy\033[0m";
-    for (algorithm_ = 0; algorithm_ < 2; algorithm_++)
-      for (sort_strategy_ = 0; sort_strategy_ < 5; sort_strategy_++) {
+    const size_t number_algorithms = 2;
+    for (algorithm_ = 0; algorithm_ < number_algorithms; algorithm_++){
+      const size_t number_sort_strategies = 5;
+      for (sort_strategy_ = 0; sort_strategy_ < number_sort_strategies; sort_strategy_++) {
         SortTensors();
-        for (branching_strategy_ = 0; branching_strategy_ < 4; branching_strategy_++) {
+        const size_t number_branching_strategies = 4;
+        for (branching_strategy_ = 0; branching_strategy_ < number_branching_strategies; branching_strategy_++) {
           Clean();
-
           MS_LOG(DEBUG) << "Timing Start " << tensors_.size() << " Tensors";
           start = std::chrono::system_clock::now();
-
           upperbound_ = FindSolutions();
-
           MS_LOG(DEBUG)
             << "\nElapsed time of upper bound testing: "
             << std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now() - start).count()
@@ -68,7 +65,6 @@ Status Solver::Memory_allocation_solver() {
           if (upperbound_ > worst) {
             worst = upperbound_;
           }
-          // if (upperbound_ < best || (upperbound_ == best && timing_ < best_timing)) {
           if (upperbound_ < best || upperbound_ == best) {
             best = upperbound_;
             best_algorithm = algorithm_;
@@ -81,24 +77,24 @@ Status Solver::Memory_allocation_solver() {
           sol_count_++;
         }
       }
-
+    }
     upperbound_ = best;
     auto end = std::chrono::system_clock::now();
-
     size_t total_time = std::chrono::duration_cast<std::chrono::milliseconds>((end - start)).count();
-
+    const double giga = 1024. * 1024. * 1024.;
+    const double cent = 100.;
     MS_LOG(INFO) << "\033[1;38mSOMAS SOLVER RESUME:\033[0m";
     MS_LOG(INFO) << "\033[1;38mBest Solution\033[0m:[" << 1 + best_sol << "/" << sol_count_ << "] ";
-    MS_LOG(INFO) << "\033[1;38mBest result\033[0m:" << best << " Bytes " << (best) / (1024. * 1024. * 1024.) << " GB ("
-                 << (best - lifelongmemory_) / (1024. * 1024. * 1024) << " GB + "
-                 << lifelongmemory_ / (1024. * 1024. * 1024.) << " GB from lifelong tensors)";
+    MS_LOG(INFO) << "\033[1;38mBest result\033[0m:" << best << " Bytes " << (best) / (giga) << " GB ("
+                 << (best - lifelongmemory_) / (giga) << " GB + "
+                 << lifelongmemory_ / (giga) << " GB from lifelong tensors)";
 
     MS_LOG(INFO) << "\033[1;38mBest timing\033[0m:" << best_timing << " ms";
     MS_LOG(INFO) << "\033[1;38mBest algorithm\033[0m: " << algorithm_type[best_algorithm].c_str();
     MS_LOG(INFO) << "\033[1;38mBest sorting strategy\033[0m: " << sorting[best_sorting].c_str();
     MS_LOG(INFO) << "\033[1;38mBest offset strategy\033[0m: " << branching[best_branching].c_str();
     MS_LOG(INFO) << "\033[1;38mTime elapsed\033[0m: " << total_time << " ms";
-    MS_LOG(INFO) << "\033[1;38mspread:\033[0m" << static_cast<double>((worst - best) / static_cast<double>(best * 100.))
+    MS_LOG(INFO) << "\033[1;38mspread:\033[0m" << static_cast<double>((worst - best) / static_cast<double>(best * cent))
                  << " %%";
     best_sol_ = best_sol;
     SetBestSolution();
@@ -123,8 +119,9 @@ Status Solver::Verify() {
       MS_LOG(WARNING) << "\033[1;31mSolver Allocation Memory Check FAILS\033[0m";
       retval = FAILED;
     } else {
+      const double giga = 1024. * 1024. * 1024.;
       MS_LOG(INFO) << "\033[1;32mSolver Allocation Memory Check SUCCESS !!\033[0m";
-      MS_LOG(INFO) << "\033[1;32mResult: " << upperbound_ << " (" << (upperbound_) / (1024. * 1024. * 1024.)
+      MS_LOG(INFO) << "\033[1;32mResult: " << upperbound_ << " (" << (upperbound_) / (giga)
                    << " GB)\033[0m";
       retval = SUCCESS;
     }
@@ -172,23 +169,23 @@ bool Solver::Verify(const size_t &upperbound) {
       t2 = t2_.second;
       if (t1->index_ == t2->index_) continue;
       bool blifelong = (t1->blifelong_ || t2->blifelong_) && (t1->index_ != t2->index_);
-      if ((*constraints_)(t1->index_, t2->index_) == 2) {  // continusous
+      const size_t continuous = 2;
+      const size_t conflict = 1;
+      if ((*constraints_)(t1->index_, t2->index_) == continuous) {  // continuous constraint
         // t1 must be continous to t2
         bool bcontinuous = t1->offset_ == (t2->offset_ + t2->size_);
         if (!bcontinuous) {
           MS_LOG(WARNING) << "Continuous constraint violation in tensors " << t1->index_ << " and" << t2->index_;
-          // printf("off_%zu(%zu)==off_%zu(%zu)+size_%zu(%zu)==%zu", t1->index_, t1->offset_, t2->index_, t2->offset_,
-          // t2->index_, t2->size_, t2->offset_ + t2->size_);
           retval = false;
         }
-      } else if (blifelong || (*constraints_)(t1->index_, t2->index_) == 1) {  // non overlap constraint
+      } else if (blifelong || (*constraints_)(t1->index_, t2->index_) == conflict) {  // conflict constraint
         size_t t1_ub = t1->offset_ + t1->size_;
         size_t t2_ub = t2->offset_ + t2->size_;
         bool b_overlap_lb = ((t2->offset_ >= t1->offset_) && (t2->offset_ < t1_ub));
         bool b_overlap_ub = ((t2_ub > t1->offset_) && (t2_ub < t1_ub));
         bool b_overlap = b_overlap_lb || b_overlap_ub;
         bool biszerosized = t1->size_ == 0 || t2->size_ == 0;
-        if (b_overlap && !biszerosized /*&&!bistensorfiltered*/) {
+        if (b_overlap && !biszerosized) {
           MS_LOG(WARNING) << "Non-overlap constraint violation in tensors " << t1->index_ << " and" << t2->index_;
           retval = false;
         }
@@ -203,8 +200,6 @@ bool Solver::Verify(const size_t &upperbound) {
   MS_LOG(DEBUG)
     << "\nElapsed time of Fast Heuristic Check: "
     << std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now() - start).count() << " ms";
-  // start = std::chrono::system_clock::now();
-
   return retval;
 }
 
@@ -296,9 +291,8 @@ void Solver::SortTensors() {  // need to sort the tensors for Fast Heuristic
       break;
     }
   }
-#if DEBUG_VERBOSE
+  // log for debug purposes
   for (auto &block : block_tensors_) block.log();
-#endif
 }
 
 void Solver::RestoreSolution(uint32_t sol_id) {
@@ -329,15 +323,16 @@ size_t Solver::Search(Footprint *pFootprint) {
     auto end = std::chrono::system_clock::now();
     timing_ = std::chrono::duration_cast<std::chrono::milliseconds>((end - start)).count();
     if (all_) {
-      snprintf(aux, sizeof(aux),
+      const double giga = 1073741824.;
+      snprintf_s(aux, sizeof(aux),
                "\n%zu ms\t%02d/40\t\033[1;32m%zu\033[0m Bytes (%4.3f "
                "GB)\t\033[1;38m%s\033[0m\t\033[1;38m%s\033[0m\t\033[1;38m%s\033[0m",
-               timing_, sol_count_ + 1, retval, retval / 1073741824., algorithm_type[algorithm_].c_str(),
+               timing_, sol_count_ + 1, retval, retval / giga, algorithm_type[algorithm_].c_str(),
                sorting[sort_strategy_].c_str(), branching[branching_strategy_].c_str());
       MS_LOG(INFO) << aux;
     }
   } else {
-    snprintf(aux, sizeof(aux), "\033[1;31mFastSolver could not find solution\033[0m");
+    snprintf_s(aux, sizeof(aux), "\033[1;31mFastSolver could not find solution\033[0m");
     MS_LOG(INFO) << aux;
   }
 
@@ -364,6 +359,7 @@ void Solver::AppendLifelongTensors() {
   upperbound_ += lifelongmemory_;
   MS_LOG(DEBUG) << lifelongmemory_ << " bytes from lifelong tensors added to solution";
 }
+
 size_t Solver::FindSolutions() {
   MS_LOG(DEBUG) << "Start allocating blocks,offset strategy: " << branching[branching_strategy_].c_str();
 
@@ -376,6 +372,7 @@ size_t Solver::FindSolutions() {
   Destroy(pFootprint);
   return upperbound_;
 }
+
 void Solver::Destroy(Footprint *pFootprint) {
   while (NULL != pFootprint) {
     if (NULL != pFootprint->Next()) {
@@ -383,13 +380,11 @@ void Solver::Destroy(Footprint *pFootprint) {
       pFootprint = pFootprint->Next();
       delete p;
       p = NULL;
-
     } else {
       delete pFootprint;
       pFootprint = NULL;
     }
   }
 }
-
 }  // namespace somas
 }  // namespace mindspore

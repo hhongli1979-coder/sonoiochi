@@ -23,7 +23,6 @@
 
 namespace mindspore {
 namespace somas {
-
 Status SomasSolver::Solving(std::unordered_map<size_t, SomasSolverTensorDesc *> *pHQtensors,
                             std::unordered_map<size_t, SomasSolverTensorDesc *> *ptensors, Array *pConstraints,
                             const vector<vector<size_t>> &continuous_v, bool bVerifySolution, bool ball,
@@ -63,8 +62,8 @@ Status SomasSolver::Solving(std::unordered_map<size_t, SomasSolverTensorDesc *> 
           return FAILED;
         }
 
-        (*pConstraints)(index1, index2) = 0;  // if the are continuous, they cannot overlap
-        (*pConstraints)(index2, index1) = 2;
+        const size_t continuous = 2;
+        (*pConstraints)(index2, index1) = continuous;
         if (tensors[index1]->pright_)
           MS_LOG(WARNING) << "Warning:tensor " << index1
                           << " already has a right tensor (id: " << tensors[index1]->pright_->index_;
@@ -89,14 +88,14 @@ Status SomasSolver::Solving(std::unordered_map<size_t, SomasSolverTensorDesc *> 
       MS_LOG(WARNING) << "SomasSolver::Solving could not allocate memory for Solver* pointer";
       Finalize(pSolver, pConstraints);
       return FAILED;
-
     } else {
       pSolver->VerifySolution(bVerifySolution);
 
       if (SUCCESS == (pSolver->Memory_allocation_solver())) {
         max_offset_ = pSolver->GetUpperbound();
+        const double giga = 1024. * 1024. * 1024.;
         MS_LOG(INFO) << "SomasSolver::Solving SUCCESS";
-        MS_LOG(INFO) << "SomasSolver::Solving RESULT: " << max_offset_ << " (" << max_offset_ / (1024. * 1024. * 1024.)
+        MS_LOG(INFO) << "SomasSolver::Solving RESULT: " << max_offset_ << " (" << max_offset_ / (giga)
                      << " GB)";
       }
 
@@ -116,9 +115,9 @@ Status SomasSolver::Solving(std::unordered_map<size_t, SomasSolverTensorDesc *> 
 void SomasSolver::Finalize(void *pSolver, void *pConstraints) {
   if (pSolver) {
     delete reinterpret_cast<Solver *>(pSolver);
-    // pSolver = NULL;
   }
 }
+
 void SomasSolver::Log(const unordered_map<size_t, SomasSolverTensorDesc *> &tensors, Array *pConstraints,
                       const vector<vector<size_t>> &continuous_v) {
   MS_LOG(INFO) << "SomasSolver::Log Writing somas-input.txt..";
@@ -127,11 +126,7 @@ void SomasSolver::Log(const unordered_map<size_t, SomasSolverTensorDesc *> &tens
   for (auto &t : tensors) fprintf(fi, "T %zu %zu %d\n", t.second->index_, t.second->size_, t.second->blifelong_);
 
   for (auto &t1 : tensors) {
-    // if(t1.second->blifelong_==1)
-    //   continue;
     for (auto &t2 : tensors) {
-      // if(t2.second->blifelong_==1)
-      // continue;
       size_t idx1 = t1.first;
       size_t idx2 = t2.first;
       if ((idx1 != idx2) && (*pConstraints)(idx1, idx2) == 1) fprintf(fi, "C %zu %zu\n", idx1, idx2);
@@ -142,7 +137,7 @@ void SomasSolver::Log(const unordered_map<size_t, SomasSolverTensorDesc *> &tens
     fprintf(fi, "S");
     std::string str;
     for (auto idx : s) {
-      snprintf(buff, sizeof(buff), " %zu", idx);
+      snprintf_s(buff, sizeof(buff), " %zu", idx);
       str += buff;
     }
     fprintf(fi, "%s\n", str.c_str());
@@ -161,8 +156,9 @@ void SomasSolver::Log(const unordered_map<size_t, SomasSolverTensorDesc *> &tens
       continuous = 2;
     else if (tensor->pleft_ != NULL && tensor->pright_ == NULL)
       continuous = 3;
-    bool sized_aligned = tensor->size_ % 512 == 0;
-    bool offset_aligned = tensor->offset_ % 512 == 0;
+    const size_t alignment = 512;
+    bool sized_aligned = tensor->size_ % alignment == 0;
+    bool offset_aligned = tensor->offset_ % alignment == 0;
 
     fprintf(fo, "\ntensor_id=%zu\tsize=%zu\toffset=%zu\tcontinuous=%d\tsized_aligned=%d\toffset_aligned=%d",
             tensor->index_, tensor->size_, tensor->offset_, continuous, sized_aligned, offset_aligned);
