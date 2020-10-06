@@ -25,30 +25,27 @@
 
 namespace mindspore {
 namespace somas {
-
 // offset picking heuristics
-bool smallest(const pair<size_t, size_t> &a, const pair<size_t, size_t> &b) { return a.first < b.first; }
-bool largest(const pair<size_t, size_t> &a, const pair<size_t, size_t> &b) { return a.first > b.first; }
-bool bestfit(const pair<size_t, size_t> &a, const pair<size_t, size_t> &b) { return a.second < b.second; }
-bool worstfit(const pair<size_t, size_t> &a, const pair<size_t, size_t> &b) { return a.second > b.second; }
-size_t sharedObjects(Footprint *p) { return p->Next()->getOffset(); }
-size_t singleObject(Footprint *p) { return SIZE_MAX; }
-#define F_NUM 4
-#define A_NUM 2
-bool (*pBranching[F_NUM])(const pair<size_t, size_t> &a, const pair<size_t, size_t> &b) = {bestfit, smallest, largest,
-                                                                                           worstfit};
-size_t (*algorithm[A_NUM])(Footprint *p) = {sharedObjects, singleObject};
+bool Smallest(const pair<size_t, size_t> &a, const pair<size_t, size_t> &b) { return a.first < b.first; }
+bool Largest(const pair<size_t, size_t> &a, const pair<size_t, size_t> &b) { return a.first > b.first; }
+bool Bestfit(const pair<size_t, size_t> &a, const pair<size_t, size_t> &b) { return a.second < b.second; }
+bool Worstfit(const pair<size_t, size_t> &a, const pair<size_t, size_t> &b) { return a.second > b.second; }
+size_t SharedObjects(Footprint *p) { return p->Next()->getOffset(); }
+size_t SingleObject(Footprint *p) { return SIZE_MAX; }
+const size_t fittings_number = 4;
+const size_t algorithms_number = 2;
+bool (*g_pBranching[fittings_number])(const pair<size_t, size_t> &a, const pair<size_t, size_t> &b) = {Bestfit, Smallest, Largest,
+                                                                                           Worstfit};
+size_t (*algorithm[algorithms_number])(Footprint *p) = {SharedObjects, SingleObject};
 
 size_t Footprint::Result() {
   Footprint *pFootprint = this;
   size_t upperbound = 0;
-  // uint32_t total_block = 0;
   uint32_t total_footprints = 0;
   while (NULL != pFootprint) {
     pFootprint->printStats();
 
     upperbound = pFootprint->getOffset();
-    // total_block += pFootprint->m_starts.size();
     pFootprint = pFootprint->Next();
     total_footprints++;
   }
@@ -60,7 +57,7 @@ size_t Footprint::Result() {
 bool Footprint::findFirst(stack<Interval> *merged, const BlockTensor &block, size_t *offset) {
   bool bfound = false;
   std::set<pair<size_t, size_t>, bool (*)(const pair<size_t, size_t> &a, const pair<size_t, size_t> &b)>
-    offsetcandidates(pBranching[m_branching_strategy]);
+    offsetcandidates(g_pBranching[m_branching_strategy]);
   size_t gap = 0;
 
   Interval a;
@@ -127,6 +124,8 @@ void Footprint::ConstrainedBLocks(Array *constraints, const BlockTensor &b1, con
 bool Footprint::findOffset(Array *constraints, const BlockTensor &block, size_t *offset) {
   bool bretval = true;
   vector<Interval> l_interval;
+
+  const size_t intervals_estimation = 1000;
   l_interval.reserve(1000 * sizeof(Interval));
 
   *offset = m_offset;
@@ -236,7 +235,6 @@ bool FastHeuristic::Eval(  // unordered_map<size_t, SomasSolverTensorDesc *> &te
   MS_LOG(DEBUG)
     << "\nElapsed time of Fast Heuristic search: "
     << std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now() - start).count() << " ms";
-  // start = std::chrono::system_clock::now();
   return true;
 }
 }  // namespace somas
