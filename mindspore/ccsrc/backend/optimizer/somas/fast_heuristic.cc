@@ -26,16 +26,16 @@
 namespace mindspore {
 namespace somas {
 // offset picking heuristics
-bool Smallest(const pair<size_t, size_t> &a, const pair<size_t, size_t> &b) { return a.first < b.first; }
-bool Largest(const pair<size_t, size_t> &a, const pair<size_t, size_t> &b) { return a.first > b.first; }
-bool Bestfit(const pair<size_t, size_t> &a, const pair<size_t, size_t> &b) { return a.second < b.second; }
-bool Worstfit(const pair<size_t, size_t> &a, const pair<size_t, size_t> &b) { return a.second > b.second; }
+bool SmallestFit(const pair<size_t, size_t> &a, const pair<size_t, size_t> &b) { return a.first < b.first; }
+bool LargestFit(const pair<size_t, size_t> &a, const pair<size_t, size_t> &b) { return a.first > b.first; }
+bool BestFit(const pair<size_t, size_t> &a, const pair<size_t, size_t> &b) { return a.second < b.second; }
+bool WorstFit(const pair<size_t, size_t> &a, const pair<size_t, size_t> &b) { return a.second > b.second; }
 size_t SharedObjects(Footprint *p) { return p->Next()->getOffset(); }
 size_t SingleObject(Footprint *p) { return SIZE_MAX; }
 const size_t fittings_number = 4;
 const size_t algorithms_number = 2;
-bool (*g_pBranching[fittings_number])(const pair<size_t, size_t> &a, const pair<size_t, size_t> &b) = {Bestfit, Smallest, Largest,
-                                                                                           Worstfit};
+bool (*g_pBranching[fittings_number])(const pair<size_t, size_t> &a, const pair<size_t, size_t> &b) =
+  {BestFit, SmallestFit, LargestFit, WorstFit};
 size_t (*algorithm[algorithms_number])(Footprint *p) = {SharedObjects, SingleObject};
 
 size_t Footprint::Result() {
@@ -126,7 +126,7 @@ bool Footprint::findOffset(Array *constraints, const BlockTensor &block, size_t 
   vector<Interval> l_interval;
 
   const size_t intervals_estimation = 1000;
-  l_interval.reserve(1000 * sizeof(Interval));
+  l_interval.reserve(intervals_estimation * sizeof(Interval));
 
   *offset = m_offset;
   bretval = true;
