@@ -212,7 +212,7 @@ void Solver::BuildBlocks() {
   MS_LOG(DEBUG) << "Building block of tensors";
 
   lifelongmemory_ = 0;
-  ulong tensors_block_count = 0;
+  uint64_t tensors_block_count = 0;
   for (auto tensor : tensors_) {
     SomasSolverTensorDesc *pTensor = tensor.second;
     if (pTensor->bblocked_) continue;
