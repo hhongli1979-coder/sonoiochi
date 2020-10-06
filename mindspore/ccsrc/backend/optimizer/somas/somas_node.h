@@ -55,7 +55,7 @@ class SomasNode {
 
   // Constructors/Destructors
   SomasNode(size_t id, NodeType type, SomasStreamPtr stream, bool output)
-      : id_(id), stream_(stream), type_(type), output_(output) {}
+      : output_(output), id_(id), stream_(stream), type_(type)  {}
   SomasNode(const SomasNode &) = delete;
   SomasNode &operator=(const SomasNode &) = delete;
   ~SomasNode() {}
