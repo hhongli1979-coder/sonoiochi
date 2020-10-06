@@ -137,7 +137,7 @@ void SomasSolver::Log(const unordered_map<size_t, SomasSolverTensorDesc *> &tens
     fprintf(fi, "S");
     std::string str;
     for (auto idx : s) {
-      snprintf_s(buff, sizeof(buff), " %zu", idx);
+      snprintf_s(buff, sizeof(buff), 255, " %zu", idx);
       str += buff;
     }
     fprintf(fi, "%s\n", str.c_str());
