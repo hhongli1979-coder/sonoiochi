@@ -32,9 +32,6 @@ class SomasTensor;
 using SomasTensorPtr = std::shared_ptr<SomasTensor>;
 
 class SomasStream {
- private:
-  const int64_t id_;
-
  public:
   using SomasStreamPtr = std::shared_ptr<SomasStream>;
 
@@ -57,6 +54,9 @@ class SomasStream {
 
   // Check if in group ancestor
   bool HasAncestorStreamGroup(SomasStreamPtr stream) { return (this->ancestor_streams_group_.count(stream) > 0); }
+
+ private:
+  const int64_t id_;
 };
 }  // namespace somas
 }  // namespace mindspore

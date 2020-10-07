@@ -18,7 +18,6 @@
 
 namespace mindspore {
 namespace somas {
-
 void SomasStream::ComputeAncestorStreams() {
   // (Naive) algorithm: for a given stream, compute its ancestors assuming only distance 1 ancestors are known (handles
   // cycles between streams)
@@ -50,6 +49,5 @@ void SomasStream::ComputeAncestorStreams() {
     temp_level.clear();
   }
 }
-
 }  // namespace somas
 }  // namespace mindspore

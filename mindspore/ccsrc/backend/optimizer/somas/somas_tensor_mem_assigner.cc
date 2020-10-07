@@ -36,7 +36,6 @@
 
 namespace mindspore {
 namespace somas {
-
 bool SomasTensorMemAssigner::GetSomasTensorsFromGraph(const session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
   InitBasicInfo(graph);
@@ -59,18 +58,6 @@ bool SomasTensorMemAssigner::GetSomasTensorsFromGraph(const session::KernelGraph
     DumpOfflineIR(offline_file_path);
   }
 
-  // Solver info
-  /*
-  MS_LOG(INFO) << "Start Loop to create solver info";
-  for (SomasTensorPtr tensor : tensors_list_) {
-    if (nullptr != tensor->GetSolverTensorDesc()) {
-      SomasSolverTensorDesc *pSolverTensor = tensor->GetSolverTensorDesc();
-      solver_tensor_desc_list_.insert(std::pair<size_t, SomasSolverTensorDesc*>(pSolverTensor->index_, pSolverTensor));
-    }
-  }
-  MS_LOG(INFO) << "End Loop to create solver info";
-  */
-
   // Computing Conflict pairs
   MS_LOG(INFO) << "Start Computing Conflict Pairs";
   ComputeConflictPairs();
@@ -80,14 +67,6 @@ bool SomasTensorMemAssigner::GetSomasTensorsFromGraph(const session::KernelGraph
 }
 
 size_t SomasTensorMemAssigner::CalcLowerBound() const {
-  /*
-  size_t max_node_id = 0;
-  for (auto tensor : tensors_list_) {
-    if (tensor->lifetime_.end_ > max_node_id) {
-      max_node_id = tensor->lifetime_.end_;
-    }
-  }
-  */
   size_t max_node_id = std::accumulate(tensors_list_.begin(), tensors_list_.end(), 0, [](size_t max_id, auto tensor) {
     return std::max(max_id, tensor->lifetime_.end_);
   });
@@ -155,7 +134,6 @@ void SomasTensorMemAssigner::InitBasicInfo(const session::KernelGraph *graph) {
       type = kCommunicationNode;
     }
     SomasNodePtr node = std::make_shared<SomasNode>(node_index, type, stream, true);
-    //    SomasNodePtrnode = new SomasNode(node_index, type, stream, true);
     node->scope_full_name_ = kernel->fullname_with_scope();
     nodes_list_.push_back(node);
     auto key = kernel.get();
@@ -258,7 +236,6 @@ void SomasTensorMemAssigner::InitBasicInfo(const session::KernelGraph *graph) {
   for (auto &kernel : kernel_cnodes) {
     // Input Tensor
     if (AnfAlgo::GetCNodeName(kernel) != kAtomicAddrCleanOpName) {
-      // TODO(unknown): todo further check
       continue;
     }
 
@@ -377,7 +354,6 @@ void SomasTensorMemAssigner::GetNextOutputProcess(const session::KernelGraph *gr
       auto getnext_output_tensors = iter->second->output_tensors;
       for (auto &tensor : getnext_output_tensors) {
         total_size += tensor->GetSize();
-        //        tensor->lifelong_ = true;
         tensor->size_ = 0;
         tensor->type_ = kGetNextOutput;
       }
@@ -505,11 +481,6 @@ void SomasTensorMemAssigner::GenContiguousList(const session::KernelGraph *graph
     gap_tensor_id++;
     inputs.push_back(input_before_gap->GetId());
 
-    /*
-    for (auto &input_tensor : node->input_tensors) {
-      inputs.push_back(input_tensor->GetId());
-    }
-    */
     std::transform(node->input_tensors.begin(), node->input_tensors.end(), std::back_inserter(inputs),
                    [](auto input_tensor) { return input_tensor->GetId(); });
 
@@ -522,12 +493,6 @@ void SomasTensorMemAssigner::GenContiguousList(const session::KernelGraph *graph
     auto output_before_gap = CreateGapTensor(gap_tensor_id);
     gap_tensor_id++;
     outputs.push_back(output_before_gap->GetId());
-
-    /*
-    for (auto &output_tensor : node->output_tensors) {
-      outputs.push_back(output_tensor->GetId());
-    }
-    */
 
     std::transform(node->output_tensors.begin(), node->output_tensors.end(), std::back_inserter(outputs),
                    [](auto output_tensor) { return output_tensor->GetId(); });
@@ -542,7 +507,6 @@ void SomasTensorMemAssigner::GenContiguousList(const session::KernelGraph *graph
 bool SomasTensorMemAssigner::Assign() {
   // Ref Node Preprocessing
   MS_LOG(INFO) << "Start Solving Preprocessing for Ref Node";
-
   for (auto ref_node_list : ref_node_constraints_) {
     // Keep all constraints for first tensor in list
     size_t tid_0 = ref_node_list[0];
@@ -556,21 +520,17 @@ bool SomasTensorMemAssigner::Assign() {
         }
       }
     }
-
     // Set rest to size 0, so that solver ignores them
     for (size_t i = 1; i < ref_node_list.size(); ++i) {
       tensors_map_[ref_node_list[i]]->size_ = 0;
     }
   }
-
   MS_LOG(INFO) << "End Solving Preprocessing for Ref Node";
 
   // Ref Overlap Preprocessing
   MS_LOG(INFO) << "Start Solving Preprocessing for Ref Overlap";
-
   // In ConflictComputing(), by use of ref_overlap_ flag, each tensor in a ref_overlap_list has all entries 1 in
   // cannot_reuse_ array Here, we allow reuse only among tensors in same list
-
   for (auto ref_overlap_list : ref_overlap_constraints_) {
     for (size_t tid_1 : ref_overlap_list) {
       for (size_t tid_2 : ref_overlap_list) {
@@ -579,7 +539,6 @@ bool SomasTensorMemAssigner::Assign() {
       }
     }
   }
-
   MS_LOG(INFO) << "End Solving Preprocessing for Ref Overlap";
 
   // Compute number of constraints for each tensor
@@ -596,7 +555,7 @@ bool SomasTensorMemAssigner::Assign() {
   // Solver info -- moved here because we set sizes to zero in ref node preprocessing (was before in GetSomasTensors())
   MS_LOG(INFO) << "Start Loop to create solver info";
   for (SomasTensorPtr tensor : tensors_list_) {
-    if (nullptr != tensor->GetSolverTensorDesc()) {
+    if (tensor->GetSolverTensorDesc() != nullptr) {
       SomasSolverTensorDesc *pSolverTensor = tensor->GetSolverTensorDesc();
       solver_tensor_desc_list_.insert(std::pair<size_t, SomasSolverTensorDesc *>(pSolverTensor->index_, pSolverTensor));
     }
@@ -612,7 +571,6 @@ bool SomasTensorMemAssigner::Assign() {
   somas_solver_ = std::make_shared<SomasSolver>();
   bool bVerifySolution = false;
   somas_solver_->Solving(NULL, &solver_tensor_desc_list_, cannot_reuse_, contiguous_tensors_list_, bVerifySolution);
-
   MS_LOG(INFO) << "\nEnd Solving";
 
   // Update solver_tensor_desc offset to tensors list
@@ -622,22 +580,18 @@ bool SomasTensorMemAssigner::Assign() {
 
   // Ref Node Postprocessing
   MS_LOG(INFO) << "\nStart Solving Postprocessing for Ref Node";
-
   // Set offset for rest of ref node list (ignored by solver due to ref node preprocessing)
   for (auto ref_node_list : ref_node_constraints_) {
     for (size_t i = 1; i < ref_node_list.size(); ++i) {
       tensors_map_[ref_node_list[i]]->offset_ = tensors_map_[ref_node_list[0]]->offset_;
     }
   }
-
   MS_LOG(INFO) << "\nEnd Solving Postprocessing for Ref Node";
 
   // Set mem_offset_ value by solver result
   mem_offset_ = static_cast<size_t>(somas_solver_->GetMaxOffset());
-
   // Release objects used in solving
   cannot_reuse_->~Array();
-
   return SUCCESS;
 }
 
@@ -693,7 +647,7 @@ bool SomasTensorMemAssigner::NodeSort(SomasNodePtr node1, SomasNodePtr node2) {
   return (node1->GetId() < node2->GetId());
 }
 
-static bool lifetime_overlap(lifetime_t lifetime1, lifetime_t lifetime2) {
+static bool LifetimeOverlap(lifetime_t lifetime1, lifetime_t lifetime2) {
   size_t start1 = std::min(lifetime1.start_, lifetime1.end_);
   size_t end1 = std::max(lifetime1.start_, lifetime1.end_);
   size_t start2 = std::min(lifetime2.start_, lifetime2.end_);
@@ -701,32 +655,32 @@ static bool lifetime_overlap(lifetime_t lifetime1, lifetime_t lifetime2) {
   return (std::max(end1, end2) - std::min(start1, start2) <= end2 - start2 + end1 - start1);
 }
 
-static bool subset(std::set<SomasStreamPtr> stream_set_1, std::set<SomasStreamPtr> stream_set_2) {
-  for (SomasStreamPtr stream : stream_set_1)
-    if (stream_set_2.count(stream) == 0) return false;
+static bool Subset(std::set<SomasStreamPtr> streamSet1, std::set<SomasStreamPtr> streamSet2) {
+  for (SomasStreamPtr stream : streamSet1)
+    if (streamSet2.count(stream) == 0) return false;
   return true;
 }
 
-static void erase_set(std::set<SomasStreamPtr> *stream_set, std::set<SomasStreamPtr> remove_streams_set) {
-  for (SomasStreamPtr stream : remove_streams_set) {
-    stream_set->erase(stream);
+static void EraseSet(std::set<SomasStreamPtr> *streamSet, std::set<SomasStreamPtr> removeStreamsSet) {
+  for (SomasStreamPtr stream : removeStreamsSet) {
+    streamSet->erase(stream);
   }
 }
 
-static bool valid_subset(std::set<SomasStreamPtr> dest_streams, std::set<SomasStreamPtr> ancestors_and_self,
-                         SomasTensorPtr ancestor_tensor, SomasTensorPtr tensor) {
-  for (SomasStreamPtr stream : dest_streams) {
-    if (ancestors_and_self.count(stream) == 0) {
+static bool ValidSubset(std::set<SomasStreamPtr> destStreams, std::set<SomasStreamPtr> ancestorsAndSelf,
+                         SomasTensorPtr ancestorTensor, SomasTensorPtr tensor) {
+  for (SomasStreamPtr stream : destStreams) {
+    if (ancestorsAndSelf.count(stream) == 0) {
       return false;
     }
     if (stream != tensor->GetSourceStream()) {
       if (tensor->GetSourceStream()->ancestor_streams_group_.count(stream) == 0 &&
-          ancestor_tensor->max_destination_id_[stream] >
+            ancestorTensor->max_destination_id_[stream] >
             tensor->GetSourceNode()->anc_stream_max_order_[stream->GetId()]) {
         return false;
       }
     } else {  // stream == tensor->GetSourceStream()
-      if (ancestor_tensor->max_destination_id_[stream] >= tensor->lifetime_.start_) {
+      if (ancestorTensor->max_destination_id_[stream] >= tensor->lifetime_.start_) {
         return false;
       }
     }
@@ -762,7 +716,7 @@ void SomasTensorMemAssigner::ComputeConflictPairs() {
         if (ancestor_tensor->IsSemiLifelongEnd()) continue;
         if (ancestor_tensor->IsRefOverlap()) continue;
 
-        if (!ancestor_tensor->IsBetweenStreams() || subset(ancestor_tensor->destinationStreams_, ancestors)) {
+        if (!ancestor_tensor->IsBetweenStreams() || Subset(ancestor_tensor->destinationStreams_, ancestors)) {
           for (SomasTensorPtr tensor : stream->tensors_) {
             if (tensor->IsGap()) continue;
             if (tensor->GetSize() == 0) continue;
@@ -776,7 +730,7 @@ void SomasTensorMemAssigner::ComputeConflictPairs() {
           }
         } else {
           for (SomasTensorPtr tensor : stream->tensors_) {
-            if (subset(ancestor_tensor->destinationStreams_, ancestors_and_self) &&
+            if (Subset(ancestor_tensor->destinationStreams_, ancestors_and_self) &&
                 ancestor_tensor->max_destination_id_[tensor->GetSourceStream()] < tensor->lifetime_.start_) {
               if (tensor->IsGap()) continue;
               if (tensor->GetSize() == 0) continue;
@@ -797,7 +751,7 @@ void SomasTensorMemAssigner::ComputeConflictPairs() {
   // Loop for ancestor streams (no groups)
   for (SomasStreamPtr stream : streams_list_) {
     std::set<SomasStreamPtr> ancestors_no_groups = stream->ancestor_streams_;
-    erase_set(&ancestors_no_groups, stream->ancestor_streams_group_);
+    EraseSet(&ancestors_no_groups, stream->ancestor_streams_group_);
 
     for (SomasStreamPtr ancestor_stream : ancestors_no_groups) {
       for (SomasTensorPtr ancestor_tensor : ancestor_stream->tensors_) {
@@ -836,7 +790,7 @@ void SomasTensorMemAssigner::ComputeConflictPairs() {
             if (tensor->IsSemiLifelongStart()) continue;
             if (tensor->IsRefOverlap()) continue;
 
-            if (valid_subset(dest_streams, ancestors_and_self, ancestor_tensor, tensor)) {
+            if (ValidSubset(dest_streams, ancestors_and_self, ancestor_tensor, tensor)) {
               (*cannot_reuse_)(ancestor_tensor->GetId(), tensor->GetId()) = 0;
               (*cannot_reuse_)(tensor->GetId(), ancestor_tensor->GetId()) = 0;
               count_reuse++;
@@ -869,7 +823,7 @@ void SomasTensorMemAssigner::ComputeConflictPairs() {
         lifetime_t lifetime1 = tensor1->lifetime_;
         lifetime_t lifetime2 = tensor2->lifetime_;
 
-        if (!lifetime_overlap(lifetime1, lifetime2)) {
+        if (!LifetimeOverlap(lifetime1, lifetime2)) {
           // Between-streams extra safety
           if (tensor1->IsBetweenStreams() && lifetime1.end_ < lifetime2.start_) continue;
           if (tensor2->IsBetweenStreams() && lifetime2.end_ < lifetime1.start_) continue;
@@ -947,7 +901,7 @@ void SomasTensorMemAssigner::DumpSomasBasicIR(const string filename) {
     MS_LOG(DEBUG) << "dir " << filename << " does not exit.";
   }
 #else
-  if (nullptr == realpath(filename.c_str(), real_path)) {
+  if (realpath(filename.c_str(), real_path) == nullptr) {
     MS_LOG(DEBUG) << "Dir " << filename << " does not exit.";
   }
 #endif
@@ -994,7 +948,7 @@ void SomasTensorMemAssigner::DumpSomasBasicIR(const string filename) {
           << ", ";
     }
     ofs << "]";
-    ofs << "\toutpus[";
+    ofs << "\toutputs[";
     for (auto &out : node->output_tensors) {
       ofs << "%" << out->GetId() << "T"
           << ", ";
@@ -1040,7 +994,7 @@ void SomasTensorMemAssigner::DumpOfflineIR(const string filename) {
     MS_LOG(DEBUG) << "dir " << filename << " does not exit.";
   }
 #else
-  if (nullptr == realpath(filename.c_str(), real_path)) {
+  if (realpath(filename.c_str(), real_path) == nullptr) {
     MS_LOG(DEBUG) << "Dir " << filename << " does not exit.";
   }
 #endif
@@ -1110,7 +1064,7 @@ void SomasTensorMemAssigner::DumpSomasMemoryIR(const string filename) {
     MS_LOG(DEBUG) << "dir " << filename << " does not exit.";
   }
 #else
-  if (nullptr == realpath(filename.c_str(), real_path)) {
+  if (realpath(filename.c_str(), real_path) == nullptr) {
     MS_LOG(DEBUG) << "Dir " << filename << " does not exit.";
   }
 #endif
@@ -1138,8 +1092,9 @@ void SomasTensorMemAssigner::DumpSomasMemoryIR(const string filename) {
       iter->second[tensor->GetId()] = tensor;
     }
   }
-  MS_LOG(INFO) << "Lower Bound: " << lower_bound << " (" << lower_bound / 1024.0 / 1024.0 / 1024.0
-               << " GB), Upper Bound: " << upper_bound << " (" << upper_bound / 1024.0 / 1024.0 / 1024.0 << " GB)";
+  const double giga = 1024. * 1024. * 1024.;
+  MS_LOG(INFO) << "Lower Bound: " << lower_bound << " (" << lower_bound / giga
+               << " GB), Upper Bound: " << upper_bound << " (" << upper_bound / giga << " GB)";
 
   ofs << "Total Dynamic Size (Upper Bound):" << upper_bound << "\n"
       << "Theoretical Optimal Size (Lower Bound):" << lower_bound << "\n"
@@ -1181,6 +1136,5 @@ void SomasTensorMemAssigner::DumpSomasMemoryIR(const string filename) {
     }
   }
 }
-
 }  // namespace somas
 }  // namespace mindspore
