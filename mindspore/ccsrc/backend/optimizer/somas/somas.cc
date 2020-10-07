@@ -46,7 +46,7 @@ Status Solver::Memory_allocation_solver() {
     Clean();
     MS_LOG(INFO) << "\n\033[1;38mtime\tSol#\tResult\t\t\t\tAlgorithm\tSorting Strategy\tOffset Strategy\033[0m";
     const size_t number_algorithms = 2;
-    for (algorithm_ = 0; algorithm_ < number_algorithms; algorithm_++){
+    for (algorithm_ = 0; algorithm_ < number_algorithms; algorithm_++) {
       const size_t number_sort_strategies = 5;
       for (sort_strategy_ = 0; sort_strategy_ < number_sort_strategies; sort_strategy_++) {
         SortTensors();
@@ -86,8 +86,8 @@ Status Solver::Memory_allocation_solver() {
     MS_LOG(INFO) << "\033[1;38mSOMAS SOLVER RESUME:\033[0m";
     MS_LOG(INFO) << "\033[1;38mBest Solution\033[0m:[" << 1 + best_sol << "/" << sol_count_ << "] ";
     MS_LOG(INFO) << "\033[1;38mBest result\033[0m:" << best << " Bytes " << (best) / (giga) << " GB ("
-                 << (best - lifelongmemory_) / (giga) << " GB + "
-                 << lifelongmemory_ / (giga) << " GB from lifelong tensors)";
+                 << (best - lifelongmemory_) / (giga) << " GB + " << lifelongmemory_ / (giga)
+                 << " GB from lifelong tensors)";
 
     MS_LOG(INFO) << "\033[1;38mBest timing\033[0m:" << best_timing << " ms";
     MS_LOG(INFO) << "\033[1;38mBest algorithm\033[0m: " << algorithm_type[best_algorithm].c_str();
@@ -121,8 +121,7 @@ Status Solver::Verify() {
     } else {
       const double giga = 1024. * 1024. * 1024.;
       MS_LOG(INFO) << "\033[1;32mSolver Allocation Memory Check SUCCESS !!\033[0m";
-      MS_LOG(INFO) << "\033[1;32mResult: " << upperbound_ << " (" << (upperbound_) / (giga)
-                   << " GB)\033[0m";
+      MS_LOG(INFO) << "\033[1;32mResult: " << upperbound_ << " (" << (upperbound_) / (giga) << " GB)\033[0m";
       retval = SUCCESS;
     }
   }
@@ -325,10 +324,10 @@ size_t Solver::Search(Footprint *pFootprint) {
     if (all_) {
       const double giga = 1073741824.;
       snprintf_s(aux, sizeof(aux), 255,
-               "\n%zu ms\t%02d/40\t\033[1;32m%zu\033[0m Bytes (%4.3f "
-               "GB)\t\033[1;38m%s\033[0m\t\033[1;38m%s\033[0m\t\033[1;38m%s\033[0m",
-               timing_, sol_count_ + 1, retval, retval / giga, algorithm_type[algorithm_].c_str(),
-               sorting[sort_strategy_].c_str(), branching[branching_strategy_].c_str());
+                 "\n%zu ms\t%02d/40\t\033[1;32m%zu\033[0m Bytes (%4.3f "
+                 "GB)\t\033[1;38m%s\033[0m\t\033[1;38m%s\033[0m\t\033[1;38m%s\033[0m",
+                 timing_, sol_count_ + 1, retval, retval / giga, algorithm_type[algorithm_].c_str(),
+                 sorting[sort_strategy_].c_str(), branching[branching_strategy_].c_str());
       MS_LOG(INFO) << aux;
     }
   } else {

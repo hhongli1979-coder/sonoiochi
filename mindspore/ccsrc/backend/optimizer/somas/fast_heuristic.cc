@@ -34,8 +34,8 @@ size_t SharedObjects(Footprint *p) { return p->Next()->getOffset(); }
 size_t SingleObject(Footprint *p) { return SIZE_MAX; }
 const size_t fittings_number = 4;
 const size_t algorithms_number = 2;
-bool (*g_pBranching[fittings_number])(const pair<size_t, size_t> &a, const pair<size_t, size_t> &b) =
-  {BestFit, SmallestFit, LargestFit, WorstFit};
+bool (*g_pBranching[fittings_number])(const pair<size_t, size_t> &a, const pair<size_t, size_t> &b) = {
+  BestFit, SmallestFit, LargestFit, WorstFit};
 size_t (*algorithm[algorithms_number])(Footprint *p) = {SharedObjects, SingleObject};
 
 size_t Footprint::Result() {

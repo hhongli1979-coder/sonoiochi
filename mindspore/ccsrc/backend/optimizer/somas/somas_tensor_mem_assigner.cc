@@ -668,14 +668,14 @@ static void EraseSet(std::set<SomasStreamPtr> *streamSet, std::set<SomasStreamPt
 }
 
 static bool ValidSubset(std::set<SomasStreamPtr> destStreams, std::set<SomasStreamPtr> ancestorsAndSelf,
-                         SomasTensorPtr ancestorTensor, SomasTensorPtr tensor) {
+                        SomasTensorPtr ancestorTensor, SomasTensorPtr tensor) {
   for (SomasStreamPtr stream : destStreams) {
     if (ancestorsAndSelf.count(stream) == 0) {
       return false;
     }
     if (stream != tensor->GetSourceStream()) {
       if (tensor->GetSourceStream()->ancestor_streams_group_.count(stream) == 0 &&
-            ancestorTensor->max_destination_id_[stream] >
+          ancestorTensor->max_destination_id_[stream] >
             tensor->GetSourceNode()->anc_stream_max_order_[stream->GetId()]) {
         return false;
       }
@@ -1093,8 +1093,8 @@ void SomasTensorMemAssigner::DumpSomasMemoryIR(const string filename) {
     }
   }
   const double giga = 1024. * 1024. * 1024.;
-  MS_LOG(INFO) << "Lower Bound: " << lower_bound << " (" << lower_bound / giga
-               << " GB), Upper Bound: " << upper_bound << " (" << upper_bound / giga << " GB)";
+  MS_LOG(INFO) << "Lower Bound: " << lower_bound << " (" << lower_bound / giga << " GB), Upper Bound: " << upper_bound
+               << " (" << upper_bound / giga << " GB)";
 
   ofs << "Total Dynamic Size (Upper Bound):" << upper_bound << "\n"
       << "Theoretical Optimal Size (Lower Bound):" << lower_bound << "\n"
