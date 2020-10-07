@@ -320,9 +320,9 @@ size_t Solver::Search(Footprint *pFootprint) {
     timing_ = std::chrono::duration_cast<std::chrono::milliseconds>((end - start)).count();
     if (all_) {
       const double giga = 1073741824.;
-      MS_LOG(INFO) << timing_ << " ms\t" << sol_count_ + 1 << "/40\t" << retval << " Bytes ("
-        << retval/giga << " GB)\t" << algorithm_type[algorithm_].c_str() << "\t"
-        << sorting[sort_strategy_].c_str() << "\t" << branching[branching_strategy_].c_str();
+      MS_LOG(INFO) << timing_ << " ms\t" << sol_count_ + 1 << "/40\t" << retval << " Bytes (" << retval / giga
+                   << " GB)\t" << algorithm_type[algorithm_].c_str() << "\t" << sorting[sort_strategy_].c_str() << "\t"
+                   << branching[branching_strategy_].c_str();
     }
   } else {
     MS_LOG(INFO) << "FastSolver could not find solution";
