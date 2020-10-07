@@ -310,10 +310,7 @@ void Solver::RestoreSolution(uint32_t sol_id) {
 }
 size_t Solver::Search(Footprint *pFootprint) {
   size_t retval = 0;
-  // find solution
-
   FastHeuristic fh;
-  char aux[255];
   MS_LOG(INFO) << "Calling FastSolver Search for " << block_tensors_.size() << " tensors ";
   auto start = std::chrono::system_clock::now();
   // if (fh.Eval(tensors_, &block_tensors_, pFootprint, constraints_)) {
@@ -323,16 +320,12 @@ size_t Solver::Search(Footprint *pFootprint) {
     timing_ = std::chrono::duration_cast<std::chrono::milliseconds>((end - start)).count();
     if (all_) {
       const double giga = 1073741824.;
-      snprintf_s(aux, sizeof(aux), 255,
-                 "\n%zu ms\t%02d/40\t\033[1;32m%zu\033[0m Bytes (%4.3f "
-                 "GB)\t\033[1;38m%s\033[0m\t\033[1;38m%s\033[0m\t\033[1;38m%s\033[0m",
-                 timing_, sol_count_ + 1, retval, retval / giga, algorithm_type[algorithm_].c_str(),
-                 sorting[sort_strategy_].c_str(), branching[branching_strategy_].c_str());
-      MS_LOG(INFO) << aux;
+      MS_LOG(INFO) << timing_ << " ms\t" << sol_count_ + 1 << "/40\t" << retval << " Bytes ("
+        << retval/giga << " GB)\t" << algorithm_type[algorithm_].c_str() << "\t"
+        << sorting[sort_strategy_].c_str() << "\t" << branching[branching_strategy_].c_str();
     }
   } else {
-    snprintf_s(aux, sizeof(aux), 255, "\033[1;31mFastSolver could not find solution\033[0m");
-    MS_LOG(INFO) << aux;
+    MS_LOG(INFO) << "FastSolver could not find solution";
   }
 
   if (retval < upperbound_) {
