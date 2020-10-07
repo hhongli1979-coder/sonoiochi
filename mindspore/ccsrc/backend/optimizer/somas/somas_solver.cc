@@ -131,15 +131,12 @@ void SomasSolver::Log(const unordered_map<size_t, SomasSolverTensorDesc *> &tens
       if ((idx1 != idx2) && (*pConstraints)(idx1, idx2) == 1) fprintf(fi, "C %zu %zu\n", idx1, idx2);
     }
   }
-  char buff[256];
   for (auto &s : continuous_v) {
     fprintf(fi, "S");
-    std::string str;
     for (auto idx : s) {
-      snprintf_s(buff, sizeof(buff), 255, " %zu", idx);
-      str += buff;
+      fprintf(fi, " %zu", idx);
     }
-    fprintf(fi, "%s\n", str.c_str());
+    fprintf(fi, "\n");
   }
   fclose(fi);
 
