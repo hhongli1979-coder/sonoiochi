@@ -21,18 +21,17 @@
 
 namespace mindspore {
 namespace somas {
-
 SomasTensor::SomasTensor(size_t id, SomasNodePtr source_node, SomasStreamPtr source_stream, size_t real_size,
                          size_t lifelong_value, bool workspace, bool output)
-    : id_(id),
-      source_node_(source_node),
-      source_stream_(source_stream),
-      real_size_(real_size),
-      lifelong_value_(lifelong_value),
+    : lifelong_value_(lifelong_value),
       workspace_(workspace),
       output_(output),
       type_(kUnknown),
-      offset_(0) {
+      offset_(0),
+      id_(id),
+      source_node_(source_node),
+      source_stream_(source_stream),
+      real_size_(real_size) {
   lifelong_ = false;
   semi_lifelong_start_ = false;
   semi_lifelong_end_ = false;
@@ -51,7 +50,9 @@ SomasTensor::SomasTensor(size_t id, SomasNodePtr source_node, SomasStreamPtr sou
       break;
   }
 
-  size_ = (real_size > 0) ? (real_size + 512 + 31) / 512 * 512 : 0;
+  const size_t alignment = 512;
+  const size_t alignment_complement = 31;
+  size_ = (real_size > 0) ? (real_size + alignment + alignment_complement) / alignment * alignment : 0;
   solver_tensor_desc_ = new SomasSolverTensorDesc(id_, size_, offset_, false, output);
 
   ref_overlap_ = false;
@@ -88,6 +89,5 @@ void SomasTensor::ComputeMaxDestinationId() {
   for (SomasNodePtr node : destinations_)
     if (node->GetId() > max_destination_id_[node->GetStream()]) max_destination_id_[node->GetStream()] = node->GetId();
 }
-
 }  // namespace somas
 }  // namespace mindspore

@@ -28,7 +28,6 @@
 
 namespace mindspore {
 namespace somas {
-
 class SomasNode;
 class SomasStream;
 
@@ -59,14 +58,6 @@ using SomasNodePtr = std::shared_ptr<SomasNode>;
 using SomasStreamPtr = std::shared_ptr<SomasStream>;
 
 class SomasTensor {
- private:
-  const size_t id_;
-  const SomasNodePtr source_node_;
-  SomasStreamPtr const source_stream_;
-  const size_t real_size_;
-
-  SomasSolverTensorDesc *solver_tensor_desc_;
-
  public:
   using SomasTensorPtr = std::shared_ptr<SomasTensor>;
 
@@ -123,6 +114,14 @@ class SomasTensor {
   SomasSolverTensorDesc *GetSolverTensorDesc();
   bool SameDestStreams(SomasTensorPtr);
   void ComputeMaxDestinationId();
+
+ private:
+  const size_t id_;
+  const SomasNodePtr source_node_;
+  SomasStreamPtr const source_stream_;
+  const size_t real_size_;
+
+  SomasSolverTensorDesc *solver_tensor_desc_;
 };
 }  // namespace somas
 }  // namespace mindspore
