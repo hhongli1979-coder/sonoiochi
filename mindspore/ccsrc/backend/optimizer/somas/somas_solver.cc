@@ -95,8 +95,7 @@ Status SomasSolver::Solving(std::unordered_map<size_t, SomasSolverTensorDesc *> 
         max_offset_ = pSolver->GetUpperbound();
         const double giga = 1024. * 1024. * 1024.;
         MS_LOG(INFO) << "SomasSolver::Solving SUCCESS";
-        MS_LOG(INFO) << "SomasSolver::Solving RESULT: " << max_offset_ << " (" << max_offset_ / (giga)
-                     << " GB)";
+        MS_LOG(INFO) << "SomasSolver::Solving RESULT: " << max_offset_ << " (" << max_offset_ / (giga) << " GB)";
       }
 
       Log(tensors, pConstraints, continuous_v);  // uncomment if needed

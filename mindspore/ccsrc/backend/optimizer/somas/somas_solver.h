@@ -60,9 +60,7 @@ class Array {
     }
   }
 
-  Array &operator=(const Array &array) {
-    return *this;
-  }
+  Array &operator=(const Array &array) { return *this; }
 
   int &operator()(const size_t &i, const size_t &j) {
     assert((i * cols_ + j) < (rows_ * cols_));
@@ -141,8 +139,8 @@ class SomasSolver {
     bool ball = true,  // true -> run full set of heuristics, false run heuristic specifed in sorting, offsetpicking and
                        // algorithm parameters.
     uint32_t sorting =
-      0, // sorting strategy for the tensors:
-         // Only_Sizes=0,Size_Smaller_Index=1,Size_Smaller_Constraints=2,Size_Greater_Index=3,Size_Greater_Constraints=4
+      0,  // sorting strategy for the tensors:
+          // Only_Sizes=0,Size_Smaller_Index=1,Size_Smaller_Constraints=2,Size_Greater_Index=3,Size_Greater_Constraints=4
     uint32_t offsetpicking = 0,  // offset picking strategy: Best=0,Smallest=1,Largest=2,Worst=3
     uint32_t algoritm = 0);      // algorithm: Shared_objects=0, Single_objects=1
 
