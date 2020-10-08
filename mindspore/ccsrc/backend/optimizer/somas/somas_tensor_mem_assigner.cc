@@ -530,7 +530,7 @@ void SomasTensorMemAssigner::GenContiguousList(const session::KernelGraph *graph
     gap_tensor_id++;
     outputs.push_back(output_before_gap->GetId());
 
-    for(auto &output_tensor : node->output_tensors){
+    for (auto &output_tensor : node->output_tensors) {
       output_tensor->lifelong_value_ = 2;
       output_tensor->semi_lifelong_start_ = true;
     }
