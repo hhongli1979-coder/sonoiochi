@@ -360,7 +360,6 @@ void SomasTensorMemAssigner::InitBasicInfo(const session::KernelGraph *graph) {
 #endif
   InitSomasStreamAndNode(graph);
   size_t index = InitSomasInputAndWorkspaceTensors(graph);
-  InitSomasAtomicAddrCleanOp(graph);
   InitSomasInputTensors(graph);
   InitSomasEventInfos(index);
 
