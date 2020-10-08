@@ -28,7 +28,8 @@
 
 namespace {
 const size_t PRAMATER_OUTPUT_INDEX = 0;
-}
+const size_t VALUE_NODE_OUTPUT_INDEX = 0;
+}  // namespace
 
 namespace mindspore {
 void E2eDumpUtil::GetFileKernelName(NotNull<std::string *> kernel_name) {
@@ -220,5 +221,50 @@ bool E2eDumpUtil::DumpData(const session::KernelGraph *graph, uint32_t device_id
   DumpOutput(graph, dump_path, debugger);
   DumpParameters(graph, dump_path, debugger);
   return true;
+}
+
+void E2eDumpUtil::DumpValueNodes(const session::KernelGraph *graph, Debugger *debugger) {
+  MS_EXCEPTION_IF_NULL(graph);
+  auto &dump_json_parser = DumpJsonParser::GetInstance();
+  auto dump_flag = dump_json_parser.e2e_dump_enabled();
+  if (!dump_flag) {
+    MS_LOG(INFO) << "E2e dump is disabled, skip dump step";
+    return;
+  }
+  MS_LOG(INFO) << "Start  to dump constant values!";
+  bool trans_flag = dump_json_parser.trans_flag();
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  auto device_id = context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  std::string net_name = dump_json_parser.net_name();
+  std::string dump_path = dump_json_parser.path();
+  if (dump_path.back() != '/') {
+    dump_path += "/";
+  }
+  dump_path += (net_name + "/device_" + std::to_string(device_id) + "/valuenodes");
+  // get all value nodes of graph
+  auto value_nodes = graph->graph_value_nodes();
+  for (const auto &value_node : value_nodes) {
+    auto value_node_name = value_node->fullname_with_scope();
+    if (!dump_json_parser.NeedDump(value_node_name)) {
+      continue;
+    }
+    auto value_node_shape = value_node->Shape();
+    // make sure to dump real value nodes
+    if (value_node_shape->DumpText() != "NoShape") {
+      GetFileKernelName(NOT_NULL(&value_node_name));
+      auto addr = AnfAlgo::GetOutputAddr(value_node, VALUE_NODE_OUTPUT_INDEX);
+      ShapeVector int_shapes;
+      GetDumpIntShape(value_node, VALUE_NODE_OUTPUT_INDEX, trans_flag, NOT_NULL(&int_shapes));
+      auto type = AnfAlgo::GetOutputInferDataType(value_node, VALUE_NODE_OUTPUT_INDEX);
+      std::string file_path = dump_path + '/' + value_node_name + '_' + "output_0";
+
+      if (IsDeviceTargetGPU()) {
+        DumpGPUMemToFile(file_path, value_node_name, NOT_NULL(addr), trans_flag, int_shapes, type, 0, debugger);
+      } else {
+        DumpMemToFile(file_path, NOT_NULL(addr), trans_flag, int_shapes, type);
+      }
+    }
+  }
 }
 }  // namespace mindspore

@@ -31,6 +31,7 @@
 #include "backend/session/anf_runtime_algorithm.h"
 #include "runtime/device/kernel_runtime_manager.h"
 #include "runtime/device/kernel_runtime.h"
+#include "debug/data_dump/e2e_dump_util.h"
 
 using debugger::EventReply;
 using debugger::GraphProto;
@@ -49,6 +50,7 @@ namespace mindspore {
 DebuggerPtr Debugger::debugger_ = nullptr;
 std::mutex Debugger::instance_lock_;
 static const size_t PRAMATER_OUTPUT_INDEX = 0;
+static const size_t VALUE_NODE_OUTPUT_INDEX = 0;
 
 Debugger::Debugger()
     : grpc_client_(nullptr),
@@ -254,6 +256,10 @@ void Debugger::PreExecute(const KernelGraphPtr &graph_ptr) {
 void Debugger::PostExecute() {
   // access lock for public method
   std::lock_guard<std::mutex> a_lock(access_lock_);
+  if (pipeline::ExecutorPy::GetDebugTerminate()) {
+    return;
+  }
+
   if (debugger_->DebuggerBackendEnabled()) {
     // analyze tensor data and send the watchpoints been hit
     if (run_level_ == "node") {
@@ -287,6 +293,9 @@ bool Debugger::ReadNodeDataRequired() {
 void Debugger::PostExecuteNode() {
   // access lock for public method
   std::lock_guard<std::mutex> a_lock(access_lock_);
+  if (pipeline::ExecutorPy::GetDebugTerminate()) {
+    return;
+  }
   if (debugger_enabled_ && !is_dataset_graph_) {
     auto watchpoint_table = debug_services_->GetWatchpointTable();
     auto is_watchpoint = debug_services_->IsWatchPoint(cur_name_, watchpoint_table);
@@ -332,6 +341,11 @@ void Debugger::CheckGraphPtr(const KernelGraphPtr &graph_ptr) {
     if (!is_dataset_graph_) {
       // only try to enable debugger if it is not a dataset graph
       EnableDebugger();
+      // to dump constant values on GPU
+      if (debugger_->CheckDebuggerDumpEnabled()) {
+        LoadValueNodes();
+        E2eDumpUtil::DumpValueNodes(graph_ptr_.get(), debugger_.get());
+      }
       if (debugger_enabled_) {
         LoadParameters();
         // get graph proto and send to mindinsight
@@ -601,7 +615,7 @@ void Debugger::Exit() {
   if (run_level_ == "node") {
     pipeline::ClearResAtexit();
     exit(1);
-  } else if (run_level_ == "step") {
+  } else if (run_level_ == "step" || device_target_ == kAscendDevice) {
     // Notify main thread to terminate
     pipeline::ExecutorPy::DebugTerminate(true);
   } else {
@@ -887,6 +901,41 @@ void Debugger::LoadParameters() {
     if (!ret) {
       MS_LOG(ERROR) << "LoadMemToHost:"
                     << ", tensor_name:" << tensor_name << ", host_format:" << format << ".!";
+    }
+  }
+}
+
+void Debugger::LoadValueNodes() {
+  if (!(debugger_enabled_ || CheckDebuggerDumpEnabled())) return;
+  if (!(num_step_ == 0 || device_target_ == kAscendDevice ||
+        (device_target_ == kGPUDevice && device::KernelRuntime::DumpDataEnabledIteration())))
+    return;
+  MS_EXCEPTION_IF_NULL(graph_ptr_);
+  // get all constant avlues from the graph
+  const auto value_nodes = graph_ptr_->graph_value_nodes();
+  // for value nodes, set its execution order to be 0;
+  int exec_order = 0;
+  for (auto &item : value_nodes) {
+    if (!item->isa<ValueNode>()) {
+      continue;
+    }
+    std::string value_node_name = item->fullname_with_scope();
+    auto value_node_shape = item->Shape();
+    if (value_node_shape->DumpText() != "NoShape") {
+      E2eDumpUtil::GetFileKernelName(NOT_NULL(&value_node_name));
+      auto addr = AnfAlgo::GetOutputAddr(item, VALUE_NODE_OUTPUT_INDEX);
+      auto type = AnfAlgo::GetOutputInferDataType(item, VALUE_NODE_OUTPUT_INDEX);
+      auto format = kOpFormat_DEFAULT;
+      string tensor_name = value_node_name + ':' + "0";
+      ShapeVector int_shapes;
+      auto shape = AnfAlgo::GetOutputDeviceShape(item, VALUE_NODE_OUTPUT_INDEX);
+      (void)std::transform(shape.begin(), shape.end(), std::back_inserter(int_shapes),
+                           [](size_t inner_item) { return SizeToInt(inner_item); });
+      bool ret = addr->LoadMemToHost(tensor_name, exec_order, format, int_shapes, type, 0, false);
+      if (!ret) {
+        MS_LOG(ERROR) << "LoadMemToHost:"
+                      << ", tensor_name:" << tensor_name << ", host_format:" << format << ".!";
+      }
     }
   }
 }
