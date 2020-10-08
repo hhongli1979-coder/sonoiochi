@@ -191,7 +191,9 @@ GraphId MsBackend::CompileGraph(NotNull<FuncGraphPtr> fg) { return target_sess_-
 
 VectorRef MsBackend::RunGraph(GraphId graph_id, const VectorRef &args) { return MsRunGraph(graph_id, args); }
 
+#if !defined(_WIN32) && !defined(_WIN64)
 void MsBackend::SetDebugger() { target_sess_->SetDebugger(); }
+#endif
 
 }  // namespace compile
 }  // namespace mindspore
