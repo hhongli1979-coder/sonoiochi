@@ -24,9 +24,7 @@
 using ShapeVecotr = std::vector<int>;
 
 namespace mindspore {
-#ifdef ENABLE_DEBUGGER
 class Debugger;
-#endif
 namespace device {
 namespace gpu {
 class GPUDeviceAddress : public DeviceAddress {
