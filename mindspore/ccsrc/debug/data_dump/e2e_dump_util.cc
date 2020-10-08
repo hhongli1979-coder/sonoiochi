@@ -20,11 +20,9 @@
 #include "common/trans.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "utils/ms_context.h"
-#ifdef ENABLE_DEBUGGER
 #include "debug/debug_services.h"
 #include "debug/tensor_load.h"
 #include "debug/debugger/debugger.h"
-#endif
 
 namespace {
 const size_t PRAMATER_OUTPUT_INDEX = 0;
@@ -62,7 +60,6 @@ void E2eDumpUtil::DumpMemToFile(const std::string &file_path, NotNull<const devi
 void E2eDumpUtil::DumpGPUMemToFile(const std::string &file_path, const std::string &original_kernel_name,
                                    NotNull<const device::DeviceAddress *> addr, bool trans_flag,
                                    const ShapeVector &int_shapes, const TypeId &type, size_t slot, Debugger *debugger) {
-#ifdef ENABLE_DEBUGGER
   auto format = kOpFormat_DEFAULT;
   MS_EXCEPTION_IF_NULL(debugger);
   DebugServices *debug_services = debugger->debug_services();
@@ -75,7 +72,6 @@ void E2eDumpUtil::DumpGPUMemToFile(const std::string &file_path, const std::stri
     MS_LOG(ERROR) << "DumpTensorToFile Failed: flag:" << std::to_string(trans_flag) << ", path:" << file_path
                   << ", host_format:" << format;
   }
-#endif
 }
 
 void E2eDumpUtil::GetDumpIntShape(const AnfNodePtr &node, size_t index, bool trans_flag,

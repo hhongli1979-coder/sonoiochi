@@ -24,9 +24,7 @@
 #include "runtime/device/device_address.h"
 #include "ir/tensor.h"
 #include "utils/convert_utils.h"
-#ifdef ENABLE_DEBUGGER
 #include "debug/debugger/debugger.h"
-#endif
 #include "backend/session/kernel_graph.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "backend/kernel_compiler/kernel.h"
@@ -40,9 +38,7 @@ using mindspore::kernel::AddressPtr;
 using AddressPtrList = std::vector<mindspore::kernel::AddressPtr>;
 
 namespace mindspore {
-#ifndef ENABLE_DEBUGGER
 class Debugger;
-#endif
 namespace device {
 class KernelRuntime {
  public:
@@ -113,9 +109,7 @@ class KernelRuntime {
 
  protected:
   uint32_t device_id_{0};
-#ifdef ENABLE_DEBUGGER
   Debugger *debugger_;
-#endif
   void *stream_ = nullptr;
   std::shared_ptr<MemoryManager> mem_manager_{nullptr};
 };

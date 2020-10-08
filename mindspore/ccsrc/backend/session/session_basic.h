@@ -119,7 +119,6 @@ class SessionBasic : public std::enable_shared_from_this<SessionBasic> {
   }
   virtual void GetModelInputsInfo(uint32_t graph_id, std::vector<tensor::TensorPtr> *inputs) const {}
 
-#ifdef ENABLE_DEBUGGER
   // set debugger
   void SetDebugger() {
     debugger_ = Debugger::GetInstance();
@@ -127,7 +126,6 @@ class SessionBasic : public std::enable_shared_from_this<SessionBasic> {
     MS_EXCEPTION_IF_NULL(ms_context);
     debugger_->Init(device_id_, ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET));
   }
-#endif
 
  private:
   CNodePtr CreateSwitchInput(const AnfNodePtr &node_input, KernelGraph *graph);

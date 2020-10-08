@@ -31,9 +31,7 @@
 #include "utils/utils.h"
 #include "common/trans.h"
 #include "debug/data_dump/dump_json_parser.h"
-#ifdef ENABLE_DEBUGGER
 #include "debug/tensor_load.h"
-#endif
 
 namespace {
 const std::unordered_map<mindspore::TypeId, std::string> type_id_name_map = {
@@ -662,7 +660,6 @@ bool AscendDeviceAddress::DumpMemToFile(bool trans_flag, const std::string &file
   return ret;
 }
 
-#ifdef ENABLE_DEBUGGER
 bool AscendDeviceAddress::LoadMemToHost(const std::string &tensor_name, int execution_order,
                                         const std::string &host_fmt, const ShapeVector &host_shape, TypeId host_type,
                                         size_t slot, bool keep_prev) const {
@@ -685,7 +682,6 @@ bool AscendDeviceAddress::LoadMemToHost(const std::string &tensor_name, int exec
   ret = tensor_loader->LoadNewTensor(tensor_data, keep_prev);
   return ret;
 }
-#endif
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore

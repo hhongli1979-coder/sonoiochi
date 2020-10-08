@@ -21,11 +21,8 @@
 #include "utils/log_adapter.h"
 #include "runtime/device/gpu/gpu_memory_allocator.h"
 #include "ir/tensor.h"
-#ifdef ENABLE_DEBUGGER
-#include "debug/debug_services.h"
 #include "debug/tensor_load.h"
 #include "debug/debugger/debugger.h"
-#endif
 
 namespace mindspore {
 namespace device {
@@ -78,7 +75,7 @@ GPUDeviceAddress::~GPUDeviceAddress() {
     ptr_ = nullptr;
   }
 }
-#ifdef ENABLE_DEBUGGER
+
 bool GPUDeviceAddress::LoadMemToHost(const std::string &tensor_name, int execution_order, const std::string &host_fmt,
                                      const ShapeVector &host_shape, TypeId host_type, size_t slot,
                                      bool keep_prev) const {
@@ -105,7 +102,6 @@ bool GPUDeviceAddress::LoadMemToHost(const std::string &tensor_name, int executi
   MS_LOG(INFO) << "E2E tensor name is " << tensor_name;
   return ret;
 }
-#endif
 }  // namespace gpu
 }  // namespace device
 }  // namespace mindspore

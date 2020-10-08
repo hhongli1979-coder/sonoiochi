@@ -589,7 +589,6 @@ void AscendSession::DumpAllGraphs(const std::vector<KernelGraphPtr> &all_graphs)
 void AscendSession::LoadTensor(const std::shared_ptr<KernelGraph> &kernel_graph) const {
   MS_LOG(INFO) << "Start!";
   MS_EXCEPTION_IF_NULL(kernel_graph);
-#ifdef ENABLE_DEBUGGER
   if (debugger_->DebuggerBackendEnabled()) {
     auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id_);
     MS_EXCEPTION_IF_NULL(runtime_instance);
@@ -604,7 +603,6 @@ void AscendSession::LoadTensor(const std::shared_ptr<KernelGraph> &kernel_graph)
     (void)runtime_instance->LoadData(kernel_graph.get(), debugger_.get());
     tensor_loader->EmptyPrevTensor();
   }
-#endif
   MS_LOG(INFO) << "Finish!";
 }
 
