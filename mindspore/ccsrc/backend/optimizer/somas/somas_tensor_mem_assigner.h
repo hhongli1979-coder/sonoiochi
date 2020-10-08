@@ -109,6 +109,13 @@ class SomasTensorMemAssigner {
   std::string GetSplitName(const string &scope_name) const;
   SomasTensorPtr CreateGapTensor(size_t gap_tensor_id);
   size_t CalcLowerBound() const;
+
+ private:
+  void InitSomasStreamAndNode(const session::KernelGraph *graph);
+  size_t InitSomasNodeTensors(const session::KernelGraph *graph);
+  void InitSomasInputTensors(const session::KernelGraph *graph);
+  void InitSomasAtomicAddrCleanOp(const session::KernelGraph *graph);
+  void InitSomasEventInfos(int tensor_index);
 };
 
 using SomasTensorMemAssignerPtr = std::shared_ptr<SomasTensorMemAssigner>;
