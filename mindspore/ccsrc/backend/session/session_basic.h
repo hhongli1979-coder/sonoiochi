@@ -128,7 +128,7 @@ class SessionBasic : public std::enable_shared_from_this<SessionBasic> {
     debugger_->Init(device_id_, ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET));
   }
 #endif
-  
+
  private:
   CNodePtr CreateSwitchInput(const AnfNodePtr &node_input, KernelGraph *graph);
   std::vector<AnfNodePtr> CreateSwitchOrPartialNode(const CNodePtr &cnode, KernelGraph *graph);
