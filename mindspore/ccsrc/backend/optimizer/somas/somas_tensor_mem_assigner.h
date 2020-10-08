@@ -114,7 +114,6 @@ class SomasTensorMemAssigner {
   void InitSomasStreamAndNode(const session::KernelGraph *graph);
   size_t InitSomasInputAndWorkspaceTensors(const session::KernelGraph *graph);
   void InitSomasInputTensors(const session::KernelGraph *graph);
-  void InitSomasAtomicAddrCleanOp(const session::KernelGraph *graph);
   void InitSomasEventInfos(int tensor_index);
 };
 
