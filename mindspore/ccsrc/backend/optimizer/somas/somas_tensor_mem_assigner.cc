@@ -101,13 +101,12 @@ size_t SomasTensorMemAssigner::CalcLowerBound() const {
   return max_lifetime;
 }
 
-
 void SomasTensorMemAssigner::InitSomasStreamAndNode(const session::KernelGraph *graph) {
   streams_list_ = vector<SomasStreamPtr>();
   nodes_list_ = vector<SomasNodePtr>();
   size_t node_index = 0;
   auto kernel_cnodes = graph->execution_order();
-  for(auto &kernel:kernel_cnodes) {
+  for (auto &kernel : kernel_cnodes) {
     SomasStreamPtr stream;
     auto stream_id = AnfAlgo::GetStreamId(kernel);
     auto it = find_if(streams_list_.begin(), streams_list_.end(),
@@ -141,8 +140,8 @@ size_t SomasTensorMemAssigner::InitSomasNodeTensors(const session::KernelGraph *
   auto kernel_cnodes = graph->execution_order();
   for (auto &kernel : kernel_cnodes) {
     auto node = nodes_map_[kernel.get()];
-    if(node == nullptr) {
-      MS_LOG(EXCEPTION)<<"Kernel node is NULL!";
+    if (node == nullptr) {
+      MS_LOG(EXCEPTION) << "Kernel node is NULL!";
     }
     auto stream = node->GetStream();
 
@@ -191,8 +190,8 @@ void SomasTensorMemAssigner::InitSomasInputTensors(const session::KernelGraph *g
   auto kernel_cnodes = graph->execution_order();
   for (auto &kernel : kernel_cnodes) {
     auto node = nodes_map_[kernel.get()];
-    if(node == nullptr) {
-      MS_LOG(EXCEPTION)<<"Kernel's node is NULL";
+    if (node == nullptr) {
+      MS_LOG(EXCEPTION) << "Kernel's node is NULL";
     }
     auto stream = node->GetStream();
 
@@ -322,7 +321,7 @@ void SomasTensorMemAssigner::InitSomasAtomicAddrCleanOp(const session::KernelGra
 
 void SomasTensorMemAssigner::InitSomasEventInfos(int tensor_index) {
   // process event infos
-  std::map<CNodePtr,CNodePtr> send_recv_map;
+  std::map<CNodePtr, CNodePtr> send_recv_map;
 #ifdef ENABLE_D
   send_recv_map = device::ascend::AscendStreamAssign::GetInstance().get_event_map();
 #endif
@@ -1060,10 +1059,15 @@ void SomasTensorMemAssigner::DumpOfflineIR(const string filename) {
           << ", tid=" << tensor->GetId() << ", start=" << tensor->lifetime_.start_ << ", end=" << tensor->lifetime_.end_
           << std::endl;
     } else {
-      for (SomasNodePtr DestNode : tensor->destinations_) {
+      std::map<size_t, size_t> dest_infos;
+      for (SomasNodePtr dest_node : tensor->destinations_) {
+        dest_infos.insert(std::make_pair(dest_node->GetId(), dest_node->GetStream()->GetId()));
+      }
+
+      for (auto dest_info : dest_infos) {
         ofs << "Somas EDGE src=n" << tensor->GetSourceNode()->GetId()
-            << ", srcstm=" << tensor->GetSourceStream()->GetId() << ", dst=n" << DestNode->GetId()
-            << ", dststm=" << DestNode->GetStream()->GetId() << ", workspace=0, size=" << tensor->GetSize()
+            << ", srcstm=" << tensor->GetSourceStream()->GetId() << ", dst=n" << dest_info.first
+            << ", dststm=" << dest_info.second << ", workspace=0, size=" << tensor->GetSize()
             << ", lifelong=" << tensor->lifelong_value_ << ", tid=" << tensor->GetId()
             << ", start=" << tensor->lifetime_.start_ << ", end=" << tensor->lifetime_.end_ << std::endl;
       }
