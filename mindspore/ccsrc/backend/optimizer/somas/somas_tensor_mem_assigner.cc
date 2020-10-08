@@ -133,7 +133,7 @@ void SomasTensorMemAssigner::InitSomasStreamAndNode(const session::KernelGraph *
   }
 }
 
-size_t SomasTensorMemAssigner::InitSomasNodeTensors(const session::KernelGraph *graph) {
+size_t SomasTensorMemAssigner::InitSomasInputAndWorkspaceTensors(const session::KernelGraph *graph) {
   tensors_list_ = vector<SomasTensorPtr>();
   size_t tensor_index = 0;
   auto kernel_cnodes = graph->execution_order();
@@ -248,12 +248,8 @@ void SomasTensorMemAssigner::InitSomasInputTensors(const session::KernelGraph *g
       }
     }
   }
-}
 
-// process AtomicAddrClean op's input
-void SomasTensorMemAssigner::InitSomasAtomicAddrCleanOp(const session::KernelGraph *graph) {
-  auto kernel_cnodes = graph->execution_order();
-  bool is_all_nop_node = opt::IsAllNopNode(graph);
+  // process AtomicAddrClean op's input
   for (auto &kernel : kernel_cnodes) {
     // Input Tensor
     if (AnfAlgo::GetCNodeName(kernel) != kAtomicAddrCleanOpName) {
@@ -363,7 +359,7 @@ void SomasTensorMemAssigner::InitBasicInfo(const session::KernelGraph *graph) {
   streams_groups_ = device::ascend::AscendStreamAssign::GetInstance().get_stream_group();
 #endif
   InitSomasStreamAndNode(graph);
-  size_t index = InitSomasNodeTensors(graph);
+  size_t index = InitSomasInputAndWorkspaceTensors(graph);
   InitSomasAtomicAddrCleanOp(graph);
   InitSomasInputTensors(graph);
   InitSomasEventInfos(index);
