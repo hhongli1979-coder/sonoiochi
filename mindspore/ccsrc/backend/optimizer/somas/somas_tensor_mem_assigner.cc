@@ -101,22 +101,13 @@ size_t SomasTensorMemAssigner::CalcLowerBound() const {
   return max_lifetime;
 }
 
-void SomasTensorMemAssigner::InitBasicInfo(const session::KernelGraph *graph) {
-  MS_EXCEPTION_IF_NULL(graph);
+
+void SomasTensorMemAssigner::InitSomasStreamAndNode(const session::KernelGraph *graph) {
   streams_list_ = vector<SomasStreamPtr>();
   nodes_list_ = vector<SomasNodePtr>();
-  tensors_list_ = vector<SomasTensorPtr>();
-  std::map<CNodePtr, CNodePtr> send_recv_map;
-#ifdef ENABLE_D
-  streams_groups_ = device::ascend::AscendStreamAssign::GetInstance().get_stream_group();
-  send_recv_map = device::ascend::AscendStreamAssign::GetInstance().get_event_map();
-#endif
-  bool is_all_nop_node = opt::IsAllNopNode(graph);
-  auto kernel_cnodes = graph->execution_order();
   size_t node_index = 0;
-  size_t tensor_index = 0;
-  for (auto &kernel : kernel_cnodes) {
-    // Stream
+  auto kernel_cnodes = graph->execution_order();
+  for(auto &kernel:kernel_cnodes) {
     SomasStreamPtr stream;
     auto stream_id = AnfAlgo::GetStreamId(kernel);
     auto it = find_if(streams_list_.begin(), streams_list_.end(),
@@ -134,11 +125,26 @@ void SomasTensorMemAssigner::InitBasicInfo(const session::KernelGraph *graph) {
       type = kCommunicationNode;
     }
     SomasNodePtr node = std::make_shared<SomasNode>(node_index, type, stream, true);
+    //    SomasNodePtrnode = new SomasNode(node_index, type, stream, true);
     node->scope_full_name_ = kernel->fullname_with_scope();
     nodes_list_.push_back(node);
     auto key = kernel.get();
     nodes_map_[key] = node;
     node_index++;
+  }
+}
+
+size_t SomasTensorMemAssigner::InitSomasNodeTensors(const session::KernelGraph *graph) {
+  tensors_list_ = vector<SomasTensorPtr>();
+  size_t tensor_index = 0;
+  bool is_all_nop_node = opt::IsAllNopNode(graph);
+  auto kernel_cnodes = graph->execution_order();
+  for (auto &kernel : kernel_cnodes) {
+    auto node = nodes_map_[kernel.get()];
+    if(node == nullptr) {
+      MS_LOG(EXCEPTION)<<"Kernel node is NULL!";
+    }
+    auto stream = node->GetStream();
 
     // Output Tensor
     auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
@@ -176,6 +182,19 @@ void SomasTensorMemAssigner::InitBasicInfo(const session::KernelGraph *graph) {
       node->tensors_.insert(tensor);
       node->workspace_tensors.push_back(tensor);
     }
+  }
+  return ++tensor_index;
+}
+
+void SomasTensorMemAssigner::InitSomasInputTensors(const session::KernelGraph *graph) {
+  bool is_all_nop_node = opt::IsAllNopNode(graph);
+  auto kernel_cnodes = graph->execution_order();
+  for (auto &kernel : kernel_cnodes) {
+    auto node = nodes_map_[kernel.get()];
+    if(node == nullptr) {
+      MS_LOG(EXCEPTION)<<"Kernel's node is NULL";
+    }
+    auto stream = node->GetStream();
 
     // Input Tensor
     if (AnfAlgo::GetCNodeName(kernel) == kAtomicAddrCleanOpName) {
@@ -231,11 +250,16 @@ void SomasTensorMemAssigner::InitBasicInfo(const session::KernelGraph *graph) {
       }
     }
   }
+}
 
-  // process AtomicAddrClean op's input
+// process AtomicAddrClean op's input
+void SomasTensorMemAssigner::InitSomasAtomicAddrCleanOp(const session::KernelGraph *graph) {
+  auto kernel_cnodes = graph->execution_order();
+  bool is_all_nop_node = opt::IsAllNopNode(graph);
   for (auto &kernel : kernel_cnodes) {
     // Input Tensor
     if (AnfAlgo::GetCNodeName(kernel) != kAtomicAddrCleanOpName) {
+      // TODO(unknown): todo further check
       continue;
     }
 
@@ -294,8 +318,14 @@ void SomasTensorMemAssigner::InitBasicInfo(const session::KernelGraph *graph) {
       }
     }
   }
+}
 
+void SomasTensorMemAssigner::InitSomasEventInfos(int tensor_index) {
   // process event infos
+  std::map<CNodePtr,CNodePtr> send_recv_map;
+#ifdef ENABLE_D
+  send_recv_map = device::ascend::AscendStreamAssign::GetInstance().get_event_map();
+#endif
   for (auto &send_recv : send_recv_map) {
     size_t event_id = AnfAlgo::GetNodeAttr<uint32_t>(send_recv.first, kAttrEventId);
     std::vector<CNodePtr> send_recv_list = {send_recv.first, send_recv.second};
@@ -327,6 +357,18 @@ void SomasTensorMemAssigner::InitBasicInfo(const session::KernelGraph *graph) {
     tensors_list_.push_back(tensor);
     tensors_map_[output_tensor_index] = tensor;
   }
+}
+
+void SomasTensorMemAssigner::InitBasicInfo(const session::KernelGraph *graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+#ifdef ENABLE_D
+  streams_groups_ = device::ascend::AscendStreamAssign::GetInstance().get_stream_group();
+#endif
+  InitSomasStreamAndNode(graph);
+  size_t index = InitSomasNodeTensors(graph);
+  InitSomasAtomicAddrCleanOp(graph);
+  InitSomasInputTensors(graph);
+  InitSomasEventInfos(index);
 
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
