@@ -136,7 +136,6 @@ void SomasTensorMemAssigner::InitSomasStreamAndNode(const session::KernelGraph *
 size_t SomasTensorMemAssigner::InitSomasNodeTensors(const session::KernelGraph *graph) {
   tensors_list_ = vector<SomasTensorPtr>();
   size_t tensor_index = 0;
-  bool is_all_nop_node = opt::IsAllNopNode(graph);
   auto kernel_cnodes = graph->execution_order();
   for (auto &kernel : kernel_cnodes) {
     auto node = nodes_map_[kernel.get()];
