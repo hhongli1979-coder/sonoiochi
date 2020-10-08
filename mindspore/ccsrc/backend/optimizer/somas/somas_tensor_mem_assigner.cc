@@ -530,6 +530,10 @@ void SomasTensorMemAssigner::GenContiguousList(const session::KernelGraph *graph
     gap_tensor_id++;
     outputs.push_back(output_before_gap->GetId());
 
+    for(auto &output_tensor : node->output_tensors){
+      output_tensor->lifelong_value_ = 2;
+      output_tensor->semi_lifelong_start_ = true;
+    }
     std::transform(node->output_tensors.begin(), node->output_tensors.end(), std::back_inserter(outputs),
                    [](auto output_tensor) { return output_tensor->GetId(); });
 
@@ -1050,7 +1054,7 @@ void SomasTensorMemAssigner::DumpOfflineIR(const string filename) {
       ofs << "Somas EDGE ERROR src=n" << tensor->GetSourceNode()->GetId()
           << ", srcstm=" << tensor->GetSourceStream()->GetId() << ", dst=nc"
           << ", dststm=nc"
-          << ", workspace=0, size=" << tensor->GetSize() << ", lifelong=" << tensor->lifelong_
+          << ", workspace=0, size=" << tensor->GetSize() << ", lifelong=" << tensor->lifelong_value_
           << ", tid=" << tensor->GetId() << ", start=" << tensor->lifetime_.start_ << ", end=" << tensor->lifetime_.end_
           << std::endl;
     } else {
