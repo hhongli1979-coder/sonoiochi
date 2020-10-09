@@ -133,7 +133,7 @@ void SomasTensorMemAssigner::InitSomasStreamAndNode(const session::KernelGraph *
   }
 }
 
-size_t SomasTensorMemAssigner::InitSomasInputAndWorkspaceTensors(const session::KernelGraph *graph) {
+size_t SomasTensorMemAssigner::InitSomasOutputAndWorkspaceTensors(const session::KernelGraph *graph) {
   tensors_list_ = vector<SomasTensorPtr>();
   size_t tensor_index = 0;
   auto kernel_cnodes = graph->execution_order();
@@ -181,7 +181,7 @@ size_t SomasTensorMemAssigner::InitSomasInputAndWorkspaceTensors(const session::
       node->workspace_tensors.push_back(tensor);
     }
   }
-  return ++tensor_index;
+  return tensor_index;
 }
 
 void SomasTensorMemAssigner::InitSomasInputTensors(const session::KernelGraph *graph) {
@@ -359,7 +359,7 @@ void SomasTensorMemAssigner::InitBasicInfo(const session::KernelGraph *graph) {
   streams_groups_ = device::ascend::AscendStreamAssign::GetInstance().get_stream_group();
 #endif
   InitSomasStreamAndNode(graph);
-  size_t index = InitSomasInputAndWorkspaceTensors(graph);
+  size_t index = InitSomasOutputAndWorkspaceTensors(graph);
   InitSomasInputTensors(graph);
   InitSomasEventInfos(index);
 
