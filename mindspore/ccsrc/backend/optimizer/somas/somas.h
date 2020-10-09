@@ -22,6 +22,7 @@
 #include <vector>
 #include <chrono>
 #include <unordered_map>
+#include <memory>
 
 #include "backend/optimizer/somas/somas_solver.h"
 #include "backend/optimizer/somas/fast_heuristic.h"
@@ -31,7 +32,7 @@ namespace somas {
 class Solver {
  public:
   /// Interface Function: receive parameters, creates the model to solve and then save the result
-  Solver(const std::unordered_map<size_t, SomasSolverTensorDesc *> &tensors, Array *constraints)
+  Solver(const std::unordered_map<size_t, SomasSolverTensorDesc *> &tensors, std::shared_ptr<Array> &constraints)
       : tensors_(tensors),
         constraints_(constraints),
         upperbound_(SIZE_MAX),
@@ -65,7 +66,7 @@ class Solver {
  private:
   std::unordered_map<size_t, SomasSolverTensorDesc *> tensors_;
   vector<BlockTensor> block_tensors_;
-  Array *constraints_;
+  std::shared_ptr<Array> constraints_;
   size_t upperbound_;
   size_t timing_;
   size_t lifelongmemory_;
@@ -80,9 +81,9 @@ class Solver {
   uint32_t algorithm_;
 
   size_t FindSolutions();
-  size_t Search(Footprint *);
+  size_t Search(std::shared_ptr<Footprint> &);
   void AppendLifelongTensors();
-  void Destroy(Footprint *);
+  void Destroy(std::shared_ptr<Footprint> &);
 
   std::string sorting[5] = {"only sizes      ", "size & smaller index", "size & smaller constr.",
                             "size & greater index", "size & greater constr."};

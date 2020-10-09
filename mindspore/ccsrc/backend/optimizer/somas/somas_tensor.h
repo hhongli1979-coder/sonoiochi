@@ -88,7 +88,7 @@ class SomasTensor {
                        size_t lifelong_value = 0, bool workspace = false, bool output = false);
   SomasTensor(const SomasTensor &) = delete;
   SomasTensor &operator=(const SomasTensor &) = delete;
-  ~SomasTensor() { delete solver_tensor_desc_; }
+  ~SomasTensor() {}
 
   // Accessors
   const size_t &GetId() { return id_; }
@@ -120,7 +120,7 @@ class SomasTensor {
   SomasStreamPtr const source_stream_;
   const size_t real_size_;
 
-  SomasSolverTensorDesc *solver_tensor_desc_;
+  std::shared_ptr<SomasSolverTensorDesc> solver_tensor_desc_;
 };
 }  // namespace somas
 }  // namespace mindspore

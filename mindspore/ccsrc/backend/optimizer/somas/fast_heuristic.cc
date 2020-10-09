@@ -103,7 +103,7 @@ void Footprint::Merge(vector<Interval> *interval_v, stack<Interval> *s) {
 
   return;
 }
-void Footprint::ConstrainedBLocks(Array *constraints, const BlockTensor &b1, const BlockTensor &b2,
+void Footprint::ConstrainedBLocks(std::shared_ptr<Array> &constraints, const BlockTensor &b1, const BlockTensor &b2,
                                   vector<Interval> *oInterval) {
   // propagate
   size_t acum = m_offset;
@@ -121,7 +121,7 @@ void Footprint::ConstrainedBLocks(Array *constraints, const BlockTensor &b1, con
     acum += p1->size_;
   }
 }
-bool Footprint::findOffset(Array *constraints, const BlockTensor &block, size_t *offset) {
+bool Footprint::findOffset(std::shared_ptr<Array> &constraints, const BlockTensor &block, size_t *offset) {
   bool bretval = true;
   vector<Interval> l_interval;
 
@@ -131,9 +131,9 @@ bool Footprint::findOffset(Array *constraints, const BlockTensor &block, size_t 
   *offset = m_offset;
   bretval = true;
 
-  // transform constrainted tensors in non elegible intervals
+  // transform constrained tensors in non eligible intervals
   for (size_t i = 0; i < m_starts.size(); i++) {
-    if (block.Alone() && m_starts[i]->Alone() &&  // single tensors, run like somas2
+    if (block.Alone() && m_starts[i]->Alone() &&
         (*constraints)(block.m_pStartTensor->index_, m_starts[i]->m_pStartTensor->index_)) {
       if (m_algorithm != 1 && i == 0) return false;
       Interval It = Interval(m_starts[i]->m_pStartTensor);
@@ -153,7 +153,7 @@ bool Footprint::findOffset(Array *constraints, const BlockTensor &block, size_t 
 }
 void Footprint::addElem(BlockTensor *block, const size_t &offset) {
   if (m_pnext == NULL) {
-    m_pnext = new Footprint;
+    m_pnext = std::make_shared<Footprint>();
     size_t newoffset = m_offset + block->m_size;
     m_pnext->setOffset(newoffset);
     m_pnext->setAlignment(m_alignment);
@@ -183,7 +183,7 @@ void Footprint::addElem(BlockTensor *block, const size_t &offset) {
 }
 void Footprint::printStats() { MS_LOG(DEBUG) << "Footprint blocks: " << m_starts.size() << " \toffset: " << m_offset; }
 bool FastHeuristic::Eval(  // unordered_map<size_t, SomasSolverTensorDesc *> &tensors_m,
-  vector<BlockTensor> *block_tensors_v, Footprint *pFootprint, Array *pConstraints) {
+  vector<BlockTensor> *block_tensors_v, std::shared_ptr<Footprint> &pFootprint, std::shared_ptr<Array> &pConstraints) {
   auto start = std::chrono::system_clock::now();
 
   Footprint *p = pFootprint;

@@ -17,6 +17,7 @@
 #include <cstdio>
 #include <utility>
 #include <string>
+#include <memory>
 
 #include "backend/optimizer/somas/somas_solver.h"
 #include "backend/optimizer/somas/somas.h"
@@ -24,12 +25,11 @@
 namespace mindspore {
 namespace somas {
 Status SomasSolver::Solving(std::unordered_map<size_t, SomasSolverTensorDesc *> *pHQtensors,
-                            std::unordered_map<size_t, SomasSolverTensorDesc *> *ptensors, Array *pConstraints,
-                            const vector<vector<size_t>> &continuous_v, bool bVerifySolution, bool ball,
-                            uint32_t sorting, uint32_t offsetpicking, uint32_t algorithm) {
+                            std::unordered_map<size_t, SomasSolverTensorDesc *> *ptensors,
+                            std::shared_ptr<Array> pConstraints, const vector<vector<size_t>> &continuous_v,
+                            bool bVerifySolution, bool ball, uint32_t sorting, uint32_t offsetpicking,
+                            uint32_t algorithm) {
   Status retval = SUCCESS;
-
-  Solver *pSolver = NULL;
 
   try {
     size_t maxIndex = 0;
@@ -53,12 +53,10 @@ Status SomasSolver::Solving(std::unordered_map<size_t, SomasSolverTensorDesc *> 
         uint32_t index2 = aux[i + 1];
         if (NULL == tensors[index1]) {
           MS_LOG(WARNING) << "NULL tensor received in continuous constraint (tensor index " << index1 << ")";
-          Finalize(pSolver, pConstraints);
           return FAILED;
         }
         if (NULL == tensors[index2]) {
           MS_LOG(WARNING) << "NULL tensor received in continuous constraint (tensor index " << index2 << ")";
-          Finalize(reinterpret_cast<void *>(pSolver), reinterpret_cast<void *>(pConstraints));
           return FAILED;
         }
 
@@ -78,47 +76,31 @@ Status SomasSolver::Solving(std::unordered_map<size_t, SomasSolverTensorDesc *> 
     }
     continuous_cnt++;
 
-    pSolver = new Solver(tensors, pConstraints);
+    std::unique_ptr<Solver> pSolver(new Solver(tensors, pConstraints));
     pSolver->SetAlgorithmStrategy(algorithm);
     pSolver->SetSortingStrategy(sorting);
     pSolver->SetOffsetStrategy(offsetpicking);
     pSolver->SetAllStrategies(ball);
+    pSolver->VerifySolution(bVerifySolution);
 
-    if (NULL == pSolver) {
-      MS_LOG(WARNING) << "SomasSolver::Solving could not allocate memory for Solver* pointer";
-      Finalize(pSolver, pConstraints);
-      return FAILED;
-    } else {
-      pSolver->VerifySolution(bVerifySolution);
-
-      if (SUCCESS == (pSolver->Memory_allocation_solver())) {
-        max_offset_ = pSolver->GetUpperbound();
-        const double giga = 1024. * 1024. * 1024.;
-        MS_LOG(INFO) << "SomasSolver::Solving SUCCESS";
-        MS_LOG(INFO) << "SomasSolver::Solving RESULT: " << max_offset_ << " (" << max_offset_ / (giga) << " GB)";
-      }
-
-      Log(tensors, pConstraints, continuous_v);  // uncomment if needed
-      pSolver->Verify(pHQtensors);
-      Finalize(pSolver, pConstraints);
+    if (SUCCESS == (pSolver->Memory_allocation_solver())) {
+      max_offset_ = pSolver->GetUpperbound();
+      const double giga = 1024. * 1024. * 1024.;
+      MS_LOG(INFO) << "SomasSolver::Solving SUCCESS";
+      MS_LOG(INFO) << "SomasSolver::Solving RESULT: " << max_offset_ << " (" << max_offset_ / (giga) << " GB)";
     }
+
+    Log(tensors, pConstraints, continuous_v);  // uncomment if needed
+    pSolver->Verify(pHQtensors);
   } catch (const std::exception &e) {
     MS_LOG(EXCEPTION) << "SomasSolver::Solving FAILED: " << e.what();
-    Finalize(pSolver, pConstraints);
     retval = FAILED;
   }
-
   return retval;
 }
 
-void SomasSolver::Finalize(void *pSolver, void *pConstraints) {
-  if (pSolver) {
-    delete reinterpret_cast<Solver *>(pSolver);
-  }
-}
-
-void SomasSolver::Log(const unordered_map<size_t, SomasSolverTensorDesc *> &tensors, Array *pConstraints,
-                      const vector<vector<size_t>> &continuous_v) {
+void SomasSolver::Log(const unordered_map<size_t, SomasSolverTensorDesc *> &tensors,
+                      std::shared_ptr<Array> &pConstraints, const vector<vector<size_t>> &continuous_v) {
   MS_LOG(INFO) << "SomasSolver::Log Writing somas-input.txt..";
   FILE *fi = fopen("somas-input.txt", "w");
 
