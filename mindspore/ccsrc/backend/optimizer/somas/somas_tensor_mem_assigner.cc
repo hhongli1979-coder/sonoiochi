@@ -193,108 +193,52 @@ void SomasTensorMemAssigner::InitSomasInputTensors(const session::KernelGraph *g
     }
     auto stream = node->GetStream();
 
-    if (AnfAlgo::GetCNodeName(kernel) != kAtomicAddrCleanOpName) {
-      // Input Tensor
-      auto input_tensor_num = AnfAlgo::GetInputTensorNum(kernel);
-      for (size_t i = 0; i < input_tensor_num; i++) {
-        auto input_node = kernel->input(i + 1);
-        session::KernelWithIndex prenode_index;
-        if (is_all_nop_node) {
-          prenode_index = AnfAlgo::VisitKernelWithReturnType(input_node, 0, false);
-        } else {
-          prenode_index = AnfAlgo::VisitKernelWithReturnType(input_node, 0, true);
-        }
-        if (AnfAlgo::CheckPrimitiveType(prenode_index.first, prim::kPrimMakeTuple)) {
-          MS_LOG(EXCEPTION) << "Input node [" << input_node->DebugString() << "]'s input " << i << " is MakeTuple";
-        }
-
-        if (!AnfAlgo::IsRealCNodeKernel(prenode_index.first)) {
-          MS_LOG(INFO) << "Input  [" << prenode_index.first->fullname_with_scope() << "] is not a real cnode kernel.";
-          continue;
-        }
-
-        auto iter = nodes_map_.find(prenode_index.first.get());
-        if (iter == nodes_map_.end()) {
-          MS_LOG(EXCEPTION) << "Kernel[" << kernel->fullname_with_scope() << "]'s input " << i << " ["
-                            << prenode_index.first->fullname_with_scope() << "] is not init.";
-        }
-        auto pre_somas_node = iter->second;
-        if (prenode_index.second > pre_somas_node->output_tensors.size()) {
-          MS_LOG(EXCEPTION) << "Output index " << prenode_index.second << " exceed input node ["
-                            << prenode_index.first->fullname_with_scope() << "]'s outputs size "
-                            << pre_somas_node->output_tensors.size();
-        }
-        auto input_somas_tensor = pre_somas_node->output_tensors[prenode_index.second];
-        node->input_tensors.push_back(input_somas_tensor);
-        input_somas_tensor->output_ = false;
-        input_somas_tensor->destinations_.insert(node);
-        input_somas_tensor->destinationStreams_.insert(stream);
-        if (input_somas_tensor->lifetime_.end_ < node->GetId()) {
-          input_somas_tensor->lifetime_.end_ = node->GetId();
-        }
-
-        if (node != pre_somas_node) {
-          node->ancestor_nodes_.insert(pre_somas_node);
-        }
-        auto input_tensor_stream = input_somas_tensor->GetSourceStream();
-        if (input_tensor_stream != stream) {
-          stream->ancestor_streams_.insert(input_tensor_stream);
-          input_somas_tensor->between_streams_ = true;
-        }
+    // Input Tensor
+    auto input_tensor_num = AnfAlgo::GetInputTensorNum(kernel);
+    for (size_t i = 0; i < input_tensor_num; i++) {
+      auto input_node = kernel->input(i + 1);
+      session::KernelWithIndex prenode_index;
+      if (is_all_nop_node) {
+        prenode_index = AnfAlgo::VisitKernelWithReturnType(input_node, 0, false);
+      } else {
+        prenode_index = AnfAlgo::VisitKernelWithReturnType(input_node, 0, true);
       }
-    } else {
-      // process AtomicAddrClean op's input
-      auto input_tensor_num = AnfAlgo::GetInputTensorNum(kernel);
-      for (size_t i = 0; i < input_tensor_num; i++) {
-        auto input_node = kernel->input(i + 1);
-        session::KernelWithIndex prenode_index;
-        if (is_all_nop_node) {
-          prenode_index = AnfAlgo::VisitKernelWithReturnType(input_node, 0, false);
-        } else {
-          prenode_index = AnfAlgo::VisitKernelWithReturnType(input_node, 0, true);
-        }
-        if (AnfAlgo::CheckPrimitiveType(prenode_index.first, prim::kPrimMakeTuple)) {
-          MS_LOG(EXCEPTION) << "Input node [" << input_node->DebugString() << "]'s input " << i << " is MakeTuple";
-        }
+      if (AnfAlgo::CheckPrimitiveType(prenode_index.first, prim::kPrimMakeTuple)) {
+        MS_LOG(EXCEPTION) << "Input node [" << input_node->DebugString() << "]'s input " << i << " is MakeTuple";
+      }
 
-        if (!AnfAlgo::IsRealCNodeKernel(prenode_index.first)) {
-          MS_LOG(INFO) << "Input  [" << prenode_index.first->fullname_with_scope() << "] is not a real cnode kernel.";
-          continue;
-        }
+      if (!AnfAlgo::IsRealCNodeKernel(prenode_index.first)) {
+        MS_LOG(INFO) << "Input  [" << prenode_index.first->fullname_with_scope() << "] is not a real cnode kernel.";
+        continue;
+      }
 
-        auto iter = nodes_map_.find(prenode_index.first.get());
-        if (iter == nodes_map_.end()) {
-          MS_LOG(EXCEPTION) << "Kernel[" << kernel->fullname_with_scope() << "]'s input " << i << " ["
-                            << prenode_index.first->fullname_with_scope() << "] is not init.";
-        }
-        auto pre_somas_node = iter->second;
-        if (prenode_index.second > pre_somas_node->output_tensors.size()) {
-          MS_LOG(EXCEPTION) << "Output index " << prenode_index.second << " exceed input node ["
-                            << prenode_index.first->fullname_with_scope() << "]'s outputs size "
-                            << pre_somas_node->output_tensors.size();
-        }
-        auto input_somas_tensor = pre_somas_node->output_tensors[prenode_index.second];
-        node->input_tensors.push_back(input_somas_tensor);
-        input_somas_tensor->output_ = false;
-        input_somas_tensor->type_ = kAtomicAddrCleanInput;
-        input_somas_tensor->destinations_.insert(node);
-        input_somas_tensor->destinationStreams_.insert(stream);
-        if (input_somas_tensor->lifetime_.end_ < node->GetId()) {
-          input_somas_tensor->lifetime_.end_ = node->GetId();
-        }
+      auto iter = nodes_map_.find(prenode_index.first.get());
+      if (iter == nodes_map_.end()) {
+        MS_LOG(EXCEPTION) << "Kernel[" << kernel->fullname_with_scope() << "]'s input " << i << " ["
+                          << prenode_index.first->fullname_with_scope() << "] is not init.";
+      }
+      auto pre_somas_node = iter->second;
+      if (prenode_index.second > pre_somas_node->output_tensors.size()) {
+        MS_LOG(EXCEPTION) << "Output index " << prenode_index.second << " exceed input node ["
+                          << prenode_index.first->fullname_with_scope() << "]'s outputs size "
+                          << pre_somas_node->output_tensors.size();
+      }
+      auto input_somas_tensor = pre_somas_node->output_tensors[prenode_index.second];
+      node->input_tensors.push_back(input_somas_tensor);
+      input_somas_tensor->output_ = false;
+      input_somas_tensor->destinations_.insert(node);
+      input_somas_tensor->destinationStreams_.insert(stream);
+      if (input_somas_tensor->lifetime_.end_ < node->GetId()) {
+        input_somas_tensor->lifetime_.end_ = node->GetId();
+      }
 
-        if (input_somas_tensor->lifetime_.start_ > node->GetId()) {
-          input_somas_tensor->lifetime_.start_ = node->GetId();
-        }
-
-        if (node != pre_somas_node) {
-          node->ancestor_nodes_.insert(pre_somas_node);
-        }
-        auto input_tensor_stream = input_somas_tensor->GetSourceStream();
-        if (input_tensor_stream != stream) {
-          stream->ancestor_streams_.insert(input_tensor_stream);
-          input_somas_tensor->between_streams_ = true;
-        }
+      if (node != pre_somas_node) {
+        node->ancestor_nodes_.insert(pre_somas_node);
+      }
+      auto input_tensor_stream = input_somas_tensor->GetSourceStream();
+      if (input_tensor_stream != stream) {
+        stream->ancestor_streams_.insert(input_tensor_stream);
+        input_somas_tensor->between_streams_ = true;
       }
     }
   }
