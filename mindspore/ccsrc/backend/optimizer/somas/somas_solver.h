@@ -47,14 +47,14 @@ enum e_Offset { Best = 0, Smallest, Largest, Worst };
 class Array {
  public:
   Array(const size_t &rows, const size_t &cols) : rows_(rows), cols_(cols) {
-    conflicts_array_ = new int[rows * cols];
+    conflicts_array_ = std::make_unique<int[]>(rows * cols);
     for (uint32_t i = 0; i < rows * cols; i++) {
       conflicts_array_[i] = 1;
     }
   }
 
   Array(const Array &array) : rows_(array.rows_), cols_(array.cols_) {
-    conflicts_array_ = new int[array.rows_ * array.cols_];
+    conflicts_array_ = std::make_unique<int[]>(rows * cols);
     for (uint32_t i = 0; i < array.rows_ * array.cols_; i++) {
       conflicts_array_[i] = array.conflicts_array_[i];
     }
@@ -66,19 +66,14 @@ class Array {
     assert((i * cols_ + j) < (rows_ * cols_));
     return conflicts_array_[i * cols_ + j];
   }
-  ~Array() {
-    if (conflicts_array_) {
-      delete[] conflicts_array_;
-      conflicts_array_ = NULL;
-    }
-  }
+
   const size_t &Rows() { return rows_; }
   const size_t &Cols() { return cols_; }
 
  private:
   const size_t rows_;
   const size_t cols_;
-  int *conflicts_array_;
+  std::unique_ptr<int[]> conflicts_array_;
 };
 
 struct SomasSolverTensorDesc {
@@ -133,24 +128,23 @@ class SomasSolver {
 
   Status Solving(
     std::unordered_map<size_t, SomasSolverTensorDesc *> *pHQtensors,
-    std::unordered_map<size_t, SomasSolverTensorDesc *> *tensors, Array *pConstraints,
+    std::unordered_map<size_t, SomasSolverTensorDesc *> *tensors, std::shared_ptr<Array> &pConstraints,
     const vector<vector<size_t>> &continuous_v,
     bool bVerifySolution,  // true -> Check continuous and non overlapping constraints Solution when solver finish
-    bool ball = true,  // true -> run full set of heuristics, false run heuristic specifed in sorting, offsetpicking and
-                       // algorithm parameters.
+    bool ball = true,  // true -> run full set of heuristics, false run heuristic specified in sorting, offset-picking
+                       // and algorithm parameters.
     uint32_t sorting =
       0,  // sorting strategy for the tensors:
           // Only_Sizes=0,Size_Smaller_Index=1,Size_Smaller_Constraints=2,Size_Greater_Index=3,Size_Greater_Constraints=4
     uint32_t offsetpicking = 0,  // offset picking strategy: Best=0,Smallest=1,Largest=2,Worst=3
     uint32_t algoritm = 0);      // algorithm: Shared_objects=0, Single_objects=1
 
-  void Log(const unordered_map<size_t, SomasSolverTensorDesc *> &tensors, Array *pConstraints_v,
+  void Log(const unordered_map<size_t, SomasSolverTensorDesc *> &tensors, std::shared_ptr<Array> &pConstraints_v,
            const vector<vector<size_t>> &continuous_v);
   void CheckHQSolution() {}
 
  private:
   size_t max_offset_;
-  void Finalize(void *pSolver, void *pConstraints);
 };
 using SomasSolverPtr = std::shared_ptr<SomasSolver>;
 }  // namespace somas

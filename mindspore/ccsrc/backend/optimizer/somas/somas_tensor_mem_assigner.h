@@ -54,7 +54,7 @@ class SomasTensorMemAssigner {
   SomasSolverPtr somas_solver_;
 
   // Constraints
-  Array *cannot_reuse_;
+  std::shared_ptr<Array> cannot_reuse_;
 
   // Contiguous list
   vector<vector<size_t>> contiguous_tensors_list_;

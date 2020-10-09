@@ -72,7 +72,7 @@ size_t SomasTensorMemAssigner::CalcLowerBound() const {
     return std::max(max_id, tensor->lifetime_.end_);
   });
 
-  size_t *lifetime_lb = new size_t[max_node_id + 1];
+  std::unique_ptr<size_t[]> lifetime_lb(new size_t[max_node_id + 1]);
   for (size_t time = 0; time <= max_node_id; time++) {
     lifetime_lb[time] = 0;
   }
@@ -98,7 +98,6 @@ size_t SomasTensorMemAssigner::CalcLowerBound() const {
       max_lifetime = lifetime_lb[time];
     }
   }
-  free(lifetime_lb);
   return max_lifetime;
 }
 
@@ -125,7 +124,6 @@ void SomasTensorMemAssigner::InitSomasStreamAndNode(const session::KernelGraph *
       type = kCommunicationNode;
     }
     SomasNodePtr node = std::make_shared<SomasNode>(node_index, type, stream, true);
-    //    SomasNodePtrnode = new SomasNode(node_index, type, stream, true);
     node->scope_full_name_ = kernel->fullname_with_scope();
     nodes_list_.push_back(node);
     auto key = kernel.get();
@@ -559,8 +557,6 @@ bool SomasTensorMemAssigner::Assign() {
 
   // Set mem_offset_ value by solver result
   mem_offset_ = static_cast<size_t>(somas_solver_->GetMaxOffset());
-  // Release objects used in solving
-  cannot_reuse_->~Array();
   return SUCCESS;
 }
 
@@ -663,7 +659,8 @@ void SomasTensorMemAssigner::ComputeConflictPairs() {
   MS_LOG(INFO) << "End Preprocessing Conflicts";
 
   MS_LOG(INFO) << "Start Array Initialization";
-  cannot_reuse_ = new Array(tensors_list_.back()->GetId() + 1,
+  cannot_reuse_ =
+    std::make_shared<Array>(tensors_list_.back()->GetId() + 1,
                             tensors_list_.back()->GetId() + 1);  // array size is (max_id + 1) x (max_id + 1)
   MS_LOG(INFO) << "End Array Initialization";
 

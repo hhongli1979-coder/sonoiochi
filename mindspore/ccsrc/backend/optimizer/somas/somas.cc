@@ -21,6 +21,7 @@
 #include <ctime>
 #include <chrono>
 #include <unordered_map>
+#include <memory>
 
 #include "backend/optimizer/somas/somas.h"
 #include "backend/optimizer/somas/fast_heuristic.h"
@@ -308,7 +309,7 @@ void Solver::RestoreSolution(uint32_t sol_id) {
     }
   }
 }
-size_t Solver::Search(Footprint *pFootprint) {
+size_t Solver::Search(std::shared_ptr<Footprint> &pFootprint) {
   size_t retval = 0;
   FastHeuristic fh;
   MS_LOG(INFO) << "Calling FastSolver Search for " << block_tensors_.size() << " tensors ";
@@ -355,7 +356,7 @@ void Solver::AppendLifelongTensors() {
 size_t Solver::FindSolutions() {
   MS_LOG(DEBUG) << "Start allocating blocks,offset strategy: " << branching[branching_strategy_].c_str();
 
-  Footprint *pFootprint = new Footprint();
+  std::shared_ptr<Footprint> pFootprint = std::make_shared<Footprint>();
   pFootprint->setBranchingStrategy(branching_strategy_);
   pFootprint->setCurrentSol(sol_count_);
   pFootprint->setAlgortihm(algorithm_);
@@ -365,7 +366,7 @@ size_t Solver::FindSolutions() {
   return upperbound_;
 }
 
-void Solver::Destroy(Footprint *pFootprint) {
+void Solver::Destroy(std::shared_ptr<Footprint> &pFootprint) {
   while (NULL != pFootprint) {
     if (NULL != pFootprint->Next()) {
       Footprint *p = pFootprint;
