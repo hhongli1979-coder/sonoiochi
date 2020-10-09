@@ -18,7 +18,6 @@
 import os
 import time
 from multiprocessing import Process, Queue
-import pytest
 import numpy as np
 
 from mindspore import context, Tensor
