@@ -57,13 +57,12 @@ int MatMul::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inp
       return RET_ERROR;
     }
   }
-  if (GetQuantType() == schema::QuantType_AwareTraining) {
-    std::vector<std::vector<schema::QuantParamT>> vecInputQuantParam;
-    std::vector<std::vector<schema::QuantParamT>> vecOutputQuantParam;
-    PopulaterQuantParam(prim, &vecInputQuantParam, &vecOutputQuantParam, inputs);
-    SetInputQuantParam(vecInputQuantParam);
-    SetOutputQuantParam(vecOutputQuantParam);
-  }
+
+  std::vector<std::vector<schema::QuantParamT>> vecInputQuantParam;
+  std::vector<std::vector<schema::QuantParamT>> vecOutputQuantParam;
+  PopulaterQuantParam(prim, inputs);
+  SetInputQuantParam(vecInputQuantParam);
+  SetOutputQuantParam(vecOutputQuantParam);
   return RET_OK;
 }
 

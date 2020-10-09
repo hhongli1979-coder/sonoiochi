@@ -47,11 +47,11 @@ FuncGraphPtr AnfTransform::Transform(const FuncGraphPtr &old_graph, const conver
   auto graph_pm = std::make_shared<opt::PassManager>("anf graph pass manager", true);
 
   // for now - trainning is not supporting fuse operations
-  if (config != nullptr && config->trainModel == false) {
+  if (config != nullptr && !config->trainModel) {
     // remove quantdtype when awaretraining
-    if (config->quantType == QuantType_AwareTraining) {
-      pm->AddPass(std::make_shared<opt::QuantDtypeCastFusion>());
-    }
+//    if (config->quantType == QuantType_AwareTraining) {
+//      pm->AddPass(std::make_shared<opt::QuantDtypeCastFusion>());
+//    }
     pm->AddPass(std::make_shared<opt::ConvBiasaddFusion>());
     pm->AddPass(std::make_shared<opt::ConvBatchNormFusion>());
     pm->AddPass(std::make_shared<opt::ConvScaleFusion>());

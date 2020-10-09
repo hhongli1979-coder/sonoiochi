@@ -44,17 +44,7 @@ GraphDefTransform::~GraphDefTransform() = default;
 void GraphDefTransform::SetGraphDef(schema::MetaGraphT *_dstDef) { graphDefT = _dstDef; }
 
 void GraphDefTransform::CreateQuantizer(const converter::Flags *flags) {
-  auto type = flags->quantType;
-  switch (type) {
-    case QuantType::QuantType_AwareTraining: {
-      MS_LOG(INFO) << "create AwareTrainingQuantizer!";
-      fbQuantizer = std::make_unique<quant::AwareQuantizer>(graphDefT, flags->inferenceType);
-      break;
-    }
-    default:
-      MS_LOG(INFO) << "will support quantizer type " << flags->quantTypeIn << " in the future";
-      break;
-  }
+  fbQuantizer = std::make_unique<quant::AwareQuantizer>(graphDefT, flags->inferenceType, flags->stdDev, flags->mean);
 }
 
 int GraphDefTransform::Transform(const converter::Flags &ctx) {
@@ -90,17 +80,15 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
         MS_LOG(ERROR) << "Run topologicalOptimizer graphPasses Failed";
         return status;
       }
-      if (ctx.quantType == QuantType_AwareTraining) {
-        status = fbQuantizer->GenerateQuantParam();
-        if (status != RET_OK) {
-          MS_LOG(ERROR) << "GenerateQuantParam failed";
-          return status;
-        }
-        status = fbQuantizer->DetermineNodeQuantType();
-        if (status != RET_OK) {
-          MS_LOG(ERROR) << "DetermineNodeQuant failed";
-          return status;
-        }
+      status = fbQuantizer->GenerateQuantParam();
+      if (status != RET_OK) {
+        MS_LOG(ERROR) << "GenerateQuantParam failed";
+        return status;
+      }
+      status = fbQuantizer->DetermineNodeQuantType();
+      if (status != RET_OK) {
+        MS_LOG(ERROR) << "DetermineNodeQuant failed";
+        return status;
       }
     }
   }
@@ -175,7 +163,7 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
   }
 
   // insert quantNode and deQuantNode
-  if (ctx.quantType == QuantType_AwareTraining) {
+  {
     Optimizer quantNodeOptimizer;
     auto dTypeTransPass = new (std::nothrow) DTypeTransPass();
     dTypeTransPass->SetInputDataDType(ctx.inferenceType);
