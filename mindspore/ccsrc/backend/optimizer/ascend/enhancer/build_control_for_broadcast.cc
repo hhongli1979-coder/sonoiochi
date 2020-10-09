@@ -16,6 +16,7 @@
 
 #include "backend/optimizer/ascend/enhancer/build_control_for_broadcast.h"
 #include <vector>
+#include <set>
 #include <memory>
 #include "backend/optimizer/common/helper.h"
 #include "backend/session/anf_runtime_algorithm.h"
@@ -44,14 +45,14 @@ AnfNodePtr GetInput(const CNodePtr &cnode, int index) {
 
 // Get node's all output nodes exclude source node. If Cast or TransData, get output nodes recursively.
 void GetRealOutputNodes(const FuncGraphManagerPtr &manager, const AnfNodePtr &node, const AnfNodePtr &source_node,
-                        std::vector<AnfNodePtr> *output_nodes) {
+                        std::set<AnfNodePtr> *output_nodes) {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(source_node);
   MS_EXCEPTION_IF_NULL(output_nodes);
   for (const auto &node_index : manager->node_users()[node]) {
     auto output = node_index.first;
     MS_EXCEPTION_IF_NULL(output);
-    if (output == source_node || !output->isa<CNode>()) {
+    if (output == source_node || !AnfAlgo::IsRealKernel(output)) {
       continue;
     }
     auto cnode = output->cast<CNodePtr>();
@@ -59,18 +60,18 @@ void GetRealOutputNodes(const FuncGraphManagerPtr &manager, const AnfNodePtr &no
     if (kUserNodesExcludeList.find(AnfAlgo::GetCNodeName(cnode)) != kUserNodesExcludeList.end()) {
       GetRealOutputNodes(manager, cnode, source_node, output_nodes);
     } else {
-      output_nodes->emplace_back(output);
+      output_nodes->insert(output);
     }
   }
 }
 
 CNodePtr CreateControlDepend(const FuncGraphPtr &graph, const CNodePtr &broadcast,
-                             const std::vector<AnfNodePtr> &control_nodes) {
+                             const std::set<AnfNodePtr> &control_nodes) {
   MS_EXCEPTION_IF_NULL(graph);
   std::vector<AnfNodePtr> control_depend_inputs = {NewValueNode(prim::kPrimControlDepend)};
   control_depend_inputs.emplace_back(broadcast);
   if (control_nodes.size() == 1) {
-    control_depend_inputs.emplace_back(control_nodes[0]);
+    control_depend_inputs.emplace_back(*control_nodes.begin());
   } else {
     std::vector<AnfNodePtr> make_tuple_inputs = {NewValueNode(prim::kPrimMakeTuple)};
     make_tuple_inputs.insert(make_tuple_inputs.end(), control_nodes.begin(), control_nodes.end());
@@ -92,7 +93,7 @@ const BaseRef BuildControlForBroadcast::DefinePattern() const {
 // we need create ControlDepend(Broadcast, (CNode1, CNode2)), and add it to the graph.
 // To make sure Broadcast execute before CNode1 and CNode2
 const AnfNodePtr BuildControlForBroadcast::Process(const FuncGraphPtr &graph, const AnfNodePtr &node,
-                                                     const EquivPtr &) const {
+                                                   const EquivPtr &) const {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(node);
   auto broadcast = node->cast<CNodePtr>();
@@ -101,7 +102,7 @@ const AnfNodePtr BuildControlForBroadcast::Process(const FuncGraphPtr &graph, co
   }
   auto manager = graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
-  std::vector<AnfNodePtr> control_nodes;
+  std::set<AnfNodePtr> control_nodes;
   for (size_t i = 0; i < broadcast->size() - 1; ++i) {
     auto input = GetInput(broadcast, i);
     MS_EXCEPTION_IF_NULL(input);
