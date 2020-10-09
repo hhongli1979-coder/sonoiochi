@@ -49,7 +49,6 @@ enum TensorType {
   kSummaryInput,
   kRefNodeInput,
   kRefNodeOutput,
-  kEventVirtualOutput,
   kGap,
   kUnknown
 };

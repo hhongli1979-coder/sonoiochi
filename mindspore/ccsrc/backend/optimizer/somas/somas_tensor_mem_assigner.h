@@ -48,7 +48,6 @@ class SomasTensorMemAssigner {
 
   // Stream groups
   vector<vector<uint32_t>> streams_groups_;
-  std::map<size_t, std::vector<CNodePtr>> event_map_;
 
   // Solver
   std::unordered_map<size_t, SomasSolverTensorDesc *> solver_tensor_desc_list_;
@@ -112,9 +111,8 @@ class SomasTensorMemAssigner {
 
  private:
   void InitSomasStreamAndNode(const session::KernelGraph *graph);
-  size_t InitSomasOutputAndWorkspaceTensors(const session::KernelGraph *graph);
+  void InitSomasOutputAndWorkspaceTensors(const session::KernelGraph *graph);
   void InitSomasInputTensors(const session::KernelGraph *graph);
-  void InitSomasEventInfos(int tensor_index);
 };
 
 using SomasTensorMemAssignerPtr = std::shared_ptr<SomasTensorMemAssigner>;

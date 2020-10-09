@@ -133,7 +133,7 @@ void SomasTensorMemAssigner::InitSomasStreamAndNode(const session::KernelGraph *
   }
 }
 
-size_t SomasTensorMemAssigner::InitSomasOutputAndWorkspaceTensors(const session::KernelGraph *graph) {
+void SomasTensorMemAssigner::InitSomasOutputAndWorkspaceTensors(const session::KernelGraph *graph) {
   tensors_list_ = vector<SomasTensorPtr>();
   size_t tensor_index = 0;
   auto kernel_cnodes = graph->execution_order();
@@ -181,7 +181,6 @@ size_t SomasTensorMemAssigner::InitSomasOutputAndWorkspaceTensors(const session:
       node->workspace_tensors.push_back(tensor);
     }
   }
-  return tensor_index;
 }
 
 void SomasTensorMemAssigner::InitSomasInputTensors(const session::KernelGraph *graph) {
@@ -314,54 +313,14 @@ void SomasTensorMemAssigner::InitSomasInputTensors(const session::KernelGraph *g
   }
 }
 
-void SomasTensorMemAssigner::InitSomasEventInfos(int tensor_index) {
-  // process event infos
-  std::map<CNodePtr, CNodePtr> send_recv_map;
-#ifdef ENABLE_D
-  send_recv_map = device::ascend::AscendStreamAssign::GetInstance().get_event_map();
-#endif
-  for (auto &send_recv : send_recv_map) {
-    size_t event_id = AnfAlgo::GetNodeAttr<uint32_t>(send_recv.first, kAttrEventId);
-    std::vector<CNodePtr> send_recv_list = {send_recv.first, send_recv.second};
-    event_map_[event_id] = send_recv_list;
-  }
-
-  for (auto &event : event_map_) {
-    std::vector<CNodePtr> send_recv_list = event.second;
-    if (send_recv_list.size() < 2) {
-      MS_LOG(ERROR) << "Event map error, event id:" << event.first << " list size  " << send_recv_list.size();
-      continue;
-    }
-    auto &src_somas_node = nodes_map_[send_recv_list[0].get()];
-    auto &dst_somas_node = nodes_map_[send_recv_list[1].get()];
-    auto output_tensor_index = tensor_index;
-    tensor_index++;
-    SomasTensorPtr tensor = std::make_shared<SomasTensor>(output_tensor_index, src_somas_node,
-                                                          src_somas_node->GetStream(), 0, 0, false, true);
-    tensor->lifetime_.start_ = src_somas_node->GetId();
-    tensor->lifetime_.end_ = dst_somas_node->GetId();
-    tensor->type_ = kEventVirtualOutput;
-    tensor->output_ = false;
-    tensor->destinations_.insert(dst_somas_node);
-    tensor->destinationStreams_.insert(dst_somas_node->GetStream());
-    src_somas_node->tensors_.insert(tensor);
-    src_somas_node->output_tensors.push_back(tensor);
-    dst_somas_node->input_tensors.push_back(tensor);
-    dst_somas_node->ancestor_nodes_.insert(src_somas_node);
-    tensors_list_.push_back(tensor);
-    tensors_map_[output_tensor_index] = tensor;
-  }
-}
-
 void SomasTensorMemAssigner::InitBasicInfo(const session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
 #ifdef ENABLE_D
   streams_groups_ = device::ascend::AscendStreamAssign::GetInstance().get_stream_group();
 #endif
   InitSomasStreamAndNode(graph);
-  size_t index = InitSomasOutputAndWorkspaceTensors(graph);
+  InitSomasOutputAndWorkspaceTensors(graph);
   InitSomasInputTensors(graph);
-  InitSomasEventInfos(index);
 
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
