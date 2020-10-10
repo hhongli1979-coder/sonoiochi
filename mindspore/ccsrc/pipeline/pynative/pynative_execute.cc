@@ -277,7 +277,7 @@ py::object DoParamMixPrecisionCastTuple(bool *is_cast, const py::tuple tuple) {
   py::tuple result(tuple_size);
 
   for (int i = 0; i < tuple_size; i++) {
-    if (py::isinstance<tensor::MetaTensor>(tuple[i])) {
+    if (py::isinstance<tensor::MetaTensor_>(tuple[i])) {
       MS_LOG(DEBUG) << "call cast for item " << i;
       result[i] = DoParamMixPrecisionCast(is_cast, tuple[i]);
     } else if (py::isinstance<py::tuple>(tuple[i])) {
@@ -318,7 +318,7 @@ void DoSignatrueCast(const PrimitivePyPtr &prim, const std::map<SignatureEnumDTy
     }
     bool is_parameter = false;
     TypeId arg_type_id = kTypeUnknown;
-    if (py::isinstance<tensor::MetaTensor>(obj)) {
+    if (py::isinstance<tensor::MetaTensor_>(obj)) {
       auto arg = py::cast<tensor::MetaTensorPtr>(obj);
       if (arg->is_parameter()) {
         is_parameter = true;
@@ -766,7 +766,7 @@ AnfNodePtr PynativeExecutor::MakeCNode(const OpExecInfoPtr &op_exec_info, std::v
       // mix precision for non param
       bool is_cast = false;
       py::object cast_output;
-      if (py::isinstance<tensor::MetaTensor>(obj)) {
+      if (py::isinstance<tensor::MetaTensor_>(obj)) {
         auto meta_tensor = obj.cast<tensor::MetaTensorPtr>();
         if (meta_tensor && meta_tensor->is_parameter()) {
           if (sig != SignatureEnumRW::kRWRead) {
@@ -799,7 +799,7 @@ AnfNodePtr PynativeExecutor::MakeCNode(const OpExecInfoPtr &op_exec_info, std::v
   for (size_t i = 0; i < size; i++) {
     const auto &obj = op_exec_info->op_inputs[i];
     bool op_mask = false;
-    if (py::isinstance<tensor::MetaTensor>(obj)) {
+    if (py::isinstance<tensor::MetaTensor_>(obj)) {
       auto meta_tensor = obj.cast<tensor::MetaTensorPtr>();
       if (meta_tensor) {
         op_mask = meta_tensor->is_parameter();

@@ -15,7 +15,6 @@
 """Initializer for cell parameters."""
 import numbers
 import math
-import copy
 
 from functools import reduce
 import numpy as np
@@ -23,7 +22,7 @@ from scipy.stats import truncnorm
 from mindspore import log as logger
 
 from . import dtype as mstype
-from .tensor import Tensor
+from .tensor import Tensor, MetaTensor
 from .seed import get_seed
 from .._c_expression import random_normal
 
@@ -46,11 +45,11 @@ class Initializer:
         self.shape = None
         self.dtype = None
 
-    def _initialize(self, *kwargs):
+    def initialize(self, *kwargs):
         raise NotImplementedError('Must be overridden!')
 
     def __call__(self, arr):
-        return self._initialize(arr)
+        return self.initialize(arr)
 
     @property
     def shape(self):
@@ -142,7 +141,7 @@ class Zero(Initializer):
     Returns:
         Array, an array after being assigned.
     """
-    def _initialize(self, arr):
+    def initialize(self, arr):
         _assignment(arr, 0)
 
 
@@ -157,7 +156,7 @@ class One(Initializer):
     Returns:
         Array, assigned array.
     """
-    def _initialize(self, arr):
+    def initialize(self, arr):
         _assignment(arr, 1)
 
 
@@ -284,7 +283,7 @@ class XavierUniform(Initializer):
         super(XavierUniform, self).__init__(gain=gain)
         self.gain = gain
 
-    def _initialize(self, arr):
+    def initialize(self, arr):
         n_in, n_out = _calculate_in_and_out(arr)
 
         boundary = self.gain * math.sqrt(6.0 / (n_in + n_out))
@@ -310,7 +309,7 @@ class HeUniform(Initializer):
         Array, assigned array.
     """
 
-    def _initialize(self, arr):
+    def initialize(self, arr):
         n_in, _ = _calculate_in_and_out(arr)
 
         boundary = math.sqrt(6.0 / n_in)
@@ -339,7 +338,7 @@ class HeNormal(Initializer):
         self.mode = mode
         self.nonlinearity = nonlinearity
 
-    def _initialize(self, arr):
+    def initialize(self, arr):
         fan = _calculate_correct_fan(arr.shape, self.mode)
         gain = _calculate_gain(self.nonlinearity, self.negative_slope)
         std = gain / math.sqrt(fan)
@@ -362,7 +361,7 @@ class Constant(Initializer):
         super(Constant, self).__init__(value=value)
         self.value = value
 
-    def _initialize(self, arr):
+    def initialize(self, arr):
         _assignment(arr, self.value)
 
 
@@ -382,7 +381,7 @@ class Uniform(Initializer):
         super(Uniform, self).__init__(scale=scale)
         self.scale = scale
 
-    def _initialize(self, arr):
+    def initialize(self, arr):
         tmp = np.random.uniform(-self.scale, self.scale, arr.shape)
         _assignment(arr, tmp)
 
@@ -403,7 +402,7 @@ class Normal(Initializer):
         super(Normal, self).__init__(sigma=sigma)
         self.sigma = sigma
 
-    def _initialize(self, arr):
+    def initialize(self, arr):
         seed = np.random.get_state()[1][0]
         output_tensor = Tensor(np.zeros(arr.shape, dtype=np.float32))
         random_normal(0, self.sigma, arr.shape, seed, output_tensor)
@@ -426,7 +425,7 @@ class TruncatedNormal(Initializer):
         super(TruncatedNormal, self).__init__(sigma=sigma)
         self.sigma = sigma
 
-    def _initialize(self, arr):
+    def initialize(self, arr):
         tmp = truncnorm.rvs(-2, 2, loc=0, scale=self.sigma, size=arr.shape, random_state=None)
         _assignment(arr, tmp)
 
@@ -458,7 +457,7 @@ def initializer(init, shape=None, dtype=mstype.float32):
         >>> tensor = initializer(One(), [1, 2, 3], mindspore.float32)
         >>> tensor = initializer(0, [1, 2, 3], mindspore.float32)
     """
-    if not isinstance(init, (Tensor, numbers.Number, str, Initializer)):
+    if not isinstance(init, (Tensor, numbers.Number, str, Initializer, MetaTensor)):
         raise TypeError("Unsupported init type '{}'.".format(type(init)))
 
     if isinstance(init, Tensor):
@@ -478,27 +477,16 @@ def initializer(init, shape=None, dtype=mstype.float32):
         if not isinstance(value, int) or value <= 0:
             raise ValueError(f"shape is invalid, shape value must be positive integer, shape:{shape}")
 
-    if isinstance(init, Initializer):
-        init_copy = copy.deepcopy(init)
-        init_copy.shape = shape if shape is not None else init.shape
-        init_copy.dtype = init.dtype if init.dtype is not None else dtype
-        return init_copy
-
     if isinstance(init, str):
-        init_obj = _INITIALIZER_ALIAS[init.lower()]()
-        if init_obj is None:
+        init = _INITIALIZER_ALIAS[init.lower()]()
+        if init is None:
             raise ValueError("The class corresponding to '{}' was not found.".format(init))
-        init = init_obj
-        init.shape = shape
-        init.dtype = dtype
-        return init
-
-    if isinstance(init, numbers.Number):
-        init_obj = Constant(init)
-        init_obj.shape = shape
-        init_obj.dtype = dtype
-        return init_obj
-    raise TypeError("Unsupported init type '{}'.".format(type(init)))
+    elif isinstance(init, numbers.Number):
+        init = Constant(init)
+    shape = shape if shape is not None else init.shape
+    dtype = init.dtype if init.dtype is not None else dtype
+    init_obj = MetaTensor(init, dtype, shape)
+    return init_obj
 
 __all__ = [
     'Initializer',

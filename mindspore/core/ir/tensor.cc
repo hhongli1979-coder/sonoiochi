@@ -439,7 +439,7 @@ TensorDataPtr MakeTensorData(TypeId data_type, const ShapeVector &shape, const A
 }
 
 Tensor::Tensor(const Tensor &tensor)
-    : MetaTensor(tensor),
+    : MetaTensor_(tensor),
       init_flag_(tensor.init_flag_),
       data_(tensor.data_),
       id_(tensor.id_),
@@ -449,7 +449,7 @@ Tensor::Tensor(const Tensor &tensor)
       padding_type_(tensor.padding_type()) {}
 
 Tensor::Tensor(const Tensor &tensor, TypeId data_type)
-    : MetaTensor(data_type, tensor.shape_),
+    : MetaTensor_(data_type, tensor.shape_),
       init_flag_(tensor.init_flag_),
       data_(MakeTensorData(data_type, tensor.shape_, tensor.data_->data(), tensor.data_type_)),
       id_(tensor.id_),
@@ -459,7 +459,7 @@ Tensor::Tensor(const Tensor &tensor, TypeId data_type)
       padding_type_(tensor.padding_type()) {}
 
 Tensor::Tensor(TypeId data_type, const ShapeVector &shape, TensorDataPtr data)
-    : MetaTensor(data_type, shape), data_(std::move(data)), id_(MakeId()) {}
+    : MetaTensor_(data_type, shape), data_(std::move(data)), id_(MakeId()) {}
 
 Tensor::Tensor(TypeId data_type, const ShapeVector &shape)
     : Tensor(data_type, shape, MakeTensorData(data_type, shape)) {}
@@ -471,36 +471,36 @@ Tensor::Tensor(TypeId data_type, const ShapeVector &shape, void *data, TypeId sr
     : Tensor(data_type, shape, MakeTensorData(data_type, shape, data, src_data_type)) {}
 
 Tensor::Tensor(const std::vector<int64_t> &input, const TypePtr &data_type)
-    : MetaTensor(TypeIdOf(data_type, kNumberTypeInt32), {static_cast<int>(input.size())}),
+    : MetaTensor_(TypeIdOf(data_type, kNumberTypeInt32), {static_cast<int>(input.size())}),
       data_(MakeTensorData(data_type_, shape_, input.data(), input.size())),
       id_(MakeId()) {}
 
 Tensor::Tensor(const std::vector<double> &input, const TypePtr &data_type)
-    : MetaTensor(TypeIdOf(data_type, kNumberTypeFloat32), {static_cast<int>(input.size())}),
+    : MetaTensor_(TypeIdOf(data_type, kNumberTypeFloat32), {static_cast<int>(input.size())}),
       data_(MakeTensorData(data_type_, shape_, input.data(), input.size())),
       id_(MakeId()) {}
 
 Tensor::Tensor(int64_t input, const TypePtr &data_type)
-    : MetaTensor(TypeIdOf(data_type, kNumberTypeInt32), {}),
+    : MetaTensor_(TypeIdOf(data_type, kNumberTypeInt32), {}),
       data_(MakeTensorData(data_type_, {}, input)),
       id_(MakeId()) {}
 
 Tensor::Tensor(double input, const TypePtr &data_type)
-    : MetaTensor(TypeIdOf(data_type, kNumberTypeFloat32), {}),
+    : MetaTensor_(TypeIdOf(data_type, kNumberTypeFloat32), {}),
       data_(MakeTensorData(data_type_, {}, input)),
       id_(MakeId()) {}
 
 bool Tensor::operator==(const Tensor &tensor) const {
-  return (&tensor == this || (MetaTensor::operator==(tensor) && data_ == tensor.data_));
+  return (&tensor == this || (MetaTensor_::operator==(tensor) && data_ == tensor.data_));
 }
 
 bool Tensor::ValueEqual(const Tensor &tensor) const {
-  return (&tensor == this || (MetaTensor::operator==(tensor) && data_->equals(*tensor.data_)));
+  return (&tensor == this || (MetaTensor_::operator==(tensor) && data_->equals(*tensor.data_)));
 }
 // assgin value to this tensor
 Tensor &Tensor::AssignValue(const Tensor &tensor) {
   if (this != &tensor) {
-    MetaTensor::operator=(tensor);
+    MetaTensor_::operator=(tensor);
     device_sync_ = tensor.device_sync_;
     data_ = tensor.data_;
     id_ = tensor.id_;
@@ -587,7 +587,7 @@ void Tensor::data_sync() const {
 TypeId Tensor::set_data_type(const TypeId data_type) {
   if (data_type != data_type_) {
     data_ = MakeTensorData(data_type, shape_, data_->data(), data_type_);
-    return MetaTensor::set_data_type(data_type);
+    return MetaTensor_::set_data_type(data_type);
   }
   return data_type;
 }

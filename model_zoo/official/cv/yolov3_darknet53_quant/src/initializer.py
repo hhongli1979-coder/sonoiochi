@@ -147,7 +147,7 @@ class KaimingUniform(MeInitializer):
         self.mode = mode
         self.nonlinearity = nonlinearity
 
-    def _initialize(self, arr):
+    def initialize(self, arr):
         tmp = kaiming_uniform_(arr, self.a, self.mode, self.nonlinearity)
         _assignment(arr, tmp)
 

@@ -53,46 +53,46 @@ struct DeviceInfo {
 //
 // Includes the metadata information of a tensor, such as data type, shape
 // and so on. But it does not contain values of a tensor.
-class MetaTensor : public Value {
+class MetaTensor_ : public Value {
  public:
   // Construction
-  MetaTensor();
+  MetaTensor_();
 
   // brief Constructs a meta tensor of a tensor having data_type data and shape.
   //
-  // The constructed MetaTensor is not a Tensor, but it has the data type and shape
+  // The constructed MetaTensor_ is not a Tensor, but it has the data type and shape
   // information of a Tensor. The following codes will create a 2x3 float
   // param data_type The data type of the tensor.
   // param shape The shape of the tensor.
-  MetaTensor(const TypeId data_type, const ShapeVector &shape);
+  MetaTensor_(const TypeId data_type, const ShapeVector &shape);
 
-  MetaTensor(const TypePtr &type_ptr, const ShapeVector &shape);
-  // brief Constructs a MetaTensor object from an existing MetaTensor instance.
+  MetaTensor_(const TypePtr &type_ptr, const ShapeVector &shape);
+  // brief Constructs a MetaTensor_ object from an existing MetaTensor_ instance.
   //
-  // The constructed MetaTensor object will have the same data type and shape as the
+  // The constructed MetaTensor_ object will have the same data type and shape as the
   // meta_tensor.
   //
-  // param meta_tensor An existing MetaTensor object.
-  MetaTensor(const MetaTensor &meta_tensor);
-  ~MetaTensor() override = default;
-  MS_DECLARE_PARENT(MetaTensor, Value)
+  // param meta_tensor An existing MetaTensor_ object.
+  MetaTensor_(const MetaTensor_ &meta_tensor);
+  ~MetaTensor_() override = default;
+  MS_DECLARE_PARENT(MetaTensor_, Value)
 
-  // brief Overloads operator = for MetaTensor.
+  // brief Overloads operator = for MetaTensor_.
   //
-  // The constructed MetaTensor object has the same type and shape with meta_tensor.
+  // The constructed MetaTensor_ object has the same type and shape with meta_tensor.
   //
-  // param meta_tensor An existing MetaTensor object.
-  virtual MetaTensor &operator=(const MetaTensor &meta_tensor);
+  // param meta_tensor An existing MetaTensor_ object.
+  virtual MetaTensor_ &operator=(const MetaTensor_ &meta_tensor);
 
-  // brief Compares two MetaTensor objects.
+  // brief Compares two MetaTensor_ objects.
   //
-  // The constructed MetaTensor object has the same type and shape with meta_tensor.
+  // The constructed MetaTensor_ object has the same type and shape with meta_tensor.
   //
-  // param meta_tensor The MetaTensor object to be compared.
+  // param meta_tensor The MetaTensor_ object to be compared.
   // return true: If having same type and shape, return true, or return false.
-  virtual bool operator==(const MetaTensor &meta_tensor) const;
+  virtual bool operator==(const MetaTensor_ &meta_tensor) const;
 
-  // brief Returns the data type of the tensor in its MetaTensor.
+  // brief Returns the data type of the tensor in its MetaTensor_.
   //
   // All the types are defined in "ir/dtype.h".
   TypePtr Dtype() const;
@@ -100,7 +100,7 @@ class MetaTensor : public Value {
   TypeId data_type() const { return data_type_; }
   std::string ToString() const override;
   std::string DumpText() const override;
-  // brief Sets the data type of a tensor in its MetaTensor.
+  // brief Sets the data type of a tensor in its MetaTensor_.
   //
   // param data_type The data type of the tensor to be set.
   virtual TypeId set_data_type(const TypeId data_type) {
@@ -157,8 +157,8 @@ class MetaTensor : public Value {
     return hash_value;
   }
   bool operator==(const Value &other) const override {
-    if (other.isa<MetaTensor>()) {
-      auto other_ = static_cast<const MetaTensor &>(other);
+    if (other.isa<MetaTensor_>()) {
+      auto other_ = static_cast<const MetaTensor_ &>(other);
       return *this == other_;
     } else {
       return false;
@@ -199,7 +199,7 @@ class MetaTensor : public Value {
   ParamInfoPtr param_info_{nullptr};
 };
 
-using MetaTensorPtr = std::shared_ptr<MetaTensor>;
+using MetaTensorPtr = std::shared_ptr<MetaTensor_>;
 
 }  // namespace tensor
 }  // namespace mindspore
