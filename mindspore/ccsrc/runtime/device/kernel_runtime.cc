@@ -537,7 +537,7 @@ void KernelRuntime::AssignNodeOutputMem(MemType type, const AnfNodePtr &node, in
     }
   }
 
-  if (type == kReuseDynamicMem) {
+  if (type == kReuseDynamicMem || type == kDynamicSomasReuse) {
     bool not_reuse = KernelMemNotReuse(node);
     if (not_reuse) {
       type = kDynamicMem;
@@ -683,10 +683,13 @@ void KernelRuntime::AssignDynamicMemory(session::KernelGraph *graph) {
 
   if (is_enable_mem_reuse) {
     MS_LOG(INFO) << "Memory Reuse is enable...";
-    //    mem_manager_->MallocReusedDynamicMem(graph);
-    //    mem_type = kReuseDynamicMem;
+#ifdef MEM_REUSE_DEBUG
+    mem_manager_->MallocReusedDynamicMem(graph);
+    mem_type = kReuseDynamicMem;
+#else
     mem_manager_->MallocSomasDynamicMem(graph);
     mem_type = kDynamicSomasReuse;
+#endif
   } else {
     MS_LOG(INFO) << "Memory Reuse is disable...";
   }
