@@ -44,11 +44,11 @@ grad_by_list = CP.GradOperation(get_by_list=True)
 
 
 def weight_variable(shape):
-    return initializer('XavierUniform', shape=shape, dtype=mstype.float32)
+    return initializer('XavierUniform', shape=shape, dtype=mstype.float32).init
 
 
 def weight_variable_uniform(shape):
-    return initializer('Uniform', shape=shape, dtype=mstype.float32)
+    return initializer('Uniform', shape=shape, dtype=mstype.float32).init
 
 
 def weight_variable_0(shape):

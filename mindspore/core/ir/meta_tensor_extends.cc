@@ -26,11 +26,11 @@
 
 namespace mindspore {
 namespace tensor {
-abstract::AbstractBasePtr MetaTensor::ToAbstract() {
-  auto tens = shared_from_base<MetaTensor>();
+abstract::AbstractBasePtr MetaTensor_::ToAbstract() {
+  auto tens = shared_from_base<MetaTensor_>();
   auto dtype = tens->Dtype();
   if (!IsSubType(dtype, kNumber)) {
-    MS_LOG(EXCEPTION) << "Expect MetaTensor type kNumber but got: " << dtype->ToString() << ".";
+    MS_LOG(EXCEPTION) << "Expect MetaTensor_ type kNumber but got: " << dtype->ToString() << ".";
   }
   auto tensor_shape = tens->shape();
   auto abs_tensor = std::make_shared<abstract::AbstractTensor>(dtype, tensor_shape);
@@ -42,11 +42,11 @@ abstract::AbstractBasePtr MetaTensor::ToAbstract() {
     auto abs_ref_key = ref_key->ToAbstract();
     abs_tensor = std::make_shared<abstract::AbstractRef>(abs_ref_key, abs_tensor);
   } else {
-    abs_tensor->set_value(shared_from_base<MetaTensor>());
+    abs_tensor->set_value(shared_from_base<MetaTensor_>());
   }
   return abs_tensor;
 }
 
-TypePtr MetaTensor::Dtype() const { return TypeIdToType(data_type_); }
+TypePtr MetaTensor_::Dtype() const { return TypeIdToType(data_type_); }
 }  // namespace tensor
 }  // namespace mindspore

@@ -285,14 +285,14 @@ static ShapeVector GetShapeFromTuple(const py::tuple &tuple) {
 }
 
 REGISTER_PYBIND_DEFINE(Tensor, ([](const py::module *m) {
-                         // Define python MetaTensor class.
-                         (void)py::class_<MetaTensor, std::shared_ptr<MetaTensor>>(*m, "MetaTensor")
+                         // Define python MetaTensor_ class.
+                         (void)py::class_<MetaTensor_, std::shared_ptr<MetaTensor_>>(*m, "MetaTensor_")
                            .def(py::init<TypePtr, const ShapeVector>(), py::arg("dtype"), py::arg("shape"))
-                           .def_property_readonly("dtype", &MetaTensor::Dtype, "Get the MetaTensor's dtype.")
-                           .def_property_readonly("shape", &MetaTensor::shape, "Get the MetaTensor's shape.")
-                           .def_property("_param_info", &MetaTensor::param_info, &MetaTensor::set_param_info)
+                           .def_property_readonly("dtype", &MetaTensor_::Dtype, "Get the MetaTensor'_s dtype.")
+                           .def_property_readonly("shape", &MetaTensor_::shape, "Get the MetaTensor_'s shape.")
+                           .def_property("_param_info", &MetaTensor_::param_info, &MetaTensor_::set_param_info)
                            .def(py::pickle(
-                             [](const MetaTensor &t) {  // __getstate__
+                             [](const MetaTensor_ &t) {  // __getstate__
                                /* Return a tuple that fully encodes the state of the object */
                                return py::make_tuple(static_cast<int>(t.data_type()), t.shape());
                              },
@@ -301,12 +301,12 @@ REGISTER_PYBIND_DEFINE(Tensor, ([](const py::module *m) {
                                  throw std::runtime_error("Invalid state!");
                                }
                                /* Create a new C++ instance */
-                               MetaTensor tensor(TypeId(t[0].cast<int>()), t[1].cast<ShapeVector>());
+                               MetaTensor_ tensor(TypeId(t[0].cast<int>()), t[1].cast<ShapeVector>());
                                return tensor;
                              }));
                          // Define python Tensor class.
                          // dtype should define before Tensor, because Tensor init depend dtype
-                         (void)py::class_<Tensor, MetaTensor, std::shared_ptr<Tensor>>(*m, "Tensor")
+                         (void)py::class_<Tensor, MetaTensor_, std::shared_ptr<Tensor>>(*m, "Tensor")
                            .def(py::init([](const Tensor &tensor) { return std::make_shared<Tensor>(tensor); }),
                                 py::arg("input"))
                            .def(py::init([](const Tensor &tensor, const TypePtr &type_ptr) {

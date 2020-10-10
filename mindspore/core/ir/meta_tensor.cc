@@ -24,12 +24,12 @@
 
 namespace mindspore {
 namespace tensor {
-// MetaTensor has default type_id_ which is TypeId::kTypeUnknown.
-MetaTensor::MetaTensor() : data_type_(TypeId::kTypeUnknown) {}
+// MetaTensor_ has default type_id_ which is TypeId::kTypeUnknown.
+MetaTensor_::MetaTensor_() : data_type_(TypeId::kTypeUnknown) {}
 
-MetaTensor::MetaTensor(const TypeId data_type, const ShapeVector &shape) : data_type_(data_type), shape_(shape) {}
+MetaTensor_::MetaTensor_(const TypeId data_type, const ShapeVector &shape) : data_type_(data_type), shape_(shape) {}
 
-MetaTensor::MetaTensor(const TypePtr &type_ptr, const ShapeVector &shape) {
+MetaTensor_::MetaTensor_(const TypePtr &type_ptr, const ShapeVector &shape) {
   TypeId data_type = TypeId::kTypeUnknown;
   if (type_ptr != nullptr) {
     data_type = type_ptr->type_id();
@@ -38,10 +38,10 @@ MetaTensor::MetaTensor(const TypePtr &type_ptr, const ShapeVector &shape) {
   shape_ = shape;
 }
 
-MetaTensor::MetaTensor(const MetaTensor &meta_tensor)
+MetaTensor_::MetaTensor_(const MetaTensor_ &meta_tensor)
     : Value(meta_tensor), data_type_(meta_tensor.data_type()), shape_(meta_tensor.shape()) {}
 
-MetaTensor &MetaTensor::operator=(const MetaTensor &meta_tensor) {
+MetaTensor_ &MetaTensor_::operator=(const MetaTensor_ &meta_tensor) {
   if (&meta_tensor == this) {
     return *this;
   }
@@ -53,7 +53,7 @@ MetaTensor &MetaTensor::operator=(const MetaTensor &meta_tensor) {
   return *this;
 }
 
-bool MetaTensor::operator==(const MetaTensor &meta_tensor) const {
+bool MetaTensor_::operator==(const MetaTensor_ &meta_tensor) const {
   return data_type_ == meta_tensor.data_type() && shape_ == meta_tensor.shape();
 }
 
@@ -61,7 +61,7 @@ bool MetaTensor::operator==(const MetaTensor &meta_tensor) const {
 // The given index number should be in [0, shape_.size()).
 // param index Dimension index number.
 // return The size of the dimension if succeed, or -1 if failed.
-int MetaTensor::DimensionSize(const size_t index) const {
+int MetaTensor_::DimensionSize(const size_t index) const {
   int dim_size = -1;
   if (index < shape_.size()) {
     dim_size = shape_[index];
@@ -71,11 +71,11 @@ int MetaTensor::DimensionSize(const size_t index) const {
   return dim_size;
 }
 
-int MetaTensor::ElementsNum() const {
+int MetaTensor_::ElementsNum() const {
   return std::accumulate(shape_.begin(), shape_.end(), 1LL, std::multiplies<int>());
 }
 
-TypePtr MetaTensor::SetDtype(const TypePtr type_ptr) {
+TypePtr MetaTensor_::SetDtype(const TypePtr type_ptr) {
   if (type_ptr == nullptr) {
     MS_LOG(ERROR) << "Dtype to be set is nullptr.";
     return nullptr;
@@ -84,14 +84,14 @@ TypePtr MetaTensor::SetDtype(const TypePtr type_ptr) {
   return type_ptr;
 }
 
-void MetaTensor::SetDeviceInfo(const std::string &format, const TypePtr &data_type) {
+void MetaTensor_::SetDeviceInfo(const std::string &format, const TypePtr &data_type) {
   DeviceInfo info(format, data_type);
   set_device_info(info);
 }
 
-std::string MetaTensor::ToString() const {
+std::string MetaTensor_::ToString() const {
   std::ostringstream buf;
-  buf << "MetaTensor(shape=[" << shape() << "]";
+  buf << "MetaTensor_(shape=[" << shape() << "]";
   if (is_parameter_) {
     buf << ", name=" << param_info_->name();
   }
@@ -99,7 +99,7 @@ std::string MetaTensor::ToString() const {
   return buf.str();
 }
 
-std::string MetaTensor::DumpText() const {
+std::string MetaTensor_::DumpText() const {
   std::ostringstream oss;
   oss << type_name() << "(" << SizeToInt(data_type_) << ")[";
   for (size_t i = 0; i < shape_.size(); ++i) {
