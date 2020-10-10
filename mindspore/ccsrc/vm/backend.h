@@ -72,7 +72,7 @@ class MsBackend : public Backend {
   VectorRef RunGraph(GraphId graph_id, const VectorRef &args);
   void CreateOtherSession(const std::string &target);
 
-#ifdef ENABLE_DEBUGGER
+#if !defined(_WIN32) && !defined(_WIN64)
   void SetDebugger() override;
 #endif
 

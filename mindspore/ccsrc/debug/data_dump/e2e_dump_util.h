@@ -20,9 +20,7 @@
 #include <string>
 #include "backend/session/kernel_graph.h"
 #include "runtime/device/device_address.h"
-#ifndef ENABLE_DEBUGGER
 class Debugger;
-#endif
 namespace mindspore {
 class E2eDumpUtil {
  public:

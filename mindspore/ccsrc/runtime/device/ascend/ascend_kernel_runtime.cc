@@ -180,12 +180,10 @@ void AsyncDataDumpUninit() {
 
 void AscendKernelRuntime::ReleaseDeviceRes() {
   MS_LOG(INFO) << "Ascend finalize start";
-#ifdef ENABLE_DEBUGGER
   if (debugger_ && debugger_->debugger_enabled()) {
     debugger_->SetTrainingDone(true);
     debugger_->SendMetadata();
   }
-#endif
   if (!initialized_) {
     return;
   }
@@ -235,7 +233,6 @@ bool AscendKernelRuntime::Init() {
   return ret;
 }
 
-#ifdef ENABLE_DEBUGGER
 namespace {
 void LoadOutput(mindspore::session::KernelGraph *graph, Debugger *debugger) {
   MS_EXCEPTION_IF_NULL(graph);
@@ -279,11 +276,9 @@ void LoadOutput(mindspore::session::KernelGraph *graph, Debugger *debugger) {
 }
 
 }  // namespace
-#endif
 
 bool AscendKernelRuntime::LoadData(mindspore::session::KernelGraph *graph, Debugger *debugger) {
   MS_EXCEPTION_IF_NULL(graph);
-#ifdef ENABLE_DEBUGGER
   debugger_ = debugger;
   MS_LOG(INFO) << "Start load step";
   uint32_t cur_iter = 0;
@@ -292,7 +287,6 @@ bool AscendKernelRuntime::LoadData(mindspore::session::KernelGraph *graph, Debug
   LoadOutput(graph, debugger);
   // load parameters
   if (debugger) debugger->LoadParameters();
-#endif
   return true;
 }
 

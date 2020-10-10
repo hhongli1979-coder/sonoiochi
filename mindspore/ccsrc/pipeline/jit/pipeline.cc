@@ -430,7 +430,9 @@ std::vector<ActionItem> GetPipline(const ResourcePtr &resource, const std::strin
     // Create backend and session
     auto backend_ptr = compile::CreateBackend();
     // Connect session to debugger
+#if !defined(_WIN32) && !defined(_WIN64)
     backend_ptr->SetDebugger();
+#endif
     resource->results()[kBackend] = backend_ptr;
     return VmPipeline();
   }

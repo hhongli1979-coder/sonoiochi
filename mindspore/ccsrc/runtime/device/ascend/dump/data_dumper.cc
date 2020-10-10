@@ -28,9 +28,7 @@
 #include "proto/op_mapping_info.pb.h"
 #include "utils/ms_context.h"
 #include "debug/data_dump/dump_json_parser.h"
-#ifdef ENABLE_DEBUGGER
 #include "debug/debugger/debugger.h"
-#endif
 
 static constexpr uint32_t kAicpuLoadFlag = 1;
 static constexpr uint32_t kAicpuUnloadFlag = 0;
@@ -111,7 +109,6 @@ void DataDumper::LoadDumpInfo() {
   load_flag_ = true;
   // graph id may changed in Unload
   graph_id_ = kernel_graph_->graph_id();
-#ifdef ENABLE_DEBUGGER
   auto debugger = mindspore::Debugger::GetInstance();
   MS_EXCEPTION_IF_NULL(debugger);
   if (debugger->DebuggerBackendEnabled()) {
@@ -125,7 +122,6 @@ void DataDumper::LoadDumpInfo() {
                    });
     debugger->SetStreamTaskToOpnameMap(stream_task_to_opname);
   }
-#endif
   MS_LOG(INFO) << "[DataDump] LoadDumpInfo end";
 }
 

@@ -36,9 +36,7 @@
 #include "profiler/device/gpu/gpu_profiling.h"
 #include "utils/shape_utils.h"
 #include "debug/data_dump/dump_json_parser.h"
-#ifdef ENABLE_DEBUGGER
 #include "debug/debug_services.h"
-#endif
 
 namespace mindspore {
 namespace device {
@@ -221,12 +219,10 @@ bool GPUKernelRuntime::InitDevice() {
 
 void GPUKernelRuntime::ReleaseDeviceRes() {
   // For dataset mode.
-#ifdef ENABLE_DEBUGGER
   if (debugger_ && debugger_->debugger_enabled()) {
     debugger_->SetTrainingDone(true);
     debugger_->SendMetadata();
   }
-#endif
   if (GpuBufferMgr::GetInstance().IsInit()) {
     if (!GpuBufferMgr::GetInstance().IsClosed()) {
       if (!GpuBufferMgr::GetInstance().CloseNotify()) {

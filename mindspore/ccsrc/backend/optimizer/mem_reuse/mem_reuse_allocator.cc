@@ -19,7 +19,7 @@
 #ifdef ENABLE_D
 #include "runtime/device/ascend/ascend_stream_assign.h"
 #endif
-#ifdef ENABLE_DEBUGGER
+#if !defined(_WIN32) && !defined(_WIN64)
 #include "debug/debugger/debugger.h"
 #include "debug/debug_services.h"
 #endif
@@ -78,7 +78,7 @@ bool BestFitMemReuse::IsUsable(const KernelDefPtr &kernel_curr, const MembufPtr 
   MS_EXCEPTION_IF_NULL(mem_buf);
   auto kernel_prev = mem_buf->used_kernel_;
   MS_EXCEPTION_IF_NULL(kernel_prev);
-#ifdef ENABLE_DEBUGGER
+#if !defined(_WIN32) && !defined(_WIN64)
   auto debugger_ = mindspore::Debugger::GetInstance();
   if (debugger_->DebuggerBackendEnabled()) {
     DebugServices *debug_services = debugger_->debug_services();
