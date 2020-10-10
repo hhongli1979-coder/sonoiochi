@@ -58,11 +58,7 @@ int MatMul::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inp
     }
   }
 
-  std::vector<std::vector<schema::QuantParamT>> vecInputQuantParam;
-  std::vector<std::vector<schema::QuantParamT>> vecOutputQuantParam;
   PopulaterQuantParam(prim, inputs);
-  SetInputQuantParam(vecInputQuantParam);
-  SetOutputQuantParam(vecOutputQuantParam);
   return RET_OK;
 }
 
