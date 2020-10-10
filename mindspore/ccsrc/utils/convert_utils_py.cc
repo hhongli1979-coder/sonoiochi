@@ -97,8 +97,8 @@ py::object ValuePtrToPyData(const ValuePtr &value) {
     py::tuple v(1);
     v[0] = value->cast<tensor::TensorPtr>();
     ret = v[0];
-  } else if (value->isa<tensor::MetaTensor>()) {
-    MS_LOG(DEBUG) << "MetaTensor";
+  } else if (value->isa<tensor::MetaTensor_>()) {
+    MS_LOG(DEBUG) << "MetaTensor_";
     py::tuple v(1);
     v[0] = value->cast<tensor::MetaTensorPtr>();
     ret = v[0];

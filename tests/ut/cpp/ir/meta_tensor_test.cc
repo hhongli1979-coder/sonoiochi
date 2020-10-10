@@ -34,16 +34,16 @@ class TestMetaTensor : public UT::Common {
   TestMetaTensor() {}
   virtual void SetUp() {
     std::vector<int> dimensions({2, 3});
-    meta_tensor_ = MetaTensor(TypeId::kNumberTypeFloat64, dimensions);
+    meta_tensor_ = MetaTensor_(TypeId::kNumberTypeFloat64, dimensions);
   }
 
  protected:
-  MetaTensor meta_tensor_;
+  MetaTensor_ meta_tensor_;
 };
 
 TEST_F(TestMetaTensor, InitTest) {
   std::vector<int> dimensions({2, 3});
-  MetaTensor meta_tensor(TypeId::kNumberTypeFloat64, dimensions);
+  MetaTensor_ meta_tensor(TypeId::kNumberTypeFloat64, dimensions);
 
   // Test type
   ASSERT_EQ(TypeId::kNumberTypeFloat64, meta_tensor.data_type());
@@ -78,12 +78,12 @@ TEST_F(TestMetaTensor, ShapeTest) {
 
 TEST_F(TestMetaTensor, EqualTest) {
   std::vector<int> dimensions({2, 3});
-  MetaTensor meta_tensor_x(TypeId::kNumberTypeFloat64, dimensions);
-  MetaTensor meta_tensor_y(meta_tensor_x);
+  MetaTensor_ meta_tensor_x(TypeId::kNumberTypeFloat64, dimensions);
+  MetaTensor_ meta_tensor_y(meta_tensor_x);
 
   ASSERT_TRUE(meta_tensor_x == meta_tensor_y);
 
-  MetaTensor meta_tensor_z(TypeId::kNumberTypeFloat32, dimensions);
+  MetaTensor_ meta_tensor_z(TypeId::kNumberTypeFloat32, dimensions);
   ASSERT_FALSE(meta_tensor_x == meta_tensor_z);
 
   meta_tensor_z = meta_tensor_x;
