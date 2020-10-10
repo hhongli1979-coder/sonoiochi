@@ -511,11 +511,13 @@ void MemReuseChecker::ExportMembufInfoIR() {
   if (membuf_all_infos_.empty()) {
     return;
   }
+
   auto last_membuf_list = membuf_all_infos_.back();
   for (const auto &membuf : last_membuf_list) {
     auto checker_size = SizeToLong(membuf->size_);
     total_reuse_size += checker_size;
   }
+
   ofs << "After reuse size:\t" << total_reuse_size << "\n\n";
   ExportEachMembufInfo(ofs);
   ofs.close();

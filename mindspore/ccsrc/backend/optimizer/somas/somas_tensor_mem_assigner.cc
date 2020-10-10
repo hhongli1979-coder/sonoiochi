@@ -1117,5 +1117,119 @@ void SomasTensorMemAssigner::DumpSomasMemoryIR(const string filename) {
     }
   }
 }
+
+void SomasTensorMemAssigner::DumpSomasMemoryBufferInfoIR(const string filename) {
+  if (filename.size() > PATH_MAX) {
+    MS_LOG(ERROR) << "File path " << filename << " is too long.";
+    return;
+  }
+  char real_path[PATH_MAX] = {0};
+#if defined(_WIN32) || defined(_WIN64)
+  if (_fullpath(real_path, filename.c_str(), PATH_MAX) == nullptr) {
+    MS_LOG(DEBUG) << "dir " << filename << " does not exit.";
+  }
+#else
+  if (realpath(filename.c_str(), real_path) == nullptr) {
+    MS_LOG(DEBUG) << "Dir " << filename << " does not exit.";
+  }
+#endif
+
+  std::string path_string = real_path;
+  ChangeFileMode(path_string, S_IRWXU);
+  std::ofstream ofs(real_path);
+
+  if (!ofs.is_open()) {
+    MS_LOG(ERROR) << "Open dump file '" << real_path << "' failed!";
+    return;
+  }
+  auto lower_bound = CalcLowerBound();
+  size_t upper_bound = 0;
+  size_t workspace_tensor_size = 0;
+  size_t lifelong_tensor_size = 0;
+  for (auto &tensor : tensors_list_) {
+    upper_bound += tensor->size_;
+    if (tensor->workspace_) {
+      workspace_tensor_size += tensor->size_;
+    }
+    if (tensor->workspace_) {
+      lifelong_tensor_size += tensor->size_;
+    }
+  }
+
+  const double giga = 1024. * 1024. * 1024.;
+  MS_LOG(INFO) << "Lower Bound: " << lower_bound << " ("
+               << lower_bound / giga << " GB), Upper Bound: " << upper_bound
+               << " (" << upper_bound / giga << " GB)";
+
+  ofs << "Total Dynamic Size (Upper Bound):\t" << upper_bound << "\n"
+      << "Theoretical Optimal Size (Lower Bound):\t" << lower_bound << "\n"
+      << "Total Workspace Size:\t" << workspace_tensor_size << "\n"
+      << "Total LifeLong Tensor Size:\t" << lifelong_tensor_size << "\n"
+      << "Reused Size(Allocate Size):\t" << GetAllocatedSize() << "\n\n";
+  std::map<int, std::string> tensor_types_map = {{0, "kCommonOutput"}, {1, "kWorkspace"}, {2, "kAtomicAddrCleanInput"},
+                                                 {3, "kGetNextOutput"}, {4, "kSummaryInput"}, {5, "kRefNodeInput"},
+                                                 {6, "kRefNodeOutput"}, {7, "kGap"}, {8, "kUnknown"}};
+
+  for (auto &node : nodes_list_) {
+    if (node == nullptr) {
+      MS_LOG(WARNING) << "Node is NULL,No IR information output";
+      continue;
+    }
+    ofs << GetSplitName(node->scope_full_name_) << "\n";
+    ofs << "mem_num\t"
+        << "stream_id\t"
+        << "tensor_index\t"
+        << "tensor_type\t"
+        << "lifelong\t"
+        << "real_size\t"
+        << "mem_size\t"
+        << "mem_head\t"
+        << "mem_tail\t"
+        << "start_addr\t"
+        << "end_addr\t"
+        << "node_id\t"
+        << "used_kernel\n";
+
+    auto stream = node->GetStream();
+    std::vector<SomasTensorPtr> input_tensors = node->input_tensors;
+    size_t tensor_index = 0;
+    ExportEachMemBufInfo(ofs, input_tensors, tensor_index, tensor_types_map);
+    std::vector<SomasTensorPtr> workspace_tensors = node->workspace_tensors;
+    ExportEachMemBufInfo(ofs, workspace_tensors, tensor_index, tensor_types_map);
+    std::vector<SomasTensorPtr> output_tensors = node->output_tensors;
+    ExportEachMemBufInfo(ofs, output_tensors, tensor_index, tensor_types_map);
+
+    ofs << "\n\n";
+  }
+  ofs.close();
+}
+
+void SomasTensorMemAssigner::ExportEachMemBufInfo(std::ofstream &ofs, std::vector<SomasTensorPtr> &tensors,
+                                                  size_t &tensor_index, std::map<int, std::string> &types_map) {
+  for (size_t i = 0; i < tensors.size(); ++i) {
+    ++tensor_index;
+    auto tensor = tensors[i];
+    std::string scope_name;
+    size_t src_node_id = 0xffff;
+    size_t tensor_stream_id = 0xffff;
+    if (tensor->GetSourceNode() != nullptr) {
+      scope_name = tensor->GetSourceNode()->scope_full_name_;
+      src_node_id = tensor->GetSourceNode()->GetId();
+      tensor_stream_id = tensor->GetSourceNode()->GetId();
+    } else {
+      scope_name = "Somas Tensor";
+    }
+    std::string split_name = GetSplitName(scope_name);
+    int tensor_type_num = static_cast<int>(tensor->type_);
+
+    ofs << "&" << tensor_index << "\tstreamID[@" << tensor_stream_id << "]\t%" << tensor->GetId()
+        << "T\t" <<types_map[tensor_type_num] << "\t" <<tensor->lifelong_ << "\t" << tensor->GetRealSize()
+        << "\t" << tensor->GetSize() << "\t" << tensor->GetOffset() << "\t"
+        << tensor->GetOffset() + tensor->GetSize() << "\t"
+        << "\t" << static_cast<void *>(tensor->GetOffset() + mem_base_addr_) <<"\t&"
+        << static_cast<void *>(tensor->GetOffset() + mem_base_addr_ + tensor->GetSize()) << "\t#"
+        << src_node_id << "\t" << split_name << "\n";
+  }
+}
 }  // namespace somas
 }  // namespace mindspore
