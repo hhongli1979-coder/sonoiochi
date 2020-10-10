@@ -104,7 +104,8 @@ class CheckpointConfig:
                  keep_checkpoint_max=5,
                  keep_checkpoint_per_n_minutes=0,
                  integrated_save=True,
-                 async_save=False):
+                 async_save=False,
+                 save_opt_param=True):
 
         if save_checkpoint_steps is not None:
             save_checkpoint_steps = check_int_non_negative(save_checkpoint_steps)
@@ -134,6 +135,7 @@ class CheckpointConfig:
 
         self._integrated_save = check_bool(integrated_save)
         self._async_save = check_bool(async_save)
+        self._save_opt_param = check_bool(save_opt_param)
 
     @property
     def save_checkpoint_steps(self):
@@ -164,6 +166,11 @@ class CheckpointConfig:
     def async_save(self):
         """Get the value of _async_save."""
         return self._async_save
+
+    @property
+    def save_opt_param(self):
+        """Whether save optimizer parameters."""
+        return self._save_opt_param
 
     def get_checkpoint_policy(self):
         """Get the policy of checkpoint."""
@@ -306,8 +313,13 @@ class ModelCheckpoint(Callback):
                 set_cur_net(cb_params.train_network)
                 cb_params.train_network.exec_checkpoint_graph()
 
-            save_checkpoint(cb_params.train_network, cur_file, self._config.integrated_save,
-                            self._config.async_save)
+            if not self._config.save_opt_param and cb_params.optimizer is not None:
+                logger.info("Only save network parameter, do not save optimizer parameters.")
+                save_checkpoint(cb_params.network, cur_file, self._config.integrated_save,
+                                self._config.async_save)
+            else:
+                save_checkpoint(cb_params.train_network, cur_file, self._config.integrated_save,
+                                self._config.async_save)
 
             self._latest_ckpt_file_name = cur_file
 
