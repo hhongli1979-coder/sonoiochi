@@ -42,6 +42,7 @@ bool SomasTensorMemAssigner::GetSomasTensorsFromGraph(const session::KernelGraph
   GetNextOutputProcess(graph);
   SummaryInputProcess(graph);
   RefNodeProcess(graph);
+  UnReuseNodeProcess(graph);
   GenContiguousList(graph);
 
   if (tensors_list_.empty()) {
@@ -381,6 +382,52 @@ void SomasTensorMemAssigner::RefNodeProcess(const session::KernelGraph *graph) {
 
   if (save_graphs_) {
     std::string file_path = save_graphs_path_ + "/" + "somas_refnode_process.ir";
+    DumpSomasBasicIR(file_path);
+  }
+}
+
+void SomasTensorMemAssigner::UnReuseNodeProcess(const session::KernelGraph *graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  vector<string> full_name_list = {};
+  bool input_not_reuse = false;
+  bool output_not_reuse = false;
+  bool workspace_not_reuse = false;
+
+  auto kernel_cnodes = graph->execution_order();
+  for (auto &kernel : kernel_cnodes) {
+    auto full_name = kernel->fullname_with_scope();
+    auto iter = std::find(full_name_list.begin(), full_name_list.end(), full_name);
+    if (iter != full_name_list.end()) {
+      MS_LOG(INFO) << "Set UnReuse Node in somas, Node:" << full_name << " input: " << input_not_reuse
+                   << " output: " << output_not_reuse << " workspace: " << workspace_not_reuse;
+      auto key = kernel.get();
+      auto somas_node = nodes_map_[key];
+      if (input_not_reuse) {
+        auto inputs = somas_node->input_tensors;
+        for (auto &input : inputs) {
+          input->lifelong_ = true;
+        }
+      }
+
+      if (output_not_reuse) {
+        auto outputs = somas_node->output_tensors;
+        MS_LOG(INFO) << "Output size of " << kernel->fullname_with_scope() << " is  " << outputs.size();
+        for (auto &output : outputs) {
+          output->lifelong_ = true;
+        }
+      }
+
+      if (workspace_not_reuse) {
+        auto workspaces = somas_node->workspace_tensors;
+        for (auto &workspace : workspaces) {
+          workspace->lifelong_ = true;
+        }
+      }
+    }
+  }
+
+  if (save_graphs_) {
+    std::string file_path = save_graphs_path_ + "/" + "somas_unreuse_node_process.ir";
     DumpSomasBasicIR(file_path);
   }
 }

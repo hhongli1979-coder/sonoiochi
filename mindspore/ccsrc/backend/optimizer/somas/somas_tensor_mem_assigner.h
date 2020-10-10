@@ -101,6 +101,7 @@ class SomasTensorMemAssigner {
   void GetNextOutputProcess(const session::KernelGraph *graph);
   void SummaryInputProcess(const session::KernelGraph *graph);
   void RefNodeProcess(const session::KernelGraph *graph);
+  void UnReuseNodeProcess(const session::KernelGraph *graph);
   void GenContiguousList(const session::KernelGraph *graph);
   void DumpSomasBasicIR(const string filename);
   void DumpOfflineIR(const string filename);
