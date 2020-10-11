@@ -174,5 +174,6 @@ int RunConverter(int argc, const char **argv) {
   std::cout << "CONVERT RESULT SUCCESS:" << status << std::endl;
   return status;
 }
+
 }  // namespace lite
 }  // namespace mindspore
