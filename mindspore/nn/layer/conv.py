@@ -13,7 +13,6 @@
 # limitations under the License.
 # ============================================================================
 """conv"""
-
 import numpy as np
 from mindspore import log as logger
 from mindspore import context
@@ -22,9 +21,7 @@ from mindspore.ops.primitive import constexpr
 from mindspore.common.parameter import Parameter
 from mindspore.common.initializer import initializer, Initializer
 from mindspore.common.tensor import Tensor
-from mindspore._checkparam import ParamValidator as validator, Rel
-from mindspore._checkparam import Validator
-from mindspore._checkparam import check_bool, twice, check_int_positive
+from mindspore._checkparam import Validator, Rel, twice
 from mindspore._extends import cell_attr_register
 from ..cell import Cell
 
@@ -50,8 +47,8 @@ class _Conv(Cell):
                  bias_init,
                  transposed=False):
         super(_Conv, self).__init__()
-        self.in_channels = check_int_positive(in_channels)
-        self.out_channels = check_int_positive(out_channels)
+        self.in_channels = Validator.check_positive_int(in_channels)
+        self.out_channels = Validator.check_positive_int(out_channels)
         self.kernel_size = kernel_size
         self.stride = stride
         self.pad_mode = pad_mode
@@ -68,7 +65,7 @@ class _Conv(Cell):
             raise TypeError("padding type must be int/tuple(int) cannot be {}!".format(type(padding)))
 
         self.dilation = dilation
-        self.group = check_int_positive(group)
+        self.group = Validator.check_positive_int(group)
         self.has_bias = has_bias
         if (not isinstance(kernel_size[0], int)) or (not isinstance(kernel_size[1], int)) or \
                 isinstance(kernel_size[0], bool) or isinstance(kernel_size[1], bool) or \
@@ -95,7 +92,7 @@ class _Conv(Cell):
             shape = [out_channels, in_channels // group, *kernel_size]
         self.weight = Parameter(initializer(self.weight_init, shape), name='weight')
 
-        if check_bool(has_bias):
+        if Validator.check_bool(has_bias):
             self.bias = Parameter(initializer(self.bias_init, [out_channels]), name='bias')
         else:
             if self.bias_init != 'zeros':
@@ -242,8 +239,8 @@ class Conv2d(_Conv):
         """Initialize depthwise conv2d op"""
         if context.get_context("device_target") == "Ascend" and self.group > 1:
             self.dilation = self._dilation
-            validator.check_integer('group', self.group, self.in_channels, Rel.EQ)
-            validator.check_integer('group', self.group, self.out_channels, Rel.EQ)
+            Validator.check_integer('group', self.group, self.in_channels, Rel.EQ)
+            Validator.check_integer('group', self.group, self.out_channels, Rel.EQ)
             self.conv2d = P.DepthwiseConv2dNative(channel_multiplier=1,
                                                   kernel_size=self.kernel_size,
                                                   pad_mode=self.pad_mode,
@@ -569,7 +566,7 @@ class Conv2dTranspose(_Conv):
         self.is_valid = self.pad_mode == 'valid'
         self.is_same = self.pad_mode == 'same'
         self.is_pad = self.pad_mode == 'pad'
-        if check_bool(has_bias):
+        if Validator.check_bool(has_bias):
             self.bias = Parameter(initializer(bias_init, [out_channels]), name='bias')
 
         # cause Conv2DBackpropInput's out_channel refers to Conv2D's out_channel.
@@ -748,7 +745,7 @@ class Conv1dTranspose(_Conv):
         self.is_valid = self.pad_mode == 'valid'
         self.is_same = self.pad_mode == 'same'
         self.is_pad = self.pad_mode == 'pad'
-        if check_bool(has_bias):
+        if Validator.check_bool(has_bias):
             self.bias = Parameter(initializer(bias_init, [out_channels]), name='bias')
 
         # cause Conv2DBackpropInput's out_channel refers to Conv2D's out_channel.
