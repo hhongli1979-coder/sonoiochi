@@ -165,7 +165,7 @@ std::list<std::tuple<int, type>> getParents(const onnx::GraphProto &graph, const
           res.push_back(it->second);
         } else {
           auto ls = getParents(graph, pnode, map);
-          if (ls.size() != 0) res.splice(res.begin(), ls);
+          if (ls.size() != 0) res.splice(res.end(), ls);
         }
       } else {
         res.push_back(it->second);
