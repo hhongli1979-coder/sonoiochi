@@ -16,7 +16,6 @@
 
 from functools import partial
 import numpy as np
-
 from mindspore import nn
 import mindspore.common.dtype as mstype
 from mindspore.ops import operations as P
@@ -24,15 +23,11 @@ from mindspore.ops import functional as F
 from mindspore.common.parameter import Parameter
 from mindspore.common.initializer import initializer
 from mindspore.common.tensor import Tensor
-from mindspore._checkparam import check_int_positive, check_bool, twice
-from mindspore._checkparam import Rel
+from mindspore._checkparam import Validator, Rel, twice
 import mindspore.context as context
-
 from .normalization import BatchNorm2d, BatchNorm1d
 from .activation import get_activation, ReLU, LeakyReLU
 from ..cell import Cell
-from . import conv, basic
-from ..._checkparam import ParamValidator as validator
 from ...ops.operations import _quant_ops as Q
 
 __all__ = [
@@ -127,18 +122,18 @@ class Conv2dBnAct(Cell):
                  after_fake=True):
         super(Conv2dBnAct, self).__init__()
 
-        self.conv = conv.Conv2d(in_channels,
-                                out_channels,
-                                kernel_size=kernel_size,
-                                stride=stride,
-                                pad_mode=pad_mode,
-                                padding=padding,
-                                dilation=dilation,
-                                group=group,
-                                has_bias=has_bias,
-                                weight_init=weight_init,
-                                bias_init=bias_init)
-        self.has_bn = validator.check_bool("has_bn", has_bn)
+        self.conv = nn.Conv2d(in_channels,
+                              out_channels,
+                              kernel_size=kernel_size,
+                              stride=stride,
+                              pad_mode=pad_mode,
+                              padding=padding,
+                              dilation=dilation,
+                              group=group,
+                              has_bias=has_bias,
+                              weight_init=weight_init,
+                              bias_init=bias_init)
+        self.has_bn = Validator.check_bool(has_bn, "has_bn")
         self.has_act = activation is not None
         self.after_fake = after_fake
         if has_bn:
@@ -200,13 +195,13 @@ class DenseBnAct(Cell):
                  activation=None,
                  after_fake=True):
         super(DenseBnAct, self).__init__()
-        self.dense = basic.Dense(
+        self.dense = nn.Dense(
             in_channels,
             out_channels,
             weight_init,
             bias_init,
             has_bias)
-        self.has_bn = validator.check_bool("has_bn", has_bn)
+        self.has_bn = Validator.check_bool(has_bn, "has_bn")
         self.has_act = activation is not None
         self.after_fake = after_fake
         if has_bn:
@@ -325,10 +320,10 @@ class FakeQuantWithMinMax(Cell):
                  quant_delay=0):
         """Initialize FakeQuantWithMinMax layer"""
         super(FakeQuantWithMinMax, self).__init__()
-        validator.check_type("min_init", min_init, [int, float])
-        validator.check_type("max_init", max_init, [int, float])
-        validator.check("min_init", min_init, "max_init", max_init, rel=Rel.LT)
-        validator.check_integer('quant_delay', quant_delay, 0, Rel.GE)
+        Validator.check_type("min_init", min_init, [int, float])
+        Validator.check_type("max_init", max_init, [int, float])
+        Validator.check("min_init", min_init, "max_init", max_init, rel=Rel.LT)
+        Validator.check_integer('quant_delay', quant_delay, 0, Rel.GE)
         self.min_init = min_init
         self.max_init = max_init
         self.num_bits = num_bits
@@ -494,8 +489,8 @@ class Conv2dBnFoldQuant(Cell):
 
         # initialize convolution op and Parameter
         if context.get_context('device_target') == "Ascend" and group > 1:
-            validator.check_integer('group', group, in_channels, Rel.EQ)
-            validator.check_integer('group', group, out_channels, Rel.EQ)
+            Validator.check_integer('group', group, in_channels, Rel.EQ)
+            Validator.check_integer('group', group, out_channels, Rel.EQ)
             self.conv = P.DepthwiseConv2dNative(channel_multiplier=1,
                                                 kernel_size=self.kernel_size,
                                                 pad_mode=pad_mode,
@@ -516,7 +511,7 @@ class Conv2dBnFoldQuant(Cell):
             channel_axis = 0
         self.weight = Parameter(initializer(weight_init, weight_shape), name='weight')
         self.bias_add = P.BiasAdd()
-        if check_bool(has_bias):
+        if Validator.check_bool(has_bias):
             self.bias = Parameter(initializer(bias_init, [out_channels]), name='bias')
         else:
             self.bias = None
@@ -662,8 +657,8 @@ class Conv2dBnWithoutFoldQuant(Cell):
             self.kernel_size = (kernel_size, kernel_size)
         else:
             self.kernel_size = kernel_size
-        self.in_channels = check_int_positive(in_channels)
-        self.out_channels = check_int_positive(out_channels)
+        self.in_channels = Validator.check_positive_int(in_channels)
+        self.out_channels = Validator.check_positive_int(out_channels)
         self.has_bias = has_bias
         self.stride = twice(stride)
         self.dilation = twice(dilation)
@@ -673,14 +668,14 @@ class Conv2dBnWithoutFoldQuant(Cell):
         self.quant_delay = quant_delay
 
         self.bias_add = P.BiasAdd()
-        if check_bool(has_bias):
+        if Validator.check_bool(has_bias):
             self.bias = Parameter(initializer(bias_init, [out_channels]), name='bias')
         else:
             self.bias = None
         # initialize convolution op and Parameter
         if context.get_context('device_target') == "Ascend" and group > 1:
-            validator.check_integer('group', group, in_channels, Rel.EQ)
-            validator.check_integer('group', group, out_channels, Rel.EQ)
+            Validator.check_integer('group', group, in_channels, Rel.EQ)
+            Validator.check_integer('group', group, out_channels, Rel.EQ)
             self.conv = P.DepthwiseConv2dNative(channel_multiplier=1,
                                                 kernel_size=self.kernel_size,
                                                 pad_mode=pad_mode,
@@ -790,8 +785,8 @@ class Conv2dQuant(Cell):
             self.kernel_size = (kernel_size, kernel_size)
         else:
             self.kernel_size = kernel_size
-        self.in_channels = check_int_positive(in_channels)
-        self.out_channels = check_int_positive(out_channels)
+        self.in_channels = Validator.check_positive_int(in_channels)
+        self.out_channels = Validator.check_positive_int(out_channels)
         self.has_bias = has_bias
         self.stride = twice(stride)
         self.dilation = twice(dilation)
@@ -804,7 +799,7 @@ class Conv2dQuant(Cell):
         self.weight = Parameter(initializer(weight_init, weight_shape), name='weight')
 
         self.bias_add = P.BiasAdd()
-        if check_bool(has_bias):
+        if Validator.check_bool(has_bias):
             self.bias = Parameter(initializer(bias_init, [out_channels]), name='bias')
         else:
             self.bias = None
@@ -891,9 +886,9 @@ class DenseQuant(Cell):
             narrow_range=False,
             quant_delay=0):
         super(DenseQuant, self).__init__()
-        self.in_channels = check_int_positive(in_channels)
-        self.out_channels = check_int_positive(out_channels)
-        self.has_bias = check_bool(has_bias)
+        self.in_channels = Validator.check_positive_int(in_channels)
+        self.out_channels = Validator.check_positive_int(out_channels)
+        self.has_bias = Validator.check_bool(has_bias)
 
         if isinstance(weight_init, Tensor):
             if weight_init.dim() != 2 or weight_init.shape[0] != out_channels or \
@@ -1349,11 +1344,6 @@ class QuantBlock(Cell):
 
     Outputs:
         Tensor of shape :math:`(N, out\_channels)`.
-
-    Examples:
-        >>> net = nn.Dense(3, 4)
-        >>> input = Tensor(np.random.randint(0, 255, [2, 3]), mindspore.float32)
-        >>> net(input)
     """
 
     def __init__(self,
@@ -1374,10 +1364,6 @@ class QuantBlock(Cell):
         self.has_bias = bias is not None
         self.activation = activation
         self.has_act = activation is not None
-        if isinstance(activation, ReLU):
-            self.activation = None
-            self.has_act = False
-            self.dequant.add_prim_attr("relu_flag", True)
         self.bias_add = P.BiasAdd()
 
     def construct(self, x):
@@ -1386,9 +1372,10 @@ class QuantBlock(Cell):
             x = self.core_op(x, self.weight, self.bias)
         else:
             x = self.core_op(x, self.weight)
+        x = self.dequant(x, self.dequant_scale)
+        x = F.cast(x, mstype.float32)
         if self.has_act:
             x = self.activation(x)
-        x = self.dequant(x, self.dequant_scale)
         return x
 
     def extend_repr(self):

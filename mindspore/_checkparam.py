@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """Check parameters."""
+
 import re
 import inspect
 import math
@@ -20,14 +21,9 @@ from enum import Enum
 from functools import reduce, wraps
 from itertools import repeat
 from collections.abc import Iterable
-
 import numpy as np
 from mindspore import log as logger
-from .common import dtype as mstype
-
-
-# Named string regular expression
-_name_re = r"^\w+[0-9a-zA-Z\_\.]*$"
+from mindspore.common import dtype as mstype
 
 
 class Rel(Enum):
@@ -96,6 +92,25 @@ rel_strs = {
 }
 
 
+def _check_integer(arg_value, value, rel, arg_name=None, prim_name=None):
+    """
+        Check argument integer.
+
+        Usage:
+        - number = check_integer(number, 0, Rel.GE, "number", None) # number >= 0
+    """
+    rel_fn = Rel.get_fns(rel)
+    type_mismatch = not isinstance(arg_value, int) or isinstance(arg_value, bool)
+    type_except = TypeError if type_mismatch else ValueError
+    if type_mismatch or not rel_fn(arg_value, value):
+        rel_str = Rel.get_strs(rel).format(value)
+        arg_name = arg_name if arg_name else "parameter"
+        msg_prefix = f'For \'{prim_name}\' the' if prim_name else "The"
+        raise type_except(f'{msg_prefix} `{arg_name}` should be an int and must {rel_str}, but got `{arg_value}`'
+                          f' with type `{type(arg_value).__name__}`.')
+    return arg_value
+
+
 class Validator:
     """validator for checking input parameters"""
 
@@ -103,19 +118,18 @@ class Validator:
     def check(arg_name, arg_value, value_name, value, rel=Rel.EQ, prim_name=None, excp_cls=ValueError):
         """
         Method for judging relation between two int values or list/tuple made up of ints.
-
         This method is not suitable for judging relation between floats, since it does not consider float error.
         """
-
         rel_fn = Rel.get_fns(rel)
         if not rel_fn(arg_value, value):
             rel_str = Rel.get_strs(rel).format(f'{value_name}: {value}')
             msg_prefix = f'For \'{prim_name}\' the' if prim_name else "The"
             raise excp_cls(f'{msg_prefix} `{arg_name}` should be {rel_str}, but got {arg_value}.')
+        return arg_value
 
     @staticmethod
-    def check_integer(arg_name, arg_value, value, rel, prim_name):
-        """Integer value judgment."""
+    def check_integer(arg_name, arg_value, value, rel, prim_name=None):
+        """Check argument is integer"""
         rel_fn = Rel.get_fns(rel)
         type_mismatch = not isinstance(arg_value, int) or isinstance(arg_value, bool)
         excp_cls = TypeError if type_mismatch else ValueError
@@ -127,12 +141,77 @@ class Validator:
         return arg_value
 
     @staticmethod
+    def check_positive_int(arg_value, arg_name=None, prim_name=None):
+        """
+        Check argument is positive integer, which mean arg_value > 0.
+
+        Usage:
+        - number = check_positive_int(number)
+        - number = check_positive_int(number, "bias")
+        """
+        return _check_integer(arg_value, 0, Rel.GT, arg_name, prim_name)
+
+    @staticmethod
+    def check_negative_int(arg_value, arg_name=None, prim_name=None):
+        """
+        Check argument is negative integer, which mean arg_value < 0.
+
+        Usage:
+        - number = check_negative_int(number)
+        - number = check_negative_int(number, "bias")
+        """
+        return _check_integer(arg_value, 0, Rel.LT, arg_name, prim_name)
+
+    @staticmethod
+    def check_non_positive_int(arg_value, arg_name=None, prim_name=None):
+        """
+        Check argument is non-negative integer, which mean arg_value <= 0.
+
+        Usage:
+        - number = check_non_positive_int(number)
+        - number = check_non_positive_int(number, "bias")
+        """
+        return _check_integer(arg_value, 0, Rel.LE, arg_name, prim_name)
+
+    @staticmethod
+    def check_non_negative_int(arg_value, arg_name=None, prim_name=None):
+        """
+        Check argument is non-negative integer, which mean arg_value >= 0.
+
+        Usage:
+        - number = check_non_negative_int(number)
+        - number = check_non_negative_int(number, "bias")
+        """
+        return _check_integer(arg_value, 0, Rel.GE, arg_name, prim_name)
+
+    @staticmethod
     def check_number(arg_name, arg_value, value, rel, prim_name):
         """Number value judgment."""
         rel_fn = Rel.get_fns(rel)
         if not rel_fn(arg_value, value):
             rel_str = Rel.get_strs(rel).format(value)
             raise ValueError(f'For \'{prim_name}\' the `{arg_name}` must {rel_str}, but got {arg_value}.')
+        return arg_value
+
+    @staticmethod
+    def check_isinstance(arg_name, arg_value, classes):
+        """Check arg isinstance of classes"""
+        if not isinstance(arg_value, classes):
+            raise ValueError(f'The `{arg_name}` should be isinstance of {classes}, but got {arg_value}.')
+        return arg_value
+
+    @staticmethod
+    def check_bool(arg_value, arg_name=None):
+        """
+        Check argument is instance of bool.
+
+        Usage:
+        - has_bias = check_bool(has_bias)
+        - has_bias = check_bool(has_bias, "has_bias")
+        """
+        if not isinstance(arg_value, bool):
+            arg_name = arg_name if arg_name else "Parameter"
+            raise TypeError(f'`{arg_name}` should be isinstance of bool, but got `{arg_value}`.')
         return arg_value
 
     @staticmethod
@@ -157,15 +236,19 @@ class Validator:
         return arg_value
 
     @staticmethod
-    def check_string(arg_name, arg_value, valid_values, prim_name):
-        """Checks whether a string is in some value list"""
+    def check_string(arg_value, valid_values, arg_name=None, prim_name=None):
+        """
+        Check whether string is in some value list.
+
+        Usage:
+        - method = check_string(method, ["string1", "string2", "string3"], "method")
+        """
         if isinstance(arg_value, str) and arg_value in valid_values:
             return arg_value
-        if len(valid_values) == 1:
-            raise ValueError(f'For \'{prim_name}\' the `{arg_name}` should be str and must be {valid_values[0]},'
-                             f' but got {arg_value}.')
-        raise ValueError(f'For \'{prim_name}\' the `{arg_name}` should be str and must be one of {valid_values},'
-                         f' but got {arg_value}.')
+        arg_name = arg_name if arg_name else "Parameter"
+        msg_prefix = f'For \'{prim_name}\' the' if prim_name else "The"
+        raise ValueError(f'{msg_prefix} `{arg_name}` should be str and must be in `{valid_values}`,'
+                         f' but got `{arg_value}`.')
 
     @staticmethod
     def check_pad_value_by_mode(pad_mode, padding, prim_name):
@@ -208,6 +291,27 @@ class Validator:
         """Checks valid value."""
         if arg_value is None:
             raise ValueError(f'For \'{prim_name}\' the `{arg_name}` must be a const input, but got {arg_value}.')
+        return arg_value
+
+    @staticmethod
+    def check_type(arg_name, arg_value, valid_types):
+        """Type checking."""
+        def raise_error_msg():
+            """func for raising error message when check failed"""
+            type_names = [t.__name__ for t in valid_types]
+            num_types = len(valid_types)
+            raise TypeError(f'The type of `{arg_name}` should be {"one of " if num_types > 1 else ""}'
+                            f'{type_names if num_types > 1 else type_names[0]}, but got {type(arg_value).__name__}.')
+
+        if isinstance(arg_value, type(mstype.tensor)):
+            arg_value = arg_value.element_type()
+        # Notice: bool is subclass of int, so `check_type('x', True, [int])` will check fail, and
+        #         `check_type('x', True, [bool, int])` will check pass
+        if isinstance(arg_value, bool) and bool not in tuple(valid_types):
+            raise_error_msg()
+        if isinstance(arg_value, tuple(valid_types)):
+            return arg_value
+        raise_error_msg()
 
     @staticmethod
     def check_type_same(args, valid_values, prim_name):
@@ -239,7 +343,6 @@ class Validator:
     def check_scalar_or_tensor_type_same(args, valid_values, prim_name, allow_mix=False):
         """
         Checks whether the types of inputs are the same. If the input args are tensors, checks their element types.
-
         If `allow_mix` is True, Tensor(float32) and float32 are type compatible, otherwise an exception will be raised.
         """
 
@@ -335,63 +438,6 @@ class Validator:
                              f'{tuple(exp_shape)}, but got {shape}.')
 
 
-class ParamValidator:
-    """Parameter validator. NOTICE: this class will be replaced by `class Validator`"""
-
-    @staticmethod
-    def check(arg_name, arg_value, value_name, value, rel=Rel.EQ):
-        """This method is only used for check int values, since when compare float values,
-        we need consider float error."""
-        rel_fn = Rel.get_fns(rel)
-        if not rel_fn(arg_value, value):
-            rel_str = Rel.get_strs(rel).format(f'{value_name}: {value}')
-            raise ValueError(f'The `{arg_name}` should be {rel_str}, but got {arg_value}.')
-
-    @staticmethod
-    def check_integer(arg_name, arg_value, value, rel):
-        """Integer value judgment."""
-        rel_fn = Rel.get_fns(rel)
-        type_mismatch = not isinstance(arg_value, int) or isinstance(arg_value, bool)
-        if type_mismatch or not rel_fn(arg_value, value):
-            rel_str = Rel.get_strs(rel).format(value)
-            raise ValueError(f'The `{arg_name}` should be an int and must {rel_str}, but got {arg_value}.')
-        return arg_value
-
-    @staticmethod
-    def check_isinstance(arg_name, arg_value, classes):
-        """Check arg isinstance of classes"""
-        if not isinstance(arg_value, classes):
-            raise ValueError(f'The `{arg_name}` should be isinstance of {classes}, but got {arg_value}.')
-        return arg_value
-
-    @staticmethod
-    def check_bool(arg_name, arg_value):
-        """Check arg isinstance of bool"""
-        if not isinstance(arg_value, bool):
-            raise ValueError(f'The `{arg_name}` should be isinstance of bool, but got {arg_value}.')
-        return arg_value
-
-    @staticmethod
-    def check_type(arg_name, arg_value, valid_types):
-        """Type checking."""
-        def raise_error_msg():
-            """func for raising error message when check failed"""
-            type_names = [t.__name__ for t in valid_types]
-            num_types = len(valid_types)
-            raise TypeError(f'The type of `{arg_name}` should be {"one of " if num_types > 1 else ""}'
-                            f'{type_names if num_types > 1 else type_names[0]}, but got {type(arg_value).__name__}.')
-
-        if isinstance(arg_value, type(mstype.tensor)):
-            arg_value = arg_value.element_type()
-        # Notice: bool is subclass of int, so `check_type('x', True, [int])` will check fail, and
-        #         `check_type('x', True, [bool, int])` will check pass
-        if isinstance(arg_value, bool) and bool not in tuple(valid_types):
-            raise_error_msg()
-        if isinstance(arg_value, tuple(valid_types)):
-            return arg_value
-        raise_error_msg()
-
-
 def check_int(input_param):
     """Int type judgment."""
     if isinstance(input_param, int) and not isinstance(input_param, bool):
@@ -399,51 +445,11 @@ def check_int(input_param):
     raise TypeError("Input type must be int!")
 
 
-def check_int_positive(input_param):
-    """Int type judgment."""
-    if isinstance(input_param, bool):
-        raise TypeError("Input type must be int cannot be bool!")
-    if isinstance(input_param, int):
-        if input_param > 0:
-            return input_param
-        raise ValueError("The input_param must be positive, but got input_param {}.".format(input_param))
-    raise TypeError("Input type must be int cannot be {}!".format(type(input_param)))
-
-
-def check_int_non_negative(input_param):
-    """Non_negative type judgment."""
-    if isinstance(input_param, bool):
-        raise TypeError("Input type must be int cannot be bool!")
-    if isinstance(input_param, int):
-        if input_param >= 0:
-            return input_param
-        raise ValueError("The input_param must be non_negative, but got input_param {}.".format(input_param))
-    raise TypeError("Input type must be int cannot be {}!".format(type(input_param)))
-
-
 def check_int_zero_one(input_param):
     """Judge whether it is 0 or 1."""
     if input_param in (0, 1):
         return input_param
     raise ValueError("The data must be 0 or 1.")
-
-
-def check_bool(input_param):
-    """Bool type judgment."""
-    if isinstance(input_param, bool):
-        return input_param
-    raise TypeError("Input type must be bool!")
-
-
-def check_string(input_param, valid_values):
-    """String type judgment."""
-    if isinstance(input_param, str) and input_param in valid_values:
-        return input_param
-    if len(valid_values) == 1:
-        raise ValueError(f'Input should be str and must be {valid_values[0]},'
-                         f' but got {input_param}.')
-    raise ValueError(f'Input should be str and must be one of {valid_values},'
-                     f' but got {input_param}.')
 
 
 def check_input_format(input_param):
@@ -611,7 +617,8 @@ def check_shape(arg_name, arg_value):
 
 def _check_str_by_regular(target, reg=None, flag=re.ASCII):
     if reg is None:
-        reg = _name_re
+        # Named string regular expression
+        reg = r"^\w+[0-9a-zA-Z\_\.]*$"
     if re.match(reg, target, flag) is None:
         raise ValueError("'{}' is illegal, it should be match regular'{}' by flags'{}'".format(target, reg, flag))
     return True
@@ -638,7 +645,6 @@ def args_type_check(*type_args, **type_kwargs):
                     if value is not None and not isinstance(value, bound_types[name]):
                         raise TypeError('Argument {} must be {}'.format(name, bound_types[name]))
             return func(*args, **kwargs)
-
         return wrapper
 
     return type_check

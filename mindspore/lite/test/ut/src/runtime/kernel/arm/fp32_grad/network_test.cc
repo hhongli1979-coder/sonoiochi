@@ -577,7 +577,7 @@ TEST_F(NetworkTest, lenetnet) {
   delete context;
   ASSERT_EQ(res, 0);
 }
-
+#if 0
 TEST_F(NetworkTest, retina_net) {
   char *buf = nullptr;
   size_t net_size = 0;
@@ -618,7 +618,7 @@ TEST_F(NetworkTest, retina_net) {
   delete session;
   delete context;
 }
-
+#endif
 TEST_F(NetworkTest, mobileface_net) {
   char *buf = nullptr;
   size_t net_size = 0;
@@ -645,6 +645,7 @@ TEST_F(NetworkTest, mobileface_net) {
   auto res = runNet(session, in, out, "354", true);
 
   ASSERT_EQ(res, 0);
+  delete model;
   delete session;
   delete context;
 }

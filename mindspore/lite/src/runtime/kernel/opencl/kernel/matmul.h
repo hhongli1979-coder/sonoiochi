@@ -27,10 +27,8 @@ namespace mindspore::kernel {
 class MatMulOpenCLKernel : public OpenCLKernel {
  public:
   explicit MatMulOpenCLKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
-                              const std::vector<lite::Tensor *> &outputs, bool hasBias)
-      : OpenCLKernel(parameter, inputs, outputs), inShape(MAX_DIMS, 1), outShape(MAX_DIMS, 1) {
-    hasBias_ = hasBias;
-  }
+                              const std::vector<lite::Tensor *> &outputs)
+      : OpenCLKernel(parameter, inputs, outputs), inShape(MAX_DIMS, 1), outShape(MAX_DIMS, 1) {}
   ~MatMulOpenCLKernel() override{};
 
   int Init() override;
@@ -42,8 +40,6 @@ class MatMulOpenCLKernel : public OpenCLKernel {
  private:
   cl::Kernel kernel_;
   void *padWeight_;
-  void *bias_;
-  bool hasBias_{false};
   bool enable_fp16_{false};
   bool transposeA{false};
   bool transposeB{true};
