@@ -219,6 +219,7 @@ if (BUILD_MINDDATA STREQUAL "lite_cv")
 endif ()
 
 if (BUILD_DEVICE)
+    set(BUILD_CONVERTER ${ENABLE_CONVERTER})
     add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/src)
     add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/internal)
     add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/nnacl)
@@ -235,3 +236,4 @@ if (BUILD_DEVICE)
 endif()
 
 include(${TOP_DIR}/cmake/package_lite.cmake)
+
