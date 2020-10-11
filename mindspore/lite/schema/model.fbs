@@ -214,6 +214,8 @@ union PrimitiveType {
     AudioSpectrogram,
     Mfcc,
     Sgd,
+    Adam,
+    Assign,
 }
 
 enum QuantType: int {

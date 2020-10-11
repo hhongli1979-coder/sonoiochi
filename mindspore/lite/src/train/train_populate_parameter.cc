@@ -34,6 +34,7 @@
 #include "src/ops/sgd.h"
 #include "src/ops/bn_grad.h"
 #include "nnacl/fp32_grad/batch_norm.h"
+#include "src/ops/adam.h"
 
 namespace mindspore::kernel {
 
@@ -70,12 +71,29 @@ OpParameter *PopulateApplyMomentumParameter(const mindspore::lite::PrimitiveC *p
     reinterpret_cast<mindspore::lite::ApplyMomentum *>(const_cast<mindspore::lite::PrimitiveC *>(primitive));
 
   p->grad_scale_ = apply_momentum_primitive->GetGradientScale();
-  p->use_locking_ = apply_momentum_primitive->GetUseLocking();
   p->use_nesterov_ = apply_momentum_primitive->GetUseNesterov();
 
   return reinterpret_cast<OpParameter *>(p);
 }
 
+OpParameter *PopulateAdamParameter(const mindspore::lite::PrimitiveC *primitive) {
+  if (primitive == nullptr) {
+    MS_LOG(ERROR) << "Primitive is nullptr when populating parameter for op.";
+    return nullptr;
+  }
+  AdamParameter *p =
+    reinterpret_cast<AdamParameter *>(malloc(sizeof(AdamParameter)));
+  if (p == nullptr) {
+    MS_LOG(ERROR) << "new AdamParameter failed.";
+    return nullptr;
+  }
+  p->op_parameter_.type_ = primitive->Type();
+
+  auto apply_momentum_primitive =
+    reinterpret_cast<mindspore::lite::Adam *>(const_cast<mindspore::lite::PrimitiveC *>(primitive));
+  p->use_nesterov_ = apply_momentum_primitive->GetUseNesterov();
+  return reinterpret_cast<OpParameter *>(p);
+}
 
 OpParameter *PopulateSgdParameter(const mindspore::lite::PrimitiveC *primitive) {
   if (primitive == nullptr) {
@@ -336,6 +354,9 @@ void PopulateTrainParameters() {
   ppr->AddPopulateParameterFunc(schema::PrimitiveType_PowerGrad, PopulatePowerGradParameter);
   ppr->AddPopulateParameterFunc(schema::PrimitiveType_Sgd, PopulateSgdParameter);
   ppr->AddPopulateParameterFunc(schema::PrimitiveType_BNGrad, PopulateBNGradParameter);
+  ppr->AddPopulateParameterFunc(schema::PrimitiveType_Adam, PopulateAdamParameter);
+  ppr->AddPopulateParameterFunc(schema::PrimitiveType_Assign, DefaultPopulateParameter);
+
 }
 
 }  // namespace mindspore::kernel
