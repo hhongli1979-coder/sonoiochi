@@ -30,7 +30,7 @@ class NetRunner {
     const char *str, std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> map) const;
   mindspore::tensor::MSTensor* SearchOutputsForSize(mindspore::session::TrainSession *session, size_t size) const;
   int FillData(std::vector<mindspore::tensor::MSTensor *> inputs, const std::vector<DataLabelTuple> &dataset) const;
-  int CheckAccuracy(mindspore::session::TrainSession *session) const;
+  float CheckAccuracy(mindspore::session::TrainSession *session) const;
   void FigureInputs(std::vector<mindspore::tensor::MSTensor *> inputs);
   std::vector<FileTuple> ReadFileList(std::string dpath);
   std::vector<FileTuple> ReadDir(const std::string dpath);
@@ -222,7 +222,7 @@ int NetRunner::FillData(std::vector<mindspore::tensor::MSTensor *> inputs,
   return 0;
 }
 
-int NetRunner::CheckAccuracy(mindspore::session::TrainSession *session) const {
+float NetRunner::CheckAccuracy(mindspore::session::TrainSession *session) const {
   float accuracy = 0.0;
   auto inputs = session->GetInputs();
   int tests = test_set.size() / batch_size;
@@ -247,9 +247,9 @@ int NetRunner::CheckAccuracy(mindspore::session::TrainSession *session) const {
       if (labels[b] == max_idx) accuracy += 1.0;
     }
   }
-  std::cout << "Accuracy is: " << accuracy / static_cast<float>(batch_size * tests) << "\n";
+  accuracy /= static_cast<float>(batch_size * tests);
   session->Train();
-  return 0;
+  return accuracy;
 }
 
 int NetRunner::train()  {
@@ -268,7 +268,7 @@ int NetRunner::train()  {
   context->thread_num_ = 1;
   auto session = mindspore::session::TrainSession::CreateSession(context);
   assert(nullptr != session);
-  auto ret = session->CompileGraph(model);
+  auto ret = session->CompileTrainGraph(model);
   assert(ret == 0);
   auto inputs = session->GetInputs();
   FigureInputs(inputs);
@@ -277,6 +277,8 @@ int NetRunner::train()  {
   if (eval_mode == false) {
     if (!const_flag) InitializeDatabase(train_path, train_set);
     session->Train();
+    float min_loss = 1.;
+    float max_acc = 0.;
     for (int i = 0; i < epochs; i++) {
       FillData(inputs, train_set);
       session->RunGraph();
@@ -285,13 +287,21 @@ int NetRunner::train()  {
       if (outputsv != nullptr) {
         auto loss = reinterpret_cast<float *>(outputsv->MutableData());
         //  if (i%10 == 9)
-        printf("%d: Loss is %f\n", i+1, loss[0]);
+        printf("%d: Loss is %f max_acc=%f\n", i+1, loss[0],max_acc);
+        if (min_loss > loss[0])
+        {
+          min_loss = loss[0];
+         float acc = CheckAccuracy(session);
+         if (max_acc < acc) max_acc = acc;
+         printf("accuracy = %f max accuracy=%f\n", acc, max_acc);
+        }
       }
       // CheckAccuracy(session, database);
     }
   }
-  session->Eval();
-  CheckAccuracy(session);
+  
+  float acc = CheckAccuracy(session);
+  printf("accuracy = %f\n",acc);
   if (!eval_mode) {
     if (epochs > 0) {
       char *buf = new char[fb_size + 1];

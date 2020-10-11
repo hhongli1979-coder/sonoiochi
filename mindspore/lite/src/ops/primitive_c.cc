@@ -125,6 +125,12 @@
 #include "src/ops/detection_post_process.h"
 #include "src/ops/dropout.h"
 #include "src/ops/real_div.h"
+#include "src/ops/lsh_projection.h"
+#include "src/ops/hashtable_lookup.h"
+#include "src/ops/skip_gram.h"
+#include "src/ops/custom_predict.h"
+#include "src/ops/custom_normalize.h"
+#include "src/ops/custom_extract_features.h"
 #ifdef PRIMITIVE_WRITEABLE
 #include "tools/converter/quantizer/quantize_util.h"
 #endif
@@ -144,6 +150,7 @@
 #include "src/ops/depend.h"
 #include "src/ops/flatten_grad.h"
 #include "src/ops/log_grad.h"
+#include "src/ops/sgd.h"
 #endif
 
 namespace mindspore {
@@ -455,6 +462,8 @@ std::shared_ptr<PrimitiveC> PrimitiveC::Create(const Primitive &prim, const std:
     return NewPrimitiveC<Tile>(prim, inputs, quantType);
   } else if (op_type == "PowerGrad") {
     return NewPrimitiveC<PowerGrad>(prim, inputs, quantType);
+  } else if (op_type == "SGD") {
+    return NewPrimitiveC<Sgd>(prim, inputs, quantType);
 #else
   } else if (op_type == "Conv2DBackpropInput") {
     return NewPrimitiveC<DeConv2D>(prim, inputs, quantType);
@@ -676,6 +685,18 @@ PrimitiveC *PrimitiveC::Create(mindspore::schema::PrimitiveT *primitive) {
       return new Dropout(primitive);
     case schema::PrimitiveType_Neg:
       return new Neg(primitive);
+    case schema::PrimitiveType_LshProjection:
+      return new LshProjection(primitive);
+    case schema::PrimitiveType_HashtableLookup:
+      return new HashtableLookup(primitive);
+    case schema::PrimitiveType_SkipGram:
+      return new SkipGram(primitive);
+    case schema::PrimitiveType_CustomPredict:
+      return new CustomPredict(primitive);
+    case schema::PrimitiveType_CustomNormalize:
+      return new CustomNormalize(primitive);
+    case schema::PrimitiveType_CustomExtractFeatures:
+      return new CustomExtractFeatures(primitive);
 
 #ifdef SUPPORT_TRAIN
     case schema::PrimitiveType_ActivationGrad:
@@ -712,6 +733,8 @@ PrimitiveC *PrimitiveC::Create(mindspore::schema::PrimitiveT *primitive) {
       return new NegGrad(primitive);
     case schema::PrimitiveType_LogGrad:
       return new LogGrad(primitive);
+    case schema::PrimitiveType_Sgd:
+      return new Sgd(primitive);      
 #endif
 
     default:
@@ -932,6 +955,18 @@ PrimitiveC *PrimitiveC::Create(const schema::Primitive *primitive) {
       return NewPrimitiveC<DetectionPostProcess>(primitive);
     case schema::PrimitiveType_Dropout:
       return NewPrimitiveC<Dropout>(primitive);
+    case schema::PrimitiveType_LshProjection:
+      return NewPrimitiveC<LshProjection>(primitive);
+    case schema::PrimitiveType_HashtableLookup:
+      return NewPrimitiveC<HashtableLookup>(primitive);
+    case schema::PrimitiveType_SkipGram:
+      return NewPrimitiveC<SkipGram>(primitive);
+    case schema::PrimitiveType_CustomPredict:
+      return NewPrimitiveC<CustomPredict>(primitive);
+    case schema::PrimitiveType_CustomNormalize:
+      return NewPrimitiveC<CustomNormalize>(primitive);
+    case schema::PrimitiveType_CustomExtractFeatures:
+      return NewPrimitiveC<CustomExtractFeatures>(primitive);
 
 #ifdef SUPPORT_TRAIN
     case schema::PrimitiveType_ActivationGrad:
@@ -962,6 +997,8 @@ PrimitiveC *PrimitiveC::Create(const schema::Primitive *primitive) {
       return NewPrimitiveC<NegGrad>(primitive);
     case schema::PrimitiveType_LogGrad:
       return NewPrimitiveC<LogGrad>(primitive);
+    case schema::PrimitiveType_Sgd:
+      return NewPrimitiveC<Sgd>(primitive);
 #endif
     default:
       MS_LOG(ERROR) << "Unsupported primitive type in Create : " << schema::EnumNamePrimitiveType(op_type);
