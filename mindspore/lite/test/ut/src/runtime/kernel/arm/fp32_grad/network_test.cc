@@ -362,7 +362,7 @@ TEST_F(NetworkTest, tuning_layer) {
   context.thread_num_ = 1;
   auto session = session::TrainSession::CreateSession(&context);
   ASSERT_NE(nullptr, session);
-  auto ret = session->CompileGraph(model);
+  auto ret = session->CompileTrainGraph(model);
   ASSERT_EQ(lite::RET_OK, ret);
   session->Train();
   session->Train();  // Just double check that calling Train twice does not cause a problem
@@ -477,20 +477,24 @@ int32_t runNet(mindspore::session::LiteSession *session, const std::string &in, 
   auto inputs = session->GetInputs();
   auto inTensor = inputs.at(0);
   float *data = reinterpret_cast<float *>(inTensor->MutableData());
-  auto output = session->GetOutputByTensorName(tensor_name);
-  if (output != nullptr) {
-    float *output_data = reinterpret_cast<float *>(output->MutableData());
   size_t input_size;
   float *in_buf = reinterpret_cast<float *>(lite::ReadFile(in.c_str(), &input_size));
   auto input_data = reinterpret_cast<float *>(in_buf);
   std::copy(input_data, input_data + inTensor->ElementsNum(), data);
+  std::cout << "==============Input===========================" << std::endl;
+  for (int i = 0; i < 10; i++) {
+    std::cout << data[i] << ", ";
+  }
+  std::cout << std::endl;
   delete[] in_buf;
 
   // execute network
   session->RunGraph();
-
-  // compare outputs
-  if (debug) {
+  auto output = session->GetOutputByTensorName(tensor_name);
+  if (output != nullptr) {
+    float *output_data = reinterpret_cast<float *>(output->MutableData());
+    // compare outputs
+    if (debug) {
       std::cout << "==============Output===========================" << std::endl;
       for (int i = 0; i < 10; i++) {
         std::cout << output_data[i] << ", ";
@@ -498,9 +502,9 @@ int32_t runNet(mindspore::session::LiteSession *session, const std::string &in, 
       std::cout << std::endl;
       return lite::RET_OK;
     }
-
-    return mindspore::lite::CompareRelativeOutput(output_data, out);
+  return mindspore::lite::CompareRelativeOutput(output_data, out);
   }
+
   return lite::RET_ERROR;
 }
 
@@ -508,24 +512,24 @@ TEST_F(NetworkTest, efficient_net) {
   char *buf = nullptr;
   size_t net_size = 0;
 
-  std::string net = "./test_data/nets/effnetb0_fwd_fuse.ms";
+  std::string net = "./test_data/nets/effnetb0_fwd_nofuse.ms";
   ReadFile(net.c_str(), &net_size, &buf);
-  auto model = lite::Model::Import(buf, net_size);
+  auto model = lite::TrainModel::Import(buf, net_size);
   delete[] buf;
   auto context = new lite::Context;
   context->device_type_ = lite::DT_CPU;
   context->cpu_bind_mode_ = lite::NO_BIND;
   context->thread_num_ = 1;
 
-  auto session = session::LiteSession::CreateSession(context);
+  auto session = session::TrainSession::CreateSession(context);
   ASSERT_NE(session, nullptr);
-  auto ret = session->CompileGraph(model);
+  auto ret = session->CompileTrainGraph(model);
   ASSERT_EQ(lite::RET_OK, ret);
-  //session->Eval();
+  session->Eval();
 
   std::string in = "./test_data/nets/effNet_input_x_1_3_224_224.bin";
   std::string out = "./test_data/nets/effNet_output_y_1_1000.bin";
-  auto res = runNet(session, in, out, "486");
+  auto res = runNet(session, in, out, "650");
   delete session;
   delete context;
   ASSERT_EQ(res, 0);
@@ -555,7 +559,7 @@ TEST_F(NetworkTest, lenetnet) {
 
   auto session = session::TrainSession::CreateSession(context);
   ASSERT_NE(session, nullptr);
-  auto ret = session->CompileGraph(model);
+  auto ret = session->CompileTrainGraph(model);
   ASSERT_EQ(lite::RET_OK, ret);
 
   auto rega1 = reg->GetCreator(desc1);
@@ -573,15 +577,15 @@ TEST_F(NetworkTest, lenetnet) {
   delete context;
   ASSERT_EQ(res, 0);
 }
-
+#if 0
 TEST_F(NetworkTest, retina_net) {
   char *buf = nullptr;
   size_t net_size = 0;
 
   std::string net = "./test_data/nets/retinaface0924.ms";
   ReadFile(net.c_str(), &net_size, &buf);
-  auto model = lite::TrainModel::Import(buf, net_size);
-  // auto model = lite::Model::Import(buf, net_size);
+  // auto model = lite::TrainModel::Import(buf, net_size);
+  auto model = lite::Model::Import(buf, net_size);
   delete[] buf;
   auto context = new lite::Context;
   context->device_type_ = lite::DT_CPU;
@@ -614,15 +618,15 @@ TEST_F(NetworkTest, retina_net) {
   delete session;
   delete context;
 }
-
+#endif
 TEST_F(NetworkTest, mobileface_net) {
   char *buf = nullptr;
   size_t net_size = 0;
 
   std::string net = "./test_data/nets/mobilefacenet0924.ms";
   ReadFile(net.c_str(), &net_size, &buf);
-  auto model = lite::TrainModel::Import(buf, net_size);
-  // auto model = lite::Model::Import(buf, net_size);
+  // auto model = lite::TrainModel::Import(buf, net_size);
+  auto model = lite::Model::Import(buf, net_size);
   delete[] buf;
   auto context = new lite::Context;
   context->device_type_ = lite::DT_CPU;
@@ -641,7 +645,9 @@ TEST_F(NetworkTest, mobileface_net) {
   auto res = runNet(session, in, out, "354", true);
 
   ASSERT_EQ(res, 0);
+  delete model;
   delete session;
   delete context;
 }
+
 }  // namespace mindspore

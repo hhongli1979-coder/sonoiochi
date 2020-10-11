@@ -77,10 +77,12 @@ int BNGradCPUKernel::Execute(int task_id) {
 
 int BNGradRun(void *cdata, int task_id) {
   auto bn_kernel = reinterpret_cast<BNGradCPUKernel *>(cdata);
-  auto error_code = bn_kernel->Execute(task_id);
-  if (error_code != RET_OK) {
-    MS_LOG(ERROR) << "BNGradRun error task_id[" << task_id << "] error_code[" << error_code << "]";
-    return RET_ERROR;
+  if (task_id == 0) {
+    auto error_code = bn_kernel->Execute(task_id);
+    if (error_code != RET_OK) {
+      MS_LOG(ERROR) << "BNGradRun error task_id[" << task_id << "] error_code[" << error_code << "]";
+      return RET_ERROR;
+    }
   }
   return RET_OK;
 }
