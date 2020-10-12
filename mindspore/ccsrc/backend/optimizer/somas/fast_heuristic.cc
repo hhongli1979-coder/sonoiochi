@@ -39,7 +39,7 @@ bool (*g_pBranching[fittings_number])(const pair<size_t, size_t> &a, const pair<
 size_t (*algorithm[algorithms_number])(Footprint *p) = {SharedObjects, SingleObject};
 
 size_t Footprint::Result() {
-  Footprint *pFootprint = this;
+  std::shared_ptr<Footprint> pFootprint = shared_from_this();
   size_t upperbound = 0;
   uint32_t total_footprints = 0;
   while (NULL != pFootprint) {

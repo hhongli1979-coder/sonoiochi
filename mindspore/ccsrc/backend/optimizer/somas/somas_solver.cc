@@ -26,7 +26,7 @@ namespace mindspore {
 namespace somas {
 Status SomasSolver::Solving(std::unordered_map<size_t, SomasSolverTensorDesc *> *pHQtensors,
                             std::unordered_map<size_t, SomasSolverTensorDesc *> *ptensors,
-                            std::shared_ptr<Array> pConstraints, const vector<vector<size_t>> &continuous_v,
+                            std::shared_ptr<Array> &pConstraints, const vector<vector<size_t>> &continuous_v,
                             bool bVerifySolution, bool ball, uint32_t sorting, uint32_t offsetpicking,
                             uint32_t algorithm) {
   Status retval = SUCCESS;
