@@ -14,9 +14,6 @@ using DataLabelTuple = std::tuple<char *, int>;
 using FileTuple = std::tuple<int, std::string>;
 using LabelId = std::map<std::string, int>;
 
-
-
-
 class NetRunner {
  public:
   int train();
@@ -28,7 +25,7 @@ class NetRunner {
   void InitializeDatabase(std::string dpath, std::vector<DataLabelTuple> &dataset);
   std::vector<mindspore::tensor::MSTensor *> SearchOutputs(
     const char *str, std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> map) const;
-  mindspore::tensor::MSTensor* SearchOutputsForSize(mindspore::session::TrainSession *session, size_t size) const;
+  mindspore::tensor::MSTensor *SearchOutputsForSize(mindspore::session::TrainSession *session, size_t size) const;
   int FillData(std::vector<mindspore::tensor::MSTensor *> inputs, const std::vector<DataLabelTuple> &dataset) const;
   float CheckAccuracy(mindspore::session::TrainSession *session) const;
   void FigureInputs(std::vector<mindspore::tensor::MSTensor *> inputs);
@@ -111,7 +108,7 @@ std::vector<FileTuple> NetRunner::ReadFileList(std::string dpath) {
   return vec;
 }
 
-std::vector<FileTuple>  NetRunner::ReadDir(const std::string dpath) {
+std::vector<FileTuple> NetRunner::ReadDir(const std::string dpath) {
   std::string dir_path = data_dir + "/" + dpath;
   std::filesystem::directory_iterator dir(dir_path);
   std::vector<FileTuple> vec;
@@ -129,7 +126,7 @@ std::vector<FileTuple>  NetRunner::ReadDir(const std::string dpath) {
       } else {
         class_label = label->second;
       }
-      std::filesystem::directory_iterator ndir(dir_path +"/"+ path);
+      std::filesystem::directory_iterator ndir(dir_path + "/" + path);
       for (const auto np : ndir) {
         if (np.path().extension().string() == ".bin") {
           std::string entry =
@@ -142,7 +139,6 @@ std::vector<FileTuple>  NetRunner::ReadDir(const std::string dpath) {
   }
   return vec;
 }
-
 
 void NetRunner::InitializeDatabase(std::string dpath, std::vector<DataLabelTuple> &dataset) {
   size_t file_size = 0;
@@ -159,20 +155,18 @@ void NetRunner::InitializeDatabase(std::string dpath, std::vector<DataLabelTuple
   }
 }
 
-mindspore::tensor::MSTensor* NetRunner::SearchOutputsForSize(mindspore::session::TrainSession *session,
+mindspore::tensor::MSTensor *NetRunner::SearchOutputsForSize(mindspore::session::TrainSession *session,
                                                              size_t size) const {
   auto outputs = session->GetOutputs();  // session->GetOutputs();session->GetOutputs();
   for (auto it = outputs.begin(); it != outputs.end(); ++it) {
-    if (it->second->ElementsNum() == size)
-      return it->second;
+    if (it->second->ElementsNum() == size) return it->second;
   }
   return nullptr;
 }
 
-
 std::vector<mindspore::tensor::MSTensor *> NetRunner::SearchOutputs(
   const char *str, std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> map) const {
-  for (const auto tuple : map)  {
+  for (const auto tuple : map) {
     if ((tuple.first).find(str) != std::string::npos) return tuple.second;
   }
   std::vector<mindspore::tensor::MSTensor *> empty_ret;
@@ -231,7 +225,7 @@ float NetRunner::CheckAccuracy(mindspore::session::TrainSession *session) const 
   for (int i = 0; i < tests; i++) {
     FillData(inputs, test_set);
     session->RunGraph();
-    auto outputsv = SearchOutputsForSize(session, batch_size*num_of_classes);
+    auto outputsv = SearchOutputsForSize(session, batch_size * num_of_classes);
 
     auto scores = reinterpret_cast<float *>(outputsv->MutableData());
     auto labels = reinterpret_cast<int *>(inputs.at(label_index)->MutableData());
@@ -252,7 +246,7 @@ float NetRunner::CheckAccuracy(mindspore::session::TrainSession *session) const 
   return accuracy;
 }
 
-int NetRunner::train()  {
+int NetRunner::train() {
   size_t fb_size = 0;
   auto fb = ReadFile(fb_name, &fb_size);
   // auto fb = ReadFile("hcdemo_train.fb", &fb_size);
@@ -287,21 +281,20 @@ int NetRunner::train()  {
       if (outputsv != nullptr) {
         auto loss = reinterpret_cast<float *>(outputsv->MutableData());
         //  if (i%10 == 9)
-        printf("%d: Loss is %f max_acc=%f\n", i+1, loss[0],max_acc);
-        if (min_loss > loss[0])
-        {
+        printf("%d: Loss is %f max_acc=%f\n", i + 1, loss[0], max_acc);
+        if (min_loss > loss[0]) {
           min_loss = loss[0];
-         float acc = CheckAccuracy(session);
-         if (max_acc < acc) max_acc = acc;
-         printf("accuracy = %f max accuracy=%f\n", acc, max_acc);
+          float acc = CheckAccuracy(session);
+          if (max_acc < acc) max_acc = acc;
+          printf("accuracy = %f max accuracy=%f\n", acc, max_acc);
         }
       }
       // CheckAccuracy(session, database);
     }
   }
-  
+
   float acc = CheckAccuracy(session);
-  printf("accuracy = %f\n",acc);
+  printf("accuracy = %f\n", acc);
   if (!eval_mode) {
     if (epochs > 0) {
       char *buf = new char[fb_size + 1];

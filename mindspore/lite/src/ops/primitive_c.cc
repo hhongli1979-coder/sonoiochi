@@ -737,7 +737,7 @@ PrimitiveC *PrimitiveC::Create(mindspore::schema::PrimitiveT *primitive) {
     case schema::PrimitiveType_LogGrad:
       return new LogGrad(primitive);
     case schema::PrimitiveType_Sgd:
-      return new Sgd(primitive);      
+      return new Sgd(primitive);
 #endif
 
     default:

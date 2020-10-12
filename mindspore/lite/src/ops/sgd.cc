@@ -40,9 +40,9 @@ int Sgd::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs
       MS_LOG(ERROR) << "new primitiveT value failed";
       return RET_ERROR;
     }
-    attr->weightDecay =  GetValue<float>(prim.GetAttr("weight_decay"));
-    attr->dampening =  GetValue<float>(prim.GetAttr("dampening"));
-    attr->useNesterov =  GetValue<bool>(prim.GetAttr("nesterov"));
+    attr->weightDecay = GetValue<float>(prim.GetAttr("weight_decay"));
+    attr->dampening = GetValue<float>(prim.GetAttr("dampening"));
+    attr->useNesterov = GetValue<bool>(prim.GetAttr("nesterov"));
 
     this->primitive_->value.value = attr.release();
     if (this->primitive_->value.value == nullptr) {
