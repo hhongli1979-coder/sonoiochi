@@ -61,7 +61,7 @@ SomasTensor::SomasTensor(size_t id, SomasNodePtr source_node, SomasStreamPtr sou
   num_constraints_ = 0;
 }
 
-SomasSolverTensorDesc* SomasTensor::GetSolverTensorDesc() {
+SomasSolverTensorDesc *SomasTensor::GetSolverTensorDesc() {
   if (gap_ == true)  // ignore lifelong_ value for gaps given to solver, and pass with real_size_
     solver_tensor_desc_->Update(id_, real_size_, offset_, false, output_, num_constraints_);
   else

@@ -110,7 +110,7 @@ class SomasTensor {
   void SetOffset() {
     if (size_ != 0) offset_ = solver_tensor_desc_->offset_;
   }
-  SomasSolverTensorDesc* GetSolverTensorDesc();
+  SomasSolverTensorDesc *GetSolverTensorDesc();
   bool SameDestStreams(SomasTensorPtr);
   void ComputeMaxDestinationId();
 
