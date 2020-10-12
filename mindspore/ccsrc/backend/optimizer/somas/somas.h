@@ -32,7 +32,7 @@ namespace somas {
 class Solver {
  public:
   /// Interface Function: receive parameters, creates the model to solve and then save the result
-  Solver(const std::unordered_map<size_t, SomasSolverTensorDesc *> &tensors, std::shared_ptr<Array> &constraints)
+  Solver(const std::unordered_map<size_t, SomasSolverTensorDesc *> &tensors, const std::shared_ptr<Array> &constraints)
       : tensors_(tensors),
         constraints_(constraints),
         upperbound_(SIZE_MAX),
