@@ -153,7 +153,8 @@ class FastHeuristic {
   void setAlignment(const size_t &a) { m_alignment = a; }
   void Destroy();
   bool Eval(  // unordered_map<size_t, SomasSolverTensorDesc *> &tensors_m,
-    vector<BlockTensor> *block_tensors_v, const std::shared_ptr<Footprint> &pFootprint, const std::shared_ptr<Array> &pConstraints);
+    vector<BlockTensor> *block_tensors_v, const std::shared_ptr<Footprint> &pFootprint,
+    const std::shared_ptr<Array> &pConstraints);
 
  private:
   size_t m_alignment;

@@ -103,8 +103,8 @@ void Footprint::Merge(vector<Interval> *interval_v, stack<Interval> *s) {
 
   return;
 }
-void Footprint::ConstrainedBLocks(const std::shared_ptr<Array> &constraints, const BlockTensor &b1, const BlockTensor &b2,
-                                  vector<Interval> *oInterval) {
+void Footprint::ConstrainedBLocks(const std::shared_ptr<Array> &constraints, const BlockTensor &b1,
+                                  const BlockTensor &b2, vector<Interval> *oInterval) {
   // propagate
   size_t acum = m_offset;
 
@@ -183,7 +183,8 @@ void Footprint::addElem(BlockTensor *block, const size_t &offset) {
 }
 void Footprint::printStats() { MS_LOG(DEBUG) << "Footprint blocks: " << m_starts.size() << " \toffset: " << m_offset; }
 bool FastHeuristic::Eval(  // unordered_map<size_t, SomasSolverTensorDesc *> &tensors_m,
-  vector<BlockTensor> *block_tensors_v, const std::shared_ptr<Footprint> &pFootprint, const std::shared_ptr<Array> &pConstraints) {
+  vector<BlockTensor> *block_tensors_v, const std::shared_ptr<Footprint> &pFootprint,
+  const std::shared_ptr<Array> &pConstraints) {
   auto start = std::chrono::system_clock::now();
 
   std::shared_ptr<Footprint> &p = pFootprint;
