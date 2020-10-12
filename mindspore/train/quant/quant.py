@@ -644,10 +644,9 @@ class ExportManualQuantNetwork:
             elif isinstance(subcell, quant.DenseBnAct):
                 network, change = self._convert_subcell(network, change, name, subcell, conv=False)
             elif isinstance(subcell, quant.Conv2dBnFoldQuant) or \
-                    isinstance(subcell, quant.Conv2dBnWithoutFoldQuant) or isinstance(subcell, quant.Conv2dQuant):
+                    isinstance(subcell, quant.Conv2dBnWithoutFoldQuant) or \
+                    isinstance(subcell, quant.Conv2dQuant) or isinstance(subcell, quant.DenseQuant):
                 network, change = self._convert_subcell(network, change, name, subcell, core=False)
-            elif isinstance(subcell, quant.DenseQuant):
-                self._convert_subcell(network, change, name, subcell, core=False)
             elif isinstance(subcell, quant.FakeQuantWithMinMax) and self.upcell:
                 np_type = mstype.dtype_to_nptype(self.data_type)
                 _, _, maxq, minq = quant_utils.scale_zp_max_min_from_fake_quant_cell(subcell, np_type)
