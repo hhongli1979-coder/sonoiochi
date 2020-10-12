@@ -62,8 +62,8 @@ class TrainSession : virtual public session::TrainSession, virtual public lite::
 
   void BindThread(bool if_bind) override { return lite::LiteSession::BindThread(if_bind); }
   std::vector<tensor::MSTensor *> GetInputs() const override { return lite::LiteSession::GetInputs(); }
-  std::vector<tensor::MSTensor *> GetInputsByName(const std::string &node_name) const override {
-    return lite::LiteSession::GetInputsByName(node_name);
+  mindspore::tensor::MSTensor* GetInputsByTensorName(const std::string &tensor_name) const override {
+    return lite::LiteSession::GetInputsByTensorName(tensor_name);
   }
   std::vector<tensor::MSTensor *> GetOutputsByNodeName(const std::string &node_name) const override {
     return lite::LiteSession::GetOutputsByNodeName(node_name);
