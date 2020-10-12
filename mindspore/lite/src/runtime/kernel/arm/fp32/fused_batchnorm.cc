@@ -66,7 +66,7 @@ int FusedBatchnormCPUKernel::InitConstTensor() {
   memset(save_mean_, 0, mean->Size());
   memset(save_variance_, 0, variance->Size());
   if (out_tensors_.size() > 4) {
-    for (int i = 1; i < out_tensors_.size(); i++) {
+    for (size_t i = 1; i < out_tensors_.size(); i++) {
       auto *data = static_cast<float *>(out_tensors_[i]->MutableData());
       std::fill(data, data + out_tensors_[i]->ElementsNum(), 0.f);
     }
