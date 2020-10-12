@@ -37,7 +37,7 @@ int Adam::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &input
       MS_LOG(ERROR) << "new primitiveT value failed";
       return RET_ERROR;
     }
-    attr->useNesterov =  GetValue<bool>(prim.GetAttr("use_nesterov"));
+    attr->useNesterov = GetValue<bool>(prim.GetAttr("use_nesterov"));
 
     this->primitive_->value.value = attr.release();
     if (this->primitive_->value.value == nullptr) {
@@ -71,9 +71,8 @@ int Adam::InferShape(std::vector<lite::Tensor *> inputs, std::vector<lite::Tenso
   }
 
   if (inputs[0]->ElementsNum() != inputs[1]->ElementsNum() || inputs[0]->ElementsNum() != inputs[2]->ElementsNum() ||
-      inputs[0]->ElementsNum() != inputs[9]->ElementsNum() ||
-      inputs[3]->ElementsNum() != 1 || inputs[4]->ElementsNum() != 1 ||
-      inputs[5]->ElementsNum() != 1 || inputs[6]->ElementsNum() != 1 ||
+      inputs[0]->ElementsNum() != inputs[9]->ElementsNum() || inputs[3]->ElementsNum() != 1 ||
+      inputs[4]->ElementsNum() != 1 || inputs[5]->ElementsNum() != 1 || inputs[6]->ElementsNum() != 1 ||
       inputs[7]->ElementsNum() != 1 || inputs[8]->ElementsNum() != 1) {
     MS_LOG(ERROR) << "error input data size!";
     return RET_ERROR;
