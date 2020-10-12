@@ -116,7 +116,7 @@ class SomasTensorMemAssigner {
   void InitSomasOutputAndWorkspaceTensors(const session::KernelGraph *graph);
   void InitSomasInputTensors(const session::KernelGraph *graph);
   void ExportEachMemBufInfo(std::ofstream *ofs, const std::vector<SomasTensorPtr> &tensors, size_t *tensor_index,
-                            const std::map<int, std::string> &types_map);
+                            std::map<int, std::string> *types_map);
 };
 
 using SomasTensorMemAssignerPtr = std::shared_ptr<SomasTensorMemAssigner>;
