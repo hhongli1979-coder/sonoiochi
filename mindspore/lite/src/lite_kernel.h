@@ -19,11 +19,11 @@
 #include <vector>
 #include <string>
 #include <memory>
+#include "src/ops/primitive_c.h"
 #include "src/common/utils.h"
 #ifdef ENABLE_ARM
 #include <arm_neon.h>
 #endif
-#include "src/ops/primitive_c.h"
 #include "nnacl/op_base.h"
 #include "src/inner_context.h"
 #include "src/tensor.h"
