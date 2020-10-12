@@ -74,7 +74,7 @@ int FusedBatchNorm::GetSpatial() const { return this->primitive_->value_as_Fused
 
 #endif
 int FusedBatchNorm::InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Tensor *> outputs_) {
-  for (int i=0; i < inputs_.size(); i++) {
+  for (size_t  i=0; i < inputs_.size(); i++) {
     if (outputs_.size() < i) break;
     outputs_.at(i)->set_shape(inputs_.at(i)->shape());
     outputs_.at(i)->set_data_type(inputs_.at(i)->data_type());
