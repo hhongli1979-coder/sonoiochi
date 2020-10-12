@@ -183,11 +183,11 @@ void Footprint::addElem(BlockTensor *block, const size_t &offset) {
 }
 void Footprint::printStats() { MS_LOG(DEBUG) << "Footprint blocks: " << m_starts.size() << " \toffset: " << m_offset; }
 bool FastHeuristic::Eval(  // unordered_map<size_t, SomasSolverTensorDesc *> &tensors_m,
-  vector<BlockTensor> *block_tensors_v, const std::shared_ptr<Footprint> &pFootprint,
+  vector<BlockTensor> *block_tensors_v, std::shared_ptr<Footprint> pFootprint,
   const std::shared_ptr<Array> &pConstraints) {
   auto start = std::chrono::system_clock::now();
 
-  std::shared_ptr<Footprint> &p = pFootprint;
+  std::shared_ptr<Footprint> p = pFootprint;
   bool bpushed = false;
   uint32_t startscount = 0;
   size_t offset = pFootprint->getOffset();
