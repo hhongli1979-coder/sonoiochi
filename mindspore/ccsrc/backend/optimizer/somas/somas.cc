@@ -369,12 +369,12 @@ size_t Solver::FindSolutions() {
 void Solver::Destroy(std::shared_ptr<Footprint> &pFootprint) {
   while (NULL != pFootprint) {
     if (NULL != pFootprint->Next()) {
-      Footprint *p = pFootprint;
+      std::shared_ptr<Footprint> &p = pFootprint;
       pFootprint = pFootprint->Next();
-      delete p;
+      // delete p;
       p = NULL;
     } else {
-      delete pFootprint;
+      // delete pFootprint;
       pFootprint = NULL;
     }
   }
