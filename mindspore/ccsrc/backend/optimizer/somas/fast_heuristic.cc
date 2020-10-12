@@ -186,7 +186,7 @@ bool FastHeuristic::Eval(  // unordered_map<size_t, SomasSolverTensorDesc *> &te
   vector<BlockTensor> *block_tensors_v, std::shared_ptr<Footprint> &pFootprint, std::shared_ptr<Array> &pConstraints) {
   auto start = std::chrono::system_clock::now();
 
-  Footprint *p = pFootprint;
+  std::shared_ptr<Footprint> &p = pFootprint;
   bool bpushed = false;
   uint32_t startscount = 0;
   size_t offset = pFootprint->getOffset();

@@ -124,7 +124,7 @@ class Footprint {
   void setAlgortihm(uint32_t algorithm) { m_algorithm = algorithm; }
   void addStart(BlockTensor *elemIndex) { m_starts.push_back(elemIndex); }
   void addElem(BlockTensor *block, const size_t &offset);
-  Footprint *Next() { return m_pnext; }
+  std::shared_ptr<Footprint> &Next() { return m_pnext; }
   vector<BlockTensor *> &getStarts() { return m_starts; }
   void Destroy();
   const size_t getOffset() { return m_offset; }
