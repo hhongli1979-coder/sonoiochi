@@ -501,7 +501,7 @@ int32_t runNet(mindspore::session::LiteSession *session, const std::string &in, 
       }
       std::cout << std::endl;
     }
-  return mindspore::lite::CompareRelativeOutput(output_data, out);
+    return mindspore::lite::CompareRelativeOutput(output_data, out);
   }
 
   return lite::RET_ERROR;

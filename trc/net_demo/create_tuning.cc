@@ -31,7 +31,6 @@
 #include "tools/common/storage.h"
 #include "src/common/file_utils.h"
 
-
 //             INPUT(0)
 //                V
 //        +-------------+
@@ -67,10 +66,9 @@
 //               V dw(9)                |
 //               +-----------Update-----+
 
-
 using Model = mindspore::lite::Model;
-using mindspore::schema::MetaGraphT;
 using mindspore::schema::CNodeT;
+using mindspore::schema::MetaGraphT;
 
 static char *ReadFile(const char *file, size_t *size) {
   if (file == nullptr) {
@@ -106,8 +104,7 @@ static char *ReadFile(const char *file, size_t *size) {
   return buf.release();
 }
 
-
-Model* CreateTuning(int feature_dim, int num_classes, int batch_size) {
+Model *CreateTuning(int feature_dim, int num_classes, int batch_size) {
   const int BATCH_SIZE = batch_size;
   const int NUM_CLASSES = num_classes;
   const int FEATURE_SIZE = feature_dim;
@@ -235,11 +232,11 @@ Model* CreateTuning(int feature_dim, int num_classes, int batch_size) {
   weight->format = mindspore::schema::Format_KHWC;
   weight->dataType = mindspore::TypeId::kNumberTypeFloat32;
   weight->dims = {NUM_CLASSES, FEATURE_SIZE};
-  size_t weight_size = NUM_CLASSES*FEATURE_SIZE*sizeof(float);
+  size_t weight_size = NUM_CLASSES * FEATURE_SIZE * sizeof(float);
   weight->data.resize(weight_size);
-  auto data =  reinterpret_cast<float *>(weight->data.data());
-  for (int i=0; i < NUM_CLASSES*FEATURE_SIZE; i++) {
-    data[i]= ((float)rand()/RAND_MAX -0.5)*2.0;
+  auto data = reinterpret_cast<float *>(weight->data.data());
+  for (int i = 0; i < NUM_CLASSES * FEATURE_SIZE; i++) {
+    data[i] = ((float)rand() / RAND_MAX - 0.5) * 2.0;
   }
   meta_graph->allTensors.emplace_back(std::move(weight));
 
@@ -258,11 +255,11 @@ Model* CreateTuning(int feature_dim, int num_classes, int batch_size) {
   bias->dataType = mindspore::TypeId::kNumberTypeFloat32;
   bias->dims = {NUM_CLASSES};
   bias->offset = -1;
-  size_t bias_size = NUM_CLASSES*sizeof(float);
+  size_t bias_size = NUM_CLASSES * sizeof(float);
   bias->data.resize(bias_size);
-  data =  reinterpret_cast<float *>(bias->data.data());
-  for (int i=0; i < NUM_CLASSES; i++) {
-    data[i]= ((float)rand()/RAND_MAX -0.5)*2.0;
+  data = reinterpret_cast<float *>(bias->data.data());
+  for (int i = 0; i < NUM_CLASSES; i++) {
+    data[i] = ((float)rand() / RAND_MAX - 0.5) * 2.0;
   }
   meta_graph->allTensors.emplace_back(std::move(bias));
 
@@ -391,17 +388,17 @@ Model* CreateTuning(int feature_dim, int num_classes, int batch_size) {
   return model;
 }
 
-void EnlargeTensor(std::unique_ptr<struct mindspore::schema::TensorT>& t, int num_of_classes) {
+void EnlargeTensor(std::unique_ptr<struct mindspore::schema::TensorT> &t, int num_of_classes) {
   const int ORIG_NUM_OF_CLASSES = t->dims[0];
-  const int FEATURE_SIZE        = (t->dims.size() > 1)? t->dims[1] : 1;
+  const int FEATURE_SIZE = (t->dims.size() > 1) ? t->dims[1] : 1;
 
-  int classes_to_add = num_of_classes-ORIG_NUM_OF_CLASSES;
-  auto data =  reinterpret_cast<float *>(t->data.data());
+  int classes_to_add = num_of_classes - ORIG_NUM_OF_CLASSES;
+  auto data = reinterpret_cast<float *>(t->data.data());
 
   std::vector<uint8_t> new_data_vec;
-  int new_size = num_of_classes*FEATURE_SIZE*sizeof(float);
+  int new_size = num_of_classes * FEATURE_SIZE * sizeof(float);
   new_data_vec.resize(new_size);
-  auto new_data =  reinterpret_cast<float *>(new_data_vec.data());
+  auto new_data = reinterpret_cast<float *>(new_data_vec.data());
 #if 0
   for (int f=0; f < FEATURE_SIZE; f++) {
     for (int c = 0; c < ORIG_NUM_OF_CLASSES; c++)
@@ -410,14 +407,14 @@ void EnlargeTensor(std::unique_ptr<struct mindspore::schema::TensorT>& t, int nu
       new_data[f*num_of_classes + c] = data[f*ORIG_NUM_OF_CLASSES + ORIG_NUM_OF_CLASSES-1];
   }
 #else
-  memcpy(new_data, data, t->data.size()); //copy original weights
-  for (int c=0; c < classes_to_add; c++) { //duplicate others to new classes
-    int src_base  = (ORIG_NUM_OF_CLASSES-1)*FEATURE_SIZE;
-    int dest_base = (ORIG_NUM_OF_CLASSES+c)*FEATURE_SIZE;
-    memcpy(&(new_data[dest_base]), &(data[src_base]), FEATURE_SIZE*sizeof(float));
+  memcpy(new_data, data, t->data.size());     // copy original weights
+  for (int c = 0; c < classes_to_add; c++) {  // duplicate others to new classes
+    int src_base = (ORIG_NUM_OF_CLASSES - 1) * FEATURE_SIZE;
+    int dest_base = (ORIG_NUM_OF_CLASSES + c) * FEATURE_SIZE;
+    memcpy(&(new_data[dest_base]), &(data[src_base]), FEATURE_SIZE * sizeof(float));
   }
 #endif
-  if (t->dims.size() > 1) 
+  if (t->dims.size() > 1)
     t->dims = {num_of_classes, FEATURE_SIZE};
   else
     t->dims = {num_of_classes};
@@ -425,7 +422,7 @@ void EnlargeTensor(std::unique_ptr<struct mindspore::schema::TensorT>& t, int nu
   t->data = new_data_vec;
 }
 
-mindspore::lite::Model* TuningAddClasses(const char* original_model, int num_of_classes) {
+mindspore::lite::Model *TuningAddClasses(const char *original_model, int num_of_classes) {
   // mindspore::lite::Storage storage_util;
   // auto original_graph = storage_util.Load(original_model);
   size_t size;
@@ -448,10 +445,10 @@ mindspore::lite::Model* TuningAddClasses(const char* original_model, int num_of_
   const int FEATURE_SIZE = original_graph->allTensors[2]->dims[1];
   const int BATCH_SIZE = original_graph->allTensors[0]->dims[0];
 
-  EnlargeTensor(original_graph->allTensors[2],num_of_classes);
-  EnlargeTensor(original_graph->allTensors[4],num_of_classes);
-  EnlargeTensor(original_graph->allTensors[10],num_of_classes);
-  EnlargeTensor(original_graph->allTensors[13],num_of_classes);
+  EnlargeTensor(original_graph->allTensors[2], num_of_classes);
+  EnlargeTensor(original_graph->allTensors[4], num_of_classes);
+  EnlargeTensor(original_graph->allTensors[10], num_of_classes);
+  EnlargeTensor(original_graph->allTensors[13], num_of_classes);
 
   original_graph->allTensors[3]->dims = {BATCH_SIZE, num_of_classes};
   original_graph->allTensors[5]->dims = {BATCH_SIZE, num_of_classes};
@@ -468,11 +465,7 @@ mindspore::lite::Model* TuningAddClasses(const char* original_model, int num_of_
 
   auto model = mindspore::lite::Model::Import(content, size);
 
-  //original_graph.reset();
+  // original_graph.reset();
   assert(model != nullptr);
   return model;
 }
-
-
-
-

@@ -29,7 +29,6 @@
 #include "src/kernel_registry.h"
 #include "src/runtime/kernel/arm/fp32_grad/convolution.h"
 
-
 namespace mindspore {
 namespace lite {
 
@@ -77,11 +76,9 @@ void TrainSession::AllocWorkSpace() {
   mindspore::kernel::LiteKernel::AllocWorkspace(workspace_size);
 }
 
-int TrainSession::CompileGraph(lite::Model *model) {
-  return lite::RET_ERROR;
-}
+int TrainSession::CompileGraph(lite::Model *model) { return lite::RET_ERROR; }
 
-int TrainSession::CompileTrainGraph(mindspore::lite::TrainModel* model) {
+int TrainSession::CompileTrainGraph(mindspore::lite::TrainModel *model) {
   model_ = model;
 
   auto restore = ReplaceOps();
@@ -181,7 +178,6 @@ void TrainSession::Eval() {
 bool TrainSession::IsLossKernel(kernel::LiteKernel *kernel) {
   return (kernel->Type() == schema::PrimitiveType_SoftmaxCrossEntropy);
 }
-
 
 }  // namespace lite
 
