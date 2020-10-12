@@ -1151,7 +1151,7 @@ void SomasTensorMemAssigner::DumpSomasMemoryBufferInfoIR(const string filename) 
     if (tensor->workspace_) {
       workspace_tensor_size += tensor->size_;
     }
-    if (tensor->workspace_) {
+    if (tensor->lifelong_) {
       lifelong_tensor_size += tensor->size_;
     }
   }
