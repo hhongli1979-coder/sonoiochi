@@ -72,14 +72,18 @@ int Convolution1x1CPUKernel::InitConv1x1BiasWeight() {
   auto output_channel = filter_tensor->Batch();
 
   int size = UP_ROUND(output_channel, C8NUM) * sizeof(float);
+  int weight_size = output_channel * sizeof(float);
   bias_data_ = malloc(size);
   if (bias_data_ == nullptr) {
     MS_LOG(ERROR) << "Conv1x1 Malloc bias_ptr_ error!";
     return RET_ERROR;
   }
-  memset(bias_data_, 0, size);
+
   if (in_tensors_.size() == 3) {
     memcpy(bias_data_, in_tensors_[kBiasIndex]->MutableData(), output_channel * sizeof(float));
+    memset(reinterpret_cast<char *>(bias_data_) + weight_size, 0, size - weight_size);
+  } else {
+    memset(bias_data_, 0, size);
   }
 
   size = input_channel * UP_ROUND(output_channel, C8NUM) * sizeof(float);

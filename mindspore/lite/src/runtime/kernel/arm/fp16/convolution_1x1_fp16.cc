@@ -86,12 +86,13 @@ int Convolution1x1FP16CPUKernel::InitWeightBias() {
   auto output_channel = weight_tensor->Batch();
 
   size_t size = UP_ROUND(output_channel, C8NUM) * sizeof(float16_t);
+  size_t weight_size = output_channel * sizeof(float16_t);
   bias_data_ = malloc(size);
   if (bias_data_ == nullptr) {
     MS_LOG(ERROR) << "Conv1x1 Malloc bias_ptr_ error!";
     return RET_ERROR;
   }
-  memset(bias_data_, 0, size);
+  memset(reinterpret_cast<char *>(bias_data_) + weight_size, 0, size - weight_size);
   if (in_tensors_.size() == 3) {
     auto bias_tensor = in_tensors_.at(kBiasIndex);
     if (bias_tensor->data_type() == kNumberTypeFloat16) {
