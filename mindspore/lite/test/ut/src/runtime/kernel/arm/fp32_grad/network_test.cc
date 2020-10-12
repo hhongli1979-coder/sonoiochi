@@ -500,7 +500,6 @@ int32_t runNet(mindspore::session::LiteSession *session, const std::string &in, 
         std::cout << output_data[i] << ", ";
       }
       std::cout << std::endl;
-      return lite::RET_OK;
     }
   return mindspore::lite::CompareRelativeOutput(output_data, out);
   }
@@ -577,12 +576,12 @@ TEST_F(NetworkTest, lenetnet) {
   delete context;
   ASSERT_EQ(res, 0);
 }
-#if 0
+#if 1
 TEST_F(NetworkTest, retina_net) {
   char *buf = nullptr;
   size_t net_size = 0;
 
-  std::string net = "./test_data/nets/retinaface0924.ms";
+  std::string net = "./test_data/nets/retinaface1009.ms";
   ReadFile(net.c_str(), &net_size, &buf);
   // auto model = lite::TrainModel::Import(buf, net_size);
   auto model = lite::Model::Import(buf, net_size);
