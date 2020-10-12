@@ -14,6 +14,19 @@
  * limitations under the License.
  */
 
-#include "tools/time_profiler/time_profiler.h"
+#include "runtime/device/ascend/executor/rts/memcpy_rts_dynamic_kernel.h"
 
-int main(int argc, const char **argv) { return mindspore::lite::RunTimeProfiler(argc, argv); }
+#include "runtime/mem.h"
+
+namespace mindspore {
+namespace device {
+namespace ascend {
+void MemcpyRtsDynamicKernel::Execute() {
+  auto status = rtMemcpyAsync(dst_, dest_max_, src_, count_, RT_MEMCPY_DEVICE_TO_DEVICE, stream_);
+  if (status != RT_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "MemCpyAsync op rtMemcpyAsync failed!";
+  }
+}
+}  // namespace ascend
+}  // namespace device
+}  // namespace mindspore
