@@ -1186,11 +1186,11 @@ void SomasTensorMemAssigner::DumpSomasMemoryBufferInfoIR(const string filename) 
     auto stream = node->GetStream();
     std::vector<SomasTensorPtr> input_tensors = node->input_tensors;
     size_t tensor_index = 0;
-    ExportEachMemBufInfo(&ofs, input_tensors, &tensor_index, tensor_types_map);
+    ExportEachMemBufInfo(&ofs, input_tensors, &tensor_index, &tensor_types_map);
     std::vector<SomasTensorPtr> workspace_tensors = node->workspace_tensors;
-    ExportEachMemBufInfo(&ofs, workspace_tensors, &tensor_index, tensor_types_map);
+    ExportEachMemBufInfo(&ofs, workspace_tensors, &tensor_index, &tensor_types_map);
     std::vector<SomasTensorPtr> output_tensors = node->output_tensors;
-    ExportEachMemBufInfo(&ofs, output_tensors, &tensor_index, tensor_types_map);
+    ExportEachMemBufInfo(&ofs, output_tensors, &tensor_index, &tensor_types_map);
 
     ofs << "\n\n";
   }
@@ -1198,7 +1198,7 @@ void SomasTensorMemAssigner::DumpSomasMemoryBufferInfoIR(const string filename) 
 }
 
 void SomasTensorMemAssigner::ExportEachMemBufInfo(std::ofstream *ofs, const std::vector<SomasTensorPtr> &tensors,
-                                                  size_t *tensor_index, const std::map<int, std::string> &types_map) {
+                                                  size_t *tensor_index, std::map<int, std::string> *types_map) {
   for (size_t i = 0; i < tensors.size(); ++i) {
     ++(*tensor_index);
     auto tensor = tensors[i];
@@ -1216,7 +1216,7 @@ void SomasTensorMemAssigner::ExportEachMemBufInfo(std::ofstream *ofs, const std:
     int tensor_type_num = static_cast<int>(tensor->type_);
 
     *ofs << "&" << *tensor_index << "\tstreamID[@" << tensor_stream_id << "]\t%" << tensor->GetId() << "T\t"
-         << types_map[tensor_type_num] << "\t" << tensor->lifelong_ << "\t" << tensor->GetRealSize() << "\t"
+         << (*types_map)[tensor_type_num] << "\t" << tensor->lifelong_ << "\t" << tensor->GetRealSize() << "\t"
          << tensor->GetSize() << "\t" << tensor->GetOffset() << "\t" << tensor->GetOffset() + tensor->GetSize() << "\t"
          << static_cast<void *>(tensor->GetOffset() + mem_base_addr_) << "\t&"
          << static_cast<void *>(tensor->GetOffset() + mem_base_addr_ + tensor->GetSize()) << "\t#" << src_node_id
