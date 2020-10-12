@@ -54,7 +54,7 @@ class Array {
   }
 
   Array(const Array &array) : rows_(array.rows_), cols_(array.cols_) {
-    conflicts_array_ = std::make_unique<int[]>(rows * cols);
+    conflicts_array_ = std::make_unique<int[]>(array.rows_ * array.cols_);
     for (uint32_t i = 0; i < array.rows_ * array.cols_; i++) {
       conflicts_array_[i] = array.conflicts_array_[i];
     }
