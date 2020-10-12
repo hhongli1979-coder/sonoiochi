@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-#include "src/runtime/kernel/arm/fp32_grad/assign.h"1
+#include "src/runtime/kernel/arm/fp32_grad/assign.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
