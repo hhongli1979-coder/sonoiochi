@@ -110,7 +110,7 @@ class SomasTensor {
   void SetOffset() {
     if (size_ != 0) offset_ = solver_tensor_desc_->offset_;
   }
-  SomasSolverTensorDesc *GetSolverTensorDesc();
+  SomasSolverTensorDesc* GetSolverTensorDesc();
   bool SameDestStreams(SomasTensorPtr);
   void ComputeMaxDestinationId();
 
@@ -120,7 +120,7 @@ class SomasTensor {
   SomasStreamPtr const source_stream_;
   const size_t real_size_;
 
-  std::shared_ptr<SomasSolverTensorDesc> solver_tensor_desc_;
+  SomasSolverTensorDesc *solver_tensor_desc_;
 };
 }  // namespace somas
 }  // namespace mindspore

@@ -113,7 +113,7 @@ class BlockTensor {
   bool Alone() const { return ((NULL == m_pStartTensor->pright_) && (NULL == m_pStartTensor->pleft_)); }
 };
 
-class Footprint {
+class Footprint : public std::enable_shared_from_this<Footprint> {
  public:
   uint32_t m_solId;
 
