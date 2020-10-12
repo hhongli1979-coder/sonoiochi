@@ -129,8 +129,8 @@ class Footprint : public std::enable_shared_from_this<Footprint> {
   void Destroy();
   const size_t getOffset() { return m_offset; }
   void setOffset(const size_t &offset) { m_offset = offset; }
-  bool findOffset(std::shared_ptr<Array> &constraints, const BlockTensor &block, size_t *offset);
-  void ConstrainedBLocks(std::shared_ptr<Array> &constraints, const BlockTensor &b1, const BlockTensor &b2,
+  bool findOffset(const std::shared_ptr<Array> &constraints, const BlockTensor &block, size_t *offset);
+  void ConstrainedBLocks(const std::shared_ptr<Array> &constraints, const BlockTensor &b1, const BlockTensor &b2,
                          vector<Interval> *oInterval_l);
   void Merge(vector<Interval> *l_interval, stack<Interval> *l_merged);
   bool findFirst(stack<Interval> *merged, const BlockTensor &block, size_t *offset);
@@ -153,7 +153,7 @@ class FastHeuristic {
   void setAlignment(const size_t &a) { m_alignment = a; }
   void Destroy();
   bool Eval(  // unordered_map<size_t, SomasSolverTensorDesc *> &tensors_m,
-    vector<BlockTensor> *block_tensors_v, std::shared_ptr<Footprint> &pFootprint, std::shared_ptr<Array> &pConstraints);
+    vector<BlockTensor> *block_tensors_v, const std::shared_ptr<Footprint> &pFootprint, const std::shared_ptr<Array> &pConstraints);
 
  private:
   size_t m_alignment;

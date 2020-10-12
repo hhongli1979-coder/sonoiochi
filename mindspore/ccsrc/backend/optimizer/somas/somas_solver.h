@@ -128,7 +128,7 @@ class SomasSolver {
 
   Status Solving(
     std::unordered_map<size_t, SomasSolverTensorDesc *> *pHQtensors,
-    std::unordered_map<size_t, SomasSolverTensorDesc *> *tensors, std::shared_ptr<Array> &pConstraints,
+    std::unordered_map<size_t, SomasSolverTensorDesc *> *tensors, std::shared_ptr<Array> pConstraints,
     const vector<vector<size_t>> &continuous_v,
     bool bVerifySolution,  // true -> Check continuous and non overlapping constraints Solution when solver finish
     bool ball = true,  // true -> run full set of heuristics, false run heuristic specified in sorting, offset-picking
@@ -139,7 +139,7 @@ class SomasSolver {
     uint32_t offsetpicking = 0,  // offset picking strategy: Best=0,Smallest=1,Largest=2,Worst=3
     uint32_t algoritm = 0);      // algorithm: Shared_objects=0, Single_objects=1
 
-  void Log(const unordered_map<size_t, SomasSolverTensorDesc *> &tensors, std::shared_ptr<Array> &pConstraints_v,
+  void Log(const unordered_map<size_t, SomasSolverTensorDesc *> &tensors, const std::shared_ptr<Array> &pConstraints_v,
            const vector<vector<size_t>> &continuous_v);
   void CheckHQSolution() {}
 
