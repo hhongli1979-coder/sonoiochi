@@ -28,7 +28,7 @@ class ConvolutionGradFilterCPUKernel : public LiteKernel {
                                           const mindspore::lite::PrimitiveC *primitive)
 
       : LiteKernel(parameter, inputs, outputs, ctx, primitive) {}
-  ~ConvolutionGradFilterCPUKernel() override  {}
+  ~ConvolutionGradFilterCPUKernel() override {}
 
   int Init() override;
   int ReSize() override;
