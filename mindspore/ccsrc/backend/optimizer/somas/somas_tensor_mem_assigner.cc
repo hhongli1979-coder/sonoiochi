@@ -389,9 +389,9 @@ void SomasTensorMemAssigner::RefNodeProcess(const session::KernelGraph *graph) {
 void SomasTensorMemAssigner::UnReuseNodeProcess(const session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
   vector<string> full_name_list = {};
-  bool input_not_reuse = false;
-  bool output_not_reuse = false;
-  bool workspace_not_reuse = false;
+  bool input_not_reuse = true;
+  bool output_not_reuse = true;
+  bool workspace_not_reuse = true;
 
   auto kernel_cnodes = graph->execution_order();
   for (auto &kernel : kernel_cnodes) {
@@ -1157,8 +1157,7 @@ void SomasTensorMemAssigner::DumpSomasMemoryBufferInfoIR(const string filename) 
   }
 
   const double giga = 1024. * 1024. * 1024.;
-  MS_LOG(INFO) << "Lower Bound: " << lower_bound << " ("
-               << lower_bound / giga << " GB), Upper Bound: " << upper_bound
+  MS_LOG(INFO) << "Lower Bound: " << lower_bound << " (" << lower_bound / giga << " GB), Upper Bound: " << upper_bound
                << " (" << upper_bound / giga << " GB)";
 
   ofs << "Total Dynamic Size (Upper Bound):\t" << upper_bound << "\n"
@@ -1166,9 +1165,10 @@ void SomasTensorMemAssigner::DumpSomasMemoryBufferInfoIR(const string filename) 
       << "Total Workspace Size:\t" << workspace_tensor_size << "\n"
       << "Total LifeLong Tensor Size:\t" << lifelong_tensor_size << "\n"
       << "Reused Size(Allocate Size):\t" << GetAllocatedSize() << "\n\n";
-  std::map<int, std::string> tensor_types_map = {{0, "kCommonOutput"}, {1, "kWorkspace"}, {2, "kAtomicAddrCleanInput"},
-                                                 {3, "kGetNextOutput"}, {4, "kSummaryInput"}, {5, "kRefNodeInput"},
-                                                 {6, "kRefNodeOutput"}, {7, "kGap"}, {8, "kUnknown"}};
+  std::map<int, std::string> tensor_types_map = {
+    {0, "kCommonOutput"},  {1, "kWorkspace"},    {2, "kAtomicAddrCleanInput"},
+    {3, "kGetNextOutput"}, {4, "kSummaryInput"}, {5, "kRefNodeInput"},
+    {6, "kRefNodeOutput"}, {7, "kGap"},          {8, "kUnknown"}};
 
   for (auto &node : nodes_list_) {
     if (node == nullptr) {
