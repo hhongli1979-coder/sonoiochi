@@ -37,7 +37,7 @@ int AdamCPUKernel::Execute(int task_id) {
   auto weight = reinterpret_cast<float *>(in_tensors_[0]->MutableData());
   auto m = reinterpret_cast<float *>(in_tensors_[1]->MutableData());
   auto v = reinterpret_cast<float *>(in_tensors_[2]->MutableData());
-  auto  beta1_power = reinterpret_cast<float *>(in_tensors_[3]->MutableData())[0];
+  auto beta1_power = reinterpret_cast<float *>(in_tensors_[3]->MutableData())[0];
   auto beta2_power = reinterpret_cast<float *>(in_tensors_[4]->MutableData())[0];
   auto learning_rate = reinterpret_cast<float *>(in_tensors_[5]->MutableData())[0];
   auto beta1 = reinterpret_cast<float *>(in_tensors_[6]->MutableData())[0];
@@ -46,11 +46,6 @@ int AdamCPUKernel::Execute(int task_id) {
   auto gradient = reinterpret_cast<float *>(in_tensors_[9]->MutableData());
   size_t elem_num = in_tensors_[0]->ElementsNum();
 
-
-
-  // std::cout << "beta1_power=" << beta1_power << std::endl;
-  // std::cout << "beta2_power=" << beta2_power << std::endl;
-  
   if (adam_param_->use_nesterov_) {  // Nadam
     for (size_t i = 0; i < elem_num; ++i) {
       m[i] = (m[i] * beta1) + (gradient[i] * (1.f - beta1));
@@ -63,8 +58,8 @@ int AdamCPUKernel::Execute(int task_id) {
     }
   } else {
     for (size_t i = 0; i < elem_num; ++i) {
-      m[i] = (m[i] * beta1) +  (gradient[i] * (1.f - beta1));
-      v[i] = (v[i] * beta2) +  (gradient[i] * gradient[i] * (1.f - beta2));
+      m[i] = (m[i] * beta1) + (gradient[i] * (1.f - beta1));
+      v[i] = (v[i] * beta2) + (gradient[i] * gradient[i] * (1.f - beta2));
       auto m_hat = m[i] / (1 - beta1_power);
       auto v_hat = v[i] / (1 - beta2_power);
       weight[i] -= learning_rate * m_hat / (sqrtf(v_hat) + eps);
@@ -98,15 +93,12 @@ int AdamCPUKernel::Run() {
   return RET_OK;
 }
 
-int AdamCPUKernel::Init() {
-  return RET_OK;
-}
+int AdamCPUKernel::Init() { return RET_OK; }
 
 kernel::LiteKernel *CpuAdamFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
-                                                      const std::vector<lite::Tensor *> &outputs,
-                                                      OpParameter *opParameter, const lite::InnerContext *ctx,
-                                                      const kernel::KernelKey &desc,
-                                                      const lite::PrimitiveC *primitive) {
+                                             const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
+                                             const lite::InnerContext *ctx, const kernel::KernelKey &desc,
+                                             const lite::PrimitiveC *primitive) {
   MS_ASSERT(desc.type == schema::PrimitiveType_Adam);
   auto *kernel = new (std::nothrow) AdamCPUKernel(opParameter, inputs, outputs, ctx, primitive);
   MS_ASSERT(kernel != nullptr);
