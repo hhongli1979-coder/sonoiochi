@@ -1217,10 +1217,10 @@ void SomasTensorMemAssigner::ExportEachMemBufInfo(std::ofstream *ofs, const std:
 
     *ofs << "&" << *tensor_index << "\tstreamID[@" << tensor_stream_id << "]\t%" << tensor->GetId() << "T\t"
          << types_map[tensor_type_num] << "\t" << tensor->lifelong_ << "\t" << tensor->GetRealSize() << "\t"
-         << tensor->GetSize() << "\t" << tensor->GetOffset() << "\t" << tensor->GetOffset() + tensor->GetSize()
-         << "\t" << static_cast<void *>(tensor->GetOffset() + mem_base_addr_) << "\t&"
-         << static_cast<void *>(tensor->GetOffset() + mem_base_addr_ + tensor->GetSize()) << "\t#"
-         << src_node_id << "\t" << split_name << "\n";
+         << tensor->GetSize() << "\t" << tensor->GetOffset() << "\t" << tensor->GetOffset() + tensor->GetSize() << "\t"
+         << static_cast<void *>(tensor->GetOffset() + mem_base_addr_) << "\t&"
+         << static_cast<void *>(tensor->GetOffset() + mem_base_addr_ + tensor->GetSize()) << "\t#" << src_node_id
+         << "\t" << split_name << "\n";
   }
 }
 }  // namespace somas
