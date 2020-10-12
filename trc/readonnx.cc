@@ -3,6 +3,7 @@
 #include <string>
 #include <getopt.h>
 #include <tuple>
+#include <list>
 
 // #include "build/mindspore/proto/anf_ir.pb.h"
 #include "tools/converter/parser/onnx/onnx.pb.h"
@@ -13,9 +14,11 @@ using namespace google::protobuf;
 #define FLAG_INPUT 0x02
 #define FLAG_OUTPUT 0x04
 #define FLAG_NODES 0x08
-#define FLAG_DOT 0x10
+#define FLAG_SIMPLE 0x10
+#define FLAG_DOT 0x20
 
 enum type { etensor, enode, einput };
+const std::vector<std::string> invalid_ops = {"Depend", "Constant", "tuple_getitem", "make_tuple"};
 
 void printType(onnx::TypeProto const &type) {
   if (type.has_tensor_type()) {
@@ -131,12 +134,48 @@ std::string trim(std::string name) {
   size_t pos = name.find_last_of("_.");
   if ((pos != string::npos) && (pos != 0)) pos = name.find_last_of("_.", pos - 1);
   if (pos != string::npos)
-    return name.substr(pos+1, string::npos);
+    return name.substr(pos + 1, string::npos);
   else
     return name;
 }
 
-void createDot(onnx::GraphProto const &graph, std::fstream &outs) {
+std::string getNodeName(onnx::NodeProto const &node) {
+  string name = node.name();
+  if (name == "") name = node.output(0);
+  return name;
+}
+
+bool is_removed(onnx::NodeProto const &node) {
+  if (std::find(invalid_ops.begin(), invalid_ops.end(), node.op_type()) != invalid_ops.end()) return true;
+  return false;
+}
+
+std::list<std::tuple<int, type>> getParents(const onnx::GraphProto &graph, const onnx::NodeProto &node,
+                                            const std::map<std::string, std::tuple<int, type>> &map) {
+  std::list<std::tuple<int, type>> res;
+  for (int i = 0; i < node.input_size(); i++) {
+    auto it = map.find(node.input(i));
+    if (it != map.end()) {
+      int id;
+      type t;
+      std::tie(id, t) = it->second;
+      if (t == enode) {
+        const onnx::NodeProto &pnode = graph.node(id);
+        if (!is_removed(pnode)) {
+          res.push_back(it->second);
+        } else {
+          auto ls = getParents(graph, pnode, map);
+          if (ls.size() != 0) res.splice(res.begin(), ls);
+        }
+      } else {
+        res.push_back(it->second);
+      }
+    }
+  }
+  return res;
+}
+
+void createDot(onnx::GraphProto const &graph, std::fstream &outs, int flags) {
   std::map<std::string, std::tuple<int, type>> map;
 
   outs << "digraph " << '"' << graph.name() << '"' << "{\n";
@@ -148,41 +187,51 @@ void createDot(onnx::GraphProto const &graph, std::fstream &outs) {
 
   for (int i = 0; i < graph.node_size(); i++) {
     const onnx::NodeProto &node = graph.node(i);
-    outs << '"' << node.name() << '"' << "[label=" << '"' << node.op_type() << '"' << "]\n";
+    if (((flags & FLAG_SIMPLE) == 0) ||  (!is_removed(node))) {
+      outs << '"' << getNodeName(node) << '"' << "[label=" << '"' << node.op_type() << '"' << "]\n";
+    }
     for (int j = 0; j < node.output_size(); j++) {
       map[node.output(j)] = std::make_tuple(i, enode);
     }
   }
   for (int i = 0; i < graph.input_size(); i++) {
     const onnx::ValueInfoProto &val = graph.input(i);
-    if (map.find(val.name()) != map.end()) {
+    if (map.find(val.name()) == map.end()) {
       map[val.name()] = std::make_tuple(i, einput);
       outs << '"' << val.name() << '"' << "[label=" << '"' << trim(val.name()) << '"' << "shape=box]\n";
     }
   }
 
-  for (int i = 0; i < graph.node_size(); i++) {
+    for (int i = 0; i < graph.node_size(); i++) {
     const onnx::NodeProto &node = graph.node(i);
-    for (int j = 0; j < node.input_size(); j++) {
-      auto it = map.find(node.input(j));
-      if (it != map.end()) {
-        int id;
-        type t;
-        std::tie(id, t) = it->second;
-        switch (t) {
-          case etensor:
-            outs << '"' << graph.initializer(id).name() << '"' << "->" << '"' << node.name() << "\"\n";
-            break;
-          case enode:
-            outs << '"' << graph.node(id).name() << '"' << "->" << '"' << node.name() << "\"\n";
-            break;
-          case einput:
-            outs << '"' << graph.input(id).name() << '"' << "->" << '"' << node.name() << "\"\n";
-            break;
-        }
+    std::list<std::tuple<int, type>> res;
+    if (flags & FLAG_SIMPLE) {
+      if (is_removed(node)) continue;
+      else
+        res = getParents(graph, node, map);
+    } else {
+      for (int j = 0; j < node.input_size(); j++) {
+        auto it = map.find(node.input(j));
+        if (it != map.end()) res.push_back(it->second);
       }
     }
-  }
+    for (auto item : res) {
+      int id;
+      type t;
+      std::tie(id, t) = item;
+      switch (t) {
+        case etensor:
+          outs << '"' << graph.initializer(id).name() << '"' << "->" << '"' << node.name() << "\"\n";
+          break;
+        case enode:
+          outs << '"' << getNodeName(graph.node(id)) << '"' << "->" << '"' << getNodeName(node) << "\"\n";
+          break;
+        case einput:
+          outs << '"' << graph.input(id).name() << '"' << "->" << '"' << node.name() << "\"\n";
+          break;
+      }
+    }
+    }
   outs << "}\n";
 }
 
@@ -233,7 +282,7 @@ int main(int argc, char *argv[]) {
   int show_flag = 0;
   int c;
   std::string dot_name;
-  while ((c = getopt(argc, argv, "tiond:")) != -1) {
+  while ((c = getopt(argc, argv, "stiond:")) != -1) {
     switch (c) {
       case 't':
         show_flag |= FLAG_TENSORS;
@@ -247,17 +296,20 @@ int main(int argc, char *argv[]) {
       case 'n':
         show_flag |= FLAG_NODES;
         break;
+      case 's':
+        show_flag |= FLAG_SIMPLE;
+        break;
       case 'd':
-        show_flag = FLAG_DOT;
+        show_flag |= FLAG_DOT;
         std::string fname(optarg);
         dot_name = fname;
         break;
     }
   }
   auto model = ParseModel(argv[optind]);
-  if (show_flag == FLAG_DOT) {
+  if (show_flag & FLAG_DOT) {
     std::fstream outs(dot_name, std::ios::out);
-    createDot(model.graph(), outs);
+    createDot(model.graph(), outs, show_flag);
   } else {
     if (show_flag == 0) show_flag = FLAG_TENSORS | FLAG_INPUT | FLAG_OUTPUT | FLAG_NODES;
     printGraph(model.graph(), show_flag);
