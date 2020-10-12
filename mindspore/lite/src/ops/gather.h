@@ -20,7 +20,7 @@
 #include <vector>
 #include <set>
 #include <cmath>
-
+#include "ir/dtype/type_id.h"
 #include "src/ops/primitive_c.h"
 
 namespace mindspore {
@@ -33,6 +33,7 @@ class Gather : public PrimitiveC {
   explicit Gather(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
   void SetAxis(int axis);
   void SetBatchDims(int batch_dims);
+  int UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) override;
 #else
   Gather() = default;
 

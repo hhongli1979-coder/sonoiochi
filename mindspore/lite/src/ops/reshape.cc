@@ -18,7 +18,7 @@
 #include <memory>
 #include <algorithm>
 #include "include/errorcode.h"
-#include "src/common/log_adapter.h"
+#include "utils/log_adapter.h"
 #include "src/tensor.h"
 
 namespace mindspore {
@@ -59,6 +59,9 @@ int Reshape::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &in
           MS_ASSERT(elem != nullptr);
           attr->shape.emplace_back(static_cast<int>(elem->value()));
         }
+      } else {
+        int dim = GetValue<int>(val);
+        attr->shape = {dim};
       }
     }
     if (attr == nullptr) {
@@ -144,8 +147,6 @@ void CalShape(const T *data, const std::vector<Tensor *> &inputs, std::vector<in
   for (int i = 0; i < shape_size; i++) {
     if (static_cast<int>(data[i]) == -1) {
       index = i;
-    } else if (static_cast<int>(data[i]) == 0) {
-      size *= inputs[0]->shape()[i];
     } else {
       size *= data[i];
     }
@@ -171,7 +172,7 @@ int Reshape::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> out
   std::vector<int> out_shape;
   if (inputs_.size() == kDoubleNum) {
     auto shape_tensor = inputs_.at(1);
-    if (shape_tensor->data_c() == nullptr) {
+    if (shape_tensor->MutableData() == nullptr) {
       MS_LOG(INFO) << "Do infer shape in runtime.";
       return RET_INFER_INVALID;
     }

@@ -20,6 +20,7 @@
 #include <vector>
 #include <set>
 #include <cmath>
+#include "ir/dtype/type_id.h"
 #include "src/ops/primitive_c.h"
 
 namespace mindspore {
@@ -31,6 +32,7 @@ class ExpandDims : public PrimitiveC {
   ExpandDims() = default;
   explicit ExpandDims(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
   void SetDim(int dim);
+  int UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) override;
 
 #else
   ExpandDims() = default;

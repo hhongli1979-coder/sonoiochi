@@ -24,17 +24,16 @@
 #include <functional>
 #include "include/ms_tensor.h"
 #include "src/runtime/allocator.h"
-
-#include "src/common/log_adapter.h"
+#include "ir/dtype/type_id.h"
+#include "utils/log_adapter.h"
 #include "schema/model_generated.h"
 
 namespace mindspore {
 namespace lite {
+
 struct QuantArg {
   double scale;
   int32_t zeroPoint;
-  double var_corr{1};
-  double mean_corr{0};
 };
 
 class Tensor : public mindspore::tensor::MSTensor {
@@ -132,9 +131,6 @@ class Tensor : public mindspore::tensor::MSTensor {
       case kNumberTypeBool:
         size = sizeof(bool);
         break;
-      case kObjectTypeString:
-        size = sizeof(char);
-        break;
       default:
         MS_LOG(ERROR) << "Not support the type: " << this->data_type_;
         return 0;
@@ -189,7 +185,6 @@ class Tensor : public mindspore::tensor::MSTensor {
         MS_LOG(WARNING) << "Malloc data failed";
       }
     }
-    Prepare();
     return this->data_;
   }
 

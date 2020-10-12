@@ -15,12 +15,12 @@
  */
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
-
+#include "ir/dtype/type_id.h"
 #include "src/populate_parameter.h"
 #ifdef ENABLE_ARM64
 #include <asm/hwcap.h>
 #include "common/utils.h"
-#include "src/common/log_adapter.h"
+#include "utils/log_adapter.h"
 #include "nnacl/optimized_kernel.h"
 #endif
 
@@ -42,12 +42,6 @@ int KernelRegistry::Init() {
     MS_LOG(INFO) << "load optimize lib success.";
   } else {
     MS_LOG(INFO) << "load optimize lib failed.";
-  }
-  void *float16_op_handler = Float16Module::GetInstance()->float16_op_handler_;
-  if (float16_op_handler != nullptr) {
-    MS_LOG(INFO) << "load float16 lib success.";
-  } else {
-    MS_LOG(INFO) << "load float16 lib failed.";
   }
 #endif
   return RET_OK;
@@ -104,7 +98,7 @@ const kernel::KernelCreator *KernelRegistry::GetCreatorArrays() { return creator
 
 kernel::LiteKernel *KernelRegistry::GetKernel(const std::vector<Tensor *> &in_tensors,
                                               const std::vector<Tensor *> &out_tensors, const PrimitiveC *primitive,
-                                              const InnerContext *ctx, const kernel::KernelKey &key) {
+                                              const Context *ctx, const kernel::KernelKey &key) {
   MS_ASSERT(nullptr != primitive);
   MS_ASSERT(nullptr != ctx);
   auto parameter = kernel::PopulateParameter(primitive);
@@ -116,11 +110,8 @@ kernel::LiteKernel *KernelRegistry::GetKernel(const std::vector<Tensor *> &in_te
   auto creator = GetCreator(key);
   if (creator != nullptr) {
     auto kernel = creator(in_tensors, out_tensors, parameter, ctx, key, primitive);
-    if (kernel != nullptr) {
-      return kernel;
-    }
+    return kernel;
   }
-  free(parameter);
   return nullptr;
 }
 

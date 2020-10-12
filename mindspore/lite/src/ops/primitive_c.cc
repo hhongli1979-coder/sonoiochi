@@ -39,6 +39,7 @@
 #include "src/ops/power.h"
 #include "src/ops/range.h"
 #include "src/ops/add.h"
+#include "src/ops/adam.h"
 #include "src/ops/sub.h"
 #include "src/ops/div.h"
 #include "src/ops/bias_add.h"
@@ -70,6 +71,7 @@
 #include "src/ops/crop.h"
 #include "src/ops/addn.h"
 #include "src/ops/gather.h"
+#include "src/ops/gatherv2.h"
 #include "src/ops/gather_nd.h"
 #include "src/ops/local_response_normalization.h"
 #include "src/ops/pad.h"
@@ -124,13 +126,11 @@
 #include "src/ops/sparse_to_dense.h"
 #include "src/ops/detection_post_process.h"
 #include "src/ops/dropout.h"
-#include "src/ops/real_div.h"
-#include "src/ops/lsh_projection.h"
-#include "src/ops/hashtable_lookup.h"
-#include "src/ops/skip_gram.h"
-#include "src/ops/custom_predict.h"
-#include "src/ops/custom_normalize.h"
-#include "src/ops/custom_extract_features.h"
+#include "src/ops/unsorted_segment_sum.h"
+#include "src/ops/assign.h"
+#include "src/ops/oneslike.h"
+#include "src/ops/binary_cross_entropy.h"
+#include "src/ops/binary_cross_entropy_grad.h"
 #ifdef PRIMITIVE_WRITEABLE
 #include "tools/converter/quantizer/quantize_util.h"
 #endif
@@ -164,8 +164,7 @@ void PrimitiveC::CalQuantParam(const double &mean, const double &stdDev, float *
 
 void PrimitiveC::PopulaterQuantParam(const Primitive &prim,
                                      std::vector<std::vector<schema::QuantParamT>> *vecInputQuantParam,
-                                     std::vector<std::vector<schema::QuantParamT>> *vecOutputQuantParam,
-                                     const std::vector<AnfNodePtr> &inputs) {
+                                     std::vector<std::vector<schema::QuantParamT>> *vecOutputQuantParam) {
   auto narrow_range = prim.GetAttr("narrow_range");
   bool narrowRangeQuantParam = GetValue<bool>(narrow_range);
   auto num_bits = prim.GetAttr("num_bits");
@@ -186,14 +185,12 @@ void PrimitiveC::PopulaterQuantParam(const Primitive &prim,
   } else {
     auto inputMin = prim.GetAttr("input_minq");
     auto inputMax = prim.GetAttr("input_maxq");
-    if (inputMin != nullptr && inputMax != nullptr) {
-      auto inputMinPtr = inputMin->cast<TensorPtr>();
-      auto inputMaxPtr = inputMax->cast<TensorPtr>();
-      float *minBuf = static_cast<float *>(inputMinPtr->data_c());
-      float *maxBuf = static_cast<float *>(inputMaxPtr->data_c());
-      quantParam.min = *minBuf;
-      quantParam.max = *maxBuf;
-    }
+    auto inputMinPtr = inputMin->cast<TensorPtr>();
+    auto inputMaxPtr = inputMax->cast<TensorPtr>();
+    float *minBuf = static_cast<float *>(inputMinPtr->data_c());
+    float *maxBuf = static_cast<float *>(inputMaxPtr->data_c());
+    quantParam.min = *minBuf;
+    quantParam.max = *maxBuf;
   }
   quant::CalQuantizationParams(&quantParam, quantParam.min, quantParam.max, narrowRangeQuantParam,
                                numbitsRangeQuantParam);
@@ -221,15 +218,13 @@ void PrimitiveC::PopulaterQuantParam(const Primitive &prim,
     vecInputQuantParam->emplace_back(quants);
   }
 
-  if (vecInputQuantParam->size() == kDoubleNum) {
-    quants.clear();
-    quantParam.min = 0.0;
-    quantParam.max = 0.0;
-    quantParam.zeroPoint = 0;
-    quantParam.scale = vecInputQuantParam->at(0).at(0).scale * vecInputQuantParam->at(1).at(0).scale;
-    quants.emplace_back(quantParam);
-    vecInputQuantParam->emplace_back(quants);
-  }
+  quants.clear();
+  quantParam.min = 0.0;
+  quantParam.max = 0.0;
+  quantParam.zeroPoint = 0;
+  quantParam.scale = vecInputQuantParam->at(0).at(0).scale * vecInputQuantParam->at(1).at(0).scale;
+  quants.emplace_back(quantParam);
+  vecInputQuantParam->emplace_back(quants);
 
   quants.clear();
   auto outputMin = prim.GetAttr("output_minq");
@@ -367,12 +362,22 @@ std::shared_ptr<PrimitiveC> PrimitiveC::Create(const Primitive &prim, const std:
   const auto &op_type = prim.name();
   if (op_type == "ReLU" || op_type == "ReLU6" || op_type == "Sigmoid") {
     return NewPrimitiveC<Activation>(prim, inputs, quantType);
-  } else if (op_type == "AddN") {
-    return NewPrimitiveC<AddN>(prim, inputs, quantType);
   } else if (op_type == "BatchNorm") {
     return NewPrimitiveC<BatchNorm>(prim, inputs, quantType);
+  } else if (op_type == "AddN") {
+    return NewPrimitiveC<AddN>(prim, inputs, quantType);
   } else if (op_type == "BiasAdd") {
     return NewPrimitiveC<BiasAdd>(prim, inputs, quantType);
+  } else if (op_type == "Sub") {
+    return NewPrimitiveC<Sub>(prim, inputs, quantType);
+  } else if (op_type == "Pow") {
+    return NewPrimitiveC<Power>(prim, inputs, quantType);
+  } else if (op_type == "Tile") {
+    return NewPrimitiveC<Tile>(prim, inputs, quantType);
+  } else if (op_type == "Neg") {
+    return NewPrimitiveC<Neg>(prim, inputs, quantType);
+  } else if (op_type == "ExpandDims") {
+    return NewPrimitiveC<ExpandDims>(prim, inputs, quantType);
   } else if (op_type == "Concat") {
     return NewPrimitiveC<Concat>(prim, inputs, quantType);
   } else if (op_type == "Conv2D") {
@@ -383,8 +388,6 @@ std::shared_ptr<PrimitiveC> PrimitiveC::Create(const Primitive &prim, const std:
     return NewPrimitiveC<Dequant>(prim, inputs, quantType);
   } else if (op_type == "Flatten") {
     return NewPrimitiveC<Flatten>(prim, inputs, quantType);
-  } else if (op_type == "FusedBatchNorm") {
-    return NewPrimitiveC<FusedBatchNorm>(prim, inputs, quantType);
   } else if (op_type == "make_tuple") {
     return NewPrimitiveC<MakeTuple>(prim, inputs, quantType);
   } else if (op_type == "MatMul") {
@@ -395,19 +398,9 @@ std::shared_ptr<PrimitiveC> PrimitiveC::Create(const Primitive &prim, const std:
     return NewPrimitiveC<Pooling>(prim, inputs, quantType);
   } else if (op_type == "Quant") {
     return NewPrimitiveC<Quant>(prim, inputs, quantType);
-  } else if (op_type == "RealDiv") {
-    return NewPrimitiveC<RealDiv>(prim, inputs, quantType);
-  } else if (op_type == "ReduceMax") {
-    return NewPrimitiveC<Reduce>(prim, inputs, quantType);
   } else if (op_type == "ReduceMean") {
     return NewPrimitiveC<Reduce>(prim, inputs, quantType);
-  } else if (op_type == "ReduceMin") {
-    return NewPrimitiveC<Reduce>(prim, inputs, quantType);
-  } else if (op_type == "ReduceProd") {
-    return NewPrimitiveC<Reduce>(prim, inputs, quantType);
   } else if (op_type == "ReduceSum") {
-    return NewPrimitiveC<Reduce>(prim, inputs, quantType);
-  } else if (op_type == "ReduceSumSquare") {
     return NewPrimitiveC<Reduce>(prim, inputs, quantType);
   } else if (op_type == "Reshape") {
     return NewPrimitiveC<Reshape>(prim, inputs, quantType);
@@ -427,12 +420,20 @@ std::shared_ptr<PrimitiveC> PrimitiveC::Create(const Primitive &prim, const std:
     return NewPrimitiveC<SoftMax>(prim, inputs, quantType);
   } else if (op_type == "StridedSlice") {
     return NewPrimitiveC<StridedSlice>(prim, inputs, quantType);
+  } else if (op_type == "Square") {
+    return NewPrimitiveC<Square>(prim, inputs, quantType);
+  } else if (op_type == "Squeeze") {
+    return NewPrimitiveC<Squeeze>(prim, inputs, quantType);
+  } else if (op_type == "Slice") {
+    return NewPrimitiveC<Slice>(prim, inputs, quantType);
+  } else if (op_type == "UnsortedSegmentSum") {
+    return NewPrimitiveC<UnsortedSegmentSum>(prim, inputs, quantType);
   } else if (op_type == "Cast") {
     return NewPrimitiveC<Cast>(prim, inputs, quantType);
-  } else if (op_type == "Maximum") {
-    return NewPrimitiveC<Maximum>(prim, inputs, quantType);
-  } else if (op_type == "Split") {
-    return NewPrimitiveC<Split>(prim, inputs, quantType);
+  } else if (op_type == "GatherV2") {
+    return NewPrimitiveC<GatherV2>(prim, inputs, quantType);
+  } else if (op_type == "OnesLike") {
+    return NewPrimitiveC<OnesLike>(prim, inputs, quantType);
 
 #ifdef SUPPORT_TRAIN
   } else if (op_type == "SoftmaxCrossEntropyWithLogits") {
@@ -455,13 +456,23 @@ std::shared_ptr<PrimitiveC> PrimitiveC::Create(const Primitive &prim, const std:
     return NewPrimitiveC<BNGrad>(prim, inputs, quantType);
   } else if (op_type == "FlattenGrad") {
     return NewPrimitiveC<FlattenGrad>(prim, inputs, quantType);
-  } else if (op_type == "FusedBatchNormGrad") {
-    return NewPrimitiveC<BNGrad>(prim, inputs, quantType);
-  } else if (op_type == "Tile") {
-    return NewPrimitiveC<Tile>(prim, inputs, quantType);
-#else
-  } else if (op_type == "Conv2DBackpropInput") {
-    return NewPrimitiveC<DeConv2D>(prim, inputs, quantType);
+  } else if (op_type == "Adam") {
+    return NewPrimitiveC<Adam>(prim, inputs, quantType);
+  } else if (op_type == "Assign") {
+    return NewPrimitiveC<Assign>(prim, inputs, quantType);
+  } else if (op_type == "BinaryCrossEntropy") {
+    return NewPrimitiveC<BinaryCrossEntropy>(prim, inputs, quantType);
+  } else if (op_type == "BinaryCrossEntropyGrad") {
+    return NewPrimitiveC<BinaryCrossEntropyGrad>(prim, inputs, quantType);
+
+#endif
+#ifdef SUPPORT_TRAIN0
+  } else if (op_type == "PowerGrad") {
+    return NewPrimitiveC<PowerGrad>(prim, inputs, quantType);
+  } else if (op_type == "NegGrad") {
+    return NewPrimitiveC<NegGrad>(prim, inputs, quantType);
+  } else if (op_type == "LogGrad") {
+    return NewPrimitiveC<LogGrad>(prim, inputs, quantType);
 #endif
   } else {
     MS_LOG(ERROR) << "Unsupported primitive type in Create : " << op_type;
@@ -680,18 +691,10 @@ PrimitiveC *PrimitiveC::Create(mindspore::schema::PrimitiveT *primitive) {
       return new Dropout(primitive);
     case schema::PrimitiveType_Neg:
       return new Neg(primitive);
-    case schema::PrimitiveType_LshProjection:
-      return new LshProjection(primitive);
-    case schema::PrimitiveType_HashtableLookup:
-      return new HashtableLookup(primitive);
-    case schema::PrimitiveType_SkipGram:
-      return new SkipGram(primitive);
-    case schema::PrimitiveType_CustomPredict:
-      return new CustomPredict(primitive);
-    case schema::PrimitiveType_CustomNormalize:
-      return new CustomNormalize(primitive);
-    case schema::PrimitiveType_CustomExtractFeatures:
-      return new CustomExtractFeatures(primitive);
+    case schema::PrimitiveType_Assign:
+      return new Assign(primitive);
+    case schema::PrimitiveType_OnesLike:
+      return new OnesLike(primitive);
 
 #ifdef SUPPORT_TRAIN
     case schema::PrimitiveType_ActivationGrad:
@@ -728,6 +731,17 @@ PrimitiveC *PrimitiveC::Create(mindspore::schema::PrimitiveT *primitive) {
       return new NegGrad(primitive);
     case schema::PrimitiveType_LogGrad:
       return new LogGrad(primitive);
+    case schema::PrimitiveType_GatherV2:
+      return new GatherV2(primitive);
+    case schema::PrimitiveType_Adam:
+      return new Adam(primitive);
+    case schema::PrimitiveType_UnsortedSegmentSum:
+      return new UnsortedSegmentSum(primitive);
+    case schema::PrimitiveType_BinaryCrossEntropyGrad:
+      return new BinaryCrossEntropyGrad(primitive);
+    case schema::PrimitiveType_BinaryCrossEntropy:
+      return new BinaryCrossEntropy(primitive);
+
 #endif
 
     default:
@@ -841,6 +855,8 @@ PrimitiveC *PrimitiveC::Create(const schema::Primitive *primitive) {
       return NewPrimitiveC<Exp>(primitive);
     case schema::PrimitiveType_Gather:
       return NewPrimitiveC<Gather>(primitive);
+    case schema::PrimitiveType_GatherV2:
+      return NewPrimitiveC<GatherV2>(primitive);
     case schema::PrimitiveType_GatherNd:
       return NewPrimitiveC<GatherNd>(primitive);
     case schema::PrimitiveType_LocalResponseNormalization:
@@ -948,18 +964,14 @@ PrimitiveC *PrimitiveC::Create(const schema::Primitive *primitive) {
       return NewPrimitiveC<DetectionPostProcess>(primitive);
     case schema::PrimitiveType_Dropout:
       return NewPrimitiveC<Dropout>(primitive);
-    case schema::PrimitiveType_LshProjection:
-      return NewPrimitiveC<LshProjection>(primitive);
-    case schema::PrimitiveType_HashtableLookup:
-      return NewPrimitiveC<HashtableLookup>(primitive);
-    case schema::PrimitiveType_SkipGram:
-      return NewPrimitiveC<SkipGram>(primitive);
-    case schema::PrimitiveType_CustomPredict:
-      return NewPrimitiveC<CustomPredict>(primitive);
-    case schema::PrimitiveType_CustomNormalize:
-      return NewPrimitiveC<CustomNormalize>(primitive);
-    case schema::PrimitiveType_CustomExtractFeatures:
-      return NewPrimitiveC<CustomExtractFeatures>(primitive);
+    case schema::PrimitiveType_Assign:
+      return NewPrimitiveC<Assign>(primitive);
+    case schema::PrimitiveType_Adam:
+      return NewPrimitiveC<Adam>(primitive);
+    case schema::PrimitiveType_UnsortedSegmentSum:
+      return NewPrimitiveC<UnsortedSegmentSum>(primitive);
+    case schema::PrimitiveType_OnesLike:
+      return NewPrimitiveC<OnesLike>(primitive);
 
 #ifdef SUPPORT_TRAIN
     case schema::PrimitiveType_ActivationGrad:
@@ -990,6 +1002,11 @@ PrimitiveC *PrimitiveC::Create(const schema::Primitive *primitive) {
       return NewPrimitiveC<NegGrad>(primitive);
     case schema::PrimitiveType_LogGrad:
       return NewPrimitiveC<LogGrad>(primitive);
+    case schema::PrimitiveType_BinaryCrossEntropy:
+      return NewPrimitiveC<BinaryCrossEntropy>(primitive);
+    case schema::PrimitiveType_BinaryCrossEntropyGrad:
+      return NewPrimitiveC<BinaryCrossEntropyGrad>(primitive);
+
 #endif
     default:
       MS_LOG(ERROR) << "Unsupported primitive type in Create : " << schema::EnumNamePrimitiveType(op_type);

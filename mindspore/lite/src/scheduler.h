@@ -19,14 +19,14 @@
 
 #include <vector>
 #include "src/lite_kernel.h"
-#include "src/inner_context.h"
+#include "include/context.h"
 #include "include/model.h"
 #include "src/ops/primitive_c.h"
 
 namespace mindspore::lite {
 class Scheduler {
  public:
-  explicit Scheduler(const InnerContext *ctx) { context_ = const_cast<InnerContext *>(ctx); }
+  explicit Scheduler(const Context *ctx) { context_ = const_cast<Context *>(ctx); }
   int Schedule(const lite::Model *model, std::vector<Tensor *> *tensors, std::vector<kernel::LiteKernel *> *kernels);
 
   int ReSizeKernels(const std::vector<kernel::LiteKernel *> &kernels);
@@ -48,7 +48,7 @@ class Scheduler {
   void SetKernelTensorDataType(kernel::LiteKernel *kernel);
 
  protected:
-  InnerContext *context_ = nullptr;
+  Context *context_ = nullptr;
 };
 }  // namespace mindspore::lite
 

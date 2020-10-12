@@ -17,13 +17,6 @@
 #include "src/ops/deconv2d.h"
 #include <memory>
 #include <string>
-#include "include/errorcode.h"
-#include "src/common/log_adapter.h"
-#ifdef PRIMITIVE_WRITEABLE
-#include <float.h>
-
-#include "tools/converter/quantizer/quantize_util.h"
-#endif
 
 namespace mindspore {
 namespace lite {
@@ -65,121 +58,6 @@ void DeConv2D::SetHasBias(bool has_bias) { this->primitive_->value.AsDeConv2D()-
 void DeConv2D::SetActivationType(int activation_type) {
   this->primitive_->value.AsDeConv2D()->activationType = (schema::ActivationType)activation_type;
 }
-template <typename T>
-void ConvertConvWeight(const ParameterPtr &param_node) {
-  MS_ASSERT(param_node != nullptr);
-  auto param = param_node->default_param();
-  auto weight = std::dynamic_pointer_cast<ParamValueLite>(param);
-  MS_ASSERT(weight != nullptr);
-
-  std::unique_ptr<T> buf(new (std::nothrow) T[weight->tensor_shape_size()]);
-  if (buf == nullptr) {
-    MS_LOG(ERROR) << "new buf failed";
-    return;
-  }
-
-  size_t filter_k = weight->tensor_shape()[0];
-  size_t filter_c = weight->tensor_shape()[1];
-  size_t filter_h = weight->tensor_shape()[2];
-  size_t filter_w = weight->tensor_shape()[3];
-  T *p1Buff = nullptr;
-  T *p2Buff = nullptr;
-  for (size_t k = 0; k < filter_k; ++k) {
-    for (size_t c = 0; c < filter_c; ++c) {
-      for (size_t h = 0; h < filter_h; ++h) {
-        for (size_t w = 0; w < filter_w; ++w) {
-          p1Buff = reinterpret_cast<float *>(weight->tensor_addr()) +
-                   ((k * filter_c * filter_h * filter_w) + (c * filter_h * filter_w) + (h * filter_w) + (w));
-          p2Buff =
-            buf.get() + ((c * filter_k * filter_h * filter_w) + (k * filter_h * filter_w) + (h * filter_w) + (w));
-          *p2Buff = *p1Buff;
-        }
-      }
-    }
-  }
-
-  auto ret = ::memcpy_s(weight->tensor_addr(), weight->tensor_shape_size() * sizeof(T), buf.get(),
-                        weight->tensor_shape_size() * sizeof(T));
-  if (ret != EOK) {
-    MS_LOG(ERROR) << "memcpy_s failed: " << ret;
-    return;
-  }
-
-  auto abstract_base = param_node->abstract();
-  MS_ASSERT(abstract_base != nullptr);
-  if (utils::isa<abstract::AbstractTensorPtr>(abstract_base)) {
-    auto abstract_tensor = utils::cast<abstract::AbstractTensorPtr>(abstract_base);
-    utils::cast<abstract::ShapePtr>(abstract_tensor->BuildShape())->shape()[0] = filter_c;
-    utils::cast<abstract::ShapePtr>(abstract_tensor->BuildShape())->shape()[1] = filter_k;
-    utils::cast<abstract::ShapePtr>(abstract_tensor->BuildShape())->shape()[2] = filter_h;
-    utils::cast<abstract::ShapePtr>(abstract_tensor->BuildShape())->shape()[3] = filter_w;
-  }
-  return;
-}
-
-void DeConv2D::PopulaterConv2DMultiGroup(const Primitive &prim, schema::PrimitiveT *primitive, const int &group,
-                                         const std::vector<AnfNodePtr> &inputs) {
-  auto attr = std::make_unique<schema::DeDepthwiseConv2DT>();
-  auto format = GetValue<std::string>(prim.GetAttr("data_format"));
-  if (format == "NCHW") {
-    attr->format = schema::Format::Format_NCHW;
-  } else if (format == "NHWC") {
-    attr->format = schema::Format::Format_NHWC;
-  } else {
-    attr->format = schema::Format::Format_NUM_OF_FORMAT;
-  }
-  auto pad_list = GetValue<std::vector<int>>(prim.GetAttr("pad_list"));
-  attr->padUp = pad_list[0];
-  attr->padDown = pad_list[1];
-  attr->padLeft = pad_list[2];
-  attr->padRight = pad_list[3];
-
-  auto dilation = GetValue<std::vector<int>>(prim.GetAttr("dilation"));
-  attr->dilateH = dilation[0];
-  attr->dilateW = dilation[1];
-
-  auto kernel_size = GetValue<std::vector<int>>(prim.GetAttr("kernel_size"));
-  attr->kernelH = kernel_size[0];
-  attr->kernelW = kernel_size[1];
-
-  auto stride = GetValue<std::vector<int>>(prim.GetAttr("stride"));
-  attr->strideH = stride[0];
-  attr->strideW = stride[1];
-
-  auto pad_mode = GetValue<std::string>(prim.GetAttr("pad_mode"));
-  if (pad_mode == "valid") {
-    attr->padMode = schema::PadMode_VALID;
-  } else if (pad_mode == "same") {
-    attr->padMode = schema::PadMode_SAME_UPPER;
-  } else {
-    attr->padMode = schema::PadMode_NOTSET;
-  }
-
-  if (prim.GetAttr("activation_name") != nullptr) {
-    std::string activate_name = GetValue<std::string>(prim.GetAttr("activation_name"));
-    attr->activationType = kActivationTypeMap[activate_name];
-  } else {
-    attr->activationType = schema::ActivationType_NO_ACTIVATION;
-  }
-
-  int channel_mutiplier = 1;
-  if (prim.GetAttr("channel_mutiplier") != nullptr) {
-    channel_mutiplier = GetValue<int>(prim.GetAttr("channel_multiplier"));
-  }
-  attr->channelMultiplier = channel_mutiplier;
-
-  MS_ASSERT(inputs.size() == kAnfPopulaterTwo);
-  auto input_node = inputs[kAnfPopulaterOne];
-  MS_ASSERT(input_node != nullptr);
-  if (input_node->isa<Parameter>()) {
-    auto param_node = input_node->cast<ParameterPtr>();
-    ConvertConvWeight<float>(param_node);
-  }
-
-  primitive->value.type = schema::PrimitiveType_DeDepthwiseConv2D;
-  primitive->value.value = attr.release();
-}
-
 void DeConv2D::PopulaterDeConv2DSingleGroup(const Primitive &prim, schema::PrimitiveT *primitive, const int &group) {
   auto attr = std::make_unique<schema::DeConv2DT>();
   attr->group = group;
@@ -215,7 +93,7 @@ void DeConv2D::PopulaterDeConv2DSingleGroup(const Primitive &prim, schema::Primi
   if (pad_mode == "valid" || pad_mode == "VALID") {
     attr->padMode = schema::PadMode_VALID;
   } else if (pad_mode == "same" || pad_mode == "SAME") {
-    attr->padMode = schema::PadMode_SAME_UPPER;
+    attr->padMode = schema::PadMode_SAME;
   } else {
     attr->padMode = schema::PadMode_NOTSET;
   }
@@ -227,6 +105,8 @@ void DeConv2D::PopulaterDeConv2DSingleGroup(const Primitive &prim, schema::Primi
     attr->activationType = schema::ActivationType_NO_ACTIVATION;
   }
 
+  //  attr->padMode = schema::PadMode_SAME;
+  //  attr->activationType = schema::ActivationType_RELU;
   primitive->value.type = schema::PrimitiveType_DeConv2D;
   primitive->value.value = attr.release();
 }
@@ -247,14 +127,12 @@ int DeConv2D::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &i
   int group = GetValue<int>(prim.GetAttr("group"));
   if (group == 1) {
     PopulaterDeConv2DSingleGroup(prim, this->primitive_, group);
-  } else if (group > 1) {
-    PopulaterConv2DMultiGroup(prim, this->primitive_, group, inputs);
   }
 
   if (GetQuantType() == schema::QuantType_AwareTraining) {
     std::vector<std::vector<schema::QuantParamT>> vecInputQuantParam;
     std::vector<std::vector<schema::QuantParamT>> vecOutputQuantParam;
-    PopulaterQuantParam(prim, &vecInputQuantParam, &vecOutputQuantParam, inputs);
+    PopulaterQuantParam(prim, &vecInputQuantParam, &vecOutputQuantParam);
     SetInputQuantParam(vecInputQuantParam);
     SetOutputQuantParam(vecOutputQuantParam);
   }
@@ -328,10 +206,10 @@ int DeConv2D::InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::
   pad_d_ = GetPadDown();
   pad_r_ = GetPadRight();
   auto pad_mode = (schema::PadMode)GetPadMode();
-  if (pad_mode == schema::PadMode_CAFFE || pad_mode == schema::PadMode_NOTSET) {
+  if (pad_mode == schema::PadMode_CAFFE) {
     output_h = (input_h - 1) * stride_h + ((kernel_h - 1) * dilate_h + 1) - pad_u_ - pad_d_;
     output_w = (input_w - 1) * stride_w + ((kernel_w - 1) * dilate_w + 1) - pad_l_ - pad_r_;
-  } else if (pad_mode == schema::PadMode_SAME_UPPER) {
+  } else if (pad_mode == schema::PadMode_SAME) {
     output_h = input_h * stride_h;
     output_w = input_w * stride_w;
   } else if (pad_mode == schema::PadMode_VALID) {
@@ -339,21 +217,19 @@ int DeConv2D::InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::
     output_w = (input_w - 1) * stride_w + kernel_w;
   } else {
     MS_LOG(ERROR) << "unsupported pad mode for deconv";
-    return RET_ERROR;
   }
   std::vector<int> out_shape = {output_n, output_h, output_w, output_c};
   output->set_shape(out_shape);
 
-  if (pad_mode == schema::PadMode_SAME_UPPER) {
+  if (pad_mode == schema::PadMode_SAME) {
     pad_u_ = ((input_h - 1) * stride_h + (kernel_h - 1) * dilate_h + 1 - output_h) / 2;
     pad_l_ = ((input_w - 1) * stride_w + (kernel_w - 1) * dilate_w + 1 - output_w) / 2;
   } else if (pad_mode == schema::PadMode_VALID) {
     pad_u_ = 0;
     pad_l_ = 0;
-  } else if (pad_mode == schema::PadMode_CAFFE || pad_mode == schema::PadMode_NOTSET) {
+  } else if (pad_mode == schema::PadMode_CAFFE) {
   } else {
     MS_LOG(ERROR) << "unsupported pad mode for deconv";
-    return RET_ERROR;
   }
 
   return 0;

@@ -92,15 +92,9 @@ int DepthwiseConv2D::UnPackAttr(const Primitive &prim, const std::vector<AnfNode
   attr->dilateH = dilation[0];
   attr->dilateW = dilation[1];
 
-  if (utils::isa<ValueSequeue>(prim.GetAttr("kernel_size"))) {
-    auto kernel_size = GetValue<std::vector<int>>(prim.GetAttr("kernel_size"));
-    attr->kernelH = kernel_size[0];
-    attr->kernelW = kernel_size[1];
-  } else {
-    auto kernel_size = GetValue<int>(prim.GetAttr("kernel_size"));
-    attr->kernelH = kernel_size;
-    attr->kernelW = kernel_size;
-  }
+  auto kernel_size = GetValue<std::vector<int>>(prim.GetAttr("kernel_size"));
+  attr->kernelH = kernel_size[0];
+  attr->kernelW = kernel_size[1];
 
   auto stride = GetValue<std::vector<int>>(prim.GetAttr("stride"));
   attr->strideH = stride[2];
@@ -110,7 +104,7 @@ int DepthwiseConv2D::UnPackAttr(const Primitive &prim, const std::vector<AnfNode
   if (pad_mode == "valid") {
     attr->padMode = schema::PadMode_VALID;
   } else if (pad_mode == "same") {
-    attr->padMode = schema::PadMode_SAME_UPPER;
+    attr->padMode = schema::PadMode_SAME;
   } else {
     attr->padMode = schema::PadMode_NOTSET;
   }
@@ -120,6 +114,8 @@ int DepthwiseConv2D::UnPackAttr(const Primitive &prim, const std::vector<AnfNode
   } else {
     attr->activationType = schema::ActivationType_NO_ACTIVATION;
   }
+  //  attr->padMode = schema::PadMode_SAME;
+  //  attr->activationType = schema::ActivationType_RELU;
   auto channel_multiplier = GetValue<int>(prim.GetAttr("channel_multiplier"));
   attr->channelMultiplier = channel_multiplier;
 
@@ -146,7 +142,7 @@ int DepthwiseConv2D::UnPackAttr(const Primitive &prim, const std::vector<AnfNode
   if (GetQuantType() == schema::QuantType_AwareTraining) {
     std::vector<std::vector<schema::QuantParamT>> vecInputQuantParam;
     std::vector<std::vector<schema::QuantParamT>> vecOutputQuantParam;
-    PopulaterQuantParam(prim, &vecInputQuantParam, &vecOutputQuantParam, inputs);
+    PopulaterQuantParam(prim, &vecInputQuantParam, &vecOutputQuantParam);
     SetInputQuantParam(vecInputQuantParam);
     SetOutputQuantParam(vecOutputQuantParam);
   }
@@ -224,7 +220,7 @@ int DepthwiseConv2D::InferShape(std::vector<lite::Tensor *> inputs_, std::vector
   pad_u_ = GetPadUp();
   pad_d_ = GetPadDown();
   pad_r_ = GetPadRight();
-  if (GetPadMode() == schema::PadMode_SAME_UPPER) {
+  if (GetPadMode() == schema::PadMode_SAME) {
     output_h = std::ceil(static_cast<float>(input_h) / static_cast<float>(GetStrideH()));
     output_w = std::ceil(static_cast<float>(input_w) / static_cast<float>(GetStrideW()));
     auto pad_h_all = ((output_h - 1) * GetStrideH() + (GetKernelH() - 1) * GetDilateH() + 1 - input_h);

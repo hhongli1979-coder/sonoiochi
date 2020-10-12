@@ -25,7 +25,7 @@
 #include <memory>
 #include <fstream>
 #include "src/common/utils.h"
-#include "src/common/log_adapter.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace lite {
@@ -37,10 +37,6 @@ template <typename T>
 void WriteToTxt(const std::string &file_path, void *data, size_t element_size) {
   std::ofstream out_file;
   out_file.open(file_path, std::ios::out);
-  if (!out_file.is_open()) {
-    MS_LOG(ERROR) << "file open failed";
-    return;
-  }
   auto real_data = reinterpret_cast<T *>(data);
   for (size_t i = 0; i < element_size; i++) {
     out_file << real_data[i] << " ";
@@ -50,8 +46,8 @@ void WriteToTxt(const std::string &file_path, void *data, size_t element_size) {
 
 int WriteToBin(const std::string &file_path, void *data, size_t size);
 
-int CompareOutputData(float *output_data, size_t output_num, float *correct_data, size_t data_size);
-int CompareOutput(float *output_data, size_t output_num, std::string file_path);
+int CompareOutputData(float *output_data, float *correct_data, int data_size);
+int CompareOutput(float *output_data, std::string file_path);
 
 std::string GetAndroidPackageName();
 std::string GetAndroidPackagePath();

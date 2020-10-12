@@ -16,7 +16,7 @@
 
 #include "src/populate_parameter.h"
 #include "src/ops/primitive_c.h"
-#include "src/common/log_adapter.h"
+#include "utils/log_adapter.h"
 #include "schema/ops_generated.h"
 #include "src/ops/constant_of_shape.h"
 #include "src/ops/space_to_batch.h"
@@ -115,7 +115,14 @@
 #include "src/ops/l2_norm.h"
 #include "src/ops/neg.h"
 #include "src/ops/detection_post_process.h"
-#include "src/ops/skip_gram.h"
+#include "src/ops/bias_grad.h"
+#include "src/ops/gatherv2.h"
+#include "src/ops/activation_grad.h"
+#include "src/ops/oneslike.h"
+#include "src/ops/binary_cross_entropy.h"
+#include "src/ops/binary_cross_entropy_grad.h"
+
+#include "nnacl/fp32_grad/activation_grad.h"
 #include "nnacl/op_base.h"
 #include "nnacl/fp32/arg_min_max.h"
 #include "nnacl/fp32/cast.h"
@@ -126,7 +133,7 @@
 #include "nnacl/prelu_parameter.h"
 #include "nnacl/shape.h"
 #include "nnacl/fp32/constant_of_shape.h"
-#include "nnacl/stack_parameter.h"
+#include "nnacl/fp32/stack.h"
 #include "nnacl/unstack.h"
 #include "nnacl/depth_to_space.h"
 #include "nnacl/conv_parameter.h"
@@ -171,11 +178,11 @@
 #include "nnacl/fp32/lstm.h"
 #include "nnacl/fp32/embedding_lookup.h"
 #include "nnacl/fp32/elu.h"
+#include "nnacl/leaky_relu_parameter.h"
 #include "mindspore/lite/nnacl/fp32/sparse_to_dense.h"
 #include "nnacl/l2_norm_parameter.h"
 #include "nnacl/detection_post_process_parameter.h"
 #include "nnacl/fp32/exp.h"
-#include "nnacl/fp32/skip_gram.h"
 
 namespace mindspore::kernel {
 
@@ -242,7 +249,7 @@ OpParameter *PopulateExpandDimsParameter(const mindspore::lite::PrimitiveC *prim
 }
 
 OpParameter *PopulatePReLUParameter(const mindspore::lite::PrimitiveC *primitive) {
-  auto param = reinterpret_cast<mindspore::lite::PReLU *>(const_cast<mindspore::lite::PrimitiveC *>(primitive));
+  auto param = dynamic_cast<const mindspore::lite::PReLU *>(primitive);
   PReluParameter *prelu_param = reinterpret_cast<PReluParameter *>(malloc(sizeof(PReluParameter)));
   if (prelu_param == nullptr) {
     MS_LOG(ERROR) << "malloc PReluParameter failed.";
@@ -252,6 +259,26 @@ OpParameter *PopulatePReLUParameter(const mindspore::lite::PrimitiveC *primitive
   prelu_param->op_parameter_.type_ = primitive->Type();
   prelu_param->channelShared = param->GetChannelShared();
   return reinterpret_cast<OpParameter *>(prelu_param);
+}
+
+OpParameter *PopulateLeakyReluParameter(const mindspore::lite::PrimitiveC *primitive) {
+  auto param = dynamic_cast<const mindspore::lite::LeakyReLU *>(primitive);
+  LeakyReluParameter *leaky_relu_param = reinterpret_cast<LeakyReluParameter *>(malloc(sizeof(LeakyReluParameter)));
+  if (leaky_relu_param == nullptr) {
+    MS_LOG(ERROR) << "malloc LeakyReluParameter failed.";
+    return nullptr;
+  }
+  memset(leaky_relu_param, 0, sizeof(LeakyReluParameter));
+  leaky_relu_param->op_parameter_.type_ = primitive->Type();
+  leaky_relu_param->slope_ = reinterpret_cast<float *>(malloc(sizeof(float)));
+  if (leaky_relu_param->slope_ == nullptr) {
+    MS_LOG(ERROR) << "malloc relu slope fail!";
+    free(leaky_relu_param);
+    return nullptr;
+  }
+  leaky_relu_param->slope_[0] = param->GetNegativeSlope();
+  leaky_relu_param->slope_num_ = 1;
+  return reinterpret_cast<OpParameter *>(leaky_relu_param);
 }
 
 OpParameter *PopulatePoolingParameter(const mindspore::lite::PrimitiveC *primitive) {
@@ -274,7 +301,6 @@ OpParameter *PopulatePoolingParameter(const mindspore::lite::PrimitiveC *primiti
   pooling_param->pad_r_ = pooling_lite_primitive->PadRight();
   pooling_param->stride_w_ = pooling_primitive->GetStrideW();
   pooling_param->stride_h_ = pooling_primitive->GetStrideH();
-  pooling_param->avg_mode_ = pooling_primitive->GetAvgMode();
 
   auto is_global = pooling_primitive->GetGlobal();
   pooling_param->global_ = is_global;
@@ -533,7 +559,6 @@ OpParameter *PopulateReduceParameter(const mindspore::lite::PrimitiveC *primitiv
   auto reduce = reinterpret_cast<mindspore::lite::Reduce *>(const_cast<mindspore::lite::PrimitiveC *>(primitive));
   reduce_param->keep_dims_ = reduce->GetKeepDims();
   reduce_param->reduce_to_end_ = reduce->GetReduceToEnd();
-  reduce_param->coeff = reduce->GetCoeff();
   auto axisVector = reduce->GetAxes();
   if (axisVector.size() > REDUCE_MAX_AXES_NUM) {
     MS_LOG(ERROR) << "Reduce axes size " << axisVector.size() << " exceed limit " << REDUCE_MAX_AXES_NUM;
@@ -584,24 +609,24 @@ OpParameter *PopulatePadParameter(const mindspore::lite::PrimitiveC *primitive) 
   pad_param->op_parameter_.type_ = primitive->Type();
   auto pad_node = reinterpret_cast<mindspore::lite::Pad *>(const_cast<mindspore::lite::PrimitiveC *>(primitive));
   pad_param->pad_mode_ = pad_node->GetPaddingMode();
-  if (pad_param->pad_mode_ == static_cast<int>(schema::PaddingMode_CONSTANT)) {
+  if (pad_param->pad_mode_ == schema::PaddingMode_CONSTANT) {
     pad_param->constant_value_ = pad_node->GetConstantValue();
-    auto size = pad_node->GetPaddings().size();
-    if (size > MAX_PAD_SIZE) {
-      MS_LOG(ERROR) << "Invalid padding size: " << size;
-      free(pad_param);
-      return nullptr;
-    }
-
-    for (size_t i = 0; i < MAX_PAD_SIZE - size; ++i) {
-      pad_param->paddings_[i] = 0;
-    }
-    for (size_t i = 0; i < size; i++) {
-      pad_param->paddings_[MAX_PAD_SIZE - size + i] = pad_node->GetPaddings()[i];
-    }
-    pad_param->padding_length = MAX_PAD_SIZE;
+  } else {
+    MS_LOG(ERROR) << "Invalid padding mode: " << pad_param->pad_mode_;
+    free(pad_param);
+    return nullptr;
   }
 
+  auto size = pad_node->GetPaddings().size();
+  if (size > MAX_PAD_SIZE) {
+    MS_LOG(ERROR) << "Invalid padding size: " << size;
+    free(pad_param);
+    return nullptr;
+  }
+
+  for (size_t i = 0; i < size; i++) {
+    pad_param->paddings_[MAX_PAD_SIZE - size + i] = pad_node->GetPaddings()[i];
+  }
   return reinterpret_cast<OpParameter *>(pad_param);
 }
 
@@ -612,13 +637,24 @@ OpParameter *PopulateActivationParameter(const mindspore::lite::PrimitiveC *prim
     return nullptr;
   }
   memset(act_param, 0, sizeof(ActivationParameter));
-  act_param->op_parameter_.type_ = primitive->Type();
   auto activation =
     reinterpret_cast<mindspore::lite::Activation *>(const_cast<mindspore::lite::PrimitiveC *>(primitive));
   act_param->type_ = static_cast<int>(activation->GetType());
   act_param->alpha_ = activation->GetAlpha();
-  act_param->min_val_ = activation->GetMinVal();
-  act_param->max_val_ = activation->GetMaxVal();
+  return reinterpret_cast<OpParameter *>(act_param);
+}
+
+OpParameter *PopulateActivationsGradParameter(const mindspore::lite::PrimitiveC *primitive) {
+  ActivationGradParameter *act_param = reinterpret_cast<ActivationGradParameter *>(malloc(sizeof(ActivationParameter)));
+  if (act_param == nullptr) {
+    MS_LOG(ERROR) << "malloc ActivationParameter failed.";
+    return nullptr;
+  }
+  memset(act_param, 0, sizeof(ActivationGradParameter));
+  auto activation =
+    reinterpret_cast<mindspore::lite::ActivationGrad *>(const_cast<mindspore::lite::PrimitiveC *>(primitive));
+  act_param->type_ = static_cast<int>(activation->GetType());
+  act_param->alpha_ = activation->GetAlpha();
   return reinterpret_cast<OpParameter *>(act_param);
 }
 
@@ -945,12 +981,26 @@ OpParameter *PopulateScaleParameter(const mindspore::lite::PrimitiveC *primitive
   scale_param->op_parameter_.type_ = primitive->Type();
   auto param = reinterpret_cast<mindspore::lite::Scale *>(const_cast<mindspore::lite::PrimitiveC *>(primitive));
   scale_param->axis_ = param->GetAxis();
-  scale_param->activation_type_ = param->GetActivationType();
   return reinterpret_cast<OpParameter *>(scale_param);
 }
 
 OpParameter *PopulateGatherParameter(const mindspore::lite::PrimitiveC *primitive) {
   auto gather_attr = reinterpret_cast<mindspore::lite::Gather *>(const_cast<mindspore::lite::PrimitiveC *>(primitive));
+  GatherParameter *gather_param = reinterpret_cast<GatherParameter *>(malloc(sizeof(GatherParameter)));
+  if (gather_param == nullptr) {
+    MS_LOG(ERROR) << "malloc GatherParameter failed.";
+    return nullptr;
+  }
+  memset(gather_param, 0, sizeof(GatherParameter));
+  gather_param->op_parameter_.type_ = primitive->Type();
+  gather_param->axis_ = gather_attr->GetAxis();
+  gather_param->batchDims_ = gather_attr->GetBatchDims();
+  return reinterpret_cast<OpParameter *>(gather_param);
+}
+
+OpParameter *PopulateGatherV2Parameter(const mindspore::lite::PrimitiveC *primitive) {
+  auto gather_attr =
+    reinterpret_cast<mindspore::lite::GatherV2 *>(const_cast<mindspore::lite::PrimitiveC *>(primitive));
   GatherParameter *gather_param = reinterpret_cast<GatherParameter *>(malloc(sizeof(GatherParameter)));
   if (gather_param == nullptr) {
     MS_LOG(ERROR) << "malloc GatherParameter failed.";
@@ -1495,6 +1545,18 @@ OpParameter *PopulateBiasAddParameter(const mindspore::lite::PrimitiveC *primiti
   return reinterpret_cast<OpParameter *>(arithmetic_param);
 }
 
+OpParameter *PopulateBiasAddGradParameter(const mindspore::lite::PrimitiveC *primitive) {
+  ArithmeticParameter *arithmetic_param = reinterpret_cast<ArithmeticParameter *>(malloc(sizeof(ArithmeticParameter)));
+  if (arithmetic_param == nullptr) {
+    MS_LOG(ERROR) << "malloc ArithmeticParameter failed.";
+    return nullptr;
+  }
+  memset(arithmetic_param, 0, sizeof(ArithmeticParameter));
+  arithmetic_param->op_parameter_.type_ = primitive->Type();
+
+  return reinterpret_cast<OpParameter *>(arithmetic_param);
+}
+
 OpParameter *PopulateEluParameter(const mindspore::lite::PrimitiveC *primitive) {
   EluParameter *elu_parameter = reinterpret_cast<EluParameter *>(malloc(sizeof(EluParameter)));
   if (elu_parameter == nullptr) {
@@ -1520,11 +1582,6 @@ OpParameter *PopulateL2NormParameter(const mindspore::lite::PrimitiveC *primitiv
   auto axis_vec = param->GetAxis();
   l2_norm_parameter->axis_num_ = axis_vec.size();
   l2_norm_parameter->axis_ = reinterpret_cast<int *>(malloc(axis_vec.size() * sizeof(int)));
-  if (l2_norm_parameter->axis_ == nullptr) {
-    MS_LOG(ERROR) << "malloc axis_ data failed";
-    free(l2_norm_parameter);
-    return nullptr;
-  }
   for (size_t i = 0; i < axis_vec.size(); i++) {
     l2_norm_parameter->axis_[i] = axis_vec[i];
   }
@@ -1588,25 +1645,52 @@ OpParameter *PopulateExpParameter(const mindspore::lite::PrimitiveC *primitive) 
   return reinterpret_cast<OpParameter *>(exp_parameter);
 }
 
-OpParameter *PopulateSkipGramParameter(const mindspore::lite::PrimitiveC *primitive) {
-  SkipGramParameter *skipGramParameter = reinterpret_cast<SkipGramParameter *>(malloc(sizeof(SkipGramParameter)));
-  if (skipGramParameter == nullptr) {
-    MS_LOG(ERROR) << "malloc SkipGramParameter failed.";
+OpParameter *PopulateBCEParameter(const mindspore::lite::PrimitiveC *primitive) {
+  int32_t *reduction = reinterpret_cast<int32_t *>(malloc(sizeof(int32_t)));
+  if (reduction == nullptr) {
+    MS_LOG(ERROR) << "malloc reduction failed.";
     return nullptr;
   }
-  memset(skipGramParameter, 0, sizeof(SkipGramParameter));
-  skipGramParameter->op_parameter_.type_ = primitive->Type();
-  auto param = reinterpret_cast<mindspore::lite::SkipGram *>(const_cast<mindspore::lite::PrimitiveC *>(primitive));
-  skipGramParameter->ngram_size = param->GetNgramSize();
-  skipGramParameter->max_skip_size = param->GetMaxSkipSize();
-  skipGramParameter->include_all_ngrams = param->GetIncludeAllNgrams();
-  return reinterpret_cast<OpParameter *>(skipGramParameter);
+  auto param =
+    reinterpret_cast<mindspore::lite::BinaryCrossEntropy *>(const_cast<mindspore::lite::PrimitiveC *>(primitive));
+  *reduction = param->GetReduction();
+  return reinterpret_cast<OpParameter *>(reduction);
+}
+
+OpParameter *PopulateBCEGradParameter(const mindspore::lite::PrimitiveC *primitive) {
+  int32_t *reduction = reinterpret_cast<int32_t *>(malloc(sizeof(int32_t)));
+  if (reduction == nullptr) {
+    MS_LOG(ERROR) << "malloc reduction failed.";
+    return nullptr;
+  }
+  auto param =
+    reinterpret_cast<mindspore::lite::BinaryCrossEntropyGrad *>(const_cast<mindspore::lite::PrimitiveC *>(primitive));
+  *reduction = param->GetReduction();
+  return reinterpret_cast<OpParameter *>(reduction);
+}
+
+OpParameter *PopulateEmptyParameter(const mindspore::lite::PrimitiveC *primitive) {
+  OpParameter *parameter = reinterpret_cast<OpParameter *>(malloc(sizeof(OpParameter)));
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "malloc OpParameter failed.";
+    return nullptr;
+  }
+  memset(parameter, 0, sizeof(OpParameter));
+  parameter->type_ = primitive->Type();
+  return parameter;
 }
 
 PopulateParameterRegistry::PopulateParameterRegistry() {
+  populate_parameter_funcs_[schema::PrimitiveType_BinaryCrossEntropyGrad] = PopulateBCEGradParameter;
+  populate_parameter_funcs_[schema::PrimitiveType_BinaryCrossEntropy] = PopulateBCEParameter;
+  populate_parameter_funcs_[schema::PrimitiveType_Assign] = PopulateEmptyParameter;
+  populate_parameter_funcs_[schema::PrimitiveType_OnesLike] = PopulateEmptyParameter;
+  populate_parameter_funcs_[schema::PrimitiveType_Adam] = PopulateEmptyParameter;
+  populate_parameter_funcs_[schema::PrimitiveType_UnsortedSegmentSum] = PopulateEmptyParameter;
   populate_parameter_funcs_[schema::PrimitiveType_SparseToDense] = PopulateSparseToDenseParameter;
   populate_parameter_funcs_[schema::PrimitiveType_SoftMax] = PopulateSoftmaxParameter;
   populate_parameter_funcs_[schema::PrimitiveType_Activation] = PopulateActivationParameter;
+  populate_parameter_funcs_[schema::PrimitiveType_ActivationGrad] = PopulateActivationsGradParameter;
   populate_parameter_funcs_[schema::PrimitiveType_Conv2D] = PopulateConvParameter;
   populate_parameter_funcs_[schema::PrimitiveType_Reduce] = PopulateReduceParameter;
   populate_parameter_funcs_[schema::PrimitiveType_Mean] = PopulateMeanParameter;
@@ -1640,6 +1724,7 @@ PopulateParameterRegistry::PopulateParameterRegistry() {
   populate_parameter_funcs_[schema::PrimitiveType_FloorMod] = PopulateArithmetic;
   populate_parameter_funcs_[schema::PrimitiveType_SquaredDifference] = PopulateArithmetic;
   populate_parameter_funcs_[schema::PrimitiveType_BiasAdd] = PopulateBiasAddParameter;
+  populate_parameter_funcs_[schema::PrimitiveType_BiasGrad] = PopulateBiasAddGradParameter;
   populate_parameter_funcs_[schema::PrimitiveType_Eltwise] = PopulateEltwiseParameter;
   populate_parameter_funcs_[schema::PrimitiveType_ExpandDims] = PopulateExpandDimsParameter;
   populate_parameter_funcs_[schema::PrimitiveType_Abs] = PopulateArithmeticSelf;
@@ -1669,6 +1754,7 @@ PopulateParameterRegistry::PopulateParameterRegistry() {
   populate_parameter_funcs_[schema::PrimitiveType_TopK] = PopulateTopKParameter;
   populate_parameter_funcs_[schema::PrimitiveType_Fill] = PopulateFillParameter;
   populate_parameter_funcs_[schema::PrimitiveType_Gather] = PopulateGatherParameter;
+  populate_parameter_funcs_[schema::PrimitiveType_GatherV2] = PopulateGatherV2Parameter;
   populate_parameter_funcs_[schema::PrimitiveType_GatherNd] = PopulateGatherNdParameter;
   populate_parameter_funcs_[schema::PrimitiveType_Slice] = PopulateSliceParameter;
   populate_parameter_funcs_[schema::PrimitiveType_BroadcastTo] = PopulateBroadcastToParameter;
@@ -1698,6 +1784,7 @@ PopulateParameterRegistry::PopulateParameterRegistry() {
   populate_parameter_funcs_[schema::PrimitiveType_Squeeze] = PopulateSqueezeParameter;
   populate_parameter_funcs_[schema::PrimitiveType_Split] = PopulateSplitParameter;
   populate_parameter_funcs_[schema::PrimitiveType_PReLU] = PopulatePReLUParameter;
+  populate_parameter_funcs_[schema::PrimitiveType_LeakyReLU] = PopulateLeakyReluParameter;
   populate_parameter_funcs_[schema::PrimitiveType_PriorBox] = PopulatePriorBoxParameter;
   populate_parameter_funcs_[schema::PrimitiveType_QuantDTypeCast] = PopulateQuantDTypeCastParameter;
   populate_parameter_funcs_[schema::PrimitiveType_Lstm] = PopulateLstmParameter;
@@ -1705,7 +1792,6 @@ PopulateParameterRegistry::PopulateParameterRegistry() {
   populate_parameter_funcs_[schema::PrimitiveType_Elu] = PopulateEluParameter;
   populate_parameter_funcs_[schema::PrimitiveType_L2Norm] = PopulateL2NormParameter;
   populate_parameter_funcs_[schema::PrimitiveType_DetectionPostProcess] = PopulateDetectionPostProcessParameter;
-  populate_parameter_funcs_[schema::PrimitiveType_SkipGram] = PopulateSkipGramParameter;
 }
 
 PopulateParameterRegistry *PopulateParameterRegistry::GetInstance() {

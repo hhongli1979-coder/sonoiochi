@@ -30,7 +30,7 @@
 
 #include "src/tensor.h"
 #include "include/errorcode.h"
-#include "src/common/log_adapter.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace lite {
@@ -39,8 +39,8 @@ constexpr uint32_t kDoubleNum = 2;
 constexpr uint32_t kMultiNum = 3;
 constexpr uint32_t kDimension_4d = 4;
 
-const std::set<int> kSupportDataType = {kNumberTypeBool,  kNumberTypeUInt8,   kNumberTypeInt8,
-                                        kNumberTypeInt32, kNumberTypeFloat32, kNumberTypeFloat16};
+const std::set<int> kSupportDataType = {kNumberTypeUInt8, kNumberTypeInt8, kNumberTypeInt32,
+                                        kNumberTypeFloat32, kNumberTypeFloat16};
 
 #ifdef PRIMITIVE_WRITEABLE
 using TensorPtr = std::shared_ptr<mindspore::tensor::Tensor>;
@@ -119,8 +119,7 @@ class PrimitiveC : public mindspore::Primitive {
   static std::shared_ptr<PrimitiveC> Create(const Primitive &prim, const std::vector<AnfNodePtr> &inputs,
                                             const schema::QuantType &quantType);
   void PopulaterQuantParam(const Primitive &prim, std::vector<std::vector<schema::QuantParamT>> *vecInputQuantParam,
-                           std::vector<std::vector<schema::QuantParamT>> *vecOutputQuantParam,
-                           const std::vector<AnfNodePtr> &inputs);
+                           std::vector<std::vector<schema::QuantParamT>> *vecOutputQuantParam);
   void CalQuantParam(const double &mean, const double &stdDev, float *mMin, float *mMax);
 
  protected:
@@ -169,7 +168,6 @@ class PrimitiveC {
     }
     auto ret = primc->UnPackSchemaPrimitive(primitive);
     if (ret != RET_OK) {
-      delete primc;
       MS_LOG(ERROR) << "UnPackSchemaPrimitive failed";
       return nullptr;
     }

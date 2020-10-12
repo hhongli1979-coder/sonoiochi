@@ -20,7 +20,7 @@
 #include <vector>
 #include <set>
 #include <cmath>
-
+#include "ir/dtype/type_id.h"
 #include "src/ops/primitive_c.h"
 
 namespace mindspore {
@@ -31,6 +31,7 @@ class Power : public PrimitiveC {
   MS_DECLARE_PARENT(Power, PrimitiveC);
   Power() = default;
   explicit Power(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
+  int UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) override;
   void SetPower(float power);
   void SetScale(float scale);
   void SetShift(float shift);

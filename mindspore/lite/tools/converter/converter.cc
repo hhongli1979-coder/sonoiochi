@@ -23,14 +23,14 @@
 #include "src/common/file_utils.h"
 #include "ir/func_graph.h"
 
-#include "src/common/log_adapter.h"
+#include "utils/log_adapter.h"
 #include "tools/common/storage.h"
 #include "parser/caffe/caffe_converter.h"
 #include "parser/tflite/tflite_converter.h"
 #include "parser/onnx/onnx_converter.h"
 #include "tools/anf_exporter/anf_exporter.h"
 #include "tools/anf_importer/import_from_protobuf.h"
-#include "proto/onnx.pb.h"
+#include "tools/converter/parser/onnx/onnx.pb.h"
 #include "tools/converter/quantizer/post_training_quantizer.h"
 #include "tools/converter/quantizer/quant_cast.h"
 #include "include/version.h"
@@ -65,8 +65,7 @@ MetaGraphT *Converter::Convert(const converter::Flags *flag) {
   FuncGraphPtr graph = nullptr;
   if (flag->fmk == converter::FmkType_MS) {
     MS_ASSERT(nullptr != modelImporter);
-    int status = modelImporter->Import(flag->quantType);
-    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
+    modelImporter->Import(flag->quantType);
     graph = modelImporter->GetResult();
   } else {
     MS_ASSERT(nullptr != modelParser);
@@ -95,9 +94,8 @@ MetaGraphT *Converter::Convert(const converter::Flags *flag) {
   transform->SetGraphDef(meta_graph);
   transform->CreateQuantizer(flag);
   auto status = transform->Transform(*flag);
-  if (status != RET_OK) {
+  if (status != 0) {
     MS_LOG(ERROR) << "Transform meta graph failed " << status;
-    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
     return nullptr;
   }
 
@@ -108,16 +106,15 @@ int RunConverter(int argc, const char **argv) {
   std::unique_ptr<converter::Flags> flags(new (std::nothrow) converter::Flags);
   if (flags == nullptr) {
     MS_LOG(ERROR) << "new flags error ";
-    std::cout << "NEW FLAGS ERROR:" << RET_MEMORY_FAILED << std::endl;
-    return RET_MEMORY_FAILED;
+    return RET_ERROR;
   }
   auto status = flags->Init(argc, argv);
-  if (status != RET_OK) {
-    if (status != RET_SUCCESS_EXIT) {
-      MS_LOG(ERROR) << "converter::Flags Init failed: " << status;
-      std::cout << "CONVERTER::FLAGS INIT FAILED:" << status << std::endl;
-    }
-    return status;
+  if (status == RET_SUCCESS_EXIT) {
+    return 0;
+  }
+  if (status != 0) {
+    MS_LOG(ERROR) << "converter::Flags Init failed: " << status;
+    return 1;
   }
   // Load graph
   std::string modelName = flags->modelFile.substr(flags->modelFile.find_last_of(DELIM_SLASH) + 1);
@@ -147,16 +144,12 @@ int RunConverter(int argc, const char **argv) {
     } break;
     default: {
       MS_LOG(ERROR) << "Unsupported fmkType: " << flags->fmk;
-      std::cout << "UNSUPPORTED FMKTYPE " << flags->fmk << ":" << RET_INPUT_PARAM_INVALID << std::endl;
-      return RET_INPUT_PARAM_INVALID;
+      return 1;
     }
   }
-  NoSupportOp::GetInstance()->PrintOps();
-  status = ReturnCode::GetSingleReturnCode()->GetReturnCode();
   if (fb_graph == nullptr) {
     MS_LOG(ERROR) << "Convert model return nullptr";
-    std::cout << "CONVERT RESULT FAILED:" << status << std::endl;
-    return status;
+    return 1;
   }
 
   //   save graph to file
@@ -164,15 +157,70 @@ int RunConverter(int argc, const char **argv) {
   fb_graph->version = Version();
   status = storage.Save(*fb_graph, flags->outputFile);
   if (status != 0) {
-    MS_LOG(ERROR) << "Save graph to file failed";
-    std::cout << "SAVE GRAPH FAILED:" << status << std::endl;
-    return status;
+    MS_LOG(ERROR) << "Save graph failed";
+    return 1;
   }
 
   delete fb_graph;
   MS_LOG(INFO) << "CONVERT RESULT: SUCCESS!";
-  std::cout << "CONVERT RESULT SUCCESS:" << status << std::endl;
-  return status;
+
+  return 0;
 }
+
+#if defined(_WIN32) || defined(_WIN64)
+int RunConverter(converter::Flags *flags) {
+  auto status = flags->Init();
+  if (status != RET_OK && status != RET_SUCCESS_EXIT) {
+    MS_LOG(ERROR) << "converter: Flags init failed: " << status;
+    return 1;
+  }
+  if (status == RET_SUCCESS_EXIT) {
+    return 0;
+  }
+  // Load graph
+  std::string modelName = flags->modelFile.substr(flags->modelFile.find_last_of(DELIM_SLASH) + 1);
+  MS_LOG(INFO) << "start reading model file";
+  MetaGraphT *fb_graph = nullptr;
+  switch (flags->fmk) {
+    case FmkType::FmkType_MS: {
+      auto graph = std::make_shared<FuncGraph>();
+      auto onnx_graph = AnfImporterFromProtobuf::ReadOnnxFromBinary(flags->modelFile);
+      MindsporeImporter mindsporeImporter(onnx_graph, graph);
+      fb_graph = mindsporeImporter.Convert(flags);
+      break;
+    }
+    case FmkType::FmkType_CAFFE: {
+      CaffeConverter caffeConverter;
+      fb_graph = caffeConverter.Convert(flags);
+    } break;
+    case FmkType::FmkType_TFLITE: {
+      TfliteConverter tfLiteConverter;
+      fb_graph = tfLiteConverter.Convert(flags);
+    } break;
+    case FmkType::FmkType_ONNX: {
+      OnnxConverter onnxConverter;
+      fb_graph = onnxConverter.Convert(flags);
+    } break;
+    default: {
+      MS_LOG(ERROR) << "Unsupported fmkType: " << flags->fmk;
+      return 1;
+    }
+  }
+  if (fb_graph == nullptr) {
+    MS_LOG(ERROR) << "Convert model return nullptr";
+    return 1;
+  }
+
+  //   save graph to file
+  Storage storage;
+  status = storage.Save(*fb_graph, flags->outputFile);
+  if (status != 0) {
+    MS_LOG(ERROR) << "Save graph failed";
+    return 1;
+  }
+  MS_LOG(INFO) << "CONVERT RESULT: SUCCESS!";
+  return 0;
+}
+#endif
 }  // namespace lite
 }  // namespace mindspore

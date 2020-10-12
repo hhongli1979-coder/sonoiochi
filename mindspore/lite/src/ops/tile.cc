@@ -42,9 +42,31 @@ int Tile::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &input
     return RET_ERROR;
   }
   if (this->primitive_->value.value == nullptr) {
-    this->primitive_->value.value = new (std::nothrow) schema::TileT();
-    if (this->primitive_->value.value == nullptr) {
+    auto attr = new (std::nothrow) schema::TileT();
+    if (attr == nullptr) {
       MS_LOG(ERROR) << "new primitiveT value failed";
+      return RET_ERROR;
+    }
+    if (prim.GetAttr("dims") == nullptr) {
+      MS_LOG(WARNING) << "get dims failed";
+      attr->dims = {1};
+    } else {
+      attr->dims = GetValue<std::vector<int>>(prim.GetAttr("dims"));
+    }
+    if (inputs[1]->isa<ValueNode>()) {
+      auto valueNode = inputs[1]->cast<ValueNodePtr>();
+      auto val = valueNode->value();
+      if (val->isa<ValueTuple>()) {
+        std::vector<int> multiples = GetValue<std::vector<int>>(val);
+        attr->multiples.assign(multiples.begin(), multiples.end());
+      } else {
+        int multiple = GetValue<int>(val);
+        attr->multiples = {multiple};
+      }
+    }
+    this->primitive_->value.value = attr;
+    if (this->primitive_->value.value == nullptr) {
+      MS_LOG(ERROR) << "primitive value is nullptr";
       return RET_ERROR;
     }
   }

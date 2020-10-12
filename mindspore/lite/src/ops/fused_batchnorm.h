@@ -14,12 +14,13 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_OPS_FUSED_BATCHNORM_H_
-#define MINDSPORE_LITE_SRC_OPS_FUSED_BATCHNORM_H_
+#ifndef LITE_MINDSPORE_LITE_C_OPS_FUSED_BATCH_NORM_H_
+#define LITE_MINDSPORE_LITE_C_OPS_FUSED_BATCH_NORM_H_
 
 #include <vector>
 #include <set>
 #include <cmath>
+#include "ir/dtype/type_id.h"
 #include "src/ops/primitive_c.h"
 
 namespace mindspore {
@@ -33,7 +34,6 @@ class FusedBatchNorm : public PrimitiveC {
   void SetEpsilon(float epsilon);
   void SetMomentum(float momentum);
   void SetSpatial(int spatial);
-  int UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) override;
 #else
   FusedBatchNorm() = default;
 
@@ -46,4 +46,4 @@ class FusedBatchNorm : public PrimitiveC {
 }  // namespace lite
 }  // namespace mindspore
 
-#endif  // MINDSPORE_LITE_SRC_OPS_FUSED_BATCHNORM_H_
+#endif  // LITE_MINDSPORE_LITE_C_OPS_FUSED_BATCH_NORM_H_

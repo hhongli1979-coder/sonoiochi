@@ -37,9 +37,16 @@ int AddN::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &input
     return RET_ERROR;
   }
   if (this->primitive_->value.value == nullptr) {
-    this->primitive_->value.value = new (std::nothrow) schema::AddNT();
-    if (this->primitive_->value.value == nullptr) {
+    auto attr = new (std::nothrow) schema::AddNT();
+    if (attr == nullptr) {
       MS_LOG(ERROR) << "new primitiveT value failed";
+      return RET_ERROR;
+    }
+    auto elem = GetValue<Int32ImmPtr>(prim.GetAttr("n"));
+    attr->N = elem->value();
+    this->primitive_->value.value = attr;
+    if (this->primitive_->value.value == nullptr) {
+      MS_LOG(ERROR) << "primitive value is nullptr";
       return RET_ERROR;
     }
   }

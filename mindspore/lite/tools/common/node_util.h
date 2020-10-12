@@ -19,10 +19,9 @@
 
 #include <memory>
 #include <vector>
-#include <unordered_map>
 #include "schema/inner/model_generated.h"
 #include "src/common/common.h"
-#include "src/common/log_adapter.h"
+#include "utils/log_adapter.h"
 #include "include/errorcode.h"
 #include "securec/include/securec.h"
 
@@ -30,8 +29,6 @@ namespace mindspore {
 namespace lite {
 using STATUS = int;
 STATUS BroadCastQuantParam(schema::MetaGraphT *graphT, const std::unique_ptr<schema::CNodeT> &node);
-
-std::unordered_map<int, int> GetNc2NhAxisMap();
 
 std::vector<schema::PrimitiveType> GetInsertOpList();
 
@@ -45,7 +42,7 @@ std::vector<schema::PrimitiveType> Getfp32FullOpList();
 
 std::vector<schema::PrimitiveType> GetUint8NhwcOpList();
 
-std::vector<schema::PrimitiveType> GetInt8OpList();
+std::vector<schema::PrimitiveType> GetUint8OpList();
 
 class NodeUtils {
  public:

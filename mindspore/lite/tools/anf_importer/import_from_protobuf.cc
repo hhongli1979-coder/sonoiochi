@@ -34,8 +34,8 @@
 #include "securec/include/securec.h"
 #include "src/tensor.h"
 #include "src/param_value_lite.h"
-#include "proto/onnx.pb.h"
-#include "src/common/log_adapter.h"
+#include "tools/converter/parser/onnx/onnx.pb.h"
+#include "utils/log_adapter.h"
 #include "tools/common/protobuf_utils.h"
 
 using string = std::string;
@@ -201,25 +201,23 @@ PARSE_ONNXATTR_IN_SCALAR_FORM(int32, bool)
 PARSE_ONNXATTR_IN_SCALAR_FORM(int64, int64)
 PARSE_ONNXATTR_IN_SCALAR_FORM(uint64, uint64)
 
-int AnfImporterFromProtobuf::BuildParameterForFuncGraph(const ParameterPtr &node,
-                                                        const onnx::ValueInfoProto &value_proto) {
-  if (node == nullptr) {
-    return RET_NULL_PTR;
-  }
+bool AnfImporterFromProtobuf::BuildParameterForFuncGraph(const ParameterPtr &node,
+                                                         const onnx::ValueInfoProto &value_proto) {
+  MS_EXCEPTION_IF_NULL(node);
   if (!value_proto.has_type() || !value_proto.has_name()) {
     MS_LOG(ERROR) << "onnx ValueInfoProto has no type or name! ";
-    return RET_PARAM_INVALID;
+    return false;
   }
   node->set_name(value_proto.name());
   const auto &type_proto = value_proto.type();
   if (!type_proto.has_tensor_type()) {
     MS_LOG(ERROR) << "onnx TypeProto has no tesor_type! ";
-    return RET_PARAM_INVALID;
+    return false;
   }
   const onnx::TypeProto_Tensor &tensor_typeproto = type_proto.tensor_type();
   if (!tensor_typeproto.has_elem_type() || !tensor_typeproto.has_shape()) {
     MS_LOG(ERROR) << "onnx TypeProto_Tensor has no elem_type or shape! ";
-    return RET_INPUT_TENSOR_ERROR;
+    return false;
   }
   const onnx::TensorShapeProto &tensor_shape = tensor_typeproto.shape();
   std::vector<int> shape;
@@ -229,7 +227,7 @@ int AnfImporterFromProtobuf::BuildParameterForFuncGraph(const ParameterPtr &node
 
   if (kDefaultValueSwitchMap.find(tensor_typeproto.elem_type()) == kDefaultValueSwitchMap.end()) {
     MS_LOG(ERROR) << "onnx TypeProto_Tensor  elem_type is not support yet!";
-    return RET_PARAM_INVALID;
+    return false;
   }
 
   auto type_ptr = TypeIdToType(kDefaultValueSwitchMap[tensor_typeproto.elem_type()]);
@@ -238,29 +236,23 @@ int AnfImporterFromProtobuf::BuildParameterForFuncGraph(const ParameterPtr &node
 
   if (default_para_map_.find(value_proto.name()) != default_para_map_.end()) {
     Tensor *tensor_info = new Tensor(kDefaultValueSwitchMap[tensor_typeproto.elem_type()], shape);
-    if (tensor_info == nullptr) {
-      return RET_MEMORY_FAILED;
-    }
+    MS_EXCEPTION_IF_NULL(tensor_info);
     tensor_info->MallocData();
     const onnx::TensorProto initialize_proto = default_para_map_[value_proto.name()];
     std::string initial_data = initialize_proto.raw_data();
     auto *tensor_data_buf = reinterpret_cast<uint8_t *>(tensor_info->MutableData());
-    if (tensor_data_buf == nullptr) {
-      return RET_MEMORY_FAILED;
-    }
+    MS_EXCEPTION_IF_NULL(tensor_data_buf);
     tensor_info->SetData(nullptr);
     auto ret = memcpy_s(tensor_data_buf, tensor_info->Size(), initial_data.data(), initial_data.size());
     if (EOK != ret) {
       MS_LOG(ERROR) << "memcpy_s error";
       delete tensor_data_buf;
       delete tensor_info;
-      return RET_MEMORY_FAILED;
+      return false;
     }
 
     ParamValueLitePtr param_value = std::make_shared<ParamValueLite>();
-    if (param_value == nullptr) {
-      return RET_NULL_PTR;
-    }
+    MS_EXCEPTION_IF_NULL(param_value);
     param_value->set_tensor_addr(tensor_data_buf);
     param_value->set_tensor_size(tensor_info->Size());
     param_value->set_tensor_type(tensor_info->data_type());
@@ -269,43 +261,37 @@ int AnfImporterFromProtobuf::BuildParameterForFuncGraph(const ParameterPtr &node
     delete tensor_info;
   }
   anfnode_build_map_[value_proto.name()] = node;
-  return RET_OK;
+  return true;
 }
 
-int AnfImporterFromProtobuf::ImportParametersForGraph(const FuncGraphPtr &outputFuncGraph,
-                                                      const onnx::GraphProto &importProto) {
-  if (outputFuncGraph == nullptr) {
-    return RET_NULL_PTR;
-  }
+bool AnfImporterFromProtobuf::ImportParametersForGraph(const FuncGraphPtr &outputFuncGraph,
+                                                       const onnx::GraphProto &importProto) {
+  MS_EXCEPTION_IF_NULL(outputFuncGraph);
   MS_LOG(INFO) << "Parameters had default paramerer size is: " << importProto.initializer_size();
 
   for (int i = 0; i < importProto.initializer_size(); ++i) {
     const onnx::TensorProto &initializer_proto = importProto.initializer(i);
     if (!initializer_proto.has_name()) {
       MS_LOG(ERROR) << "initializer vector of onnx GraphProto has no name at index: " << i;
-      return RET_PARAM_INVALID;
+      return false;
     }
     default_para_map_[initializer_proto.name()] = initializer_proto;
   }
 
-  int status = RET_OK;
   MS_LOG(INFO) << "all parameters size: " << importProto.input_size();
   for (int i = 0; i < importProto.input_size(); ++i) {
     const onnx::ValueInfoProto &input_proto = importProto.input(i);
-    status = BuildParameterForFuncGraph(outputFuncGraph->add_parameter(), input_proto);
-    if (status != RET_OK) {
+    if (!BuildParameterForFuncGraph(outputFuncGraph->add_parameter(), input_proto)) {
       MS_LOG(ERROR) << "Build parameter for funcgraph fail at index: " << i;
-      break;
+      return false;
     }
   }
-  return status;
+  return true;
 }
 
 bool AnfImporterFromProtobuf::ObtainCNodeAttrInTypeForm(const PrimitivePtr &prim, const std::string &attr_name,
                                                         const onnx::TensorProto &attr_tensor) {
-  if (prim == nullptr) {
-    return false;
-  }
+  MS_EXCEPTION_IF_NULL(prim);
   const int attr_tensor_type = attr_tensor.data_type();
   if (kDefaultValueSwitchMap.find(attr_tensor_type) == kDefaultValueSwitchMap.end()) {
     MS_LOG(ERROR) << "Obtain attr in type-form has not support input type:" << attr_tensor_type;
@@ -348,9 +334,7 @@ ValuePtr AnfImporterFromProtobuf::ObtainCNodeAttrInScalarForm(const onnx::Tensor
 
 bool AnfImporterFromProtobuf::ObtainCNodeAttrInTensorForm(const PrimitivePtr &prim, const std::string &attr_name,
                                                           const onnx::TensorProto &attr_tensor) {
-  if (prim == nullptr) {
-    return false;
-  }
+  MS_EXCEPTION_IF_NULL(prim);
   const int attr_tensor_type = attr_tensor.data_type();
   const std::string &tensor_buf = attr_tensor.raw_data();
   std::vector<int> shape;
@@ -385,9 +369,7 @@ bool AnfImporterFromProtobuf::ObtainCNodeAttrInTensorForm(const PrimitivePtr &pr
 }
 
 bool AnfImporterFromProtobuf::GetAttrValueForCNode(const PrimitivePtr &prim, const onnx::AttributeProto &attr_proto) {
-  if (prim == nullptr) {
-    return false;
-  }
+  MS_EXCEPTION_IF_NULL(prim);
   const std::string &attr_name = attr_proto.name();
   if (!attr_proto.has_ref_attr_name()) {
     MS_LOG(ERROR) << "CNode parse attr type has no ref_attr_name";
@@ -451,9 +433,7 @@ bool AnfImporterFromProtobuf::ObtainValueNodeInTensorForm(const std::string &val
     return false;
   }
   auto new_value_node = NewValueNode(MakeValue(tensor_info));
-  if (new_value_node == nullptr) {
-    return false;
-  }
+  MS_EXCEPTION_IF_NULL(new_value_node);
   auto type_ptr = TypeIdToType(kDefaultValueSwitchMap[attr_tensor_type]);
   auto abstract_tensor = std::make_shared<abstract::AbstractTensor>(type_ptr, shape);
   new_value_node->set_abstract(abstract_tensor);
@@ -557,11 +537,7 @@ std::unordered_map<std::string, abstract::AbstractTensorPtr> AnfImporterFromProt
 CNodePtr AnfImporterFromProtobuf::BuildCNodeForFuncGraph(const FuncGraphPtr &outputFuncGraph,
                                                          const onnx::NodeProto &node_proto,
                                                          const schema::QuantType &quantType) {
-  static bool interrupt = false;
-  if (outputFuncGraph == nullptr) {
-    MS_LOG(ERROR) << "output funcgraph is nullptr";
-    return nullptr;
-  }
+  MS_EXCEPTION_IF_NULL(outputFuncGraph);
   if (!node_proto.has_op_type()) {
     MS_LOG(ERROR) << "Get CNode op_type failed!";
     return nullptr;
@@ -570,10 +546,7 @@ CNodePtr AnfImporterFromProtobuf::BuildCNodeForFuncGraph(const FuncGraphPtr &out
   const std::string &fullname_with_scope = node_proto.domain();
   const std::string &node_type = node_proto.op_type();
   PrimitivePtr prim = std::make_shared<mindspore::Primitive>(node_type);
-  if (prim == nullptr) {
-    MS_LOG(ERROR) << "new primitive failed";
-    return nullptr;
-  }
+  MS_EXCEPTION_IF_NULL(prim);
   prim->set_instance_name(node_type);
   std::unordered_map<std::string, abstract::AbstractTensorPtr> kv;
   string shape_ref_attr_name;
@@ -595,30 +568,19 @@ CNodePtr AnfImporterFromProtobuf::BuildCNodeForFuncGraph(const FuncGraphPtr &out
   for (int i = 0; i < node_proto.input_size(); ++i) {
     const std::string &input_name = node_proto.input(i);
     if (anfnode_build_map_.find(input_name) == anfnode_build_map_.end()) {
-      if (!interrupt) {
-        MS_LOG(ERROR) << node_name << " input " << i << input_name << "can't find in nodes have parsed";
-        interrupt = true;
-      }
-      inputs.push_back(nullptr);
-    } else {
-      inputs.push_back(anfnode_build_map_[input_name]);
+      MS_LOG(ERROR) << node_name << " input " << i << input_name << "can't find in nodes have parsed";
+      return nullptr;
     }
+    inputs.push_back(anfnode_build_map_[input_name]);
   }
   auto primitivec_ptr = PrimitiveC::Create(*prim, inputs, quantType);
-  if (primitivec_ptr == nullptr || interrupt) {
-    interrupt = true;
-    if (primitivec_ptr == nullptr) {
-      NoSupportOp::GetInstance()->InsertOp(prim->name());
-    }
+  if (primitivec_ptr == nullptr) {
+    MS_LOG(ERROR) << "Create PrimitiveC return nullptr, " << prim->name();
     return nullptr;
   }
   inputs.insert(inputs.begin(), NewValueNode(primitivec_ptr));
   CNodePtr cnode_ptr = outputFuncGraph->NewCNode(inputs);
-  if (cnode_ptr == nullptr) {
-    interrupt = true;
-    MS_LOG(ERROR) << "funcgraph new cnode failed";
-    return nullptr;
-  }
+  MS_EXCEPTION_IF_NULL(cnode_ptr);
   if (0 == kv.size()) {
     AbstractBasePtrList elem;
     for (size_t index = 1; index < cnode_ptr->inputs().size(); ++index) {
@@ -640,10 +602,8 @@ CNodePtr AnfImporterFromProtobuf::BuildCNodeForFuncGraph(const FuncGraphPtr &out
 
 bool AnfImporterFromProtobuf::BuildReturnForFuncGraph(const FuncGraphPtr &outputFuncGraph,
                                                       const onnx::GraphProto &importProto, const CNodePtr &cnode_ptr) {
-  if (outputFuncGraph == nullptr || cnode_ptr == nullptr) {
-    MS_LOG(ERROR) << "output funcgraph or cnode is nullptr";
-    return false;
-  }
+  MS_EXCEPTION_IF_NULL(outputFuncGraph);
+  MS_EXCEPTION_IF_NULL(cnode_ptr);
   std::vector<AnfNodePtr> inputs;
   if (importProto.output_size() > 1) {
     inputs.clear();
@@ -671,10 +631,7 @@ bool AnfImporterFromProtobuf::BuildReturnForFuncGraph(const FuncGraphPtr &output
     inputs.push_back(NewValueNode(primitive_return_value_ptr));
     inputs.push_back(maketuple_ptr);
     auto return_node = outputFuncGraph->NewCNode(inputs);
-    if (return_node == nullptr) {
-      MS_LOG(ERROR) << "funcgraph new cnode failed";
-      return false;
-    }
+    MS_EXCEPTION_IF_NULL(return_node);
     outputFuncGraph->set_return(return_node);
     MS_LOG(INFO) << "Construct funcgraph finined, all success.";
   } else {
@@ -697,10 +654,7 @@ bool AnfImporterFromProtobuf::BuildReturnForFuncGraph(const FuncGraphPtr &output
     inputs.push_back(NewValueNode(primitiveTReturnValuePtr));
     inputs.push_back(cnode_ptr);
     auto return_node = outputFuncGraph->NewCNode(inputs);
-    if (return_node == nullptr) {
-      MS_LOG(ERROR) << "funcgraph new cnode failed";
-      return false;
-    }
+    MS_EXCEPTION_IF_NULL(return_node);
     return_node->set_abstract(abstract_tensor);
     outputFuncGraph->set_return(return_node);
     MS_LOG(INFO) << "Construct funcgraph finined, all success!";
@@ -708,105 +662,82 @@ bool AnfImporterFromProtobuf::BuildReturnForFuncGraph(const FuncGraphPtr &output
   return true;
 }
 
-int AnfImporterFromProtobuf::ImportNodesForGraph(const FuncGraphPtr &outputFuncGraph,
-                                                 const onnx::GraphProto &importProto,
-                                                 const schema::QuantType &quantType) {
-  if (outputFuncGraph == nullptr) {
-    MS_LOG(ERROR) << "funcgraph is nullptr";
-    return RET_NULL_PTR;
-  }
+bool AnfImporterFromProtobuf::ImportNodesForGraph(const FuncGraphPtr &outputFuncGraph,
+                                                  const onnx::GraphProto &importProto,
+                                                  const schema::QuantType &quantType) {
+  MS_EXCEPTION_IF_NULL(outputFuncGraph);
   MS_LOG(INFO) << "The CNdoe size : " << importProto.node_size();
   CNodePtr cnode_ptr = nullptr;
-  int status = RET_OK;
-  NoSupportOp::GetInstance()->SetFmkType("MINDIR");
   for (int i = 0; i < importProto.node_size(); ++i) {
     const onnx::NodeProto &node_proto = importProto.node(i);
     const std::string &node_type = node_proto.op_type();
     if (node_type == kConstantValueNode) {
-      if (status == RET_OK && !BuildValueNodeForFuncGraph(node_proto)) {
+      if (!BuildValueNodeForFuncGraph(node_proto)) {
         MS_LOG(ERROR) << "Build ValueNode for funcgraph fail at index: : " << i;
-        status = RET_ERROR;
+        return false;
       }
       continue;
     }
     cnode_ptr = BuildCNodeForFuncGraph(outputFuncGraph, node_proto, quantType);
     if (cnode_ptr == nullptr) {
       MS_LOG(ERROR) << "Build CNode for funcgraph fail at index: : " << i;
-      status = (status == RET_OK ? RET_NULL_PTR : status);
+      return false;
     }
   }
-  if (status != RET_OK) {
-    return status;
-  }
-  if (!BuildReturnForFuncGraph(outputFuncGraph, importProto, cnode_ptr)) {
-    MS_LOG(ERROR) << "Build ReturnNode for funcgraph failed";
-    status = RET_ERROR;
-  }
-  return status;
+
+  BuildReturnForFuncGraph(outputFuncGraph, importProto, cnode_ptr);
+  return true;
 }
 
-int AnfImporterFromProtobuf::BuildFuncGraph(const FuncGraphPtr &outputFuncGraph, const onnx::GraphProto &importProto,
-                                            const schema::QuantType &quantType) {
-  if (outputFuncGraph == nullptr) {
-    MS_LOG(ERROR) << "fundgraph is nullptr";
-    return RET_NULL_PTR;
-  }
+bool AnfImporterFromProtobuf::BuildFuncGraph(const FuncGraphPtr &outputFuncGraph, const onnx::GraphProto &importProto,
+                                             const schema::QuantType &quantType) {
+  MS_EXCEPTION_IF_NULL(outputFuncGraph);
   GraphDebugInfoPtr debug_info_ptr = outputFuncGraph->debug_info();
-  if (debug_info_ptr == nullptr) {
-    MS_LOG(ERROR) << "funcgraph's debug info is nullptr";
-    return RET_NULL_PTR;
-  }
+  MS_EXCEPTION_IF_NULL(debug_info_ptr);
   if (importProto.has_name()) {
     debug_info_ptr->set_name(importProto.name());
   } else {
-    MS_LOG(INFO) << "FuncGraph under converting has not name!";
+    MS_LOG(ERROR) << "FuncGraph under converting has not name!";
   }
 
-  auto status = ImportParametersForGraph(outputFuncGraph, importProto);
-  if (status != RET_OK) {
-    return status;
+  if (!ImportParametersForGraph(outputFuncGraph, importProto)) {
+    return false;
   }
   return ImportNodesForGraph(outputFuncGraph, importProto, quantType);
 }
 
-int AnfImporterFromProtobuf::ParseModelConfigureInfo(const onnx::ModelProto &model_proto) {
+bool AnfImporterFromProtobuf::ParseModelConfigureInfo(const onnx::ModelProto &model_proto) {
   if (!model_proto.has_producer_name()) {
     MS_LOG(ERROR) << "Parse model producer name from pb file failed!";
-    return RET_GRAPH_FILE_ERR;
+    return false;
   }
   producer_name_ = model_proto.producer_name();
 
   if (!model_proto.has_model_version()) {
     MS_LOG(ERROR) << "Parse model producer version from pb file failed!";
-    return RET_GRAPH_FILE_ERR;
+    return false;
   }
   model_version_ = model_proto.model_version();
 
   if (!model_proto.has_ir_version()) {
     MS_LOG(ERROR) << "Parse model version from pb file failed!";
-    return RET_GRAPH_FILE_ERR;
+    return false;
   }
   ir_version_ = model_proto.ir_version();
-  return RET_OK;
+  return true;
 }
 
 int AnfImporterFromProtobuf::Import(const schema::QuantType &quantType) {
   FuncGraphPtr dstGraph = std::make_shared<mindspore::FuncGraph>();
-  if (dstGraph == nullptr) {
-    MS_LOG(ERROR) << "funcgraph is nullptr";
-    return RET_NULL_PTR;
-  }
-  int status = ParseModelConfigureInfo(*onnx_model_);
-  if (status != RET_OK) {
+  MS_EXCEPTION_IF_NULL(dstGraph);
+  if (!ParseModelConfigureInfo(*onnx_model_)) {
     MS_LOG(ERROR) << "Parse configuration info for pb file failed!";
-    return status;
   }
   const onnx::GraphProto &graphBuild = onnx_model_->graph();
-  status = BuildFuncGraph(dstGraph, graphBuild, quantType);
-  if (status != RET_OK) {
+  if (!BuildFuncGraph(dstGraph, graphBuild, quantType)) {
     MS_LOG(ERROR) << "Build funcgraph failed!";
     func_graph_ = nullptr;
-    return status;
+    return RET_ERROR;
   }
   func_graph_ = dstGraph;
   MS_LOG(INFO) << "Parse pb to build FuncGraph Success!";

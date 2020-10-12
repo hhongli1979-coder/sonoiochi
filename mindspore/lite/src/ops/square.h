@@ -19,7 +19,7 @@
 #include <vector>
 #include <set>
 #include <cmath>
-
+#include "ir/dtype/type_id.h"
 #include "src/ops/arithmetic_self.h"
 
 namespace mindspore {
@@ -30,11 +30,13 @@ class Square : public ArithmeticSelf {
   MS_DECLARE_PARENT(Square, ArithmeticSelf);
   Square() = default;
   explicit Square(schema::PrimitiveT *primitive) : ArithmeticSelf(primitive) {}
+  int UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs);
 #else
   Square() = default;
 
   int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
 #endif
+  int InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outputs_) override;
 };
 }  // namespace lite
 }  // namespace mindspore

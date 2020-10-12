@@ -15,12 +15,5 @@
  */
 
 #include "tools/converter/converter.h"
-namespace mindspore {
-extern "C" {
-extern void common_log_init();
-}
-}  // namespace mindspore
-int main(int argc, const char **argv) {
-  mindspore::common_log_init();
-  return mindspore::lite::RunConverter(argc, argv);
-}
+
+int main(int argc, const char **argv) { return mindspore::lite::RunConverter(argc, argv); }

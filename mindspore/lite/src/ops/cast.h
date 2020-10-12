@@ -20,6 +20,7 @@
 #include <vector>
 #include <set>
 #include <cmath>
+#include "ir/dtype/type_id.h"
 #include "src/ops/primitive_c.h"
 
 namespace mindspore {
@@ -30,9 +31,9 @@ class Cast : public PrimitiveC {
   MS_DECLARE_PARENT(Cast, PrimitiveC);
   Cast() = default;
   explicit Cast(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
+  int UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) override;
   void SetSrcT(int src_t);
   void SetDstT(int dst_t);
-  int UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs);
 #else
   Cast() = default;
 

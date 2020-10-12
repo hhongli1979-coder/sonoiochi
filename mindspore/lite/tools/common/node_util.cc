@@ -18,7 +18,7 @@
 #include <memory>
 #include <vector>
 #include "src/common/common.h"
-#include "src/common/log_adapter.h"
+#include "utils/log_adapter.h"
 #include "tools/common/graph_util.h"
 #include "tools/common/tensor_util.h"
 
@@ -31,9 +31,6 @@ static const std::vector<schema::PrimitiveType> nhwcOpList = {
   schema::PrimitiveType_PoolingGrad,
   schema::PrimitiveType_BiasGrad,
   schema::PrimitiveType_BNGrad,
-  schema::PrimitiveType_ActivationGrad,
-  schema::PrimitiveType_ApplyMomentum,
-
 #endif
   schema::PrimitiveType_Conv2D,
   schema::PrimitiveType_DeConv2D,
@@ -54,7 +51,7 @@ static const std::vector<schema::PrimitiveType> nhwcOpDualInputList = {
 
 static const std::vector<schema::PrimitiveType> nhwcOpAllInputList = {
 #ifdef SUPPORT_TRAIN
-  schema::PrimitiveType_PoolingGrad, schema::PrimitiveType_ActivationGrad
+  schema::PrimitiveType_PoolingGrad
 #endif
 };
 
@@ -65,31 +62,24 @@ static const std::vector<schema::PrimitiveType> fp32FullOpList = {
 static const std::vector<schema::PrimitiveType> int8NeedNhwcOpList = {};
 
 static const std::vector<schema::PrimitiveType> int8OpList = {
-  schema::PrimitiveType_Nchw2Nhwc,    schema::PrimitiveType_Nhwc2Nchw,
-  schema::PrimitiveType_Conv2D,       schema::PrimitiveType_DepthwiseConv2D,
-  schema::PrimitiveType_Add,          schema::PrimitiveType_Pooling,
-  schema::PrimitiveType_Concat,       schema::PrimitiveType_SoftMax,
-  schema::PrimitiveType_Reshape,      schema::PrimitiveType_Activation,
-  schema::PrimitiveType_Resize,       schema::PrimitiveType_FullConnection,
-  schema::PrimitiveType_ArgMax,       schema::PrimitiveType_ArgMin,
-  schema::PrimitiveType_BatchNorm,    schema::PrimitiveType_FusedBatchNorm,
-  schema::PrimitiveType_BiasAdd,      schema::PrimitiveType_Div,
-  schema::PrimitiveType_Mul,          schema::PrimitiveType_Slice,
-  schema::PrimitiveType_SoftMax,      schema::PrimitiveType_Split,
-  schema::PrimitiveType_Squeeze,      schema::PrimitiveType_Sub,
-  schema::PrimitiveType_StridedSlice, schema::PrimitiveType_TopK,
-  schema::PrimitiveType_Unsqueeze,    schema::PrimitiveType_MatMul,
-  schema::PrimitiveType_Pad,          schema::PrimitiveType_DeConv2D,
-  schema::PrimitiveType_Scale};
+  schema::PrimitiveType_Nchw2Nhwc, schema::PrimitiveType_Nhwc2Nchw,
+  schema::PrimitiveType_Conv2D,    schema::PrimitiveType_DepthwiseConv2D,
+  schema::PrimitiveType_Add,       schema::PrimitiveType_Pooling,
+  schema::PrimitiveType_Concat,    schema::PrimitiveType_SoftMax,
+  schema::PrimitiveType_Reshape,   schema::PrimitiveType_Activation,
+  schema::PrimitiveType_Resize,    schema::PrimitiveType_FullConnection,
+  schema::PrimitiveType_ArgMax,    schema::PrimitiveType_ArgMin,
+  schema::PrimitiveType_BatchNorm, schema::PrimitiveType_FusedBatchNorm,
+  schema::PrimitiveType_BiasAdd,   schema::PrimitiveType_Div,
+  schema::PrimitiveType_Mul,       schema::PrimitiveType_Slice,
+  schema::PrimitiveType_SoftMax,   schema::PrimitiveType_Split,
+  schema::PrimitiveType_Squeeze,   schema::PrimitiveType_Sub,
+  schema::PrimitiveType_TopK,      schema::PrimitiveType_Unsqueeze,
+  schema::PrimitiveType_MatMul};
 
 static const std::vector<schema::PrimitiveType> needInsertOpList = {
-  schema::PrimitiveType_Eltwise, schema::PrimitiveType_Activation,   schema::PrimitiveType_Concat,
-  schema::PrimitiveType_Power,   schema::PrimitiveType_StridedSlice, schema::PrimitiveType_Add,
-  schema::PrimitiveType_Split,   schema::PrimitiveType_Slice,        schema::PrimitiveType_Crop};
-
-static const std::unordered_map<int, int> nc2NhAxisMap = {{0, 0}, {1, -1}, {2, 1}, {3, 2}};
-
-std::unordered_map<int, int> GetNc2NhAxisMap() { return nc2NhAxisMap; }
+  schema::PrimitiveType_Eltwise, schema::PrimitiveType_Activation, schema::PrimitiveType_Concat,
+  schema::PrimitiveType_Power};
 
 std::vector<schema::PrimitiveType> GetInsertOpList() { return needInsertOpList; }
 
@@ -103,7 +93,7 @@ std::vector<schema::PrimitiveType> GetNhwcAllInputOpList() { return nhwcOpAllInp
 
 std::vector<schema::PrimitiveType> GetUint8NhwcOpList() { return int8NeedNhwcOpList; }
 
-std::vector<schema::PrimitiveType> GetInt8OpList() { return int8OpList; }
+std::vector<schema::PrimitiveType> GetUint8OpList() { return int8OpList; }
 
 STATUS NodeUtils::ConvertDims(mindspore::schema::Format src_format, const std::vector<int32_t> &src_dims,
                               mindspore::schema::Format dst_format, std::vector<int32_t> *dst_dims) {

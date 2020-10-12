@@ -17,15 +17,18 @@
 #include "src/lite_session.h"
 #include <vector>
 #include <utility>
-#include "src/runtime/runtime_api.h"
 #include "include/errorcode.h"
-#include "src/common/log_adapter.h"
+#include "utils/log_adapter.h"
 #include "src/scheduler.h"
+#include "src/runtime/runtime_api.h"
 #include "src/runtime/allocator.h"
 #include "src/executor.h"
 #include "src/common/utils.h"
 #include "src/common/graph_util.h"
 #include "src/kernel_registry.h"
+#if SUPPORT_GPU
+#include "src/runtime/opencl/opencl_runtime.h"
+#endif
 
 namespace mindspore {
 namespace lite {
@@ -47,8 +50,6 @@ static bool WeightTensorNeedCopy(const lite::Model *model, const uint32_t tensor
     return IsContain(packed_op, static_cast<schema::PrimitiveType>(node->primitive_->Type()));
   });
 }
-
-LiteSession::LiteSession() { this->is_running_.store(false); }
 
 int LiteSession::ConvertTensors(const lite::Model *model) {
   MS_ASSERT(model != nullptr);
@@ -88,7 +89,6 @@ int LiteSession::ConvertTensors(const lite::Model *model) {
         auto dst_data = dstTensor->MutableData();
         if (dst_data == nullptr) {
           MS_LOG(ERROR) << "MutableData from " << i << "th tensor is nullptr";
-          delete dstTensor;
           return RET_ERROR;
         }
         memcpy(dst_data, srcTensor->data()->data(), dstTensor->Size());
@@ -103,8 +103,6 @@ int LiteSession::ConvertTensors(const lite::Model *model) {
         QuantArg quant_arg{};
         quant_arg.scale = quant_params->Get(j)->scale();
         quant_arg.zeroPoint = quant_params->Get(j)->zeroPoint();
-        quant_arg.var_corr = quant_params->Get(j)->var_corr();
-        quant_arg.mean_corr = quant_params->Get(j)->mean_corr();
         dstTensor->AddQuantParam(quant_arg);
       }
     }
@@ -249,22 +247,15 @@ void LiteSession::InitGraphInOutTensors(const lite::Model *model) {
 }
 
 int LiteSession::CompileGraph(Model *model) {
-  bool expected = false;
-  if (!is_running_.compare_exchange_strong(expected, true)) {
-    MS_LOG(ERROR) << "Not support multi-threading";
-    return RET_ERROR;
-  }
   // model.MetaGraph ==> kernels
   if (model == nullptr) {
     MS_LOG(ERROR) << "The input model is nullptr.";
-    is_running_.store(false);
     return RET_PARAM_INVALID;
   }
 
   auto ret = ConvertTensors(model);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ConvertTensors failed: " << ret;
-    is_running_.store(false);
     return ret;
   }
 
@@ -275,104 +266,72 @@ int LiteSession::CompileGraph(Model *model) {
   ret = scheduler.Schedule(model, &tensors_, &kernels_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Schedule kernels failed: " << ret;
-    is_running_.store(false);
     return ret;
   }
-  ret = executor->Prepare(this->kernels_);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Prepare kernels failed: " << ret;
-    is_running_.store(false);
-    return ret;
-  }
-  is_running_.store(false);
+
+  executor->Prepare(this->kernels_);
+#ifndef SUPPORT_TRAIN
+  model->Free();
+#endif
   return RET_OK;
 }
 
 std::vector<mindspore::tensor::MSTensor *> LiteSession::GetInputs() const { return this->input_vec_; }
 
 int LiteSession::RunGraph(const session::KernelCallBack &before, const session::KernelCallBack &after) {
-  bool expected = false;
-  if (!is_running_.compare_exchange_strong(expected, true)) {
-    MS_LOG(ERROR) << "Not support multi-threading";
-    return RET_ERROR;
-  }
-  STATUS ret = RET_ERROR;
   MS_ASSERT(this->context_);
   if (before == nullptr && after == nullptr) {
-    ret = executor->Run(this->inputs_, this->outputs_, this->kernels_, this->context_->allocator.get());
+    return executor->Run(this->inputs_, this->outputs_, this->kernels_, this->context_->allocator.get());
   } else {
-    ret = executor->Run(this->inputs_, this->outputs_, this->kernels_, this->context_->allocator.get(), before, after);
+    return executor->Run(this->inputs_, this->outputs_, this->kernels_, this->context_->allocator.get(), before, after);
   }
-  is_running_.store(false);
-  return ret;
 }
 
 int LiteSession::Init(Context *context) {
-  bool expected = false;
-  if (!is_running_.compare_exchange_strong(expected, true)) {
-    MS_LOG(ERROR) << "Not support multi-threading";
-    return RET_ERROR;
-  }
-
   MS_ASSERT(nullptr != context);
-  this->context_ = new (std::nothrow) InnerContext();
+  this->context_ = new (std::nothrow) Context();
   if (this->context_ == nullptr) {
-    MS_LOG(ERROR) << "New Context failed";
-    is_running_.store(false);
+    MS_LOG(ERROR) << "new context failed";
     return RET_MEMORY_FAILED;
   }
-  this->context_->allocator = context->allocator;
+  // context->thread_num_, context->allocator, context->device_ctx
   this->context_->thread_num_ = context->thread_num_;
-  this->context_->cpu_bind_mode_ = context->cpu_bind_mode_;
+  this->context_->allocator = context->allocator;
   this->context_->device_type_ = context->device_type_;
   this->context_->float16_priority = context->float16_priority;
-  auto ret = this->context_->Init();
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Init Context failed";
-    is_running_.store(false);
-    return ret;
+  this->context_->cpu_bind_mode_ = context->cpu_bind_mode_;
+  if (context_->allocator == nullptr) {
+    context_->allocator = Allocator::Create();
   }
-  ret = KernelRegistry::GetInstance()->Init();
+  ConfigThreadPool(THREAD_POOL_DEFAULT, context->thread_num_, context->cpu_bind_mode_);
+  auto ret = KernelRegistry::GetInstance()->Init();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "KernelRegistry Init Failed.";
-    is_running_.store(false);
     return ret;
   }
 #if SUPPORT_GPU
   if (context_->device_type_ == DT_GPU) {
-    auto opencl_runtime = ocl_runtime_wrap_.GetInstance();
+    auto opencl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
     opencl_runtime->SetFp16Enable(context_->float16_priority);
-    if (opencl_runtime->Init() != RET_OK) {
-      context_->device_type_ = DT_CPU;
-      MS_LOG(WARNING) << "Init OpenCL runtime failed, change to CPU mode.";
-    } else {
-      MS_LOG(INFO) << "Init OpenCL runtime success.";
-    }
+    opencl_runtime->Init();
+    MS_LOG(INFO) << "Init OpenCL runtime.";
   }
 #endif
-  executor = new (std::nothrow) Executor();
+  executor = new Executor();
   if (nullptr == executor) {
-    MS_LOG(ERROR) << "New Executor failed";
-    is_running_.store(false);
+    MS_LOG(ERROR) << "new Executor failed";
     return RET_ERROR;
   }
-  is_running_.store(false);
   return RET_OK;
 }
 
 void LiteSession::BindThread(bool if_bind) {
   if (this->context_->cpu_bind_mode_ != NO_BIND) {
-    MS_ASSERT(this->context_->thread_pool_ != NULL);
-    BindThreads(this->context_->thread_pool_, if_bind, this->context_->cpu_bind_mode_);
+    BindThreads(THREAD_POOL_DEFAULT, if_bind, this->context_->cpu_bind_mode_);
   }
 }
 
 LiteSession::~LiteSession() {
-  bool expected = false;
-  if (!is_running_.compare_exchange_strong(expected, true)) {
-    MS_LOG(ERROR) << "Not support multi-threading";
-    return;
-  }
   for (size_t i = 0; i < tensors_.size(); i++) {
     auto *tensor = tensors_.at(i);
     MS_ASSERT(tensor != nullptr);
@@ -391,10 +350,14 @@ LiteSession::~LiteSession() {
   for (auto *kernel : kernels_) {
     delete kernel;
   }
+#if SUPPORT_GPU
+  if (context_->device_type_ == DT_GPU) {
+    lite::opencl::OpenCLRuntime::DeleteInstance();
+  }
+#endif
   delete this->context_;
   delete this->executor;
   this->executor = nullptr;
-  is_running_.store(false);
 }
 
 std::vector<mindspore::tensor::MSTensor *> LiteSession::GetInputsByName(const std::string &name) const {
@@ -449,7 +412,7 @@ int LiteSession::ResizeInputs(const std::vector<mindspore::tensor::MSTensor *> &
       MS_LOG(ERROR) << "Input[" << i << "] tensor is not equal to the inputs have been saved!";
       return RET_PARAM_INVALID;
     }
-    inputs_[i]->FreeData();
+
     inputs_[i]->set_shape(dims[i]);
   }
   return RET_OK;
@@ -457,18 +420,12 @@ int LiteSession::ResizeInputs(const std::vector<mindspore::tensor::MSTensor *> &
 
 void LiteSession::ResetInputsShape(const std::vector<std::vector<int>> &dims) {
   for (size_t i = 0; i < inputs_.size(); ++i) {
-    inputs_[i]->FreeData();
     inputs_[i]->set_shape(dims[i]);
   }
 }
 
 int LiteSession::Resize(const std::vector<mindspore::tensor::MSTensor *> &inputs,
                         const std::vector<std::vector<int>> &dims) {
-  bool expected = false;
-  if (!is_running_.compare_exchange_strong(expected, true)) {
-    MS_LOG(ERROR) << "Not support multi-threading";
-    return RET_ERROR;
-  }
   std::vector<std::vector<int>> old_dims;
   for (size_t i = 0; i < inputs_.size(); ++i) {
     old_dims.push_back(inputs_[i]->shape());
@@ -476,7 +433,6 @@ int LiteSession::Resize(const std::vector<mindspore::tensor::MSTensor *> &inputs
   auto ret = ResizeInputs(inputs, dims);
   if (ret != RET_OK) {
     ResetInputsShape(old_dims);
-    is_running_.store(false);
     return ret;
   }
 
@@ -488,10 +444,8 @@ int LiteSession::Resize(const std::vector<mindspore::tensor::MSTensor *> &inputs
     if (resize_ret != RET_OK) {
       MS_LOG(ERROR) << "restore kernel size fail!ret: " << resize_ret;
     }
-    is_running_.store(false);
     return ret;
   }
-  is_running_.store(false);
   return RET_OK;
 }
 }  // namespace lite

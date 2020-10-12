@@ -32,8 +32,6 @@ table QuantParam {
     narrowRange: bool = true;
     numBits: int = 8;
     inited: bool = false;
-    var_corr: double = 1;
-    mean_corr: double = 0;
 }
 
 table Tensor {
@@ -136,6 +134,7 @@ union PrimitiveType {
     ReverseSequence,
     Rank,
     Gather,
+    GatherV2,
     GatherNd,
     Fill,
     Elu,
@@ -204,17 +203,12 @@ union PrimitiveType {
     NegGrad,
     LogGrad,
     BatchToSpaceND,
-    LshProjection,
-    HashtableLookup,
-    SkipGram,
-    CustomPredict,
-    CustomNormalize,
-    CustomExtractFeatures,
-    AudioSpectrogram,
-    Mfcc,
-    Rfft,
-    FftReal,
-    FftImag,
+    Adam,
+    UnsortedSegmentSum,
+    Assign,
+    OnesLike,
+    BinaryCrossEntropyGrad,
+    BinaryCrossEntropy
 }
 
 enum QuantType: int {

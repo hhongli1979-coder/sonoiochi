@@ -16,7 +16,7 @@
 
 #include "src/ops/gather.h"
 #include "include/errorcode.h"
-#include "src/common/log_adapter.h"
+#include "utils/log_adapter.h"
 #include "src/tensor.h"
 
 namespace mindspore {
@@ -27,7 +27,32 @@ int Gather::GetBatchDims() const { return this->primitive_->value.AsGather()->ba
 
 void Gather::SetAxis(int axis) { this->primitive_->value.AsGather()->axis = axis; }
 void Gather::SetBatchDims(int batch_dims) { this->primitive_->value.AsGather()->batchDims = batch_dims; }
-
+int Gather::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) {
+  if (this->primitive_ == nullptr) {
+    this->primitive_ = new (std::nothrow) schema::PrimitiveT;
+    if (this->primitive_ == nullptr) {
+      MS_LOG(ERROR) << "new primitive error";
+      return RET_ERROR;
+    }
+    this->primitive_->value.type = schema::PrimitiveType_Gather;
+  }
+  if (this->primitive_->value.type != schema::PrimitiveType_Gather) {
+    MS_LOG(ERROR) << "Gather primitive value type :  " << schema::EnumNamePrimitiveType(primitive_->value.type)
+                  << "is  not equal" << schema::EnumNamePrimitiveType(schema::PrimitiveType_Gather);
+    return RET_ERROR;
+  }
+  if (this->primitive_->value.value == nullptr) {
+    auto gather_attr = new (std::nothrow) schema::GatherT();
+    if (gather_attr == nullptr) {
+      MS_LOG(ERROR) << "new primitive value.value error";
+      return RET_ERROR;
+    }
+    gather_attr->axis = GetValue<int>(prim.GetAttr("axis"));
+    gather_attr->batchDims = GetValue<int>(prim.GetAttr("batchDims"));
+    this->primitive_->value.value = gather_attr;
+  }
+  return RET_OK;
+}
 #else
 int Gather::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) {
   MS_ASSERT(nullptr != primitive);
@@ -91,7 +116,7 @@ int Gather::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outp
   std::vector<int> out_shape{in_shape};
   out_shape.erase(out_shape.begin() + axis);
   for (int i = indices_rank - 1; i >= 0; --i) {
-    out_shape.insert(out_shape.begin() + axis, indices_shape[i]);
+    out_shape.insert(out_shape.begin() + axis + i, indices_shape[i]);
   }
   output->set_shape(out_shape);
   return RET_OK;

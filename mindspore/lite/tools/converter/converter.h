@@ -25,7 +25,6 @@
 #include "tools/anf_importer/anf_importer.h"
 #include "tools/converter/converter_flags.h"
 #include "tools/converter/anf_transform.h"
-#include "tools/converter/converter_context.h"
 
 namespace mindspore {
 namespace lite {
@@ -43,6 +42,10 @@ class Converter {
 };
 
 int RunConverter(int argc, const char **argv);
+
+#if defined(_WIN32) || defined(_WIN64)
+int RunConverter(converter::Flags *flags);
+#endif
 }  // namespace lite
 }  // namespace mindspore
 

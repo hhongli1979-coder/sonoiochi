@@ -21,24 +21,20 @@
 #include <vector>
 #include <string>
 #include <unordered_map>
-#include <atomic>
 #include "src/lite_kernel.h"
 #include "include/ms_tensor.h"
 #include "include/lite_session.h"
 #include "include/model.h"
-#include "src/inner_context.h"
+#include "include/context.h"
 #include "schema/model_generated.h"
 #include "src/executor.h"
 #include "src/tensor.h"
-#if SUPPORT_GPU
-#include "src/runtime/opencl/opencl_runtime.h"
-#endif
 
 namespace mindspore {
 namespace lite {
 class LiteSession : public session::LiteSession {
  public:
-  LiteSession();
+  LiteSession() = default;
 
   ~LiteSession() override;
 
@@ -85,13 +81,14 @@ class LiteSession : public session::LiteSession {
 
   void InitGraphOutputTensorMap(const lite::Model *model);
 
-  int ResizeInputs(const std::vector<mindspore::tensor::MSTensor *> &inputs, const std::vector<std::vector<int>> &dims);
+  int ResizeInputs(const std::vector<mindspore::tensor::MSTensor *> &inputs,
+                   const std::vector<std::vector<int>> &dims);
 
  private:
   void ResetInputsShape(const std::vector<std::vector<int>> &dims);
 
  protected:
-  InnerContext *context_ = nullptr;
+  Context *context_ = nullptr;
   std::vector<kernel::LiteKernel *> kernels_;
   std::vector<Tensor *> tensors_;
   std::vector<size_t> copyed_tensor_idxes_;
@@ -110,10 +107,6 @@ class LiteSession : public session::LiteSession {
   // graph output tensor name -- output tensor
   std::unordered_map<std::string, mindspore::tensor::MSTensor *> output_tensor_map_;
   Executor *executor = nullptr;
-  std::atomic<bool> is_running_ = false;
-#if SUPPORT_GPU
-  opencl::OpenCLRuntimeWrapper ocl_runtime_wrap_;
-#endif
 };
 }  // namespace lite
 }  // namespace mindspore

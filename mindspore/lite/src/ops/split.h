@@ -21,7 +21,7 @@
 #include <set>
 #include <cmath>
 #include <memory>
-
+#include "ir/dtype/type_id.h"
 #include "src/ops/primitive_c.h"
 
 namespace mindspore {
@@ -35,7 +35,6 @@ class Split : public PrimitiveC {
   void SetNumberSplit(int number_split);
   void SetSizeSplits(const std::vector<int> &size_splits);
   void SetSplitDim(int split_dim);
-  int UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs);
 #else
   Split() = default;
 

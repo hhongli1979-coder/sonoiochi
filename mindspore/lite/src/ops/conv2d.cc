@@ -21,7 +21,7 @@
 #include <string>
 
 #include "include/errorcode.h"
-#include "src/common/log_adapter.h"
+#include "utils/log_adapter.h"
 #ifdef PRIMITIVE_WRITEABLE
 #include <float.h>
 
@@ -120,8 +120,6 @@ void ConvertConvWeight(const ParameterPtr &param_node) {
     utils::cast<abstract::ShapePtr>(abstract_tensor->BuildShape())->shape()[1] = filter_k;
     utils::cast<abstract::ShapePtr>(abstract_tensor->BuildShape())->shape()[2] = filter_h;
     utils::cast<abstract::ShapePtr>(abstract_tensor->BuildShape())->shape()[3] = filter_w;
-    weight->set_tensor_shape(
-      {static_cast<int>(filter_c), static_cast<int>(filter_k), static_cast<int>(filter_h), static_cast<int>(filter_w)});
   }
   return;
 }
@@ -158,7 +156,7 @@ void Conv2D::PopulaterConv2DMultiGroup(const Primitive &prim, schema::PrimitiveT
   if (pad_mode == "valid") {
     attr->padMode = schema::PadMode_VALID;
   } else if (pad_mode == "same") {
-    attr->padMode = schema::PadMode_SAME_UPPER;
+    attr->padMode = schema::PadMode_SAME;
   } else {
     attr->padMode = schema::PadMode_NOTSET;
   }
@@ -223,7 +221,7 @@ void Conv2D::PopulaterConv2DSingleGroup(const Primitive &prim, schema::Primitive
   if (pad_mode == "valid") {
     attr->padMode = schema::PadMode_VALID;
   } else if (pad_mode == "same") {
-    attr->padMode = schema::PadMode_SAME_UPPER;
+    attr->padMode = schema::PadMode_SAME;
   } else {
     attr->padMode = schema::PadMode_NOTSET;
   }
@@ -235,6 +233,8 @@ void Conv2D::PopulaterConv2DSingleGroup(const Primitive &prim, schema::Primitive
     attr->activationType = schema::ActivationType_NO_ACTIVATION;
   }
 
+  //  attr->padMode = schema::PadMode_SAME;
+  //  attr->activationType = schema::ActivationType_RELU;
   primitive->value.type = schema::PrimitiveType_Conv2D;
   primitive->value.value = attr.release();
 }
@@ -252,12 +252,7 @@ int Conv2D::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inp
     MS_LOG(ERROR) << "primitive_ type is error:" << this->primitive_->value.type;
     return RET_ERROR;
   }
-  auto groupAttr = prim.GetAttr("group");
-  if (groupAttr == nullptr) {
-    MS_LOG(ERROR) << "conv2d op has no group attr,please check pb model";
-    return RET_NULL_PTR;
-  }
-  int group = GetValue<int>(groupAttr);
+  int group = GetValue<int>(prim.GetAttr("group"));
   if (group > 1) {
     PopulaterConv2DMultiGroup(prim, this->primitive_, group, inputs);
   } else {
@@ -267,7 +262,7 @@ int Conv2D::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inp
   if (GetQuantType() == schema::QuantType_AwareTraining) {
     std::vector<std::vector<schema::QuantParamT>> vecInputQuantParam;
     std::vector<std::vector<schema::QuantParamT>> vecOutputQuantParam;
-    PopulaterQuantParam(prim, &vecInputQuantParam, &vecOutputQuantParam, inputs);
+    PopulaterQuantParam(prim, &vecInputQuantParam, &vecOutputQuantParam);
     SetInputQuantParam(vecInputQuantParam);
     SetOutputQuantParam(vecOutputQuantParam);
   }
@@ -324,7 +319,7 @@ void Conv2D::ConvInferShape(int input_h, int input_w, int *output_h, int *output
   pad_d_ = GetPadDown();
   pad_r_ = GetPadRight();
 
-  if (GetPadMode() == schema::PadMode_SAME_UPPER) {
+  if (GetPadMode() == schema::PadMode_SAME) {
     *output_w = std::ceil(static_cast<float>(input_w) / static_cast<float>(stride_w));
     *output_h = std::ceil(static_cast<float>(input_h) / static_cast<float>(stride_h));
     auto pad_h_all = ((*output_h - 1) * stride_h + (kernel_h - 1) * dilate_h + 1 - input_h);

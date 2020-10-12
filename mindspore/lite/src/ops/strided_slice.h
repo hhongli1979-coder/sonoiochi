@@ -21,7 +21,7 @@
 #include <set>
 #include <cmath>
 #include <memory>
-
+#include "ir/dtype/type_id.h"
 #include "src/ops/primitive_c.h"
 
 namespace mindspore {
@@ -80,7 +80,6 @@ class StridedSlice : public PrimitiveC {
   std::vector<bool> ellipsis_mask_;
   std::vector<bool> new_axis_mask_;
   std::vector<bool> shrink_axis_mask_;
-  void TransIndexToPositive();
 };
 }  // namespace lite
 }  // namespace mindspore

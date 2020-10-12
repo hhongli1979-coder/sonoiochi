@@ -39,13 +39,14 @@ int ActivationGrad::UnPackAttr(const Primitive &prim, const std::vector<AnfNodeP
     return RET_ERROR;
   }
   auto attr = std::make_unique<schema::ActivationGradT>();
-  if (prim.name() == "ReluGrad") {
+  if (prim.name() == "ReLU") {
     attr->type = schema::ActivationType_RELU;
-  } else if (prim.name() == "SigmoidGrad") {
+  } else if (prim.name() == "Sigmoid" || prim.name() == "SigmoidGrad") {
     attr->type = schema::ActivationType_SIGMOID;
-  } else if (prim.name() == "Relu6Grad") {
+  } else if (prim.name() == "ReLU6") {
     attr->type = schema::ActivationType_RELU6;
   }
+  // auto alpha = GetValue<float>(prim.GetAttr("alpha"));
   attr->alpha = 0;  // alpha;
   this->primitive_->value.value = attr.release();
   if (this->primitive_->value.value == nullptr) {
@@ -63,7 +64,7 @@ int ActivationGrad::UnPackToFlatBuilder(const schema::Primitive *primitive, flat
     MS_LOG(ERROR) << "value_as_ActivationGrad return nullptr";
     return RET_ERROR;
   }
-  auto val_offset = schema::CreateActivationGrad(*fbb, attr->type(), attr->alpha());
+  auto val_offset = schema::CreateActivationGrad(*fbb, attr->type());
   auto prim_offset = schema::CreatePrimitive(*fbb, schema::PrimitiveType_ActivationGrad, val_offset.o);
   fbb->Finish(prim_offset);
   return RET_OK;

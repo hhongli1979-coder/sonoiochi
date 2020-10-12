@@ -21,7 +21,7 @@
 #include <set>
 #include <cmath>
 #include <memory>
-
+#include "ir/dtype/type_id.h"
 #include "src/ops/primitive_c.h"
 
 namespace mindspore {
@@ -35,6 +35,7 @@ class Slice : public PrimitiveC {
   void SetFormat(int format);
   void SetBegin(const std::vector<int> &begin);
   void SetSize(const std::vector<int> &size);
+  int UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) override;
 #else
   Slice() = default;
 

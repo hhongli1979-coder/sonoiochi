@@ -19,6 +19,31 @@
 namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
+
+int Square::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) {
+  if (this->primitive_ == nullptr) {
+    this->primitive_ = new (std::nothrow) schema::PrimitiveT;
+    if (this->primitive_ == nullptr) {
+      MS_LOG(ERROR) << "new primitiveT failed!";
+      return RET_ERROR;
+    }
+    this->primitive_->value.type = schema::PrimitiveType_Square;
+  }
+  if (this->primitive_->value.type != schema::PrimitiveType_Square) {
+    MS_LOG(ERROR) << "primitve type is error, " << this->primitive_->value.type;
+    return RET_ERROR;
+  }
+  if (this->primitive_->value.value == nullptr) {
+    schema::SquareT *attr = new (std::nothrow) schema::SquareT();
+    if (attr == nullptr) {
+      MS_LOG(ERROR) << "new square attr failed!";
+      return RET_ERROR;
+    }
+    this->primitive_->value.value = attr;
+  }
+  return RET_OK;
+}
+
 #else
 int Square::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) {
   MS_ASSERT(nullptr != primitive);
@@ -30,5 +55,21 @@ int Square::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers:
   return RET_OK;
 }
 #endif
+int Square::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outputs_) {
+  MS_ASSERT(this->primitive_ != nullptr);
+  if (inputs_.size() != 1) {
+    MS_LOG(ERROR) << "invaild input size";
+    return RET_ERROR;
+  }
+  auto *in_tensor = inputs_.front();
+  outputs_.front()->set_data_type(in_tensor->data_type());
+  outputs_.front()->SetFormat(in_tensor->GetFormat());
+  if (!GetInferFlag()) {
+    return RET_OK;
+  }
+  auto in_shape = in_tensor->shape();
+  outputs_.front()->set_shape(in_shape);
+  return RET_OK;
+}
 }  // namespace lite
 }  // namespace mindspore

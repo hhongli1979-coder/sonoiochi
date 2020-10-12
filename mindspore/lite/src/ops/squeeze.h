@@ -21,7 +21,7 @@
 #include <set>
 #include <cmath>
 #include <memory>
-
+#include "ir/dtype/type_id.h"
 #include "src/ops/primitive_c.h"
 
 namespace mindspore {
@@ -34,6 +34,7 @@ class Squeeze : public PrimitiveC {
   explicit Squeeze(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
   void SetAxis(const std::vector<int> &axis);
 
+  int UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) override;
 #else
   Squeeze() = default;
 

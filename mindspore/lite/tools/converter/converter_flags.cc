@@ -23,15 +23,16 @@ namespace mindspore {
 namespace lite {
 namespace converter {
 Flags::Flags() {
-  AddFlag(&Flags::fmkIn, "fmk", "Input model framework type. TFLITE | CAFFE | MINDIR | ONNX", "");
+  AddFlag(&Flags::fmkIn, "fmk", "Input model framework type. TFLITE | CAFFE | MS", "");
   AddFlag(&Flags::modelFile, "modelFile",
-          "Input model file path. TFLITE: *.tflite | CAFFE: *.prototxt | MINDIR: *.mindir | ONNX: *.onnx", "");
+          "Input model file path. TFLITE: *.tflite | CAFFE: *.prototxt | MS: *.mindir | ONNX: *.onnx", "");
   AddFlag(&Flags::outputFile, "outputFile", "Output model file path. Will add .ms automatically", "");
   AddFlag(&Flags::weightFile, "weightFile",
           "Input model weight file path. Needed when fmk is CAFFE. CAFFE: *.caffemodel", "");
-  AddFlag(&Flags::inferenceTypeIn, "inferenceType", "Data type of input and output tensors. FLOAT | INT8 | UINT8",
-          "FLOAT");
+  AddFlag(&Flags::inferenceTypeIn, "inferenceType",
+          "Real data type saved in output file, reserved param, NOT used for now. FLOAT | INT8", "FLOAT");
   AddFlag(&Flags::quantTypeIn, "quantType", "Quantization Type. AwareTraining | PostTraining | WeightQuant", "");
+  AddFlag(&Flags::inputInferenceTypeIn, "inputInferenceType", "Input inference data type. FLOAT | INT8", "FLOAT");
   AddFlag(&Flags::stdDev, "stdDev", "Standard deviation value for aware-quantization", "128");
   AddFlag(&Flags::mean, "mean", "Mean value for aware-quantization", "-0.5");
   AddFlag(&Flags::bitNum, "bitNum", "Weight quantization bitNum", "8");
@@ -39,10 +40,9 @@ Flags::Flags() {
   AddFlag(&Flags::convWeightQuantChannelThreshold, "convWeightQuantChannelThreshold", "convWeightQuantChannelThreshold",
           "16");
   AddFlag(&Flags::configFile, "config_file", "Configuration for post-training.", "");
-  AddFlag(&Flags::trainModelIn, "trainModel",
-          "whether the model is going to be trained on device."
-          " true | false",
-          "false");
+  AddFlag(&Flags::formatTrans, "formatTrans", "whether transform format. true | false", "true");
+  AddFlag(&Flags::trainModelIn, "trainModel", "whether the model is going to be trained on device."
+                                 " true | false", "false");
 }
 
 int Flags::Init(int argc, const char **argv) {
@@ -55,7 +55,7 @@ int Flags::Init(int argc, const char **argv) {
   if (err.IsSome()) {
     std::cerr << err.Get();
     std::cerr << this->Usage() << std::endl;
-    return RET_INPUT_PARAM_INVALID;
+    return 1;
   }
 
   if (this->help) {
@@ -64,51 +64,58 @@ int Flags::Init(int argc, const char **argv) {
   }
   if (this->modelFile.empty()) {
     std::cerr << "INPUT MISSING: model file path is necessary";
-    return RET_INPUT_PARAM_LACK;
+    return 1;
   }
   if (this->outputFile.empty()) {
     std::cerr << "INPUT MISSING: output file path is necessary";
-    return RET_INPUT_PARAM_LACK;
+    return 1;
   }
 
   if (this->outputFile.rfind('/') == this->outputFile.length() - 1) {
     std::cerr << "INPUT ILLEGAL: outputFile must be a valid file path";
-    return RET_INPUT_PARAM_INVALID;
+    return 1;
   }
 
   if (this->fmkIn.empty()) {
     std::cerr << "INPUT MISSING: fmk is necessary";
-    return RET_INPUT_PARAM_LACK;
+    return 1;
+  }
+  if (this->inputInferenceTypeIn == "FLOAT") {
+    this->inputInferenceType = TypeId::kNumberTypeFloat;
+  } else if (this->inputInferenceTypeIn == "INT8") {
+    this->inputInferenceType = TypeId::kNumberTypeInt8;
+  } else {
+    std::cerr << "INPUT INVALID: inputInferenceType is invalid: %s, supported inputInferenceType: FLOAT | INT8",
+      this->inputInferenceTypeIn.c_str();
+    return 1;
   }
 
   if (this->inferenceTypeIn == "FLOAT") {
     this->inferenceType = TypeId::kNumberTypeFloat;
   } else if (this->inferenceTypeIn == "INT8") {
     this->inferenceType = TypeId::kNumberTypeInt8;
-  } else if (this->inferenceTypeIn == "UINT8") {
-    this->inferenceType = TypeId::kNumberTypeUInt8;
   } else {
-    std::cerr << "INPUT INVALID: inferenceType is invalid: %s, supported inferenceType: FLOAT | INT8 | UINT8",
+    std::cerr << "INPUT INVALID: inferenceType is invalid: %s, supported inferenceType: FLOAT | INT8",
       this->inferenceTypeIn.c_str();
-    return RET_INPUT_PARAM_INVALID;
+    return 1;
   }
 
   if (this->fmkIn == "CAFFE") {
     this->fmk = FmkType_CAFFE;
-  } else if (this->fmkIn == "MINDIR") {
+  } else if (this->fmkIn == "MS") {
     this->fmk = FmkType_MS;
   } else if (this->fmkIn == "TFLITE") {
     this->fmk = FmkType_TFLITE;
   } else if (this->fmkIn == "ONNX") {
     this->fmk = FmkType_ONNX;
   } else {
-    std::cerr << "INPUT ILLEGAL: fmk must be TFLITE|CAFFE|MINDIR|ONNX";
-    return RET_INPUT_PARAM_INVALID;
+    std::cerr << "INPUT ILLEGAL: fmk must be TFLITE|CAFFE|MS|ONNX";
+    return 1;
   }
 
   if (this->fmk != FmkType_CAFFE && !weightFile.empty()) {
     std::cerr << "INPUT ILLEGAL: weightFile is not a valid flag";
-    return RET_INPUT_PARAM_INVALID;
+    return 1;
   }
   if (this->quantTypeIn == "AwareTraining") {
     this->quantType = QuantType_AwareTraining;
@@ -120,8 +127,9 @@ int Flags::Init(int argc, const char **argv) {
     this->quantType = QuantType_QUANT_NONE;
   } else {
     std::cerr << "INPUT ILLEGAL: quantType must be AwareTraining|WeightQuant|PostTraining";
-    return RET_INPUT_PARAM_INVALID;
+    return 1;
   }
+
 
   if (this->trainModelIn == "true") {
     this->trainModel = true;
@@ -129,9 +137,9 @@ int Flags::Init(int argc, const char **argv) {
     this->trainModel = false;
   } else {
     std::cerr << "INPUT ILLEGAL: trainModel must be true|false ";
-    return RET_INPUT_PARAM_INVALID;
+    return 1;
   }
-  return RET_OK;
+  return 0;
 }
 }  // namespace converter
 }  // namespace lite

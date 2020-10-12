@@ -44,17 +44,22 @@ int Cast::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &input
       MS_LOG(ERROR) << "new primitiveT value failed";
       return RET_ERROR;
     }
-    auto srcAnf = reinterpret_cast<mindspore::Number *>(prim.GetAttr("SrcT").get());
-    auto dstAnf = reinterpret_cast<mindspore::Number *>(prim.GetAttr("DstT").get());
-    attr->srcT = srcAnf->number_type();
-    attr->dstT = dstAnf->number_type();
+    if (prim.GetAttr("SrcT")->isa<mindspore::Int>()) {
+      attr->srcT = kNumberTypeInt32;
+    } else {
+      attr->srcT = kNumberTypeFloat32;
+    }
+    if (prim.GetAttr("DstT")->isa<mindspore::Int>()) {
+      attr->dstT = kNumberTypeInt32;
+    } else {
+      attr->dstT = kNumberTypeFloat32;
+    }
     this->primitive_->value.value = attr;
     if (this->primitive_->value.value == nullptr) {
       MS_LOG(ERROR) << "primitive value is nullptr";
       return RET_ERROR;
     }
   }
-
   return RET_OK;
 }
 
@@ -83,7 +88,8 @@ int Cast::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> output
   MS_ASSERT(input != nullptr);
   auto output = outputs_.front();
   MS_ASSERT(output != nullptr);
-  if (inputs_.size() != kSingleNum || outputs_.size() != kSingleNum) {
+  //  if (inputs_.size() != kSingleNum || outputs_.size() != kSingleNum) {
+  if (outputs_.size() != kSingleNum) {
     MS_LOG(ERROR) << "tensor number is error.";
     return RET_INPUT_TENSOR_ERROR;
   }

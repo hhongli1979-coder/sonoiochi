@@ -57,9 +57,7 @@ enum ActivationType : byte {
     HSIGMOID = 13,
     THRESHOLDRELU = 14,
     LINEAR = 15,
-    HARD_TANH = 16,
-    SIGN = 17,
-    UNKNOW = 18
+    UNKNOW = 16
 }
 enum ActivationGradType : byte {
     NO_ACTIVATION = 0,
@@ -105,10 +103,9 @@ enum EltwiseMode : byte {
 
 enum PadMode : byte {
     NOTSET = 0,
-    SAME_UPPER = 1,
+    SAME = 1,
     VALID = 2,
-    CAFFE = 4,
-    SAME_LOWER = 5
+    CAFFE = 4
 }
 
 enum RoundMode : byte {
@@ -121,12 +118,6 @@ enum PaddingMode : byte {
     REFLECT = 1,
     SYMMETRIC = 2,
     MODE_RESERVED = 3
-}
-
-enum LshProjectionType : byte {
-    UNKNOWN = 0,
-    SPARSE = 1,
-    DENSE = 2
 }
 
 table Pad {
@@ -157,8 +148,6 @@ table SoftMax {
 table Activation {
     type: ActivationType = 0;
     alpha: float = 0.2;
-    min_val: float = -1.0;
-    max_val: float = 1.0;
 }
 table ActivationGrad {
     type: ActivationType = 0;
@@ -307,7 +296,6 @@ table Pooling {
     padRight: int;
     roundMode: RoundMode;
     activationType: ActivationType = 0;
-    avgMode: int = 0;
 }
 
 table DepthwiseConv2D {
@@ -417,7 +405,6 @@ table BNGradInput {
 }
 table Scale {
     axis: int;
-    activationType: ActivationType = 0;
 }
 
 table Eltwise {
@@ -674,8 +661,7 @@ enum ReduceMode : byte {
     ReduceMin = 2,
     ReduceProd = 3,
     ReduceSum = 4,
-    ReduceSumSquare = 5,
-    ReduceASum = 6
+    ReduceSumSquare = 5
 }
 
 table Reduce {
@@ -683,7 +669,6 @@ table Reduce {
     keepDims: int;
     mode: ReduceMode;
     reduceToEnd: bool = false;
-    coeff: float = 1.0;
 }
 
 table Transpose {
@@ -751,6 +736,11 @@ table Gather {
     batchDims: int;
 }
 
+table GatherV2 {
+    axis: int;
+    batchDims: int;
+}
+
 table GatherNd {
     batchDims: int;
 }
@@ -800,7 +790,7 @@ table FloorMod {
 table L2Norm {
     axis: [int];
     epsilon: float;
-    activationType: ActivationType = 0;
+    activationType: ActivationType;
 }
 
 table LogicalAnd {
@@ -946,56 +936,32 @@ table Custom {
     custom : [ubyte];
 }
 
-
 table BlackBox {
     id : string;
     size : int;
     address : [ubyte];
 }
 
-table LshProjection {
-    type : LshProjectionType;
+table Adam {
+    useLocking: bool;
+    useNesterov: bool;
 }
 
-table HashtableLookup {
+table UnsortedSegmentSum {
+    numSegments : int;
 }
 
-table SkipGram {
-    includeAllGrams : bool;
-    maxSkipSize : int;
-    ngramSize : int;
+table Assign {
 }
 
-table CustomPredict {
-    outputNum : int;
-    weightThreshold : float;
+table OnesLike {
+
 }
 
-table CustomNormalize {
+table BinaryCrossEntropy {
+  reduction : int = 1;
 }
 
-table CustomExtractFeatures {
-}
-
-table AudioSpectrogram {
-    windowSize : int;
-    stride : int;
-    magSquare : bool;
-}
-
-table Mfcc {
-    freqUpperLimit : float;
-    freqLowerLimit : float;
-    filterBankChannelNum : int;
-    dctCoeffNum : int;
-}
-
-table Rfft {
-    fftLength : int;
-}
-
-table FftReal {
-}
-
-table FftImag {
+table BinaryCrossEntropyGrad {
+  reduction : int = 1;
 }

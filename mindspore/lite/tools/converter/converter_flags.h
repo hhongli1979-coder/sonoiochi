@@ -56,14 +56,17 @@ class Flags : public virtual mindspore::lite::FlagParser {
   std::string quantTypeIn;
   QuantType quantType;
   std::string inferenceTypeIn;
-  // used for parse aware trainning
   TypeId inferenceType = TypeId::kNumberTypeFloat;
+  // used for parse aware trainning
+  std::string inputInferenceTypeIn;
+  TypeId inputInferenceType = TypeId::kNumberTypeFloat;
   std::string stdDev;
   std::string mean;
   // used for post-trainning-weight
   std::string quantSize;
   std::string bitNum;
   std::string configFile;
+  bool formatTrans = true;
   std::string convWeightQuantChannelThreshold;
   std::string trainModelIn;
   bool trainModel = false;
