@@ -80,9 +80,11 @@ int FusedBatchNorm::InferShape(std::vector<lite::Tensor *> inputs_, std::vector<
     outputs_.at(i)->set_data_type(inputs_.at(i)->data_type());
     outputs_.at(i)->SetFormat(inputs_.at(i)->GetFormat());
   }
-  outputs_.at(5)->set_shape(inputs_.at(4)->shape());
-  outputs_.at(5)->set_data_type(inputs_.at(4)->data_type());
-  outputs_.at(5)->set_data_type(inputs_.at(4)->data_type());
+  if (outputs_.size() > 5) {
+     outputs_.at(5)->set_data_type(inputs_.at(0)->data_type());
+     outputs_.at(5)->SetFormat(inputs_.at(0)->GetFormat());
+     outputs_.at(5)->set_shape({1});
+  }
   return 0;
 }
 
