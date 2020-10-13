@@ -60,8 +60,9 @@ T HashFunc(const T &key, const size_t &m) {
 }
 
 template <typename T>
-void Compress(HashmapEntry<T> *entry_p, const size_t &length, T entry) {
+int Compress(HashmapEntry<T> *entry_p, const size_t &length, T entry) {
   T i = (entry + 1) % length, off = 1;
+  int compress_count = 0;
   for (; !entry_p[i].IsEmpty(); i = (i + 1) % length, off++) {
     if (entry_p[i].tag > off) {
       entry_p[entry].key = entry_p[i].key;
@@ -72,7 +73,9 @@ void Compress(HashmapEntry<T> *entry_p, const size_t &length, T entry) {
       off = 0;
       entry = i;
     }
+    compress_count++;
   }
+  return compress_count;
 }
 
 void MapCacheIdxCPUKernel::InitKernel(const CNodePtr &kernel_node) {
@@ -159,6 +162,9 @@ void MapCacheIdxCPUKernel::LaunchKernel(const std::vector<AddressPtr> &inputs,
   MS_LOG(INFO) << "avg search count: " << total_count / count_size;
   MS_LOG(INFO) << "cache hit rate: " << hit_count / count_size;
 
+  float total_insert_count = 0;
+  float total_delete_count = 0;
+  count_size = 0;
   // swap hash map
   for (size_t i = 0; i < batch_size_; ++i) {
     if (output_miss_emb_idx[i] < 0) {
@@ -179,17 +185,26 @@ void MapCacheIdxCPUKernel::LaunchKernel(const std::vector<AddressPtr> &inputs,
 
       T tmp_entry = (entry + 1) % hashmap_length_;
 
+      int delete_count = 1;
       while (hashmap[tmp_entry].IsEmpty() || hashmap[tmp_entry].IsUsing(step_[0])) {
         tmp_entry = (tmp_entry + 1) % hashmap_length_;
+        delete_count++;
       }
 
       output_swap_cache_idx[i] = hashmap[tmp_entry].value;
       output_old_emb_idx[i] = hashmap[tmp_entry].key;
       hashmap[entry].value = output_swap_cache_idx[i];
       hashmap[tmp_entry].SetEmpty();
-      Compress(hashmap, hashmap_length_, tmp_entry);
+      int compress_count = Compress(hashmap, hashmap_length_, tmp_entry);
+
+      count_size++;
+      total_delete_count += delete_count + compress_count;
+      total_insert_count += tag_count;
     }
   }
+
+  MS_LOG(INFO) << "insert count: " << total_insert_count / count_size;
+  MS_LOG(INFO) << "delete count: " << total_delete_count / count_size;
 
   // update step
   step_[0] += 1;
