@@ -278,7 +278,8 @@ void SomasTensorMemAssigner::GetNextOutputProcess(const session::KernelGraph *gr
       auto getnext_output_tensors = iter->second->output_tensors;
       for (auto &tensor : getnext_output_tensors) {
         total_size += tensor->GetSize();
-        tensor->size_ = 0;
+        tensor->lifelong_ = true;
+        tensor->lifelong_value_ = 1;
         tensor->type_ = kGetNextOutput;
       }
     }

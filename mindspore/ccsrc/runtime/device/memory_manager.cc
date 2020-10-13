@@ -65,11 +65,12 @@ void MemoryManager::MallocSomasDynamicMem(const session::KernelGraph *graph) {
   }
 
   size_t total_allocated_size = somas_reuse_util_ptr->GetAllocatedSize();
-  MS_LOG(INFO) << "TotalSomasReuseDynamicSize [" << total_allocated_size << "]";
+  MS_LOG(INFO) << "Graph " << graph->graph_id() << ": TotalSomasReuseDynamicSize [" << total_allocated_size << "]";
 
   somas_reuse_util_ptr_ = somas_reuse_util_ptr;
   auto base_ptr = MallocDynamicMem(total_allocated_size, false);
-  MS_LOG(INFO) << "Somas Reuse Memory Base Address [" << static_cast<void *>(base_ptr) << "]";
+  MS_LOG(INFO) << "Somas Reuse Memory Base Address [" << static_cast<void *>(base_ptr) << "], End Address ["
+               << static_cast<void *>(base_ptr + total_allocated_size) << "]";
   somas_reuse_util_ptr_->set_mem_base_addr(base_ptr);
 
   auto context_ptr = MsContext::GetInstance();
