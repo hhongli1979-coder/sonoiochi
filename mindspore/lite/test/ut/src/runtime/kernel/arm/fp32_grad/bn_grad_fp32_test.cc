@@ -69,7 +69,7 @@ TEST_F(TestBNGradFp32, BNGradFp32) {
 
   lite::InnerContext ctx;
   ctx.device_type_ = lite::DT_CPU;
-  ctx.thread_num_  = 1;
+  ctx.thread_num_ = 1;
   ASSERT_EQ(lite::RET_OK, ctx.Init());
 
   kernel::KernelKey desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_BNGrad};
@@ -178,11 +178,11 @@ TEST_F(TestBNGradFp32, BNTtrainFp32) {
   auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
   auto kernel_obj = creator(inputs, outputs, reinterpret_cast<OpParameter *>(bn_param), &context, desc, nullptr);
   mindspore::kernel::LiteKernel::AllocWorkspace(kernel_obj->GetWorkspaceSize());
-  
+
   float *save_mean = reinterpret_cast<float *>(save_mean_tensor.MutableData());
   float *save_var = reinterpret_cast<float *>(save_var_tensor.MutableData());
-  std::fill(save_mean, save_mean+channels, 0.f);
-  std::fill(save_var, save_var+channels, 0.f);
+  std::fill(save_mean, save_mean + channels, 0.f);
+  std::fill(save_var, save_var + channels, 0.f);
 
   kernel_obj->train();
   kernel_obj->Run();

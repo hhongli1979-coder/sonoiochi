@@ -43,6 +43,8 @@ class GPUKernelRuntime : public KernelRuntime {
                                  const std::vector<CNodePtr> &execution_order) override;
   void AssignMemory(session::KernelGraph *graph) override;
   bool Run(session::KernelGraph *graph, bool is_task_sink, Debugger *debugger = nullptr) override;
+  bool GenDynamicKernel(const session::KernelGraph *graph) override { return true; }
+  bool RunDynamicKernelAsync(const session::KernelGraph *graph) override { return true; }
 
  protected:
   DeviceAddressPtr CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format,
@@ -94,6 +96,7 @@ class GPUKernelRuntime : public KernelRuntime {
   void UpdateHostSwapInQueue(const DeviceAddressPtr device_address, bool mock);
   void UpdateHostSwapOutQueue(bool mock);
   void ClearSwapInfo(bool mock);
+  void AllocInplaceNodeMemory(const session::KernelGraph *graph);
   std::unordered_map<uint32_t, MemReuseUtilPtr> mem_reuse_util_map_;
   std::unordered_map<uint32_t, MemSwapManagerPtr> mem_swap_map_;
   std::unordered_map<uint32_t, bool> is_first_step_map_;

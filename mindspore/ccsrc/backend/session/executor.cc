@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 #include "backend/session/executor.h"
+#include <exception>
 #include "runtime/device/kernel_runtime_manager.h"
 #include "backend/session/executor_manager.h"
 #include "utils/comm_manager.h"
@@ -32,7 +33,6 @@ void UpdateOutputTensors(const VectorRef *outputs,
     } else if (utils::isa<tensor::TensorPtr>(item)) {
       auto tensor = utils::cast<tensor::TensorPtr>(item);
       MS_EXCEPTION_IF_NULL(tensor);
-      tensor->SetNeedWait(false);
       auto iter = tensor_to_node.find(tensor);
       if (iter != tensor_to_node.end()) {
         auto &node = iter->second.first;
@@ -41,44 +41,68 @@ void UpdateOutputTensors(const VectorRef *outputs,
         tensor->set_device_address(address);
       }
       if (tensor->NeedSyncDeviceToHostImmediately()) {
-        tensor->data_sync();
+        tensor->data_sync(false);
         tensor->set_device_address(nullptr);
         tensor->set_sync_status(kNeedSyncHostToDevice);
       }
+      tensor->SetNeedWait(false);
     }
   }
 }
+
+bool TensorInVector(const VectorRef *outputs) {
+  MS_EXCEPTION_IF_NULL(outputs);
+  for (auto item : *outputs) {
+    if (utils::isa<VectorRefPtr>(item)) {
+      auto vector_ref = utils::cast<VectorRef>(item);
+      if (TensorInVector(&vector_ref)) {
+        return true;
+      }
+    } else if (utils::isa<tensor::TensorPtr>(item)) {
+      return true;
+    }
+  }
+  return false;
+}
 }  // namespace
+
 void CompileNodesTask::Run() {
   MS_EXCEPTION_IF_NULL(session_);
-  graph_id_ = session_->CompileGraph(nodes_, output_nodes_);
+  graph_id_ = session_->CompileGraphImpl(nodes_, output_nodes_);
 }
 
 void CompileGraphTask::Run() {
   MS_EXCEPTION_IF_NULL(session_);
-  graph_id_ = session_->CompileGraph(NOT_NULL(func_graph_));
+  graph_id_ = session_->CompileGraphImpl(NOT_NULL(func_graph_));
 }
 
 void BuildGraphTask::Run() {
   MS_EXCEPTION_IF_NULL(session_);
-  session_->BuildGraph(graph_id_);
+  session_->BuildGraphImpl(graph_id_);
 }
 
 void RunGraphTask::Run() {
   MS_EXCEPTION_IF_NULL(session_);
-  session_->RunGraph(graph_id_, input_tensors_, &outputs_);
+  try {
+    session_->RunGraphImpl(graph_id_, input_tensors_, &outputs_);
+  } catch (const std::exception &e) {
+    MsException::GetInstance().SetException();
+  }
   UpdateOutputTensors(&outputs_, tensor_to_node_);
+  for (auto &tensor : input_need_lock_tensors_) {
+    tensor->SetNeedWait(false);
+  }
   ExecutorManager::Instance().OnRunGraphFinished();
 }
 
 void BuildOpTask::Run() {
   MS_EXCEPTION_IF_NULL(session_);
-  session_->BuildOp(*op_run_info_, graph_info_, input_tensors_, tensors_mask_);
+  session_->BuildOpImpl(*op_run_info_, graph_info_, input_tensors_, tensors_mask_);
 }
 
 void RunOpTask::Run() {
   MS_EXCEPTION_IF_NULL(session_);
-  session_->RunOp(*op_run_info_, graph_info_, input_tensors_, &outputs_);
+  session_->RunOpImpl(*op_run_info_, graph_info_, input_tensors_, &outputs_);
 }
 
 void CreateCommGroupTask::Run() { result_ = CommManager::GetInstance().CreateGroupSync(group_name_, ranks_); }
@@ -93,16 +117,9 @@ Executor::Executor(const std::string &device_name, uint32_t device_id) {
 
 Executor::~Executor() { WorkerJoin(); }
 
-void Executor::CheckException() {
-  if (exception_ptr_ != nullptr) {
-    auto exception_ptr = exception_ptr_;
-    exception_ptr_ = nullptr;
-    std::rethrow_exception(exception_ptr);
-  }
-}
-
 void Executor::WorkerJoin() {
-  if (worker_->joinable()) {
+  // Avoid worker thread join itself which will cause deadlock
+  if (worker_->joinable() && worker_->get_id() != std::this_thread::get_id()) {
     {
       std::unique_lock<std::mutex> lock(task_mutex_);
       auto task = std::make_shared<ExitTask>();
@@ -129,10 +146,14 @@ void Executor::WorkerLoop() {
     try {
       task->Run();
     } catch (const std::exception &e) {
-      exception_ptr_ = std::current_exception();
+      MsException::GetInstance().SetException();
     }
-    task = nullptr;
-    sync_cond_var_.notify_all();
+    if (task->type_ != kRunGraph || task->sync_run_) {
+      task = nullptr;
+      sync_cond_var_.notify_all();
+    } else {
+      task = nullptr;
+    }
   }
 }
 
@@ -141,7 +162,7 @@ std::vector<std::shared_ptr<RunGraphTask>> Executor::GetNewReadyTasks() {
   std::unique_lock<std::mutex> lock(pending_task_mutex_);
   for (auto iter = pending_tasks_.begin(); iter != pending_tasks_.end();) {
     auto task = *iter;
-    if (IsAllInputsReady(task->input_tensors_)) {
+    if (IsTaskReady(task)) {
       new_ready_tasks.emplace_back(task);
       pending_tasks_.erase(iter++);
     } else {
@@ -162,8 +183,9 @@ void Executor::OnRunGraphFinished() {
   }
 }
 
-bool Executor::IsAllInputsReady(const std::vector<tensor::TensorPtr> &inputs) {
-  for (auto &input : inputs) {
+bool Executor::IsTaskReady(const std::shared_ptr<RunGraphTask> &task) {
+  MS_EXCEPTION_IF_NULL(task);
+  for (auto &input : task->input_need_wait_tensors_) {
     MS_EXCEPTION_IF_NULL(input);
     if (input->NeedWait()) {
       return false;
@@ -172,59 +194,84 @@ bool Executor::IsAllInputsReady(const std::vector<tensor::TensorPtr> &inputs) {
   return true;
 }
 
-GraphId Executor::CompileGraphAsync(const SessionPtr &session, const AnfNodePtrList &lst,
-                                    const AnfNodePtrList &outputs) {
-  CheckException();
+void Executor::SyncRunTask(const std::shared_ptr<Task> &task) {
   std::unique_lock<std::mutex> lock(task_mutex_);
+  ready_tasks_.push(task);
+  task_cond_var_.notify_all();
+  sync_cond_var_.wait(lock);
+  MsException::GetInstance().CheckException();
+}
+
+GraphId Executor::CompileGraph(const SessionPtr &session, const AnfNodePtrList &lst, const AnfNodePtrList &outputs) {
   auto task = std::make_shared<CompileNodesTask>();
   task->session_ = session;
   task->nodes_ = lst;
   task->output_nodes_ = outputs;
-  ready_tasks_.push(task);
-  task_cond_var_.notify_all();
-  sync_cond_var_.wait(lock);
-  CheckException();
+  SyncRunTask(task);
   return task->graph_id_;
 }
 
-GraphId Executor::CompileGraphAsync(const SessionPtr &session, NotNull<FuncGraphPtr> func_graph) {
-  CheckException();
-  std::unique_lock<std::mutex> lock(task_mutex_);
+GraphId Executor::CompileGraph(const SessionPtr &session, NotNull<FuncGraphPtr> func_graph) {
   auto task = std::make_shared<CompileGraphTask>();
   task->session_ = session;
   task->func_graph_ = func_graph;
-  ready_tasks_.push(task);
-  task_cond_var_.notify_all();
-  sync_cond_var_.wait(lock);
-  CheckException();
+  SyncRunTask(task);
   return task->graph_id_;
 }
 
-void Executor::BuildGraphAsync(const SessionPtr &session, GraphId graphId) {
-  CheckException();
-  std::unique_lock<std::mutex> lock(task_mutex_);
+void Executor::BuildGraph(const SessionPtr &session, GraphId graphId) {
   auto task = std::make_shared<BuildGraphTask>();
   task->session_ = session;
   task->graph_id_ = graphId;
-  ready_tasks_.push(task);
-  task_cond_var_.notify_all();
-  sync_cond_var_.wait(lock);
-  CheckException();
+  SyncRunTask(task);
 }
 
-void Executor::RunGraphAsync(const SessionPtr &session, const GraphId &graph_id,
-                             const std::vector<tensor::TensorPtr> &inputs, VectorRef *outputs) {
-  CheckException();
+void Executor::RunGraph(const SessionPtr &session, const GraphId &graph_id,
+                        const std::vector<tensor::TensorPtr> &inputs, VectorRef *outputs) {
+  MS_EXCEPTION_IF_NULL(session);
+  MS_EXCEPTION_IF_NULL(outputs);
   auto task = std::make_shared<RunGraphTask>();
   task->session_ = session;
   task->graph_id_ = graph_id;
   task->input_tensors_ = inputs;
+  session->CreateOutputTensors(graph_id, inputs, outputs, &task->tensor_to_node_);
+  task->outputs_ = *outputs;
+  task->sync_run_ = true;
+  mindspore::ScopedLongRunning long_running;
+  SyncRunTask(task);
+}
+
+void Executor::RunGraphAsync(const SessionPtr &session, const GraphId &graph_id,
+                             const std::vector<tensor::TensorPtr> &inputs, VectorRef *outputs) {
   MS_EXCEPTION_IF_NULL(session);
+  MS_EXCEPTION_IF_NULL(outputs);
+  auto task = std::make_shared<RunGraphTask>();
+  task->session_ = session;
+  task->graph_id_ = graph_id;
+  task->input_tensors_ = inputs;
+  task->input_need_lock_tensors_ = session->GetNeedLockInputTensors(graph_id, inputs);
+  // lock inputs
+  for (auto &tensor : inputs) {
+    if (tensor->NeedWait()) {
+      task->input_need_wait_tensors_.emplace_back(tensor);
+    }
+  }
+  for (auto &tensor : task->input_need_lock_tensors_) {
+    tensor->SetNeedWait(true);
+  }
   session->CreateOutputTensors(graph_id, inputs, outputs, &task->tensor_to_node_);
   // maintain a copy of output vector
   task->outputs_ = *outputs;
 
-  bool ready = IsAllInputsReady(inputs);
+  // sync run graph without output tensor(int dataset graph)
+  if (!TensorInVector(outputs)) {
+    task->sync_run_ = true;
+    mindspore::ScopedLongRunning long_running;
+    SyncRunTask(task);
+    return;
+  }
+
+  bool ready = IsTaskReady(task);
   if (!ready) {
     std::unique_lock<std::mutex> lock(pending_task_mutex_);
     pending_tasks_.push_back(task);
@@ -233,61 +280,42 @@ void Executor::RunGraphAsync(const SessionPtr &session, const GraphId &graph_id,
   std::unique_lock<std::mutex> lock(task_mutex_);
   ready_tasks_.push(task);
   task_cond_var_.notify_all();
-  mindspore::ScopedLongRunning long_running;
-  sync_cond_var_.wait(lock);
-  CheckException();
 }
 
-void Executor::BuildOpAsync(const SessionPtr &session, OpRunInfo *op_run_info, const GraphInfo &graph_info,
-                            const std::vector<tensor::TensorPtr> &input_tensors, const std::vector<int> &tensors_mask) {
-  CheckException();
-  std::unique_lock<std::mutex> lock(task_mutex_);
+void Executor::BuildOp(const SessionPtr &session, OpRunInfo *op_run_info, const GraphInfo &graph_info,
+                       const std::vector<tensor::TensorPtr> &input_tensors, const std::vector<int> &tensors_mask) {
   auto task = std::make_shared<BuildOpTask>();
   task->session_ = session;
   task->op_run_info_ = op_run_info;
   task->graph_info_ = graph_info;
   task->input_tensors_ = input_tensors;
   task->tensors_mask_ = tensors_mask;
-  ready_tasks_.push(task);
-  task_cond_var_.notify_all();
-  sync_cond_var_.wait(lock);
-  CheckException();
+  SyncRunTask(task);
 }
 
-void Executor::RunOpAsync(const SessionPtr &session, OpRunInfo *op_run_info, const GraphInfo &graph_info,
-                          const std::vector<tensor::TensorPtr> &input_tensors, VectorRef *outputs) {
-  CheckException();
-  std::unique_lock<std::mutex> lock(task_mutex_);
+void Executor::RunOp(const SessionPtr &session, OpRunInfo *op_run_info, const GraphInfo &graph_info,
+                     const std::vector<tensor::TensorPtr> &input_tensors, VectorRef *outputs) {
   auto task = std::make_shared<RunOpTask>();
   task->session_ = session;
   task->op_run_info_ = op_run_info;
   task->graph_info_ = graph_info;
   task->input_tensors_ = input_tensors;
-  ready_tasks_.push(task);
-  task_cond_var_.notify_all();
-  sync_cond_var_.wait(lock);
-  CheckException();
+  SyncRunTask(task);
   *outputs = task->outputs_;
 }
 
 bool Executor::CreateCommGroup(const std::string &group_name, std::vector<uint32_t> ranks) {
-  std::unique_lock<std::mutex> lock(task_mutex_);
   auto task = std::make_shared<CreateCommGroupTask>();
   task->group_name_ = group_name;
   task->ranks_ = ranks;
-  ready_tasks_.push(task);
-  task_cond_var_.notify_all();
-  sync_cond_var_.wait(lock);
+  SyncRunTask(task);
   return task->result_;
 }
 
 bool Executor::DestroyCommGroup(const std::string &group_name) {
-  std::unique_lock<std::mutex> lock(task_mutex_);
   auto task = std::make_shared<DestroyCommGroupTask>();
   task->group_name_ = group_name;
-  ready_tasks_.push(task);
-  task_cond_var_.notify_all();
-  sync_cond_var_.wait(lock);
+  SyncRunTask(task);
   return task->result_;
 }
 

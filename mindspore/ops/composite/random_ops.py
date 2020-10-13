@@ -12,9 +12,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-
 """Operations for random number generators."""
 
+from mindspore._checkparam import Validator
 from .. import operations as P
 from .. import functional as F
 from ..primitive import constexpr
@@ -54,7 +54,7 @@ def get_seed(op_seed, kernel_name):
     if op_seed is None:
         temp_seed = _get_op_seed(0, kernel_name)
     else:
-        const_utils.check_int_non_negative("seed", op_seed, kernel_name)
+        Validator.check_non_negative_int(op_seed, "seed", kernel_name)
         temp_seed = _get_op_seed(op_seed, kernel_name)
     seeds = _truncate_seed(global_seed), _truncate_seed(temp_seed)
     _update_seeds(op_seed, kernel_name)
@@ -66,10 +66,10 @@ def normal(shape, mean, stddev, seed=None):
 
     Args:
         shape (tuple): The shape of random tensor to be generated.
-        mean (Tensor): The mean μ distribution parameter, which specifies the location of the peak.
-          with float32 data type.
-        stddev (Tensor): The deviation σ distribution parameter. It should be greater than 0.
-          with float32 data type.
+        mean (Tensor): The mean μ distribution parameter, which specifies the location of the peak,
+          with data type in [int8, int16, int32, int64, float16, float32].
+        stddev (Tensor): The deviation σ distribution parameter. It should be greater than 0,
+          with data type in [int8, int16, int32, int64, float16, float32].
         seed (int): Seed is used as entropy source for the Random number engines to generate pseudo-random numbers.
           must be non-negative. Default: None, which will be treated as 0.
 
@@ -86,8 +86,8 @@ def normal(shape, mean, stddev, seed=None):
     """
     mean_dtype = F.dtype(mean)
     stddev_dtype = F.dtype(stddev)
-    const_utils.check_tensors_dtype_same(mean_dtype, mstype.float32, "normal")
-    const_utils.check_tensors_dtype_same(stddev_dtype, mstype.float32, "normal")
+    const_utils.check_valid_type(mean_dtype, mstype.int_type + (mstype.float16, mstype.float32), 'normal')
+    const_utils.check_valid_type(stddev_dtype, mstype.int_type + (mstype.float16, mstype.float32), 'normal')
     seed1, seed2 = get_seed(seed, "normal")
     stdnormal = P.StandardNormal(seed1, seed2)
     random_normal = stdnormal(shape)

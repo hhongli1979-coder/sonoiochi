@@ -55,15 +55,15 @@ class TrainSession : virtual public session::TrainSession, virtual public lite::
   int CompileGraph(lite::Model *model) override;
   int CompileTrainGraph(lite::TrainModel *model) override;
 
-  void* ExportToBuf(char* buf, size_t* len) const override;
+  void *ExportToBuf(char *buf, size_t *len) const override;
 
   void Train() override;
   void Eval() override;
 
   void BindThread(bool if_bind) override { return lite::LiteSession::BindThread(if_bind); }
   std::vector<tensor::MSTensor *> GetInputs() const override { return lite::LiteSession::GetInputs(); }
-  std::vector<tensor::MSTensor *> GetInputsByName(const std::string &node_name) const override {
-    return lite::LiteSession::GetInputsByName(node_name);
+  mindspore::tensor::MSTensor *GetInputsByTensorName(const std::string &tensor_name) const override {
+    return lite::LiteSession::GetInputsByTensorName(tensor_name);
   }
   std::vector<tensor::MSTensor *> GetOutputsByNodeName(const std::string &node_name) const override {
     return lite::LiteSession::GetOutputsByNodeName(node_name);
@@ -76,12 +76,9 @@ class TrainSession : virtual public session::TrainSession, virtual public lite::
   mindspore::tensor::MSTensor *GetOutputByTensorName(const std::string &tensor_name) const override {
     return lite::LiteSession::GetOutputByTensorName(tensor_name);
   }
-  int Resize(const std::vector<tensor::MSTensor *> &inputs, const std::vector<std::vector<int>>& dims) override {
+  int Resize(const std::vector<tensor::MSTensor *> &inputs, const std::vector<std::vector<int>> &dims) override {
     return lite::LiteSession::Resize(inputs, dims);
   }
-
-
-
 
  protected:
   void AllocWorkSpace();
