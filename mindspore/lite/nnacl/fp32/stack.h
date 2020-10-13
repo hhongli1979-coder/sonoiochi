@@ -18,11 +18,6 @@
 
 #include "nnacl/op_base.h"
 
-typedef struct StackParameter {
-  OpParameter op_parameter_;
-  int32_t axis_;
-} StackParameter;
-
 #ifdef __cplusplus
 extern "C" {
 #endif

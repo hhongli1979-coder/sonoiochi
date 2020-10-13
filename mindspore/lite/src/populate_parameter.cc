@@ -43,6 +43,7 @@
 #include "src/ops/add.h"
 #include "src/ops/sub.h"
 #include "src/ops/div.h"
+#include "src/ops/real_div.h"
 #include "src/ops/bias_add.h"
 #include "src/ops/expand_dims.h"
 #include "src/ops/full_connection.h"
@@ -115,6 +116,8 @@
 #include "src/ops/l2_norm.h"
 #include "src/ops/neg.h"
 #include "src/ops/detection_post_process.h"
+#include "src/ops/skip_gram.h"
+#include "src/ops/custom_predict.h"
 #include "nnacl/op_base.h"
 #include "nnacl/fp32/arg_min_max.h"
 #include "nnacl/fp32/cast.h"
@@ -125,7 +128,7 @@
 #include "nnacl/prelu_parameter.h"
 #include "nnacl/shape.h"
 #include "nnacl/fp32/constant_of_shape.h"
-#include "nnacl/fp32/stack.h"
+#include "nnacl/stack_parameter.h"
 #include "nnacl/unstack.h"
 #include "nnacl/depth_to_space.h"
 #include "nnacl/conv_parameter.h"
@@ -174,6 +177,8 @@
 #include "nnacl/l2_norm_parameter.h"
 #include "nnacl/detection_post_process_parameter.h"
 #include "nnacl/fp32/exp.h"
+#include "nnacl/fp32/skip_gram.h"
+#include "nnacl/predict_parameter.h"
 
 namespace mindspore::kernel {
 
@@ -1587,6 +1592,46 @@ OpParameter *PopulateExpParameter(const mindspore::lite::PrimitiveC *primitive) 
   return reinterpret_cast<OpParameter *>(exp_parameter);
 }
 
+OpParameter *PopulateSkipGramParameter(const mindspore::lite::PrimitiveC *primitive) {
+  SkipGramParameter *skipGramParameter = reinterpret_cast<SkipGramParameter *>(malloc(sizeof(SkipGramParameter)));
+  if (skipGramParameter == nullptr) {
+    MS_LOG(ERROR) << "malloc SkipGramParameter failed.";
+    return nullptr;
+  }
+  memset(skipGramParameter, 0, sizeof(SkipGramParameter));
+  skipGramParameter->op_parameter_.type_ = primitive->Type();
+  auto param = reinterpret_cast<mindspore::lite::SkipGram *>(const_cast<mindspore::lite::PrimitiveC *>(primitive));
+  skipGramParameter->ngram_size = param->GetNgramSize();
+  skipGramParameter->max_skip_size = param->GetMaxSkipSize();
+  skipGramParameter->include_all_ngrams = param->GetIncludeAllNgrams();
+  return reinterpret_cast<OpParameter *>(skipGramParameter);
+}
+
+OpParameter *PopulateCommonOpParameter(const mindspore::lite::PrimitiveC *primitive) {
+  OpParameter *param = reinterpret_cast<OpParameter *>(malloc(sizeof(OpParameter)));
+  if (param == nullptr) {
+    MS_LOG(ERROR) << "new OpParameter failed.";
+    return nullptr;
+  }
+  memset(param, 0, sizeof(OpParameter));
+  param->type_ = primitive->Type();
+  return param;
+}
+
+OpParameter *PopulateCustomPredictParameter(const mindspore::lite::PrimitiveC *primitive) {
+  PredictParameter *param = reinterpret_cast<PredictParameter *>(malloc(sizeof(PredictParameter)));
+  if (param == nullptr) {
+    MS_LOG(ERROR) << "malloc param failed.";
+    return nullptr;
+  }
+  memset(param, 0, sizeof(PredictParameter));
+  param->op_parameter_.type_ = primitive->Type();
+  auto prim = reinterpret_cast<mindspore::lite::CustomPredict *>(const_cast<mindspore::lite::PrimitiveC *>(primitive));
+  param->output_num = prim->GetOutputNum();
+  param->weight_threshold = prim->GetWeightThreshold();
+  return reinterpret_cast<OpParameter *>(param);
+}
+
 PopulateParameterRegistry::PopulateParameterRegistry() {
   populate_parameter_funcs_[schema::PrimitiveType_SparseToDense] = PopulateSparseToDenseParameter;
   populate_parameter_funcs_[schema::PrimitiveType_SoftMax] = PopulateSoftmaxParameter;
@@ -1610,6 +1655,7 @@ PopulateParameterRegistry::PopulateParameterRegistry() {
   populate_parameter_funcs_[schema::PrimitiveType_Add] = PopulateArithmetic;
   populate_parameter_funcs_[schema::PrimitiveType_Sub] = PopulateArithmetic;
   populate_parameter_funcs_[schema::PrimitiveType_Div] = PopulateArithmetic;
+  populate_parameter_funcs_[schema::PrimitiveType_RealDiv] = PopulateArithmetic;
   populate_parameter_funcs_[schema::PrimitiveType_LogicalAnd] = PopulateArithmetic;
   populate_parameter_funcs_[schema::PrimitiveType_LogicalOr] = PopulateArithmetic;
   populate_parameter_funcs_[schema::PrimitiveType_Equal] = PopulateArithmetic;
@@ -1689,6 +1735,9 @@ PopulateParameterRegistry::PopulateParameterRegistry() {
   populate_parameter_funcs_[schema::PrimitiveType_Elu] = PopulateEluParameter;
   populate_parameter_funcs_[schema::PrimitiveType_L2Norm] = PopulateL2NormParameter;
   populate_parameter_funcs_[schema::PrimitiveType_DetectionPostProcess] = PopulateDetectionPostProcessParameter;
+  populate_parameter_funcs_[schema::PrimitiveType_SkipGram] = PopulateSkipGramParameter;
+  populate_parameter_funcs_[schema::PrimitiveType_CustomExtractFeatures] = PopulateCommonOpParameter;
+  populate_parameter_funcs_[schema::PrimitiveType_CustomPredict] = PopulateCustomPredictParameter;
 }
 
 PopulateParameterRegistry *PopulateParameterRegistry::GetInstance() {

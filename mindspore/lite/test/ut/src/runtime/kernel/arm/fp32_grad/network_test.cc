@@ -22,7 +22,7 @@
 #include <string>
 #include <functional>
 
-#include "mindspore/lite/schema/inner/model_generated.h"
+#include "schema/inner/model_generated.h"
 #include "mindspore/lite/include/train_model.h"
 #include "common/common_test.h"
 #include "include/train_session.h"
@@ -500,9 +500,8 @@ int32_t runNet(mindspore::session::LiteSession *session, const std::string &in, 
         std::cout << output_data[i] << ", ";
       }
       std::cout << std::endl;
-      return lite::RET_OK;
     }
-  return mindspore::lite::CompareRelativeOutput(output_data, out);
+    return mindspore::lite::CompareRelativeOutput(output_data, out);
   }
 
   return lite::RET_ERROR;
@@ -577,12 +576,12 @@ TEST_F(NetworkTest, lenetnet) {
   delete context;
   ASSERT_EQ(res, 0);
 }
-
+#if 0
 TEST_F(NetworkTest, retina_net) {
   char *buf = nullptr;
   size_t net_size = 0;
 
-  std::string net = "./test_data/nets/retinaface0924.ms";
+  std::string net = "./test_data/nets/retinaface1009.ms";
   ReadFile(net.c_str(), &net_size, &buf);
   // auto model = lite::TrainModel::Import(buf, net_size);
   auto model = lite::Model::Import(buf, net_size);
@@ -618,7 +617,7 @@ TEST_F(NetworkTest, retina_net) {
   delete session;
   delete context;
 }
-
+#endif
 TEST_F(NetworkTest, mobileface_net) {
   char *buf = nullptr;
   size_t net_size = 0;
@@ -645,6 +644,7 @@ TEST_F(NetworkTest, mobileface_net) {
   auto res = runNet(session, in, out, "354", true);
 
   ASSERT_EQ(res, 0);
+  delete model;
   delete session;
   delete context;
 }

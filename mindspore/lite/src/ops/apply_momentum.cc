@@ -40,9 +40,9 @@ int ApplyMomentum::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePt
       MS_LOG(ERROR) << "new primitiveT value failed";
       return RET_ERROR;
     }
-    attr->gradientScale =  GetValue<float>(prim.GetAttr("gradient_scale"));
-    attr->useLocking =  GetValue<bool>(prim.GetAttr("use_locking"));
-    attr->useNesterov =  GetValue<bool>(prim.GetAttr("use_nesterov"));
+    attr->gradientScale = GetValue<float>(prim.GetAttr("gradient_scale"));
+    attr->useLocking = GetValue<bool>(prim.GetAttr("use_locking"));
+    attr->useNesterov = GetValue<bool>(prim.GetAttr("use_nesterov"));
 
     this->primitive_->value.value = attr.release();
     if (this->primitive_->value.value == nullptr) {

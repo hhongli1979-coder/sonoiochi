@@ -60,9 +60,8 @@ int DeConvolutionGradFilterCPUKernel::Init() {
 
 int DeConvolutionGradFilterCPUKernel::ReSize() { return RET_OK; }
 
-
 int DeConvolutionGradFilterCPUKernel::Execute(int task_id) {
-auto conv_param = reinterpret_cast<ConvParameter *>(op_parameter_);
+  auto conv_param = reinterpret_cast<ConvParameter *>(op_parameter_);
   auto *input_dy = in_tensors_.at(0);
   auto *input_x = in_tensors_.at(1);
   auto *out_dw = out_tensors_.at(0);

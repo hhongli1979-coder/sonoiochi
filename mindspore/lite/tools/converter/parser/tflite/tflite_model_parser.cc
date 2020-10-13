@@ -64,31 +64,33 @@ STATUS TfliteModelParser::CopyConstTensorData(const std::vector<std::unique_ptr<
 
 void TfliteModelParser::SetTensorQuantParam(const std::unique_ptr<tflite::TensorT> &tflite_tensor,
                                             schema::TensorT *tensor) {
-  std::unique_ptr<schema::QuantParamT> quant_param = std::make_unique<QuantParamT>();
-  if (!tflite_tensor->quantization->scale.empty()) {
-    quant_param->scale = tflite_tensor->quantization->scale[0];
-  }
-
-  if (!tflite_tensor->quantization->zero_point.empty()) {
-    quant_param->zeroPoint = tflite_tensor->quantization->zero_point[0];
-  }
-
-  // change quant param min to 0 to fit ms-lite ops
-  if (GetTfliteDataType(tflite_tensor->type) == TypeId::kNumberTypeUInt8 && tensor->data.empty()) {
-    quant_param->zeroPoint = quant_param->zeroPoint - 128;
-    tensor->dataType = TypeId::kNumberTypeInt8;
-  }
-
-  if (!tflite_tensor->quantization->min.empty()) {
-    quant_param->min = tflite_tensor->quantization->min[0];
-  }
-
-  if (!tflite_tensor->quantization->max.empty()) {
-    quant_param->max = tflite_tensor->quantization->max[0];
-  }
-  quant_param->inited = true;
   tensor->quantParams.clear();
-  tensor->quantParams.emplace_back(std::move(quant_param));
+  for (size_t i = 0; i < tflite_tensor->quantization->scale.size(); i++) {
+    std::unique_ptr<schema::QuantParamT> quant_param = std::make_unique<QuantParamT>();
+    if (!tflite_tensor->quantization->scale.empty()) {
+      quant_param->scale = tflite_tensor->quantization->scale[i];
+    }
+
+    if (!tflite_tensor->quantization->zero_point.empty()) {
+      quant_param->zeroPoint = tflite_tensor->quantization->zero_point[i];
+    }
+
+    // change quant param min to 0 to fit ms-lite ops
+    if (GetTfliteDataType(tflite_tensor->type) == TypeId::kNumberTypeUInt8 && tensor->data.empty()) {
+      quant_param->zeroPoint = quant_param->zeroPoint - 128;
+      tensor->dataType = TypeId::kNumberTypeInt8;
+    }
+
+    if (!tflite_tensor->quantization->min.empty()) {
+      quant_param->min = tflite_tensor->quantization->min[i];
+    }
+
+    if (!tflite_tensor->quantization->max.empty()) {
+      quant_param->max = tflite_tensor->quantization->max[i];
+    }
+    quant_param->inited = true;
+    tensor->quantParams.emplace_back(std::move(quant_param));
+  }
 }
 
 STATUS TfliteModelParser::ConvertOp(const std::unique_ptr<tflite::ModelT> &tflite_model,
@@ -96,6 +98,7 @@ STATUS TfliteModelParser::ConvertOp(const std::unique_ptr<tflite::ModelT> &tflit
                                     const QuantType &quant_type, schema::MetaGraphT *sub_graph) {
   int idx = 0;
   int status = RET_OK;
+  NoSupportOp::GetInstance()->SetFmkType("TFLITE");
   for (const auto &tflite_op : tflite_subgraph->operators) {
     auto tflite_op_type = (tflite_model->operator_codes[tflite_op->opcode_index])->builtin_code;
     auto op_type = GetMSOpType(tflite_op_type);
@@ -119,7 +122,11 @@ STATUS TfliteModelParser::ConvertOp(const std::unique_ptr<tflite::ModelT> &tflit
     if (status == RET_OK) {
       status = node_parser->Parse(&tensorsInfo, tflite_op, tflite_model, op.get());
       if (status != RET_OK) {
-        MS_LOG(ERROR) << "node " << op_type.c_str() << " parser failed";
+        if (status == RET_NOT_SUPPORT) {
+          NoSupportOp::GetInstance()->InsertOp(op_type);
+        } else {
+          MS_LOG(ERROR) << "node " << op_type.c_str() << " parser failed";
+        }
         continue;
       }
 

@@ -15,8 +15,7 @@
 """ test checkparameter """
 import pytest
 
-from mindspore._checkparam import check_int, check_int_positive, \
-    check_input_format, check_bool, twice
+from mindspore._checkparam import check_int, check_input_format, Validator, twice
 
 kernel_size = 5
 kernel_size1 = twice(kernel_size)
@@ -29,7 +28,7 @@ def test_check_int_1():
 
 def check_int_positive_1():
     with pytest.raises(ValueError):
-        check_int_positive(-1)
+        Validator.check_positive_int(-1)
 
 
 def test_NCHW1():
@@ -66,26 +65,26 @@ def test_check_int_5():
 
 
 def test_check_bool_1():
-    assert check_bool(True)
+    assert Validator.check_bool(True)
 
 
 def test_check_bool_2():
-    assert check_bool(False) is not True
+    assert Validator.check_bool(False) is not True
 
 
 def test_check_bool_3():
     with pytest.raises(TypeError):
-        check_bool("str")
+        Validator.check_bool("str")
 
 
 def test_check_bool_4():
     with pytest.raises(TypeError):
-        check_bool(1)
+        Validator.check_bool(1)
 
 
 def test_check_bool_5():
     with pytest.raises(TypeError):
-        check_bool(3.5)
+        Validator.check_bool(3.5)
 
 
 def test_twice_1():

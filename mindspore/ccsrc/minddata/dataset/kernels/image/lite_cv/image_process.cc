@@ -294,6 +294,9 @@ static bool ConvertRGBAToGRAY(const unsigned char *data, LDataType data_type, in
 }
 
 bool InitFromPixel(const unsigned char *data, LPixelType pixel_type, LDataType data_type, int w, int h, LiteMat &m) {
+  if (data == nullptr) {
+    return false;
+  }
   if (w <= 0 || h <= 0) {
     return false;
   }
@@ -366,6 +369,13 @@ static bool CheckZero(const std::vector<float> &vs) {
     if (Equ(vs[i], 0.0f)) {
       return true;
     }
+  }
+  return false;
+}
+
+static bool CheckZero(const std::vector<size_t> &vs) {
+  for (int i = 0; i < vs.size(); i++) {
+    if (vs[i] == 0) return true;
   }
   return false;
 }
@@ -517,6 +527,9 @@ bool Pad(const LiteMat &src, LiteMat &dst, int top, int bottom, int left, int ri
   if (top <= 0 || bottom <= 0 || left <= 0 || right <= 0) {
     return false;
   }
+  if (src.IsEmpty()) {
+    return false;
+  }
   if (pad_type == PADD_BORDER_CONSTANT && src.data_type_ == LDataType::FLOAT32) {
     PadWithConstant<float>(src, dst, top, bottom, left, right, pad_type, fill_b_or_gray, fill_g, fill_r);
   } else if (pad_type == PADD_BORDER_CONSTANT && src.data_type_ == LDataType::UINT8) {
@@ -632,7 +645,11 @@ std::vector<int> ApplyNms(const std::vector<std::vector<float>> &all_boxes, std:
 }
 
 template <typename Pixel_Type>
-void ImplementAffine(LiteMat &src, LiteMat &out_img, double M[6], std::vector<size_t> &dsize, Pixel_Type borderValue) {
+bool ImplementAffine(LiteMat &src, LiteMat &out_img, double M[6], std::vector<size_t> &dsize, Pixel_Type borderValue) {
+  if (dsize.size() != 2 || CheckZero(dsize)) {
+    return false;
+  }
+
   double IM[6];
   for (int i = 0; i < 6; i++) {
     IM[i] = M[i];
@@ -663,14 +680,16 @@ void ImplementAffine(LiteMat &src, LiteMat &out_img, double M[6], std::vector<si
       }
     }
   }
+
+  return true;
 }
 
-void Affine(LiteMat &src, LiteMat &out_img, double M[6], std::vector<size_t> dsize, UINT8_C1 borderValue) {
-  ImplementAffine(src, out_img, M, dsize, borderValue);
+bool Affine(LiteMat &src, LiteMat &out_img, double M[6], std::vector<size_t> dsize, UINT8_C1 borderValue) {
+  return ImplementAffine(src, out_img, M, dsize, borderValue);
 }
 
-void Affine(LiteMat &src, LiteMat &out_img, double M[6], std::vector<size_t> dsize, UINT8_C3 borderValue) {
-  ImplementAffine(src, out_img, M, dsize, borderValue);
+bool Affine(LiteMat &src, LiteMat &out_img, double M[6], std::vector<size_t> dsize, UINT8_C3 borderValue) {
+  return ImplementAffine(src, out_img, M, dsize, borderValue);
 }
 
 }  // namespace dataset

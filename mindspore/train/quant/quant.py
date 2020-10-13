@@ -22,8 +22,7 @@ import mindspore.context as context
 
 from ... import log as logger
 from ... import nn, ops
-from ..._checkparam import ParamValidator as validator
-from ..._checkparam import Rel
+from ..._checkparam import Validator, Rel
 from ...common import Tensor
 from ...common import dtype as mstype
 from ...common.api import _executor
@@ -89,19 +88,19 @@ class ConvertToQuantNetwork:
     __quant_op_name__ = ["TensorAdd", "Sub", "Mul", "RealDiv"]
 
     def __init__(self, **kwargs):
-        self.network = validator.check_isinstance('network', kwargs["network"], (nn.Cell,))
-        self.weight_qdelay = validator.check_integer("quant delay", kwargs["quant_delay"][0], 0, Rel.GE)
-        self.act_qdelay = validator.check_integer("quant delay", kwargs["quant_delay"][-1], 0, Rel.GE)
-        self.bn_fold = validator.check_bool("bn fold", kwargs["bn_fold"])
-        self.freeze_bn = validator.check_integer("freeze bn", kwargs["freeze_bn"], 0, Rel.GE)
-        self.weight_bits = validator.check_integer("weights bit", kwargs["num_bits"][0], 0, Rel.GE)
-        self.act_bits = validator.check_integer("activations bit", kwargs["num_bits"][-1], 0, Rel.GE)
-        self.weight_channel = validator.check_bool("per channel", kwargs["per_channel"][0])
-        self.act_channel = validator.check_bool("per channel", kwargs["per_channel"][-1])
-        self.weight_symmetric = validator.check_bool("symmetric", kwargs["symmetric"][0])
-        self.act_symmetric = validator.check_bool("symmetric", kwargs["symmetric"][-1])
-        self.weight_range = validator.check_bool("narrow range", kwargs["narrow_range"][0])
-        self.act_range = validator.check_bool("narrow range", kwargs["narrow_range"][-1])
+        self.network = Validator.check_isinstance('network', kwargs["network"], (nn.Cell,))
+        self.weight_qdelay = Validator.check_integer("quant delay", kwargs["quant_delay"][0], 0, Rel.GE)
+        self.act_qdelay = Validator.check_integer("quant delay", kwargs["quant_delay"][-1], 0, Rel.GE)
+        self.bn_fold = Validator.check_bool(kwargs["bn_fold"], "bn fold")
+        self.freeze_bn = Validator.check_integer("freeze bn", kwargs["freeze_bn"], 0, Rel.GE)
+        self.weight_bits = Validator.check_integer("weights bit", kwargs["num_bits"][0], 0, Rel.GE)
+        self.act_bits = Validator.check_integer("activations bit", kwargs["num_bits"][-1], 0, Rel.GE)
+        self.weight_channel = Validator.check_bool(kwargs["per_channel"][0], "per channel")
+        self.act_channel = Validator.check_bool(kwargs["per_channel"][-1], "per channel")
+        self.weight_symmetric = Validator.check_bool(kwargs["symmetric"][0], "symmetric")
+        self.act_symmetric = Validator.check_bool(kwargs["symmetric"][-1], "symmetric")
+        self.weight_range = Validator.check_bool(kwargs["narrow_range"][0], "narrow range")
+        self.act_range = Validator.check_bool(kwargs["narrow_range"][-1], "narrow range")
         self._convert_method_map = {quant.Conv2dBnAct: self._convert_conv,
                                     quant.DenseBnAct: self._convert_dense}
 
@@ -316,7 +315,7 @@ class ExportToQuantInferNetwork:
     __quant_op_name__ = ["TensorAdd", "Sub", "Mul", "RealDiv"]
 
     def __init__(self, network, mean, std_dev, *inputs, is_mindir=False):
-        network = validator.check_isinstance('network', network, (nn.Cell,))
+        network = Validator.check_isinstance('network', network, (nn.Cell,))
         self.input_scale = 1 / std_dev
         self.input_zero_point = round(mean)
         self.data_type = mstype.int8
@@ -342,14 +341,6 @@ class ExportToQuantInferNetwork:
         network = self._convert_quant2deploy(network)
         return network
 
-    def statistic_weight(self, weight):
-        out_nums = np.shape(weight)[0]
-        sta_metric = np.zeros((out_nums, 2), dtype=np.float32)
-        for num in range(out_nums):
-            sta_metric[num, 0] = np.min(weight[num])
-            sta_metric[num, 1] = np.max(weight[num])
-        return np.mean(sta_metric[:, 1]).tolist(), np.mean(sta_metric[:, 0]).tolist()
-
     def _get_quant_block(self, cell_core, activation, fake_quant_a_out):
         """convet network's quant subcell to deploy subcell"""
         # Calculate the scale and zero point
@@ -366,14 +357,14 @@ class ExportToQuantInferNetwork:
         param_dict["std_dev"] = self.std_dev
         param_dict["symmetric"] = fake_quant_a_out.symmetric
 
-        scale_w, zp_w, _, _ = \
+        scale_w, zp_w, param_dict["filter_maxq"], param_dict["filter_minq"] = \
             quant_utils.scale_zp_max_min_from_fake_quant_cell(cell_core.fake_quant_weight, np_type)
-        scale_a_out, _, param_dict["output_maxq"], param_dict["output_minq"] = \
+        _, _, param_dict["output_maxq"], param_dict["output_minq"] = \
             quant_utils.scale_zp_max_min_from_fake_quant_cell(fake_quant_a_out, np_type)
 
         info = self.quant_info_table.get(w_minq_name, None)
         if info:
-            fack_quant_a_in_op, minq_name = info
+            fake_quant_a_in_op, minq_name = info
             if minq_name == 'input':
                 scale_a_in, zp_a_in = self.input_scale, self.input_zero_point
             else:
@@ -381,17 +372,17 @@ class ExportToQuantInferNetwork:
                 minq = self.all_parameters[minq_name]
                 if self.is_mindir:
                     scale_a_in, zp_a_in, param_dict["input_maxq"], param_dict["input_minq"] = \
-                        quant_utils.scale_zp_max_min_from_data(fack_quant_a_in_op, minq, maxq, np_type)
+                        quant_utils.scale_zp_max_min_from_data(fake_quant_a_in_op, minq, maxq, np_type)
                 else:
-                    scale_a_in, zp_a_in = quant_utils.scale_zp_from_data(fack_quant_a_in_op, minq, maxq, np_type)
+                    scale_a_in, zp_a_in = quant_utils.scale_zp_from_data(fake_quant_a_in_op, minq, maxq, np_type)
         else:
-            logger.warning(f"Do not find `fake_quant` from input with `fake_quant.minq` {w_minq_name}")
+            logger.warning(f"Can not find `fake_quant` from input with `fake_quant.minq` {w_minq_name}")
             return None
 
         # Build the `Quant` `Dequant` op.
         # Quant only support perlayer version. Need check here.
         quant_op = inner.Quant(1 / float(scale_a_in), float(zp_a_in))
-        scale_deq = scale_a_out * scale_w
+        scale_deq = scale_a_in * scale_w
         dequant_op = inner.Dequant()
 
         if isinstance(activation, _AddFakeQuantAfterSubCell):
@@ -409,12 +400,12 @@ class ExportToQuantInferNetwork:
             weight, bias = quant_utils.fold_batchnorm(weight, cell_core)
         elif isinstance(cell_core, quant.Conv2dBnWithoutFoldQuant):
             weight, bias = quant_utils.without_fold_batchnorm(weight, cell_core)
-        if self.is_mindir:
-            param_dict["filter_maxq"], param_dict["filter_minq"] = self.statistic_weight(weight)
         weight_b = weight
         bias_b = bias
         # apply the quant
-        weight = quant_utils.weight2int(weight, scale_w, zp_w)
+        fake_quant_weight_op = cell_core.fake_quant_weight.fake_quant_infer
+        weight = quant_utils.weight2int(weight, scale_w, zp_w, np_type, fake_quant_weight_op.num_bits,
+                                        fake_quant_weight_op.narrow_range)
         if bias is not None:
             bias = Tensor(bias / scale_a_in / scale_w, mstype.int32)
 
@@ -510,8 +501,8 @@ def export(network, *inputs, file_name, mean=127.5, std_dev=127.5, file_format='
     supported_device = ["Ascend", "GPU"]
     supported_formats = ['AIR', 'MINDIR']
 
-    mean = validator.check_type("mean", mean, (int, float))
-    std_dev = validator.check_type("std_dev", std_dev, (int, float))
+    mean = Validator.check_type("mean", mean, (int, float))
+    std_dev = Validator.check_type("std_dev", std_dev, (int, float))
 
     if context.get_context('device_target') not in supported_device:
         raise KeyError("Unsupported {} device target.".format(context.get_context('device_target')))

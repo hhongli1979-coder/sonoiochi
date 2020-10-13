@@ -54,7 +54,7 @@ int BNGradCPUKernel::Execute(int task_id) {
   float eps = bn_param->epsilon_;
 
   float *workspace = static_cast<float *>(GetWorkspace());
-  std::fill(workspace, workspace + GetWorkspaceSize()/sizeof(*workspace), 0.f);
+  std::fill(workspace, workspace + GetWorkspaceSize() / sizeof(*workspace), 0.f);
   float *mean = workspace;
   float *invar = mean + channels;
   float *dxhat_sum = invar + channels;

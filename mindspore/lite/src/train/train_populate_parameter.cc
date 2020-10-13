@@ -58,8 +58,7 @@ OpParameter *PopulateApplyMomentumParameter(const mindspore::lite::PrimitiveC *p
     MS_LOG(ERROR) << "Primitive is nullptr when populating parameter for op.";
     return nullptr;
   }
-  ApplyMomentumParameter *p =
-    reinterpret_cast<ApplyMomentumParameter *>(malloc(sizeof(ApplyMomentumParameter)));
+  ApplyMomentumParameter *p = reinterpret_cast<ApplyMomentumParameter *>(malloc(sizeof(ApplyMomentumParameter)));
   if (p == nullptr) {
     MS_LOG(ERROR) << "new ApplyMomentumParameter failed.";
     return nullptr;
@@ -76,22 +75,19 @@ OpParameter *PopulateApplyMomentumParameter(const mindspore::lite::PrimitiveC *p
   return reinterpret_cast<OpParameter *>(p);
 }
 
-
 OpParameter *PopulateSgdParameter(const mindspore::lite::PrimitiveC *primitive) {
   if (primitive == nullptr) {
     MS_LOG(ERROR) << "Primitive is nullptr when populating parameter for op.";
     return nullptr;
   }
-  SgdParameter *p =
-    reinterpret_cast<SgdParameter *>(malloc(sizeof(SgdParameter)));
+  SgdParameter *p = reinterpret_cast<SgdParameter *>(malloc(sizeof(SgdParameter)));
   if (p == nullptr) {
     MS_LOG(ERROR) << "new SgdParameter failed.";
     return nullptr;
   }
   p->op_parameter_.type_ = primitive->Type();
 
-  auto sgd_primitive =
-    reinterpret_cast<mindspore::lite::Sgd *>(const_cast<mindspore::lite::PrimitiveC *>(primitive));
+  auto sgd_primitive = reinterpret_cast<mindspore::lite::Sgd *>(const_cast<mindspore::lite::PrimitiveC *>(primitive));
 
   p->weight_decay_ = sgd_primitive->GetWeightDecay();
   p->dampening_ = sgd_primitive->GetDampening();
@@ -319,7 +315,6 @@ OpParameter *PopulateBNGradParameter(const mindspore::lite::PrimitiveC *primitiv
   bnGrad_param->momentum_ = 0.1;
   return reinterpret_cast<OpParameter *>(bnGrad_param);
 }
-
 
 void PopulateTrainParameters() {
   auto ppr = PopulateParameterRegistry::GetInstance();

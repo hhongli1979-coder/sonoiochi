@@ -19,11 +19,11 @@
 #include <vector>
 #include <string>
 #include <memory>
+#include "src/ops/primitive_c.h"
 #include "src/common/utils.h"
 #ifdef ENABLE_ARM
 #include <arm_neon.h>
 #endif
-#include "src/ops/primitive_c.h"
 #include "nnacl/op_base.h"
 #include "src/inner_context.h"
 #include "src/tensor.h"
@@ -52,7 +52,7 @@ struct KernelKey {
   }
 };
 
-class  LiteKernel {
+class LiteKernel {
  public:
   LiteKernel() = default;
   // parameter should be deleted or freed by caller, and should be deleted or freed after LiteKernel is deleted
@@ -150,7 +150,7 @@ class  LiteKernel {
   size_t GetWorkspaceSize() { return workspace_size_; }
   static void AllocWorkspace(size_t size);
   static void FreeWorkspace();
-  void *GetWorkspace() { return workspace_;}
+  void *GetWorkspace() { return workspace_; }
 
  protected:
   bool InferShapeDone() { return !(primitive_ != nullptr && !primitive_->GetInferFlag()) && true; }
