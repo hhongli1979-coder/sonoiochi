@@ -31,7 +31,7 @@ class TrainSession : public session::LiteSession {
   static TrainSession *CreateSession(lite::Context *context);
 
   virtual int CompileTrainGraph(lite::TrainModel *model) = 0;
-  virtual void* ExportToBuf(char* buf, size_t* len) const = 0;
+  virtual void *ExportToBuf(char *buf, size_t *len) const = 0;
   virtual void Train() = 0;
   bool IsTrain() { return train_mode_ == true; }
   virtual void Eval() = 0;
