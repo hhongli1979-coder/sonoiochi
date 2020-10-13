@@ -17,20 +17,16 @@
 #include <iostream>
 #include <memory>
 #include <vector>
-
-// #include "mindspore/lite/src/ir/tensor.h"
-// #include "mindspore/lite/src/lite_kernel.h"
-
+#include "src/ops/primitive_c.h"
 #include "mindspore/lite/include/context.h"
 #include "src/common/log_adapter.h"
 #include "common/common_test.h"
-#include "mindspore/lite/src/kernel_registry.h"
 #include "src/common/utils.h"
 #include "src/common/file_utils.h"
 #include "src/common/file_utils_ext.h"
-
 #include "mindspore/lite/src/runtime/kernel/arm/fp32_grad/softmax_grad.h"
 #include "mindspore/lite/nnacl/fp32_grad/softmax_grad.h"
+#include "mindspore/lite/src/kernel_registry.h"
 
 namespace mindspore {
 class TestSoftmaxGradFp32 : public mindspore::CommonTest {

@@ -165,7 +165,7 @@ std::list<std::tuple<int, type>> getParents(const onnx::GraphProto &graph, const
           res.push_back(it->second);
         } else {
           auto ls = getParents(graph, pnode, map);
-          if (ls.size() != 0) res.splice(res.begin(), ls);
+          if (ls.size() != 0) res.splice(res.end(), ls);
         }
       } else {
         res.push_back(it->second);
@@ -187,7 +187,7 @@ void createDot(onnx::GraphProto const &graph, std::fstream &outs, int flags) {
 
   for (int i = 0; i < graph.node_size(); i++) {
     const onnx::NodeProto &node = graph.node(i);
-    if (((flags & FLAG_SIMPLE) == 0) ||  (!is_removed(node))) {
+    if (((flags & FLAG_SIMPLE) == 0) || (!is_removed(node))) {
       outs << '"' << getNodeName(node) << '"' << "[label=" << '"' << node.op_type() << '"' << "]\n";
     }
     for (int j = 0; j < node.output_size(); j++) {
@@ -202,11 +202,12 @@ void createDot(onnx::GraphProto const &graph, std::fstream &outs, int flags) {
     }
   }
 
-    for (int i = 0; i < graph.node_size(); i++) {
+  for (int i = 0; i < graph.node_size(); i++) {
     const onnx::NodeProto &node = graph.node(i);
     std::list<std::tuple<int, type>> res;
     if (flags & FLAG_SIMPLE) {
-      if (is_removed(node)) continue;
+      if (is_removed(node))
+        continue;
       else
         res = getParents(graph, node, map);
     } else {
@@ -231,7 +232,7 @@ void createDot(onnx::GraphProto const &graph, std::fstream &outs, int flags) {
           break;
       }
     }
-    }
+  }
   outs << "}\n";
 }
 

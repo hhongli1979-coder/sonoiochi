@@ -17,6 +17,7 @@ if (WIN32)
             ${CMAKE_CURRENT_SOURCE_DIR}/../../src/inner_context.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/../../src/kernel_registry.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/../../src/common/graph_util.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../src/common/string_util.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/../../src/runtime/runtime_api.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/../../src/runtime/thread_pool.c
             ${CMAKE_CURRENT_SOURCE_DIR}/../../src/runtime/workspace_pool.cc
@@ -42,6 +43,7 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/graph_util.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/node_util.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/tensor_util.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../common/string_util.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/protobuf_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/flag_parser.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/storage.cc
@@ -75,6 +77,7 @@ add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../../../core mindspore_core)
 set(SRC_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../src)
 set(LITE_SRC
         ${SRC_DIR}/common/graph_util.cc
+        ${SRC_DIR}/common/string_util.cc
         ${SRC_DIR}/runtime/allocator.cc
         ${SRC_DIR}/runtime/runtime_api.cc
         ${SRC_DIR}/runtime/thread_pool.c
@@ -114,11 +117,15 @@ if (PLATFORM_ARM64)
     set(KERNEL_SRC ${KERNEL_SRC} ${ASSEMBLY_SRC})
 endif ()
 
-if (WIN32)
-    set(PROTO_LIBRARY mindspore::protobuf)
-else()
-    set(PROTO_LIBRARY protobuf)
-endif()
+file(GLOB PROTO_FILE ""
+        ${CMAKE_CURRENT_SOURCE_DIR}/parser/caffe/caffe.proto
+        ${CMAKE_CURRENT_SOURCE_DIR}/parser/onnx/onnx.proto)
+ms_protobuf_generate(PROTO_SRCS PROTO_HDRS ${PROTO_FILE})
+add_library(proto_mid OBJECT ${PROTO_SRCS})
+set(TFLITE_FBS_FILES
+        ${CMAKE_CURRENT_SOURCE_DIR}/parser/tflite/schema.fbs
+        )
+ms_build_flatbuffers_lite(TFLITE_FBS_FILES ${CMAKE_CURRENT_SOURCE_DIR}/parser/tflite/ tflite_fbs_src ${CMAKE_BINARY_DIR}/schema "inner")
 
 set_property(SOURCE ${CONVERTER_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_LITE)
 set_property(SOURCE ${CCSRC_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_LITE)
@@ -133,6 +140,9 @@ add_executable(converter_lite
         ${KERNEL_SRC}
         ${LITE_SRC}
         )
+add_dependencies(converter_lite tflite_fbs_src)
+add_dependencies(converter_lite fbs_inner_src)
+
 if (WIN32)
     add_library(converter_mid OBJECT
             ${CCSRC_SRC}
@@ -140,6 +150,7 @@ if (WIN32)
             ${OPS_SRC}
             ${KERNEL_SRC}
             ${LITE_SRC}
+            ${PROTO_SRCS}
             )
     add_library(converter_parser STATIC
             $<TARGET_OBJECTS:tflite_parser_mid>
@@ -163,13 +174,15 @@ target_link_libraries(converter_lite PRIVATE
         graph_pass_mid
         fusion_mid
         quantizer_mid
-        pthread
-        ${PROTO_LIBRARY}
+        proto_mid
         ${SECUREC_LIBRARY}
         mindspore::json
         mindspore::eigen
         mindspore_core
         mindspore::glog
+        mindspore::protobuf
+        mindspore::flatbuffers
+        pthread
         )
 
 if (NOT PLATFORM_ARM64 AND NOT PLATFORM_ARM32)

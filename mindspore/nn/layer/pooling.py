@@ -15,11 +15,10 @@
 """pooling"""
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
-from mindspore._checkparam import Validator as validator
+from mindspore._checkparam import Rel, Validator as validator
 from mindspore.ops.primitive import constexpr
-from ... import context
+import mindspore.context as context
 from ..cell import Cell
-from ..._checkparam import Rel
 
 __all__ = ['AvgPool2d', 'MaxPool2d', 'AvgPool1d']
 
@@ -28,7 +27,7 @@ class _PoolNd(Cell):
 
     def __init__(self, kernel_size, stride, pad_mode):
         super(_PoolNd, self).__init__()
-        self.pad_mode = validator.check_string('pad_mode', pad_mode.upper(), ['VALID', 'SAME'], self.cls_name)
+        self.pad_mode = validator.check_string(pad_mode.upper(), ['VALID', 'SAME'], 'pad_mode', self.cls_name)
 
         def _check_int_or_tuple(arg_name, arg_value):
             validator.check_value_type(arg_name, arg_value, [int, tuple], self.cls_name)
@@ -271,7 +270,7 @@ class AvgPool1d(_PoolNd):
         super(AvgPool1d, self).__init__(kernel_size, stride, pad_mode)
         validator.check_value_type('kernel_size', kernel_size, [int], self.cls_name)
         validator.check_value_type('stride', stride, [int], self.cls_name)
-        self.pad_mode = validator.check_string('pad_mode', pad_mode.upper(), ['VALID', 'SAME'], self.cls_name)
+        self.pad_mode = validator.check_string(pad_mode.upper(), ['VALID', 'SAME'], 'pad_mode', self.cls_name)
         validator.check_integer("kernel_size", kernel_size, 1, Rel.GE, self.cls_name)
         validator.check_integer("stride", stride, 1, Rel.GE, self.cls_name)
         self.kernel_size = (1, kernel_size)

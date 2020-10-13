@@ -213,6 +213,9 @@ union PrimitiveType {
     CustomExtractFeatures,
     AudioSpectrogram,
     Mfcc,
+    Rfft,
+    FftReal,
+    FftImag,
     Sgd,
 }
 
