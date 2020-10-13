@@ -2617,6 +2617,42 @@ class Gelu(PrimitiveWithInfer):
         return input_x
 
 
+class FastGelu(PrimitiveWithInfer):
+    r"""
+    fast Gaussian Error Linear Units activation function.
+
+    FastGelu is defined as follows:
+
+    .. math::
+        \text{output} = \frac {x} {1 + \exp(-1.702 * \left| x \right|)} * \exp(0.851 * (x - \left| x \right|))`,
+
+    where :math:`x` is the element of the input.
+
+    Inputs:
+        - **input_x** (Tensor) - Input to compute the FastGelu with data type of float16 or float32.
+
+    Outputs:
+        Tensor, with the same type and shape as input.
+
+    Examples:
+        >>> tensor = Tensor(np.array([1.0, 2.0, 3.0]), mindspore.float32)
+        >>> fast_gelu = P.FastGelu()
+        >>> result = fast_gelu(tensor)
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """init FastGeLU"""
+        self.init_prim_io_names(inputs=['x'], outputs=['output'])
+
+    def infer_shape(self, input_x):
+        return input_x
+
+    def infer_dtype(self, input_x):
+        validator.check_tensor_type_same({"input_x": input_x}, (mstype.float16, mstype.float32), self.name)
+        return input_x
+
+
 class GetNext(PrimitiveWithInfer):
     """
     Returns the next element in the dataset queue.
