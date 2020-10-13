@@ -348,6 +348,7 @@ class FuncGraph : public FuncGraphBase {
   void ReleaseFullOrderToEffectOrder();
   void SetEffectDepends(const std::vector<AnfNodePtr> &depend_inputs);
   bool HasEffect(const CNodePtr &cnode);
+  const std::list<CNodePtr> &order_list() const { return order_; }
 
   bool stub() const { return stub_; }
   void set_stub(bool stub) { stub_ = stub; }
