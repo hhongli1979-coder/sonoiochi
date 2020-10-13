@@ -28,6 +28,12 @@ git diff -u tod_m -- mindspore/lite > tod_m.diff
 git checkout tod_m
 git apply tod_m.diff
 
+#merge back to tod
+git merge tod_m
+
+
+
+
 # https://gitee.com/mindspore/mindspore/issues/I1PMAL
 
 # username : yonibaehr_admin
