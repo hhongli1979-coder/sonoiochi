@@ -32,7 +32,7 @@ from mindspore.nn.optim import Lamb, Momentum, AdamWeightDecay
 from mindspore import log as logger
 from mindspore.common import set_seed
 from src import BertNetworkWithLoss, BertTrainOneStepCell, BertTrainOneStepWithLossScaleCell, \
-                BertTrainAccumulateStepsWithLossScaleCell
+                BertTrainAccumulationWithLossScaleCell, BertTrainAccumulationPostAllReduceWithLossScaleCell
 from src.dataset import create_bert_dataset
 from src.config import cfg, bert_net_cfg
 from src.utils import LossCallBack, BertLearningRate
@@ -51,7 +51,6 @@ def _set_bert_all_reduce_split():
             context.set_auto_parallel_context(all_reduce_fusion_config=[30, 90, 150, 210, 270, 330, 390, 421])
         else:
             context.set_auto_parallel_context(all_reduce_fusion_config=[38, 93, 148, 203, 258, 313, 368, 397])
-
 
 def _get_optimizer(args_opt, network):
     """get bert optimizer, support Lamb, Momentum, AdamWeightDecay."""
@@ -112,6 +111,8 @@ def run_pretrain():
     parser.add_argument("--data_sink_steps", type=int, default="1", help="Sink steps for each epoch, default is 1.")
     parser.add_argument("--accumulation_steps", type=int, default="1",
                         help="Accumulating gradients N times before weight update, default is 1.")
+    parser.add_argument("--allreduce_post_accumulation", type=str, default="false", choices=["true", "false"],
+                        help="Whether allreduce after accumulation of N steps or after each step, default is false.")
     parser.add_argument("--save_checkpoint_path", type=str, default="", help="Save checkpoint path")
     parser.add_argument("--load_checkpoint_path", type=str, default="", help="Load checkpoint file path")
     parser.add_argument("--save_checkpoint_steps", type=int, default=1000, help="Save checkpoint steps, "
@@ -187,16 +188,21 @@ def run_pretrain():
         update_cell = DynamicLossScaleUpdateCell(loss_scale_value=cfg.loss_scale_value,
                                                  scale_factor=cfg.scale_factor,
                                                  scale_window=cfg.scale_window)
-
-        if args_opt.accumulation_steps <= 1:
+        accumulation_steps = args_opt.accumulation_steps
+        enable_global_norm = cfg.enable_global_norm
+        if accumulation_steps <= 1:
             net_with_grads = BertTrainOneStepWithLossScaleCell(net_with_loss, optimizer=optimizer,
                                                                scale_update_cell=update_cell)
+        elif args_opt.distribute == "false" or args_opt.allreduce_post_accumulation == "true":
+            net_with_grads = BertTrainAccumulationPostAllReduceWithLossScaleCell(net_with_loss, optimizer=optimizer,
+                                                                                 scale_update_cell=update_cell,
+                                                                                 accumulation_steps=accumulation_steps,
+                                                                                 enable_global_norm=enable_global_norm)
         else:
-            accumulation_steps = args_opt.accumulation_steps
-            net_with_grads = BertTrainAccumulateStepsWithLossScaleCell(net_with_loss, optimizer=optimizer,
-                                                                       scale_update_cell=update_cell,
-                                                                       accumulation_steps=accumulation_steps,
-                                                                       enable_global_norm=cfg.enable_global_norm)
+            net_with_grads = BertTrainAccumulationWithLossScaleCell(net_with_loss, optimizer=optimizer,
+                                                                    scale_update_cell=update_cell,
+                                                                    accumulation_steps=accumulation_steps,
+                                                                    enable_global_norm=enable_global_norm)
     else:
         net_with_grads = BertTrainOneStepCell(net_with_loss, optimizer=optimizer)
 
