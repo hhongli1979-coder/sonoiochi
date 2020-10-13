@@ -169,10 +169,11 @@ class FuncGraph : public FuncGraphBase {
 
   // create a cnode with given inputs, bound to this graph
   virtual CNodePtr NewCNode(const std::vector<AnfNodePtr> &inputs = std::vector<AnfNodePtr>());
-
-  // create a cnode with given inputs, bound to this graph, and set to specific scope
-  CNodePtr NewCNodeWithScope(const std::vector<AnfNodePtr> &inputs, const ScopePtr &scope);
   virtual CNodePtr NewCNode(const PrimitivePtr &primitive, const std::vector<AnfNodePtr> &prim_inputs);
+
+  // create a cnode with given inputs, bound to this graph and push back to order list.
+  CNodePtr NewCNodeInOrder(const std::vector<AnfNodePtr> &inputs = std::vector<AnfNodePtr>());
+  CNodePtr NewCNodeInOrder(const PrimitivePtr &primitive, const std::vector<AnfNodePtr> &prim_inputs);
 
   virtual ParameterPtr add_weight(const tensor::MetaTensorPtr &meta_tensor);
   // Functions for handling variable argument, keyword-only arguments and variable keyword argument
@@ -349,6 +350,9 @@ class FuncGraph : public FuncGraphBase {
   void SetEffectDepends(const std::vector<AnfNodePtr> &depend_inputs);
   bool HasEffect(const CNodePtr &cnode);
   const std::list<CNodePtr> &order_list() const { return order_; }
+
+  // Maintain cnode order list when a cnode is replaced by a new one.
+  void Replace(const AnfNodePtr &old_node, const AnfNodePtr &new_node);
 
   bool stub() const { return stub_; }
   void set_stub(bool stub) { stub_ = stub; }
