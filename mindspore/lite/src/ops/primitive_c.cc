@@ -686,6 +686,8 @@ PrimitiveC *PrimitiveC::Create(mindspore::schema::PrimitiveT *primitive) {
       return new Dropout(primitive);
     case schema::PrimitiveType_Neg:
       return new Neg(primitive);
+    case schema::PrimitiveType_RealDiv:
+      return new RealDiv(primitive);
     case schema::PrimitiveType_LshProjection:
       return new LshProjection(primitive);
     case schema::PrimitiveType_HashtableLookup:
@@ -958,6 +960,8 @@ PrimitiveC *PrimitiveC::Create(const schema::Primitive *primitive) {
       return NewPrimitiveC<DetectionPostProcess>(primitive);
     case schema::PrimitiveType_Dropout:
       return NewPrimitiveC<Dropout>(primitive);
+    case schema::PrimitiveType_RealDiv:
+      return NewPrimitiveC<RealDiv>(primitive);
     case schema::PrimitiveType_LshProjection:
       return NewPrimitiveC<LshProjection>(primitive);
     case schema::PrimitiveType_HashtableLookup:
