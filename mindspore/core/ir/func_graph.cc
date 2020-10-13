@@ -119,15 +119,13 @@ ValuePtr FuncGraph::get_attr(const std::string &key) {
 }
 
 CNodePtr FuncGraph::NewCNode(const std::vector<AnfNodePtr> &inputs) {
-  CNodePtr cnode = std::make_shared<CNode>(inputs, shared_from_base<FuncGraph>());
-  order_.push_back(cnode);
-  return cnode;
+  return std::make_shared<CNode>(inputs, shared_from_base<FuncGraph>());
 }
 
-CNodePtr FuncGraph::NewCNodeWithScope(const std::vector<AnfNodePtr> &inputs, const ScopePtr &scope) {
-  CNodePtr app = NewCNode(inputs);
-  app->set_scope(scope);
-  return app;
+CNodePtr FuncGraph::NewCNodeInOrder(const std::vector<AnfNodePtr> &inputs) {
+  CNodePtr cnode = NewCNode(inputs);
+  order_.push_back(cnode);
+  return cnode;
 }
 
 void FuncGraph::DumpCNodeList() {
@@ -578,27 +576,28 @@ std::list<CNodePtr> FuncGraph::GetOrderedCnodes() {
 }
 
 void FuncGraph::EraseUnusedNodeInOrder() {
-  if (has_flag(GRAPH_FLAG_HAS_EFFECT)) {
-    auto mng = manager_.lock();
-    if (mng) {
-      auto &all_nodes = nodes();
-      // Erase unused cnode.
-      for (auto it = order_.begin(); it != order_.end();) {
-        if (all_nodes.count(*it)) {
-          (void)it++;
-        } else {
-          MS_LOG(DEBUG) << "Remove node " << (*it)->ToString() << " in graph " << ToString() << " order.";
-          it = order_.erase(it);
-        }
+  auto mng = manager_.lock();
+  if (mng) {
+    auto &all_nodes = nodes();
+    // Erase unused cnode.
+    for (auto it = order_.begin(); it != order_.end();) {
+      if (!all_nodes.contains(*it)) {
+        MS_LOG(DEBUG) << "Remove node " << (*it)->ToString() << " in graph " << ToString() << " order.";
+        it = order_.erase(it);
+        continue;
       }
+      (void)it++;
     }
   }
 }
 
-void FuncGraph::EraseUnusedNodeInOrder(const AnfNodePtr &n) {
-  if (has_flag(GRAPH_FLAG_HAS_EFFECT) && n && n->isa<CNode>()) {
-    order_.remove(n->cast<CNodePtr>());
-    MS_LOG(DEBUG) << "Remove the node" << n->DebugString() << " from order list.";
+void FuncGraph::EraseUnusedNodeInOrder(const AnfNodePtr &node) {
+  if (node) {
+    auto cnode = node->cast<CNodePtr>();
+    if (cnode) {
+      order_.remove(cnode);
+      MS_LOG(DEBUG) << "Remove the node" << node->DebugString() << " from order list.";
+    }
   }
 }
 
@@ -631,11 +630,52 @@ void FuncGraph::CheckOrder() {
     MS_LOG(DEBUG) << "Check order okay.";
   }
 }
+
+// Maintain cnode order list when a cnode is replaced by a new one.
+void FuncGraph::Replace(const AnfNodePtr &old_node, const AnfNodePtr &new_node) {
+  MS_EXCEPTION_IF_NULL(old_node);
+  MS_EXCEPTION_IF_NULL(new_node);
+  if (order_.empty()) {
+    // Skip if order list is empty.
+    return;
+  }
+  auto old_cnode = old_node->cast<CNodePtr>();
+  if (old_cnode == nullptr) {
+    // Skip if old node is not cnode, since order list contains cnode only.
+    return;
+  }
+  // Search old node in order list.
+  auto iter = std::find(order_.begin(), order_.end(), old_cnode);
+  if (iter == order_.end()) {
+    // Skip if old node not found in order list.
+    return;
+  }
+  auto new_cnode = new_node->cast<CNodePtr>();
+  if (new_cnode != nullptr) {
+    // Insert new node just before the old node.
+    order_.insert(iter, new_cnode);
+  }
+  // Remove old node from order list.
+  // Unused children nodes can be cleared by EraseUnusedNodeInOrder().
+  order_.erase(iter);
+}
+
+static std::vector<AnfNodePtr> MakeInputNodes(const PrimitivePtr &primitive, const std::vector<AnfNodePtr> &inputs) {
+  std::vector<AnfNodePtr> input_node_list;
+  input_node_list.reserve(inputs.size() + 1);
+  input_node_list.emplace_back(std::make_shared<ValueNode>(primitive));
+  input_node_list.insert(input_node_list.end(), inputs.begin(), inputs.end());
+  return input_node_list;
+}
+
 CNodePtr FuncGraph::NewCNode(const PrimitivePtr &primitive, const std::vector<AnfNodePtr> &inputs) {
-  auto primitive_node = std::make_shared<ValueNode>(primitive);
-  std::vector<AnfNodePtr> input_node_list = {primitive_node};
-  std::copy(inputs.begin(), inputs.end(), std::back_inserter(input_node_list));
+  auto input_node_list = MakeInputNodes(primitive, inputs);
   return NewCNode(input_node_list);
+}
+
+CNodePtr FuncGraph::NewCNodeInOrder(const PrimitivePtr &primitive, const std::vector<AnfNodePtr> &inputs) {
+  auto input_node_list = MakeInputNodes(primitive, inputs);
+  return NewCNodeInOrder(input_node_list);
 }
 
 ParameterPtr FuncGraph::add_weight(const tensor::MetaTensorPtr &meta_tensor) {
