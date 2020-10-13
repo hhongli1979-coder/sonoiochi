@@ -433,10 +433,14 @@ void FuncGraphManager::AddParameter(const FuncGraphPtr &fg, const AnfNodePtr &pa
 }
 
 bool FuncGraphManager::Replace(const AnfNodePtr &old_node, const AnfNodePtr &new_node) {
+  auto func_graph  = old_node->func_graph();
   auto tr = Transact();
   bool success = tr.Replace(old_node, new_node);
   if (success) {
     tr.Commit();
+    if (func_graph != nullptr) {
+      func_graph->Replace(old_node, new_node);
+    }
   }
   return success;
 }
