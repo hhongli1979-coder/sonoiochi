@@ -72,7 +72,6 @@ auto conv_param = reinterpret_cast<ConvParameter *>(op_parameter_);
   auto dw_addr = reinterpret_cast<float *>(out_dw->MutableData());
 
   int i, j;
-  int nweights = out_dw->ElementsNum();
   int in_ch = conv_param->input_channel_;
   int in_h = conv_param->input_h_;
   int in_w = conv_param->input_w_;
