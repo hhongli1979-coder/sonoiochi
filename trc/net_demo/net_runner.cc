@@ -179,39 +179,46 @@ int NetRunner::FillData(std::vector<mindspore::tensor::MSTensor *> inputs,
   // mindspore::tensor::MSTensor* train_labels) {
   static int idx = 1;
   char *data = reinterpret_cast<char *>(inputs.at(data_index)->MutableData());
-  int *labels = reinterpret_cast<int *>(inputs.at(label_index)->MutableData());
-  if (!const_flag) {
-    int total_size = dataset.size();
-    assert(total_size > 0);
-    for (int i = 0; i < batch_size; i++) {
-      // int idx = rand()%total_size;
-      idx = (idx * 61 + 773) % total_size;  // rand()%total_size;
-      int label;
-      char *data_;
-      std::tie(data_, label) = dataset[idx];
-      memcpy(data + i * data_size, data_, data_size);
-      labels[i] = label;
+  if (inputs.at(label_index)->ElementsNum() == batch_size) {  // sparse
+    auto labels = reinterpret_cast<int *>(inputs.at(label_index)->MutableData());
+    std::fill(labels, labels + inputs.at(label_index)->ElementsNum(), 0);
+    if (!const_flag) {
+      int total_size = dataset.size();
+      assert(total_size > 0);
+      for (int i = 0; i < batch_size; i++) {
+        // int idx = rand()%total_size;
+        idx = (idx * 61 + 773) % total_size;  // rand()%total_size;
+        int label;
+        char *data_;
+        std::tie(data_, label) = dataset[idx];
+        memcpy(data + i * data_size, data_, data_size);
+        labels[i] = label;
+      }
+    } else {
+      float *float_data = reinterpret_cast<float *>(data);
+      std::fill(float_data, float_data + batch_size * data_size / sizeof(float), const_data);
+      std::fill(labels, labels + batch_size, 0);
     }
-#if 0
-    std::string path = "effnet_train_data_32_3_224_224.bin";
-    std::ofstream ofs(path);
-    assert(true == ofs.good());
-    assert(true == ofs.is_open());
-    ofs.seekp(0, std::ios::beg);
-    ofs.write(data, data_size*batch_size);
-    ofs.close();
-    path = "effnet_train_label_32.bin";
-    ofs = std::ofstream(path);
-    assert(true == ofs.good());
-    assert(true == ofs.is_open());
-    ofs.seekp(0, std::ios::beg);
-    ofs.write(reinterpret_cast<char *>(labels), sizeof(int)*batch_size);
-    ofs.close();
-#endif
   } else {
-    float *float_data = reinterpret_cast<float *>(data);
-    std::fill(float_data, float_data + batch_size * data_size / sizeof(float), const_data);
-    std::fill(labels, labels + batch_size, 0);
+    auto labels = reinterpret_cast<float *>(inputs.at(label_index)->MutableData());
+    std::fill(labels, labels + inputs.at(label_index)->ElementsNum(), 0.f);
+    if (!const_flag) {
+      int total_size = dataset.size();
+      assert(total_size > 0);
+      for (int i = 0; i < batch_size; i++) {
+        // int idx = rand()%total_size;
+        idx = (idx * 61 + 773) % total_size;  // rand()%total_size;
+        int label;
+        char *data_;
+        std::tie(data_, label) = dataset[idx];
+        memcpy(data + i * data_size, data_, data_size);
+        labels[i * num_of_classes + label] = 1;
+      }
+    } else {
+      float *float_data = reinterpret_cast<float *>(data);
+      std::fill(float_data, float_data + batch_size * data_size / sizeof(float), const_data);
+      std::fill(labels, labels + batch_size, 0);
+    }
   }
   return 0;
 }
@@ -226,19 +233,34 @@ float NetRunner::CheckAccuracy(mindspore::session::TrainSession *session) const 
     FillData(inputs, test_set);
     session->RunGraph();
     auto outputsv = SearchOutputsForSize(session, batch_size * num_of_classes);
-
     auto scores = reinterpret_cast<float *>(outputsv->MutableData());
-    auto labels = reinterpret_cast<int *>(inputs.at(label_index)->MutableData());
-    for (int b = 0; b < batch_size; b++) {
-      int max_idx = 0;
-      float max_score = scores[0];
-      for (int c = 0; c < num_of_classes; c++) {
-        if (scores[num_of_classes * b + c] > max_score) {
-          max_score = scores[num_of_classes * b + c];
-          max_idx = c;
+    if (inputs.at(label_index)->ElementsNum() == batch_size) {  // sparse
+      auto labels = reinterpret_cast<int *>(inputs.at(label_index)->MutableData());
+      for (int b = 0; b < batch_size; b++) {
+        int max_idx = 0;
+        float max_score = scores[0];
+        for (int c = 0; c < num_of_classes; c++) {
+          if (scores[num_of_classes * b + c] > max_score) {
+            max_score = scores[num_of_classes * b + c];
+            max_idx = c;
+          }
         }
+        if (labels[b] == max_idx) accuracy += 1.0;
       }
-      if (labels[b] == max_idx) accuracy += 1.0;
+
+    } else {
+      auto labels = reinterpret_cast<float *>(inputs.at(label_index)->MutableData());
+      for (int b = 0; b < batch_size; b++) {
+        int max_idx = 0;
+        float max_score = scores[0];
+        for (int c = 0; c < num_of_classes; c++) {
+          if (scores[num_of_classes * b + c] > max_score) {
+            max_score = scores[num_of_classes * b + c];
+            max_idx = c;
+          }
+        }
+        if (labels[b * num_of_classes + max_idx] == 1) accuracy += 1.0;
+      }
     }
   }
   accuracy /= static_cast<float>(batch_size * tests);
