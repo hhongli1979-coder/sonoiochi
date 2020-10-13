@@ -583,7 +583,7 @@ TEST_F(NetworkTest, retina_net) {
   char *buf = nullptr;
   size_t net_size = 0;
 
-  std::string net = "./test_data/nets/retinaface1012.ms";
+  std::string net = "./test_data/nets/retinaface1.ms";
   ReadFile(net.c_str(), &net_size, &buf);
   // auto model = lite::TrainModel::Import(buf, net_size);
   auto model = lite::Model::Import(buf, net_size);
@@ -600,7 +600,7 @@ TEST_F(NetworkTest, retina_net) {
   ASSERT_EQ(lite::RET_OK, ret);
   // session->Eval();
 
-  std::string in = "./test_data/nets/test1_input.hwc_f32";
+  std::string in = "./test_data/nets/test1.hwc_normalized_f32";
   std::cout << "----- Output 0 -----" << std::endl;
   std::string out = "./test_data/nets/test1_loc.f32";
   int final_res = 0;
