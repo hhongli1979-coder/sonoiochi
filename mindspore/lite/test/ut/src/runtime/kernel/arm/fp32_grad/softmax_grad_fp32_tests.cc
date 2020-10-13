@@ -17,7 +17,8 @@
 #include <iostream>
 #include <memory>
 #include <vector>
-
+#include "src/ops/primitive_c.h"
+#include "mindspore/lite/include/context.h"
 #include "src/common/log_adapter.h"
 #include "common/common_test.h"
 #include "src/common/utils.h"
@@ -26,7 +27,6 @@
 #include "mindspore/lite/src/runtime/kernel/arm/fp32_grad/softmax_grad.h"
 #include "mindspore/lite/nnacl/fp32_grad/softmax_grad.h"
 #include "mindspore/lite/src/kernel_registry.h"
-#include "mindspore/lite/include/context.h"
 
 namespace mindspore {
 class TestSoftmaxGradFp32 : public mindspore::CommonTest {
