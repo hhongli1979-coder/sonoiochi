@@ -901,7 +901,6 @@ table TupleGetItem {
 
 table ApplyMomentum {
     gradientScale: float;
-    useLocking: bool;
     useNesterov: bool;
 }
 
@@ -910,6 +909,14 @@ table Sgd {
     dampening: float;
     useNesterov: bool;
 }
+
+table Adam {
+    useNesterov: bool;
+}
+
+table Assign {
+}
+
 
 table Where{
     condition: [bool];
