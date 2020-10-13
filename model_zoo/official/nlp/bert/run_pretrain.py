@@ -43,14 +43,26 @@ def _set_bert_all_reduce_split():
     """set bert all_reduce fusion split, support num_hidden_layers is 12 and 24."""
     if bert_net_cfg.num_hidden_layers == 12:
         if bert_net_cfg.use_relative_positions:
-            context.set_auto_parallel_context(all_reduce_fusion_config=[29, 58, 87, 116, 145, 174, 203, 217])
+            if bert_net_cfg.decomposition == 0:
+                context.set_auto_parallel_context(all_reduce_fusion_config=[17, 47, 77, 107, 137, 167, 197, 217])
+            else:
+                context.set_auto_parallel_context(all_reduce_fusion_config=[20, 55, 90, 125, 160, 195, 230, 253])
         else:
-            context.set_auto_parallel_context(all_reduce_fusion_config=[28, 55, 82, 109, 136, 163, 190, 205])
+            if bert_net_cfg.decomposition == 0:
+                context.set_auto_parallel_context(all_reduce_fusion_config=[15, 42, 69, 96, 123, 150, 177, 205])
+            else:
+                context.set_auto_parallel_context(all_reduce_fusion_config=[18, 50, 82, 114, 146, 178, 210, 241])
     elif bert_net_cfg.num_hidden_layers == 24:
         if bert_net_cfg.use_relative_positions:
-            context.set_auto_parallel_context(all_reduce_fusion_config=[30, 90, 150, 210, 270, 330, 390, 421])
+            if bert_net_cfg.decomposition == 0:
+                context.set_auto_parallel_context(all_reduce_fusion_config=[20, 83, 146, 209, 273, 335, 398, 421])
+            else:
+                context.set_auto_parallel_context(all_reduce_fusion_config=[30, 102, 174, 246, 318, 390, 462, 493])
         else:
-            context.set_auto_parallel_context(all_reduce_fusion_config=[38, 93, 148, 203, 258, 313, 368, 397])
+            if bert_net_cfg.decomposition == 0:
+                context.set_auto_parallel_context(all_reduce_fusion_config=[22, 78, 134, 190, 246, 302, 358, 397])
+            else:
+                context.set_auto_parallel_context(all_reduce_fusion_config=[31, 96, 161, 226, 291, 356, 421, 469])
 
 def _get_optimizer(args_opt, network):
     """get bert optimizer, support Lamb, Momentum, AdamWeightDecay."""

@@ -15,6 +15,7 @@
 
 """basic"""
 
+import copy
 import numpy as np
 import mindspore.common.dtype as mstype
 from mindspore.common.seed import get_seed
@@ -194,24 +195,33 @@ class Dense(Cell):
         [[ 2.5246444   2.2738023   0.5711005  -3.9399147 ]
          [ 1.0739875   4.0155234   0.94188046 -5.459526  ]]
     """
-    @cell_attr_register(attrs=['has_bias', 'activation'])
+    @cell_attr_register(attrs=['has_bias', 'activation', 'decomposition'])
     def __init__(self,
                  in_channels,
                  out_channels,
                  weight_init='normal',
                  bias_init='zeros',
                  has_bias=True,
-                 activation=None):
+                 activation=None,
+                 decomposition=0):
         super(Dense, self).__init__()
         self.in_channels = Validator.check_positive_int(in_channels)
         self.out_channels = Validator.check_positive_int(out_channels)
         self.has_bias = Validator.check_bool(has_bias)
+        self.decomposition = decomposition
 
         if isinstance(weight_init, Tensor):
             if weight_init.dim() != 2 or weight_init.shape[0] != out_channels or \
                weight_init.shape[1] != in_channels:
-                raise ValueError("Weight init shape error.")
-        self.weight = Parameter(initializer(weight_init, [out_channels, in_channels]), name="weight")
+                raise ValueError("Weight_init shape error.")
+
+        if self.decomposition == 0:
+            self.weight = Parameter(initializer(weight_init, [out_channels, in_channels]), name="weight")
+        else:
+            self.weight_low = Parameter(initializer(copy.copy(weight_init), [self.decomposition, in_channels]),
+                                        name="weight_low")
+            self.weight_high = Parameter(initializer(copy.copy(weight_init), [out_channels, self.decomposition]),
+                                         name="weight_high")
 
         self.bias = None
         if self.has_bias:
@@ -225,8 +235,17 @@ class Dense(Cell):
         self.activation = get_activation(activation)
         self.activation_flag = self.activation is not None
 
+    def compose(self):
+        if self.decomposition:
+            data = Tensor(np.matmul(self.weight_low.asnumpy(), self.weight_high.asnumpy()))
+            self.weight = Parameter(data, name="weight")
+
     def construct(self, x):
-        x = self.matmul(x, self.weight)
+        if self.decomposition == 0:
+            x = self.matmul(x, self.weight)
+        else:
+            x = self.matmul(x, self.weight_low)
+            x = self.matmul(x, self.weight_high)
         if self.has_bias:
             x = self.bias_add(x, self.bias)
         if self.activation_flag:
@@ -239,6 +258,9 @@ class Dense(Cell):
             s += ', has_bias={}'.format(self.has_bias)
         if self.activation_flag:
             s += ', activation={}'.fomat(self.activation)
+        if self.decomposition:
+            s += ', decomposition={}'.format(self.decomposition)
+
         return s
 
 

@@ -111,5 +111,6 @@ if cfg.bert_network == 'large':
         initializer_range=0.02,
         use_relative_positions=False,
         dtype=mstype.float32,
-        compute_type=mstype.float16
+        compute_type=mstype.float16,
+        decomposition=256
     )
