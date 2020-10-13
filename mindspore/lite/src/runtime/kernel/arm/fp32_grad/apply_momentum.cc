@@ -80,11 +80,6 @@ int ApplyMomentumCPUKernel::Run() {
 }
 
 int ApplyMomentumCPUKernel::Init() {
-  // Only for test with uninitialized Data
-  size_t elem_num = in_tensors_[0]->ElementsNum();
-  auto accumulate = reinterpret_cast<float *>(in_tensors_[1]->MutableData());
-  for (size_t i = 0; i < elem_num; i++) accumulate[i] = 0.0;
-
   return RET_OK;
 }
 

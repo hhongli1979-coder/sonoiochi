@@ -141,8 +141,10 @@ int main(int argc, char **argv) {
     std::cout << " " << metaGraph->inputIndex()->Get(i);
   };
   std::cout << "\noutputs:";
-  for (int i = 0; i < metaGraph->outputIndex()->size(); i++) {
-    std::cout << " " << metaGraph->outputIndex()->Get(i);
+  if(metaGraph->outputIndex()) {
+    for (int i = 0; i < metaGraph->outputIndex()->size(); i++) {
+      std::cout << " " << metaGraph->outputIndex()->Get(i);
+  }
   };
   std::cout << "\n";
   std::cout << "print nodes \n ====================\n";
