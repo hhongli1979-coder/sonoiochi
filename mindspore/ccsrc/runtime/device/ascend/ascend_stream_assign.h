@@ -23,6 +23,7 @@
 #include <set>
 #include <string>
 #include <vector>
+#include <queue>
 #include <memory>
 #include <unordered_set>
 #include "runtime/base.h"
@@ -35,6 +36,7 @@ namespace mindspore {
 namespace device {
 namespace ascend {
 using std::map;
+using std::queue;
 using std::shared_ptr;
 using std::unordered_map;
 using std::unordered_set;
@@ -155,6 +157,14 @@ class AscendStreamAssign {
   void GetProcessedStream(const NotNull<KernelGraphPtr> &graph_ptr);
   void GetNeedActiveStreams(const NotNull<KernelGraphPtr> &graph_ptr);
   void ReorderIndependentOrders(const NotNull<KernelGraphPtr> &graph_ptr);
+
+  void CheckScenario(const NotNull<KernelGraphPtr> &graph_ptr, vector<CNodePtr> *last_grad_and_status);
+  vector<CNodePtr> GetInputKernels(const CNodePtr &node);
+  CNodePtr GetCNodesNeededMoved(vector<CNodePtr> *moved_backward_cnodes, vector<CNodePtr> *moved_forward_cnodes,
+                                const vector<CNodePtr> &last_grad_and_status, const NotNull<KernelGraphPtr> &graph_ptr);
+  void FinetuneSubgraphExecOrder(vector<CNodePtr> *cnodes);
+  void TrailingTimeOptimizationForDistributeMode(const NotNull<KernelGraphPtr> &graph_ptr);
+
   uint32_t GetMaxIndexTarget(const NotNull<KernelGraphPtr> &graph_ptr);
   uint32_t GetIndexByKey(const NotNull<KernelGraphPtr> &graph_ptr, const CNodeKey &key);
   uint32_t GetIndependentStreamSwitchStreamId(const NotNull<KernelGraphPtr> &graph_ptr);
