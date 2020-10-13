@@ -904,6 +904,11 @@ table ApplyMomentum {
     useNesterov: bool;
 }
 
+table Sgd {
+    weightDecay: float;
+    dampening: float;
+    useNesterov: bool;
+}
 
 table Where{
     condition: [bool];
