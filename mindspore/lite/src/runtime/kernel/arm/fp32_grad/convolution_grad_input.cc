@@ -52,7 +52,7 @@ int ConvolutionGradInputCPUKernel::Init() {
   conv_param->output_w_ = dy_tensor->shape()[kNHWC_W];
 
   size_t ws_size = conv_param->output_h_ * conv_param->output_w_ * conv_param->kernel_h_ * conv_param->kernel_w_ *
-                conv_param->input_channel_ / conv_param->group_;
+                   conv_param->input_channel_ / conv_param->group_;
 
   SetWorkspaceSize(ws_size * sizeof(float));
   return RET_OK;

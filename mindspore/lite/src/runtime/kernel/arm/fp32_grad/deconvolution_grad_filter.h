@@ -27,8 +27,7 @@ class DeConvolutionGradFilterCPUKernel : public LiteKernel {
                                             const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx,
                                             const mindspore::lite::PrimitiveC *primitive)
       : LiteKernel(parameter, inputs, outputs, ctx, primitive) {}
-  ~DeConvolutionGradFilterCPUKernel() override {
-  }
+  ~DeConvolutionGradFilterCPUKernel() override {}
 
   int Init() override;
   int ReSize() override;

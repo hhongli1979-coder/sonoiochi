@@ -11,7 +11,6 @@ using namespace mindspore::schema;
 
 #define PRINT_ATTR(x, name) std::cout << #name << ": " << x->name() << "\n";
 
-
 std::string fmt_str(int fmt) {
   switch (fmt) {
     case Format_NCHW:
@@ -99,31 +98,30 @@ void printNode(const CNode *node) {
     printDWConv(node->primitive()->value_as_DepthwiseConv2D());
 }
 
-void printTensor(const Tensor *tensor)
-{
-    union {
-      float x;
-      unsigned char b[4];
-    } val;
+void printTensor(const Tensor *tensor) {
+  union {
+    float x;
+    unsigned char b[4];
+  } val;
 
-    std::cout << "tensor type: " << tensor->nodeType() << "\n";
-    std::cout << "format:" << fmt_str(tensor->format()) << "\n";
-    std::cout << "data type:" << tensor->dataType() << "\n";
-    std::cout << "dim: ";
-    auto dims = tensor->dims();
-    if (dims != nullptr) {
-      for (int i = 0; i < dims->size(); i++) {
-        std::cout << " " << dims->Get(i);
-     }
+  std::cout << "tensor type: " << tensor->nodeType() << "\n";
+  std::cout << "format:" << fmt_str(tensor->format()) << "\n";
+  std::cout << "data type:" << tensor->dataType() << "\n";
+  std::cout << "dim: ";
+  auto dims = tensor->dims();
+  if (dims != nullptr) {
+    for (int i = 0; i < dims->size(); i++) {
+      std::cout << " " << dims->Get(i);
     }
-    std::cout << "\n";
-    int size = (tensor->data())?tensor->data()->size():0;
-    int min = std::min(size/static_cast<int>(sizeof(float)), 5);
-    for (int i = 0; i < min; i++) {
-      for (int j = 0; j < 4; j++) val.b[j] = tensor->data()->Get(i*4+j);
-      std::cout << val.x << " ";
-    }
-    std::cout << "\n";
+  }
+  std::cout << "\n";
+  int size = (tensor->data()) ? tensor->data()->size() : 0;
+  int min = std::min(size / static_cast<int>(sizeof(float)), 5);
+  for (int i = 0; i < min; i++) {
+    for (int j = 0; j < 4; j++) val.b[j] = tensor->data()->Get(i * 4 + j);
+    std::cout << val.x << " ";
+  }
+  std::cout << "\n";
 }
 
 int main(int argc, char **argv) {

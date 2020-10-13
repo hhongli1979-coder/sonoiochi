@@ -15,6 +15,7 @@
  */
 #include "runtime/device/gpu/gpu_kernel_runtime.h"
 #include <algorithm>
+#include <map>
 #include "pybind11/pybind11.h"
 #include "runtime/device/gpu/gpu_device_address.h"
 #include "runtime/device/gpu/cuda_driver.h"
@@ -76,6 +77,24 @@ bool GPUKernelRuntime::Init() {
 }
 
 namespace {
+
+std::vector<int> CheckRealOutput(const std::string &node_name, const size_t &output_size) {
+  // define a vector containing real output number
+  std::vector<int> real_outputs;
+  // P.FusedBatchNorm is used for training; P.BatchNorm is used for inference
+  // can add the filter list for more operators here....
+  if (node_name == "FusedBatchNorm") {
+    MS_LOG(INFO) << "loading node named FusedBatchNorm.";
+    real_outputs.insert(real_outputs.end(), {0, 3, 4});
+  } else {
+    // by default, TensorLoader will load all outputs
+    for (size_t j = 0; j < output_size; ++j) {
+      real_outputs.push_back(j);
+    }
+  }
+  return real_outputs;
+}
+
 void LoadKernelData(Debugger *debugger, const CNodePtr &kernel,
                     const std::vector<mindspore::kernel::AddressPtr> &kernel_inputs,
                     const std::vector<mindspore::kernel::AddressPtr> &kernel_workspaces,
@@ -87,12 +106,16 @@ void LoadKernelData(Debugger *debugger, const CNodePtr &kernel,
   if (debugger) {
     debugger->SetCurNode(kernel_name);
     if (dump_enabled) {
-      read_data = true;
+      auto &dump_json_parser = DumpJsonParser::GetInstance();
+      auto dump_mode = dump_json_parser.dump_mode();
+      // dump the node if dump_mode is 0, which means all kernels, or if this kernel is in the kernels list
+      if ((dump_mode == 0) || ((dump_mode == 1) && dump_json_parser.NeedDump(kernel_name))) {
+        read_data = true;
+      }
     } else if (debugger->debugger_enabled()) {
       read_data = debugger->ReadNodeDataRequired();
     }
   }
-
   if (!read_data) {
     return;
   }
@@ -111,7 +134,7 @@ void LoadKernelData(Debugger *debugger, const CNodePtr &kernel,
     auto shape = AnfAlgo::GetOutputDeviceShape(input_kernel, PARAMETER_OUTPUT_INDEX);
     (void)std::transform(shape.begin(), shape.end(), std::back_inserter(int_shapes),
                          [](size_t inner_item) { return SizeToInt(inner_item); });
-    auto ret = gpu_addr->LoadMemToHost(input_tensor_name, exec_order, format, int_shapes, type, 0, debugger, true);
+    auto ret = gpu_addr->LoadMemToHost(input_tensor_name, exec_order, format, int_shapes, type, 0, true);
     if (!ret) {
       MS_LOG(ERROR) << "LoadMemToHost:"
                     << ", tensor_name:" << input_tensor_name << ", host_format:" << format << ".!";
@@ -120,7 +143,13 @@ void LoadKernelData(Debugger *debugger, const CNodePtr &kernel,
 
   // get outputs
   auto output_size = AnfAlgo::GetOutputTensorNum(kernel);
-  for (size_t j = 0; j < output_size; ++j) {
+  auto node_name = AnfAlgo::GetCNodeName(kernel);
+
+  std::vector<int> real_outputs;
+  real_outputs = CheckRealOutput(node_name, output_size);
+
+  for (std::vector<int>::iterator it = real_outputs.begin(); it != real_outputs.end(); ++it) {
+    auto j = *it;
     auto addr = kernel_outputs[j];
     auto type = AnfAlgo::GetOutputInferDataType(kernel, j);
     auto format = kOpFormat_DEFAULT;
@@ -130,7 +159,7 @@ void LoadKernelData(Debugger *debugger, const CNodePtr &kernel,
     auto shape = AnfAlgo::GetOutputDeviceShape(kernel, j);
     (void)std::transform(shape.begin(), shape.end(), std::back_inserter(int_shapes),
                          [](size_t inner_item) { return SizeToInt(inner_item); });
-    auto ret = gpu_addr->LoadMemToHost(tensor_name, exec_order, format, int_shapes, type, j, debugger, false);
+    auto ret = gpu_addr->LoadMemToHost(tensor_name, exec_order, format, int_shapes, type, j, false);
     if (!ret) {
       MS_LOG(ERROR) << "LoadMemToHost:"
                     << ", tensor_name:" << tensor_name << ", host_format:" << format << ".!";
@@ -145,36 +174,6 @@ void UpdateStepNum(Debugger *debugger, bool dump_enabled) {
     auto cur_step_num = debugger->step_num();
     cur_step_num = cur_step_num + 1;
     debugger->SetStepNum(cur_step_num);
-  }
-}
-
-void LoadParameters(const session::KernelGraph *graph, Debugger *debugger, bool dump_enabled) {
-  MS_EXCEPTION_IF_NULL(graph);
-  if (!(debugger && dump_enabled)) {
-    return;
-  }
-  const auto &parameters = graph->inputs();
-  // for parameters, set its execution order to be 0;
-  int exec_order = 0;
-  for (auto &item : parameters) {
-    if (!item->isa<Parameter>()) {
-      continue;
-    }
-    std::string parameter_name = item->fullname_with_scope();
-    auto addr = AnfAlgo::GetOutputAddr(item, PARAMETER_OUTPUT_INDEX);
-    auto type = AnfAlgo::GetOutputInferDataType(item, PARAMETER_OUTPUT_INDEX);
-    auto format = kOpFormat_DEFAULT;
-    string tensor_name = parameter_name + ':' + "0";
-    auto gpu_addr = dynamic_cast<const mindspore::device::gpu::GPUDeviceAddress *>(addr);
-    ShapeVector int_shapes;
-    auto shape = AnfAlgo::GetOutputDeviceShape(item, PARAMETER_OUTPUT_INDEX);
-    (void)std::transform(shape.begin(), shape.end(), std::back_inserter(int_shapes),
-                         [](size_t inner_item) { return SizeToInt(inner_item); });
-    auto ret = gpu_addr->LoadMemToHost(tensor_name, exec_order, format, int_shapes, type, 0, debugger, true);
-    if (!ret) {
-      MS_LOG(ERROR) << "LoadMemToHost:"
-                    << ", tensor_name:" << tensor_name << ", host_format:" << format << ".!";
-    }
   }
 }
 
@@ -275,6 +274,51 @@ void GPUKernelRuntime::ClearGraphRuntimeResource(uint32_t graph_id, const std::v
   }
   // Clear the output address of graph.
   ClearOutputAddress(inputs, value_nodes, execution_order);
+}
+
+void GPUKernelRuntime::AllocInplaceNodeMemory(const session::KernelGraph *graph) {
+  std::map<uint32_t, std::vector<CNodePtr>> inplace_groups;
+  auto kernel_cnodes = graph->execution_order();
+  for (auto &kernel : kernel_cnodes) {
+    if (!AnfAlgo::IsInplaceNode(kernel, "inplace_algo")) {
+      continue;
+    }
+    auto primitive = AnfAlgo::GetCNodePrimitive(kernel);
+    auto group_attr = primitive->GetAttr("inplace_group");
+    MS_EXCEPTION_IF_NULL(group_attr);
+    auto group_id = GetValue<uint32_t>(group_attr);
+    inplace_groups[group_id].push_back(kernel);
+  }
+
+  for (auto &group : inplace_groups) {
+    auto &item = group.second;
+    // in-place compute when group size >= 2.
+    if (item.size() < 2) {
+      continue;
+    }
+
+    auto primitive = AnfAlgo::GetCNodePrimitive(item[0]);
+    auto output_index = GetValue<uint32_t>(primitive->GetAttr("inplace_output_index"));
+    auto device_address = AnfAlgo::GetMutableOutputAddr(item[0], output_index, false);
+    if (device_address->GetPtr() != nullptr) {
+      continue;
+    }
+
+    auto kernel_mod = AnfAlgo::GetKernelMod(item[0]);
+    auto output_size = kernel_mod->GetOutputSizeList();
+    auto ret = mem_manager_->MallocMemFromMemPool(device_address, output_size[output_index]);
+    if (!ret) {
+      MS_LOG(EXCEPTION) << "Cannot alloc address, tensor size is: " << output_size[output_index];
+    }
+
+    for (auto &node : item) {
+      auto prim = AnfAlgo::GetCNodePrimitive(node);
+      auto index = GetValue<uint32_t>(prim->GetAttr("inplace_output_index"));
+      AnfAlgo::SetOutputAddr(device_address, index, node.get());
+      MS_LOG(INFO) << "[inplace optimizer] group id: " << group.first << ", node: " << node->DebugString()
+                   << ", output_index: " << index;
+    }
+  }
 }
 
 void GPUKernelRuntime::AssignMemory(session::KernelGraph *graph) {
@@ -543,6 +587,7 @@ bool GPUKernelRuntime::LaunchKernelDynamic(const session::KernelGraph *graph, De
   mem_reuse_util_->ResetDynamicUsedRefCount();
   // The inputs and outputs memory of communication kernel need be continuous, so separate processing.
   AllocCommunicationOpDynamicRes(graph);
+  AllocInplaceNodeMemory(graph);
 
   debugger_ = debugger;
   bool dump_enabled = GPUKernelRuntime::DumpDataEnabledIteration();
@@ -558,6 +603,10 @@ bool GPUKernelRuntime::LaunchKernelDynamic(const session::KernelGraph *graph, De
   for (const auto &kernel : kernels) {
     auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
     MS_EXCEPTION_IF_NULL(kernel_mod);
+    if (AnfAlgo::IsInplaceNode(kernel, "skip")) {
+      MS_LOG(INFO) << "[inplace optimizer] skip node: " << kernel->DebugString();
+      continue;
+    }
     AddressPtrList kernel_inputs;
     AddressPtrList kernel_workspaces;
     AddressPtrList kernel_outputs;
@@ -601,7 +650,7 @@ bool GPUKernelRuntime::LaunchKernelDynamic(const session::KernelGraph *graph, De
   }
   if (!mock) {
     // collect weights and bias for dump mode
-    LoadParameters(graph, debugger, dump_enabled);
+    if (debugger) debugger->LoadParameters();
     CHECK_OP_RET_WITH_EXCEPT(SyncStream(), "SyncStream failed.");
   }
   ClearSwapInfo(mock);
@@ -796,6 +845,19 @@ bool GPUKernelRuntime::AllocKernelInputDynamicRes(const mindspore::AnfNodePtr &k
       // Graph may be "nop node + depend + node",  the input of node is the depend, so this case need skip nop node.
       device_address = AnfAlgo::GetPrevNodeMutableOutputAddr(kernel, i, true);
     }
+
+    // Get in-place output_address
+    if (AnfAlgo::IsInplaceNode(kernel, "aggregate")) {
+      auto primitive = AnfAlgo::GetCNodePrimitive(kernel);
+      auto input_index = GetValue<uint32_t>(primitive->GetAttr("aggregate_input_index"));
+      if (i == input_index) {
+        auto skip_node = AnfAlgo::GetInputNode(utils::cast<CNodePtr>(kernel), input_index);
+        device_address = AnfAlgo::GetPrevNodeMutableOutputAddr(skip_node, 0, false);
+        MS_LOG(INFO) << "[inplace optimizer] aggregate: " << kernel->DebugString()
+                     << ", skip: " << skip_node->DebugString() << ", address: " << device_address->GetMutablePtr();
+      }
+    }
+
     MS_EXCEPTION_IF_NULL(device_address);
     UpdateHostSwapInQueue(device_address, mock);
     MS_EXCEPTION_IF_NULL(device_address->ptr_);
@@ -957,6 +1019,14 @@ void GPUKernelRuntime::FreeKernelDynamicRes(const mindspore::AnfNodePtr &kernel)
   }
   // Free the input of kernel by reference count.
   for (size_t i = 0; i < AnfAlgo::GetInputTensorNum(kernel); ++i) {
+    if (AnfAlgo::IsInplaceNode(kernel, "aggregate")) {
+      auto primitive = AnfAlgo::GetCNodePrimitive(kernel);
+      auto index = GetValue<uint32_t>(primitive->GetAttr("aggregate_input_index"));
+      if (i == index) {
+        continue;
+      }
+    }
+
     auto kernel_ref_count_ptr = mem_reuse_util_->GetKernelInputRef(cnode, i);
     if (kernel_ref_count_ptr == nullptr) {
       continue;

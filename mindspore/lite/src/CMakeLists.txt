@@ -19,6 +19,7 @@ endif ()
 set(LITE_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/common/graph_util.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/common/log_adapter.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/common/string_util.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/allocator.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/runtime_api.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/thread_pool.c
@@ -66,9 +67,11 @@ file(GLOB_RECURSE C_OPS_SRC ${CMAKE_CURRENT_SOURCE_DIR}/ops/*.cc)
 add_subdirectory(runtime/kernel/arm)
 
 add_library(mindspore-lite SHARED ${LITE_SRC} ${C_OPS_SRC})
+add_dependencies(mindspore-lite fbs_src)
 set_target_properties(mindspore-lite PROPERTIES CLEAN_DIRECT_OUTPUT 1)
 
 add_library(mindspore-lite_static STATIC ${LITE_SRC} ${C_OPS_SRC})
+add_dependencies(mindspore-lite_static fbs_src)
 set_target_properties(mindspore-lite_static PROPERTIES OUTPUT_NAME "mindspore-lite")
 set_target_properties(mindspore-lite_static PROPERTIES CLEAN_DIRECT_OUTPUT 1)
 
@@ -76,27 +79,28 @@ set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-unused-private-field")
 if (SUPPORT_GPU)
     add_subdirectory(runtime/kernel/opencl)
     target_link_libraries(mindspore-lite cpu_kernel_mid opencl_kernel_mid nnacl)
-    target_link_libraries(mindspore-lite_static cpu_kernel_mid opencl_kernel_mid nnacl)
+    target_link_libraries(mindspore-lite_static cpu_kernel_mid opencl_kernel_mid nnacl_mid)
 else ()
     target_link_libraries(mindspore-lite cpu_kernel_mid nnacl)
-    target_link_libraries(mindspore-lite_static cpu_kernel_mid nnacl)
+    target_link_libraries(mindspore-lite_static cpu_kernel_mid nnacl_mid)
 endif ()
 if (PLATFORM_ARM32 OR PLATFORM_ARM64)
     target_link_libraries(mindspore-lite log)
+    target_link_libraries(mindspore-lite_static log)
 endif ()
 if (BUILD_MINDDATA STREQUAL "lite")
     target_link_libraries(mindspore-lite minddata_eager_mid minddata-lite)
     target_link_libraries(mindspore-lite_static minddata_eager_mid)
 endif ()
 
-if ("${CMAKE_BUILD_TYPE}" STREQUAL "Release" AND (PLATFORM_ARM64 OR PLATFORM_ARM32))
+if ("${CMAKE_BUILD_TYPE}" STREQUAL "Release" AND PLATFORM_ARM)
     add_custom_command(TARGET mindspore-lite POST_BUILD
             COMMAND ${ANDROID_NDK}/toolchains/aarch64-linux-android-4.9/prebuilt/linux-x86_64/aarch64-linux-android/bin/strip
-            ${TOP_DIR}/mindspore/lite/build/src/libmindspore-lite.so)
+            ${CMAKE_BINARY_DIR}/src/libmindspore-lite.so)
 endif ()
 
 if ("${CMAKE_BUILD_TYPE}" STREQUAL "Release")
-    if (PLATFORM_ARM64 OR PLATFORM_ARM32)
+    if (PLATFORM_ARM)
         add_custom_command(TARGET mindspore-lite POST_BUILD
                 COMMAND ${ANDROID_NDK}/toolchains/aarch64-linux-android-4.9/prebuilt/linux-x86_64/aarch64-linux-android/bin/strip
                 ${CMAKE_BINARY_DIR}/src/libmindspore-lite.so)
@@ -120,10 +124,10 @@ endif ()
 if ("${CMAKE_BUILD_TYPE}" STREQUAL "Release" AND (PLATFORM_ARM64))
     add_custom_command(TARGET mindspore-lite-optimize POST_BUILD COMMAND
             ${ANDROID_NDK}/toolchains/aarch64-linux-android-4.9/prebuilt/linux-x86_64/aarch64-linux-android/bin/strip
-            ${TOP_DIR}/mindspore/lite/build/src/libmindspore-lite-optimize.so)
+            ${CMAKE_BINARY_DIR}/src/libmindspore-lite-optimize.so)
 
     add_custom_command(TARGET mindspore-lite-fp16 POST_BUILD COMMAND
             ${ANDROID_NDK}/toolchains/aarch64-linux-android-4.9/prebuilt/linux-x86_64/aarch64-linux-android/bin/strip
-            ${TOP_DIR}/mindspore/lite/build/src/libmindspore-lite-fp16.so)
+            ${CMAKE_BINARY_DIR}/src/libmindspore-lite-fp16.so)
 endif ()
 

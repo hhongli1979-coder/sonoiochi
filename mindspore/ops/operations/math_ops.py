@@ -449,6 +449,8 @@ class ReduceAny(_Reduce):
         >>> input_x = Tensor(np.array([[True, False], [True, True]]))
         >>> op = P.ReduceAny(keep_dims=True)
         >>> output = op(input_x, 1)
+        [[True],
+         [True]]
     """
 
     def __infer__(self, input_x, axis):
@@ -1484,7 +1486,7 @@ class HistogramFixedWidth(PrimitiveWithInfer):
         self.nbins = validator.check_value_type("nbins", nbins, [int], self.name)
         validator.check_integer("nbins", nbins, 1, Rel.GE, self.name)
         valid_values = ['int32', 'int64']
-        self.dtype = validator.check_string("dtype", dtype, valid_values, self.name)
+        self.dtype = validator.check_string(dtype, valid_values, "dtype", self.name)
         self.init_prim_io_names(inputs=['x', 'range'], outputs=['y'])
 
     def infer_shape(self, x_shape, range_shape):
@@ -1765,9 +1767,6 @@ class Div(_MathBinaryOp):
         Tensor, the shape is the same as the one after broadcasting,
         and the data type is the one with higher precision or higher digits among the two inputs.
 
-    Raises:
-        ValueError: When `input_x` and `input_y` do not have the same dtype.
-
     Examples:
         >>> input_x = Tensor(np.array([-4.0, 5.0, 6.0]), mindspore.float32)
         >>> input_y = Tensor(np.array([3.0, 2.0, 3.0]), mindspore.float32)
@@ -1805,9 +1804,6 @@ class DivNoNan(_MathBinaryOp):
     Outputs:
         Tensor, the shape is the same as the one after broadcasting,
         and the data type is the one with higher precision or higher digits among the two inputs.
-
-    Raises:
-        ValueError: When `input_x` and `input_y` do not have the same dtype.
 
     Examples:
         >>> input_x = Tensor(np.array([-1.0, 0., 1.0, 5.0, 6.0]), mindspore.float32)

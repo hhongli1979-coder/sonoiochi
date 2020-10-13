@@ -93,11 +93,7 @@ bool TransOpInsertPass::CanFusion(schema::MetaGraphT *graph, const std::unique_p
       return has_trans_count >= half_count;
     }
   }
-  if (total_node_count % 2 == 0) {
-    can_fusion = has_trans_count > half_count;
-  } else {
-    can_fusion = has_trans_count >= half_count;
-  }
+  can_fusion = has_trans_count > half_count;
   return can_fusion;
 }
 
@@ -129,9 +125,18 @@ STATUS TransOpInsertPass::ChangeOpAxis(schema::MetaGraphT *graph, const std::uni
     return RET_NULL_PTR;
   }
   auto type = node->primitive->value.type;
-  if (graph->allTensors.at(node->inputIndex[0])->dims.size() != 4) {
-    MS_LOG(ERROR) << "change op axis only support 4 dims";
-    return RET_NOT_SUPPORT;
+  auto input1_ndim = graph->allTensors.at(node->inputIndex[0])->dims.size();
+  if (input1_ndim != 4) {
+    if (node->inputIndex.size() > 1) {
+      auto input2_ndim = graph->allTensors.at(node->inputIndex[1])->dims.size();
+      if (input2_ndim != 4 && input2_ndim != 0) {
+        MS_LOG(ERROR) << "change op axis only support 4 dims";
+        return RET_NOT_SUPPORT;
+      }
+    } else {
+      MS_LOG(ERROR) << "change op axis only support 4 dims";
+      return RET_NOT_SUPPORT;
+    }
   }
   if (type == PrimitiveType_Concat) {
     auto origin_axis = node->primitive->value.AsConcat()->axis;
