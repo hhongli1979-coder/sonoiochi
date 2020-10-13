@@ -152,6 +152,8 @@
 #include "src/ops/flatten_grad.h"
 #include "src/ops/log_grad.h"
 #include "src/ops/sgd.h"
+#include "src/ops/adam.h"
+#include "src/ops/assign.h"
 #endif
 
 namespace mindspore {
@@ -467,6 +469,10 @@ std::shared_ptr<PrimitiveC> PrimitiveC::Create(const Primitive &prim, const std:
     return NewPrimitiveC<PowerGrad>(prim, inputs, quantType);
   } else if (op_type == "SGD") {
     return NewPrimitiveC<Sgd>(prim, inputs, quantType);
+  } else if (op_type == "Adam") {
+    return NewPrimitiveC<Adam>(prim, inputs, quantType);
+  } else if (op_type == "Assign") {
+    return NewPrimitiveC<Assign>(prim, inputs, quantType);
 #else
   } else if (op_type == "Conv2DBackpropInput") {
     return NewPrimitiveC<DeConv2D>(prim, inputs, quantType);
@@ -742,8 +748,11 @@ PrimitiveC *PrimitiveC::Create(mindspore::schema::PrimitiveT *primitive) {
       return new LogGrad(primitive);
     case schema::PrimitiveType_Sgd:
       return new Sgd(primitive);
+    case schema::PrimitiveType_Adam:
+      return new Adam(primitive);
+    case schema::PrimitiveType_Assign:
+      return new Assign(primitive);
 #endif
-
     default:
       MS_LOG(ERROR) << "Unsupported primitive type in Create : " << schema::EnumNamePrimitiveType(op_type);
       break;
@@ -1010,6 +1019,10 @@ PrimitiveC *PrimitiveC::Create(const schema::Primitive *primitive) {
       return NewPrimitiveC<LogGrad>(primitive);
     case schema::PrimitiveType_Sgd:
       return NewPrimitiveC<Sgd>(primitive);
+    case schema::PrimitiveType_Adam:
+      return NewPrimitiveC<Adam>(primitive);
+      case schema::PrimitiveType_Assign:
+      return NewPrimitiveC<Assign>(primitive);
 #endif
     default:
       MS_LOG(ERROR) << "Unsupported primitive type in Create : " << schema::EnumNamePrimitiveType(op_type);

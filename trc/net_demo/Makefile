@@ -8,6 +8,7 @@ OBJ:=$(SRC:.cc=.o)
 
 CFLAGS := -g -std=c++17  \
 	-I $(BASE_DIR)/mindspore/lite \
+	-I $(BASE_DIR)/mindspore/lite/build \
 	-I $(BASE_DIR)/mindspore/core \
 	-I $(BASE_DIR)/third_party/flatbuffers/include \
 	-I $(BASE_DIR)/third_party/securec/include  \
