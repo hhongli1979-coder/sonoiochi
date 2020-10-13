@@ -84,8 +84,8 @@ ValueNodePtr AnfImporterFromMetaGraphT::ConvertPrimitive(const std::unique_ptr<s
           [](std::unique_ptr<schema::QuantParamT> &quant_param) -> schema::QuantParamT { return *quant_param; });
         primitiveCValue->AddInputQuantParam(quant_params);
       } else {
-        std::vector<schema::QuantParamT> empty_quant_params;
-        primitiveCValue->AddInputQuantParam(empty_quant_params);
+        std::vector<schema::QuantParamT> notinited_quant_params(1);
+        primitiveCValue->AddInputQuantParam(notinited_quant_params);
       }
     }
     for (int index : cNode->outputIndex) {

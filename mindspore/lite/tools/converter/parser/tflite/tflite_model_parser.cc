@@ -65,7 +65,7 @@ STATUS TfliteModelParser::CopyConstTensorData(const std::vector<std::unique_ptr<
 void TfliteModelParser::SetTensorQuantParam(const std::unique_ptr<tflite::TensorT> &tflite_tensor,
                                             schema::TensorT *tensor) {
   tensor->quantParams.clear();
-  for (size_t i = 0; i < tflite_tensor->quantization->scale.size(); i++) {
+  for (size_t i = 0; i < tflite_tensor->quantization->max.size(); i++) {
     std::unique_ptr<schema::QuantParamT> quant_param = std::make_unique<QuantParamT>();
     if (!tflite_tensor->quantization->scale.empty()) {
       quant_param->scale = tflite_tensor->quantization->scale[i];

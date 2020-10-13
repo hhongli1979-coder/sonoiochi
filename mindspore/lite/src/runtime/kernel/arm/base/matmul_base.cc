@@ -43,6 +43,13 @@ kernel::LiteKernel *CpuMatmulKernelCreator(const std::vector<lite::Tensor *> &in
       return nullptr;
     }
     weight_tensor->SetData(dequant_weight);
+  } else if (weight_tensor->data_type() == kNumberTypeFloat16) {
+    auto *fp32_weight = kernel::LiteKernelUtil::ConvertFp16TensorToFp32(weight_tensor);
+    if (fp32_weight == nullptr) {
+      MS_LOG(ERROR) << "fp32_weight data is nullptr.";
+      return nullptr;
+    }
+    weight_tensor->SetData(fp32_weight);
   }
 
   auto input_tensor = inputs.at(kInputIndex);
@@ -66,14 +73,14 @@ kernel::LiteKernel *CpuMatmulKernelCreator(const std::vector<lite::Tensor *> &in
     delete kernel;
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
                   << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
-    if (is_const_quant_weight) {
+    if (is_const_quant_weight || weight_tensor->data_type() == kNumberTypeFloat16) {
       weight_tensor->FreeData();
       weight_tensor->SetData(restore_data);
     }
     return nullptr;
   }
 
-  if (is_const_quant_weight) {
+  if (is_const_quant_weight || weight_tensor->data_type() == kNumberTypeFloat16) {
     weight_tensor->FreeData();
     weight_tensor->SetData(restore_data);
   }
