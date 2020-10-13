@@ -81,7 +81,7 @@ AnfNodePtr GetMixedPrecisionCastHelp(const FuncGraphPtr &func_graph, const AnfNo
     return param;
   }
   auto cast_helper = prim::kPrimMixedPrecisionCast;
-  auto cast = func_graph->NewCNode({NewValueNode(cast_helper), NewValueNode(dst_type), param});
+  auto cast = func_graph->NewCNodeInOrder({NewValueNode(cast_helper), NewValueNode(dst_type), param});
   return cast;
 }
 
@@ -465,7 +465,7 @@ FunctionBlockPtr Parser::ParseReturn(const FunctionBlockPtr &block, const py::ob
   py::object value = python_adapter::GetPyObjAttr(node, "value");
   AnfNodePtr pReturnStatementNode = ParseExprNode(block, value);
   // Create the cnode
-  CNodePtr pReturnCNode = block->func_graph()->NewCNode({pReturnValueNode, pReturnStatementNode});
+  CNodePtr pReturnCNode = block->func_graph()->NewCNodeInOrder({pReturnValueNode, pReturnStatementNode});
 
   block->func_graph()->set_return(pReturnCNode);
 
@@ -493,7 +493,7 @@ AnfNodePtr Parser::ParseBinOp(const FunctionBlockPtr &block, const py::object &n
   // resolve the op
   AnfNodePtr op_node = block->MakeResolveAstOp(op);
   // create apply node
-  return block->func_graph()->NewCNode({op_node, left_node, right_node});
+  return block->func_graph()->NewCNodeInOrder({op_node, left_node, right_node});
 }
 
 AnfNodePtr Parser::ParseName(const FunctionBlockPtr &block, const py::object &node) {
@@ -592,7 +592,7 @@ AnfNodePtr Parser::GenerateMakeTuple(const FunctionBlockPtr &block, const std::v
   make_tuple_nodes.push_back(make_tuple_op);
   (void)std::transform(element_nodes.begin(), element_nodes.end(), std::back_inserter(make_tuple_nodes),
                        [](AnfNodePtr arg) -> AnfNodePtr { return arg; });
-  return block->func_graph()->NewCNode(make_tuple_nodes);
+  return block->func_graph()->NewCNodeInOrder(make_tuple_nodes);
 }
 
 AnfNodePtr Parser::ParseSuper(const FunctionBlockPtr &block, const py::list &args) {
@@ -652,7 +652,7 @@ CNodePtr MakeUnpackCall(const FuncGraphPtr &func_graph, const AnfNodePtr &call_f
   unpack_call_nodes.push_back(call_function_anf_node);
   (void)std::transform(packed_arguments.begin(), packed_arguments.end(), std::back_inserter(unpack_call_nodes),
                        [](AnfNodePtr node) -> AnfNodePtr { return node; });
-  CNodePtr unpack_call = func_graph->NewCNode(unpack_call_nodes);
+  CNodePtr unpack_call = func_graph->NewCNodeInOrder(unpack_call_nodes);
   return unpack_call;
 }
 
@@ -668,7 +668,7 @@ AnfNodePtr Parser::GenerateAnfNodeForCall(const FunctionBlockPtr &block, const A
   func_call_nodes.push_back(call_function_anf_node);
   (void)std::transform(group_arguments.begin(), group_arguments.end(), std::back_inserter(func_call_nodes),
                        [](AnfNodePtr node) -> AnfNodePtr { return node; });
-  CNodePtr call_anf_node = block->func_graph()->NewCNode(func_call_nodes);
+  CNodePtr call_anf_node = block->func_graph()->NewCNodeInOrder(func_call_nodes);
   return call_anf_node;
 }
 
@@ -720,7 +720,7 @@ bool Parser::ParseKeywordsInCall(const FunctionBlockPtr &block, const py::object
     make_dict_nodes.push_back(make_dict_op);
     make_dict_nodes.push_back(keys_tuple);
     make_dict_nodes.push_back(values_tuple);
-    packed_arguments->push_back(block->func_graph()->NewCNode(make_dict_nodes));
+    packed_arguments->push_back(block->func_graph()->NewCNodeInOrder(make_dict_nodes));
   }
   return need_unpack;
 }
@@ -770,7 +770,7 @@ AnfNodePtr Parser::ParseAttribute(const FunctionBlockPtr &block, const py::objec
   }
 
   // create the apply node
-  return block->func_graph()->NewCNode({op_node, value_node, attr_node});
+  return block->func_graph()->NewCNodeInOrder({op_node, value_node, attr_node});
 }
 
 // Process comparison expression : a == b. a > b  etc.
@@ -793,7 +793,7 @@ AnfNodePtr Parser::ParseCompare(const FunctionBlockPtr &block, const py::object 
   MS_EXCEPTION_IF_NULL(block);
   AnfNodePtr op_node = block->MakeResolveAstOp(ops[0]);
 
-  return block->func_graph()->NewCNode({op_node, left_node, right_node});
+  return block->func_graph()->NewCNodeInOrder({op_node, left_node, right_node});
 }
 
 AnfNodePtr Parser::ProcessBoolOpValueList(const FunctionBlockPtr &block, const py::list &value_list, AstSubType mode) {
@@ -839,12 +839,12 @@ AnfNodePtr Parser::ProcessBoolOpValueList(const FunctionBlockPtr &block, const p
     b2->func_graph()->set_output(test_node);
 
     auto cond_node = block->ForceToBoolNode(test_node);
-    auto switch_app =
-      block->func_graph()->NewCNode({NewValueNode(prim::kPrimSwitch), cond_node, NewValueNode(true_block->func_graph()),
-                                     NewValueNode(false_block->func_graph())});
+    auto switch_app = block->func_graph()->NewCNodeInOrder({NewValueNode(prim::kPrimSwitch), cond_node,
+                                                            NewValueNode(true_block->func_graph()),
+                                                            NewValueNode(false_block->func_graph())});
 
     std::vector<AnfNodePtr> call_graph_nodes{switch_app};
-    auto switch_app_call = block->func_graph()->NewCNode(call_graph_nodes);
+    auto switch_app_call = block->func_graph()->NewCNodeInOrder(call_graph_nodes);
     return switch_app_call;
   }
 }
@@ -919,7 +919,7 @@ AnfNodePtr Parser::ParseTuple(const FunctionBlockPtr &block, const py::object &n
     AnfNodePtr node_ptr = ParseExprNode(block, elts[i]);
     tuple_vec.emplace_back(node_ptr);
   }
-  CNodePtr tuple_app = block->func_graph()->NewCNode(tuple_vec);
+  CNodePtr tuple_app = block->func_graph()->NewCNodeInOrder(tuple_vec);
   return tuple_app;
 }
 
@@ -940,7 +940,7 @@ AnfNodePtr Parser::ParseList(const FunctionBlockPtr &block, const py::object &no
     AnfNodePtr node_ptr = ParseExprNode(block, elts[i]);
     list_vec.emplace_back(node_ptr);
   }
-  CNodePtr list_app = block->func_graph()->NewCNode(list_vec);
+  CNodePtr list_app = block->func_graph()->NewCNodeInOrder(list_vec);
   return list_app;
 }
 
@@ -954,7 +954,7 @@ AnfNodePtr Parser::ParseSubscript(const FunctionBlockPtr &block, const py::objec
   AnfNodePtr value = ParseExprNode(block, value_node);
   AnfNodePtr slice = ParseExprNode(block, slice_node);
 
-  return block->func_graph()->NewCNode({op_getitem, value, slice});
+  return block->func_graph()->NewCNodeInOrder({op_getitem, value, slice});
 }
 
 // process a slice, get the slice value
@@ -969,7 +969,7 @@ AnfNodePtr Parser::ParseSlice(const FunctionBlockPtr &block, const py::object &n
   AnfNodePtr stop_node = ParseExprNode(block, stop);
   AnfNodePtr step_node = ParseExprNode(block, step);
 
-  return block->func_graph()->NewCNode({op_makeslice, start_node, stop_node, step_node});
+  return block->func_graph()->NewCNodeInOrder({op_makeslice, start_node, stop_node, step_node});
 }
 
 // process a extslice
@@ -985,7 +985,7 @@ AnfNodePtr Parser::ParseExtSlice(const FunctionBlockPtr &block, const py::object
     AnfNodePtr node_ptr = ParseExprNode(block, slice_tuple[i]);
     node_vec.emplace_back(node_ptr);
   }
-  CNodePtr tuple_conde = block->func_graph()->NewCNode(node_vec);
+  CNodePtr tuple_conde = block->func_graph()->NewCNodeInOrder(node_vec);
   return tuple_conde;
 }
 
@@ -1007,7 +1007,7 @@ AnfNodePtr Parser::ParseUnaryOp(const FunctionBlockPtr &block, const py::object 
 
   py::object operand = python_adapter::GetPyObjAttr(node, "operand");
   AnfNodePtr operand_node = ParseExprNode(block, operand);
-  return block->func_graph()->NewCNode({op_node, operand_node});
+  return block->func_graph()->NewCNodeInOrder({op_node, operand_node});
 }
 
 // process a dict ast node expression
@@ -1025,7 +1025,7 @@ AnfNodePtr Parser::ParseDict(const FunctionBlockPtr &block, const py::object &no
   auto values_tuple = GenerateMakeTuple(block, value_nodes);
   MS_EXCEPTION_IF_NULL(block);
   auto make_dict_op = block->MakeResolveOperation(NAMED_PRIMITIVE_MAKEDICT);
-  return block->func_graph()->NewCNode({make_dict_op, keys_tuple, values_tuple});
+  return block->func_graph()->NewCNodeInOrder({make_dict_op, keys_tuple, values_tuple});
 }
 
 // process a  augment assign such as a += b or mat[stride_slice] += b.
@@ -1054,7 +1054,7 @@ FunctionBlockPtr Parser::ParseAugAssign(const FunctionBlockPtr &block, const py:
   if (target_node == nullptr) {
     MS_LOG(EXCEPTION) << "Can not get target node ";
   }
-  CNodePtr augassign_app = block->func_graph()->NewCNode({op_node, target_node, value_node});
+  CNodePtr augassign_app = block->func_graph()->NewCNodeInOrder({op_node, target_node, value_node});
   WriteAssignVars(block, target_obj, augassign_app);
   return block;
 }
@@ -1180,13 +1180,13 @@ CNodePtr Parser::GenerateIteratorInFor(const FunctionBlockPtr &block, const py::
                                        const AnfNodePtr &op_iter) {
   py::object iter_node = python_adapter::GetPyObjAttr(node, "iter");
   AnfNodePtr iter_anf_node = ParseExprNode(block, iter_node);
-  return block->func_graph()->NewCNode({op_iter, iter_anf_node});
+  return block->func_graph()->NewCNodeInOrder({op_iter, iter_anf_node});
 }
 
 CNodePtr Parser::GenerateCondInFor(const ParameterPtr &iter_param, const FunctionBlockPtr &header_block,
                                    const AnfNodePtr &op_hasnext) {
   MS_EXCEPTION_IF_NULL(header_block);
-  return header_block->func_graph()->NewCNode({op_hasnext, iter_param});
+  return header_block->func_graph()->NewCNodeInOrder({op_hasnext, iter_param});
 }
 
 FunctionBlockPtr Parser::GenerateBlockInFor(const TraceInfoPtr &trace_info) {
@@ -1225,8 +1225,8 @@ FunctionBlockPtr Parser::ParseFor(const FunctionBlockPtr &block, const py::objec
   AnfNodePtr op_len = block->MakeResolveSymbol(NAMED_PRIMITIVE_LEN);
   py::object iter_obj = python_adapter::GetPyObjAttr(node, NAMED_PRIMITIVE_ITER);
   AnfNodePtr iter_node = ParseExprNode(block, iter_obj);
-  CNodePtr len_iter = block->func_graph()->NewCNode({op_len, iter_node});
-  CNodePtr bool_node = block->func_graph()->NewCNode(
+  CNodePtr len_iter = block->func_graph()->NewCNodeInOrder({op_len, iter_node});
+  CNodePtr bool_node = block->func_graph()->NewCNodeInOrder(
     {NewValueNode(prim::kPrimScalarLt), len_iter, NewValueNode(GetForTransToWhileLoop())});
 
   // create statement 'if len(xs) < prim::MAX_FOR_LOOP_COUNT then ParseForIter else ParseForLoop'
@@ -1290,11 +1290,11 @@ FunctionBlockPtr Parser::ParseForIter(const FunctionBlockPtr &block, const py::o
   body_block->AddPrevBlock(header_block);
   // generate the iterator next apply
   // process as following: `app = next(it); target = app[0]; it = app[1];`
-  CNodePtr app = body_block->func_graph()->NewCNode({op_next, iter_param});
-  CNodePtr target_app = body_block->func_graph()->NewCNode({op_getitem, app, NewValueNode(static_cast<int64_t>(0))});
+  CNodePtr app = body_block->func_graph()->NewCNodeInOrder({op_next, iter_param});
+  CNodePtr target_app = body_block->func_graph()->NewCNodeInOrder({op_getitem, app, NewValueNode(static_cast<int64_t>(0))});
   py::object target_node = python_adapter::GetPyObjAttr(node, "target");
 
-  CNodePtr iter2_app = body_block->func_graph()->NewCNode({op_getitem, app, NewValueNode(static_cast<int64_t>(1))});
+  CNodePtr iter2_app = body_block->func_graph()->NewCNodeInOrder({op_getitem, app, NewValueNode(static_cast<int64_t>(1))});
   WriteAssignVars(body_block, target_node, target_app);
 
   // link the variable name with the target
@@ -1359,11 +1359,11 @@ FunctionBlockPtr Parser::ParseForLoop(const FunctionBlockPtr &block, const py::o
   AnfNodePtr iter_node = ParseExprNode(block, iter_obj);
   MS_EXCEPTION_IF_NULL(iter_node);
   // Generate node for loop count and convert it to tensor, to make the loop not unroll
-  CNodePtr scalar_len = block->func_graph()->NewCNode({op_len, iter_node});
+  CNodePtr scalar_len = block->func_graph()->NewCNodeInOrder({op_len, iter_node});
   auto scalar_to_tensor = prim::GetPythonOps("ScalarToTensor", "mindspore.ops.operations");
-  auto scalar_to_tensor_node = block->func_graph()->NewCNode({NewValueNode(scalar_to_tensor)});
+  auto scalar_to_tensor_node = block->func_graph()->NewCNodeInOrder({NewValueNode(scalar_to_tensor)});
 
-  CNodePtr len_iter = block->func_graph()->NewCNode({scalar_to_tensor_node, scalar_len});
+  CNodePtr len_iter = block->func_graph()->NewCNodeInOrder({scalar_to_tensor_node, scalar_len});
 
   FunctionBlockPtr header_block =
     GenerateBlockInFor(std::make_shared<TraceForHeader>(block->func_graph()->debug_info()));
@@ -1372,18 +1372,18 @@ FunctionBlockPtr Parser::ParseForLoop(const FunctionBlockPtr &block, const py::o
   ParameterPtr loop_var = header_block->func_graph()->add_parameter();
   // create loop condition 'i < len(xs)'
   auto prim_less = prim::GetPythonOps("Less", "mindspore.ops.operations");
-  auto less_node = header_block->func_graph()->NewCNode({NewValueNode(prim_less)});
-  CNodePtr cond_node = header_block->func_graph()->NewCNode({less_node, loop_var, len_iter});
+  auto less_node = header_block->func_graph()->NewCNodeInOrder({NewValueNode(prim_less)});
+  CNodePtr cond_node = header_block->func_graph()->NewCNodeInOrder({less_node, loop_var, len_iter});
 
   // generate the body of the for statement
   FunctionBlockPtr body_block = GenerateBlockInFor(std::make_shared<TraceForBody>(block->func_graph()->debug_info()));
   MS_EXCEPTION_IF_NULL(body_block);
   body_block->AddPrevBlock(header_block);
   // create 'x = xs[i]'
-  CNodePtr target_var = body_block->func_graph()->NewCNode({op_getitem, iter_node, loop_var});
+  CNodePtr target_var = body_block->func_graph()->NewCNodeInOrder({op_getitem, iter_node, loop_var});
   WriteAssignVars(body_block, target_node, target_var);
   // create 'i = i + 1'
-  CNodePtr loop_var_inc = body_block->func_graph()->NewCNode(
+  CNodePtr loop_var_inc = body_block->func_graph()->NewCNodeInOrder(
     {NewValueNode(prim::kPrimScalarAdd), loop_var, NewValueNode(static_cast<int64_t>(1))});
   body_block->WriteVariable(loop_var->name(), loop_var_inc);
 
@@ -1461,12 +1461,12 @@ AnfNodePtr Parser::ParseIfExp(const FunctionBlockPtr &block, const py::object &n
 
   // Use the Primitive replace the operation resolve node (switch)
   // because the switch will eventually be converted to Primitive node
-  CNodePtr switch_app =
-    block->func_graph()->NewCNode({NewValueNode(prim::kPrimSwitch), bool_node, NewValueNode(true_block->func_graph()),
-                                   NewValueNode(false_block->func_graph())});
+  CNodePtr switch_app = block->func_graph()->NewCNodeInOrder({NewValueNode(prim::kPrimSwitch), bool_node,
+                                                              NewValueNode(true_block->func_graph()),
+                                                              NewValueNode(false_block->func_graph())});
 
   std::vector<AnfNodePtr> call_graph_nodes{switch_app};
-  CNodePtr switch_app_call = block->func_graph()->NewCNode(call_graph_nodes);
+  CNodePtr switch_app_call = block->func_graph()->NewCNodeInOrder(call_graph_nodes);
   return switch_app_call;
 }
 
@@ -1495,7 +1495,7 @@ void Parser::HandleAssignTuple(const FunctionBlockPtr &block, const py::object &
     // Use the Primitive replace the operation resolve node (getitem)
     // because the getitem will eventually be converted to Primitive node
     CNodePtr item_apply =
-      block->func_graph()->NewCNode({op_getitem, assigned_node, NewValueNode(static_cast<int64_t>(i))});
+      block->func_graph()->NewCNodeInOrder({op_getitem, assigned_node, NewValueNode(static_cast<int64_t>(i))});
 
     py::object elt = items[i];
     WriteAssignVars(block, elt, item_apply);
@@ -1539,7 +1539,7 @@ void Parser::HandleAssignSubscript(const FunctionBlockPtr &block, const py::obje
   py::object slice_obj = python_adapter::GetPyObjAttr(targ, "slice");
   AnfNodePtr value_node = ParseExprNode(block, value_obj);
   AnfNodePtr slice_node = ParseExprNode(block, slice_obj);
-  CNodePtr setitem_app = block->func_graph()->NewCNode({op_setitem, value_node, slice_node, assigned_node});
+  CNodePtr setitem_app = block->func_graph()->NewCNodeInOrder({op_setitem, value_node, slice_node, assigned_node});
   // getitem apply should return the sequence data structure itself
   std::string var_name;
   if (ast_->IsClassMember(value_obj)) {
@@ -1837,7 +1837,7 @@ static AnfNodePtr CopyNodesFromParamDefaultValue(const FuncGraphPtr func_graph, 
   std::size_t index = 0;
   std::vector<AnfNodePtr> old_cnodes;
   old_cnodes.emplace_back(param_node);
-  auto res = func_graph->NewCNode({});
+  auto res = func_graph->NewCNodeInOrder({});
   std::vector<CNodePtr> new_cnodes;
   new_cnodes.emplace_back(res);
   while (index < old_cnodes.size()) {
@@ -1851,7 +1851,7 @@ static AnfNodePtr CopyNodesFromParamDefaultValue(const FuncGraphPtr func_graph, 
         AnfNodePtr input = *it;
         if (input != nullptr && input->isa<CNode>()) {
           old_cnodes.emplace_back(input);
-          auto new_cnode = func_graph->NewCNode({});
+          auto new_cnode = func_graph->NewCNodeInOrder({});
           new_cnodes.emplace_back(new_cnode);
           current_new_cnode->add_input(new_cnode);
         } else if (input->isa<ValueNode>()) {
@@ -1905,7 +1905,7 @@ FuncGraphPtr MakeTopGraph(const py::object &cell, const ValuePtr &cell_ptr) {
     auto &params = func_graph->parameters();
     (void)std::transform(params.begin(), params.end(), std::back_inserter(inputs),
                          [](AnfNodePtr node) -> AnfNodePtr { return node; });
-    func_graph->set_output(func_graph->NewCNode(inputs));
+    func_graph->set_output(func_graph->NewCNodeInOrder(inputs));
   } else {
     // ret = cell_obj(*arg, *kwargs)
     auto call_fn = MakeUnpackCall(func_graph, NewValueNode(cell_ptr), func_graph->parameters());

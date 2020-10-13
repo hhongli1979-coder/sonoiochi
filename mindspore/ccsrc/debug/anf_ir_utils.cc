@@ -21,6 +21,7 @@
 #include <memory>
 #include <unordered_map>
 #include <algorithm>
+#include <iomanip>
 #include "ir/graph_utils.h"
 #include "utils/symbolic.h"
 #include "ir/meta_func_graph.h"
@@ -605,9 +606,12 @@ void AnfExporter::OutputOrderList(std::ofstream &ofs, const FuncGraphPtr &func_g
   if (order_list.empty()) {
     return;
   }
+  constexpr int width = 5;
   ofs << "order {\n";
+  int i = 1;
   for (auto &node : func_graph->order_list()) {
-    ofs << "  " << node->DebugString() << '\n';
+    ofs << std::setw(width) << i << ": " << node->DebugString() << '\n';
+    ++i;
   }
   ofs << "}\n";
 }
