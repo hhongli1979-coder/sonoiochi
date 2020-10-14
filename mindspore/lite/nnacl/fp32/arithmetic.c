@@ -518,6 +518,56 @@ int ElementOptAdd(float *input0, float *input1, float *output, int element_size,
   }
   return NNACL_OK;
 }
+
+int ElementOptAddInt(int *input0, int *input1, int *output, int element_size, ArithmeticParameter *param) {
+  int block_mod = element_size % C4NUM;
+  int block_c4 = element_size - block_mod;
+  int in0_opt = input0[0];
+  int in1_opt = input1[0];
+#ifdef ENABLE_NEON
+  int32x4_t vin0_opt = {input0[0], input0[0], input0[0], input0[0]};
+  int32x4_t vin1_opt = {input1[0], input1[0], input1[0], input1[0]};
+#endif
+  if (param->in_elements_num0_ == 1) {
+    for (int index = 0; index < block_c4; index += C4NUM) {
+#ifdef ENABLE_NEON
+      int32x4_t vin0 = vin0_opt;
+      int32x4_t vin1 = vld1q_s32(input1);
+      int32x4_t vout = vaddq_s32(vin0, vin1);
+      vst1q_s32(output, vout);
+#else
+      for (int i = 0; i < C4NUM; ++i) {
+        output[i] = in0_opt + input1[i];
+      }
+#endif
+      input1 += C4NUM;
+      output += C4NUM;
+    }
+    for (int index = 0; index < block_mod; ++index) {
+      output[index] = in0_opt + input1[index];
+    }
+  } else {
+    for (int index = 0; index < block_c4; index += C4NUM) {
+#ifdef ENABLE_NEON
+      int32x4_t vin0 = vld1q_s32(input0);
+      int32x4_t vin1 = vin1_opt;
+      int32x4_t vout = vaddq_s32(vin0, vin1);
+      vst1q_s32(output, vout);
+#else
+      for (int i = 0; i < C4NUM; ++i) {
+        output[i] = input0[i] + in1_opt;
+      }
+#endif
+      input0 += C4NUM;
+      output += C4NUM;
+    }
+    for (int index = 0; index < block_mod; ++index) {
+      output[index] = input0[index] + in1_opt;
+    }
+  }
+  return NNACL_OK;
+}
+
 int ElementOptAddRelu(float *input0, float *input1, float *output, int element_size, ArithmeticParameter *param) {
   int block_mod = element_size % C4NUM;
   int block_c4 = element_size - block_mod;
@@ -1100,6 +1150,13 @@ int ElementFloorMod(float *input0, float *input1, float *output, int element_siz
   return NNACL_OK;
 }
 
+int ElementFloorModInt(int *input0, int *input1, int *output, int element_size) {
+  for (int i = 0; i < element_size; i++) {
+    output[i] = input0[i] - (input0[i] / input1[i]) * input1[i];
+  }
+  return NNACL_OK;
+}
+
 int BroadcastFloorMod(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
                       int element_size, ArithmeticParameter *param) {
   TileDimensions(input0, input1, tile_input0, tile_input1, param);
@@ -1109,6 +1166,13 @@ int BroadcastFloorMod(float *input0, float *input1, float *tile_input0, float *t
 int ElementFloorDiv(float *input0, float *input1, float *output, int element_size) {
   for (int i = 0; i < element_size; i++) {
     output[i] = floorf(input0[i] / input1[i]);
+  }
+  return NNACL_OK;
+}
+
+int ElementFloorDivInt(int *input0, int *input1, int *output, int element_size) {
+  for (int i = 0; i < element_size; i++) {
+    output[i] = input0[i] / input1[i];
   }
   return NNACL_OK;
 }
