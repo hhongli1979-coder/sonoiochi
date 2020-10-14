@@ -62,9 +62,6 @@ class SomasTensor {
 
   size_t size_;
   size_t lifelong_value_;  // 0 -> nothing, 1 -> lifelong_, 2 -> semi_lifelong_start_, 3 -> semi_lifelong_end_
-  bool lifelong_;
-  bool semi_lifelong_start_;
-  bool semi_lifelong_end_;
 
   bool workspace_;
   bool output_;
@@ -96,13 +93,13 @@ class SomasTensor {
   SomasStreamPtr GetSourceStream() const { return source_stream_; }
   const size_t &GetRealSize() { return real_size_; }
   const size_t &GetSize() { return size_; }
-  bool IsLifelong() { return lifelong_; }
+  bool IsLifelong() { return lifelong_value_ == 1; }
   bool IsWorkspace() { return workspace_; }
   bool IsOutput() { return output_; }
   size_t GetOffset() { return offset_; }
   bool IsBetweenStreams() { return between_streams_; }
-  bool IsSemiLifelongStart() { return semi_lifelong_start_; }
-  bool IsSemiLifelongEnd() { return semi_lifelong_end_; }
+  bool IsSemiLifelongStart() { return lifelong_value_ == 2; }
+  bool IsSemiLifelongEnd() { return lifelong_value_ == 3; }
   bool IsRefOverlap() { return ref_overlap_; }
   bool IsGap() { return gap_; }
 

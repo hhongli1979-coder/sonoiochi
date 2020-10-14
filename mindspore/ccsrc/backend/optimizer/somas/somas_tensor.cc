@@ -32,24 +32,6 @@ SomasTensor::SomasTensor(size_t id, SomasNodePtr source_node, SomasStreamPtr sou
       source_node_(source_node),
       source_stream_(source_stream),
       real_size_(real_size) {
-  lifelong_ = false;
-  semi_lifelong_start_ = false;
-  semi_lifelong_end_ = false;
-
-  switch (lifelong_value) {
-    case 1:
-      lifelong_ = true;
-      break;
-    case 2:
-      semi_lifelong_start_ = true;
-      break;
-    case 3:
-      semi_lifelong_end_ = true;
-      break;
-    default:
-      break;
-  }
-
   const size_t alignment = 512;
   const size_t alignment_complement = 31;
   size_ = (real_size > 0) ? (real_size + alignment + alignment_complement) / alignment * alignment : 0;
@@ -65,7 +47,7 @@ SomasSolverTensorDesc *SomasTensor::GetSolverTensorDesc() {
   if (gap_ == true)  // ignore lifelong_ value for gaps given to solver, and pass with real_size_
     solver_tensor_desc_->Update(id_, real_size_, offset_, false, output_, num_constraints_);
   else
-    solver_tensor_desc_->Update(id_, size_, offset_, lifelong_, output_, num_constraints_);
+    solver_tensor_desc_->Update(id_, size_, offset_, (lifelong_value_ == 1) ? true : false, output_, num_constraints_);
 
   if (size_ == 0)  // ignore zero-size tensors for solver
     return nullptr;
