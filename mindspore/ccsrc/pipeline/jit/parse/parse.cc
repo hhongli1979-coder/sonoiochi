@@ -406,7 +406,6 @@ AnfNodePtr Parser::ParseExprNode(const FunctionBlockPtr &block, const py::object
 }
 
 // process the expr statement and expand it
-// eg: x.append(y)  -> x = x.append(y)
 FunctionBlockPtr Parser::ParseExpr(const FunctionBlockPtr &block, const py::object &node) {
   MS_LOG(DEBUG) << "Process ast Expr";
   // Expr only have value , no target
@@ -424,10 +423,14 @@ FunctionBlockPtr Parser::ParseExpr(const FunctionBlockPtr &block, const py::obje
     AnfNodePtr value_node = ParseExprNode(block, value_object);
 
     if (py::len(expand_info) == 2) {
-      // add to depend list and insert before output
-      block->AddAutoDepend(value_node);
+      // exporession that not assigned to any variable,
+      // this is usually a call with side effects,
+      // e.g.: print(x)
+      // we save it as an isolate node.
+      value_node->func_graph()->AddIsolateNode(value_node);
     } else {
-      // expand the assign statement
+      // expand the assign statement,
+      // e.g.: x.append(y)  -> x = x.append(y)
       py::object target_node = expand_info[2];
       WriteAssignVars(block, target_node, value_node);
     }
