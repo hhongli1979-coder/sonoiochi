@@ -80,7 +80,7 @@ size_t SomasTensorMemAssigner::CalcLowerBound() const {
 
   size_t lower, upper;
   for (auto tensor : tensors_list_) {
-    if (tensor->lifelong_ == true) {
+    if (tensor->lifelong_value_ == 1) {
       lower = 0;
       upper = max_node_id;
     } else {
@@ -279,7 +279,6 @@ void SomasTensorMemAssigner::GetNextOutputProcess(const session::KernelGraph *gr
       auto getnext_output_tensors = iter->second->output_tensors;
       for (auto &tensor : getnext_output_tensors) {
         total_size += tensor->GetSize();
-        tensor->lifelong_ = true;
         tensor->lifelong_value_ = 1;
         tensor->type_ = kGetNextOutput;
       }
@@ -316,7 +315,7 @@ void SomasTensorMemAssigner::SummaryInputProcess(const session::KernelGraph *gra
       auto input_node = iter->second;
       if (index < input_node->output_tensors.size()) {
         auto tensor = iter->second->output_tensors[index];
-        tensor->lifelong_ = true;
+        tensor->lifelong_value_ = 1;
         tensor->type_ = kSummaryInput;
         total_summary_size += tensor->GetSize();
         MS_LOG(INFO) << "Set summary node input tensor's lifelong, node: " << node->fullname_with_scope()
@@ -404,20 +403,20 @@ void SomasTensorMemAssigner::UnReuseNodeProcess(const session::KernelGraph *grap
       // input
       auto inputs = somas_node->input_tensors;
       for (auto &input : inputs) {
-        input->lifelong_ = true;
+        input->lifelong_value_ = 1;
       }
 
       // output
       auto outputs = somas_node->output_tensors;
       MS_LOG(INFO) << "Output size of " << kernel->fullname_with_scope() << " is  " << outputs.size();
       for (auto &output : outputs) {
-        output->lifelong_ = true;
+        output->lifelong_value_ = 1;
       }
 
       // workspace
       auto workspaces = somas_node->workspace_tensors;
       for (auto &workspace : workspaces) {
-        workspace->lifelong_ = true;
+        workspace->lifelong_value_ = 1;
       }
     }
   }
@@ -465,7 +464,6 @@ void SomasTensorMemAssigner::GenContiguousList(const session::KernelGraph *graph
 
     for (auto &output_tensor : node->output_tensors) {
       output_tensor->lifelong_value_ = 2;
-      output_tensor->semi_lifelong_start_ = true;
     }
     std::transform(node->output_tensors.begin(), node->output_tensors.end(), std::back_inserter(outputs),
                    [](auto output_tensor) { return output_tensor->GetId(); });
