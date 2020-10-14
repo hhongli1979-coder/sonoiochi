@@ -155,19 +155,19 @@ table SoftMax {
 }
 
 table Activation {
-    type: ActivationType = 0;
+    type: ActivationType = NO_ACTIVATION;
     alpha: float = 0.2;
     min_val: float = -1.0;
     max_val: float = 1.0;
 }
 table ActivationGrad {
-    type: ActivationType = 0;
+    type: ActivationType = NO_ACTIVATION;
     alpha: float = 0.2;
 }
 
 
 table Conv2D {
-    format: Format = 0;
+    format: Format = NCHW;
     group: int;
     channelIn: int;
     channelOut: int;
@@ -183,11 +183,11 @@ table Conv2D {
     dilateW: int;
     dilateH: int;
     hasBias: bool = false;
-    activationType: ActivationType = 0;
+    activationType: ActivationType = NO_ACTIVATION;
 }
 
 table Conv2DGradFilter {
-    format: Format = 0;
+    format: Format = NCHW;
     group: int;
     channelIn: int;
     channelOut: int;
@@ -203,11 +203,11 @@ table Conv2DGradFilter {
     dilateW: int;
     dilateH: int;
     hasBias: bool = false;
-    activationType: ActivationType = 0;
+    activationType: ActivationType = NO_ACTIVATION;
 }
 
 table Conv2DGradInput {
-    format: Format = 0;
+    format: Format = NCHW;
     group: int;
     channelIn: int;
     channelOut: int;
@@ -223,7 +223,7 @@ table Conv2DGradInput {
     dilateW: int;
     dilateH: int;
     hasBias: bool = false;
-    activationType: ActivationType = 0;
+    activationType: ActivationType = NO_ACTIVATION;
 }table FusedBatchNorm {
     epsilon: float = 0.00001;   // eg. epsilon=0.001
     momentum: float = 0.9;
@@ -248,7 +248,7 @@ table make_tuple {
 
 
 table PoolingGrad {
-    format: Format = 0;
+    format: Format = NCHW;
     poolingMode: PoolMode;
     global: bool = false;
     windowW: int;
@@ -293,7 +293,7 @@ table ROIPooling {
 }
 
 table Pooling {
-    format: Format = 0;
+    format: Format = NCHW;
     poolingMode: PoolMode;
     global: bool = false;
     windowW: int;
@@ -306,12 +306,12 @@ table Pooling {
     padLeft: int;
     padRight: int;
     roundMode: RoundMode;
-    activationType: ActivationType = 0;
+    activationType: ActivationType = NO_ACTIVATION;
     avgMode: int = 0;
 }
 
 table DepthwiseConv2D {
-    format: Format = 0;
+    format: Format = NCHW;
     channelIn: int;
     channelMultiplier: int;
     kernelW: int;
@@ -326,11 +326,11 @@ table DepthwiseConv2D {
     dilateW: int;
     dilateH: int;
     hasBias: bool  = false;
-    activationType: ActivationType = 0;
+    activationType: ActivationType = NO_ACTIVATION;
 }
 
 table DeDepthwiseConv2D {
-    format: Format = 0;
+    format: Format = NCHW;
     channelIn: int;
     channelMultiplier: int;
     kernelW: int;
@@ -345,12 +345,12 @@ table DeDepthwiseConv2D {
     dilateW: int;
     dilateH: int;
     hasBias: bool  = false;
-    activationType: ActivationType = 0;
+    activationType: ActivationType = NO_ACTIVATION;
 }
 
 
 table Resize {
-    format: Format = 0;
+    format: Format = NCHW;
     method: ResizeMethod;
     newHeight: long;
     newWidth: long;
@@ -359,7 +359,7 @@ table Resize {
 }
 
 table DetectionPostProcess {
-    format: Format = 0;
+    format: Format = NCHW;
     inputSize: int;
     hScale: float;
     wScale: float;
@@ -379,7 +379,7 @@ table FullConnection {
     hasBias: bool;
     axis: int;
     useAxis: bool;
-    activationType: ActivationType = 0;
+    activationType: ActivationType = NO_ACTIVATION;
 }
 
 // Mean(input_tensor, axis, keep_dims)
@@ -389,7 +389,7 @@ table Mean {
 }
 
 table DeConv2D {
-    format: Format = 0;
+    format: Format = NCHW;
     group: int;
     channelIn: int;
     channelOut: int;
@@ -405,7 +405,7 @@ table DeConv2D {
     dilateW: int;
     dilateH: int;
     hasBias: bool = false;
-    activationType: ActivationType = 0;
+    activationType: ActivationType = NO_ACTIVATION;
 }
 
 table DeConv2DGradFilter {
@@ -446,19 +446,19 @@ table Eltwise {
 }
 
 table Add {
-    activationType: ActivationType = 0;
+    activationType: ActivationType = NO_ACTIVATION;
 }
 
 table Sub {
-    activationType: ActivationType = 0;
+    activationType: ActivationType = NO_ACTIVATION;
 }
 
 table Mul {
-    activationType: ActivationType = 0;
+    activationType: ActivationType = NO_ACTIVATION;
 }
 
 table Div {
-    activationType: ActivationType = 0;
+    activationType: ActivationType = NO_ACTIVATION;
 }
 
 table AddGrad {
@@ -500,7 +500,7 @@ table Min {
 }
 
 table Slice {
-    format: Format = 0;
+    format: Format = NCHW;
     axes: [int];
     begin: [int];
     size: [int];
@@ -555,7 +555,7 @@ table Asin {
 }
 
 table Reshape {
-    format: Format = 0;
+    format: Format = NCHW;
     shape: [long];
 }
 
@@ -746,7 +746,7 @@ table TopK {
 
 table SpaceToDepth {
     blockSize : int;
-    format: Format = 0;
+    format: Format = NCHW;
 }
 
 table SpaceToBatch {
@@ -782,7 +782,7 @@ table Fill {
 
 table DepthToSpace {
     blockSize: int;
-    format: Format = 0;
+    format: Format = NCHW;
 }
 
 
@@ -821,7 +821,7 @@ table FloorMod {
 table L2Norm {
     axis: [int];
     epsilon: float;
-    activationType: ActivationType = 0;
+    activationType: ActivationType = NO_ACTIVATION;
 }
 
 table LogicalAnd {
@@ -847,7 +847,7 @@ table Select {
 }
 
 table TfReduce {
-    type: ReduceType = 7;
+    type: ReduceType = UNKNOW;
 }
 
 table Reverse {
