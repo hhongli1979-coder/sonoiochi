@@ -55,7 +55,8 @@ bool SomasTensorMemAssigner::GetSomasTensorsFromGraph(const session::KernelGraph
                << contiguous_tensors_list_.size() << " contiguous lists";
 
   if (save_graphs_) {
-    std::string offline_file_path = save_graphs_path_ + "/" + "somas_offline_log.ir";
+    std::string offline_file_path =
+      save_graphs_path_ + "/" + "somas_offline_log_" + std::to_string(graph->graph_id()) + ".ir";
     DumpOfflineIR(offline_file_path);
   }
 
@@ -260,7 +261,7 @@ void SomasTensorMemAssigner::InitBasicInfo(const session::KernelGraph *graph) {
     save_graphs_path_ = ".";
   }
   if (save_graphs_) {
-    std::string file_path = save_graphs_path_ + "/" + "somas_basic_info.ir";
+    std::string file_path = save_graphs_path_ + "/" + "somas_basic_info_" + std::to_string(graph->graph_id()) + ".ir";
     DumpSomasBasicIR(file_path);
   }
 }
@@ -288,7 +289,8 @@ void SomasTensorMemAssigner::GetNextOutputProcess(const session::KernelGraph *gr
   MS_LOG(INFO) << "Special Tensor total size: GetNext Output " << total_size;
 
   if (save_graphs_) {
-    std::string file_path = save_graphs_path_ + "/" + "somas_getnext_process.ir";
+    std::string file_path =
+      save_graphs_path_ + "/" + "somas_getnext_process_" + std::to_string(graph->graph_id()) + ".ir";
     DumpSomasBasicIR(file_path);
   }
 }
@@ -331,7 +333,8 @@ void SomasTensorMemAssigner::SummaryInputProcess(const session::KernelGraph *gra
   MS_LOG(INFO) << "Special Tensor total size: SummaryNodes: " << total_summary_size;
 
   if (save_graphs_) {
-    std::string file_path = save_graphs_path_ + "/" + "somas_summary_process.ir";
+    std::string file_path =
+      save_graphs_path_ + "/" + "somas_summary_process_" + std::to_string(graph->graph_id()) + ".ir";
     DumpSomasBasicIR(file_path);
   }
 }
@@ -380,7 +383,8 @@ void SomasTensorMemAssigner::RefNodeProcess(const session::KernelGraph *graph) {
   MS_LOG(INFO) << "Special Tensor total size: RefNode: input " << total_input_size << " output " << total_output_size;
 
   if (save_graphs_) {
-    std::string file_path = save_graphs_path_ + "/" + "somas_refnode_process.ir";
+    std::string file_path =
+      save_graphs_path_ + "/" + "somas_refnode_process_" + std::to_string(graph->graph_id()) + ".ir";
     DumpSomasBasicIR(file_path);
   }
 }
@@ -419,7 +423,8 @@ void SomasTensorMemAssigner::UnReuseNodeProcess(const session::KernelGraph *grap
   }
 
   if (save_graphs_) {
-    std::string file_path = save_graphs_path_ + "/" + "somas_unreuse_node_process.ir";
+    std::string file_path =
+      save_graphs_path_ + "/" + "somas_unreuse_node_process_" + std::to_string(graph->graph_id()) + ".ir";
     DumpSomasBasicIR(file_path);
   }
 }
@@ -472,7 +477,7 @@ void SomasTensorMemAssigner::GenContiguousList(const session::KernelGraph *graph
   }
 }
 
-bool SomasTensorMemAssigner::Assign() {
+bool SomasTensorMemAssigner::Assign(const session::KernelGraph *graph) {
   // Ref Node Preprocessing
   MS_LOG(INFO) << "Start Solving Preprocessing for Ref Node";
   for (auto ref_node_list : ref_node_constraints_) {
@@ -538,7 +543,8 @@ bool SomasTensorMemAssigner::Assign() {
 
   somas_solver_ = std::make_shared<SomasSolver>();
   bool bVerifySolution = false;
-  somas_solver_->Solving(NULL, &solver_tensor_desc_list_, cannot_reuse_, contiguous_tensors_list_, bVerifySolution);
+  somas_solver_->Solving(graph, NULL, &solver_tensor_desc_list_, cannot_reuse_, contiguous_tensors_list_,
+                         bVerifySolution);
   MS_LOG(INFO) << "\nEnd Solving";
 
   // Update solver_tensor_desc offset to tensors list

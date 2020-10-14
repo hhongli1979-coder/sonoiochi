@@ -81,7 +81,7 @@ class SomasTensorMemAssigner {
   ~SomasTensorMemAssigner() {}
 
   // Functionality
-  bool Assign();
+  bool Assign(const session::KernelGraph *graph);
   bool GetSomasTensorsFromGraph(const session::KernelGraph *graph);
   void PreprocessingConflicts();
   void ComputeConflictPairs();

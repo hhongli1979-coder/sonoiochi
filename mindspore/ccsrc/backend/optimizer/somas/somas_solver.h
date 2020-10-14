@@ -27,6 +27,7 @@
 #include <cassert>
 #include <unordered_map>
 #include <memory>
+#include "backend/session/kernel_graph.h"
 
 using std::unordered_map;
 using std::vector;
@@ -127,7 +128,7 @@ class SomasSolver {
   size_t GetMaxOffset() { return max_offset_; }
 
   Status Solving(
-    std::unordered_map<size_t, SomasSolverTensorDesc *> *pHQtensors,
+    const session::KernelGraph *graph, std::unordered_map<size_t, SomasSolverTensorDesc *> *pHQtensors,
     std::unordered_map<size_t, SomasSolverTensorDesc *> *tensors, std::shared_ptr<Array> pConstraints,
     const vector<vector<size_t>> &continuous_v,
     bool bVerifySolution,  // true -> Check continuous and non overlapping constraints Solution when solver finish
@@ -139,8 +140,8 @@ class SomasSolver {
     uint32_t offsetpicking = 0,  // offset picking strategy: Best=0,Smallest=1,Largest=2,Worst=3
     uint32_t algoritm = 0);      // algorithm: Shared_objects=0, Single_objects=1
 
-  void Log(const unordered_map<size_t, SomasSolverTensorDesc *> &tensors, const std::shared_ptr<Array> &pConstraints_v,
-           const vector<vector<size_t>> &continuous_v);
+  void Log(const session::KernelGraph *graph, const unordered_map<size_t, SomasSolverTensorDesc *> &tensors,
+           const std::shared_ptr<Array> &pConstraints_v, const vector<vector<size_t>> &continuous_v);
   void CheckHQSolution() {}
 
  private:
