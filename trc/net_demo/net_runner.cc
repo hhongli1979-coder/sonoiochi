@@ -304,7 +304,7 @@ int NetRunner::train() {
         auto loss = reinterpret_cast<float *>(outputsv->MutableData());
         //  if (i%10 == 9)
         printf("%d: Loss is %f max_acc=%f\n", i + 1, loss[0], max_acc);
-        if (min_loss > loss[0]) {
+        if (min_loss > loss[0] && (i> 9*epochs / 10)) {
           min_loss = loss[0];
           float acc = CheckAccuracy(session);
           if (max_acc < acc) max_acc = acc;
@@ -321,7 +321,7 @@ int NetRunner::train() {
     if (epochs > 0) {
       char *buf = new char[fb_size + 1];
       assert(session->ExportToBuf(buf, &fb_size) != NULL);
-      std::string path = fb_name.substr(0, fb_name.find_last_of('.') - 1) + "traind.fb";
+      std::string path = fb_name.substr(0, fb_name.find_last_of('.')) + "_trained_" + std::to_string(epochs) + ".fb";
 
       std::ofstream ofs(path);
       assert(true == ofs.good());
