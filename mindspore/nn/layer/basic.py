@@ -238,7 +238,7 @@ class Dense(Cell):
         if self.has_bias:
             s += ', has_bias={}'.format(self.has_bias)
         if self.activation_flag:
-            s += ', activation={}'.fomat(self.activation)
+            s += ', activation={}'.format(self.activation)
         return s
 
 
