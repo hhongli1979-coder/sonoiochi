@@ -354,6 +354,18 @@ class FuncGraph : public FuncGraphBase {
   // Maintain cnode order list when a cnode is replaced by a new one.
   void Replace(const AnfNodePtr &old_node, const AnfNodePtr &new_node);
 
+  // Clear cnode order list.
+  void ClearOrderList() { order_.clear(); }
+
+  // Gets nodes that not related to output, e.g. side-effect calls.
+  const std::set<AnfNodePtr> &isolate_nodes() const { return isolate_nodes_; }
+
+  // Add an isolate node.
+  void AddIsolateNode(const AnfNodePtr &node) { isolate_nodes_.insert(node); }
+
+  // Clear isolate nodes.
+  void ClearIsolateNodes() { isolate_nodes_.clear(); }
+
   bool stub() const { return stub_; }
   void set_stub(bool stub) { stub_ = stub; }
   static void set_drawer(Drawer drawer) { drawer_ = drawer; }
@@ -388,6 +400,9 @@ class FuncGraph : public FuncGraphBase {
   // parameters of this function
   std::vector<AnfNodePtr> parameters_;
   std::vector<AnfNodePtr> paramter_obj_nodes_;
+
+  // isolate nodes, i.e. nodes that not related to output.
+  std::set<AnfNodePtr> isolate_nodes_;
 
   // whether there is a *args and **kwargs, and count kwonlyargs'number
   bool has_vararg_;

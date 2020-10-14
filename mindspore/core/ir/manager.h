@@ -350,6 +350,12 @@ class FuncGraphManager : public std::enable_shared_from_this<FuncGraphManager> {
 
   IncludeType Limit(const AnfNodePtr &node);
 
+  // Gets isolate nodes that not related to output, e.g. side-effect calls.
+  const std::set<AnfNodePtr> &isolate_nodes() const { return isolate_nodes_; }
+
+  // Clear all isolate nodes.
+  void ClearIsolateNodes() { isolate_nodes_.clear(); }
+
   // Static Analysis
   NodeUsersMap node_users_;
   AnfNodeSet all_nodes_;  // managed nodes
@@ -382,6 +388,9 @@ class FuncGraphManager : public std::enable_shared_from_this<FuncGraphManager> {
   std::shared_ptr<FuncGraphsUsedTotalComputer> func_graphs_used_total_;
   std::shared_ptr<RecursiveComputer> recursive_;
   std::shared_ptr<FuncGraphJTotalComputer> j_total_;
+
+  // Isolate Nodes
+  std::set<AnfNodePtr> isolate_nodes_;
 
   bool is_manage_;
   std::function<IncludeType(AnfNodePtr)> limit_;
