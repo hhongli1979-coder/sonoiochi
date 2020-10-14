@@ -81,11 +81,22 @@ class AutoMonadConverter {
 
 bool AutoMonad(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
+
+  // Execute auto-monad convertion on all graphs.
   AutoMonadConverter converter(func_graph);
   converter.Run();
   for (auto fg : func_graph->func_graphs_used_total()) {
     AutoMonadConverter converter(fg);
     converter.Run();
+  }
+
+  // Clear isolate nodes after auto-monad finished.
+  auto manager = func_graph->manager();
+  if (manager) {
+    for (auto &node : manager->isolate_nodes()) {
+      std::cout << "isolated: " << node->DebugString() << std::endl;
+    }
+    manager->ClearIsolateNodes();
   }
   return true;
 }
@@ -94,10 +105,13 @@ void AutoMonadConverter::Run() {
   for (auto &node : func_graph_->order_list()) {
     auto effect_info = GetEffectInfo(node);
     if (effect_info->io || effect_info->memory) {
-      std::cout << "mem: " << effect_info->memory << "io: " << effect_info->io << " " << node->DebugString()
+      std::cout << "mem:" << effect_info->memory << " io:" << effect_info->io << " " << node->DebugString()
                 << std::endl;
     }
   }
+  // Clean up after conversion finished.
+  func_graph_->ClearIsolateNodes();
+  func_graph_->ClearOrderList();
 }
 
 }  // namespace mindspore::parse
