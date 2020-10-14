@@ -43,7 +43,7 @@ int ActivationGrad::UnPackAttr(const Primitive &prim, const std::vector<AnfNodeP
     attr->type = schema::ActivationType_RELU;
   } else if (prim.name() == "SigmoidGrad") {
     attr->type = schema::ActivationType_SIGMOID;
-  } else if (prim.name() == "Relu6Grad") {
+  } else if (prim.name() == "ReLU6Grad") {
     attr->type = schema::ActivationType_RELU6;
   }
   attr->alpha = 0;  // alpha;
