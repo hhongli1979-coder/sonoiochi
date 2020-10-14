@@ -106,7 +106,7 @@ class SomasTensorMemAssigner {
   void DumpSomasBasicIR(const string filename);
   void DumpOfflineIR(const string filename);
   void DumpSomasMemoryIR(const string filename);  // is this used ???
-  void DumpSomasMemoryBufferInfoIR(const string filename);
+  void DumpSomasMemoryPoolInfoIR(const string filename);
   std::string GetSplitName(const string &scope_name) const;
   SomasTensorPtr CreateGapTensor(size_t gap_tensor_id);
   size_t CalcLowerBound() const;
@@ -115,8 +115,6 @@ class SomasTensorMemAssigner {
   void InitSomasStreamAndNode(const session::KernelGraph *graph);
   void InitSomasOutputAndWorkspaceTensors(const session::KernelGraph *graph);
   void InitSomasInputTensors(const session::KernelGraph *graph);
-  void ExportEachMemBufInfo(std::ofstream *ofs, const std::vector<SomasTensorPtr> &tensors, size_t *tensor_index,
-                            std::map<int, std::string> *types_map);
 };
 
 using SomasTensorMemAssignerPtr = std::shared_ptr<SomasTensorMemAssigner>;
