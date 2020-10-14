@@ -64,6 +64,7 @@ class Assign(PrimitiveWithCheck):
     @prim_attr_register
     def __init__(self):
         self.init_prim_io_names(inputs=['ref', 'value'], outputs=['output'])
+        self.add_prim_attr('side_effect_mem', True)
 
     def check_dtype(self, variable, value):
         types = mstype.number_type + (mstype.bool_,)
