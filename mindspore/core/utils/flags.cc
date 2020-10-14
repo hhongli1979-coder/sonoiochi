@@ -23,6 +23,8 @@ const char GRAPH_FLAG_HAS_EFFECT[] = "has_effect";
 const char GRAPH_FLAG_EFFECT_PATIAL_ORDER[] = "_effect_patial_order";
 const char GRAPH_FLAG_RANDOM_EFFECT[] = "_random_effect";
 const char GRAPH_FLAG_SIDE_EFFECT[] = "_side_effect";
+const char GRAPH_FLAG_SIDE_EFFECT_IO[] = "side_effect_io";
+const char GRAPH_FLAG_SIDE_EFFECT_MEM[] = "side_effect_mem";
 
 // method names of python primitive called from c++ source code
 // 1. infer method name of class 'PrimitiveWithInfer'
