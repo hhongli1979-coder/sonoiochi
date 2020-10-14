@@ -19,6 +19,7 @@
 
 #include <vector>
 #include <memory>
+#include "minddata/dataset/engine/datasetops/source/mindrecord_op.h"
 
 namespace mindspore {
 namespace dataset {
@@ -30,12 +31,39 @@ namespace api {
 
 class SamplerObj : public std::enable_shared_from_this<SamplerObj> {
  public:
+
+  /// \brief Constructor
   SamplerObj();
 
+  /// \brief Destructor
   ~SamplerObj() = default;
 
-  virtual std::shared_ptr<Sampler> Build() = 0;
+  /// \brief Pure virtual function for derived class to implement parameters validation
+  /// \return bool true if all the parameters are valid
   virtual bool ValidateParams() = 0;
+
+  /// \brief Pure virtual function to convert a SamplerObj class into a runtime sampler object
+  /// \return Shared pointers to the newly created Sampler
+  virtual std::shared_ptr<Sampler> Build() = 0;
+
+  /// \brief Virtual function to convert a SamplerObj class into a runtime mindrecord sampler object,
+  ///     only override by SubsetRandomSampler, PkSampler, RandomSampler, SequentialSampler, DistributedSampler
+  /// \return Shared pointers to the newly created Sampler
+  virtual std::shared_ptr<mindrecord::ShardOperator> BuildForMinddataset() { return nullptr; }
+
+  /// \brief Function to add a child SamplerObj class to current SamplerObj
+  void AddChild(std::shared_ptr<SamplerObj> child_sampler) { child_sampler_ = child_sampler; }
+
+  /// \brief Internal function to convert a child SamplerObj class to runtime sampler object
+  /// \return Shared pointers to the newly created Sampler
+  std::shared_ptr<Sampler> BuildChild();
+
+  /// \brief Internal function to convert a child SamplerObj class to runtime mindrecord sampler object
+  /// \return Shared pointers to the newly created Sampler
+  std::shared_ptr<mindrecord::ShardOperator> BuildChildForMinddataset();
+
+ protected:
+  std::shared_ptr<SamplerObj> child_sampler_;
 };
 
 class DistributedSamplerObj;
@@ -110,6 +138,8 @@ class DistributedSamplerObj : public SamplerObj {
 
   std::shared_ptr<Sampler> Build() override;
 
+  std::shared_ptr<mindrecord::ShardOperator> BuildForMinddataset() override;
+
   bool ValidateParams() override;
 
  private:
@@ -130,6 +160,8 @@ class PKSamplerObj : public SamplerObj {
 
   std::shared_ptr<Sampler> Build() override;
 
+  std::shared_ptr<mindrecord::ShardOperator> BuildForMinddataset() override;
+
   bool ValidateParams() override;
 
  private:
@@ -146,6 +178,8 @@ class RandomSamplerObj : public SamplerObj {
 
   std::shared_ptr<Sampler> Build() override;
 
+  std::shared_ptr<mindrecord::ShardOperator> BuildForMinddataset() override;
+
   bool ValidateParams() override;
 
  private:
@@ -161,6 +195,8 @@ class SequentialSamplerObj : public SamplerObj {
 
   std::shared_ptr<Sampler> Build() override;
 
+  std::shared_ptr<mindrecord::ShardOperator> BuildForMinddataset() override;
+
   bool ValidateParams() override;
 
  private:
@@ -175,6 +211,8 @@ class SubsetRandomSamplerObj : public SamplerObj {
   ~SubsetRandomSamplerObj() = default;
 
   std::shared_ptr<Sampler> Build() override;
+
+  std::shared_ptr<mindrecord::ShardOperator> BuildForMinddataset() override;
 
   bool ValidateParams() override;
 

@@ -67,6 +67,7 @@ class ImageFolderDataset;
 #ifndef ENABLE_ANDROID
 class ManifestDataset;
 #endif
+class MindRecordDataset;
 class MnistDataset;
 class RandomDataset;
 class TextFileDataset;
@@ -243,6 +244,21 @@ std::shared_ptr<ManifestDataset> Manifest(const std::string &dataset_file, const
                                           const std::map<std::string, int32_t> &class_indexing = {},
                                           bool decode = false);
 #endif
+
+/// \brief Function to create a MindRecordDataset
+/// \notes The generated dataset has two columns ["image", "label"]
+/// \param[in] dataset_file The dataset file to be read
+/// \param[in] columns_list List of columns to be read (default={})
+/// \param[in] sampler Object used to choose samples from the dataset. If sampler is not given,
+///     a `RandomSampler` will be used to randomly iterate the entire dataset (default = RandomSampler()),
+///     support list: SubsetRandomSampler, PkSampler, RandomSampler, SequentialSampler, DistributedSampler.
+/// \param[in] padded_sample Samples will be appended to dataset, which keys are the same as column_list.
+/// \param[in] num_padded Number of padding samples. Dataset size plus num_padded should be divisible by num_shards.
+/// \return Shared pointer to the current MindRecordDataset
+std::shared_ptr<MindRecordDataset> MindData(const std::vector<std::string> &dataset_file,
+                                            const std::vector<std::string> &columns_list = {},
+                                            const std::shared_ptr<SamplerObj> &sampler = RandomSampler(),
+                                            nlohmann::json padded_sample = nullptr, int64_t num_padded = 0);
 
 /// \brief Function to create a MnistDataset
 /// \notes The generated dataset has two columns ["image", "label"]
@@ -937,6 +953,31 @@ class ManifestDataset : public Dataset {
   std::shared_ptr<SamplerObj> sampler_;
 };
 #endif
+
+class MindRecordDataset : public Dataset {
+ public:
+  /// \brief Constructor
+  MindRecordDataset(const std::vector<std::string> &dataset_file, const std::vector<std::string> &columns_list,
+                    const std::shared_ptr<SamplerObj> &sampler, nlohmann::json padded_sample, int64_t num_padded);
+
+  /// \brief Destructor
+  ~MindRecordDataset() = default;
+
+  /// \brief a base class override function to create the required runtime dataset op objects for this class
+  /// \return The list of shared pointers to the newly created DatasetOps
+  std::vector<std::shared_ptr<DatasetOp>> Build() override;
+
+  /// \brief Parameters validation
+  /// \return bool true if all the params are valid
+  bool ValidateParams() override;
+
+ private:
+  std::vector<std::string> dataset_file_;
+  std::vector<std::string> columns_list_;
+  std::shared_ptr<SamplerObj> sampler_;
+  nlohmann::json padded_sample_;
+  int64_t num_padded_;
+};
 
 class MnistDataset : public Dataset {
  public:

@@ -32,6 +32,7 @@
 #ifndef ENABLE_ANDROID
 #include "minddata/dataset/engine/datasetops/source/manifest_op.h"
 #endif
+#include "minddata/dataset/engine/datasetops/source/mindrecord_op.h"
 #include "minddata/dataset/engine/datasetops/source/mnist_op.h"
 #include "minddata/dataset/engine/datasetops/source/random_data_op.h"
 #include "minddata/dataset/engine/datasetops/source/text_file_op.h"
@@ -222,6 +223,17 @@ std::shared_ptr<ManifestDataset> Manifest(const std::string &dataset_file, const
   return ds->ValidateParams() ? ds : nullptr;
 }
 #endif
+
+// Function to create a MindRecordDataset.
+std::shared_ptr<MindRecordDataset> MindData(const std::vector<std::string> &dataset_file,
+                                            const std::vector<std::string> &columns_list,
+                                            const std::shared_ptr<SamplerObj> &sampler, nlohmann::json padded_sample,
+                                            int64_t num_padded) {
+  auto ds = std::make_shared<MindRecordDataset>(dataset_file, columns_list, sampler, padded_sample, num_padded);
+
+  // Call derived class validation method.
+  return ds->ValidateParams() ? ds : nullptr;
+}
 
 // Function to create a MnistDataset.
 std::shared_ptr<MnistDataset> Mnist(const std::string &dataset_dir, const std::string &usage,
@@ -1364,6 +1376,103 @@ std::vector<std::shared_ptr<DatasetOp>> ManifestDataset::Build() {
   return node_ops;
 }
 #endif
+
+MindRecordDataset::MindRecordDataset(const std::vector<std::string> &dataset_file,
+                                     const std::vector<std::string> &columns_list,
+                                     const std::shared_ptr<SamplerObj> &sampler, nlohmann::json padded_sample,
+                                     int64_t num_padded)
+    : dataset_file_(dataset_file),
+      columns_list_(columns_list),
+      sampler_(sampler),
+      padded_sample_(padded_sample),
+      num_padded_(num_padded) {}
+
+bool MindRecordDataset::ValidateParams() {
+  if (dataset_file_.size() > 4096) {
+    MS_LOG(ERROR) << "MindRecordDataset: length of dataset_file should less than or equal to 4096.";
+    return false;
+  }
+  if (!ValidateDatasetFilesParam("MindRecordDataset", dataset_file_)) {
+    return false;
+  }
+  if (!ValidateDatasetSampler("MindRecordDataset", sampler_)) {
+    return false;
+  }
+  if (!columns_list_.empty()) {
+    if (!ValidateDatasetColumnParam("MindRecordDataset", "columns_list", columns_list_)) {
+      return false;
+    }
+  }
+  if (padded_sample_ != nullptr) {
+    if (num_padded_ < 0) {
+      MS_LOG(ERROR) << "MindRecordDataset: num_padded should be greater than or equal to zero.";
+      return false;
+    }
+    for (std::string &column : columns_list_) {
+      if (padded_sample_.find(column) == padded_sample_.end()) {
+        MS_LOG(ERROR) << "MindRecordDataset: padded_sample column name cannot match columns_list.";
+        return false;
+      }
+    }
+  }
+  if (num_padded_ > 0) {
+    if (padded_sample_ == nullptr) {
+      MS_LOG(ERROR) << "MindRecordDataset: num_padded is specified but padded_sample is not.";
+      return false;
+    }
+  }
+
+  return true;
+}
+
+// Helper function to create real sampler for mindrecord dataset
+Status BuildMindrecordSamplerChain(const std::shared_ptr<SamplerObj> &sampler,
+                                   std::vector<std::shared_ptr<mindrecord::ShardOperator>> *operators_,
+                                   int64_t num_padded) {
+  std::shared_ptr<mindrecord::ShardOperator> op = sampler->BuildForMinddataset();
+  if (op == nullptr) {
+    return Status(StatusCode::kUnexpectedError, __LINE__, __FILE__,
+                  "Not support sampler, only support SubsetRandomSampler, PkSampler, RandomSampler, "
+                  "SequentialSampler and DistributedSampler");
+  }
+  std::stack<std::shared_ptr<mindrecord::ShardOperator>> stack_ops;
+  while (op != nullptr) {
+    auto sampler_op = std::dynamic_pointer_cast<mindrecord::ShardDistributedSample>(op);
+    if (sampler_op && num_padded > 0) {
+      sampler_op->SetNumPaddedSamples(num_padded);
+      stack_ops.push(sampler_op);
+    } else {
+      stack_ops.push(op);
+    }
+    op = op->GetChildOp();
+  }
+  while (!stack_ops.empty()) {
+    operators_->push_back(stack_ops.top());
+    stack_ops.pop();
+  }
+  return Status::OK();
+}
+
+std::vector<std::shared_ptr<DatasetOp>> MindRecordDataset::Build() {
+  // A vector containing shared pointer to the Dataset Ops that this object will create
+  std::vector<std::shared_ptr<DatasetOp>> node_ops;
+
+  bool load_dataset_ = dataset_file_.size() == 1 ? true : false;
+
+  std::vector<std::shared_ptr<ShardOperator>> operators_;
+  RETURN_EMPTY_IF_ERROR(BuildMindrecordSamplerChain(sampler_, &operators_, num_padded_));
+
+  std::map<std::string, std::string> sample_bytes_;   // py::byte in c++ ?
+
+  std::shared_ptr<MindRecordOp> mindrecord_op =
+    std::make_shared<MindRecordOp>(num_workers_, rows_per_buffer_, dataset_file_, load_dataset_, connector_que_size_,
+                                   columns_list_, operators_, num_padded_, padded_sample_, sample_bytes_);
+
+  RETURN_EMPTY_IF_ERROR(mindrecord_op->Init());
+  node_ops.push_back(mindrecord_op);
+
+  return node_ops;
+}
 
 MnistDataset::MnistDataset(std::string dataset_dir, std::string usage, std::shared_ptr<SamplerObj> sampler)
     : dataset_dir_(dataset_dir), usage_(usage), sampler_(sampler) {}

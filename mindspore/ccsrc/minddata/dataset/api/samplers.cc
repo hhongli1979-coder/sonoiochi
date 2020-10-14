@@ -23,11 +23,38 @@
 #include "minddata/dataset/engine/datasetops/source/sampler/weighted_random_sampler.h"
 #include "minddata/dataset/engine/datasetops/source/sampler/pk_sampler.h"
 
+#include "minddata/mindrecord/include/shard_distributed_sample.h"
+#include "minddata/mindrecord/include/shard_operator.h"
+#include "minddata/mindrecord/include/shard_pk_sample.h"
+#include "minddata/mindrecord/include/shard_sample.h"
+#include "minddata/mindrecord/include/shard_sequential_sample.h"
+#include "minddata/mindrecord/include/shard_shuffle.h"
+#include "minddata/dataset/util/random.h"
+
 namespace mindspore {
 namespace dataset {
 namespace api {
 
+#define RETURN_NULL_IF_ERROR(_s) \
+  do {                           \
+    Status __rc = (_s);          \
+    if (__rc.IsError()) {        \
+      MS_LOG(ERROR) << __rc;     \
+      return nullptr;            \
+    }                            \
+  } while (false)
+
+// Constructor
 SamplerObj::SamplerObj() {}
+
+// SamplerObj function
+std::shared_ptr<Sampler> SamplerObj::BuildChild() {
+  return (child_sampler_ != nullptr) ? child_sampler_->Build() : nullptr;
+}
+
+std::shared_ptr<mindrecord::ShardOperator> SamplerObj::BuildChildForMinddataset() {
+  return (child_sampler_ != nullptr) ? child_sampler_->BuildForMinddataset() : nullptr;
+}
 
 /// Function to create a Distributed Sampler.
 std::shared_ptr<DistributedSamplerObj> DistributedSampler(int64_t num_shards, int64_t shard_id, bool shuffle,
@@ -126,8 +153,30 @@ bool DistributedSamplerObj::ValidateParams() {
 }
 
 std::shared_ptr<Sampler> DistributedSamplerObj::Build() {
-  return std::make_shared<dataset::DistributedSampler>(num_samples_, num_shards_, shard_id_, shuffle_, seed_, offset_,
-                                                       even_dist_);
+  // each time user calls create_dict_iterator() (to do repeat) sampler would get a different seed to shuffle
+  seed_ += 1;
+
+  // runtime sampler object
+  auto sampler = std::make_shared<dataset::DistributedSampler>(num_samples_, num_shards_, shard_id_, shuffle_, seed_,
+                                                               offset_, even_dist_);
+
+  // Build child sampler and add it to current sampler's child
+  auto child_sampler = BuildChild();
+  RETURN_NULL_IF_ERROR(sampler->AddChild(child_sampler));
+
+  return sampler;
+}
+
+std::shared_ptr<mindrecord::ShardOperator> DistributedSamplerObj::BuildForMinddataset() {
+  // runtime mindrecord sampler object
+  auto mind_sampler = std::make_shared<mindrecord::ShardDistributedSample>(num_shards_, shard_id_, shuffle_, seed_,
+                                                                           num_samples_, offset_);
+
+  // Build child sampler and add it to current sampler's child
+  auto child_sampler = BuildChildForMinddataset();
+  mind_sampler->SetChildOp(child_sampler);   // TODO(luoyang): need to check return code "MSRStatus"
+
+  return mind_sampler;
 }
 
 // PKSampler
@@ -148,7 +197,31 @@ bool PKSamplerObj::ValidateParams() {
 }
 
 std::shared_ptr<Sampler> PKSamplerObj::Build() {
-  return std::make_shared<dataset::PKSampler>(num_samples_, num_val_, shuffle_);
+  // runtime sampler object
+  auto sampler = std::make_shared<dataset::PKSampler>(num_samples_, num_val_, shuffle_);
+
+  // Build child sampler and add it to current sampler's child
+  auto child_sampler = BuildChild();
+  RETURN_NULL_IF_ERROR(sampler->AddChild(child_sampler));
+
+  return sampler;
+}
+
+std::shared_ptr<mindrecord::ShardOperator> PKSamplerObj::BuildForMinddataset() {
+  // runtime mindrecord sampler object
+  std::shared_ptr<mindrecord::ShardOperator> mind_sampler;
+  if (shuffle_ == true) {
+    mind_sampler = std::make_shared<mindrecord::ShardPkSample>(
+      std::string(), num_val_, std::numeric_limits<int64_t>::max(), GetSeed(), num_samples_);
+  } else {
+    mind_sampler = std::make_shared<mindrecord::ShardPkSample>(std::string(), num_val_, num_samples_);
+  }
+
+  // Build child sampler and add it to current sampler's child
+  auto child_sampler = BuildChildForMinddataset();
+  mind_sampler->SetChildOp(child_sampler);   // TODO(luoyang): need to check return code "MSRStatus"
+
+  return mind_sampler;
 }
 
 // RandomSampler
@@ -164,9 +237,28 @@ bool RandomSamplerObj::ValidateParams() {
 }
 
 std::shared_ptr<Sampler> RandomSamplerObj::Build() {
+  // runtime sampler object
   bool reshuffle_each_epoch = true;
   auto sampler = std::make_shared<dataset::RandomSampler>(num_samples_, replacement_, reshuffle_each_epoch);
+
+  // Build child sampler and add it to current sampler's child
+  auto child_sampler = BuildChild();
+  RETURN_NULL_IF_ERROR(sampler->AddChild(child_sampler));
+
   return sampler;
+}
+
+std::shared_ptr<mindrecord::ShardOperator> RandomSamplerObj::BuildForMinddataset() {
+  // runtime mindrecord sampler object
+  bool reshuffle_each_epoch_ = true;
+  auto mind_sampler =
+    std::make_shared<mindrecord::ShardShuffle>(GetSeed(), num_samples_, replacement_, reshuffle_each_epoch_);
+
+  // Build child sampler and add it to current sampler's child
+  auto child_sampler = BuildChildForMinddataset();
+  mind_sampler->SetChildOp(child_sampler);   // TODO(luoyang): need to check return code "MSRStatus"
+
+  return mind_sampler;
 }
 
 // SequentialSampler
@@ -188,8 +280,25 @@ bool SequentialSamplerObj::ValidateParams() {
 }
 
 std::shared_ptr<Sampler> SequentialSamplerObj::Build() {
+  // runtime sampler object
   auto sampler = std::make_shared<dataset::SequentialSampler>(num_samples_, start_index_);
+
+  // Build child sampler and add it to current sampler's child
+  auto child_sampler = BuildChild();
+  RETURN_NULL_IF_ERROR(sampler->AddChild(child_sampler));
+
   return sampler;
+}
+
+std::shared_ptr<mindrecord::ShardOperator> SequentialSamplerObj::BuildForMinddataset() {
+  // runtime mindrecord sampler object
+  auto mind_sampler = std::make_shared<mindrecord::ShardSequentialSample>(num_samples_, start_index_);
+
+  // Build child sampler and add it to current sampler's child
+  auto child_sampler = BuildChildForMinddataset();
+  mind_sampler->SetChildOp(child_sampler);   // TODO(luoyang): need to check return code "MSRStatus"
+
+  return mind_sampler;
 }
 
 // SubsetRandomSampler
@@ -206,8 +315,25 @@ bool SubsetRandomSamplerObj::ValidateParams() {
 }
 
 std::shared_ptr<Sampler> SubsetRandomSamplerObj::Build() {
+  // runtime sampler object
   auto sampler = std::make_shared<dataset::SubsetRandomSampler>(num_samples_, indices_);
+
+  // Build child sampler and add it to current sampler's child
+  auto child_sampler = BuildChild();
+  RETURN_NULL_IF_ERROR(sampler->AddChild(child_sampler));
+
   return sampler;
+}
+
+std::shared_ptr<mindrecord::ShardOperator> SubsetRandomSamplerObj::BuildForMinddataset() {
+  // runtime mindrecord sampler object
+  auto mind_sampler = std::make_shared<mindrecord::ShardSample>(indices_, GetSeed());
+
+  // Build child sampler and add it to current sampler's child
+  auto child_sampler = BuildChildForMinddataset();
+  mind_sampler->SetChildOp(child_sampler);   // TODO(luoyang): need to check return code "MSRStatus"
+
+  return mind_sampler;
 }
 
 // WeightedRandomSampler
