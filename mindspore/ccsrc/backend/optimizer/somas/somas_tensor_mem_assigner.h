@@ -111,6 +111,8 @@ class SomasTensorMemAssigner {
   SomasTensorPtr CreateGapTensor(size_t gap_tensor_id);
   size_t CalcLowerBound() const;
 
+  size_t get_next_size_;
+
  private:
   void InitSomasStreamAndNode(const session::KernelGraph *graph);
   void InitSomasOutputAndWorkspaceTensors(const session::KernelGraph *graph);

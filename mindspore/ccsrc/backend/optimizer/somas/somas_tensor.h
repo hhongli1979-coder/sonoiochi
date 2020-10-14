@@ -104,8 +104,8 @@ class SomasTensor {
   bool IsGap() { return gap_; }
 
   // Computing functions
-  void SetOffset() {
-    if (size_ != 0) offset_ = solver_tensor_desc_->offset_;
+  void SetOffset(size_t start_offset = 0) {
+    if (size_ != 0 && type_ != kGetNextOutput) offset_ = start_offset + solver_tensor_desc_->offset_;
   }
   SomasSolverTensorDesc *GetSolverTensorDesc();
   bool SameDestStreams(SomasTensorPtr);
