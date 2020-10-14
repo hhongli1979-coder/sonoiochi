@@ -24,7 +24,8 @@
 
 namespace mindspore {
 namespace somas {
-Status SomasSolver::Solving(std::unordered_map<size_t, SomasSolverTensorDesc *> *pHQtensors,
+Status SomasSolver::Solving(const session::KernelGraph *graph,
+                            std::unordered_map<size_t, SomasSolverTensorDesc *> *pHQtensors,
                             std::unordered_map<size_t, SomasSolverTensorDesc *> *ptensors,
                             std::shared_ptr<Array> pConstraints, const vector<vector<size_t>> &continuous_v,
                             bool bVerifySolution, bool ball, uint32_t sorting, uint32_t offsetpicking,
@@ -89,8 +90,12 @@ Status SomasSolver::Solving(std::unordered_map<size_t, SomasSolverTensorDesc *> 
       MS_LOG(INFO) << "SomasSolver::Solving SUCCESS";
       MS_LOG(INFO) << "SomasSolver::Solving RESULT: " << max_offset_ << " (" << max_offset_ / (giga) << " GB)";
     }
-
-    Log(tensors, pConstraints, continuous_v);  // uncomment if needed
+    auto context_ptr = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(context_ptr);
+    bool save_graphs = context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
+    if (save_graphs) {
+      Log(graph, tensors, pConstraints, continuous_v);  // uncomment if needed
+    }
     pSolver->Verify(pHQtensors);
   } catch (const std::exception &e) {
     MS_LOG(EXCEPTION) << "SomasSolver::Solving FAILED: " << e.what();
@@ -99,10 +104,30 @@ Status SomasSolver::Solving(std::unordered_map<size_t, SomasSolverTensorDesc *> 
   return retval;
 }
 
-void SomasSolver::Log(const unordered_map<size_t, SomasSolverTensorDesc *> &tensors,
+void SomasSolver::Log(const session::KernelGraph *graph, const unordered_map<size_t, SomasSolverTensorDesc *> &tensors,
                       const std::shared_ptr<Array> &pConstraints, const vector<vector<size_t>> &continuous_v) {
   MS_LOG(INFO) << "SomasSolver::Log Writing somas-input.txt..";
-  FILE *fi = fopen("somas-input.txt", "w");
+
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  auto save_graphs_path = context_ptr->get_param<std::string>(MS_CTX_SAVE_GRAPHS_PATH);
+  std::string filename = save_graphs_path + "/" + "somas_solver_input_" + std::to_string(graph->graph_id()) + ".ir";
+  if (filename.size() > PATH_MAX) {
+    MS_LOG(ERROR) << "File path " << filename << " is too long.";
+    return;
+  }
+  char real_path[PATH_MAX] = {0};
+#if defined(_WIN32) || defined(_WIN64)
+  if (_fullpath(real_path, filename.c_str(), PATH_MAX) == nullptr) {
+    MS_LOG(DEBUG) << "dir " << filename << " does not exit.";
+  }
+#else
+  if (realpath(filename.c_str(), real_path) == nullptr) {
+    MS_LOG(DEBUG) << "Dir " << filename << " does not exit.";
+  }
+#endif
+
+  FILE *fi = fopen(filename.c_str(), "w");
 
   for (auto &t : tensors) fprintf(fi, "T %zu %zu %d\n", t.second->index_, t.second->size_, t.second->blifelong_);
 
@@ -123,7 +148,22 @@ void SomasSolver::Log(const unordered_map<size_t, SomasSolverTensorDesc *> &tens
   fclose(fi);
 
   MS_LOG(INFO) << "SomasSolver::Log Writing somas-output.txt..";
-  FILE *fo = fopen("somas-output.txt", "w");
+  std::string out_filename =
+    save_graphs_path + "/" + "somas_solver_output_" + std::to_string(graph->graph_id()) + ".ir";
+  if (out_filename.size() > PATH_MAX) {
+    MS_LOG(ERROR) << "File path " << out_filename << " is too long.";
+    return;
+  }
+#if defined(_WIN32) || defined(_WIN64)
+  if (_fullpath(real_path, out_filename.c_str(), PATH_MAX) == nullptr) {
+    MS_LOG(DEBUG) << "dir " << out_filename << " does not exit.";
+  }
+#else
+  if (realpath(out_filename.c_str(), real_path) == nullptr) {
+    MS_LOG(DEBUG) << "Dir " << out_filename << " does not exit.";
+  }
+#endif
+  FILE *fo = fopen(out_filename.c_str(), "w");
 
   for (auto &t : tensors) {
     SomasSolverTensorDesc *tensor = t.second;

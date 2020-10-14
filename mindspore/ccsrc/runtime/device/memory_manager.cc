@@ -59,7 +59,7 @@ void MemoryManager::MallocSomasDynamicMem(const session::KernelGraph *graph) {
     return;
   }
 
-  if (somas_reuse_util_ptr->Assign() != true) {
+  if (somas_reuse_util_ptr->Assign(graph) != true) {
     printf("Somas Assign Failed!\n");
     return;
   }
@@ -81,7 +81,7 @@ void MemoryManager::MallocSomasDynamicMem(const session::KernelGraph *graph) {
     save_graphs_path = ".";
   }
   if (save_graphs) {
-    std::string file_path = save_graphs_path + "/" + "somas_after_solver.ir";
+    std::string file_path = save_graphs_path + "/" + "somas_after_solver_" + std::to_string(graph->graph_id()) + ".ir";
     somas_reuse_util_ptr_->DumpSomasBasicIR(file_path);
 
     std::string mem_file_path = save_graphs_path + "/" + "somas_mem_info_" + std::to_string(graph->graph_id()) + ".ir";
