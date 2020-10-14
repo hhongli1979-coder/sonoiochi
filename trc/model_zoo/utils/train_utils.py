@@ -17,7 +17,7 @@ class TrainStepWrap(nn.Cell):
           if optimizer == None:
             print("Setting Optimizer to Default (Adam)")
         elif optimizer == "Momentum":
-          self.optimizer = nn.Momentum(self.weights, 0.01, 0.9)
+          self.optimizer = nn.Momentum(self.weights, 0.01, 0.9, use_nesterov=True)
         elif optimizer == "SGD":
           self.optimizer = nn.SGD(self.weights, learning_rate=0.01, momentum=0.9, dampening=0.01, weight_decay=0.01, nesterov=False, loss_scale=1.0)
         #self.optimizer = nn.Momentum(self.weights, 0.01, 0.9)
