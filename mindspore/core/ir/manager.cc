@@ -197,11 +197,18 @@ void FuncGraphManager::AddFuncGraph(FuncGraphPtr func_graph, bool is_root) {
   if (func_graphs_.contains(func_graph)) {
     return;
   }
+
+  // New nodes to be acquired.
+  std::vector<AnfNodePtr> new_nodes = func_graph->parameters();
+  new_nodes.emplace_back(func_graph->get_return());
+  auto &isolate_nodes = func_graph->isolate_nodes();
+  new_nodes.insert(new_nodes.end(), isolate_nodes.begin(), isolate_nodes.end());
+
+  // Add func_graph as a managed graph.
   AddIntoManaged(func_graph);
-  std::vector<AnfNodePtr> para = func_graph->parameters();
-  AcquireNodes(para);
-  std::vector<AnfNodePtr> return_vec({func_graph->get_return()});
-  AcquireNodes(return_vec);
+
+  // Acquire all nodes from func_graph.
+  AcquireNodes(new_nodes);
 }
 
 // clear the all information in manager
@@ -210,6 +217,7 @@ void FuncGraphManager::Clear() {
   all_nodes_.clear();
   node_users_.clear();
   roots_.clear();
+  isolate_nodes_.clear();
 
   signals_->InvalidateComputer();
 }
@@ -274,6 +282,8 @@ void FuncGraphManager::AddIntoManaged(const FuncGraphPtr &fg) {
     FuncGraphManagerPtr this_manager = shared_from_this();
     fg->set_manager(this_manager);
   }
+  const auto &fg_isolate_nodes = fg->isolate_nodes();
+  isolate_nodes_.insert(fg_isolate_nodes.begin(), fg_isolate_nodes.end());
   func_graphs_.add(fg);
 }
 
@@ -433,7 +443,7 @@ void FuncGraphManager::AddParameter(const FuncGraphPtr &fg, const AnfNodePtr &pa
 }
 
 bool FuncGraphManager::Replace(const AnfNodePtr &old_node, const AnfNodePtr &new_node) {
-  auto func_graph  = old_node->func_graph();
+  auto func_graph = old_node->func_graph();
   auto tr = Transact();
   bool success = tr.Replace(old_node, new_node);
   if (success) {
