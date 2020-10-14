@@ -205,6 +205,14 @@ bool SubstitutionList::operator()(const FuncGraphPtr &func_graph, const Optimize
       changes = changes || change;
       loop = loop || change;
 
+      // apply transform on isolate nodes.
+      auto &isolate_nodes = manager->isolate_nodes();
+      for (auto &node : isolate_nodes) {
+        change = ApplyTransform(optimizer, node, list_[i]);
+        changes = changes || change;
+        loop = loop || change;
+      }
+
       // record the status of each transform
       static const auto enable_dump_pass_ir = (common::GetEnv("ENV_DUMP_PASS_IR") == "1");
       if (enable_dump_pass_ir && MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG)) {

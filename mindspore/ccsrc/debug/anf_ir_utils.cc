@@ -606,14 +606,13 @@ void AnfExporter::OutputOrderList(std::ofstream &ofs, const FuncGraphPtr &func_g
   if (order_list.empty()) {
     return;
   }
-  constexpr int width = 5;
-  ofs << "order {\n";
+  constexpr int width = 4;
+  ofs << "# order:\n";
   int i = 1;
   for (auto &node : func_graph->order_list()) {
-    ofs << std::setw(width) << i << ": " << node->DebugString() << '\n';
+    ofs << '#' << std::setw(width) << i << ": " << node->DebugString() << '\n';
     ++i;
   }
-  ofs << "}\n";
 }
 
 void AnfExporter::ExportOneFuncGraph(std::ofstream &ofs, const FuncGraphPtr &func_graph) {
