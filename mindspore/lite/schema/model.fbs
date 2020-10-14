@@ -16,8 +16,6 @@
 
 include "ops.fbs";
 
-namespace mindspore.schema;
-
 enum NodeType: int {
     ValueNode,  // const
     Parameter,  // var
