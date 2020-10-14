@@ -204,6 +204,14 @@ bool SubstitutionList::operator()(const FuncGraphPtr &func_graph, const Optimize
       changes = changes || change;
       loop = loop || change;
 
+      // apply transform on isolate nodes.
+      auto &isolate_nodes = manager->isolate_nodes();
+      for (auto &node : isolate_nodes) {
+        change = ApplyTransform(optimizer, node, list_[i]);
+        changes = changes || change;
+        loop = loop || change;
+      }
+
       // record the status of each transform
       if (optimizer->is_on_debug_) {
         status[list_[i]->name_ + std::to_string(i)].push_back(change);
