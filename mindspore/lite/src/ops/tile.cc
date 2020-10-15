@@ -125,8 +125,8 @@ int Tile::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> output
   MS_ASSERT(tile_prim != nullptr);
   std::vector<int> out_shape;
   std::vector<int> multiples = GetMultiples();
-  const int in_dims = input->shape().size();
-  const int delta_dims = in_dims - multiples.size();
+  const size_t in_dims = input->shape().size();
+  const size_t delta_dims = in_dims - multiples.size();
 
   size_t i = 0;
   for (; i <delta_dims; ++i) {
