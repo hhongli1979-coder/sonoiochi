@@ -14,6 +14,9 @@
 # ============================================================================
 """Quantization aware training."""
 
+import sys
+from abc import abstractmethod
+from collections import namedtuple
 from functools import partial
 import numpy as np
 from mindspore import nn
@@ -29,8 +32,12 @@ from .normalization import BatchNorm2d, BatchNorm1d
 from .activation import get_activation, ReLU, LeakyReLU
 from ..cell import Cell
 from ...ops.operations import _quant_ops as Q
+from ...compression.common.constant import Types, QuantScheme
 
 __all__ = [
+    'QuantConfig',
+    'FakeQuantMinMaxObserver',
+    'FakeQuantMinMaxPerChannelObserver',
     'Conv2dBnAct',
     'DenseBnAct',
     'FakeQuantWithMinMax',
@@ -45,6 +52,368 @@ __all__ = [
     'TensorAddQuant',
     'MulQuant',
 ]
+
+
+QuantConfig = namedtuple("QuantConfig", ['weight', 'activation'])
+
+
+def _partial_init(cls_or_self, **kwargs):
+    r"""Wrapper that allows creation of class factories.
+
+        This can be useful when there is a need to create classes with the same
+        constructor arguments, but different instances.
+
+        Example::
+
+            >>> Foo.partial_init = classmethod(_partial_init)
+            >>> foo_builder = Foo.partial_init(a=3, b=4).partial_init(answer=42)
+            >>> foo_instance1 = foo_builder()
+            >>> foo_instance2 = foo_builder()
+            >>> id(foo_instance1) == id(foo_instance2)
+            False
+        """
+
+    class _PartialWrapper:
+        r"""
+        class of wrapper that allows creation of class factories.
+        """
+
+        def __init__(self, p):
+            self.p = p
+
+        def __call__(self, *args, **keywords):
+            return self.p(*args, **keywords)
+
+        def __repr__(self):
+            return self.p.__repr__()
+
+        partial_init = _partial_init
+
+    r = _PartialWrapper(partial(cls_or_self, **kwargs))
+    return r
+
+
+class Observer(Cell):
+    """
+    Base class of Observer. Observer is used to calculate the statistics of specific layer.
+
+    Notes:
+        This class is an abstract class. All Observer should implement
+        - calculate_quant_params
+        - get_quant_param
+        This two functions.
+
+    Args:
+        dtype (espresso.common.Types): The type of FakeQuant data.
+    """
+
+    def __init__(self, dtype):
+        super(Observer, self).__init__()
+        self.dtype = dtype
+
+    @abstractmethod
+    def calculate_quant_params(self, **kwargs):
+        pass
+
+    @abstractmethod
+    def get_quant_params(self, **kwargs):
+        pass
+
+    def extend_repr(self):
+        s = f"dtype={self.dtype}"
+        return s
+
+    partial_init = classmethod(_partial_init)
+
+
+class UniformQuantObserver(Observer):
+    """
+    The base class of Uniform Quantization Observer.
+
+    Args:
+        dtype (Types): The type of FakeQuant data. Default: Types.INT8.
+        quant_scheme (QuantScheme): PER_CHANNEL_AFFINE or PER_CHANNEL_SYMMETRY.
+                                    Default: QuantScheme.PER_LAYER_SYMMETRIC.
+        out_channels (int): declarate the min and max channel size. Default: 1.
+        reduce_range (bool): Quantization algorithm use narrow range or not. Default: False.
+
+    Returns:
+        Tensor.
+    """
+
+    min_max_map = {
+        Types.INT2: (-2, 1),
+        Types.INT3: (-4, 3),
+        Types.INT4: (-8, 7),
+        Types.INT5: (-16, 15),
+        Types.INT6: (-32, 31),
+        Types.INT7: (-64, 63),
+        Types.INT8: (-128, 127),
+
+        Types.UINT1: (0, 1),
+        Types.UINT2: (0, 3),
+        Types.UINT3: (0, 7),
+        Types.UINT4: (0, 15),
+        Types.UINT5: (0, 31),
+        Types.UINT6: (0, 63),
+        Types.UINT7: (0, 127),
+        Types.UINT8: (0, 255)
+
+    }
+
+    def __init__(self, dtype=Types.INT8, quant_scheme=QuantScheme.PER_LAYER_AFFINE,
+                 out_channels=1, reduce_range=False):
+        super(UniformQuantObserver, self).__init__(dtype)
+        self.quant_scheme = quant_scheme
+        self.reduce_range = reduce_range
+        self.out_channels = out_channels
+
+    def _calculate_quant_params(self, min_val, max_val):
+        """
+        This function is used to calculate the quant params, for example: Scale, Zero_Point for Uniform Quantization
+        Symmetric:
+            Scale = max(max_val, -min_val)/((target_max-target_min)/2)
+            Zero_Point = 0 if signed int else 2^(bits-1)
+
+        Affine:
+            Scale = (max_val-min_val)/(target_max-target_min)
+            Zero_Point = target_min - round(min_val/scale)
+        Input:
+            min_val: Observed minimum digit
+            max_val: Observed maximum digit
+
+        Output:
+            scale: Scale of the quantization parameters
+            zero_point: Zero_Point of the quantization parameters
+        """
+
+        try:
+            target_min, target_max = UniformQuantObserver.min_max_map[self.dtype]
+            if self.reduce_range:
+                target_min += 1
+
+        except KeyError:
+            print(r"right now don't support type")
+            sys.exit()
+
+        min_val, max_val = min_val.data.asnumpy(), max_val.data.asnumpy()
+        if self.quant_scheme in [QuantScheme.PER_CHANNEL_AFFINE, QuantScheme.PER_LAYER_AFFINE]:
+            scale = (max_val - min_val) / (target_max - target_min)
+            zero_point = target_min - np.round(min_val / scale)
+            zero_point = max(target_min, zero_point)
+            zero_point = min(target_max, zero_point)
+        else:
+            scale = max(-min_val, max_val) / ((target_max - target_min) / 2)
+            zero_point = 0 if not Types.is_signed(self.dtype) else np.round(target_max / 2)
+        return scale, zero_point
+
+    def _calculate_per_channel_quant_params(self, min_vals, max_vals):
+        """
+        This function is used to calculate the quant params pre-channel,
+        for example: Scale, Zero_Point for Uniform Quantization
+        Symmetric:
+            Scale = max(max_vals, -min_vals)/((target_maxs-target_mins)/2)
+            Zero_Point = 0 if signed int else 2^(bits-1)
+
+        Affine:
+            Scale = (max_vals-min_vals)/(target_maxs-target_mins)
+            Zero_Point = target_mins - round(min_vals/scale)
+        Input:
+            min_vals: Observed minimum digit
+            max_vals: Observed maximum digit
+
+        Output:
+            scales: Scales of the quantization parameters
+            zero_points: Zero_Points of the quantization parameters
+        """
+        if isinstance(min_vals, Tensor):
+            min_vals = min_vals.asnumpy()
+
+        if isinstance(max_vals, Tensor):
+            max_vals = max_vals.asnumpy()
+
+        assert len(min_vals) == len(max_vals)
+        for i, val in enumerate(min_vals):
+            assert val <= max_vals[i], 'observed minimum digit must less than maximum digit'
+
+        scales = np.zeros(len(min_vals), dtype=np.float32)
+        zero_points = np.zeros(len(min_vals), dtype=np.int64)
+
+        for i, val in enumerate(min_vals):
+            scale, zero_point = self._calculate_quant_params(
+                min_vals[i], max_vals[i])
+            scales[i], zero_points[i] = scale, int(zero_point)
+        return scales, zero_points
+
+    def calculate_quant_params(self, **kwargs):
+        raise NotImplementedError("Invalid function")
+
+    def get_quant_params(self, **kwargs):
+        return self.calculate_quant_params()
+
+
+class FakeQuantObserver(UniformQuantObserver):
+    r"""
+    The base class of the FakeQuantObserver.
+    This OP provide Fake quantization observer function on data with min and max.
+
+    Args:
+        dtype (Types): The type of FakeQuant data. Default: Types.INT8.
+        quant_scheme (QuantScheme): PER_CHANNEL_AFFINE or PER_CHANNEL_SYMMETRY.
+                                    Default: QuantScheme.PER_LAYER_SYMMETRIC.
+        out_channels (int): declarate the min and max channel size, Default: 1.
+        reduce_range (bool): Quantization algorithm use narrow range or not. Default: False.
+        quant_delay (int): Quantization delay parameters according by global step. Default: 10000.
+        ema (bool): Exponential Moving Average algorithm update min and max. Default: False.
+        ema_decay (float): Decay factor of ema. Default: 0.999.
+        quant_axis (int): the channel axis. Default: 0.
+
+    Returns:
+        Tensor.
+    """
+
+    def __init__(self, dtype=Types.INT8, quant_scheme=QuantScheme.PER_LAYER_AFFINE, out_channels=1,
+                 reduce_range=False, quant_delay=10000, ema=False, ema_decay=0.999, quant_axis=0):
+        super(FakeQuantObserver, self).__init__(dtype=dtype, quant_scheme=quant_scheme, out_channels=out_channels,
+                                                reduce_range=False)
+
+        if quant_scheme in [QuantScheme.PER_LAYER_AFFINE, QuantScheme.PER_LAYER_SYMMETRIC]:
+            quant_fun = Q.FakeQuantPerLayer
+            ema_fun = Q.MinMaxUpdatePerLayer
+        elif quant_scheme in [QuantScheme.PER_CHANNEL_SYMMETRIC, QuantScheme.PER_CHANNEL_AFFINE]:
+            quant_fun = partial(Q.FakeQuantPerChannel, channel_axis=quant_axis)
+            ema_fun = partial(Q.MinMaxUpdatePerChannel, channel_axis=quant_axis)
+        else:
+            raise NotImplementedError("Not Supported Quant Scheme")
+
+        self.is_ascend = context.get_context('device_target') == "Ascend"
+
+        self.ema_update = ema_fun(ema=ema, ema_decay=ema_decay)
+        if self.is_ascend:
+            self.fake_quant_train = quant_fun(num_bits=dtype.value,
+                                              symmetric=(quant_scheme in [
+                                                  QuantScheme.PER_LAYER_SYMMETRIC, QuantScheme.PER_CHANNEL_SYMMETRIC
+                                              ]),
+                                              narrow_range=reduce_range)
+            self.fake_quant_infer = self.fake_quant_train
+        else:
+            quant_fun = partial(quant_fun,
+                                ema=ema,
+                                ema_decay=ema_decay,
+                                num_bits=dtype.value,
+                                symmetric=(quant_scheme in [
+                                    QuantScheme.PER_LAYER_SYMMETRIC, QuantScheme.PER_CHANNEL_SYMMETRIC
+                                ]),
+                                narrow_range=reduce_range,
+                                quant_delay=quant_delay)
+            self.fake_quant_train = quant_fun(training=True)
+            self.fake_quant_infer = quant_fun(training=False)
+
+    def calculate_quant_params(self, **kwargs):
+        raise NotImplementedError("Invalid function")
+
+    def construct(self, x):
+        if self.training:
+            self.min, self.max = self.ema_update(x, self.min, self.max)
+            out = self.fake_quant_train(x, self.min, self.max)
+        else:
+            out = self.fake_quant_infer(x, self.min, self.max)
+        return out
+
+
+class FakeQuantMinMaxObserver(FakeQuantObserver):
+    r"""
+    Use for Quantization Aware Training in FakeQuant per layer.
+    This OP provide Fake quantization observer function on data with min and max.
+
+    Args:
+        dtype (Types): The type of FakeQuant data. Default: Types.INT8.
+        quant_scheme (QuantScheme): PER_CHANNEL_AFFINE or PER_CHANNEL_SYMMETRY.
+                                    Default: QuantScheme.PER_LAYER_SYMMETRIC
+        reduce_range (bool): Quantization algorithm use narrow range or not. Default: False.
+        min_init (int, float): The dimension of channel or 1(layer). Default: -6.
+        max_init (int, float): The dimension of channel or 1(layer). Default: 6.
+        ema (bool): Exponential Moving Average algorithm update min and max. Default: False.
+        out_channels (int): declarate the min and max channel size, Default: 1.
+        quant_delay (int): Quantization delay parameters according by global step. Default: 10000.
+
+    Inputs:
+        - **x** (Tensor) - The input of FakeQuantMinMaxObserver.
+
+    Outputs:
+        Tensor, with the same type and shape as the `x`.
+
+    Examples:
+        >>> fake_quant_observer = FakeQuantMinMaxObserver()
+        >>> input_x = Tensor(np.array([[1, 2, 1], [-2, 0, -1]]), mindspore.float32)
+        >>> result = fake_quant_observer(input_x)
+    """
+
+    def __init__(self, dtype: Types = Types.INT8, quant_scheme=QuantScheme.PER_LAYER_AFFINE,
+                 out_channels=1, reduce_range=False, quant_delay=10000, ema=False, min_init=-6, max_init=6):
+        super(FakeQuantMinMaxObserver, self).__init__(dtype=dtype, quant_scheme=quant_scheme,
+                                                      out_channels=out_channels, reduce_range=reduce_range,
+                                                      quant_delay=quant_delay, ema=ema)
+
+        min_array = np.array([min_init]).astype(np.float32)
+        max_array = np.array([max_init]).astype(np.float32)
+
+        self.min = Parameter(Tensor(min_array), name="quant_min", requires_grad=False)
+        self.max = Parameter(Tensor(max_array), name="quant_max", requires_grad=False)
+
+    def calculate_quant_params(self, **kwargs):
+        return self._calculate_quant_params(self.min, self.max)
+
+
+class FakeQuantMinMaxPerChannelObserver(FakeQuantObserver):
+    r"""
+    Use for Quantization Aware Training in FakeQuant per channel.
+    This OP provide Fake quantization observer function on data with min and max.
+
+    Args:
+        dtype (Types): The type of FakeQuant data. Default: Types.INT8.
+        quant_scheme (QuantScheme): PER_CHANNEL_AFFINE or PER_CHANNEL_SYMMETRY.
+                                    Default: QuantScheme.PER_LAYER_SYMMETRIC.
+        out_channels (int): declarate the min and max channel size, Default: 1.
+        reduce_range (bool): Quantization algorithm use narrow range or not. Default: False.
+        quant_delay (int): Quantization delay parameters according by global step. Default: 10000.
+        ema (bool): Exponential Moving Average algorithm update min and max. Default: False.
+        min_init (int, float): The dimension of channel or 1(layer). Default: -6.
+        max_init (int, float): The dimension of channel or 1(layer). Default: 6.
+        quant_axis (int): the channel axis. Default: 0.
+
+    Inputs:
+        - **x** (Tensor) - The input of FakeQuantMinMaxObserver.
+
+    Outputs:
+        Tensor, with the same type and shape as the `x`.
+
+    Examples:
+        >>> fake_quant_observer = FakeQuantMinMaxPerChannelObserver()
+        >>> input_x = Tensor(np.array([[1, 2, 1], [-2, 0, -1]]), mindspore.float32)
+        >>> result = fake_quant_observer(input_x)
+    """
+
+    def __init__(self, dtype: Types = Types.INT8, quant_scheme=QuantScheme.PER_CHANNEL_AFFINE, out_channels=1,
+                 reduce_range=False, quant_delay=10000, ema=False, min_init=-6, max_init=6, quant_axis=0):
+        super(FakeQuantMinMaxPerChannelObserver, self).__init__(dtype=dtype, quant_scheme=quant_scheme,
+                                                                out_channels=out_channels, reduce_range=reduce_range,
+                                                                quant_delay=quant_delay, ema=ema, quant_axis=quant_axis)
+
+        min_array = np.array([min_init for i in range(0, self.out_channels)]).astype(np.float32)
+        max_array = np.array([max_init for i in range(0, self.out_channels)]).astype(np.float32)
+
+        self.min = Parameter(
+            Tensor(min_array), name="quant_min_pre_channel",
+            requires_grad=False
+        )
+        self.max = Parameter(
+            Tensor(max_array), name="quant_max_pre_channel",
+            requires_grad=False
+        )
+
+    def calculate_quant_params(self, **kwargs):
+        return self._calculate_per_channel_quant_params(self.min, self.max)
 
 
 class Conv2dBnAct(Cell):
