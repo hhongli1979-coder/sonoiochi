@@ -16,6 +16,7 @@
 
 from functools import partial
 import numpy as np
+from collections import namedtuple
 from mindspore import nn
 import mindspore.common.dtype as mstype
 from mindspore.ops import operations as P
@@ -29,10 +30,15 @@ from .normalization import BatchNorm2d, BatchNorm1d
 from .activation import get_activation, ReLU, LeakyReLU
 from ..cell import Cell
 from ...ops.operations import _quant_ops as Q
+from ...compression.common.constant import Types
 
 __all__ = [
     'Conv2dBnAct',
     'DenseBnAct',
+    'FakeConv2dBatchNormQuant',
+    'FakeConv2dQuant',
+    'FakeDenseQuant',
+    'AddQuantAfterSubCell',
     'FakeQuantWithMinMax',
     'Conv2dBnFoldQuant',
     'Conv2dBnWithoutFoldQuant',
@@ -40,6 +46,8 @@ __all__ = [
     'DenseQuant',
     'ActQuant',
     'LeakyReLUQuant',
+    'ReLUQuant',
+    'ReLU6Quant',
     'HSwishQuant',
     'HSigmoidQuant',
     'TensorAddQuant',
@@ -275,6 +283,429 @@ class BatchNormFoldCell(Cell):
                 running_mean = P.TensorAdd()(mean, 0.)
                 running_std = P.Sqrt()(P.TensorAdd()(variance, self.epsilon))
         return batch_mean, batch_std, running_mean, running_std
+
+
+class FakeConv2dBatchNormQuant(Cell):
+    r"""
+    2D convolution with BatchNormal op folded layer.
+    Args:
+        in_channels (int): The number of input channel :math:`C_{in}`.
+        out_channels (int): The number of output channel :math:`C_{out}`.
+        kernel_size (Union[int, tuple]): Specifies the height and width of the 2D convolution window.
+        stride (int): Specifies stride for all spatial dimensions with the same value.
+        pad_mode: (str): Specifies padding mode. The optional values are "same", "valid", "pad". Default: "same".
+        padding: (int): Implicit paddings on both sides of the input. Default: 0.
+        eps (int): Parameters for BatchNormal. Default: 1e-5.
+        momentum (int): Parameters for BatchNormal op. Default: 0.9.
+        has_bias (bool): Specifies whether the layer uses a bias vector. Default: False.
+        weight_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the
+            convolution kernel. Default: 'normal'.
+        bias_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the
+            bias vector. Default: 'zeros'.
+        beta_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the
+            beta vector. Default: 'zeros'.
+        gamma_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the
+            gamma vector. Default: 'ones'.
+        mean_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the
+            mean vector. Default: 'zeros'.
+        var_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the
+            variance vector. Default: 'ones'.
+        freeze_bn (int): Quantization freeze BatchNormal op according by global step. Default: 100000.
+        fake (bool): Conv2dBatchNormQuant Cell add FakeQuantWithMinMax op or not. Default: True.
+        reduce_range (bool): Quantization algorithm use narrow range or not. Default: False.
+        quant_config (QuantConfig): the oberser type of weight and activation. Default: None.
+        weight_dtype (Types): the datatype of quantized weight. Default: Types.INT8.
+
+    Inputs:
+        - **x** (Tensor) - Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})`.
+
+    Outputs:
+        Tensor of shape :math:`(N, C_{out}, H_{out}, W_{out})`.
+
+    Examples:
+        >>> conv2d_bn = nn.FakeConv2dBatchNormQuant(1, 6, kernel_size=(2, 2), stride=(1, 1), pad_mode="valid")
+        >>> x = Tensor(np.random.randint(-2, 2, (2, 1, 1, 3)), mindspore.float32)
+        >>> y = conv2d_bn(x)
+    """
+
+    def __init__(self,
+                 in_channels,
+                 out_channels,
+                 kernel_size,
+                 stride=1,
+                 pad_mode='same',
+                 padding=0,
+                 dilation=1,
+                 group=1,
+                 eps=1e-5,
+                 momentum=0.997,
+                 has_bias=False,
+                 weight_init='normal',
+                 bias_init='zeros',
+                 beta_init='zeros',
+                 gamma_init='ones',
+                 mean_init='zeros',
+                 var_init='ones',
+                 freeze_bn=0,
+                 fake=True,
+                 reduce_range=False,
+                 quant_config,
+                 weight_dtype=Types.INT8):
+        super(FakeConv2dBatchNormQuant, self).__init__()
+        self.in_channels = in_channels
+        self.out_channels = out_channels
+        self.pad_mode = pad_mode
+        self.padding = padding
+        self.dilation = twice(dilation)
+        self.stride = twice(stride)
+        self.group = group
+        self.fake = fake
+        self.freeze_bn = freeze_bn
+        self.eps = eps
+        self.momentum = momentum
+        self.kernel_size = twice(kernel_size)
+        self.weight_dtype = weight_dtype
+        self.is_gpu = context.get_context('device_target') == "GPU"
+
+        # initialize convolution op and Parameter
+        if context.get_context('device_target') == "Ascend" and group > 1:
+            Validator.check_integer('group', group, in_channels, Rel.EQ, "FakeConv2dBatchNormQuant")
+            Validator.check_integer('group', group, out_channels, Rel.EQ, "FakeConv2dBatchNormQuant")
+            self.conv = P.DepthwiseConv2dNative(channel_multiplier=1,
+                                                kernel_size=self.kernel_size,
+                                                pad_mode=pad_mode,
+                                                pad=padding,
+                                                stride=self.stride,
+                                                dilation=self.dilation)
+            weight_shape = [1, in_channels, *self.kernel_size]
+            channel_axis = 1
+        else:
+            self.conv = P.Conv2D(out_channel=out_channels,
+                                 kernel_size=self.kernel_size,
+                                 pad_mode=pad_mode,
+                                 pad=padding,
+                                 stride=self.stride,
+                                 dilation=self.dilation,
+                                 group=group)
+            weight_shape = [out_channels, in_channels // group, *self.kernel_size]
+            channel_axis = 0
+        self.weight = Parameter(initializer(weight_init, weight_shape), name='weight')
+        self.bias_add = P.BiasAdd()
+        if Validator.check_bool(has_bias):
+            self.bias = Parameter(initializer(bias_init, [out_channels]), name='bias')
+        else:
+            self.bias = None
+
+        # initialize BatchNorm Parameter
+        self.gamma = Parameter(initializer(gamma_init, [out_channels]), name='gamma')
+        self.beta = Parameter(initializer(beta_init, [out_channels]), name='beta')
+        self.moving_mean = Parameter(initializer(mean_init, [out_channels]), name='moving_mean', requires_grad=False)
+        self.moving_variance = Parameter(initializer(var_init, [out_channels]), name='moving_variance',
+                                         requires_grad=False)
+
+        self.fake_quant_weight = quant_config.weight(dtype=self.weight_dtype,
+                                                     out_channels=out_channels,
+                                                     reduce_range=reduce_range)
+        self.batchnorm_fold = BatchNormFoldCell(epsilon=eps, momentum=momentum, freeze_bn=freeze_bn)
+        self.correct_mul = Q.CorrectionMul(channel_axis)
+        if context.get_context('device_target') == "Ascend":
+            self.batchnorm_fold2_train = Q.BatchNormFold2_D(freeze_bn=freeze_bn)
+            self.batchnorm_fold2_infer = Q.BatchNormFold2_D(freeze_bn=0)
+        elif context.get_context('device_target') == "GPU":
+            self.batchnorm_fold2_train = Q.BatchNormFold2(freeze_bn=freeze_bn)
+            self.batchnorm_fold2_infer = Q.BatchNormFold2(freeze_bn=0)
+        else:
+            raise ValueError("Unsupported platform: {}".format(context.get_context('device_target')))
+        self.step = Parameter(initializer('normal', [1], dtype=mstype.int32), name='step', requires_grad=False)
+        self.one = Tensor(1, mstype.int32)
+        self.assignadd = P.AssignAdd()
+
+    def extend_repr(self):
+        s = 'input_channels={}, output_channels={}, kernel_size={}, stride={}, ' \
+            'pad_mode={}, padding={}, dilation={}, group={}, ' \
+            'fake={}, freeze_bn={}, momentum={}, weight_observer={}'.format(
+                self.in_channels, self.out_channels, self.kernel_size, self.stride,
+                self.pad_mode, self.padding, self.dilation, self.group,
+                self.fake, self.freeze_bn, self.momentum, self.fake_quant_weight)
+        return s
+
+    def construct(self, x):
+        """construct of Fake Conv2d Quant"""
+        out_conv = self.conv(x, self.weight)
+        if self.has_bias:
+            out_conv = self.bias_add(out_conv, self.bias)
+        # BN fold1
+        batch_mean, batch_std, running_mean, running_std = self.batchnorm_fold(out_conv,
+                                                                               self.moving_mean,
+                                                                               self.moving_variance,
+                                                                               self.step)
+        # fake weight
+        weight = self.correct_mul(self.weight, self.gamma, running_std)
+        if self.fake:
+            weight = self.fake_quant_weight(weight)
+        out = self.conv(x, weight)
+        if self.has_bias:
+            out = self.bias_add(out, self.bias)
+        # BN fold2
+        if self.is_gpu:
+            if self.training:
+                out = self.batchnorm_fold2_train(out, self.beta, self.gamma,
+                                                 batch_std, batch_mean, running_std, running_mean, self.step)
+                F.control_depend(out, self.assignadd(self.step, self.one))
+            else:
+                out = self.batchnorm_fold2_infer(out, self.beta, self.gamma,
+                                                 batch_std, batch_mean, running_std, running_mean, self.step)
+        else:
+            if self.training:
+                out = self.batchnorm_fold2_train(out, self.beta, self.gamma, batch_std, batch_mean, running_std)
+                F.control_depend(out, self.assignadd(self.step, self.one))
+            else:
+                out = self.batchnorm_fold2_infer(out, self.beta, self.gamma, running_std, running_mean, running_std)
+        return out
+
+
+class FakeConv2dQuant(Cell):
+    r"""
+    2D convolution with fake quant op layer.
+    For a more Detailed overview of Conv2d op.
+
+    Args:
+        in_channels (int): The number of input channel :math:`C_{in}`.
+        out_channels (int): The number of output channel :math:`C_{out}`.
+        kernel_size (Union[int, tuple]): Specifies the height and width of the 2D convolution window.
+        stride (int): Specifies stride for all spatial dimensions with the same value. Default: 1.
+        pad_mode: (str): Specifies padding mode. The optional values are "same", "valid", "pad". Default: "same".
+        padding: (int): Implicit paddings on both sides of the input. Default: 0.
+        dilation (int): Specifying the dilation rate to use for dilated convolution. Default: 1.
+        group (int): Split filter into groups, `in_ channels` and `out_channels` should be
+            divisible by the number of groups. Default: 1.
+        has_bias (bool): Specifies whether the layer uses a bias vector. Default: False.
+        weight_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the convolution kernel.
+            Default: 'normal'.
+        bias_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the bias vector. Default: 'zeros'.
+        reduce_range (bool): Quantization algorithm use narrow range or not. Default: False.
+        quant_config (QuantConfig): the oberser type of weight and activation. Default: None.
+        weight_dtype (Types): the datatype of quantized weight. Default: Types.INT8.
+
+    Inputs:
+        - **x** (Tensor) - Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})`.
+
+    Outputs:
+        Tensor of shape :math:`(N, C_{out}, H_{out}, W_{out})`.
+
+    Examples:
+        >>> conv2d_quant = nn.FakeConv2dQuant(1, 6, kernel_size=(2, 2), stride=(1, 1), pad_mode="valid")
+        >>> x = Tensor(np.random.randint(-2, 2, (2, 1, 1, 3)), mindspore.float32)
+        >>> y = conv2d_quant(x)
+    """
+
+    def __init__(self,
+                 in_channels,
+                 out_channels,
+                 kernel_size,
+                 stride=1,
+                 pad_mode='same',
+                 padding=0,
+                 dilation=1,
+                 group=1,
+                 has_bias=False,
+                 weight_init='normal',
+                 bias_init='zeros',
+                 reduce_range=False,
+                 quant_config=None,
+                 weight_dtype=Types.INT8):
+        super(FakeConv2dQuant, self).__init__()
+        self.kernel_size = twice(kernel_size)
+        self.in_channels = Validator.check_positive_int(in_channels)
+        self.out_channels = Validator.check_positive_int(out_channels)
+        self.has_bias = has_bias
+        self.stride = twice(stride)
+        self.dilation = twice(dilation)
+        self.pad_mode = pad_mode
+        self.padding = padding
+        self.group = group
+        self.weight_dtype = weight_dtype
+
+        self.bias_add = P.BiasAdd()
+        if Validator.check_bool(has_bias):
+            self.bias = Parameter(initializer(bias_init, [out_channels]), name='bias')
+        else:
+            self.bias = None
+        # initialize convolution op and Parameter
+        if context.get_context('device_target') == "Ascend" and group > 1:
+            Validator.check_integer('group', group, in_channels, Rel.EQ, "FakeConv2dBatchNormQuant")
+            Validator.check_integer('group', group, out_channels, Rel.EQ, "FakeConv2dBatchNormQuant")
+
+            self.conv = P.DepthwiseConv2dNative(channel_multiplier=1,
+                                                kernel_size=self.kernel_size,
+                                                pad_mode=pad_mode,
+                                                pad=padding,
+                                                stride=self.stride,
+                                                dilation=self.dilation)
+            weight_shape = [1, in_channels, *self.kernel_size]
+        else:
+            self.conv = P.Conv2D(out_channel=out_channels,
+                                 kernel_size=self.kernel_size,
+                                 pad_mode=pad_mode,
+                                 pad=padding,
+                                 stride=self.stride,
+                                 dilation=self.dilation,
+                                 group=group)
+            weight_shape = [out_channels, in_channels // group, *self.kernel_size]
+
+        self.weight = Parameter(initializer(weight_init, weight_shape), name='weight')
+        self.fake_quant_weight = quant_config.weight(dtype=self.weight_dtype,
+                                                     out_channels=out_channels,
+                                                     reduce_range=reduce_range)
+
+    def construct(self, x):
+        weight = self.fake_quant_weight(self.weight)
+        out = self.conv(x, weight)
+        if self.has_bias:
+            return self.bias_add(out, self.bias)
+        return out
+
+    def extend_repr(self):
+        s = 'input_channels={}, output_channels={}, kernel_size={}, stride={}, ' \
+            'pad_mode={}, padding={}, dilation={}, group={}, ' \
+            'has_bias={}'.format(
+                self.in_channels, self.out_channels, self.kernel_size, self.stride,
+                self.pad_mode, self.padding, self.dilation, self.group,
+                self.has_bias)
+        return s
+
+
+class FakeDenseQuant(Cell):
+    r"""
+    The fully connected layer with fake quant op.
+    For a more Detailed overview of Dense op.
+
+    Args:
+        in_channels (int): The dimension of the input space.
+        out_channels (int): The dimension of the output space.
+        weight_init (Union[Tensor, str, Initializer, numbers.Number]): The trainable weight_init parameter. The dtype
+            is same as input x. The values of str refer to the function `initializer`. Default: 'normal'.
+        bias_init (Union[Tensor, str, Initializer, numbers.Number]): The trainable bias_init parameter. The dtype is
+            same as input x. The values of str refer to the function `initializer`. Default: 'zeros'.
+        has_bias (bool): Specifies whether the layer uses a bias vector. Default: True.
+        activation (str): Regularizer function applied to the output of the layer, eg. 'relu'. Default: None.
+        reduce_range (bool): Quantization algorithm use narrow range or not. Default: False.
+        quant_config (QuantConfig): the oberser type of weight and activation. Default: None.
+        weight_dtype (Types): the datatype of quantized weight. Default: Types.INT8.
+
+    Inputs:
+        - **x** (Tensor) - Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})`.
+
+    Outputs:
+        Tensor of shape :math:`(N, C_{out}, H_{out}, W_{out})`.
+
+    Examples:
+        >>> dense_quant = nn.FakeDenseQuant(3, 6)
+        >>> input_x = Tensor(np.random.randint(-2, 2, (2, 3)), mindspore.float32)
+        >>> result = dense_quant(input_x)
+    """
+
+    def __init__(
+            self,
+            in_channels,
+            out_channels,
+            weight_init='normal',
+            bias_init='zeros',
+            has_bias=True,
+            activation=None,
+            reduce_range=False,
+            quant_config=None,
+            weight_dtype=Types.INT8):
+        super(FakeDenseQuant, self).__init__()
+        self.in_channels = Validator.check_positive_int(in_channels)
+        self.out_channels = Validator.check_positive_int(out_channels)
+        self.has_bias = Validator.check_bool(has_bias)
+        self.weight_dtype = weight_dtype
+
+        if isinstance(weight_init, Tensor):
+            if weight_init.dim() != 2 or weight_init.shape[0] != out_channels or \
+                    weight_init.shape[1] != in_channels:
+                raise ValueError("weight_init shape error")
+
+        self.weight = Parameter(initializer(weight_init, [out_channels, in_channels]), name="weight")
+
+        if self.has_bias:
+            if isinstance(bias_init, Tensor):
+                if bias_init.dim() != 1 or bias_init.shape[0] != out_channels:
+                    raise ValueError("bias_init shape error")
+
+            self.bias = Parameter(initializer(bias_init, [out_channels]), name="bias")
+
+        self.matmul = P.MatMul(transpose_b=True)
+        self.bias_add = P.BiasAdd()
+
+        self.activation = get_activation(activation)
+        self.activation_flag = self.activation is not None
+
+        self.fake_quant_weight = quant_config.weight(dtype=self.weight_dtype,
+                                                     out_channels=out_channels,
+                                                     reduce_range=reduce_range)
+
+    def construct(self, x):
+        """Use operators to construct to Dense layer."""
+        output = self.fake_quant_weight(self.weight)
+        output = self.matmul(x, output)
+        if self.has_bias:
+            output = self.bias_add(output, self.bias)
+        if self.activation_flag:
+            return self.activation(output)
+        return output
+
+    def extend_repr(self):
+        """A pretty print for Dense layer."""
+        str_info = 'in_channels={}, out_channels={}, weight={}, has_bias={}'.format(
+            self.in_channels, self.out_channels, self.weight, self.has_bias)
+        if self.has_bias:
+            str_info = str_info + ', bias={}'.format(self.bias)
+        if self.activation_flag:
+            str_info = str_info + ', activation={}'.format(self.activation)
+
+        return str_info
+
+
+class AddQuantAfterSubCell(Cell):
+    r"""
+    Subcell quant function. Add quant after of the subcell. Only support one output case.
+
+    Args:
+        subcell (Cell): the subcell to add quant.
+        quant_config (QuantConfig): the oberser type of weight and activation.
+        reduce_range (bool): Quantization algorithm use narrow range or not. Default: False.
+        dtype (Types): the type of fakequant data. Default: Types.INT8.
+
+    Inputs:
+        - **x** (Tensor) - The input of subcell.
+
+    Outputs:
+        Tensor, with the same type and shape as the output of subcell.
+
+     Examples:
+        >>> subcell = SubCell()
+        >>> quant_config = QuantConfig(weight=
+        >>> grad_net = nn.WithGradCell(net, loss_fn)
+    """
+
+    def __init__(
+            self,
+            subcell,
+            quant_config,
+            reduce_range=False,
+            dtype=Types.INT8):
+        super(AddQuantAfterSubCell, self).__init__(auto_prefix=False)
+        self.dtype = dtype
+        self.subcell = subcell
+        self.quant_act = quant_config.activation(dtype=self.dtype,
+                                                 reduce_range=reduce_range)
+
+    def construct(self, *data):
+        output = self.subcell(*data)
+        output = self.quant_act(output)
+        return output
 
 
 class FakeQuantWithMinMax(Cell):
@@ -1079,20 +1510,94 @@ class LeakyReLUQuant(_QuantActivation):
         return self.act
 
 
+class ReLUQuant(_QuantActivation):
+    r"""
+    ReLUQuant activation function. Add Fake Quant OP after Relu OP.
+    For a more Detailed overview of ReLU op.
+
+    Args:
+        quant_config (QuantConfig): the oberser type of weight and activation.
+        reduce_range (bool): Quantization algorithm use narrow range or not. Default: False.
+        dtype (Types): the type of fakequant data. Default: Types.INT8.
+
+    Inputs:
+        - **x** (Tensor) - The input of ReLUQuant.
+
+    Outputs:
+        Tensor, with the same type and shape as the `x`.
+
+    """
+
+    def __init__(self,
+                 quant_config,
+                 reduce_range=False,
+                 dtype=Types.UINT8):
+        super(ReLUQuant, self).__init__()
+        self.dtype = dtype
+        if Types.is_signed(self.dtype):
+            self.dtype = Types.switch_signed(self.dtype)
+        self.quant_act = quant_config.activation(dtype=self.dtype,
+                                                 reduce_range=reduce_range)
+        self.relu = P.ReLU()
+
+    def construct(self, x):
+        x = self.relu(x)
+        x = self.quant_act(x)
+        return x
+
+    def get_origin(self):
+        return self.act
+
+
+class ReLU6Quant(_QuantActivation):
+    r"""
+    ReLU6Quant activation function. Add Fake Quant OP after Relu6 OP.
+    For a more Detailed overview of ReLU6 op.
+
+    Args:
+        quant_config (QuantConfig): the oberser type of weight and activation.
+        reduce_range (bool): Quantization algorithm use narrow range or not. Default: False.
+        dtype (Types): the type of fakequant data. Default: Types.INT8.
+
+    Inputs:
+        - **x** (Tensor) - The input of ReLUQuant.
+
+    Outputs:
+        Tensor, with the same type and shape as the `x`.
+
+    """
+
+    def __init__(self,
+                 quant_config,
+                 reduce_range=False,
+                 dtype=Types.UINT8):
+        super(ReLU6Quant, self).__init__()
+        self.dtype = dtype
+        if Types.is_signed(self.dtype):
+            self.dtype = Types.switch_signed(self.dtype)
+        self.quant_act = quant_config.activation(dtype=self.dtype,
+                                                 reduce_range=reduce_range)
+        self.act = P.ReLU6()
+
+    def construct(self, x):
+        x = self.act(x)
+        x = self.quant_act(x)
+        return x
+
+    def get_origin(self):
+        return self.act
+
+
 class HSwishQuant(_QuantActivation):
     r"""
     HSwishQuant activation function. Add Fake Quant OP after HSwish OP.
 
-    This part is a more detailed overview of HSwish op.
+    For a more Detailed overview of HSwish op.
 
     Args:
-        activation (Cell): Activation cell class.
-        ema_decay (float): Exponential Moving Average algorithm parameter. Default: 0.999.
-        per_channel (bool):  Quantization granularity based on layer or on channel. Default: False.
-        num_bits (int): The bit number of quantization, supporting 4 and 8bits. Default: 8.
-        symmetric (bool): Whether the quantization algorithm is symmetric or not. Default: False.
-        narrow_range (bool): Whether the quantization algorithm uses narrow range or not. Default: False.
-        quant_delay (int): Quantization delay parameters according to the global step. Default: 0.
+        quant_config (QuantConfig): the oberser type of weight and activation.
+        reduce_range (bool): Quantization algorithm use narrow range or not. Default: False.
+        dtype (Types): the type of fakequant data. Default: Types.INT8.
 
     Inputs:
         - **x** (Tensor) - The input of HSwishQuant.
@@ -1100,43 +1605,18 @@ class HSwishQuant(_QuantActivation):
     Outputs:
         Tensor, with the same type and shape as the `x`.
 
-    Examples:
-        >>> activation = nn.HSwishQuant(nn.HSwish())
-        >>> input = Tensor(np.array([[1, 2, 1], [-2, 0, -1]]), mindspore.float32)
-        >>> result = activation(input)
     """
-
     def __init__(self,
-                 activation,
-                 ema_decay=0.999,
-                 per_channel=False,
-                 num_bits=8,
-                 symmetric=False,
-                 narrow_range=False,
-                 quant_delay=0):
+                 quant_config,
+                 reduce_range=False,
+                 dtype=Types.UINT8):
         super(HSwishQuant, self).__init__()
-        self.fake_quant_act_before = FakeQuantWithMinMax(min_init=-6,
-                                                         max_init=6,
-                                                         ema=True,
-                                                         ema_decay=ema_decay,
-                                                         per_channel=per_channel,
-                                                         num_bits=num_bits,
-                                                         symmetric=symmetric,
-                                                         narrow_range=narrow_range,
-                                                         quant_delay=quant_delay)
-        self.fake_quant_act_after = FakeQuantWithMinMax(min_init=-6,
-                                                        max_init=6,
-                                                        ema=True,
-                                                        ema_decay=ema_decay,
-                                                        per_channel=per_channel,
-                                                        num_bits=num_bits,
-                                                        symmetric=symmetric,
-                                                        narrow_range=narrow_range,
-                                                        quant_delay=quant_delay)
-        if issubclass(activation.__class__, nn.HSwish):
-            self.act = activation
-        else:
-            raise ValueError("Activation should be `nn.HSwish`")
+        self.dtype = dtype
+        self.quant_act_before = quant_config.activation(dtype=self.dtype,
+                                                        reduce_range=reduce_range)
+        self.quant_act_after = quant_config.activation(dtype=self.dtype,
+                                                       reduce_range=reduce_range)
+        self.act = P.HSwish()
 
     def construct(self, x):
         x = self.fake_quant_act_before(x)
@@ -1150,62 +1630,34 @@ class HSwishQuant(_QuantActivation):
 
 class HSigmoidQuant(_QuantActivation):
     r"""
-    HSigmoidQuant activation function. Add Fake Quant OP before and after HSigmoid OP.
+    HSwishQuant activation function. Add Fake Quant OP after HSwish OP.
 
-    This part is a more detailed overview of HSigmoid op.
+    For a more Detailed overview of HSwish op.
 
     Args:
-        activation (Cell): Activation cell class.
-        ema_decay (float): Exponential Moving Average algorithm parameter. Default: 0.999.
-        per_channel (bool):  Quantization granularity based on layer or on channel. Default: False.
-        num_bits (int): The bit number of quantization, supporting 4 and 8bits. Default: 8.
-        symmetric (bool): Whether the quantization algorithm is symmetric or not. Default: False.
-        narrow_range (bool): Whether the quantization algorithm uses narrow range or not. Default: False.
-        quant_delay (int): Quantization delay parameters according to the global step. Default: 0.
+        num_bits (int): Quantization number bit, support 4 and 8bit. Default: 8.
+        reduce_range (bool): Quantization algorithm use narrow range or not. Default: False.
+        quant_config: the oberser type of weight and activation
 
     Inputs:
-        - **x** (Tensor) - The input of HSigmoidQuant.
+        - **x** (Tensor) - The input of HSwishQuant.
 
     Outputs:
         Tensor, with the same type and shape as the `x`.
 
-    Examples:
-        >>> activation = nn.HSigmoidQuant(nn.HSigmoid())
-        >>> input = Tensor(np.array([[1, 2, 1], [-2, 0, -1]]), mindspore.float32)
-        >>> result = activation(input)
     """
 
     def __init__(self,
-                 activation,
-                 ema_decay=0.999,
-                 per_channel=False,
-                 num_bits=8,
-                 symmetric=False,
-                 narrow_range=False,
-                 quant_delay=0):
+                 quant_config,
+                 reduce_range=False,
+                 dtype=Types.UINT8):
         super(HSigmoidQuant, self).__init__()
-        self.fake_quant_act_before = FakeQuantWithMinMax(min_init=-6,
-                                                         max_init=6,
-                                                         ema=True,
-                                                         ema_decay=ema_decay,
-                                                         per_channel=per_channel,
-                                                         num_bits=num_bits,
-                                                         symmetric=symmetric,
-                                                         narrow_range=narrow_range,
-                                                         quant_delay=quant_delay)
-        self.fake_quant_act_after = FakeQuantWithMinMax(min_init=-6,
-                                                        max_init=6,
-                                                        ema=True,
-                                                        ema_decay=ema_decay,
-                                                        per_channel=per_channel,
-                                                        num_bits=num_bits,
-                                                        symmetric=symmetric,
-                                                        narrow_range=narrow_range,
-                                                        quant_delay=quant_delay)
-        if issubclass(activation.__class__, nn.HSigmoid):
-            self.act = activation
-        else:
-            raise ValueError("Activation should be `nn.HSigmoid`")
+        self.dtype = dtype
+        self.quant_act_before = quant_config.activation(dtype=self.dtype,
+                                                        reduce_range=reduce_range)
+        self.quant_act_after = quant_config.activation(dtype=self.dtype,
+                                                       reduce_range=reduce_range)
+        self.act = P.HSigmoid()
 
     def construct(self, x):
         x = self.fake_quant_act_before(x)
