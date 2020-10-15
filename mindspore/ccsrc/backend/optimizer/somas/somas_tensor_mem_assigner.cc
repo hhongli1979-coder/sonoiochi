@@ -1119,7 +1119,7 @@ void SomasTensorMemAssigner::DumpSomasMemoryIR(const string filename) {
       }
 
       std::string split_name = GetSplitName(scope_name);
-      ofs << "#" << mem_map[tensor->GetOffset()] << tensor->GetOffset() << "\t"
+      ofs << "#" << mem_map[tensor->GetOffset()] << "\t" << tensor->GetOffset() << "\t"
           << tensor->GetOffset() + tensor->GetSize() << "\t%" << tensor->GetId() << "T"
           << "\t#" << tensor->GetRealSize() << "S"
           << "\t&" << static_cast<void *>(tensor->GetOffset() + mem_base_addr_) << "\t&"
