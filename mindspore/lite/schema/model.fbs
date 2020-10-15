@@ -18,6 +18,9 @@ include "ops.fbs";
 
 namespace mindspore.schema;
 
+file_identifier "MSL1";
+file_extension "ms";
+
 enum NodeType: int {
     ValueNode,  // const
     Parameter,  // var
