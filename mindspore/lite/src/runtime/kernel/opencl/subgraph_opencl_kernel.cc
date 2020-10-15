@@ -78,9 +78,9 @@ int SubGraphOpenCLKernel::GenToFormatOp(const std::vector<lite::Tensor *> &in_te
       continue;
     }
     auto dst_format =
-      (mem_type == OpenCLMemType::IMG) ? in_kernels[i][0]->in_tensors()[0]->GetFormat() : out_ori_format;
+      (mem_type == OpenCLMemType::IMG) ? in_kernels[i].at(0)->in_tensors().at(0)->GetFormat() : out_ori_format;
     auto src_format =
-      (mem_type == OpenCLMemType::IMG) ? in_ori_format : in_kernels[i][0]->out_tensors()[0]->GetFormat();
+      (mem_type == OpenCLMemType::IMG) ? in_ori_format : in_kernels[i].at(0)->out_tensors().at(0)->GetFormat();
     lite::Tensor *new_tensor = new (std::nothrow) lite::Tensor();
     MS_ASSERT(new_tensor);
     if (new_tensor == nullptr) {
