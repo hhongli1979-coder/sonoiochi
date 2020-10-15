@@ -52,7 +52,7 @@ class ImageGradients(Cell):
 
     Examples:
         >>> net = nn.ImageGradients()
-        >>> image = Tensor(np.array([[[[1,2],[3,4]]]]), dtype=mstype.int32)
+        >>> image = Tensor(np.array([[[[1,3],[3,4]]]]), dtype=mstype.int32)
         >>> net(image)
         [[[[2,2]
            [0,0]]]]
