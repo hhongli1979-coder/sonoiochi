@@ -21,22 +21,12 @@
 
 #include <string>
 #include <memory>
+
 #include "ir/anf.h"
 #include "ir/func_graph.h"
-#include "base/user_data.h"
+#include "base/effect_info.h"
 
 namespace mindspore::parse {
-
-struct EffectInfo {
-  bool memory = false;                   // has memory side effects, e.g., access global variables.
-  bool io = false;                       // has input/output side effects, e.g., print messages.
-  inline static std::string key = "EI";  // key used when attached to AnfNode as user data.
-};
-
-using EffectInfoPtr = std::shared_ptr<EffectInfo>;
-
-// Get EffectInfo for the given CNode.
-EffectInfoPtr GetEffectInfo(const CNodePtr &node);
 
 // Run auto-monad, handle side-effects, called from frontend pipeline.
 bool AutoMonad(const FuncGraphPtr &func_graph);
