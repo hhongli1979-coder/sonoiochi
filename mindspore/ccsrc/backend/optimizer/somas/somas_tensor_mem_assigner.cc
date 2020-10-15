@@ -284,8 +284,9 @@ void SomasTensorMemAssigner::GetNextOutputProcess(const session::KernelGraph *gr
         tensor->type_ = kGetNextOutput;
       }
     }
-    this->get_next_size_ = total_size;
   }
+
+  this->get_next_size_ = total_size;
 
   MS_LOG(INFO) << "Special Tensor total size: GetNext Output " << total_size;
 
