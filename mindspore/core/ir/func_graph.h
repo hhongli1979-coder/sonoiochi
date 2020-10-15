@@ -33,6 +33,7 @@
 #include "utils/ordered_set.h"
 #include "utils/ordered_map.h"
 #include "base/base_ref.h"
+#include "base/effect_info.h"
 #include "ir/func_graph_cloner.h"
 #include "abstract/abstract_value.h"
 
@@ -143,7 +144,7 @@ class FuncGraphBase : public Value {
 
 extern const char kFuncGraphFlagUndetermined[];
 
-class FuncGraph : public FuncGraphBase {
+class FuncGraph : public FuncGraphBase, public EffectInfoHolder {
  public:
   FuncGraph();
   using Drawer = std::function<void(const std::string &, const FuncGraphPtr &)>;
