@@ -16,10 +16,11 @@
 import numpy as np
 from mindspore.ops import operations as P
 from mindspore.ops import composite as C
+from mindspore._checkparam import Validator
 import mindspore.nn as nn
 from mindspore.common import dtype as mstype
 from .distribution import Distribution
-from ._utils.utils import check_prob, check_sum_equal_one, check_type, check_rank,\
+from ._utils.utils import check_prob, check_sum_equal_one, check_rank,\
                           check_distribution_name, raise_not_implemented_util
 from ._utils.custom_ops import exp_generic, log_generic, broadcast_to
 
@@ -47,7 +48,7 @@ class Categorical(Distribution):
         >>>     def __init__(self, probs):
         >>>         super(net, self).__init__():
         >>>         self.ca = msd.Categorical(probs=[0.2, 0.8], dtype=mstype.int32)
-        >>>         self.ca1 = msd.Categorical(probs=[0.2, 0.8], dtype=mstype.int32)
+        >>>         self.ca1 = msd.Categorical(dtype=mstype.int32)
         >>>
         >>>     # All the following calls in construct are valid
         >>>     def construct(self, value):
@@ -95,8 +96,8 @@ class Categorical(Distribution):
         >>>         #     probs (Tensor): event probabilities. Default: self.probs.
         >>>         ans = self.ca.sample()
         >>>         ans = self.ca.sample((2,3))
-        >>>         ans = self.b1.sample((2,3), probs_b)
-        >>>         ans = self.b2.sample((2,3), probs_a)
+        >>>         ans = self.ca.sample((2,3), probs_b)
+        >>>         ans = self.ca1.sample((2,3), probs_a)
     """
 
     def __init__(self,
@@ -107,7 +108,7 @@ class Categorical(Distribution):
         param = dict(locals())
         param['param_dict'] = {'probs': probs}
         valid_dtype = mstype.int_type
-        check_type(dtype, valid_dtype, "Categorical")
+        Validator.check_type("Categorical", dtype, valid_dtype)
         super(Categorical, self).__init__(seed, dtype, name, param)
 
         self._probs = self._add_parameter(probs, 'probs')

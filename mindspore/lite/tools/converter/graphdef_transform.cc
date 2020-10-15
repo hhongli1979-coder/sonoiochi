@@ -48,8 +48,7 @@ void GraphDefTransform::CreateQuantizer(const converter::Flags *flags) {
   switch (type) {
     case QuantType::QuantType_AwareTraining: {
       MS_LOG(INFO) << "create AwareTrainingQuantizer!";
-      fbQuantizer =
-        std::make_unique<quant::AwareQuantizer>(graphDefT, flags->inferenceType, flags->stdDev, flags->mean);
+      fbQuantizer = std::make_unique<quant::AwareQuantizer>(graphDefT, flags->inferenceType);
       break;
     }
     default:
@@ -109,7 +108,9 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
   // postconvert pass
   {
     Optimizer fusionOptimizer;
-    fusionOptimizer.AddPass(new (std::nothrow) BatchNormConvertScalePass());
+    if (ctx.trainModel == false) {
+      fusionOptimizer.AddPass(new (std::nothrow) BatchNormConvertScalePass());
+    }
     fusionOptimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());
     status = fusionOptimizer.Run(graphDefT);
     if (status != RET_OK && status != RET_NO_CHANGE) {

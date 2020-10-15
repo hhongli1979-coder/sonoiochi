@@ -31,13 +31,16 @@
 #include "minddata/dataset/kernels/image/random_affine_op.h"
 #include "minddata/dataset/kernels/image/random_color_op.h"
 #include "minddata/dataset/kernels/image/random_color_adjust_op.h"
+#include "minddata/dataset/kernels/image/random_crop_and_resize_op.h"
 #include "minddata/dataset/kernels/image/random_crop_op.h"
+#include "minddata/dataset/kernels/image/random_crop_decode_resize_op.h"
 #include "minddata/dataset/kernels/image/random_horizontal_flip_op.h"
 #include "minddata/dataset/kernels/image/random_posterize_op.h"
 #include "minddata/dataset/kernels/image/random_rotation_op.h"
 #include "minddata/dataset/kernels/image/random_sharpness_op.h"
 #include "minddata/dataset/kernels/image/random_solarize_op.h"
 #include "minddata/dataset/kernels/image/random_vertical_flip_op.h"
+#include "minddata/dataset/kernels/image/rescale_op.h"
 #include "minddata/dataset/kernels/image/resize_op.h"
 #include "minddata/dataset/kernels/image/rgba_to_bgr_op.h"
 #include "minddata/dataset/kernels/image/rgba_to_rgb_op.h"
@@ -200,6 +203,20 @@ std::shared_ptr<RandomCropOperation> RandomCrop(std::vector<int32_t> size, std::
   return op;
 }
 
+// Function to create RandomCropDecodeResizeOperation.
+std::shared_ptr<RandomCropDecodeResizeOperation> RandomCropDecodeResize(std::vector<int32_t> size,
+                                                                        std::vector<float> scale,
+                                                                        std::vector<float> ratio,
+                                                                        InterpolationMode interpolation,
+                                                                        int32_t max_attempts) {
+  auto op = std::make_shared<RandomCropDecodeResizeOperation>(size, scale, ratio, interpolation, max_attempts);
+  // Input validation
+  if (!op->ValidateParams()) {
+    return nullptr;
+  }
+  return op;
+}
+
 // Function to create RandomHorizontalFlipOperation.
 std::shared_ptr<RandomHorizontalFlipOperation> RandomHorizontalFlip(float prob) {
   auto op = std::make_shared<RandomHorizontalFlipOperation>(prob);
@@ -213,6 +230,18 @@ std::shared_ptr<RandomHorizontalFlipOperation> RandomHorizontalFlip(float prob) 
 // Function to create RandomPosterizeOperation.
 std::shared_ptr<RandomPosterizeOperation> RandomPosterize(const std::vector<uint8_t> &bit_range) {
   auto op = std::make_shared<RandomPosterizeOperation>(bit_range);
+  // Input validation
+  if (!op->ValidateParams()) {
+    return nullptr;
+  }
+  return op;
+}
+
+// Function to create RandomResizedCropOperation.
+std::shared_ptr<RandomResizedCropOperation> RandomResizedCrop(std::vector<int32_t> size, std::vector<float> scale,
+                                                              std::vector<float> ratio, InterpolationMode interpolation,
+                                                              int32_t max_attempts) {
+  auto op = std::make_shared<RandomResizedCropOperation>(size, scale, ratio, interpolation, max_attempts);
   // Input validation
   if (!op->ValidateParams()) {
     return nullptr;
@@ -255,6 +284,16 @@ std::shared_ptr<RandomSharpnessOperation> RandomSharpness(std::vector<float> deg
 // Function to create RandomVerticalFlipOperation.
 std::shared_ptr<RandomVerticalFlipOperation> RandomVerticalFlip(float prob) {
   auto op = std::make_shared<RandomVerticalFlipOperation>(prob);
+  // Input validation
+  if (!op->ValidateParams()) {
+    return nullptr;
+  }
+  return op;
+}
+
+// Function to create RescaleOperation.
+std::shared_ptr<RescaleOperation> Rescale(float rescale, float shift) {
+  auto op = std::make_shared<RescaleOperation>(rescale, shift);
   // Input validation
   if (!op->ValidateParams()) {
     return nullptr;
@@ -784,6 +823,66 @@ std::shared_ptr<TensorOp> RandomCropOperation::Build() {
   return tensor_op;
 }
 
+// RandomCropDecodeResizeOperation
+RandomCropDecodeResizeOperation::RandomCropDecodeResizeOperation(std::vector<int32_t> size, std::vector<float> scale,
+                                                                 std::vector<float> ratio,
+                                                                 InterpolationMode interpolation, int32_t max_attempts)
+    : size_(size), scale_(scale), ratio_(ratio), interpolation_(interpolation), max_attempts_(max_attempts) {}
+
+bool RandomCropDecodeResizeOperation::ValidateParams() {
+  if (size_.empty() || size_.size() > 2) {
+    MS_LOG(ERROR) << "RandomCropDecodeResize: size vector has incorrect size: " << size_.size();
+    return false;
+  }
+
+  if (scale_.empty() || scale_.size() != 2) {
+    MS_LOG(ERROR) << "RandomCropDecodeResize: scale vector has incorrect size: " << scale_.size();
+    return false;
+  }
+
+  if (scale_[0] > scale_[1]) {
+    MS_LOG(ERROR) << "RandomCropDecodeResize: scale should be in (min,max) format. Got (max,min).";
+    return false;
+  }
+
+  if (ratio_.empty() || ratio_.size() != 2) {
+    MS_LOG(ERROR) << "RandomCropDecodeResize: ratio vector has incorrect size: " << ratio_.size();
+    return false;
+  }
+
+  if (ratio_[0] > ratio_[1]) {
+    MS_LOG(ERROR) << "RandomCropDecodeResize: ratio should be in (min,max) format. Got (max,min).";
+    return false;
+  }
+
+  if (max_attempts_ < 1) {
+    MS_LOG(ERROR) << "RandomCropDecodeResize: max_attempts must be greater than or equal to 1.";
+    return false;
+  }
+  return true;
+}
+
+std::shared_ptr<TensorOp> RandomCropDecodeResizeOperation::Build() {
+  int32_t crop_height = size_[0];
+  int32_t crop_width = size_[0];
+
+  // User has specified the crop_width value.
+  if (size_.size() == 2) {
+    crop_width = size_[1];
+  }
+
+  float scale_lower_bound = scale_[0];
+  float scale_upper_bound = scale_[1];
+
+  float aspect_lower_bound = ratio_[0];
+  float aspect_upper_bound = ratio_[1];
+
+  auto tensor_op =
+    std::make_shared<RandomCropDecodeResizeOp>(crop_height, crop_width, scale_lower_bound, scale_upper_bound,
+                                               aspect_lower_bound, aspect_upper_bound, interpolation_, max_attempts_);
+  return tensor_op;
+}
+
 // RandomHorizontalFlipOperation
 RandomHorizontalFlipOperation::RandomHorizontalFlipOperation(float probability) : probability_(probability) {}
 
@@ -820,6 +919,43 @@ bool RandomPosterizeOperation::ValidateParams() {
 
 std::shared_ptr<TensorOp> RandomPosterizeOperation::Build() {
   std::shared_ptr<RandomPosterizeOp> tensor_op = std::make_shared<RandomPosterizeOp>(bit_range_);
+  return tensor_op;
+}
+
+// RandomResizedCropOperation
+RandomResizedCropOperation::RandomResizedCropOperation(std::vector<int32_t> size, std::vector<float> scale,
+                                                       std::vector<float> ratio, InterpolationMode interpolation,
+                                                       int32_t max_attempts)
+    : size_(size), scale_(scale), ratio_(ratio), interpolation_(interpolation), max_attempts_(max_attempts) {}
+bool RandomResizedCropOperation::ValidateParams() {
+  if (size_.size() != 2 && size_.size() != 1) {
+    MS_LOG(ERROR) << "RandomResizedCrop: size variable must have a length of 1 or 2 but it has a length of: "
+                  << size_.size();
+    return false;
+  }
+  if (size_[0] < 0 || (size_.size() == 2 && size_[1] < 0)) {
+    MS_LOG(ERROR) << "RandomResizedCrop: size variable must only contain positive integers. However, it is: " << size_;
+    return false;
+  }
+  if (scale_.size() != 2 || scale_[1] < scale_[0]) {
+    MS_LOG(ERROR)
+      << "RandomResizedCrop: scale variable must have a size of two in the format of (min, max). However, it is: "
+      << scale_;
+    return false;
+  }
+  if (ratio_.size() != 2 || ratio_[1] < ratio_[0]) {
+    MS_LOG(ERROR) << "RandomResizedCrop: ratio variable must be in the format of (min, max). However , it is: "
+                  << ratio_;
+    return false;
+  }
+  return true;
+}
+
+std::shared_ptr<TensorOp> RandomResizedCropOperation::Build() {
+  int32_t height = size_[0], width = size_[0];
+  if (size_.size() == 2) width = size_[1];
+  std::shared_ptr<RandomCropAndResizeOp> tensor_op = std::make_shared<RandomCropAndResizeOp>(
+    height, width, scale_[0], scale_[1], ratio_[0], ratio_[1], interpolation_, max_attempts_);
   return tensor_op;
 }
 
@@ -899,6 +1035,22 @@ bool RandomVerticalFlipOperation::ValidateParams() { return true; }
 
 std::shared_ptr<TensorOp> RandomVerticalFlipOperation::Build() {
   std::shared_ptr<RandomVerticalFlipOp> tensor_op = std::make_shared<RandomVerticalFlipOp>(probability_);
+  return tensor_op;
+}
+
+// RescaleOperation
+RescaleOperation::RescaleOperation(float rescale, float shift) : rescale_(rescale), shift_(shift) {}
+
+bool RescaleOperation::ValidateParams() {
+  if (rescale_ < 0) {
+    MS_LOG(ERROR) << "Rescale: rescale must be greater than or equal to 0, got: rescale = " << rescale_;
+    return false;
+  }
+  return true;
+}
+
+std::shared_ptr<TensorOp> RescaleOperation::Build() {
+  std::shared_ptr<RescaleOp> tensor_op = std::make_shared<RescaleOp>(rescale_, shift_);
   return tensor_op;
 }
 

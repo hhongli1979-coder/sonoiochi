@@ -413,6 +413,8 @@ class ReduceAll(_Reduce):
         >>> input_x = Tensor(np.array([[True, False], [True, True]]))
         >>> op = P.ReduceAll(keep_dims=True)
         >>> output = op(input_x, 1)
+        [[False]
+         [True ]]
     """
 
     def __infer__(self, input_x, axis):
@@ -449,6 +451,8 @@ class ReduceAny(_Reduce):
         >>> input_x = Tensor(np.array([[True, False], [True, True]]))
         >>> op = P.ReduceAny(keep_dims=True)
         >>> output = op(input_x, 1)
+        [[True],
+         [True]]
     """
 
     def __infer__(self, input_x, axis):
@@ -1940,6 +1944,7 @@ class Mod(_MathBinaryOp):
         >>> input_y = Tensor(np.array([3.0, 2.0, 3.0]), mindspore.float32)
         >>> mod = P.Mod()
         >>> mod(input_x, input_y)
+        [-1. 1. 0.]
     """
 
     def infer_value(self, x, y):
@@ -3017,7 +3022,7 @@ class NMSWithMask(PrimitiveWithInfer):
     def infer_shape(self, bboxes_shape):
         cls_name = self.name
         validator.check_integer("bboxes rank", len(bboxes_shape), 2, Rel.EQ, cls_name)
-        validator.check_integer("bboxes.shape[0]", bboxes_shape[0], 0, Rel.GT, cls_name)
+        validator.check_positive_int(bboxes_shape[0], "bboxes.shape[0]", cls_name)
         validator.check_integer("bboxes.shape[1]", bboxes_shape[1], 5, Rel.EQ, cls_name)
         num = bboxes_shape[0]
         return (bboxes_shape, (num,), (num,))
@@ -3267,6 +3272,7 @@ class SquareSumAll(PrimitiveWithInfer):
          >>> input_x2 = Tensor(np.random.randint([3, 2, 5, 7]), mindspore.float32)
          >>> square_sum_all = P.SquareSumAll()
          >>> square_sum_all(input_x1, input_x2)
+         (27, 26)
     """
 
     @prim_attr_register
@@ -3558,7 +3564,7 @@ class IFMR(PrimitiveWithInfer):
         validator.check_value_type("max_percentile", max_percentile, [float], self.name)
         validator.check_value_type("search_range", search_range, [list, tuple], self.name)
         for item in search_range:
-            validator.check_float_positive("item of search_range", item, self.name)
+            validator.check_positive_float(item, "item of search_range", self.name)
         validator.check('search_range[1]', search_range[1], 'search_range[0]', search_range[0], Rel.GE, self.name)
         validator.check_value_type("search_step", search_step, [float], self.name)
         validator.check_value_type("offset_flag", with_offset, [bool], self.name)

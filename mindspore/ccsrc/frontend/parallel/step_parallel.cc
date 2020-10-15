@@ -1287,7 +1287,8 @@ void ApplyParallelOptOnParam(TensorLayout *tensor_layout, const OperatorInfoPtr 
     auto allgather = cnode->input(index)->cast<CNodePtr>();
     auto prim = GetValueNode<PrimitivePtr>(allgather->input(0));
     auto attrs = prim->attrs();
-    attrs["fusion"] = MakeValue(1);
+    // enable fusion flag later when it's supported in backend
+    attrs["fusion"] = MakeValue(0);
     prim->SetAttrs(attrs);
     MS_LOG(INFO) << "Parallel optimizer is applied on " << parameter->ToString();
   } else {
@@ -1895,7 +1896,11 @@ LossNodeInfo FindLossCNode(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(pre_node);
 
   auto pre_cnode = pre_node->cast<CNodePtr>();
-  if (pre_cnode == nullptr) {
+  if (pre_cnode == nullptr || !IsValueNode<Primitive>(pre_cnode->input(0))) {
+    return loss_node_info;
+  }
+  if (!IsValueNode<Primitive>(pre_cnode->input(0))) {
+    MS_LOG(DEBUG) << "pre_cnode:" << pre_cnode->ToString();
     return loss_node_info;
   }
   auto prim = GetValueNode<PrimitivePtr>(pre_cnode->input(0));

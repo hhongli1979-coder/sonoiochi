@@ -43,12 +43,15 @@ class RandomAffineOperation;
 class RandomColorOperation;
 class RandomColorAdjustOperation;
 class RandomCropOperation;
+class RandomCropDecodeResizeOperation;
 class RandomHorizontalFlipOperation;
 class RandomPosterizeOperation;
+class RandomResizedCropOperation;
 class RandomRotationOperation;
 class RandomSharpnessOperation;
 class RandomSolarizeOperation;
 class RandomVerticalFlipOperation;
+class RescaleOperation;
 class ResizeOperation;
 class RgbaToBgrOperation;
 class RgbaToRgbOperation;
@@ -196,6 +199,23 @@ std::shared_ptr<RandomCropOperation> RandomCrop(std::vector<int32_t> size, std::
                                                 bool pad_if_needed = false, std::vector<uint8_t> fill_value = {0, 0, 0},
                                                 BorderType padding_mode = BorderType::kConstant);
 
+/// \brief Function to create a RandomCropDecodeResize TensorOperation.
+/// \notes Equivalent to RandomResizedCrop, but crops before decodes.
+/// \param[in] size - a vector representing the output size of the cropped image.
+///               If size is a single value, a square crop of size (size, size) is returned.
+///               If size has 2 values, it should be (height, width).
+/// \param[in] scale - range [min, max) of respective size of the
+///               original size to be cropped (default=(0.08, 1.0))
+/// \param[in] ratio - range [min, max) of aspect ratio to be
+///               cropped (default=(3. / 4., 4. / 3.))
+/// \param[in] interpolation - an enum for the mode of interpolation
+/// \param[in] The maximum number of attempts to propose a valid crop_area (default=10).
+///               If exceeded, fall back to use center_crop instead.
+/// \return Shared pointer to the current TensorOperation.
+std::shared_ptr<RandomCropDecodeResizeOperation> RandomCropDecodeResize(
+  std::vector<int32_t> size, std::vector<float> scale = {0.08, 1.0}, std::vector<float> ratio = {3. / 4, 4. / 3},
+  InterpolationMode interpolation = InterpolationMode::kLinear, int32_t max_attempts = 10);
+
 /// \brief Function to create a RandomHorizontalFlip TensorOperation.
 /// \notes Tensor operation to perform random horizontal flip.
 /// \param[in] prob - float representing the probability of flip.
@@ -207,6 +227,23 @@ std::shared_ptr<RandomHorizontalFlipOperation> RandomHorizontalFlip(float prob =
 /// \param[in] bit_range - uint8_t vector representing the minimum and maximum bit in range. (Default={4, 8})
 /// \return Shared pointer to the current TensorOperation.
 std::shared_ptr<RandomPosterizeOperation> RandomPosterize(const std::vector<uint8_t> &bit_range = {4, 8});
+
+/// \brief Function to create a RandomResizedCrop TensorOperation.
+/// \notes Crop the input image to a random size and aspect ratio.
+/// \param[in] size A vector representing the output size of the cropped image.
+///     If size is a single value, a square crop of size (size, size) is returned.
+///     If size has 2 values, it should be (height, width).
+/// \param[in] scale Range [min, max) of respective size of the original
+///     size to be cropped (default=(0.08, 1.0))
+/// \param[in] ratio Range [min, max) of aspect ratio to be cropped
+///     (default=(3. / 4., 4. / 3.)).
+/// \param[in] interpolation Image interpolation mode (default=InterpolationMode::kLinear)
+/// \param[in] max_attempts The maximum number of attempts to propose a valid
+///     crop_area (default=10). If exceeded, fall back to use center_crop instead.
+/// \return Shared pointer to the current TensorOperation.
+std::shared_ptr<RandomResizedCropOperation> RandomResizedCrop(
+  std::vector<int32_t> size, std::vector<float> scale = {0.08, 1.0}, std::vector<float> ratio = {3. / 4., 4. / 3.},
+  InterpolationMode interpolation = InterpolationMode::kLinear, int32_t max_attempts = 10);
 
 /// \brief Function to create a RandomRotation TensorOp
 /// \notes Rotates the image according to parameters
@@ -238,6 +275,13 @@ std::shared_ptr<RandomSolarizeOperation> RandomSolarize(std::vector<uint8_t> thr
 /// \param[in] prob - float representing the probability of flip.
 /// \return Shared pointer to the current TensorOperation.
 std::shared_ptr<RandomVerticalFlipOperation> RandomVerticalFlip(float prob = 0.5);
+
+/// \brief Function to create a RescaleOperation TensorOperation.
+/// \notes Tensor operation to rescale the input image.
+/// \param[in] rescale Rescale factor.
+/// \param[in] shift Shift factor.
+/// \return Shared pointer to the current TensorOperation.
+std::shared_ptr<RescaleOperation> Rescale(float rescale, float shift);
 
 /// \brief Function to create a Resize TensorOperation.
 /// \notes Resize the input image to the given size.
@@ -480,6 +524,25 @@ class RandomCropOperation : public TensorOperation {
   BorderType padding_mode_;
 };
 
+class RandomCropDecodeResizeOperation : public TensorOperation {
+ public:
+  RandomCropDecodeResizeOperation(std::vector<int32_t> size, std::vector<float> scale, std::vector<float> ratio,
+                                  InterpolationMode interpolation, int32_t max_attempts);
+
+  ~RandomCropDecodeResizeOperation() = default;
+
+  std::shared_ptr<TensorOp> Build() override;
+
+  bool ValidateParams() override;
+
+ private:
+  std::vector<int32_t> size_;
+  std::vector<float> scale_;
+  std::vector<float> ratio_;
+  InterpolationMode interpolation_;
+  int32_t max_attempts_;
+};
+
 class RandomHorizontalFlipOperation : public TensorOperation {
  public:
   explicit RandomHorizontalFlipOperation(float probability = 0.5);
@@ -506,6 +569,27 @@ class RandomPosterizeOperation : public TensorOperation {
 
  private:
   std::vector<uint8_t> bit_range_;
+};
+
+class RandomResizedCropOperation : public TensorOperation {
+ public:
+  explicit RandomResizedCropOperation(std::vector<int32_t> size, std::vector<float> scale = {0.08, 1.0},
+                                      std::vector<float> ratio = {3. / 4., 4. / 3.},
+                                      InterpolationMode interpolation = InterpolationMode::kNearestNeighbour,
+                                      int32_t max_attempts = 10);
+
+  ~RandomResizedCropOperation() = default;
+
+  std::shared_ptr<TensorOp> Build() override;
+
+  bool ValidateParams() override;
+
+ private:
+  std::vector<int32_t> size_;
+  std::vector<float> scale_;
+  std::vector<float> ratio_;
+  InterpolationMode interpolation_;
+  int32_t max_attempts_;
 };
 
 class RandomRotationOperation : public TensorOperation {
@@ -567,6 +651,21 @@ class RandomVerticalFlipOperation : public TensorOperation {
 
  private:
   float probability_;
+};
+
+class RescaleOperation : public TensorOperation {
+ public:
+  explicit RescaleOperation(float rescale, float shift);
+
+  ~RescaleOperation() = default;
+
+  std::shared_ptr<TensorOp> Build() override;
+
+  bool ValidateParams() override;
+
+ private:
+  float rescale_;
+  float shift_;
 };
 
 class ResizeOperation : public TensorOperation {

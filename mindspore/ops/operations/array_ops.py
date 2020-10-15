@@ -431,7 +431,7 @@ class Reshape(PrimitiveWithInfer):
         return out
 
 
-class Shape(Primitive):
+class Shape(PrimitiveWithInfer):
     """
     Returns the shape of input tensor.
 
@@ -446,11 +446,19 @@ class Shape(Primitive):
         >>> input_tensor = Tensor(np.ones(shape=[3, 2, 1]), mindspore.float32)
         >>> shape = P.Shape()
         >>> output = shape(input_tensor)
+        (3, 2, 1)
     """
 
     @prim_attr_register
     def __init__(self):
         """Initialize Shape"""
+
+    def __infer__(self, x):
+        validator.check_subclass("input_x", x['dtype'], mstype.tensor, self.name)
+        out = {'shape': (),
+               'dtype': mstype.tuple_,
+               'value': tuple(x['shape'])}
+        return out
 
 
 class DynamicShape(Primitive):
@@ -501,6 +509,9 @@ class Squeeze(PrimitiveWithInfer):
         >>> input_tensor = Tensor(np.ones(shape=[3, 2, 1]), mindspore.float32)
         >>> squeeze = P.Squeeze(2)
         >>> output = squeeze(input_tensor)
+        [[1. 1.]
+         [1. 1.]
+         [1. 1.]]
     """
 
     @prim_attr_register
@@ -748,6 +759,10 @@ class Split(PrimitiveWithInfer):
         >>> split = P.Split(1, 2)
         >>> x = Tensor(np.array([[1, 1, 1, 1], [2, 2, 2, 2]]))
         >>> output = split(x)
+        ([[1, 1],
+          [2, 2]],
+         [[1, 1],
+          [2, 2]])
     """
 
     @prim_attr_register
@@ -763,7 +778,7 @@ class Split(PrimitiveWithInfer):
         x_shape = list(x['shape'])
         dim = len(x_shape)
         validator.check_int_range('axis value', self.axis, -dim, dim, Rel.INC_LEFT, self.name)
-        validator.check_integer("output_num", self.output_num, 0, Rel.GT, self.name)
+        validator.check_positive_int(self.output_num, "output_num", self.name)
         output_valid_check = x_shape[self.axis] % self.output_num
         if output_valid_check != 0:
             raise ValueError(f"x_shape[{self.axis}] {x_shape[self.axis]} must be divide exactly by"
@@ -828,7 +843,7 @@ class TruncatedNormal(PrimitiveWithInfer):
         - **shape** (tuple[int]) - The shape of the output tensor, is a tuple of positive integer.
 
     Outputs:
-        Tensor, the dat type of output tensor is the same as attribute `dtype`.
+        Tensor, the data type of output tensor is the same as attribute `dtype`.
 
     Examples:
         >>> shape = (1, 2, 3)
@@ -846,7 +861,7 @@ class TruncatedNormal(PrimitiveWithInfer):
         shape_value = shape['value']
         validator.check_value_type("shape", shape_value, [tuple], self.name)
         for i, value in enumerate(shape_value):
-            validator.check_integer(f'{i}th value of shape', value, 0, Rel.GT, self.name)
+            validator.check_positive_int(value, f'{i}th value of shape', self.name)
         out = {'shape': shape_value,
                'dtype': mstype.tensor_type(self.dtype),
                'value': None}
@@ -2180,13 +2195,13 @@ class StridedSlice(PrimitiveWithInfer):
                  shrink_axis_mask=0):
         """Initialize StrideSlice"""
         self.init_prim_io_names(inputs=['x', 'begin', 'end', 'strides'], outputs=['output'])
-        validator.check_integer('begin_mask', begin_mask, 0, Rel.GE, self.name)
-        validator.check_integer('end_mask', end_mask, 0, Rel.GE, self.name)
-        validator.check_integer('ellipsis_mask', ellipsis_mask, 0, Rel.GE, self.name)
+        validator.check_non_negative_int(begin_mask, 'begin_mask', self.name)
+        validator.check_non_negative_int(end_mask, 'end_mask', self.name)
+        validator.check_non_negative_int(ellipsis_mask, 'ellipsis_mask', self.name)
         if len(tuple(filter(lambda x: x == '1', bin(ellipsis_mask)[-1:1:-1]))) > 1:
             raise ValueError(f"For '{self.name}', only support one ellipsis in the index, but got {end_mask}.")
-        validator.check_integer('new_axis_mask', new_axis_mask, 0, Rel.GE, self.name)
-        validator.check_integer('shrink_axis_mask', shrink_axis_mask, 0, Rel.GE, self.name)
+        validator.check_non_negative_int(new_axis_mask, 'new_axis_mask', self.name)
+        validator.check_non_negative_int(shrink_axis_mask, 'shrink_axis_mask', self.name)
 
     def __infer__(self, x, begin, end, strides):
         begin_v, end_v, strides_v = begin['value'], end['value'], strides['value']
@@ -2451,6 +2466,9 @@ class ScatterNd(PrimitiveWithInfer):
         >>> update = Tensor(np.array([3.2, 1.1]), mindspore.float32)
         >>> shape = (3, 3)
         >>> output = op(indices, update, shape)
+        [[0. 3.2 0.]
+         [0. 1.1 0.]
+         [0. 0. 0. ]]
     """
 
     @prim_attr_register
@@ -2507,7 +2525,7 @@ class ResizeNearestNeighbor(PrimitiveWithInfer):
         validator.check_value_type("align_corners", align_corners, [bool], self.name)
         validator.check_integer("length of size", len(size), 2, Rel.EQ, self.name)
         for i, value in enumerate(size):
-            validator.check_integer(f'{i}th value of size', value, 0, Rel.GE, self.name)
+            validator.check_non_negative_int(value, f'{i}th value of size', self.name)
         self.init_prim_io_names(inputs=['image_in'], outputs=['image_out'])
 
     def infer_shape(self, x):
@@ -2676,6 +2694,8 @@ class ScatterNdUpdate(_ScatterNdOp):
         >>> update = Tensor(np.array([1.0, 2.2]), mindspore.float32)
         >>> op = P.ScatterNdUpdate()
         >>> output = op(input_x, indices, update)
+        [[1. 0.3 3.6]
+         [0.4 2.2 -3.2]]
     """
 
 
@@ -3136,7 +3156,7 @@ class SpaceToBatch(PrimitiveWithInfer):
 
     Args:
         block_size (int): The block size of dividing blocks with value greater than 2.
-        paddings (list): The padding values for H and W dimension, containing 2 subtraction lists.
+        paddings (Union[tuple, list]): The padding values for H and W dimension, containing 2 subtraction lists.
             Each subtraction list contains 2 integer value. All values must be greater than 0.
             paddings[i] specifies the paddings for the spatial dimension i, which corresponds to the
             input dimension i+2. It is required that input_shape[i+2]+paddings[i][0]+paddings[i][1]
@@ -3176,7 +3196,7 @@ class SpaceToBatch(PrimitiveWithInfer):
         self.block_size = block_size
         validator.check('paddings shape', np.array(paddings).shape, '', (2, 2), Rel.EQ, self.name)
         for elem in itertools.chain(*paddings):
-            validator.check_integer('paddings element', elem, 0, Rel.GE, self.name)
+            validator.check_non_negative_int(elem, 'paddings element', self.name)
             validator.check_value_type('paddings element', elem, [int], self.name)
         self.paddings = paddings
 
@@ -3248,7 +3268,7 @@ class BatchToSpace(PrimitiveWithInfer):
         validator.check_value_type('crops type', crops, [list, tuple], self.name)
         validator.check('crops shape', np.array(crops).shape, '', (2, 2))
         for elem in itertools.chain(*crops):
-            validator.check_integer('crops element', elem, 0, Rel.GE, self.name)
+            validator.check_non_negative_int(elem, 'crops element', self.name)
             validator.check_value_type('crops element', elem, [int], self.name)
         self.crops = crops
 
@@ -3284,7 +3304,7 @@ class SpaceToBatchND(PrimitiveWithInfer):
     Args:
         block_shape (Union[list(int), tuple(int)]): The block shape of dividing block with all value greater than 1.
             The length of `block_shape` is M correspoding to the number of spatial dimensions. M must be 2.
-        paddings (list): The padding values for H and W dimension, containing 2 subtraction list.
+        paddings (Union[tuple, list]): The padding values for H and W dimension, containing 2 subtraction list.
             Each contains 2 integer value. All values must be greater than 0.
             `paddings[i]` specifies the paddings for the spatial dimension i,
             which corresponds to the input dimension i+2.
@@ -3333,7 +3353,7 @@ class SpaceToBatchND(PrimitiveWithInfer):
         validator.check('paddings length', len(paddings), '', 2, Rel.EQ, self.name)
         validator.check('paddings shape', np.array(paddings).shape, '', (block_rank, 2), Rel.EQ, self.name)
         for elem in itertools.chain(*paddings):
-            validator.check_integer('paddings element', elem, 0, Rel.GE, self.name)
+            validator.check_non_negative_int(elem, 'paddings element', self.name)
             validator.check_value_type('paddings element', elem, [int], self.name)
         self.paddings = paddings
         block_shape_append = [1] + list(self.block_shape)
@@ -3426,7 +3446,7 @@ class BatchToSpaceND(PrimitiveWithInfer):
         validator.check('crops length', len(crops), '', 2, Rel.EQ, self.name)
         validator.check('crops shape', np.array(crops).shape, '', (block_rank, 2), Rel.EQ, self.name)
         for elem in itertools.chain(*crops):
-            validator.check_integer('crops element', elem, 0, Rel.GE, self.name)
+            validator.check_non_negative_int(elem, 'crops element', self.name)
             validator.check_value_type('crops element', elem, [int], self.name)
         self.crops = crops
         block_shape_append = [1] + list(self.block_shape)
@@ -3508,6 +3528,103 @@ class BroadcastTo(PrimitiveWithInfer):
         validator.check_subclass("input_x", x_dtype, mstype.tensor, self.name)
         return x_dtype
 
+
+class Meshgrid(PrimitiveWithInfer):
+    """
+    Generates coordinate matrices from given coordinate tensors.
+
+    Given N one-dimensional coordinate tensors, returns a list outputs of N N-D
+    coordinate tensors for evaluating expressions on an N-D grid.
+
+
+    Args:
+        indexing (str): Either 'xy' or 'ij'. Default: 'xy'.
+        When the indexing argument is set to 'xy' (the default),
+        the broadcasting instructions for the first two dimensions are swapped.
+
+    Inputs:
+        - **input_x** (Union[tuple, list]) - A Tuple or list of N 1-D Tensor objects.
+          The length of input_x should be greater than 1
+
+    Outputs:
+        Tensors, A Tuple of N N-D Tensor objects.
+
+    Examples:
+        >>> x = np.array([1, 2, 3, 4]).astype(np.int32)
+        >>> y = np.array([5, 6, 7]).astype(np.int32)
+        >>> z = np.array([8, 9, 0, 1, 2]).astype(np.int32)
+        >>> inputs = (x, y, z)
+        >>> meshgrid = P.Meshgrid(indexing="xy")
+        >>> meshgrid(inputs)
+        (Tensor(shape=[3, 4, 6], dtype=UInt32, value=
+         [[[1, 1, 1, 1, 1],
+          [2, 2, 2, 2, 2],
+          [3, 3, 3, 3, 3],
+          [4, 4, 4, 4, 4]],
+         [[1, 1, 1, 1, 1],
+          [2, 2, 2, 2, 2],
+          [3, 3, 3, 3, 3],
+          [4, 4, 4, 4, 4]],
+         [[1, 1, 1, 1, 1],
+          [2, 2, 2, 2, 2],
+          [3, 3, 3, 3, 3],
+          [4, 4, 4, 4, 4]]]),
+         Tensor(shape=[3, 4, 6], dtype=UInt32, value=
+         [[[5, 5, 5, 5, 5],
+          [5, 5, 5, 5, 5],
+          [5, 5, 5, 5, 5],
+          [5, 5, 5, 5, 5]],
+         [[6, 6, 6, 6, 6],
+          [6, 6, 6, 6, 6],
+          [6, 6, 6, 6, 6],
+          [6, 6, 6, 6, 6]],
+         [[7, 7, 7, 7, 7],
+          [7, 7, 7, 7, 7],
+          [7, 7, 7, 7, 7],
+          [7, 7, 7, 7, 7]]]),
+         Tensor(shape=[3, 4, 6], dtype=UInt32, value=
+         [[[8, 9, 0, 1, 2],
+          [8, 9, 0, 1, 2],
+          [8, 9, 0, 1, 2],
+          [8, 9, 0, 1, 2]],
+         [[8, 9, 0, 1, 2],
+          [8, 9, 0, 1, 2],
+          [8, 9, 0, 1, 2],
+          [8, 9, 0, 1, 2]],
+         [[8, 9, 0, 1, 2],
+          [8, 9, 0, 1, 2],
+          [8, 9, 0, 1, 2],
+          [8, 9, 0, 1, 2]]]))
+    """
+
+    @prim_attr_register
+    def __init__(self, indexing="xy"):
+        """Init Meshgrid"""
+        validator.check_value_type("indexing", indexing, (str), self.name)
+        if indexing not in ("xy", "ij"):
+            raise ValueError("indexing parameter must be either 'xy' or 'ij'")
+        self.indexing = indexing
+
+    def infer_shape(self, x_shape):
+        validator.check_value_type("shape", x_shape, [tuple, list], self.name)
+        validator.check_integer("len of input_x", len(x_shape), 2, Rel.GE, self.name)
+        n = len(x_shape)
+        shape_0 = []
+        for s in x_shape:
+            validator.check_integer('each_input_rank', len(s), 1, Rel.EQ, self.name)
+            shape_0.append(s[0])
+        if self.indexing == "xy":
+            shape_0[0], shape_0[1] = shape_0[1], shape_0[0]
+        out_shape = tuple(tuple(shape_0) for _ in range(n))
+        return out_shape
+
+
+    def infer_dtype(self, x_type):
+        validator.check_subclass("input_x[0]", x_type[0], mstype.tensor, self.name)
+        n = len(x_type)
+        for i in range(1, n):
+            validator.check('x_type[%d]' % i, x_type[i], 'base', x_type[0], Rel.EQ, self.name, TypeError)
+        return x_type
 
 class InplaceUpdate(PrimitiveWithInfer):
     r"""

@@ -1001,7 +1001,7 @@ class Conv2D(PrimitiveWithInfer):
             raise ValueError(f"For '{self.name}', padding must be zero when pad_mode is '{pad_mode}'.")
         if self.pad_mode == 'pad':
             for item in pad:
-                validator.check_integer('pad item', item, 0, Rel.GE, self.name)
+                validator.check_non_negative_int(item, 'pad item', self.name)
 
         self.mode = validator.check_integer('mode', mode, 1, Rel.EQ, self.name)
         self.add_prim_attr('data_format', "NCHW")
@@ -1139,7 +1139,7 @@ class DepthwiseConv2dNative(PrimitiveWithInfer):
             raise ValueError(f"For '{self.name}', padding must be zero when pad_mode is '{pad_mode}'.")
         if self.pad_mode == 'pad':
             for item in pad:
-                validator.check_integer('pad item', item, 0, Rel.GE, self.name)
+                validator.check_non_negative_int(item, 'pad item', self.name)
         self.mode = validator.check_integer("mode", mode, 3, Rel.EQ, self.name)
         self.add_prim_attr('data_format', "NCHW")
         self.channel_multiplier = validator.check_positive_int(channel_multiplier, "channel_multiplier", self.name)
@@ -1525,7 +1525,7 @@ class Conv2DBackpropInput(PrimitiveWithInfer):
             raise ValueError(f"For '{self.name}', padding must be zero when pad_mode is '{pad_mode}'.")
         if self.pad_mode == 'pad':
             for item in pad:
-                validator.check_integer('pad item', item, 0, Rel.GE, self.name)
+                validator.check_non_negative_int(item, 'pad item', self.name)
 
         pad_mode = pad_mode.upper()
         self.add_prim_attr('pad_mode', pad_mode)
@@ -1534,7 +1534,7 @@ class Conv2DBackpropInput(PrimitiveWithInfer):
         self.add_prim_attr('data_format', "NCHW")
         if pad_list:
             for x in pad_list:
-                validator.check_integer('element of pad_list', x, 0, Rel.GE, self.name)
+                validator.check_non_negative_int(x, 'element of pad_list', self.name)
             self.pad_list = pad_list
 
     def __infer__(self, doutput, w, x_size):
@@ -2568,7 +2568,7 @@ class OneHot(PrimitiveWithInfer):
         indices_shp = indices['shape']
         validator.check_int_range("axis", self.axis, -1, len(indices_shp), Rel.INC_BOTH, self.name)
         depth_val = depth['value']
-        validator.check_integer("depth", depth_val, 0, Rel.GE, self.name)
+        validator.check_non_negative_int(depth_val, "depth", self.name)
         # create new dimension at end if self.axis is -1
         _ = indices_shp.insert(self.axis, depth_val) if self.axis >= 0 else indices_shp.append(depth_val)
 
@@ -2955,6 +2955,10 @@ class MirrorPad(PrimitiveWithInfer):
         >>> paddings = Tensor([[1,1],[2,2]])
         >>> pad = Net()
         >>> ms_output = pad(Tensor(x), paddings)
+        [[0.5525309 0.49183875 0.99110144 0.49183875 0.5525309 0.49183875 0.99110144]
+         [0.31417271 0.96308136 0.934709 0.96308136 0.31417271 0.96308136 0.934709  ]
+         [0.5525309 0.49183875 0.99110144 0.49183875 0.5525309 0.49183875 0.99110144]
+         [0.31417271 0.96308136 0.934709 0.96308136 0.31417271 0.96308136 0.934709  ]]
     """
 
     @prim_attr_register
@@ -4196,15 +4200,16 @@ class SparseApplyAdagrad(PrimitiveWithInfer):
         >>>     def __init__(self):
         >>>         super(Net, self).__init__()
         >>>         self.sparse_apply_adagrad = P.SparseApplyAdagrad(lr=1e-8)
-        >>>         self.var = Parameter(Tensor(np.ones([3, 3, 3]).astype(np.float32)), name="var")
-        >>>         self.accum = Parameter(Tensor(np.ones([3, 3, 3]).astype(np.float32)), name="accum")
+        >>>         self.var = Parameter(Tensor(np.ones([1, 1, 1]).astype(np.float32)), name="var")
+        >>>         self.accum = Parameter(Tensor(np.ones([1, 1, 1]).astype(np.float32)), name="accum")
         >>>     def construct(self, grad, indices):
         >>>         out = self.sparse_apply_adagrad(self.var, self.accum, grad, indices)
         >>>         return out
         >>> net = Net()
-        >>> grad = Tensor(np.random.rand(3, 3, 3).astype(np.float32))
-        >>> indices = Tensor([0, 1, 2], mstype.int32)
+        >>> grad = Tensor(np.random.rand(1, 1, 1).astype(np.float32))
+        >>> indices = Tensor([0], mstype.int32)
         >>> result = net(grad, indices)
+        ([[[1.0]]], [[[1.0]]])
     """
 
     __mindspore_signature__ = (
@@ -4283,16 +4288,17 @@ class SparseApplyAdagradV2(PrimitiveWithInfer):
         >>>     def __init__(self):
         >>>         super(Net, self).__init__()
         >>>         self.sparse_apply_adagrad_v2 = P.SparseApplyAdagradV2(lr=1e-8, epsilon=1e-6)
-        >>>         self.var = Parameter(Tensor(np.ones([3, 3, 3]).astype(np.float32)), name="var")
-        >>>         self.accum = Parameter(Tensor(np.ones([3, 3, 3]).astype(np.float32)), name="accum")
+        >>>         self.var = Parameter(Tensor(np.ones([1, 1, 1]).astype(np.float32)), name="var")
+        >>>         self.accum = Parameter(Tensor(np.ones([1, 1, 1]).astype(np.float32)), name="accum")
         >>>
         >>>     def construct(self, grad, indices):
         >>>         out = self.sparse_apply_adagrad_v2(self.var, self.accum, grad, indices)
         >>>         return out
         >>> net = Net()
-        >>> grad = Tensor(np.random.rand(3, 3, 3).astype(np.float32))
-        >>> indices = Tensor([0, 1, 2], mstype.int32)
+        >>> grad = Tensor(np.random.rand(1, 1, 1).astype(np.float32))
+        >>> indices = Tensor([0], mstype.int32)
         >>> result = net(grad, indices)
+        ([[[1.0]]], [[[1.67194188]]])
     """
 
     __mindspore_signature__ = (
@@ -5089,18 +5095,19 @@ class SparseApplyFtrl(PrimitiveWithCheck):
         >>>     def __init__(self):
         >>>         super(SparseApplyFtrlNet, self).__init__()
         >>>         self.sparse_apply_ftrl = P.SparseApplyFtrl(lr=0.01, l1=0.0, l2=0.0, lr_power=-0.5)
-        >>>         self.var = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="var")
-        >>>         self.accum = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="accum")
-        >>>         self.linear = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="linear")
+        >>>         self.var = Parameter(Tensor(np.random.rand(1, 1).astype(np.float32)), name="var")
+        >>>         self.accum = Parameter(Tensor(np.random.rand(1, 1).astype(np.float32)), name="accum")
+        >>>         self.linear = Parameter(Tensor(np.random.rand(1, 1).astype(np.float32)), name="linear")
         >>>
         >>>     def construct(self, grad, indices):
         >>>         out = self.sparse_apply_ftrl(self.var, self.accum, self.linear, grad, indices)
         >>>         return out
         >>>
         >>> net = SparseApplyFtrlNet()
-        >>> grad = Tensor(np.random.rand(3, 3).astype(np.float32))
-        >>> indices = Tensor(np.ones([3]), mindspore.int32)
+        >>> grad = Tensor(np.random.rand(1, 1).astype(np.float32))
+        >>> indices = Tensor(np.ones([1]), mindspore.int32)
         >>> output = net(grad, indices)
+        ([[1.02914639e-01]], [[7.60280550e-01]], [[7.64630079e-01]])
     """
 
     __mindspore_signature__ = (
@@ -5551,10 +5558,10 @@ class DynamicRNN(PrimitiveWithInfer):
           The data type must be float16 or float32.
         - **b** (Tensor) - Bias. Tensor of shape (`4 x hidden_size`).
           The data type must be float16 or float32.
-        - **seq_length (Tensor) - The length of each batch. Tensor of shape (`batch_size`).
+        - **seq_length** (Tensor) - The length of each batch. Tensor of shape (`batch_size`).
           Only `None` is currently supported.
-        - **init_h (Tensor) - Hidden state of initial time. Tensor of shape (1, `batch_size`, `hidden_size`).
-        - **init_c (Tensor) - Cell state of initial time. Tensor of shape (1, `batch_size`, `hidden_size`).
+        - **init_h** (Tensor) - Hidden state of initial time. Tensor of shape (1, `batch_size`, `hidden_size`).
+        - **init_c** (Tensor) - Cell state of initial time. Tensor of shape (1, `batch_size`, `hidden_size`).
 
     Outputs:
         - **y** (Tensor) - A Tensor of shape (`num_step`, `batch_size`, `hidden_size`).
@@ -5722,7 +5729,7 @@ class LRN(PrimitiveWithInfer):
         validator.check_value_type("beta", beta, [float], self.name)
         validator.check_value_type("norm_region", norm_region, [str], self.name)
         validator.check_string(norm_region, ['ACROSS_CHANNELS'], 'norm_region', self.name)
-        validator.check_integer("depth_radius", depth_radius, 0, Rel.GE, self.name)
+        validator.check_non_negative_int(depth_radius, "depth_radius", self.name)
 
     def infer_dtype(self, x_dtype):
         validator.check_tensor_type_same({"x": x_dtype}, (mstype.float16, mstype.float32,), self.name)

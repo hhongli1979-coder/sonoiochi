@@ -235,14 +235,16 @@ void PrintTensor(lite::Tensor *tensor, int num, const std::string &out_file) {
   if (tensor->data_c() == nullptr) {
     return;
   }
-  auto runtime = lite::opencl::OpenCLRuntimeWrapper().GetInstance();
+  auto runtime_wrapper = lite::opencl::OpenCLRuntimeWrapper();
+  auto runtime = runtime_wrapper.GetInstance();
   runtime->SyncCommandQueue();
 
   auto allocator = runtime->GetAllocator();
   auto origin_data = tensor->data_c();
-  allocator->MapBuffer(origin_data, CL_MAP_READ, nullptr, true);
+  allocator->MapBuffer(origin_data, CL_MAP_READ | CL_MAP_WRITE, nullptr, true);
   tensor->SetData(origin_data);
 
+  auto Batch = tensor->Batch();
   auto Height = tensor->shape().size() == 4 ? tensor->Height() : 1;
   auto Width = tensor->shape().size() == 4 ? tensor->Width() : 1;
   auto SLICES = UP_DIV(tensor->Channel(), C4NUM);
@@ -250,17 +252,8 @@ void PrintTensor(lite::Tensor *tensor, int num, const std::string &out_file) {
   auto dtype_size = tensor->data_type() == kNumberTypeFloat16 ? sizeof(cl_half4) : sizeof(cl_float4);
   auto row_pitch = (Width * SLICES + alignment - 1) / alignment * alignment * dtype_size;
   auto row_size = Width * SLICES * dtype_size;
-  std::cout << "tensor->GetFormat() =" << tensor->GetFormat() << "\n";
-  std::cout << "Height              =" << Height << "\n";
-  std::cout << "Width               =" << Width << "\n";
-  std::cout << "SLICES              =" << SLICES << "\n";
-  std::cout << "image_alignment     =" << alignment << "\n";
-  std::cout << "dtype_size          =" << dtype_size << "\n";
-  std::cout << "row_pitch           =" << row_pitch << "\n";
-  std::cout << "row_size            =" << row_size << "\n";
-  std::cout << "tensor->Size()      =" << tensor->Size() << "\n";
   std::vector<char> data(tensor->Size());
-  for (int i = 0; i < Height; ++i) {
+  for (int i = 0; i < Batch * Height; ++i) {
     memcpy(static_cast<char *>(data.data()) + i * row_size, static_cast<char *>(origin_data) + i * row_pitch, row_size);
   }
 
@@ -282,5 +275,42 @@ void PrintTensor(lite::Tensor *tensor, int num, const std::string &out_file) {
     Write2File(data.data(), out_file, tensor->Size());
   }
   allocator->UnmapBuffer(origin_data);
+}
+
+std::vector<int> GetNHWCShape(const std::vector<int> &tensor_shape) {
+  int n, h, w, c;
+  n = h = w = c = 1;
+  if (tensor_shape.size() == 1) {
+    c = tensor_shape[0];
+  } else if (tensor_shape.size() == 2) {
+    n = tensor_shape[0];
+    c = tensor_shape[1];
+  } else if (tensor_shape.size() == 3) {
+    n = tensor_shape[0];
+    h = tensor_shape[1];
+    c = tensor_shape[2];
+  } else if (tensor_shape.size() == 4) {
+    n = tensor_shape[0];
+    h = tensor_shape[1];
+    w = tensor_shape[2];
+    c = tensor_shape[3];
+  }
+  return {n, h, w, c};
+}
+
+std::vector<size_t> GetImage2dShapeFromNHWC(const std::vector<int> &tensor_shape, schema::Format format) {
+  if (tensor_shape.size() != 4) {
+    return {1, 1};
+  }
+  size_t image_x, image_y;
+  image_x = image_y = 1;
+  if (format == schema::Format_NHWC4) {
+    image_x = tensor_shape[2] * UP_DIV(tensor_shape[3], C4NUM);
+    image_y = tensor_shape[0] * tensor_shape[1];
+  } else if (format == schema::Format_NC4HW4) {
+    image_x = tensor_shape[2];
+    image_y = tensor_shape[0] * tensor_shape[1] * UP_DIV(tensor_shape[3], C4NUM);
+  }
+  return {image_x, image_y};
 }
 }  // namespace mindspore::kernel

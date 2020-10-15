@@ -92,7 +92,7 @@ rel_strs = {
 }
 
 
-def _check_integer(arg_value, value, rel, arg_name=None, prim_name=None):
+def check_number(arg_value, value, rel, arg_type=int, arg_name=None, prim_name=None):
     """
         Check argument integer.
 
@@ -100,15 +100,33 @@ def _check_integer(arg_value, value, rel, arg_name=None, prim_name=None):
         - number = check_integer(number, 0, Rel.GE, "number", None) # number >= 0
     """
     rel_fn = Rel.get_fns(rel)
-    type_mismatch = not isinstance(arg_value, int) or isinstance(arg_value, bool)
+    type_mismatch = not isinstance(arg_value, arg_type) or isinstance(arg_value, bool)
     type_except = TypeError if type_mismatch else ValueError
     if type_mismatch or not rel_fn(arg_value, value):
         rel_str = Rel.get_strs(rel).format(value)
         arg_name = arg_name if arg_name else "parameter"
         msg_prefix = f'For \'{prim_name}\' the' if prim_name else "The"
-        raise type_except(f'{msg_prefix} `{arg_name}` should be an int and must {rel_str}, but got `{arg_value}`'
+        raise type_except(f'{msg_prefix} `{arg_name}` should be an {arg_type} and must {rel_str}, but got `{arg_value}`'
                           f' with type `{type(arg_value).__name__}`.')
     return arg_value
+
+
+def check_is_number(arg_value, arg_type, arg_name=None, prim_name=None):
+    """
+    Checks input value is float type or not.
+
+    Usage:
+    - number = check_is_number(number, int)
+    - number = check_is_number(number, int, "bias")
+    - number = check_is_number(number, int, "bias", "bias_class")
+    """
+    prim_name = f'in \'{prim_name}\'' if prim_name else ''
+    arg_name = f'\'{prim_name}\'' if arg_name else 'Input value'
+    if isinstance(arg_value, arg_type):
+        if math.isinf(arg_value) or math.isnan(arg_value):
+            raise ValueError(f'{arg_name} {prim_name} must be legal float, but got `{arg_value}`.')
+        return arg_value
+    raise TypeError(f'{arg_name} {prim_name} must be float, but got `{type(arg_value).__name__}`')
 
 
 class Validator:
@@ -141,6 +159,18 @@ class Validator:
         return arg_value
 
     @staticmethod
+    def check_is_int(arg_value, arg_name=None, prim_name=None):
+        """
+        Checks input value is float type or not.
+
+        Usage:
+        - number = check_is_int(number, int)
+        - number = check_is_int(number, int, "bias")
+        - number = check_is_int(number, int, "bias", "bias_class")
+        """
+        check_is_number(arg_value, int, arg_name, prim_name)
+
+    @staticmethod
     def check_positive_int(arg_value, arg_name=None, prim_name=None):
         """
         Check argument is positive integer, which mean arg_value > 0.
@@ -149,7 +179,7 @@ class Validator:
         - number = check_positive_int(number)
         - number = check_positive_int(number, "bias")
         """
-        return _check_integer(arg_value, 0, Rel.GT, arg_name, prim_name)
+        return check_number(arg_value, 0, Rel.GT, int, arg_name, prim_name)
 
     @staticmethod
     def check_negative_int(arg_value, arg_name=None, prim_name=None):
@@ -160,7 +190,7 @@ class Validator:
         - number = check_negative_int(number)
         - number = check_negative_int(number, "bias")
         """
-        return _check_integer(arg_value, 0, Rel.LT, arg_name, prim_name)
+        return check_number(arg_value, 0, Rel.LT, int, arg_name, prim_name)
 
     @staticmethod
     def check_non_positive_int(arg_value, arg_name=None, prim_name=None):
@@ -171,7 +201,7 @@ class Validator:
         - number = check_non_positive_int(number)
         - number = check_non_positive_int(number, "bias")
         """
-        return _check_integer(arg_value, 0, Rel.LE, arg_name, prim_name)
+        return check_number(arg_value, 0, Rel.LE, int, arg_name, prim_name)
 
     @staticmethod
     def check_non_negative_int(arg_value, arg_name=None, prim_name=None):
@@ -182,7 +212,64 @@ class Validator:
         - number = check_non_negative_int(number)
         - number = check_non_negative_int(number, "bias")
         """
-        return _check_integer(arg_value, 0, Rel.GE, arg_name, prim_name)
+        return check_number(arg_value, 0, Rel.GE, int, arg_name, prim_name)
+
+    @staticmethod
+    def check_is_float(arg_value, arg_name=None, prim_name=None):
+        """
+        Checks input value is float type or not.
+
+        Usage:
+        - number = check_is_float(number, int)
+        - number = check_is_float(number, int, "bias")
+        - number = check_is_float(number, int, "bias", "bias_class")
+        """
+        check_is_number(arg_value, float, arg_name, prim_name)
+
+    @staticmethod
+    def check_positive_float(arg_value, arg_name=None, prim_name=None):
+        """
+        Check argument is positive float, which mean arg_value > 0.
+
+        Usage:
+        - number = check_positive_float(number)
+        - number = check_positive_float(number, "bias")
+        - number = check_positive_float(number, "bias", "bias_class")
+        """
+        return check_number(arg_value, 0, Rel.GT, float, arg_name, prim_name)
+
+    @staticmethod
+    def check_negative_float(arg_value, arg_name=None, prim_name=None):
+        """
+        Check argument is negative float, which mean arg_value < 0.
+
+        Usage:
+        - number = check_negative_float(number)
+        - number = check_negative_float(number, "bias")
+        """
+        return check_number(arg_value, 0, Rel.LT, float, arg_name, prim_name)
+
+    @staticmethod
+    def check_non_positive_float(arg_value, arg_name=None, prim_name=None):
+        """
+        Check argument is non-negative float, which mean arg_value <= 0.
+
+        Usage:
+        - number = check_non_positive_float(number)
+        - number = check_non_positive_float(number, "bias")
+        """
+        return check_number(arg_value, 0, Rel.LE, float, arg_name, prim_name)
+
+    @staticmethod
+    def check_non_negative_float(arg_value, arg_name=None, prim_name=None):
+        """
+        Check argument is non-negative float, which mean arg_value >= 0.
+
+        Usage:
+        - number = check_non_negative_float(number)
+        - number = check_non_negative_float(number, "bias")
+        """
+        return check_number(arg_value, 0, Rel.GE, float, arg_name, prim_name)
 
     @staticmethod
     def check_number(arg_name, arg_value, value, rel, prim_name):
@@ -258,16 +345,6 @@ class Validator:
         return padding
 
     @staticmethod
-    def check_float_positive(arg_name, arg_value, prim_name):
-        """Float type judgment."""
-        msg_prefix = f'For \'{prim_name}\' the' if prim_name else "The"
-        if isinstance(arg_value, float):
-            if arg_value > 0:
-                return arg_value
-            raise ValueError(f"{msg_prefix} `{arg_name}` must be positive, but got {arg_value}.")
-        raise TypeError(f"{msg_prefix} `{arg_name}` must be float.")
-
-    @staticmethod
     def check_subclass(arg_name, type_, template_types, prim_name):
         """Checks whether some type is subclass of another type"""
         if not isinstance(template_types, Iterable):
@@ -298,17 +375,14 @@ class Validator:
         """Type checking."""
         def raise_error_msg():
             """func for raising error message when check failed"""
-            type_names = [t.__name__ for t in valid_types]
-            num_types = len(valid_types)
-            raise TypeError(f'The type of `{arg_name}` should be {"one of " if num_types > 1 else ""}'
-                            f'{type_names if num_types > 1 else type_names[0]}, but got {type(arg_value).__name__}.')
+            raise TypeError(f'The type of `{arg_name}` should be in {valid_types}, but got {type(arg_value).__name__}.')
 
         if isinstance(arg_value, type(mstype.tensor)):
             arg_value = arg_value.element_type()
-        # Notice: bool is subclass of int, so `check_type('x', True, [int])` will check fail, and
-        #         `check_type('x', True, [bool, int])` will check pass
         if isinstance(arg_value, bool) and bool not in tuple(valid_types):
             raise_error_msg()
+        if arg_value in valid_types:
+            return arg_value
         if isinstance(arg_value, tuple(valid_types)):
             return arg_value
         raise_error_msg()
@@ -417,16 +491,6 @@ class Validator:
                             f' but got {get_typename(arg_type)}.')
         raise TypeError(f'{msg_prefix} type of `{arg_name}` should be one of {type_names},'
                         f' but got {get_typename(arg_type)}.')
-
-    @staticmethod
-    def check_float_legal_value(arg_name, arg_value, prim_name):
-        """Checks whether a legal value of float type"""
-        msg_prefix = f'For \'{prim_name}\' the' if prim_name else "The"
-        if isinstance(arg_value, float):
-            if math.isinf(arg_value) or math.isnan(arg_value):
-                raise ValueError(f"{msg_prefix} `{arg_name}` must be legal value, but got {arg_value}.")
-            return arg_value
-        raise TypeError(f"{msg_prefix} `{arg_name}` must be float.")
 
     @staticmethod
     def check_reduce_shape(ori_shape, shape, axis, prim_name):
