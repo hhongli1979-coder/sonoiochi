@@ -564,7 +564,7 @@ bool SomasTensorMemAssigner::Assign(const session::KernelGraph *graph) {
   MS_LOG(INFO) << "\nEnd Solving Postprocessing for Ref Node";
 
   // Set mem_offset_ value by solver result
-  mem_offset_ = static_cast<size_t>(somas_solver_->GetMaxOffset());
+  mem_offset_ = static_cast<size_t>(somas_solver_->GetMaxOffset()) + get_next_size_;
   return SUCCESS;
 }
 
