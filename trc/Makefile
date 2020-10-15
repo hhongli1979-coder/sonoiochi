@@ -1,6 +1,6 @@
 APP:=readpb
 
-SRC:=readonnx.cc ../mindspore/lite/tools/converter/parser/onnx/onnx.pb.cc 
+SRC:=readonnx.cc ../mindspore/lite/build/proto/onnx.pb.cc
 OBJ:=$(SRC:.cc=.o)
 
 CFLAGS = -g
