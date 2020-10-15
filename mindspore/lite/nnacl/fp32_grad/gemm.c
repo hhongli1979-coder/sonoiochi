@@ -81,10 +81,10 @@ static void gemm_tn(int M, int N, int K, float alpha, float *mat_a, int lda, flo
       for (j = 0; j < block_c4; j += block_size) {
         float *b = &mat_b[k * ldb + j];
         float *c = &mat_c[i * ldc + j];
-        mat_c[0] += a * mat_b[0];
-        mat_c[1] += a * mat_b[1];
-        mat_c[2] += a * mat_b[2];
-        mat_c[3] += a * mat_b[3];
+        c[0] += a * b[0];
+        c[1] += a * b[1];
+        c[2] += a * b[2];
+        c[3] += a * b[3];
       }
       for (; j < N; ++j) {
         mat_c[i * ldc + j] += a * mat_b[k * ldb + j];
@@ -133,10 +133,11 @@ static void gemm_tt(int M, int N, int K, float alpha, float *mat_a, int lda, flo
         sum3 += alpha * mat_a[i + 3 + (k + 3) * lda] * b[3];
       }
       for (; k < K; ++k) {
-        sum0 += alpha * mat_a[i + k * lda] * mat_b[k + j * ldb];
-        sum1 += alpha * mat_a[i + k * lda] * mat_b[k + j * ldb];
-        sum2 += alpha * mat_a[i + k * lda] * mat_b[k + j * ldb];
-        sum3 += alpha * mat_a[i + k * lda] * mat_b[k + j * ldb];
+        float *b = &mat_b[j * ldb + k];
+        sum0 += alpha * mat_a[i + (k * lda)] * b[0];
+        sum1 += alpha * mat_a[i + 1 + (k * lda)] * b[0];
+        sum2 += alpha * mat_a[i + 2 + (k * lda)] * b[0];
+        sum3 += alpha * mat_a[i + 3 + (k * lda)] * b[0];
       }
       mat_c[i * ldc + j] += sum0;
       mat_c[(i + 1) * ldc + j] += sum1;
@@ -160,6 +161,9 @@ static void gemm_tt(int M, int N, int K, float alpha, float *mat_a, int lda, flo
 // M - number of rows of matrix a
 // N - number of cols of matrix b
 // K - number of cols of matrix a
+// lda - fast dim of matrix a
+// ldb - fast dim of matrix b
+// ldc - fast dim of matrix c
 void gemm(int transpose_a, int transpose_b, int M, int N, int K, float alpha, float *mat_a, int lda, float *mat_b,
           int ldb, float beta, float *mat_c, int ldc) {
   if (beta >= 0.f && beta <= 0.f) {
@@ -182,15 +186,20 @@ void gemm(int transpose_a, int transpose_b, int M, int N, int K, float alpha, fl
     }
   }
 
-  int t;
-  for (t = 0; t < M; ++t) {
-    if (!transpose_a && !transpose_b) {
+  if (!transpose_a && !transpose_b) {
+    for (int t = 0; t < M; ++t) {
       gemm_nn(1, N, K, alpha, mat_a + t * lda, lda, mat_b, ldb, mat_c + t * ldc, ldc);
-    } else if (transpose_a && !transpose_b) {
+    }
+  } else if (transpose_a && !transpose_b) {
+    for (int t = 0; t < M; ++t) {
       gemm_tn(1, N, K, alpha, mat_a + t, lda, mat_b, ldb, mat_c + t * ldc, ldc);
-    } else if (!transpose_a && transpose_b) {
+    }
+  } else if (!transpose_a && transpose_b) {
+    for (int t = 0; t < M; ++t) {
       gemm_nt(1, N, K, alpha, mat_a + t * lda, lda, mat_b, ldb, mat_c + t * ldc, ldc);
-    } else {
+    }
+  } else {
+    for (int t = 0; t < M; ++t) {
       gemm_tt(1, N, K, alpha, mat_a + t, lda, mat_b, ldb, mat_c + t * ldc, ldc);
     }
   }
