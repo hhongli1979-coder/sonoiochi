@@ -14,21 +14,22 @@
  * limitations under the License.
  */
 #include "backend/session/anf_runtime_algorithm.h"
-#include <memory>
+
 #include <algorithm>
 #include <map>
+#include <memory>
 #include <set>
-#include "ir/anf.h"
-#include "ir/func_graph.h"
-#include "base/core_ops.h"
-#include "utils/utils.h"
-#include "runtime/device/kernel_info.h"
-#include "runtime/device/device_address.h"
-#include "backend/optimizer/common/helper.h"
+#include "abstract/param_validator.h"
 #include "backend/kernel_compiler/kernel.h"
 #include "backend/kernel_compiler/kernel_build_info.h"
+#include "backend/optimizer/common/helper.h"
+#include "base/core_ops.h"
 #include "common/trans.h"
-#include "abstract/param_validator.h"
+#include "ir/anf.h"
+#include "ir/func_graph.h"
+#include "runtime/device/device_address.h"
+#include "runtime/device/kernel_info.h"
+#include "utils/utils.h"
 
 namespace mindspore {
 namespace session {
@@ -929,6 +930,11 @@ bool AnfRuntimeAlgorithm::IsGraphKernel(const AnfNodePtr &node) {
   auto func_graph = GetValueNode<FuncGraphPtr>(input);
   MS_EXCEPTION_IF_NULL(func_graph);
   return func_graph->has_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL);
+}
+
+bool AnfRuntimeAlgorithm::IsNodeInGraphKernel(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  return node->func_graph() != nullptr && node->func_graph()->has_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL);
 }
 
 bool AnfRuntimeAlgorithm::IsParameterWeight(const ParameterPtr &node) {
