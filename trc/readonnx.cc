@@ -6,7 +6,7 @@
 #include <list>
 
 // #include "build/mindspore/proto/anf_ir.pb.h"
-#include "tools/converter/parser/onnx/onnx.pb.h"
+#include "build/proto/onnx.pb.h"
 
 using namespace google::protobuf;
 
