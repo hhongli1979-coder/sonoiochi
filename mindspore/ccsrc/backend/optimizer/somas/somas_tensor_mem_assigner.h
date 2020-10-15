@@ -75,7 +75,7 @@ class SomasTensorMemAssigner {
 
  public:
   // Constructors/Destructors
-  SomasTensorMemAssigner() : somas_solver_(nullptr), cannot_reuse_(nullptr), mem_offset_(0) {}
+  SomasTensorMemAssigner() : somas_solver_(nullptr), cannot_reuse_(nullptr), mem_offset_(0), get_next_size_(0) {}
   SomasTensorMemAssigner(const SomasTensorMemAssigner &) = delete;
   SomasTensorMemAssigner &operator=(const SomasTensorMemAssigner &) = delete;
   ~SomasTensorMemAssigner() {}
