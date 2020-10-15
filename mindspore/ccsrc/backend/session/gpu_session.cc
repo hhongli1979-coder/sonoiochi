@@ -254,6 +254,10 @@ GraphId GPUSession::CompileGraphImpl(const AnfNodePtrList &lst, const AnfNodePtr
   StartKernelRT();
   // Assign CUDA streams
   AssignStream(graph);
+  // Update Graph Dynamic Shape Attr.
+  // TODO(WilfChen): check  multi-graph
+  UpdateGraphDynamicShapeAttr(NOT_NULL(graph));
+  graph->UpdateGraphDynamicAttr();
   // Hide NopOp from execution graph
   opt::HideNopNode(graph.get());
   // Build kernel if node is cnode
@@ -264,8 +268,8 @@ GraphId GPUSession::CompileGraphImpl(const AnfNodePtrList &lst, const AnfNodePtr
   graph->set_execution_order(execution_order);
   // Get summary nodes.
   SetSummaryNodes(graph.get());
-  // Remove NopOp from execution graph
-  opt::RemoveNopNode(graph.get());
+  // keep NoOp Node for dynamic shape
+  // opt::RemoveNopNode(graph.get());
   // Set graph manager.
   MS_EXCEPTION_IF_NULL(context_);
   FuncGraphManagerPtr manager = MakeManager({graph});
