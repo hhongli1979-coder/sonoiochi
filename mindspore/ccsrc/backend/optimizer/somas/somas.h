@@ -1,0 +1,96 @@
+/**
+ * Copyright 2020 Huawei Technologies Co., Ltd
+
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+
+ * http://www.apache.org/licenses/LICENSE-2.0
+
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+*/
+
+#ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_H_
+#define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_H_
+
+#include <string>
+#include <algorithm>
+#include <vector>
+#include <chrono>
+#include <unordered_map>
+#include <memory>
+
+#include "backend/optimizer/somas/somas_solver.h"
+#include "backend/optimizer/somas/fast_heuristic.h"
+
+namespace mindspore {
+namespace somas {
+class Solver {
+ public:
+  /// Interface Function: receive parameters, creates the model to solve and then save the result
+  Solver(const std::unordered_map<size_t, SomasSolverTensorDesc *> &tensors, const std::shared_ptr<Array> &constraints)
+      : tensors_(tensors),
+        constraints_(constraints),
+        upperbound_(SIZE_MAX),
+        timing_(0),
+        lifelongmemory_(0),
+        verify_(false),
+        all_(true),
+        best_sol_(0),
+        sort_strategy_(0),
+        branching_strategy_(0),
+        sol_count_(0),
+        algorithm_(0) {}
+  ~Solver() {}
+
+  Status Memory_allocation_solver();
+  Status Verify();
+  bool Verify(const size_t &);
+  Status Verify(unordered_map<size_t, SomasSolverTensorDesc *> *);
+  void VerifySolution(const bool verify) { verify_ = verify; }
+  void SortTensors();
+  void BuildBlocks();
+  void Clean();
+  void SetBestSolution() { RestoreSolution(best_sol_); }
+  void RestoreSolution(uint32_t sol_id);
+  void SetSortingStrategy(uint32_t sort_strategy) { sort_strategy_ = sort_strategy; }
+  void SetOffsetStrategy(uint32_t branching_strategy) { branching_strategy_ = branching_strategy; }
+  void SetAlgorithmStrategy(uint32_t algorithm_strategy) { algorithm_ = algorithm_strategy; }
+  void SetAllStrategies(bool all) { all_ = all; }
+  const size_t &GetUpperbound() const { return upperbound_; }
+
+ private:
+  std::unordered_map<size_t, SomasSolverTensorDesc *> tensors_;
+  vector<BlockTensor> block_tensors_;
+  std::shared_ptr<Array> constraints_;
+  size_t upperbound_;
+  size_t timing_;
+  size_t lifelongmemory_;
+  bool verify_;
+  bool all_;
+  uint32_t best_sol_;
+  uint32_t best_sort_;
+  uint32_t best_branching_;
+  uint32_t sort_strategy_;
+  uint32_t branching_strategy_;
+  uint32_t sol_count_;
+  uint32_t algorithm_;
+
+  size_t FindSolutions();
+  size_t Search(std::shared_ptr<Footprint> &);
+  void AppendLifelongTensors();
+  void Destroy(std::shared_ptr<Footprint> &);
+
+  std::string sorting[5] = {"only sizes      ", "size & smaller index", "size & smaller constr.",
+                            "size & greater index", "size & greater constr."};
+  std::string branching[4] = {"bestfit", "smallest", "largest", "worstfit"};
+  std::string algorithm_type[2] = {"Shared Objects", "Single Object"};
+};
+}  // namespace somas
+}  // namespace mindspore
+
+#endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_H_

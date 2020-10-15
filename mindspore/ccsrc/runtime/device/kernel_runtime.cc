@@ -1,3 +1,4 @@
+
 /**
  * Copyright 2019 Huawei Technologies Co., Ltd
  *
@@ -536,11 +537,22 @@ void KernelRuntime::AssignNodeOutputMem(MemType type, const AnfNodePtr &node, in
     }
   }
 
-  if (type == kReuseDynamicMem) {
+  if (type == kReuseDynamicMem || type == kDynamicSomasReuse) {
     bool not_reuse = KernelMemNotReuse(node);
     if (not_reuse) {
       type = kDynamicMem;
       MS_LOG(INFO) << "Disable Memory Reuse for " << node->fullname_with_scope() << "'s output.";
+    }
+  }
+
+  vector<string> full_name_list = {};
+
+  auto full_name = node->fullname_with_scope();
+  auto iter = std::find(full_name_list.begin(), full_name_list.end(), full_name);
+  if (iter != full_name_list.end()) {
+    if (type == kDynamicSomasReuse) {
+      MS_LOG(INFO) << "Disable mem_reuse for " << node->fullname_with_scope();
+      type = kDynamicMem;
     }
   }
 
@@ -671,8 +683,13 @@ void KernelRuntime::AssignDynamicMemory(session::KernelGraph *graph) {
 
   if (is_enable_mem_reuse) {
     MS_LOG(INFO) << "Memory Reuse is enable...";
+#ifdef MEM_REUSE_DEBUG
     mem_manager_->MallocReusedDynamicMem(graph);
     mem_type = kReuseDynamicMem;
+#else
+    mem_manager_->MallocSomasDynamicMem(graph);
+    mem_type = kDynamicSomasReuse;
+#endif
   } else {
     MS_LOG(INFO) << "Memory Reuse is disable...";
   }

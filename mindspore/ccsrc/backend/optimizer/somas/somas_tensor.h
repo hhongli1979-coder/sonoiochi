@@ -1,0 +1,125 @@
+/**
+ * Copyright 2020 Huawei Technologies Co., Ltd
+
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+
+ * http://www.apache.org/licenses/LICENSE-2.0
+
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+*/
+
+#ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_TENSOR_H_
+#define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_TENSOR_H_
+
+#include <unordered_map>
+#include <vector>
+#include <set>
+#include <memory>
+
+#include "backend/optimizer/somas/somas_solver.h"
+#include "backend/optimizer/somas/somas_stream.h"
+#include "backend/optimizer/somas/somas_node.h"
+
+namespace mindspore {
+namespace somas {
+class SomasNode;
+class SomasStream;
+
+// Lifetime type
+struct Lifetime {
+  size_t start_;
+  size_t end_;
+
+  explicit Lifetime(size_t start = 0, size_t end = 0) : start_(start), end_(end) {}
+};
+using lifetime_t = struct Lifetime;
+
+// Tensor type
+enum TensorType {
+  kCommonOutput,
+  kWorkspace,
+  kAtomicAddrCleanInput,
+  kGetNextOutput,
+  kSummaryInput,
+  kRefNodeInput,
+  kRefNodeOutput,
+  kGap,
+  kUnknown
+};
+
+using SomasNodePtr = std::shared_ptr<SomasNode>;
+using SomasStreamPtr = std::shared_ptr<SomasStream>;
+
+class SomasTensor {
+ public:
+  using SomasTensorPtr = std::shared_ptr<SomasTensor>;
+
+  size_t size_;
+  size_t lifelong_value_;  // 0 -> nothing, 1 -> lifelong_, 2 -> semi_lifelong_start_, 3 -> semi_lifelong_end_
+
+  bool workspace_;
+  bool output_;
+
+  bool ref_overlap_;
+  bool between_streams_;
+  bool gap_;
+
+  lifetime_t lifetime_;
+  TensorType type_;
+
+  size_t offset_;
+  size_t num_constraints_;
+
+  std::set<SomasNodePtr> destinations_;
+  std::set<SomasStreamPtr> destinationStreams_;
+  unordered_map<SomasStreamPtr, size_t> max_destination_id_;
+
+  // Constructors/Destructors
+  explicit SomasTensor(size_t id, SomasNodePtr source_node, SomasStreamPtr source_stream, size_t real_size,
+                       size_t lifelong_value = 0, bool workspace = false, bool output = false);
+  SomasTensor(const SomasTensor &) = delete;
+  SomasTensor &operator=(const SomasTensor &) = delete;
+  ~SomasTensor() {}
+
+  // Accessors
+  const size_t &GetId() { return id_; }
+  SomasNodePtr GetSourceNode() const { return source_node_; }
+  SomasStreamPtr GetSourceStream() const { return source_stream_; }
+  const size_t &GetRealSize() { return real_size_; }
+  const size_t &GetSize() { return size_; }
+  bool IsLifelong() { return lifelong_value_ == 1; }
+  bool IsWorkspace() { return workspace_; }
+  bool IsOutput() { return output_; }
+  size_t GetOffset() { return offset_; }
+  bool IsBetweenStreams() { return between_streams_; }
+  bool IsSemiLifelongStart() { return lifelong_value_ == 2; }
+  bool IsSemiLifelongEnd() { return lifelong_value_ == 3; }
+  bool IsRefOverlap() { return ref_overlap_; }
+  bool IsGap() { return gap_; }
+
+  // Computing functions
+  void SetOffset(size_t start_offset = 0) {
+    if (size_ != 0 && type_ != kGetNextOutput) offset_ = start_offset + solver_tensor_desc_->offset_;
+  }
+  SomasSolverTensorDesc *GetSolverTensorDesc();
+  bool SameDestStreams(SomasTensorPtr);
+  void ComputeMaxDestinationId();
+
+ private:
+  const size_t id_;
+  const SomasNodePtr source_node_;
+  SomasStreamPtr const source_stream_;
+  const size_t real_size_;
+
+  SomasSolverTensorDesc *solver_tensor_desc_;
+};
+}  // namespace somas
+}  // namespace mindspore
+
+#endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_TENSOR_H_

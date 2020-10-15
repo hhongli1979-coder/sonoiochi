@@ -54,6 +54,11 @@ size_t AscendMemoryPool::AllocDeviceMem(size_t size, DeviceMemPtr *addr) {
   if (*addr == nullptr) {
     MS_LOG(EXCEPTION) << "Alloc device memory pool address is nullptr, failed to alloc memory pool resource!";
   }
+
+  auto ret = rtMemset(device_mem_pool_base_ + device_mem_pool_offset_, size, 0, size);
+  if (ret != RT_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "Memset new allocate memory pool page failed.";
+  }
   return size;
 }
 
