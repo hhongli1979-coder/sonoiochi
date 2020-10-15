@@ -29,6 +29,7 @@ from ..cell import Cell
 
 __all__ = ['ImageGradients', 'SSIM', 'MSSSIM', 'PSNR', 'CentralCrop']
 
+
 class ImageGradients(Cell):
     r"""
     Returns two tensors, the first is along the height dimension and the second is along the width dimension.
@@ -52,13 +53,14 @@ class ImageGradients(Cell):
 
     Examples:
         >>> net = nn.ImageGradients()
-        >>> image = Tensor(np.array([[[[1,2],[3,4]]]]), dtype=mstype.int32)
+        >>> image = Tensor(np.array([[[[1,3],[3,4]]]]), dtype=mstype.int32)
         >>> net(image)
         [[[[2,2]
            [0,0]]]]
         [[[[1,0]
            [1,0]]]]
     """
+
     def __init__(self):
         super(ImageGradients, self).__init__()
 
@@ -93,6 +95,7 @@ def _convert_img_dtype_to_float32(img, max_val):
         ret = ret * scale
     return ret
 
+
 @constexpr
 def _get_dtype_max(dtype):
     """get max of the dtype"""
@@ -103,11 +106,13 @@ def _get_dtype_max(dtype):
         dtype_max = 1.0
     return dtype_max
 
+
 @constexpr
 def _check_input_4d(input_shape, param_name, func_name):
     if len(input_shape) != 4:
         raise ValueError(f"{func_name} {param_name} should be 4d, but got shape {input_shape}")
     return True
+
 
 @constexpr
 def _check_input_filter_size(input_shape, param_name, filter_size, func_name):
@@ -115,13 +120,16 @@ def _check_input_filter_size(input_shape, param_name, filter_size, func_name):
     validator.check(param_name + " shape[2]", input_shape[2], "filter_size", filter_size, Rel.GE, func_name)
     validator.check(param_name + " shape[3]", input_shape[3], "filter_size", filter_size, Rel.GE, func_name)
 
+
 @constexpr
 def _check_input_dtype(input_dtype, param_name, allow_dtypes, cls_name):
     validator.check_type_name(param_name, input_dtype, allow_dtypes, cls_name)
 
+
 def _conv2d(in_channels, out_channels, kernel_size, weight, stride=1, padding=0):
     return Conv2d(in_channels, out_channels, kernel_size=kernel_size, stride=stride,
                   weight_init=weight, padding=padding, pad_mode="valid")
+
 
 def _create_window(size, sigma):
     x_data, y_data = np.mgrid[-size // 2 + 1:size // 2 + 1, -size // 2 + 1:size // 2 + 1]
@@ -133,11 +141,13 @@ def _create_window(size, sigma):
     g = np.exp(-(x_data + y_data) / sigma)
     return np.transpose(g / np.sum(g), (2, 3, 0, 1))
 
+
 def _split_img(x):
     _, c, _, _ = F.shape(x)
     img_split = P.Split(1, c)
     output = img_split(x)
     return output, c
+
 
 def _compute_per_channel_loss(c1, c2, img1, img2, conv):
     """computes ssim index between img1 and img2 per single channel"""
@@ -161,6 +171,7 @@ def _compute_per_channel_loss(c1, c2, img1, img2, conv):
     cs = v1 / v2
     return ssim, cs
 
+
 def _compute_multi_channel_loss(c1, c2, img1, img2, conv, concat, mean):
     """computes ssim index between img1 and img2 per color channel"""
     split_img1, c = _split_img(img1)
@@ -178,6 +189,7 @@ def _compute_multi_channel_loss(c1, c2, img1, img2, conv, concat, mean):
     ssim = mean(multi_ssim, (2, 3))
     cs = mean(multi_cs, (2, 3))
     return ssim, cs
+
 
 class SSIM(Cell):
     r"""
@@ -215,6 +227,7 @@ class SSIM(Cell):
         >>> img2 = Tensor(np.random.random((1,3,16,16)))
         >>> ssim = net(img1, img2)
     """
+
     def __init__(self, max_val=1.0, filter_size=11, filter_sigma=1.5, k1=0.01, k2=0.03):
         super(SSIM, self).__init__()
         validator.check_value_type('max_val', max_val, [int, float], self.cls_name)
@@ -248,10 +261,12 @@ class SSIM(Cell):
 
         return loss
 
+
 def _downsample(img1, img2, op):
     a = op(img1)
     b = op(img2)
     return a, b
+
 
 class MSSSIM(Cell):
     r"""
@@ -291,6 +306,7 @@ class MSSSIM(Cell):
         >>> img2 = Tensor(np.random.random((1,3,128,128)))
         >>> msssim = net(img1, img2)
     """
+
     def __init__(self, max_val=1.0, power_factors=(0.0448, 0.2856, 0.3001, 0.2363, 0.1333), filter_size=11,
                  filter_sigma=1.5, k1=0.01, k2=0.03):
         super(MSSSIM, self).__init__()
@@ -349,6 +365,7 @@ class MSSSIM(Cell):
 
         return loss
 
+
 class PSNR(Cell):
     r"""
     Returns Peak Signal-to-Noise Ratio of two image batches.
@@ -380,6 +397,7 @@ class PSNR(Cell):
         >>> psnr = net(img1, img2)
         [7.8297315]
     """
+
     def __init__(self, max_val=1.0):
         super(PSNR, self).__init__()
         validator.check_value_type('max_val', max_val, [int, float], self.cls_name)
@@ -407,6 +425,7 @@ def _raise_dims_rank_error(input_shape, param_name, func_name):
     """raise error if input is not 3d or 4d"""
     raise ValueError(f"{func_name} {param_name} should be 3d or 4d, but got shape {input_shape}")
 
+
 @constexpr
 def _get_bbox(rank, shape, size_h, size_w):
     """get bbox start and size for slice"""
@@ -428,6 +447,7 @@ def _get_bbox(rank, shape, size_h, size_w):
         bbox_size = (n, c, bbox_h_size, bbox_w_size)
 
     return bbox_begin, bbox_size
+
 
 class CentralCrop(Cell):
     """
@@ -451,8 +471,8 @@ class CentralCrop(Cell):
     def __init__(self, central_fraction):
         super(CentralCrop, self).__init__()
         validator.check_value_type("central_fraction", central_fraction, [float], self.cls_name)
-        self.central_fraction = validator.check_number_range('central_fraction', central_fraction,
-                                                             0.0, 1.0, Rel.INC_RIGHT, self.cls_name)
+        self.central_fraction = validator.check_number_range('central_fraction', central_fraction, 0.0, 1.0,
+                                                             Rel.INC_RIGHT, self.cls_name)
         self.slice = P.Slice()
 
     def construct(self, image):
