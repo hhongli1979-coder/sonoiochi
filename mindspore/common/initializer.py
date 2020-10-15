@@ -24,7 +24,7 @@ from mindspore import log as logger
 
 from . import dtype as mstype
 from .tensor import Tensor
-from .seed import get_global_seed
+from .seed import get_global_seed, _get_seed
 from .._c_expression import random_normal
 
 _INITIALIZER_ALIAS = dict()
@@ -404,9 +404,12 @@ class Normal(Initializer):
         self.sigma = sigma
 
     def _initialize(self, arr):
-        seed = np.random.get_state()[1][0]
+        # seed = np.random.get_state()[1][0]
+        seed1, seed2 = _get_seed(op_seed = 0, kernel_name='Normal')
+        print("lilei_seed1: ", seed1)
+        print("lilei_seed2: ", seed2)
         output_tensor = Tensor(np.zeros(arr.shape, dtype=np.float32))
-        random_normal(0, self.sigma, arr.shape, seed, output_tensor)
+        random_normal(0, self.sigma, arr.shape, seed1, seed2,  output_tensor)
         output_data = output_tensor.asnumpy()
         output_data *= self.sigma
         _assignment(arr, output_data)
