@@ -276,7 +276,7 @@ Model *CreateTuning(int feature_dim, int num_classes, int batch_size) {
     auto label = std::make_unique<mindspore::schema::TensorT>();
     label->nodeType = mindspore::schema::NodeType::NodeType_ValueNode;
     label->format = mindspore::schema::Format_NHWC;
-    label->dataType = mindspore::TypeId::kNumberTypeInt32;
+    label->dataType = mindspore::TypeId::kNumberTypeFloat32;
     label->dims = {BATCH_SIZE};
     label->offset = -1;
     label->data.resize(BATCH_SIZE * NUM_CLASSES * sizeof(float));
