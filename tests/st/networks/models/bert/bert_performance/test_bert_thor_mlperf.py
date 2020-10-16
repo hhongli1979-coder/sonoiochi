@@ -18,7 +18,6 @@
 import os
 import time
 from multiprocessing import Process, Queue
-import pytest
 import numpy as np
 import mindspore.dataset as dataset
 import mindspore.common.dtype as mstype
@@ -182,10 +181,6 @@ def train_process_bert_thor(q, device_id, epoch_size, device_num):
     q.put({'loss': loss_list, 'cost': per_step_mseconds})
 
 
-@pytest.mark.level0
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
 def test_bert_thor_mlperf_8p():
     """test bert thor mlperf 8p"""
     q = Queue()
