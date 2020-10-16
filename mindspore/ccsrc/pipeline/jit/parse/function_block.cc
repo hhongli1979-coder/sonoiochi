@@ -40,15 +40,18 @@ void FunctionBlock::AddPrevBlock(const FunctionBlockPtr &block) { prev_blocks_.p
 // write variable records the variable name to corresponding node
 void FunctionBlock::WriteVariable(const std::string &var_name, const AnfNodePtr &node) {
   MS_LOG(DEBUG) << func_graph_->ToString() << " write var " << var_name << " with node " << node->DebugString();
-  vars_[var_name] = node;
+  vars_[var_name] = {node, false};
 }
 
 // read variable from predecessors
 AnfNodePtr FunctionBlock::ReadVariable(const std::string &var) {
   // get var node if it is found
-  if (vars_.count(var)) {
-    AnfNodePtr node = vars_[var];
+  auto found = vars_.find(var);
+  if (found != vars_.end()) {
+    auto &node = found->second.first;
     MS_EXCEPTION_IF_NULL(node);
+    // Mark the variable as used.
+    found->second.second = true;
     auto iter = resolve_to_removable_phis_.find(node);
     if (iter != resolve_to_removable_phis_.end()) {
       return iter->second;
@@ -290,7 +293,7 @@ void FunctionBlock::Jump(const FunctionBlockPtr &target_block, AnfNodePtr node) 
   jumps_[target_block.get()] = jump;
   target_block->AddPrevBlock(shared_from_this());
   func_graph()->set_output(jump);
-  InsertDependItemsBeforeReturn();
+  HandleReturn();
 }
 
 // Perform a conditional jump using switch operation.
@@ -306,9 +309,10 @@ void FunctionBlock::ConditionalJump(AnfNodePtr condNode, const FunctionBlockPtr 
                                    NewValueNode(false_block->func_graph())});
   CNodePtr switch_app_new = func_graph()->NewCNodeInOrder({switch_app});
   func_graph()->set_output(switch_app_new);
-  InsertDependItemsBeforeReturn();
+  HandleReturn();
 }
 
+// Convert 'self.para = x' to 'P.Assign(self.para, x)' and then add it as isolate node.
 void FunctionBlock::SetStateAssgin(const AnfNodePtr &target, const std::string &readid) {
   const std::string primitive_name("assign");
   const std::string module_name("mindspore.ops.functional");
@@ -317,53 +321,31 @@ void FunctionBlock::SetStateAssgin(const AnfNodePtr &target, const std::string &
   auto assign = func_graph()->NewCNodeInOrder({assign_op, target, source});
   WriteVariable(readid, assign);
   MS_LOG(INFO) << "SetState read " << target->DebugString() << ", " << readid;
-  AddAutoDepend(assign);
+  func_graph_->AddIsolateNode(assign);
 }
 
-void FunctionBlock::AddAutoDepend(const AnfNodePtr &target) { auto_depends_.push_back(target); }
-
-void FunctionBlock::InsertDependItemsBeforeReturn() {
-  if (!prev_blocks_.empty()) {
-    for (auto &prev_block : prev_blocks_) {
-      MS_LOG(DEBUG) << "Has prev_block " << prev_block->func_graph()->debug_info().get();
+void FunctionBlock::HandleReturn() {
+  //
+  // Search isolate nodes from variables, for example,
+  // variable 'a' is an isolate node in below code:
+  //
+  //    def construct(self, x, y):
+  //        a = print(x) # isolate node
+  //        return x + y
+  //
+  for (auto &var : vars_) {
+    bool used = var.second.second;
+    if (used) {
+      // Skip used variables.
+      continue;
+    }
+    // For unused variable, if it is CNode, add it as isolate node.
+    auto &node = var.second.first;
+    if (node && node->isa<CNode>()) {
+      func_graph_->AddIsolateNode(node);
     }
   }
-
-  ValueNodePtr make_tuple_op = NewValueNode(prim::kPrimMakeTuple);
-  ValueNodePtr depend_op = NewValueNode(prim::kPrimDepend);
-  ValueNodePtr stop_gradient_op = NewValueNode(prim::kPrimStopGradient);
-
-  if (auto_depends_.size() == 0) {
-    return;
-  }
-  AnfNodePtr state = nullptr;
-  std::vector<AnfNodePtr> vec_states;
-  vec_states.emplace_back(make_tuple_op);
-  for (auto &item : auto_depends_) {
-    MS_LOG(DEBUG) << "auto_depends " << item->ToString();
-    vec_states.emplace_back(item);
-  }
-  // if there are only make_tuple_op and another node in vec_states(the vec_states size is 2)
-  // do not need to make_tuple, just use the node.
-  if (vec_states.size() == 2) {
-    state = vec_states[1];
-  } else {
-    state = func_graph()->NewCNode(vec_states);
-  }
-
-  AnfNodePtr old_ret = nullptr;
-  auto return_node = func_graph()->get_return();
-  if (return_node) {
-    if (return_node->inputs().size() < 1) {
-      MS_LOG(EXCEPTION) << "Length of inputs of output node is less than 2";
-    }
-    old_ret = return_node->input(1);
-  } else {
-    old_ret = NewValueNode(kNone);
-  }
-  AnfNodePtr stopped = func_graph()->NewCNode({stop_gradient_op, state});
-  AnfNodePtr ret = func_graph()->NewCNode({depend_op, old_ret, stopped});
-  func_graph()->set_output(ret, true);
 }
+
 }  // namespace parse
 }  // namespace mindspore
