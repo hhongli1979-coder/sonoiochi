@@ -17,6 +17,7 @@
  */
 
 #include "pipeline/jit/parse/auto_monad.h"
+#include "frontend/operator/ops.h"
 #include "utils/flags.h"
 #include "base/core_ops.h"
 
@@ -131,32 +132,126 @@ static EffectInfo GetEffectInfo(const FuncGraphPtr &func_graph) {
   return info;
 }
 
+// --------------------------------------------------------------------
 // AutoMonadConverter converts side-effect cnodes into monad form.
+// --------------------------------------------------------------------
 class AutoMonadConverter {
  public:
-  AutoMonadConverter(const FuncGraphPtr &func_graph) : func_graph_(func_graph) {}
+  AutoMonadConverter(const FuncGraphPtr &func_graph, bool top = false) : func_graph_(func_graph), top_(top) {}
   ~AutoMonadConverter() = default;
 
   void Run() {
+    // Check all cnodes from order list, if cnode has side effects,
+    // convert it to monad form.
     for (auto &node : func_graph_->order_list()) {
       auto effect_info = GetEffectInfo(node);
       if (effect_info.io || effect_info.memory) {
         Convert(node, effect_info);
       }
     }
+
+    // Insert Depend nodes for states.
+    InsertStateDepends();
+
     // Clean up after conversion finished.
     func_graph_->ClearIsolateNodes();
     func_graph_->ClearOrderList();
   }
 
  private:
-  void Convert(const CNodePtr &cnode, const EffectInfo &effect_info) {
-    std::cout << "Convert mem:" << effect_info.memory << " io:" << effect_info.io << " " << cnode->DebugString()
-              << std::endl;
+  // Convert single cnode.
+  void Convert(const CNodePtr &cnode, const EffectInfo &info) {
+    // Convert for memory side effects.
+    if (info.memory) {
+      auto &u = GetUniverse();
+      cnode->add_input(u);
+      u_ = UpdateState(u, cnode);
+    }
+
+    // Convert for IO side effects.
+    if (info.io) {
+      auto &io = GetIoState();
+      cnode->add_input(io);
+      io_ = UpdateState(io, cnode);
+    }
+  }
+
+  void InsertStateDepends() {
+    if (u_) {
+      InsertStateDepend(u_, true);
+    }
+    if (io_) {
+      // No gradient need for IO functions.
+      InsertStateDepend(io_, false);
+    }
+  }
+
+  void InsertStateDepend(const AnfNodePtr &state, bool need_gradient) {
+    auto return_node = GetReturnValueNode();
+    auto depend = NewValueNode(prim::kPrimDepend);
+    if (need_gradient) {
+      auto output = func_graph_->NewCNode({depend, return_node, state});
+      func_graph_->set_output(output, true);
+    } else {
+      auto stop_gradient = NewValueNode(prim::kPrimStopGradient);
+      auto stop_node = func_graph_->NewCNode({stop_gradient, state});
+      auto output = func_graph_->NewCNode({depend, return_node, stop_node});
+      func_graph_->set_output(output, true);
+    }
+  }
+
+  AnfNodePtr GetReturnValueNode() {
+    auto return_node = func_graph_->get_return();
+    if (return_node && return_node->inputs().size() > 1) {
+      return return_node->input(1);
+    }
+    return NewValueNode(kNone);
+  }
+
+  AnfNodePtr UpdateState(const AnfNodePtr &state, const CNodePtr &cnode) {
+    auto update_state = NewValueNode(prim::kPrimUpdateState);
+    return func_graph_->NewCNode({update_state, state, cnode});
+  }
+
+  AnfNodePtr &GetUniverse() {
+    if (u_ == nullptr) {
+      if (top_) {
+        u_ = NewValueNode("u");  // TODO: NewStateNode
+      } else {
+        u_ = AddParameter("u");
+      }
+    }
+    return u_;
+  }
+
+  AnfNodePtr &GetIoState() {
+    if (io_ == nullptr) {
+      if (top_) {
+        io_ = NewValueNode("io");  // TODO: NewStateNode
+      } else {
+        io_ = AddParameter("io");
+      }
+    }
+    return io_;
+  }
+
+  ParameterPtr AddParameter(const std::string &name) {
+    auto para = std::make_shared<Parameter>(func_graph_);
+    MS_EXCEPTION_IF_NULL(para);
+    para->set_name(name);
+    para->debug_info()->set_name(name);
+    func_graph_->add_parameter(para);
+    return para;
   }
 
   // The func graph to be converted.
   const FuncGraphPtr &func_graph_;
+
+  // True if this is the top graph.
+  const bool top_;
+
+  AnfNodePtr u_;
+  AnfNodePtr io_;
 };
 
 // Entry point of the auto-monad pharse,
@@ -164,8 +259,8 @@ class AutoMonadConverter {
 bool AutoMonad(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
 
-  // Execute auto-monad conversion on all graphs.
-  AutoMonadConverter converter(func_graph);
+  // Execute auto-monad conversion on top graph.
+  AutoMonadConverter converter(func_graph, true);
   converter.Run();
   // Convert used sub-graphs.
   for (auto fg : func_graph->func_graphs_used_total()) {
