@@ -287,6 +287,7 @@ __all__ = [
     'MakeRefKey',
     'Partial',
     'Depend',
+    'UpdateState',
     'identity',
     'AvgPool',
     # Back Primitive
