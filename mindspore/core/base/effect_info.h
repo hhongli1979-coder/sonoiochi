@@ -17,46 +17,33 @@
 #ifndef MINDSPORE_CORE_EFFECT_INFO_H_
 #define MINDSPORE_CORE_EFFECT_INFO_H_
 
-#include <memory>
-
 namespace mindspore {
 
 struct EffectInfo {
-  bool detected = false;  // effect info is detected.
-  bool memory = false;    // memory side effects, e.g., access global variable.
-  bool io = false;        // IO side effects, e.g., print message.
+  enum State : unsigned char {
+    kUnknown = 0,
+    kDetecting = 1,
+    kDetected = 2,
+  };
+  State state = kUnknown;  // effect info state.
+  bool memory = false;     // memory side effects, e.g., access global variable.
+  bool io = false;         // IO side effects, e.g., print message.
 };
 
 // EffectInfoHolder as base class for effect info holders, such as CNode, FuncGraph, etc.
 class EffectInfoHolder {
  public:
-  EffectInfoHolder() = default;
-  virtual ~EffectInfoHolder() = default;
-
-  // We don't copy effect_info.
-  EffectInfoHolder(EffectInfoHolder &other) {}
-  EffectInfoHolder &operator=(EffectInfoHolder &other) { return *this; }
-
-  EffectInfoHolder(EffectInfoHolder &&other) = default;
-  EffectInfoHolder &operator=(EffectInfoHolder &&other) = default;
-
-  // Gets effect info, return null if effect info not set.
-  const std::unique_ptr<EffectInfo> &GetEffectInfo() const { return effect_info_; }
+  // Gets effect info.
+  const EffectInfo &GetEffectInfo() const { return effect_info_; }
 
   // Set effect info.
-  void SetEffectInfo(const EffectInfo &info) {
-    if (effect_info_ == nullptr) {
-      effect_info_ = std::make_unique<EffectInfo>(info);
-      return;
-    }
-    *effect_info_ = info;
-  }
+  void SetEffectInfo(const EffectInfo &info) { effect_info_ = info; }
 
   // Unset effect info.
-  void UnsetEffectInfo() { effect_info_ = nullptr; }
+  void UnsetEffectInfo() { effect_info_ = {EffectInfo::kUnknown, false, false}; }
 
  protected:
-  std::unique_ptr<EffectInfo> effect_info_;
+  EffectInfo effect_info_;
 };
 
 }  // namespace mindspore
