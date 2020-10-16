@@ -476,6 +476,24 @@ class Depend(Primitive):
     def __call__(self, value, expr):
         return value
 
+class UpdateState(Primitive):
+    """
+    UpdateState is used for update side-effect state.
+
+    Inputs:
+        - **value** (State) - the state value to return for depend operator.
+        - **expr** (Expression) - the expression to execute with no outputs.
+
+    Outputs:
+        State, the new state value.
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        pass
+
+    def __call__(self, state, expr):
+        return state
 
 class CheckBprop(PrimitiveWithInfer):
     """
