@@ -99,6 +99,7 @@ class SomasTensorMemAssigner {
   uint8_t *GetNodeWorkSpacePtr(const AnfNodePtr &node, size_t index) const;
   void InitBasicInfo(const session::KernelGraph *graph);
   void GetNextOutputProcess(const session::KernelGraph *graph);
+  void SemiReuseOutputProcess(const session::KernelGraph *graph);
   void SummaryInputProcess(const session::KernelGraph *graph);
   void RefNodeProcess(const session::KernelGraph *graph);
   void UnReuseNodeProcess(const session::KernelGraph *graph);

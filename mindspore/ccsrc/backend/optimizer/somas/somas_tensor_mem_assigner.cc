@@ -40,6 +40,7 @@ bool SomasTensorMemAssigner::GetSomasTensorsFromGraph(const session::KernelGraph
   MS_EXCEPTION_IF_NULL(graph);
   InitBasicInfo(graph);
   GetNextOutputProcess(graph);
+  SemiReuseOutputProcess(graph);
   SummaryInputProcess(graph);
   RefNodeProcess(graph);
   UnReuseNodeProcess(graph);
@@ -293,6 +294,33 @@ void SomasTensorMemAssigner::GetNextOutputProcess(const session::KernelGraph *gr
   if (save_graphs_) {
     std::string file_path =
       save_graphs_path_ + "/" + "somas_getnext_process_" + std::to_string(graph->graph_id()) + ".ir";
+    DumpSomasBasicIR(file_path);
+  }
+}
+
+void SomasTensorMemAssigner::SemiReuseOutputProcess(const session::KernelGraph *graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  auto kernel_cnodes = graph->execution_order();
+  size_t total_size = 0;
+  for (auto &kernel : kernel_cnodes) {
+    if (AnfAlgo::GetCNodeName(kernel) != kTransDataOpName) {
+      continue;
+    }
+    auto iter = nodes_map_.find(kernel.get());
+    if (iter != nodes_map_.end()) {
+      auto semi_reuse_output_tensors = iter->second->output_tensors;
+      for (auto &tensor : semi_reuse_output_tensors) {
+        total_size += tensor->GetSize();
+        tensor->lifelong_value_ = 2;
+      }
+    }
+  }
+
+  MS_LOG(INFO) << "Semi-reusable output total size: " << total_size;
+
+  if (save_graphs_) {
+    std::string file_path =
+      save_graphs_path_ + "/" + "somas_semi_reuse_process_" + std::to_string(graph->graph_id()) + ".ir";
     DumpSomasBasicIR(file_path);
   }
 }
