@@ -28,17 +28,20 @@ static EffectInfo GetEffectInfo(const FuncGraphPtr &func_graph);
 
 // Gets primitive from the given cnode, return nullptr if cnode.inputs[0] is not a primitive.
 static PrimitivePtr GetPrimitive(const CNodePtr &cnode) {
-  PrimitivePtr prim = nullptr;
-  if (cnode != nullptr && !cnode->inputs().empty()) {
-    prim = GetValueNode<PrimitivePtr>(cnode->input(0));
-  }
-  if (prim != nullptr && prim->isa<mindspore::prim::DoSignaturePrimitive>()) {
-    auto do_sig = prim->cast<mindspore::prim::DoSignaturePrimitivePtr>();
-    auto prim_val = do_sig->function();
-    if (prim_val != nullptr && prim_val->isa<Primitive>()) {
-      return prim_val->cast<PrimitivePtr>();
-    }
+  if (cnode == nullptr || cnode->inputs().empty()) {
     return nullptr;
+  }
+  PrimitivePtr prim = GetValueNode<PrimitivePtr>(cnode->input(0));
+  if (prim == nullptr) {
+    return nullptr;
+  }
+  auto do_sig = prim->cast<mindspore::prim::DoSignaturePrimitivePtr>();
+  if (do_sig) {
+    auto val = do_sig->function();
+    if (val == nullptr) {
+      return nullptr;
+    }
+    return val->cast<PrimitivePtr>();
   }
   return prim;
 }
@@ -65,36 +68,37 @@ static FuncGraphPtr GetFuncGraph(const CNodePtr &cnode) {
   return nullptr;
 }
 
-// Detect effect info by DFS search.
+// Detect effect info by depth first search.
 static EffectInfo DetectEffectInfo(const CNodePtr &cnode) {
+  // For primitive, get effect info from its attribute.
   auto prim = GetPrimitive(cnode);
   if (prim) {
-    // For primitive, get effect info from its attribute.
     bool effect_io = GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_IO);
     bool effect_mem = GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_MEM);
-    return {.detected = true, .memory = effect_mem, .io = effect_io};
+    return {EffectInfo::kDetected, .memory = effect_mem, .io = effect_io};
   }
 
+  // For func graph, detect effect info by its children cnodes.
   auto func_graph = GetFuncGraph(cnode);
   if (func_graph) {
     return GetEffectInfo(func_graph);
   }
 
   // TODO: other input[0], e.g. CNode, Parameter
-  return {true, false, false};
+  return {EffectInfo::kDetected, false, false};
 }
 
 // Gets EffectInfo for CNode.
 static EffectInfo GetEffectInfo(const CNodePtr &cnode) {
   auto &effect_info = cnode->GetEffectInfo();
-  if (effect_info != nullptr) {
-    // Effect info already detected, return it.
-    return *effect_info;
+  if (effect_info.state != EffectInfo::kUnknown) {
+    // Effect info already set, return it.
+    return effect_info;
   }
 
-  // Detect effect for the cnode, recusively if need.
+  // Detect effect info for the cnode.
   EffectInfo info = DetectEffectInfo(cnode);
-  if (info.detected) {
+  if (effect_info.state == EffectInfo::kDetected) {
     // Save detected info into cnode.
     cnode->SetEffectInfo(info);
   }
@@ -104,25 +108,25 @@ static EffectInfo GetEffectInfo(const CNodePtr &cnode) {
 // Gets EffectInfo for func graph.
 static EffectInfo GetEffectInfo(const FuncGraphPtr &func_graph) {
   auto &effect_info = func_graph->GetEffectInfo();
-  if (effect_info != nullptr) {
+  if (effect_info.state != EffectInfo::kUnknown) {
     // Effect info already set, return it.
-    return *effect_info;
+    return effect_info;
   }
 
-  // To handle recusive graph call, we save effect info
-  // with 'detected == false' before search.
-  EffectInfo info{false, false, false};
+  // To handle recusive graph call, we set effect info
+  // to 'kDetecting' state before search.
+  EffectInfo info{EffectInfo::kDetecting, false, false};
   func_graph->SetEffectInfo(info);
   for (auto &cnode : func_graph->order_list()) {
     auto cnode_effect = GetEffectInfo(cnode);
-    // Skip nodes with 'detected == false'.
-    if (cnode_effect.detected) {
+    // Check detected nodes, skip not detected ones.
+    if (cnode_effect.state == EffectInfo::kDetected) {
       info.io = info.io || cnode_effect.io;
       info.memory = info.memory || cnode_effect.memory;
     }
   }
   // Update effect into for the func graph.
-  info.detected = true;
+  info.state = EffectInfo::kDetected;
   func_graph->SetEffectInfo(info);
   return info;
 }
