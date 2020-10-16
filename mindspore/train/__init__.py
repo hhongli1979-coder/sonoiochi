@@ -20,5 +20,7 @@ Helper functions in train piplines.
 from .model import Model
 from .dataset_helper import DatasetHelper, connect_network_with_dataset
 from . import amp
+from .serialization import _set_pb_env
 
+_set_pb_env()
 __all__ = ["Model", "DatasetHelper", "amp", "connect_network_with_dataset"]
