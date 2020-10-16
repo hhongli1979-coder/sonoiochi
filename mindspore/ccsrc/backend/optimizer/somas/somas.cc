@@ -45,7 +45,7 @@ Status Solver::Memory_allocation_solver() {
     size_t worst = 0;
     BuildBlocks();
     Clean();
-    MS_LOG(INFO) << "\n\033[1;38mtime\tSol#\tResult\t\t\t\tAlgorithm\tSorting Strategy\tOffset Strategy\033[0m";
+    MS_LOG(INFO) << "time\tSol#\tResult\t\t\t\tAlgorithm\tSorting Strategy\tOffset Strategy";
     const size_t number_algorithms = 2;
     for (algorithm_ = 0; algorithm_ < number_algorithms; algorithm_++) {
       const size_t number_sort_strategies = 6;
@@ -84,19 +84,18 @@ Status Solver::Memory_allocation_solver() {
     size_t total_time = std::chrono::duration_cast<std::chrono::milliseconds>((end - start)).count();
     const double giga = 1024. * 1024. * 1024.;
     const double cent = 100.;
-    MS_LOG(INFO) << "\033[1;38mSOMAS SOLVER RESUME:\033[0m";
-    MS_LOG(INFO) << "\033[1;38mBest Solution\033[0m:[" << 1 + best_sol << "/" << sol_count_ << "] ";
-    MS_LOG(INFO) << "\033[1;38mBest result\033[0m:" << best << " Bytes " << (best) / (giga) << " GB ("
+    MS_LOG(INFO) << "SOMAS SOLVER RESUME:";
+    MS_LOG(INFO) << "Best Solution:[" << 1 + best_sol << "/" << sol_count_ << "] ";
+    MS_LOG(INFO) << "Best result:" << best << " Bytes " << (best) / (giga) << " GB ("
                  << (best - lifelongmemory_) / (giga) << " GB + " << lifelongmemory_ / (giga)
                  << " GB from lifelong tensors)";
 
-    MS_LOG(INFO) << "\033[1;38mBest timing\033[0m:" << best_timing << " ms";
-    MS_LOG(INFO) << "\033[1;38mBest algorithm\033[0m: " << algorithm_type[best_algorithm].c_str();
-    MS_LOG(INFO) << "\033[1;38mBest sorting strategy\033[0m: " << sorting[best_sorting].c_str();
-    MS_LOG(INFO) << "\033[1;38mBest offset strategy\033[0m: " << branching[best_branching].c_str();
-    MS_LOG(INFO) << "\033[1;38mTime elapsed\033[0m: " << total_time << " ms";
-    MS_LOG(INFO) << "\033[1;38mspread:\033[0m" << static_cast<double>((worst - best) / static_cast<double>(best * cent))
-                 << " %%";
+    MS_LOG(INFO) << "Best timing:" << best_timing << " ms";
+    MS_LOG(INFO) << "Best algorithm: " << algorithm_type[best_algorithm].c_str();
+    MS_LOG(INFO) << "Best sorting strategy: " << sorting[best_sorting].c_str();
+    MS_LOG(INFO) << "Best offset strategy: " << branching[best_branching].c_str();
+    MS_LOG(INFO) << "Time elapsed: " << total_time << " ms";
+    MS_LOG(INFO) << "Spread:" << static_cast<double>((worst - best) / static_cast<double>(best * cent)) << " %%";
     best_sol_ = best_sol;
     SetBestSolution();
   } else {
@@ -117,12 +116,12 @@ Status Solver::Verify() {
     MS_LOG(INFO) << "Verifying solution..";
 
     if (!Verify(upperbound_)) {
-      MS_LOG(WARNING) << "\033[1;31mSolver Allocation Memory Check FAILS\033[0m";
+      MS_LOG(WARNING) << "Solver Allocation Memory Check FAILS";
       retval = FAILED;
     } else {
       const double giga = 1024. * 1024. * 1024.;
-      MS_LOG(INFO) << "\033[1;32mSolver Allocation Memory Check SUCCESS !!\033[0m";
-      MS_LOG(INFO) << "\033[1;32mResult: " << upperbound_ << " (" << (upperbound_) / (giga) << " GB)\033[0m";
+      MS_LOG(INFO) << "Solver Allocation Memory Check SUCCESS !!";
+      MS_LOG(INFO) << "Result: " << upperbound_ << " (" << (upperbound_) / (giga) << " GB)";
       retval = SUCCESS;
     }
   }
@@ -338,7 +337,7 @@ size_t Solver::Search(std::shared_ptr<Footprint> &pFootprint) {
     timing_ = std::chrono::duration_cast<std::chrono::milliseconds>((end - start)).count();
     if (all_) {
       const double giga = 1073741824.;
-      MS_LOG(INFO) << timing_ << " ms\t" << sol_count_ + 1 << "/40\t" << retval << " Bytes (" << retval / giga
+      MS_LOG(INFO) << timing_ << " ms\t" << sol_count_ + 1 << "/48\t" << retval << " Bytes (" << retval / giga
                    << " GB)\t" << algorithm_type[algorithm_].c_str() << "\t" << sorting[sort_strategy_].c_str() << "\t"
                    << branching[branching_strategy_].c_str();
     }

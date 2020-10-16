@@ -26,10 +26,18 @@
 namespace mindspore {
 namespace somas {
 // offset picking heuristics
-bool SmallestFit(const pair<size_t, size_t> &a, const pair<size_t, size_t> &b) { return a.first < b.first; }
-bool LargestFit(const pair<size_t, size_t> &a, const pair<size_t, size_t> &b) { return a.first > b.first; }
-bool BestFit(const pair<size_t, size_t> &a, const pair<size_t, size_t> &b) { return a.second < b.second; }
-bool WorstFit(const pair<size_t, size_t> &a, const pair<size_t, size_t> &b) { return a.second > b.second; }
+bool SmallestFit(const pair<size_t, size_t> &a, const pair<size_t, size_t> &b) {
+  return a.first < b.first || (a.first == b.first && a.second < b.second);
+}
+bool LargestFit(const pair<size_t, size_t> &a, const pair<size_t, size_t> &b) {
+  return a.first > b.first || (a.first == b.first && a.second < b.second);
+}
+bool BestFit(const pair<size_t, size_t> &a, const pair<size_t, size_t> &b) {
+  return a.second < b.second || (a.second == b.second && a.first < b.first);
+}
+bool WorstFit(const pair<size_t, size_t> &a, const pair<size_t, size_t> &b) {
+  return a.second > b.second || (a.second == b.second && a.first < b.first);
+}
 size_t SharedObjects(Footprint *p) { return p->Next()->getOffset(); }
 size_t SingleObject(Footprint *p) { return SIZE_MAX; }
 const size_t fittings_number = 4;
@@ -88,7 +96,8 @@ bool Footprint::findFirst(stack<Interval> *merged, const BlockTensor &block, siz
   return bfound;
 }
 void Footprint::Merge(vector<Interval> *interval_v, stack<Interval> *s) {
-  sort((*interval_v).begin(), (*interval_v).end(), [](Interval &i1, Interval &i2) { return (i1.lb() < i2.lb()); });
+  sort((*interval_v).begin(), (*interval_v).end(),
+       [](Interval &i1, Interval &i2) { return (i1.lb() < i2.lb()) || (i1.lb() == i2.lb() && i1.ub() < i2.ub()); });
   (*s).push((*interval_v)[0]);
 
   for (size_t i = 1; i < (*interval_v).size(); i++) {
