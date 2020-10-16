@@ -349,9 +349,9 @@ FunctionBlockPtr Parser::ParseStatements(FunctionBlockPtr fn_block, const py::ob
     TraceManager::DebugTrace(GetLocation(node));
     fn_block = ParseStatement(fn_block, node);
     TraceManager::EndTrace();
-    // insert appropriate depended items for the function block if it has a return node
     if (fn_block->func_graph()->get_return() != nullptr) {
-      fn_block->InsertDependItemsBeforeReturn();
+      // Handle return for the function block if it has a return node.
+      fn_block->HandleReturn();
       // Skip statements after 'return' (or 'break', 'continue').
       break;
     }
