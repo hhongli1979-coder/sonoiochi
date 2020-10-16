@@ -41,11 +41,6 @@ void AscendMemoryManager::MallocDeviceMemory() {
     }
   }
 
-  ret = rtMemset(device_mem_base_, device_mem_size_, 0, device_mem_size_);
-  if (ret != RT_ERROR_NONE) {
-    MS_LOG(EXCEPTION) << "Memset new allocate dynamic memory failed.";
-  }
-
   AscendMemoryPool::GetInstance().Init(device_mem_base_, device_mem_size_, dynamic_mem_offset_);
 }
 
@@ -137,11 +132,6 @@ uint8_t *AscendMemoryManager::MallocDynamicMem(size_t size, bool communication_m
   total_dynamic_size_ += align_size;
   dynamic_mem_offset_ = new_offset;
   AscendMemoryPool::GetInstance().set_graph_dynamic_mem_offset(dynamic_mem_offset_);
-  auto ret = rtMemset(device_mem_base_ + offset, align_size, 0, align_size);
-  if (ret != RT_ERROR_NONE) {
-    MS_LOG(EXCEPTION) << "Memset new allocate dynamic memory failed.";
-  }
-
   if (communication_mem) {
     // create protect area [kMemAlignSize -- data -- kMemAlignSize]
     return device_mem_base_ + offset + kMemAlignSize;
