@@ -37,7 +37,7 @@ Status Solver::Memory_allocation_solver() {
   Status retval = SUCCESS;
   size_t best = SIZE_MAX;
   size_t best_timing = SIZE_MAX;
-  if (all_) {  // loop over 40 heuristics
+  if (all_) {  // loop over all heuristics
     uint32_t best_branching = 0;
     uint32_t best_sorting = 0;
     uint32_t best_algorithm = 0;
@@ -48,7 +48,7 @@ Status Solver::Memory_allocation_solver() {
     MS_LOG(INFO) << "\n\033[1;38mtime\tSol#\tResult\t\t\t\tAlgorithm\tSorting Strategy\tOffset Strategy\033[0m";
     const size_t number_algorithms = 2;
     for (algorithm_ = 0; algorithm_ < number_algorithms; algorithm_++) {
-      const size_t number_sort_strategies = 5;
+      const size_t number_sort_strategies = 6;
       for (sort_strategy_ = 0; sort_strategy_ < number_sort_strategies; sort_strategy_++) {
         SortTensors();
         const size_t number_branching_strategies = 4;
@@ -257,36 +257,53 @@ void Solver::Clean() {
 void Solver::SortTensors() {  // need to sort the tensors for Fast Heuristic
   MS_LOG(DEBUG) << "Sorting Blocks of tensor, strategy: " << sorting[sort_strategy_].c_str();
   switch (sort_strategy_) {
-    case 0: {  // sizes
-      sort(block_tensors_.begin(), block_tensors_.end(),
-           [](const BlockTensor &t1, const BlockTensor &t2) { return t1.m_size > t2.m_size; });
-      break;
-    }
-    case 1: {  // sizes and smaller index
+    case 0: {  // size(>), index(<)
       sort(block_tensors_.begin(), block_tensors_.end(), [](const BlockTensor &t1, const BlockTensor &t2) {
         return t1.m_size > t2.m_size ||
                (t1.m_size == t2.m_size && t1.m_pStartTensor->index_ < t2.m_pStartTensor->index_);
       });
       break;
     }
-    case 2: {  // sizes and smaller constraints
-      sort(block_tensors_.begin(), block_tensors_.end(), [](const BlockTensor &t1, const BlockTensor &t2) {
-        return t1.m_size > t2.m_size ||
-               (t1.m_size == t2.m_size && t1.m_pStartTensor->constraints_ < t2.m_pStartTensor->constraints_);
-      });
-      break;
-    }
-    case 3: {  // sizes and greater index
+    case 1: {  // size(>), index(>)
       sort(block_tensors_.begin(), block_tensors_.end(), [](const BlockTensor &t1, const BlockTensor &t2) {
         return t1.m_size > t2.m_size ||
                (t1.m_size == t2.m_size && t1.m_pStartTensor->index_ > t2.m_pStartTensor->index_);
       });
       break;
     }
-    case 4: {  // sizes and greater constraints
+    case 2: {  // size(>), constraints(<), index(<)
       sort(block_tensors_.begin(), block_tensors_.end(), [](const BlockTensor &t1, const BlockTensor &t2) {
         return t1.m_size > t2.m_size ||
-               (t1.m_size == t2.m_size && t1.m_pStartTensor->constraints_ > t2.m_pStartTensor->constraints_);
+               (t1.m_size == t2.m_size && t1.m_pStartTensor->constraints_ < t2.m_pStartTensor->constraints_) ||
+               (t1.m_size == t2.m_size && t1.m_pStartTensor->constraints_ == t2.m_pStartTensor->constraints_ &&
+                t1.m_pStartTensor->index_ < t2.m_pStartTensor->index_);
+      });
+      break;
+    }
+    case 3: {  // size(>), constraints(<), index(>)
+      sort(block_tensors_.begin(), block_tensors_.end(), [](const BlockTensor &t1, const BlockTensor &t2) {
+        return t1.m_size > t2.m_size ||
+               (t1.m_size == t2.m_size && t1.m_pStartTensor->constraints_ < t2.m_pStartTensor->constraints_) ||
+               (t1.m_size == t2.m_size && t1.m_pStartTensor->constraints_ == t2.m_pStartTensor->constraints_ &&
+                t1.m_pStartTensor->index_ > t2.m_pStartTensor->index_);
+      });
+      break;
+    }
+    case 4: {  // size(>), constraints(>), index(<)
+      sort(block_tensors_.begin(), block_tensors_.end(), [](const BlockTensor &t1, const BlockTensor &t2) {
+        return t1.m_size > t2.m_size ||
+               (t1.m_size == t2.m_size && t1.m_pStartTensor->constraints_ > t2.m_pStartTensor->constraints_) ||
+               (t1.m_size == t2.m_size && t1.m_pStartTensor->constraints_ == t2.m_pStartTensor->constraints_ &&
+                t1.m_pStartTensor->index_ < t2.m_pStartTensor->index_);
+      });
+      break;
+    }
+    case 5: {  // // size(>), constraints(>), index(>)
+      sort(block_tensors_.begin(), block_tensors_.end(), [](const BlockTensor &t1, const BlockTensor &t2) {
+        return t1.m_size > t2.m_size ||
+               (t1.m_size == t2.m_size && t1.m_pStartTensor->constraints_ > t2.m_pStartTensor->constraints_) ||
+               (t1.m_size == t2.m_size && t1.m_pStartTensor->constraints_ == t2.m_pStartTensor->constraints_ &&
+                t1.m_pStartTensor->index_ > t2.m_pStartTensor->index_);
       });
       break;
     }
@@ -359,7 +376,7 @@ size_t Solver::FindSolutions() {
   std::shared_ptr<Footprint> pFootprint = std::make_shared<Footprint>();
   pFootprint->setBranchingStrategy(branching_strategy_);
   pFootprint->setCurrentSol(sol_count_);
-  pFootprint->setAlgortihm(algorithm_);
+  pFootprint->setAlgorithm(algorithm_);
   Search(pFootprint);
   AppendLifelongTensors();
   Destroy(pFootprint);

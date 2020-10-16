@@ -85,8 +85,12 @@ class Solver {
   void AppendLifelongTensors();
   void Destroy(std::shared_ptr<Footprint> &);
 
-  std::string sorting[5] = {"only sizes      ", "size & smaller index", "size & smaller constr.",
-                            "size & greater index", "size & greater constr."};
+  std::string sorting[6] = {"size(>), index(<)",
+                            "size(>), index(>)",
+                            "size(>), constraints(<), index(<)",
+                            "size(>), constraints(<), index(>)",
+                            "size(>), constraints(>), index(<)",
+                            "size(>), constraints(>), index(>)"};
   std::string branching[4] = {"bestfit", "smallest", "largest", "worstfit"};
   std::string algorithm_type[2] = {"Shared Objects", "Single Object"};
 };

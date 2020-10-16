@@ -121,7 +121,7 @@ class Footprint : public std::enable_shared_from_this<Footprint> {
   void setAlignment(const size_t &a) { m_alignment = a; }
   void setBranchingStrategy(uint32_t bs) { m_branching_strategy = bs; }
   void setCurrentSol(uint32_t solId) { m_solId = solId; }
-  void setAlgortihm(uint32_t algorithm) { m_algorithm = algorithm; }
+  void setAlgorithm(uint32_t algorithm) { m_algorithm = algorithm; }
   void addStart(BlockTensor *elemIndex) { m_starts.push_back(elemIndex); }
   void addElem(BlockTensor *block, const size_t &offset);
   std::shared_ptr<Footprint> &Next() { return m_pnext; }
