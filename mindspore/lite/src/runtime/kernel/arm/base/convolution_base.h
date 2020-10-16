@@ -59,6 +59,7 @@ class ConvolutionBaseCPUKernel : public LiteKernel {
   int SetQuantMultiplier();
   int CheckResizeValid();
   void FreeQuantParam();
+  bool JudgeMaxMin();
 
  protected:
   int tile_num_;
