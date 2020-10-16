@@ -349,7 +349,8 @@ FunctionBlockPtr Parser::ParseStatements(FunctionBlockPtr fn_block, const py::ob
     fn_block = ParseStatement(fn_block, node);
     // insert appropriate depended items for the function block if it has a return node
     if (fn_block->func_graph()->get_return() != nullptr) {
-      fn_block->InsertDependItemsBeforeReturn();
+      // Handle return for the function block if it has a return node.
+      fn_block->HandleReturn();
       // Skip statements after 'return' (or 'break', 'continue').
       break;
     }
@@ -1357,13 +1358,8 @@ FunctionBlockPtr Parser::ParseForLoop(const FunctionBlockPtr &block, const py::o
   CNodePtr target_var = body_block->func_graph()->NewCNodeInOrder({op_getitem, iter_node, loop_var});
   WriteAssignVars(body_block, target_node, target_var);
   // create 'i = i + 1'
-<<<<<<< HEAD
-  CNodePtr loop_var_inc = body_block->func_graph()->NewCNode(
-    {NewValueNode(prim::kPrimScalarAdd), loop_var, NewValueNode(static_cast<int64_t>(1))});
-=======
   CNodePtr loop_var_inc =
     body_block->func_graph()->NewCNodeInOrder({NewValueNode(prim::kPrimScalarAdd), loop_var, NewValueNode(1)});
->>>>>>> [auto monad] Maintain cnode order list
   body_block->WriteVariable(loop_var->name(), loop_var_inc);
 
   // link the variable name with the target
@@ -1474,11 +1470,7 @@ void Parser::HandleAssignTuple(const FunctionBlockPtr &block, const py::object &
     // Use the Primitive replace the operation resolve node (getitem)
     // because the getitem will eventually be converted to Primitive node
     CNodePtr item_apply =
-<<<<<<< HEAD
-      block->func_graph()->NewCNode({op_getitem, assigned_node, NewValueNode(static_cast<int64_t>(i))});
-=======
       block->func_graph()->NewCNodeInOrder({op_getitem, assigned_node, NewValueNode(static_cast<int>(i))});
->>>>>>> [auto monad] Maintain cnode order list
 
     py::object elt = items[i];
     WriteAssignVars(block, elt, item_apply);
