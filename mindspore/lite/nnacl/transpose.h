@@ -42,6 +42,8 @@ void TransposeDim4(float *in_data, float *out_data, int *strides, int *out_strid
                    int h_start, int h_end);
 void TransposeDim5(float *in_data, float *out_data, int *strides, int *out_strides, int *perm, int *output_shape,
                    int h_start, int h_end);
+void TransposeDim6(float *in_data, float *out_data, int *strides, int *out_strides, int *perm, int *output_shape,
+                   int h_start, int h_end);
 #ifdef __cplusplus
 }
 #endif
