@@ -557,6 +557,13 @@ void AscendSession::Execute(const std::shared_ptr<KernelGraph> &kernel_graph, bo
   MS_EXCEPTION_IF_NULL(runtime_instance);
   bool ret_ok = runtime_instance->Run(kernel_graph.get(), is_task_sink);
   Dump(kernel_graph);
+  // to dump constant values on Ascend
+#ifdef ENABLE_DEBUGGER
+  if (debugger_->step_num() == 0) {
+    debugger_->LoadValueNodes();
+    E2eDumpUtil::DumpValueNodes(kernel_graph.get(), debugger_.get());
+  }
+#endif
   if (!ret_ok) {
     MS_LOG(EXCEPTION) << "run task error!";
   }

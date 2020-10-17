@@ -105,6 +105,8 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
 
   void LoadParameters();
 
+  void LoadValueNodes();
+
  private:
   // private constructor for singleton
   Debugger();

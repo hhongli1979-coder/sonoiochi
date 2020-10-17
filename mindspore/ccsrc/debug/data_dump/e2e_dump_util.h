@@ -29,13 +29,14 @@ class E2eDumpUtil {
   E2eDumpUtil() = default;
   ~E2eDumpUtil() = default;
   static bool DumpData(const session::KernelGraph *graph, uint32_t device_id, Debugger *debugger = nullptr);
+  static void DumpValueNodes(const session::KernelGraph *graph, Debugger *debugger = nullptr);
+  static void GetFileKernelName(NotNull<std::string *> kernel_name);
 
  private:
   static void DumpOutput(const session::KernelGraph *graph, const std::string &dump_path, Debugger *debugger);
   static void DumpInput(const session::KernelGraph *graph, const std::string &dump_path, Debugger *debugger);
   static void DumpParameters(const session::KernelGraph *graph, const std::string &dump_path, Debugger *debugger);
 
-  static void GetFileKernelName(NotNull<std::string *> kernel_name);
   static void DumpMemToFile(const std::string &file_path, NotNull<const device::DeviceAddress *> addr, bool trans_flag,
                             const ShapeVector &int_shapes, const TypeId &type);
   static void DumpGPUMemToFile(const std::string &file_path, const std::string &original_kernel_name,
