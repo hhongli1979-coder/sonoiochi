@@ -306,7 +306,7 @@ void GPUSession::RunGraphImpl(const GraphId &graph_id, const std::vector<tensor:
   PostIterationDbg(kernel_graph);
 }
 
-void GPUSession::BuildOpImpl(const OpRunInfo &op_run_info, const GraphInfo &graph_info,
+void GPUSession::BuildOpImpl(const OpRunInfoPtr &op_run_info, const GraphInfo &graph_info,
                              const std::vector<tensor::TensorPtr> &input_tensors,
                              const std::vector<int> &tensors_mask) {
   // Check if the graph cache exists.
@@ -324,7 +324,7 @@ void GPUSession::BuildOpImpl(const OpRunInfo &op_run_info, const GraphInfo &grap
   run_op_graphs_[graph_info] = kernel_graph;
 }
 
-void GPUSession::RunOpImpl(const OpRunInfo &op_run_info, const GraphInfo &graph_info,
+void GPUSession::RunOpImpl(const OpRunInfoPtr &op_run_info, const GraphInfo &graph_info,
                            const std::vector<tensor::TensorPtr> &input_tensors, VectorRef *outputs) {
   auto kernel_graph = run_op_graphs_[graph_info];
   MS_EXCEPTION_IF_NULL(kernel_graph);

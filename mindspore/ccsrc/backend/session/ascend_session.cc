@@ -348,12 +348,12 @@ bool AscendSession::GraphCacheExist(const GraphInfo &graph_info) const {
   return run_op_graphs_.find(graph_info) != run_op_graphs_.end();
 }
 
-void AscendSession::BuildOpImpl(const OpRunInfo &op_run_info, const GraphInfo &graph_info,
+void AscendSession::BuildOpImpl(const OpRunInfoPtr &op_run_info, const GraphInfo &graph_info,
                                 const std::vector<tensor::TensorPtr> &input_tensors,
                                 const std::vector<int> &tensors_mask) {
-  MS_LOG(INFO) << "Build op " << op_run_info.op_name << " start !";
+  MS_LOG(INFO) << "Build op " << op_run_info->op_name << " start !";
   if (GraphCacheExist(graph_info)) {
-    MS_LOG(INFO) << "Build op " << op_run_info.op_name << " graph cache has existed !";
+    MS_LOG(INFO) << "Build op " << op_run_info->op_name << " graph cache has existed !";
     return;
   }
 
@@ -371,24 +371,25 @@ void AscendSession::BuildOpImpl(const OpRunInfo &op_run_info, const GraphInfo &g
   RunOpAdjustKernel(graph);
   BuildKernel(graph);
   run_op_graphs_[graph_info] = graph;
-  MS_LOG(INFO) << "Build op " << op_run_info.op_name << " finish !";
+  MS_LOG(INFO) << "Build op " << op_run_info->op_name << " finish !";
 }
 
-void AscendSession::RunOpImpl(const OpRunInfo &op_run_info, const GraphInfo &graph_info,
+void AscendSession::RunOpImpl(const OpRunInfoPtr &op_run_info, const GraphInfo &graph_info,
                               const std::vector<tensor::TensorPtr> &input_tensors, VectorRef *outputs) {
   auto graph = run_op_graphs_[graph_info];
   MS_EXCEPTION_IF_NULL(graph);
-  MS_LOG(INFO) << "Run op " << op_run_info.op_name << " start!";
+  MS_LOG(INFO) << "Run op " << op_run_info->op_name << " start!";
   // malloc mem
-  RunOpMemoryAlloc(op_run_info.value, input_tensors, graph.get());
+  // RunOpMemoryAlloc(op_run_info.value, input_tensors, graph.get());
   // load input data to device
   LoadInputData(graph, input_tensors);
   // run op
   Execute(graph, false);
   // get output
-  UpdateOutputs(graph, outputs, input_tensors);
+  // Update output before RunOpImpl
+  // UpdateOutputs(graph, outputs, input_tensors);
   RunOpMemoryClear(graph.get());
-  MS_LOG(INFO) << "Run op " << op_run_info.op_name << " finish!";
+  MS_LOG(INFO) << "Run op " << op_run_info->op_name << " finish!";
 }
 
 // compile graph steps
@@ -511,15 +512,15 @@ void AscendSession::MemoryAlloc(KernelGraph *kernel_graph) const {
   MS_LOG(INFO) << "Finish!";
 }
 
-void AscendSession::RunOpMemoryAlloc(const ValuePtr &pre_output_value,
+void AscendSession::RunOpMemoryAllocImpl(const OpRunInfoPtr &run_op_info,
                                      const std::vector<tensor::TensorPtr> &input_tensors,
                                      KernelGraph *kernel_graph) const {
-  MS_LOG(INFO) << "Start memory alloc!";
+  MS_LOG(INFO) << "Start " << run_op_info->op_name << " memory alloc!";
   MS_EXCEPTION_IF_NULL(kernel_graph);
   opt::RemoveNopNode(kernel_graph);
   auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id_);
   MS_EXCEPTION_IF_NULL(runtime_instance);
-  runtime_instance->RunOpAssignMemory(pre_output_value, input_tensors, kernel_graph);
+  runtime_instance->RunOpAssignMemory(run_op_info->value, input_tensors, kernel_graph);
   MS_LOG(INFO) << "Finish!";
 }
 

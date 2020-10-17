@@ -67,15 +67,18 @@ class AscendSession : public SessionBasic {
   // get graph id of final graph
   GraphId GetFinalRunGraph() const override { return final_graph_id_; }
 
+  void RunOpMemoryAllocImpl(const OpRunInfoPtr &run_op_info, const std::vector<tensor::TensorPtr> &input_tensors,
+                        KernelGraph *kernel_graph) const override;
+
  protected:
   GraphId CompileGraphImpl(const AnfNodePtrList &lst, const AnfNodePtrList &outputs) override;
   GraphId CompileGraphImpl(NotNull<FuncGraphPtr> func_graph) override;
   GraphId CompileGraphImpl(NotNull<FuncGraphPtr> func_graph, const std::vector<tensor::TensorPtr> &inputs) override;
   void RunGraphImpl(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs, VectorRef *outputs) override;
   void BuildGraphImpl(GraphId) override;
-  void BuildOpImpl(const OpRunInfo &op_run_info, const GraphInfo &graph_info,
+  void BuildOpImpl(const OpRunInfoPtr &op_run_info, const GraphInfo &graph_info,
                    const std::vector<tensor::TensorPtr> &input_tensors, const std::vector<int> &tensors_mask) override;
-  void RunOpImpl(const OpRunInfo &op_run_info, const GraphInfo &graph_info,
+  void RunOpImpl(const OpRunInfoPtr &op_run_info, const GraphInfo &graph_info,
                  const std::vector<tensor::TensorPtr> &input_tensors, VectorRef *outputs) override;
 
  private:
@@ -91,8 +94,7 @@ class AscendSession : public SessionBasic {
   void AssignStream(NotNull<KernelGraphPtr> kernel_graph) const;
   void BuildKernel(const std::shared_ptr<KernelGraph> &kernel_graph) const;
   void MemoryAlloc(KernelGraph *kernel_graph) const;
-  void RunOpMemoryAlloc(const ValuePtr &pre_output_value, const std::vector<tensor::TensorPtr> &input_tensors,
-                        KernelGraph *kernel_graph) const;
+
   void RunOpMemoryClear(const KernelGraph *kernel_graph) const;
   void Load(const std::shared_ptr<KernelGraph> &kernel_graph) const;
   void Execute(const std::shared_ptr<KernelGraph> &kernel_graph, bool is_task) const;
