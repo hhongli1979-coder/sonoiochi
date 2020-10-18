@@ -98,7 +98,7 @@ Status Resize(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *out
     RETURN_STATUS_UNEXPECTED("Input Tensor is not in shape of <H,W,C> or <H,W>");
   }
   // OpenCv lanuch too many threads.
-  cv::setNumThreads(0);
+  cv::setNumThreads(8);
   cv::Mat in_image = input_cv->mat();
   // resize image too large or too small
   if (output_height == 0 || output_height > in_image.rows * 1000 || output_width == 0 ||
@@ -214,7 +214,12 @@ static Status JpegReadScanlines(jpeg_decompress_struct *const cinfo, int max_sca
   std::vector<JSAMPLE> scanline(scanline_size);
   JSAMPLE *scanline_ptr = &scanline[0];
   while (cinfo->output_scanline < static_cast<unsigned int>(max_scanlines_to_read)) {
-    int num_lines_read = jpeg_read_scanlines(cinfo, &scanline_ptr, 1);
+    int num_lines_read = 0;
+    try {
+      num_lines_read = jpeg_read_scanlines(cinfo, &scanline_ptr, 1);
+    } catch (std::runtime_error &e) {
+      RETURN_STATUS_UNEXPECTED("jpeg_read_scanlines error.");
+    }
     if (cinfo->out_color_space == JCS_CMYK && num_lines_read > 0) {
       for (int i = 0; i < crop_w; ++i) {
         int cmyk_pixel = 4 * i + offset;

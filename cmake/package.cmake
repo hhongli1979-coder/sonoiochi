@@ -59,9 +59,9 @@ install(
 )
 
 install(
-        TARGETS mindspore_gvar
-        DESTINATION ${INSTALL_LIB_DIR}
-        COMPONENT mindspore
+    TARGETS mindspore_gvar
+    DESTINATION ${INSTALL_LIB_DIR}
+    COMPONENT mindspore
 )
 
 if (USE_GLOG)
@@ -73,6 +73,16 @@ if (USE_GLOG)
     )
 endif ()
 
+file(GLOB_RECURSE LIBEVENT_LIB_LIST
+        ${libevent_LIBPATH}/libevent*
+        ${libevent_LIBPATH}/libevent_pthreads*
+        )
+
+install(
+        FILES ${LIBEVENT_LIB_LIST}
+        DESTINATION ${INSTALL_LIB_DIR}
+        COMPONENT mindspore
+)
 if (ENABLE_MINDDATA)
     install(
         TARGETS _c_dataengine _c_mindrecord
@@ -201,6 +211,11 @@ if (NOT ENABLE_GE)
             DESTINATION ${INSTALL_LIB_DIR}
             COMPONENT mindspore
         )
+        install(
+            TARGETS ms_profile
+            DESTINATION ${INSTALL_LIB_DIR}
+            COMPONENT mindspore
+        )
     elseif (ENABLE_TESTCASES)
         install(
             FILES
@@ -248,6 +263,7 @@ install(
         ${CMAKE_SOURCE_DIR}/mindspore/ops
         ${CMAKE_SOURCE_DIR}/mindspore/communication
         ${CMAKE_SOURCE_DIR}/mindspore/profiler
+        ${CMAKE_SOURCE_DIR}/mindspore/compression
     DESTINATION ${INSTALL_PY_DIR}
     COMPONENT mindspore
 )

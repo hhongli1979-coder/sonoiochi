@@ -78,17 +78,23 @@ class BroadcastOpGradGpuKernel : public GpuKernel {
     }
 
     for (size_t i = 0; i < shape3.size(); i++) {
-      dy_shape_[i] = shape3[i];
+      if (need_broadcast_) {
+        dy_shape_[i] = shape3[i];
+      }
       output_num_ *= shape3[i];
     }
     int x1_offset = shape3.size() - shape1.size();
     for (size_t i = 0; i < shape1.size(); i++) {
-      x1_shape_[i + x1_offset] = shape1[i];
+      if (need_broadcast_) {
+        x1_shape_[i + x1_offset] = shape1[i];
+      }
       input1_num_ *= shape1[i];
     }
     int x2_offset = shape3.size() - shape2.size();
     for (size_t i = 0; i < shape2.size(); i++) {
-      x2_shape_[i + x2_offset] = shape2[i];
+      if (need_broadcast_) {
+        x2_shape_[i + x2_offset] = shape2[i];
+      }
       input2_num_ *= shape2[i];
     }
 
@@ -140,12 +146,12 @@ class BroadcastOpGradGpuKernel : public GpuKernel {
 
   BroadcastGradOpType op_type_;
   bool need_broadcast_;
-  int input1_num_;
-  int input2_num_;
-  int output_num_;
-  int x1_shape_[4] = {1, 1, 1, 1};
-  int x2_shape_[4] = {1, 1, 1, 1};
-  int dy_shape_[4] = {1, 1, 1, 1};
+  size_t input1_num_;
+  size_t input2_num_;
+  size_t output_num_;
+  size_t x1_shape_[4] = {1, 1, 1, 1};
+  size_t x2_shape_[4] = {1, 1, 1, 1};
+  size_t dy_shape_[4] = {1, 1, 1, 1};
   bool grad_x_;
   bool grad_y_;
 
