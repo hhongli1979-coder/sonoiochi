@@ -35,53 +35,10 @@ def _make_divisible(v, divisor, min_value=None):
         new_v += divisor
     return new_v
 
-
-
-class PrivateSigmoid(nn.Cell):
-    def __init__(self):
-        super(PrivateSigmoid, self).__init__()
-        self.exp = P.Exp()
-
-    def construct(self, x):
-        return (1/(1+self.exp(-x)))
-
-class HSigmoid(nn.Cell):
-    def __init__(self):
-        super(HSigmoid, self).__init__()
-        self.relu = nn.ReLU6()
-
-    def construct(self, x):
-        x = self.relu(x + 3) / 6
-        return x
-
-
-class HSwish(nn.Cell):
-    def __init__(self, inplace=True):
-        super(HSwish, self).__init__()
-        self.sigmoid = HSigmoid()
-
-    def construct(self, x):
-        return x * self.sigmoid(x)
-
-# class Swish(nn.Cell):
-#     def __init__(self, inplace=True):
-#         super(Swish, self).__init__()
-#         #self.sigmoid = nn.Sigmoid()
-#         self.exp = P.Exp()
-#
-#     def construct(self, x):
-#         e = self.exp(-x)
-#         o = 1+e
-#         s = 1/o
-#         m = x*s
-#         return m
-#         #return x * (1/(1+self.exp(-x)))
 class Swish(nn.Cell):
     def __init__(self, inplace=True):
         super(Swish, self).__init__()
-        #self.sigmoid = PrivateSigmoid()
         self.sigmoid = nn.Sigmoid()
-        # self.exp = P.Exp()
 
     def construct(self, x):
         s = self.sigmoid(x)
@@ -108,7 +65,6 @@ class SELayer(nn.Cell):
         self.conv_reduce = nn.Conv2d(in_channels=channel, out_channels=reduced_chs, kernel_size=1, has_bias=True, weight_init=weight)
         self.act1 = Swish()
         self.conv_expand = nn.Conv2d(in_channels=reduced_chs, out_channels=channel, kernel_size=1, has_bias=True)
-        #self.act2 = PrivateSigmoid()
         self.act2 = nn.Sigmoid()
 
     def construct(self, x):
