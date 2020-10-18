@@ -194,6 +194,9 @@ void  TrainSession::BuildInferenceKernelsMap() {
       inference_kernels_.push_back(kernel);
     }
   }
+  if (inference_kernels_.size() == 0) {
+    inference_kernels_ = this->kernels_;
+  }
 }
 
 bool TrainSession::IsLossKernel(kernel::LiteKernel *kernel) {
