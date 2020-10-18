@@ -144,6 +144,7 @@
 #include "src/ops/pooling_grad.h"
 #include "src/ops/conv2d_grad_filter.h"
 #include "src/ops/conv2d_grad_input.h"
+#include "src/ops/group_conv2d_grad_input.h"
 #include "src/ops/power_grad.h"
 #include "src/ops/softmax_cross_entropy.h"
 #include "src/ops/bn_grad.h"
@@ -423,6 +424,10 @@ std::shared_ptr<PrimitiveC> PrimitiveC::Create(const Primitive &prim, const std:
     return NewPrimitiveC<Elu>(prim, inputs, quantType);
   } else if (op_type == "Log") {
     return NewPrimitiveC<Log>(prim, inputs, quantType);
+  } else if (op_type == "Exp") {
+    return NewPrimitiveC<Exp>(prim, inputs, quantType);
+  } else if (op_type == "Neg") {
+    return NewPrimitiveC<Neg>(prim, inputs, quantType);
   } else if (op_type == "DeConv2D") {
     return NewPrimitiveC<DeConv2D>(prim, inputs, quantType);
   } else if (op_type == "tuple_getitem") {
@@ -720,6 +725,8 @@ PrimitiveC *PrimitiveC::Create(mindspore::schema::PrimitiveT *primitive) {
       return new Conv2DGradFilter(primitive);
     case schema::PrimitiveType_Conv2DGradInput:
       return new Conv2DGradInput(primitive);
+    case schema::PrimitiveType_GroupConv2DGradInput:
+      return new GroupConv2DGradInput(primitive);
     case schema::PrimitiveType_BiasGrad:
       return new BiasGrad(primitive);
     case schema::PrimitiveType_ApplyMomentum:
@@ -997,6 +1004,8 @@ PrimitiveC *PrimitiveC::Create(const schema::Primitive *primitive) {
       return NewPrimitiveC<Conv2DGradFilter>(primitive);
     case schema::PrimitiveType_Conv2DGradInput:
       return NewPrimitiveC<Conv2DGradInput>(primitive);
+    case schema::PrimitiveType_GroupConv2DGradInput:
+      return NewPrimitiveC<GroupConv2DGradInput>(primitive);
     case schema::PrimitiveType_BiasGrad:
       return NewPrimitiveC<BiasGrad>(primitive);
     case schema::PrimitiveType_ApplyMomentum:
