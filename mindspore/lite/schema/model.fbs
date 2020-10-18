@@ -218,6 +218,7 @@ union PrimitiveType {
     FftImag,
     Sgd,
     Adam,
+    GroupConv2DGradInput,
 }
 
 enum QuantType: int {

@@ -1,15 +1,15 @@
 APP:=readpb
 
-SRC:=readonnx.cc ../mindspore/lite/build/proto/onnx.pb.cc 
+SRC:=readonnx.cc ../mindspore/lite/build/proto/onnx.pb.cc
 OBJ:=$(SRC:.cc=.o)
 
 CFLAGS = -g
 
 CFLAGS += -I ../mindspore/lite  \
--I ../third_party/protobuf/src
+-I ../third_party/protobuf/src -I ../mindspore/lite/build/_deps/protobuf-src/src/
 
 #LDFLAGS += ../build/mindspore/_deps/protobuf-src/_build/libprotobuf.a
-LDFLAGS += ../third_party/protobuf/src/.libs/libprotobuf.a
+LDFLAGS += ../mindspore/lite/build/_deps/protobuf-src/_build/libprotobuf.a
 
 all:$(APP)
 
