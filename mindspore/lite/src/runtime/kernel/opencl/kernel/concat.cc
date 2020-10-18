@@ -76,6 +76,9 @@ int ConcatOpenCLKernel::Init() {
 
   auto param = reinterpret_cast<ConcatParameter *>(this->op_parameter_);
   MS_LOG(DEBUG) << " concat at axis=:  " << param->axis_;
+  if (param->axis_ < 0) {
+    param->axis_ += in_tensors_.front()->shape().size();
+  }
   if (param->axis_ < 0 || param->axis_ > 3) {
     MS_LOG(ERROR) << " only support axis >= 0 and axis <= 3 ";
     return RET_ERROR;
@@ -213,6 +216,7 @@ kernel::LiteKernel *OpenCLConcatKernelCreator(const std::vector<lite::Tensor *> 
   auto *kernel = new (std::nothrow) ConcatOpenCLKernel(opParameter, inputs, outputs);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << " new ConcatOpenCLKernel failed ";
+    free(opParameter);
     return nullptr;
   }
   auto ret = kernel->Init();
