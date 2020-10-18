@@ -17,8 +17,8 @@
 #include "nnacl/fp32_grad/gemm.h"
 #include <string.h>
 
-static void gemm_nn(int M, int N, int K, float alpha, float *mat_a, int lda, float *mat_b, int ldb, float *mat_c,
-                    int ldc) {
+static void gemm_not_trana_not_tranb(int M, int N, int K, float alpha, float *mat_a, int lda, float *mat_b, int ldb,
+                                     float *mat_c, int ldc) {
   const int block_size = 4;
   int block_mod = N % block_size;
   int block_c4 = N - block_mod;
@@ -42,8 +42,8 @@ static void gemm_nn(int M, int N, int K, float alpha, float *mat_a, int lda, flo
   }
 }
 
-static void gemm_nt(int M, int N, int K, float alpha, float *mat_a, int lda, float *mat_b, int ldb, float *mat_c,
-                    int ldc) {
+static void gemm_not_trana_tranb(int M, int N, int K, float alpha, float *mat_a, int lda, float *mat_b, int ldb,
+                                 float *mat_c, int ldc) {
   const int block_size = 4;
   int block_mod = K % block_size;
   int block_c4 = K - block_mod;
@@ -68,8 +68,8 @@ static void gemm_nt(int M, int N, int K, float alpha, float *mat_a, int lda, flo
   }
 }
 
-static void gemm_tn(int M, int N, int K, float alpha, float *mat_a, int lda, float *mat_b, int ldb, float *mat_c,
-                    int ldc) {
+static void gemm_trana_not_tranb(int M, int N, int K, float alpha, float *mat_a, int lda, float *mat_b, int ldb,
+                                 float *mat_c, int ldc) {
   const int block_size = 4;
   int block_mod = N % block_size;
   int block_c4 = N - block_mod;
@@ -93,8 +93,8 @@ static void gemm_tn(int M, int N, int K, float alpha, float *mat_a, int lda, flo
   }
 }
 
-static void gemm_tt(int M, int N, int K, float alpha, float *mat_a, int lda, float *mat_b, int ldb, float *mat_c,
-                    int ldc) {
+static void gemm_trana_tranb(int M, int N, int K, float alpha, float *mat_a, int lda, float *mat_b, int ldb,
+                             float *mat_c, int ldc) {
   int i, j, k;
   const int block_size = 4;
   int k_block_mod = K % block_size;
@@ -141,8 +141,8 @@ static void gemm_tt(int M, int N, int K, float alpha, float *mat_a, int lda, flo
       }
       mat_c[i * ldc + j] += sum0;
       mat_c[(i + 1) * ldc + j] += sum1;
-      mat_c[(i + 2) * ldc + j + j] += sum2;
-      mat_c[(i + 3) * ldc + j + j] += sum3;
+      mat_c[(i + 2) * ldc + j] += sum2;
+      mat_c[(i + 3) * ldc + j] += sum3;
     }
   }
   // no more block of 4x4
@@ -185,22 +185,13 @@ void gemm(int transpose_a, int transpose_b, int M, int N, int K, float alpha, fl
       mat_c[i] *= beta;
     }
   }
-
-  if (!transpose_a && !transpose_b) {
-    for (int t = 0; t < M; ++t) {
-      gemm_nn(1, N, K, alpha, mat_a + t * lda, lda, mat_b, ldb, mat_c + t * ldc, ldc);
-    }
-  } else if (transpose_a && !transpose_b) {
-    for (int t = 0; t < M; ++t) {
-      gemm_tn(1, N, K, alpha, mat_a + t, lda, mat_b, ldb, mat_c + t * ldc, ldc);
-    }
+  if (transpose_a && transpose_b) {
+    gemm_trana_tranb(M, N, K, alpha, mat_a, lda, mat_b, ldb, mat_c, ldc);
+  } else if (!transpose_a && !transpose_b) {
+    gemm_not_trana_not_tranb(M, N, K, alpha, mat_a, lda, mat_b, ldb, mat_c, ldc);
   } else if (!transpose_a && transpose_b) {
-    for (int t = 0; t < M; ++t) {
-      gemm_nt(1, N, K, alpha, mat_a + t * lda, lda, mat_b, ldb, mat_c + t * ldc, ldc);
-    }
+    gemm_not_trana_tranb(M, N, K, alpha, mat_a, lda, mat_b, ldb, mat_c, ldc);
   } else {
-    for (int t = 0; t < M; ++t) {
-      gemm_tt(1, N, K, alpha, mat_a + t, lda, mat_b, ldb, mat_c + t * ldc, ldc);
-    }
+    gemm_trana_not_tranb(M, N, K, alpha, mat_a, lda, mat_b, ldb, mat_c, ldc);
   }
 }

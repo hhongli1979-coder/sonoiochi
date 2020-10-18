@@ -295,6 +295,7 @@ int NetRunner::train() {
     session->Train();
     float min_loss = 1.;
     float max_acc = 0.;
+    float last_loss_acc = min_loss;
     for (int i = 0; i < epochs; i++) {
       FillData(inputs, train_set);
       session->RunGraph();
@@ -303,12 +304,15 @@ int NetRunner::train() {
       if (outputsv != nullptr) {
         auto loss = reinterpret_cast<float *>(outputsv->MutableData());
         //  if (i%10 == 9)
-        printf("%d: Loss is %f max_acc=%f\n", i + 1, loss[0], max_acc);
-        if (min_loss > loss[0] && (i> 9*epochs / 10)) {
+        printf("%d: Loss is %f [min=%f] max_acc=%f\n", i + 1, loss[0], min_loss, max_acc);
+        if (min_loss > loss[0]) {
           min_loss = loss[0];
-          float acc = CheckAccuracy(session);
-          if (max_acc < acc) max_acc = acc;
-          printf("accuracy = %f max accuracy=%f\n", acc, max_acc);
+          if ((i > 9*epochs / 10) || (last_loss_acc/min_loss >= 10)) {
+            last_loss_acc = min_loss;
+            float acc = CheckAccuracy(session);
+            if (max_acc < acc) max_acc = acc;
+            printf("accuracy = %f max accuracy=%f\n", acc, max_acc);
+          }
         }
       }
       // CheckAccuracy(session, database);
