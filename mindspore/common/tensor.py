@@ -409,6 +409,9 @@ class MetaTensor(MetaTensor_):
         self.init = init
         MetaTensor_.__init__(self, dtype, shape)
 
+    def __call__(self, arr):
+        pass
+
     def to_tensor(self, slice_index=None, shape=None):
         """
         Get the tensor format data of this MetaTensor.

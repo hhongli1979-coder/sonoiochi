@@ -385,7 +385,7 @@ def initializer(init, shape=None, dtype=mstype.float32):
     Create and initialize a tensor.
 
     Args:
-        init (Union[Tensor, str, Initializer, numbers.Number]): Initialize value.
+        init (Union[Tensor, str, Initializer, numbers.Number, MetaTensor]): Initialize value.
 
             - `str`: The `init` should be the alias of the class inheriting from `Initializer` and the corresponding
               class will be called.
@@ -407,7 +407,7 @@ def initializer(init, shape=None, dtype=mstype.float32):
         >>> tensor = initializer(One(), [1, 2, 3], mindspore.float32)
         >>> tensor = initializer(0, [1, 2, 3], mindspore.float32)
     """
-    if not isinstance(init, (Tensor, numbers.Number, str, Initializer)):
+    if not isinstance(init, (Tensor, numbers.Number, str, Initializer, MetaTensor)):
         raise TypeError("Unsupported init type '{}'.".format(type(init)))
 
     if isinstance(init, Tensor):
