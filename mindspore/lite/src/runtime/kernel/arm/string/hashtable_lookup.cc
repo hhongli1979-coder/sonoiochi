@@ -52,7 +52,7 @@ int HashtableLookupCPUKernel::Run() {
   int32_t *input_data = reinterpret_cast<int32_t *>(input_tensor->MutableData());
   uint8_t *hits_data = reinterpret_cast<uint8_t *>(hits_tensor->MutableData());
   std::vector<lite::StringPack> output_string_pack;
-  std::vector<lite::StringPack> all_string_pack = ParseTensorBuffer(input_tensor);
+  std::vector<lite::StringPack> all_string_pack = ParseTensorBuffer(values_tensor);
 
   for (int i = 0; i < input_tensor->ElementsNum(); i++) {
     int index = -1;
@@ -80,6 +80,7 @@ kernel::LiteKernel *CpuHashtableLookupKernelCreator(const std::vector<lite::Tens
   auto *kernel = new (std::nothrow) HashtableLookupCPUKernel(parameter, inputs, outputs, ctx, primitive);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "new HashtableLookupCPUKernel fail!";
+    free(parameter);
     return nullptr;
   }
   auto ret = kernel->Init();

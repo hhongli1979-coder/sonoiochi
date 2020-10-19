@@ -30,7 +30,7 @@ def _reset_op_seed():
     """
     Reset op seeds in the kernel's dictionary.
     """
-    for kernel_name, op_seed in _KERNEL_SEED.items():
+    for (kernel_name, op_seed) in _KERNEL_SEED:
         _KERNEL_SEED[(kernel_name, op_seed)] = op_seed
 
 
@@ -207,7 +207,7 @@ def _get_graph_seed(op_seed, kernel_name):
         Interger. The current graph-level seed.
 
     Examples:
-        >>> _get_seed(seed, 'normal')
+        >>> _get_graph_seed(seed, 'normal')
     """
     global_seed = get_seed()
     if global_seed is None:

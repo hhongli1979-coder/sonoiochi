@@ -15,6 +15,7 @@
  */
 
 #include "src/runtime/kernel/arm/fp32/skip_gram.h"
+
 #include "include/errorcode.h"
 #include "src/kernel_registry.h"
 #include "src/runtime/runtime_api.h"
@@ -59,6 +60,11 @@ void ParseSentenceToWords(const StringPack &sentence, std::vector<StringPack> *w
 }
 
 int SkipGramCPUKernel::Run() {
+  auto ret = Prepare();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Prepare fail!ret: " << ret;
+    return ret;
+  }
   skip_gram_parameter_ = reinterpret_cast<SkipGramParameter *>(op_parameter_);
   if (skip_gram_parameter_->ngram_size < 1) {
     MS_LOG(ERROR) << "Skip Gram Parameter Error, NgramSize should be at least 1, get "
@@ -99,8 +105,7 @@ int SkipGramCPUKernel::Run() {
       index--;
     }
   }
-
-  int ret = mindspore::lite::WriteSeperatedStringsToTensor(out_tensors_[0], result);
+  ret = mindspore::lite::WriteSeperatedStringsToTensor(out_tensors_[0], result);
   return ret;
 }
 
@@ -108,14 +113,20 @@ kernel::LiteKernel *CpuSkipGramFp32KernelCreator(const std::vector<lite::Tensor 
                                                  const std::vector<lite::Tensor *> &outputs, OpParameter *parameter,
                                                  const lite::InnerContext *ctx, const KernelKey &desc,
                                                  const mindspore::lite::PrimitiveC *primitive) {
-  if (parameter == nullptr || ctx == nullptr) {
-    MS_LOG(ERROR) << "parameter or ctx is nullptr";
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "parameter is nullptr";
+    return nullptr;
+  }
+  if (ctx == nullptr) {
+    MS_LOG(ERROR) << "ctx is nullptr";
+    free(parameter);
     return nullptr;
   }
   MS_ASSERT(desc.type == PrimitiveType_SkipGram);
   auto *kernel = new (std::nothrow) SkipGramCPUKernel(parameter, inputs, outputs, ctx, primitive);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "Create Kernel failed, name: " << parameter->name_;
+    free(parameter);
     return nullptr;
   }
 

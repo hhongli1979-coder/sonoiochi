@@ -20,11 +20,11 @@
 #undef __STDC_FORMAT_MACROS
 #include <algorithm>
 #include <utility>
-#include "src/common/common.h"
-#include "include/ms_tensor.h"
 #include "include/context.h"
-#include "src/runtime/runtime_api.h"
+#include "include/ms_tensor.h"
 #include "include/version.h"
+#include "src/common/common.h"
+#include "src/runtime/runtime_api.h"
 
 namespace mindspore {
 namespace lite {
@@ -281,7 +281,6 @@ int Benchmark::MarkPerformance() {
     time_min = std::min(time_min, time);
     time_max = std::max(time_max, time);
     time_avg += time;
-
     session_->BindThread(false);
   }
 
@@ -379,21 +378,25 @@ int Benchmark::RunBenchmark() {
     std::cerr << "New context failed while running " << model_name.c_str() << std::endl;
     return RET_ERROR;
   }
-  if (flags_->device_ == "CPU") {
-    context->device_type_ = lite::DT_CPU;
-  } else if (flags_->device_ == "GPU") {
-    context->device_type_ = lite::DT_GPU;
+
+  auto &cpu_device_ctx = context->device_list_[0];
+  if (flags_->cpu_bind_mode_ == MID_CPU) {
+    cpu_device_ctx.device_info_.cpu_device_info_.cpu_bind_mode_ = MID_CPU;
+  } else if (flags_->cpu_bind_mode_ == HIGHER_CPU) {
+    cpu_device_ctx.device_info_.cpu_device_info_.cpu_bind_mode_ = HIGHER_CPU;
+  } else {
+    cpu_device_ctx.device_info_.cpu_device_info_.cpu_bind_mode_ = NO_BIND;
+  }
+  cpu_device_ctx.device_info_.cpu_device_info_.enable_float16_ = flags_->enable_fp16_;
+
+  if (flags_->device_ == "GPU") {
+    DeviceContext gpu_device_ctx{DT_GPU, {false}};
+    gpu_device_ctx.device_info_.gpu_device_info_.enable_float16_ = flags_->enable_fp16_;
+    context->device_list_.push_back(gpu_device_ctx);
   }
 
-  if (flags_->cpu_bind_mode_ == -1) {
-    context->cpu_bind_mode_ = MID_CPU;
-  } else if (flags_->cpu_bind_mode_ == 0) {
-    context->cpu_bind_mode_ = HIGHER_CPU;
-  } else {
-    context->cpu_bind_mode_ = NO_BIND;
-  }
   context->thread_num_ = flags_->num_threads_;
-  context->enable_float16_ = flags_->enable_fp16_;
+
   session_ = session::LiteSession::CreateSession(context.get());
   if (session_ == nullptr) {
     MS_LOG(ERROR) << "CreateSession failed while running ", model_name.c_str();
@@ -405,6 +408,30 @@ int Benchmark::RunBenchmark() {
     MS_LOG(ERROR) << "CompileGraph failed while running ", model_name.c_str();
     std::cout << "CompileGraph failed while running ", model_name.c_str();
     return ret;
+  }
+  if (!flags_->input_shape_list_.empty()) {
+    std::vector<std::vector<int>> input_shapes;
+    std::string input_dims_list = flags_->input_shape_list_;
+    while (!input_dims_list.empty()) {
+      auto position =
+        input_dims_list.find(";") != input_dims_list.npos ? input_dims_list.find(";") + 1 : input_dims_list.length();
+      std::string input_dims = input_dims_list.substr(0, position);
+      std::vector<int> input_shape;
+      while (!input_dims.empty()) {
+        auto pos = input_dims.find(",") != input_dims.npos ? input_dims.find(",") + 1 : input_dims.length();
+        std::string dim = input_dims.substr(0, pos);
+        input_shape.emplace_back(std::stoi(dim));
+        input_dims = input_dims.substr(pos);
+      }
+      input_shapes.emplace_back(input_shape);
+      input_dims_list = input_dims_list.substr(position);
+    }
+    ret = session_->Resize(session_->GetInputs(), input_shapes);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "Input tensor resize failed.";
+      std::cout << "Input tensor resize failed.";
+      return ret;
+    }
   }
   model->Free();
   ms_inputs_ = session_->GetInputs();
@@ -549,7 +576,7 @@ int Benchmark::Init() {
     return RET_ERROR;
   }
 
-  if (this->flags_->cpu_bind_mode_ == -1) {
+  if (this->flags_->cpu_bind_mode_ == 2) {
     MS_LOG(INFO) << "cpuBindMode = MID_CPU";
     std::cout << "cpuBindMode = MID_CPU" << std::endl;
   } else if (this->flags_->cpu_bind_mode_ == 1) {

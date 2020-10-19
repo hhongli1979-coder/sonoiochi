@@ -21,10 +21,12 @@
 #include <string>
 #include <memory>
 
+#include "c_ops/op_utils.h"
 #include "c_ops/primitive_c.h"
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
 namespace mindspore {
+constexpr auto kConv2DName = "Conv2D";
 class Conv2D : public PrimitiveC {
  public:
   Conv2D();
@@ -33,23 +35,23 @@ class Conv2D : public PrimitiveC {
   void Init(int out_channel, const std::vector<int> &kernel_size, int mode = 1, const std::string &pad_mode = "valid",
             const std::vector<int> &pad = {0, 0, 0, 0}, const std::vector<int> &stride = {1, 1, 1, 1},
             const std::vector<int> &dilation = {1, 1, 1, 1}, int group = 1);
-  std::vector<int> GetKernelSize() const;
-  std::vector<int> GetStride() const;
-  std::vector<int> GetDilation() const;
-  std::string GetPadMode() const;
-  std::vector<int> GetPad() const;
-  int GetMode() const;
+  std::vector<int> get_kernel_size() const;
+  std::vector<int> get_stride() const;
+  std::vector<int> get_dilation() const;
+  std::string get_pad_mode() const;
+  std::vector<int> get_pad() const;
+  int get_mode() const;
   int get_group() const;
-  int GetOutputChannel() const;
-  void SetKernelSize(const std::vector<int> &kernel_size);
-  void SetStride(const std::vector<int> &stride);
-  void SetDilation(const std::vector<int> &dilation);
-  void SetPadMode(const std::string &pad_mode);
-  void SetPad(const std::vector<int> &pad);
-  void SetMode(int mode);
-  void SetGroup(int group);
-  void SetOutChannel(int output_channel);
-  void SetPadList(const std::vector<int> &pad_list);
+  int get_output_channel() const;
+  void set_kernel_size(const std::vector<int> &kernel_size);
+  void set_stride(const std::vector<int> &stride);
+  void set_dilation(const std::vector<int> &dilation);
+  void set_pad_mode(const std::string &pad_mode);
+  void set_pad(const std::vector<int> &pad);
+  void set_mode(int mode);
+  void set_group(int group);
+  void set_out_channel(int output_channel);
+  void set_pad_list(const std::vector<int> &pad_list);
 };
 AbstractBasePtr Conv2dInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                             const std::vector<AbstractBasePtr> &input_args);
