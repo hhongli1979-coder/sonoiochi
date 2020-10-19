@@ -1,0 +1,44 @@
+#define upstream (only if not defined)
+git remote add upstream https://gitee.com/mindspore/mindspore.git
+#####################
+#create/reuse tod_m branch (based on tod)
+git branch tod_m
+git checkout tod_m
+git branch -D export
+git pull upstream master
+git diff -u --binary upstream/master -- mindspore/lite > export.diff
+#share with others if needed
+git push origin tod_m
+
+git checkout -b export upstream/master
+git apply --binary export.diff
+git add mindspore/lite/src mindspore/lite/test mindspore/lite/include mindspore/lite/nnacl
+# audit what added or removed
+git diff --compact-summary upstream/master | grep "new\|gone"
+git commit -a 
+git push --force origin export
+
+# fix and commit with:
+git commit -a --amend
+git push --force origin export
+
+#apply fixes back to tod_m
+
+git diff -u tod_m -- mindspore/lite > tod_m.diff
+git checkout tod_m
+git apply tod_m.diff
+
+#merge back to tod
+git merge tod_m
+
+
+
+
+# https://gitee.com/mindspore/mindspore/issues/I1PMAL
+
+# username : yonibaehr_admin
+# passwrod : yoni1964
+
+#issues:
+# if change in submodule:
+# git submodule update
