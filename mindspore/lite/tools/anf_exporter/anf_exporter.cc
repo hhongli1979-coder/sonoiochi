@@ -274,12 +274,17 @@ int AnfExporter::ConvertInputCNode(const std::shared_ptr<AnfNode> input_anode, s
   auto input_cnode = utils::cast<CNodePtr>(input_anode);
 
   if (!IsPrimitiveCNode(input_cnode, schema::PrimitiveType_TupleGetItem)) {
+#ifndef SUPPORT_TRAIN
+    if (node_id_map_.find(input_name) != node_id_map_.end()) {
+      output_cnode->inputIndex.emplace_back(node_id_map_[input_name]);
+    }
+#else
     bool found = false;
     if (node_id_map_.find(input_name) != node_id_map_.end()) {
       output_cnode->inputIndex.emplace_back(node_id_map_[input_name]);
       found = true;
     }
-#ifdef SUPPORT_TRAIN
+
     if (found == false) {
       auto input_index_key = input_name + "_o:" + std::to_string(0);
       if (node_id_map_.find(input_index_key) != node_id_map_.end()) {
@@ -380,8 +385,7 @@ int AnfExporter::ConvertInputValueNode(std::shared_ptr<AnfNode> input_anode,
     paramTensor->dataType = typePtr->type_id();
     paramTensor->dims = utils::cast<abstract::ShapePtr>(abstractTensor->BuildShape())->shape();
 #ifdef SUPPORT_TRAIN
-    if (paramTensor->dims.size() == 0)
-      paramTensor->dims = {1};
+    if (paramTensor->dims.size() == 0) paramTensor->dims = {1};
 #endif
     paramTensor->nodeType = schema::NodeType::NodeType_ValueNode;
     auto data = value->cast<tensor::TensorPtr>();
@@ -520,8 +524,8 @@ void AnfExporter::SetOpOutputNode(const CNodePtr &cnode, const std::unique_ptr<s
       meta_graphT->allTensors.emplace_back(msTensor);
       if (IsPrimitiveCNode(cnode, schema::PrimitiveType_Conv2D) ||
           IsPrimitiveCNode(cnode, schema::PrimitiveType_DepthwiseConv2D) ||
-          IsPrimitiveCNode(cnode, schema::PrimitiveType_Adam) )
-          break;
+          IsPrimitiveCNode(cnode, schema::PrimitiveType_Adam))
+        break;
 #else
       if (tuple->size() == 1) {
         node_id_map_[cnode_name] = meta_graphT->allTensors.size();

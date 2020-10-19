@@ -16,9 +16,10 @@
 import numpy as np
 from mindspore.ops import operations as P
 from mindspore.ops import composite as C
+from mindspore._checkparam import Validator
 from mindspore.common import dtype as mstype
 from .distribution import Distribution
-from ._utils.utils import check_greater_zero, check_type
+from ._utils.utils import check_greater_zero
 from ._utils.custom_ops import exp_generic, expm1_generic, log_generic, log1p_generic
 
 
@@ -94,8 +95,8 @@ class Logistic(Distribution):
         >>>         #     scale (Tensor): the scale of the distribution. Default: self.scale.
         >>>         ans = self.l1.sample()
         >>>         ans = self.l1.sample((2,3))
-        >>>         ans = self.l1.sample((2,3), scale_b, scale_b)
-        >>>         ans = self.l2.sample((2,3), scale_a, scale_a)
+        >>>         ans = self.l1.sample((2,3), loc_b, scale_b)
+        >>>         ans = self.l2.sample((2,3), loc_a, scale_a)
     """
 
     def __init__(self,
@@ -110,7 +111,7 @@ class Logistic(Distribution):
         param = dict(locals())
         param['param_dict'] = {'loc': loc, 'scale': scale}
         valid_dtype = mstype.float_type
-        check_type(dtype, valid_dtype, type(self).__name__)
+        Validator.check_type(type(self).__name__, dtype, valid_dtype)
         super(Logistic, self).__init__(seed, dtype, name, param)
 
         self._loc = self._add_parameter(loc, 'loc')

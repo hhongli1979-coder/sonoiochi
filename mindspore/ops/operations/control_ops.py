@@ -70,8 +70,7 @@ class ControlDepend(Primitive):
     @prim_attr_register
     def __init__(self, depend_mode=0):
         """init"""
-        validator.check_int_range(
-            "depend_mode", depend_mode, 0, 1, Rel.INC_BOTH, self.name)
+        validator.check_int_range(depend_mode, 0, 1, Rel.INC_BOTH, "depend_mode", self.name)
 
     def __call__(self, src, dst):
         return src
@@ -127,7 +126,7 @@ class GeSwitch(PrimitiveWithInfer):
         raise NotImplementedError
 
     def infer_shape(self, data, pred):
-        validator.check_integer("pred rank", len(pred), 0, Rel.EQ, self.name)
+        validator.check_equal_int(len(pred), 0, "pred rank", self.name)
         return (data, data)
 
     def infer_dtype(self, data_type, pred_type):

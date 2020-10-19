@@ -108,7 +108,6 @@ Status RepeatOp::GetNextBuffer(std::unique_ptr<DataBuffer> *p_buffer, int32_t wo
 // Base-class override for handling cases when an eoe is received.
 Status RepeatOp::EoeReceived(int32_t worker_id) {
   UpdateRepeatAndEpochCounter();
-
   repeat_count_++;
   MS_LOG(DEBUG) << "Repeat operator (" << operator_id_
                 << ") end of epoch message received. Repeat count is now: " << repeat_count_ << ".";
@@ -117,6 +116,8 @@ Status RepeatOp::EoeReceived(int32_t worker_id) {
     repeat_count_ = 0;
     state_ = OpState::kDeOpIdle;
     return Status::OK();
+  } else {
+    state_ = OpState::kDeOpRunning;
   }
 
   // Invoke a reset against the eoe nodes only.

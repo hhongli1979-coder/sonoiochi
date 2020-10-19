@@ -39,6 +39,13 @@ void UpdateOutputTensors(const VectorRef *outputs,
         auto &output_index = iter->second.second;
         auto address = AnfAlgo::GetMutableOutputAddr(node, output_index);
         tensor->set_device_address(address);
+
+        if (AnfAlgo::IsDynamicShape(node)) {
+          auto updated_shape = AnfAlgo::GetOutputInferShape(node, output_index);
+          ShapeVector int_shape;
+          std::transform(updated_shape.begin(), updated_shape.end(), std::back_inserter(int_shape), SizeToInt);
+          tensor->set_shape(int_shape);
+        }
       }
       if (tensor->NeedSyncDeviceToHostImmediately()) {
         tensor->data_sync(false);
@@ -245,6 +252,10 @@ void Executor::RunGraphAsync(const SessionPtr &session, const GraphId &graph_id,
                              const std::vector<tensor::TensorPtr> &inputs, VectorRef *outputs) {
   MS_EXCEPTION_IF_NULL(session);
   MS_EXCEPTION_IF_NULL(outputs);
+  if (session != nullptr) {
+    RunGraph(session, graph_id, inputs, outputs);
+    return;
+  }
   auto task = std::make_shared<RunGraphTask>();
   task->session_ = session;
   task->graph_id_ = graph_id;

@@ -44,7 +44,7 @@ Status BatchOp::Builder::Build(std::shared_ptr<BatchOp> *ptr) {
                                    builder_batch_size_func_, builder_batch_map_func_, builder_pad_map_);
 #else
   *ptr = std::make_shared<BatchOp>(builder_batch_size_, builder_drop_, builder_pad_, builder_op_connector_size_,
-                                   builder_num_workers_, builder_cols_to_map_, builder_pad_map_);
+                                   builder_num_workers_, builder_in_names_, builder_pad_map_);
 #endif
   return Status::OK();
 }
@@ -86,7 +86,7 @@ BatchOp::BatchOp(int32_t batch_size, bool drop, bool pad, int32_t op_queue_size,
       start_batch_size_(batch_size),
       drop_(drop),
       pad_(pad),
-      pyfunc_column_names_(cols_to_map),
+      in_col_names_(cols_to_map),
       pad_info_(pad_map) {
   worker_queues_.Init(num_workers, op_queue_size);
 }
@@ -489,6 +489,11 @@ Status BatchOp::ComputeColMap() {
   // from this point onward, per_batch_map is needed, therefore, child_map_ must be set
   child_map_ = child_[0]->column_name_id_map();
 
+  // check all input columns exist
+  for (const auto &col : in_col_names_) {
+    CHECK_FAIL_RETURN_UNEXPECTED(child_map_.find(col) != child_map_.end(), "col:" + col + " doesn't exist.");
+  }
+
   // following logic deals with per_batch_map
   bool col_name_flag = (out_col_names_.empty() || out_col_names_ == in_col_names_);  // true if col name is unchanged
 
@@ -498,13 +503,11 @@ Status BatchOp::ComputeColMap() {
     column_name_id_map_ = child_map_;
     return Status::OK();
   }
-
   // column names are changed from this point onward, this map is the child_map without input cols for per_batch_map
   auto child_map_no_in_col = child_map_;
+
   for (const auto &col : in_col_names_) {
-    const auto itr = child_map_no_in_col.find(col);
-    CHECK_FAIL_RETURN_UNEXPECTED(itr != child_map_no_in_col.end(), "col:" + col + " doesn't exist.");
-    child_map_no_in_col.erase(itr);
+    child_map_no_in_col.erase(col);
   }
 
   // col names are changed
