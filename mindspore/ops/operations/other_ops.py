@@ -405,9 +405,12 @@ class Partial(Primitive):
         FunctionType, partial function binded with arguments.
     """
 
+    # Side effect will propagated from the first argument to return value.
+    side_effect_propagate = 1
+
     @prim_attr_register
     def __init__(self):
-        pass
+        self.add_prim_attr('side_effect_propagate', 1)
 
     def __call__(self, *args):
         func = args[0].__call__
@@ -469,9 +472,12 @@ class Depend(Primitive):
          [0.2 0.2 0.2 0.2 0.2]]
     """
 
+    # Side effect will propagated from the first argument to return value.
+    side_effect_propagate = 1
+
     @prim_attr_register
     def __init__(self):
-        pass
+        self.add_prim_attr('side_effect_propagate', 1)
 
     def __call__(self, value, expr):
         return value
