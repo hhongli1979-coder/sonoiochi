@@ -1054,3 +1054,7 @@ table FftReal {
 
 table FftImag {
 }
+
+table DropoutGrad {
+    ratio : float = 0.5;
+}
