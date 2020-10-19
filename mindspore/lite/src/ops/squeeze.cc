@@ -52,7 +52,6 @@ int Squeeze::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &in
   return RET_OK;
 }
 
-
 #else
 
 std::vector<int> Squeeze::GetAxis() const {

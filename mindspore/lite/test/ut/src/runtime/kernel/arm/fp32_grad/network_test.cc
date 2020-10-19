@@ -615,7 +615,7 @@ TEST_F(NetworkTest, retina_net) {
   res = runNet(session, in, out, "435", true);
   // ASSERT_EQ(res, 0);
   if (res != 0) {
-    final_res != res;
+    final_res |= res;
   }
   std::cout << "----- Output 2 -----" << std::endl;
   out = "./test_data/nets/test1_landms.f32";
