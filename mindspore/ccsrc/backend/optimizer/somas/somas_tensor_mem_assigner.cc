@@ -40,7 +40,7 @@ bool SomasTensorMemAssigner::GetSomasTensorsFromGraph(const session::KernelGraph
   MS_EXCEPTION_IF_NULL(graph);
   InitBasicInfo(graph);
   GetNextOutputProcess(graph);
-  SemiReuseOutputProcess(graph);
+  IndependentNodeOutputProcess(graph);
   SummaryInputProcess(graph);
   RefNodeProcess(graph);
   UnReuseNodeProcess(graph);
@@ -290,20 +290,15 @@ void SomasTensorMemAssigner::GetNextOutputProcess(const session::KernelGraph *gr
   this->get_next_size_ = total_size;
 
   MS_LOG(INFO) << "Special Tensor total size: GetNext Output " << total_size;
-
-  if (save_graphs_) {
-    std::string file_path =
-      save_graphs_path_ + "/" + "somas_getnext_process_" + std::to_string(graph->graph_id()) + ".ir";
-    DumpSomasBasicIR(file_path);
-  }
 }
 
-void SomasTensorMemAssigner::SemiReuseOutputProcess(const session::KernelGraph *graph) {
+void SomasTensorMemAssigner::IndependentNodeOutputProcess(const session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
   auto kernel_cnodes = graph->execution_order();
   size_t total_size = 0;
   for (auto &kernel : kernel_cnodes) {
-    if (AnfAlgo::GetCNodeName(kernel) != kTransDataOpName) {
+    bool independent = AnfAlgo::IsIndependentNode(kernel);
+    if (!independent) {
       continue;
     }
     auto iter = nodes_map_.find(kernel.get());
@@ -316,11 +311,11 @@ void SomasTensorMemAssigner::SemiReuseOutputProcess(const session::KernelGraph *
     }
   }
 
-  MS_LOG(INFO) << "Semi-reusable output total size: " << total_size;
+  MS_LOG(INFO) << "Independent node output total size: " << total_size;
 
   if (save_graphs_) {
     std::string file_path =
-      save_graphs_path_ + "/" + "somas_semi_reuse_process_" + std::to_string(graph->graph_id()) + ".ir";
+      save_graphs_path_ + "/" + "Independent_node_process_" + std::to_string(graph->graph_id()) + ".ir";
     DumpSomasBasicIR(file_path);
   }
 }
@@ -412,7 +407,7 @@ void SomasTensorMemAssigner::RefNodeProcess(const session::KernelGraph *graph) {
 
   MS_LOG(INFO) << "Special Tensor total size: RefNode: input " << total_input_size << " output " << total_output_size;
 
-  if (save_graphs_) {
+  if (save_graphs_ && (total_input_size || total_output_size)) {
     std::string file_path =
       save_graphs_path_ + "/" + "somas_refnode_process_" + std::to_string(graph->graph_id()) + ".ir";
     DumpSomasBasicIR(file_path);
