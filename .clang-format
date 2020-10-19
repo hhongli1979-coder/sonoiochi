@@ -124,6 +124,7 @@ RawStringFormats:
     CanonicalDelimiter: ''
     BasedOnStyle:    google
 ReflowComments:  true
+SortIncludes:    false
 SortUsingDeclarations: true
 SpaceAfterCStyleCast: false
 SpaceAfterTemplateKeyword: true
@@ -146,6 +147,5 @@ StatementMacros:
   - QT_REQUIRE_VERSION
 TabWidth:        2
 UseTab:          Never
-SortIncludes:    false
 ...
 
