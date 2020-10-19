@@ -36,6 +36,9 @@
 #include "src/ops/bn_grad.h"
 #include "nnacl/fp32_grad/batch_norm.h"
 #include "src/ops/adam.h"
+#include "nnacl/fp32_grad/dropout_parameter.h"
+#include "src/ops/dropout.h"
+#include "src/ops/dropout_grad.h"
 
 namespace mindspore::kernel {
 
@@ -376,6 +379,42 @@ OpParameter *PopulateBNGradParameter(const mindspore::lite::PrimitiveC *primitiv
   return reinterpret_cast<OpParameter *>(bnGrad_param);
 }
 
+OpParameter *PopulateDropoutParameter(const mindspore::lite::PrimitiveC *primitive) {
+  DropoutParameter *dropout_parameter = reinterpret_cast<DropoutParameter *>(malloc(sizeof(DropoutParameter)));
+  if (dropout_parameter == nullptr) {
+    MS_LOG(ERROR) << "malloc Dropout Parameter failed.";
+    return nullptr;
+  }
+  memset(dropout_parameter, 0, sizeof(DropoutParameter));
+  dropout_parameter->op_parameter_.type_ = primitive->Type();
+  auto param = reinterpret_cast<mindspore::lite::Dropout *>(const_cast<mindspore::lite::PrimitiveC *>(primitive));
+  dropout_parameter->ratio_ = param->GetRatio();
+  if (dropout_parameter->ratio_ < 0.f || dropout_parameter->ratio_ > 1.f) {
+    MS_LOG(ERROR) << "Dropout ratio must be between 0 to 1, got " << dropout_parameter->ratio_;
+    free(dropout_parameter);
+    return nullptr;
+  }
+  return reinterpret_cast<OpParameter *>(dropout_parameter);
+}
+
+OpParameter *PopulateDropoutGradParameter(const mindspore::lite::PrimitiveC *primitive) {
+  DropoutParameter *dropoutGrad_parameter = reinterpret_cast<DropoutParameter *>(malloc(sizeof(DropoutParameter)));
+  if (dropoutGrad_parameter == nullptr) {
+    MS_LOG(ERROR) << "malloc Dropout Grad Parameter failed.";
+    return nullptr;
+  }
+  memset(dropoutGrad_parameter, 0, sizeof(DropoutParameter));
+  dropoutGrad_parameter->op_parameter_.type_ = primitive->Type();
+  auto param = reinterpret_cast<mindspore::lite::DropoutGrad *>(const_cast<mindspore::lite::PrimitiveC *>(primitive));
+  dropoutGrad_parameter->ratio_ = param->GetRatio();
+  if (dropoutGrad_parameter->ratio_ < 0.f || dropoutGrad_parameter->ratio_ > 1.f) {
+    MS_LOG(ERROR) << "Dropout Grad ratio must be between 0 to 1, got " << dropoutGrad_parameter->ratio_;
+    free(dropoutGrad_parameter);
+    return nullptr;
+  }
+  return reinterpret_cast<OpParameter *>(dropoutGrad_parameter);
+}
+
 void PopulateTrainParameters() {
   auto ppr = PopulateParameterRegistry::GetInstance();
   ppr->AddPopulateParameterFunc(schema::PrimitiveType_ApplyMomentum, PopulateApplyMomentumParameter);
@@ -394,6 +433,8 @@ void PopulateTrainParameters() {
   ppr->AddPopulateParameterFunc(schema::PrimitiveType_BNGrad, PopulateBNGradParameter);
   ppr->AddPopulateParameterFunc(schema::PrimitiveType_Adam, PopulateAdamParameter);
   ppr->AddPopulateParameterFunc(schema::PrimitiveType_Assign, DefaultPopulateParameter);
+  ppr->AddPopulateParameterFunc(schema::PrimitiveType_Dropout, PopulateDropoutParameter);
+  ppr->AddPopulateParameterFunc(schema::PrimitiveType_DropoutGrad, PopulateDropoutGradParameter);
 }
 
 }  // namespace mindspore::kernel
