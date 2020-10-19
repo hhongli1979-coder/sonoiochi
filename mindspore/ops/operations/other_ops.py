@@ -480,11 +480,11 @@ class UpdateState(Primitive):
     UpdateState is used for update side-effect state.
 
     Inputs:
-        - **value** (State) - the state value to return for depend operator.
-        - **expr** (Expression) - the expression to execute with no outputs.
+        - **value** (State) - the state value to be updated.
+        - **expr** (Expression) - the expression to evaluate before state changes.
 
     Outputs:
-        State, the new state value.
+        State, the updated state value.
     """
 
     @prim_attr_register

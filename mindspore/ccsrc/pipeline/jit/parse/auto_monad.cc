@@ -191,12 +191,12 @@ class AutoMonadConverter {
     auto depend = NewValueNode(prim::kPrimDepend);
     if (need_gradient) {
       auto output = func_graph_->NewCNode({depend, return_node, state});
-      func_graph_->set_output(output, true);
+      func_graph_->set_output(output);
     } else {
       auto stop_gradient = NewValueNode(prim::kPrimStopGradient);
       auto stop_node = func_graph_->NewCNode({stop_gradient, state});
       auto output = func_graph_->NewCNode({depend, return_node, stop_node});
-      func_graph_->set_output(output, true);
+      func_graph_->set_output(output);
     }
   }
 
