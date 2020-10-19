@@ -531,7 +531,7 @@ void KernelRuntime::AssignNodeOutputMem(MemType type, const AnfNodePtr &node, in
 
   if (node->isa<CNode>()) {
     bool independent = AnfAlgo::IsIndependentNode(node->cast<CNodePtr>());
-    if (independent && type == kReuseDynamicMem) {
+    if (independent && (type == kReuseDynamicMem || type == kDynamicSomasReuse)) {
       MS_LOG(INFO) << "Independent disable mem_reuse";
       type = kDynamicMem;
     }
