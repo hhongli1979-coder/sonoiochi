@@ -38,9 +38,9 @@ class NetWithLossClass(nn.Cell):
     """
     NetWithLossClass definition
     """
-    def __init__(self, network):
+    def __init__(self, network, sparse=False, reduction='none'):
         super(NetWithLossClass, self).__init__(auto_prefix=False)
-        self.loss = nn.SoftmaxCrossEntropyWithLogits()
+        self.loss = nn.SoftmaxCrossEntropyWithLogits(sparse=sparse, reduction=reduction)
         self.network = network
 
     def construct(self, x, label):
