@@ -17,38 +17,43 @@
  */
 
 #include "pipeline/jit/parse/auto_monad.h"
+#include "pipeline/jit/parse/resolve.h"
 #include "frontend/operator/ops.h"
 #include "utils/flags.h"
 #include "base/core_ops.h"
 
 namespace mindspore::parse {
 
-// Forward declare here because they call each other recusively.
-static EffectInfo GetEffectInfo(const CNodePtr &cnode);
-static EffectInfo GetEffectInfo(const FuncGraphPtr &func_graph);
+namespace {  // namespace anonymous
 
-// Gets primitive from the given cnode, return nullptr if cnode.inputs[0] is not a primitive.
-static PrimitivePtr GetPrimitive(const CNodePtr &cnode) {
-  if (cnode == nullptr || cnode->inputs().empty()) {
-    return nullptr;
-  }
-  PrimitivePtr prim = GetValueNode<PrimitivePtr>(cnode->input(0));
-  if (prim == nullptr) {
-    return nullptr;
-  }
-  auto do_sig = prim->cast<mindspore::prim::DoSignaturePrimitivePtr>();
+// Forward declare here because they call each other recusively.
+EffectInfo GetEffectInfo(const CNodePtr &cnode);
+EffectInfo GetEffectInfo(const FuncGraphPtr &func_graph);
+EffectInfo TraceEffectInfo(const AnfNodePtr &node);
+EffectInfo TraceEffectInfo(const CNodePtr &cnode);
+EffectInfo TraceEffectInfo(const ParameterPtr &para);
+
+// Gets primitive if the node is a primitive value node.
+PrimitivePtr GetPrimitive(const AnfNodePtr &node) {
+  PrimitivePtr prim = GetValueNode<PrimitivePtr>(node);
+  auto do_sig = dyn_cast<mindspore::prim::DoSignaturePrimitive>(prim);
   if (do_sig) {
     auto val = do_sig->function();
-    if (val == nullptr) {
-      return nullptr;
-    }
-    return val->cast<PrimitivePtr>();
+    return dyn_cast<Primitive>(val);
   }
   return prim;
 }
 
+// Gets primitive from the given cnode, return nullptr if cnode.inputs[0] is not a primitive.
+PrimitivePtr GetPrimitive(const CNodePtr &cnode) {
+  if (cnode == nullptr || cnode->inputs().empty()) {
+    return nullptr;
+  }
+  return GetPrimitive(cnode->input(0));
+}
+
 // Gets primitive attribute value as a bool flag.
-static bool GetPrimitiveFlag(const PrimitivePtr &prim, const std::string &attr) {
+bool GetPrimitiveFlag(const PrimitivePtr &prim, const std::string &attr) {
   if (prim != nullptr) {
     auto flag = prim->GetAttr(attr);
     if (flag && flag->isa<BoolImm>()) {
@@ -58,25 +63,197 @@ static bool GetPrimitiveFlag(const PrimitivePtr &prim, const std::string &attr) 
   return false;
 }
 
+// Gets effect info from a primitive by its attributes.
+EffectInfo GetEffectInfo(const PrimitivePtr &prim) {
+  bool effect_io = GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_IO);
+  bool effect_mem = GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_MEM);
+  return {EffectInfo::kDetected, .memory = effect_mem, .io = effect_io};
+}
+
 // Gets func_graph from the given cnode, return nullptr if it is not a func graph call.
-static FuncGraphPtr GetFuncGraph(const CNodePtr &cnode) {
+FuncGraphPtr GetFuncGraph(const CNodePtr &cnode) {
   if (cnode != nullptr && !cnode->inputs().empty()) {
-    auto value = GetValueNode(cnode->input(0));
-    if (value && value->isa<FuncGraph>()) {
-      return value->cast<FuncGraphPtr>();
+    return GetValueNode<FuncGraphPtr>(cnode->input(0));
+  }
+  return nullptr;
+}
+
+using ClassTypePtr = std::shared_ptr<ClassType>;
+
+// Gets class_type from the given cnode->inputs[0].
+ClassTypePtr GetClassType(const CNodePtr &cnode) {
+  if (cnode && !cnode->inputs().empty()) {
+    auto apply = cnode->input(0);
+    auto apply_cnode = dyn_cast<CNode>(apply);
+    if (apply_cnode && !apply_cnode->inputs().empty()) {
+      return GetValueNode<ClassTypePtr>(apply_cnode->input(0));
     }
   }
   return nullptr;
 }
 
+// Gets side effect propagate attribute value from a ClassType object.
+int GetSideEffectPropagate(const ClassTypePtr &class_type) {
+  if (class_type) {
+    auto obj = class_type->obj();
+    if (py::hasattr(obj, GRAPH_FLAG_SIDE_EFFECT_EXCEPTION)) {
+      auto value = py::getattr(obj, GRAPH_FLAG_SIDE_EFFECT_EXCEPTION);
+      return value.cast<int>();
+    }
+  }
+  return 0;
+}
+
+// Gets first input as cnode from the given cnode,
+// return null if input[0] is not a cnode.
+CNodePtr GetFuncCNode(const CNodePtr &cnode) {
+  if (cnode != nullptr && !cnode->inputs().empty()) {
+    return cnode->input(0)->cast<CNodePtr>();
+  }
+  return nullptr;
+}
+
+// Gets first input as function parameter from the given cnode,
+// return null if input[0] is not a parameter.
+ParameterPtr GetFuncParameter(const CNodePtr &cnode) {
+  if (cnode != nullptr && !cnode->inputs().empty()) {
+    return cnode->input(0)->cast<ParameterPtr>();
+  }
+  return nullptr;
+}
+
+// Gets 'side_effect_propagate' attribute value from a primitive.
+int GetSideEffectPropagate(const PrimitivePtr &prim) {
+  if (prim) {
+    auto attr = prim->GetAttr(GRAPH_FLAG_SIDE_EFFECT_PROPAGATE);
+    if (attr && (attr->isa<Int32Imm>() || attr->isa<Int64Imm>())) {
+      return GetValue<int>(attr);
+    }
+  }
+  return 0;
+}
+
+// Trace a cnode for effect info.
+EffectInfo TraceEffectInfo(const CNodePtr &cnode) {
+  // For high-order pritimive such as Partial,
+  // we trace effect info from its argument.
+  auto prim = GetPrimitive(cnode);
+  int index = GetSideEffectPropagate(prim);
+  if (index > 0 && index < static_cast<int>(cnode->size())) {
+    return TraceEffectInfo(cnode->input(static_cast<size_t>(index)));
+  }
+
+  // For func graph calls, we trace effect info from its output.
+  auto called_graph = GetFuncGraph(cnode);
+  if (called_graph) {
+    return TraceEffectInfo(called_graph->output());
+  }
+
+  //
+  // For ClassType as the input[0], if it is a primitive class
+  // with 'side_effect_propagate' attribute, we trace side effect
+  // from its argument indxed by the attribute value.
+  //
+  // e.g.:
+  //     setpara = P.Partial()(P.Assign, self.para)
+  //     setpara(x)
+  //
+  auto class_type = GetClassType(cnode);
+  if (class_type) {
+    int index = GetSideEffectPropagate(class_type);
+    if (index > 0 && index < static_cast<int>(cnode->size())) {
+      return TraceEffectInfo(cnode->input(static_cast<size_t>(index)));
+    }
+  }
+
+  // Otherwise, no side effect found and stop trace.
+  return {EffectInfo::kDetected, false, false};
+}
+
+// Trace an ANFNode for effect info.
+EffectInfo TraceEffectInfo(const AnfNodePtr &node) {
+  if (node) {
+    // Trace cnode.
+    auto cnode = node->cast<CNodePtr>();
+    if (cnode) {
+      return TraceEffectInfo(cnode);
+    }
+
+    // Trace parameter.
+    auto para = node->cast<ParameterPtr>();
+    if (para) {
+      return TraceEffectInfo(para);
+    }
+
+    // Trace primitive.
+    auto prim = GetPrimitive(node);
+    if (prim) {
+      return GetEffectInfo(prim);
+    }
+
+    // Trace func graph.
+    auto value_node = node->cast<ValueNodePtr>();
+    if (value_node && value_node->value()) {
+      auto graph = value_node->value()->cast<FuncGraphPtr>();
+      if (graph) {
+        return GetEffectInfo(graph);
+      }
+      // Something is wrong if we reached here.
+      MS_LOG(WARNING) << "EffectInfo untraceable: " << value_node->DebugString() << std::endl;
+    }
+  }
+
+  // Otherwise, no side effects.
+  return {EffectInfo::kDetected, false, false};
+}
+
+int GetParameterIndex(const FuncGraphPtr &func_graph, const ParameterPtr &para) {
+  int index = 0;
+  for (auto &parameter : func_graph->parameters()) {
+    if (para == parameter) {
+      return index;
+    }
+    ++index;
+  }
+  MS_LOG(EXCEPTION) << "Parameter not found: " << (para ? para->DebugString() : "<null>") << std::endl;
+}
+
+// Trace effect info from function parameter.
+EffectInfo TraceEffectInfo(const ParameterPtr &para) {
+  EffectInfo info{EffectInfo::kDetected, false, false};
+  auto func_graph = para->func_graph();
+  if (func_graph == nullptr) {
+    return info;
+  }
+  // Find index of the parameter, starts from 0.
+  const int para_index = GetParameterIndex(func_graph, para);
+  const size_t input_index = static_cast<size_t>(para_index) + 1;
+  // Search user cnodes of the func graph.
+  auto &users = func_graph->func_graph_cnodes_index();
+  for (auto &user : users) {
+    auto use_index = user.first->second;
+    if (use_index != 0) {
+      // Skip non-caller usage.
+      continue;
+    }
+    // Caller cnode.
+    auto cnode = dyn_cast<CNode>(user.first->first);
+    if (cnode && input_index < cnode->size()) {
+      // Merge caller input effect info.
+      auto input_info = TraceEffectInfo(cnode->input(input_index));
+      info.memory = info.memory || input_info.memory;
+      info.io = info.io || input_info.io;
+    }
+  }
+  return info;
+}
+
 // Detect effect info by depth first search.
-static EffectInfo DetectEffectInfo(const CNodePtr &cnode) {
+EffectInfo DetectEffectInfo(const CNodePtr &cnode) {
   // For primitive, get effect info from its attribute.
   auto prim = GetPrimitive(cnode);
   if (prim) {
-    bool effect_io = GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_IO);
-    bool effect_mem = GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_MEM);
-    return {EffectInfo::kDetected, .memory = effect_mem, .io = effect_io};
+    return GetEffectInfo(prim);
   }
 
   // For func graph, detect effect info by its children cnodes.
@@ -85,12 +262,25 @@ static EffectInfo DetectEffectInfo(const CNodePtr &cnode) {
     return GetEffectInfo(func_graph);
   }
 
-  // TODO: other input[0], e.g. CNode, Parameter
+  // When input[0] is a cnode, it is a function returned from
+  // a high-order function call, we trace it by return value.
+  auto func_cnode = GetFuncCNode(cnode);
+  if (func_cnode) {
+    return TraceEffectInfo(func_cnode);
+  }
+
+  // When input[0] is a parameter, it is a function parameter for
+  // the high-order function, we trace it by caller.
+  auto func_para = GetFuncParameter(cnode);
+  if (func_para) {
+    return TraceEffectInfo(func_para);
+  }
+
   return {EffectInfo::kDetected, false, false};
 }
 
 // Gets EffectInfo for CNode.
-static EffectInfo GetEffectInfo(const CNodePtr &cnode) {
+EffectInfo GetEffectInfo(const CNodePtr &cnode) {
   auto &effect_info = cnode->GetEffectInfo();
   if (effect_info.state != EffectInfo::kUnknown) {
     // Effect info already set, return it.
@@ -107,7 +297,7 @@ static EffectInfo GetEffectInfo(const CNodePtr &cnode) {
 }
 
 // Gets EffectInfo for func graph.
-static EffectInfo GetEffectInfo(const FuncGraphPtr &func_graph) {
+EffectInfo GetEffectInfo(const FuncGraphPtr &func_graph) {
   auto &effect_info = func_graph->GetEffectInfo();
   if (effect_info.state != EffectInfo::kUnknown) {
     // Effect info already set, return it.
@@ -247,12 +437,17 @@ class AutoMonadConverter {
   // The func graph to be converted.
   const FuncGraphPtr &func_graph_;
 
-  // True if this is the top graph.
+  // True if converting top graph.
   const bool top_;
 
+  // Current memory state node, null if no memory side effects.
   AnfNodePtr u_;
+
+  // Current IO state node, null if no IO side effects.
   AnfNodePtr io_;
 };
+
+}  // namespace
 
 // Entry point of the auto-monad pharse,
 // the func_graph should be resolved.
