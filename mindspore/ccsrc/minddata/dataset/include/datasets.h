@@ -81,6 +81,7 @@ class BucketBatchByLengthDataset;
 class BuildVocabDataset;
 #endif
 class ConcatDataset;
+class FilterDataset;
 class MapDataset;
 class ProjectDataset;
 class RenameDataset;
@@ -466,6 +467,9 @@ class Dataset : public std::enable_shared_from_this<Dataset> {
     return shared_from_this();
   }
 
+  /// \brief The function initializes the Python interpreter and Release the GIL
+  void InitInitPyInterpreter();
+
   /// \brief Function to create an Iterator over the Dataset pipeline
   /// \param[in] columns List of columns to be used to specify the order of columns
   /// \return Shared pointer to the Iterator
@@ -536,6 +540,13 @@ class Dataset : public std::enable_shared_from_this<Dataset> {
   /// \param[in] datasets List of shared pointers to the dataset that should be concatenated together
   /// \return Shared pointer to the current ConcatDataset
   std::shared_ptr<ConcatDataset> Concat(const std::vector<std::shared_ptr<Dataset>> &datasets);
+
+  /// \brief Function to create a FilterDataset
+  /// \notes Apply filter to the dataset based on predicate
+  /// \param[in] predicate_func Predicate function to filter dataset
+  /// \param[in] in_col_names Name of input column name to apply filter
+  /// \return Shared pointer to the current FilterDataset
+  std::shared_ptr<FilterDataset> Filter(py::function predicate_func, const std::vector<std::string> &in_col_names);
 
   /// \brief Function to create a MapDataset
   /// \notes Applies each operation in operations to this dataset
@@ -1229,6 +1240,27 @@ class ConcatDataset : public Dataset {
 
  private:
   std::vector<std::shared_ptr<Dataset>> datasets_;
+};
+
+class FilterDataset : public Dataset {
+  public:
+  /// \brief Constructor
+  FilterDataset(py::function predicate_func, const std::vector<std::string> &in_col_names);
+
+  /// \brief Destructor
+  ~FilterDataset() = default;
+
+  /// \brief a base class override function to create the required runtime dataset op objects for this class
+  /// \return The list of shared pointers to the newly created DatasetOps
+  std::vector<std::shared_ptr<DatasetOp>> Build() override;
+
+  /// \brief Parameters validation
+  /// \return bool true if all the params are valid
+  bool ValidateParams() override;
+
+ private:
+  py::function predicate_func_;
+  std::vector<std::string> in_columns_;
 };
 
 class MapDataset : public Dataset {
