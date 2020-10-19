@@ -27,6 +27,9 @@ bool IsPartOutputsOfHcclOp(const AnfNodePtr &node, const CNodePtr &cur_hccl, con
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(cur_hccl);
   MS_EXCEPTION_IF_NULL(graph);
+  if (AnfAlgo::IsCommunicationOp(node)) {
+    return true;
+  }
   if (!AnfAlgo::CheckPrimitiveType(node, prim::kPrimTupleGetItem)) {
     return false;
   }
