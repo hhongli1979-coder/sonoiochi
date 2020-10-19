@@ -424,7 +424,7 @@ FunctionBlockPtr Parser::ParseExpr(const FunctionBlockPtr &block, const py::obje
     AnfNodePtr value_node = ParseExprNode(block, value_object);
 
     if (py::len(expand_info) == 2) {
-      // exporession that not assigned to any variable,
+      // expression that not assigned to any variable,
       // this is usually a call with side effects,
       // e.g.: print(x)
       // we save it as an isolate node.
