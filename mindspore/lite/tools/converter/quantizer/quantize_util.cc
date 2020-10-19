@@ -304,6 +304,65 @@ STATUS PostBitPack(float *weight, size_t shapeSize, size_t bitNum) {
 
   return RET_OK;
 }
+
+float CalPercentile(const std::vector<float> &datas, const int &percent){
+  const int size = datas.size();
+  float val = percent / 100.0 * size ;
+  int index = std::ceil(val);
+  float result = 0.0;
+  if (index - val > 0) {
+    result = datas.at(index-1);
+
+
+  } else {
+    result = (datas.at(index-1) + datas.at(index)) / 2;
+  }
+
+
+  return result;
+}
+
+std::pair<float, float> PercentMethod(std::vector<float> min_datas,
+                                      std::vector<float> max_datas){
+
+  constexpr float ratio = 10.0;
+  std::sort(max_datas.begin(), max_datas.end());
+  std::sort(min_datas.begin(), min_datas.end());
+  float min_val = CalPercentile(min_datas, 10);
+  float max_val = CalPercentile(max_datas, 90);
+  std::reverse(max_datas.begin(), max_datas.end());:wq
+  assert(min_val < max_val);
+  assert(min_datas.size() == max_datas.size());
+  float min_tmp = min_val;
+  float max_tmp = max_val;
+  size_t min_idx = 0;
+  size_t max_idx = 0;
+  size_t length = min_datas.size();
+  for (size_t i = 0; i < length; i++) {
+    if (min_datas.at(i) + 0.1 > max_tmp) {
+      break;
+    }
+    float min_range = (min_datas.at(i) - min_tmp) / (max_tmp - min_tmp);
+    float min_quantile = float(i - min_idx) / (length- min_idx);
+    float x = min_range / min_quantile;
+    if (min_quantile > 0 && x > ratio) {
+      min_idx = i;
+      min_tmp = min_datas.at(i);
+    }
+    if (min_tmp + 0.1 > max_datas.at(i)) {
+      break;
+    }
+    float max_range = (max_tmp - max_datas.at(i)) / (max_tmp - min_tmp);
+    float max_quantile = float(i - max_idx) / (length- max_idx);
+    x = max_range / max_quantile;
+    if (max_quantile > 0 && x > ratio) {
+      max_idx = i;
+      max_tmp = max_datas.at(i);
+    }
+  }
+  std::pair<float, float> result{max_tmp, min_tmp};
+  return result;
+}
 }  // namespace quant
 }  // namespace lite
 }  // namespace mindspore
