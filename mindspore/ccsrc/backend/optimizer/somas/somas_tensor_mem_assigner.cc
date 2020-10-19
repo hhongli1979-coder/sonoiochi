@@ -281,12 +281,15 @@ void SomasTensorMemAssigner::GetNextOutputProcess(const session::KernelGraph *gr
     if (iter != nodes_map_.end()) {
       auto getnext_output_tensors = iter->second->output_tensors;
       for (auto &tensor : getnext_output_tensors) {
+        tensor->offset_ = total_size;
         total_size += tensor->GetSize();
         tensor->lifelong_value_ = kLifeLongGraphAll;
         tensor->type_ = kGetNextOutput;
       }
     }
   }
+
+  this->get_next_size_ = total_size;
 
   MS_LOG(INFO) << "Special Tensor total size: GetNext Output " << total_size;
 }
@@ -552,7 +555,7 @@ bool SomasTensorMemAssigner::Assign(const session::KernelGraph *graph) {
   // Solver info -- moved here because we set sizes to zero in ref node preprocessing (was before in GetSomasTensors())
   MS_LOG(INFO) << "Start Loop to create solver info";
   for (SomasTensorPtr tensor : tensors_list_) {
-    if (tensor->GetSolverTensorDesc() != nullptr) {
+    if (tensor->GetSolverTensorDesc() != nullptr && tensor->type_ != kGetNextOutput) {
       SomasSolverTensorDesc *pSolverTensor = tensor->GetSolverTensorDesc();
       solver_tensor_desc_list_.insert(std::pair<size_t, SomasSolverTensorDesc *>(pSolverTensor->index_, pSolverTensor));
     }
@@ -573,7 +576,7 @@ bool SomasTensorMemAssigner::Assign(const session::KernelGraph *graph) {
 
   // Update solver_tensor_desc offset to tensors list
   for (auto &tensor : tensors_list_) {
-    tensor->SetOffset();
+    tensor->SetOffset(get_next_size_);
   }
 
   // Ref Node Postprocessing
@@ -587,7 +590,7 @@ bool SomasTensorMemAssigner::Assign(const session::KernelGraph *graph) {
   MS_LOG(INFO) << "\nEnd Solving Postprocessing for Ref Node";
 
   // Set mem_offset_ value by solver result
-  mem_offset_ = static_cast<size_t>(somas_solver_->GetMaxOffset());
+  mem_offset_ = static_cast<size_t>(somas_solver_->GetMaxOffset()) + get_next_size_;
   return SUCCESS;
 }
 
