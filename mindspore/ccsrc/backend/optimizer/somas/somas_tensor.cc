@@ -22,7 +22,7 @@
 namespace mindspore {
 namespace somas {
 SomasTensor::SomasTensor(size_t id, SomasNodePtr source_node, SomasStreamPtr source_stream, size_t real_size,
-                         size_t lifelong_value, bool workspace, bool output)
+                         LifeLongType lifelong_value, bool workspace, bool output)
     : lifelong_value_(lifelong_value),
       workspace_(workspace),
       output_(output),

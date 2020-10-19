@@ -53,6 +53,13 @@ enum TensorType {
   kUnknown
 };
 
+enum LifeLongType {
+  kLifeLongNone,        // life time is from tensor start to tensor end
+  kLifeLongGraphAll,    // life time is  from graph start to graph end
+  kLifeLongGraphStart,  // life time is  from graph start to tensor end
+  kLifeLongGraphEnd     // life time is  from tensor start to graph end
+};
+
 using SomasNodePtr = std::shared_ptr<SomasNode>;
 using SomasStreamPtr = std::shared_ptr<SomasStream>;
 
@@ -61,7 +68,7 @@ class SomasTensor {
   using SomasTensorPtr = std::shared_ptr<SomasTensor>;
 
   size_t size_;
-  size_t lifelong_value_;  // 0 -> nothing, 1 -> lifelong_, 2 -> semi_lifelong_start_, 3 -> semi_lifelong_end_
+  LifeLongType lifelong_value_;
 
   bool workspace_;
   bool output_;
@@ -82,7 +89,7 @@ class SomasTensor {
 
   // Constructors/Destructors
   explicit SomasTensor(size_t id, SomasNodePtr source_node, SomasStreamPtr source_stream, size_t real_size,
-                       size_t lifelong_value = 0, bool workspace = false, bool output = false);
+                       LifeLongType lifelong_value = kLifeLongNone, bool workspace = false, bool output = false);
   SomasTensor(const SomasTensor &) = delete;
   SomasTensor &operator=(const SomasTensor &) = delete;
   ~SomasTensor() {}
