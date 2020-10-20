@@ -127,7 +127,7 @@ void SomasSolverPre::Log(const session::KernelGraph *graph,
   }
 #endif
 
-  path_string = real_path;
+  std::string path_string = real_path;
   ChangeFileMode(path_string, S_IRWXU);
   std::ofstream ofs_1(real_path);
 
@@ -174,7 +174,7 @@ void SomasSolverPre::Log(const session::KernelGraph *graph,
     MS_LOG(DEBUG) << "Dir " << out_filename << " does not exit.";
   }
 #endif
-  std::string path_string = real_path;
+  path_string = real_path;
   ChangeFileMode(path_string, S_IRWXU);
   std::ofstream ofs_2(real_path);
 
