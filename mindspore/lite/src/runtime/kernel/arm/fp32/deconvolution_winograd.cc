@@ -17,16 +17,11 @@
 #include "src/runtime/kernel/arm/fp32/deconvolution_winograd.h"
 #include "src/runtime/runtime_api.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
-using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_NULL_PTR;
 using mindspore::lite::RET_OK;
-using mindspore::schema::PrimitiveType_DeConv2D;
-using mindspore::schema::Format::Format_NHWC;
 
 namespace mindspore::kernel {
-
 DeConvolutionWinogradCPUKernel::~DeConvolutionWinogradCPUKernel() {
   FreeResizeBuf();
   FreeDeconvParam();
@@ -143,7 +138,6 @@ int DeConvolutionWinogradCPUKernel::InitParameter() {
     if (unit.use_winograd_) {
       if (deconv_param_->a_buffer_[unit.winograd_.kh_].buf_init_ == false) {
         deconv_param_->a_buffer_[unit.winograd_.kh_].buf_init_ = true;
-        deconv_param_->a_buffer_[unit.winograd_.kh_].trans_formed_ = false;
 
         size = unit.winograd_.kh_ * unit.winograd_.kw_ * DECONV_WINOGRAD_DEFAULT_TILE * deconv_param_->ic_up4_;
         deconv_param_->a_buffer_[unit.winograd_.kh_].middle_buffer_ =
@@ -313,9 +307,6 @@ int DeConvolutionWinogradCPUKernel::DoDeconv(int task_id) {
     int calculate_count = MSMIN(DECONV_WINOGRAD_DEFAULT_TILE,
                                 deconv_param_->in_tile_w_count_ * deconv_param_->in_tile_h_count_ - start_index);
 
-    for (int i = 0; i < DECONV_WINOGRAD_BUFFER_COUNT; i++) {
-      deconv_param_->a_buffer_[i].trans_formed_ = false;
-    }
     DeconvWg(nhwc_input_, tile_in, tile_out, start_index, calculate_count, conv_param_, deconv_param_, task_id);
 
     std::unique_lock<std::mutex> merge_lock(lock_);
@@ -334,8 +325,7 @@ int DeConvolutionWinogradCPUKernel::DeDeconvPost(int task_id) {
   PostConvFuncFp32C4(nc4hw4_output_ + task_id * thread_stride_hw_ * C4NUM,
                      nhwc_output_ + task_id * thread_stride_hw_ * conv_param_->output_channel_,
                      reinterpret_cast<float *>(bias_data_), conv_param_->output_channel_, current_plane,
-                     deconv_param_->output_plane_, conv_param_->act_type_ == ActType_Relu,
-                     conv_param_->act_type_ == ActType_Relu6);
+                     deconv_param_->output_plane_, conv_param_->act_type_);
   return RET_OK;
 }
 
@@ -353,10 +343,7 @@ int DeConvolutionWinogradCPUKernel::Run() {
     nhwc_output_ = src_out + batch_index * deconv_param_->output_plane_ * conv_param_->output_channel_;
 
     ::memset(nc4hw4_output_, 0, deconv_param_->output_plane_ * deconv_param_->oc_div4_ * C4NUM * sizeof(float));
-    for (int i = 0; i < deconv_param_->thread_num_; i++) {
-      DoDeconv(i);
-    }
-    //    ParallelLaunch(this->context_->thread_pool_, DeConvWgFp32Run, this, deconv_param_->thread_num_);
+    ParallelLaunch(this->context_->thread_pool_, DeConvWgFp32Run, this, deconv_param_->thread_num_);
 
     /*post bias activate and nhwc */
     ParallelLaunch(this->context_->thread_pool_, DeConvWgPostFp32Run, this, thread_num_hw_);

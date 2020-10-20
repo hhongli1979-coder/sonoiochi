@@ -18,17 +18,17 @@
 #define MINDSPORE_CCSRC_MINDDATA_DATASET_INCLUDE_DATASETS_H_
 
 #include <unistd.h>
-#include <vector>
+#include <map>
 #include <memory>
 #include <set>
-#include <map>
-#include <utility>
 #include <string>
+#include <utility>
+#include <vector>
 #include "minddata/dataset/core/constants.h"
 #include "minddata/dataset/engine/data_schema.h"
-#include "minddata/dataset/include/tensor.h"
 #include "minddata/dataset/include/iterator.h"
 #include "minddata/dataset/include/samplers.h"
+#include "minddata/dataset/include/tensor.h"
 #include "minddata/dataset/include/type_id.h"
 #include "minddata/dataset/kernels/c_func_op.h"
 #include "minddata/dataset/kernels/tensor_op.h"
@@ -66,6 +66,7 @@ class CsvBase;
 class ImageFolderDataset;
 #ifndef ENABLE_ANDROID
 class ManifestDataset;
+class MindDataDataset;
 #endif
 class MnistDataset;
 class RandomDataset;
@@ -242,6 +243,37 @@ std::shared_ptr<ManifestDataset> Manifest(const std::string &dataset_file, const
                                           const std::shared_ptr<SamplerObj> &sampler = RandomSampler(),
                                           const std::map<std::string, int32_t> &class_indexing = {},
                                           bool decode = false);
+#endif
+
+#ifndef ENABLE_ANDROID
+/// \brief Function to create a MindDataDataset
+/// \param[in] dataset_file File name of one component of a mindrecord source. Other files with identical source
+///     in the same path will be found and loaded automatically.
+/// \param[in] columns_list List of columns to be read (default={})
+/// \param[in] sampler Object used to choose samples from the dataset. If sampler is not given,
+///     a `RandomSampler` will be used to randomly iterate the entire dataset (default = RandomSampler()),
+///     supported sampler list: SubsetRandomSampler, PkSampler, RandomSampler, SequentialSampler, DistributedSampler.
+/// \param[in] padded_sample Samples will be appended to dataset, where keys are the same as column_list.
+/// \param[in] num_padded Number of padding samples. Dataset size plus num_padded should be divisible by num_shards.
+/// \return Shared pointer to the current MindDataDataset
+std::shared_ptr<MindDataDataset> MindData(const std::string &dataset_file,
+                                          const std::vector<std::string> &columns_list = {},
+                                          const std::shared_ptr<SamplerObj> &sampler = RandomSampler(),
+                                          nlohmann::json padded_sample = nullptr, int64_t num_padded = 0);
+
+/// \brief Function to create a MindDataDataset
+/// \param[in] dataset_files List of dataset files to be read directly.
+/// \param[in] columns_list List of columns to be read (default={})
+/// \param[in] sampler Object used to choose samples from the dataset. If sampler is not given,
+///     a `RandomSampler` will be used to randomly iterate the entire dataset (default = RandomSampler()),
+///     supported sampler list: SubsetRandomSampler, PkSampler, RandomSampler, SequentialSampler, DistributedSampler.
+/// \param[in] padded_sample Samples will be appended to dataset, where keys are the same as column_list.
+/// \param[in] num_padded Number of padding samples. Dataset size plus num_padded should be divisible by num_shards.
+/// \return Shared pointer to the current MindDataDataset
+std::shared_ptr<MindDataDataset> MindData(const std::vector<std::string> &dataset_files,
+                                          const std::vector<std::string> &columns_list = {},
+                                          const std::shared_ptr<SamplerObj> &sampler = RandomSampler(),
+                                          nlohmann::json padded_sample = nullptr, int64_t num_padded = 0);
 #endif
 
 /// \brief Function to create a MnistDataset
@@ -442,8 +474,8 @@ class Dataset : public std::enable_shared_from_this<Dataset> {
   virtual std::vector<std::shared_ptr<DatasetOp>> Build() = 0;
 
   /// \brief Pure virtual function for derived class to implement parameters validation
-  /// \return bool true if all the parameters are valid
-  virtual bool ValidateParams() = 0;
+  /// \return Status Status::OK() if all the parameters are valid
+  virtual Status ValidateParams() = 0;
 
   /// \brief Setter function for runtime number of workers
   /// \param[in] num_workers The number of threads in this operator
@@ -692,8 +724,8 @@ class AlbumDataset : public Dataset {
   std::vector<std::shared_ptr<DatasetOp>> Build() override;
 
   /// \brief Parameters validation
-  /// \return bool true if all the params are valid
-  bool ValidateParams() override;
+  /// \return Status Status::OK() if all the parameters are valid
+  Status ValidateParams() override;
 
  private:
   std::string dataset_dir_;
@@ -717,8 +749,8 @@ class CelebADataset : public Dataset {
   std::vector<std::shared_ptr<DatasetOp>> Build() override;
 
   /// \brief Parameters validation
-  /// \return bool true if all the params are valid
-  bool ValidateParams() override;
+  /// \return Status Status::OK() if all the parameters are valid
+  Status ValidateParams() override;
 
  private:
   std::string dataset_dir_;
@@ -743,8 +775,8 @@ class Cifar10Dataset : public Dataset {
   std::vector<std::shared_ptr<DatasetOp>> Build() override;
 
   /// \brief Parameters validation
-  /// \return bool true if all the params are valid
-  bool ValidateParams() override;
+  /// \return Status Status::OK() if all the parameters are valid
+  Status ValidateParams() override;
 
  private:
   std::string dataset_dir_;
@@ -765,8 +797,8 @@ class Cifar100Dataset : public Dataset {
   std::vector<std::shared_ptr<DatasetOp>> Build() override;
 
   /// \brief Parameters validation
-  /// \return bool true if all the params are valid
-  bool ValidateParams() override;
+  /// \return Status Status::OK() if all the parameters are valid
+  Status ValidateParams() override;
 
  private:
   std::string dataset_dir_;
@@ -790,8 +822,8 @@ class CLUEDataset : public Dataset {
   std::vector<std::shared_ptr<DatasetOp>> Build() override;
 
   /// \brief Parameters validation
-  /// \return bool true if all the params are valid
-  bool ValidateParams() override;
+  /// \return Status Status::OK() if all the parameters are valid
+  Status ValidateParams() override;
 
  private:
   /// \brief Split string based on a character delimiter
@@ -821,8 +853,8 @@ class CocoDataset : public Dataset {
   std::vector<std::shared_ptr<DatasetOp>> Build() override;
 
   /// \brief Parameters validation
-  /// \return bool true if all the params are valid
-  bool ValidateParams() override;
+  /// \return Status Status::OK() if all the parameters are valid
+  Status ValidateParams() override;
 
  private:
   std::string dataset_dir_;
@@ -869,8 +901,8 @@ class CSVDataset : public Dataset {
   std::vector<std::shared_ptr<DatasetOp>> Build() override;
 
   /// \brief Parameters validation
-  /// \return bool true if all the params are valid
-  bool ValidateParams() override;
+  /// \return Status Status::OK() if all the parameters are valid
+  Status ValidateParams() override;
 
  private:
   std::vector<std::string> dataset_files_;
@@ -899,8 +931,8 @@ class ImageFolderDataset : public Dataset {
   std::vector<std::shared_ptr<DatasetOp>> Build() override;
 
   /// \brief Parameters validation
-  /// \return bool true if all the params are valid
-  bool ValidateParams() override;
+  /// \return Status Status::OK() if all the parameters are valid
+  Status ValidateParams() override;
 
  private:
   std::string dataset_dir_;
@@ -926,8 +958,8 @@ class ManifestDataset : public Dataset {
   std::vector<std::shared_ptr<DatasetOp>> Build() override;
 
   /// \brief Parameters validation
-  /// \return bool true if all the params are valid
-  bool ValidateParams() override;
+  /// \return Status Status::OK() if all the parameters are valid
+  Status ValidateParams() override;
 
  private:
   std::string dataset_file_;
@@ -935,6 +967,50 @@ class ManifestDataset : public Dataset {
   bool decode_;
   std::map<std::string, int32_t> class_index_;
   std::shared_ptr<SamplerObj> sampler_;
+};
+#endif
+
+#ifndef ENABLE_ANDROID
+class MindDataDataset : public Dataset {
+ public:
+  /// \brief Constructor
+  MindDataDataset(const std::vector<std::string> &dataset_files, const std::vector<std::string> &columns_list,
+                  const std::shared_ptr<SamplerObj> &sampler, nlohmann::json padded_sample, int64_t num_padded);
+
+  /// \brief Constructor
+  MindDataDataset(const std::string &dataset_file, const std::vector<std::string> &columns_list,
+                  const std::shared_ptr<SamplerObj> &sampler, nlohmann::json padded_sample, int64_t num_padded);
+
+  /// \brief Destructor
+  ~MindDataDataset() = default;
+
+  /// \brief a base class override function to create the required runtime dataset op objects for this class
+  /// \return The list of shared pointers to the newly created DatasetOps
+  std::vector<std::shared_ptr<DatasetOp>> Build() override;
+
+  /// \brief Parameters validation
+  /// \return Status Status::OK() if all the parameters are valid
+  Status ValidateParams() override;
+
+  /// \brief Build sampler chain for minddata dataset
+  /// \return Status Status::OK() if input sampler is valid
+  Status BuildMindDatasetSamplerChain(const std::shared_ptr<SamplerObj> &sampler,
+                                      std::vector<std::shared_ptr<mindrecord::ShardOperator>> *operators_,
+                                      int64_t num_padded);
+
+  /// \brief Set sample_bytes when padded_sample has py::byte value
+  /// \note Pybind will use this function to set sample_bytes into MindDataDataset
+  void SetSampleBytes(std::map<std::string, std::string> *sample_bytes);
+
+ private:
+  std::string dataset_file_;                // search_for_pattern_ will be true in this mode
+  std::vector<std::string> dataset_files_;  // search_for_pattern_ will be false in this mode
+  bool search_for_pattern_;
+  std::vector<std::string> columns_list_;
+  std::shared_ptr<SamplerObj> sampler_;
+  nlohmann::json padded_sample_;
+  std::map<std::string, std::string> sample_bytes_;  // enable in python
+  int64_t num_padded_;
 };
 #endif
 
@@ -951,8 +1027,8 @@ class MnistDataset : public Dataset {
   std::vector<std::shared_ptr<DatasetOp>> Build() override;
 
   /// \brief Parameters validation
-  /// \return bool true if all the params are valid
-  bool ValidateParams() override;
+  /// \return Status Status::OK() if all the parameters are valid
+  Status ValidateParams() override;
 
  private:
   std::string dataset_dir_;
@@ -989,8 +1065,8 @@ class RandomDataset : public Dataset {
   std::vector<std::shared_ptr<DatasetOp>> Build() override;
 
   /// \brief Parameters validation
-  /// \return bool true if all the params are valid
-  bool ValidateParams() override;
+  /// \return Status Status::OK() if all the parameters are valid
+  Status ValidateParams() override;
 
  private:
   /// \brief A quick inline for producing a random number between (and including) min/max
@@ -1023,8 +1099,8 @@ class TextFileDataset : public Dataset {
   std::vector<std::shared_ptr<DatasetOp>> Build() override;
 
   /// \brief Parameters validation
-  /// \return bool true if all the params are valid
-  bool ValidateParams() override;
+  /// \return Status Status::OK() if all the parameters are valid
+  Status ValidateParams() override;
 
  private:
   std::vector<std::string> dataset_files_;
@@ -1074,8 +1150,8 @@ class TFRecordDataset : public Dataset {
   std::vector<std::shared_ptr<DatasetOp>> Build() override;
 
   /// \brief Parameters validation
-  /// \return bool true if all the params are valid
-  bool ValidateParams() override;
+  /// \return Status Status::OK() if all the parameters are valid
+  Status ValidateParams() override;
 
  private:
   std::vector<std::string> dataset_files_;
@@ -1104,8 +1180,8 @@ class VOCDataset : public Dataset {
   std::vector<std::shared_ptr<DatasetOp>> Build() override;
 
   /// \brief Parameters validation
-  /// \return bool true if all the params are valid
-  bool ValidateParams() override;
+  /// \return Status Status::OK() if all the parameters are valid
+  Status ValidateParams() override;
 
  private:
   const std::string kColumnImage = "image";
@@ -1140,8 +1216,8 @@ class BatchDataset : public Dataset {
   std::vector<std::shared_ptr<DatasetOp>> Build() override;
 
   /// \brief Parameters validation
-  /// \return bool true if all the params are valid
-  bool ValidateParams() override;
+  /// \return Status Status::OK() if all the parameters are valid
+  Status ValidateParams() override;
 
  private:
   int32_t batch_size_;
@@ -1170,8 +1246,8 @@ class BucketBatchByLengthDataset : public Dataset {
   std::vector<std::shared_ptr<DatasetOp>> Build() override;
 
   /// \brief Parameters validation
-  /// \return bool true if all the params are valid
-  bool ValidateParams() override;
+  /// \return Status Status::OK() if all the parameters are valid
+  Status ValidateParams() override;
 
  private:
   std::vector<std::string> column_names_;
@@ -1198,8 +1274,8 @@ class BuildVocabDataset : public Dataset {
   std::vector<std::shared_ptr<DatasetOp>> Build() override;
 
   /// \brief Parameters validation
-  /// \return bool true if all the params are valid
-  bool ValidateParams() override;
+  /// \return Status Status::OK() if all the parameters are valid
+  Status ValidateParams() override;
 
  private:
   std::shared_ptr<Vocab> vocab_;
@@ -1224,8 +1300,8 @@ class ConcatDataset : public Dataset {
   std::vector<std::shared_ptr<DatasetOp>> Build() override;
 
   /// \brief Parameters validation
-  /// \return bool true if all the params are valid
-  bool ValidateParams() override;
+  /// \return Status Status::OK() if all the parameters are valid
+  Status ValidateParams() override;
 
  private:
   std::vector<std::shared_ptr<Dataset>> datasets_;
@@ -1245,8 +1321,8 @@ class MapDataset : public Dataset {
   std::vector<std::shared_ptr<DatasetOp>> Build() override;
 
   /// \brief Parameters validation
-  /// \return bool true if all the params are valid
-  bool ValidateParams() override;
+  /// \return Status Status::OK() if all the parameters are valid
+  Status ValidateParams() override;
 
  private:
   std::vector<std::shared_ptr<TensorOperation>> operations_;
@@ -1268,8 +1344,8 @@ class ProjectDataset : public Dataset {
   std::vector<std::shared_ptr<DatasetOp>> Build() override;
 
   /// \brief Parameters validation
-  /// \return bool true if all the params are valid
-  bool ValidateParams() override;
+  /// \return Status Status::OK() if all the parameters are valid
+  Status ValidateParams() override;
 
  private:
   std::vector<std::string> columns_;
@@ -1288,8 +1364,8 @@ class RenameDataset : public Dataset {
   std::vector<std::shared_ptr<DatasetOp>> Build() override;
 
   /// \brief Parameters validation
-  /// \return bool true if all the params are valid
-  bool ValidateParams() override;
+  /// \return Status Status::OK() if all the parameters are valid
+  Status ValidateParams() override;
 
  private:
   std::vector<std::string> input_columns_;
@@ -1309,8 +1385,8 @@ class RepeatDataset : public Dataset {
   std::vector<std::shared_ptr<DatasetOp>> Build() override;
 
   /// \brief Parameters validation
-  /// \return bool true if all the params are valid
-  bool ValidateParams() override;
+  /// \return Status Status::OK() if all the parameters are valid
+  Status ValidateParams() override;
 
  private:
   int32_t repeat_count_;
@@ -1324,7 +1400,7 @@ class ShuffleDataset : public Dataset {
 
   std::vector<std::shared_ptr<DatasetOp>> Build() override;
 
-  bool ValidateParams() override;
+  Status ValidateParams() override;
 
  private:
   int32_t shuffle_size_;
@@ -1345,8 +1421,8 @@ class SkipDataset : public Dataset {
   std::vector<std::shared_ptr<DatasetOp>> Build() override;
 
   /// \brief Parameters validation
-  /// \return bool true if all the params are valid
-  bool ValidateParams() override;
+  /// \return Status Status::OK() if all the parameters are valid
+  Status ValidateParams() override;
 
  private:
   int32_t skip_count_;
@@ -1365,8 +1441,8 @@ class TakeDataset : public Dataset {
   std::vector<std::shared_ptr<DatasetOp>> Build() override;
 
   /// \brief Parameters validation
-  /// \return bool true if all the params are valid
-  bool ValidateParams() override;
+  /// \return Status Status::OK() if all the parameters are valid
+  Status ValidateParams() override;
 
  private:
   int32_t take_count_;
@@ -1385,8 +1461,8 @@ class ZipDataset : public Dataset {
   std::vector<std::shared_ptr<DatasetOp>> Build() override;
 
   /// \brief Parameters validation
-  /// \return bool true if all the params are valid
-  bool ValidateParams() override;
+  /// \return Status Status::OK() if all the parameters are valid
+  Status ValidateParams() override;
 
  private:
   std::vector<std::shared_ptr<Dataset>> datasets_;

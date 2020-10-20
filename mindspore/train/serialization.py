@@ -173,10 +173,8 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True, async_save=F
 
     if not isinstance(save_obj, nn.Cell) and not isinstance(save_obj, list):
         raise TypeError("The parameter save_obj should be nn.Cell or list, but got {}".format(type(save_obj)))
-    if not isinstance(integrated_save, bool):
-        raise TypeError("The parameter integrated_save should be bool, but got {}".format(type(integrated_save)))
-    if not isinstance(async_save, bool):
-        raise TypeError("The parameter async_save should be bool, but got {}".format(type(async_save)))
+    integrated_save = Validator.check_bool(integrated_save)
+    async_save = Validator.check_bool(async_save)
 
     logger.info("Execute save checkpoint process.")
 
@@ -227,13 +225,26 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True, async_save=F
     logger.info("Save checkpoint process finish.")
 
 
-def load_checkpoint(ckpt_file_name, net=None):
+def _check_param_prefix(filter_prefix, param_name):
+    """Checks whether the prefix of parameter name matches the given filter_prefix."""
+    for prefix in filter_prefix:
+        if param_name.find(prefix) == 0 \
+                and (param_name == prefix or param_name[len(prefix)] == "." or (prefix and prefix[-1] == ".")):
+            return True
+    return False
+
+
+def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=None):
     """
     Loads checkpoint info from a specified file.
 
     Args:
         ckpt_file_name (str): Checkpoint file name.
         net (Cell): Cell network. Default: None
+        strict_load (bool): Whether to strict load the parameter into net. If False, it will load parameter
+                           in the param_dict into net with the same suffix. Default: False
+        filter_prefix (Union[str, list[str], tuple[str]]): Parameter with the filter prefix will not be loaded.
+            Default: None.
 
     Returns:
         Dict, key is parameter name, value is a Parameter.
@@ -253,6 +264,19 @@ def load_checkpoint(ckpt_file_name, net=None):
     if os.path.getsize(ckpt_file_name) == 0:
         raise ValueError("The checkpoint file may be empty, please make sure enter the correct file name.")
 
+    if filter_prefix is not None:
+        if not isinstance(filter_prefix, (str, list, tuple)):
+            raise TypeError(f"The type of filter_prefix must be str, list[str] or tuple[str] "
+                            f"when filter_prefix is not None, but got {str(type(filter_prefix))}.")
+        if isinstance(filter_prefix, str):
+            filter_prefix = (filter_prefix,)
+        if not filter_prefix:
+            raise ValueError("The filter_prefix can't be empty when filter_prefix is list or tuple.")
+        for index, prefix in enumerate(filter_prefix):
+            if not isinstance(prefix, str):
+                raise TypeError(f"The type of filter_prefix must be str, list[str] or tuple[str], "
+                                f"but got {str(type(prefix))} at index {index}.")
+
     logger.info("Execute load checkpoint process.")
     checkpoint_list = Checkpoint()
 
@@ -266,9 +290,10 @@ def load_checkpoint(ckpt_file_name, net=None):
 
     parameter_dict = {}
     try:
-        element_id = 0
         param_data_list = []
-        for element in checkpoint_list.value:
+        for element_id, element in enumerate(checkpoint_list.value):
+            if filter_prefix is not None and _check_param_prefix(filter_prefix, element.tag):
+                continue
             data = element.tensor.tensor_content
             data_type = element.tensor.tensor_type
             np_type = tensor_to_np_type[data_type]
@@ -296,27 +321,30 @@ def load_checkpoint(ckpt_file_name, net=None):
                     param_value = param_data.reshape(param_dim)
                     parameter_dict[element.tag] = Parameter(Tensor(param_value, ms_type), name=element.tag)
 
-            element_id += 1
-
         logger.info("Load checkpoint process finish.")
 
     except BaseException as e:
         logger.error("Failed to load the checkpoint file `%s`.", ckpt_file_name)
         raise RuntimeError(e.__str__())
 
+    if not parameter_dict:
+        raise ValueError(f"The loaded parameter dict is empty after filtering, please check filter_prefix.")
+
     if net is not None:
-        load_param_into_net(net, parameter_dict)
+        load_param_into_net(net, parameter_dict, strict_load)
 
     return parameter_dict
 
 
-def load_param_into_net(net, parameter_dict):
+def load_param_into_net(net, parameter_dict, strict_load=False):
     """
     Loads parameters into network.
 
     Args:
         net (Cell): Cell network.
         parameter_dict (dict): Parameter dictionary.
+        strict_load (bool): Whether to strict load the parameter into net. If False, it will load parameter
+                           in the param_dict into net with the same suffix. Default: False
 
     Raises:
         TypeError: Argument is not a Cell, or parameter_dict is not a Parameter dictionary.
@@ -331,6 +359,7 @@ def load_param_into_net(net, parameter_dict):
         msg = ("Argument parameter_dict should be a dict, but got {}.".format(type(parameter_dict)))
         raise TypeError(msg)
 
+    strict_load = Validator.check_bool(strict_load)
     logger.info("Execute load parameter into net process.")
     net.init_parameters_data()
     param_not_load = []
@@ -345,7 +374,7 @@ def load_param_into_net(net, parameter_dict):
         else:
             param_not_load.append(param.name)
 
-    if param_not_load:
+    if param_not_load and not strict_load:
         _load_dismatch_prefix_params(net, parameter_dict, param_not_load)
 
     logger.debug("Params not matched(in net but not in parameter_dict):")

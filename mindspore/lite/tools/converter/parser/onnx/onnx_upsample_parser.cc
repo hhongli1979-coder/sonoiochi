@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#include <memory>
 #include "tools/converter/parser/onnx/onnx_upsample_parser.h"
+#include <memory>
 
 namespace mindspore {
 namespace lite {
@@ -42,9 +42,9 @@ STATUS OnnxUpsampleParser::Parse(const onnx::GraphProto &onnx_graph, const onnx:
     const auto &attribute_name = onnx_node_attr.name();
     if (attribute_name == "mode") {
       if ("nearest" == onnx_node_attr.s()) {
-        attr->method = schema::ResizeMethod_NEAREST_NEIGHBOR;
+        attr->method = schema::ResizeMethod_NEAREST;
       } else if ("bilinear" == onnx_node_attr.s()) {
-        attr->method = schema::ResizeMethod_BILINEAR;
+        attr->method = schema::ResizeMethod_LINEAR;
       } else {
         MS_LOG(ERROR) << "Resize do not support upsample mode";
         return RET_ERROR;
