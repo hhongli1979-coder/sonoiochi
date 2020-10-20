@@ -210,9 +210,39 @@ kernel::LiteKernel *CpuScaleFp32KernelCreator(const std::vector<lite::Tensor *> 
     return nullptr;
   }
 
+  auto *weight_tensor = inputs.at(kWeightIndex);
+  auto *restore_data = weight_tensor->MutableData();
+  if (weight_tensor->data_type() == kNumberTypeFloat16) {
+    auto *fp32_weight = kernel::LiteKernelUtil::ConvertFp16TensorToFp32(weight_tensor);
+    if (fp32_weight == nullptr) {
+      MS_LOG(ERROR) << "fp32_weight data is nullptr.";
+      return nullptr;
+    }
+    weight_tensor->SetData(fp32_weight);
+  }
+
+  lite::Tensor *bias_tensor = nullptr;
+  float *bias_restore_data = nullptr;
+  if (inputs.size() > kBiasIndex) {
+    bias_tensor = inputs.at(kBiasIndex);
+    bias_restore_data = static_cast<float *>(bias_tensor->MutableData());
+    if (bias_tensor->data_type() == kNumberTypeFloat16) {
+      auto *fp32_bias = kernel::LiteKernelUtil::ConvertFp16TensorToFp32(bias_tensor);
+      if (fp32_bias == nullptr) {
+        MS_LOG(ERROR) << "fp32_weight data is nullptr.";
+        return nullptr;
+      }
+      bias_tensor->SetData(fp32_bias);
+    }
+  }
+
   auto *kernel = new (std::nothrow) ScaleCPUKernel(opParameter, inputs, outputs, ctx, primitive);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "New kernel fails.";
+    if (weight_tensor->data_type() == kNumberTypeFloat16) {
+      weight_tensor->FreeData();
+      weight_tensor->SetData(restore_data);
+    }
     free(opParameter);
     return nullptr;
   }
@@ -220,8 +250,24 @@ kernel::LiteKernel *CpuScaleFp32KernelCreator(const std::vector<lite::Tensor *> 
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
                   << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
+    if (weight_tensor->data_type() == kNumberTypeFloat16) {
+      weight_tensor->FreeData();
+      weight_tensor->SetData(restore_data);
+    }
+    if (bias_tensor != nullptr && bias_tensor->data_type() == kNumberTypeFloat16) {
+      bias_tensor->FreeData();
+      bias_tensor->SetData(bias_restore_data);
+    }
     delete kernel;
     return nullptr;
+  }
+  if (weight_tensor->data_type() == kNumberTypeFloat16) {
+    weight_tensor->FreeData();
+    weight_tensor->SetData(restore_data);
+  }
+  if (bias_tensor != nullptr && bias_tensor->data_type() == kNumberTypeFloat16) {
+    bias_tensor->FreeData();
+    bias_tensor->SetData(bias_restore_data);
   }
   return kernel;
 }

@@ -29,8 +29,8 @@ Flags::Flags() {
   AddFlag(&Flags::outputFile, "outputFile", "Output model file path. Will add .ms automatically", "");
   AddFlag(&Flags::weightFile, "weightFile", "Input model weight file. Needed when fmk is CAFFE. CAFFE: *.caffemodel",
           "");
-  AddFlag(&Flags::inferenceTypeIn, "inferenceType", "Data type of input and output tensors. FLOAT | INT8 | UINT8",
-          "FLOAT");
+  AddFlag(&Flags::inferenceTypeIn, "inferenceType",
+          "Data type of input and output tensors. FLOAT | INT8 | UINT8 | DEFAULT", "DEFAULT");
   AddFlag(&Flags::quantTypeIn, "quantType", "Quantization Type. AwareTraining | PostTraining | WeightQuant", "");
   AddFlag(&Flags::bitNum, "bitNum", "Weight quantization bitNum", "8");
   AddFlag(&Flags::quantWeightSize, "quantWeightSize", "Weight quantization size threshold", "0");
@@ -84,6 +84,8 @@ int Flags::Init(int argc, const char **argv) {
     this->inferenceType = TypeId::kNumberTypeInt8;
   } else if (this->inferenceTypeIn == "UINT8") {
     this->inferenceType = TypeId::kNumberTypeUInt8;
+  } else if (this->inferenceTypeIn == "DEFAULT") {
+    this->inferenceType = TypeId::kTypeUnknown;
   } else {
     std::cerr << "INPUT INVALID: inferenceType is invalid: %s, supported inferenceType: FLOAT | INT8 | UINT8",
       this->inferenceTypeIn.c_str();
