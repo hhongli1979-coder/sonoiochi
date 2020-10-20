@@ -22,6 +22,7 @@
 #include "minddata/dataset/engine/datasetops/cache_merge_op.h"
 #include "minddata/dataset/engine/datasetops/device_queue_op.h"
 #include "minddata/dataset/engine/datasetops/epoch_ctrl_op.h"
+#include "minddata/dataset/engine/datasetops/source/generator_op.h"
 
 namespace mindspore {
 namespace dataset {
@@ -119,13 +120,13 @@ Status RepeatPass::RunOnNode(std::shared_ptr<RepeatOp> node, bool *modified) {
   eoe_op_stacks_.pop();
 
   // We are a repeat op in the descendant tree of a merge op, then we take the saved lookup up
-  // and add it to the list of eoe/leaf ops for the repeat.  It is important that the op is removed
-  // from the save area, because the merge op above us may also take action on it later for a different
-  // case when there is no repeat in the merge leg.
+  // and set its total repeats. It is important that the op is removed from the save area,
+  // because the merge op above us may also take action on it later for a different case when
+  // there is no repeat in the merge leg.
   if (is_merge_ && cache_lookup_) {
     cache_lookup_->set_total_repeats(num_repeats_);
     cache_lookup_->set_num_repeats_per_epoch(num_repeats_ / num_epochs_);
-    node->AddToEoeList(std::move(cache_lookup_));
+    cache_lookup_.reset();
   }
 
   // If we are a nested repeat, then we add ourself to the repeat stack for the next one above us.
@@ -172,31 +173,17 @@ Status RepeatPass::RunOnNode(std::shared_ptr<EpochCtrlOp> node, bool *modified) 
 // CacheOp removes previous leaf ops and replaces them with itself
 Status RepeatPass::RunOnNode(std::shared_ptr<CacheOp> node, bool *modified) {
   is_cached_ = false;
-  if (is_repeated_) {
-    // if we are a cache within a repeat path of the tree, then there will be
-    // eoe-generating ops in the eoe op stack in the tree.  They are flagged as such so that the
-    // repeat or epoch ctrl operators can work with them for repeat activity during runtime.
-    // However, since a cache is present:
-    // - unflag those ops as being repeated ops
-    // - remove them from the eoe op stack so that repeat op above in the tree won't know about them
-    // - add ourself (the cache op), as an eoe op
-    // We do this so that those old leafs become 1-time use (up to eoe), never repeated.  Instead
-    // the repeating behaviours shall be invoked against the cache op.
-    std::shared_ptr<DatasetOp> leaf_op = PopFromEOEOpStack();
-    while (leaf_op != nullptr) {
-      leaf_op = PopFromEOEOpStack();
-    }
-    AddToEOEOpStack(std::static_pointer_cast<DatasetOp>(node));
 
-    // adjust the total epochs and total repeats for ops under this cache op
-    std::shared_ptr<DatasetOp> cached_op = PopFromCachedOpStack();
-    while (cached_op != nullptr) {
-      int32_t cached_op_total_repeats = cached_op->op_total_repeats() / num_repeats_;
-      cached_op->set_total_repeats(cached_op_total_repeats);
-      // Cached ops will only be executed on the first epoch, therefore, num_epochs_ = 1
-      cached_op->set_num_repeats_per_epoch(cached_op_total_repeats);
-      cached_op = PopFromCachedOpStack();
-    }
+  // if we are a cache within a repeat path of the tree, then adjust the total repeats and total epochs for cached ops.
+  // So that those cached nodes become 1-time use (up to eoe), never repeated.  Instead
+  // the repeating behaviours shall be invoked against the cache op.
+  std::shared_ptr<DatasetOp> cached_op = PopFromCachedOpStack();
+  while (cached_op != nullptr) {
+    int32_t cached_op_total_repeats = cached_op->op_total_repeats() / num_repeats_;
+    cached_op->set_total_repeats(cached_op_total_repeats);
+    // Cached ops will only be executed on the first epoch, therefore, num_epochs_ = 1
+    cached_op->set_num_repeats_per_epoch(cached_op_total_repeats);
+    cached_op = PopFromCachedOpStack();
   }
 
   node->set_total_repeats(num_repeats_);
@@ -204,16 +191,27 @@ Status RepeatPass::RunOnNode(std::shared_ptr<CacheOp> node, bool *modified) {
   return Status::OK();
 }
 
-// All operators have a flag that might be set related to the repeat and any leaf nodes need to be set up
-// for use with a controlling repeat above it.
-Status RepeatPass::RunOnNode(std::shared_ptr<DatasetOp> node, bool *modified) {
+Status RepeatPass::RunOnNode(std::shared_ptr<GeneratorOp> node, bool *modified) {
   // If we are in a repeat path, then set our repeated flag
   if (is_repeated_) {
-    // if we are a leaf node then save ourself in a stack for the repeat operator above us
-    if (node->IsLeaf()) {
+    // if infinite repeat save ourself in a stack for the repeat operator above us
+    if (num_repeats_ < 0) {
       AddToEOEOpStack(node);
     }
   }
+  // If we are under a cache op, then save ourselves to the cached op stack.
+  if (is_cached_) {
+    AddToCachedOpStack(node);
+  }
+  // Set total repeats and total epochs for the node
+  node->set_total_repeats(num_repeats_);
+  node->set_num_repeats_per_epoch(num_repeats_ / num_epochs_);
+  return Status::OK();
+}
+// All operators have a flag that might be set related to the repeat and any leaf nodes need to be set up
+// for use with a controlling repeat above it.
+Status RepeatPass::RunOnNode(std::shared_ptr<DatasetOp> node, bool *modified) {
+  // If we are under a cache op, then save ourselves to the cached op stack.
   if (is_cached_) {
     AddToCachedOpStack(node);
   }
@@ -230,14 +228,6 @@ Status RepeatPass::RunOnNode(std::shared_ptr<CacheMergeOp> node, bool *modified)
   if (cache_lookup_) {
     cache_lookup_->set_total_repeats(num_repeats_);
     cache_lookup_->set_num_repeats_per_epoch(num_repeats_ / num_epochs_);
-  }
-  // Setting the flag is needed since we didn't call the base class DatasetOp version
-  if (is_repeated_) {
-    // If there was not any repeat in the merge cache miss leg, then the cache_lookup
-    // would not have been consumed yet.  In that case, we need to assign it to the upper repeat eoe stack
-    if (cache_lookup_) {
-      AddToEOEOpStack(std::move(cache_lookup_));
-    }
   }
   node->set_total_repeats(num_repeats_);
   node->set_num_repeats_per_epoch(num_repeats_ / num_epochs_);

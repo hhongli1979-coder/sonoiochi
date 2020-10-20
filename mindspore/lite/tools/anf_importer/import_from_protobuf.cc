@@ -679,39 +679,37 @@ bool AnfImporterFromProtobuf::BuildReturnForFuncGraph(const FuncGraphPtr &output
     MS_LOG(INFO) << "Construct funcgraph finined, all success.";
   } else {
 #ifdef SUPPORT_TRAIN
-    auto return_node = outputFuncGraph->get_return();
-    if (return_node) {
-        return_node->add_input(cnode_ptr);
-      } else {
-#else
-      {
+    auto ret_node = outputFuncGraph->get_return();
+    if (ret_node) {
+      ret_node->add_input(cnode_ptr);
+      return true;
+    }
 #endif
-        const onnx::ValueInfoProto &output_node = importProto.output(0);
-        const onnx::TypeProto &output_typeproto = output_node.type();
-        int output_type = output_typeproto.tensor_type().elem_type();
-        std::vector<int> output_shape;
-        for (int i = 0; i < output_typeproto.tensor_type().shape().dim_size(); ++i) {
-          output_shape.push_back(output_typeproto.tensor_type().shape().dim(i).dim_value());
-        }
-        auto type_ptr = TypeIdToType(kDefaultValueSwitchMap[output_type]);
-        auto abstract_tensor = std::make_shared<abstract::AbstractTensor>(type_ptr, output_shape);
-        inputs.clear();
-        auto primReturn = std::make_unique<schema::PrimitiveT>();
-        MS_ASSERT(primReturn != nullptr);
-        primReturn->value.type = schema::PrimitiveType_Return;
-        std::shared_ptr<PrimitiveC> primitiveTReturnValuePtr = std::make_shared<PrimitiveC>(primReturn.release());
-        MS_ASSERT(primitiveTReturnValuePtr != nullptr);
-        inputs.push_back(NewValueNode(primitiveTReturnValuePtr));
-        inputs.push_back(cnode_ptr);
-        auto return_node = outputFuncGraph->NewCNode(inputs);
-        if (return_node == nullptr) {
-          MS_LOG(ERROR) << "funcgraph new cnode failed";
-          return false;
-        }
-        return_node->set_abstract(abstract_tensor);
-        outputFuncGraph->set_return(return_node);
-        MS_LOG(INFO) << "Construct funcgraph finined, all success!";
-      }
+    const onnx::ValueInfoProto &output_node = importProto.output(0);
+    const onnx::TypeProto &output_typeproto = output_node.type();
+    int output_type = output_typeproto.tensor_type().elem_type();
+    std::vector<int> output_shape;
+    for (int i = 0; i < output_typeproto.tensor_type().shape().dim_size(); ++i) {
+      output_shape.push_back(output_typeproto.tensor_type().shape().dim(i).dim_value());
+    }
+    auto type_ptr = TypeIdToType(kDefaultValueSwitchMap[output_type]);
+    auto abstract_tensor = std::make_shared<abstract::AbstractTensor>(type_ptr, output_shape);
+    inputs.clear();
+    auto primReturn = std::make_unique<schema::PrimitiveT>();
+    MS_ASSERT(primReturn != nullptr);
+    primReturn->value.type = schema::PrimitiveType_Return;
+    std::shared_ptr<PrimitiveC> primitiveTReturnValuePtr = std::make_shared<PrimitiveC>(primReturn.release());
+    MS_ASSERT(primitiveTReturnValuePtr != nullptr);
+    inputs.push_back(NewValueNode(primitiveTReturnValuePtr));
+    inputs.push_back(cnode_ptr);
+    auto return_node = outputFuncGraph->NewCNode(inputs);
+    if (return_node == nullptr) {
+      MS_LOG(ERROR) << "funcgraph new cnode failed";
+      return false;
+    }
+    return_node->set_abstract(abstract_tensor);
+    outputFuncGraph->set_return(return_node);
+    MS_LOG(INFO) << "Construct funcgraph finined, all success!";
   }
   return true;
 }

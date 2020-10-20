@@ -170,7 +170,7 @@ void TrainSession::Eval() {
   }
 }
 
-void  TrainSession::BuildInferenceKernelsRecursive(kernel::LiteKernel* kernel, std::vector<kernel::LiteKernel *> *v) {
+void TrainSession::BuildInferenceKernelsRecursive(kernel::LiteKernel *kernel, std::vector<kernel::LiteKernel *> *v) {
   if (std::find(v->begin(), v->end(), kernel) == v->end()) {  // kernel is not in vector
     v->push_back(kernel);
     for (auto in_node : kernel->in_kernels()) {
@@ -179,7 +179,7 @@ void  TrainSession::BuildInferenceKernelsRecursive(kernel::LiteKernel* kernel, s
   }
 }
 
-void  TrainSession::BuildInferenceKernelsMap() {
+void TrainSession::BuildInferenceKernelsMap() {
   std::vector<kernel::LiteKernel *> req_kernels;
   for (auto kernel : this->kernels_) {
     if (IsLossKernel(kernel)) {  // For each loss in the system add backward tree
@@ -193,6 +193,9 @@ void  TrainSession::BuildInferenceKernelsMap() {
     if (std::find(req_kernels.begin(), req_kernels.end(), kernel) != req_kernels.end()) {
       inference_kernels_.push_back(kernel);
     }
+  }
+  if (inference_kernels_.size() == 0) {
+    inference_kernels_ = this->kernels_;
   }
 }
 

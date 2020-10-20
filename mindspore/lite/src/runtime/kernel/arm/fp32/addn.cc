@@ -72,7 +72,7 @@ int AddNCPUKernel::Run() {
       param.in_elements_num0_ = in_tensors_[0]->ElementsNum();
       param.in_elements_num1_ = in_tensors_[1]->ElementsNum();
       param.out_elements_num_ = out_tensors_[0]->ElementsNum();
-      param.broadcasting_     = true;
+      param.broadcasting_ = true;
       ElementOptAdd(input0_data, input1_data, output_data, elements_num_, &param);
     }
 
@@ -84,9 +84,9 @@ int AddNCPUKernel::Run() {
         param.in_elements_num0_ = in_tensors_[i]->ElementsNum();
         param.in_elements_num1_ = out_tensors_[0]->ElementsNum();
         param.out_elements_num_ = out_tensors_[0]->ElementsNum();
-        param.broadcasting_     = true;
-        ElementOptAdd(reinterpret_cast<float *>(in_tensors_[i]->MutableData()), output_data, output_data,
-                      elements_num_, &param);
+        param.broadcasting_ = true;
+        ElementOptAdd(reinterpret_cast<float *>(in_tensors_[i]->MutableData()), output_data, output_data, elements_num_,
+                      &param);
       }
     }
     return RET_OK;
@@ -121,6 +121,7 @@ kernel::LiteKernel *CpuAddNFp32KernelCreator(const std::vector<lite::Tensor *> &
   }
   if (ctx == nullptr) {
     MS_LOG(ERROR) << "Input context is nullptr!";
+    free(op_parameter);
     return nullptr;
   }
   MS_ASSERT(desc.type == schema::PrimitiveType_AddN);
@@ -128,6 +129,7 @@ kernel::LiteKernel *CpuAddNFp32KernelCreator(const std::vector<lite::Tensor *> &
   auto *kernel = new (std::nothrow) AddNCPUKernel(op_parameter, inputs, outputs, ctx, primitive);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "new AddNCPUKernel fail!";
+    free(op_parameter);
     return nullptr;
   }
   auto ret = kernel->Init();
