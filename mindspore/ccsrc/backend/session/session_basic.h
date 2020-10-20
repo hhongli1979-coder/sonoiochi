@@ -76,9 +76,9 @@ class SessionBasic : public std::enable_shared_from_this<SessionBasic> {
   void RunGraphAsync(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs, VectorRef *outputs);
   void BuildOp(const OpRunInfoPtr &, const GraphInfo &, const std::vector<tensor::TensorPtr> &input_tensors,
                const std::vector<int> &tensors_mask);
-  void RunOp(const OpRunInfoPtr &, const GraphInfo &, const std::vector<tensor::TensorPtr> &input_tensors, VectorRef *outputs);
+  void RunOp(const OpRunInfoPtr &, const GraphInfo &, const std::vector<tensor::TensorPtr> &input_tensors, const VectorRefPtr& outputs);
   void RunOpMemoryAlloc(const OpRunInfoPtr &, const GraphInfo &, const std::vector<tensor::TensorPtr> &input_tensors);
-  void RunOpPrepare(const OpRunInfoPtr &, const GraphInfo &, const std::vector<tensor::TensorPtr> &input_tensors, VectorRef *outputs);
+  void RunOpPrepare(const OpRunInfoPtr &, const GraphInfo &, const std::vector<tensor::TensorPtr> &input_tensors, const VectorRefPtr& outputs);
 
   virtual void RegisterSummaryCallBackFunc(const CallBackFunc &callback);
 
@@ -106,9 +106,9 @@ class SessionBasic : public std::enable_shared_from_this<SessionBasic> {
                                                          const std::vector<tensor::TensorPtr> &inputs);
   void UpdateOutputsImpl(const std::shared_ptr<KernelGraph> &kernel_graph, VectorRef *const outputs,
                      const std::vector<tensor::TensorPtr> &input_tensors) const;
-  void UpdateOutputsTensorAddr(const std::shared_ptr<KernelGraph> &kernel_graph, VectorRef *const outputs,
+  void UpdateOutputsTensorAddr(const std::shared_ptr<KernelGraph> &kernel_graph, const VectorRefPtr &outputs,
                          const std::vector<tensor::TensorPtr> &input_tensors) const;
-  void RunOpCreateOutputs(const std::shared_ptr<KernelGraph> &kernel_graph, VectorRef *const outputs,
+  void RunOpCreateOutputs(const std::shared_ptr<KernelGraph> &kernel_graph, const VectorRefPtr& outputs,
                          const std::vector<tensor::TensorPtr> &input_tensors) const;
   virtual void RunOpMemoryAllocImpl(const OpRunInfoPtr &run_op_info, const std::vector<tensor::TensorPtr> &input_tensors,
                                     KernelGraph *kernel_graph) const {}
@@ -162,7 +162,7 @@ class SessionBasic : public std::enable_shared_from_this<SessionBasic> {
   virtual void BuildOpImpl(const OpRunInfoPtr &op_run_info, const GraphInfo &graph_info,
                            const std::vector<tensor::TensorPtr> &input_tensors, const std::vector<int> &tensors_mask) {}
   virtual void RunOpImpl(const OpRunInfoPtr &op_run_info, const GraphInfo &graph_info,
-                         const std::vector<tensor::TensorPtr> &input_tensors, VectorRef *outputs) {}
+                         const std::vector<tensor::TensorPtr> &input_tensors, const VectorRefPtr &outputs) {}
   void RunInfer(NotNull<FuncGraphPtr> func_graph, const std::vector<tensor::TensorPtr> &inputs);
   // Get graph by graph id ,if not exist return null ptr
   KernelGraphPtr GetGraph(GraphId graph_id) const;

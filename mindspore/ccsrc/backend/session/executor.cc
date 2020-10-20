@@ -109,7 +109,7 @@ void BuildOpTask::Run() {
 
 void RunOpTask::Run() {
   MS_EXCEPTION_IF_NULL(session_);
-  session_->RunOpImpl(op_run_info_, graph_info_, input_tensors_, &outputs_);
+  session_->RunOpImpl(op_run_info_, graph_info_, input_tensors_, outputs_);
 }
 
 void RunOpMallocTask::Run() {
@@ -119,7 +119,7 @@ void RunOpMallocTask::Run() {
 
 void RunOpPrepareTask::Run() {
   MS_EXCEPTION_IF_NULL(session_);
-  session_->RunOpCreateOutputs(session_->GetRunOpGraph(graph_info_), &outputs_, input_tensors_);
+  session_->RunOpCreateOutputs(session_->GetRunOpGraph(graph_info_), outputs_, input_tensors_);
 }
 
 void CreateCommGroupTask::Run() { result_ = CommManager::GetInstance().CreateGroupSync(group_name_, ranks_); }
@@ -321,12 +321,13 @@ void Executor::BuildOp(const SessionPtr &session, const OpRunInfoPtr &op_run_inf
 }
 
 void Executor::RunOp(const SessionPtr &session, const OpRunInfoPtr &op_run_info, const GraphInfo &graph_info,
-                     const std::vector<tensor::TensorPtr> &input_tensors, VectorRef *outputs) {
+                     const std::vector<tensor::TensorPtr> &input_tensors, const VectorRefPtr& outputs) {
   auto task = std::make_shared<RunOpTask>();
   task->session_ = session;
   task->op_run_info_ = op_run_info;
   task->graph_info_ = graph_info;
   task->input_tensors_ = input_tensors;
+  task->outputs_ = outputs;
   AsyncRunTask(task);
 }
 
@@ -341,14 +342,14 @@ void Executor::RunOpMemoryAlloc(const SessionPtr &session, const OpRunInfoPtr &o
 }
 
 void Executor::RunOpPrepare(const SessionPtr &session, const OpRunInfoPtr &op_run_info, const GraphInfo &graph_info,
-                       const std::vector<tensor::TensorPtr> &input_tensors, VectorRef *outputs) {
+                       const std::vector<tensor::TensorPtr> &input_tensors, const VectorRefPtr& outputs) {
   auto task = std::make_shared<RunOpPrepareTask>();
   task->session_ = session;
   task->op_run_info_ = op_run_info;
   task->graph_info_ = graph_info;
   task->input_tensors_ = input_tensors;
+  task->outputs_ = outputs;
   SyncRunTask(task);
-  *outputs = task->outputs_;
 }
 
 bool Executor::CreateCommGroup(const std::string &group_name, std::vector<uint32_t> ranks) {

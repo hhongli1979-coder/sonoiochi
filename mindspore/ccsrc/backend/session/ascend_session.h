@@ -79,7 +79,7 @@ class AscendSession : public SessionBasic {
   void BuildOpImpl(const OpRunInfoPtr &op_run_info, const GraphInfo &graph_info,
                    const std::vector<tensor::TensorPtr> &input_tensors, const std::vector<int> &tensors_mask) override;
   void RunOpImpl(const OpRunInfoPtr &op_run_info, const GraphInfo &graph_info,
-                 const std::vector<tensor::TensorPtr> &input_tensors, VectorRef *outputs) override;
+                 const std::vector<tensor::TensorPtr> &input_tensors, const VectorRefPtr &outputs) override;
 
  private:
   // compile child graph when session have multiple child graphs

@@ -1024,7 +1024,7 @@ void SessionBasic::UpdateOutputsImpl(const std::shared_ptr<KernelGraph> &kernel_
   }
 }
 
-void SessionBasic::UpdateOutputsTensorAddr(const std::shared_ptr<KernelGraph> &kernel_graph, VectorRef *const outputs,
+void SessionBasic::UpdateOutputsTensorAddr(const std::shared_ptr<KernelGraph> &kernel_graph, const VectorRefPtr &outputs,
                              const std::vector<tensor::TensorPtr> &input_tensors) const {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   MS_EXCEPTION_IF_NULL(outputs);
@@ -1034,17 +1034,18 @@ void SessionBasic::UpdateOutputsTensorAddr(const std::shared_ptr<KernelGraph> &k
   }
   for (size_t i = 0; i < anf_outputs.size(); ++i) {
     auto real_node_with_index = AnfAlgo::VisitKernel(anf_outputs[i], 0);
-    if (!outputs[i].isa<Tensor>()) {
-      MS_LOG(EXCEPTION) << "Invalid output type:" << outputs[i].type_name();
+
+    if (!utils::isa<tensor::TensorPtr>(outputs->operator[](i))) {
+      MS_LOG(EXCEPTION) << "Invalid output type:" << outputs->operator[](i).type_name();
     }
-    auto tensor = outputs->cast<TensorPtr>();
+    auto tensor = utils::cast<tensor::TensorPtr>(outputs->operator[](i));
     auto address = AnfAlgo::GetMutableOutputAddr(real_node_with_index.first, real_node_with_index.second);
     tensor->set_device_address(address);
     tensor->SetNeedWait(false);
   }
 }
 
-void SessionBasic::RunOpCreateOutputs(const std::shared_ptr<KernelGraph> &kernel_graph, VectorRef *const outputs,
+void SessionBasic::RunOpCreateOutputs(const std::shared_ptr<KernelGraph> &kernel_graph, const VectorRefPtr& outputs,
                                      const std::vector<tensor::TensorPtr> &input_tensors) const {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   MS_EXCEPTION_IF_NULL(outputs);
@@ -1421,7 +1422,7 @@ void SessionBasic::BuildOp(const OpRunInfoPtr &op_run_info, const GraphInfo &gra
 }
 
 void SessionBasic::RunOp(const OpRunInfoPtr &op_run_info, const GraphInfo &graph_info,
-                         const std::vector<tensor::TensorPtr> &input_tensors, VectorRef *outputs) {
+                         const std::vector<tensor::TensorPtr> &input_tensors, const VectorRefPtr& outputs) {
   MS_EXCEPTION_IF_NULL(executor_);
   executor_->RunOp(shared_from_this(), op_run_info, graph_info, input_tensors, outputs);
 }
@@ -1431,7 +1432,7 @@ void SessionBasic::RunOpMemoryAlloc(const OpRunInfoPtr &op_run_info, const Graph
   executor_->RunOpMemoryAlloc(shared_from_this(), op_run_info, graph_info, input_tensors);
 }
 
-void SessionBasic::RunOpPrepare(const OpRunInfoPtr &op_run_info, const GraphInfo &graph_info, const std::vector<tensor::TensorPtr> &input_tensors, VectorRef *outputs) {
+void SessionBasic::RunOpPrepare(const OpRunInfoPtr &op_run_info, const GraphInfo &graph_info, const std::vector<tensor::TensorPtr> &input_tensors, const VectorRefPtr& outputs) {
   MS_EXCEPTION_IF_NULL(executor_);
   executor_->RunOpPrepare(shared_from_this(), op_run_info, graph_info, input_tensors, outputs);
 }

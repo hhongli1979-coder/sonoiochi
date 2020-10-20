@@ -119,7 +119,7 @@ class RunOpTask : public Task {
   OpRunInfoPtr op_run_info_{nullptr};
   GraphInfo graph_info_;
   std::vector<tensor::TensorPtr> input_tensors_;
-  VectorRef outputs_;
+  VectorRefPtr outputs_;
 };
 
 class RunOpMallocTask : public Task {
@@ -141,7 +141,7 @@ class RunOpPrepareTask : public Task {
   OpRunInfoPtr op_run_info_{nullptr};
   GraphInfo graph_info_;
   std::vector<tensor::TensorPtr> input_tensors_;
-  VectorRef outputs_;
+  VectorRefPtr outputs_;
 };
 
 class CreateCommGroupTask : public Task {
@@ -185,12 +185,12 @@ class Executor {
   void BuildOp(const SessionPtr &session, const OpRunInfoPtr &op_run_info, const GraphInfo &graph_info,
                const std::vector<tensor::TensorPtr> &input_tensors, const std::vector<int> &tensors_mask);
   void RunOp(const SessionPtr &session, const OpRunInfoPtr &op_run_info, const GraphInfo &graph_info,
-             const std::vector<tensor::TensorPtr> &input_tensors, VectorRef *outputs);
+             const std::vector<tensor::TensorPtr> &input_tensors, const VectorRefPtr& outputs);
 
   void RunOpMemoryAlloc(const SessionPtr &session, const OpRunInfoPtr &op_run_info, const GraphInfo &graph_info,
                         const std::vector<tensor::TensorPtr> &input_tensors);
   void RunOpPrepare(const SessionPtr &session, const OpRunInfoPtr &op_run_info, const GraphInfo &graph_info,
-             const std::vector<tensor::TensorPtr> &input_tensors, VectorRef *outputs);
+             const std::vector<tensor::TensorPtr> &input_tensors, const VectorRefPtr& outputs);
   void OnRunGraphFinished();
   bool CreateCommGroup(const std::string &group_name, std::vector<uint32_t> ranks);
   bool DestroyCommGroup(const std::string &group_name);

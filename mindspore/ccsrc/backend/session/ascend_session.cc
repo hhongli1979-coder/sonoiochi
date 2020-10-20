@@ -375,7 +375,7 @@ void AscendSession::BuildOpImpl(const OpRunInfoPtr &op_run_info, const GraphInfo
 }
 
 void AscendSession::RunOpImpl(const OpRunInfoPtr &op_run_info, const GraphInfo &graph_info,
-                              const std::vector<tensor::TensorPtr> &input_tensors, VectorRef *outputs) {
+                              const std::vector<tensor::TensorPtr> &input_tensors, const VectorRefPtr &outputs) {
   auto graph = run_op_graphs_[graph_info];
   MS_EXCEPTION_IF_NULL(graph);
   MS_LOG(INFO) << "Run op " << op_run_info->op_name << " start!";

@@ -675,11 +675,11 @@ py::object RunOpInMs(const OpExecInfoPtr &op_exec_info, PynativeStatusCode *stat
                                     op_exec_info->value);
   session->BuildOp(op_run_info, graph_info, input_tensors, tensors_mask);
   EraseValueNodeTensor(tensors_mask, &input_tensors);
-  VectorRef outputs;
+  VectorRefPtr outputs = std::make_shared<VectorRef>();
   // session->RunOpMemoryAlloc(op_run_info, graph_info, input_tensors);
-  session->RunOpPrepare(op_run_info, graph_info, input_tensors, &outputs);
-  session->RunOp(op_run_info, graph_info, input_tensors, &outputs);
-  auto result = BaseRefToPyData(outputs);
+  session->RunOpPrepare(op_run_info, graph_info, input_tensors, outputs);
+  session->RunOp(op_run_info, graph_info, input_tensors, outputs);
+  auto result = BaseRefToPyData(*outputs);
   ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, false);
   *status = PYNATIVE_SUCCESS;
   MS_LOG(INFO) << "End run op[" << op_exec_info->op_name << "] with backend policy ms";
