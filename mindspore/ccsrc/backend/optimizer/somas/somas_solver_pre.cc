@@ -15,6 +15,7 @@
 */
 
 #include <cstdio>
+#include <fstream>
 #include <memory>
 #include <string>
 #include <utility>
@@ -126,7 +127,7 @@ void SomasSolverPre::Log(const session::KernelGraph *graph,
   }
 #endif
 
-  std::string path_string = real_path;
+  path_string = real_path;
   ChangeFileMode(path_string, S_IRWXU);
   std::ofstream ofs_1(real_path);
 
