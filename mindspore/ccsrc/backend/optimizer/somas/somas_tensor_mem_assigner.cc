@@ -581,7 +581,6 @@ void SomasTensorMemAssigner::PreprocessingConflicts() {
   for (SomasNodePtr node : nodes_list_) node->PresetAncestorStreams(streams_list_);
 
   // Compute ancestor nodes : needs to be executed in topological order
-  std::sort(nodes_list_.begin(), nodes_list_.end(), this->NodeSort);
   for (SomasNodePtr node : nodes_list_) node->ComputeAncestorNodes();
 
   // Compute MaxDestinationId for between-stream tensors
@@ -619,10 +618,6 @@ void SomasTensorMemAssigner::PreprocessingConflicts() {
       tensor->lifetime_.end_ = tensor->GetSourceNode()->GetId();
     }
   }
-}
-
-bool SomasTensorMemAssigner::NodeSort(SomasNodePtr node1, SomasNodePtr node2) {
-  return (node1->GetId() < node2->GetId());
 }
 
 static bool LifetimeOverlap(lifetime_t lifetime1, lifetime_t lifetime2) {

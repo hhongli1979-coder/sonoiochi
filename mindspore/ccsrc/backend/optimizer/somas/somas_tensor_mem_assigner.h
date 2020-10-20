@@ -102,7 +102,6 @@ class SomasTensorMemAssigner {
   void UnReuseNodeProcess(const session::KernelGraph *graph);
   SomasTensorPtr CreateGapTensor(size_t gap_tensor_id);
   void GenContiguousList(const session::KernelGraph *graph);
-  static bool NodeSort(SomasNodePtr, SomasNodePtr);
   void PreprocessingConflicts();
   void ComputeConflictPairs();
 
