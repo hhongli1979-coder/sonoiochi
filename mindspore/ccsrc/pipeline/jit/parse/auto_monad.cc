@@ -117,7 +117,7 @@ CNodePtr GetFuncCNode(const CNodePtr &cnode) {
 // return null if input[0] is not a parameter.
 ParameterPtr GetFuncParameter(const CNodePtr &cnode) {
   if (cnode != nullptr && !cnode->inputs().empty()) {
-    return cnode->input(0)->cast<ParameterPtr>();
+    return dyn_cast<Parameter>(cnode->input(0));
   }
   return nullptr;
 }
@@ -333,10 +333,13 @@ class AutoMonadConverter {
   void Run() {
     // Check all cnodes from order list, if cnode has side effects,
     // convert it to monad form.
-    for (auto &node : func_graph_->order_list()) {
-      auto effect_info = GetEffectInfo(node);
+    for (auto &cnode : func_graph_->order_list()) {
+      auto effect_info = GetEffectInfo(cnode);
+      if (!effect_info.memory) {
+        InsertLoads(cnode);
+      }
       if (effect_info.io || effect_info.memory) {
-        Convert(node, effect_info);
+        Convert(cnode, effect_info);
       }
     }
 
@@ -364,6 +367,26 @@ class AutoMonadConverter {
       cnode->add_input(io);
       io_ = UpdateState(io, cnode);
     }
+  }
+
+  void InsertLoads(const CNodePtr &cnode) {
+    if (cnode && cnode->size() > 1) {
+      for (size_t i = 1; i < cnode->size(); ++i) {
+        auto para = dyn_cast<Parameter>(cnode->input(i));
+        if (para && para->func_graph() != func_graph_) {
+          std::cout << "pnodes: " << func_graph_->paramter_obj_nodes().size() << std::endl;
+          for (auto &pnode : func_graph_->paramter_obj_nodes()) {
+            std::cout << "pnode: " << pnode->DebugString() << std::endl;
+          }
+          // If outside parameter read, insert a load operator for it.
+          return InsertLoad(cnode, para, i);
+        }
+      }
+    }
+  }
+
+  void InsertLoad(const CNodePtr &cnode, const ParameterPtr &para, size_t index) {
+    std::cout << "Insert load: " << cnode->DebugString() << " index=" << index << std::endl;
   }
 
   void InsertStateDepends() {
