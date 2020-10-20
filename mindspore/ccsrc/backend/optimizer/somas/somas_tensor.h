@@ -98,8 +98,8 @@ class SomasTensor {
   const size_t &GetRealSize() { return real_size_; }
   const size_t &GetSize() { return size_; }
   bool IsLifelong() { return lifelong_value_ == kLifeLongGraphAll; }
-  bool IsWorkspace() { return type_ = kWorkspace; }
-  bool IsOutput() { return type_ == kCommonOutput; }
+  bool IsWorkspace() { return type_ == kWorkspace; }
+  bool IsOutput() { return type_ == kOutput; }
   size_t GetOffset() { return offset_; }
   bool IsBetweenStreams() { return between_streams_; }
   bool IsSemiLifelongStart() { return lifelong_value_ == kLifeLongGraphStart; }

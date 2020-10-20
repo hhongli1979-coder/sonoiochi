@@ -92,7 +92,7 @@ struct SomasSolverTensorDesc {
 
   SomasSolverTensorDesc() = default;
 
-  SomasSolverTensorDesc(size_t index, size_t size, size_t offset, bool blifelong, bool output)
+  SomasSolverTensorDesc(size_t index, size_t size, size_t offset, bool blifelong)
       : index_(index), size_(size), offset_(offset), blifelong_(blifelong) {
     constraints_ = 0;
     pright_ = NULL;

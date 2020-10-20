@@ -1005,11 +1005,10 @@ void SomasTensorMemAssigner::DumpOfflineIR(const string filename) {
       for (auto dest_info : dest_infos) {
         ofs << "Somas EDGE src=n" << tensor->GetSourceNode()->GetId()
             << ", srcstm=" << tensor->GetSourceStream()->GetId() << ", dst=n" << dest_info.first
-            << ", dststm=" << dest_info.second << ", workspace=" << (tensor->type_ == kWorkspace)
-          ? 1
-          : 0 << ", size=" << tensor->GetSize() << ", lifelong=" << static_cast<int>(tensor->lifelong_value_)
-              << ", tid=" << tensor->GetId() << ", start=" << tensor->lifetime_.start_
-              << ", end=" << tensor->lifetime_.end_ << std::endl;
+            << ", dststm=" << dest_info.second << ", workspace=" << static_cast<int>(tensor->type_ == kWorkspace)
+            << ", size=" << tensor->GetSize() << ", lifelong=" << static_cast<int>(tensor->lifelong_value_)
+            << ", tid=" << tensor->GetId() << ", start=" << tensor->lifetime_.start_
+            << ", end=" << tensor->lifetime_.end_ << std::endl;
       }
     }
   }
@@ -1168,10 +1167,10 @@ void SomasTensorMemAssigner::DumpSomasMemoryPoolInfoIR(const string filename) {
   size_t lifelong_tensor_size = 0;
   for (auto &tensor : tensors_list_) {
     upper_bound += tensor->size_;
-    if (tensor->workspace_) {
+    if (tensor->IsWorkspace()) {
       workspace_tensor_size += tensor->size_;
     }
-    if (tensor->lifelong_value_ == 1) {
+    if (tensor->IsLifelong()) {
       lifelong_tensor_size += tensor->size_;
     }
   }
