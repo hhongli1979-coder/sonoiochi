@@ -22,10 +22,8 @@
 namespace mindspore {
 namespace somas {
 SomasTensor::SomasTensor(size_t id, SomasNodePtr source_node, SomasStreamPtr source_stream, size_t real_size,
-                         LifeLongType lifelong_value, bool workspace, bool output)
+                         LifeLongType lifelong_value)
     : lifelong_value_(lifelong_value),
-      workspace_(workspace),
-      output_(output),
       type_(kUnknown),
       offset_(0),
       id_(id),
@@ -35,24 +33,25 @@ SomasTensor::SomasTensor(size_t id, SomasNodePtr source_node, SomasStreamPtr sou
   const size_t alignment = 512;
   const size_t alignment_complement = 31;
   size_ = (real_size > 0) ? (real_size + alignment + alignment_complement) / alignment * alignment : 0;
-  solver_tensor_desc_ = std::make_shared<SomasSolverTensorDesc>(id_, size_, offset_, false, output);
+
+  solver_tensor_desc_ = std::make_shared<SomasSolverTensorDesc>(id_, size_, offset_, false);
 
   ref_overlap_ = false;
   between_streams_ = false;
-  gap_ = false;
   num_constraints_ = 0;
 }
 
 SomasSolverTensorDescPtr SomasTensor::GetSolverTensorDesc() {
-  if (gap_ == true)  // ignore lifelong_ value for gaps given to solver, and pass with real_size_
-    solver_tensor_desc_->Update(id_, real_size_, offset_, false, output_, num_constraints_);
-  else
-    solver_tensor_desc_->Update(id_, size_, offset_, (lifelong_value_ == 1) ? true : false, output_, num_constraints_);
-
-  if (size_ == 0)  // ignore zero-size tensors for solver
+  if (type_ == kGap) {  // ignore lifelong_ value for gaps given to solver, and pass with real_size_
+    solver_tensor_desc_->Update(id_, real_size_, offset_, false, num_constraints_);
+  } else {
+    solver_tensor_desc_->Update(id_, size_, offset_, (lifelong_value_ == 1) ? true : false, num_constraints_);
+  }
+  if (size_ == 0) {  // ignore zero-size tensors for solver
     return nullptr;
-  else
+  } else {
     return solver_tensor_desc_;
+  }
 }
 
 bool SomasTensor::SameDestStreams(SomasTensorPtr tensor) {

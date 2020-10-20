@@ -84,7 +84,6 @@ struct SomasSolverTensorDesc {
   size_t size_;
   size_t offset_;
   bool blifelong_;
-  bool output_;
   size_t constraints_;
   using SomasSolverTensorDescPtr = std::shared_ptr<SomasSolverTensorDesc>;
   SomasSolverTensorDescPtr pright_;
@@ -94,19 +93,18 @@ struct SomasSolverTensorDesc {
   SomasSolverTensorDesc() = default;
 
   SomasSolverTensorDesc(size_t index, size_t size, size_t offset, bool blifelong, bool output)
-      : index_(index), size_(size), offset_(offset), blifelong_(blifelong), output_(output) {
+      : index_(index), size_(size), offset_(offset), blifelong_(blifelong) {
     constraints_ = 0;
     pright_ = NULL;
     pleft_ = NULL;
     bblocked_ = false;
   }
 
-  void Update(size_t index, size_t size, size_t offset, bool blifelong, bool output, size_t constraints) {
+  void Update(size_t index, size_t size, size_t offset, bool blifelong, size_t constraints) {
     index_ = index;
     size_ = size;
     offset_ = offset;
     blifelong_ = blifelong;
-    output_ = output;
     constraints_ = constraints;
   }
 

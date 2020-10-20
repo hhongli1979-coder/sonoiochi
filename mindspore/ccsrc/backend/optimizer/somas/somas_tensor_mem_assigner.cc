@@ -124,7 +124,7 @@ void SomasTensorMemAssigner::InitSomasStreamAndNode(const session::KernelGraph *
     if (AnfAlgo::IsCommunicationOp(kernel)) {
       type = kCommunicationNode;
     }
-    SomasNodePtr node = std::make_shared<SomasNode>(node_index, type, stream, true);
+    SomasNodePtr node = std::make_shared<SomasNode>(node_index, type, stream);
     node->scope_full_name_ = kernel->fullname_with_scope();
     nodes_list_.push_back(node);
     auto key = kernel.get();
@@ -153,13 +153,11 @@ void SomasTensorMemAssigner::InitSomasOutputAndWorkspaceTensors(const session::K
     for (auto &size : output_sizes) {
       auto output_tensor_index = tensor_index;
       tensor_index++;
-      node->output_ = false;
       // Set all output tensor lifelong to true.
-      SomasTensorPtr tensor =
-        std::make_shared<SomasTensor>(output_tensor_index, node, stream, size, kLifeLongNone, false, true);
+      SomasTensorPtr tensor = std::make_shared<SomasTensor>(output_tensor_index, node, stream, size, kLifeLongNone);
       tensor->lifetime_.start_ = node->GetId();
       tensor->lifetime_.end_ = node->GetId();
-      tensor->type_ = kCommonOutput;
+      tensor->type_ = kOutput;
       tensors_list_.push_back(tensor);
       tensors_map_[output_tensor_index] = tensor;
       stream->tensors_.push_back(tensor);
@@ -172,9 +170,7 @@ void SomasTensorMemAssigner::InitSomasOutputAndWorkspaceTensors(const session::K
     for (auto &size : workspace_sizes) {
       auto workspace_tensor_index = tensor_index;
       tensor_index++;
-      node->output_ = false;
-      SomasTensorPtr tensor =
-        std::make_shared<SomasTensor>(workspace_tensor_index, node, stream, size, kLifeLongNone, true, true);
+      SomasTensorPtr tensor = std::make_shared<SomasTensor>(workspace_tensor_index, node, stream, size, kLifeLongNone);
       tensor->type_ = kWorkspace;
       tensors_list_.push_back(tensor);
       tensors_map_[workspace_tensor_index] = tensor;
@@ -227,7 +223,9 @@ void SomasTensorMemAssigner::InitSomasInputTensors(const session::KernelGraph *g
       }
       auto input_somas_tensor = pre_somas_node->output_tensors[prenode_index.second];
       node->input_tensors.push_back(input_somas_tensor);
-      input_somas_tensor->output_ = false;
+      if (input_somas_tensor->type_ == kOutput) {
+        input_somas_tensor->type_ = kCommon;
+      }
       input_somas_tensor->destinations_.insert(node);
       input_somas_tensor->destinationStreams_.insert(stream);
       if (input_somas_tensor->lifetime_.end_ < node->GetId()) {
@@ -431,10 +429,11 @@ void SomasTensorMemAssigner::UnReuseNodeProcess(const session::KernelGraph *grap
 }
 
 SomasTensorPtr SomasTensorMemAssigner::CreateGapTensor(size_t gap_tensor_id) {
-  // real_size_ = 512, lifelong_value_ = 1 meaning lifelong_ = true (same for all gaps)
+  // real size 512 and lifelong_
+  const size_t gap_size = 512;
   SomasTensorPtr gap_tensor =
-    std::make_shared<SomasTensor>(gap_tensor_id++, nullptr, nullptr, 512, kLifeLongGraphAll, false, false);
-  gap_tensor->gap_ = true;
+    std::make_shared<SomasTensor>(gap_tensor_id++, nullptr, nullptr, gap_size, kLifeLongGraphAll);
+  gap_tensor->type_ = kGap;
   tensors_map_[gap_tensor->GetId()] = gap_tensor;
   tensors_list_.push_back(gap_tensor);
   return gap_tensor;
@@ -989,8 +988,8 @@ void SomasTensorMemAssigner::DumpOfflineIR(const string filename) {
   }
 
   for (SomasTensorPtr tensor : tensors_list_) {
-    if (tensor->gap_) continue;
-    if (tensor->output_) {
+    if (tensor->IsGap()) continue;
+    if (tensor->IsOutput()) {
       ofs << "Somas EDGE ERROR src=n" << tensor->GetSourceNode()->GetId()
           << ", srcstm=" << tensor->GetSourceStream()->GetId() << ", dst=nc"
           << ", dststm=nc"
@@ -1006,15 +1005,17 @@ void SomasTensorMemAssigner::DumpOfflineIR(const string filename) {
       for (auto dest_info : dest_infos) {
         ofs << "Somas EDGE src=n" << tensor->GetSourceNode()->GetId()
             << ", srcstm=" << tensor->GetSourceStream()->GetId() << ", dst=n" << dest_info.first
-            << ", dststm=" << dest_info.second << ", workspace=0, size=" << tensor->GetSize()
-            << ", lifelong=" << static_cast<int>(tensor->lifelong_value_) << ", tid=" << tensor->GetId()
-            << ", start=" << tensor->lifetime_.start_ << ", end=" << tensor->lifetime_.end_ << std::endl;
+            << ", dststm=" << dest_info.second << ", workspace=" << (tensor->type_ == kWorkspace)
+          ? 1
+          : 0 << ", size=" << tensor->GetSize() << ", lifelong=" << static_cast<int>(tensor->lifelong_value_)
+              << ", tid=" << tensor->GetId() << ", start=" << tensor->lifetime_.start_
+              << ", end=" << tensor->lifetime_.end_ << std::endl;
       }
     }
   }
   for (vector<size_t> tList : contiguous_tensors_list_) {
     ofs << "Somas CONTIGUOUS ";
-    // ignore 512 front and behind gap
+    // ignore front and back gaps
     for (size_t i = 1; i < tList.size() - 1; ++i) {
       if (tensors_map_[tList[i]]->IsGap()) {
         ofs << "INPUT";

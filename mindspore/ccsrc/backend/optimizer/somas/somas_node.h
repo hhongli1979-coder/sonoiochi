@@ -40,7 +40,6 @@ class SomasNode {
  public:
   using SomasNodePtr = std::shared_ptr<SomasNode>;
   // Public attributes (mutated in code)
-  bool output_;
   std::string scope_full_name_;
 
   std::set<SomasNodePtr>
@@ -54,8 +53,7 @@ class SomasNode {
   std::unordered_map<int64_t, size_t> anc_stream_max_order_;
 
   // Constructors/Destructors
-  SomasNode(size_t id, NodeType type, SomasStreamPtr stream, bool output)
-      : output_(output), id_(id), stream_(stream), type_(type) {}
+  SomasNode(size_t id, NodeType type, SomasStreamPtr stream) : id_(id), stream_(stream), type_(type) {}
   SomasNode(const SomasNode &) = delete;
   SomasNode &operator=(const SomasNode &) = delete;
   ~SomasNode() {}

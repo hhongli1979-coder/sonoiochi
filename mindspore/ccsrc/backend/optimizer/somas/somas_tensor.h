@@ -42,7 +42,8 @@ using lifetime_t = struct Lifetime;
 
 // Tensor type
 enum TensorType {
-  kCommonOutput,
+  kCommon,
+  kOutput,
   kWorkspace,
   kAtomicAddrCleanInput,
   kGetNextOutput,
@@ -70,12 +71,8 @@ class SomasTensor {
   size_t size_;
   LifeLongType lifelong_value_;
 
-  bool workspace_;
-  bool output_;
-
   bool ref_overlap_;
   bool between_streams_;
-  bool gap_;
 
   lifetime_t lifetime_;
   TensorType type_;
@@ -89,7 +86,7 @@ class SomasTensor {
 
   // Constructors/Destructors
   explicit SomasTensor(size_t id, SomasNodePtr source_node, SomasStreamPtr source_stream, size_t real_size,
-                       LifeLongType lifelong_value = kLifeLongNone, bool workspace = false, bool output = false);
+                       LifeLongType lifelong_value = kLifeLongNone);
   SomasTensor(const SomasTensor &) = delete;
   SomasTensor &operator=(const SomasTensor &) = delete;
   ~SomasTensor() {}
@@ -100,15 +97,15 @@ class SomasTensor {
   SomasStreamPtr GetSourceStream() const { return source_stream_; }
   const size_t &GetRealSize() { return real_size_; }
   const size_t &GetSize() { return size_; }
-  bool IsLifelong() { return lifelong_value_ == 1; }
-  bool IsWorkspace() { return workspace_; }
-  bool IsOutput() { return output_; }
+  bool IsLifelong() { return lifelong_value_ == kLifeLongGraphAll; }
+  bool IsWorkspace() { return type_ = kWorkspace; }
+  bool IsOutput() { return type_ == kCommonOutput; }
   size_t GetOffset() { return offset_; }
   bool IsBetweenStreams() { return between_streams_; }
-  bool IsSemiLifelongStart() { return lifelong_value_ == 2; }
-  bool IsSemiLifelongEnd() { return lifelong_value_ == 3; }
+  bool IsSemiLifelongStart() { return lifelong_value_ == kLifeLongGraphStart; }
+  bool IsSemiLifelongEnd() { return lifelong_value_ == kLifeLongGraphEnd; }
   bool IsRefOverlap() { return ref_overlap_; }
-  bool IsGap() { return gap_; }
+  bool IsGap() { return type_ == kGap; }
 
   // Computing functions
   void SetOffset(size_t start_offset = 0) {
