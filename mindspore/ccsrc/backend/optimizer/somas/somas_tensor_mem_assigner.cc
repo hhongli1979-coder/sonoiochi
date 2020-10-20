@@ -962,7 +962,7 @@ void SomasTensorMemAssigner::DumpSomasBasicIR(const string filename) {
 }
 
 void SomasTensorMemAssigner::DumpOfflineIR(const string filename) {
-  MS_LOG(INFO) << "Priting somes-log-from-graph log: " << filename;
+  MS_LOG(INFO) << "Printing somas-log-from-graph log: " << filename;
   if (filename.size() > PATH_MAX) {
     MS_LOG(ERROR) << "File path " << filename << " is too long.";
     return;

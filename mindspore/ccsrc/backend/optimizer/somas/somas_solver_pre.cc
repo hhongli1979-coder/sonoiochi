@@ -126,25 +126,36 @@ void SomasSolverPre::Log(const session::KernelGraph *graph,
   }
 #endif
 
-  FILE *fi = fopen(filename.c_str(), "w");
+  std::string path_string = real_path;
+  ChangeFileMode(path_string, S_IRWXU);
+  std::ofstream ofs_1(real_path);
 
-  for (auto &t : tensors) fprintf(fi, "T %zu %zu %d\n", t.second->index_, t.second->size_, t.second->blifelong_);
+  if (!ofs_1.is_open()) {
+    MS_LOG(ERROR) << "Open log file '" << real_path << "' failed!";
+    return;
+  }
+
+  for (auto &t : tensors) {
+    ofs_1 << "T " << t.second->index_ << " " << t.second->size_ << " " << t.second->blifelong_ << std::endl;
+  }
 
   for (auto &t1 : tensors) {
     for (auto &t2 : tensors) {
       size_t idx1 = t1.first;
       size_t idx2 = t2.first;
-      if ((idx1 != idx2) && (*pConstraints)(idx1, idx2) == 1) fprintf(fi, "C %zu %zu\n", idx1, idx2);
+      if ((idx1 != idx2) && (*pConstraints)(idx1, idx2) == 1) {
+        ofs_1 << "C " << idx1 << " " << idx2 << std::endl;
+      }
     }
   }
   for (auto &s : continuous_v) {
-    fprintf(fi, "S");
+    ofs_1 << "S";
     for (auto idx : s) {
-      fprintf(fi, " %zu", idx);
+      ofs_1 << " " << idx;
     }
-    fprintf(fi, "\n");
+    ofs_1 << std::endl;
   }
-  fclose(fi);
+  ofs_1.close();
 
   MS_LOG(INFO) << "SomasSolver::Log Writing somas-output.txt..";
   std::string out_filename =
@@ -162,7 +173,14 @@ void SomasSolverPre::Log(const session::KernelGraph *graph,
     MS_LOG(DEBUG) << "Dir " << out_filename << " does not exit.";
   }
 #endif
-  FILE *fo = fopen(out_filename.c_str(), "w");
+  std::string path_string = real_path;
+  ChangeFileMode(path_string, S_IRWXU);
+  std::ofstream ofs_2(real_path);
+
+  if (!ofs_2.is_open()) {
+    MS_LOG(ERROR) << "Open log file '" << real_path << "' failed!";
+    return;
+  }
 
   for (auto &t : tensors) {
     SomasSolverTensorDescPtr tensor = t.second;
@@ -174,13 +192,15 @@ void SomasSolverPre::Log(const session::KernelGraph *graph,
     else if (tensor->pleft_ != NULL && tensor->pright_ == NULL)
       continuous = 3;
     const size_t alignment = 512;
-    bool sized_aligned = tensor->size_ % alignment == 0;
+    bool size_aligned = tensor->size_ % alignment == 0;
     bool offset_aligned = tensor->offset_ % alignment == 0;
 
-    fprintf(fo, "\ntensor_id=%zu\tsize=%zu\toffset=%zu\tcontinuous=%d\tsized_aligned=%d\toffset_aligned=%d",
-            tensor->index_, tensor->size_, tensor->offset_, continuous, sized_aligned, offset_aligned);
+    ofs_2 << std::endl
+          << "tensor_id=" << tensor->index_ << "\tsize=" << tensor->size_ << "\toffset=" << tensor->offset_
+          << "\tcontinuous=" << continuous << "\tsize_aligned=" << size_aligned
+          << "\toffset_aligned=" << offset_aligned;
   }
-  fclose(fo);
+  ofs_2.close();
 
   MS_LOG(INFO) << "SomasSolver::Log done";
 }
