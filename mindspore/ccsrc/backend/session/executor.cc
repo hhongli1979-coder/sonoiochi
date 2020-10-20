@@ -117,9 +117,9 @@ void RunOpMallocTask::Run() {
   session_->RunOpMemoryAllocImpl(op_run_info_, input_tensors_, session_->GetRunOpGraph(graph_info_).get());
 }
 
-void RunOpUpdateOutputTask::Run() {
+void RunOpPrepareTask::Run() {
   MS_EXCEPTION_IF_NULL(session_);
-  session_->UpdateOutputsImpl(session_->GetRunOpGraph(graph_info_), &outputs_, input_tensors_);
+  session_->RunOpCreateOutputs(session_->GetRunOpGraph(graph_info_), &outputs_, input_tensors_);
 }
 
 void CreateCommGroupTask::Run() { result_ = CommManager::GetInstance().CreateGroupSync(group_name_, ranks_); }
@@ -340,9 +340,9 @@ void Executor::RunOpMemoryAlloc(const SessionPtr &session, const OpRunInfoPtr &o
   SyncRunTask(task);
 }
 
-void Executor::RunOpUpdateOutput(const SessionPtr &session, const OpRunInfoPtr &op_run_info, const GraphInfo &graph_info,
+void Executor::RunOpPrepare(const SessionPtr &session, const OpRunInfoPtr &op_run_info, const GraphInfo &graph_info,
                        const std::vector<tensor::TensorPtr> &input_tensors, VectorRef *outputs) {
-  auto task = std::make_shared<RunOpUpdateOutputTask>();
+  auto task = std::make_shared<RunOpPrepareTask>();
   task->session_ = session;
   task->op_run_info_ = op_run_info;
   task->graph_info_ = graph_info;

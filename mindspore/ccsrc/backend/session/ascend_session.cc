@@ -380,13 +380,14 @@ void AscendSession::RunOpImpl(const OpRunInfoPtr &op_run_info, const GraphInfo &
   MS_EXCEPTION_IF_NULL(graph);
   MS_LOG(INFO) << "Run op " << op_run_info->op_name << " start!";
   // malloc mem
-  // RunOpMemoryAlloc(op_run_info.value, input_tensors, graph.get());
+  RunOpMemoryAllocImpl(op_run_info, input_tensors, graph.get());
   // load input data to device
   LoadInputData(graph, input_tensors);
   // run op
   Execute(graph, false);
   // get output
   // Update output before RunOpImpl
+  UpdateOutputsTensorAddr(graph, outputs, input_tensors);
   // UpdateOutputs(graph, outputs, input_tensors);
   RunOpMemoryClear(graph.get());
   MS_LOG(INFO) << "Run op " << op_run_info->op_name << " finish!";

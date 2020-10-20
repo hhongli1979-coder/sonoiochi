@@ -133,10 +133,10 @@ class RunOpMallocTask : public Task {
   VectorRef outputs_;
 };
 
-class RunOpUpdateOutputTask : public Task {
+class RunOpPrepareTask : public Task {
  public:
-  RunOpUpdateOutputTask() { type_ = kRunOpUpdateOutput; }
-  ~RunOpUpdateOutputTask() override = default;
+  RunOpPrepareTask() { type_ = kRunOpUpdateOutput; }
+  ~RunOpPrepareTask() override = default;
   void Run() override;
   OpRunInfoPtr op_run_info_{nullptr};
   GraphInfo graph_info_;
@@ -189,7 +189,7 @@ class Executor {
 
   void RunOpMemoryAlloc(const SessionPtr &session, const OpRunInfoPtr &op_run_info, const GraphInfo &graph_info,
                         const std::vector<tensor::TensorPtr> &input_tensors);
-  void RunOpUpdateOutput(const SessionPtr &session, const OpRunInfoPtr &op_run_info, const GraphInfo &graph_info,
+  void RunOpPrepare(const SessionPtr &session, const OpRunInfoPtr &op_run_info, const GraphInfo &graph_info,
              const std::vector<tensor::TensorPtr> &input_tensors, VectorRef *outputs);
   void OnRunGraphFinished();
   bool CreateCommGroup(const std::string &group_name, std::vector<uint32_t> ranks);
