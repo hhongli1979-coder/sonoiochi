@@ -25,11 +25,10 @@
 namespace mindspore {
 namespace somas {
 Status SomasSolver::Solving(const session::KernelGraph *graph,
-                            std::unordered_map<size_t, SomasSolverTensorDesc *> *pHQtensors,
                             std::unordered_map<size_t, SomasSolverTensorDesc *> *ptensors,
                             std::shared_ptr<Array> pConstraints, const vector<vector<size_t>> &continuous_v,
-                            bool bVerifySolution, bool ball, uint32_t sorting, uint32_t offsetpicking,
-                            uint32_t algorithm) {
+                            bool bVerifySolution, bool ball, SortingType sorting, FittingType fitting,
+                            AlgorithmType algorithm) {
   Status retval = SUCCESS;
 
   try {
@@ -80,7 +79,7 @@ Status SomasSolver::Solving(const session::KernelGraph *graph,
     std::unique_ptr<Solver> pSolver(new Solver(tensors, pConstraints));
     pSolver->SetAlgorithmStrategy(algorithm);
     pSolver->SetSortingStrategy(sorting);
-    pSolver->SetOffsetStrategy(offsetpicking);
+    pSolver->SetFittingStrategy(fitting);
     pSolver->SetAllStrategies(ball);
     pSolver->VerifySolution(bVerifySolution);
 
@@ -94,9 +93,8 @@ Status SomasSolver::Solving(const session::KernelGraph *graph,
     MS_EXCEPTION_IF_NULL(context_ptr);
     bool save_graphs = context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
     if (save_graphs) {
-      Log(graph, tensors, pConstraints, continuous_v);  // uncomment if needed
+      Log(graph, tensors, pConstraints, continuous_v);
     }
-    pSolver->Verify(pHQtensors);
   } catch (const std::exception &e) {
     MS_LOG(EXCEPTION) << "SomasSolver::Solving FAILED: " << e.what();
     retval = FAILED;

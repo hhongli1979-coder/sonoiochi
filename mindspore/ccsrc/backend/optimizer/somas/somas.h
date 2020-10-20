@@ -57,9 +57,9 @@ class Solver {
   void Clean();
   void SetBestSolution() { RestoreSolution(best_sol_); }
   void RestoreSolution(uint32_t sol_id);
-  void SetSortingStrategy(uint32_t sort_strategy) { sort_strategy_ = sort_strategy; }
-  void SetOffsetStrategy(uint32_t branching_strategy) { branching_strategy_ = branching_strategy; }
-  void SetAlgorithmStrategy(uint32_t algorithm_strategy) { algorithm_ = algorithm_strategy; }
+  void SetSortingStrategy(SortingType sort_strategy) { sort_strategy_ = sort_strategy; }
+  void SetFittingStrategy(FittingType branching_strategy) { branching_strategy_ = branching_strategy; }
+  void SetAlgorithmStrategy(AlgorithmType algorithm_strategy) { algorithm_ = algorithm_strategy; }
   void SetAllStrategies(bool all) { all_ = all; }
   const size_t &GetUpperbound() const { return upperbound_; }
 
@@ -73,12 +73,12 @@ class Solver {
   bool verify_;
   bool all_;
   uint32_t best_sol_;
-  uint32_t best_sort_;
-  uint32_t best_branching_;
-  uint32_t sort_strategy_;
-  uint32_t branching_strategy_;
+  SortingType best_sort_;
+  FittingType best_branching_;
+  SortingType sort_strategy_;
+  FittingType branching_strategy_;
   uint32_t sol_count_;
-  uint32_t algorithm_;
+  AlgorithmType algorithm_;
 
   size_t FindSolutions();
   size_t Search(std::shared_ptr<Footprint> &);

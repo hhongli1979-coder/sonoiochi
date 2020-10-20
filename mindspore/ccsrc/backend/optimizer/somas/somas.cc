@@ -25,6 +25,7 @@
 
 #include "backend/optimizer/somas/somas.h"
 #include "backend/optimizer/somas/fast_heuristic.h"
+#include "backend/optimizer/somas/somas_solver.h"
 
 using std::sort;
 using std::unordered_map;
@@ -38,21 +39,18 @@ Status Solver::Memory_allocation_solver() {
   size_t best = SIZE_MAX;
   size_t best_timing = SIZE_MAX;
   if (all_) {  // loop over all heuristics
-    uint32_t best_branching = 0;
-    uint32_t best_sorting = 0;
-    uint32_t best_algorithm = 0;
+    FittingType best_branching = 0;
+    SortingType best_sorting = 0;
+    AlgorithmType best_algorithm = 0;
     uint32_t best_sol = 0;
     size_t worst = 0;
     BuildBlocks();
     Clean();
     MS_LOG(INFO) << "time\tSol#\tResult\t\t\t\tAlgorithm\tSorting Strategy\tOffset Strategy";
-    const size_t number_algorithms = 2;
-    for (algorithm_ = 0; algorithm_ < number_algorithms; algorithm_++) {
-      const size_t number_sort_strategies = 6;
-      for (sort_strategy_ = 0; sort_strategy_ < number_sort_strategies; sort_strategy_++) {
+    for (algorithm_ = 0; algorithm_ < kNumAlgorithmTypes; algorithm_++) {
+      for (sort_strategy_ = 0; sort_strategy_ < kNumSortingTypes; sort_strategy_++) {
         SortTensors();
-        const size_t number_branching_strategies = 4;
-        for (branching_strategy_ = 0; branching_strategy_ < number_branching_strategies; branching_strategy_++) {
+        for (branching_strategy_ = 0; branching_strategy_ < kNumFittingTypes; branching_strategy_++) {
           Clean();
           MS_LOG(DEBUG) << "Timing Start " << tensors_.size() << " Tensors";
           start = std::chrono::system_clock::now();
@@ -256,21 +254,21 @@ void Solver::Clean() {
 void Solver::SortTensors() {  // need to sort the tensors for Fast Heuristic
   MS_LOG(DEBUG) << "Sorting Blocks of tensor, strategy: " << sorting[sort_strategy_].c_str();
   switch (sort_strategy_) {
-    case 0: {  // size(>), index(<)
+    case kGreaterSizeSmallerIndex: {  // size(>), index(<)
       sort(block_tensors_.begin(), block_tensors_.end(), [](const BlockTensor &t1, const BlockTensor &t2) {
         return t1.m_size > t2.m_size ||
                (t1.m_size == t2.m_size && t1.m_pStartTensor->index_ < t2.m_pStartTensor->index_);
       });
       break;
     }
-    case 1: {  // size(>), index(>)
+    case kGreaterSizeGreaterIndex: {  // size(>), index(>)
       sort(block_tensors_.begin(), block_tensors_.end(), [](const BlockTensor &t1, const BlockTensor &t2) {
         return t1.m_size > t2.m_size ||
                (t1.m_size == t2.m_size && t1.m_pStartTensor->index_ > t2.m_pStartTensor->index_);
       });
       break;
     }
-    case 2: {  // size(>), constraints(<), index(<)
+    case kGreaterSizeSmallerConstraintsSmallerIndex: {  // size(>), constraints(<), index(<)
       sort(block_tensors_.begin(), block_tensors_.end(), [](const BlockTensor &t1, const BlockTensor &t2) {
         return t1.m_size > t2.m_size ||
                (t1.m_size == t2.m_size && t1.m_pStartTensor->constraints_ < t2.m_pStartTensor->constraints_) ||
@@ -279,7 +277,7 @@ void Solver::SortTensors() {  // need to sort the tensors for Fast Heuristic
       });
       break;
     }
-    case 3: {  // size(>), constraints(<), index(>)
+    case kGreaterSizeSmallerConstraintsGreaterIndex: {  // size(>), constraints(<), index(>)
       sort(block_tensors_.begin(), block_tensors_.end(), [](const BlockTensor &t1, const BlockTensor &t2) {
         return t1.m_size > t2.m_size ||
                (t1.m_size == t2.m_size && t1.m_pStartTensor->constraints_ < t2.m_pStartTensor->constraints_) ||
@@ -288,7 +286,7 @@ void Solver::SortTensors() {  // need to sort the tensors for Fast Heuristic
       });
       break;
     }
-    case 4: {  // size(>), constraints(>), index(<)
+    case kGreaterSizeGreaterConstraintsSmallerIndex: {  // size(>), constraints(>), index(<)
       sort(block_tensors_.begin(), block_tensors_.end(), [](const BlockTensor &t1, const BlockTensor &t2) {
         return t1.m_size > t2.m_size ||
                (t1.m_size == t2.m_size && t1.m_pStartTensor->constraints_ > t2.m_pStartTensor->constraints_) ||
@@ -297,7 +295,7 @@ void Solver::SortTensors() {  // need to sort the tensors for Fast Heuristic
       });
       break;
     }
-    case 5: {  // // size(>), constraints(>), index(>)
+    case kGreaterSizeGreaterConstraintsGreaterIndex: {  // // size(>), constraints(>), index(>)
       sort(block_tensors_.begin(), block_tensors_.end(), [](const BlockTensor &t1, const BlockTensor &t2) {
         return t1.m_size > t2.m_size ||
                (t1.m_size == t2.m_size && t1.m_pStartTensor->constraints_ > t2.m_pStartTensor->constraints_) ||
@@ -326,18 +324,17 @@ void Solver::RestoreSolution(uint32_t sol_id) {
   }
 }
 size_t Solver::Search(std::shared_ptr<Footprint> &pFootprint) {
-  size_t retval = 0;
+  size_t result = 0;
   FastHeuristic fh;
   MS_LOG(INFO) << "Calling FastSolver Search for " << block_tensors_.size() << " tensors ";
   auto start = std::chrono::system_clock::now();
-  // if (fh.Eval(tensors_, &block_tensors_, pFootprint, constraints_)) {
   if (fh.Eval(&block_tensors_, pFootprint, constraints_)) {
-    retval = pFootprint->Result();
+    result = pFootprint->Result();
     auto end = std::chrono::system_clock::now();
     timing_ = std::chrono::duration_cast<std::chrono::milliseconds>((end - start)).count();
     if (all_) {
       const double giga = 1073741824.;
-      MS_LOG(INFO) << timing_ << " ms\t" << sol_count_ + 1 << "/48\t" << retval << " Bytes (" << retval / giga
+      MS_LOG(INFO) << timing_ << " ms\t" << sol_count_ + 1 << "/" << kNumFittingTypes*kNumAlgorithmTypes*kNumSortingTypes << "\t" << retval << " Bytes (" << retval / giga
                    << " GB)\t" << algorithm_type[algorithm_].c_str() << "\t" << sorting[sort_strategy_].c_str() << "\t"
                    << branching[branching_strategy_].c_str();
     }
@@ -345,8 +342,8 @@ size_t Solver::Search(std::shared_ptr<Footprint> &pFootprint) {
     MS_LOG(INFO) << "FastSolver could not find solution";
   }
 
-  if (retval < upperbound_) {
-    upperbound_ = retval;
+  if (result < upperbound_) {
+    upperbound_ = result;
     best_sol_ = pFootprint->m_solId;
     best_branching_ = branching_strategy_;
     best_sort_ = sort_strategy_;

@@ -35,15 +35,17 @@ using std::vector;
 namespace mindspore {
 namespace somas {
 enum Status { FAILED, SUCCESS };
-enum e_Algorithm { Shared_Objects = 0, Single_Object };
-enum e_Sorting {
-  Only_Sizes = 0,
-  Size_Smaller_Index,
-  Size_Smaller_Constraints,
-  Size_Greater_Index,
-  Size_Greater_Constraints
+enum AlgorithmType { kManyObjects = 0, kSingleObject, kNumAlgorithmTypes };
+enum SortingType {
+  kGreaterSizeSmallerIndex = 0,
+  kGreaterSizeGreaterIndex,
+  kGreaterSizeSmallerConstraintsSmallerIndex,
+  kGreaterSizeSmallerConstraintsGreaterIndex,
+  kGreaterSizeGreaterConstraintsSmallerIndex,
+  kGreaterSizeGreaterConstraintsGreaterIndex,
+  kNumSortingTypes
 };
-enum e_Offset { Best = 0, Smallest, Largest, Worst };
+enum FittingType { kBest = 0, kSmallest, kLargest, kWorst, kNumFittingTypes };
 
 class Array {
  public:
@@ -127,22 +129,15 @@ class SomasSolver {
 
   size_t GetMaxOffset() { return max_offset_; }
 
-  Status Solving(
-    const session::KernelGraph *graph, std::unordered_map<size_t, SomasSolverTensorDesc *> *pHQtensors,
-    std::unordered_map<size_t, SomasSolverTensorDesc *> *tensors, std::shared_ptr<Array> pConstraints,
-    const vector<vector<size_t>> &continuous_v,
-    bool bVerifySolution,  // true -> Check continuous and non overlapping constraints Solution when solver finish
-    bool ball = true,  // true -> run full set of heuristics, false run heuristic specified in sorting, offset-picking
-                       // and algorithm parameters.
-    uint32_t sorting =
-      0,  // sorting strategy for the tensors:
-          // Only_Sizes=0,Size_Smaller_Index=1,Size_Smaller_Constraints=2,Size_Greater_Index=3,Size_Greater_Constraints=4
-    uint32_t offsetpicking = 0,  // offset picking strategy: Best=0,Smallest=1,Largest=2,Worst=3
-    uint32_t algoritm = 0);      // algorithm: Shared_objects=0, Single_objects=1
+  Status Solving(const session::KernelGraph *graph, std::unordered_map<size_t, SomasSolverTensorDesc *> *tensors,
+                 std::shared_ptr<Array> pConstraints, const vector<vector<size_t>> &continuous_v,
+                 bool bVerifySolution,  // true -> Check continuous and non overlapping constraints solution
+                 bool ball = true,      // true -> run full set of heuristics, false -> run single heuristic specified
+                 SortingType sorting = kGreaterSizeSmallerIndex, FittingType fitting = kBest,
+                 AlgorithmType algorithm = kManyObjects);
 
   void Log(const session::KernelGraph *graph, const unordered_map<size_t, SomasSolverTensorDesc *> &tensors,
            const std::shared_ptr<Array> &pConstraints_v, const vector<vector<size_t>> &continuous_v);
-  void CheckHQSolution() {}
 
  private:
   size_t max_offset_;

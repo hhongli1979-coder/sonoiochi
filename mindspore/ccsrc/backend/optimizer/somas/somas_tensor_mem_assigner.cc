@@ -533,7 +533,7 @@ bool SomasTensorMemAssigner::Assign(const session::KernelGraph *graph) {
   }
   MS_LOG(INFO) << "End Loop to create solver info";
 
-  MS_LOG(INFO) << "\nStart Solving";
+  MS_LOG(INFO) << "Start Solving";
   if (solver_tensor_desc_list_.empty()) {
     MS_LOG(INFO) << "solver_tensor_desc_list is empty.";
     return true;
@@ -541,9 +541,8 @@ bool SomasTensorMemAssigner::Assign(const session::KernelGraph *graph) {
 
   somas_solver_ = std::make_shared<SomasSolver>();
   bool bVerifySolution = false;
-  somas_solver_->Solving(graph, NULL, &solver_tensor_desc_list_, cannot_reuse_, contiguous_tensors_list_,
-                         bVerifySolution);
-  MS_LOG(INFO) << "\nEnd Solving";
+  somas_solver_->Solving(graph, &solver_tensor_desc_list_, cannot_reuse_, contiguous_tensors_list_, bVerifySolution);
+  MS_LOG(INFO) << "End Solving";
 
   // Update solver_tensor_desc offset to tensors list
   for (auto &tensor : tensors_list_) {
