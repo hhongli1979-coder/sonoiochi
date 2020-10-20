@@ -52,7 +52,7 @@ Status Solver::Memory_allocation_solver() {
       for (size_t sort_strategy = 0; sort_strategy < kNumSortingTypes; sort_strategy++) {
         sort_strategy_ = static_cast<SortingType>(sort_strategy);
         SortTensors();
-        for (branching_strategy = 0; branching_strategy < kNumFittingTypes; branching_strategy++) {
+        for (size_t branching_strategy = 0; branching_strategy < kNumFittingTypes; branching_strategy++) {
           branching_strategy_ = static_cast<FittingType>(branching_strategy);
           Clean();
           MS_LOG(DEBUG) << "Timing Start " << tensors_.size() << " Tensors";
