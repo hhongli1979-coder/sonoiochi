@@ -39,9 +39,9 @@ py::object BuiltinsToPyData(const BaseRef &value);
 py::object VectorToPyData(const Any &value);
 py::object VectorRefToPyData(const VectorRef &value);
 
-py::object TensorToPyData(const tensor::TensorPtr &tensor) {
+py::object TensorToPyData(const tensor::TensorPtr &tensor, bool need_wait = true) {
   MS_EXCEPTION_IF_NULL(tensor);
-  if (tensor->NeedWait()) {
+  if (tensor->NeedWait() && need_wait) {
     py::gil_scoped_release release;
     tensor->Wait();
   }
@@ -208,7 +208,7 @@ py::object AnyToPyData(const Any &value) {
   return ret;
 }
 
-py::object BaseRefToPyData(const BaseRef &value) {
+py::object BaseRefToPyData(const BaseRef &value, bool need_wait) {
   py::object ret;
   MS_LOG(DEBUG) << "BaseRefToPyData " << value.ToString();
   if (utils::isa<int>(value) || utils::isa<float>(value) || utils::isa<double>(value) || utils::isa<bool>(value)) {
@@ -220,7 +220,7 @@ py::object BaseRefToPyData(const BaseRef &value) {
   } else if (utils::isa<tensor::TensorPtr>(value)) {
     MS_LOG(DEBUG) << "tensor";
     auto tensor_ptr = utils::cast<tensor::TensorPtr>(value);
-    ret = TensorToPyData(tensor_ptr);
+    ret = TensorToPyData(tensor_ptr, need_wait);
   } else if (utils::isa<PyObjectRef>(value)) {
     MS_LOG(DEBUG) << "py obj";
     PyObjectRef py_ref = utils::cast<PyObjectRef>(value);

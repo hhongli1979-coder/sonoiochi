@@ -679,7 +679,7 @@ py::object RunOpInMs(const OpExecInfoPtr &op_exec_info, PynativeStatusCode *stat
   // session->RunOpMemoryAlloc(op_run_info, graph_info, input_tensors);
   session->RunOpPrepare(op_run_info, graph_info, input_tensors, outputs);
   session->RunOp(op_run_info, graph_info, input_tensors, outputs);
-  auto result = BaseRefToPyData(*outputs);
+  auto result = BaseRefToPyData(*outputs, false);
   ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, false);
   *status = PYNATIVE_SUCCESS;
   MS_LOG(INFO) << "End run op[" << op_exec_info->op_name << "] with backend policy ms";
