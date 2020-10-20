@@ -39,18 +39,21 @@ Status Solver::Memory_allocation_solver() {
   size_t best = SIZE_MAX;
   size_t best_timing = SIZE_MAX;
   if (all_) {  // loop over all heuristics
-    FittingType best_branching = 0;
-    SortingType best_sorting = 0;
-    AlgorithmType best_algorithm = 0;
+    FittingType best_branching = kBest;
+    SortingType best_sorting = kGreaterSizeSmallerIndex;
+    AlgorithmType best_algorithm = kManyObjects;
     uint32_t best_sol = 0;
     size_t worst = 0;
     BuildBlocks();
     Clean();
     MS_LOG(INFO) << "time\tSol#\tResult\t\t\t\tAlgorithm\tSorting Strategy\tOffset Strategy";
-    for (algorithm_ = 0; algorithm_ < kNumAlgorithmTypes; algorithm_++) {
-      for (sort_strategy_ = 0; sort_strategy_ < kNumSortingTypes; sort_strategy_++) {
+    for (size_t algorithm = 0; algorithm < kNumAlgorithmTypes; algorithm++) {
+      algorithm_ = static_cast<AlgorithmType>(algorithm);
+      for (size_t sort_strategy = 0; sort_strategy < kNumSortingTypes; sort_strategy++) {
+        sort_strategy_ = static_cast<SortingType>(sort_strategy);
         SortTensors();
-        for (branching_strategy_ = 0; branching_strategy_ < kNumFittingTypes; branching_strategy_++) {
+        for (branching_strategy = 0; branching_strategy < kNumFittingTypes; branching_strategy++) {
+          branching_strategy_ = static_cast<FittingType>(branching_strategy);
           Clean();
           MS_LOG(DEBUG) << "Timing Start " << tensors_.size() << " Tensors";
           start = std::chrono::system_clock::now();
@@ -304,6 +307,9 @@ void Solver::SortTensors() {  // need to sort the tensors for Fast Heuristic
       });
       break;
     }
+    case kNumSortingTypes: {  // no sorting case
+      break;
+    }
   }
   // log for debug purposes
   for (auto &block : block_tensors_) block.log();
@@ -334,9 +340,10 @@ size_t Solver::Search(std::shared_ptr<Footprint> &pFootprint) {
     timing_ = std::chrono::duration_cast<std::chrono::milliseconds>((end - start)).count();
     if (all_) {
       const double giga = 1073741824.;
-      MS_LOG(INFO) << timing_ << " ms\t" << sol_count_ + 1 << "/" << kNumFittingTypes*kNumAlgorithmTypes*kNumSortingTypes << "\t" << retval << " Bytes (" << retval / giga
-                   << " GB)\t" << algorithm_type[algorithm_].c_str() << "\t" << sorting[sort_strategy_].c_str() << "\t"
-                   << branching[branching_strategy_].c_str();
+      MS_LOG(INFO) << timing_ << " ms\t" << sol_count_ + 1 << "/"
+                   << kNumFittingTypes * kNumAlgorithmTypes * kNumSortingTypes << "\t" << result << " Bytes ("
+                   << result / giga << " GB)\t" << algorithm_type[algorithm_].c_str() << "\t"
+                   << sorting[sort_strategy_].c_str() << "\t" << branching[branching_strategy_].c_str();
     }
   } else {
     MS_LOG(INFO) << "FastSolver could not find solution";

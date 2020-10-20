@@ -41,10 +41,10 @@ class Solver {
         verify_(false),
         all_(true),
         best_sol_(0),
-        sort_strategy_(0),
-        branching_strategy_(0),
+        sort_strategy_(kGreaterSizeSmallerIndex),
+        branching_strategy_(kBest),
         sol_count_(0),
-        algorithm_(0) {}
+        algorithm_(kManyObjects) {}
   ~Solver() {}
 
   Status Memory_allocation_solver();
