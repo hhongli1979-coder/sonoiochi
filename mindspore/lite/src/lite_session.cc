@@ -308,6 +308,28 @@ int LiteSession::RunGraph(const session::KernelCallBack &before, const session::
   return ret;
 }
 
+int LiteSession::CheckDeviceList(const DeviceContextVector &device_list) {
+  int ret = RET_OK;
+  if (device_list.empty()) {
+    MS_LOG(ERROR) << "Device list is empty.";
+    return RET_NOT_SUPPORT;
+  }
+  if (std::any_of(device_list.begin(), device_list.end(),
+                  [](DeviceContext device_context) { return device_context.device_type_ == DT_NPU; })) {
+    MS_LOG(ERROR) << "NPU is not supported.";
+    return RET_NOT_SUPPORT;
+  }
+
+#ifndef SUPPORT_GPU
+  if (std::any_of(device_list.begin(), device_list.end(),
+                  [](DeviceContext device_context) { return device_context.device_type_ == DT_GPU; })) {
+    MS_LOG(ERROR) << "GPU is not supported.";
+    return RET_NOT_SUPPORT;
+  }
+#endif
+  return ret;
+}
+
 int LiteSession::Init(Context *context) {
   bool expected = false;
   if (!is_running_.compare_exchange_strong(expected, true)) {
@@ -321,26 +343,12 @@ int LiteSession::Init(Context *context) {
     return RET_NULL_PTR;
   }
 
-  if (context->device_list_.empty()) {
-    MS_LOG(ERROR) << "Device list is empty.";
+  int ret = CheckDeviceList(context->device_list_);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "CheckDeviceList failed.";
     is_running_.store(false);
-    return RET_NOT_SUPPORT;
+    return ret;
   }
-
-  auto &device_type = context->device_list_[0].device_type_;
-
-  if (device_type == DT_NPU) {
-    MS_LOG(ERROR) << "NPU is not supported.";
-    is_running_.store(false);
-    return RET_NOT_SUPPORT;
-  }
-#ifndef SUPPORT_GPU
-  if (device_type == DT_GPU) {
-    MS_LOG(ERROR) << "GPU is not supported.";
-    is_running_.store(false);
-    return RET_NOT_SUPPORT;
-  }
-#endif
 
   this->context_ = new (std::nothrow) InnerContext();
   if (this->context_ == nullptr) {
@@ -354,7 +362,7 @@ int LiteSession::Init(Context *context) {
   for (auto &device_ctx : context->device_list_) {
     this->context_->device_list_.push_back(device_ctx);
   }
-  auto ret = this->context_->Init();
+  ret = this->context_->Init();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init Context failed";
     is_running_.store(false);
@@ -367,15 +375,16 @@ int LiteSession::Init(Context *context) {
     return ret;
   }
 #if SUPPORT_GPU
-  if (device_type == DT_GPU) {
-    auto gpu_device_info = this->context_->device_list_[0].device_info_.gpu_device_info_;
-    auto opencl_runtime = ocl_runtime_wrap_.GetInstance();
-    opencl_runtime->SetFp16Enable(gpu_device_info.enable_float16_);
-    if (opencl_runtime->Init() != RET_OK) {
-      device_type = DT_CPU;
-      MS_LOG(WARNING) << "Init OpenCL runtime failed, change to CPU mode.";
-    } else {
-      MS_LOG(INFO) << "Init OpenCL runtime success.";
+  for (auto &device : this->context_->device_list_) {
+    if (device.device_type_ == DT_GPU) {
+      auto gpu_device_info = device.device_info_.gpu_device_info_;
+      auto opencl_runtime = ocl_runtime_wrap_.GetInstance();
+      opencl_runtime->SetFp16Enable(gpu_device_info.enable_float16_);
+      if (opencl_runtime->Init() != RET_OK) {
+        MS_LOG(WARNING) << "Init OpenCL runtime failed, change to CPU mode.";
+      } else {
+        MS_LOG(INFO) << "Init OpenCL runtime success.";
+      }
     }
   }
 #endif
@@ -394,14 +403,13 @@ void LiteSession::BindThread(bool if_bind) {
     MS_LOG(ERROR) << "Device list is empty.";
     return;
   }
-  auto &device_ctx = this->context_->device_list_[0];
-  if (device_ctx.device_type_ != DT_CPU) {
-    MS_LOG(ERROR) << "Device is not CPU.";
-    return;
-  }
-  if (device_ctx.device_info_.cpu_device_info_.cpu_bind_mode_ != NO_BIND) {
-    MS_ASSERT(this->context_->thread_pool_ != NULL);
-    BindThreads(this->context_->thread_pool_, if_bind, device_ctx.device_info_.cpu_device_info_.cpu_bind_mode_);
+  for (auto &device : this->context_->device_list_) {
+    if (device.device_type_ == DT_CPU) {
+      if (device.device_info_.cpu_device_info_.cpu_bind_mode_ != NO_BIND) {
+        MS_ASSERT(this->context_->thread_pool_ != NULL);
+        BindThreads(this->context_->thread_pool_, if_bind, device.device_info_.cpu_device_info_.cpu_bind_mode_);
+      }
+    }
   }
 }
 

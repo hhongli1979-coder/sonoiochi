@@ -28,6 +28,9 @@
 #endif
 
 namespace mindspore::lite {
+
+constexpr const int ONE_DEVICE = 1;
+
 int Scheduler::Schedule(const lite::Model *model, std::vector<Tensor *> *tensors,
                         std::vector<kernel::LiteKernel *> *kernels) {
   // 1. op ---> kernel
@@ -192,12 +195,12 @@ void Scheduler::ConstructSubgraphs(std::vector<kernel::LiteKernel *> *kernels) {
 
   std::vector<kernel::LiteKernel *> subgraph_kernels;
   size_t sub_cnt{0};
-  auto &device_ctx = context_->device_list_[0];
+  auto &cpu_device_ctx = context_->device_list_[0];
   for (auto temp_kernels : sub_kernels_list) {
     std::vector<Tensor *> output_tensor = kernel::LiteKernelUtil::SubgraphOutputTensors(temp_kernels);
     for (auto tensor : output_tensor) {
-      if (device_ctx.device_type_ == DT_CPU && device_ctx.device_info_.cpu_device_info_.enable_float16_ &&
-          tensor->data_type() == kNumberTypeFloat16) {
+      if (context_->device_list_.size() == ONE_DEVICE && cpu_device_ctx.device_type_ == DT_CPU &&
+          cpu_device_ctx.device_info_.cpu_device_info_.enable_float16_ && tensor->data_type() == kNumberTypeFloat16) {
         tensor->set_data_type(kNumberTypeFloat32);
       }
     }
@@ -248,9 +251,9 @@ kernel::LiteKernel *Scheduler::ScheduleNode(const std::vector<Tensor *> &in_tens
   MS_ASSERT(primitive != nullptr);
   TypeId data_type = GetFirstFp32Fp16OrInt8Type(in_tensors);
   kernel::KernelKey desc{kernel::KERNEL_ARCH::kCPU, data_type, static_cast<schema::PrimitiveType>(primitive->Type())};
-  auto &device_ctx = context_->device_list_[0];
 #if SUPPORT_GPU
-  if (device_ctx.device_type_ == DT_GPU) {
+  if (std::any_of(context_->device_list_.begin(), context_->device_list_.end(),
+                  [](DeviceContext device_context) { return device_context.device_type_ == DT_GPU; })) {
     desc.arch = kernel::KERNEL_ARCH::kGPU;
     auto *kernel = KernelRegistry::GetInstance()->GetKernel(in_tensors, out_tensors, primitive, context_, desc);
     if (kernel != nullptr) {
@@ -263,9 +266,10 @@ kernel::LiteKernel *Scheduler::ScheduleNode(const std::vector<Tensor *> &in_tens
     }
   }
 #endif
+  auto &cpu_device_ctx = context_->device_list_[0];
   desc.arch = kernel::KERNEL_ARCH::kCPU;
   kernel::LiteKernel *kernel = nullptr;
-  if ((device_ctx.device_info_.cpu_device_info_.enable_float16_ && data_type == kNumberTypeFloat32) ||
+  if ((cpu_device_ctx.device_info_.cpu_device_info_.enable_float16_ && data_type == kNumberTypeFloat32) ||
       data_type == kNumberTypeFloat16) {
     // check if support fp16
     kernel::KernelKey key{desc.arch, kNumberTypeFloat16, desc.type};
