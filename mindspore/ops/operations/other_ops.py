@@ -54,15 +54,16 @@ class Assign(PrimitiveWithCheck):
     """
     __mindspore_signature__ = (
         sig.make_sig('variable', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
-        sig.make_sig('value', dtype=sig.sig_dtype.T)
+        sig.make_sig('value', dtype=sig.sig_dtype.T),
+        sig.make_sig('u', dtype=sig.sig_dtype.T1)
     )
 
     @prim_attr_register
     def __init__(self):
-        self.init_prim_io_names(inputs=['ref', 'value'], outputs=['output'])
+        self.init_prim_io_names(inputs=['ref', 'value', 'u'], outputs=['output'])
         self.add_prim_attr('side_effect_mem', True)
 
-    def check_dtype(self, variable, value):
+    def check_dtype(self, variable, value, u):
         if variable != mstype.type_refkey:
             validator.check_tensor_dtype_valid("variable", variable, mstype.number_type, self.name)
         validator.check_scalar_or_tensor_types_same({"value": value}, mstype.number_type, self.name)
