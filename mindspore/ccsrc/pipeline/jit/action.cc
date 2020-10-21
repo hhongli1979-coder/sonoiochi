@@ -168,7 +168,7 @@ bool CombineLikeGraphs(const ResourcePtr &res) {
     auto base_graph = cloner->cloned_func_graph()[fg];
     MS_LOG(DEBUG) << "Basegraph:" << base_graph->ToString();
 
-    if (fg->paramter_obj_nodes().size() == 0 || graphs.size() <= 1) {
+    if (fg->used_global_parameters().empty() || graphs.size() <= 1) {
       continue;
     }
     auto &cloned_nodes = *cloner->cloned_node();
@@ -186,10 +186,10 @@ bool CombineLikeGraphs(const ResourcePtr &res) {
         repl_n->set_input(n.second, param);
       }
     }
-    MS_LOG(DEBUG) << "Fg0 paramter_obj_nodes size :" << fg->paramter_obj_nodes().size();
+    MS_LOG(DEBUG) << "Fg0 used_global_parameters size :" << fg->used_global_parameters().size();
 
     for (auto &g : graphs) {
-      auto fvs = g->paramter_obj_nodes();
+      auto &fvs = g->used_global_parameters();
       std::vector<AnfNodePtr> new_node_inputs;
       new_node_inputs.push_back(NewValueNode(base_graph));
       for (auto &p : g->parameters()) {
