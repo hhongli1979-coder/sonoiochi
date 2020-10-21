@@ -390,6 +390,9 @@ void SomasTensorMemAssigner::RefNodeProcess(const session::KernelGraph *graph) {
 void SomasTensorMemAssigner::UnReuseNodeProcess(const session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
   vector<string> full_name_list = {};
+  if (full_name_list.size() == 0) {
+    return;
+  }
 
   auto kernel_cnodes = graph->execution_order();
   for (auto &kernel : kernel_cnodes) {
