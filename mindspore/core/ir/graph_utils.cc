@@ -92,10 +92,10 @@ std::vector<AnfNodePtr> TopoSort(const AnfNodePtr &root, const SuccFunc &succ, c
 }
 
 // search the cnodes inside this graph only
-std::vector<CNodePtr> BroadFirstSearchGraphCNodes(CNodePtr ret) {
+std::vector<CNodePtr> BroadFirstSearchGraphCNodes(const std::vector<CNodePtr> &starts) {
   std::deque<CNodePtr> todo(1024);
   todo.clear();
-  todo.push_back(ret);
+  todo.insert(todo.end(), starts.begin(), starts.end());
   std::vector<CNodePtr> sorted_nodes;
   auto seen = NewSeenGeneration();
   while (!todo.empty()) {

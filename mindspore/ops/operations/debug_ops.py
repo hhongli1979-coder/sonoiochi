@@ -370,7 +370,8 @@ class Print(PrimitiveWithInfer):
         return [1]
 
     def infer_dtype(self, *inputs):
-        for dtype in inputs:
+        # check argument types except the last one (io state).
+        for dtype in inputs[:-1]:
             validator.check_subclass("input", dtype, (mstype.tensor, mstype.string), self.name)
         return mstype.int32
 
