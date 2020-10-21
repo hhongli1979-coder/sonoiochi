@@ -87,6 +87,8 @@ class LiteSession : public session::LiteSession {
 
   int ResizeInputs(const std::vector<mindspore::tensor::MSTensor *> &inputs, const std::vector<std::vector<int>> &dims);
 
+  int CheckDeviceList(const DeviceContextVector &device_list);
+
  private:
   void ResetInputsShape(const std::vector<std::vector<int>> &dims);
 
