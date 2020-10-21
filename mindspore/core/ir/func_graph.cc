@@ -630,7 +630,7 @@ void FuncGraph::CheckOrder() {
 }
 
 // Maintain cnode order list when a cnode is replaced by a new one.
-void FuncGraph::Replace(const AnfNodePtr &old_node, const AnfNodePtr &new_node) {
+void FuncGraph::ReplaceInOrder(const AnfNodePtr &old_node, const AnfNodePtr &new_node) {
   MS_EXCEPTION_IF_NULL(old_node);
   MS_EXCEPTION_IF_NULL(new_node);
   if (order_.empty()) {
