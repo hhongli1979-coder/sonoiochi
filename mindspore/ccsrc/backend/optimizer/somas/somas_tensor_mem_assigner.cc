@@ -24,9 +24,9 @@
 #include <sstream>
 
 #include "backend/optimizer/somas/somas_node.h"
-#include "backend/optimizer/somas/somas_tensor.h"
-#include "backend/optimizer/somas/somas_stream.h"
 #include "backend/optimizer/somas/somas_solver_pre.h"
+#include "backend/optimizer/somas/somas_stream.h"
+#include "backend/optimizer/somas/somas_tensor.h"
 #include "backend/optimizer/somas/somas_tensor_mem_assigner.h"
 #ifdef ENABLE_D
 #include "runtime/device/ascend/ascend_stream_assign.h"
@@ -531,7 +531,8 @@ bool SomasTensorMemAssigner::Assign(const session::KernelGraph *graph) {
   for (SomasTensorPtr tensor : tensors_list_) {
     if (tensor->GetSolverTensorDesc() != nullptr && tensor->type_ != kGetNextOutput) {
       SomasSolverTensorDescPtr pSolverTensor = tensor->GetSolverTensorDesc();
-      solver_tensor_desc_list_.insert(std::pair<size_t, SomasSolverTensorDescPtr>(pSolverTensor->index_, pSolverTensor));
+      solver_tensor_desc_list_.insert(
+        std::pair<size_t, SomasSolverTensorDescPtr>(pSolverTensor->index_, pSolverTensor));
     }
   }
   MS_LOG(INFO) << "End Loop to create solver info";

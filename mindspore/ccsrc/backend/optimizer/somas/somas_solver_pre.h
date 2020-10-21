@@ -17,16 +17,16 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_SOLVER_H_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_SOLVER_H_
 
-#include <cstddef>
-#include <cstring>
-#include <vector>
-#include <stack>
-#include <iostream>
-#include <map>
 #include <algorithm>
 #include <cassert>
-#include <unordered_map>
+#include <cstddef>
+#include <cstring>
+#include <iostream>
+#include <map>
 #include <memory>
+#include <stack>
+#include <unordered_map>
+#include <vector>
 #include "backend/session/kernel_graph.h"
 
 using std::unordered_map;
@@ -131,13 +131,12 @@ class SomasSolverPre {
 
   size_t GetMaxOffset() { return max_offset_; }
 
-  Status Solving(const session::KernelGraph *graph, std::unordered_map<size_t, SomasSolverTensorDescPtr > *tensors,
+  Status Solving(const session::KernelGraph *graph, std::unordered_map<size_t, SomasSolverTensorDescPtr> *tensors,
                  std::shared_ptr<Array> pConstraints, const vector<vector<size_t>> &continuous_v,
                  bool bVerifySolution,  // true -> Check continuous and non overlapping constraints solution
                  bool ball = true,      // true -> run full set of heuristics, false -> run single heuristic specified
                  SortingType sorting = kGreaterSizeSmallerIndex, FittingType fitting = kBest,
                  AlgorithmType algorithm = kManyObjects);
-
 
   void Log(const session::KernelGraph *graph, const unordered_map<size_t, SomasSolverTensorDescPtr> &tensors,
            const std::shared_ptr<Array> &pConstraints_v, const vector<vector<size_t>> &continuous_v);

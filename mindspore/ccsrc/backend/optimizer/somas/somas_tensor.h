@@ -17,14 +17,14 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_TENSOR_H_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_TENSOR_H_
 
+#include <memory>
+#include <set>
 #include <unordered_map>
 #include <vector>
-#include <set>
-#include <memory>
 
+#include "backend/optimizer/somas/somas_node.h"
 #include "backend/optimizer/somas/somas_solver_pre.h"
 #include "backend/optimizer/somas/somas_stream.h"
-#include "backend/optimizer/somas/somas_node.h"
 
 namespace mindspore {
 namespace somas {

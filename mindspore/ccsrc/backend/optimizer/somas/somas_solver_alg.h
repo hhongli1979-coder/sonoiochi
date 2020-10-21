@@ -17,19 +17,19 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_FAST_HEURISTIC_H_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_FAST_HEURISTIC_H_
 
-#include <cstddef>
-#include <list>
-#include <cstring>
-#include <cassert>
-#include <numeric>
-#include <vector>
-#include <stack>
-#include <set>
-#include <unordered_map>
-#include <chrono>
 #include <algorithm>
-#include <utility>
+#include <cassert>
+#include <chrono>
+#include <cstddef>
+#include <cstring>
+#include <list>
 #include <memory>
+#include <numeric>
+#include <set>
+#include <stack>
+#include <unordered_map>
+#include <utility>
+#include <vector>
 
 #include "backend/optimizer/somas/somas_solver_pre.h"
 #include "utils/ms_context.h"

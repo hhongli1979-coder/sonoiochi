@@ -19,8 +19,8 @@
 
 #include "backend/optimizer/somas/somas_solver_alg.h"
 
-#include <stack>
 #include <algorithm>
+#include <stack>
 #include <utility>
 
 namespace mindspore {

@@ -15,20 +15,20 @@
 */
 
 #include <cstdio>
-#include <utility>
-#include <string>
 #include <memory>
+#include <string>
+#include <utility>
 
-#include "backend/optimizer/somas/somas_solver_pre.h"
 #include "backend/optimizer/somas/somas_solver_core.h"
+#include "backend/optimizer/somas/somas_solver_pre.h"
 
 namespace mindspore {
 namespace somas {
 Status SomasSolverPre::Solving(const session::KernelGraph *graph,
-                            std::unordered_map<size_t, SomasSolverTensorDescPtr > *ptensors,
-                            std::shared_ptr<Array> pConstraints, const vector<vector<size_t>> &continuous_v,
-                            bool bVerifySolution, bool ball, SortingType sorting, FittingType fitting,
-                            AlgorithmType algorithm) {
+                               std::unordered_map<size_t, SomasSolverTensorDescPtr> *ptensors,
+                               std::shared_ptr<Array> pConstraints, const vector<vector<size_t>> &continuous_v,
+                               bool bVerifySolution, bool ball, SortingType sorting, FittingType fitting,
+                               AlgorithmType algorithm) {
   Status retval = SUCCESS;
 
   try {
@@ -102,8 +102,9 @@ Status SomasSolverPre::Solving(const session::KernelGraph *graph,
   return retval;
 }
 
-void SomasSolverPre::Log(const session::KernelGraph *graph, const unordered_map<size_t, SomasSolverTensorDescPtr> &tensors,
-                      const std::shared_ptr<Array> &pConstraints, const vector<vector<size_t>> &continuous_v) {
+void SomasSolverPre::Log(const session::KernelGraph *graph,
+                         const unordered_map<size_t, SomasSolverTensorDescPtr> &tensors,
+                         const std::shared_ptr<Array> &pConstraints, const vector<vector<size_t>> &continuous_v) {
   MS_LOG(INFO) << "SomasSolver::Log Writing somas-input.txt..";
 
   auto context_ptr = MsContext::GetInstance();

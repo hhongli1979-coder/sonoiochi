@@ -15,8 +15,8 @@
 */
 
 #include "backend/optimizer/somas/somas_tensor.h"
-#include "backend/optimizer/somas/somas_stream.h"
 #include "backend/optimizer/somas/somas_node.h"
+#include "backend/optimizer/somas/somas_stream.h"
 #include "backend/optimizer/somas/somas_tensor_mem_assigner.h"
 
 namespace mindspore {
@@ -35,7 +35,8 @@ SomasTensor::SomasTensor(size_t id, SomasNodePtr source_node, SomasStreamPtr sou
   const size_t alignment = 512;
   const size_t alignment_complement = 31;
   size_ = (real_size > 0) ? (real_size + alignment + alignment_complement) / alignment * alignment : 0;
-  SomasSolverTensorDescPtr solver_tensor_desc_ = std::make_shared<SomasSolverTensorDesc>(id_, size_, offset_, false, output);
+  SomasSolverTensorDescPtr solver_tensor_desc_ =
+    std::make_shared<SomasSolverTensorDesc>(id_, size_, offset_, false, output);
 
   ref_overlap_ = false;
   between_streams_ = false;

@@ -17,22 +17,23 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_H_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_H_
 
-#include <string>
 #include <algorithm>
-#include <vector>
 #include <chrono>
-#include <unordered_map>
 #include <memory>
+#include <string>
+#include <unordered_map>
+#include <vector>
 
-#include "backend/optimizer/somas/somas_solver_pre.h"
 #include "backend/optimizer/somas/somas_solver_alg.h"
+#include "backend/optimizer/somas/somas_solver_pre.h"
 
 namespace mindspore {
 namespace somas {
 class SomasSolverCore {
  public:
   /// Interface Function: receive parameters, creates the model to solve and then save the result
-  SomasSolverCore(const std::unordered_map<size_t, SomasSolverTensorDescPtr> &tensors, const std::shared_ptr<Array> &constraints)
+  SomasSolverCore(const std::unordered_map<size_t, SomasSolverTensorDescPtr> &tensors,
+                  const std::shared_ptr<Array> &constraints)
       : tensors_(tensors),
         constraints_(constraints),
         upperbound_(SIZE_MAX),
@@ -86,11 +87,11 @@ class SomasSolverCore {
   void Destroy(std::shared_ptr<Footprint> &);
 
   const std::string sorting[6] = {"size(>), index(<)",
-                            "size(>), index(>)",
-                            "size(>), constraints(<), index(<)",
-                            "size(>), constraints(<), index(>)",
-                            "size(>), constraints(>), index(<)",
-                            "size(>), constraints(>), index(>)"};
+                                  "size(>), index(>)",
+                                  "size(>), constraints(<), index(<)",
+                                  "size(>), constraints(<), index(>)",
+                                  "size(>), constraints(>), index(<)",
+                                  "size(>), constraints(>), index(>)"};
   const std::string branching[4] = {"bestfit", "smallest", "largest", "worstfit"};
   const std::string algorithm_type[2] = {"Shared Objects", "Single Object"};
 };
