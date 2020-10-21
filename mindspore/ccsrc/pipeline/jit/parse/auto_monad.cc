@@ -65,9 +65,9 @@ bool GetPrimitiveFlag(const PrimitivePtr &prim, const std::string &attr) {
 
 // Gets effect info from a primitive by its attributes.
 EffectInfo GetEffectInfo(const PrimitivePtr &prim) {
-  bool effect_io = GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_IO);
-  bool effect_mem = GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_MEM);
-  return {EffectInfo::kDetected, .memory = effect_mem, .io = effect_io};
+  bool mem = GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_MEM);
+  bool io = GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_IO);
+  return {EffectInfo::kDetected, mem, io, false};
 }
 
 // Gets func_graph from the given cnode, return nullptr if it is not a func graph call.
@@ -167,7 +167,7 @@ EffectInfo TraceEffectInfo(const CNodePtr &cnode) {
   }
 
   // Otherwise, no side effect found and stop trace.
-  return {EffectInfo::kDetected, false, false};
+  return {EffectInfo::kDetected, false, false, false};
 }
 
 // Trace an ANFNode for effect info.
@@ -204,7 +204,7 @@ EffectInfo TraceEffectInfo(const AnfNodePtr &node) {
   }
 
   // Otherwise, no side effects.
-  return {EffectInfo::kDetected, false, false};
+  return {EffectInfo::kDetected, false, false, false};
 }
 
 int GetParameterIndex(const FuncGraphPtr &func_graph, const ParameterPtr &para) {
@@ -220,7 +220,7 @@ int GetParameterIndex(const FuncGraphPtr &func_graph, const ParameterPtr &para) 
 
 // Trace effect info from function parameter.
 EffectInfo TraceEffectInfo(const ParameterPtr &para) {
-  EffectInfo info{EffectInfo::kDetected, false, false};
+  EffectInfo info{EffectInfo::kDetected, false, false, false};
   auto func_graph = para->func_graph();
   if (func_graph == nullptr) {
     return info;
@@ -246,6 +246,20 @@ EffectInfo TraceEffectInfo(const ParameterPtr &para) {
     }
   }
   return info;
+}
+
+bool HasGlobalParameter(const CNodePtr &cnode) {
+  if (cnode && cnode->size() > 1) {
+    auto func_graph = cnode->func_graph();
+    auto &globals = func_graph->used_global_parameters();
+    for (size_t i = 1; i < cnode->size(); ++i) {
+      auto para = dyn_cast<Parameter>(cnode->input(i));
+      if (para && globals.find(para) != globals.end()) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 // Detect effect info by depth first search.
@@ -276,7 +290,7 @@ EffectInfo DetectEffectInfo(const CNodePtr &cnode) {
     return TraceEffectInfo(func_para);
   }
 
-  return {EffectInfo::kDetected, false, false};
+  return {EffectInfo::kDetected, false, false, false};
 }
 
 // Gets EffectInfo for CNode.
@@ -306,14 +320,14 @@ EffectInfo GetEffectInfo(const FuncGraphPtr &func_graph) {
 
   // To handle recusive graph call, we set effect info
   // to 'kDetecting' state before search.
-  EffectInfo info{EffectInfo::kDetecting, false, false};
+  EffectInfo info{EffectInfo::kDetecting, false, false, false};
   func_graph->SetEffectInfo(info);
   for (auto &cnode : func_graph->order_list()) {
     auto cnode_effect = GetEffectInfo(cnode);
     // Check detected nodes, skip not detected ones.
     if (cnode_effect.state == EffectInfo::kDetected) {
+      info.memory = info.memory || cnode_effect.memory || cnode_effect.load;
       info.io = info.io || cnode_effect.io;
-      info.memory = info.memory || cnode_effect.memory;
     }
   }
   // Update effect into for the func graph.
@@ -346,7 +360,7 @@ class AutoMonadConverter {
     // Insert Depend nodes for states.
     InsertStateDepends();
 
-    // Clean up after conversion finished.
+    // // Clean up after conversion finished.
     func_graph_->ClearIsolateNodes();
     func_graph_->ClearOrderList();
   }
@@ -370,14 +384,11 @@ class AutoMonadConverter {
   }
 
   void InsertLoads(const CNodePtr &cnode) {
-    if (cnode && cnode->size() > 1) {
+    auto &used_global_parameters = func_graph_->used_global_parameters();
+    if (HasGlobalParameter(cnode)) {
       for (size_t i = 1; i < cnode->size(); ++i) {
         auto para = dyn_cast<Parameter>(cnode->input(i));
-        if (para && para->func_graph() != func_graph_) {
-          std::cout << "pnodes: " << func_graph_->paramter_obj_nodes().size() << std::endl;
-          for (auto &pnode : func_graph_->paramter_obj_nodes()) {
-            std::cout << "pnode: " << pnode->DebugString() << std::endl;
-          }
+        if (para && used_global_parameters.find(para) != used_global_parameters.end()) {
           // If outside parameter read, insert a load operator for it.
           return InsertLoad(cnode, para, i);
         }
@@ -386,7 +397,7 @@ class AutoMonadConverter {
   }
 
   void InsertLoad(const CNodePtr &cnode, const ParameterPtr &para, size_t index) {
-    std::cout << "Insert load: " << cnode->DebugString() << " index=" << index << std::endl;
+    // TODO
   }
 
   void InsertStateDepends() {

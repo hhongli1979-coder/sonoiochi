@@ -28,6 +28,7 @@ struct EffectInfo {
   State state = kUnknown;  // effect info state.
   bool memory = false;     // memory side effects, e.g., access global variable.
   bool io = false;         // IO side effects, e.g., print message.
+  bool load = false;       // load value from global variable, e.g. add(self.para, x).
 };
 
 // EffectInfoHolder as base class for effect info holders, such as CNode, FuncGraph, etc.
