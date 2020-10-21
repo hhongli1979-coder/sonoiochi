@@ -15,12 +15,13 @@
  */
 
 #include "src/runtime/kernel/arm/fp32/arithmetic.h"
-#include "src/runtime/kernel/arm/int8/add_int8.h"
-#include "src/runtime/kernel/arm/int8/mul_int8.h"
+
+#include "include/errorcode.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
+#include "src/runtime/kernel/arm/int8/add_int8.h"
+#include "src/runtime/kernel/arm/int8/mul_int8.h"
 #include "src/runtime/runtime_api.h"
-#include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -48,6 +49,12 @@ int ArithmeticCPUKernel::ReSize() {
   arithmeticParameter_->in_elements_num0_ = in_tensors_[0]->ElementsNum();
   arithmeticParameter_->in_elements_num1_ = in_tensors_[1]->ElementsNum();
   arithmeticParameter_->out_elements_num_ = out_tensors_[0]->ElementsNum();
+  memcpy(arithmeticParameter_->in_shape0_, static_cast<void *>(in_tensors_[0]->shape().data()),
+         in_tensors_[0]->shape().size() * sizeof(int));
+  memcpy(arithmeticParameter_->in_shape1_, static_cast<void *>(in_tensors_[1]->shape().data()),
+         in_tensors_[1]->shape().size() * sizeof(int));
+  memcpy(arithmeticParameter_->out_shape_, static_cast<void *>(out_tensors_[0]->shape().data()),
+         out_tensors_[0]->shape().size() * sizeof(int));
 
   if (arithmeticParameter_->in_elements_num0_ == 1 || arithmeticParameter_->in_elements_num1_ == 1) {
     switch (arithmeticParameter_->op_parameter_.type_) {
@@ -182,39 +189,38 @@ int ArithmeticCPUKernel::DoArithmetic(int task_id) {
     int out_count = MSMIN(stride, outside_ - stride * task_id);
     int out_thread_stride = stride * task_id;
     if (data_type_ == kDataTypeFloat) {
-      error_code =
-        BroadcastRun(reinterpret_cast<float *>(in_tensors_[0]->MutableData()),
-                     reinterpret_cast<float *>(in_tensors_[1]->MutableData()),
-                     reinterpret_cast<float *>(out_tensors_[0]->MutableData()), 0, out_count, out_thread_stride);
+      error_code = BroadcastRun(reinterpret_cast<float *>(in_tensors_[0]->data_c()),
+                                reinterpret_cast<float *>(in_tensors_[1]->data_c()),
+                                reinterpret_cast<float *>(out_tensors_[0]->data_c()), 0, out_count, out_thread_stride);
     } else {
-      error_code = BroadcastRun(
-        reinterpret_cast<int *>(in_tensors_[0]->MutableData()), reinterpret_cast<int *>(in_tensors_[1]->MutableData()),
-        reinterpret_cast<int *>(out_tensors_[0]->MutableData()), 0, out_count, out_thread_stride);
+      error_code = BroadcastRun(reinterpret_cast<int *>(in_tensors_[0]->data_c()),
+                                reinterpret_cast<int *>(in_tensors_[1]->data_c()),
+                                reinterpret_cast<int *>(out_tensors_[0]->data_c()), 0, out_count, out_thread_stride);
     }
 
   } else if (arithmetic_opt_run_ != nullptr) {  // no broadcast, one of input is scalar
     if (arithmeticParameter_->in_elements_num0_ == 1) {
       if (data_type_ == kDataTypeFloat) {
-        error_code = arithmetic_opt_run_(reinterpret_cast<float *>(in_tensors_[0]->MutableData()),
-                                         reinterpret_cast<float *>(in_tensors_[1]->MutableData()) + stride * task_id,
-                                         reinterpret_cast<float *>(out_tensors_[0]->MutableData()) + stride * task_id,
-                                         count, arithmeticParameter_);
+        error_code = arithmetic_opt_run_(reinterpret_cast<float *>(in_tensors_[0]->data_c()),
+                                         reinterpret_cast<float *>(in_tensors_[1]->data_c()) + stride * task_id,
+                                         reinterpret_cast<float *>(out_tensors_[0]->data_c()) + stride * task_id, count,
+                                         arithmeticParameter_);
       } else {
-        error_code = arithmetic_opt_run_int_(reinterpret_cast<int *>(in_tensors_[0]->MutableData()),
-                                             reinterpret_cast<int *>(in_tensors_[1]->MutableData()) + stride * task_id,
-                                             reinterpret_cast<int *>(out_tensors_[0]->MutableData()) + stride * task_id,
+        error_code = arithmetic_opt_run_int_(reinterpret_cast<int *>(in_tensors_[0]->data_c()),
+                                             reinterpret_cast<int *>(in_tensors_[1]->data_c()) + stride * task_id,
+                                             reinterpret_cast<int *>(out_tensors_[0]->data_c()) + stride * task_id,
                                              count, arithmeticParameter_);
       }
     } else if (arithmeticParameter_->in_elements_num1_ == 1) {
       if (data_type_ == kDataTypeFloat) {
-        error_code = arithmetic_opt_run_(reinterpret_cast<float *>(in_tensors_[0]->MutableData()) + stride * task_id,
-                                         reinterpret_cast<float *>(in_tensors_[1]->MutableData()),
-                                         reinterpret_cast<float *>(out_tensors_[0]->MutableData()) + stride * task_id,
-                                         count, arithmeticParameter_);
+        error_code = arithmetic_opt_run_(reinterpret_cast<float *>(in_tensors_[0]->data_c()) + stride * task_id,
+                                         reinterpret_cast<float *>(in_tensors_[1]->data_c()),
+                                         reinterpret_cast<float *>(out_tensors_[0]->data_c()) + stride * task_id, count,
+                                         arithmeticParameter_);
       } else {
-        error_code = arithmetic_opt_run_int_(reinterpret_cast<int *>(in_tensors_[0]->MutableData()) + stride * task_id,
-                                             reinterpret_cast<int *>(in_tensors_[1]->MutableData()),
-                                             reinterpret_cast<int *>(out_tensors_[0]->MutableData()) + stride * task_id,
+        error_code = arithmetic_opt_run_int_(reinterpret_cast<int *>(in_tensors_[0]->data_c()) + stride * task_id,
+                                             reinterpret_cast<int *>(in_tensors_[1]->data_c()),
+                                             reinterpret_cast<int *>(out_tensors_[0]->data_c()) + stride * task_id,
                                              count, arithmeticParameter_);
       }
     } else {
@@ -223,14 +229,13 @@ int ArithmeticCPUKernel::DoArithmetic(int task_id) {
     }
   } else {  // no broadcast, neither is scalar, two same shape
     if (data_type_ == kDataTypeFloat) {
-      error_code = arithmetic_run_(reinterpret_cast<float *>(in_tensors_[0]->MutableData()) + stride * task_id,
-                                   reinterpret_cast<float *>(in_tensors_[1]->MutableData()) + stride * task_id,
-                                   reinterpret_cast<float *>(out_tensors_[0]->MutableData()) + stride * task_id, count);
+      error_code = arithmetic_run_(reinterpret_cast<float *>(in_tensors_[0]->data_c()) + stride * task_id,
+                                   reinterpret_cast<float *>(in_tensors_[1]->data_c()) + stride * task_id,
+                                   reinterpret_cast<float *>(out_tensors_[0]->data_c()) + stride * task_id, count);
     } else {
-      error_code =
-        arithmetic_run_int_(reinterpret_cast<int *>(in_tensors_[0]->MutableData()) + stride * task_id,
-                            reinterpret_cast<int *>(in_tensors_[1]->MutableData()) + stride * task_id,
-                            reinterpret_cast<int *>(out_tensors_[0]->MutableData()) + stride * task_id, count);
+      error_code = arithmetic_run_int_(reinterpret_cast<int *>(in_tensors_[0]->data_c()) + stride * task_id,
+                                       reinterpret_cast<int *>(in_tensors_[1]->data_c()) + stride * task_id,
+                                       reinterpret_cast<int *>(out_tensors_[0]->data_c()) + stride * task_id, count);
     }
   }
   if (error_code != RET_OK) {
@@ -250,11 +255,6 @@ int ArithmeticsRun(void *cdata, int task_id) {
 }
 
 int ArithmeticCPUKernel::Run() {
-  auto ret = Prepare();
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Prepare fail!ret: " << ret;
-    return ret;
-  }
   if (arithmeticParameter_->broadcasting_) {
     outside_ = 1;
     for (auto i = arithmeticParameter_->ndim_ - 1; i >= 0; --i) {

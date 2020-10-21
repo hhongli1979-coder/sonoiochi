@@ -33,7 +33,7 @@ using mindspore::schema::PrimitiveType_PReLU;
 
 namespace mindspore::kernel {
 
-void PReluOpenCLKernel::InitBuffer() {
+int PReluOpenCLKernel::InitBuffer() {
   auto allocator = ocl_runtime_->GetAllocator();
   auto weight_tensor = in_tensors_[1];
   if (weight_is_scalar) {
@@ -71,6 +71,7 @@ void PReluOpenCLKernel::InitBuffer() {
     }
     allocator->UnmapBuffer(weight_vector_);
   }
+  return RET_OK;
 }
 
 int PReluOpenCLKernel::Init() {
@@ -78,16 +79,12 @@ int PReluOpenCLKernel::Init() {
   auto weight_tensor = in_tensors_[1];
   if (input_tensor->shape().size() != 4) {
     MS_LOG(ERROR) << "PRelu only support dim=4, but your dim=" << input_tensor->shape().size();
-    return RET_ERROR;
+    return mindspore::lite::RET_ERROR;
   }
   batch_size_ = input_tensor->Batch();
   C_ = input_tensor->Channel();
   H_ = input_tensor->Height();
   W_ = input_tensor->Width();
-  if (input_tensor->GetFormat() != schema::Format_NC4HW4 && input_tensor->GetFormat() != schema::Format_NHWC4) {
-    MS_LOG(ERROR) << "PRelu only support Format_NC4HW4 and Format_NHWC4";
-    return RET_ERROR;
-  }
   if (batch_size_ != 1) {
     MS_LOG(ERROR) << "Init PRelu kernel failed: Unsupported multi-batch.";
     return RET_ERROR;
@@ -97,19 +94,14 @@ int PReluOpenCLKernel::Init() {
     MS_LOG(ERROR)
       << "PRelu weight channel size must be 1 or must be equal with in_teneors channel size, but your weight size is "
       << weight_channel << " and your input channel size is " << C_;
-    return RET_ERROR;
+    return mindspore::lite::RET_ERROR;
   }
   weight_is_scalar = weight_channel == 1;
   if (weight_tensor->data_type() != kNumberTypeFloat16 && weight_tensor->data_type() != kNumberTypeFloat32) {
     MS_LOG(ERROR) << "PRelu weight must be float32 or float16";
     return RET_ERROR;
   }
-
   enable_fp16_ = ocl_runtime_->GetFp16Enable();
-  in_ori_format_ = input_tensor->GetFormat();
-  out_ori_format_ = out_tensors_[0]->GetFormat();
-  input_tensor->SetFormat(op_format_);
-  out_tensors_[0]->SetFormat(op_format_);
 
   std::set<std::string> build_options;
   std::string source = prelu_source;
@@ -120,7 +112,7 @@ int PReluOpenCLKernel::Init() {
 
   InitBuffer();
   MS_LOG(DEBUG) << program_name << " init Done!";
-  return RET_OK;
+  return mindspore::lite::RET_OK;
 }
 
 int PReluOpenCLKernel::Run() {
@@ -137,45 +129,16 @@ int PReluOpenCLKernel::Run() {
     ocl_runtime_->SetKernelArg(kernel_, arg_idx++, weight_vector_);
   }
   ocl_runtime_->SetKernelArg(kernel_, arg_idx++, shape);
-  if (op_format_ == schema::Format_NHWC4) {
-    ocl_runtime_->SetKernelArg(kernel_, arg_idx++, 2);
-  } else {  // Format_NC4HW4 = 100
-    ocl_runtime_->SetKernelArg(kernel_, arg_idx++, 100);
-  }
+  ocl_runtime_->SetKernelArg(kernel_, arg_idx++, 2);
 
   std::vector<size_t> local = {4, 4, 1};
   std::vector<size_t> global = {static_cast<size_t>(H_), static_cast<size_t>(W_), static_cast<size_t>(CO_SLICES_)};
   auto ret = ocl_runtime_->RunKernel(kernel_, global, local, nullptr);
-  if (ret != RET_OK) {
+  if (ret != mindspore::lite::RET_OK) {
     MS_LOG(ERROR) << "Run kernel " << op_parameter_->name_ << " error.";
-    return RET_ERROR;
+    return mindspore::lite::RET_ERROR;
   }
-  return RET_OK;
-}
-
-int PReluOpenCLKernel::GetImageSize(size_t idx, std::vector<size_t> *img_size) {
-  size_t im_dst_x, im_dst_y;
-  auto CO_SLICES_ = UP_DIV(C_, C4NUM);
-  if (in_tensors_[0]->GetFormat() == schema::Format_NHWC4) {
-    if (W_ * CO_SLICES_ <= MAX_IMAGE2D_SIZE) {
-      {
-        im_dst_y = batch_size_ * H_;
-        im_dst_x = W_ * CO_SLICES_;
-      }
-    } else {
-      im_dst_y = W_;
-      im_dst_x = batch_size_ * H_ * CO_SLICES_;
-    }
-  } else {
-    im_dst_y = batch_size_ * CO_SLICES_ * H_;
-    im_dst_x = W_;
-  }
-  size_t img_dtype = enable_fp16_ ? CL_HALF_FLOAT : CL_FLOAT;
-  img_size->clear();
-  img_size->push_back(im_dst_x);
-  img_size->push_back(im_dst_y);
-  img_size->push_back(img_dtype);
-  return RET_OK;
+  return mindspore::lite::RET_OK;
 }
 
 kernel::LiteKernel *OpenCLPReluKernelCreator(const std::vector<lite::Tensor *> &inputs,
@@ -194,7 +157,7 @@ kernel::LiteKernel *OpenCLPReluKernelCreator(const std::vector<lite::Tensor *> &
     return nullptr;
   }
   auto ret = kernel->Init();
-  if (ret != RET_OK) {
+  if (ret != mindspore::lite::RET_OK) {
     MS_LOG(ERROR) << "Init PRelu kernel failed!";
     delete kernel;
     return nullptr;
