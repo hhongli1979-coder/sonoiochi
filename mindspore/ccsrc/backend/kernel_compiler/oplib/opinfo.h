@@ -16,12 +16,12 @@
 
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_OPLIB_OPINFO_H_
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_OPLIB_OPINFO_H_
-#include <vector>
-#include <string>
 #include <memory>
+#include <string>
 #include <unordered_map>
-#include "ir/dtype.h"
+#include <vector>
 #include "backend/kernel_compiler/kernel.h"
+#include "ir/dtype.h"
 
 namespace mindspore {
 namespace kernel {
@@ -175,6 +175,10 @@ class OpInfo {
   std::vector<std::shared_ptr<OpIOInfo>> outputs_ptr_;
   std::unordered_map<size_t, size_t> ref_infos_;
 };
+
+using OpAttrPtr = std::shared_ptr<OpAttr>;
+using OpIOInfoPtr = std::shared_ptr<OpIOInfo>;
+using OpInfoPtr = std::shared_ptr<OpInfo>;
 }  // namespace kernel
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_OPLIB_OPINFO_H_

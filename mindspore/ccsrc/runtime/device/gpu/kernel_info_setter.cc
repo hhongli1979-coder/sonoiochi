@@ -15,19 +15,20 @@
  */
 
 #include "runtime/device/gpu/kernel_info_setter.h"
-#include <string>
+
 #include <memory>
-#include "backend/kernel_compiler/kernel.h"
-#include "utils/utils.h"
-#include "utils/ms_context.h"
-#include "backend/kernel_compiler/gpu/gpu_kernel_factory.h"
-#include "backend/kernel_compiler/kernel_build_info.h"
-#include "backend/session/anf_runtime_algorithm.h"
+#include <string>
 #include "backend/kernel_compiler/common_utils.h"
-#include "utils/ms_utils.h"
-#include "backend/kernel_compiler/oplib/oplib.h"
+#include "backend/kernel_compiler/gpu/gpu_kernel_factory.h"
+#include "backend/kernel_compiler/kernel.h"
+#include "backend/kernel_compiler/kernel_build_info.h"
 #include "backend/kernel_compiler/oplib/opinfo.h"
+#include "backend/kernel_compiler/oplib/oplib.h"
+#include "backend/session/anf_runtime_algorithm.h"
 #include "runtime/device/gpu/cuda_common.h"
+#include "utils/ms_context.h"
+#include "utils/ms_utils.h"
+#include "utils/utils.h"
 
 namespace mindspore {
 namespace device {
@@ -103,6 +104,13 @@ bool SelectAkgKernel(const CNodePtr &kernel_node, const std::shared_ptr<KernelBu
   MS_EXCEPTION_IF_NULL(kernel_node);
   MS_EXCEPTION_IF_NULL(selected_kernel_info);
   std::vector<std::shared_ptr<KernelBuildInfo>> kernel_info_list;
+
+  if (AnfAlgo::IsNodeInGraphKernel(kernel_node)) {
+    // The op_info in OpLib is only used for basic ops,
+    // we don't care it in GraphKernel.
+    return true;
+  }
+
   std::string op_name = AnfAlgo::GetCNodeName(kernel_node);
 
   auto op_info_ptr = mindspore::kernel::OpLib::FindOp(op_name, kernel::OpImplyType::kAKG);

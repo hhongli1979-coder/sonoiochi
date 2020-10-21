@@ -17,23 +17,23 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_SESSION_ANF_RUNTIME_ALGORITHM_H
 #define MINDSPORE_CCSRC_BACKEND_SESSION_ANF_RUNTIME_ALGORITHM_H
 #include <iostream>
-#include <string>
-#include <vector>
+#include <memory>
 #include <set>
+#include <string>
 #include <tuple>
 #include <utility>
-#include <memory>
-#include "ir/anf.h"
-#include "ir/dtype.h"
-#include "base/base.h"
-#include "ir/primitive.h"
-#include "ir/kernel_info_dev.h"
-#include "runtime/device/device_address.h"
+#include <vector>
 #include "backend/kernel_compiler/kernel.h"
 #include "backend/kernel_compiler/kernel_build_info.h"
-#include "base/core_ops.h"
-#include "utils/contract.h"
 #include "backend/session/kernel_graph.h"
+#include "base/base.h"
+#include "base/core_ops.h"
+#include "ir/anf.h"
+#include "ir/dtype.h"
+#include "ir/kernel_info_dev.h"
+#include "ir/primitive.h"
+#include "runtime/device/device_address.h"
+#include "utils/contract.h"
 
 namespace mindspore {
 namespace session {
@@ -184,6 +184,8 @@ class AnfRuntimeAlgorithm {
   static bool IsRealCNodeKernel(const AnfNodePtr &node);
   // checkout whether the anf node is a graph kernel.
   static bool IsGraphKernel(const AnfNodePtr &node);
+  // checkout whether the anf node is an inner node of graph kernel.
+  static bool IsNodeInGraphKernel(const AnfNodePtr &node);
   // check parameter is weight or data
   static bool IsParameterWeight(const ParameterPtr &node);
   // set stream id of kernel,which will be set in stream assign and be used in stream generate
