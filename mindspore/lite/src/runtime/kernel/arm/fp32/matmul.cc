@@ -266,7 +266,9 @@ int MatmulCPUKernel::Run() {
   if (params_->b_const_ == false || is_train()) {
     InitMatrixB(b_src, b_r8_ptr_);
   }
-
+  if (is_train()) {
+    InitBias();
+  }
   for (int i = 0; i < params_->batch; ++i) {
     a_ptr_ = a_c12_ptr_ + i * params_->row_12_ * params_->deep_;
     b_ptr_ = b_r8_ptr_ + i * params_->deep_ * params_->col_8_;

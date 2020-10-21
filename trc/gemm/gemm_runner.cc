@@ -263,7 +263,7 @@ int main(int argc, char **argv) {
   GemmRunner gr;
   bool pass = false;
   if (gr.read_args(argc, argv)) {
-    for (int m = 10; m < gr.get_max_m(); m++) {
+    for (int m = 1; m < gr.get_max_m(); m++) {
       for (int n = 1; n < gr.get_max_n(); n++) {
         for (int k = 1; k < gr.get_max_k(); k++) {
           for (int ta = 0; ta < 2; ta++) {
