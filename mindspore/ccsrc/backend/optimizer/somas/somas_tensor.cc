@@ -35,8 +35,7 @@ SomasTensor::SomasTensor(size_t id, SomasNodePtr source_node, SomasStreamPtr sou
   const size_t alignment = 512;
   const size_t alignment_complement = 31;
   size_ = (real_size > 0) ? (real_size + alignment + alignment_complement) / alignment * alignment : 0;
-  SomasSolverTensorDescPtr solver_tensor_desc_ =
-    std::make_shared<SomasSolverTensorDesc>(id_, size_, offset_, false, output);
+  solver_tensor_desc_ = std::make_shared<SomasSolverTensorDesc>(id_, size_, offset_, false, output);
 
   ref_overlap_ = false;
   between_streams_ = false;
