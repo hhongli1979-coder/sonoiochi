@@ -642,8 +642,8 @@ AbstractBasePtr InferImplMakeRecord(const AnalysisEnginePtr &, const PrimitivePt
 
 AbstractBasePtr InferImplAssign(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                 const AbstractBasePtrList &args_spec_list) {
-  // Inputs: Ref, value, universal
-  CheckArgsSize(primitive->name(), args_spec_list, 3);
+  // Inputs: Ref, value, [universal]
+  CheckRequiredArgsSize(primitive->name(), args_spec_list, 2);
 
   MS_LOG(DEBUG) << "InferImplAssign " << args_spec_list[0];
   auto type = args_spec_list[0]->BuildType();
