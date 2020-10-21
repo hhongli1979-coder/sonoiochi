@@ -47,6 +47,7 @@
 #endif
 #include "minddata/dataset/engine/datasetops/build_vocab_op.h"
 #include "minddata/dataset/engine/datasetops/concat_op.h"
+#include "minddata/dataset/engine/datasetops/device_queue_op.h"
 #include "minddata/dataset/engine/datasetops/map_op/map_op.h"
 #include "minddata/dataset/engine/datasetops/project_op.h"
 #include "minddata/dataset/engine/datasetops/rename_op.h"
@@ -66,8 +67,11 @@
 #include "minddata/dataset/engine/ir/datasetops/source/image_folder_node.h"
 
 #include "minddata/dataset/core/config_manager.h"
+#include "minddata/dataset/util/services.h"
 #include "minddata/dataset/util/path.h"
 #include "minddata/dataset/util/random.h"
+
+#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace dataset {
@@ -360,6 +364,13 @@ std::shared_ptr<ConcatNode> Dataset::Concat(const std::vector<std::shared_ptr<Da
   return ds->ValidateParams() ? ds : nullptr;
 }
 
+// Function to return a transferred Dataset that transfers data through a device.
+std::shared_ptr<TransferNode> Dataset::DeviceQue(bool send_epoch_end) {
+  auto ds = shared_from_this();
+
+  return ds->ToDevice(send_epoch_end);
+}
+
 // Function to create a Map dataset.
 std::shared_ptr<MapNode> Dataset::Map(std::vector<std::shared_ptr<TensorOperation>> operations,
                                       std::vector<std::string> input_columns, std::vector<std::string> output_columns,
@@ -452,6 +463,22 @@ std::shared_ptr<Dataset> Dataset::Take(int32_t count) {
   }
 
   return ds;
+}
+
+std::shared_ptr<TransferNode> Dataset::ToDevice(bool send_epoch_end) {
+  std::string queue_name = Services::GetUniqueID();
+
+  std::shared_ptr<MsContext> context = MsContext::GetInstance();
+  std::string device_type = context->get_param<std::string>(MsCtxParam::MS_CTX_DEVICE_TARGET);
+
+  // TODO(CRC):
+  // Get device id here.
+  // int64_t device_id = get_distribution(shared_from_this());
+  int64_t device_id = 0;
+
+  auto ds = std::make_shared<TransferNode>(queue_name, device_id, device_type, send_epoch_end);
+
+  return ds->ValidateParams() ? ds : nullptr;
 }
 
 // Function to create a Zip dataset
@@ -1674,6 +1701,43 @@ std::vector<std::shared_ptr<DatasetOp>> TFRecordNode::Build() {
 
   // Add TFReaderOp
   node_ops.push_back(tf_reader_op);
+  return node_ops;
+}
+
+// Constructor for TransferDataset
+TransferNode::TransferNode(const std::string &queue_name, int32_t device_id, const std::string &device_type,
+                                 bool send_epoch_end)
+    : queue_name_(queue_name),
+      device_id_(device_id),
+      device_type_(device_type),
+      prefetch_size_(16),
+      send_epoch_end_(send_epoch_end) {}
+
+Status TransferNode::ValidateParams() {
+  std::set<std::string> device_set = {"CPU", "GPU", "Ascend"};
+  if (find(device_set.begin(), device_set.end(), device_type_) != device_set.end()) {
+    std::string err_msg = "Only support CPU, Ascend, GPU";
+    MS_LOG(ERROR) << err_msg;
+    RETURN_STATUS_SYNTAX_ERROR(err_msg);
+  }
+  return Status::OK();
+}
+
+std::vector<std::shared_ptr<DatasetOp>> TransferNode::Build() {
+  // A vector containing shared pointer to the Dataset Ops that this object will create
+  std::vector<std::shared_ptr<DatasetOp>> node_ops;
+
+  DeviceQueueOp::DeviceType type;
+  if (device_type_ == "CPU") {
+    type = DeviceQueueOp::DeviceType::CPU;
+  } else if (device_type_ == "GPU") {
+    type = DeviceQueueOp::DeviceType::GPU;
+  } else if (device_type_ == "Ascend") {
+    type = DeviceQueueOp::DeviceType::Ascend;
+  }
+
+  node_ops.push_back(std::make_shared<DeviceQueueOp>(queue_name_, type, device_id_, prefetch_size_,
+                                                     send_epoch_end_));
   return node_ops;
 }
 
