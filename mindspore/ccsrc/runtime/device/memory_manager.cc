@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#include <string>
 #include "runtime/device/memory_manager.h"
+#include <string>
 #include "backend/session/anf_runtime_algorithm.h"
 #include "utils/ms_context.h"
 using mindspore::memreuse::BestFitMemReuse;
@@ -52,26 +52,22 @@ void MemoryManager::MallocSomasDynamicMem(const session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
   SomasTensorMemAssignerPtr somas_reuse_util_ptr = std::make_shared<somas::SomasTensorMemAssigner>();
   MS_EXCEPTION_IF_NULL(somas_reuse_util_ptr);
-
-  // get tensors offset
-  if (somas_reuse_util_ptr->GetSomasTensorsFromGraph(graph) != true) {
-    printf("Somas Preprocessing Failed!\n");
-    return;
-  }
-
-  if (somas_reuse_util_ptr->Assign(graph) != true) {
-    printf("Somas Assign Failed!\n");
-    return;
-  }
-
-  size_t total_allocated_size = somas_reuse_util_ptr->GetAllocatedSize();
-  MS_LOG(INFO) << "Graph " << graph->graph_id() << ": TotalSomasReuseDynamicSize [" << total_allocated_size << "]";
-
   somas_reuse_util_ptr_ = somas_reuse_util_ptr;
+
+  if (!(somas_reuse_util_ptr->InitSomasTensors(graph))) {
+    MS_LOG(EXCEPTION) << "Somas Initialize Failed.";
+  }
+
+  if (!(somas_reuse_util_ptr->Assign(graph))) {
+    MS_LOG(EXCEPTION) << "Somas Assign Failed.";
+  }
+
+  size_t total_allocated_size = somas_reuse_util_ptr->GetTotalMemSize();
+  MS_LOG(INFO) << "Graph " << graph->graph_id() << ": TotalSomasReuseDynamicSize [" << total_allocated_size << "]";
   auto base_ptr = MallocDynamicMem(total_allocated_size, false);
   MS_LOG(INFO) << "Somas Reuse Memory Base Address [" << static_cast<void *>(base_ptr) << "], End Address ["
                << static_cast<void *>(base_ptr + total_allocated_size) << "]";
-  somas_reuse_util_ptr_->set_mem_base_addr(base_ptr);
+  somas_reuse_util_ptr->set_mem_base_addr(base_ptr);
 
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
@@ -81,15 +77,12 @@ void MemoryManager::MallocSomasDynamicMem(const session::KernelGraph *graph) {
     save_graphs_path = ".";
   }
   if (save_graphs) {
-    std::string file_path = save_graphs_path + "/" + "somas_after_solver_" + std::to_string(graph->graph_id()) + ".ir";
+    std::string file_path =
+      save_graphs_path + "/" + "somas_after_allocate_" + std::to_string(graph->graph_id()) + ".ir";
     somas_reuse_util_ptr_->DumpSomasBasicIR(file_path);
 
     std::string mem_file_path = save_graphs_path + "/" + "somas_mem_info_" + std::to_string(graph->graph_id()) + ".ir";
     somas_reuse_util_ptr_->DumpSomasMemoryIR(mem_file_path);
-
-    std::string mem_pool_file_path =
-      save_graphs_path + "/" + "somas_mem_pool_info_" + std::to_string(graph->graph_id()) + ".ir";
-    somas_reuse_util_ptr_->DumpSomasMemoryPoolInfoIR(mem_pool_file_path);
   }
 }
 
@@ -114,7 +107,7 @@ uint8_t *MemoryManager::MallocOutputMem(const AnfNodePtr &node, size_t index, Me
     } else if (type == kReuseDynamicCommMem) {
       MS_EXCEPTION_IF_NULL(mem_reuse_util_ptr_);
       ptr = mem_reuse_util_ptr_->GetNodeOutputPtr(node, index);
-    } else if (type == kDynamicSomasReuse) {
+    } else if (type == kSomasReuseDynamicMem) {
       MS_EXCEPTION_IF_NULL(somas_reuse_util_ptr_);
       ptr = somas_reuse_util_ptr_->GetNodeOutputPtr(node, index);
     } else {
@@ -132,7 +125,7 @@ uint8_t *MemoryManager::MallocOutputMem(const AnfNodePtr &node, size_t index, Me
   } else if (type == kReuseDynamicMem) {
     MS_EXCEPTION_IF_NULL(mem_reuse_util_ptr_);
     ptr = mem_reuse_util_ptr_->GetNodeOutputPtr(node, index);
-  } else if (type == kDynamicSomasReuse) {
+  } else if (type == kSomasReuseDynamicMem) {
     MS_EXCEPTION_IF_NULL(somas_reuse_util_ptr_);
     ptr = somas_reuse_util_ptr_->GetNodeOutputPtr(node, index);
   }
@@ -144,7 +137,7 @@ uint8_t *MemoryManager::MallocWorkSpaceMem(const AnfNodePtr &node, size_t index,
   if (type == kReuseDynamicMem) {
     MS_EXCEPTION_IF_NULL(mem_reuse_util_ptr_);
     return mem_reuse_util_ptr_->GetNodeWorkSpacePtr(node, index);
-  } else if (type == kDynamicSomasReuse) {
+  } else if (type == kSomasReuseDynamicMem) {
     MS_EXCEPTION_IF_NULL(somas_reuse_util_ptr_);
     return somas_reuse_util_ptr_->GetNodeWorkSpacePtr(node, index);
   }

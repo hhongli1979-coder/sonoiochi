@@ -17,18 +17,18 @@
 #ifndef MINDSPORE_CCSRC_RUNTIME_DEVICE_MEMORY_MANAGER_H_
 #define MINDSPORE_CCSRC_RUNTIME_DEVICE_MEMORY_MANAGER_H_
 #include <memory>
-#include <vector>
 #include <utility>
+#include <vector>
 #include "backend/optimizer/mem_reuse/mem_reuse.h"
 #include "backend/optimizer/mem_reuse/mem_reuse_allocator.h"
 #include "backend/optimizer/somas/somas_tensor_mem_assigner.h"
 namespace mindspore {
 namespace device {
-enum MemType { kStaticMem, kDynamicMem, kReuseDynamicMem, kReuseDynamicCommMem, kDynamicSomasReuse };
+enum MemType { kStaticMem, kDynamicMem, kReuseDynamicMem, kSomasReuseDynamicMem, kReuseDynamicCommMem };
 const int kGetAllOuts = -1;
 const uint64_t kMemAlignSize = 512;
 using MemReuseUtilPtr = mindspore::memreuse::MemReuseUtilPtr;
-using mindspore::somas::SomasTensorMemAssignerPtr;
+using SomasTensorMemAssignerPtr = mindspore::somas::SomasTensorMemAssignerPtr;
 
 class MemoryManager {
  public:

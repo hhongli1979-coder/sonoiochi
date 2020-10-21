@@ -38,7 +38,7 @@ void SomasNode::ComputeAncestorNodes() {
   }
 }
 
-void SomasNode::PresetAncestorStreams(vector<SomasStreamPtr> stream_vector) {
+void SomasNode::PresetAncestorStreams(std::vector<SomasStreamPtr> stream_vector) {
   for (SomasStreamPtr stream : stream_vector) {
     anc_stream_max_order_[stream->GetId()] = 0;
   }

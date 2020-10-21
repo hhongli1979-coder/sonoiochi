@@ -16,21 +16,21 @@
  */
 
 #include "runtime/device/kernel_runtime.h"
-#include <vector>
-#include <utility>
-#include <numeric>
 #include <functional>
-#include "utils/ms_utils.h"
-#include "common/trans.h"
-#include "utils/utils.h"
-#include "utils/ms_context.h"
-#include "frontend/operator/ops.h"
-#include "backend/session/kernel_graph.h"
-#include "backend/session/anf_runtime_algorithm.h"
+#include <numeric>
+#include <utility>
+#include <vector>
 #include "backend/optimizer/common/helper.h"
+#include "backend/session/anf_runtime_algorithm.h"
+#include "backend/session/kernel_graph.h"
+#include "common/trans.h"
 #include "debug/data_dump/dump_json_parser.h"
+#include "frontend/operator/ops.h"
 #include "ir/value.h"
+#include "utils/ms_context.h"
+#include "utils/ms_utils.h"
 #include "utils/shape_utils.h"
+#include "utils/utils.h"
 using mindspore::kernel::Address;
 using mindspore::kernel::AddressPtr;
 
@@ -441,6 +441,9 @@ void KernelRuntime::AssignCommunicationNodeOutputMem(MemType type, const AnfNode
   if (type == kReuseDynamicMem) {
     // reuse communication op's all outputs' memory
     type = kReuseDynamicCommMem;
+  }
+
+  if (type == kReuseDynamicCommMem || type == kSomasReuseDynamicMem) {
     bool not_reuse = KernelMemNotReuse(node);
     if (not_reuse) {
       type = kDynamicMem;
@@ -505,7 +508,7 @@ void KernelRuntime::AssignCommunicationNodeInputMem(MemType type, const AnfNodeP
     return;
   }
 
-  if (type == kReuseDynamicMem) {
+  if (type == kReuseDynamicMem || type == kSomasReuseDynamicMem) {
     bool not_reuse = KernelMemNotReuse(node);
     if (not_reuse) {
       type = kDynamicMem;
@@ -531,28 +534,17 @@ void KernelRuntime::AssignNodeOutputMem(MemType type, const AnfNodePtr &node, in
 
   if (node->isa<CNode>()) {
     bool independent = AnfAlgo::IsIndependentNode(node->cast<CNodePtr>());
-    if (independent && (type == kReuseDynamicMem || type == kDynamicSomasReuse)) {
-      MS_LOG(INFO) << "Independent disable mem_reuse";
+    if (independent && (type == kReuseDynamicMem || type == kSomasReuseDynamicMem)) {
+      MS_LOG(INFO) << "Independent node " << node->fullname_with_scope() << " disable memory reuse";
       type = kDynamicMem;
     }
   }
 
-  if (type == kReuseDynamicMem || type == kDynamicSomasReuse) {
+  if (type == kReuseDynamicMem || type == kSomasReuseDynamicMem) {
     bool not_reuse = KernelMemNotReuse(node);
     if (not_reuse) {
       type = kDynamicMem;
       MS_LOG(INFO) << "Disable Memory Reuse for " << node->fullname_with_scope() << "'s output.";
-    }
-  }
-
-  vector<string> full_name_list = {};
-
-  auto full_name = node->fullname_with_scope();
-  auto iter = std::find(full_name_list.begin(), full_name_list.end(), full_name);
-  if (iter != full_name_list.end()) {
-    if (type == kDynamicSomasReuse) {
-      MS_LOG(INFO) << "Disable mem_reuse for " << node->fullname_with_scope();
-      type = kDynamicMem;
     }
   }
 
@@ -688,7 +680,7 @@ void KernelRuntime::AssignDynamicMemory(session::KernelGraph *graph) {
     mem_type = kReuseDynamicMem;
 #else
     mem_manager_->MallocSomasDynamicMem(graph);
-    mem_type = kDynamicSomasReuse;
+    mem_type = kSomasReuseDynamicMem;
 #endif
   } else {
     MS_LOG(INFO) << "Memory Reuse is disable...";

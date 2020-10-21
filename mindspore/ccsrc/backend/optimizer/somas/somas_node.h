@@ -20,11 +20,11 @@
 #include "backend/optimizer/somas/somas_stream.h"
 #include "backend/optimizer/somas/somas_tensor.h"
 
-#include <vector>
-#include <set>
 #include <memory>
+#include <set>
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 namespace mindspore {
 namespace somas {
@@ -51,7 +51,7 @@ class SomasNode {
   std::vector<SomasTensorPtr> output_tensors;
   std::vector<SomasTensorPtr> workspace_tensors;
 
-  unordered_map<int64_t, size_t> anc_stream_max_order_;
+  std::unordered_map<int64_t, size_t> anc_stream_max_order_;
 
   // Constructors/Destructors
   SomasNode(size_t id, NodeType type, SomasStreamPtr stream, bool output)
@@ -66,7 +66,7 @@ class SomasNode {
   const NodeType &GetType() { return type_; }
 
   // Computing ancestors
-  void PresetAncestorStreams(vector<SomasStreamPtr>);
+  void PresetAncestorStreams(std::vector<SomasStreamPtr>);
   void ComputeAncestorNodes();
 
  private:

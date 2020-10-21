@@ -18,36 +18,66 @@
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_TENSOR_MEM_ASSIGNER_H_
 
 #include <map>
+#include <memory>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
 #include <vector>
-#include <memory>
 
-#include "backend/optimizer/somas/somas_tensor.h"
+#include "backend/kernel_compiler/tbe/tbe_utils.h"
 #include "backend/optimizer/somas/somas_node.h"
-#include "backend/optimizer/somas/somas_stream.h"
 #include "backend/optimizer/somas/somas_solver.h"
+#include "backend/optimizer/somas/somas_stream.h"
+#include "backend/optimizer/somas/somas_tensor.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "backend/session/kernel_graph.h"
-#include "backend/kernel_compiler/tbe/tbe_utils.h"
 
 namespace mindspore {
 namespace somas {
 class SomasTensorMemAssigner {
+ public:
+  // Constructors/Destructors
+  SomasTensorMemAssigner() : somas_solver_(nullptr), cannot_reuse_(nullptr), mem_offset_(0), get_next_size_(0) {}
+  SomasTensorMemAssigner(const SomasTensorMemAssigner &) = delete;
+  SomasTensorMemAssigner &operator=(const SomasTensorMemAssigner &) = delete;
+  ~SomasTensorMemAssigner() {}
+
+  // Functionality
+  bool InitSomasTensors(const session::KernelGraph *graph);
+  bool Assign(const session::KernelGraph *graph);
+
+  // Offset
+  size_t GetTotalMemSize() { return mem_offset_; }
+
+  // Node sort
+  static bool NodeSort(SomasNodePtr, SomasNodePtr);
+
+  // Add for mindspore
+  void set_mem_base_addr(uint8_t *mem_base_addr) { mem_base_addr_ = mem_base_addr; }
+  uint8_t *GetNodeOutputPtr(const AnfNodePtr &node, size_t index) const;
+  uint8_t *GetNodeWorkSpacePtr(const AnfNodePtr &node, size_t index) const;
+
+  // log interface
+  void DumpSomasBasicIR(const string filename);
+  void DumpOfflineIR(const string filename);
+  void DumpSomasMemoryIR(const string filename);  // is this used ???
+  void DumpSomasMemoryPoolInfoIR(const string filename);
+  std::string GetSplitName(const string &scope_name) const;
+  size_t CalcLowerBound() const;
+
  private:
   // Maps
   std::unordered_map<size_t, SomasTensorPtr> tensors_map_;
   std::map<void *, SomasNodePtr> nodes_map_;
 
   // Vectors
-  vector<SomasNodePtr> nodes_list_;
-  vector<SomasStreamPtr> streams_list_;
-  vector<SomasTensorPtr> tensors_list_;
+  std::vector<SomasNodePtr> nodes_list_;
+  std::vector<SomasStreamPtr> streams_list_;
+  std::vector<SomasTensorPtr> tensors_list_;
 
   // Stream groups
-  vector<vector<uint32_t>> streams_groups_;
+  std::vector<vector<uint32_t>> streams_groups_;
 
   // Solver
   std::unordered_map<size_t, SomasSolverTensorDesc *> solver_tensor_desc_list_;
@@ -57,14 +87,17 @@ class SomasTensorMemAssigner {
   std::shared_ptr<Array> cannot_reuse_;
 
   // Contiguous list
-  vector<vector<size_t>> contiguous_tensors_list_;
+  std::vector<vector<size_t>> contiguous_tensors_list_;
 
   // Ref lists
-  vector<vector<size_t>> ref_node_constraints_;
-  vector<vector<size_t>> ref_overlap_constraints_;
+  std::vector<vector<size_t>> ref_node_constraints_;
+  std::vector<vector<size_t>> ref_overlap_constraints_;
 
-  // Offset
+  // total Offset
   size_t mem_offset_;
+
+  // getnext op output size
+  size_t get_next_size_;
 
   // Memory base addr
   uint8_t *mem_base_addr_{nullptr};
@@ -73,50 +106,18 @@ class SomasTensorMemAssigner {
   bool save_graphs_{false};
   std::string save_graphs_path_;
 
- public:
-  // Constructors/Destructors
-  SomasTensorMemAssigner() : somas_solver_(nullptr), cannot_reuse_(nullptr), mem_offset_(0), get_next_size_(0) {}
-  SomasTensorMemAssigner(const SomasTensorMemAssigner &) = delete;
-  SomasTensorMemAssigner &operator=(const SomasTensorMemAssigner &) = delete;
-  ~SomasTensorMemAssigner() {}
-
-  // Functionality
-  bool Assign(const session::KernelGraph *graph);
-  bool GetSomasTensorsFromGraph(const session::KernelGraph *graph);
-  void PreprocessingConflicts();
-  void ComputeConflictPairs();
-
-  // Offset
-  size_t GetMemOffset() { return mem_offset_; }
-
-  // Node sort
-  static bool NodeSort(SomasNodePtr, SomasNodePtr);
-
-  // Add for mindspore
-  size_t GetAllocatedSize() { return mem_offset_; }
-  void set_mem_base_addr(uint8_t *mem_base_addr) { mem_base_addr_ = mem_base_addr; }
-  uint8_t *GetNodeOutputPtr(const AnfNodePtr &node, size_t index) const;
-  uint8_t *GetNodeWorkSpacePtr(const AnfNodePtr &node, size_t index) const;
   void InitBasicInfo(const session::KernelGraph *graph);
+  void InitSomasStreamAndNode(const session::KernelGraph *graph);
+  void InitSomasOutputAndWorkspaceTensors(const session::KernelGraph *graph);
+  void InitSomasInputTensors(const session::KernelGraph *graph);
   void GetNextOutputProcess(const session::KernelGraph *graph);
   void SummaryInputProcess(const session::KernelGraph *graph);
   void RefNodeProcess(const session::KernelGraph *graph);
   void UnReuseNodeProcess(const session::KernelGraph *graph);
-  void GenContiguousList(const session::KernelGraph *graph);
-  void DumpSomasBasicIR(const string filename);
-  void DumpOfflineIR(const string filename);
-  void DumpSomasMemoryIR(const string filename);  // is this used ???
-  void DumpSomasMemoryPoolInfoIR(const string filename);
-  std::string GetSplitName(const string &scope_name) const;
   SomasTensorPtr CreateGapTensor(size_t gap_tensor_id);
-  size_t CalcLowerBound() const;
-
-  size_t get_next_size_;
-
- private:
-  void InitSomasStreamAndNode(const session::KernelGraph *graph);
-  void InitSomasOutputAndWorkspaceTensors(const session::KernelGraph *graph);
-  void InitSomasInputTensors(const session::KernelGraph *graph);
+  void GenContiguousList(const session::KernelGraph *graph);
+  void PreprocessingConflicts();
+  void ComputeConflictPairs();
 };
 
 using SomasTensorMemAssignerPtr = std::shared_ptr<SomasTensorMemAssigner>;

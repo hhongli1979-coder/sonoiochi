@@ -17,12 +17,12 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_STREAM_H_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_STREAM_H_
 
-#include "backend/optimizer/somas/somas_tensor.h"
 #include "backend/optimizer/somas/somas_node.h"
+#include "backend/optimizer/somas/somas_tensor.h"
 
-#include <vector>
-#include <set>
 #include <memory>
+#include <set>
+#include <vector>
 
 namespace mindspore {
 namespace somas {
@@ -36,7 +36,7 @@ class SomasStream {
   using SomasStreamPtr = std::shared_ptr<SomasStream>;
 
   // Attributes mutated in code
-  vector<SomasTensorPtr> tensors_;  // vector needed for same-stream loop in ConflictComputing()
+  std::vector<SomasTensorPtr> tensors_;  // vector needed for same-stream loop in ConflictComputing()
   std::set<SomasStreamPtr> ancestor_streams_;
   std::set<SomasStreamPtr> ancestor_streams_group_;
 

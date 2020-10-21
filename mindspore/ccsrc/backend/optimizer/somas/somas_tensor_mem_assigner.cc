@@ -15,28 +15,28 @@
 */
 
 #include <algorithm>
-#include <sstream>
-#include <fstream>
 #include <cstdio>
-#include <memory>
-#include <set>
-#include <numeric>
+#include <fstream>
 #include <iterator>
+#include <memory>
+#include <numeric>
+#include <set>
+#include <sstream>
 
 #include "backend/optimizer/somas/somas_node.h"
-#include "backend/optimizer/somas/somas_tensor.h"
-#include "backend/optimizer/somas/somas_stream.h"
 #include "backend/optimizer/somas/somas_solver.h"
+#include "backend/optimizer/somas/somas_stream.h"
+#include "backend/optimizer/somas/somas_tensor.h"
 #include "backend/optimizer/somas/somas_tensor_mem_assigner.h"
 #ifdef ENABLE_D
 #include "runtime/device/ascend/ascend_stream_assign.h"
 #endif
-#include "utils/ms_context.h"
 #include "backend/optimizer/common/helper.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace somas {
-bool SomasTensorMemAssigner::GetSomasTensorsFromGraph(const session::KernelGraph *graph) {
+bool SomasTensorMemAssigner::InitSomasTensors(const session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
   InitBasicInfo(graph);
   GetNextOutputProcess(graph);
@@ -561,6 +561,12 @@ bool SomasTensorMemAssigner::Assign(const session::KernelGraph *graph) {
 
   // Set mem_offset_ value by solver result
   mem_offset_ = static_cast<size_t>(somas_solver_->GetMaxOffset()) + get_next_size_;
+
+  if (save_graphs_) {
+    std::string mem_pool_file_path =
+      save_graphs_path_ + "/" + "somas_mem_pool_info_" + std::to_string(graph->graph_id()) + ".ir";
+    DumpSomasMemoryPoolInfoIR(mem_pool_file_path);
+  }
   return SUCCESS;
 }
 
@@ -1086,7 +1092,7 @@ void SomasTensorMemAssigner::DumpSomasMemoryIR(const string filename) {
 
   ofs << "Total Dynamic Size (Upper Bound):" << upper_bound << "\n"
       << "Theoretical Optimal Size (Lower Bound):" << lower_bound << "\n"
-      << "Reused Size(Allocate Size):" << GetAllocatedSize() << "\n\n";
+      << "Reused Size(Allocate Size):" << GetTotalMemSize() << "\n\n";
 
   ofs << "mem_num:"
       << "\tstart_offset:"
@@ -1174,8 +1180,8 @@ void SomasTensorMemAssigner::DumpSomasMemoryPoolInfoIR(const string filename) {
       << "Total Workspace Size:\t" << workspace_tensor_size << "\n"
       << "Total LifeLong Tensor Size:\t" << lifelong_tensor_size << "\n"
       << "Memory Base Addr:\t&" << static_cast<void *>(mem_base_addr_) << "\n"
-      << "Max Offset Addr:\t&" << static_cast<void *>(mem_base_addr_ + GetAllocatedSize()) << "\n"
-      << "Reused Size(Allocate Size):\t" << GetAllocatedSize() << "\n\n";
+      << "Max Offset Addr:\t&" << static_cast<void *>(mem_base_addr_ + GetTotalMemSize()) << "\n"
+      << "Reused Size(Allocate Size):\t" << GetTotalMemSize() << "\n\n";
   std::map<int, std::string> tensor_types_map = {{0, "CommonOutput"},  {1, "Workspace"},    {2, "AtomicAddrCleanInput"},
                                                  {3, "GetNextOutput"}, {4, "SummaryInput"}, {5, "RefNodeInput"},
                                                  {6, "RefNodeOutput"}, {7, "Gap"},          {8, "Unknown"}};
