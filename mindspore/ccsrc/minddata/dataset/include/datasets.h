@@ -89,6 +89,7 @@ class RepeatDataset;
 class ShuffleDataset;
 class SkipDataset;
 class TakeDataset;
+class TransferDataset;
 class ZipDataset;
 
 /// \brief Function to create a SchemaObj
@@ -569,6 +570,13 @@ class Dataset : public std::enable_shared_from_this<Dataset> {
   /// \return Shared pointer to the current ConcatDataset
   std::shared_ptr<ConcatDataset> Concat(const std::vector<std::shared_ptr<Dataset>> &datasets);
 
+  /// \brief Function to return a transferred Dataset that transfers data through a device.
+  /// \notes If device is Ascend, features of data will be transferred one by one. The limitation
+  ///            of data transmission per time is 256M.
+  /// \param[in] send_epoch_end Whether to send end of sequence to device or not (default=True).
+  /// \return Shared pointer to the current TransferDataset.
+  std::shared_ptr<TransferDataset> DeviceQue(bool send_epoch_end = true);
+
   /// \brief Function to create a MapDataset
   /// \notes Applies each operation in operations to this dataset
   /// \param[in] operations Vector of operations to be applied on the dataset. Operations are
@@ -628,6 +636,13 @@ class Dataset : public std::enable_shared_from_this<Dataset> {
   /// \param[in] count Number of elements the dataset to be taken.
   /// \return Shared pointer to the current Dataset
   std::shared_ptr<Dataset> Take(int32_t count = -1);
+
+  /// \brief Function to transfer data through CPU, GPU or Ascend devices.
+  /// \notes If device is Ascend, features of data will be transferred one by one. The limitation
+  ///            of data transmission per time is 256M.
+  /// \param[in] send_epoch_end Whether to send end of sequence to device or not (default=True).
+  /// \return Shared pointer to the current TransferDataset.
+  std::shared_ptr<TransferDataset> ToDevice(bool send_epoch_end = true);
 
   /// \brief Function to create a Zip Dataset
   /// \notes Applies zip to the dataset
@@ -1446,6 +1461,31 @@ class TakeDataset : public Dataset {
 
  private:
   int32_t take_count_;
+};
+
+class TransferDataset : public Dataset {
+ public:
+  /// \brief Constructor
+  explicit TransferDataset(const std::string &queue_name, int32_t device_id, const std::string &device_type,
+                           bool send_epoch_end);
+
+  /// \brief Destructor
+  ~TransferDataset() = default;
+
+  /// \brief a base class override function to create the required runtime dataset op objects for this class
+  /// \return shared pointer to the list of newly created DatasetOps
+  std::vector<std::shared_ptr<DatasetOp>> Build() override;
+
+  /// \brief Parameters validation
+  /// \return Status Status::OK() if all the parameters are valid
+  Status ValidateParams() override;
+
+ private:
+  std::string queue_name_;
+  int32_t device_id_;
+  std::string device_type_;
+  int32_t prefetch_size_;
+  bool send_epoch_end_;
 };
 
 class ZipDataset : public Dataset {
