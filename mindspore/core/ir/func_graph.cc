@@ -552,8 +552,6 @@ AnfNodePtr FuncGraph::GetParameterByName(const std::string &name) {
   return nullptr;
 }
 
-void FuncGraph::add_parameter_obj_node(const AnfNodePtr &p) { paramter_obj_nodes_.push_back(p); }
-
 std::list<CNodePtr> FuncGraph::GetOrderedCnodes() {
   if (has_flag(GRAPH_FLAG_HAS_EFFECT)) {
     MS_LOG(DEBUG) << "Return ordered cnodes.";
