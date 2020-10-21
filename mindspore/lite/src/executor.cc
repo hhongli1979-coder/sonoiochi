@@ -118,6 +118,7 @@ int Executor::TransformTensorLayoutUint8(Tensor *tensor, schema::Format dst_form
   MS_ASSERT(4 == tensor->shape().size());
   MS_LOG(ERROR) << "Unsupported layout transform: " << EnumNameFormat(tensor->GetFormat()) << " to "
                 << EnumNameFormat(dst_format) << " in uint8";
+
   return RET_ERROR;
 }
 }  // namespace mindspore::lite
