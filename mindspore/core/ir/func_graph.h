@@ -332,8 +332,8 @@ class FuncGraph : public FuncGraphBase, public EffectInfoHolder {
                             const std::vector<AnfNodePtr> &specialized_parameter_list,
                             std::unordered_map<AnfNodePtr, AnfNodePtr> *repl_nodes);
 
-  const std::vector<AnfNodePtr> &paramter_obj_nodes() const { return paramter_obj_nodes_; }
-  void add_parameter_obj_node(const AnfNodePtr &p);
+  const std::set<AnfNodePtr> &used_global_parameters() const { return used_global_parameters_; }
+  void add_used_global_parameters(const AnfNodePtr &p) { used_global_parameters_.insert(p); }
 
   std::unordered_map<std::string, ValuePtr> attrs_;
   std::vector<BaseShapePtr> joined_shapes_;
@@ -400,7 +400,9 @@ class FuncGraph : public FuncGraphBase, public EffectInfoHolder {
 
   // parameters of this function
   std::vector<AnfNodePtr> parameters_;
-  std::vector<AnfNodePtr> paramter_obj_nodes_;
+
+  // global parameters used by this function.
+  std::set<AnfNodePtr> used_global_parameters_;
 
   // isolate nodes, i.e. nodes that not related to output.
   std::set<AnfNodePtr> isolate_nodes_;
