@@ -16,13 +16,14 @@
  * limitations under the License.
  */
 
-#include "pipeline/jit/parse/auto_monad.h"
+#include "pipeline/jit/static_analysis/auto_monad.h"
 #include "pipeline/jit/parse/resolve.h"
 #include "frontend/operator/ops.h"
 #include "utils/flags.h"
 #include "base/core_ops.h"
+#include "abstract/abstract_value.h"
 
-namespace mindspore::parse {
+namespace mindspore::pipeline {
 
 namespace {  // namespace anonymous
 
@@ -78,7 +79,7 @@ FuncGraphPtr GetFuncGraph(const CNodePtr &cnode) {
   return nullptr;
 }
 
-using ClassTypePtr = std::shared_ptr<ClassType>;
+using ClassTypePtr = std::shared_ptr<parse::ClassType>;
 
 // Gets class_type from the given cnode->inputs[0].
 ClassTypePtr GetClassType(const CNodePtr &cnode) {
@@ -96,8 +97,8 @@ ClassTypePtr GetClassType(const CNodePtr &cnode) {
 int GetSideEffectPropagate(const ClassTypePtr &class_type) {
   if (class_type) {
     auto obj = class_type->obj();
-    if (py::hasattr(obj, GRAPH_FLAG_SIDE_EFFECT_EXCEPTION)) {
-      auto value = py::getattr(obj, GRAPH_FLAG_SIDE_EFFECT_EXCEPTION);
+    if (py::hasattr(obj, GRAPH_FLAG_SIDE_EFFECT_PROPAGATE)) {
+      auto value = py::getattr(obj, GRAPH_FLAG_SIDE_EFFECT_PROPAGATE);
       return value.cast<int>();
     }
   }
@@ -248,13 +249,16 @@ EffectInfo TraceEffectInfo(const ParameterPtr &para) {
   return info;
 }
 
-bool HasGlobalParameter(const CNodePtr &cnode) {
+bool IsRefParameter(const AnfNodePtr &node) {
+  auto para = dyn_cast<Parameter>(node);
+  return para && para->abstract() && para->abstract()->isa<abstract::AbstractRef>();
+}
+
+bool HasRefParameter(const CNodePtr &cnode) {
   if (cnode && cnode->size() > 1) {
     auto func_graph = cnode->func_graph();
-    auto &globals = func_graph->used_global_parameters();
     for (size_t i = 1; i < cnode->size(); ++i) {
-      auto para = dyn_cast<Parameter>(cnode->input(i));
-      if (para && globals.find(para) != globals.end()) {
+      if (IsRefParameter(cnode->input(i))) {
         return true;
       }
     }
@@ -349,9 +353,7 @@ class AutoMonadConverter {
     // convert it to monad form.
     for (auto &cnode : func_graph_->order_list()) {
       auto effect_info = GetEffectInfo(cnode);
-      if (!effect_info.memory) {
-        InsertLoads(cnode);
-      }
+      InsertLoads(cnode);
       if (effect_info.io || effect_info.memory) {
         Convert(cnode, effect_info);
       }
@@ -384,12 +386,10 @@ class AutoMonadConverter {
   }
 
   void InsertLoads(const CNodePtr &cnode) {
-    auto &used_global_parameters = func_graph_->used_global_parameters();
-    if (HasGlobalParameter(cnode)) {
+    if (HasRefParameter(cnode)) {
       for (size_t i = 1; i < cnode->size(); ++i) {
-        auto para = dyn_cast<Parameter>(cnode->input(i));
-        if (para && used_global_parameters.find(para) != used_global_parameters.end()) {
-          // If outside parameter read, insert a load operator for it.
+        if (IsRefParameter(cnode->input(i))) {
+          auto para = dyn_cast<Parameter>(cnode->input(i));
           return InsertLoad(cnode, para, i);
         }
       }
@@ -398,6 +398,8 @@ class AutoMonadConverter {
 
   void InsertLoad(const CNodePtr &cnode, const ParameterPtr &para, size_t index) {
     // TODO
+    // std::cout << "InsertLoad: " << cnode->DebugString() << " para: " << para->ToString() << " index:" << index <<
+    // std::endl;
   }
 
   void InsertStateDepends() {
@@ -405,23 +407,25 @@ class AutoMonadConverter {
       InsertStateDepend(u_, true);
     }
     if (io_) {
-      // No gradient need for IO functions.
+      // No gradient required for IO operations.
       InsertStateDepend(io_, false);
     }
   }
 
-  void InsertStateDepend(const AnfNodePtr &state, bool need_gradient) {
-    auto return_node = GetReturnValueNode();
-    auto depend = NewValueNode(prim::kPrimDepend);
-    if (need_gradient) {
-      auto output = func_graph_->NewCNode({depend, return_node, state});
-      func_graph_->set_output(output);
-    } else {
-      auto stop_gradient = NewValueNode(prim::kPrimStopGradient);
-      auto stop_node = func_graph_->NewCNode({stop_gradient, state});
-      auto output = func_graph_->NewCNode({depend, return_node, stop_node});
-      func_graph_->set_output(output);
+  void InsertStateDepend(const AnfNodePtr &state, bool require_grad) {
+    auto return_value = GetReturnValueNode();
+    AnfNodePtr dependancy = state;
+    if (!require_grad) {
+      // Insert a StopGradient node if no gradient required.
+      auto stop_grad = NewValueNode(prim::kPrimStopGradient);
+      auto stop_grad_cnode = func_graph_->NewCNode({stop_grad, state});
+      stop_grad_cnode->set_abstract(state->abstract());
+      dependancy = stop_grad_cnode;
     }
+    auto depend = NewValueNode(prim::kPrimDepend);
+    auto depend_cnode = func_graph_->NewCNode({depend, return_value, dependancy});
+    depend_cnode->set_abstract(return_value->abstract());
+    func_graph_->set_output(depend_cnode);
   }
 
   AnfNodePtr GetReturnValueNode() {
@@ -434,7 +438,9 @@ class AutoMonadConverter {
 
   AnfNodePtr UpdateState(const AnfNodePtr &state, const CNodePtr &cnode) {
     auto update_state = NewValueNode(prim::kPrimUpdateState);
-    return func_graph_->NewCNode({update_state, state, cnode});
+    auto update_state_cnode = func_graph_->NewCNode({update_state, state, cnode});
+    update_state_cnode->set_abstract(state->abstract());
+    return update_state_cnode;
   }
 
   AnfNodePtr &GetUniverse() {
@@ -444,6 +450,7 @@ class AutoMonadConverter {
       } else {
         u_ = AddParameter("u");
       }
+      u_->set_abstract(kUMonad->ToAbstract());
     }
     return u_;
   }
@@ -455,13 +462,13 @@ class AutoMonadConverter {
       } else {
         io_ = AddParameter("io");
       }
+      io_->set_abstract(kIOMonad->ToAbstract());
     }
     return io_;
   }
 
   ParameterPtr AddParameter(const std::string &name) {
     auto para = std::make_shared<Parameter>(func_graph_);
-    MS_EXCEPTION_IF_NULL(para);
     para->set_name(name);
     para->debug_info()->set_name(name);
     func_graph_->add_parameter(para);
@@ -505,4 +512,4 @@ bool AutoMonad(const FuncGraphPtr &func_graph) {
   return true;
 }
 
-}  // namespace mindspore::parse
+}  // namespace mindspore::pipeline

@@ -449,7 +449,7 @@ bool FuncGraphManager::Replace(const AnfNodePtr &old_node, const AnfNodePtr &new
   if (success) {
     tr.Commit();
     if (func_graph != nullptr) {
-      func_graph->Replace(old_node, new_node);
+      func_graph->ReplaceInOrder(old_node, new_node);
     }
   }
   return success;
