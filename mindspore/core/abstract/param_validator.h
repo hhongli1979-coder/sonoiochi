@@ -48,6 +48,8 @@ int64_t CheckAxis(const std::string &op, const ValuePtr &axis, int64_t min, int6
 
 void CheckArgsSize(const std::string &op, const AbstractBasePtrList &args_spec_list, size_t size_expect);
 
+void CheckRequiredArgsSize(const std::string &op, const AbstractBasePtrList &args_spec_list, size_t size_expect);
+
 template <typename T>
 struct ReportNameTraits {};
 

@@ -44,7 +44,7 @@ class UMonadType : public MonadType {
 
   TypeId generic_type_id() const override { return kObjectTypeUMonad; }
   TypePtr DeepCopy() const override { return std::make_shared<UMonadType>(); }
-  std::string ToString() const override { return "UMonadType"; }
+  std::string ToString() const override { return "UMonad"; }
 };
 using UMonadTypePtr = std::shared_ptr<UMonadType>;
 
@@ -57,7 +57,7 @@ class IOMonadType : public MonadType {
 
   TypeId generic_type_id() const override { return kObjectTypeIOMonad; }
   TypePtr DeepCopy() const override { return std::make_shared<IOMonadType>(); }
-  std::string ToString() const override { return "IOMonadType"; }
+  std::string ToString() const override { return "IOMonad"; }
 };
 using IOMonadTypePtr = std::shared_ptr<IOMonadType>;
 

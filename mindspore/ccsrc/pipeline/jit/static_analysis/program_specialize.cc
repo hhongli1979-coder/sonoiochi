@@ -102,8 +102,10 @@ FuncGraphSpecializer::FuncGraphSpecializer(ProgramSpecializer *const s, const Fu
   repl_node_ = cloner_->cloned_node();
   specialized_func_graph_ = cloner_->cloned_func_graph()[fg];
   todo_.push_back(fg->get_return());
-  auto ps = fg->parameters();
-  (void)todo_.insert(todo_.end(), ps.begin(), ps.end());
+  auto &isolate_nodes = fg->isolate_nodes();
+  todo_.insert(todo_.end(), isolate_nodes.begin(), isolate_nodes.end());
+  auto &parameters = fg->parameters();
+  todo_.insert(todo_.end(), parameters.begin(), parameters.end());
 }
 
 AnfNodePtr FuncGraphSpecializer::ReplicateDisconnectedNode(const AnfNodePtr &node) {
@@ -180,7 +182,7 @@ void FuncGraphSpecializer::Run() {
 }
 
 void FuncGraphSpecializer::FirstPass() {
-  while (todo_.size()) {
+  while (!todo_.empty()) {
     AnfNodePtr node = todo_.back();
     todo_.pop_back();
     if (node->func_graph() == nullptr) {
@@ -209,7 +211,14 @@ void FuncGraphSpecializer::FirstPass() {
 
 // Specialize CNode in func graphs
 void FuncGraphSpecializer::SecondPass() {
-  for (auto &node : BroadFirstSearchGraphCNodes(specialized_func_graph_->get_return())) {
+  std::vector<CNodePtr> starts;
+  auto &isolate_nodes = specialized_func_graph_->isolate_nodes();
+  starts.reserve(isolate_nodes.size() + 1);
+  starts.push_back(specialized_func_graph_->get_return());
+  for (auto &isolate_node : isolate_nodes) {
+    starts.push_back(dyn_cast<CNode>(isolate_node));
+  }
+  for (auto &node : BroadFirstSearchGraphCNodes(starts)) {
     if (node->isa<CNode>()) {
       ProcessCNode(node->cast<CNodePtr>());
     }
