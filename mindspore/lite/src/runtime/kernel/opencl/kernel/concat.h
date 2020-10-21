@@ -38,11 +38,7 @@ class ConcatOpenCLKernel : public OpenCLKernel {
  private:
   int RunAxis0();
 
-  int IntegraShapeToXYZ();
-
   cl::Kernel kernel_;
-  std::vector<cl_int3> XYZShape;
-  cl_int4 shape_nhwc{};
 };
 
 }  // namespace mindspore::kernel
