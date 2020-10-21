@@ -352,8 +352,11 @@ class FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   bool HasEffect(const CNodePtr &cnode);
   const std::list<CNodePtr> &order_list() const { return order_; }
 
+  // Add a cnode at the end of order list.
+  void AppendOrderList(const CNodePtr &cnode) { order_.push_back(cnode); }
+
   // Maintain cnode order list when a cnode is replaced by a new one.
-  void Replace(const AnfNodePtr &old_node, const AnfNodePtr &new_node);
+  void ReplaceInOrder(const AnfNodePtr &old_node, const AnfNodePtr &new_node);
 
   // Clear cnode order list.
   void ClearOrderList() { order_.clear(); }
