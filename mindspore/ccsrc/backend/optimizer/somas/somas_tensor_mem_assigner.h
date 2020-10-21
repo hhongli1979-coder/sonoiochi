@@ -27,9 +27,8 @@
 
 #include "backend/kernel_compiler/tbe/tbe_utils.h"
 #include "backend/optimizer/somas/somas_node.h"
-#include "backend/optimizer/somas/somas_solver.h"
 #include "backend/optimizer/somas/somas_stream.h"
-#include "backend/optimizer/somas/somas_tensor.h"
+#include "backend/optimizer/somas/somas_solver_pre.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "backend/session/kernel_graph.h"
 
@@ -67,8 +66,8 @@ class SomasTensorMemAssigner {
   std::vector<vector<uint32_t>> streams_groups_;
 
   // Solver
-  std::unordered_map<size_t, SomasSolverTensorDesc *> solver_tensor_desc_list_;
-  SomasSolverPtr somas_solver_;
+  std::unordered_map<size_t, SomasSolverTensorDescPtr> solver_tensor_desc_list_;
+  SomasSolverPrePtr somas_solver_;
 
   // Constraints
   std::shared_ptr<Array> cannot_reuse_;

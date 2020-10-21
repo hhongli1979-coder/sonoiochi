@@ -31,7 +31,7 @@
 #include <utility>
 #include <memory>
 
-#include "backend/optimizer/somas/somas_solver.h"
+#include "backend/optimizer/somas/somas_solver_pre.h"
 #include "utils/ms_context.h"
 
 using std::pair;
@@ -45,7 +45,7 @@ namespace somas {
 class Interval {
  public:
   Interval() { m_a = m_b = 0; }
-  explicit Interval(SomasSolverTensorDesc *t) {
+  explicit Interval(SomasSolverTensorDescPtr t) {
     m_a = t->offset_;
     m_b = m_a + t->size_;
   }
@@ -82,7 +82,7 @@ class Interval {
 
 class BlockTensor {
  public:
-  SomasSolverTensorDesc *m_pStartTensor;
+  SomasSolverTensorDescPtr m_pStartTensor;
   unordered_map<uint32_t,
                 std::set<pair<size_t, size_t>, bool (*)(const pair<size_t, size_t> &, const pair<size_t, size_t> &)>>
     offsetscandidates;
@@ -103,7 +103,7 @@ class BlockTensor {
     return *this;
   }
   void log() {
-    SomasSolverTensorDesc *p = m_pStartTensor;
+    SomasSolverTensorDescPtr p = m_pStartTensor;
     MS_LOG(DEBUG) << "Block of Tensors [" << m_pStartTensor->index_ << "]\nsize:  " << m_size << "Tensors:";
     while (p) {
       MS_LOG(DEBUG) << "[" << p->index_ << "," << p->size_ << "]";
@@ -152,7 +152,7 @@ class FastHeuristic {
 
   void setAlignment(const size_t &a) { m_alignment = a; }
   void Destroy();
-  bool Eval(  // unordered_map<size_t, SomasSolverTensorDesc *> &tensors_m,
+  bool Eval(  // unordered_map<size_t, SomasSolverTensorDescPtr> &tensors_m,
     vector<BlockTensor> *block_tensors_v, std::shared_ptr<Footprint> pFootprint,
     const std::shared_ptr<Array> &pConstraints);
 

@@ -19,13 +19,13 @@
 #include <string>
 #include <memory>
 
-#include "backend/optimizer/somas/somas_solver.h"
-#include "backend/optimizer/somas/somas.h"
+#include "backend/optimizer/somas/somas_solver_pre.h"
+#include "backend/optimizer/somas/somas_solver_core.h"
 
 namespace mindspore {
 namespace somas {
-Status SomasSolver::Solving(const session::KernelGraph *graph,
-                            std::unordered_map<size_t, SomasSolverTensorDesc *> *ptensors,
+Status SomasSolverPre::Solving(const session::KernelGraph *graph,
+                            std::unordered_map<size_t, SomasSolverTensorDescPtr > *ptensors,
                             std::shared_ptr<Array> pConstraints, const vector<vector<size_t>> &continuous_v,
                             bool bVerifySolution, bool ball, SortingType sorting, FittingType fitting,
                             AlgorithmType algorithm) {
@@ -33,11 +33,11 @@ Status SomasSolver::Solving(const session::KernelGraph *graph,
 
   try {
     size_t maxIndex = 0;
-    std::unordered_map<size_t, SomasSolverTensorDesc *> &tensors = *ptensors;
-    std::unordered_map<size_t, SomasSolverTensorDesc *>::iterator max =
+    std::unordered_map<size_t, SomasSolverTensorDescPtr> &tensors = *ptensors;
+    std::unordered_map<size_t, SomasSolverTensorDescPtr>::iterator max =
       std::max_element(tensors.begin(), tensors.end(),
-                       [](const std::pair<size_t, SomasSolverTensorDesc *> &a,
-                          const std::pair<size_t, SomasSolverTensorDesc *> &b) { return a.first < b.first; });
+                       [](const std::pair<size_t, SomasSolverTensorDescPtr> &a,
+                          const std::pair<size_t, SomasSolverTensorDescPtr> &b) { return a.first < b.first; });
     maxIndex = max->first;
     if (maxIndex > pConstraints->Rows() - 1) {
       MS_LOG(WARNING) << "ERROR: MaxIndex invalid, MaxIndex " << maxIndex << ", Rows " << pConstraints->Rows();
@@ -76,7 +76,7 @@ Status SomasSolver::Solving(const session::KernelGraph *graph,
     }
     continuous_cnt++;
 
-    std::unique_ptr<Solver> pSolver(new Solver(tensors, pConstraints));
+    std::unique_ptr<SomasSolverCore> pSolver(new SomasSolverCore(tensors, pConstraints));
     pSolver->SetAlgorithmStrategy(algorithm);
     pSolver->SetSortingStrategy(sorting);
     pSolver->SetFittingStrategy(fitting);
@@ -102,7 +102,7 @@ Status SomasSolver::Solving(const session::KernelGraph *graph,
   return retval;
 }
 
-void SomasSolver::Log(const session::KernelGraph *graph, const unordered_map<size_t, SomasSolverTensorDesc *> &tensors,
+void SomasSolverPre::Log(const session::KernelGraph *graph, const unordered_map<size_t, SomasSolverTensorDescPtr> &tensors,
                       const std::shared_ptr<Array> &pConstraints, const vector<vector<size_t>> &continuous_v) {
   MS_LOG(INFO) << "SomasSolver::Log Writing somas-input.txt..";
 
@@ -164,7 +164,7 @@ void SomasSolver::Log(const session::KernelGraph *graph, const unordered_map<siz
   FILE *fo = fopen(out_filename.c_str(), "w");
 
   for (auto &t : tensors) {
-    SomasSolverTensorDesc *tensor = t.second;
+    SomasSolverTensorDescPtr tensor = t.second;
     int continuous = 0;
     if (tensor->pleft_ == NULL && tensor->pright_ != NULL)
       continuous = 1;

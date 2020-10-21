@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_FAST_HEURISTIC_H
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_FAST_HEURISTIC_H
 
-#include "backend/optimizer/somas/fast_heuristic.h"
+#include "backend/optimizer/somas/somas_solver_alg.h"
 
 #include <stack>
 #include <algorithm>
@@ -116,8 +116,8 @@ void Footprint::ConstrainedBLocks(const std::shared_ptr<Array> &constraints, con
   // propagate
   size_t acum = m_offset;
 
-  for (SomasSolverTensorDesc *p1 = b1.m_pStartTensor; NULL != p1; p1 = p1->pright_) {
-    for (SomasSolverTensorDesc *p2 = b2.m_pStartTensor; NULL != p2; p2 = p2->pright_) {
+  for (SomasSolverTensorDescPtr p1 = b1.m_pStartTensor; NULL != p1; p1 = p1->pright_) {
+    for (SomasSolverTensorDescPtr p2 = b2.m_pStartTensor; NULL != p2; p2 = p2->pright_) {
       if ((*constraints)(p1->index_, p2->index_) == 1) {
         Interval a = Interval(acum, acum + p1->size_);
         Interval b = Interval(p2);
@@ -172,7 +172,7 @@ void Footprint::addElem(BlockTensor *block, const size_t &offset) {
 
   addStart(block);
   size_t offset1 = offset;
-  SomasSolverTensorDesc *tensor = block->m_pStartTensor;
+  SomasSolverTensorDescPtr tensor = block->m_pStartTensor;
   MS_LOG(DEBUG) << "Allocating block: " << tensor->index_ << " in offset: " << offset;
   pair<uint32_t, size_t> sol_offset;
   sol_offset.first = block->m_currentSol;
@@ -190,7 +190,7 @@ void Footprint::addElem(BlockTensor *block, const size_t &offset) {
   }
 }
 void Footprint::printStats() { MS_LOG(DEBUG) << "Footprint blocks: " << m_starts.size() << " \toffset: " << m_offset; }
-bool FastHeuristic::Eval(  // unordered_map<size_t, SomasSolverTensorDesc *> &tensors_m,
+bool FastHeuristic::Eval(  // unordered_map<size_t, SomasSolverTensorDescPtr> &tensors_m,
   vector<BlockTensor> *block_tensors_v, std::shared_ptr<Footprint> pFootprint,
   const std::shared_ptr<Array> &pConstraints) {
   auto start = std::chrono::system_clock::now();
@@ -200,7 +200,7 @@ bool FastHeuristic::Eval(  // unordered_map<size_t, SomasSolverTensorDesc *> &te
   uint32_t startscount = 0;
   size_t offset = pFootprint->getOffset();
   m_TensorsAllocated = 0;
-  SomasSolverTensorDesc *tensor = NULL;
+  SomasSolverTensorDescPtr tensor = NULL;
 
   for (size_t i = 0; i < (*block_tensors_v).size(); i++) {
     BlockTensor &block = (*block_tensors_v)[i];

@@ -22,7 +22,7 @@
 #include <set>
 #include <memory>
 
-#include "backend/optimizer/somas/somas_solver.h"
+#include "backend/optimizer/somas/somas_solver_pre.h"
 #include "backend/optimizer/somas/somas_stream.h"
 #include "backend/optimizer/somas/somas_node.h"
 
@@ -114,7 +114,7 @@ class SomasTensor {
   void SetOffset(size_t start_offset = 0) {
     if (size_ != 0 && type_ != kGetNextOutput) offset_ = start_offset + solver_tensor_desc_->offset_;
   }
-  SomasSolverTensorDesc *GetSolverTensorDesc();
+  SomasSolverTensorDescPtr GetSolverTensorDesc();
   bool SameDestStreams(SomasTensorPtr);
   void ComputeMaxDestinationId();
 
@@ -124,7 +124,7 @@ class SomasTensor {
   SomasStreamPtr const source_stream_;
   const size_t real_size_;
 
-  SomasSolverTensorDesc *solver_tensor_desc_;
+  SomasSolverTensorDescPtr solver_tensor_desc_;
 };
 }  // namespace somas
 }  // namespace mindspore

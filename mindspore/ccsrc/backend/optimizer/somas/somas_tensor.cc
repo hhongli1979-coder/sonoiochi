@@ -35,7 +35,7 @@ SomasTensor::SomasTensor(size_t id, SomasNodePtr source_node, SomasStreamPtr sou
   const size_t alignment = 512;
   const size_t alignment_complement = 31;
   size_ = (real_size > 0) ? (real_size + alignment + alignment_complement) / alignment * alignment : 0;
-  solver_tensor_desc_ = new SomasSolverTensorDesc(id_, size_, offset_, false, output);
+  SomasSolverTensorDescPtr solver_tensor_desc_ = std::make_shared<SomasSolverTensorDesc>(id_, size_, offset_, false, output);
 
   ref_overlap_ = false;
   between_streams_ = false;
@@ -43,7 +43,7 @@ SomasTensor::SomasTensor(size_t id, SomasNodePtr source_node, SomasStreamPtr sou
   num_constraints_ = 0;
 }
 
-SomasSolverTensorDesc *SomasTensor::GetSolverTensorDesc() {
+SomasSolverTensorDescPtr SomasTensor::GetSolverTensorDesc() {
   if (gap_ == true)  // ignore lifelong_ value for gaps given to solver, and pass with real_size_
     solver_tensor_desc_->Update(id_, real_size_, offset_, false, output_, num_constraints_);
   else

@@ -23,9 +23,9 @@
 #include <unordered_map>
 #include <memory>
 
-#include "backend/optimizer/somas/somas.h"
-#include "backend/optimizer/somas/fast_heuristic.h"
-#include "backend/optimizer/somas/somas_solver.h"
+#include "backend/optimizer/somas/somas_solver_core.h"
+#include "backend/optimizer/somas/somas_solver_alg.h"
+#include "backend/optimizer/somas/somas_solver_pre.h"
 
 using std::sort;
 using std::unordered_map;
@@ -33,7 +33,7 @@ using std::vector;
 
 namespace mindspore {
 namespace somas {
-Status Solver::Memory_allocation_solver() {
+Status SomasSolverCore::Memory_allocation_solver() {
   auto start = std::chrono::system_clock::now();
   Status retval = SUCCESS;
   size_t best = SIZE_MAX;
@@ -111,7 +111,7 @@ Status Solver::Memory_allocation_solver() {
   return retval;
 }
 
-Status Solver::Verify() {
+Status SomasSolverCore::Verify() {
   Status retval = SUCCESS;
   if (verify_) {
     MS_LOG(INFO) << "Verifying solution..";
@@ -130,7 +130,7 @@ Status Solver::Verify() {
   return retval;
 }
 
-Status Solver::Verify(unordered_map<size_t, SomasSolverTensorDesc *> *pTensor_map) {
+Status SomasSolverCore::Verify(unordered_map<size_t, SomasSolverTensorDescPtr> *pTensor_map) {
   Status retval = SUCCESS;
   if (NULL == pTensor_map) return retval;
   MS_LOG(INFO) << "Verifying HQ Solution..";
@@ -154,12 +154,12 @@ Status Solver::Verify(unordered_map<size_t, SomasSolverTensorDesc *> *pTensor_ma
   retval = Verify(upperbound_) == 0 ? FAILED : SUCCESS;
   return retval;
 }
-bool Solver::Verify(const size_t &upperbound) {
+bool SomasSolverCore::Verify(const size_t &upperbound) {
   auto start = std::chrono::system_clock::now();
   bool retval = true;
   size_t result = 0;
-  SomasSolverTensorDesc *t1;
-  SomasSolverTensorDesc *t2;
+  SomasSolverTensorDescPtr t1;
+  SomasSolverTensorDescPtr t2;
 
   for (auto t1_ : tensors_) {
     // check alignment
@@ -203,13 +203,13 @@ bool Solver::Verify(const size_t &upperbound) {
   return retval;
 }
 
-void Solver::BuildBlocks() {
+void SomasSolverCore::BuildBlocks() {
   MS_LOG(DEBUG) << "Building block of tensors";
 
   lifelongmemory_ = 0;
   uint64_t tensors_block_count = 0;
   for (auto tensor : tensors_) {
-    SomasSolverTensorDesc *pTensor = tensor.second;
+    SomasSolverTensorDescPtr pTensor = tensor.second;
     if (pTensor->bblocked_) continue;
     if (pTensor->blifelong_) {
       lifelongmemory_ += pTensor->size_;
@@ -243,7 +243,7 @@ void Solver::BuildBlocks() {
   for (auto &b : block_tensors_) b.log();
 }
 
-void Solver::Clean() {
+void SomasSolverCore::Clean() {
   for (auto &block : block_tensors_) {
     block.m_breallocate = true;
     auto pTensor = block.m_pStartTensor;
@@ -254,7 +254,7 @@ void Solver::Clean() {
   }
   upperbound_ = SIZE_MAX;
 }
-void Solver::SortTensors() {  // need to sort the tensors for Fast Heuristic
+void SomasSolverCore::SortTensors() {  // need to sort the tensors for Fast Heuristic
   MS_LOG(DEBUG) << "Sorting Blocks of tensor, strategy: " << sorting[sort_strategy_].c_str();
   switch (sort_strategy_) {
     case kGreaterSizeSmallerIndex: {  // size(>), index(<)
@@ -315,12 +315,12 @@ void Solver::SortTensors() {  // need to sort the tensors for Fast Heuristic
   for (auto &block : block_tensors_) block.log();
 }
 
-void Solver::RestoreSolution(uint32_t sol_id) {
+void SomasSolverCore::RestoreSolution(uint32_t sol_id) {
   for (auto block : block_tensors_) {
     if (block.offsets.count(sol_id) == 0) assert(0);
     size_t bestOffset = block.offsets[sol_id];
     size_t offset = bestOffset;
-    SomasSolverTensorDesc *pTensor = block.m_pStartTensor;
+    SomasSolverTensorDescPtr pTensor = block.m_pStartTensor;
 
     while (pTensor) {
       pTensor->offset_ = offset;
@@ -329,7 +329,7 @@ void Solver::RestoreSolution(uint32_t sol_id) {
     }
   }
 }
-size_t Solver::Search(std::shared_ptr<Footprint> &pFootprint) {
+size_t SomasSolverCore::Search(std::shared_ptr<Footprint> &pFootprint) {
   size_t result = 0;
   FastHeuristic fh;
   MS_LOG(INFO) << "Calling FastSolver Search for " << block_tensors_.size() << " tensors ";
@@ -359,11 +359,11 @@ size_t Solver::Search(std::shared_ptr<Footprint> &pFootprint) {
   return upperbound_;
 }
 
-void Solver::AppendLifelongTensors() {
+void SomasSolverCore::AppendLifelongTensors() {
   MS_LOG(DEBUG) << "Appending lifelong tensors to solution";
   size_t offset = upperbound_;
   for (auto t_ : tensors_) {
-    SomasSolverTensorDesc *pTensor = t_.second;
+    SomasSolverTensorDescPtr pTensor = t_.second;
     if (pTensor->blifelong_) {
       pTensor->offset_ = offset;
       offset += pTensor->size_;
@@ -373,7 +373,7 @@ void Solver::AppendLifelongTensors() {
   MS_LOG(DEBUG) << lifelongmemory_ << " bytes from lifelong tensors added to solution";
 }
 
-size_t Solver::FindSolutions() {
+size_t SomasSolverCore::FindSolutions() {
   MS_LOG(DEBUG) << "Start allocating blocks,offset strategy: " << branching[branching_strategy_].c_str();
 
   std::shared_ptr<Footprint> pFootprint = std::make_shared<Footprint>();
@@ -386,7 +386,7 @@ size_t Solver::FindSolutions() {
   return upperbound_;
 }
 
-void Solver::Destroy(std::shared_ptr<Footprint> &pFootprint) {
+void SomasSolverCore::Destroy(std::shared_ptr<Footprint> &pFootprint) {
   while (NULL != pFootprint) {
     if (NULL != pFootprint->Next()) {
       std::shared_ptr<Footprint> &p = pFootprint;

@@ -86,8 +86,9 @@ struct SomasSolverTensorDesc {
   bool blifelong_;
   bool output_;
   size_t constraints_;
-  SomasSolverTensorDesc *pright_;
-  SomasSolverTensorDesc *pleft_;
+  using SomasSolverTensorDescPtr = std::shared_ptr<SomasSolverTensorDesc>;
+  SomasSolverTensorDescPtr pright_;
+  SomasSolverTensorDescPtr pleft_;
   bool bblocked_;
 
   SomasSolverTensorDesc() = default;
@@ -109,40 +110,42 @@ struct SomasSolverTensorDesc {
     constraints_ = constraints;
   }
 
-  friend std::ostream &operator<<(std::ostream &out, const SomasSolverTensorDesc *n) {
+  friend std::ostream &operator<<(std::ostream &out, const SomasSolverTensorDescPtr n) {
     out << n->index_ << " " << n->size_ << " " << n->offset_ << "\n";
     return out;
   }
-  friend std::istream &operator>>(std::istream &in, SomasSolverTensorDesc *n) {
+  friend std::istream &operator>>(std::istream &in, SomasSolverTensorDescPtr n) {
     in >> n->index_ >> n->size_ >> n->offset_;
     return in;
   }
 };
+using SomasSolverTensorDescPtr = std::shared_ptr<SomasSolverTensorDesc>;
 
-class SomasSolver {
+class SomasSolverPre {
  public:
-  SomasSolver() = default;
-  ~SomasSolver() = default;
+  SomasSolverPre() = default;
+  ~SomasSolverPre() = default;
 
-  SomasSolver(const SomasSolver &) = delete;
-  SomasSolver &operator=(const SomasSolver &) = delete;
+  SomasSolverPre(const SomasSolverPre &) = delete;
+  SomasSolverPre &operator=(const SomasSolverPre &) = delete;
 
   size_t GetMaxOffset() { return max_offset_; }
 
-  Status Solving(const session::KernelGraph *graph, std::unordered_map<size_t, SomasSolverTensorDesc *> *tensors,
+  Status Solving(const session::KernelGraph *graph, std::unordered_map<size_t, SomasSolverTensorDescPtr > *tensors,
                  std::shared_ptr<Array> pConstraints, const vector<vector<size_t>> &continuous_v,
                  bool bVerifySolution,  // true -> Check continuous and non overlapping constraints solution
                  bool ball = true,      // true -> run full set of heuristics, false -> run single heuristic specified
                  SortingType sorting = kGreaterSizeSmallerIndex, FittingType fitting = kBest,
                  AlgorithmType algorithm = kManyObjects);
 
-  void Log(const session::KernelGraph *graph, const unordered_map<size_t, SomasSolverTensorDesc *> &tensors,
+
+  void Log(const session::KernelGraph *graph, const unordered_map<size_t, SomasSolverTensorDescPtr> &tensors,
            const std::shared_ptr<Array> &pConstraints_v, const vector<vector<size_t>> &continuous_v);
 
  private:
   size_t max_offset_;
 };
-using SomasSolverPtr = std::shared_ptr<SomasSolver>;
+using SomasSolverPrePtr = std::shared_ptr<SomasSolverPre>;
 }  // namespace somas
 }  // namespace mindspore
 
