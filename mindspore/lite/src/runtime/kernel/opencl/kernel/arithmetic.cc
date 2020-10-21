@@ -22,9 +22,7 @@
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "src/runtime/kernel/opencl/utils.h"
-#ifndef PROGRAM_WITH_IL
 #include "src/runtime/kernel/opencl/cl/arithmetic.cl.inc"
-#endif
 
 using mindspore::kernel::KERNEL_ARCH::kGPU;
 using mindspore::lite::KernelRegistrar;
@@ -193,9 +191,7 @@ int ArithmeticOpenCLKernel::InitBuffer() {
 
 int ArithmeticOpenCLKernel::Init() {
   std::string kernel_name;
-
   const ArithmeticParameter *arithmetic_parameter = reinterpret_cast<const ArithmeticParameter *>(op_parameter_);
-
   if (arithmetic_parameter->broadcasting_) {
     element_flag_ = false;
     if (op_format_ == schema::Format_NHWC4) {
@@ -282,9 +278,6 @@ int ArithmeticOpenCLKernel::Init() {
   }
 
   lite::STATUS error_code = RET_OK;
-#ifdef PROGRAM_WITH_IL
-  kernel_ = ocl_runtime_->GetKernelFromBinary(kernel_name);
-#else
   if (out_mem_type_ == OpenCLMemType::IMG) {
     kernel_name += "_IMG";
   } else {
@@ -295,7 +288,6 @@ int ArithmeticOpenCLKernel::Init() {
   std::string source = arithmetic_source;
   ocl_runtime_->LoadSource(program_name, source);
   error_code = ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name, build_options);
-#endif
   if (error_code != RET_OK) {
     return error_code;
   }

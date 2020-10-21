@@ -495,6 +495,11 @@ gene_clhpp() {
         sed -i "1i\static const char *${kernel_name}_source =\"\\n\" \\" ${inc_file}
         sed -i '$a\;' ${inc_file}
     done
+    echo "#include <map>" > ${CL_SRC_DIR}/program.inc
+    echo "#include <vector>" >> ${CL_SRC_DIR}/program.inc
+    echo "static std::map<std::string, std::vector<std::vector<unsigned char>>> g_program_binary{" >> \
+         ${CL_SRC_DIR}/program.inc
+    echo "};" >> ${CL_SRC_DIR}/program.inc
 }
 
 gene_ocl_program() {

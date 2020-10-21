@@ -109,6 +109,8 @@ class OpenCLRuntime {
   cl::Program CreateProgramFromBinary(const std::vector<std::vector<unsigned char>> &binary, const std::string &flag);
   cl::Kernel GetKernelFromBinary(const std::string &kernel_name);
   std::vector<std::vector<unsigned char>> GetProgramBinaries(const cl::Program &program);
+  std::vector<std::vector<unsigned char>> GetBinariesFromSource(const std::string source,
+                                                                const std::string build_options);
   bool LoadSource(const std::string &program_name, const std::string &source);
   int BuildKernel(cl::Kernel &kernel, const std::string &program_name, const std::string &kernel_name,
                   const std::set<std::string> &build_options);
@@ -154,7 +156,7 @@ class OpenCLRuntime {
   cl::Device *device_{nullptr};
   OpenCLAllocator *allocator_{nullptr};
   std::map<std::string, cl::Program> program_map_;
-  cl::Program binary_program_{0};
+  cl::Program *binary_program_{nullptr};
   uint64_t global_memery_cachesize_{0};
   int max_work_group_size;
   uint32_t compute_units_{0};
