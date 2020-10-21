@@ -365,6 +365,7 @@ std::shared_ptr<OrderedSet<CNodePtr>> FindLeaves(const std::vector<CNodePtr> &se
   return nodes;
 }
 
+// TODO: to be removed after auto-monad.
 void FuncGraph::ReleaseFullOrderToEffectOrder() {
   MS_LOG(DEBUG) << "Flag has_effect " << has_flag(GRAPH_FLAG_HAS_EFFECT) << ".";
   if (has_flag(GRAPH_FLAG_HAS_EFFECT)) {
