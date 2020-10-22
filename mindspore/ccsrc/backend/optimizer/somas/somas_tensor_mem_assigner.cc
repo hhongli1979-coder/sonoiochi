@@ -1002,9 +1002,9 @@ void SomasTensorMemAssigner::DumpOfflineIR(const string filename) {
       ofs << "Somas EDGE ERROR src=n" << tensor->GetSourceNode()->GetId()
           << ", srcstm=" << tensor->GetSourceStream()->GetId() << ", dst=nc"
           << ", dststm=nc"
-          << ", workspace=0, size=" << tensor->GetAlignedSize() << ", lifelong=" << static_cast<int>(tensor->lifelong_value_)
-          << ", tid=" << tensor->GetId() << ", start=" << tensor->lifetime_.start_ << ", end=" << tensor->lifetime_.end_
-          << std::endl;
+          << ", workspace=0, size=" << tensor->GetAlignedSize()
+          << ", lifelong=" << static_cast<int>(tensor->lifelong_value_) << ", tid=" << tensor->GetId()
+          << ", start=" << tensor->lifetime_.start_ << ", end=" << tensor->lifetime_.end_ << std::endl;
     } else {
       std::map<size_t, size_t> dest_infos;
       for (SomasNodePtr dest_node : tensor->destinations_) {
@@ -1125,8 +1125,9 @@ void SomasTensorMemAssigner::DumpSomasMemoryIR(const string filename) {
 
       std::string split_name = GetSplitName(scope_name);
       ofs << "#" << mem_map[tensor->GetOffset()] << "\t" << tensor->GetOffset() << "\t"
-          << tensor->GetOffset() + tensor->GetAlignedSize() << "\t%" << tensor->GetId() << "T\t" << tensor->GetOriginalSize()
-          << "\t" << tensor->GetAlignedSize() << "\t&" << static_cast<void *>(tensor->GetOffset() + mem_base_addr_) << "\t&"
+          << tensor->GetOffset() + tensor->GetAlignedSize() << "\t%" << tensor->GetId() << "T\t"
+          << tensor->GetOriginalSize() << "\t" << tensor->GetAlignedSize() << "\t&"
+          << static_cast<void *>(tensor->GetOffset() + mem_base_addr_) << "\t&"
           << static_cast<void *>(tensor->GetOffset() + mem_base_addr_ + tensor->GetAlignedSize()) << "\t"
           << tensor_type_name_map[tensor->type_] << "\t" << split_name << "\tstm" << src_stm_id << "\t"
           << tensor->lifetime_.start_ << "\t" << tensor->lifetime_.end_ << "\n";
