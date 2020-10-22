@@ -1108,7 +1108,8 @@ void SomasTensorMemAssigner::DumpSomasMemoryIR(const string filename) {
       << "\ttype:"
       << "\tsrc_node:"
       << "\tsrc_stm_id:"
-      << "\tsrc_node_id:\n";
+      << "lifetime_start\t"
+      << "lifetime_end\n";
 
   for (auto &mem : mem_list) {
     auto id_tensor_map = mem.second;
@@ -1127,11 +1128,11 @@ void SomasTensorMemAssigner::DumpSomasMemoryIR(const string filename) {
 
       std::string split_name = GetSplitName(scope_name);
       ofs << "#" << mem_map[tensor->GetOffset()] << "\t" << tensor->GetOffset() << "\t"
-          << tensor->GetOffset() + tensor->GetSize() << "\t%" << tensor->GetId() << "T" << tensor->GetRealSize() << "\t"
-          << tensor->GetSize() << "\t&" << static_cast<void *>(tensor->GetOffset() + mem_base_addr_) << "\t&"
+          << tensor->GetOffset() + tensor->GetSize() << "\t%" << tensor->GetId() << "T\t" << tensor->GetRealSize()
+          << "\t" << tensor->GetSize() << "\t&" << static_cast<void *>(tensor->GetOffset() + mem_base_addr_) << "\t&"
           << static_cast<void *>(tensor->GetOffset() + mem_base_addr_ + tensor->GetSize()) << "\t"
-          << tensor_type_name_map[tensor->type_] << "\t" << split_name << "\tstm" << src_stm_id << "\t" << src_node_id
-          << "\n";
+          << tensor_type_name_map[tensor->type_] << "\t" << split_name << "\tstm" << src_stm_id << "\t"
+          << tensor->lifetime_.start_ << "\t" << tensor->lifetime_.end_ << "\n";
     }
   }
 }
@@ -1256,7 +1257,7 @@ void SomasTensorMemAssigner::DumpSomasMemoryPoolInfoIR(const string filename) {
         }
         std::string split_name = GetSplitName(scope_name);
 
-        ofs << "&" << mem_map[tensor->GetOffset()] << tensor->GetOffset() << "\t"
+        ofs << "&" << mem_map[tensor->GetOffset()] << "\t" << tensor->GetOffset() << "\t"
             << tensor->GetOffset() + tensor->GetSize() << "\t"
             << "\t#" << src_node_id << "\t@" << tensor_stream_id << "\t%" << tensor->GetId() << "T\t"
             << tensor_type_name_map[tensor->type_] << "\t" << static_cast<int>(tensor->lifelong_value_) << "\t"
