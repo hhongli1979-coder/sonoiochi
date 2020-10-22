@@ -50,6 +50,7 @@ bool Somas::InitSomasTensors(const session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
   InitBasicInfo(graph);
   GetNextOutputProcess(graph);
+  IndependentNodeOutputProcess(graph);
   SummaryInputProcess(graph);
   RefNodeProcess(graph);
   UnReuseNodeProcess(graph);
@@ -267,6 +268,34 @@ void Somas::GetNextOutputProcess(const session::KernelGraph *graph) {
   this->get_next_size_ = total_size;
 
   MS_LOG(INFO) << "Special Tensor total size: GetNext Output " << total_size;
+}
+
+void Somas::IndependentNodeOutputProcess(const session::KernelGraph *graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  auto kernel_cnodes = graph->execution_order();
+  size_t total_size = 0;
+  for (auto &kernel : kernel_cnodes) {
+    bool independent = AnfAlgo::IsIndependentNode(kernel);
+    if (!independent) {
+      continue;
+    }
+    auto iter = nodes_map_.find(kernel.get());
+    if (iter != nodes_map_.end()) {
+      auto semi_reuse_output_tensors = iter->second->output_tensors;
+      for (auto &tensor : semi_reuse_output_tensors) {
+        total_size += tensor->GetAlignedSize();
+        tensor->aligned_size = 0;
+      }
+    }
+  }
+
+  MS_LOG(INFO) << "Independent node output total size: " << total_size;
+
+  if (save_graphs_ && total_size) {
+    std::string file_path =
+      save_graphs_path_ + "/" + "Independent_node_process_" + std::to_string(graph->graph_id()) + ".ir";
+    DumpSomasBasicIR(file_path);
+  }
 }
 
 void Somas::SummaryInputProcess(const session::KernelGraph *graph) {
