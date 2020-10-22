@@ -1,0 +1,352 @@
+# Copyright 2020 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ==============================================================================
+import os, sys
+import re
+import tempfile
+import numpy as np
+import mindspore as ms
+import mindspore.ops.operations as op
+from mindspore.nn import Cell
+from mindspore import context, Tensor
+from mindspore.common.parameter import Parameter
+from mindspore.common.initializer import initializer
+
+context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+
+
+class Capture(object):
+    def start(self):
+        self._old_stdout = sys.stdout
+        self._stdout_fd = self._old_stdout.fileno()
+        self._saved_stdout_fd = os.dup(self._stdout_fd)
+        self._file = sys.stdout = tempfile.TemporaryFile(mode='w+t')
+        os.dup2(self._file.fileno(), self._stdout_fd)
+    
+    def stop(self):
+        os.dup2(self._saved_stdout_fd, self._stdout_fd)
+        os.close(self._saved_stdout_fd)
+        sys.stdout = self._old_stdout
+        self._file.seek(0)
+        out = self._file.readlines()
+        self._file.close()
+        return out
+
+
+def check_output(output, pattern_expect):
+    out = ''.join(output)
+    for pattern, expect in pattern_expect.items():
+        result = re.search(pattern, out, re.S)
+        assert result != None, "Can not find output matching the pattern: " + repr(pattern) + " !"
+        assert result.group(1) == expect, ("pattern: " + repr(pattern) + "\nexpect: " + repr(expect) +
+               "\nresult: " + repr(result.group(1)))
+
+
+class Print(Cell):
+    def __init__(self):
+        super().__init__()
+        self.print = op.Print()
+
+    def construct(self, x, y):
+        self.print("input_x:", x, "input_y:", y)
+        return x
+
+
+def test_print():    
+    def auto_monad_print():
+        input_x = Tensor(3, dtype=ms.int32)
+        input_y = Tensor(4, dtype=ms.int32)
+        net = Print()
+        out = net(input_x, input_y)
+        
+    cap = Capture()
+    cap.start()
+    # auto_monad_print() cannot be expanded, otherwise output is []. 
+    auto_monad_print()
+    output = cap.stop()
+    pattern_expect = {r'input_x:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=3)',
+                      r'input_y:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=4)'}
+    check_output(output, pattern_expect)
+
+
+class Print_Add(Cell):
+    def __init__(self):
+        super().__init__()
+        self.print = op.Print()
+        self.add = op.TensorAdd()
+
+    def construct(self, x, y):
+        x = self.add(x, y)
+        self.print("input_x:", x, "input_y:", y)
+        return x
+
+
+def test_print_add():
+    def auto_monad_print_add():
+        input_x = Tensor(3, dtype=ms.int32)
+        input_y = Tensor(4, dtype=ms.int32)
+        expect = Tensor(7, dtype=ms.int32)
+        net = Print_Add()
+        out = net(input_x, input_y)
+        assert out == expect
+
+    cap = Capture()
+    cap.start()
+    auto_monad_print_add()
+    output = cap.stop()
+    pattern_expect = {r'input_x:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=7)',
+                      r'input_y:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=4)'}
+    check_output(output, pattern_expect)
+
+
+class Print_Assign(Cell):
+    def __init__(self):
+        super().__init__()
+        self.print = op.Print()
+        self.assign = op.Assign()
+        self.para = Parameter(Tensor(1, dtype=ms.int32), name='para')
+
+    def construct(self, x):
+        self.print("before:", self.para)
+        self.para = x
+        self.print("after:", self.para)
+        return self.para
+
+
+def test_print_assign():
+    def auto_monad_print_assign():
+        input_x = Tensor(3, dtype=ms.int32)
+        net = Print_Assign()
+        out = net(input_x)
+        assert out == input_x
+
+    cap = Capture()
+    cap.start()
+    auto_monad_print_assign()
+    output = cap.stop()
+    pattern_expect = {r'before:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=1)',
+                      r'after:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=3)'}
+    check_output(output, pattern_expect)
+
+
+class Print_Assign_Add(Cell):
+    def __init__(self):
+        super().__init__()
+        self.print = op.Print()
+        self.add = op.TensorAdd()
+        self.assign = op.Assign()
+        self.para = Parameter(Tensor(1, dtype=ms.int32), name='para')
+
+    def construct(self, x, y):
+        self.print("before:", self.para)
+        self.para = x
+        self.print("after:", self.para)
+        x = self.add(self.para, y)
+        return x
+
+
+def test_print_assign_add():
+    def auto_monad_print_assign_add():
+        input_x = Tensor(3, dtype=ms.int32)
+        input_y = Tensor(4, dtype=ms.int32)
+        expect = Tensor(7, dtype=ms.int32)
+        net = Print_Assign_Add()
+        out = net(input_x, input_y)
+        assert out == expect
+
+    cap = Capture()
+    cap.start()
+    auto_monad_print_assign_add()
+    output = cap.stop()
+    pattern_expect = {r'before:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=1)',
+                      r'after:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=3)'}
+    check_output(output, pattern_expect)
+
+
+# issue I1Q4ND
+class Print_While(Cell):
+    def __init__(self):
+        super().__init__()
+        self.print = op.Print()
+
+    def construct(self, x, y):
+        self.print("input_x before:", x, "input_y before:", y)
+        while x < y:
+            self.print("input_x after:", x, "input_y after:", y)
+            x = x + 1
+        return x
+
+
+def test_print_while():
+    def auto_monad_print_while():
+        input_x = Tensor(3, dtype=ms.int32)
+        input_y = Tensor(4, dtype=ms.int32)
+        net = Print_While()
+        out = net(input_x, input_y)
+        assert out == input_y
+
+    cap = Capture()
+    cap.start()
+    auto_monad_print_while()
+    output = cap.stop()
+    pattern_expect = {r'input_x before:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=3)',
+                      r'input_y before:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=4)',
+                      r'input_x after:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=3)',
+                      r'input_y after:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=4)'}
+    check_output(output, pattern_expect)
+
+
+class Print_If(Cell):
+    def __init__(self):
+        super().__init__()
+        self.print = op.Print()
+
+    def construct(self, x, y):
+        self.print("input_x before:", x, "input_y before:", y)
+        if x < y:
+            self.print("input_x after:", x, "input_y after:", y)
+            x = x + 1
+        return x
+
+
+def test_print_if():
+    def auto_monad_print_if():
+        input_x = Tensor(3, dtype=ms.int32)
+        input_y = Tensor(4, dtype=ms.int32)
+        net = Print_If()
+        out = net(input_x, input_y)
+        assert out == input_y
+
+    cap = Capture()
+    cap.start()
+    auto_monad_print_if()
+    output = cap.stop()
+    pattern_expect = {r'input_x before:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=3)',
+                      r'input_y before:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=4)',
+                      r'input_x after:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=3)',
+                      r'input_y after:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=4)'}
+    check_output(output, pattern_expect)
+
+
+class Print_Assign_While(Cell):
+    def __init__(self):
+        super().__init__()
+        self.print = op.Print()
+        self.assign = op.Assign()
+        self.para = Parameter(Tensor(1, dtype=ms.int32), name='para')
+
+    def construct(self, x, y):
+        self.print("input_x before:", x, "input_y before:", y, "para before:", self.para)
+        self.para = x
+        while x < y:
+            x = self.para + 1
+            self.print("input_x after:", x, "input_y after:", y, "para after:", self.para)
+        return x
+
+
+def test_print_assign_while():
+    def auto_monad_print_assign_while():
+        input_x = Tensor(3, dtype=ms.int32)
+        input_y = Tensor(4, dtype=ms.int32)
+        net = Print_Assign_While()
+        out = net(input_x, input_y)
+        assert out == input_y
+
+    cap = Capture()
+    cap.start()
+    auto_monad_print_assign_while()
+    output = cap.stop()
+    pattern_expect = {r'input_x before:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=3)',
+                      r'input_y before:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=4)',
+                      r'para before:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=1)',
+                      r'input_x after:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=4)',
+                      r'input_y after:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=4)',
+                      r'para after:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=3)'}
+    check_output(output, pattern_expect)
+
+
+class Print_Assign_If(Cell):
+    def __init__(self):
+        super().__init__()
+        self.print = op.Print()
+        self.assign = op.Assign()
+        self.para = Parameter(Tensor(1, dtype=ms.int32), name='para')
+
+    def construct(self, x, y):
+        self.print("input_x before:", x, "input_y before:", y, "para before:", self.para)
+        self.para = x
+        if x < y:
+            x = self.para + 1
+            self.print("input_x after:", x, "input_y after:", y, "para after:", self.para)
+        return x
+
+
+def test_print_assign_if():
+    def auto_monad_print_assign_if():
+        input_x = Tensor(3, dtype=ms.int32)
+        input_y = Tensor(4, dtype=ms.int32)
+        net = Print_Assign_If()
+        out = net(input_x, input_y)
+        assert out == input_y
+
+    cap = Capture()
+    cap.start()
+    auto_monad_print_assign_if()
+    output = cap.stop()
+    pattern_expect = {r'input_x before:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=3)',
+                      r'input_y before:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=4)',
+                      r'para before:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=1)',
+                      r'input_x after:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=4)',
+                      r'input_y after:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=4)',
+                      r'para after:\n(.*?)\n': 'Tensor(shape=[1], dtype=Int32, value=3)'}
+    check_output(output, pattern_expect)
+
+
+class Assign(Cell):
+    def __init__(self):
+        super().__init__()
+        self.assign = op.Assign()
+        self.para = Parameter(Tensor(1, dtype=ms.int32), name='para')
+
+    def construct(self, value):
+        self.para = value
+        return self.para
+
+def test_assign():
+    input_x = Tensor(3, dtype=ms.int32)
+    net = Assign()
+    out = net(input_x)
+    print("out:", out)
+    assert out == input_x
+
+
+# issue I1SIZ8
+class Assign_Implicit(Cell):
+    def __init__(self):
+        super(Assign_Implicit, self).__init__()
+        self.assign = op.Assign()
+        self.b = Parameter(initializer(1, [5], ms.float32), name="global_step")
+
+    def construct(self, w):
+        self.b = w
+        return self.b
+
+# implicit_dtype_cast_equal_by_operator_assignop
+def test_assign_implicit():
+    input_data = Tensor(np.ones([5]).astype(np.int32))
+    net = Assign_Implicit()
+    out = net(input_data)
+    print("input_data:", input_data)
+    print("out:", out)
+    assert out.dtype == ms.float32
