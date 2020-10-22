@@ -394,6 +394,8 @@ TypePtr StringToType(const std::string &type_name) {
     type = FunctionStrToType(type_name);
   } else if (type_name == "mstype") {
     type = std::make_shared<TypeType>();
+  } else if (type_name == "UMonad") {
+    type = kUMonadType;
   } else {
     // - unsupported to convert
     // Class
