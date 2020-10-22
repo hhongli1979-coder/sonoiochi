@@ -78,40 +78,6 @@ bool Somas::InitSomasTensors(const session::KernelGraph *graph) {
   return SUCCESS;
 }
 
-size_t Somas::CalcLowerBound() const {
-  size_t max_node_id = std::accumulate(tensors_list_.begin(), tensors_list_.end(), 0, [](size_t max_id, auto tensor) {
-    return std::max(max_id, tensor->lifetime_.end_);
-  });
-
-  std::unique_ptr<size_t[]> lifetime_lb(new size_t[max_node_id + 1]);
-  for (size_t time = 0; time <= max_node_id; time++) {
-    lifetime_lb[time] = 0;
-  }
-
-  size_t lower, upper;
-  for (auto tensor : tensors_list_) {
-    if (tensor->lifelong_value_ == kLifeLongGraphAll) {
-      lower = 0;
-      upper = max_node_id;
-    } else {
-      lower = tensor->lifetime_.start_;
-      upper = tensor->lifetime_.end_;
-    }
-
-    for (size_t time = lower; time <= upper; time++) {
-      lifetime_lb[time] += tensor->GetAlignedSize();
-    }
-  }
-
-  size_t max_lifetime = 0;
-  for (size_t time = 0; time <= max_node_id; time++) {
-    if (max_lifetime < lifetime_lb[time]) {
-      max_lifetime = lifetime_lb[time];
-    }
-  }
-  return max_lifetime;
-}
-
 void Somas::InitSomasStreamAndNode(const session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
   streams_list_ = vector<SomasStreamPtr>();
@@ -492,102 +458,6 @@ void Somas::GenContiguousList(const session::KernelGraph *graph) {
   }
 }
 
-bool Somas::Assign(const session::KernelGraph *graph) {
-  // Ref Node Preprocessing
-  MS_LOG(INFO) << "Start Solving Preprocessing for Ref Node";
-  for (auto ref_node_list : ref_node_constraints_) {
-    // Keep all constraints for first tensor in list
-    size_t tid_0 = ref_node_list[0];
-    for (SomasTensorPtr tensor : tensors_list_) {
-      if ((*cannot_reuse_)(tid_0, tensor->GetId()) == 1) continue;
-      for (size_t tid : ref_node_list) {
-        if ((*cannot_reuse_)(tid, tensor->GetId()) == 1) {
-          (*cannot_reuse_)(tid_0, tensor->GetId()) = 1;
-          (*cannot_reuse_)(tensor->GetId(), tid_0) = 1;
-          break;
-        }
-      }
-    }
-    // Set rest to size 0, so that solver ignores them
-    for (size_t i = 1; i < ref_node_list.size(); ++i) {
-      tensors_map_[ref_node_list[i]]->aligned_size = 0;
-    }
-  }
-  MS_LOG(INFO) << "End Solving Preprocessing for Ref Node";
-
-  // Ref Overlap Preprocessing
-  MS_LOG(INFO) << "Start Solving Preprocessing for Ref Overlap";
-  // In ConflictComputing(), by use of ref_overlap_ flag, each tensor in a ref_overlap_list has all entries 1 in
-  // cannot_reuse_ array Here, we allow reuse only among tensors in same list
-  for (auto ref_overlap_list : ref_overlap_constraints_) {
-    for (size_t tid_1 : ref_overlap_list) {
-      for (size_t tid_2 : ref_overlap_list) {
-        (*cannot_reuse_)(tid_1, tid_2) = 0;
-        (*cannot_reuse_)(tid_2, tid_1) = 0;
-      }
-    }
-  }
-  MS_LOG(INFO) << "End Solving Preprocessing for Ref Overlap";
-
-  // Compute number of constraints for each tensor
-  for (SomasTensorPtr tensor1 : tensors_list_) {
-    size_t count_constraints = 0;
-    for (SomasTensorPtr tensor2 : tensors_list_) {
-      if ((*cannot_reuse_)(tensor1->GetId(), tensor2->GetId()) == 1) {
-        count_constraints++;
-      }
-    }
-    tensor1->num_constraints_ = count_constraints;
-  }
-
-  // Solver info -- moved here because we set sizes to zero in ref node preprocessing (was before in GetSomasTensors())
-  MS_LOG(INFO) << "Start Loop to create solver info";
-  for (SomasTensorPtr tensor : tensors_list_) {
-    if (tensor->GetSolverTensorDesc() != nullptr && tensor->type_ != kGetNextOutput) {
-      SomasSolverTensorDescPtr pSolverTensor = tensor->GetSolverTensorDesc();
-      solver_tensor_desc_list_.insert(
-        std::pair<size_t, SomasSolverTensorDescPtr>(pSolverTensor->index_, pSolverTensor));
-    }
-  }
-  MS_LOG(INFO) << "End Loop to create solver info";
-
-  MS_LOG(INFO) << "Start Solving";
-  if (solver_tensor_desc_list_.empty()) {
-    MS_LOG(INFO) << "solver_tensor_desc_list is empty.";
-    return true;
-  }
-
-  somas_solver_ = std::make_shared<SomasSolverPre>();
-  bool bVerifySolution = false;
-  somas_solver_->Solving(graph, &solver_tensor_desc_list_, cannot_reuse_, contiguous_tensors_list_, bVerifySolution);
-  MS_LOG(INFO) << "End Solving";
-
-  // Update solver_tensor_desc offset to tensors list
-  for (auto &tensor : tensors_list_) {
-    tensor->SetOffset(get_next_size_);
-  }
-
-  // Ref Node Postprocessing
-  MS_LOG(INFO) << "\nStart Solving Postprocessing for Ref Node";
-  // Set offset for rest of ref node list (ignored by solver due to ref node preprocessing)
-  for (auto ref_node_list : ref_node_constraints_) {
-    for (size_t i = 1; i < ref_node_list.size(); ++i) {
-      tensors_map_[ref_node_list[i]]->offset_ = tensors_map_[ref_node_list[0]]->offset_;
-    }
-  }
-  MS_LOG(INFO) << "\nEnd Solving Postprocessing for Ref Node";
-
-  // Set mem_offset_ value by solver result
-  mem_offset_ = static_cast<size_t>(somas_solver_->GetMaxOffset()) + get_next_size_;
-
-  if (save_graphs_) {
-    std::string mem_pool_file_path =
-      save_graphs_path_ + "/" + "somas_mem_pool_info_" + std::to_string(graph->graph_id()) + ".ir";
-    DumpSomasMemoryPoolInfoIR(mem_pool_file_path);
-  }
-  return SUCCESS;
-}
-
 void Somas::PreprocessingConflicts() {
   // Compute ancestor streams
   for (SomasStreamPtr stream : streams_list_) stream->ComputeAncestorStreams();
@@ -836,22 +706,102 @@ void Somas::ComputeConflictPairs() {
   MS_LOG(INFO) << "Found " << count_reuse << " tensor pairs of allowed reusability";
 }
 
-uint8_t *Somas::GetNodeOutputPtr(const AnfNodePtr &node, size_t index) const {
-  auto key = node.get();
-  auto iter = nodes_map_.find(key);
-  uint8_t *ptr = nullptr;
-  if (iter != nodes_map_.end()) {
-    if (index >= iter->second->output_tensors.size()) {
-      MS_LOG(EXCEPTION) << "index:[" << index << "] is larger than it's workspace size:["
-                        << iter->second->output_tensors.size() << "]";
+bool Somas::Assign(const session::KernelGraph *graph) {
+  // Ref Node Preprocessing
+  MS_LOG(INFO) << "Start Solving Preprocessing for Ref Node";
+  for (auto ref_node_list : ref_node_constraints_) {
+    // Keep all constraints for first tensor in list
+    size_t tid_0 = ref_node_list[0];
+    for (SomasTensorPtr tensor : tensors_list_) {
+      if ((*cannot_reuse_)(tid_0, tensor->GetId()) == 1) continue;
+      for (size_t tid : ref_node_list) {
+        if ((*cannot_reuse_)(tid, tensor->GetId()) == 1) {
+          (*cannot_reuse_)(tid_0, tensor->GetId()) = 1;
+          (*cannot_reuse_)(tensor->GetId(), tid_0) = 1;
+          break;
+        }
+      }
     }
-    auto output_tensor = iter->second->output_tensors[index];
-    ptr = mem_base_addr_ + output_tensor->offset_;
-  } else {
-    MS_LOG(EXCEPTION) << "node [" << AnfAlgo::GetCNodeName(node) << "] don't exist in nodes_map";
+    // Set rest to size 0, so that solver ignores them
+    for (size_t i = 1; i < ref_node_list.size(); ++i) {
+      tensors_map_[ref_node_list[i]]->aligned_size = 0;
+    }
   }
-  return ptr;
+  MS_LOG(INFO) << "End Solving Preprocessing for Ref Node";
+
+  // Ref Overlap Preprocessing
+  MS_LOG(INFO) << "Start Solving Preprocessing for Ref Overlap";
+  // In ConflictComputing(), by use of ref_overlap_ flag, each tensor in a ref_overlap_list has all entries 1 in
+  // cannot_reuse_ array Here, we allow reuse only among tensors in same list
+  for (auto ref_overlap_list : ref_overlap_constraints_) {
+    for (size_t tid_1 : ref_overlap_list) {
+      for (size_t tid_2 : ref_overlap_list) {
+        (*cannot_reuse_)(tid_1, tid_2) = 0;
+        (*cannot_reuse_)(tid_2, tid_1) = 0;
+      }
+    }
+  }
+  MS_LOG(INFO) << "End Solving Preprocessing for Ref Overlap";
+
+  // Compute number of constraints for each tensor
+  for (SomasTensorPtr tensor1 : tensors_list_) {
+    size_t count_constraints = 0;
+    for (SomasTensorPtr tensor2 : tensors_list_) {
+      if ((*cannot_reuse_)(tensor1->GetId(), tensor2->GetId()) == 1) {
+        count_constraints++;
+      }
+    }
+    tensor1->num_constraints_ = count_constraints;
+  }
+
+  // Solver info -- moved here because we set sizes to zero in ref node preprocessing (was before in GetSomasTensors())
+  MS_LOG(INFO) << "Start Loop to create solver info";
+  for (SomasTensorPtr tensor : tensors_list_) {
+    if (tensor->GetSolverTensorDesc() != nullptr && tensor->type_ != kGetNextOutput) {
+      SomasSolverTensorDescPtr pSolverTensor = tensor->GetSolverTensorDesc();
+      solver_tensor_desc_list_.insert(
+        std::pair<size_t, SomasSolverTensorDescPtr>(pSolverTensor->index_, pSolverTensor));
+    }
+  }
+  MS_LOG(INFO) << "End Loop to create solver info";
+
+  MS_LOG(INFO) << "Start Solving";
+  if (solver_tensor_desc_list_.empty()) {
+    MS_LOG(INFO) << "solver_tensor_desc_list is empty.";
+    return true;
+  }
+
+  somas_solver_ = std::make_shared<SomasSolverPre>();
+  bool bVerifySolution = false;
+  somas_solver_->Solving(graph, &solver_tensor_desc_list_, cannot_reuse_, contiguous_tensors_list_, bVerifySolution);
+  MS_LOG(INFO) << "End Solving";
+
+  // Update solver_tensor_desc offset to tensors list
+  for (auto &tensor : tensors_list_) {
+    tensor->SetOffset(get_next_size_);
+  }
+
+  // Ref Node Postprocessing
+  MS_LOG(INFO) << "\nStart Solving Postprocessing for Ref Node";
+  // Set offset for rest of ref node list (ignored by solver due to ref node preprocessing)
+  for (auto ref_node_list : ref_node_constraints_) {
+    for (size_t i = 1; i < ref_node_list.size(); ++i) {
+      tensors_map_[ref_node_list[i]]->offset_ = tensors_map_[ref_node_list[0]]->offset_;
+    }
+  }
+  MS_LOG(INFO) << "\nEnd Solving Postprocessing for Ref Node";
+
+  // Set mem_offset_ value by solver result
+  mem_offset_ = static_cast<size_t>(somas_solver_->GetMaxOffset()) + get_next_size_;
+
+  if (save_graphs_) {
+    std::string mem_pool_file_path =
+      save_graphs_path_ + "/" + "somas_mem_pool_info_" + std::to_string(graph->graph_id()) + ".ir";
+    DumpSomasMemoryPoolInfoIR(mem_pool_file_path);
+  }
+  return SUCCESS;
 }
+
 std::string Somas::GetSplitName(const std::string &scope_name) const {
   auto indx = scope_name.rfind('/');
   if (indx == std::string::npos) {
@@ -863,20 +813,6 @@ std::string Somas::GetSplitName(const std::string &scope_name) const {
     }
     return scope_name;
   }
-}
-uint8_t *Somas::GetNodeWorkSpacePtr(const AnfNodePtr &node, size_t index) const {
-  auto key = node.get();
-  auto iter = nodes_map_.find(key);
-  uint8_t *ptr = nullptr;
-  if (iter != nodes_map_.end()) {
-    if (index >= iter->second->workspace_tensors.size()) {
-      MS_LOG(EXCEPTION) << "index:[" << index << "] is larger than it's workspace size:["
-                        << iter->second->workspace_tensors.size() << "]";
-    }
-    auto workspace_tensor = iter->second->workspace_tensors[index];
-    ptr = mem_base_addr_ + workspace_tensor->offset_;
-  }
-  return ptr;
 }
 
 void Somas::DumpSomasBasicIR(const string filename) {
@@ -1135,6 +1071,40 @@ void Somas::DumpSomasMemoryIR(const string filename) {
   }
 }
 
+size_t Somas::CalcLowerBound() const {
+  size_t max_node_id = std::accumulate(tensors_list_.begin(), tensors_list_.end(), 0, [](size_t max_id, auto tensor) {
+    return std::max(max_id, tensor->lifetime_.end_);
+  });
+
+  std::unique_ptr<size_t[]> lifetime_lb(new size_t[max_node_id + 1]);
+  for (size_t time = 0; time <= max_node_id; time++) {
+    lifetime_lb[time] = 0;
+  }
+
+  size_t lower, upper;
+  for (auto tensor : tensors_list_) {
+    if (tensor->lifelong_value_ == kLifeLongGraphAll) {
+      lower = 0;
+      upper = max_node_id;
+    } else {
+      lower = tensor->lifetime_.start_;
+      upper = tensor->lifetime_.end_;
+    }
+
+    for (size_t time = lower; time <= upper; time++) {
+      lifetime_lb[time] += tensor->GetAlignedSize();
+    }
+  }
+
+  size_t max_lifetime = 0;
+  for (size_t time = 0; time <= max_node_id; time++) {
+    if (max_lifetime < lifetime_lb[time]) {
+      max_lifetime = lifetime_lb[time];
+    }
+  }
+  return max_lifetime;
+}
+
 void Somas::DumpSomasMemoryPoolInfoIR(const string filename) {
   if (filename.size() > PATH_MAX) {
     MS_LOG(ERROR) << "File path " << filename << " is too long.";
@@ -1267,6 +1237,38 @@ void Somas::DumpSomasMemoryPoolInfoIR(const string filename) {
         << "Current Total Tensor Size(Upper Bound):\t" << cur_total_tensor_size << "\n\n";
   }
   ofs.close();
+}
+
+uint8_t *Somas::GetNodeOutputPtr(const AnfNodePtr &node, size_t index) const {
+  auto key = node.get();
+  auto iter = nodes_map_.find(key);
+  uint8_t *ptr = nullptr;
+  if (iter != nodes_map_.end()) {
+    if (index >= iter->second->output_tensors.size()) {
+      MS_LOG(EXCEPTION) << "index:[" << index << "] is larger than it's workspace size:["
+                        << iter->second->output_tensors.size() << "]";
+    }
+    auto output_tensor = iter->second->output_tensors[index];
+    ptr = mem_base_addr_ + output_tensor->offset_;
+  } else {
+    MS_LOG(EXCEPTION) << "node [" << AnfAlgo::GetCNodeName(node) << "] don't exist in nodes_map";
+  }
+  return ptr;
+}
+
+uint8_t *Somas::GetNodeWorkSpacePtr(const AnfNodePtr &node, size_t index) const {
+  auto key = node.get();
+  auto iter = nodes_map_.find(key);
+  uint8_t *ptr = nullptr;
+  if (iter != nodes_map_.end()) {
+    if (index >= iter->second->workspace_tensors.size()) {
+      MS_LOG(EXCEPTION) << "index:[" << index << "] is larger than it's workspace size:["
+                        << iter->second->workspace_tensors.size() << "]";
+    }
+    auto workspace_tensor = iter->second->workspace_tensors[index];
+    ptr = mem_base_addr_ + workspace_tensor->offset_;
+  }
+  return ptr;
 }
 
 }  // namespace somas
