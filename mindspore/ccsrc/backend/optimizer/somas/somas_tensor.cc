@@ -54,16 +54,6 @@ SomasSolverTensorDescPtr SomasTensor::GetSolverTensorDesc() {
   }
 }
 
-bool SomasTensor::SameDestStreams(SomasTensorPtr tensor) {
-  std::set<SomasStreamPtr> thisDestinationStreams = this->destinationStreams_;
-  std::set<SomasStreamPtr> tensorDestinationStreams = tensor->destinationStreams_;
-
-  thisDestinationStreams.erase(this->GetSourceStream());
-  tensorDestinationStreams.erase(tensor->GetSourceStream());
-
-  return thisDestinationStreams == tensorDestinationStreams;
-}
-
 void SomasTensor::ComputeMaxDestinationId() {
   for (SomasStreamPtr stream : destinationStreams_) max_destination_id_[stream] = 0;
 

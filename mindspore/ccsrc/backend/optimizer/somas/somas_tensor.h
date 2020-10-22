@@ -113,7 +113,6 @@ class SomasTensor {
     }
   }
   SomasSolverTensorDescPtr GetSolverTensorDesc();
-  bool SameDestStreams(SomasTensorPtr);
   void ComputeMaxDestinationId();
 
  private:

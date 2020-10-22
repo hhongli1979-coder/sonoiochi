@@ -52,9 +52,6 @@ class SomasStream {
   // Ancestor Computing
   void ComputeAncestorStreams();  // Given "ancestors at distance one" information, compute "ancestors at any distance"
 
-  // Check if in group ancestor
-  bool HasAncestorStreamGroup(SomasStreamPtr stream) { return (this->ancestor_streams_group_.count(stream) > 0); }
-
  private:
   const int64_t id_;
 };
