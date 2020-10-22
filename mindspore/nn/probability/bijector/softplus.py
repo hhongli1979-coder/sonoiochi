@@ -16,8 +16,6 @@
 import numpy as np
 from mindspore.ops import operations as P
 from mindspore.nn.layer.activation import LogSigmoid
-from mindspore._checkparam import Validator as validator
-from ..distribution._utils.utils import cast_to_tensor
 from ..distribution._utils.custom_ops import exp_generic, expm1_generic, log_generic
 from .bijector import Bijector
 
@@ -32,7 +30,7 @@ class Softplus(Bijector):
     where k is the sharpness factor.
 
     Args:
-        sharpness (float): The scale factor. Default: 1.0.
+        sharpness (int, float, list, numpy.ndarray, Tensor): The scale factor. Default: 1.0.
         name (str): The name of the Bijector. Default: 'Softplus'.
 
     Examples:
@@ -61,10 +59,9 @@ class Softplus(Bijector):
         Constructor of Softplus Bijector.
         """
         param = dict(locals())
-        validator.check_value_type('sharpness', sharpness,
-                                   [int, float], type(self).__name__)
-        super(Softplus, self).__init__(name=name, param=param)
-        self._sharpness = cast_to_tensor(sharpness)
+        param['param_dict'] = {'sharpness': sharpness}
+        super(Softplus, self).__init__(name=name, dtype=None, param=param)
+        self._sharpness = self._add_parameter(sharpness, 'sharpness')
 
         self.exp = exp_generic
         self.log = log_generic
@@ -118,10 +115,11 @@ class Softplus(Bijector):
         return self._sharpness
 
     def extend_repr(self):
-        return f'sharpness = {self.sharpness}'
-
-    def shape_mapping(self, shape):
-        return shape
+        if self.is_scalar_batch:
+            str_info = f'sharpness = {self.sharpness}'
+        else:
+            str_info = f'batch_shape = {self.batch_shape}'
+        return str_info
 
     def _forward(self, x):
         x = self._check_value(x, 'value')

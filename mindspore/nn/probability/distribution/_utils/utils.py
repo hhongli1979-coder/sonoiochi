@@ -304,7 +304,7 @@ def set_param_type(args, hint_type):
         TypeError: if tensors in args are not the same dtype.
     """
     int_type = mstype.int_type + mstype.uint_type
-    if hint_type in int_type:
+    if hint_type in int_type or hint_type is None:
         hint_type = mstype.float32
     common_dtype = None
     for name, arg in args.items():
