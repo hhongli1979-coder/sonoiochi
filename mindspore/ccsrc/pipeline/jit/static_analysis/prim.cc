@@ -434,6 +434,10 @@ py::dict ConvertAbstractToPython(const AbstractBasePtr &abs_base) {
     dic[ATTR_SHAPE] = py::none();
     dic[ATTR_DTYPE] = arg->BuildType();
     dic[ATTR_VALUE] = py::none();
+  } else if (abs_base->isa<AbstractMonad>()) {
+    dic[ATTR_SHAPE] = py::none();
+    dic[ATTR_DTYPE] = abs_base->BuildType();
+    dic[ATTR_VALUE] = py::none();
   } else {
     auto value = abs_base->BuildValue();
     if ((*value == *kAnyValue)) {
