@@ -569,7 +569,8 @@ FuncGraphPtr GradOperation::GetGrad(AnfNodePtr node, const AnfNodePtr &weights,
   inputs.clear();
   inputs.push_back(node);
   (void)std::copy(params.begin(), params.end(), std::back_inserter(inputs));
-  AnfNodePtr cnode = ret->NewCNode(inputs);
+  // Trace side effect for J(f)(para1, para2, ...)
+  AnfNodePtr cnode = ret->NewCNodeInOrder(inputs);
 
   inputs.clear();
   inputs.push_back(opsTupleItem);
@@ -678,9 +679,12 @@ FuncGraphPtr GradOperation::GenerateFuncGraph(const AbstractBasePtrList &args_sp
   }
 
   std::vector<AnfNodePtr> inputs;
-  inputs.push_back(NewValueNode(prim::kPrimJ));
+  static const PrimitivePtr prim_j = std::make_shared<Primitive>("J");
+  // param_graph may have side effect.
+  prim_j->set_attr(GRAPH_FLAG_SIDE_EFFECT_PROPAGATE, MakeValue(1));
+  inputs.push_back(NewValueNode(prim_j));
   inputs.push_back(param_graph);
-  auto jf = df_builder->NewCNode(inputs);
+  auto jf = df_builder->NewCNodeInOrder(inputs);
   // df is checked in GetGrad
   FuncGraphPtr df = nullptr;
   {
