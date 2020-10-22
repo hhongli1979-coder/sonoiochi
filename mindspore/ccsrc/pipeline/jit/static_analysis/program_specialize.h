@@ -98,6 +98,8 @@ class FuncGraphSpecializer : public std::enable_shared_from_this<FuncGraphSpecia
   void ProcessNode(const AnfNodePtr &node);
   void ProcessCNode(const CNodePtr &new_node);
 
+  void ProcessIsolateNodes();
+
   AnfNodeConfigPtr MakeConfig(const AnfNodePtr &node);
   inline void AddTodoItem(const AnfNodePtr &node) { todo_.push_back(node); }
   // Get node replicated by Cloner.
