@@ -127,13 +127,13 @@ AnfNodePtr GradVarPrepare::operator()(const OptimizerPtr &, const AnfNodePtr &no
                             IsMetaFuncGraph(inputs_y[0], unpack_op_), grad_op_ptr->sens_param());
   // constuct new grad_opration
   inputs_x[1] = unpack_graph_node;
-  auto grad_op_cnode = node->func_graph()->NewCNode(inputs_x);
+  auto grad_op_cnode = node->func_graph()->NewCNodeInOrder(inputs_x);
   if (IsMetaFuncGraph(inputs_y[0], unpack_op_)) {
     inputs_y[1] = grad_op_cnode;
   } else {
     inputs_y[0] = grad_op_cnode;
   }
-  auto cnode = node->func_graph()->NewCNode(inputs_y);
+  auto cnode = node->func_graph()->NewCNodeInOrder(inputs_y);
   return cnode;
 }
 }  // namespace irpass

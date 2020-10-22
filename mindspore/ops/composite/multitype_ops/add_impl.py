@@ -174,4 +174,49 @@ def _add_addn(x, y):
     return F.addn((x, y))
 
 
+@_add_backward.register("UMonad", "Tensor")
+def _add_umonad_tensor(x, y):
+    """
+   Adds monad with tensor.
+
+   Args:
+       x (UMonad): x
+       y (Tensor): y
+
+   Returns:
+       Tensor, the dtype is same as y.
+   """
+    return y
+
+
+@_add_backward.register("Tensor", "UMonad")
+def _add_tensor_umonad(x, y):
+    """
+   Adds tensor with monad.
+
+   Args:
+       x (Tensor): x
+       y (UMonad): y
+
+   Returns:
+       Tensor, the dtype is same as x.
+   """
+    return x
+
+
+@_add_backward.register("UMonad", "UMonad")
+def _add_umonad_umonad(x, y):
+    """
+   Adds two monad.
+
+   Args:
+       x (UMonad): x
+       y (UMonad): y
+
+   Returns:
+       Monad, the dtype is same as x.
+   """
+    return x
+
+
 hyper_add = base.HyperMap(_add_backward)

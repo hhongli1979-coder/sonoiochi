@@ -101,11 +101,6 @@ FuncGraphSpecializer::FuncGraphSpecializer(ProgramSpecializer *const s, const Fu
   cloner_ = SpecializerClone(fg, std::make_shared<TraceSpecialize>(GetNextCounter()));
   repl_node_ = cloner_->cloned_node();
   specialized_func_graph_ = cloner_->cloned_func_graph()[fg];
-  todo_.push_back(fg->get_return());
-  auto &isolate_nodes = fg->isolate_nodes();
-  todo_.insert(todo_.end(), isolate_nodes.begin(), isolate_nodes.end());
-  auto &parameters = fg->parameters();
-  todo_.insert(todo_.end(), parameters.begin(), parameters.end());
 }
 
 AnfNodePtr FuncGraphSpecializer::ReplicateDisconnectedNode(const AnfNodePtr &node) {
@@ -182,6 +177,15 @@ void FuncGraphSpecializer::Run() {
 }
 
 void FuncGraphSpecializer::FirstPass() {
+  // Process parameter;
+  for (const auto &node : func_graph_->parameters()) {
+    (void)marked_.insert(node);
+    ProcessNode(node);
+  }
+  ProcessIsolateNodes();
+
+  todo_.push_back(func_graph_->get_return());
+
   while (!todo_.empty()) {
     AnfNodePtr node = todo_.back();
     todo_.pop_back();
@@ -279,18 +283,31 @@ void FuncGraphSpecializer::ProcessNode(const AnfNodePtr &node) {
   }
 }
 
+void FuncGraphSpecializer::ProcessIsolateNodes() {
+  // Process isolate nodes, take the isolate cnode as one because it may be forward to a new cnode.
+  for (const auto &node : func_graph_->isolate_nodes()) {
+    (void)marked_.insert(node);
+
+    ScopeGuard scope_guard(node->scope());
+    auto conf = MakeConfig(node);
+    auto replace_node = BuildReplacedNode(conf);
+    MS_EXCEPTION_IF_NULL(replace_node);
+    replace_node->set_abstract(GetEvaluatedValueWrap(conf));
+    MS_LOG(DEBUG) << "BuildReplacedNode for isolate node, new_node: " << replace_node->DebugString()
+                  << ", old node: " << node->DebugString();
+  }
+}
+
 AnfNodePtr FuncGraphSpecializer::BuildReplacedNode(const AnfNodeConfigPtr &conf) {
   MS_EXCEPTION_IF_NULL(conf);
 
   auto conf_iter = engine_->anfnode_config_map().find(conf);
   AnfNodeConfigPtr new_conf = conf;
   while (conf_iter != engine_->anfnode_config_map().end()) {
-    MS_LOG(DEBUG) << "Origin conf: graph(" << new_conf->node()->func_graph()->ToString() << ", node("
-                  << new_conf->node()->DebugString() << ")";
+    MS_LOG(DEBUG) << "Origin conf: , node(" << new_conf->node()->DebugString() << ")";
     new_conf = conf_iter->second;
     MS_EXCEPTION_IF_NULL(new_conf);
-    MS_LOG(DEBUG) << "Replaced conf: graph(" << conf->node()->func_graph()->ToString() << ", node("
-                  << conf->node()->DebugString() << ")";
+    MS_LOG(DEBUG) << "Replaced conf: , node(" << new_conf->node()->DebugString() << ")";
     auto new_node = ReplicateDisconnectedNode(new_conf->node());
     if (new_node && new_node->isa<CNode>()) {
       // Maintain order list, replace old cnode with the replicated one,
@@ -298,6 +315,7 @@ AnfNodePtr FuncGraphSpecializer::BuildReplacedNode(const AnfNodeConfigPtr &conf)
       auto iter = repl_node_->find(conf_iter->first->node());
       if (iter != repl_node_->end()) {
         new_node->func_graph()->ReplaceInOrder(iter->second, new_node);
+        new_node->func_graph()->ReplaceIsolateNode(iter->second, new_node);
       }
     }
     conf_iter = engine_->anfnode_config_map().find(new_conf);
