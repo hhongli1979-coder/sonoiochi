@@ -718,7 +718,11 @@ class AbstractMonad : public AbstractBase {
   TypePtr BuildType() const override { return GetTypeTrack(); }
   AbstractBasePtr Broaden(uint8_t config) const override { return AbstractBase::Broaden(config); }
   AbstractBasePtr Join(const AbstractBasePtr &other) override = 0;
-  std::string ToString() const override { return type_name(); }
+  std::string ToString() const override {
+    std::ostringstream buffer;
+    buffer << type_name() << "(" << GetValueTrack()->ToString() << ")";
+    return buffer.str();
+  }
 
  protected:
   AbstractMonad(const ValuePtr &value, const TypePtr &type) : AbstractBase(value, type) {}

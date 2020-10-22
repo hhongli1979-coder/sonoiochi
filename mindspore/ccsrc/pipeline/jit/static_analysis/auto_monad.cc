@@ -389,7 +389,8 @@ class AutoMonadConverter {
         HandleIoEffects(cnode, update_state);
       }
     }
-
+    // Update effect info in FuncGraph from cnode;
+    GetEffectInfo(func_graph_);
     // Insert Depend nodes for states if required.
     if (update_state) {
       InsertStateDepends();
