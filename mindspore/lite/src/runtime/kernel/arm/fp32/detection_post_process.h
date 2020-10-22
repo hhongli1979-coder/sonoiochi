@@ -20,22 +20,19 @@
 #include <vector>
 #include "src/lite_kernel.h"
 #include "include/context.h"
+#include "src/runtime/kernel/arm/base/detection_post_process_base.h"
 #include "nnacl/fp32/detection_post_process.h"
 
 using mindspore::lite::InnerContext;
 
 namespace mindspore::kernel {
-class DetectionPostProcessCPUKernel : public LiteKernel {
+class DetectionPostProcessCPUKernel : public DetectionPostProcessBaseCPUKernel {
  public:
   DetectionPostProcessCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                                 const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx,
                                 const mindspore::lite::PrimitiveC *primitive)
-      : LiteKernel(parameter, inputs, outputs, ctx, primitive) {}
-  ~DetectionPostProcessCPUKernel() override;
-
-  int Init() override;
-  int ReSize() override;
-  int Run() override;
+      : DetectionPostProcessBaseCPUKernel(parameter, inputs, outputs, ctx, primitive) {}
+  ~DetectionPostProcessCPUKernel() = default;
 };
 }  // namespace mindspore::kernel
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_DETECTION_POST_PROCESS_H_
