@@ -45,7 +45,6 @@ enum TensorType {
   kCommon,
   kOutput,
   kWorkspace,
-  kAtomicAddrCleanInput,
   kGetNextOutput,
   kSummaryInput,
   kRefNodeInput,

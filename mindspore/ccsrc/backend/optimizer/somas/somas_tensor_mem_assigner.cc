@@ -39,7 +39,6 @@ namespace somas {
 std::map<TensorType, std::string> tensor_type_name_map = {{kCommon, "Common"},
                                                           {kOutput, "Output"},
                                                           {kWorkspace, "Workspace"},
-                                                          {kAtomicAddrCleanInput, "AtomicAddrCleanInput"},
                                                           {kGetNextOutput, "GetNextOutput"},
                                                           {kSummaryInput, "SummaryInput"},
                                                           {kRefNodeInput, "RefNodeInput"},
@@ -1116,11 +1115,9 @@ void SomasTensorMemAssigner::DumpSomasMemoryIR(const string filename) {
     for (auto &id_tensor : id_tensor_map) {
       auto tensor = id_tensor.second;
       std::string scope_name;
-      size_t src_node_id = 0xffff;
       size_t src_stm_id = 0xffff;
       if (tensor->GetSourceNode() != nullptr) {
         scope_name = tensor->GetSourceNode()->scope_full_name_;
-        src_node_id = tensor->GetSourceNode()->GetId();
         src_stm_id = tensor->GetSourceNode()->GetStream()->GetId();
       } else {
         scope_name = "Somas Tensor";
@@ -1214,7 +1211,7 @@ void SomasTensorMemAssigner::DumpSomasMemoryPoolInfoIR(const string filename) {
               return tensor1->GetOffset() < tensor2->GetOffset();
             });
 
-  size_t curr_dynamic_mem_size = 0;
+  size_t cur_total_tensor_size = 0;
   for (auto &node : nodes_list_) {
     if (node == nullptr) {
       MS_LOG(WARNING) << "Node is NULL, No ir information output";
@@ -1235,14 +1232,14 @@ void SomasTensorMemAssigner::DumpSomasMemoryPoolInfoIR(const string filename) {
         << "lifetime_start\t"
         << "lifetime_end\t\n";
 
-    size_t curr_real_mem_size = 0;
+    size_t cur_alive_tensor_size = 0;
     size_t curr_runtime = node->GetId();
     for (size_t i = 0; i < order_tensors_list.size(); ++i) {
       auto tensor = order_tensors_list[i];
       if (tensor->lifetime_.start_ <= curr_runtime && tensor->lifetime_.end_ >= curr_runtime) {
-        curr_dynamic_mem_size += tensor->size_;
+        cur_alive_tensor_size += tensor->size_;
         if (!tensor_mask[i]) {
-          curr_real_mem_size += tensor->size_;
+          cur_total_tensor_size += tensor->size_;
           tensor_mask[i] = true;
         }
         std::string scope_name;
@@ -1265,8 +1262,8 @@ void SomasTensorMemAssigner::DumpSomasMemoryPoolInfoIR(const string filename) {
             << "\t" << split_name << "\t" << tensor->lifetime_.start_ << "\t" << tensor->lifetime_.end_ << "\n";
       }
     }
-    ofs << "Current Real Used Size:\t" << curr_real_mem_size << "\n"
-        << "Current Dynamic Size(Current Upper Bound):\t" << curr_dynamic_mem_size << "\n\n";
+    ofs << "Current Alive Tensor Size(Lower Bound):\t" << cur_alive_tensor_size << "\n"
+        << "Current Total Tensor Size(Upper Bound):\t" << cur_total_tensor_size << "\n\n";
   }
   ofs.close();
 }
