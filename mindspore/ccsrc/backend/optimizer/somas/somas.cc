@@ -589,6 +589,11 @@ static bool ValidSubset(std::set<SomasStreamPtr> destStreams, std::set<SomasStre
 }
 
 void Somas::ComputeConflictPairs() {
+  if (tensors_list_.empty()) {
+    MS_LOG(INFO) << "No Tensor for Conflict computing";
+    return;
+  }
+
   MS_LOG(INFO) << "Start Preprocessing Conflicts";
   PreprocessingConflicts();
   MS_LOG(INFO) << "End Preprocessing Conflicts";
@@ -749,6 +754,11 @@ void Somas::ComputeConflictPairs() {
 }
 
 bool Somas::Assign(const session::KernelGraph *graph) {
+  if (tensors_list_.empty()) {
+    MS_LOG(INFO) << "No Tensor for Assigner";
+    return SUCCESS;
+  }
+
   // Ref Node Preprocessing
   MS_LOG(INFO) << "Start Solving Preprocessing for Ref Node";
   for (auto ref_node_list : ref_node_constraints_) {
