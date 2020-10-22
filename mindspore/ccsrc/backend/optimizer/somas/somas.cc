@@ -27,7 +27,7 @@
 #include "backend/optimizer/somas/somas_solver_pre.h"
 #include "backend/optimizer/somas/somas_stream.h"
 #include "backend/optimizer/somas/somas_tensor.h"
-#include "backend/optimizer/somas/somas_tensor_mem_assigner.h"
+#include "backend/optimizer/somas/somas.h"
 #ifdef ENABLE_D
 #include "runtime/device/ascend/ascend_stream_assign.h"
 #endif
@@ -46,7 +46,7 @@ std::map<TensorType, std::string> tensor_type_name_map = {{kCommon, "Common"},
                                                           {kGap, "Gap"},
                                                           {kUnknown, "Unknown"}};
 
-bool SomasTensorMemAssigner::InitSomasTensors(const session::KernelGraph *graph) {
+bool Somas::InitSomasTensors(const session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
   InitBasicInfo(graph);
   GetNextOutputProcess(graph);
@@ -78,7 +78,7 @@ bool SomasTensorMemAssigner::InitSomasTensors(const session::KernelGraph *graph)
   return SUCCESS;
 }
 
-size_t SomasTensorMemAssigner::CalcLowerBound() const {
+size_t Somas::CalcLowerBound() const {
   size_t max_node_id = std::accumulate(tensors_list_.begin(), tensors_list_.end(), 0, [](size_t max_id, auto tensor) {
     return std::max(max_id, tensor->lifetime_.end_);
   });
@@ -112,7 +112,7 @@ size_t SomasTensorMemAssigner::CalcLowerBound() const {
   return max_lifetime;
 }
 
-void SomasTensorMemAssigner::InitSomasStreamAndNode(const session::KernelGraph *graph) {
+void Somas::InitSomasStreamAndNode(const session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
   streams_list_ = vector<SomasStreamPtr>();
   nodes_list_ = vector<SomasNodePtr>();
@@ -144,7 +144,7 @@ void SomasTensorMemAssigner::InitSomasStreamAndNode(const session::KernelGraph *
   }
 }
 
-void SomasTensorMemAssigner::InitSomasOutputAndWorkspaceTensors(const session::KernelGraph *graph) {
+void Somas::InitSomasOutputAndWorkspaceTensors(const session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
   tensors_list_ = vector<SomasTensorPtr>();
   size_t tensor_index = 0;
@@ -192,7 +192,7 @@ void SomasTensorMemAssigner::InitSomasOutputAndWorkspaceTensors(const session::K
   }
 }
 
-void SomasTensorMemAssigner::InitSomasInputTensors(const session::KernelGraph *graph) {
+void Somas::InitSomasInputTensors(const session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
   bool is_all_nop_node = opt::IsAllNopNode(graph);
   auto kernel_cnodes = graph->execution_order();
@@ -256,7 +256,7 @@ void SomasTensorMemAssigner::InitSomasInputTensors(const session::KernelGraph *g
   }
 }
 
-void SomasTensorMemAssigner::InitBasicInfo(const session::KernelGraph *graph) {
+void Somas::InitBasicInfo(const session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
 #ifdef ENABLE_D
   streams_groups_ = device::ascend::AscendStreamAssign::GetInstance().get_stream_group();
@@ -278,7 +278,7 @@ void SomasTensorMemAssigner::InitBasicInfo(const session::KernelGraph *graph) {
   }
 }
 
-void SomasTensorMemAssigner::GetNextOutputProcess(const session::KernelGraph *graph) {
+void Somas::GetNextOutputProcess(const session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
   auto kernel_cnodes = graph->execution_order();
   size_t total_size = 0;
@@ -303,7 +303,7 @@ void SomasTensorMemAssigner::GetNextOutputProcess(const session::KernelGraph *gr
   MS_LOG(INFO) << "Special Tensor total size: GetNext Output " << total_size;
 }
 
-void SomasTensorMemAssigner::SummaryInputProcess(const session::KernelGraph *graph) {
+void Somas::SummaryInputProcess(const session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
   bool summary_exist = graph->summary_node_exist();
   if (!summary_exist) {
@@ -347,7 +347,7 @@ void SomasTensorMemAssigner::SummaryInputProcess(const session::KernelGraph *gra
   }
 }
 
-void SomasTensorMemAssigner::RefNodeProcess(const session::KernelGraph *graph) {
+void Somas::RefNodeProcess(const session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
   auto kernel_cnodes = graph->execution_order();
   size_t total_output_size = 0;
@@ -397,7 +397,7 @@ void SomasTensorMemAssigner::RefNodeProcess(const session::KernelGraph *graph) {
   }
 }
 
-void SomasTensorMemAssigner::UnReuseNodeProcess(const session::KernelGraph *graph) {
+void Somas::UnReuseNodeProcess(const session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
   vector<string> full_name_list = {};
   if (full_name_list.size() == 0) {
@@ -440,7 +440,7 @@ void SomasTensorMemAssigner::UnReuseNodeProcess(const session::KernelGraph *grap
   }
 }
 
-SomasTensorPtr SomasTensorMemAssigner::CreateGapTensor(size_t gap_tensor_id) {
+SomasTensorPtr Somas::CreateGapTensor(size_t gap_tensor_id) {
   // real size 512 and lifelong_
   const size_t gap_size = 512;
   SomasTensorPtr gap_tensor =
@@ -453,7 +453,7 @@ SomasTensorPtr SomasTensorMemAssigner::CreateGapTensor(size_t gap_tensor_id) {
   return gap_tensor;
 }
 
-void SomasTensorMemAssigner::GenContiguousList(const session::KernelGraph *graph) {
+void Somas::GenContiguousList(const session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
   size_t gap_tensor_id = tensors_list_.size();
   for (auto &node : nodes_list_) {
@@ -492,7 +492,7 @@ void SomasTensorMemAssigner::GenContiguousList(const session::KernelGraph *graph
   }
 }
 
-bool SomasTensorMemAssigner::Assign(const session::KernelGraph *graph) {
+bool Somas::Assign(const session::KernelGraph *graph) {
   // Ref Node Preprocessing
   MS_LOG(INFO) << "Start Solving Preprocessing for Ref Node";
   for (auto ref_node_list : ref_node_constraints_) {
@@ -588,7 +588,7 @@ bool SomasTensorMemAssigner::Assign(const session::KernelGraph *graph) {
   return SUCCESS;
 }
 
-void SomasTensorMemAssigner::PreprocessingConflicts() {
+void Somas::PreprocessingConflicts() {
   // Compute ancestor streams
   for (SomasStreamPtr stream : streams_list_) stream->ComputeAncestorStreams();
 
@@ -676,7 +676,7 @@ static bool ValidSubset(std::set<SomasStreamPtr> destStreams, std::set<SomasStre
   return true;
 }
 
-void SomasTensorMemAssigner::ComputeConflictPairs() {
+void Somas::ComputeConflictPairs() {
   MS_LOG(INFO) << "Start Preprocessing Conflicts";
   PreprocessingConflicts();
   MS_LOG(INFO) << "End Preprocessing Conflicts";
@@ -836,7 +836,7 @@ void SomasTensorMemAssigner::ComputeConflictPairs() {
   MS_LOG(INFO) << "Found " << count_reuse << " tensor pairs of allowed reusability";
 }
 
-uint8_t *SomasTensorMemAssigner::GetNodeOutputPtr(const AnfNodePtr &node, size_t index) const {
+uint8_t *Somas::GetNodeOutputPtr(const AnfNodePtr &node, size_t index) const {
   auto key = node.get();
   auto iter = nodes_map_.find(key);
   uint8_t *ptr = nullptr;
@@ -852,7 +852,7 @@ uint8_t *SomasTensorMemAssigner::GetNodeOutputPtr(const AnfNodePtr &node, size_t
   }
   return ptr;
 }
-std::string SomasTensorMemAssigner::GetSplitName(const std::string &scope_name) const {
+std::string Somas::GetSplitName(const std::string &scope_name) const {
   auto indx = scope_name.rfind('/');
   if (indx == std::string::npos) {
     return scope_name;
@@ -864,7 +864,7 @@ std::string SomasTensorMemAssigner::GetSplitName(const std::string &scope_name) 
     return scope_name;
   }
 }
-uint8_t *SomasTensorMemAssigner::GetNodeWorkSpacePtr(const AnfNodePtr &node, size_t index) const {
+uint8_t *Somas::GetNodeWorkSpacePtr(const AnfNodePtr &node, size_t index) const {
   auto key = node.get();
   auto iter = nodes_map_.find(key);
   uint8_t *ptr = nullptr;
@@ -879,7 +879,7 @@ uint8_t *SomasTensorMemAssigner::GetNodeWorkSpacePtr(const AnfNodePtr &node, siz
   return ptr;
 }
 
-void SomasTensorMemAssigner::DumpSomasBasicIR(const string filename) {
+void Somas::DumpSomasBasicIR(const string filename) {
   if (filename.size() > PATH_MAX) {
     MS_LOG(ERROR) << "File path " << filename << " is too long.";
     return;
@@ -970,7 +970,7 @@ void SomasTensorMemAssigner::DumpSomasBasicIR(const string filename) {
   }
 }
 
-void SomasTensorMemAssigner::DumpOfflineIR(const string filename) {
+void Somas::DumpOfflineIR(const string filename) {
   MS_LOG(INFO) << "Printing somas-log-from-graph log: " << filename;
   if (filename.size() > PATH_MAX) {
     MS_LOG(ERROR) << "File path " << filename << " is too long.";
@@ -1047,7 +1047,7 @@ void SomasTensorMemAssigner::DumpOfflineIR(const string filename) {
   ofs.close();
 }
 
-void SomasTensorMemAssigner::DumpSomasMemoryIR(const string filename) {
+void Somas::DumpSomasMemoryIR(const string filename) {
   if (filename.size() > PATH_MAX) {
     MS_LOG(ERROR) << "File path " << filename << " is too long.";
     return;
@@ -1135,7 +1135,7 @@ void SomasTensorMemAssigner::DumpSomasMemoryIR(const string filename) {
   }
 }
 
-void SomasTensorMemAssigner::DumpSomasMemoryPoolInfoIR(const string filename) {
+void Somas::DumpSomasMemoryPoolInfoIR(const string filename) {
   if (filename.size() > PATH_MAX) {
     MS_LOG(ERROR) << "File path " << filename << " is too long.";
     return;

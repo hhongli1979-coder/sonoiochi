@@ -14,8 +14,8 @@
  * limitations under the License.
 */
 
-#ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_TENSOR_MEM_ASSIGNER_H_
-#define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_TENSOR_MEM_ASSIGNER_H_
+#ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_H_
+#define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_H_
 
 #include <map>
 #include <memory>
@@ -34,13 +34,13 @@
 
 namespace mindspore {
 namespace somas {
-class SomasTensorMemAssigner {
+class Somas {
  public:
   // Constructors/Destructors
-  SomasTensorMemAssigner() : somas_solver_(nullptr), cannot_reuse_(nullptr), mem_offset_(0), get_next_size_(0) {}
-  SomasTensorMemAssigner(const SomasTensorMemAssigner &) = delete;
-  SomasTensorMemAssigner &operator=(const SomasTensorMemAssigner &) = delete;
-  ~SomasTensorMemAssigner() {}
+  Somas() : somas_solver_(nullptr), cannot_reuse_(nullptr), mem_offset_(0), get_next_size_(0) {}
+  Somas(const Somas &) = delete;
+  Somas &operator=(const Somas &) = delete;
+  ~Somas() {}
 
   bool InitSomasTensors(const session::KernelGraph *graph);
   bool Assign(const session::KernelGraph *graph);
@@ -111,7 +111,7 @@ class SomasTensorMemAssigner {
   size_t CalcLowerBound() const;
 };
 
-using SomasTensorMemAssignerPtr = std::shared_ptr<SomasTensorMemAssigner>;
+using SomasPtr = std::shared_ptr<Somas>;
 }  // namespace somas
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_TENSOR_MEM_ASSIGNER_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_H_

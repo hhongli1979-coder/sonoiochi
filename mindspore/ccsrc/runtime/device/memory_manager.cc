@@ -50,7 +50,7 @@ void MemoryManager::MallocReusedDynamicMem(const session::KernelGraph *graph) {
 
 void MemoryManager::MallocSomasDynamicMem(const session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
-  SomasTensorMemAssignerPtr somas_reuse_util_ptr = std::make_shared<somas::SomasTensorMemAssigner>();
+  SomasPtr somas_reuse_util_ptr = std::make_shared<somas::Somas>();
   MS_EXCEPTION_IF_NULL(somas_reuse_util_ptr);
   somas_reuse_util_ptr_ = somas_reuse_util_ptr;
 

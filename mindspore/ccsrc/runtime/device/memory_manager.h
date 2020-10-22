@@ -21,14 +21,14 @@
 #include <vector>
 #include "backend/optimizer/mem_reuse/mem_reuse.h"
 #include "backend/optimizer/mem_reuse/mem_reuse_allocator.h"
-#include "backend/optimizer/somas/somas_tensor_mem_assigner.h"
+#include "backend/optimizer/somas/somas.h"
 namespace mindspore {
 namespace device {
 enum MemType { kStaticMem, kDynamicMem, kReuseDynamicMem, kSomasReuseDynamicMem, kReuseDynamicCommMem };
 const int kGetAllOuts = -1;
 const uint64_t kMemAlignSize = 512;
 using MemReuseUtilPtr = mindspore::memreuse::MemReuseUtilPtr;
-using SomasTensorMemAssignerPtr = mindspore::somas::SomasTensorMemAssignerPtr;
+using SomasPtr = mindspore::somas::SomasPtr;
 
 class MemoryManager {
  public:
@@ -71,7 +71,7 @@ class MemoryManager {
   size_t total_static_size_ = 0;
   size_t total_dynamic_size_ = 0;
   MemReuseUtilPtr mem_reuse_util_ptr_{nullptr};
-  SomasTensorMemAssignerPtr somas_reuse_util_ptr_{nullptr};
+  SomasPtr somas_reuse_util_ptr_{nullptr};
 };
 }  // namespace device
 }  // namespace mindspore

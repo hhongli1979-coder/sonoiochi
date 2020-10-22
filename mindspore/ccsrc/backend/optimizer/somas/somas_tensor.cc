@@ -17,7 +17,7 @@
 #include "backend/optimizer/somas/somas_tensor.h"
 #include "backend/optimizer/somas/somas_node.h"
 #include "backend/optimizer/somas/somas_stream.h"
-#include "backend/optimizer/somas/somas_tensor_mem_assigner.h"
+#include "backend/optimizer/somas/somas.h"
 
 namespace mindspore {
 namespace somas {
