@@ -77,7 +77,7 @@ Status SomasSolverPre::Solving(const session::KernelGraph *graph,
     }
     continuous_cnt++;
 
-    std::unique_ptr<SomasSolverCore> pSolver(new SomasSolverCore(tensors, pConstraints));
+    std::shared_ptr<SomasSolverCore> pSolver = std::make_shared<SomasSolverCore>(tensors, pConstraints);
     pSolver->SetAlgorithmStrategy(algorithm);
     pSolver->SetSortingStrategy(sorting);
     pSolver->SetFittingStrategy(fitting);

@@ -502,17 +502,26 @@ void Somas::GenContiguousList(const session::KernelGraph *graph) {
 
 void Somas::PreprocessingConflicts() {
   // Compute ancestor streams
-  for (SomasStreamPtr stream : streams_list_) stream->ComputeAncestorStreams();
+  for (SomasStreamPtr stream : streams_list_) {
+    stream->ComputeAncestorStreams();
+  }
 
   // Preset ancestor streams for node
-  for (SomasNodePtr node : nodes_list_) node->PresetAncestorStreams(streams_list_);
+  for (SomasNodePtr node : nodes_list_) {
+    node->PresetAncestorStreams(streams_list_);
+  }
 
   // Compute ancestor nodes : needs to be executed in topological order
-  for (SomasNodePtr node : nodes_list_) node->ComputeAncestorNodes();
+  for (SomasNodePtr node : nodes_list_) {
+    node->ComputeAncestorNodes();
+  }
 
   // Compute MaxDestinationId for between-stream tensors
-  for (SomasTensorPtr tensor : tensors_list_)
-    if (tensor->IsBetweenStreams()) tensor->ComputeMaxDestinationId();
+  for (SomasTensorPtr tensor : tensors_list_) {
+    if (tensor->IsBetweenStreams()) {
+      tensor->ComputeMaxDestinationId();
+    }
+  }
 
   // Preprocessing for stream groups
   for (auto group : streams_groups_) {
@@ -532,7 +541,9 @@ void Somas::PreprocessingConflicts() {
   // Atomic: fix any issues on saved lifetimes of tensors
   for (SomasTensorPtr tensor : tensors_list_) {
     MS_EXCEPTION_IF_NULL(tensor);
-    if (tensor->IsGap()) continue;
+    if (tensor->IsGap()) {
+      continue;
+    }
     for (SomasNodePtr node : tensor->destinations_) {
       MS_EXCEPTION_IF_NULL(node);
       MS_EXCEPTION_IF_NULL(tensor->GetSourceNode());
@@ -556,8 +567,11 @@ static bool LifetimeOverlap(lifetime_t lifetime1, lifetime_t lifetime2) {
 }
 
 static bool Subset(std::set<SomasStreamPtr> streamSet1, std::set<SomasStreamPtr> streamSet2) {
-  for (SomasStreamPtr stream : streamSet1)
-    if (streamSet2.count(stream) == 0) return false;
+  for (SomasStreamPtr stream : streamSet1) {
+    if (streamSet2.count(stream) == 0) {
+      return false;
+    }
+  }
   return true;
 }
 
@@ -1128,7 +1142,7 @@ size_t Somas::CalcLowerBound() const {
     return std::max(max_id, tensor->lifetime_.end_);
   });
 
-  std::unique_ptr<size_t[]> lifetime_lb(new size_t[max_node_id + 1]);
+  std::map<size_t, size_t> lifetime_lb;
   for (size_t time = 0; time <= max_node_id; time++) {
     lifetime_lb[time] = 0;
   }
