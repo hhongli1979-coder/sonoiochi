@@ -60,10 +60,7 @@ class OptimizeIRPassLib {
   SubstitutionPtr incorporate_env_getitem_switch_;
   SubstitutionPtr incorporate_env_getitem_switch_layer_;
 
-  // Ref eliminate
-  SubstitutionPtr make_ref_eliminate_;
-  SubstitutionPtr get_ref_param_eliminate_;
-  SubstitutionPtr get_make_ref_eliminate_;
+  // Replace param
   SubstitutionPtr replace_refkey_by_param_;
   SubstitutionPtr replace_old_param_;
 

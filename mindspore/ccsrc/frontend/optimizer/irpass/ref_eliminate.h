@@ -50,49 +50,6 @@ class GetRefValueTransform {
 };
 }  // namespace internal
 
-// {prim::kPrimMakeRef, X, Y, Z} -> Y
-class MakeRefEliminater : public OptimizerCaller {
- public:
-  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
-    PatternNode<AnfNodePtr> x, y, z;
-    MATCH_REPLACE(node, PPrimitive(prim::kPrimMakeRef, x, y, z), y);
-    return nullptr;
-  }
-};
-
-// {prim::kPrimGetRefValue, Parameter} -> Parameter
-class GetRefParamEliminater : public OptimizerCaller {
- public:
-  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
-    PatternNode<AnfNodePtr> x;
-    MATCH_REPLACE(node, PPrimitive(prim::kPrimGetRefValue, x), x);
-    return nullptr;
-  }
-};
-
-// {prim::kPrimGetRefKey, {prim::kPrimMakeRef, X, Y, Z}} -> X
-// {prim::kPrimGetRefValue, {prim::kPrimMakeRef, X, Y, Z}} -> Y
-// {prim::kPrimGetRefValue, {prim::switch, cond, t, f}} -> {prim::switch, cond, t, f}
-class GetMakeRefEliminater : public OptimizerCaller {
- public:
-  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
-    PatternNode<AnfNodePtr> x, y, z;
-    MATCH_REPLACE(node, PPrimitive(prim::kPrimGetRefKey, PPrimitive(prim::kPrimMakeRef, x, y, z)), x);
-    MATCH_REPLACE(node, PPrimitive(prim::kPrimGetRefValue, PPrimitive(prim::kPrimMakeRef, x, y, z)), y);
-    MATCH_REPLACE_IF(node, PPrimitive(prim::kPrimGetRefValue, x), x, x.CheckFunc(IsCNodeSwitch, node));
-    internal::GetRefValueTransform trans;
-    auto GetRefLambda = [&trans, &x, &node]() -> AnfNodePtr {
-      auto rep = trans(x.GetNode(node));
-      if (rep != nullptr) {
-        return rep;
-      }
-      return nullptr;
-    };
-    MATCH_REPLACE_LAMBDA_IF(node, PPrimitive(prim::kPrimGetRefValue, x), GetRefLambda, x.CheckFunc(IsCNodeGraph, node));
-    return nullptr;
-  }
-};
-
 // IsValueNode<RefKey>
 class ReplaceRefkeyByParam : public OptimizerCaller {
  public:
