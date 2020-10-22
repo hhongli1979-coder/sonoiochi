@@ -37,7 +37,7 @@
 namespace mindspore {
 namespace somas {
 std::map<TensorType, std::string> tensor_type_name_map = {{kCommon, "Common"},
-                                                          {kOutput, "Output"},
+                                                          {kOutputOnly, "OutputOnly"},
                                                           {kWorkspace, "Workspace"},
                                                           {kGetNextOutput, "GetNextOutput"},
                                                           {kSummaryInput, "SummaryInput"},
@@ -99,7 +99,7 @@ size_t SomasTensorMemAssigner::CalcLowerBound() const {
     }
 
     for (size_t time = lower; time <= upper; time++) {
-      lifetime_lb[time] += tensor->GetSize();
+      lifetime_lb[time] += tensor->GetAlignedSize();
     }
   }
 
@@ -166,7 +166,7 @@ void SomasTensorMemAssigner::InitSomasOutputAndWorkspaceTensors(const session::K
       SomasTensorPtr tensor = std::make_shared<SomasTensor>(output_tensor_index, node, stream, size, kLifeLongNone);
       tensor->lifetime_.start_ = node->GetId();
       tensor->lifetime_.end_ = node->GetId();
-      tensor->type_ = kOutput;
+      tensor->type_ = kOutputOnly;
       tensors_list_.push_back(tensor);
       tensors_map_[output_tensor_index] = tensor;
       stream->tensors_.push_back(tensor);
@@ -235,7 +235,7 @@ void SomasTensorMemAssigner::InitSomasInputTensors(const session::KernelGraph *g
       auto input_somas_tensor = pre_somas_node->output_tensors[prenode_index.second];
       MS_EXCEPTION_IF_NULL(input_somas_tensor);
       node->input_tensors.push_back(input_somas_tensor);
-      if (input_somas_tensor->type_ == kOutput) {
+      if (input_somas_tensor->type_ == kOutputOnly) {
         input_somas_tensor->type_ = kCommon;
       }
       input_somas_tensor->destinations_.insert(node);
@@ -291,7 +291,7 @@ void SomasTensorMemAssigner::GetNextOutputProcess(const session::KernelGraph *gr
       auto getnext_output_tensors = iter->second->output_tensors;
       for (auto &tensor : getnext_output_tensors) {
         tensor->offset_ = total_size;
-        total_size += tensor->GetSize();
+        total_size += tensor->GetAlignedSize();
         tensor->lifelong_value_ = kLifeLongGraphAll;
         tensor->type_ = kGetNextOutput;
       }
@@ -326,7 +326,7 @@ void SomasTensorMemAssigner::SummaryInputProcess(const session::KernelGraph *gra
         auto tensor = iter->second->output_tensors[index];
         tensor->lifelong_value_ = kLifeLongGraphEnd;
         tensor->type_ = kSummaryInput;
-        total_summary_size += tensor->GetSize();
+        total_summary_size += tensor->GetAlignedSize();
         MS_LOG(INFO) << "Set summary node input tensor's lifelong, node: " << node->fullname_with_scope()
                      << " index: " << index;
       } else {
@@ -377,7 +377,7 @@ void SomasTensorMemAssigner::RefNodeProcess(const session::KernelGraph *graph) {
           auto input_tensor = nodes_map_[ori_node.get()]->output_tensors[ori_index];
           MS_EXCEPTION_IF_NULL(input_tensor);
           input_tensor->type_ = kRefNodeInput;
-          total_input_size += input_tensor->size_;
+          total_input_size += input_tensor->aligned_size;
           std::vector<size_t> refnode_input_output;
           refnode_input_output.push_back(input_tensor->GetId());
           refnode_input_output.push_back(output_tensor->GetId());
@@ -510,7 +510,7 @@ bool SomasTensorMemAssigner::Assign(const session::KernelGraph *graph) {
     }
     // Set rest to size 0, so that solver ignores them
     for (size_t i = 1; i < ref_node_list.size(); ++i) {
-      tensors_map_[ref_node_list[i]]->size_ = 0;
+      tensors_map_[ref_node_list[i]]->aligned_size = 0;
     }
   }
   MS_LOG(INFO) << "End Solving Preprocessing for Ref Node";
@@ -700,7 +700,7 @@ void SomasTensorMemAssigner::ComputeConflictPairs() {
 
     for (SomasStreamPtr ancestor_stream : ancestors) {
       for (SomasTensorPtr ancestor_tensor : ancestor_stream->tensors_) {
-        if (ancestor_tensor->GetSize() == 0) continue;
+        if (ancestor_tensor->GetAlignedSize() == 0) continue;
         if (ancestor_tensor->IsLifelong()) continue;
         if (ancestor_tensor->IsSemiLifelongEnd()) continue;
         if (ancestor_tensor->IsRefOverlap()) continue;
@@ -708,7 +708,7 @@ void SomasTensorMemAssigner::ComputeConflictPairs() {
         if (!ancestor_tensor->IsBetweenStreams() || Subset(ancestor_tensor->destinationStreams_, ancestors)) {
           for (SomasTensorPtr tensor : stream->tensors_) {
             if (tensor->IsGap()) continue;
-            if (tensor->GetSize() == 0) continue;
+            if (tensor->GetAlignedSize() == 0) continue;
             if (tensor->IsLifelong()) continue;
             if (tensor->IsSemiLifelongStart()) continue;
             if (tensor->IsRefOverlap()) continue;
@@ -722,7 +722,7 @@ void SomasTensorMemAssigner::ComputeConflictPairs() {
             if (Subset(ancestor_tensor->destinationStreams_, ancestors_and_self) &&
                 ancestor_tensor->max_destination_id_[tensor->GetSourceStream()] < tensor->lifetime_.start_) {
               if (tensor->IsGap()) continue;
-              if (tensor->GetSize() == 0) continue;
+              if (tensor->GetAlignedSize() == 0) continue;
               if (tensor->IsLifelong()) continue;
               if (tensor->IsSemiLifelongStart()) continue;
               if (tensor->IsRefOverlap()) continue;
@@ -744,7 +744,7 @@ void SomasTensorMemAssigner::ComputeConflictPairs() {
 
     for (SomasStreamPtr ancestor_stream : ancestors_no_groups) {
       for (SomasTensorPtr ancestor_tensor : ancestor_stream->tensors_) {
-        if (ancestor_tensor->GetSize() == 0) continue;
+        if (ancestor_tensor->GetAlignedSize() == 0) continue;
         if (ancestor_tensor->IsLifelong()) continue;
         if (ancestor_tensor->IsSemiLifelongEnd()) continue;
         if (ancestor_tensor->IsRefOverlap()) continue;
@@ -752,7 +752,7 @@ void SomasTensorMemAssigner::ComputeConflictPairs() {
         if (!ancestor_tensor->IsBetweenStreams()) {
           for (SomasTensorPtr tensor : stream->tensors_) {
             if (tensor->IsGap()) continue;
-            if (tensor->GetSize() == 0) continue;
+            if (tensor->GetAlignedSize() == 0) continue;
             if (tensor->IsLifelong()) continue;
             if (tensor->IsSemiLifelongStart()) continue;
             if (tensor->IsRefOverlap()) continue;
@@ -774,7 +774,7 @@ void SomasTensorMemAssigner::ComputeConflictPairs() {
 
           for (SomasTensorPtr tensor : stream->tensors_) {
             if (tensor->IsGap()) continue;
-            if (tensor->GetSize() == 0) continue;
+            if (tensor->GetAlignedSize() == 0) continue;
             if (tensor->IsLifelong()) continue;
             if (tensor->IsSemiLifelongStart()) continue;
             if (tensor->IsRefOverlap()) continue;
@@ -793,7 +793,7 @@ void SomasTensorMemAssigner::ComputeConflictPairs() {
   // Loop for same stream
   for (SomasStreamPtr stream : streams_list_) {
     for (SomasTensorPtr tensor1 : stream->tensors_) {
-      if (tensor1->GetSize() == 0) continue;
+      if (tensor1->GetAlignedSize() == 0) continue;
       if (tensor1->IsLifelong()) continue;
       if (tensor1->IsRefOverlap()) continue;
 
@@ -801,7 +801,7 @@ void SomasTensorMemAssigner::ComputeConflictPairs() {
         if (tensor2->GetId() >= tensor1->GetId())
           break;  // keep only when tensors kept sorted in tensors-vector of each stream, otherwise remove
 
-        if (tensor2->GetSize() == 0) continue;
+        if (tensor2->GetAlignedSize() == 0) continue;
         if (tensor2->IsLifelong()) continue;
         if (tensor2->IsRefOverlap()) continue;
 
@@ -915,9 +915,9 @@ void SomasTensorMemAssigner::DumpSomasBasicIR(const string filename) {
   for (auto &tensor : tensors_list_) {
     ofs << "%" << tensor->GetId() << "T"
         << "\t"
-        << "#" << tensor->GetSize() << "S"
+        << "#" << tensor->GetAlignedSize() << "S"
         << "\t"
-        << "#" << tensor->GetRealSize() << "S"
+        << "#" << tensor->GetOriginalSize() << "S"
         << "\t"
         << "&" << tensor->GetOffset() << ""
         << "\t"
@@ -998,11 +998,11 @@ void SomasTensorMemAssigner::DumpOfflineIR(const string filename) {
 
   for (SomasTensorPtr tensor : tensors_list_) {
     if (tensor->IsGap()) continue;
-    if (tensor->IsOutput()) {
+    if (tensor->IsOutputOnly()) {
       ofs << "Somas EDGE ERROR src=n" << tensor->GetSourceNode()->GetId()
           << ", srcstm=" << tensor->GetSourceStream()->GetId() << ", dst=nc"
           << ", dststm=nc"
-          << ", workspace=0, size=" << tensor->GetSize() << ", lifelong=" << static_cast<int>(tensor->lifelong_value_)
+          << ", workspace=0, size=" << tensor->GetAlignedSize() << ", lifelong=" << static_cast<int>(tensor->lifelong_value_)
           << ", tid=" << tensor->GetId() << ", start=" << tensor->lifetime_.start_ << ", end=" << tensor->lifetime_.end_
           << std::endl;
     } else {
@@ -1015,7 +1015,7 @@ void SomasTensorMemAssigner::DumpOfflineIR(const string filename) {
         ofs << "Somas EDGE src=n" << tensor->GetSourceNode()->GetId()
             << ", srcstm=" << tensor->GetSourceStream()->GetId() << ", dst=n" << dest_info.first
             << ", dststm=" << dest_info.second << ", workspace=" << static_cast<int>(tensor->type_ == kWorkspace)
-            << ", size=" << tensor->GetSize() << ", lifelong=" << static_cast<int>(tensor->lifelong_value_)
+            << ", size=" << tensor->GetAlignedSize() << ", lifelong=" << static_cast<int>(tensor->lifelong_value_)
             << ", tid=" << tensor->GetId() << ", start=" << tensor->lifetime_.start_
             << ", end=" << tensor->lifetime_.end_ << std::endl;
       }
@@ -1125,9 +1125,9 @@ void SomasTensorMemAssigner::DumpSomasMemoryIR(const string filename) {
 
       std::string split_name = GetSplitName(scope_name);
       ofs << "#" << mem_map[tensor->GetOffset()] << "\t" << tensor->GetOffset() << "\t"
-          << tensor->GetOffset() + tensor->GetSize() << "\t%" << tensor->GetId() << "T\t" << tensor->GetRealSize()
-          << "\t" << tensor->GetSize() << "\t&" << static_cast<void *>(tensor->GetOffset() + mem_base_addr_) << "\t&"
-          << static_cast<void *>(tensor->GetOffset() + mem_base_addr_ + tensor->GetSize()) << "\t"
+          << tensor->GetOffset() + tensor->GetAlignedSize() << "\t%" << tensor->GetId() << "T\t" << tensor->GetOriginalSize()
+          << "\t" << tensor->GetAlignedSize() << "\t&" << static_cast<void *>(tensor->GetOffset() + mem_base_addr_) << "\t&"
+          << static_cast<void *>(tensor->GetOffset() + mem_base_addr_ + tensor->GetAlignedSize()) << "\t"
           << tensor_type_name_map[tensor->type_] << "\t" << split_name << "\tstm" << src_stm_id << "\t"
           << tensor->lifetime_.start_ << "\t" << tensor->lifetime_.end_ << "\n";
     }
@@ -1165,16 +1165,16 @@ void SomasTensorMemAssigner::DumpSomasMemoryPoolInfoIR(const string filename) {
   size_t lifelong_start_size = 0;
   size_t lifelong_end_size = 0;
   for (auto &tensor : tensors_list_) {
-    upper_bound += tensor->size_;
+    upper_bound += tensor->aligned_size;
     if (tensor->type_ == kWorkspace) {
-      workspace_tensor_size += tensor->size_;
+      workspace_tensor_size += tensor->aligned_size;
     }
     if (tensor->lifelong_value_ == kLifeLongGraphAll) {
-      lifelong_all_size += tensor->size_;
+      lifelong_all_size += tensor->aligned_size;
     } else if (tensor->lifelong_value_ == kLifeLongGraphStart) {
-      lifelong_start_size += tensor->size_;
+      lifelong_start_size += tensor->aligned_size;
     } else if (tensor->lifelong_value_ == kLifeLongGraphEnd) {
-      lifelong_end_size += tensor->size_;
+      lifelong_end_size += tensor->aligned_size;
     }
   }
 
@@ -1237,9 +1237,9 @@ void SomasTensorMemAssigner::DumpSomasMemoryPoolInfoIR(const string filename) {
     for (size_t i = 0; i < order_tensors_list.size(); ++i) {
       auto tensor = order_tensors_list[i];
       if (tensor->lifetime_.start_ <= curr_runtime && tensor->lifetime_.end_ >= curr_runtime) {
-        cur_alive_tensor_size += tensor->size_;
+        cur_alive_tensor_size += tensor->aligned_size;
         if (!tensor_mask[i]) {
-          cur_total_tensor_size += tensor->size_;
+          cur_total_tensor_size += tensor->aligned_size;
           tensor_mask[i] = true;
         }
         std::string scope_name;
@@ -1255,10 +1255,10 @@ void SomasTensorMemAssigner::DumpSomasMemoryPoolInfoIR(const string filename) {
         std::string split_name = GetSplitName(scope_name);
 
         ofs << "&" << mem_map[tensor->GetOffset()] << "\t" << tensor->GetOffset() << "\t"
-            << tensor->GetOffset() + tensor->GetSize() << "\t"
+            << tensor->GetOffset() + tensor->GetAlignedSize() << "\t"
             << "\t#" << src_node_id << "\t@" << tensor_stream_id << "\t%" << tensor->GetId() << "T\t"
             << tensor_type_name_map[tensor->type_] << "\t" << static_cast<int>(tensor->lifelong_value_) << "\t"
-            << tensor->GetRealSize() << "\t" << tensor->GetSize() << "\t"
+            << tensor->GetOriginalSize() << "\t" << tensor->GetAlignedSize() << "\t"
             << "\t" << split_name << "\t" << tensor->lifetime_.start_ << "\t" << tensor->lifetime_.end_ << "\n";
       }
     }

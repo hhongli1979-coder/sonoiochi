@@ -43,7 +43,7 @@ using lifetime_t = struct Lifetime;
 // Tensor type
 enum TensorType {
   kCommon,
-  kOutput,
+  kOutputOnly,
   kWorkspace,
   kGetNextOutput,
   kSummaryInput,
@@ -67,7 +67,7 @@ class SomasTensor {
  public:
   using SomasTensorPtr = std::shared_ptr<SomasTensor>;
 
-  size_t size_;
+  size_t aligned_size;
   LifeLongType lifelong_value_;
 
   bool ref_overlap_;
@@ -94,11 +94,11 @@ class SomasTensor {
   const size_t &GetId() { return id_; }
   SomasNodePtr GetSourceNode() const { return source_node_; }
   SomasStreamPtr GetSourceStream() const { return source_stream_; }
-  const size_t &GetRealSize() { return real_size_; }
-  const size_t &GetSize() { return size_; }
+  const size_t &GetOriginalSize() { return original_size_; }
+  const size_t &GetAlignedSize() { return aligned_size; }
   bool IsLifelong() { return lifelong_value_ == kLifeLongGraphAll; }
   bool IsWorkspace() { return type_ == kWorkspace; }
-  bool IsOutput() { return type_ == kOutput; }
+  bool IsOutputOnly() { return type_ == kOutputOnly; }
   size_t GetOffset() { return offset_; }
   bool IsBetweenStreams() { return between_streams_; }
   bool IsSemiLifelongStart() { return lifelong_value_ == kLifeLongGraphStart; }
@@ -108,7 +108,7 @@ class SomasTensor {
 
   // Computing functions
   void SetOffset(size_t start_offset = 0) {
-    if (size_ != 0 && type_ != kGetNextOutput) offset_ = start_offset + solver_tensor_desc_->offset_;
+    if (aligned_size != 0 && type_ != kGetNextOutput) offset_ = start_offset + solver_tensor_desc_->offset_;
   }
   SomasSolverTensorDescPtr GetSolverTensorDesc();
   bool SameDestStreams(SomasTensorPtr);
@@ -118,7 +118,7 @@ class SomasTensor {
   const size_t id_;
   const SomasNodePtr source_node_;
   SomasStreamPtr const source_stream_;
-  const size_t real_size_;
+  const size_t original_size_;
 
   SomasSolverTensorDescPtr solver_tensor_desc_;
 };
