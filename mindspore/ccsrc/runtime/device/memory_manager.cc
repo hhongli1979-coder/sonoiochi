@@ -54,12 +54,8 @@ void MemoryManager::MallocSomasDynamicMem(const session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(somas_reuse_util_ptr);
   somas_reuse_util_ptr_ = somas_reuse_util_ptr;
 
-  if (!(somas_reuse_util_ptr->InitSomasTensors(graph))) {
-    MS_LOG(EXCEPTION) << "Somas Initialize Failed.";
-  }
-
-  if (!(somas_reuse_util_ptr->Assign(graph))) {
-    MS_LOG(EXCEPTION) << "Somas Assign Failed.";
+  if (!(somas_reuse_util_ptr->Allocate(graph))) {
+    MS_LOG(EXCEPTION) << "Somas Allocate Failed.";
   }
 
   size_t total_allocated_size = somas_reuse_util_ptr->GetTotalMemSize();

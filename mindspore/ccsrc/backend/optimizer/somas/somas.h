@@ -42,8 +42,7 @@ class Somas {
   Somas &operator=(const Somas &) = delete;
   ~Somas() {}
 
-  bool InitSomasTensors(const session::KernelGraph *graph);
-  bool Assign(const session::KernelGraph *graph);
+  bool Allocate(const session::KernelGraph *graph);
   size_t GetTotalMemSize() { return mem_offset_; }
   void set_mem_base_addr(uint8_t *mem_base_addr) { mem_base_addr_ = mem_base_addr; }
   uint8_t *GetNodeOutputPtr(const AnfNodePtr &node, size_t index) const;
@@ -92,6 +91,7 @@ class Somas {
   bool save_graphs_{false};
   std::string save_graphs_path_;
 
+  bool InitSomasTensors(const session::KernelGraph *graph);
   void InitBasicInfo(const session::KernelGraph *graph);
   void InitSomasStreamAndNode(const session::KernelGraph *graph);
   void InitSomasOutputAndWorkspaceTensors(const session::KernelGraph *graph);
@@ -103,8 +103,11 @@ class Somas {
   void UnReuseNodeProcess(const session::KernelGraph *graph);
   SomasTensorPtr CreateGapTensor(size_t gap_tensor_id);
   void GenContiguousList(const session::KernelGraph *graph);
+
   void PreprocessingConflicts();
   void ComputeConflictPairs();
+
+  bool Assign(const session::KernelGraph *graph);
 
   void DumpOfflineIR(const string filename);
   void DumpSomasMemoryPoolInfoIR(const string filename);

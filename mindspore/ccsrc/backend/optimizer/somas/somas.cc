@@ -46,6 +46,24 @@ std::map<TensorType, std::string> tensor_type_name_map = {{kCommon, "Common"},
                                                           {kGap, "Gap"},
                                                           {kUnknown, "Unknown"}};
 
+bool Somas::Allocate(const session::KernelGraph *graph) {
+  auto ret = InitSomasTensors(graph);
+  if (!ret) {
+    MS_LOG(EXCEPTION) << "Somas Initialize Failed.";
+  }
+
+  // Computing Conflict pairs
+  MS_LOG(INFO) << "Start Computing Conflict Pairs";
+  ComputeConflictPairs();
+  MS_LOG(INFO) << "End Computing Conflict Pairs";
+
+  ret = Assign(graph);
+  if (!ret) {
+    MS_LOG(EXCEPTION) << "Somas Assign Failed.";
+  }
+
+  return ret;
+}
 bool Somas::InitSomasTensors(const session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
   InitBasicInfo(graph);
@@ -58,7 +76,7 @@ bool Somas::InitSomasTensors(const session::KernelGraph *graph) {
 
   if (tensors_list_.empty()) {
     MS_LOG(INFO) << "No Tensor from graph " << graph->graph_id();
-    return true;
+    return SUCCESS;
   }
 
   MS_LOG(INFO) << "Created " << streams_list_.size() << " streams (" << streams_groups_.size() << " groups), "
@@ -70,11 +88,6 @@ bool Somas::InitSomasTensors(const session::KernelGraph *graph) {
       save_graphs_path_ + "/" + "somas_offline_log_" + std::to_string(graph->graph_id()) + ".ir";
     DumpOfflineIR(offline_file_path);
   }
-
-  // Computing Conflict pairs
-  MS_LOG(INFO) << "Start Computing Conflict Pairs";
-  ComputeConflictPairs();
-  MS_LOG(INFO) << "End Computing Conflict Pairs";
 
   return SUCCESS;
 }
