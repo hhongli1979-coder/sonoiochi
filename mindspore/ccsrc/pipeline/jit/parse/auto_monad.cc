@@ -440,7 +440,7 @@ class AutoMonadConverter {
   AnfNodePtr &GetUniverse() {
     if (u_ == nullptr) {
       if (top_) {
-        u_ = NewValueNode("u");  // TODO: NewStateNode
+        u_ = NewValueNode(kUMonad);
       } else {
         u_ = AddParameter("u");
       }
@@ -451,7 +451,7 @@ class AutoMonadConverter {
   AnfNodePtr &GetIoState() {
     if (io_ == nullptr) {
       if (top_) {
-        io_ = NewValueNode("io");  // TODO: NewStateNode
+        io_ = NewValueNode(kIOMonad);
       } else {
         io_ = AddParameter("io");
       }
