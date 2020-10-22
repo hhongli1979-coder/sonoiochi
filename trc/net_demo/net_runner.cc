@@ -26,7 +26,8 @@ class NetRunner {
   std::vector<mindspore::tensor::MSTensor *> SearchOutputs(
     const char *str, std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> map) const;
   mindspore::tensor::MSTensor *SearchOutputsForSize(mindspore::session::TrainSession *session, size_t size) const;
-  int FillData(std::vector<mindspore::tensor::MSTensor *> inputs, const std::vector<DataLabelTuple> &dataset) const;
+  int FillData(std::vector<mindspore::tensor::MSTensor *> inputs,
+               const std::vector<DataLabelTuple> &dataset, bool is_train_set) const;
   float CheckAccuracy(mindspore::session::TrainSession *session) const;
   void FigureInputs(std::vector<mindspore::tensor::MSTensor *> inputs);
   std::vector<FileTuple> ReadFileList(std::string dpath);
@@ -174,10 +175,10 @@ std::vector<mindspore::tensor::MSTensor *> NetRunner::SearchOutputs(
 }
 
 int NetRunner::FillData(std::vector<mindspore::tensor::MSTensor *> inputs,
-                        const std::vector<DataLabelTuple> &dataset) const {
+                        const std::vector<DataLabelTuple> &dataset, bool is_train_set=false) const {
   // mindspore::tensor::MSTensor* train_batch,
   // mindspore::tensor::MSTensor* train_labels) {
-  static int idx = 1;
+  static unsigned int idx = 1;
   char *data = reinterpret_cast<char *>(inputs.at(data_index)->MutableData());
   if (inputs.at(label_index)->ElementsNum() == batch_size) {  // sparse
     auto labels = reinterpret_cast<int *>(inputs.at(label_index)->MutableData());
@@ -186,8 +187,12 @@ int NetRunner::FillData(std::vector<mindspore::tensor::MSTensor *> inputs,
       int total_size = dataset.size();
       assert(total_size > 0);
       for (int i = 0; i < batch_size; i++) {
-        // int idx = rand()%total_size;
-        idx = (idx * 61 + 773) % total_size;  // rand()%total_size;
+        if (is_train_set) {
+          idx = (idx + i) % total_size;
+        } else {
+          // int idx = rand()%total_size;
+          idx = (idx * 61 + 773) % total_size;  // rand()%total_size;
+        }
         int label;
         char *data_;
         std::tie(data_, label) = dataset[idx];
@@ -197,7 +202,7 @@ int NetRunner::FillData(std::vector<mindspore::tensor::MSTensor *> inputs,
     } else {
       float *float_data = reinterpret_cast<float *>(data);
       std::fill(float_data, float_data + batch_size * data_size / sizeof(float), const_data);
-      std::fill(labels, labels + batch_size, 0);
+      std::fill(labels, labels + inputs.at(label_index)->ElementsNum(), 0);
     }
   } else {
     auto labels = reinterpret_cast<float *>(inputs.at(label_index)->MutableData());
@@ -207,7 +212,7 @@ int NetRunner::FillData(std::vector<mindspore::tensor::MSTensor *> inputs,
       assert(total_size > 0);
       for (int i = 0; i < batch_size; i++) {
         // int idx = rand()%total_size;
-        idx = (idx * 61 + 773) % total_size;  // rand()%total_size;
+        idx = rand()%total_size; //(idx * 61 + 773) % total_size;  // rand()%total_size;
         int label;
         char *data_;
         std::tie(data_, label) = dataset[idx];
@@ -217,7 +222,7 @@ int NetRunner::FillData(std::vector<mindspore::tensor::MSTensor *> inputs,
     } else {
       float *float_data = reinterpret_cast<float *>(data);
       std::fill(float_data, float_data + batch_size * data_size / sizeof(float), const_data);
-      std::fill(labels, labels + batch_size, 0);
+      std::fill(labels, labels + inputs.at(label_index)->ElementsNum(), 0);
     }
   }
   return 0;
@@ -230,7 +235,7 @@ float NetRunner::CheckAccuracy(mindspore::session::TrainSession *session) const 
 
   session->Eval();
   for (int i = 0; i < tests; i++) {
-    FillData(inputs, test_set);
+    FillData(inputs, test_set, true);
     session->RunGraph();
     auto outputsv = SearchOutputsForSize(session, batch_size * num_of_classes);
     auto scores = reinterpret_cast<float *>(outputsv->MutableData());
@@ -309,6 +314,7 @@ int NetRunner::train() {
           min_loss = loss[0];
           if ((i > 9*epochs / 10) || (last_loss_acc/min_loss >= 10)) {
             last_loss_acc = min_loss;
+
             float acc = CheckAccuracy(session);
             if (max_acc < acc) max_acc = acc;
             printf("accuracy = %f max accuracy=%f\n", acc, max_acc);
