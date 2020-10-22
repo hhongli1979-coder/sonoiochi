@@ -253,6 +253,36 @@ class AnyValue : public Value {
 };
 extern const ValuePtr kAnyValue;
 
+class Monad : public Value {
+ public:
+  Monad() = default;
+  ~Monad() override = default;
+  MS_DECLARE_PARENT(Monad, Value)
+  abstract::AbstractBasePtr ToAbstract() override = 0;
+};
+
+class UMonad : public Monad {
+ public:
+  UMonad() = default;
+  ~UMonad() override = default;
+  MS_DECLARE_PARENT(UMonad, Monad)
+  std::size_t hash() const override { return tid(); }
+  bool operator==(const Value &other) const override;
+  abstract::AbstractBasePtr ToAbstract() override;
+};
+extern const ValuePtr kUMonad;
+
+class IOMonad : public Monad {
+ public:
+  IOMonad() = default;
+  ~IOMonad() override = default;
+  MS_DECLARE_PARENT(IOMonad, Monad)
+  std::size_t hash() const override { return tid(); }
+  bool operator==(const Value &other) const override;
+  abstract::AbstractBasePtr ToAbstract() override;
+};
+extern const ValuePtr kIOMonad;
+
 template <>
 inline const char *GetValue(const ValuePtr &value) {
   if (value == nullptr) {

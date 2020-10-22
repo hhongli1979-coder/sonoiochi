@@ -58,6 +58,9 @@ enum TypeId : int {
   kObjectTypeEnvType,
   kObjectTypeRefKey,
   kObjectTypeRef,
+  kObjectTypeMonad,
+  kObjectTypeUMonad,
+  kObjectTypeIOMonad,
   kObjectTypeEnd,
   //
   // Number Types
