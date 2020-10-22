@@ -1210,5 +1210,63 @@ std::string AbstractSparseTensor::ToString() const {
          << ", dense_shape: " << dense_shape_->ToString();
   return buffer.str();
 }
+
+AbstractBasePtr AbstractUMonad::Join(const AbstractBasePtr &other) {
+  MS_EXCEPTION_IF_NULL(other);
+  if (other->isa<AbstractUMonad>()) {
+    return shared_from_base<AbstractBase>();
+  }
+  MS_EXCEPTION(TypeError) << "Type join failed, type1 = " << GetTypeTrack()->ToString()
+                          << ", type2 = " << other->GetTypeTrack()->ToString();
+}
+
+bool AbstractUMonad::operator==(const AbstractUMonad &) const { return true; }
+
+bool AbstractUMonad::operator==(const AbstractBase &other) const {
+  if (&other == this) {
+    return true;
+  }
+  if (other.isa<AbstractUMonad>()) {
+    auto other_none = static_cast<const AbstractUMonad *>(&other);
+    return *this == *other_none;
+  } else {
+    return false;
+  }
+}
+
+std::string AbstractUMonad::ToString() const {
+  std::ostringstream buffer;
+  buffer << type_name();
+  return buffer.str();
+}
+
+AbstractBasePtr AbstractIOMonad::Join(const AbstractBasePtr &other) {
+  MS_EXCEPTION_IF_NULL(other);
+  if (other->isa<AbstractIOMonad>()) {
+    return shared_from_base<AbstractBase>();
+  }
+  MS_EXCEPTION(TypeError) << "Type join failed, type1 = " << GetTypeTrack()->ToString()
+                          << ", type2 = " << other->GetTypeTrack()->ToString();
+}
+
+bool AbstractIOMonad::operator==(const AbstractIOMonad &) const { return true; }
+
+bool AbstractIOMonad::operator==(const AbstractBase &other) const {
+  if (&other == this) {
+    return true;
+  }
+  if (other.isa<AbstractIOMonad>()) {
+    auto other_none = static_cast<const AbstractIOMonad *>(&other);
+    return *this == *other_none;
+  } else {
+    return false;
+  }
+}
+
+std::string AbstractIOMonad::ToString() const {
+  std::ostringstream buffer;
+  buffer << type_name();
+  return buffer.str();
+}
 }  // namespace abstract
 }  // namespace mindspore
