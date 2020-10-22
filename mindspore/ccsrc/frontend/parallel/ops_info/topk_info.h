@@ -42,7 +42,6 @@ class TopKInfo : public OperatorInfo {
   Status Init(const StrategyPtr &strategy) override;
   Status InitForCostModel(const StrategyPtr &strategy) override;
   Status GenerateStrategies(int32_t) override;
-  ReplaceGraphPtr replace_graph(const CNodePtr &cnode) override;
   Status SetCostUnderStrategy(const StrategyPtr &) override;
 
  protected:
@@ -53,14 +52,7 @@ class TopKInfo : public OperatorInfo {
   Status InferTensorInfo() override;
   Status InferDevMatrixShape() override;
   Status InferTensorMap() override;
-  Status ComputeReplaceGraph(const CNodePtr &cnode);
   Status InferAsLossDivisor() override;
-  Status InferIndexOffset();
-  Status InferGroup();
-  AnfNodePtr GatherTensors(GenerateGraph *gen_g, const AnfNodePtr &input_node);
-  AnfNodePtr ReshapeTensor(GenerateGraph *gen_g, const AnfNodePtr &input_node, const std::vector<int32_t> &shape);
-  AnfNodePtr GetIndexOutput(GenerateGraph *gen_g, const AnfNodePtr &index1, const AnfNodePtr &index2);
-  mindspore::tensor::TensorPtr CreateRowTensor(int32_t k);
 
  private:
   int32_t parameter_k_;
