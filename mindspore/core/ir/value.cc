@@ -303,4 +303,23 @@ bool ValueDictionary::operator==(const ValueDictionary &other) const {
   }
   return true;
 }
+
+bool UMonad::operator==(const Value &other) const {
+  if (other.isa<UMonad>()) {
+    return true;
+  } else {
+    return false;
+  }
+}
+const ValuePtr kUMonad = std::make_shared<UMonad>();
+
+bool IOMonad::operator==(const Value &other) const {
+  if (other.isa<IOMonad>()) {
+    return true;
+  } else {
+    return false;
+  }
+}
+const ValuePtr kIOMonad = std::make_shared<IOMonad>();
+
 }  // namespace mindspore
