@@ -287,6 +287,9 @@ void MatmulCPUKernel::eval() {
   if (params_->b_const_ == true) {
     InitMatrixB(reinterpret_cast<float *>(in_tensors_[1]->MutableData()), b_r8_ptr_);
   }
+  if (is_train()) {
+    InitBias();
+  }
 }
 
 }  // namespace mindspore::kernel
