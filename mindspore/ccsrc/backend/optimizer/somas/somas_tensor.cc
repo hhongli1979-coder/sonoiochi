@@ -32,9 +32,9 @@ SomasTensor::SomasTensor(size_t id, SomasNodePtr source_node, SomasStreamPtr sou
       original_size_(real_size) {
   const size_t alignment = 512;
   const size_t alignment_complement = 31;
-  aligned_size = (real_size > 0) ? (real_size + alignment + alignment_complement) / alignment * alignment : 0;
+  aligned_size_ = (real_size > 0) ? (real_size + alignment + alignment_complement) / alignment * alignment : 0;
 
-  solver_tensor_desc_ = std::make_shared<SomasSolverTensorDesc>(id_, aligned_size, offset_, false);
+  solver_tensor_desc_ = std::make_shared<SomasSolverTensorDesc>(id_, aligned_size_, offset_, false);
 
   ref_overlap_ = false;
   between_streams_ = false;
@@ -45,9 +45,9 @@ SomasSolverTensorDescPtr SomasTensor::GetSolverTensorDesc() {
   if (type_ == kGap) {  // ignore lifelong_ value for gaps given to solver, and pass with original_size_
     solver_tensor_desc_->Update(id_, original_size_, offset_, false, num_constraints_);
   } else {
-    solver_tensor_desc_->Update(id_, aligned_size, offset_, lifelong_value_ == kLifeLongGraphAll, num_constraints_);
+    solver_tensor_desc_->Update(id_, aligned_size_, offset_, lifelong_value_ == kLifeLongGraphAll, num_constraints_);
   }
-  if (aligned_size == 0) {  // ignore zero-size tensors for solver
+  if (aligned_size_ == 0) {  // ignore zero-size tensors for solver
     return nullptr;
   } else {
     return solver_tensor_desc_;

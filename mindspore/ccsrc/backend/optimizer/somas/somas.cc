@@ -284,7 +284,7 @@ void Somas::IndependentNodeOutputProcess(const session::KernelGraph *graph) {
       auto semi_reuse_output_tensors = iter->second->output_tensors;
       for (auto &tensor : semi_reuse_output_tensors) {
         total_size += tensor->GetAlignedSize();
-        tensor->aligned_size = 0;
+        tensor->aligned_size_ = 0;
       }
     }
   }
@@ -372,7 +372,7 @@ void Somas::RefNodeProcess(const session::KernelGraph *graph) {
           auto input_tensor = nodes_map_[ori_node.get()]->output_tensors[ori_index];
           MS_EXCEPTION_IF_NULL(input_tensor);
           input_tensor->type_ = kRefNodeInput;
-          total_input_size += input_tensor->aligned_size;
+          total_input_size += input_tensor->aligned_size_;
           std::vector<size_t> refnode_input_output;
           refnode_input_output.push_back(input_tensor->GetId());
           refnode_input_output.push_back(output_tensor->GetId());
@@ -753,7 +753,7 @@ bool Somas::Assign(const session::KernelGraph *graph) {
     }
     // Set rest to size 0, so that solver ignores them
     for (size_t i = 1; i < ref_node_list.size(); ++i) {
-      tensors_map_[ref_node_list[i]]->aligned_size = 0;
+      tensors_map_[ref_node_list[i]]->aligned_size_ = 0;
     }
   }
   MS_LOG(INFO) << "End Solving Preprocessing for Ref Node";
@@ -1165,16 +1165,16 @@ void Somas::DumpSomasMemoryPoolInfoIR(const string filename) {
   size_t lifelong_start_size = 0;
   size_t lifelong_end_size = 0;
   for (auto &tensor : tensors_list_) {
-    upper_bound += tensor->aligned_size;
+    upper_bound += tensor->aligned_size_;
     if (tensor->type_ == kWorkspace) {
-      workspace_tensor_size += tensor->aligned_size;
+      workspace_tensor_size += tensor->aligned_size_;
     }
     if (tensor->lifelong_value_ == kLifeLongGraphAll) {
-      lifelong_all_size += tensor->aligned_size;
+      lifelong_all_size += tensor->aligned_size_;
     } else if (tensor->lifelong_value_ == kLifeLongGraphStart) {
-      lifelong_start_size += tensor->aligned_size;
+      lifelong_start_size += tensor->aligned_size_;
     } else if (tensor->lifelong_value_ == kLifeLongGraphEnd) {
-      lifelong_end_size += tensor->aligned_size;
+      lifelong_end_size += tensor->aligned_size_;
     }
   }
 
@@ -1237,9 +1237,9 @@ void Somas::DumpSomasMemoryPoolInfoIR(const string filename) {
     for (size_t i = 0; i < order_tensors_list.size(); ++i) {
       auto tensor = order_tensors_list[i];
       if (tensor->lifetime_.start_ <= curr_runtime && tensor->lifetime_.end_ >= curr_runtime) {
-        cur_alive_tensor_size += tensor->aligned_size;
+        cur_alive_tensor_size += tensor->aligned_size_;
         if (!tensor_mask[i]) {
-          cur_total_tensor_size += tensor->aligned_size;
+          cur_total_tensor_size += tensor->aligned_size_;
           tensor_mask[i] = true;
         }
         std::string scope_name;

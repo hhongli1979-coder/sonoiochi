@@ -67,7 +67,7 @@ class SomasTensor {
  public:
   using SomasTensorPtr = std::shared_ptr<SomasTensor>;
 
-  size_t aligned_size;
+  size_t aligned_size_;
   LifeLongType lifelong_value_;
 
   bool ref_overlap_;
@@ -95,7 +95,7 @@ class SomasTensor {
   SomasNodePtr GetSourceNode() const { return source_node_; }
   SomasStreamPtr GetSourceStream() const { return source_stream_; }
   const size_t &GetOriginalSize() { return original_size_; }
-  const size_t &GetAlignedSize() { return aligned_size; }
+  const size_t &GetAlignedSize() { return aligned_size_; }
   bool IsLifelong() { return lifelong_value_ == kLifeLongGraphAll; }
   bool IsWorkspace() { return type_ == kWorkspace; }
   bool IsOutputOnly() { return type_ == kOutputOnly; }
@@ -108,7 +108,7 @@ class SomasTensor {
 
   // Computing functions
   void SetOffset(size_t start_offset = 0) {
-    if (aligned_size != 0 && type_ != kGetNextOutput) {
+    if (aligned_size_ != 0 && type_ != kGetNextOutput) {
       offset_ = start_offset + solver_tensor_desc_->offset_;
     }
   }
