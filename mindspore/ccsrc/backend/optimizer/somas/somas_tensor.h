@@ -108,7 +108,9 @@ class SomasTensor {
 
   // Computing functions
   void SetOffset(size_t start_offset = 0) {
-    if (aligned_size != 0 && type_ != kGetNextOutput) offset_ = start_offset + solver_tensor_desc_->offset_;
+    if (aligned_size != 0 && type_ != kGetNextOutput) {
+      offset_ = start_offset + solver_tensor_desc_->offset_;
+    }
   }
   SomasSolverTensorDescPtr GetSolverTensorDesc();
   bool SameDestStreams(SomasTensorPtr);
