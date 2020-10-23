@@ -126,17 +126,17 @@ void MapCacheIdxCPUKernel::LaunchKernel(const std::vector<AddressPtr> &inputs,
   float total_count = 0;
   int count_size = 0;
   float hit_count = 0;
-
   // search_cache_idx
   for (size_t i = 0; i < batch_size_; ++i) {
-    if (input_indices[i] == emb_max_num) {
+    T key = input_indices[i] - cache_max_num; // cache_max_num is offset
+    if (key < 0 || key >= emb_max_num) {
       output_miss_idx[i] = -1;
-      output_cache_idx[i] = cache_max_num;
+      output_cache_idx[i] = -1;
       output_miss_emb_idx[i] = -1;
       continue;
     }
 
-    T key = input_indices[i];
+    
     T tmp_entry = HashFunc(key, hashmap_length_);
 
     int count = 1;
@@ -211,7 +211,7 @@ void MapCacheIdxCPUKernel::LaunchKernel(const std::vector<AddressPtr> &inputs,
 
   // update cache idx
   for (size_t i = 0; i < batch_size_; ++i) {
-    if (output_miss_idx[i] < 0 || output_miss_idx[i] >= cache_max_num) {
+    if (output_miss_idx[i] < 0) {
       continue;
     }
     output_cache_idx[i] = output_swap_cache_idx[i];
