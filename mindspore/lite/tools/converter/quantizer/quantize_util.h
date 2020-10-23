@@ -76,6 +76,8 @@ std::pair<float, float> OutlierMethod(std::vector<float> min_datas, std::vector<
 
 std::vector<int8_t> KMeans(float *data, size_t elem_count, size_t k, size_t epochs, schema::QuantParamT *quantParam);
 
+STATUS PostBitPack(ParamValueLitePtr weight, size_t shapeSize, size_t bitNum = UINT8_QUANTIZATION);
+
 template <typename T>
 T QuantizeData(const float originData, const schema::QuantParamT *quantParam) {
   MS_ASSERT(quantParam != nullptr);
@@ -278,6 +280,9 @@ STATUS QuantFilter(ParamValueLitePtr weight, std::shared_ptr<PrimitiveC> primiti
     }
     weight->set_tensor_size(elem_count * sizeof(T));
   }
+  if (bitNum > 0 && bitNum < 8) {
+    PostBitPack(weight, elem_count, bitNum);
+  }
   if (quant_params.empty()) {
     MS_LOG(ERROR) << "quant_params empty";
     return RET_ERROR;
@@ -286,7 +291,6 @@ STATUS QuantFilter(ParamValueLitePtr weight, std::shared_ptr<PrimitiveC> primiti
   return RET_OK;
 }
 
-STATUS PostBitPack(float *weights, size_t shapeSize, size_t bitNum = UINT8_QUANTIZATION);
 
 schema::PrimitiveType NodePrimitiveType(CNodePtr cnode);
 }  // namespace quant

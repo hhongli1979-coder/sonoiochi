@@ -20,7 +20,6 @@
 #include <algorithm>
 #include <memory>
 #include <vector>
-#include <set>
 #include "src/ops/primitive_c.h"
 #include "mindspore/lite/tools/converter/quantizer/general_bitpacking.h"
 #include "src/common/utils.h"
@@ -39,7 +38,7 @@ const std::vector<schema::PrimitiveType> QuantStrategy::conv_types = {
 const std::vector<schema::PrimitiveType> QuantStrategy::mul_types = {schema::PrimitiveType_MatMul,
                                                                      schema::PrimitiveType_FullConnection};
 QuantStrategy::QuantStrategy(size_t weightSize, size_t convWeightQuantChannelThreshold)
-    : mWeightSize(weightSize), mConvWeightQuantChannelThreshold(convWeightQuantChannelThreshold) {}
+  : mWeightSize(weightSize), mConvWeightQuantChannelThreshold(convWeightQuantChannelThreshold) {}
 
 bool QuantStrategy::CanConvOpQuantized(const CNodePtr &node) const {
   auto primitive_c = GetValueNode<std::shared_ptr<PrimitiveC>>(node->input(0));
@@ -90,32 +89,22 @@ bool QuantStrategy::CanOpPostQuantized(AnfNodePtr &node) const {
     return false;
   }
   auto cnode = std::dynamic_pointer_cast<CNode>(node);
-  auto type = NodePrimitiveType(cnode);
-  static const std::vector<schema::PrimitiveType> int8OpList = {
-    schema::PrimitiveType_Nchw2Nhwc,
-    schema::PrimitiveType_Nhwc2Nchw,
-    schema::PrimitiveType_Conv2D,
-    schema::PrimitiveType_DepthwiseConv2D,
-    schema::PrimitiveType_Add,
-    schema::PrimitiveType_Pooling,
-    schema::PrimitiveType_Concat,
-    schema::PrimitiveType_Split,
-    schema::PrimitiveType_TupleGetItem,
-    schema::PrimitiveType_Reshape,
-    schema::PrimitiveType_FullConnection,
-    schema::PrimitiveType_MatMul,
-    schema::PrimitiveType_Crop,
-    schema::PrimitiveType_DeDepthwiseConv2D,
-    schema::PrimitiveType_DeConv2D,
-    schema::PrimitiveType_Activation,
-    schema::PrimitiveType_TupleGetItem,
-  };
-  bool contain = IsContain(int8OpList, type);
-  if (!contain) {
-    MS_LOG(INFO) << "not quant, " << cnode->fullname_with_scope()
-                 << " of type: " << schema::EnumNamePrimitiveType(type);
+
+  auto primitive_c = GetValueNode<std::shared_ptr<PrimitiveC>>(cnode->input(0));
+  if (primitive_c == nullptr) {
+    MS_LOG(WARNING) << "primitive_c is nullptr: " << cnode->fullname_with_scope();
+    return false;
   }
-  return contain;
+
+  auto type = (schema::PrimitiveType)primitive_c->Type();
+  MS_LOG(INFO) << "Primitive type: " << type;
+  static const std::vector<schema::PrimitiveType> uint8OpList = {
+    schema::PrimitiveType_Nchw2Nhwc, schema::PrimitiveType_Nhwc2Nchw, schema::PrimitiveType_Conv2D,
+    schema::PrimitiveType_DepthwiseConv2D, schema::PrimitiveType_Add, schema::PrimitiveType_Pooling,
+    /*schema::PrimitiveType_Concat, schema::PrimitiveType_SoftMax,*/
+    schema::PrimitiveType_Reshape, schema::PrimitiveType_FullConnection, schema::PrimitiveType_MatMul,
+    schema::PrimitiveType_Activation};
+  return IsContain(uint8OpList, type);
 }
 
 bool QuantStrategy::CanMulOpQuantized(const CNodePtr &node) const {
@@ -292,32 +281,29 @@ STATUS CalQuantizationParams(schema::QuantParamT *quantParam, double mMin, doubl
   return RET_OK;
 }
 
-STATUS PostBitPack(float *weight, size_t shapeSize, size_t bitNum) {
-  auto *rawDatas = reinterpret_cast<uint8_t *>(weight);
-  vector<uint8_t> qDatas(rawDatas, rawDatas + shapeSize);
-  vector<uint8_t> qDatas_packed;
+STATUS PostBitPack(ParamValueLitePtr weight, size_t shapeSize, size_t bitNum) {
+  auto *unpacked_raw_datas = static_cast<int8_t *>(weight->tensor_addr());
+  vector<int8_t> qDatas(unpacked_raw_datas, unpacked_raw_datas + shapeSize);
+  vector<int8_t> qDatas_packed;
+
   if (bitNum < 8 && bitNum > 1) {
     BitPack weight_bitpack(bitNum);
     weight_bitpack.BitPacking(qDatas, qDatas_packed);
-    if (EOK != memcpy_s(rawDatas, shapeSize, &qDatas_packed[0], shapeSize)) {
+    int pack_elem_count = qDatas_packed.size();
+    auto ret =
+      memcpy_s(weight->tensor_addr(), weight->tensor_size(), &qDatas_packed[0],
+               pack_elem_count * sizeof(int8_t));
+    if (ret != EOK) {
       MS_LOG(ERROR) << "PostBitPack memcpy_s qDatas_packed failed";
       return RET_ERROR;
     }
-  } else if (bitNum == 8) {
-    if (EOK != memcpy_s(rawDatas, shapeSize, &qDatas[0], shapeSize)) {
-      MS_LOG(ERROR) << "PostBitPack memcpy_s qDatas failed";
-      return RET_ERROR;
-    }
-  } else {
-    MS_LOG(ERROR) << "bitNum must be between 0 and 8 : " << bitNum;
-    return RET_ERROR;
+    weight->set_tensor_size(pack_elem_count * sizeof(int8_t));
+    return RET_OK;
   }
-
-  return RET_OK;
 }
 
-static bool SearchLowerBound(const std::vector<float> &data, const size_t &index, const float &max_tmp, float *min_tmp,
-                             size_t *min_idx) {
+bool SearchLowerBound(const std::vector<float> &data, const size_t &index, const float &max_tmp, float *min_tmp,
+                      size_t *min_idx) {
   size_t length = data.size();
   if (max_tmp - data.at(index) < delta) {
     return false;
@@ -331,8 +317,8 @@ static bool SearchLowerBound(const std::vector<float> &data, const size_t &index
   return true;
 }
 
-static bool SearchUpperBound(const std::vector<float> &data, const size_t &index, float *max_tmp, const float &min_tmp,
-                             size_t *max_idx) {
+bool SearchUpperBound(const std::vector<float> &data, const size_t &index, float *max_tmp, const float &min_tmp,
+                      size_t *max_idx) {
   size_t length = data.size();
   if (data.at(index) - min_tmp < delta) {
     return false;
@@ -346,7 +332,7 @@ static bool SearchUpperBound(const std::vector<float> &data, const size_t &index
   return true;
 }
 
-static float CalPercentile(const std::vector<float> &datas, const int &outlier_percent) {
+float CalPercentile(const std::vector<float> &datas, const int &outlier_percent) {
   const int size = datas.size();
   float val = outlier_percent / 100.0 * size;
   int index = std::ceil(val);
@@ -359,7 +345,7 @@ static float CalPercentile(const std::vector<float> &datas, const int &outlier_p
   return result;
 }
 
-std::pair<float, float> OutlierMethod(std::vector<float> min_datas, std::vector<float> max_datas) {
+std::pair<float, float> PercentMethod(std::vector<float> min_datas, std::vector<float> max_datas) {
   std::sort(max_datas.begin(), max_datas.end());
   std::sort(min_datas.begin(), min_datas.end());
   float min_val = CalPercentile(min_datas, percent);
@@ -383,77 +369,6 @@ std::pair<float, float> OutlierMethod(std::vector<float> min_datas, std::vector<
   std::pair<float, float> result{min_tmp, max_tmp};
   return result;
 }
-
-static std::vector<float> InitClusters(float *data, size_t elem_count, size_t k) {
-  std::set<float> set_unique{};
-  for (size_t i = 0; i < elem_count; i++) {
-    set_unique.emplace(data[i]);
-  }
-  std::vector<float> data_unique;
-  data_unique.assign(set_unique.begin(), set_unique.end());
-  std::vector<float> clusters{};
-  if (set_unique.size() < k) {
-    return clusters;
-  }
-  // init cluster
-  float ratio = static_cast<float>(data_unique.size()) / (k - 1);
-  std::sort(data_unique.begin(), data_unique.end());
-  for (size_t i = 0; i < k; i++) {
-    size_t index = std::floor(i * ratio);
-    if (i * ratio - index > 0) {
-      clusters.emplace_back((data_unique[index] + data_unique[index + 1]) / 2);
-    } else {
-      clusters.emplace_back(data_unique[index]);
-    }
-  }
-  return clusters;
-}
-
-std::vector<int8_t> KMeans(float *data, size_t elem_count, size_t k, size_t epochs, schema::QuantParamT *quantParam) {
-  std::vector<float> clusters = InitClusters(data, elem_count, k);
-  std::vector<int8_t> clusters_index{};
-  if (clusters.size() < k) {
-    MS_LOG(WARNING) << "K is less than the size of data so KMeans function is not executed.";
-    return clusters_index;
-  }
-  for (size_t epoch = 0; epoch < epochs; epoch++) {
-    clusters_index.clear();
-    std::vector<std::vector<float>> clusters_data(clusters.size());
-    for (size_t i = 0; i < elem_count; i++) {
-      size_t index = 0;
-      float min_distance = pow(data[i] - clusters[0], 2);
-      for (size_t j = 1; j < clusters.size(); j++) {
-        if (pow(data[i] - clusters[j], 2) < min_distance) {
-          min_distance = pow(data[i] - clusters[j], 2);
-          index = j;
-        }
-      }
-      clusters_index.emplace_back(index + INT8_MIN);
-      clusters_data[index].emplace_back(data[i]);
-    }
-    for (size_t j = 0; j < clusters.size(); j++) {
-      if (clusters_data[j].size() > 0) {
-        clusters[j] = std::accumulate(clusters_data[j].begin(), clusters_data[j].end(), 0.0) / clusters_data[j].size();
-      }
-    }
-  }
-  // update data
-  quantParam->clusters = clusters;
-  return clusters_index;
-}
-
-schema::PrimitiveType NodePrimitiveType(CNodePtr cnode) {
-  if (cnode == nullptr) {
-    MS_LOG(ERROR) << "cnode is null";
-    return schema::PrimitiveType_NONE;
-  }
-  auto primitive_c = GetValueNode<std::shared_ptr<PrimitiveC>>(cnode->input(0));
-  if (primitive_c == nullptr) {
-    MS_LOG(ERROR) << "primitive_c is null";
-    return schema::PrimitiveType_NONE;
-  }
-  return (schema::PrimitiveType)primitive_c->Type();
-}
+}  // namespace quant
 }  // namespace quant
 }  // namespace lite
-}  // namespace mindspore

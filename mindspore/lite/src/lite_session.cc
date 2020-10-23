@@ -17,6 +17,7 @@
 #include "src/lite_session.h"
 #include <vector>
 #include <utility>
+#include <queue>
 #include "src/runtime/runtime_api.h"
 #include "include/errorcode.h"
 #include "src/common/log_adapter.h"
@@ -27,6 +28,7 @@
 #include "src/common/graph_util.h"
 #include "src/kernel_registry.h"
 #include "src/model_common.h"
+#include "src/runtime/kernel/arm/base/dequant.h"
 
 namespace mindspore {
 namespace lite {
@@ -99,7 +101,33 @@ int LiteSession::ConvertTensors(const lite::Model *model) {
         memcpy(dst_data, srcTensor->data()->data(), dstTensor->Size());
         copyed_tensor_idxes_.emplace_back(i);
       } else {
-        dstTensor->SetData(const_cast<unsigned char *>(srcTensor->data()->data()));
+        auto quant_params = srcTensor->quantParams();
+        int after_pack_size = srcTensor->data()->size();
+        int origin_size = dstTensor->Size();
+        if (origin_size != after_pack_size) {
+          auto weight_data = srcTensor->data()->data();
+          std::vector<int8_t> weight_unpack_vec;
+          std::vector<int8_t> weight_unpack_vec_int8;
+          const size_t bitNum = quant_params->Get(0)->numBits();
+          std::queue<bool> unpack_bit_data;
+          for (int i = 0; i < after_pack_size; ++i) {
+            int8_t tmp = weight_data[i];
+            bool last_number = i == after_pack_size - 1;
+            kernel::DequantUtil::UnPack(tmp, weight_unpack_vec, unpack_bit_data, last_number);
+          }
+          for (size_t j = 0; j < weight_unpack_vec.size(); ++j) {
+            weight_unpack_vec_int8.push_back(static_cast<int8_t>(weight_unpack_vec[j] - (1 << (bitNum - 1))));
+          }
+          int8_t *weight_unpack_int = &weight_unpack_vec_int8[0];
+          auto ret = dstTensor->MallocData();
+          if (ret != RET_OK) {
+            MS_LOG(ERROR) << "Malloc data for " << i << "tensor failed.";
+            return RET_ERROR;
+          }
+          memcpy(dstTensor->MutableData(), weight_unpack_int, origin_size);
+        } else {
+          dstTensor->SetData(const_cast<unsigned char *>(srcTensor->data()->data()));
+        }
       }
     }
     auto quant_params = srcTensor->quantParams();

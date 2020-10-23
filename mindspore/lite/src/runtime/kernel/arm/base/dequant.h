@@ -18,6 +18,7 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_BASE_DEQUANT_H_
 
 #include <vector>
+#include <queue>
 #include "src/lite_kernel.h"
 #include "src/common/utils.h"
 #include "src/tensor.h"
@@ -98,6 +99,12 @@ class DequantUtil {
     }
     return dequant_datas;
   }
+  static void UnPack(int8_t &packedData, std::vector<int8_t> &originData, std::queue<bool> &unpackBitData,
+                     bool last_number);
+
+ private:
+  static void UnPackFromint8ToOrigin(int8_t &n, std::queue<bool> &unpackBitData);
+  size_t bitNum;
 };
 }  // namespace mindspore::kernel
 
