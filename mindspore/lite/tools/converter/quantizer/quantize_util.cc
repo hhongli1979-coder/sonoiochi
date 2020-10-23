@@ -298,8 +298,8 @@ STATUS PostBitPack(ParamValueLitePtr weight, size_t shapeSize, size_t bitNum) {
       return RET_ERROR;
     }
     weight->set_tensor_size(pack_elem_count * sizeof(int8_t));
-    return RET_OK;
   }
+  return RET_OK;
 }
 
 bool SearchLowerBound(const std::vector<float> &data, const size_t &index, const float &max_tmp, float *min_tmp,

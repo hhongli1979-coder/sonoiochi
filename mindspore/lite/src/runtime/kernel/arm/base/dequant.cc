@@ -40,7 +40,7 @@ void DequantUtil::UnPack(int8_t &packedData, std::vector<int8_t> &originData, st
 
   while (unpackBitData.size() > bitNum) {
     int32_t result = 0;
-    for (int k = 0; k < bitNum; k++) {
+    for (uint8_t k = 0; k < bitNum; k++) {
       bool bitTmp = unpackBitData.front();
       result = (result << 1) + static_cast<int>(bitTmp);
       unpackBitData.pop();
