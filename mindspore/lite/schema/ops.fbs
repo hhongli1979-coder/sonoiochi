@@ -819,6 +819,11 @@ table Gather {
     batchDims: int;
 }
 
+table GatherV2 {
+    axis: int;
+    batchDims: int;
+}
+
 table GatherNd {
     batchDims: int;
 }
@@ -964,6 +969,8 @@ table Adam {
 table Assign {
 }
 
+table AssignAdd {
+}
 
 table Where{
     condition: [bool];
@@ -1006,6 +1013,9 @@ table ToFormat {
 
 
 table Depend {
+}
+
+table ControlDepend {
 }
 
 table Return {
@@ -1095,9 +1105,18 @@ table Loop {
 table Identity {
 }
 
-table LayerNorm {
-    normalizedShape : [int];
-    epsilon : float = 0.00001;
-    elementwiseAffine : bool;
+table UnsortedSegmentSum {
+    numSegments : int;
 }
 
+table OnesLike {
+
+}
+
+table BinaryCrossEntropy {
+  reduction : int = 1;
+}
+
+table BinaryCrossEntropyGrad {
+  reduction : int = 1;
+}

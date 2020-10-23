@@ -36,6 +36,9 @@
 #include "src/ops/bn_grad.h"
 #include "nnacl/fp32_grad/batch_norm.h"
 #include "src/ops/adam.h"
+#include "src/ops/oneslike.h"
+#include "src/ops/binary_cross_entropy.h"
+#include "src/ops/binary_cross_entropy_grad.h"
 
 namespace mindspore::kernel {
 
@@ -74,6 +77,30 @@ OpParameter *PopulateApplyMomentumParameter(const mindspore::lite::PrimitiveC *p
   p->use_nesterov_ = apply_momentum_primitive->GetUseNesterov();
 
   return reinterpret_cast<OpParameter *>(p);
+}
+
+OpParameter *PopulateBCEParameter(const mindspore::lite::PrimitiveC *primitive) {
+  int32_t *reduction = reinterpret_cast<int32_t *>(malloc(sizeof(int32_t)));
+  if (reduction == nullptr) {
+    MS_LOG(ERROR) << "malloc reduction failed.";
+    return nullptr;
+  }
+  auto param =
+    reinterpret_cast<mindspore::lite::BinaryCrossEntropy *>(const_cast<mindspore::lite::PrimitiveC *>(primitive));
+  *reduction = param->GetReduction();
+  return reinterpret_cast<OpParameter *>(reduction);
+}
+
+OpParameter *PopulateBCEGradParameter(const mindspore::lite::PrimitiveC *primitive) {
+  int32_t *reduction = reinterpret_cast<int32_t *>(malloc(sizeof(int32_t)));
+  if (reduction == nullptr) {
+    MS_LOG(ERROR) << "malloc reduction failed.";
+    return nullptr;
+  }
+  auto param =
+    reinterpret_cast<mindspore::lite::BinaryCrossEntropyGrad *>(const_cast<mindspore::lite::PrimitiveC *>(primitive));
+  *reduction = param->GetReduction();
+  return reinterpret_cast<OpParameter *>(reduction);
 }
 
 OpParameter *PopulateAdamParameter(const mindspore::lite::PrimitiveC *primitive) {
@@ -377,25 +404,28 @@ OpParameter *PopulateBNGradParameter(const mindspore::lite::PrimitiveC *primitiv
 }
 
 void PopulateTrainParameters() {
-  lite::Registry ApplyMomentumParameterRegistry(schema::PrimitiveType_ApplyMomentum, PopulateApplyMomentumParameter);
-  lite::Registry BiasGradParameterRegistry(schema::PrimitiveType_BiasGrad, PopulateBiasGradParameter);
-  lite::Registry SoftmaxCrossEntropyParameterRegistry(schema::PrimitiveType_SoftmaxCrossEntropy,
-                                                      PopulateSoftmaxCrossEntropyParameter);
-  lite::Registry ActivationParameterRegistry(schema::PrimitiveType_ActivationGrad, PopulateActivationGradParameter);
-  lite::Registry TupleGetItemParameterRegistry(schema::PrimitiveType_TupleGetItem, DefaultPopulateParameter);
-  lite::Registry DependParameterRegistry(schema::PrimitiveType_Depend, DefaultPopulateParameter);
-  lite::Registry Conv2DGradFilterParameterRegistry(schema::PrimitiveType_Conv2DGradFilter,
-                                                   PopulateConvolutionGradFilterParameter);
-  lite::Registry Conv2DGradInputParameterRegistry(schema::PrimitiveType_Conv2DGradInput,
-                                                  PopulateConvolutionGradInputParameter);
-  lite::Registry GroupConv2DGradInputParameterRegistry(schema::PrimitiveType_GroupConv2DGradInput,
-                                                       PopulateGroupConvolutionGradInputParameter);
-  lite::Registry PoolingParameterRegistry(schema::PrimitiveType_PoolingGrad, PopulatePoolingGradParameter);
-  lite::Registry PowerGradParameterRegistry(schema::PrimitiveType_PowerGrad, PopulatePowerGradParameter);
-  lite::Registry SgdParameterRegistry(schema::PrimitiveType_Sgd, PopulateSgdParameter);
-  lite::Registry BNGradParameterRegistry(schema::PrimitiveType_BNGrad, PopulateBNGradParameter);
-  lite::Registry AdamParameterRegistry(schema::PrimitiveType_Adam, PopulateAdamParameter);
-  lite::Registry AssignParameterRegistry(schema::PrimitiveType_Assign, DefaultPopulateParameter);
+  auto ppr = PopulateParameterRegistry::GetInstance();
+  ppr->AddPopulateParameterFunc(schema::PrimitiveType_ApplyMomentum, PopulateApplyMomentumParameter);
+  ppr->AddPopulateParameterFunc(schema::PrimitiveType_BiasGrad, PopulateBiasGradParameter);
+  ppr->AddPopulateParameterFunc(schema::PrimitiveType_SoftmaxCrossEntropy, PopulateSoftmaxCrossEntropyParameter);
+  ppr->AddPopulateParameterFunc(schema::PrimitiveType_ActivationGrad, PopulateActivationGradParameter);
+  ppr->AddPopulateParameterFunc(schema::PrimitiveType_TupleGetItem, DefaultPopulateParameter);
+  ppr->AddPopulateParameterFunc(schema::PrimitiveType_Depend, DefaultPopulateParameter);
+  ppr->AddPopulateParameterFunc(schema::PrimitiveType_BNGrad, DefaultPopulateParameter);
+  ppr->AddPopulateParameterFunc(schema::PrimitiveType_Conv2DGradFilter, PopulateConvolutionGradFilterParameter);
+  ppr->AddPopulateParameterFunc(schema::PrimitiveType_Conv2DGradInput, PopulateConvolutionGradInputParameter);
+  ppr->AddPopulateParameterFunc(schema::PrimitiveType_GroupConv2DGradInput, PopulateGroupConvolutionGradInputParameter);
+  ppr->AddPopulateParameterFunc(schema::PrimitiveType_PoolingGrad, PopulatePoolingGradParameter);
+  ppr->AddPopulateParameterFunc(schema::PrimitiveType_PowerGrad, PopulatePowerGradParameter);
+  ppr->AddPopulateParameterFunc(schema::PrimitiveType_Sgd, PopulateSgdParameter);
+  ppr->AddPopulateParameterFunc(schema::PrimitiveType_BNGrad, PopulateBNGradParameter);
+  ppr->AddPopulateParameterFunc(schema::PrimitiveType_Adam, PopulateAdamParameter);
+  ppr->AddPopulateParameterFunc(schema::PrimitiveType_Assign, DefaultPopulateParameter);
+  ppr->AddPopulateParameterFunc(schema::PrimitiveType_BinaryCrossEntropyGrad, PopulateBCEGradParameter);
+  ppr->AddPopulateParameterFunc(schema::PrimitiveType_BinaryCrossEntropy, PopulateBCEGradParameter);
+  ppr->AddPopulateParameterFunc(schema::PrimitiveType_AssignAdd, DefaultPopulateParameter);
+  ppr->AddPopulateParameterFunc(schema::PrimitiveType_OnesLike, DefaultPopulateParameter);
+  ppr->AddPopulateParameterFunc(schema::PrimitiveType_UnsortedSegmentSum, DefaultPopulateParameter);
 }
 
 }  // namespace mindspore::kernel
