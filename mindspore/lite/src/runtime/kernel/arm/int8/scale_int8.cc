@@ -151,10 +151,26 @@ int ScaleInt8CPUKernel::InitQuantArgs() {
     auto offset_scale = offset->GetQuantParams().front().scale;
     scale_param_->offset_zp_ = offset->GetQuantParams().front().zeroPoint;
 
-    const double offset_multiplier = offset_scale / output_scale;
-    QuantizeMultiplier(offset_multiplier, &scale_param_->offset_mul_arg_.multiplier_, &shift);
-    scale_param_->offset_mul_arg_.left_shift_ = shift > 0 ? shift : 0;
-    scale_param_->offset_mul_arg_.right_shift_ = shift < 0 ? -shift : 0;
+    // imitate add int8: s1(in-zp) + s2(in-zp) = s_out(out-zp)
+    // ( s1 << 20 / twice) + s2 << 20 / twice) ) * (twice/ s_out << 20)
+    const double add0_scale = input_scale * scale_scale;
+    const double add1_scale = offset_scale;
+    const double twice_max_scale = 2 * std::max(add0_scale, add1_scale);
+    const double add0_multiplier = add0_scale / twice_max_scale;
+    const int base_left_shift = 20;
+    QuantizeMultiplierSmallerThanOne(add0_multiplier, &scale_param_->add0_mul_arg_.multiplier_,
+                                     &scale_param_->add0_mul_arg_.right_shift_);
+    scale_param_->add0_mul_arg_.left_shift_ = base_left_shift;
+    const double add1_multiplier = add1_scale / twice_max_scale;
+    QuantizeMultiplierSmallerThanOne(add1_multiplier, &scale_param_->add1_mul_arg_.multiplier_,
+                                     &scale_param_->add1_mul_arg_.right_shift_);
+    scale_param_->add1_mul_arg_.left_shift_ = base_left_shift;
+    const double add_out_multiplier =
+      twice_max_scale / (output_scale * (1 << static_cast<const unsigned int>(base_left_shift)));
+    int right_shift;
+    QuantizeMultiplierSmallerThanOne(add_out_multiplier, &scale_param_->add_out_mul_arg_.multiplier_, &right_shift);
+    scale_param_->add_out_mul_arg_.right_shift_ = right_shift < 0 ? 0 : right_shift;
+    scale_param_->add_out_mul_arg_.left_shift_ = right_shift < 0 ? -right_shift : 0;
   }
   return RET_OK;
 }

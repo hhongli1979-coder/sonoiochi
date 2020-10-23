@@ -28,7 +28,9 @@ typedef struct ScaleParameter {
   bool const_scale_;
   bool const_offset_;
   QuantMulArg scale_mul_arg_;
-  QuantMulArg offset_mul_arg_;
+  QuantMulArg add0_mul_arg_;
+  QuantMulArg add1_mul_arg_;
+  QuantMulArg add_out_mul_arg_;
   int input_zp_;
   int scale_zp_;
   int offset_zp_;

@@ -53,21 +53,26 @@ void ScaleInnerWithBiasInt8(const int8_t *in_data, int8_t *out_data, const int8_
 
       for (; in_index < inner_size; in_index++) {
         int in_offset = axis_offset + in_index;
-        int tmp_input_scale = (in_data[in_offset] - scale_param->input_zp_) * (scale[i] - scale_param->scale_zp_);
-        int input_mul_scale =
+        int raw_input_scale_mul = (in_data[in_offset] - scale_param->input_zp_) * (scale[i] - scale_param->scale_zp_);
+        int add0 =
           RoundingDivideByPOT(SaturatingRoundingDoublingHighMul(
-                                tmp_input_scale * (1 << (unsigned int)scale_param->scale_mul_arg_.left_shift_),
-                                scale_param->scale_mul_arg_.multiplier_),
-                              scale_param->scale_mul_arg_.right_shift_);
+                                raw_input_scale_mul * (1 << (unsigned int)scale_param->add0_mul_arg_.left_shift_),
+                                scale_param->add0_mul_arg_.multiplier_),
+                              scale_param->add0_mul_arg_.right_shift_);
         int tmp_bias = offset[i] - scale_param->offset_zp_;
-        int bias = RoundingDivideByPOT(
-          SaturatingRoundingDoublingHighMul(tmp_bias * (1 << (unsigned int)scale_param->offset_mul_arg_.left_shift_),
-                                            scale_param->offset_mul_arg_.multiplier_),
-          scale_param->offset_mul_arg_.right_shift_);
-        int tmp = input_mul_scale + bias + scale_param->output_zp_;
-        tmp = tmp > max ? max : tmp;
-        tmp = tmp < min ? min : tmp;
-        out_data[in_offset] = tmp;
+        int add1 = RoundingDivideByPOT(
+          SaturatingRoundingDoublingHighMul(tmp_bias * (1 << (unsigned int)scale_param->add1_mul_arg_.left_shift_),
+                                            scale_param->add1_mul_arg_.multiplier_),
+          scale_param->add1_mul_arg_.right_shift_);
+        const int raw_sum = add0 + add1;
+        int raw_output = RoundingDivideByPOT(SaturatingRoundingDoublingHighMul(
+                                               raw_sum * (1 << (unsigned int)scale_param->add_out_mul_arg_.left_shift_),
+                                               scale_param->add_out_mul_arg_.multiplier_),
+                                             scale_param->add_out_mul_arg_.right_shift_) +
+                         scale_param->output_zp_;
+        raw_output = raw_output > max ? max : raw_output;
+        raw_output = raw_output < min ? min : raw_output;
+        out_data[in_offset] = raw_output;
       }
     }
   }
