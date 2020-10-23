@@ -323,6 +323,7 @@ class Assign(Cell):
         self.para = value
         return self.para
 
+
 def test_assign():
     input_x = Tensor(3, dtype=ms.int32)
     net = Assign()
@@ -342,6 +343,7 @@ class Assign_Implicit(Cell):
         self.b = w
         return self.b
 
+
 # implicit_dtype_cast_equal_by_operator_assignop
 def test_assign_implicit():
     input_data = Tensor(np.ones([5]).astype(np.int32))
@@ -350,3 +352,65 @@ def test_assign_implicit():
     print("input_data:", input_data)
     print("out:", out)
     assert out.dtype == ms.float32
+
+
+class Assign_WAR(Cell):
+    def __init__(self):
+        super(Assign_WAR, self).__init__()
+        self.assign = op.Assign()
+        self.sub = op.Sub()
+        self.add = op.TensorAdd()
+        self.para = Parameter(Tensor(1, dtype=ms.int32), name='para')
+        self.weight = Parameter(Tensor(5, dtype=ms.int32), name='weight')
+
+    def construct(self, x, y):
+        # WAR(write after read)
+        # without auto_monad, execute order is wrong: TensorAdd - Assign - Sub - Assign,
+        # so the out is:
+        #     self.para = x + y = 3 + 4 = 7
+        #     out = self.para - self.weight = 7 - 5 = 2
+        # the true out is: out = self.para - self.weight = y - self.weight = 4 - 5 = -1
+        self.para = self.add(y, x)
+        self.assign(self.para, y)
+        return self.sub(self.para, self.weight)
+
+
+def test_assign_write_after_read():
+    input_x = Tensor(3, dtype=ms.int32)
+    input_y = Tensor(4, dtype=ms.int32)
+    expect = Tensor(-1, dtype=ms.int32)
+    net = Assign_WAR()
+    out = net(input_x, input_y)
+    assert out == expect
+
+
+class Assign_RAW(Cell):
+    def __init__(self):
+        super(Assign_RAW, self).__init__()
+        self.assign_add = op.AssignAdd()
+        self.greater = op.Greater()
+        self.add = op.TensorAdd()
+        self.para = Parameter(Tensor(1, dtype=ms.int32), name='para')
+
+    def construct(self, x, y):
+        # RAW(read after write)
+        # without auto_monad, execute order is wrong: TensorAdd - Assign - Greater - AssignAdd,
+        # so the out is:
+        #     self.para = x + y = 3 + 4 = 7
+        #     self.para = self.para + x = 7 + 3 = 10
+        # the true out is:
+        #     self.para = self.para + x = 1 + 3 = 4
+        #     self.para = x + y = 3 + 4 = 7
+        self.greater(x, y)
+        self.assign_add(self.para, x)
+        self.para = self.add(x, y)
+        return self.para
+
+
+def test_assign_read_after_write():
+    input_x = Tensor(3, dtype=ms.int32)
+    input_y = Tensor(4, dtype=ms.int32)
+    expect = Tensor(7, dtype=ms.int32)
+    net = Assign_RAW()
+    out = net(input_x, input_y)
+    assert out == expect
