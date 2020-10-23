@@ -17,7 +17,7 @@
 #include <utility>
 #include <algorithm>
 #include <unordered_map>
-
+#include <chrono>
 #include "c_ops/primitive_c.h"
 #include "ir/manager.h"
 #include "ir/param_info.h"
@@ -967,6 +967,8 @@ bool TensorNeedSync(const AnfNodePtr &parameter, const tensor::TensorPtr &tensor
 // run graph steps
 void SessionBasic::LoadInputData(const std::shared_ptr<KernelGraph> &kernel_graph,
                                  const std::vector<tensor::TensorPtr> &inputs_const) const {
+  MS_LOG(INFO) << "start zhf LoadInputData RunGraph id:" << kernel_graph->graph_id();
+  auto start = std::chrono::high_resolution_clock::now();
   std::vector<tensor::TensorPtr> inputs(inputs_const);
   size_t input_ctrl_size = 3;
   MS_EXCEPTION_IF_NULL(kernel_graph);
@@ -1001,6 +1003,10 @@ void SessionBasic::LoadInputData(const std::shared_ptr<KernelGraph> &kernel_grap
     }
     tensor->set_sync_status(kNoNeedSync);
   }
+  auto end = std::chrono::high_resolution_clock::now();
+  MS_LOG(INFO) << "zhf LoadInputData end RunGraph id:" << kernel_graph->graph_id()
+                << " cost time: " << std::chrono::duration<double, std::milli>(end - start).count() << " ms.";
+
 }
 
 void SessionBasic::UpdateOutputs(const std::shared_ptr<KernelGraph> &kernel_graph, VectorRef *const outputs,

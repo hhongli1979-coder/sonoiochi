@@ -572,7 +572,7 @@ std::string Tensor::ToStringRepr() const {
       << ", value=" << ((data().ndim() > 1) ? '\n' : ' ') << data().ToString(data_type_, shape_, true) << ')';
   return buf.str();
 }
-
+#include <chrono>
 void Tensor::data_sync(bool need_wait) const {
   if (need_wait) {
     Wait();
@@ -580,9 +580,16 @@ void Tensor::data_sync(bool need_wait) const {
   if (device_sync_ == nullptr) {
     return;
   }
+  auto start1 = std::chrono::high_resolution_clock::now();
+  data_c();
+  auto start2 = std::chrono::high_resolution_clock::now();
+  
   if (!device_sync_->SyncDeviceToHost(shape(), static_cast<size_t>(data().nbytes()), data_type(), data_c())) {
     MS_LOG(EXCEPTION) << "SyncDeviceToHost failed.";
   }
+  auto start3 = std::chrono::high_resolution_clock::now();
+  MS_LOG(INFO) << "data_c() cost time: "  << std::chrono::duration<double, std::milli>(start2 - start1).count() << " ms.";
+  MS_LOG(INFO) << "SyncDeviceToHost() cost time: "  << std::chrono::duration<double, std::milli>(start3 - start2).count() << " ms.";
   sync_status_ = kNeedSyncHostToDevice;
 }
 

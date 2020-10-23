@@ -72,6 +72,7 @@ AnfNodePtrList GetOutput(const AnfNodePtrList &lst, const NodeUsersMap &users, c
     if (*it == nullptr) {
       it = output.erase(it);
     } else {
+      MS_LOG(INFO) << "zhf it outputDebugString: " << (*it)->DebugString();
       ++it;
     }
   }
@@ -107,6 +108,7 @@ AnfNodePtr RefSubGraphNode(const FuncGraphPtr &fg, const AnfNodePtr &node, AnfNo
     if (!ignore_make_tuple) {
       inputs.push_back(node);
     }
+    MS_LOG(INFO) << "zhf it input node name: " << node->DebugString();
     eqv[node] = fg->add_parameter();
     eqv[node]->set_abstract(node->abstract());
     eqv[node]->set_kernel_info(node->kernel_info_ptr());
@@ -116,6 +118,7 @@ AnfNodePtr RefSubGraphNode(const FuncGraphPtr &fg, const AnfNodePtr &node, AnfNo
 }  // namespace
 
 std::tuple<FuncGraphPtr, AnfNodePtrList, AnfNodePtrList> TransformSegmentToAnfGraph(const AnfNodePtrList &lst) {
+  MS_LOG(INFO) << "----------zhf---------------" ;
   if (lst.empty()) {
     MS_LOG(EXCEPTION) << "Input anf node list is empty";
   }

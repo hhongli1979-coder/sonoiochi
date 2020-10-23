@@ -20,7 +20,7 @@
 #include "runtime/device/kernel_runtime_manager.h"
 #include "utils/comm_manager.h"
 #include "utils/scoped_long_running.h"
-
+#include <chrono>
 namespace mindspore {
 namespace session {
 namespace {
@@ -39,6 +39,7 @@ void UpdateOutputTensors(const VectorRef *outputs,
         auto &node = iter->second.first;
         auto &output_index = iter->second.second;
         auto address = AnfAlgo::GetMutableOutputAddr(node, output_index);
+        MS_LOG(INFO) << "zhf Update ouput node name: " << node->DebugString();
         tensor->set_device_address(address);
 
         if (AnfAlgo::IsDynamicShape(node)) {
@@ -48,11 +49,14 @@ void UpdateOutputTensors(const VectorRef *outputs,
           tensor->set_shape(int_shape);
         }
       }
+      auto start1 = std::chrono::high_resolution_clock::now();
       if (tensor->NeedSyncDeviceToHostImmediately()) {
         tensor->data_sync(false);
         tensor->set_device_address(nullptr);
         tensor->set_sync_status(kNeedSyncHostToDevice);
       }
+      auto start2 = std::chrono::high_resolution_clock::now();
+      MS_LOG(INFO) << "zhf Update ouput cost time: "  << std::chrono::duration<double, std::milli>(start2 - start1).count() << " ms.";
     }
   }
 }
@@ -104,9 +108,17 @@ void BuildGraphTask::Run() {
 
 void RunGraphTask::Run() {
   MS_EXCEPTION_IF_NULL(session_);
+  MS_LOG(INFO) << "start zhf RunGraph id:" << graph_id_;
+  auto start1 = std::chrono::high_resolution_clock::now();
   try {
     session_->RunGraphImpl(graph_id_, input_tensors_, &outputs_);
+    MS_LOG(INFO) << "zhf UpdateOutputTensors start RunGraph id:" << graph_id_;
+    auto start2 = std::chrono::high_resolution_clock::now();
     UpdateOutputTensors(&outputs_, tensor_to_node_);
+    auto end2 = std::chrono::high_resolution_clock::now();
+    MS_LOG(INFO) << "zhf UpdateOutputTensors end RunGraph id:" << graph_id_
+                 << " cost time: " << std::chrono::duration<double, std::milli>(end2 - start2).count() << " ms.";
+
   } catch (const std::exception &e) {
     MsException::GetInstance().SetException();
   }
@@ -115,6 +127,9 @@ void RunGraphTask::Run() {
   }
   NotifyOutputTensors(&outputs_);
   ExecutorManager::Instance().OnRunGraphFinished();
+  auto end1 = std::chrono::high_resolution_clock::now();
+  MS_LOG(INFO) << "end zhf RunGraph id:" << graph_id_
+               << " cost time: " << std::chrono::duration<double, std::milli>(end1 - start1).count() << " ms.";
 }
 
 void BuildOpTask::Run() {
