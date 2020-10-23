@@ -32,4 +32,40 @@ float *DequantUtil::DequantWeight(lite::Tensor *input_tensor) {
     return DequantData<int8_t>(input_tensor);
   }
 }
+
+void DequantUtil::UnPack(int8_t &packedData, std::vector<int8_t> &originData, std::queue<bool> &unpackBitData,
+                         bool last_number) {
+  size_t bitNum = 8;
+  UnPackFromint8ToOrigin(packedData, unpackBitData);
+
+  while (unpackBitData.size() > bitNum) {
+    int32_t result = 0;
+    for (int k = 0; k < bitNum; k++) {
+      bool bitTmp = unpackBitData.front();
+      result = (result << 1) + static_cast<int>(bitTmp);
+      unpackBitData.pop();
+    }
+    originData.push_back(result);
+  }
+  if (last_number) {
+    int32_t result = 0;
+    int remain_size = unpackBitData.size();
+    for (int i = 0; i < remain_size; ++i) {
+      bool bitTmp = unpackBitData.front();
+      result = (result << 1) + static_cast<int>(bitTmp);
+      unpackBitData.pop();
+    }
+    originData.push_back(result);
+  }
+}
+void DequantUtil::UnPackFromint8ToOrigin(int8_t &n, std::queue<bool> &unpackBitData) {
+  int bitCount = 0;
+  while (bitCount < 8) {
+    bool a = n % 2;
+    n = n >> 1;
+    bitCount++;
+    unpackBitData.push(a);
+  }
+}
+
 }  // namespace mindspore::kernel
