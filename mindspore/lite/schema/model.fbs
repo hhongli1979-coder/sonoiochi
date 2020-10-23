@@ -137,6 +137,7 @@ union PrimitiveType {
     ReverseSequence,
     Rank,
     Gather,
+    GatherV2,
     GatherNd,
     Fill,
     Elu,
@@ -196,6 +197,7 @@ union PrimitiveType {
     PriorBox,
     SpaceToBatchND,
     Depend,
+    ControlDepend,
     Return,
     MakeTuple,
     ToFormat,
@@ -224,7 +226,11 @@ union PrimitiveType {
     NonMaxSuppression,
     InstanceNorm,
     Identity,
-    LayerNorm,
+    UnsortedSegmentSum,
+    AssignAdd,
+    OnesLike,
+    BinaryCrossEntropyGrad,
+    BinaryCrossEntropy
 }
 
 enum QuantType: int {

@@ -73,7 +73,7 @@ Registry AdamRegistry(schema::PrimitiveType_Adam, AdamCreator);
 
 int Adam::InferShape(std::vector<lite::Tensor *> inputs, std::vector<lite::Tensor *> outputs) {
   if (10 != inputs.size()) {
-    MS_LOG(ERROR) << "Adam should have at least 8 input tensors";
+    MS_LOG(ERROR) << "Adam should have at 10 input tensors";
     return RET_ERROR;
   }
 
@@ -84,13 +84,27 @@ int Adam::InferShape(std::vector<lite::Tensor *> inputs, std::vector<lite::Tenso
     MS_LOG(ERROR) << "error input data size!";
     return RET_ERROR;
   }
-  if (!outputs.empty()) {
-    auto *out = outputs.front();
-    MS_ASSERT(out != nullptr);
-    out->set_data_type(inputs[0]->data_type());
-    out->SetFormat(inputs[0]->GetFormat());
-    out->set_shape({1});
-  }
+  // var
+  Tensor *var_tensor = inputs[0];
+  std::vector<int32_t> shape0 = var_tensor->shape();
+  Tensor *var_out_tensor = outputs[0];
+  var_out_tensor->set_data_type(var_tensor->data_type());
+  var_out_tensor->SetFormat(var_tensor->GetFormat());
+  var_out_tensor->set_shape(shape0);
+  // m
+  Tensor *m_tensor = inputs[1];
+  std::vector<int32_t> shape1 = m_tensor->shape();
+  Tensor *m_out_tensor = outputs[1];
+  m_out_tensor->set_data_type(m_tensor->data_type());
+  m_out_tensor->SetFormat(m_tensor->GetFormat());
+  m_out_tensor->set_shape(shape1);
+  // v
+  Tensor *v_tensor = inputs[0];
+  std::vector<int32_t> shape2 = v_tensor->shape();
+  Tensor *v_out_tensor = outputs[2];
+  v_out_tensor->set_data_type(v_tensor->data_type());
+  v_out_tensor->SetFormat(v_tensor->GetFormat());
+  v_out_tensor->set_shape(shape2);
 
   return RET_OK;
 }
