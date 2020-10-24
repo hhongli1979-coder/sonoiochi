@@ -13,10 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
+#include "tools/converter/legacy_optimizer/graph/infer_quant_param_pass.h"
 #include <vector>
 #include <memory>
 #include "src/common/utils.h"
-#include "tools/converter/legacy_optimizer/graph/infer_quant_param_pass.h"
 #include "tools/converter/quantizer/calc_quant_param.h"
 #include "tools/common/node_util.h"
 
