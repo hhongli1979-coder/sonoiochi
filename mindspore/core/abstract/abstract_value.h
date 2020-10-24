@@ -710,7 +710,6 @@ class AbstractSparseTensor : public AbstractUndetermined {
 
 class AbstractMonad : public AbstractBase {
  public:
-  AbstractMonad(const TypePtr &sub_type) : AbstractBase(kAnyValue, sub_type) {}
   ~AbstractMonad() override = default;
   MS_DECLARE_PARENT(AbstractMonad, AbstractBase)
 
@@ -718,12 +717,16 @@ class AbstractMonad : public AbstractBase {
   TypePtr BuildType() const override { return GetTypeTrack(); }
   AbstractBasePtr Broaden(uint8_t config) const override { return AbstractBase::Broaden(config); }
   AbstractBasePtr Join(const AbstractBasePtr &other) override = 0;
+  std::string ToString() const override { return type_name(); }
+
+ protected:
+  AbstractMonad(const ValuePtr &value, const TypePtr &type) : AbstractBase(value, type) {}
 };
 using AbstractMonadPtr = std::shared_ptr<AbstractMonad>;
 
 class AbstractUMonad : public AbstractMonad {
  public:
-  AbstractUMonad() : AbstractMonad(kUMonadType) {}
+  AbstractUMonad() : AbstractMonad(kUMonad, kUMonadType) {}
   ~AbstractUMonad() override = default;
   MS_DECLARE_PARENT(AbstractUMonad, AbstractMonad)
 
@@ -731,13 +734,12 @@ class AbstractUMonad : public AbstractMonad {
   AbstractBasePtr Join(const AbstractBasePtr &other) override;
   bool operator==(const AbstractUMonad &other) const;
   bool operator==(const AbstractBase &other) const override;
-  std::string ToString() const override;
 };
 using AbstractUMonadPtr = std::shared_ptr<AbstractUMonad>;
 
 class AbstractIOMonad : public AbstractMonad {
  public:
-  AbstractIOMonad() : AbstractMonad(kIOMonadType) {}
+  AbstractIOMonad() : AbstractMonad(kIOMonad, kIOMonadType) {}
   ~AbstractIOMonad() override = default;
   MS_DECLARE_PARENT(AbstractIOMonad, AbstractMonad)
 
@@ -745,7 +747,6 @@ class AbstractIOMonad : public AbstractMonad {
   AbstractBasePtr Join(const AbstractBasePtr &other) override;
   bool operator==(const AbstractIOMonad &other) const;
   bool operator==(const AbstractBase &other) const override;
-  std::string ToString() const override;
 };
 using AbstractIOMonadPtr = std::shared_ptr<AbstractIOMonad>;
 
