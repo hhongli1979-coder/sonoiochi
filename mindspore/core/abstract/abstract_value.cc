@@ -1226,18 +1226,7 @@ bool AbstractUMonad::operator==(const AbstractBase &other) const {
   if (&other == this) {
     return true;
   }
-  if (other.isa<AbstractUMonad>()) {
-    auto other_none = static_cast<const AbstractUMonad *>(&other);
-    return *this == *other_none;
-  } else {
-    return false;
-  }
-}
-
-std::string AbstractUMonad::ToString() const {
-  std::ostringstream buffer;
-  buffer << type_name();
-  return buffer.str();
+  return other.isa<AbstractUMonad>();
 }
 
 AbstractBasePtr AbstractIOMonad::Join(const AbstractBasePtr &other) {
@@ -1255,18 +1244,8 @@ bool AbstractIOMonad::operator==(const AbstractBase &other) const {
   if (&other == this) {
     return true;
   }
-  if (other.isa<AbstractIOMonad>()) {
-    auto other_none = static_cast<const AbstractIOMonad *>(&other);
-    return *this == *other_none;
-  } else {
-    return false;
-  }
+  return other.isa<AbstractIOMonad>();
 }
 
-std::string AbstractIOMonad::ToString() const {
-  std::ostringstream buffer;
-  buffer << type_name();
-  return buffer.str();
-}
 }  // namespace abstract
 }  // namespace mindspore
