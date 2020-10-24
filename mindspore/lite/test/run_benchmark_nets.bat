@@ -38,6 +38,7 @@ IF EXIST benchmark (
 )
 md benchmark
 SET ret_code=0
+SET errorlevel=0
 7z x -r "%TOOL_PATH%/mindspore-lite-*-converter-win-cpu.zip" -o"%BENCHMARK_BASE%"
 IF NOT %errorlevel% == 0 (
     echo "Decompression of converter tool fail!"
