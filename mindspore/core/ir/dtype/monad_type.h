@@ -26,12 +26,14 @@
 namespace mindspore {
 class MonadType : public Object {
  public:
-  MonadType(const TypeId type_id) : Object(type_id) {}
   ~MonadType() override = default;
   MS_DECLARE_PARENT(MonadType, Object)
 
   TypeId generic_type_id() const override { return kObjectTypeMonad; }
   TypePtr DeepCopy() const override = 0;
+
+ protected:
+  explicit MonadType(const TypeId type_id) : Object(type_id) {}
 };
 using MonadTypePtr = std::shared_ptr<MonadType>;
 
