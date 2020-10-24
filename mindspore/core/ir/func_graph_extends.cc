@@ -59,7 +59,7 @@ void FuncGraph::set_output(const AnfNodePtr &value, bool force_new_ret) {
   if (force_new_ret || return_ == nullptr) {
     std::vector<AnfNodePtr> params({NewValueNode(prim::kPrimReturn), value});
     FuncGraphPtr this_graph = shared_from_base<FuncGraph>();
-    return_ = this_graph->NewCNode(params);
+    return_ = this_graph->NewCNodeInOrder(params);
   } else {
     if (manager_.lock()) {
       manager_.lock()->SetEdge(return_, 1, value);
