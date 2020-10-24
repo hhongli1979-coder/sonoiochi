@@ -39,24 +39,9 @@ kernel::LiteKernel *CpuFullConnectionFp32KernelCreator(const std::vector<lite::T
                                                        const mindspore::lite::PrimitiveC *primitive) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_Concat);
-  auto *weight_tensor = inputs.at(kWeightIndex);
-  // data of second tensor of fc may be nullptr
-  auto *restore_data = weight_tensor->data_c();
-  if (!weight_tensor->GetQuantParams().empty() && restore_data != nullptr) {
-    auto *dequant_weight = kernel::DequantUtil::DequantWeight(weight_tensor);
-    if (dequant_weight == nullptr) {
-      MS_LOG(ERROR) << "dequant data is nullptr.";
-      return nullptr;
-    }
-    weight_tensor->SetData(dequant_weight);
-  }
   auto kernel = new (std::nothrow) FullconnectionCPUKernel(opParameter, inputs, outputs, ctx, primitive);
   if (!kernel) {
     MS_LOG(ERROR) << "kernel is nullptr.";
-    if (!weight_tensor->GetQuantParams().empty()) {
-      weight_tensor->FreeData();
-      weight_tensor->SetData(restore_data);
-    }
     free(opParameter);
     return nullptr;
   }
@@ -65,15 +50,7 @@ kernel::LiteKernel *CpuFullConnectionFp32KernelCreator(const std::vector<lite::T
     delete kernel;
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
                   << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
-    if (!weight_tensor->GetQuantParams().empty()) {
-      weight_tensor->FreeData();
-      weight_tensor->SetData(restore_data);
-    }
     return nullptr;
-  }
-  if (!weight_tensor->GetQuantParams().empty() && restore_data != nullptr) {
-    weight_tensor->FreeData();
-    weight_tensor->SetData(restore_data);
   }
   return kernel;
 }
