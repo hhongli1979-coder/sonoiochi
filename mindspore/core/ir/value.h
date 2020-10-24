@@ -260,7 +260,7 @@ class Monad : public Value {
   abstract::AbstractBasePtr ToAbstract() override = 0;
 
  protected:
-  Monad(TypePtr type) : Value(type) {}
+  explicit Monad(TypePtr type) : Value(type) {}
 };
 
 class UMonad : public Monad {
@@ -271,6 +271,7 @@ class UMonad : public Monad {
   std::size_t hash() const override { return tid(); }
   bool operator==(const Value &other) const override;
   abstract::AbstractBasePtr ToAbstract() override;
+  std::string ToString() const override { return "U"; }
 };
 extern const ValuePtr kUMonad;
 
@@ -282,6 +283,7 @@ class IOMonad : public Monad {
   std::size_t hash() const override { return tid(); }
   bool operator==(const Value &other) const override;
   abstract::AbstractBasePtr ToAbstract() override;
+  std::string ToString() const override { return "IO"; }
 };
 extern const ValuePtr kIOMonad;
 
