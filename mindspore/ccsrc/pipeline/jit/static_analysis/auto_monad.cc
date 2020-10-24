@@ -349,12 +349,12 @@ class AutoMonadConverter {
   ~AutoMonadConverter() = default;
 
   void Run() {
-    constexpr size_t small_size = 1;  // TODO: should be 2 if order list is good.
+    constexpr size_t simple_func_cnodes = 2;
     auto &order_list = func_graph_->order_list();
-    if (order_list.size() <= small_size) {
-      // For small function, such as:
+    if (order_list.size() <= simple_func_cnodes) {
+      // For simple functions, such as:
       //   def small_func(args):
-      //     return func(args)
+      //     return call_another_func(args)
       // UpdateState and Depend is not required, we simply add
       // state inputs to cnode if it has side effects.
       for (auto &cnode : func_graph_->order_list()) {
@@ -377,42 +377,63 @@ class AutoMonadConverter {
       // Insert Depend nodes for states.
       InsertStateDepends();
     }
-
     // // Clean up after conversion finished.
     func_graph_->ClearIsolateNodes();
     func_graph_->ClearOrderList();
   }
 
  private:
-  // Simply add state inputs for node with side effects.
+  // Only add state inputs for side effects nodes.
   void SimpleConvert(const CNodePtr &cnode, const EffectInfo &info) {
     if (info.memory) {
       auto &u = GetUniverse();
-      cnode->add_input(u);
+      AddMonadInput(cnode, u);
     }
-
-    // Convert for IO side effects.
     if (info.io) {
       auto &io = GetIoState();
-      cnode->add_input(io);
+      AddMonadInput(cnode, io);
     }
   }
 
-  // Convert single cnode.
+  // Convert single side effect cnode,
+  // from:
+  //    output = func(input)
+  // to:
+  //    output = func(input, u)
+  //    u = UpdateState(u, output)
   void Convert(const CNodePtr &cnode, const EffectInfo &info) {
     // Convert for memory side effects.
     if (info.memory) {
       auto &u = GetUniverse();
-      cnode->add_input(u);
+      AddMonadInput(cnode, u);
       u_ = UpdateState(u, cnode);
     }
-
-    // Convert for IO side effects.
+    // Convert for IO side e)ffects.
     if (info.io) {
       auto &io = GetIoState();
-      cnode->add_input(io);
+      AddMonadInput(cnode, io);
       io_ = UpdateState(io, cnode);
     }
+  }
+
+  // Add or replace monad input.
+  void AddMonadInput(const CNodePtr &cnode, const AnfNodePtr &monad) {
+    constexpr size_t max_monad_inputs = 2;
+    auto monad_abs = monad->abstract();
+    auto &inputs = cnode->inputs();
+    int last = static_cast<int>(inputs.size()) - 1;
+    int stop = last - max_monad_inputs;
+    // Search monad in inputs, replace it if found.
+    for (int i = last; i > 0 && i > stop; --i) {
+      size_t index = static_cast<size_t>(i);
+      auto input_abs = inputs[index]->abstract();
+      if (input_abs && *input_abs == *monad_abs) {
+        cnode->set_input(index, monad);
+        return;
+      }
+    }
+    // If monad not found in inputs, add a monad input.
+    cnode->add_input(monad);
   }
 
   void InsertLoads(const CNodePtr &cnode) {
@@ -516,7 +537,7 @@ class AutoMonadConverter {
 
   // Current IO state node, null if no IO side effects.
   AnfNodePtr io_;
-};
+};  // class AutoMonadConverter
 
 }  // namespace
 
