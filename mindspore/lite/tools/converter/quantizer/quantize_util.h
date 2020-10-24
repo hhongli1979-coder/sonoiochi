@@ -34,6 +34,7 @@
 #include "base/base.h"
 #include "ir/primitive.h"
 #include "abstract/dshape.h"
+#include "tools/converter/quantizer/general_bitpacking.h"
 
 namespace mindspore {
 namespace lite {
@@ -279,6 +280,25 @@ STATUS QuantFilter(ParamValueLitePtr weight, std::shared_ptr<PrimitiveC> primiti
     }
     weight->set_tensor_size(elem_count * sizeof(T));
   }
+
+  schema::QuantParamT quant_param;
+  if (bitNum > 0 && bitNum <= 8) {
+    std::vector<uint8_t> packData;
+    BitPack bitPack(bitNum);
+    std::vector<int8_t> data;
+    for (size_t i = 0; i < quant_datas.size(); ++i) {
+      data.emplace_back((static_cast<int8_t>(quant_datas[i])));
+    }
+    bitPack.BitPacking(data, packData);
+    auto ret = memcpy_s(raw_datas, weight->tensor_size(), packData.data(), packData.size());
+    if (ret != EOK) {
+      MS_LOG(ERROR) << "PostBitPack memcpy_s qDatas_packed failed";
+      return RET_ERROR;
+    }
+    weight->set_tensor_size(packData.size() * sizeof(uint8_t));
+    quant_param.numBits = bitNum;
+  }
+
   if (quant_params.empty()) {
     MS_LOG(ERROR) << "quant_params empty";
     return RET_ERROR;
@@ -286,8 +306,6 @@ STATUS QuantFilter(ParamValueLitePtr weight, std::shared_ptr<PrimitiveC> primiti
   primitive_c->SetInputQuantParam(WEIGHT_INDEX, quant_params);
   return RET_OK;
 }
-
-STATUS PostBitPack(float *weights, size_t shapeSize, size_t bitNum = UINT8_QUANTIZATION);
 
 schema::PrimitiveType NodePrimitiveType(CNodePtr cnode);
 }  // namespace quant

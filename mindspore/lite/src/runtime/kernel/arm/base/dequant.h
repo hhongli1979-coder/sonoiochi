@@ -18,6 +18,7 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_BASE_DEQUANT_H_
 
 #include <vector>
+#include <queue>
 #include "src/lite_kernel.h"
 #include "src/common/utils.h"
 #include "src/tensor.h"
@@ -26,6 +27,7 @@ namespace mindspore::kernel {
 class DequantUtil {
  public:
   static float *DequantWeight(lite::Tensor *input_tensor);
+  void *UnPackToInt8(const schema::Tensor *input_tensor, std::vector<int8_t> *weight_unpack_data);
 
   template <typename T>
   static float *DequantData(lite::Tensor *input_tensor) {
@@ -34,6 +36,7 @@ class DequantUtil {
       MS_LOG(ERROR) << "Get quant tensor failed.";
       return nullptr;
     }
+
     auto *dequant_datas = static_cast<float *>(malloc(input_tensor->ElementsNum() * sizeof(float)));
     if (dequant_datas == nullptr) {
       MS_LOG(ERROR) << "Malloc failed.";
@@ -98,6 +101,10 @@ class DequantUtil {
     }
     return dequant_datas;
   }
+
+ private:
+  int8_t UnPackUtil(int originBit, const uint8_t &packedData, std::queue<bool> *unpackBitData, bool isLast);
+  void UnPackFromUint8ToOrigin(const uint8_t &packedData, std::queue<bool> *unpackBitData);
 };
 }  // namespace mindspore::kernel
 
