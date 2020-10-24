@@ -291,7 +291,15 @@ AnfNodePtr FuncGraphSpecializer::BuildReplacedNode(const AnfNodeConfigPtr &conf)
     MS_EXCEPTION_IF_NULL(new_conf);
     MS_LOG(DEBUG) << "Replaced conf: graph(" << conf->node()->func_graph()->ToString() << ", node("
                   << conf->node()->DebugString() << ")";
-    (void)ReplicateDisconnectedNode(new_conf->node());
+    auto new_node = ReplicateDisconnectedNode(new_conf->node());
+    if (new_node && new_node->isa<CNode>()) {
+      // Maintain order list, replace old cnode with the replicated one,
+      // The old cnode was cloned from the original node in anfnode_config_map.
+      auto iter = repl_node_->find(conf_iter->first->node());
+      if (iter != repl_node_->end()) {
+        new_node->func_graph()->ReplaceInOrder(iter->second, new_node);
+      }
+    }
     conf_iter = engine_->anfnode_config_map().find(new_conf);
   }
   todo_.push_back(new_conf->node());
@@ -513,7 +521,7 @@ void FuncGraphSpecializer::ProcessCNode(const CNodePtr &new_node) {
   std::vector<AnfNodePtr> args(new_inputs.begin() + 1, new_inputs.end());
   // CNode(CNode(Partial, f, arg1), arg2, ...) --> CNode(f, arg1, arg2, ...)
   while (IsPrimitiveCNode(func, prim::kPrimPartial)) {
-    std::vector<AnfNodePtr> inputs = func->cast<CNodePtr>()->inputs();
+    auto &inputs = func->cast<CNodePtr>()->inputs();
     // First element is partial, second is func so arg is start from 2
     (void)args.insert(args.begin(), inputs.begin() + 2, inputs.end());
     func = inputs[1];

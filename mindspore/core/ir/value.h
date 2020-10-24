@@ -273,6 +273,7 @@ class UMonad : public Monad {
   abstract::AbstractBasePtr ToAbstract() override;
   std::string ToString() const override { return "U"; }
 };
+using UMonadPtr = std::shared_ptr<UMonad>;
 extern const ValuePtr kUMonad;
 
 class IOMonad : public Monad {
@@ -285,6 +286,7 @@ class IOMonad : public Monad {
   abstract::AbstractBasePtr ToAbstract() override;
   std::string ToString() const override { return "IO"; }
 };
+using IOMonadPtr = std::shared_ptr<IOMonad>;
 extern const ValuePtr kIOMonad;
 
 template <>
