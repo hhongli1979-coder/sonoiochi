@@ -349,18 +349,34 @@ class AutoMonadConverter {
   ~AutoMonadConverter() = default;
 
   void Run() {
-    // Check all cnodes from order list, if cnode has side effects,
-    // convert it to monad form.
-    for (auto &cnode : func_graph_->order_list()) {
-      auto effect_info = GetEffectInfo(cnode);
-      InsertLoads(cnode);
-      if (effect_info.io || effect_info.memory) {
-        Convert(cnode, effect_info);
+    constexpr size_t small_size = 1;  // TODO: should be 2 if order list is good.
+    auto &order_list = func_graph_->order_list();
+    if (order_list.size() <= small_size) {
+      // For small function, such as:
+      //   def small_func(args):
+      //     return func(args)
+      // UpdateState and Depend is not required, we simply add
+      // state inputs to cnode if it has side effects.
+      for (auto &cnode : func_graph_->order_list()) {
+        auto effect_info = GetEffectInfo(cnode);
+        InsertLoads(cnode);
+        if (effect_info.io || effect_info.memory) {
+          SimpleConvert(cnode, effect_info);
+        }
       }
+    } else {
+      // Check all cnodes from order list, if cnode has side effects,
+      // convert it to monad form.
+      for (auto &cnode : func_graph_->order_list()) {
+        auto effect_info = GetEffectInfo(cnode);
+        InsertLoads(cnode);
+        if (effect_info.io || effect_info.memory) {
+          Convert(cnode, effect_info);
+        }
+      }
+      // Insert Depend nodes for states.
+      InsertStateDepends();
     }
-
-    // Insert Depend nodes for states.
-    InsertStateDepends();
 
     // // Clean up after conversion finished.
     func_graph_->ClearIsolateNodes();
@@ -368,6 +384,20 @@ class AutoMonadConverter {
   }
 
  private:
+  // Simply add state inputs for node with side effects.
+  void SimpleConvert(const CNodePtr &cnode, const EffectInfo &info) {
+    if (info.memory) {
+      auto &u = GetUniverse();
+      cnode->add_input(u);
+    }
+
+    // Convert for IO side effects.
+    if (info.io) {
+      auto &io = GetIoState();
+      cnode->add_input(io);
+    }
+  }
+
   // Convert single cnode.
   void Convert(const CNodePtr &cnode, const EffectInfo &info) {
     // Convert for memory side effects.
