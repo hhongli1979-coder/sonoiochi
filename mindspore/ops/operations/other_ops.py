@@ -17,7 +17,7 @@
 import functools
 from .. import signature as sig
 from ..._checkparam import Validator as validator, Rel
-from ...common import dtype as mstype
+from ...common import dtype as mstype, monad
 from ..primitive import Primitive, PrimitiveWithCheck, PrimitiveWithInfer, prim_attr_register
 
 
@@ -59,7 +59,7 @@ class Assign(PrimitiveWithCheck):
     __mindspore_signature__ = (
         sig.make_sig('variable', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
         sig.make_sig('value', dtype=sig.sig_dtype.T),
-        sig.make_sig('u', default=None, dtype=sig.sig_dtype.T1)
+        sig.make_sig('u', default=monad.U, dtype=sig.sig_dtype.T1)
     )
 
     @prim_attr_register
