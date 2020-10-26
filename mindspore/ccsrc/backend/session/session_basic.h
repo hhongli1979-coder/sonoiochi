@@ -46,6 +46,8 @@ using AnyList = std::vector<Any>;
 using AnyListPtr = std::shared_ptr<AnyList>;
 
 struct OpRunInfo {
+  OpRunInfo(const std::string &op_name_in, const PrimitivePtr &primitive_in, const AbstractBasePtr &abstract_in, const ValuePtr &value_in)
+    : op_name(op_name_in), primitive(primitive_in), abstract(abstract_in), value(value_in) {}
   std::string op_name;
   PrimitivePtr primitive;
   AbstractBasePtr abstract;
@@ -72,9 +74,11 @@ class SessionBasic : public std::enable_shared_from_this<SessionBasic> {
   void BuildGraph(GraphId graphId);
   void RunGraph(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs, VectorRef *outputs);
   void RunGraphAsync(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs, VectorRef *outputs);
-  void BuildOp(OpRunInfo *, const GraphInfo &, const std::vector<tensor::TensorPtr> &input_tensors,
+  void BuildOp(const OpRunInfoPtr &, const GraphInfo &, const std::vector<tensor::TensorPtr> &input_tensors,
                const std::vector<int> &tensors_mask);
-  void RunOp(OpRunInfo *, const GraphInfo &, const std::vector<tensor::TensorPtr> &input_tensors, VectorRef *outputs);
+  void RunOp(const OpRunInfoPtr &, const GraphInfo &, const std::vector<tensor::TensorPtr> &input_tensors, const VectorRefPtr& outputs);
+  void RunOpMemoryAlloc(const OpRunInfoPtr &, const GraphInfo &, const std::vector<tensor::TensorPtr> &input_tensors);
+  void RunOpPrepare(const OpRunInfoPtr &, const GraphInfo &, const std::vector<tensor::TensorPtr> &input_tensors, const VectorRefPtr& outputs);
 
   virtual void RegisterSummaryCallBackFunc(const CallBackFunc &callback);
 
@@ -100,6 +104,21 @@ class SessionBasic : public std::enable_shared_from_this<SessionBasic> {
   virtual void GetModelInputsInfo(uint32_t graph_id, std::vector<tensor::TensorPtr> *inputs) const {}
   std::vector<tensor::TensorPtr> GetNeedLockInputTensors(const GraphId &graph_id,
                                                          const std::vector<tensor::TensorPtr> &inputs);
+  void UpdateOutputsImpl(const std::shared_ptr<KernelGraph> &kernel_graph, VectorRef *const outputs,
+                     const std::vector<tensor::TensorPtr> &input_tensors) const;
+  void UpdateOutputsTensorAddr(const std::shared_ptr<KernelGraph> &kernel_graph, const VectorRefPtr &outputs,
+                         const std::vector<tensor::TensorPtr> &input_tensors) const;
+  void RunOpCreateOutputs(const std::shared_ptr<KernelGraph> &kernel_graph, const VectorRefPtr& outputs,
+                         const std::vector<tensor::TensorPtr> &input_tensors) const;
+  virtual void RunOpMemoryAllocImpl(const OpRunInfoPtr &run_op_info, const std::vector<tensor::TensorPtr> &input_tensors,
+                                    KernelGraph *kernel_graph) const {}
+  std::shared_ptr<KernelGraph> GetRunOpGraph(GraphInfo graph_info) {
+    auto iter = run_op_graphs_.find(graph_info);
+    if (iter == run_op_graphs_.end()) {
+      MS_LOG(EXCEPTION) << "graph_info not found:" << graph_info;
+    }
+    return iter->second;
+  }
 #ifdef ENABLE_DEBUGGER
   // set debugger
   void SetDebugger() {
@@ -109,6 +128,7 @@ class SessionBasic : public std::enable_shared_from_this<SessionBasic> {
     debugger_->Init(device_id_, ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET));
   }
 #endif
+
 
  private:
   CNodePtr CreateSwitchInput(const AnfNodePtr &node_input, KernelGraph *graph);
@@ -139,10 +159,10 @@ class SessionBasic : public std::enable_shared_from_this<SessionBasic> {
   virtual void BuildGraphImpl(GraphId) {}
   virtual void RunGraphImpl(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs,
                             VectorRef *outputs) = 0;
-  virtual void BuildOpImpl(const OpRunInfo &op_run_info, const GraphInfo &graph_info,
+  virtual void BuildOpImpl(const OpRunInfoPtr &op_run_info, const GraphInfo &graph_info,
                            const std::vector<tensor::TensorPtr> &input_tensors, const std::vector<int> &tensors_mask) {}
-  virtual void RunOpImpl(const OpRunInfo &op_run_info, const GraphInfo &graph_info,
-                         const std::vector<tensor::TensorPtr> &input_tensors, VectorRef *outputs) {}
+  virtual void RunOpImpl(const OpRunInfoPtr &op_run_info, const GraphInfo &graph_info,
+                         const std::vector<tensor::TensorPtr> &input_tensors, const VectorRefPtr &outputs) {}
   void RunInfer(NotNull<FuncGraphPtr> func_graph, const std::vector<tensor::TensorPtr> &inputs);
   // Get graph by graph id ,if not exist return null ptr
   KernelGraphPtr GetGraph(GraphId graph_id) const;
@@ -151,15 +171,13 @@ class SessionBasic : public std::enable_shared_from_this<SessionBasic> {
 
   virtual void LoadInputData(const std::shared_ptr<KernelGraph> &kernel_graph,
                              const std::vector<tensor::TensorPtr> &inputs_const) const;
-  void UpdateOutputs(const std::shared_ptr<KernelGraph> &kernel_graph, VectorRef *const outputs,
-                     const std::vector<tensor::TensorPtr> &input_tensors) const;
   void Reorder(std::vector<CNodePtr> *node_list);
   void Summary(KernelGraph *graph);
   // create graph output for RunOp
   void CreateOutputNode(const CNodePtr &cnode, const std::shared_ptr<KernelGraph> &graph);
   CNodePtr ConstructOutput(const AnfNodePtrList &outputs, const std::shared_ptr<KernelGraph> &graph);
   // create a single run op graph
-  std::shared_ptr<KernelGraph> ConstructSingleOpGraph(const OpRunInfo &op_run_info,
+  std::shared_ptr<KernelGraph> ConstructSingleOpGraph(const OpRunInfoPtr &op_run_info,
                                                       const std::vector<tensor::TensorPtr> &input_tensors,
                                                       const std::vector<int> &tensors_mask);
   // create a new kernel graph and update the graph sum

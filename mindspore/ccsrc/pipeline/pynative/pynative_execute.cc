@@ -671,13 +671,15 @@ py::object RunOpInMs(const OpExecInfoPtr &op_exec_info, PynativeStatusCode *stat
   ConstructInputTensor(op_exec_info, &tensors_mask, &input_tensors);
   // get graph info for checking it whether existing in the cache
   std::string graph_info = GetSingleOpGraphInfo(op_exec_info, input_tensors);
-  session::OpRunInfo op_run_info = {op_exec_info->op_name, op_exec_info->py_primitive, op_exec_info->abstract,
-                                    op_exec_info->value};
-  session->BuildOp(&op_run_info, graph_info, input_tensors, tensors_mask);
+  auto op_run_info = std::make_shared<session::OpRunInfo>(op_exec_info->op_name, op_exec_info->py_primitive, op_exec_info->abstract,
+                                    op_exec_info->value);
+  session->BuildOp(op_run_info, graph_info, input_tensors, tensors_mask);
   EraseValueNodeTensor(tensors_mask, &input_tensors);
-  VectorRef outputs;
-  session->RunOp(&op_run_info, graph_info, input_tensors, &outputs);
-  auto result = BaseRefToPyData(outputs);
+  VectorRefPtr outputs = std::make_shared<VectorRef>();
+  // session->RunOpMemoryAlloc(op_run_info, graph_info, input_tensors);
+  session->RunOpPrepare(op_run_info, graph_info, input_tensors, outputs);
+  session->RunOp(op_run_info, graph_info, input_tensors, outputs);
+  auto result = BaseRefToPyData(*outputs, false);
   ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, false);
   *status = PYNATIVE_SUCCESS;
   MS_LOG(INFO) << "End run op[" << op_exec_info->op_name << "] with backend policy ms";

@@ -30,8 +30,8 @@ namespace py = pybind11;
 
 namespace mindspore {
 py::object AnyToPyData(const Any &value);
-py::object BaseRefToPyData(const BaseRef &value);
-py::object ValuePtrToPyData(const ValuePtr &value);
+py::object BaseRefToPyData(const BaseRef &value, bool need_wait = true);
+py::object ValuePtrToPyData(const ValuePtr &value, bool need_wait = true);
 
 bool IsGraphOutputValueNodeOrParameter(const AnfNodePtr &output, const py::tuple &args,
                                        const std::shared_ptr<py::object> &ret_val);

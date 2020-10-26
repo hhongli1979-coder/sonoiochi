@@ -45,7 +45,9 @@ enum TaskType {
   kRunGraph,
   kRunOp,
   kCreateCommGroup,
-  kDestroyCommGroup
+  kDestroyCommGroup,
+  kRunOpMalloc,
+  kRunOpUpdateOutput
 };
 
 class Task {
@@ -103,7 +105,7 @@ class BuildOpTask : public Task {
   BuildOpTask() { type_ = kBuildOp; }
   ~BuildOpTask() override = default;
   void Run() override;
-  OpRunInfo *op_run_info_{nullptr};
+  OpRunInfoPtr op_run_info_{nullptr};
   GraphInfo graph_info_;
   std::vector<tensor::TensorPtr> input_tensors_;
   std::vector<int> tensors_mask_;
@@ -114,10 +116,32 @@ class RunOpTask : public Task {
   RunOpTask() { type_ = kRunOp; }
   ~RunOpTask() override = default;
   void Run() override;
-  OpRunInfo *op_run_info_{nullptr};
+  OpRunInfoPtr op_run_info_{nullptr};
+  GraphInfo graph_info_;
+  std::vector<tensor::TensorPtr> input_tensors_;
+  VectorRefPtr outputs_;
+};
+
+class RunOpMallocTask : public Task {
+ public:
+  RunOpMallocTask() { type_ = kRunOpMalloc; }
+  ~RunOpMallocTask() override = default;
+  void Run() override;
+  OpRunInfoPtr op_run_info_{nullptr};
   GraphInfo graph_info_;
   std::vector<tensor::TensorPtr> input_tensors_;
   VectorRef outputs_;
+};
+
+class RunOpPrepareTask : public Task {
+ public:
+  RunOpPrepareTask() { type_ = kRunOpUpdateOutput; }
+  ~RunOpPrepareTask() override = default;
+  void Run() override;
+  OpRunInfoPtr op_run_info_{nullptr};
+  GraphInfo graph_info_;
+  std::vector<tensor::TensorPtr> input_tensors_;
+  VectorRefPtr outputs_;
 };
 
 class CreateCommGroupTask : public Task {
@@ -158,16 +182,22 @@ class Executor {
                 VectorRef *outputs);
   void RunGraphAsync(const SessionPtr &session, const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs,
                      VectorRef *outputs);
-  void BuildOp(const SessionPtr &session, OpRunInfo *op_run_info, const GraphInfo &graph_info,
+  void BuildOp(const SessionPtr &session, const OpRunInfoPtr &op_run_info, const GraphInfo &graph_info,
                const std::vector<tensor::TensorPtr> &input_tensors, const std::vector<int> &tensors_mask);
-  void RunOp(const SessionPtr &session, OpRunInfo *op_run_info, const GraphInfo &graph_info,
-             const std::vector<tensor::TensorPtr> &input_tensors, VectorRef *outputs);
+  void RunOp(const SessionPtr &session, const OpRunInfoPtr &op_run_info, const GraphInfo &graph_info,
+             const std::vector<tensor::TensorPtr> &input_tensors, const VectorRefPtr& outputs);
+
+  void RunOpMemoryAlloc(const SessionPtr &session, const OpRunInfoPtr &op_run_info, const GraphInfo &graph_info,
+                        const std::vector<tensor::TensorPtr> &input_tensors);
+  void RunOpPrepare(const SessionPtr &session, const OpRunInfoPtr &op_run_info, const GraphInfo &graph_info,
+             const std::vector<tensor::TensorPtr> &input_tensors, const VectorRefPtr& outputs);
   void OnRunGraphFinished();
   bool CreateCommGroup(const std::string &group_name, std::vector<uint32_t> ranks);
   bool DestroyCommGroup(const std::string &group_name);
 
  private:
   void SyncRunTask(const std::shared_ptr<Task> &task);
+  void AsyncRunTask(const std::shared_ptr<Task> &task);
   void UpdateOutputTensors(VectorRef *outputs,
                            const std::map<tensor::TensorPtr, session::KernelWithIndex> &tensor_to_node);
   std::vector<std::shared_ptr<RunGraphTask>> GetNewReadyTasks();

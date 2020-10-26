@@ -37,11 +37,11 @@ namespace mindspore {
 py::object BuiltinsToPyData(const Any &value);
 py::object BuiltinsToPyData(const BaseRef &value);
 py::object VectorToPyData(const Any &value);
-py::object VectorRefToPyData(const VectorRef &value);
+py::object VectorRefToPyData(const VectorRef &value, bool need_wait = true);
 
-py::object TensorToPyData(const tensor::TensorPtr &tensor) {
+py::object TensorToPyData(const tensor::TensorPtr &tensor, bool need_wait = true) {
   MS_EXCEPTION_IF_NULL(tensor);
-  if (tensor->NeedWait()) {
+  if (tensor->NeedWait() && need_wait) {
     py::gil_scoped_release release;
     tensor->Wait();
   }
@@ -50,7 +50,7 @@ py::object TensorToPyData(const tensor::TensorPtr &tensor) {
   return v[0];
 }
 
-py::object ValuePtrToPyData(const ValuePtr &value) {
+py::object ValuePtrToPyData(const ValuePtr &value, bool need_wait) {
   if (value == nullptr) {
     MS_LOG(EXCEPTION) << "value is null";
   }
@@ -106,7 +106,7 @@ py::object ValuePtrToPyData(const ValuePtr &value) {
   } else if (value->isa<tensor::Tensor>()) {
     MS_LOG(DEBUG) << "tensor";
     auto tensor_ptr = value->cast<tensor::TensorPtr>();
-    ret = TensorToPyData(tensor_ptr);
+    ret = TensorToPyData(tensor_ptr, need_wait);
   } else if (value->isa<tensor::MetaTensor>()) {
     MS_LOG(DEBUG) << "MetaTensor";
     py::tuple v(1);
@@ -208,7 +208,7 @@ py::object AnyToPyData(const Any &value) {
   return ret;
 }
 
-py::object BaseRefToPyData(const BaseRef &value) {
+py::object BaseRefToPyData(const BaseRef &value, bool need_wait) {
   py::object ret;
   MS_LOG(DEBUG) << "BaseRefToPyData " << value.ToString();
   if (utils::isa<int>(value) || utils::isa<float>(value) || utils::isa<double>(value) || utils::isa<bool>(value)) {
@@ -216,18 +216,18 @@ py::object BaseRefToPyData(const BaseRef &value) {
   } else if (utils::isa<ValuePtr>(value)) {
     MS_LOG(DEBUG) << "ValuePtr";
     ValuePtr v = utils::cast<ValuePtr>(value);
-    ret = ValuePtrToPyData(v);
+    ret = ValuePtrToPyData(v, need_wait);
   } else if (utils::isa<tensor::TensorPtr>(value)) {
     MS_LOG(DEBUG) << "tensor";
     auto tensor_ptr = utils::cast<tensor::TensorPtr>(value);
-    ret = TensorToPyData(tensor_ptr);
+    ret = TensorToPyData(tensor_ptr, need_wait);
   } else if (utils::isa<PyObjectRef>(value)) {
     MS_LOG(DEBUG) << "py obj";
     PyObjectRef py_ref = utils::cast<PyObjectRef>(value);
     ret = py_ref.object_;
   } else if (utils::isa<VectorRef>(value)) {
     auto vec_ref = utils::cast<VectorRef>(value);
-    ret = VectorRefToPyData(vec_ref);
+    ret = VectorRefToPyData(vec_ref, need_wait);
   } else if (utils::isa<TypePtr>(value)) {
     py::tuple v(1);
     v[0] = utils::cast<TypePtr>(value);
@@ -303,13 +303,13 @@ py::object VectorToPyData(const Any &value) {
   return ret;
 }
 
-py::object VectorRefToPyData(const VectorRef &value_list) {
+py::object VectorRefToPyData(const VectorRef &value_list, bool need_wait) {
   py::object ret;
   MS_LOG(DEBUG) << "vector_ref";
   size_t value_size = value_list.size();
   auto ref_tuple = py::tuple(value_size);
   for (size_t i = 0; i < value_size; i++) {
-    ref_tuple[i] = BaseRefToPyData(value_list[i]);
+    ref_tuple[i] = BaseRefToPyData(value_list[i], need_wait);
   }
   ret = ref_tuple;
   return ret;
