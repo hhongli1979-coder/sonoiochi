@@ -26,7 +26,7 @@
 
 namespace mindspore {
 namespace dataset {
-namespace api {
+namespace ir {
 
 class BuildVocabNode : public Dataset {
  public:
@@ -55,7 +55,7 @@ class BuildVocabNode : public Dataset {
   bool special_first_;
 };
 
-}  // namespace api
+}  // namespace ir
 }  // namespace dataset
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_MINDDATA_DATASET_ENGINE_IR_DATASETOPS_BUILD_VOCAB_NODE_H_

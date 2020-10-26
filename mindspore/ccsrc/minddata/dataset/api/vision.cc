@@ -49,7 +49,7 @@
 
 namespace mindspore {
 namespace dataset {
-namespace api {
+namespace ir {
 
 // Transform operations for computer vision.
 namespace vision {
@@ -1463,6 +1463,6 @@ std::shared_ptr<TensorOp> UniformAugOperation::Build() {
 }
 
 }  // namespace vision
-}  // namespace api
+}  // namespace ir
 }  // namespace dataset
 }  // namespace mindspore

@@ -29,7 +29,7 @@
 
 namespace mindspore {
 namespace dataset {
-namespace api {
+namespace ir {
 
 // Transform operations for text
 namespace text {
@@ -66,7 +66,7 @@ class LookupOperation : public TensorOperation {
   DataType data_type_;
 };
 }  // namespace text
-}  // namespace api
+}  // namespace ir
 }  // namespace dataset
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_MINDDATA_DATASET_INCLUDE_TEXT_H_

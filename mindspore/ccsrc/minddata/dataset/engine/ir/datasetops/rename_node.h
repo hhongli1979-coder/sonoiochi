@@ -26,7 +26,7 @@
 namespace mindspore {
 namespace dataset {
 
-namespace api {
+namespace ir {
 
 class RenameNode : public Dataset {
  public:
@@ -50,7 +50,7 @@ class RenameNode : public Dataset {
   std::vector<std::string> output_columns_;
 };
 
-}  // namespace api
+}  // namespace ir
 }  // namespace dataset
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_MINDDATA_DATASET_ENGINE_IR_DATASETOPS_RENAME_NODE_H_

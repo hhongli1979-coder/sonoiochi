@@ -26,7 +26,7 @@
 #include "minddata/dataset/util/status.h"
 namespace mindspore {
 namespace dataset {
-namespace api {
+namespace ir {
 // Constructor for CelebANode
 CelebANode::CelebANode(const std::string &dataset_dir, const std::string &usage,
                        const std::shared_ptr<SamplerObj> &sampler, const bool &decode,
@@ -76,6 +76,6 @@ Status CelebANode::GetShardId(int32_t *shard_id) {
   return Status::OK();
 }
 
-}  // namespace api
+}  // namespace ir
 }  // namespace dataset
 }  // namespace mindspore

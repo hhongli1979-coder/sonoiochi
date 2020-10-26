@@ -25,7 +25,7 @@
 
 namespace mindspore {
 namespace dataset {
-namespace api {
+namespace ir {
 class MapNode : public Dataset {
  public:
   /// \brief Constructor
@@ -51,7 +51,7 @@ class MapNode : public Dataset {
   std::vector<std::string> project_columns_;
 };
 
-}  // namespace api
+}  // namespace ir
 }  // namespace dataset
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_MINDDATA_DATASET_ENGINE_IR_DATASETOPS_MAP_NODE_H_

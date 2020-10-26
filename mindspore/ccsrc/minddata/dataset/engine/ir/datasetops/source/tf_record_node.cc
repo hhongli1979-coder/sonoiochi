@@ -28,7 +28,7 @@
 #include "minddata/dataset/util/status.h"
 namespace mindspore {
 namespace dataset {
-namespace api {
+namespace ir {
 // Validator for TFRecordNode
 Status TFRecordNode::ValidateParams() { return Status::OK(); }
 
@@ -87,6 +87,6 @@ Status TFRecordNode::GetShardId(int32_t *shard_id) {
   return Status::OK();
 }
 
-}  // namespace api
+}  // namespace ir
 }  // namespace dataset
 }  // namespace mindspore

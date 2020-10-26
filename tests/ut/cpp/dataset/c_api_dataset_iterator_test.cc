@@ -33,7 +33,7 @@
 #include "minddata/dataset/engine/ir/datasetops/source/mnist_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/voc_node.h"
 
-using namespace mindspore::dataset::api;
+using namespace mindspore::dataset::ir;
 using mindspore::dataset::Tensor;
 using mindspore::dataset::TensorShape;
 

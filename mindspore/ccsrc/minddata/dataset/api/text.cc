@@ -19,7 +19,7 @@
 
 namespace mindspore {
 namespace dataset {
-namespace api {
+namespace ir {
 
 // Transform operations for text.
 namespace text {
@@ -71,6 +71,6 @@ std::shared_ptr<TensorOp> LookupOperation::Build() {
 }
 
 }  // namespace text
-}  // namespace api
+}  // namespace ir
 }  // namespace dataset
 }  // namespace mindspore

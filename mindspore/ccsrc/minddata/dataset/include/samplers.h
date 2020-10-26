@@ -31,7 +31,7 @@ namespace dataset {
 // Internal Sampler class forward declaration
 class Sampler;
 
-namespace api {
+namespace ir {
 
 class SamplerObj : public std::enable_shared_from_this<SamplerObj> {
  public:
@@ -245,7 +245,7 @@ class WeightedRandomSamplerObj : public SamplerObj {
   int64_t num_samples_;
   bool replacement_;
 };
-}  // namespace api
+}  // namespace ir
 }  // namespace dataset
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_MINDDATA_DATASET_INCLUDE_SAMPLERS_H_

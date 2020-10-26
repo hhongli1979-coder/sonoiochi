@@ -28,7 +28,7 @@
 namespace mindspore {
 namespace dataset {
 
-namespace api {
+namespace ir {
 
 class ShuffleNode : public Dataset {
  public:
@@ -46,7 +46,7 @@ class ShuffleNode : public Dataset {
   bool reset_every_epoch_;
 };
 
-}  // namespace api
+}  // namespace ir
 }  // namespace dataset
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_MINDDATA_DATASET_ENGINE_IR_DATASETOPS_SHUFFLE_NODE_H_

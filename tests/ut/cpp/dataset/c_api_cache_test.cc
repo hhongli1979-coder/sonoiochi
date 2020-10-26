@@ -28,7 +28,7 @@
 #include "minddata/dataset/engine/ir/datasetops/source/voc_node.h"
 
 using namespace mindspore::dataset;
-using namespace mindspore::dataset::api;
+using namespace mindspore::dataset::ir;
 
 // Helper function to get the session id from SESSION_ID env variable
 Status GetSessionFromEnv(session_id_type *session_id);

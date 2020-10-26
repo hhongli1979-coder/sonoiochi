@@ -25,7 +25,7 @@
 
 namespace mindspore {
 namespace dataset {
-namespace api {
+namespace ir {
 
 // Transform operations for performing computer vision.
 namespace vision {
@@ -736,7 +736,7 @@ class UniformAugOperation : public TensorOperation {
   int32_t num_ops_;
 };
 }  // namespace vision
-}  // namespace api
+}  // namespace ir
 }  // namespace dataset
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_MINDDATA_DATASET_INCLUDE_VISION_H_

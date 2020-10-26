@@ -25,7 +25,7 @@
 
 namespace mindspore {
 namespace dataset {
-namespace api {
+namespace ir {
 /// \class TextFileNode
 /// \brief A Dataset derived class to represent TextFile dataset
 class TextFileNode : public Dataset {
@@ -57,7 +57,7 @@ class TextFileNode : public Dataset {
   ShuffleMode shuffle_;
 };
 
-}  // namespace api
+}  // namespace ir
 }  // namespace dataset
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_MINDDATA_DATASET_ENGINE_IR_DATASETOPS_SOURCE_TEXT_FILE_NODE_H_

@@ -26,7 +26,7 @@
 namespace mindspore {
 namespace dataset {
 
-namespace api {
+namespace ir {
 class SkipNode : public Dataset {
  public:
   /// \brief Constructor
@@ -46,7 +46,7 @@ class SkipNode : public Dataset {
  private:
   int32_t skip_count_;
 };
-}  // namespace api
+}  // namespace ir
 }  // namespace dataset
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_MINDDATA_DATASET_ENGINE_IR_DATASETOPS_SKIP_NODE_H_

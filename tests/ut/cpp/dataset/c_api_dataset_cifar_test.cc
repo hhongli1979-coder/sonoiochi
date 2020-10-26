@@ -32,7 +32,7 @@
 #include "minddata/dataset/engine/ir/datasetops/source/cifar100_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/cifar10_node.h"
 
-using namespace mindspore::dataset::api;
+using namespace mindspore::dataset::ir;
 using mindspore::dataset::Tensor;
 using mindspore::dataset::DataType;
 using mindspore::dataset::TensorShape;

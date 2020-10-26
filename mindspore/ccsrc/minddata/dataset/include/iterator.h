@@ -35,7 +35,7 @@ class Tensor;
 
 class RuntimeContext;
 class IteratorConsumer;
-namespace api {
+namespace ir {
 
 class Dataset;
 
@@ -117,7 +117,7 @@ class Iterator {
   std::unique_ptr<RuntimeContext> runtime_context;
   IteratorConsumer *consumer_;
 };
-}  // namespace api
+}  // namespace ir
 }  // namespace dataset
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_MINDDATA_DATASET_INCLUDE_ITERATOR_H_

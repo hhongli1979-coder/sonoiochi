@@ -37,7 +37,7 @@
 // IR leaf nodes
 #include "minddata/dataset/engine/ir/datasetops/source/text_file_node.h"
 
-using namespace mindspore::dataset::api;
+using namespace mindspore::dataset::ir;
 using mindspore::dataset::DataType;
 using mindspore::dataset::ShuffleMode;
 using mindspore::dataset::Status;

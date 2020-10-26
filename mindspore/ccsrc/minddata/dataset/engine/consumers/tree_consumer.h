@@ -28,7 +28,7 @@ namespace mindspore::dataset {
 // Forward declare
 class TreeAdapter;
 
-namespace api {
+namespace ir {
 class Dataset;
 }
 
@@ -40,7 +40,7 @@ class TreeConsumer {
   /// Initializes the consumer, this involves constructing and preparing the tree.
   /// \param d The dataset node that represent the root of the IR tree.
   /// \return Status error code.
-  virtual Status Init(std::shared_ptr<api::Dataset> d);
+  virtual Status Init(std::shared_ptr<ir::Dataset> d);
 
  protected:
   /// The class owns the tree_adapter that handles execution tree operations.
@@ -57,7 +57,7 @@ class IteratorConsumer : public TreeConsumer {
   /// \param num_epochs number of epochs. Default to -1 (infinite epochs).
   explicit IteratorConsumer(int32_t num_epochs = -1) : TreeConsumer(), num_epochs_(num_epochs) {}
 
-  Status Init(std::shared_ptr<api::Dataset> d) override;
+  Status Init(std::shared_ptr<ir::Dataset> d) override;
 
   /// Returns the next row in a vector format
   /// \param[out] out std::vector of Tensors
@@ -129,7 +129,7 @@ class ToDevice : public TreeConsumer {
   ToDevice(std::string device_type, bool send_epoch_end, int32_t num_epochs = -1)
       : TreeConsumer(), device_type_(device_type), send_epoch_end_(send_epoch_end), num_epochs_(num_epochs) {}
 
-  Status Init(std::shared_ptr<api::Dataset> d) override;
+  Status Init(std::shared_ptr<ir::Dataset> d) override;
 
   /// Send the data to device
   /// \return  Status error code
@@ -158,7 +158,7 @@ class ToDevice : public TreeConsumer {
 class TreeGetters : public TreeConsumer {
  public:
   TreeGetters();
-  Status Init(std::shared_ptr<api::Dataset> d) override;
+  Status Init(std::shared_ptr<ir::Dataset> d) override;
   Status GetDatasetSize(int64_t *size);
   Status GetOutputTypes(std::vector<DataType> *types);
   Status GetOutputShapes(std::vector<TensorShape> *shapes);
