@@ -167,6 +167,29 @@ int CpuSubGraph::Prepare() {
 int CpuFp32SubGraph::PreProcess() { return RET_OK; }
 
 int CpuFp16SubGraph::PreProcess() {
+  auto fp32_to_fp16_cast_func = lite::Float16CastUtil::GetInstance()->float32_to_float16_func_;
+  if (fp32_to_fp16_cast_func == nullptr) {
+    MS_LOG(ERROR) << "Can not find cast fp32 to fp16 func";
+    return RET_ERROR;
+  }
+  for (auto tensor : this->in_tensors_) {
+    if (tensor->data_type() == kNumberTypeFloat32) {
+      auto float32_data = tensor->data_c();
+      tensor->set_data(nullptr);
+      tensor->set_data_type(TypeId::kNumberTypeFloat16);
+      auto ret = tensor->MallocData();
+      if (RET_OK != ret) {
+        MS_LOG(ERROR) << "malloc data failed";
+        return RET_ERROR;
+      }
+      fp32_to_fp16_cast_func(float32_data, tensor->data_c(), tensor->ElementsNum());
+      if (tensor->allocator() != nullptr) {
+        tensor->allocator()->Free(float32_data);
+      } else {
+        free(float32_data);
+      }
+    }
+  }
   for (auto kernel : this->nodes_) {
     for (auto tensor : kernel->out_tensors()) {
       if (tensor->data_type() == kNumberTypeFloat32) {
@@ -185,31 +208,17 @@ int CpuFp16SubGraph::PostProcess() {
   }
   for (auto tensor : this->out_tensors_) {
     if (tensor->data_type() == kNumberTypeFloat16) {
-      void *float16_data = nullptr;
-      if (this->context_ != nullptr && this->context_->allocator != nullptr) {
-        float16_data = this->context_->allocator->Malloc(tensor->Size());
-      } else {
-        float16_data = malloc(tensor->Size());
-      }
-      if (float16_data == nullptr) {
-        MS_LOG(ERROR) << "malloc data failed";
-        return RET_ERROR;
-      }
-      memcpy(float16_data, tensor->data_c(), tensor->Size());
-      auto ret = tensor->FreeData();
-      if (RET_OK != ret) {
-        MS_LOG(ERROR) << "free data failed";
-        return RET_ERROR;
-      }
+      auto float16_data = tensor->data_c();
+      tensor->set_data(nullptr);
       tensor->set_data_type(TypeId::kNumberTypeFloat32);
-      ret = tensor->MallocData();
+      auto ret = tensor->MallocData();
       if (RET_OK != ret) {
         MS_LOG(ERROR) << "malloc data failed";
         return RET_ERROR;
       }
       fp16_to_fp32_cast_func(float16_data, tensor->data_c(), tensor->ElementsNum());
-      if (this->context_ != nullptr && this->context_->allocator != nullptr) {
-        this->context_->allocator->Free(float16_data);
+      if (tensor->allocator() != nullptr) {
+        tensor->allocator()->Free(float16_data);
       } else {
         free(float16_data);
       }
