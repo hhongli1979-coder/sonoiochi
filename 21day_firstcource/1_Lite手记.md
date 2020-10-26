@@ -3,7 +3,8 @@
 完于2020年10月26日
 
 刚刚听完华为MindSpore实战营第一课“基于MindSpore Lite开发端侧AI图像分类应用”，学会了编译方法就迫不及待按照课程指南生成应用，安装到手机上对着街上物件一顿乱扫，感觉特别有趣。  
-<img src="https://images.gitee.com/uploads/images/2020/1026/161336_40a6b957_8058894.jpeg" width="40%"/>
+
+<div align=center ><img src="https://images.gitee.com/uploads/images/2020/1026/161336_40a6b957_8058894.jpeg" width="40%"/></div>
 
 
 以前总感觉模型训练好，在云上开个访问API了，最多听说过某些行业出于保护隐私的目的，采用公有云训练，私有云推理的应用模式，而且私有云资源也往往是不受限制的。但是如果端侧很小，资源很少又该怎么办呢？这时就很考验框架的弹性，以及模型增量训练后进行快速部署的能力。本次课程的重点就是把一个训练好的模型部署到手机端上去。
@@ -63,7 +64,7 @@
 - 复制代码仓（git clone https://github.com/mindspore-ai/mindspore-21-days-tutorials.git），然后在Android Studio中找开”object_detection“目录。界面挺眼熟，以为打开了PyCharm。没办法啊，Android Studio就是”Powered by IntelliJ“。
 
 ![输入图片说明](https://images.gitee.com/uploads/images/2020/1026/161113_4e034711_8058894.png "13. build-framed.png")
-  
+
 - 机器轰鸣中等，等等等等，突然又安静了，一个提示很低调地出现在右下角了。
 ![输入图片说明](https://images.gitee.com/uploads/images/2020/1026/161127_d6f81d2d_8058894.png "14. success-framed.png")
 
