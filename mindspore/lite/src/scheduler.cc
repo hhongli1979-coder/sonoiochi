@@ -282,10 +282,6 @@ kernel::LiteKernel *Scheduler::ScheduleNode(const std::vector<Tensor *> &in_tens
       return kernel;
     }
   }
-  if (data_type == kNumberTypeFloat16) {
-    MS_LOG(DEBUG) << "Get fp16 op failed, back to fp32 op.";
-    desc.data_type = kNumberTypeFloat32;
-  }
   auto *kernel = KernelRegistry::GetInstance()->GetKernel(in_tensors, out_tensors, primitive, context_, desc);
   if (kernel != nullptr) {
     return kernel;
