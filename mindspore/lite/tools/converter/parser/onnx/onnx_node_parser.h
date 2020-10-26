@@ -37,12 +37,16 @@ class OnnxNodeParser {
 
   STATUS GetTensorDataFromOnnx(const onnx::TensorProto &onnx_tensor, std::vector<float> *value, int *type);
 
+  STATUS static SetOpsetVersion(int version) { opset_version = version; return RET_OK;}
+  int static GetOpsetVersion() { return opset_version;}
  protected:
   schema::PadMode GetOnnxPadMode(const onnx::AttributeProto &onnx_node_attr);
 
   void Split(const std::string &src_str, std::vector<std::string> *dst_str, const std::string &chr);
 
   const std::string &name;
+ private:
+  static int opset_version;
 };
 }  // namespace lite
 }  // namespace mindspore
