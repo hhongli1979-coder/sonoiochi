@@ -293,6 +293,11 @@ void AscendBackendIRFusionOptimization(const std::shared_ptr<session::KernelGrap
     ir_fusion_pm->AddPass(std::make_shared<GetitemTuple>());
     ir_fusion_pm->AddPass(std::make_shared<EraseVisitAttr>());
   }
+  auto parallel_ctx = parallel::ParallelContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(parallel_ctx);
+  if (parallel_ctx->enable_parallel_optimizer()) {
+    ir_fusion_pm->AddPass(std::make_shared<BuildControlForBroadcast>());
+  }
   ir_fusion_pm->AddPass(std::make_shared<InsertMemcpyAsyncForHcclOp>());
   ir_fusion_pm->AddPass(std::make_shared<AddInputToOutput>());
   ir_fusion_pm->AddPass(std::make_shared<InsertTranspose>());
@@ -385,11 +390,6 @@ void AscendBackendOptimization(const std::shared_ptr<session::KernelGraph> &kern
   if (context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK) && context_ptr->get_param<bool>(MS_CTX_ENABLE_LOOP_SINK) &&
       ConfigManager::GetInstance().iter_num() > 1) {
     other2_pm->AddPass(std::make_shared<GetnextMemcpyElimination>());
-  }
-  auto parallel_ctx = parallel::ParallelContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(parallel_ctx);
-  if (parallel_ctx->enable_parallel_optimizer()) {
-    other2_pm->AddPass(std::make_shared<BuildControlForBroadcast>());
   }
   other2_pm->AddPass(std::make_shared<CheckConsistency>());
   optimizer2->AddPassManager(other2_pm);
