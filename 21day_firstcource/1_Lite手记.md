@@ -72,10 +72,14 @@
 ![输入图片说明](https://images.gitee.com/uploads/images/2020/1026/161138_4c4e198b_8058894.png "15. apk-framed.png")
 
 - 把它拷贝到手机上，安装之后，可以快乐地举起手机扫扫扫了。
-![输入图片说明](https://images.gitee.com/uploads/images/2020/1026/161150_4b644ecd_8058894.jpeg "17. 识别.jpg")
+
+  <div align=center ><img src="https://images.gitee.com/uploads/images/2020/1026/161150_4b644ecd_8058894.jpeg" width="40%"/></div>
+
+  
 
 - 同期的@Bati同学遇到了编译错误，从现象上看似乎是模型下载失败了。
-![输入图片说明](https://images.gitee.com/uploads/images/2020/1026/161203_4b44520f_8058894.png "16 没有模型-framed.png")
+  ![输入图片说明](https://images.gitee.com/uploads/images/2020/1026/161203_4b44520f_8058894.png "16 没有模型-framed.png")
+
 - Bati同学经过不懈努力，在”readme.md“中找到了解决方案：
 
 ```
