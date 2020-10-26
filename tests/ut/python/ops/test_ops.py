@@ -777,6 +777,18 @@ class EditDistance(nn.Cell):
                                   truth_indices, truth_values, self.truth_shape)
 
 
+class StackBidirectionalDynamicRNNNet(nn.Cell):
+    def __init__(self, num_layers, input_size, hidden_size, weight=None, bias=None, forget_bias=0.0):
+        super(StackBidirectionalDynamicRNNNet, self).__init__()
+        self.init_h = Tensor(np.ones([2 * 2, 8, 16]).astype(np.float16))
+        self.init_c = Tensor(np.ones([2 * 2, 8, 16]).astype(np.float16))
+        self.rnn = nn.StackBidirectionalDynamicRNN(num_layers, input_size, hidden_size, self.init_h,
+                                                   self.init_c, weight, bias, forget_bias)
+
+    def construct(self, input_x):
+        return self.rnn(input_x)
+
+
 test_case_math_ops = [
     ('BitwiseAnd', {
         'block': P.BitwiseAnd(),
@@ -2412,6 +2424,10 @@ test_case_other_ops = [
     ('PopulationCount', {
         'block': P.PopulationCount(),
         'desc_inputs': [Tensor(np.array([1, 2, 3]).astype(np.int16))],
+        'skip': ['backward']}),
+    ('StackBidirectionalDynamicRNN', {
+        'block': StackBidirectionalDynamicRNNNet(2, 24, 16),
+        'desc_inputs': [Tensor(np.random.rand(2, 8, 24).astype(np.float16))],
         'skip': ['backward']}),
     ('BasicLSTMCellNet', {
         'block': BasicLSTMCellNet(),
