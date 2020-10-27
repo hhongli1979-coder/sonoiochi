@@ -17,11 +17,9 @@
 #ifndef MINDSPORE_LITE_NNACL_MINIMAL_FILTERING_GENERATOR_H_
 #define MINDSPORE_LITE_NNACL_MINIMAL_FILTERING_GENERATOR_H_
 
-#ifdef ENABLE_ARM
-#include <arm_neon.h>
-#endif
 #include <stdbool.h>
 #include "nnacl/pack.h"
+#include "op_base.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -52,12 +50,11 @@ void MatrixMultiplyWinograd(const float *matix_a, const float *matrix_b, float *
 int WinogradWeightTransform(const float *weight_data, float *winograd_data, float *matrix_g, float *matrix_gt,
                             int oc_block, int input_unit_, int kernel_unit_, int channel, int batch, bool pack);
 
-#ifdef ENABLE_ARM
-void MatrixMultiplyVec(const float32x4_t *matrix_a, const float32x4_t *matrix_b, float32x4_t *matrix_c,
+#if defined(ENABLE_ARM) || defined(ENABLE_X86_64_SSE)
+void MatrixMultiplyVec(const MS_FLOAT32X4 *matrix_a, const MS_FLOAT32X4 *matrix_b, MS_FLOAT32X4 *matrix_c,
                        const float *bias, int m, int k, int n);
 #endif
 #ifdef __cplusplus
 }
 #endif
-
 #endif  // MINDSPORE_LITE_NNACL_MINIMAL_FILTERING_GENERATOR_H_
