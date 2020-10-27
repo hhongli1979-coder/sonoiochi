@@ -259,6 +259,51 @@ double SoftmaxCost::GetBackwardComputationCost(const std::vector<mindspore::para
   return 0.0;
 }
 
+double TopKCost::GetForwardCommCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &outputs,
+                                    int32_t) const {
+  // if not split axis, no forward communication cost
+  return 0.0;
+}
+
+double TopKCost::GetBackwardCommCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &,
+                                     int32_t stage_id) const {
+  double result = 0.0;
+  if (is_parameter_[0]) {
+    TensorInfo input1 = inputs[0];
+    MS_EXCEPTION_IF_NULL(g_device_manager);
+    auto total_device_num = g_device_manager->GetDeviceListByStageId(stage_id).size();
+    Shape input1_shape = input1.shape();
+    Shape input1_slice_shape = input1.slice_shape();
+    int32_t used_device_num = 1;
+    for (size_t i = 0; i < input1_shape.size(); ++i) {
+      used_device_num *= input1_shape[i] / input1_slice_shape[i];
+    }
+    if (total_device_num != IntToSize(used_device_num)) {
+      result = ListProduct(input1_slice_shape) * static_cast<double>(inputs_type_lengths_[1]);
+    }
+  }
+  return result;
+}
+
+double TopKCost::GetForwardComputationCost(const std::vector<TensorInfo> &, const std::vector<TensorInfo> &outputs,
+                                           int32_t) const {
+  if (outputs.empty() || outputs_type_lengths_.empty()) {
+    MS_LOG(EXCEPTION) << "The outputs or outputs_type_length is empty";
+  }
+
+  TensorInfo output_info1 = outputs[0];
+  TensorInfo output_info2 = outputs[1];
+  Shape output_slice_shape1 = output_info1.slice_shape();
+  Shape output_slice_shape2 = output_info2.slice_shape();
+  return ListProduct(output_slice_shape1) * static_cast<double>(outputs_type_lengths_[0]) +
+         ListProduct(output_slice_shape2) * static_cast<double>(outputs_type_lengths_[1]);
+}
+
+double TopKCost::GetBackwardComputationCost(const std::vector<mindspore::parallel::TensorInfo> &,
+                                            const std::vector<mindspore::parallel::TensorInfo> &, int32_t) const {
+  return 0.0;
+}
+
 // return the per device communication cost in the forward phase.
 double TmpIdentityCost::GetForwardCommCost(const std::vector<mindspore::parallel::TensorInfo> &,
                                            const std::vector<mindspore::parallel::TensorInfo> &, int32_t) const {
