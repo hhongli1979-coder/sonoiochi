@@ -423,17 +423,26 @@ class AutoMonadConverter {
     auto &inputs = cnode->inputs();
     int last = static_cast<int>(inputs.size()) - 1;
     int stop = last - max_monad_inputs;
+    auto mng = cnode->func_graph()->manager();
     // Search monad in inputs, replace it if found.
     for (int i = last; i > 0 && i > stop; --i) {
       size_t index = static_cast<size_t>(i);
       auto input_abs = inputs[index]->abstract();
       if (input_abs && *input_abs == *monad_abs) {
-        cnode->set_input(index, monad);
+        if (mng != nullptr) {
+          mng->Replace(inputs[index], monad);
+        } else {
+          cnode->set_input(index, monad);
+        }
         return;
       }
     }
     // If monad not found in inputs, add a monad input.
-    cnode->add_input(monad);
+    if (mng != nullptr) {
+      mng->AddEdge(cnode, monad);
+    } else {
+      cnode->add_input(monad);
+    }
   }
 
   void InsertLoads(const CNodePtr &cnode) {
