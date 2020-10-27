@@ -159,19 +159,19 @@ class L2NormalizeGpuKernel : public GpuKernel {
     CHECK_CUDNN_RET_WITH_EXCEPT(cudnnGetTensorSizeInBytes(inputA_descriptor_, &input_size_),
                                 "cudnnGetTensorSizeInBytes failed.");
     input_size_list_.push_back(input_size_);
-    MS_LOG(ERROR) << "input size: " << input_size_;
+
     output_size_list_.push_back(output_size_);
-    MS_LOG(ERROR) << "output size: " << output_size_;
+
     CHECK_CUDNN_RET_WITH_EXCEPT(cudnnGetTensorSizeInBytes(outputC_descriptor_, &workspace_size_),
                                 "cudnnGetTensorSizeInBytes failed.");
     workspace_size_list_.push_back(workspace_size_);
-    MS_LOG(ERROR) << "workspace_size_1 size: " << workspace_size_;
+
     CHECK_CUDNN_RET_WITH_EXCEPT(
       cudnnGetReductionWorkspaceSize(cudnn_handle_, reduce_tensor_descriptor_, inputA_descriptor_, outputC_descriptor_,
                                      &workspace_size_),
       "cudnnGetReductionWorkspaceSize failed.");
     workspace_size_list_.push_back(workspace_size_);
-    MS_LOG(ERROR) << "workspace_size_2 size: " << workspace_size_;
+
     return;
   }
 
