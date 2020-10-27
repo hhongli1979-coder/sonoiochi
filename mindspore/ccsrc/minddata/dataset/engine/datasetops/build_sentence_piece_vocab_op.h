@@ -160,7 +160,7 @@ class BuildSentencePieceVocabOp : public PipelineOp {
 
   std::string Name() const override { return kBuildSentencePieceVocabOp; }
 
-  // build the input params for sentence api
+  // build the input params for sentence ir
   std::unordered_map<std::string, std::string> BuildParams();
 
   bool Done();

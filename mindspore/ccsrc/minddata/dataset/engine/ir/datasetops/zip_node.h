@@ -25,7 +25,7 @@
 
 namespace mindspore {
 namespace dataset {
-namespace api {
+namespace ir {
 
 class ZipNode : public Dataset {
  public:
@@ -47,7 +47,7 @@ class ZipNode : public Dataset {
   std::vector<std::shared_ptr<Dataset>> datasets_;
 };
 
-}  // namespace api
+}  // namespace ir
 }  // namespace dataset
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_MINDDATA_DATASET_ENGINE_IR_DATASETOPS_ZIP_NODE_H_

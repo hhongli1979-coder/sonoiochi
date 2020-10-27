@@ -25,7 +25,7 @@
 
 namespace mindspore {
 namespace dataset {
-namespace api {
+namespace ir {
 // Constructor for TakeNode
 TakeNode::TakeNode(std::shared_ptr<Dataset> child, int32_t count) : take_count_(count) {
   this->children.push_back(child);
@@ -50,6 +50,6 @@ Status TakeNode::ValidateParams() {
   }
   return Status::OK();
 }
-}  // namespace api
+}  // namespace ir
 }  // namespace dataset
 }  // namespace mindspore

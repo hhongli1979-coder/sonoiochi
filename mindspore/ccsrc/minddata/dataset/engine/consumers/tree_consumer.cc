@@ -34,10 +34,10 @@ namespace mindspore::dataset {
 // TreeConsumer
 TreeConsumer::TreeConsumer() { tree_adapter_ = std::make_unique<TreeAdapter>(); }
 
-Status TreeConsumer::Init(std::shared_ptr<api::Dataset> d) { return tree_adapter_->BuildAndPrepare(std::move(d)); }
+Status TreeConsumer::Init(std::shared_ptr<ir::Dataset> d) { return tree_adapter_->BuildAndPrepare(std::move(d)); }
 
 // IteratorConsumer
-Status IteratorConsumer::Init(std::shared_ptr<api::Dataset> d) {
+Status IteratorConsumer::Init(std::shared_ptr<ir::Dataset> d) {
   return tree_adapter_->BuildAndPrepare(std::move(d), num_epochs_);
 }
 
@@ -73,7 +73,7 @@ Status IteratorConsumer::GetNextAsMap(std::unordered_map<std::string, TensorPtr>
 }
 
 // ToDevice
-Status ToDevice::Init(std::shared_ptr<api::Dataset> d) {
+Status ToDevice::Init(std::shared_ptr<ir::Dataset> d) {
   return tree_adapter_->BuildAndPrepare(std::move(d), num_epochs_);
 }
 
@@ -379,7 +379,7 @@ TreeGetters::TreeGetters() : dataset_size_(-1), init_flag_(false), row_flag_(fal
   tree_adapter_ = std::make_unique<TreeAdapter>();
 }
 
-Status TreeGetters::Init(std::shared_ptr<api::Dataset> d) {
+Status TreeGetters::Init(std::shared_ptr<ir::Dataset> d) {
   Status s = tree_adapter_->BuildAndPrepare(std::move(d));
   if (!s.IsError()) {
     init_flag_ = true;

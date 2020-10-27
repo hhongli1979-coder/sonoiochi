@@ -27,7 +27,7 @@
 namespace mindspore {
 namespace dataset {
 
-namespace api {
+namespace ir {
 
 /// \class GeneratorNode
 /// \brief A Dataset derived class to represent GeneratorNode dataset
@@ -53,7 +53,7 @@ class GeneratorNode : public Dataset {
   std::vector<std::string> column_names_;
   std::vector<DataType> column_types_;
 };
-}  // namespace api
+}  // namespace ir
 }  // namespace dataset
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_MINDDATA_DATASET_ENGINE_IR_DATASETOPS_SOURCE_GENERATOR_NODE_H_

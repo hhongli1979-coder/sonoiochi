@@ -29,7 +29,7 @@
 // IR leaf nodes
 #include "minddata/dataset/engine/ir/datasetops/source/album_node.h"
 
-using namespace mindspore::dataset::api;
+using namespace mindspore::dataset::ir;
 using mindspore::dataset::Tensor;
 
 class MindDataTestPipeline : public UT::DatasetOpTesting {

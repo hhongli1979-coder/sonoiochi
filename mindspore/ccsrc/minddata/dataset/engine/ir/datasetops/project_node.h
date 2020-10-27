@@ -26,7 +26,7 @@
 namespace mindspore {
 namespace dataset {
 
-namespace api {
+namespace ir {
 
 class ProjectNode : public Dataset {
  public:
@@ -48,7 +48,7 @@ class ProjectNode : public Dataset {
   std::vector<std::string> columns_;
 };
 
-}  // namespace api
+}  // namespace ir
 }  // namespace dataset
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_MINDDATA_DATASET_ENGINE_IR_DATASETOPS_PROJECT_NODE_H_

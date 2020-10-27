@@ -33,7 +33,7 @@
 #include "minddata/dataset/engine/ir/datasetops/source/tf_record_node.h"
 
 using namespace mindspore::dataset;
-using namespace mindspore::dataset::api;
+using namespace mindspore::dataset::ir;
 using mindspore::dataset::DataType;
 using mindspore::dataset::ShuffleMode;
 using mindspore::dataset::Tensor;

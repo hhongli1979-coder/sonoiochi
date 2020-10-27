@@ -22,7 +22,7 @@
 namespace mindspore {
 namespace dataset {
 
-Status TreeAdapter::BuildAndPrepare(std::shared_ptr<api::Dataset> root_ir, int32_t num_epoch) {
+Status TreeAdapter::BuildAndPrepare(std::shared_ptr<ir::Dataset> root_ir, int32_t num_epoch) {
   // Check whether this function has been called before. If so, return failure
   CHECK_FAIL_RETURN_UNEXPECTED(tree_ == nullptr, "ExecutionTree is already built.");
   RETURN_UNEXPECTED_IF_NULL(root_ir);
@@ -65,7 +65,7 @@ Status TreeAdapter::GetNext(TensorRow *row) {
   return Status::OK();
 }
 
-Status TreeAdapter::DFSBuildTree(std::shared_ptr<api::Dataset> ir, std::shared_ptr<DatasetOp> *op) {
+Status TreeAdapter::DFSBuildTree(std::shared_ptr<ir::Dataset> ir, std::shared_ptr<DatasetOp> *op) {
   std::vector<std::shared_ptr<DatasetOp>> ops = ir->Build();
   CHECK_FAIL_RETURN_UNEXPECTED(!ops.empty(), "Unable to build node.");
 
@@ -78,7 +78,7 @@ Status TreeAdapter::DFSBuildTree(std::shared_ptr<api::Dataset> ir, std::shared_p
   }
 
   // Build the children of ir, once they return, add the return value to *op
-  for (std::shared_ptr<api::Dataset> child_ir : ir->children) {
+  for (std::shared_ptr<ir::Dataset> child_ir : ir->children) {
     std::shared_ptr<DatasetOp> child_op;
     RETURN_IF_NOT_OK(DFSBuildTree(child_ir, &child_op));
     RETURN_IF_NOT_OK(ops.back()->AddChild(child_op));  // append children to the last of ops

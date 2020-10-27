@@ -25,7 +25,7 @@
 
 namespace mindspore {
 namespace dataset {
-namespace api {
+namespace ir {
 
 // Constructor for TransferNode
 TransferNode::TransferNode(std::shared_ptr<Dataset> child, const std::string &queue_name, int32_t device_id,
@@ -85,6 +85,6 @@ Status TransferNode::get_distribution(std::shared_ptr<Dataset> ds, int32_t *devi
   return Status::OK();
 }
 
-}  // namespace api
+}  // namespace ir
 }  // namespace dataset
 }  // namespace mindspore

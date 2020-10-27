@@ -24,7 +24,7 @@
 
 namespace mindspore {
 namespace dataset {
-namespace api {
+namespace ir {
 
 // Config operations for setting and getting the configuration.
 namespace config {
@@ -76,7 +76,7 @@ int32_t get_callback_timeout();
 bool load(std::string file);
 
 }  // namespace config
-}  // namespace api
+}  // namespace ir
 }  // namespace dataset
 }  // namespace mindspore
 

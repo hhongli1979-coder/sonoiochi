@@ -32,7 +32,7 @@
 // IR leaf nodes
 #include "minddata/dataset/engine/ir/datasetops/source/clue_node.h"
 
-using namespace mindspore::dataset::api;
+using namespace mindspore::dataset::ir;
 using mindspore::dataset::GlobalContext;
 using mindspore::dataset::ShuffleMode;
 using mindspore::dataset::Tensor;

@@ -25,7 +25,7 @@
 
 namespace mindspore {
 namespace dataset {
-namespace api {
+namespace ir {
 GeneratorNode::GeneratorNode(py::function generator_function, const std::vector<std::string> &column_names,
                              const std::vector<DataType> &column_types)
     : generator_function_(generator_function), column_names_(column_names), column_types_(column_types) {}
@@ -41,7 +41,7 @@ std::vector<std::shared_ptr<DatasetOp>> GeneratorNode::Build() {
   // Init() is called in builder when generator is built. Here, since we are getting away from the builder class, init
   // needs to be called when the op is built. The caveat is that Init needs to be made public (before it is private).
   // This method can be privatized once we move Init() to Generator's functor. However, that is a bigger change which
-  // best be delivered when the test cases for this api is ready.
+  // best be delivered when the test cases for this ir is ready.
   Status rc = op->Init();
 
   if (rc.IsOk()) {
@@ -55,6 +55,6 @@ std::vector<std::shared_ptr<DatasetOp>> GeneratorNode::Build() {
 
 // no validation is needed for generator op.
 Status GeneratorNode::ValidateParams() { return Status::OK(); }
-}  // namespace api
+}  // namespace ir
 }  // namespace dataset
 }  // namespace mindspore

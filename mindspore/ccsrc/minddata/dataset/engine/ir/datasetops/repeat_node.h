@@ -28,7 +28,7 @@
 namespace mindspore {
 namespace dataset {
 
-namespace api {
+namespace ir {
 
 class RepeatNode : public Dataset {
  public:
@@ -50,7 +50,7 @@ class RepeatNode : public Dataset {
   int32_t repeat_count_;
 };
 
-}  // namespace api
+}  // namespace ir
 }  // namespace dataset
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_MINDDATA_DATASET_ENGINE_IR_DATASETOPS_REPEAT_NODE_H_

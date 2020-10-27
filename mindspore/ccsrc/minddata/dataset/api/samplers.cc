@@ -35,7 +35,7 @@
 
 namespace mindspore {
 namespace dataset {
-namespace api {
+namespace ir {
 
 #define RETURN_NULL_IF_ERROR(_s) \
   do {                           \
@@ -329,6 +329,6 @@ std::shared_ptr<Sampler> WeightedRandomSamplerObj::Build() {
   return sampler;
 }
 
-}  // namespace api
+}  // namespace ir
 }  // namespace dataset
 }  // namespace mindspore

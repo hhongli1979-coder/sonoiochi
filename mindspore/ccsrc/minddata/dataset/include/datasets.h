@@ -54,7 +54,7 @@ class TreeGetters;
 class Vocab;
 #endif
 
-namespace api {
+namespace ir {
 class Dataset;
 class Iterator;
 
@@ -870,7 +870,7 @@ class SchemaObj {
 
 /* ####################################### Derived Dataset classes ################################# */
 
-}  // namespace api
+}  // namespace ir
 }  // namespace dataset
 }  // namespace mindspore
 

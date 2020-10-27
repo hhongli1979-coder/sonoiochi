@@ -21,7 +21,7 @@
 
 namespace mindspore {
 namespace dataset {
-namespace api {
+namespace ir {
 
 // Config operations for setting and getting the configuration.
 namespace config {
@@ -104,6 +104,6 @@ bool load(std::string file) {
 }
 
 }  // namespace config
-}  // namespace api
+}  // namespace ir
 }  // namespace dataset
 }  // namespace mindspore

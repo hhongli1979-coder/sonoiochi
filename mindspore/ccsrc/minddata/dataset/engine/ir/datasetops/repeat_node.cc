@@ -25,7 +25,7 @@
 #include "minddata/dataset/util/status.h"
 namespace mindspore {
 namespace dataset {
-namespace api {
+namespace ir {
 
 RepeatNode::RepeatNode(std::shared_ptr<Dataset> child, int32_t count) : repeat_count_(count) {
   this->children.push_back(child);
@@ -49,6 +49,6 @@ Status RepeatNode::ValidateParams() {
 
   return Status::OK();
 }
-}  // namespace api
+}  // namespace ir
 }  // namespace dataset
 }  // namespace mindspore

@@ -26,7 +26,7 @@
 
 namespace mindspore {
 namespace dataset {
-namespace api {
+namespace ir {
 class MindDataNode : public Dataset {
  public:
   /// \brief Constructor
@@ -73,7 +73,7 @@ class MindDataNode : public Dataset {
   int64_t num_padded_;
 };
 
-}  // namespace api
+}  // namespace ir
 }  // namespace dataset
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_MINDDATA_DATASET_ENGINE_IR_DATASETOPS_SOURCE_MINDDATA_NODE_H_
