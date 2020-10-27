@@ -76,6 +76,16 @@ if (ENABLE_FP16)
             ${KERNEL_OP_FP16_SRC}
             )
 endif ()
+
+if ("${X86_64_SIMD}" STREQUAL "sse")
+    file(GLOB TEST_ASSEMBLY_SRC ${LITE_DIR}/nnacl/x86_64_sse/*.c)
+    set_property(SOURCE ${TEST_ASSEMBLY_SRC} PROPERTY LANGUAGE C)
+    set(KERNEL_OP_SRC
+            ${KERNEL_OP_SRC}
+            ${TEST_ASSEMBLY_SRC}
+            )
+endif()
+
 ### gpu kernel
 if (SUPPORT_GPU)
     file(GLOB GPU_KERNEL_OP_SRC
@@ -272,7 +282,6 @@ if (ENABLE_FP16)
             ${TEST_SRC}
             ${TEST_DIR}/ut/src/runtime/kernel/arm/fp16/convolution_fp16_tests.cc)
 endif ()
-
 
 add_executable(lite-test ${TEST_SRC})
 
