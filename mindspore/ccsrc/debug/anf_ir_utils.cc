@@ -588,6 +588,9 @@ void AnfExporter::OutputCNodes(std::ofstream &ofs, const std::vector<AnfNodePtr>
 
     // output comment
     OutputStatementComment(ofs, cnode);
+    if (cnode->rank() != -1) {
+      ofs << " #rank: " << cnode->rank();
+    }
     ofs << "\n";
     if (label_manage::GetGlobalTraceLabelType() == label_manage::TraceLabelType::kWithUniqueId) {
       ofs << trace::GetDebugInfo(cnode->debug_info(), "      # ", kSourceLineTipDiscard) << "#"
@@ -609,6 +612,9 @@ void AnfExporter::ExportOneFuncGraph(std::ofstream &ofs, const FuncGraphPtr &fun
 
   if (*(func_graph->switch_layer_input())) {
     ofs << "switch_layer_input: " << *(func_graph->switch_layer_input()) << "\n";
+  }
+  if (func_graph->stage() != -1) {
+    ofs << "gpipe stage: " << func_graph->stage() << "\n";
   }
   ofs << "# [No." << (exported.size() + 1) << "] " << func_graph->DumpText() << "."
       << func_graph->debug_info()->get_id() << "\n";

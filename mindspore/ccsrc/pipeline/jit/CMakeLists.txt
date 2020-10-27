@@ -5,6 +5,8 @@ file(GLOB_RECURSE _PIPELINE_SRC_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
     "action.cc"
     "validator.cc"
     "remove_value_node_dup.cc"
+    "gpipe_split.cc"
+    "gpipe/*.cc"
     "parse/*.cc"
     "static_analysis/*.cc"
 )
