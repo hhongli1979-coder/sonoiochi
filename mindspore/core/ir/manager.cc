@@ -461,6 +461,12 @@ void FuncGraphManager::SetEdge(const AnfNodePtr &node, int index, const AnfNodeP
   tr.Commit();
 }
 
+void FuncGraphManager::AddEdge(const AnfNodePtr &node, const AnfNodePtr &value) {
+  auto tr = Transact();
+  tr.AddEdge(node, value);
+  tr.Commit();
+}
+
 void FuncGraphManager::MoveAllCNodeDropGraph(FuncGraphPtr source, FuncGraphPtr target, const ScopePtr &scope) {
   AnfNodePtr source_return = source->get_return();
   AnfNodePtr source_output = source->output();
@@ -563,6 +569,13 @@ void FuncGraphManager::ParseChanges(const std::vector<Change> &changes, EdgeTupl
         (*adds)[edge.new_node] += 1;
         edge.root_node->set_input(edge.index, edge.new_node);
       } break;
+      case Change::kTxAddEdge: {
+        auto edge = args.cast<ArgsOfAddEdge>();
+        auto index = edge.root_node->inputs().size();
+        (*add_edges)[std::make_pair(edge.root_node, std::make_pair(index, edge.new_node))] += 1;
+        (*adds)[edge.new_node] += 1;
+        edge.root_node->add_input(edge.new_node);
+      } break;
       case Change::kTxSetParams: {
         auto param = args.cast<ArgsOfSetParams>();
         MS_EXCEPTION_IF_NULL(param.func_graph);
@@ -662,6 +675,15 @@ void FuncGraphTransaction::SetEdge(const AnfNodePtr &src_node, int k, const AnfN
     MS_LOG(EXCEPTION) << "src_node should be a cnode, but cast failed.";
   }
   changes_.emplace_back(Change::kTxSetEdge, ArgsOfSetEdge{cnode, v, IntToSize(k)});
+}
+
+void FuncGraphTransaction::AddEdge(const AnfNodePtr &src_node, const AnfNodePtr &v) {
+  MS_EXCEPTION_IF_NULL(src_node);
+  auto cnode = src_node->cast<CNodePtr>();
+  if (cnode == nullptr) {
+    MS_LOG(EXCEPTION) << "src_node should be a cnode, but cast failed.";
+  }
+  changes_.emplace_back(Change::kTxAddEdge, ArgsOfAddEdge{cnode, v});
 }
 
 void FuncGraphTransaction::Commit() {
