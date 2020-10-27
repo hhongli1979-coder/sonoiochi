@@ -19,7 +19,7 @@
 #include <string>
 #include <memory>
 #include "google/protobuf/io/zero_copy_stream_impl.h"
-#include "proto/onnx.pb.h"
+#include "proto/mind_ir.pb.h"
 #include "ir/func_graph.h"
 
 namespace mindspore {

@@ -25,7 +25,6 @@
 
 #include "utils/load_onnx/anf_model_parser.h"
 #include "google/protobuf/io/zero_copy_stream_impl.h"
-#include "proto/onnx.pb.h"
 #include "utils/log_adapter.h"
 
 namespace mindspore {
@@ -111,7 +110,7 @@ std::shared_ptr<FuncGraph> AnfConverter::RunAnfConverter(const std::string &file
     MS_LOG(EXCEPTION) << "INPUT ILLEGAL: modelFile must be *.pb";
   }
 
-  onnx::ModelProto model_;
+  mind_ir::ModelProto model_;
   ReadOnnxFromBinary(modelFile, &model_);
   MSANFModelParser model_parser;
   FuncGraphPtr dstgraph_ptr = model_parser.Parse(model_);
@@ -122,9 +121,9 @@ std::shared_ptr<FuncGraph> AnfConverter::RunAnfConverter(const char *buf, const 
   Py_Initialize();
   MS_EXCEPTION_IF_NULL(buf);
   std::string str((const char *)buf, buf_size);
-  onnx::ModelProto model_;
+  mind_ir::ModelProto model_;
   if (!model_.ParseFromString(str)) {
-    MS_LOG(EXCEPTION) << "Parse model from buffer fail!";
+    MS_LOG(ERROR) << "Parse model from buffer fail!";
   }
   MSANFModelParser model_parser;
   FuncGraphPtr dstgraph_ptr = model_parser.Parse(model_);

@@ -41,6 +41,7 @@
 #include "frontend/parallel/graph_util/get_parallel_info.h"
 #include "runtime/device/kernel_runtime_manager.h"
 #include "backend/session/executor_manager.h"
+#include "backend/session/infer_session.h"
 #include "debug/trace.h"
 #include "debug/draw.h"
 #include "pipeline/pynative/pynative_execute.h"
@@ -234,6 +235,21 @@ py::bytes ExecutorPy::GetFuncGraphProto(const std::string &phase, const std::str
 
   MS_LOG(EXCEPTION) << "Unknown ir type: " << ir_type;
 }
+
+py::bytes ExecutorPy::GetMindIRProto(const FuncGraphPtr &fg_ptr) {
+  std::string proto_str = GetBinaryProtoString(fg_ptr);
+  if (proto_str.empty()) {
+    MS_LOG(EXCEPTION) << "Graph proto is empty.";
+  }
+  return proto_str;
+}
+
+// py::object ExecutorPy::LoadGraph(const std::string &graph_string, const std::string &phase) {
+
+//  FuncGraphPtr fg_ptr = LoadVmGraph(graph_string);
+  // info_[phase] = ***;
+//  return fg_ptr
+//}
 
 py::dict ExecutorPy::GetParameterLayout(const std::string &phase) {
   MS_LOG(DEBUG) << "GetParameterLayout!";
@@ -982,6 +998,14 @@ void ExportGraph(const std::string &file_name, const std::string &, const std::s
   ExportDFGraph(file_name, phase);
 #else
   MS_EXCEPTION(ValueError) << "Only support export file in 'AIR' format with Ascend backend.";
+#endif
+}
+
+FuncGraphPtr LoadGraph(const std::string &file_name) {
+#if (ENABLE_GE || ENABLE_D)
+  return mindspore::inference::LoadVmGraph(file_name);
+#else
+  MS_EXCEPTION(ValueError) << "Only support load graph in with Ascend backend.";
 #endif
 }
 

@@ -41,6 +41,7 @@ class MSInferSession : public InferSession {
   Status InitEnv(const std::string &device_type, uint32_t device_id) override;
   Status FinalizeEnv() override;
   Status LoadModelFromFile(const std::string &file_name, uint32_t &model_id) override;
+  FuncGraphPtr LoadModelFromFile(const std::string &file_name);
   Status UnloadModel(uint32_t model_id) override;
   Status ExecuteModel(uint32_t model_id, const RequestBase &inputs, ReplyBase &outputs) override;
   Status GetModelInputsInfo(uint32_t graph_id, std::vector<inference::InferTensor> *tensor_list) const override;
@@ -62,6 +63,8 @@ class MSInferSession : public InferSession {
   Status CheckModelInputs(uint32_t graph_id, const std::vector<tensor::TensorPtr> &inputs) const;
   std::vector<tensor::TensorPtr> RunGraph(uint32_t graph_id, const std::vector<tensor::TensorPtr> &inputs);
 };
+
+FuncGraphPtr MS_EXPORT LoadVmGraph(const std::string &file_name);
 }  // namespace inference
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_SESSION_SESSION_BASIC_H
