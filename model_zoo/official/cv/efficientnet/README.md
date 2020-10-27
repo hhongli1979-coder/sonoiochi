@@ -13,7 +13,7 @@ This is an example of training EfficientNet-B0 in MindSpore.
 
 ```shell
 .
-└─nasnet      
+└─efficientnet      
   ├─README.md
   ├─scripts      
     ├─run_standalone_train_for_gpu.sh         # launch standalone training with gpu platform(1p)
