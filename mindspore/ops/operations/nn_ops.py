@@ -836,12 +836,12 @@ class BNTrainingUpdate(PrimitiveWithInfer):
         validator.check_equal_int(len(b), 1, "b rank", self.name)
         validator.check_equal_int(len(mean), 1, "mean rank", self.name)
         validator.check_equal_int(len(variance), 1, "variance rank", self.name)
-        validator.check("sum shape", sum, "x_shape[1]", x[1], Rel.EQ, self.name)
-        validator.check("square_sum shape", square_sum, "sum", sum, Rel.EQ, self.name)
-        validator.check("scale shape", scale, "x_shape[1]", x[1], Rel.EQ, self.name)
-        validator.check("offset shape", b, "x_shape[1]", x[1], Rel.EQ, self.name)
-        validator.check("mean shape", mean, "x_shape[1]", x[1], Rel.EQ, self.name)
-        validator.check("variance shape", variance, "x_shape[1]", x[1], Rel.EQ, self.name)
+        validator.check("sum shape", sum[0], "x_shape[1]", x[1], Rel.EQ, self.name)
+        validator.check("square_sum shape", square_sum[0], "sum", sum[0], Rel.EQ, self.name)
+        validator.check("scale shape", scale[0], "x_shape[1]", x[1], Rel.EQ, self.name)
+        validator.check("offset shape", b[0], "x_shape[1]", x[1], Rel.EQ, self.name)
+        validator.check("mean shape", mean[0], "x_shape[1]", x[1], Rel.EQ, self.name)
+        validator.check("variance shape", variance[0], "x_shape[1]", x[1], Rel.EQ, self.name)
         return (x, variance, variance, variance, variance)
 
     def infer_dtype(self, x, sum, square_sum, scale, b, mean, variance):
