@@ -21,16 +21,22 @@ Pre-defined combination of operators.
 
 
 from .base import GradOperation, HyperMap, Map, MultitypeFuncGraph, add_flags, \
+                  grad, grad_all, grad_all_with_sens, grad_by_list, grad_by_list_with_sens, grad_with_sens, \
                   core, env_get, tail, zip_operation
 from .clip_ops import clip_by_value
 from .multitype_ops.add_impl import hyper_add
 from .multitype_ops.ones_like_impl import ones_like
 from .multitype_ops.zeros_like_impl import zeros_like
-from .random_ops import normal, laplace, uniform, gamma, poisson, multinomial
-from .math_ops import count_nonzero
+from .random_ops import set_seed, normal, laplace, uniform, gamma, poisson, multinomial
 
 
 __all__ = [
+    'grad',
+    'grad_by_list_with_sens',
+    'grad_all',
+    'grad_by_list',
+    'grad_all_with_sens',
+    'grad_with_sens',
     'env_get',
     'core',
     'add_flags',
@@ -42,11 +48,11 @@ __all__ = [
     'zeros_like',
     'ones_like',
     'zip_operation',
+    'set_seed',
     'normal',
     'laplace',
     'uniform',
     'gamma',
     'poisson',
     'multinomial',
-    'clip_by_value',
-    'count_nonzero']
+    'clip_by_value',]
