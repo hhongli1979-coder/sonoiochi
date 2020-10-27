@@ -220,6 +220,8 @@ union PrimitiveType {
     Adam,
     GroupConv2DGradInput,
     DropoutGrad,
+    MaximumGrad,
+    MinimumGrad,
 }
 
 enum QuantType: int {

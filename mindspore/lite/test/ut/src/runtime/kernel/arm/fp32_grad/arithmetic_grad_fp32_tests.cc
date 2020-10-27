@@ -25,7 +25,6 @@
 #include "src/kernel_registry.h"
 #include "src/ops/arithmetic_grad.h"
 
-#ifdef PRIMITIVE_WRITEABLE
 namespace mindspore {
 
 ArithmeticParameter *PopulateArithmeticParameter(mindspore::schema::PrimitiveType type,
@@ -54,6 +53,7 @@ class TestArithmeticGradFp32 : public mindspore::CommonTest {
   TestArithmeticGradFp32() {}
 };
 
+#ifdef PRIMITIVE_WRITEABLE
 std::vector<lite::Tensor *> GenerateTensorsForTest(const char *test, int test_id) {
   size_t input_size;
   std::vector<int> large_dim({4, 6});
@@ -630,7 +630,81 @@ TEST_F(TestArithmeticGradFp32, Test3DDivGrad2Fp32) {
   delete kernel_obj;
   MS_LOG(INFO) << "TestDivGrad2Fp32 passed";
 }
+#endif
+
+TEST_F(TestArithmeticGradFp32, TestMaximumGradBroadcastFp32) {
+  std::vector<int> large_dim({4, 6});
+  std::vector<int> small_dim({6});
+
+  large_dim = std::vector<int>({1, 2, 3});
+  small_dim = std::vector<int>({1, 3});
+  int large_size = (2*3);
+  int small_size = 3;
+  size_t input_size;
+  char *dx1_file = const_cast<char *>("./test_data/operators/x1_maximum.bin");
+  char *dx2_file = const_cast<char *>("./test_data/operators/x2_maximum.bin");
+
+  std::string yt_path = "./test_data/operators/yt_maximum.bin";
+  auto dy_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(yt_path.c_str(), &input_size));
+  EXPECT_EQ(input_size, large_size * sizeof(float));
+  lite::Tensor *dy_tensor = new lite::Tensor(TypeId::kNumberTypeFloat32, large_dim);
+  dy_tensor->SetData(dy_data);
+
+  auto x1_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(dx1_file, &input_size));
+  lite::Tensor *x1_tensor = new lite::Tensor(TypeId::kNumberTypeFloat32, small_dim);
+  x1_tensor->SetData(x1_data);
+
+  auto x2_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(dx2_file, &input_size));
+  lite::Tensor *x2_tensor = new lite::Tensor(TypeId::kNumberTypeFloat32, large_dim);
+  x2_tensor->SetData(x2_data);
+
+  auto dx1_data = new float[large_size];
+  lite::Tensor *dx1_tensor = new lite::Tensor(TypeId::kNumberTypeFloat32, small_dim);
+  dx1_tensor->SetData(dx1_data);
+
+  auto dx2_data = new float[small_size];
+  lite::Tensor *dx2_tensor = new lite::Tensor(TypeId::kNumberTypeFloat32, large_dim);
+  dx2_tensor->SetData(dx2_data);
+
+  std::vector<lite::Tensor *> inputs = {x1_tensor, x2_tensor, dy_tensor};
+  std::vector<lite::Tensor *> outputs = {dx1_tensor, dx2_tensor};
+
+  auto param = PopulateArithmeticParameter(schema::PrimitiveType_MaximumGrad, inputs, outputs);
+
+  lite::InnerContext ctx;
+  ctx.thread_num_ = 1;
+  ASSERT_EQ(lite::RET_OK, ctx.Init());
+
+  kernel::KernelKey desc = {kernel::kCPU, TypeId::kNumberTypeFloat32, schema::PrimitiveType_MaximumGrad};
+  auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
+  auto kernel_obj = creator(inputs, outputs, reinterpret_cast<OpParameter *>(param), &ctx, desc, nullptr);
+  kernel_obj->Run();
+
+  float *output_ptr = reinterpret_cast<float *>(outputs[1]->MutableData());
+  printf("==================output data=================\n");
+  for (int i = 0; i < 6; i++) {
+    std::cout << output_ptr[i] << " ,";
+  }
+  std::cout << std::endl;
+
+  std::string dx1_path = "./test_data/operators/x1_grad_maximum.bin";
+  EXPECT_EQ(0, lite::CompareRelativeOutput(reinterpret_cast<float *>(outputs[0]->MutableData()), dx1_path));
+
+  std::string output_path = "./test_data/operators/x2_grad_maximum.bin";
+  EXPECT_EQ(0, lite::CompareRelativeOutput(output_ptr, output_path));
+  for (auto tensor : inputs) {
+    delete[] reinterpret_cast<float *>(tensor->MutableData());
+    tensor->SetData(nullptr);
+    delete tensor;
+  }
+  for (auto tensor : outputs) {
+    delete[] reinterpret_cast<float *>(tensor->MutableData());
+    tensor->SetData(nullptr);
+    delete tensor;
+  }
+  delete kernel_obj;
+  MS_LOG(INFO) << "TestMaximumGradBroadcastFp32 passed";
+}
 
 }  // namespace mindspore
 
-#endif
