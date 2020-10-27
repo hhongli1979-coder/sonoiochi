@@ -32,7 +32,6 @@ namespace mindspore {
 // op name. Op which not exists in operator/ops.h, so define it's name here
 constexpr auto kFour2FiveOpName = "Four2Five";
 constexpr auto kFive2FourOpName = "Five2Four";
-constexpr auto kConv2DOpName = "Conv2D";
 constexpr auto kConvBN1OpName = "ConvBN1";
 constexpr auto kBN2AddReluOpName = "BN2AddRelu";
 constexpr auto kBN2ReLUOpName = "BN2Relu";
@@ -43,12 +42,6 @@ constexpr auto kFusedBN3OpName = "FusedBN3";
 constexpr auto kBNGrad1OpName = "BNGrad1";
 constexpr auto kBNGrad2OpName = "BNGrad2";
 constexpr auto kBNGrad3OpName = "BNGrad3";
-constexpr auto kFusedBatchNormEx = "FusedBatchNormEx";
-constexpr auto kFusedBatchNormExWithActivation = "FusedBatchNormExWithActivation";
-constexpr auto kFusedBatchNormExWithAddAndActivation = "FusedBatchNormExWithAddAndActivation";
-constexpr auto kFusedBatchNormGradEx = "FusedBatchNormGradEx";
-constexpr auto kFusedBatchNormGradExWithActivation = "FusedBatchNormGradExWithActivation";
-constexpr auto kFusedBatchNormGradExWithAddAndActivation = "FusedBatchNormGradExWithAddAndActivation";
 constexpr auto kClearZeroOpName = "ClearZero";
 constexpr auto kAtomicAddrCleanOpName = "AtomicAddrClean";
 constexpr auto kGetNextOpName = "GetNext";
@@ -85,8 +78,6 @@ constexpr auto kSplitVOpName = "SplitV";
 constexpr auto kSparseApplyAdagradOpName = "SparseApplyAdagrad";
 constexpr auto kMomentumOpName = "Momentum";
 constexpr auto kApplyMomentumOpName = "ApplyMomentum";
-constexpr auto kCombineMomentumOpName = "CombineMomentum";
-constexpr auto kCombineMomentumWeightOpName = "CombineMomentumWeight";
 constexpr auto kApplyAdadeltaOpName = "ApplyAdadelta";
 constexpr auto kApplyAdagradOpName = "ApplyAdagrad";
 constexpr auto kApplyAdagradDAName = "ApplyAdagradDA";
@@ -125,11 +116,9 @@ constexpr auto kLayerNormBetaGammaBackpropOpName = "LayerNormBetaGammaBackprop";
 constexpr auto kLambNextMVOpName = "LambNextMV";
 constexpr auto kConfusionTransposeDOpName = "ConfusionTransposeD";
 constexpr auto kAdamApplyOneWithDecayOpName = "AdamApplyOneWithDecay";
-constexpr auto kAdamApplyOneWithDecayAssignOpName = "AdamApplyOneWithDecayAssign";
 constexpr auto kBatchNormGradOpName = "BatchNormGrad";
 constexpr auto kBNInferOpName = "BNInfer";
 constexpr auto kAdamApplyOneOpName = "AdamApplyOne";
-constexpr auto kAdamApplyOneAssignOpName = "AdamApplyOneAssign";
 constexpr auto kResizeNearestNeighborGradOpName = "ResizeNearestNeighborGrad";
 constexpr auto kFusedMulAddOpName = "FusedMulAdd";
 constexpr auto kFusedMulAddNOpName = "FusedMulAddN";
@@ -176,7 +165,6 @@ constexpr auto kStridedReadOpName = "StridedRead";
 constexpr auto kStridedWriteOpName = "StridedWrite";
 constexpr auto kFusedAdamWeightDecayName = "FusedAdamWeightDecay";
 constexpr auto kFusedAdamName = "FusedAdam";
-constexpr auto kFusedSparseAdamName = "FusedSparseAdam";
 constexpr auto kApplyAdagradV2OpName = "ApplyAdagradV2";
 constexpr auto kSparseApplyAdagradV2OpName = "SparseApplyAdagradV2";
 constexpr auto kSparseApplyFtrlOpName = "SparseApplyFtrl";
@@ -193,51 +181,9 @@ constexpr auto kPushOpName = "Push";
 constexpr auto kPullOpName = "Pull";
 constexpr auto kEmbeddingLookupOpName = "EmbeddingLookup";
 constexpr auto kEmbeddingLookupProxyOpName = "EmbeddingLookupProxy";
-constexpr auto kPaddingOpName = "Padding";
-constexpr auto kAvgPoolOpName = "AvgPool";
-constexpr auto kAvgPoolGradGpuOpName = "AvgPoolGradGpu";
-constexpr auto kmaxPoolGradOpName = "MaxPoolGrad";
-constexpr auto kTensorAddOpName = "TensorAdd";
-constexpr auto kCastOpName = "Cast";
-constexpr auto kGreaterEqualOpName = "GreaterEqual";
-constexpr auto kAbsOpName = "Abs";
-constexpr auto kExpOpName = "Exp";
-constexpr auto kNegOpName = "Neg";
-constexpr auto kMinimumOpName = "Minimum";
-constexpr auto kMaximumOpName = "Maximum";
-constexpr auto kMulOpName = "Mul";
-constexpr auto kSubOpName = "Sub";
-constexpr auto kLogOpName = "Log";
-constexpr auto kPowOpName = "Pow";
-constexpr auto kReciprocalOpName = "Reciprocal";
-constexpr auto kEqualOpName = "Equal";
-constexpr auto kLessOpName = "Less";
-constexpr auto kLessEqualOpName = "LessEqual";
-constexpr auto kSquareOpName = "Square";
-constexpr auto kSelectOpName = "Select";
-constexpr auto kReduceSumOpName = "ReduceSum";
-constexpr auto kReduceMinOpName = "ReduceMin";
-constexpr auto kReduceMaxOpName = "ReduceMax";
-constexpr auto kFusedWeightScaleApplyMomentum = "FusedWeightScaleApplyMomentum";
-constexpr auto kFusedScaleApplyMomentum = "FusedScaleApplyMomentum";
 constexpr auto kBasicLSTMCellWeightGradOpName = "BasicLSTMCellWeightGrad";
 constexpr auto kBasicLSTMCellInputGradOpName = "BasicLSTMCellInputGrad";
 constexpr auto kBasicLSTMCellOpName = "BasicLSTMCell";
-constexpr auto kDynamicRNNOpName = "DynamicRNN";
-constexpr auto kLSTMInputGradOpName = "LSTMInputGrad";
-constexpr auto kFusedSparseFtrlName = "FusedSparseFtrl";
-constexpr auto kFusedSparseProximalAdagradName = "FusedSparseProximalAdagrad";
-constexpr auto kFusedSparseLazyAdamName = "FusedSparseLazyAdam";
-constexpr auto kSparseApplyFtrlName = "SparseApplyFtrl";
-constexpr auto kSparseApplyFtrlV2Name = "SparseApplyFtrlV2";
-constexpr auto kSGDName = "SGD";
-constexpr auto kLARSUpdateName = "LARSUpdate";
-
-// Hcom Op Type
-constexpr auto kHcomOpTypeAllReduce = "HcomAllReduce";
-constexpr auto kHcomOpTypeAllGather = "HcomAllGather";
-constexpr auto kHcomOpTypeBroadcast = "HcomBroadcast";
-constexpr auto kHcomOpTypeReduceScatter = "HcomReduceScatter";
 
 // attr key name
 constexpr auto kAttrInputNames = "input_names";
@@ -265,12 +211,10 @@ constexpr auto kAttrDataType = "data_type";
 constexpr auto kAttrActiveTarget = "active_target";
 constexpr auto kAttrActiveStreamList = "active_stream_list";
 constexpr auto kAttrTrueBranchStream = "true_branch_stream";
-constexpr auto kAttrStreamSwitchKind = "stream_switch_kind";
 constexpr auto kAttrEventId = "event_id";
 constexpr auto kAttrDynInput = "dynamic";
 constexpr auto kAttrDynInputSizes = "dyn_input_sizes";
 constexpr auto kAttrSrcFormat = "src_format";
-constexpr auto kAttrDstFormat = "dst_format";
 constexpr auto kAttrMultiples = "multiples";
 constexpr auto kAttrFixPrecision = "fix_precision";
 constexpr auto kAttrOutputPrecision = "output_precision";
@@ -281,7 +225,6 @@ constexpr auto kAttrLabelForInsertStreamActive = "label_for_insert_stream_active
 constexpr auto kAttrFusion = "fusion";
 constexpr auto kAttrGroup = "group";
 constexpr auto kAttrOp = "op";
-constexpr auto kAttrRootRank = "root_rank";
 constexpr auto kAttrIsTraining = "is_training";
 constexpr auto kAttrFusionId = "fusion_id";
 constexpr auto kAttrLabelIndex = "label_index";
@@ -312,15 +255,6 @@ constexpr auto kAttrInputNums = "inputNums";
 constexpr auto kAttrT = "T";
 constexpr auto kAttrNum = "num";
 constexpr auto kAttrRankSize = "rank_size";
-constexpr auto kAttrPadDimSize = "pad_dim_size";
-constexpr auto kAttrNumSegments = "num_segments";
-constexpr auto kAttrBegin = "begin";
-constexpr auto kAttrSize = "size";
-constexpr auto kAttrIsDynamicShape = "is_dynamic_shape";
-constexpr auto kAttrInputIsDynamicShape = "input_is_dynamic_shape";
-constexpr auto kAttrOutputIsDynamicShape = "output_is_dynamic_shape";
-constexpr auto kAttrCompileInfo = "compile_info";
-constexpr auto kAttrFusionType = "fusion_type";
 
 // attr value
 constexpr auto kValueTargetSwitch = "target_switch";
@@ -340,14 +274,11 @@ const int kValueNodeTensorMask = 2;
 // define special index in special node
 constexpr auto kAnfPrimitiveIndex = 0;
 constexpr auto kFirstDataInputIndex = 1;
+constexpr auto kAnfPartialFuncGraphIndex = 1;
 constexpr auto kRealInputNodeIndexInTupleGetItem = 1;
 constexpr auto kInputNodeOutputIndexInTupleGetItem = 2;
 constexpr auto kTupleGetItemInputSize = 3;
 constexpr auto kSwitchInputSize = 4;
-constexpr auto kFirstBranchInSwitch = 2;
-constexpr auto kCallKernelGraphIndex = 1;
-constexpr auto kSwitchTrueKernelGraphIndex = 2;
-constexpr auto kSwitchFalseKernelGraphIndex = 3;
 // index define of control depend
 constexpr auto kControlDependPriorIndex = 1;
 constexpr auto kControlDependBehindIndex = 2;
@@ -376,38 +307,25 @@ const std::set<std::string> kOpFormatList = {
   kOpFormat_HWCN,        kOpFormat_NC1HWC0,       kOpFormat_FRAC_Z, kOpFormat_C1HWNCoC0,      kOpFormat_FRAC_NZ,
   kOpFormat_NC1HWC0_C04, kOpFormat_FRACTAL_Z_C04, kOpFormat_NDHWC,  kOpFormat_FRACTAL_ZN_LSTM};
 const std::set<std::string> kDefaultCompatibleFormat = {kOpFormat_ND, kOpFormat_NCHW, kOpFormat_NHWC, kOpFormat_HWCN};
-const std::set<std::string> kOptOperatorSet = {kMomentumOpName,
-                                               kApplyMomentumOpName,
-                                               kApplyAdadeltaOpName,
-                                               kApplyAdagradOpName,
-                                               kApplyAdagradDAName,
-                                               kApplyAdamOpName,
-                                               kApplyAdaMaxOpName,
-                                               kApplyAddSignOpName,
-                                               kApplyCenteredRMSPOpName,
-                                               kApplyFtrlOpName,
-                                               kApplyFtrlV2OpName,
-                                               kApplyGradientDescentOpName,
-                                               kApplyPowerSignOpName,
-                                               kApplyProximalAdagradOpName,
-                                               kApplyProximalGradientDescentOpName,
-                                               kApplyRMSPropOpName,
-                                               kFusedAdamWeightDecayName,
-                                               kFusedAdamName,
-                                               kFusedSparseAdamName,
-                                               kFusedWeightScaleApplyMomentum,
-                                               kFusedScaleApplyMomentum,
-                                               kApplyCenteredRMSPropOpName,
-                                               kFusedSparseFtrlName,
-                                               kFusedSparseProximalAdagradName,
-                                               kFusedSparseLazyAdamName,
-                                               kSparseApplyFtrlName,
-                                               kSparseApplyFtrlV2Name,
-                                               kSGDName,
-                                               kLARSUpdateName,
-                                               kPullOpName,
-                                               kCombineMomentumWeightOpName,
-                                               kCombineMomentumOpName};
+const std::set<std::string> kOptOperatorSet = {
+  kMomentumOpName,
+  kApplyMomentumOpName,
+  kApplyAdadeltaOpName,
+  kApplyAdagradOpName,
+  kApplyAdagradDAName,
+  kApplyAdamOpName,
+  kApplyAdaMaxOpName,
+  kApplyAddSignOpName,
+  kApplyCenteredRMSPOpName,
+  kApplyFtrlOpName,
+  kApplyFtrlV2OpName,
+  kApplyGradientDescentOpName,
+  kApplyPowerSignOpName,
+  kApplyProximalAdagradOpName,
+  kApplyProximalGradientDescentOpName,
+  kApplyRMSPropOpName,
+  kPullOpName,
+};
 
 const std::set<std::string> kHWSpecialFormatSet = {
   kOpFormat_FRAC_Z,    kOpFormat_NC1KHKWHWC0, kOpFormat_NC1HWC0,       kOpFormat_FRAC_NZ,
@@ -462,5 +380,6 @@ static inline uint64_t GetCurrentUSec() {
   do {                                                                                                      \
     MS_LOG(INFO) << #stage << " called " << count_##stage << " times, costs " << total_##stage << " usec."; \
   } while (0)
+
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_UTILS_UTILS_H_

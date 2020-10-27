@@ -16,12 +16,12 @@
 import math
 import os
 
-from mindspore._checkparam import Validator
-from .. import context, nn
-from ._utils import _exec_datagraph, _get_types_and_shapes, _construct_tensor_list
+from mindspore._checkparam import check_bool, check_int
+from .. import context
+from ._utils import _exec_datagraph, _get_types_and_shapes, _to_tensor, \
+    _construct_tensor_list, _to_full_shapes, _to_full_tensor
 from ..nn.wrap import GetNextSingleOp
-from ..parallel._utils import _get_device_num, _get_global_rank, _need_to_full, _to_full_shapes
-from ..ops import operations as P
+from ..parallel._utils import _get_device_num, _get_global_rank, _need_to_full
 
 
 def _send_data(dataset, epoch_num):
@@ -37,70 +37,9 @@ def _send_data_no_flag(dataset, epoch_num):
     exec_dataset.send(epoch_num)
 
 
-def connect_network_with_dataset(network, dataset_helper):
-    """
-    Connect the `network` with dataset in `dataset_helper`.
-
-    This function wraps the input network with 'GetNext' so that the data can be fetched automatically from the
-    data channel corresponding to the 'queue_name' and passed to the input network during forward computation.
-
-    Note:
-        In the case of running the network on Ascend in graph mode, this function will wrap the input network with
-        'GetNext', in other cases, the input network will be returned with no change.
-        The 'GetNext' is required to get data only in sink mode, so this function is not applicable to no-sink mode.
-
-    Args:
-        network (Cell): The training network for dataset.
-        dataset_helper(DatasetHelper): A class to process the MindData dataset, it provides the type, shape and queue
-            name of the dataset to wrap the `GetNext`.
-
-    Outputs:
-        Cell, a new network wrapped with 'GetNext' in the case of running the task on Ascend in graph mode, otherwise
-        it is the input network.
-
-    Examples:
-        >>> # call create_dataset function to create a regular dataset, refer to mindspore.dataset
-        >>> train_dataset = create_dataset()
-        >>> dataset_helper = mindspore.DatasetHelper(train_dataset, dataset_sink_mode=True)
-        >>> net = Net()
-        >>> net_with_get_next = connect_network_with_dataset(net, dataset_helper)
-    """
-    class _DataWrapper(nn.Cell):
-        """
-        Wraps the input network with a dataset which automatically fetches data with 'GetNext' function from the
-        dataset channel 'queue_name' and performs the forward computation.
-        """
-        def __init__(self, network, dataset_types, dataset_shapes, queue_name):
-            super(_DataWrapper, self).__init__(auto_prefix=False, flags=network.get_flags())
-            # Also copy the flag in `network` construct
-            flags = getattr(network.__class__.construct, "_mindspore_flags", {})
-            self.add_flags(**flags)
-            self.get_next = P.GetNext(dataset_types, dataset_shapes, len(dataset_types), queue_name)
-            self.network = network
-
-        def construct(self):
-            outputs = self.get_next()
-            return self.network(*outputs)
-
-    dataset_iter = dataset_helper.iter
-    dataset = dataset_iter.dataset
-
-    if isinstance(dataset_iter, _DatasetIterNormal):
-        raise RuntimeError("Dataset should be connected with network only in sink mode.")
-
-    if not hasattr(dataset, '__ME_INITED__') and context.get_context("device_target") == "Ascend" and \
-            not context.get_context("enable_ge"):
-        dataset.__ME_INITED__ = True
-        dataset_types, dataset_shapes = dataset_helper.types_shapes()
-        queue_name = dataset.__TRANSFER_DATASET__.queue_name
-
-        network = _DataWrapper(network, dataset_types, dataset_shapes, queue_name)
-    return network
-
-
 class DatasetHelper:
     """
-    DatasetHelper is a class to process the MindData dataset and it provides the information of dataset.
+    Help function to use the MindData dataset.
 
     According to different contexts, change the iterations of dataset and use the same iteration for loop in different
     contexts.
@@ -113,7 +52,7 @@ class DatasetHelper:
         dataset_sink_mode (bool): If true use GetNext to fetch the data, or else feed the data from host. Default: True.
         sink_size (int): Control the amount of data in each sink.
                              If sink_size=-1, sink the complete dataset for each epoch.
-                             If sink_size>0, sink sink_size data for each epoch. Default: -1.
+                             If sink_size>0, sink sink_size data for each epoch. Default: None.
         epoch_num (int): Control the number of epoch data to send. Default: 1.
 
     Examples:
@@ -122,9 +61,11 @@ class DatasetHelper:
         >>>     outputs = network(*inputs)
     """
 
-    def __init__(self, dataset, dataset_sink_mode=True, sink_size=-1, epoch_num=1):
-        dataset_sink_mode = Validator.check_bool(dataset_sink_mode)
-        Validator.check_is_int(sink_size)
+    def __init__(self, dataset, dataset_sink_mode=True, sink_size=None, epoch_num=1):
+        check_bool(dataset_sink_mode)
+        if sink_size is None:
+            sink_size = dataset.get_dataset_size()
+        check_int(sink_size)
         if sink_size < -1 or sink_size == 0:
             raise ValueError("The sink_size must be -1 or positive, but got sink_size {}.".format(sink_size))
 
@@ -145,7 +86,7 @@ class DatasetHelper:
             self.iter = iterclass(dataset, sink_size, epoch_num)
         else:
             iterclass = _DatasetIterNormal
-            self.iter = iterclass(dataset, epoch_num=epoch_num)
+            self.iter = iterclass(dataset)
 
     def __iter__(self):
         return self.iter.__iter__()
@@ -163,10 +104,6 @@ class DatasetHelper:
         """Free up resources about data sink."""
         self.iter.stop_send()
 
-    def continue_send(self):
-        """continue send data to device at the beginning of epoch."""
-        self.iter.continue_send()
-
 
 class _DatasetIter:
     """Base iter for dataset helper"""
@@ -179,6 +116,7 @@ class _DatasetIter:
             if hasattr(dataset, '__loop_size__'):
                 self.sink_size = dataset.__loop_size__
             dataset.__TRANSFER_DATASET__ = _exec_datagraph(dataset, self.sink_size)
+            dataset.__ME_INITED__ = dataset.__TRANSFER_DATASET__.queue_name
 
             if not hasattr(dataset, '__no_send__'):
                 _send_data(dataset, epoch_num)
@@ -186,7 +124,6 @@ class _DatasetIter:
             _send_data_no_flag(dataset, epoch_num)
 
         self.stop_send = dataset.__TRANSFER_DATASET__.stop_send
-        self.continue_send = dataset.__TRANSFER_DATASET__.continue_send
         self.dataset_types, self.dataset_shapes = _get_types_and_shapes(dataset)
 
     def __iter__(self):
@@ -272,7 +209,7 @@ class _DatasetIterMS(_DatasetIter):
         else:
             self.sink_count = dataset.get_dataset_size()
 
-        queue_name = dataset.__TRANSFER_DATASET__.queue_name
+        queue_name = dataset.__ME_INITED__
         self.op = GetNextSingleOp(self.dataset_types, self.dataset_shapes, queue_name)
 
 
@@ -290,19 +227,17 @@ class _DatasetIterPSLite(_DatasetIter):
 
 class _DatasetIterNormal:
     """Iter for normal(non sink) mode, feed the data from host."""
-
-    def __init__(self, dataset, epoch_num=-1):
+    def __init__(self, dataset):
         self.dataset = dataset
         self.device_num = _get_device_num()
         self.global_rank = _get_global_rank()
-        self.iter = self.dataset.create_tuple_iterator(num_epochs=epoch_num)
+        self.iter = self.dataset.create_tuple_iterator()
 
     def __iter__(self):
         return self
 
     def __next__(self):
         data = self.iter.__next__()
-        return data
-
-
-__all__ = ["DatasetHelper", "connect_network_with_dataset"]
+        if _need_to_full():
+            return _to_full_tensor(data, self.device_num, self.global_rank)
+        return _to_tensor(data)

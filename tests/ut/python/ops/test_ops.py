@@ -26,7 +26,6 @@ from mindspore.ops import functional as F
 from mindspore.ops import operations as P
 from mindspore.ops.operations import _grad_ops as G
 from mindspore.ops.operations import _inner_ops as inner
-from mindspore.ops.operations import _quant_ops as Q
 from ..ut_filter import non_graph_engine
 from ....mindspore_test_framework.mindspore_test import mindspore_test
 from ....mindspore_test_framework.pipeline.forward.compile_forward \
@@ -34,9 +33,6 @@ from ....mindspore_test_framework.pipeline.forward.compile_forward \
             pipeline_for_compile_forward_ge_graph_for_case_by_case_config_exception)
 from ....mindspore_test_framework.pipeline.gradient.compile_gradient \
     import pipeline_for_compile_grad_ge_graph_for_case_by_case_config
-from ....ops_common import convert
-
-grad_all_with_sens = C.GradOperation(get_all=True, sens_param=True)
 
 
 class InputBackward(nn.Cell):
@@ -44,7 +40,7 @@ class InputBackward(nn.Cell):
         super(InputBackward, self).__init__()
         self.network = network
         self.network.set_train()
-        self.grad = grad_all_with_sens
+        self.grad = C.grad_all_with_sens
 
     def construct(self, x1, x2, x3, sens):
         return self.grad(self.network)(x1, x2, x3, sens)
@@ -84,33 +80,6 @@ class NetForConcat1(nn.Cell):
 
     def construct(self, x1, x2):
         return self.concat((x1, x2))
-
-
-class NetForConcat2(nn.Cell):
-    def __init__(self):
-        super(NetForConcat2, self).__init__()
-        self.concat = P.Concat(axis=2)
-
-    def construct(self, x1, x2):
-        return self.concat((x1, x2))
-
-
-class NetForConcat3(nn.Cell):
-    def __init__(self):
-        super(NetForConcat3, self).__init__()
-        self.concat = P.Concat(axis=0)
-
-    def construct(self, x1, x2, x3):
-        return self.concat((x1, x2, x3))
-
-
-class NetForConcat4(nn.Cell):
-    def __init__(self):
-        super(NetForConcat4, self).__init__()
-        self.concat = P.Concat(axis=-1)
-
-    def construct(self, x1, x2, x3):
-        return self.concat((x1, x2, x3))
 
 
 class NetForPackInput(nn.Cell):
@@ -216,31 +185,6 @@ class HistogramSummaryNet(nn.Cell):
         return out
 
 
-class Moments(nn.Cell):
-    """Moments net definition"""
-
-    def __init__(self, axis=None, keep_dims=None):
-        super(Moments, self).__init__()
-        self.moments = nn.Moments(axis=axis, keep_dims=keep_dims)
-
-    def construct(self, input_x):
-        mean, variance = self.moments(input_x)
-        return mean, variance
-
-
-class CountNonZero(nn.Cell):
-    """CountNonZero net definition"""
-
-    def __init__(self, axis, keep_dims, dtype):
-        super(CountNonZero, self).__init__()
-        self.axis = axis
-        self.keep_dims = keep_dims
-        self.dtype = dtype
-    def construct(self, input_x):
-        nonzero_num = C.count_nonzero(input_x, self.axis, self.keep_dims, self.dtype)
-        return nonzero_num
-
-
 class ScatterUpdate(nn.Cell):
     """ScatterUpdate net definition"""
 
@@ -318,7 +262,6 @@ class ScatterNdSub(nn.Cell):
         out = self.scatter_nd_sub(self.ref, indices, updates)
         return out
 
-
 class ScatterNdAdd(nn.Cell):
     """ScatterNdAdd net definition"""
 
@@ -364,7 +307,7 @@ class ScatterDiv(nn.Cell):
     def __init__(self, ref_shape, dtype=np.float32, use_locking=False):
         super(ScatterDiv, self).__init__()
         self.scatter_div = P.ScatterDiv(use_locking)
-        self.ref = Parameter(Tensor(np.ones(ref_shape, dtype) * 10), name="ref")
+        self.ref = Parameter(Tensor(np.ones(ref_shape, dtype)*10), name="ref")
 
     def construct(self, indices, updates):
         out = self.scatter_div(self.ref, indices, updates)
@@ -679,18 +622,6 @@ class UniformNet(nn.Cell):
         return out
 
 
-class CTCGreedyDecoderNet(nn.Cell):
-    def __init__(self):
-        super(CTCGreedyDecoderNet, self).__init__()
-        self.ctc_greedy_decoder = P.CTCGreedyDecoder()
-        self.assert_op = P.Assert(300)
-
-    def construct(self, inputs, sequence_length):
-        out = self.ctc_greedy_decoder(inputs, sequence_length)
-        self.assert_op(True, (out[0], out[1], out[2], out[3]))
-        return out[2]
-
-
 class StridedSliceNet(nn.Cell):
     def __init__(self):
         super(StridedSliceNet, self).__init__()
@@ -763,18 +694,6 @@ class BasicLSTMCellNet(nn.Cell):
 
     def construct(self, x, h, c, w, b):
         return self.lstm(x, h, c, w, b)
-
-
-class EditDistance(nn.Cell):
-    def __init__(self, hypothesis_shape, truth_shape, normalize=True):
-        super(EditDistance, self).__init__()
-        self.edit_distance = P.EditDistance(normalize)
-        self.hypothesis_shape = hypothesis_shape
-        self.truth_shape = truth_shape
-
-    def construct(self, hypothesis_indices, hypothesis_values, truth_indices, truth_values):
-        return self.edit_distance(hypothesis_indices, hypothesis_values, self.hypothesis_shape,
-                                  truth_indices, truth_values, self.truth_shape)
 
 
 test_case_math_ops = [
@@ -968,14 +887,13 @@ test_case_math_ops = [
         'block': G.MinimumGrad(),
         'desc_inputs': [[2, 3, 3, 5], [2, 3, 3, 5], [2, 3, 3, 5]],
         'skip': ['backward']}),
-    ('StridedSlice_00', {
-        'block': P.StridedSlice(shrink_axis_mask=0),
+    ('StridedSlice', {
+        'block': P.StridedSlice(),
         'desc_const': [(0, 1, 2, 1),
                        (2, 3, 3, 4),
-                       (1, 1, 1, 2)],
+                       (1, 1, 1, 1)],
         'desc_inputs': [[2, 3, 3, 5]],
-        'desc_bprop': [[2, 2, 1, 3]],
-        'skip': ['backward']}),
+        'desc_bprop': [[2, 2, 1, 3]]}),
     ('Slice_1', {
         'block': P.Slice(),
         'desc_const': [(0, 1, 2, 1),
@@ -1082,26 +1000,6 @@ test_case_math_ops = [
         'desc_inputs': [Tensor(np.array([[True, False, False], [False, True, True]])),
                         [2, 3], [2, 3]],
         'desc_bprop': [[2, 3]]}),
-    ('Moments', {
-        'block': Moments(axis=(), keep_dims=False),
-        'desc_inputs': [Tensor(np.random.rand(3, 16, 5, 4).astype(np.float32))],
-        'skip': ['backward']}),
-    ('CountNonZero', {
-        'block': CountNonZero(axis=(), keep_dims=False, dtype=mstype.int32),
-        'desc_inputs': [Tensor(np.random.rand(3, 16, 5, 4).astype(np.float32))],
-        'skip': ['backward']}),
-    ('FakeQuantWithMinMaxVars', {
-        'block': Q.FakeQuantWithMinMaxVars(num_bits=8, narrow_range=False),
-        'desc_inputs': [Tensor(np.random.rand(3, 16, 5, 5), mstype.float32),
-                        Tensor(np.array([-6]), mstype.float32),
-                        Tensor(np.array([6]), mstype.float32)],
-        'desc_bprop': [Tensor(np.random.rand(3, 16, 5, 5), mstype.float32)]}),
-    ('FakeQuantWithMinMaxVarsPerChannel', {
-        'block': Q.FakeQuantWithMinMaxVarsPerChannel(num_bits=8, narrow_range=False),
-        'desc_inputs': [Tensor(np.random.rand(3, 16, 5, 4), mstype.float32),
-                        Tensor(np.array([-6, -1, -2, -3]), mstype.float32),
-                        Tensor(np.array([6, 1, 2, 3]), mstype.float32)],
-        'desc_bprop': [Tensor(np.random.rand(3, 16, 5, 4), mstype.float32)]}),
     ('Rank', {
         'block': P.Rank(),
         'desc_inputs': [[2, 3]],
@@ -1153,7 +1051,7 @@ test_case_math_ops = [
         'desc_bprop': [Tensor(np.ones((2, 3, 4, 5), np.bool_))]}),
     ('NotEqual_0', {
         'block': P.NotEqual(),
-        'desc_inputs': [Tensor(np.array(1).astype(np.int32)), [2, 3, 4, 5]],
+        'desc_inputs': [1, [2, 3, 4, 5]],
         'desc_bprop': [Tensor(np.ones((2, 3, 4, 5), np.bool_))],
         'skip': ['backward']}),
     ('ApproximateEqual', {
@@ -1474,6 +1372,11 @@ test_case_nn_ops = [
         'desc_inputs': [[2, 16], [2, 16], [2, 16], [2, 16], [16]],
         'desc_bprop': [[2, 16], [16], [16]],
         'skip': ['backward']}),
+    ('FusedBatchNorm', {
+        'block': P.FusedBatchNorm(),
+        'desc_inputs': [[128, 64, 32, 64], [64], [64], [64], [64]],
+        'desc_bprop': [[128, 64, 32, 64], [64], [64], [64], [64]],
+        'skip': []}),
     ('FusedBatchNormGrad', {
         'block': G.FusedBatchNormGrad(),
         'desc_inputs': [[128, 64, 32, 64], [128, 64, 32, 64], [64], [64], [64]],
@@ -1771,10 +1674,6 @@ test_case_nn_ops = [
                         Tensor(np.array([1, 2, 3, 4]).astype(np.int32)),
                         Tensor(np.array([6, 6, 6, 6]).astype(np.int32))],
         'desc_bprop': [[4], [6, 4, 6]]}),
-    ('CTCGreedyDecoder', {
-        'block': CTCGreedyDecoderNet(),
-        'desc_inputs': [[2, 2, 3], Tensor(np.array([2, 2]).astype(np.int32))],
-        'skip': ['backward']}),
     ('L2Loss_1', {
         'block': P.L2Loss(),
         'desc_inputs': [Tensor(np.array([1, 2, 3, 4]), mstype.float32)],
@@ -1786,7 +1685,7 @@ test_case_nn_ops = [
     ('ResizeBilinear', {
         'block': P.ResizeBilinear((5, 5)),
         'desc_inputs': [Tensor([[[[1, 2, 3, 4, 5], [1, 2, 3, 4, 5]]]], mstype.float16)],
-        'desc_bprop': [Tensor([[[[1, 2, 3, 4, 5], [1, 2, 3, 4, 5]]]], mstype.float32)]}),
+        'desc_bprop': [Tensor([[[[1, 2, 3, 4, 5], [1, 2, 3, 4, 5]]]], mstype.float16)]}),
     ('ResizeBilinearGrad', {
         'block': G.ResizeBilinearGrad(),
         'desc_inputs': [Tensor([[[[1, 2, 3, 4, 5]]]], mstype.float32), Tensor([[[[1, 2, 3, 4, 5]]]], mstype.float32)],
@@ -1795,7 +1694,7 @@ test_case_nn_ops = [
     ('ROIAlign', {
         'block': P.ROIAlign(7, 7, 0.03125, 2),
         'desc_inputs': [[2, 256, 192, 320], [1024, 5]],
-        'desc_bprop': [[1024, 256, 7, 7]]}),
+        'desc_bprop': [[7, 7]]}),
     ('ROIAlignGrad', {
         'block': G.ROIAlignGrad((1, 1, 1, 1), 2, 2, 0.5, 2),
         'desc_inputs': [[1, 1, 2, 2], [1, 5]],
@@ -1966,15 +1865,15 @@ test_case_array_ops = [
         'desc_inputs': [(Tensor(np.array([-1.6, -0.1, 1.5, 2.0]).astype(np.float32)))],
         'skip': ['backward']}),
     ('ConcatV2_0', {
-        'block': NetForConcat1(),
+        'block': P.Concat(),
         'desc_inputs': [
-            Tensor(np.array([[0, 1], [2, 1]]).astype(np.int32)),
-            Tensor(np.array([[0, 1], [2, 1]]).astype(np.int32))],
+            (Tensor(np.array([[0, 1], [2, 1]]).astype(np.int32)),
+             Tensor(np.array([[0, 1], [2, 1]]).astype(np.int32)))],
         'desc_bprop': [([4, 2], {'dtype': np.int32})]}),
     ('ConcatV2_1', {
-        'block': NetForConcat2(),
-        'desc_inputs': [Tensor(np.array([[[0, 1, 2]], [[2, 1, 2]]]).astype(np.int32)),
-                        Tensor(np.array([[[0, 1]], [[2, 1]]]).astype(np.int32))],
+        'block': P.Concat(axis=2),
+        'desc_inputs': [(Tensor(np.array([[[0, 1, 2]], [[2, 1, 2]]]).astype(np.int32)),
+                         Tensor(np.array([[[0, 1]], [[2, 1]]]).astype(np.int32)))],
         'desc_bprop': [([2, 1, 5], {'dtype': np.int32})]}),
     ('ConcatV2_2', {
         'block': NetForConcat(),
@@ -1985,17 +1884,17 @@ test_case_array_ops = [
         'desc_inputs': [[2, 2], [2, 2]],
         'desc_bprop': [[4, 2]]}),
     ('ConcatV2_4', {
-        'block': NetForConcat3(),
+        'block': P.Concat(axis=0),
         'desc_inputs': [
-            Tensor(np.ones((3, 2, 3), np.float32)),
-            Tensor(np.ones((5, 2, 3), np.float32)),
-            Tensor(np.ones((6, 2, 3), np.float32))],
+            (Tensor(np.ones((3, 2, 3), np.float32)),
+             Tensor(np.ones((5, 2, 3), np.float32)),
+             Tensor(np.ones((6, 2, 3), np.float32)))],
         'desc_bprop': [[14, 2, 3]]}),
     ('ConcatV2_5', {
-        'block': NetForConcat4(),
-        'desc_inputs': [Tensor(np.array([1], np.float32)),
-                        Tensor(np.array([1], np.float32)),
-                        Tensor(np.array([1], np.float32))],
+        'block': P.Concat(axis=-1),
+        'desc_inputs': [(Tensor(np.array([1], np.float32)),
+                         Tensor(np.array([1], np.float32)),
+                         Tensor(np.array([1], np.float32)))],
         'desc_bprop': [[3, ]]}),
     ('Pack_0', {
         'block': NetForPackInput(P.Pack()),
@@ -2093,15 +1992,6 @@ test_case_array_ops = [
         'desc_inputs': [Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]).astype(np.float32)),
                         Tensor(np.array([1, 2, 3]).astype(np.int32))],
         'desc_bprop': [[3, 3]]}),
-    ('EditDistance', {
-        'block': EditDistance(Tensor(np.array([1, 1, 2]).astype(np.int64)),
-                              Tensor(np.array([2, 2, 2]).astype(np.int64))),
-        'desc_inputs': [Tensor(np.array([[0, 0, 0], [1, 0, 1], [1, 1, 1]]).astype(np.int64)),
-                        Tensor(np.array([1, 2, 3]).astype(np.float32)),
-                        Tensor(np.array([[0, 1, 0], [0, 0, 1], [1, 1, 0], [1, 0, 1]]).astype(np.int64)),
-                        Tensor(np.array([1, 3, 2, 1]).astype(np.float32))],
-        'skip': ['backward'],
-    }),
     ('LinSpace', {
         'block': inner.LinSpace(),
         'desc_inputs': [Tensor([5, 5.5], mstype.float32),
@@ -2398,11 +2288,26 @@ test_case_other_ops = [
     ('IOU', {
         'block': P.IOU(),
         'desc_inputs': [Tensor(np.ones((256, 4), np.float16)), Tensor(np.ones((128, 4), np.float16))],
-        'desc_bprop': [convert([128, 256], np.float16)]}),
+        'desc_bprop': [[128, 256]]}),
     ('Summary', {
         'block': SummaryNet(),
         'desc_inputs': [Tensor(np.array([1.1]).astype(np.float32)),
                         Tensor(np.array([1.2]).astype(np.float32))],
+        'skip': ['backward']}),
+    ('ConfusionMulGrad_1', {
+        'block': P.ConfusionMulGrad(axis=[0], keep_dims=False),
+        'desc_inputs': [[3, 2], [3, 2], [3, 2]],
+        'desc_bprop': [[3, 2], [2]],
+        'skip': ['backward']}),
+    ('ConfusionMulGrad_2', {
+        'block': P.ConfusionMulGrad(axis=[0], keep_dims=True),
+        'desc_inputs': [[3, 2], [3, 2], [3, 2]],
+        'desc_bprop': [[3, 2], [1, 2]],
+        'skip': ['backward']}),
+    ('ConfusionMulGrad_3', {
+        'block': P.ConfusionMulGrad(axis=(), keep_dims=True),
+        'desc_inputs': [[2, 3, 4], [2, 3, 4], [2, 3, 4]],
+        'desc_bprop': [[2, 3, 4], [1, 1, 1]],
         'skip': ['backward']}),
     ('HistogramSummary', {
         'block': HistogramSummaryNet(),
@@ -2518,7 +2423,20 @@ raise_set = [
     ('SSIM', {
         'block': (nn.SSIM(), {'exception': ValueError}),
         'desc_inputs': [Tensor(np.ones((1, 3, 8, 8)), mstype.float32),
-                        Tensor(np.ones((1, 3, 8, 8)), mstype.float32)]})
+                        Tensor(np.ones((1, 3, 8, 8)), mstype.float32)]}),
+    ('StridedSlice_0', {
+        'block': (P.StridedSlice(), {'exception': ValueError}),
+        'desc_const': [(1, 2.2, 3), (3, 4, 5), (1, 1, 1)],
+        'desc_inputs': [[4, 5, 6, 7]]}),
+    ('StridedSlice_1', {
+        'block': (P.StridedSlice(), {'exception': ValueError}),
+        'desc_const': [(1, 2, 3), (3, 4, 5), (1, 1)],
+        'desc_inputs': [[4, 5, 6, 7]]}),
+    ('StridedSlice_2', {
+        'block': (P.StridedSlice(), {'exception': ValueError}),
+        'desc_const': [(1, 2, 3), (3, 4, 5), (1, 1, 0)],
+        'desc_inputs': [[4, 5, 6, 7]]}),
+
 ]
 
 

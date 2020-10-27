@@ -22,29 +22,20 @@ import numpy as np
 from mindspore import log as logger
 from ..common.tensor import Tensor
 from ..nn.metrics import get_metrics
-from .._checkparam import check_input_data, check_output_data, Validator
+from .._checkparam import check_input_data, check_output_data, check_int_positive, check_bool
 from .callback import _InternalCallbackParam, RunContext, _CallbackManager
 from .. import context
 from ..parallel._utils import _get_parallel_mode, _get_device_num, _get_global_rank, \
     _get_parameter_broadcast, _device_number_check, _parameter_broadcast_check
-from ..parallel._ps_context import _is_role_pserver, _is_role_sched
 from ..nn.metrics import Loss
 from .. import nn
 from ..nn.wrap.cell_wrapper import _VirtualDatasetCell
-from ..context import ParallelMode
-from ..parallel._cost_model_context import _set_multi_subgraphs
-from .dataset_helper import DatasetHelper, connect_network_with_dataset
+from .parallel_utils import ParallelMode
+from ._utils import _to_full_tensor
+from ..parallel._utils import _need_to_full
+from ..common import dtype as mstype
+from .dataset_helper import DatasetHelper
 from . import amp
-
-
-def _transfer_tensor_to_tuple(inputs):
-    """
-    If the input is a tensor, convert it to a tuple. If not, the output is unchanged.
-    """
-    if isinstance(inputs, Tensor):
-        return (inputs,)
-
-    return inputs
 
 
 class Model:
@@ -69,19 +60,16 @@ class Model:
                              value would be passed to the `Loss` metric, the predicted value and label would be passed
                              to other metric. Default: None.
         amp_level (str): Option for argument `level` in `mindspore.amp.build_train_network`, level for mixed
-            precision training. Supports ["O0", "O2", "O3", "auto"]. Default: "O0".
+            precision training. Supports [O0, O2, O3]. Default: "O0".
 
             - O0: Do not change.
             - O2: Cast network to float16, keep batchnorm run in float32, using dynamic loss scale.
             - O3: Cast network to float16, with additional property 'keep_batchnorm_fp32=False'.
-            - auto: Set to level to recommended level in different devices. Set level to O2 on GPU, Set
-              level to O3 Ascend. The recommended level is choose by the export experience, cannot
-              always generalize. User should specify the level for special network.
 
             O2 is recommended on GPU, O3 is recommended on Ascend.
 
         loss_scale_manager (Union[None, LossScaleManager]): If it is None, the loss would not be scaled. Otherwise,
-            scale the loss by LossScaleManager and optimizer can not be None.It is a key argument.
+            scale the loss by LossScaleManager. It is a key argument.
             e.g. Use `loss_scale_manager=None` to set the value.
         keep_batchnorm_fp32 (bool): Keep Batchnorm running in `float32`. If it is set to true, the level setting before
             will be overwritten. Default: True.
@@ -144,13 +132,11 @@ class Model:
     def _check_kwargs(self, kwargs):
         for arg in kwargs:
             if arg not in ['loss_scale_manager', 'keep_batchnorm_fp32']:
-                raise ValueError(f"Unsupported arg '{arg}'")
+                raise ValueError(f"Unsupport arg '{arg}'")
 
     def _build_train_network(self):
         """Build train network"""
         network = self._network
-        if self._loss_scale_manager is not None and self._optimizer is None:
-            raise ValueError("Optimizer can not be None when set loss_scale_manager.")
         if self._optimizer:
             if self._loss_scale_manager_set:
                 network = amp.build_train_network(network,
@@ -171,9 +157,6 @@ class Model:
 
         if self._parallel_mode in (ParallelMode.SEMI_AUTO_PARALLEL, ParallelMode.AUTO_PARALLEL):
             network.set_auto_parallel()
-            if self._optimizer is None:
-                # In this case, multiple optimizer(s) is supposed to be included in 'self._network'
-                _set_multi_subgraphs()
         return network
 
     def _build_eval_network(self, metrics, eval_network, eval_indexes):
@@ -192,15 +175,12 @@ class Model:
         else:
             if self._loss_fn is None:
                 raise ValueError("loss_fn can not be None.")
-            self._eval_network = nn.WithEvalCell(self._network, self._loss_fn, self._amp_level in ["O2", "O3", "auto"])
+            self._eval_network = nn.WithEvalCell(self._network, self._loss_fn, self._amp_level in ["O2", "O3"])
             self._eval_indexes = [0, 1, 2]
 
         if self._parallel_mode in (ParallelMode.SEMI_AUTO_PARALLEL, ParallelMode.AUTO_PARALLEL):
             if self._optimizer:
                 self._eval_network = _VirtualDatasetCell(self._eval_network)
-            if self._optimizer is None:
-                # In this case, multiple optimizer(s) is supposed to be included in 'self._network'
-                _set_multi_subgraphs()
             self._eval_network.set_auto_parallel()
 
     def _build_predict_network(self):
@@ -208,7 +188,6 @@ class Model:
         self._predict_network = self._network
         if self._parallel_mode in (ParallelMode.SEMI_AUTO_PARALLEL, ParallelMode.AUTO_PARALLEL):
             self._predict_network = _VirtualDatasetCell(self._network)
-            # Unlike the cases in build_train_network() and build_eval_network(), 'multi_subgraphs' is not set
             self._predict_network.set_auto_parallel()
 
     def _clear_metrics(self):
@@ -250,24 +229,32 @@ class Model:
             scaling_sens /= self._device_number
         return scaling_sens
 
-    def _exec_preprocess(self, network, is_train, phase, dataset, dataset_sink_mode, sink_size=-1, epoch_num=1):
+    def _exec_preprocess(self, network, is_train, phase, dataset, dataset_sink_mode, sink_size=None, epoch_num=1):
         """Initializes dataset."""
-        if dataset_sink_mode and not is_train:
-            dataset.__loop_size__ = 1
+        need_wrap = False
+        if dataset_sink_mode:
+            # remove later to deal with loop sink
+            if not hasattr(dataset, '__ME_INITED__') and context.get_context("device_target") == "Ascend" \
+                    and not context.get_context("enable_ge"):
+                need_wrap = True
+
+            if not is_train:
+                dataset.__loop_size__ = 1
+
         dataset_helper = DatasetHelper(dataset, dataset_sink_mode, sink_size, epoch_num)
 
-        if dataset_sink_mode:
-            network = connect_network_with_dataset(network, dataset_helper)
-
-        network.set_train(is_train)
-        network.phase = phase
+        # remove later to deal with loop sink
+        if need_wrap:
+            network = nn.DataWrapper(network, *(dataset_helper.types_shapes()), dataset.__ME_INITED__)
+            network.set_train(is_train)
+            network.phase = phase
 
         if self._parallel_mode in (ParallelMode.SEMI_AUTO_PARALLEL, ParallelMode.AUTO_PARALLEL):
             network.set_auto_parallel()
 
         return dataset_helper, network
 
-    def _init(self, train_dataset=None, valid_dataset=None, sink_size=-1):
+    def init(self, train_dataset=None, valid_dataset=None):
         """
         Initialize compute graphs and data graphs with the sink mode.
 
@@ -279,7 +266,17 @@ class Model:
                                      initialized. Default: None.
             valid_dataset (Dataset): A evaluating dataset iterator. If `valid_dataset` is defined, evaluation graphs
                                      will be initialized, and `metrics` in `Model` can not be None. Default: None.
-            sink_size (int): Control the amount of data in each sink. Default: -1.
+
+        Examples:
+            >>> train_dataset = get_train_dataset()
+            >>> valid_dataset = get_valid_dataset()
+            >>> net = Net()
+            >>> loss = nn.SoftmaxCrossEntropyWithLogits(is_grad=False, sparse=True)
+            >>> optim = Momentum(params=net.trainable_params(), learning_rate=0.1, momentum=0.9)
+            >>> model = Model(net, loss_fn=loss, optimizer=optim, metrics={'acc'})
+            >>> model.init(train_dataset, valid_dataset)
+            >>> model.train(2, train_dataset)
+            >>> model.eval(valid_dataset)
         """
         if context.get_context("mode") != context.GRAPH_MODE or context.get_context("device_target") != "Ascend":
             raise RuntimeError('Pre-init process only supports GRAPH MODE and Ascend target currently.')
@@ -291,16 +288,19 @@ class Model:
 
         if train_dataset:
             _parameter_broadcast_check(self._parallel_mode, self._parameter_broadcast)
+            self._train_network.set_train()
+            self._train_network.phase = 'train'
+
             if self._parameter_broadcast:
                 self._train_network.set_broadcast_flag()
-
             train_dataset.__no_send__ = True
+            sink_size = train_dataset.get_dataset_size()
             train_dataset_helper, train_network = self._exec_preprocess(self._train_network,
                                                                         is_train=True,
                                                                         phase='train',
                                                                         dataset=train_dataset,
-                                                                        dataset_sink_mode=True,
-                                                                        sink_size=sink_size)
+                                                                        sink_size=sink_size,
+                                                                        dataset_sink_mode=True)
             self._train_network = train_network
             for inputs in train_dataset_helper:
                 self._train_network.compile(*inputs)
@@ -310,18 +310,22 @@ class Model:
             if not self._metric_fns:
                 raise RuntimeError('If define `valid_dataset`, metric fn can not be None or empty.')
 
+            self._eval_network.set_train(False)
+            self._eval_network.phase = 'eval'
             valid_dataset.__no_send__ = True
+            sink_size = valid_dataset.get_dataset_size()
             valid_dataset_helper, eval_network = self._exec_preprocess(self._eval_network,
                                                                        is_train=False,
                                                                        phase='eval',
                                                                        dataset=valid_dataset,
+                                                                       sink_size=sink_size,
                                                                        dataset_sink_mode=True)
             self._eval_network = eval_network
             for inputs in valid_dataset_helper:
                 self._eval_network.compile(*inputs)
                 break
 
-    def _train(self, epoch, train_dataset, callbacks=None, dataset_sink_mode=True, sink_size=-1):
+    def _train(self, epoch, train_dataset, callbacks=None, dataset_sink_mode=True, sink_size=None):
         """
         Training.
 
@@ -335,11 +339,13 @@ class Model:
             callbacks (list): List of callback objects which should be executed while training. Default: None.
             dataset_sink_mode (bool): Determine whether the data should be passed through the dataset channel.
                                       Default: True.
-                                      Configure pynative mode or CPU, the training process will be performed with
+                                      Configure pynative mode, the training process will be performed with
                                       dataset not sink.
-            sink_size (int): Control the amount of data in each sink. Default: -1.
+            sink_size (int): Control the amount of data in each sink. Default: None.
         """
-        epoch = Validator.check_positive_int(epoch)
+        epoch = check_int_positive(epoch)
+        self._train_network.set_train()
+
         if self._parameter_broadcast:
             self._train_network.set_broadcast_flag()
 
@@ -359,15 +365,16 @@ class Model:
         cb_params.list_callback = self._transform_callbacks(callbacks)
         cb_params.train_dataset_element = None
         cb_params.network = self._network
-        if _is_role_pserver() or _is_role_sched():
+        ms_role = os.getenv("MS_ROLE")
+        if ms_role in ("MS_PSERVER", "MS_SCHED"):
             epoch = 1
 
         # build callback list
         with _CallbackManager(callbacks) as list_callback:
             if not dataset_sink_mode:
                 self._train_process(epoch, train_dataset, list_callback, cb_params)
-            elif context.get_context("mode") == context.PYNATIVE_MODE or context.get_context("device_target") == "CPU":
-                logger.warning("The pynative mode and CPU cannot support dataset sink mode currently."
+            elif context.get_context("mode") == context.PYNATIVE_MODE:
+                logger.warning("The pynative mode cannot support dataset sink mode currently."
                                "So the training process will be performed with dataset not sink.")
                 self._train_process(epoch, train_dataset, list_callback, cb_params)
             else:
@@ -384,7 +391,7 @@ class Model:
 
         return [callbacks]
 
-    def _train_dataset_sink_process(self, epoch, train_dataset, list_callback=None, cb_params=None, sink_size=-1):
+    def _train_dataset_sink_process(self, epoch, train_dataset, list_callback=None, cb_params=None, sink_size=None):
         """
         Training process. The data would be passed to network through dataset channel.
 
@@ -397,13 +404,12 @@ class Model:
                                      function respectively.
             list_callback (Callback): Executor of callback list. Default: None.
             cb_params (_InternalCallbackParam): Callback parameters. Default: None.
-            sink_size (int): Control the amount of data in each sink. Default: -1.
+            sink_size (int): Control the amount of data in each sink. Default: None.
         """
-        if sink_size == -1:
+        if sink_size is None or sink_size == -1:
             epoch_num = epoch
         else:
             epoch_num = math.ceil(epoch * sink_size / train_dataset.get_dataset_size())
-            train_dataset.__total_batch__ = epoch * sink_size
 
         dataset_helper, train_network = self._exec_preprocess(self._train_network,
                                                               is_train=True,
@@ -427,14 +433,14 @@ class Model:
 
             # for data sink dataset_helper only iter once, other wise iter epoch_size times.
             for inputs in dataset_helper:
-                cb_params.train_dataset_element = inputs
+                if _need_to_full() and context.get_context("device_target") == "GPU":
+                    inputs = _to_full_tensor(inputs, self._device_number, self._global_rank)
                 list_callback.step_begin(run_context)
                 outputs = self._train_network(*inputs)
                 cb_params.cur_step_num += dataset_helper.sink_size()
                 cb_params.net_outputs = outputs
                 list_callback.step_end(run_context)
 
-            dataset_helper.continue_send()
             list_callback.epoch_end(run_context)
             should_stop = should_stop or run_context.get_stop_requested()
             if should_stop:
@@ -461,8 +467,7 @@ class Model:
                                                   is_train=True,
                                                   phase='train',
                                                   dataset=train_dataset,
-                                                  dataset_sink_mode=False,
-                                                  epoch_num=epoch)
+                                                  dataset_sink_mode=False)
         cb_params.cur_step_num = 0
         run_context = RunContext(cb_params)
         list_callback.begin(run_context)
@@ -476,14 +481,18 @@ class Model:
 
             for next_element in dataset_helper:
                 len_element = len(next_element)
-                next_element = _transfer_tensor_to_tuple(next_element)
                 if self._loss_fn and len_element != 2:
-                    raise ValueError("when loss_fn is not None, train_dataset should "
+                    raise ValueError("when loss_fn is not None, train_dataset should"
                                      "return two elements, but got {}".format(len_element))
                 cb_params.cur_step_num += 1
+                list_callback.step_begin(run_context)
+
+                overflow = False
+                if self._loss_scale_manager and self._loss_scale_manager.get_drop_overflow_update():
+                    scaling_sens = self._get_scaling_sens()
+                    next_element = tuple(next_element) + (Tensor(scaling_sens, mstype.float32),)
 
                 cb_params.train_dataset_element = next_element
-                list_callback.step_begin(run_context)
                 outputs = self._train_network(*next_element)
                 cb_params.net_outputs = outputs
                 if self._loss_scale_manager and self._loss_scale_manager.get_drop_overflow_update():
@@ -492,8 +501,6 @@ class Model:
                     self._loss_scale_manager.update_loss_scale(overflow)
 
                 list_callback.step_end(run_context)
-                if _is_role_pserver():
-                    os._exit(0)
                 should_stop = should_stop or run_context.get_stop_requested()
                 if should_stop:
                     break
@@ -507,20 +514,19 @@ class Model:
 
         list_callback.end(run_context)
 
-    def train(self, epoch, train_dataset, callbacks=None, dataset_sink_mode=True, sink_size=-1):
+    def train(self, epoch, train_dataset, callbacks=None, dataset_sink_mode=True, sink_size=None):
         """
         Training API where the iteration is controlled by python front-end.
 
-        When setting pynative mode or CPU, the training process will be performed with dataset not sink.
+        When setting pynative mode, the training process will be performed with dataset not sink.
 
         Note:
+            CPU is not supported when dataset_sink_mode is true.
             If dataset_sink_mode is True, epoch of training should be equal to the count of repeat
             operation in dataset processing. Otherwise, errors could occur since the amount of data
             is not equal to the required amount of training .
             If dataset_sink_mode is True, data will be sent to device. If device is Ascend, features
             of data will be transferred one by one. The limitation of data transmission per time is 256M.
-            If sink_size > 0, each epoch the dataset can be traversed unlimited times until you get sink_size
-            elements of the dataset. Next epoch continues to traverse from the end position of the previous traversal.
 
         Args:
             epoch (int): Generally, total number of iterations on the data per epoch.
@@ -533,12 +539,12 @@ class Model:
                                      function respectively.
             callbacks (list): List of callback objects which should be executed while training. Default: None.
             dataset_sink_mode (bool): Determines whether to pass the data through dataset channel. Default: True.
-                                      Configure pynative mode or CPU, the training process will be performed with
+                                      Configure pynative mode, the training process will be performed with
                                       dataset not sink.
             sink_size (int): Control the amount of data in each sink.
-                             If sink_size = -1, sink the complete dataset for each epoch.
-                             If sink_size > 0, sink sink_size data for each epoch.
-                             If dataset_sink_mode is False, set sink_size as invalid. Default: -1.
+                             If sink_size=-1, sink the complete dataset for each epoch.
+                             If sink_size>0, sink sink_size data for each epoch.
+                             If dataset_sink_mode is False, set sink_size as invalid. Default: None.
 
         Examples:
             >>> dataset = get_dataset()
@@ -549,10 +555,9 @@ class Model:
             >>> model = Model(net, loss_fn=loss, optimizer=optim, metrics=None, loss_scale_manager=loss_scale_manager)
             >>> model.train(2, dataset)
         """
-        dataset_sink_mode = Validator.check_bool(dataset_sink_mode)
-        if sink_size == -1:
+        check_bool(dataset_sink_mode)
+        if sink_size is None:
             sink_size = train_dataset.get_dataset_size()
-        Validator.check_is_int(sink_size)
         if sink_size < -1 or sink_size == 0:
             raise ValueError("The sink_size must be -1 or positive, but got sink_size {}.".format(sink_size))
 
@@ -565,7 +570,7 @@ class Model:
                     dataset_sink_mode=dataset_sink_mode,
                     sink_size=sink_size)
 
-    def _eval_dataset_sink_process(self, valid_dataset, list_callback=None, cb_params=None):
+    def _eval_dataset_sink_process(self, valid_dataset, list_callback=None, cb_params=None, sink_size=None):
         """
         Evaluation. The data would be passed to network through dataset channel.
 
@@ -583,6 +588,7 @@ class Model:
                                                              is_train=False,
                                                              phase='eval',
                                                              dataset=valid_dataset,
+                                                             sink_size=sink_size,
                                                              dataset_sink_mode=True)
         self._eval_network = eval_network
         cb_params.eval_network = self._eval_network
@@ -627,7 +633,6 @@ class Model:
         for next_element in dataset_helper:
             cb_params.cur_step_num += 1
             list_callback.step_begin(run_context)
-            next_element = _transfer_tensor_to_tuple(next_element)
             outputs = self._eval_network(*next_element)
             cb_params.net_outputs = outputs
             list_callback.step_end(run_context)
@@ -644,9 +649,10 @@ class Model:
         """
         Evaluation API where the iteration is controlled by python front-end.
 
-        Configure to pynative mode or CPU, the evaluating process will be performed with dataset non-sink mode.
+        Configure to pynative mode, the evaluation will be performed with dataset non-sink mode.
 
         Note:
+            CPU is not supported when dataset_sink_mode is true.
             If dataset_sink_mode is True, data will be sent to device. If device is Ascend, features
             of data will be transferred one by one. The limitation of data transmission per time is 256M.
 
@@ -665,7 +671,7 @@ class Model:
             >>> model = Model(net, loss_fn=loss, optimizer=None, metrics={'acc'})
             >>> model.eval(dataset)
         """
-        dataset_sink_mode = Validator.check_bool(dataset_sink_mode)
+        check_bool(dataset_sink_mode)
         _device_number_check(self._parallel_mode, self._device_number)
         if not self._metric_fns:
             raise ValueError("metric fn can not be None or empty.")
@@ -679,16 +685,16 @@ class Model:
         cb_params.list_callback = self._transform_callbacks(callbacks)
         cb_params.network = self._network
 
-        self._clear_metrics()
+        self._eval_network.set_train(mode=False)
+        self._eval_network.phase = 'eval'
 
-        if context.get_context("device_target") == "CPU" and dataset_sink_mode:
-            dataset_sink_mode = False
-            logger.warning("CPU cannot support dataset sink mode currently."
-                           "So the evaluating process will be performed with dataset non-sink mode.")
+        self._clear_metrics()
 
         with _CallbackManager(callbacks) as list_callback:
             if dataset_sink_mode:
-                return self._eval_dataset_sink_process(valid_dataset, list_callback, cb_params)
+                sink_size = valid_dataset.get_dataset_size()
+                return self._eval_dataset_sink_process(valid_dataset, list_callback, cb_params,
+                                                       sink_size=sink_size)
             return self._eval_process(valid_dataset, list_callback, cb_params)
 
     def predict(self, *predict_data):
