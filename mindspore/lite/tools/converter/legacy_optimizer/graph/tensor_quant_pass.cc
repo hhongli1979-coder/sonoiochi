@@ -54,7 +54,7 @@ STATUS TensorQuantPass::Run(schema::MetaGraphT *graph) {
           tensor->quantParams.emplace_back(weightQauntParam.release());
         }
         tensor->dataType = TypeId::kNumberTypeInt8;
-        ::memcpy(tensor->data.data(), qDatas.data(), wShapeSize);
+        ::memcpy_s(tensor->data.data(), wShapeSize, qDatas.data(), wShapeSize);
       } else if (quantParam->dstDtype == TypeId::kNumberTypeInt32) {
         // quant bias data
         auto bShapeSize = GetShapeSize(*(tensor.get()));
@@ -78,7 +78,9 @@ STATUS TensorQuantPass::Run(schema::MetaGraphT *graph) {
           return RET_ERROR;
         }
       }
-    } else {  // pertensor
+    } else {  // perchannel
+      MS_LOG(ERROR) << "perchannel doquant is not supported yet";
+      return RET_ERROR;
     }
   }
   return RET_OK;
