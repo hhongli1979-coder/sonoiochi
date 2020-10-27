@@ -156,6 +156,8 @@ void ProtoExporter::SetNodeOutputType(const TypePtr &type, const BaseShapePtr &s
     type_proto->set_data_type(irpb::DT_STRING);
   } else if (type->isa<SymbolicKeyType>()) {
     // Do Nothing.
+  } else if (type->isa<MonadType>()) {
+    // Do Nothing.
   } else {
     MS_LOG(EXCEPTION) << "Unknown type: " << type->type_name();
   }
