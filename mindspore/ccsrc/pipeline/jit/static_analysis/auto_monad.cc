@@ -249,16 +249,24 @@ EffectInfo TraceEffectInfo(const ParameterPtr &para) {
   return info;
 }
 
-bool IsRefParameter(const AnfNodePtr &node) {
+// Return parameter if it is ref type.
+ParameterPtr GetRefParameter(const AnfNodePtr &node) {
   auto para = dyn_cast<Parameter>(node);
-  return para && para->abstract() && para->abstract()->isa<abstract::AbstractRef>();
+  if (para == nullptr) {
+    return nullptr;
+  }
+  if (auto abs = para->abstract(); abs && abs->isa<abstract::AbstractRef>()) {
+    return para;
+  }
+  return nullptr;
 }
 
+// Return true if cnode has ref parameter input.
 bool HasRefParameter(const CNodePtr &cnode) {
   if (cnode && cnode->size() > 1) {
     auto func_graph = cnode->func_graph();
     for (size_t i = 1; i < cnode->size(); ++i) {
-      if (IsRefParameter(cnode->input(i))) {
+      if (GetRefParameter(cnode->input(i)) != nullptr) {
         return true;
       }
     }
@@ -268,10 +276,16 @@ bool HasRefParameter(const CNodePtr &cnode) {
 
 // Detect effect info by depth first search.
 EffectInfo DetectEffectInfo(const CNodePtr &cnode) {
-  // For primitive, get effect info from its attribute.
+  // For primitive, get effect info from its attributes and inputs.
   auto prim = GetPrimitive(cnode);
   if (prim) {
-    return GetEffectInfo(prim);
+    auto info = GetEffectInfo(prim);
+    if (!info.memory) {
+      // For primitive calls, if no memory effects but
+      // Ref parameter used, we will insert 'load' before them.
+      info.load = HasRefParameter(cnode);
+    }
+    return info;
   }
 
   // For func graph, detect effect info by its children cnodes.
@@ -321,17 +335,17 @@ EffectInfo GetEffectInfo(const FuncGraphPtr &func_graph) {
     // Effect info already set, return it.
     return effect_info;
   }
-
   // To handle recusive graph call, we set effect info
   // to 'kDetecting' state before search.
   EffectInfo info{EffectInfo::kDetecting, false, false, false};
   func_graph->SetEffectInfo(info);
   for (auto &cnode : func_graph->order_list()) {
     auto cnode_effect = GetEffectInfo(cnode);
-    // Check detected nodes, skip not detected ones.
+    // Merge effect info from detected nodes, skip not detected ones.
     if (cnode_effect.state == EffectInfo::kDetected) {
-      info.memory = info.memory || cnode_effect.memory || cnode_effect.load;
+      info.memory = info.memory || cnode_effect.memory;
       info.io = info.io || cnode_effect.io;
+      info.load = info.load || cnode_effect.load;
     }
   }
   // Update effect into for the func graph.
@@ -345,75 +359,127 @@ EffectInfo GetEffectInfo(const FuncGraphPtr &func_graph) {
 // --------------------------------------------------------------------
 class AutoMonadConverter {
  public:
-  AutoMonadConverter(const FuncGraphPtr &func_graph, bool top = false) : func_graph_(func_graph), top_(top) {}
+  AutoMonadConverter(const FuncGraphPtr &func_graph, bool top)
+      : func_graph_(func_graph), manager_(func_graph->manager()), top_(top) {}
+
   ~AutoMonadConverter() = default;
 
   void Run() {
-    constexpr size_t simple_func_cnodes = 2;
     auto &order_list = func_graph_->order_list();
-    if (order_list.size() <= simple_func_cnodes) {
-      // For simple functions, such as:
-      //   def small_func(args):
-      //     return call_another_func(args)
-      // UpdateState and Depend is not required, we simply add
-      // state inputs to cnode if it has side effects.
-      for (auto &cnode : func_graph_->order_list()) {
-        auto effect_info = GetEffectInfo(cnode);
-        InsertLoads(cnode);
-        if (effect_info.io || effect_info.memory) {
-          SimpleConvert(cnode, effect_info);
-        }
+
+    // For simple functions, such as:
+    //   def small_func(args):
+    //     return func_with_effects(args)
+    // UpdateState and Depend is not required.
+    constexpr size_t simple_func_cnodes = 2;
+    bool update_state = (order_list.size() > simple_func_cnodes);
+
+    // Check all cnodes in order list.
+    for (auto &cnode : func_graph_->order_list()) {
+      auto info = GetEffectInfo(cnode);
+      // If no memory side effects, handle load if need.
+      if (!info.memory && info.load) {
+        HandleLoad(cnode, update_state);
       }
-    } else {
-      // Check all cnodes from order list, if cnode has side effects,
-      // convert it to monad form.
-      for (auto &cnode : func_graph_->order_list()) {
-        auto effect_info = GetEffectInfo(cnode);
-        InsertLoads(cnode);
-        if (effect_info.io || effect_info.memory) {
-          Convert(cnode, effect_info);
-        }
+      // Handle cnode with memory side effects.
+      if (info.memory) {
+        HandleMemoryEffects(cnode, update_state);
       }
-      // Insert Depend nodes for states.
+      // Handle cnode with IO side effects.
+      if (info.io) {
+        HandleIoEffects(cnode, update_state);
+      }
+    }
+
+    // Insert Depend nodes for states if required.
+    if (update_state) {
       InsertStateDepends();
     }
+
     // // Clean up after conversion finished.
     func_graph_->ClearIsolateNodes();
     func_graph_->ClearOrderList();
   }
 
  private:
-  // Only add state inputs for side effects nodes.
-  void SimpleConvert(const CNodePtr &cnode, const EffectInfo &info) {
-    if (info.memory) {
-      auto &u = GetUniverse();
-      AddMonadInput(cnode, u);
-    }
-    if (info.io) {
-      auto &io = GetIoState();
-      AddMonadInput(cnode, io);
-    }
-  }
-
-  // Convert single side effect cnode,
+  //
+  // Convert cnode with memory side effect to monad form,
   // from:
   //    output = func(input)
   // to:
   //    output = func(input, u)
-  //    u = UpdateState(u, output)
-  void Convert(const CNodePtr &cnode, const EffectInfo &info) {
-    // Convert for memory side effects.
-    if (info.memory) {
-      auto &u = GetUniverse();
-      AddMonadInput(cnode, u);
+  //    u = UpdateState(u, output) # if update_state is true
+  //
+  void HandleMemoryEffects(const CNodePtr &cnode, bool update_state) {
+    auto &u = GetUniverse();
+    AddMonadInput(cnode, u);
+    if (update_state) {
       u_ = UpdateState(u, cnode);
     }
-    // Convert for IO side e)ffects.
-    if (info.io) {
-      auto &io = GetIoState();
-      AddMonadInput(cnode, io);
+  }
+
+  //
+  // Convert cnode with io side effect to monad form,
+  // from:
+  //    output = func(input)
+  // to:
+  //    output = func(input, io)
+  //    io = UpdateState(io, output) # if update_state is true
+  //
+  void HandleIoEffects(const CNodePtr &cnode, bool update_state) {
+    auto &io = GetIoState();
+    AddMonadInput(cnode, io);
+    if (update_state) {
       io_ = UpdateState(io, cnode);
     }
+  }
+
+  void HandleLoad(const CNodePtr &cnode, bool update_state) {
+    auto value = GetValueNode(cnode->input(0));
+    if (value && value->isa<Primitive>()) {
+      // For primitive calls that used Ref[Parameter] as input,
+      // insert loads for them.
+      InsertLoads(cnode, update_state);
+    } else {
+      // For non-primitive calls, load is used inside the callee,
+      // We do not insert load for it but handle it as a side
+      // effects cnode.
+      HandleMemoryEffects(cnode, update_state);
+    }
+  }
+
+  void InsertLoads(const CNodePtr &cnode, bool update_state) {
+    // Search parameters to insert loads, skip repeated parameters.
+    std::set<ParameterPtr> para_set;
+    for (size_t i = 1; i < cnode->size(); ++i) {
+      auto para = GetRefParameter(cnode->input(i));
+      if (para && (para_set.find(para) == para_set.end())) {
+        para_set.insert(para);
+        InsertLoad(cnode, para, update_state);
+      }
+    }
+  }
+
+  //
+  // Insert load for primitive calls that read Parameter,
+  // from:
+  //    output = Prim(input, self.para)
+  // to:
+  //    p = Load(self.para, u)
+  //    u = UpdateState(u, p) # if update_state is true
+  //    output = Prim(input, p)
+  //
+  void InsertLoad(const CNodePtr &cnode, const ParameterPtr &para, bool update_state) {
+    auto u = GetUniverse();
+    auto load = NewValueNode(prim::kPrimLoad);
+    auto load_cnode = func_graph_->NewCNode({load, para, u});
+    load_cnode->set_abstract(para->abstract());
+    if (update_state) {
+      // Update state if required.
+      u_ = UpdateState(u, load_cnode);
+    }
+    // Replace inputs with the load cnode.
+    manager_->Replace(para, load_cnode);
   }
 
   // Add or replace monad input.
@@ -423,43 +489,17 @@ class AutoMonadConverter {
     auto &inputs = cnode->inputs();
     int last = static_cast<int>(inputs.size()) - 1;
     int stop = last - max_monad_inputs;
-    auto mng = cnode->func_graph()->manager();
     // Search monad in inputs, replace it if found.
     for (int i = last; i > 0 && i > stop; --i) {
       size_t index = static_cast<size_t>(i);
       auto input_abs = inputs[index]->abstract();
       if (input_abs && *input_abs == *monad_abs) {
-        if (mng != nullptr) {
-          mng->Replace(inputs[index], monad);
-        } else {
-          cnode->set_input(index, monad);
-        }
+        manager_->Replace(inputs[index], monad);
         return;
       }
     }
     // If monad not found in inputs, add a monad input.
-    if (mng != nullptr) {
-      mng->AddEdge(cnode, monad);
-    } else {
-      cnode->add_input(monad);
-    }
-  }
-
-  void InsertLoads(const CNodePtr &cnode) {
-    if (HasRefParameter(cnode)) {
-      for (size_t i = 1; i < cnode->size(); ++i) {
-        if (IsRefParameter(cnode->input(i))) {
-          auto para = dyn_cast<Parameter>(cnode->input(i));
-          return InsertLoad(cnode, para, i);
-        }
-      }
-    }
-  }
-
-  void InsertLoad(const CNodePtr &cnode, const ParameterPtr &para, size_t index) {
-    // TODO
-    // std::cout << "InsertLoad: " << cnode->DebugString() << " para: " << para->ToString() << " index:" << index <<
-    // std::endl;
+    manager_->AddEdge(cnode, monad);
   }
 
   void InsertStateDepends() {
@@ -482,6 +522,7 @@ class AutoMonadConverter {
       stop_grad_cnode->set_abstract(state->abstract());
       dependancy = stop_grad_cnode;
     }
+    // Insert Depend node and set it as output.
     auto depend = NewValueNode(prim::kPrimDepend);
     auto depend_cnode = func_graph_->NewCNode({depend, return_value, dependancy});
     depend_cnode->set_abstract(return_value->abstract());
@@ -538,6 +579,9 @@ class AutoMonadConverter {
   // The func graph to be converted.
   const FuncGraphPtr &func_graph_;
 
+  // The func graph manager, used for graph edge update.
+  FuncGraphManagerPtr manager_;
+
   // True if converting top graph.
   const bool top_;
 
@@ -550,17 +594,18 @@ class AutoMonadConverter {
 
 }  // namespace
 
-// Entry point of the auto-monad pharse,
-// the func_graph should be resolved.
+// Entry point of the auto-monad phase,
+// the func_graph should be resolved and infer is done.
 bool AutoMonad(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
+  MS_EXCEPTION_IF_NULL(func_graph->manager());
 
   // Execute auto-monad conversion on top graph.
   AutoMonadConverter converter(func_graph, true);
   converter.Run();
   // Convert used sub-graphs.
-  for (auto fg : func_graph->func_graphs_used_total()) {
-    AutoMonadConverter converter(fg);
+  for (auto &fg : func_graph->func_graphs_used_total()) {
+    AutoMonadConverter converter(fg, false);
     converter.Run();
   }
 
