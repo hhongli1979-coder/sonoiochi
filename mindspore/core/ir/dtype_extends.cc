@@ -119,6 +119,10 @@ TypePtr TypeIdToType(TypeId id) {
       return kSlice;
     case kObjectTypeKeyword:
       return kKeyword;
+    case kObjectTypeUMonad:
+      return kUMonadType;
+    case kObjectTypeIOMonad:
+      return kIOMonadType;
     case kTypeUnknown:
       return kTypeNone;
     default:
