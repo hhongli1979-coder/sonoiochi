@@ -38,14 +38,20 @@ enum Status { FAILED, SUCCESS };
 enum AlgorithmType { kManyObjects = 0, kSingleObject, kNumAlgorithmTypes };
 enum SortingType {
   kGreaterSizeSmallerIndex = 0,
-  kGreaterSizeGreaterIndex,
-  kGreaterSizeSmallerConstraintsSmallerIndex,
-  kGreaterSizeSmallerConstraintsGreaterIndex,
-  kGreaterSizeGreaterConstraintsSmallerIndex,
-  kGreaterSizeGreaterConstraintsGreaterIndex,
+  // kGreaterSizeGreaterIndex,
+  // kGreaterSizeSmallerConstraintsSmallerIndex,
+  // kGreaterSizeSmallerConstraintsGreaterIndex,
+  // kGreaterSizeGreaterConstraintsSmallerIndex,
+  // kGreaterSizeGreaterConstraintsGreaterIndex,
   kNumSortingTypes
 };
-enum FittingType { kBest = 0, kSmallest, kLargest, kWorst, kNumFittingTypes };
+enum FittingType {
+  kBest = 0,
+  kSmallest,
+  // kLargest,
+  // kWorst,
+  kNumFittingTypes
+};
 
 class Array {
  public:

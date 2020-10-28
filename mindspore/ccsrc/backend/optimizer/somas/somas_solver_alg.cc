@@ -42,7 +42,10 @@ size_t SharedObjects(Footprint *p) { return p->Next()->getOffset(); }
 size_t SingleObject(Footprint *p) { return SIZE_MAX; }
 
 bool (*g_pBranching[kNumFittingTypes])(const pair<size_t, size_t> &a, const pair<size_t, size_t> &b) = {
-  BestFit, SmallestFit, LargestFit, WorstFit};
+  BestFit, SmallestFit
+  //,LargestFit
+  //,WorstFit
+};
 size_t (*algorithm[kNumAlgorithmTypes])(Footprint *p) = {SharedObjects, SingleObject};
 
 size_t Footprint::Result() {
