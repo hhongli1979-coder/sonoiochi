@@ -48,6 +48,9 @@ namespace {
 constexpr size_t kNopNodeInputSize = 2;
 constexpr size_t kNopNodeRealInputIndex = 1;
 
+std::set<std::string> follow_first_input_prims = {prim::kPrimDepend->name(), prim::kPrimUpdateState->name(),
+                                                  prim::kPrimLoad->name()};
+
 bool IsShapeDynamic(const abstract::ShapePtr &shape) {
   MS_EXCEPTION_IF_NULL(shape);
   return std::any_of(shape->shape().begin(), shape->shape().end(), [](int64_t s) { return s < 0; });
@@ -55,6 +58,47 @@ bool IsShapeDynamic(const abstract::ShapePtr &shape) {
 
 bool IsShapeDynamic(const std::vector<size_t> &shape) {
   return std::any_of(shape.begin(), shape.end(), [](int64_t s) { return s < 0; });
+}
+
+bool IsOneOfPrimitive(const AnfNodePtr &node, const std::set<std::string> &prim_names) {
+  PrimitivePtr prim = GetValueNode<PrimitivePtr>(node);
+  return (prim && prim_names.find(prim->name()) != prim_names.end());
+}
+
+bool IsOneOfPrimitiveCNode(const AnfNodePtr &node, const std::set<std::string> &prim_names) {
+  MS_EXCEPTION_IF_NULL(node);
+  if (!node->isa<CNode>()) {
+    return false;
+  }
+  auto cnode = node->cast<CNodePtr>();
+  return IsOneOfPrimitive(cnode->input(kAnfPrimitiveIndex), prim_names);
+}
+
+bool IsRealKernelCNode(const CNodePtr &cnode) {
+  static std::set<std::string> virtual_prim_names = {
+    prim::kPrimImageSummary->name(),     prim::kPrimScalarSummary->name(), prim::kPrimTensorSummary->name(),
+    prim::kPrimHistogramSummary->name(), prim::kPrimMakeTuple->name(),     prim::kPrimStateSetItem->name(),
+    prim::kPrimTupleGetItem->name(),     prim::kPrimReturn->name(),        prim::kPrimPartial->name(),
+    prim::kPrimDepend->name(),           prim::kPrimUpdateState->name(),   prim::kPrimLoad->name()};
+  if (cnode->inputs().empty()) {
+    MS_LOG(EXCEPTION) << "Illegal null input of cnode(%s)" << cnode->DebugString();
+  }
+  auto &input = cnode->input(0);
+  bool is_virtual_node = IsOneOfPrimitive(input, virtual_prim_names);
+  return !is_virtual_node;
+}
+
+size_t GetMonadInputNum(const CNodePtr &cnode) {
+  size_t num = 0;
+  for (int i = static_cast<int>(cnode->size()) - 1; i > 1; --i) {
+    auto &input = cnode->input(static_cast<size_t>(i));
+    auto abs = input->abstract();
+    if (abs == nullptr || !abs->isa<abstract::AbstractMonad>()) {
+      break;
+    }
+    ++num;
+  }
+  return num;
 }
 
 std::vector<size_t> TransShapeToSizet(const abstract::ShapePtr &shape) {
@@ -121,7 +165,7 @@ KernelWithIndex AnfRuntimeAlgorithm::VisitKernel(const AnfNodePtr &anf_node, siz
       MS_EXCEPTION_IF_NULL(value_node);
       auto item_idx = GetValue<int64_t>(value_node->value());
       return VisitKernel(cnode->input(kRealInputNodeIndexInTupleGetItem), LongToSize(item_idx));
-    } else if (IsPrimitive(input0, prim::kPrimDepend) || IsPrimitive(input0, prim::kPrimControlDepend)) {
+    } else if (IsOneOfPrimitive(input0, follow_first_input_prims)) {
       return VisitKernel(cnode->input(kRealInputIndexInDepend), 0);
     } else {
       return std::make_pair(anf_node, index);
@@ -162,7 +206,7 @@ KernelWithIndex AnfRuntimeAlgorithm::VisitKernelWithReturnType(const AnfNodePtr 
     }
     return item_with_index_tmp;
   }
-  if (CheckPrimitiveType(cnode, prim::kPrimDepend) || CheckPrimitiveType(cnode, prim::kPrimControlDepend)) {
+  if (IsOneOfPrimitiveCNode(cnode, follow_first_input_prims)) {
     return VisitKernelWithReturnType(cnode->input(kRealInputIndexInDepend), index, visit_nop_node, return_types);
   }
   if (opt::IsNopNode(cnode) && visit_nop_node) {
@@ -354,12 +398,16 @@ size_t AnfRuntimeAlgorithm::GetInputTensorNum(const AnfNodePtr &node) {
                       << " trace: " << trace::DumpSourceLines(node);
   }
   auto cnode = node->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(cnode);
   size_t input_num = cnode->inputs().size();
   if (input_num == 0) {
     MS_LOG(EXCEPTION) << "Cnode inputs size can't be zero"
                       << " trace: " << trace::DumpSourceLines(node);
   }
+  // Ignore monad inputs for real cnodes.
+  if (IsRealKernelCNode(cnode)) {
+    input_num -= GetMonadInputNum(cnode);
+  }
+
   // exclude intputs[0],which is value_node storing attr,inputs left are real input
   return input_num - 1;
 }
@@ -376,7 +424,7 @@ size_t AnfRuntimeAlgorithm::GetOutputTensorNum(const AnfNodePtr &node) {
     return tuple_type->size();
   } else if (type->isa<TensorType>() || type->isa<Number>()) {
     return 1;
-  } else if (type->isa<TypeNone>()) {
+  } else if (type->isa<MonadType>() || type->isa<TypeNone>()) {
     return 0;
   } else {
     return 1;
@@ -988,14 +1036,7 @@ bool AnfRuntimeAlgorithm::IsRealKernel(const AnfNodePtr &node) {
     MS_LOG(EXCEPTION) << "Illegal null input of cnode(%s)" << node->DebugString()
                       << " trace: " << trace::DumpSourceLines(node);
   }
-  auto input = cnode->inputs()[0];
-  bool is_virtual_node = IsPrimitive(input, prim::kPrimImageSummary) || IsPrimitive(input, prim::kPrimScalarSummary) ||
-                         IsPrimitive(input, prim::kPrimTensorSummary) ||
-                         IsPrimitive(input, prim::kPrimHistogramSummary) || IsPrimitive(input, prim::kPrimMakeTuple) ||
-                         IsPrimitive(input, prim::kPrimStateSetItem) || IsPrimitive(input, prim::kPrimDepend) ||
-                         IsPrimitive(input, prim::kPrimTupleGetItem) || IsPrimitive(input, prim::kPrimControlDepend) ||
-                         IsPrimitive(input, prim::kPrimReturn) || IsPrimitive(input, prim::kPrimPartial);
-  return !is_virtual_node;
+  return IsRealKernelCNode(cnode);
 }
 
 bool AnfRuntimeAlgorithm::IsRealCNodeKernel(const AnfNodePtr &node) {
