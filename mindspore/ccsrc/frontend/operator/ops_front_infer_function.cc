@@ -516,9 +516,9 @@ AbstractBasePtr InferImplMakeRange(const AnalysisEnginePtr &, const PrimitivePtr
 
 AbstractBasePtr InferImplStopGradient(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                       const AbstractBasePtrList &args_spec_list) {
-  // Inputs: a tensor
+  // Inputs: any value;
   CheckArgsSize(primitive->name(), args_spec_list, 1);
-  return args_spec_list[0];
+  return args_spec_list[0]->Clone();
 }
 
 AbstractBasePtr InferImplTupleEqual(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
