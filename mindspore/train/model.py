@@ -22,7 +22,11 @@ import numpy as np
 from mindspore import log as logger
 from ..common.tensor import Tensor
 from ..nn.metrics import get_metrics
+<<<<<<< HEAD
+from .._checkparam import check_input_data, check_output_data, check_int_positive, check_bool
+=======
 from .._checkparam import check_input_data, check_output_data, Validator
+>>>>>>> ma/master
 from .callback import _InternalCallbackParam, RunContext, _CallbackManager
 from .. import context
 from ..parallel._utils import _get_parallel_mode, _get_device_num, _get_global_rank, \
@@ -250,7 +254,7 @@ class Model:
             scaling_sens /= self._device_number
         return scaling_sens
 
-    def _exec_preprocess(self, network, is_train, phase, dataset, dataset_sink_mode, sink_size=-1, epoch_num=1):
+    def _exec_preprocess(self, network, is_train, phase, dataset, dataset_sink_mode, sink_size=None, epoch_num=1):
         """Initializes dataset."""
         if dataset_sink_mode and not is_train:
             dataset.__loop_size__ = 1
@@ -295,12 +299,18 @@ class Model:
                 self._train_network.set_broadcast_flag()
 
             train_dataset.__no_send__ = True
+            sink_size = train_dataset.get_dataset_size()
             train_dataset_helper, train_network = self._exec_preprocess(self._train_network,
                                                                         is_train=True,
                                                                         phase='train',
                                                                         dataset=train_dataset,
+<<<<<<< HEAD
+                                                                        sink_size=sink_size,
+                                                                        dataset_sink_mode=True)
+=======
                                                                         dataset_sink_mode=True,
                                                                         sink_size=sink_size)
+>>>>>>> ma/master
             self._train_network = train_network
             for inputs in train_dataset_helper:
                 self._train_network.compile(*inputs)
@@ -311,17 +321,19 @@ class Model:
                 raise RuntimeError('If define `valid_dataset`, metric fn can not be None or empty.')
 
             valid_dataset.__no_send__ = True
+            sink_size = valid_dataset.get_dataset_size()
             valid_dataset_helper, eval_network = self._exec_preprocess(self._eval_network,
                                                                        is_train=False,
                                                                        phase='eval',
                                                                        dataset=valid_dataset,
+                                                                       sink_size=sink_size,
                                                                        dataset_sink_mode=True)
             self._eval_network = eval_network
             for inputs in valid_dataset_helper:
                 self._eval_network.compile(*inputs)
                 break
 
-    def _train(self, epoch, train_dataset, callbacks=None, dataset_sink_mode=True, sink_size=-1):
+    def _train(self, epoch, train_dataset, callbacks=None, dataset_sink_mode=True, sink_size=None):
         """
         Training.
 
@@ -337,7 +349,7 @@ class Model:
                                       Default: True.
                                       Configure pynative mode or CPU, the training process will be performed with
                                       dataset not sink.
-            sink_size (int): Control the amount of data in each sink. Default: -1.
+            sink_size (int): Control the amount of data in each sink. Default: None.
         """
         epoch = Validator.check_positive_int(epoch)
         if self._parameter_broadcast:
@@ -384,7 +396,7 @@ class Model:
 
         return [callbacks]
 
-    def _train_dataset_sink_process(self, epoch, train_dataset, list_callback=None, cb_params=None, sink_size=-1):
+    def _train_dataset_sink_process(self, epoch, train_dataset, list_callback=None, cb_params=None, sink_size=None):
         """
         Training process. The data would be passed to network through dataset channel.
 
@@ -397,9 +409,9 @@ class Model:
                                      function respectively.
             list_callback (Callback): Executor of callback list. Default: None.
             cb_params (_InternalCallbackParam): Callback parameters. Default: None.
-            sink_size (int): Control the amount of data in each sink. Default: -1.
+            sink_size (int): Control the amount of data in each sink. Default: None.
         """
-        if sink_size == -1:
+        if sink_size is None or sink_size == -1:
             epoch_num = epoch
         else:
             epoch_num = math.ceil(epoch * sink_size / train_dataset.get_dataset_size())
@@ -507,7 +519,7 @@ class Model:
 
         list_callback.end(run_context)
 
-    def train(self, epoch, train_dataset, callbacks=None, dataset_sink_mode=True, sink_size=-1):
+    def train(self, epoch, train_dataset, callbacks=None, dataset_sink_mode=True, sink_size=None):
         """
         Training API where the iteration is controlled by python front-end.
 
@@ -536,9 +548,15 @@ class Model:
                                       Configure pynative mode or CPU, the training process will be performed with
                                       dataset not sink.
             sink_size (int): Control the amount of data in each sink.
+<<<<<<< HEAD
+                             If sink_size=-1, sink the complete dataset for each epoch.
+                             If sink_size>0, sink sink_size data for each epoch.
+                             If dataset_sink_mode is False, set sink_size as invalid. Default: None.
+=======
                              If sink_size = -1, sink the complete dataset for each epoch.
                              If sink_size > 0, sink sink_size data for each epoch.
                              If dataset_sink_mode is False, set sink_size as invalid. Default: -1.
+>>>>>>> ma/master
 
         Examples:
             >>> dataset = get_dataset()
@@ -549,10 +567,16 @@ class Model:
             >>> model = Model(net, loss_fn=loss, optimizer=optim, metrics=None, loss_scale_manager=loss_scale_manager)
             >>> model.train(2, dataset)
         """
+<<<<<<< HEAD
+        check_bool(dataset_sink_mode)
+        if sink_size is None:
+            sink_size = train_dataset.get_dataset_size()
+=======
         dataset_sink_mode = Validator.check_bool(dataset_sink_mode)
         if sink_size == -1:
             sink_size = train_dataset.get_dataset_size()
         Validator.check_is_int(sink_size)
+>>>>>>> ma/master
         if sink_size < -1 or sink_size == 0:
             raise ValueError("The sink_size must be -1 or positive, but got sink_size {}.".format(sink_size))
 
@@ -565,7 +589,7 @@ class Model:
                     dataset_sink_mode=dataset_sink_mode,
                     sink_size=sink_size)
 
-    def _eval_dataset_sink_process(self, valid_dataset, list_callback=None, cb_params=None):
+    def _eval_dataset_sink_process(self, valid_dataset, list_callback=None, cb_params=None, sink_size=None):
         """
         Evaluation. The data would be passed to network through dataset channel.
 
@@ -583,6 +607,7 @@ class Model:
                                                              is_train=False,
                                                              phase='eval',
                                                              dataset=valid_dataset,
+                                                             sink_size=sink_size,
                                                              dataset_sink_mode=True)
         self._eval_network = eval_network
         cb_params.eval_network = self._eval_network
@@ -688,7 +713,9 @@ class Model:
 
         with _CallbackManager(callbacks) as list_callback:
             if dataset_sink_mode:
-                return self._eval_dataset_sink_process(valid_dataset, list_callback, cb_params)
+                sink_size = valid_dataset.get_dataset_size()
+                return self._eval_dataset_sink_process(valid_dataset, list_callback, cb_params,
+                                                       sink_size=sink_size)
             return self._eval_process(valid_dataset, list_callback, cb_params)
 
     def predict(self, *predict_data):

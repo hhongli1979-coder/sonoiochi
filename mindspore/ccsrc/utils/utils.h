@@ -193,6 +193,11 @@ constexpr auto kPushOpName = "Push";
 constexpr auto kPullOpName = "Pull";
 constexpr auto kEmbeddingLookupOpName = "EmbeddingLookup";
 constexpr auto kEmbeddingLookupProxyOpName = "EmbeddingLookupProxy";
+<<<<<<< HEAD
+constexpr auto kBasicLSTMCellWeightGradOpName = "BasicLSTMCellWeightGrad";
+constexpr auto kBasicLSTMCellInputGradOpName = "BasicLSTMCellInputGrad";
+constexpr auto kBasicLSTMCellOpName = "BasicLSTMCell";
+=======
 constexpr auto kPaddingOpName = "Padding";
 constexpr auto kAvgPoolOpName = "AvgPool";
 constexpr auto kAvgPoolGradGpuOpName = "AvgPoolGradGpu";
@@ -238,6 +243,7 @@ constexpr auto kHcomOpTypeAllReduce = "HcomAllReduce";
 constexpr auto kHcomOpTypeAllGather = "HcomAllGather";
 constexpr auto kHcomOpTypeBroadcast = "HcomBroadcast";
 constexpr auto kHcomOpTypeReduceScatter = "HcomReduceScatter";
+>>>>>>> ma/master
 
 // attr key name
 constexpr auto kAttrInputNames = "input_names";

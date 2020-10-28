@@ -337,7 +337,11 @@ bool FinalizeGe(const std::shared_ptr<MsContext> &ms_context_ptr, bool force) {
     if (ge::GEFinalize() != ge::GRAPH_SUCCESS) {
       MS_LOG(WARNING) << "Finalize GE failed!";
     }
+<<<<<<< HEAD
+    ms_context_ptr->set_pynative_ge_init(false);
+=======
     ms_context_ptr->set_param<bool>(MS_CTX_IS_PYNATIVE_GE_INIT, false);
+>>>>>>> ma/master
   } else {
     MS_LOG(INFO) << "Ge is used, no need to finalize, tsd reference = "
                  << ms_context_ptr->get_param<uint32_t>(MS_CTX_GE_REF) << ".";
@@ -350,14 +354,22 @@ bool IsTsdOpened(const std::shared_ptr<MsContext> &ms_context_ptr) {
   if (ms_context_ptr == nullptr) {
     MS_LOG(EXCEPTION) << "nullptr";
   }
+<<<<<<< HEAD
+  return ms_context_ptr->IsTsdOpened();
+=======
   return ms_context_ptr->get_param<uint32_t>(MS_CTX_TSD_REF) > 0;
+>>>>>>> ma/master
 }
 
 bool IsGeInited(const std::shared_ptr<MsContext> &ms_context_ptr) {
   if (ms_context_ptr == nullptr) {
     MS_LOG(EXCEPTION) << "nullptr";
   }
+<<<<<<< HEAD
+  return ms_context_ptr->IsGeInited();
+=======
   return ms_context_ptr->get_param<uint32_t>(MS_CTX_GE_REF) > 0;
+>>>>>>> ma/master
 }
 
 // Register for device type.

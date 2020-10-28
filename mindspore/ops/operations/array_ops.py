@@ -774,7 +774,11 @@ class UniqueWithPad(PrimitiveWithInfer):
         validator.check_tensor_type_same({"x": x['dtype']}, [mstype.int32, mstype.int64], self.name)
         validator.check_subclass("pad_num", pad_num['dtype'], [mstype.int32, mstype.int64], self.name)
         x_shape = list(x['shape'])
+<<<<<<< HEAD
+        validator.check_integer("rank of x", len(x_shape), 1, Rel.EQ, self.name)
+=======
         validator.check("rank of x", len(x_shape), "expected", 1, Rel.EQ, self.name)
+>>>>>>> ma/master
         out_shape = x_shape
         out = {'shape': (out_shape, out_shape),
                'dtype': (x['dtype'], x['dtype']),

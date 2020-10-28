@@ -3666,12 +3666,19 @@ class IFMR(PrimitiveWithInfer):
         with_offset (bool): Whether using offset.
 
     Inputs:
+<<<<<<< HEAD
+        - **data** (Tensor) - A Tensor of feature map.
+        - **data_min** (Tensor) - A Tensor of min value of feature map, the shape is :math:`(1)`.
+        - **data_max** (Tensor) - A Tensor of max value of feature map, the shape is :math:`(1)`.
+        - **cumsum** (Tensor) - A `1-D` Tensor of cumsum bin of data.
+=======
         - **data** (Tensor) - A Tensor of feature map. With float16 or float32 data type.
         - **data_min** (Tensor) - A Tensor of min value of feature map, the shape is :math:`(1)`.
           With float16 or float32 data type.
         - **data_max** (Tensor) - A Tensor of max value of feature map, the shape is :math:`(1)`.
           With float16 or float32 data type.
         - **cumsum** (Tensor) - A `1-D` Tensor of cumsum bin of data. With int32 data type.
+>>>>>>> ma/master
 
     Outputs:
         - **scale** (Tensor) - A tensor of optimal scale, the shape is :math:`(1)`. Data dtype is float32.
@@ -3693,17 +3700,29 @@ class IFMR(PrimitiveWithInfer):
         validator.check_value_type("max_percentile", max_percentile, [float], self.name)
         validator.check_value_type("search_range", search_range, [list, tuple], self.name)
         for item in search_range:
+<<<<<<< HEAD
+            validator.check_float_positive("item of search_range", item, self.name)
+=======
             validator.check_positive_float(item, "item of search_range", self.name)
+>>>>>>> ma/master
         validator.check('search_range[1]', search_range[1], 'search_range[0]', search_range[0], Rel.GE, self.name)
         validator.check_value_type("search_step", search_step, [float], self.name)
         validator.check_value_type("offset_flag", with_offset, [bool], self.name)
 
     def infer_shape(self, data_shape, data_min_shape, data_max_shape, cumsum_shape):
+<<<<<<< HEAD
+        validator.check_integer("dims of data_min", len(data_min_shape), 1, Rel.EQ, self.name)
+        validator.check_integer("data_min[0]", data_min_shape[0], 1, Rel.EQ, self.name)
+        validator.check_integer("dims of data_max", len(data_max_shape), 1, Rel.EQ, self.name)
+        validator.check_integer("data_max[0]", data_max_shape[0], 1, Rel.EQ, self.name)
+        validator.check_integer("dims of cumsum", len(cumsum_shape), 1, Rel.EQ, self.name)
+=======
         validator.check_equal_int(len(data_min_shape), 1, "dims of data_min", self.name)
         validator.check_equal_int(data_min_shape[0], 1, "data_min[0]", self.name)
         validator.check_equal_int(len(data_max_shape), 1, "dims of data_max", self.name)
         validator.check_equal_int(data_max_shape[0], 1, "data_max[0]", self.name)
         validator.check_equal_int(len(cumsum_shape), 1, "dims of cumsum", self.name)
+>>>>>>> ma/master
         return (1,), (1,)
 
     def infer_dtype(self, data_dtype, data_min_dtype, data_max_dtype, cumsum_dtype):

@@ -233,7 +233,66 @@ class OpAdapter : public BaseOpAdapter {
     return impl_->UpdateSingleOutputDesc(op, shp, type, format);
   }
 
+<<<<<<< HEAD
+  OutHandler getNormalOutput(const OperatorPtr &op, int index) {
+    MS_EXCEPTION_IF_NULL(op);
+    if (!dyn_output_map_.empty() && !output_map_.empty()) {
+      MS_LOG(ERROR) << "OpAdpator(" << op->GetName() << ") has both OUTPUT and DYN_OUTPUT is not supported!";
+      return OutHandler();
+    }
+    auto it = output_map_.find(index);
+    if (it != output_map_.end()) {
+      return OutHandler(op, it->second.name);
+    } else if (!dyn_output_map_.empty()) {
+      return OutHandler(op, dyn_output_map_.begin()->second.name + std::to_string(index));
+    } else {
+      MS_LOG(ERROR) << "OpAdpator(" << op->GetName() << ") has no OUTPUT and DYN_OUTPUT index(" << index << ")!";
+      return OutHandler();
+    }
+  }
+
+  Status UpdateSingleOutputDesc(const OperatorPtr &op, const abstract::BaseShapePtr &shp, const TypePtr &type,
+                                const std::string &format) {
+    MS_EXCEPTION_IF_NULL(type);
+
+    auto desc = CreateOutputDesc(dyn_cast<abstract::Shape>(shp), type, format);
+    if (desc == nullptr) {
+      MS_LOG(ERROR) << "Update output descriptor failed!";
+      return FAILED;
+    }
+
+    if (IsCustomOp(op)) {
+      if (cus_output_map_.find(op->GetOpType()) == cus_output_map_.end() ||
+          (cus_output_map_[op->GetOpType()].empty())) {
+        MS_LOG(ERROR) << "This op does not create custom output map";
+        return FAILED;
+      }
+      auto cus_op = std::dynamic_pointer_cast<CustomOperator>(op);
+      MS_EXCEPTION_IF_NULL(cus_op);
+      std::unordered_map<int, std::string> output_map = cus_output_map_[op->GetOpType()];
+      (void)cus_op->UpdateOutputDesc(output_map[0], *desc);
+    } else {
+      if (output_map_.empty()) {
+        MS_LOG(INFO) << "This op does not have output map";
+        return FAILED;
+      }
+      output_map_.begin()->second.update_out_desc(op, *desc);
+    }
+    return SUCCESS;
+  }
+
+  size_t GetCustomOpOutputSize(const CusOperatorPtr &cus_op) {
+    MS_EXCEPTION_IF_NULL(cus_op);
+    if (cus_output_map_.find(cus_op->GetOpType()) == cus_output_map_.end()) {
+      MS_LOG(ERROR) << "This op does not create custom output map";
+      return 0;
+    }
+    size_t output_size = cus_output_map_[cus_op->GetOpType()].size();
+    return output_size;
+  }
+=======
   size_t GetCustomOpOutputSize(const CusOperatorPtr &cus_op) { return impl_->GetCustomOpOutputSize(cus_op); }
+>>>>>>> ma/master
 
   std::shared_ptr<GeTensorDesc> CreateOutputDesc(const abstract::ShapePtr &shape_ptr, const TypePtr &type,
                                                  const std::string &format) {
@@ -242,6 +301,167 @@ class OpAdapter : public BaseOpAdapter {
 
   Status UpdateMultiOutputDesc(const OperatorPtr &op, const abstract::BaseShapePtr &shp, const TypePtr &type,
                                const std::string &format) {
+<<<<<<< HEAD
+    auto tuple_shp = dyn_cast<abstract::TupleShape>(shp);
+    MS_EXCEPTION_IF_NULL(tuple_shp);
+
+    size_t output_size = 0;
+    bool is_custom_op = IsCustomOp(op);
+    if (is_custom_op) {
+      output_size = GetCustomOpOutputSize(std::dynamic_pointer_cast<CustomOperator>(op));
+    } else {
+      output_size = output_map_.size();
+    }
+
+    if (output_size == 0) {
+      MS_LOG(INFO) << "This op does not have output map";
+      return FAILED;
+    }
+
+    if (output_size != tuple_shp->shape().size()) {
+      MS_LOG(ERROR) << "output_map is not equal tuple_shape size";
+      return FAILED;
+    }
+
+    for (size_t i = 0; i < tuple_shp->shape().size(); ++i) {
+      auto tuple_type = dyn_cast<Tuple>(type);
+      MS_EXCEPTION_IF_NULL(tuple_type);
+      TypePtr type_elem = tuple_type->elements()[i];
+
+      auto desc = CreateOutputDesc(dyn_cast<abstract::Shape>(tuple_shp->shape()[i]), type_elem, format);
+      if (desc == nullptr) {
+        MS_LOG(ERROR) << "Create output descriptor failed!";
+        return FAILED;
+      }
+
+      if (is_custom_op) {
+        (void)std::dynamic_pointer_cast<CustomOperator>(op)->UpdateOutputDesc(cus_output_map_[op->GetOpType()][i],
+                                                                              *desc);
+      } else {
+        auto it = output_map_.find(i);
+        if (it != output_map_.end()) {
+          it->second.update_out_desc(op, *desc);
+        }
+      }
+    }
+    return SUCCESS;
+  }
+
+  std::shared_ptr<GeTensorDesc> CreateNodeDesc(const AnfNodePtr &node, const std::string &format) {
+    MS_EXCEPTION_IF_NULL(node);
+    TypeId me_type = node->Type()->type_id();
+    if (kObjectTypeTensorType == me_type) {
+      me_type = dyn_cast<TensorType>(node->Type())->element()->type_id();
+    }
+    if (me_type <= kNumberTypeBegin || me_type >= kNumberTypeEnd) {
+      return nullptr;
+    }
+
+    std::vector<int> shape;
+    auto shape_ptr = dyn_cast<abstract::Shape>(node->Shape());
+    if (nullptr != shape_ptr) {
+      shape = shape_ptr->shape();
+    }
+
+    auto desc = TransformUtil::GetGeTensorDesc(shape, me_type, format);
+    if (desc == nullptr) {
+      MS_LOG(ERROR) << "Update output descriptor failed!";
+      return nullptr;
+    }
+    return desc;
+  }
+
+  void UpdateNormalOpInputDesc(const OperatorPtr &op, const AnfNodePtr node, const std::string format) {
+    if (op == nullptr) {
+      MS_LOG(ERROR) << "op is nullptr";
+      return;
+    }
+    MS_EXCEPTION_IF_NULL(node);
+
+    auto inputs = node->cast<CNodePtr>()->inputs();
+    for (size_t i = 1; i < inputs.size(); ++i) {
+      auto it = input_map_.find(i);
+      if (it != input_map_.end()) {
+        auto desc = CreateNodeDesc(inputs[i], format);
+        if (desc == nullptr) {
+          continue;
+        }
+
+        it->second.update_input_desc(op, *desc);
+      }
+    }
+  }
+
+  void UpdateCustomOpInputDesc(const CusOperatorPtr &op, const AnfNodePtr &node, const std::string format) {
+    if (op == nullptr) {
+      MS_LOG(ERROR) << "op is nullptr";
+      return;
+    }
+    MS_EXCEPTION_IF_NULL(node);
+
+    if (cus_input_map_.find(op->GetOpType()) == cus_input_map_.end() || (cus_input_map_[op->GetOpType()].empty())) {
+      MS_LOG(ERROR) << "This op does not create custom input map";
+      return;
+    }
+
+    std::unordered_map<int, std::string> &input_map = cus_input_map_[op->GetOpType()];
+    auto inputs = node->cast<CNodePtr>()->inputs();
+    for (size_t i = 1; i < inputs.size(); ++i) {
+      if (input_map.find(i) != input_map.end()) {
+        auto desc = CreateNodeDesc(inputs[i], format);
+        if (desc == nullptr) {
+          continue;
+        }
+        (void)op->UpdateInputDesc(input_map[i], *desc);
+      }
+    }
+  }
+
+  void updateInputDesc(const OperatorPtr &op, const AnfNodePtr &node) {
+    MS_EXCEPTION_IF_NULL(op);
+    MS_EXCEPTION_IF_NULL(node);
+    std::string format = GetOpIOFormat(node);
+    if (IsCustomOp(op)) {
+      auto cus_op = std::dynamic_pointer_cast<CustomOperator>(op);
+      UpdateCustomOpInputDesc(cus_op, node, format);
+    } else {
+      UpdateNormalOpInputDesc(op, node, format);
+    }
+  }
+
+  void updateOutputDesc(const OperatorPtr &op, const abstract::BaseShapePtr &shp, const TypePtr &type,
+                        const AnfNodePtr &node) override {
+    if (op == nullptr) {
+      MS_LOG(ERROR) << "op is nullptr";
+      return;
+    }
+    MS_EXCEPTION_IF_NULL(node);
+    MS_LOG(INFO) << "Op name is " << op->GetName();
+
+    auto normal_shape_ptr = dyn_cast<abstract::Shape>(shp);
+    auto no_shape_ptr = dyn_cast<abstract::NoShape>(shp);
+    std::string format = GetOpIOFormat(node);
+
+    if ((nullptr != normal_shape_ptr) || (nullptr != no_shape_ptr)) {
+      if (UpdateSingleOutputDesc(op, shp, type, format) != SUCCESS) {
+        return;
+      }
+    } else if (nullptr != dyn_cast<abstract::TupleShape>(shp)) {
+      if (UpdateMultiOutputDesc(op, shp, type, format) != SUCCESS) {
+        return;
+      }
+    } else {
+      MS_LOG(WARNING) << "Update output desc failed, unknow output shape type";
+      return;
+    }
+    MS_EXCEPTION_IF_NULL(node);
+    if (!node->isa<CNode>()) {
+      return;
+    }
+
+    // Need to update input_desc while the output_desc is updated
+    updateInputDesc(op, node);
+=======
     return impl_->UpdateMultiOutputDesc(op, shp, type, format);
   }
 
@@ -262,6 +482,7 @@ class OpAdapter : public BaseOpAdapter {
   void updateOutputDesc(const OperatorPtr &op, const abstract::BaseShapePtr &shp, const TypePtr &type,
                         const AnfNodePtr &node) override {
     impl_->updateOutputDesc(op, shp, type, node);
+>>>>>>> ma/master
   }
 
   int setAttr(const OperatorPtr &op, const std::string &attrKey, const ValuePtr &attrValue) override {

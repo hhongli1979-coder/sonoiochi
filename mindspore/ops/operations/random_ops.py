@@ -87,10 +87,17 @@ class StandardLaplace(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, seed=0, seed2=0):
+<<<<<<< HEAD
+        """Init StandardLaplace"""
+        self.init_prim_io_names(inputs=['shape'], outputs=['output'])
+        validator.check_value_type('seed', seed, [int], self.name)
+        validator.check_value_type('seed2', seed2, [int], self.name)
+=======
         """Initialize StandardLaplace"""
         self.init_prim_io_names(inputs=['shape'], outputs=['output'])
         Validator.check_value_type('seed', seed, [int], self.name)
         Validator.check_value_type('seed2', seed2, [int], self.name)
+>>>>>>> ma/master
 
     def __infer__(self, shape):
         shape_v = shape["value"]
@@ -98,7 +105,11 @@ class StandardLaplace(PrimitiveWithInfer):
             raise ValueError(f"For {self.name}, shape must be const.")
         Validator.check_value_type("shape", shape_v, [tuple], self.name)
         for i, shape_i in enumerate(shape_v):
+<<<<<<< HEAD
+            validator.check_integer("shape[%d]" % i, shape_i, 0, Rel.GT, self.name)
+=======
             Validator.check_positive_int(shape_i, f'shape[{i}]', self.name)
+>>>>>>> ma/master
         out = {
             'shape': shape_v,
             'dtype': mstype.float32,

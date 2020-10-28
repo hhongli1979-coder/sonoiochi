@@ -36,6 +36,18 @@ if [ $# -eq 1 ]  &&  ([ "$1" == "stage1" ] || [ "$1" == "stage2" ] || [ "$1" == 
 
     elif [ $1 == "stage2" ]; then
         echo "run python parallel\train\ops ut"
+<<<<<<< HEAD
+        pytest -n 4 --dist=loadfile -v $CURRPATH/parallel $CURRPATH/train $CURRPATH/ops
+
+    elif [ $1 == "stage3" ]; then
+        echo "run other ut"
+        pytest --ignore=$CURRPATH/dataset --ignore=$CURRPATH/parallel --ignore=$CURRPATH/train  --ignore=$CURRPATH/ops --ignore=$CURRPATH/pynative_mode $IGNORE_EXEC $CURRPATH
+
+        RET=$?
+        if [ ${RET} -ne 0 ]; then
+            exit ${RET}
+        fi
+=======
         pytest -n 4 --dist=loadfile -v $CURRPATH/parallel $CURRPATH/train
         RET=$?
         if [ ${RET} -ne 0 ]; then
@@ -52,11 +64,15 @@ if [ $# -eq 1 ]  &&  ([ "$1" == "stage1" ] || [ "$1" == "stage2" ] || [ "$1" == 
             exit ${RET}
         fi
 
+>>>>>>> ma/master
         pytest $CURRPATH/pynative_mode
     fi
 else
     echo "run all python ut"
     pytest $CURRPATH/dataset
+<<<<<<< HEAD
+
+=======
     RET=$?
     if [ ${RET} -ne 0 ]; then
         exit ${RET}
@@ -69,19 +85,37 @@ else
     fi
 
     pytest -n 2 --dist=loadfile -v $CURRPATH/ops
+>>>>>>> ma/master
+    RET=$?
+    if [ ${RET} -ne 0 ]; then
+        exit ${RET}
+    fi
+<<<<<<< HEAD
+    pytest -n 4 --dist=loadfile -v $CURRPATH/parallel $CURRPATH/train $CURRPATH/ops
+
+=======
+
+    pytest --ignore=$CURRPATH/dataset --ignore=$CURRPATH/parallel --ignore=$CURRPATH/train  --ignore=$CURRPATH/ops $IGNORE_EXEC --ignore=$CURRPATH/pynative_mode $CURRPATH
+>>>>>>> ma/master
     RET=$?
     if [ ${RET} -ne 0 ]; then
         exit ${RET}
     fi
 
+<<<<<<< HEAD
     pytest --ignore=$CURRPATH/dataset --ignore=$CURRPATH/parallel --ignore=$CURRPATH/train  --ignore=$CURRPATH/ops $IGNORE_EXEC --ignore=$CURRPATH/pynative_mode $CURRPATH
     RET=$?
     if [ ${RET} -ne 0 ]; then
         exit ${RET}
     fi
-
+=======
+>>>>>>> ma/master
     pytest $CURRPATH/pynative_mode
 fi
 
 RET=$?
+<<<<<<< HEAD
 exit ${RET}
+=======
+exit ${RET}
+>>>>>>> ma/master

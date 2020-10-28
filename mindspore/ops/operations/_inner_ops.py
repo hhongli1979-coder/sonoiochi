@@ -70,7 +70,10 @@ class ExtractImagePatches(PrimitiveWithInfer):
         self.padding = validator.check_string(padding.upper(), ['VALID', 'SAME'], 'padding', self.name)
         self.add_prim_attr("padding", self.padding)
         self.add_prim_attr("io_format", "NHWC")
+<<<<<<< HEAD
+=======
         self.is_ge = context.get_context("enable_ge")
+>>>>>>> ma/master
 
     def infer_shape(self, input_x):
         """infer shape"""

@@ -17,8 +17,11 @@ from .unique import _unique_aicpu
 from .init_data_set_queue import _init_data_set_queue_aicpu
 from .embedding_lookup import _embedding_lookup_aicpu
 from .padding import _padding_aicpu
+<<<<<<< HEAD
+=======
 from .gather import _gather_aicpu
 from .identity import _identity_aicpu
+>>>>>>> ma/master
 from .edit_distance import _edit_distance_aicpu
 from .unique_with_pad import _unique_with_pad_aicpu
 from .dropout_genmask import _dropout_genmask_aicpu
@@ -57,5 +60,8 @@ from .fused_sparse_adam import _fused_sparse_adam_aicpu
 from .fused_sparse_lazy_adam import _fused_sparse_lazy_adam_aicpu
 from .fused_sparse_ftrl import _fused_sparse_ftrl_aicpu
 from .fused_sparse_proximal_adagrad import _fused_sparse_proximal_adagrad_aicpu
+<<<<<<< HEAD
+=======
 from .meshgrid import _meshgrid_aicpu
+>>>>>>> ma/master
 from .trans_data import _trans_data_aicpu

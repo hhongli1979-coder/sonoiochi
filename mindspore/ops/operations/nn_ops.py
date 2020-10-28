@@ -5520,10 +5520,17 @@ class BasicLSTMCell(PrimitiveWithInfer):
     Args:
         keep_prob (float): If not 1.0, append `Dropout` layer on the outputs of each
             LSTM layer except the last layer. Default 1.0. The range of dropout is [0.0, 1.0].
+<<<<<<< HEAD
+        forget_bias (float): Add forget bias to forget gate biases in order to decrease former scale. Default to 1.0.
+        state_is_tuple (bool): If True, state is tensor tuple, containing h and c; If False, one tensor,
+          need split first. Default to True.
+        activation (str): Activation. Default to "tanh". Only "tanh" is currently supported.
+=======
         forget_bias (float): Add forget bias to forget gate biases in order to decrease former scale. Default: 1.0.
         state_is_tuple (bool): If true, the state is a tuple of 2 tensors, containing h and c; If false, the state is
         a tensor and it needs to be split first. Default: True.
         activation (str): Activation. Default: "tanh". Only "tanh" is currently supported.
+>>>>>>> ma/master
 
     Inputs:
         - **x** (Tensor) - Current words. Tensor of shape (`batch_size`, `input_size`).
@@ -5535,7 +5542,11 @@ class BasicLSTMCell(PrimitiveWithInfer):
         - **w** (Tensor) - Weight. Tensor of shape (`input_size + hidden_size`, `4 x hidden_size`).
           The data type must be float16 or float32.
         - **b** (Tensor) - Bias. Tensor of shape (`4 x hidden_size`).
+<<<<<<< HEAD
+          The data type must be same as `c`.
+=======
           The data type must be the same as `c`.
+>>>>>>> ma/master
 
     Outputs:
         - **ct** (Tensor) - Forward :math:`c_t` cache at moment `t`. Tensor of shape (`batch_size`, `hidden_size`).
@@ -5550,7 +5561,11 @@ class BasicLSTMCell(PrimitiveWithInfer):
         - **ot** (Tensor) - Forward :math:`o_t` cache at moment `t`. Tensor of shape (`batch_size`, `hidden_size`).
           Has the same type with input `c`.
         - **tanhct** (Tensor) - Forward :math:`tanh c_t` cache at moment `t`.
+<<<<<<< HEAD
+          Tensor of shape (`batch_size`, `hidden_size`). Has the same type with input `c`.
+=======
           Tensor of shape (`batch_size`, `hidden_size`), has the same type with input `c`.
+>>>>>>> ma/master
 
     Examples:
         >>> x = Tensor(np.random.rand(1, 32).astype(np.float16))
@@ -5568,6 +5583,17 @@ class BasicLSTMCell(PrimitiveWithInfer):
         self.keep_prob = validator.check_float_range(keep_prob, 0.0, 1.0, Rel.INC_BOTH, "keep_prob", self.name)
         self.forget_bias = validator.check_value_type("forget_bias", forget_bias, [float], self.name)
         self.state_is_tuple = validator.check_value_type("state_is_tuple", state_is_tuple, [bool], self.name)
+<<<<<<< HEAD
+        self.activation = validator.check_string("activation", activation, ['tanh'], self.name)
+        self.add_prim_attr("io_format", "ND")
+
+    def infer_shape(self, x_shape, h_shape, c_shape, w_shape, b_shape):
+        validator.check_integer("x rank", len(x_shape), 2, Rel.EQ, self.name)
+        validator.check_integer("h rank", len(h_shape), 2, Rel.EQ, self.name)
+        validator.check_integer("c rank", len(c_shape), 2, Rel.EQ, self.name)
+        validator.check_integer("w rank", len(w_shape), 2, Rel.EQ, self.name)
+        validator.check_integer("b rank", len(b_shape), 1, Rel.EQ, self.name)
+=======
         self.activation = validator.check_string(activation, ['tanh'], "activation", self.name)
         self.add_prim_attr("io_format", "ND")
 
@@ -5577,6 +5603,7 @@ class BasicLSTMCell(PrimitiveWithInfer):
         validator.check_int(len(c_shape), 2, Rel.EQ, "c rank", self.name)
         validator.check_int(len(w_shape), 2, Rel.EQ, "w rank", self.name)
         validator.check_int(len(b_shape), 1, Rel.EQ, "b rank", self.name)
+>>>>>>> ma/master
         validator.check("x_shape[0]", x_shape[0], "h_shape[0]", h_shape[0], Rel.EQ, self.name)
         validator.check("c_shape[0]", c_shape[0], "h_shape[0]", h_shape[0], Rel.EQ, self.name)
         validator.check("c_shape[1]", c_shape[1], "h_shape[1]", h_shape[1], Rel.EQ, self.name)
@@ -5601,6 +5628,8 @@ class BasicLSTMCell(PrimitiveWithInfer):
         args = {"c_dtype": c_dtype, "b_dtype": b_dtype}
         validator.check_tensor_type_same(args, [mstype.float16, mstype.float32], self.name)
         return (c_dtype, mstype.float16, c_dtype, c_dtype, c_dtype, c_dtype, c_dtype)
+<<<<<<< HEAD
+=======
 
 
 class DynamicRNN(PrimitiveWithInfer):
@@ -5724,6 +5753,7 @@ class DynamicRNN(PrimitiveWithInfer):
         validator.check_tensor_type_same({"h dtype": h_dtype}, (mstype.float32, mstype.float16), self.name)
         validator.check_tensor_type_same({"c dtype": c_dtype}, (mstype.float32, mstype.float16), self.name)
         return b_dtype, x_dtype, b_dtype, b_dtype, b_dtype, b_dtype, b_dtype, b_dtype
+>>>>>>> ma/master
 
 
 class InTopK(PrimitiveWithInfer):

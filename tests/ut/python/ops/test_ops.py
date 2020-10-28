@@ -765,6 +765,8 @@ class BasicLSTMCellNet(nn.Cell):
         return self.lstm(x, h, c, w, b)
 
 
+<<<<<<< HEAD
+=======
 class EditDistance(nn.Cell):
     def __init__(self, hypothesis_shape, truth_shape, normalize=True):
         super(EditDistance, self).__init__()
@@ -777,6 +779,7 @@ class EditDistance(nn.Cell):
                                   truth_indices, truth_values, self.truth_shape)
 
 
+>>>>>>> ma/master
 test_case_math_ops = [
     ('BitwiseAnd', {
         'block': P.BitwiseAnd(),
