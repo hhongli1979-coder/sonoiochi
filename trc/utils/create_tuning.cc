@@ -21,13 +21,15 @@
 #include <memory>
 #include <string>
 #include <functional>
+#include <utility>
+#include <vector>
 
+#include "create_tuning.h"
 #include "schema/inner/model_generated.h"
-#include "include/model.h"
+#include "include/train_model.h"
 #include "include/train_session.h"
 #include "include/context.h"
 #include "include/errorcode.h"
-#include "create_tuning.h"
 #include "tools/common/storage.h"
 #include "src/common/file_utils.h"
 
@@ -66,7 +68,7 @@
 //               V dw(9)                |
 //               +-----------Update-----+
 
-using Model = mindspore::lite::Model;
+using TrainModel = mindspore::lite::TrainModel;
 using mindspore::schema::CNodeT;
 using mindspore::schema::MetaGraphT;
 
@@ -104,7 +106,7 @@ static char *ReadFile(const char *file, size_t *size) {
   return buf.release();
 }
 
-Model *CreateTuning(int feature_dim, int num_classes, int batch_size) {
+TrainModel *CreateTuningModel(int feature_dim, int num_classes, int batch_size) {
   const int BATCH_SIZE = batch_size;
   const int NUM_CLASSES = num_classes;
   const int FEATURE_SIZE = feature_dim;
@@ -236,7 +238,7 @@ Model *CreateTuning(int feature_dim, int num_classes, int batch_size) {
   weight->data.resize(weight_size);
   auto data = reinterpret_cast<float *>(weight->data.data());
   for (int i = 0; i < NUM_CLASSES * FEATURE_SIZE; i++) {
-    data[i] = ((float)rand() / RAND_MAX - 0.5) * 2.0;
+    data[i] = (static_cast<float>(rand()) / RAND_MAX - 0.5) * 2.0;
   }
   meta_graph->allTensors.emplace_back(std::move(weight));
 
@@ -259,7 +261,7 @@ Model *CreateTuning(int feature_dim, int num_classes, int batch_size) {
   bias->data.resize(bias_size);
   data = reinterpret_cast<float *>(bias->data.data());
   for (int i = 0; i < NUM_CLASSES; i++) {
-    data[i] = ((float)rand() / RAND_MAX - 0.5) * 2.0;
+    data[i] = (static_cast<float>(rand()) / RAND_MAX - 0.5) * 2.0;
   }
   meta_graph->allTensors.emplace_back(std::move(bias));
 
@@ -379,9 +381,8 @@ Model *CreateTuning(int feature_dim, int num_classes, int batch_size) {
   builder.Finish(offset);
   size_t size = builder.GetSize();
   const char *content = reinterpret_cast<char *>(builder.GetBufferPointer());
-  std::cout << "build fb size= " << size << "\n";
 
-  auto model = mindspore::lite::Model::Import(content, size);
+  auto model = mindspore::lite::TrainModel::Import(content, size);
 
   meta_graph.reset();
   assert(model != nullptr);
@@ -399,21 +400,14 @@ void EnlargeTensor(std::unique_ptr<struct mindspore::schema::TensorT> &t, int nu
   int new_size = num_of_classes * FEATURE_SIZE * sizeof(float);
   new_data_vec.resize(new_size);
   auto new_data = reinterpret_cast<float *>(new_data_vec.data());
-#if 0
-  for (int f=0; f < FEATURE_SIZE; f++) {
-    for (int c = 0; c < ORIG_NUM_OF_CLASSES; c++)
-      new_data[f*num_of_classes + c] = data[f*ORIG_NUM_OF_CLASSES + c];
-    for (int c = ORIG_NUM_OF_CLASSES; c < num_of_classes; c++)
-      new_data[f*num_of_classes + c] = data[f*ORIG_NUM_OF_CLASSES + ORIG_NUM_OF_CLASSES-1];
-  }
-#else
+
   memcpy(new_data, data, t->data.size());     // copy original weights
   for (int c = 0; c < classes_to_add; c++) {  // duplicate others to new classes
     int src_base = (ORIG_NUM_OF_CLASSES - 1) * FEATURE_SIZE;
     int dest_base = (ORIG_NUM_OF_CLASSES + c) * FEATURE_SIZE;
     memcpy(&(new_data[dest_base]), &(data[src_base]), FEATURE_SIZE * sizeof(float));
   }
-#endif
+
   if (t->dims.size() > 1)
     t->dims = {num_of_classes, FEATURE_SIZE};
   else
@@ -422,7 +416,7 @@ void EnlargeTensor(std::unique_ptr<struct mindspore::schema::TensorT> &t, int nu
   t->data = new_data_vec;
 }
 
-mindspore::lite::Model *TuningAddClasses(const char *original_model, int num_of_classes) {
+mindspore::lite::TrainModel *TuningModelAddClasses(const char *original_model, int num_of_classes) {
   // mindspore::lite::Storage storage_util;
   // auto original_graph = storage_util.Load(original_model);
   size_t size;
@@ -461,11 +455,10 @@ mindspore::lite::Model *TuningAddClasses(const char *original_model, int num_of_
   builder.Finish(offset);
   size = builder.GetSize();
   const char *content = reinterpret_cast<char *>(builder.GetBufferPointer());
-  std::cout << "build fb size= " << size << "\n";
 
-  auto model = mindspore::lite::Model::Import(content, size);
+  auto model = mindspore::lite::TrainModel::Import(content, size);
 
-  // original_graph.reset();
+
   assert(model != nullptr);
   return model;
 }
