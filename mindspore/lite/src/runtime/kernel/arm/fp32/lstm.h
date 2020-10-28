@@ -19,38 +19,35 @@
 
 #include <vector>
 #include "src/lite_kernel.h"
-#include "src/runtime/kernel/arm/nnacl/fp32/lstm.h"
+#include "nnacl/fp32/lstm.h"
 
 namespace mindspore::kernel {
 class LstmCPUKernel : public LiteKernel {
  public:
-  LstmCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx)
-      : LiteKernel(parameter, inputs, outputs) {
-    lstm_parm_ = reinterpret_cast<LstmParameter *>(opParameter);
+  LstmCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx,
+                const mindspore::lite::PrimitiveC *primitive)
+      : LiteKernel(parameter, inputs, outputs, ctx, primitive) {
+    lstm_parm_ = reinterpret_cast<LstmParameter *>(op_parameter_);
   }
 
-  ~LstmCPUKernel() override {
-    free(gate_buffer_);
-    free(weight_i_ptr_);
-    free(weight_h_ptr_);
-    free(bias_ptr_);
-  }
+  ~LstmCPUKernel() override { FreeTmpBuffer(); }
 
   int Init() override;
   int ReSize() override;
   int Run() override;
 
+ private:
+  void FreeTmpBuffer();
   int InitParam();
   int InitBuffer();
   int InitWeightBias();
 
- private:
-  float *gate_buffer_;
-  float *weight_i_ptr_;
-  float *weight_h_ptr_;
-  float *bias_ptr_;
-  LstmParameter *lstm_parm_;
+  float *gate_buffer_ = nullptr;
+  float *weight_i_ptr_ = nullptr;
+  float *weight_h_ptr_ = nullptr;
+  float *bias_ptr_ = nullptr;
+  LstmParameter *lstm_parm_ = nullptr;
 };
 }  // namespace mindspore::kernel
 

@@ -23,7 +23,7 @@ from ..nn.wrap.cell_wrapper import _VirtualDatasetCell
 from ..ops import functional as F
 from ..parallel._utils import _get_parallel_mode
 from .loss_scale_manager import DynamicLossScaleManager, LossScaleManager
-from .parallel_utils import ParallelMode
+from ..context import ParallelMode
 from .. import context
 
 __all__ = ["build_train_network"]
@@ -82,11 +82,11 @@ def _check_kwargs(key_words):
         validator.check_type_name('cast_model_type', key_words['cast_model_type'],
                                   [mstype.float16, mstype.float32], None)
     if 'keep_batchnorm_fp32' in key_words:
-        validator.check_value_type('keep_batchnorm_fp32', key_words['keep_batchnorm_fp32'], bool, None)
+        validator.check_value_type('keep_batchnorm_fp32', key_words['keep_batchnorm_fp32'], bool)
     if 'loss_scale_manager' in key_words:
         loss_scale_manager = key_words['loss_scale_manager']
         if loss_scale_manager:
-            validator.check_value_type('loss_scale_manager', loss_scale_manager, LossScaleManager, None)
+            validator.check_value_type('loss_scale_manager', loss_scale_manager, LossScaleManager)
 
 
 def _add_loss_network(network, loss_fn, cast_model_type):
@@ -104,7 +104,7 @@ def _add_loss_network(network, loss_fn, cast_model_type):
             label = F.mixed_precision_cast(mstype.float32, label)
             return self._loss_fn(F.mixed_precision_cast(mstype.float32, out), label)
 
-    validator.check_value_type('loss_fn', loss_fn, nn.Cell, None)
+    validator.check_value_type('loss_fn', loss_fn, nn.Cell)
     if cast_model_type == mstype.float16:
         network = WithLossCell(network, loss_fn)
     else:
@@ -121,12 +121,15 @@ def build_train_network(network, optimizer, loss_fn=None, level='O0', **kwargs):
         loss_fn (Union[None, Cell]): Definition of the loss_fn. If None, the `network` should have the loss inside.
             Default: None.
         optimizer (Optimizer): Optimizer to update the Parameter.
-        level (str): Supports [O0, O2, O3]. Default: "O0".
+        level (str): Supports ["O0", "O2", "O3", "auto"]. Default: "O0".
 
             - O0: Do not change.
             - O2: Cast network to float16, keep batchnorm and `loss_fn` (if set) run in float32,
               using dynamic loss scale.
             - O3: Cast network to float16, with additional property 'keep_batchnorm_fp32=False'.
+            - auto: Set to level to recommended level in different devices. Set level to O2 on GPU, Set
+              level to O3 Ascend. The recommended level is choose by the export experience, cannot
+              always generalize. User should specify the level for special network.
 
             O2 is recommended on GPU, O3 is recommended on Ascend.
 
@@ -137,9 +140,19 @@ def build_train_network(network, optimizer, loss_fn=None, level='O0', **kwargs):
         loss_scale_manager (Union[None, LossScaleManager]): If None, not scale the loss, or else
             scale the loss by LossScaleManager. If set, overwrite the level setting.
     """
-    validator.check_value_type('network', network, nn.Cell, None)
-    validator.check_value_type('optimizer', optimizer, nn.Optimizer, None)
-    validator.check('level', level, "", ['O0', 'O2', 'O3'], Rel.IN, None)
+    validator.check_value_type('network', network, nn.Cell)
+    validator.check_value_type('optimizer', optimizer, nn.Optimizer)
+    validator.check('level', level, "", ['O0', 'O2', 'O3', "auto"], Rel.IN)
+
+    if level == "auto":
+        device_target = context.get_context('device_target')
+        if device_target == "GPU":
+            level = "O2"
+        elif device_target == "Ascend":
+            level = "O3"
+        else:
+            raise ValueError("Level `auto` only support when `device_target` is GPU or Ascend.")
+
     _check_kwargs(kwargs)
     config = dict(_config_level[level], **kwargs)
     config = edict(config)
@@ -169,7 +182,7 @@ def build_train_network(network, optimizer, loss_fn=None, level='O0', **kwargs):
                                  "are supported in current version. If you use `O2` option, please"
                                  "use `loss_scale_manager=None` or `FixedLossScaleManager`")
             network = nn.TrainOneStepWithLossScaleCell(network, optimizer,
-                                                       scale_update_cell=update_cell).set_train()
+                                                       scale_sense=update_cell).set_train()
             return network
     network = nn.TrainOneStepCell(network, optimizer, loss_scale).set_train()
     return network

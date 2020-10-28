@@ -21,7 +21,6 @@
 #include "ir/value.h"
 #include "frontend/parallel/device_matrix.h"
 #include "frontend/parallel/status.h"
-#include "frontend/parallel/tensor_layout/array.h"
 #include "frontend/parallel/tensor_layout/shape_util.h"
 #include "utils/log_adapter.h"
 
@@ -59,7 +58,11 @@ Status TensorLayout::Init(const Arrangement &device_arrangement, const Map &tens
     MS_LOG(DEBUG) << "standard tensor layout " << this->StandardToString();
     return Status::SUCCESS;
   } else {
-    MS_LOG(ERROR) << "invalid origin tensor layout " << this->OriginToString();
+    if (layout_transfer_) {
+      MS_LOG(WARNING) << "invalid origin tensor layout " << this->OriginToString();
+    } else {
+      MS_LOG(ERROR) << "invalid origin tensor layout " << this->OriginToString();
+    }
     return Status::FAILED;
   }
 }
@@ -91,7 +94,11 @@ bool TensorLayout::IsValidTensorLayout() const {
     return false;
   }
   if (!TensorShapeDimensionIsDividedBySplitDeviceDimension()) {
-    MS_LOG(ERROR) << "TensorShapeDimensionIsDividedBySplitDeviceDimension failed!";
+    if (layout_transfer_) {
+      MS_LOG(WARNING) << "TensorShapeDimensionIsDividedBySplitDeviceDimension failed!";
+    } else {
+      MS_LOG(ERROR) << "TensorShapeDimensionIsDividedBySplitDeviceDimension failed!";
+    }
     return false;
   }
   return true;
@@ -215,6 +222,7 @@ std::shared_ptr<TensorLayout> TensorLayout::ExpandTensorShapeWithoutExtendDevice
     return nullptr;
   }
   TensorLayout tensor_layout_new;
+  tensor_layout_new.set_layout_transfer(true);
   Status status = tensor_layout_new.Init(device_arrangement_, *tensor_map_new_ptr, expanded_shape);
   if (status != Status::SUCCESS) {
     return nullptr;
@@ -349,6 +357,10 @@ bool TensorLayout::operator==(const TensorLayout &t1) const {
   return (IsSameDeviceArrangement(t1) && IsSameTensorMap(t1) && IsSameTensorShape(t1));
 }
 
+bool TensorLayout::operator!=(const TensorLayout &t1) const {
+  return !(IsSameDeviceArrangement(t1) && IsSameTensorMap(t1) && IsSameTensorShape(t1));
+}
+
 /*
  * remove elements equal to 1 in tensor_shape, if all elements are 1, squeeze the tensor_shape to [ 1 ]
  * example 1:
@@ -389,6 +401,49 @@ TensorLayout TensorLayout::SqueezeShape() const {
   out_map = tensor_map_.SqueezeMapByIdxList(squeeze_list);
   (void)out.Init(device_arrangement_, out_map, out_shape);
   return out;
+}
+
+TensorLayout TensorLayout::TransferRepeatLayout() const {
+  Shape dev_mat(device_arrangement_origin_.array());
+  Shape tensor_map(tensor_map_origin_.GetDimSize(), -1);
+  Shape tensor_shape(tensor_shape_origin_.array());
+  TensorLayout repeat;
+  repeat.InitFromVector(dev_mat, tensor_map, tensor_shape);
+  return repeat;
+}
+
+// Generate a totally shard tensor slice shape for parallel optimizer
+Status TensorLayout::GenerateOptShardSliceShape() {
+  MS_LOG(INFO) << "layout for GetOptShardSliceShape is " << StandardToString();
+  Shape dev_max = device_arrangement_.array();
+  Shape tensor_map = tensor_map_.array();
+  Shape repeated_dev;
+  for (size_t i = 0; i < dev_max.size(); i++) {
+    if (tensor_map_.GetIndexByValue(i) == MAP_NONE) {
+      repeated_dev.push_back(dev_max[dev_max.size() - 1 - i]);
+      dev_max[dev_max.size() - 1 - i] = 1;
+    }
+  }
+  if (repeated_dev.empty()) {
+    MS_LOG(INFO) << "Tensor is totally shard already.";
+    return Status::FAILED;
+  }
+  int64_t repeated_num =
+    std::accumulate(repeated_dev.begin(), repeated_dev.end(), static_cast<int64_t>(1), std::multiplies<int64_t>());
+  int64_t split_num;
+  if (tensor_map[0] == MAP_NONE) {
+    split_num = repeated_num;
+  } else {
+    split_num = dev_max[dev_max.size() - 1 - tensor_map[0]] * repeated_num;
+  }
+  if (tensor_shape_.array()[0] % split_num != 0) {
+    MS_LOG(INFO) << "Tensor could not be shard on the first dimension.";
+    return Status::FAILED;
+  }
+  Shape origin_slice_shape = slice_shape().array();
+  origin_slice_shape[0] = tensor_shape_.array()[0] / split_num;
+  opt_shard_slice_shape_ = origin_slice_shape;
+  return Status::SUCCESS;
 }
 }  // namespace parallel
 }  // namespace mindspore

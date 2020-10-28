@@ -15,27 +15,83 @@
  */
 
 #include "src/runtime/kernel/opencl/utils.h"
+#include <fstream>
 #include <algorithm>
-#include <string>
 #include <vector>
+#include "src/kernel_registry.h"
+#include "src/runtime/opencl/opencl_runtime.h"
+#include "src/runtime/kernel/opencl/opencl_kernel.h"
+#include "src/common/file_utils.h"
 
-namespace mindspore {
-namespace kernel {
+using mindspore::lite::KernelRegistrar;
+
+namespace mindspore::lite {
+kernel::LiteKernel *GetOpenCLKernel(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
+                                    OpParameter *parameter, const InnerContext *ctx, const kernel::KernelKey &key) {
+  auto creator = KernelRegistry::GetInstance()->GetCreator(key);
+  if (creator != nullptr) {
+    auto kernel = creator(in_tensors, out_tensors, parameter, nullptr, key, nullptr);
+    return kernel;
+  }
+  return nullptr;
+}
+}  // namespace mindspore::lite
+
+namespace mindspore::kernel {
+
+int GetMaxDivisor(int x, int divisor) {
+  int i = divisor;
+  while (i > 0) {
+    if (x % i == 0) {
+      return i;
+    }
+    i--;
+  }
+  return 1;
+}
+
+int GetMaxDivisorStrategy0(int x, int divisor) {
+  if (divisor >= 8 && x % 8 == 0) {
+    return 8;
+  } else if (divisor >= 4 && x % 4 == 0) {
+    return 4;
+  } else if (divisor >= 2 && x % 2 == 0) {
+    return 2;
+  } else {
+    return GetMaxDivisor(x, divisor);
+  }
+}
+
+int GetMaxDivisorStrategy1(int x, int divisor) {
+  if (divisor >= 8 && x % 8 == 0) {
+    return x / 8;
+  } else if (divisor >= 4 && x % 4 == 0) {
+    return x / 4;
+  } else if (divisor >= 2 && x % 2 == 0) {
+    return x / 2;
+  } else {
+    return GetMaxDivisor(x, divisor);
+  }
+}
 
 std::vector<size_t> GetCommonGlobalSize(const std::vector<size_t> &local, const std::vector<size_t> &global) {
-  std::vector<size_t> result(3, 1);
+  std::vector<size_t> result(3);
   for (int i = 0; i < 3; ++i) {
-    result[i] = AlignByN(global[i], local[i]);
+    result[i] = UP_ROUND(global[i], local[i]);
   }
   return result;
 }
 
 std::vector<size_t> GetCommonLocalSize(const std::vector<size_t> &global, int max_size) {
-  size_t wg_z = GetBiggestDividerWithPriority(global[2], 8);
-  size_t wg_xy_size = max_size / wg_z;
-  size_t wg_x = std::min(DivideRoundUp(global[0], 2), wg_xy_size);
-  size_t wg_y = std::min(wg_xy_size / wg_x, global[1]);
-  std::vector<size_t> local = {wg_x, wg_y, wg_z};
+  size_t local_z = GetMaxDivisorStrategy0(global[2], 8);
+  if (local_z == 0) {
+    MS_LOG(ERROR) << "Divide by zero";
+    return {};
+  }
+  size_t local_xy = max_size / local_z;
+  size_t local_x = std::min(UP_DIV(global[0], 2), local_xy);
+  size_t local_y = std::min(local_xy / local_x, global[1]);
+  std::vector<size_t> local = {local_x, local_y, local_z};
   return local;
 }
 
@@ -169,6 +225,114 @@ std::string CLErrorCode(cl_int error_code) {
       return "Unknown OpenCL error code";
   }
 }
-}  // namespace kernel
-}  // namespace mindspore
 
+int WriteToBin(const std::string &file_path, void *data, size_t size) {
+  std::ofstream out_file;
+
+  out_file.open(file_path.c_str(), std::ios::binary);
+  if (!out_file.good()) {
+    MS_LOG(ERROR) << "file is bad";
+    return -1;
+  }
+
+  if (!out_file.is_open()) {
+    MS_LOG(ERROR) << "file open failed";
+    return -1;
+  }
+  out_file.write(reinterpret_cast<char *>(data), size);
+  return 0;
+}
+
+void PrintTensor(const lite::Tensor *tensor, OpenCLMemType mem_type, int n, const std::string &out_file) {
+  if (tensor->data_c() == nullptr) {
+    return;
+  }
+
+  Image2DInfo img_info(tensor);
+  auto size = mem_type == OpenCLMemType::BUF ? img_info.OriginSize : img_info.Image2DSize;
+  std::vector<char> data(size);
+  auto runtime_wrapper = lite::opencl::OpenCLRuntimeWrapper();
+  auto runtime = runtime_wrapper.GetInstance();
+  auto allocator = runtime->GetAllocator();
+  runtime->SyncCommandQueue();
+  allocator->MapBuffer(tensor->data_c(), CL_MAP_READ, nullptr, true);
+  if (mem_type == OpenCLMemType::BUF) {
+    memcpy(data.data(), tensor->data_c(), img_info.OriginSize);
+  } else {
+    auto row_size = img_info.width * img_info.FLT4_size;
+    for (int i = 0; i < img_info.height; ++i) {
+      memcpy(reinterpret_cast<char *>(data.data()) + i * row_size,
+             static_cast<char *>(tensor->data_c()) + i * img_info.row_pitch, row_size);
+    }
+  }
+  allocator->UnmapBuffer(tensor->data_c());
+
+  printf("shape=(");
+  auto shape = tensor->shape();
+  for (int i = 0; i < shape.size(); ++i) {
+    printf("%4d", shape[i]);
+    if (i + 1 < shape.size()) {
+      printf(",");
+    }
+  }
+  printf(") ");
+
+  auto num = mem_type == OpenCLMemType::BUF ? img_info.ElementsNum : img_info.ElementsC4Num;
+  for (int i = 0; i < n && i < num; ++i) {
+    if (tensor->data_type() == kNumberTypeFloat16) {
+      printf("%d %7.3f | ", i, reinterpret_cast<float16_t *>(data.data())[i]);
+    } else {
+      printf("%d %7.3f | ", i, reinterpret_cast<float *>(data.data())[i]);
+    }
+  }
+  printf("\n");
+
+  if (!out_file.empty()) {
+    WriteToBin(out_file, data.data(), data.size());
+  }
+}
+
+void PrintKernelOutput(OpenCLKernel *kernel, int n, const std::string &out_file) {
+  printf("%-30s", kernel->name().c_str());
+  if (!kernel->out_tensors().empty()) {
+    PrintTensor(kernel->out_tensors()[0], kernel->GetMemType(), n, out_file);
+  }
+}
+
+std::vector<int> GetNHWCShape(const std::vector<int> &tensor_shape) {
+  int n, h, w, c;
+  n = h = w = c = 1;
+  if (tensor_shape.size() == 1) {
+    c = tensor_shape[0];
+  } else if (tensor_shape.size() == 2) {
+    n = tensor_shape[0];
+    c = tensor_shape[1];
+  } else if (tensor_shape.size() == 3) {
+    n = tensor_shape[0];
+    h = tensor_shape[1];
+    c = tensor_shape[2];
+  } else if (tensor_shape.size() == 4) {
+    n = tensor_shape[0];
+    h = tensor_shape[1];
+    w = tensor_shape[2];
+    c = tensor_shape[3];
+  }
+  return {n, h, w, c};
+}
+
+std::vector<size_t> GetImage2dShapeFromNHWC(const std::vector<int> &tensor_shape, schema::Format format) {
+  if (tensor_shape.size() != 4) {
+    return {1, 1};
+  }
+  size_t image_x, image_y;
+  image_x = image_y = 1;
+  if (format == schema::Format_NHWC4) {
+    image_x = tensor_shape[2] * UP_DIV(tensor_shape[3], C4NUM);
+    image_y = tensor_shape[0] * tensor_shape[1];
+  } else if (format == schema::Format_NC4HW4) {
+    image_x = tensor_shape[2];
+    image_y = tensor_shape[0] * tensor_shape[1] * UP_DIV(tensor_shape[3], C4NUM);
+  }
+  return {image_x, image_y};
+}
+}  // namespace mindspore::kernel

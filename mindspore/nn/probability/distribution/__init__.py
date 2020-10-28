@@ -13,9 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """
-Distribution.
-
-The high-level components(Distributions) used to construct the probabilistic network.
+Distributions are the high-level components used to construct the probabilistic network.
 """
 
 from .distribution import Distribution
@@ -25,6 +23,10 @@ from .bernoulli import Bernoulli
 from .exponential import Exponential
 from .uniform import Uniform
 from .geometric import Geometric
+from .categorical import Categorical
+from .log_normal import LogNormal
+from .logistic import Logistic
+from .gumbel import Gumbel
 
 __all__ = ['Distribution',
            'TransformedDistribution',
@@ -32,4 +34,9 @@ __all__ = ['Distribution',
            'Bernoulli',
            'Exponential',
            'Uniform',
-           'Geometric',]
+           'Categorical',
+           'Geometric',
+           'LogNormal',
+           'Logistic',
+           'Gumbel',
+           ]

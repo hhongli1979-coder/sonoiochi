@@ -24,15 +24,16 @@
 #include "include/errorcode.h"
 #include "schema/model_generated.h"
 #include "src/runtime/kernel/arm/base/convolution_base.h"
-#include "src/runtime/kernel/arm/nnacl/fp32/deconv.h"
-#include "src/runtime/kernel/arm/nnacl/fp32/matmul.h"
+#include "nnacl/fp32/deconv.h"
+#include "nnacl/fp32/matmul.h"
 
 namespace mindspore::kernel {
 class DeConvolutionCPUKernel : public ConvolutionBaseCPUKernel {
  public:
-  DeConvolutionCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                         const std::vector<lite::tensor::Tensor *> &outputs, const Context *ctx)
-      : ConvolutionBaseCPUKernel(parameter, inputs, outputs, ctx) {
+  DeConvolutionCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                         const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx,
+                         const mindspore::lite::PrimitiveC *primitive)
+      : ConvolutionBaseCPUKernel(parameter, inputs, outputs, ctx, primitive) {
     matmul_param_ = new MatMulParameter();
   }
   ~DeConvolutionCPUKernel() override;
@@ -42,25 +43,26 @@ class DeConvolutionCPUKernel : public ConvolutionBaseCPUKernel {
 
  public:
   int DoDeconv(int task_id);
-  int DoPostFunc(int task_id);
 
  private:
+  int InitRunBuf();
+  void FreeRunBuf();
   int InitParam();
   int InitWeightBias();
 
  private:
-  MatMulParameter *matmul_param_;
+  MatMulParameter *matmul_param_ = nullptr;
   int input_plane_;
   int kernel_plane_;
   int output_plane_;
   int thread_count_;
   int thread_stride_;
-  float *weight_ptr_;
-  float *pack_input_;
-  float *pack_output_;
-  float *tmp_buffer_;
-  float *input_ptr_;
-  float *output_ptr_;
+  float *weight_ptr_ = nullptr;
+  float *pack_input_ = nullptr;
+  float *pack_output_ = nullptr;
+  float *tmp_buffer_ = nullptr;
+  float *input_ptr_ = nullptr;
+  float *output_ptr_ = nullptr;
 };
 }  // namespace mindspore::kernel
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_DECONVOLUTION_H_

@@ -20,32 +20,23 @@
 #include <arm_neon.h>
 #include <vector>
 #include "src/lite_kernel.h"
-#include "src/runtime/kernel/arm/base/convolution_base.h"
+#include "src/runtime/kernel/arm/fp16/convolution_base_fp16.h"
 
 namespace mindspore::kernel {
-class ConvolutionFP16CPUKernel : public ConvolutionBaseCPUKernel {
+class ConvolutionFP16CPUKernel : public ConvolutionBaseFP16CPUKernel {
  public:
-  ConvolutionFP16CPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                           const std::vector<lite::tensor::Tensor *> &outputs, const Context *ctx)
-      : ConvolutionBaseCPUKernel(parameter, inputs, outputs, ctx) {}
+  ConvolutionFP16CPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                           const std::vector<lite::Tensor *> &outputs, const InnerContext *ctx,
+                           const mindspore::lite::PrimitiveC *primitive)
+      : ConvolutionBaseFP16CPUKernel(parameter, inputs, outputs, ctx, primitive) {}
   ~ConvolutionFP16CPUKernel() override {
-    if (fp16_input_ != nullptr) {
-      free(fp16_input_);
-    }
     if (fp16_weight_ != nullptr) {
       free(fp16_weight_);
-    }
-    if (fp16_out_ != nullptr) {
-      free(fp16_out_);
-    }
-    if (packed_input_ != nullptr) {
-      free(packed_input_);
+      fp16_weight_ = nullptr;
     }
     if (packed_weight_ != nullptr) {
       free(packed_weight_);
-    }
-    if (tmp_output_block_ != nullptr) {
-      free(tmp_output_block_);
+      packed_weight_ = nullptr;
     }
   }
 
@@ -55,15 +46,21 @@ class ConvolutionFP16CPUKernel : public ConvolutionBaseCPUKernel {
   int RunImpl(int task_id);
   int InitWeightBias();
   int InitTmpBuffer();
-  void ConfigInputOutput();
 
  private:
-  float16_t *fp16_input_;
-  float16_t *fp16_weight_;
-  float16_t *fp16_out_;
-  float16_t *packed_input_;
-  float16_t *packed_weight_;
-  float16_t *tmp_output_block_;
+  void FreeTmpBuffer() {
+    if (packed_input_ != nullptr) {
+      ctx_->allocator->Free(packed_input_);
+      packed_input_ = nullptr;
+    }
+    if (col_major_input_ != nullptr) {
+      ctx_->allocator->Free(col_major_input_);
+      col_major_input_ = nullptr;
+    }
+  }
+  float16_t *packed_input_ = nullptr;
+  float16_t *packed_weight_ = nullptr;
+  float16_t *col_major_input_ = nullptr;
 };
 }  // namespace mindspore::kernel
 

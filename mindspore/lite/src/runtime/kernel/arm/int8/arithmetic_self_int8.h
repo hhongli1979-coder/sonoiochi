@@ -19,66 +19,66 @@
 
 #include <vector>
 #include "src/lite_kernel.h"
-#include "src/runtime/kernel/arm/nnacl/arithmetic_self_parameter.h"
-#include "src/runtime/kernel/arm/nnacl/int8/arithmetic_self_int8.h"
+#include "nnacl/arithmetic_self_parameter.h"
+#include "nnacl/int8/arithmetic_self_int8.h"
 #include "schema/model_generated.h"
 #include "include/context.h"
 
-
-using mindspore::lite::Context;
-using mindspore::schema::PrimitiveType_Round;
-using mindspore::schema::PrimitiveType_Floor;
-using mindspore::schema::PrimitiveType_Ceil;
+using mindspore::lite::InnerContext;
 using mindspore::schema::PrimitiveType_Abs;
-using mindspore::schema::PrimitiveType_Sin;
+using mindspore::schema::PrimitiveType_Ceil;
 using mindspore::schema::PrimitiveType_Cos;
+using mindspore::schema::PrimitiveType_Floor;
 using mindspore::schema::PrimitiveType_Log;
-using mindspore::schema::PrimitiveType_Sqrt;
-using mindspore::schema::PrimitiveType_Rsqrt;
-using mindspore::schema::PrimitiveType_Square;
 using mindspore::schema::PrimitiveType_LogicalNot;
+using mindspore::schema::PrimitiveType_Round;
+using mindspore::schema::PrimitiveType_Rsqrt;
+using mindspore::schema::PrimitiveType_Sin;
+using mindspore::schema::PrimitiveType_Sqrt;
+using mindspore::schema::PrimitiveType_Square;
 
 namespace mindspore::kernel {
 class ArithmeticSelfInt8CPUKernel : public LiteKernel {
   typedef int (*ArithmeticSelfInt8Run)(int8_t *input, int8_t *output, int element_size, ArithSelfQuantArg para);
 
  public:
-  explicit ArithmeticSelfInt8CPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                                   const std::vector<lite::tensor::Tensor *> &outputs, const Context *ctx)
-    : LiteKernel(parameter, inputs, outputs), ctx_(ctx), thread_count_(ctx->thread_num_) {
+  explicit ArithmeticSelfInt8CPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                                       const std::vector<lite::Tensor *> &outputs, const InnerContext *ctx,
+                                       const mindspore::lite::PrimitiveC *primitive)
+      : LiteKernel(parameter, inputs, outputs, ctx, primitive), thread_count_(ctx->thread_num_) {
     switch (parameter->type_) {
       case PrimitiveType_Round:
-        arithmeticSelf_run_ = ElementRound;
+        arithmeticSelf_run_ = Int8ElementRound;
         break;
       case PrimitiveType_Floor:
-        arithmeticSelf_run_ = ElementFloor;
+        arithmeticSelf_run_ = Int8ElementFloor;
         break;
       case PrimitiveType_Ceil:
-        arithmeticSelf_run_ = ElementCeil;
+        arithmeticSelf_run_ = Int8ElementCeil;
         break;
       case PrimitiveType_Abs:
-        arithmeticSelf_run_ = ElementAbs;
+        arithmeticSelf_run_ = Int8ElementAbs;
         break;
       case PrimitiveType_Sin:
-        arithmeticSelf_run_ = ElementSin;
+        arithmeticSelf_run_ = Int8ElementSin;
         break;
       case PrimitiveType_Cos:
-        arithmeticSelf_run_ = ElementCos;
+        arithmeticSelf_run_ = Int8ElementCos;
         break;
       case PrimitiveType_Log:
-        arithmeticSelf_run_ = ElementLog;
+        arithmeticSelf_run_ = Int8ElementLog;
         break;
       case PrimitiveType_Sqrt:
-        arithmeticSelf_run_ = ElementSqrt;
+        arithmeticSelf_run_ = Int8ElementSqrt;
         break;
       case PrimitiveType_Rsqrt:
-        arithmeticSelf_run_ = ElementRsqrt;
+        arithmeticSelf_run_ = Int8ElementRsqrt;
         break;
       case PrimitiveType_Square:
-        arithmeticSelf_run_ = ElementSquare;
+        arithmeticSelf_run_ = Int8ElementSquare;
         break;
       case PrimitiveType_LogicalNot:
-        arithmeticSelf_run_ = ElementLogicalNot;
+        arithmeticSelf_run_ = Int8ElementLogicalNot;
         break;
       default:
         break;
@@ -93,17 +93,15 @@ class ArithmeticSelfInt8CPUKernel : public LiteKernel {
   int DoArithmeticSelf(int task_id);
 
  private:
-  int thread_count_;
   int thread_sz_count_;
   int thread_sz_stride_;
   size_t data_size_;
   ArithmeticSelfParameter *para_;
   ArithmeticSelfInt8Run arithmeticSelf_run_;
-  const Context *ctx_;
+  int thread_count_;
   int8_t *in_ptr_;
   int8_t *out_ptr_;
 };
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_INT8_ARITHMETIC_SELF_INT8_H_
-

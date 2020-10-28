@@ -30,23 +30,28 @@ using mindspore::schema::PrimitiveType_ScatterND;
 
 namespace mindspore::kernel {
 namespace {
-    constexpr int kScatterNDInputNum = 3;
-    constexpr int kScatterNDOutputNum = 1;
-    constexpr int kScatterShapeIndex = 0;
-    constexpr int kScatterIndicesIndex = 1;
-    constexpr int kScatterUpdateIndex = 2;
+constexpr int kScatterShapeIndex = 0;
+constexpr int kScatterIndicesIndex = 1;
+constexpr int kScatterUpdateIndex = 2;
 }  // namespace
 int ScatterNDCPUKernel::Init() {
-  auto shape = inputs_.at(kScatterShapeIndex);
-  auto indices = inputs_.at(kScatterIndicesIndex);
-  auto update = inputs_.at(kScatterUpdateIndex);
+  if (!InferShapeDone()) {
+    return RET_OK;
+  }
+  return ReSize();
+}
 
-  update_ptr_ = reinterpret_cast<float *>(update->Data());
-  output_ptr_ = reinterpret_cast<float *>(outputs_.at(0)->Data());
+int ScatterNDCPUKernel::ReSize() {
+  auto shape = in_tensors_.at(kScatterShapeIndex);
+  auto indices = in_tensors_.at(kScatterIndicesIndex);
+  auto update = in_tensors_.at(kScatterUpdateIndex);
+
+  update_ptr_ = reinterpret_cast<float *>(update->MutableData());
+  output_ptr_ = reinterpret_cast<float *>(out_tensors_.at(0)->MutableData());
 
   // check indices shape
   auto shape_rank = shape->ElementsNum();
-  auto shape_data = reinterpret_cast<int *>(shape->Data());
+  auto shape_data = reinterpret_cast<int *>(shape->MutableData());
   auto indice_unit_rank = indices->shape().back();
   if (indice_unit_rank > shape_rank) {
     MS_LOG(ERROR) << "Value of last dimension of indices is greater than shape rank.";
@@ -61,7 +66,7 @@ int ScatterNDCPUKernel::Init() {
   // check consistency of the shape indices and shape
   auto update_rank = static_cast<int>(update->shape().size());
   auto indices_shape = indices->shape();
-  if (update_rank != indices->shape().size() - 1 + shape_rank - indice_unit_rank) {
+  if (update_rank != static_cast<int>(indices->shape().size() - 1 + shape_rank - indice_unit_rank)) {
     MS_LOG(ERROR) << "Update, shape rank and indices rank inconsistent.";
     return RET_ERROR;
   }
@@ -80,7 +85,6 @@ int ScatterNDCPUKernel::Init() {
       return RET_ERROR;
     }
   }
-  // todo check indeices out of range
   // for (size_t i = 0; i < static_cast<size_t>(indice_unit_rank); i++) {}
 
   // calculate unit_size_
@@ -103,7 +107,7 @@ int ScatterNDCPUKernel::Init() {
     num_unit_ *= update_shape[i];
   }
 
-  int *indices_ptr = reinterpret_cast<int *>(indices->Data());
+  int *indices_ptr = reinterpret_cast<int *>(indices->MutableData());
   for (int i = 0; i < num_unit_; i++) {
     int tmp_stride = 0;
     for (int j = 0; j < indice_unit_rank; j++) {
@@ -112,12 +116,10 @@ int ScatterNDCPUKernel::Init() {
     output_unit_offsets_.push_back(tmp_stride);
   }
 
-  thread_n_num_ = MSMIN(thread_num_, num_unit_);
+  thread_n_num_ = MSMIN(op_parameter_->thread_num_, num_unit_);
   thread_n_stride_ = UP_DIV(num_unit_, thread_n_num_);
   return RET_OK;
 }
-
-int ScatterNDCPUKernel::ReSize() { return 0; }
 
 int ScatterNDCPUKernel::ScatterND(int task_id) {
   int num_unit_thread = MSMIN(thread_n_stride_, num_unit_ - task_id * thread_n_stride_);
@@ -135,7 +137,7 @@ int ScatterNDCPUKernel::ScatterND(int task_id) {
   return RET_OK;
 }
 
-int ScatterNDRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+int ScatterNDRun(void *cdata, int task_id) {
   auto g_kernel = reinterpret_cast<ScatterNDCPUKernel *>(cdata);
   auto ret = g_kernel->ScatterND(task_id);
   if (ret != RET_OK) {
@@ -146,7 +148,7 @@ int ScatterNDRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
 }
 
 int ScatterNDCPUKernel::Run() {
-  int ret = LiteBackendParallelLaunch(ScatterNDRun, this, thread_n_num_);
+  auto ret = ParallelLaunch(this->context_->thread_pool_, ScatterNDRun, this, thread_n_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ScatterND error error_code[" << ret << "]";
     return RET_ERROR;
@@ -155,18 +157,19 @@ int ScatterNDCPUKernel::Run() {
   return RET_OK;
 }
 
-kernel::LiteKernel *CpuScatterNDFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                                  const std::vector<lite::tensor::Tensor *> &outputs,
-                                                  OpParameter *opParameter, const lite::Context *ctx,
-                                                  const kernel::KernelKey &desc) {
+kernel::LiteKernel *CpuScatterNDFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                                  const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
+                                                  const lite::InnerContext *ctx, const kernel::KernelKey &desc,
+                                                  const mindspore::lite::PrimitiveC *primitive) {
   MS_ASSERT(desc.type == schema::PrimitiveType_ScatterND);
   if (opParameter == nullptr) {
     MS_LOG(ERROR) << "desc type is not scatterND";
     return nullptr;
   }
-  auto *kernel = new (std::nothrow) ScatterNDCPUKernel(opParameter, inputs, outputs, ctx);
+  auto *kernel = new (std::nothrow) ScatterNDCPUKernel(opParameter, inputs, outputs, ctx, primitive);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "New kernel fails.";
+    free(opParameter);
     return nullptr;
   }
 
@@ -183,4 +186,3 @@ kernel::LiteKernel *CpuScatterNDFp32KernelCreator(const std::vector<lite::tensor
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_ScatterND, CpuScatterNDFp32KernelCreator)
 }  // namespace mindspore::kernel
-

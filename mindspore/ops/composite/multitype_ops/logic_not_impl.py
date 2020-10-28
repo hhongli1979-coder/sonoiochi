@@ -13,13 +13,13 @@
 # limitations under the License.
 # ============================================================================
 
-"""logical_not_impl"""
+"""Implementation for internal polymorphism `logical not` operations."""
 from mindspore.ops.composite import base
 from mindspore.ops import functional as F
 
 # logical_not is a metagraph object which will generate function according to input type
 # using ".register" decorator
-logical_not = base.MultitypeFuncGraph("logical_not")
+logical_not = base.MultitypeFuncGraph("logical_not", True)
 
 
 @logical_not.register("Number")
@@ -45,7 +45,9 @@ def _logical_not_tensor(x):
     Returns:
        Tensor, Return logical not operation result of x.
    """
-    return F.logical_not(x)
+    if F.isconstant(x):
+        return F.bool_not(x.__bool__())
+    return F.logical_not(x.__bool__())
 
 
 @logical_not.register("Tuple")

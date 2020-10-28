@@ -25,40 +25,20 @@
 #include "include/lite_session.h"
 
 namespace mindspore::lite::opencl {
-class OpenCLExecutor : Executor {
+class OpenCLExecutor : public Executor {
  public:
-  OpenCLExecutor() : Executor() {
-    allocator_ = OpenCLRuntime::GetInstance()->GetAllocator();
-  }
+  OpenCLExecutor() : Executor() { allocator_ = ocl_runtime.GetInstance()->GetAllocator(); }
 
-  int Prepare(const std::vector<kernel::LiteKernel *> &kernels) { return 0; }
+  int Prepare(const std::vector<kernel::LiteKernel *> &kernels) override;
 
-  int Run(std::vector<tensor::Tensor *> &inputs, std::vector<tensor::Tensor *> &outputs,
-          std::vector<kernel::LiteKernel *> &kernels, Allocator *allocator = nullptr,
-          const session::KernelCallBack &before = nullptr, const session::KernelCallBack &after = nullptr);
+  int Run(std::vector<Tensor *> &inputs, std::vector<Tensor *> &outputs, std::vector<kernel::LiteKernel *> &kernels,
+          Allocator *allocator = nullptr, const KernelCallBack &before = nullptr,
+          const KernelCallBack &after = nullptr) override;
 
  protected:
-  int TransformTensorLayoutFp32(tensor::Tensor *tensor, schema::Format src_format, schema::Format dst_format,
-      bool trans_dir = false);
-
-  int TransformTensorLayoutUint8(tensor::Tensor *tensor, schema::Format src_format, schema::Format dst_format,
-      bool trans_dir = false);
-
-  int TransformTensorLayout(tensor::Tensor *tensor, schema::Format src_format, schema::Format dst_format,
-      bool trans_dir = false);
-
-  int TransformTensorLayoutToBuffer(tensor::Tensor *tensor, schema::Format src_format, schema::Format dst_format);
-
-  int TransformTensorLayoutToImage(tensor::Tensor *tensor, schema::Format src_format, schema::Format dst_format);
-
-  int TransformTensorLayoutFromImage(tensor::Tensor *tensor, schema::Format src_format, schema::Format dst_format);
-
- protected:
-  Context *context = nullptr;
-  OpenCLAllocator *allocator_;
-  bool is_image2d_out_{true};
+  InnerContext *context = nullptr;
+  OpenCLAllocator *allocator_ = nullptr;
+  OpenCLRuntimeWrapper ocl_runtime;
 };
-
 }  // namespace mindspore::lite::opencl
 #endif
-

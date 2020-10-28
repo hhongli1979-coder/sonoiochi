@@ -33,6 +33,7 @@ reduce_sum = P.ReduceSum()
 unsorted_segment_sum = P.UnsortedSegmentSum()
 transpose = P.Transpose()
 shape_op = P.Shape()
+dyn_shape_op = P.DynamicShape()
 reshape = P.Reshape()
 size_op = P.Size()
 invert_permutation = P.InvertPermutation()
@@ -243,6 +244,23 @@ def get_bprop_embedding_lookup(self):
         return RowTensor(new_indices, actual_dout, x_shp), zeros_like(indices), zeros_like(offset)
     return bprop_sparse
 
+@constexpr
+def make_begin(shp):
+    begin = tuple([0 for _ in shp])
+    return begin
+
+@bprop_getters.register(P.Padding)
+def get_bprop_padding(self):
+    """Grad definition for `Padding` operation."""
+
+    def bprop(x, out, dout):
+        shp = shape_op(x)
+        begin = make_begin(shp)
+        dx = P.Slice()(dout, begin, shp)
+        return (dx,)
+
+    return bprop
+
 
 @bprop_getters.register(P.Transpose)
 def get_bprop_transpose(self):
@@ -348,7 +366,10 @@ def get_bprop_gather_v2(self):
         # Example: out_shape:(3,2,3) axis 1 -> (1,0,2)
         perm_1 = _generate_shape_index(out_shp, ind_shp, axis)
         values_transpose = transpose(dout, perm_1)
-        params_grad = unsorted_segment_sum(values_transpose, indices, shape_op(x)[axis])
+        if -1 in shape_op(x):
+            params_grad = unsorted_segment_sum(values_transpose, indices, dyn_shape_op(x)[axis])
+        else:
+            params_grad = unsorted_segment_sum(values_transpose, indices, shape_op(x)[axis])
         # Example: out_shape:(3,2,3) axis 2 -> (1,2,0)
         perm_2 = _generate_inverse_index(x_shp, axis)
         params_grad = transpose(params_grad, perm_2)
@@ -368,8 +389,8 @@ def get_bprop_sparse_gather_v2(self):
             x_tail_shp = x_shp[1:]
             values_shape = indices_size + x_tail_shp
             values = reshape(dout, values_shape)
-            indices = reshape(indices, indices_size)
-            return RowTensor(indices, values, x_shp), zeros_like(indices), zeros_like(axis)
+            indices_new = reshape(indices, indices_size)
+            return RowTensor(indices_new, values, x_shp), zeros_like(indices), zeros_like(axis)
         if F.rank(dout) == 0:
             dout = P.ExpandDims()(dout, -1)
         if F.rank(indices) == 0:
@@ -693,7 +714,7 @@ def get_bprop_unsorted_segment_min(self):
     select = P.Select()
 
     def bprop(x, segment_ids, num_segments, out, dout):
-        gathered_outputs, zero_clipped_indices, is_positive = _GatherDropNegatives(out, segment_ids)
+        gathered_outputs, zero_clipped_indices, is_positive = _GatherDropNegatives(out, segment_ids, None, None)
         is_selected = equal(x, gathered_outputs)
         is_selected = logical_and(is_selected, is_positive)
         num_selected = unsorted_segment_sum(cast(is_selected, get_dtype(dout)),
@@ -763,7 +784,7 @@ def get_bprop_batch_to_space(self):
 @bprop_getters.register(P.SpaceToBatchND)
 def get_bprop_space_to_batch_nd(self):
     """Generate bprop for SpaceToBatchND"""
-    space_to_batch_nd_grad = P.BatchToSpaceND(self.block_shape, self.paddings)
+    space_to_batch_nd_grad = P.BatchToSpaceND(self.ori_block_shape, self.ori_paddings)
     def bprop(x, out, dout):
         dx = space_to_batch_nd_grad(dout)
         return (dx,)
@@ -773,7 +794,7 @@ def get_bprop_space_to_batch_nd(self):
 @bprop_getters.register(P.BatchToSpaceND)
 def get_bprop_batch_to_space_nd(self):
     """Generate bprop for BatchToSpaceND"""
-    batch_to_space_nd_grad = P.SpaceToBatchND(self.block_shape, self.crops)
+    batch_to_space_nd_grad = P.SpaceToBatchND(self.ori_block_shape, self.ori_crops)
     def bprop(x, out, dout):
         dx = batch_to_space_nd_grad(dout)
         return (dx,)

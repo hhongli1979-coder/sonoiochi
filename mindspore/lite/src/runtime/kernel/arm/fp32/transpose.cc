@@ -15,26 +15,40 @@
  */
 
 #include "src/runtime/kernel/arm/fp32/transpose.h"
+
 #include <vector>
-#include "src/runtime/kernel/arm/nnacl/transpose.h"
+#include "nnacl/transpose.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
+#include "src/runtime/runtime_api.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
+using mindspore::lite::RET_OP_EXECUTE_FAILURE;
 using mindspore::schema::PrimitiveType_Transpose;
 
 namespace mindspore::kernel {
 namespace {
-    constexpr int kTransposeInputNum = 1;
-    constexpr int kTransposeOutputNum = 1;
+constexpr int maxDimSize = 5;
 }  // namespace
+
 int TransposeCPUKernel::Init() {
-  auto &inTensor = inputs_.front();
-  auto &outTensor = outputs_.front();
-  auto param = reinterpret_cast<TransposeParameter *>(opParameter);
+  if (!InferShapeDone()) {
+    return RET_OK;
+  }
+  return ReSize();
+}
+
+int TransposeCPUKernel::ReSize() {
+  TransposeParameter *param = reinterpret_cast<TransposeParameter *>(op_parameter_);
+  num_unit_ = static_cast<int>(in_tensors_[kInputIndex]->shape().at(param->perm_[kNHWC_H]));
+  thread_h_num_ = MSMIN(thread_num_, num_unit_);
+  thread_h_stride_ = UP_DIV(num_unit_, thread_h_num_);
+
+  auto &inTensor = in_tensors_.front();
+  auto &outTensor = out_tensors_.front();
   auto in_shape = inTensor->shape();
   auto out_shape = outTensor->shape();
   param->strides_[param->num_axes_ - 1] = 1;
@@ -44,44 +58,124 @@ int TransposeCPUKernel::Init() {
     param->strides_[i] = in_shape[i + 1] * param->strides_[i + 1];
     param->out_strides_[i] = out_shape[i + 1] * param->out_strides_[i + 1];
   }
+  if (this->in_shape_ != nullptr) {
+    free(this->in_shape_);
+  }
+  if (this->out_shape_ != nullptr) {
+    free(this->out_shape_);
+  }
+  in_shape_ = reinterpret_cast<int *>(malloc(in_shape.size() * sizeof(int)));
+  if (in_shape_ == nullptr) {
+    MS_LOG(ERROR) << "malloc in_shape_ failed.";
+    return RET_ERROR;
+  }
+  out_shape_ = reinterpret_cast<int *>(malloc(out_shape.size() * sizeof(int)));
+  if (out_shape_ == nullptr) {
+    MS_LOG(ERROR) << "malloc out_shape_ failed.";
+    return RET_ERROR;
+  }
+  memcpy(in_shape_, in_shape.data(), in_shape.size() * sizeof(int));
+  memcpy(out_shape_, out_shape.data(), in_shape.size() * sizeof(int));
   return RET_OK;
 }
 
-int TransposeCPUKernel::ReSize() { return RET_OK; }
+TransposeCPUKernel::~TransposeCPUKernel() {
+  if (this->in_shape_ != nullptr) {
+    free(this->in_shape_);
+  }
+  if (this->out_shape_ != nullptr) {
+    free(this->out_shape_);
+  }
+}
+
+int TransposeCPUKernel::TransposeParallel(int task_id) {
+  int num_unit_thread = MSMIN(thread_h_stride_, num_unit_ - task_id * thread_h_stride_);
+  if (num_unit_thread <= 0) {
+    return RET_OK;
+  }
+  int thread_offset = task_id * thread_h_stride_;
+  TransposeParameter *param = reinterpret_cast<TransposeParameter *>(this->op_parameter_);
+
+  int *size = nullptr;
+  int *position = nullptr;
+  if (this->dim_size_ != nullptr && this->position_ != nullptr) {
+    size = this->dim_size_ + task_id * param->num_axes_;
+    position = this->position_ + task_id * param->num_axes_;
+  }
+
+  auto ret = DoTranspose(in_data_, out_data_, in_shape_, out_shape_, param, thread_offset,
+                         thread_offset + num_unit_thread, size, position);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Transpose error task_id[" << task_id << "] error_code[" << ret << "]";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
+int TransposeRun(void *cdata, int task_id) {
+  auto g_kernel = reinterpret_cast<TransposeCPUKernel *>(cdata);
+  auto ret = g_kernel->TransposeParallel(task_id);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "TransposeRun error task_id[" << task_id << "] error_code[" << ret << "]";
+    return RET_OP_EXECUTE_FAILURE;
+  }
+  return RET_OK;
+}
 
 int TransposeCPUKernel::Run() {
-  MS_ASSERT(inputs_.size() == TransposeInputNum);
-  MS_ASSERT(outputs_.size() == TransposeOutputNum);
-  auto &inTensor = inputs_.front();
-  auto &outTensor = outputs_.front();
-  if (inTensor == nullptr || outTensor == nullptr) {
+  MS_ASSERT(in_tensors_.size() == TransposeInputNum);
+  MS_ASSERT(out_tensors_.size() == TransposeOutputNum);
+  auto &in_tensor = in_tensors_.front();
+  auto &out_tensor = out_tensors_.front();
+  if (in_tensor == nullptr || out_tensor == nullptr) {
     MS_LOG(ERROR) << "null pointer dreferencing.";
     return RET_ERROR;
   }
-  auto *in_data = static_cast<float *>(inTensor->Data());
-  auto *out_data = static_cast<float *>(outTensor->Data());
-  auto in_shape = inTensor->shape();
-  auto out_shape = outTensor->shape();
-  auto *input_shape = &in_shape.front();
-  auto *output_shape = &out_shape.front();
+  in_data_ = reinterpret_cast<float *>(in_tensor->MutableData());
+  out_data_ = reinterpret_cast<float *>(out_tensor->MutableData());
+  int dims = out_tensor->shape().size();
+  if (dims > maxDimSize) {
+    dim_size_ = reinterpret_cast<int *>(context_->allocator->Malloc(dims * thread_h_num_ * sizeof(int)));
+    if (dim_size_ == nullptr) {
+      MS_LOG(ERROR) << "Malloc data failed";
+      return RET_ERROR;
+    }
+    position_ = reinterpret_cast<int *>(context_->allocator->Malloc(dims * thread_h_num_ * sizeof(int)));
+    if (position_ == nullptr) {
+      MS_LOG(ERROR) << "Malloc data failed";
+      context_->allocator->Free(dim_size_);
+      dim_size_ = nullptr;
+      return RET_ERROR;
+    }
+  }
 
-  auto ret =
-    DoTranspose(in_data, out_data, input_shape, output_shape, reinterpret_cast<TransposeParameter *>(opParameter));
+  auto ret = ParallelLaunch(this->context_->thread_pool_, TransposeRun, this, thread_h_num_);
+  if (dims > maxDimSize) {
+    context_->allocator->Free(dim_size_);
+    context_->allocator->Free(position_);
+    dim_size_ = nullptr;
+    position_ = nullptr;
+  }
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Tranpose error error_code[" << ret << "]";
+    return ret;
+  }
   return ret;
-}
+}  // namespace mindspore::kernel
 
-kernel::LiteKernel *CpuTransposeFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                                  const std::vector<lite::tensor::Tensor *> &outputs,
-                                                  OpParameter *opParameter, const lite::Context *ctx,
-                                                  const kernel::KernelKey &desc) {
+kernel::LiteKernel *CpuTransposeFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                                  const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
+                                                  const lite::InnerContext *ctx, const kernel::KernelKey &desc,
+                                                  const mindspore::lite::PrimitiveC *primitive) {
   MS_ASSERT(desc.type == schema::PrimitiveType_Transpose);
   if (opParameter == nullptr) {
     MS_LOG(ERROR) << "desc type is not Transpose";
     return nullptr;
   }
-  auto *kernel = new (std::nothrow) TransposeCPUKernel(opParameter, inputs, outputs);
+  auto *kernel = new (std::nothrow) TransposeCPUKernel(opParameter, inputs, outputs, ctx, primitive);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "New kernel fails.";
+    free(opParameter);
     return nullptr;
   }
 
@@ -97,4 +191,3 @@ kernel::LiteKernel *CpuTransposeFp32KernelCreator(const std::vector<lite::tensor
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Transpose, CpuTransposeFp32KernelCreator)
 }  // namespace mindspore::kernel
-

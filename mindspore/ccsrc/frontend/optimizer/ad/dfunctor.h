@@ -24,6 +24,7 @@
 #include <unordered_map>
 #include <vector>
 #include <iostream>
+#include <utility>
 
 #include "ir/anf.h"
 #include "ir/meta_func_graph.h"
@@ -63,6 +64,7 @@ class DFunctor : public std::enable_shared_from_this<DFunctor> {
   FuncGraphPtr KUserDefined(const FuncGraphPtr &primal);
   // Register functor objects to form a global view.
   void Init(bool is_top = false);
+  void Finish();
   bool IsInScope(const AnfNodePtr &node);
 
   // Clear resources.
@@ -95,11 +97,16 @@ class DFunctor : public std::enable_shared_from_this<DFunctor> {
   // Update k hole with adjoint_definition, only applied in recursive case.
   void UpdateAdjoint(const AdjointPtr &adjoint_definition);
   void CallDoutHoleOnTape();
-  void ReplaceEquivdout(const CNodePtr &cnode, const ValuePtr &forward);
+  void ReplaceEquivdout(const CNodePtr &cnode, const CNodePtr &cnode_morph);
+  // Replace the primal graph with k graph
+  void EliminatePrimalGraph();
 
   std::unordered_map<AnfNodePtr, AdjointPtr> anfnode_to_adjoin_;
   // Cache for indirect fv backpropagation, K o K can only do backprop layer by layer.
   std::unordered_map<AnfNodePtr, AdjointPtr> anfnode_to_adjoin_indirect_fv_;
+  // Cache for fv node -> pair<embed<fv_node>, zeros_like<fv_node>>, so EnvGetItemTransform in optimizer
+  // can hit its cache if fv_node is same.
+  std::unordered_map<AnfNodePtr, std::pair<CNodePtr, CNodePtr>> anfnode_to_envitem_;
   FuncGraphPtr primal_graph_;
   // K object for primal_graph_;
   FuncGraphPtr k_graph_;

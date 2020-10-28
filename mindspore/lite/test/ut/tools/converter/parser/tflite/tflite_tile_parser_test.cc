@@ -21,10 +21,8 @@
 namespace mindspore {
 class TestTfliteParserTile : public TestTfliteParser {
  public:
-  TestTfliteParserTile() {}
-  void SetUp() override {
-    meta_graph = LoadAndConvert("./tile.tflite");
-  }
+  TestTfliteParserTile() = default;
+  void SetUp() override { meta_graph = LoadAndConvert("./tile.tflite"); }
 };
 
 TEST_F(TestTfliteParserTile, OpType) {
@@ -35,11 +33,9 @@ TEST_F(TestTfliteParserTile, OpType) {
 }
 
 TEST_F(TestTfliteParserTile, AttrValue) {
-  std::vector<int> multiply{2, 3, 4};
-  ASSERT_NE(meta_graph, nullptr);
-  ASSERT_GT(meta_graph->nodes.size(), 0);
-  ASSERT_NE(meta_graph->nodes.front()->primitive.get(), nullptr);
   ASSERT_NE(meta_graph->nodes.front()->primitive->value.AsTile(), nullptr);
-  ASSERT_EQ(meta_graph->nodes.front()->primitive->value.AsTile()->multiples, multiply);
+  auto val = meta_graph->nodes.front()->primitive->value.AsTile();
+  std::vector<int> multiply = {2, 3, 4};
+  ASSERT_EQ(val->multiples, multiply);
 }
 }  // namespace mindspore

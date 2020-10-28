@@ -368,14 +368,19 @@ Strategys MakeDataParallelStrategy(const std::shared_ptr<Graph> &graph,
     for (size_t dim = 0; dim < input_size; dim++) {
       if (input_size == 1 || input_size == 2 || input_size == 4) {
         if (dim == 0) {
-          s.push_back(std::min(max_device_num, target_tensor_batch));
+          // Currently GPU version does not support partitioning ‘FusedBatchNormEx’ in its param tensors.
+          if (ops[iter_ops]->type() == "FusedBatchNormEx" && iter_op_inputs != 0) {
+            s.push_back(1);
+          } else {
+            s.push_back(std::min(max_device_num, target_tensor_batch));
+          }
         } else {
           s.push_back(1);
         }
       } else if (input_size == 0) {
         s = {};
       } else {
-        MS_LOG(EXCEPTION) << ops[iter_ops]->name() << ": Tensor's shape is unknown.";
+        MS_LOG(EXCEPTION) << ops[iter_ops]->name() << ": Tensor shape " << input_size << " is unexpected.";
       }
     }
     strategies.push_back(s);
@@ -407,15 +412,12 @@ Strategys PrepareStrategy(const std::shared_ptr<Graph> &graph, const std::vector
   MS_EXCEPTION_IF_NULL(ops[iter_ops]);
 
   auto type = ops[iter_ops]->type();
-  auto idx = DictOpType.find(type);
-  if (idx == DictOpType.end()) {
-    return MakeDataParallelStrategy(graph, ops, iter_graph, iter_ops);
-  }
-
   if (type == MATMUL) {
     return PrepareMatMul(graph, ops, iter_graph, iter_ops);
   } else if (type == ONEHOT) {
     return PrepareOneHot(graph, ops, iter_graph, iter_ops);
+  } else if ((type == SPARSE_SOFTMAX_CROSS_ENTROPY_WITH_LOGITS) || (type == "_VirtualDataset") || (type == "Dropout")) {
+    return MakeDataParallelStrategy(graph, ops, iter_graph, iter_ops);
   } else {
     return MakeRecSearchStrategy(graph, ops, iter_graph, iter_ops);
   }
@@ -487,6 +489,9 @@ Dimensions PrepareIncomingOperatorInputStrategy(const std::vector<std::shared_pt
   }
   if (ops[incoming_op_index]->type() == GATHERV2) {
     auto pos = ops[incoming_op_index]->name().find("Info");
+    if (pos == std::string::npos) {
+      return s;
+    }
     auto name = ops[incoming_op_index]->name().substr(0, pos);
     if (name == "GatherV2") {
       return s;
@@ -746,20 +751,30 @@ Strategys CheckBroadcast(const std::vector<std::shared_ptr<OperatorInfo>> &ops, 
 
   size_t first_tensor_dim = ops[iter_ops]->inputs_tensor_info()[0].shape().size();
   size_t second_tensor_dim = ops[iter_ops]->inputs_tensor_info()[1].shape().size();
-
+  size_t s_dim = s.size();
   // Do Broadcasting in the second tensor.
   if (second_tensor_dim < first_tensor_dim) {
-    bool braoadcast_first_tensor = false;
+    bool broadcast_first_tensor = false;
     // Push back the first tensor's strategy.
-    stra.push_back(s);
+    if (s_dim == first_tensor_dim) {
+      stra.push_back(s);
+    } else {
+      Dimensions broadcast_revise_s(first_tensor_dim, 1);
+      stra.push_back(broadcast_revise_s);
+    }
     // Push back the second tensor's strategy after applying broadcast.
-    stra.push_back(ApplyBroadcast(ops, iter_ops, s, second_tensor_dim, first_tensor_dim, braoadcast_first_tensor));
+    stra.push_back(ApplyBroadcast(ops, iter_ops, s, first_tensor_dim, second_tensor_dim, broadcast_first_tensor));
   } else if (second_tensor_dim > first_tensor_dim) {  // Do Broadcasting in the first tensor.
-    bool braoadcast_first_tensor = true;
+    bool broadcast_first_tensor = true;
     // Push back the first tensor's strategy after applying broadcast.
-    stra.push_back(ApplyBroadcast(ops, iter_ops, s, first_tensor_dim, second_tensor_dim, braoadcast_first_tensor));
+    stra.push_back(ApplyBroadcast(ops, iter_ops, s, first_tensor_dim, second_tensor_dim, broadcast_first_tensor));
     // Push back the second tensor's strategy.
-    stra.push_back(s);
+    if (s_dim == second_tensor_dim) {
+      stra.push_back(s);
+    } else {
+      Dimensions broadcast_revise_s(second_tensor_dim, 1);
+      stra.push_back(broadcast_revise_s);
+    }
   } else {  // Broadcasting can be ignored or No broadcasting needs to be applied.
     stra = CheckDivisible(ops, iter_ops, s);
   }
@@ -768,19 +783,25 @@ Strategys CheckBroadcast(const std::vector<std::shared_ptr<OperatorInfo>> &ops, 
 }
 
 Dimensions ApplyBroadcast(const std::vector<std::shared_ptr<OperatorInfo>> &ops, const size_t iter_ops, Dimensions s,
-                          size_t target_tensor_dim, size_t refer_tensor_dim, bool braoadcast_first_tensor) {
+                          size_t first_tensor_dim, size_t second_tensor_dim, bool broadcast_first_tensor) {
   Dimensions s_empty = {};
   Dimensions s_broadcast;
   int target_tensor_index = 0;
   int refer_tensor_index = 0;
+  size_t target_tensor_dim;
+  size_t refer_tensor_dim;
 
   // Indexing target and refer tensor.
-  if (braoadcast_first_tensor) {
+  if (broadcast_first_tensor) {
     target_tensor_index = 0;
     refer_tensor_index = 1;
+    target_tensor_dim = first_tensor_dim;
+    refer_tensor_dim = second_tensor_dim;
   } else {
     target_tensor_index = 1;
     refer_tensor_index = 0;
+    target_tensor_dim = second_tensor_dim;
+    refer_tensor_dim = first_tensor_dim;
   }
 
   // When target tensor with an empty dim.
@@ -964,7 +985,6 @@ void GenerateEliminatedOperatorStrategyBackward(const std::vector<std::shared_pt
     auto iter_ops = no_stra_op_list->at(iter_list - 1);
     Strategys stra;
     Dimensions s = CopyOutgoingOperatorInputStrategy(ops, input_tensor_names, iter_ops);
-
     if (s.size() != 0 && ops[iter_ops]->type() == SQUEEZE) {
       s = ModifyStrategyIfSqueezeOutgoing(ops, iter_ops, s);
     }

@@ -15,21 +15,24 @@
 
 """Other operators."""
 import functools
-from ..._c_expression import signature_rw as sig_rw
-from ..._c_expression import signature_kind as sig_kind
-from ..._c_expression import signature_dtype as sig_dtype
+from .. import signature as sig
 from ..._checkparam import Validator as validator, Rel
 from ...common import dtype as mstype
-from ..primitive import Primitive, PrimitiveWithInfer, prim_attr_register
+from ..primitive import Primitive, PrimitiveWithCheck, PrimitiveWithInfer, prim_attr_register
 
 
-class Assign(PrimitiveWithInfer):
+class Assign(PrimitiveWithCheck):
     """
-    Assign `Parameter` with a value.
+    Assigns `Parameter` with a value.
+
+    Inputs of `variable` and `value` comply with the implicit type conversion rules to make the data types consistent.
+    If they have different data types, lower priority data type will be converted to
+    relatively highest priority data type.
+    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
 
     Inputs:
         - **variable** (Parameter) - The `Parameter`.
-        - **value** (Tensor) - The value to assign.
+        - **value** (Tensor) - The value to be assigned.
 
     Outputs:
         Tensor, has the same type as original `variable`.
@@ -48,35 +51,31 @@ class Assign(PrimitiveWithInfer):
         >>> net(x)
     """
     __mindspore_signature__ = (
-        ('variable', sig_rw.RW_WRITE, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('value', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T)
+        sig.make_sig('variable', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('value', dtype=sig.sig_dtype.T)
     )
 
     @prim_attr_register
     def __init__(self):
         self.init_prim_io_names(inputs=['ref', 'value'], outputs=['output'])
 
-    def infer_shape(self, variable, value):
-        return variable
-
-    def infer_dtype(self, variable, value):
+    def check_dtype(self, variable, value):
         if variable != mstype.type_refkey:
             validator.check_tensor_type_same({"variable": variable}, mstype.number_type, self.name)
         validator.check_scalar_or_tensor_type_same({"value": value}, mstype.number_type, self.name)
-        return variable
 
 
 class BoundingBoxEncode(PrimitiveWithInfer):
     """
-    Encode bounding boxes locations.
+    Encodes bounding boxes locations.
 
     Args:
         means (tuple): Means for encoding bounding boxes calculation. Default: (0.0, 0.0, 0.0, 0.0).
-        stds (tuple): Stds for encoding bounding boxes calculation. Default: (1.0, 1.0, 1.0, 1.0).
+        stds (tuple): The standard deviations of deltas calculation. Default: (1.0, 1.0, 1.0, 1.0).
 
     Inputs:
-        - **anchor_box** (Tensor) - Anchor boxes.
-        - **groundtruth_box** (Tensor) - Ground truth boxes.
+        - **anchor_box** (Tensor) - Anchor boxes. The shape of anchor_box must be (n, 4).
+        - **groundtruth_box** (Tensor) - Ground truth boxes. Which has the same shape with anchor_box.
 
     Outputs:
         Tensor, encoded bounding boxes.
@@ -93,22 +92,22 @@ class BoundingBoxEncode(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, means=(0.0, 0.0, 0.0, 0.0), stds=(1.0, 1.0, 1.0, 1.0)):
-        validator.check_value_type('means', means, [tuple, list], self.name)
-        validator.check_value_type('stds', stds, [tuple, list], self.name)
+        validator.check_value_type('means', means, (tuple), self.name)
+        validator.check_value_type('stds', stds, (tuple), self.name)
         for i, value in enumerate(means):
             validator.check_value_type("means[%d]" % i, value, [float], self.name)
         for i, value in enumerate(stds):
             validator.check_value_type("stds[%d]" % i, value, [float], self.name)
-        validator.check_integer("means len", len(means), 4, Rel.EQ, self.name)
-        validator.check_integer("stds len", len(stds), 4, Rel.EQ, self.name)
+        validator.check_equal_int(len(means), 4, "means len", self.name)
+        validator.check_equal_int(len(stds), 4, "stds len", self.name)
 
     def infer_shape(self, anchor_box, groundtruth_box):
         validator.check('anchor_box shape[0]', anchor_box[0], 'groundtruth_box shape[0]', groundtruth_box[0], Rel.EQ,
                         self.name)
         validator.check("anchor_box rank", len(anchor_box), "", 2, Rel.EQ, self.name)
         validator.check("groundtruth_box rank", len(groundtruth_box), "", 2, Rel.EQ, self.name)
-        validator.check_integer('anchor_box shape[1]', anchor_box[1], 4, Rel.EQ, self.name)
-        validator.check_integer('groundtruth_box shape[1]', groundtruth_box[1], 4, Rel.EQ, self.name)
+        validator.check_equal_int(anchor_box[1], 4, 'anchor_box shape[1]', self.name)
+        validator.check_equal_int(groundtruth_box[1], 4, 'groundtruth_box shape[1]', self.name)
         return anchor_box
 
     def infer_dtype(self, anchor_box, groundtruth_box):
@@ -119,7 +118,7 @@ class BoundingBoxEncode(PrimitiveWithInfer):
 
 class BoundingBoxDecode(PrimitiveWithInfer):
     """
-    Decode bounding boxes locations.
+    Decodes bounding boxes locations.
 
     Args:
         means (tuple): The means of deltas calculation. Default: (0.0, 0.0, 0.0, 0.0).
@@ -128,8 +127,8 @@ class BoundingBoxDecode(PrimitiveWithInfer):
         wh_ratio_clip (float): The limit of width and height ratio for decoding box calculation. Default: 0.016.
 
     Inputs:
-        - **anchor_box** (Tensor) - Anchor boxes.
-        - **deltas** (Tensor) - Delta of boxes.
+        - **anchor_box** (Tensor) - Anchor boxes. The shape of `anchor_box` must be (n, 4).
+        - **deltas** (Tensor) - Delta of boxes. Which has the same shape with `anchor_box`.
 
     Outputs:
         Tensor, decoded boxes.
@@ -147,25 +146,25 @@ class BoundingBoxDecode(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, max_shape, means=(0.0, 0.0, 0.0, 0.0), stds=(1.0, 1.0, 1.0, 1.0), wh_ratio_clip=0.016):
-        validator.check_value_type('means', means, [tuple, list], self.name)
-        validator.check_value_type('stds', stds, [tuple, list], self.name)
+        validator.check_value_type('means', means, (tuple), self.name)
+        validator.check_value_type('stds', stds, (tuple), self.name)
         for i, value in enumerate(means):
             validator.check_value_type("means[%d]" % i, value, [float], self.name)
         for i, value in enumerate(stds):
             validator.check_value_type("stds[%d]" % i, value, [float], self.name)
         validator.check_value_type('wh_ratio_clip', wh_ratio_clip, [float], self.name)
-        validator.check_integer("means len", len(means), 4, Rel.EQ, self.name)
-        validator.check_integer("stds len", len(stds), 4, Rel.EQ, self.name)
+        validator.check_equal_int(len(means), 4, "means len", self.name)
+        validator.check_equal_int(len(stds), 4, "stds len", self.name)
         if max_shape is not None:
             validator.check_value_type('max_shape', max_shape, [tuple], self.name)
-            validator.check_integer("max_shape len", len(max_shape), 2, Rel.EQ, self.name)
+            validator.check_equal_int(len(max_shape), 2, "max_shape len", self.name)
 
     def infer_shape(self, anchor_box, deltas):
         validator.check('anchor_box shape[0]', anchor_box[0], 'deltas shape[0]', deltas[0], Rel.EQ, self.name)
         validator.check("anchor_box rank", len(anchor_box), "", 2, Rel.EQ, self.name)
         validator.check("deltas rank", len(deltas), "", 2, Rel.EQ, self.name)
-        validator.check_integer('anchor_box shape[1]', anchor_box[1], 4, Rel.EQ, self.name)
-        validator.check_integer('deltas shape[1]', deltas[1], 4, Rel.EQ, self.name)
+        validator.check_equal_int(anchor_box[1], 4, 'anchor_box shape[1]', self.name)
+        validator.check_equal_int(deltas[1], 4, 'deltas shape[1]', self.name)
         return anchor_box
 
     def infer_dtype(self, anchor_box, deltas):
@@ -176,13 +175,14 @@ class BoundingBoxDecode(PrimitiveWithInfer):
 
 class CheckValid(PrimitiveWithInfer):
     """
-    Check bounding box.
+    Checks bounding box.
 
-    Check whether the bounding box cross data and data border.
+    Checks whether the bounding box cross data and data border are valid.
 
     Inputs:
-        - **bboxes** (Tensor) - Bounding boxes tensor with shape (N, 4).
-        - **img_metas** (Tensor) - Raw image size information, format (height, width, ratio).
+        - **bboxes** (Tensor) - Bounding boxes tensor with shape (N, 4). Data type must be float16 or float32.
+        - **img_metas** (Tensor) - Raw image size information with the format of (height, width, ratio).
+          Data type must be float16 or float32.
 
     Outputs:
         Tensor, the valided tensor.
@@ -220,14 +220,17 @@ class CheckValid(PrimitiveWithInfer):
         return bboxes_shape[:-1]
 
     def infer_dtype(self, bboxes_type, metas_type):
+        valid_type = [mstype.float32, mstype.float16, mstype.int16, mstype.uint8]
+        validator.check_tensor_type_same({"bboxes_type": bboxes_type}, valid_type, self.name)
+        validator.check_tensor_type_same({"metas_type": metas_type}, valid_type, self.name)
         return mstype.bool_
 
 
 class IOU(PrimitiveWithInfer):
     r"""
-    Calculate intersection over union for boxes.
+    Calculates intersection over union for boxes.
 
-    Compute the intersection over union (IOU) or the intersection over foreground (IOF) based on the ground-truth and
+    Computes the intersection over union (IOU) or the intersection over foreground (IOF) based on the ground-truth and
     predicted regions.
 
     .. math::
@@ -237,17 +240,17 @@ class IOU(PrimitiveWithInfer):
 
     Args:
         mode (string): The mode is used to specify the calculation method,
-                       now support 'iou' (intersection over union) or 'iof'
+                       now supporting 'iou' (intersection over union) or 'iof'
                        (intersection over foreground) mode. Default: 'iou'.
 
     Inputs:
         - **anchor_boxes** (Tensor) - Anchor boxes, tensor of shape (N, 4). "N" indicates the number of anchor boxes,
-          and the value "4" refers to "x0", "x1", "y0", and "y1". Data type must be float16.
+          and the value "4" refers to "x0", "y0", "x1", and "y1". Data type must be float16 or float32.
         - **gt_boxes** (Tensor) - Ground truth boxes, tensor of shape (M, 4). "M" indicates the number of ground
-          truth boxes, and the value "4" refers to "x0", "x1", "y0", and "y1". Data type must be float16.
+          truth boxes, and the value "4" refers to "x0", "y0", "x1", and "y1". Data type must be float16 or float32.
 
     Outputs:
-        Tensor, the 'iou' values, tensor of shape (M, N), with data type float16.
+        Tensor, the 'iou' values, tensor of shape (M, N), with the same data type as `anchor_boxes`.
 
     Raises:
         KeyError: When `mode` is not 'iou' or 'iof'.
@@ -257,6 +260,9 @@ class IOU(PrimitiveWithInfer):
         >>> anchor_boxes = Tensor(np.random.randint(1.0, 5.0, [3, 4]), mindspore.float16)
         >>> gt_boxes = Tensor(np.random.randint(1.0, 5.0, [3, 4]), mindspore.float16)
         >>> iou(anchor_boxes, gt_boxes)
+        [[0.0, 65504, 65504],
+         [0.0, 0.0, 0.0],
+         [0.22253, 0.0, 0.0]]
     """
 
     @prim_attr_register
@@ -266,27 +272,30 @@ class IOU(PrimitiveWithInfer):
         self.init_prim_io_names(inputs=['anchor_boxes', 'gt_boxes'], outputs=['overlap'])
 
     def infer_shape(self, anchor_boxes, gt_boxes):
-        validator.check_integer('gt_boxes shape[1]', gt_boxes[1], 4, Rel.EQ, self.name)
-        validator.check_integer('anchor_boxes shape[1]', anchor_boxes[1], 4, Rel.EQ, self.name)
-        validator.check_integer('anchor_boxes rank', len(anchor_boxes), 2, Rel.EQ, self.name)
-        validator.check_integer('gt_boxes rank', len(gt_boxes), 2, Rel.EQ, self.name)
+        validator.check_equal_int(gt_boxes[1], 4, 'gt_boxes shape[1]', self.name)
+        validator.check_equal_int(anchor_boxes[1], 4, 'anchor_boxes shape[1]', self.name)
+        validator.check_equal_int(len(anchor_boxes), 2, 'anchor_boxes rank', self.name)
+        validator.check_equal_int(len(gt_boxes), 2, 'gt_boxes rank', self.name)
         iou = [gt_boxes[0], anchor_boxes[0]]
         return iou
 
     def infer_dtype(self, anchor_boxes, gt_boxes):
+        valid_type = [mstype.float32, mstype.float16]
+        validator.check_tensor_type_same({"anchor_boxes": anchor_boxes}, valid_type, self.name)
+        validator.check_tensor_type_same({"gt_boxes": gt_boxes}, valid_type, self.name)
         return anchor_boxes
 
 
 class MakeRefKey(Primitive):
     """
-    Make a RefKey instance by string. RefKey stores the name of Parameter, can be passed through the functions,
+    Makes a RefKey instance by string. RefKey stores the name of Parameter, can be passed through the functions,
     and used for Assign target.
 
     Args:
         tag (str): Parameter name to make the RefKey.
 
     Inputs:
-        No input.
+        No inputs.
 
     Outputs:
         RefKeyType, made from the Parameter name.
@@ -319,7 +328,7 @@ class MakeRefKey(Primitive):
 
 class Partial(Primitive):
     """
-    Make a partial function instance, used for pynative mode.
+    Makes a partial function instance, used for pynative mode.
 
     Inputs:
         - **args** (Union[FunctionType, Tensor]) - The function and bind arguments.
@@ -340,7 +349,7 @@ class Partial(Primitive):
 
 class Depend(Primitive):
     """
-    Depend is used for process side-effect operations.
+    Depend is used for processing side-effect operations.
 
     Inputs:
         - **value** (Tensor) - the real value to return for depend operator.
@@ -360,17 +369,17 @@ class Depend(Primitive):
 
 class CheckBprop(PrimitiveWithInfer):
     """
-    Checks whether data type and shape of corresponding element from tuple x and y are the same.
+    Checks whether the data type and the shape of corresponding elements from tuples x and y are the same.
 
     Raises:
-        TypeError: If not the same.
+        TypeError: If tuples x and y are not the same.
 
     Inputs:
-        - **input_x** (tuple[Tensor]) - The input_x contains the outputs of bprop to be checked.
-        - **input_y** (tuple[Tensor]) - The input_y contains the inputs of bprop to check against.
+        - **input_x** (tuple[Tensor]) - The `input_x` contains the outputs of bprop to be checked.
+        - **input_y** (tuple[Tensor]) - The `input_y` contains the inputs of bprop to check against.
 
     Outputs:
-        (tuple[Tensor]), the input_x,
+        (tuple[Tensor]), the `input_x`,
         if data type and shape of corresponding elements from `input_x` and `input_y` are the same.
 
     Examples:
@@ -381,7 +390,7 @@ class CheckBprop(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, prim_to_check=""):
-        """init CheckBprop"""
+        """Initialize CheckBprop"""
         self.prim_to_check = prim_to_check
 
     def infer_shape(self, xshapes, yshapes):
@@ -428,7 +437,7 @@ class CheckBprop(PrimitiveWithInfer):
 
 class ConfusionMatrix(PrimitiveWithInfer):
     r"""
-    Calculate the confusion matrix from labels and predictions.
+    Calculates the confusion matrix from labels and predictions.
 
     Args:
         num_classes (int): The num of classes.
@@ -475,13 +484,13 @@ class ConfusionMatrix(PrimitiveWithInfer):
 
 class PopulationCount(PrimitiveWithInfer):
     r"""
-    Calculate population count.
+    Calculates population count.
 
     Inputs:
-        - **input** (Tensor) -  The data type should be int16 or uint16.
+        - **input** (Tensor) -  The data type must be int16 or uint16.
 
     Outputs:
-        Tensor, with shape same as the input.
+        Tensor, with the sam  shape as the input.
 
     Examples:
         >>> population_count = P.PopulationCount()
@@ -503,7 +512,7 @@ class PopulationCount(PrimitiveWithInfer):
 
 class Push(PrimitiveWithInfer):
     """
-    Pushing the inputs of the corresponding optimizer to parameter server.
+    Pushes the inputs of the corresponding optimizer to parameter server.
 
     Args:
         optim_type (string): The optimizer type. Default: 'ApplyMomentum'.
@@ -520,8 +529,9 @@ class Push(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, optim_type='ApplyMomentum', only_shape_indices=None):
-        """init Push"""
+        """Initialize Push"""
         self.add_prim_attr("primitive_target", "CPU")
+        self.add_prim_attr("_side_effect", True)
         self.init_prim_io_names(inputs=['optim_inputs', 'optim_input_shapes'], outputs=['key'])
 
     def infer_shape(self, inputs, shapes):
@@ -532,7 +542,7 @@ class Push(PrimitiveWithInfer):
 
 class Pull(PrimitiveWithInfer):
     """
-    Pulling weight from parameter server.
+    Pulls weight from parameter server.
 
     Inputs:
         - **key** (Tensor) - The key of the weight.
@@ -544,7 +554,7 @@ class Pull(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self):
-        """init Pull"""
+        """Initialize Pull"""
         self.add_prim_attr("primitive_target", "CPU")
         self.init_prim_io_names(inputs=['key', 'weight'], outputs=['output'])
 
@@ -553,3 +563,21 @@ class Pull(PrimitiveWithInfer):
 
     def infer_dtype(self, key_dtype, weight_dtype):
         return mstype.float32
+
+class identity(Primitive):
+    """
+    Makes a identify primitive, used for pynative mode.
+
+    Inputs:
+        - **x** (Any) - identity input value.
+
+    Outputs:
+        The same as input.
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        pass
+
+    def __call__(self, x):
+        return x

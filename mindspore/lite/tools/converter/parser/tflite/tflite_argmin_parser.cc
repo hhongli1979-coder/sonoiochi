@@ -17,41 +17,55 @@
 #include "tools/converter/parser/tflite/tflite_argmin_parser.h"
 #include <memory>
 #include <vector>
+#include <map>
 
 namespace mindspore {
 namespace lite {
-STATUS TfliteArgminParser::Parse(const std::unique_ptr<tflite::OperatorT> &tfliteOp,
-                                 const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,
-                                 const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
-                                 const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet,
-                                 schema::CNodeT *op,
-                                 TensorCache *tensor_cache,
-                                 bool quantizedModel) {
+STATUS TfliteArgminParser::Parse(TfliteTensorsInfo *tensors_info, const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                 const std::unique_ptr<tflite::ModelT> &tflite_model,
+                                 const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph, schema::CNodeT *op) {
   MS_LOG(DEBUG) << "parse TfliteArgminParser";
-  std::unique_ptr<schema::ArgMinT> attr(new schema::ArgMinT());
-  const auto &tflite_attr = tfliteOp->builtin_options.AsArgMinOptions();
-  if (tflite_attr == nullptr) {
-    MS_LOG(ERROR) << "get op: " << op->name.c_str() << " attr failed";
+  if (op == nullptr) {
+    MS_LOG(ERROR) << "op is null";
+    return RET_NULL_PTR;
+  }
+  op->primitive = std::make_unique<schema::PrimitiveT>();
+  if (op->primitive == nullptr) {
+    MS_LOG(ERROR) << "op->primitive is null";
+    return RET_NULL_PTR;
   }
 
-  // get axis
-  auto axis_idx = tfliteOp->inputs[1];
-  std::for_each(tfliteTensors[axis_idx]->shape.begin(), tfliteTensors[axis_idx]->shape.end(), [&](int32_t sha){});
-  auto &buf_data = tfliteModelBuffer[tfliteTensors[axis_idx]->buffer];
-  auto data_ptr = buf_data->data.data();
-  attr->axis = *(static_cast<int32_t *>(static_cast<void *>(data_ptr)));
+  std::unique_ptr<schema::ArgMinT> attr = std::make_unique<schema::ArgMinT>();
+  if (attr == nullptr) {
+    MS_LOG(ERROR) << "new op failed";
+    return RET_NULL_PTR;
+  }
 
-  // the following use default values
   attr->outMaxValue = false;
   attr->topK = 1;
   attr->keepDims = false;
-  attr->axisType = 0;
+  attr->axisType = 1;
 
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_ArgMin;
-    op->primitive->value.value = attr.release();
+  // get axis attr
+  auto axis_idx = tflite_op->inputs[1];
+  auto buffer_idx = tflite_subgraph->tensors[axis_idx]->buffer;
+  auto &buf_data = tflite_model->buffers[buffer_idx];
+  if (buf_data == nullptr) {
+    MS_LOG(ERROR) << "the buf data is null";
+    return RET_NULL_PTR;
   }
+  auto data_ptr = buf_data->data.data();
+  if (data_ptr == nullptr) {
+    MS_LOG(ERROR) << "the data is null";
+    return RET_NULL_PTR;
+  }
+  attr->axis = *(static_cast<int32_t *>(static_cast<void *>(data_ptr)));
+
+  op->primitive->value.type = schema::PrimitiveType_ArgMin;
+  op->primitive->value.value = attr.release();
+
+  AddOpInput(op, tensors_info, tflite_op->inputs[0], tflite_subgraph->tensors.size(), schema::Format::Format_NHWC);
+  AddOpOutput(op, tensors_info, tflite_op->outputs[0], tflite_subgraph->tensors.size(), schema::Format::Format_NHWC);
   return RET_OK;
 }
 

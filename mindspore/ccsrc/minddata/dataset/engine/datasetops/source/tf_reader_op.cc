@@ -88,11 +88,13 @@ Status TFReaderOp::Builder::ValidateInputs() const {
   std::string err_msg;
 
   if (builder_num_workers_ <= 0) {
-    err_msg += "Number of parallel workers is smaller or equal to 0\n";
+    err_msg += "Invalid parameter, num_parallel_workers must be greater than 0, but got " +
+               std::to_string(builder_num_workers_) + ".\n";
   }
 
   if (builder_device_id_ >= builder_num_devices_ || builder_num_devices_ < 1) {
-    err_msg += "Wrong sharding configs\n";
+    err_msg += "Invalid parameter, num_shard must be greater than shard_id and greater than 0, got num_shard: " +
+               std::to_string(builder_num_devices_) + ", shard_id: " + std::to_string(builder_device_id_) + ".\n";
   }
 
   std::vector<std::string> invalid_files(builder_dataset_files_list_.size());
@@ -101,7 +103,7 @@ Status TFReaderOp::Builder::ValidateInputs() const {
   invalid_files.resize(std::distance(invalid_files.begin(), it));
 
   if (!invalid_files.empty()) {
-    err_msg += "The following files either cannot be opened, or are not valid tfrecord files:\n";
+    err_msg += "Invalid file, the following files either cannot be opened, or are not valid tfrecord files:\n";
 
     std::string accumulated_filenames = std::accumulate(
       invalid_files.begin(), invalid_files.end(), std::string(""),
@@ -193,7 +195,7 @@ Status TFReaderOp::Init() {
     total_rows_ = data_schema_->num_rows();
   }
   if (total_rows_ < 0) {
-    RETURN_STATUS_UNEXPECTED("The num_sample or numRows for TFRecordDataset should be greater than 0");
+    RETURN_STATUS_UNEXPECTED("Invalid parameter, num_sample or num_row for TFRecordDataset must be greater than 0.");
   }
 
   // Build the index with our files such that each file corresponds to a key id.
@@ -227,8 +229,7 @@ Status TFReaderOp::CalculateNumRowsPerShard() {
   num_rows_per_shard_ = static_cast<int64_t>(std::ceil(num_rows_ * 1.0 / num_devices_));
   if (num_rows_per_shard_ == 0) {
     RETURN_STATUS_UNEXPECTED(
-      "There is no valid data matching the dataset API TFRecordDataset.Please check file path or dataset API "
-      "validation first.");
+      "Invalid data, no valid data matching the dataset API TFRecordDataset. Please check file path or dataset API.");
   }
   return Status::OK();
 }
@@ -237,6 +238,9 @@ Status TFReaderOp::CalculateNumRowsPerShard() {
 // provide the master loop that drives the logic for performing the work
 Status TFReaderOp::operator()() {
   RETURN_IF_NOT_OK(CalculateNumRowsPerShard());
+
+  // Put here to avoid register failed when Worker_Entry thread exits unexpected
+  RETURN_IF_NOT_OK(io_block_queue_wait_post_.Register(tree_->AllTasks()));
 
   // launch one thread, responsible for filling mIOBlockQueue
   RETURN_IF_NOT_OK(tree_->LaunchWorkers(1, std::bind(&TFReaderOp::WaitToFillIOBlockQueue, this)));
@@ -249,8 +253,6 @@ Status TFReaderOp::operator()() {
   // must be called after launching workers. workers can't be spawned after this post,
   // so workers have to be kept alive until the end of the program
   TaskManager::FindMe()->Post();
-
-  RETURN_IF_NOT_OK(io_block_queue_wait_post_.Register(tree_->AllTasks()));
 
   NotifyToFillIOBlockQueue();
   while (!finished_reading_dataset_) {
@@ -314,6 +316,8 @@ Status TFReaderOp::operator()() {
     } else {
       jagged_buffer_connector_->DoReset();
       buffer_id = 0;
+      // Self-reset to start a new iteration
+      RETURN_IF_NOT_OK(Reset());
     }
     UpdateRepeatAndEpochCounter();
   }
@@ -568,7 +572,7 @@ Status TFReaderOp::LoadFile(const std::string &filename, const int64_t start_off
   std::ifstream reader;
   reader.open(filename);
   if (!reader) {
-    RETURN_STATUS_UNEXPECTED("failed to open file: " + filename);
+    RETURN_STATUS_UNEXPECTED("Invalid file, failed to open file: " + filename);
   }
 
   int64_t rows_read = 0;
@@ -580,6 +584,7 @@ Status TFReaderOp::LoadFile(const std::string &filename, const int64_t start_off
     if (!load_jagged_connector_) {
       break;
     }
+    RETURN_IF_INTERRUPTED();
 
     // read length
     int64_t record_length = 0;
@@ -595,7 +600,7 @@ Status TFReaderOp::LoadFile(const std::string &filename, const int64_t start_off
     if (start_offset == kInvalidOffset || (rows_total >= start_offset && rows_total < end_offset)) {
       dataengine::Example tf_file;
       if (!tf_file.ParseFromString(serialized_example)) {
-        std::string errMsg = "parse tfrecord failed";
+        std::string errMsg = "Invalid file, failed to parse tfrecord file : " + serialized_example;
         RETURN_STATUS_UNEXPECTED(errMsg);
       }
       RETURN_IF_NOT_OK(LoadExample(&tf_file, &new_tensor_table, rows_read));
@@ -635,7 +640,11 @@ Status TFReaderOp::LoadExample(const dataengine::Example *tf_file, std::unique_p
     const ColDescriptor current_col = data_schema_->column(col);
     const dataengine::Features &example_features = tf_file->features();
     const google::protobuf::Map<std::string, dataengine::Feature> &feature_map = example_features.feature();
-    const dataengine::Feature &column_values_list = feature_map.at(current_col.name());
+    auto iter_column = feature_map.find(current_col.name());
+    if (iter_column == feature_map.end()) {
+      RETURN_STATUS_UNEXPECTED("Invalid parameter, column name: " + current_col.name() + " does not exist.");
+    }
+    const dataengine::Feature &column_values_list = iter_column->second;
     RETURN_IF_NOT_OK(LoadFeature(tensor_table, column_values_list, current_col, row, col));
   }
 
@@ -684,11 +693,11 @@ Status TFReaderOp::LoadFeature(const std::unique_ptr<TensorQTable> *tensor_table
       break;
     }
     case dataengine::Feature::KindCase::KIND_NOT_SET: {
-      std::string err_msg = "tf_file column list type enum is KIND_NOT_SET";
+      std::string err_msg = "Invalid data, tf_file column type must be uint8, int64 or float32.";
       RETURN_STATUS_UNEXPECTED(err_msg);
     }
     default: {
-      std::string err_msg = "tf_file column list type enum does not match any known DE type";
+      std::string err_msg = "Invalid data, tf_file column type must be uint8, int64 or float32.";
       RETURN_STATUS_UNEXPECTED(err_msg);
     }
   }
@@ -701,6 +710,7 @@ Status TFReaderOp::LoadFeature(const std::unique_ptr<TensorQTable> *tensor_table
 // Overrides base class reset method. Cleans up any state info from it's previous execution and
 // reinitializes itself so that it can be executed again, as if it was just created.
 Status TFReaderOp::Reset() {
+  MS_LOG(DEBUG) << Name() << " performing a self-reset.";
   // start workers first, otherwise IOBlokcs will fall through if workers see it before this is set to true
   load_jagged_connector_ = true;
 
@@ -722,7 +732,8 @@ Status TFReaderOp::LoadBytesList(const ColDescriptor &current_col, const dataeng
   // Must be single byte type for each element!
   if (current_col.type() != DataType::DE_UINT8 && current_col.type() != DataType::DE_INT8 &&
       current_col.type() != DataType::DE_STRING) {
-    std::string err_msg = "Invalid datatype for Tensor at column: " + current_col.name();
+    std::string err_msg = "Invalid data, invalid data type for Tensor at column: " + current_col.name() +
+                          ", data type should be int8, uint8 or string, but got " + current_col.type().ToString();
     RETURN_STATUS_UNEXPECTED(err_msg);
   }
 
@@ -749,7 +760,8 @@ Status TFReaderOp::LoadBytesList(const ColDescriptor &current_col, const dataeng
       int64_t new_pad_size = 1;
       for (int i = 1; i < cur_shape.Size(); ++i) {
         if (cur_shape[i] == TensorShape::kDimUnknown) {
-          std::string err_msg = "More than one unknown dimension in the shape of column: " + current_col.name();
+          std::string err_msg =
+            "Invalid data, more than one unknown dimension in the shape of column: " + current_col.name();
           RETURN_STATUS_UNEXPECTED(err_msg);
         }
         new_pad_size *= cur_shape[i];
@@ -771,7 +783,8 @@ Status TFReaderOp::LoadFloatList(const ColDescriptor &current_col, const dataeng
   // KFloatList can only map to DE types:
   // DE_FLOAT32
   if (current_col.type() != DataType::DE_FLOAT32) {
-    std::string err_msg = "Invalid datatype for Tensor at column: " + current_col.name();
+    std::string err_msg = "Invalid data, invalid data type for Tensor at column: " + current_col.name() +
+                          ", data type should be string, but got " + current_col.type().ToString();
     RETURN_STATUS_UNEXPECTED(err_msg);
   }
 
@@ -808,7 +821,9 @@ Status TFReaderOp::LoadIntListSwitch(const ColDescriptor &current_col, const dat
   } else if (current_col.type() == DataType::DE_INT8) {
     RETURN_IF_NOT_OK(LoadIntList<int8_t>(current_col, column_values_list, num_elements, tensor));
   } else {
-    std::string err_msg = "Invalid datatype for Tensor at column: " + current_col.name();
+    std::string err_msg = "Invalid data, invalid datatype for Tensor at column: " + current_col.name() +
+                          ", data type should be uint64, int64, uint32, int32, uint16, int16, uint8 or int8" +
+                          ", but got " + current_col.type().ToString();
     RETURN_STATUS_UNEXPECTED(err_msg);
   }
 
@@ -821,7 +836,8 @@ template <typename T>
 Status TFReaderOp::LoadIntList(const ColDescriptor &current_col, const dataengine::Feature &column_values_list,
                                int32_t *num_elements, std::shared_ptr<Tensor> *tensor) {
   if (!(current_col.type().IsInt())) {
-    std::string err_msg = "Invalid datatype for Tensor at column: " + current_col.name();
+    std::string err_msg = "Invalid data, invalid data type for Tensor at column: " + current_col.name() +
+                          ", data type should be int, but got " + current_col.type().ToString();
     RETURN_STATUS_UNEXPECTED(err_msg);
   }
 
@@ -863,7 +879,9 @@ Status TFReaderOp::CreateSchema(const std::string tf_file, std::vector<std::stri
   (void)reader.read(&serialized_example[0], static_cast<std::streamsize>(record_length));
 
   dataengine::Example example;
-  if (!example.ParseFromString(serialized_example)) RETURN_STATUS_UNEXPECTED("parse tf_file failed");
+  if (!example.ParseFromString(serialized_example)) {
+    RETURN_STATUS_UNEXPECTED("Invalid file, failed to parse tfrecord file: " + serialized_example);
+  }
 
   const dataengine::Features &example_features = example.features();
   const google::protobuf::Map<std::string, dataengine::Feature> &feature_map = example_features.feature();
@@ -877,7 +895,7 @@ Status TFReaderOp::CreateSchema(const std::string tf_file, std::vector<std::stri
   for (const auto &curr_col_name : columns_to_load) {
     auto it = feature_map.find(curr_col_name);
     if (it == feature_map.end()) {
-      RETURN_STATUS_UNEXPECTED("Failed to find column " + curr_col_name);
+      RETURN_STATUS_UNEXPECTED("Invalid data, failed to find column name: " + curr_col_name);
     }
     std::string column_name = it->first;
 
@@ -899,11 +917,10 @@ Status TFReaderOp::CreateSchema(const std::string tf_file, std::vector<std::stri
         break;
 
       case dataengine::Feature::KindCase::KIND_NOT_SET:
-        RETURN_STATUS_UNEXPECTED("trying to make schema, tf_file column list type enum is KIND_NOT_SET");
+        RETURN_STATUS_UNEXPECTED("Invalid data, tf_file column type must be uint8, int64 or float32.");
 
       default:
-        RETURN_STATUS_UNEXPECTED(
-          "trying to make schema, tf_file column list type enum does not match any known DE type");
+        RETURN_STATUS_UNEXPECTED("Invalid data, tf_file column type must be uint8, int64 or float32.");
     }
 
     RETURN_IF_NOT_OK(
@@ -1039,10 +1056,32 @@ Status TFReaderOp::PrepareNodePostAction() {
     // If we are in a cache path, there is no file-based sharding so the check is not correct in that
     // situation.
     if (!equal_rows_per_shard_ && dataset_files_list_.size() < static_cast<uint32_t>(num_devices_)) {
-      RETURN_STATUS_UNEXPECTED("Not enough tfrecord files provided\n");
+      RETURN_STATUS_UNEXPECTED("Invalid file, not enough tfrecord files provided.\n");
     }
   }
 
+  return Status::OK();
+}
+
+// Get Dataset size
+Status TFReaderOp::GetDatasetSize(int64_t *dataset_size) {
+  if (dataset_size_ > 0) {
+    *dataset_size = dataset_size_;
+    return Status::OK();
+  }
+  int64_t num_rows, sample_size;
+  num_rows = num_rows_;
+  if (num_rows_ <= 0) {
+    if (equal_rows_per_shard_) {
+      RETURN_IF_NOT_OK(CalculateNumRowsPerShard());
+      num_rows = num_rows_per_shard_;
+    } else {
+      RETURN_IF_NOT_OK(CountTotalRows(&num_rows, dataset_files_list_));
+    }
+  }
+  sample_size = total_rows_ != 0 ? total_rows_ : data_schema_->num_rows();
+  *dataset_size = sample_size > 0 ? std::min(num_rows, sample_size) : num_rows;
+  dataset_size_ = *dataset_size;
   return Status::OK();
 }
 }  // namespace dataset

@@ -21,17 +21,17 @@ import time
 from mindspore import log as logger
 from ..common.exceptions import PathNotExistsError
 from ..filewriter import FileWriter
-from ..shardutils import check_filename
+from ..shardutils import check_filename, ExceptionThread
 
 __all__ = ['ImageNetToMR']
 
+
 class ImageNetToMR:
     """
-    Class is for transformation from imagenet to MindRecord.
+    A class to transform from imagenet to MindRecord.
 
     Args:
-        map_file (str): the map file which indicate label.
-                  the map file content should like this:
+        map_file (str): the map file that indicates label. The map file content should be like this:
 
                   .. code-block::
 
@@ -40,12 +40,12 @@ class ImageNetToMR:
                       n02110185 2
                       n02096294 3
 
-        image_dir (str): image directory contains n02119789, n02100735, n02110185, n02096294 dir.
+        image_dir (str): image directory contains n02119789, n02100735, n02110185 and n02096294 directory.
         destination (str): the MindRecord file path to transform into.
         partition_number (int, optional): partition size (default=1).
 
     Raises:
-        ValueError: If map_file, image_dir or destination is invalid.
+        ValueError: If `map_file`, `image_dir` or `destination` is invalid.
     """
     def __init__(self, map_file, image_dir, destination, partition_number=1):
         check_filename(map_file)
@@ -117,12 +117,12 @@ class ImageNetToMR:
                 data["image"] = image_bytes
                 yield data
 
-    def transform(self):
+    def run(self):
         """
         Executes transformation from imagenet to MindRecord.
 
         Returns:
-            SUCCESS/FAILED, whether successfully written into MindRecord.
+            SUCCESS or FAILED, whether imagenet is successfully transformed to MindRecord.
         """
         t0_total = time.time()
 
@@ -169,3 +169,12 @@ class ImageNetToMR:
         logger.info("--------------------------------------------")
 
         return ret
+
+    def transform(self):
+        t = ExceptionThread(target=self.run)
+        t.daemon = True
+        t.start()
+        t.join()
+        if t.exitcode != 0:
+            raise t.exception
+        return t.res

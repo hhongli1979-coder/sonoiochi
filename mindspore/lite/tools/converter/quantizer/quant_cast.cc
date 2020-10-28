@@ -14,23 +14,25 @@
  * limitations under the License.
  */
 
-
 #include "mindspore/lite/tools/converter/quantizer/quant_cast.h"
 #include <memory>
 #include <vector>
-#include "mindspore/lite/src/ir/primitive_t_value.h"
+#include "src/ops/primitive_c.h"
 
 namespace mindspore::lite::quant {
 
 ValueNodePtr NewQuantCastValueNode(int src_type, int dst_type, const std::vector<schema::QuantParamT> &quant_params) {
   std::unique_ptr<schema::PrimitiveT> primitive = std::make_unique<schema::PrimitiveT>();
   schema::QuantDTypeCastT quant_dtype_cast;
-  quant_dtype_cast.srcT = src_type;  // kNumberTypeUInt8;
+  quant_dtype_cast.srcT = src_type;  // kNumberTypeInt8;
   quant_dtype_cast.dstT = dst_type;  // kNumberTypeFloat32;
   primitive->value.Set(quant_dtype_cast);
-  auto primTValue = std::make_shared<PrimitiveTValue>(primitive.release());
+  auto primTValue = std::make_shared<PrimitiveC>(primitive.release());
+  primTValue->SetQuantType(schema::QuantType_PostTraining);
   for (auto &quant_param : quant_params) {
-    primTValue->AddInputQuantParam(quant_param);
+    std::vector<schema::QuantParamT> quant_params_in = {quant_param};
+    primTValue->AddInputQuantParam(quant_params_in);
+    primTValue->AddOutputQuantParam(quant_params_in);
   }
   return NewValueNode(primTValue);
 }
@@ -42,17 +44,17 @@ STATUS QuantCast::Run(FuncGraphPtr graph) {
   bool first = true;
 
   for (auto &cnode : cnodes) {
-    auto primitiveT_value = GetValueNode<std::shared_ptr<PrimitiveTValue>>(cnode->input(0));
+    auto primitive_c = GetValueNode<std::shared_ptr<PrimitiveC>>(cnode->input(0));
     auto curnode_quant_type = schema::QuantType_QUANT_NONE;
-    if (primitiveT_value == nullptr) {
-      MS_LOG(WARNING) << "PrimitiveT_value is nullptr: " << cnode->fullname_with_scope();
+    if (primitive_c == nullptr) {
+      MS_LOG(WARNING) << "primitive_c is nullptr: " << cnode->fullname_with_scope();
     } else {
-      curnode_quant_type = primitiveT_value->GetQuantType();
+      curnode_quant_type = primitive_c->GetQuantType();
     }
     if (first) {
       if (curnode_quant_type == schema::QuantType_PostTraining && inputDataDType == kNumberTypeFloat32) {
         auto value_node =
-          NewQuantCastValueNode(kNumberTypeFloat32, kNumberTypeUInt8, primitiveT_value->GetInputQuantParams());
+          NewQuantCastValueNode(kNumberTypeFloat32, kNumberTypeInt8, primitive_c->GetInputQuantParams().front());
         std::vector<AnfNodePtr> op_inputs = {value_node, cnode->input(1)};
         auto quant_cast_cnode = graph->NewCNode(op_inputs);
         quant_cast_cnode->set_fullname_with_scope(cnode->fullname_with_scope() + "_quant_cast");
@@ -64,30 +66,30 @@ STATUS QuantCast::Run(FuncGraphPtr graph) {
       continue;
     }
 
-    for (int i = 1; i < cnode->inputs().size(); i++) {
+    for (size_t i = 1; i < cnode->inputs().size(); i++) {
       auto input_node = cnode->input(i);
       if (!input_node->isa<CNode>()) {
         continue;
       }
       auto input_cnode = std::dynamic_pointer_cast<CNode>(input_node);
-      auto input_cnode_primitiveT_value = GetValueNode<std::shared_ptr<PrimitiveTValue>>(input_cnode->input(0));
-      if (input_cnode_primitiveT_value == nullptr) {
+      auto input_cnode_primitive_c = GetValueNode<std::shared_ptr<PrimitiveC>>(input_cnode->input(0));
+      if (input_cnode_primitive_c == nullptr) {
         MS_LOG(DEBUG) << "input: " << i << " " << input_cnode->fullname_with_scope() << ": "
-                      << " PrimitiveTValue is null";
+                      << " PrimitiveC is null";
         continue;
       }
-      auto input_cnode_quant_type = input_cnode_primitiveT_value->GetQuantType();
+      auto input_cnode_quant_type = input_cnode_primitive_c->GetQuantType();
 
       if (curnode_quant_type != input_cnode_quant_type) {
         ValueNodePtr value_node = nullptr;
         if (curnode_quant_type == schema::QuantType_PostTraining &&
             input_cnode_quant_type == schema::QuantType_QUANT_NONE) {
-          value_node = NewQuantCastValueNode(kNumberTypeFloat32, kNumberTypeUInt8,
-                                             input_cnode_primitiveT_value->GetInputQuantParams());
+          value_node =
+            NewQuantCastValueNode(kNumberTypeFloat32, kNumberTypeInt8, primitive_c->GetInputQuantParams()[i - 1]);
         } else if (curnode_quant_type == schema::QuantType_QUANT_NONE &&
                    input_cnode_quant_type == schema::QuantType_PostTraining) {
-          value_node = NewQuantCastValueNode(kNumberTypeUInt8, kNumberTypeFloat32,
-                                             input_cnode_primitiveT_value->GetInputQuantParams());
+          value_node = NewQuantCastValueNode(kNumberTypeInt8, kNumberTypeFloat32,
+                                             input_cnode_primitive_c->GetOutputQuantParams().front());
         }
         if (value_node == nullptr) {
           MS_LOG(WARNING) << "value_node is null! "
@@ -98,7 +100,7 @@ STATUS QuantCast::Run(FuncGraphPtr graph) {
         }
         std::vector<AnfNodePtr> op_inputs = {value_node, input_cnode};
         auto quant_cast_cnode = graph->NewCNode(op_inputs);
-        quant_cast_cnode->set_fullname_with_scope(cnode->fullname_with_scope() + "_quant_cast");
+        quant_cast_cnode->set_fullname_with_scope(cnode->fullname_with_scope() + "_quant_cast_" + std::to_string(i));
         cnode->set_input(i, quant_cast_cnode);
         MS_LOG(DEBUG) << "Add quant cast. "
                       << "cur_node: " << cnode->fullname_with_scope() << " quant_type: " << curnode_quant_type

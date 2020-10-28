@@ -19,10 +19,14 @@
 #include <list>
 #include <memory>
 #include <string>
+#include <utility>
+#include <vector>
+#include <map>
 #include "backend/session/kernel_graph.h"
 #include "debug/debugger/grpc_client.h"
 #include "debug/debug_services.h"
 
+using debugger::Chunk;
 using debugger::DataType;
 using debugger::EventReply;
 using debugger::GraphProto;
@@ -90,6 +94,23 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
 
   int32_t step_num() const;
 
+  void SetStreamTaskToOpnameMap(const std::map<std::pair<uint32_t, uint32_t>, std::string> &mapping);
+
+  // check if any feature that uses the debugger backend is enabled
+  bool DebuggerBackendEnabled();
+
+  void SetTrainingDone(bool training_done);
+
+  void SendMetadata();
+
+  void LoadParametersAndConst();
+
+  void UpdateStepNum();
+
+  void ClearCurrentData();
+
+  void LoadGraphOutputs();
+
  private:
   // private constructor for singleton
   Debugger();
@@ -98,6 +119,14 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
   // instantiate class members
   // read env variable for grpc client
   void EnableDebugger();
+
+  // check if dump using debugger backend is enabled
+  bool CheckDebuggerDumpEnabled();
+
+  // check if debugger enabled
+  bool CheckDebuggerEnabled();
+
+  bool CheckDebuggerPartialMemoryEnabled();
 
   // check and save graph pointer
   void CheckGraphPtr(const KernelGraphPtr &graph_ptr);
@@ -130,11 +159,18 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
 
   // analyze tensors and check watchpoint conditions
   // return names of tensors and what condition they hit
-  std::list<WatchpointHit> CheckWatchpoints() const;
-  std::list<WatchpointHit> CheckSingleWatchpoint(std::string watchnode) const;
+  std::list<WatchpointHit> CheckWatchpoints(const std::string &watchnode = std::string());
 
-  // send watchpoints that hit and enter command wait loop
-  void SendWatchpointsAndSuspend(const std::list<WatchpointHit> &points);
+  // send watchpoints that hit
+  void SendWatchpoints(const std::list<WatchpointHit> &points);
+
+  // Find if any operation overflow happened and return their names
+  std::vector<std::string> CheckOpOverflow();
+
+  // Check if the port is valid
+  bool CheckPort(const char *port);
+
+  void LoadSingleAnfnode(const AnfNodePtr &anf_node, const size_t output_index);
 
   // class members
   std::unique_ptr<GrpcClient> grpc_client_;
@@ -147,10 +183,13 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
   std::string run_level_;
   std::string node_name_;
   std::string cur_name_;
+  bool training_done_;
   bool is_dataset_graph_;
   bool partial_memory_;
   std::mutex access_lock_;
-
+  std::map<std::pair<uint32_t, uint32_t>, std::string> stream_task_to_opname_;
+  double last_overflow_bin_;
+  std::string overflow_bin_path_;
   // singleton
   static std::mutex instance_lock_;
   static std::shared_ptr<Debugger> debugger_;
@@ -180,5 +219,6 @@ ProtoVector<TensorProto> GetTensors(const EventReply &reply);
 // get the full name of a tensor, which is the name used in TensorLoader
 std::string GetTensorFullName(const TensorProto &tensor);
 
+uint64_t BytestoInt64(const std::vector<char> &buffer);
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_DEBUG_DEBUGGER_DEBUGGER_H_

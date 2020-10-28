@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#include "mindspore/lite/tools/converter/parser/caffe/caffe_inspector.h"
-#include "utils/log_adapter.h"
+#include "tools/converter/parser/caffe/caffe_inspector.h"
+#include "src/common/log_adapter.h"
 
 namespace mindspore {
 namespace lite {
@@ -23,7 +23,7 @@ STATUS CaffeInspector::InspectModel(const caffe::NetParameter &proto) {
   net = proto;
 
   if (proto.layer_size() == 0) {
-    // MS_LOGE("net layer num is zero, prototxt file may be invalid.");
+    MS_LOG(ERROR) << "net layer num is zero, prototxt file may be invalid.";
     return RET_ERROR;
   }
 
@@ -32,11 +32,13 @@ STATUS CaffeInspector::InspectModel(const caffe::NetParameter &proto) {
   SetTopsAndBottoms();
 
   FindInputAndOutput();
+
+  return RET_OK;
 }
 
 STATUS CaffeInspector::ParseInput() {
   if (net.input_size() > 0) {
-    // MS_LOGI("This net exist input.");
+    MS_LOG(INFO) << "This net exist input.";
     for (int i = 0; i < net.input_size(); i++) {
       graphInput.insert(net.input(i));
     }
@@ -55,6 +57,7 @@ STATUS CaffeInspector::FindInputAndOutput() {
       graphOutput.insert(iter);
     }
   }
+  return RET_OK;
 }
 
 STATUS CaffeInspector::SetTopsAndBottoms() {
@@ -73,7 +76,7 @@ STATUS CaffeInspector::SetTopsAndBottoms() {
       layerBottoms.insert(layer.bottom(j));
     }
   }
+  return RET_OK;
 }
 }  // namespace lite
 }  // namespace mindspore
-

@@ -19,7 +19,6 @@ from mindspore.ops import functional as F
 from mindspore._extends import cell_attr_register
 from mindspore import Tensor, Parameter
 from mindspore.common.initializer import initializer
-from mindspore._checkparam import check_int_positive, check_bool
 from mindspore.nn.layer.activation import get_activation
 
 
@@ -72,9 +71,9 @@ class GNNFeatureTransform(nn.Cell):
                  bias_init='zeros',
                  has_bias=True):
         super(GNNFeatureTransform, self).__init__()
-        self.in_channels = check_int_positive(in_channels)
-        self.out_channels = check_int_positive(out_channels)
-        self.has_bias = check_bool(has_bias)
+        self.in_channels = in_channels
+        self.out_channels = out_channels
+        self.has_bias = has_bias
 
         if isinstance(weight_init, Tensor):
             if weight_init.dim() != 2 or weight_init.shape[0] != out_channels or \
@@ -103,12 +102,10 @@ class GNNFeatureTransform(nn.Cell):
         return output
 
     def extend_repr(self):
-        str_info = 'in_channels={}, out_channels={}, weight={}, has_bias={}' \
-                .format(self.in_channels, self.out_channels, self.weight, self.has_bias)
+        s = 'in_channels={}, out_channels={}'.format(self.in_channels, self.out_channels)
         if self.has_bias:
-            str_info = str_info + ', bias={}'.format(self.bias)
-
-        return str_info
+            s += ', has_bias={}'.format(self.has_bias)
+        return s
 
 
 class _BaseAggregator(nn.Cell):
@@ -259,8 +256,8 @@ class AttentionHead(nn.Cell):
                  coef_activation=nn.LeakyReLU(),
                  activation=nn.ELU()):
         super(AttentionHead, self).__init__()
-        self.in_channel = check_int_positive(in_channel)
-        self.out_channel = check_int_positive(out_channel)
+        self.in_channel = in_channel
+        self.out_channel = out_channel
         self.in_drop_ratio = in_drop_ratio
         self.in_drop = nn.Dropout(keep_prob=1 - in_drop_ratio)
         self.in_drop_2 = nn.Dropout(keep_prob=1 - in_drop_ratio)
@@ -284,7 +281,7 @@ class AttentionHead(nn.Cell):
         self.matmul = P.MatMul()
         self.bias_add = P.BiasAdd()
         self.bias = Parameter(initializer('zeros', self.out_channel), name='bias')
-        self.residual = check_bool(residual)
+        self.residual = residual
         if self.residual:
             if in_channel != out_channel:
                 self.residual_transform_flag = True
@@ -297,6 +294,9 @@ class AttentionHead(nn.Cell):
         self.activation = activation
 
     def construct(self, input_feature, bias_mat, training=True):
+        """
+        Attention Head for Graph Attention Networks.
+        """
         if training is True:
             input_feature = self.in_drop(input_feature)
 
@@ -433,8 +433,6 @@ class GAT(nn.Cell):
     """
 
     def __init__(self,
-                 features,
-                 biases,
                  ftr_dims,
                  num_class,
                  num_nodes,
@@ -445,17 +443,15 @@ class GAT(nn.Cell):
                  activation=nn.ELU(),
                  residual=False):
         super(GAT, self).__init__()
-        self.features = Tensor(features)
-        self.biases = Tensor(biases)
-        self.ftr_dims = check_int_positive(ftr_dims)
-        self.num_class = check_int_positive(num_class)
-        self.num_nodes = check_int_positive(num_nodes)
+        self.ftr_dims = ftr_dims
+        self.num_class = num_class
+        self.num_nodes = num_nodes
         self.hidden_units = hidden_units
         self.num_heads = num_heads
         self.attn_drop = attn_drop
         self.ftr_drop = ftr_drop
         self.activation = activation
-        self.residual = check_bool(residual)
+        self.residual = residual
         self.layers = []
         # first layer
         self.layers.append(AttentionAggregator(
@@ -488,9 +484,9 @@ class GAT(nn.Cell):
             output_transform='sum'))
         self.layers = nn.layer.CellList(self.layers)
 
-    def construct(self, training=True):
-        input_data = self.features
-        bias_mat = self.biases
+    def construct(self, feature, biases, training=True):
+        input_data = feature
+        bias_mat = biases
         for cell in self.layers:
             input_data = cell(input_data, bias_mat, training)
         return input_data/self.num_heads[-1]

@@ -30,7 +30,7 @@ int PowerCPUKernel::Init() { return RET_OK; }
 
 int PowerCPUKernel::ReSize() { return RET_OK; }
 
-int PowerImpl(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+int PowerImpl(void *cdata, int task_id) {
   auto kernel = reinterpret_cast<PowerCPUKernel *>(cdata);
   auto ret = kernel->RunImpl(task_id);
   if (ret != RET_OK) {
@@ -41,7 +41,7 @@ int PowerImpl(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
 }
 
 int PowerCPUKernel::Run() {
-  int ret = LiteBackendParallelLaunch(PowerImpl, this, thread_count_);
+  auto ret = ParallelLaunch(this->context_->thread_pool_, PowerImpl, this, thread_count_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "PowerCPUKernel error: " << ret;
     return RET_ERROR;
@@ -50,16 +50,20 @@ int PowerCPUKernel::Run() {
 }
 
 int PowerCPUKernel::RunImpl(int task_id) {
-  auto x_addr = reinterpret_cast<float *>(inputs_[0]->Data());
-  auto exp_addr = reinterpret_cast<float *>(inputs_[1]->Data());
-  auto output_addr = reinterpret_cast<float *>(outputs_[0]->Data());
-  auto size = inputs_[0]->ElementsNum();
+  auto x_addr = reinterpret_cast<float *>(in_tensors_[0]->MutableData());
+  auto output_addr = reinterpret_cast<float *>(out_tensors_[0]->MutableData());
+  auto size = in_tensors_[0]->ElementsNum();
   int stride = UP_DIV(size, thread_count_);
   int len = MSMIN(stride, size - stride * task_id);
-  bool broadcast = (inputs_[1]->ElementsNum() == 1) ? true : false;
-  float *cur_exp;
+  float *exp_addr = nullptr;
+  bool broadcast = true;
+  if (in_tensors_.size() == 2) {
+    exp_addr = reinterpret_cast<float *>(in_tensors_[1]->MutableData());
+    broadcast = in_tensors_[0]->shape() == in_tensors_[1]->shape() ? false : true;
+  }
+  float *cur_exp = nullptr;
   if (broadcast) {
-    cur_exp = exp_addr;
+    cur_exp = in_tensors_.size() == 2 ? exp_addr : &power_;
   } else {
     cur_exp = exp_addr + stride * task_id;
   }
@@ -67,27 +71,4 @@ int PowerCPUKernel::RunImpl(int task_id) {
   return RET_OK;
 }
 
-kernel::LiteKernel *CpuPowerFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                              const std::vector<lite::tensor::Tensor *> &outputs,
-                                              OpParameter *opParameter, const lite::Context *ctx,
-                                              const kernel::KernelKey &desc) {
-  MS_ASSERT(opParameter != nullptr);
-  MS_ASSERT(desc.type == schema::PrimitiveType_Power);
-  auto *kernel =
-    new (std::nothrow) PowerCPUKernel(opParameter, inputs, outputs, ctx);
-  if (kernel == nullptr) {
-    MS_LOG(ERROR) << "new PowerCPUKernel fail!";
-    return nullptr;
-  }
-  auto ret = kernel->Init();
-  if (ret != RET_OK) {
-    delete kernel;
-    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
-                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
-    return nullptr;
-  }
-  return kernel;
-}
-
-REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Power, CpuPowerFp32KernelCreator)
 }  // namespace mindspore::kernel

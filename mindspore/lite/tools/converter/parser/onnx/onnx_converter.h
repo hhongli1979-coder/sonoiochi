@@ -14,13 +14,13 @@
  * limitations under the License.
  */
 
-#ifndef MS_ONNX_CONVERTER_H
-#define MS_ONNX_CONVERTER_H
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_ONNX_CONVERTER_H
+#define MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_ONNX_CONVERTER_H
+
 #include <string>
 #include <memory>
-#include "mindspore/lite/tools/converter/converter.h"
-#include "mindspore/lite/tools/converter/parser/onnx/onnx_model_parser.h"
-#include "mindspore/lite/tools/converter/graphdef_transform.h"
+#include "tools/converter/converter.h"
+#include "tools/converter/graphdef_transform.h"
 
 namespace mindspore {
 namespace lite {
@@ -28,10 +28,9 @@ class OnnxConverter : public Converter {
  public:
   OnnxConverter();
 
-  ~OnnxConverter() override = default;
+  ~OnnxConverter() = default;
 };
 }  // namespace lite
 }  // namespace mindspore
 
-#endif  // MS_ONNX_CONVERTER_H
-
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_ONNX_CONVERTER_H

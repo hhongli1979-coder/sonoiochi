@@ -28,26 +28,11 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_BiasAdd;
 
 namespace mindspore::kernel {
-int BiasCPUKernel::ReSize() { return RET_OK; }
-
-int BiasCPUKernel::Run() {
-  auto in = reinterpret_cast<float *>(inputs_.at(0)->Data());
-  auto bias = reinterpret_cast<float *>(inputs_.at(1)->Data());
-  auto out = reinterpret_cast<float *>(outputs_.at(0)->Data());
-  size_t data_size = inputs_.at(0)->ElementsNum();
-  auto tile_in = new float[data_size];
-  auto tile_bias = new float[data_size];
-  BroadcastAdd(in, bias, tile_in, tile_bias, out, data_size, bias_param_);
-  delete[] tile_in;
-  delete[] tile_bias;
-  return RET_OK;
-}
-
-int BiasCPUKernel::Init() {
-  auto dims = inputs_[0]->shape();
+int BiasCPUKernel::ReSize() {
+  auto dims = in_tensors_[0]->shape();
   MS_ASSERT(dims.size() <= 5);
   bias_param_->ndim_ = dims.size();
-  for (int i = 0; i < bias_param_->ndim_; i++) {
+  for (size_t i = 0; i < bias_param_->ndim_; i++) {
     bias_param_->in_shape0_[i] = dims[i];
     bias_param_->in_shape1_[i] = 1;
     bias_param_->out_shape_[i] = dims[i];
@@ -56,14 +41,44 @@ int BiasCPUKernel::Init() {
   return RET_OK;
 }
 
-kernel::LiteKernel *CpuBiasFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                             const std::vector<lite::tensor::Tensor *> &outputs, OpParameter *parameter,
-                                             const lite::Context *ctx, const kernel::KernelKey &desc) {
+int BiasCPUKernel::Run() {
+  auto in = reinterpret_cast<float *>(in_tensors_.at(0)->MutableData());
+  auto bias = reinterpret_cast<float *>(in_tensors_.at(1)->MutableData());
+  auto out = reinterpret_cast<float *>(out_tensors_.at(0)->MutableData());
+  size_t data_size = in_tensors_.at(0)->ElementsNum();
+  MS_ASSERT(context_->allocator != nullptr);
+  float *tile_in = reinterpret_cast<float *>(context_->allocator->Malloc(data_size * sizeof(float)));
+  float *tile_bias = reinterpret_cast<float *>(context_->allocator->Malloc(data_size * sizeof(float)));
+  if (tile_in == nullptr || tile_bias == nullptr) {
+    MS_LOG(ERROR) << "Memory allocation failed";
+    context_->allocator->Free(tile_in);
+    context_->allocator->Free(tile_bias);
+    return RET_ERROR;
+  }
+  BroadcastAdd(in, bias, tile_in, tile_bias, out, data_size, bias_param_);
+  context_->allocator->Free(tile_in);
+  context_->allocator->Free(tile_bias);
+  return RET_OK;
+}
+
+int BiasCPUKernel::Init() {
+  if (!InferShapeDone()) {
+    return RET_OK;
+  }
+
+  return ReSize();
+}
+
+kernel::LiteKernel *CpuBiasFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                             const std::vector<lite::Tensor *> &outputs, OpParameter *parameter,
+                                             const lite::InnerContext *ctx, const kernel::KernelKey &desc,
+                                             const mindspore::lite::PrimitiveC *primitive) {
   MS_ASSERT(parameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_BiasAdd);
-  auto kernel = new (std::nothrow) BiasCPUKernel(parameter, inputs, outputs);
+  auto kernel = new (std::nothrow) BiasCPUKernel(parameter, inputs, outputs, ctx, primitive);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "Create kernel failed, name: " << parameter->name_;
+    free(parameter);
     return nullptr;
   }
 

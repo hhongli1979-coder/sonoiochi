@@ -20,9 +20,10 @@
 #ifdef ENABLE_FP16
 #include <arm_neon.h>
 #endif
-#include "src/runtime/kernel/arm/nnacl/pack.h"
-#include "ir/dtype/type_id.h"
+#include "nnacl/pack.h"
+
 #include "schema/ops_generated.h"
+#include "src/tensor.h"
 
 namespace mindspore::kernel {
 typedef void (*LayoutConvertor)(const void *src, void *dst, int batch, int plane, int channel);
@@ -38,4 +39,3 @@ LayoutConvertor LayoutTransform(TypeId data_type, schema::Format src_format, sch
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_BASE_LAYOUT_TRANSFORM_H_
-

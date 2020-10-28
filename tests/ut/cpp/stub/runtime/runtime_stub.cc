@@ -21,6 +21,7 @@
 #include "runtime/mem.h"
 #include "runtime/rt_model.h"
 #include "runtime/stream.h"
+#include "toolchain/adx_datadump_server.h"
 
 rtError_t rtEventSynchronize(rtEvent_t event) { return RT_ERROR_NONE; }
 
@@ -52,6 +53,10 @@ rtError_t rtFunctionRegister(void *binHandle, const void *stubFunc, const char *
                              uint32_t funcMode) {
   return RT_ERROR_NONE;
 }
+
+RTS_API rtError_t rtSetSocVersion(const char *version) { return RT_ERROR_NONE; }
+
+rtError_t rtGetSocVersion(char *version, const uint32_t maxLen) { return RT_ERROR_NONE; }
 
 rtError_t rtKernelLaunch(const void *stubFunc, uint32_t blockDim, void *args, uint32_t argsSize, rtSmDesc_t *smDesc,
                          rtStream_t stream) {
@@ -134,6 +139,10 @@ rtError_t rtGetFunctionByName(const char *stubName, void **stubFunc) { return RT
 
 rtError_t rtSetTaskGenCallback(rtTaskGenCallback callback) { return RT_ERROR_NONE; }
 
-rtError_t rtProfilerStart(void) { return RT_ERROR_NONE; }
+RTS_API rtError_t rtProfilerStart(uint64_t profConfig, int32_t numsDev, uint32_t* deviceList) { return RT_ERROR_NONE; }
 
-rtError_t rtProfilerStop(void) { return RT_ERROR_NONE; }
+RTS_API rtError_t rtProfilerStop(uint64_t profConfig, int32_t numsDev, uint32_t* deviceList) { return RT_ERROR_NONE; }
+
+int AdxDataDumpServerInit() { return 0; }
+
+int AdxDataDumpServerUnInit() { return 0; }

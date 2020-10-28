@@ -28,28 +28,29 @@ int UniqueCPUKernel::Init() { return RET_OK; }
 int UniqueCPUKernel::ReSize() { return RET_OK; }
 
 int UniqueCPUKernel::Run() {
-  auto input = reinterpret_cast<float *>(inputs_.at(0)->Data());
-  auto output0 = reinterpret_cast<float *>(outputs_.at(0)->Data());
-  auto output1 = reinterpret_cast<int *>(outputs_.at(1)->Data());
+  auto input = reinterpret_cast<float *>(in_tensors_.at(0)->MutableData());
+  auto output0 = reinterpret_cast<float *>(out_tensors_.at(0)->MutableData());
+  auto output1 = reinterpret_cast<int *>(out_tensors_.at(1)->MutableData());
 
   int output0_len = 0;
-  Unique(input, inputs_.at(0)->ElementsNum(), output0, &output0_len, output1);
+  Unique(input, in_tensors_.at(0)->ElementsNum(), output0, &output0_len, output1);
 
-  std::vector<int> out_shape = outputs_.at(0)->shape();
+  std::vector<int> out_shape = out_tensors_.at(0)->shape();
   out_shape[out_shape.size() - 1] = output0_len;
-  outputs_.at(0)->set_shape(out_shape);
+  out_tensors_.at(0)->set_shape(out_shape);
   return RET_OK;
 }
 
-kernel::LiteKernel *CpuUniqueFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                               const std::vector<lite::tensor::Tensor *> &outputs,
-                                               OpParameter *parameter, const lite::Context *ctx,
-                                               const KernelKey &desc) {
+kernel::LiteKernel *CpuUniqueFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                               const std::vector<lite::Tensor *> &outputs, OpParameter *parameter,
+                                               const lite::InnerContext *ctx, const KernelKey &desc,
+                                               const mindspore::lite::PrimitiveC *primitive) {
   MS_ASSERT(parameter);
   MS_ASSERT(desc.type == PrimitiveType_Unique);
-  auto *kernel = new (std::nothrow) UniqueCPUKernel(parameter, inputs, outputs);
+  auto *kernel = new (std::nothrow) UniqueCPUKernel(parameter, inputs, outputs, ctx, primitive);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "Create kernel failed, name: " << parameter->name_;
+    free(parameter);
     return nullptr;
   }
   auto ret = kernel->Init();
@@ -64,4 +65,3 @@ kernel::LiteKernel *CpuUniqueFp32KernelCreator(const std::vector<lite::tensor::T
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Unique, CpuUniqueFp32KernelCreator)
 }  // namespace mindspore::kernel
-

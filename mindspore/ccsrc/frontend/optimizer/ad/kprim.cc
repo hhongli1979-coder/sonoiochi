@@ -20,14 +20,13 @@
 #include <string>
 #include <utility>
 #include "ir/anf.h"
-#include "utils/primitive_py.h"
+#include "pybind_api/ir/primitive_py.h"
 #include "ir/meta_func_graph.h"
 #include "ir/func_graph_cloner.h"
 #include "ir/manager.h"
 #include "pipeline/jit/resource.h"
 #include "pipeline/jit/parse/parse.h"
 #include "frontend/optimizer/ad/dfunctor.h"
-#include "frontend/optimizer/opt.h"
 #include "frontend/operator/ops.h"
 #include "frontend/operator/composite/composite.h"
 #include "utils/symbolic.h"
@@ -35,8 +34,6 @@
 #include "utils/ms_context.h"
 #include "utils/info.h"
 #include "debug/trace.h"
-
-#include "./common.h"
 
 namespace mindspore {
 namespace ad {
@@ -52,8 +49,16 @@ FuncGraphPtr KPrim::GetBprop(const PrimitivePtr &prim) {
   auto scope = std::make_shared<Scope>(gradients_scope + ScopeManager::GetInstance().GetCurrentScope()->name() +
                                        grad_op_child_scope_prefix + prim->name());
   ScopeGuard scope_guard(scope);
-  py::function fn = prim->is_base() ? GetBpropFunction(prim->name()) : prim->cast<PrimitivePyPtr>()->GetBpropFunction();
-  if (fn == nullptr || py::isinstance<py::none>(fn)) {
+  py::function fn;
+  if (prim->is_base()) {
+    fn = GetBpropFunction(prim->name());
+  } else {
+    fn = prim->cast<PrimitivePyPtr>()->GetBpropFunction();
+    if (py::isinstance<py::none>(fn)) {
+      fn = GetBpropFunction(prim->name());
+    }
+  }
+  if (!fn || py::isinstance<py::none>(fn)) {
     MS_LOG(DEBUG) << "Fail to find bprop function for " << prim->name() << ".";
     return nullptr;
   }
@@ -115,6 +120,9 @@ FuncGraphPtr KPrim::KPrimitive(const ValueNodePtr &value_node, const pipeline::R
 
   FuncGraphPtr bprop_fg = nullptr;
   if (prim->Hash() == prim::kPrimHookBackward->Hash() && prim->name() == prim::kPrimHookBackward->name()) {
+    if (MsContext::GetInstance()->get_param<int>(MsCtxParam::MS_CTX_EXECUTION_MODE) == kGraphMode) {
+      MS_LOG(EXCEPTION) << "HookBackward is not supported in graph mode.";
+    }
     bprop_fg = BpropCut(value_node, resources);
   } else {
     auto iter = bprop_registry_.find(prim);
@@ -185,7 +193,7 @@ void KPrim::TransformArgs(const FuncGraphManagerPtr &mng, const FuncGraphPtr &bp
 void KPrim::CheckBprop(const FuncGraphPtr &bprop_fg, const string &prim_to_check) {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  bool check_bprop_flag = context->check_bprop_flag();
+  bool check_bprop_flag = context->get_param<bool>(MS_CTX_CHECK_BPROP_FLAG);
   // Skip checking if check_bprop not set
   if (!check_bprop_flag) {
     return;

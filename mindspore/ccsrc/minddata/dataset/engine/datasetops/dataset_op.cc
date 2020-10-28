@@ -30,8 +30,12 @@
 #include "minddata/dataset/engine/data_buffer.h"
 #include "minddata/dataset/engine/db_connector.h"
 #include "minddata/dataset/engine/opt/pass.h"
+#ifndef ENABLE_ANDROID
 #include "utils/system/crc32c.h"
 #include "utils/log_adapter.h"
+#else
+#include "mindspore/lite/src/common/log_adapter.h"
+#endif
 
 namespace mindspore {
 namespace dataset {
@@ -46,7 +50,8 @@ DatasetOp::DatasetOp(int32_t op_connector_size, std::shared_ptr<Sampler> sampler
       op_num_repeats_per_epoch_(kInfiniteRepeat),
       op_current_repeats_(0),
       op_current_epochs_(0),
-      out_connector_(nullptr) {
+      out_connector_(nullptr),
+      dataset_size_(-1) {
   // The operator starts out with an invalid operator id.  The only way to
   // get it out of invalid state is to assign the operator to an execution tree.
 }
@@ -243,6 +248,7 @@ void DatasetOp::Print(std::ostream &out, bool show_all) const {
     out << "\nConnector queue size   : " << oc_queue_size_ << "\nTotal repeats : " << op_total_repeats_
         << "\nNumber repeats per epoch : " << op_num_repeats_per_epoch_;
     if (sampler_) {
+      out << "\nSampler:\n";
       sampler_->Print(out, show_all);
     }
   }
@@ -262,7 +268,8 @@ Status DatasetOp::GetNextInput(std::unique_ptr<DataBuffer> *p_buffer, int32_t wo
   if (child_.size() == 0) {
     return this->GetNextBuffer(p_buffer, worker_id);
   }
-  CHECK_FAIL_RETURN_UNEXPECTED(child_index < child_.size(), "Child index too big : " + std::to_string(child_index));
+  CHECK_FAIL_RETURN_UNEXPECTED(child_index < child_.size(),
+                               "Invalid data, child index too big : " + std::to_string(child_index));
   std::shared_ptr<DatasetOp> child = child_[child_index];
   std::unique_ptr<DataBuffer> buf;
   RETURN_IF_NOT_OK(child->GetNextBuffer(&buf, worker_id));
@@ -282,6 +289,17 @@ Status DatasetOp::GetNextInput(std::unique_ptr<DataBuffer> *p_buffer, int32_t wo
   }
   *p_buffer = std::move(buf);
   return Status::OK();
+}
+
+// Gets the dataset size
+Status DatasetOp::GetDatasetSize(int64_t *dataset_size) {
+  if (dataset_size_ > 0) {
+    *dataset_size = dataset_size_;
+    return Status::OK();
+  }
+  CHECK_FAIL_RETURN_UNEXPECTED(child_.size() == 1, "Can't get the dataset size for the current tree.");
+
+  return child_[0]->GetDatasetSize(dataset_size);
 }
 
 // Performs handling for when an eoe message is received.
@@ -383,6 +401,7 @@ Status DatasetOp::FetchRemoveSampler(std::shared_ptr<Sampler> *sampler) {
   return Status::OK();
 }
 
+#ifndef ENABLE_ANDROID
 uint32_t DatasetOp::GenerateCRC(const std::shared_ptr<DatasetOp> &op) {
   std::stringstream ss;
   op->tree_->Print(ss, op);
@@ -390,7 +409,15 @@ uint32_t DatasetOp::GenerateCRC(const std::shared_ptr<DatasetOp> &op) {
 
   // Filter out the Num workers field when generating the check sum
   ss_str = std::regex_replace(ss_str, std::regex("Num workers.*\n"), "");
-  ss_str = std::regex_replace(ss_str, std::regex("\\[workers.*\\]"), "");
+  ss_str = std::regex_replace(ss_str, std::regex("\\[workers.*?\\]"), "");
+  ss_str = std::regex_replace(ss_str, std::regex("Connector queue size.*\n"), "");
+
+  // Filter out tcp/ip information
+  ss_str = std::regex_replace(ss_str, std::regex("Hostname.*\n"), "");
+  ss_str = std::regex_replace(ss_str, std::regex("Port.*\n"), "");
+  ss_str = std::regex_replace(ss_str, std::regex("Number of rpc workers.*\n"), "");
+  ss_str = std::regex_replace(ss_str, std::regex("Prefetch size.*\n"), "");
+  ss_str = std::regex_replace(ss_str, std::regex("Local client support.*\n"), "");
 
   // Filter out Number of rows when generating the check sum
   ss_str = std::regex_replace(ss_str, std::regex("Number of rows.*\n"), "");
@@ -402,6 +429,15 @@ uint32_t DatasetOp::GenerateCRC(const std::shared_ptr<DatasetOp> &op) {
   ss_str = std::regex_replace(ss_str, std::regex("Device id.*\n"), "");
   ss_str = std::regex_replace(ss_str, std::regex("device_id.*\n"), "");
 
+  // Filter out the operator id field
+  ss_str = std::regex_replace(ss_str, std::regex("Parent.*\n"), "");
+  ss_str = std::regex_replace(ss_str, std::regex("Child.*\n"), "");
+  ss_str = std::regex_replace(ss_str, std::regex(R"(\(\s*\d+?\))"), "");
+
+  // Filter out the total repeats and number repeats per epoch field
+  ss_str = std::regex_replace(ss_str, std::regex("Total repeats.*\n"), "");
+  ss_str = std::regex_replace(ss_str, std::regex("Number repeats per epoch.*\n"), "");
+
   // The Cache crc and Server cache id field is different when creating new cache_client and re-using the same
   // cache_client later. So we filter out these two fields to allow cache sharing.
   ss_str = std::regex_replace(ss_str, std::regex("Cache crc.*\n"), "");
@@ -412,10 +448,24 @@ uint32_t DatasetOp::GenerateCRC(const std::shared_ptr<DatasetOp> &op) {
   uint32_t cache_crc = system::Crc32c::GetMaskCrc32cValue(ss_str.c_str(), ss_str.length());
   return cache_crc;
 }
+#endif
 
 void DatasetOp::UpdateRepeatAndEpochCounter() {
   op_current_repeats_++;
   if (op_current_repeats_ % op_num_repeats_per_epoch_ == 0) op_current_epochs_++;
+  MS_LOG(DEBUG) << Name() << " current repeats: " << op_current_repeats_ << ", current epochs: " << op_current_epochs_;
+}
+int64_t DatasetOp::GetTreeBatchSize() {
+  if (!child_.empty()) {
+    return child_[0]->GetTreeBatchSize();
+  }
+  return 1;
+}
+int64_t DatasetOp::GetTreeRepeatCount() {
+  if (!child_.empty()) {
+    return child_[0]->GetTreeRepeatCount();
+  }
+  return 1;
 }
 }  // namespace dataset
 }  // namespace mindspore

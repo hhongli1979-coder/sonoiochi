@@ -14,14 +14,16 @@
  * limitations under the License.
  */
 
-#include "src/ops/ops.h"
+#include "src/ops/arithmetic.h"
 #include "include/errorcode.h"
-#include "utils/log_adapter.h"
-#include "src/ir/tensor.h"
+#include "src/common/log_adapter.h"
+#include "src/tensor.h"
 
-namespace mindspore::lite {
-int Arithmetic::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) {
-  MS_ASSERT(this->primitive != nullptr);
+namespace mindspore {
+namespace lite {
+
+int Arithmetic::InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Tensor *> outputs_) {
+  MS_ASSERT(this->primitive_ != nullptr);
   if (inputs_.size() != kDoubleNum) {
     MS_LOG(ERROR) << "The number of input must be " << kDoubleNum;
     return RET_INPUT_TENSOR_ERROR;
@@ -40,16 +42,26 @@ int Arithmetic::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<te
   auto input_shape0 = input0->shape();
   auto input_shape1 = input1->shape();
   auto format = input0->GetFormat();
-  in_shape0_.resize(5);
-  in_shape1_.resize(5);
-  out_shape_.resize(5);
+  output->SetFormat(format);
+  output->set_data_type(input0->data_type());
+  if (!GetInferFlag()) {
+    return RET_OK;
+  }
+  if (input_shape0.size() > 10 || input_shape1.size() > 10) {
+    int wrong_dim = input_shape0.size() > input_shape1.size() ? input_shape0.size() : input_shape1.size();
+    MS_LOG(ERROR) << "Not support input dim: " << wrong_dim << ", The input dim must be less than 10";
+    return RET_ERROR;
+  }
+  in_shape0_.resize(10);
+  in_shape1_.resize(10);
+  out_shape_.resize(10);
 
   ndim_ = input_shape0.size();
   if (input_shape0.size() < input_shape1.size()) {
     ndim_ = input_shape1.size();
     auto fill_dim_num = input_shape1.size() - input_shape0.size();
     int j = 0;
-    for (int i = 0; i < input_shape1.size(); i++) {
+    for (size_t i = 0; i < input_shape1.size(); i++) {
       if (i < fill_dim_num) {
         in_shape0_[i] = 1;
       } else {
@@ -62,7 +74,7 @@ int Arithmetic::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<te
     ndim_ = input_shape0.size();
     auto fill_dim_num = input_shape0.size() - input_shape1.size();
     int j = 0;
-    for (int i = 0; i < input_shape0.size(); i++) {
+    for (size_t i = 0; i < input_shape0.size(); i++) {
       if (i < fill_dim_num) {
         in_shape1_[i] = 1;
       } else {
@@ -71,14 +83,14 @@ int Arithmetic::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<te
       in_shape0_[i] = input_shape0[i];
     }
   } else {
-    for (int i = 0; i < input_shape0.size(); i++) {
+    for (size_t i = 0; i < input_shape0.size(); i++) {
       in_shape1_[i] = input_shape1[i];
       in_shape0_[i] = input_shape0[i];
     }
   }
 
   std::vector<int> output_shape;
-  for (size_t i = 0; i < ndim_; i++) {
+  for (int i = 0; i < ndim_; i++) {
     if (in_shape0_[i] != in_shape1_[i]) {
       if (in_shape0_[i] == 1) {
         out_shape_[i] = in_shape1_[i];
@@ -94,10 +106,9 @@ int Arithmetic::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<te
     }
     output_shape.push_back(out_shape_[i]);
   }
-  output->SetFormat(format);
+
   output->set_shape(output_shape);
-  output->set_data_type(input0->data_type());
   return RET_OK;
 }
-}  // namespace mindspore::lite
-
+}  // namespace lite
+}  // namespace mindspore

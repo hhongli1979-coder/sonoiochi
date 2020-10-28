@@ -14,47 +14,71 @@
  * limitations under the License.
  */
 
+#include "tools/converter/parser/tflite/tflite_reshape_parser.h"
 #include <vector>
 #include <memory>
-#include "tools/converter/parser/tflite/tflite_reshape_parser.h"
+#include <map>
 
 namespace mindspore {
 namespace lite {
-STATUS TfliteReshapeParser::Parse(const std::unique_ptr<tflite::OperatorT> &tfliteOp,
-                                  const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,
-                                  const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
-                                  const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet,
-                                  schema::CNodeT *op,
-                                  TensorCache *tensor_cache, bool quantizedModel) {
+STATUS TfliteReshapeParser::Parse(TfliteTensorsInfo *tensors_info, const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                  const std::unique_ptr<tflite::ModelT> &tflite_model,
+                                  const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph, schema::CNodeT *op) {
   MS_LOG(DEBUG) << "parse TfliteReshapeParser";
-  std::unique_ptr<schema::ReshapeT> attr(new schema::ReshapeT());
+  if (op == nullptr) {
+    MS_LOG(ERROR) << "op is null";
+    return RET_NULL_PTR;
+  }
+  op->primitive = std::make_unique<schema::PrimitiveT>();
+  if (op->primitive == nullptr) {
+    MS_LOG(ERROR) << "op->primitive is null";
+    return RET_NULL_PTR;
+  }
 
-  const auto &tfliteAttr = tfliteOp->builtin_options.AsReshapeOptions();
+  std::unique_ptr<schema::ReshapeT> attr = std::make_unique<schema::ReshapeT>();
+  if (attr == nullptr) {
+    MS_LOG(ERROR) << "new op failed";
+    return RET_NULL_PTR;
+  }
+
+  const auto &tfliteAttr = tflite_op->builtin_options.AsReshapeOptions();
   if (tfliteAttr == nullptr) {
-    if (tfliteOp->inputs.size() < 2) {
-      MS_LOG(ERROR) << "expected two input tensors, but got: " << tfliteOp->inputs.size();
+    if (tflite_op->inputs.size() < 2) {
+      MS_LOG(ERROR) << "expected two input tensors, but got: " << tflite_op->inputs.size();
       return RET_ERROR;
     }
-    auto shape_tensor_index = tfliteOp->inputs[1];
-    const auto & shape_tensor = tfliteTensors[shape_tensor_index];
-    std::vector<tflite::TensorT *> shape_tensors{shape_tensor.get()};
-    if (RET_OK != ParseWeight(shape_tensors, tfliteModelBuffer, tensor_cache, schema::Format_KHWC)) {
-      MS_LOG(ERROR) << "parse shape tensor error";
-      return RET_ERROR;
+    auto shape_tensor_index = tflite_op->inputs[1];
+    const auto &shape_tensor = tflite_subgraph->tensors[shape_tensor_index];
+    if (shape_tensor == nullptr) {
+      MS_LOG(ERROR) << "shape_tensor is null";
+      return RET_NULL_PTR;
+    }
+    auto &buf_data = tflite_model->buffers[shape_tensor->buffer];
+    if (buf_data == nullptr) {
+      MS_LOG(ERROR) << "buf_data is null";
+      return RET_NULL_PTR;
+    }
+    if (!buf_data->data.empty()) {
+      if (GetTfliteData(tflite_op->inputs[1], tflite_subgraph->tensors, tflite_model->buffers, attr->shape)) {
+        MS_LOG(ERROR) << "get reshape -> shape failed";
+        return RET_ERROR;
+      }
     }
   } else {
-    attr->format = schema::Format_NHWC;
+    attr->format = schema::Format::Format_NHWC;
     attr->shape.resize(tfliteAttr->new_shape.size());
     for (size_t i = 0; i < tfliteAttr->new_shape.size(); ++i) {
       attr->shape[i] = tfliteAttr->new_shape[i];
     }
   }
 
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_Reshape;
-    op->primitive->value.value = attr.release();
+  op->primitive->value.type = schema::PrimitiveType_Reshape;
+  op->primitive->value.value = attr.release();
+
+  for (size_t i = 0; i < tflite_op->inputs.size(); i++) {
+    AddOpInput(op, tensors_info, tflite_op->inputs[i], tflite_subgraph->tensors.size(), schema::Format::Format_NHWC);
   }
+  AddOpOutput(op, tensors_info, tflite_op->outputs[0], tflite_subgraph->tensors.size(), schema::Format::Format_NHWC);
   return RET_OK;
 }
 

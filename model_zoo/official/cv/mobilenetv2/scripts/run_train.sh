@@ -31,19 +31,32 @@ run_ascend()
     BASEPATH=$(cd "`dirname $0`" || exit; pwd)
     export PYTHONPATH=${BASEPATH}:$PYTHONPATH
     export RANK_TABLE_FILE=$4
+    export RANK_SIZE=$2
     if [ -d "../train" ];
     then
         rm -rf ../train
     fi
     mkdir ../train
     cd ../train || exit
-    python ${BASEPATH}/../src/launch.py \
-            --nproc_per_node=$2 \
-            --visible_devices=$3 \
-            --training_script=${BASEPATH}/../train.py \
+    for((i=0; i<${RANK_SIZE}; i++))
+    do
+        export DEVICE_ID=$i
+        export RANK_ID=$i
+        rm -rf ./rank$i
+        mkdir ./rank$i
+        cp ../*.py ./rank$i
+        cp -r ../src ./rank$i
+        cd ./rank$i || exit
+        echo "start training for rank $RANK_ID, device $DEVICE_ID"
+        env > env.log
+        python train.py \
+            --platform=$1 \
             --dataset_path=$5 \
-            --pre_trained=$6 \
-            --platform=$1 &> ../train.log &  # dataset train folder
+            --pretrain_ckpt=$6 \
+            --freeze_layer=$7 \
+            &> log$i.log & 
+        cd ..
+    done
 }
 
 run_gpu()
@@ -70,19 +83,49 @@ run_gpu()
     cd ../train || exit
 
     export CUDA_VISIBLE_DEVICES="$3"
-    mpirun -n $2 --allow-run-as-root \
+    mpirun -n $2 --allow-run-as-root --output-filename log_output --merge-stderr-to-stdout \
     python ${BASEPATH}/../train.py \
-        --dataset_path=$4 \
         --platform=$1 \
+        --dataset_path=$4 \
+        --pretrain_ckpt=$5 \
+        --freeze_layer=$6 \
         &> ../train.log &  # dataset train folder
 }
 
-if [ $# -gt 6 ] || [ $# -lt 4 ]
+run_cpu()
+{
+
+    if [ ! -d $2 ]
+    then
+        echo "error: DATASET_PATH=$2 is not a directory"
+    exit 1
+    fi
+
+    BASEPATH=$(cd "`dirname $0`" || exit; pwd)
+    export PYTHONPATH=${BASEPATH}:$PYTHONPATH
+    if [ -d "../train" ];
+    then
+        rm -rf ../train
+    fi
+    mkdir ../train
+    cd ../train || exit
+
+    python ${BASEPATH}/../train.py \
+        --platform=$1 \
+        --dataset_path=$2 \
+        --pretrain_ckpt=$3 \
+        --freeze_layer=$4 \
+        &> ../train.log &  # dataset train folder
+}
+
+if [ $# -gt 7 ] || [ $# -lt 4 ]
 then
-    echo "Usage:\n \
-          Ascend: sh run_train.sh Ascend [DEVICE_NUM] [VISIABLE_DEVICES(0,1,2,3,4,5,6,7)] [RANK_TABLE_FILE] [DATASET_PATH] [CKPT_PATH]\n \
-          GPU: sh run_train.sh GPU [DEVICE_NUM] [VISIABLE_DEVICES(0,1,2,3,4,5,6,7)] [DATASET_PATH]\n \
-          "
+    echo "Usage:
+          Ascend: sh run_train.sh Ascend [DEVICE_NUM] [VISIABLE_DEVICES(0,1,2,3,4,5,6,7)] [RANK_TABLE_FILE] [DATASET_PATH] [CKPT_PATH] [FREEZE_LAYER]
+          Ascend: sh run_train.sh Ascend [DEVICE_NUM] [VISIABLE_DEVICES(0,1,2,3,4,5,6,7)] [RANK_TABLE_FILE] [DATASET_PATH] 
+          GPU: sh run_train.sh GPU [DEVICE_NUM] [VISIABLE_DEVICES(0,1,2,3,4,5,6,7)] [DATASET_PATH] [CKPT_PATH] [FREEZE_LAYER]
+          GPU: sh run_train.sh GPU [DEVICE_NUM] [VISIABLE_DEVICES(0,1,2,3,4,5,6,7)] [DATASET_PATH] 
+          CPU: sh run_train.sh CPU [DATASET_PATH] [CKPT_PATH] [FREEZE_LAYER]"
 exit 1
 fi
 
@@ -90,7 +133,8 @@ if [ $1 = "Ascend" ] ; then
     run_ascend "$@"
 elif [ $1 = "GPU" ] ; then
     run_gpu "$@"
+elif [ $1 = "CPU" ] ; then
+    run_cpu "$@"
 else
     echo "Unsupported platform."
 fi;
-

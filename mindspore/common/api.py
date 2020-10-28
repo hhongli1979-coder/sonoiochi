@@ -23,7 +23,8 @@ from mindspore import log as logger
 from .._c_expression import generate_key, Executor_, Tensor, MetaTensor, PynativeExecutor_
 from .._c_expression import verify_inputs_signature, init_exec_dataset, _set_dataset_mode_config, init_backend
 from .tensor import Tensor as MsTensor
-
+from ..parallel._utils import _get_device_num, _get_global_rank, _need_to_full, _check_full_batch, _to_full_tensor
+from ..parallel._ps_context import _is_role_pserver
 # store ms_function class compiled pipeline cache
 ms_compile_cache = {}
 
@@ -134,7 +135,7 @@ class _MindSporeFunction:
         _exec_init_graph(self.obj, init_phase)
 
     def compile(self, arguments_dict, method_name):
-        """Returns pipline for the given args."""
+        """Returns pipeline for the given args."""
         args_list = tuple(arguments_dict.values())
         arg_names = tuple(arguments_dict.keys())
 
@@ -291,14 +292,14 @@ class _PynativeExecutor:
     def __init__(self):
         self._executor = PynativeExecutor_.get_instance()
 
-    def new_graph(self, obj, *args):
-        self._executor.new_graph(obj, *args)
+    def new_graph(self, obj, *args, **kwargs):
+        self._executor.new_graph(obj, *args, *(kwargs.values()))
 
-    def end_graph(self, obj, output, *args):
-        self._executor.end_graph(obj, output, *args)
+    def end_graph(self, obj, output, *args, **kwargs):
+        self._executor.end_graph(obj, output, *args, *(kwargs.values()))
 
-    def grad(self, grad, obj, weights, *args):
-        self._executor.grad_net(grad, obj, weights, *args)
+    def grad(self, grad, obj, weights, *args, **kwargs):
+        self._executor.grad_net(grad, obj, weights, *args, *(kwargs.values()))
 
     def clear(self, flag=""):
         self._executor.clear(flag)
@@ -306,7 +307,8 @@ class _PynativeExecutor:
     def set_grad_flag(self, flag):
         self._executor.set_grad_flag(flag)
 
-    def __call__(self, *args):
+    def __call__(self, *args, **kwargs):
+        args = args + tuple(kwargs.values())
         return self._executor(args, "")
 
 
@@ -381,26 +383,31 @@ class _Executor:
             Str, the full phase of the cell.
             Bool, if the graph has been compiled before, return False, else return True.
         """
-        obj.check_names()
         args_names, args_list = _generate_pip_args(obj, *args)
         dic = dict(zip(args_names, args_list))
         key = generate_key(phase, dic)
         self.phase_prefix = str(key[1])
-        if phase == 'export':
+        if 'export' in phase:
             phase = phase + '.' + self.phase_prefix + '.' + str(obj.create_time)
         else:
             phase = self.phase_prefix + phase + '.' + str(obj.create_time)
-        enable_debug_runtime = context.get_context("enable_debug_runtime")
-        enable_ge = context.get_context("enable_ge")
-
-        use_vm = not enable_ge or (enable_debug_runtime and context.get_context("mode") == context.PYNATIVE_MODE)
-
-        self._set_dataset_mode(args_list)
 
         if phase in self.compile_cache.keys():
             logger.debug("%r graph has existed.", phase)
             return phase, False
 
+        obj.check_names()
+        _check_full_batch()
+        self._set_dataset_mode(args_list)
+
+        is_sink_mode = args and isinstance(args[0], Tensor) and args[0].virtual_flag
+        if auto_parallel_mode and _need_to_full() and not is_sink_mode and obj.auto_parallel_compile_and_run():
+            args_full = _to_full_tensor(args, _get_device_num(), _get_global_rank())
+            _, args_list = _generate_pip_args(obj, *args_full)
+
+        enable_debug_runtime = context.get_context("enable_debug_runtime")
+        enable_ge = context.get_context("enable_ge")
+        use_vm = not enable_ge or (enable_debug_runtime and context.get_context("mode") == context.PYNATIVE_MODE)
         result = self._executor.compile(obj, args_list, phase, use_vm)
         self.compile_cache[phase] = phase
         if not result:
@@ -422,7 +429,7 @@ class _Executor:
         self._updata_param_node_default_input(phase, replace)
 
         # set parallel inputs in sink mode
-        if auto_parallel_mode and (args and isinstance(args[0], Tensor) and args[0].virtual_flag):
+        if auto_parallel_mode and is_sink_mode:
             obj.set_parallel_input_with_inputs(*args)
 
         # the following GE init process is not needed when use vm or ms backend
@@ -441,7 +448,7 @@ class _Executor:
         new_param = {x.name: replace[x] for x in replace if id(x) != id(replace[x])}
         return self._executor.updata_param_node_default_input(phase, new_param)
 
-    def _get_strategy(self, obj):
+    def _get_shard_strategy(self, obj):
         real_phase = self.phase_prefix + obj.phase + '.' + str(obj.create_time)
         return self._executor.get_strategy(real_phase)
 
@@ -462,7 +469,7 @@ class _Executor:
         return self._executor.has_compiled(phase)
 
     def __call__(self, obj, *args, phase='predict'):
-        if context.get_context("precompile_only"):
+        if context.get_context("precompile_only") or _is_role_pserver():
             return None
         return self.run(obj, *args, phase=phase)
 
@@ -515,7 +522,7 @@ class _Executor:
             graph_id (str): id of graph to be exported
         """
         from .._c_expression import export_graph
-        export_graph(file_name, 'GEIR', graph_id)
+        export_graph(file_name, 'AIR', graph_id)
 
     def fetch_info_for_quant_export(self, exec_id):
         """Get graph proto from pipeline."""

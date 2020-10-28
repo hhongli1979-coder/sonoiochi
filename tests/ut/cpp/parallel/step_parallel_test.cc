@@ -20,6 +20,7 @@
 #include "debug/draw.h"
 #include "frontend/operator/ops.h"
 #include "pipeline/jit/static_analysis/static_analysis.h"
+#include "utils/convert_utils_py.h"
 
 namespace mindspore {
 namespace parallel {
@@ -433,7 +434,7 @@ TEST_F(TestStepParallel, ForwardCommunication1) {
     PrimitivePtr prim = cnode->input(0)->cast<ValueNodePtr>()->value()->cast<PrimitivePtr>();
     if (prim->name() == "MatMul") {
       ForwardCommunication(op_list, cnode);
-      draw::Draw("./forwardcommunication.dot", func_graph);
+      draw::Draw("forwardcommunication.dot", func_graph);
     }
   }
   AnfNodeSet after_nodes = manager->all_nodes();

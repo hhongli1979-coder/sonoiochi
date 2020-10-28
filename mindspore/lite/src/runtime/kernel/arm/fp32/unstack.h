@@ -18,26 +18,24 @@
 
 #include <vector>
 #include "src/lite_kernel.h"
-#include "src/runtime/kernel/arm/nnacl/unstack.h"
+#include "nnacl/unstack.h"
 
 namespace mindspore::kernel {
 class UnstackCPUKernel : public LiteKernel {
  public:
-  UnstackCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                   const std::vector<lite::tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs) {}
-  ~UnstackCPUKernel() {
-    free(output_addr_array_);
-  }
+  UnstackCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                   const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx,
+                   const mindspore::lite::PrimitiveC *primitive)
+      : LiteKernel(parameter, inputs, outputs, ctx, primitive) {}
+  ~UnstackCPUKernel() { free(output_addr_array_); }
 
   int Init() override;
   int ReSize() override;
   int Run() override;
 
  private:
-  float **output_addr_array_;
+  float **output_addr_array_ = nullptr;
 };
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_UNSTACK_H_
-

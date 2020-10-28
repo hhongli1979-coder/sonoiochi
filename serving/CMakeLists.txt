@@ -93,9 +93,17 @@ if (ENABLE_ACL)
 endif ()
 
 include_directories(${CMAKE_BINARY_DIR})
+
 add_executable(ms_serving ${SERVING_SRC})
+#libevent
+target_link_libraries(ms_serving mindspore::event mindspore::event_pthreads)
 
 target_link_libraries(ms_serving ${_REFLECTION} ${_GRPC_GRPCPP} ${_PROTOBUF_LIBPROTOBUF} pthread)
+
+include(CheckPIESupported)
+check_pie_supported()
+set_property(TARGET ms_serving PROPERTY POSITION_INDEPENDENT_CODE TRUE)
+
 if (ENABLE_D)
     add_compile_definitions(ENABLE_D)
     target_link_libraries(ms_serving ${RUNTIME_LIB})
@@ -108,7 +116,7 @@ if (ENABLE_ACL)
             ${ACL_LIB_DIR}/lib64/libacl_retr.so ${ACL_LIB_DIR}/lib64/libacl_cblas.so
             ${ACL_LIB_DIR}/lib64/libacl_dvpp.so)
     target_link_libraries(ms_serving ${ALC_LIB_SO})
-    target_link_libraries(ms_serving jpeg_turbo::jpeg)
+    target_link_libraries(ms_serving jpeg_turbo::jpeg securec)
 else ()
     target_link_libraries(ms_serving inference mindspore_gvar)
 endif ()

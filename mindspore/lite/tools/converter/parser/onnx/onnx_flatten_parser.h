@@ -14,11 +14,11 @@
  * limitations under the License.
  */
 
-#ifndef MS_ONNX_FLATTEN_PARSER_H
-#define MS_ONNX_FLATTEN_PARSER_H
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_ONNX_FLATTEN_PARSER_H
+#define MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_ONNX_FLATTEN_PARSER_H
 
-#include "mindspore/lite/tools/converter/parser/onnx/onnx_node_parser.h"
-#include "mindspore/lite/tools/converter/parser/onnx/onnx_node_parser_registry.h"
+#include "tools/converter/parser/onnx/onnx_node_parser.h"
+#include "tools/converter/parser/onnx/onnx_node_parser_registry.h"
 
 namespace mindspore {
 namespace lite {
@@ -30,5 +30,4 @@ class OnnxFlattenParser : public OnnxNodeParser {
 };
 }  // namespace lite
 }  // namespace mindspore
-#endif  // MS_ONNX_FLATTEN_PARSER_H
-
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_ONNX_FLATTEN_PARSER_H

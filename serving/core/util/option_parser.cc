@@ -23,19 +23,18 @@
 
 namespace mindspore {
 namespace serving {
-
 bool StartWith(const std::string &str, const std::string &expected) {
   return expected.empty() ||
          (str.size() >= expected.size() && memcmp(str.data(), expected.data(), expected.size()) == 0);
 }
 
-bool RemovePrefix(std::string *str, const std::string &prefix) {
+bool RemovePrefix(std::string *const str, const std::string &prefix) {
   if (!StartWith(*str, prefix)) return false;
   str->replace(str->begin(), str->begin() + prefix.size(), "");
   return true;
 }
 
-bool Option::ParseInt32(std::string *arg) {
+bool Option::ParseInt32(std::string *const arg) {
   if (RemovePrefix(arg, "--") && RemovePrefix(arg, name_) && RemovePrefix(arg, "=")) {
     int32_t parsed_value;
     try {
@@ -50,7 +49,7 @@ bool Option::ParseInt32(std::string *arg) {
   return false;
 }
 
-bool Option::ParseBool(std::string *arg) {
+bool Option::ParseBool(std::string *const arg) {
   if (RemovePrefix(arg, "--") && RemovePrefix(arg, name_) && RemovePrefix(arg, "=")) {
     if (*arg == "true") {
       *bool_default_ = true;
@@ -66,7 +65,7 @@ bool Option::ParseBool(std::string *arg) {
   return false;
 }
 
-bool Option::ParseString(std::string *arg) {
+bool Option::ParseString(std::string *const arg) {
   if (RemovePrefix(arg, "--") && RemovePrefix(arg, name_) && RemovePrefix(arg, "=")) {
     *string_default_ = *arg;
     return true;
@@ -74,7 +73,7 @@ bool Option::ParseString(std::string *arg) {
   return false;
 }
 
-bool Option::ParseFloat(std::string *arg) {
+bool Option::ParseFloat(std::string *const arg) {
   if (RemovePrefix(arg, "--") && RemovePrefix(arg, name_) && RemovePrefix(arg, "=")) {
     float parsed_value;
     try {
@@ -89,7 +88,7 @@ bool Option::ParseFloat(std::string *arg) {
   return false;
 }
 
-Option::Option(const std::string &name, int32_t *default_point, const std::string &usage)
+Option::Option(const std::string &name, int32_t *const default_point, const std::string &usage)
     : name_(name),
       type_(MS_TYPE_INT32),
       int32_default_(default_point),
@@ -98,7 +97,7 @@ Option::Option(const std::string &name, int32_t *default_point, const std::strin
       float_default_(nullptr),
       usage_(usage) {}
 
-Option::Option(const std::string &name, bool *default_point, const std::string &usage)
+Option::Option(const std::string &name, bool *const default_point, const std::string &usage)
     : name_(name),
       type_(MS_TYPE_BOOL),
       int32_default_(nullptr),
@@ -107,7 +106,7 @@ Option::Option(const std::string &name, bool *default_point, const std::string &
       float_default_(nullptr),
       usage_(usage) {}
 
-Option::Option(const std::string &name, std::string *default_point, const std::string &usage)
+Option::Option(const std::string &name, std::string *const default_point, const std::string &usage)
     : name_(name),
       type_(MS_TYPE_STRING),
       int32_default_(nullptr),
@@ -116,7 +115,7 @@ Option::Option(const std::string &name, std::string *default_point, const std::s
       float_default_(nullptr),
       usage_(usage) {}
 
-Option::Option(const std::string &name, float *default_point, const std::string &usage)
+Option::Option(const std::string &name, float *const default_point, const std::string &usage)
     : name_(name),
       type_(MS_TYPE_FLOAT),
       int32_default_(nullptr),
@@ -125,7 +124,7 @@ Option::Option(const std::string &name, float *default_point, const std::string 
       float_default_(default_point),
       usage_(usage) {}
 
-bool Option::Parse(std::string *arg) {
+bool Option::Parse(std::string *const arg) {
   bool result = false;
   switch (type_) {
     case MS_TYPE_BOOL:
@@ -160,6 +159,8 @@ void Options::CreateOptions() {
   std::vector<Option> options = {
     Option("port", &args_->grpc_port,
            "[Optional] Port to listen on for gRPC API, default is 5500, range from 1 to 65535"),
+    Option("rest_api_port", &args_->rest_api_port,
+           "[Optional] Port to listen on for RESTful API, default is 5501, range from 1 to 65535"),
     Option("model_name", &args_->model_name, "[Required] model name "),
     Option("model_path", &args_->model_path, "[Required] the path of the model files"),
     Option("device_id", &args_->device_id, "[Optional] the device id, default is 0, range from 0 to 7"),
@@ -169,19 +170,27 @@ void Options::CreateOptions() {
 
 bool Options::CheckOptions() {
   if (args_->model_name == "" || args_->model_path == "") {
-    std::cout << "model_path and model_name should not be null" << std::endl;
+    std::cout << "Serving Error: model_path and model_name should not be null" << std::endl;
     return false;
   }
   if (args_->device_type != "Ascend") {
-    std::cout << "device_type only support Ascend right now" << std::endl;
+    std::cout << "Serving Error: device_type only support Ascend right now" << std::endl;
     return false;
   }
   if (args_->device_id > 7) {
-    std::cout << "the device_id should be in [0~7]" << std::endl;
+    std::cout << "Serving Error: the device_id should be in [0~7]" << std::endl;
     return false;
   }
   if (args_->grpc_port < 1 || args_->grpc_port > 65535) {
-    std::cout << "the port should be in [1~65535]" << std::endl;
+    std::cout << "Serving Error: the port should be in [1~65535]" << std::endl;
+    return false;
+  }
+  if (args_->rest_api_port < 1 || args_->rest_api_port > 65535) {
+    std::cout << "Serving Error: the rest_api_port should be in [1~65535]" << std::endl;
+    return false;
+  }
+  if (args_->rest_api_port == args_->grpc_port) {
+    std::cout << "Serving Error: the rest_api_port and grpc port should not be same" << std::endl;
     return false;
   }
   return true;

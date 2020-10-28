@@ -24,8 +24,7 @@
 #include <memory>
 
 #include "tools/converter/legacy_optimizer/fusion/fusion_pass.h"
-#include "utils/log_adapter.h"
-#include "tools/common/converter_op_utils.h"
+#include "src/common/log_adapter.h"
 #include "src/common/utils.h"
 #include "tools/common/graph_util.h"
 #include "include/errorcode.h"
@@ -174,7 +173,7 @@ STATUS FusionPass::MatchOnePattern(schema::MetaGraphT *graph, FusionPattern *pat
   return RET_OK;
 }
 
-bool FusionPass::CheckMatch(schema::MetaGraphT *graph, const std::shared_ptr<PatternOp>& patternOp) {
+bool FusionPass::CheckMatch(schema::MetaGraphT *graph, const std::shared_ptr<PatternOp> &patternOp) {
   MS_ASSERT(graph != nullptr);
   MS_ASSERT(patternOp != nullptr);
   // find included nodes
@@ -204,7 +203,7 @@ bool FusionPass::CheckMatch(schema::MetaGraphT *graph, const std::shared_ptr<Pat
     }
   }
   // all post node of input node should be in path except input node is placeHold
-  for (const auto& inputNode : inputNodes) {
+  for (const auto &inputNode : inputNodes) {
     if (inputNode->isPlaceHold) {
       continue;
     }
@@ -247,7 +246,7 @@ bool FusionPass::MatchTree(schema::MetaGraphT *graph, size_t nodeIdx, const std:
   // path is setted and not pointer to this node
   if (target->pathSetted) {
     MS_ASSERT(target->path != nullptr);
-    if (target->path->nodeIdx != nodeIdx) {
+    if (target->path->nodeIdx != static_cast<int>(nodeIdx)) {
       return false;
     }
   }
@@ -316,34 +315,6 @@ FusionPass::~FusionPass() {
 }
 
 void FusionPass::MergeNodeAttrFromPost(std::unique_ptr<schema::CNodeT> &dstOp, std::unique_ptr<schema::CNodeT> &postOp,
-                                       size_t dstOpOutIdx) {
-  //  // merge quantParam
-  //  if (dstOp->quantParam.empty()) {  // not awareing quant
-  //    return;
-  //  }
-  //  MS_ASSERT(postOp->outputIndex.size() == 1);
-  //  if (dstOp->quantParam.size() != dstOp->inputIndex.size() + dstOp->outputIndex.size()) {
-  //    int a = 1;
-  //  }
-  //  MS_ASSERT(dstOp->quantParam.size() == dstOp->inputIndex.size() + dstOp->outputIndex.size());
-  //  auto &dstQuantParamArray = dstOp->quantParam.at(dstOp->inputIndex.size() + dstOpOutIdx);
-  //  auto &postQuantParamArray = postOp->quantParam.back();
-  //  if (!(postQuantParamArray != nullptr && postQuantParamArray->param.size() == 1 &&
-  //        postQuantParamArray->param.front() != nullptr && postQuantParamArray->param.front()->min != FLT_MAX)) {
-  //    return;  // postNode has no quantParam, no need merge
-  //  }
-  //
-  //  if ((dstQuantParamArray != nullptr && dstQuantParamArray->param.size() != 1) ||
-  //      (dstQuantParamArray->param.front() != nullptr && dstQuantParamArray->param.front()->min != FLT_MAX)) {
-  //    return;  // dstNode has quantParam, no need merge
-  //  }
-  //
-  //  dstQuantParamArray->param.front()->min = postQuantParamArray->param.front()->min;
-  //  dstQuantParamArray->param.front()->max = postQuantParamArray->param.front()->max;
-  //  dstQuantParamArray->param.front()->scale = postQuantParamArray->param.front()->scale;
-  //  dstQuantParamArray->param.front()->zeroPoint = postQuantParamArray->param.front()->zeroPoint;
-  // MS_LOGD("merge quantParam from %s to %s", postOp->name.c_str(), dstOp->name.c_str());
-}
+                                       size_t dstOpOutIdx) {}
 }  // namespace lite
 }  // namespace mindspore
-

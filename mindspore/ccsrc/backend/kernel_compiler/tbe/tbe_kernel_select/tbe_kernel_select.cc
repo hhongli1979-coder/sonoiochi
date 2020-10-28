@@ -15,23 +15,24 @@
  */
 
 #include "backend/kernel_compiler/tbe/tbe_kernel_select/tbe_kernel_select.h"
-#include <memory>
+
 #include <map>
+#include <memory>
 #include <set>
 #include <utility>
-#include "backend/session/anf_runtime_algorithm.h"
 #include "backend/kernel_compiler/oplib/oplib.h"
-#include "backend/kernel_compiler/tbe/tbe_kernel_build.h"
-#include "nlohmann/json.hpp"
-#include "utils/ms_context.h"
-#include "backend/optimizer/common/helper.h"
 #include "backend/kernel_compiler/tbe/tbe_convert_utils.h"
-#include "frontend/parallel/ops_info/ops_utils.h"
+#include "backend/kernel_compiler/tbe/tbe_dynaminc_shape_util.h"
+#include "backend/kernel_compiler/tbe/tbe_kernel_build.h"
+#include "backend/kernel_compiler/tbe/tbe_kernel_select/common_utils.h"
 #include "backend/kernel_compiler/tbe/tbe_kernel_select/tbe_kernel_broadcast_selecter.h"
 #include "backend/kernel_compiler/tbe/tbe_kernel_select/tbe_kernel_reduce_selecter.h"
-#include "backend/kernel_compiler/tbe/tbe_kernel_select/common_utils.h"
 #include "backend/kernel_compiler/tbe/tbe_kernel_select/tbe_property_checker.h"
+#include "backend/optimizer/common/helper.h"
+#include "backend/session/anf_runtime_algorithm.h"
 #include "backend/session/kernel_build_client.h"
+#include "frontend/parallel/ops_info/ops_utils.h"
+#include "nlohmann/json.hpp"
 
 namespace mindspore {
 namespace kernel {
@@ -55,7 +56,8 @@ void TbeKernelSelect::TbeMetadataInfoEx() {
   MS_EXCEPTION_IF_NULL(cnode_ptr_);
   MS_EXCEPTION_IF_NULL(kernel_info_list_);
   node_name_ = AnfAlgo::GetCNodeName(cnode_ptr_);
-  auto op_info_ptr = OpLib::FindOp(node_name_, kTBE);
+
+  auto op_info_ptr = tbe::TbeDynamicShapeUtil::FindOp(node_name_, cnode_ptr_);
   if (!op_info_ptr) {
     MS_LOG(INFO) << "Warning: Cann't find tbe core opinfo, node type: " << node_name_;
     return;
@@ -82,6 +84,7 @@ void TbeKernelSelect::TbeMetadataInfoEx() {
   }
   // check support
   FilterInVaildKernelInfo();
+  MS_LOG(INFO) << "End get kernel build info size: " << kernel_info_list_->size() << ", after tbe select.";
 }
 
 void TbeKernelSelect::GetCommonPatternKernelInfo(const OpInfo &op_info) {
@@ -274,12 +277,13 @@ bool TbeKernelSelect::IsShapeMatchFormat(const std::vector<size_t> &shape, const
     MS_LOG(INFO) << "Warning: Server not support format with C04 suffix.";
     return false;
   }
+  if (format == kOpFormat_FRAC_NZ && shape.size() > kShape2dDims) {
+    return true;
+  }
   // not support format:
   // 1 NDHWC with shape size != 5
-  // 2 FRAC_NZ with shape size < 2
   // 3 !NDHWC with shape size > 4
   if ((format == kOpFormat_NDHWC && shape.size() != kShape5dDims) ||
-      (format == kOpFormat_FRAC_NZ && shape.size() < kShape2dDims) ||
       (format != kOpFormat_NDHWC && shape.size() > kShape4dDims)) {
     MS_LOG(INFO) << "Warning: Shape format check failed, format: " << format << ", size: " << shape.size();
     return false;
@@ -365,7 +369,6 @@ bool TbeKernelSelect::GenBuilderItem(bool is_input, size_t kernel_build_info_ind
         }
         dynamic_input_index++;
         real_io_tensor_index += dynamic_input_size;
-
       } else {
         if (ios_info.size() != 1) {
           MS_LOG(EXCEPTION) << "if output is dynamic, so output must has one output.";
@@ -406,16 +409,16 @@ void TbeKernelSelect::StringToAxisVector(const std::string &reshape_type_str, st
   for (const auto &c : reshape_type_str) {
     switch (c) {
       case 'N':
-        reshape_type_vec->push_back(kernel::N);
+        reshape_type_vec->push_back(N);
         break;
       case 'C':
-        reshape_type_vec->push_back(kernel::C);
+        reshape_type_vec->push_back(C);
         break;
       case 'H':
-        reshape_type_vec->push_back(kernel::H);
+        reshape_type_vec->push_back(H);
         break;
       case 'W':
-        reshape_type_vec->push_back(kernel::W);
+        reshape_type_vec->push_back(W);
         break;
       default:
         MS_LOG(EXCEPTION) << "Unknown axis " << c << "in reshape type.";

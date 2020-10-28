@@ -18,11 +18,10 @@
 #include <memory>
 #include <utility>
 #include <unordered_map>
-#include <unordered_set>
 #include "backend/session/anf_runtime_algorithm.h"
 #include "utils/utils.h"
 #include "backend/optimizer/common/helper.h"
-#include "frontend/operator/ops.h"
+#include "base/core_ops.h"
 #include "backend/kernel_compiler/common_utils.h"
 
 namespace mindspore {
@@ -72,7 +71,8 @@ bool CastEliminateCondition(const CNodePtr &node1, const CNodePtr &node2) {
 
 bool TransDataOpEliminateCondition(const CNodePtr &node1, const CNodePtr &node2) {
   return AnfAlgo::GetInputFormat(node1, 0) == AnfAlgo::GetOutputFormat(node2, 0) &&
-         AnfAlgo::GetOutputFormat(node1, 0) == AnfAlgo::GetInputFormat(node2, 0);
+         AnfAlgo::GetOutputFormat(node1, 0) == AnfAlgo::GetInputFormat(node2, 0) &&
+         kernel::IsSameShape(AnfAlgo::GetInputDeviceShape(node2, 0), AnfAlgo::GetOutputDeviceShape(node1, 0));
 }
 
 const AnfNodePtr ProcessMatchedNodes(const FuncGraphPtr &func_graph, const CNodePtr &cnode, const CNodePtr &prev_cnode,
@@ -107,8 +107,12 @@ const AnfNodePtr ProcessMatchedNodes(const FuncGraphPtr &func_graph, const CNode
   } else {  // rebuild the pass nodes
     for (size_t idx = pass_size - 2; idx > 0; --idx) {
       auto new_node = func_graph->NewCNode((*pass_vector)[idx].first->inputs());
-      new_node->set_input((*pass_vector)[idx].second,
-                          (*pass_vector)[idx + 1].first->input((*pass_vector)[idx + 1].second));
+      if (idx == pass_size - 2) {
+        new_node->set_input((*pass_vector)[idx].second,
+                            (*pass_vector)[idx + 1].first->input((*pass_vector)[idx + 1].second));
+      } else {
+        new_node->set_input((*pass_vector)[idx].second, (*pass_vector)[idx + 1].first);
+      }
       (*pass_vector)[idx].first = new_node;
     }
     return (*pass_vector)[1].first;

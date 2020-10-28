@@ -25,12 +25,12 @@ def test_batch_corner_cases():
 
     def test_repeat_batch(gen_num, repeats, batch_size, drop, res):
         data1 = ds.GeneratorDataset((lambda: gen(gen_num)), ["num"]).repeat(repeats).batch(batch_size, drop)
-        for item in data1.create_dict_iterator():
+        for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):
             res.append(item["num"])
 
     def test_batch_repeat(gen_num, repeats, batch_size, drop, res):
         data1 = ds.GeneratorDataset((lambda: gen(gen_num)), ["num"]).batch(batch_size, drop).repeat(repeats)
-        for item in data1.create_dict_iterator():
+        for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):
             res.append(item["num"])
 
     tst1, tst2, tst3, tst4 = [], [], [], []
@@ -81,7 +81,7 @@ def test_variable_size_batch():
     def test_repeat_batch(gen_num, r, drop, func, res):
         data1 = ds.GeneratorDataset((lambda: gen(gen_num)), ["num"]).repeat(r).batch(batch_size=func,
                                                                                      drop_remainder=drop)
-        for item in data1.create_dict_iterator():
+        for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):
             res.append(item["num"])
 
     # same as test_repeat_batch except each row is passed through via a map which makes a copy of each element
@@ -89,14 +89,14 @@ def test_variable_size_batch():
         res = []
         data1 = ds.GeneratorDataset((lambda: gen(gen_num)), ["num"]).repeat(r) \
             .batch(batch_size=func, drop_remainder=drop, input_columns=["num"], per_batch_map=simple_copy)
-        for item in data1.create_dict_iterator():
+        for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):
             res.append(item["num"])
         return res
 
     def test_batch_repeat(gen_num, r, drop, func, res):
         data1 = ds.GeneratorDataset((lambda: gen(gen_num)), ["num"]).batch(batch_size=func, drop_remainder=drop).repeat(
             r)
-        for item in data1.create_dict_iterator():
+        for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):
             res.append(item["num"])
 
     # same as test_batch_repeat except each row is passed through via a map which makes a copy of each element
@@ -104,7 +104,7 @@ def test_variable_size_batch():
         res = []
         data1 = ds.GeneratorDataset((lambda: gen(gen_num)), ["num"]) \
             .batch(batch_size=func, drop_remainder=drop, input_columns=["num"], per_batch_map=simple_copy).repeat(r)
-        for item in data1.create_dict_iterator():
+        for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):
             res.append(item["num"])
         return res
 
@@ -162,7 +162,7 @@ def test_basic_batch_map():
     def batch_map_config(num, r, batch_size, func, res):
         data1 = ds.GeneratorDataset((lambda: gen(num)), ["num"]) \
             .batch(batch_size=batch_size, input_columns=["num"], per_batch_map=func).repeat(r)
-        for item in data1.create_dict_iterator():
+        for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):
             res.append(item["num"])
 
     tst1, tst2, = [], []
@@ -201,7 +201,7 @@ def test_batch_multi_col_map():
     def batch_map_config(num, r, batch_size, func, col_names, res):
         data1 = ds.GeneratorDataset((lambda: gen(num)), ["num", "num_square"]) \
             .batch(batch_size=batch_size, input_columns=col_names, per_batch_map=func).repeat(r)
-        for item in data1.create_dict_iterator():
+        for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):
             res.append(np.array([item["num"], item["num_square"]]))
 
     tst1, tst2, tst3, tst4 = [], [], [], []
@@ -253,7 +253,7 @@ def test_var_batch_multi_col_map():
     def batch_map_config(num, r, fbatch, fmap, col_names, res):
         data1 = ds.GeneratorDataset((lambda: gen_3_cols(num)), ["col1", "col2", "col3"]) \
             .batch(batch_size=fbatch, input_columns=col_names, per_batch_map=fmap).repeat(r)
-        for item in data1.create_dict_iterator():
+        for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):
             res.append(np.array([item["col1"], item["col2"], item["col3"]]))
 
     tst1 = []
@@ -273,11 +273,11 @@ def test_var_batch_var_resize():
     def add_one(batchInfo):
         return batchInfo.get_batch_num() + 1
 
-    data1 = ds.ImageFolderDatasetV2("../data/dataset/testPK/data/", num_parallel_workers=4, decode=True)
+    data1 = ds.ImageFolderDataset("../data/dataset/testPK/data/", num_parallel_workers=4, decode=True)
     data1 = data1.batch(batch_size=add_one, drop_remainder=True, input_columns=["image"], per_batch_map=np_psedo_resize)
     # i-th batch has shape [i, i^2, i^2, 3]
     i = 1
-    for item in data1.create_dict_iterator():
+    for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):
         assert item["image"].shape == (i, i ** 2, i ** 2, 3), "\ntest_var_batch_var_resize FAILED\n"
         i += 1
 
@@ -289,15 +289,15 @@ def test_exception():
 
     def bad_batch_size(batchInfo):
         raise StopIteration
-        #return batchInfo.get_batch_num()
+        # return batchInfo.get_batch_num()
 
     def bad_map_func(col, batchInfo):
         raise StopIteration
-        #return (col,)
+        # return (col,)
 
     data1 = ds.GeneratorDataset((lambda: gen(100)), ["num"]).batch(bad_batch_size)
     try:
-        for _ in data1.create_dict_iterator():
+        for _ in data1.create_dict_iterator(num_epochs=1):
             pass
         assert False
     except RuntimeError:
@@ -305,11 +305,95 @@ def test_exception():
 
     data2 = ds.GeneratorDataset((lambda: gen(100)), ["num"]).batch(4, input_columns=["num"], per_batch_map=bad_map_func)
     try:
-        for _ in data2.create_dict_iterator():
+        for _ in data2.create_dict_iterator(num_epochs=1):
             pass
         assert False
     except RuntimeError:
         pass
+
+
+def test_multi_col_map():
+    def gen_2_cols(num):
+        for i in range(1, 1 + num):
+            yield (np.array([i]), np.array([i ** 2]))
+
+    def split_col(col, batchInfo):
+        return ([np.copy(arr) for arr in col], [np.copy(-arr) for arr in col])
+
+    def merge_col(col1, col2, batchInfo):
+        merged = []
+        for k, v in enumerate(col1):
+            merged.append(np.array(v + col2[k]))
+        return (merged,)
+
+    def swap_col(col1, col2, batchInfo):
+        return ([np.copy(a) for a in col2], [np.copy(b) for b in col1])
+
+    def batch_map_config(num, s, f, in_nms, out_nms, col_order=None):
+        try:
+            dst = ds.GeneratorDataset((lambda: gen_2_cols(num)), ["col1", "col2"])
+            dst = dst.batch(batch_size=s, input_columns=in_nms, output_columns=out_nms, per_batch_map=f,
+                            column_order=col_order)
+            res = []
+            for row in dst.create_dict_iterator(num_epochs=1, output_numpy=True):
+                res.append(row)
+            return res
+        except (ValueError, RuntimeError, TypeError) as e:
+            return str(e)
+
+    # split 1 col into 2 cols
+    res = batch_map_config(2, 2, split_col, ["col2"], ["col_x", "col_y"])[0]
+    assert np.array_equal(res["col1"], [[1], [2]])
+    assert np.array_equal(res["col_x"], [[1], [4]]) and np.array_equal(res["col_y"], [[-1], [-4]])
+
+    # merge 2 cols into 1 col
+    res = batch_map_config(4, 4, merge_col, ["col1", "col2"], ["merged"])[0]
+    assert np.array_equal(res["merged"], [[2], [6], [12], [20]])
+
+    # swap once
+    res = batch_map_config(3, 3, swap_col, ["col1", "col2"], ["col1", "col2"])[0]
+    assert np.array_equal(res["col1"], [[1], [4], [9]]) and np.array_equal(res["col2"], [[1], [2], [3]])
+
+    # swap twice
+    res = batch_map_config(3, 3, swap_col, ["col1", "col2"], ["col2", "col1"])[0]
+    assert np.array_equal(res["col2"], [[1], [4], [9]]) and np.array_equal(res["col1"], [[1], [2], [3]])
+
+    # test project after map
+    res = batch_map_config(2, 2, split_col, ["col2"], ["col_x", "col_y"], ["col_x", "col_y", "col1"])[0]
+    assert list(res.keys()) == ["col_x", "col_y", "col1"]
+
+    # test the insertion order is maintained
+    res = batch_map_config(2, 2, split_col, ["col2"], ["col_x", "col_y"], ["col1", "col_x", "col_y"])[0]
+    assert list(res.keys()) == ["col1", "col_x", "col_y"]
+
+    # test exceptions
+    assert "output_columns with value 233 is not of type" in batch_map_config(2, 2, split_col, ["col2"], 233)
+    assert "column_order with value 233 is not of type" in batch_map_config(2, 2, split_col, ["col2"], ["col1"], 233)
+    assert "output_columns is NOT set correctly" in batch_map_config(2, 2, split_col, ["col2"], ["col1"])
+    assert "Incorrect number of columns" in batch_map_config(2, 2, split_col, ["col2"], ["col3", "col4", "col5"])
+    assert "col-1 doesn't exist" in batch_map_config(2, 2, split_col, ["col-1"], ["col_x", "col_y"])
+
+
+def test_exceptions_2():
+    def gen(num):
+        for i in range(num):
+            yield (np.array([i]),)
+
+    def simple_copy(colList, batchInfo):
+        return ([np.copy(arr) for arr in colList],)
+
+    def test_wrong_col_name(gen_num, batch_size):
+        data1 = ds.GeneratorDataset((lambda: gen(gen_num)), ["num"]).batch(batch_size, input_columns=["num1"],
+                                                                           per_batch_map=simple_copy)
+        try:
+            for _ in data1.create_dict_iterator(num_epochs=1, output_numpy=True):
+                pass
+            return "success"
+        except RuntimeError as e:
+            return str(e)
+
+    # test exception where column name is incorrect
+    assert "error. col:num1 doesn't exist" in test_wrong_col_name(4, 2)
 
 
 if __name__ == '__main__':
@@ -333,3 +417,9 @@ if __name__ == '__main__':
 
     logger.info("Running test_var_batch_map.py test_exception() function")
     test_exception()
+
+    logger.info("Running test_var_batch_map.py test_multi_col_map() function")
+    test_multi_col_map()
+
+    logger.info("Running test_var_batch_map.py test_exceptions_2() function")
+    test_exceptions_2()

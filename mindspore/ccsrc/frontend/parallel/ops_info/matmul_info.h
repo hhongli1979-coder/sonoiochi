@@ -65,6 +65,7 @@ class MatMulBase : public OperatorInfo {
   int32_t field_size_ = 0;
   size_t mat_a_dimension_ = 0;
   size_t mat_b_dimension_ = 0;
+  Shape origin_dev_matrix_shape_;
 };
 
 class MatMul : public MatMulBase {
@@ -91,6 +92,8 @@ class BatchMatMulInfo : public MatMul {
                   const PrimitiveAttrs &attrs)
       : MatMul(name, inputs_shape, outputs_shape, attrs) {}
   ~BatchMatMulInfo() override = default;
+
+  std::shared_ptr<Strategys> GenerateBatchStrategies() override;
 };
 }  // namespace parallel
 }  // namespace mindspore

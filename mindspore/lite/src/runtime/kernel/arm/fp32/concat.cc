@@ -16,10 +16,12 @@
 
 #include "src/runtime/kernel/arm/fp32/concat.h"
 #include <vector>
-#include "src/runtime/kernel/arm/nnacl/fp32/concat.h"
+#include "nnacl/fp32/concat.h"
 #include "src/kernel_registry.h"
 #include "schema/model_generated.h"
 #include "include/errorcode.h"
+#include "src/runtime/runtime_api.h"
+#include "src/runtime/thread_pool.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -28,44 +30,52 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Concat;
 
 namespace mindspore::kernel {
-    int ConcatCPUKernel::Init() {
-      ConcatBaseCPUKernel::Init();
-      schema::Format input0_format = inputs_[0]->GetFormat();
-      bool need_convert_format = false;
-      for (size_t i = 1; i < inputs_.size(); ++i) {
-        if (inputs_[i]->GetFormat() != input0_format) {
-          need_convert_format = true;
-        }
-      }
-      if (!need_convert_format) {
-        outputs_[0]->SetFormat(input0_format);
-        return RET_OK;
-      }
-      MS_LOG(ERROR) << "All input format should be the same!";
-      return RET_ERROR;
-    }
+int ConcatCPUKernel::Init() {
+  auto ret = ConcatBaseCPUKernel::Init();
+  if (ret != RET_OK) {
+    return ret;
+  }
+  if (!InferShapeDone()) {
+    return RET_OK;
+  }
 
-    int ConcatCPUKernel::ReSize() { return RET_OK; }
+  return ReSize();
+}
 
-    int ConcatCPUKernel::Run() {
-      auto input_num = inputs_.size();
-      std::vector<void *> inputs_addr(input_num, nullptr);
-      std::vector<int *> inputs_output_shape(input_num + 1, nullptr);
+int ConcatCPUKernel::ReSize() { return ConcatBaseCPUKernel::ReSize(); }
 
-      std::vector <std::vector<int>> shapes;
-      for (size_t i = 0; i < input_num; ++i) {
-        inputs_addr[i] = inputs_[i]->Data();
-        shapes.push_back(inputs_[i]->shape());
-        inputs_output_shape[i] = shapes[i].data();
-      }
-      auto output_shape = outputs_.at(0)->shape();
-      inputs_output_shape[input_num] = output_shape.data();
-      auto output_addr = outputs_.at(0)->Data();
+int ConcatCPUKernel::DoConcat(int task_id) {
+  auto input_num = in_tensors_.size();
+  std::vector<void *> inputs_addr(input_num, nullptr);
+  std::vector<int *> inputs_output_shape(input_num + 1, nullptr);
 
-      Concat(reinterpret_cast<void **>(inputs_addr.data()), input_num, axis_, inputs_output_shape.data(),
-             output_shape.size(), output_addr);
-      return RET_OK;
-    }
+  std::vector<std::vector<int>> shapes;
+  for (size_t i = 0; i < input_num; ++i) {
+    inputs_addr[i] = in_tensors_[i]->MutableData();
+    shapes.push_back(in_tensors_[i]->shape());
+    inputs_output_shape[i] = shapes[i].data();
+  }
+  auto output_shape = out_tensors_.at(0)->shape();
+  inputs_output_shape[input_num] = output_shape.data();
+  auto output_addr = out_tensors_.at(0)->MutableData();
+
+  Concat(reinterpret_cast<void **>(inputs_addr.data()), input_num, axis_, inputs_output_shape.data(),
+         output_shape.size(), output_addr, task_id, thread_count_);
+  return RET_OK;
+}
+
+int ConcatsRun(void *cdata, int task_id) {
+  auto concat_kernel = reinterpret_cast<ConcatCPUKernel *>(cdata);
+  auto error_code = concat_kernel->DoConcat(task_id);
+  if (error_code != RET_OK) {
+    MS_LOG(ERROR) << "ConcatsRun error task_id[" << task_id << "] error_code[" << error_code << "]";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
+int ConcatCPUKernel::Run() {
+  int error_code = ParallelLaunch(this->context_->thread_pool_, ConcatsRun, this, thread_count_);
+  return error_code;
+}
 }  // namespace mindspore::kernel
-
-

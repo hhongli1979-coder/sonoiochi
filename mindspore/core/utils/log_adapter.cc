@@ -22,7 +22,6 @@
 
 // namespace to support utils module definition
 namespace mindspore {
-#ifndef USE_ANDROID_LOG
 #ifdef USE_GLOG
 static std::string GetTime() {
 #define BUFLEN 80
@@ -126,7 +125,6 @@ static int GetSlogLevel(MsLogLevel level) {
   }
 }
 #endif
-#endif
 
 static std::string ExceptionTypeToString(ExceptionType type) {
 #define _TO_STRING(x) #x
@@ -147,6 +145,7 @@ static std::string ExceptionTypeToString(ExceptionType type) {
       _TO_STRING(IndexError),
       _TO_STRING(ValueError),
       _TO_STRING(TypeError),
+      _TO_STRING(KeyError),
       _TO_STRING(AttributeError),
   };
   // clang-format on
@@ -160,7 +159,7 @@ static std::string ExceptionTypeToString(ExceptionType type) {
 static const char *GetSubModuleName(SubModuleId module_id) {
   static const char *sub_module_names[NUM_SUBMODUES] = {
     "UNKNOWN",    // SM_UNKNOWN
-    "BASE",       // SM_BASE
+    "CORE",       // SM_CORE
     "ANALYZER",   // SM_ANALYZER
     "COMMON",     // SM_COMMON
     "DEBUG",      // SM_DEBUG
@@ -180,30 +179,14 @@ static const char *GetSubModuleName(SubModuleId module_id) {
     "SESSION",    // SM_SESSION
     "UTILS",      // SM_UTILS
     "VM",         // SM_VM
-    "ABSTRACT"    // SM_ABSTRACT
+    "PROFILER",   // SM_PROFILER
+    "PS",         // SM_PS
+    "LITE"        // SM_LITE
   };
 
   return sub_module_names[module_id % NUM_SUBMODUES];
 }
-
-const char *EnumStrForMsLogLevel(MsLogLevel level) {
-  if (level == DEBUG) {
-    return "DEBUG";
-  } else if (level == INFO) {
-    return "INFO";
-  } else if (level == WARNING) {
-    return "WARNING";
-  } else if (level == ERROR) {
-    return "ERROR";
-  } else if (level == EXCEPTION) {
-    return "EXCEPTION";
-  } else {
-    return "NO_LEVEL";
-  }
-}
-
 void LogWriter::OutputLog(const std::ostringstream &msg) const {
-#ifndef USE_ANDROID_LOG
 #ifdef USE_GLOG
   auto submodule_name = GetSubModuleName(submodule_);
   google::LogMessage("", 0, GetGlogLevel(log_level_)).stream()
@@ -215,10 +198,6 @@ void LogWriter::OutputLog(const std::ostringstream &msg) const {
   auto slog_module_id = (submodule_ == SM_MD ? MD : ME);
   Dlog(static_cast<int>(slog_module_id), GetSlogLevel(log_level_), "[%s:%d] %s] %s", location_.file_, location_.line_,
        location_.func_, str_msg.c_str());
-#endif
-#else
-  printf("%s [%s:%d] %s] %s\n:", EnumStrForMsLogLevel(log_level_), location_.file_, location_.line_, location_.func_,
-         msg.str().c_str());
 #endif
 }
 
@@ -236,7 +215,7 @@ void LogWriter::operator^(const LogStream &stream) const {
   std::ostringstream oss;
   oss << location_.file_ << ":" << location_.line_ << " " << location_.func_ << "] ";
   if (exception_type_ != NoExceptionType && exception_type_ != IndexError && exception_type_ != TypeError &&
-      exception_type_ != ValueError && exception_type_ != AttributeError) {
+      exception_type_ != ValueError && exception_type_ != KeyError && exception_type_ != AttributeError) {
     oss << ExceptionTypeToString(exception_type_) << " ";
   }
   oss << msg.str();
@@ -395,7 +374,6 @@ class LogConfigParser {
     bool flag_error = false;
     std::string text;
     auto tok = lexer.GetNext(&text);
-
     // empty string
     if (tok == LogConfigToken::EOS) {
       return log_levels;

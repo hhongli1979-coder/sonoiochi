@@ -14,13 +14,12 @@
  * limitations under the License.
  */
 
-#include "mindspore/lite/tools/converter/parser/onnx/onnx_converter.h"
+#include "tools/converter/parser/onnx/onnx_converter.h"
+#include "tools/converter/parser/onnx/onnx_model_parser.h"
 
 namespace mindspore {
 namespace lite {
-OnnxConverter::OnnxConverter() {
-  modelParser = new OnnxModelParser();
-}
+OnnxConverter::OnnxConverter() { modelParser = new OnnxModelParser(); }
+
 }  // namespace lite
 }  // namespace mindspore
-

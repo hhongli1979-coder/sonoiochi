@@ -18,18 +18,18 @@
 #define MINDSPORE_CCSRC_FRONTEND_PARALLEL_CONTEXT_H_
 
 #include <cstdint>
-#include <memory>
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
+#include "abstract/abstract_value.h"
 #include "frontend/parallel/ops_info/ops_utils.h"
 #include "frontend/parallel/status.h"
-#include "utils/convert_utils.h"
 #include "ir/anf.h"
 #include "ir/func_graph.h"
+#include "utils/convert_utils.h"
 #include "utils/info.h"
-#include "abstract/abstract_value.h"
 
 namespace mindspore {
 namespace parallel {
@@ -52,14 +52,14 @@ class ParallelContext {
 
   static std::shared_ptr<ParallelContext> GetInstance();
 
-  void set_mirror_mean(bool mirror_mean);
-  bool mirror_mean() const { return mirror_mean_; }
+  void set_gradients_mean(bool gradients_mean);
+  bool gradients_mean() const { return gradients_mean_; }
 
   void set_full_batch(bool full_batch);
   bool full_batch() const { return full_batch_; }
 
-  void set_cast_before_mirror(bool cast_before_mirror);
-  bool cast_before_mirror() const { return cast_before_mirror_; }
+  void set_gradient_fp32_sync(bool gradient_fp32_sync);
+  bool gradient_fp32_sync() const { return gradient_fp32_sync_; }
 
   void set_loss_repeated_mean(bool loss_repeated_mean);
   bool loss_repeated_mean() const { return loss_repeated_mean_; }
@@ -67,11 +67,14 @@ class ParallelContext {
   void set_device_num(int32_t device_num);
   int32_t device_num() const { return device_num_; }
 
+  void set_pipeline_stage_split_num(const int32_t stages);
+  int32_t pipeline_stage_split_num() const { return pipeline_stage_split_num_; }
+
+  void set_stage(const std::vector<int32_t> &stages);
+  std::vector<int32_t> stage() const { return stages_; }
+
   void set_global_rank(int32_t global_rank);
   int32_t global_rank() const { return global_rank_; }
-
-  void set_communication_backend(const std::string &communication_backend);
-  std::string communication_backend() const { return communication_backend_; }
 
   bool set_parallel_mode(const std::string &parallel_mode);
   std::string parallel_mode() const { return parallel_mode_; }
@@ -110,15 +113,16 @@ class ParallelContext {
  private:
   ParallelContext();
   static std::shared_ptr<ParallelContext> inst_context_;
-  bool mirror_mean_;
+  bool gradients_mean_;
   bool full_batch_;
-  bool cast_before_mirror_;
+  bool gradient_fp32_sync_;
   bool loss_repeated_mean_;
   int32_t device_num_;
   int32_t global_rank_;
-  std::string communication_backend_;
   std::string parallel_mode_;
   std::string strategy_search_mode_;
+  std::vector<int32_t> stages_;
+  int32_t pipeline_stage_split_num_;
   bool parameter_broadcast_;
   bool device_num_is_set_;
   bool global_rank_is_set_;

@@ -14,7 +14,7 @@
 # ============================================================================
 """Transformer evaluation script."""
 
-import os
+import argparse
 import numpy as np
 
 import mindspore.nn as nn
@@ -40,12 +40,12 @@ def load_test_data(batch_size=1, data_file=None):
                                       "target_eos_ids", "target_eos_mask"],
                         shuffle=False)
     type_cast_op = deC.TypeCast(mstype.int32)
-    ds = ds.map(input_columns="source_eos_ids", operations=type_cast_op)
-    ds = ds.map(input_columns="source_eos_mask", operations=type_cast_op)
-    ds = ds.map(input_columns="target_sos_ids", operations=type_cast_op)
-    ds = ds.map(input_columns="target_sos_mask", operations=type_cast_op)
-    ds = ds.map(input_columns="target_eos_ids", operations=type_cast_op)
-    ds = ds.map(input_columns="target_eos_mask", operations=type_cast_op)
+    ds = ds.map(operations=type_cast_op, input_columns="source_eos_ids")
+    ds = ds.map(operations=type_cast_op, input_columns="source_eos_mask")
+    ds = ds.map(operations=type_cast_op, input_columns="target_sos_ids")
+    ds = ds.map(operations=type_cast_op, input_columns="target_sos_mask")
+    ds = ds.map(operations=type_cast_op, input_columns="target_eos_ids")
+    ds = ds.map(operations=type_cast_op, input_columns="target_eos_mask")
     # apply batch operations
     ds = ds.batch(batch_size, drop_remainder=True)
     ds.channel_name = 'transformer'
@@ -97,9 +97,14 @@ def run_transformer_eval():
     """
     Transformer evaluation.
     """
-    device_id = int(os.getenv('DEVICE_ID'))
-    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", reserve_class_name_in_scope=False,
-                        device_id=device_id)
+    parser = argparse.ArgumentParser(description='tranformer')
+    parser.add_argument("--device_target", type=str, default="Ascend",
+                        help="device where the code will be implemented, default is Ascend")
+    parser.add_argument('--device_id', type=int, default=0, help='device id of GPU or Ascend, default is 0')
+    args = parser.parse_args()
+
+    context.set_context(mode=context.GRAPH_MODE, device_target=args.device_target, reserve_class_name_in_scope=False,
+                        device_id=args.device_id)
 
     dataset = load_test_data(batch_size=transformer_net_cfg.batch_size, data_file=cfg.data_file)
     tfm_model = TransformerModel(config=transformer_net_cfg, is_training=False, use_one_hot_embeddings=False)
@@ -113,7 +118,7 @@ def run_transformer_eval():
     predictions = []
     source_sents = []
     target_sents = []
-    for batch in dataset.create_dict_iterator():
+    for batch in dataset.create_dict_iterator(output_numpy=True, num_epochs=1):
         source_sents.append(batch["source_eos_ids"])
         target_sents.append(batch["target_eos_ids"])
         source_ids = Tensor(batch["source_eos_ids"], mstype.int32)

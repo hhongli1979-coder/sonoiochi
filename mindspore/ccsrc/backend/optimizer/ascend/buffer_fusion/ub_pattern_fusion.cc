@@ -15,9 +15,7 @@
  */
 #include "backend/optimizer/ascend/buffer_fusion/ub_pattern_fusion.h"
 #include <vector>
-#include <tuple>
 #include <utility>
-#include <unordered_set>
 #include <unordered_map>
 #include <deque>
 #include <memory>
@@ -26,7 +24,7 @@
 #include "backend/kernel_compiler/kernel_fusion.h"
 #include "debug/anf_ir_dump.h"
 #include "backend/session/anf_runtime_algorithm.h"
-#include "frontend/operator/ops.h"
+#include "base/core_ops.h"
 #include "runtime/device/kernel_info.h"
 #include "utils/ms_context.h"
 

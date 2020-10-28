@@ -17,13 +17,15 @@ import atexit
 import os
 import re
 import threading
+from collections import defaultdict
 
 from mindspore import log as logger
 
 from ..._c_expression import Tensor
-from ..._checkparam import _check_str_by_regular
+from ..._checkparam import Validator
 from .._utils import _check_lineage_value, _check_to_numpy, _make_directory
 from ._summary_adapter import get_event_file_name, package_graph_event
+from ._explain_adapter import check_explain_proto
 from ._writer_pool import WriterPool
 
 # for the moment, this lock is for caution's sake,
@@ -55,7 +57,6 @@ def _get_summary_tensor_data():
 
 
 def _dictlist():
-    from collections import defaultdict
     return defaultdict(list)
 
 
@@ -64,29 +65,27 @@ class SummaryRecord:
     SummaryRecord is used to record the summary data and lineage data.
 
     The API will create a summary file and lineage files lazily in a given directory and writes data to them.
-    It writes the data to files by executing the 'record' method. In addition to record the data bubbled up from
+    It writes the data to files by executing the 'record' method. In addition to recording the data bubbled up from
     the network by defining the summary operators, SummaryRecord also supports to record extra data which
     can be added by calling add_value.
 
     Note:
-        1. Make sure to close the SummaryRecord at the end, or the process will not exit.
-           Please see the Example section below on how to properly close with two ways.
-        2. The SummaryRecord instance can only allow one at a time, otherwise it will cause problems with data writes.
+        1. Make sure to close the SummaryRecord at the end, otherwise the process will not exit.
+           Please see the Example section below to learn how to close properly in two ways.
+        2. Only one SummaryRecord instance is allowed at a time, otherwise it will cause data writing problems.
+        3. SummaryRecord only supports Linux systems.
 
     Args:
         log_dir (str): The log_dir is a directory location to save the summary.
-        queue_max_size (int): Deprecated. The capacity of event queue.(reserved). Default: 0.
-        flush_time (int): Deprecated. Frequency to flush the summaries to disk, the unit is second. Default: 120.
         file_prefix (str): The prefix of file. Default: "events".
         file_suffix (str): The suffix of file. Default: "_MS".
         network (Cell): Obtain a pipeline through network for saving graph summary. Default: None.
-        max_file_size (Optional[int]): The maximum size in bytes each file can be written to the disk. \
+        max_file_size (Optional[int]): The maximum size of each file that can be written to disk (in bytes). \
             Unlimited by default. For example, to write not larger than 4GB, specify `max_file_size=4 * 1024**3`.
 
     Raises:
-        TypeError: If `max_file_size`, `queue_max_size` or `flush_time` is not int, \
-            or `file_prefix` and `file_suffix` is not str.
-        RuntimeError: If the log_dir can not be resolved to a canonicalized absolute pathname.
+        TypeError: If the type of `max_file_size` is not int, or the type of `file_prefix` or `file_suffix` is not str.
+        RuntimeError: If the log_dir is not a normalized absolute path name.
 
     Examples:
         >>> # use in with statement to auto close
@@ -100,45 +99,25 @@ class SummaryRecord:
         >>>     summary_record.close()
     """
 
-    def __init__(self,
-                 log_dir,
-                 queue_max_size=0,
-                 flush_time=120,
-                 file_prefix="events",
-                 file_suffix="_MS",
-                 network=None,
-                 max_file_size=None):
+    def __init__(self, log_dir, file_prefix="events", file_suffix="_MS", network=None, max_file_size=None):
 
         self._closed, self._event_writer = False, None
         self._mode, self._data_pool = 'train', _dictlist()
 
-        _check_str_by_regular(file_prefix)
-        _check_str_by_regular(file_suffix)
+        Validator.check_str_by_regular(file_prefix)
+        Validator.check_str_by_regular(file_suffix)
 
         self.log_path = _make_directory(log_dir)
 
         if not isinstance(max_file_size, (int, type(None))):
             raise TypeError("The 'max_file_size' should be int type.")
 
-        if not isinstance(queue_max_size, int) or not isinstance(flush_time, int):
-            raise TypeError("`queue_max_size` and `flush_time` should be int")
         if not isinstance(file_prefix, str) or not isinstance(file_suffix, str):
             raise TypeError("`file_prefix` and `file_suffix`  should be str.")
 
         if max_file_size is not None and max_file_size < 0:
             logger.warning("The 'max_file_size' should be greater than 0.")
             max_file_size = None
-
-        self.queue_max_size = queue_max_size
-        if queue_max_size < 0:
-            # 0 is not limit
-            logger.warning("The queue_max_size(%r) set error, will use the default value: 0", queue_max_size)
-            self.queue_max_size = 0
-
-        self.flush_time = flush_time
-        if flush_time <= 0:
-            logger.warning("The flush_time(%r) set error, will use the default value: 120", flush_time)
-            self.flush_time = 120
 
         self.prefix = file_prefix
         self.suffix = file_suffix
@@ -155,7 +134,9 @@ class SummaryRecord:
         self._event_writer = WriterPool(log_dir,
                                         max_file_size,
                                         summary=self.full_file_name,
-                                        lineage=get_event_file_name('events', '_lineage'))
+                                        lineage=get_event_file_name(self.prefix, '_lineage'),
+                                        explainer=get_event_file_name(self.prefix, '_explain'))
+        _get_summary_tensor_data()
         atexit.register(self.close)
 
     def __enter__(self):
@@ -170,10 +151,11 @@ class SummaryRecord:
 
     def set_mode(self, mode):
         """
-        Set the mode for the recorder to be aware. The mode is set 'train' by default.
+        Sets the training phase. Different training phases affect data recording.
 
         Args:
-            mode (str): The mode to set, which should be 'train' or 'eval'.
+            mode (str): The mode to be set, which should be 'train' or 'eval'. When the mode is 'eval',
+                summary_record will not record the data of summary operators.
 
         Raises:
             ValueError: When the mode is not recognized.
@@ -189,30 +171,28 @@ class SummaryRecord:
 
     def add_value(self, plugin, name, value):
         """
-        Add value to be record later on.
-
-        When the plugin is 'tensor', 'scalar', 'image' or 'histogram',
-        the name should be the tag name, and the value should be a Tensor.
-
-        When the plugin plugin is 'graph', the value should be a GraphProto.
-
-        When the plugin 'dataset_graph', 'train_lineage', 'eval_lineage',
-        or 'custom_lineage_data', the value should be a proto message.
-
+        Add value to be recorded later.
 
         Args:
-            plugin (str): The plugin for the value.
-            name (str): The name for the value.
+            plugin (str): The value of the plugin.
+            name (str): The value of the name.
             value (Union[Tensor, GraphProto, TrainLineage, EvaluationLineage, DatasetGraph, UserDefinedInfo]): \
                 The value to store.
 
-                - GraphProto: The 'value' should be a serialized string this type when the plugin is 'graph'.
-                - Tensor: The 'value' should be this type when the plugin is 'scalar', 'image', 'tensor' or 'histogram'.
-                - TrainLineage: The 'value' should be this type when the plugin is 'train_lineage'.
-                - EvaluationLineage: The 'value' should be this type when the plugin is 'eval_lineage'.
-                - DatasetGraph: The 'value' should be this type when the plugin is 'dataset_graph'.
-                - UserDefinedInfo: The 'value' should be this type when the plugin is 'custom_lineage_data'.
-
+                - The data type of value should be 'GraphProto' (see mindspore/ccsrc/anf_ir.proto) object
+                  when the plugin is 'graph'.
+                - The data type of value should be 'Tensor' object when the plugin is 'scalar', 'image', 'tensor'
+                  or 'histogram'.
+                - The data type of value should be a 'TrainLineage' object when the plugin is 'train_lineage',
+                  see mindspore/ccsrc/lineage.proto.
+                - The data type of value should be a 'EvaluationLineage' object when the plugin is 'eval_lineage',
+                  see mindspore/ccsrc/lineage.proto.
+                - The data type of value should be a 'DatasetGraph' object when the plugin is 'dataset_graph',
+                  see mindspore/ccsrc/lineage.proto.
+                - The data type of value should be a 'UserDefinedInfo' object when the plugin is 'custom_lineage_data',
+                  see mindspore/ccsrc/lineage.proto.
+                - The data type of value should be a 'Explain' object when the plugin is 'explainer',
+                  see mindspore/ccsrc/summary.proto.
         Raises:
             ValueError: When the name is not valid.
             TypeError: When the value is not a Tensor.
@@ -238,6 +218,9 @@ class SummaryRecord:
         elif plugin == 'graph':
             package_graph_event(value)
             self._data_pool[plugin].append(dict(value=value))
+        elif plugin == 'explainer':
+            check_explain_proto(value)
+            self._data_pool[plugin].append(dict(value=value.SerializeToString()))
         else:
             raise ValueError(f'No such plugin of {repr(plugin)}')
 
@@ -247,9 +230,9 @@ class SummaryRecord:
 
         Args:
             step (int): Represents training step number.
-            train_network (Cell): The network that called the callback.
+            train_network (Cell): The network to call the callback.
             plugin_filter (Optional[Callable[[str], bool]]): The filter function, \
-                which is used to filter out plugins from being written by return False.
+                which is used to filter out plugins from being written by returning False.
 
         Returns:
             bool, whether the record process is successful or not.
@@ -341,7 +324,7 @@ class SummaryRecord:
 
     def close(self):
         """
-        Flush all events and close summary records. Please use with statement to autoclose.
+        Flush all events and close summary records. Please use the statement to autoclose.
 
         Examples:
             >>> try:

@@ -14,30 +14,23 @@
  * limitations under the License.
  */
 
-#ifndef CONVERTER_FLAGS_H
-#define CONVERTER_FLAGS_H
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_CONVERTER_FLAGS_H
+#define MINDSPORE_LITE_TOOLS_CONVERTER_CONVERTER_FLAGS_H
 
 #include <string>
 #include "tools/common/flag_parser.h"
+#include "ir/dtype/type_id.h"
 #include "schema/inner/model_generated.h"
 
 namespace mindspore {
 namespace lite {
 using mindspore::schema::QuantType;
+using mindspore::schema::QuantType_AwareTraining;
 using mindspore::schema::QuantType_PostTraining;
 using mindspore::schema::QuantType_QUANT_NONE;
-using mindspore::schema::QuantType_AwareTrainning;
 using mindspore::schema::QuantType_WeightQuant;
-using mindspore::schema::QuantType_PostTraining;
-using mindspore::schema::QuantType_PostTraining;
 namespace converter {
-enum FmkType {
-  FmkType_TF = 0,
-  FmkType_CAFFE = 1,
-  FmkType_ONNX = 2,
-  FmkType_MS = 3,
-  FmkType_TFLITE = 4
-};
+enum FmkType { FmkType_TF = 0, FmkType_CAFFE = 1, FmkType_ONNX = 2, FmkType_MS = 3, FmkType_TFLITE = 4 };
 
 class Flags : public virtual mindspore::lite::FlagParser {
  public:
@@ -46,13 +39,6 @@ class Flags : public virtual mindspore::lite::FlagParser {
   ~Flags() override = default;
 
   int Init(int argc, const char **argv);
-
- private:
-  bool ValidateString(std::string pattern, std::string input);
-
-  //  int ValidateAwareQuantizerCLI();
-  //
-  //  int ValidateWeighQuantCLI();
 
  public:
   std::string modelFile;
@@ -66,23 +52,22 @@ class Flags : public virtual mindspore::lite::FlagParser {
   // used for quantization
   std::string quantTypeIn;
   QuantType quantType;
-  std::string inferenceType;
+  std::string inferenceTypeIn;
+  std::string inputDataTypeIn;
+  std::string outputDataTypeIn;
   // used for parse aware trainning
-  std::string inputInferenceTypeIn;
-  //  mindspore::predict::DataType inputInferenceType = DataType_DT_FLOAT;
-  int inputInferenceType = 0;
-  std::string stdDev;
-  std::string mean;
+  TypeId inputDataType;
+  TypeId outputDataType;
   // used for post-trainning-weight
-  std::string quantSize;
+  std::string quantWeightSize;
   std::string bitNum;
   std::string configFile;
-  bool formatTrans = true;
-  std::string convWeightQuantChannelThreshold;
+  std::string quantWeightChannel;
+  std::string trainModelIn;
+  bool trainModel = false;
 };
 }  // namespace converter
 }  // namespace lite
 }  // namespace mindspore
 
 #endif
-

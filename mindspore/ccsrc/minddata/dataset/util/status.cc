@@ -48,6 +48,15 @@ std::string CodeAsString(const StatusCode c) {
       case StatusCode::kProfilingError:
         s = "Error encountered while profiling";
         break;
+      case StatusCode::kSyntaxError:
+        s = "Syntax error";
+        break;
+      case StatusCode::kBuddySpaceFull:
+        s = "BuddySpace full";
+        break;
+      case StatusCode::kNetWorkError:
+        s = "Network error";
+        break;
       case StatusCode::kUnexpectedError:
       default:
         s = "Unexpected error";
@@ -57,7 +66,7 @@ std::string CodeAsString(const StatusCode c) {
   return std::string(s);
 }
 
-Status::Status(StatusCode c) noexcept : code_(c), err_msg_(std::move(CodeAsString(c))) {}
+Status::Status(StatusCode c) noexcept : code_(c), err_msg_(CodeAsString(c)) {}
 
 Status::Status() noexcept : code_(StatusCode::kOK), err_msg_("") {}
 

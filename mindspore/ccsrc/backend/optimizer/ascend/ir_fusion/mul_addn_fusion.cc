@@ -16,8 +16,6 @@
 #include "backend/optimizer/ascend/ir_fusion/mul_addn_fusion.h"
 #include <vector>
 #include <memory>
-#include <string>
-#include <tuple>
 #include <utility>
 #include "backend/session/anf_runtime_algorithm.h"
 #include "frontend/optimizer/opt.h"
@@ -86,6 +84,9 @@ const AnfNodePtr MulAddNFusion::Process(const FuncGraphPtr &graph, const AnfNode
       lossscale_input_index = index;
       break;
     }
+  }
+  if (AnfAlgo::IsDynamicShape(mul->input(lossscale_input_index))) {
+    return nullptr;
   }
   auto constant_shape = AnfAlgo::GetOutputInferShape(mul->input(lossscale_input_index), 0);
   if (!(constant_shape.size() == 0 || (constant_shape.size() == 1 && constant_shape[0] == 1))) {

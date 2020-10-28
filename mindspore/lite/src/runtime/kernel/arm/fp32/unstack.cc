@@ -24,11 +24,18 @@ using mindspore::schema::PrimitiveType_Unstack;
 
 namespace mindspore::kernel {
 int UnstackCPUKernel::Init() {
-  auto input = inputs_.at(0);
+  if (!InferShapeDone()) {
+    return RET_OK;
+  }
+  return ReSize();
+}
+
+int UnstackCPUKernel::ReSize() {
+  auto input = in_tensors_.at(0);
   MS_ASSERT(input != nullptr);
   size_t shape_size = input->shape().size();
 
-  auto para = reinterpret_cast<UnstackParameter *>(opParameter);
+  auto para = reinterpret_cast<UnstackParameter *>(op_parameter_);
   para->pre_dims_ = 1;
   para->axis_dim_ = 1;
   para->after_dims_ = 1;
@@ -36,16 +43,19 @@ int UnstackCPUKernel::Init() {
     para->axis_ += shape_size;
   }
   for (size_t i = 0; i < shape_size; i++) {
-    if (i < para->axis_) {
+    if (static_cast<int>(i) < para->axis_) {
       para->pre_dims_ *= input->DimensionSize(i);
-    } else if (i > para->axis_) {
+    } else if (static_cast<int>(i) > para->axis_) {
       para->after_dims_ *= input->DimensionSize(i);
     } else {
       para->axis_dim_ = input->DimensionSize(i);
     }
   }
-
-  output_addr_array_ = reinterpret_cast<float **>(malloc(sizeof(float *) * outputs_.size()));
+  if (output_addr_array_ != nullptr) {
+    free(output_addr_array_);
+    output_addr_array_ = nullptr;
+  }
+  output_addr_array_ = reinterpret_cast<float **>(malloc(sizeof(float *) * out_tensors_.size()));
   if (output_addr_array_ == nullptr) {
     MS_LOG(ERROR) << "Failed to malloc memory";
     return lite::RET_ERROR;
@@ -53,27 +63,26 @@ int UnstackCPUKernel::Init() {
   return RET_OK;
 }
 
-int UnstackCPUKernel::ReSize() { return RET_OK; }
-
 int UnstackCPUKernel::Run() {
-  float *input = reinterpret_cast<float *>(inputs_.at(0)->Data());
-  size_t out_num = outputs_.size();
+  float *input = reinterpret_cast<float *>(in_tensors_.at(0)->MutableData());
+  size_t out_num = out_tensors_.size();
   for (size_t i = 0; i < out_num; i++) {
-    output_addr_array_[i] = reinterpret_cast<float *>(outputs_.at(i)->Data());
+    output_addr_array_[i] = reinterpret_cast<float *>(out_tensors_.at(i)->MutableData());
   }
-  Unistack(input, output_addr_array_, reinterpret_cast<UnstackParameter *>(opParameter));
+  Unistack(input, output_addr_array_, reinterpret_cast<UnstackParameter *>(op_parameter_));
   return RET_OK;
 }
 
-kernel::LiteKernel *CpuUnstackFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                                const std::vector<lite::tensor::Tensor *> &outputs,
-                                                OpParameter *parameter, const lite::Context *ctx,
-                                                const KernelKey &desc) {
+kernel::LiteKernel *CpuUnstackFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                                const std::vector<lite::Tensor *> &outputs, OpParameter *parameter,
+                                                const lite::InnerContext *ctx, const KernelKey &desc,
+                                                const mindspore::lite::PrimitiveC *primitive) {
   MS_ASSERT(parameter != nullptr);
   MS_ASSERT(desc.type == PrimitiveType_Unstack);
-  auto *kernel = new (std::nothrow) UnstackCPUKernel(parameter, inputs, outputs);
+  auto *kernel = new (std::nothrow) UnstackCPUKernel(parameter, inputs, outputs, ctx, primitive);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "Create kernel failed, name: " << parameter->name_;
+    free(parameter);
     return nullptr;
   }
   auto ret = kernel->Init();

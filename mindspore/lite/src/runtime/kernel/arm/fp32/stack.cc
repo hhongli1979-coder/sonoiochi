@@ -17,7 +17,8 @@
 #include <vector>
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "src/runtime/kernel/arm/nnacl/fp32/stack.h"
+#include "nnacl/fp32/stack.h"
+#include "nnacl/stack_parameter.h"
 #include "include/errorcode.h"
 
 using mindspore::lite::KernelRegistrar;
@@ -26,76 +27,61 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Stack;
 
 namespace mindspore::kernel {
+int StackCPUKernel::ReSize() {
+  StackParameter *param = reinterpret_cast<StackParameter *>(op_parameter_);
+  auto input0_shape = in_tensors_[0]->shape();
+  axis_ = param->axis_ < 0 ? param->axis_ + input0_shape.size() + 1 : param->axis_;
+  return RET_OK;
+}
+
 int StackCPUKernel::Init() {
-  StackParameter *param = reinterpret_cast<StackParameter *>(opParameter);
-  auto input0_shape = inputs_[0]->shape();
-  axis_ = param->axis_ < 0 ? param->axis_ + input0_shape.size() : param->axis_;
-  schema::Format input0_format = inputs_[0]->GetFormat();
-  bool need_convert_format = false;
-  for (size_t i = 1; i < inputs_.size(); ++i) {
-    if (inputs_[i]->GetFormat() != input0_format) {
-      need_convert_format = true;
-    }
-  }
-  if (!need_convert_format) {
-    outputs_[0]->SetFormat(input0_format);
+  if (!InferShapeDone()) {
     return RET_OK;
   }
 
-  for (size_t i = 0; i < inputs_.size(); ++i) {
-    if (inputs_[i]->GetFormat() != schema::Format_NHWC) {
-      convert_functions_[i] = LayoutTransform(inputs_[i]->data_type(), inputs_[i]->GetFormat(), schema::Format_NHWC);
-      if (convert_functions_[i] == nullptr) {
-        MS_LOG(ERROR) << "Can not convert format " << inputs_[i]->GetFormat() << " to " << schema::Format_NHWC;
-        return RET_ERROR;
-      }
-      size_t packed_input_size =
-        inputs_[i]->Channel() * inputs_[i]->Batch() * inputs_[i]->Height() * inputs_[i]->Width();
-      packed_inputs_[i] = reinterpret_cast<float *>(malloc(packed_input_size * sizeof(float)));
-      if (packed_inputs_[i] == nullptr) {
-        MS_LOG(ERROR) << "malloc memory fail!";
-        return RET_ERROR;
-      }
-      memset(packed_inputs_[i], 0, packed_input_size * sizeof(float));
-    } else {
-      convert_functions_[i] = nullptr;
-      packed_inputs_[i] = nullptr;
-    }
-  }
-  outputs_[0]->SetFormat(schema::Format_NHWC);
-  return RET_OK;
+  return ReSize();
 }
 
 int StackCPUKernel::Run() {
-  size_t inputs_num = inputs_.size();
-  auto input0_shape = inputs_[0]->shape();
-  auto *output_data = reinterpret_cast<float *>(outputs_[0]->Data());
-  float *inputs[inputs_num];
-  for (size_t i = 0; i < inputs_num; ++i) {
-    inputs[i] = reinterpret_cast<float *>(inputs_[i]->Data());
-    if (convert_functions_[i] != nullptr) {
-      convert_functions_[i](inputs[i], packed_inputs_[i], inputs_[i]->Batch(),
-                            inputs_[i]->Height() * inputs_[i]->Width(), inputs_[i]->Channel());
-    } else {
-      packed_inputs_[i] = inputs[i];
-    }
+  size_t inputs_num = in_tensors_.size();
+  auto input0 = in_tensors_[0];
+  if (inputs_num == 1) {
+    auto *output_data = reinterpret_cast<int8_t *>(out_tensors_[0]->MutableData());
+    DoStackOneInput(reinterpret_cast<const int8_t *>(input0->MutableData()), output_data, input0->Size());
+    return RET_OK;
   }
-  DoStack(packed_inputs_.data(), inputs_num, input0_shape.data(), input0_shape.size(), axis_, output_data);
+  auto input0_shape = in_tensors_[0]->shape();
+  if (in_tensors_[0]->data_type() == kNumberTypeFloat32 || in_tensors_[0]->data_type() == kNumberTypeFloat) {
+    auto *output_data = reinterpret_cast<float *>(out_tensors_[0]->MutableData());
+    float *inputs[inputs_num];
+    for (size_t i = 0; i < inputs_num; ++i) {
+      inputs[i] = reinterpret_cast<float *>(in_tensors_[i]->MutableData());
+    }
+    DoStack(inputs, inputs_num, input0_shape.data(), input0_shape.size(), axis_, output_data);
+  } else {
+    auto *output_data = reinterpret_cast<int32_t *>(out_tensors_[0]->MutableData());
+    int32_t *inputs[inputs_num];
+    for (size_t i = 0; i < inputs_num; ++i) {
+      inputs[i] = reinterpret_cast<int32_t *>(in_tensors_[i]->MutableData());
+    }
+    DoStackInt32(inputs, inputs_num, input0_shape.data(), input0_shape.size(), axis_, output_data);
+  }
   return RET_OK;
 }
 
-kernel::LiteKernel *CpuStackFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                              const std::vector<lite::tensor::Tensor *> &outputs,
-                                              OpParameter *op_parameter, const lite::Context *ctx,
-                                              const kernel::KernelKey &desc) {
+kernel::LiteKernel *CpuStackFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                              const std::vector<lite::Tensor *> &outputs, OpParameter *op_parameter,
+                                              const lite::InnerContext *ctx, const kernel::KernelKey &desc,
+                                              const mindspore::lite::PrimitiveC *primitive) {
   if (op_parameter == nullptr) {
     MS_LOG(ERROR) << "Input op_parameter is nullptr!";
     return nullptr;
   }
   MS_ASSERT(desc.type == schema::PrimitiveType_Stack);
-  auto *kernel = new (std::nothrow) StackCPUKernel(op_parameter, inputs, outputs);
+  auto *kernel = new (std::nothrow) StackCPUKernel(op_parameter, inputs, outputs, ctx, primitive);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "new StackCPUKernel fail!";
+    free(op_parameter);
     return nullptr;
   }
 
@@ -110,4 +96,5 @@ kernel::LiteKernel *CpuStackFp32KernelCreator(const std::vector<lite::tensor::Te
 }
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Stack, CpuStackFp32KernelCreator)
+REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_Stack, CpuStackFp32KernelCreator)
 }  // namespace mindspore::kernel

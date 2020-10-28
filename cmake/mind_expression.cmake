@@ -15,13 +15,15 @@ include(${CMAKE_SOURCE_DIR}/cmake/external_libs/json.cmake)
 include(${CMAKE_SOURCE_DIR}/cmake/dependency_securec.cmake)
 include(${CMAKE_SOURCE_DIR}/cmake/external_libs/protobuf.cmake)
 
-if (ENABLE_DEBUGGER OR ENABLE_SERVING OR ENABLE_TESTCASES)
+if (MS_BUILD_GRPC)
     # build dependencies of gRPC
     include(${CMAKE_SOURCE_DIR}/cmake/external_libs/absl.cmake)
     include(${CMAKE_SOURCE_DIR}/cmake/external_libs/c-ares.cmake)
     include(${CMAKE_SOURCE_DIR}/cmake/external_libs/zlib.cmake)
     # build gRPC
     include(${CMAKE_SOURCE_DIR}/cmake/external_libs/grpc.cmake)
+    # build event
+    include(${CMAKE_SOURCE_DIR}/cmake/external_libs/libevent.cmake)
 endif()
 
 include(${CMAKE_SOURCE_DIR}/cmake/external_libs/pybind11.cmake)

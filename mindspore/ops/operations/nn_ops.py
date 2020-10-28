@@ -18,18 +18,13 @@
 import math
 import operator
 from functools import reduce
-
 import numpy as np
-
 from ... import context
-from ..._c_expression import signature_rw as sig_rw
-from ..._c_expression import signature_kind as sig_kind
-from ..._c_expression import signature_dtype as sig_dtype
+from .. import signature as sig
 from ..._checkparam import Validator as validator
 from ..._checkparam import Rel
 from ...common import dtype as mstype
-from ..primitive import Primitive, PrimitiveWithInfer, prim_attr_register
-from ..operations.math_ops import _infer_shape_reduce
+from ..primitive import Primitive, PrimitiveWithInfer, PrimitiveWithCheck, prim_attr_register
 
 
 def _check_positive_int_or_tuple(arg_name, arg_value, prim_name, allow_four=False, ret_four=False):
@@ -63,6 +58,23 @@ def _check_positive_int_or_tuple(arg_name, arg_value, prim_name, allow_four=Fals
     return ret_value
 
 
+def _check_shape(arg_name, arg_value, prim_name):
+    """
+    Checks whether an shape dims is a positive int elements.
+    """
+
+    def _raise_message():
+        raise ValueError(f"For '{prim_name}' attr '{arg_name}' dims elements should be positive int numbers, "
+                         f"but got {arg_value}")
+
+    validator.check_value_type(arg_name, arg_value, (list, tuple), prim_name)
+    for item in arg_value:
+        if isinstance(item, int) and item > 0:
+            continue
+        _raise_message()
+    return arg_value
+
+
 class Flatten(PrimitiveWithInfer):
     r"""
     Flattens a tensor without changing its batch size on the 0-th axis.
@@ -86,7 +98,7 @@ class Flatten(PrimitiveWithInfer):
         pass
 
     def infer_shape(self, input_x):
-        validator.check_integer('input_x rank', len(input_x), 1, Rel.GE, self.name)
+        validator.check_int(len(input_x), 1, Rel.GE, 'input_x rank', self.name)
         prod = 1 if len(input_x) == 1 else reduce(operator.mul, input_x[1:])
         return input_x[0], prod
 
@@ -100,7 +112,7 @@ class Softmax(PrimitiveWithInfer):
     Softmax operation.
 
     Applies the Softmax operation to the input tensor on the specified axis.
-    Suppose a slice along the given aixs :math:`x` then for each element :math:`x_i`
+    Suppose a slice in the given aixs :math:`x`, then for each element :math:`x_i`,
     the Softmax function is shown as follows:
 
     .. math::
@@ -109,10 +121,10 @@ class Softmax(PrimitiveWithInfer):
     where :math:`N` is the length of the tensor.
 
     Args:
-        axis (Union[int, tuple]): The axis to do the Softmax operation. Default: -1.
+        axis (Union[int, tuple]): The axis to perform the Softmax operation. Default: -1.
 
     Inputs:
-        - **logits** (Tensor) - The input of Softmax.
+        - **logits** (Tensor) - The input of Softmax, with float16 or float32 data type.
 
     Outputs:
         Tensor, with the same type and shape as the logits.
@@ -134,14 +146,15 @@ class Softmax(PrimitiveWithInfer):
             validator.check_value_type("item of axis", item, [int], self.name)
 
     def infer_shape(self, logits):
-        validator.check_integer("length of axis", len(self.axis), 1, Rel.GE, self.name)
+        validator.check_int(len(self.axis), 1, Rel.GE, "length of axis", self.name)
         rank = len(logits)
         for axis_v in self.axis:
-            validator.check_int_range("axis", axis_v, -rank, rank, Rel.INC_LEFT, self.name)
+            validator.check_int_range(axis_v, -rank, rank, Rel.INC_LEFT, "axis", self.name)
         return logits
 
     def infer_dtype(self, logits):
         validator.check_subclass("logits", logits, mstype.tensor, self.name)
+        validator.check_tensor_type_same({"logits": logits}, mstype.float_type, self.name)
         return logits
 
 
@@ -150,7 +163,7 @@ class LogSoftmax(PrimitiveWithInfer):
     Log Softmax activation function.
 
     Applies the Log Softmax function to the input tensor on the specified axis.
-    Suppose a slice along the given aixs :math:`x` then for each element :math:`x_i`
+    Suppose a slice in the given aixs, :math:`x` for each element :math:`x_i`,
     the Log Softmax function is shown as follows:
 
     .. math::
@@ -159,10 +172,10 @@ class LogSoftmax(PrimitiveWithInfer):
     where :math:`N` is the length of the Tensor.
 
     Args:
-        axis (int): The axis to do the Log softmax operation. Default: -1.
+        axis (int): The axis to perform the Log softmax operation. Default: -1.
 
     Inputs:
-        - **logits** (Tensor) - The input of Log Softmax.
+        - **logits** (Tensor) - The input of Log Softmax, with float16 or float32 data type.
 
     Outputs:
         Tensor, with the same type and shape as the logits.
@@ -180,11 +193,12 @@ class LogSoftmax(PrimitiveWithInfer):
 
     def infer_shape(self, logits):
         rank = len(logits)
-        validator.check_int_range('axis', self.axis, -rank, rank, Rel.INC_LEFT, self.name)
+        validator.check_int_range(self.axis, -rank, rank, Rel.INC_LEFT, 'axis', self.name)
         return logits
 
     def infer_dtype(self, logits):
         validator.check_subclass("logits", logits, mstype.tensor, self.name)
+        validator.check_tensor_type_same({"logits": logits}, mstype.float_type, self.name)
         return logits
 
 
@@ -199,7 +213,7 @@ class Softplus(PrimitiveWithInfer):
         \text{output} = \log(1 + \exp(\text{input_x})),
 
     Inputs:
-        - **input_x** (Tensor) - The input tensor whose data type should be float.
+        - **input_x** (Tensor) - The input tensor whose data type must be float.
 
     Outputs:
         Tensor, with the same type and shape as the `input_x`.
@@ -213,7 +227,7 @@ class Softplus(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self):
-        """init Softplus"""
+        """Initialize Softplus"""
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
 
     def infer_shape(self, input_x):
@@ -231,10 +245,10 @@ class Softsign(PrimitiveWithInfer):
     The function is shown as follows:
 
     .. math::
-        \text{output} = \frac{\text{input_x}}{1 + \abs{\text{input_x}}},
+        \text{output} = \frac{\text{input_x}}{1 + \left| \text{input_x} \right|},
 
     Inputs:
-        - **input_x** (Tensor) - The input tensor whose data type should be float16 or float32.
+        - **input_x** (Tensor) - The input tensor whose data type must be float16 or float32.
 
     Outputs:
         Tensor, with the same type and shape as the `input_x`.
@@ -248,7 +262,7 @@ class Softsign(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self):
-        """init Softsign"""
+        """Initialize Softsign"""
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
 
     def infer_shape(self, input_x):
@@ -280,7 +294,7 @@ class ReLU(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self):
-        """init ReLU"""
+        """Initialize ReLU"""
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
 
     def infer_shape(self, input_x):
@@ -298,7 +312,7 @@ class ReLU6(PrimitiveWithInfer):
     It returns :math:`\min(\max(0,x), 6)` element-wise.
 
     Inputs:
-        - **input_x** (Tensor) - The input tensor.
+        - **input_x** (Tensor) - The input tensor, with float16 or float32 data type.
 
     Outputs:
         Tensor, with the same type and shape as the `input_x`.
@@ -311,7 +325,7 @@ class ReLU6(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self):
-        """init ReLU6"""
+        """Initialize ReLU6"""
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
 
     def infer_shape(self, input_x):
@@ -329,7 +343,7 @@ class ReLUV2(PrimitiveWithInfer):
     It returns :math:`\max(x,\  0)` element-wise.
 
     Inputs:
-        - **input_x** (Tensor) - The input tensor should be a 4-D tensor.
+        - **input_x** (Tensor) - The input tensor must be a 4-D tensor.
 
     Outputs:
         - **output** (Tensor) - Has the same type and shape as the `input_x`.
@@ -345,7 +359,7 @@ class ReLUV2(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self):
-        """init ReLUV2"""
+        """Initialize ReLUV2"""
         self.init_prim_io_names(inputs=['x'], outputs=['output', 'mask'])
 
     def __infer__(self, input_x):
@@ -382,14 +396,14 @@ class ReLUV2(PrimitiveWithInfer):
 class Elu(PrimitiveWithInfer):
     r"""
     Computes exponential linear: `alpha * (exp(x) - 1)` if x < 0, `x` otherwise.
-    The data type of input tensor should be float.
+    The data type of input tensor must be float.
 
     Args:
         alpha (float): The coefficient of negative factor whose type is float,
             only support '1.0' currently. Default: 1.0.
 
     Inputs:
-        - **input_x** (Tensor) - The input tensor whose data type should be float.
+        - **input_x** (Tensor) - The input tensor whose data type must be float.
 
     Outputs:
         Tensor, has the same shape and data type as `input_x`.
@@ -404,7 +418,7 @@ class Elu(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, alpha=1.0):
-        """Init Elu"""
+        """Initialize Elu"""
         validator.check_value_type("alpha", alpha, [float], self.name)
         validator.check_number("alpha", alpha, 1.0, Rel.EQ, self.name)
 
@@ -427,10 +441,10 @@ class HSwish(PrimitiveWithInfer):
     .. math::
         \text{hswish}(x_{i}) = x_{i} * \frac{ReLU6(x_{i} + 3)}{6},
 
-    where :math:`x_{i}` is the :math:`i`-th slice along the given dim of the input Tensor.
+    where :math:`x_{i}` is the :math:`i`-th slice in the given dimension of the input Tensor.
 
     Inputs:
-        - **input_data** (Tensor) - The input of HSwish.
+        - **input_data** (Tensor) - The input of HSwish, data type must be float16 or float32.
 
     Outputs:
         Tensor, with the same type and shape as the `input_data`.
@@ -465,7 +479,7 @@ class Sigmoid(PrimitiveWithInfer):
     where :math:`x_i` is the element of the input.
 
     Inputs:
-        - **input_x** (Tensor) - The input of Sigmoid.
+        - **input_x** (Tensor) - The input of Sigmoid, data type must be float16 or float32.
 
     Outputs:
         Tensor, with the same type and shape as the input_x.
@@ -500,10 +514,10 @@ class HSigmoid(PrimitiveWithInfer):
     .. math::
         \text{hsigmoid}(x_{i}) = max(0, min(1, \frac{x_{i} + 3}{6})),
 
-    where :math:`x_{i}` is the :math:`i`-th slice along the given dim of the input Tensor.
+    where :math:`x_{i}` is the :math:`i`-th slice in the given dimension of the input Tensor.
 
     Inputs:
-        - **input_data** (Tensor) - The input of HSigmoid.
+        - **input_data** (Tensor) - The input of HSigmoid, data type must be float16 or float32.
 
     Outputs:
         Tensor, with the same type and shape as the `input_data`.
@@ -583,7 +597,7 @@ class FusedBatchNorm(Primitive):
         epsilon (float): A small value added for numerical stability. Default: 1e-5.
         momentum (float): The hyper parameter to compute moving average for running_mean and running_var
             (e.g. :math:`new\_running\_mean = momentum * running\_mean + (1 - momentum) * current\_mean`).
-            Momentum value should be [0, 1]. Default: 0.9.
+            Momentum value must be [0, 1]. Default: 0.9.
 
     Inputs:
         - **input_x** (Tensor) - Tensor of shape :math:`(N, C)`.
@@ -610,28 +624,139 @@ class FusedBatchNorm(Primitive):
         >>> op = P.FusedBatchNorm()
         >>> output = op(input_x, scale, bias, mean, variance)
     """
+    __mindspore_signature__ = (
+        sig.make_sig('input_x', dtype=sig.sig_dtype.T2),
+        sig.make_sig('scale', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('bias', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('mean', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('variance', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+    )
 
     @prim_attr_register
     def __init__(self, mode=0, epsilon=1e-5, momentum=0.1):
         self.init_prim_io_names(inputs=['x', 'scale', 'b', 'mean', 'variance'],
                                 outputs=['y', 'running_mean', 'running_variance', 'save_mean', 'save_inv_variance'])
-        self.mode = validator.check_integer('mode', mode, [0, 1], Rel.IN, self.name)
-        self.epsilon = validator.check_number_range('epsilon', epsilon, 0, 1, Rel.INC_RIGHT, self.name)
-        self.momentum = validator.check_number_range('momentum', momentum, 0, 1, Rel.INC_BOTH, self.name)
+        self.mode = validator.check_int(mode, [0, 1], Rel.IN, 'mode', self.name)
+        self.epsilon = validator.check_float_range(epsilon, 0, 1, Rel.INC_RIGHT, 'epsilon', self.name)
+        self.momentum = validator.check_float_range(momentum, 0, 1, Rel.INC_BOTH, 'momentum', self.name)
         self._update_parameter = True
+
+
+class FusedBatchNormEx(PrimitiveWithInfer):
+    r"""
+    FusedBatchNormEx is an extension of FusedBatchNorm, FusedBatchNormEx has one more output(output reserve)
+    than FusedBatchNorm, reserve will be used in backpropagation phase. FusedBatchNorm is a BatchNorm that
+    moving mean and moving variance will be computed instead of being loaded.
+
+    Batch Normalization is widely used in convolutional networks. This operation applies
+    Batch Normalization over input to avoid internal covariate shift as described in the
+    paper `Batch Normalization: Accelerating Deep Network Training by Reducing Internal
+    Covariate Shift <https://arxiv.org/abs/1502.03167>`_. It rescales and recenters the
+    feature using a mini-batch of data and the learned parameters which can be described
+    in the following formula.
+
+    .. math::
+        y = \frac{x - mean}{\sqrt{variance + \epsilon}} * \gamma + \beta
+
+    where :math:`\gamma` is scale, :math:`\beta` is bias, :math:`\epsilon` is epsilon.
+
+    Args:
+        mode (int): Mode of batch normalization, value is 0 or 1. Default: 0.
+        epsilon (float): A small value added for numerical stability. Default: 1e-5.
+        momentum (float): The hyper parameter to compute moving average for running_mean and running_var
+            (e.g. :math:`new\_running\_mean = momentum * running\_mean + (1 - momentum) * current\_mean`).
+            Momentum value must be [0, 1]. Default: 0.9.
+        data_format (str): The optional value for data format, is 'NHWC' or 'NCHW'.
+            Default: "NCHW".
+
+    Inputs:
+        - **input_x** (Tensor) - The input of FusedBatchNormEx, Tensor of shape :math:`(N, C)`,
+          data type: float16 or float32.
+        - **scale** (Tensor) - Parameter scale, same with gamma above-mentioned, Tensor of shape :math:`(C,)`,
+          data type: float32.
+        - **bias** (Tensor) - Parameter bias, same with beta above-mentioned, Tensor of shape :math:`(C,)`,
+          data type: float32.
+        - **mean** (Tensor) - mean value, Tensor of shape :math:`(C,)`, data type: float32.
+        - **variance** (Tensor) - variance value, Tensor of shape :math:`(C,)`, data type: float32.
+
+    Outputs:
+        Tuple of 6 Tensors, the normalized input, the updated parameters and reserve.
+
+        - **output_x** (Tensor) - The input of FusedBatchNormEx, same type and shape as the `input_x`.
+        - **updated_scale** (Tensor) - Updated parameter scale, Tensor of shape :math:`(C,)`, data type: float32.
+        - **updated_bias** (Tensor) - Updated parameter bias, Tensor of shape :math:`(C,)`, data type: float32.
+        - **updated_moving_mean** (Tensor) - Updated mean value, Tensor of shape :math:`(C,)`, data type: float32.
+        - **updated_moving_variance** (Tensor) - Updated variance value, Tensor of shape :math:`(C,)`,
+          data type: float32.
+        - **reserve** (Tensor) - reserve space, Tensor of shape :math:`(C,)`, data type: float32.
+
+    Examples:
+        >>> input_x = Tensor(np.ones([128, 64, 32, 64]), mindspore.float32)
+        >>> scale = Tensor(np.ones([64]), mindspore.float32)
+        >>> bias = Tensor(np.ones([64]), mindspore.float32)
+        >>> mean = Tensor(np.ones([64]), mindspore.float32)
+        >>> variance = Tensor(np.ones([64]), mindspore.float32)
+        >>> op = P.FusedBatchNormEx()
+        >>> output = op(input_x, scale, bias, mean, variance)
+    """
+    __mindspore_signature__ = (
+        sig.make_sig('input_x', dtype=sig.sig_dtype.T2),
+        sig.make_sig('scale', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('bias', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('mean', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('variance', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+    )
+
+    @prim_attr_register
+    def __init__(self, mode=0, epsilon=1e-5, momentum=0.1, data_format="NCHW"):
+        self.init_prim_io_names(inputs=['x', 'scale', 'b', 'mean', 'variance'],
+                                outputs=['y', 'save_scale', 'save_bias', 'save_mean', 'save_inv_variance', 'reserve'])
+        self.mode = validator.check_int(mode, [0, 1], Rel.IN, 'mode', self.name)
+        self.epsilon = validator.check_float_range(epsilon, 0, 1, Rel.INC_RIGHT, 'epsilon', self.name)
+        self.momentum = validator.check_float_range(momentum, 0, 1, Rel.INC_BOTH, 'momentum', self.name)
+        self._update_parameter = True
+        self.format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.name)
+        if context.get_context("device_target") != "GPU" and self.format == "NHWC":
+            raise ValueError("NHWC format only support in GPU target.")
+        self.add_prim_attr('data_format', self.format)
+
+    def infer_shape(self, input_x, scale, bias, mean, variance):
+        input_shape_norm = input_x if self.format == "NCHW" else (input_x[0], input_x[3], input_x[1], input_x[2])
+        validator.check_equal_int(len(scale), 1, "scale rank", self.name)
+        validator.check("scale shape", scale, "bias shape", bias, Rel.EQ, self.name)
+        validator.check("scale shape[0]", scale[0], "input channel", input_shape_norm[1], Rel.EQ, self.name)
+        validator.check_equal_int(len(mean), 1, "mean rank", self.name)
+
+        validator.check("mean shape", mean, "variance shape", variance, Rel.EQ, self.name)
+        validator.check("mean shape", mean, "scale shape", scale, Rel.EQ, self.name)
+        return (input_x, scale, scale, scale, scale, scale)
+
+    def infer_dtype(self, input_x, scale, bias, mean, variance):
+        validator.check_tensor_type_same({"input_x": input_x}, [mstype.float16, mstype.float32], self.name)
+        args = {"scale": scale, "bias": bias}
+        validator.check_tensor_type_same(args, [mstype.float32], self.name)
+        args_moving = {"mean": mean, "variance": variance}
+        valid_types = [mstype.tensor_type(mstype.float32)]
+        validator.check_type_same(args_moving, valid_types, self.name)
+        return (input_x, scale, scale, scale, scale, scale)
 
 
 class BNTrainingReduce(PrimitiveWithInfer):
     """
-    reduce sum at axis [0, 2, 3].
+    For BatchNorm operator, this operator update the moving averages for training and is used in conjunction with
+    BNTrainingUpdate.
 
     Inputs:
-        - **x** (Tensor)  - Tensor of shape :math:`(N, C)`.
+        - **x** (Tensor) - A 4-D Tensor with float16 or float32 data type. Tensor of shape :math:`(N, C, A, B)`.
 
     Outputs:
-        - **sum** (Tensor) - Tensor of shape :math:`(C,)`.
-        - **square_sum** (Tensor) - Tensor of shape :math:`(C,)`.
+        - **sum** (Tensor) - A 1-D Tensor with float32 data type. Tensor of shape :math:`(C,)`.
+        - **square_sum** (Tensor) - A 1-D Tensor with float32 data type. Tensor of shape :math:`(C,)`.
 
+    Examples:
+        >>> input_x = Tensor(np.ones([128, 64, 32, 64]), mindspore.float32)
+        >>> bn_training_reduce = P.BNTrainingReduce(input_x)
+        >>> output = bn_training_reduce(input_x)
     """
 
     @prim_attr_register
@@ -639,29 +764,94 @@ class BNTrainingReduce(PrimitiveWithInfer):
         self.init_prim_io_names(inputs=['x'], outputs=['sum', 'square_sum'])
 
     def infer_shape(self, x_shape):
-        validator.check_integer("x rank", len(x_shape), 4, Rel.EQ, self.name)
+        validator.check_equal_int(len(x_shape), 4, "x rank", self.name)
         return ([x_shape[1]], [x_shape[1]])
 
     def infer_dtype(self, x_type):
+        validator.check_tensor_type_same({"x_type": x_type}, [mstype.float16, mstype.float32], self.name)
         return (x_type, x_type)
 
 
 class BNTrainingUpdate(PrimitiveWithInfer):
     """
-    primitive operator of bn_training_update's register and info descriptor
+    For BatchNorm operator, this operator update the moving averages for training and is used in conjunction with
+    BNTrainingReduce.
+
+    Args:
+        isRef (bool): If a ref. Default: True.
+        epsilon (float): A small value added to variance avoid dividing by zero. Default: 1e-5.
+        factor (float): A weight for updating the mean and variance. Default: 0.1.
+
+    Inputs:
+        - **x** (Tensor) - A 4-D Tensor with float16 or float32 data type. Tensor of shape :math:`(N, C, A, B)`.
+        - **sum** (Tensor) - A 1-D Tensor with float16 or float32 data type for the output of operator BNTrainingReduce.
+          Tensor of shape :math:`(C,)`.
+        - **square_sum** (Tensor) - A 1-D Tensor with float16 or float32 data type for the output of operator
+          BNTrainingReduce. Tensor of shape :math:`(C,)`.
+        - **scale** (Tensor) - A 1-D Tensor with float16 or float32, for the scaling factor.
+          Tensor of shape :math:`(C,)`.
+        - **offset** (Tensor) - A 1-D Tensor with float16 or float32, for the scaling offset.
+          Tensor of shape :math:`(C,)`.
+        - **mean** (Tensor) - A 1-D Tensor with float16 or float32, for the scaling mean. Tensor of shape :math:`(C,)`.
+        - **variance** (Tensor) - A 1-D Tensor with float16 or float32, for the update variance.
+          Tensor of shape :math:`(C,)`.
+
+    Outputs:
+        - **y** (Tensor) - Tensor, has the same shape data type as `x`.
+        - **mean** (Tensor) - Tensor for the updated mean, with float32 data type.
+          Has the same shape as `variance`.
+        - **variance** (Tensor) - Tensor for the updated variance, with float32 data type.
+          Has the same shape as `variance`.
+        - **batch_mean** (Tensor) - Tensor for the mean of `x`, with float32 data type.
+          Has the same shape as `variance`.
+        - **batch_variance** (Tensor) - Tensor for the mean of `variance`, with float32 data type.
+          Has the same shape as `variance`.
+
+    Examples:
+        >>> input_x = Tensor(np.ones([128, 64, 32, 64]), mindspore.float32)
+        >>> sum = Tensor(np.ones([64]), mindspore.float32)
+        >>> square_sum = Tensor(np.ones([64]), mindspore.float32)
+        >>> scale = Tensor(np.ones([64]), mindspore.float32)
+        >>> offset = Tensor(np.ones([64]), mindspore.float32)
+        >>> mean = Tensor(np.ones([64]), mindspore.float32)
+        >>> variance = Tensor(np.ones([64]), mindspore.float32)
+        >>> bn_training_update = P.BNTrainingUpdate()
+        >>> output = bn_training_update(input_x, sum, square_sum, scale, offset, mean, variance)
     """
     @prim_attr_register
     def __init__(self, isRef=True, epsilon=1e-5, factor=0.1):
         self.init_prim_io_names(inputs=['x', 'sum', 'square_sum', 'scale', 'b', 'mean', 'variance'],
                                 outputs=['y', 'running_mean', 'running_variance', 'save_mean', 'save_inv_variance'])
-        #self.isRef = validator.check_integer('isRef', isRef, [0, 1], Rel.IN)
-        self.epsilon = validator.check_number_range('epsilon', epsilon, 0, 1, Rel.INC_RIGHT, 'BNTrainingUpdate')
-        self.factor = validator.check_number_range('factor', factor, 0, 1, Rel.INC_BOTH, 'BNTrainingUpdate')
+        validator.check_value_type("isRef", isRef, [bool], self.name)
+        validator.check_value_type("epsilon", epsilon, [float], self.name)
+        validator.check_value_type("factor", factor, [float], self.name)
+        self.epsilon = validator.check_float_range(epsilon, 0, 1, Rel.INC_RIGHT, 'epsilon', 'BNTrainingUpdate')
+        self.factor = validator.check_float_range(factor, 0, 1, Rel.INC_BOTH, 'factor', 'BNTrainingUpdate')
 
     def infer_shape(self, x, sum, square_sum, scale, b, mean, variance):
+        validator.check_equal_int(len(x), 4, "x rank", self.name)
+        validator.check_equal_int(len(sum), 1, "sum rank", self.name)
+        validator.check_equal_int(len(square_sum), 1, "square_sum rank", self.name)
+        validator.check_equal_int(len(scale), 1, "scale rank", self.name)
+        validator.check_equal_int(len(b), 1, "b rank", self.name)
+        validator.check_equal_int(len(mean), 1, "mean rank", self.name)
+        validator.check_equal_int(len(variance), 1, "variance rank", self.name)
+        validator.check("sum shape", sum, "x_shape[1]", x[1], Rel.EQ, self.name)
+        validator.check("square_sum shape", square_sum, "sum", sum, Rel.EQ, self.name)
+        validator.check("scale shape", scale, "x_shape[1]", x[1], Rel.EQ, self.name)
+        validator.check("offset shape", b, "x_shape[1]", x[1], Rel.EQ, self.name)
+        validator.check("mean shape", mean, "x_shape[1]", x[1], Rel.EQ, self.name)
+        validator.check("variance shape", variance, "x_shape[1]", x[1], Rel.EQ, self.name)
         return (x, variance, variance, variance, variance)
 
     def infer_dtype(self, x, sum, square_sum, scale, b, mean, variance):
+        validator.check_tensor_type_same({"x_type": x}, [mstype.float16, mstype.float32], self.name)
+        validator.check_tensor_type_same({"sum_type": sum}, [mstype.float16, mstype.float32], self.name)
+        validator.check_tensor_type_same({"square_sum_type": square_sum}, [mstype.float16, mstype.float32], self.name)
+        validator.check_tensor_type_same({"scale_type": scale}, [mstype.float16, mstype.float32], self.name)
+        validator.check_tensor_type_same({"b_type": b}, [mstype.float16, mstype.float32], self.name)
+        validator.check_tensor_type_same({"mean_type": mean}, [mstype.float16, mstype.float32], self.name)
+        validator.check_tensor_type_same({"variance_type": variance}, [mstype.float16, mstype.float32], self.name)
         return (x, variance, variance, variance, variance)
 
 
@@ -685,13 +875,15 @@ class BatchNorm(PrimitiveWithInfer):
         is_training (bool): If `is_training` is True, `mean` and `variance` are computed during training.
             If `is_training` is False, they're loaded from checkpoint during inference. Default: False.
         epsilon (float): A small value added for numerical stability. Default: 1e-5.
+        data_format (str): The optional value for data format, is 'NHWC' or 'NCHW'.
+            Default: "NCHW".
 
     Inputs:
-        - **input_x** (Tensor) - Tensor of shape :math:`(N, C)`.
-        - **scale** (Tensor) - Tensor of shape :math:`(C,)`.
-        - **bias** (Tensor) - Tensor of shape :math:`(C,)`.
-        - **mean** (Tensor) - Tensor of shape :math:`(C,)`.
-        - **variance** (Tensor) - Tensor of shape :math:`(C,)`.
+        - **input_x** (Tensor) - Tensor of shape :math:`(N, C)`, with float16 or float32 data type.
+        - **scale** (Tensor) - Tensor of shape :math:`(C,)`, with float16 or float32 data type.
+        - **bias** (Tensor) - Tensor of shape :math:`(C,)`, has the same data type with `scale`.
+        - **mean** (Tensor) - Tensor of shape :math:`(C,)`, with float16 or float32 data type.
+        - **variance** (Tensor) - Tensor of shape :math:`(C,)`, has the same data type with `mean`.
 
     Outputs:
         Tuple of 5 Tensor, the normalized inputs and the updated parameters.
@@ -713,19 +905,23 @@ class BatchNorm(PrimitiveWithInfer):
     """
 
     @prim_attr_register
-    def __init__(self, is_training=False, epsilon=1e-5):
+    def __init__(self, is_training=False, epsilon=1e-5, data_format="NCHW"):
         validator.check_value_type('is_training', is_training, (bool,), self.name)
-        validator.check_number_range('epsilon', epsilon, 0, 1, Rel.INC_RIGHT, self.name)
-        self.add_prim_attr('data_format', "NCHW")
+        validator.check_float_range(epsilon, 0, 1, Rel.INC_RIGHT, 'epsilon', self.name)
+        self.format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.name)
+        if context.get_context("device_target") != "GPU" and self.format == "NHWC":
+            raise ValueError("NHWC format only support in GPU target.")
+        self.add_prim_attr('data_format', self.format)
         self.init_prim_io_names(inputs=['x', 'scale', 'offset', 'mean', 'variance'],
                                 outputs=['y', 'batch_mean', 'batch_variance', 'reserve_space_1', 'reserve_space_2'])
 
     def infer_shape(self, input_x, scale, bias, mean, variance):
-        validator.check_integer("scale rank", len(scale), 1, Rel.EQ, self.name)
+        input_shape_norm = input_x if self.format == "NCHW" else (input_x[0], input_x[3], input_x[1], input_x[2])
+        validator.check_equal_int(len(scale), 1, "scale rank", self.name)
         validator.check("scale shape", scale, "bias shape", bias, Rel.EQ, self.name)
-        validator.check("scale shape[0]", scale[0], "input_x shape[1]", input_x[1], Rel.EQ, self.name)
+        validator.check("scale shape[0]", scale[0], "input_x channel", input_shape_norm[1], Rel.EQ, self.name)
         if not self.is_training:
-            validator.check_integer("mean rank", len(mean), 1, Rel.EQ, self.name)
+            validator.check_equal_int(len(mean), 1, "mean rank", self.name)
             validator.check("mean shape", mean, "variance shape", variance, Rel.EQ, self.name)
             validator.check("mean shape", mean, "scale shape", scale, Rel.EQ, self.name)
         return (input_x, scale, scale, scale, scale)
@@ -756,11 +952,11 @@ class Conv2D(PrimitiveWithInfer):
 
         out_j = \sum_{i=0}^{C_{in} - 1} ccor(W_{ij}, X_i) + b_j,
 
-    where :math:`ccor` is cross correlation operator, :math:`C_{in}` is the input channel number, :math:`j` ranges
-    from :math:`0` to :math:`C_{out} - 1`, :math:`W_{ij}` corresponds to :math:`i`-th channel of the :math:`j`-th
+    where :math:`ccor` is the cross correlation operator, :math:`C_{in}` is the input channel number, :math:`j` ranges
+    from :math:`0` to :math:`C_{out} - 1`, :math:`W_{ij}` corresponds to the :math:`i`-th channel of the :math:`j`-th
     filter and :math:`out_{j}` corresponds to the :math:`j`-th channel of the output. :math:`W_{ij}` is a slice
     of kernel and it has shape :math:`(\text{ks_h}, \text{ks_w})`, where :math:`\text{ks_h}` and
-    :math:`\text{ks_w}` are height and width of the convolution kernel. The full kernel has shape
+    :math:`\text{ks_w}` are the height and width of the convolution kernel. The full kernel has shape
     :math:`(C_{out}, C_{in} // \text{group}, \text{ks_h}, \text{ks_w})`, where group is the group number
     to split the input in the channel dimension.
 
@@ -778,15 +974,16 @@ class Conv2D(PrimitiveWithInfer):
     Args:
         out_channel (int): The dimension of the output.
         kernel_size (Union[int, tuple[int]]): The kernel size of the 2D convolution.
-        mode (int): 0 Math convolutiuon, 1 cross-correlation convolution ,
+        mode (int): Modes for different convolutions. 0 Math convolutiuon, 1 cross-correlation convolution ,
                        2 deconvolution, 3 depthwise convolution. Default: 1.
-        pad_mode (str): "valid", "same", "pad" the mode to fill padding. Default: "valid".
-        pad (Union(int, tuple[int])): The pad value to fill. Default: 0. If `pad` is one integer, the padding of
-                    top, bottom, left and right is same, equal to pad. If `pad` is tuple with four integer, the padding
-                    of top, bottom, left and right equal to pad[0], pad[1], pad[2], pad[3] with corresponding.
-        stride (Union(int, tuple[int])): The stride to apply conv filter. Default: 1.
-        dilation (Union(int, tuple[int])): Specify the space to use between kernel elements. Default: 1.
-        group (int): Split input into groups. Default: 1.
+        pad_mode (str): Modes to fill padding. It could be "valid", "same", or "pad". Default: "valid".
+        pad (Union(int, tuple[int])): The pad value to be filled. Default: 0. If `pad` is an integer, the paddings of
+                    top, bottom, left and right are the same, equal to pad. If `pad` is a tuple of four integers, the
+                    padding of top, bottom, left and right equal to pad[0], pad[1], pad[2], and pad[3] correspondingly.
+        stride (Union(int, tuple[int])): The stride to be applied to the convolution filter. Default: 1.
+        dilation (Union(int, tuple[int])): Specifies the space to use between kernel elements. Default: 1.
+        group (int): Splits input into groups. Default: 1.
+        data_format (str): The optional value for data format, is 'NHWC' or 'NCHW'. Default: "NCHW".
 
     Returns:
         Tensor, the value that applied 2D convolution.
@@ -815,8 +1012,9 @@ class Conv2D(PrimitiveWithInfer):
                  pad=0,
                  stride=1,
                  dilation=1,
-                 group=1):
-        """init Conv2D"""
+                 group=1,
+                 data_format="NCHW"):
+        """Initialize Conv2D"""
         self.init_prim_io_names(inputs=['x', 'w'], outputs=['output'])
         self.kernel_size = _check_positive_int_or_tuple('kernel_size', kernel_size, self.name)
         self.stride = _check_positive_int_or_tuple('stride', stride, self.name, allow_four=True, ret_four=True)
@@ -827,36 +1025,180 @@ class Conv2D(PrimitiveWithInfer):
         if isinstance(pad, int):
             pad = (pad,) * 4
         else:
-            validator.check_integer('pad size', len(pad), 4, Rel.EQ, self.name)
+            validator.check_equal_int(len(pad), 4, 'pad size', self.name)
         self.padding = pad
-        self.pad_mode = validator.check_string('pad_mode', pad_mode, ['valid', 'same', 'pad'], self.name)
+        self.pad_mode = validator.check_string(pad_mode, ['valid', 'same', 'pad'], 'pad_mode', self.name)
 
         if pad_mode != 'pad' and pad != (0, 0, 0, 0):
             raise ValueError(f"For '{self.name}', padding must be zero when pad_mode is '{pad_mode}'.")
         if self.pad_mode == 'pad':
             for item in pad:
-                validator.check_integer('pad item', item, 0, Rel.GE, self.name)
+                validator.check_non_negative_int(item, 'pad item', self.name)
 
-        self.mode = validator.check_integer('mode', mode, 1, Rel.EQ, self.name)
-        self.add_prim_attr('data_format', "NCHW")
-        self.out_channel = validator.check_integer('out_channel', out_channel, 0, Rel.GT, self.name)
-        self.group = validator.check_integer('group', group, 0, Rel.GT, self.name)
+        self.mode = validator.check_equal_int(mode, 1, 'mode', self.name)
+        self.format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.name)
+        if context.get_context("device_target") != "GPU" and self.format == "NHWC":
+            raise ValueError("NHWC format only support in GPU target.")
+        self.add_prim_attr('data_format', self.format)
+        self.out_channel = validator.check_positive_int(out_channel, 'out_channel', self.name)
+        self.group = validator.check_positive_int(group, 'group', self.name)
         self.add_prim_attr('offset_a', 0)
 
     def infer_shape(self, x_shape, w_shape, b_shape=None):
-        validator.check_integer("weight rank", len(w_shape), 4, Rel.EQ, self.name)
-        validator.check_integer("x rank", len(x_shape), 4, Rel.EQ, self.name)
-        validator.check(f"x_shape[1] / group", x_shape[1] // self.group, "w_shape[1]", w_shape[1], Rel.EQ, self.name)
-        validator.check('out_channel', self.out_channel, 'w_shape[0]', w_shape[0], Rel.EQ, self.name)
-        validator.check('kernel_size', self.kernel_size, 'w_shape[2:4]', tuple(w_shape[2:4]), Rel.EQ, self.name)
+        x_shape_norm = x_shape if self.format == "NCHW" else (x_shape[0], x_shape[3], x_shape[1], x_shape[2])
+        w_shape_norm = w_shape if self.format == "NCHW" else (w_shape[0], w_shape[3], w_shape[1], w_shape[2])
 
-        kernel_size_h = w_shape[2]
-        kernel_size_w = w_shape[3]
+        validator.check_equal_int(len(w_shape_norm), 4, "weight rank", self.name)
+        validator.check_equal_int(len(x_shape_norm), 4, "x rank", self.name)
+        validator.check(f"x_shape[1] / group", x_shape_norm[1] // self.group, "w_shape[1]", w_shape_norm[1], \
+             Rel.EQ, self.name)
+        validator.check('out_channel', self.out_channel, 'w_shape[0]', w_shape_norm[0], Rel.EQ, self.name)
+        validator.check('kernel_size', self.kernel_size, 'w_shape[2:4]', tuple(w_shape_norm[2:4]), Rel.EQ, self.name)
+
+        kernel_size_h = w_shape_norm[2]
+        kernel_size_w = w_shape_norm[3]
+
         stride_h = self.stride[2]
         stride_w = self.stride[3]
         dilation_h = self.dilation[2]
         dilation_w = self.dilation[3]
 
+        if self.pad_mode == "valid":
+            h_out = math.ceil((x_shape_norm[2] - dilation_h * (kernel_size_h - 1)) / stride_h)
+            w_out = math.ceil((x_shape_norm[3] - dilation_w * (kernel_size_w - 1)) / stride_w)
+            pad_top, pad_bottom, pad_left, pad_right = 0, 0, 0, 0
+        elif self.pad_mode == "same":
+            h_out = math.ceil(x_shape_norm[2] / stride_h)
+            w_out = math.ceil(x_shape_norm[3] / stride_w)
+
+            pad_needed_h = max(0, (h_out - 1) * stride_h + dilation_h * (kernel_size_h - 1) + 1 - x_shape_norm[2])
+            pad_top = math.floor(pad_needed_h / 2)
+            pad_bottom = pad_needed_h - pad_top
+
+            pad_needed_w = max(0, (w_out - 1) * stride_w + dilation_w * (kernel_size_w - 1) + 1 - x_shape_norm[3])
+            pad_left = math.floor(pad_needed_w / 2)
+            pad_right = pad_needed_w - pad_left
+        elif self.pad_mode == 'pad':
+            pad_top, pad_bottom, pad_left, pad_right = self.padding
+
+            h_out = 1 + (x_shape_norm[2] + pad_top + pad_bottom - kernel_size_h - (kernel_size_h - 1) \
+                * (dilation_h - 1)) / stride_h
+            w_out = 1 + (x_shape_norm[3] + pad_left + pad_right - kernel_size_w - (kernel_size_w - 1) \
+                * (dilation_w - 1)) / stride_w
+            h_out = math.floor(h_out)
+            w_out = math.floor(w_out)
+
+        self.pad_list = [pad_top, pad_bottom, pad_left, pad_right]
+        self.add_prim_attr('pad_list', (pad_top, pad_bottom, pad_left, pad_right))
+        out_channel = self.out_channel
+        out_shape = [x_shape_norm[0], out_channel, h_out, w_out] if self.format == "NCHW" else\
+            [x_shape_norm[0], h_out, w_out, out_channel]
+        _check_shape('output', out_shape, self.name)
+        return out_shape
+
+    def infer_dtype(self, x_dtype, w_dtype, b_dtype=None):
+        args = {'x': x_dtype, 'w': w_dtype}
+        valid_types = [mstype.int8, mstype.int32, mstype.float16, mstype.float32]
+        validator.check_tensor_type_same(args, valid_types, self.name)
+        if x_dtype.element_type() == mstype.int8:
+            return mstype.tensor_type(mstype.int32)
+        return x_dtype
+
+
+class DepthwiseConv2dNative(PrimitiveWithInfer):
+    r"""
+    Returns the depth-wise convolution value for the input.
+
+    Applies depthwise conv2d for the input, which will generate more channels with channel_multiplier.
+    Given an input tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})` where :math:`N` is the batch size and a
+    filter tensor with kernel size :math:`(ks_{h}, ks_{w})`, containing :math:`C_{in} * \text{channel_multiplier}`
+    convolutional filters of depth 1; it applies different filters to each input channel (channel_multiplier channels
+    for each input channel has the default value 1), then concatenates the results together. The output has
+    :math:`\text{in_channels} * \text{channel_multiplier}` channels.
+
+    Args:
+        channel_multiplier (int): The multipiler for the original output convolution. Its value must be greater than 0.
+        kernel_size (Union[int, tuple[int]]): The size of the convolution kernel.
+        mode (int): Modes for different convolutions. 0 Math convolution, 1 cross-correlation convolution ,
+                       2 deconvolution, 3 depthwise convolution. Default: 3.
+        pad_mode (str): Modes to fill padding. It could be "valid", "same", or "pad". Default: "valid".
+        pad (Union[int, tuple[int]]): The pad value to be filled. If `pad` is an integer, the paddings of
+            top, bottom, left and right are the same, equal to pad. If `pad` is a tuple of four integers, the padding
+            of top, bottom, left and right equal to pad[0], pad[1], pad[2], and pad[3] correspondingly. Default: 0.
+        stride (Union[int, tuple[int]]): The stride to be applied to the convolution filter. Default: 1.
+        dilation (Union[int, tuple[int]]): Specifies the dilation rate to be used for the dilated convolution.
+            Default: 1.
+        group (int): Splits input into groups. Default: 1.
+
+    Inputs:
+        - **input** (Tensor) - Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})`.
+        - **weight** (Tensor) - Set the size of kernel as :math:`(K_1, K_2)`, then the shape is
+          :math:`(K, C_{in}, K_1, K_2)`, `K` must be 1.
+
+    Outputs:
+        Tensor of shape :math:`(N, C_{in} * \text{channel_multiplier}, H_{out}, W_{out})`.
+
+    Examples:
+        >>> input = Tensor(np.ones([10, 32, 32, 32]), mindspore.float32)
+        >>> weight = Tensor(np.ones([1, 32, 3, 3]), mindspore.float32)
+        >>> depthwise_conv2d = P.DepthwiseConv2dNative(channel_multiplier = 3, kernel_size = (3, 3))
+        >>> output = depthwise_conv2d(input, weight)
+        >>> output.shape == (10, 96, 30, 30)
+    """
+
+    @prim_attr_register
+    def __init__(self,
+                 channel_multiplier,
+                 kernel_size,
+                 mode=3,
+                 pad_mode="valid",
+                 pad=0,
+                 stride=1,
+                 dilation=1,
+                 group=1):
+        """Initialize DepthwiseConv2dNative"""
+        self.init_prim_io_names(inputs=['x', 'w'], outputs=['output'])
+        self.kernel_size = _check_positive_int_or_tuple('kernel_size', kernel_size, self.name)
+        self.stride = _check_positive_int_or_tuple('stride', stride, self.name)
+        if self.stride[0] != self.stride[1]:
+            raise ValueError("The height and width of stride should be equal,"
+                             f"but got height:{self.stride[0]},  width:{self.stride[1]}")
+        self.add_prim_attr('stride', (1, 1, self.stride[0], self.stride[1]))
+
+        self.dilation = _check_positive_int_or_tuple('dilation', dilation, self.name)
+        if self.dilation[0] != self.dilation[1]:
+            raise ValueError("The height and width of dilation should be equal,"
+                             f"but got height:{self.dilation[0]},  width:{self.dilation[1]}")
+        self.add_prim_attr('dilation', (1, 1, self.dilation[0], self.dilation[1]))
+        validator.check_value_type('pad', pad, (int, tuple), self.name)
+        if isinstance(pad, int):
+            pad = (pad,) * 4
+        else:
+            validator.check_equal_int(len(pad), 4, 'pad size', self.name)
+        self.padding = pad
+        self.pad_mode = validator.check_string(pad_mode, ['valid', 'same', 'pad'], 'pad_mode', self.name)
+        if pad_mode != 'pad' and pad != (0, 0, 0, 0):
+            raise ValueError(f"For '{self.name}', padding must be zero when pad_mode is '{pad_mode}'.")
+        if self.pad_mode == 'pad':
+            for item in pad:
+                validator.check_non_negative_int(item, 'pad item', self.name)
+        self.mode = validator.check_equal_int(mode, 3, "mode", self.name)
+        self.add_prim_attr('data_format', "NCHW")
+        self.channel_multiplier = validator.check_positive_int(channel_multiplier, "channel_multiplier", self.name)
+        self.group = validator.check_positive_int(group, "group", self.name)
+        self.add_prim_attr('offset_a', 0)
+
+    def infer_shape(self, x_shape, w_shape, b_shape=None):
+        validator.check_equal_int(len(w_shape), 4, "weight rank", self.name)
+        validator.check_equal_int(len(x_shape), 4, "x rank", self.name)
+        validator.check("x_shape[1]", x_shape[1], "w_shape[1]", w_shape[1], Rel.EQ, self.name)
+        validator.check('kernel_size', self.kernel_size, 'w_shape[2:4]', tuple(w_shape[2:4]), Rel.EQ, self.name)
+
+        kernel_size_n, _, kernel_size_h, kernel_size_w = w_shape
+        _, _, stride_h, stride_w = self.stride
+        _, _, dilation_h, dilation_w = self.dilation
+        if kernel_size_n != 1:
+            raise ValueError(f"The batch of input weight should be 1, but got {kernel_size_n}")
         if self.pad_mode == "valid":
             h_out = math.ceil((x_shape[2] - dilation_h * (kernel_size_h - 1)) / stride_h)
             w_out = math.ceil((x_shape[3] - dilation_w * (kernel_size_w - 1)) / stride_w)
@@ -882,129 +1224,6 @@ class Conv2D(PrimitiveWithInfer):
             h_out = math.floor(h_out)
             w_out = math.floor(w_out)
 
-        self.pad_list = [pad_top, pad_bottom, pad_left, pad_right]
-        self.add_prim_attr('pad_list', (pad_top, pad_bottom, pad_left, pad_right))
-        out_channel = self.out_channel
-        out_shape = [x_shape[0], out_channel, h_out, w_out]
-        return out_shape
-
-    def infer_dtype(self, x_dtype, w_dtype, b_dtype=None):
-        args = {'x': x_dtype, 'w': w_dtype}
-        valid_types = [mstype.int8, mstype.int32, mstype.float16, mstype.float32]
-        validator.check_tensor_type_same(args, valid_types, self.name)
-        if x_dtype.element_type() == mstype.int8:
-            return mstype.tensor_type(mstype.int32)
-        return x_dtype
-
-
-class DepthwiseConv2dNative(PrimitiveWithInfer):
-    r"""
-    Returns the depth-wise convolution value for the input.
-
-    Applies depthwise conv2d for the input, which will generate more channels with channel_multiplier.
-    Given an input tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})` where :math:`N` is the batch size and a
-    filter tensor with kernel size :math:`(ks_{h}, ks_{w})`, containing :math:`C_{in} * \text{channel_multiplier}`
-    convolutional filters of depth 1; it applies different filters to each input channel (channel_multiplier channels
-    for each with default value 1), then concatenates the results together. The output has
-    :math:`\text{in_channels} * \text{channel_multiplier}` channels.
-
-    Args:
-        channel_multiplier (int): The multipiler for the original output conv.
-        kernel_size (Union[int, tuple[int]]): The size of the conv kernel.
-        mode (int): 0 Math convolution, 1 cross-correlation convolution ,
-                       2 deconvolution, 3 depthwise convolution. Default: 3.
-        pad_mode (str): "valid", "same", "pad" the mode to fill padding. Default: "valid".
-        pad (int): The pad value to fill. Default: 0.
-        stride (Union[int, tuple[int]]): The stride to apply conv filter. Default: 1.
-        dilation (Union[int, tuple[int]]): Specifies the dilation rate to use for dilated convolution. Default: 1.
-        group (int): Splits input into groups. Default: 1.
-
-    Inputs:
-        - **input** (Tensor) - Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})`.
-        - **weight** (Tensor) - Set size of kernel is :math:`(K_1, K_2)`, then the shape is
-          :math:`(K, C_{in}, K_1, K_2)`, `K` must be 1.
-
-    Outputs:
-        Tensor of shape :math:`(N, C_{in} * \text{channel_multiplier}, H_{out}, W_{out})`.
-
-    Examples:
-        >>> input = Tensor(np.ones([10, 32, 32, 32]), mindspore.float32)
-        >>> weight = Tensor(np.ones([1, 32, 3, 3]), mindspore.float32)
-        >>> depthwise_conv2d = P.DepthwiseConv2dNative(channel_multiplier = 3, kernel_size = (3, 3))
-        >>> output = depthwise_conv2d(input, weight)
-        >>> assert output.shape == (10, 96, 30, 30)
-    """
-
-    @prim_attr_register
-    def __init__(self,
-                 channel_multiplier,
-                 kernel_size,
-                 mode=3,
-                 pad_mode="valid",
-                 pad=0,
-                 stride=1,
-                 dilation=1,
-                 group=1):
-        """init DepthwiseConv2dNative"""
-        self.init_prim_io_names(inputs=['x', 'w'], outputs=['output'])
-        self.kernel_size = _check_positive_int_or_tuple('kernel_size', kernel_size, self.name)
-        self.stride = _check_positive_int_or_tuple('stride', stride, self.name)
-        if self.stride[0] != self.stride[1]:
-            raise ValueError("The height and width of stride should be equal,"
-                             f"but got height:{self.stride[0]},  width:{self.stride[1]}")
-        self.add_prim_attr('stride', (1, 1, self.stride[0], self.stride[1]))
-
-        self.dilation = _check_positive_int_or_tuple('dilation', dilation, self.name)
-        if self.dilation[0] != self.dilation[1]:
-            raise ValueError("The height and width of dilation should be equal,"
-                             f"but got height:{self.dilation[0]},  width:{self.dilation[1]}")
-        self.add_prim_attr('dilation', (1, 1, self.dilation[0], self.dilation[1]))
-        validator.check_value_type('pad', pad, (int,), self.name)
-        self.pad_mode = validator.check_string('pad_mode', pad_mode, ['valid', 'same', 'pad'], self.name)
-        self.pad = validator.check_pad_value_by_mode(pad_mode, pad, self.name)
-        self.mode = validator.check_integer("mode", mode, 3, Rel.EQ, self.name)
-        self.add_prim_attr('data_format', "NCHW")
-        self.channel_multiplier = validator.check_integer("channel_multiplier", channel_multiplier, 0, Rel.GT,
-                                                          self.name)
-        self.group = validator.check_integer("group", group, 0, Rel.GT, self.name)
-        self.add_prim_attr('offset_a', 0)
-
-    def infer_shape(self, x_shape, w_shape, b_shape=None):
-        validator.check_integer("weight rank", len(w_shape), 4, Rel.EQ, self.name)
-        validator.check_integer("x rank", len(x_shape), 4, Rel.EQ, self.name)
-        validator.check("x_shape[1]", x_shape[1], "w_shape[1]", w_shape[1], Rel.EQ, self.name)
-        validator.check('kernel_size', self.kernel_size, 'w_shape[2:4]', tuple(w_shape[2:4]), Rel.EQ, self.name)
-
-        kernel_size_n, _, kernel_size_h, kernel_size_w = w_shape
-        _, _, stride_h, stride_w = self.stride
-        _, _, dilation_h, dilation_w = self.dilation
-        if kernel_size_n != 1:
-            raise ValueError(f"The batch of input weight should be 1, but got {kernel_size_n}")
-        if self.pad_mode == "valid":
-            h_out = math.ceil((x_shape[2] - dilation_h * (kernel_size_h - 1)) / stride_h)
-            w_out = math.ceil((x_shape[3] - dilation_w * (kernel_size_w - 1)) / stride_w)
-            pad_top, pad_bottom, pad_left, pad_right = 0, 0, 0, 0
-        elif self.pad_mode == "same":
-            h_out = math.ceil(x_shape[2] / stride_h)
-            w_out = math.ceil(x_shape[3] / stride_w)
-
-            pad_needed_h = max(0, (h_out - 1) * stride_h + dilation_h * (kernel_size_h - 1) + 1 - x_shape[2])
-            pad_top = math.floor(pad_needed_h / 2)
-            pad_bottom = pad_needed_h - pad_top
-
-            pad_needed_w = max(0, (w_out - 1) * stride_w + dilation_w * (kernel_size_w - 1) + 1 - x_shape[3])
-            pad_left = math.floor(pad_needed_w / 2)
-            pad_right = pad_needed_w - pad_left
-        elif self.pad_mode == 'pad':
-            pad_top, pad_bottom, pad_left, pad_right = self.pad, self.pad, self.pad, self.pad
-
-            h_out = 1 + (x_shape[2] + 2 * self.pad - kernel_size_h - (kernel_size_h - 1) * (dilation_h - 1)) \
-                / stride_h
-            w_out = 1 + (x_shape[3] + 2 * self.pad - kernel_size_w - (kernel_size_w - 1) * (dilation_w - 1)) \
-                / stride_w
-            h_out = math.floor(h_out)
-            w_out = math.floor(w_out)
-
         self.pad_list = (pad_top, pad_bottom, pad_left, pad_right)
         self.add_prim_attr('pads', self.pad_list)
 
@@ -1025,24 +1244,29 @@ class _Pool(PrimitiveWithInfer):
     Performs max/avg pooling operation.
 
     Args:
-        ksize (Union[int, tuple[int]]): The size of the kernel, that should be a tuple
+        ksize (Union[int, tuple[int]]): The size of the kernel, that must be a tuple
            of two `int` for height and width. Default: 1.
-        strides (Union[int, tuple[int]]): The stride of the window, that should be
+        strides (Union[int, tuple[int]]): The stride of the window, that must be
             a tuple of two `int` for height and width. Default: 1.
-        padding (str): The optional values for pad mode, is "same" or "valid", not case sensitive.
+        padding (str): The optional value for pad mode, is "same" or "valid", not case sensitive.
             Default: "valid".
+        data_format (str): The optional value for data format, is 'NHWC' or 'NCHW'.
+            Default: "NCHW".
     """
 
     @prim_attr_register
-    def __init__(self, ksize=1, strides=1, padding="valid"):
+    def __init__(self, ksize=1, strides=1, padding="valid", data_format="NCHW"):
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
         validator.check_value_type('ksize', ksize, [int, tuple], self.name)
         validator.check_value_type('strides', strides, [int, tuple], self.name)
-        self.padding = validator.check_string('padding', padding.upper(), ['VALID', 'SAME'], self.name)
+        self.padding = validator.check_string(padding.upper(), ['VALID', 'SAME'], 'padding', self.name)
         self.add_prim_attr("padding", self.padding)
         self.is_maxpoolwithargmax = (self.name == "MaxPoolWithArgmax")
+        self.format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.name)
+        if context.get_context("device_target") != "GPU" and self.format == "NHWC":
+            raise ValueError("NHWC format only support in GPU target.")
         if not self.is_maxpoolwithargmax:
-            self.add_prim_attr('data_format', "NCHW")
+            self.add_prim_attr('data_format', self.format)
 
         self.ksize = _check_positive_int_or_tuple("ksize", ksize, self.name, allow_four=False, ret_four=True)
         if self.is_maxpoolwithargmax:
@@ -1055,8 +1279,9 @@ class _Pool(PrimitiveWithInfer):
         self.add_prim_attr("strides", self.strides)
 
     def infer_shape(self, x_shape):
-        validator.check_integer("x rank", len(x_shape), 4, Rel.EQ, self.name)
-        batch, channel, input_h, input_w = x_shape
+        x_shape_norm = x_shape if self.format == "NCHW" else [x_shape[0], x_shape[3], x_shape[1], x_shape[2]]
+        validator.check_equal_int(len(x_shape_norm), 4, "x rank", self.name)
+        batch, channel, input_h, input_w = x_shape_norm
         if self.is_maxpoolwithargmax:
             _, kernel_h, kernel_w, _ = self.ksize
             _, stride_h, stride_w, _ = self.strides
@@ -1070,7 +1295,7 @@ class _Pool(PrimitiveWithInfer):
         elif self.padding == "SAME":
             out_h = math.ceil(input_h / stride_h)
             out_w = math.ceil(input_w / stride_w)
-        out_shape = [batch, channel, out_h, out_w]
+        out_shape = [batch, channel, out_h, out_w] if self.format == "NCHW" else [batch, out_h, out_w, channel]
 
         for shape_value in out_shape:
             if shape_value <= 0:
@@ -1104,16 +1329,18 @@ class MaxPool(_Pool):
         strides (Union[int, tuple[int]]): The distance of kernel moving, an int number that represents
             the height and width of movement are both strides, or a tuple of two int numbers that
             represent height and width of movement respectively. Default: 1.
-        padding (str): The optional values for pad mode, is "same" or "valid", not case sensitive.
+        padding (str): The optional value for pad mode, is "same" or "valid", not case sensitive.
             Default: "valid".
+        format (str) : The optional value for data format, is 'NHWC' or 'NCHW'.
+            Default: 'NCHW'.
 
-            - same: Adopts the way of completion. Output height and width will be the same as
-              the input. Total number of padding will be calculated for horizontal and vertical
-              direction and evenly distributed to top and bottom, left and right if possible.
+            - same: Adopts the way of completion. The height and width of the output will be the same as
+              the input. The total number of padding will be calculated in horizontal and vertical
+              directions and evenly distributed to top and bottom, left and right if possible.
               Otherwise, the last extra padding will be done from the bottom and the right side.
 
-            - valid: Adopts the way of discarding. The possibly largest height and width of output
-              will be return without padding. Extra pixels will be discarded.
+            - valid: Adopts the way of discarding. The possible largest height and width of output
+              will be returned without padding. Extra pixels will be discarded.
 
     Inputs:
         - **input** (Tensor) - Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})`.
@@ -1128,13 +1355,13 @@ class MaxPool(_Pool):
     """
 
     @prim_attr_register
-    def __init__(self, ksize=1, strides=1, padding="valid"):
-        super(MaxPool, self).__init__(ksize, strides, padding)
+    def __init__(self, ksize=1, strides=1, padding="valid", data_format="NCHW"):
+        super(MaxPool, self).__init__(ksize, strides, padding, data_format)
 
 
 class MaxPoolWithArgmax(_Pool):
     r"""
-    Performs max pooling on the input Tensor and return both max values and indices.
+    Perform max pooling on the input Tensor and return both max values and indices.
 
     Typically the input is of shape :math:`(N_{in}, C_{in}, H_{in}, W_{in})`, MaxPool outputs
     regional maximum in the :math:`(H_{in}, W_{in})`-dimension. Given kernel size
@@ -1151,23 +1378,24 @@ class MaxPoolWithArgmax(_Pool):
         strides (Union[int, tuple[int]]): The distance of kernel moving, an int number that represents
             the height and width of movement are both strides, or a tuple of two int numbers that
             represent height and width of movement respectively. Default: 1.
-        padding (str): The optional values for pad mode, is "same" or "valid", not case sensitive.
+        padding (str): The optional value for pad mode, is "same" or "valid", not case sensitive.
             Default: "valid".
 
-            - same: Adopts the way of completion. Output height and width will be the same as
-              the input. Total number of padding will be calculated for horizontal and vertical
-              direction and evenly distributed to top and bottom, left and right if possible.
+            - same: Adopts the way of completion. The height and width of the output will be the same as
+              the input. The total number of padding will be calculated in horizontal and vertical
+              directions and evenly distributed to top and bottom, left and right if possible.
               Otherwise, the last extra padding will be done from the bottom and the right side.
 
-            - valid: Adopts the way of discarding. The possibly largest height and width of output
-              will be return without padding. Extra pixels will be discarded.
+            - valid: Adopts the way of discarding. The possible largest height and width of output
+              will be returned without padding. Extra pixels will be discarded.
 
 
     Inputs:
         - **input** (Tensor) - Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})`.
+          Data type must be float16 or float32.
 
     Outputs:
-        Tuple of 2 Tensor, the maxpool result and where max values from.
+        Tuple of 2 Tensors, representing the maxpool result and where the max values are generated.
 
         - **output** (Tensor) -  Maxpooling result, with shape :math:`(N, C_{out}, H_{out}, W_{out})`.
         - **mask** (Tensor) -  Max values' index represented by the mask.
@@ -1178,8 +1406,8 @@ class MaxPoolWithArgmax(_Pool):
         >>> output_tensor, argmax = maxpool_arg_op(input_tensor)
     """
 
-    def __init__(self, ksize=1, strides=1, padding="valid"):
-        super(MaxPoolWithArgmax, self).__init__(ksize, strides, padding)
+    def __init__(self, ksize=1, strides=1, padding="valid", data_format="NCHW"):
+        super(MaxPoolWithArgmax, self).__init__(ksize, strides, padding, data_format)
         self.is_tbe = context.get_context("device_target") == "Ascend"
         self.is_gpu = context.get_context("device_target") == "GPU"
 
@@ -1233,16 +1461,18 @@ class AvgPool(_Pool):
         strides (Union[int, tuple[int]]): The distance of kernel moving, an int number that represents
             the height and width of movement are both strides, or a tuple of two int numbers that
             represent height and width of movement respectively. Default: 1.
-        padding (str): The optional values for pad mode, is "same" or "valid", not case sensitive.
+        padding (str): The optional value for pad mode, is "same" or "valid", not case sensitive.
             Default: "valid".
 
-            - same: Adopts the way of completion. Output height and width will be the same as
-              the input. Total number of padding will be calculated for horizontal and vertical
-              direction and evenly distributed to top and bottom, left and right if possible.
+            - same: Adopts the way of completion. The height and width of the output will be the same as
+              the input. The total number of padding will be calculated in horizontal and vertical
+              directions and evenly distributed to top and bottom, left and right if possible.
               Otherwise, the last extra padding will be done from the bottom and the right side.
 
-            - valid: Adopts the way of discarding. The possibly largest height and width of output
-              will be return without padding. Extra pixels will be discarded.
+            - valid: Adopts the way of discarding. The possible largest height and width of output
+              will be returned without padding. Extra pixels will be discarded.
+        data_format (str) - The format of input and output data. It should be 'NHWC' or 'NCHW'，\
+            default is 'NCHW'.
 
     Inputs:
         - **input** (Tensor) - Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})`.
@@ -1277,14 +1507,14 @@ class AvgPool(_Pool):
     """
 
     @prim_attr_register
-    def __init__(self, ksize=1, strides=1, padding="valid"):
+    def __init__(self, ksize=1, strides=1, padding="valid", data_format="NCHW"):
         if context.get_context("device_target") == "GPU":
             self.target = "GPU"
         elif context.get_context("enable_ge"):
             self.target = "GE"
         else:
             self.target = "OTHER"
-        super(AvgPool, self).__init__(ksize, strides, padding)
+        super(AvgPool, self).__init__(ksize, strides, padding, data_format)
 
 
 class Conv2DBackpropInput(PrimitiveWithInfer):
@@ -1294,15 +1524,18 @@ class Conv2DBackpropInput(PrimitiveWithInfer):
     Args:
         out_channel (int): The dimensionality of the output space.
         kernel_size (Union[int, tuple[int]]): The size of the convolution window.
-        pad_mode (str): "valid", "same", "pad" the mode to fill padding. Default: "valid".
-        pad (Union[int, tuple[int]]): The pad value to fill. Default: 0. If `pad` is one integer, the padding of
-                    top, bottom, left and right is same, equal to pad. If `pad` is tuple with four integer, the padding
-                    of top, bottom, left and right equal to pad[0], pad[1], pad[2], pad[3] with corresponding.
-        mode (int): 0 Math convolutiuon, 1 cross-correlation convolution ,
+        pad_mode (str): Modes to fill padding. It could be "valid", "same", or "pad". Default: "valid".
+        pad (Union[int, tuple[int]]): The pad value to be filled. Default: 0. If `pad` is an integer, the paddings of
+                    top, bottom, left and right are the same, equal to pad. If `pad` is a tuple of four integers, the
+                    padding of top, bottom, left and right equal to pad[0], pad[1], pad[2], and pad[3] correspondingly.
+        mode (int): Modes for different convolutions. 0 Math convolutiuon, 1 cross-correlation convolution ,
                        2 deconvolution, 3 depthwise convolution. Default: 1.
-        stride (Union[int. tuple[int]]): The stride to apply conv filter. Default: 1.
-        dilation (Union[int. tuple[int]]): Specifies the dilation rate to use for dilated convolution. Default: 1.
+        stride (Union[int. tuple[int]]): The stride to be applied to the convolution filter. Default: 1.
+        dilation (Union[int. tuple[int]]): Specifies the dilation rate to be used for the dilated convolution.
+            Default: 1.
         group (int): Splits input into groups. Default: 1.
+        data_format (str) - The format of input and output data. It should be 'NHWC' or 'NCHW'，\
+            default is 'NCHW'.
 
     Returns:
         Tensor, the gradients of convolution.
@@ -1325,10 +1558,11 @@ class Conv2DBackpropInput(PrimitiveWithInfer):
                  mode=1,
                  stride=1,
                  dilation=1,
-                 group=1):
-        """init Conv2DBackpropInput"""
+                 group=1,
+                 data_format="NCHW"):
+        """Initialize Conv2DBackpropInput"""
         self.init_prim_io_names(inputs=['out_backprop', 'filter', 'input_sizes'], outputs=['output'])
-        self.out_channel = validator.check_integer('out_channel', out_channel, 0, Rel.GT, self.name)
+        self.out_channel = validator.check_positive_int(out_channel, 'out_channel', self.name)
         self.kernel_size = _check_positive_int_or_tuple('kernel_size', kernel_size, self.name)
         self.stride = _check_positive_int_or_tuple('stride', stride, self.name, allow_four=True, ret_four=False)
         self.add_prim_attr('stride', self.stride)
@@ -1339,23 +1573,26 @@ class Conv2DBackpropInput(PrimitiveWithInfer):
         if isinstance(pad, int):
             pad = (pad,) * 4
         else:
-            validator.check_integer('pad size', len(pad), 4, Rel.EQ, self.name)
+            validator.check_equal_int(len(pad), 4, 'pad size', self.name)
         self.padding = pad
-        self.pad_mode = validator.check_string('pad_mode', pad_mode, ['valid', 'same', 'pad'], self.name)
+        self.pad_mode = validator.check_string(pad_mode, ['valid', 'same', 'pad'], 'pad_mode', self.name)
         if pad_mode != 'pad' and pad != (0, 0, 0, 0):
             raise ValueError(f"For '{self.name}', padding must be zero when pad_mode is '{pad_mode}'.")
         if self.pad_mode == 'pad':
             for item in pad:
-                validator.check_integer('pad item', item, 0, Rel.GE, self.name)
+                validator.check_non_negative_int(item, 'pad item', self.name)
 
         pad_mode = pad_mode.upper()
         self.add_prim_attr('pad_mode', pad_mode)
-        self.mode = validator.check_integer('mode', mode, 1, Rel.EQ, self.name)
-        self.group = validator.check_integer('group', group, 0, Rel.GT, self.name)
-        self.add_prim_attr('data_format', "NCHW")
+        self.mode = validator.check_equal_int(mode, 1, 'mode', self.name)
+        self.group = validator.check_positive_int(group, 'group', self.name)
+        self.format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.name)
+        if context.get_context("device_target") != "GPU" and self.format == "NHWC":
+            raise ValueError("NHWC format only support in GPU target.")
+        self.add_prim_attr('data_format', self.format)
         if pad_list:
             for x in pad_list:
-                validator.check_integer('element of pad_list', x, 0, Rel.GE, self.name)
+                validator.check_non_negative_int(x, 'element of pad_list', self.name)
             self.pad_list = pad_list
 
     def __infer__(self, doutput, w, x_size):
@@ -1369,6 +1606,8 @@ class Conv2DBackpropInput(PrimitiveWithInfer):
 
         # infer shape
         dout_shape = doutput['shape']
+        dout_shape_norm = dout_shape if self.format == "NCHW" else\
+            [dout_shape[0], dout_shape[2], dout_shape[3], dout_shape[1]]
         kernel_h = self.kernel_size[0]
         kernel_w = self.kernel_size[1]
         stride_h = self.stride[0]
@@ -1380,11 +1619,11 @@ class Conv2DBackpropInput(PrimitiveWithInfer):
         if self.pad_list:
             pad_list = tuple(self.pad_list)
         elif self.pad_mode == "SAME":
-            pad_needed_h = max(0, (dout_shape[2] - 1) * stride_h + dilation_h * (kernel_h - 1) + 1 - x_size_v[2])
+            pad_needed_h = max(0, (dout_shape_norm[2] - 1) * stride_h + dilation_h * (kernel_h - 1) + 1 - x_size_v[2])
             pad_top = math.floor(pad_needed_h / 2)
             pad_bottom = pad_needed_h - pad_top
 
-            pad_needed_w = max(0, (dout_shape[3] - 1) * stride_w + dilation_w * (kernel_w - 1) + 1 - x_size_v[3])
+            pad_needed_w = max(0, (dout_shape_norm[3] - 1) * stride_w + dilation_w * (kernel_w - 1) + 1 - x_size_v[3])
             pad_left = math.floor(pad_needed_w / 2)
             pad_right = pad_needed_w - pad_left
             pad_list = (pad_top, pad_bottom, pad_left, pad_right)
@@ -1407,8 +1646,11 @@ class BiasAdd(PrimitiveWithInfer):
     except for the channel axis.
 
     Inputs:
-        - **input_x** (Tensor) - Input value, with shape :math:`(N, C)` or :math:`(N, C, H, W)`.
-        - **bias** (Tensor) - Bias value, with shape :math:`(C)`.
+        - **input_x** (Tensor) - The input tensor. The shape can be 2-4 dimensions.
+        - **bias** (Tensor) - The bias tensor, with shape :math:`(C)`.
+        - **data_format** (str) - The format of input and output data. It should be 'NHWC' or 'NCHW'，\
+            default is 'NCHW'.
+          The shape of `bias` must be the same as `input_x` in the second dimension.
 
     Outputs:
         Tensor, with the same shape and type as `input_x`.
@@ -1421,20 +1663,23 @@ class BiasAdd(PrimitiveWithInfer):
     """
 
     @prim_attr_register
-    def __init__(self):
+    def __init__(self, data_format="NCHW"):
         self.init_prim_io_names(inputs=['x', 'b'], outputs=['output'])
-        self.add_prim_attr('data_format', 'NCHW')
+        self.format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.name)
+        if context.get_context("device_target") != "GPU" and self.format == "NHWC":
+            raise ValueError("NHWC format only support in GPU target.")
+        self.add_prim_attr('data_format', self.format)
 
     def infer_shape(self, x_shape, b_shape):
-        validator.check_integer("x rank", len(x_shape), 2, Rel.GE, self.name)
-        validator.check_integer("bias rank", len(b_shape), 1, Rel.EQ, self.name)
-        validator.check("b_shape[0]", b_shape[0], "x_shape[1]", x_shape[1], Rel.EQ, self.name)
+        validator.check_int(len(x_shape), 2, Rel.GE, "x rank", self.name)
+        validator.check_equal_int(len(b_shape), 1, "bias rank", self.name)
+        x_channel = x_shape[1] if self.format == "NCHW" else x_shape[-1]
+        validator.check("b_shape[0]", b_shape[0], "x_shape[1]", x_channel, Rel.EQ, self.name)
         return x_shape
 
     def infer_dtype(self, x_type, b_type):
         args = {"input_x": x_type, "bias": b_type}
-        valid_types = (mstype.int8, mstype.int32, mstype.float16, mstype.float32)
-        validator.check_tensor_type_same(args, valid_types, self.name)
+        validator.check_tensor_type_same(args, mstype.number_type, self.name)
         return x_type
 
 
@@ -1443,17 +1688,17 @@ class TopK(PrimitiveWithInfer):
     Finds values and indices of the `k` largest entries along the last dimension.
 
     Args:
-        sorted (bool): If true, the resulting elements will
+        sorted (bool): If true, the obtained elements will
             be sorted by the values in descending order. Default: False.
 
     Inputs:
-        - **input_x** (Tensor) - Input to be computed.
-        - **k** (int) - Number of top elements to be computed along the last dimension, constant input is needed.
+        - **input_x** (Tensor) - Input to be computed, data type must be float16, float32 or int32.
+        - **k** (int) - The number of top elements to be computed along the last dimension, constant input is needed.
 
     Outputs:
-        Tuple of 2 Tensor, the values and the indices.
+        Tuple of 2 tensors, the values and the indices.
 
-        - **values** (Tensor) - The `k` largest elements along each last dimensional slice.
+        - **values** (Tensor) - The `k` largest elements in each slice of the last dimensional.
         - **indices** (Tensor) - The indices of values within the last dimension of input.
 
     Examples:
@@ -1487,7 +1732,7 @@ class TopK(PrimitiveWithInfer):
 
 class SoftmaxCrossEntropyWithLogits(PrimitiveWithInfer):
     r"""
-    Gets the softmax cross-entropy value between logits and labels which shoule be one-hot encoding.
+    Gets the softmax cross-entropy value between logits and labels with one-hot encoding.
 
     Note:
         Sets input logits as `X`, input label as `Y`, output as `loss`. Then,
@@ -1499,11 +1744,11 @@ class SoftmaxCrossEntropyWithLogits(PrimitiveWithInfer):
             loss_{ij} = -\sum_j{Y_{ij} * ln(p_{ij})}
 
     Inputs:
-        - **logits** (Tensor) - Input logits, with shape :math:`(N, C)`.
-        - **labels** (Tensor) - Ground truth labels, with shape :math:`(N, C)`.
+        - **logits** (Tensor) - Input logits, with shape :math:`(N, C)`. Data type must be float16 or float32.
+        - **labels** (Tensor) - Ground truth labels, with shape :math:`(N, C)`, has the same data type with `logits`.
 
     Outputs:
-        Tuple of 2 Tensor, the loss shape is `(N,)`, and the dlogits with the same shape as `logits`.
+        Tuple of 2 tensors, the `loss` shape is `(N,)`, and the `dlogits` with the same shape as `logits`.
 
     Examples:
         >>> logits = Tensor([[2, 4, 1, 4, 5], [2, 1, 2, 4, 3]], mindspore.float32)
@@ -1547,11 +1792,12 @@ class SparseSoftmaxCrossEntropyWithLogits(PrimitiveWithInfer):
             loss = \sum_{ij} loss_{ij}
 
     Args:
-        is_grad (bool): If it's true, this operation returns the computed gradient. Default: False.
+        is_grad (bool): If true, this operation returns the computed gradient. Default: False.
 
     Inputs:
-        - **logits** (Tensor) - Input logits, with shape :math:`(N, C)`.
+        - **logits** (Tensor) - Input logits, with shape :math:`(N, C)`. Data type must be float16 or float32.
         - **labels** (Tensor) - Ground truth labels, with shape :math:`(N)`.
+          Data type must be int32 or int64.
 
     Outputs:
         Tensor, if `is_grad` is False, the output tensor is the value of loss which is a scalar tensor;
@@ -1563,6 +1809,7 @@ class SparseSoftmaxCrossEntropyWithLogits(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, is_grad=False):
+        validator.check_value_type('is_grad', is_grad, [bool], self.name)
         self.init_prim_io_names(inputs=['features', 'labels'], outputs=['output'])
         self.is_grad = is_grad
         self.add_prim_attr('sens', 1.0)
@@ -1587,17 +1834,27 @@ class ApplyMomentum(PrimitiveWithInfer):
     Refer to the paper `On the importance of initialization and momentum in deep
     learning <https://dl.acm.org/doi/10.5555/3042817.3043064>`_  for more details.
 
+    Inputs of `variable`, `accumulation` and `gradient` comply with the implicit type conversion rules
+    to make the data types consistent.
+    If they have different data types, lower priority data type will be converted to
+    relatively highest priority data type.
+    Data type conversion of Parameter is not supported. RuntimeError exception will be thrown.
+
     Args:
-        use_locking (bool): Enable a lock to protect the update of variable and accumlation tensors. Default: False.
+        use_locking (bool): Whether to enable a lock to protect the variable and accumlation tensors
+                            from being updated. Default: False.
         use_nesterov (bool): Enable Nesterov momentum. Default: False.
         gradient_scale (float): The scale of the gradient. Default: 1.0.
 
     Inputs:
-        - **variable** (Tensor) - Weights to be updated.
-        - **accumulation** (Tensor) - Accumulated gradient value by moment weight.
-        - **learning_rate** (float) - Learning rate.
-        - **gradient** (Tensor) - Gradients.
-        - **momentum** (float) - Momentum.
+        - **variable** (Parameter) - Weights to be updated. data type must be float.
+        - **accumulation** (Parameter) - Accumulated gradient value by moment weight.
+          Has the same data type with `variable`.
+        - **learning_rate** (Union[Number, Tensor]) - The learning rate value, must be a float number or
+          a scalar tensor with float data type.
+        - **gradient** (Tensor) - Gradient, has the same data type as `variable`.
+        - **momentum** (Union[Number, Tensor]) - Momentum, must be a float number or
+          a scalar tensor with float data type.
 
     Outputs:
         Tensor, parameters to be updated.
@@ -1606,13 +1863,11 @@ class ApplyMomentum(PrimitiveWithInfer):
         Please refer to the usage in nn.ApplyMomentum.
     """
     __mindspore_signature__ = (
-        ('variable', sig_rw.RW_WRITE, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('accumulation', sig_rw.RW_WRITE, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE,
-         sig_dtype.T),
-        ('learning_rate', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE,
-         sig_dtype.T1),
-        ('gradient', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('momentum', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T2)
+        sig.make_sig('variable', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('accumulation', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('learning_rate', dtype=sig.sig_dtype.T1),
+        sig.make_sig('gradient', dtype=sig.sig_dtype.T),
+        sig.make_sig('momentum', dtype=sig.sig_dtype.T2),
     )
 
     @prim_attr_register
@@ -1651,15 +1906,15 @@ class SmoothL1Loss(PrimitiveWithInfer):
         Sets input prediction as `X`, input target as `Y`, output as `loss`. Then,
 
         .. math::
-            \text{SmoothL1Loss} = \begin{cases}0.5x^{2}, &if \left |x \right |\leq \text{sigma} \cr
-            \left |x \right|-0.5, &\text{otherwise}\end{cases}
+            \text{SmoothL1Loss} = \begin{cases} \frac{0.5 x^{2}}{\text{beta}}, &if \left |x \right | < \text{beta} \cr
+            \left |x \right|-0.5 \text{beta}, &\text{otherwise}\end{cases}
 
     Args:
-        sigma (float): A parameter used to control the point where the function will change from
+        beta (float): A parameter used to control the point where the function will change from
             quadratic to linear. Default: 1.0.
 
     Inputs:
-        - **prediction** (Tensor) - Predict data.
+        - **prediction** (Tensor) - Predict data. Data type must be float16 or float32.
         - **target** (Tensor) - Ground truth data, with the same type and shape as `prediction`.
 
     Outputs:
@@ -1674,10 +1929,11 @@ class SmoothL1Loss(PrimitiveWithInfer):
     """
 
     @prim_attr_register
-    def __init__(self, sigma=1.0):
-        validator.check_value_type('sigma', sigma, [float], self.name)
-        validator.check('sigma', sigma, '', 0, Rel.GT, self.name)
+    def __init__(self, beta=1.0):
+        validator.check_value_type('beta', beta, [float], self.name)
+        validator.check('beta', beta, '', 0, Rel.GT, self.name)
         self.init_prim_io_names(inputs=['prediction', 'target'], outputs=['output'])
+        self.add_prim_attr('sigma', beta)
 
     def infer_shape(self, prediction, target):
         validator.check('prediction shape', prediction, 'target shape', target, Rel.EQ, self.name)
@@ -1701,10 +1957,10 @@ class L2Loss(PrimitiveWithInfer):
     :math:`nelement(x)` represents the number of `input_x`.
 
     Inputs:
-        - **input_x** (Tensor) - A input Tensor.
+        - **input_x** (Tensor) - A input Tensor. Data type must be float16 or float32.
 
     Outputs:
-        Tensor. Has the same dtype as `input_x`. The output tensor is the value of loss which is a scalar tensor.
+        Tensor, has the same dtype as `input_x`. The output tensor is the value of loss which is a scalar tensor.
 
     Examples
         >>> input_x = Tensor(np.array([1, 2, 3]), mindspore.float16)
@@ -1715,7 +1971,7 @@ class L2Loss(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self):
-        """init L2Loss"""
+        """Initialize L2Loss"""
 
     def infer_shape(self, input_x):
         loss_shape = []
@@ -1730,7 +1986,7 @@ class L2Loss(PrimitiveWithInfer):
 
 class DataFormatDimMap(PrimitiveWithInfer):
     """
-    Returns the dimension index in the destination data format given the one in the source data format.
+    Returns the dimension index in the destination data format given in the source data format.
 
     Args:
         src_format (string): An optional value for source data format. Default: 'NHWC'.
@@ -1738,7 +1994,7 @@ class DataFormatDimMap(PrimitiveWithInfer):
 
     Inputs:
         - **input_x** (Tensor) - A Tensor with each element as a dimension index in source data format.
-          Must be in the range [-4, 4). It's type is int32.
+          The suggested values is in the range [-4, 4). It's type is int32.
 
     Outputs:
         Tensor, has the same type as the `input_x`.
@@ -1753,8 +2009,8 @@ class DataFormatDimMap(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, src_format='NHWC', dst_format='NCHW'):
         valid_values = ['NHWC', 'NCHW']
-        self.src_format = validator.check_string("src_format", src_format, valid_values, self.name)
-        self.dst_format = validator.check_string("dst_format", dst_format, valid_values, self.name)
+        self.src_format = validator.check_string(src_format, valid_values, "src_format", self.name)
+        self.dst_format = validator.check_string(dst_format, valid_values, "dst_format", self.name)
         self.init_prim_io_names(inputs=['input_x'], outputs=['output'])
 
     def infer_shape(self, x_shape):
@@ -1766,6 +2022,7 @@ class DataFormatDimMap(PrimitiveWithInfer):
         validator.check_tensor_type_same({"x": x_type}, valid_types, self.name)
         return x_type
 
+
 class RNNTLoss(PrimitiveWithInfer):
     """
     Computes the RNNTLoss and its gradient with respect to the softmax outputs.
@@ -1774,10 +2031,10 @@ class RNNTLoss(PrimitiveWithInfer):
         blank_label (int): blank label. Default: 0.
 
     Inputs:
-        - **acts** (Tensor[float32]) - Tensor of shape :math:`(B, T, U, V)`.
+        - **acts** (Tensor) - Tensor of shape :math:`(B, T, U, V)`. Data type must be float16 or float32.
         - **labels** (Tensor[int32]) - Tensor of shape :math:`(B, U-1)`.
         - **input_lengths** (Tensor[int32]) - Tensor of shape :math:`(B,)`.
-        - **label_lebgths** (Tensor[int32]) - Tensor of shape :math:`(B,)`.
+        - **label_lengths** (Tensor[int32]) - Tensor of shape :math:`(B,)`.
 
     Outputs:
         - **costs** (Tensor[int32]) - Tensor of shape :math:`(B,)`.
@@ -1792,6 +2049,7 @@ class RNNTLoss(PrimitiveWithInfer):
         >>> rnnt_loss = P.RNNTLoss(blank_label=blank)
         >>> costs, grads = rnnt_loss(Tensor(acts), Tensor(labels), Tensor(input_length), Tensor(label_length))
     """
+
     @prim_attr_register
     def __init__(self, blank_label=0):
         validator.check_value_type('blank_label', blank_label, [int], self.name)
@@ -1799,10 +2057,10 @@ class RNNTLoss(PrimitiveWithInfer):
                                 outputs=['costs', 'grads'])
 
     def infer_shape(self, acts_shape, labels_shape, input_length_shape, label_length_shape):
-        validator.check_integer('acts_rank', len(acts_shape), 4, Rel.EQ, self.name)
-        validator.check_integer('labels_rank', len(labels_shape), 2, Rel.EQ, self.name)
-        validator.check_integer('input_length_rank', len(input_length_shape), 1, Rel.EQ, self.name)
-        validator.check_integer('label_length_rank', len(label_length_shape), 1, Rel.EQ, self.name)
+        validator.check_equal_int(len(acts_shape), 4, 'acts_rank', self.name)
+        validator.check_equal_int(len(labels_shape), 2, 'labels_rank', self.name)
+        validator.check_equal_int(len(input_length_shape), 1, 'input_length_rank', self.name)
+        validator.check_equal_int(len(label_length_shape), 1, 'label_length_rank', self.name)
         validator.check('labels shape[0]', labels_shape[0], 'acts shape[0]', acts_shape[0], Rel.EQ, self.name)
         validator.check('labels shape[1]', labels_shape[1], 'acts shape[2]-1', acts_shape[2]-1, Rel.EQ, self.name)
         validator.check('input_length size', input_length_shape[0], 'acts shape[0]', acts_shape[0], Rel.EQ, self.name)
@@ -1815,7 +2073,7 @@ class RNNTLoss(PrimitiveWithInfer):
         validator.check_subclass("labels_type", labels_type, mstype.tensor, self.name)
         validator.check_subclass("input_length_type", input_length_type, mstype.tensor, self.name)
         validator.check_subclass("label_length_type", label_length_type, mstype.tensor, self.name)
-        validator.check_tensor_type_same({"acts_type": acts_type}, [mstype.float32], self.name)
+        validator.check_tensor_type_same({"acts_type": acts_type}, [mstype.float32, mstype.float16], self.name)
         validator.check_tensor_type_same({"labels_type": labels_type}, [mstype.int32], self.name)
         validator.check_tensor_type_same({"input_length_type": input_length_type}, [mstype.int32], self.name)
         validator.check_tensor_type_same({"label_length_type": label_length_type}, [mstype.int32], self.name)
@@ -1838,12 +2096,14 @@ class SGD(PrimitiveWithInfer):
         nesterov (bool): Enable Nesterov momentum. Default: False.
 
     Inputs:
-        - **parameters** (Tensor) - Parameters to be updated. Their data type can be list or tuple.
-        - **gradient** (Tensor) - Gradients.
-        - **learning_rate** (Tensor) - Learning rate. Must be float value. e.g. Tensor(0.1, mindspore.float32).
-        - **accum** (Tensor) - Accum(velocity) to be updated.
-        - **momentum** (Tensor) - Momentum. e.g. Tensor(0.1, mindspore.float32).
-        - **stat** (Tensor) - States to be updated with the same shape as gradient.
+        - **parameters** (Tensor) - Parameters to be updated. With float16 or float32 data type.
+        - **gradient** (Tensor) - Gradient, with float16 or float32 data type.
+        - **learning_rate** (Tensor) - Learning rate, a scalar tensor with float16 or float32 data type.
+          e.g. Tensor(0.1, mindspore.float32)
+        - **accum** (Tensor) - Accum(velocity) to be updated. With float16 or float32 data type.
+        - **momentum** (Tensor) - Momentum, a scalar tensor with float16 or float32 data type.
+          e.g. Tensor(0.1, mindspore.float32).
+        - **stat** (Tensor) - States to be updated with the same shape as gradient, with float16 or float32 data type.
 
     Outputs:
         Tensor, parameters to be updated.
@@ -1869,12 +2129,12 @@ class SGD(PrimitiveWithInfer):
 
     def infer_shape(self, parameters_shape, gradient_shape, learning_rate_shape,
                     accum_shape, momentum_shape, stat_shape):
-        validator.check_integer(f'parameters rank', len(parameters_shape), 0, Rel.GT, self.name)
-        validator.check_integer(f'gradient rank', len(gradient_shape), 0, Rel.GE, self.name)
-        validator.check_integer(f'learning rate rank', len(learning_rate_shape), 0, Rel.GE, self.name)
-        validator.check_integer(f'accumulation rank', len(accum_shape), 0, Rel.GT, self.name)
-        validator.check_integer(f'momentum rank', len(momentum_shape), 0, Rel.GE, self.name)
-        validator.check_integer(f'stat rank', len(stat_shape), 0, Rel.GE, self.name)
+        validator.check_positive_int(len(parameters_shape), "parameters rank", self.name)
+        validator.check_int(len(gradient_shape), 0, Rel.GE, f'gradient rank', self.name)
+        validator.check_int(len(learning_rate_shape), 0, Rel.GE, f'learning rate rank', self.name)
+        validator.check_positive_int(len(accum_shape), "accumulation rank", self.name)
+        validator.check_int(len(momentum_shape), 0, Rel.GE, f'momentum rank', self.name)
+        validator.check_int(len(stat_shape), 0, Rel.GE, f'stat rank', self.name)
         validator.check("gradient shape", gradient_shape, "stat shape", stat_shape, Rel.EQ, self.name)
         return parameters_shape
 
@@ -1907,7 +2167,7 @@ class ApplyRMSProp(PrimitiveWithInfer):
         ..  math::
             w = w - m_{t}
 
-        where, :math:`w` represents `var`, which will be updated.
+        where :math:`w` represents `var`, which will be updated.
         :math:`s_{t}` represents `mean_square`, :math:`s_{t-1}` is the last momentent of :math:`s_{t}`,
         :math:`m_{t}` represents `moment`, :math:`m_{t-1}` is the last momentent of :math:`m_{t}`.
         :math:`\\rho` represents `decay`. :math:`\\beta` is the momentum term, represents `momentum`.
@@ -1915,14 +2175,16 @@ class ApplyRMSProp(PrimitiveWithInfer):
         :math:`\\eta` represents `learning_rate`. :math:`\\nabla Q_{i}(w)` represents `grad`.
 
     Args:
-        use_locking (bool): Enable a lock to protect the update of variable tensors. Default: False.
+        use_locking (bool): Whether to enable a lock to protect the variable and accumlation tensors
+                            from being updated. Default: False.
 
     Inputs:
         - **var** (Tensor) - Weights to be update.
         - **mean_square** (Tensor) - Mean square gradients, must have the same type as `var`.
         - **moment** (Tensor) - Delta of `var`, must have the same type as `var`.
-        - **learning_rate** (Union[Number, Tensor]) - Learning rate.
-        - **grad** (Tensor) - Gradients, must have the same type as `var`.
+        - **learning_rate** (Union[Number, Tensor]) - Learning rate. Must be a float number or
+          a scalar tensor with float16 or float32 data type.
+        - **grad** (Tensor) - Gradient, must have the same type as `var`.
         - **decay** (float) - Decay rate. Only constant value is allowed.
         - **momentum** (float) - Momentum. Only constant value is allowed.
         - **epsilon** (float) - Ridge term. Only constant value is allowed.
@@ -2000,7 +2262,7 @@ class ApplyCenteredRMSProp(PrimitiveWithInfer):
         ..  math::
             w = w - m_{t}
 
-        where, :math:`w` represents `var`, which will be updated.
+        where :math:`w` represents `var`, which will be updated.
         :math:`g_{t}` represents `mean_gradient`, :math:`g_{t-1}` is the last momentent of :math:`g_{t}`.
         :math:`s_{t}` represents `mean_square`, :math:`s_{t-1}` is the last momentent of :math:`s_{t}`,
         :math:`m_{t}` represents `moment`, :math:`m_{t-1}` is the last momentent of :math:`m_{t}`.
@@ -2009,15 +2271,17 @@ class ApplyCenteredRMSProp(PrimitiveWithInfer):
         :math:`\\eta` represents `learning_rate`. :math:`\\nabla Q_{i}(w)` represents `grad`.
 
     Args:
-        use_locking (bool): Enable a lock to protect the update of variable tensors. Default: False.
+        use_locking (bool): Whether to enable a lock to protect the variable and accumlation tensors
+                            from being updated. Default: False.
 
     Inputs:
         - **var** (Tensor) - Weights to be update.
         - **mean_gradient** (Tensor) - Mean gradients, must have the same type as `var`.
         - **mean_square** (Tensor) - Mean square gradients, must have the same type as `var`.
         - **moment** (Tensor) - Delta of `var`, must have the same type as `var`.
-        - **grad** (Tensor) - Gradients, must have the same type as `var`.
-        - **learning_rate** (Union[Number, Tensor]) - Learning rate.
+        - **grad** (Tensor) - Gradient, must have the same type as `var`.
+        - **learning_rate** (Union[Number, Tensor]) - Learning rate. Must be a float number or
+          a scalar tensor with float16 or float32 data type.
         - **decay** (float) - Decay rate.
         - **momentum** (float) - Momentum.
         - **epsilon** (float) - Ridge term.
@@ -2091,9 +2355,9 @@ class LayerNorm(Primitive):
 
     Args:
         begin_norm_axis (int): The begin axis of the `input_x` to apply LayerNorm,
-            the value should be in [-1, rank(input)). Default: 1.
+            the value must be in [-1, rank(input)). Default: 1.
         begin_params_axis (int): The begin axis of the parameter input (`gamma`, `beta`) to
-            apply LayerNorm, the value should be in [-1, rank(input)). Default: 1.
+            apply LayerNorm, the value must be in [-1, rank(input)). Default: 1.
         epsilon (float): A value added to the denominator for numerical stability. Default: 1e-7.
 
     Inputs:
@@ -2133,7 +2397,7 @@ class L2Normalize(PrimitiveWithInfer):
     r"""
     L2 normalization Operator.
 
-    This operator will normalizes the input using the given axis. The function is shown as follows:
+    This operator will normalize the input using the given axis. The function is shown as follows:
 
     .. math::
         \text{output} = \frac{x}{\sqrt{\text{max}(\text{sum} (\text{input_x}^2), \epsilon)}},
@@ -2141,11 +2405,11 @@ class L2Normalize(PrimitiveWithInfer):
     where :math:`\epsilon` is epsilon.
 
     Args:
-        axis (int): The begin axis for the input to apply L2 normalize. Default: 0.
+        axis (int): The starting axis for the input to apply the L2 normalization. Default: 0.
         epsilon (float): A small value added for numerical stability. Default: 1e-4.
 
     Inputs:
-        - **input_x** (Tensor) - Input to compute the normalization.
+        - **input_x** (Tensor) - Input to compute the normalization. Data type must be float16 or float32.
 
     Outputs:
         Tensor, with the same type and shape as the input.
@@ -2169,11 +2433,12 @@ class L2Normalize(PrimitiveWithInfer):
 
     def infer_shape(self, input_x):
         dim = len(input_x)
-        validator.check_int_range('axis value', self.axis, -dim, dim, Rel.INC_LEFT, self.name)
+        validator.check_int_range(self.axis, -dim, dim, Rel.INC_LEFT, 'axis value', self.name)
         return input_x
 
     def infer_dtype(self, input_x):
         validator.check_subclass("x", input_x, mstype.tensor, self.name)
+        validator.check_tensor_type_same({"input_x": input_x}, [mstype.float16, mstype.float32], self.name)
         return input_x
 
 
@@ -2187,7 +2452,7 @@ class DropoutGenMask(Primitive):
 
     Inputs:
         - **shape** (tuple[int]) - The shape of target mask.
-        - **keep_prob** (Tensor) - The keep rate, between 0 and 1, e.g. keep_prob = 0.9,
+        - **keep_prob** (Tensor) - The keep rate, greater than 0 and less equal than 1, e.g. keep_prob = 0.9,
           means dropping out 10% of input units.
 
     Outputs:
@@ -2195,9 +2460,10 @@ class DropoutGenMask(Primitive):
 
     Examples:
         >>> dropout_gen_mask = P.DropoutGenMask()
-        >>> shape = (20, 16, 50)
+        >>> shape = (2, 4, 5)
         >>> keep_prob = Tensor(0.5, mindspore.float32)
         >>> mask = dropout_gen_mask(shape, keep_prob)
+        [249, 11, 134, 133, 143, 246, 89, 52, 169, 15, 94, 63, 146, 103, 7, 101]
     """
 
     @prim_attr_register
@@ -2217,24 +2483,28 @@ class DropoutDoMask(PrimitiveWithInfer):
     Inputs:
         - **input_x** (Tensor) - The input tensor.
         - **mask** (Tensor) - The mask to be applied on `input_x`, which is the output of `DropoutGenMask`. And the
-          shape of `input_x` must be same as the value of `DropoutGenMask`'s input `shape`. If input wrong `mask`,
+          shape of `input_x` must be the same as the value of `DropoutGenMask`'s input `shape`. If input wrong `mask`,
           the output of `DropoutDoMask` are unpredictable.
-        - **keep_prob** (Tensor) - The keep rate, between 0 and 1, e.g. keep_prob = 0.9,
-          means dropping out 10% of input units. The value of `keep_prob` is same as the input `keep_prob` of
+        - **keep_prob** (Union[Tensor, float]) - The keep rate, greater than 0 and less equal than 1, e.g. keep_prob =
+          0.9, means dropping out 10% of input units. The value of `keep_prob` is the same as the input `keep_prob` of
           `DropoutGenMask`.
 
     Outputs:
         Tensor, the value that applied dropout on.
 
     Examples:
-        >>> x = Tensor(np.ones([20, 16, 50]), mindspore.float32)
-        >>> shape = (20, 16, 50)
+        >>> x = Tensor(np.ones([2, 2, 3]), mindspore.float32)
+        >>> shape = (2, 2, 3)
         >>> keep_prob = Tensor(0.5, mindspore.float32)
         >>> dropout_gen_mask = P.DropoutGenMask()
         >>> dropout_do_mask = P.DropoutDoMask()
         >>> mask = dropout_gen_mask(shape, keep_prob)
         >>> output = dropout_do_mask(x, mask, keep_prob)
-        >>> assert output.shape == (20, 16, 50)
+        >>> assert output.shape == (2, 2, 3)
+        [[[2.0, 0.0, 0.0],
+          [0.0, 0.0, 0.0]],
+         [[0.0, 0.0, 0.0],
+          [2.0, 2.0, 2.0]]]
     """
 
     @prim_attr_register
@@ -2260,7 +2530,11 @@ class DropoutDoMask(PrimitiveWithInfer):
 
         keep_prob_v = keep_prob['value']
         if keep_prob_v is not None:
-            validator.check_number_range('keep_prob', keep_prob_v.asnumpy(), 0, 1, Rel.INC_BOTH, self.name)
+            if isinstance(keep_prob['dtype'], type(mstype.tensor)):
+                validator.check_float_range(keep_prob_v.asnumpy(), 0, 1, Rel.INC_BOTH, 'keep_prob', self.name)
+            else:
+                validator.check_value_type("keep_prob", keep_prob_v, [float], self.name)
+                validator.check_float_range(keep_prob_v, 0, 1, Rel.INC_BOTH, 'keep_prob', self.name)
 
         out = {'shape': input_x_shape,
                'dtype': input_x['dtype'],
@@ -2276,17 +2550,18 @@ class ResizeBilinear(PrimitiveWithInfer):
     can be represented by different data types, but the data types of output images are always float32.
 
     Args:
-        size (tuple[int]): A tuple of 2 int elements `(new_height, new_width)`, the new size for the images.
-        align_corners (bool): If it's true, rescale input by `(new_height - 1) / (height - 1)`,
-                       which exactly aligns the 4 corners of images and resized images. If it's false,
+        size (Union[tuple[int], list[int]]): A tuple or list of 2 int elements `(new_height, new_width)`, the new size
+            of the images.
+        align_corners (bool): If true, rescale input by `(new_height - 1) / (height - 1)`,
+                       which exactly aligns the 4 corners of images and resized images. If false,
                        rescale by `new_height / height`. Default: False.
 
     Inputs:
-        - **input** (Tensor) - Image to be resized. Tensor of shape `(N_i, ..., N_n, height, width)`,
-          with data type of float32 or float16.
+        - **input** (Tensor) - Image to be resized. Input images must be a 4-D tensor with shape
+          :math:`(batch, channels, height, width)`, with data type of float32 or float16.
 
     Outputs:
-        Tensor, resized image. Tensor of shape `(N_i, ..., N_n, new_height, new_width)` in `float32`.
+        Tensor, resized image. 4-D with shape [batch, channels, new_height, new_width] in `float32`.
 
     Examples:
         >>> tensor = Tensor([[[[1, 2, 3, 4, 5], [1, 2, 3, 4, 5]]]], mindspore.float32)
@@ -2297,9 +2572,10 @@ class ResizeBilinear(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, size, align_corners=False):
-        pass
+        validator.check_value_type("size", size, [tuple, list], self.name)
 
     def infer_shape(self, input_shape):
+        validator.check("input shape rank", len(input_shape), "", 4, Rel.EQ, self.name)
         input_shape = list(input_shape)
         batch, channel, _, _ = input_shape
         out_shape = [batch, channel]
@@ -2328,12 +2604,14 @@ class OneHot(PrimitiveWithInfer):
 
     Inputs:
         - **indices** (Tensor) - A tensor of indices. Tensor of shape :math:`(X_0, \ldots, X_n)`.
+          Data type must be int32.
         - **depth** (int) - A scalar defining the depth of the one hot dimension.
-        - **on_value** (Tensor) - A value to fill in output when `indices[j] = i`.
+        - **on_value** (Tensor) - A value to fill in output when `indices[j] = i`. With data type of float16 or float32.
         - **off_value** (Tensor) - A value to fill in output when `indices[j] != i`.
+          Has the same data type with as `on_value`.
 
     Outputs:
-        Tensor, one_hot tensor. Tensor of shape :math:`(X_0, \ldots, X_{axis}, \text{depth} ,X_{axis+1}, \ldots, X_n)`.
+        Tensor, one-hot tensor. Tensor of shape :math:`(X_0, \ldots, X_{axis}, \text{depth} ,X_{axis+1}, \ldots, X_n)`.
 
     Examples:
         >>> indices = Tensor(np.array([0, 1, 2]), mindspore.int32)
@@ -2357,9 +2635,9 @@ class OneHot(PrimitiveWithInfer):
 
         # check shape
         indices_shp = indices['shape']
-        validator.check_int_range("axis", self.axis, -1, len(indices_shp), Rel.INC_BOTH, self.name)
+        validator.check_int_range(self.axis, -1, len(indices_shp), Rel.INC_BOTH, "axis", self.name)
         depth_val = depth['value']
-        validator.check_integer("depth", depth_val, 0, Rel.GE, self.name)
+        validator.check_non_negative_int(depth_val, "depth", self.name)
         # create new dimension at end if self.axis is -1
         _ = indices_shp.insert(self.axis, depth_val) if self.axis >= 0 else indices_shp.append(depth_val)
 
@@ -2373,10 +2651,10 @@ class Gelu(PrimitiveWithInfer):
     Gaussian Error Linear Units activation function.
 
     GeLU is described in the paper `Gaussian Error Linear Units (GELUs) <https://arxiv.org/abs/1606.08415>`_.
-    And also please refer to `BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding.
+    And also please refer to `BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding
     <https://arxiv.org/abs/1810.04805>`_.
 
-    Defined as follows:
+    Gelu is defined as follows:
 
     .. math::
         \text{output} = 0.5 * x * (1 + erf(x / \sqrt{2})),
@@ -2384,7 +2662,7 @@ class Gelu(PrimitiveWithInfer):
     where :math:`erf` is the "Gauss error function" .
 
     Inputs:
-        - **input_x** (Tensor) - Input to compute the Gelu.
+        - **input_x** (Tensor) - Input to compute the Gelu with data type of float16 or float32.
 
     Outputs:
         Tensor, with the same type and shape as input.
@@ -2397,7 +2675,7 @@ class Gelu(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self):
-        """init GeLU"""
+        """Initialize GeLU"""
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
 
     def infer_shape(self, input_x):
@@ -2413,9 +2691,9 @@ class GetNext(PrimitiveWithInfer):
     Returns the next element in the dataset queue.
 
     Note:
-        GetNext op needs to be associated with network and also depends on the init_dataset interface,
-        it can't be used directly as a single op.
-        For details, please refer to `nn.DataWrapper` source code.
+        The GetNext operation needs to be associated with network and it also depends on the init_dataset interface,
+        it can't be used directly as a single operation.
+        For details, please refer to `connect_network_with_dataset` source code.
 
     Args:
         types (list[:class:`mindspore.dtype`]): The type of the outputs.
@@ -2466,13 +2744,14 @@ class PReLU(PrimitiveWithInfer):
 
     Inputs:
         - **input_x** (Tensor) - Float tensor, representing the output of the preview layer.
-        - **weight** (Tensor) -  Float Tensor, w > 0, there is only two shapes are legitimate,
-          1 or the number of channels at input.
+          With data type of float16 or float32.
+        - **weight** (Tensor) -  Float Tensor, w > 0, there are only two shapes are legitimate,
+          1 or the number of channels of the input. With data type of float16 or float32.
 
     Outputs:
         Tensor, with the same type as `input_x`.
 
-    Detailed information, please refer to `nn.PReLU`.
+    For detailed information, please refer to `nn.PReLU`.
 
     Examples:
         >>> import mindspore
@@ -2492,13 +2771,12 @@ class PReLU(PrimitiveWithInfer):
         >>> weight = Tensor(np.array([0.1, 0.6, -0.3]), mindspore.float32)
         >>> net = Net()
         >>> result = net(input_x, weight)
-        [[[-0.1      1.        ]
-          [ 0.       2.        ]
-          [0.        0.        ]]
-
-         [[-0.2     -0.1      ]
-          [2.       -1.8000001]
-          [0.6       0.6       ]]]
+        [[[-0.1, 1.0],
+          [0.0, 2.0],
+          [0.0, 0.0]],
+         [[-0.2, -0.1],
+          [2.0, -1.8000001],
+          [0.6, 0.6]]]
     """
 
     @prim_attr_register
@@ -2533,18 +2811,18 @@ class LSTM(PrimitiveWithInfer):
     """
     Performs the long short term memory(LSTM) on the input.
 
-    Detailed information, please refer to `nn.LSTM`.
+    For detailed information, please refer to `nn.LSTM`.
     """
 
     @prim_attr_register
     def __init__(self, input_size, hidden_size, num_layers, has_bias, bidirectional, dropout):
-        self.input_size = validator.check_integer("input_size", input_size, 0, Rel.GT, self.name)
-        self.hidden_size = validator.check_integer("hidden_size", hidden_size, 0, Rel.GT, self.name)
-        self.num_layers = validator.check_integer("num_layers", num_layers, 0, Rel.GT, self.name)
+        self.input_size = validator.check_positive_int(input_size, "input_size", self.name)
+        self.hidden_size = validator.check_positive_int(hidden_size, "hidden_size", self.name)
+        self.num_layers = validator.check_positive_int(num_layers, "num_layers", self.name)
         self.has_bias = validator.check_value_type("has_bias", has_bias, (bool,), self.name)
         self.bidirectional = validator.check_value_type("bidirectional", bidirectional, (bool,), self.name)
         self.dropout = validator.check_value_type("dropout", dropout, [float], self.name)
-        self.dropout = validator.check_number_range('dropout', dropout, 0, 1, Rel.INC_BOTH, self.name)
+        self.dropout = validator.check_float_range(dropout, 0, 1, Rel.INC_BOTH, 'dropout', self.name)
 
         if bidirectional:
             self.num_directions = 2
@@ -2553,17 +2831,17 @@ class LSTM(PrimitiveWithInfer):
 
     def infer_shape(self, x_shape, h_shape, c_shape, w_shape):
         # (seq, batch_size, feature)
-        validator.check_integer("x rank", len(x_shape), 3, Rel.EQ, self.name)
-        validator.check_integer("x[2]", x_shape[2], self.input_size, Rel.EQ, self.name)
+        validator.check_equal_int(len(x_shape), 3, "x rank", self.name)
+        validator.check_equal_int(x_shape[2], self.input_size, "x[2]", self.name)
 
         # h and c should be same shape
-        validator.check_integer("h rank", len(h_shape), 3, Rel.EQ, self.name)
+        validator.check_equal_int(len(h_shape), 3, "h rank", self.name)
         validator.check("h_shape", h_shape, "c_shape", c_shape, Rel.EQ, self.name)
 
         # (num_layers * num_directions, batch, hidden_size)
-        validator.check_integer("h[0]", h_shape[0], self.num_layers * self.num_directions, Rel.EQ, self.name)
-        validator.check_integer("h[1]", h_shape[1], x_shape[1], Rel.EQ, self.name)
-        validator.check_integer("h[2]", h_shape[2], self.hidden_size, Rel.EQ, self.name)
+        validator.check_int(h_shape[0], self.num_layers * self.num_directions, Rel.EQ, "h[0]", self.name)
+        validator.check_equal_int(h_shape[1], x_shape[1], "h[1]", self.name)
+        validator.check_int(h_shape[2], self.hidden_size, Rel.EQ, "h[2]", self.name)
 
         y_shape = (x_shape[0], x_shape[1], self.hidden_size * self.num_directions)
 
@@ -2630,15 +2908,17 @@ class SigmoidCrossEntropyWithLogits(PrimitiveWithInfer):
         Tensor, with the same shape and type as input `logits`.
 
     Examples:
-        >>> logits = Tensor(np.random.randn(2, 3).astype(np.float16))
-        >>> labels = Tensor(np.random.randn(2, 3).astype(np.float16))
+        >>> logits = Tensor(np.array([[-0.8, 1.2, 0.7], [-0.1, -0.4, 0.7]]).astype(np.float16))
+        >>> labels = Tensor(np.array([[0.3, 0.8, 1.2], [-0.6, 0.1, 2.2]]).astype(np.float16))
         >>> sigmoid = P.SigmoidCrossEntropyWithLogits()
         >>> sigmoid(logits, labels)
+        [[0.6113 0.5034 0.263 ]
+         [0.5845 0.553 -0.4365]]
     """
 
     @prim_attr_register
     def __init__(self):
-        """Init SigmoidCrossEntropyWithLogits"""
+        """Initialize SigmoidCrossEntropyWithLogits"""
         self.init_prim_io_names(inputs=['predict', 'target'], outputs=['loss'])
 
     def infer_shape(self, x_shape, y_shape):
@@ -2657,9 +2937,9 @@ class Pad(PrimitiveWithInfer):
 
     Args:
         paddings (tuple): The shape of parameter `paddings` is (N, 2). N is the rank of input data. All elements of
-            paddings are int type. For `D` th dimension of input, paddings[D, 0] indicates how many sizes to be
-            extended ahead of the `D` th dimension of the input tensor, and paddings[D, 1] indicates how many sizes to
-            be extended behind of the `D` th dimension of the input tensor.
+            paddings are int type. For the input in `D` th dimension, paddings[D, 0] indicates how many sizes to be
+            extended ahead of the input tensor in the `D` th dimension, and paddings[D, 1] indicates how many sizes to
+            be extended behind the input tensor in the `D` th dimension.
 
     Inputs:
         - **input_x** (Tensor) - The input tensor.
@@ -2680,7 +2960,7 @@ class Pad(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, paddings):
-        """Init Pad"""
+        """Initialize Pad"""
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
         if not isinstance(paddings, tuple):
             raise TypeError('Paddings must be tuple type.')
@@ -2691,7 +2971,7 @@ class Pad(PrimitiveWithInfer):
 
     def infer_shape(self, x):
         paddings = np.array(self.paddings)
-        validator.check_integer('paddings.shape', paddings.size, len(x) * 2, Rel.EQ, self.name)
+        validator.check_int(paddings.size, len(x) * 2, Rel.EQ, 'paddings.shape', self.name)
         if not np.all(paddings >= 0):
             raise ValueError('All elements of paddings must be >= 0.')
         y_shape = ()
@@ -2709,21 +2989,21 @@ class MirrorPad(PrimitiveWithInfer):
     Pads the input tensor according to the paddings and mode.
 
     Args:
-        mode (str): Specifies padding mode. The optional values are "REFLECT", "SYMMETRIC".
+        mode (str): Specifies the padding mode. The optional values are "REFLECT" and "SYMMETRIC".
             Default: "REFLECT".
 
     Inputs:
         - **input_x** (Tensor) - The input tensor.
         - **paddings** (Tensor) - The paddings tensor. The value of `paddings` is a matrix(list),
           and its shape is (N, 2). N is the rank of input data. All elements of paddings
-          are int type. For `D` th dimension of input, paddings[D, 0] indicates how many sizes to be
-          extended ahead of the `D` th dimension of the input tensor, and paddings[D, 1] indicates
-          how many sizes to be extended behind of the `D` th dimension of the input tensor.
+          are int type. For the input in the `D` th dimension, paddings[D, 0] indicates how many sizes to be
+          extended ahead of the input tensor in the `D` th dimension, and paddings[D, 1] indicates how many sizes to
+          be extended behind the input tensor in the `D` th dimension.
 
     Outputs:
         Tensor, the tensor after padding.
 
-        - If `mode` is "REFLECT", it uses a way of symmetrical copying throught the axis of symmetry to fill in.
+        - If `mode` is "REFLECT", it uses a way of symmetrical copying through the axis of symmetry to fill in.
           If the `input_x` is [[1,2,3],[4,5,6],[7,8,9]] and `paddings` is [[1,1],[2,2]], then the
           Outputs is [[6,5,4,5,6,5,4],[3,2,1,2,3,2,1],[6,5,4,5,6,5,4],[9,8,7,8,9,8,7],[6,5,4,5,6,5,4]].
         - If `mode` is "SYMMETRIC", the filling method is similar to the "REFLECT". It is also copied
@@ -2746,13 +3026,18 @@ class MirrorPad(PrimitiveWithInfer):
         >>> paddings = Tensor([[1,1],[2,2]])
         >>> pad = Net()
         >>> ms_output = pad(Tensor(x), paddings)
+        [[0.5525309 0.49183875 0.99110144 0.49183875 0.5525309 0.49183875 0.99110144]
+         [0.31417271 0.96308136 0.934709 0.96308136 0.31417271 0.96308136 0.934709  ]
+         [0.5525309 0.49183875 0.99110144 0.49183875 0.5525309 0.49183875 0.99110144]
+         [0.31417271 0.96308136 0.934709 0.96308136 0.31417271 0.96308136 0.934709  ]]
     """
 
     @prim_attr_register
     def __init__(self, mode='REFLECT'):
-        """Init Pad"""
-        validator.check_string('mode', mode, ['REFLECT', 'SYMMETRIC'], self.name)
+        """Initialize Pad"""
+        validator.check_string(mode, ['REFLECT', 'SYMMETRIC'], 'mode', self.name)
         self.mode = mode
+        self.set_const_input_indexes([1])
 
     def __infer__(self, input_x, paddings):
         validator.check_subclass("input_x", input_x['dtype'], mstype.tensor, self.name)
@@ -2760,7 +3045,7 @@ class MirrorPad(PrimitiveWithInfer):
         x_shape = list(input_x['shape'])
         paddings_value = paddings['value'].asnumpy()
         paddings_size = paddings_value.size
-        validator.check_integer('paddings.shape', paddings_size, len(x_shape) * 2, Rel.EQ, self.name)
+        validator.check_int(paddings_size, len(x_shape) * 2, Rel.EQ, 'paddings.shape', self.name)
         if not np.all(paddings_value >= 0):
             raise ValueError('All elements of paddings must be >= 0.')
         adjust = 0
@@ -2790,15 +3075,15 @@ class ROIAlign(PrimitiveWithInfer):
         pooled_width (int): The output features' width.
         spatial_scale (float): A scaling factor that maps the raw image coordinates to the input
             feature map coordinates. Suppose the height of a RoI is `ori_h` in the raw image and `fea_h` in the
-            input feature map, the `spatial_scale` should be `fea_h / ori_h`.
+            input feature map, the `spatial_scale` must be `fea_h / ori_h`.
         sample_num (int): Number of sampling points. Default: 2.
         roi_end_mode (int): Number must be 0 or 1. Default: 1.
 
     Inputs:
-        - **features** (Tensor) - The input features, whose shape should be `(N, C, H, W)`.
-        - **rois** (Tensor) - The shape is `(rois_n, 5)`. `rois_n` represents the number of RoI. The size of
-          the second dimension should be `5` and the `5` colunms are
-          `(image_index, top_left_x, top_left_y, bottom_right_x, bottom_right_y)`. `image_index` represents the
+        - **features** (Tensor) - The input features, whose shape must be `(N, C, H, W)`.
+        - **rois** (Tensor) - The shape is `(rois_n, 5)`. With data type of float16 or float32.
+          `rois_n` represents the number of RoI. The size of the second dimension must be `5` and the `5` colunms
+          are `(image_index, top_left_x, top_left_y, bottom_right_x, bottom_right_y)`. `image_index` represents the
           index of image. `top_left_x` and `top_left_y` represent the `x, y` coordinates of the top left corner
           of corresponding RoI, respectively. `bottom_right_x` and `bottom_right_y` represent the `x, y`
           coordinates of the bottom right corner of corresponding RoI, respectively.
@@ -2811,18 +3096,19 @@ class ROIAlign(PrimitiveWithInfer):
         >>> rois = Tensor(np.array([[0, 0.2, 0.3, 0.2, 0.3]]), mindspore.float32)
         >>> roi_align = P.ROIAlign(2, 2, 0.5, 2)
         >>> output_tensor = roi_align(input_tensor, rois)
-        >>> assert output_tensor == Tensor(np.array([[[[2.15]]]]), mindspore.float32)
+        [[[[1.77499998e+00, 2.02500010e+00],
+           [2.27500010e+00, 2.52500010e+00]]]]
     """
 
     @prim_attr_register
     def __init__(self, pooled_height, pooled_width, spatial_scale, sample_num=2, roi_end_mode=1):
-        """init ROIAlign"""
+        """Initialize ROIAlign"""
         validator.check_value_type("pooled_height", pooled_height, [int], self.name)
         validator.check_value_type("pooled_width", pooled_width, [int], self.name)
         validator.check_value_type("spatial_scale", spatial_scale, [float], self.name)
         validator.check_value_type("sample_num", sample_num, [int], self.name)
         validator.check_value_type("roi_end_mode", roi_end_mode, [int], self.name)
-        validator.check_int_range("roi_end_mode", roi_end_mode, 0, 1, Rel.INC_BOTH, self.name)
+        validator.check_int_range(roi_end_mode, 0, 1, Rel.INC_BOTH, "roi_end_mode", self.name)
         self.pooled_height = pooled_height
         self.pooled_width = pooled_width
         self.spatial_scale = spatial_scale
@@ -2830,9 +3116,13 @@ class ROIAlign(PrimitiveWithInfer):
         self.roi_end_mode = roi_end_mode
 
     def infer_shape(self, inputs_shape, rois_shape):
+        validator.check("input shape rank", len(inputs_shape), "", 4, Rel.LE, self.name)
         return [rois_shape[0], inputs_shape[1], self.pooled_height, self.pooled_width]
 
     def infer_dtype(self, inputs_type, rois_type):
+        valid_types = (mstype.float16, mstype.float32)
+        validator.check_tensor_type_same({"inputs_type": inputs_type}, valid_types, self.name)
+        validator.check_tensor_type_same({"rois_type": rois_type}, valid_types, self.name)
         return inputs_type
 
 
@@ -2859,25 +3149,25 @@ class Adam(PrimitiveWithInfer):
     `epsilon`.
 
     Args:
-        use_locking (bool): Whether to enable a lock to protect updating variable tensors.
-            If True, updating of the var, m, and v tensors will be protected by a lock.
-            If False, the result is unpredictable. Default: False.
+        use_locking (bool): Whether to enable a lock to protect variable tensors from being updated.
+            If true, updates of the var, m, and v tensors will be protected by a lock.
+            If false, the result is unpredictable. Default: False.
         use_nesterov (bool): Whether to use Nesterov Accelerated Gradient (NAG) algorithm to update the gradients.
-            If True, updates the gradients using NAG.
-            If False, updates the gradients without using NAG. Default: False.
+            If true, update the gradients using NAG.
+            If true, update the gradients without using NAG. Default: False.
 
     Inputs:
         - **var** (Tensor) - Weights to be updated.
-        - **m** (Tensor) - The 1st moment vector in the updating formula. Has the same type as `var`.
+        - **m** (Tensor) - The 1st moment vector in the updating formula, has the same type as `var`.
         - **v** (Tensor) - the 2nd moment vector in the updating formula.
-          Mean square gradients, has the same type as `var`.
+          Mean square gradients with the same type as `var`.
         - **beta1_power** (float) - :math:`beta_1^t` in the updating formula.
         - **beta2_power** (float) - :math:`beta_2^t` in the updating formula.
         - **lr** (float) - :math:`l` in the updating formula.
-        - **beta1** (float) - The exponential decay rate for the 1st moment estimates.
-        - **beta2** (float) - The exponential decay rate for the 2nd moment estimates.
+        - **beta1** (float) - The exponential decay rate for the 1st moment estimations.
+        - **beta2** (float) - The exponential decay rate for the 2nd moment estimations.
         - **epsilon** (float) - Term added to the denominator to improve numerical stability.
-        - **gradient** (Tensor) - Gradients.
+        - **gradient** (Tensor) - Gradient, has the same type as `var`.
 
     Outputs:
         Tuple of 3 Tensor, the updated parameters.
@@ -2931,7 +3221,7 @@ class Adam(PrimitiveWithInfer):
 
 class FusedSparseAdam(PrimitiveWithInfer):
     r"""
-    Merge the duplicate value of the gradient and then updates parameters by Adaptive Moment Estimation (Adam)
+    Merges the duplicate value of the gradient and then updates parameters by Adaptive Moment Estimation (Adam)
     algorithm. This operator is used when the gradient is sparse.
 
     The Adam algorithm is proposed in `Adam: A Method for Stochastic Optimization <https://arxiv.org/abs/1412.6980>`_.
@@ -2952,31 +3242,36 @@ class FusedSparseAdam(PrimitiveWithInfer):
     `beta2_power`, :math:`\alpha` represents `learning_rate`, :math:`w` represents `var`, :math:`\epsilon` represents
     `epsilon`.
 
+    All of inputs except `indices` comply with the implicit type conversion rules to make the data types consistent.
+    If they have different data types, lower priority data type will be converted to
+    relatively highest priority data type.
+    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
+
     Args:
-        use_locking (bool): Whether to enable a lock to protect updating variable tensors.
-            If True, updating of the var, m, and v tensors will be protected by a lock.
-            If False, the result is unpredictable. Default: False.
+        use_locking (bool): Whether to enable a lock to protect variable tensors from being updated.
+            If true, updates of the var, m, and v tensors will be protected by a lock.
+            If false, the result is unpredictable. Default: False.
         use_nesterov (bool): Whether to use Nesterov Accelerated Gradient (NAG) algorithm to update the gradients.
-            If True, updates the gradients using NAG.
-            If False, updates the gradients without using NAG. Default: False.
+            If true, update the gradients using NAG.
+            If true, update the gradients without using NAG. Default: False.
 
     Inputs:
-        - **var** (Parameter) - Parameters to be updated. With float32 data type.
-        - **m** (Parameter) - The 1st moment vector in the updating formula. Has the same type as `var`. With
-                              float32 data type.
-        - **v** (Parameter) - The 2nd moment vector in the updating formula. Mean square gradients,
-          has the same type as `var`. With float32 data type.
-        - **beta1_power** (Tensor) - :math:`beta_1^t` in the updating formula. With float32 data type.
-        - **beta2_power** (Tensor) - :math:`beta_2^t` in the updating formula. With float32 data type.
+        - **var** (Parameter) - Parameters to be updated with float32 data type.
+        - **m** (Parameter) - The 1st moment vector in the updating formula, has the same type as `var` with
+          float32 data type.
+        - **v** (Parameter) - The 2nd moment vector in the updating formula. Mean square gradients, has the same type as
+          `var` with float32 data type.
+        - **beta1_power** (Tensor) - :math:`beta_1^t` in the updating formula with float32 data type.
+        - **beta2_power** (Tensor) - :math:`beta_2^t` in the updating formula with float32 data type.
         - **lr** (Tensor) - :math:`l` in the updating formula. With float32 data type.
-        - **beta1** (Tensor) - The exponential decay rate for the 1st moment estimates. With float32 data type.
-        - **beta2** (Tensor) - The exponential decay rate for the 2nd moment estimates. With float32 data type.
-        - **epsilon** (Tensor) - Term added to the denominator to improve numerical stability. With float32 data type.
-        - **gradient** (Tensor) - Gradient value. With float32 data type.
-        - **indices** (Tensor) - Gradient indices. With int32 data type.
+        - **beta1** (Tensor) - The exponential decay rate for the 1st moment estimations with float32 data type.
+        - **beta2** (Tensor) - The exponential decay rate for the 2nd moment estimations with float32 data type.
+        - **epsilon** (Tensor) - Term added to the denominator to improve numerical stability with float32 data type.
+        - **gradient** (Tensor) - Gradient value with float32 data type.
+        - **indices** (Tensor) - Gradient indices with int32 data type.
 
     Outputs:
-        Tuple of 3 Tensor, this operator will update the input parameters directly, the outputs are useless.
+        Tuple of 3 Tensors, this operator will update the input parameters directly, the outputs are useless.
 
         - **var** (Tensor) - A Tensor with shape (1,).
         - **m** (Tensor) - A Tensor with shape (1,).
@@ -3011,23 +3306,17 @@ class FusedSparseAdam(PrimitiveWithInfer):
         >>> result = net(beta1_power, beta2_power, lr, beta1, beta2, epsilon, gradient, indices)
     """
     __mindspore_signature__ = (
-        ('var', sig_rw.RW_WRITE, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('m', sig_rw.RW_WRITE, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('v', sig_rw.RW_WRITE, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('beta1_power', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE,
-         sig_dtype.T),
-        ('beta2_power', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE,
-         sig_dtype.T),
-        ('lr', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE,
-         sig_dtype.T),
-        ('beta1', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE,
-         sig_dtype.T),
-        ('beta2', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE,
-         sig_dtype.T),
-        ('epsilon', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE,
-         sig_dtype.T),
-        ('grad', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('indices', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T1)
+        sig.make_sig('var', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('m', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('v', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('beta1_power', dtype=sig.sig_dtype.T),
+        sig.make_sig('beta2_power', dtype=sig.sig_dtype.T),
+        sig.make_sig('lr', dtype=sig.sig_dtype.T),
+        sig.make_sig('beta1', dtype=sig.sig_dtype.T),
+        sig.make_sig('beta2', dtype=sig.sig_dtype.T),
+        sig.make_sig('epsilon', dtype=sig.sig_dtype.T),
+        sig.make_sig('grad', dtype=sig.sig_dtype.T),
+        sig.make_sig('indices', dtype=sig.sig_dtype.T1),
     )
 
     @prim_attr_register
@@ -3042,7 +3331,7 @@ class FusedSparseAdam(PrimitiveWithInfer):
                     beta1_shape, beta2_shape, epsilon_shape, grad_shape, indices_shape):
         validator.check("var_shape", var_shape, "m_shape", m_shape, Rel.EQ, self.name)
         validator.check("var_shape", var_shape, "v_shape", v_shape, Rel.EQ, self.name)
-        validator.check_integer("indices rank", len(indices_shape), 1, Rel.EQ, self.name)
+        validator.check_int(len(indices_shape), 1, Rel.EQ, "indices rank", self.name)
         validator.check('grad_shape[0]', grad_shape[0], 'indices_shape[0]', indices_shape[0], Rel.EQ, self.name)
         if len(var_shape) > 1 and grad_shape != indices_shape + var_shape[1:]:
             raise ValueError(f"For '{self.name}', the shape of updates should be [] or "
@@ -3064,7 +3353,7 @@ class FusedSparseAdam(PrimitiveWithInfer):
 
 class FusedSparseLazyAdam(PrimitiveWithInfer):
     r"""
-    Merge the duplicate value of the gradient and then updates parameters by Adaptive Moment Estimation (Adam)
+    Merges the duplicate value of the gradient and then updates parameters by Adaptive Moment Estimation (Adam)
     algorithm. This operator is used when the gradient is sparse. The behavior is not equivalent to the
     original Adam algorithm, as only the current indices parameters will be updated.
 
@@ -3086,31 +3375,36 @@ class FusedSparseLazyAdam(PrimitiveWithInfer):
     `beta2_power`, :math:`\alpha` represents `learning_rate`, :math:`w` represents `var`, :math:`\epsilon` represents
     `epsilon`.
 
+    All of inputs except `indices` comply with the implicit type conversion rules to make the data types consistent.
+    If they have different data types, lower priority data type will be converted to
+    relatively highest priority data type.
+    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
+
     Args:
-        use_locking (bool): Whether to enable a lock to protect updating variable tensors.
-            If True, updating of the var, m, and v tensors will be protected by a lock.
-            If False, the result is unpredictable. Default: False.
+        use_locking (bool): Whether to enable a lock to protect variable tensors from being updated.
+            If true, updates of the var, m, and v tensors will be protected by a lock.
+            If false, the result is unpredictable. Default: False.
         use_nesterov (bool): Whether to use Nesterov Accelerated Gradient (NAG) algorithm to update the gradients.
-            If True, updates the gradients using NAG.
-            If False, updates the gradients without using NAG. Default: False.
+            If true, update the gradients using NAG.
+            If true, update the gradients without using NAG. Default: False.
 
     Inputs:
-        - **var** (Parameter) - Parameters to be updated. With float32 data type.
-        - **m** (Parameter) - The 1st moment vector in the updating formula. Has the same type as `var`. With
-                              float32 data type.
-        - **v** (Parameter) - The 2nd moment vector in the updating formula. Mean square gradients,
-          has the same type as `var`. With float32 data type.
-        - **beta1_power** (Tensor) - :math:`beta_1^t` in the updating formula. With float32 data type.
-        - **beta2_power** (Tensor) - :math:`beta_2^t` in the updating formula. With float32 data type.
-        - **lr** (Tensor) - :math:`l` in the updating formula. With float32 data type.
-        - **beta1** (Tensor) - The exponential decay rate for the 1st moment estimates. With float32 data type.
-        - **beta2** (Tensor) - The exponential decay rate for the 2nd moment estimates. With float32 data type.
-        - **epsilon** (Tensor) - Term added to the denominator to improve numerical stability. With float32 data type.
-        - **gradient** (Tensor) - Gradient value. With float32 data type.
-        - **indices** (Tensor) - Gradient indices. With int32 data type.
+        - **var** (Parameter) - Parameters to be updated with float32 data type.
+        - **m** (Parameter) - The 1st moment vector in the updating formula, has the same type as `var` with
+          float32 data type.
+        - **v** (Parameter) - The 2nd moment vector in the updating formula. Mean square gradients, has the same type as
+          `var` with float32 data type.
+        - **beta1_power** (Tensor) - :math:`beta_1^t` in the updating formula with float32 data type.
+        - **beta2_power** (Tensor) - :math:`beta_2^t` in the updating formula with float32 data type.
+        - **lr** (Tensor) - :math:`l` in the updating formula with float32 data type.
+        - **beta1** (Tensor) - The exponential decay rate for the 1st moment estimations with float32 data type.
+        - **beta2** (Tensor) - The exponential decay rate for the 2nd moment estimations with float32 data type.
+        - **epsilon** (Tensor) - Term added to the denominator to improve numerical stability with float32 data type.
+        - **gradient** (Tensor) - Gradient value with float32 data type.
+        - **indices** (Tensor) - Gradient indices with int32 data type.
 
     Outputs:
-        Tuple of 3 Tensor, this operator will update the input parameters directly, the outputs are useless.
+        Tuple of 3 Tensors, this operator will update the input parameters directly, the outputs are useless.
 
         - **var** (Tensor) - A Tensor with shape (1,).
         - **m** (Tensor) - A Tensor with shape (1,).
@@ -3145,23 +3439,17 @@ class FusedSparseLazyAdam(PrimitiveWithInfer):
         >>> result = net(beta1_power, beta2_power, lr, beta1, beta2, epsilon, gradient, indices)
     """
     __mindspore_signature__ = (
-        ('var', sig_rw.RW_WRITE, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('m', sig_rw.RW_WRITE, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('v', sig_rw.RW_WRITE, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('beta1_power', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE,
-         sig_dtype.T),
-        ('beta2_power', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE,
-         sig_dtype.T),
-        ('lr', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE,
-         sig_dtype.T),
-        ('beta1', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE,
-         sig_dtype.T),
-        ('beta2', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE,
-         sig_dtype.T),
-        ('epsilon', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE,
-         sig_dtype.T),
-        ('grad', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('indices', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T1)
+        sig.make_sig('var', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('m', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('v', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('beta1_power', dtype=sig.sig_dtype.T),
+        sig.make_sig('beta2_power', dtype=sig.sig_dtype.T),
+        sig.make_sig('lr', dtype=sig.sig_dtype.T),
+        sig.make_sig('beta1', dtype=sig.sig_dtype.T),
+        sig.make_sig('beta2', dtype=sig.sig_dtype.T),
+        sig.make_sig('epsilon', dtype=sig.sig_dtype.T),
+        sig.make_sig('grad', dtype=sig.sig_dtype.T),
+        sig.make_sig('indices', dtype=sig.sig_dtype.T1),
     )
 
     @prim_attr_register
@@ -3176,7 +3464,7 @@ class FusedSparseLazyAdam(PrimitiveWithInfer):
                     beta1_shape, beta2_shape, epsilon_shape, grad_shape, indices_shape):
         validator.check("var_shape", var_shape, "m_shape", m_shape, Rel.EQ, self.name)
         validator.check("var_shape", var_shape, "v_shape", v_shape, Rel.EQ, self.name)
-        validator.check_integer("indices rank", len(indices_shape), 1, Rel.EQ, self.name)
+        validator.check_int(len(indices_shape), 1, Rel.EQ, "indices rank", self.name)
         validator.check('grad_shape[0]', grad_shape[0], 'indices_shape[0]', indices_shape[0], Rel.EQ, self.name)
         if len(var_shape) > 1 and grad_shape != indices_shape + var_shape[1:]:
             raise ValueError(f"For '{self.name}', the shape of updates should be [] or "
@@ -3199,7 +3487,12 @@ class FusedSparseLazyAdam(PrimitiveWithInfer):
 
 class FusedSparseFtrl(PrimitiveWithInfer):
     """
-    Merge the duplicate value of the gradient and then update relevant entries according to the FTRL-proximal scheme.
+    Merges the duplicate value of the gradient and then updates relevant entries according to the FTRL-proximal scheme.
+
+    All of inputs except `indices` comply with the implicit type conversion rules to make the data types consistent.
+    If they have different data types, lower priority data type will be converted to
+    relatively highest priority data type.
+    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
 
     Args:
         lr (float): The learning rate value, must be positive.
@@ -3207,12 +3500,12 @@ class FusedSparseFtrl(PrimitiveWithInfer):
         l2 (float): l2 regularization strength, must be greater than or equal to zero.
         lr_power (float): Learning rate power controls how the learning rate decreases during training,
             must be less than or equal to zero. Use fixed learning rate if `lr_power` is zero.
-        use_locking (bool): Use locks for update operation if True . Default: False.
+        use_locking (bool): Use locks for updating operation if true . Default: False.
 
     Inputs:
         - **var** (Parameter) - The variable to be updated. The data type must be float32.
-        - **accum** (Parameter) - The accum to be updated, must be same type and shape as `var`.
-        - **linear** (Parameter) - The linear to be updated, must be same type and shape as `var`.
+        - **accum** (Parameter) - The accumulation to be updated, must be same type and shape as `var`.
+        - **linear** (Parameter) - the linear coefficient to be updated, must be same type and shape as `var`.
         - **grad** (Tensor) - A tensor of the same type as `var`, for the gradient.
         - **indices** (Tensor) - A vector of indices into the first dimension of `var` and `accum`. The shape
           of `indices` must be the same as `grad` in first dimension. The type must be int32.
@@ -3249,11 +3542,11 @@ class FusedSparseFtrl(PrimitiveWithInfer):
         >>> output = net(grad, indices)
     """
     __mindspore_signature__ = (
-        ('var', sig_rw.RW_WRITE, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('accum', sig_rw.RW_WRITE, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('linear', sig_rw.RW_WRITE, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('grad', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('indices', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T1)
+        sig.make_sig('var', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('accum', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('linear', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('grad', dtype=sig.sig_dtype.T),
+        sig.make_sig('indices', dtype=sig.sig_dtype.T1),
     )
 
     @prim_attr_register
@@ -3264,9 +3557,9 @@ class FusedSparseFtrl(PrimitiveWithInfer):
         validator.check_value_type("l1", l1, [float], self.name)
         validator.check_value_type("l2", l2, [float], self.name)
         validator.check_value_type("lr_power", lr_power, [float], self.name)
-        self.lr = validator.check_number_range("lr", lr, 0.0, float("inf"), Rel.INC_NEITHER, self.name)
-        self.l1 = validator.check_number_range("l1", l1, 0.0, float("inf"), Rel.INC_LEFT, self.name)
-        self.l2 = validator.check_number_range("l2", l2, 0.0, float("inf"), Rel.INC_LEFT, self.name)
+        self.lr = validator.check_positive_float(lr, "lr", self.name)
+        self.l1 = validator.check_non_negative_float(l1, "l1", self.name)
+        self.l2 = validator.check_non_negative_float(l2, "l2", self.name)
         self.lr_power = validator.check_number("lr_power", lr_power, 0, Rel.LE, self.name)
         self.use_locking = validator.check_value_type("use_locking", use_locking, [bool], self.name)
 
@@ -3275,7 +3568,7 @@ class FusedSparseFtrl(PrimitiveWithInfer):
         validator.check('var shape', var_shape, 'linear shape', linear_shape, Rel.EQ, self.name)
         if len(var_shape) > 1:
             validator.check('var_shape[1:]', var_shape[1:], 'grad_shape[1:]', grad_shape[1:], Rel.EQ, self.name)
-        validator.check_integer("indices rank", len(indices_shape), 1, Rel.EQ, self.name)
+        validator.check_int(len(indices_shape), 1, Rel.EQ, "indices rank", self.name)
         validator.check('grad_shape[0]', grad_shape[0], 'indices_shape[0]', indices_shape[0], Rel.EQ, self.name)
         return [1], [1], [1]
 
@@ -3289,7 +3582,7 @@ class FusedSparseFtrl(PrimitiveWithInfer):
 
 class FusedSparseProximalAdagrad(PrimitiveWithInfer):
     r"""
-    Merge the duplicate value of the gradient and then Updates relevant entries according to the proximal adagrad
+    Merges the duplicate value of the gradient and then updates relevant entries according to the proximal adagrad
     algorithm.
 
     .. math::
@@ -3299,12 +3592,18 @@ class FusedSparseProximalAdagrad(PrimitiveWithInfer):
     .. math::
             var = \frac{sign(\text{prox_v})}{1 + lr * l2} * \max(\left| \text{prox_v} \right| - lr * l1, 0)
 
+    All of inputs except `indices` comply with the implicit type conversion rules to make the data types consistent.
+    If they have different data types, lower priority data type will be converted to
+    relatively highest priority data type.
+    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
+
     Args:
-        use_locking (bool): If True, updating of the var and accum tensors will be protected. Default: False.
+        use_locking (bool): If true, the variable and accumulation tensors will be protected from being updated.
+            Default: False.
 
     Inputs:
         - **var** (Parameter) - Variable tensor to be updated. The data type must be float32.
-        - **accum** (Parameter) - Variable tensor to be updated. Has the same dtype as `var`.
+        - **accum** (Parameter) - Variable tensor to be updated, has the same dtype as `var`.
         - **lr** (Tensor) - The learning rate value. The data type must be float32.
         - **l1** (Tensor) - l1 regularization strength. The data type must be float32.
         - **l2** (Tensor) - l2 regularization strength. The data type must be float32.
@@ -3313,7 +3612,7 @@ class FusedSparseProximalAdagrad(PrimitiveWithInfer):
           must be int32.
 
     Outputs:
-        Tuple of 2 Tensor, this operator will update the input parameters directly, the outputs are useless.
+        Tuple of 2 Tensors, this operator will update the input parameters directly, the outputs are useless.
 
         - **var** (Tensor) - A Tensor with shape (1,).
         - **accum** (Tensor) - A Tensor with shape (1,).
@@ -3342,13 +3641,13 @@ class FusedSparseProximalAdagrad(PrimitiveWithInfer):
         >>> output = net(grad, indices)
     """
     __mindspore_signature__ = (
-        ('var', sig_rw.RW_WRITE, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('accum', sig_rw.RW_WRITE, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('lr', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('l1', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('l2', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('grad', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('indices', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T1)
+        sig.make_sig('var', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('accum', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('lr', dtype=sig.sig_dtype.T),
+        sig.make_sig('l1', dtype=sig.sig_dtype.T),
+        sig.make_sig('l2', dtype=sig.sig_dtype.T),
+        sig.make_sig('grad', dtype=sig.sig_dtype.T),
+        sig.make_sig('indices', dtype=sig.sig_dtype.T1),
     )
 
     @prim_attr_register
@@ -3358,7 +3657,7 @@ class FusedSparseProximalAdagrad(PrimitiveWithInfer):
         self.use_locking = validator.check_value_type("use_locking", use_locking, [bool], self.name)
 
     def infer_shape(self, var_shape, accum_shape, lr_shape, l1_shape, l2_shape, grad_shape, indices_shape):
-        validator.check_integer("indices rank", len(indices_shape), 1, Rel.EQ, self.name)
+        validator.check_int(len(indices_shape), 1, Rel.EQ, "indices rank", self.name)
         return [1], [1]
 
     def infer_dtype(self, var_dtype, accum_dtype, lr_dtype, l1_dtype, l2_dtype, grad_dtype, indices_dtype):
@@ -3389,21 +3688,21 @@ class KLDivLoss(PrimitiveWithInfer):
 
         .. math::
             \ell(x, y) = \begin{cases}
-            L, & \text{if reduction} = \text{'none';}\\
-            \operatorname{mean}(L), & \text{if reduction} = \text{'mean';}\\
-            \operatorname{sum}(L),  & \text{if reduction} = \text{'sum'.}
+            L, & \text{if reduction} = \text{`none';}\\
+            \operatorname{mean}(L), & \text{if reduction} = \text{`mean';}\\
+            \operatorname{sum}(L),  & \text{if reduction} = \text{`sum'.}
             \end{cases}
 
     Args:
-        reduction (str): Specifies the reduction to apply to the output.
-            Its value should be one of 'none', 'mean', 'sum'. Default: 'mean'.
+        reduction (str): Specifies the reduction to be applied to the output.
+            Its value must be one of 'none', 'mean', 'sum'. Default: 'mean'.
 
     Inputs:
         - **input_x** (Tensor) - The input Tensor. The data type must be float32.
-        - **input_y** (Tensor) - The label Tensor which has same shape as `input_x`. The data type must be float32.
+        - **input_y** (Tensor) - The label Tensor which has the same shape as `input_x`. The data type must be float32.
 
     Outputs:
-        Tensor or Scalar, if `reduction` is 'none', then output is a tensor and same shape as `input_x`.
+        Tensor or Scalar, if `reduction` is 'none', then output is a tensor and has the same shape as `input_x`.
         Otherwise it is a scalar.
 
     Examples:
@@ -3428,7 +3727,7 @@ class KLDivLoss(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, reduction='mean'):
-        self.reduction = validator.check_string('reduction', reduction, ['none', 'mean', 'sum'], self.name)
+        self.reduction = validator.check_string(reduction, ['none', 'mean', 'sum'], 'reduction', self.name)
 
     def infer_shape(self, x_shape, y_shape):
         validator.check('x_shape', x_shape, 'y_shape', y_shape, Rel.EQ, self.name)
@@ -3461,24 +3760,24 @@ class BinaryCrossEntropy(PrimitiveWithInfer):
 
         .. math::
             \ell(x, y) = \begin{cases}
-            L, & \text{if reduction} = \text{'none';}\\
-            \operatorname{mean}(L), & \text{if reduction} = \text{'mean';}\\
-            \operatorname{sum}(L),  & \text{if reduction} = \text{'sum'.}
+            L, & \text{if reduction} = \text{`none';}\\
+            \operatorname{mean}(L), & \text{if reduction} = \text{`mean';}\\
+            \operatorname{sum}(L),  & \text{if reduction} = \text{`sum'.}
             \end{cases}
 
     Args:
-        reduction (str): Specifies the reduction to apply to the output.
-            Its value should be one of 'none', 'mean', 'sum'. Default: 'mean'.
+        reduction (str): Specifies the reduction to be applied to the output.
+            Its value must be one of 'none', 'mean', 'sum'. Default: 'mean'.
 
     Inputs:
-        - **input_x** (Tensor) - The input Tensor.
-        - **input_y** (Tensor) - The label Tensor which has same shape as `input_x`.
+        - **input_x** (Tensor) - The input Tensor. The data type must be float16 or float32.
+        - **input_y** (Tensor) - The label Tensor which has same shape and data type as `input_x`.
         - **weight** (Tensor, optional) - A rescaling weight applied to the loss of each batch element.
-          And it should have same shape as `input_x`. Default: None.
+          And it must have same shape and data type as `input_x`. Default: None.
 
     Outputs:
-        Tensor or Scalar, if `reduction` is 'none', then output is a tensor and same shape as `input_x`.
-        Otherwise it is a scalar.
+        Tensor or Scalar, if `reduction` is 'none', then output is a tensor and has the same shape as `input_x`.
+        Otherwise, the output is a scalar.
 
     Examples:
         >>> import mindspore
@@ -3504,7 +3803,7 @@ class BinaryCrossEntropy(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, reduction='mean'):
-        self.reduction = validator.check_string('reduction', reduction, ['none', 'mean', 'sum'], self.name)
+        self.reduction = validator.check_string(reduction, ['none', 'mean', 'sum'], 'reduction', self.name)
 
     def infer_shape(self, x_shape, y_shape, weight_shape):
         validator.check('x_shape', x_shape, 'y_shape', y_shape, Rel.EQ, self.name)
@@ -3527,7 +3826,7 @@ class BinaryCrossEntropy(PrimitiveWithInfer):
 
 class ApplyAdaMax(PrimitiveWithInfer):
     r"""
-    Update relevant entries according to the adamax scheme.
+    Updates relevant entries according to the adamax scheme.
 
     The updating formulas are as follows,
 
@@ -3538,30 +3837,36 @@ class ApplyAdaMax(PrimitiveWithInfer):
             var = var - \frac{l}{1 - \beta_1^t} * \frac{m_{t}}{v_{t} + \epsilon}
         \end{array}
 
-    :math:`t` represents updating step while, :math:`m` represents the 1st moment vector, :math:`m_{t-1}`
+    :math:`t` represents updating step while :math:`m` represents the 1st moment vector, :math:`m_{t-1}`
     is the last momentent of :math:`m_{t}`, :math:`v` represents the 2nd moment vector, :math:`v_{t-1}`
     is the last momentent of :math:`v_{t}`, :math:`l` represents scaling factor `lr`,
     :math:`g` represents `grad`, :math:`\beta_1, \beta_2` represent `beta1` and `beta2`,
-    :math:`beta_1^t` represent `beta1_power`, :math:`var` represents Variable to be updated,
+    :math:`beta_1^t` represents `beta1_power`, :math:`var` represents the variable to be updated,
     :math:`\epsilon` represents `epsilon`.
+
+    Inputs of `var`, `m`, `v` and `grad` comply with the implicit type conversion rules
+    to make the data types consistent.
+    If they have different data types, lower priority data type will be converted to
+    relatively highest priority data type.
+    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
 
     Inputs:
         - **var** (Parameter) - Variable to be updated. With float32 or float16 data type.
-        - **m** (Parameter) - The 1st moment vector in the updating formula. Has the same shape and type as `var`.
+        - **m** (Parameter) - The 1st moment vector in the updating formula, has the same shape and type as `var`.
           With float32 or float16 data type.
-        - **v** (Parameter) - The 2nd moment vector in the updating formula. Mean square gradients,
-          has the same shape and type as `var`. With float32 or float16 data type.
-        - **beta1_power** (Union[Number, Tensor]) - :math:`beta_1^t` in the updating formula, should be scalar.
+        - **v** (Parameter) - The 2nd moment vector in the updating formula. Mean square gradients
+          with the same shape and type as `var`. With float32 or float16 data type.
+        - **beta1_power** (Union[Number, Tensor]) - :math:`beta_1^t` in the updating formula, must be scalar.
           With float32 or float16 data type.
-        - **lr** (Union[Number, Tensor]) - Learning rate, :math:`l` in the updating formula, should be scalar.
+        - **lr** (Union[Number, Tensor]) - Learning rate, :math:`l` in the updating formula, must be scalar.
           With float32 or float16 data type.
-        - **beta1** (Union[Number, Tensor]) - The exponential decay rate for the 1st moment estimates,
-          should be scalar. With float32 or float16 data type.
-        - **beta2** (Union[Number, Tensor]) - The exponential decay rate for the 2nd moment estimates,
-          should be scalar. With float32 or float16 data type.
-        - **epsilon** (Union[Number, Tensor]) - A small value added for numerical stability, should be scalar.
+        - **beta1** (Union[Number, Tensor]) - The exponential decay rate for the 1st moment estimations,
+          must be scalar. With float32 or float16 data type.
+        - **beta2** (Union[Number, Tensor]) - The exponential decay rate for the 2nd moment estimations,
+          must be scalar. With float32 or float16 data type.
+        - **epsilon** (Union[Number, Tensor]) - A small value added for numerical stability, must be scalar.
           With float32 or float16 data type.
-        - **grad** (Tensor) - A tensor for gradient. Has the same shape and type as `var`.
+        - **grad** (Tensor) - A tensor for gradient, has the same shape and type as `var`.
           With float32 or float16 data type.
 
     Outputs:
@@ -3598,21 +3903,20 @@ class ApplyAdaMax(PrimitiveWithInfer):
     """
 
     __mindspore_signature__ = (
-        ('var', sig_rw.RW_WRITE, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('m', sig_rw.RW_WRITE, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('v', sig_rw.RW_WRITE, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('beta1_power', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE,
-         sig_dtype.T1),
-        ('lr', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T2),
-        ('beta1', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T3),
-        ('beta2', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T4),
-        ('epsilon', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T5),
-        ('grad', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T)
+        sig.make_sig('var', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('m', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('v', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('beta1_power', dtype=sig.sig_dtype.T1),
+        sig.make_sig('lr', dtype=sig.sig_dtype.T2),
+        sig.make_sig('beta1', dtype=sig.sig_dtype.T3),
+        sig.make_sig('beta2', dtype=sig.sig_dtype.T4),
+        sig.make_sig('epsilon', dtype=sig.sig_dtype.T5),
+        sig.make_sig('grad', dtype=sig.sig_dtype.T),
     )
 
     @prim_attr_register
     def __init__(self):
-        """init ApplyAdaMax"""
+        """Initialize ApplyAdaMax"""
 
     def infer_shape(self, var_shape, m_shape, v_shape, beta1_power_shape, lr_shape,
                     beta1_shape, beta2_shape, epsilon_shape, grad_shape):
@@ -3620,25 +3924,25 @@ class ApplyAdaMax(PrimitiveWithInfer):
         validator.check("v_shape", v_shape, "var_shape", var_shape, Rel.EQ, self.name)
         validator.check("grad_shape", grad_shape, "var_shape", var_shape, Rel.EQ, self.name)
         beta1_power_shp_len = len(beta1_power_shape)
-        validator.check_integer("beta1 power's rank", beta1_power_shp_len, 1, Rel.LE, self.name)
+        validator.check_int(beta1_power_shp_len, 1, Rel.LE, "beta1 power's rank", self.name)
         if beta1_power_shp_len == 1:
-            validator.check_integer("beta1_power_shape[0]", beta1_power_shape[0], 1, Rel.EQ, self.name)
+            validator.check_int(beta1_power_shape[0], 1, Rel.EQ, "beta1_power_shape[0]", self.name)
         lr_shp_len = len(lr_shape)
-        validator.check_integer("lr's rank", lr_shp_len, 1, Rel.LE, self.name)
+        validator.check_int(lr_shp_len, 1, Rel.LE, "lr's rank", self.name)
         if lr_shp_len == 1:
-            validator.check_integer("lr_shape[0]", lr_shape[0], 1, Rel.EQ, self.name)
+            validator.check_int(lr_shape[0], 1, Rel.EQ, "lr_shape[0]", self.name)
         beta1_shp_len = len(beta1_shape)
-        validator.check_integer("beta1's rank", beta1_shp_len, 1, Rel.LE, self.name)
+        validator.check_int(beta1_shp_len, 1, Rel.LE, "beta1's rank", self.name)
         if beta1_shp_len == 1:
-            validator.check_integer("beta1_shape[0]", beta1_shape[0], 1, Rel.EQ, self.name)
+            validator.check_int(beta1_shape[0], 1, Rel.EQ, "beta1_shape[0]", self.name)
         beta2_shp_len = len(beta2_shape)
-        validator.check_integer("beta2's rank", beta2_shp_len, 1, Rel.LE, self.name)
+        validator.check_int(beta2_shp_len, 1, Rel.LE, "beta2's rank", self.name)
         if beta2_shp_len == 1:
-            validator.check_integer("beta2_shape[0]", beta2_shape[0], 1, Rel.EQ, self.name)
+            validator.check_int(beta2_shape[0], 1, Rel.EQ, "beta2_shape[0]", self.name)
         epsilon_shp_len = len(epsilon_shape)
-        validator.check_integer("epsilon's rank", epsilon_shp_len, 1, Rel.LE, self.name)
+        validator.check_int(epsilon_shp_len, 1, Rel.LE, "epsilon's rank", self.name)
         if epsilon_shp_len == 1:
-            validator.check_integer("epsilon_shape[0]", epsilon_shape[0], 1, Rel.EQ, self.name)
+            validator.check_int(epsilon_shape[0], 1, Rel.EQ, "epsilon_shape[0]", self.name)
         return var_shape, m_shape, v_shape
 
     def infer_dtype(self, var_dtype, m_dtype, v_dtype, beta1_power_dtype, lr_dtype,
@@ -3656,7 +3960,7 @@ class ApplyAdaMax(PrimitiveWithInfer):
 
 class ApplyAdadelta(PrimitiveWithInfer):
     r"""
-    Update relevant entries according to the adadelta scheme.
+    Updates relevant entries according to the adadelta scheme.
 
     .. math::
             accum = \rho * accum + (1 - \rho) * grad^2
@@ -3667,9 +3971,15 @@ class ApplyAdadelta(PrimitiveWithInfer):
     .. math::
             var -= lr * update
 
+    Inputs of `var`, `accum`, `accum_update` and `grad` comply with the implicit type conversion rules
+    to make the data types consistent.
+    If they have different data types, lower priority data type will be converted to
+    relatively highest priority data type.
+    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
+
     Inputs:
         - **var** (Parameter) - Weights to be updated. With float32 or float16 data type.
-        - **accum** (Parameter) - Accum to be updated, has the same shape and type as `var`.
+        - **accum** (Parameter) - Accumulation to be updated, has the same shape and type as `var`.
           With float32 or float16 data type.
         - **accum_update** (Parameter) - Accum_update to be updated, has the same shape and type as `var`.
           With float32 or float16 data type.
@@ -3711,19 +4021,18 @@ class ApplyAdadelta(PrimitiveWithInfer):
     """
 
     __mindspore_signature__ = (
-        ('var', sig_rw.RW_WRITE, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('accum', sig_rw.RW_WRITE, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('accum_update', sig_rw.RW_WRITE, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE,
-         sig_dtype.T),
-        ('lr', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T1),
-        ('rho', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T2),
-        ('epsilon', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T3),
-        ('grad', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T)
+        sig.make_sig('var', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('accum', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('accum_update', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('lr', dtype=sig.sig_dtype.T1),
+        sig.make_sig('rho', dtype=sig.sig_dtype.T2),
+        sig.make_sig('epsilon', dtype=sig.sig_dtype.T3),
+        sig.make_sig('grad', dtype=sig.sig_dtype.T),
     )
 
     @prim_attr_register
     def __init__(self):
-        """init ApplyAdadelta"""
+        """Initialize ApplyAdadelta"""
 
     def infer_shape(self, var_shape, accum_shape, accum_update_shape, lr_shape, rho_shape,
                     epsilon_shape, grad_shape):
@@ -3731,17 +4040,17 @@ class ApplyAdadelta(PrimitiveWithInfer):
         validator.check("accum_update_shape", accum_update_shape, "var_shape", var_shape, Rel.EQ, self.name)
         validator.check("grad_shape", grad_shape, "var_shape", var_shape, Rel.EQ, self.name)
         lr_shp_len = len(lr_shape)
-        validator.check_integer("lr's rank", lr_shp_len, 1, Rel.LE, self.name)
+        validator.check_int(lr_shp_len, 1, Rel.LE, "lr's rank", self.name)
         if lr_shp_len == 1:
-            validator.check_integer("lr_shape[0]", lr_shape[0], 1, Rel.EQ, self.name)
+            validator.check_int(lr_shape[0], 1, Rel.EQ, "lr_shape[0]", self.name)
         rho_shp_len = len(rho_shape)
-        validator.check_integer("rho's rank", rho_shp_len, 1, Rel.LE, self.name)
+        validator.check_int(rho_shp_len, 1, Rel.LE, "rho's rank", self.name)
         if rho_shp_len == 1:
-            validator.check_integer("rho_shape[0]", rho_shape[0], 1, Rel.EQ, self.name)
+            validator.check_int(rho_shape[0], 1, Rel.EQ, "rho_shape[0]", self.name)
         epsilon_shp_len = len(epsilon_shape)
-        validator.check_integer("lepsilon's rank", epsilon_shp_len, 1, Rel.LE, self.name)
+        validator.check_int(epsilon_shp_len, 1, Rel.LE, "lepsilon's rank", self.name)
         if epsilon_shp_len == 1:
-            validator.check_integer("epsilon_shape[0]", epsilon_shape[0], 1, Rel.EQ, self.name)
+            validator.check_int(epsilon_shape[0], 1, Rel.EQ, "epsilon_shape[0]", self.name)
         return var_shape, accum_shape, accum_update_shape
 
     def infer_dtype(self, var_dtype, accum_dtype, accum_update_dtype, lr_dtype, rho_dtype,
@@ -3757,26 +4066,32 @@ class ApplyAdadelta(PrimitiveWithInfer):
 
 class ApplyAdagrad(PrimitiveWithInfer):
     r"""
-    Update relevant entries according to the adagrad scheme.
+    Updates relevant entries according to the adagrad scheme.
 
     .. math::
             accum += grad * grad
     .. math::
             var -= lr * grad * \frac{1}{\sqrt{accum}}
 
+    Inputs of `var`, `accum` and `grad` comply with the implicit type conversion rules
+    to make the data types consistent..
+    If they have different data types, lower priority data type will be converted to
+    relatively highest priority data type.
+    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
+
     Args:
         update_slots (bool): If `True`, `accum` will be updated. Default: True.
 
     Inputs:
         - **var** (Parameter) - Variable to be updated. With float32 or float16 data type.
-        - **accum** (Parameter) - Accum to be updated. The shape and dtype should be the same as `var`.
+        - **accum** (Parameter) - Accumulation to be updated. The shape and dtype must be the same as `var`.
           With float32 or float16 data type.
-        - **lr** (Union[Number, Tensor]) - The learning rate value, should be scalar. With float32 or float16 data type.
-        - **grad** (Tensor) - A tensor for gradient. The shape and dtype should be the same as `var`.
+        - **lr** (Union[Number, Tensor]) - The learning rate value, must be scalar. With float32 or float16 data type.
+        - **grad** (Tensor) - A tensor for gradient. The shape and dtype must be the same as `var`.
           With float32 or float16 data type.
 
     Outputs:
-        Tuple of 2 Tensor, the updated parameters.
+        Tuple of 2 Tensors, the updated parameters.
 
         - **var** (Tensor) - The same shape and data type as `var`.
         - **accum** (Tensor) - The same shape and data type as `accum`.
@@ -3803,10 +4118,10 @@ class ApplyAdagrad(PrimitiveWithInfer):
     """
 
     __mindspore_signature__ = (
-        ('var', sig_rw.RW_WRITE, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('accum', sig_rw.RW_WRITE, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('lr', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T1),
-        ('grad', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T)
+        sig.make_sig('var', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('accum', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('lr', dtype=sig.sig_dtype.T1),
+        sig.make_sig('grad', dtype=sig.sig_dtype.T),
     )
 
     @prim_attr_register
@@ -3817,9 +4132,9 @@ class ApplyAdagrad(PrimitiveWithInfer):
         validator.check('accum shape', accum_shape, 'var shape', var_shape, Rel.EQ, self.name)
         validator.check('grad shape', grad_shape, 'var shape', var_shape, Rel.EQ, self.name)
         lr_shp_len = len(lr_shape)
-        validator.check_integer("lr's rank", lr_shp_len, 1, Rel.LE, self.name)
+        validator.check_int(lr_shp_len, 1, Rel.LE, "lr's rank", self.name)
         if lr_shp_len == 1:
-            validator.check_integer("lr_shape[0]", lr_shape[0], 1, Rel.EQ, self.name)
+            validator.check_int(lr_shape[0], 1, Rel.EQ, "lr_shape[0]", self.name)
         return var_shape, accum_shape
 
     def infer_dtype(self, var_dtype, accum_dtype, lr_dtype, grad_dtype):
@@ -3832,27 +4147,34 @@ class ApplyAdagrad(PrimitiveWithInfer):
 
 class ApplyAdagradV2(PrimitiveWithInfer):
     r"""
-    Update relevant entries according to the adagradv2 scheme.
+    Updates relevant entries according to the adagradv2 scheme.
 
     .. math::
             accum += grad * grad
     .. math::
             var -= lr * grad * \frac{1}{\sqrt{accum} + \epsilon}
 
+    Inputs of `var`, `accum` and `grad` comply with the implicit type conversion rules
+    to make the data types consistent.
+    If they have different data types, lower priority data type will be converted to
+    relatively highest priority data type.
+    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
+
     Args:
         epsilon (float): A small value added for numerical stability.
         update_slots (bool): If `True`, `accum` will be updated. Default: True.
 
     Inputs:
-        - **var** (Parameter) - Variable to be updated. With float32 data type.
-        - **accum** (Parameter) - Accum to be updated. The shape and dtype should be the same as `var`.
-          With float32 data type.
-        - **lr** (Union[Number, Tensor]) - The learning rate value, should be scalar. With float32 data type.
-        - **grad** (Tensor) - A tensor for gradient. The shape and dtype should be the same as `var`.
-          With float32 data type.
+        - **var** (Parameter) - Variable to be updated. With float16 or float32 data type.
+        - **accum** (Parameter) - Accumulation to be updated. The shape and dtype must be the same as `var`.
+          With float16 or float32 data type.
+        - **lr** (Union[Number, Tensor]) - The learning rate value, must be a float number or
+          a scalar tensor with float16 or float32 data type.
+        - **grad** (Tensor) - A tensor for gradient. The shape and dtype must be the same as `var`.
+          With float16 or float32 data type.
 
     Outputs:
-        Tuple of 2 Tensor, the updated parameters.
+        Tuple of 2 Tensors, the updated parameters.
 
         - **var** (Tensor) - The same shape and data type as `var`.
         - **accum** (Tensor) - The same shape and data type as `m`.
@@ -3879,10 +4201,10 @@ class ApplyAdagradV2(PrimitiveWithInfer):
     """
 
     __mindspore_signature__ = (
-        ('var', sig_rw.RW_WRITE, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('accum', sig_rw.RW_WRITE, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('lr', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T1),
-        ('grad', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T)
+        sig.make_sig('var', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('accum', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('lr', dtype=sig.sig_dtype.T1),
+        sig.make_sig('grad', dtype=sig.sig_dtype.T),
     )
 
     @prim_attr_register
@@ -3894,43 +4216,49 @@ class ApplyAdagradV2(PrimitiveWithInfer):
         validator.check('var shape', var_shape, 'accum shape', accum_shape, Rel.EQ, self.name)
         validator.check('var shape', var_shape, 'grad shape', grad_shape, Rel.EQ, self.name)
         lr_shp_len = len(lr_shape)
-        validator.check_integer("lr's rank", lr_shp_len, 1, Rel.LE, self.name)
+        validator.check_int(lr_shp_len, 1, Rel.LE, "lr's rank", self.name)
         if lr_shp_len == 1:
-            validator.check_integer("lr_shape[0]", lr_shape[0], 1, Rel.EQ, self.name)
+            validator.check_int(lr_shape[0], 1, Rel.EQ, "lr_shape[0]", self.name)
         return var_shape, accum_shape
 
     def infer_dtype(self, var_dtype, accum_dtype, lr_dtype, grad_dtype):
         args = {'var': var_dtype, 'accum': accum_dtype, 'grad': grad_dtype}
-        validator.check_tensor_type_same(args, [mstype.float32], self.name)
-        validator.check_scalar_or_tensor_type_same({'lr': lr_dtype}, [mstype.float32], self.name)
+        validator.check_tensor_type_same(args, [mstype.float16, mstype.float32], self.name)
+        validator.check_scalar_or_tensor_type_same({'lr': lr_dtype}, [mstype.float16, mstype.float32], self.name)
         return var_dtype, accum_dtype
 
 
 class SparseApplyAdagrad(PrimitiveWithInfer):
     r"""
-    Update relevant entries according to the adagrad scheme.
+    Updates relevant entries according to the adagrad scheme.
 
     .. math::
             accum += grad * grad
     .. math::
             var -= lr * grad * (1 / sqrt(accum))
 
+    Inputs of `var`, `accum` and `grad` comply with the implicit type conversion rules
+    to make the data types consistent.
+    If they have different data types, lower priority data type will be converted to
+    relatively highest priority data type.
+    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
+
     Args:
         lr (float): Learning rate.
         update_slots (bool): If `True`, `accum` will be updated. Default: True.
-        use_locking (bool): If True, updating of the var and accum tensors will be protected. Default: False.
+        use_locking (bool): If true, the `var` and `accumulation` tensors will be protected from being updated.
+            Default: False.
 
     Inputs:
-        - **var** (Parameter) - Variable to be updated. The type must be float32.
-        - **accum** (Parameter) - Accum to be updated. The shape must be the same as `var`'s shape,
-          the type must be float32.
-        - **grad** (Tensor) - Gradient. The shape must be the same as `var`'s shape
-          except first dimension, the type must be float32.
+        - **var** (Parameter) - Variable to be updated. The data type must be float16 or float32.
+        - **accum** (Parameter) - Accumulation to be updated. The shape and data type must be the same as `var`.
+        - **grad** (Tensor) - Gradient. The shape must be the same as `var`'s shape except the first dimension.
+          Gradients has the same data type as `var`.
         - **indices** (Tensor) - A vector of indices into the first dimension of `var` and `accum`.
           The shape of `indices` must be the same as `grad` in first dimension, the type must be int32.
 
     Outputs:
-        Tuple of 2 Tensor, the updated parameters.
+        Tuple of 2 tensors, the updated parameters.
 
         - **var** (Tensor) - The same shape and data type as `var`.
         - **accum** (Tensor) - The same shape and data type as `accum`.
@@ -3945,28 +4273,29 @@ class SparseApplyAdagrad(PrimitiveWithInfer):
         >>>     def __init__(self):
         >>>         super(Net, self).__init__()
         >>>         self.sparse_apply_adagrad = P.SparseApplyAdagrad(lr=1e-8)
-        >>>         self.var = Parameter(Tensor(np.ones([3, 3, 3]).astype(np.float32)), name="var")
-        >>>         self.accum = Parameter(Tensor(np.ones([3, 3, 3]).astype(np.float32)), name="accum")
+        >>>         self.var = Parameter(Tensor(np.ones([1, 1, 1]).astype(np.float32)), name="var")
+        >>>         self.accum = Parameter(Tensor(np.ones([1, 1, 1]).astype(np.float32)), name="accum")
         >>>     def construct(self, grad, indices):
         >>>         out = self.sparse_apply_adagrad(self.var, self.accum, grad, indices)
         >>>         return out
         >>> net = Net()
-        >>> grad = Tensor(np.random.rand(3, 3, 3).astype(np.float32))
-        >>> indices = Tensor([0, 1, 2], mstype.int32)
+        >>> grad = Tensor(np.random.rand(1, 1, 1).astype(np.float32))
+        >>> indices = Tensor([0], mstype.int32)
         >>> result = net(grad, indices)
+        ([[[1.0]]], [[[1.0]]])
     """
 
     __mindspore_signature__ = (
-        ('var', sig_rw.RW_WRITE, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('accum', sig_rw.RW_WRITE, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('grad', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('indices', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T1)
+        sig.make_sig('var', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('accum', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('grad', dtype=sig.sig_dtype.T),
+        sig.make_sig('indices', dtype=sig.sig_dtype.T1),
     )
 
     @prim_attr_register
     def __init__(self, lr, update_slots=True, use_locking=False):
         validator.check_value_type("lr", lr, [float], self.name)
-        validator.check_number_range("lr", lr, float("-inf"), float("inf"), Rel.INC_NEITHER, self.name)
+        validator.check_is_float(lr, "lr", self.name)
         validator.check_value_type("update_slots", update_slots, [bool], self.name)
         validator.check_value_type("use_locking", use_locking, [bool], self.name)
 
@@ -3975,43 +4304,49 @@ class SparseApplyAdagrad(PrimitiveWithInfer):
         validator.check('len of var shape', len(var_shape), 'len of grad shape', len(grad_shape), Rel.EQ, self.name)
         if len(var_shape) > 1:
             validator.check('var_shape[1:]', var_shape[1:], 'grad_shape[1:]', grad_shape[1:], Rel.EQ, self.name)
-        validator.check_integer("indices rank", len(indices_shape), 1, Rel.EQ, self.name)
+        validator.check_int(len(indices_shape), 1, Rel.EQ, "indices rank", self.name)
         validator.check('grad_shape[0]', grad_shape[0], 'indices_shape[0]', indices_shape[0], Rel.EQ, self.name)
         return var_shape, accum_shape
 
     def infer_dtype(self, var_type, accum_type, grad_type, indices_type):
         args = {'var': var_type, 'accum': accum_type, 'grad': grad_type}
-        validator.check_tensor_type_same(args, (mstype.float32,), self.name)
+        validator.check_tensor_type_same(args, [mstype.float16, mstype.float32], self.name)
         validator.check_tensor_type_same({'indices': indices_type}, [mstype.int32], self.name)
         return var_type, accum_type
 
 
 class SparseApplyAdagradV2(PrimitiveWithInfer):
     r"""
-    Update relevant entries according to the adagrad scheme.
+    Updates relevant entries according to the adagrad scheme.
 
     .. math::
             accum += grad * grad
     .. math::
             var -= lr * grad * \frac{1}{\sqrt{accum} + \epsilon}
 
+    Inputs of `var`, `accum` and `grad` comply with the implicit type conversion rules
+    to make the data types consistent.
+    If they have different data types, lower priority data type will be converted to
+    relatively highest priority data type.
+    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
+
     Args:
         lr (float): Learning rate.
         epsilon (float): A small value added for numerical stability.
-        use_locking (bool): If `True`, updating of the var and accum tensors will be protected. Default: False.
+        use_locking (bool): If `True`, the `var` and `accum` tensors will be protected from being updated.
+            Default: False.
         update_slots (bool): If `True`, the computation logic will be different to `False`. Default: True.
 
     Inputs:
-        - **var** (Parameter) - Variable to be updated. The type must be float32.
-        - **accum** (Parameter) - Accum to be updated. The shape must be the same as `var`'s shape,
-          the type must be float32.
-        - **grad** (Tensor) - Gradient. The shape must be the same as `var`'s shape except first dimension,
-          the type must be float32.
+        - **var** (Parameter) - Variable to be updated. The data type must be float16 or float32.
+        - **accum** (Parameter) - Accumulation to be updated. The shape and data type must be the same as `var`.
+        - **grad** (Tensor) - Gradient. The shape must be the same as `var`'s shape except the first dimension.
+          Gradients has the same data type as `var`.
         - **indices** (Tensor) - A vector of indices into the first dimension of `var` and `accum`.
           The shape of `indices` must be the same as `grad` in first dimension, the type must be int32.
 
     Outputs:
-        Tuple of 2 Tensor, the updated parameters.
+        Tuple of 2 tensors, the updated parameters.
 
         - **var** (Tensor) - The same shape and data type as `var`.
         - **accum** (Tensor) - The same shape and data type as `accum`.
@@ -4026,23 +4361,24 @@ class SparseApplyAdagradV2(PrimitiveWithInfer):
         >>>     def __init__(self):
         >>>         super(Net, self).__init__()
         >>>         self.sparse_apply_adagrad_v2 = P.SparseApplyAdagradV2(lr=1e-8, epsilon=1e-6)
-        >>>         self.var = Parameter(Tensor(np.ones([3, 3, 3]).astype(np.float32)), name="var")
-        >>>         self.accum = Parameter(Tensor(np.ones([3, 3, 3]).astype(np.float32)), name="accum")
+        >>>         self.var = Parameter(Tensor(np.ones([1, 1, 1]).astype(np.float32)), name="var")
+        >>>         self.accum = Parameter(Tensor(np.ones([1, 1, 1]).astype(np.float32)), name="accum")
         >>>
         >>>     def construct(self, grad, indices):
         >>>         out = self.sparse_apply_adagrad_v2(self.var, self.accum, grad, indices)
         >>>         return out
         >>> net = Net()
-        >>> grad = Tensor(np.random.rand(3, 3, 3).astype(np.float32))
-        >>> indices = Tensor([0, 1, 2], mstype.int32)
+        >>> grad = Tensor(np.random.rand(1, 1, 1).astype(np.float32))
+        >>> indices = Tensor([0], mstype.int32)
         >>> result = net(grad, indices)
+        ([[[1.0]]], [[[1.67194188]]])
     """
 
     __mindspore_signature__ = (
-        ('var', sig_rw.RW_WRITE, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('accum', sig_rw.RW_WRITE, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('grad', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('indices', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T1)
+        sig.make_sig('var', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('accum', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('grad', dtype=sig.sig_dtype.T),
+        sig.make_sig('indices', dtype=sig.sig_dtype.T1),
     )
 
     @prim_attr_register
@@ -4057,20 +4393,20 @@ class SparseApplyAdagradV2(PrimitiveWithInfer):
         validator.check('len of var shape', len(var_shape), 'len of grad shape', len(grad_shape), Rel.EQ, self.name)
         if len(var_shape) > 1:
             validator.check('var_shape[1:]', var_shape[1:], 'grad_shape[1:]', grad_shape[1:], Rel.EQ, self.name)
-        validator.check_integer("indices rank", len(indices_shape), 1, Rel.EQ, self.name)
+        validator.check_int(len(indices_shape), 1, Rel.EQ, "indices rank", self.name)
         validator.check('grad_shape[0]', grad_shape[0], 'indices_shape[0]', indices_shape[0], Rel.EQ, self.name)
         return var_shape, accum_shape
 
     def infer_dtype(self, var_type, accum_type, grad_type, indices_type):
         args = {'var': var_type, 'accum': accum_type, 'grad': grad_type}
-        validator.check_tensor_type_same(args, [mstype.float32], self.name)
+        validator.check_tensor_type_same(args, [mstype.float16, mstype.float32], self.name)
         validator.check_tensor_type_same({'indices': indices_type}, [mstype.int32], self.name)
         return var_type, accum_type
 
 
 class ApplyProximalAdagrad(PrimitiveWithInfer):
     r"""
-    Update relevant entries according to the proximal adagrad algorithm.
+    Updates relevant entries according to the proximal adagrad algorithm.
 
     .. math::
             accum += grad * grad
@@ -4079,22 +4415,29 @@ class ApplyProximalAdagrad(PrimitiveWithInfer):
     .. math::
             var = \frac{sign(\text{prox_v})}{1 + lr * l2} * \max(\left| \text{prox_v} \right| - lr * l1, 0)
 
+    Inputs of `var`, `accum` and `grad` comply with the implicit type conversion rules
+    to make the data types consistent.
+    If they have different data types, lower priority data type will be converted to
+    relatively highest priority data type.
+    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
+
     Args:
-        use_locking (bool): If True, updating of the var and accum tensors will be protected. Default: False.
+        use_locking (bool): If true, the var and accumulation tensors will be protected from being updated.
+            Default: False.
 
     Inputs:
-        - **var** (Parameter) - Variable to be updated. The data type should be float16 or float32.
-        - **accum** (Parameter) - Accum to be updated. Must has the same shape and dtype as `var`.
-        - **lr** (Union[Number, Tensor]) - The learning rate value, should be scalar. The data type should be
+        - **var** (Parameter) - Variable to be updated. The data type must be float16 or float32.
+        - **accum** (Parameter) - Accumulation to be updated. Must has the same shape and dtype as `var`.
+        - **lr** (Union[Number, Tensor]) - The learning rate value, must be scalar. The data type must be
           float16 or float32.
-        - **l1** (Union[Number, Tensor]) - l1 regularization strength, should be scalar. The data type should be
+        - **l1** (Union[Number, Tensor]) - l1 regularization strength, must be scalar. The data type must be
           float16 or float32.
-        - **l2** (Union[Number, Tensor]) - l2 regularization strength, should be scalar. The data type should be
+        - **l2** (Union[Number, Tensor]) - l2 regularization strength, must be scalar. The data type must be
           float16 or float32.
-        - **grad** (Tensor) - Gradient. Must has the same shape and dtype as `var`.
+        - **grad** (Tensor) - Gradient with the same shape and dtype as `var`.
 
     Outputs:
-        Tuple of 2 Tensor, the updated parameters.
+        Tuple of 2 Tensors, the updated parameters.
 
         - **var** (Tensor) - The same shape and data type as `var`.
         - **accum** (Tensor) - The same shape and data type as `accum`.
@@ -4122,12 +4465,12 @@ class ApplyProximalAdagrad(PrimitiveWithInfer):
     """
 
     __mindspore_signature__ = (
-        ('var', sig_rw.RW_WRITE, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('accum', sig_rw.RW_WRITE, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('lr', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T1),
-        ('l1', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T2),
-        ('l2', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T3),
-        ('grad', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T)
+        sig.make_sig('var', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('accum', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('lr', dtype=sig.sig_dtype.T1),
+        sig.make_sig('l1', dtype=sig.sig_dtype.T2),
+        sig.make_sig('l2', dtype=sig.sig_dtype.T3),
+        sig.make_sig('grad', dtype=sig.sig_dtype.T),
     )
 
     @prim_attr_register
@@ -4140,17 +4483,17 @@ class ApplyProximalAdagrad(PrimitiveWithInfer):
         validator.check('accum shape', accum_shape, 'var shape', var_shape, Rel.EQ, self.name)
         validator.check('grad shape', grad_shape, 'var shape', var_shape, Rel.EQ, self.name)
         lr_shp_len = len(lr_shape)
-        validator.check_integer("lr's rank", lr_shp_len, 1, Rel.LE, self.name)
+        validator.check_int(lr_shp_len, 1, Rel.LE, "lr's rank", self.name)
         if lr_shp_len == 1:
-            validator.check_integer("lr_shape[0]", lr_shape[0], 1, Rel.EQ, self.name)
+            validator.check_int(lr_shape[0], 1, Rel.EQ, "lr_shape[0]", self.name)
         l1_shp_len = len(l1_shape)
-        validator.check_integer("l1's rank", l1_shp_len, 1, Rel.LE, self.name)
+        validator.check_int(l1_shp_len, 1, Rel.LE, "l1's rank", self.name)
         if l1_shp_len == 1:
-            validator.check_integer("l1_shape[0]", l1_shape[0], 1, Rel.EQ, self.name)
+            validator.check_int(l1_shape[0], 1, Rel.EQ, "l1_shape[0]", self.name)
         l2_shp_len = len(l2_shape)
-        validator.check_integer("l2's rank", l2_shp_len, 1, Rel.LE, self.name)
+        validator.check_int(l2_shp_len, 1, Rel.LE, "l2's rank", self.name)
         if l2_shp_len == 1:
-            validator.check_integer("l2_shape[0]", l2_shape[0], 1, Rel.EQ, self.name)
+            validator.check_int(l2_shape[0], 1, Rel.EQ, "l2_shape[0]", self.name)
         return var_shape, accum_shape
 
     def infer_dtype(self, var_dtype, accum_dtype, lr_dtype, l1_dtype, l2_dtype, grad_dtype):
@@ -4163,9 +4506,9 @@ class ApplyProximalAdagrad(PrimitiveWithInfer):
         return var_dtype, accum_dtype
 
 
-class SparseApplyProximalAdagrad(PrimitiveWithInfer):
+class SparseApplyProximalAdagrad(PrimitiveWithCheck):
     r"""
-    Update relevant entries according to the proximal adagrad algorithm. Compared with ApplyProximalAdagrad,
+    Updates relevant entries according to the proximal adagrad algorithm. Compared with ApplyProximalAdagrad,
     an additional index tensor is input.
 
     .. math::
@@ -4175,20 +4518,30 @@ class SparseApplyProximalAdagrad(PrimitiveWithInfer):
     .. math::
             var = \frac{sign(\text{prox_v})}{1 + lr * l2} * \max(\left| \text{prox_v} \right| - lr * l1, 0)
 
+    Inputs of `var`, `accum` and `grad` comply with the implicit type conversion rules
+    to make the data types consistent.
+    If they have different data types, lower priority data type will be converted to
+    relatively highest priority data type.
+    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
+
     Args:
-        use_locking (bool): If True, updating of the var and accum tensors will be protected. Default: False.
+        use_locking (bool): If true, the `var` and `accum` tensors will be protected from being updated.
+            Default: False.
 
     Inputs:
-        - **var** (Parameter) - Variable tensor to be updated. The data type must be float32.
-        - **accum** (Parameter) - Variable tensor to be updated. Has the same dtype as `var`.
-        - **lr** (Union[Number, Tensor]) - The learning rate value. The data type must be float32.
-        - **l1** (Union[Number, Tensor]) - l1 regularization strength. The data type must be float32.
-        - **l2** (Union[Number, Tensor]) - l2 regularization strength. The data type must be float32.
-        - **grad** (Tensor) - A tensor of the same type as `var`, for the gradient. The data type must be float32.
-        - **indices** (Tensor) - A vector of indices into the first dimension of `var` and `accum`.
+        - **var** (Parameter) - Variable tensor to be updated. The data type must be float16 or float32.
+        - **accum** (Parameter) - Variable tensor to be updated, has the same dtype as `var`.
+        - **lr** (Union[Number, Tensor]) - The learning rate value, must be a float number or
+          a scalar tensor with float16 or float32 data type.
+        - **l1** (Union[Number, Tensor]) - l1 regularization strength, must be a float number or
+          a scalar tensor with float16 or float32 data type.
+        - **l2** (Union[Number, Tensor]) - l2 regularization strength, must be a float number or
+          a scalar tensor with float16 or float32 data type..
+        - **grad** (Tensor) - A tensor of the same type as `var`, for the gradient.
+        - **indices** (Tensor) - A vector of indices in the first dimension of `var` and `accum`.
 
     Outputs:
-        Tuple of 2 Tensor, the updated parameters.
+        Tuple of 2 tensors, the updated parameters.
 
         - **var** (Tensor) - The same shape and data type as `var`.
         - **accum** (Tensor) - The same shape and data type as `accum`.
@@ -4218,13 +4571,13 @@ class SparseApplyProximalAdagrad(PrimitiveWithInfer):
     """
 
     __mindspore_signature__ = (
-        ('var', sig_rw.RW_WRITE, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('accum', sig_rw.RW_WRITE, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('lr', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T1),
-        ('l1', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T2),
-        ('l2', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T3),
-        ('grad', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('indices', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T4)
+        sig.make_sig('var', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('accum', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('lr', dtype=sig.sig_dtype.T1),
+        sig.make_sig('l1', dtype=sig.sig_dtype.T2),
+        sig.make_sig('l2', dtype=sig.sig_dtype.T3),
+        sig.make_sig('grad', dtype=sig.sig_dtype.T),
+        sig.make_sig('indices', dtype=sig.sig_dtype.T4),
     )
 
     @prim_attr_register
@@ -4233,25 +4586,23 @@ class SparseApplyProximalAdagrad(PrimitiveWithInfer):
                                 outputs=['var', 'accum'])
         self.use_locking = validator.check_value_type("use_locking", use_locking, [bool], self.name)
 
-    def infer_shape(self, var_shape, accum_shape, lr_shape, l1_shape, l2_shape, grad_shape, indices_shape):
-        validator.check_integer("indices rank", len(indices_shape), 1, Rel.EQ, self.name)
-        return var_shape, accum_shape
+    def check_shape(self, var_shape, accum_shape, lr_shape, l1_shape, l2_shape, grad_shape, indices_shape):
+        validator.check_int(len(indices_shape), 1, Rel.EQ, "indices rank", self.name)
 
-    def infer_dtype(self, var_dtype, accum_dtype, lr_dtype, l1_dtype, l2_dtype, grad_dtype, indices_dtype):
+    def check_dtype(self, var_dtype, accum_dtype, lr_dtype, l1_dtype, l2_dtype, grad_dtype, indices_dtype):
         args = {'var': var_dtype, 'accum': accum_dtype, 'grad': grad_dtype}
-        validator.check_tensor_type_same(args, [mstype.float32], self.name)
-        validator.check_scalar_or_tensor_type_same({"lr": lr_dtype}, [mstype.float32], self.name)
-        validator.check_scalar_or_tensor_type_same({"l1": l1_dtype}, [mstype.float32], self.name)
-        validator.check_scalar_or_tensor_type_same({"l2": l2_dtype}, [mstype.float32], self.name)
+        validator.check_tensor_type_same(args, [mstype.float16, mstype.float32], self.name)
+        validator.check_scalar_or_tensor_type_same({"lr": lr_dtype}, [mstype.float16, mstype.float32], self.name)
+        validator.check_scalar_or_tensor_type_same({"l1": l1_dtype}, [mstype.float16, mstype.float32], self.name)
+        validator.check_scalar_or_tensor_type_same({"l2": l2_dtype}, [mstype.float16, mstype.float32], self.name)
         valid_types = [mstype.int16, mstype.int32, mstype.int64,
                        mstype.uint16, mstype.uint32, mstype.uint64]
         validator.check_tensor_type_same({'indices': indices_dtype}, valid_types, self.name)
-        return var_dtype, accum_dtype
 
 
 class ApplyAddSign(PrimitiveWithInfer):
     r"""
-    Update relevant entries according to the AddSign algorithm.
+    Updates relevant entries according to the AddSign algorithm.
 
     .. math::
         \begin{array}{ll} \\
@@ -4260,22 +4611,28 @@ class ApplyAddSign(PrimitiveWithInfer):
             var = var - lr_{t} * \text{update}
         \end{array}
 
-    :math:`t` represents updating step while, :math:`m` represents the 1st moment vector, :math:`m_{t-1}`
+    :math:`t` represents updating step while :math:`m` represents the 1st moment vector, :math:`m_{t-1}`
     is the last momentent of :math:`m_{t}`, :math:`lr` represents scaling factor `lr`, :math:`g` represents `grad`.
+
+    Inputs of `var`, `accum` and `grad` comply with the implicit type conversion rules
+    to make the data types consistent.
+    If they have different data types, lower priority data type will be converted to
+    relatively highest priority data type.
+    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
 
     Inputs:
         - **var** (Parameter) - Variable tensor to be updated. With float32 or float16 data type.
-        - **m** (Parameter) - Variable tensor to be updated. Has the same dtype as `var`.
-        - **lr** (Union[Number, Tensor]) - The learning rate value, should be a scalar.
+        - **m** (Parameter) - Variable tensor to be updated, has the same dtype as `var`.
+        - **lr** (Union[Number, Tensor]) - The learning rate value, must be a scalar.
           With float32 or float16 data type.
-        - **alpha** (Union[Number, Tensor]) - Should be a scalar. With float32 or float16 data type.
-        - **sign_decay** (Union[Number, Tensor]) - Should be a scalar. With float32 or float16 data type.
-        - **beta** (Union[Number, Tensor]) - The exponential decay rate, should be a scalar.
+        - **alpha** (Union[Number, Tensor]) - Must be a scalar. With float32 or float16 data type.
+        - **sign_decay** (Union[Number, Tensor]) - Must be a scalar. With float32 or float16 data type.
+        - **beta** (Union[Number, Tensor]) - The exponential decay rate, must be a scalar.
           With float32 or float16 data type.
         - **grad** (Tensor) - A tensor of the same type as `var`, for the gradient.
 
     Outputs:
-        Tuple of 2 Tensor, the updated parameters.
+        Tuple of 2 Tensors, the updated parameters.
 
         - **var** (Tensor) - The same shape and data type as `var`.
         - **m** (Tensor) - The same shape and data type as `m`.
@@ -4304,39 +4661,38 @@ class ApplyAddSign(PrimitiveWithInfer):
     """
 
     __mindspore_signature__ = (
-        ('var', sig_rw.RW_WRITE, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('m', sig_rw.RW_WRITE, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('lr', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T1),
-        ('alpha', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T2),
-        ('sign_decay', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE,
-         sig_dtype.T3),
-        ('beta', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T4),
-        ('grad', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T)
+        sig.make_sig('var', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('m', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('lr', dtype=sig.sig_dtype.T1),
+        sig.make_sig('alpha', dtype=sig.sig_dtype.T2),
+        sig.make_sig('sign_decay', dtype=sig.sig_dtype.T3),
+        sig.make_sig('beta', dtype=sig.sig_dtype.T3),
+        sig.make_sig('grad', dtype=sig.sig_dtype.T),
     )
 
     @prim_attr_register
     def __init__(self):
-        "init ApplyAddSign"
+        "Initialize ApplyAddSign"
 
     def infer_shape(self, var_shape, m_shape, lr_shape, alpha_shape, sign_decay_shape, beta_shape, grad_shape):
         validator.check('m_shape', m_shape, 'var_shape', var_shape, Rel.EQ, self.name)
         validator.check('grad_shape', grad_shape, 'var_shape', var_shape, Rel.EQ, self.name)
         lr_shape_len = len(lr_shape)
-        validator.check_integer("lr's rank", lr_shape_len, 1, Rel.LE, self.name)
+        validator.check_int(lr_shape_len, 1, Rel.LE, "lr's rank", self.name)
         if lr_shape_len == 1:
-            validator.check_integer("lr_shape[0]", lr_shape[0], 1, Rel.EQ, self.name)
+            validator.check_int(lr_shape[0], 1, Rel.EQ, "lr_shape[0]", self.name)
         alpha_shape_len = len(alpha_shape)
-        validator.check_integer("alpha's rank", alpha_shape_len, 1, Rel.LE, self.name)
+        validator.check_int(alpha_shape_len, 1, Rel.LE, "alpha's rank", self.name)
         if alpha_shape_len == 1:
-            validator.check_integer("alpha_shape[0]", alpha_shape[0], 1, Rel.EQ, self.name)
+            validator.check_int(alpha_shape[0], 1, Rel.EQ, "alpha_shape[0]", self.name)
         sign_decay_shape_len = len(sign_decay_shape)
-        validator.check_integer("sign_decay's rank", sign_decay_shape_len, 1, Rel.LE, self.name)
+        validator.check_int(sign_decay_shape_len, 1, Rel.LE, "sign_decay's rank", self.name)
         if sign_decay_shape_len == 1:
-            validator.check_integer("sign_decay_shape[0]", sign_decay_shape[0], 1, Rel.EQ, self.name)
+            validator.check_int(sign_decay_shape[0], 1, Rel.EQ, "sign_decay_shape[0]", self.name)
         beta_shape_len = len(beta_shape)
-        validator.check_integer("beta's rank", beta_shape_len, 1, Rel.LE, self.name)
+        validator.check_int(beta_shape_len, 1, Rel.LE, "beta's rank", self.name)
         if beta_shape_len == 1:
-            validator.check_integer("beta_shape[0]", beta_shape[0], 1, Rel.EQ, self.name)
+            validator.check_int(beta_shape[0], 1, Rel.EQ, "beta_shape[0]", self.name)
         return var_shape, m_shape
 
     def infer_dtype(self, var_dtype, m_dtype, lr_dtype, alpha_dtype, sign_decay_dtype, beta_dtype, grad_dtype):
@@ -4352,7 +4708,7 @@ class ApplyAddSign(PrimitiveWithInfer):
 
 class ApplyPowerSign(PrimitiveWithInfer):
     r"""
-    Update relevant entries according to the AddSign algorithm.
+    Updates relevant entries according to the AddSign algorithm.
 
     .. math::
         \begin{array}{ll} \\
@@ -4361,23 +4717,30 @@ class ApplyPowerSign(PrimitiveWithInfer):
             var = var - lr_{t} * \text{update}
         \end{array}
 
-    :math:`t` represents updating step while, :math:`m` represents the 1st moment vector, :math:`m_{t-1}`
+    :math:`t` represents updating step while :math:`m` represents the 1st moment vector, :math:`m_{t-1}`
     is the last momentent of :math:`m_{t}`, :math:`lr` represents scaling factor `lr`, :math:`g` represents `grad`.
+
+    All of inputs comply with the implicit type conversion rules to make the data types consistent.
+    If `lr`, `logbase`, `sign_decay` or `beta` is a number, the number is automatically converted to Tensor,
+    and the data type is consistent with the Tensor data type involved in the operation.
+    If inputs are tensors and have different data types, lower priority data type will be converted to
+    relatively highest priority data type.
+    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
 
     Inputs:
         - **var** (Parameter) - Variable tensor to be updated. With float32 or float16 data type.
           If data type of `var` is float16, all inputs must have the same data type as `var`.
-        - **m** (Parameter) - Variable tensor to be updated. Has the same dtype as `var`.
-        - **lr** (Union[Number, Tensor]) - The learning rate value, should be a scalar.
+        - **m** (Parameter) - Variable tensor to be updated, has the same dtype as `var`.
+        - **lr** (Union[Number, Tensor]) - The learning rate value, must be a scalar.
           With float32 or float16 data type.
-        - **logbase** (Union[Number, Tensor]) - Should be a scalar. With float32 or float16 data type.
-        - **sign_decay** (Union[Number, Tensor]) - Should be a scalar. With float32 or float16 data type.
-        - **beta** (Union[Number, Tensor]) - The exponential decay rate, should be a scalar.
+        - **logbase** (Union[Number, Tensor]) - Must be a scalar. With float32 or float16 data type.
+        - **sign_decay** (Union[Number, Tensor]) - Must be a scalar. With float32 or float16 data type.
+        - **beta** (Union[Number, Tensor]) - The exponential decay rate, must be a scalar.
           With float32 or float16 data type.
         - **grad** (Tensor) - A tensor of the same type as `var`, for the gradient.
 
     Outputs:
-        Tuple of 2 Tensor, the updated parameters.
+        Tuple of 2 Tensors, the updated parameters.
 
         - **var** (Tensor) - The same shape and data type as `var`.
         - **m** (Tensor) - The same shape and data type as `m`.
@@ -4407,39 +4770,38 @@ class ApplyPowerSign(PrimitiveWithInfer):
     """
 
     __mindspore_signature__ = (
-        ('var', sig_rw.RW_WRITE, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('m', sig_rw.RW_WRITE, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('lr', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('logbase', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('sign_decay', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE,
-         sig_dtype.T),
-        ('beta', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('grad', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T)
+        sig.make_sig('var', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('m', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('lr', dtype=sig.sig_dtype.T),
+        sig.make_sig('logbase', dtype=sig.sig_dtype.T),
+        sig.make_sig('sign_decay', dtype=sig.sig_dtype.T),
+        sig.make_sig('beta', dtype=sig.sig_dtype.T),
+        sig.make_sig('grad', dtype=sig.sig_dtype.T),
     )
 
     @prim_attr_register
     def __init__(self):
-        "init ApplyPowerSign"
+        "Initialize ApplyPowerSign"
 
     def infer_shape(self, var_shape, m_shape, lr_shape, logbase_shape, sign_decay_shape, beta_shape, grad_shape):
         validator.check('m_shape', m_shape, 'var_shape', var_shape, Rel.EQ, self.name)
         validator.check('grad_shape', grad_shape, 'var_shape', var_shape, Rel.EQ, self.name)
         lr_shape_len = len(lr_shape)
-        validator.check_integer("lr's rank", lr_shape_len, 1, Rel.LE, self.name)
+        validator.check_int(lr_shape_len, 1, Rel.LE, "lr's rank", self.name)
         if lr_shape_len == 1:
-            validator.check_integer("lr_shape[0]", lr_shape[0], 1, Rel.EQ, self.name)
+            validator.check_int(lr_shape[0], 1, Rel.EQ, "lr_shape[0]", self.name)
         logbase_shape_len = len(logbase_shape)
-        validator.check_integer("logbase's rank", logbase_shape_len, 1, Rel.LE, self.name)
+        validator.check_int(logbase_shape_len, 1, Rel.LE, "logbase's rank", self.name)
         if logbase_shape_len == 1:
-            validator.check_integer("logbase_shape[0]", logbase_shape[0], 1, Rel.EQ, self.name)
+            validator.check_int(logbase_shape[0], 1, Rel.EQ, "logbase_shape[0]", self.name)
         sign_decay_shape_len = len(sign_decay_shape)
-        validator.check_integer("sign_decay's rank", sign_decay_shape_len, 1, Rel.LE, self.name)
+        validator.check_int(sign_decay_shape_len, 1, Rel.LE, "sign_decay's rank", self.name)
         if sign_decay_shape_len == 1:
-            validator.check_integer("sign_decay_shape[0]", sign_decay_shape[0], 1, Rel.EQ, self.name)
+            validator.check_int(sign_decay_shape[0], 1, Rel.EQ, "sign_decay_shape[0]", self.name)
         beta_shape_len = len(beta_shape)
-        validator.check_integer("beta's rank", beta_shape_len, 1, Rel.LE, self.name)
+        validator.check_int(beta_shape_len, 1, Rel.LE, "beta's rank", self.name)
         if beta_shape_len == 1:
-            validator.check_integer("beta_shape[0]", beta_shape[0], 1, Rel.EQ, self.name)
+            validator.check_int(beta_shape[0], 1, Rel.EQ, "beta_shape[0]", self.name)
         return var_shape, m_shape
 
     def infer_dtype(self, var_dtype, m_dtype, lr_dtype, logbase_dtype, sign_decay_dtype, beta_dtype, grad_dtype):
@@ -4455,18 +4817,23 @@ class ApplyPowerSign(PrimitiveWithInfer):
 
 class ApplyGradientDescent(PrimitiveWithInfer):
     r"""
-    Update relevant entries according to the following formula.
+    Updates relevant entries according to the following formula.
 
     .. math::
         var = var - \alpha * \delta
 
+    Inputs of `var` and `delta` comply with the implicit type conversion rules to make the data types consistent.
+    If they have different data types, lower priority data type will be converted to
+    relatively highest priority data type.
+    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
+
     Inputs:
         - **var** (Parameter) - Variable tensor to be updated. With float32 or float16 data type.
-        - **alpha** (Union[Number, Tensor]) - Scaling factor, should be a scalar. With float32 or float16 data type.
-        - **delta** (Tensor) - A tensor for the change. Has the same type as `var`.
+        - **alpha** (Union[Number, Tensor]) - Scaling factor, must be a scalar. With float32 or float16 data type.
+        - **delta** (Tensor) - A tensor for the change, has the same type as `var`.
 
     Outputs:
-        Tensor, representing the updated var.
+        Tensor, represents the updated `var`.
 
     Examples:
         >>> import numpy as np
@@ -4488,21 +4855,21 @@ class ApplyGradientDescent(PrimitiveWithInfer):
     """
 
     __mindspore_signature__ = (
-        ('var', sig_rw.RW_WRITE, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('alpha', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T1),
-        ('delta', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T)
+        sig.make_sig('var', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('alpha', dtype=sig.sig_dtype.T1),
+        sig.make_sig('delta', dtype=sig.sig_dtype.T),
     )
 
     @prim_attr_register
     def __init__(self):
-        "init ApplyGradientDescent"
+        "Initialize ApplyGradientDescent"
 
     def infer_shape(self, var_shape, alpha_shape, delta_shape):
         validator.check('delta shape', delta_shape, 'var shape', var_shape, Rel.EQ, self.name)
         alpha_shape_len = len(alpha_shape)
-        validator.check_integer("alpha's rank", alpha_shape_len, 1, Rel.LE, self.name)
+        validator.check_int(alpha_shape_len, 1, Rel.LE, "alpha's rank", self.name)
         if alpha_shape_len == 1:
-            validator.check_integer("alpha_shape[0]", alpha_shape[0], 1, Rel.EQ, self.name)
+            validator.check_int(alpha_shape[0], 1, Rel.EQ, "alpha_shape[0]", self.name)
         return var_shape
 
     def infer_dtype(self, var_dtype, alpha_dtype, delta_dtype):
@@ -4515,24 +4882,29 @@ class ApplyGradientDescent(PrimitiveWithInfer):
 
 class ApplyProximalGradientDescent(PrimitiveWithInfer):
     r"""
-    Update relevant entries according to the FOBOS(Forward Backward Splitting) algorithm.
+    Updates relevant entries according to the FOBOS(Forward Backward Splitting) algorithm.
 
     .. math::
         \text{prox_v} = var - \alpha * \delta
     .. math::
         var = \frac{sign(\text{prox_v})}{1 + \alpha * l2} * \max(\left| \text{prox_v} \right| - alpha * l1, 0)
 
+    Inputs of `var` and `delta` comply with the implicit type conversion rules to make the data types consistent.
+    If they have different data types, lower priority data type will be converted to
+    relatively highest priority data type.
+    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
+
     Inputs:
         - **var** (Parameter) - Variable tensor to be updated. With float32 or float16 data type.
-        - **alpha** (Union[Number, Tensor]) - Saling factor, should be a scalar. With float32 or float16 data type.
-        - **l1** (Union[Number, Tensor]) - l1 regularization strength, should be scalar.
+        - **alpha** (Union[Number, Tensor]) - Saling factor, must be a scalar. With float32 or float16 data type.
+        - **l1** (Union[Number, Tensor]) - l1 regularization strength, must be scalar.
           With float32 or float16 data type.
-        - **l2** (Union[Number, Tensor]) - l2 regularization strength, should be scalar.
+        - **l2** (Union[Number, Tensor]) - l2 regularization strength, must be scalar.
           With float32 or float16 data type.
-        - **delta** (Tensor) - A tensor for the change. Has the same type as `var`.
+        - **delta** (Tensor) - A tensor for the change, has the same type as `var`.
 
     Outputs:
-        Tensor, representing the updated var.
+        Tensor, represents the updated `var`.
 
     Examples:
         >>> import numpy as np
@@ -4556,31 +4928,31 @@ class ApplyProximalGradientDescent(PrimitiveWithInfer):
     """
 
     __mindspore_signature__ = (
-        ('var', sig_rw.RW_WRITE, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('alpha', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T1),
-        ('l1', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T2),
-        ('l2', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T3),
-        ('delta', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T)
+        sig.make_sig('var', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('alpha', dtype=sig.sig_dtype.T1),
+        sig.make_sig('l1', dtype=sig.sig_dtype.T2),
+        sig.make_sig('l2', dtype=sig.sig_dtype.T3),
+        sig.make_sig('delta', dtype=sig.sig_dtype.T),
     )
 
     @prim_attr_register
     def __init__(self):
-        "init ApplyGradientDescent"
+        "Initialize ApplyGradientDescent"
 
     def infer_shape(self, var_shape, alpha_shape, l1_shape, l2_shape, delta_shape):
         validator.check('delta shape', delta_shape, 'var shape', var_shape, Rel.EQ, self.name)
         alpha_shape_len = len(alpha_shape)
-        validator.check_integer("alpha's rank", alpha_shape_len, 1, Rel.LE, self.name)
+        validator.check_int(alpha_shape_len, 1, Rel.LE, "alpha's rank", self.name)
         if alpha_shape_len == 1:
-            validator.check_integer("alpha_shape[0]", alpha_shape[0], 1, Rel.EQ, self.name)
+            validator.check_int(alpha_shape[0], 1, Rel.EQ, "alpha_shape[0]", self.name)
         l1_shape_len = len(l1_shape)
-        validator.check_integer("l1's rank", l1_shape_len, 1, Rel.LE, self.name)
+        validator.check_int(l1_shape_len, 1, Rel.LE, "l1's rank", self.name)
         if l1_shape_len == 1:
-            validator.check_integer("l1_shape[0]", l1_shape[0], 1, Rel.EQ, self.name)
+            validator.check_int(l1_shape[0], 1, Rel.EQ, "l1_shape[0]", self.name)
         l2_shape_len = len(l2_shape)
-        validator.check_integer("l2's rank", l2_shape_len, 1, Rel.LE, self.name)
+        validator.check_int(l2_shape_len, 1, Rel.LE, "l2's rank", self.name)
         if l2_shape_len == 1:
-            validator.check_integer("l2_shape[0]", l2_shape[0], 1, Rel.EQ, self.name)
+            validator.check_int(l2_shape[0], 1, Rel.EQ, "l2_shape[0]", self.name)
         return var_shape
 
     def infer_dtype(self, var_dtype, alpha_dtype, l1_dtype, l2_dtype, delta_dtype):
@@ -4595,7 +4967,7 @@ class ApplyProximalGradientDescent(PrimitiveWithInfer):
 
 class LARSUpdate(PrimitiveWithInfer):
     """
-    Conduct lars (layer-wise adaptive rate scaling) update on the square sum of gradient.
+    Conducts lars (layer-wise adaptive rate scaling) update on the sum of squares of gradient.
 
     Args:
         epsilon (float): Term added to the denominator to improve numerical stability. Default: 1e-05.
@@ -4605,13 +4977,13 @@ class LARSUpdate(PrimitiveWithInfer):
     Inputs:
         - **weight** (Tensor) - The weight to be updated.
         - **gradient** (Tensor) - The gradient of weight, which has the same shape and dtype with weight.
-        - **norm_weight** (Tensor) - A scalar tensor, representing the square sum of weight.
-        - **norm_gradient** (Tensor) - A scalar tensor, representing the square sum of gradient.
-        - **weight_decay** (Union[Number, Tensor]) - Weight decay. It should be a scalar tensor or number.
-        - **learning_rate** (Union[Number, Tensor]) - Learning rate. It should be a scalar tensor or number.
+        - **norm_weight** (Tensor) - A scalar tensor, representing the sum of squares of weight.
+        - **norm_gradient** (Tensor) - A scalar tensor, representing the sum of squares of gradient.
+        - **weight_decay** (Union[Number, Tensor]) - Weight decay. It must be a scalar tensor or number.
+        - **learning_rate** (Union[Number, Tensor]) - Learning rate. It must be a scalar tensor or number.
 
     Outputs:
-        Tensor, representing the new gradient.
+        Tensor, represents the new gradient.
 
     Examples:
         >>> from mindspore import Tensor
@@ -4648,13 +5020,13 @@ class LARSUpdate(PrimitiveWithInfer):
         validator.check("norm weight shape", norm_weight_shape, "norm gradient shape", norm_gradient_shape, Rel.EQ,
                         self.name)
         shp_len = len(weight_decay_shape)
-        validator.check_integer("weight decay's rank", shp_len, 1, Rel.LE, self.name)
+        validator.check_int(shp_len, 1, Rel.LE, "weight decay's rank", self.name)
         if shp_len == 1:
-            validator.check_integer("weight_decay_shape[0]", weight_decay_shape[0], 1, Rel.EQ, self.name)
+            validator.check_int(weight_decay_shape[0], 1, Rel.EQ, "weight_decay_shape[0]", self.name)
         shp_len = len(learning_rate_shape)
-        validator.check_integer("learning rate's rank", shp_len, 1, Rel.LE, self.name)
+        validator.check_int(shp_len, 1, Rel.LE, "learning rate's rank", self.name)
         if shp_len == 1:
-            validator.check_integer("learning_rate_shape[0]", learning_rate_shape[0], 1, Rel.EQ, self.name)
+            validator.check_int(learning_rate_shape[0], 1, Rel.EQ, "learning_rate_shape[0]", self.name)
         return weight_shape
 
     def infer_dtype(self, weight_dtype, gradient_dtype, norm_weight_dtype, norm_gradient_dtype,
@@ -4671,27 +5043,28 @@ class LARSUpdate(PrimitiveWithInfer):
 
 class ApplyFtrl(PrimitiveWithInfer):
     """
-    Update relevant entries according to the FTRL scheme.
+    Updates relevant entries according to the FTRL scheme.
 
     Args:
-        use_locking (bool): Use locks for update operation if True . Default: False.
+        use_locking (bool): Use locks for updating operation if true . Default: False.
 
     Inputs:
-        - **var** (Tensor) - The variable to be updated.
-        - **accum** (Tensor) - The accum to be updated, must be same type and shape as `var`.
-        - **linear** (Tensor) - The linear to be updated, must be same type and shape as `var`.
-        - **grad** (Tensor) - Gradient.
+        - **var** (Parameter) - The variable to be updated. The data type must be float16 or float32.
+        - **accum** (Parameter) - The accumulation to be updated, must be same type and shape as `var`.
+        - **linear** (Parameter) - the linear coefficient to be updated, must be same type and shape as `var`.
+        - **grad** (Tensor) - Gradient. The data type must be float16 or float32.
         - **lr** (Union[Number, Tensor]) - The learning rate value, must be positive. Default: 0.001.
+          It must be a float number or a scalar tensor with float16 or float32 data type.
         - **l1** (Union[Number, Tensor]) - l1 regularization strength, must be greater than or equal to zero.
-          Default: 0.0.
+          Default: 0.0. It must be a float number or a scalar tensor with float16 or float32 data type.
         - **l2** (Union[Number, Tensor]) - l2 regularization strength, must be greater than or equal to zero.
-          Default: 0.0.
+          Default: 0.0. It must be a float number or a scalar tensor with float16 or float32 data type.
         - **lr_power** (Union[Number, Tensor]) - Learning rate power controls how the learning rate decreases
           during training, must be less than or equal to zero. Use fixed learning rate if lr_power is zero.
-          Default: -0.5.
+          Default: -0.5. It must be a float number or a scalar tensor with float16 or float32 data type.
 
     Outputs:
-        Tensor, representing the updated var.
+        Tensor, represents the updated `var`.
 
     Examples:
         >>> import mindspore
@@ -4754,9 +5127,14 @@ class ApplyFtrl(PrimitiveWithInfer):
         return var_type
 
 
-class SparseApplyFtrl(PrimitiveWithInfer):
+class SparseApplyFtrl(PrimitiveWithCheck):
     """
-    Update relevant entries according to the FTRL-proximal scheme.
+    Updates relevant entries according to the FTRL-proximal scheme.
+
+    All of inputs except `indices` comply with the implicit type conversion rules to make the data types consistent.
+    If they have different data types, lower priority data type will be converted to
+    relatively highest priority data type.
+    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
 
     Args:
         lr (float): The learning rate value, must be positive.
@@ -4764,20 +5142,20 @@ class SparseApplyFtrl(PrimitiveWithInfer):
         l2 (float): l2 regularization strength, must be greater than or equal to zero.
         lr_power (float): Learning rate power controls how the learning rate decreases during training,
             must be less than or equal to zero. Use fixed learning rate if `lr_power` is zero.
-        use_locking (bool): Use locks for update operation if True . Default: False.
+        use_locking (bool): Use locks for updating operation if true . Default: False.
 
     Inputs:
-        - **var** (Parameter) - The variable to be updated. The data type must be float32.
-        - **accum** (Parameter) - The accum to be updated, must be same type and shape as `var`.
-        - **linear** (Parameter) - The linear to be updated, must be same type and shape as `var`.
+        - **var** (Parameter) - The variable to be updated. The data type must be float16 or float32.
+        - **accum** (Parameter) - The accumulation to be updated, must be same data type and shape as `var`.
+        - **linear** (Parameter) - the linear coefficient to be updated, must be the same data type and shape as `var`.
         - **grad** (Tensor) - A tensor of the same type as `var`, for the gradient.
-        - **indices** (Tensor) - A vector of indices into the first dimension of `var` and `accum`.
-          The shape of `indices` must be the same as `grad` in first dimension. The type must be int32.
+        - **indices** (Tensor) - A vector of indices in the first dimension of `var` and `accum`.
+          The shape of `indices` must be the same as `grad` in the first dimension. The type must be int32.
 
     Outputs:
-        - **var** (Tensor) - Tensor, has the same shape and type as `var`.
-        - **accum** (Tensor) - Tensor, has the same shape and type as `accum`.
-        - **linear** (Tensor) - Tensor, has the same shape and type as `linear`.
+        - **var** (Tensor) - Tensor, has the same shape and data type as `var`.
+        - **accum** (Tensor) - Tensor, has the same shape and data type as `accum`.
+        - **linear** (Tensor) - Tensor, has the same shape and data type as `linear`.
 
     Examples:
         >>> import mindspore
@@ -4790,26 +5168,27 @@ class SparseApplyFtrl(PrimitiveWithInfer):
         >>>     def __init__(self):
         >>>         super(SparseApplyFtrlNet, self).__init__()
         >>>         self.sparse_apply_ftrl = P.SparseApplyFtrl(lr=0.01, l1=0.0, l2=0.0, lr_power=-0.5)
-        >>>         self.var = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="var")
-        >>>         self.accum = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="accum")
-        >>>         self.linear = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="linear")
+        >>>         self.var = Parameter(Tensor(np.random.rand(1, 1).astype(np.float32)), name="var")
+        >>>         self.accum = Parameter(Tensor(np.random.rand(1, 1).astype(np.float32)), name="accum")
+        >>>         self.linear = Parameter(Tensor(np.random.rand(1, 1).astype(np.float32)), name="linear")
         >>>
         >>>     def construct(self, grad, indices):
         >>>         out = self.sparse_apply_ftrl(self.var, self.accum, self.linear, grad, indices)
         >>>         return out
         >>>
         >>> net = SparseApplyFtrlNet()
-        >>> grad = Tensor(np.random.rand(3, 3).astype(np.float32))
-        >>> indices = Tensor(np.ones([3]), mindspore.int32)
+        >>> grad = Tensor(np.random.rand(1, 1).astype(np.float32))
+        >>> indices = Tensor(np.ones([1]), mindspore.int32)
         >>> output = net(grad, indices)
+        ([[1.02914639e-01]], [[7.60280550e-01]], [[7.64630079e-01]])
     """
 
     __mindspore_signature__ = (
-        ('var', sig_rw.RW_WRITE, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('accum', sig_rw.RW_WRITE, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('linear', sig_rw.RW_WRITE, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('grad', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('indices', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T1)
+        sig.make_sig('var', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('accum', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('linear', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('grad', dtype=sig.sig_dtype.T),
+        sig.make_sig('indices', dtype=sig.sig_dtype.T1),
     )
 
     @prim_attr_register
@@ -4818,32 +5197,37 @@ class SparseApplyFtrl(PrimitiveWithInfer):
         validator.check_value_type("l1", l1, [float], self.name)
         validator.check_value_type("l2", l2, [float], self.name)
         validator.check_value_type("lr_power", lr_power, [float], self.name)
-        self.lr = validator.check_number_range("lr", lr, 0.0, float("inf"), Rel.INC_NEITHER, self.name)
-        self.l1 = validator.check_number_range("l1", l1, 0.0, float("inf"), Rel.INC_LEFT, self.name)
-        self.l2 = validator.check_number_range("l2", l2, 0.0, float("inf"), Rel.INC_LEFT, self.name)
+        self.lr = validator.check_positive_float(lr, "lr", self.name)
+        self.l1 = validator.check_non_negative_float(l1, "l1", self.name)
+        self.l2 = validator.check_non_negative_float(l2, "l2", self.name)
         self.lr_power = validator.check_number("lr_power", lr_power, 0, Rel.LE, self.name)
         self.use_locking = validator.check_value_type("use_locking", use_locking, [bool], self.name)
+        self.init_prim_io_names(inputs=['var', 'accum', 'linear', 'grad', 'indices'],
+                                outputs=['var', 'accum', 'linear'])
 
-    def infer_shape(self, var_shape, accum_shape, linear_shape, grad_shape, indices_shape):
+    def check_shape(self, var_shape, accum_shape, linear_shape, grad_shape, indices_shape):
         validator.check('var shape', var_shape, 'accum shape', accum_shape, Rel.EQ, self.name)
         validator.check('var shape', var_shape, 'linear shape', linear_shape, Rel.EQ, self.name)
         if len(var_shape) > 1:
             validator.check('var_shape[1:]', var_shape[1:], 'grad_shape[1:]', grad_shape[1:], Rel.EQ, self.name)
-        validator.check_integer("indices rank", len(indices_shape), 1, Rel.EQ, self.name)
+        validator.check_int(len(indices_shape), 1, Rel.EQ, "indices rank", self.name)
         validator.check('grad_shape[0]', grad_shape[0], 'indices_shape[0]', indices_shape[0], Rel.EQ, self.name)
-        return var_shape, accum_shape, linear_shape
 
-    def infer_dtype(self, var_dtype, accum_dtype, linear_dtype, grad_dtype, indices_dtype):
+    def check_dtype(self, var_dtype, accum_dtype, linear_dtype, grad_dtype, indices_dtype):
         args = {"var_dtype": var_dtype, "accum_dtype": accum_dtype,
                 "linear_dtype": linear_dtype, "grad_dtype": grad_dtype}
-        validator.check_tensor_type_same(args, [mstype.float32], self.name)
-        validator.check_tensor_type_same({"indices_dtype": indices_dtype}, [mstype.int32], self.name)
-        return var_dtype, accum_dtype, linear_dtype
+        validator.check_tensor_type_same(args, [mstype.float16, mstype.float32], self.name)
+        validator.check_tensor_type_same({"indices_dtype": indices_dtype}, [mstype.int32, mstype.int64], self.name)
 
 
 class SparseApplyFtrlV2(PrimitiveWithInfer):
     """
-    Update relevant entries according to the FTRL-proximal scheme.
+    Updates relevant entries according to the FTRL-proximal scheme.
+
+    All of inputs except `indices` comply with the implicit type conversion rules to make the data types consistent.
+    If they have different data types, lower priority data type will be converted to
+    relatively highest priority data type.
+    RuntimeError exception will be thrown when the data type conversion of Parameter is required.
 
     Args:
         lr (float): The learning rate value, must be positive.
@@ -4852,22 +5236,23 @@ class SparseApplyFtrlV2(PrimitiveWithInfer):
         l2_shrinkage (float): L2 shrinkage regularization.
         lr_power (float): Learning rate power controls how the learning rate decreases during training,
             must be less than or equal to zero. Use fixed learning rate if `lr_power` is zero.
-        use_locking (bool): If `True`, updating of the var and accum tensors will be protected. Default: False.
+        use_locking (bool): If `True`, the var and accumulation tensors will be protected from being updated.
+            Default: False.
 
     Inputs:
-        - **var** (Parameter) - The variable to be updated. The data type must be float32.
-        - **accum** (Parameter) - The accum to be updated, must be same type and shape as `var`.
-        - **linear** (Parameter) - The linear to be updated, must be same type and shape as `var`.
+        - **var** (Parameter) - The variable to be updated. The data type must be float16 or float32.
+        - **accum** (Parameter) - The accumulation to be updated, must be same data type and shape as `var`.
+        - **linear** (Parameter) - the linear coefficient to be updated, must be same data type and shape as `var`.
         - **grad** (Tensor) - A tensor of the same type as `var`, for the gradient.
-        - **indices** (Tensor) - A vector of indices into the first dimension of `var` and `accum`.
-          The shape of `indices` must be the same as `grad` in first dimension. The type must be int32.
+        - **indices** (Tensor) - A vector of indices in the first dimension of `var` and `accum`.
+          The shape of `indices` must be the same as `grad` in the first dimension. The type must be int32.
 
     Outputs:
         Tuple of 3 Tensor, the updated parameters.
 
-        - **var** (Tensor) - Tensor, has the same shape and type as `var`.
-        - **accum** (Tensor) - Tensor, has the same shape and type as `accum`.
-        - **linear** (Tensor) - Tensor, has the same shape and type as `linear`.
+        - **var** (Tensor) - Tensor, has the same shape and data type as `var`.
+        - **accum** (Tensor) - Tensor, has the same shape and data type as `accum`.
+        - **linear** (Tensor) - Tensor, has the same shape and data type as `linear`.
 
     Examples:
         >>> import mindspore
@@ -4896,11 +5281,11 @@ class SparseApplyFtrlV2(PrimitiveWithInfer):
     """
 
     __mindspore_signature__ = (
-        ('var', sig_rw.RW_WRITE, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('accum', sig_rw.RW_WRITE, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('linear', sig_rw.RW_WRITE, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('grad', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
-        ('indices', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T1)
+        sig.make_sig('var', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('accum', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('linear', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('grad', dtype=sig.sig_dtype.T),
+        sig.make_sig('indices', dtype=sig.sig_dtype.T1),
     )
 
     @prim_attr_register
@@ -4909,9 +5294,9 @@ class SparseApplyFtrlV2(PrimitiveWithInfer):
         validator.check_value_type("l1", l1, [float], self.name)
         validator.check_value_type("l2", l2, [float], self.name)
         validator.check_value_type("lr_power", lr_power, [float], self.name)
-        self.lr = validator.check_number_range("lr", lr, 0.0, float("inf"), Rel.INC_NEITHER, self.name)
-        self.l1 = validator.check_number_range("l1", l1, 0.0, float("inf"), Rel.INC_LEFT, self.name)
-        self.l2 = validator.check_number_range("l2", l2, 0.0, float("inf"), Rel.INC_LEFT, self.name)
+        self.lr = validator.check_positive_float(lr, "lr", self.name)
+        self.l1 = validator.check_non_negative_float(l1, "l1", self.name)
+        self.l2 = validator.check_non_negative_float(l2, "l2", self.name)
         self.lr_power = validator.check_number("lr_power", lr_power, 0, Rel.LE, self.name)
         self.l2_shrinkage = validator.check_value_type("l2_shrinkage", l2_shrinkage, [float], self.name)
         self.use_locking = validator.check_value_type("use_locking", use_locking, [bool], self.name)
@@ -4921,76 +5306,16 @@ class SparseApplyFtrlV2(PrimitiveWithInfer):
         validator.check('var shape', var_shape, 'linear shape', linear_shape, Rel.EQ, self.name)
         if len(var_shape) > 1:
             validator.check('var_shape[1:]', var_shape[1:], 'grad_shape[1:]', grad_shape[1:], Rel.EQ, self.name)
-        validator.check_integer("indices rank", len(indices_shape), 1, Rel.EQ, self.name)
+        validator.check_int(len(indices_shape), 1, Rel.EQ, "indices rank", self.name)
         validator.check('grad_shape[0]', grad_shape[0], 'indices_shape[0]', indices_shape[0], Rel.EQ, self.name)
         return var_shape, accum_shape, linear_shape
 
     def infer_dtype(self, var_dtype, accum_dtype, linear_dtype, grad_dtype, indices_dtype):
         args = {"var_dtype": var_dtype, "accum_dtype": accum_dtype,
                 "linear_dtype": linear_dtype, "grad_dtype": grad_dtype}
-        validator.check_tensor_type_same(args, [mstype.float32], self.name)
+        validator.check_tensor_type_same(args, [mstype.float16, mstype.float32], self.name)
         validator.check_tensor_type_same({"indices_dtype": indices_dtype}, [mstype.int32], self.name)
         return var_dtype, accum_dtype, linear_dtype
-
-
-class ConfusionMulGrad(PrimitiveWithInfer):
-    """
-    `output0` is the result of which input0 dot multily input1.
-
-    `output1` is the result of which input0 dot multily input1, then reducesum it.
-
-    Args:
-        axis (Union[int, tuple[int], list[int]]): The dimensions to reduce.
-            Default:(), reduce all dimensions. Only constant value is allowed.
-        keep_dims (bool):
-            - If True, keep these reduced dimensions and the length is 1.
-            - If False, don't keep these dimensions. Default:False.
-
-    Inputs:
-        - **input_0** (Tensor) - The input Tensor.
-        - **input_1** (Tensor) - The input Tensor.
-        - **input_2** (Tensor) - The input Tensor.
-
-    outputs:
-        - **output_0** (Tensor) - The same shape with `input0`.
-        - **output_1** (Tensor)
-
-            - If axis is (), and keep_dims is false, the output is a 0-D array representing
-              the sum of all elements in the input array.
-            - If axis is int, set as 2, and keep_dims is false,
-              the shape of output is :math:`(x_1,x_3,...,x_R)`.
-            - If axis is tuple(int), set as (2,3), and keep_dims is false,
-              the shape of output is :math:`(x_1,x_4,...x_R)`.
-
-    Examples:
-        >>> confusion_mul_grad = P.ConfusionMulGrad()
-        >>> input_0 = Tensor(np.random.randint(-2, 2, (2, 3)), mindspore.float32)
-        >>> input_1 = Tensor(np.random.randint(0, 4, (2, 3)), mindspore.float32)
-        >>> input_2 = Tensor(np.random.randint(-4, 0, (2, 3)), mindspore.float32)
-        >>> output_0, output_1 = confusion_mul_grad(input_0, input_1, input_2)
-        output_0:
-            [[ 3.   1.   0.]
-             [-6.   2.  -2.]]
-        output_1:
-            -3.0
-    """
-
-    @prim_attr_register
-    def __init__(self, axis=(), keep_dims=False):
-        self.init_prim_io_names(inputs=["input0", "input1", "input2"], outputs=["output0", "output1"])
-        self.axis_ = validator.check_value_type("axis", axis, [int, tuple, list], self.name)
-        self.keep_dims_ = validator.check_value_type("keep_dims", keep_dims, [bool], self.name)
-
-    def infer_shape(self, input0_shape, input1_shape, input2_shape):
-        outshape0 = input0_shape
-        outshape1 = _infer_shape_reduce(input1_shape, self.axis_, self.keep_dims_, self.name)
-        return outshape0, outshape1
-
-    def infer_dtype(self, input0_dtype, input1_dtype, input2_dtype):
-        validator.check_subclass("input0_dtype", input0_dtype, mstype.tensor, self.name)
-        validator.check_subclass("input1_dtype", input1_dtype, mstype.tensor, self.name)
-        validator.check_subclass("input2_dtype", input2_dtype, mstype.tensor, self.name)
-        return input0_dtype, input1_dtype
 
 
 class Dropout(PrimitiveWithInfer):
@@ -5015,10 +5340,10 @@ class Dropout(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, keep_prob=0.5):
-        self.keep_prob = validator.check_number_range("keep_prob", keep_prob, 0, 1, Rel.INC_RIGHT, self.name)
+        self.keep_prob = validator.check_float_range(keep_prob, 0, 1, Rel.INC_RIGHT, "keep_prob", self.name)
 
     def infer_shape(self, x_shape):
-        validator.check_integer("x_shape", len(x_shape), 1, Rel.GE, self.name)
+        validator.check_int(len(x_shape), 1, Rel.GE, "x_shape", self.name)
         mask_shape = x_shape
         return x_shape, mask_shape
 
@@ -5029,70 +5354,35 @@ class Dropout(PrimitiveWithInfer):
         return x_dtype, x_dtype
 
 
-class DropoutGrad(PrimitiveWithInfer):
-    """
-    The gradient of Dropout. During training, randomly zeroes some of the elements
-    of the input tensor with probability.
-
-    Args:
-        keep_prob (float): The keep rate, between 0 and 1, e.g. keep_prob = 0.9,
-          means dropping out 10% of input units.
-
-    Inputs:
-        - **shape** (tuple[int]) - The shape of target mask.
-
-    Outputs:
-        Tensor, the value of generated mask for input shape.
-
-    Examples:
-        >>> dropout_grad = P.DropoutGrad(keep_prob=0.5)
-        >>> in = Tensor((20, 16, 50, 50))
-        >>> out = dropout_grad(in)
-    """
-
-    @prim_attr_register
-    def __init__(self, keep_prob=0.5):
-        self.keep_prob = validator.check_number_range("keep_prob", keep_prob, 0, 1, Rel.INC_RIGHT, self.name)
-
-    def infer_shape(self, dy_shape, mask_shape):
-        return dy_shape
-
-    def infer_dtype(self, dy_dtype, mask_dtype):
-        valid_types = (mstype.float16, mstype.float32)
-        validator.check_subclass("dy", dy_dtype, mstype.tensor, self.name)
-        validator.check_subclass("mask", mask_dtype, mstype.tensor, self.name)
-        validator.check_tensor_type_same({"dy_dtype": dy_dtype}, valid_types, self.name)
-        return dy_dtype
-
-
 class CTCLoss(PrimitiveWithInfer):
     """
-    Calculates the CTC(Connectionist Temporal Classification) loss. Also calculates the gradient.
+    Calculates the CTC (Connectionist Temporal Classification) loss and the gradient.
 
     Args:
-        preprocess_collapse_repeated (bool): If True, repeated labels are collapsed prior to the CTC calculation.
+        preprocess_collapse_repeated (bool): If true, repeated labels will be collapsed prior to the CTC calculation.
                                              Default: False.
-        ctc_merge_repeated (bool): If False, during CTC calculation, repeated non-blank labels will not be merged
-                                   and are interpreted as individual labels. This is a simplfied version of CTC.
-                                   Default: True.
-        ignore_longer_outputs_than_inputs (bool): If True, sequences with longer outputs than inputs will be ignored.
+        ctc_merge_repeated (bool): If false, during CTC calculation, repeated non-blank labels will not be merged
+                                   and these labels will be interpreted as individual ones. This is a simplfied
+                                   version of CTC. Default: True.
+        ignore_longer_outputs_than_inputs (bool): If true, sequences with longer outputs than inputs will be ignored.
                                                   Default: False.
 
     Inputs:
-        - **inputs** (Tensor) - The input Tensor should be a `3-D` tensor whose shape is
-          :math:`(max_time, batch_size, num_classes)`. `num_classes` should be `num_labels + 1` classes, `num_labels`
+        - **inputs** (Tensor) - The input Tensor must be a `3-D` tensor whose shape is
+          (`max_time`, `batch_size`, `num_classes`). `num_classes` must be `num_labels + 1` classes, `num_labels`
           indicates the number of actual labels. Blank labels are reserved. Default blank label is `num_classes - 1`.
+          Data type must be float16, float32 or float64.
         - **labels_indices** (Tensor) - The indices of labels. `labels_indices[i, :] == [b, t]` means `labels_values[i]`
           stores the id for `(batch b, time t)`. The type must be int64 and rank must be 2.
-        - **labels_values** (Tensor) - A `1-D` input tensor. The values associated with the given batch and time. The
-          type must be int32. `labels_values[i]` must in the range of `[0, num_classes)`.
-        - **sequence_length** (Tensor) - A tensor containing sequence lengths with the shape of :math:`(batch_size)`.
-          The type must be int32. Each value in the tensor should not greater than `max_time`.
+        - **labels_values** (Tensor) - A `1-D` input tensor. The values are associated with the given batch and time.
+          The type must be int32. `labels_values[i]` must in the range of `[0, num_classes)`.
+        - **sequence_length** (Tensor) - A tensor containing sequence lengths with the shape of (`batch_size`).
+          The type must be int32. Each value in the tensor must not be greater than `max_time`.
 
     Outputs:
-        - **loss** (Tensor) - A tensor containing log-probabilities, the shape is :math:`(batch_size)`. Has the same
-          type with `inputs`.
-        - **gradient** (Tensor) - The gradient of `loss`. Has the same type and shape with `inputs`.
+        - **loss** (Tensor) - A tensor containing log-probabilities, the shape is (`batch_size`). The tensor has
+          the same type with `inputs`.
+        - **gradient** (Tensor) - The gradient of `loss`, has the same type and shape with `inputs`.
 
     Examples:
         >>> inputs = Tensor(np.random.random((2, 2, 3)), mindspore.float32)
@@ -5117,11 +5407,11 @@ class CTCLoss(PrimitiveWithInfer):
         self.ignore_longer_outputs_than_inputs_ = ignore_longer_outputs_than_inputs
 
     def infer_shape(self, inputs, labels_indices, labels_values, sequence_length):
-        validator.check_integer("inputs rank", len(inputs), 3, Rel.EQ, self.name)
-        validator.check_integer("labels_indices rank", len(labels_indices), 2, Rel.EQ, self.name)
-        validator.check_integer("labels_indices dim one", labels_indices[1], 2, Rel.EQ, self.name)
-        validator.check_integer("labels_values rank", len(labels_values), 1, Rel.EQ, self.name)
-        validator.check_integer("sequence_length rank", len(sequence_length), 1, Rel.EQ, self.name)
+        validator.check_int(len(inputs), 3, Rel.EQ, "inputs rank", self.name)
+        validator.check_int(len(labels_indices), 2, Rel.EQ, "labels_indices rank", self.name)
+        validator.check_int(labels_indices[1], 2, Rel.EQ, "labels_indices dim one", self.name)
+        validator.check_int(len(labels_values), 1, Rel.EQ, "labels_values rank", self.name)
+        validator.check_int(len(sequence_length), 1, Rel.EQ, "sequence_length rank", self.name)
         validator.check('labels_indices size', labels_indices[0], 'labels_values size',
                         labels_values[0], Rel.EQ, self.name)
         validator.check('inputs batch_size', inputs[1], 'sequence_length batch_size',
@@ -5131,20 +5421,83 @@ class CTCLoss(PrimitiveWithInfer):
         return batch_size, inputs
 
     def infer_dtype(self, inputs, labels_indices, labels_values, sequence_length):
-        validator.check_subclass("inputs_dtype", inputs, mstype.tensor, self.name)
-        validator.check_subclass("labels_indices_dtype", labels_indices, mstype.tensor, self.name)
-        validator.check_subclass("labels_values_dtype", labels_values, mstype.tensor, self.name)
-        validator.check_subclass("sequence_length_dtype", sequence_length, mstype.tensor, self.name)
-        validator.check_tensor_type_same({"inputs_dtype": inputs}, [mstype.float32, mstype.double], self.name)
+        valid_dtype = [mstype.float16, mstype.float32, mstype.double]
+        validator.check_tensor_type_same({"inputs_dtype": inputs}, valid_dtype, self.name)
         validator.check_tensor_type_same({"labels_indices_dtype": labels_indices}, [mstype.int64], self.name)
         validator.check_tensor_type_same({"labels_values_dtype": labels_values}, [mstype.int32], self.name)
         validator.check_tensor_type_same({"sequence_length_dtype": sequence_length}, [mstype.int32], self.name)
         return inputs, inputs
 
 
+class CTCGreedyDecoder(PrimitiveWithInfer):
+    """
+    Performs greedy decoding on the logits given in inputs.
+
+    Args:
+        merge_repeated (bool): If true, merge repeated classes in output. Default: True.
+
+    Inputs:
+        - **inputs** (Tensor) - The input Tensor must be a `3-D` tensor whose shape is
+          (`max_time`, `batch_size`, `num_classes`). `num_classes` must be `num_labels + 1` classes,
+          `num_labels` indicates the number of actual labels. Blank labels are reserved.
+          Default blank label is `num_classes - 1`. Data type must be float32 or float64.
+        - **sequence_length** (Tensor) - A tensor containing sequence lengths with the shape of (`batch_size`).
+          The type must be int32. Each value in the tensor must not greater than `max_time`.
+
+    Outputs:
+        - **decoded_indices** (Tensor) - A tensor with shape of (`total_decoded_outputs`, 2).
+          Data type is int64.
+        - **decoded_values** (Tensor) - A tensor with shape of (`total_decoded_outputs`),
+          it stores the decoded classes. Data type is int64.
+        - **decoded_shape** (Tensor) - The value of tensor is [`batch_size`, `max_decoded_legth`].
+          Data type is int64.
+        - **log_probability** (Tensor) - A tensor with shape of (`batch_size`, 1),
+          containing sequence log-probability, has the same type as `inputs`.
+
+    Examples:
+        >>>    class CTCGreedyDecoderNet(nn.Cell):
+        >>>        def __init__(self):
+        >>>            super(CTCGreedyDecoderNet, self).__init__()
+        >>>            self.ctc_greedy_decoder = P.CTCGreedyDecoder()
+        >>>            self.assert_op = P.Assert(300)
+        >>>
+        >>>        def construct(self, inputs, sequence_length):
+        >>>            out = self.ctc_greedy_decoder(inputs,sequence_length)
+        >>>            self.assert_op(True, (out[0], out[1], out[2], out[3]))
+        >>>            return out[2]
+        >>>
+        >>> inputs = Tensor(np.random.random((2, 2, 3)), mindspore.float32)
+        >>> sequence_length = Tensor(np.array([2, 2]), mindspore.int32)
+        >>> net = CTCGreedyDecoderNet()
+        >>> output = net(inputs, sequence_length)
+    """
+
+    @prim_attr_register
+    def __init__(self, merge_repeated=True):
+        self.merge_repeated = validator.check_value_type("merge_repeated", merge_repeated, [bool], self.name)
+
+    def infer_shape(self, inputs_shape, sequence_length_shape):
+        validator.check_int(len(inputs_shape), 3, Rel.EQ, "inputs rank", self.name)
+        validator.check_int(len(sequence_length_shape), 1, Rel.EQ, "sequence_length rank", self.name)
+        validator.check('inputs batch_size', inputs_shape[1], 'sequence_length batch_size',
+                        sequence_length_shape[0], Rel.EQ, self.name)
+        total_decoded_outputs = -1
+        decoded_indices_shape = [total_decoded_outputs, 2]
+        decoded_values = [total_decoded_outputs]
+        decoded_shape = [2]
+        log_probability_shape = [inputs_shape[1], 1]
+        return decoded_indices_shape, decoded_values, decoded_shape, log_probability_shape
+
+    def infer_dtype(self, inputs_dtype, sequence_length_dtype):
+        validator.check_tensor_type_same({"inputs_dtype": inputs_dtype}, [mstype.float32, mstype.double], self.name)
+        validator.check_tensor_type_same({"sequence_length_dtype": sequence_length_dtype}, [mstype.int32], self.name)
+        decoded_type = mstype.tensor_type(mstype.int64)
+        return decoded_type, decoded_type, decoded_type, inputs_dtype
+
+
 class BasicLSTMCell(PrimitiveWithInfer):
     r"""
-    Performs the long short term memory(LSTM) on the input.
+    Applies the long short-term memory (LSTM) to the input.
 
     .. math::
         \begin{array}{ll} \\
@@ -5167,10 +5520,17 @@ class BasicLSTMCell(PrimitiveWithInfer):
     Args:
         keep_prob (float): If not 1.0, append `Dropout` layer on the outputs of each
             LSTM layer except the last layer. Default 1.0. The range of dropout is [0.0, 1.0].
+<<<<<<< HEAD
         forget_bias (float): Add forget bias to forget gate biases in order to decrease former scale. Default to 1.0.
         state_is_tuple (bool): If True, state is tensor tuple, containing h and c; If False, one tensor,
           need split first. Default to True.
         activation (str): Activation. Default to "tanh". Only "tanh" is currently supported.
+=======
+        forget_bias (float): Add forget bias to forget gate biases in order to decrease former scale. Default: 1.0.
+        state_is_tuple (bool): If true, the state is a tuple of 2 tensors, containing h and c; If false, the state is
+        a tensor and it needs to be split first. Default: True.
+        activation (str): Activation. Default: "tanh". Only "tanh" is currently supported.
+>>>>>>> ma/master
 
     Inputs:
         - **x** (Tensor) - Current words. Tensor of shape (`batch_size`, `input_size`).
@@ -5182,7 +5542,11 @@ class BasicLSTMCell(PrimitiveWithInfer):
         - **w** (Tensor) - Weight. Tensor of shape (`input_size + hidden_size`, `4 x hidden_size`).
           The data type must be float16 or float32.
         - **b** (Tensor) - Bias. Tensor of shape (`4 x hidden_size`).
+<<<<<<< HEAD
           The data type must be same as `c`.
+=======
+          The data type must be the same as `c`.
+>>>>>>> ma/master
 
     Outputs:
         - **ct** (Tensor) - Forward :math:`c_t` cache at moment `t`. Tensor of shape (`batch_size`, `hidden_size`).
@@ -5197,7 +5561,11 @@ class BasicLSTMCell(PrimitiveWithInfer):
         - **ot** (Tensor) - Forward :math:`o_t` cache at moment `t`. Tensor of shape (`batch_size`, `hidden_size`).
           Has the same type with input `c`.
         - **tanhct** (Tensor) - Forward :math:`tanh c_t` cache at moment `t`.
+<<<<<<< HEAD
           Tensor of shape (`batch_size`, `hidden_size`). Has the same type with input `c`.
+=======
+          Tensor of shape (`batch_size`, `hidden_size`), has the same type with input `c`.
+>>>>>>> ma/master
 
     Examples:
         >>> x = Tensor(np.random.rand(1, 32).astype(np.float16))
@@ -5212,9 +5580,10 @@ class BasicLSTMCell(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, keep_prob=1.0, forget_bias=1.0, state_is_tuple=True, activation='tanh'):
         self.keep_prob = validator.check_value_type("keep_prob", keep_prob, [float], self.name)
-        self.keep_prob = validator.check_number_range("keep_prob", keep_prob, 0.0, 1.0, Rel.INC_BOTH, self.name)
+        self.keep_prob = validator.check_float_range(keep_prob, 0.0, 1.0, Rel.INC_BOTH, "keep_prob", self.name)
         self.forget_bias = validator.check_value_type("forget_bias", forget_bias, [float], self.name)
         self.state_is_tuple = validator.check_value_type("state_is_tuple", state_is_tuple, [bool], self.name)
+<<<<<<< HEAD
         self.activation = validator.check_string("activation", activation, ['tanh'], self.name)
         self.add_prim_attr("io_format", "ND")
 
@@ -5224,6 +5593,17 @@ class BasicLSTMCell(PrimitiveWithInfer):
         validator.check_integer("c rank", len(c_shape), 2, Rel.EQ, self.name)
         validator.check_integer("w rank", len(w_shape), 2, Rel.EQ, self.name)
         validator.check_integer("b rank", len(b_shape), 1, Rel.EQ, self.name)
+=======
+        self.activation = validator.check_string(activation, ['tanh'], "activation", self.name)
+        self.add_prim_attr("io_format", "ND")
+
+    def infer_shape(self, x_shape, h_shape, c_shape, w_shape, b_shape):
+        validator.check_int(len(x_shape), 2, Rel.EQ, "x rank", self.name)
+        validator.check_int(len(h_shape), 2, Rel.EQ, "h rank", self.name)
+        validator.check_int(len(c_shape), 2, Rel.EQ, "c rank", self.name)
+        validator.check_int(len(w_shape), 2, Rel.EQ, "w rank", self.name)
+        validator.check_int(len(b_shape), 1, Rel.EQ, "b rank", self.name)
+>>>>>>> ma/master
         validator.check("x_shape[0]", x_shape[0], "h_shape[0]", h_shape[0], Rel.EQ, self.name)
         validator.check("c_shape[0]", c_shape[0], "h_shape[0]", h_shape[0], Rel.EQ, self.name)
         validator.check("c_shape[1]", c_shape[1], "h_shape[1]", h_shape[1], Rel.EQ, self.name)
@@ -5248,22 +5628,150 @@ class BasicLSTMCell(PrimitiveWithInfer):
         args = {"c_dtype": c_dtype, "b_dtype": b_dtype}
         validator.check_tensor_type_same(args, [mstype.float16, mstype.float32], self.name)
         return (c_dtype, mstype.float16, c_dtype, c_dtype, c_dtype, c_dtype, c_dtype)
+<<<<<<< HEAD
+=======
+
+
+class DynamicRNN(PrimitiveWithInfer):
+    r"""
+    DynamicRNN Operator.
+
+    Args:
+        cell_type (str): An string identifying the cell type in the op. Default: 'LSTM'.
+            Only 'LSTM' is currently supported.
+        direction (str): An string identifying the direction in the op. Default: 'UNIDIRECTIONAL'.
+            Only 'UNIDIRECTIONAL' is currently supported.
+        cell_depth (int): An integer identifying the cell depth in the op. Default: 1.
+        use_peephole (bool): An bool identifying if use peephole in the op. Default: False.
+        keep_prob (float): An float identifying the keep prob in the op. Default: 1.0.
+        cell_clip (float): An float identifying the cell clip in the op. Default: -1.0.
+        num_proj (int): An integer identifying the num proj in the op. Default: 0.
+        time_major (bool): An bool identifying the time major in the op. Default: True.
+            Only `True` is currently supported.
+        activation (str): An string identifying the type of activation function in the op. Default: 'tanh'.
+            Only 'tanh' is currently supported.
+        forget_bias (float): An float identifying the forget bias in the op. Default: 0.0.
+        is_training (bool): An bool identifying is training in the op. Default: True.
+
+    Inputs:
+        - **x** (Tensor) - Current words. Tensor of shape (`num_step`, `batch_size`, `input_size`).
+          The data type must be float16 or float32.
+        - **w** (Tensor) - Weight. Tensor of shape (`input_size + hidden_size`, `4 x hidden_size`).
+          The data type must be float16 or float32.
+        - **b** (Tensor) - Bias. Tensor of shape (`4 x hidden_size`).
+          The data type must be float16 or float32.
+        - **seq_length** (Tensor) - The length of each batch. Tensor of shape (`batch_size`).
+          Only `None` is currently supported.
+        - **init_h** (Tensor) - Hidden state of initial time. Tensor of shape (1, `batch_size`, `hidden_size`).
+        - **init_c** (Tensor) - Cell state of initial time. Tensor of shape (1, `batch_size`, `hidden_size`).
+
+    Outputs:
+        - **y** (Tensor) - A Tensor of shape (`num_step`, `batch_size`, `hidden_size`).
+          Has the same type with input `b`.
+        - **output_h** (Tensor) - A Tensor of shape (`num_step`, `batch_size`, `hidden_size`).
+          With data type of float16.
+        - **output_c** (Tensor) - A Tensor of shape (`num_step`, `batch_size`, `hidden_size`).
+          Has the same type with input `b`.
+        - **i** (Tensor) - A Tensor of shape (`num_step`, `batch_size`, `hidden_size`).
+          Has the same type with input `b`.
+        - **j** (Tensor) - A Tensor of shape (`num_step`, `batch_size`, `hidden_size`).
+          Has the same type with input `b`.
+        - **f** (Tensor) - A Tensor of shape (`num_step`, `batch_size`, `hidden_size`).
+          Has the same type with input `b`.
+        - **o** (Tensor) - A Tensor of shape (`num_step`, `batch_size`, `hidden_size`).
+          Has the same type with input `b`.
+        - **tanhct** (Tensor) - A Tensor of shape (`num_step`, `batch_size`, `hidden_size`).
+          Has the same type with input `b`.
+
+    Examples:
+        >>> x = Tensor(np.random.rand(2, 16, 64).astype(np.float16))
+        >>> w = Tensor(np.random.rand(96, 128).astype(np.float16))
+        >>> b = Tensor(np.random.rand(128).astype(np.float16))
+        >>> init_h = Tensor(np.random.rand(1, 16, 32).astype(np.float16))
+        >>> init_c = Tensor(np.random.rand(1, 16, 32).astype(np.float16))
+        >>> dynamic_rnn = P.DynamicRNN()
+        >>> output = lstm(x, w, b, None, init_h, init_c)
+    """
+
+    @prim_attr_register
+    def __init__(self,
+                 cell_type='LSTM',
+                 direction='UNIDIRECTIONAL',
+                 cell_depth=1,
+                 use_peephole=False,
+                 keep_prob=1.0,
+                 cell_clip=-1.0,
+                 num_proj=0,
+                 time_major=True,
+                 activation='tanh',
+                 forget_bias=0.0,
+                 is_training=True):
+        self.forget_bias = validator.check_value_type("forget_bias", forget_bias, [float], self.name)
+        self.cell_depth = validator.check_value_type("cell_depth", cell_depth, [int], self.name)
+        self.keep_prob = validator.check_value_type("keep_prob", keep_prob, [float], self.name)
+        self.cell_clip = validator.check_value_type("cell_clip", cell_clip, [float], self.name)
+        self.num_proj = validator.check_value_type("num_proj", num_proj, [int], self.name)
+        self.forget_bias = validator.check_value_type("forget_bias", forget_bias, [float], self.name)
+        self.use_peephole = validator.check_value_type("use_peephole", use_peephole, [bool], self.name)
+        self.time_major = validator.check_value_type("time_major", time_major, [bool], self.name)
+        self.is_training = validator.check_value_type("is_training", is_training, [bool], self.name)
+        self.cell_type = validator.check_string(cell_type, ['LSTM'], "cell_type", self.name)
+        self.direction = validator.check_string(direction, ['UNIDIRECTIONAL'], "direction", self.name)
+        self.activation = validator.check_string(activation, ['tanh'], "activation", self.name)
+        self.add_prim_attr("io_format", "ND")
+
+    def infer_shape(self, x_shape, w_shape, b_shape, seq_shape, h_shape, c_shape):
+        validator.check_int(len(x_shape), 3, Rel.EQ, "x_shape", self.name)
+        validator.check_int(len(w_shape), 2, Rel.EQ, "w rank", self.name)
+        validator.check_int(len(b_shape), 1, Rel.EQ, "b rank", self.name)
+        validator.check_int(len(h_shape), 3, Rel.EQ, "h_shape", self.name)
+        validator.check_int(len(c_shape), 3, Rel.EQ, "c_shape", self.name)
+        if seq_shape is not None:
+            raise ValueError(f"For {self.name}, seq_shape should be None.")
+
+        num_step, batch_size, input_size = x_shape
+        hidden_size = w_shape[-1] // 4
+
+        validator.check("b_shape[-1]", b_shape[-1], "w_shape[-1]", w_shape[-1], Rel.EQ, self.name)
+        if w_shape[-1] % 4 != 0:
+            raise ValueError(f"For {self.name}, w_shape[-1] should multiple of 4.")
+        validator.check("w_shape[0]", w_shape[0], "input_size + hidden_size",
+                        input_size + hidden_size, Rel.EQ, self.name)
+        validator.check("b_shape[0]", b_shape[0], "w_shape[1]", w_shape[1], Rel.EQ, self.name)
+        validator.check_int(h_shape[0], 1, Rel.EQ, "h_shape[0]", self.name)
+        validator.check("h_shape[1]", h_shape[1], "batch_size", batch_size, Rel.EQ, self.name)
+        validator.check("h_shape[2]", h_shape[2], "hidden_size", hidden_size, Rel.EQ, self.name)
+        validator.check("c_shape", c_shape, "h_shape", h_shape, Rel.EQ, self.name)
+
+        y_shape = (num_step, batch_size, hidden_size)
+        return y_shape, y_shape, y_shape, y_shape, y_shape, y_shape, y_shape, y_shape
+
+    def infer_dtype(self, x_dtype, w_dtype, b_dtype, seq_dtype, h_dtype, c_dtype):
+        validator.check_tensor_type_same({"x dtype": x_dtype}, (mstype.float32, mstype.float16), self.name)
+        validator.check_tensor_type_same({"w dtype": w_dtype}, (mstype.float32, mstype.float16), self.name)
+        validator.check_tensor_type_same({"b dtype": b_dtype}, (mstype.float32, mstype.float16), self.name)
+        validator.check_tensor_type_same({"h dtype": h_dtype}, (mstype.float32, mstype.float16), self.name)
+        validator.check_tensor_type_same({"c dtype": c_dtype}, (mstype.float32, mstype.float16), self.name)
+        return b_dtype, x_dtype, b_dtype, b_dtype, b_dtype, b_dtype, b_dtype, b_dtype
+>>>>>>> ma/master
 
 
 class InTopK(PrimitiveWithInfer):
     r"""
-    Says whether the targets are in the top `k` predictions.
+    Whether the targets are in the top `k` predictions.
 
     Args:
-        k (int): Special the number of top elements to look at for computing precision.
+        k (int): Specifies the number of top elements to be used for computing precision.
 
     Inputs:
-        - **x1** (Tensor) - A 2D Tensor define the predictions of a batch of samples with float32 data type.
-        - **x2** (Tensor) - A 1D Tensor define the labels of a batch of samples with int32 data type.
+        - **x1** (Tensor) - A 2D Tensor defines the predictions of a batch of samples with float16 or float32 data type.
+        - **x2** (Tensor) - A 1D Tensor defines the labels of a batch of samples with int32 data type. The size of x2
+          must be equal to x1's first dimension. The values of `x2` can not be negative and
+          must be equal to or less than index of x1's second dimension.
 
     Outputs:
-        Tensor, which is 1 dimension of type bool and has same shape with `x2`. for label of sample `i` in `x2`,
-        if label in first `k` predictions for sample `i` in `x1`, then the value is True else False.
+        Tensor has 1 dimension of type bool and the same shape with `x2`. For labeling sample `i` in `x2`,
+        if the label in the first `k` predictions for sample `i` is in `x1`, then the value is True, otherwise False.
 
     Examples:
         >>> x1 = Tensor(np.array([[1, 8, 5, 2, 7], [4, 9, 1, 3, 5]]), mindspore.float32)
@@ -5272,116 +5780,123 @@ class InTopK(PrimitiveWithInfer):
         >>> result = in_top_k(x1, x2)
         [True  False]
     """
+
     @prim_attr_register
     def __init__(self, k):
-        """Init InTopK"""
+        """Initialize InTopK"""
         self.init_prim_io_names(inputs=['x1', 'x2', 'k'], outputs=['y'])
         validator.check_value_type("k", k, [int], self.name)
 
     def infer_dtype(self, x1_dtype, x2_dtype):
-        validator.check_tensor_type_same({"x1": x1_dtype}, (mstype.float32,), self.name)
+        validator.check_tensor_type_same({"x1": x1_dtype}, (mstype.float16, mstype.float32,), self.name)
         validator.check_tensor_type_same({"x2": x2_dtype}, (mstype.int32,), self.name)
 
         return mstype.tensor_type(mstype.bool_)
 
     def infer_shape(self, x1_shape, x2_shape):
-        validator.check("x1", len(x1_shape), "", 2, Rel.EQ, self.name)
-        validator.check("x2", len(x2_shape), "", 1, Rel.EQ, self.name)
+        validator.check("x1 shape", len(x1_shape), "", 2, Rel.EQ, self.name)
+        validator.check("x2 shape", len(x2_shape), "", 1, Rel.EQ, self.name)
         validator.check("size of x2", x2_shape[0], "x1's first dimension", x1_shape[0], Rel.EQ, self.name)
         return x2_shape
 
 
 class LRN(PrimitiveWithInfer):
     r"""
-    Local Response Normalization
+    Local Response Normalization.
 
     Args:
-        depth_radius (int): Half-width of the 1-D normalization window. Shape of 0-D.
+        depth_radius (int): Half-width of the 1-D normalization window with the shape of 0-D.
         bias (float): An offset (usually positive to avoid dividing by 0).
         alpha (float): A scale factor, usually positive.
         beta (float): An exponent.
-        norm_region (str): Specify normalization region. Options: "ACROSS_CHANNELS". Default: "ACROSS_CHANNELS".
+        norm_region (str): Specifies normalization region. Options: "ACROSS_CHANNELS". Default: "ACROSS_CHANNELS".
 
     Inputs:
         - **x** (Tensor) - A 4D Tensor with float16 or float32 data type.
 
     Outputs:
-        Tensor, With shape and data type same as the input tensor.
+        Tensor, with the same shape and data type as the input tensor.
 
     Examples:
-        >>> x = Tensor(np.random.rand(1, 10, 4, 4)), mindspore.float32)
+        >>> x = Tensor(np.random.rand(1, 2, 2, 2), mindspore.float32)
         >>> lrn = P.LRN()
         >>> lrn(x)
+        [[[[0.18990143 0.59475636]
+           [0.6291904  0.1371534 ]]
+          [[0.6258911  0.4964315 ]
+           [0.3141494  0.43636137]]]]
     """
     @prim_attr_register
     def __init__(self, depth_radius=5, bias=1.0, alpha=1.0, beta=0.5, norm_region="ACROSS_CHANNELS"):
-        """Init LRN"""
+        """Initialize LRN"""
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
         validator.check_value_type("depth_radius", depth_radius, [int], self.name)
         validator.check_value_type("bias", bias, [float], self.name)
         validator.check_value_type("alpha", alpha, [float], self.name)
         validator.check_value_type("beta", beta, [float], self.name)
         validator.check_value_type("norm_region", norm_region, [str], self.name)
-        validator.check_string('norm_region', norm_region, ['ACROSS_CHANNELS'], self.name)
-        validator.check_integer("depth_radius", depth_radius, 0, Rel.GE, self.name)
+        validator.check_string(norm_region, ['ACROSS_CHANNELS'], 'norm_region', self.name)
+        validator.check_non_negative_int(depth_radius, "depth_radius", self.name)
 
     def infer_dtype(self, x_dtype):
         validator.check_tensor_type_same({"x": x_dtype}, (mstype.float16, mstype.float32,), self.name)
         return x_dtype
 
     def infer_shape(self, x_shape):
-        validator.check_integer("x_shape", len(x_shape), 4, Rel.EQ, self.name)
+        validator.check_int(len(x_shape), 4, Rel.EQ, "x_shape", self.name)
         return x_shape
 
-class CTCLossV2(PrimitiveWithInfer):
+
+class UniformSampler(PrimitiveWithInfer):
     r"""
-    Calculates the CTC(Connectionist Temporal Classification) loss. Also calculates the gradient.
-    Note:
-        - Cudnn Uses label value of for the `blank`
+    Uniform candidate sampler.
+
+    This function samples a set of classes(sampled_candidates) from [0, range_max-1] based on uniform distribution.
+    If unique=True, candidates are drawn without replacement, else unique=False with replacement.
+
+    Args:
+        num_true (int): The number of target classes in each training example.
+        num_sampled (int): The number of classes to randomly sample. The **sampled_candidates** will have a shape
+        of num_sampled. If unique=True, num_sampled must be less than or equal to range_max.
+        unique (bool): Whether all sampled classes in a batch are unique.
+        range_max (int): The number of possible classes.
+        seed (int): Random seed, must be non-negative. Default: 0.
+        remove_accidental_hits (bool): Whether accidental hit is removed. Default: False.
 
     Inputs:
-        - **inputs** (Tensor) - The input Tensor should be a `3-D` tensor whose shape is
-          :math:`(max_time, batch_size, num_class)`. `num_class` should be `num_labels + 1` classes, `num_labels`
-          indicates the number of actual labels. Blank labels are reserved.
-        - **labels** (Tensor) - The labels Tensor should be a `1-D` tensor whose shape is
-          :math:`(\sigma{label_lengths})`
-          or `2-D` tensor whose shape is
-          :math:`(max_time, max{label_lengths})`
-          The type must be int32.
-        - **input_lengths** (Tensor) - A `1-D` input tensor whose shape is
-          :math:`(batch_size,)`. The values should be batch. The type must be int32.
-        - **label_lengths** (Tensor) - A tensor containing sequence lengths with the shape of :math:`(batch_size)`.
-          The type must be int32. Each value in the tensor should not greater than `max_time`.
+        true_classes (int): A tensor. The target classes with a tensor shape of (batch_size, num_true).
 
     Outputs:
-        - **loss** (Tensor) - A tensor containing log-probabilities, the shape is :math:`(batch_size)`. Has the same
-          type with `inputs`.
-        - **gradient** (Tensor) - The gradient of `loss`. Has the same type and shape with `inputs`.
+        A tuple of 3 tensors.
+        sampled_candidates: (int): The sampled_candidates is independent of the true classes. Shape: (num_sampled, ).
+        true_expected_count: (float): The expected counts under the sampling distribution of each of true_classes.
+        Shape: (batch_size, num_true).
+        sampled_expected_count: (float): The expected counts under the sampling distribution of each of
+        sampled_candidates. Shape: (num_sampled, ).
 
     Examples:
-        >>> inputs = Tensor(np.random.random((2, 2, 3)), mindspore.float32)
-        >>> labels = Tensor(np.array([[0, 0], [1, 0]]), mindspore.int32)
-        >>> input_lengths = Tensor(np.array([3, 3, 3]), mindspore.int32)
-        >>> label_lengths = Tensor(np.array([3, 3, 3]), mindspore.int32)
-        >>> ctc_loss = P.CTCLossV2()
-        >>> output = ctc_loss(inputs, labels, input_lengths, label_lengths)
+        >>> sampler = P.UniformSampler(1, 3, False, 4)
+        >>> SampledCandidates, TrueExpectedCount, SampledExpectedCount = sampler(Tensor(np.array([[1],[3],[4],[6],
+        [3]], dtype=np.int32)))
+        [1, 1, 3], [[0.75], [0.75], [0.75], [0.75], [0.75]], [0.75, 0.75, 0.75]
     """
     @prim_attr_register
-    def __init__(self):
-        pass
+    def __init__(self, num_true, num_sampled, unique, range_max, seed=0, remove_accidental_hits=False):
+        """Initialize UniformSampler"""
+        validator.check_value_type("num_true", num_true, [int], self.name)
+        validator.check_value_type("num_sampled", num_sampled, [int], self.name)
+        validator.check_value_type("unique", unique, [bool], self.name)
+        validator.check_value_type("range_max", range_max, [int], self.name)
+        validator.check_value_type("seed", seed, [int], self.name)
+        validator.check_value_type("remove_accidental_hits", remove_accidental_hits, [bool], self.name)
+        validator.check("value of num_sampled", num_sampled, '', 0, Rel.GT, self.name)
+        if unique:
+            validator.check('value of num_sampled', num_sampled, "value of range_max", range_max, Rel.LE, self.name)
+        validator.check("value of seed", seed, '', 0, Rel.GE, self.name)
+        self.num_sampled = num_sampled
 
-    def infer_dtype(self, input_dtype, labels_dtype, input_lengths_dtype, label_lengths_dtype):
-        validator.check_tensor_type_same({"input": input_dtype}, (mstype.float32,), self.name)
-        validator.check_tensor_type_same({"labels": labels_dtype}, (mstype.int32,), self.name)
-        validator.check_tensor_type_same({"input_lengths": input_lengths_dtype}, (mstype.int32,), self.name)
-        validator.check_tensor_type_same({"target_lengths": label_lengths_dtype}, (mstype.int32,), self.name)
-        return mstype.float32, mstype.float32
+    def infer_dtype(self, true_classes_type):
+        return (true_classes_type, mstype.float32, mstype.float32)
 
-    def infer_shape(self, input_shape, labels_shape, input_lengths_shape, label_lengths_shape):
-        validator.check_integer("input shape", len(input_shape), 3, Rel.EQ, self.name)
-        validator.check_number_range("labels shape", len(labels_shape), 1, 2, Rel.INC_BOTH, self.name)
-        validator.check_integer("input lengths shape", len(input_lengths_shape), 1, Rel.EQ, self.name)
-        validator.check_integer("label lengths shape", len(label_lengths_shape), 1, Rel.EQ, self.name)
-        validator.check_integer("input[1]", input_shape[1], input_lengths_shape[0], Rel.EQ, self.name)
-        validator.check_integer("input[1]", input_shape[1], label_lengths_shape[0], Rel.EQ, self.name)
-        return (input_shape[1],), input_shape
+    def infer_shape(self, true_classes_shape):
+        return ([self.num_sampled], true_classes_shape, [self.num_sampled])

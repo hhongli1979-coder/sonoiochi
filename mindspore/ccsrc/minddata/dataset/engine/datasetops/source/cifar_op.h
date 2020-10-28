@@ -26,7 +26,6 @@
 #include "minddata/dataset/engine/data_buffer.h"
 #include "minddata/dataset/engine/data_schema.h"
 #include "minddata/dataset/engine/datasetops/parallel_op.h"
-#include "minddata/dataset/engine/datasetops/source/io_block.h"
 #include "minddata/dataset/engine/datasetops/source/sampler/sampler.h"
 #include "minddata/dataset/util/path.h"
 #include "minddata/dataset/util/queue.h"
@@ -83,15 +82,23 @@ class CifarOp : public ParallelOp, public RandomAccessOp {
 
     // Setter method
     // @param const std::string & dir
-    // @return
+    // @return Builder setter method returns reference to the builder.
     Builder &SetCifarDir(const std::string &dir) {
       dir_ = dir;
       return *this;
     }
 
     // Setter method
+    // @param const std::string &usage
+    // @return Builder setter method returns reference to the builder.
+    Builder &SetUsage(const std::string &usage) {
+      usage_ = usage;
+      return *this;
+    }
+
+    // Setter method
     // @param const std::string & dir
-    // @return
+    // @return Builder setter method returns reference to the builder.
     Builder &SetCifarType(const bool cifar10) {
       if (cifar10) {
         cifar_type_ = kCifar10;
@@ -112,6 +119,7 @@ class CifarOp : public ParallelOp, public RandomAccessOp {
 
    private:
     std::string dir_;
+    std::string usage_;
     int32_t num_workers_;
     int32_t rows_per_buffer_;
     int32_t op_connect_size_;
@@ -122,13 +130,15 @@ class CifarOp : public ParallelOp, public RandomAccessOp {
 
   // Constructor
   // @param CifarType type - Cifar10 or Cifar100
+  // @param const std::string &usage - Usage of this dataset, can be 'train', 'test' or 'all'
   // @param uint32_t numWorks - Num of workers reading images in parallel
   // @param uint32_t - rowsPerBuffer Number of images (rows) in each buffer
   // @param std::string - dir directory of cifar dataset
   // @param uint32_t - queueSize - connector queue size
   // @param std::unique_ptr<Sampler> sampler - sampler tells ImageFolderOp what to read
-  CifarOp(CifarType type, int32_t num_works, int32_t rows_per_buf, const std::string &file_dir, int32_t queue_size,
-          std::unique_ptr<DataSchema> data_schema, std::shared_ptr<Sampler> sampler);
+  CifarOp(CifarType type, const std::string &usage, int32_t num_works, int32_t rows_per_buf,
+          const std::string &file_dir, int32_t queue_size, std::unique_ptr<DataSchema> data_schema,
+          std::shared_ptr<Sampler> sampler);
   // Destructor.
   ~CifarOp() = default;
 
@@ -153,7 +163,7 @@ class CifarOp : public ParallelOp, public RandomAccessOp {
   // @param isCIFAR10 true if CIFAR10 and false if CIFAR100
   // @param count output arg that will hold the actual dataset size
   // @return
-  static Status CountTotalRows(const std::string &dir, bool isCIFAR10, int64_t *count);
+  static Status CountTotalRows(const std::string &dir, const std::string &usage, bool isCIFAR10, int64_t *count);
 
   /// \brief Base-class override for NodePass visitor acceptor
   /// \param[in] p Pointer to the NodePass to be accepted
@@ -164,6 +174,11 @@ class CifarOp : public ParallelOp, public RandomAccessOp {
   // Op name getter
   // @return Name of the current Op
   std::string Name() const override { return "CifarOp"; }
+
+  /// \brief Base-class override for GetDatasetSize
+  /// \param[out] dataset_size the size of the dataset
+  /// \return Status of the function
+  Status GetDatasetSize(int64_t *dataset_size) override;
 
  private:
   // Initialize Sampler, calls sampler->Init() within
@@ -222,11 +237,10 @@ class CifarOp : public ParallelOp, public RandomAccessOp {
   int32_t rows_per_buffer_;
   std::string folder_path_;
   std::unique_ptr<DataSchema> data_schema_;
+
   int64_t row_cnt_;
   int64_t buf_cnt_;
-
-  WaitPost wp_;
-  QueueList<std::unique_ptr<IOBlock>> io_block_queues_;
+  const std::string usage_;  // can only be either "train" or "test"
   std::unique_ptr<Queue<std::vector<unsigned char>>> cifar_raw_data_block_;
   std::vector<std::string> cifar_files_;
   std::vector<std::pair<std::shared_ptr<Tensor>, std::vector<uint32_t>>> cifar_image_label_pairs_;

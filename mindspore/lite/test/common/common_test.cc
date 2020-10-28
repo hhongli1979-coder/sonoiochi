@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 #include "common/common_test.h"
-#include "mindspore/core/utils/log_adapter.h"
+#include "src/common/log_adapter.h"
 
 #ifdef __cplusplus
 #if __cplusplus
@@ -24,13 +24,13 @@ extern "C" {
 
 namespace mindspore {
 
-void Common::SetUpTestCase() {}
+void CommonTest::SetUpTestCase() {}
 
-void Common::TearDownTestCase() {}
+void CommonTest::TearDownTestCase() {}
 
-void Common::SetUp() {}
+void CommonTest::SetUp() {}
 
-void Common::TearDown() {}
+void CommonTest::TearDown() {}
 
 }  // namespace mindspore
 

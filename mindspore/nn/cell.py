@@ -13,17 +13,19 @@
 # limitations under the License.
 # ============================================================================
 """cell"""
+import inspect
 import time
 import gc
+import os
 from collections import OrderedDict
 import numpy
 from mindspore import log as logger
 from .. import context
 from ..common import dtype as mstype
 from ..common.api import _executor, _pynative_exec
-from .._checkparam import _check_str_by_regular
+from .._checkparam import Validator
 from ..common.parameter import Parameter, ParameterTuple
-from .._c_expression import init_backend
+from .._c_expression import init_backend, Cell_
 from ..ops.primitive import Primitive
 from ..ops.operations import HookBackward
 from ..ops.functional import cast
@@ -31,19 +33,19 @@ from ..parallel._tensor import _load_tensor_by_layout
 from ..common.tensor import Tensor
 
 
-class Cell:
+class Cell(Cell_):
     """
-    Base class for all neural network.
+    Base class for all neural networks.
 
     A 'Cell' could be a single neural network cell, such as conv2d, relu, batch_norm, etc. or a composition of
     cells to constructing a network.
 
     Note:
         In general, the autograd algorithm will automatically generate the implementation of the gradient function,
-        but if bprop method is implemented, the gradient function
-        will be replaced by the bprop. The bprop implementation will receive a Tensor `dout` containing the gradient
-        of the loss w.r.t. the output, and a Tensor `out` containing the forward result. The bprop need to compute the
-        gradient of the loss w.r.t. the inputs, gradient of the loss w.r.t. Parameter variables is not supported
+        but if back-propagation(bprop) method is implemented, the gradient function will be replaced by the bprop.
+        The bprop implementation will receive a Tensor `dout` containing the gradient of the loss w.r.t.
+        the output, and a Tensor `out` containing the forward result. The bprop needs to compute the
+        gradient of the loss w.r.t. the inputs, gradient of the loss w.r.t. Parameter variables are not supported
         currently.
 
     Args:
@@ -58,14 +60,23 @@ class Cell:
         >>>    def construct(self, x):
         >>>        return self.relu(x)
     """
+    IGNORE_LIST = ['_scope', '_cell_init_args', '_auto_prefix', '_cells', '_params', '_construct_inputs_names',
+                   '_construct_inputs_num', '_create_time', '_mindspore_flags', '_parallel_inputs_run',
+                   '_parameter_layout_dict', '_already_run', '_params_list', '_tensor_list', '_phase',
+                   '_auto_parallel_mode', '_backward_hook', '_bprop_debug', '_is_run', '_param_prefix',
+                   '_attr_synced', 'enable_hook', 'pynative', 'requires_grad',
+                   '_auto_parallel_compile_and_run', 'cell_type']
 
     def __init__(self, auto_prefix=True, flags=None):
+        Cell_.__init__(self, self._cell_tag)
         self._params = OrderedDict()
         self._cells = OrderedDict()
         self._params_list = OrderedDict()
+        self._tensor_list = OrderedDict()
         self.training = False
         self.requires_grad = False
         self.pynative = False
+        self._attr_synced = False
         self._param_prefix = ''
         self._auto_prefix = auto_prefix
         self._scope = None
@@ -73,8 +84,11 @@ class Cell:
         self._parameter_layout_dict = {}
         self._create_time = int(time.time() * 1e9)
         init_backend()
+
         # call gc to release GE session resources used by non-used cell objects
-        gc.collect()
+        if os.getenv('GC_COLLECT_IN_CELL') == '1':
+            gc.collect()
+
         self._construct_inputs_num = 0
         self._construct_inputs_names = []
         self._auto_parallel_mode = False
@@ -86,10 +100,26 @@ class Cell:
         self._bprop_debug = False
         self._already_run = False
         self.cell_type = None
+        self._auto_parallel_compile_and_run = False
 
     @property
     def already_run(self):
         return self._already_run
+
+    def __getstate__(self):
+        base = Cell_.__getstate__(self)
+        return base, self.__dict__
+
+    def __setstate__(self, state):
+        base, dict_ = state
+        Cell_.__setstate__(self, base)
+        self.__dict__ = dict_
+        self._attr_synced = False
+
+    @property
+    def _cell_tag(self):
+        # `<class 'xxxxxxx'>` to `xxxxxxx`
+        return str(self.__class__)[8:-2]
 
     @already_run.setter
     def already_run(self, value):
@@ -138,7 +168,7 @@ class Cell:
         """
         Update the all child cells' self.param_prefix.
 
-        After invoked, can get all the cell's children's name prefix by '_param_prefix'.
+        After being invoked, it can get all the cell's children's name prefix by '_param_prefix'.
         """
         cells_name = self.cells_and_names()
 
@@ -147,9 +177,9 @@ class Cell:
 
     def update_cell_type(self, cell_type):
         """
-        Update current cell type mainly identify if quantization aware training network.
+        The current cell type is updated when a quantization aware training network is encountered.
 
-        After invoked, can set the cell type to 'cell_type'.
+        After being invoked, it can set the cell type to 'cell_type'.
         """
         self.cell_type = cell_type
 
@@ -198,7 +228,11 @@ class Cell:
             cells = self.__dict__['_cells']
             if name in cells:
                 return cells[name]
-        if context.get_context("mode") == context.PYNATIVE_MODE and '_params_list' in self.__dict__:
+        if '_tensor_list' in self.__dict__:
+            tensor_list = self.__dict__['_tensor_list']
+            if name in tensor_list:
+                return self.cast_param(tensor_list[name])
+        if '_params_list' in self.__dict__:
             params_list = self.__dict__['_params_list']
             if name in params_list:
                 para_list = params_list[name]
@@ -220,53 +254,102 @@ class Cell:
         elif name in self._cells:
             del self._cells[name]
         else:
+            if '_params_list' in self.__dict__ and name in self._params_list:
+                del self._params_list[name]
+            elif '_tensor_list' in self.__dict__ and name in self._tensor_list:
+                del self._tensor_list[name]
             object.__delattr__(self, name)
+        self._attr_synced = False
 
-    def __call__(self, *inputs):
+    def cast_inputs(self, inputs, dst_type):
+        res = list()
+        for item in inputs:
+            if isinstance(item, tuple):
+                res.append(self.cast_inputs(item, dst_type))
+            else:
+                res.append(cast(item, dst_type))
+        return tuple(res)
+
+    def __call__(self, *inputs, **kwargs):
         if context.get_context("mode") == context.GRAPH_MODE:
+            if kwargs:
+                raise ValueError("For 'graph' mode, the outermost network does not support passing "
+                                 "key-value pair parameters and variable key-value pair parameters.")
+            if self.enable_hook:
+                raise ValueError("The graph mode does not support hook function.")
             out = self.compile_and_run(*inputs)
             return out
+
+        if kwargs:
+            bound_args = inspect.signature(self.construct).bind(*inputs, **kwargs)
+            inputs = bound_args.args
+            kwargs = bound_args.kwargs
         for item in inputs:
             if isinstance(item, numpy.ndarray):
                 raise TypeError("cell inputs should not be numpy array.")
-        orign_grad = []
+        origin_grad = []
         if self.requires_grad is True:
             _pynative_exec.set_grad_flag(True)
-            _pynative_exec.new_graph(self, *inputs)
+            _pynative_exec.new_graph(self, *inputs, **kwargs)
             for cell in self.cells():
-                orign_grad.append(cell.requires_grad)
+                origin_grad.append(cell.requires_grad)
                 cell.set_grad(True)
         else:
             _pynative_exec.set_grad_flag(False)
         cast_inputs = list()
         if hasattr(self, "_mindspore_flags"):
             if self._mindspore_flags.get('fp16'):
-                for item in inputs:
-                    cast_inputs.append(cast(item, mstype.float16))
+                cast_inputs = self.cast_inputs(inputs, mstype.float16)
             if self._mindspore_flags.get('fp32'):
-                for item in inputs:
-                    cast_inputs.append(cast(item, mstype.float32))
-        if cast_inputs:
-            cast_inputs = tuple(cast_inputs)
-        else:
+                cast_inputs = self.cast_inputs(inputs, mstype.float32)
+        if not cast_inputs:
             cast_inputs = inputs
         if self.enable_hook:
-            output = self._hook_construct(*cast_inputs)
+            output = self._hook_construct(*cast_inputs, **kwargs)
         else:
-            output = self.construct(*cast_inputs)
+            output = self.construct(*cast_inputs, **kwargs)
         if isinstance(output, Parameter):
             output = output.data
         if self.requires_grad is True:
-            _pynative_exec.end_graph(self, output, *inputs)
+            _pynative_exec.end_graph(self, output, *inputs, **kwargs)
             for i, cell in enumerate(self.cells()):
-                cell.set_grad(orign_grad[i])
-        self._already_run = True
+                cell.set_grad(origin_grad[i])
+            self._already_run = True
         return output
+
+    def _add_attr(self, name, value):
+        if name and name[:2] != '__' and name not in Cell.IGNORE_LIST:
+            super(Cell, self)._add_attr(name, value)
+
+    def _sync_attr_for_compile(self):
+        """Sync the attr to c++ object."""
+        if self._attr_synced:
+            return
+        cells = self.__dict__.get('_cells')
+        for key in cells:
+            cell = cells[key]
+            cell._sync_attr_for_compile()
+            self._add_attr(key, cell)
+        params = self.__dict__.get('_params')
+        for key in params:
+            if '.' in key:
+                continue
+            param = params[key]
+            self._add_attr(key, param)
+        params_list = self.__dict__.get('_params_list')
+        for key in params_list:
+            params_list_item = params_list[key]
+            self._add_attr(key, params_list_item)
+        for key in self.__dict__:
+            value = self.__dict__[key]
+            self._add_attr(key, value)
+        self._attr_synced = True
 
     def __setattr__(self, name, value):
         cells = self.__dict__.get('_cells')
         params = self.__dict__.get('_params')
         params_list = self.__dict__.get('_params_list')
+        tensor_list = self.__dict__.get('_tensor_list')
         if isinstance(value, Parameter):
             if params is None:
                 raise AttributeError("Can not assign params before Cell.__init__() call.")
@@ -302,7 +385,7 @@ class Cell:
             cells[name] = value
         elif params and name in params:
             if isinstance(value, Tensor) and self._params[name] is not None:
-                self._params[name].set_parameter_data(value)
+                self._params[name].set_data(value)
             elif value is not None:
                 raise TypeError("Expected type in (Parameter, ParameterTuple), but got {}.".format(type(value)))
             else:
@@ -311,10 +394,19 @@ class Cell:
             if value is not None:
                 raise TypeError("Expected type is cell, but got {}.".format(type(value)))
             self._cells[name] = None
+        elif isinstance(value, Tensor):
+            if context.get_context("mode") == context.PYNATIVE_MODE:
+                if name in self.__dict__:
+                    del self.__dict__[name]
+                tensor_list[name] = value
+            else:
+                object.__setattr__(self, name, value)
         else:
             if isinstance(value, Primitive):
                 value.set_prim_instance_name(name)
             object.__setattr__(self, name, value)
+        if name not in Cell.IGNORE_LIST:
+            self._attr_synced = False
 
     def extend_repr(self):
         """
@@ -323,6 +415,9 @@ class Cell:
         To print customized extended information, re-implement this method in your own cells.
         """
         return ''
+
+    def __str__(self):
+        return self.__repr__()
 
     def __repr__(self):
         extra_str = self.extend_repr()
@@ -346,7 +441,7 @@ class Cell:
         Please refer to the usage in source code of `mindspore.common._Executor.compile`.
 
         Args:
-            params (dict): The parameters dictionary used for init data graph.
+            params (dict): The parameters dictionary used for initializing the data graph.
         """
         if params is None:
             params = self.parameters_dict()
@@ -354,17 +449,16 @@ class Cell:
             for key in params:
                 tensor = params[key].data
                 if key not in self.parameter_layout_dict:
-                    logger.info("layout dict does not contain the key %s", key)
+                    logger.info("layout dict does not contain the key %s.", key)
                     continue
                 if params[key].sliced:
                     logger.debug("Param %s is already sliced.", key)
                     continue
                 layout = self.parameter_layout_dict[key]
                 new_tensor = _load_tensor_by_layout(tensor, layout)
-                params[key].set_parameter_data(new_tensor, True)
+                params[key].set_data(new_tensor, True)
         else:
-            raise TypeError('Parameters need OrderedDict type, but got {}'.
-                            format(type(params)))
+            raise TypeError("Parameters need OrderedDict type, but got {}.".format(type(params)))
 
     def _load_inputs(self, *inputs):
         """
@@ -374,14 +468,18 @@ class Cell:
             inputs (Function or Cell): inputs of construct method.
         """
         parallel_inputs_run = []
-        if len(inputs) > self._construct_inputs_num:
-            raise ValueError('Len of inputs: {} is bigger than self._construct_inputs_num: {}.'.
-                             format(len(inputs), self._construct_inputs_num))
+        # judge if *args exists in input
+        if self.argspec[1] is not None:
+            prefix = self.argspec[1]
+            for i in range(len(inputs)):
+                key = prefix + str(i)
+                self._construct_inputs_names = self._construct_inputs_names + (key,)
+                self._construct_inputs_num = self._construct_inputs_num + 1
         for i, tensor in enumerate(inputs):
             key = self._construct_inputs_names[i]
             # if input is not used, self.parameter_layout_dict may not contain the key
             if key not in self.parameter_layout_dict:
-                logger.warning("layout dict does not contain the key %s", key)
+                logger.warning("Layout dict does not contain the key %s.", key)
                 parallel_inputs_run.append(tensor)
             else:
                 layout = self.parameter_layout_dict[key]
@@ -400,11 +498,10 @@ class Cell:
 
     def _get_construct_inputs_number_and_name(self):
         """Compute self._construct_inputs_names and self._construct_inputs_num"""
-        import inspect
         from mindspore._extends.parse.parser import get_parse_method_of_class
 
         fn = get_parse_method_of_class(self)
-        inspect.getfullargspec(fn)
+        self.argspec = inspect.getfullargspec(fn)
         self._construct_inputs_num = fn.__code__.co_argcount
         self._construct_inputs_names = fn.__code__.co_varnames
 
@@ -433,18 +530,20 @@ class Cell:
         Returns:
             Object, the result of executing.
         """
-        _executor.compile(self, *inputs, phase=self.phase, auto_parallel_mode=self._auto_parallel_mode)
+        self._auto_parallel_compile_and_run = True
+        self.compile(*inputs)
 
         if self._auto_parallel_mode:
             if inputs and isinstance(inputs[0], Tensor) and inputs[0].virtual_flag:
                 # get parallel inputs in sink mode, parallel inputs set in _executor.compile
                 parallel_inputs_run = self._parallel_inputs_run
             else:
-                # set parallel inputs in normal mode
-                self._parallel_inputs_run = self._load_inputs(*inputs)
-                parallel_inputs_run = self._parallel_inputs_run
+                parallel_inputs_run = inputs
             return _executor(self, *parallel_inputs_run, phase=self.phase)
         return _executor(self, *inputs, phase=self.phase)
+
+    def auto_parallel_compile_and_run(self):
+        return self._auto_parallel_compile_and_run
 
     def exec_checkpoint_graph(self):
         """Executes saving checkpoint graph operation."""
@@ -481,29 +580,28 @@ class Cell:
 
     def cast_param(self, param):
         """
-        Cast parameter according to auto mix precison level in pynative mode.
+        Cast parameter according to auto mix precision level in pynative mode.
 
         Args:
             param (Parameter): The parameter to cast.
         """
         if hasattr(self, "_mindspore_flags"):
-            if self._mindspore_flags.get('fp16'):
-                param.cast_type = mstype.float16
-            elif self._mindspore_flags.get('fp32'):
-                param.cast_type = mstype.float32
+            if self._mindspore_flags.get('fp32'):
+                param.set_cast_dtype(mstype.float32)
+            elif self._mindspore_flags.get('fp16'):
+                param.set_cast_dtype(mstype.float16)
             else:
-                param.cast_type = None
+                # retest dtype
+                param.set_cast_dtype()
         return param
 
-    def insert_child_to_cell(self, child_name, child):
+    def insert_child_to_cell(self, child_name, child_cell):
         """
-        Adds a child cell to the current cell.
-
-        Inserts a subcell with given name to current cell.
+        Adds a child cell to the current cell with a given name.
 
         Args:
             child_name (str): Name of the child cell.
-            child (Cell): The child cell to be inserted.
+            child_cell (Cell): The child cell to be inserted.
 
         Raises:
             KeyError: Child Cell's name is incorrect or duplicated with the other child name.
@@ -513,15 +611,13 @@ class Cell:
             raise KeyError("Child cell name is incorrect.")
         if hasattr(self, child_name) and child_name not in self._cells:
             raise KeyError("Duplicate child name '{}'.".format(child_name))
-        if not isinstance(child, Cell) and child is not None:
+        if not isinstance(child_cell, Cell) and child_cell is not None:
             raise TypeError("Child cell type is incorrect.")
-        self._cells[child_name] = child
+        self._cells[child_name] = child_cell
 
-    def construct(self, *inputs):
+    def construct(self, *inputs, **kwargs):
         """
-        Defines the computation to be performed.
-
-        This method should be overridden by all subclasses.
+        Defines the computation to be performed. This method must be overridden by all subclasses.
 
         Note:
             The inputs of the top cell only allow Tensor.
@@ -534,7 +630,7 @@ class Cell:
 
     def init_parameters_data(self, auto_parallel_mode=False):
         """
-        Init all parameters' data and replace the original saved parameters in cell.
+        Initialize all parameters and replace the original saved parameters in cell.
 
         Notes:
             trainable_params() and other similar interfaces may return different parameter instance after
@@ -614,7 +710,7 @@ class Cell:
             recurse (bool): Whether contains the parameters of subcells. Default: True.
         """
 
-        _check_str_by_regular(prefix)
+        Validator.check_str_by_regular(prefix)
         for name, param in self.parameters_and_names(expand=recurse):
             if prefix != '':
                 param.is_init = False
@@ -638,7 +734,7 @@ class Cell:
         """
         Returns all untrainable parameters.
 
-        Returns a list of all untrainable parmeters.
+        Returns a list of all untrainable parameters.
 
         Args:
             recurse (bool): Whether contains the untrainable parameters of subcells. Default: True.
@@ -655,7 +751,7 @@ class Cell:
         Yields parameters of this cell. If `expand` is True, yield parameters of this cell and all subcells.
 
         Args:
-            expand (bool): If True, yields parameters of this cell and all subcells. Otherwise, yields only parameters
+            expand (bool): If true, yields parameters of this cell and all subcells. Otherwise, only yield parameters
                            that are direct members of this cell. Default: True.
 
         Examples:
@@ -682,7 +778,7 @@ class Cell:
 
         Args:
             name_prefix (str): Namespace. Default: ''.
-            expand (bool): If True, yields parameters of this cell and all subcells. Otherwise, yields only parameters
+            expand (bool): If true, yields parameters of this cell and all subcells. Otherwise, only yield parameters
                            that are direct members of this cell. Default: True.
 
         Examples:
@@ -704,8 +800,8 @@ class Cell:
             for par_name, par in params:
                 if par.inited_param is not None:
                     par = par.inited_param
-                if par is not None and par not in params_set:
-                    params_set.add(par)
+                if par is not None and id(par) not in params_set:
+                    params_set.add(id(par))
                     par_new_name = par_name
                     if cell_name:
                         par_new_name = cell_name + '.' + par_new_name
@@ -772,7 +868,7 @@ class Cell:
         return self._scope
 
     def generate_scope(self):
-        """Generate the scope for every cell object in the network."""
+        """Generate the scope for each cell object in the network."""
         for name, cell in self._children_scope_recursive():
             cell._set_scope(name)
 
@@ -819,14 +915,14 @@ class Cell:
         `mindspore.train.amp.build_train_network`.
 
         Note:
-            Call multiple times will overwrite the previous.
+            Multiple calls will overwrite.
 
         Args:
             dst_type (:class:`mindspore.dtype`): Transfer Cell to Run with dst_type.
                 dst_type can be `mindspore.dtype.float16` or `mindspore.dtype.float32`.
 
         Raises:
-            ValueError: If dst_type is not float32 or float16.
+            ValueError: If dst_type is not float32 nor float16.
         """
         if dst_type not in (mstype.float16, mstype.float32):
             raise ValueError("dst_type should inside float32 or float16.")
@@ -834,8 +930,15 @@ class Cell:
         self.add_flags_recursive(**flags)
         return self
 
-    def set_grad(self, mode=True):
-        self.requires_grad = mode
+    def set_grad(self, requires_grad=True):
+        """
+        Sets the cell flag for gradient.
+
+        Args:
+            requires_grad (bool): Specifies if the net need to grad, if it is
+                True, cell will construct backward network in pynative mode. Default: True.
+        """
+        self.requires_grad = requires_grad
         return self
 
     def set_train(self, mode=True):
@@ -871,14 +974,14 @@ class Cell:
         Set the cell to auto parallel mode.
 
         Note:
-            If a cell needs to use auto parallel or semi auto parallel mode for training, evaluation or prediction,
-            this interface needs to be called for the cell.
+            If a cell needs to use the auto parallel or semi auto parallel mode for training, evaluation or prediction,
+            this interface needs to be called by the cell.
         """
         self._auto_parallel_mode = True
         self.add_flags(auto_parallel=True)
         self._get_construct_inputs_number_and_name()
 
-    def _hook_construct(self, *inputs):
+    def _hook_construct(self, *inputs, **kwargs):
         """Hook construct method to replace original construct method when hook function enabled."""
         inputs = self._backward_hook(*inputs)
         inputs = self.construct(inputs)
@@ -890,9 +993,9 @@ class Cell:
         Set the cell backward hook function. Note that this function is only supported in Pynative Mode.
 
         Note:
-            fn should be defined as following code shows, `cell_name` is the name of registered cell,
-            `grad_input` is gradient passed to the cell, `grad_output` is the gradient computed and pass to
-            next cell or primitve, which may be modified and return.
+            fn must be defined as the following code. `cell_name` is the name of registered cell.
+            `grad_input` is gradient passed to the cell. `grad_output` is the gradient computed and passed to the
+            next cell or primitve, which may be modified and returned.
             >>> hook_fn(cell_name, grad_input, grad_output) -> Tensor or None
 
         Args:
@@ -907,7 +1010,7 @@ class Cell:
         Set whether the trainable parameter is updated by parameter server.
 
         Note:
-            This only works when running task in parameter server mode.
+            It only works when a running task is in the parameter server mode.
 
         Args:
             recurse (bool): Whether sets the trainable parameters of subcells. Default: True.
@@ -922,7 +1025,7 @@ class GraphKernel(Cell):
     Base class for GraphKernel.
 
     A `GraphKernel` a composite of basic primitives and can be compiled into a fused kernel automatically when
-    context.set_context(enable_graph_kernel=True).
+    enable_graph_kernel in context is set to True.
 
     Examples:
         >>> class Relu(GraphKernel):

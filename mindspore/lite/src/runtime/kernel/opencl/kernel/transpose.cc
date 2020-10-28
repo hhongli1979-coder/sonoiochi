@@ -18,85 +18,98 @@
 #include <string>
 #include "include/errorcode.h"
 #include "src/kernel_registry.h"
-#include "src/runtime/opencl/opencl_runtime.h"
 #include "src/runtime/kernel/opencl/kernel/transpose.h"
 #ifndef PROGRAM_WITH_IL
-#include "src/runtime/kernel/opencl/cl/fp16/transpose.cl.inc"
-#include "src/runtime/kernel/opencl/cl/fp32/transpose.cl.inc"
+#include "src/runtime/kernel/opencl/cl/transpose.cl.inc"
 #endif
 
 using mindspore::kernel::KERNEL_ARCH::kGPU;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
+using mindspore::schema::PrimitiveType_Nchw2Nhwc;
+using mindspore::schema::PrimitiveType_Nhwc2Nchw;
 using mindspore::schema::PrimitiveType_Transpose;
 
 namespace mindspore::kernel {
 
 int TransposeOpenCLKernel::Init() {
   std::string kernel_name = "transpose";
-  auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
+  enable_fp16_ = ocl_runtime_->GetFp16Enable();
+  auto param = reinterpret_cast<TransposeParameter *>(op_parameter_);
+  if (in_tensors_[0]->shape().size() != 4 || in_tensors_[0]->shape()[0] > 1) {
+    MS_LOG(ERROR) << "Transpose only support 4d tensor and n = 1 yet.";
+    return mindspore::lite::RET_ERROR;
+  }
+  if (param->num_axes_ == 4 && param->perm_[0] == 0 && param->perm_[1] == 3 && param->perm_[2] == 1 &&
+      param->perm_[3] == 2) {
+    kernel_name += "_0312";
+    type = TransposeType::AXIS0312;
+  } else if (param->num_axes_ == 4 && param->perm_[0] == 0 && param->perm_[1] == 2 && param->perm_[2] == 3 &&
+             param->perm_[3] == 1) {
+    kernel_name += "_0231";
+    type = TransposeType::AXIS0231;
+  } else {
+    MS_LOG(ERROR) << "unsupported transpose axes.";
+    return mindspore::lite::RET_ERROR;
+  }
+  if (in_tensors_[0]->shape()[2] * UP_DIV(in_tensors_[0]->shape()[3], C4NUM) > MAX_IMAGE2D_SIZE) {
+    // just for input
+    kernel_name += "_oversize";
+  }
+  kernel_name += "_NHWC4";
 
 #ifdef PROGRAM_WITH_IL
-  ocl_runtime->CreateKernelFromIL(kernel_(), kernel_name);
+  kernel_ = ocl_runtime_->GetKernelFromBinary(kernel_name);
 #else
   std::set<std::string> build_options;
-#ifdef ENABLE_FP16
-  std::string source = transpose_source_fp16;
-#else
-  std::string source = transpose_source_fp32;
-#endif
+  std::string source = transpose_source;
   std::string program_name = "transpose";
-  ocl_runtime->LoadSource(program_name, source);
-  ocl_runtime->BuildKernel(kernel_, program_name, kernel_name, build_options);
+  ocl_runtime_->LoadSource(program_name, source);
+  ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name, build_options);
 #endif
-  auto input_format = inputs_[0]->GetFormat();
-  if (input_format != schema::Format_NHWC4) {
-    MS_LOG(ERROR) << "input format(" << input_format << ") "
-                  << "format not support!";
-    return RET_ERROR;
-  }
-  if ((inputs_[0]->Height() * inputs_[0]->Width()) % 4 != 0) {
-    MS_LOG(ERROR) << "input H * W % 4 != 0 not support!";
-    return RET_ERROR;
-  }
-  outputs_[0]->SetFormat(schema::Format_NCHW);
-  MS_LOG(DEBUG) << kernel_name << " Init Done!";
-  return RET_OK;
-}
 
-int TransposeOpenCLKernel::ReSize() { return 0; }
+  MS_LOG(DEBUG) << kernel_name << " Init Done!";
+  return mindspore::lite::RET_OK;
+}
 
 int TransposeOpenCLKernel::Run() {
-  MS_LOG(DEBUG) << this->Name() << " Running!";
-  std::vector<int> shapex = inputs_[0]->shape();
-  int h = shapex[1];
-  int w = shapex[2];
-  int c = shapex[3];
-  int c4 = UP_DIV(c, 4);
-  int hw4 = UP_DIV(h * w, 4);
-  auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
-  // local size should less than MAX_GROUP_SIZE
-  std::vector<size_t> local = {16, 16};
-  std::vector<size_t> global = {UP_ROUND(hw4, local[0]), UP_ROUND(c4, local[1])};
-
-  cl_int2 HW = {h * w, hw4};
-  cl_int2 C = {c, c4};
-  ocl_runtime->SetKernelArg(kernel_, 0, inputs_[0]->Data());
-  ocl_runtime->SetKernelArg(kernel_, 1, outputs_[0]->Data());
-  ocl_runtime->SetKernelArg(kernel_, 2, HW);
-  ocl_runtime->SetKernelArg(kernel_, 3, C);
-  ocl_runtime->RunKernel(kernel_, global, local, nullptr);
-  return 0;
+  MS_LOG(DEBUG) << this->name() << " Running!";
+  std::vector<int> shapex = out_tensors_[0]->shape();
+  size_t n = shapex[0];  // n=1
+  size_t h = shapex[1];
+  size_t w = shapex[2];
+  size_t c = shapex[3];
+  size_t c4 = UP_DIV(c, 4);
+  std::vector<size_t> local = {};
+  std::vector<size_t> global;
+  if (type == TransposeType::AXIS0312) {  // NHWC -> NCHW
+    global = {UP_DIV(h, C4NUM), w, c4};
+  } else if (type == TransposeType::AXIS0231) {  // NCHW -> NHWC
+    global = {h, UP_DIV(w, C4NUM), c4};
+  }
+  cl_int4 shape = {static_cast<int>(n), static_cast<int>(h), static_cast<int>(w), static_cast<int>(c)};
+  int arg_idx = 0;
+  ocl_runtime_->SetKernelArg(kernel_, arg_idx++, in_tensors_[0]->data_c());
+  ocl_runtime_->SetKernelArg(kernel_, arg_idx++, out_tensors_[0]->data_c());
+  ocl_runtime_->SetKernelArg(kernel_, arg_idx++, shape);
+  ocl_runtime_->RunKernel(kernel_, global, local, nullptr);
+  return mindspore::lite::RET_OK;
 }
 
-kernel::LiteKernel *OpenCLTransposeKernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                                 const std::vector<lite::tensor::Tensor *> &outputs,
-                                                 OpParameter *opParameter, const lite::Context *ctx,
-                                                 const kernel::KernelKey &desc) {
-  auto *kernel = new TransposeOpenCLKernel(reinterpret_cast<OpParameter *>(opParameter), inputs, outputs);
+kernel::LiteKernel *OpenCLTransposeKernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                                 const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
+                                                 const lite::InnerContext *ctx, const kernel::KernelKey &desc,
+                                                 const mindspore::lite::PrimitiveC *primitive) {
+  auto *kernel =
+    new (std::nothrow) TransposeOpenCLKernel(reinterpret_cast<OpParameter *>(opParameter), inputs, outputs);
+  if (kernel == nullptr) {
+    MS_LOG(ERROR) << "kernel " << opParameter->name_ << "is nullptr.";
+    free(opParameter);
+    return nullptr;
+  }
   auto ret = kernel->Init();
-  if (0 != ret) {
+  if (ret != mindspore::lite::RET_OK) {
     delete kernel;
     return nullptr;
   }
@@ -104,4 +117,9 @@ kernel::LiteKernel *OpenCLTransposeKernelCreator(const std::vector<lite::tensor:
 }
 
 REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_Transpose, OpenCLTransposeKernelCreator)
+REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_Transpose, OpenCLTransposeKernelCreator)
+REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_Nhwc2Nchw, OpenCLTransposeKernelCreator)
+REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_Nhwc2Nchw, OpenCLTransposeKernelCreator)
+REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_Nchw2Nhwc, OpenCLTransposeKernelCreator)
+REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_Nchw2Nhwc, OpenCLTransposeKernelCreator)
 }  // namespace mindspore::kernel

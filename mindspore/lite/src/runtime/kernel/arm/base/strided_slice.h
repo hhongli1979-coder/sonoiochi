@@ -18,15 +18,16 @@
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_BASE_STRIDED_SLICE_H_
 
 #include <vector>
-#include "ir/anf.h"
+
 #include "src/lite_kernel.h"
 
 namespace mindspore::kernel {
 class StridedSliceCPUKernel : public LiteKernel {
  public:
-  StridedSliceCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                        const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx)
-      : LiteKernel(parameter, inputs, outputs), thread_num_(ctx->thread_num_) {}
+  StridedSliceCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                        const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx,
+                        const mindspore::lite::PrimitiveC *primitive)
+      : LiteKernel(parameter, inputs, outputs, ctx, primitive) {}
   ~StridedSliceCPUKernel() override = default;
 
   int Init() override;
@@ -34,7 +35,7 @@ class StridedSliceCPUKernel : public LiteKernel {
   int Run() override;
 
  private:
-  int thread_num_;
+  int HandleMultiInputs();
 };
 }  // namespace mindspore::kernel
 

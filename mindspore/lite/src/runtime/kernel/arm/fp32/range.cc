@@ -27,35 +27,30 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Range;
 
 namespace mindspore::kernel {
-
-namespace {
-constexpr int kInputNum = 0;
-constexpr int kOutputNum = 1;
-}  // namespace
-
 int RangeCPUKernel::Init() { return RET_OK; }
 
 int RangeCPUKernel::ReSize() { return RET_OK; }
 
 int RangeCPUKernel::Run() {
-  size_t start = (reinterpret_cast<RangeParameter *>(opParameter))->start_;
-  size_t limit = (reinterpret_cast<RangeParameter *>(opParameter))->limit_;
-  size_t delta = (reinterpret_cast<RangeParameter *>(opParameter))->delta_;
-  auto output_ptr = reinterpret_cast<float *>(outputs_.at(0)->Data());
+  size_t start = (reinterpret_cast<RangeParameter *>(op_parameter_))->start_;
+  size_t limit = (reinterpret_cast<RangeParameter *>(op_parameter_))->limit_;
+  size_t delta = (reinterpret_cast<RangeParameter *>(op_parameter_))->delta_;
+  auto output_ptr = reinterpret_cast<float *>(out_tensors_.at(0)->MutableData());
   Range(output_ptr, start, limit, delta);
   return RET_OK;
 }
 
-kernel::LiteKernel *CpuRangeFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                              const std::vector<lite::tensor::Tensor *> &outputs,
-                                              OpParameter *opParameter, const lite::Context *ctx,
-                                              const kernel::KernelKey &desc) {
+kernel::LiteKernel *CpuRangeFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                              const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
+                                              const lite::InnerContext *ctx, const kernel::KernelKey &desc,
+                                              const mindspore::lite::PrimitiveC *primitive) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_Range);
 
-  auto *kernel = new (std::nothrow) RangeCPUKernel(opParameter, inputs, outputs);
+  auto *kernel = new (std::nothrow) RangeCPUKernel(opParameter, inputs, outputs, ctx, primitive);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "new RangeCPUKernel fail!";
+    free(opParameter);
     return nullptr;
   }
   auto ret = kernel->Init();
@@ -71,4 +66,3 @@ kernel::LiteKernel *CpuRangeFp32KernelCreator(const std::vector<lite::tensor::Te
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Range, CpuRangeFp32KernelCreator)
 
 }  // namespace mindspore::kernel
-

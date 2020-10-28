@@ -34,6 +34,7 @@ const char STRIDE[] = "stride";
 const char STRIDES[] = "strides";
 const char DILATION[] = "dilation";
 const char PAD[] = "pad";
+const char PAD_LIST[] = "pad_list";
 const char PAD_MODE[] = "pad_mode";
 const char PADDING[] = "padding";
 const char PAD_MODE_LOWER_SAME[] = "same";
@@ -50,6 +51,8 @@ const char BEGIN[] = "begin";
 const char END[] = "end";
 const char SIZE[] = "size";
 const char USE_NESTEROV[] = "use_nesterov";
+const char GROUP[] = "group";
+enum OperateType { ADD = 0, SUB, MUL, DIV, SQUARE, SQRT, ASSIGNADD };
 
 class CPUKernel : public kernel::KernelMod {
  public:

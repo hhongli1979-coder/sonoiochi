@@ -55,25 +55,7 @@ Status OneHotInfo::GetAttrs() {
 }
 
 Status OneHotInfo::CheckStrategy(const StrategyPtr &strategy) {
-  if (inputs_shape_.size() != 3) {
-    MS_LOG(ERROR) << name_ << ": inputs_shape_ size must be 3, but is " << inputs_shape_.size();
-    return FAILED;
-  }
-  if (outputs_shape_.size() != 1) {
-    MS_LOG(ERROR) << name_ << ": outputs_shape_ size must be 1, but is " << outputs_shape_.size();
-    return FAILED;
-  }
-  if (CheckStrategyValue(strategy, {outputs_shape_.at(0), inputs_shape_.at(1), inputs_shape_.at(2)},
-                         is_auto_parallel_) != SUCCESS) {
-    if (is_auto_parallel_) {
-      MS_LOG(DEBUG) << name_ << ": Invalid strategy.";
-    } else {
-      MS_LOG(ERROR) << name_ << ": Invalid strategy.";
-    }
-    return FAILED;
-  }
-
-  return SUCCESS;
+  return CheckStrategyValue(strategy, {outputs_shape_.at(0), inputs_shape_.at(1), inputs_shape_.at(2)});
 }
 
 Status OneHotInfo::InferDevMatrixShape() {
@@ -91,7 +73,8 @@ Status OneHotInfo::InferDevMatrixShape() {
     dev_matrix_shape_.push_back(input_strategy[0]);  // the features is splittable
     dev_matrix_shape_.push_back(input_strategy[1]);  // the depth is un-splittable
   }
-
+  old_dev_matrix_back_ = dev_matrix_shape_.back();
+  repeated_num_in_dev_matrix_right_ = false;
   return SUCCESS;
 }
 
@@ -152,7 +135,7 @@ Status OneHotInfo::InferTensorInfo() {
 Status OneHotInfo::ExtractInputInfo() {
   CheckGlobalDeviceManager();
   rank_ = g_device_manager->global_rank();
-  mod_rank_ = rank_ % dev_matrix_shape_.back();
+  mod_rank_ = rank_ % old_dev_matrix_back_;
   if (!cnode_) {
     MS_LOG(ERROR) << "Failure:OneHot cnode_ is nullptr";
     return FAILED;
@@ -180,13 +163,13 @@ Status OneHotInfo::ExtractInputInfo() {
     MS_LOG(ERROR) << "OneHot Primitive depth type must be int";
     return FAILED;
   }
-  classes_each_device_ = total_class_number_ / dev_matrix_shape_.back();
+  classes_each_device_ = total_class_number_ / old_dev_matrix_back_;
 
   return SUCCESS;
 }
 
 Status OneHotInfo::ComputeReplaceGraph(const CNodePtr &cnode) {
-  if (dev_matrix_shape_.back() == 1) {
+  if (old_dev_matrix_back_ == 1) {
     replace_graph_ = nullptr;
     return SUCCESS;
   }
@@ -246,11 +229,7 @@ Status OneHotInfo::Init(const StrategyPtr &strategy) {
 
 Status OneHotInfo::InitForCostModel(const StrategyPtr &strategy) {
   if (InitForCostModelWithAutoRepeatCalc(strategy) != SUCCESS) {
-    if (is_auto_parallel_) {
-      MS_LOG(DEBUG) << name_ << ": Init for cost model failed.";
-    } else {
-      MS_LOG(ERROR) << name_ << ": Init for cost model failed.";
-    }
+    MS_LOG(ERROR) << name_ << ": Init for cost model failed.";
     return FAILED;
   }
   MS_LOG(INFO) << name_ << ": Init for cost model success.";
@@ -268,7 +247,6 @@ Status OneHotInfo::GenerateStrategies(int32_t stage_id) {
     MS_LOG(ERROR) << name_ << ": outputs_shape_ size must be 1, but is " << outputs_shape_.size();
     return FAILED;
   }
-  is_auto_parallel_ = true;
   if (GenerateStrategiesForIndependentInputs(stage_id, {outputs_shape_.at(0), inputs_shape_.at(1), inputs_shape_.at(2)},
                                              splittable_inputs, &sp_vector) != SUCCESS) {
     MS_LOG(ERROR) << name_ << ": GenerateStrategies failed.";
@@ -287,17 +265,7 @@ Status OneHotInfo::GenerateStrategies(int32_t stage_id) {
   return SUCCESS;
 }
 
-Status OneHotInfo::SetCostUnderStrategy(const StrategyPtr &strategy) {
-  if (SetCostUnderStrategyBase(strategy) != SUCCESS) {
-    if (is_auto_parallel_) {
-      MS_LOG(DEBUG) << name_ << ": Set cost under strategy failed.";
-    } else {
-      MS_LOG(ERROR) << name_ << ": Set cost under strategy failed.";
-    }
-    return FAILED;
-  }
-  return SUCCESS;
-}
+Status OneHotInfo::SetCostUnderStrategy(const StrategyPtr &strategy) { return SetCostUnderStrategyBase(strategy); }
 
 std::shared_ptr<Strategys> OneHotInfo::GenerateBatchStrategies() {
   CheckGlobalDeviceManager();

@@ -16,12 +16,13 @@
 """debug_ops"""
 from types import FunctionType, MethodType
 from ..._checkparam import Validator as validator
+from ..._checkparam import Rel
 from ...common import dtype as mstype
-from ..primitive import prim_attr_register, PrimitiveWithInfer, Primitive
+from ..primitive import prim_attr_register, PrimitiveWithInfer
 
 
 def _check_summary_param(name, value, class_name):
-    """Check the name and value is valid for summary."""
+    """Checks the name and value is valid for summary."""
     n_type = name['dtype']
     n_value = name['value']
     validator.check_value_type('name', n_type, [type(mstype.string)], class_name)
@@ -41,11 +42,11 @@ SUMMARY_RETURN_VALUE = {'dtype': mstype.int32, 'shape': [1], 'value': None}
 
 class ScalarSummary(PrimitiveWithInfer):
     """
-    Output scalar to protocol buffer through scalar summary operator.
+    Outputs a scalar to a protocol buffer through a scalar summary operator.
 
     Inputs:
-        - **name** (str) - The name of the input variable, it should not be an empty string.
-        - **value** (Tensor) - The value of scalar, and the shape of value should be [] or [1].
+        - **name** (str) - The name of the input variable, it must not be an empty string.
+        - **value** (Tensor) - The value of scalar, and the shape of value must be [] or [1].
 
     Examples:
         >>> class SummaryDemo(nn.Cell):
@@ -79,11 +80,11 @@ class ScalarSummary(PrimitiveWithInfer):
 
 class ImageSummary(PrimitiveWithInfer):
     """
-    Output image tensor to protocol buffer through image summary operator.
+    Outputs image tensor to protocol buffer through image summary operator.
 
     Inputs:
-        - **name** (str) - The name of the input variable, it should not be an empty string.
-        - **value** (Tensor) - The value of image, the rank of tensor should be 4.
+        - **name** (str) - The name of the input variable, it must not be an empty string.
+        - **value** (Tensor) - The value of image, the rank of tensor must be 4.
 
     Examples:
         >>> class Net(nn.Cell):
@@ -116,11 +117,11 @@ class ImageSummary(PrimitiveWithInfer):
 
 class TensorSummary(PrimitiveWithInfer):
     """
-    Output tensor to protocol buffer through tensor summary operator.
+    Outputs a tensor to a protocol buffer through a tensor summary operator.
 
     Inputs:
         - **name** (str) - The name of the input variable.
-        - **value** (Tensor) - The value of tensor, and the rank of tensor should be greater than 0.
+        - **value** (Tensor) - The value of tensor, and the rank of tensor must be greater than 0.
 
     Examples:
         >>> class SummaryDemo(nn.Cell):
@@ -154,11 +155,11 @@ class TensorSummary(PrimitiveWithInfer):
 
 class HistogramSummary(PrimitiveWithInfer):
     """
-    Output tensor to protocol buffer through histogram summary operator.
+    Outputs tensor to protocol buffer through histogram summary operator.
 
     Inputs:
         - **name** (str) - The name of the input variable.
-        - **value** (Tensor) - The value of tensor, and the rank of tensor should be greater than 0.
+        - **value** (Tensor) - The value of tensor, and the rank of tensor must be greater than 0.
 
     Examples:
         >>> class SummaryDemo(nn.Cell):
@@ -192,7 +193,7 @@ class HistogramSummary(PrimitiveWithInfer):
 
 class InsertGradientOf(PrimitiveWithInfer):
     """
-    Attach callback to graph node that will be invoked on the node's gradient.
+    Attaches callback to graph node that will be invoked on the node's gradient.
 
     Args:
         f (Function): MindSpore's Function. Callback function.
@@ -215,7 +216,7 @@ class InsertGradientOf(PrimitiveWithInfer):
         >>>     return ret
         >>>
         >>> clip = P.InsertGradientOf(clip_gradient)
-        >>> grad_all = C.GradOperation('get_all', get_all=True)
+        >>> grad_all = C.GradOperation(get_all=True)
         >>> def InsertGradientOfClipDemo():
         >>>     def clip_test(x, y):
         >>>         x = clip(x)
@@ -238,10 +239,6 @@ class InsertGradientOf(PrimitiveWithInfer):
     def __init__(self, f):
         self.f = f
 
-    def __call__(self, x):
-        """run in PyNative mode."""
-        return x
-
     def infer_shape(self, x_shape):
         return x_shape
 
@@ -251,14 +248,14 @@ class InsertGradientOf(PrimitiveWithInfer):
 
 class HookBackward(PrimitiveWithInfer):
     """
-    Used as tag to hook gradient in intermediate variables.  Note that this function
+    This operation is used as a tag to hook gradient in intermediate variables.  Note that this function
     is only supported in Pynative Mode.
 
     Note:
-        The hook function should be defined like `hook_fn(grad) -> Tensor or None`,
-        which grad is the gradient passed to the primitive and gradient may be
-        modified and passed to nex primitive. the difference between hook function and
-        callback of InsertGradientOf is that hook function is executed in python
+        The hook function must be defined like `hook_fn(grad) -> Tensor or None`,
+        where grad is the gradient passed to the primitive and gradient may be
+        modified and passed to next primitive. The difference between a hook function and
+        callback of InsertGradientOf is that a hook function is executed in the python
         environment while callback will be parsed and added to the graph.
 
     Args:
@@ -271,6 +268,7 @@ class HookBackward(PrimitiveWithInfer):
         >>> def hook_fn(grad_out):
         >>>     print(grad_out)
         >>>
+        >>> grad_all = GradOperation(get_all=True)
         >>> hook = P.HookBackward(hook_fn)
         >>>
         >>> def hook_test(x, y):
@@ -280,7 +278,7 @@ class HookBackward(PrimitiveWithInfer):
         >>>     return z
         >>>
         >>> def backward(x, y):
-        >>>     return C.grad_all(hook_test)(x, y)
+        >>>     return grad_all(hook_test)(x, y)
         >>>
         >>> backward(1, 2)
     """
@@ -307,7 +305,7 @@ class HookBackward(PrimitiveWithInfer):
 
 class Print(PrimitiveWithInfer):
     """
-    Output tensor or string to stdout.
+    Outputs tensor or string to stdout.
 
     Note:
         In pynative mode, please use python print function.
@@ -344,27 +342,45 @@ class Print(PrimitiveWithInfer):
         return mstype.int32
 
 
-class Debug(Primitive):
+class Assert(PrimitiveWithInfer):
     """
-    Print tensor value.
+    Asserts that the given condition is true.
+    If input condition evaluates to false, print the list of tensor in data.
+
+    Args:
+        summarize (int): Print this many entries of each tensor.
 
     Inputs:
-        - **value** (Tensor) - The value of tensor.
+        - **condition** [Union[Tensor[bool], bool]] - The condition to evaluate.
+        - **input_data** (Union(tuple[Tensor], list[Tensor])) - The tensors to print out when condition is false.
 
     Examples:
-        >>> class DebugNN(nn.Cell):
-        >>>     def __init__(self,):
-        >>>         self.debug = nn.Debug()
+        >>> class AssertDemo(nn.Cell):
+        >>>     def __init__(self):
+        >>>         super(AssertDemo, self).__init__()
+        >>>         self.assert = P.Assert(summarize=10)
+        >>>         self.add = P.TensorAdd()
         >>>
         >>>     def construct(self, x, y):
-        >>>         x = self.add(x, y)
-        >>>         self.debug(x)
-        >>>         return x
+        >>>         data = self.add(x, y)
+        >>>         self.assert(True, [data])
+        >>>         return data
     """
 
     @prim_attr_register
-    def __init__(self):
-        """init"""
+    def __init__(self, summarize=3):
+        """Initialize Assert"""
+        self.summarize = validator.check_value_type("summarize", summarize, [int], self.name)
 
-    def __call__(self, *args, **kwargs):
-        pass
+    def infer_shape(self, condition, inputs):
+        condition_len = len(condition)
+        validator.check_int(condition_len, 1, Rel.LE, "condition's rank", self.name)
+        if condition_len == 1:
+            validator.check_equal_int(condition[0], 1, "condition[0]", self.name)
+        return [1]
+
+    def infer_dtype(self, condition, inputs):
+        validator.check_scalar_or_tensor_type_same({"condition": condition}, [mstype.bool_], self.name)
+        for dtype in inputs:
+            validator.check_subclass("input", dtype, [mstype.tensor], self.name)
+        return mstype.int32

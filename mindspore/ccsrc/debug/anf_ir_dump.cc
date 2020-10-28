@@ -18,16 +18,16 @@
 #include <stdlib.h>
 #endif
 #include <fstream>
+#include <iomanip>
 #include <map>
 #include <memory>
-#include <unordered_map>
-
 #include "ir/primitive.h"
 #include "ir/func_graph.h"
 #include "runtime/device/kernel_info.h"
 #include "ir/graph_utils.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "frontend/parallel/ops_info/operator_info.h"
+#include "pipeline/jit/base.h"
 
 namespace mindspore {
 const std::string ToShortString(const TypeId &typeId) {
@@ -242,7 +242,7 @@ void DumpOperands(const AnfNodePtr &nd, OrderedMap<AnfNodePtr, int32_t> *para_ma
       }
       if (in->isa<Parameter>()) {
         if (!(*para_map)[in]) {
-          gsub->buffer << "%arg";
+          gsub->buffer << "%para_" << in->ToString();
         } else {
           gsub->buffer << "%para" << (*para_map)[in];
         }
@@ -438,7 +438,19 @@ void DumpSubgraph(const OrderedMap<FuncGraphPtr, std::shared_ptr<SubGraphIRInfo>
     fout << "subgraph @" << sg.first->ToString() << ".";
     fout << sg.first->debug_info()->get_id() << "(";
     if (sg.first != graph) {
-      fout << "%arg";
+      std::vector<AnfNodePtr> parameters = sg.first->parameters();
+      if (parameters.size() == 1) {
+        MS_EXCEPTION_IF_NULL(parameters[0]);
+        fout << "%para_" << parameters[0]->ToString();
+      } else if (parameters.size() > 1) {
+        for (size_t idx = 0; idx < parameters.size() - 1; idx++) {
+          MS_EXCEPTION_IF_NULL(parameters[idx]);
+          fout << "%para_" << parameters[idx]->ToString();
+          fout << ", ";
+        }
+        MS_EXCEPTION_IF_NULL(parameters[parameters.size() - 1]);
+        fout << "%para_" << parameters[parameters.size() - 1]->ToString();
+      }
     }
     fout << ") {" << std::endl;
     MS_EXCEPTION_IF_NULL(sg.second);
@@ -448,13 +460,32 @@ void DumpSubgraph(const OrderedMap<FuncGraphPtr, std::shared_ptr<SubGraphIRInfo>
   }
 }
 
+std::string AddGlobalId(const std::string &filename) {
+  static size_t g_id = 0;
+  std::ostringstream s;
+  auto i = filename.rfind(".ir");
+  if (i >= filename.size()) {
+    s << filename;
+    s << "_" << std::setfill('0') << std::setw(4) << g_id;
+  } else {
+    s << filename.substr(0, i);
+    s << "_" << std::setfill('0') << std::setw(4) << g_id;
+    if (i + 1 < filename.size()) {
+      s << filename.substr(i);
+    }
+  }
+  ++g_id;
+  return s.str();
+}
+
 #ifdef ENABLE_DUMP_IR
 void DumpIR(const std::string &filename, const FuncGraphPtr &graph, bool dump_full_name) {
   if (graph == nullptr) {
     return;
   }
-  if (filename.size() > PATH_MAX) {
-    MS_LOG(ERROR) << "File path " << filename << " is too long.";
+  auto real_filename = pipeline::GetSaveGraphsPathName(AddGlobalId(filename));
+  if (real_filename.size() > PATH_MAX) {
+    MS_LOG(ERROR) << "File path " << real_filename << " is too long.";
     return;
   }
   char real_path[PATH_MAX] = {0};
@@ -463,8 +494,8 @@ void DumpIR(const std::string &filename, const FuncGraphPtr &graph, bool dump_fu
     MS_LOG(DEBUG) << "dir " << filename << " does not exit.";
   }
 #else
-  if (nullptr == realpath(filename.c_str(), real_path)) {
-    MS_LOG(DEBUG) << "Dir " << filename << " does not exit.";
+  if (nullptr == realpath(real_filename.c_str(), real_path)) {
+    MS_LOG(DEBUG) << "Dir " << real_filename << " does not exit.";
   }
 #endif
 

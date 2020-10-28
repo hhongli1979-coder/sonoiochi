@@ -17,7 +17,6 @@
 
 import numbers
 from ..._checkparam import Validator as validator
-from ..._checkparam import Rel
 from ...common.dtype import tensor, dtype_to_pytype
 from ..primitive import prim_attr_register, PrimitiveWithInfer
 
@@ -28,10 +27,10 @@ class ScalarCast(PrimitiveWithInfer):
 
     Inputs:
         - **input_x** (scalar) - The input scalar. Only constant value is allowed.
-        - **input_y** (mindspore.dtype) - The type should cast to be. Only constant value is allowed.
+        - **input_y** (mindspore.dtype) - The type to be cast. Only constant value is allowed.
 
     Outputs:
-        Scalar. The type is same as the python type corresponding to `input_y`.
+        Scalar. The type is the same as the python type corresponding to `input_y`.
 
     Examples:
         >>> scalar_cast = P.ScalarCast()
@@ -43,7 +42,7 @@ class ScalarCast(PrimitiveWithInfer):
         pass
 
     def __infer__(self, x, t):
-        validator.check_integer('x shape', len(x['shape']), 0, Rel.EQ, self.name)
+        validator.check_equal_int(len(x['shape']), 0, 'x shape', self.name)
         value, to = x['value'], t['value']
         if value is not None:
             validator.check_value_type("value", value, [numbers.Number, bool], self.name)

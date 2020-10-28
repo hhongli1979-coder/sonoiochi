@@ -19,12 +19,12 @@
 #include <mpi.h>
 #include <pybind11/operators.h>
 #include <iostream>
+#include <vector>
 #include <string>
 
 namespace mindspore {
 namespace device {
 namespace gpu {
-
 MPIInitializer &MPIInitializer::GetInstance() {
   static MPIInitializer instance;
   return instance;

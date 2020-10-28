@@ -24,6 +24,7 @@
 #include <queue>
 #include <map>
 #include <set>
+#include <stack>
 #include <unordered_set>
 #include "ir/func_graph.h"
 #include "ir/anf.h"
@@ -36,7 +37,13 @@ namespace session {
 using AnfWithOutIndex = std::pair<AnfNodePtr, size_t>;
 class KernelGraph : public FuncGraph {
  public:
-  KernelGraph() : graph_id_(0), start_label_(nullptr), end_goto_(nullptr), null_output_(false), current_epoch_(0) {
+  KernelGraph()
+      : graph_id_(0),
+        start_label_(nullptr),
+        end_goto_(nullptr),
+        null_output_(false),
+        current_epoch_(0),
+        is_dynamic_shape_(false) {
     inputs_ = std::make_shared<std::vector<AnfNodePtr>>();
     execution_order_ = {};
     executable_ = true;
@@ -90,8 +97,6 @@ class KernelGraph : public FuncGraph {
   void AddRefCorrespondPairs(const AnfWithOutIndex &final_pair, const AnfWithOutIndex &origin_pair);
   // get map
   std::map<AnfWithOutIndex, AnfWithOutIndex> GetRefMap() const { return ref_out_in_map_; }
-  // checkout whether loop exist in graph
-  void CheckLoop();
   // check whether graph is executable
   bool executable() const { return executable_; }
   // set executable of graph
@@ -114,8 +119,8 @@ class KernelGraph : public FuncGraph {
   // calculate the leaf graph order of root graph
   std::vector<std::shared_ptr<KernelGraph>> GetLeafGraphOrder();
   // the child graph of current graph
-  const std::vector<std::shared_ptr<KernelGraph>> &child_graph_order() const { return child_graph_order_; }
-  void set_child_graph_order(const std::vector<std::shared_ptr<KernelGraph>> &order) { child_graph_order_ = order; }
+  const std::vector<std::weak_ptr<KernelGraph>> &child_graph_order() const { return child_graph_order_; }
+  void set_child_graph_order(const std::vector<std::weak_ptr<KernelGraph>> &order) { child_graph_order_ = order; }
   // checkout whether current graph is leaf graph
   bool IsLeafGraph() const;
 
@@ -126,11 +131,12 @@ class KernelGraph : public FuncGraph {
   // get input_tensors pointer of control parameter
   std::shared_ptr<std::vector<tensor::TensorPtr>> input_ctrl_tensors() const { return input_ctrl_tensors_; }
   // get parent kernel graph
-  std::shared_ptr<KernelGraph> parent_graph() const { return parent_graph_; }
+  std::weak_ptr<KernelGraph> parent_graph() const { return parent_graph_; }
   // set parent kernel graph
-  void set_parent_graph(const std::shared_ptr<KernelGraph> &parent_graph) { parent_graph_ = parent_graph; }
+  void set_parent_graph(const std::weak_ptr<KernelGraph> &parent_graph) { parent_graph_ = parent_graph; }
   // find anf node in graph
   std::vector<CNodePtr> FindNodeByPrimitive(const PrimitivePtr &primitive) const;
+  std::vector<CNodePtr> FindNodeByPrimitive(const std::vector<PrimitivePtr> &primitive_list) const;
   // used to dump ir
   std::string ToString() const override;
 
@@ -162,6 +168,28 @@ class KernelGraph : public FuncGraph {
     child_graph_result_ = child_graph_result;
   }
 
+  void InsertTupleParameterToMakeTupleMap(const AnfNodePtr &param, const AnfNodePtr &make_tuple) {
+    if (tuple_parameter_to_make_tuple_map_.find(param) != tuple_parameter_to_make_tuple_map_.end()) {
+      return;
+    }
+    tuple_parameter_to_make_tuple_map_[param] = make_tuple;
+  }
+  AnfNodePtr FindTupleParameterToMakeTupleMap(const AnfNodePtr &param) {
+    if (tuple_parameter_to_make_tuple_map_.find(param) != tuple_parameter_to_make_tuple_map_.end()) {
+      return tuple_parameter_to_make_tuple_map_[param];
+    } else {
+      return nullptr;
+    }
+  }
+  void RemoveNodeFromGraph(const AnfNodePtr &node);
+
+  void UpdateGraphDynamicAttr();
+  bool is_dynamic_shape() const { return is_dynamic_shape_; }
+  void SetOptimizerFlag();
+  void SetInputNodes();
+  const std::vector<AnfNodePtr> &input_nodes() const { return input_nodes_; }
+  bool has_optimizer() const { return has_optimizer_; }
+
  private:
   // remove value node form graph
   bool RemoveValueNodeFromGraph(const ValueNodePtr &value_node);
@@ -173,6 +201,8 @@ class KernelGraph : public FuncGraph {
   void UpdateNodeEdgeList(std::queue<AnfNodePtr> *seed_nodes);
   // add node depend edge by data edge or control depend
   void AddDependEdge(const AnfNodePtr &node, const AnfNodePtr &input, size_t depend_edge_num);
+  void UpdateNodeInputOutputEdges(const std::vector<AnfNodePtr> &real_prior_nodes,
+                                  const std::vector<AnfNodePtr> &real_depend_nodes);
   // handle control depend
   std::vector<AnfNodePtr> GetOutputNodes(const AnfNodePtr &node);
   bool HandleControlDependNode(const AnfNodePtr &node, std::queue<AnfNodePtr> *que,
@@ -182,6 +212,11 @@ class KernelGraph : public FuncGraph {
   AnfNodePtr TransParameterTuple(const AbstractBasePtr &abstract);
   AnfNodePtr TransCNodeTuple(const CNodePtr &node);
   AnfNodePtr CreatTupleGetItemNode(const AnfNodePtr &node, size_t output_idx);
+  std::vector<CNodePtr> SortStartLabelAndEndGoto();
+  // checkout whether loop exist in graph
+  void CheckLoop();
+  uint32_t GetLoopNum(std::map<AnfNodePtr, size_t> none_zero_nodes);
+  void GetLoopNodesByDFS(AnfNodePtr node, uint32_t *loop_num);
 
   std::shared_ptr<std::vector<AnfNodePtr>> inputs_;
   std::vector<AnfNodePtr> child_graph_result_;
@@ -203,28 +238,35 @@ class KernelGraph : public FuncGraph {
   std::unordered_map<AnfNodePtr, std::vector<std::pair<AnfNodePtr, size_t>>> node_output_edges_;
   std::map<std::string, std::pair<AnfNodePtr, int>> summary_nodes_;
   // graph needn't execute
-  bool executable_;
+  bool executable_{false};
   // exist summary node in graph
-  bool summary_node_exist_;
+  bool summary_node_exist_{false};
   // valid inputs
   std::vector<bool> valid_inputs_;
 
-  // child graph execute order in root graph
-  std::vector<std::shared_ptr<KernelGraph>> child_graph_order_;
+  // child graph execute order in parent graph
+  std::vector<std::weak_ptr<KernelGraph>> child_graph_order_;
 
   // input_tensors of control parameter
   std::shared_ptr<std::vector<tensor::TensorPtr>> input_ctrl_tensors_;
 
   // parameter graph
-  std::shared_ptr<KernelGraph> parent_graph_;
+  std::weak_ptr<KernelGraph> parent_graph_;
 
   CNodePtr start_label_;
   CNodePtr end_goto_;
-  bool null_output_;
+  bool null_output_{false};
   std::unordered_map<AnfNodePtr, AnfNodePtr> front_to_internal_outputs_map_;
   std::unordered_map<AnfNodePtr, std::unordered_map<int, std::pair<AnfNodePtr, bool>>> internal_outputs_to_front_map_;
   std::unordered_map<AnfNodePtr, std::unordered_map<int, tensor::TensorPtr>> internal_outputs_tensor_map_;
   uint32_t current_epoch_;
+  std::unordered_map<AnfNodePtr, AnfNodePtr> tuple_parameter_to_make_tuple_map_;
+  std::set<AnfNodePtr> visited_nodes_;
+  std::map<AnfNodePtr, AnfNodePtr> edge_to_;
+  std::stack<AnfNodePtr> loop_nodes_;
+  std::vector<AnfNodePtr> input_nodes_;
+  bool has_optimizer_{false};
+  bool is_dynamic_shape_{false};
 };
 }  // namespace session
 using KernelGraphPtr = std::shared_ptr<session::KernelGraph>;

@@ -21,6 +21,7 @@ from mindspore.common.tensor import Tensor
 from .grad_base import bprop_getters
 from .. import functional as F
 from .. import operations as P
+from ...common import dtype as mstype
 from ..composite.multitype_ops.zeros_like_impl import zeros_like
 from ..operations import _grad_ops as G
 from ..operations import _inner_ops as inner
@@ -30,7 +31,7 @@ from ... import context
 @bprop_getters.register(P.BiasAdd)
 def get_bprop_bias_add(self):
     """Grad definition for `BiasAdd` operation."""
-    bias_grad = SG.BiasAddGrad()
+    bias_grad = SG.BiasAddGrad(self.data_format)
 
     def bprop(x, w, out, dout):
         return dout, bias_grad(dout)
@@ -43,11 +44,11 @@ def get_bprop_conv2d(self):
     """Grad definition for `Conv2D` operation."""
     input_grad = P.Conv2DBackpropInput(
         self.out_channel, self.kernel_size, self.pad_mode, self.pad, self.pad_list, mode=self.mode,
-        dilation=self.dilation, stride=self.stride, group=self.group
+        dilation=self.dilation, stride=self.stride, group=self.group, data_format=self.format
     )
     filter_grad = G.Conv2DBackpropFilter(
         self.out_channel, self.kernel_size, self.pad_mode, self.pad, self.pad_list, mode=self.mode,
-        dilation=self.dilation, stride=self.stride, group=self.group
+        dilation=self.dilation, stride=self.stride, group=self.group, data_format=self.format
     )
     get_shape = P.Shape()
 
@@ -75,11 +76,43 @@ def get_bprop_extract_image_patches(self):
     fill = P.Fill()
     slice_op = P.Slice()
     transpose = P.Transpose()
+    cast = P.Cast()
     matmul = P.MatMul()
 
     _, ksizes_row, ksizes_col, _ = self.ksizes
 
     def bprop(x, out, dout):
+        x_shape = get_shape(x)
+        x_batch, x_depth, x_row, x_col = x_shape
+        x_indices_num = x_row * x_col + 1
+        x_idx = cast(F.tuple_to_array(range(1, x_indices_num)), mstype.float32)
+        x_idx = reshape(x_idx, (1, 1, x_row, x_col))
+        x_idx_patch = cast(extract_image_patches(x_idx), mstype.int32)
+        x_idx_patch = transpose(x_idx_patch, (0, 2, 3, 1))
+
+        out_shape = get_shape(out)
+        _, _, out_row, out_col = out_shape
+        out_indices_num = out_row * out_col * ksizes_row * ksizes_col
+        out_idx = F.tuple_to_array(range(out_indices_num))
+        out_idx = reshape(out_idx, (1, out_row, out_col, ksizes_row * ksizes_col))
+
+        idx_tensor = concat((expand_dims(x_idx_patch, -1), expand_dims(out_idx, -1)))
+        idx_tensor = reshape(idx_tensor, (-1, 2))
+        sp_shape = (x_indices_num, out_indices_num)
+        sp_tensor = scatter_nd(idx_tensor, fill(dtype(dout), (out_indices_num,), 1), sp_shape)
+        sp_tensor = slice_op(sp_tensor, (1, 0), (x_indices_num - 1, out_indices_num))
+
+        grad = transpose(dout, (0, 2, 3, 1))
+        grad = reshape(grad, (x_batch, out_row, out_col, ksizes_row, ksizes_col, x_depth))
+        grad = transpose(grad, (1, 2, 3, 4, 0, 5))
+        grad = reshape(grad, (-1, x_batch * x_depth))
+
+        jac = matmul(sp_tensor, grad)
+        dx = reshape(jac, (x_row, x_col, x_batch, x_depth))
+        dx = transpose(dx, (2, 3, 0, 1))
+        return (dx,)
+
+    def bprop_ge(x, out, dout):
         x_shape = get_shape(x)
         x_batch, x_row, x_col, x_depth = x_shape
         x_indices_num = x_row * x_col + 1
@@ -108,6 +141,9 @@ def get_bprop_extract_image_patches(self):
         dx = transpose(dx, (2, 0, 1, 3))
 
         return (dx,)
+
+    if context.get_context("enable_ge"):
+        return bprop_ge
 
     return bprop
 
@@ -188,7 +224,8 @@ def get_bprop_max_pool_grad(self):
     maxpool_grad = G.MaxPoolGrad(
         ksize=self.ksize,
         strides=self.strides,
-        padding=self.padding)
+        padding=self.padding,
+        data_format=self.format)
 
     def bprop(x, out, dout):
         dx = maxpool_grad(x, out, dout)
@@ -232,6 +269,8 @@ def _get_mean_matrix(x_shape, ksize, stride, padding, x_dtype):
 
     n_input, c_input, h_input, w_input = x_shape
     h_ksize, w_ksize = ksize[2], ksize[3]
+    if h_ksize == h_input and w_ksize == w_input and padding == "VALID":
+        return None
     h_stride, w_stride = stride[2], stride[3]
     n_output = n_input
     c_output = c_input
@@ -268,7 +307,11 @@ def _get_mean_matrix(x_shape, ksize, stride, padding, x_dtype):
 
 
 @constexpr
-def _get_kernel_matrix(kernel_matrix_shape, x_dtype):
+def _get_kernel_matrix(x_shape_nchw, kernel_matrix_shape, padding, x_dtype):
+    if x_shape_nchw[2] == kernel_matrix_shape[2] \
+        and x_shape_nchw[3] == kernel_matrix_shape[3] \
+        and padding == 'VALID':
+        return None
     kernel_matrix = np.ones(kernel_matrix_shape)
     return Tensor(kernel_matrix, x_dtype)
 
@@ -282,7 +325,8 @@ def get_bprop_avg_pool_grad(self):
         avgpool_grad_gpu = G.AvgPoolGradGpu(
                         ksize=self.ksize,
                         strides=self.strides,
-                        padding=self.padding)
+                        padding=self.padding,
+                        data_format=self.format)
 
         def bprop_gpu(x, out, dout):
             dx = avgpool_grad_gpu(x, out, dout)
@@ -319,7 +363,7 @@ def get_bprop_avg_pool_grad(self):
                                    k_size_nchw[2],
                                    k_size_nchw[3])
             mean_matrix = _get_mean_matrix(x_shape_nchw, k_size_nchw, stride_nchw, padding, x_dtype)
-            kernel_matrix = _get_kernel_matrix(kernel_matrix_shape, x_dtype)
+            kernel_matrix = _get_kernel_matrix(x_shape_nchw, kernel_matrix_shape, padding, x_dtype)
             dx = avgpool_grad_vm(x_shape_nchw, dout, mean_matrix, kernel_matrix)
             return (dx,)
 
@@ -529,6 +573,24 @@ def get_bprop_fused_batch_norm(self):
     return bprop
 
 
+@bprop_getters.register(P.FusedBatchNormEx)
+def get_bprop_fused_batch_norm_ex(self):
+    """Grad definition for `FusedBatchNormEx` operation."""
+    input_grad = G.FusedBatchNormGradEx(self.epsilon, self.momentum, self.format)
+
+    def bprop(x, scale, b, mean, variance, out, dout):
+        saved_mean = out[3]
+        saved_variance = out[4]
+        reserve = out[5]
+        out = input_grad(dout[0], x, scale, saved_mean, saved_variance, reserve)
+        dx = out[0]
+        dscale = out[1]
+        dbias = out[2]
+        return dx, dscale, dbias, zeros_like(mean), zeros_like(variance)
+
+    return bprop
+
+
 @bprop_getters.register(P.BatchNorm)
 def get_bprop_batch_norm(self):
     """Grad definition for `BatchNorm` operation."""
@@ -654,16 +716,13 @@ def get_bprop_top_kv2(self):
 
     def bprop(input_x, k, out, dout):
 
-        # (n1, n2, ...., n_p), in_lastdim = n_p
         in_shape = shape_op(input_x)
         in_lastdim = in_shape[-1]
 
-        # (n_1, ... n_(p-1), k), ind_lastdim = k
         indices = out[1]
         ind_shape = shape_op(indices)
         ind_lastdim = ind_shape[-1]
 
-        # (n_1*n_2..*n_(p-1), k),  outerdim = n_1*n_2..*n_(p-1)
         ind_2d = reshape_op(indices, (-1, ind_lastdim))
         outerdim = shape_op(ind_2d)[0]
 
@@ -689,7 +748,7 @@ def get_bprop_top_kv2(self):
 @bprop_getters.register(P.SmoothL1Loss)
 def get_bprop_smooth_l1_loss(self):
     """Grad definition for `SmoothL1Loss` operation."""
-    grad = G.SmoothL1LossGrad(self.sigma)
+    grad = G.SmoothL1LossGrad(self.beta)
 
     def bprop(prediction, target, out, dout):
         dx = grad(prediction, target, dout)
@@ -781,6 +840,22 @@ def get_bprop_lstm(self):
     return bprop
 
 
+@bprop_getters.register(P.DynamicRNN)
+def get_bprop_dynamic_rnn(self):
+    """Grad definition for `DynamicRNN` operation."""
+    dynamic_rnn_grad = G.DynamicRNNGrad(forget_bias=self.forget_bias)
+
+    def bprop(x, w, b, seq_length, init_h, init_c, out, dout):
+        dy, dh, dc, _, _, _, _, _, = dout
+        dh = dh[-1]
+        dc = dc[-1]
+        y, h, c, i, j, f, o, tanhct = out
+        dw, db, dx, dh_prev, dc_prev = dynamic_rnn_grad(x, w, b, y, init_h[0], init_c[0], h,
+                                                        c, dy, dh, dc, i, j, f, o, tanhct)
+        return dx, dw, db, (0), dh_prev, dc_prev
+    return bprop
+
+
 @bprop_getters.register(P.SigmoidCrossEntropyWithLogits)
 def get_bprop_sigmoid_crossentropy_with_logits(self):
     """Grad definition for `SigmoidCrossEntropyWithLogits` operation."""
@@ -849,11 +924,11 @@ def get_bprop_conv2d_backprop_input(self):
     """Grad definition for `Conv2DBackpropInput` operation."""
     filter_grad = G.Conv2DBackpropFilter(
         self.out_channel, self.kernel_size, self.pad_mode, self.pad, self.pad_list, mode=self.mode,
-        dilation=self.dilation, stride=self.stride, group=self.group
+        dilation=self.dilation, stride=self.stride, group=self.group, data_format=self.format
     )
     input_grad = P.Conv2D(
         self.out_channel, self.kernel_size, pad_mode=self.pad_mode.lower(), pad=self.pad,
-        dilation=self.dilation, stride=self.stride, group=self.group
+        dilation=self.dilation, stride=self.stride, group=self.group, data_format=self.format
     )
 
     def bprop(x, w, f_sizes, out, dout):
@@ -890,7 +965,7 @@ def get_bprop_kl_div_loss(self):
 @bprop_getters.register(P.Dropout)
 def get_bprop_dropout(self):
     """Grad definition for `Dropout` operation."""
-    grad = P.DropoutGrad(self.keep_prob)
+    grad = G.DropoutGrad(self.keep_prob)
 
     def bprop(x, out, dout):
         _, mask = out
@@ -910,19 +985,6 @@ def get_bprop_ctc_loss(self):
         grad_loss = out[1]
         grad = grad_loss * expand(dout[0], -1)
         return grad, zeros_like(labels_indices), zeros_like(labels_values), zeros_like(sequence_length)
-
-    return bprop
-
-
-@bprop_getters.register(P.CTCLossV2)
-def get_bprop_ctc_loss_v2(self):
-    """Grad definition for `CTCLossV2` operation"""
-    expand = P.ExpandDims()
-
-    def bprop(inputs, labels, input_lengths, labels_lengths, out, dout):
-        grad_loss = out[1]
-        grad = grad_loss * expand(dout[0], -1)
-        return grad, zeros_like(labels), zeros_like(input_lengths), zeros_like(labels_lengths)
 
     return bprop
 

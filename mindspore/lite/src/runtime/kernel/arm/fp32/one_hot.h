@@ -18,19 +18,19 @@
 
 #include <vector>
 #include "src/lite_kernel.h"
-#include "ir/anf.h"
 
 namespace mindspore::kernel {
 class OneHotCPUKernel : public LiteKernel {
  public:
-  OneHotCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                  const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx)
-      : LiteKernel(parameter, inputs, outputs), context_(ctx) {}
+  OneHotCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                  const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx,
+                  const mindspore::lite::PrimitiveC *primitive)
+      : LiteKernel(parameter, inputs, outputs, ctx, primitive) {}
 
   ~OneHotCPUKernel() override = default;
 
   int Init() override;
-  int ReSize() override { return 0; };
+  int ReSize() override;
   int Run() override;
   int OneHotImpl(int task_id);
 
@@ -38,7 +38,6 @@ class OneHotCPUKernel : public LiteKernel {
   int GetParams();
 
  private:
-  const lite::Context *context_;
   int thread_num_;
   int axis_;
   int outer_size_;

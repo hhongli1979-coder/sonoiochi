@@ -23,25 +23,18 @@
 namespace mindspore::kernel {
 class ArgMinMaxBaseCPUKernel : public LiteKernel {
  public:
-  ArgMinMaxBaseCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                         const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx)
-      : LiteKernel(parameter, inputs, outputs), context_(ctx), data_from_allocator_(false) {
-    opParameter->thread_num_ = ctx->thread_num_;
-  }
+  ArgMinMaxBaseCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                         const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx,
+                         const mindspore::lite::PrimitiveC *primitive)
+      : LiteKernel(parameter, inputs, outputs, ctx, primitive) {}
 
-  virtual ~ArgMinMaxBaseCPUKernel() { FreeTmpMemory(); }
+  virtual ~ArgMinMaxBaseCPUKernel() = default;
 
   int Init() override;
-
-  int ReSize() override { return 0; }
-
+  int ReSize() override;
   int Run() override;
 
-  void FreeTmpMemory();
-
  private:
-  const lite::Context *context_;
-  bool data_from_allocator_;
 };
 }  // namespace mindspore::kernel
 

@@ -17,12 +17,10 @@
 
 #include <memory>
 #include <vector>
-#include <string>
 
 #include "backend/session/anf_runtime_algorithm.h"
 #include "runtime/device/kernel_info.h"
 #include "ir/primitive.h"
-#include "utils/ms_utils.h"
 #include "utils/utils.h"
 
 namespace mindspore {
@@ -88,6 +86,9 @@ const AnfNodePtr LayerNormGradSplit::Process(const FuncGraphPtr &graph, const An
                                              const EquivPtr &) const {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(node);
+  if (AnfAlgo::IsDynamicShape(node)) {
+    return nullptr;
+  }
   auto cnode = node->cast<CNodePtr>();
   if (cnode->inputs().size() != kLayerNormGradInputNum) {
     return nullptr;

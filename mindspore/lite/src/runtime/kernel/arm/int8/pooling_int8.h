@@ -19,18 +19,19 @@
 
 #include <vector>
 #include "src/lite_kernel.h"
-#include "ir/anf.h"
+
 #include "include/context.h"
 #include "src/runtime/kernel/arm/base/pooling_base.h"
 
-using mindspore::lite::Context;
+using mindspore::lite::InnerContext;
 
 namespace mindspore::kernel {
 class PoolingInt8CPUKernel : public PoolingBaseCPUKernel {
  public:
-  PoolingInt8CPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                       const std::vector<lite::tensor::Tensor *> &outputs, const Context *ctx)
-      : PoolingBaseCPUKernel(parameter, inputs, outputs, ctx) {}
+  PoolingInt8CPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                       const std::vector<lite::Tensor *> &outputs, const InnerContext *ctx,
+                       const mindspore::lite::PrimitiveC *primitive)
+      : PoolingBaseCPUKernel(parameter, inputs, outputs, ctx, primitive) {}
   ~PoolingInt8CPUKernel() { FreeQuantParam(); }
 
   int Init() override;

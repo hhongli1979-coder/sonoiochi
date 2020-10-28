@@ -28,11 +28,9 @@ using mindspore::MsLogLevel::INFO;
 namespace mindspore {
 namespace mindrecord {
 ShardWriter::ShardWriter()
-    : shard_count_(1),
-      header_size_(kDefaultHeaderSize),
-      page_size_(kDefaultPageSize),
-      row_count_(0),
-      schema_count_(1) {}
+    : shard_count_(1), header_size_(kDefaultHeaderSize), page_size_(kDefaultPageSize), row_count_(0), schema_count_(1) {
+  compression_size_ = 0;
+}
 
 ShardWriter::~ShardWriter() {
   for (int i = static_cast<int>(file_streams_.size()) - 1; i >= 0; i--) {
@@ -92,14 +90,14 @@ MSRStatus ShardWriter::OpenDataFiles(bool append) {
       // open the mindrecord file to write
       fs->open(common::SafeCStr(file), std::ios::out | std::ios::in | std::ios::binary | std::ios::trunc);
       if (!fs->good()) {
-        MS_LOG(ERROR) << "MindRecord file could not opened.";
+        MS_LOG(ERROR) << "MindRecord file could not opened: " << file;
         return FAILED;
       }
     } else {
       // open the mindrecord file to append
       fs->open(common::SafeCStr(file), std::ios::out | std::ios::in | std::ios::binary);
       if (!fs->good()) {
-        MS_LOG(ERROR) << "MindRecord file could not opened for append.";
+        MS_LOG(ERROR) << "MindRecord file could not opened for append: " << file;
         return FAILED;
       }
     }
@@ -142,11 +140,11 @@ MSRStatus ShardWriter::InitLockFile() {
 MSRStatus ShardWriter::Open(const std::vector<std::string> &paths, bool append) {
   shard_count_ = paths.size();
   if (shard_count_ > kMaxShardCount || shard_count_ == 0) {
-    MS_LOG(ERROR) << "The Shard Count greater than max value or equal to 0.";
+    MS_LOG(ERROR) << "The Shard Count greater than max value(1000) or equal to 0, but got " << shard_count_;
     return FAILED;
   }
   if (schema_count_ > kMaxSchemaCount) {
-    MS_LOG(ERROR) << "The schema Count greater than max value.";
+    MS_LOG(ERROR) << "The schema Count greater than max value(1), but got " << schema_count_;
     return FAILED;
   }
 
@@ -201,9 +199,10 @@ MSRStatus ShardWriter::OpenForAppend(const std::string &path) {
   if (ret == FAILED) {
     return FAILED;
   }
+  compression_size_ = shard_header_->GetCompressionSize();
   ret = Open(real_addresses, true);
   if (ret == FAILED) {
-    MS_LOG(ERROR) << "Open file failed";
+    MS_LOG(ERROR) << "Invalid file, failed to open file: " << real_addresses;
     return FAILED;
   }
   shard_column_ = std::make_shared<ShardColumn>(shard_header_);
@@ -565,14 +564,14 @@ int ShardWriter::LockWriter(bool parallel_writer) {
     std::shared_ptr<std::fstream> fs = std::make_shared<std::fstream>();
     fs->open(common::SafeCStr(file), std::ios::in | std::ios::out | std::ios::binary);
     if (fs->fail()) {
-      MS_LOG(ERROR) << "File could not opened";
+      MS_LOG(ERROR) << "Invalid file, failed to open file: " << file;
       return -1;
     }
     file_streams_.push_back(fs);
   }
 
   if (shard_header_->FileToPages(pages_file_) == FAILED) {
-    MS_LOG(ERROR) << "Read pages from file failed";
+    MS_LOG(ERROR) << "Invalid data, failed to read pages from file.";
     return -1;
   }
   return fd;
@@ -614,7 +613,9 @@ MSRStatus ShardWriter::WriteRawDataPreCheck(std::map<uint64_t, std::vector<json>
   // compress blob
   if (shard_column_->CheckCompressBlob()) {
     for (auto &blob : blob_data) {
-      blob = shard_column_->CompressBlob(blob);
+      int64_t compression_bytes = 0;
+      blob = shard_column_->CompressBlob(blob, &compression_bytes);
+      compression_size_ += compression_bytes;
     }
   }
 
@@ -1177,6 +1178,11 @@ MSRStatus ShardWriter::WriteShardHeader() {
     MS_LOG(ERROR) << "Shard header is null";
     return FAILED;
   }
+
+  int64_t compression_temp = compression_size_;
+  uint64_t compression_size = compression_temp > 0 ? compression_temp : 0;
+  shard_header_->SetCompressionSize(compression_size);
+
   auto shard_header = shard_header_->SerializeHeader();
   // Write header data to multi files
   if (shard_count_ > static_cast<int>(file_streams_.size()) || shard_count_ > static_cast<int>(shard_header.size())) {

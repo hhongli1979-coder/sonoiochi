@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2019-2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,14 +14,42 @@
  * limitations under the License.
  */
 
-#include "src/ops/ops.h"
-#include "include/errorcode.h"
-#include "utils/log_adapter.h"
-#include "src/ir/tensor.h"
+#include "src/ops/unique.h"
 
-namespace mindspore::lite {
-int Unique::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) {
-  MS_ASSERT(this->primitive != nullptr);
+#ifndef PRIMITIVE_WRITEABLE
+#include "src/ops/ops_register.h"
+#endif
+
+namespace mindspore {
+namespace lite {
+#ifdef PRIMITIVE_WRITEABLE
+int Unique::GetOutType() const { return this->primitive_->value.AsUnique()->outType; }
+
+void Unique::SetOutType(int out_type) { this->primitive_->value.AsUnique()->outType = out_type; }
+
+#else
+
+int Unique::GetOutType() const { return this->primitive_->value_as_Unique()->outType(); }
+int Unique::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) {
+  MS_ASSERT(nullptr != primitive);
+  MS_ASSERT(nullptr != fbb);
+  auto attr = primitive->value_as_Unique();
+  if (attr == nullptr) {
+    MS_LOG(ERROR) << "value_as_Unique return nullptr";
+    return RET_ERROR;
+  }
+  auto val_offset = schema::CreateUnique(*fbb, attr->outType());
+  auto prim_offset = schema::CreatePrimitive(*fbb, schema::PrimitiveType_Unique, val_offset.o);
+  fbb->Finish(prim_offset);
+  return RET_OK;
+}
+
+PrimitiveC *UniqueCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Unique>(primitive); }
+Registry UniqueRegistry(schema::PrimitiveType_Unique, UniqueCreator);
+#endif
+
+int Unique::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outputs_) {
+  MS_ASSERT(this->primitive_ != nullptr);
   if (inputs_.size() != kSingleNum || outputs_.size() != kDoubleNum) {
     MS_LOG(ERROR) << "input size: " << inputs_.size() << ", output size: " << outputs_.size();
     return RET_INPUT_TENSOR_ERROR;
@@ -32,13 +60,16 @@ int Unique::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor
   MS_ASSERT(output0 != nullptr);
   auto &output1 = outputs_.at(1);
   MS_ASSERT(output1 != nullptr);
-  output0->set_shape(input->shape());
   output0->set_data_type(input->data_type());
-  output1->set_shape(input->shape());
   output1->set_data_type(kNumberTypeInt32);
   output1->SetFormat(input->GetFormat());
   output0->SetFormat(input->GetFormat());
-
+  if (!GetInferFlag()) {
+    return RET_OK;
+  }
+  output0->set_shape(input->shape());
+  output1->set_shape(input->shape());
   return RET_OK;
 }
-}  // namespace mindspore::lite
+}  // namespace lite
+}  // namespace mindspore

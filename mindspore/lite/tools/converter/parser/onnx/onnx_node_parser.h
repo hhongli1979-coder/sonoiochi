@@ -14,30 +14,36 @@
  * limitations under the License.
  */
 
-#ifndef MS_ONNX_NODE_PARSER_H
-#define MS_ONNX_NODE_PARSER_H
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_ONNX_NODE_PARSER_H
+#define MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_ONNX_NODE_PARSER_H
 
 #include <string>
+#include <vector>
 #include "google/protobuf/message.h"
-#include "mindspore/lite/tools/converter/proto/onnx.pb.h"
-#include "tools/common/node_util.h"
-#include "mindspore/lite/schema/inner/model_generated.h"
-
-// using namespace std;
+#include "proto/onnx.pb.h"
+#include "include/errorcode.h"
+#include "src/common/log_adapter.h"
+#include "schema/inner/model_generated.h"
 
 namespace mindspore {
 namespace lite {
 class OnnxNodeParser {
  public:
   explicit OnnxNodeParser(const std::string &nodeName) : name(nodeName) {}
+
   virtual ~OnnxNodeParser() = default;
+
   virtual STATUS Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) = 0;
+
+  STATUS GetTensorDataFromOnnx(const onnx::TensorProto &onnx_tensor, std::vector<float> *value, int *type);
 
  protected:
   schema::PadMode GetOnnxPadMode(const onnx::AttributeProto &onnx_node_attr);
+
+  void Split(const std::string &src_str, std::vector<std::string> *dst_str, const std::string &chr);
+
   const std::string &name;
 };
 }  // namespace lite
 }  // namespace mindspore
-#endif  // MS_ONNX_NODE_PARSER_H
-
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_ONNX_NODE_PARSER_H

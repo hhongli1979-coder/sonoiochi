@@ -36,8 +36,15 @@ class CVOpCommon : public Common {
     kDecode,
     kChannelSwap,
     kChangeMode,
+    kRandomSolarize,
     kTemplate,
-    kCrop
+    kCrop,
+    kRandomSharpness,
+    kInvert,
+    kRandomAffine,
+    kRandomPosterize,
+    kAutoContrast,
+    kEqualize
   };
 
   CVOpCommon();

@@ -17,7 +17,8 @@
 #ifndef MINDSPORE_LITE_SRC_PASS_FUSION_CONV_BIASADD_FUSION_H_
 #define MINDSPORE_LITE_SRC_PASS_FUSION_CONV_BIASADD_FUSION_H_
 
-#include "tools/optimizer/common/optimizer.h"
+#include "backend/optimizer/common/optimizer.h"
+#include "tools/converter/converter_context.h"
 
 namespace mindspore {
 namespace opt {
@@ -31,4 +32,3 @@ class ConvBiasaddFusion : public PatternProcessPass {
 }  // namespace opt
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_PASS_FUSION_CONV_BIASADD_FUSION_H_
-

@@ -64,11 +64,8 @@ def binop_grad_common(x, y, dx, dy):
 
 def _sum_grad(x, axis, dout):
     """Grad definition for `Sum` operation."""
-    # input_shape = [2, 3] axis = [1]
     input_shape = shape_op(x)
-    # output_shape_kept_dims = [2, 1]
     output_shape_kept_dims = reduced_shape(input_shape, axis)
-    # tile_scaling = [1, 3]
     tile_scaling = tuple_div(input_shape, output_shape_kept_dims)
     grad = reshape(dout, output_shape_kept_dims)
     return tile(grad, tile_scaling)
@@ -76,9 +73,7 @@ def _sum_grad(x, axis, dout):
 
 def _min_or_max_grad(x, axis, out, dout):
     """Grad definition for `Min` and `Max` operations."""
-    # input_shape = [2, 3] axis = [1]
     input_shape = shape_op(x)
-    # output_shape_kept_dims = [2, 1]
     output_shape_kept_dims = reduced_shape(input_shape, axis)
     y = reshape(out, output_shape_kept_dims)
     grad = reshape(dout, output_shape_kept_dims)
@@ -158,6 +153,48 @@ def bprop_batchmatmul(self):
             dw = mul2(x, dout)
         return dx, dw
 
+    return bprop
+
+
+@bprop_getters.register(P.TensorDot)
+def bprop_tensordot(self):
+    """Grad definition for `TensorDot` operation."""
+    mul_op_x1 = P.MatMul(transpose_a=False, transpose_b=True)
+    mul_op_x2 = P.MatMul(transpose_a=True, transpose_b=False)
+    invert_permutation_op = P.InvertPermutation()
+    transpose_op = P.Transpose()
+    reshape_op = P.Reshape()
+
+    # pull transformation specifics from P.TensorDot class
+    x1_transpose_fwd = tuple(self.x1_transpose_fwd)
+    x2_transpose_fwd = tuple(self.x2_transpose_fwd)
+    x1_reshape_fwd = tuple(self.x1_reshape_fwd)
+    x2_reshape_fwd = tuple(self.x2_reshape_fwd)
+    dout_reshape = (self.x1_reshape_fwd[0], self.x2_reshape_fwd[1])
+
+    # precalculated in fwd pass due to easier computation
+    x1_reshape_back = tuple(self.x1_reshape_back)
+    x2_reshape_back = tuple(self.x2_reshape_back)
+
+    def bprop(x1, x2, out, dout):
+        # reshape dy values to 2D for MatMul
+        dout_reshaped = reshape_op(dout, dout_reshape)
+        # transform inputs to forward pass equivalents
+        x1_transpose = transpose_op(x1, x1_transpose_fwd)
+        x2_transpose = transpose_op(x2, x2_transpose_fwd)
+        x1_reshape = reshape_op(x1_transpose, x1_reshape_fwd)
+        x2_reshape = reshape_op(x2_transpose, x2_reshape_fwd)
+        # calculate dx values for x1 and x2
+        dx1_interim = mul_op_x1(dout_reshaped, x2_reshape)
+        dx2_interim = mul_op_x2(x1_reshape, dout_reshaped)
+        # reverse transformations on dx values for both inputs
+        dx1_reshape = reshape_op(dx1_interim, x1_reshape_back)
+        dx2_reshape = reshape_op(dx2_interim, x2_reshape_back)
+        dx1_retranspose_axes = invert_permutation_op(x1_transpose_fwd)
+        dx2_retranspose_axes = invert_permutation_op(x2_transpose_fwd)
+        dx1_transpose = transpose_op(dx1_reshape, dx1_retranspose_axes)
+        dx2_transpose = transpose_op(dx2_reshape, dx2_retranspose_axes)
+        return dx1_transpose, dx2_transpose
     return bprop
 
 
@@ -531,6 +568,7 @@ def get_bprop_pow(self):
 
     def bprop(x, power, out, dout):
         bc_dx = power * pow_op(x, power - 1.0) * dout
+        x[x < 0] = 1
         bc_dpower = out * ln(x) * dout
         return binop_grad_common(x, power, bc_dx, bc_dpower)
 

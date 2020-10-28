@@ -14,10 +14,11 @@
 # ============================================================================
 """container"""
 from collections import OrderedDict
-from abc import abstractmethod, ABCMeta
+from abc import abstractmethod
 from ..cell import Cell
 
 __all__ = ['SequentialCell', 'CellList']
+
 
 def _valid_index(cell_num, index):
     if not isinstance(index, int):
@@ -34,7 +35,7 @@ def _valid_cell(cell):
     raise TypeError('Cell {} is not subclass of Cell'.format(cell))
 
 
-class _CellListBase(metaclass=ABCMeta):
+class _CellListBase():
     """
     An interface for base the cell as list.
 
@@ -46,7 +47,6 @@ class _CellListBase(metaclass=ABCMeta):
     by iterator or subscript , it will be interpretated as a list of cells.
     """
     def __init__(self):
-        super(_CellListBase, self).__init__()
         self.__cell_as_list__ = True
 
     @abstractmethod
@@ -72,7 +72,7 @@ class SequentialCell(Cell):
         args (list, OrderedDict): List of subclass of Cell.
 
     Raises:
-        TypeError: If arg is not of type list or OrderedDict.
+        TypeError: If the type of the argument is not list or OrderedDict.
 
     Inputs:
         - **input** (Tensor) - Tensor with shape according to the first Cell in the sequence.
@@ -145,6 +145,27 @@ class SequentialCell(Cell):
         for cell in self._cells.values():
             cell.set_grad(flag)
 
+    def append(self, cell):
+        """Appends a given cell to the end of the list.
+
+        Examples:
+            >>> conv = nn.Conv2d(3, 2, 3, pad_mode='valid')
+            >>> bn = nn.BatchNorm2d(2)
+            >>> relu = nn.ReLU()
+            >>> seq = nn.SequentialCell([conv, bn])
+            >>> seq.append(relu)
+            >>> x = Tensor(np.ones([1, 3, 4, 4]), dtype=mindspore.float32)
+            >>> seq(x)
+            [[[[0.12445523 0.12445523]
+               [0.12445523 0.12445523]]
+              [[0.         0.        ]
+               [0.         0.        ]]]]
+        """
+        if _valid_cell(cell):
+            self._cells[str(len(self))] = cell
+        self.cell_list = list(self._cells.values())
+        return self
+
     def construct(self, input_data):
         for cell in self.cell_list:
             input_data = cell(input_data)
@@ -177,7 +198,8 @@ class CellList(_CellListBase, Cell):
                   (2): ReLU<> >
     """
     def __init__(self, *args):
-        super(CellList, self).__init__()
+        _CellListBase.__init__(self)
+        Cell.__init__(self)
         if len(args) == 1:
             self.extend(args[0])
 
@@ -236,7 +258,7 @@ class CellList(_CellListBase, Cell):
         Appends cells from a Python iterable to the end of the list.
 
         Raises:
-            TypeError: If the cells is not a list of subcells.
+            TypeError: If the cells are not a list of subcells.
         """
         if not isinstance(cells, list):
             raise TypeError('Cells {} should be list of subcells'.format(cells))

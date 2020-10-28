@@ -41,7 +41,6 @@ matmul_cube_fracz_left_cast_op_info = TBERegOp("CusMatMulCubeFraczLeftCast") \
     .get_op_info()
 
 
-# pylint: disable=locally-disabled,too-many-arguments,too-many-branches, too-many-statements, too-many-locals,
 def _shape_check(shape_a, shape_b, shape_bias, src_dtype, trans_a, trans_b):
     """
     Check the given input if legal
@@ -136,7 +135,7 @@ src_dtype: str
             if [i for i in shape_bias[-2:]] != [m_shape, n_shape]:
                 raise RuntimeError("non broadcast bias shape must be same as output shape")
         else:
-            raise RuntimeError("unsupport input shape now for batch bias case")
+            raise RuntimeError("Unsupported input shape now for batch bias case")
 
 
 def _get_bias(shape_bias):
@@ -239,7 +238,6 @@ def check_supported(input_x1, input_x2, bias=None, output_y={}, trans_a=False, t
     return True
 
 
-# pylint: disable=locally-disabled,too-many-arguments, too-many-locals, too-many-statements
 @op_info_register(matmul_cube_fracz_left_cast_op_info)
 def CusMatMulCubeFraczLeftCast(input_x1, input_x2, bias=None, output_y={}, trans_a=False, trans_b=False,
                                kernel_name="CusMatMulCubeFraczLeftCast"):

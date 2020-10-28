@@ -24,9 +24,9 @@ from mindspore.ops import operations as P
 class Net(Cell):
     def __init__(self, mul_weight, strategy1=None, strategy2=None, strategy3=None):
         super().__init__()
-        self.mul = P.Mul().set_strategy(strategy1)
-        self.expand_dims = P.ExpandDims().set_strategy(strategy2)
-        self.mul2 = P.Mul().set_strategy(strategy3)
+        self.mul = P.Mul().shard(strategy1)
+        self.expand_dims = P.ExpandDims().shard(strategy2)
+        self.mul2 = P.Mul().shard(strategy3)
         self.mul_weight = Parameter(mul_weight, "w1")
 
     def construct(self, x, b):
@@ -39,8 +39,8 @@ class Net(Cell):
 class Net2(Cell):
     def __init__(self, mul_weight, strategy1=None, strategy2=None):
         super().__init__()
-        self.expand_dims = P.ExpandDims().set_strategy(strategy1)
-        self.mul = P.Mul().set_strategy(strategy2)
+        self.expand_dims = P.ExpandDims().shard(strategy1)
+        self.mul = P.Mul().shard(strategy2)
         self.mul_weight = Parameter(mul_weight, "w1")
 
     def construct(self, x, b):
@@ -58,6 +58,7 @@ def compile_net(net):
     optimizer = Momentum(net.trainable_params(), learning_rate=0.1, momentum=0.9)
     train_net = TrainOneStepCell(net, optimizer)
     train_net.set_auto_parallel()
+    train_net.set_train()
     _executor.compile(train_net, _x, _b)
     context.reset_auto_parallel_context()
 

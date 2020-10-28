@@ -14,17 +14,12 @@
  * limitations under the License.
  */
 
+#include "tools/converter/legacy_optimizer/graph/unused_node_remove_pass.h"
 #include <queue>
-#include <algorithm>
-#include <cassert>
-
-#include "mindspore/lite/tools/converter/legacy_optimizer/graph/unused_node_remove_pass.h"
-#include "utils/log_adapter.h"
-#include "tools/common/converter_op_utils.h"
-#include "src/common/utils.h"
+#include "src/common/log_adapter.h"
 #include "tools/common/graph_util.h"
 #include "include/errorcode.h"
-#include "mindspore/lite/schema/inner/model_generated.h"
+#include "schema/inner/model_generated.h"
 
 namespace mindspore {
 namespace lite {
@@ -47,4 +42,3 @@ STATUS UnusedNodeRemovePass::Run(schema::MetaGraphT *graph) {
 }
 }  // namespace lite
 }  // namespace mindspore
-

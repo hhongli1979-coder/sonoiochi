@@ -14,54 +14,77 @@
  * limitations under the License.
  */
 
+#include "tools/converter/parser/tflite/tflite_split_parser.h"
 #include <vector>
 #include <memory>
-#include "tools/converter/parser/tflite/tflite_split_parser.h"
+#include <map>
 
 namespace mindspore {
 namespace lite {
-STATUS TfliteSplitParser::Parse(const std::unique_ptr<tflite::OperatorT> &tfliteOp,
-                                const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,
-                                const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
-                                const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet,
-                                schema::CNodeT *op,
-                                TensorCache *tensor_cache,
-                                bool quantizedModel) {
-  MS_LOG(INFO) << "parse TfliteSplitParser";
-  std::unique_ptr<schema::SplitT> attr(new schema::SplitT());
-  const auto &tflite_attr = tfliteOp->builtin_options.AsSplitOptions();
+STATUS TfliteSplitParser::Parse(TfliteTensorsInfo *tensors_info, const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                const std::unique_ptr<tflite::ModelT> &tflite_model,
+                                const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph, schema::CNodeT *op) {
+  MS_LOG(DEBUG) << "parse TfliteSplitParser";
+  if (op == nullptr) {
+    MS_LOG(ERROR) << "op is null";
+    return RET_NULL_PTR;
+  }
+  op->primitive = std::make_unique<schema::PrimitiveT>();
+  if (op->primitive == nullptr) {
+    MS_LOG(ERROR) << "op->primitive is null";
+    return RET_NULL_PTR;
+  }
+
+  std::unique_ptr<schema::SplitT> attr = std::make_unique<schema::SplitT>();
+  if (attr == nullptr) {
+    MS_LOG(ERROR) << "new op failed";
+    return RET_NULL_PTR;
+  }
+
+  const auto &tflite_attr = tflite_op->builtin_options.AsSplitOptions();
   if (tflite_attr == nullptr) {
     MS_LOG(ERROR) << "get op: " << op->name << " attr failed";
     return RET_NULL_PTR;
   }
+  auto num_splits = tflite_attr->num_splits;
 
-  const auto tensor_shape = tfliteTensors[tfliteOp->inputs[1]].get()->shape;
-  auto axis =
-      *(reinterpret_cast<int32_t *>(tfliteModelBuffer[tfliteTensors[tfliteOp->inputs[0]]->buffer]->data.data()));
+  const auto &shape_tensor = tflite_subgraph->tensors[tflite_op->inputs[1]];
+  if (shape_tensor == nullptr) {
+    MS_LOG(ERROR) << "shape_tensor is null";
+    return RET_NULL_PTR;
+  }
+  const auto tensor_shape = shape_tensor->shape;
+  const auto &axis_tensor = tflite_subgraph->tensors[tflite_op->inputs[0]];
+  if (axis_tensor == nullptr) {
+    MS_LOG(ERROR) << "axis_tensor is null";
+    return RET_NULL_PTR;
+  }
+  auto axis = *(reinterpret_cast<int32_t *>(tflite_model->buffers[axis_tensor->buffer]->data.data()));
   if (axis < 0) {
     axis += tensor_shape.size();
   }
-  if (axis >= tensor_shape.size()) {
-    MS_LOG(ERROR) << "axis value too large";
+  if (axis >= static_cast<int>(tensor_shape.size())) {
+    MS_LOG(ERROR) << "axis value is too large";
     return RET_ERROR;
   }
   attr->splitDim = axis;
-
-  auto num_splits = tflite_attr->num_splits;
-  if (tensor_shape[axis] % num_splits != 0) {
+  if (tensor_shape[axis] % num_splits != 0 && tensor_shape[axis] / num_splits != 0) {
     MS_LOG(ERROR) << "num_splits can't divide tensor's length at axis " << axis;
     return RET_ERROR;
   }
   attr->numberSplit = num_splits;
-
-  for (int i = 0; i < num_splits; i++) {
-    attr->sizeSplits.push_back(tensor_shape[axis] / num_splits);
+  if (tensor_shape[axis] / num_splits != 0) {
+    for (int i = 0; i < num_splits; i++) {
+      attr->sizeSplits.push_back(tensor_shape[axis] / num_splits);
+    }
   }
 
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_Split;
-    op->primitive->value.value = attr.release();
+  op->primitive->value.type = schema::PrimitiveType_Split;
+  op->primitive->value.value = attr.release();
+
+  AddOpInput(op, tensors_info, tflite_op->inputs[1], tflite_subgraph->tensors.size(), schema::Format::Format_NHWC);
+  for (size_t i = 0; i < tflite_op->outputs.size(); i++) {
+    AddOpOutput(op, tensors_info, tflite_op->outputs[i], tflite_subgraph->tensors.size(), schema::Format::Format_NHWC);
   }
   return RET_OK;
 }

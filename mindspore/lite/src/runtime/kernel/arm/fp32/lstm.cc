@@ -27,15 +27,34 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Lstm;
 
 namespace mindspore::kernel {
+void LstmCPUKernel::FreeTmpBuffer() {
+  if (gate_buffer_ != nullptr) {
+    free(gate_buffer_);
+    gate_buffer_ = nullptr;
+  }
+  if (weight_i_ptr_ != nullptr) {
+    free(weight_i_ptr_);
+    weight_i_ptr_ = nullptr;
+  }
+  if (weight_h_ptr_ != nullptr) {
+    free(weight_h_ptr_);
+    weight_h_ptr_ = nullptr;
+  }
+  if (bias_ptr_ != nullptr) {
+    free(bias_ptr_);
+    bias_ptr_ = nullptr;
+  }
+}
+
 int LstmCPUKernel::InitParam() {
-  auto input = inputs_.front();
+  auto input = in_tensors_.front();
   MS_ASSERT(input != nullptr);
   std::vector<int> in_shape = input->shape();
   lstm_parm_->seq_len_ = in_shape[0];
   lstm_parm_->batch_ = in_shape[1];
   lstm_parm_->input_size_ = in_shape[2];
 
-  auto weight_i = inputs_[1];
+  auto weight_i = in_tensors_[1];
   MS_ASSERT(weight_i != nullptr);
   std::vector<int> w_shape = weight_i->shape();
   lstm_parm_->hidden_size_ = w_shape[1] / 4;
@@ -57,23 +76,23 @@ int LstmCPUKernel::InitBuffer() {
 
 int LstmCPUKernel::InitWeightBias() {
   // copy weight_i and weight_h
-  auto weight_i = inputs_.at(1);
+  auto weight_i = in_tensors_.at(1);
   MS_ASSERT(weight_i != nullptr);
   weight_i_ptr_ = reinterpret_cast<float *>(malloc(weight_i->ElementsNum() * sizeof(float)));
   if (weight_i_ptr_ == nullptr) {
     MS_LOG(ERROR) << "LstmCPUKernel malloc weight_i_ptr_ error.";
     return RET_ERROR;
   }
-  memcpy(weight_i_ptr_, weight_i->Data(), weight_i->ElementsNum() * sizeof(float));
+  memcpy(weight_i_ptr_, weight_i->MutableData(), weight_i->ElementsNum() * sizeof(float));
 
-  auto weight_h = inputs_.at(2);
+  auto weight_h = in_tensors_.at(2);
   MS_ASSERT(weight_h != nullptr);
   weight_h_ptr_ = reinterpret_cast<float *>(malloc(weight_h->ElementsNum() * sizeof(float)));
   if (weight_h_ptr_ == nullptr) {
     MS_LOG(ERROR) << "LstmCPUKernel malloc weight_h_ error.";
     return RET_ERROR;
   }
-  memcpy(weight_h_ptr_, weight_h->Data(), weight_h->ElementsNum() * sizeof(float));
+  memcpy(weight_h_ptr_, weight_h->MutableData(), weight_h->ElementsNum() * sizeof(float));
 
   // init bias
   int bias_num = lstm_parm_->bidirectional_ ? 2 * 4 * lstm_parm_->hidden_size_ : 4 * lstm_parm_->hidden_size_;
@@ -83,8 +102,8 @@ int LstmCPUKernel::InitWeightBias() {
     return RET_ERROR;
   }
 
-  auto bias_data = reinterpret_cast<float *>(inputs_.at(3)->Data());
-  int state_bias_offset = 4 * lstm_parm_->hidden_size_;
+  auto bias_data = reinterpret_cast<float *>(in_tensors_.at(3)->MutableData());
+  const int state_bias_offset = 4 * lstm_parm_->hidden_size_;
   for (int i = 0; i < state_bias_offset; i++) {
     bias_ptr_[i] = bias_data[i] + bias_data[i + state_bias_offset];
   }
@@ -99,6 +118,14 @@ int LstmCPUKernel::InitWeightBias() {
 }
 
 int LstmCPUKernel::Init() {
+  if (!InferShapeDone()) {
+    return RET_OK;
+  }
+  return ReSize();
+}
+
+int LstmCPUKernel::ReSize() {
+  FreeTmpBuffer();
   auto ret = InitParam();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "LstmCPUKernel InitParam error.";
@@ -119,63 +146,51 @@ int LstmCPUKernel::Init() {
   return RET_OK;
 }
 
-int LstmCPUKernel::ReSize() {
-  free(gate_buffer_);
-
-  auto ret = InitParam();
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "LstmCPUKernel InitParam error.";
-    return RET_ERROR;
-  }
-
-  ret = InitBuffer();
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "LstmCPUKernel InitBuffer error.";
-    return RET_ERROR;
-  }
-  return RET_OK;
-}
-
 int LstmCPUKernel::Run() {
-  auto input = inputs_.at(kInputIndex);
+  auto input = in_tensors_.at(kInputIndex);
   MS_ASSERT(input != nullptr);
-  auto hidden_state = inputs_.at(4);
+  auto hidden_state = in_tensors_.at(4);
   MS_ASSERT(hidden_state != nullptr);
-  auto cell_state = inputs_.at(5);
+  auto cell_state = in_tensors_.at(5);
   MS_ASSERT(cell_state != nullptr);
-  auto output = outputs_.at(0);
+  auto output = out_tensors_.at(0);
   MS_ASSERT(output != nullptr);
 
-  auto input_ptr = reinterpret_cast<float *>(input->Data());
-  auto output_ptr = reinterpret_cast<float *>(output->Data());
+  auto input_ptr = reinterpret_cast<float *>(input->MutableData());
+  auto output_ptr = reinterpret_cast<float *>(output->MutableData());
 
-  auto output_hidden_state = outputs_[1];
-  memcpy(output_hidden_state->Data(), hidden_state->Data(), hidden_state->ElementsNum() * sizeof(float));
-  auto output_cell_state = outputs_[2];
-  memcpy(output_cell_state->Data(), cell_state->Data(), cell_state->ElementsNum() * sizeof(float));
+  auto output_hidden_state = out_tensors_[1];
+  memcpy(output_hidden_state->MutableData(), hidden_state->MutableData(), hidden_state->ElementsNum() * sizeof(float));
+  auto output_cell_state = out_tensors_[2];
+  memcpy(output_cell_state->MutableData(), cell_state->MutableData(), cell_state->ElementsNum() * sizeof(float));
 
   Lstm(output_ptr, input_ptr, weight_i_ptr_, weight_h_ptr_, bias_ptr_,
-       reinterpret_cast<float *>(output_hidden_state->Data()), reinterpret_cast<float *>(output_cell_state->Data()),
-       gate_buffer_, lstm_parm_);
+       reinterpret_cast<float *>(output_hidden_state->MutableData()),
+       reinterpret_cast<float *>(output_cell_state->MutableData()), gate_buffer_, lstm_parm_);
   return RET_OK;
 }
 
-kernel::LiteKernel *CpuLstmKernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                         const std::vector<lite::tensor::Tensor *> &outputs, OpParameter *opParameter,
-                                         const lite::Context *ctx, const kernel::KernelKey &desc) {
-  MS_ASSERT(opParameter != nullptr);
+kernel::LiteKernel *CpuLstmKernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                         const std::vector<lite::Tensor *> &outputs, OpParameter *parameter,
+                                         const lite::InnerContext *ctx, const kernel::KernelKey &desc,
+                                         const mindspore::lite::PrimitiveC *primitive) {
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "Input parameter is nullptr!";
+    return nullptr;
+  }
   MS_ASSERT(desc.type == schema::PrimitiveType_Lstm);
 
-  auto *kernel = new (std::nothrow) LstmCPUKernel(opParameter, inputs, outputs, ctx);
+  auto *kernel = new (std::nothrow) LstmCPUKernel(parameter, inputs, outputs, ctx, primitive);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "kernel is nullptr.";
+    free(parameter);
     return nullptr;
   }
   auto ret = kernel->Init();
   if (ret != RET_OK) {
     delete kernel;
-    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
-                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
+    MS_LOG(ERROR) << "Init kernel failed, name: " << parameter->name_
+                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(parameter->type_));
     return nullptr;
   }
   return kernel;

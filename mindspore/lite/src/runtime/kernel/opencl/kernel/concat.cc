@@ -13,200 +13,139 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
+#include "src/runtime/kernel/opencl/kernel/concat.h"
+#include <cstring>
 #include <string>
 #include <algorithm>
 #include <set>
 #include "src/kernel_registry.h"
-#include "src/runtime/opencl/opencl_runtime.h"
-#include "src/runtime/kernel/opencl/kernel/concat.h"
-#include "src/runtime/kernel/opencl/cl/fp32/concat.cl.inc"
+#include "src/runtime/kernel/opencl/utils.h"
+#include "src/runtime/kernel/opencl/cl/concat.cl.inc"
 
 using mindspore::kernel::KERNEL_ARCH::kGPU;
 using mindspore::lite::KernelRegistrar;
+using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Concat;
 
 namespace mindspore::kernel {
 
+int ConcatOpenCLKernel::RunAxis0() {
+  auto allocator_ = ocl_runtime_->GetAllocator();
+  std::vector<size_t> img_size;
+  auto dst_data = out_tensors_[0]->data_c();
+  auto dst_origin = cl::array<cl::size_type, 3U>{0, 0, 0};
+  cl::Image2D *out_image = reinterpret_cast<cl::Image2D *>(allocator_->GetImage(dst_data));
+  for (int i = 0; i < in_tensors_.size(); i++) {
+    auto src_data = in_tensors_[i]->data_c();
+    allocator_->GetImageSize(src_data, &img_size);
+    auto src_origin = cl::array<cl::size_type, 3U>{0, 0, 0};
+    auto region = cl::array<cl::size_type, 3U>{img_size[0], img_size[1], 1};
+    cl::Image2D *input_image = reinterpret_cast<cl::Image2D *>(allocator_->GetImage(src_data));
+    ocl_runtime_->GetDefaultCommandQueue()->enqueueCopyImage(*input_image, *out_image, src_origin, dst_origin, region);
+    dst_origin[1] += region[1];
+  }
+  return RET_OK;
+}
+
 int ConcatOpenCLKernel::Init() {
-  if (inputs_[0]->shape().size() != 4) {
-    MS_LOG(ERROR) << "only support dim=4";
+  if (in_tensors_[0]->shape().size() != 4) {
+    MS_LOG(ERROR) << " only support dim = 4 ";
+    return RET_ERROR;
   }
 
-  auto param = reinterpret_cast<ConcatParameter *>(this->opParameter);
-  MS_LOG(INFO) << "concat at axis=:  " << param->axis_;
-  if (param->axis_ != 0 && param->axis_ != 3) {
-    MS_LOG(ERROR) << "only support axis=0 or axis=3";
+  auto param = reinterpret_cast<ConcatParameter *>(this->op_parameter_);
+  MS_LOG(DEBUG) << " concat at axis=:  " << param->axis_;
+  if (param->axis_ < 0) {
+    param->axis_ += in_tensors_.front()->shape().size();
+  }
+  if (param->axis_ < 0 || param->axis_ > 3) {
+    MS_LOG(ERROR) << " only support axis >= 0 and axis <= 3 ";
+    return RET_ERROR;
   }
 
-  if (param->axis_ == 0) {
-    return 0;
+  std::string kernel_name = "Concat";
+  if (in_tensors_.size() == 2 || in_tensors_.size() == 3 || in_tensors_.size() == 4 || in_tensors_.size() == 6) {
+    kernel_name += std::to_string(in_tensors_.size()) + "inputaxis" + std::to_string(param->axis_);
+  } else {
+    MS_LOG(ERROR) << " input must be 2 , 3 , 4 or 6";
+    return RET_ERROR;
   }
-  if (inputs_.size() == 2) {
-    std::set<std::string> build_options;
-    std::string source = concat_source_fp32;
-    std::string program_name = "Concat";
-    std::string kernel_name = "Concat";
-    auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
-    ocl_runtime->LoadSource(program_name, source);
-    ocl_runtime->BuildKernel(kernel_, program_name, kernel_name, build_options);
-  }
-
-  if (inputs_.size() == 3) {
-    std::set<std::string> build_options;
-    std::string source = concat_source_fp32;
-    std::string program_name = "Concat3input";
-    std::string kernel_name = "Concat3input";
-    auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
-    ocl_runtime->LoadSource(program_name, source);
-    ocl_runtime->BuildKernel(kernel_, program_name, kernel_name, build_options);
-  }
-
-  return 0;
-}
-
-int ConcatOpenCLKernel::ReSize() { return 0; }
-
-int ConcatOpenCLKernel::Run_axis0() {
-  auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
-  auto allocator_ = ocl_runtime->GetAllocator();
-  cl::CommandQueue *command_queue = ocl_runtime->GetDefaultCommandQueue();
-
-  for (auto &tensor : inputs_) {
-    auto buffer = static_cast<cl::Buffer *>(allocator_->GetDeviceBuffer(tensor->Data()));
-    ocl_runtime->MapBuffer(*buffer, CL_MAP_READ, tensor->Size(), command_queue, true);
-  }
-  for (auto &tensor : outputs_) {
-    auto buffer = static_cast<cl::Buffer *>(allocator_->GetDeviceBuffer(tensor->Data()));
-    ocl_runtime->MapBuffer(*buffer, CL_MAP_WRITE, tensor->Size(), command_queue, true);
-  }
-
-  memcpy(outputs_[0]->Data(), inputs_[0]->Data(), inputs_[0]->Size());
-  memcpy(reinterpret_cast<char *>(outputs_[0]->Data()) + inputs_[0]->Size(), inputs_[1]->Data(), inputs_[1]->Size());
-
-  for (auto tensors : {&inputs_, &outputs_}) {
-    for (auto &tensor : *tensors) {
-      auto buffer = static_cast<cl::Buffer *>(allocator_->GetDeviceBuffer(tensor->Data()));
-      ocl_runtime->UnmapBuffer(*buffer, tensor->Data());
-    }
-  }
-  return 0;
-}
-int DivideRoundUp(int n, int div) {
-  int q = n / div;
-  return n % div == 0 ? q : q + 1;
-}
-
-int GetBiggestDividerWithPriority(int number, int max_divider) {
-  if (number % 8 == 0 && 8 <= max_divider) {
-    return number / 8;
-  }
-  if (number % 4 == 0 && 4 <= max_divider) {
-    return number / 4;
-  }
-  if (number % 2 == 0 && 2 <= max_divider) {
-    return number / 2;
-  }
-  for (int i = max_divider; i != 0; i--) {
-    if (number % i == 0) {
-      return i;
-    }
-  }
-  return 1;
+  kernel_name += "_NHWC4";
+  MS_LOG(DEBUG) << "kernel_name=: " << kernel_name;
+  std::set<std::string> build_options;
+  std::string source = concat_source;
+  std::string program_name = "Concat";
+  ocl_runtime_->LoadSource(program_name, source);
+  ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name, build_options);
+  MS_LOG(DEBUG) << kernel_name << " Init Done!";
+  return RET_OK;
 }
 
 void ConcatGetWorkGroup(const std::vector<size_t> &global, std::vector<size_t> *local, int max_size) {
-  int x = std::min(GetBiggestDividerWithPriority(global[0], 8), 4);
+  const int max_divider = 8;
+  const int max_x = 2, max_y = 8;
+  int x = std::min(GetMaxDivisorStrategy1(global[0], max_divider), max_x);
   int yz = max_size / x;
-  int y = std::min(std::min(GetBiggestDividerWithPriority(global[1], 8), yz), 8);
-  int z = std::min(yz / y, DivideRoundUp(global[2], 2));
+  int y = std::min(std::min(GetMaxDivisorStrategy1(global[1], max_divider), yz), max_y);
+  int z = std::min(yz / y, static_cast<int>(UP_DIV(global[2], 2)));
 
   local->clear();
   local->push_back(x);
   local->push_back(y);
   local->push_back(z);
 }
+
 int ConcatOpenCLKernel::Run() {
-  auto param = reinterpret_cast<ConcatParameter *>(this->opParameter);
+  MS_LOG(DEBUG) << this->name() << " Running! ";
+  auto param = reinterpret_cast<ConcatParameter *>(this->op_parameter_);
   if (param->axis_ == 0) {
-    return Run_axis0();
+    return RunAxis0();
   }
-
-  auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
-  std::vector<size_t> local;
-  std::vector<size_t> global;
-  if (inputs_.size() == 2) {
-    auto input0_shape = inputs_[0]->shape();
-    auto input1_shape = inputs_[1]->shape();
-    auto output_shape = outputs_[0]->shape();
-
-    cl_int4 input0_shape_ = {input0_shape[0], input0_shape[1], input0_shape[2], input0_shape[3]};
-    cl_int4 input1_shape_ = {input1_shape[0], input1_shape[1], input1_shape[2], input1_shape[3]};
-    cl_int4 output_shape_ = {output_shape[0], output_shape[1], output_shape[2], output_shape[3]};
-
-    uint32_t OH = output_shape[0] * output_shape[1];  // N*H
-    uint32_t OW = output_shape[2];
-    uint32_t OC = output_shape[3];
-    global = {OH, OW, OC};  // HWC
-    ConcatGetWorkGroup(global, &local, 384);
-    std::cout << "local size=:" << std::endl;
-    for (int i = 0; i < local.size(); i++) {
-      std::cout << local[i] << "    ";
-    }
-    std::cout << std::endl;
+  auto output_shape = out_tensors_[0]->shape();
+  cl_int4 output_shape_ = {output_shape[0], output_shape[1], output_shape[2], UP_DIV(output_shape[3], C4NUM)};
+  const std::vector<size_t> &max_global = ocl_runtime_->GetWorkItemSize();
+  std::vector<size_t> local = {1, 1, 1};
+  uint32_t OH = output_shape_.s[0] * output_shape_.s[1];
+  uint32_t OW = output_shape_.s[2];
+  uint32_t OC = output_shape_.s[3];
+  std::vector<size_t> global = {OH, OW, OC};
+  ConcatGetWorkGroup(global, &local, max_global[0]);
+  if (in_tensors_.size() == 2 || in_tensors_.size() == 3 || in_tensors_.size() == 4 || in_tensors_.size() == 6) {
     int arg_cn = 0;
-    ocl_runtime->SetKernelArg(kernel_, arg_cn++, inputs_[0]->Data());
-    ocl_runtime->SetKernelArg(kernel_, arg_cn++, inputs_[1]->Data());
-    ocl_runtime->SetKernelArg(kernel_, arg_cn++, outputs_[0]->Data());
-    ocl_runtime->SetKernelArg(kernel_, arg_cn++, input0_shape_);
-    ocl_runtime->SetKernelArg(kernel_, arg_cn++, input1_shape_);
-    ocl_runtime->SetKernelArg(kernel_, arg_cn++, output_shape_);
-    ocl_runtime->SetKernelArg(kernel_, arg_cn++, param->axis_);
-  }
-  if (inputs_.size() == 3) {
-    auto input0_shape = inputs_[0]->shape();
-    auto input1_shape = inputs_[1]->shape();
-    auto input2_shape = inputs_[2]->shape();
-    auto output_shape = outputs_[0]->shape();
-
-    cl_int4 input0_shape_ = {input0_shape[0], input0_shape[1], input0_shape[2], input0_shape[3]};
-    cl_int4 input1_shape_ = {input1_shape[0], input1_shape[1], input1_shape[2], input1_shape[3]};
-    cl_int4 input2_shape_ = {input2_shape[0], input2_shape[1], input2_shape[2], input2_shape[3]};
-    cl_int4 output_shape_ = {output_shape[0], output_shape[1], output_shape[2], output_shape[3]};
-
-    uint32_t OH = output_shape[0] * output_shape[1];  // N*H
-    uint32_t OW = output_shape[2];
-    uint32_t OC = output_shape[3];
-    global = {OH, OW, OC};  // HWC
-    ConcatGetWorkGroup(global, &local, 384);
-    std::cout << "local size=:" << std::endl;
-    for (int i = 0; i < local.size(); i++) {
-      std::cout << local[i] << "    ";
+    for (int i = 0; i < in_tensors_.size(); ++i) {
+      ocl_runtime_->SetKernelArg(kernel_, arg_cn++, in_tensors_[i]->data_c());
     }
-    std::cout << std::endl;
-    int arg_cn = 0;
-    ocl_runtime->SetKernelArg(kernel_, arg_cn++, inputs_[0]->Data());
-    ocl_runtime->SetKernelArg(kernel_, arg_cn++, inputs_[1]->Data());
-    ocl_runtime->SetKernelArg(kernel_, arg_cn++, inputs_[2]->Data());
-    ocl_runtime->SetKernelArg(kernel_, arg_cn++, outputs_[0]->Data());
-    ocl_runtime->SetKernelArg(kernel_, arg_cn++, input0_shape_);
-    ocl_runtime->SetKernelArg(kernel_, arg_cn++, input1_shape_);
-    ocl_runtime->SetKernelArg(kernel_, arg_cn++, input2_shape_);
-    ocl_runtime->SetKernelArg(kernel_, arg_cn++, output_shape_);
-    ocl_runtime->SetKernelArg(kernel_, arg_cn++, param->axis_);
+    ocl_runtime_->SetKernelArg(kernel_, arg_cn++, out_tensors_[0]->data_c());
+    for (int i = 0; i < in_tensors_.size(); ++i) {
+      cl_int4 temp = {in_tensors_[i]->shape()[0], in_tensors_[i]->shape()[1], in_tensors_[i]->shape()[2],
+                      UP_DIV(in_tensors_[i]->shape()[3], C4NUM)};
+      ocl_runtime_->SetKernelArg(kernel_, arg_cn++, temp);
+    }
+    ocl_runtime_->SetKernelArg(kernel_, arg_cn++, output_shape_);
+    ocl_runtime_->SetKernelArg(kernel_, arg_cn++, param->axis_);
+  } else {
+    MS_LOG(ERROR) << "unsupported input size :" << in_tensors_.size();
+    return RET_ERROR;
   }
-  ocl_runtime->RunKernel(kernel_, global, local, nullptr);
-
-  return 0;
+  ocl_runtime_->RunKernel(kernel_, global, local, nullptr);
+  return RET_OK;
 }
 
-kernel::LiteKernel *OpenCLConcatKernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                              const std::vector<lite::tensor::Tensor *> &outputs,
-                                              OpParameter *opParameter, const lite::Context *ctx,
-                                              const kernel::KernelKey &desc) {
-  auto *kernel = new ConcatOpenCLKernel(opParameter, inputs, outputs);
+kernel::LiteKernel *OpenCLConcatKernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                              const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
+                                              const lite::InnerContext *ctx, const kernel::KernelKey &desc,
+                                              const mindspore::lite::PrimitiveC *primitive) {
+  auto *kernel = new (std::nothrow) ConcatOpenCLKernel(opParameter, inputs, outputs);
+  if (kernel == nullptr) {
+    MS_LOG(ERROR) << " new ConcatOpenCLKernel failed ";
+    free(opParameter);
+    return nullptr;
+  }
   auto ret = kernel->Init();
-  if (0 != ret) {
-    MS_LOG(ERROR) << "Init kernel failed, name: Convolution";
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << " Init kernel failed, name: Concat ";
     delete kernel;
     return nullptr;
   }
@@ -214,4 +153,5 @@ kernel::LiteKernel *OpenCLConcatKernelCreator(const std::vector<lite::tensor::Te
 }
 
 REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_Concat, OpenCLConcatKernelCreator);
+REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_Concat, OpenCLConcatKernelCreator);
 }  // namespace mindspore::kernel

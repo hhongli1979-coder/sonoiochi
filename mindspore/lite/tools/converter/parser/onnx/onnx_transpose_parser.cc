@@ -14,15 +14,30 @@
  * limitations under the License.
  */
 
+#include "tools/converter/parser/onnx/onnx_transpose_parser.h"
 #include <memory>
-#include "mindspore/lite/tools/converter/parser/onnx/onnx_transpose_parser.h"
 
 namespace mindspore {
 namespace lite {
-STATUS OnnxTransposeParser::Parse(const onnx::GraphProto &onnx_graph,
-                                  const onnx::NodeProto &onnx_node,
+STATUS OnnxTransposeParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node,
                                   schema::CNodeT *op) {
-  unique_ptr<schema::TransposeT> attr(new schema::TransposeT());
+  MS_LOG(DEBUG) << "onnx TransposeParser";
+  if (op == nullptr) {
+    MS_LOG(ERROR) << "op is null";
+    return RET_NULL_PTR;
+  }
+  op->primitive = std::make_unique<schema::PrimitiveT>();
+  if (op->primitive == nullptr) {
+    MS_LOG(ERROR) << "op->primitive is null";
+    return RET_NULL_PTR;
+  }
+
+  std::unique_ptr<schema::TransposeT> attr = std::make_unique<schema::TransposeT>();
+  if (attr == nullptr) {
+    MS_LOG(ERROR) << "new op failed";
+    return RET_NULL_PTR;
+  }
+
   attr->conjugate = false;
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto &attribute_name = onnx_node_attr.name();
@@ -39,15 +54,12 @@ STATUS OnnxTransposeParser::Parse(const onnx::GraphProto &onnx_graph,
       }
     }
   }
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_Transpose;
-    op->primitive->value.value = attr.release();
-  }
+
+  op->primitive->value.type = schema::PrimitiveType_Transpose;
+  op->primitive->value.value = attr.release();
   return RET_OK;
 }
 
 OnnxNodeRegistrar g_onnxTransposeParser("Transpose", new OnnxTransposeParser());
 }  // namespace lite
 }  // namespace mindspore
-

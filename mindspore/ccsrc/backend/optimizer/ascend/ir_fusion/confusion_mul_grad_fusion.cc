@@ -84,6 +84,9 @@ bool QuitFusion(const FuncGraphPtr &graph, const AnfNodePtr &mul0_anf, const Anf
     MS_LOG(INFO) << "mul's second input is not addn";
     return true;
   }
+  if (AnfAlgo::IsDynamicShape(addn)) {
+    return true;
+  }
   std::vector<size_t> shape = AnfAlgo::GetOutputInferShape(addn, 0);
   if (shape.size() != 2 || !(shape[1] == 1024 || shape[1] == 768)) {
     MS_LOG(INFO) << "Addn's infer shape is not equal [x,1024] or [x,768]";
@@ -97,11 +100,11 @@ bool QuitFusion(const FuncGraphPtr &graph, const AnfNodePtr &mul0_anf, const Anf
   auto mul0 = mul0_anf->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(mul0);
 
-  if (IsDepend(graph, mul0->input(1), reduce_sum)) {
+  if (IsDepend(*graph, mul0->input(1), {reduce_sum})) {
     MS_LOG(INFO) << "mul0->input(1) depends on reduce_sum, quit fusion";
     return true;
   }
-  if (IsDepend(graph, mul1->input(1), mul0)) {
+  if (IsDepend(*graph, mul1->input(1), {mul0})) {
     MS_LOG(INFO) << "mul1->input(1) depends on mul0, quit fusion";
     return true;
   }

@@ -19,31 +19,43 @@
 #include <vector>
 #include "src/lite_kernel.h"
 
-#include "src/runtime/kernel/arm/nnacl/fp32/pad.h"
+#include "nnacl/fp32/pad.h"
 #include "src/runtime/kernel/arm/base/layout_transform.h"
 
 namespace mindspore::kernel {
 class PadCPUKernel : public LiteKernel {
  public:
-  PadCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-               const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx)
-      : LiteKernel(parameter, inputs, outputs), context_(ctx) {
+  PadCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+               const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx,
+               const mindspore::lite::PrimitiveC *primitive)
+      : LiteKernel(parameter, inputs, outputs, ctx, primitive) {
     pad_param_ = reinterpret_cast<PadParameter *>(parameter);
   }
 
   ~PadCPUKernel() {}
 
   int Init() override;
-  int ReSize() override { return 0; };
+  int ReSize() override;
   int Run() override;
-  int RunImpl(int task_id);
+  virtual int RunImpl(int task_id);
+  int RunMirrorPadImpl(int task_id);
 
  private:
-  const lite::Context *context_;
-  const PadParameter *pad_param_;
-  int in_[4] = {1, 1, 1, 1};
-  int out_[4] = {1, 1, 1, 1};
+  int HandleMirrorPad();
+  int CheckPaddings(int *paddings, int length, int *input_shape, int mode);
+  int CopyPaddingFromInput();
+  void CalculateStrides();
+  int ExtendShape(int *shape, int length, const int *ori_shape, int rank);
+  int ExtendPaddings(int *paddings, int length, const int *ori_paddings, int ori_length);
+
+ protected:
+  PadParameter *pad_param_;
+  int in_[4];
+  int out_[4];
 };
+
+int PadImpl(void *cdata, int task_id);
+int MirrorPadImpl(void *cdata, int task_id);
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_PAD_H_

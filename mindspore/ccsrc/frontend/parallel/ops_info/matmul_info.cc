@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <functional>
 #include <memory>
+#include <numeric>
 #include <string>
 #include <utility>
 #include <vector>
@@ -149,12 +150,8 @@ Status CheckRelevantDimension(const Dimensions &long_strategy, const Dimensions 
 }
 
 Status MatMul::CheckStrategy(const StrategyPtr &strategy) {
-  if (CheckStrategyValue(strategy, inputs_shape_, is_auto_parallel_) != SUCCESS) {
-    if (is_auto_parallel_) {
-      MS_LOG(DEBUG) << name_ << " : Invalid strategy.";
-    } else {
-      MS_LOG(ERROR) << name_ << " : Invalid strategy.";
-    }
+  if (CheckStrategyValue(strategy, inputs_shape_) != SUCCESS) {
+    MS_LOG(ERROR) << name_ << " : Invalid strategy.";
     return FAILED;
   }
 
@@ -165,11 +162,7 @@ Status MatMul::CheckStrategy(const StrategyPtr &strategy) {
   size_t mat_a_size = mat_a_strategy.size();
   size_t mat_b_size = mat_b_strategy.size();
   if ((mat_a_size != mat_a_dimension_) || (mat_b_size != mat_b_dimension_)) {
-    if (is_auto_parallel_) {
-      MS_LOG(DEBUG) << name_ << " : The dimensions of mat_a or mat_b's strategy is wrong.";
-    } else {
-      MS_LOG(ERROR) << name_ << " : The dimensions of mat_a or mat_b's strategy is wrong.";
-    }
+    MS_LOG(ERROR) << name_ << " : The dimensions of mat_a or mat_b's strategy is wrong.";
     return FAILED;
   }
 
@@ -212,6 +205,7 @@ Status MatMulBase::InferDevMatrixShape() {
   Dimensions mat_b_strategy = stra.at(1);
 
   SetDevMatrixShape(mat_a_strategy, mat_b_strategy, transpose_b_, &dev_matrix_shape_);
+  origin_dev_matrix_shape_ = dev_matrix_shape_;
   return SUCCESS;
 }
 
@@ -243,10 +237,11 @@ Status MatMulBase::InferMirrorOps() {
 
 Status MatMulBase::InferForwardCommunication() {
   forward_op_.clear();
-  size_t dimension = dev_matrix_shape_.size();
+  size_t dimension = origin_dev_matrix_shape_.size();
   size_t relevant_dimension_index = SECOND_FROM_END(dimension);
-  // Relevant dimension is not split and all reduce is not required
-  if (dev_matrix_shape_.at(relevant_dimension_index) == MIN_SLICE_NUM) {
+  // Relevant dimension is not split and all reduce is not required,
+  // need to use origin_dev_matrix_shape_ here, since the dev_matrix_shape_ will be changed if repeated calculation.
+  if (origin_dev_matrix_shape_.at(relevant_dimension_index) == MIN_SLICE_NUM) {
     MS_LOG(INFO) << name_ << " : Forward all reduce is not required.";
     return SUCCESS;
   }
@@ -404,11 +399,7 @@ Status MatMulBase::Init(const StrategyPtr &strategy) {
 
 Status MatMulBase::InitForCostModel(const StrategyPtr &strategy) {
   if (InitForCostModelWithAutoRepeatCalc(strategy) != SUCCESS) {
-    if (is_auto_parallel_) {
-      MS_LOG(DEBUG) << name_ << " : Init for cost model failed.";
-    } else {
-      MS_LOG(ERROR) << name_ << " : Init for cost model failed.";
-    }
+    MS_LOG(ERROR) << name_ << " : Init for cost model failed.";
     return FAILED;
   }
 
@@ -454,7 +445,6 @@ Status MatMulBase::GenerateStrategies(int32_t stage_id) {
 
   // Combining the input0_shape and input1_shape
   // E.g., combined_shape = [100, 200, 300, 400]
-  is_auto_parallel_ = true;
   size_t input1_shape_size = input1_shape.size(), input0_shape_size = input0_shape.size();
   Dimensions combined_partitions;
   Shape combined_shape;
@@ -610,13 +600,18 @@ Status MatMulBase::CheckForTensorSliceValid() const {
   return SUCCESS;
 }
 
+std::shared_ptr<Strategys> BatchMatMulInfo::GenerateBatchStrategies() {
+  CheckGlobalDeviceManager();
+  size_t dev_num = g_device_manager->GetDeviceListByStageId(0).size();
+  Dimensions batch_strategy(inputs_shape_[1].size() - 1, 1);
+  batch_strategy.insert(batch_strategy.begin(), SizeToLong(dev_num));
+  Strategys strategy_v = {batch_strategy, batch_strategy};
+  return std::make_shared<Strategys>(strategy_v);
+}
+
 Status MatMulBase::SetCostUnderStrategy(const mindspore::parallel::StrategyPtr &strategy) {
   if (InitForCostModel(strategy) == FAILED) {
-    if (is_auto_parallel_) {
-      MS_LOG(DEBUG) << name_ << " : Initialization under the strategy failed.";
-    } else {
-      MS_LOG(ERROR) << name_ << " : Initialization under the strategy failed.";
-    }
+    MS_LOG(ERROR) << name_ << " : Initialization under the strategy failed.";
     return FAILED;
   }
   PrintStrategy(strategy);

@@ -19,30 +19,35 @@
 
 #include <vector>
 #include "src/lite_kernel.h"
+#include "nnacl/fp32/scale.h"
 
 namespace mindspore::kernel {
 
 class ScaleCPUKernel : public LiteKernel {
  public:
-  explicit ScaleCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                          const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx)
-      : LiteKernel(parameter, inputs, outputs) {
-    opParameter->thread_num_ = ctx->thread_num_;
+  ScaleCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                 const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx,
+                 const mindspore::lite::PrimitiveC *primitive)
+      : LiteKernel(parameter, inputs, outputs, ctx, primitive) {
+    scale_param_ = reinterpret_cast<ScaleParameter *>(op_parameter_);
   }
-  ~ScaleCPUKernel() override = default;
+  ~ScaleCPUKernel() override;
 
   int Init() override;
   int ReSize() override;
   int Run() override;
-  int InitParameter();
-  int InitScaleOffset();
+  int CalculateParameter();
+  virtual int InitScaleOffset();
   int Scale(int task_id);
 
+ protected:
+  ScaleParameter *scale_param_;
+
  private:
-  float *input_ptr_;
-  float *scale_;
-  float *offset_;
-  float *output_ptr_;
+  float *input_ptr_ = nullptr;
+  float *scale_ = nullptr;
+  float *offset_ = nullptr;
+  float *output_ptr_ = nullptr;
 };
 }  // namespace mindspore::kernel
 

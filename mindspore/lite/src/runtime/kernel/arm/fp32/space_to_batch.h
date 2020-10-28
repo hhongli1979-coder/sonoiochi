@@ -22,19 +22,21 @@
 namespace mindspore::kernel {
 class SpaceToBatchCPUKernel : public LiteKernel {
  public:
-  SpaceToBatchCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                        const std::vector<lite::tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs) {}
+  SpaceToBatchCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                        const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx,
+                        const mindspore::lite::PrimitiveC *primitive)
+      : LiteKernel(parameter, inputs, outputs, ctx, primitive) {}
 
-  ~SpaceToBatchCPUKernel() = default;
+  ~SpaceToBatchCPUKernel() {}
 
   int Init() override;
-  int ReSize() override { return 0; }
+  int ReSize() override;
   int Run() override;
 
- private:
-  const float *input_ptr_;
-  float *output_ptr_;
+ protected:
+  size_t EnumElement(int *shape, int n_dims);
+  void FreeTmpBuffer();
+  void *padded_input_ = nullptr;
 };
 }  // namespace mindspore::kernel
 

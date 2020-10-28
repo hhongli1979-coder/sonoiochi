@@ -29,18 +29,7 @@
 
 namespace mindspore {
 namespace parallel {
-Status ReduceMethod::CheckStrategy(const StrategyPtr &strategy) {
-  if (CheckStrategyValue(strategy, inputs_shape_, is_auto_parallel_) != SUCCESS) {
-    if (is_auto_parallel_) {
-      MS_LOG(DEBUG) << name_ << ": Invalid strategy.";
-    } else {
-      MS_LOG(ERROR) << name_ << ": Invalid strategy.";
-    }
-    return FAILED;
-  }
-
-  return SUCCESS;
-}
+Status ReduceMethod::CheckStrategy(const StrategyPtr &strategy) { return CheckStrategyValue(strategy, inputs_shape_); }
 
 Status ReduceMethod::InferDevMatrixShape() {
   Strategys stra = strategy_->GetInputDim();
@@ -144,9 +133,9 @@ Status ReduceMethod::InferTensorMap() {
   return SUCCESS;
 }
 
-bool IsDataParallelStrategy(const Dimensions &strategy) {
+bool IsDataParallelStrategy(const Dimensions &strategy, int32_t stage_id) {
   CheckGlobalDeviceManager();
-  size_t total_dev_num = g_device_manager->GetDeviceListByStageId(0).size();
+  size_t total_dev_num = g_device_manager->GetDeviceListByStageId(stage_id).size();
   if (strategy.empty()) {
     MS_LOG(EXCEPTION) << "IsDataParallelStrategy: strategy is empty";
   }
@@ -156,7 +145,7 @@ bool IsDataParallelStrategy(const Dimensions &strategy) {
 
 Status ReduceMethod::InferForwardCommunication() {
   Dimensions stra = strategy_->GetInputDim().at(0);
-  if (cross_batch_ && IsDataParallelStrategy(stra)) {
+  if (cross_batch_ && IsDataParallelStrategy(stra, stage_id_)) {
     MS_LOG(INFO) << name_ << ": cross_batch is True, don't need to InferForwardCommunication";
     return SUCCESS;
   }
@@ -169,7 +158,10 @@ Status ReduceMethod::InferForwardCommunication() {
   size_t size = stra.size();
   // judge if the reduce dim is partitioned.
   Shape group_creat_map;
-  if (dev_matrix_shape_.size() > size) {
+
+  // if repeated calculation and the repeated_calc_num_ insert to the first dimension of dev matrix,
+  // it need to handle the first dimention of map.
+  if ((dev_matrix_shape_.size() > size) && !repeated_num_in_dev_matrix_right_) {
     group_creat_map.push_back(SizeToInt(dev_matrix_shape_.size() - size_t(1)));
   }
   for (size_t index = 0; index < size; ++index) {
@@ -179,6 +171,18 @@ Status ReduceMethod::InferForwardCommunication() {
       continue;
     }
     group_creat_map.push_back(SizeToInt(size) - SizeToInt(index) - 1);
+  }
+
+  // if repeated calculation and the repeated_calc_num_ insert to the last dimension of dev matrix,
+  // it need to handle the group_creat_map and insert the 0 to the last dimension of the group_creat_map.
+  if (repeated_num_in_dev_matrix_right_ && (repeated_calc_num_ > 1)) {
+    for (auto &ele : group_creat_map) {
+      if (ele == MAP_NONE) {
+        continue;
+      }
+      ele += 1;
+    }
+    group_creat_map.push_back(0);
   }
   std::vector<Group> forward_group;
   if (CreateGroupByTensorMap(group_creat_map, &forward_group) != SUCCESS) {
@@ -222,7 +226,7 @@ ForwardOp CreatReduceMeanForwardOp(const std::vector<Group> &forward_group, cons
 
 Status ReduceMeanInfo::InferForwardCommunication() {
   Dimensions stra = strategy_->GetInputDim().at(0);
-  if (cross_batch_ && IsDataParallelStrategy(stra)) {
+  if (cross_batch_ && IsDataParallelStrategy(stra, stage_id_)) {
     MS_LOG(INFO) << name_ << ": cross_batch is True, don't need to InferForwardCommunication";
     return SUCCESS;
   }
@@ -231,9 +235,13 @@ Status ReduceMeanInfo::InferForwardCommunication() {
   size_t size = stra.size();
   // judge if the reduce dim is partitioned.
   Shape group_creat_map;
-  if (dev_matrix_shape_.size() > size) {
+
+  // if repeated calculation and the repeated_calc_num_ insert to the first dimension of dev matrix,
+  // it need to handle the first dimention of map.
+  if ((dev_matrix_shape_.size() > size) && !repeated_num_in_dev_matrix_right_) {
     group_creat_map.push_back(SizeToInt(dev_matrix_shape_.size() - size_t(1)));
   }
+
   for (size_t index = 0; index < size; ++index) {
     auto pos =
       std::find_if(dim_list.begin(), dim_list.end(), [index](const int32_t &dim) { return SizeToInt(index) == dim; });
@@ -242,6 +250,19 @@ Status ReduceMeanInfo::InferForwardCommunication() {
     }
     group_creat_map.push_back(SizeToInt(size) - SizeToInt(index) - 1);
   }
+
+  // if repeated calculation and the repeated_calc_num_ insert to the last dimension of dev matrix,
+  // it need to handle the group_creat_map and insert the 0 to the last dimension of the group_creat_map.
+  if (repeated_num_in_dev_matrix_right_ && (repeated_calc_num_ > 1)) {
+    for (auto &ele : group_creat_map) {
+      if (ele == MAP_NONE) {
+        continue;
+      }
+      ele += 1;
+    }
+    group_creat_map.push_back(0);
+  }
+
   std::vector<Group> forward_group;
   if (CreateGroupByTensorMap(group_creat_map, &forward_group) != SUCCESS) {
     MS_LOG(ERROR) << name_ << ": InferForwardCommunication group failed.";
@@ -358,18 +379,7 @@ Status ReduceMethod::InferTensorInfo() {
   return SUCCESS;
 }
 
-Status ReduceMethod::SetCostUnderStrategy(const StrategyPtr &strategy) {
-  if (SetCostUnderStrategyBase(strategy) != SUCCESS) {
-    if (is_auto_parallel_) {
-      MS_LOG(DEBUG) << name_ << ": Set cost under strategy failed.";
-    } else {
-      MS_LOG(ERROR) << name_ << ": Set cost under strategy failed.";
-    }
-    return FAILED;
-  }
-
-  return SUCCESS;
-}
+Status ReduceMethod::SetCostUnderStrategy(const StrategyPtr &strategy) { return SetCostUnderStrategyBase(strategy); }
 
 Status ReduceMethod::GenerateStrategies(int32_t stage_id) {
   if ((inputs_shape_.size() != 1) || (outputs_shape_.size() != 1)) {
@@ -380,7 +390,6 @@ Status ReduceMethod::GenerateStrategies(int32_t stage_id) {
 
   Shape input0_split(inputs_shape_[0].size(), 1);
   Shapes splittable_inputs = {input0_split};
-  is_auto_parallel_ = true;
   std::vector<StrategyPtr> sp_vector;
   if (GenerateStrategiesForIndependentInputs(stage_id, inputs_shape_, splittable_inputs, &sp_vector) != SUCCESS) {
     MS_LOG(ERROR) << name_ << ": GenerateStrategiesForIndependentInputs failed.";
@@ -408,11 +417,7 @@ Status ReduceMethod::Init(const StrategyPtr &strategy) {
 
 Status ReduceMethod::InitForCostModel(const StrategyPtr &strategy) {
   if (InitForCostModelWithAutoRepeatCalc(strategy) != SUCCESS) {
-    if (is_auto_parallel_) {
-      MS_LOG(DEBUG) << name_ << ": Init for cost model failed";
-    } else {
-      MS_LOG(ERROR) << name_ << ": Init for cost model failed";
-    }
+    MS_LOG(ERROR) << name_ << ": Init for cost model failed";
     return FAILED;
   }
 
@@ -453,11 +458,7 @@ std::vector<int32_t> ArgMaxWithValueInfo::reduce_dim() {
 
 Status ArgMaxWithValueInfo::CheckStrategy(const StrategyPtr &strategy) {
   if (ReduceMethod::CheckStrategy(strategy) != SUCCESS) {
-    if (is_auto_parallel_) {
-      MS_LOG(DEBUG) << name_ << ": CheckStrategy for parent class ReduceMethod failed";
-    } else {
-      MS_LOG(ERROR) << name_ << ": CheckStrategy for parent class ReduceMethod failed";
-    }
+    MS_LOG(ERROR) << name_ << ": CheckStrategy for parent class ReduceMethod failed";
     return FAILED;
   }
   std::vector<int32_t> dim_list = reduce_dim();
@@ -552,7 +553,6 @@ Status ArgMaxWithValueInfo::GenerateStrategies(int32_t stage_id) {
   }
   Shape input0_split(inputs_shape_[0].size(), 1);
   Shapes splittable_inputs = {input0_split};
-  is_auto_parallel_ = true;
   std::vector<StrategyPtr> sp_vector;
   if (GenerateStrategiesForIndependentInputs(stage_id, inputs_shape_, splittable_inputs, &sp_vector) != SUCCESS) {
     MS_LOG(ERROR) << name_ << ": GenerateStrategiesForIndependentInputs failed.";

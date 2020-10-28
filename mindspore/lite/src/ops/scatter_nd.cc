@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2020 Huawei Technologies Co., Ltd
+ * Copyright 2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,12 +14,15 @@
  * limitations under the License.
  */
 
-#include "src/ops/ops.h"
-#include "include/errorcode.h"
-#include "utils/log_adapter.h"
-#include "src/ir/tensor.h"
+#include "src/ops/scatter_nd.h"
 
-namespace mindspore::lite {
+#ifndef PRIMITIVE_WRITEABLE
+#include "src/ops/ops_register.h"
+#endif
+
+namespace mindspore {
+namespace lite {
+
 namespace {
 constexpr int kScatterNDInputNum = 3;
 constexpr int kScatterNDOutputNum = 1;
@@ -27,8 +30,7 @@ constexpr int kScatterShapeIndex = 0;
 constexpr int kScatterIndicesIndex = 1;
 constexpr int kScatterUpdateIndex = 2;
 }  // namespace
-
-int ScatterND::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) {
+int ScatterND::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outputs_) {
   if (inputs_.size() != kScatterNDInputNum) {
     MS_LOG(ERROR) << "inputs number is not equal to " << kScatterNDInputNum;
     return RET_ERROR;
@@ -53,12 +55,28 @@ int ScatterND::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<ten
     return RET_ERROR;
   }
   auto output = outputs_.front();
-  auto shape_data = reinterpret_cast<int *>(shape->Data());
-  std::vector<int> out_shape(shape_data, shape_data + shape->DataSize());
-  output->set_shape(out_shape);
   output->set_data_type(update->data_type());
   output->SetFormat(update->GetFormat());
-
+  if (!GetInferFlag()) {
+    return RET_OK;
+  }
+  auto shape_data = reinterpret_cast<int *>(shape->MutableData());
+  std::vector<int> out_shape(shape_data, shape_data + shape->ElementsNum());
+  output->set_shape(out_shape);
   return RET_OK;
 }
-}  // namespace mindspore::lite
+#ifdef PRIMITIVE_WRITEABLE
+#else
+int ScatterND::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) {
+  MS_ASSERT(nullptr != primitive);
+  MS_ASSERT(nullptr != fbb);
+
+  auto val_offset = schema::CreateScatterND(*fbb);
+  auto prim_offset = schema::CreatePrimitive(*fbb, schema::PrimitiveType_ScatterND, val_offset.o);
+  fbb->Finish(prim_offset);
+  return RET_OK;
+}
+#endif
+
+}  // namespace lite
+}  // namespace mindspore

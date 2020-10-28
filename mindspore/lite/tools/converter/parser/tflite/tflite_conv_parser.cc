@@ -14,69 +14,87 @@
  * limitations under the License.
  */
 
+#include "tools/converter/parser/tflite/tflite_conv_parser.h"
 #include <vector>
 #include <memory>
-#include "tools/converter/parser/tflite/tflite_conv_parser.h"
+#include <map>
 
 namespace mindspore {
 namespace lite {
-STATUS TfliteConvParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                               const std::vector<std::unique_ptr<tflite::TensorT>> &tflite_tensors,
-                               const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
-                               const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet,
-                               schema::CNodeT *op,
-                               TensorCache *tensor_cache, bool quantizedModel) {
+STATUS TfliteConvParser::Parse(TfliteTensorsInfo *tensors_info, const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                               const std::unique_ptr<tflite::ModelT> &tflite_model,
+                               const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph, schema::CNodeT *op) {
   MS_LOG(DEBUG) << "parse TfliteConvParser";
-  std::unique_ptr<schema::Conv2DT> attr(new schema::Conv2DT());
-  const auto &tfliteAttr = tflite_op->builtin_options.AsConv2DOptions();
-  if (tfliteAttr == nullptr) {
+  if (op == nullptr) {
+    MS_LOG(ERROR) << "op is null";
+    return RET_NULL_PTR;
+  }
+  op->primitive = std::make_unique<schema::PrimitiveT>();
+  if (op->primitive == nullptr) {
+    MS_LOG(ERROR) << "op->primitive is null";
+    return RET_NULL_PTR;
+  }
+
+  std::unique_ptr<schema::Conv2DT> attr = std::make_unique<schema::Conv2DT>();
+  if (attr == nullptr) {
+    MS_LOG(ERROR) << "new op failed";
+    return RET_NULL_PTR;
+  }
+
+  const auto &tflite_attr = tflite_op->builtin_options.AsConv2DOptions();
+  if (tflite_attr == nullptr) {
     MS_LOG(ERROR) << "get op: " << op->name.c_str() << " attr failed";
     return RET_NULL_PTR;
   }
   attr->group = 1;
-  attr->strideW = tfliteAttr->stride_w;
-  attr->strideH = tfliteAttr->stride_h;
-  attr->dilateH = tfliteAttr->dilation_h_factor;
-  attr->dilateW = tfliteAttr->dilation_w_factor;
-  attr->padMode = GetPadMode(tfliteAttr->padding);
-  attr->format = schema::Format_NHWC;
-  attr->activationType = GetActivationFunctionType(tfliteAttr->fused_activation_function);
+  attr->strideW = tflite_attr->stride_w;
+  attr->strideH = tflite_attr->stride_h;
+  attr->dilateH = tflite_attr->dilation_h_factor;
+  attr->dilateW = tflite_attr->dilation_w_factor;
+  attr->padMode = GetPadMode(tflite_attr->padding);
+  attr->format = schema::Format::Format_NHWC;
+  attr->activationType = GetActivationFunctionType(tflite_attr->fused_activation_function);
+  attr->hasBias = true;
+
   // get the conv op weight tensor
   auto weight_index = tflite_op->inputs[1];
-  const auto &weight_tensor = tflite_tensors[weight_index];
-  std::vector<tflite::TensorT *> weight_tensors{weight_tensor.get()};
-
-  if (RET_OK != ParseWeight(weight_tensors, tfliteModelBuffer, tensor_cache, schema::Format_KHWC)) {
-    MS_LOG(ERROR) << "parse weight failed";
-    return RET_ERROR;
+  const auto &weight_tensor = tflite_subgraph->tensors[weight_index];
+  if (weight_tensor == nullptr) {
+    MS_LOG(ERROR) << "the weight tensor is null";
+    return RET_NULL_PTR;
   }
   auto weight_shape = weight_tensor->shape;
-  attr->channelIn = weight_shape[KHWC_C];
-  attr->channelOut = weight_shape[KHWC_K];
-  attr->kernelW = weight_shape[KHWC_W];
-  attr->kernelH = weight_shape[KHWC_H];
-  if (tflite_op->inputs.size() == 3) {
-    attr->hasBias = true;
-    auto bias_index = tflite_op->inputs[2];
-    const auto &bias_tensor = tflite_tensors[bias_index];
-    std::vector<tflite::TensorT *> bias_tensors{bias_tensor.get()};
-    if (RET_OK != ParseBias(bias_tensors, tfliteModelBuffer, tensor_cache)) {
-      MS_LOG(ERROR) << "parse bias failed";
-      return RET_ERROR;
-    }
-  }
-  // calculate pad params
+  attr->channelIn = weight_shape[3];
+  attr->channelOut = weight_shape[0];
+  attr->kernelH = weight_shape[1];
+  attr->kernelW = weight_shape[2];
 
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_Conv2D;
-    op->primitive->value.value = attr.release();
+  // calculate pad params
+  auto data_index = tflite_op->inputs[0];
+  const auto &data_tensor = tflite_subgraph->tensors[data_index];
+  std::vector<int> params;
+  int status =
+    getPaddingParam(data_tensor, attr->padMode, attr->strideH, attr->strideW, attr->kernelH, attr->kernelW, &params);
+  if (status != RET_OK && status != RET_NO_CHANGE) {
+    MS_LOG(ERROR) << "get padding params failed";
+    return RET_ERROR;
+  } else if (status == RET_OK) {
+    attr->padUp = params.at(0);
+    attr->padDown = params.at(1);
+    attr->padLeft = params.at(2);
+    attr->padRight = params.at(3);
   }
+
+  op->primitive->value.type = schema::PrimitiveType_Conv2D;
+  op->primitive->value.value = attr.release();
+
+  AddOpInput(op, tensors_info, tflite_op->inputs[0], tflite_subgraph->tensors.size(), schema::Format::Format_NHWC);
+  AddOpInput(op, tensors_info, tflite_op->inputs[1], tflite_subgraph->tensors.size(), schema::Format::Format_KHWC);
+  AddOpInput(op, tensors_info, tflite_op->inputs[2], tflite_subgraph->tensors.size(), schema::Format::Format_NHWC);
+  AddOpOutput(op, tensors_info, tflite_op->outputs[0], tflite_subgraph->tensors.size(), schema::Format::Format_NHWC);
   return RET_OK;
 }
 
 TfliteNodeRegister g_tfliteConv2DParser("Conv2D", new TfliteConvParser());
 }  // namespace lite
 }  // namespace mindspore
-
-

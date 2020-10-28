@@ -1,3 +1,8 @@
-file(GLOB_RECURSE OPS_SRC ${CMAKE_CURRENT_SOURCE_DIR}/*.cc)
+include_directories(${CMAKE_CURRENT_SOURCE_DIR}/)
 
-add_library(ops_mid_ OBJECT ${OPS_SRC})
+file(GLOB OPS_SRC
+    ${CMAKE_CURRENT_SOURCE_DIR}/*.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/populate/*.cc
+    )
+
+add_library(cpu_ops_mid OBJECT ${OPS_SRC})

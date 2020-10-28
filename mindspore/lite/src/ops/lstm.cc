@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2019-2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,26 +14,62 @@
  * limitations under the License.
  */
 
-#include "src/ops/ops.h"
-#include "include/errorcode.h"
-#include "utils/log_adapter.h"
-#include "src/ir/tensor.h"
+#include "src/ops/lstm.h"
 
-namespace mindspore::lite {
+#ifndef PRIMITIVE_WRITEABLE
+#include "src/ops/ops_register.h"
+#endif
+
+namespace mindspore {
+namespace lite {
+#ifdef PRIMITIVE_WRITEABLE
+bool Lstm::GetBidirection() const { return this->primitive_->value.AsLstm()->bidirection; }
+
+void Lstm::SetBidirection(bool bidirection) { this->primitive_->value.AsLstm()->bidirection = bidirection; }
+
+#else
+
+bool Lstm::GetBidirection() const { return this->primitive_->value_as_Lstm()->bidirection(); }
+int Lstm::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) {
+  MS_ASSERT(nullptr != primitive);
+  MS_ASSERT(nullptr != fbb);
+  auto attr = primitive->value_as_Lstm();
+  if (attr == nullptr) {
+    MS_LOG(ERROR) << "value_as_Lstm return nullptr";
+    return RET_ERROR;
+  }
+  auto val_offset = schema::CreateLstm(*fbb, attr->bidirection());
+  auto prim_offset = schema::CreatePrimitive(*fbb, schema::PrimitiveType_Lstm, val_offset.o);
+  fbb->Finish(prim_offset);
+  return RET_OK;
+}
+
+PrimitiveC *LstmCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Lstm>(primitive); }
+Registry LstmRegistry(schema::PrimitiveType_Lstm, LstmCreator);
+
+#endif
+
 const int kLstmInputNum = 6;
 const int kLstmOutputNum = 3;
-int Lstm::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) {
-  MS_ASSERT(this->primitive != nullptr);
+int Lstm::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outputs_) {
+  MS_ASSERT(this->primitive_ != nullptr);
   if (inputs_.size() != kLstmInputNum || outputs_.size() != kLstmOutputNum) {
     MS_LOG(ERROR) << "OpLstm inputs or outputs size error.";
     return RET_INPUT_TENSOR_ERROR;
   }
   auto input = inputs_.front();
   MS_ASSERT(input != nullptr);
-  auto weight_i = inputs_.front();
+  auto weight_i = inputs_[1];
   MS_ASSERT(input0 != nullptr);
   auto output = outputs_.front();
   MS_ASSERT(output != nullptr);
+  for (int i = 0; i < kLstmOutputNum; i++) {
+    outputs_[i]->set_data_type(input->data_type());
+    outputs_[i]->SetFormat(input->GetFormat());
+  }
+  if (!GetInferFlag()) {
+    return RET_OK;
+  }
 
   std::vector<int> in_shape = input->shape();
   std::vector<int> w_shape = weight_i->shape();  // layer, hidden_size * 4, input_size
@@ -42,28 +78,22 @@ int Lstm::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::
     return RET_ERROR;
   }
 
-  auto lstm_prim = this->primitive->value_as_Lstm();
   int hidden_size = w_shape[1] / 4;
-
   // set output
   std::vector<int> out_shape(in_shape);
   out_shape[2] = hidden_size;
-  if (lstm_prim->bidirection()) {
+  if (GetBidirection()) {
     out_shape.insert(out_shape.begin() + 1, 2);
   }
   output->set_shape(out_shape);
-
   // set hidden state, cell state
   std::vector<int> state_shape(in_shape);
-  state_shape[0] = lstm_prim->bidirection() ? 2 : 1;
+  state_shape[0] = GetBidirection() ? 2 : 1;
   state_shape[2] = hidden_size;
   outputs_[1]->set_shape(state_shape);
   outputs_[2]->set_shape(state_shape);
 
-  for (int i = 0; i < kLstmOutputNum; i++) {
-    outputs_[i]->set_data_type(input->data_type());
-    outputs_[i]->SetFormat(input->GetFormat());
-  }
   return RET_OK;
 }
-}  // namespace mindspore::lite
+}  // namespace lite
+}  // namespace mindspore

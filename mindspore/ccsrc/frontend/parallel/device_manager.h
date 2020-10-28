@@ -25,13 +25,13 @@
 #include <utility>
 #include <vector>
 
-#include "utils/ms_utils.h"
 #include "frontend/parallel/device.h"
 #include "frontend/parallel/device_matrix.h"
 #include "frontend/parallel/group_manager.h"
 #include "frontend/parallel/status.h"
 #include "frontend/parallel/strategy.h"
 #include "utils/convert_utils.h"
+#include "utils/ms_utils.h"
 
 namespace mindspore {
 namespace parallel {
@@ -70,7 +70,7 @@ class Stage {
 
 // This method is used for initializing the global DeviceManager 'g_device_manager',
 // arguments including 'device_num' and 'global_rank'
-bool InitDevice(int32_t device_num, int32_t global_rank, const std::string &backend);
+bool InitDevice(int32_t device_num, int32_t global_rank, const std::string &backend, const std::vector<int32_t> &stage);
 
 void CheckGlobalDeviceManager();
 

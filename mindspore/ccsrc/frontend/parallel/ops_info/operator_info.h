@@ -162,6 +162,11 @@ class OperatorInfo {
   void set_type(const std::string &type) { type_ = type; }
   const std::string &type() const { return type_; }
   const std::unordered_map<std::string, ValuePtr> &attrs() const { return attrs_; }
+  void set_stage_id(int32_t stage_id) { stage_id_ = stage_id; }
+  int32_t stage_id() const { return stage_id_; }
+  void set_opt_shard_flag(bool flag) { opt_shard_flag_ = flag; }
+  bool opt_shard_flag() { return opt_shard_flag_; }
+  Status CreateGroupByTensorMap(const Shape &tensor_map, std::vector<Group> *group);
 
   // Key for user data.
   constexpr static char key[] = "OpInfo";
@@ -176,9 +181,10 @@ class OperatorInfo {
   virtual Status GetAttrs() = 0;
   virtual Status InferTensorInfo() = 0;
   virtual Status InferDevMatrixShape() = 0;
+  Status CheckStrategyValue(const StrategyPtr &strategy, const Shapes &inputs_shape);
   void SetDeviceListByStrategy();
   void SetRepeatedCalcDevMatrix();
-  Status CreateGroupByTensorMap(const Shape &tensor_map, std::vector<Group> *group);
+  void ResetTensorMapIfRepeatedCalc();
   Status CreateGroupByDim(size_t axis, std::vector<Group> *group);
   Status InferAttrs();
   void ResetQueueMember();
@@ -204,10 +210,11 @@ class OperatorInfo {
   std::vector<ValuePtr> input_value_;
   TypePtr outputs_dtype_;
 
+  int32_t stage_id_ = 0;
   StrategyPtr strategy_;
   std::vector<TensorInfo> inputs_tensor_info_;
   std::vector<TensorInfo> outputs_tensor_info_;
-  Shape dev_matrix_shape_;  // if repeated calculation, it contains the repeated_calc_num as the first dimension
+  Shape dev_matrix_shape_;  // if repeated calculation, it contains the repeated_calc_num_
   int32_t repeated_calc_num_ = 1;
   int32_t as_loss_divisor_ = 1;
   TensorMaps inputs_tensor_map_;
@@ -256,10 +263,13 @@ class OperatorInfo {
   std::string refkey_parameter_name_;
   CNodePtr cnode_;
   int32_t used_devices_ = -1;
+  // the repeated_calc_num_ will be inserted to the last dimension of dev matrix in default
+  bool repeated_num_in_dev_matrix_right_ = true;
 
  private:
   OperatorCostPtr operator_cost_;
   std::vector<TypePtr> outputs_type_;
+  bool opt_shard_flag_ = false;
 };
 
 Shape GetSliceShape(const Shape &tensor_shape, const Dimensions &strategy);
@@ -267,6 +277,7 @@ Status CheckStrategyValue(const StrategyPtr &strategy, const Shapes &inputs_shap
 Operator CreateVirtualDivOp(int32_t div_num);
 Operator CreateAllReduceOp(const std::string &reduce_op, const std::string &group);
 Operator CreateReduceScatterOp(const std::string &reduce_op, const std::string &group);
+Operator CreateAllGatherOp(const std::string &group);
 Operator CreateGetTensorSliceOp(const TensorLayout &tensor_layout);
 OperatorVector CreateMirrorOps(const std::string &group_name, size_t dev_num);
 int32_t ComputeRepeatDeviceNumByTensorMap(const Shape &dev_matrix_shape, const Shape &tensor_map);

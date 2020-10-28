@@ -44,6 +44,8 @@ def all_(x, axis=(), keep_dims=False):
         Tensor, has the same data type as x.
     """
 
+    if axis is None:
+        axis = ()
     reduce_all = P.ReduceAll(keep_dims)
     return reduce_all(x, axis)
 
@@ -60,7 +62,8 @@ def any_(x, axis=(), keep_dims=False):
     Returns:
         Tensor, has the same data type as x.
     """
-
+    if axis is None:
+        axis = ()
     reduce_any = P.ReduceAny(keep_dims)
     return reduce_any(x, axis)
 
@@ -170,7 +173,7 @@ def check_type_same(x_type, base_type):
     """Check x_type is same as base_type."""
     if mstype.issubclass_(x_type, base_type):
         return True
-    raise TypeError(f"The arg 'x' should be a {base_type}, but got {x_type}.")
+    return False
 
 
 @constexpr
@@ -270,6 +273,11 @@ def dict_bool(x):
 def none_bool(x):
     """Implementation of `none_bool`."""
     return False
+
+
+def func_bool(x):
+    """Implementation of `func_bool`."""
+    return True
 
 
 def float_floordiv(x, y):

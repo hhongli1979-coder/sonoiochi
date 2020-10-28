@@ -18,11 +18,45 @@
 #include <fstream>
 #include <iostream>
 #include <string>
+#include <utility>
 
+#ifndef ENABLE_ANDROID
+#include "utils/log_adapter.h"
+#else
+#include "mindspore/lite/src/common/log_adapter.h"
+#endif
 #include "minddata/dataset/util/system_pool.h"
 
 namespace mindspore {
 namespace dataset {
+ConfigManager::ConfigManager()
+    : rows_per_buffer_(kCfgRowsPerBuffer),
+      num_parallel_workers_(kCfgParallelWorkers),
+      worker_connector_size_(kCfgWorkerConnectorSize),
+      op_connector_size_(kCfgOpConnectorSize),
+      seed_(kCfgDefaultSeed),
+      monitor_sampling_interval_(kCfgMonitorSamplingInterval),
+      callback_timout_(kCfgCallbackTimeout),
+      cache_host_(kCfgDefaultCacheHost),
+      cache_port_(kCfgDefaultCachePort),
+      num_connections_(kDftNumConnections),
+      prefetch_size_(kDftPrefetchSize) {
+  auto env_cache_host = std::getenv("MS_CACHE_HOST");
+  auto env_cache_port = std::getenv("MS_CACHE_PORT");
+  if (env_cache_host != nullptr) {
+    cache_host_ = env_cache_host;
+  }
+  if (env_cache_port != nullptr) {
+    char *end = nullptr;
+    cache_port_ = strtol(env_cache_port, &end, 10);
+    if (*end != '\0') {
+      MS_LOG(WARNING) << "\nCache port from env variable MS_CACHE_PORT is invalid, back to use default "
+                      << kCfgDefaultCachePort << std::endl;
+      cache_port_ = kCfgDefaultCachePort;
+    }
+  }
+}
+
 // A print method typically used for debugging
 void ConfigManager::Print(std::ostream &out) const {
   // Don't show the test/internal ones.  Only display the main ones here.
@@ -42,6 +76,10 @@ Status ConfigManager::FromJson(const nlohmann::json &j) {
   set_op_connector_size(j.value("opConnectorSize", op_connector_size_));
   set_seed(j.value("seed", seed_));
   set_monitor_sampling_interval(j.value("monitorSamplingInterval", monitor_sampling_interval_));
+  set_cache_host(j.value("cacheHost", cache_host_));
+  set_cache_port(j.value("cachePort", cache_port_));
+  set_num_connections(j.value("numConnections", num_connections_));
+  set_prefetch_size(j.value("prefetchSize", prefetch_size_));
   return Status::OK();
 }
 
@@ -88,5 +126,15 @@ uint32_t ConfigManager::seed() const { return seed_; }
 void ConfigManager::set_seed(uint32_t seed) { seed_ = seed; }
 
 void ConfigManager::set_monitor_sampling_interval(uint32_t interval) { monitor_sampling_interval_ = interval; }
+
+void ConfigManager::set_callback_timeout(uint32_t timeout) { callback_timout_ = timeout; }
+
+void ConfigManager::set_cache_host(std::string cache_host) { cache_host_ = std::move(cache_host); }
+
+void ConfigManager::set_cache_port(int32_t cache_port) { cache_port_ = cache_port; }
+
+void ConfigManager::set_num_connections(int32_t num_connections) { num_connections_ = num_connections; }
+
+void ConfigManager::set_prefetch_size(int32_t prefetch_size) { prefetch_size_ = prefetch_size; }
 }  // namespace dataset
 }  // namespace mindspore

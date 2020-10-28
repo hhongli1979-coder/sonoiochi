@@ -34,6 +34,8 @@ __dtype__ = [
     "float64", "double",
     "bool_", "float_",
     "list_", "tuple_",
+    "int_", "uint",
+    "number", "tensor",
     "string", "type_none",
     "tensor_type",
     "Type"
@@ -116,8 +118,11 @@ number_type = (int8,
                float64,)
 
 int_type = (int8, int16, int32, int64,)
-uint_type = (uint8, uint16, uint32, uint64)
+uint_type = (uint8, uint16, uint32, uint64,)
 float_type = (float16, float32, float64,)
+
+implicit_conversion_seq = {t: idx for idx, t in enumerate((
+    bool_, int8, uint8, int16, int32, int64, float16, float32, float64))}
 
 _simple_types = {
     list: list_,
@@ -175,12 +180,18 @@ def get_py_obj_dtype(obj):
         Type of MindSpore type.
     """
     # Tensor
-    if hasattr(obj, 'dtype') and isinstance(obj.dtype, typing.Type):
+    if hasattr(obj, 'shape') and hasattr(obj, 'dtype') and isinstance(obj.dtype, typing.Type):
         return tensor_type(obj.dtype)
+    # Primitive or Cell
     if hasattr(obj, '__primitive_flag__') or hasattr(obj, 'construct'):
         return function
-    if isinstance(obj, (typing.Type, type)):
+    # mindspore type
+    if isinstance(obj, typing.Type):
+        return type_type
+    # python type
+    if isinstance(obj, type):
         return pytype_to_dtype(obj)
+    # others
     return pytype_to_dtype(type(obj))
 
 
@@ -224,6 +235,7 @@ def dtype_to_pytype(type_):
 
     return {
         bool_: bool,
+        int_: int,
         int8: int,
         int16: int,
         int32: int,
@@ -232,6 +244,7 @@ def dtype_to_pytype(type_):
         uint16: int,
         uint32: int,
         uint64: int,
+        float_: float,
         float16: float,
         float32: float,
         float64: float,

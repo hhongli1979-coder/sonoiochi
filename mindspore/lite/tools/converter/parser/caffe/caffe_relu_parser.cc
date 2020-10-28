@@ -14,37 +14,45 @@
  * limitations under the License.
  */
 
+#include "tools/converter/parser/caffe/caffe_relu_parser.h"
 #include <memory>
-#include "mindspore/lite/tools/converter/parser/caffe/caffe_relu_parser.h"
 
 namespace mindspore {
 namespace lite {
-STATUS CaffeReluParser::Parse(const caffe::LayerParameter &proto,
-                              const caffe::LayerParameter &weight,
-                              schema::CNodeT *op,
-                              std::vector<schema::TensorT *> *weightVec) {
-  std::unique_ptr<schema::ActivationT> attr(new schema::ActivationT());
-  attr->type = schema::ActivationType_RELU;
+STATUS CaffeReluParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight,
+                              schema::CNodeT *op, std::vector<schema::TensorT *> *weightVec) {
+  MS_LOG(DEBUG) << "parse CaffeReluParser";
+  if (op == nullptr) {
+    MS_LOG(ERROR) << "op is null";
+    return RET_NULL_PTR;
+  }
   op->primitive = std::make_unique<schema::PrimitiveT>();
-  op->primitive->value.value = attr.release();
-  op->primitive->value.type = schema::PrimitiveType_Activation;
-  // relu: negative_slope = 0, no parameter;
-  // leakyrelu: negative_slope != 0;
+  if (op->primitive == nullptr) {
+    MS_LOG(ERROR) << "op->primitive is null";
+    return RET_NULL_PTR;
+  }
+
+  std::unique_ptr<schema::ActivationT> attr = std::make_unique<schema::ActivationT>();
+  if (attr == nullptr) {
+    MS_LOG(ERROR) << "new op failed";
+    return RET_NULL_PTR;
+  }
+
+  attr->type = schema::ActivationType_RELU;
   if (proto.has_relu_param() && proto.relu_param().has_negative_slope()) {
     float negative_slope = proto.relu_param().negative_slope();
-
     if (0 != negative_slope) {
-      std::unique_ptr<schema::LeakyReLUT> attrLeakyReLu(new schema::LeakyReLUT());
-      attrLeakyReLu->negativeSlope = negative_slope;
-      op->primitive = std::make_unique<schema::PrimitiveT>();
-      op->primitive->value.type = schema::PrimitiveType_LeakyReLU;
-      op->primitive->value.value = attrLeakyReLu.release();
+      attr->type = schema::ActivationType_LEAKY_RELU;
+      attr->alpha = negative_slope;
     }
   }
+
+  op->name = proto.name();
+  op->primitive->value.type = schema::PrimitiveType_Activation;
+  op->primitive->value.value = attr.release();
   return RET_OK;
 }
 
 CaffeNodeRegistrar g_caffeReluParser("ReLU", new CaffeReluParser());
 }  // namespace lite
 }  // namespace mindspore
-

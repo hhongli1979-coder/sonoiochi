@@ -41,7 +41,8 @@ class MSClient {
 
     Tensor data;
     TensorShape shape;
-    shape.add_dims(4);
+    shape.add_dims(2);
+    shape.add_dims(2);
     *data.mutable_tensor_shape() = shape;
     data.set_tensor_type(ms_serving::MS_FLOAT32);
     std::vector<float> input_data{1, 2, 3, 4};
@@ -58,7 +59,7 @@ class MSClient {
 
     // The actual RPC.
     Status status = stub_->Predict(&context, request, &reply);
-    std::cout << "Compute [1, 2, 3, 4] + [1, 2, 3, 4]" << std::endl;
+    std::cout << "Compute [[1, 2], [3, 4]] + [[1, 2], [3, 4]]" << std::endl;
 
     // Act upon its status.
     if (status.ok()) {
@@ -92,7 +93,7 @@ int main(int argc, char **argv) {
     size_t start_pos = arg_val.find(arg_target_str);
     if (start_pos != std::string::npos) {
       start_pos += arg_target_str.size();
-      if (arg_val[start_pos] == '=') {
+      if (start_pos < arg_val.size() && arg_val[start_pos] == '=') {
         target_str = arg_val.substr(start_pos + 1);
       } else {
         std::cout << "The only correct argument syntax is --target=" << std::endl;

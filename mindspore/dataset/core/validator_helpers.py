@@ -60,6 +60,14 @@ def check_value(value, valid_range, arg_name=""):
                                                                                    valid_range[1]))
 
 
+def check_value_normalize_std(value, valid_range, arg_name=""):
+    arg_name = pad_arg_name(arg_name)
+    if value <= valid_range[0] or value > valid_range[1]:
+        raise ValueError(
+            "Input {0}is not within the required interval of ({1} to {2}).".format(arg_name, valid_range[0],
+                                                                                   valid_range[1]))
+
+
 def check_range(values, valid_range, arg_name=""):
     arg_name = pad_arg_name(arg_name)
     if not valid_range[0] <= values[0] <= values[1] <= valid_range[1]:
@@ -72,12 +80,6 @@ def check_positive(value, arg_name=""):
     arg_name = pad_arg_name(arg_name)
     if value <= 0:
         raise ValueError("Input {0}must be greater than 0.".format(arg_name))
-
-
-def check_positive_float(value, arg_name=""):
-    arg_name = pad_arg_name(arg_name)
-    type_check(value, (float,), arg_name)
-    check_positive(value, arg_name)
 
 
 def check_2tuple(value, arg_name=""):
@@ -124,6 +126,12 @@ def check_valid_detype(type_):
     return True
 
 
+def check_valid_str(value, valid_strings, arg_name=""):
+    type_check(value, (str,), arg_name)
+    if value not in valid_strings:
+        raise ValueError("Input {0} is not within the valid set of {1}.".format(arg_name, str(valid_strings)))
+
+
 def check_columns(columns, name):
     """
     Validate strings in column_names.
@@ -136,12 +144,15 @@ def check_columns(columns, name):
         Exception: when the value is not correct, otherwise nothing.
     """
     type_check(columns, (list, str), name)
-    if isinstance(columns, list):
+    if isinstance(columns, str):
+        if not columns:
+            raise ValueError("{0} should not be an empty str".format(name))
+    elif isinstance(columns, list):
         if not columns:
             raise ValueError("{0} should not be empty".format(name))
         for i, column_name in enumerate(columns):
             if not column_name:
-                raise ValueError("{0}[{1}] should not be empty".format(name, i))
+                raise ValueError("{0}[{1}] should not be empty.".format(name, i))
 
         col_names = ["{0}[{1}]".format(name, i) for i in range(len(columns))]
         type_check_list(columns, (str,), col_names)
@@ -361,6 +372,6 @@ def check_gnn_list_or_ndarray(param, param_name):
 
 
 def check_tensor_op(param, param_name):
-    """check whether param is a tensor op or a callable python function"""
+    """check whether param is a tensor op or a callable Python function"""
     if not isinstance(param, cde.TensorOp) and not callable(param):
         raise TypeError("{0} is not a c_transform op (TensorOp) nor a callable pyfunc.".format(param_name))

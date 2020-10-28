@@ -12,8 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-
 """constexpr util"""
+
 from functools import reduce
 
 import numpy as np
@@ -41,8 +41,14 @@ SET_ITEM_BY_TUPLE_OF_TENSOR = 1
 
 
 @constexpr
+def raise_value_error(msg):
+    raise ValueError(msg)
+
+
+@constexpr
 def raise_index_error(msg):
     raise IndexError(msg)
+
 
 @constexpr
 def raise_type_error(msg):
@@ -71,20 +77,16 @@ def check_tensor_setitem_index(index, element_type=None):
     """Checks tuple index type of tensor assignment."""
     if index is None:
         raise IndexError("Tensor's index cannot be None.")
-    # eg. Tensor[Slice] = u
     if isinstance(index, slice):
         return True
-    # eg. Tensor[tuple] = u
     if isinstance(index, tuple):
         if not index:
             raise IndexError("Tensor's index cannot be empty.")
-        # eg. Tensor[tuple(Slice,...)] = u
         for item in index:
             if not isinstance(item, (slice, type(...), int)):
                 raise IndexError(
                     "Index of type '{}' is not supported yet.".format(type(item)))
         return True
-    # eg. Tensor[Tensor[dtype=bool]] = u
     if isinstance(index, mstype.tensor_type):
         if element_type is None or element_type != mstype.bool_:
             raise TypeError(
@@ -109,6 +111,18 @@ def is_same_type(inst, type_):
         bool, the check result.
     """
     return inst == type_
+
+@constexpr
+def check_valid_dim(dim, name):
+    if dim not in (1, 2):
+        raise ValueError(
+            f"For {name}, inputs dim must be 1d or 2d")
+
+@constexpr
+def check_valid_type(data_type, value_type, name):
+    if not data_type in value_type:
+        raise TypeError(
+            f"For {name}, valid type include {value_type}, {data_type} is invalid")
 
 
 def slice_expand(input_slices, shape):
@@ -698,7 +712,7 @@ def get_stride_info_from_slice(data_shape, slice_index):
 def get_stride_info_from_integer(data_shape, number):
     """Get stride info from a integer"""
     begin_strides = [number]
-    end_strides = [number+1]
+    end_strides = [number + 1]
     step_strides = [1]
     for end in data_shape[1:]:
         begin_strides.append(0)
@@ -714,7 +728,7 @@ def get_slice_stride(dim_size, index_slice):
     stop_default = dim_size
     if step < 0:
         start_default = -1
-        stop_default = -(dim_size+1)
+        stop_default = -(dim_size + 1)
     start = start_default if index_slice.start is None else index_slice.start
     stop = stop_default if index_slice.stop is None else index_slice.stop
     return start, stop, step
@@ -762,3 +776,16 @@ def get_stride_info_from_tuple(data_shape, index_tuple):
         end_strides.append(data_shape[item])
         step_strides.append(1)
     return tuple(begin_strides), tuple(end_strides), tuple(step_strides), shrink_axis
+
+
+@constexpr
+def mstype_eq(x, y):
+    if x == y:
+        return True
+    return False
+
+
+@constexpr
+def scalar_to_tensor(x):
+    """Convert a scalar to a tensor"""
+    return Tensor(x)

@@ -15,11 +15,7 @@
  */
 
 #include "backend/kernel_compiler/hccl/hcom_all_broadcast.h"
-
-#include <algorithm>
-#include <string>
 #include <memory>
-
 #include "utils/ms_context.h"
 
 namespace mindspore {
@@ -29,7 +25,7 @@ bool HcomAllBroadCastKernel::Launch(const std::vector<AddressPtr> &inputs,
                                     const std::vector<AddressPtr> & /*outputs*/, void *stream_ptr) {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  if (context_ptr->enable_task_sink()) {
+  if (context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK)) {
     return true;
   }
   if (inputs.empty() || hccl_data_type_list_.empty()) {
@@ -38,7 +34,7 @@ bool HcomAllBroadCastKernel::Launch(const std::vector<AddressPtr> &inputs,
   }
   const char *tag = "Hccl-BroadCast";
   MS_EXCEPTION_IF_NULL(inputs[0]);
-  hcclResult_t ret =
+  HcclResult ret =
     hcom_broadcast(tag, inputs[0]->addr, hccl_count_, hccl_data_type_list_[0], root_id_, nullptr, stream_ptr);
   if (ret != HCCL_SUCCESS) {
     MS_LOG(ERROR) << "HcomBroadcastOp : hcom_broadcast fail, return: " << static_cast<int>(ret);

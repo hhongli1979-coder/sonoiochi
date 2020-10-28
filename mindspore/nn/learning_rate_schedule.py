@@ -32,10 +32,10 @@ class LearningRateSchedule(Cell):
         """
         Defines the computation to get the current learning rate.
 
-        This method should be overridden by all subclasses.
+        This method must be overridden by all subclasses.
 
         Note:
-            The output should be a Tensor of scalar.
+            The output must be a Tensor of scalar.
 
         Inputs:
             Tensor. The current step number.
@@ -44,11 +44,11 @@ class LearningRateSchedule(Cell):
 
 
 def _check_inputs(learning_rate, decay_rate, decay_steps, is_stair, cls_name):
-    validator.check_integer('decay_steps', decay_steps, 0, Rel.GT, cls_name)
-    validator.check_float_positive('learning_rate', learning_rate, cls_name)
-    validator.check_float_legal_value('learning_rate', learning_rate, cls_name)
-    validator.check_float_positive('decay_rate', decay_rate, cls_name)
-    validator.check_float_legal_value('decay_rate', decay_rate, cls_name)
+    validator.check_positive_int(decay_steps, 'decay_steps', cls_name)
+    validator.check_positive_float(learning_rate, 'learning_rate', cls_name)
+    validator.check_is_float(learning_rate, 'learning_rate', cls_name)
+    validator.check_positive_float(decay_rate, 'decay_rate', cls_name)
+    validator.check_is_float(decay_rate, 'decay_rate', cls_name)
     validator.check_value_type('is_stair', is_stair, [bool], cls_name)
 
 
@@ -61,14 +61,21 @@ class ExponentialDecayLR(LearningRateSchedule):
     .. math::
         decayed\_learning\_rate[i] = learning\_rate * decay\_rate^{p}
 
-    Where :math:`p = \frac{current\_step}{decay\_steps}`, if `is_stair` is True, The formula
-    is :math:`p = floor(\frac{current\_step}{decay\_steps})`.
+    Where :
+
+    .. math::
+        p = \frac{current\_step}{decay\_steps}
+
+    If `is_stair` is True, the formula is :
+
+    .. math::
+        p = floor(\frac{current\_step}{decay\_steps})
 
     Args:
         learning_rate (float): The initial value of learning rate.
         decay_rate (float): The decay rate.
         decay_steps (int): A value used to calculate decayed learning rate.
-        is_stair (bool): If true, learning rate decay once every `decay_steps` times. Default: False.
+        is_stair (bool): If true, learning rate is decayed once every `decay_steps` time. Default: False.
 
     Inputs:
         Tensor. The current step number.
@@ -80,7 +87,7 @@ class ExponentialDecayLR(LearningRateSchedule):
         >>> learning_rate = 0.1
         >>> decay_rate = 0.9
         >>> decay_steps = 4
-        >>> global_step = Tenosr(2, mstype.int32)
+        >>> global_step = Tensor(2, mstype.int32)
         >>> exponential_decay_lr = ExponentialDecayLR(learning_rate, decay_rate, decay_steps)
         >>> exponential_decay_lr(global_step)
     """
@@ -110,14 +117,21 @@ class NaturalExpDecayLR(LearningRateSchedule):
     .. math::
         decayed\_learning\_rate[i] = learning\_rate * e^{-decay\_rate * p}
 
-    Where :math:`p = \frac{current\_step}{decay\_steps}`, if `is_stair` is True, The formula
-    is :math:`p = floor(\frac{current\_step}{decay\_steps})`.
+    Where :
+
+    .. math::
+        p = \frac{current\_step}{decay\_steps}
+
+    If `is_stair` is True, the formula is :
+
+    .. math::
+        p = floor(\frac{current\_step}{decay\_steps})
 
     Args:
         learning_rate (float): The initial value of learning rate.
         decay_rate (float): The decay rate.
         decay_steps (int): A value used to calculate decayed learning rate.
-        is_stair (bool): If true, learning rate decay once every `decay_steps` times. Default: False.
+        is_stair (bool): If true, learning rate is decayed once every `decay_steps` time. Default: False.
 
     Inputs:
         Tensor. The current step number.
@@ -129,7 +143,7 @@ class NaturalExpDecayLR(LearningRateSchedule):
         >>> learning_rate = 0.1
         >>> decay_rate = 0.9
         >>> decay_steps = 4
-        >>> global_step = Tenosr(2, mstype.int32)
+        >>> global_step = Tensor(2, mstype.int32)
         >>> natural_exp_decay_lr = NaturalExpDecayLR(learning_rate, decay_rate, decay_steps, True)
         >>> natural_exp_decay_lr(global_step)
     """
@@ -160,8 +174,15 @@ class InverseDecayLR(LearningRateSchedule):
     .. math::
         decayed\_learning\_rate[i] = learning\_rate / (1 + decay\_rate * p)
 
-    Where :math:`p = \frac{current\_step}{decay\_steps}`, if `is_stair` is True, The formula
-    is :math:`p = floor(\frac{current\_step}{decay\_steps})`.
+    Where :
+
+    .. math::
+        p = \frac{current\_step}{decay\_steps}
+
+    If `is_stair` is True, The formula is :
+
+    .. math::
+        p = floor(\frac{current\_step}{decay\_steps})
 
     Args:
         learning_rate (float): The initial value of learning rate.
@@ -225,7 +246,7 @@ class CosineDecayLR(LearningRateSchedule):
         >>> min_lr = 0.01
         >>> max_lr = 0.1
         >>> decay_steps = 4
-        >>> global_step = Tenosr(2, mstype.int32)
+        >>> global_step = Tensor(2, mstype.int32)
         >>> cosine_decay_lr = CosineDecayLR(min_lr, max_lr, decay_steps)
         >>> cosine_decay_lr(global_steps)
     """
@@ -233,10 +254,10 @@ class CosineDecayLR(LearningRateSchedule):
         super(CosineDecayLR, self).__init__()
         if not isinstance(min_lr, float):
             raise TypeError("min_lr must be float.")
-        validator.check_number_range("min_lr", min_lr, 0.0, float("inf"), Rel.INC_LEFT, self.cls_name)
-        validator.check_float_positive('max_lr', max_lr, self.cls_name)
-        validator.check_float_legal_value('max_lr', max_lr, self.cls_name)
-        validator.check_integer('decay_steps', decay_steps, 0, Rel.GT, self.cls_name)
+        validator.check_non_negative_float(min_lr, "min_lr", self.cls_name)
+        validator.check_positive_float(max_lr, 'max_lr', self.cls_name)
+        validator.check_is_float(max_lr, 'max_lr', self.cls_name)
+        validator.check_positive_int(decay_steps, "decay_steps", self.cls_name)
         if min_lr >= max_lr:
             raise ValueError('`max_lr` should be greater than `min_lr`.')
         self.min_lr = min_lr
@@ -263,16 +284,22 @@ class PolynomialDecayLR(LearningRateSchedule):
         decayed\_learning\_rate[i] = (learning\_rate - end\_learning\_rate) *
         (1 - tmp\_step / tmp\_decay\_steps)^{power} + end\_learning\_rate
 
-    Where :math:`tmp\_step=min(current\_step, decay\_steps).
-    If `update_decay_steps` is true, update the value of `tmp_decay_step` every `decay_steps`. The formula
-    is :math:`tmp\_decay\_steps = decay\_steps * ceil(current\_step / decay\_steps)`
+    Where :
+
+    .. math::
+        tmp\_step=min(current\_step, decay\_steps)
+
+    If `update_decay_steps` is true, update the value of `tmp_decay_step` every `decay_steps`. The formula is :
+
+    .. math::
+        tmp\_decay\_steps = decay\_steps * ceil(current\_step / decay\_steps)
 
     Args:
         learning_rate (float): The initial value of learning rate.
         end_learning_rate (float): The end value of learning rate.
         decay_steps (int): A value used to calculate decayed learning rate.
-        power (float): A value used to calculate decayed learning rate. This parameter should be greater than 0.
-        update_decay_steps (bool): If true, learning rate decay once every `decay_steps` times. Default: False.
+        power (float): A value used to calculate decayed learning rate. This parameter must be greater than 0.
+        update_decay_steps (bool): If true, learning rate is decayed once every `decay_steps` time. Default: False.
 
     Inputs:
         Tensor. The current step number.
@@ -285,22 +312,21 @@ class PolynomialDecayLR(LearningRateSchedule):
         >>> end_learning_rate = 0.01
         >>> decay_steps = 4
         >>> power = 0.5
-        >>> global_step = Tenosr(2, mstype.int32)
+        >>> global_step = Tensor(2, mstype.int32)
         >>> polynomial_decay_lr = PolynomialDecayLR(learning_rate, end_learning_rate, decay_steps, power)
         >>> polynomial_decay_lr(global_step)
     """
     def __init__(self, learning_rate, end_learning_rate, decay_steps, power, update_decay_steps=False):
         super(PolynomialDecayLR, self).__init__()
-        validator.check_float_positive('learning_rate', learning_rate, None)
-        validator.check_float_legal_value('learning_rate', learning_rate, None)
+        validator.check_positive_float(learning_rate, 'learning_rate')
+        validator.check_is_float(learning_rate, 'learning_rate')
         if not isinstance(end_learning_rate, float):
             raise TypeError("end_learning_rate must be float.")
-        validator.check_number_range("end_learning_rate", end_learning_rate, 0.0, float("inf"), Rel.INC_LEFT,
-                                     self.cls_name)
-        validator.check_integer('decay_steps', decay_steps, 0, Rel.GT, self.cls_name)
+        validator.check_non_negative_float(end_learning_rate, "end_learning_rate", self.cls_name)
+        validator.check_positive_int(decay_steps, 'decay_steps', self.cls_name)
         validator.check_value_type('update_decay_steps', update_decay_steps, [bool], self.cls_name)
-        validator.check_float_positive('power', power, self.cls_name)
-        validator.check_float_legal_value('power', power, self.cls_name)
+        validator.check_positive_float(power, 'power', self.cls_name)
+        validator.check_is_float(power, 'power', self.cls_name)
 
         self.decay_steps = decay_steps
         self.start_learning_rate = learning_rate
@@ -334,7 +360,10 @@ class WarmUpLR(LearningRateSchedule):
     .. math::
         warmup\_learning\_rate[i] = learning\_rate * tmp\_step / warmup\_steps
 
-    Where :math:`tmp\_step=min(current\_step, warmup\_steps)`.
+    Where :
+
+    .. math:
+        tmp\_step=min(current\_step, warmup\_steps)
 
     Args:
         learning_rate (float): The initial value of learning rate.
@@ -357,8 +386,8 @@ class WarmUpLR(LearningRateSchedule):
         super(WarmUpLR, self).__init__()
         if not isinstance(learning_rate, float):
             raise TypeError("learning_rate must be float.")
-        validator.check_number_range("learning_rate", learning_rate, 0.0, float("inf"), Rel.INC_LEFT, self.cls_name)
-        validator.check_integer('warmup_steps', warmup_steps, 0, Rel.GT, self.cls_name)
+        validator.check_non_negative_float(learning_rate, "learning_rate", self.cls_name)
+        validator.check_positive_int(warmup_steps, 'warmup_steps', self.cls_name)
         self.warmup_steps = warmup_steps
         self.learning_rate = learning_rate
         self.min = P.Minimum()

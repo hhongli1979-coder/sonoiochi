@@ -15,11 +15,12 @@
  */
 
 #include "src/runtime/kernel/arm/fp32/pooling.h"
-#include "src/runtime/kernel/arm/nnacl/fp32/pooling.h"
+#include <float.h>
+#include "nnacl/fp32/pooling.h"
 #include "src/kernel_registry.h"
 #include "src/runtime/runtime_api.h"
 #include "include/errorcode.h"
-#include "src/runtime/kernel/arm/nnacl/op_base.h"
+#include "nnacl/op_base.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -34,30 +35,45 @@ int PoolingCPUKernel::Init() {
     MS_LOG(ERROR) << "PoolingBase Init failed.";
     return RET_ERROR;
   }
-  return RET_OK;
+  if (!InferShapeDone()) {
+    return RET_OK;
+  }
+  return ReSize();
 }
 
 int PoolingCPUKernel::ReSize() {
-  auto ret = Init();
+  auto ret = PoolingBaseCPUKernel::ReSize();
   if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Pooling resize init failed.";
-    return RET_ERROR;
+    MS_LOG(ERROR) << "PoolingBase ReSize fai1!ret: " << ret;
+    return ret;
   }
   return RET_OK;
 }
 
 int PoolingCPUKernel::RunImpl(int task_id) {
-  auto input_ptr = reinterpret_cast<float *>(inputs_.at(kInputIndex)->Data());
-  auto output_ptr = reinterpret_cast<float *>(outputs_.at(kOutputIndex)->Data());
-  if (pooling_param_->max_pooling_) {
-    MaxPooling(input_ptr, output_ptr, pooling_param_, task_id);
+  auto input_ptr = reinterpret_cast<float *>(in_tensors_.at(kInputIndex)->MutableData());
+  auto output_ptr = reinterpret_cast<float *>(out_tensors_.at(kOutputIndex)->MutableData());
+  float minf = -FLT_MAX;
+  float maxf = FLT_MAX;
+  if (pooling_param_->act_type_ == ActType_Relu) {
+    minf = 0.f;
+  } else if (pooling_param_->act_type_ == ActType_Relu6) {
+    minf = 0.f;
+    maxf = 6.f;
+  }
+  if (pooling_param_->pool_mode_ == PoolMode_MaxPool) {
+    MaxPooling(input_ptr, output_ptr, pooling_param_, task_id, minf, maxf);
   } else {
-    AvgPooling(input_ptr, output_ptr, pooling_param_, task_id);
+    auto ret = AvgPooling(input_ptr, output_ptr, pooling_param_, task_id, minf, maxf);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "AcgPooling run failed.";
+      return ret;
+    }
   }
   return RET_OK;
 }
 
-int PoolingImpl(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+int PoolingImpl(void *cdata, int task_id) {
   auto pooling = reinterpret_cast<PoolingCPUKernel *>(cdata);
   auto error_code = pooling->RunImpl(task_id);
   if (error_code != RET_OK) {
@@ -68,7 +84,7 @@ int PoolingImpl(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
 }
 
 int PoolingCPUKernel::Run() {
-  int error_code = LiteBackendParallelLaunch(PoolingImpl, this, thread_count_);
+  int error_code = ParallelLaunch(this->context_->thread_pool_, PoolingImpl, this, thread_count_);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "pooling error error_code[" << error_code << "]";
     return RET_ERROR;

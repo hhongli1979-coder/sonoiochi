@@ -14,11 +14,11 @@
  * limitations under the License.
  */
 
-#ifndef MS_ONNX_ARITHMETIC_OPREATION_PARSER_H
-#define MS_ONNX_ARITHMETIC_OPREATION_PARSER_H
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_ONNX_ARITHMETIC_OPREATION_PARSER_H
+#define MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_ONNX_ARITHMETIC_OPREATION_PARSER_H
 
-#include "mindspore/lite/tools/converter/parser/onnx/onnx_node_parser.h"
-#include "mindspore/lite/tools/converter/parser/onnx/onnx_node_parser_registry.h"
+#include "tools/converter/parser/onnx/onnx_node_parser.h"
+#include "tools/converter/parser/onnx/onnx_node_parser_registry.h"
 
 namespace mindspore {
 namespace lite {
@@ -165,7 +165,36 @@ class OnnxTanhParser : public OnnxNodeParser {
   OnnxTanhParser() : OnnxNodeParser("Tanh") {}
   STATUS Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) override;
 };
+
+class OnnxSignParser : public OnnxNodeParser {
+ public:
+  OnnxSignParser() : OnnxNodeParser("Sign") {}
+  STATUS Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) override;
+};
+
+class OnnxAndParser : public OnnxNodeParser {
+ public:
+  OnnxAndParser() : OnnxNodeParser("And") {}
+  STATUS Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) override;
+};
+
+class OnnxOrParser : public OnnxNodeParser {
+ public:
+  OnnxOrParser() : OnnxNodeParser("Or") {}
+  STATUS Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) override;
+};
+
+class OnnxNotParser : public OnnxNodeParser {
+ public:
+  OnnxNotParser() : OnnxNodeParser("Not") {}
+  STATUS Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) override;
+};
+
+class OnnxRoundParser : public OnnxNodeParser {
+ public:
+  OnnxRoundParser() : OnnxNodeParser("Round") {}
+  STATUS Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) override;
+};
 }  // namespace lite
 }  // namespace mindspore
-#endif  // MS_ONNX_ARITHMETIC_OPREATION_PARSER_H
-
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_ONNX_ARITHMETIC_OPREATION_PARSER_H

@@ -18,9 +18,8 @@
 #include <memory>
 #include <vector>
 #include <functional>
-#include "frontend/operator/ops.h"
+#include "base/core_ops.h"
 #include "utils/utils.h"
-#include "ir/graph_utils.h"
 #include "utils/log_adapter.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "backend/session/kernel_graph.h"
@@ -29,7 +28,6 @@
 namespace mindspore {
 namespace opt {
 namespace {
-
 static std::vector<size_t> g_output_idx;
 
 bool HasAtomic(const AnfNodePtr &input) {

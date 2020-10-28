@@ -20,9 +20,9 @@ It shows how well the model works on a dataset and the optimization target which
 """
 
 from .loss import L1Loss, MSELoss, SmoothL1Loss, \
-    SoftmaxCrossEntropyWithLogits, SoftmaxCrossEntropyExpand, CosineEmbeddingLoss
+    SoftmaxCrossEntropyWithLogits, BCELoss, CosineEmbeddingLoss, \
+    SampledSoftmaxLoss
 
 __all__ = ['L1Loss', 'MSELoss', 'SmoothL1Loss',
-           'SoftmaxCrossEntropyWithLogits',
-           'SoftmaxCrossEntropyExpand',
-           'CosineEmbeddingLoss']
+           'SoftmaxCrossEntropyWithLogits', 'BCELoss',
+           'CosineEmbeddingLoss', 'SampledSoftmaxLoss']

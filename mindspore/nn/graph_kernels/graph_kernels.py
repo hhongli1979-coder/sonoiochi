@@ -21,7 +21,7 @@ from ...ops import operations as P
 from ...ops.primitive import PrimitiveWithInfer, prim_attr_register
 from ...ops.composite import multitype_ops as C
 from ...ops.operations import _grad_ops as G
-from ..._checkparam import ParamValidator as validator
+from ..._checkparam import Validator
 from ..cell import Cell, GraphKernel
 
 
@@ -33,7 +33,7 @@ class InplaceAssign(PrimitiveWithInfer):
 
     Inputs:
         - **variable** (Parameter) - The `Parameter`.
-        - **value** (Tensor) - The value to assign.
+        - **value** (Tensor) - The value to be assigned.
         - **depend** (Tensor) - The dependent tensor to keep this op connected in graph.
 
     Outputs:
@@ -106,11 +106,11 @@ class MinimumGrad(GraphKernel):
     """
     Backprop function for Minimum operator.
 
-    Compares x and y elementwise, dout should has the same shape with x and y.
+    Compares x and y elementwise, dout must has the same shape with x and y.
 
     Inputs:
         - **x** (Tensor) - The first input
-        - **y** (Tensor) - x and y should have same shape
+        - **y** (Tensor) - x and y must have same shape
         - **dout** (Tensor) - Has the same shape as x and y, next operator's backprop output
 
     Outputs:
@@ -136,7 +136,6 @@ class MinimumGrad(GraphKernel):
     def construct(self, x, y, dout):
         cmp_result = self.less_equal(x, y)
         dx = self.select(cmp_result, dout, self.zeros_like(dout))
-        # dy = self.select(cmp_result, self.zeros_like(dout), dout)
         dy = dout - dx
 
         return dx, dy
@@ -195,7 +194,7 @@ class ApplyMomentum(GraphKernel):
                  use_locking=False,
                  gradient_scale=1.0):
         super(ApplyMomentum, self).__init__()
-        self.gradient_scale = validator.check_type('gradient_scale', gradient_scale, [float])
+        self.gradient_scale = Validator.check_type('gradient_scale', gradient_scale, [float])
         self.fake_output_assign_1 = InplaceAssign()
         self.fake_output_assign_1.add_prim_attr("fake_output", True)
         self.fake_output_assign_2 = InplaceAssign()
@@ -274,7 +273,7 @@ class EqualCount(GraphKernel):
     """
     Computes the number of the same elements of two tensors.
 
-    The two input tensors should have same shape and data type.
+    The two input tensors must have the same shape and data type.
 
     Inputs:
         x (Tensor): the first input tensor.
@@ -309,8 +308,8 @@ class ReduceMean(GraphKernel):
     The dtype of the tensor to be reduced is number.
 
     Args:
-        keep_dims (bool): If True, keep these reduced dimensions and the length is 1.
-                          If False, don't keep these dimensions. Default : False.
+        keep_dims (bool): If true, keep these reduced dimensions and the length is 1.
+                          If false, don't keep these dimensions. Default: False.
 
     Inputs:
         - **input_x** (Tensor[Number]) - The input tensor.
@@ -318,13 +317,13 @@ class ReduceMean(GraphKernel):
           Only constant value is allowed.
 
     Outputs:
-        Tensor, has the same dtype as the 'input_x'.
+        Tensor, has the same dtype as the `input_x`.
 
-        - If axis is (), and keep_dims is false,
+        - If axis is (), and keep_dims is False,
           the output is a 0-D tensor representing the sum of all elements in the input tensor.
-        - If axis is int, set as 2, and keep_dims is false,
+        - If axis is int, set as 2, and keep_dims is False,
           the shape of output is :math:`(x_1, x_3, ..., x_R)`.
-        - If axis is tuple(int), set as (2, 3), and keep_dims is false,
+        - If axis is tuple(int), set as (2, 3), and keep_dims is False,
           the shape of output is :math:`(x_1, x_4, ..., x_R)`.
 
     Examples:
@@ -335,7 +334,7 @@ class ReduceMean(GraphKernel):
 
     def __init__(self, keep_dims=True):
         super(ReduceMean, self).__init__()
-        self.keep_dims = validator.check_type('keep_dims', keep_dims, [bool])
+        self.keep_dims = Validator.check_type('keep_dims', keep_dims, [bool])
         self.sum = P.ReduceSum(self.keep_dims)
 
     def construct(self, x, axis):
@@ -394,7 +393,7 @@ class SoftmaxCrossEntropyWithLogits(GraphKernel):
         - **labels** (Tensor) - Ground truth labels, with shape :math:`(N, C)`.
 
     Outputs:
-        Tuple of 2 Tensor, the loss shape is `(N,)`, and the dlogits with the same shape as `logits`.
+        Tuple of 2 Tensors, the loss shape is `(N,)`, and the dlogits with the same shape as `logits`.
 
     Examples:
         >>> logits = Tensor([[2, 4, 1, 4, 5], [2, 1, 2, 4, 3]], mindspore.float32)
@@ -432,8 +431,8 @@ class LayerNormForward(GraphKernel):
     """ Forward function of the LayerNorm operator. """
     def __init__(self, begin_norm_axis=1, begin_params_axis=1):
         super(LayerNormForward, self).__init__()
-        self.begin_norm_axis = validator.check_type('begin_norm_axis', begin_norm_axis, [int])
-        self.begin_params_axis = validator.check_type('begin_params_axis', begin_params_axis, [int])
+        self.begin_norm_axis = Validator.check_type('begin_norm_axis', begin_norm_axis, [int])
+        self.begin_params_axis = Validator.check_type('begin_params_axis', begin_params_axis, [int])
         self.mul = P.Mul()
         self.sum_keep_dims = P.ReduceSum(keep_dims=True)
         self.sub = P.Sub()
@@ -610,7 +609,7 @@ class LayerNormBetaGammaBackprop(GraphKernel):
         - **input_gamma**(Tensor) - The fourth input of the forward function of LayerNorm.
 
     Outputs:
-        Tuple of 2 Tensor, the backprop outputs.
+        Tuple of 2 Tensors, the backprop outputs.
 
         - **pd_beta**(Tensor) - The first item of return value of this operator, will be used as
                     the second item of the LayerNorm's backprop function.
@@ -661,7 +660,7 @@ class LogSoftmax(GraphKernel):
     Log Softmax activation function.
 
     Applies the Log Softmax function to the input tensor on the specified axis.
-    Suppose a slice along the given aixs :math:`x` then for each element :math:`x_i`
+    Suppose a slice in the given aixs :math:`x` then for each element :math:`x_i`
     the Log Softmax function is shown as follows:
 
     .. math::
@@ -687,7 +686,7 @@ class LogSoftmax(GraphKernel):
 
     def __init__(self, axis=-1):
         super(LogSoftmax, self).__init__()
-        self.axis = validator.check_type('axis', axis, [int])
+        self.axis = Validator.check_type('axis', axis, [int])
         self.max_keep_dims = P.ReduceMax(keep_dims=True)
         self.sub = P.Sub()
         self.exp = P.Exp()
@@ -953,13 +952,13 @@ class Softmax(GraphKernel):
 
     def __init__(self, axis):
         super(Softmax, self).__init__()
-        validator.check_type("axis", axis, [int, tuple])
+        Validator.check_type("axis", axis, [int, tuple])
         if isinstance(axis, int):
             self.axis = (axis,)
         else:
             self.axis = axis
         for item in self.axis:
-            validator.check_type("item of axis", item, [int])
+            Validator.check_type("item of axis", item, [int])
         self.max = P.ReduceMax(keep_dims=True)
         self.sub = P.Sub()
         self.exp = P.Exp()
@@ -987,10 +986,10 @@ class LayerNorm(Cell):
     Applies Layer Normalization over a mini-batch of inputs.
 
     Layer normalization is widely used in recurrent neural networks. It applies
-    normalization over a mini-batch of inputs for each single training case as described
+    normalization on a mini-batch of inputs for each single training case as described
     in the paper `Layer Normalization <https://arxiv.org/pdf/1607.06450.pdf>`_. Unlike batch
     normalization, layer normalization performs exactly the same computation at training and
-    testing times. It can be described using the following formula. It is applied across all channels
+    testing time. It can be described using the following formula. It is applied across all channels
     and pixel but only one batch size.
 
     .. math::
@@ -1000,10 +999,10 @@ class LayerNorm(Cell):
         normalized_shape (Union(tuple[int], list[int]): The normalization is performed over axis
             `begin_norm_axis ... R - 1`.
         begin_norm_axis (int): It first normalization dimension: normalization will be performed along dimensions
-            `begin_norm_axis: rank(inputs)`, the value should be in [-1, rank(input)). Default: -1.
+            `begin_norm_axis: rank(inputs)`, the value must be in [-1, rank(input)). Default: -1.
         begin_params_axis (int): The first parameter(beta, gamma)dimension: scale and centering parameters
             will have dimensions `begin_params_axis: rank(inputs)` and will be broadcast with
-            the normalized inputs accordingly, the value should be in [-1, rank(input)). Default: -1.
+            the normalized inputs accordingly, the value must be in [-1, rank(input)). Default: -1.
         gamma_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the gamma weight.
             The values of str refer to the function `initializer` including 'zeros', 'ones', 'xavier_uniform',
             'he_uniform', etc. Default: 'ones'.
@@ -1137,12 +1136,12 @@ class LambNextMV(GraphKernel):
         - **inputsx3** (Tensor) - The thirteenth input tensor to be computed.
 
     Outputs:
-        Tuple of 2 Tensor.
+        Tuple of 2 Tensors.
 
-        - **add3** (Tensor) - The shape is same as the shape after broadcasting, and the data type is
-                              the one with high precision or high digits among the inputs.
-        - **realdiv4** (Tensor) - The shape is same as the shape after broadcasting, and the data type is
-                                  the one with high precision or high digits among the inputs.
+        - **add3** (Tensor) - the shape is the same as the one after broadcasting, and the data type is
+                              the one with higher precision or higher digits among the inputs.
+        - **realdiv4** (Tensor) - the shape is the same as the one after broadcasting, and the data type is
+                                  the one with higher precision or higher digits among the inputs.
 
     Examples:
         >>> lamb_next_mv = LambNextMV()

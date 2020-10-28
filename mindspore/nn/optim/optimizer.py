@@ -26,10 +26,9 @@ from mindspore.common.initializer import initializer
 from mindspore.common.tensor import Tensor, RowTensor
 import mindspore.common.dtype as mstype
 from mindspore._checkparam import Validator as validator
-from mindspore._checkparam import Rel
 from mindspore import log as logger
 from mindspore.parallel._utils import _get_global_rank, _get_device_num, _get_parallel_mode
-from mindspore.train.parallel_utils import ParallelMode
+from mindspore.context import ParallelMode
 from mindspore import context
 from mindspore.nn.learning_rate_schedule import LearningRateSchedule
 
@@ -39,8 +38,6 @@ __all__ = ['Optimizer']
 class Optimizer(Cell):
     """
     Base class for all optimizers.
-
-    This class defines the API to add Ops to train a model.
 
     Note:
         This class defines the API to add Ops to train a model. Never use
@@ -55,18 +52,18 @@ class Optimizer(Cell):
         To improve parameter groups performance, the customized order of parameters can be supported.
 
     Args:
-        learning_rate (Union[float, Tensor, Iterable, LearningRateSchedule]): A value or graph for the learning
-            rate. When the learning_rate is a Iterable or a Tensor with dimension of 1, use dynamic learning rate, then
+        learning_rate (Union[float, Tensor, Iterable, LearningRateSchedule]): A value or a graph for the learning
+            rate. When the learning_rate is an Iterable or a Tensor in a 1D dimension, use dynamic learning rate, then
             the i-th step will take the i-th value as the learning rate. When the learning_rate is LearningRateSchedule,
             use dynamic learning rate, the i-th learning rate will be calculated during the process of training
-            according to the formula of LearningRateSchedule. When the learning_rate is a float or a Tensor with
-            dimension of 0, use fixed learning rate. Other cases are not supported. The float learning rate should be
+            according to the formula of LearningRateSchedule. When the learning_rate is a float or a Tensor in a zero
+            dimension, use fixed learning rate. Other cases are not supported. The float learning rate must be
             equal to or greater than 0. If the type of `learning_rate` is int, it will be converted to float.
         parameters (Union[list[Parameter], list[dict]]): When the `parameters` is a list of `Parameter` which will be
-            updated, the element in `parameters` should be class `Parameter`. When the `parameters` is a list of `dict`,
+            updated, the element in `parameters` must be class `Parameter`. When the `parameters` is a list of `dict`,
             the "params", "lr", "weight_decay" and "order_params" are the keys can be parsed.
 
-            - params: Required. The value should be a list of `Parameter`.
+            - params: Required. The value must be a list of `Parameter`.
 
             - lr: Optional. If "lr" in the keys, the value of corresponding learning rate will be used.
               If not, the `learning_rate` in the API will be used.
@@ -74,18 +71,18 @@ class Optimizer(Cell):
             - weight_decay: Optional. If "weight_decay" in the keys, the value of corresponding weight decay
               will be used. If not, the `weight_decay` in the API will be used.
 
-            - order_params: Optional. If "order_params" in the keys, the value should be the order of parameters and
+            - order_params: Optional. If "order_params" in the keys, the value must be the order of parameters and
               the order will be followed in optimizer. There are no other keys in the `dict` and the parameters which
-              in the value of 'order_params' should be in one of group parameters.
+              in the value of 'order_params' must be in one of group parameters.
 
-        weight_decay (float): A floating point value for the weight decay. It should be equal to or greater than 0.
+        weight_decay (float): A floating point value for the weight decay. It must be equal to or greater than 0.
             If the type of `weight_decay` input is int, it will be converted to float. Default: 0.0.
-        loss_scale (float): A floating point value for the loss scale. It should be greater than 0. If the
+        loss_scale (float): A floating point value for the loss scale. It must be greater than 0. If the
             type of `loss_scale` input is int, it will be converted to float. Default: 1.0.
 
     Raises:
-        ValueError: If the learning_rate is a Tensor, but the dims of tensor is greater than 1.
-        TypeError: If the learning_rate is not any of the three types: float, Tensor, Iterable.
+        ValueError: If the learning_rate is a Tensor, but the dimension of tensor is greater than 1.
+        TypeError: If the learning_rate is not any of the three types: float, Tensor, nor Iterable.
     """
 
     def __init__(self, learning_rate, parameters, weight_decay=0.0, loss_scale=1.0):
@@ -102,11 +99,13 @@ class Optimizer(Cell):
         if isinstance(loss_scale, int):
             loss_scale = float(loss_scale)
         validator.check_value_type("loss_scale", loss_scale, [float], self.cls_name)
-        validator.check_number_range("loss_scale", loss_scale, 0.0, float("inf"), Rel.INC_NEITHER, self.cls_name)
+        validator.check_positive_float(loss_scale, "loss_scale", self.cls_name)
         self.loss_scale = loss_scale
 
         weight_decay = self._preprocess_weight_decay(weight_decay)
 
+        self._unique = True
+        self._target = 'Ascend'
         self.dynamic_lr = False
         self.assignadd = None
         self.global_step = None
@@ -150,15 +149,18 @@ class Optimizer(Cell):
         self.reciprocal_scale = 1.0 / loss_scale
         self.param_length = len(self.parameters)
         self.map_ = C.Map()
-
-        use_parallel = context.get_auto_parallel_context("enable_parallel_optimizer")
-        self.use_parallel = use_parallel
-        if use_parallel:
+        if context.get_auto_parallel_context("enable_parallel_optimizer"):
+            if _get_parallel_mode() == ParallelMode.DATA_PARALLEL:
+                self.use_parallel = True
+            elif _get_parallel_mode() in (ParallelMode.STAND_ALONE, ParallelMode.HYBRID_PARALLEL):
+                raise RuntimeError("Parallel optimizer is not supported in {}.".format(_get_parallel_mode()))
+            else:
+                self.use_parallel = False
+        else:
+            self.use_parallel = False
+        if self.use_parallel:
             if self.cls_name not in ["Lamb", "AdamWeightDecay"]:
                 raise RuntimeError("Optimizer segmentation does not support optimizer {}".format(self.cls_name))
-            if _get_parallel_mode() != ParallelMode.DATA_PARALLEL:
-                raise RuntimeError("Optimizer segmentation does not support parallel mode {}".format
-                                   (_get_parallel_mode()))
             self.dev_num = _get_device_num()
             if self.dev_num > self.param_length:
                 raise RuntimeError("Optimizer segmentation can not be applied when the number of parameters {} is"
@@ -172,6 +174,31 @@ class Optimizer(Cell):
         else:
             self.optim_filter = (True,) * self.param_length
 
+    @property
+    def unique(self):
+        """The method is to see whether to make unique. The input type is bool. The method is read-only."""
+        return self._unique
+
+    @unique.setter
+    def unique(self, value):
+        """Set whether the input value is unique."""
+        if not isinstance(value, bool):
+            raise TypeError("The value type must be bool, but got value type is {}".format(type(value)))
+        self._unique = value
+
+    @property
+    def target(self):
+        """The method is used to determine whether the parameter is updated on host or device. The input type is str
+           and can only be 'CPU' and 'Ascend'. In GPU environment, users can only configure value as 'CPU'.
+           The method is read-only."""
+        return self._target
+
+    @target.setter
+    def target(self, value):
+        """If the input value is set to "CPU", the parameters will be updated on the host using the Fused
+           optimizer operation."""
+        raise NotImplementedError
+
     def decay_weight(self, gradients):
         """
         Weight decay.
@@ -179,7 +206,7 @@ class Optimizer(Cell):
         An approach to reduce the overfitting of a deep learning neural network model.
 
         Args:
-            gradients (tuple[Tensor]): The gradients of `self.parameters`, and have the same shape with
+            gradients (tuple[Tensor]): The gradients of `self.parameters`, and have the same shape as
                 `self.parameters`.
 
         Returns:
@@ -204,7 +231,7 @@ class Optimizer(Cell):
         network.
 
         Args:
-            gradients (tuple[Tensor]): The gradients of `self.parameters`, and have the same shape with
+            gradients (tuple[Tensor]): The gradients of `self.parameters`, and have the same shape as
                 `self.parameters`.
 
         Returns:
@@ -216,11 +243,17 @@ class Optimizer(Cell):
 
         return gradients
 
+    def _grad_sparse_indices_deduplicate(self, gradients):
+        """ In the case of using big operators, de duplicate the 'indexes' in gradients."""
+        if self._target != 'CPU' and self._unique:
+            gradients = self.map_(F.partial(_indices_deduplicate), gradients)
+        return gradients
+
     def _preprocess_weight_decay(self, weight_decay):
         """Check weight decay, and convert int to float."""
         if isinstance(weight_decay, (float, int)):
             weight_decay = float(weight_decay)
-            validator.check_number_range("weight_decay", weight_decay, 0.0, float("inf"), Rel.INC_LEFT, self.cls_name)
+            validator.check_non_negative_float(weight_decay, "weight_decay", self.cls_name)
             return weight_decay
         raise TypeError("Weight decay should be int or float.")
 
@@ -228,7 +261,7 @@ class Optimizer(Cell):
         """Check lr value, and convert lr to a float, a Tensor or a LearningRateSchedule."""
         if isinstance(learning_rate, (float, int)):
             learning_rate = float(learning_rate)
-            validator.check_number_range("learning rate", learning_rate, 0.0, float("inf"), Rel.INC_LEFT, self.cls_name)
+            validator.check_non_negative_float(learning_rate, "learning rate", self.cls_name)
             return learning_rate
         if isinstance(learning_rate, Tensor) and learning_rate.dim() == 0:
             return learning_rate
@@ -317,7 +350,7 @@ class Optimizer(Cell):
                         raise ValueError("The Tensor type dynamic learning rate in group should be the same size.")
 
     def _init_group_params(self, parameters, learning_rate, weight_decay):
-        """Init learning rate or weight decay in group params."""
+        """Initialize learning rate or weight decay in group params."""
         self._parse_group_params(parameters, learning_rate)
         default_lr = self._build_single_lr(learning_rate, 'learning_rate')
 
@@ -513,7 +546,7 @@ def _tensor_apply_decay(weight_decay, if_apply, weight, gradient):
 
 
 _grad_scale = C.MultitypeFuncGraph("grad_scale")
-
+_indices_deduplicate = C.MultitypeFuncGraph("indices_deduplicate")
 
 @_grad_scale.register("Number", "Tensor")
 def tensor_grad_scale(scale, grad):
@@ -529,6 +562,24 @@ def tensor_grad_scale_with_sparse(scale, grad):
     if scale == 1.0:
         return grad
     return RowTensor(grad.indices, grad.values * scale, grad.dense_shape)
+
+
+@_indices_deduplicate.register("RowTensor")
+def rowtensor_deduplicate_indices_slices(grad):
+    """Unique the indices and sums the 'values' corresponding to the duplicate indices."""
+    indices = grad.indices
+    values = grad.values
+
+    unique_indices, index_position = P.Unique()(indices)
+    summed_values = P.UnsortedSegmentSum()(values, index_position, P.DynamicShape()(unique_indices)[0])
+
+    return RowTensor(unique_indices, summed_values, grad.dense_shape)
+
+
+@_indices_deduplicate.register("Tensor")
+def tensor_deduplicate_indice_slices(grad):
+    """Return the input gradient directly in the dense sences."""
+    return grad
 
 
 class _ConvertToCell(LearningRateSchedule):

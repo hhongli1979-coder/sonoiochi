@@ -18,21 +18,22 @@
 
 #include <vector>
 #include "src/lite_kernel.h"
-#include "ir/anf.h"
-#include "include/context.h"
-#include "src/runtime/kernel/arm/nnacl/flatten.h"
 
-using mindspore::lite::Context;
+#include "include/context.h"
+#include "nnacl/flatten.h"
+
+using mindspore::lite::InnerContext;
 
 namespace mindspore::kernel {
 class FlattenCPUKernel : public LiteKernel {
  public:
-  FlattenCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                   const std::vector<lite::tensor::Tensor *> &outputs, const Context *ctx)
-      : LiteKernel(parameter, inputs, outputs) {
+  FlattenCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                   const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx,
+                   const mindspore::lite::PrimitiveC *primitive)
+      : LiteKernel(parameter, inputs, outputs, ctx, primitive) {
     flatten_param_ = reinterpret_cast<FlattenParameter *>(parameter);
   }
-  ~FlattenCPUKernel() override { delete flatten_param_; }
+  ~FlattenCPUKernel() override = default;
 
   int Init() override;
   int ReSize() override;
@@ -44,4 +45,3 @@ class FlattenCPUKernel : public LiteKernel {
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_FLATTEN_H_
-

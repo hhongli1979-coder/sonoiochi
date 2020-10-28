@@ -46,13 +46,13 @@ tensor::TensorPtr CreateTensor(const AnfNodePtr &node) {
   // 2 set value of tensor
   auto data_ptr = indices_tensor->data_c();
   MS_EXCEPTION_IF_NULL(data_ptr);
-  std::vector<Eigen::half> half_data;
+  std::vector<float16> half_data;
   for (size_t i = 0; i < last_dim; ++i) {
-    half_data.emplace_back(Eigen::half(static_cast<float>(i)));
+    half_data.emplace_back(float16(static_cast<float>(i)));
   }
   for (size_t i = 0; i < last_dim; ++i) {
-    auto gap = static_cast<int>(i) - static_cast<int>(Eigen::half(static_cast<float>(i)));
-    half_data.emplace_back(Eigen::half(static_cast<float>(gap)));
+    auto gap = static_cast<int>(i) - static_cast<int>(float16(static_cast<float>(i)));
+    half_data.emplace_back(float16(static_cast<float>(gap)));
   }
   auto elem_num = last_dim * kFloat16Len * 2;
   auto ret_code = memcpy_s(data_ptr, static_cast<size_t>(indices_tensor->data().nbytes()), half_data.data(), elem_num);
@@ -127,6 +127,9 @@ const BaseRef TopKSplit::DefinePattern() const {
 const AnfNodePtr TopKSplit::Process(const FuncGraphPtr &func_graph, const AnfNodePtr &node, const EquivPtr &) const {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(node);
+  if (AnfAlgo::IsDynamicShape(node)) {
+    return nullptr;
+  }
   auto kernel_graph = func_graph->cast<KernelGraphPtr>();
   // set value node as topk's input
   auto cnode = node->cast<CNodePtr>();

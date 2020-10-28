@@ -21,18 +21,20 @@
 #include "src/lite_kernel.h"
 #include "schema/model_generated.h"
 
-
 namespace mindspore::kernel {
 class AddNCPUKernel : public LiteKernel {
  public:
-  AddNCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                const std::vector<lite::tensor::Tensor *> &outputs) : LiteKernel(parameter, inputs, outputs) {}
+  AddNCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx,
+                const mindspore::lite::PrimitiveC *primitive)
+      : LiteKernel(parameter, inputs, outputs, ctx, primitive) {}
   ~AddNCPUKernel() = default;
 
   int Init() override;
   int ReSize() override;
   int Run() override;
   int AddNParallelRun(int thread_id);
+
  private:
   float *in1_addr_;
   float *in2_addr_;

@@ -48,6 +48,7 @@ FuncGraph::FuncGraph()
       manager_(std::weak_ptr<FuncGraphManager>()),
       stub_(false) {
   debug_info_ = std::make_shared<GraphDebugInfo>();
+  switch_layer_input_ = std::make_shared<bool>(false);
 }
 
 abstract::AbstractBasePtr FuncGraph::ToAbstract() {
@@ -631,6 +632,19 @@ void FuncGraph::CheckOrder() {
     }
     MS_LOG(DEBUG) << "Check order okay.";
   }
+}
+CNodePtr FuncGraph::NewCNode(const PrimitivePtr &primitive, const std::vector<AnfNodePtr> &inputs) {
+  auto primitive_node = std::make_shared<ValueNode>(primitive);
+  std::vector<AnfNodePtr> input_node_list = {primitive_node};
+  std::copy(inputs.begin(), inputs.end(), std::back_inserter(input_node_list));
+  return NewCNode(input_node_list);
+}
+
+ParameterPtr FuncGraph::add_weight(const tensor::MetaTensorPtr &meta_tensor) {
+  auto parameter = add_parameter();
+  parameter->set_default_param(MakeValue(meta_tensor));
+  parameter->set_abstract(meta_tensor->ToAbstract());
+  return parameter;
 }
 
 size_t NewFgSeenGeneration() {

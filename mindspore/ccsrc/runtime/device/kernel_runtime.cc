@@ -24,92 +24,22 @@
 #include "utils/utils.h"
 #include "utils/ms_context.h"
 #include "frontend/operator/ops.h"
-#include "pipeline/jit/parse/python_adapter.h"
 #include "backend/session/kernel_graph.h"
 #include "backend/session/anf_runtime_algorithm.h"
-#include "backend/kernel_compiler/common_utils.h"
-#include "backend/kernel_compiler/oplib/oplib.h"
 #include "backend/optimizer/common/helper.h"
+#include "debug/data_dump/dump_json_parser.h"
 #include "ir/value.h"
+#include "utils/shape_utils.h"
 using mindspore::kernel::Address;
 using mindspore::kernel::AddressPtr;
 
 namespace mindspore {
 namespace device {
-KernelRuntime::~KernelRuntime() {
-#ifdef ENABLE_DUMP_E2E
-  dump_conf_ptr_ = nullptr;
-#endif
-}
+KernelRuntime::~KernelRuntime() {}
 
-bool KernelRuntime::Run(session::KernelGraph *graph, Debugger *debugger) {
-  bool ret = false;
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-#if defined(_WIN32) || defined(_WIN64)
-  auto start_time = std::chrono::steady_clock::now();
-#else
-  struct timeval start_time, end_time;
-  (void)gettimeofday(&start_time, nullptr);
-#endif
-  bool is_task_sink = context_ptr->enable_task_sink();
-  if (is_task_sink) {
-    ret = RunTask(graph);
-  } else {
-    ret = LaunchKernel(graph);
-  }
-#if defined(_WIN32) || defined(_WIN64)
-  auto end_time = std::chrono::steady_clock::now();
-  std::chrono::duration<double, std::ratio<1, 1000000>> cost = end_time - start_time;
-  MS_LOG(INFO) << "Call MS Run Success in " << cost.count() << " us";
-#else
-  (void)gettimeofday(&end_time, nullptr);
-  const uint64_t kUSecondInSecond = 1000000;
-  uint64_t cost = kUSecondInSecond * static_cast<uint64_t>(end_time.tv_sec - start_time.tv_sec);
-  cost += static_cast<uint64_t>(end_time.tv_usec - start_time.tv_usec);
-  MS_LOG(INFO) << "Call MS Run Success in " << cost << " us";
-#endif
-  return ret;
-}
+bool KernelRuntime::Load(session::KernelGraph *graph, bool is_task_sink) { return true; }
 
-// for D to impl
-bool KernelRuntime::DumpData(mindspore::session::KernelGraph *graph, Debugger *debugger) {
-  if (graph != nullptr) {
-    return true;
-  }
-  return false;
-}
-
-// for D to impl
-bool KernelRuntime::LoadData(mindspore::session::KernelGraph *graph, Debugger *debugger) {
-  if (graph != nullptr) {
-    return true;
-  }
-  return false;
-}
-
-// for D to impl
-bool KernelRuntime::GenTask(const session::KernelGraph *graph) {
-  if (graph != nullptr) {
-    return true;
-  }
-  return false;
-}
-
-bool KernelRuntime::LoadTask(const session::KernelGraph *graph) {
-  if (graph != nullptr) {
-    return true;
-  }
-  return false;
-}
-
-// for D to impl
-bool KernelRuntime::RunTask(const session::KernelGraph *graph) {
-  if (graph != nullptr) {
-    return true;
-  }
-  return false;
-}
+bool KernelRuntime::LoadData(session::KernelGraph *graph) { return false; }
 
 bool KernelRuntime::NodeOutputDeviceAddressExist(const AnfNodePtr &kernel, size_t index) {
   MS_EXCEPTION_IF_NULL(kernel);
@@ -155,6 +85,8 @@ void KernelRuntime::RunOpAssignMemory(const ValuePtr &pre_output_value,
                                       const std::vector<tensor::TensorPtr> &input_tensors,
                                       session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  mem_manager_->ResetDynamicMemory();
   RunOpAssignInputMemory(input_tensors, graph);
   AssignStaticMemoryValueNode(graph);
   RunOpAssignOutputNodeMemory(pre_output_value, graph);
@@ -194,36 +126,21 @@ void KernelRuntime::RunOpClearMemory(const session::KernelGraph *graph) {
 }
 
 bool KernelRuntime::DumpDataEnabled() {
-  bool ret = false;
-#ifdef ENABLE_DUMP_E2E
-  DumpConfPtr dump_conf = GetDumpConf();
-  MS_EXCEPTION_IF_NULL(dump_conf);
-  bool dump_flag = dump_conf->dump_enable();
-  if (!dump_flag) {
-    return ret;
-  }
-  ret = true;
-#endif
-  return ret;
+  auto &dump_json_parser = DumpJsonParser::GetInstance();
+  return dump_json_parser.e2e_dump_enabled();
 }
 
 bool KernelRuntime::DumpDataEnabledIteration() {
-  bool ret = false;
-#ifdef ENABLE_DUMP_E2E
-  if (!DumpDataEnabled()) {
-    return ret;
+  auto &dump_json_parser = DumpJsonParser::GetInstance();
+  if (!dump_json_parser.e2e_dump_enabled()) {
+    return false;
   }
-  DumpConfPtr dump_conf = GetDumpConf();
-  MS_EXCEPTION_IF_NULL(dump_conf);
-  uint32_t cur_iter = dump_conf->cur_iter() + 1;
-  if (dump_conf->dump_iter() != 0) {
-    if (cur_iter != dump_conf->dump_iter()) {
-      return ret;
-    }
+
+  auto cur_iter = dump_json_parser.cur_dump_iter() + 1;
+  if (dump_json_parser.iteration() != 0) {
+    return cur_iter == dump_json_parser.iteration();
   }
-  ret = true;
-#endif
-  return ret;
+  return true;
 }
 
 void KernelRuntime::AssignStaticMemory(session::KernelGraph *graph) {
@@ -341,14 +258,20 @@ void KernelRuntime::RunOpAssignOutputNodeMemory(const ValuePtr &pre_output_value
   for (size_t i = 0; i < output_nodes.size(); ++i) {
     auto output_node_with_index = AnfAlgo::VisitKernel(output_nodes[i], 0);
     if (!output_node_with_index.first->isa<CNode>()) {
-      MS_LOG(EXCEPTION) << "The output node should be a cnode , but it is "
-                        << output_node_with_index.first->DebugString();
+      if (output_node_with_index.first->isa<Parameter>()) {
+        auto param = output_node_with_index.first->cast<ParameterPtr>();
+        if (!param->has_default()) {
+          MS_LOG(EXCEPTION) << "The output parameter should be real parameter!";
+        }
+      }
+      continue;
     }
     auto real_output_cnode = output_node_with_index.first->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(real_output_cnode);
     MS_EXCEPTION_IF_NULL(pre_output_tensors[i]);
     if (pre_output_tensors[i]->device_address() == nullptr) {
-      MS_LOG(EXCEPTION) << "The address of pre output tensor [" << i << "] is a nullptr!";
+      MS_LOG(INFO) << "The address of pre output tensor [" << i << "] is a nullptr!";
+      continue;
     }
     if (opt::IsNopNode(real_output_cnode)) {
       if (real_output_cnode->inputs().size() < 2) {
@@ -367,6 +290,7 @@ void KernelRuntime::RunOpAssignOutputNodeMemory(const ValuePtr &pre_output_value
 void KernelRuntime::AssignStaticMemoryInput(const session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(mem_manager_);
+  MS_LOG(INFO) << "AssignStaticMemoryInput start";
   auto graph_inputs = graph->inputs();
   auto graph_valid_input = graph->valid_inputs();
   graph_inputs.insert(graph_inputs.end(), graph->child_graph_result().begin(), graph->child_graph_result().end());
@@ -407,20 +331,25 @@ void KernelRuntime::AssignStaticMemoryInput(const session::KernelGraph *graph) {
       // if graph output is a weight and doesn't link to any cnode, it's data type will be unknown
       if (output_type_id == kTypeUnknown) {
         MS_LOG(WARNING) << "It is not suggested to use a lonely weight parameter as the output of graph";
-        output_type_id = AnfAlgo::GetOutputInferDataType(item, index);
+        continue;
       }
       auto tensor_size = CountNodeDeviceMemorySize(item, index);
       auto address = CreateDeviceAddress(nullptr, tensor_size, AnfAlgo::GetOutputFormat(item, index), output_type_id);
+      MS_LOG(DEBUG) << "Malloc static memory for " << item->fullname_with_scope();
       if (mem_manager_->MallocMem(kStaticMem, tensor_size, address) == nullptr) {
         MS_LOG(EXCEPTION) << "Cannot alloc address when flag is: " << kStaticMem << ", tensor size is: " << tensor_size;
       }
+      MS_LOG(INFO) << "Malloc Input for graph " << graph->graph_id() << ", node: " << item->fullname_with_scope()
+                   << " index: " << index << " size: " << tensor_size;
       AnfAlgo::SetOutputAddr(address, index, item.get());
     }
   }
+  MS_LOG(INFO) << "AssignStaticMemoryInput end";
 }
 
-void KernelRuntime::AssignStaticMemoryOutput(session::KernelGraph *graph) {
+void KernelRuntime::AssignStaticMemoryOutput(const session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
+  MS_LOG(INFO) << "AssignStaticMemoryOutput start";
   auto nodes = AnfAlgo::GetAllOutput(graph->output(), {prim::kPrimTupleGetItem});
   std::vector<session::KernelWithIndex> non_communication_op;
   // Assign Communicate Op Memory firstly.
@@ -438,8 +367,10 @@ void KernelRuntime::AssignStaticMemoryOutput(session::KernelGraph *graph) {
   }
 
   for (const auto &item_with_index : non_communication_op) {
+    MS_LOG(DEBUG) << "AssignNodeOutputMem for " << item_with_index.first->fullname_with_scope();
     AssignNodeOutputMem(kStaticMem, item_with_index.first, SizeToInt(item_with_index.second));
   }
+  MS_LOG(INFO) << "AssignStaticMemoryOutput end";
 }
 
 void KernelRuntime::UpdateRefNodeOutputMem(const session::KernelGraph *graph) {
@@ -499,7 +430,7 @@ void KernelRuntime::AssignCommunicationNodeOutputMem(MemType type, const AnfNode
       MS_LOG(INFO) << "communication op addr exist";
       continue;
     }
-    if (context_ptr->enable_hccl()) {
+    if (context_ptr->get_param<bool>(MS_CTX_ENABLE_HCCL)) {
       mem_size = mem_manager_->GetCommonAlignSize(mem_size);
     }
     total_size += mem_size;
@@ -509,7 +440,13 @@ void KernelRuntime::AssignCommunicationNodeOutputMem(MemType type, const AnfNode
   if (type == kReuseDynamicMem) {
     // reuse communication op's all outputs' memory
     type = kReuseDynamicCommMem;
+    bool not_reuse = KernelMemNotReuse(node);
+    if (not_reuse) {
+      type = kDynamicMem;
+      MS_LOG(INFO) << "Disable Memory Reuse for " << node->fullname_with_scope() << "'s output.";
+    }
   }
+
   uint8_t *output_ptr = nullptr;
   for (size_t j = 0; j < align_size_list.size(); ++j) {
     std::string output_format = AnfAlgo::GetOutputFormat(node, j);
@@ -526,6 +463,7 @@ void KernelRuntime::AssignCommunicationNodeOutputMem(MemType type, const AnfNode
     output_ptr += align_size_list[j];
   }
 }
+bool KernelRuntime::KernelMemNotReuse(const AnfNodePtr &node) { return false; }
 
 DeviceAddressPtr KernelRuntime::PreAssignCNodeMemory(const AnfNodePtr &anf_node, size_t index) {
   MS_EXCEPTION_IF_NULL(anf_node);
@@ -565,6 +503,15 @@ void KernelRuntime::AssignCommunicationNodeInputMem(MemType type, const AnfNodeP
   if (addr_size.empty()) {
     return;
   }
+
+  if (type == kReuseDynamicMem) {
+    bool not_reuse = KernelMemNotReuse(node);
+    if (not_reuse) {
+      type = kDynamicMem;
+      MS_LOG(INFO) << "Disable Memory Reuse for " << node->fullname_with_scope() << "'s input.";
+    }
+  }
+
   uint8_t *input_ptr = mem_manager_->MallocOutputMem(node, 0, type, total_size, addr_size[0].first);
   for (const auto &iter : addr_size) {
     MS_EXCEPTION_IF_NULL(iter.first);
@@ -580,6 +527,23 @@ void KernelRuntime::AssignNodeOutputMem(MemType type, const AnfNodePtr &node, in
     MS_LOG(INFO) << "GetNext disable mem_reuse";
     type = kDynamicMem;
   }
+
+  if (node->isa<CNode>()) {
+    bool independent = AnfAlgo::IsIndependentNode(node->cast<CNodePtr>());
+    if (independent && type == kReuseDynamicMem) {
+      MS_LOG(INFO) << "Independent disable mem_reuse";
+      type = kDynamicMem;
+    }
+  }
+
+  if (type == kReuseDynamicMem) {
+    bool not_reuse = KernelMemNotReuse(node);
+    if (not_reuse) {
+      type = kDynamicMem;
+      MS_LOG(INFO) << "Disable Memory Reuse for " << node->fullname_with_scope() << "'s output.";
+    }
+  }
+
   auto kernel_mod = AnfAlgo::GetKernelMod(node);
   MS_EXCEPTION_IF_NULL(kernel_mod);
   auto output_sizes = kernel_mod->GetOutputSizeList();
@@ -595,6 +559,7 @@ void KernelRuntime::AssignNodeOutputMem(MemType type, const AnfNodePtr &node, in
       MS_LOG(INFO) << "Already malloc index:" << i;
       continue;
     }
+    MS_LOG(DEBUG) << "Assign Node:" << node->fullname_with_scope() << " output memeory size:" << output_sizes[i];
     std::string output_format = AnfAlgo::GetOutputFormat(node, i);
     auto output_type = AnfAlgo::GetOutputDeviceDataType(node, i);
     auto device_address = CreateDeviceAddress(nullptr, output_sizes[i], output_format, output_type);
@@ -635,7 +600,8 @@ void KernelRuntime::AssignValueNodeTensor(const ValueNodePtr &value_node, const 
     DeviceAddressPtr address = nullptr;
     address = CreateDeviceAddress(nullptr, node_size, output_format, output_type_id);
     MS_EXCEPTION_IF_NULL(address);
-    if (ms_context->enable_pynative_infer() && !mem_manager_->MallocMemFromMemPool(address, node_size)) {
+    if (ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER) &&
+        !mem_manager_->MallocMemFromMemPool(address, node_size)) {
       MS_LOG(EXCEPTION) << "Cannot alloc address from memory pool when tensor size is: " << node_size;
     } else if (mem_manager_->MallocMem(kStaticMem, node_size, address) == nullptr) {
       MS_LOG(EXCEPTION) << "Cannot alloc address when flag is: " << kStaticMem << ", tensor size is: " << node_size;
@@ -653,6 +619,7 @@ void KernelRuntime::AssignValueNodeTensor(const ValueNodePtr &value_node, const 
 void KernelRuntime::AssignStaticMemoryValueNode(session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(mem_manager_);
+  MS_LOG(INFO) << "AssignStaticMemoryValueNode start";
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   for (auto &value_node : graph->graph_value_nodes()) {
@@ -663,6 +630,7 @@ void KernelRuntime::AssignStaticMemoryValueNode(session::KernelGraph *graph) {
     }
     auto &node_value = value_node->value();
     MS_EXCEPTION_IF_NULL(node_value);
+    MS_LOG(DEBUG) << "Malloc memeory for " << value_node->fullname_with_scope();
     if (node_value->isa<Tensor>() || node_value->isa<ValueTuple>()) {
       AssignValueNodeTensor(value_node, node_value, 0);
     } else if (node_value->isa<StringImm>()) {
@@ -671,18 +639,20 @@ void KernelRuntime::AssignStaticMemoryValueNode(session::KernelGraph *graph) {
       DeviceAddressPtr address = nullptr;
       address = CreateDeviceAddress(nullptr, tensor_size, kOpFormat_DEFAULT, kNumberTypeUInt8);
       MS_EXCEPTION_IF_NULL(address);
-      if (ms_context->enable_pynative_infer() && !mem_manager_->MallocMemFromMemPool(address, tensor_size)) {
+      if (ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER) &&
+          !mem_manager_->MallocMemFromMemPool(address, tensor_size)) {
         MS_LOG(EXCEPTION) << "Cannot alloc address from memory pool when tensor size is: " << tensor_size;
       } else if (mem_manager_->MallocMem(kStaticMem, tensor_size, address) == nullptr) {
         MS_LOG(EXCEPTION) << "Cannot alloc address when flag is: " << kStaticMem << ", tensor size is: " << tensor_size;
       }
       AnfAlgo::SetOutputAddr(address, 0, value_node.get());
-      std::vector<int> shape = {1, SizeToInt(tensor_size)};
+      ShapeVector shape = {1, SizeToInt(tensor_size)};
       if (!address->SyncHostToDevice(shape, tensor_size, kNumberTypeUInt8, value.data())) {
         MS_LOG(EXCEPTION) << "kValueNode SyncHostToDevice fail!";
       }
     }
   }
+  MS_LOG(INFO) << "AssignStaticMemoryValueNode end";
 }
 
 void KernelRuntime::AssignDynamicMemory(session::KernelGraph *graph) {
@@ -690,11 +660,21 @@ void KernelRuntime::AssignDynamicMemory(session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(mem_manager_);
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  bool is_enable_mem_reuse = context_ptr->enable_mem_reuse();
+  bool is_enable_mem_reuse = context_ptr->get_param<bool>(MS_CTX_ENABLE_MEM_REUSE);
   auto mem_type = kDynamicMem;
+  auto &dump_json_parser = DumpJsonParser::GetInstance();
+  if (dump_json_parser.e2e_dump_enabled() && dump_json_parser.dump_mode() == 0) {
+    context_ptr->set_param<bool>(MS_CTX_ENABLE_MEM_REUSE, false);
+    is_enable_mem_reuse = false;
+    MS_LOG(INFO) << "Disable Memory Reuse when e2e dump is enable and dump mode is set to dump all kernels";
+  }
+
   if (is_enable_mem_reuse) {
+    MS_LOG(INFO) << "Memory Reuse is enable...";
     mem_manager_->MallocReusedDynamicMem(graph);
     mem_type = kReuseDynamicMem;
+  } else {
+    MS_LOG(INFO) << "Memory Reuse is disable...";
   }
   auto &execution_nodes = graph->execution_order();
   std::vector<CNodePtr> compute_nodes;
@@ -836,8 +816,50 @@ bool KernelRuntime::LaunchKernel(const session::KernelGraph *graph) {
   return true;
 }
 
-void KernelRuntime::ClearGraphRuntimeResource(uint32_t graph_id) {
+void KernelRuntime::ClearGraphRuntimeResource(uint32_t graph_id, const std::vector<AnfNodePtr> &,
+                                              const std::unordered_set<ValueNodePtr> &, const std::vector<CNodePtr> &) {
   MS_LOG(INFO) << "Clear graph:" << graph_id << " runtime resource";
+}
+
+void KernelRuntime::ClearOutputAddress(const std::vector<AnfNodePtr> &inputs,
+                                       const std::unordered_set<ValueNodePtr> &value_nodes,
+                                       const std::vector<CNodePtr> &execution_order) {
+  // clear input parameter output address.
+  for (const auto &input_node : inputs) {
+    MS_EXCEPTION_IF_NULL(input_node);
+    if (!input_node->isa<Parameter>()) {
+      continue;
+    }
+    auto parameter = input_node->cast<ParameterPtr>();
+    MS_EXCEPTION_IF_NULL(parameter);
+    parameter->DecreaseUsedGraphCount();
+    // Only the parameter has no graph used, then clear the output address.
+    if (parameter->used_graph_count() != 0) {
+      continue;
+    }
+    for (size_t index = 0; index < AnfAlgo::GetOutputTensorNum(input_node); ++index) {
+      if (!AnfAlgo::OutputAddrExist(input_node, index)) {
+        continue;
+      }
+      AnfAlgo::SetOutputAddr(nullptr, index, input_node.get());
+    }
+  }
+  // clear input value node output address.
+  for (const auto &value_node : value_nodes) {
+    if (!AnfAlgo::OutputAddrExist(value_node, 0)) {
+      continue;
+    }
+    AnfAlgo::SetOutputAddr(nullptr, 0, value_node.get());
+  }
+  // clear cnode output address.
+  for (const auto &cnode : execution_order) {
+    for (size_t index = 0; index < AnfAlgo::GetOutputTensorNum(cnode); ++index) {
+      if (!AnfAlgo::OutputAddrExist(cnode, index)) {
+        continue;
+      }
+      AnfAlgo::SetOutputAddr(nullptr, index, cnode.get());
+    }
+  }
 }
 
 bool KernelRuntime::LaunchTaskBasedOnSingleKernel(kernel::KernelModPtr kernel_mod_ptr,
@@ -861,16 +883,5 @@ DeviceAddressPtr KernelRuntime::AssignSingleOpLaunchMemory(size_t size, const st
   MS_EXCEPTION_IF_NULL(base_ptr);
   return device_address;
 }
-
-#ifdef ENABLE_DUMP_E2E
-bool KernelRuntime::SetDumpConf() {
-  dump_conf_ptr_ = std::make_shared<Dump>();
-  MS_EXCEPTION_IF_NULL(dump_conf_ptr_);
-  bool ret = dump_conf_ptr_->SetDumpConfFromJsonFile();
-  return ret;
-}
-
-DumpConfPtr KernelRuntime::GetDumpConf() { return dump_conf_ptr_; }
-#endif
 }  // namespace device
 }  // namespace mindspore

@@ -15,10 +15,13 @@
  */
 
 #include "backend/kernel_compiler/cpu/ps/pserver_kernel.h"
-#include "frontend/parallel/ps/util.h"
 
 namespace mindspore {
 namespace kernel {
-namespace ps {}  // namespace ps
+namespace ps {
+void PServerKernel::Shard(std::vector<size_t> *shape, int axis) {
+  (*shape)[axis] = Util::LocalShard((*shape)[axis], rank_id_, pserver_num_);
+}
+}  // namespace ps
 }  // namespace kernel
 }  // namespace mindspore

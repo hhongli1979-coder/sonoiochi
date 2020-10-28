@@ -14,20 +14,96 @@
  * limitations under the License.
  */
 
-#include "src/ops/ops.h"
-#include "include/errorcode.h"
-#include "utils/log_adapter.h"
-#include "src/ir/tensor.h"
+#include "src/ops/split.h"
 
-namespace mindspore::lite {
+#ifndef PRIMITIVE_WRITEABLE
+#include "src/ops/ops_register.h"
+#endif
+
+namespace mindspore {
+namespace lite {
+#ifdef PRIMITIVE_WRITEABLE
+int Split::GetNumberSplit() const { return this->primitive_->value.AsSplit()->numberSplit; }
+std::vector<int> Split::GetSizeSplits() const { return this->primitive_->value.AsSplit()->sizeSplits; }
+int Split::GetSplitDim() const { return this->primitive_->value.AsSplit()->splitDim; }
+
+void Split::SetNumberSplit(int number_split) { this->primitive_->value.AsSplit()->numberSplit = number_split; }
+void Split::SetSizeSplits(const std::vector<int> &size_splits) {
+  this->primitive_->value.AsSplit()->sizeSplits = size_splits;
+}
+void Split::SetSplitDim(int split_dim) { this->primitive_->value.AsSplit()->splitDim = split_dim; }
+
+int Split::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) {
+  if (this->primitive_ == nullptr) {
+    this->primitive_ = new (std::nothrow) schema::PrimitiveT;
+    if (this->primitive_ == nullptr) {
+      MS_LOG(ERROR) << "new primitiveT failed";
+      return RET_ERROR;
+    }
+    this->primitive_->value.type = schema::PrimitiveType_Split;
+  }
+  if (this->primitive_->value.type != schema::PrimitiveType_Split) {
+    MS_LOG(ERROR) << "Primitive type is error :" << this->primitive_->value.type;
+    return RET_ERROR;
+  }
+  if (this->primitive_->value.value == nullptr) {
+    auto attr = new (std::nothrow) schema::SplitT();
+    if (attr == nullptr) {
+      MS_LOG(ERROR) << "new primitiveT value failed";
+      return RET_ERROR;
+    }
+    attr->splitDim = GetValue<int32_t>(prim.GetAttr("axis"));
+    attr->numberSplit = GetValue<int32_t>(prim.GetAttr("output_num"));
+    this->primitive_->value.value = attr;
+    if (this->primitive_->value.value == nullptr) {
+      MS_LOG(ERROR) << "primitive value is nullptr";
+      return RET_ERROR;
+    }
+  }
+
+  return RET_OK;
+}
+
+#else
+
+int Split::GetNumberSplit() const { return this->primitive_->value_as_Split()->numberSplit(); }
+std::vector<int> Split::GetSizeSplits() const {
+  auto fb_vector = this->primitive_->value_as_Split()->sizeSplits();
+  return std::vector<int>(fb_vector->begin(), fb_vector->end());
+}
+int Split::GetSplitDim() const { return this->primitive_->value_as_Split()->splitDim(); }
+
+int Split::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) {
+  MS_ASSERT(nullptr != primitive);
+  MS_ASSERT(nullptr != fbb);
+  auto attr = primitive->value_as_Split();
+  if (attr == nullptr) {
+    MS_LOG(ERROR) << "value_as_Split return nullptr";
+    return RET_ERROR;
+  }
+  std::vector<int32_t> sizeSplits;
+  if (attr->sizeSplits() != nullptr) {
+    for (int i = 0; i < static_cast<int>(attr->sizeSplits()->size()); i++) {
+      sizeSplits.push_back(attr->sizeSplits()->data()[i]);
+    }
+  }
+  auto val_offset = schema::CreateSplitDirect(*fbb, attr->numberSplit(), &sizeSplits, attr->splitDim());
+  auto prim_offset = schema::CreatePrimitive(*fbb, schema::PrimitiveType_Split, val_offset.o);
+  fbb->Finish(prim_offset);
+  return RET_OK;
+}
+
+PrimitiveC *SplitCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Split>(primitive); }
+Registry SplitRegistry(schema::PrimitiveType_Split, SplitCreator);
+#endif
+
 namespace {
 constexpr int kSplitInputNum = 1;
 }  // namespace
-int Split::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) {
-  MS_ASSERT(this->primitive != nullptr);
+int Split::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outputs_) {
+  MS_ASSERT(this->primitive_ != nullptr);
   auto input = inputs_.front();
   MS_ASSERT(input != nullptr);
-  auto spilt_prim = this->primitive->value_as_Split();
   MS_ASSERT(spilt_prim != nullptr);
   if (inputs_.size() != kSplitInputNum) {
     MS_LOG(ERROR) << "inputs number is not equal to " << kSplitInputNum;
@@ -38,20 +114,38 @@ int Split::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor:
     MS_LOG(ERROR) << "output null pointer dereferencing.";
     return RET_ERROR;
   }
-  int number_split = spilt_prim->numberSplit();
-  if (outputs_.size() != number_split) {
+  int number_split = GetNumberSplit();
+  if (static_cast<int>(outputs_.size()) != number_split) {
     MS_LOG(ERROR) << "outputs number is not equal to " << number_split;
     return RET_ERROR;
   }
-  int split_dim = spilt_prim->splitDim();
+  for (int i = 0; i < number_split; ++i) {
+    outputs_[i]->set_data_type(input->data_type());
+    outputs_[i]->SetFormat(input->GetFormat());
+  }
+  if (!GetInferFlag()) {
+    return RET_OK;
+  }
+  size_t split_dim = GetSplitDim() == -1 ? input->shape().size() - 1 : GetSplitDim();
   std::vector<int> input_shape = input->shape();
   std::vector<int> size_split;
-  size_split.insert(size_split.begin(), spilt_prim->sizeSplits()->begin(), spilt_prim->sizeSplits()->end());
-
+  for (size_t i = 0; i < GetSizeSplits().size(); ++i) {
+    size_split.push_back(GetSizeSplits()[i]);
+  }
   for (int i = 0; i < number_split; ++i) {
     std::vector<int> output_shape;
     output_shape.insert(output_shape.begin(), input_shape.begin(), input_shape.end());
-    auto split_dim_i = size_split.empty() ? input_shape[split_dim] / number_split : size_split[i];
+    int split_dim_i = input_shape[split_dim];
+    // support split size is -1 in the end.
+    if (size_split.empty()) {
+      split_dim_i = input_shape[split_dim] / number_split;
+    } else if (i == number_split - 1 && size_split[i] == -1) {
+      for (size_t j = 0; j < size_split.size() - 1; ++j) {
+        split_dim_i -= size_split[j];
+      }
+    } else {
+      split_dim_i = size_split[i];
+    }
     output_shape[split_dim] = split_dim_i;
     outputs_[i]->set_shape(output_shape);
     outputs_[i]->set_data_type(input->data_type());
@@ -59,4 +153,5 @@ int Split::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor:
   }
   return RET_OK;
 }
-}  // namespace mindspore::lite
+}  // namespace lite
+}  // namespace mindspore

@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef WEIGHT_QUANTIZER_H
-#define WEIGHT_QUANTIZER_H
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_WEIGHT_QUANTIZER_H
+#define MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_WEIGHT_QUANTIZER_H
 
 #include <memory>
 #include <list>
@@ -33,14 +33,19 @@ namespace lite {
 namespace quant {
 class WeightQuantizer : public Quantizer {
  public:
-  WeightQuantizer(FuncGraphPtr graph, const std::string& weightSize,
-                  const std::string& covWeightChannelThreshold, const std::string& bitNum);
+  WeightQuantizer(FuncGraphPtr graph, const std::string &weightSize, const std::string &covWeightChannelThreshold,
+                  const std::string &bitNum);
 
   ~WeightQuantizer() = default;
 
   STATUS DoQuantize(FuncGraphPtr funcGraph) override;
   STATUS DoConvQuantize(const std::list<CNodePtr> &nodes);
   STATUS DoMulQuantize(const std::list<CNodePtr> &nodes);
+  static STATUS WeightQuantInputCheck(const converter::Flags *config);
+  static bool IsPosNum(const std::string &str);
+  int quant_max;
+  int quant_min;
+  TypeId type_id{kTypeUnknown};
 
  private:
   std::unique_ptr<QuantStrategy> mStrategy;
@@ -50,4 +55,3 @@ class WeightQuantizer : public Quantizer {
 }  // namespace lite
 }  // namespace mindspore
 #endif
-

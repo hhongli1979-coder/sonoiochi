@@ -24,6 +24,9 @@ from mindspore.ops import operations as P
 from tests.ut.python.ops.test_math_ops import VirtualLoss
 
 
+grad_all = C.GradOperation(get_all=True)
+
+
 class NetWithLoss(nn.Cell):
     def __init__(self, network):
         super(NetWithLoss, self).__init__()
@@ -41,15 +44,15 @@ class GradWrap(nn.Cell):
         self.network = network
 
     def construct(self, x, y, b, z):
-        return C.grad_all(self.network)(x, y, b, z)
+        return grad_all(self.network)(x, y, b, z)
 
 
 class Net1(nn.Cell):
     def __init__(self, strategy1, strategy2, strategy3):
         super().__init__()
-        self.matmul1 = P.MatMul().set_strategy(strategy1)
-        self.matmul2 = P.MatMul().set_strategy(strategy2)
-        self.matmul3 = P.MatMul().set_strategy(strategy3)
+        self.matmul1 = P.MatMul().shard(strategy1)
+        self.matmul2 = P.MatMul().shard(strategy2)
+        self.matmul3 = P.MatMul().shard(strategy3)
 
     def construct(self, x, y, b):
         out1 = self.matmul1(x, b)
@@ -63,7 +66,7 @@ def test_two_matmul():
         def __init__(self, strategy1, strategy2, strategy3, strategy4):
             super().__init__()
             self.net1_out = Net1(strategy1, strategy2, strategy3)
-            self.matmul = P.MatMul().set_strategy(strategy4)
+            self.matmul = P.MatMul().shard(strategy4)
 
         def construct(self, x, y, b, z):
             out = self.net1_out(x, y, b)
@@ -84,4 +87,5 @@ def test_two_matmul():
     b = Tensor(np.ones([32, 64]), dtype=ms.float32)
     z = Tensor(np.ones([64, 64]), dtype=ms.float32)
 
+    net.set_train()
     _executor.compile(net, x, y, b, z)

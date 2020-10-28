@@ -17,6 +17,7 @@
 import os
 import re
 import json
+from json.decoder import JSONDecodeError
 
 from importlib import import_module
 
@@ -26,13 +27,16 @@ from mindspore import log as logger
 from mindspore.common.tensor import Tensor
 from mindspore.common.parameter import Parameter
 from mindspore.train.summary.summary_record import SummaryRecord
-from mindspore.train.summary.enum import PluginEnum, ModeEnum
+from mindspore.train.summary.enums import PluginEnum, ModeEnum
 from mindspore.train.callback import Callback, ModelCheckpoint
 from mindspore.train import lineage_pb2
 from mindspore.train.callback._dataset_graph import DatasetGraph
 from mindspore.nn.optim.optimizer import Optimizer
 from mindspore.nn.loss.loss import _Loss
 from mindspore.train._utils import check_value_type
+
+HYPER_CONFIG_ENV_NAME = "MINDINSIGHT_HYPER_CONFIG"
+HYPER_CONFIG_LEN_LIMIT = 100000
 
 
 class LineageMetadata:
@@ -62,63 +66,64 @@ class SummaryCollector(Callback):
     SummaryCollector can help you to collect some common information.
 
     It can help you to collect loss, learning late, computational graph and so on.
-    SummaryCollector also persists data collected by the summary operator into a summary file.
+    SummaryCollector also enables the summary operator to collect data from a summary file.
 
     Note:
         1. Multiple SummaryCollector instances in callback list are not allowed.
         2. Not all information is collected at the training phase or at the eval phase.
         3. SummaryCollector always record the data collected by the summary operator.
+        4. SummaryCollector only supports Linux systems.
 
     Args:
         summary_dir (str): The collected data will be persisted to this directory.
             If the directory does not exist, it will be created automatically.
         collect_freq (int): Set the frequency of data collection, it should be greater then zero,
             and the unit is `step`. Default: 10. If a frequency is set, we will collect data
-            at (current steps % freq) == 0, and the first step will be collected at any time.
+            when (current steps % freq) equals to 0, and the first step will be collected at any time.
             It is important to note that if the data sink mode is used, the unit will become the `epoch`.
             It is not recommended to collect data too frequently, which can affect performance.
         collect_specified_data (Union[None, dict]): Perform custom operations on the collected data. Default: None.
             By default, if set to None, all data is collected as the default behavior.
-            If you want to customize the data collected, you can do so with a dictionary.
-            Examples,you can set {'collect_metric': False} to control not collecting metrics.
+            You can customize the collected data with a dictionary.
+            For example, you can set {'collect_metric': False} to control not collecting metrics.
             The data that supports control is shown below.
 
-            - collect_metric: Whether to collect training metrics, currently only loss is collected.
-              The first output will be treated as loss, and it will be averaged.
+            - collect_metric: Whether to collect training metrics, currently only the loss is collected.
+              The first output will be treated as the loss and it will be averaged.
               Optional: True/False. Default: True.
-            - collect_graph: Whether to collect computational graph, currently only
+            - collect_graph: Whether to collect the computational graph. Currently, only
               training computational graph is collected. Optional: True/False. Default: True.
             - collect_train_lineage: Whether to collect lineage data for the training phase,
               this field will be displayed on the lineage page of Mindinsight. Optional: True/False. Default: True.
-            - collect_eval_lineage: Whether to collect lineage data for the eval phase,
+            - collect_eval_lineage: Whether to collect lineage data for the evaluation phase,
               this field will be displayed on the lineage page of Mindinsight. Optional: True/False. Default: True.
             - collect_input_data: Whether to collect dataset for each training. Currently only image data is supported.
               Optional: True/False. Default: True.
             - collect_dataset_graph: Whether to collect dataset graph for the training phase.
               Optional: True/False. Default: True.
-            - histogram_regular: Collect weight and bias for parameter distribution page display in MindInsight.
+            - histogram_regular: Collect weight and bias for parameter distribution page and displayed in MindInsight.
               This field allows regular strings to control which parameters to collect.
               Default: None, it means only the first five parameters are collected.
               It is not recommended to collect too many parameters at once, as it can affect performance.
               Note that if you collect too many parameters and run out of memory, the training will fail.
         keep_default_action (bool): This field affects the collection behavior of the 'collect_specified_data' field.
             Optional: True/False, Default: True.
-            True: means that after specified data is set, non-specified data is collected as the default behavior.
-            False: means that after specified data is set, only the specified data is collected,
+            True: it means that after specified data is set, non-specified data is collected as the default behavior.
+            False: it means that after specified data is set, only the specified data is collected,
             and the others are not collected.
         custom_lineage_data (Union[dict, None]): Allows you to customize the data and present it on the MingInsight
-            lineage page. In the custom data, the key type support str, and the value type support str/int/float.
-            Default: None, it means there is no custom data.
-        collect_tensor_freq (Optional[int]): Same semantic as the `collect_freq`, but controls TensorSummary only.
-            Because TensorSummary data is too large compared to other summary data, this parameter is used to reduce
-            its collection. By default, TensorSummary data will be collected at most 21 steps, but not more than how
-            many steps other summary data will be collected.
+            lineage page. In the custom data, the type of the key supports str, and the type of value supports str, int
+            and float. Default: None, it means there is no custom data.
+        collect_tensor_freq (Optional[int]): The same semantics as the `collect_freq`, but controls TensorSummary only.
+            Because TensorSummary data is too large to be compared with other summary data, this parameter is used to
+            reduce its collection. By default, The maximum number of steps for collecting TensorSummary data is 20,
+            but it will not exceed the number of steps for collecting other summary data.
             Default: None, which means to follow the behavior as described above. For example, given `collect_freq=10`,
-            when the total steps is 600, TensorSummary will be collected 21 steps, while other summary data 61 steps,
+            when the total steps is 600, TensorSummary will be collected 20 steps, while other summary data 61 steps,
             but when the total steps is 20, both TensorSummary and other summary will be collected 3 steps.
             Also note that when in parallel mode, the total steps will be splitted evenly, which will
-            affect how many steps TensorSummary will be collected.
-        max_file_size (Optional[int]): The maximum size in bytes each file can be written to the disk.
+            affect the number of steps TensorSummary will be collected.
+        max_file_size (Optional[int]): The maximum size in bytes of each file that can be written to the disk.
             Default: None, which means no limit. For example, to write not larger than 4GB,
             specify `max_file_size=4 * 1024**3`.
 
@@ -176,6 +181,7 @@ class SummaryCollector(Callback):
 
         self._check_positive('collect_tensor_freq', collect_tensor_freq, allow_none=True)
         self._collect_tensor_freq = collect_tensor_freq
+        self._tensor_collect_range = None
 
         self._check_positive('max_file_size', max_file_size, allow_none=True)
         self._max_file_size = max_file_size
@@ -186,8 +192,7 @@ class SummaryCollector(Callback):
         msg = f"For 'collect_specified_data' the value after processing is: {self._collect_specified_data}."
         logger.info(msg)
 
-        self._check_custom_lineage_data(custom_lineage_data)
-        self._custom_lineage_data = custom_lineage_data
+        self._custom_lineage_data = self._process_custom_lineage_data(custom_lineage_data)
 
         self._temp_optimizer = None
         self._has_saved_graph = False
@@ -230,8 +235,7 @@ class SummaryCollector(Callback):
         if value <= 0:
             raise ValueError(f'For `{name}` the value should be greater than 0, but got `{value}`.')
 
-    @staticmethod
-    def _check_custom_lineage_data(custom_lineage_data):
+    def _process_custom_lineage_data(self, custom_lineage_data):
         """
         Check user custom lineage data.
 
@@ -242,12 +246,50 @@ class SummaryCollector(Callback):
             TypeError: If the type of parameters is invalid.
         """
         if custom_lineage_data is None:
-            return
+            custom_lineage_data = {}
+        self._check_custom_lineage_type('custom_lineage_data', custom_lineage_data)
 
-        check_value_type('custom_lineage_data', custom_lineage_data, [dict, type(None)])
-        for key, value in custom_lineage_data.items():
-            check_value_type(f'custom_lineage_data -> {key}', key, str)
-            check_value_type(f'the value of custom_lineage_data -> {key}', value, (int, str, float))
+        auto_custom_lineage_data = self._collect_optimizer_custom_lineage_data()
+        self._check_custom_lineage_type('auto_custom_lineage_data', auto_custom_lineage_data)
+        # the priority of user defined info is higher than auto collected info
+        auto_custom_lineage_data.update(custom_lineage_data)
+        custom_lineage_data = auto_custom_lineage_data
+
+        return custom_lineage_data
+
+    def _check_custom_lineage_type(self, param_name, custom_lineage):
+        """Check custom lineage type."""
+        check_value_type(param_name, custom_lineage, [dict, type(None)])
+        for key, value in custom_lineage.items():
+            check_value_type(f'{param_name} -> {key}', key, str)
+            check_value_type(f'the value of {param_name} -> {key}', value, (int, str, float))
+
+    def _collect_optimizer_custom_lineage_data(self):
+        """Collect custom lineage data if mindoptimizer has set the hyper config"""
+        auto_custom_lineage_data = {}
+
+        hyper_config = os.environ.get(HYPER_CONFIG_ENV_NAME)
+        if hyper_config is None:
+            logger.debug("Hyper config is not in system environment.")
+            return auto_custom_lineage_data
+        if len(hyper_config) > HYPER_CONFIG_LEN_LIMIT:
+            logger.warning("Hyper config is too long. The length limit is %s, the length of "
+                           "hyper_config is %s." % (HYPER_CONFIG_LEN_LIMIT, len(hyper_config)))
+            return auto_custom_lineage_data
+
+        try:
+            hyper_config = json.loads(hyper_config)
+        except (TypeError, JSONDecodeError) as exc:
+            logger.warning("Hyper config decode error. Detail: %s." % str(exc))
+            return auto_custom_lineage_data
+
+        custom_lineage_data = hyper_config.get("custom_lineage_data")
+        if custom_lineage_data is None:
+            logger.info("No custom lineage data in hyper config. Please check the custom lineage data "
+                        "if custom parameters exist in the configuration file.")
+        auto_custom_lineage_data = custom_lineage_data if custom_lineage_data is not None else {}
+
+        return auto_custom_lineage_data
 
     @staticmethod
     def _check_action(action):
@@ -258,7 +300,7 @@ class SummaryCollector(Callback):
         """Check specified data type and value."""
         if specified_data is None:
             if action:
-                return self._DEFAULT_SPECIFIED_DATA
+                return dict(self._DEFAULT_SPECIFIED_DATA)
             return dict()
 
         check_value_type('collect_specified_data', specified_data, [dict, type(None)])
@@ -296,12 +338,6 @@ class SummaryCollector(Callback):
 
         self._record.set_mode(cb_params.mode)
 
-        if cb_params.mode == ModeEnum.TRAIN.value:
-            if self._collect_tensor_freq is None:
-                default_tensor_summary_limit = 20
-                total_step = cb_params.epoch_num * cb_params.batch_num
-                self._collect_tensor_freq = max(self._collect_freq, total_step // default_tensor_summary_limit)
-
     def step_end(self, run_context):
         cb_params = run_context.original_args()
         if cb_params.mode != ModeEnum.TRAIN.value:
@@ -322,22 +358,45 @@ class SummaryCollector(Callback):
         if self._first_step:
             # Notice: This way of determining whether dataset sink mode is True does not work in the eval scenario
             self._dataset_sink_mode = cb_params.cur_step_num == cb_params.batch_num
+            self._tensor_collect_range = self._get_tensor_collect_range(cb_params, self._dataset_sink_mode)
             self._collect_at_step_end(cb_params, plugin_filter=None)
             self._first_step = False
+            self._record.flush()
         else:
             current = cb_params.cur_epoch_num if self._dataset_sink_mode else cb_params.cur_step_num
-            if current % self._collect_freq == 0 and current % self._collect_tensor_freq == 0:
+            if current % self._collect_freq == 0 and current in self._tensor_collect_range:
                 self._collect_at_step_end(cb_params, plugin_filter=None)
-            elif current % self._collect_tensor_freq == 0:
+            elif current in self._tensor_collect_range:
                 self._collect_at_step_end(cb_params, lambda plugin: plugin == PluginEnum.TENSOR.value)
             elif current % self._collect_freq == 0:
                 self._collect_at_step_end(cb_params, lambda plugin: plugin != PluginEnum.TENSOR.value)
+
+    def _get_tensor_collect_range(self, cb_params, dataset_sink_mode):
+        """Get tensor collect range."""
+        total_step = cb_params.epoch_num
+        if not dataset_sink_mode:
+            total_step *= cb_params.batch_num
+        if self._collect_tensor_freq is not None:
+            # `total_step + 1`: `total_step` would be a value of `cb_params.cur_step_num`.
+            return range(0, total_step + 1, self._collect_tensor_freq)
+        summary_to_collect = len(range(0, total_step + 1, self._collect_freq))
+        default_tensor_summary_limit = 20
+        if summary_to_collect > default_tensor_summary_limit:
+            tensor_freq = total_step // (default_tensor_summary_limit - 1)
+            if tensor_freq > 1:
+                return range(0, total_step + 1, tensor_freq)[:default_tensor_summary_limit]
+            # `cb_params.cur_step_num` counting from `1`, when `1` is in the range, take `1` more steps.
+            return range(0, total_step + 1)[:default_tensor_summary_limit + 1]
+        return range(0, total_step + 1, self._collect_freq)
 
     def _collect_at_step_end(self, cb_params, plugin_filter):
         self._collect_input_data(cb_params)
         self._collect_metric(cb_params)
         self._collect_histogram(cb_params)
         self._record.record(cb_params.cur_step_num, plugin_filter=plugin_filter)
+
+    def epoch_end(self, run_context):
+        self._record.flush()
 
     def end(self, run_context):
         cb_params = run_context.original_args()
@@ -400,11 +459,11 @@ class SummaryCollector(Callback):
             logger.info("The 'train_dataset_element' in cb_params is None, maybe there is dataset sink mode.")
             return
 
-        if isinstance(input_data, (list, tuple)):
+        if isinstance(input_data, (list, tuple)) and input_data:
             input_data = input_data[0]
         try:
             self._record.add_value(PluginEnum.IMAGE.value, 'input_data/auto', input_data)
-        except ValueError:
+        except (TypeError, ValueError):
             logger.warning('The input data of network are not image, so will not collect by SummaryCollector.')
             self._collect_specified_data['collect_input_data'] = False
             return
@@ -577,7 +636,8 @@ class SummaryCollector(Callback):
         """
         learning_rate = optimizer.learning_rate
         if not isinstance(learning_rate, Parameter):
-            logger.info("The learning rate detected in the optimizer is not a Parameter type, so it is not recorded.")
+            logger.warning("The learning rate detected in the optimizer "
+                           "is not a Parameter type, so it is not recorded.")
             return None
         return learning_rate.data
 
@@ -587,7 +647,7 @@ class SummaryCollector(Callback):
             return
         train_lineage = {}
         loss = self._get_loss(cb_params)
-        if loss:
+        if loss is not None:
             loss_numpy = loss.asnumpy()
             loss = float(np.atleast_1d(loss_numpy)[0])
             train_lineage[LineageMetadata.loss] = loss
@@ -712,7 +772,7 @@ class SummaryCollector(Callback):
         Get dataset path of MindDataset object.
 
         Args:
-            output_dataset (Union[Dataset, ImageFolderDatasetV2, MnistDataset, Cifar10Dataset, Cifar100Dataset,
+            output_dataset (Union[Dataset, ImageFolderDataset, MnistDataset, Cifar10Dataset, Cifar100Dataset,
                 VOCDataset, CelebADataset, MindDataset, ManifestDataset, TFRecordDataset, TextFileDataset]):
                 Refer to mindspore.dataset.Dataset.
 
@@ -723,7 +783,7 @@ class SummaryCollector(Callback):
             IndexError: it means get dataset path failed.
         """
         dataset_package = import_module('mindspore.dataset')
-        dataset_dir_set = (dataset_package.ImageFolderDatasetV2, dataset_package.MnistDataset,
+        dataset_dir_set = (dataset_package.ImageFolderDataset, dataset_package.MnistDataset,
                            dataset_package.Cifar10Dataset, dataset_package.Cifar100Dataset,
                            dataset_package.VOCDataset, dataset_package.CelebADataset)
         dataset_file_set = (dataset_package.MindDataset, dataset_package.ManifestDataset)

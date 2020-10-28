@@ -18,7 +18,8 @@ import pytest
 import numpy as np
 
 import mindspore.dataset as ds
-import mindspore.dataset.transforms.vision.py_transforms as vision
+import mindspore.dataset.transforms.py_transforms
+import mindspore.dataset.vision.py_transforms as vision
 from mindspore import log as logger
 from util import visualize_list, save_and_check_md5
 
@@ -39,21 +40,22 @@ def test_five_crop_op(plot=False):
         vision.Decode(),
         vision.ToTensor(),
     ]
-    transform_1 = vision.ComposeOp(transforms_1)
-    data1 = data1.map(input_columns=["image"], operations=transform_1())
+    transform_1 = mindspore.dataset.transforms.py_transforms.Compose(transforms_1)
+    data1 = data1.map(operations=transform_1, input_columns=["image"])
 
     # Second dataset
     data2 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
     transforms_2 = [
         vision.Decode(),
         vision.FiveCrop(200),
-        lambda images: np.stack([vision.ToTensor()(image) for image in images])  # 4D stack of 5 images
+        lambda *images: np.stack([vision.ToTensor()(image) for image in images])  # 4D stack of 5 images
     ]
-    transform_2 = vision.ComposeOp(transforms_2)
-    data2 = data2.map(input_columns=["image"], operations=transform_2())
+    transform_2 = mindspore.dataset.transforms.py_transforms.Compose(transforms_2)
+    data2 = data2.map(operations=transform_2, input_columns=["image"])
 
     num_iter = 0
-    for item1, item2 in zip(data1.create_dict_iterator(), data2.create_dict_iterator()):
+    for item1, item2 in zip(data1.create_dict_iterator(num_epochs=1, output_numpy=True),
+                            data2.create_dict_iterator(num_epochs=1, output_numpy=True)):
         num_iter += 1
         image_1 = (item1["image"].transpose(1, 2, 0) * 255).astype(np.uint8)
         image_2 = item2["image"]
@@ -83,12 +85,13 @@ def test_five_crop_error_msg():
         vision.FiveCrop(200),
         vision.ToTensor()
     ]
-    transform = vision.ComposeOp(transforms)
-    data = data.map(input_columns=["image"], operations=transform())
+    transform = mindspore.dataset.transforms.py_transforms.Compose(transforms)
+    data = data.map(operations=transform, input_columns=["image"])
 
     with pytest.raises(RuntimeError) as info:
-        data.create_tuple_iterator().__next__()
-    error_msg = "TypeError: img should be PIL Image or Numpy array. Got <class 'tuple'>"
+        for _ in data:
+            pass
+    error_msg = "TypeError: __call__() takes 2 positional arguments but 6 were given"
 
     # error msg comes from ToTensor()
     assert error_msg in str(info.value)
@@ -105,10 +108,10 @@ def test_five_crop_md5():
     transforms = [
         vision.Decode(),
         vision.FiveCrop(100),
-        lambda images: np.stack([vision.ToTensor()(image) for image in images])  # 4D stack of 5 images
+        lambda *images: np.stack([vision.ToTensor()(image) for image in images])  # 4D stack of 5 images
     ]
-    transform = vision.ComposeOp(transforms)
-    data = data.map(input_columns=["image"], operations=transform())
+    transform = mindspore.dataset.transforms.py_transforms.Compose(transforms)
+    data = data.map(operations=transform, input_columns=["image"])
     # Compare with expected md5 from images
     filename = "five_crop_01_result.npz"
     save_and_check_md5(data, filename, generate_golden=GENERATE_GOLDEN)

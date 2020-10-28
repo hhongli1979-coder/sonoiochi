@@ -19,15 +19,23 @@
 
 #include <vector>
 #include "src/lite_kernel.h"
-#include "src/runtime/kernel/arm/nnacl/fp32/embedding_lookup.h"
+#include "nnacl/fp32/embedding_lookup.h"
 
 namespace mindspore::kernel {
 class EmbeddingLookupCPUKernel : public LiteKernel {
  public:
-  explicit EmbeddingLookupCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                                    const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx)
-      : LiteKernel(parameter, inputs, outputs), ctx_(ctx), thread_count_(ctx->thread_num_) {}
-  ~EmbeddingLookupCPUKernel() override{};
+  explicit EmbeddingLookupCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                                    const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx,
+                                    const mindspore::lite::PrimitiveC *primitive)
+      : LiteKernel(parameter, inputs, outputs, ctx, primitive), ctx_(ctx), thread_count_(ctx->thread_num_) {}
+  ~EmbeddingLookupCPUKernel() override {
+    if (input_addr_ != nullptr) {
+      free(input_addr_);
+    }
+    if (embedding_lookup_parameter_->is_regulated_ != nullptr) {
+      free(embedding_lookup_parameter_->is_regulated_);
+    }
+  };
 
   int Init() override;
   int ReSize() override;
@@ -35,8 +43,8 @@ class EmbeddingLookupCPUKernel : public LiteKernel {
   int DoExcute(int task_id);
 
  protected:
+  const lite::InnerContext *ctx_;
   int thread_count_;
-  const lite::Context *ctx_;
   EmbeddingLookupParameter *embedding_lookup_parameter_;
 
  private:

@@ -25,7 +25,7 @@ from mindspore.ops import functional as F
 class Loss(nn.Cell):
     """Softmax cross-entropy loss with masking."""
     def __init__(self, label, mask, weight_decay, param):
-        super(Loss, self).__init__()
+        super(Loss, self).__init__(auto_prefix=False)
         self.label = Tensor(label)
         self.mask = Tensor(mask)
         self.loss = P.SoftmaxCrossEntropyWithLogits()
@@ -39,6 +39,7 @@ class Loss(nn.Cell):
         self.param = param
 
     def construct(self, preds):
+        """Calculate loss"""
         param = self.l2_loss(self.param)
         loss = self.weight_decay * param
         preds = self.cast(preds, mstype.float32)
@@ -54,7 +55,7 @@ class Loss(nn.Cell):
 class Accuracy(nn.Cell):
     """Accuracy with masking."""
     def __init__(self, label, mask):
-        super(Accuracy, self).__init__()
+        super(Accuracy, self).__init__(auto_prefix=False)
         self.label = Tensor(label)
         self.mask = Tensor(mask)
         self.equal = P.Equal()
@@ -85,13 +86,13 @@ class LossAccuracyWrapper(nn.Cell):
     """
 
     def __init__(self, network, label, mask, weight_decay):
-        super(LossAccuracyWrapper, self).__init__()
+        super(LossAccuracyWrapper, self).__init__(auto_prefix=False)
         self.network = network
         self.loss = Loss(label, mask, weight_decay, network.trainable_params()[0])
         self.accuracy = Accuracy(label, mask)
 
-    def construct(self):
-        preds = self.network()
+    def construct(self, adj, feature):
+        preds = self.network(adj, feature)
         loss = self.loss(preds)
         accuracy = self.accuracy(preds)
         return loss, accuracy
@@ -109,12 +110,12 @@ class LossWrapper(nn.Cell):
     """
 
     def __init__(self, network, label, mask, weight_decay):
-        super(LossWrapper, self).__init__()
+        super(LossWrapper, self).__init__(auto_prefix=False)
         self.network = network
         self.loss = Loss(label, mask, weight_decay, network.trainable_params()[0])
 
-    def construct(self):
-        preds = self.network()
+    def construct(self, adj, feature):
+        preds = self.network(adj, feature)
         loss = self.loss(preds)
         return loss
 
@@ -146,17 +147,18 @@ class TrainOneStepCell(nn.Cell):
     def __init__(self, network, optimizer, sens=1.0):
         super(TrainOneStepCell, self).__init__(auto_prefix=False)
         self.network = network
+        self.network.set_grad()
         self.network.add_flags(defer_inline=True)
         self.weights = ParameterTuple(network.trainable_params())
         self.optimizer = optimizer
-        self.grad = C.GradOperation('grad', get_by_list=True, sens_param=True)
+        self.grad = C.GradOperation(get_by_list=True, sens_param=True)
         self.sens = sens
 
-    def construct(self):
+    def construct(self, adj, feature):
         weights = self.weights
-        loss = self.network()
+        loss = self.network(adj, feature)
         sens = P.Fill()(P.DType()(loss), P.Shape()(loss), self.sens)
-        grads = self.grad(self.network, weights)(sens)
+        grads = self.grad(self.network, weights)(adj, feature, sens)
         return F.depend(loss, self.optimizer(grads))
 
 
@@ -172,7 +174,7 @@ class TrainNetWrapper(nn.Cell):
     """
 
     def __init__(self, network, label, mask, config):
-        super(TrainNetWrapper, self).__init__(auto_prefix=True)
+        super(TrainNetWrapper, self).__init__(auto_prefix=False)
         self.network = network
         loss_net = LossWrapper(network, label, mask, config.weight_decay)
         optimizer = nn.Adam(loss_net.trainable_params(),
@@ -180,7 +182,7 @@ class TrainNetWrapper(nn.Cell):
         self.loss_train_net = TrainOneStepCell(loss_net, optimizer)
         self.accuracy = Accuracy(label, mask)
 
-    def construct(self):
-        loss = self.loss_train_net()
-        accuracy = self.accuracy(self.network())
+    def construct(self, adj, feature):
+        loss = self.loss_train_net(adj, feature)
+        accuracy = self.accuracy(self.network(adj, feature))
         return loss, accuracy

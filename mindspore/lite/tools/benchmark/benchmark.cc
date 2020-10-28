@@ -18,38 +18,43 @@
 #define __STDC_FORMAT_MACROS
 #include <cinttypes>
 #undef __STDC_FORMAT_MACROS
-#include <cmath>
 #include <algorithm>
 #include <utility>
-#include <cfloat>
-#include "src/common/common.h"
-#include "include/ms_tensor.h"
 #include "include/context.h"
+#include "include/ms_tensor.h"
+#include "include/version.h"
+#include "src/common/common.h"
+#include "src/runtime/runtime_api.h"
 
 namespace mindspore {
 namespace lite {
+static const char *DELIM_COLON = ":";
+static const char *DELIM_COMMA = ",";
+static const char *DELIM_SLASH = "/";
+
 int Benchmark::GenerateRandomData(size_t size, void *data) {
   MS_ASSERT(data != nullptr);
-  char *castedData = static_cast<char *>(data);
+  char *casted_data = static_cast<char *>(data);
   for (size_t i = 0; i < size; i++) {
-    castedData[i] = static_cast<char>(i);
+    casted_data[i] = static_cast<char>(i);
   }
   return RET_OK;
 }
 
 int Benchmark::GenerateInputData() {
-  for (auto tensor : msInputs) {
+  for (auto tensor : ms_inputs_) {
     MS_ASSERT(tensor != nullptr);
-    auto inputData = tensor->MutableData();
-    if (inputData == nullptr) {
+    auto input_data = tensor->MutableData();
+    if (input_data == nullptr) {
       MS_LOG(ERROR) << "MallocData for inTensor failed";
       return RET_ERROR;
     }
     MS_ASSERT(tensor->GetData() != nullptr);
-    auto tensorByteSize = tensor->Size();
-    auto status = GenerateRandomData(tensorByteSize, inputData);
+    auto tensor_byte_size = tensor->Size();
+    auto status = GenerateRandomData(tensor_byte_size, input_data);
     if (status != 0) {
-      MS_LOG(ERROR) << "GenerateRandomData for inTensor failed %d" << status;
+      std::cerr << "GenerateRandomData for inTensor failed: " << status << std::endl;
+      MS_LOG(ERROR) << "GenerateRandomData for inTensor failed:" << status;
       return status;
     }
   }
@@ -57,15 +62,17 @@ int Benchmark::GenerateInputData() {
 }
 
 int Benchmark::LoadInput() {
-  if (_flags->inDataPath.empty()) {
+  if (flags_->in_data_file_.empty()) {
     auto status = GenerateInputData();
     if (status != 0) {
+      std::cerr << "Generate input data error " << status << std::endl;
       MS_LOG(ERROR) << "Generate input data error " << status;
       return status;
     }
   } else {
     auto status = ReadInputFile();
     if (status != 0) {
+      std::cerr << "ReadInputFile error, " << status << std::endl;
       MS_LOG(ERROR) << "ReadInputFile error, " << status;
       return status;
     }
@@ -74,34 +81,44 @@ int Benchmark::LoadInput() {
 }
 
 int Benchmark::ReadInputFile() {
-  if (msInputs.empty()) {
+  if (ms_inputs_.empty()) {
     return RET_OK;
   }
 
-  if (this->_flags->inDataType == kImage) {
-    //    int cvFlags;
-    //    if (inTensor->Channel() == 3) {
-    //      cvFlags = 0;  // cv::IMREAD_COLOR;
-    //    } else if (inTensor->Channel() == 1) {
-    //      cvFlags = 1;  // cv::IMREAD_GRAYSCALE;
-    //    } else {
-    //      MS_LOG(ERROR) << "Image mode only support imgChannel == 1 or 3, imgChannel : %lld", (long
-    //      long)inTensor->Channel(); return RET_PARAM_INVALID;
-    //    }
-    // todo fill inTensor->GetData()
+  if (this->flags_->in_data_type_ == kImage) {
+    MS_LOG(ERROR) << "Not supported image input";
+    return RET_ERROR;
   } else {
-    for (auto i = 0; i < _flags->input_data_list.size(); i++) {
-      auto cur_tensor = msInputs.at(i);
+    for (size_t i = 0; i < flags_->input_data_list_.size(); i++) {
+      auto cur_tensor = ms_inputs_.at(i);
       MS_ASSERT(cur_tensor != nullptr);
       size_t size;
-      char *binBuf = ReadFile(_flags->input_data_list[i].c_str(), &size);
-      auto tensorDataSize = cur_tensor->Size();
-      if (size != tensorDataSize) {
-        MS_LOG(ERROR) << "Input binary file size error, required: %zu, in fact: %zu" << tensorDataSize << size;
+      char *bin_buf = ReadFile(flags_->input_data_list_[i].c_str(), &size);
+      if (bin_buf == nullptr) {
+        MS_LOG(ERROR) << "ReadFile return nullptr";
         return RET_ERROR;
       }
-      auto inputData = cur_tensor->MutableData();
-      memcpy(inputData, binBuf, tensorDataSize);
+      if (cur_tensor->data_type() == kObjectTypeString) {
+        std::string str(bin_buf, size);
+        auto ret = StringsToMSTensor({str}, cur_tensor);
+        if (ret != RET_OK) {
+          MS_LOG(ERROR) << "write strings to tensor failed";
+          delete[] bin_buf;
+          return RET_ERROR;
+        }
+      } else {
+        auto tensor_data_size = cur_tensor->Size();
+        if (size != tensor_data_size) {
+          std::cerr << "Input binary file size error, required: " << tensor_data_size << ", in fact: " << size
+                    << std::endl;
+          MS_LOG(ERROR) << "Input binary file size error, required: " << tensor_data_size << ", in fact: " << size;
+          delete[] bin_buf;
+          return RET_ERROR;
+        }
+        auto input_data = cur_tensor->MutableData();
+        memcpy(input_data, bin_buf, tensor_data_size);
+      }
+      delete[] bin_buf;
     }
   }
   return RET_OK;
@@ -109,168 +126,132 @@ int Benchmark::ReadInputFile() {
 
 // calibData is FP32
 int Benchmark::ReadCalibData() {
-  const char *calibDataPath = _flags->calibDataPath.c_str();
+  const char *calib_data_path = flags_->benchmark_data_file_.c_str();
   // read calib data
-  std::ifstream inFile(calibDataPath);
-  if (!inFile.good()) {
-    MS_LOG(ERROR) << "file: " << calibDataPath << " is not exist";
+  std::ifstream in_file(calib_data_path);
+  if (!in_file.good()) {
+    std::cerr << "file: " << calib_data_path << " is not exist" << std::endl;
+    MS_LOG(ERROR) << "file: " << calib_data_path << " is not exist";
     return RET_ERROR;
   }
 
-  if (!inFile.is_open()) {
-    MS_LOG(ERROR) << "file: " << calibDataPath << " open failed";
-    inFile.close();
+  if (!in_file.is_open()) {
+    std::cerr << "file: " << calib_data_path << " open failed" << std::endl;
+    MS_LOG(ERROR) << "file: " << calib_data_path << " open failed";
+    in_file.close();
     return RET_ERROR;
   }
 
   std::string line;
 
   MS_LOG(INFO) << "Start reading calibData file";
-  std::string tensorName;
-  while (!inFile.eof()) {
-    getline(inFile, line);
-    std::stringstream stringLine1(line);
+  std::string tensor_name;
+  while (!in_file.eof()) {
+    getline(in_file, line);
+    std::stringstream string_line1(line);
     size_t dim = 0;
-    stringLine1 >> tensorName >> dim;
+    string_line1 >> tensor_name >> dim;
     std::vector<size_t> dims;
-    size_t shapeSize = 1;
+    size_t shape_size = 1;
     for (size_t i = 0; i < dim; i++) {
-      size_t tmpDim;
-      stringLine1 >> tmpDim;
-      dims.push_back(tmpDim);
-      shapeSize *= tmpDim;
+      size_t tmp_dim;
+      string_line1 >> tmp_dim;
+      dims.push_back(tmp_dim);
+      shape_size *= tmp_dim;
     }
 
-    getline(inFile, line);
-    std::stringstream stringLine2(line);
-    std::vector<float> tensorData;
-    for (size_t i = 0; i < shapeSize; i++) {
-      float tmpData;
-      stringLine2 >> tmpData;
-      tensorData.push_back(tmpData);
+    getline(in_file, line);
+    std::stringstream string_line2(line);
+    std::vector<float> tensor_data;
+    for (size_t i = 0; i < shape_size; i++) {
+      float tmp_data;
+      string_line2 >> tmp_data;
+      tensor_data.push_back(tmp_data);
     }
 
-    auto *checkTensor = new CheckTensor(dims, tensorData);
-    this->calibData.insert(std::make_pair(tensorName, checkTensor));
+    auto *check_tensor = new CheckTensor(dims, tensor_data);
+    this->benchmark_data_.insert(std::make_pair(tensor_name, check_tensor));
   }
-  inFile.close();
+  in_file.close();
   MS_LOG(INFO) << "Finish reading calibData file";
   return RET_OK;
 }
 
-// tensorData need to be converter first
-float Benchmark::CompareData(const std::string &nodeName, std::vector<int> msShape, float *msTensorData) {
-  auto iter = this->calibData.find(nodeName);
-  if (iter != this->calibData.end()) {
-    std::vector<size_t> castedMSShape;
-    size_t shapeSize = 1;
-    for (int64_t dim : msShape) {
-      castedMSShape.push_back(size_t(dim));
-      shapeSize *= dim;
-    }
-
-    CheckTensor *calibTensor = iter->second;
-    if (calibTensor->shape != castedMSShape) {
-      std::ostringstream oss;
-      oss << "Shape of mslite output(";
-      for (auto dim : castedMSShape) {
-        oss << dim << ",";
-      }
-      oss << ") and shape source model output(";
-      for (auto dim : calibTensor->shape) {
-        oss << dim << ",";
-      }
-      oss << ") are different";
-      MS_LOG(ERROR) << "%s", oss.str().c_str();
-      return RET_ERROR;
-    }
-    size_t errorCount = 0;
-    float meanError = 0;
-    std::cout << "Data of node " << nodeName << " : ";
-    for (size_t j = 0; j < shapeSize; j++) {
-      if (j < 50) {
-        std::cout << msTensorData[j] << " ";
-      }
-
-      if (std::isnan(msTensorData[j]) || std::isinf(msTensorData[j])) {
-        MS_LOG(ERROR) << "Output tensor has nan or inf data, compare fail";
-        return RET_ERROR;
-      }
-
-      auto tolerance = absoluteTolerance + relativeTolerance * fabs(calibTensor->data.at(j));
-      auto absoluteError = std::fabs(msTensorData[j] - calibTensor->data.at(j));
-      if (absoluteError > tolerance) {
-        // just assume that atol = rtol
-        meanError += absoluteError / (fabs(calibTensor->data.at(j)) + FLT_MIN);
-        errorCount++;
-      }
-    }
-    std::cout << std::endl;
-    if (meanError > 0.0f) {
-      meanError /= errorCount;
-    }
-
-    if (meanError <= 0.0000001) {
-      std::cout << "Mean bias of node " << nodeName << " : 0%" << std::endl;
-    } else {
-      std::cout << "Mean bias of node " << nodeName << " : " << meanError * 100 << "%" << std::endl;
-    }
-    return meanError;
-  } else {
-    MS_LOG(INFO) << "%s is not in Source Model output", nodeName.c_str();
-    return RET_ERROR;
-  }
-}
-
 int Benchmark::CompareOutput() {
   std::cout << "================ Comparing Output data ================" << std::endl;
-  float totalBias = 0;
-  int totalSize = 0;
-  bool hasError = false;
-  for (const auto &calibTensor : calibData) {
-    std::string nodeName = calibTensor.first;
-    auto tensors = session->GetOutputsByName(nodeName);
-    if (tensors.empty()) {
-      MS_LOG(ERROR) << "Cannot find output node: " << nodeName.c_str() << " , compare output data fail.";
-      return RET_ERROR;
-    }
-    // make sure tensor size is 1
-    if (tensors.size() != 1) {
-      MS_LOG(ERROR) << "Only support 1 tensor with a name now.";
-      return RET_ERROR;
-    }
-    auto &tensor = tensors.front();
-    MS_ASSERT(tensor->GetDataType() == DataType_DT_FLOAT);
-    MS_ASSERT(tensor->GetData() != nullptr);
-    float bias = CompareData(nodeName, tensor->shape(), static_cast<float *>(tensor->MutableData()));
-    if (bias >= 0) {
-      totalBias += bias;
-      totalSize++;
+  float total_bias = 0;
+  int total_size = 0;
+  bool has_error = false;
+  for (const auto &calib_tensor : benchmark_data_) {
+    std::string node_or_tensor_name = calib_tensor.first;
+    auto tensors = session_->GetOutputsByNodeName(node_or_tensor_name);
+    mindspore::tensor::MSTensor *tensor = nullptr;
+    if (tensors.empty() || tensors.size() != 1) {
+      MS_LOG(INFO) << "Cannot find output node: " << node_or_tensor_name
+                   << " or node has more than one output tensor, switch to GetOutputByTensorName";
+      tensor = session_->GetOutputByTensorName(node_or_tensor_name);
+      if (tensor == nullptr) {
+        MS_LOG(ERROR) << "Cannot find output tensor " << node_or_tensor_name << ", get model output failed";
+        return RET_ERROR;
+      }
     } else {
-      hasError = true;
+      tensor = tensors.front();
+    }
+    MS_ASSERT(tensor->MutableData() != nullptr);
+    float bias = 0;
+    switch (msCalibDataType) {
+      case TypeId::kNumberTypeFloat: {
+        bias = CompareData<float>(node_or_tensor_name, tensor->shape(), static_cast<float *>(tensor->MutableData()));
+        break;
+      }
+      case TypeId::kNumberTypeInt8: {
+        bias = CompareData<int8_t>(node_or_tensor_name, tensor->shape(), static_cast<int8_t *>(tensor->MutableData()));
+        break;
+      }
+      case TypeId::kNumberTypeUInt8: {
+        bias =
+          CompareData<uint8_t>(node_or_tensor_name, tensor->shape(), static_cast<uint8_t *>(tensor->MutableData()));
+        break;
+      }
+      case TypeId::kNumberTypeInt32: {
+        bias =
+          CompareData<int32_t>(node_or_tensor_name, tensor->shape(), static_cast<int32_t *>(tensor->MutableData()));
+        break;
+      }
+      default:
+        MS_LOG(ERROR) << "Datatype " << msCalibDataType << " is not supported.";
+        return RET_ERROR;
+    }
+    if (bias >= 0) {
+      total_bias += bias;
+      total_size++;
+    } else {
+      has_error = true;
       break;
     }
   }
 
-  if (!hasError) {
-    float meanBias;
-    if (totalSize != 0) {
-      meanBias = totalBias / totalSize * 100;
+  if (!has_error) {
+    float mean_bias;
+    if (total_size != 0) {
+      mean_bias = total_bias / total_size * 100;
     } else {
-      meanBias = 0;
+      mean_bias = 0;
     }
 
-    std::cout << "Mean bias of all nodes: " << meanBias << "%" << std::endl;
+    std::cout << "Mean bias of all nodes/tensors: " << mean_bias << "%" << std::endl;
     std::cout << "=======================================================" << std::endl << std::endl;
 
-    if (meanBias > this->_flags->accuracyThreshold) {
-      MS_LOG(ERROR) << "Mean bias of all nodes is too big: " << meanBias << "%%";
+    if (mean_bias > this->flags_->accuracy_threshold_) {
+      MS_LOG(ERROR) << "Mean bias of all nodes/tensors is too big: " << mean_bias << "%";
+      std::cerr << "Mean bias of all nodes/tensors is too big: " << mean_bias << "%" << std::endl;
       return RET_ERROR;
     } else {
       return RET_OK;
     }
   } else {
     MS_LOG(ERROR) << "Error in CompareData";
+    std::cerr << "Error in CompareData" << std::endl;
     std::cout << "=======================================================" << std::endl << std::endl;
     return RET_ERROR;
   }
@@ -278,187 +259,219 @@ int Benchmark::CompareOutput() {
 
 int Benchmark::MarkPerformance() {
   MS_LOG(INFO) << "Running warm up loops...";
-  for (int i = 0; i < _flags->warmUpLoopCount; i++) {
-    auto status = session->RunGraph();
+  std::cout << "Running warm up loops..." << std::endl;
+  for (int i = 0; i < flags_->warm_up_loop_count_; i++) {
+    auto status = session_->RunGraph();
     if (status != 0) {
-      MS_LOG(ERROR) << "Inference error %d" << status;
+      MS_LOG(ERROR) << "Inference error " << status;
+      std::cerr << "Inference error " << status << std::endl;
       return status;
     }
   }
 
   MS_LOG(INFO) << "Running benchmark loops...";
-  uint64_t timeMin = 1000000;
-  uint64_t timeMax = 0;
-  uint64_t timeAvg = 0;
+  std::cout << "Running benchmark loops..." << std::endl;
+  uint64_t time_min = 1000000;
+  uint64_t time_max = 0;
+  uint64_t time_avg = 0;
 
-  for (int i = 0; i < _flags->loopCount; i++) {
-    session->BindThread(true);
+  for (int i = 0; i < flags_->loop_count_; i++) {
+    session_->BindThread(true);
     auto start = GetTimeUs();
-    auto status = session->RunGraph();
+    auto status =
+      flags_->time_profiling_ ? session_->RunGraph(before_call_back_, after_call_back_) : session_->RunGraph();
     if (status != 0) {
-      MS_LOG(ERROR) << "Inference error %d" << status;
+      MS_LOG(ERROR) << "Inference error " << status;
+      std::cerr << "Inference error " << status;
       return status;
     }
 
     auto end = GetTimeUs();
     auto time = end - start;
-    timeMin = std::min(timeMin, time);
-    timeMax = std::max(timeMax, time);
-    timeAvg += time;
-
-    session->BindThread(false);
+    time_min = std::min(time_min, time);
+    time_max = std::max(time_max, time);
+    time_avg += time;
+    session_->BindThread(false);
   }
-  if (_flags->loopCount > 0) {
-    timeAvg /= _flags->loopCount;
-    MS_LOG(INFO) << "Model = " << _flags->modelPath.substr(_flags->modelPath.find_last_of(DELIM_SLASH) + 1).c_str()
-                 << ", NumThreads = " << _flags->numThreads << ", MinRunTime = " << timeMin / 1000.0f
-                 << ", MaxRuntime = " << timeMax / 1000.0f << ", AvgRunTime = " << timeAvg / 1000.0f;
+
+  if (flags_->time_profiling_) {
+    const std::vector<std::string> per_op_name = {"opName", "avg(ms)", "percent", "calledTimes", "opTotalTime"};
+    const std::vector<std::string> per_op_type = {"opType", "avg(ms)", "percent", "calledTimes", "opTotalTime"};
+    PrintResult(per_op_name, op_times_by_name_);
+    PrintResult(per_op_type, op_times_by_type_);
+  }
+
+  if (flags_->loop_count_ > 0) {
+    time_avg /= flags_->loop_count_;
+    MS_LOG(INFO) << "Model = " << flags_->model_file_.substr(flags_->model_file_.find_last_of(DELIM_SLASH) + 1).c_str()
+                 << ", NumThreads = " << flags_->num_threads_ << ", MinRunTime = " << time_min / 1000.0f
+                 << ", MaxRuntime = " << time_max / 1000.0f << ", AvgRunTime = " << time_avg / 1000.0f;
     printf("Model = %s, NumThreads = %d, MinRunTime = %f ms, MaxRuntime = %f ms, AvgRunTime = %f ms\n",
-           _flags->modelPath.substr(_flags->modelPath.find_last_of(DELIM_SLASH) + 1).c_str(), _flags->numThreads,
-           timeMin / 1000.0f, timeMax / 1000.0f, timeAvg / 1000.0f);
+           flags_->model_file_.substr(flags_->model_file_.find_last_of(DELIM_SLASH) + 1).c_str(), flags_->num_threads_,
+           time_min / 1000.0f, time_max / 1000.0f, time_avg / 1000.0f);
   }
   return RET_OK;
 }
 
 int Benchmark::MarkAccuracy() {
   MS_LOG(INFO) << "MarkAccuracy";
-  for (size_t i = 0; i < msInputs.size(); i++) {
-    MS_ASSERT(msInputs.at(i) != nullptr);
-    MS_ASSERT(msInputs.at(i)->data_type() == TypeId::kNumberTypeFloat32);
-    auto inData = reinterpret_cast<float *>(msInputs.at(i)->MutableData());
-    std::cout << "InData" << i << ": ";
-    for (size_t j = 0; j < 20; j++) {
-      std::cout << inData[j] << " ";
+  std::cout << "MarkAccuracy" << std::endl;
+  for (auto &msInput : ms_inputs_) {
+    switch (msInput->data_type()) {
+      case TypeId::kNumberTypeFloat:
+        PrintInputData<float>(msInput);
+        break;
+      case TypeId::kNumberTypeFloat32:
+        PrintInputData<float>(msInput);
+        break;
+      case TypeId::kNumberTypeInt8:
+        PrintInputData<int8_t>(msInput);
+        break;
+      case TypeId::kNumberTypeUInt8:
+        PrintInputData<uint8_t>(msInput);
+        break;
+      case TypeId::kNumberTypeInt32:
+        PrintInputData<int>(msInput);
+        break;
+      default:
+        MS_LOG(ERROR) << "Datatype " << msInput->data_type() << " is not supported.";
+        return RET_ERROR;
     }
-    std::cout << std::endl;
   }
-  auto status = session->RunGraph();
+  auto status = session_->RunGraph();
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Inference error " << status;
+    std::cerr << "Inference error " << status << std::endl;
     return status;
   }
 
   status = ReadCalibData();
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Read calib data error " << status;
+    std::cerr << "Read calib data error " << status << std::endl;
     return status;
   }
 
   status = CompareOutput();
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Compare output error " << status;
+    std::cerr << "Compare output error " << status << std::endl;
     return status;
   }
   return RET_OK;
 }
 
-int Benchmark::RunBenchmark(const std::string &deviceType) {
-  auto startPrepareTime = GetTimeUs();
+int Benchmark::RunBenchmark() {
+  auto start_prepare_time = GetTimeUs();
   // Load graph
-  std::string modelName = _flags->modelPath.substr(_flags->modelPath.find_last_of(DELIM_SLASH) + 1);
+  std::string model_name = flags_->model_file_.substr(flags_->model_file_.find_last_of(DELIM_SLASH) + 1);
 
   MS_LOG(INFO) << "start reading model file";
+  std::cout << "start reading model file" << std::endl;
   size_t size = 0;
-  char *graphBuf = ReadFile(_flags->modelPath.c_str(), &size);
-  if (graphBuf == nullptr) {
-    MS_LOG(ERROR) << "Read model file failed while running %s", modelName.c_str();
+  char *graph_buf = ReadFile(flags_->model_file_.c_str(), &size);
+  if (graph_buf == nullptr) {
+    MS_LOG(ERROR) << "Read model file failed while running " << model_name.c_str();
+    std::cerr << "Read model file failed while running " << model_name.c_str() << std::endl;
     return RET_ERROR;
   }
-  auto model = lite::Model::Import(graphBuf, size);
+  auto model = std::shared_ptr<Model>(lite::Model::Import(graph_buf, size));
+  delete[](graph_buf);
   if (model == nullptr) {
-    MS_LOG(ERROR) << "Import model file failed while running %s", modelName.c_str();
-    delete[](graphBuf);
+    MS_LOG(ERROR) << "Import model file failed while running " << model_name.c_str();
+    std::cerr << "Import model file failed while running " << model_name.c_str() << std::endl;
     return RET_ERROR;
   }
-  delete[](graphBuf);
-  auto context = new(std::nothrow) lite::Context;
+  auto context = std::make_shared<Context>();
   if (context == nullptr) {
-    MS_LOG(ERROR) << "New context failed while running %s", modelName.c_str();
+    MS_LOG(ERROR) << "New context failed while running " << model_name.c_str();
+    std::cerr << "New context failed while running " << model_name.c_str() << std::endl;
     return RET_ERROR;
-  }
-  if (_flags->device == "CPU") {
-    context->device_ctx_.type = lite::DT_CPU;
-  } else if (_flags->device == "GPU") {
-    context->device_ctx_.type = lite::DT_GPU;
-  } else {
-    context->device_ctx_.type = lite::DT_NPU;
   }
 
-  if (_flags->cpuBindMode == -1) {
-    context->cpu_bind_mode_ = MID_CPU;
-  } else if (_flags->cpuBindMode == 0) {
-    context->cpu_bind_mode_ = HIGHER_CPU;
+  auto &cpu_device_ctx = context->device_list_[0];
+  if (flags_->cpu_bind_mode_ == MID_CPU) {
+    cpu_device_ctx.device_info_.cpu_device_info_.cpu_bind_mode_ = MID_CPU;
+  } else if (flags_->cpu_bind_mode_ == HIGHER_CPU) {
+    cpu_device_ctx.device_info_.cpu_device_info_.cpu_bind_mode_ = HIGHER_CPU;
   } else {
-    context->cpu_bind_mode_ = NO_BIND;
+    cpu_device_ctx.device_info_.cpu_device_info_.cpu_bind_mode_ = NO_BIND;
   }
-  context->thread_num_ = _flags->numThreads;
-  session = session::LiteSession::CreateSession(context);
-  delete(context);
-  if (session == nullptr) {
-    MS_LOG(ERROR) << "CreateSession failed while running %s", modelName.c_str();
+  cpu_device_ctx.device_info_.cpu_device_info_.enable_float16_ = flags_->enable_fp16_;
+
+  if (flags_->device_ == "GPU") {
+    DeviceContext gpu_device_ctx{DT_GPU, {false}};
+    gpu_device_ctx.device_info_.gpu_device_info_.enable_float16_ = flags_->enable_fp16_;
+    context->device_list_.push_back(gpu_device_ctx);
+  }
+
+  context->thread_num_ = flags_->num_threads_;
+
+  session_ = session::LiteSession::CreateSession(context.get());
+  if (session_ == nullptr) {
+    MS_LOG(ERROR) << "CreateSession failed while running ", model_name.c_str();
+    std::cout << "CreateSession failed while running ", model_name.c_str();
     return RET_ERROR;
   }
-  auto ret = session->CompileGraph(model.get());
+  auto ret = session_->CompileGraph(model.get());
   if (ret != RET_OK) {
-    MS_LOG(ERROR) << "CompileGraph failed while running %s", modelName.c_str();
-    delete(session);
+    MS_LOG(ERROR) << "CompileGraph failed while running ", model_name.c_str();
+    std::cout << "CompileGraph failed while running ", model_name.c_str();
     return ret;
   }
-  msInputs = session->GetInputs();
-  auto endPrepareTime = GetTimeUs();
-#if defined(__arm__)
-  MS_LOG(INFO) << "PrepareTime = " << (endPrepareTime - startPrepareTime) / 1000 << " ms";
-  printf("PrepareTime = %lld ms, ", (endPrepareTime - startPrepareTime) / 1000);
-#else
-  MS_LOG(INFO) << "PrepareTime = " << (endPrepareTime - startPrepareTime) / 1000 << " ms ";
-  printf("PrepareTime = %ld ms, ", (endPrepareTime - startPrepareTime) / 1000);
-#endif
+  if (!flags_->resize_dims_.empty()) {
+    ret = session_->Resize(session_->GetInputs(), flags_->resize_dims_);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "Input tensor resize failed.";
+      std::cout << "Input tensor resize failed.";
+      return ret;
+    }
+  }
+  model->Free();
+  ms_inputs_ = session_->GetInputs();
+  auto end_prepare_time = GetTimeUs();
+  MS_LOG(INFO) << "PrepareTime = " << (end_prepare_time - start_prepare_time) / 1000 << " ms";
+  std::cout << "PrepareTime = " << (end_prepare_time - start_prepare_time) / 1000 << " ms" << std::endl;
 
   // Load input
   MS_LOG(INFO) << "start generate input data";
   auto status = LoadInput();
   if (status != 0) {
     MS_LOG(ERROR) << "Generate input data error";
-    delete(session);
     return status;
   }
-  if (!_flags->calibDataPath.empty()) {
+  if (!flags_->benchmark_data_file_.empty()) {
     status = MarkAccuracy();
+    for (auto &data : benchmark_data_) {
+      data.second->shape.clear();
+      data.second->data.clear();
+      delete data.second;
+    }
+    benchmark_data_.clear();
     if (status != 0) {
-      MS_LOG(ERROR) << "Run MarkAccuracy error: %d" << status;
-      delete(session);
+      MS_LOG(ERROR) << "Run MarkAccuracy error: " << status;
+      std::cout << "Run MarkAccuracy error: " << status << std::endl;
       return status;
     }
   } else {
     status = MarkPerformance();
     if (status != 0) {
-      MS_LOG(ERROR) << "Run MarkPerformance error: %d" << status;
-      delete(session);
+      MS_LOG(ERROR) << "Run MarkPerformance error: " << status;
+      std::cout << "Run MarkPerformance error: " << status << std::endl;
       return status;
     }
   }
-
-  if (cleanData) {
-    for (auto &data : calibData) {
-      data.second->shape.clear();
-      data.second->data.clear();
-      delete data.second;
-    }
-    calibData.clear();
-  }
-
-  delete(session);
   return RET_OK;
 }
 
 void BenchmarkFlags::InitInputDataList() {
-  char *input_list = new char[this->inDataPath.length() + 1];
-  snprintf(input_list, this->inDataPath.length() + 1, "%s", this->inDataPath.c_str());
+  char *input_list = new char[this->in_data_file_.length() + 1];
+  snprintf(input_list, this->in_data_file_.length() + 1, "%s", this->in_data_file_.c_str());
   char *cur_input;
   const char *split_c = ",";
   cur_input = strtok(input_list, split_c);
-  while (cur_input) {
-    input_data_list.emplace_back(cur_input);
+  while (cur_input != nullptr) {
+    input_data_list_.emplace_back(cur_input);
     cur_input = strtok(nullptr, split_c);
   }
   delete[] input_list;
@@ -466,57 +479,222 @@ void BenchmarkFlags::InitInputDataList() {
 
 void BenchmarkFlags::InitResizeDimsList() {
   std::string content;
-  content = this->resizeDimsIn;
-  std::vector<int64_t> shape;
-  auto shapeStrs = StringSplit(content, std::string(DELIM_COLON));
-  for (const auto &shapeStr : shapeStrs) {
+  content = this->resize_dims_in_;
+  std::vector<int> shape;
+  auto shape_strs = StringSplit(content, std::string(DELIM_COLON));
+  for (const auto &shape_str : shape_strs) {
     shape.clear();
-    auto dimStrs = StringSplit(shapeStr, std::string(DELIM_COMMA));
+    auto dim_strs = StringSplit(shape_str, std::string(DELIM_COMMA));
     std::cout << "Resize Dims: ";
-    for (const auto &dimStr : dimStrs) {
-      std::cout << dimStr << " ";
-      shape.emplace_back(static_cast<int64_t>(std::stoi(dimStr)));
+    for (const auto &dim_str : dim_strs) {
+      std::cout << dim_str << " ";
+      shape.emplace_back(static_cast<int>(std::stoi(dim_str)));
     }
     std::cout << std::endl;
-    this->resizeDims.emplace_back(shape);
+    this->resize_dims_.emplace_back(shape);
   }
 }
 
+int Benchmark::InitCallbackParameter() {
+  // before callback
+  before_call_back_ = [&](const std::vector<mindspore::tensor::MSTensor *> &before_inputs,
+                          const std::vector<mindspore::tensor::MSTensor *> &before_outputs,
+                          const CallBackParam &callParam) {
+    if (before_inputs.empty()) {
+      MS_LOG(INFO) << "The num of beforeInputs is empty";
+    }
+    if (before_outputs.empty()) {
+      MS_LOG(INFO) << "The num of beforeOutputs is empty";
+    }
+    if (op_times_by_type_.find(callParam.node_type) == op_times_by_type_.end()) {
+      op_times_by_type_.insert(std::make_pair(callParam.node_type, std::make_pair(0, 0.0f)));
+    }
+    if (op_times_by_name_.find(callParam.node_name) == op_times_by_name_.end()) {
+      op_times_by_name_.insert(std::make_pair(callParam.node_name, std::make_pair(0, 0.0f)));
+    }
+
+    op_call_times_total_++;
+    op_begin_ = GetTimeUs();
+    return true;
+  };
+
+  // after callback
+  after_call_back_ = [&](const std::vector<mindspore::tensor::MSTensor *> &after_inputs,
+                         const std::vector<mindspore::tensor::MSTensor *> &after_outputs,
+                         const CallBackParam &call_param) {
+    uint64_t opEnd = GetTimeUs();
+
+    if (after_inputs.empty()) {
+      MS_LOG(INFO) << "The num of after inputs is empty";
+    }
+    if (after_outputs.empty()) {
+      MS_LOG(INFO) << "The num of after outputs is empty";
+    }
+
+    float cost = static_cast<float>(opEnd - op_begin_) / 1000.0f;
+    op_cost_total_ += cost;
+    op_times_by_type_[call_param.node_type].first++;
+    op_times_by_type_[call_param.node_type].second += cost;
+    op_times_by_name_[call_param.node_name].first++;
+    op_times_by_name_[call_param.node_name].second += cost;
+    return true;
+  };
+
+  return RET_OK;
+}
+
 int Benchmark::Init() {
-  if (this->_flags == nullptr) {
+  if (this->flags_ == nullptr) {
     return 1;
   }
-  MS_LOG(INFO) << "ModelPath = " << this->_flags->modelPath;
-  MS_LOG(INFO) << "InDataPath = " << this->_flags->inDataPath;
-  MS_LOG(INFO) << "InDataType = " << this->_flags->inDataTypeIn;
-  MS_LOG(INFO) << "LoopCount = " << this->_flags->loopCount;
-  MS_LOG(INFO) << "DeviceType = " << this->_flags->device;
-  MS_LOG(INFO) << "AccuracyThreshold = " << this->_flags->accuracyThreshold;
-  MS_LOG(INFO) << "WarmUpLoopCount = " << this->_flags->warmUpLoopCount;
-  MS_LOG(INFO) << "NumThreads = " << this->_flags->numThreads;
-  MS_LOG(INFO) << "calibDataPath = " << this->_flags->calibDataPath;
-  if (this->_flags->cpuBindMode == -1) {
-    MS_LOG(INFO) << "cpuBindMode = MID_CPU";
-  } else if (this->_flags->cpuBindMode == 1) {
-    MS_LOG(INFO) << "cpuBindMode = HIGHER_CPU";
-  } else {
-    MS_LOG(INFO) << "cpuBindMode = NO_BIND";
-  }
+  MS_LOG(INFO) << "ModelPath = " << this->flags_->model_file_;
+  MS_LOG(INFO) << "InDataPath = " << this->flags_->in_data_file_;
+  MS_LOG(INFO) << "InDataType = " << this->flags_->in_data_type_in_;
+  MS_LOG(INFO) << "LoopCount = " << this->flags_->loop_count_;
+  MS_LOG(INFO) << "DeviceType = " << this->flags_->device_;
+  MS_LOG(INFO) << "AccuracyThreshold = " << this->flags_->accuracy_threshold_;
+  MS_LOG(INFO) << "WarmUpLoopCount = " << this->flags_->warm_up_loop_count_;
+  MS_LOG(INFO) << "NumThreads = " << this->flags_->num_threads_;
+  MS_LOG(INFO) << "Fp16Priority = " << this->flags_->enable_fp16_;
+  MS_LOG(INFO) << "calibDataPath = " << this->flags_->benchmark_data_file_;
 
-  this->_flags->inDataType = this->_flags->inDataTypeIn == "img" ? kImage : kBinary;
-
-  if (_flags->modelPath.empty()) {
-    MS_LOG(ERROR) << "modelPath is required";
-    return 1;
-  }
-  _flags->InitInputDataList();
-  _flags->InitResizeDimsList();
-  if (!_flags->resizeDims.empty() && _flags->resizeDims.size() != _flags->input_data_list.size()) {
-    MS_LOG(ERROR) << "Size of input resizeDims should be equal to size of input inDataPath";
+  if (this->flags_->loop_count_ < 1) {
+    MS_LOG(ERROR) << "LoopCount:" << this->flags_->loop_count_ << " must be greater than 0";
+    std::cerr << "LoopCount:" << this->flags_->loop_count_ << " must be greater than 0" << std::endl;
     return RET_ERROR;
   }
 
+  if (this->flags_->num_threads_ < 1) {
+    MS_LOG(ERROR) << "numThreads:" << this->flags_->num_threads_ << " must be greater than 0";
+    std::cerr << "numThreads:" << this->flags_->num_threads_ << " must be greater than 0" << std::endl;
+    return RET_ERROR;
+  }
+
+  if (this->flags_->cpu_bind_mode_ == 2) {
+    MS_LOG(INFO) << "cpuBindMode = MID_CPU";
+    std::cout << "cpuBindMode = MID_CPU" << std::endl;
+  } else if (this->flags_->cpu_bind_mode_ == 1) {
+    MS_LOG(INFO) << "cpuBindMode = HIGHER_CPU";
+    std::cout << "cpuBindMode = HIGHER_CPU" << std::endl;
+  } else {
+    MS_LOG(INFO) << "cpuBindMode = NO_BIND";
+    std::cout << "cpuBindMode = NO_BIND" << std::endl;
+  }
+
+  this->flags_->in_data_type_ = this->flags_->in_data_type_in_ == "img" ? kImage : kBinary;
+
+  if (!flags_->benchmark_data_type_.empty()) {
+    if (data_type_map_.find(flags_->benchmark_data_type_) == data_type_map_.end()) {
+      MS_LOG(ERROR) << "CalibDataType not supported: " << flags_->benchmark_data_type_.c_str();
+      return RET_ERROR;
+    }
+    msCalibDataType = data_type_map_.at(flags_->benchmark_data_type_);
+    MS_LOG(INFO) << "CalibDataType = " << flags_->benchmark_data_type_.c_str();
+    std::cout << "CalibDataType = " << flags_->benchmark_data_type_.c_str() << std::endl;
+  }
+
+  if (flags_->model_file_.empty()) {
+    MS_LOG(ERROR) << "modelPath is required";
+    std::cerr << "modelPath is required" << std::endl;
+    return 1;
+  }
+  flags_->InitInputDataList();
+  flags_->InitResizeDimsList();
+  if (!flags_->resize_dims_.empty() && !flags_->input_data_list_.empty() &&
+      flags_->resize_dims_.size() != flags_->input_data_list_.size()) {
+    MS_LOG(ERROR) << "Size of input resizeDims should be equal to size of input inDataPath";
+    std::cerr << "Size of input resizeDims should be equal to size of input inDataPath" << std::endl;
+    return RET_ERROR;
+  }
+
+  if (flags_->device_ != "CPU" && flags_->device_ != "GPU") {
+    MS_LOG(ERROR) << "Device type:" << flags_->device_ << " is not supported.";
+    std::cerr << "Device type:" << flags_->device_ << " is not supported." << std::endl;
+    return RET_ERROR;
+  }
+
+  if (flags_->time_profiling_) {
+    auto status = InitCallbackParameter();
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "Init callback Parameter failed.";
+      std::cerr << "Init callback Parameter failed." << std::endl;
+      return RET_ERROR;
+    }
+  }
+
   return RET_OK;
+}
+
+int Benchmark::PrintResult(const std::vector<std::string> &title,
+                           const std::map<std::string, std::pair<int, float>> &result) {
+  std::vector<size_t> columnLenMax(5);
+  std::vector<std::vector<std::string>> rows;
+
+  for (auto &iter : result) {
+    char stringBuf[5][100] = {};
+    std::vector<std::string> columns;
+    size_t len;
+
+    len = iter.first.size();
+    if (len > columnLenMax.at(0)) {
+      columnLenMax.at(0) = len + 4;
+    }
+    columns.push_back(iter.first);
+
+    len = snprintf(stringBuf[1], sizeof(stringBuf[1]), "%f", iter.second.second / flags_->loop_count_);
+    if (len > columnLenMax.at(1)) {
+      columnLenMax.at(1) = len + 4;
+    }
+    columns.emplace_back(stringBuf[1]);
+
+    len = snprintf(stringBuf[2], sizeof(stringBuf[2]), "%f", iter.second.second / op_cost_total_);
+    if (len > columnLenMax.at(2)) {
+      columnLenMax.at(2) = len + 4;
+    }
+    columns.emplace_back(stringBuf[2]);
+
+    len = snprintf(stringBuf[3], sizeof(stringBuf[3]), "%d", iter.second.first);
+    if (len > columnLenMax.at(3)) {
+      columnLenMax.at(3) = len + 4;
+    }
+    columns.emplace_back(stringBuf[3]);
+
+    len = snprintf(stringBuf[4], sizeof(stringBuf[4]), "%f", iter.second.second);
+    if (len > columnLenMax.at(4)) {
+      columnLenMax.at(4) = len + 4;
+    }
+    columns.emplace_back(stringBuf[4]);
+
+    rows.push_back(columns);
+  }
+
+  printf("-------------------------------------------------------------------------\n");
+  for (int i = 0; i < 5; i++) {
+    auto printBuf = title[i];
+    if (printBuf.size() > columnLenMax.at(i)) {
+      columnLenMax.at(i) = printBuf.size();
+    }
+    printBuf.resize(columnLenMax.at(i), ' ');
+    printf("%s\t", printBuf.c_str());
+  }
+  printf("\n");
+  for (size_t i = 0; i < rows.size(); i++) {
+    for (int j = 0; j < 5; j++) {
+      auto printBuf = rows[i][j];
+      printBuf.resize(columnLenMax.at(j), ' ');
+      printf("%s\t", printBuf.c_str());
+    }
+    printf("\n");
+  }
+  return RET_OK;
+}
+
+Benchmark::~Benchmark() {
+  for (auto iter : this->benchmark_data_) {
+    delete (iter.second);
+  }
+  this->benchmark_data_.clear();
+  delete (session_);
 }
 
 int RunBenchmark(int argc, const char **argv) {
@@ -534,27 +712,28 @@ int RunBenchmark(int argc, const char **argv) {
     return RET_OK;
   }
 
-  Benchmark mBenchmark(&flags);
-  auto status = mBenchmark.Init();
+  Benchmark benchmark(&flags);
+  auto status = benchmark.Init();
   if (status != 0) {
     MS_LOG(ERROR) << "Benchmark init Error : " << status;
+    std::cerr << "Benchmark init Error : " << status << std::endl;
     return RET_ERROR;
   }
 
-  if (flags.device == "NPU") {
-    status = mBenchmark.RunBenchmark("NPU");
-  } else {
-    status = mBenchmark.RunBenchmark("CPU");
-  }
-
+  status = benchmark.RunBenchmark();
   if (status != 0) {
-    MS_LOG(ERROR) << "Run Benchmark " << flags.modelPath.substr(flags.modelPath.find_last_of(DELIM_SLASH) + 1).c_str()
+    MS_LOG(ERROR) << "Run Benchmark "
+                  << flags.model_file_.substr(flags.model_file_.find_last_of(DELIM_SLASH) + 1).c_str()
                   << " Failed : " << status;
+    std::cerr << "Run Benchmark " << flags.model_file_.substr(flags.model_file_.find_last_of(DELIM_SLASH) + 1).c_str()
+              << " Failed : " << status << std::endl;
     return RET_ERROR;
   }
 
-  MS_LOG(INFO) << "Run Benchmark " << flags.modelPath.substr(flags.modelPath.find_last_of(DELIM_SLASH) + 1).c_str()
+  MS_LOG(INFO) << "Run Benchmark " << flags.model_file_.substr(flags.model_file_.find_last_of(DELIM_SLASH) + 1).c_str()
                << " Success.";
+  std::cout << "Run Benchmark " << flags.model_file_.substr(flags.model_file_.find_last_of(DELIM_SLASH) + 1).c_str()
+            << " Success." << std::endl;
   return RET_OK;
 }
 }  // namespace lite

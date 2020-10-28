@@ -34,6 +34,7 @@
 #include "utils/ordered_map.h"
 #include "base/base_ref.h"
 #include "ir/func_graph_cloner.h"
+#include "abstract/abstract_value.h"
 
 namespace mindspore {
 using BaseRefCounterMap = OrderedMap<BaseRef, int, BaseRefHash>;
@@ -74,6 +75,7 @@ using FuncGraphMap = OrderedMap<FuncGraphPtr, int>;
 
 const char FUNC_GRAPH_FLAG_IGNORE_VALUES[] = "ignore_values";
 const char FUNC_GRAPH_FLAG_DEFER_INLINE[] = "defer_inline";
+const char FUNC_GRAPH_FLAG_AFTER_BLOCK[] = "after_block";
 const char FUNC_GRAPH_FLAG_CORE[] = "core";
 const char FUNC_GRAPH_ATTR_GRAPH_KERNEL[] = "graph_kernel";
 const char FUNC_GRAPH_FLAG_SPECIALIZE_PARAMETER[] = "spec_param";
@@ -170,7 +172,9 @@ class FuncGraph : public FuncGraphBase {
 
   // create a cnode with given inputs, bound to this graph, and set to specific scope
   CNodePtr NewCNodeWithScope(const std::vector<AnfNodePtr> &inputs, const ScopePtr &scope);
+  virtual CNodePtr NewCNode(const PrimitivePtr &primitive, const std::vector<AnfNodePtr> &prim_inputs);
 
+  virtual ParameterPtr add_weight(const tensor::MetaTensorPtr &meta_tensor);
   // Functions for handling variable argument, keyword-only arguments and variable keyword argument
   AnfNodePtr GetDefaultValueByName(const std::string &name);
   void set_param_default_value(const std::string &name, const AnfNodePtr &node) {
@@ -329,14 +333,11 @@ class FuncGraph : public FuncGraphBase {
   const std::vector<AnfNodePtr> &paramter_obj_nodes() const { return paramter_obj_nodes_; }
   void add_parameter_obj_node(const AnfNodePtr &p);
 
-  std::unordered_map<AnfNodePtr, AnfNodePtr> &make_ref_params() { return make_ref_params_; }
-
   std::unordered_map<std::string, ValuePtr> attrs_;
   std::vector<BaseShapePtr> joined_shapes_;
   std::unordered_map<std::string, FuncGraphTransform> transforms_;
   // parameter default value
   std::map<std::string, AnfNodePtr> parameter_default_value_;
-  std::unordered_map<AnfNodePtr, AnfNodePtr> make_ref_params_;
   size_t seen_;
 
   std::list<CNodePtr> GetOrderedCnodes();
@@ -351,6 +352,8 @@ class FuncGraph : public FuncGraphBase {
   bool stub() const { return stub_; }
   void set_stub(bool stub) { stub_ = stub; }
   static void set_drawer(Drawer drawer) { drawer_ = drawer; }
+  std::shared_ptr<bool> switch_layer_input() const { return switch_layer_input_; }
+  void set_switch_layer_input(std::shared_ptr<bool> switch_layer_input) { switch_layer_input_ = switch_layer_input; }
 
  private:
   // graph is manipulated by manager and others
@@ -412,6 +415,12 @@ class FuncGraph : public FuncGraphBase {
   std::list<CNodePtr> order_;
   bool stub_;
   inline static Drawer drawer_ = nullptr;
+  // Design switch_layer_input as a ptr to
+  // share between derived backpropagator and cloned graphs
+  std::shared_ptr<bool> switch_layer_input_;
+  std::unordered_map<AbstractBasePtrList, FuncGraphPtr, abstract::AbstractBasePtrListHasher,
+                     abstract::AbstractBasePtrListEqual>
+    func_graph_cache_;
 };
 
 inline CNodePtr NewCNode(const std::vector<AnfNodePtr> &inputs, const FuncGraphPtr &fg) {

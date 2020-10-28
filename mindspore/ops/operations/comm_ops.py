@@ -15,6 +15,7 @@
 
 """comm_ops"""
 
+from mindspore.common import Tensor
 from ..._checkparam import Validator as validator
 from ..._checkparam import Rel
 from ...communication.management import get_rank, get_group_size, GlobalComm, _get_group
@@ -26,7 +27,7 @@ class ReduceOp:
     """
     Operation options for reduce tensors.
 
-    There are four kinds of operation options, "SUM","MAX","MIN","PROD".
+    There are four kinds of operation options, "SUM", "MAX", "MIN", and "PROD".
 
         - SUM: Take the sum.
         - MAX: Take the maximum.
@@ -47,17 +48,17 @@ class AllReduce(PrimitiveWithInfer):
 
     Note:
         The operation of AllReduce does not support "prod" currently.
-        Tensor must have same shape and format in all processes participating in the collective.
+        The tensors must have the same shape and format in all processes of the collection.
 
     Args:
         op (str): Specifies an operation used for element-wise reductions,
-                  like sum, max, min. Default: ReduceOp.SUM.
+                  like sum, max, and min. Default: ReduceOp.SUM.
         group (str): The communication group to work on. Default: "hccl_world_group".
 
     Raises:
-        TypeError: If any of op and group is not a string
-                   or fusion is not a integer or the input's dtype is bool.
-        ValueError: If op is "prod"
+        TypeError: If any of operation and group is not a string,
+                   or fusion is not an integer, or the input's dtype is bool.
+        ValueError: If the operation is "prod".
 
     Inputs:
         - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
@@ -73,7 +74,7 @@ class AllReduce(PrimitiveWithInfer):
         >>> import mindspore.nn as nn
         >>> import mindspore.ops.operations as P
         >>>
-        >>> init('nccl')
+        >>> init()
         >>> class Net(nn.Cell):
         >>>     def __init__(self):
         >>>         super(Net, self).__init__()
@@ -113,7 +114,7 @@ class AllGather(PrimitiveWithInfer):
     Gathers tensors from the specified communication group.
 
     Note:
-        Tensor must have the same shape and format in all processes participating in the collective.
+        The tensors must have the same shape and format in all processes of the collection.
 
     Args:
         group (str): The communication group to work on. Default: "hccl_world_group".
@@ -136,7 +137,7 @@ class AllGather(PrimitiveWithInfer):
         >>> from mindspore.communication import init
         >>> from mindspore import Tensor
         >>>
-        >>> init('nccl')
+        >>> init()
         >>> class Net(nn.Cell):
         >>>     def __init__(self):
         >>>         super(Net, self).__init__()
@@ -158,9 +159,10 @@ class AllGather(PrimitiveWithInfer):
         validator.check('rank', self.rank, 'rank_size', self.rank_size, Rel.LT, self.name)
         self.add_prim_attr('rank_size', self.rank_size)
         self.add_prim_attr('group', _get_group(group))
+        self.add_prim_attr('fusion', 0)
 
     def infer_shape(self, x_shape):
-        validator.check_integer("x shape", len(x_shape), 0, Rel.GT, self.name)
+        validator.check_positive_int(len(x_shape), "x shape", self.name)
         x_shape[0] = x_shape[0] * self.rank_size
         return x_shape
 
@@ -177,7 +179,7 @@ class _HostAllGather(PrimitiveWithInfer):
     Gathers tensors from the specified communication group on host.
 
     Note:
-        Tensor must have the same shape and format in all processes participating in the collective.
+        The tensors must have the same shape and format in all processes of the collection.
         _HostAllGather is a host-side operator, it depends on OpenMPI and must use build option -M on
         to enable it. Using mpirun command to run it:
         mpirun -output-filename log -merge-stderr-to-stdout -np 3 python test_host_all_gather.py
@@ -202,15 +204,15 @@ class _HostAllGather(PrimitiveWithInfer):
         if group is None:
             raise ValueError(f"For '{self.name}' group must be set.")
         validator.check_value_type('group', group, (tuple, list), self.name)
-        validator.check_integer("group size", len(group), 2, Rel.GE, self.name)
+        validator.check_int(len(group), 2, Rel.GE, "group size", self.name)
         for r in group:
-            validator.check_int_range("rank_id", r, 0, 7, Rel.INC_BOTH, self.name)
+            validator.check_int_range(r, 0, 7, Rel.INC_BOTH, "rank_id", self.name)
             validator.check_value_type("rank_id", r, (int,), self.name)
         self.group_size = len(group)
         self.add_prim_attr('group', group)
 
     def infer_shape(self, x_shape):
-        validator.check_integer("x shape", len(x_shape), 0, Rel.GT, self.name)
+        validator.check_positive_int(len(x_shape), "x shape", self.name)
         x_shape[0] = x_shape[0] * self.group_size
         return x_shape
 
@@ -227,17 +229,17 @@ class ReduceScatter(PrimitiveWithInfer):
      Reduces and scatters tensors from the specified communication group.
 
     Note:
-        The back propagation of the op is not surported yet. Stay tuned for more.
-        Tensor must have the same shape and format in all processes participating in the collective.
+        The back propagation of the op is not supported yet. Stay tuned for more.
+        The tensors must have the same shape and format in all processes of the collection.
 
     Args:
         op (str): Specifies an operation used for element-wise reductions,
-                  like sum, max, avg. Default: ReduceOp.SUM.
+                  like SUM, MAX, AVG. Default: ReduceOp.SUM.
         group (str): The communication group to work on. Default: "hccl_world_group".
 
     Raises:
-        TypeError: If any of op and group is not a string
-        ValueError: If the first dimension of input can not be divided by rank size.
+        TypeError: If any of operation and group is not a string.
+        ValueError: If the first dimension of the input cannot be divided by the rank size.
 
     Examples:
         >>> from mindspore import Tensor
@@ -246,7 +248,7 @@ class ReduceScatter(PrimitiveWithInfer):
         >>> import mindspore.nn as nn
         >>> import mindspore.ops.operations as P
         >>>
-        >>> init('nccl')
+        >>> init()
         >>> class Net(nn.Cell):
         >>>     def __init__(self):
         >>>         super(Net, self).__init__()
@@ -268,6 +270,7 @@ class ReduceScatter(PrimitiveWithInfer):
         self.rank_size = get_group_size(_get_group(group))
         self.add_prim_attr('rank_size', self.rank_size)
         self.add_prim_attr('group', _get_group(group))
+        self.add_prim_attr('fusion', 0)
 
     def infer_shape(self, x_shape):
         if x_shape[0] % self.rank_size != 0:
@@ -288,7 +291,7 @@ class _HostReduceScatter(PrimitiveWithInfer):
     Reduces and scatters tensors from the specified communication group on host.
 
     Note:
-        Tensor must have the same shape and format in all processes participating in the collective.
+        The tensors must have the same shape and format in all processes of the collection.
         _HostReduceScatter is a host-side operator, it depends on OpenMPI and must use build option
         -M on to enable it. Using mpirun command to run it:
         mpirun -output-filename log -merge-stderr-to-stdout -np 3 python test_host_reduce_scatter.py
@@ -310,9 +313,9 @@ class _HostReduceScatter(PrimitiveWithInfer):
             raise ValueError(f"For '{self.name}' group must be set.")
         validator.check_value_type('op', op, (type(ReduceOp.SUM),), self.name)
         validator.check_value_type('group', group, (tuple, list), self.name)
-        validator.check_integer("group size", len(group), 2, Rel.GE, self.name)
+        validator.check_int(len(group), 2, Rel.GE, "group size", self.name)
         for r in group:
-            validator.check_int_range("rank_id", r, 0, 7, Rel.INC_BOTH, self.name)
+            validator.check_int_range(r, 0, 7, Rel.INC_BOTH, "rank_id", self.name)
             validator.check_value_type("rank_id", r, (int,), self.name)
         self.op = op
         self.group_size = len(group)
@@ -337,7 +340,7 @@ class Broadcast(PrimitiveWithInfer):
     Broadcasts the tensor to the whole group.
 
     Note:
-        Tensor must have the same shape and format in all processes participating in the collective.
+        The tensors must have the same shape and format in all processes of the collection.
 
     Args:
         root_rank (int): Source rank. Required in all processes except the one
@@ -360,7 +363,7 @@ class Broadcast(PrimitiveWithInfer):
         >>> import mindspore.nn as nn
         >>> import mindspore.ops.operations as P
         >>>
-        >>> init('nccl')
+        >>> init()
         >>> class Net(nn.Cell):
         >>>     def __init__(self):
         >>>         super(Net, self).__init__()
@@ -402,7 +405,7 @@ class _AlltoAll(PrimitiveWithInfer):
     - The gather phase: Each process concatenates the received blocks along the concat_dimension.
 
     Note:
-        Tensor must have the same shape and format in all processes participating in the collective.
+        The tensors must have the same shape and format in all processes of the collection.
 
     Args:
         split_count (int): On each process, divide blocks into split_count number.
@@ -416,7 +419,7 @@ class _AlltoAll(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, split_count, split_dim, concat_dim, group=GlobalComm.WORLD_COMM_GROUP):
-        """init AlltoAll"""
+        """Initialize AlltoAll"""
         validator.check_value_type('group', _get_group(group), (str,), self.name)
         self.split_count = split_count
         self.split_dim = split_dim
@@ -520,10 +523,10 @@ class _GetTensorSlice(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self):
-        """init ChunkTensor"""
+        """Initialize ChunkTensor"""
 
     def infer_value(self, x, dev_mat, tensor_map):
         from mindspore.parallel._tensor import _load_tensor
         validator.check_value_type("dev_mat", dev_mat, [tuple], self.name)
         validator.check_value_type("tensor_map", tensor_map, [tuple], self.name)
-        return _load_tensor(x, dev_mat, tensor_map)
+        return Tensor(_load_tensor(x, dev_mat, tensor_map))

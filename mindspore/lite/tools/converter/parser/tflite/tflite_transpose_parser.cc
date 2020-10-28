@@ -14,38 +14,45 @@
  * limitations under the License.
  */
 
+#include "tools/converter/parser/tflite/tflite_transpose_parser.h"
 #include <vector>
 #include <memory>
-#include "tools/converter/parser/tflite/tflite_transpose_parser.h"
 
 namespace mindspore {
 namespace lite {
-STATUS TfliteTransposeParser::Parse(const std::unique_ptr<tflite::OperatorT> &tfliteOp,
-                                    const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,
-                                    const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
-                                    const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet,
-                                    schema::CNodeT *op, TensorCache *tensor_cache, bool quantizedModel) {
+STATUS TfliteTransposeParser::Parse(TfliteTensorsInfo *tensors_info,
+                                    const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                    const std::unique_ptr<tflite::ModelT> &tflite_model,
+                                    const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph, schema::CNodeT *op) {
   MS_LOG(DEBUG) << "parse TfliteTransposeParser";
-  std::unique_ptr<schema::TransposeT> attr(new schema::TransposeT());
+  if (op == nullptr) {
+    MS_LOG(ERROR) << "op is null";
+    return RET_NULL_PTR;
+  }
+  op->primitive = std::make_unique<schema::PrimitiveT>();
+  if (op->primitive == nullptr) {
+    MS_LOG(ERROR) << "op->primitive is null";
+    return RET_NULL_PTR;
+  }
 
-  if (GetTfliteData(tfliteOp->inputs[1], tfliteTensors, tfliteModelBuffer, attr->perm)) {
-    MS_LOG(ERROR) << "parse Transpose attr perm failed";
+  std::unique_ptr<schema::TransposeT> attr = std::make_unique<schema::TransposeT>();
+  if (attr == nullptr) {
+    MS_LOG(ERROR) << "new op failed";
+    return RET_NULL_PTR;
+  }
+
+  if (GetTfliteData(tflite_op->inputs[1], tflite_subgraph->tensors, tflite_model->buffers, attr->perm)) {
+    MS_LOG(ERROR) << "get transpose -> perm failed";
     return RET_ERROR;
   }
 
-  auto weight_index = tfliteOp->inputs[1];
-  const auto &weight_tensor = tfliteTensors[weight_index];
-  std::vector<tflite::TensorT *> weight_tensors{weight_tensor.get()};
-  if (RET_OK != ParseWeight(weight_tensors, tfliteModelBuffer, tensor_cache, schema::Format_KHWC)) {
-    MS_LOG(ERROR) << "parse weight failed";
-    return RET_ERROR;
-  }
+  attr->conjugate = false;
+  op->primitive->value.type = schema::PrimitiveType_Transpose;
+  op->primitive->value.value = attr.release();
 
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_Transpose;
-    op->primitive->value.value = attr.release();
-  }
+  AddOpInput(op, tensors_info, tflite_op->inputs[0], tflite_subgraph->tensors.size(), schema::Format::Format_NHWC);
+  AddOpInput(op, tensors_info, tflite_op->inputs[1], tflite_subgraph->tensors.size(), schema::Format::Format_KHWC);
+  AddOpOutput(op, tensors_info, tflite_op->outputs[0], tflite_subgraph->tensors.size(), schema::Format::Format_NHWC);
   return RET_OK;
 }
 

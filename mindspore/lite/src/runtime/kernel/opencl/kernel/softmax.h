@@ -14,38 +14,44 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_OPENCL_SOFTMAX_H_
-#define MINDSPORE_LITE_SRC_BACKEND_OPENCL_SOFTMAX_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_OPENCL_KERNEL_SOFTMAX_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_OPENCL_KERNEL_SOFTMAX_H_
 
 #include <vector>
 
 #include "src/runtime/kernel/opencl/opencl_kernel.h"
-#include "src/runtime/kernel/arm/nnacl/fp32/softmax.h"
-#include "src/runtime/opencl/opencl_runtime.h"
+#include "nnacl/fp32/softmax.h"
 
-namespace mindspore {
-namespace kernel {
-class SoftmaxOpenCLKernel : public LiteKernel {
+namespace mindspore::kernel {
+
+class SoftmaxOpenCLKernel : public OpenCLKernel {
  public:
-  explicit SoftmaxOpenCLKernel(OpParameter *parameter,
-                               const std::vector<lite::tensor::Tensor *> &inputs,
-                               const std::vector<lite::tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs) {
+  SoftmaxOpenCLKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                      const std::vector<lite::Tensor *> &outputs)
+      : OpenCLKernel(parameter, inputs, outputs) {
     parameter_ = reinterpret_cast<SoftmaxParameter *>(parameter);
   }
-  ~SoftmaxOpenCLKernel() override{};
 
+  ~SoftmaxOpenCLKernel() override = default;
   int Init() override;
-  int ReSize() override;
   int Run() override;
-  int InitBuffer();
 
  private:
-  SoftmaxParameter *parameter_;
+  int InitGlobalSize();
+  int SetWorkGroupSize1x1();
+  int SetWorkGroupSize();
+  std::vector<float> GetMaskForLastChannel(int channels);
+
   cl::Kernel kernel_;
+  SoftmaxParameter *parameter_;
+  bool onexone_flag_{false};
+  std::vector<size_t> local_size_;
+  std::vector<size_t> global_size_;
+  bool enable_fp16_{false};
+  int axis_{0};
+  std::vector<int> nhwc_shape_;
 };
-}  // namespace kernel
-}  // namespace mindspore
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_OPENCL_SOFTMAX_H_
+}  // namespace mindspore::kernel
 
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_OPENCL_KERNEL_SOFTMAX_H_

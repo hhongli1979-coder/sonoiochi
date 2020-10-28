@@ -17,8 +17,8 @@
 #include "src/runtime/kernel/arm/int8/mul_int8.h"
 #include <limits>
 #include <algorithm>
-#include "src/runtime/kernel/arm/nnacl/arithmetic_common.h"
-#include "src/runtime/kernel/arm/nnacl/int8/mul_int8.h"
+#include "nnacl/arithmetic_common.h"
+#include "nnacl/int8/mul_int8.h"
 #include "src/runtime/runtime_api.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
@@ -30,9 +30,9 @@ using mindspore::schema::PrimitiveType_Mul;
 
 namespace mindspore::kernel {
 int MulInt8CPUKernel::Init() {
-  lite::tensor::Tensor *input0 = inputs_.at(0);
-  lite::tensor::Tensor *input1 = inputs_.at(1);
-  lite::tensor::Tensor *output = outputs_.at(0);
+  lite::Tensor *input0 = in_tensors_.at(0);
+  lite::Tensor *input1 = in_tensors_.at(1);
+  lite::Tensor *output = out_tensors_.at(0);
   MS_ASSERT(input0);
   MS_ASSERT(input1);
   MS_ASSERT(output);
@@ -56,67 +56,107 @@ int MulInt8CPUKernel::Init() {
   para_.mul_quant_arg_.shift_left_ = right_shift < 0 ? -right_shift : 0;
   para_.mul_quant_arg_.shift_right_ = right_shift > 0 ? right_shift : 0;
 
+  if (!InferShapeDone()) {
+    return RET_OK;
+  }
+  return ReSize();
+}
+
+int MulInt8CPUKernel::ReSize() {
+  size_t input0_size = in_tensors_.at(0)->shape().size();
+  size_t input1_size = in_tensors_.at(1)->shape().size();
+  size_t output_size = out_tensors_.at(0)->shape().size();
+  tile_para->ndim_ = output_size;
+  if (input0_size == input1_size) {
+    for (size_t i = 0; i < output_size; i++) {
+      tile_para->in_shape0_[i] = in_tensors_.at(0)->DimensionSize(i);
+      tile_para->in_shape1_[i] = in_tensors_.at(1)->DimensionSize(i);
+      tile_para->out_shape_[i] = out_tensors_.at(0)->DimensionSize(i);
+    }
+  } else if (input0_size < input1_size) {
+    auto fill_dim_num = input1_size - input0_size;
+    int j = 0;
+    for (size_t i = 0; i < output_size; i++) {
+      if (i < fill_dim_num) {
+        tile_para->in_shape0_[i] = 1;
+      } else {
+        tile_para->in_shape0_[i] = in_tensors_.at(0)->DimensionSize(j++);
+      }
+      tile_para->in_shape1_[i] = in_tensors_.at(1)->DimensionSize(i);
+      tile_para->out_shape_[i] = out_tensors_.at(0)->DimensionSize(i);
+    }
+  } else {
+    auto fill_dim_num = input0_size - input1_size;
+    int j = 0;
+    for (size_t i = 0; i < output_size; i++) {
+      tile_para->in_shape0_[i] = in_tensors_.at(0)->DimensionSize(i);
+      if (i < fill_dim_num) {
+        tile_para->in_shape1_[i] = 1;
+      } else {
+        tile_para->in_shape1_[i] = in_tensors_.at(1)->DimensionSize(j++);
+      }
+      tile_para->out_shape_[i] = out_tensors_.at(0)->DimensionSize(i);
+    }
+  }
   return RET_OK;
 }
 
-int MulInt8CPUKernel::ReSize() { return RET_OK; }
-
 int MulInt8CPUKernel::Run() {
-  input0_data_ = static_cast<int8_t *>(inputs_.at(0)->Data());
-  input1_data_ = static_cast<int8_t *>(inputs_.at(1)->Data());
-  output_data_ = static_cast<int8_t *>(outputs_.at(0)->Data());
+  input0_data_ = static_cast<int8_t *>(in_tensors_.at(0)->MutableData());
+  input1_data_ = static_cast<int8_t *>(in_tensors_.at(1)->MutableData());
+  output_data_ = static_cast<int8_t *>(out_tensors_.at(0)->MutableData());
 
-  elements_num_ = inputs_.at(0)->ElementsNum();
+  elements_num_ = out_tensors_.at(0)->ElementsNum();
   count_unit_ = thread_count_ > 1 ? UP_DIV(elements_num_, thread_count_) : elements_num_;
-
-  if (inputs_.at(0)->ElementsNum() != inputs_.at(1)->ElementsNum()) {
-    input0_data_ = static_cast<int8_t *>(ctx_->allocator->Malloc(outputs_.at(0)->Size()));
-    input1_data_ = static_cast<int8_t *>(ctx_->allocator->Malloc(outputs_.at(0)->Size()));
-
-    ArithmeticParameter tile_para = {0};
-    tile_para.ndim_ = outputs_.at(0)->shape().size();
-    for (size_t i = 0; i < tile_para.ndim_; i++) {
-      tile_para.in_shape0_[i] = inputs_.at(0)->DimensionSize(i);
-      tile_para.in_shape1_[i] = inputs_.at(1)->DimensionSize(i);
-      tile_para.out_shape_[i] = outputs_.at(0)->DimensionSize(i);
+  if (in_tensors_.at(0)->ElementsNum() != in_tensors_.at(1)->ElementsNum()) {
+    input0_data_ = static_cast<int8_t *>(ctx_->allocator->Malloc(out_tensors_.at(0)->Size()));
+    input1_data_ = static_cast<int8_t *>(ctx_->allocator->Malloc(out_tensors_.at(0)->Size()));
+    if (!input0_data_ || !input1_data_) {
+      MS_LOG(ERROR) << "malloc input0_data_ || input1_data_ failed.";
+      return RET_ERROR;
     }
-    TileDimensionsInt8(static_cast<int8_t *>(inputs_.at(0)->Data()), static_cast<int8_t *>(inputs_.at(1)->Data()),
-                       input0_data_, input1_data_, &tile_para);
-    auto ret = LiteBackendParallelLaunch(MulInt8Run, this, thread_count_);
+    TileDimensionsInt8(static_cast<int8_t *>(in_tensors_.at(0)->MutableData()),
+                       static_cast<int8_t *>(in_tensors_.at(1)->MutableData()), input0_data_, input1_data_, tile_para);
+    auto ret = ParallelLaunch(this->context_->thread_pool_, MulInt8Run, this, thread_count_);
     ctx_->allocator->Free(input0_data_);
     ctx_->allocator->Free(input1_data_);
     return ret;
   }
 
-  auto ret = LiteBackendParallelLaunch(MulInt8Run, this, thread_count_);
+  auto ret = ParallelLaunch(this->context_->thread_pool_, MulInt8Run, this, thread_count_);
   return ret;
 }
 
-int MulInt8Run(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+int MulInt8Run(void *cdata, int task_id) {
   auto mul = reinterpret_cast<MulInt8CPUKernel *>(cdata);
   mul->DoExecute(task_id);
   return lite::RET_OK;
 }
 
-int MulInt8CPUKernel::DoExecute(int tId) {
-  int64_t real_dst_count = MSMIN(elements_num_ - tId * count_unit_, count_unit_);
-  int8_t *cur_input0_data = input0_data_ + tId * count_unit_;
-  int8_t *cur_input1_data = input1_data_ + tId * count_unit_;
-  int8_t *cur_output_data = output_data_ + tId * count_unit_;
+int MulInt8CPUKernel::DoExecute(int task_id) {
+  int64_t real_dst_count = MSMIN(elements_num_ - task_id * count_unit_, count_unit_);
+  if (real_dst_count <= 0) {
+    return lite::RET_OK;
+  }
+  int8_t *cur_input0_data = input0_data_ + task_id * count_unit_;
+  int8_t *cur_input1_data = input1_data_ + task_id * count_unit_;
+  int8_t *cur_output_data = output_data_ + task_id * count_unit_;
 
   Mul(cur_input0_data, cur_input1_data, cur_output_data, real_dst_count, para_.mul_quant_arg_);
   return lite::RET_OK;
 }
 
-kernel::LiteKernel *CpuMulInt8KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                            const std::vector<lite::tensor::Tensor *> &outputs,
-                                            OpParameter *opParameter, const lite::Context *ctx, const KernelKey &desc) {
+kernel::LiteKernel *CpuMulInt8KernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                            const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
+                                            const lite::InnerContext *ctx, const KernelKey &desc,
+                                            const mindspore::lite::PrimitiveC *primitive) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_Mul);
-  auto *kernel = new (std::nothrow) MulInt8CPUKernel(opParameter, inputs, outputs, ctx);
+  auto *kernel = new (std::nothrow) MulInt8CPUKernel(opParameter, inputs, outputs, ctx, primitive);
 
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "kernel is nullptr.";
+    free(opParameter);
     return nullptr;
   }
   auto ret = kernel->Init();

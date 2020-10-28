@@ -17,16 +17,21 @@
 #ifndef MINDSPORE_LITE_SRC_KERNEL_REGISTRY_H_
 #define MINDSPORE_LITE_SRC_KERNEL_REGISTRY_H_
 
-#include <map>
 #include <string>
 #include <unordered_map>
+#include <vector>
 #include "src/lite_kernel.h"
 #include "schema/model_generated.h"
+
+using mindspore::kernel::kKernelArch_MAX;
+using mindspore::kernel::kKernelArch_MIN;
+using mindspore::schema::PrimitiveType_MAX;
+using mindspore::schema::PrimitiveType_MIN;
 
 namespace mindspore::lite {
 class KernelRegistry {
  public:
-  KernelRegistry();
+  KernelRegistry() = default;
   virtual ~KernelRegistry();
 
   static KernelRegistry *GetInstance();
@@ -39,13 +44,16 @@ class KernelRegistry {
   void RegKernel(const kernel::KERNEL_ARCH arch, const TypeId data_type, const schema::PrimitiveType type,
                  kernel::KernelCreator creator);
   bool Merge(const std::unordered_map<kernel::KernelKey, kernel::KernelCreator> &newCreators);
+  kernel::LiteKernel *GetKernel(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
+                                const PrimitiveC *primitive, const InnerContext *ctx, const kernel::KernelKey &key);
 
  protected:
-  kernel::KernelCreator *creator_arrays_ = nullptr;
-  int device_type_length_;
-  int data_type_length_;
-  int op_type_length_;
-  std::mutex lock_;
+  static const int device_type_length_{kKernelArch_MAX - kKernelArch_MIN + 1};
+  static const int data_type_length_{kNumberTypeEnd - kNumberTypeBegin + 1};
+  static const int op_type_length_{PrimitiveType_MAX - PrimitiveType_MIN + 1};
+  static const int array_size_{device_type_length_ * data_type_length_ * op_type_length_};
+  kernel::KernelCreator creator_arrays_[array_size_] = {0};
+  std::vector<OpParameter *> op_parameters_;
 };
 
 class KernelRegistrar {

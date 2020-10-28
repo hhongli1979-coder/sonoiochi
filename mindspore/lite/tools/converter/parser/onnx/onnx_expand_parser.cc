@@ -14,23 +14,35 @@
  * limitations under the License.
  */
 
+#include "tools/converter/parser/onnx/onnx_expand_parser.h"
 #include <memory>
-#include "mindspore/lite/tools/converter/parser/onnx/onnx_expand_parser.h"
 
 namespace mindspore {
 namespace lite {
-STATUS OnnxExpandParser::Parse(const onnx::GraphProto &onnx_graph,
-                               const onnx::NodeProto &onnx_node,
+STATUS OnnxExpandParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node,
                                schema::CNodeT *op) {
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_Broadcast;
-    op->primitive->value.value = nullptr;
+  MS_LOG(DEBUG) << "onnx ExpandParser";
+  if (op == nullptr) {
+    MS_LOG(ERROR) << "op is null";
+    return RET_NULL_PTR;
   }
+  op->primitive = std::make_unique<schema::PrimitiveT>();
+  if (op->primitive == nullptr) {
+    MS_LOG(ERROR) << "op->primitive is null";
+    return RET_NULL_PTR;
+  }
+
+  std::unique_ptr<schema::BroadcastT> attr = std::make_unique<schema::BroadcastT>();
+  if (attr == nullptr) {
+    MS_LOG(ERROR) << "new op failed";
+    return RET_NULL_PTR;
+  }
+
+  op->primitive->value.type = schema::PrimitiveType_Broadcast;
+  op->primitive->value.value = attr.release();
   return RET_OK;
 }
 
 OnnxNodeRegistrar g_onnxExpandSpaceParser("Expand", new OnnxExpandParser());
 }  // namespace lite
 }  // namespace mindspore
-

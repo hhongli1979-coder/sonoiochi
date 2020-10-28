@@ -31,7 +31,10 @@ namespace pipeline {
 struct ExecutorInfo {
   FuncGraphPtr func_graph;
   ResourcePtr resource;
+  // The num of input data.
   std::size_t arg_list_size;
+  // The all args of graph,including input data and weight.
+  VectorRef arg_list;
 };
 using ExecutorInfoPtr = std::shared_ptr<ExecutorInfo>;
 
@@ -43,13 +46,13 @@ inline std::string GetPhasePrefix(const std::string &phase) {
   return phase.substr(0, pos);
 }
 
-inline std::string GetFilePathName(const std::string &file_name) {
+inline std::string GetSaveGraphsPathName(const std::string &file_name) {
   std::ostringstream oss;
   auto ms_context = MsContext::GetInstance();
   if (ms_context == nullptr) {
     MS_LOG(EXCEPTION) << "ms_context is nullptr";
   }
-  auto save_graphs_path = ms_context->save_graphs_path();
+  auto save_graphs_path = ms_context->get_param<std::string>(MS_CTX_SAVE_GRAPHS_PATH);
   if (save_graphs_path.empty()) {
     save_graphs_path = ".";
   }

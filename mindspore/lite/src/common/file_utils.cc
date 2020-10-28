@@ -14,11 +14,11 @@
  * limitations under the License.
  */
 
-#include <stdlib.h>
+#include "src/common/file_utils.h"
 #include <fcntl.h>
+#include <stdlib.h>
 #include <climits>
 #include <cmath>
-#include "src/common/file_utils.h"
 #include "securec/include/securec.h"
 
 namespace mindspore {
@@ -67,38 +67,29 @@ std::string RealPath(const char *path) {
     MS_LOG(ERROR) << "path is too long";
     return "";
   }
-  std::shared_ptr<char> resolvedPath(new (std::nothrow) char[PATH_MAX]{0});
+  auto resolvedPath = std::make_unique<char[]>(PATH_MAX);
   if (resolvedPath == nullptr) {
     MS_LOG(ERROR) << "new resolvedPath failed";
     return "";
   }
-  std::string realPath = realpath(path, resolvedPath.get());
-  if (realPath.empty()) {
-    MS_LOG(ERROR) << "Proto file path is  not valid";
+#ifdef _WIN32
+  char *real_path = _fullpath(resolvedPath.get(), path, 1024);
+#else
+  char *real_path = realpath(path, resolvedPath.get());
+#endif
+  if (real_path == nullptr || strlen(real_path) == 0) {
+    MS_LOG(ERROR) << "file path is not valid : " << path;
     return "";
   }
   std::string res = resolvedPath.get();
-
   return res;
 }
 
-int WriteToBin(const std::string &file_path, void *data, size_t size) {
-  std::ofstream out_file;
-
-  out_file.open(file_path.c_str(), std::ios::binary);
-  if (!out_file.good()) {
-    return -1;
+int CompareOutputData(float *output_data, size_t output_size, float *correct_data, size_t data_size) {
+  if (output_size != data_size) {
+    printf("compare failed, output_size %zu isn't equal to data_size %zu.\n", output_size, data_size);
+    return 0;
   }
-
-  if (!out_file.is_open()) {
-    out_file.close();
-    return -1;
-  }
-  out_file.write(reinterpret_cast<char *>(data), size);
-  return 0;
-}
-
-int CompareOutputData(float *output_data, float *correct_data, int data_size) {
   float error = 0;
   for (size_t i = 0; i < data_size; i++) {
     float abs = fabs(output_data[i] - correct_data[i]);
@@ -107,6 +98,7 @@ int CompareOutputData(float *output_data, float *correct_data, int data_size) {
     }
   }
   error /= data_size;
+
   if (error > 0.0001) {
     printf("has accuracy error!\n");
     printf("%f\n", error);
@@ -115,53 +107,14 @@ int CompareOutputData(float *output_data, float *correct_data, int data_size) {
   return 0;
 }
 
-void CompareOutput(float *output_data, std::string file_path) {
-  size_t output_size;
-  auto ground_truth = reinterpret_cast<float *>(mindspore::lite::ReadFile(file_path.c_str(), &output_size));
-  size_t output_num = output_size / sizeof(float);
-  printf("output num : %zu\n", output_num);
-  CompareOutputData(output_data, ground_truth, output_num);
+int CompareOutput(float *output_data, size_t output_num, std::string file_path) {
+  size_t ground_truth_size;
+  auto ground_truth = reinterpret_cast<float *>(mindspore::lite::ReadFile(file_path.c_str(), &ground_truth_size));
+  size_t ground_truth_num = ground_truth_size / sizeof(float);
+  printf("ground truth num : %zu\n", ground_truth_num);
+  int res = CompareOutputData(output_data, output_num, ground_truth, ground_truth_num);
+  delete[] ground_truth;
+  return res;
 }
-
-// std::string GetAndroidPackageName() {
-//  static std::string packageName;
-//
-//  if (!packageName.empty()) {
-//    return packageName;
-//  }
-//
-//  char cmdline[MAX_FILENAME_LEN] = {0};
-//  int fd = open("/proc/self/cmdline", O_RDONLY);
-//
-//  if (fd >= 0) {
-//    char ch;
-//    int i = 0;
-//    while (read(fd, &ch, sizeof(ch)) > 0 && !isspace(ch)) {
-//      if (':' == ch) {
-//        break;
-//      }
-//
-//      if (('/' == ch) || ('\\' == ch)) {
-//        (void)memset(cmdline, 0, sizeof(cmdline));
-//        i = 0;
-//      } else {
-//        cmdline[i] = ch;
-//        i++;
-//      }
-//    }
-//    close(fd);
-//  }
-//  packageName = std::string(cmdline);
-//  return packageName;
-//}
-
-// std::string GetAndroidPackagePath() {
-//  std::string packageName = GetAndroidPackageName();
-//  if (packageName.empty()) {
-//    return "./";
-//  }
-//  return "/data/data/" + packageName + '/';
-//}
-
 }  // namespace lite
 }  // namespace mindspore

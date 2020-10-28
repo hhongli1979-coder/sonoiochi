@@ -16,24 +16,22 @@
 
 #include "frontend/optimizer/ad/dfunctor.h"
 
+#include <map>
 #include <memory>
 #include <string>
-#include <utility>
 
 #include "ir/anf.h"
-#include "ir/meta_func_graph.h"
 #include "utils/info.h"
 #include "ir/func_graph_cloner.h"
 #include "ir/manager.h"
 #include "pipeline/jit/resource.h"
-#include "pipeline/jit/parse/parse.h"
+#include "pipeline/pynative/pynative_execute.h"
 #include "frontend/optimizer/ad/adjoint.h"
-#include "frontend/optimizer/opt.h"
 #include "frontend/operator/ops.h"
-#include "frontend/operator/composite/composite.h"
 #include "utils/symbolic.h"
 #include "utils/ms_context.h"
-#include "./common.h"
+#include "pipeline/jit/action.h"
+#include "pipeline/jit/parse/resolve.h"
 
 namespace mindspore {
 namespace ad {
@@ -49,6 +47,8 @@ DFunctor::DFunctor(const FuncGraphPtr &primal_graph, const pipeline::ResourceBas
     std::string grad_op_name = GetValue<std::string>(primal_graph->get_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL));
     k_graph_->set_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL, MakeValue(grad_op_name));
   }
+  // To keep switch_layer's inputs from being inlined
+  k_graph_->set_switch_layer_input(primal_graph->switch_layer_input());
   TraceManager::EndTrace();
 
   TraceManager::DebugTrace(std::make_shared<TraceGradBprop>(primal_graph->debug_info()));
@@ -69,6 +69,11 @@ void DFunctor::Init(bool is_top) {
   if (is_top) {
     scope_ = primal_graph_->scope();
   }
+}
+
+void DFunctor::Finish() {
+  CallDoutHoleOnTape();
+  EliminatePrimalGraph();
 }
 
 void DFunctor::Clear() {
@@ -99,14 +104,23 @@ void DFunctor::BackPropagateFv(const AnfNodePtr &fv, const AnfNodePtr &din) {
       fv_adjoint = anfnode_to_adjoin_indirect_fv_.find(fv);
     }
   }
-  auto node = tape_->NewCNode({NewValueNode(prim::kPrimEmbed), fv_adjoint->second->k()});
-  fv_adjoint->second->RegisterKUser(node, 1);
-  auto default_val = tape_->NewCNode({NewValueNode(prim::GetPythonOps("zeros_like")), fv_adjoint->second->k()});
-  fv_adjoint->second->RegisterKUser(default_val, 1);
-  auto dfv = tape_->NewCNode({NewValueNode(prim::kPrimEnvGetItem), din, node, default_val});
+  auto fv_node = fv_adjoint->second->k();
+  auto cached_envitem_iter = anfnode_to_envitem_.find(fv_node);
+  CNodePtr embed_node, default_val_node;
+  if (cached_envitem_iter != anfnode_to_envitem_.end()) {
+    embed_node = cached_envitem_iter->second.first;
+    default_val_node = cached_envitem_iter->second.second;
+  } else {
+    embed_node = tape_->NewCNode({NewValueNode(prim::kPrimEmbed), fv_node});
+    default_val_node = tape_->NewCNode({NewValueNode(prim::GetPythonOps("zeros_like")), fv_node});
+    fv_adjoint->second->RegisterKUser(embed_node, 1);
+    fv_adjoint->second->RegisterKUser(default_val_node, 1);
+    anfnode_to_envitem_[fv_node] = std::make_pair(embed_node, default_val_node);
+  }
+  auto dfv = tape_->NewCNode({NewValueNode(prim::kPrimEnvGetItem), din, embed_node, default_val_node});
   MS_LOG(DEBUG) << "BackPropagateFv find adjoint in anfnode_to_adjoin_ or anfnode_to_adjoin_indirect_fv_ fv "
                 << fv->func_graph()->ToString() << " " << fv->ToString() << ".";
-  MS_LOG(DEBUG) << "BackPropagateFv get item from " << din->ToString() << " key " << node->ToString() << ".";
+  MS_LOG(DEBUG) << "BackPropagateFv get item from " << din->ToString() << " key " << embed_node->ToString() << ".";
   fv_adjoint->second->AccumulateDout(dfv);
 }
 
@@ -116,6 +130,7 @@ void DFunctor::BackPropagateSwitchLayer(const CNodePtr &cnode_morph, const CNode
   if (!IsPrimitiveCNode(input, prim::kPrimMakeTuple)) {
     MS_LOG(EXCEPTION) << "The 2th input of switch_layer expect a tuple of graphs, but got " << input->ToString() << ".";
   }
+  std::unordered_map<AnfNodePtr, FuncGraphPtr> node_to_fg;
   auto tuple_graphs = input->cast<CNodePtr>();
   for (size_t i = 1; i < tuple_graphs->size(); ++i) {
     auto graph = tuple_graphs->input(i);
@@ -131,11 +146,19 @@ void DFunctor::BackPropagateSwitchLayer(const CNodePtr &cnode_morph, const CNode
     }
     // Consider direct and indirect fvs.
     for (auto fv : func_graph->free_variables_nodes()) {
+      if (node_to_fg.find(fv) != node_to_fg.end()) {
+        continue;
+      }
+      node_to_fg[fv] = func_graph;
       BackPropagateFv(fv, env);
     }
     for (auto indirect_fv : functor->second->anfnode_to_adjoin_indirect_fv_) {
       MS_LOG(DEBUG) << "BackPropagateSwitchLayer backprop indirect fv " << func_graph->ToString() << " "
                     << indirect_fv.first->ToString() << ".";
+      if (node_to_fg.find(indirect_fv.first) != node_to_fg.end()) {
+        continue;
+      }
+      node_to_fg[indirect_fv.first] = func_graph;
       BackPropagateFv(indirect_fv.first, env);
     }
   }
@@ -185,9 +208,15 @@ void DFunctor::BackPropagate(const CNodePtr &cnode_morph, const CNodePtr &k_app,
 
 // Map a morphism.
 AdjointPtr DFunctor::MapMorphism(const AnfNodePtr &morph) {
+  MS_LOG(DEBUG) << "start MapMorphism:" << morph->DebugString(4);
   // MapMorphism All type except CNode should already be mapped by MapObject.
   if (!morph->isa<CNode>()) {
     return nullptr;
+  }
+  // for free variable, which may be handled in MapValueObject, just return it
+  auto node_adjoint_found = anfnode_to_adjoin_.find(morph);
+  if (node_adjoint_found != anfnode_to_adjoin_.end()) {
+    return node_adjoint_found->second;
   }
   ScopeGuard scope_guard(morph->scope());
   auto cnode_morph = morph->cast<CNodePtr>();
@@ -216,7 +245,8 @@ AdjointPtr DFunctor::MapMorphism(const AnfNodePtr &morph) {
   TraceManager::DebugTrace(std::make_shared<TraceGradFpropApp>(cnode_morph->debug_info()));
   auto k_app = k_graph_->NewCNode(inputs);
   TraceManager::EndTrace();
-  ReplaceEquivdout(k_app, cnode_morph->forward());
+  ReplaceEquivdout(k_app, cnode_morph);
+  cnode_morph->set_forward(nullptr, "");
   for (size_t i = 0; i < param_adjoints.size(); ++i) {
     param_adjoints[i]->RegisterKUser(k_app, i);
   }
@@ -234,11 +264,57 @@ AdjointPtr DFunctor::MapMorphism(const AnfNodePtr &morph) {
 
   // Do sens backpropagation
   BackPropagate(cnode_morph, k_app, node_adjoint);
-  MS_LOG(DEBUG) << "MapMorphism node " << morph->ToString() << ".";
+  MS_LOG(DEBUG) << "MapMorphism node " << morph->DebugString(4) << ".";
   return node_adjoint;
 }
+void TensorSetAddress(const ValuePtr &value, std::map<std::string, tensor::TensorPtr> *tuple_tensors) {
+  MS_LOG(DEBUG) << "Start set tensor address" << value->ToString() << value->isa<tensor::Tensor>();
+  if (value->isa<tensor::Tensor>()) {
+    auto tnode = value->cast<tensor::TensorPtr>();
+    if (tuple_tensors->find(tnode->id()) != tuple_tensors->end()) {
+      MS_LOG(DEBUG) << "Set tensor" << tnode->device_address();
+      (*tuple_tensors)[tnode->id()]->set_device_address(tnode->device_address());
+    }
+  }
+  if (value->isa<ValueTuple>()) {
+    auto tuple = value->cast<ValueTuplePtr>();
+    for (size_t i = 0; i < tuple->size(); i++) {
+      MS_LOG(DEBUG) << "Set tuple tensor" << (*tuple)[i]->ToString();
+      TensorSetAddress((*tuple)[i], tuple_tensors);
+    }
+  }
+}
 
-void DFunctor::ReplaceEquivdout(const CNodePtr &cnode, const ValuePtr &forward) {
+ValuePtr GenNewTensorInner(const ValuePtr &value) {
+  std::vector<ValuePtr> value_list;
+  if (value->isa<tensor::Tensor>()) {
+    auto tensor = value->cast<tensor::TensorPtr>();
+    auto new_tensor = std::make_shared<tensor::Tensor>(*tensor);
+    new_tensor->set_device_address(nullptr);
+    return new_tensor;
+  }
+  if (value->isa<ValueTuple>()) {
+    auto tuple = value->cast<ValueTuplePtr>();
+    for (size_t i = 0; i < tuple->size(); i++) {
+      value_list.push_back(GenNewTensorInner((*tuple)[i]));
+    }
+    return std::make_shared<ValueTuple>(value_list);
+  }
+  return value;
+}
+
+ValuePtr GenNewTensor(const FuncGraphManagerPtr &mng, const AnfNodePtr &node, const ValuePtr &value) {
+  ValuePtr out = value;
+  auto ref_size = mng->node_users()[node].size();
+  if (ref_size < 2) {
+    out = GenNewTensorInner(value);
+  }
+  return out;
+}
+
+void DFunctor::ReplaceEquivdout(const CNodePtr &cnode, const CNodePtr &cnode_morph) {
+  auto forward = cnode_morph->forward().first;
+  auto forward_id = cnode_morph->forward().second;
   if (forward == nullptr) {
     return;
   }
@@ -260,13 +336,74 @@ void DFunctor::ReplaceEquivdout(const CNodePtr &cnode, const ValuePtr &forward) 
   if (!IsValueNode<FuncGraph>(input_fg)) {
     return;
   }
+  std::map<std::string, tensor::TensorPtr> tuple_tensors;
   auto equivdout = cnode_input->cast<CNodePtr>();
   auto func_graph = GetValueNode<FuncGraphPtr>(input_fg);
   auto manager = Manage({fg, func_graph}, false);
+  auto ref_size = manager->node_users()[equivdout].size();
+  auto forward_value = forward;
+  if (!forward_id.empty() && ref_size > 1) {
+    auto inst = pynative::PynativeExecutor::GetInstance();
+    inst->SaveOpForwardValue(forward_id, forward_value, &tuple_tensors);
+  }
+
+  forward_value = GenNewTensor(manager, equivdout, forward);
   MS_LOG(DEBUG) << "Replace: " << equivdout->ToString() << " with " << forward;
-  auto value_node = NewValueNode(forward);
+  auto value_node = NewValueNode(forward_value);
   value_node->set_has_new_value(true);
   manager->Replace(equivdout, value_node);
+  auto paras = fg->parameters();
+  auto inputs_value = cnode_morph->inputs_value();
+  if (inputs_value.size() == 0) {
+    return;
+  }
+  if (inputs_value.size() != paras.size()) {
+    MS_LOG(EXCEPTION) << "Parameter size:" << paras.size() << " is not equal to inputs size:" << inputs_value.size();
+  }
+  for (size_t i = 0; i < paras.size(); i++) {
+    auto para_ref_size = manager->node_users()[paras[i]].size();
+    auto input_value = inputs_value[i];
+    if (para_ref_size > 0 && input_value.first != nullptr) {
+      MS_LOG(DEBUG) << "Replace: " << paras[i]->ToString() << " with " << input_value.first;
+      auto inst = pynative::PynativeExecutor::GetInstance();
+      if (!input_value.second.empty()) {
+        inst->SaveOpForwardValue(input_value.second, input_value.first, &tuple_tensors);
+      }
+      auto input_value_node = NewValueNode(input_value.first);
+      input_value_node->set_has_new_value(true);
+      manager->Replace(paras[i], input_value_node);
+    }
+  }
+  MS_LOG(DEBUG) << "Start opt node" << fg->output()->DebugString(4);
+  auto res = std::make_shared<pipeline::Resource>();
+  res->set_manager(manager);
+  res->set_func_graph(fg);
+  PynativeElimOpt(res);
+  auto out = fg->output()->cast<CNodePtr>();
+  auto c_input = out->input(1);
+  if (!c_input->isa<ValueNode>()) {
+    return;
+  }
+
+  auto out_node = c_input->cast<ValueNodePtr>();
+  out_node->set_value(GenNewTensor(manager, out_node, out_node->value()));
+
+  cnode_morph->clear_inputs_value();
+
+  if (tuple_tensors.size() != 0) {
+    MS_LOG(DEBUG) << "Start tuple out" << fg->output()->DebugString(4);
+    for (auto &g : manager->func_graphs()) {
+      for (auto &node : g->value_nodes()) {
+        MS_LOG(DEBUG) << "Set Tensor addr" << node.first->ToString();
+        auto vnode = node.first->cast<ValueNodePtr>()->value();
+        TensorSetAddress(vnode, &tuple_tensors);
+      }
+    }
+  }
+
+  fg->ClearAllManagerInfo();
+  func_graph->ClearAllManagerInfo();
+  return;
 }
 
 bool DFunctor::IsFreeMorphism(const AnfNodePtr &node) {
@@ -395,7 +532,7 @@ FuncGraphPtr DFunctor::KUserDefined(const FuncGraphPtr &primal) {
     FuncGraphPtr bprop_graph = bprop->second.func_graph();
     resources_->manager()->AddFuncGraph(bprop_graph);
 
-    if (bprop_graph->free_variables_nodes().size() != 0 || primal->free_variables_nodes().size() != 0) {
+    if (!bprop_graph->free_variables_nodes().empty() || !primal->free_variables_nodes().empty()) {
       MS_LOG(EXCEPTION) << "User defined Cell bprop " << primal->ToString() << " in scope "
                         << primal->output()->scope()->name() << " does not support Parameter data type.";
     }
@@ -502,7 +639,7 @@ void DFunctor::MapFvObject() {
     if (parent_adjoint != nullptr) {
       adjoint = std::make_shared<Adjoint>(node, parent_adjoint->k(), tape_);
     } else {
-      if (is_top_ || node->isa<Parameter>() || !IsInScope(node)) {
+      if (is_top_ || node->isa<Parameter>()) {
         // Out of ad scope, add adjoint for free variables.
         adjoint = std::make_shared<Adjoint>(node, node, tape_);
         UpdateAdjoint(adjoint);
@@ -605,10 +742,7 @@ void DFunctor::CallDoutHoleOnTape() {
     }
   }
 }
-FuncGraphPtr DFunctor::k_graph() {
-  CallDoutHoleOnTape();
-  return k_graph_;
-}
+FuncGraphPtr DFunctor::k_graph() { return k_graph_; }
 
 void DFunctor::BroadCastStopFlag() {
   // As stop set expanding, all directly or indirectly stopped CNode will be cut off
@@ -644,6 +778,29 @@ bool DFunctor::AllReferencesStopped(const CNodePtr &node) {
     }
   }
   return true;
+}
+
+// To replace the primal graph with k graph
+void DFunctor::EliminatePrimalGraph() {
+  auto k_vnode = NewValueNode(k_graph_);
+  auto idx0 = NewValueNode(SizeToInt(0));
+  auto imm0 = std::make_shared<Int32Imm>(0);
+  idx0->set_abstract(std::make_shared<abstract::AbstractScalar>(imm0));
+  auto manager = primal_graph_->manager();
+  auto users = primal_graph_->func_graph_cnodes_index();
+  for (auto &it : users) {
+    auto cnode = it.first->first->cast<CNodePtr>();
+    auto index = it.first->second;
+    auto vnode = cnode->inputs()[index];
+    if (index != 0) {
+      MS_LOG(INFO) << "Primal is used but not called, at {" << cnode->DebugString(3) << "/" << index << "}";
+      continue;
+    }
+    cnode->set_input(0, k_vnode);  // Replace primal graph with k graph
+    auto construct_wrapper = cnode->func_graph();
+    auto getitem0 = construct_wrapper->NewCNode({NewValueNode(prim::kPrimTupleGetItem), cnode, idx0});
+    manager->Replace(cnode, getitem0);
+  }
 }
 }  // namespace ad
 }  // namespace mindspore

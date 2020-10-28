@@ -15,65 +15,60 @@
  */
 
 #include "mindspore/lite/src/executor.h"
-#include "src/runtime/kernel/arm/nnacl/pack.h"
+#include "nnacl/pack.h"
 #include "include/errorcode.h"
-#include "src/common/ms_tensor_utils.h"
 
 namespace mindspore::lite {
-int Executor::Run(std::vector<tensor::Tensor *> &inputs, std::vector<tensor::Tensor *> &outputs,
-                  std::vector<kernel::LiteKernel *> &kernels, Allocator *allocator,
-                  const session::KernelCallBack &before, const session::KernelCallBack &after) {
-  MS_ASSERT(nullptr != allocator);
-  for (auto &inTensor : inputs) {
+int Executor::CheckInputs(std::vector<Tensor *> &in_tensors) {
+  for (auto &inTensor : in_tensors) {
     if (inTensor == nullptr) {
       MS_LOG(ERROR) << "Graph input tensor is nullptr";
       return RET_ERROR;
     }
-    if (inTensor->GetFormat() != schema::Format_NHWC) {
-      MS_LOG(ERROR) << "Model input tensor should be NHWC";
+    if (inTensor->data_c() == nullptr) {
+      MS_LOG(ERROR) << "Graph input tensor data is nullptr";
       return RET_ERROR;
-    }
-  }
-  kernel::LiteKernelUtil::InitTensorRefCount(kernels);
-  for (auto *kernel : kernels) {
-    MS_ASSERT(nullptr != kernel);
-    auto &outputs = kernel->GetOutputs();
-    for (auto *output : outputs) {
-      MS_ASSERT(nullptr != output);
-      output->MallocData();
-    }
-    session::CallBackParam callbackParam;
-    callbackParam.name_callback_param = kernel->Name();
-    callbackParam.type_callback_param = kernel->type_str();
-
-    if (before != nullptr) {
-      if (!before(PackToMSTensors(kernel->GetInputs()), PackToMSTensors(kernel->GetOutputs()), callbackParam)) {
-        MS_LOG(ERROR) << "run kernel before_callback failed, name: " << kernel->Name();
-      }
-    }
-    auto ret = kernel->Run();
-    if (0 != ret) {
-      MS_LOG(ERROR) << "run kernel failed, name: " << kernel->Name();
-      return ret;
-    }
-
-    if (after != nullptr) {
-      if (!after(PackToMSTensors(kernel->GetInputs()), PackToMSTensors(kernel->GetOutputs()), callbackParam)) {
-        MS_LOG(ERROR) << "run kernel after_callback failed, name: " << kernel->Name();
-      }
-    }
-    for (auto input_kernel : kernel->GetInKernels()) {
-      MS_EXCEPTION_IF_NULL(input_kernel);
-      ret = input_kernel->DecOutTensorRefCount();
-      if (0 != ret) {
-        MS_LOG(WARNING) << "DecOutTensorRefCount for kernel" << kernel->Name() << " failed";
-      }
     }
   }
   return RET_OK;
 }
 
-int Executor::TransformTensorLayout(tensor::Tensor *tensor, schema::Format dst_format, Allocator *allocator) {
+int Executor::Run(std::vector<Tensor *> &in_tensors, std::vector<Tensor *> &out_tensors,
+                  std::vector<kernel::LiteKernel *> &kernels, Allocator *allocator, const KernelCallBack &before,
+                  const KernelCallBack &after) {
+  MS_ASSERT(nullptr != allocator);
+  auto ret = this->CheckInputs(in_tensors);
+  if (RET_OK != ret) {
+    MS_LOG(ERROR) << "CheckInputs failed";
+    return ret;
+  }
+  kernel::LiteKernelUtil::InitTensorRefCount(kernels);
+  for (auto out_tensor : out_tensors) {  // increase RefCount of output tensors, such that Run will not free them
+    out_tensor->set_ref_count(out_tensor->ref_count() + 1);
+  }
+
+  for (auto *kernel : kernels) {
+    MS_ASSERT(nullptr != kernel);
+    ret = kernel->PreProcess();
+    if (RET_OK != ret) {
+      MS_LOG(ERROR) << "PreProcess kernel failed, name: " << kernel->name();
+      return ret;
+    }
+    ret = kernel->Run(before, after);
+    if (RET_OK != ret) {
+      MS_LOG(ERROR) << "run kernel failed, name: " << kernel->name();
+      return ret;
+    }
+    ret = kernel->PostProcess();
+    if (RET_OK != ret) {
+      MS_LOG(ERROR) << "PostProcess kernel failed, name: " << kernel->name();
+      return ret;
+    }
+  }
+  return RET_OK;
+}
+
+int Executor::TransformTensorLayout(Tensor *tensor, schema::Format dst_format, Allocator *allocator) {
   MS_ASSERT(nullptr != tensor);
   MS_ASSERT(nullptr != allocator);
   MS_ASSERT(4 == tensor->shape().size());
@@ -89,38 +84,40 @@ int Executor::TransformTensorLayout(tensor::Tensor *tensor, schema::Format dst_f
   return RET_OK;
 }
 
-int Executor::TransformTensorLayoutFp32(tensor::Tensor *tensor, schema::Format dst_format, Allocator *allocator) {
+int Executor::TransformTensorLayoutFp32(Tensor *tensor, schema::Format dst_format, Allocator *allocator) {
   MS_ASSERT(nullptr != tensor);
   MS_ASSERT(nullptr != allocator);
   MS_ASSERT(4 == tensor->shape().size());
   auto src_format = tensor->GetFormat();
-  if (src_format == schema::Format_NC4HW4 && dst_format == schema::Format_NHWC) {
-    auto *src_data = tensor->Data();
+  if (src_format == schema::Format::Format_NC4HW4 && dst_format == schema::Format::Format_NHWC) {
+    auto *src_data = tensor->data_c();
+    if (src_data == nullptr) {
+      MS_LOG(ERROR) << "data of tensor is nullptr";
+      return RET_ERROR;
+    }
     auto *dst_data = allocator->Malloc(tensor->Size());
     if (dst_data == nullptr) {
       MS_LOG(ERROR) << "Malloc data failed";
       return RET_ERROR;
     }
     PackNC4HW4ToNHWCFp32(src_data, dst_data, tensor->Batch(), tensor->Height() * tensor->Width(), tensor->Channel());
-    tensor->SetData(dst_data);
+    tensor->set_data(dst_data);
     tensor->SetFormat(dst_format);
     allocator->Free(src_data);
     return RET_OK;
   } else {
-    MS_LOG(ERROR) << "Unsupport layout transform: " << schema::EnumNameFormat(tensor->GetFormat()) << " to "
-                  << schema::EnumNameFormat(dst_format) << " in float32";
+    MS_LOG(ERROR) << "Unsupported layout transform: " << EnumNameFormat(tensor->GetFormat()) << " to "
+                  << EnumNameFormat(dst_format) << " in float32";
     return RET_ERROR;
   }
 }
 
-int Executor::TransformTensorLayoutUint8(tensor::Tensor *tensor, schema::Format dst_format, Allocator *allocator) {
+int Executor::TransformTensorLayoutUint8(Tensor *tensor, schema::Format dst_format, Allocator *allocator) {
   MS_ASSERT(nullptr != tensor);
   MS_ASSERT(nullptr != allocator);
   MS_ASSERT(4 == tensor->shape().size());
-  //  auto src_format = tensor->GetFormat();
-  // todo
-  MS_LOG(ERROR) << "Unsupport layout transform: " << schema::EnumNameFormat(tensor->GetFormat()) << " to "
-                << schema::EnumNameFormat(dst_format) << " in uint8";
+  MS_LOG(ERROR) << "Unsupported layout transform: " << EnumNameFormat(tensor->GetFormat()) << " to "
+                << EnumNameFormat(dst_format) << " in uint8";
   return RET_ERROR;
 }
 }  // namespace mindspore::lite

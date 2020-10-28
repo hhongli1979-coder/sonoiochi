@@ -21,7 +21,7 @@ from mindspore import Tensor
 class MindData:
     """ Stub for MindData """
 
-    def __init__(self, size=None, batch_size=None, repeat_count=1,
+    def __init__(self, size=1, batch_size=None, repeat_count=1,
                  np_types=None, output_shapes=None, input_indexs=()):
         self._size = size
         self._batch_size = batch_size
@@ -55,13 +55,16 @@ class MindData:
         self.send_epoch_end = send_epoch_end
         return self
 
-    def create_tuple_iterator(self):
+    def create_tuple_iterator(self, num_epochs=-1):
         return self.__iter__()
 
     def send(self, num_epochs=-1):
         pass
 
     def stop_send(self):
+        pass
+
+    def continue_send(self):
         pass
 
     def __len__(self):

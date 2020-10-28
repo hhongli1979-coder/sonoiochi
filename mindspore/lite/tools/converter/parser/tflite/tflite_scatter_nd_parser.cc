@@ -14,47 +14,49 @@
  * limitations under the License.
  */
 
+#include "tools/converter/parser/tflite/tflite_scatter_nd_parser.h"
 #include <vector>
 #include <memory>
 #include <utility>
-#include "tools/converter/parser/tflite/tflite_scatter_nd_parser.h"
+#include <map>
 
 namespace mindspore {
 namespace lite {
-STATUS TfliteScatterNdParser::Parse(const std::unique_ptr<tflite::OperatorT> &tfliteOp,
-                                    const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,
-                                    const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
-                                    const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet,
-                                    schema::CNodeT *op, TensorCache *tensor_cache, bool quantizedModel) {
-  MS_LOG(INFO) << "parse TfliteScatterNdParser";
-  std::unique_ptr<schema::ScatterNDT> attr(new schema::ScatterNDT());
-  const auto &tflite_attr = tfliteOp->builtin_options.AsScatterNdOptions();
+STATUS TfliteScatterNdParser::Parse(TfliteTensorsInfo *tensors_info,
+                                    const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                    const std::unique_ptr<tflite::ModelT> &tflite_model,
+                                    const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph, schema::CNodeT *op) {
+  MS_LOG(DEBUG) << "parse TfliteScatterNdParser";
+  if (op == nullptr) {
+    MS_LOG(ERROR) << "op is null";
+    return RET_NULL_PTR;
+  }
+  op->primitive = std::make_unique<schema::PrimitiveT>();
+  if (op->primitive == nullptr) {
+    MS_LOG(ERROR) << "op->primitive is null";
+    return RET_NULL_PTR;
+  }
+
+  std::unique_ptr<schema::ScatterNDT> attr = std::make_unique<schema::ScatterNDT>();
+  if (attr == nullptr) {
+    MS_LOG(ERROR) << "new op failed";
+    return RET_NULL_PTR;
+  }
+
+  const auto &tflite_attr = tflite_op->builtin_options.AsScatterNdOptions();
   if (tflite_attr == nullptr) {
     MS_LOG(ERROR) << "get op: " << op->name << " attr failed";
     return RET_NULL_PTR;
   }
-  /*
-  MS_LOG(DEBUG) << "op->inputIndex";
-  for (auto &i : op->inputIndex) {
-    MS_LOG(DEBUG) << i;
-  }
-   */
+  op->primitive->value.type = schema::PrimitiveType_ScatterND;
+  op->primitive->value.value = attr.release();
+
   // in tflite, kIndices = 0, kUpdates = 1, kShape = 2
   // in mslite, kScatterShapeIndex = 0, kScatterIndicesIndex = 1, kScatterUpdateIndex = 2;
-  std::swap(op->inputIndex[0], op->inputIndex[2]);
-  std::swap(op->inputIndex[1], op->inputIndex[2]);
-  /*
-  MS_LOG(DEBUG) << "op->inputIndex after resort";
-  for (auto &i : op->inputIndex) {
-    MS_LOG(DEBUG) << i;
-  }
-   */
-
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_ScatterND;
-    op->primitive->value.value = attr.release();
-  }
+  AddOpInput(op, tensors_info, tflite_op->inputs[2], tflite_subgraph->tensors.size(), schema::Format::Format_NHWC);
+  AddOpInput(op, tensors_info, tflite_op->inputs[0], tflite_subgraph->tensors.size(), schema::Format::Format_NHWC);
+  AddOpInput(op, tensors_info, tflite_op->inputs[1], tflite_subgraph->tensors.size(), schema::Format::Format_NHWC);
+  AddOpOutput(op, tensors_info, tflite_op->outputs[0], tflite_subgraph->tensors.size(), schema::Format::Format_NHWC);
   return RET_OK;
 }
 

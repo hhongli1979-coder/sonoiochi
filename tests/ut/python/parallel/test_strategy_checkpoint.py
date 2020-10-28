@@ -25,6 +25,9 @@ from mindspore.ops import operations as P
 from tests.ut.python.ops.test_math_ops import VirtualLoss
 
 
+grad_all = C.GradOperation(get_all=True)
+
+
 # model_parallel test
 def test_six_matmul_save():
     class NetWithLoss(nn.Cell):
@@ -43,17 +46,17 @@ def test_six_matmul_save():
             self.network = network
 
         def construct(self, x1, x6):
-            return C.grad_all(self.network)(x1, x6)
+            return grad_all(self.network)(x1, x6)
 
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2, strategy3, strategy4, strategy5, strategy6):
             super().__init__()
-            self.matmul1 = P.MatMul().set_strategy(strategy1)
-            self.matmul2 = P.MatMul().set_strategy(strategy2)
-            self.matmul3 = P.MatMul().set_strategy(strategy3)
-            self.matmul4 = P.MatMul().set_strategy(strategy4)
-            self.matmul5 = P.MatMul().set_strategy(strategy5)
-            self.matmul6 = P.MatMul().set_strategy(strategy6)
+            self.matmul1 = P.MatMul().shard(strategy1)
+            self.matmul2 = P.MatMul().shard(strategy2)
+            self.matmul3 = P.MatMul().shard(strategy3)
+            self.matmul4 = P.MatMul().shard(strategy4)
+            self.matmul5 = P.MatMul().shard(strategy5)
+            self.matmul6 = P.MatMul().shard(strategy6)
             self.weight1 = Parameter(Tensor(np.ones([32, 64]), dtype=ms.float32), name="weight1")
             self.weight2 = Parameter(Tensor(np.ones([64, 64]), dtype=ms.float32), name="weight2")
             self.weight3 = Parameter(Tensor(np.ones([64, 128]), dtype=ms.float32), name="weight3")
@@ -84,6 +87,7 @@ def test_six_matmul_save():
     net.set_auto_parallel()
     x1 = Tensor(np.ones([32, 32]), dtype=ms.float32)
     x6 = Tensor(np.ones([128, 32]), dtype=ms.float32)
+    net.set_train()
     _executor.compile(net, x1, x6)
 
 
@@ -105,17 +109,17 @@ def test_six_matmul_load():
             self.network = network
 
         def construct(self, x1, x6, x7):
-            return C.grad_all(self.network)(x1, x6, x7)
+            return grad_all(self.network)(x1, x6, x7)
 
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy3, strategy4, strategy5, strategy6, strategy7):
             super().__init__()
-            self.matmul1 = P.MatMul().set_strategy(strategy1)
-            self.matmul3 = P.MatMul().set_strategy(strategy3)
-            self.matmul4 = P.MatMul().set_strategy(strategy4)
-            self.matmul5 = P.MatMul().set_strategy(strategy5)
-            self.matmul6 = P.MatMul().set_strategy(strategy6)
-            self.matmul7 = P.MatMul().set_strategy(strategy7)
+            self.matmul1 = P.MatMul().shard(strategy1)
+            self.matmul3 = P.MatMul().shard(strategy3)
+            self.matmul4 = P.MatMul().shard(strategy4)
+            self.matmul5 = P.MatMul().shard(strategy5)
+            self.matmul6 = P.MatMul().shard(strategy6)
+            self.matmul7 = P.MatMul().shard(strategy7)
             self.weight1 = Parameter(Tensor(np.ones([32, 64]), dtype=ms.float32), name="weight1")
             self.weight3 = Parameter(Tensor(np.ones([64, 128]), dtype=ms.float32), name="weight3")
             self.weight4 = Parameter(Tensor(np.ones([128, 64]), dtype=ms.float32), name="weight4")
@@ -146,6 +150,7 @@ def test_six_matmul_load():
     x1 = Tensor(np.ones([32, 32]), dtype=ms.float32)
     x6 = Tensor(np.ones([128, 32]), dtype=ms.float32)
     x7 = Tensor(np.ones([32, 32]), dtype=ms.float32)
+    net.set_train()
     _executor.compile(net, x1, x6, x7)
 
 
@@ -167,7 +172,7 @@ def test_six_matmul_save_auto():
             self.network = network
 
         def construct(self, x1, x6):
-            return C.grad_all(self.network)(x1, x6)
+            return grad_all(self.network)(x1, x6)
 
     class Net(nn.Cell):
         def __init__(self):
@@ -202,6 +207,7 @@ def test_six_matmul_save_auto():
     net.set_auto_parallel()
     x1 = Tensor(np.ones([32, 32]), dtype=ms.float32)
     x6 = Tensor(np.ones([128, 32]), dtype=ms.float32)
+    net.set_train()
     _executor.compile(net, x1, x6)
 
 
@@ -223,15 +229,15 @@ def test_six_matmul_load_auto():
             self.network = network
 
         def construct(self, x1, x6, x7):
-            return C.grad_all(self.network)(x1, x6, x7)
+            return grad_all(self.network)(x1, x6, x7)
 
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy3, strategy4, strategy5):
             super().__init__()
-            self.matmul1 = P.MatMul().set_strategy(strategy1)
-            self.matmul3 = P.MatMul().set_strategy(strategy3)
-            self.matmul4 = P.MatMul().set_strategy(strategy4)
-            self.matmul5 = P.MatMul().set_strategy(strategy5)
+            self.matmul1 = P.MatMul().shard(strategy1)
+            self.matmul3 = P.MatMul().shard(strategy3)
+            self.matmul4 = P.MatMul().shard(strategy4)
+            self.matmul5 = P.MatMul().shard(strategy5)
             self.matmul6 = P.MatMul()
             self.matmul7 = P.MatMul()
             self.weight1 = Parameter(Tensor(np.ones([32, 64]), dtype=ms.float32), name="weight1")
@@ -262,4 +268,5 @@ def test_six_matmul_load_auto():
     x1 = Tensor(np.ones([32, 32]), dtype=ms.float32)
     x6 = Tensor(np.ones([128, 32]), dtype=ms.float32)
     x7 = Tensor(np.ones([32, 32]), dtype=ms.float32)
+    net.set_train()
     _executor.compile(net, x1, x6, x7)

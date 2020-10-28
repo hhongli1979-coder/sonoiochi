@@ -23,8 +23,8 @@ using mindspore::MsLogLevel::ERROR;
 namespace mindspore {
 namespace mindrecord {
 ShardDistributedSample::ShardDistributedSample(int num_shards, int shard_id, int no_of_padded_samples, bool shuffle,
-                                               uint32_t seed, int no_of_samples)
-    : ShardSample(1, num_shards, shard_id, no_of_samples),
+                                               uint32_t seed, int no_of_samples, int offset)
+    : ShardSample(1, num_shards, shard_id, no_of_samples, offset),
       shuffle_(shuffle),
       no_of_padded_samples_(no_of_padded_samples),
       first_epoch_(true) {
@@ -32,16 +32,18 @@ ShardDistributedSample::ShardDistributedSample(int num_shards, int shard_id, int
 }
 
 ShardDistributedSample::ShardDistributedSample(int num_shards, int shard_id, bool shuffle, uint32_t seed,
-                                               int no_of_samples)
-    : ShardDistributedSample(num_shards, shard_id, 0, shuffle, seed, no_of_samples) {}
+                                               int no_of_samples, int offset)
+    : ShardDistributedSample(num_shards, shard_id, 0, shuffle, seed, no_of_samples, offset) {}
 
 int64_t ShardDistributedSample::GetNumSamples(int64_t dataset_size, int64_t num_classes) {
   if (no_of_padded_samples_ <= 0) {
+    int64_t res = 0;
     if (dataset_size % denominator_ == 0) {
-      return dataset_size / denominator_ * numerator_;
+      res = dataset_size / denominator_ * numerator_;
     } else {
-      return dataset_size / denominator_ * numerator_ + 1;
+      res = dataset_size / denominator_ * numerator_ + 1;
     }
+    return no_of_samples_ == 0 ? res : std::min(static_cast<int64_t>(no_of_samples_), res);
   } else {
     auto padded_size = dataset_size + no_of_padded_samples_;
     if (padded_size % denominator_ == 0) {

@@ -21,9 +21,10 @@
 #include "utils/log_adapter.h"
 #include "ir/anf.h"
 #include "utils/callbacks.h"
-#include "utils/base_ref_extends.h"
+#include "utils/convert_utils.h"
 #include "backend/session/session_factory.h"
 #include "utils/ms_utils.h"
+#include "pybind_api/ir/base_ref_py.h"
 #ifdef ENABLE_GE
 #include "utils/callbacks_ge.h"
 #endif
@@ -59,7 +60,7 @@ LinConvertResult MsBackend::MsConvert(const AnfNodePtrList &lst, const std::stri
     graph_id = target_sess_->CompileGraph(lst, outputs);
   }
 
-  if (MsContext::GetInstance()->precompile_only()) {
+  if (MsContext::GetInstance()->get_param<bool>(MS_CTX_PRECOMPILE_ONLY)) {
     MS_LOG(INFO) << "PrecompileOnly, stop run graph";
     return result;
   }
@@ -91,45 +92,55 @@ VectorRef MsBackend::MsSimuRunGraph(const GraphId &g, const VectorRef &args) {
   return VectorRef(outputs);
 }
 
+namespace {
+void PushInputTensor(const BaseRef &arg, std::vector<tensor::TensorPtr> *inputs) {
+  MS_EXCEPTION_IF_NULL(inputs);
+  if (utils::isa<tensor::TensorPtr>(arg)) {
+    auto value = utils::cast<tensor::TensorPtr>(arg);
+    inputs->push_back(value);
+  } else if (utils::isa<ValuePtr>(arg)) {
+    auto value = utils::cast<ValuePtr>(arg);
+    MS_EXCEPTION_IF_NULL(value);
+    if (value->isa<ValueTuple>()) {
+      auto value_tuple = value->cast<ValueTuplePtr>();
+      MS_EXCEPTION_IF_NULL(value_tuple);
+      auto tuple_value = value_tuple->value();
+      (void)std::transform(tuple_value.begin(), tuple_value.end(), std::back_inserter(*inputs),
+                           [](const ValuePtr &v) { return v->cast<tensor::TensorPtr>(); });
+    } else if (value->isa<Scalar>()) {
+      tensor::TensorPtr scalar_tensor = ScalarToTensor(value->cast<ScalarPtr>());
+      inputs->push_back(scalar_tensor);
+    } else {
+      inputs->push_back(value->cast<tensor::TensorPtr>());
+    }
+  } else if (utils::isa<PyObjectRef>(arg)) {
+    auto value = utils::cast<PyObjectRef>(arg).object_;
+    inputs->push_back(py::cast<tensor::TensorPtr>(value));
+  } else if (utils::isa<VectorRefPtr>(arg)) {
+    const auto &args_new = utils::cast<VectorRef>(arg);
+    for (const auto &v : args_new) {
+      PushInputTensor(v, inputs);
+    }
+  } else {
+    MS_LOG(WARNING) << "Invalid input type.";
+  }
+}
+}  // namespace
+
 VectorRef MsBackend::MsRunGraph(const GraphId &g, const VectorRef &args, const std::string &target) {
   MS_LOG(DEBUG) << "start ms graph run:" << args.size() << ", g:" << g;
   // Run graph
   std::vector<tensor::TensorPtr> inputs;
   for (const auto &arg : args) {
-    if (utils::isa<tensor::TensorPtr>(arg)) {
-      auto value = utils::cast<tensor::TensorPtr>(arg);
-      inputs.push_back(value);
-    } else if (utils::isa<ValuePtr>(arg)) {
-      auto value = utils::cast<ValuePtr>(arg);
-      if (value->isa<ValueTuple>()) {
-        (void)std::transform(value->cast<ValueTuplePtr>()->value().begin(), value->cast<ValueTuplePtr>()->value().end(),
-                             std::back_inserter(inputs),
-                             [](const ValuePtr &v) { return v->cast<tensor::TensorPtr>(); });
-      } else if (value->isa<Scalar>()) {
-        tensor::TensorPtr scalar_tensor = ScalarToTensor(value->cast<ScalarPtr>());
-        MS_EXCEPTION_IF_NULL(scalar_tensor);
-        inputs.push_back(scalar_tensor);
-      } else {
-        inputs.push_back(value->cast<tensor::TensorPtr>());
-      }
-    } else if (utils::isa<PyObjectRef>(arg)) {
-      auto value = utils::cast<PyObjectRef>(arg).object_;
-      inputs.push_back(py::cast<tensor::TensorPtr>(value));
-    } else if (utils::isa<VectorRefPtr>(arg)) {
-      auto args_new = utils::cast<VectorRef>(arg);
-      (void)std::transform(args_new.begin(), args_new.end(), std::back_inserter(inputs),
-                           [](const BaseRef &v) { return utils::cast<tensor::TensorPtr>(v); });
-    } else {
-      MS_LOG(WARNING) << "Invalid input type.";
-    }
+    PushInputTensor(arg, &inputs);
   }
 
   VectorRef outputs;
   // call ms rungraph (graphId, input ,output)
   if (target != target_device_ && !target.empty()) {
-    other_sess_->RunGraph(g, inputs, &outputs);
+    other_sess_->RunGraphAsync(g, inputs, &outputs);
   } else {
-    target_sess_->RunGraph(g, inputs, &outputs);
+    target_sess_->RunGraphAsync(g, inputs, &outputs);
   }
 
   MS_LOG(DEBUG) << "RunGraph finished:" << outputs.size();
@@ -146,6 +157,7 @@ void MsBackend::Link(GraphId graph_id) {
 Backend::Backend(const std::string &name) : name_(name) {
   MS_LOG(DEBUG) << "select backend:" << name;
   convert_fn_ = backends[name_];
+  is_multi_graph_sink_ = false;
 }
 
 MsBackend::MsBackend(const std::string &name, const std::string &target, uint32_t device_id) : Backend(name) {
@@ -169,7 +181,7 @@ void MsBackend::CreateOtherSession(const std::string &target) {
   }
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  uint32_t device_id = context_ptr->device_id();
+  uint32_t device_id = context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   other_sess_->Init(device_id);
   other_sess_->RegisterSummaryCallBackFunc(callbacks::SummarySaveCallback);
   other_device_ = target;

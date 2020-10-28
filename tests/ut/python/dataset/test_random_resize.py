@@ -16,7 +16,7 @@
 Testing RandomResize op in DE
 """
 import mindspore.dataset as ds
-import mindspore.dataset.transforms.vision.c_transforms as vision
+import mindspore.dataset.vision.c_transforms as vision
 from mindspore import log as logger
 from util import visualize_list, save_and_check_md5, \
     config_get_set_seed, config_get_set_num_parallel_workers
@@ -38,13 +38,14 @@ def test_random_resize_op(plot=False):
     resize_op = vision.RandomResize(10)
 
     # apply map operations on images
-    data1 = data1.map(input_columns=["image"], operations=decode_op)
+    data1 = data1.map(operations=decode_op, input_columns=["image"])
 
-    data2 = data1.map(input_columns=["image"], operations=resize_op)
+    data2 = data1.map(operations=resize_op, input_columns=["image"])
     image_original = []
     image_resized = []
     num_iter = 0
-    for item1, item2 in zip(data1.create_dict_iterator(), data2.create_dict_iterator()):
+    for item1, item2 in zip(data1.create_dict_iterator(num_epochs=1, output_numpy=True),
+                            data2.create_dict_iterator(num_epochs=1, output_numpy=True)):
         image_1 = item1["image"]
         image_2 = item2["image"]
         image_original.append(image_1)
@@ -66,8 +67,8 @@ def test_random_resize_md5():
     data = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
     decode_op = vision.Decode()
     resize_op = vision.RandomResize(10)
-    data = data.map(input_columns=["image"], operations=decode_op)
-    data = data.map(input_columns=["image"], operations=resize_op)
+    data = data.map(operations=decode_op, input_columns=["image"])
+    data = data.map(operations=resize_op, input_columns=["image"])
     # Compare with expected md5 from images
     filename = "random_resize_01_result.npz"
     save_and_check_md5(data, filename, generate_golden=GENERATE_GOLDEN)

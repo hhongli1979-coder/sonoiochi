@@ -24,10 +24,8 @@
 #include <string>
 #include <utility>
 #include "debug/tensor_data.h"
+#include "debug/data_dump/dump_json_parser.h"
 #include "ir/dtype.h"
-#ifdef ENABLE_DUMP_E2E
-#include "debug/e2e_dump.h"
-#endif
 namespace mindspore {
 class TensorLoader {
  public:
@@ -46,7 +44,7 @@ class TensorLoader {
       }
     }
     tensor_list.push_back(tensor);
-    tensor_list_map.insert({tensor->GetName(), tensor});
+    tensor_list_map[tensor->GetName()] = tensor;  // use [] instead of insert to ensure latest value
     auto node_name = tensor->GetName();
     node_name = node_name.substr(0, node_name.find_first_of(":"));
     node_tensor_map.insert({node_name, tensor});
@@ -98,14 +96,12 @@ class TensorLoader {
 
   void set_iter_num(uint32_t iter_num) { this->iter_num = iter_num; }
 
-#ifdef ENABLE_DUMP_E2E
   bool DumpTensorToFile(std::string tensor_name, bool trans_flag, const std::string &filepath,
                         const std::string &host_fmt, const std::vector<int> &host_shape, TypeId host_type,
                         TypeId addr_type_id, std::string addr_format, size_t slot) const {
-    bool ret = false;
     if (filepath.empty()) {
       MS_LOG(ERROR) << "Dump file path is null!";
-      return ret;
+      return false;
     }
     std::string shape = "shape";
     if (host_shape.size()) {
@@ -132,12 +128,11 @@ class TensorLoader {
       mindspore::tensor::TensorPtr out_tensor = node->GetTensor();
       size_t host_size = out_tensor->data().nbytes();
 
-      ret = mindspore::Dump::DumpToFile(path, out_tensor->data_c(), host_size);
+      return DumpJsonParser::DumpToFile(path, out_tensor->data_c(), host_size);
     }
-
-    return ret;
+    MS_LOG(INFO) << "Tensor name:" << tensor_name << " not found in tensor_list_map";
+    return true;
   }
-#endif
 
  private:
   std::vector<std::shared_ptr<TensorData>> tensor_list;

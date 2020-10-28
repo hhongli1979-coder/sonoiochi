@@ -20,9 +20,9 @@
 #include <unistd.h>
 #include <vector>
 #include "utils/ms_utils.h"
+#include "minddata/dataset/util/log_adapter.h"
 #include "minddata/dataset/util/path.h"
 #include "minddata/dataset/util/status.h"
-#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace dataset {
@@ -99,7 +99,11 @@ Status StorageContainer::Write(const ReadableSlice &dest, off64_t offset) const 
 #endif
   if (r_sz != sz) {
     errno_t err = (r_sz == 0) ? EOF : errno;
-    RETURN_STATUS_UNEXPECTED(strerror(err));
+    if (errno == ENOSPC) {
+      return Status(StatusCode::kNoSpace, __LINE__, __FILE__);
+    } else {
+      RETURN_STATUS_UNEXPECTED(strerror(err));
+    }
   }
   return Status::OK();
 }

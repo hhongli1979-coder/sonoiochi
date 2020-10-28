@@ -201,7 +201,7 @@ def test_checkpoint_cb_for_save_op_update_net():
     net = Net()
     _set_cur_net(net)
     _checkpoint_cb_for_save_op(parameter_list)
-    assert net.conv.weight.default_input.asnumpy()[0][0][0][0] == 1
+    assert net.conv.weight.data.asnumpy()[0][0][0][0] == 1
 
 
 def test_internal_callback_param():
@@ -370,7 +370,6 @@ def test_step_end_save_graph():
     ckpoint_cb = ModelCheckpoint(prefix="test", directory='./test_files', config=train_config)
     run_context = RunContext(cb_params)
     ckpoint_cb.begin(run_context)
-    # import pdb;pdb.set_trace()
     ckpoint_cb.step_end(run_context)
     assert os.path.exists('./test_files/test-graph.meta')
     if os.path.exists('./test_files/test-graph.meta'):

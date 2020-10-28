@@ -17,24 +17,34 @@
 #include <vector>
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "src/runtime/kernel/arm/nnacl/batch_to_space.h"
+#include "nnacl/batch_to_space.h"
 #include "include/errorcode.h"
 
 using mindspore::lite::RET_OK;
 
 namespace mindspore::kernel {
 int BatchToSpaceCPUKernel::Init() {
-  return BatchToSpaceBaseCPUKernel::Init();
+  auto ret = BatchToSpaceBaseCPUKernel::Init();
+  if (ret != RET_OK) {
+    return ret;
+  }
+
+  if (!InferShapeDone()) {
+    return RET_OK;
+  }
+  return ReSize();
 }
 
+int BatchToSpaceCPUKernel::ReSize() { return BatchToSpaceBaseCPUKernel::ReSize(); }
+
 int BatchToSpaceCPUKernel::Run() {
-  auto input = inputs_[0];
-  auto output = outputs_[0];
-  const float *input_data = reinterpret_cast<const float *>(input->Data());
-  float *output_data = reinterpret_cast<float *>(output->Data());
+  auto input = in_tensors_[0];
+  auto output = out_tensors_[0];
+  const float *input_data = reinterpret_cast<const float *>(input->MutableData());
+  float *output_data = reinterpret_cast<float *>(output->MutableData());
   auto in_shape = input->shape();
   auto out_shape = output->shape();
-  BatchToSpaceParameter *param = reinterpret_cast<BatchToSpaceParameter *>(this->opParameter);
+  BatchToSpaceParameter *param = reinterpret_cast<BatchToSpaceParameter *>(this->op_parameter_);
 
   if (IsNoCrop()) {
     BatchToSpaceNoCropForNHWC(input_data, output_data, in_shape.data(), out_shape[0], param->block_shape_,

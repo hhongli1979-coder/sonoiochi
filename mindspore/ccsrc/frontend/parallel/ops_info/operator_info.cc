@@ -17,7 +17,6 @@
 #include "frontend/parallel/ops_info/operator_info.h"
 
 #include <algorithm>
-#include <cmath>
 #include <functional>
 #include <memory>
 #include <string>
@@ -30,24 +29,25 @@
 #include "frontend/parallel/auto_parallel/edge_costmodel.h"
 #include "frontend/parallel/auto_parallel/graph_costmodel.h"
 #include "frontend/parallel/context.h"
-#include "utils/ms_context.h"
 #include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace parallel {
-Status CheckStrategyValue(const StrategyPtr &strategy, const Shapes &inputs_shape, bool is_auto_parallel) {
+Status OperatorInfo::CheckStrategyValue(const StrategyPtr &strategy, const Shapes &inputs_shape) {
   if (strategy == nullptr) {
-    MS_LOG(ERROR) << "The strategy is null.";
+    MS_LOG(ERROR) << name_ << ": The strategy is null.";
     return FAILED;
   }
 
   size_t strategy_size = strategy->GetInputNumber();
   size_t inputs_shape_size = inputs_shape.size();
   if (strategy_size != inputs_shape_size) {
-    if (is_auto_parallel) {
-      MS_LOG(DEBUG) << "Strategy size: " << strategy_size << " is not equal to inputs size: " << inputs_shape_size;
+    if (is_auto_parallel_) {
+      MS_LOG(DEBUG) << name_ << ": Strategy size: " << strategy_size
+                    << " is not equal to inputs size: " << inputs_shape_size;
     } else {
-      MS_LOG(ERROR) << "Strategy size: " << strategy_size << " is not equal to inputs size: " << inputs_shape_size;
+      MS_LOG(ERROR) << name_ << ": Strategy size: " << strategy_size
+                    << " is not equal to inputs size: " << inputs_shape_size;
     }
     return FAILED;
   }
@@ -59,11 +59,11 @@ Status CheckStrategyValue(const StrategyPtr &strategy, const Shapes &inputs_shap
     size_t strategy_len = sub_strategy.size();
     size_t inputs_len = sub_input_shape.size();
     if (strategy_len != inputs_len) {
-      if (is_auto_parallel) {
-        MS_LOG(DEBUG) << "Strategy len: " << strategy_len << " is not equal to inputs len: " << inputs_len
+      if (is_auto_parallel_) {
+        MS_LOG(DEBUG) << name_ << ": Strategy len: " << strategy_len << " is not equal to inputs len: " << inputs_len
                       << ", index: " << i;
       } else {
-        MS_LOG(ERROR) << "Strategy len: " << strategy_len << " is not equal to inputs len: " << inputs_len
+        MS_LOG(ERROR) << name_ << ": Strategy len: " << strategy_len << " is not equal to inputs len: " << inputs_len
                       << ", index: " << i;
       }
       return FAILED;
@@ -72,29 +72,29 @@ Status CheckStrategyValue(const StrategyPtr &strategy, const Shapes &inputs_shap
     for (size_t j = 0; j < strategy_len; ++j) {
       int64_t strategy_value = sub_strategy.at(j);
       if (strategy_value < MIN_SLICE_NUM) {
-        if (is_auto_parallel) {
-          MS_LOG(DEBUG) << "Invalid strategy value: " << strategy_value;
+        if (is_auto_parallel_) {
+          MS_LOG(DEBUG) << name_ << ": Invalid strategy value: " << strategy_value;
         } else {
-          MS_LOG(ERROR) << "Invalid strategy value: " << strategy_value;
+          MS_LOG(ERROR) << name_ << ": Invalid strategy value: " << strategy_value;
         }
         return FAILED;
       }
 
       if ((IntToUint(strategy_value) & IntToUint(strategy_value - 1)) != 0) {
-        if (is_auto_parallel) {
-          MS_LOG(DEBUG) << "Invalid Strategy value it is not the power of 2, " << strategy_value;
+        if (is_auto_parallel_) {
+          MS_LOG(DEBUG) << name_ << ": Invalid Strategy value it is not the power of 2, " << strategy_value;
         } else {
-          MS_LOG(ERROR) << "Invalid Strategy value it is not the power of 2, " << strategy_value;
+          MS_LOG(ERROR) << name_ << ": Invalid Strategy value it is not the power of 2, " << strategy_value;
         }
         return FAILED;
       }
 
       int64_t shape_value = sub_input_shape.at(j);
       if ((shape_value % strategy_value) != 0) {
-        if (is_auto_parallel) {
-          MS_LOG(DEBUG) << "Shape " << shape_value << " cannot be divisible by strategy " << strategy_value;
+        if (is_auto_parallel_) {
+          MS_LOG(DEBUG) << name_ << ": Shape " << shape_value << " cannot be divisible by strategy " << strategy_value;
         } else {
-          MS_LOG(ERROR) << "Shape " << shape_value << " cannot be divisible by strategy " << strategy_value;
+          MS_LOG(ERROR) << name_ << ": Shape " << shape_value << " cannot be divisible by strategy " << strategy_value;
         }
         return FAILED;
       }
@@ -164,14 +164,45 @@ Status OperatorInfo::InferRepeatedCalcInfo() {
   return SUCCESS;
 }
 
-// if repeated calculation, need to set the repeated_calc_num as the first dimension of dev-matrix,
-// only use for infer tensor layout
+// If repeated calculation, set the repeated_calc_num as the last dimension of dev-matrix in default,
+// because if the previous shard is (a, b), and the next shard is (a, 1), adding the repeated_calc_num
+// to the last dimension of dev-matrix, there is no need to redistribution.
 void OperatorInfo::SetRepeatedCalcDevMatrix() {
   if (repeated_calc_num_ <= 1) {
     return;
   }
+  if (repeated_num_in_dev_matrix_right_) {
+    dev_matrix_shape_.push_back(repeated_calc_num_);
+  } else {
+    (void)dev_matrix_shape_.insert(dev_matrix_shape_.begin(), repeated_calc_num_);
+  }
+}
 
-  (void)dev_matrix_shape_.insert(dev_matrix_shape_.begin(), repeated_calc_num_);
+// If repeated calculation, and the repeated_calc_num is inserted to the last dimension of the dev-matrix,
+// the index value of tensor map needs to be increased by 1.
+void OperatorInfo::ResetTensorMapIfRepeatedCalc() {
+  if ((repeated_calc_num_ <= 1) || !repeated_num_in_dev_matrix_right_) {
+    return;
+  }
+
+  MS_LOG(DEBUG) << name_ << ": the repeated calc num is " << repeated_calc_num_ << ", and reset the tensor maps";
+  for (auto &tensor_map : inputs_tensor_map_) {
+    for (auto &element : tensor_map) {
+      if (element == MAP_NONE) {
+        continue;
+      }
+      element += 1;
+    }
+  }
+
+  for (auto &tensor_map : outputs_tensor_map_) {
+    for (auto &element : tensor_map) {
+      if (element == MAP_NONE) {
+        continue;
+      }
+      element += 1;
+    }
+  }
 }
 
 // use for loss repeated calculation
@@ -226,6 +257,21 @@ Operator CreateReduceScatterOp(const std::string &reduce_op, const std::string &
   return op;
 }
 
+Operator CreateAllGatherOp(const std::string &group) {
+  OperatorName operator_name = ALL_GATHER;
+  ValuePtr attr0_value = MakeValue(group);  // group
+  Attr attr0 = std::make_pair(GROUP, attr0_value);
+  OperatorAttrs operator_attrs;
+  operator_attrs.push_back(attr0);
+
+  OperatorParams operator_param;
+  OperatorArgs operator_arg = std::make_pair(operator_attrs, operator_param);
+
+  Operator op = std::make_pair(operator_name, operator_arg);
+  MS_LOG(INFO) << "Create allgather op success, the group is " << group;
+  return op;
+}
+
 // use for get tensor slice
 Operator CreateGetTensorSliceOp(const TensorLayout &tensor_layout) {
   Shape tensor_map = tensor_layout.tensor_map().array();
@@ -251,7 +297,7 @@ OperatorVector CreateMirrorOps(const std::string &group_name, size_t dev_num) {
     MS_LOG(EXCEPTION) << "Invalid dev num: " << dev_num;
   }
   OperatorVector op_for_weight;
-  bool mean_flag = ParallelContext::GetInstance()->mirror_mean();
+  bool mean_flag = ParallelContext::GetInstance()->gradients_mean();
 
   OperatorName operator_name = MIRROR_OPERATOR;
   ValuePtr attr0_value = MakeValue(group_name);
@@ -439,13 +485,15 @@ Status OperatorInfo::InitForCostModelWithAutoRepeatCalc(const StrategyPtr &strat
     return FAILED;
   }
 
-  // if repeated calculation, need to set the repeated_calc_num as the first dimension of dev-matrix for layout
+  // if repeated calculation, need to set the repeated_calc_num as the last dimension of dev-matrix for layout
   SetRepeatedCalcDevMatrix();
 
   if (InferTensorMap() != SUCCESS) {
     MS_LOG(ERROR) << name_ << ": InferTensorMap failed.";
     return FAILED;
   }
+
+  ResetTensorMapIfRepeatedCalc();
 
   if (InferTensorInfo() != SUCCESS) {
     MS_LOG(ERROR) << name_ << ": InferTensorInfo failed.";

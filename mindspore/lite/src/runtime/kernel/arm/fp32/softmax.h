@@ -24,17 +24,24 @@
 namespace mindspore::kernel {
 class SoftmaxCPUKernel : public SoftmaxBaseCPUKernel {
  public:
-  SoftmaxCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                   const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx)
-      : SoftmaxBaseCPUKernel(parameter, inputs, outputs, ctx) {}
-  ~SoftmaxCPUKernel() override = default;
+  SoftmaxCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                   const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx,
+                   const mindspore::lite::PrimitiveC *primitive)
+      : SoftmaxBaseCPUKernel(parameter, inputs, outputs, ctx, primitive), sum_data_(nullptr) {}
+  ~SoftmaxCPUKernel() override {
+    if (sum_data_ != nullptr) {
+      free(sum_data_);
+    }
+  };
 
   int Init() override;
   int ReSize() override;
   int Run() override;
 
  private:
-  float *sum_data;
+  float *sum_data_ = nullptr;
+  int in_plane_size_;
+  int out_plane_size_;
 };
 }  // namespace mindspore::kernel
 

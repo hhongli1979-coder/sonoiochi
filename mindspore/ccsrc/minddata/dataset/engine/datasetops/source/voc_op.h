@@ -26,7 +26,6 @@
 #include "minddata/dataset/engine/data_buffer.h"
 #include "minddata/dataset/engine/data_schema.h"
 #include "minddata/dataset/engine/datasetops/parallel_op.h"
-#include "minddata/dataset/engine/datasetops/source/io_block.h"
 #include "minddata/dataset/engine/datasetops/source/sampler/sampler.h"
 #include "minddata/dataset/kernels/image/image_utils.h"
 #include "minddata/dataset/util/path.h"
@@ -73,7 +72,7 @@ class VOCOp : public ParallelOp, public RandomAccessOp {
     }
 
     // Setter method.
-    // @param const std::string & task_type
+    // @param const std::string &task_type
     // @return Builder setter method returns reference to the builder.
     Builder &SetTask(const std::string &task_type) {
       if (task_type == "Segmentation") {
@@ -85,10 +84,10 @@ class VOCOp : public ParallelOp, public RandomAccessOp {
     }
 
     // Setter method.
-    // @param const std::string & task_mode
+    // @param const std::string &usage
     // @return Builder setter method returns reference to the builder.
-    Builder &SetMode(const std::string &task_mode) {
-      builder_task_mode_ = task_mode;
+    Builder &SetUsage(const std::string &usage) {
+      builder_usage_ = usage;
       return *this;
     }
 
@@ -145,7 +144,7 @@ class VOCOp : public ParallelOp, public RandomAccessOp {
     bool builder_decode_;
     std::string builder_dir_;
     TaskType builder_task_type_;
-    std::string builder_task_mode_;
+    std::string builder_usage_;
     int32_t builder_num_workers_;
     int32_t builder_op_connector_size_;
     int32_t builder_rows_per_buffer_;
@@ -188,6 +187,7 @@ class VOCOp : public ParallelOp, public RandomAccessOp {
   // @param show_all
   void Print(std::ostream &out, bool show_all) const override;
 
+#ifdef ENABLE_PYTHON
   // @param const std::string &dir - VOC dir path
   // @param const std::string &task_type - task type of reading voc job
   // @param const std::string &task_mode - task mode of reading voc job
@@ -204,6 +204,7 @@ class VOCOp : public ParallelOp, public RandomAccessOp {
   // @param std::map<std::string, int32_t> *output_class_indexing - output class index of VOCDataset
   static Status GetClassIndexing(const std::string &dir, const std::string &task_type, const std::string &task_mode,
                                  const py::dict &dict, std::map<std::string, int32_t> *output_class_indexing);
+#endif
 
   /// \brief Base-class override for NodePass visitor acceptor
   /// \param[in] p Pointer to the NodePass to be accepted
@@ -214,6 +215,11 @@ class VOCOp : public ParallelOp, public RandomAccessOp {
   // Op name getter
   // @return Name of the current Op
   std::string Name() const override { return "VOCOp"; }
+
+  /// \brief Base-class override for GetDatasetSize
+  /// \param[out] dataset_size the size of the dataset
+  /// \return Status of the function
+  Status GetDatasetSize(int64_t *dataset_size) override;
 
  private:
   // Initialize Sampler, calls sampler->Init() within
@@ -277,13 +283,11 @@ class VOCOp : public ParallelOp, public RandomAccessOp {
   int64_t buf_cnt_;
   std::string folder_path_;
   TaskType task_type_;
-  std::string task_mode_;
+  std::string usage_;
   int32_t rows_per_buffer_;
   std::unique_ptr<DataSchema> data_schema_;
 
-  WaitPost wp_;
   std::vector<std::string> image_ids_;
-  QueueList<std::unique_ptr<IOBlock>> io_block_queues_;
   std::map<std::string, int32_t> class_index_;
   std::map<std::string, int32_t> label_index_;
   std::map<std::string, Annotation> annotation_map_;

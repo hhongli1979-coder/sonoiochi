@@ -24,15 +24,15 @@ from ..primitive import PrimitiveWithInfer, prim_attr_register
 
 class SparseToDense(PrimitiveWithInfer):
     """
-    Convert a sparse representation into a dense tensor.
+    Converts a sparse representation into a dense tensor.
 
     Inputs:
         - **indices** (Tensor) - The indices of sparse representation.
         - **values** (Tensor) - Values corresponding to each row of indices.
-        - **dense_shape** (tuple) - A int tuple which specifies the shape of dense tensor.
+        - **dense_shape** (tuple) - An int tuple which specifies the shape of dense tensor.
 
     Returns:
-        Tensor, the shape of tensor is dense_shape.
+        Tensor, the shape of tensor is `dense_shape`.
 
     Examples:
         >>> indices = Tensor([[0, 1], [1, 2]])
@@ -43,7 +43,7 @@ class SparseToDense(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self):
-        """init index_select"""
+        """Initialize index_select"""
         self.init_prim_io_names(inputs=['indices', 'values', 'dense_shape'], outputs=['output'])
 
     def __infer__(self, indices, values, dense_shape):

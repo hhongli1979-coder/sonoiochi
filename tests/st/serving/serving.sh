@@ -4,19 +4,19 @@ export GLOG_v=1
 export DEVICE_ID=1
 
 MINDSPORE_INSTALL_PATH=$1
+ENV_DEVICE_ID=$DEVICE_ID
 CURRPATH=$(cd $(dirname $0); pwd)
 CURRUSER=$(whoami)
 PROJECT_PATH=${CURRPATH}/../../../
-ENV_DEVICE_ID=$DEVICE_ID
 echo "MINDSPORE_INSTALL_PATH:"  ${MINDSPORE_INSTALL_PATH}
+echo "ENV_DEVICE_ID:" ${ENV_DEVICE_ID}
 echo "CURRPATH:"  ${CURRPATH}
 echo "CURRUSER:"  ${CURRUSER}
 echo "PROJECT_PATH:"  ${PROJECT_PATH}
-echo "ENV_DEVICE_ID:" ${ENV_DEVICE_ID}
 
 MODEL_PATH=${CURRPATH}/model
 export LD_LIBRARY_PATH=${MINDSPORE_INSTALL_PATH}/lib:/usr/local/python/python375/lib/:${LD_LIBRARY_PATH}
-export PYTHONPATH=${MINDSPORE_INSTALL_PATH}/../:${PYTHONPATH}
+export PYTHONPATH=${MINDSPORE_INSTALL_PATH}/:${PYTHONPATH}
 
 echo "LD_LIBRARY_PATH: " ${LD_LIBRARY_PATH}
 echo "PYTHONPATH: " ${PYTHONPATH}
@@ -40,8 +40,8 @@ prepare_model()
   echo "### begin to generate mode for serving test ###"
   python3 generate_model.py &> generate_model_serving.log
   echo "### end to generate mode for serving test ###"
-  result=`ls -l | grep -E '*pb' | grep -v ".log" | wc -l`
-  if [ ${result} -ne 2 ]
+  result=`ls -l | grep -E '*mindir' | grep -v ".log" | wc -l`
+  if [ ${result} -ne 1 ]
   then
     cat generate_model_serving.log
     echo "### generate model for serving test failed ###" && exit 1
@@ -49,25 +49,28 @@ prepare_model()
   fi
   rm -rf model
   mkdir model
-  mv *.pb ${CURRPATH}/model
+  mv *.mindir ${CURRPATH}/model
   cp ${MINDSPORE_INSTALL_PATH}/ms_serving ./
 }
 
 start_service()
 {
+  echo "### start serving service ###"
   ${CURRPATH}/ms_serving --port=$1 --model_path=${MODEL_PATH} --model_name=$2 --device_id=$3 > $2_service.log 2>&1 &
   if [ $? -ne 0 ]
   then
     echo "$2 faile to start."
   fi
 
-  result=`grep -E 'MS Serving listening on 0.0.0.0:5500|MS Serving listening on 0.0.0.0:5501' $2_service.log | wc -l`
+  result=`grep -E -A5 -B5 'MS Serving grpc listening on 0.0.0.0:5500' $2_service.log |
+          grep -E 'MS Serving restful listening on 0.0.0.0:5501'|wc -l`
   count=0
   while [[ ${result} -ne 1 && ${count} -lt 150 ]]
   do
     sleep 1
     count=$(($count+1))
-    result=`grep -E 'MS Serving listening on 0.0.0.0:5500|MS Serving listening on 0.0.0.0:5501' $2_service.log | wc -l`
+    result=`grep -E -A5 -B5 'MS Serving grpc listening on 0.0.0.0:5500' $2_service.log |
+            grep -E 'MS Serving restful listening on 0.0.0.0:5501'|wc -l`
   done
 
   if [ ${count} -eq 150 ]
@@ -91,27 +94,19 @@ pytest_serving()
   then
     clean_pid
     cat ${test_client_name}_client.log
-    echo "client $1 faile to start."
+    echo "client $1 faile to start." && exit 1
   fi
   echo "### $1 client end ###"
 }
 
-test_add_model()
-{
-  start_service 5500 add.pb ${ENV_DEVICE_ID}
-  pytest_serving test_add
-  clean_pid
-}
-
 test_bert_model()
 {
-  start_service 5500 bert.pb ${ENV_DEVICE_ID}
+  start_service 5500 bert.mindir ${ENV_DEVICE_ID}
   pytest_serving test_bert
   clean_pid
 }
 
 echo "-----serving start-----"
-rm -rf ms_serving *.log *.pb *.dat ${CURRPATH}/model ${CURRPATH}/kernel_meta
+rm -rf ms_serving *.log *.mindir *.dat ${CURRPATH}/model ${CURRPATH}/kernel_meta
 prepare_model
-test_add_model
 test_bert_model

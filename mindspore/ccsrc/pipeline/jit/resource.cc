@@ -22,7 +22,6 @@
 #include "ir/dtype.h"
 #include "pipeline/jit/parse/data_converter.h"
 #include "frontend/operator/ops.h"
-#include "ir/graph_utils.h"
 #include "frontend/optimizer/ad/dfunctor.h"
 
 namespace mindspore {
@@ -37,6 +36,10 @@ BuiltInTypeMap &GetMethodMap() {
                                       {kMetaTypeNone,
                                        {
                                          {"__bool__", std::string("none_bool")}  // C.none_bool
+                                       }},
+                                      {kObjectTypeFunction,
+                                       {
+                                         {"__bool__", std::string("func_bool")}  // C.str_bool
                                        }},
                                       {kNumberTypeBool,
                                        {

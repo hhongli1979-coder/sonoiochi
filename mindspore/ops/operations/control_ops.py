@@ -26,23 +26,24 @@ class ControlDepend(Primitive):
     Adds control dependency relation between source and destination operation.
 
     In many cases, we need to control the execution order of operations. ControlDepend is designed for this.
-    ControlDepend will indicate the execution engine to run the operations in specific order. ControlDepend
-    tells the engine that the destination operations should depend on the source operation which means the source
-    operations should be executed before the destination.
+    ControlDepend will instruct the execution engine to run the operations in a specific order. ControlDepend
+    tells the engine that the destination operations must depend on the source operation which means the source
+    operations must be executed before the destination.
 
     Note:
         This operation does not work in `PYNATIVE_MODE`.
     Args:
-        depend_mode (int): Use 0 for normal depend, 1 for depend on operations that used the parameter. Default: 0.
+        depend_mode (int): Use 0 for a normal dependency relation. Use 1 to depends on operations which using Parameter
+        as its input. Default: 0.
 
     Inputs:
         - **src** (Any) - The source input. It can be a tuple of operations output or a single operation output. We do
           not concern about the input data, but concern about the operation that generates the input data.
-          If `depend_mode = 1` is specified and the source input is parameter, we will try to find the operations that
+          If `depend_mode` is 1 and the source input is Parameter, we will try to find the operations that
           used the parameter as input.
         - **dst** (Any) - The destination input. It can be a tuple of operations output or a single operation output.
           We do not concern about the input data, but concern about the operation that generates the input data.
-          If `depend_mode = 1` is specified and the source input is parameter, we will try to find the operations that
+          If `depend_mode` is 1 and the source input is Parameter, we will try to find the operations that
           used the parameter as input.
 
     Outputs:
@@ -69,8 +70,7 @@ class ControlDepend(Primitive):
     @prim_attr_register
     def __init__(self, depend_mode=0):
         """init"""
-        validator.check_int_range(
-            "depend_mode", depend_mode, 0, 1, Rel.INC_BOTH, self.name)
+        validator.check_int_range(depend_mode, 0, 1, Rel.INC_BOTH, "depend_mode", self.name)
 
     def __call__(self, src, dst):
         return src
@@ -80,12 +80,12 @@ class GeSwitch(PrimitiveWithInfer):
     """
     Adds control switch to data.
 
-    Switch data to flow into false or true branch depend on the condition. If the condition is true,
+    Switch data flows into false or true branch depending on the condition. If the condition is true,
     the true branch will be activated, or vise verse.
 
     Inputs:
         - **data** (Union[Tensor, Number]) - The data to be used for switch control.
-        - **pred** (Tensor) - It should be a scalar whose type is bool and shape is `()`, It is used as condition for
+        - **pred** (Tensor) - It must be a scalar whose type is bool and shape is `()`, It is used as condition for
           switch control.
     Outputs:
         tuple. Output is tuple(false_output, true_output). The Elements in the tuple has the same shape of input data.
@@ -126,7 +126,7 @@ class GeSwitch(PrimitiveWithInfer):
         raise NotImplementedError
 
     def infer_shape(self, data, pred):
-        validator.check_integer("pred rank", len(pred), 0, Rel.EQ, self.name)
+        validator.check_equal_int(len(pred), 0, "pred rank", self.name)
         return (data, data)
 
     def infer_dtype(self, data_type, pred_type):
@@ -141,10 +141,10 @@ class Merge(PrimitiveWithInfer):
     """
     Merges all input data to one.
 
-    One and only one of the inputs should be selected as the output
+    One and only one of the inputs must be selected as the output
 
     Inputs:
-        - **inputs** (Union(Tuple, List)) - The data to be merged. All tuple elements should have same data type.
+        - **inputs** (Union(Tuple, List)) - The data to be merged. All tuple elements must have the same data type.
 
     Outputs:
         tuple. Output is tuple(`data`, `output_index`). The `data` has the same shape of `inputs` element.

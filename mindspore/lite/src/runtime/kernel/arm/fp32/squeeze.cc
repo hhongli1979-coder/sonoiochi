@@ -16,7 +16,7 @@
 
 #include "src/runtime/kernel/arm/fp32/squeeze.h"
 #include <vector>
-#include "src/runtime/kernel/arm/nnacl/squeeze.h"
+#include "nnacl/squeeze.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
@@ -27,46 +27,50 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Squeeze;
 
 namespace mindspore::kernel {
-namespace {
-    constexpr int kSqueezeInputNum = 1;
-    constexpr int kSqueezeOutputNum = 1;
-}  // namespace
-
 int SqueezeCPUKernel::Init() { return RET_OK; }
 
 int SqueezeCPUKernel::ReSize() { return RET_OK; }
 
 int SqueezeCPUKernel::Run() {
-  auto input_ptr = reinterpret_cast<float *>(inputs_.front()->Data());
-  auto output_ptr = reinterpret_cast<float *>(outputs_.front()->Data());
-  size_t data_size = inputs_.front()->Size();
-  auto ret = DoSqueeze(input_ptr, output_ptr, data_size);
+  mindspore::lite::STATUS ret = RET_ERROR;
+  size_t data_size = in_tensors_.front()->Size();
+  if (in_tensors_.front()->data_type() == kNumberTypeInt32) {
+    auto input_ptr = reinterpret_cast<int32_t *>(in_tensors_.front()->MutableData());
+    auto output_ptr = reinterpret_cast<int32_t *>(out_tensors_.front()->MutableData());
+    ret = DoSqueezeInt32(input_ptr, output_ptr, data_size);
+  } else {
+    auto input_ptr = reinterpret_cast<float *>(in_tensors_.front()->MutableData());
+    auto output_ptr = reinterpret_cast<float *>(out_tensors_.front()->MutableData());
+    ret = DoSqueeze(input_ptr, output_ptr, data_size);
+  }
+
   if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Do squeeze failed.";
+    MS_LOG(ERROR) << "Do squeeze fail!ret: " << ret;
     return RET_ERROR;
   }
   return RET_OK;
 }
 
-kernel::LiteKernel *CpuSqueezeFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                                const std::vector<lite::tensor::Tensor *> &outputs,
-                                                OpParameter *opParameter, const lite::Context *ctx,
-                                                const kernel::KernelKey &desc) {
+kernel::LiteKernel *CpuSqueezeFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                                const std::vector<lite::Tensor *> &outputs, OpParameter *parameter,
+                                                const lite::InnerContext *ctx, const kernel::KernelKey &desc,
+                                                const mindspore::lite::PrimitiveC *primitive) {
   MS_ASSERT(desc.type == schema::PrimitiveType_Squeeze);
-  if (opParameter == nullptr) {
+  if (parameter == nullptr) {
     MS_LOG(ERROR) << "desc type is not Squeeze";
     return nullptr;
   }
-  auto *kernel = new (std::nothrow) SqueezeCPUKernel(opParameter, inputs, outputs);
+  auto *kernel = new (std::nothrow) SqueezeCPUKernel(parameter, inputs, outputs, ctx, primitive);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "New kernel fails.";
+    free(parameter);
     return nullptr;
   }
 
   auto ret = kernel->Init();
   if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
-                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
+    MS_LOG(ERROR) << "Init kernel failed, name: " << parameter->name_
+                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(parameter->type_));
     delete kernel;
     return nullptr;
   }
@@ -75,5 +79,5 @@ kernel::LiteKernel *CpuSqueezeFp32KernelCreator(const std::vector<lite::tensor::
 }
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Squeeze, CpuSqueezeFp32KernelCreator)
+REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_Squeeze, CpuSqueezeFp32KernelCreator)
 }  // namespace mindspore::kernel
-

@@ -15,73 +15,94 @@
  */
 
 #include "src/runtime/kernel/arm/fp32/batchnorm.h"
-#include <cmath>
-#include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "include/errorcode.h"
-#include "src/runtime/runtime_api.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_BatchNorm;
 
 namespace mindspore::kernel {
-int BatchnormCPUKernel::Init() { return RET_OK; }
-
-int BatchnormCPUKernel::ReSize() { return RET_OK; }
-
-int BatchnormCPUKernel::DoExecute(int tid) {
-  int count = MSMIN(thread_unit_, units_ - tid * thread_unit_);
-  if (count <= 0) {
+int BatchnormCPUKernel::Init() {
+  if (!InferShapeDone()) {
     return RET_OK;
   }
-  int offset = tid * thread_unit_ * channel_;
-  BatchNorm(in_addr_ + offset, mean_addr_, var_addr_, count, channel_, batchnorm_param_->epsilon_, out_addr_ + offset);
-  return RET_OK;
+  return ReSize();
 }
 
-int BatchNormRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
-  auto g_kernel = reinterpret_cast<BatchnormCPUKernel *>(cdata);
-  auto ret = g_kernel->DoExecute(task_id);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "BatchnormRun error task_id[" << task_id << "] error_code[" << ret << "]";
-    return ret;
+int BatchnormCPUKernel::ReSize() {
+  FreeMeanAndVariance();
+  FillParam();
+  return InitConstTensor();
+}
+
+void BatchnormCPUKernel::FreeMeanAndVariance() {
+  if (mean_ != nullptr) {
+    free(mean_);
+    mean_ = nullptr;
   }
+  if (variance_ != nullptr) {
+    free(variance_);
+    variance_ = nullptr;
+  }
+}
+
+void BatchnormCPUKernel::FillParam() {
+  auto input_shapes = in_tensors_[0]->shape();
+  auto n_dim = input_shapes.size();
+  auto param = reinterpret_cast<BatchNormParameter *>(op_parameter_);
+  param->channel_ = input_shapes[n_dim - 1];
+  param->unit_ = 1;
+  for (size_t i = 0; i < n_dim - 1; i++) {
+    param->unit_ *= input_shapes[i];
+  }
+}
+
+int BatchnormCPUKernel::InitConstTensor() {
+  mean_ = malloc(in_tensors_[1]->Size());
+  variance_ = malloc(in_tensors_[2]->Size());
+  if (mean_ == nullptr || variance_ == nullptr) {
+    MS_LOG(ERROR) << "Memory allocation failed";
+    FreeMeanAndVariance();
+    return RET_ERROR;
+  }
+  memcpy(mean_, in_tensors_[1]->MutableData(), in_tensors_[1]->Size());
+  memcpy(variance_, in_tensors_[2]->MutableData(), in_tensors_[2]->Size());
   return RET_OK;
 }
 
 int BatchnormCPUKernel::Run() {
-  in_addr_ = reinterpret_cast<float *>(inputs_.at(0)->Data());
-  mean_addr_ = reinterpret_cast<float *>(inputs_.at(1)->Data());
-  var_addr_ = reinterpret_cast<float *>(inputs_.at(2)->Data());
-  out_addr_ = reinterpret_cast<float *>(outputs_.at(0)->Data());
-  auto input_shapes = inputs_[0]->shape();
-  channel_ = input_shapes[3];
-  units_ = 1;
-  for (int i = 0; i < 3; i++) {
-    units_ *= input_shapes[i];
-  }
-  thread_count_ = MSMIN(thread_count_, units_);
-  thread_unit_ = UP_DIV(units_, thread_count_);
-  int ret = LiteBackendParallelLaunch(BatchNormRun, this, thread_count_);
+  auto ret = ParallelLaunch(this->context_->thread_pool_, BatchNormRun, this, op_parameter_->thread_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "BatchnormRun error error_code[" << ret << "]";
-    return ret;
   }
+  return ret;
+}
+
+int BatchnormCPUKernel::DoExecute(int task_id) {
+  auto param = reinterpret_cast<BatchNormParameter *>(op_parameter_);
+  BatchNormFp32(in_tensors_.at(0)->MutableData(), mean_, variance_, param, task_id, out_tensors_.at(0)->MutableData());
   return RET_OK;
 }
 
-kernel::LiteKernel *CpuBatchnormKernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                              const std::vector<lite::tensor::Tensor *> &outputs,
-                                              OpParameter *opParameter, const lite::Context *ctx,
-                                              const kernel::KernelKey &desc) {
+int BatchNormRun(void *cdata, int task_id) {
+  auto kernel = reinterpret_cast<BatchnormCPUKernel *>(cdata);
+  auto ret = kernel->DoExecute(task_id);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "BatchnormRun error task_id[" << task_id << "] error_code[" << ret << "]";
+  }
+  return ret;
+}
+
+kernel::LiteKernel *CpuBatchnormKernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                              const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
+                                              const lite::InnerContext *ctx, const kernel::KernelKey &desc,
+                                              const mindspore::lite::PrimitiveC *primitive) {
   MS_ASSERT(opParameter != nullptr);
-  MS_ASSERT(desc.type == schema::PrimitiveType_BatchNorm);
-  auto *kernel = new (std::nothrow) BatchnormCPUKernel(opParameter, inputs, outputs, ctx);
+  auto *kernel = new (std::nothrow) BatchnormCPUKernel(opParameter, inputs, outputs, ctx, primitive);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "new BatchNormCPUKernel fail!";
+    free(opParameter);
     return nullptr;
   }
   auto ret = kernel->Init();

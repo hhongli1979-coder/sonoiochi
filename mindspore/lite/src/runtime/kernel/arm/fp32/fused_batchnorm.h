@@ -18,28 +18,31 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_FUSED_BATCHNORM_H_
 
 #include <vector>
-#include "src/lite_kernel.h"
-#include "src/runtime/kernel/arm/nnacl/fused_batchnorm.h"
+#include "src/runtime/kernel/arm/fp32/batchnorm.h"
 
 namespace mindspore::kernel {
-class FusedBatchnormCPUKernel : public LiteKernel {
+class FusedBatchnormCPUKernel : public BatchnormCPUKernel {
  public:
-  FusedBatchnormCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                                   const std::vector<lite::tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs) {
-    fused_batchnorm_param_ = reinterpret_cast<FusedBatchNormParameter *>(parameter);
-  }
-  ~FusedBatchnormCPUKernel() override { delete fused_batchnorm_param_; }
+  FusedBatchnormCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                          const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx,
+                          const mindspore::lite::PrimitiveC *primitive)
+      : BatchnormCPUKernel(parameter, inputs, outputs, ctx, primitive) {}
+  ~FusedBatchnormCPUKernel() { FreeScaleAndOffset(); }
 
-  int Init() override;
+  void eval() override;
   int ReSize() override;
   int Run() override;
+  int InitConstTensor() override;
+  int DoExecute(int task_id) override;
 
- private:
-  int *input_shape_{};
-  FusedBatchNormParameter *fused_batchnorm_param_;
+ protected:
+  void FreeScaleAndOffset();
+  void *scale_ = nullptr;
+  void *offset_ = nullptr;
+  void *save_mean_ = nullptr;
+  void *save_variance_ = nullptr;
+  bool trained_ = false;
 };
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_FUSED_BATCHNORM_H_
-

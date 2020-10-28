@@ -50,12 +50,15 @@ class OptimizeIRPassLib {
   SubstitutionPtr check_bprop_eliminate_;
   SubstitutionPtr reset_defer_inline_;
   SubstitutionPtr depend_value_elim_;
+  SubstitutionPtr all_reduce_const_elim_;
 
   // Env Item Eliminate
   SubstitutionPtr env_get_item_eliminate_;
   SubstitutionPtr new_env_get_item_;
   SubstitutionPtr incorporate_env_getitem_;
+  SubstitutionPtr incorporate_env_getitem_bypass_recursive_;
   SubstitutionPtr incorporate_env_getitem_switch_;
+  SubstitutionPtr incorporate_env_getitem_switch_layer_;
 
   // Ref eliminate
   SubstitutionPtr make_ref_eliminate_;
@@ -74,12 +77,16 @@ class OptimizeIRPassLib {
   SubstitutionPtr merge_addn_;
   SubstitutionPtr addn_zero_filter_;
 
+  // AccumulateNV2
+  SubstitutionPtr accumulaten_eliminater_;
+
   // Gradient irpasses
   SubstitutionPtr expand_jprim_;
   SubstitutionPtr minmaximum_grad_;
 
   // inline
   SubstitutionPtr inline_;
+  SubstitutionPtr inline_without_move_;
   SubstitutionPtr replace_applicator_;
   SubstitutionPtr specialize_transform_;
 
@@ -99,6 +106,9 @@ class OptimizeIRPassLib {
   SubstitutionPtr unused_parameter_eliminate_;
   SubstitutionPtr unused_output_eliminate_;
 
+  // tuple parameter graph transform
+  SubstitutionPtr call_graph_tuple_transform_;
+
   // AddN eliminate
   SubstitutionPtr addn_eliminate_;
 
@@ -113,6 +123,12 @@ class OptimizeIRPassLib {
 
   // Value_Based Eliminate
   SubstitutionPtr value_based_eliminate_;
+
+  // SwitchLayer defer inline
+  SubstitutionPtr switch_layer_defer_inline_;
+
+  // Pynative Eliminate
+  SubstitutionPtr pynative_eliminate_;
 };
 
 // the collection of irpass for resolve action
@@ -192,6 +208,16 @@ inline bool IsCNodeDup(const AnfNodePtr &node) {
 
   auto inp0 = node->cast<CNodePtr>()->input(0);
   return (inp0 != nullptr) && inp0->isa<CNode>();
+}
+
+// check if the cnode is a switch cnode
+inline bool IsCNodeSwitch(const AnfNodePtr &node) {
+  if (node != nullptr) {
+    if (node->isa<CNode>()) {
+      return IsPrimitiveCNode(node, prim::kPrimSwitch);
+    }
+  }
+  return false;
 }
 }  // namespace irpass
 }  // namespace opt

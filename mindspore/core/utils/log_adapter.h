@@ -25,12 +25,10 @@
 #include <functional>
 #include "utils/overload.h"
 #include "./securec.h"
-#ifndef USE_ANDROID_LOG
 #ifdef USE_GLOG
 #include "glog/logging.h"
 #else
 #include "toolchain/slog.h"
-#endif
 #endif
 // NOTICE: when relative path of 'log_adapter.h' changed, macro 'LOG_HDR_FILE_REL_PATH' must be changed
 #define LOG_HDR_FILE_REL_PATH "mindspore/core/utils/log_adapter.h"
@@ -60,6 +58,7 @@ enum ExceptionType {
   IndexError,
   ValueError,
   TypeError,
+  KeyError,
   AttributeError,
 };
 
@@ -103,7 +102,7 @@ enum MsLogLevel : int { DEBUG = 0, INFO, WARNING, ERROR, EXCEPTION };
 
 enum SubModuleId : int {
   SM_UNKNOWN = 0,  // unknown submodule
-  SM_BASE,         // base
+  SM_CORE,         // core
   SM_ANALYZER,     // static analyzer
   SM_COMMON,       // common
   SM_DEBUG,        // debug
@@ -123,7 +122,9 @@ enum SubModuleId : int {
   SM_SESSION,      // session
   SM_UTILS,        // utils
   SM_VM,           // VM
-  SM_ABSTRACT,     // abstract
+  SM_PROFILER,     // profiler
+  SM_PS,           // Parameter Server
+  SM_LITE,         // LITE
   NUM_SUBMODUES    // number of submodules
 };
 

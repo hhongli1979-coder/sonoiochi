@@ -14,47 +14,39 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_OPENCL_MATMUL_H_
-#define MINDSPORE_LITE_SRC_BACKEND_OPENCL_MATMUL_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_OPENCL_KERNEL_MATMUL_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_OPENCL_KERNEL_MATMUL_H_
 
 #include <vector>
 
-
 #include "src/runtime/kernel/opencl/opencl_kernel.h"
-#include "src/runtime/kernel/arm/nnacl/conv_parameter.h"
-#include "src/runtime/opencl/opencl_runtime.h"
-
-#ifdef ENABLE_FP16
-using FLOAT_T = float16_t;
-#else
-using FLOAT_T = float;
-#endif
+#include "nnacl/matmul_parameter.h"
 
 namespace mindspore::kernel {
 
-class MatMulOpenCLKernel : public LiteKernel {
+class MatMulOpenCLKernel : public OpenCLKernel {
  public:
-  explicit MatMulOpenCLKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                              const std::vector<lite::tensor::Tensor *> &outputs, bool hasBias)
-      : LiteKernel(parameter, inputs, outputs) {
-    hasBias_ = hasBias;
-  }
-  ~MatMulOpenCLKernel() override{};
+  MatMulOpenCLKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                     const std::vector<lite::Tensor *> &outputs)
+      : OpenCLKernel(parameter, inputs, outputs) {}
+  ~MatMulOpenCLKernel() override = default;
 
   int Init() override;
-  int ReSize() override;
   int Run() override;
-  void PadWeight();
 
  private:
+  void PadWeight();
+
   cl::Kernel kernel_;
-  FLOAT_T *padWeight_;
-  FLOAT_T *bias_;
-  bool hasBias_ = false;
-  cl_int2 sizeCI;
-  cl_int2 sizeCO;
+  void *padWeight_{nullptr};
+  bool enable_fp16_{false};
+  bool transposeA{false};
+  bool transposeB{true};
+  int dims{};
+  static constexpr int MAX_DIMS{4};  // max supported matmul dims
+  std::vector<int> inShape{std::vector<int>(MAX_DIMS, 1)};
+  std::vector<int> outShape{std::vector<int>(MAX_DIMS, 1)};
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_OPENCL_MATMUL_H_
-
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_OPENCL_KERNEL_MATMUL_H_

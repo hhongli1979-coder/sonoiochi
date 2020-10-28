@@ -92,6 +92,18 @@ class RepeatPass : public NodePass {
   /// \return Status The error code return
   Status RunOnNode(std::shared_ptr<CacheLookupOp> node, bool *modified) override;
 
+  /// \brief Set the epoch count for DeviceQueue
+  /// \param[in] node The node being visited
+  /// \param[inout] modified Indicator if the node was changed at all
+  /// \return Status The error code return
+  Status RunOnNode(std::shared_ptr<DeviceQueueOp> node, bool *modified) override;
+
+  /// \brief Special case for GeneratorOp
+  /// \param[in] node The node being visited
+  /// \param[inout] modified Indicator if the node was changed at all
+  /// \return Status The error code return
+  Status RunOnNode(std::shared_ptr<GeneratorOp> node, bool *modified) override;
+
   /// \brief All operators have a flag that might be set related to the repeat and any leaf nodes need to be set up
   ///     for use with a controlling repeat above it.
   /// \param[in] node The node being visited
@@ -109,6 +121,10 @@ class RepeatPass : public NodePass {
   /// \return shared_ptr to the popped operator
   std::shared_ptr<DatasetOp> PopFromEOEOpStack();
 
+  bool is_repeated_;                                     // T/F if we are processing under a repeat
+  int32_t nested_repeats_;                               // A counter for nested repeats
+  std::stack<std::unique_ptr<op_stack>> eoe_op_stacks_;  // A save area for leaf/eoe ops (with nesting)
+
   /// \brief Adds an operator to the cached operator stack save area
   /// \param op - The dataset op to work add to cached stack
   /// \return Status - The error code return
@@ -118,15 +134,12 @@ class RepeatPass : public NodePass {
   /// \return shared_ptr to the popped operator
   std::shared_ptr<DatasetOp> PopFromCachedOpStack();
 
-  bool is_repeated_;                                     // T/F if we are processing under a repeat
-  bool is_merge_;                                        // T/F if we are processing under a cache merge op
-  bool is_cached_;                                       // T/F is we are processing under a cache op
-  int32_t nested_repeats_;                               // A counter for nested repeats
-  int32_t num_repeats_;                                  // A multiplier to the total number of repeats
-  int32_t num_epochs_;                                   // To save the total number of epochs
-  std::stack<std::unique_ptr<op_stack>> eoe_op_stacks_;  // A save area for leaf/eoe ops (with nesting)
-  op_stack cached_op_stacks_;                            // A save area for ops under a cache op
-  std::shared_ptr<DatasetOp> cache_lookup_;              // A save area for a cache lookup op
+  bool is_merge_;                            // T/F if we are processing under a cache merge op
+  bool is_cached_;                           // T/F is we are processing under a cache op
+  int32_t num_repeats_;                      // A multiplier to the total number of repeats
+  int32_t num_epochs_;                       // To save the total number of epochs
+  op_stack cached_op_stacks_;                // A save area for ops under a cache op
+  std::shared_ptr<DatasetOp> cache_lookup_;  // A save area for a cache lookup op
 };
 }  // namespace dataset
 }  // namespace mindspore

@@ -18,7 +18,7 @@
 #include <unordered_map>
 #include <memory>
 #include "tools/converter/legacy_optimizer/fusion/quant_cast_fusion_pass.h"
-#include "utils/log_adapter.h"
+#include "src/common/log_adapter.h"
 #include "securec/include/securec.h"
 #include "tools/common/graph_util.h"
 #include "include/errorcode.h"
@@ -35,8 +35,8 @@ STATUS QuantCastFusionPass::DoFusion(MetaGraphT *graph, const std::string &patte
                                      std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) {
   MS_ASSERT(graph != nullptr);
   if (matchedPath.size() != kQuantCastMatchPathLen2 && matchedPath.size() != kQuantCastMatchPathLen3) {
-    MS_LOG(ERROR) << "QuantDtypeCastFusion should have " << kQuantCastMatchPathLen2 << " or " <<
-     kQuantCastMatchPathLen3 << " NodeIndex in matchedPair";
+    MS_LOG(ERROR) << "QuantDtypeCastFusion should have " << kQuantCastMatchPathLen2 << " or " << kQuantCastMatchPathLen3
+                  << " NodeIndex in matchedPair";
     return RET_PARAM_INVALID;
   }
 
@@ -49,7 +49,6 @@ STATUS QuantCastFusionPass::DoFusion(MetaGraphT *graph, const std::string &patte
   auto dstNode = graph->nodes.at(dstPath->nodeIdx).get();
   MS_ASSERT(dstNode != nullptr);
 
-  // todo check
   if (srcNode->inputIndex.empty() && srcNode->outputIndex.empty()) {
     MS_LOG(DEBUG) << "srcNode " << srcNode->name.c_str() << " has been removed";
     return RET_NO_CHANGE;
@@ -135,5 +134,3 @@ STATUS QuantCastFusionPass::DefinePattern() {
 }
 }  // namespace lite
 }  // namespace mindspore
-
-

@@ -20,6 +20,7 @@ then
 exit 1
 fi
 
+
 get_real_path(){
   if [ "${1:0:1}" == "/" ]; then
     echo "$1"
@@ -44,9 +45,6 @@ then
 exit 1
 fi 
 
-BASE_PATH=$(cd "`dirname $0`" || exit; pwd)
-cd $BASE_PATH/../ || exit
-
 ulimit -u unlimited
 export DEVICE_NUM=1
 export DEVICE_ID=0
@@ -58,10 +56,11 @@ then
     rm -rf ./eval
 fi
 mkdir ./eval
-cp *.py ./eval
-cp -r ./src ./eval
+cp ../*.py ./eval
+cp *.sh ./eval
+cp -r ../src ./eval
 cd ./eval || exit
 env > env.log
-echo "start infering for device $DEVICE_ID"
-python eval.py --do_eval=True --dataset_path=$PATH1 --checkpoint_path=$PATH2 &> log &
+echo "start evaluation for device $DEVICE_ID"
+python eval.py --dataset_path=$PATH1 --checkpoint_path=$PATH2 &> log &
 cd ..

@@ -16,9 +16,9 @@
 import os
 
 from mindspore import context
-from mindspore._checkparam import check_bool, check_int
-from mindspore.parallel._utils import _get_device_num, _need_to_full
-from mindspore.train._utils import _exec_datagraph, _get_types_and_shapes, _to_full_shapes
+from mindspore._checkparam import Validator
+from mindspore.parallel._utils import _get_device_num, _need_to_full, _to_full_shapes
+from mindspore.train._utils import _exec_datagraph, _get_types_and_shapes
 
 
 def _send_data(dataset, epoch_num):
@@ -58,8 +58,8 @@ class DatasetHelper:
     """
 
     def __init__(self, dataset, dataset_sink_mode=True, sink_size=-1, epoch_num=1, iter_first_order=0):
-        check_bool(dataset_sink_mode)
-        check_int(sink_size)
+        dataset_sink_mode = Validator.check_bool(dataset_sink_mode)
+        Validator.check_is_int(sink_size)
         if sink_size < -1 or sink_size == 0:
             raise ValueError("The sink_size must be -1 or positive, but got sink_size {}.".format(sink_size))
 
@@ -111,7 +111,6 @@ class _DatasetIter:
             if hasattr(dataset, '__loop_size__'):
                 self.sink_size = dataset.__loop_size__
             dataset.__TRANSFER_DATASET__ = _exec_datagraph(dataset, self.sink_size)
-            dataset.__ME_INITED__ = dataset.__TRANSFER_DATASET__.queue_name
 
             if not hasattr(dataset, '__no_send__'):
                 _send_data(dataset, epoch_num)
@@ -156,7 +155,7 @@ class _DatasetIter:
 
 
 class _DatasetIterMSLoopSink(_DatasetIter):
-    """Iter for context (device_target=Ascend)"""
+    """Iter for context, the device_target is Ascend."""
 
     def __init__(self, dataset, sink_size, epoch_num, iter_first_order):
         super().__init__(dataset, sink_size, epoch_num)

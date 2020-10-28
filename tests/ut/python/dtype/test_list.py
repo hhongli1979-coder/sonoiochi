@@ -30,6 +30,9 @@ from tests.mindspore_test_framework.pipeline.forward.compile_forward \
 
 context.set_context(mode=context.GRAPH_MODE)
 
+grad_all = C.GradOperation(get_all=True)
+
+
 def test_list_equal():
     class Net(nn.Cell):
         def __init__(self, z: list):
@@ -156,8 +159,10 @@ def test_class_member_not_defined():
 
     z = [[1, 2], 3]
     net = Net(z)
+    x = Tensor(np.ones([6, 8, 10], np.int32))
+    y = Tensor(np.zeros([3, 4, 5], np.int32))
     with pytest.raises(TypeError) as ex:
-        net()
+        net(x, y)
     assert "'self.x' was not defined in the class '__init__' function." in str(ex.value)
 
 
@@ -181,7 +186,7 @@ def test_change_list_element():
 
 
 class ListOperate(nn.Cell):
-    def __init__(self,):
+    def __init__(self):
         super(ListOperate, self).__init__()
 
     def construct(self, t, l):
@@ -201,7 +206,7 @@ class ListOperate(nn.Cell):
 
 
 class InListNet(nn.Cell):
-    def __init__(self,):
+    def __init__(self):
         super(InListNet, self).__init__()
         self.list_ = [1, 2, 3, 4, 5, "ok"]
 
@@ -252,6 +257,34 @@ class AxisListDefaultNet(nn.Cell):
         return self.reduce_sum(x)
 
 
+class TensorInList(nn.Cell):
+    def __init__(self):
+        super(TensorInList, self).__init__()
+        self.t1 = Tensor(1, mstype.float32)
+        self.t2 = Tensor(2, mstype.float32)
+
+    def construct(self, x):
+        ret = x
+        list_ = [1, [2, 3], "str", self.t1, self.t2, x]
+        if x in list_:
+            ret = x + x
+        return ret
+
+
+class TensorNotInList(nn.Cell):
+    def __init__(self):
+        super(TensorNotInList, self).__init__()
+        self.t1 = Tensor(1, mstype.float32)
+        self.t2 = Tensor(2, mstype.float32)
+
+    def construct(self, x):
+        ret = x
+        list_ = [self.t2, x]
+        if self.t1 not in list_:
+            ret = x + x
+        return ret
+
+
 test_case_ops = [
     ('ListOperate', {
         'block': ListOperate(),
@@ -268,6 +301,12 @@ test_case_ops = [
         'desc_inputs': [Tensor(np.ones([6, 8, 10], np.int32))]}),
     ('InList', {
         'block': InListNet(),
+        'desc_inputs': [Tensor(np.ones([6, 8, 10], np.int32))]}),
+    ('TensorInList', {
+        'block': TensorInList(),
+        'desc_inputs': [Tensor(np.ones([6, 8, 10], np.int32))]}),
+    ('TensorNotInList', {
+        'block': TensorNotInList(),
         'desc_inputs': [Tensor(np.ones([6, 8, 10], np.int32))]}),
 ]
 
@@ -300,7 +339,7 @@ def test_grad_make_list():
             self.net = net
 
         def construct(self, *inputs):
-            return C.grad_all(self.net)(*inputs)
+            return grad_all(self.net)(*inputs)
 
     while_net = MyWhileNet()
     net = GradNet(while_net)

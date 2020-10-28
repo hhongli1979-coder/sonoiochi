@@ -18,7 +18,7 @@
 #include <vector>
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "src/runtime/kernel/arm/nnacl/fp32/space_to_depth.h"
+#include "nnacl/fp32/space_to_depth.h"
 #include "include/errorcode.h"
 #include "src/runtime/runtime_api.h"
 
@@ -32,18 +32,26 @@ using mindspore::schema::PrimitiveType_SpaceToDepth;
 namespace mindspore::kernel {
 
 int SpaceToDepthCPUKernel::Init() {
-  if (inputs_[0]->GetFormat() != schema::Format_NHWC) {
-    MS_LOG(ERROR) << "space_to_depth only support NHWC now!";
-    return RET_FORMAT_ERR;
-  }
-  SpaceToDepthParameter *param = reinterpret_cast<SpaceToDepthParameter *>(opParameter);
+  SpaceToDepthParameter *param = reinterpret_cast<SpaceToDepthParameter *>(op_parameter_);
   if (param->block_size_ <= 0) {
     MS_LOG(ERROR) << "Input block_size should > 0!";
     return RET_PARAM_INVALID;
   }
 
-  num_unit_ = static_cast<int>(inputs_[0]->shape().at(kNHWC_H));
-  thread_h_num_ = MSMIN(thread_num_, num_unit_);
+  if (!InferShapeDone()) {
+    return RET_OK;
+  }
+  return ReSize();
+}
+
+int SpaceToDepthCPUKernel::ReSize() {
+  if (in_tensors_[0]->GetFormat() != schema::Format::Format_NHWC) {
+    MS_LOG(ERROR) << "space_to_depth only support NHWC now!";
+    return RET_FORMAT_ERR;
+  }
+
+  num_unit_ = static_cast<int>(out_tensors_[0]->shape().at(kNHWC_H));
+  thread_h_num_ = MSMIN(op_parameter_->thread_num_, num_unit_);
   thread_h_stride_ = UP_DIV(num_unit_, thread_h_num_);
   return RET_OK;
 }
@@ -54,9 +62,9 @@ int SpaceToDepthCPUKernel::SpaceToDepth(int task_id) {
     return RET_OK;
   }
   int thread_offset = task_id * thread_h_stride_;
-  auto in_shape = inputs_[0]->shape();
-  auto out_shape = outputs_[0]->shape();
-  SpaceToDepthParameter *param = reinterpret_cast<SpaceToDepthParameter *>(opParameter);
+  auto in_shape = in_tensors_[0]->shape();
+  auto out_shape = out_tensors_[0]->shape();
+  SpaceToDepthParameter *param = reinterpret_cast<SpaceToDepthParameter *>(op_parameter_);
   auto ret = SpaceToDepthForNHWC(input_ptr_, output_ptr_, in_shape.data(), out_shape.data(), in_shape.size(),
                                  param->block_size_, thread_offset, thread_offset + num_unit_thread);
   if (ret != RET_OK) {
@@ -66,7 +74,7 @@ int SpaceToDepthCPUKernel::SpaceToDepth(int task_id) {
   return RET_OK;
 }
 
-int SpaceToDepthRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+int SpaceToDepthRun(void *cdata, int task_id) {
   auto g_kernel = reinterpret_cast<SpaceToDepthCPUKernel *>(cdata);
   auto ret = g_kernel->SpaceToDepth(task_id);
   if (ret != RET_OK) {
@@ -77,10 +85,10 @@ int SpaceToDepthRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
 }
 
 int SpaceToDepthCPUKernel::Run() {
-  input_ptr_ = reinterpret_cast<float *>(inputs_[0]->Data());
-  output_ptr_ = reinterpret_cast<float *>(outputs_[0]->Data());
-  if (inputs_[0]->GetFormat() == schema::Format_NHWC) {
-    int ret = LiteBackendParallelLaunch(SpaceToDepthRun, this, thread_h_num_);
+  input_ptr_ = reinterpret_cast<float *>(in_tensors_[0]->MutableData());
+  output_ptr_ = reinterpret_cast<float *>(out_tensors_[0]->MutableData());
+  if (in_tensors_[0]->GetFormat() == schema::Format::Format_NHWC) {
+    auto ret = ParallelLaunch(this->context_->thread_pool_, SpaceToDepthRun, this, thread_h_num_);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "SpaceToDepth error error_code[" << ret << "]";
       return ret;
@@ -90,18 +98,22 @@ int SpaceToDepthCPUKernel::Run() {
     MS_LOG(ERROR) << "Only support NHWC now!";
     return RET_ERROR;
   }
+  return RET_OK;
 }
-kernel::LiteKernel *CpuSpaceToDepthFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                                     const std::vector<lite::tensor::Tensor *> &outputs,
-                                                     OpParameter *opParameter, const lite::Context *ctx,
-                                                     const kernel::KernelKey &desc) {
+
+kernel::LiteKernel *CpuSpaceToDepthFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                                     const std::vector<lite::Tensor *> &outputs,
+                                                     OpParameter *opParameter, const lite::InnerContext *ctx,
+                                                     const kernel::KernelKey &desc,
+                                                     const mindspore::lite::PrimitiveC *primitive) {
   if (opParameter == nullptr) {
     MS_LOG(ERROR) << "Input opParameter is nullptr!";
     return nullptr;
   }
-  auto *kernel = new (std::nothrow) SpaceToDepthCPUKernel(opParameter, inputs, outputs, ctx);
+  auto *kernel = new (std::nothrow) SpaceToDepthCPUKernel(opParameter, inputs, outputs, ctx, primitive);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "new SpaceToDepthCPUKernel fail!";
+    free(opParameter);
     return nullptr;
   }
 

@@ -38,10 +38,10 @@ python ${PROJECT_DIR}/../run_ner.py  \
     --train_data_shuffle="true" \
     --eval_data_shuffle="false" \
     --vocab_file_path="" \
-    --label2id_file_path="" \
+    --label_file_path="" \
     --save_finetune_checkpoint_path="" \
     --load_pretrain_checkpoint_path="" \
     --load_finetune_checkpoint_path="" \
     --train_data_file_path="" \
     --eval_data_file_path="" \
-    --schema_file_path="" > log.txt 2>&1 &
+    --schema_file_path="" > ner_log.txt 2>&1 &

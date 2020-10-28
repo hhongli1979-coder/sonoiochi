@@ -25,7 +25,6 @@
 
 namespace mindspore {
 namespace inference {
-
 enum StatusCode { SUCCESS = 0, FAILED, INVALID_INPUTS };
 
 class Status {
@@ -33,6 +32,8 @@ class Status {
   Status() : status_code_(FAILED) {}
   Status(enum StatusCode status_code, const std::string &status_msg = "")
       : status_code_(status_code), status_msg_(status_msg) {}
+  ~Status() = default;
+
   bool IsSuccess() const { return status_code_ == SUCCESS; }
   enum StatusCode StatusCode() const { return status_code_; }
   std::string StatusMessage() const { return status_msg_; }
@@ -74,9 +75,12 @@ class MS_API InferSession {
                               const RequestBase & /*request*/, ReplyBase & /*reply*/) {
     return FAILED;
   }
+  virtual Status GetModelInputsInfo(uint32_t graph_id, std::vector<inference::InferTensor> *tensor_list) const {
+    Status status(SUCCESS);
+    return status;
+  }
   static std::shared_ptr<InferSession> CreateSession(const std::string &device, uint32_t device_id);
 };
-
 }  // namespace inference
 }  // namespace mindspore
 #endif  // MINDSPORE_INCLUDE_MS_SESSION_H

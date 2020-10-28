@@ -203,6 +203,11 @@ class RandomDataOp : public ParallelOp {
   // @return Name of the current Op
   std::string Name() const override { return "RandomDataOp"; }
 
+  /// \brief Base-class override for GetDatasetSize
+  /// \param[out] dataset_size the size of the dataset
+  /// \return Status of the function
+  Status GetDatasetSize(int64_t *dataset_size) override;
+
  private:
   /**
    * The entry point code for when workers are launched
@@ -213,9 +218,8 @@ class RandomDataOp : public ParallelOp {
 
   /**
    * Helper function to produce a default/random schema if one didn't exist
-   @return Status - The error code return
-  */
-  Status GenerateSchema();
+   */
+  void GenerateSchema();
 
   /**
    * Performs a synchronization between workers at the end of an epoch

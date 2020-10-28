@@ -22,12 +22,12 @@
 #include "schema/inner/model_generated.h"
 
 namespace mindspore {
-class TestTfliteParser : public Common {
+class TestTfliteParser : public CommonTest {
  public:
-  TestTfliteParser() {}
+  TestTfliteParser() = default;
   void TearDown() override;
   schema::MetaGraphT *LoadAndConvert(const std::string &model_path, const std::string &weight_path = "");
-  schema::MetaGraphT *meta_graph;
+  schema::MetaGraphT *meta_graph = nullptr;
 };
 
 }  // namespace mindspore

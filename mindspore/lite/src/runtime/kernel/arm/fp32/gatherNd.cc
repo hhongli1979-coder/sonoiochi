@@ -38,7 +38,18 @@ GatherNdCPUKernel::~GatherNdCPUKernel() {
 }
 
 int GatherNdCPUKernel::Init() {
-  auto indices_tensor = inputs_.at(1);
+  if (!InferShapeDone()) {
+    return RET_OK;
+  }
+  return ReSize();
+}
+
+int GatherNdCPUKernel::ReSize() {
+  if (in_offset_ != nullptr) {
+    free(in_offset_);
+    in_offset_ = nullptr;
+  }
+  auto indices_tensor = in_tensors_.at(1);
   auto indices_shape = indices_tensor->shape();
   int indices_rank = indices_shape.size();
   count_ = 1;
@@ -55,18 +66,11 @@ int GatherNdCPUKernel::Init() {
 
   thread_sz_count_ = MSMIN(thread_count_, count_);
   thread_sz_stride_ = UP_DIV(count_, thread_sz_count_);
-  int ret = ReSize();
-  return ret;
-}
 
-int GatherNdCPUKernel::ReSize() {
-  auto in_shape = inputs_.front()->shape();
+  auto in_shape = in_tensors_.front()->shape();
   int in_rank = in_shape.size();
-  auto indices_tensor = inputs_.at(1);
-  auto indices_shape = indices_tensor->shape();
-  int indices_rank = indices_shape.size();
   int idx_lastshape = indices_shape[indices_rank - 1];
-  auto indices_ptr = reinterpret_cast<int *>(indices_tensor->Data());
+  auto indices_ptr = reinterpret_cast<int *>(indices_tensor->MutableData());
   area_ = 1;
   for (int i = idx_lastshape; i < in_rank; ++i) {
     area_ *= in_shape[i];
@@ -101,7 +105,7 @@ int GatherNdCPUKernel::DoGatherNd(int task_id) {
   return RET_OK;
 }
 
-int GatherNdRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+int GatherNdRun(void *cdata, int task_id) {
   auto g_kernel = reinterpret_cast<GatherNdCPUKernel *>(cdata);
   auto ret = g_kernel->DoGatherNd(task_id);
   if (ret != RET_OK) {
@@ -112,9 +116,9 @@ int GatherNdRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
 }
 
 int GatherNdCPUKernel::Run() {
-  in_ptr_ = reinterpret_cast<float *>(inputs_.front()->Data());
-  out_ptr_ = reinterpret_cast<float *>(outputs_.front()->Data());
-  int ret = LiteBackendParallelLaunch(GatherNdRun, this, thread_sz_count_);
+  in_ptr_ = reinterpret_cast<float *>(in_tensors_.front()->MutableData());
+  out_ptr_ = reinterpret_cast<float *>(out_tensors_.front()->MutableData());
+  auto ret = ParallelLaunch(this->context_->thread_pool_, GatherNdRun, this, thread_sz_count_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "gatherNd error error_code[" << ret << "]";
     return ret;
@@ -122,15 +126,16 @@ int GatherNdCPUKernel::Run() {
   return RET_OK;
 }
 
-kernel::LiteKernel *CpuGatherNdFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                                 const std::vector<lite::tensor::Tensor *> &outputs,
-                                                 OpParameter *opParameter, const lite::Context *ctx,
-                                                 const kernel::KernelKey &desc) {
+kernel::LiteKernel *CpuGatherNdFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                                 const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
+                                                 const lite::InnerContext *ctx, const kernel::KernelKey &desc,
+                                                 const mindspore::lite::PrimitiveC *primitive) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_GatherNd);
 
-  auto *kernel = new (std::nothrow) GatherNdCPUKernel(opParameter, inputs, outputs, ctx);
+  auto *kernel = new (std::nothrow) GatherNdCPUKernel(opParameter, inputs, outputs, ctx, primitive);
   if (kernel == nullptr) {
+    free(opParameter);
     return nullptr;
   }
   auto ret = kernel->Init();
@@ -145,4 +150,3 @@ kernel::LiteKernel *CpuGatherNdFp32KernelCreator(const std::vector<lite::tensor:
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_GatherNd, CpuGatherNdFp32KernelCreator)
 }  // namespace mindspore::kernel
-

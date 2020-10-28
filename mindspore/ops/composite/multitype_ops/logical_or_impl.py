@@ -13,13 +13,13 @@
 # limitations under the License.
 # ============================================================================
 
-"""logical_or_impl"""
+"""Implementation for internal polymorphism `logical or` operations."""
 from mindspore.ops.composite import base
 from mindspore.ops import functional as F
 
 # logical_or is a metagraph object which will generate function according to input type
 # using ".register" decorator
-logical_or = base.MultitypeFuncGraph("logical_or")
+logical_or = base.MultitypeFuncGraph("logical_or", True)
 
 
 @logical_or.register("Number", "Number")

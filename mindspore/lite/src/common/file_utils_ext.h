@@ -18,11 +18,10 @@
 #define MINDSPORE_LITE_COMMON_FILE_UTILS_EXT_H_
 #include <string>
 
-
 namespace mindspore {
 namespace lite {
 int CompareRelativeOutput(float *output_data, std::string file_path);
-
-}
+float RelativeOutputError(float *output_data, std::string file_path);
+}  // namespace lite
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_COMMON_FILE_UTILS_EXT_H_

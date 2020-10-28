@@ -21,13 +21,13 @@
 #include "include/lite_session.h"
 #include "include/context.h"
 #include "include/errorcode.h"
-#include "utils/log_adapter.h"
+#include "src/common/log_adapter.h"
 #include "tools/converter/model_parser.h"
 #include "tools/converter/anf_transform.h"
-#include "src/common/anf_exporter/anf_exporter.h"
+#include "tools/anf_exporter/anf_exporter.h"
 
 namespace mindspore {
-class ConvScaleFusionTest : public mindspore::Common {
+class ConvScaleFusionTest : public mindspore::CommonTest {
  public:
   ConvScaleFusionTest() = default;
 };
@@ -48,7 +48,7 @@ CNodeTptr BuildConv2D(int with_bias_flag) {
   convNode->primitive = std::make_unique<schema::PrimitiveT>();
   convNode->primitive->value.type = schema::PrimitiveType_Conv2D;
   auto prim1 = new schema::Conv2DT;
-  prim1->padMode = schema::PadMode_SAME;
+  prim1->padMode = schema::PadMode_SAME_UPPER;
   prim1->format = schema::Format_NHWC;
   prim1->strideH = 1;
   prim1->strideW = 1;
@@ -74,7 +74,7 @@ CNodeTptr BuildDepthwiseConv2D(int with_bias_flag) {
   convNode->primitive = std::make_unique<schema::PrimitiveT>();
   convNode->primitive->value.type = schema::PrimitiveType_DepthwiseConv2D;
   auto prim1 = new schema::DepthwiseConv2DT;
-  prim1->padMode = schema::PadMode_SAME;
+  prim1->padMode = schema::PadMode_SAME_UPPER;
   prim1->format = schema::Format_NHWC;
   prim1->strideH = 1;
   prim1->strideW = 1;
@@ -203,6 +203,7 @@ TEST_F(ConvScaleFusionTest, TestConvScaleNode) {
   for (auto &cnode : new_meta_graph->nodes) {
     ASSERT_EQ(cnode->primitive->value.AsConv2D()->hasBias, true);
   }
+  delete anf_transform;
 }
 
 TEST_F(ConvScaleFusionTest, TestDeptiwiseConvScaleNode) {
@@ -217,5 +218,6 @@ TEST_F(ConvScaleFusionTest, TestDeptiwiseConvScaleNode) {
     ASSERT_EQ(cnode->primitive->value.AsDepthwiseConv2D()->hasBias, true);
     ASSERT_EQ(cnode->inputIndex.size(), 3);
   }
+  delete anf_transform;
 }
 }  // namespace mindspore

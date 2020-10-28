@@ -28,20 +28,19 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Fill;
 
 namespace mindspore::kernel {
-
-namespace {
-constexpr int kInputNum = 1;
-constexpr int kOutputNum = 1;
-}  // namespace
-
 int FillCPUKernel::Init() {
-  data_size_ = outputs_.front()->ElementsNum();
+  if (!InferShapeDone()) {
+    return RET_OK;
+  }
+  return ReSize();
+}
+
+int FillCPUKernel::ReSize() {
+  data_size_ = out_tensors_.front()->ElementsNum();
   thread_sz_count_ = MSMIN(thread_count_, data_size_);
   thread_sz_stride_ = UP_DIV(data_size_, thread_sz_count_);
   return RET_OK;
 }
-
-int FillCPUKernel::ReSize() { return RET_OK; }
 
 int FillCPUKernel::DoFill(int task_id) {
   int size = MSMIN(thread_sz_stride_, data_size_ - task_id * thread_sz_stride_);
@@ -57,7 +56,7 @@ int FillCPUKernel::DoFill(int task_id) {
   return RET_OK;
 }
 
-int FillRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+int FillRun(void *cdata, int task_id) {
   auto g_kernel = reinterpret_cast<FillCPUKernel *>(cdata);
   auto ret = g_kernel->DoFill(task_id);
   if (ret != RET_OK) {
@@ -68,12 +67,12 @@ int FillRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
 }
 
 int FillCPUKernel::Run() {
-  auto fillData = inputs_.at(inputs_.size() - 1);
-  auto output = outputs_.front();
-  auto fill_data = reinterpret_cast<float *>(fillData->Data());
+  auto fillData = in_tensors_.at(in_tensors_.size() - 1);
+  auto output = out_tensors_.front();
+  auto fill_data = reinterpret_cast<float *>(fillData->MutableData());
   src_data_ = fill_data[0];
-  out_ptr_ = reinterpret_cast<float *>(output->Data());
-  int ret = LiteBackendParallelLaunch(FillRun, this, thread_sz_count_);
+  out_ptr_ = reinterpret_cast<float *>(output->MutableData());
+  auto ret = ParallelLaunch(this->context_->thread_pool_, FillRun, this, thread_sz_count_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "FillRun error error_code[" << ret << "]";
     return ret;
@@ -81,19 +80,20 @@ int FillCPUKernel::Run() {
   return RET_OK;
 }
 
-kernel::LiteKernel *CpuFillFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                             const std::vector<lite::tensor::Tensor *> &outputs,
-                                             OpParameter *opParameter, const lite::Context *ctx,
-                                             const kernel::KernelKey &desc) {
+kernel::LiteKernel *CpuFillFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                             const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
+                                             const lite::InnerContext *ctx, const kernel::KernelKey &desc,
+                                             const mindspore::lite::PrimitiveC *primitive) {
   MS_ASSERT(opParameter != nullptr);
   if (opParameter == nullptr) {
     MS_LOG(ERROR) << "Create kernel failed, opParameter is nullptr, type: PrimitiveType_Fill. ";
     return nullptr;
   }
   MS_ASSERT(desc.type == schema::PrimitiveType_Fill);
-  auto *kernel = new (std::nothrow) FillCPUKernel(opParameter, inputs, outputs, ctx);
+  auto *kernel = new (std::nothrow) FillCPUKernel(opParameter, inputs, outputs, ctx, primitive);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "new FillCPUKernel fail!";
+    free(opParameter);
     return nullptr;
   }
   auto ret = kernel->Init();
@@ -108,4 +108,3 @@ kernel::LiteKernel *CpuFillFp32KernelCreator(const std::vector<lite::tensor::Ten
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Fill, CpuFillFp32KernelCreator)
 }  // namespace mindspore::kernel
-

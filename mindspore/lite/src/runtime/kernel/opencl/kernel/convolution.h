@@ -18,31 +18,72 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_OPENCL_KERNEL_CONVOLUTION_H_
 
 #include <vector>
-#include "src/ir/tensor.h"
+#include <string>
+#include "src/tensor.h"
 #include "src/runtime/kernel/opencl/opencl_kernel.h"
 #include "schema/model_generated.h"
-#include "src/runtime/opencl/opencl_runtime.h"
-#include "src/runtime/kernel/arm/nnacl/conv_parameter.h"
+#include "nnacl/conv_parameter.h"
+#include "schema/ops_generated.h"
 
 namespace mindspore::kernel {
 
-class ConvolutionOpenCLKernel : public LiteKernel {
+class ConvolutionOpenCLKernel : public OpenCLKernel {
  public:
-  explicit ConvolutionOpenCLKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                                   const std::vector<lite::tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs) {}
-  ~ConvolutionOpenCLKernel() override{};
+  ConvolutionOpenCLKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                          const std::vector<lite::Tensor *> &outputs)
+      : OpenCLKernel(parameter, inputs, outputs) {}
+  ~ConvolutionOpenCLKernel() override = default;
 
   int Init() override;
-  int ReSize() override;
   int Run() override;
-  int InitBuffer();
+  int InitBuffer() override;
 
  private:
-  schema::Format io_dataformat_ = schema::Format_NHWC4;
-  float *packed_weight_ = nullptr;
-  float *packed_bias_ = nullptr;
-  cl::Kernel kernel_;
+  int InitWeight();
+  int InitBias();
+  int GenerateWinogradWeight();
+  int SetGlobalLocalConv(std::vector<size_t> *global, std::vector<size_t> *local);
+
+  size_t sizeof_FLT() const { return use_fp16_ ? sizeof(float16_t) : sizeof(float); }
+
+  bool UseWinograd4x4To6x6() {
+    auto param = reinterpret_cast<ConvParameter *>(op_parameter_);
+    const bool attr_valid = param->kernel_h_ == 3 && param->kernel_w_ == 3 && param->stride_h_ == 1 &&
+                            param->stride_w_ == 1 && param->pad_u_ == 1 && param->pad_d_ == 1 && param->pad_l_ == 1 &&
+                            param->pad_r_ == 1 && param->dilation_h_ == 1 && param->dilation_w_ == 1 && IH_ == OH_ &&
+                            IW_ == OW_ && batch_size_ == 1;
+    const bool channel_good = CI_SLICES_ >= 8 && CO_SLICES_ >= 8;
+    const bool hw_good = TILES_X_ * TILES_Y_ >= 16;
+    return attr_valid && channel_good && hw_good;
+  }
+
+  bool use_fp16_{false};
+
+  int batch_size_{};
+  int CI_{};
+  int IH_{};
+  int IW_{};
+  int CO_{};
+  int OH_{};
+  int OW_{};
+  int CI_SLICES_{};
+  int CO_SLICES_{};
+  int KH_{};
+  int KW_{};
+  void *packed_weight_{nullptr};
+  void *packed_bias_{nullptr};
+  bool has_bias_{false};
+
+  bool use_winograd_{false};
+  int TILES_X_{};
+  int TILES_Y_{};
+  int TILES_XY_{};
+  void *winograd_mem0_{nullptr};
+  void *winograd_mem1_{nullptr};
+
+  cl::Kernel kernel_4x4to36_;
+  cl::Kernel kernel_conv_;
+  cl::Kernel kernel_36to4x4_;
 };
 }  // namespace mindspore::kernel
 

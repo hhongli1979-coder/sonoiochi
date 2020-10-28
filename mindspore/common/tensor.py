@@ -15,8 +15,9 @@
 """Tensor implementation."""
 import numpy as np
 
+from mindspore import log as logger
 from .._c_expression import Tensor as Tensor_
-from .._c_expression import MetaTensor
+from .._c_expression import MetaTensor as MetaTensor_
 from .._checkparam import check_type, check_typename
 from . import dtype as mstype
 from ._register_for_tensor import tensor_operator_registry
@@ -74,7 +75,7 @@ class Tensor(Tensor_):
         self._virtual_flag = False
 
     def __repr__(self):
-        return str(Tensor_.__str__(self))
+        return Tensor_.__repr__(self)
 
     def __add__(self, other):
         out = tensor_operator_registry.get('__add__')(self, other)
@@ -85,7 +86,9 @@ class Tensor(Tensor_):
             return False
         #  bool type is not supported for `Equal` operator in backend.
         if self.dtype == mstype.bool_ or (isinstance(other, Tensor) and other.dtype == mstype.bool_):
-            return Tensor(np.array(self.asnumpy() == other.asnumpy()))
+            if isinstance(other, Tensor):
+                return Tensor(np.array(self.asnumpy() == other.asnumpy()))
+            return Tensor(np.array(self.asnumpy() == other))
         return tensor_operator_registry.get('__eq__')(self, other)
 
     def __ne__(self, other):
@@ -210,12 +213,12 @@ class Tensor(Tensor_):
 
     @property
     def shape(self):
-        """The shape of tensor."""
+        """The shape of tensor is a tuple."""
         return self._shape
 
     @property
     def dtype(self):
-        """The dtype of tensor."""
+        """The dtype of tensor is a mindspore type."""
         return self._dtype
 
     @property
@@ -230,6 +233,11 @@ class Tensor(Tensor_):
             raise TypeError("virtual_flag must be bool.")
         self._virtual_flag = value
 
+    @staticmethod
+    def from_numpy(array):
+        """Convert numpy array to Tensor without copy data."""
+        return Tensor(Tensor_.from_numpy(array))
+
     def asnumpy(self):
         """Convert tensor to numpy array."""
         return Tensor_.asnumpy(self)
@@ -239,7 +247,8 @@ class Tensor(Tensor_):
         Check all array elements along a given axis evaluate to True.
 
         Args:
-            axis (Union[None, int, tuple(int)): Dimensions of reduction.
+            axis (Union[None, int, tuple(int)): Dimensions of reduction,
+                when axis is None or empty tuple, reduce all dimensions.
                 Default: (), reduce all dimensions.
             keep_dims (bool): Whether to keep the reduced dimensions.
                 Default : False, don't keep these reduced dimensions.
@@ -248,6 +257,8 @@ class Tensor(Tensor_):
             Tensor, has the same data type as x.
         """
 
+        if axis is None:
+            axis = ()
         return tensor_operator_registry.get('all')(keep_dims)(self, axis)
 
     def any(self, axis=(), keep_dims=False):
@@ -255,7 +266,8 @@ class Tensor(Tensor_):
         Check any array element along a given axis evaluate to True.
 
         Args:
-            axis (Union[None, int, tuple(int)): Dimensions of reduction.
+            axis (Union[None, int, tuple(int)): Dimensions of reduction,
+                when axis is None or empty tuple, reduce all dimensions.
                 Default: (), reduce all dimensions.
             keep_dims (bool): Whether to keep the reduced dimensions.
                 Default : False, don't keep these reduced dimensions.
@@ -264,6 +276,8 @@ class Tensor(Tensor_):
             Tensor, has the same data type as x.
         """
 
+        if axis is None:
+            axis = ()
         return tensor_operator_registry.get('any')(keep_dims)(self, axis)
 
 
@@ -280,7 +294,7 @@ class RowTensor:
     The dense tensor dense represented by an RowTensor slices has
     `dense[slices.indices[i], :, :, :, ...] = slices.values[i, :, :, :, ...]`.
 
-    RowTensor can only be used in the `Cell`'s contruct method.
+    RowTensor can only be used in the `Cell`'s construct method.
 
     It is not supported in pynative mode at the moment.
 
@@ -380,3 +394,84 @@ class SparseTensor:
     @property
     def dense_shape(self):
         return self.__dense_shape
+
+
+class MetaTensor(MetaTensor_):
+    """
+    The base class of the MetaTensor.
+    Initialization of tensor basic attributes and model weight values.
+
+    Returns:
+        Array, an array after being initialized.
+    """
+    def __init__(self, dtype, shape, init=None):
+        #check param
+        self.init = init
+        MetaTensor_.__init__(self, dtype, shape)
+
+    def to_tensor(self, slice_index=None, shape=None):
+        """
+        Get the tensor format data of this MetaTensor.
+
+        Args:
+            slice_index (int): Slice index of a parameter's slices.
+                It is used when initialize a slice of a parameter, it guarantees that devices
+                using the same slice can generate the same tensor.
+            shape (list[int]): Shape of the slice, it is used when initialize a slice of the parameter.
+        """
+        if self.init is None:
+            raise TypeError("to_dense must be set MetaTensor.init, init can't be None")
+
+        if shape is None:
+            shape = self.shape
+
+        try:
+            arr = np.ndarray(shape, dtype=mstype.dtype_to_nptype(self.dtype))
+        except ValueError:
+            msg = "Error shape={}".format(shape)
+            logger.error(msg)
+            raise ValueError(msg)
+        class seed_context:
+            '''set and restore seed'''
+            def __init__(self, init):
+                self.init = init
+                from .seed import get_seed
+                global_seed = get_seed()
+                self._np_seed = np.random.get_state()[1][0]
+                self.need_set_seed = ((slice_index is not None) and (global_seed is None))
+                self.seed = self.init.seed
+
+            def __enter__(self):
+                if self.need_set_seed:
+                    np.random.seed(slice_index)
+                    self.init.seed = slice_index
+
+            def __exit__(self, ptype, value, trace):
+                if self.need_set_seed:
+                    np.random.seed(self._np_seed)
+                    self.init.seed = self.seed
+
+        with seed_context(self.init):
+            self.init(arr)
+        return Tensor(arr, dtype=self.dtype)
+
+
+def _vm_compare(*args):
+    """Implement `vm_compare` for tensor."""
+    obj_str = args[-1]
+    if obj_str == "shape":
+        fn = getattr(args[0].asnumpy(), obj_str)
+        return fn
+    if len(args) == 2:
+        fn = getattr(args[0].asnumpy(), obj_str)
+        return Tensor(fn())
+    if isinstance(args[0], Tensor):
+        fn = getattr(args[0].asnumpy(), obj_str)
+        y = args[1].asnumpy() if isinstance(args[1], Tensor) else args[1]
+    else:
+        obj_str = "__r" + obj_str[2:]
+        fn = getattr(args[1].asnumpy(), obj_str)
+        y = args[0]
+    return Tensor(np.array(fn(y)))
+
+tensor_operator_registry.register('vm_compare', _vm_compare)

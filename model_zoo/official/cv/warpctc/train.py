@@ -15,27 +15,24 @@
 """Warpctc training"""
 import os
 import math as m
-import random
 import argparse
-import numpy as np
 import mindspore.nn as nn
 from mindspore import context
-from mindspore import dataset as de
-from mindspore.train.model import Model, ParallelMode
+from mindspore.common import set_seed
+from mindspore.train.model import Model
+from mindspore.context import ParallelMode
 from mindspore.nn.wrap import WithLossCell
 from mindspore.train.callback import TimeMonitor, LossMonitor, CheckpointConfig, ModelCheckpoint
 from mindspore.communication.management import init, get_group_size, get_rank
 
-from src.loss import CTCLoss, CTCLossV2
+from src.loss import CTCLoss
 from src.config import config as cf
 from src.dataset import create_dataset
 from src.warpctc import StackedRNN, StackedRNNForGPU
 from src.warpctc_for_train import TrainOneStepCellWithGradClip
 from src.lr_schedule import get_lr
 
-random.seed(1)
-np.random.seed(1)
-de.config.set_seed(1)
+set_seed(1)
 
 parser = argparse.ArgumentParser(description="Warpctc training")
 parser.add_argument("--run_distribute", action='store_true', help="Run distribute, default is false.")
@@ -45,7 +42,7 @@ parser.add_argument('--platform', type=str, default='Ascend', choices=['Ascend',
 parser.set_defaults(run_distribute=False)
 args_opt = parser.parse_args()
 
-context.set_context(mode=context.GRAPH_MODE, device_target=args_opt.platform, save_graphs=False)
+context.set_context(mode=context.GRAPH_MODE, device_target=args_opt.platform)
 if args_opt.platform == 'Ascend':
     device_id = int(os.getenv('DEVICE_ID'))
     context.set_context(device_id=device_id)
@@ -60,14 +57,14 @@ if __name__ == '__main__':
             device_num = int(os.environ.get("RANK_SIZE"))
             rank = int(os.environ.get("RANK_ID"))
         else:
-            init('nccl')
-            lr_scale = 0.5
+            init()
+            lr_scale = 1
             device_num = get_group_size()
             rank = get_rank()
         context.reset_auto_parallel_context()
         context.set_auto_parallel_context(device_num=device_num,
                                           parallel_mode=ParallelMode.DATA_PARALLEL,
-                                          mirror_mean=True)
+                                          gradients_mean=True)
     else:
         device_num = 1
         rank = 0
@@ -81,16 +78,14 @@ if __name__ == '__main__':
     # define lr
     lr_init = cf.learning_rate if not args_opt.run_distribute else cf.learning_rate * device_num * lr_scale
     lr = get_lr(cf.epoch_size, step_size, lr_init)
+    loss = CTCLoss(max_sequence_length=cf.captcha_width,
+                   max_label_length=max_captcha_digits,
+                   batch_size=cf.batch_size)
     if args_opt.platform == 'Ascend':
-        loss = CTCLoss(max_sequence_length=cf.captcha_width,
-                       max_label_length=max_captcha_digits,
-                       batch_size=cf.batch_size)
         net = StackedRNN(input_size=input_size, batch_size=cf.batch_size, hidden_size=cf.hidden_size)
-        opt = nn.SGD(params=net.trainable_params(), learning_rate=lr, momentum=cf.momentum)
     else:
-        loss = CTCLossV2(max_sequence_length=cf.captcha_width, batch_size=cf.batch_size)
         net = StackedRNNForGPU(input_size=input_size, batch_size=cf.batch_size, hidden_size=cf.hidden_size)
-        opt = nn.Momentum(params=net.trainable_params(), learning_rate=lr, momentum=cf.momentum)
+    opt = nn.SGD(params=net.trainable_params(), learning_rate=lr, momentum=cf.momentum)
 
     net = WithLossCell(net, loss)
     net = TrainOneStepCellWithGradClip(net, opt).set_train()
@@ -101,6 +96,7 @@ if __name__ == '__main__':
     if cf.save_checkpoint:
         config_ck = CheckpointConfig(save_checkpoint_steps=cf.save_checkpoint_steps,
                                      keep_checkpoint_max=cf.keep_checkpoint_max)
-        ckpt_cb = ModelCheckpoint(prefix="warpctc", directory=cf.save_checkpoint_path + str(rank), config=config_ck)
+        save_ckpt_path = os.path.join(cf.save_checkpoint_path, 'ckpt_' + str(rank) + '/')
+        ckpt_cb = ModelCheckpoint(prefix="warpctc", directory=save_ckpt_path, config=config_ck)
         callbacks.append(ckpt_cb)
     model.train(cf.epoch_size, dataset, callbacks=callbacks)

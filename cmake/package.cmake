@@ -11,18 +11,23 @@ set(CPACK_TEMPORARY_PACKAGE_FILE_NAME ${CMAKE_SOURCE_DIR}/build/package/mindspor
 set(CPACK_TEMPORARY_INSTALL_DIRECTORY ${CMAKE_SOURCE_DIR}/build/package/mindspore)
 if (ENABLE_GE)
     set(CPACK_MS_BACKEND "ge")
+    set(CPACK_MS_TARGET "ascend-cpu")
     set(CPACK_MS_PACKAGE_NAME "mindspore")
 elseif (ENABLE_GPU)
     set(CPACK_MS_BACKEND "ms")
+    set(CPACK_MS_TARGET "gpu-cpu")
     set(CPACK_MS_PACKAGE_NAME "mindspore-gpu")
 elseif (ENABLE_D)
     set(CPACK_MS_BACKEND "ms")
+    set(CPACK_MS_TARGET "ascend-cpu")
     set(CPACK_MS_PACKAGE_NAME "mindspore-ascend")
 elseif (ENABLE_CPU)
     set(CPACK_MS_BACKEND "ms")
+    set(CPACK_MS_TARGET "cpu")
     set(CPACK_MS_PACKAGE_NAME "mindspore")
 else ()
     set(CPACK_MS_BACKEND "debug")
+    set(CPACK_MS_TARGET "ascend-gpu-cpu")
     set(CPACK_MS_PACKAGE_NAME "mindspore")
 endif ()
 include(CPack)
@@ -31,6 +36,7 @@ include(CPack)
 set(INSTALL_LIB_DIR ${CMAKE_INSTALL_LIBDIR} CACHE PATH "Installation directory for libraries")
 set(INSTALL_PY_DIR ".")
 set(INSTALL_BASE_DIR ".")
+set(INSTALL_BIN_DIR "bin")
 
 if (CMAKE_SYSTEM_NAME MATCHES "Windows")
     set(INSTALL_LIB_DIR ".")
@@ -67,13 +73,30 @@ if (USE_GLOG)
     )
 endif ()
 
+file(GLOB_RECURSE LIBEVENT_LIB_LIST
+        ${libevent_LIBPATH}/libevent*
+        ${libevent_LIBPATH}/libevent_pthreads*
+        )
+
+install(
+        FILES ${LIBEVENT_LIB_LIST}
+        DESTINATION ${INSTALL_LIB_DIR}
+        COMPONENT mindspore
+)
 if (ENABLE_MINDDATA)
     install(
         TARGETS _c_dataengine _c_mindrecord
         DESTINATION ${INSTALL_BASE_DIR}
         COMPONENT mindspore
     )
-
+    if (CMAKE_SYSTEM_NAME MATCHES "Linux")
+        install(
+            TARGETS cache_admin cache_server
+            OPTIONAL
+            DESTINATION ${INSTALL_BIN_DIR}
+            COMPONENT mindspore
+        )
+    endif()
     file(GLOB_RECURSE OPENCV_LIB_LIST
             ${opencv_LIBPATH}/libopencv_core*
             ${opencv_LIBPATH}/libopencv_imgcodecs*
@@ -146,15 +169,6 @@ if (ENABLE_MPI)
             COMPONENT mindspore
         )
     endif ()
-    file(GLOB_RECURSE MPI_LIB_LIST
-        ${ompi_LIBPATH}/libmpi${CMAKE_SHARED_LIBRARY_SUFFIX}*
-        ${ompi_LIBPATH}/libopen*${CMAKE_SHARED_LIBRARY_SUFFIX}*
-    )
-    install(
-        FILES ${MPI_LIB_LIST}
-        DESTINATION ${INSTALL_LIB_DIR}
-        COMPONENT mindspore
-    )
 endif ()
 
 if (ENABLE_GPU)
@@ -172,6 +186,13 @@ if (ENABLE_GPU)
     )
 endif ()
 
+if (ENABLE_SERVING OR ENABLE_TESTCASES)
+    file(GLOB_RECURSE LIBEVENT_LIB_LIST
+            ${libevent_LIBPATH}/libevent*
+            ${libevent_LIBPATH}/libevent_pthreads*
+    )
+endif ()
+
 if (NOT ENABLE_GE)
     if (ENABLE_D)
         if (DEFINED ENV{ASCEND_CUSTOM_PATH})
@@ -180,16 +201,18 @@ if (NOT ENABLE_GE)
             set(ASCEND_PATH /usr/local/Ascend)
         endif ()
         set(ASCEND_DRIVER_PATH ${ASCEND_PATH}/driver/lib64/common)
-        set(ASCEND_FWK_PATH ${ASCEND_PATH}/fwkacllib/lib64)
 
         install(
             FILES
                 ${CMAKE_BINARY_DIR}/graphengine/src/common/graph/libgraph.so
                 ${CMAKE_BINARY_DIR}/graphengine/src/ge/common/libge_common.so
                 ${CMAKE_BINARY_DIR}/graphengine/src/ge/ge_runtime/libge_runtime.so
-                ${ASCEND_DRIVER_PATH}/libslog.so
-                ${ASCEND_DRIVER_PATH}/libc_sec.so
-                ${ASCEND_FWK_PATH}/liberror_manager.so
+                ${CMAKE_SOURCE_DIR}/build/graphengine/libc_sec.so
+            DESTINATION ${INSTALL_LIB_DIR}
+            COMPONENT mindspore
+        )
+        install(
+            TARGETS ms_profile
             DESTINATION ${INSTALL_LIB_DIR}
             COMPONENT mindspore
         )
@@ -197,9 +220,8 @@ if (NOT ENABLE_GE)
         install(
             FILES
                 ${CMAKE_BINARY_DIR}/graphengine/src/common/graph/libgraph.so
-                ${CMAKE_SOURCE_DIR}/graphengine/third_party/prebuild/${CMAKE_HOST_SYSTEM_PROCESSOR}/libslog.so
-                ${CMAKE_SOURCE_DIR}/graphengine/third_party/prebuild/${CMAKE_HOST_SYSTEM_PROCESSOR}/liberror_manager.so
                 ${CMAKE_SOURCE_DIR}/build/graphengine/libc_sec.so
+                ${LIBEVENT_LIB_LIST}
             DESTINATION ${INSTALL_LIB_DIR}
             COMPONENT mindspore
         )
@@ -241,6 +263,8 @@ install(
         ${CMAKE_SOURCE_DIR}/mindspore/ops
         ${CMAKE_SOURCE_DIR}/mindspore/communication
         ${CMAKE_SOURCE_DIR}/mindspore/profiler
+        ${CMAKE_SOURCE_DIR}/mindspore/explainer
+        ${CMAKE_SOURCE_DIR}/mindspore/compression
     DESTINATION ${INSTALL_PY_DIR}
     COMPONENT mindspore
 )
@@ -281,5 +305,11 @@ if (ENABLE_SERVING)
         TARGETS inference
         DESTINATION ${INSTALL_LIB_DIR}
         COMPONENT mindspore
+    )
+
+    install(
+            FILES ${LIBEVENT_LIB_LIST}
+            DESTINATION ${INSTALL_LIB_DIR}
+            COMPONENT mindspore
     )
 endif ()

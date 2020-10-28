@@ -15,6 +15,7 @@
  */
 
 #include "tools/common/flag_parser.h"
+#include "src/common/log_adapter.h"
 
 namespace mindspore {
 namespace lite {
@@ -37,13 +38,13 @@ Option<std::string> FlagParser::ParseFlags(int argc, const char *const *argv, bo
     }
 
     if (flagItem.find("--") == std::string::npos) {
-      continue;
+      return Option<std::string>("Failed: flag " + flagItem + " is not valid.");
     }
 
     std::string key;
     Option<std::string> value = Option<std::string>(None());
 
-    size_t pos = flagItem.find_first_of("=");
+    size_t pos = flagItem.find_first_of('=');
     if (pos == std::string::npos && flagItem.find("--no-") != std::string::npos) {
       key = flagItem.substr(FLAG_PREFIX_LEN);
     } else if (pos == std::string::npos) {
@@ -134,7 +135,7 @@ Option<std::string> FlagParser::InnerParseFlags(std::multimap<std::string, Optio
 
 void Replaceall(std::string *str, const std::string &oldValue, const std::string &newValue) {
   if (str == nullptr) {
-    // MS_LOG(ERROR)("Input str is nullptr");
+    MS_LOG(ERROR) << "Input str is nullptr";
     return;
   }
   while (true) {
@@ -160,7 +161,7 @@ std::string FlagParser::Usage(const Option<std::string> &usgMsg) const {
     std::string flagName = flag->second.flagName;
     std::string helpInfo = flag->second.helpInfo;
     // parameter line
-    std::string thisLine = flag->second.isBoolean ? " --[no-]" + flagName : " --" + flagName + "=VALUE";
+    std::string thisLine = flagName == "help" ? " --" + flagName : " --" + flagName + "=VALUE";
     if (++i <= flags.size()) {
       // add parameter help message of each line
       thisLine += " " + helpInfo;
@@ -177,4 +178,3 @@ std::string FlagParser::Usage(const Option<std::string> &usgMsg) const {
 }
 }  // namespace lite
 }  // namespace mindspore
-

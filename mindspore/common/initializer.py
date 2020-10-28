@@ -19,10 +19,10 @@ import math
 from functools import reduce
 import numpy as np
 from scipy.stats import truncnorm
-from mindspore import log as logger
-
+from .seed import get_seed, _get_graph_seed
 from . import dtype as mstype
-from .tensor import Tensor
+from .tensor import Tensor, MetaTensor
+from .._c_expression import random_normal
 
 _INITIALIZER_ALIAS = dict()
 
@@ -30,65 +30,37 @@ _INITIALIZER_ALIAS = dict()
 class Initializer:
     """
     The base class of the initializer.
+    Initialization of tensor basic attributes and model weight values.
 
     Args:
         kwargs (dict): Keyword arguments for Initializer.
 
     Returns:
-        Array, assigned array.
+        Array, an array after being initialized.
     """
     def __init__(self, **kwargs):
         self._kwargs = kwargs
-        self.shape = None
-        self.dtype = None
+        self._seed = None
+
+    @property
+    def seed(self):
+        seed_ = self._seed if self._seed is not None else get_seed()
+        if seed_ is None:
+            seed_ = 1
+        _, seed = _get_graph_seed(seed_, "init")
+        return seed
+
+    @seed.setter
+    def seed(self, value):
+        if not isinstance(value, int):
+            raise TypeError("'value' must be int type.")
+        self._seed = value
 
     def _initialize(self, *kwargs):
         raise NotImplementedError('Must be overridden!')
 
     def __call__(self, arr):
         return self._initialize(arr)
-
-    @property
-    def shape(self):
-        return self._shape
-
-    @shape.setter
-    def shape(self, shape):
-        self._shape = shape
-
-    @property
-    def dtype(self):
-        return self._dtype
-
-    @dtype.setter
-    def dtype(self, dtype):
-        self._dtype = dtype
-
-    def to_tensor(self, slice_index=None, shape=None):
-        """
-        Get the tensor format data of this Initializer.
-
-        Args:
-            slice_index (int): Slice index of a parameter's slices.
-                Used when initialize a slice of a parameter, it guarantee that
-                devices use the same slice can generate the same tensor.
-            shape (list[int]): Shape of the slice, used when initialize a slice of the parameter.
-        """
-        arr = None
-        if shape is None:
-            shape = self.shape
-
-        try:
-            arr = np.ndarray(shape)
-        except ValueError:
-            msg = "Error shape={}".format(shape)
-            logger.error(msg)
-            raise ValueError(msg)
-
-        if slice_index is not None:
-            np.random.seed(slice_index)
-        self.__call__(arr)
-        return Tensor(arr, dtype=self.dtype)
 
 def _register(*aliases):
     """Return the alias register."""
@@ -130,7 +102,7 @@ class Zero(Initializer):
         arr (Array): The array to be assigned.
 
     Returns:
-        Array, assigned array.
+        Array, an array after being assigned.
     """
     def _initialize(self, arr):
         _assignment(arr, 0)
@@ -149,6 +121,84 @@ class One(Initializer):
     """
     def _initialize(self, arr):
         _assignment(arr, 1)
+
+
+def _calculate_fan_in_and_fan_out(shape):
+    """
+    calculate fan_in and fan_out
+
+    Args:
+        shape (tuple): input shape.
+
+    Returns:
+        Tuple, a tuple with two elements, the first element is `n_in` and the second element is `n_out`.
+    """
+    dimensions = len(shape)
+    if dimensions < 2:
+        raise ValueError("Fan in and fan out can not be computed for tensor with fewer than 2 dimensions")
+    if dimensions == 2:  # Linear
+        fan_in = shape[1]
+        fan_out = shape[0]
+    else:
+        num_input_fmaps = shape[1]
+        num_output_fmaps = shape[0]
+        receptive_field_size = 1
+        if dimensions > 2:
+            receptive_field_size = shape[2] * shape[3]
+        fan_in = num_input_fmaps * receptive_field_size
+        fan_out = num_output_fmaps * receptive_field_size
+    return fan_in, fan_out
+
+
+def _calculate_correct_fan(shape, mode):
+    """
+    Calculate fan.
+
+    Args:
+        shape (tuple): input shape.
+        mode (str): only support fan_in and fan_out.
+
+    Returns:
+        fan_in or fan_out.
+    """
+    mode = mode.lower()
+    valid_modes = ['fan_in', 'fan_out']
+    if mode not in valid_modes:
+        raise ValueError("Mode {} not supported, please use one of {}".format(mode, valid_modes))
+    fan_in, fan_out = _calculate_fan_in_and_fan_out(shape)
+    return fan_in if mode == 'fan_in' else fan_out
+
+
+def _calculate_gain(nonlinearity, param=None):
+    """
+    Calculate gain.
+
+    Args:
+        nonlinearity (str): nonlinearity function.
+        param (str): used to calculate negative_slope.
+
+    Returns:
+        number.
+    """
+    linear_fns = ['linear', 'conv1d', 'conv2d', 'conv3d', 'conv_transpose1d', 'conv_transpose2d', 'conv_transpose3d']
+    if nonlinearity in linear_fns or nonlinearity == 'sigmoid':
+        res = 1
+    elif nonlinearity == 'tanh':
+        res = 5.0 / 3
+    elif nonlinearity == 'relu':
+        res = math.sqrt(2.0)
+    elif nonlinearity == 'leaky_relu':
+        if param is None:
+            negative_slope = 0.01
+        elif not isinstance(param, bool) and isinstance(param, int) or isinstance(param, float):
+            # True/False are instances of int, hence check above
+            negative_slope = param
+        else:
+            raise ValueError("negative_slope {} not a valid number".format(param))
+        res = math.sqrt(2.0 / (1 + negative_slope ** 2))
+    else:
+        raise ValueError("Unsupported nonlinearity {}".format(nonlinearity))
+    return res
 
 
 def _calculate_in_and_out(arr):
@@ -179,7 +229,12 @@ def _calculate_in_and_out(arr):
 class XavierUniform(Initializer):
     r"""
     Initialize the array with xavier uniform algorithm, and from a uniform distribution collect samples within
-    U[-boundary, boundary] where :math:`boundary = gain * \sqrt{\frac{6}{n_{in} + n_{out}}}`.
+    U[-boundary, boundary] The boundary is defined as :
+
+                    where :math:`boundary = gain * \sqrt{\frac{6}{n_{in} + n_{out}}}`.
+
+    where :math:`n_{in}` is the number of input units in the weight tensor.
+    where :math:`n_{out}` is the number of output units in the weight tensor.
 
     Args:
         gain (Array): The array to be assigned. Default: 1.
@@ -204,8 +259,11 @@ class XavierUniform(Initializer):
 class HeUniform(Initializer):
     r"""
     Initialize the array with He kaiming uniform algorithm, and from a uniform distribution collect samples within
-    U[-boundary, boundary] where :math:`boundary = \sqrt{\frac{6}{n_{in}}}` where :math:`n_{in}` is the number of
-    input units in the weight tensor.
+    U[-boundary, boundary] The boundary is defined as :
+
+                    where :math:`boundary = \sqrt{\frac{6}{n_{in}}}`.
+
+    where :math:`n_{in}` is the number of input units in the weight tensor.
 
     Args:
         arr (Array): The array to be assigned.
@@ -223,6 +281,35 @@ class HeUniform(Initializer):
         _assignment(arr, data)
 
 
+@_register('he_normal')
+class HeNormal(Initializer):
+    r"""
+    Initialize the array with He kaiming Normal algorithm, and from a normal distribution collect samples within
+    N(0, sigma).
+
+    Args:
+        negative_slope (int, float, bool): Default: 0, used when nonlinearity is 'leaky_relu'.
+        mode (str): Default: fan_in.
+        nonlinearity (str): Default: leaky_relu.
+
+    Returns:
+        Array, assigned array.
+    """
+    def __init__(self, negative_slope=0, mode='fan_in', nonlinearity='leaky_relu'):
+        super(HeNormal, self).__init__(negative_slope=negative_slope, mode=mode, nonlinearity=nonlinearity)
+        self.negative_slope = negative_slope
+        self.mode = mode
+        self.nonlinearity = nonlinearity
+
+    def _initialize(self, arr):
+        fan = _calculate_correct_fan(arr.shape, self.mode)
+        gain = _calculate_gain(self.nonlinearity, self.negative_slope)
+        std = gain / math.sqrt(fan)
+        data = np.random.normal(0, std, arr.shape)
+
+        _assignment(arr, data)
+
+
 class Constant(Initializer):
     """
     Initialize a constant.
@@ -231,7 +318,7 @@ class Constant(Initializer):
         value (Union[int, numpy.ndarray]): The value to initialize.
 
     Returns:
-        Array, initialize array.
+        Array, an array after being assigned.
     """
     def __init__(self, value):
         super(Constant, self).__init__(value=value)
@@ -279,9 +366,12 @@ class Normal(Initializer):
         self.sigma = sigma
 
     def _initialize(self, arr):
-        tmp = np.random.normal(0, self.sigma, arr.shape)
-        _assignment(arr, tmp)
-
+        seed = self.seed
+        output_tensor = Tensor(np.zeros(arr.shape, dtype=np.float32))
+        random_normal(0, self.sigma, arr.shape, seed, output_tensor)
+        output_data = output_tensor.asnumpy()
+        output_data *= self.sigma
+        _assignment(arr, output_data)
 
 @_register()
 class TruncatedNormal(Initializer):
@@ -322,11 +412,13 @@ def initializer(init, shape=None, dtype=mstype.float32):
         dtype (:class:`mindspore.dtype`): The type of data in initialized tensor. Default: mindspore.float32.
 
     Returns:
-        Union[Tensor, Initializer], When `init` is Tensor, the return is Tensor object,
+        Union[Tensor, MetaTensor], When `init` is Tensor, the return is Tensor object,
         otherwise the return is Initialize object.
 
     Examples:
         >>> tensor = initializer('ones', [1, 2, 3], mindspore.float32)
+        >>> tensor = initializer(One(), [1, 2, 3], mindspore.float32)
+        >>> tensor = initializer(0, [1, 2, 3], mindspore.float32)
     """
     if not isinstance(init, (Tensor, numbers.Number, str, Initializer)):
         raise TypeError("Unsupported init type '{}'.".format(type(init)))
@@ -344,26 +436,19 @@ def initializer(init, shape=None, dtype=mstype.float32):
     elif isinstance(shape, numbers.Number):
         shape = (shape,)
 
-    if isinstance(init, Initializer):
-        init.shape = init.shape if init.shape is not None else shape
-        init.dtype = init.dtype if init.dtype is not None else dtype
-        return init
+    for value in shape if shape is not None else ():
+        if not isinstance(value, int) or value <= 0:
+            raise ValueError(f"shape is invalid, shape value must be positive integer, shape:{shape}")
 
     if isinstance(init, str):
-        init_obj = _INITIALIZER_ALIAS[init.lower()]()
-        if init_obj is None:
+        init = _INITIALIZER_ALIAS[init.lower()]()
+        if init is None:
             raise ValueError("The class corresponding to '{}' was not found.".format(init))
-        init = init_obj
-        init.shape = shape
-        init.dtype = dtype
-        return init
-
-    if isinstance(init, numbers.Number):
-        init_obj = Constant(init)
-        init_obj.shape = shape
-        init_obj.dtype = dtype
-        return init_obj
-    raise TypeError("Unsupported init type '{}'.".format(type(init)))
+    elif isinstance(init, numbers.Number):
+        init = Constant(init)
+    shape = shape if shape is not None else init.shape
+    init_obj = MetaTensor(dtype, shape, init)
+    return init_obj
 
 __all__ = [
     'Initializer',
@@ -372,6 +457,7 @@ __all__ = [
     'Normal',
     'Uniform',
     'HeUniform',
+    'HeNormal',
     'XavierUniform',
     'One',
     'Zero',

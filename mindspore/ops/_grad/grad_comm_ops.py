@@ -83,8 +83,10 @@ def get_bprop_broad_cast(self):
 def get_bprop_all_gather(self):
     """Generate bprop for AllGather"""
     all_gather_grad = ReduceScatter(ReduceOp.SUM, self.group)
+    fusion = self.get_attr_dict()["fusion"]
+    all_gather_grad.add_prim_attr("fusion", fusion)
     if self.instance_name:
-        instance_name = "grad" + self.instance_name
+        instance_name = "grad_" + self.instance_name
         all_gather_grad.set_prim_instance_name(instance_name)
 
     def bprop(x, out, dout):
@@ -222,9 +224,25 @@ def get_bprop_virtual_div_operator(self):
     dtype = P.DType()
 
     def bprop(x, out, dout):
-        if F.issubclass_(F.dtype(dout), mstype.bool_):
-            return (dout,)
-        dx = op(dout, cast(F.scalar_to_array(divisor), dtype(dout)))
+        if F.issubclass_(F.typeof(dout), mstype.tensor):
+            if F.issubclass_(F.dtype(dout), mstype.bool_):
+                return (dout,)
+            dx = op(dout, cast(F.scalar_to_array(divisor), dtype(dout)))
+            return (dx,)
+
+        if F.issubclass_(F.typeof(dout), mstype.tuple_):
+            dx = ()
+            input_nums = F.tuple_len(dout)
+            for i in range(input_nums):
+                ele_grad = op(dout[i], cast(F.scalar_to_array(divisor), dtype(dout[i])))
+                dx = dx + (ele_grad,)
+            return (dx,)
+
+        dx = []
+        input_nums = F.list_len(dout)
+        for i in range(input_nums):
+            ele_grad = op(dout[i], cast(F.scalar_to_array(divisor), dtype(dout[i])))
+            dx.append(ele_grad)
         return (dx,)
     return bprop
 

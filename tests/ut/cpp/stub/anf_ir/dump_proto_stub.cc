@@ -13,9 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "debug/anf_ir_utils.h"
+#include "debug/dump_proto.h"
 
 namespace mindspore {
+
+void DumpIRProto(const FuncGraphPtr &func_graph, const std::string &suffix) { return; }
 
 std::string GetFuncGraphProtoString(const FuncGraphPtr &func_graph) { return ""; }
 

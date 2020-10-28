@@ -12,8 +12,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-"""MindSpore package."""
+""".. MindSpore package."""
 
+from ._check_version import check_version_and_env_config
 from . import common, train
 from .common import *
 from .ops import _op_impl

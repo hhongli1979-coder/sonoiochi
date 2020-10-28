@@ -16,13 +16,19 @@
 import os
 import time
 from collections import deque
-from multiprocessing import Pool, Process, Queue, cpu_count
 
 import mindspore.log as logger
 
 from ._lineage_adapter import serialize_to_lineage_event
 from ._summary_adapter import package_graph_event, package_summary_event
-from ._summary_writer import LineageWriter, SummaryWriter
+from ._explain_adapter import package_explain_event
+from .writer import LineageWriter, SummaryWriter, ExplainWriter
+
+try:
+    from multiprocessing import get_context
+    ctx = get_context('forkserver')
+except ValueError:
+    import multiprocessing as ctx
 
 
 def _pack_data(datadict, wall_time):
@@ -37,29 +43,32 @@ def _pack_data(datadict, wall_time):
             elif plugin in ('scalar', 'tensor', 'histogram', 'image'):
                 summaries.append({'_type': plugin.title(), 'name': data.get('tag'), 'data': data.get('value')})
                 step = data.get('step')
+            elif plugin == 'explainer':
+                result.append([plugin, package_explain_event(data.get('value'))])
     if summaries:
         result.append(['summary', package_summary_event(summaries, step, wall_time).SerializeToString()])
     return result
 
 
-class WriterPool(Process):
+class WriterPool(ctx.Process):
     """
     Use a set of pooled resident processes for writing a list of file.
 
     Args:
         base_dir (str): The base directory to hold all the files.
-        filelist (str): The mapping from short name to long filename.
+        max_file_size (Optional[int]): The maximum size of each file that can be written to disk in bytes.
+        filedict (dict): The mapping from plugin to filename.
     """
 
     def __init__(self, base_dir, max_file_size, **filedict) -> None:
         super().__init__()
         self._base_dir, self._filedict = base_dir, filedict
-        self._queue, self._writers_ = Queue(cpu_count() * 2), None
+        self._queue, self._writers_ = ctx.Queue(ctx.cpu_count() * 2), None
         self._max_file_size = max_file_size
         self.start()
 
     def run(self):
-        with Pool(min(cpu_count(), 32)) as pool:
+        with ctx.Pool(min(ctx.cpu_count(), 32)) as pool:
             deq = deque()
             while True:
                 while deq and deq[0].ready():
@@ -92,6 +101,8 @@ class WriterPool(Process):
                 self._writers_.append(SummaryWriter(filepath, self._max_file_size))
             elif plugin == 'lineage':
                 self._writers_.append(LineageWriter(filepath, self._max_file_size))
+            elif plugin == 'explainer':
+                self._writers_.append(ExplainWriter(filepath, self._max_file_size))
         return self._writers_
 
     def _write(self, plugin, data):
@@ -119,7 +130,6 @@ class WriterPool(Process):
         Write the event to file.
 
         Args:
-            name (str): The key of a specified file.
             data (Optional[str, Tuple[list, int]]): The data to write.
         """
         self._queue.put(('WRITE', data))

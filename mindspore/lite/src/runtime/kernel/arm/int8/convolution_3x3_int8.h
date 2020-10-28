@@ -20,15 +20,16 @@
 #include <vector>
 #include "src/lite_kernel.h"
 
-#include "src/runtime/kernel/arm/nnacl/winograd_transform.h"
+#include "nnacl/winograd_transform.h"
 #include "src/runtime/kernel/arm/base/convolution_base.h"
 
 namespace mindspore::kernel {
 class Convolution3x3Int8CPUKernel : public ConvolutionBaseCPUKernel {
  public:
-  Convolution3x3Int8CPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                              const std::vector<lite::tensor::Tensor *> &outputs, const Context *ctx)
-      : ConvolutionBaseCPUKernel(parameter, inputs, outputs, ctx) {}
+  Convolution3x3Int8CPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                              const std::vector<lite::Tensor *> &outputs, const InnerContext *ctx,
+                              const mindspore::lite::PrimitiveC *primitive)
+      : ConvolutionBaseCPUKernel(parameter, inputs, outputs, ctx, primitive) {}
   ~Convolution3x3Int8CPUKernel() override;
 
   int Init() override;
@@ -37,18 +38,17 @@ class Convolution3x3Int8CPUKernel : public ConvolutionBaseCPUKernel {
   int RunImpl(int task_id);
   int InitWeightBias();
   int InitTmpBuffer();
-  void ConfigInputOutput();
 
  private:
-  int16_t *transformed_filter_addr_;
-  int16_t *input_data_;
-  int16_t *tile_buffer_;
-  int16_t *block_unit_buffer_;
-  int32_t *tmp_dst_buffer_;
-  int8_t *tmp_out_;
+  void FreeTmpBuffer();
+  int16_t *transformed_filter_addr_ = nullptr;
+  int16_t *input_data_ = nullptr;
+  int16_t *tile_buffer_ = nullptr;
+  int16_t *block_unit_buffer_ = nullptr;
+  int32_t *tmp_dst_buffer_ = nullptr;
+  int8_t *tmp_out_ = nullptr;
 };
 void ProcessFilterUint8(int8_t *origin_weight, int16_t *dst_weight, ConvParameter *conv_param);
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_INT8_CONVOLUTION_3X3_INT8_H_
-

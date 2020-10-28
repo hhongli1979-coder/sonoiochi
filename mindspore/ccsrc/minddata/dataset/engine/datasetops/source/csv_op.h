@@ -64,51 +64,27 @@ class CsvOp : public ParallelOp {
     CsvParser() = delete;
 
     CsvParser(int32_t worker_id, std::shared_ptr<JaggedConnector> connector, int64_t rows_per_buffer, char field_delim,
-              std::vector<std::shared_ptr<CsvOp::BaseRecord>> column_default)
-        : worker_id_(worker_id),
-          buffer_connector_(connector),
-          csv_rows_per_buffer_(rows_per_buffer),
-          csv_field_delim_(field_delim),
-          column_default_(column_default),
-          cur_state_(START_OF_FILE),
-          pos_(0),
-          cur_row_(0),
-          cur_col_(0),
-          total_rows_(0),
-          start_offset_(0),
-          end_offset_(std::numeric_limits<int64_t>::max()),
-          err_message_("unkonw") {
-      cur_buffer_ = std::make_unique<DataBuffer>(0, DataBuffer::BufferFlags::kDeBFlagNone);
-      initCsvParser();
-    }
+              std::vector<std::shared_ptr<CsvOp::BaseRecord>> column_default);
 
     ~CsvParser() = default;
 
-    void Reset() {
-      cur_state_ = START_OF_FILE;
-      pos_ = 0;
-      cur_row_ = 0;
-      cur_col_ = 0;
-    }
+    void Reset();
 
-    void setStartOffset(int64_t start_offset) { start_offset_ = start_offset; }
+    void SetStartOffset(int64_t start_offset) { start_offset_ = start_offset; }
 
-    void setEndOffset(int64_t end_offset) { end_offset_ = end_offset; }
+    void SetEndOffset(int64_t end_offset) { end_offset_ = end_offset; }
 
-    int processMessage(int c) {
-      Message m = getMessage(c);
-      StateDiagram::iterator it = sd.find({cur_state_, m});
-      if (it == sd.end()) {
-        return -1;
-      }
-      cur_state_ = it->second.first;
-      return it->second.second(*this, c);
-    }
+    int ProcessMessage(int c);
 
-    int countRows(int c);
+    int CountRows(int c);
 
-    Status initCsvParser();
+    Status InitCsvParser();
 
+    int64_t GetTotalRows() { return total_rows_; }
+
+    std::string GetErrorMessage() { return err_message_; }
+
+   private:
     enum State : uint8_t {
       START_OF_FILE = 0,
       UNQUOTE,
@@ -129,49 +105,24 @@ class CsvOp : public ParallelOp {
     };
 
     typedef std::pair<State, Message> StateMessagePair;
-    typedef std::pair<State, std::function<int(CsvParser &, char)>> StateActionPair;
+    typedef std::pair<State, std::function<int(CsvParser &, int)>> StateActionPair;
     typedef std::map<StateMessagePair, StateActionPair> StateDiagram;
 
-    Message getMessage(int c) {
-      if (c == csv_field_delim_) {
-        return Message::MS_DELIM;
-      } else if (c == '"') {
-        return Message::MS_QUOTE;
-      } else if (c == '\r' || c == '\n') {
-        return Message::MS_END_OF_LINE;
-      } else if (c == std::char_traits<char>::eof()) {
-        return Message::MS_END_OF_FILE;
-      } else {
-        return Message::MS_NORMAL;
-      }
-    }
+    Message GetMessage(int c);
 
-    int null_func(char c) { return 0; }
+    int NullFunc(int c) { return 0; }
 
-    int put_char(char c) {
-      if (pos_ >= str_buf_.size()) {
-        str_buf_.resize(str_buf_.size() * 2);
-      }
-      str_buf_[pos_] = c;
-      pos_++;
-      return 0;
-    }
+    int PutChar(int c);
 
-    int put_record(char c);
+    int PutRecord(int c);
 
-    int put_row(char c);
+    int PutRow(int c);
 
-    int end_file(char c);
+    int EndFile(int c);
 
-    int add_row(char c) {
-      total_rows_++;
-      return 0;
-    }
+    int AddRow(int c);
 
-    int catch_exception(char c) {
-      MS_LOG(ERROR) << "Invalid syntax!";
-      return -1;
-    }
+    int CatchException(int c);
 
     int32_t worker_id_;
     std::shared_ptr<JaggedConnector> buffer_connector_;
@@ -289,6 +240,14 @@ class CsvOp : public ParallelOp {
       return *this;
     }
 
+    // Setter method
+    // @param std::shared_ptr<Sampler> sampler
+    // @return Builder setter method returns reference to the builder.
+    Builder &SetSampler(std::shared_ptr<Sampler> sampler) {
+      builder_sampler_ = std::move(sampler);
+      return *this;
+    }
+
    private:
     int32_t builder_device_id_;
     int32_t builder_num_devices_;
@@ -302,6 +261,7 @@ class CsvOp : public ParallelOp {
     char builder_field_delim_;
     std::vector<std::shared_ptr<CsvOp::BaseRecord>> builder_column_default_list_;
     std::vector<std::string> builder_column_name_list_;
+    std::shared_ptr<Sampler> builder_sampler_;
   };
 
   // Constructor of CsvOp
@@ -310,7 +270,8 @@ class CsvOp : public ParallelOp {
   CsvOp(const std::vector<std::string> &csv_files_list, char field_delim,
         const std::vector<std::shared_ptr<BaseRecord>> &column_default, const std::vector<std::string> &column_name,
         int32_t num_workers, int64_t rows_per_buffer, int64_t num_samples, int32_t worker_connector_size,
-        int32_t op_connector_size, bool shuffle_files, int32_t num_devices, int32_t device_id);
+        int32_t op_connector_size, bool shuffle_files, int32_t num_devices, int32_t device_id,
+        std::shared_ptr<Sampler> sampler);
 
   // Default destructor
   ~CsvOp() = default;
@@ -345,6 +306,22 @@ class CsvOp : public ParallelOp {
   // File names getter
   // @return Vector of the input file names
   std::vector<std::string> FileNames() { return csv_files_list_; }
+
+  /// \Brief If a cache has been added into the ascendant tree over this csv op, then the cache will be executing
+  ///     a sampler for fetching the data.  As such, any options in the csv op need to be reset to its defaults so
+  ///     that this csv op will produce the full set of data into the cache.
+  void MakeSimpleProducer();
+
+  // Base-class override for NodePass visitor acceptor.
+  // @param p - Pointer to the NodePass to be accepted.
+  // @param modified - Whether this node visit modified the pipeline.
+  // @return - Status of the node visit.
+  Status Accept(NodePass *p, bool *modified) override;
+
+  /// \brief Base-class override for GetDatasetSize
+  /// \param[out] dataset_size the size of the dataset
+  /// \return Status of the function
+  Status GetDatasetSize(int64_t *dataset_size) override;
 
  private:
   // The entry point for when workers are launched.
@@ -394,8 +371,8 @@ class CsvOp : public ParallelOp {
 
   // Select file and push it to the block queue.
   // @param file_name - File name.
-  // @param start_file - If file contains the first sample of data.
-  // @param end_file - If file contains the end sample of data.
+  // @param start_offset - If file contains the first sample of data.
+  // @param end_offset - If file contains the end sample of data.
   // @param pre_count - Total rows of previous files.
   // @return Status - the error code returned.
   bool NeedPushFileToBlockQueue(const std::string &file_name, int64_t *start_offset, int64_t *end_offset,
@@ -425,6 +402,8 @@ class CsvOp : public ParallelOp {
   Status ComputeColMap() override;
 
   // Split string based on a character delimiter
+  // @param str - the input string
+  // @param str - the delimiter
   // @return - the a string vector
   std::vector<std::string> split(const std::string &s, char delim);
 

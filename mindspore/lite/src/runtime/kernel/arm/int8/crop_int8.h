@@ -23,29 +23,30 @@
 #include "src/runtime/kernel/arm/base/crop_base.h"
 #include "src/runtime/runtime_api.h"
 
-using mindspore::lite::Context;
+using mindspore::lite::InnerContext;
 
 namespace mindspore::kernel {
 class CropInt8CPUKernel : public CropBaseCPUKernel {
  public:
-  CropInt8CPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                    const std::vector<lite::tensor::Tensor *> &outputs, const Context *ctx)
-      : CropBaseCPUKernel(parameter, inputs, outputs, ctx) {
-    crop_para_ = reinterpret_cast<CropParameter *>(opParameter);
-    crop_para_->thread_count_ = opParameter->thread_num_;
+  CropInt8CPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                    const std::vector<lite::Tensor *> &outputs, const InnerContext *ctx,
+                    const mindspore::lite::PrimitiveC *primitive)
+      : CropBaseCPUKernel(parameter, inputs, outputs, ctx, primitive) {
+    crop_para_ = reinterpret_cast<CropParameter *>(op_parameter_);
+    crop_para_->thread_count_ = op_parameter_->thread_num_;
   }
-  ~CropInt8CPUKernel() = default;
+  ~CropInt8CPUKernel();
 
   int Init() override;
   int ReSize() override;
   int Run() override;
-  int DoExecute(int tId);
+  int DoExecute(int task_id);
 
  private:
   CropParameter *crop_para_;
 };
 
-int CropInt8Run(int task_id, LiteParallelGroupEnv *penv, void *cdata);
+int CropInt8Run(void *cdata, int task_id);
 void PadOffset(int input_dim, CropParameter *crop_para);
 }  // namespace mindspore::kernel
 

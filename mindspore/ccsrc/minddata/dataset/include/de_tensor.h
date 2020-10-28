@@ -24,18 +24,25 @@
 #include "minddata/dataset/util/status.h"
 namespace mindspore {
 namespace tensor {
-class DETensor : public MSTensor {
+class DETensor : public mindspore::tensor::MSTensor {
  public:
   /// \brief Create a MSTensor pointer.
-  /// \param[data_type] DataTypeId of tensor to be created.
-  /// \param[shape] Shape of tensor to be created.
-  /// \return - MSTensor pointer.
+  /// \param[in] data_type DataTypeId of tensor to be created
+  /// \param[in] shape Shape of tensor to be created
+  /// \return MSTensor pointer
   static MSTensor *CreateTensor(TypeId data_type, const std::vector<int> &shape);
 
   /// \brief Create a MSTensor pointer.
-  /// \param[path] Path file to be read.
-  /// \return - MSTensor pointer.
+  /// \param[in] path Path to file to read
+  /// \return MSTensor pointer
   static MSTensor *CreateTensor(const std::string &path);
+
+  /// \brief Create a MSTensor pointer.
+  /// \param[in] data_type Data TypeId of tensor to be created
+  /// \param[in] shape Shape of tensor to be created
+  /// \param[in] data Data pointer
+  /// \return MSTensor pointer
+  static MSTensor *CreateFromMemory(TypeId data_type, const std::vector<int> &shape, void *data);
 
   DETensor(TypeId data_type, const std::vector<int> &shape);
 
@@ -44,28 +51,28 @@ class DETensor : public MSTensor {
   ~DETensor() = default;
 
   /// \brief Create a duplicate instance, convert the DETensor to the LiteTensor.
-  /// \return - MSTensor pointer.
+  /// \return MSTensor pointer
   MSTensor *ConvertToLiteTensor();
 
   std::shared_ptr<dataset::Tensor> tensor() const;
 
   TypeId data_type() const override;
 
-  TypeId set_data_type(const TypeId data_type) override;
+  TypeId set_data_type(const TypeId data_type);
 
   std::vector<int> shape() const override;
 
-  size_t set_shape(const std::vector<int> &shape) override;
+  size_t set_shape(const std::vector<int> &shape);
 
   int DimensionSize(size_t index) const override;
 
   int ElementsNum() const override;
 
-  std::size_t hash() const override;
+  std::size_t hash() const;
 
   size_t Size() const override;
 
-  void *MutableData() const override;
+  void *MutableData() override;
 
  protected:
   std::shared_ptr<dataset::Tensor> tensor_impl_;

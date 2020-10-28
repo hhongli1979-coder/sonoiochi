@@ -20,25 +20,35 @@
 #include <vector>
 #include "src/lite_kernel.h"
 
-#include "src/kernel_factory.h"
-
+#include "src/kernel_registry.h"
 
 namespace mindspore::kernel {
 
 class TransposeCPUKernel : public LiteKernel {
  public:
-  explicit TransposeCPUKernel(OpParameter *param, const std::vector<lite::tensor::Tensor *> &inputs,
-                              const std::vector<lite::tensor::Tensor *> &outputs)
-      : LiteKernel(param, inputs, outputs) {}
-  ~TransposeCPUKernel() override = default;
+  explicit TransposeCPUKernel(OpParameter *param, const std::vector<lite::Tensor *> &inputs,
+                              const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx,
+                              const mindspore::lite::PrimitiveC *primitive)
+      : LiteKernel(param, inputs, outputs, ctx, primitive), thread_num_(ctx->thread_num_) {}
+  ~TransposeCPUKernel() override;
 
   int Init() override;
   int ReSize() override;
   int Run() override;
+  int TransposeParallel(int task_id);
 
  private:
+  int thread_num_;
+  int thread_h_stride_;
+  int thread_h_num_;
+  int num_unit_;
+  float *in_data_;
+  float *out_data_;
+  int *in_shape_ = nullptr;
+  int *out_shape_ = nullptr;
+  int *dim_size_ = nullptr;
+  int *position_ = nullptr;
 };
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_TRANSPOSE_H_
-

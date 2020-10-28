@@ -17,110 +17,73 @@
 #ifndef MINDSPORE_LITE_SRC_RUNTIME_THREAD_POOL_H_
 #define MINDSPORE_LITE_SRC_RUNTIME_THREAD_POOL_H_
 
-#include <mutex>
-#include <condition_variable>
-#include <thread>
-#include <vector>
-#include <string>
-#include <atomic>
-#include <memory>
-#include <utility>
-#include <functional>
-#include <iostream>
-#include "src/runtime/runtime_api.h"
+#include <stdbool.h>
 
-namespace mindspore {
-namespace predict {
-#ifndef CPU_SET
-const int CPU_SETSIZE = 1024;
-#define __NCPUBITS (8 * sizeof(uint64_t))
-typedef struct {
-  uint64_t __bits[CPU_SETSIZE / __NCPUBITS];
-} cpu_set_t;
+#define MAX_TASK_NUM (2)
 
-#define CPU_SET_LOCAL(cpu, cpusetp) ((cpusetp)->__bits[(cpu) / __NCPUBITS] |= (1UL << ((cpu) % __NCPUBITS)))
-#endif
+/// \brief BindMode defined for holding bind cpu strategy argument.
+typedef enum {
+  NO_BIND_MODE = 0, /**< no bind */
+  HIGHER_MODE = 1,  /**< bind higher cpu first */
+  MID_MODE = 2      /**< bind middle cpu first */
+} BindMode;
 
-constexpr int kSingleThreadMaxTask = 2;
-using TvmEnv = LiteParallelGroupEnv;
-using WorkFun = std::function<int(int, TvmEnv *, void *)>;
-using TaskParam = struct Param {
-  void *cdata;
-  TvmEnv *tvmParam;
-};
-using ThreadPoolTask = std::pair<WorkFun, TaskParam>;
-enum AffinityMode : int { BIG_CORE = 1, MID_CORE = -1, NO_BIND = 0 };
+/// \brief ThreadPoolId defined for specifying which thread pool to use.
+typedef enum {
+  THREAD_POOL_DEFAULT = 0, /**< default thread pool id */
+  THREAD_POOL_SECOND = 1,  /**< the second thread pool id */
+  THREAD_POOL_THIRD = 2,   /**< the third thread pool id */
+  THREAD_POOL_FOURTH = 3   /**< the fourth thread pool id */
+} ThreadPoolId;
 
-class LiteQueue {
- public:
-  LiteQueue() = default;
-  ~LiteQueue() = default;
-  bool Enqueue(ThreadPoolTask *task);
-  bool Dequeue(ThreadPoolTask **out);
-  std::atomic_int taskSize = {0};
+struct ThreadPool;
 
- private:
-  std::atomic_int head = {0};
-  std::atomic_int tail = {0};
-  ThreadPoolTask *buffer[kSingleThreadMaxTask]{};
-};
+struct ThreadPool *CreateThreadPool(int thread_num, int mode);
 
-class LiteThreadBind {
- public:
-  LiteThreadBind() = default;
-  ~LiteThreadBind() = default;
-  void InitSortedCpuId();
-  bool Bind(bool ifBind, int numThreads, bool master);
-  AffinityMode bindModel = MID_CORE;
-  std::vector<pthread_t> threadIdList;
+/**
+ * create thread pool and init
+ * @param thread_num
+ * @param mode
+ */
+int ConfigThreadPool(struct ThreadPool *thread_pool, int thread_num, int mode);
 
- private:
-  bool BindMasterThread(bool bindFlag, int mode);
-  bool BindThreads(bool bindFlag);
-  bool SetCPUBind(pthread_t threadId, cpu_set_t *cpuSet);
-  int bigCore = 0;
-  int midCore = 0;
-  std::vector<unsigned int> sortedCpuIds{};
-};
+/**
+ *
+ * @param session_index, support multi session
+ * @param job
+ * @param content
+ * @param task_num
+ */
+int ParallelLaunch(struct ThreadPool *thread_pool, int (*job)(void *, int), void *content, int task_num);
 
-class ThreadPool {
- public:
-  ThreadPool() = default;
-  ~ThreadPool();
-  static ThreadPool *GetInstance();
-  bool LaunchWork(WorkFun worker, void *cdata, int numTask);
-  void ConfigThreadPool(int mode, int numThreads);
-  void ConfigMaxThreadNum(unsigned int num);
-  bool BindAllThreads(bool ifBind, int mode, bool master = true);
-  ThreadPool(const ThreadPool &) = delete;
-  ThreadPool &operator=(const ThreadPool &) = delete;
+/**
+ * bind each thread to specified cpu core
+ * @param is_bind
+ * @param mode
+ */
+int BindThreads(struct ThreadPool *thread_pool, bool is_bind, int mode);
 
- private:
-  bool SetThreadPool();
-  void AddNewThread(int newNums);
-  bool SetThreadCpuBind(bool ifBind, int mode, bool master);
-  bool AddTask(WorkFun &&worker, void *cdata, int numTask);
-  bool DistributeTask(ThreadPoolTask *task, int numTask);
-  void AddRunThread(int num);
-  void SubRunThread(int num);
-  bool CheckResult();
+/**
+ * activate the thread pool
+ * @param thread_pool_id
+ */
+void ActivateThreadPool(struct ThreadPool *thread_pool);
 
-  std::mutex poolMutex;
-  std::mutex tMutex;
-  std::condition_variable queueReady;
-  std::atomic_bool exitRun = {false};
-  std::vector<std::atomic_bool *> activateList{};
-  int curThreadNums = 1;
-  int curThreadRunNums = 1;
-  int configThreadNums = 1;
-  int configBindMode = -1;
-  std::vector<std::thread> threadList{};
-  std::vector<std::shared_ptr<LiteQueue>> queueList{};
-  std::unique_ptr<LiteThreadBind> threadBind{nullptr};
-  std::vector<std::pair<int, std::pair<bool, int>>> errorInfo{};
-};
-}  // namespace predict
-}  // namespace mindspore
+/**
+ * deactivate the thread pool
+ * @param thread_pool_id
+ */
+void DeactivateThreadPool(struct ThreadPool *thread_pool);
+
+/**
+ *
+ * @return current thread num
+ */
+int GetCurrentThreadNum(struct ThreadPool *thread_pool);
+
+/**
+ * destroy thread pool, and release resource
+ */
+void DestroyThreadPool(struct ThreadPool *thread_pool);
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_THREAD_POOL_H_
-

@@ -13,38 +13,119 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include <numeric>
-#include "src/ops/ops.h"
-#include "include/errorcode.h"
-#include "utils/log_adapter.h"
-#include "src/ir/tensor.h"
 
-namespace mindspore::lite {
-int Power::InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) {
-  MS_ASSERT(this->primitive != nullptr);
-  auto x_tensor = inputs[0];
-  MS_ASSERT(x_tensor != nullptr);
-  auto exp_tensor = inputs[1];
-  MS_ASSERT(exp_tensor != nullptr);
-  auto output_tensor = outputs[0];
-  MS_ASSERT(output_tensor != nullptr);
-  if (inputs.size() < 2) {
-    MS_LOG(ERROR) << "input size" << inputs.size() << " is error!";
-    return RET_INPUT_TENSOR_ERROR;
-  }
-  if (exp_tensor->shape() != x_tensor->shape() && exp_tensor->shape().size() != 1) {
-    MS_LOG(ERROR) << "Power inputs shape is not equal!";
-    return RET_INPUT_TENSOR_ERROR;
-  }
+#include "src/ops/power.h"
 
-  int exp_size = std::accumulate(exp_tensor->shape().begin(), exp_tensor->shape().end(), 1, std::multiplies<int>());
-  if (x_tensor->data_type() != exp_tensor->data_type() && exp_size != 1) {
-    MS_LOG(ERROR) << "Exponent tensor's shape is wrong";
-    return RET_INPUT_TENSOR_ERROR;
+#ifndef PRIMITIVE_WRITEABLE
+#include "src/ops/ops_register.h"
+#endif
+
+namespace mindspore {
+namespace lite {
+#ifdef PRIMITIVE_WRITEABLE
+float Power::GetPower() const { return this->primitive_->value.AsPower()->power; }
+float Power::GetScale() const { return this->primitive_->value.AsPower()->scale; }
+float Power::GetShift() const { return this->primitive_->value.AsPower()->shift; }
+
+void Power::SetPower(float power) { this->primitive_->value.AsPower()->power = power; }
+void Power::SetScale(float scale) { this->primitive_->value.AsPower()->scale = scale; }
+void Power::SetShift(float shift) { this->primitive_->value.AsPower()->shift = shift; }
+
+int Power::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) {
+  if (this->primitive_ == nullptr) {
+    this->primitive_ = new (std::nothrow) schema::PrimitiveT;
+    if (this->primitive_ == nullptr) {
+      MS_LOG(ERROR) << "new primitiveT failed";
+      return RET_ERROR;
+    }
+    this->primitive_->value.type = schema::PrimitiveType_Power;
   }
-  output_tensor->SetFormat(x_tensor->GetFormat());
-  output_tensor->set_shape(x_tensor->shape());
-  output_tensor->set_data_type(x_tensor->data_type());
+  if (this->primitive_->value.type != schema::PrimitiveType_Power) {
+    MS_LOG(ERROR) << "Primitive type is error :" << this->primitive_->value.type;
+    delete this->primitive_;
+    return RET_ERROR;
+  }
+  if (this->primitive_->value.value == nullptr) {
+    auto attr = new (std::nothrow) schema::PowerT();
+    if (attr == nullptr) {
+      MS_LOG(ERROR) << "new primitiveT value failed";
+      delete this->primitive_;
+      return RET_ERROR;
+    }
+
+    if (prim.GetAttr("scale") == nullptr) {
+      MS_LOG(WARNING) << "get scale failed";
+      attr->scale = 1.0f;
+    } else {
+      attr->scale = GetValue<float>(prim.GetAttr("scale"));
+    }
+    if (prim.GetAttr("power") == nullptr) {
+      MS_LOG(WARNING) << "get power failed";
+      attr->power = 1.0f;
+    } else {
+      attr->power = GetValue<float>(prim.GetAttr("power"));
+    }
+    if (prim.GetAttr("shift") == nullptr) {
+      MS_LOG(WARNING) << "get shift failed";
+      attr->shift = 0;
+    } else {
+      attr->shift = GetValue<float>(prim.GetAttr("shift"));
+    }
+    this->primitive_->value.value = attr;
+  }
   return RET_OK;
 }
-}  // namespace mindspore::lite
+
+#else
+
+float Power::GetPower() const { return this->primitive_->value_as_Power()->power(); }
+float Power::GetScale() const { return this->primitive_->value_as_Power()->scale(); }
+float Power::GetShift() const { return this->primitive_->value_as_Power()->shift(); }
+int Power::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) {
+  MS_ASSERT(nullptr != primitive);
+  MS_ASSERT(nullptr != fbb);
+  auto attr = primitive->value_as_Power();
+  if (attr == nullptr) {
+    MS_LOG(ERROR) << "value_as_Power return nullptr";
+    return RET_ERROR;
+  }
+  auto val_offset = schema::CreatePower(*fbb, attr->power(), attr->scale(), attr->shift());
+  auto prim_offset = schema::CreatePrimitive(*fbb, schema::PrimitiveType_Power, val_offset.o);
+  fbb->Finish(prim_offset);
+  return RET_OK;
+}
+
+PrimitiveC *PowerCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<Power>(primitive); }
+Registry PowerRegistry(schema::PrimitiveType_Power, PowerCreator);
+#endif
+
+int Power::InferShape(std::vector<Tensor *> inputs, std::vector<Tensor *> outputs) {
+  MS_ASSERT(this->primitive_ != nullptr);
+  auto x_tensor = inputs[0];
+  MS_ASSERT(x_tensor != nullptr);
+  Tensor *exp_tensor = nullptr;
+  if (inputs.size() == 2) {
+    exp_tensor = inputs[1];
+    MS_ASSERT(exp_tensor != nullptr);
+  }
+  auto output_tensor = outputs[0];
+  MS_ASSERT(output_tensor != nullptr);
+  output_tensor->set_data_type(x_tensor->data_type());
+  output_tensor->SetFormat(x_tensor->GetFormat());
+  if (!GetInferFlag()) {
+    return RET_OK;
+  }
+  if (exp_tensor != nullptr) {
+    if ((exp_tensor->shape().size() > 1 && exp_tensor->shape() != x_tensor->shape()) ||
+        (exp_tensor->shape().size() == 1 && exp_tensor->shape()[0] != 1) ||
+        exp_tensor->data_type() != x_tensor->data_type()) {
+      MS_LOG(ERROR) << "Power inputs shape or type is not equal!";
+      return RET_INPUT_TENSOR_ERROR;
+    }
+  }
+
+  output_tensor->set_shape(x_tensor->shape());
+  return RET_OK;
+}
+}  // namespace lite
+}  // namespace mindspore

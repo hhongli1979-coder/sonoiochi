@@ -17,10 +17,11 @@
 #ifndef MINDSPORE_CCSRC_MINDDATA_DATASET_INCLUDE_ITERATOR_H_
 #define MINDSPORE_CCSRC_MINDDATA_DATASET_INCLUDE_ITERATOR_H_
 
-#include <unordered_map>
 #include <memory>
-#include <vector>
 #include <string>
+#include <unordered_map>
+#include <vector>
+#include "minddata/dataset/engine/runtime_context.h"
 #include "minddata/dataset/include/status.h"
 
 namespace mindspore {
@@ -32,17 +33,20 @@ class DatasetIterator;
 class DatasetOp;
 class Tensor;
 
+class RuntimeContext;
+class IteratorConsumer;
 namespace api {
 
 class Dataset;
 
 using TensorMap = std::unordered_map<std::string, std::shared_ptr<Tensor>>;
+using TensorVec = std::vector<std::shared_ptr<Tensor>>;
 
 // Abstract class for iterating over the dataset.
 class Iterator {
  public:
   /// \brief Constructor
-  Iterator() = default;
+  Iterator() : consumer_(nullptr) {}
 
   /// \brief Destructor
   ~Iterator() = default;
@@ -53,8 +57,16 @@ class Iterator {
   Status BuildAndLaunchTree(std::shared_ptr<Dataset> ds);
 
   /// \brief Function to get the next row from the data pipeline.
+  /// \note Type of return data is a map(with column name).
   /// \param[out] row - the output tensor row.
-  void GetNextRow(TensorMap *row);
+  /// \return Returns true if no error encountered else false.
+  bool GetNextRow(TensorMap *row);
+
+  /// \brief Function to get the next row from the data pipeline.
+  /// \note Type of return data is a vector(without column name).
+  /// \param[out] row - the output tensor row.
+  /// \return Returns true if no error encountered else false.
+  bool GetNextRow(TensorVec *row);
 
   /// \brief Function to shut down the data pipeline.
   void Stop();
@@ -102,12 +114,8 @@ class Iterator {
   _Iterator end() { return _Iterator(nullptr); }
 
  private:
-  // Runtime tree.
-  // Use shared_ptr instead of unique_ptr because the DatasetIterator constructor takes in a shared_ptr type.
-  std::shared_ptr<ExecutionTree> tree_;
-
-  // Runtime iterator
-  std::unique_ptr<DatasetIterator> iterator_;
+  std::unique_ptr<RuntimeContext> runtime_context;
+  IteratorConsumer *consumer_;
 };
 }  // namespace api
 }  // namespace dataset

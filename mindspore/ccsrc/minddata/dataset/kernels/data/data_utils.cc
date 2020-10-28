@@ -20,6 +20,7 @@
 #include <limits>
 #include <string>
 #include <vector>
+#include <utility>
 
 #include "minddata/dataset/core/constants.h"
 #include "minddata/dataset/core/data_type.h"
@@ -344,14 +345,14 @@ Status ToFloat16(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *
 
   for (; out_itr != out_end; in_itr++, out_itr++) {
     float element = *in_itr;
-    float float16_max = static_cast<float>(std::numeric_limits<Eigen::half>::max());
-    float float16_min = static_cast<float>(std::numeric_limits<Eigen::half>::lowest());
+    float float16_max = static_cast<float>(std::numeric_limits<float16>::max());
+    float float16_min = static_cast<float>(std::numeric_limits<float16>::lowest());
     if (element > float16_max || element < float16_min) {
       RETURN_STATUS_UNEXPECTED("Value " + std::to_string(element) + " is outside of valid float16 range [" +
                                std::to_string(float16_max) + ", " + std::to_string(float16_min) + "].");
     }
 
-    *out_itr = Eigen::half(*in_itr);
+    *out_itr = float16(*in_itr);
   }
 
   return Status::OK();
@@ -645,6 +646,166 @@ Status Concatenate(const TensorRow &input, TensorRow *output, int8_t axis, std::
 
   output->push_back(out);
 
+  return Status::OK();
+}
+
+#ifndef ENABLE_ANDROID
+Status BatchTensorToCVTensorVector(const std::shared_ptr<Tensor> &input,
+                                   std::vector<std::shared_ptr<CVTensor>> *output) {
+  std::vector<int64_t> tensor_shape = input->shape().AsVector();
+  TensorShape remaining({-1});
+  std::vector<int64_t> index(tensor_shape.size(), 0);
+  if (tensor_shape.size() <= 1) {
+    RETURN_STATUS_UNEXPECTED("Tensor must be at least 2-D in order to unpack.");
+  }
+  TensorShape element_shape(std::vector<int64_t>(tensor_shape.begin() + 1, tensor_shape.end()));
+
+  for (; index[0] < tensor_shape[0]; index[0]++) {
+    uchar *start_addr_of_index = nullptr;
+    std::shared_ptr<Tensor> out;
+
+    RETURN_IF_NOT_OK(input->StartAddrOfIndex(index, &start_addr_of_index, &remaining));
+    RETURN_IF_NOT_OK(Tensor::CreateFromMemory(element_shape, input->type(), start_addr_of_index, &out));
+    std::shared_ptr<CVTensor> cv_out = CVTensor::AsCVTensor(std::move(out));
+    if (!cv_out->mat().data) {
+      RETURN_STATUS_UNEXPECTED("Could not convert to CV Tensor.");
+    }
+    output->push_back(cv_out);
+  }
+  return Status::OK();
+}
+#endif
+
+Status BatchTensorToTensorVector(const std::shared_ptr<Tensor> &input, std::vector<std::shared_ptr<Tensor>> *output) {
+  std::vector<int64_t> tensor_shape = input->shape().AsVector();
+  TensorShape remaining({-1});
+  std::vector<int64_t> index(tensor_shape.size(), 0);
+  if (tensor_shape.size() <= 1) {
+    RETURN_STATUS_UNEXPECTED("Tensor must be at least 2-D in order to unpack.");
+  }
+  TensorShape element_shape(std::vector<int64_t>(tensor_shape.begin() + 1, tensor_shape.end()));
+
+  for (; index[0] < tensor_shape[0]; index[0]++) {
+    uchar *start_addr_of_index = nullptr;
+    std::shared_ptr<Tensor> out;
+
+    RETURN_IF_NOT_OK(input->StartAddrOfIndex(index, &start_addr_of_index, &remaining));
+    RETURN_IF_NOT_OK(Tensor::CreateFromMemory(element_shape, input->type(), start_addr_of_index, &out));
+    output->push_back(out);
+  }
+  return Status::OK();
+}
+
+Status TensorVectorToBatchTensor(const std::vector<std::shared_ptr<Tensor>> &input, std::shared_ptr<Tensor> *output) {
+  if (input.empty()) {
+    RETURN_STATUS_UNEXPECTED("TensorVectorToBatchTensor: Received an empty vector.");
+  }
+  std::vector<int64_t> tensor_shape = input.front()->shape().AsVector();
+  tensor_shape.insert(tensor_shape.begin(), input.size());
+  RETURN_IF_NOT_OK(Tensor::CreateEmpty(TensorShape(tensor_shape), input.at(0)->type(), output));
+  for (int i = 0; i < input.size(); i++) {
+    RETURN_IF_NOT_OK((*output)->InsertTensor({i}, input[i]));
+  }
+  return Status::OK();
+}
+
+template <typename T>
+struct UniqueOpHashMap {
+  using map_type = std::unordered_map<T, int32_t>;
+};
+#ifndef ENABLE_ANDROID
+template <>
+struct UniqueOpHashMap<float16> {
+  using map_type = std::unordered_map<float16, int32_t>;
+};
+
+#else
+struct gn_hash {
+  size_t operator()(const float16 &f) const { return static_cast<std::size_t>(f); }
+};
+
+template <>
+struct UniqueOpHashMap<float16> {
+  using map_type = std::unordered_map<float16, int32_t, gn_hash>;
+};
+
+#endif
+
+template <>
+struct UniqueOpHashMap<float> {
+  using map_type = std::unordered_map<float, int32_t>;
+};
+
+template <>
+struct UniqueOpHashMap<double> {
+  using map_type = std::unordered_map<double, int32_t>;
+};
+
+template <typename T>
+Status UniqueHelper(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output,
+                    std::shared_ptr<Tensor> *output_idx, std::shared_ptr<Tensor> *output_cnt) {
+  const dsize_t N = input->Size();
+  RETURN_IF_NOT_OK(Tensor::CreateEmpty(input->shape(), DataType(DataType::DE_INT32), output_idx));
+
+  typename UniqueOpHashMap<T>::map_type uniq;
+  uniq.reserve(2 * N);
+  auto in_iter = input->begin<T>();
+  auto out_idx_iter = (*output_idx)->begin<int32_t>();
+  int32_t i = 0;
+  for (; in_iter != input->end<T>(); ++in_iter, ++out_idx_iter) {
+    auto it = uniq.emplace(*in_iter, i);
+    *out_idx_iter = it.first->second;
+    if (it.second) {
+      ++i;
+    }
+  }
+  auto uniq_size = uniq.size();
+  RETURN_IF_NOT_OK(Tensor::CreateEmpty(TensorShape({static_cast<int32_t>(uniq_size)}), input->type(), output));
+  auto out_iter = (*output)->begin<T>();
+  for (const auto &it : uniq) {
+    *(out_iter + static_cast<ptrdiff_t>(it.second)) = it.first;
+  }
+  RETURN_IF_NOT_OK(
+    Tensor::CreateEmpty(TensorShape({static_cast<int32_t>(uniq_size)}), DataType(DataType::DE_INT32), output_cnt));
+  RETURN_IF_NOT_OK((*output_cnt)->Zero());
+
+  auto out_cnt_iter = (*output_cnt)->begin<int32_t>();
+  out_idx_iter = (*output_idx)->begin<int32_t>();
+  for (int32_t j = 0; j < N; ++j) {
+    auto idx = *(out_idx_iter + static_cast<ptrdiff_t>(j));
+    ++*(out_cnt_iter + static_cast<ptrdiff_t>(idx));
+  }
+  return Status::OK();
+}
+
+Status Unique(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output,
+              std::shared_ptr<Tensor> *output_idx, std::shared_ptr<Tensor> *output_cnt) {
+  CHECK_FAIL_RETURN_UNEXPECTED(input->shape().Rank() == 1, "Only 1D tensors supported.");
+  if (input->type() == DataType::DE_INT64) {
+    RETURN_IF_NOT_OK(UniqueHelper<int64_t>(input, output, output_idx, output_cnt));
+  } else if (input->type() == DataType::DE_INT32) {
+    RETURN_IF_NOT_OK(UniqueHelper<int32_t>(input, output, output_idx, output_cnt));
+  } else if (input->type() == DataType::DE_INT16) {
+    RETURN_IF_NOT_OK(UniqueHelper<int16_t>(input, output, output_idx, output_cnt));
+  } else if (input->type() == DataType::DE_INT8) {
+    RETURN_IF_NOT_OK(UniqueHelper<int8_t>(input, output, output_idx, output_cnt));
+  } else if (input->type() == DataType::DE_UINT64) {
+    RETURN_IF_NOT_OK(UniqueHelper<uint64_t>(input, output, output_idx, output_cnt));
+  } else if (input->type() == DataType::DE_UINT32) {
+    RETURN_IF_NOT_OK(UniqueHelper<uint32_t>(input, output, output_idx, output_cnt));
+  } else if (input->type() == DataType::DE_UINT16) {
+    RETURN_IF_NOT_OK(UniqueHelper<uint16_t>(input, output, output_idx, output_cnt));
+  } else if (input->type() == DataType::DE_UINT8) {
+    RETURN_IF_NOT_OK(UniqueHelper<uint8_t>(input, output, output_idx, output_cnt));
+  } else if (input->type() == DataType::DE_FLOAT16) {
+    RETURN_IF_NOT_OK(UniqueHelper<float16>(input, output, output_idx, output_cnt));
+  } else if (input->type() == DataType::DE_FLOAT32) {
+    RETURN_IF_NOT_OK(UniqueHelper<float>(input, output, output_idx, output_cnt));
+  } else if (input->type() == DataType::DE_FLOAT64) {
+    RETURN_IF_NOT_OK(UniqueHelper<double>(input, output, output_idx, output_cnt));
+  } else {
+    RETURN_STATUS_UNEXPECTED("Unique op only supports numeric input.");
+  }
   return Status::OK();
 }
 

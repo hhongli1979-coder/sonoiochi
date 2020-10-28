@@ -24,14 +24,40 @@ using mindspore::schema::PrimitiveType_ReverseSequence;
 
 namespace mindspore::kernel {
 int ReverseSequenceCPUKernel::Init() {
-  auto input0 = inputs_.at(0);
-  auto input1 = inputs_.at(1);
-  auto output = outputs_.at(0);
+  if (!InferShapeDone()) {
+    return RET_OK;
+  }
+  return ReSize();
+}
+
+void ReverseSequenceCPUKernel::ConvertAxisToPositive(const std::vector<int> shape, int *axis) {
+  if (axis != nullptr && *axis < 0) {
+    *axis += shape.size();
+  }
+}
+
+int ReverseSequenceCPUKernel::CalcCountPreAxis(const std::vector<int> shape, int axis) {
+  int count = 1;
+  for (int i = 0; i < axis; ++i) {
+    count *= shape[i];
+  }
+  return count;
+}
+int ReverseSequenceCPUKernel::CalcCountAfterAxis(const std::vector<int> shape, int axis) {
+  int count = 1;
+  for (size_t i = axis + 1; i < shape.size(); ++i) {
+    count *= shape[i];
+  }
+  return count;
+}
+
+int ReverseSequenceCPUKernel::ReSize() {
+  auto input0 = in_tensors_.at(0);
+  auto output = out_tensors_.at(0);
   MS_ASSERT(input0 != nullptr);
-  MS_ASSERT(input1 != nullptr);
   MS_ASSERT(output != nullptr);
 
-  auto para = reinterpret_cast<ReverseSequenceParameter *>(opParameter);
+  auto para = reinterpret_cast<ReverseSequenceParameter *>(op_parameter_);
 
   ConvertAxisToPositive(input0->shape(), &(para->batch_axis_));
   ConvertAxisToPositive(input0->shape(), &(para->seq_axis_));
@@ -60,46 +86,27 @@ int ReverseSequenceCPUKernel::Init() {
   return RET_OK;
 }
 
-void ReverseSequenceCPUKernel::ConvertAxisToPositive(const std::vector<int> shape, int *axis) {
-  if (axis != nullptr && *axis < 0) {
-    *axis += shape.size();
-  }
-}
-
-int ReverseSequenceCPUKernel::CalcCountPreAxis(const std::vector<int> shape, int axis) {
-  int count = 1;
-  for (int i = 0; i < axis; ++i) {
-    count *= shape[i];
-  }
-  return count;
-}
-int ReverseSequenceCPUKernel::CalcCountAfterAxis(const std::vector<int> shape, int axis) {
-  int count = 1;
-  for (int i = axis + 1; i < shape.size(); ++i) {
-    count *= shape[i];
-  }
-  return count;
-}
-
-int ReverseSequenceCPUKernel::ReSize() { return RET_OK; }
-
 int ReverseSequenceCPUKernel::Run() {
-  float *input0 = reinterpret_cast<float *>(inputs_.at(0)->Data());
-  int *input1 = reinterpret_cast<int *>(inputs_.at(1)->Data());
-  float *output = reinterpret_cast<float *>(outputs_.at(0)->Data());
-  ReverseSequence(input0, input1, output, reinterpret_cast<ReverseSequenceParameter *>(opParameter));
+  float *input0 = reinterpret_cast<float *>(in_tensors_.at(0)->MutableData());
+  void *input1 = in_tensors_.at(1)->MutableData();
+  float *output = reinterpret_cast<float *>(out_tensors_.at(0)->MutableData());
+  ReverseSequenceParameter *param = reinterpret_cast<ReverseSequenceParameter *>(op_parameter_);
+  param->is_seq_length_int32_ = in_tensors_.at(1)->data_type() == kNumberTypeInt32;
+  ReverseSequence(input0, input1, output, param);
   return RET_OK;
 }
 
-kernel::LiteKernel *CpuReverseSequenceFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                                        const std::vector<lite::tensor::Tensor *> &outputs,
-                                                        OpParameter *parameter, const lite::Context *ctx,
-                                                        const KernelKey &desc) {
+kernel::LiteKernel *CpuReverseSequenceFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                                        const std::vector<lite::Tensor *> &outputs,
+                                                        OpParameter *parameter, const lite::InnerContext *ctx,
+                                                        const KernelKey &desc,
+                                                        const mindspore::lite::PrimitiveC *primitive) {
   MS_ASSERT(parameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_ReverseSequence);
-  auto *kernel = new (std::nothrow) ReverseSequenceCPUKernel(parameter, inputs, outputs);
+  auto *kernel = new (std::nothrow) ReverseSequenceCPUKernel(parameter, inputs, outputs, ctx, primitive);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "Create kernel failed, name: " << parameter->name_;
+    free(parameter);
     return nullptr;
   }
   auto ret = kernel->Init();
@@ -114,4 +121,3 @@ kernel::LiteKernel *CpuReverseSequenceFp32KernelCreator(const std::vector<lite::
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_ReverseSequence, CpuReverseSequenceFp32KernelCreator)
 }  // namespace mindspore::kernel
-

@@ -95,42 +95,52 @@ class _AutoParallelContext:
         self.check_context_handle()
         return self._context_handle.get_global_rank()
 
-    def set_mirror_mean(self, mirror_mean):
+    def set_pipeline_stages(self, stages):
+        """Set the stages of the pipeline"""
+        self.check_context_handle()
+        self._context_handle.set_pipeline_stage_split_num(stages)
+
+    def get_pipeline_stages(self):
+        """Get the stages of the pipeline"""
+        self.check_context_handle()
+        return self._context_handle.get_pipeline_stage_split_num()
+
+    def set_gradients_mean(self, gradients_mean):
         """
-        Set mirror_mean flag.
+        Set gradients_mean flag.
 
         Note:
-            If mirror_mean is true, it will insert a div operator after parameter gradients allreduce.
+            If gradients_mean is true, it will insert a div operator after parameter gradients allreduce.
 
         Args:
-            mirror_mean (bool): The mirror_mean flag.
+            gradients_mean (bool): The gradients_mean flag.
         """
         self.check_context_handle()
-        self._context_handle.set_mirror_mean(mirror_mean)
+        self._context_handle.set_gradients_mean(gradients_mean)
 
-    def get_mirror_mean(self):
-        """Get mirror_mean flag."""
+    def get_gradients_mean(self):
+        """Get gradients_mean flag."""
         self.check_context_handle()
-        return self._context_handle.get_mirror_mean()
+        return self._context_handle.get_gradients_mean()
 
-    def set_cast_before_mirror(self, cast_before_mirror):
+    def set_gradient_fp32_sync(self, gradient_fp32_sync):
         """
-        Set cast_before_mirror.
+        Set gradient_fp32_sync.
 
         Note:
-            If cast_before_mirror is true,
+            If gradient_fp32_sync is true,
             it will convert tensor type from fp16 to fp32 before parameter gradients allreduce.
 
         Args:
-            cast_before_mirror (bool): The cast_before_mirror flag.
+            gradient_fp32_sync (bool): The gradient_fp32_sync flag.
         """
         self.check_context_handle()
-        self._context_handle.set_cast_before_mirror(cast_before_mirror)
+        self._context_handle.set_gradient_fp32_sync(gradient_fp32_sync)
 
-    def get_cast_before_mirror(self):
-        """Get cast_before_mirror flag."""
+    def get_gradient_fp32_sync(self):
+        """Get gradient_fp32_sync flag."""
         self.check_context_handle()
-        return self._context_handle.get_cast_before_mirror()
+        return self._context_handle.get_gradient_fp32_sync()
 
     def set_loss_repeated_mean(self, loss_repeated_mean):
         """
@@ -151,21 +161,6 @@ class _AutoParallelContext:
         """Get loss_repeated_mean flag."""
         self.check_context_handle()
         return self._context_handle.get_loss_repeated_mean()
-
-    def set_communication_backend(self, communication_backend):
-        """
-        Set communication backend.
-
-        Args:
-            communication_backend (str): The communication backend.
-        """
-        self.check_context_handle()
-        self._context_handle.set_communication_backend(communication_backend)
-
-    def get_communication_backend(self):
-        """Get communication backend."""
-        self.check_context_handle()
-        return self._context_handle.get_communication_backend()
 
     def set_parallel_mode(self, parallel_mode):
         """
@@ -212,6 +207,9 @@ class _AutoParallelContext:
             parameter_broadcast (bool): Parameter broadcast or not.
         """
         self.check_context_handle()
+        if parameter_broadcast is True and context.get_context("enable_ge") is False:
+            raise RuntimeError("Parameter broadcast is a developing feature. For now we suggest to"
+                               " use mindspore.common.set_seed() to share parameters among devices.")
         self._context_handle.set_parameter_broadcast(parameter_broadcast)
 
     def get_parameter_broadcast(self):
@@ -257,6 +255,10 @@ class _AutoParallelContext:
             strategy_ckpt_save_file (bool): Path to save parallel strategy checkpoint.
         """
         self.check_context_handle()
+        import os
+        dir_path = os.path.dirname(strategy_ckpt_save_file)
+        if dir_path and not os.path.exists(dir_path):
+            os.makedirs(dir_path)
         self._context_handle.set_strategy_ckpt_save_file(strategy_ckpt_save_file)
 
     def get_strategy_ckpt_save_file(self):
@@ -275,19 +277,28 @@ class _AutoParallelContext:
 
         Args:
             indices (list): Indices list.
-            group (str): The hccl communication group.
+            group (str): The communication group of hccl/nccl.
 
         Raises:
             TypeError: If type of indices item is not int.
             TypeError: If group is not a python str.
         """
         self.check_context_handle()
+        if not indices:
+            raise ValueError('indices can not be empty')
+
         if isinstance(indices, (list)):
             for index in indices:
                 if not isinstance(index, int):
                     raise TypeError('indices has invalid value')
         else:
             raise TypeError('indices must be a python list')
+
+        if len(set(indices)) != len(indices):
+            raise ValueError('indices has duplicate elements')
+
+        if sorted(indices) != indices:
+            raise ValueError('elements in indices must be sorted in ascending order')
 
         if isinstance(group, (str)):
             group_len = len(group)
@@ -303,7 +314,7 @@ class _AutoParallelContext:
                 group = _DEFAULT_NCCL_FUSION_GROUP_NAME
 
         self._context_handle.set_all_reduce_fusion_split_indices(indices, group)
-        if context.get_context("device_target") == "Ascend":
+        if context.get_context("device_target") == "Ascend" and context.get_context("enable_ge"):
             _set_fusion_strategy_by_idx(indices)
 
     def get_all_reduce_fusion_split_indices(self, group=""):
@@ -311,7 +322,7 @@ class _AutoParallelContext:
         Get allreduce fusion split indices.
 
         Args:
-            group (str): The hccl communication group.
+            group (str): The communication group of hccl/nccl.
 
         Returns:
             Return split sizes list according to the group.
@@ -340,7 +351,7 @@ class _AutoParallelContext:
 
         Args:
             sizes (list): Sizes list.
-            group (str): The hccl communication group.
+            group (str): The communication group of hccl/nccl.
 
         Raises:
             TypeError: If type of sizes item is not int.
@@ -376,7 +387,7 @@ class _AutoParallelContext:
         Get allreduce fusion split sizes.
 
         Args:
-            group (str): The hccl communication group.
+            group (str): The communication group of hccl/nccl.
 
         Returns:
             Return split sizes list according to the group.
@@ -468,37 +479,42 @@ def auto_parallel_context():
 _set_auto_parallel_context_func_map = {
     "device_num": auto_parallel_context().set_device_num,
     "global_rank": auto_parallel_context().set_global_rank,
-    "mirror_mean": auto_parallel_context().set_mirror_mean,
-    "cast_before_mirror": auto_parallel_context().set_cast_before_mirror,
+    "gradients_mean": auto_parallel_context().set_gradients_mean,
+    "gradient_fp32_sync": auto_parallel_context().set_gradient_fp32_sync,
     "loss_repeated_mean": auto_parallel_context().set_loss_repeated_mean,
+    "pipeline_stages": auto_parallel_context().set_pipeline_stages,
     "parallel_mode": auto_parallel_context().set_parallel_mode,
     "auto_parallel_search_mode": auto_parallel_context().set_strategy_search_mode,
     "parameter_broadcast": auto_parallel_context().set_parameter_broadcast,
     "strategy_ckpt_load_file": auto_parallel_context().set_strategy_ckpt_load_file,
     "strategy_ckpt_save_file": auto_parallel_context().set_strategy_ckpt_save_file,
     "full_batch": auto_parallel_context().set_full_batch,
-    "enable_parallel_optimizer": auto_parallel_context().set_enable_parallel_optimizer}
+    "enable_parallel_optimizer": auto_parallel_context().set_enable_parallel_optimizer,
+    "all_reduce_fusion_config": auto_parallel_context().set_all_reduce_fusion_split_indices}
 
 
 _get_auto_parallel_context_func_map = {
     "device_num": auto_parallel_context().get_device_num,
     "global_rank": auto_parallel_context().get_global_rank,
-    "mirror_mean": auto_parallel_context().get_mirror_mean,
-    "cast_before_mirror": auto_parallel_context().get_cast_before_mirror,
+    "gradients_mean": auto_parallel_context().get_gradients_mean,
+    "gradient_fp32_sync": auto_parallel_context().get_gradient_fp32_sync,
     "loss_repeated_mean": auto_parallel_context().get_loss_repeated_mean,
+    "pipeline_stages": auto_parallel_context().get_pipeline_stages,
     "parallel_mode": auto_parallel_context().get_parallel_mode,
     "auto_parallel_search_mode": auto_parallel_context().get_strategy_search_mode,
     "parameter_broadcast": auto_parallel_context().get_parameter_broadcast,
     "strategy_ckpt_load_file": auto_parallel_context().get_strategy_ckpt_load_file,
     "strategy_ckpt_save_file": auto_parallel_context().get_strategy_ckpt_save_file,
     "full_batch": auto_parallel_context().get_full_batch,
-    "enable_parallel_optimizer": auto_parallel_context().get_enable_parallel_optimizer}
+    "enable_parallel_optimizer": auto_parallel_context().get_enable_parallel_optimizer,
+    "all_reduce_fusion_config": auto_parallel_context().get_all_reduce_fusion_split_indices}
 
 
-@args_type_check(device_num=int, global_rank=int, mirror_mean=bool, cast_before_mirror=bool,
+@args_type_check(device_num=int, global_rank=int, gradients_mean=bool, gradient_fp32_sync=bool,
                  loss_repeated_mean=bool, parallel_mode=str, auto_parallel_search_mode=str,
                  parameter_broadcast=bool, strategy_ckpt_load_file=str,
-                 strategy_ckpt_save_file=str, full_batch=bool, enable_parallel_optimizer=bool)
+                 strategy_ckpt_save_file=str, full_batch=bool, enable_parallel_optimizer=bool,
+                 all_reduce_fusion_config=list)
 
 def _set_auto_parallel_context(**kwargs):
     """
@@ -510,10 +526,11 @@ def _set_auto_parallel_context(**kwargs):
     Args:
         device_num (int): Available device number, the value must be in [1, 4096]. Default: 1.
         global_rank (int): Global rank id, the value must be in [0, 4095]. Default: 0.
-        mirror_mean (bool): Whether to perform mean operator after all-reduce of mirror. Default: False.
+        gradients_mean (bool): Whether to perform mean operator after all-reduce of mirror. Default: False.
         loss_repeated_mean (bool): Whether to perform mean operator in backward in the case of repeated
-                          calculations. Default: True.
-        cast_before_mirror (bool): Insert Mirror Op after the cast if this flag is True. Default: True.
+                        calculations. Default: True.
+        gradient_fp32_sync (bool): Gradients allreduce by fp32 even though gradients is fp16 if this flag is True.
+                        Default: True.
         parallel_mode (str): There are five kinds of parallel modes, "stand_alone", "data_parallel",
                      "hybrid_parallel", "semi_auto_parallel" and "auto_parallel". Default: "stand_alone".
 
@@ -540,6 +557,11 @@ def _set_auto_parallel_context(**kwargs):
         strategy_ckpt_save_file (str): The path to save parallel strategy checkpoint. Default: ''
         full_batch (bool): Whether to load the whole batch on each device. Default: False.
         enable_parallel_optimizer (bool): Enable using optimizer segmentation or not. Default: False.
+        all_reduce_fusion_config (list): Set allreduce fusion strategy by parameters indices.
+        pipeline_stages (int): Set the stage information for pipeline parallel. This indicates how
+                        the devices are distributed alone the pipeline. The total devices will be divided into
+                        'pipeline_stags' stages. This currently could only be used when
+                        parall mode semi_auto_parallel is enabled. Default: 0
 
     Raises:
         ValueError: If input key is not attribute in auto parallel context.
@@ -569,19 +591,20 @@ def _get_auto_parallel_context(attr_key):
     get_func = _get_auto_parallel_context_func_map[attr_key]
     return get_func()
 
-
 def _reset_auto_parallel_context():
     """
     Reset auto parallel context attributes to the default values:
 
     - device_num: 1.
     - global_rank: 0.
-    - mirror_mean: False.
-    - cast_before_mirror: True.
+    - gradients_mean: False.
+    - gradient_fp32_sync: True.
     - parallel_mode: "stand_alone".
     - parameter_broadcast: False.
     - strategy_ckpt_load_file: ""
     - strategy_ckpt_save_file: ""
     - enable_parallel_optimizer: False
+    - auto_parallel_search_mode: dynamic_programming
+    - pipeline_stages: 0
     """
     auto_parallel_context().reset()

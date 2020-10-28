@@ -32,6 +32,10 @@ table QuantParam {
     narrowRange: bool = true;
     numBits: int = 8;
     inited: bool = false;
+    varCorr: double = 1;
+    meanCorr: double = 0;
+    dstDtype: int = 32;
+    clusters: [float];
 }
 
 table Tensor {
@@ -56,6 +60,7 @@ union PrimitiveType {
     BatchNorm,
     BiasAdd,
     Pooling,
+    ROIPooling,
     DepthwiseConv2D,
     DeDepthwiseConv2D,
     Resize,
@@ -79,7 +84,7 @@ union PrimitiveType {
     Pad,
     Maximum,
     Minimum,
-    CaffePReLU,
+    PReLU,
     LeakyReLU,
     ArgMax,
     ArgMin,
@@ -125,7 +130,6 @@ union PrimitiveType {
     Broadcast,
     BroadcastTo,
     Lrn,
-    Prelu,
     ZerosLike,
     TopK,
     SpaceToDepth,
@@ -154,6 +158,7 @@ union PrimitiveType {
     Select,
     Scatter,
     ScatterND,
+    ConstantOfShape,
     Unique,
     Unstack,
     LogicalAnd,
@@ -169,6 +174,7 @@ union PrimitiveType {
     AddFold,
     SquaredDifference,
     Flatten,
+    FlattenGrad,
     TupleGetItem,
     Div,
     Where,
@@ -177,8 +183,9 @@ union PrimitiveType {
     Conv2DGradFilter,
     Conv2DGradInput,
     PoolingGrad,
-    BNGradInput,
-    OptMomentum,
+    BNGrad,
+    Assign,
+    ApplyMomentum,
     BiasGrad,
     SoftmaxCrossEntropy,
     AddGrad,
@@ -189,12 +196,48 @@ union PrimitiveType {
     ActivationGrad,
     PriorBox,
     SpaceToBatchND,
-    TopKV2
+    Depend,
+    Return,
+    MakeTuple,
+    ToFormat,
+    Proposal,
+    Custom,
+    BlackBox,
+    NegGrad,
+    LogGrad,
+    BatchToSpaceND,
+    LshProjection,
+    HashtableLookup,
+    SkipGram,
+    DeConv2DGradFilter,
+    CustomPredict,
+    CustomNormalize,
+    CustomExtractFeatures,
+    AudioSpectrogram,
+    Mfcc,
+    Rfft,
+    FftReal,
+    FftImag,
+    Sgd,
+    Adam,
+    GroupConv2DGradInput,
+    Loop,
+    NonMaxSuppression,
+    InstanceNorm,
+    Identity,
+    LayerNorm,
+    While,
+    ControlDepend,
+    UnsortedSegmentSum,
+    AssignAdd,
+    OnesLike,
+    BinaryCrossEntropyGrad,
+    BinaryCrossEntropy
 }
 
 enum QuantType: int {
     QUANT_NONE,
-    AwareTrainning,
+    AwareTraining,
     WeightQuant,
     PostTraining
 }
@@ -214,12 +257,14 @@ table CNode {
 
 table MetaGraph {
     name: string;
+    version: string;
     fmkType: int; // 0:tf,1:caffe
     inputIndex: [uint];
     outputIndex: [uint];
     mempoolSize: uint;
     nodes: [CNode];
     allTensors: [Tensor]; // weight + input + output
+    subGraph : [MetaGraph];
 }
 
 root_type MetaGraph;

@@ -20,8 +20,8 @@
 #include "runtime/device/ascend/ascend_stream_assign.h"
 #endif
 #ifdef ENABLE_DEBUGGER
-#include "debug/debugger/debugger.h"
 #include "debug/debug_services.h"
+#include "debug/debugger/debugger.h"
 #endif
 
 namespace mindspore {
@@ -80,11 +80,12 @@ bool BestFitMemReuse::IsUsable(const KernelDefPtr &kernel_curr, const MembufPtr 
   MS_EXCEPTION_IF_NULL(kernel_prev);
 #ifdef ENABLE_DEBUGGER
   auto debugger_ = mindspore::Debugger::GetInstance();
-  DebugServices *debug_services = debugger_->debug_services();
-  auto watchpoint_table = debug_services->GetWatchpointTable();
-  std::string current_kernel_name = kernel_curr->scope_full_name();
-  if (debug_services->IsWatchPoint(current_kernel_name, watchpoint_table)) {
-    return false;
+  if (debugger_->DebuggerBackendEnabled()) {
+    DebugServices *debug_services = debugger_->debug_services();
+    std::string current_kernel_name = kernel_curr->scope_full_name();
+    if (debug_services->IsWatchPoint(current_kernel_name)) {
+      return false;
+    }
   }
 #endif
   auto curr_stream_id = kernel_curr->stream_id();
@@ -176,7 +177,6 @@ void BestFitMemReuse::AssignCommonNodeOutputOffset() {
 
 void BestFitMemReuse::AssignCommunicationNodeOutputOffset() {
   size_t total_kernel_output_size = 0;
-  size_t output_num = 0;
   // get all output size
   MS_EXCEPTION_IF_NULL(current_kernel_);
   for (const auto &tensor_idx : current_kernel_->GetOutputRefIndexs()) {
@@ -203,7 +203,7 @@ void BestFitMemReuse::AssignCommunicationNodeOutputOffset() {
     size_t index = GetTensorIndex(tensor_idx);
     auto tensor_desc = tensor_ptr_list_[index];
     MS_EXCEPTION_IF_NULL(tensor_desc);
-    if (output_index == 0 || output_index == output_num - 1) {
+    if (output_index == 0) {
       tensor_desc->size_ += kDefaultMemAlignSize;
     }
 

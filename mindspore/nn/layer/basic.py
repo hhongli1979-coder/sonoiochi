@@ -12,26 +12,27 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+
 """basic"""
+
 import numpy as np
 import mindspore.common.dtype as mstype
+from mindspore.common.seed import _get_graph_seed
 from mindspore.common.tensor import Tensor
 from mindspore.common.initializer import initializer
-from mindspore._checkparam import check_int_positive, check_bool
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
 from mindspore.ops.functional import identity
 from mindspore.ops.operations import _inner_ops as inner
-from mindspore.ops.primitive import constexpr
+from mindspore.ops.primitive import constexpr, Primitive
 from mindspore.common.parameter import Parameter
 from mindspore._extends import cell_attr_register
+from mindspore._checkparam import Rel, Validator
 from mindspore.common.api import ms_function
 from mindspore import context
-from mindspore.ops import _selected_ops
 from ..cell import Cell
 from .activation import get_activation
-from ..._checkparam import Validator as validator
-from ..._checkparam import Rel
+
 
 __all__ = ['Dropout', 'Flatten', 'Dense', 'ClipByNorm', 'Norm', 'OneHot', 'Pad', 'Unfold',
            'MatrixDiag', 'MatrixDiagPart', 'MatrixSetDiag']
@@ -60,42 +61,44 @@ class Dropout(Cell):
     Args:
         keep_prob (float): The keep rate, greater than 0 and less equal than 1. E.g. rate=0.9,
                    dropping out 10% of input units. Default: 0.5.
-        seed0 (int): The first random seed. Default: 0.
-        seed1 (int): The second random seed. Default: 0.
         dtype (:class:`mindspore.dtype`): Data type of input. Default: mindspore.float32.
 
     Raises:
-        ValueError: If keep_prob is not in range (0, 1).
+        ValueError: If `keep_prob` is not in range (0, 1].
 
     Inputs:
-        - **input** (Tensor) - An N-D Tensor.
+        - **input** (Tensor) - The input tensor.
 
     Outputs:
         Tensor, output tensor with the same shape as the input.
 
     Examples:
-        >>> x = Tensor(np.ones([20, 16, 50]), mindspore.float32)
+        >>> x = Tensor(np.ones([2, 2, 3]), mindspore.float32)
         >>> net = nn.Dropout(keep_prob=0.8)
         >>> net(x)
+        [[[1.0, 1.0, 1.0],
+          [1.0, 1.0, 1.0]],
+         [[1.0, 1.0, 1.0],
+          [1.0, 1.0, 1.0]]]
     """
 
-    def __init__(self, keep_prob=0.5, seed0=0, seed1=0, dtype=mstype.float32):
+    def __init__(self, keep_prob=0.5, dtype=mstype.float32):
         super(Dropout, self).__init__()
         if keep_prob <= 0 or keep_prob > 1:
             raise ValueError("dropout probability should be a number in range (0, 1], but got {}".format(keep_prob))
-        validator.check_subclass("dtype", dtype, mstype.number_type, self.cls_name)
+        Validator.check_subclass("dtype", dtype, mstype.number_type, self.cls_name)
+        Validator.check_value_type('keep_prob', keep_prob, [float], self.cls_name)
         self.keep_prob = keep_prob
+        seed0, seed1 = _get_graph_seed(0, "dropout")
         self.seed0 = seed0
         self.seed1 = seed1
         self.dtype = dtype
         self.get_shape = P.Shape()
-        self.dropout_gen_mask = P.DropoutGenMask(Seed0=seed0, Seed1=seed1)
+        self.dropout_gen_mask = P.DropoutGenMask(Seed0=self.seed0, Seed1=self.seed1)
         self.dropout_do_mask = P.DropoutDoMask()
         self.cast = P.Cast()
         self.is_gpu = context.get_context('device_target') in ["GPU"]
-
-        if self.is_gpu:
-            self.dropout = P.Dropout(keep_prob)
+        self.dropout = P.Dropout(keep_prob)
 
     def construct(self, x):
         if not self.training:
@@ -110,14 +113,15 @@ class Dropout(Cell):
 
         shape = self.get_shape(x)
         dtype = P.DType()(x)
-        keep_prob = self.cast(self.keep_prob, dtype)
+        if _is_float_dtype(dtype):
+            keep_prob = self.cast(self.keep_prob, dtype)
+        else:
+            keep_prob = self.cast(self.keep_prob, mstype.float16)
         output = self.dropout_gen_mask(shape, keep_prob)
         return self.dropout_do_mask(x, output, keep_prob)
 
     def extend_repr(self):
-        str_info = 'keep_prob={}, Seed0={}, Seed1={}, dtype={}' \
-                   .format(self.keep_prob, self.seed0, self.seed1, self.dtype)
-        return str_info
+        return 'keep_prob={}, dtype={}'.format(self.keep_prob, self.dtype)
 
 
 class Flatten(Cell):
@@ -134,10 +138,8 @@ class Flatten(Cell):
         the product of the remaining dimensions.
 
     Examples:
-        >>> net = nn.Flatten()
         >>> input = Tensor(np.array([[[1.2, 1.2], [2.1, 2.1]], [[2.2, 2.2], [3.2, 3.2]]]), mindspore.float32)
-        >>> input.shape
-        (2, 2, 2)
+        >>> net = nn.Flatten()
         >>> net(input)
         [[1.2 1.2 2.1 2.1]
          [2.2 2.2 3.2 3.2]]
@@ -152,15 +154,15 @@ class Flatten(Cell):
 
 class Dense(Cell):
     r"""
-    The fully connected layer.
+    The dense connected layer.
 
-    Applies dense-connected layer for the input. This layer implements the operation as:
+    Applies dense connected layer for the input. This layer implements the operation as:
 
     .. math::
         \text{outputs} = \text{activation}(\text{inputs} * \text{kernel} + \text{bias}),
 
     where :math:`\text{activation}` is the activation function passed as the activation
-    argument (if passed in), :math:`\text{activation}` is a weight matrix with the same
+    argument (if passed in), :math:`\text{kernel}` is a weight matrix with the same
     data type as the inputs created by the layer, and :math:`\text{bias}` is a bias vector
     with the same data type as the inputs created by the layer (only if has_bias is True).
 
@@ -172,8 +174,8 @@ class Dense(Cell):
         bias_init (Union[Tensor, str, Initializer, numbers.Number]): The trainable bias_init parameter. The dtype is
             same as input x. The values of str refer to the function `initializer`. Default: 'zeros'.
         has_bias (bool): Specifies whether the layer uses a bias vector. Default: True.
-        activation (str): activate function applied to the output of the fully connected layer, eg. 'relu'.
-            Default: None.
+        activation (Union[str, Cell, Primitive]): activate function applied to the output of the fully connected layer,
+            eg. 'ReLU'.Default: None.
 
     Raises:
         ValueError: If weight_init or bias_init shape is incorrect.
@@ -185,8 +187,8 @@ class Dense(Cell):
         Tensor of shape :math:`(N, out\_channels)`.
 
     Examples:
-        >>> net = nn.Dense(3, 4)
         >>> input = Tensor(np.random.randint(0, 255, [2, 3]), mindspore.float32)
+        >>> net = nn.Dense(3, 4)
         >>> net(input)
         [[ 2.5246444   2.2738023   0.5711005  -3.9399147 ]
          [ 1.0739875   4.0155234   0.94188046 -5.459526  ]]
@@ -200,48 +202,45 @@ class Dense(Cell):
                  has_bias=True,
                  activation=None):
         super(Dense, self).__init__()
-        self.in_channels = check_int_positive(in_channels)
-        self.out_channels = check_int_positive(out_channels)
-        self.has_bias = check_bool(has_bias)
+        self.in_channels = Validator.check_positive_int(in_channels)
+        self.out_channels = Validator.check_positive_int(out_channels)
+        self.has_bias = Validator.check_bool(has_bias)
 
         if isinstance(weight_init, Tensor):
             if weight_init.dim() != 2 or weight_init.shape[0] != out_channels or \
                weight_init.shape[1] != in_channels:
-                raise ValueError("weight_init shape error")
-
+                raise ValueError("Weight init shape error.")
         self.weight = Parameter(initializer(weight_init, [out_channels, in_channels]), name="weight")
 
+        self.bias = None
         if self.has_bias:
             if isinstance(bias_init, Tensor):
                 if bias_init.dim() != 1 or bias_init.shape[0] != out_channels:
-                    raise ValueError("bias_init shape error")
-
+                    raise ValueError("Bias init shape error.")
             self.bias = Parameter(initializer(bias_init, [out_channels]), name="bias")
+            self.bias_add = P.BiasAdd()
 
         self.matmul = P.MatMul(transpose_b=True)
-        self.bias_add = _selected_ops.BiasAdd()
-
-        self.activation = get_activation(activation)
+        self.activation = get_activation(activation) if isinstance(activation, str) else activation
+        if activation is not None and not isinstance(self.activation, (Cell, Primitive)):
+            raise TypeError("The activation must be str or Cell or Primitive,"" but got {}.".format(activation))
         self.activation_flag = self.activation is not None
 
     def construct(self, x):
-        output = self.matmul(x, self.weight)
+        x = self.matmul(x, self.weight)
         if self.has_bias:
-            output = self.bias_add(output, self.bias)
+            x = self.bias_add(x, self.bias)
         if self.activation_flag:
-            return self.activation(output)
-        return output
+            x = self.activation(x)
+        return x
 
     def extend_repr(self):
-        str_info = 'in_channels={}, out_channels={}, weight={}, has_bias={}' \
-                   .format(self.in_channels, self.out_channels, self.weight, self.has_bias)
+        s = 'input_channels={}, output_channels={}'.format(self.in_channels, self.out_channels)
         if self.has_bias:
-            str_info = str_info + ', bias={}'.format(self.bias)
-
+            s += ', has_bias={}'.format(self.has_bias)
         if self.activation_flag:
-            str_info = str_info + ', activation={}'.format(self.activation)
-
-        return str_info
+            s += ', activation={}'.fomat(self.activation)
+        return s
 
 
 @constexpr
@@ -254,6 +253,12 @@ def _is_equal_one(x):
 def _dtype_check(x_dtype):
     if x_dtype not in [mstype.float32, mstype.float16]:
         raise  TypeError("The input type must be float32 or float16.")
+
+@constexpr
+def _is_float_dtype(dtype):
+    if dtype in [mstype.float32, mstype.float16]:
+        return True
+    return False
 
 class ClipByNorm(Cell):
     r"""
@@ -268,7 +273,7 @@ class ClipByNorm(Cell):
     where :math:`L_2(X)` is the :math:`L_2`-norm of :math:`X`.
 
     Inputs:
-        - **input** (Tensor) - Tensor of shape N-D. The type should be float32 or float16.
+        - **input** (Tensor) - Tensor of shape N-D. The type must be float32 or float16.
         - **clip_norm** (Tensor) - A scalar Tensor of shape :math:`()` or :math:`(1)`.
 
     Outputs:
@@ -324,8 +329,8 @@ class Norm(Cell):
     Computes the norm of vectors, currently including Euclidean norm, i.e., :math:`L_2`-norm.
 
     Args:
-        axis (tuple): The axis over which to compute vector norms. Default: ().
-        keep_dims (bool): If True, the axis indicated in `axis` are kept with size 1. Otherwise,
+        axis (Union[tuple, int]): The axis over which to compute vector norms. Default: ().
+        keep_dims (bool): If true, the axis indicated in `axis` are kept with size 1. Otherwise,
                    the dimensions in `axis` are removed from the output shape. Default: False.
 
     Inputs:
@@ -337,12 +342,14 @@ class Norm(Cell):
 
     Examples:
         >>> net = nn.Norm(axis=0)
-        >>> input = Tensor(np.random.randint(0, 10, [4, 16]), mindspore.float32)
+        >>> input = Tensor(np.random.randint(0, 10, [2, 4]), mindspore.float32)
         >>> net(input)
+        [2.236068 9.848858 4. 5.656854]
     """
 
     def __init__(self, axis=(), keep_dims=False):
         super(Norm, self).__init__()
+        Validator.check_value_type("keep_dims", keep_dims, [bool], self.cls_name)
         self.axis = axis
         self.keep_dims = keep_dims
         self.reduce_sum = P.ReduceSum(True)
@@ -357,8 +364,7 @@ class Norm(Cell):
         return x
 
     def extend_repr(self):
-        str_info = 'axis={}, keep_dims={}'.format(self.axis, self.keep_dims)
-        return str_info
+        return 'axis={}, keep_dims={}'.format(self.axis, self.keep_dims)
 
 
 class OneHot(Cell):
@@ -373,8 +379,8 @@ class OneHot(Cell):
         axis is created at dimension `axis`.
 
     Args:
-        axis (int): Features x depth if axis == -1, depth x features
-                    if axis == 0. Default: -1.
+        axis (int): Features x depth if axis is -1, depth x features
+                    if axis is 0. Default: -1.
         depth (int): A scalar defining the depth of the one hot dimension. Default: 1.
         on_value (float): A scalar defining the value to fill in output[i][j]
                           when indices[j] = i. Default: 1.0.
@@ -466,12 +472,14 @@ class Pad(Cell):
         super(Pad, self).__init__()
         self.mode = mode
         self.paddings = paddings
-        validator.check_string('mode', self.mode, ["CONSTANT", "REFLECT", "SYMMETRIC"], self.cls_name)
+        Validator.check_string(self.mode, ["CONSTANT", "REFLECT", "SYMMETRIC"], 'mode', self.cls_name)
         if not isinstance(paddings, tuple):
             raise TypeError('Paddings must be tuple type.')
         for item in paddings:
             if len(item) != 2:
                 raise ValueError('The shape of paddings must be (n, 2).')
+        if len(paddings) > 4:
+            raise ValueError('Only padding up to 4 dims is supported')
         if mode == "CONSTANT":
             self.pad = P.Pad(self.paddings)
         else:
@@ -492,18 +500,18 @@ class Unfold(Cell):
     The input tensor must be a 4-D tensor and the data format is NCHW.
 
     Args:
-        ksizes (Union[tuple[int], list[int]]): The size of sliding window, should be a tuple or list of int,
+        ksizes (Union[tuple[int], list[int]]): The size of sliding window, must be a tuple or a list of integers,
             and the format is [1, ksize_row, ksize_col, 1].
         strides (Union[tuple[int], list[int]]): Distance between the centers of the two consecutive patches,
-            should be a tuple or list of int, and the format is [1, stride_row, stride_col, 1].
-        rates (Union[tuple[int], list[int]]): In each extracted patch, the gap between the corresponding dim
-            pixel positions, should be a tuple or list of int, and the format is [1, rate_row, rate_col, 1].
+            must be a tuple or list of int, and the format is [1, stride_row, stride_col, 1].
+        rates (Union[tuple[int], list[int]]): In each extracted patch, the gap between the corresponding dimension
+            pixel positions, must be a tuple or a list of integers, and the format is [1, rate_row, rate_col, 1].
         padding (str): The type of padding algorithm, is a string whose value is "same" or "valid",
             not case sensitive. Default: "valid".
 
             - same: Means that the patch can take the part beyond the original image, and this part is filled with 0.
 
-            - valid: Means that the patch area taken must be completely contained in the original image.
+            - valid: Means that the taken patch area must be completely covered in the original image.
 
     Inputs:
         - **input_x** (Tensor) - A 4-D tensor whose shape is [in_batch, in_depth, in_row, in_col] and
@@ -511,7 +519,7 @@ class Unfold(Cell):
 
     Outputs:
         Tensor, a 4-D tensor whose data type is same as 'input_x',
-        and the shape is [out_batch, out_depth, out_row, out_col], the out_batch is same as the in_batch.
+        and the shape is [out_batch, out_depth, out_row, out_col], the out_batch is the same as the in_batch.
 
     Examples:
         >>> net = Unfold(ksizes=[1, 2, 2, 1], strides=[1, 1, 1, 1], rates=[1, 1, 1, 1])
@@ -527,17 +535,21 @@ class Unfold(Cell):
         self.transpose = P.Transpose()
         self.format_NHWC = (0, 2, 3, 1)
         self.format_NCHW = (0, 3, 1, 2)
+        self.is_ge = context.get_context("enable_ge")
 
     def construct(self, input_x):
-        x_transpose = self.transpose(input_x, self.format_NHWC)
-        ret = self.extract_image_patches(x_transpose)
-        ret_transpose = self.transpose(ret, self.format_NCHW)
-        return ret_transpose
+        if self.is_ge:
+            x_transpose = self.transpose(input_x, self.format_NHWC)
+            ret = self.extract_image_patches(x_transpose)
+            result = self.transpose(ret, self.format_NCHW)
+        else:
+            result = self.extract_image_patches(input_x)
+        return result
 
 
 @constexpr
 def _get_matrix_diag_assist(x_shape, x_dtype):
-    validator.check_integer("x rank", len(x_shape), 1, Rel.GE, "_get_matrix_diag_assist")
+    Validator.check_int(len(x_shape), 1, Rel.GE, "x rank", "_get_matrix_diag_assist")
     base_eye = np.eye(x_shape[-1], x_shape[-1]).reshape(-1)
     assist = np.tile(base_eye, x_shape[:-1]).reshape(x_shape + (x_shape[-1],))
     return Tensor(assist, x_dtype)
@@ -545,7 +557,7 @@ def _get_matrix_diag_assist(x_shape, x_dtype):
 
 @constexpr
 def _get_matrix_diag_part_assist(x_shape, x_dtype):
-    validator.check_integer("x rank", len(x_shape), 2, Rel.GE, "_get_matrix_diag_part_assist")
+    Validator.check_int(len(x_shape), 2, Rel.GE, "x rank", "_get_matrix_diag_part_assist")
     base_eye = np.eye(x_shape[-2], x_shape[-1]).reshape(-1)
     assist = np.tile(base_eye, x_shape[:-2]).reshape(x_shape)
     return Tensor(assist, x_dtype)
@@ -556,11 +568,11 @@ class MatrixDiag(Cell):
     Returns a batched diagonal tensor with a given batched diagonal values.
 
     Inputs:
-        - **x** (Tensor) - The diagonal values. It can be of the following data types:
-          float32, float16, int32, int8, uint8.
+        - **x** (Tensor) - The diagonal values. It can be one of the following data types:
+          float32, float16, int32, int8, and uint8.
 
     Outputs:
-        Tensor, same type as input `x`. The shape should be x.shape + (x.shape[-1], ).
+        Tensor, has the same type as input `x`. The shape must be x.shape + (x.shape[-1], ).
 
     Examples:
         >>> x = Tensor(np.array([1, -1]), mstype.float32)
@@ -587,11 +599,11 @@ class MatrixDiagPart(Cell):
     Returns the batched diagonal part of a batched tensor.
 
     Inputs:
-        - **x** (Tensor) - The batched tensor. It can be of the following data types:
-          float32, float16, int32, int8, uint8.
+        - **x** (Tensor) - The batched tensor. It can be one of the following data types:
+          float32, float16, int32, int8, and uint8.
 
     Outputs:
-        Tensor, same type as input `x`. The shape should be x.shape[:-2] + [min(x.shape[-2:])].
+        Tensor, has the same type as input `x`. The shape must be x.shape[:-2] + [min(x.shape[-2:])].
 
     Examples:
         >>> x = Tensor([[[-1, 0], [0, 1]], [[-1, 0], [0, 1]], [[-1, 0], [0, 1]]], mindspore.float32)
@@ -617,12 +629,12 @@ class MatrixSetDiag(Cell):
     Modify the batched diagonal part of a batched tensor.
 
     Inputs:
-        - **x** (Tensor) - The batched tensor. It can be of the following data types:
-          float32, float16, int32, int8, uint8.
-        - **diagonal** (Tensor) - The diagonal values.
+        - **x** (Tensor) - The batched tensor. Rank k+1, where k >= 1. It can be one of the following data types:
+          float32, float16, int32, int8, and uint8.
+        - **diagonal** (Tensor) - The diagonal values. Must have the same type as input `x`. Rank k, where k >= 1.
 
     Outputs:
-        Tensor, same type as input `x`. The shape same as `x`.
+        Tensor, has the same type and shape as input `x`.
 
     Examples:
         >>> x = Tensor([[[-1, 0], [0, 1]], [[-1, 0], [0, 1]], [[-1, 0], [0, 1]]], mindspore.float32)

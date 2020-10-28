@@ -19,16 +19,17 @@ import filecmp
 import glob
 import json
 import os
+
 import numpy as np
+from test_minddataset_sampler import add_and_remove_cv_file, get_data, CV_DIR_NAME, CV_FILE_NAME
+from util import config_get_set_num_parallel_workers
 
 import mindspore.dataset as ds
 import mindspore.dataset.transforms.c_transforms as c
-import mindspore.dataset.transforms.vision.c_transforms as vision
+import mindspore.dataset.vision.c_transforms as vision
 from mindspore import log as logger
-from mindspore.dataset.transforms.vision import Inter
+from mindspore.dataset.vision import Inter
 
-from test_minddataset_sampler import add_and_remove_cv_file, get_data, CV_DIR_NAME, CV_FILE_NAME
-from util import config_get_set_num_parallel_workers
 
 def test_imagefolder(remove_json_files=True):
     """
@@ -45,13 +46,13 @@ def test_imagefolder(remove_json_files=True):
 
     # Constructing DE pipeline
     sampler = ds.WeightedRandomSampler(weights, 11)
-    data1 = ds.ImageFolderDatasetV2(data_dir, sampler=sampler)
+    data1 = ds.ImageFolderDataset(data_dir, sampler=sampler)
     data1 = data1.repeat(1)
-    data1 = data1.map(input_columns=["image"], operations=[vision.Decode(True)])
+    data1 = data1.map(operations=[vision.Decode(True)], input_columns=["image"])
     rescale_op = vision.Rescale(rescale, shift)
 
     resize_op = vision.Resize((resize_height, resize_width), Inter.LINEAR)
-    data1 = data1.map(input_columns=["image"], operations=[rescale_op, resize_op])
+    data1 = data1.map(operations=[rescale_op, resize_op], input_columns=["image"])
     data1 = data1.batch(2)
 
     # Serialize the dataset pre-processing pipeline.
@@ -77,8 +78,10 @@ def test_imagefolder(remove_json_files=True):
     data4 = ds.deserialize(input_dict=ds1_dict)
     num_samples = 0
     # Iterate and compare the data in the original pipeline (data1) against the deserialized pipeline (data2)
-    for item1, item2, item3, item4 in zip(data1.create_dict_iterator(), data2.create_dict_iterator(),
-                                          data3.create_dict_iterator(), data4.create_dict_iterator()):
+    for item1, item2, item3, item4 in zip(data1.create_dict_iterator(num_epochs=1, output_numpy=True),
+                                          data2.create_dict_iterator(num_epochs=1, output_numpy=True),
+                                          data3.create_dict_iterator(num_epochs=1, output_numpy=True),
+                                          data4.create_dict_iterator(num_epochs=1, output_numpy=True)):
         np.testing.assert_array_equal(item1['image'], item2['image'])
         np.testing.assert_array_equal(item1['image'], item3['image'])
         np.testing.assert_array_equal(item1['label'], item2['label'])
@@ -99,9 +102,9 @@ def test_mnist_dataset(remove_json_files=True):
     data_dir = "../data/dataset/testMnistData"
     ds.config.set_seed(1)
 
-    data1 = ds.MnistDataset(data_dir, 100)
+    data1 = ds.MnistDataset(data_dir, num_samples=100)
     one_hot_encode = c.OneHot(10)  # num_classes is input argument
-    data1 = data1.map(input_columns="label", operations=one_hot_encode)
+    data1 = data1.map(operations=one_hot_encode, input_columns="label")
 
     # batch_size is input argument
     data1 = data1.batch(batch_size=10, drop_remainder=True)
@@ -117,8 +120,9 @@ def test_mnist_dataset(remove_json_files=True):
     data3 = ds.deserialize(json_filepath="mnist_dataset_pipeline_1.json")
 
     num = 0
-    for data1, data2, data3 in zip(data1.create_dict_iterator(), data2.create_dict_iterator(),
-                                   data3.create_dict_iterator()):
+    for data1, data2, data3 in zip(data1.create_dict_iterator(num_epochs=1, output_numpy=True),
+                                   data2.create_dict_iterator(num_epochs=1, output_numpy=True),
+                                   data3.create_dict_iterator(num_epochs=1, output_numpy=True)):
         np.testing.assert_array_equal(data1['image'], data2['image'])
         np.testing.assert_array_equal(data1['image'], data3['image'])
         np.testing.assert_array_equal(data1['label'], data2['label'])
@@ -156,7 +160,8 @@ def test_zip_dataset(remove_json_files=True):
     assert filecmp.cmp('zip_dataset_pipeline.json', 'zip_dataset_pipeline_1.json')
 
     rows = 0
-    for d0, d3, d4 in zip(ds0, data3, data4):
+    for d0, d3, d4 in zip(ds0.create_tuple_iterator(output_numpy=True), data3.create_tuple_iterator(output_numpy=True),
+                          data4.create_tuple_iterator(output_numpy=True)):
         num_cols = len(d0)
         offset = 0
         for t1 in d0:
@@ -182,8 +187,8 @@ def test_random_crop():
     data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"])
     decode_op = vision.Decode()
     random_crop_op = vision.RandomCrop([512, 512], [200, 200, 200, 200])
-    data1 = data1.map(input_columns="image", operations=decode_op)
-    data1 = data1.map(input_columns="image", operations=random_crop_op)
+    data1 = data1.map(operations=decode_op, input_columns="image")
+    data1 = data1.map(operations=random_crop_op, input_columns="image")
 
     # Serializing into python dictionary
     ds1_dict = ds.serialize(data1)
@@ -195,10 +200,11 @@ def test_random_crop():
 
     # Second dataset
     data2 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"])
-    data2 = data2.map(input_columns="image", operations=decode_op)
+    data2 = data2.map(operations=decode_op, input_columns="image")
 
-    for item1, item1_1, item2 in zip(data1.create_dict_iterator(), data1_1.create_dict_iterator(),
-                                     data2.create_dict_iterator()):
+    for item1, item1_1, item2 in zip(data1.create_dict_iterator(num_epochs=1, output_numpy=True),
+                                     data1_1.create_dict_iterator(num_epochs=1, output_numpy=True),
+                                     data2.create_dict_iterator(num_epochs=1, output_numpy=True)):
         np.testing.assert_array_equal(item1['image'], item1_1['image'])
         _ = item2["image"]
 
@@ -251,7 +257,7 @@ def test_minddataset(add_and_remove_cv_file):
     _ = get_data(CV_DIR_NAME)
     assert data_set.get_dataset_size() == 5
     num_iter = 0
-    for _ in data_set.create_dict_iterator():
+    for _ in data_set.create_dict_iterator(num_epochs=1, output_numpy=True):
         num_iter += 1
     assert num_iter == 5
 

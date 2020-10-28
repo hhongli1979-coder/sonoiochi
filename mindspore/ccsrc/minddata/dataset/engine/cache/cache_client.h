@@ -16,17 +16,28 @@
 #ifndef MINDSPORE_CCSRC_MINDDATA_DATASET_ENGINE_CACHE_CLIENT_H_
 #define MINDSPORE_CCSRC_MINDDATA_DATASET_ENGINE_CACHE_CLIENT_H_
 
+#include <atomic>
 #include <iostream>
+#include <limits>
 #include <memory>
+#include <map>
+#include <mutex>
+#include <set>
 #include <string>
 #include <unordered_map>
 #include <utility>
 #include <vector>
 
+#include "minddata/dataset/core/config_manager.h"
+#ifdef ENABLE_CACHE
+#include "minddata/dataset/engine/cache/cache_grpc_client.h"
+#else
+#include "minddata/dataset/engine/cache/stub/cache_grpc_client.h"
+#endif
 #include "minddata/dataset/engine/data_buffer.h"
-#include "minddata/dataset/engine/cache/cache_server.h"
-#include "minddata/dataset/engine/cache/de_tensor_generated.h"
 #include "minddata/dataset/util/lock.h"
+#include "minddata/dataset/util/cond_var.h"
+#include "minddata/dataset/util/queue_map.h"
 
 namespace mindspore {
 namespace dataset {
@@ -35,18 +46,103 @@ namespace dataset {
 /// rows, etc.
 class CacheClient {
  public:
+  friend class CacheMergeOp;
+
+  /// \brief A builder to help creating a CacheClient object
+  class Builder {
+   public:
+    Builder();
+
+    ~Builder() = default;
+
+    /// Setter function to set the session id
+    /// \param session_id
+    /// \return Builder object itself.
+    Builder &SetSessionId(session_id_type session_id) {
+      session_id_ = session_id;
+      return *this;
+    }
+
+    /// Setter function to set the cache memory size
+    /// \param cache_mem_sz
+    /// \return Builder object itself
+    Builder &SetCacheMemSz(uint64_t cache_mem_sz) {
+      cache_mem_sz_ = cache_mem_sz;
+      return *this;
+    }
+
+    /// Setter function to spill attribute
+    /// \param spill
+    /// Builder object itself
+    Builder &SetSpill(bool spill) {
+      spill_ = spill;
+      return *this;
+    }
+
+    /// Setter function to set rpc hostname
+    /// \param host
+    /// \return Builder object itself
+    Builder &SetHostname(std::string host) {
+      hostname_ = std::move(host);
+      return *this;
+    }
+
+    /// Setter function to set tcpip port
+    /// \param port
+    /// \return Builder object itself.
+    Builder &SetPort(int32_t port) {
+      port_ = port;
+      return *this;
+    }
+
+    /// Setter function to set number of async rpc workers
+    /// \param num_connections
+    /// \return Builder object itself
+    Builder &SetNumConnections(int32_t num_connections) {
+      num_connections_ = num_connections;
+      return *this;
+    }
+
+    /// Setter function to set prefetch amount for fetching rows from cache server
+    /// \param prefetch_sz
+    /// \return Builder object itself
+    Builder &SetPrefetchSize(int32_t prefetch_sz) {
+      prefetch_size_ = prefetch_sz;
+      return *this;
+    }
+
+    /// Getter functions
+    session_id_type GetSessionId() const { return session_id_; }
+    uint64_t GetCacheMemSz() const { return cache_mem_sz_; }
+    bool isSpill() const { return spill_; }
+    const std::string &getHostname() const { return hostname_; }
+    int32_t GetPort() const { return port_; }
+    int32_t GetNumConnections() const { return num_connections_; }
+    int32_t GetPrefetchSize() const { return prefetch_size_; }
+
+    Status SanityCheck();
+
+    Status Build(std::shared_ptr<CacheClient> *out);
+
+   private:
+    session_id_type session_id_;
+    uint64_t cache_mem_sz_;
+    bool spill_;
+    std::string hostname_;
+    int32_t port_;
+    int32_t num_connections_;
+    int32_t prefetch_size_;
+  };
+
   /// \brief Constructor
   /// \param session_id A user assigned session id for the current pipeline
   /// \param cache_mem_sz Size of the memory set aside for the row caching. 0 for unlimited
   /// \param spill Spill to disk if out of memory
-  CacheClient(uint32_t session_id, uint64_t cache_mem_sz, bool spill);
+  CacheClient(session_id_type session_id, uint64_t cache_mem_sz, bool spill, std::string hostname, int32_t port,
+              int32_t num_connections, int32_t prefetch_size);
 
   /// \brief Destructor
-  ~CacheClient() = default;
-
-  /// \brief Getter function for returning the current session id
-  /// \return session id
-  uint64_t session_id() const { return session_id_; }
+  ~CacheClient();
 
   /// \brief Send a TensorRow to the cache server
   /// \param[in] row
@@ -72,10 +168,6 @@ class CacheClient {
   /// \return Status object
   Status CreateCache(uint32_t tree_crc, bool generate_id);
 
-  /// \brief Purge a cache. Cache can be reused after reset.
-  /// \return Status object
-  Status PurgeCache();
-
   /// \brief Destroy a cache. Like Purge but the cache is deleted and can't be reused.
   /// \return Status object
   Status DestroyCache();
@@ -83,14 +175,7 @@ class CacheClient {
   /// \brief Get the statistics from a cache.
   /// \param[in/out] Pointer to a pre-allocated ServiceStat object
   /// \return Status object
-  struct ServiceStat {
-    int64_t num_mem_cached;
-    int64_t num_disk_cached;
-    row_id_type min_row_id;
-    row_id_type max_row_id;
-    int8_t cache_service_state;
-  };
-  Status GetStat(ServiceStat *);
+  Status GetStat(CacheServiceStat *);
 
   /// \brief Cache the schema at the cache server
   /// \param map The unordered map of the schema
@@ -122,18 +207,82 @@ class CacheClient {
   /// \return Cookie
   std::string cookie() const { return cookie_; }
 
+  /// \brief Send a request async to the server
+  /// \param rq BaseRequest
+  /// \return Status object
+  Status PushRequest(std::shared_ptr<BaseRequest> rq) const;
+
+  /// \brief If the remote server supports local bypass using shared memory
+  /// \return boolean value
+  bool SupportLocalClient() const { return local_bypass_; }
+
+  /// \brief Return the base memory address if we attach to any shared memory.
+  auto SharedMemoryBaseAddr() const { return comm_->SharedMemoryBaseAddr(); }
+
+  /// Getter functions
+  session_id_type session_id() const { return cinfo_.session_id(); }
+  uint64_t GetCacheMemSz() const { return cache_mem_sz_; }
+  bool isSpill() const { return spill_; }
+  const std::string &GetHostname() const { return hostname_; }
+  int32_t GetPort() const { return port_; }
+  int32_t GetNumConnections() const { return num_connections_; }
+  int32_t GetPrefetchSize() const { return prefetch_size_; }
+
+  /// MergeOp will notify us when the server can't cache any more rows.
+  /// We will stop any attempt to fetch any rows that are most likely
+  /// not present at the server.
+  void ServerRunningOutOfResources();
+
+  /// \brief Check if a row is 100% cache miss at the server by checking the local information
+  /// \param key row id to be test
+  /// \return true if not at the server
+  bool KeyIsCacheMiss(row_id_type key) {
+    if (cache_miss_keys_) {
+      // Make sure it is fully built even though the pointer is not null
+      Status rc = cache_miss_keys_wp_.Wait();
+      if (rc.IsOk()) {
+        return cache_miss_keys_->KeyIsCacheMiss(key);
+      }
+    }
+    return false;
+  }
+
  private:
   mutable RWLock mux_;
   uint64_t cache_mem_sz_;
   bool spill_;
   // The session_id_ and cache_crc_ work together to uniquely identify this particular cache and allow
   // sharing of the cache.
-  uint32_t session_id_;
-  uint32_t cache_crc_;
+  CacheClientInfo cinfo_;
   // The server_connection_id_ is the actual id we use for operations after the cache is built
   connection_id_type server_connection_id_;
   // Some magic cookie returned from the cache server.
   std::string cookie_;
+  // Comm layer
+  bool local_bypass_;
+  std::string hostname_;
+  int32_t port_;
+  int32_t num_connections_;
+  int32_t prefetch_size_;
+  mutable std::shared_ptr<CacheClientGreeter> comm_;
+  std::atomic<bool> fetch_all_keys_;
+  WaitPost cache_miss_keys_wp_;
+  /// A structure shared by all the prefetchers to know what keys are missing at the server.
+  class CacheMissKeys {
+   public:
+    explicit CacheMissKeys(const std::vector<row_id_type> &v);
+    ~CacheMissKeys() = default;
+    /// This checks if a key is missing.
+    /// \param key
+    /// \return true if definitely a key miss
+    bool KeyIsCacheMiss(row_id_type key);
+
+   private:
+    row_id_type min_;
+    row_id_type max_;
+    std::set<row_id_type> gap_;
+  };
+  std::unique_ptr<CacheMissKeys> cache_miss_keys_;
 };
 }  // namespace dataset
 }  // namespace mindspore

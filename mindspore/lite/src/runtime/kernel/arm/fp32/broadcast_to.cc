@@ -25,15 +25,14 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_BroadcastTo;
 
 namespace mindspore::kernel {
-
-int BroadcastToCPUKernel::Init() {
-  auto input_shape = inputs_[0]->shape();
+int BroadcastToCPUKernel::ReSize() {
+  auto input_shape = in_tensors_[0]->shape();
   for (size_t i = 0; i < input_shape.size(); ++i) {
     shape_info_.input_shape_[i] = input_shape[i];
   }
 
   shape_info_.input_shape_size_ = static_cast<int>(input_shape.size());
-  auto output_shape = outputs_[0]->shape();
+  auto output_shape = out_tensors_[0]->shape();
   for (size_t i = 0; i < output_shape.size(); ++i) {
     shape_info_.output_shape_[i] = output_shape[i];
   }
@@ -41,25 +40,35 @@ int BroadcastToCPUKernel::Init() {
   return RET_OK;
 }
 
+int BroadcastToCPUKernel::Init() {
+  if (!InferShapeDone()) {
+    return RET_OK;
+  }
+
+  return ReSize();
+}
+
 int BroadcastToCPUKernel::Run() {
-  auto input_data = reinterpret_cast<float *>(inputs_.at(0)->Data());
-  auto output_data = reinterpret_cast<float *>(outputs_.at(0)->Data());
+  auto input_data = reinterpret_cast<float *>(in_tensors_.at(0)->MutableData());
+  auto output_data = reinterpret_cast<float *>(out_tensors_.at(0)->MutableData());
 
   return BroadcastTo(input_data, &shape_info_, output_data);
 }
 
-kernel::LiteKernel *CpuBroadcastToFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                                    const std::vector<lite::tensor::Tensor *> &outputs,
-                                                    OpParameter *op_parameter, const lite::Context *ctx,
-                                                    const kernel::KernelKey &desc) {
+kernel::LiteKernel *CpuBroadcastToFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                                    const std::vector<lite::Tensor *> &outputs,
+                                                    OpParameter *op_parameter, const lite::InnerContext *ctx,
+                                                    const kernel::KernelKey &desc,
+                                                    const mindspore::lite::PrimitiveC *primitive) {
   if (op_parameter == nullptr) {
     MS_LOG(ERROR) << "Input op_parameter is nullptr!";
     return nullptr;
   }
   MS_ASSERT(desc.type == schema::PrimitiveType_BroadcastTo);
-  auto *kernel = new (std::nothrow) BroadcastToCPUKernel(op_parameter, inputs, outputs);
+  auto *kernel = new (std::nothrow) BroadcastToCPUKernel(op_parameter, inputs, outputs, ctx, primitive);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "new BroadcastToCPUKernel fail!";
+    free(op_parameter);
     return nullptr;
   }
 

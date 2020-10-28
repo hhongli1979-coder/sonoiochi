@@ -14,14 +14,10 @@
  * limitations under the License.
  */
 
-#include "mindspore/lite/tools/converter/parser/caffe/caffe_converter.h"
-#include "mindspore/lite/tools/converter/parser/caffe/caffe_parse_utils.h"
+#include "tools/converter/parser/caffe/caffe_converter.h"
 
 namespace mindspore {
 namespace lite {
-CaffeConverter::CaffeConverter() {
-  modelParser = new CaffeModelParser();
-}
+CaffeConverter::CaffeConverter() { modelParser = new CaffeModelParser(); }
 }  // namespace lite
 }  // namespace mindspore
-

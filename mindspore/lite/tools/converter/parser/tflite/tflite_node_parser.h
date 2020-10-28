@@ -14,60 +14,84 @@
  * limitations under the License.
  */
 
-#ifndef PREDICT_TFLITE_NODE_PARSER_H
-#define PREDICT_TFLITE_NODE_PARSER_H
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_TFLITE_NODE_PARSER_H
+#define MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_TFLITE_NODE_PARSER_H
 
 #include <string>
 #include <vector>
+#include <map>
 #include <memory>
-#include "utils/log_adapter.h"
+#include <utility>
+#include "src/common/log_adapter.h"
 #include "schema/inner/model_generated.h"
-#include "tools/converter/parser/tflite/tflite_util.h"
-#include "tools/converter/parser/tflite/schema_generated.h"
+#include "schema/schema_generated.h"
 #include "tools/common/tensor_util.h"
 #include "ir/dtype/type_id.h"
 #include "include/errorcode.h"
+#include "tools/converter/parser/tflite/tflite_util.h"
 
 namespace mindspore {
 namespace lite {
 class TfliteNodeParser {
  public:
-  explicit TfliteNodeParser(const std::string &nodeName) : name(nodeName) {}
+  explicit TfliteNodeParser(const std::string &node_name) : name(node_name) {}
 
-  virtual ~TfliteNodeParser() {}
+  virtual ~TfliteNodeParser() = default;
 
-  virtual STATUS Parse(const std::unique_ptr<tflite::OperatorT> &tfliteOp,
-                       const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,
-                       const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
-                       const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet, schema::CNodeT *op,
-                       TensorCache *tensor_cache, bool quantizedModel) = 0;
+  virtual STATUS Parse(TfliteTensorsInfo *tensors_info, const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                       const std::unique_ptr<tflite::ModelT> &tflite_model,
+                       const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph, schema::CNodeT *op) = 0;
 
-  STATUS ParseWeight(const std::vector<tflite::TensorT *> &weight_tenosr,
-                     const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer, TensorCache *tensor_cache,
-                     schema::Format format);
+  void AddOpInput(schema::CNodeT *op, TfliteTensorsInfo *tensors_info, int idx, int total, schema::Format format) {
+    int new_idx = tensors_info->tensorsId.size();
+    auto iter = tensors_info->tensorsIdMap.find(idx);
+    if (iter != tensors_info->tensorsIdMap.end()) {
+      op->inputIndex.emplace_back(iter->second);
+    } else {
+      if (idx < 0) {
+        idx += total;
+      }
+      tensors_info->tensorsId.emplace_back(idx);
+      tensors_info->tensorsFormat.emplace_back(format);
+      tensors_info->tensorsIdMap.insert(std::make_pair(idx, new_idx));
+      op->inputIndex.emplace_back(new_idx);
+    }
+  }
 
-  STATUS ParseBias(const std::vector<tflite::TensorT *> &weight_tenosr,
-                   const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer, TensorCache *tensor_cache);
-
-  STATUS ParseAttr(const std::vector<tflite::TensorT *> &attr_tenosrs,
-                   const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
-                   mindspore::lite::TensorCache *tensor_cache, schema::Format format);
-
-  STATUS CopyTfliteTensorData(const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
-                              const tflite::TensorT *tflite_tensor, schema::TensorT *tensor);
-
-  TypeId GetTfliteDataType(const tflite::TensorType &tflite_data_type);
+  void AddOpOutput(schema::CNodeT *op, TfliteTensorsInfo *tensors_info, int idx, int total, schema::Format format) {
+    int new_idx = tensors_info->tensorsId.size();
+    auto iter = tensors_info->tensorsIdMap.find(idx);
+    if (iter != tensors_info->tensorsIdMap.end()) {
+      op->outputIndex.emplace_back(iter->second);
+    } else {
+      if (idx < 0) {
+        idx += total;
+      }
+      tensors_info->tensorsId.emplace_back(idx);
+      tensors_info->tensorsFormat.emplace_back(format);
+      tensors_info->tensorsIdMap.insert(std::make_pair(idx, new_idx));
+      op->outputIndex.emplace_back(new_idx);
+    }
+  }
 
   template <typename T>
-  STATUS GetTfliteData(const int32_t tensor_index, const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,
-                       const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
+  STATUS GetTfliteData(const int32_t tensor_index, const std::vector<std::unique_ptr<tflite::TensorT>> &tflite_tensors,
+                       const std::vector<std::unique_ptr<tflite::BufferT>> &tflite_model_buffer,
                        std::vector<T> &attr_data) {
     int32_t count = 1;
-    std::for_each(tfliteTensors[tensor_index]->shape.begin(), tfliteTensors[tensor_index]->shape.end(),
+    std::for_each(tflite_tensors[tensor_index]->shape.begin(), tflite_tensors[tensor_index]->shape.end(),
                   [&](int32_t sha) { count *= sha; });
-    auto &buf_data = tfliteModelBuffer[tfliteTensors[tensor_index]->buffer];
+    auto &buf_data = tflite_model_buffer[tflite_tensors[tensor_index]->buffer];
+    if (buf_data == nullptr) {
+      MS_LOG(ERROR) << "buf_data is null";
+      return RET_NULL_PTR;
+    }
     auto data_ptr = buf_data->data.data();
-    switch (tfliteTensors[tensor_index]->type) {
+    if (data_ptr == nullptr) {
+      MS_LOG(DEBUG) << "data is not a constant";
+      return RET_NO_CHANGE;
+    }
+    switch (tflite_tensors[tensor_index]->type) {
       case tflite::TensorType_UINT8: {
         for (int i = 0; i < count; i++) {
           uint8_t data = *(static_cast<uint8_t *>(static_cast<void *>(data_ptr)));
@@ -116,18 +140,25 @@ class TfliteNodeParser {
         }
         break;
       }
+      default: {
+        MS_LOG(ERROR) << "wrong tensor type";
+        return RET_ERROR;
+      }
     }
     return RET_OK;
   }
 
  protected:
-  bool isQuantizedModel();
-
- protected:
   const std::string &name;
-  bool quantizedModel;
+  std::map<int, TypeId> dtype_map = {
+    {tflite::TensorType_FLOAT64, TypeId::kNumberTypeFloat64}, {tflite::TensorType_FLOAT32, TypeId::kNumberTypeFloat32},
+    {tflite::TensorType_FLOAT16, TypeId::kNumberTypeFloat16}, {tflite::TensorType_INT64, TypeId::kNumberTypeInt64},
+    {tflite::TensorType_INT32, TypeId::kNumberTypeInt32},     {tflite::TensorType_INT16, TypeId::kNumberTypeInt16},
+    {tflite::TensorType_INT8, TypeId::kNumberTypeInt8},       {tflite::TensorType_UINT8, TypeId::kNumberTypeUInt8},
+    {tflite::TensorType_BOOL, TypeId::kNumberTypeBool},
+  };
 };
 }  // namespace lite
 }  // namespace mindspore
 
-#endif  // PREDICT_TFLITE_NODE_PARSER_H
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_TFLITE_NODE_PARSER_H

@@ -49,6 +49,7 @@
 #include "minddata/mindrecord/include/shard_error.h"
 #include "minddata/mindrecord/include/shard_index_generator.h"
 #include "minddata/mindrecord/include/shard_operator.h"
+#include "minddata/mindrecord/include/shard_pk_sample.h"
 #include "minddata/mindrecord/include/shard_reader.h"
 #include "minddata/mindrecord/include/shard_sample.h"
 #include "minddata/mindrecord/include/shard_shuffle.h"
@@ -173,10 +174,6 @@ class ShardReader {
   ROW_GROUP_BRIEF ReadRowGroupCriteria(int group_id, int shard_id, const std::pair<std::string, std::string> &criteria,
                                        const std::vector<std::string> &columns = std::vector<std::string>());
 
-  /// \brief join all created threads
-  /// \return MSRStatus the status of MSRStatus
-  MSRStatus Finish();
-
   /// \brief return a batch, given that one is ready
   /// \return a batch of images and image data
   std::vector<std::tuple<std::vector<uint8_t>, json>> GetNext();
@@ -202,11 +199,11 @@ class ShardReader {
   /// \return null
   void SetAllInIndex(bool all_in_index) { all_in_index_ = all_in_index; }
 
-  /// \brief get NLP flag
-  bool GetNlpFlag();
-
   /// \brief get all classes
   MSRStatus GetAllClasses(const std::string &category_field, std::set<std::string> &categories);
+
+  /// \brief get the size of blob data
+  MSRStatus GetTotalBlobSize(int64_t *total_blob_size);
 
  protected:
   /// \brief sqlite call back function
@@ -264,9 +261,6 @@ class ShardReader {
   MSRStatus CreateTasks(const std::vector<std::tuple<int, int, int, uint64_t>> &row_group_summary,
                         const std::vector<std::shared_ptr<ShardOperator>> &operators);
 
-  /// \brief set NLP flag
-  void CheckNlp();
-
   /// \brief check if all specified columns are in index table
   void CheckIfColumnInIndex(const std::vector<std::string> &columns);
 
@@ -322,6 +316,7 @@ class ShardReader {
   const std::string kThreadName = "THRD_ITER_";  // prefix of thread name
   std::vector<std::thread> thread_set_;          // thread list
   int num_rows_;                                 // number of rows
+  int64_t total_blob_size_;                      // total size of blob data
   std::mutex mtx_delivery_;                      // locker for delivery
   std::condition_variable cv_delivery_;          // conditional variable for delivery
   std::condition_variable cv_iterator_;          // conditional variable for iterator

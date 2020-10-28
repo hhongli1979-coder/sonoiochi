@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 """
-The module text.utils provides some general methods for nlp text processing.
+The module text.utils provides some general methods for NLP text processing.
 For example, you can use Vocab to build a dictionary,
 use to_bytes and to_str to encode and decode strings into a specified format.
 """
@@ -80,7 +80,7 @@ class Vocab(cde.Vocab):
         if special_tokens is None:
             special_tokens = []
         root = copy.deepcopy(dataset).build_vocab(vocab, columns, freq_range, top_k, special_tokens, special_first)
-        for d in root.create_dict_iterator():
+        for d in root.create_dict_iterator(num_epochs=1):
             if d is not None:
                 raise ValueError("from_dataset should receive data other than None.")
         return vocab
@@ -132,11 +132,12 @@ class Vocab(cde.Vocab):
         Build a vocab object from a dict.
 
         Args:
-            word_dict (dict): dict contains word, id pairs where word should be str and id int. id is recommended to
-                start from 0 and be continuous. ValueError will be raised if id is negative.
+            word_dict (dict): dict contains word and id pairs, where word should be str and id be int. id is recommended
+                to start from 0 and be continuous. ValueError will be raised if id is negative.
         """
 
         return super().from_dict(word_dict)
+
 
 class SentencePieceVocab(cde.SentencePieceVocab):
     """
@@ -151,9 +152,9 @@ class SentencePieceVocab(cde.SentencePieceVocab):
         Args:
             dataset(Dataset): Dataset to build sentencepiece.
             col_names(list): The list of the col name.
-            vocab_size(int): Vocabulary size, the type of uint32_t.
+            vocab_size(int): Vocabulary size.
             character_coverage(float): Amount of characters covered by the model, good defaults are: 0.9995 for
-                languages. with rich character set like Japanse or Chinese and 1.0 for other languages with small
+                languages. with rich character set like Japanese or Chinese and 1.0 for other languages with small
                 character set.
             model_type(SentencePieceModel): Choose from unigram (default), bpe, char, or word. The input sentence
                 must be pretokenized when using word type.
@@ -166,7 +167,7 @@ class SentencePieceVocab(cde.SentencePieceVocab):
         vocab = SentencePieceVocab()
         root = copy.deepcopy(dataset).build_sentencepiece_vocab(vocab, col_names, vocab_size, character_coverage,
                                                                 model_type, params)
-        for d in root.create_dict_iterator():
+        for d in root.create_dict_iterator(num_epochs=1):
             if d is None:
                 raise ValueError("from_dataset should receive data other than None.")
         return vocab
@@ -212,36 +213,36 @@ class SentencePieceVocab(cde.SentencePieceVocab):
 
 def to_str(array, encoding='utf8'):
     """
-    Convert numpy array of `bytes` to array of `str` by decoding each element based on charset `encoding`.
+    Convert NumPy array of `bytes` to array of `str` by decoding each element based on charset `encoding`.
 
     Args:
         array (numpy.ndarray): Array of type `bytes` representing strings.
         encoding (str): Indicating the charset for decoding.
 
     Returns:
-        numpy.ndarray, numpy array of `str`.
+        numpy.ndarray, NumPy array of `str`.
     """
 
     if not isinstance(array, np.ndarray):
-        raise ValueError('input should be a numpy array.')
+        raise ValueError('input should be a NumPy array.')
 
     return np.char.decode(array, encoding)
 
 
 def to_bytes(array, encoding='utf8'):
     """
-    Convert numpy array of `str` to array of `bytes` by encoding each element based on charset `encoding`.
+    Convert NumPy array of `str` to array of `bytes` by encoding each element based on charset `encoding`.
 
     Args:
         array (numpy.ndarray): Array of type `str` representing strings.
         encoding (str): Indicating the charset for encoding.
 
     Returns:
-        numpy.ndarray, numpy array of `bytes`.
+        numpy.ndarray, NumPy array of `bytes`.
     """
 
     if not isinstance(array, np.ndarray):
-        raise ValueError('input should be a numpy array.')
+        raise ValueError('input should be a NumPy array.')
 
     return np.char.encode(array, encoding)
 
@@ -261,6 +262,7 @@ class NormalizeForm(IntEnum):
     NFD = 3
     NFKD = 4
 
+
 class SentencePieceModel(IntEnum):
     """An enumeration for SentencePieceModel, effective enumeration types are UNIGRAM, BPE, CHAR, WORD."""
     UNIGRAM = 0
@@ -275,10 +277,12 @@ DE_C_INTER_SENTENCEPIECE_MODE = {
     SentencePieceModel.WORD: cde.SentencePieceModel.DE_SENTENCE_PIECE_WORD
 }
 
+
 class SPieceTokenizerOutType(IntEnum):
     """An enumeration for SPieceTokenizerOutType, effective enumeration types are STRING, INT."""
     STRING = 0
     INT = 1
+
 
 class SPieceTokenizerLoadType(IntEnum):
     """An enumeration for SPieceTokenizerLoadType, effective enumeration types are FILE, MODEL."""

@@ -13,7 +13,7 @@
 # limitations under the License.
 # ============================================================================
 
-"""Implementation for setitem."""
+"""Implementation for internal polymorphism `setitem` operations."""
 
 from . import _compile_utils as compile_utils
 from ... import functional as F
@@ -32,7 +32,7 @@ def _list_setitem_with_string(data, number_index, value):
         number_index (Number): Index of data.
 
     Outputs:
-        list, type is same as the element type of data.
+        list, type is the same as the element type of data.
     """
     return F.list_setitem(data, number_index, value)
 
@@ -48,7 +48,7 @@ def _list_setitem_with_number(data, number_index, value):
         value (Number): Value given.
 
     Outputs:
-        list, type is same as the element type of data.
+        list, type is the same as the element type of data.
     """
     return F.list_setitem(data, number_index, value)
 
@@ -64,7 +64,7 @@ def _list_setitem_with_Tensor(data, number_index, value):
         value (Tensor): Value given.
 
     Outputs:
-        list, type is same as the element type of data.
+        list, type is the same as the element type of data.
     """
     return F.list_setitem(data, number_index, value)
 
@@ -80,7 +80,7 @@ def _list_setitem_with_List(data, number_index, value):
         value (list): Value given.
 
     Outputs:
-        list, type is same as the element type of data.
+        list, type is the same as the element type of data.
     """
     return F.list_setitem(data, number_index, value)
 
@@ -96,7 +96,7 @@ def _list_setitem_with_Tuple(data, number_index, value):
         value (list): Value given.
 
     Outputs:
-        list, type is same as the element type of data.
+        list, type is the same as the element type of data.
     """
     return F.list_setitem(data, number_index, value)
 
@@ -305,23 +305,19 @@ def _tensor_setitem_with_slice_v1(data, input_slice, value):
 
 @setitem.register("Tensor", "Number", "Number")
 def _tensor_setitem_with_int_v1(data, index, value):
-    """Syntax: A[1] = 3"""
     return compile_utils.tensor_setitem_by_number_with_number(data, index, value)
 
 
 @setitem.register("Tensor", "Number", "Tensor")
 def _tensor_setitem_with_int_v2(data, index, value):
-    """Syntax: A[1] = Tensor"""
     return compile_utils.tensor_setitem_by_number_with_tensor(data, index, value)
 
 
 @setitem.register("Tensor", "Ellipsis", "Number")
 def _tensor_setitem_with_ellipsis_v1(data, index, value):
-    """Syntax: A[...] = number."""
     return compile_utils.tensor_setitem_by_ellipsis_with_number(data, index, value)
 
 
 @setitem.register("Tensor", "Ellipsis", "Tensor")
 def _tensor_setitem_with_ellipsis_v2(data, index, value):
-    """Syntax: A[...] = Tensor."""
     return compile_utils.tensor_setitem_by_ellipsis_with_tensor(data, index, value)

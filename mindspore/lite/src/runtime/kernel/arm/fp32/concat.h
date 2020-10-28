@@ -22,24 +22,23 @@
 #include "include/context.h"
 #include "src/runtime/kernel/arm/base/concat_base.h"
 
-using mindspore::lite::Context;
+using mindspore::lite::InnerContext;
 
 namespace mindspore::kernel {
 class ConcatCPUKernel : public ConcatBaseCPUKernel {
  public:
-  ConcatCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                  const std::vector<lite::tensor::Tensor *> &outputs, const Context *ctx)
-          : ConcatBaseCPUKernel(parameter, inputs, outputs, ctx) {}
+  ConcatCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                  const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx,
+                  const mindspore::lite::PrimitiveC *primitive)
+      : ConcatBaseCPUKernel(parameter, inputs, outputs, ctx, primitive) {}
 
   ~ConcatCPUKernel() = default;
 
   int Init() override;
-
   int ReSize() override;
-
+  int DoConcat(int task_id);
   int Run() override;
 };
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_CONCAT_H_
-

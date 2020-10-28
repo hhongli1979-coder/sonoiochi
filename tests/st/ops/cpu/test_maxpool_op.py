@@ -35,10 +35,10 @@ class Net_Pool(nn.Cell):
 class Net_Pool2(nn.Cell):
     def __init__(self):
         super(Net_Pool2, self).__init__()
-        self.maxpool_fun = nn.MaxPool2d(kernel_size=3, stride=2, pad_mode="SAME")
+        self.maxpool_fun2 = nn.MaxPool2d(kernel_size=3, stride=2, pad_mode="SAME")
 
     def construct(self, x):
-        return self.maxpool_fun(x)
+        return self.maxpool_fun2(x)
 
 
 @pytest.mark.level0
@@ -71,3 +71,20 @@ def test_maxpool2d():
     assert (output.asnumpy() == expect_result).all()
     print(output2.asnumpy())
     assert (output2.asnumpy() == expect_result2).all()
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_maxpool():
+    x = Tensor(np.array([[[
+        [0, 1, 2, 3, -4, -5],
+        [6, 7, 8, 9, -10, -11],
+        [12, 13, 14, -15, -16, -17],
+        [18, 19, 20, 21, 22, 23],
+        [24, 25, 26, 27, 28, 29],
+        [30, 31, 32, 33, 34, 35]
+    ]]]).astype(np.int16))
+    maxpool2d = Net_Pool()
+    with pytest.raises(Exception):
+        maxpool2d(x)

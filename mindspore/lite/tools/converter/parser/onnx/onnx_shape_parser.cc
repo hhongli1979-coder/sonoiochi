@@ -14,23 +14,35 @@
  * limitations under the License.
  */
 
+#include "tools/converter/parser/onnx/onnx_shape_parser.h"
 #include <memory>
-#include "mindspore/lite/tools/converter/parser/onnx/onnx_shape_parser.h"
 
 namespace mindspore {
 namespace lite {
-STATUS OnnxShapeParser::Parse(const onnx::GraphProto &onnx_graph,
-                              const onnx::NodeProto &onnx_node,
+STATUS OnnxShapeParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node,
                               schema::CNodeT *op) {
-  if (op != nullptr) {
-    op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_Shape;
-    op->primitive->value.value = nullptr;
+  MS_LOG(DEBUG) << "onnx ShapeParser";
+  if (op == nullptr) {
+    MS_LOG(ERROR) << "op is null";
+    return RET_NULL_PTR;
   }
+  op->primitive = std::make_unique<schema::PrimitiveT>();
+  if (op->primitive == nullptr) {
+    MS_LOG(ERROR) << "op->primitive is null";
+    return RET_NULL_PTR;
+  }
+
+  std::unique_ptr<schema::ShapeT> attr = std::make_unique<schema::ShapeT>();
+  if (attr == nullptr) {
+    MS_LOG(ERROR) << "new op failed";
+    return RET_NULL_PTR;
+  }
+
+  op->primitive->value.type = schema::PrimitiveType_Shape;
+  op->primitive->value.value = attr.release();
   return RET_OK;
 }
 
 OnnxNodeRegistrar g_onnxShapeParser("Shape", new OnnxShapeParser());
 }  // namespace lite
 }  // namespace mindspore
-

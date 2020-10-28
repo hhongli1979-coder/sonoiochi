@@ -134,6 +134,7 @@ class BeamSearchDecoder(nn.Cell):
                  eos_id=2,
                  compute_type=mstype.float32):
         super(BeamSearchDecoder, self).__init__(auto_prefix=False)
+        self.seq_length = seq_length
         self.batch_size = batch_size
         self.vocab_size = vocab_size
         self.beam_width = beam_width
@@ -167,6 +168,11 @@ class BeamSearchDecoder(nn.Cell):
         self.concat = P.Concat(axis=-1)
         self.gather_nd = P.GatherNd()
 
+        self.greater_equal = P.GreaterEqual()
+        self.sub = P.Sub()
+        self.cast = P.Cast()
+        self.zeroslike = P.ZerosLike()
+
         # init inputs and states
         self.start_ids = Tensor(np.full([batch_size * beam_width, 1], sos_id), mstype.int32)
         self.init_seq = Tensor(np.full([batch_size, beam_width, 1], sos_id), mstype.int32)
@@ -182,7 +188,7 @@ class BeamSearchDecoder(nn.Cell):
         """
         One step for decode
         """
-        log_probs = self.decoder(cur_input_ids, enc_states, enc_attention_mask)
+        log_probs = self.decoder(cur_input_ids, enc_states, enc_attention_mask, self.seq_length)
         log_probs = self.reshape(log_probs, (self.batch_size, self.beam_width, self.vocab_size))
 
         # select topk indices
@@ -198,8 +204,19 @@ class BeamSearchDecoder(nn.Cell):
         topk_scores, topk_indices = self.topk(flat_scores, self.beam_width)
 
         # convert to beam and word indices
-        beam_indices = self.floor_div(topk_indices, self.vocab_size_tensor)
-        word_indices = self.mod(topk_indices, self.vocab_size_tensor)
+        #beam_indices = self.floor_div(topk_indices, self.vocab_size_tensor)
+        #word_indices = self.mod(topk_indices, self.vocab_size_tensor)
+        #======================================================================
+        #replace floor_div and mod op, since these two ops only support fp16 on
+        #Ascend310, which will cause overflow.
+        temp = topk_indices
+        beam_indices = self.zeroslike(topk_indices)
+        for _ in range(self.beam_width - 1):
+            temp = self.sub(temp, self.vocab_size_tensor)
+            res = self.cast(self.greater_equal(temp, 0), mstype.int32)
+            beam_indices = beam_indices + res
+        word_indices = topk_indices - beam_indices * self.vocab_size_tensor
+        #======================================================================
 
         # mask finished indices
         beam_indices = self.select(state_finished, self.beam_ids, beam_indices)
@@ -241,6 +258,7 @@ class BeamSearchDecoder(nn.Cell):
         return cur_input_ids, state_log_probs, state_seq, state_finished, state_length
 
     def construct(self, enc_states, enc_attention_mask):
+        """Get beam search result."""
         cur_input_ids = self.start_ids
         # beam search states
         state_log_probs = self.init_scores
@@ -256,7 +274,7 @@ class BeamSearchDecoder(nn.Cell):
 
         # add length penalty scores
         penalty_len = self.length_penalty(state_length)
-        # return penalty_len
+        # get penalty length
         log_probs = self.real_div(state_log_probs, penalty_len)
 
         # sort according to scores

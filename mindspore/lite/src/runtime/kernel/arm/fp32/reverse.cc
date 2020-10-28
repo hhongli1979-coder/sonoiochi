@@ -18,7 +18,7 @@
 #include <vector>
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "src/runtime/kernel/arm/nnacl/fp32/reverse.h"
+#include "nnacl/fp32/reverse.h"
 #include "include/errorcode.h"
 #include "src/runtime/runtime_api.h"
 
@@ -30,17 +30,21 @@ using mindspore::schema::PrimitiveType_Reverse;
 namespace mindspore::kernel {
 
 int ReverseCPUKernel::Stride(int index) {
-  int i, stride = 1;
-  for (i = index + 1; i < inputs_[0]->shape().size(); ++i) {
-    stride *= inputs_[0]->shape()[i];
+  int stride = 1;
+  for (size_t i = index + 1; i < in_tensors_[0]->shape().size(); ++i) {
+    stride *= in_tensors_[0]->shape()[i];
   }
   return stride;
 }
 
 int ReverseCPUKernel::ReSize() {
-  auto *param = reinterpret_cast<ReverseParameter *>(opParameter);
-  auto input_shape = inputs_[0]->shape();
-  if (param->num_axis_ > input_shape.size()) {
+  data_size_ = in_tensors_.at(0)->ElementsNum();
+  thread_sz_count_ = MSMIN(thread_count_, data_size_);
+  thread_sz_stride_ = UP_DIV(data_size_, thread_sz_count_);
+
+  auto *param = reinterpret_cast<ReverseParameter *>(op_parameter_);
+  auto input_shape = in_tensors_[0]->shape();
+  if (param->num_axis_ > static_cast<int>(input_shape.size())) {
     MS_LOG(ERROR) << "Reverse dims : " << param->num_axis_
                   << "is greater than input shape size :" << input_shape.size();
     return RET_ERROR;
@@ -89,14 +93,14 @@ int ReverseCPUKernel::ReSize() {
 }
 
 int ReverseCPUKernel::Init() {
-  data_size_ = inputs_.at(0)->ElementsNum();
-  thread_sz_count_ = MSMIN(thread_count_, data_size_);
-  thread_sz_stride_ = UP_DIV(data_size_, thread_sz_count_);
+  if (!InferShapeDone()) {
+    return RET_OK;
+  }
   int ret = ReSize();
   return ret;
 }
 
-int ReverseRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+int ReverseRun(void *cdata, int task_id) {
   auto g_kernel = reinterpret_cast<ReverseCPUKernel *>(cdata);
   auto ret = g_kernel->DoReverse(task_id);
   if (ret != RET_OK) {
@@ -121,9 +125,9 @@ int ReverseCPUKernel::DoReverse(int task_id) {
 }
 
 int ReverseCPUKernel::Run() {
-  in_ptr_ = reinterpret_cast<float *>(inputs_[0]->Data());
-  out_ptr_ = reinterpret_cast<float *>(outputs_[0]->Data());
-  int ret = LiteBackendParallelLaunch(ReverseRun, this, thread_sz_count_);
+  in_ptr_ = reinterpret_cast<float *>(in_tensors_[0]->MutableData());
+  out_ptr_ = reinterpret_cast<float *>(out_tensors_[0]->MutableData());
+  auto ret = ParallelLaunch(this->context_->thread_pool_, ReverseRun, this, thread_sz_count_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Reverse run error error_code[" << ret << "]";
     return ret;
@@ -131,19 +135,20 @@ int ReverseCPUKernel::Run() {
   return RET_OK;
 }
 
-kernel::LiteKernel *CpuReverseFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                                const std::vector<lite::tensor::Tensor *> &outputs,
-                                                OpParameter *opParameter, const lite::Context *ctx,
-                                                const kernel::KernelKey &desc) {
+kernel::LiteKernel *CpuReverseFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                                const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
+                                                const lite::InnerContext *ctx, const kernel::KernelKey &desc,
+                                                const mindspore::lite::PrimitiveC *primitive) {
   if (opParameter == nullptr) {
     MS_LOG(ERROR) << "opParameter is NULL! ";
     return nullptr;
   }
   MS_ASSERT(desc.type == schema::PrimitiveType_Reverse);
-  auto *kernel = new (std::nothrow) ReverseCPUKernel(opParameter, inputs, outputs, ctx);
+  auto *kernel = new (std::nothrow) ReverseCPUKernel(opParameter, inputs, outputs, ctx, primitive);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "Kernel is NULL! name: " << opParameter->name_ << ", type: "
                   << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
+    free(opParameter);
     return nullptr;
   }
 
@@ -159,4 +164,3 @@ kernel::LiteKernel *CpuReverseFp32KernelCreator(const std::vector<lite::tensor::
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Reverse, CpuReverseFp32KernelCreator)
 }  // namespace mindspore::kernel
-

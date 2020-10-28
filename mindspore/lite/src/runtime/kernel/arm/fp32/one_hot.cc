@@ -15,7 +15,7 @@
  */
 
 #include "src/runtime/kernel/arm/fp32/one_hot.h"
-#include "src/runtime/kernel/arm/nnacl/fp32/one_hot.h"
+#include "nnacl/fp32/one_hot.h"
 #include "schema/model_generated.h"
 #include "src/runtime/runtime_api.h"
 #include "src/kernel_registry.h"
@@ -31,44 +31,58 @@ using mindspore::schema::PrimitiveType_OneHot;
 namespace mindspore::kernel {
 namespace {
 constexpr size_t kInputNum = 4;
+constexpr size_t kInputNumOpt = 3;
 constexpr size_t kOutputNum = 1;
 }  // namespace
 
 int OneHotCPUKernel::Init() {
   // indices depth on_value off_value
-  if (inputs_.size() != kInputNum || outputs_.size() != kOutputNum) {
-    MS_LOG(ERROR) << "OneHot input size should be " << kInputNum << ", got " << inputs_.size()
-                  << ", output size should be" << kOutputNum << ", got " << outputs_.size();
+  if ((in_tensors_.size() != kInputNum && in_tensors_.size() != kInputNumOpt) || out_tensors_.size() != kOutputNum) {
+    MS_LOG(ERROR) << "OneHot input size should be " << kInputNum << " or " << kInputNumOpt << ", got "
+                  << in_tensors_.size() << ", output size should be" << kOutputNum << ", got " << out_tensors_.size();
     return RET_ERROR;
   }
-
-  auto indices = inputs_.at(0);
-  if (indices == nullptr) {
-    MS_LOG(ERROR) << "OneHot inputs[0] indices nullptr";
-    return RET_NULL_PTR;
-  }
-  auto indices_shape = indices->shape();
-  outer_size_ = 1;
-  for (size_t i = 0; i < static_cast<size_t>(axis_); i++) {
-    outer_size_ *= indices_shape[i];
-  }
-  inner_size_ = indices->ElementsNum() / outer_size_;
-
   if (context_ == nullptr) {
     MS_LOG(ERROR) << "OneHot context nullptr";
     return RET_NULL_PTR;
   }
   thread_num_ = context_->thread_num_;
 
-  const int indices_rank = static_cast<int>(inputs_.at(0)->shape().size());
+  auto param = reinterpret_cast<OneHotParameter *>(op_parameter_);
+  if (param == nullptr) {
+    MS_LOG(ERROR) << "OneHot op_parameter_ nullptr";
+    return RET_NULL_PTR;
+  }
+  axis_ = param->axis_;
+
+  if (!InferShapeDone()) {
+    return RET_OK;
+  }
+  return ReSize();
+}
+
+int OneHotCPUKernel::ReSize() {
+  auto indices = in_tensors_.at(0);
+  if (indices == nullptr) {
+    MS_LOG(ERROR) << "OneHot inputs[0] indices nullptr";
+    return RET_NULL_PTR;
+  }
+  auto indices_shape = indices->shape();
+  const int indices_rank = static_cast<int>(indices_shape.size());
   if (axis_ < 0) {
     axis_ += indices_rank + 1;
   }
 
+  outer_size_ = 1;
+  for (size_t i = 0; i < static_cast<size_t>(axis_); i++) {
+    outer_size_ *= indices_shape[i];
+  }
+  inner_size_ = indices->ElementsNum() / outer_size_;
+
   return RET_OK;
 }
 
-int RunOneHot(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+int RunOneHot(void *cdata, int task_id) {
   auto onehot_kernel = reinterpret_cast<OneHotCPUKernel *>(cdata);
   if (onehot_kernel == nullptr) {
     MS_LOG(ERROR) << "cast OneHotCPUKernel failed";
@@ -83,63 +97,78 @@ int RunOneHot(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
 }
 
 int OneHotCPUKernel::OneHotImpl(int task_id) {
-  auto indices_data = static_cast<int *>(inputs_.at(0)->Data());
-  auto output = outputs_.at(0);
+  auto indices_data = static_cast<int *>(in_tensors_.at(0)->MutableData());
+  auto output = out_tensors_.at(0);
   if (output == nullptr) {
     MS_LOG(ERROR) << "OneHot output nullptr";
     return RET_NULL_PTR;
   }
-  auto output_data = static_cast<float *>(output->Data());
+  auto output_data = static_cast<float *>(output->MutableData());
 
   auto ret = GetParams();
   if (ret != RET_OK) {
     return ret;
   }
-  auto one_hot_param = reinterpret_cast<OneHotParameter *>(opParameter);
+  auto one_hot_param = reinterpret_cast<OneHotParameter *>(op_parameter_);
 
   ret = OneHot(indices_data, output_data, one_hot_param, task_id, thread_num_);
   return ret;
 }
 
 int OneHotCPUKernel::GetParams() {
-  auto one_hot_param = reinterpret_cast<OneHotParameter *>(opParameter);
+  auto one_hot_param = reinterpret_cast<OneHotParameter *>(op_parameter_);
   if (one_hot_param == nullptr) {
     MS_LOG(ERROR) << "cast OneHotParameter nullptr";
     return RET_NULL_PTR;
   }
 
-  auto depth_tensor = inputs_.at(1);
+  auto depth_tensor = in_tensors_.at(1);
   if (depth_tensor == nullptr) {
     MS_LOG(ERROR) << "OneHot inputs[1] depth nullptr";
     return RET_NULL_PTR;
   }
-  const int *depth = static_cast<int *>(depth_tensor->Data());
+  const int *depth = static_cast<int *>(depth_tensor->MutableData());
   if (depth == nullptr) {
     return RET_NULL_PTR;
   }
   one_hot_param->depth_ = *depth;
 
-  auto on_value_tensor = inputs_.at(2);
-  if (on_value_tensor == nullptr) {
-    MS_LOG(ERROR) << "OneHot inputs[2] on_value nullptr";
-    return RET_NULL_PTR;
-  }
-  const float *on_value = static_cast<float *>(on_value_tensor->Data());
-  if (on_value == nullptr) {
-    return RET_NULL_PTR;
-  }
-  one_hot_param->on_value_ = *on_value;
+  if (in_tensors_.size() == kInputNum) {
+    auto on_value_tensor = in_tensors_.at(2);
+    if (on_value_tensor == nullptr) {
+      MS_LOG(ERROR) << "OneHot inputs[2] on_value nullptr";
+      return RET_NULL_PTR;
+    }
+    const float *on_value = static_cast<float *>(on_value_tensor->MutableData());
+    if (on_value == nullptr) {
+      return RET_NULL_PTR;
+    }
+    one_hot_param->on_value_ = *on_value;
 
-  auto off_value_tensor = inputs_.at(3);
-  if (off_value_tensor == nullptr) {
-    MS_LOG(ERROR) << "OneHot inputs[3] off_value nullptr";
-    return RET_NULL_PTR;
+    auto off_value_tensor = in_tensors_.at(3);
+    if (off_value_tensor == nullptr) {
+      MS_LOG(ERROR) << "OneHot inputs[3] off_value nullptr";
+      return RET_NULL_PTR;
+    }
+    const float *off_value = static_cast<float *>(off_value_tensor->MutableData());
+    if (off_value == nullptr) {
+      return RET_NULL_PTR;
+    }
+    one_hot_param->off_value_ = *off_value;
+  } else {
+    auto off_on_tensor = in_tensors_.at(2);
+    if (off_on_tensor == nullptr) {
+      MS_LOG(ERROR) << "OneHot inputs[2] on_value nullptr";
+      return RET_NULL_PTR;
+    }
+    const int64_t *off_on_values = static_cast<int64_t *>(off_on_tensor->MutableData());
+    if (off_on_values == nullptr) {
+      MS_LOG(ERROR) << "OneHot input[2] data is nullptr";
+      return RET_NULL_PTR;
+    }
+    one_hot_param->off_value_ = static_cast<float>(off_on_values[0]);
+    one_hot_param->on_value_ = static_cast<float>(off_on_values[1]);
   }
-  const float *off_value = static_cast<float *>(off_value_tensor->Data());
-  if (off_value == nullptr) {
-    return RET_NULL_PTR;
-  }
-  one_hot_param->off_value_ = *off_value;
 
   one_hot_param->outer_size_ = outer_size_;
   one_hot_param->inner_size_ = inner_size_;
@@ -148,7 +177,7 @@ int OneHotCPUKernel::GetParams() {
 }
 
 int OneHotCPUKernel::Run() {
-  int error_code = LiteBackendParallelLaunch(RunOneHot, this, context_->thread_num_);
+  int error_code = ParallelLaunch(this->context_->thread_pool_, RunOneHot, this, context_->thread_num_);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "OneHot function error error_code[" << error_code << "]";
     return RET_ERROR;
@@ -156,21 +185,23 @@ int OneHotCPUKernel::Run() {
   return RET_OK;
 }
 
-kernel::LiteKernel *CpuOneHotFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                               const std::vector<lite::tensor::Tensor *> &outputs,
-                                               OpParameter *opParameter, const lite::Context *ctx,
-                                               const kernel::KernelKey &desc) {
-  if (opParameter != nullptr) {
+kernel::LiteKernel *CpuOneHotFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                               const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
+                                               const lite::InnerContext *ctx, const kernel::KernelKey &desc,
+                                               const mindspore::lite::PrimitiveC *primitive) {
+  if (opParameter == nullptr) {
     MS_LOG(ERROR) << "OneHot opParameter nullptr.";
     return nullptr;
   }
   if (desc.type != schema::PrimitiveType_OneHot) {
     MS_LOG(ERROR) << "OneHot desc type should be " << schema::PrimitiveType_OneHot << " got " << desc.type;
+    free(opParameter);
     return nullptr;
   }
-  auto *kernel = new (std::nothrow) OneHotCPUKernel(opParameter, inputs, outputs, ctx);
+  auto *kernel = new (std::nothrow) OneHotCPUKernel(opParameter, inputs, outputs, ctx, primitive);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "OneHot new kernel failed.";
+    free(opParameter);
     return nullptr;
   }
   auto ret = kernel->Init();

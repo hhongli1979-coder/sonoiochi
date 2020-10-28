@@ -16,7 +16,6 @@
 
 #include "frontend/parallel/tensor_layout/arrangement.h"
 #include <algorithm>
-#include <iostream>
 #include <utility>
 #include "utils/ms_utils.h"
 #include "frontend/parallel/status.h"
@@ -40,7 +39,7 @@ Status Arrangement::Init(const Shape &array) {
 }
 
 bool Arrangement::IsValidArrangement() {
-  return !std::any_of(array_.begin(), array_.end(), [](int64_t value) { return value <= 0; });
+  return !std::any_of(array_.begin(), array_.end(), [](int64_t value) { return value <= 0 && value != -1; });
 }
 
 void Arrangement::ComputeSize() {

@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <atomic>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <type_traits>
 #include <utility>
@@ -28,7 +29,6 @@
 #include "minddata/dataset/core/global_context.h"
 #include "minddata/dataset/core/tensor.h"
 #include "minddata/dataset/engine/cache/cache_request.h"
-#include "minddata/dataset/engine/cache/de_tensor_generated.h"
 #include "minddata/dataset/util/arena.h"
 #include "minddata/dataset/util/btree.h"
 #include "minddata/dataset/util/cache_pool.h"
@@ -38,15 +38,15 @@
 
 namespace mindspore {
 namespace dataset {
-struct CacheStat;
+/// Some typedef used for BatchFetch
+using key_size_pair = std::pair<CachePool::key_type, size_t>;
 /// \brief A cache service for storing/fetching buffers to in memory cache and may spill to disk the cache service is
 /// created to support spilling
 class CacheService : public Service {
  public:
   friend class CacheServer;
-  using row_map = BPlusTree<row_id_type, CachePool::key_type>;
 
-  enum class State : uint8_t { kNone = 0, kBuildPhase, kFetchPhase };
+  enum class State : uint8_t { kNone = 0, kBuildPhase, kFetchPhase, kNoLocking };
 
   /// \brief Constructor
   /// \param mem_sz Memory size to be set aside for the in memory cache. 0 means unlimited
@@ -69,12 +69,26 @@ class CacheService : public Service {
   /// \param[out] row_id_generated The row id assigned to this row if any
   /// \return Status object
   Status CacheRow(const std::vector<const void *> &buf, row_id_type *row_id_generated);
+
+  /// \brief A fast version of CacheRow where all the data is already in one contiguous piece.
+  /// \param src Slice of the data
+  /// \param row_id_generated
+  /// \return Status object
+  Status FastCacheRow(const ReadableSlice &src, row_id_type *row_id_generated);
+
+  /// \brief This function is used in preparation for batch fetching.
+  /// It calculates how much memory we should allocate and which row id are present.
+  /// \param[in/out] Pointer to vector of <CachePool::key_type, size_t>
+  /// \param[in/out] mem_sz how much memory is required to batch fetch
+  /// \return Status object
+  Status PreBatchFetch(const std::vector<row_id_type> &v, std::vector<key_size_pair> *, int64_t *mem_sz);
+
   /// \brief Main function to fetch rows in batch. The output is a contiguous memory which will be decoded
   /// by the CacheClient. Cache miss is not an error, and will be coded in the output to mark an empty row.
   /// \param[in] v A vector of row id.
   /// \param[out] out A contiguous memory buffer that holds the requested rows.
   /// \return Status object
-  Status BatchFetch(const std::vector<row_id_type> &v, MemGuard<uint8_t> *out) const;
+  Status BatchFetch(const std::vector<row_id_type> &v, const std::vector<key_size_pair> &, WritableSlice *out) const;
 
   /// \brief Getter function
   /// \return Spilling path
@@ -83,11 +97,9 @@ class CacheService : public Service {
   class ServiceStat {
    public:
     using state_type = std::underlying_type<State>::type;
-    ServiceStat() : min_(0), max_(0), state_(0) {}
+    ServiceStat() : state_(0) {}
     ~ServiceStat() = default;
     CachePool::CacheStat stat_{};
-    row_id_type min_;
-    row_id_type max_;
     state_type state_;
   };
   /// \brief Statistics for the current service
@@ -102,10 +114,10 @@ class CacheService : public Service {
   /// \brief Fetch schema
   /// \param out A contiguous memory that contains the serialized form of schema.
   /// \return Status object
-  Status FetchSchema(MemGuard<uint8_t> *out) const;
-  /// \brief Purge the content of a cache
+  Status FetchSchema(std::string *out) const;
+  /// \brief Return a set of keys that are definitely cache miss
   /// \return Status object
-  Status Purge();
+  Status FindKeysMiss(std::vector<row_id_type> *out);
   /// \brief Overload the << operator to print a cache service
   /// \param out std::ostream
   /// \param cs A cache service
@@ -122,19 +134,33 @@ class CacheService : public Service {
   /// \brief Change from write phase to read phase. Only the creator of this service is allowed to make this call.
   /// \return Status object
   Status BuildPhaseDone();
+  /// \brief Find out the current memory usage
+  int64_t GetMemoryUsage() { return cur_mem_usage_; }
+  /// \brief Find out the current disk usage
+  int64_t GetDiskUsage() { return cur_disk_usage_; }
+  /// \brief For kToggleWriteMode request
+  Status ToggleWriteMode(bool on_off);
 
  private:
   mutable RWLock rw_lock_;
   std::string root_;
   uint64_t cache_mem_sz_;
   std::shared_ptr<CachePool> cp_;
-  std::shared_ptr<row_map> map_;
   std::atomic<row_id_type> next_id_;
   bool generate_id_;
-  std::atomic<CachePool::key_type> schema_key_;
   std::string cookie_;
   State st_;
-
+  std::string schema_;
+  // If we use an Arena, cur_disk_usage is always 0 as we don't know how CachePool manages it.
+  // Otherwise we track how much is in memory and how much is on disk (if root_ is not empty).
+  // We use them to control when we should stop caching in memory in the case when there is no
+  // Arena.
+  std::atomic<int64_t> cur_mem_usage_;
+  std::atomic<int64_t> cur_disk_usage_;
+  // We also cache the result from calling FindKeysMiss because it is expensive. Besides user make
+  // this request after we hit memory full or disk full. So the result is unlikely to change.
+  std::mutex get_key_miss_mux_;
+  std::shared_ptr<std::vector<row_id_type>> key_miss_results_;
   /// \brief Private function to generate a row id
   /// \return Row id assigned.
   row_id_type GetNextRowId() { return next_id_.fetch_add(1); }

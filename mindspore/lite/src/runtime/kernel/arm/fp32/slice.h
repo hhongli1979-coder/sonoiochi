@@ -18,22 +18,28 @@
 
 #include <vector>
 #include "src/lite_kernel.h"
-
+#include "nnacl/slice_parameter.h"
 
 namespace mindspore::kernel {
 class SliceCPUKernel : public LiteKernel {
  public:
-  SliceCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-        const std::vector<lite::tensor::Tensor *> &outputs) : LiteKernel(parameter, inputs, outputs) {}
+  SliceCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                 const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx,
+                 const mindspore::lite::PrimitiveC *primitive)
+      : LiteKernel(parameter, inputs, outputs, ctx, primitive) {
+    param_ = reinterpret_cast<SliceParameter *>(op_parameter_);
+  }
   ~SliceCPUKernel() = default;
 
   int Init() override;
-  int ReSize() override {
-    return 0;
-  }
+  int ReSize() override;
   int Run() override;
-  int SliceParallelRun(int thread_id);
+  virtual int SliceParallelRun(int thread_id);
+
+ protected:
+  SliceParameter *param_;
 };
+int SliceLaunch(void *cdata, int task_id);
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_SLICE_H_

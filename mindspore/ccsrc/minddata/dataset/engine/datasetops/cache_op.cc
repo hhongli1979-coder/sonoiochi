@@ -16,6 +16,7 @@
 #include "minddata/dataset/engine/datasetops/cache_op.h"
 
 #include <memory>
+#include <utility>
 #include <vector>
 #include "minddata/dataset/core/config_manager.h"
 #include "minddata/dataset/core/constants.h"
@@ -25,7 +26,11 @@
 #include "minddata/dataset/engine/execution_tree.h"
 #include "minddata/dataset/engine/opt/pass.h"
 #include "minddata/dataset/util/task_manager.h"
+#ifndef ENABLE_ANDROID
 #include "utils/log_adapter.h"
+#else
+#include "mindspore/lite/src/common/log_adapter.h"
+#endif
 
 namespace mindspore {
 namespace dataset {
@@ -40,11 +45,13 @@ CacheOp::Builder::Builder() : build_cache_client_(nullptr), build_sampler_(nullp
 // Check if the required parameters are set by the builder.
 Status CacheOp::Builder::SanityCheck() const {
   if (build_cache_client_ == nullptr) {
-    return Status(StatusCode::kUnexpectedError, __LINE__, __FILE__, "CacheOp requires a CacheClient");
+    return Status(StatusCode::kUnexpectedError, __LINE__, __FILE__,
+                  "Invalid parameter, CacheOp requires a CacheClient, but got nullptr.");
   }
   // Make sure the cache client has a valid session
   if (!build_cache_client_->session_id()) {
-    return Status(StatusCode::kUnexpectedError, __LINE__, __FILE__, "Cache client for CacheOp is missing session id");
+    return Status(StatusCode::kUnexpectedError, __LINE__, __FILE__,
+                  "Invalid parameter, cache client for CacheOp requires a session id which is not equal to 0.");
   }
   return Status::OK();
 }
@@ -62,7 +69,7 @@ Status CacheOp::Builder::Build(std::shared_ptr<CacheOp> *ptr) {
 // Constructor of CacheOp
 CacheOp::CacheOp(int32_t num_workers, int32_t op_connector_size, int32_t rows_per_buf,
                  std::shared_ptr<CacheClient> cache_client, std::shared_ptr<Sampler> sampler)
-    : CacheBase(num_workers, op_connector_size, rows_per_buf, cache_client, sampler),
+    : CacheBase(num_workers, op_connector_size, rows_per_buf, std::move(cache_client), std::move(sampler)),
       num_guys_in_(0),
       phase_(Phase::kBuildPhase) {}
 
@@ -76,7 +83,7 @@ Status CacheOp::InitCache() { return Status::OK(); }
 Status CacheOp::operator()() {
   if (!sampler_) {
     return Status(StatusCode::kUnexpectedError, __LINE__, __FILE__,
-                  "CacheOp requires a sampler before it can be executed!");
+                  "Invalid parameter, CacheOp requires a sampler before it can be executed, but got nullptr.");
   }
   RETURN_IF_NOT_OK(RegisterResources());
   // Kick off the workers
@@ -142,7 +149,7 @@ Status CacheOp::WaitForCachingAllRows() {
   }
   // Get statistics from the server, and if we are not the one to create the cache,
   // wait until the state changed from build phase to fetch base.
-  CacheClient::ServiceStat stat{};
+  CacheServiceStat stat{};
   bool BuildPhaseDone = true;
   do {
     RETURN_IF_NOT_OK(cache_client_->GetStat(&stat));
@@ -157,6 +164,7 @@ Status CacheOp::WaitForCachingAllRows() {
   MS_LOG(INFO) << "Number of rows cached: " << num_rows_;
   MS_LOG(INFO) << "Number of rows cached in memory : " << stat.num_mem_cached;
   MS_LOG(INFO) << "Number of rows spilled to disk : " << stat.num_disk_cached;
+  MS_LOG(INFO) << "Average cache size : " << stat.avg_cache_sz;
   // Now all rows are cached and we have done a sync point check up. Next phase is
   // is pick up fetch input from sampler and pass up to the caller.
   RETURN_IF_NOT_OK(sampler_->HandshakeRandomAccessOp(this));
@@ -171,7 +179,7 @@ Status CacheOp::WorkerEntry(int32_t worker_id) {
 Status CacheOp::RegisterResources() {
   RETURN_IF_NOT_OK(CacheBase::RegisterResources());
   RETURN_IF_NOT_OK(rows_cache_done_.Register(tree_->AllTasks()));
-  RETURN_IF_NOT_OK(keys_miss_.Register(tree_->AllTasks()));
+  RETURN_IF_NOT_OK(keys_miss_->Register(tree_->AllTasks()));
   return Status::OK();
 }
 

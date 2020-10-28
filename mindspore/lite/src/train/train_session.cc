@@ -14,219 +14,279 @@
  * limitations under the License.
  */
 
+#include "src/train/train_session.h"
 #include <algorithm>
-#include "mindspore/lite/src/train/train_session.h"
-#include "mindspore/lite/src/kernel_factory.h"
-#include "mindspore/lite/src/param_value_lite.h"
-#include "utils/ms_utils.h"
-#include "mindspore/lite/src/ops/ops.h"
-#include "ir/anf.h"
-#include "mindspore/lite/src/ir/tensor.h"
-#include "abstract/abstract_value.h"
-#include "backend/session/anf_runtime_algorithm.h"
-#include "src/ir/primitive_value.h"
+#include <utility>
+#include <vector>
+#include "include/errorcode.h"
+#include "include/train_model.h"
+#include "src/common/utils.h"
+#include "src/tensor.h"
+#include "src/train/loss_kernel.h"
+#include "src/sub_graph_kernel.h"
+#include "src/train/train_populate_parameter.h"
+#include "src/runtime/runtime_api.h"
+#include "src/executor.h"
+#include "src/kernel_registry.h"
+#include "src/runtime/kernel/arm/fp32_grad/convolution.h"
 
 namespace mindspore {
-namespace session {
-static std::vector<int> GetAnfNodeOutDims(const AnfNodePtr &anfNodePtr) {
-  auto nodeAbstract = anfNodePtr->abstract();
-  if (nodeAbstract != nullptr) {
-    auto shape = nodeAbstract->GetShapeTrack();
-    if (!shape->isa<abstract::Shape>()) {
-      MS_LOG(EXCEPTION) << "Not a Shape";
-      return {};
+namespace lite {
+
+static size_t TSFindTensor(const std::vector<lite::Tensor *> &where, const lite::Tensor *searchParameter) {
+  for (size_t i = 0; i < where.size(); i++) {
+    if (where[i] == searchParameter) {
+      return i;
     }
-    auto dims = dyn_cast<abstract::Shape>(shape)->shape();
-    return dims;
-  } else {
-    MS_LOG(WARNING) << "abstract is nullptr, return empty dims";
-    return {};
+  }
+  return where.size();
+}
+
+TrainSession::TrainSession() { kernel::PopulateTrainParameters(); }
+
+std::vector<CreatorOp> TrainSession::ReplaceOps() {
+  const std::vector<CreatorOp> replace = {
+    {{mindspore::kernel::KERNEL_ARCH::kCPU, kNumberTypeFloat32, mindspore::schema::PrimitiveType_Conv2D},
+     mindspore::kernel::CpuConvTrainFp32KernelCreator},
+    {{mindspore::kernel::KERNEL_ARCH::kCPU, kNumberTypeFloat32, mindspore::schema::PrimitiveType_DepthwiseConv2D},
+     mindspore::kernel::CpuConvTrainFp32KernelCreator}};
+  mindspore::lite::KernelRegistry *reg = mindspore::lite::KernelRegistry::GetInstance();
+  std::vector<CreatorOp> results;
+  for (auto v : replace) {
+    const CreatorOp cl = make_tuple(std::get<0>(v), reg->GetCreator(std::get<0>(v)));
+    results.push_back(cl);
+    reg->RegKernel(std::get<0>(v), std::get<1>(v));
+  }
+  return results;
+}
+
+void TrainSession::RestoreOps(const std::vector<CreatorOp> &restore) {
+  mindspore::lite::KernelRegistry *reg = mindspore::lite::KernelRegistry::GetInstance();
+  for (auto v : restore) {
+    reg->RegKernel(std::get<0>(v), std::get<1>(v));
   }
 }
 
-static schema::Format GetAnfNodeFormat(const AnfNodePtr &anfNodePtr) {
-  auto nodeAbstract = anfNodePtr->abstract();
-  if (nodeAbstract != nullptr) {
-    return schema::Format_NHWC;  // XXX TODO -- extract Format from AnfNode
-  } else {
-    MS_LOG(WARNING) << "abstract is nullptr, return schema::Format_NHWC";
-    return schema::Format_NHWC;
-  }
-}
-
-static TypeId GetAnfNodeOutTypeId(const AnfNodePtr &anfNodePtr) {
-  auto nodeAbstract = anfNodePtr->abstract();
-  if (nodeAbstract != nullptr) {
-    return nodeAbstract->GetTypeTrack()->type_id();
-  } else {
-    MS_LOG(WARNING) << "abstract is nullptr, return kTypeUnknown";
-    return TypeId::kTypeUnknown;
-  }
-}
-
-int TrainSession::BuildKernelInputAndOutputFromFuncGraph(const KernelGraphPtr &kernel_graph) {
-  auto return_node = kernel_graph->get_return();
-  auto node_list = TopoSort(return_node);
-  for (auto &node : node_list) {
-    if (!node->isa<CNode>()) {
-      continue;
-    }
-    KernelRelation kernel_relation;
-    auto cnode = node->cast<CNodePtr>();
-    kernel_relation.node_full_name = cnode->fullname_with_scope();
-    kernel_relation.cnode = cnode;
-    auto *out_tensor =
-      new tensor::Tensor(GetAnfNodeOutTypeId(cnode), GetAnfNodeOutDims(cnode), GetAnfNodeFormat(cnode),
-                         schema::NodeType_Parameter);
-    kernel_relation.output_tensor.push_back(out_tensor);
-    tensor::Tensor *tensor_ptr = nullptr;
-    for (size_t index = 1; index < cnode->inputs().size(); ++index) {
-      if (cnode->input(index)->isa<CNode>()) {
-        auto input_cnode = cnode->input(index)->cast<CNodePtr>();
-        auto input_kernel_relation = kernel_relation_infos_[input_cnode->fullname_with_scope()];
-        // todo not support multi-outputs kernel sudo as spilt
-        tensor_ptr = input_kernel_relation.output_tensor.front();
-      } else if (cnode->input(index)->isa<Parameter>()) {
-        auto input_parameter = cnode->input(index)->cast<ParameterPtr>();
-        auto para = input_parameter->default_param();
-        auto param_value = std::dynamic_pointer_cast<ParamValueLite>(para);
-        auto dims = param_value->tensor_shape();
-        tensor_ptr = new tensor::Tensor(param_value->tensor_type(), dims, schema::Format_NHWC,
-                                        schema::NodeType_ValueNode);  // XXX TODO -- extract Format from AnfNode
-        if (param_value->tensor_size() != 0) {
-          tensor_ptr->SetData(param_value->tensor_addr());
-        }
-      } else if (cnode->input(index)->isa<ValueNode>()) {
-        auto input_valuenode = cnode->input(index)->cast<ValueNodePtr>();
-        tensor_ptr = new tensor::Tensor(GetAnfNodeOutTypeId(input_valuenode), GetAnfNodeOutDims(input_valuenode),
-                                        schema::Format_NHWC,
-                                        schema::NodeType_Parameter);  // XXX TODO -- extract Format from AnfNode
-        // todo(yankai)
-      } else {
-        MS_ASSERT(false);
+void TrainSession::AllocWorkSpace() {
+  size_t workspace_size = 0;
+  for (auto ori_kernel : kernels_) {
+    if (ori_kernel->subgraph_type() == kernel::kNotSubGraph) {
+      if (workspace_size < ori_kernel->GetWorkspaceSize()) {
+        workspace_size = ori_kernel->GetWorkspaceSize();
       }
-      kernel_relation.input_tensor.push_back(tensor_ptr);
-    }
-    kernel_relation_infos_[cnode->fullname_with_scope()] = kernel_relation;
-  }
-  return 0;
-}
-
-GraphId TrainSession::CompileGraph(const AnfNodePtrList &lst, const AnfNodePtrList &outputs) {
-  auto graph_id = graph_sum_;
-  auto graph = SessionBasic::ConstructKernelGraph(lst, outputs);
-  MS_EXCEPTION_IF_NULL(graph);
-
-  BuildKernel(graph.get());
-  MS_LOG(INFO) << "Assign kernel address";
-  runtime_.AssignKernelAddress(graph.get());
-  return graph_id;
-}
-
-GraphId TrainSession::CompileGraph(const char *model_buf, size_t size) { return 0; }
-
-std::shared_ptr<KernelGraph> TrainSession::ConstructKernelGraph(const FuncGraphPtr &func_graph) {
-  MS_EXCEPTION_IF_NULL(func_graph);
-  auto graph = NewKernelGraph();
-  graph->set_return(func_graph->get_return());
-  auto node_list = TopoSort(func_graph->get_return());
-  std::vector<CNodePtr> cnode_order;
-  for (const auto &node : node_list) {
-    MS_EXCEPTION_IF_NULL(node);
-    if (node->isa<CNode>()) {
-      auto cn_node = node->cast<CNodePtr>();
-      cnode_order.push_back(cn_node);
+    } else {
+      auto sub_graph = reinterpret_cast<kernel::SubGraphKernel *>(ori_kernel);
+      for (auto kernel : sub_graph->nodes()) {
+        if (workspace_size < kernel->GetWorkspaceSize()) {
+          workspace_size = kernel->GetWorkspaceSize();
+        }
+      }
     }
   }
-  graph->set_execution_order(cnode_order);
-  return graph;
+  mindspore::kernel::LiteKernel::AllocWorkspace(workspace_size);
 }
 
-GraphId TrainSession::CompileGraph(NotNull<FuncGraphPtr> func_graph) {
-  auto graph = ConstructKernelGraph(func_graph);
-  MS_EXCEPTION_IF_NULL(graph);
-  MS_LOG(INFO) << "Set kernel info";
-  SetKernelInfo(graph.get());
+int TrainSession::CompileGraph(lite::Model *model) { return lite::RET_ERROR; }
 
-  (void) BuildKernelInputAndOutputFromFuncGraph(graph);
-  MS_LOG(INFO) << "Build kernel";
-  auto ret = BuildKernel(graph.get());
-  if (0 != ret) {
-    MS_LOG(EXCEPTION) << "BuildKernel failed";
+int TrainSession::CompileTrainGraph(mindspore::lite::TrainModel *model) {
+  model_ = model;
+
+  auto restore = ReplaceOps();
+  auto ret = lite::LiteSession::CompileGraph(model);
+  orig_output_map_ = output_node_map_;
+  orig_output_tensor_map_ = output_tensor_map_;
+  for (auto inTensor : inputs_) inTensor->MutableData();
+  RestoreOps(restore);
+  AllocWorkSpace();
+  return ret;
+}
+
+TrainSession::~TrainSession() {
+  mindspore::kernel::LiteKernel::FreeWorkspace();
+  delete model_;
+}
+
+void *TrainSession::ExportToBuf(char *buf, size_t *len) const { return model_->ExportBuf(buf, len); }
+
+int TrainSession::RunGraph(const KernelCallBack &before, const KernelCallBack &after) {
+  this->outputs_.clear();
+  for (auto ms_tensors : output_node_map_)
+    for (auto ms_tensor : ms_tensors.second) this->outputs_.push_back((static_cast<lite::Tensor *>(ms_tensor)));
+  if (train_mode_) return lite::LiteSession::RunGraph(before, after);
+
+  if (this->context_ == nullptr) {
+    MS_LOG(ERROR) << "context is null";
+    return lite::RET_NULL_PTR;
   }
-
-  // return the graph id to backend
-  auto graph_id = graph->graph_id();
-  graphs_[graph_id] = graph;
-  MS_LOG(INFO) << "Compile graph " << graph_id << " success";
-  return graph_id;
-}
-
-void TrainSession::RunGraph(const GraphId &graph_id, const std::vector<tensor::Tensor *> &inputs,
-                            std::vector<tensor::Tensor *> &outputs) {
-  auto &kernel_graph = graphs_[graph_id];
-  MS_EXCEPTION_IF_NULL(kernel_graph);
-  MS_LOG(INFO) << "Bind input output address";
-  runtime_.BindInputOutput(kernel_graph.get(), inputs, outputs);
-  //  auto execution_order = kernel_graph->execution_order();
-  // Todo : hangangqiang
-  //  Reorder(&execution_order);
-  //  kernel_graph->set_execution_order(execution_order);
-  MS_LOG(INFO) << "Run graph start";
-  auto ret = runtime_.Run(kernel_graph.get(), (std::vector<tensor::Tensor *> &) inputs, outputs);
-  if (!ret) {
-    MS_LOG(EXCEPTION) << "Run graph failed";
-  }
-  MS_LOG(INFO) << "Run graph end";
-}
-
-void TrainSession::SetKernelInfo(const KernelGraph *kernel_graph) {
-  MS_EXCEPTION_IF_NULL(kernel_graph);
-  auto &kernel_nodes = kernel_graph->execution_order();
-  for (const auto &kernel_node : kernel_nodes) {
-    MS_EXCEPTION_IF_NULL(kernel_node);
-    auto kernel_info = std::make_shared<device::KernelInfo>();
-    kernel_node->set_kernel_info(kernel_info);
+  lite::Executor executor;
+  if (before == nullptr && after == nullptr) {
+    return executor.Run(this->inputs_, this->outputs_, inference_kernels_, this->context_->allocator.get());
+  } else {
+    return executor.Run(this->inputs_, this->outputs_, inference_kernels_, this->context_->allocator.get(), before,
+                        after);
   }
 }
 
-int TrainSession::BuildKernel(const KernelGraph *kernel_graph) {
-  MS_EXCEPTION_IF_NULL(kernel_graph);
-  for (auto iter = kernel_relation_infos_.begin(); iter != kernel_relation_infos_.end(); ++iter) {
-    std::string kernel_name = iter->first;
-    KernelRelation anf_register = iter->second;
-    MS_EXCEPTION_IF_NULL(anf_register.cnode);
-    if (IsPrimitiveCNode(anf_register.cnode, prim::kPrimReturn)) {
-      continue;
+void TrainSession::Train() {
+  for (auto ori_kernel : kernels_) {
+    MS_ASSERT(nullptr != ori_kernel);
+    if (ori_kernel->subgraph_type() == kernel::kNotSubGraph) {
+      ori_kernel->train();
+    } else {
+      auto sub_graph = reinterpret_cast<kernel::SubGraphKernel *>(ori_kernel);
+      MS_ASSERT(nullptr != sub_graph);
+      for (auto kernel : sub_graph->nodes()) {
+        MS_ASSERT(nullptr != kernel);
+        kernel->train();
+      }
     }
-    lite::Context context;
-    context.deviceCtx.type = lite::DeviceType::DT_CPU;
-    auto value_node_prim = anf_register.cnode->input(0);
-    MS_EXCEPTION_IF_NULL(value_node_prim);
-    auto prim = GetValueNode<std::shared_ptr<lite::PrimitiveValue>>(value_node_prim);
-    MS_EXCEPTION_IF_NULL(prim);
-    auto node_primitive = (lite::Primitive *) (prim->GetPrimitive());
-    MS_EXCEPTION_IF_NULL(node_primitive);
-    auto ret = node_primitive->InferShape(anf_register.input_tensor, anf_register.output_tensor);
-    if (0 != ret) {
-      MS_LOG(ERROR) << "InferShape failed, node : " << kernel_name;
-      return ret;
-    }
-    kernel::KernelKey desc{kernel::KERNEL_ARCH::kCPU, node_primitive->Type()};
-
-    auto *kernel = lite::KernelFactory::GetInstance()->GetKernel(anf_register.input_tensor, anf_register.output_tensor,
-                                                                 node_primitive, &context, desc);
-    if (nullptr == kernel) {
-      MS_LOG(ERROR) << "Create kernel return nullptr, name: " << kernel_name;
-      return -1;
-    }
-    kernel->train();
-    auto *kernel_info = anf_register.cnode->kernel_info();
-    std::shared_ptr<kernel::LiteKernel> kernel_mod(kernel);
-    kernel_info->set_kernel_mod(kernel_mod);
   }
-  return 0;
+  output_node_map_.clear();
+  output_tensor_map_.clear();
+  train_mode_ = true;
+  for (auto ori_kernel : kernels_) {
+    MS_ASSERT(nullptr != ori_kernel);
+    if (ori_kernel->subgraph_type() == kernel::kNotSubGraph) {
+      UpdateOutputMapByLossKernel(ori_kernel);
+    } else {
+      auto sub_graph = reinterpret_cast<kernel::SubGraphKernel *>(ori_kernel);
+      MS_ASSERT(nullptr != sub_graph);
+      for (auto kernel : sub_graph->nodes()) {
+        MS_ASSERT(nullptr != kernel);
+        UpdateOutputMapByLossKernel(kernel);
+      }
+    }
+  }
 }
-}  // namespace session
+
+void TrainSession::UpdateOutputMapByLossKernel(const kernel::LiteKernel *kernel) {
+  if (IsLossKernel(kernel)) {
+    auto *ms_tensor = kernel->out_tensors().at(0);
+    if (ms_tensor != nullptr) {
+      (void)ms_tensor->MutableData();
+      output_node_map_[kernel->name()].emplace_back(ms_tensor);
+      auto index = TSFindTensor(tensors_, ms_tensor);
+      if (index != tensors_.size()) {
+        output_tensor_map_.insert(std::make_pair(std::to_string(index), ms_tensor));
+      }
+    }
+  }
+}
+
+void TrainSession::UpdateOutputMapByInKernel(const kernel::LiteKernel *kernel) {
+  if (IsLossKernel(kernel)) {
+    for (auto in_kernel : kernel->in_kernels()) {
+      if (output_node_map_.find(in_kernel->name()) == output_node_map_.end()) {
+        auto *ms_tensor = in_kernel->out_tensors().at(0);
+        if (ms_tensor != nullptr) {
+          output_node_map_[in_kernel->name()].emplace_back(ms_tensor);
+          auto index = TSFindTensor(tensors_, ms_tensor);
+          if (index != tensors_.size()) {
+            output_tensor_map_.insert(std::make_pair(std::to_string(index), ms_tensor));
+          }
+        }
+      }
+    }
+  }
+}
+
+void TrainSession::Eval() {
+  for (auto ori_kernel : kernels_) {
+    MS_ASSERT(nullptr != ori_kernel);
+    if (ori_kernel->subgraph_type() == kernel::kNotSubGraph) {
+      ori_kernel->eval();
+    } else {
+      auto sub_graph = reinterpret_cast<kernel::SubGraphKernel *>(ori_kernel);
+      MS_ASSERT(nullptr != sub_graph);
+      for (auto kernel : sub_graph->nodes()) {
+        MS_ASSERT(nullptr != kernel);
+        kernel->eval();
+      }
+    }
+  }
+  output_node_map_ = orig_output_map_;
+  output_tensor_map_ = orig_output_tensor_map_;
+
+  train_mode_ = false;
+  for (auto ori_kernel : kernels_) {
+    if (ori_kernel->subgraph_type() == kernel::kNotSubGraph) {
+      UpdateOutputMapByInKernel(ori_kernel);
+    } else {
+      auto sub_graph = reinterpret_cast<kernel::SubGraphKernel *>(ori_kernel);
+      for (auto kernel : sub_graph->nodes()) {
+        UpdateOutputMapByInKernel(kernel);
+      }
+    }
+  }
+  if (inference_kernels_.size() == 0) {
+    BuildInferenceKernelsMap();
+  }
+}
+
+void TrainSession::BuildInferenceKernelsRecursive(kernel::LiteKernel *kernel, std::vector<kernel::LiteKernel *> *v) {
+  if (std::find(v->begin(), v->end(), kernel) == v->end()) {  // kernel is not in vector
+    v->push_back(kernel);
+    for (auto in_node : kernel->in_kernels()) {
+      BuildInferenceKernelsRecursive(in_node, v);
+    }
+  }
+}
+
+void TrainSession::BuildInferenceKernelsMap() {
+  std::vector<kernel::LiteKernel *> req_kernels;
+  for (auto ori_kernel : kernels_) {
+    if (ori_kernel->subgraph_type() == kernel::kNotSubGraph) {
+      if (IsLossKernel(ori_kernel)) {  // For each loss in the system add backward tree
+        for (auto in_node : ori_kernel->in_kernels()) {
+          BuildInferenceKernelsRecursive(in_node, &req_kernels);
+        }
+      }
+    } else {
+      auto sub_graph = reinterpret_cast<kernel::SubGraphKernel *>(ori_kernel);
+      for (auto kernel : sub_graph->nodes()) {
+        if (IsLossKernel(kernel)) {  // For each loss in the system add backward tree
+          for (auto in_node : kernel->in_kernels()) {
+            BuildInferenceKernelsRecursive(in_node, &req_kernels);
+          }
+        }
+      }
+    }
+  }
+  inference_kernels_.clear();
+  for (auto ori_kernel : kernels_) {
+    if (ori_kernel->subgraph_type() == kernel::kNotSubGraph) {
+      if (std::find(req_kernels.begin(), req_kernels.end(), ori_kernel) != req_kernels.end()) {
+        inference_kernels_.push_back(ori_kernel);
+      }
+    } else {
+      auto sub_graph = reinterpret_cast<kernel::SubGraphKernel *>(ori_kernel);
+      for (auto kernel : sub_graph->nodes()) {
+        if (std::find(req_kernels.begin(), req_kernels.end(), kernel) != req_kernels.end()) {
+          inference_kernels_.push_back(kernel);
+        }
+      }
+    }
+  }
+  if (inference_kernels_.size() == 0) {
+    inference_kernels_ = this->kernels_;
+  }
+}
+
+bool TrainSession::IsLossKernel(const kernel::LiteKernel *kernel) {
+  return (kernel->Type() == schema::PrimitiveType_SoftmaxCrossEntropy);
+}
+
+}  // namespace lite
+
+session::TrainSession *session::TrainSession::CreateSession(lite::Context *context) {
+  auto session = new lite::TrainSession();
+  auto ret = session->Init(context);
+  if (ret != mindspore::lite::RET_OK) {
+    MS_LOG(ERROR) << "init sesssion failed";
+    delete session;
+    return nullptr;
+  }
+  return session;
+}
+
 }  // namespace mindspore
-

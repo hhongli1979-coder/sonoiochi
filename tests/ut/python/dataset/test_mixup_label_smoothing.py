@@ -17,8 +17,8 @@ import numpy as np
 import mindspore.dataset as ds
 import mindspore.dataset.transforms.c_transforms as c
 import mindspore.dataset.transforms.py_transforms as f
-import mindspore.dataset.transforms.vision.c_transforms as c_vision
-import mindspore.dataset.transforms.vision.py_transforms as py_vision
+import mindspore.dataset.vision.c_transforms as c_vision
+import mindspore.dataset.vision.py_transforms as py_vision
 from mindspore import log as logger
 
 DATA_DIR = "../data/dataset/testImageNetData/train"
@@ -33,19 +33,18 @@ def test_one_hot_op():
 
     # define map operations
     # ds = de.ImageFolderDataset(DATA_DIR, schema=SCHEMA_DIR)
-    dataset = ds.ImageFolderDatasetV2(DATA_DIR)
+    dataset = ds.ImageFolderDataset(DATA_DIR)
     num_classes = 2
     epsilon_para = 0.1
 
-    transforms = [f.OneHotOp(num_classes=num_classes, smoothing_rate=epsilon_para),
-                  ]
-    transform_label = py_vision.ComposeOp(transforms)
-    dataset = dataset.map(input_columns=["label"], operations=transform_label())
+    transforms = [f.OneHotOp(num_classes=num_classes, smoothing_rate=epsilon_para)]
+    transform_label = f.Compose(transforms)
+    dataset = dataset.map(operations=transform_label, input_columns=["label"])
 
     golden_label = np.ones(num_classes) * epsilon_para / num_classes
     golden_label[1] = 1 - epsilon_para / num_classes
 
-    for data in dataset.create_dict_iterator():
+    for data in dataset.create_dict_iterator(num_epochs=1, output_numpy=True):
         label = data["label"]
         logger.info("label is {}".format(label))
         logger.info("golden_label is {}".format(golden_label))
@@ -63,16 +62,16 @@ def test_mix_up_single():
     resize_width = 224
 
     # Create dataset and define map operations
-    ds1 = ds.ImageFolderDatasetV2(DATA_DIR_2)
+    ds1 = ds.ImageFolderDataset(DATA_DIR_2)
 
     num_classes = 10
     decode_op = c_vision.Decode()
     resize_op = c_vision.Resize((resize_height, resize_width), c_vision.Inter.LINEAR)
     one_hot_encode = c.OneHot(num_classes)  # num_classes is input argument
 
-    ds1 = ds1.map(input_columns=["image"], operations=decode_op)
-    ds1 = ds1.map(input_columns=["image"], operations=resize_op)
-    ds1 = ds1.map(input_columns=["label"], operations=one_hot_encode)
+    ds1 = ds1.map(operations=decode_op, input_columns=["image"])
+    ds1 = ds1.map(operations=resize_op, input_columns=["image"])
+    ds1 = ds1.map(operations=one_hot_encode, input_columns=["label"])
 
     # apply batch operations
     batch_size = 3
@@ -82,9 +81,10 @@ def test_mix_up_single():
     alpha = 0.2
     transforms = [py_vision.MixUp(batch_size=batch_size, alpha=alpha, is_single=True)
                   ]
-    ds1 = ds1.map(input_columns=["image", "label"], operations=transforms)
+    ds1 = ds1.map(operations=transforms, input_columns=["image", "label"])
 
-    for data1, data2 in zip(ds1.create_dict_iterator(), ds2.create_dict_iterator()):
+    for data1, data2 in zip(ds1.create_dict_iterator(num_epochs=1, output_numpy=True),
+                            ds2.create_dict_iterator(num_epochs=1, output_numpy=True)):
         image1 = data1["image"]
         label = data1["label"]
         logger.info("label is {}".format(label))
@@ -112,16 +112,16 @@ def test_mix_up_multi():
     resize_width = 224
 
     # Create dataset and define map operations
-    ds1 = ds.ImageFolderDatasetV2(DATA_DIR_2)
+    ds1 = ds.ImageFolderDataset(DATA_DIR_2)
 
     num_classes = 3
     decode_op = c_vision.Decode()
     resize_op = c_vision.Resize((resize_height, resize_width), c_vision.Inter.LINEAR)
     one_hot_encode = c.OneHot(num_classes)  # num_classes is input argument
 
-    ds1 = ds1.map(input_columns=["image"], operations=decode_op)
-    ds1 = ds1.map(input_columns=["image"], operations=resize_op)
-    ds1 = ds1.map(input_columns=["label"], operations=one_hot_encode)
+    ds1 = ds1.map(operations=decode_op, input_columns=["image"])
+    ds1 = ds1.map(operations=resize_op, input_columns=["image"])
+    ds1 = ds1.map(operations=one_hot_encode, input_columns=["label"])
 
     # apply batch operations
     batch_size = 3
@@ -131,10 +131,11 @@ def test_mix_up_multi():
     alpha = 0.2
     transforms = [py_vision.MixUp(batch_size=batch_size, alpha=alpha, is_single=False)
                   ]
-    ds1 = ds1.map(input_columns=["image", "label"], operations=transforms)
+    ds1 = ds1.map(operations=transforms, input_columns=["image", "label"])
     num_iter = 0
     batch1_image1 = 0
-    for data1, data2 in zip(ds1.create_dict_iterator(), ds2.create_dict_iterator()):
+    for data1, data2 in zip(ds1.create_dict_iterator(num_epochs=1, output_numpy=True),
+                            ds2.create_dict_iterator(num_epochs=1, output_numpy=True)):
         image1 = data1["image"]
         label1 = data1["label"]
         logger.info("label: {}".format(label1))

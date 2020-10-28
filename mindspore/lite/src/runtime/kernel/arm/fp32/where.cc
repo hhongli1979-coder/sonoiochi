@@ -16,7 +16,7 @@
 #include "src/runtime/kernel/arm/fp32/where.h"
 #include <vector>
 #include "schema/model_generated.h"
-#include "src/runtime/kernel/arm/nnacl/where.h"
+#include "nnacl/where.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
 #include "src/runtime/runtime_api.h"
@@ -38,7 +38,7 @@ int WhereCPUKernel::DoExcute(int task_id) {
   return RET_OK;
 }
 
-int WhereRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+int WhereRun(void *cdata, int task_id) {
   auto wheredata = reinterpret_cast<WhereCPUKernel *>(cdata);
   auto ret = wheredata->DoExcute(task_id);
   if (ret != RET_OK) {
@@ -48,17 +48,17 @@ int WhereRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
   return RET_OK;
 }
 int WhereCPUKernel::Run() {
-  auto input = inputs_.at(0);
-  auto input1 = inputs_.at(1);
-  auto input2 = inputs_.at(2);
+  auto input = in_tensors_.at(0);
+  auto input1 = in_tensors_.at(1);
+  auto input2 = in_tensors_.at(2);
   int num = input->ElementsNum();
   int num1_ = input1->ElementsNum();
   int num2_ = input2->ElementsNum();
 
-  input_data = reinterpret_cast<bool *>(input->Data());
-  input_data1 = reinterpret_cast<float *>(input1->Data());
-  input_data2 = reinterpret_cast<float *>(input2->Data());
-  output_data = reinterpret_cast<float *>(outputs_.at(0)->Data());
+  input_data = reinterpret_cast<bool *>(input->MutableData());
+  input_data1 = reinterpret_cast<float *>(input1->MutableData());
+  input_data2 = reinterpret_cast<float *>(input2->MutableData());
+  output_data = reinterpret_cast<float *>(out_tensors_.at(0)->MutableData());
   int num_max = num > num1_ ? num : (num1_ > num2_ ? num1_ : num2_);
   where_param_->num_ = num;
   where_param_->num1_ = num1_;
@@ -74,7 +74,7 @@ int WhereCPUKernel::Run() {
     MS_LOG(ERROR) << "Error, inputs' length are zero !!!";
     return RET_ERROR;
   }
-  auto ret = LiteBackendParallelLaunch(WhereRun, this, where_param_->thread_num_);
+  auto ret = ParallelLaunch(this->context_->thread_pool_, WhereRun, this, where_param_->thread_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "WhereDwRun error: error_code[" << ret << "]";
     return RET_ERROR;
@@ -82,18 +82,19 @@ int WhereCPUKernel::Run() {
   return RET_OK;
 }
 
-kernel::LiteKernel *CpuWhereFp32KernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                              const std::vector<lite::tensor::Tensor *> &outputs,
-                                              OpParameter *opParameter, const lite::Context *ctx,
-                                              const kernel::KernelKey &desc) {
+kernel::LiteKernel *CpuWhereFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                              const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
+                                              const lite::InnerContext *ctx, const kernel::KernelKey &desc,
+                                              const mindspore::lite::PrimitiveC *primitive) {
   if (opParameter == nullptr) {
     MS_LOG(ERROR) << "input opParameter is nullptr!";
     return nullptr;
   }
   MS_ASSERT(desc.type == schema::PrimitiveType_Where);
-  auto *kernel = new (std::nothrow) WhereCPUKernel(opParameter, inputs, outputs, ctx);
+  auto *kernel = new (std::nothrow) WhereCPUKernel(opParameter, inputs, outputs, ctx, primitive);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "new WhereCPUKernel fail!";
+    free(opParameter);
     return nullptr;
   }
   auto ret = kernel->Init();

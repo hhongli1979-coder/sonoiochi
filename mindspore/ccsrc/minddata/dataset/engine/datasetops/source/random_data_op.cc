@@ -15,6 +15,8 @@
  */
 
 #include "minddata/dataset/engine/datasetops/source/random_data_op.h"
+
+#include <algorithm>
 #include <iomanip>
 #include <random>
 #include "minddata/dataset/engine/execution_tree.h"
@@ -50,13 +52,6 @@ Status RandomDataOp::Builder::Build(std::shared_ptr<RandomDataOp> *out_op) {
     std::make_shared<RandomDataOp>(builder_num_workers_, builder_op_connector_size_, builder_rows_per_buffer_,
                                    builder_total_rows_, std::move(builder_data_schema_), std::move(builder_sampler_));
 
-  // If the user did not provide a schema, then we will ask the op to generate a pseudo-random
-  // schema.
-  // See details of generateSchema function to learn what type of schema it will create.
-  if ((*out_op)->data_schema_ == nullptr) {
-    RETURN_IF_NOT_OK((*out_op)->GenerateSchema());
-  }
-
   return Status::OK();
 }
 
@@ -85,6 +80,12 @@ RandomDataOp::RandomDataOp(int32_t num_workers, int32_t op_connector_size, int64
   if (total_rows_ == 0) {
     total_rows_ = GenRandomInt(1, kMaxTotalRows);
   }
+  // If the user did not provide a schema, then we will ask the op to generate a pseudo-random
+  // schema.
+  // See details of generateSchema function to learn what type of schema it will create.
+  if (data_schema_ == nullptr) {
+    GenerateSchema();
+  }
   // Everyone is already out from the sync area.
   all_out_.Set();
 }
@@ -106,11 +107,7 @@ void RandomDataOp::Print(std::ostream &out, bool show_all) const {
 }
 
 // Helper function to produce a default/random schema if one didn't exist
-Status RandomDataOp::GenerateSchema() {
-  if (data_schema_ != nullptr) {
-    return Status(StatusCode::kUnexpectedError, __LINE__, __FILE__, "Generating a schema but one already exists!");
-  }
-
+void RandomDataOp::GenerateSchema() {
   // To randomly create a schema, we need to choose:
   // a) how many columns
   // b) the type of each column
@@ -144,8 +141,6 @@ Status RandomDataOp::GenerateSchema() {
 
     data_schema_->AddColumn(*newCol);
   }
-
-  return Status::OK();
 }
 
 // Class functor operator () override.
@@ -246,10 +241,15 @@ Status RandomDataOp::EpochSync(int32_t worker_id, bool *quitting) {
     }
   }
 
-  // Wait for the reset to wake us up if we're not quitting
   if (!(*quitting)) {
     MS_LOG(INFO) << "RandomDataOp worker " << worker_id << " entering sync wait.";
-    RETURN_IF_NOT_OK(epoch_sync_wait_post_.Wait());
+    if (last_guy_in) {
+      // If we are the last worker, do reset to wake other workers up
+      RETURN_IF_NOT_OK(Reset());
+    } else {
+      // If we are not the last worker, wait for the reset
+      RETURN_IF_NOT_OK(epoch_sync_wait_post_.Wait());
+    }
     prev = guys_out_.fetch_add(1);
     bool last_guy_out = (prev + 1) == num_workers_;
     // Last guy out will clear the wait post and set the row counts
@@ -372,7 +372,7 @@ Status RandomDataOp::CreateRandomRow(int32_t worker_id, TensorRow *new_row) {
 // info from it's previous execution and then initializes itself so that it can be executed
 // again.
 Status RandomDataOp::Reset() {
-  MS_LOG(INFO) << "RandomDataOp resetting.";
+  MS_LOG(DEBUG) << Name() << " performing a self-reset.";
 
   // Ensure all guys are in the waitpost
   if (guys_in_ != num_workers_) {
@@ -418,6 +418,20 @@ Status RandomDataOp::ComputeColMap() {
   } else {
     MS_LOG(WARNING) << "Column name map is already set!";
   }
+  return Status::OK();
+}
+
+// Get Dataset size
+Status RandomDataOp::GetDatasetSize(int64_t *dataset_size) {
+  if (dataset_size_ > 0) {
+    *dataset_size = dataset_size_;
+    return Status::OK();
+  }
+  int64_t num_rows, sample_size = 0;
+  num_rows = total_rows_ != 0 ? total_rows_ : data_schema_->num_rows();
+  if (sampler_ != nullptr) sample_size = sampler_->GetNumSamples();
+  *dataset_size = sample_size != 0 ? std::min(num_rows, sample_size) : num_rows;
+  dataset_size_ = *dataset_size;
   return Status::OK();
 }
 }  // namespace dataset

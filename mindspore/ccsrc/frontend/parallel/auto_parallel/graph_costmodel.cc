@@ -15,7 +15,6 @@
  */
 #include <algorithm>
 #include <cstdlib>
-#include <iterator>
 #include <numeric>
 #include <string>
 #include <utility>
@@ -41,6 +40,7 @@ bool FULLY_USE_DEVICES = DEFAULT_FULLY_USE_DEVICES;
 bool ELEMENTWISE_OP_STRA_FOLLOW = DEFAULT_ELEMENTWISE_OP_STRA_FOLLOW;
 bool MULTI_SUBGRAPHS = DEFAULT_IS_MULTI_SUBGRAPHS;
 int32_t RUN_PHASE = DEFAULT_RUN_PHASE;
+bool TRIANGLE_STAR_STRATEGY_OVERWRITE = DEFAULT_TRIANGLE_STAR_STRATEGY_OVERWRITE;
 
 void CostGraph::SetDeviceMemoryAndCostParameter() {
   MS_EXCEPTION_IF_NULL(CostModelContext::GetInstance());
@@ -153,6 +153,14 @@ void CostGraph::SetDeviceMemoryAndCostParameter() {
     MS_LOG(INFO) << "multi_subgraphs: true.";
   } else {
     MS_LOG(INFO) << "multi_subgraphs: false.";
+  }
+
+  auto overwrite = CostModelContext::GetInstance()->triangle_star_strategy_overwrite();
+  TRIANGLE_STAR_STRATEGY_OVERWRITE = overwrite;
+  if (TRIANGLE_STAR_STRATEGY_OVERWRITE) {
+    MS_LOG(INFO) << "triangle_star_strategy_overwrite: true.";
+  } else {
+    MS_LOG(INFO) << "triangle_star_strategy_overwrite: false.";
   }
 
   // RUN_PHASE
@@ -1295,8 +1303,17 @@ void CostGraph::CreateTriangleEliminationSubCostList(StrategyPtr elimi_op_stra, 
           elimi_op_cost->communication_without_parameter_ + left_edge_cost->communication_without_parameter_ +
           left_node_cost->communication_without_parameter_ + right_edge_cost->communication_without_parameter_;
 
-        auto decision = std::make_shared<TriangleEliminationDecision>(
-          elimi_op_stra, elimi_op_cost, left_edge_cost, right_edge_cost, left_op_stra, left_node_cost, right_op_stra);
+        if (TRIANGLE_STAR_STRATEGY_OVERWRITE) {
+          new_computation += right_op_cost->computation_cost_;
+          new_memory += right_op_cost->memory_with_reuse_;
+          new_commu_cost += right_op_cost->communication_cost_;
+          new_commu_forward += right_op_cost->communication_forward_;
+          new_commu_without += right_op_cost->communication_without_parameter_;
+        }
+
+        auto decision =
+          std::make_shared<TriangleEliminationDecision>(elimi_op_stra, elimi_op_cost, left_edge_cost, right_edge_cost,
+                                                        left_op_stra, left_node_cost, right_op_stra, right_op_cost);
         auto new_cost = std::make_shared<Cost>(new_computation, new_commu_cost, decision);
         new_cost->communication_without_parameter_ = new_commu_without;
         new_cost->communication_with_partial_para_ =
@@ -1382,7 +1399,9 @@ OperatorInfoPtr CostGraph::EliminationTriangle(const OperatorInfoPtr &elimi_op,
   }
 
   if (!valid) {
-    MS_LOG(EXCEPTION) << "Eliminating triangle: " << elimi_op->name() << " failed.";
+    MS_LOG(EXCEPTION) << "Eliminating triangle: " << elimi_op->name()
+                      << " failed. It may be caused by "
+                         "configuring inconsistent strategies for operators.";
   }
   elimi_op->SetNotAlive();
   MS_LOG(INFO) << "Eliminating triangle: " << elimi_op->name() << " succeeded.";
@@ -1423,6 +1442,13 @@ void CostGraph::CreateStarEliminationSubCostList(const StrategyPtr &first_succ_n
             commu_cost += succ_edges_costs[i]->communication_cost_;
             commu_forward += succ_edges_costs[i]->communication_forward_;
             commu_without += succ_edges_costs[i]->communication_without_parameter_;
+            if (TRIANGLE_STAR_STRATEGY_OVERWRITE) {
+              computation_cost += succ_nodes_costs[i]->computation_cost_;
+              memory_cost += succ_nodes_costs[i]->memory_with_reuse_;
+              commu_cost += succ_nodes_costs[i]->communication_cost_;
+              commu_forward += succ_nodes_costs[i]->communication_forward_;
+              commu_without += succ_nodes_costs[i]->communication_without_parameter_;
+            }
           }
         }
 
@@ -1527,7 +1553,9 @@ std::vector<std::shared_ptr<Edge>> CostGraph::EliminationStar(const OperatorInfo
   }
 
   if (!valid) {
-    MS_LOG(EXCEPTION) << "Eliminating star centered at: " << merged_op->name() << " failed.";
+    MS_LOG(EXCEPTION) << "Eliminating star centered at: " << merged_op->name()
+                      << " failed. It may be caused by "
+                         "configuring inconsistent strategies for operators.";
   }
 
   merged_op->SetNotAlive();
@@ -1543,17 +1571,8 @@ size_t CostGraph::GetNumEdges() const {
   }
   return sum;
 }
-Status CostGraph::InitSelectedStrategy() {
-  for (auto &op : ops_) {
-    MS_EXCEPTION_IF_NULL(op);
-    if (op->name().find(RESHAPEINFO) != std::string::npos) {
-      continue;
-    }
-    auto result = op->InitSelectedStrategy(op->selected_strategy());
-    if (result != SUCCESS) {
-      return result;
-    }
-  }
+
+Status CostGraph::InitReshapeStrategy() {
   // reshape init should be apply after the init of it's previous node and next node.
   for (size_t i = 0; i < ops_.size(); ++i) {
     if (ops_[i]->name().find(RESHAPEINFO) != std::string::npos) {
@@ -1566,24 +1585,33 @@ Status CostGraph::InitSelectedStrategy() {
       auto next_iter = std::find_if(out_edges.begin(), out_edges.end(), [&](std::shared_ptr<Edge> edge) {
         return edge->next_operator()->name() == reshape_info->next_operator_name();
       });
-      if (pre_iter != in_edges.end()) {
+      bool reshape_is_first_op = reshape_info->pre_operator_name() == reshape_info->name();
+      if (reshape_is_first_op) {
+        reshape_info->InitSelectedStrategy(reshape_info->selected_strategy());
+      }
+      if (pre_iter != in_edges.end() || reshape_is_first_op) {
         MS_LOG(DEBUG) << "Set reshape input layout by " << reshape_info->pre_operator_name();
         int32_t pre_index = reshape_info->pre_operator_index();
         TensorInfo pre_info;
-        if (ops_[i]->name() == (*pre_iter)->prev_operator()->name()) {
-          pre_info = (*pre_iter)->prev_operator()->inputs_tensor_info()[pre_index];
+        std::shared_ptr<OperatorInfo> pre_op_info;
+        if (reshape_is_first_op) {
+          pre_op_info = reshape_info;
+          pre_info = pre_op_info->inputs_tensor_info()[pre_index];
         } else {
-          pre_info = (*pre_iter)->prev_operator()->outputs_tensor_info()[pre_index];
+          pre_op_info = (*pre_iter)->prev_operator();
+          pre_info = pre_op_info->outputs_tensor_info()[pre_index];
         }
         reshape_info->SetInputLayout(pre_info.tensor_layout());
-        Dimensions stra = pre_info.InferStrategy();
-        if (stra.empty()) {
-          MS_LOG(EXCEPTION) << "Infer strategy by tensor_info failed";
+        if (pre_iter != in_edges.end()) {
+          Dimensions stra = pre_info.InferStrategy();
+          if (stra.empty()) {
+            MS_LOG(EXCEPTION) << "Infer strategy by tensor_info failed";
+          }
+          Strategys stra_inputs = {stra};
+          StrategyPtr reshape_stra =
+            std::make_shared<Strategy>((*pre_iter)->prev_operator()->strategy()->GetInputStage(), stra_inputs);
+          reshape_info->set_strategy(reshape_stra);
         }
-        Strategys stra_inputs = {stra};
-        StrategyPtr reshape_stra =
-          std::make_shared<Strategy>((*pre_iter)->prev_operator()->strategy()->GetInputStage(), stra_inputs);
-        reshape_info->set_strategy(reshape_stra);
       }
       if (next_iter != out_edges.end()) {
         MS_LOG(DEBUG) << "Set reshape output layout by " << reshape_info->next_operator_name();
@@ -1596,6 +1624,21 @@ Status CostGraph::InitSelectedStrategy() {
     }
   }
   return SUCCESS;
+}
+
+Status CostGraph::InitSelectedStrategy() {
+  for (auto &op : ops_) {
+    MS_EXCEPTION_IF_NULL(op);
+    if (op->name().find(RESHAPEINFO) != std::string::npos) {
+      continue;
+    }
+    auto result = op->InitSelectedStrategy(op->selected_strategy());
+    if (result != SUCCESS) {
+      return result;
+    }
+  }
+  auto result = InitReshapeStrategy();
+  return result;
 }
 
 Status CostGraph::ComputeOpsAndEdgesParameterInvolved() {

@@ -27,7 +27,7 @@ class WarpCTCAccuracy(nn.Metric):
         self._total_num = 0
         self._count = 0
         self.device_target = device_target
-        self.blank = 10 if device_target == 'Ascend' else 0
+        self.blank = 10
 
     def clear(self):
         self._correct_num = 0
@@ -39,9 +39,6 @@ class WarpCTCAccuracy(nn.Metric):
 
         y_pred = self._convert_data(inputs[0])
         y = self._convert_data(inputs[1])
-        if self.device_target == 'GPU':
-            y = y[:, :-1]
-
         self._count += 1
 
         pred_lbls = self._get_prediction(y_pred)

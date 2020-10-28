@@ -15,78 +15,157 @@
  */
 #include <iostream>
 #include <memory>
-#include "mindspore/core/utils/log_adapter.h"
+#include "src/common/log_adapter.h"
 #include "common/common_test.h"
 #include "mindspore/lite/src/common/file_utils.h"
 #include "mindspore/lite/src/runtime/opencl/opencl_runtime.h"
 #include "mindspore/lite/src/runtime/kernel/opencl/subgraph_opencl_kernel.h"
 #include "mindspore/lite/src/runtime/kernel/opencl/kernel/softmax.h"
+#include "mindspore/lite/test/ut/src/runtime/kernel/opencl/utils_tests.h"
 
 namespace mindspore {
+class TestSoftmaxOpenCL : public mindspore::CommonTest {
+ public:
+  TestSoftmaxOpenCL() {}
+};
 
-class TestSoftmaxOpenCL : public mindspore::Common {};
-
-void InitSoftaxParam(SoftmaxParameter *param) { param->axis_ = -1; }
-
-TEST_F(TestSoftmaxOpenCL, SoftmaxFp32) {
-  std::cout << "======" << std::endl;
-  MS_LOG(INFO) << "start TEST_F TestSoftmaxOpenCL";
-  auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
+void RunTestCaseSoftmax(const std::vector<int> &shape, void *input_data, void *output_data, bool enable_fp16,
+                        int axis) {
+  auto ocl_runtime = lite::opencl::OpenCLRuntimeWrapper().GetInstance();
   ocl_runtime->Init();
-
-  MS_LOG(INFO) << "create SoftmaxParameter";
-  auto param = new SoftmaxParameter();
-  InitSoftaxParam(param);
-
-  MS_LOG(INFO) << "create Tensors";
-  std::vector<int> shape_in = {1, 2, 2, 1};
-  std::vector<int> shape_out = {1, 2, 2, 1};
-  auto data_type = kNumberTypeFloat32;
-  auto tensorType = schema::NodeType_ValueNode;
-  lite::tensor::Tensor *tensor_in = new lite::tensor::Tensor(data_type, shape_in, schema::Format_NCHW, tensorType);
-  lite::tensor::Tensor *tensor_out = new lite::tensor::Tensor(data_type, shape_out, schema::Format_NCHW, tensorType);
-  std::vector<lite::tensor::Tensor *> inputs{tensor_in};
-  std::vector<lite::tensor::Tensor *> outputs{tensor_out};
-
-  MS_LOG(INFO) << "create OpenCL Kernel";
-  auto *Softmax_kernel = new kernel::SoftmaxOpenCLKernel(reinterpret_cast<OpParameter *>(param), inputs, outputs);
-  Softmax_kernel->Init();
-  std::vector<kernel::LiteKernel *> kernels{Softmax_kernel};
-
-  MS_LOG(INFO) << "create SubGraphOpenCLKernel";
-  auto *pGraph = new kernel::SubGraphOpenCLKernel(inputs, outputs, kernels, kernels, kernels);
-  pGraph->Init();
-
-  MS_LOG(INFO) << "initialize data";
-  std::vector<lite::tensor::Tensor *> tensor_map = {tensor_in};
-  for (auto &tensor_file : tensor_map) {
-    auto tensor = tensor_file;
-    size_t size = tensor->Size();
-    const float data[4] = {std::log(1.0f), std::log(2.0f), std::log(3.0f), std::log(4.0f)};
-    memcpy(tensor->Data(), data, size);
+  size_t dtype_size = enable_fp16 ? sizeof(float16_t) : sizeof(float);
+  ocl_runtime->SetFp16Enable(enable_fp16);
+  auto allocator = ocl_runtime->GetAllocator();
+  int n, h, w, c;
+  bool is_2d = false;
+  if (shape.size() == 2) {
+    is_2d = true;
+    h = w = 1;
+    n = shape[0];
+    c = shape[1];
+  } else {
+    n = shape[0];
+    h = shape[1];
+    w = shape[2];
+    c = shape[3];
   }
+  std::vector<int> input_shape = {n, h, w, c};
+  if (is_2d) {
+    input_shape = {n, c};
+  }
+  auto input_format = is_2d ? schema::Format_NC : schema::Format_NHWC;
+  auto input_dtype = enable_fp16 ? kNumberTypeFloat16 : kNumberTypeFloat32;
+  auto tensor_x_ptr = std::make_unique<lite::Tensor>(TypeId(input_dtype), input_shape, input_format);
+  auto tensor_x = tensor_x_ptr.get();
+  if (tensor_x == nullptr) {
+    MS_LOG(ERROR) << "tensor_x create error.";
+    return;
+  }
+  auto tensor_out_ptr = std::make_unique<lite::Tensor>(TypeId(input_dtype), input_shape, input_format);
+  auto tensor_out = tensor_out_ptr.get();
+  if (tensor_out == nullptr) {
+    MS_LOG(ERROR) << "tensor_out create error.";
+    return;
+  }
+  std::vector<lite::Tensor *> inputs{tensor_x};
+  std::vector<lite::Tensor *> outputs{tensor_out};
+  auto opParameter = static_cast<SoftmaxParameter *>(malloc(sizeof(SoftmaxParameter)));
+  if (opParameter == nullptr) {
+    MS_LOG(ERROR) << "opParameter create error.";
+    return;
+  }
+  opParameter->axis_ = axis;
+  auto arith_kernel_ptr =
+    std::make_unique<kernel::SoftmaxOpenCLKernel>(reinterpret_cast<OpParameter *>(opParameter), inputs, outputs);
+  auto arith_kernel = arith_kernel_ptr.release();
+  if (arith_kernel == nullptr) {
+    MS_LOG(ERROR) << "arith_kernel create error.";
+    return;
+  }
+  arith_kernel->Init();
 
-  MS_LOG(INFO) << "pGraph->Run()";
+  inputs[0]->MallocData(allocator);
+
+  std::vector<kernel::LiteKernel *> kernels{arith_kernel};
+  auto pGraph_ptr = std::make_unique<kernel::SubGraphOpenCLKernel>(inputs, outputs, kernels, kernels, kernels);
+  auto pGraph = pGraph_ptr.get();
+  if (pGraph == nullptr) {
+    MS_LOG(ERROR) << "pGraph create error.";
+    return;
+  }
+  pGraph->Init();
+  memcpy(inputs[0]->MutableData(), input_data, inputs[0]->ElementsNum() * dtype_size);
   pGraph->Run();
 
-  MS_LOG(INFO) << "==================output data=================";
-  float *output_data = reinterpret_cast<float *>(tensor_out->Data());
-  size_t output_size = tensor_out->Size();
-
-  printf("output:");
-  for (int i = 0; i < 4; i++) {
-    printf("%.3f ", output_data[i]);
+  if (enable_fp16) {
+    CompareOutput(outputs[0]->MutableData(), output_data, outputs[0]->ElementsNum(), static_cast<float16_t>(1e-3),
+                  2e-2);
+  } else {
+    CompareOutput(outputs[0]->MutableData(), output_data, outputs[0]->ElementsNum(), static_cast<float>(1e-5));
   }
-  printf("\n");
-  float expect[4] = {1.0f, 2.0f, 3.0f, 4.0f};
-
-  for (int i = 0; i < tensor_out->ElementsNum(); ++i) {
-    if (std::fabs(output_data[i] - expect[i]) > 1e-5) {
-      printf("idx[%d] except=%.3f output=%.3f .", i, expect[i], output_data[i]);
-    }
+  for (auto t : inputs) {
+    t->set_data(nullptr);
   }
-  printf("\nTest all close OK for %zu!\n", output_size);
-  lite::CompareOutputData(output_data, expect, 4);
+  for (auto t : outputs) {
+    t->set_data(nullptr);
+  }
+
+  MS_LOG(INFO) << "Test Softmax passed";
 }
 
+TEST_F(TestSoftmaxOpenCL, Softmax2DFp32) {
+  int n = 1;
+  int c = 10;
+  std::vector<int> shape = {n, c};
+  std::vector<float> input_data = {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
+  std::vector<float> output_data = {0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f};
+
+  RunTestCaseSoftmax(shape, input_data.data(), output_data.data(), false, 1);
+}
+
+TEST_F(TestSoftmaxOpenCL, Softmax2DFp16) {
+  int n = 1;
+  int c = 10;
+  std::vector<int> shape = {n, c};
+  std::vector<float16_t> input_data = {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
+  std::vector<float16_t> output_data = {0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f};
+
+  RunTestCaseSoftmax(shape, input_data.data(), output_data.data(), true, 1);
+}
+
+TEST_F(TestSoftmaxOpenCL, Softmax4DFp32) {
+  int n = 1;
+  int h = 2;
+  int w = 1;
+  int c = 5;
+  std::vector<int> shape = {n, h, w, c};
+  std::vector<float> input_data = {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
+  std::vector<float> output_data = {0.2f, 0.2f, 0.2f, 0.2f, 0.2f, 0.2f, 0.2f, 0.2f, 0.2f, 0.2f};
+
+  RunTestCaseSoftmax(shape, input_data.data(), output_data.data(), false, 3);
+}
+
+TEST_F(TestSoftmaxOpenCL, Softmax4DFp16) {
+  int n = 1;
+  int h = 2;
+  int w = 1;
+  int c = 5;
+  std::vector<int> shape = {n, h, w, c};
+  std::vector<float16_t> input_data = {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
+  std::vector<float16_t> output_data = {0.2f, 0.2f, 0.2f, 0.2f, 0.2f, 0.2f, 0.2f, 0.2f, 0.2f, 0.2f};
+
+  RunTestCaseSoftmax(shape, input_data.data(), output_data.data(), true, 3);
+}
+
+TEST_F(TestSoftmaxOpenCL, Softmax4DAxis1Fp32) {
+  int n = 1;
+  int h = 2;
+  int w = 1;
+  int c = 1;
+  std::vector<int> shape = {n, h, w, c};
+  std::vector<float> input_data = {1.0f, 1.0f};
+  std::vector<float> output_data = {0.5f, 0.5f};
+
+  RunTestCaseSoftmax(shape, input_data.data(), output_data.data(), false, 1);
+}
 }  // namespace mindspore

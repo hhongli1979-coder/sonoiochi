@@ -18,24 +18,29 @@
 
 #include <vector>
 #include "src/lite_kernel.h"
-#include "src/runtime/kernel/arm/nnacl/int8/topk_int8.h"
+#include "nnacl/int8/topk_int8.h"
 
 namespace mindspore::kernel {
 class TopKInt8CPUKernel : public LiteKernel {
  public:
-  explicit TopKInt8CPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                         const std::vector<lite::tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs) {}
+  explicit TopKInt8CPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                             const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx,
+                             const mindspore::lite::PrimitiveC *primitive)
+      : LiteKernel(parameter, inputs, outputs, ctx, primitive) {
+    TopkParameter *param = reinterpret_cast<TopkParameter *>(op_parameter_);
+    param->topk_node_list_ = nullptr;
+  }
   ~TopKInt8CPUKernel() override {
-    TopkParameter *parameter = reinterpret_cast<TopkParameter *>(opParameter);
-    free(parameter->topk_node_list_);
+    TopkParameter *parameter = reinterpret_cast<TopkParameter *>(op_parameter_);
+    if (parameter->topk_node_list_ != nullptr) {
+      free(parameter->topk_node_list_);
+      parameter->topk_node_list_ = nullptr;
+    }
   }
 
   int Init() override;
   int ReSize() override;
   int Run() override;
-
- private:
 };
 }  // namespace mindspore::kernel
 

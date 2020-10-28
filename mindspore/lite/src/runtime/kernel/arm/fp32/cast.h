@@ -22,28 +22,22 @@
 namespace mindspore::kernel {
 class CastCPUKernel : public LiteKernel {
  public:
-  CastCPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx)
-    : LiteKernel(parameter, inputs, outputs) {
-      if (ctx != nullptr) {
-        thread_num_ = ctx->thread_num_;
-      }
-    }
+  CastCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx,
+                const mindspore::lite::PrimitiveC *primitive)
+      : LiteKernel(parameter, inputs, outputs, ctx, primitive) {}
 
   ~CastCPUKernel() = default;
 
   int Init() override;
-  int ReSize() override {
-    return 0;
-  };
+  int ReSize() override;
   int Run() override;
   int DoCast(int thread_id);
+
  private:
-  uint32_t thread_num_;
   uint32_t stride_;
   uint32_t data_num_;
 };
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_CAST_H_
-

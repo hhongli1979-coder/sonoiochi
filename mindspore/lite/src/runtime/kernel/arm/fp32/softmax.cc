@@ -17,7 +17,7 @@
 #include "src/runtime/kernel/arm/fp32/softmax.h"
 #include <string.h>
 #include <vector>
-#include "src/runtime/kernel/arm/nnacl/fp32/softmax.h"
+#include "nnacl/fp32/softmax.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
@@ -30,21 +30,51 @@ using mindspore::schema::PrimitiveType_SoftMax;
 
 namespace mindspore::kernel {
 int SoftmaxCPUKernel::Init() {
-  SoftmaxBaseCPUKernel::Init();
+  auto ret = SoftmaxBaseCPUKernel::Init();
+  if (ret != RET_OK) {
+    return ret;
+  }
 
-  // malloc tmp buffer
+  if (!InferShapeDone()) {
+    return RET_OK;
+  }
+  return ReSize();
+}
+
+int SoftmaxCPUKernel::ReSize() {
+  auto ret = SoftmaxBaseCPUKernel::ReSize();
+  if (ret != RET_OK) {
+    return ret;
+  }
+  auto n_dim = softmax_param_->n_dim_;
   auto axis = softmax_param_->axis_;
-  sum_data = reinterpret_cast<float *>(malloc(softmax_param_->input_shape_[axis] * sizeof(float)));
-  memset(sum_data, 0, softmax_param_->input_shape_[axis] * sizeof(float));
+  auto in_shape = in_tensors_.front()->shape();
+  int out_plane_size = 1;
+  for (int i = 0; i < axis; ++i) {
+    out_plane_size *= in_shape[i];
+  }
+  int in_plane_size = 1;
+  for (int i = axis + 1; i < n_dim; i++) {
+    in_plane_size *= in_shape[i];
+  }
+  in_plane_size_ = in_plane_size;
+  out_plane_size_ = out_plane_size;
+  if (sum_data_ != nullptr) {
+    free(sum_data_);
+  }
+  sum_data_ = reinterpret_cast<float *>(malloc(out_plane_size * in_plane_size * sizeof(float)));
+  if (sum_data_ == nullptr) {
+    MS_LOG(ERROR) << "malloc data for softmax fail!";
+    return RET_ERROR;
+  }
   return RET_OK;
 }
 
-int SoftmaxCPUKernel::ReSize() { return RET_OK; }
-
 int SoftmaxCPUKernel::Run() {
-  auto input_ptr = reinterpret_cast<float *>(inputs_.at(kInputIndex)->Data());
-  auto output_ptr = reinterpret_cast<float *>(outputs_.at(kOutputIndex)->Data());
-  Softmax(input_ptr, output_ptr, sum_data, softmax_param_);
+  memset(sum_data_, 0, in_plane_size_ * out_plane_size_ * sizeof(float));
+  auto input_ptr = reinterpret_cast<float *>(in_tensors_.at(kInputIndex)->MutableData());
+  auto output_ptr = reinterpret_cast<float *>(out_tensors_.at(kOutputIndex)->MutableData());
+  Softmax(input_ptr, output_ptr, sum_data_, softmax_param_);
   return RET_OK;
 }
 

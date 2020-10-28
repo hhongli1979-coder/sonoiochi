@@ -41,7 +41,7 @@ namespace dataset {
 // those values.
 class ConfigManager {
  public:
-  ConfigManager() = default;
+  ConfigManager();
 
   // destructor
   ~ConfigManager() = default;
@@ -89,6 +89,22 @@ class ConfigManager {
   // @return The internal worker-to-master connector queue size
   int32_t worker_connector_size() const { return worker_connector_size_; }
 
+  // getter function
+  // @return The hostname of cache server
+  std::string cache_host() const { return cache_host_; }
+
+  // getter function
+  // @return The port of cache server
+  int32_t cache_port() const { return cache_port_; }
+
+  /// getter function
+  /// \return Number of tcp/ip connection
+  int32_t num_connections() const { return num_connections_; }
+
+  /// getter function
+  /// \return Prefetch size
+  int32_t prefetch_size() const { return prefetch_size_; }
+
   // setter function
   // @param rows_per_buffer - The setting to apply to the config
   void set_rows_per_buffer(int32_t rows_per_buffer);
@@ -105,6 +121,22 @@ class ConfigManager {
   // @param connector_size - The setting to apply to the config
   void set_op_connector_size(int32_t connector_size);
 
+  // setter function
+  // @param cache_host - The hostname of cache server
+  void set_cache_host(std::string cache_host);
+
+  // setter function
+  // @param cache_port - The port of cache server
+  void set_cache_port(int32_t cache_port);
+
+  /// setter function
+  /// \param num_connections
+  void set_num_connections(int32_t num_connections);
+
+  /// setter function
+  /// \param prefetch_size
+  void set_prefetch_size(int32_t prefetch_size);
+
   uint32_t seed() const;
 
   // setter function
@@ -116,18 +148,31 @@ class ConfigManager {
   void set_monitor_sampling_interval(uint32_t interval);
 
   // getter function
-  // @return The iterval of monitor sampling
+  // @return The interval of monitor sampling
   int32_t monitor_sampling_interval() const { return monitor_sampling_interval_; }
 
- private:
-  int32_t rows_per_buffer_{kCfgRowsPerBuffer};
-  int32_t num_parallel_workers_{kCfgParallelWorkers};
-  int32_t worker_connector_size_{kCfgWorkerConnectorSize};
-  int32_t op_connector_size_{kCfgOpConnectorSize};
-  uint32_t seed_{kCfgDefaultSeed};
-  uint32_t monitor_sampling_interval_{kCfgMonitorSamplingInterval};
+  // setter function
+  // @param timeout - The setting to apply to the config
+  void set_callback_timeout(uint32_t timeout);
 
-  // Private helper function that taks a nlohmann json format and populates the settings
+  // getter function
+  // @return The timeout DSWaitedCallback would wait for before raising an error
+  int32_t callback_timeout() const { return callback_timout_; }
+
+ private:
+  int32_t rows_per_buffer_;
+  int32_t num_parallel_workers_;
+  int32_t worker_connector_size_;
+  int32_t op_connector_size_;
+  uint32_t seed_;
+  uint32_t monitor_sampling_interval_;
+  uint32_t callback_timout_;
+  std::string cache_host_;
+  int32_t cache_port_;
+  int32_t num_connections_;
+  int32_t prefetch_size_;
+
+  // Private helper function that takes a nlohmann json format and populates the settings
   // @param j - The json nlohmann json info
   Status FromJson(const nlohmann::json &j);
 };

@@ -18,8 +18,11 @@ from mindspore.common.tensor import Tensor
 from mindspore.ops import operations as P
 from mindspore.common.parameter import Parameter
 from mindspore.common.initializer import initializer
+from mindspore.communication.management import get_group_size
+from mindspore.context import ParallelMode
+from mindspore.parallel._utils import _get_parallel_mode
+from mindspore._checkparam import Validator as validator
 from ..cell import Cell
-from ..._checkparam import Validator as validator
 
 __all__ = ['Embedding', 'EmbeddingLookup']
 
@@ -32,7 +35,7 @@ class Embedding(Cell):
     the corresponding word embeddings.
 
     Note:
-        When 'use_one_hot' is set to True, the input should be of type mindspore.int32.
+        When 'use_one_hot' is set to True, the type of the input must be mindspore.int32.
 
     Args:
         vocab_size (int): Size of the dictionary of embeddings.
@@ -44,9 +47,9 @@ class Embedding(Cell):
         dtype (:class:`mindspore.dtype`): Data type of input. Default: mindspore.float32.
 
     Inputs:
-        - **input** (Tensor) - Tensor of shape :math:`(\text{batch_size}, \text{input_length})`. The element of
-          the Tensor should be integer and not larger than vocab_size. else the corresponding embedding vector is zero
-          if larger than vocab_size.
+        - **input** (Tensor) - Tensor of shape :math:`(\text{batch_size}, \text{input_length})`. The elements of
+          the Tensor must be integer and not larger than vocab_size. Otherwise the corresponding embedding vector will
+          be zero.
 
     Outputs:
         Tensor of shape :math:`(\text{batch_size}, \text{input_length}, \text{embedding_size})`.
@@ -114,29 +117,42 @@ class EmbeddingLookup(Cell):
         When 'target' is set to 'CPU', this module will use
         P.EmbeddingLookup().add_prim_attr('primitive_target', 'CPU') which
         specified 'offset = 0' to lookup table.
-        when 'target' is set to 'DEVICE', this module will use P.GatherV2() which
+        When 'target' is set to 'DEVICE', this module will use P.GatherV2() which
         specified 'axis = 0' to lookup table.
+        In field slice mode, the manual_shapes must be given. It is a tuple ,where
+        the element is vocab[i], vocab[i] is the row numbers for i-th
+        part.
 
     Args:
-        target (str): Specify the target where the op is executed. Default: 'CPU'.
+        vocab_size (int): Size of the dictionary of embeddings.
+        embedding_size (int): The size of each embedding vector.
+        param_init (str): The initialize way of embedding table. Default: 'normal'.
+        target (str): Specifies the target where the op is executed. The value must in
+            ['DEVICE', 'CPU']. Default: 'CPU'.
+        slice_mode (str): The slicing way in semi_auto_parallel/auto_parallel. The value must get through
+            nn.EmbeddingLookup. Default: nn.EmbeddingLookup.BATCH_SLICE.
+        manual_shapes (tuple): The accompaniment array in field slice mode.
 
     Inputs:
-        - **input_params** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
-          The Tensor slice, instead of the entire Tensor.
         - **input_indices** (Tensor) - The shape of tensor is :math:`(y_1, y_2, ..., y_S)`.
-          Specifies the indices of elements of the original Tensor. Values can be out of range of `input_params`,
-          and the exceeding part will be filled with 0 in the output.
+          Specifies the indices of elements of the original Tensor. Values can be out of range of embedding_table,
+          and the exceeding part will be filled with 0 in the output. Input_indices must only be a 2d tensor in
+          this interface.
 
     Outputs:
         Tensor, the shape of tensor is :math:`(z_1, z_2, ..., z_N)`.
 
     Examples:
-        >>> input_params = Tensor(np.array([[8, 9], [10, 11], [12, 13], [14, 15]]), mindspore.float32)
         >>> input_indices = Tensor(np.array([[1, 0], [3, 2]]), mindspore.int32)
-        >>> out = nn.EmbeddingLookup()(input_params, input_indices)
-        [[[10, 11], [8 ,9]], [[14, 15], [12, 13]]]
+        >>> out = nn.EmbeddingLookup(4,2)(input_indices)
     """
-    def __init__(self, target='CPU'):
+    BATCH_SLICE = "batch_slice"
+    FIELD_SLICE = "field_slice"
+    TABLE_ROW_SLICE = "table_row_slice"
+    TABLE_COLUMN_SLICE = "table_column_slice"
+
+    def __init__(self, vocab_size, embedding_size, param_init='normal',
+                 target='CPU', slice_mode='batch_slice', manual_shapes=None):
         super(EmbeddingLookup, self).__init__()
         self.target = target
         if target not in ('CPU', 'DEVICE'):
@@ -144,10 +160,38 @@ class EmbeddingLookup(Cell):
                              + str(target) + ', should be one of values in \'CPU\', \'DEVICE\'.')
         self.gatherv2 = P.GatherV2()
         self.embeddinglookup = P.EmbeddingLookup().add_prim_attr('primitive_target', 'CPU')
-
-    def construct(self, params, indices):
-        if self.target == "CPU":
-            out = self.embeddinglookup(params, indices, 0)
+        self.embedding_table = Parameter(initializer(param_init, [vocab_size, embedding_size]),
+                                         name='embedding_table')
+        parallel_mode = _get_parallel_mode()
+        is_auto_parallel = parallel_mode in (ParallelMode.SEMI_AUTO_PARALLEL, ParallelMode.AUTO_PARALLEL)
+        if slice_mode == "field_slice" and is_auto_parallel:
+            if not manual_shapes:
+                raise ValueError("in slice field mode, the manual_shapes should not be none")
+            if not isinstance(manual_shapes, tuple):
+                raise TypeError("manual_shapes type must be tuple(int) cannot be {}!".format(type(manual_shapes)))
+            for dim in manual_shapes:
+                validator.check_positive_int(dim, 'manual shape dim', self.cls_name)
+            self.gatherv2.add_prim_attr("manual_split", manual_shapes)
+            self.embeddinglookup.add_prim_attr("manual_split", manual_shapes)
+            self.gatherv2.shard(((get_group_size(), 1), (1, get_group_size())))
+            self.embeddinglookup.shard(((get_group_size(), 1), (1, get_group_size())))
+        elif slice_mode == "table_row_slice" and is_auto_parallel:
+            self.gatherv2.shard(((get_group_size(), 1), (1, 1)))
+            self.embeddinglookup.shard(((get_group_size(), 1), (1, 1)))
+        elif slice_mode == "table_column_slice" and is_auto_parallel:
+            self.gatherv2.shard(((1, get_group_size()), (1, 1)))
+            self.embeddinglookup.shard(((1, get_group_size()), (1, 1)))
+        elif slice_mode == "batch_slice" and is_auto_parallel:
+            self.gatherv2.shard(((1, 1), (get_group_size(), 1)))
+            self.embeddinglookup.shard(((1, 1), (get_group_size(), 1)))
         else:
-            out = self.gatherv2(params, indices, 0)
+            if is_auto_parallel:
+                raise ValueError("slice_mode should support mode in nn.EmbeddingLookup, but get "
+                                 + str(slice_mode))
+
+    def construct(self, indices):
+        if self.target == "CPU":
+            out = self.embeddinglookup(self.embedding_table, indices, 0)
+        else:
+            out = self.gatherv2(self.embedding_table, indices, 0)
         return out

@@ -14,15 +14,15 @@
  * limitations under the License.
  */
 
-#ifndef MS_MODEL_PARSER_H
-#define MS_MODEL_PARSER_H
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_MODEL_PARSER_H
+#define MINDSPORE_LITE_TOOLS_CONVERTER_MODEL_PARSER_H
 #include <google/protobuf/message.h>
 #include <string>
 #include <memory>
 #include "schema/inner/model_generated.h"
-#include "src/common/anf_importer/import_from_meta_graphT.h"
+#include "tools/anf_importer/import_from_meta_graphT.h"
 #include "ir/anf.h"
-#include "include/errorcode.h"
+#include "tools/converter/converter_context.h"
 
 namespace mindspore::lite {
 using namespace schema;
@@ -32,24 +32,34 @@ class ModelParser {
 
   virtual ~ModelParser() {}
 
-  virtual FuncGraphPtr ParseToAnf(const std::string &modelFile, const std::string &weightFile) {
-    auto *meta_graph = Parse(modelFile, weightFile);
+  FuncGraphPtr Parse(const std::string &modelFile, const std::string &weightFile,
+                     const QuantType &quantType = QuantType_QUANT_NONE) {
+    auto *meta_graph = ParseToFb(modelFile, weightFile, quantType);
     if (meta_graph == nullptr) {
-      MS_LOG(ERROR) << "Parse to metaGraph return nullptr";
+      MS_LOG(ERROR) << "parse model to fb failed";
       return nullptr;
     }
-    return Fb2Anf(Parse(modelFile, weightFile));
+    auto func_graph = this->Fb2Anf(meta_graph);
+    delete (meta_graph);
+    return func_graph;
   }
-  virtual schema::MetaGraphT *Parse(const std::string &modelFile, const std::string &weightFile) = 0;
+
+  virtual schema::MetaGraphT *ParseToFb(const std::string &modelFile, const std::string &weightFile,
+                                        const QuantType &quantType = QuantType_QUANT_NONE) = 0;
 
  public:
   static FuncGraphPtr Fb2Anf(schema::MetaGraphT *meta_graph) {
-    MS_EXCEPTION_IF_NULL(meta_graph);
+    if (meta_graph == nullptr) {
+      MS_LOG(ERROR) << "meta_graph is null";
+      ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_NULL_PTR);
+      return nullptr;
+    }
     auto func_graph = std::make_shared<FuncGraph>();
-    auto importer = new AnfImporterFromMetaGraphT(meta_graph, func_graph);
-    auto ret = importer->Import();
-    if (RET_OK != ret) {
-      MS_LOG(ERROR) << "Import anf_graph from meta_graphT failed, ret: " << ret;
+    AnfImporterFromMetaGraphT importer(meta_graph, func_graph);
+    auto status = importer.Import();
+    if (RET_OK != status) {
+      MS_LOG(ERROR) << "Import anf_graph from meta_graphT failed, ret: " << status;
+      ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
       return nullptr;
     }
     return func_graph;
@@ -58,5 +68,3 @@ class ModelParser {
 }  // namespace mindspore::lite
 
 #endif
-
-

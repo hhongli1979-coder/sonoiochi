@@ -14,28 +14,24 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_TOOLS_LITE_CONVERTER_PARSER_TFLITE_MODEL_PARSER_H
-#define MINDSPORE_CCSRC_TOOLS_LITE_CONVERTER_PARSER_TFLITE_MODEL_PARSER_H
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_TFLITE_MODEL_PARSER_H
+#define MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_TFLITE_MODEL_PARSER_H
 
 #include <fcntl.h>
 #include <unistd.h>
 #include <google/protobuf/io/coded_stream.h>
 #include <google/protobuf/io/zero_copy_stream_impl.h>
 #include <google/protobuf/text_format.h>
-
 #include <string>
 #include <vector>
 #include <memory>
 #include <map>
-
+#include <unordered_map>
 #include "securec/include/securec.h"
 #include "tools/converter/model_parser.h"
 #include "tools/converter/parser/tflite/tflite_node_parser_registry.h"
 #include "tools/common/tensor_util.h"
-
-#include "mindspore/lite/schema/inner/model_generated.h"
-
-// using namespace tflite;
+#include "schema/inner/model_generated.h"
 
 namespace mindspore {
 namespace lite {
@@ -43,45 +39,43 @@ class TfliteModelParser : public ModelParser {
  public:
   TfliteModelParser();
 
-  virtual ~TfliteModelParser();
+  ~TfliteModelParser() override;
 
-  MetaGraphT *Parse(const std::string &modelFile, const std::string &weightFile);
+  schema::MetaGraphT *ParseToFb(const std::string &model_file, const std::string &weight_file,
+                                const QuantType &quantType = QuantType_QUANT_NONE) override;
 
  private:
-  std::unique_ptr<tflite::ModelT> ReadTfliteModelFromFlat(const char *buf);
+  std::unique_ptr<tflite::ModelT> ReadTfliteModel(const char *model_path);
 
-  void SetInputTensor(const std::unique_ptr<tflite::ModelT> &tflite_model,
-                      const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph, TensorCache *tensor_cache);
+  STATUS CopyConstTensorData(const std::vector<std::unique_ptr<tflite::BufferT>> &tflite_model_buffer,
+                             const tflite::TensorT *tflite_tensor, schema::TensorT *tensor);
 
-  void SetGraphTensorIndex(const mindspore::lite::TensorCache &tensorCache,
-                           schema::MetaGraphT *subGraphDef);
+  void SetTensorQuantParam(const std::unique_ptr<tflite::TensorT> &tflite_tensor, schema::TensorT *tensor);
 
-  STATUS ParseOp(const std::unique_ptr<tflite::ModelT> &tflite_model,
-                 const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph, schema::MetaGraphT *sub_graph,
-                 TensorCache *tensor_cache);
+  STATUS ConvertOp(const std::unique_ptr<tflite::ModelT> &tflite_model,
+                   const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph, const QuantType &quant_type,
+                   schema::MetaGraphT *sub_graph);
 
-  STATUS ParseTfliteQuantParams(const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph,
-                                const std::unique_ptr<tflite::OperatorT> &tflite_op);
+  STATUS ConvertTensor(const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph,
+                       const std::vector<std::unique_ptr<tflite::BufferT>> &tflite_model_buffer,
+                       schema::MetaGraphT *sub_graph);
 
-  std::string GetTfliteNodeType(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                const std::unique_ptr<tflite::ModelT> &tflite_model);
+  STATUS GetGraphInfo(const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph, schema::MetaGraphT *sub_graph);
 
-  STATUS SetAllTensors(const TensorCache &tensor_cache, schema::MetaGraphT *sub_graph);
+  STATUS ConvertGroupDepthwiseOp(schema::MetaGraphT *sub_graph);
 
-  STATUS SetOpOutputIdx(const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph,
-                        const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                        schema::CNodeT *op,
-                        TensorCache *tensorCache);
+  std::unique_ptr<schema::MetaGraphT> ConstructMainGraph(const std::unique_ptr<tflite::ModelT> &tflite_model,
+                                                         const QuantType &quant_type);
 
-  STATUS SetOpInputIdx(const std::unique_ptr<tflite::ModelT> &tflite_model,
-                       const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph,
-                       const std::unique_ptr<tflite::OperatorT> &tflite_op, TensorCache *tensorCache);
+ private:
+  TfliteTensorsInfo tensorsInfo;
+  std::vector<schema::TensorT *> tensors;
 
   std::map<std::string, schema::CNodeT *> opMap;
   std::map<const tflite::OperatorT *, schema::CNodeT *> tfliteOpMap;
+  QuantType quantType = QuantType_QUANT_NONE;
+  char *tfliteModelBuf = nullptr;
 };
 }  // namespace lite
 }  // namespace mindspore
-#endif  // PREDICT_CONV
-// ERTER_PARSER_TFLITE_MODEL_PARSER_H
-
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_TFLITE_MODEL_PARSER_H

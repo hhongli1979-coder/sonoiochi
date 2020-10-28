@@ -16,7 +16,7 @@
 
 #include <iostream>
 #include "common/common_test.h"
-#include "mindspore/core/utils/log_adapter.h"
+#include "src/common/log_adapter.h"
 #include "mindspore/lite/src/common/file_utils.h"
 #include "mindspore/lite/src/runtime/opencl/opencl_runtime.h"
 #include "mindspore/lite/src/runtime/kernel/opencl/subgraph_opencl_kernel.h"
@@ -26,7 +26,7 @@
 
 namespace mindspore {
 
-class TestOpenCLKernel : public mindspore::Common {
+class TestOpenCLKernel : public mindspore::CommonTest {
  public:
   TestOpenCLKernel() {}
 };

@@ -74,8 +74,8 @@ using VarPtr = std::shared_ptr<Var>;
 
 class AnfIrVisitor;
 
-class ParamValue;
-using ParamValuePtr = std::shared_ptr<ParamValue>;
+class ParamInfo;
+using ParamInfoPtr = std::shared_ptr<ParamInfo>;
 
 // AnfNode is the basic class of the IR definition derived from Base.
 // Only two types of nodes are derived: CNode and ANode.
@@ -232,8 +232,15 @@ class CNode : public AnfNode {
   void set_input(size_t i, const AnfNodePtr &input);
   void set_inputs(const std::vector<AnfNodePtr> &inputs) { inputs_ = inputs; }
 
-  void set_forward(const ValuePtr &forward) { forward_ = forward; }
-  const ValuePtr &forward() const { return forward_; }
+  void add_input_value(const ValuePtr &input_value, const std::string &id) {
+    inputs_value_.push_back(std::make_pair(input_value, id));
+  }
+  void clear_inputs_value() { inputs_value_.clear(); }
+  void set_inputs_value(const std::vector<std::pair<ValuePtr, std::string>> &values) { inputs_value_ = values; }
+  const std::vector<std::pair<ValuePtr, std::string>> &inputs_value() const { return inputs_value_; }
+
+  void set_forward(const ValuePtr &forward, const std::string &id) { output_value_ = std::make_pair(forward, id); }
+  const std::pair<ValuePtr, std::string> &forward() const { return output_value_; }
 
   bool stop_gradient() const { return stop_gradient_; }
   void set_stop_gradient(bool stop_gradient) { stop_gradient_ = stop_gradient; }
@@ -253,7 +260,10 @@ class CNode : public AnfNode {
   VarPtr func_graph_as_var_;
   bool stop_gradient_;
   bool in_forward_flag_ = false;
-  ValuePtr forward_ = nullptr;
+  // inputs_value_ store cnode input value and id in pynative mode
+  // output_value_ store cnode value and id in pynative mode
+  std::vector<std::pair<ValuePtr, std::string>> inputs_value_;
+  std::pair<ValuePtr, std::string> output_value_;
 };
 
 // ANode represents the atomic node. It's derived Parameter and ValueNode.
@@ -272,7 +282,7 @@ class ANode : public AnfNode {
 class Parameter : public ANode {
  public:
   explicit Parameter(const FuncGraphPtr &func_graph)
-      : ANode(func_graph), name_(""), has_default_(false), default_param_(nullptr) {}
+      : ANode(func_graph), name_(""), has_default_(false), default_param_(nullptr), used_graph_count_(0) {}
   ~Parameter() override = default;
   MS_DECLARE_PARENT(Parameter, ANode);
 
@@ -280,7 +290,7 @@ class Parameter : public ANode {
   std::string DebugString(int recursive_level = 1) const override;
   std::string name() const { return name_; }
   void set_name(const std::string &name) { name_ = name; }
-  std::string fullname_with_scope() override { return name(); };
+  std::string fullname_with_scope() override { return name(); }
 
   bool has_default() const { return has_default_; }
   void set_default_param(ValuePtr param) {
@@ -288,6 +298,11 @@ class Parameter : public ANode {
     has_default_ = true;
   }
   ValuePtr default_param() const { return default_param_; }
+  ParamInfoPtr param_info() const;
+
+  void IncreaseUsedGraphCount() { used_graph_count_++; }
+  void DecreaseUsedGraphCount() { used_graph_count_--; }
+  int used_graph_count() const { return used_graph_count_; }
 
   bool operator==(const AnfNode &other) const override {
     if (!other.isa<Parameter>()) {
@@ -304,6 +319,8 @@ class Parameter : public ANode {
   std::string name_;
   bool has_default_;
   ValuePtr default_param_;
+  // The count of graphs using the parameter.
+  int used_graph_count_;
 };
 using ParameterPtr = std::shared_ptr<Parameter>;
 

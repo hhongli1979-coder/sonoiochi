@@ -27,18 +27,19 @@
 #include "utils/symbolic.h"
 #include "utils/config_manager.h"
 #include "utils/convert_utils.h"
-#include "./common.h"
 #include "utils/ms_context.h"
+#include "transform/graph_ir/op_adapter_map.h"
+#include "ops/state_ops.h"
+#include "ops/array_ops.h"
+#include "ops/elewise_calculation_ops.h"
+#include "ops/math_ops.h"
+#ifdef ENABLE_GE
+#include "ops/save_ops.h"
+#endif
 
 namespace mindspore {
 namespace transform {
 using std::endl;
-
-#define ADPT_DESC_ONE(T) std::make_shared<OpAdapterDesc>(std::make_shared<OpAdapter<T>>())
-#define ADPT_DESC_TWO(T, I) \
-  std::make_shared<OpAdapterDesc>(std::make_shared<OpAdapter<T>>(), std::make_shared<OpAdapter<I>>())
-#define GET_MACRO(_1, _2, DESC, ...) DESC
-#define ADPT_DESC(...) GET_MACRO(__VA_ARGS__, ADPT_DESC_TWO, ADPT_DESC_ONE, ...)(__VA_ARGS__)
 
 using ge::Operator;
 using mindspore::kAnyValue;
@@ -46,6 +47,7 @@ using std::make_shared;
 using std::shared_ptr;
 using std::string;
 using std::vector;
+<<<<<<< HEAD
 
 const char kNameCustomOp[] = "CustomOp";
 const char kNameConst[] = "Const";
@@ -438,6 +440,12 @@ std::unordered_map<std::string, OpAdapterDescPtr> &DfGraphConvertor::get_adpt_ma
 #endif
   return adpt_map;
 }
+=======
+using Variable = ge::op::Variable;
+using Constant = ge::op::Constant;
+using Assign = ge::op::Assign;
+using Data = ge::op::Data;
+>>>>>>> ma/master
 
 // ---------------implement of DfGraphConvertor-------------
 PrimType GetCNodeFuncType(const CNodePtr cnode) {
@@ -481,18 +489,18 @@ OpAdapterPtr DfGraphConvertor::FindAdapter(const AnfNodePtr node, bool train) {
       name = GetCNodeTargetFuncName(cnode);
     }
 
-    auto it_adpt = get_adpt_map().find(name);
-    if (it_adpt != get_adpt_map().end()) {
+    auto it_adpt = OpAdapterMap::get().find(name);
+    if (it_adpt != OpAdapterMap::get().end()) {
       return it_adpt->second->Get(train);
     }
     MS_LOG(EXCEPTION) << "Can't find OpAdapter for " << name;
   }
 
   if (node->isa<ValueNode>()) {
-    return get_adpt_map()[kNameConst]->Get(train);
+    return OpAdapterMap::get()[kNameConst]->Get(train);
   }
   if (node->isa<Parameter>()) {
-    return get_adpt_map()[kNameParam]->Get(train);
+    return OpAdapterMap::get()[kNameParam]->Get(train);
   }
   return OpAdapterPtr(nullptr);
 }
@@ -571,8 +579,8 @@ void DfGraphConvertor::InitLoopVar(std::vector<ge::Operator> *init_input) {
 }
 
 OpAdapterPtr DfGraphConvertor::FindAdapter(const std::string &name, bool train) {
-  auto it = get_adpt_map().find(name);
-  if (it != get_adpt_map().end()) {
+  auto it = OpAdapterMap::get().find(name);
+  if (it != OpAdapterMap::get().end()) {
     return it->second->Get(train);
   }
   MS_LOG(EXCEPTION) << "Can't find OpAdapter for " << name;
@@ -1457,7 +1465,7 @@ void DfGraphConvertor::ProcessSubgraph(AnfNodePtr node, const std::vector<AnfNod
   convertor.inputs_ = inputs;
   (void)convertor.ConvertAllNode().BuildGraph();
   std::string name = graph_node->ToString() + "_ge_graph.dot";
-  if (MsContext::GetInstance()->save_graphs_flag()) {
+  if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG)) {
     convertor.DrawComputeGraph(name);
   }
   branches_map_[node.get()] = *(convertor.df_graph_);
@@ -1533,7 +1541,7 @@ void DfGraphConvertor::ConvertMakeTuple(const CNodePtr node) {
     }
   }
 
-  MS_LOG(WARNING) << "ConvertMakeTuple: " << node.get() << " " << tuple_items->size();
+  MS_LOG(DEBUG) << "ConvertMakeTuple: " << node.get() << " " << tuple_items->size();
   tuple_out_handle_cache_[node.get()] = tuple_items;
 }
 
@@ -2085,6 +2093,12 @@ void DfGraphConvertor::DrawCNode(const CNodePtr node, const OpAdapterPtr adpt) {
   adpt->clearAttrVect();
 
   compute_sout_ << "</table>> shape=plaintext]" << endl;
+}
+void DfGraphConvertor::RegisterAdapter(const std::string &name, OpAdapterPtr adpt) {
+  OpAdapterMap::get()[name] = std::make_shared<OpAdapterDesc>(adpt);
+}
+void DfGraphConvertor::RegisterAdapter(const std::string &name, OpAdapterPtr train_adpt, OpAdapterPtr infer_adpt) {
+  OpAdapterMap::get()[name] = std::make_shared<OpAdapterDesc>(train_adpt, infer_adpt);
 }
 }  // namespace transform
 }  // namespace mindspore

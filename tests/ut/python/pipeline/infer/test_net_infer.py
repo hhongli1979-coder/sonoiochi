@@ -70,9 +70,9 @@ def test_assign_in_while():
 
 
 def test_dup_context():
-    ''' different func_with_fv in net1 and net2 should produce 2 different FuncGraphAbstractClosure and
+    """ different func_with_fv in net1 and net2 should produce 2 different FuncGraphAbstractClosure and
         Evaluator.
-    '''
+    """
     context.set_context(mode=context.GRAPH_MODE)
 
     class Net(nn.Cell):
@@ -98,11 +98,11 @@ def test_dup_context():
 
             return net1() + net2()
 
-    Net()(5.0)
+    Net()(Tensor(np.array(5.0).astype(np.float32)))
 
 
 def test_maybe_poly_func():
-    ''' different func_with_fv in net1 and net2 may produce poly node. '''
+    """ different func_with_fv in net1 and net2 may produce poly node. """
     context.set_context(mode=context.GRAPH_MODE)
 
     class Net(nn.Cell):
@@ -125,4 +125,4 @@ def test_maybe_poly_func():
 
     y_input = Tensor(np.array([1, 2]).astype(np.int32))
     z_input = Tensor(np.array([[2, 2], [3, 3]]).astype(np.int32))
-    Net()(1, y_input, z_input)
+    Net()(Tensor(np.array(1).astype(np.int32)), y_input, z_input)

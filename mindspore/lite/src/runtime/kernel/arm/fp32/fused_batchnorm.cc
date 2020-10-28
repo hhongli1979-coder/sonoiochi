@@ -15,55 +15,145 @@
  */
 
 #include "src/runtime/kernel/arm/fp32/fused_batchnorm.h"
-#include <cmath>
-#include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "include/errorcode.h"
 
-using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_FusedBatchNorm;
 
 namespace mindspore::kernel {
-int FusedBatchnormCPUKernel::Init() {
-  input_shape_ = reinterpret_cast<int *>(malloc(sizeof(int) * inputs_[0]->shape().size()));
-  memcpy(input_shape_, inputs_[0]->shape().data(), inputs_[0]->shape().size() * sizeof(int));
-  return RET_OK;
+int FusedBatchnormCPUKernel::ReSize() {
+  FreeMeanAndVariance();
+  FreeScaleAndOffset();
+  FillParam();
+  return InitConstTensor();
 }
 
-int FusedBatchnormCPUKernel::ReSize() { return RET_OK; }
+void FusedBatchnormCPUKernel::FreeScaleAndOffset() {
+  if (scale_ != nullptr) {
+    free(scale_);
+    scale_ = nullptr;
+  }
+  if (offset_ != nullptr) {
+    free(offset_);
+    offset_ = nullptr;
+  }
+  if (save_mean_ != nullptr) {
+    free(save_mean_);
+    save_mean_ = nullptr;
+  }
+  if (save_variance_ != nullptr) {
+    free(save_variance_);
+    save_variance_ = nullptr;
+  }
+}
+
+int FusedBatchnormCPUKernel::InitConstTensor() {
+  auto scale = in_tensors_[1];
+  auto offset = in_tensors_[2];
+  auto mean = in_tensors_[3];
+  auto variance = in_tensors_[4];
+
+  scale_ = malloc(scale->Size());
+  offset_ = malloc(offset->Size());
+  mean_ = malloc(mean->Size());
+  variance_ = malloc(variance->Size());
+  save_mean_ = malloc(mean->Size());
+  save_variance_ = malloc(variance->Size());
+
+  if (scale_ == nullptr || offset_ == nullptr || mean_ == nullptr || variance_ == nullptr || save_mean_ == nullptr ||
+      save_variance_ == nullptr) {
+    FreeMeanAndVariance();
+    FreeScaleAndOffset();
+    MS_LOG(ERROR) << "Memory allocation failed";
+    return RET_ERROR;
+  }
+  memcpy(scale_, scale->MutableData(), scale->Size());
+  memcpy(offset_, offset->MutableData(), offset->Size());
+  memcpy(mean_, mean->MutableData(), mean->Size());
+  memcpy(variance_, variance->MutableData(), variance->Size());
+  memset(save_mean_, 0, mean->Size());
+  memset(save_variance_, 0, variance->Size());
+  if (out_tensors_.size() > 4) {
+    for (size_t i = 1; i < out_tensors_.size(); i++) {
+      auto *data = static_cast<float *>(out_tensors_[i]->MutableData());
+      std::fill(data, data + out_tensors_[i]->ElementsNum(), 0.f);
+    }
+  }
+
+  return RET_OK;
+}
 
 int FusedBatchnormCPUKernel::Run() {
-  auto input_addr = reinterpret_cast<float *>(inputs_.at(0)->Data());
-  auto scale_addr = reinterpret_cast<float *>(inputs_.at(1)->Data());
-  auto offest_addr = reinterpret_cast<float *>(inputs_.at(2)->Data());
-  auto mean_addr = reinterpret_cast<float *>(inputs_.at(3)->Data());
-  auto variance_addr = reinterpret_cast<float *>(inputs_.at(4)->Data());
-  auto output_addr = reinterpret_cast<float *>(outputs_.at(0)->Data());
+  auto param = reinterpret_cast<BatchNormParameter *>(op_parameter_);
+  if (is_train() && in_tensors_.size() >= 5) {
+    float *in = static_cast<float *>(in_tensors_[0]->MutableData());
+    float *scale = static_cast<float *>(in_tensors_[1]->MutableData());
+    float *bias = static_cast<float *>(in_tensors_[2]->MutableData());
+    float *mean = static_cast<float *>(in_tensors_[3]->MutableData());
+    float *var = static_cast<float *>(in_tensors_[4]->MutableData());
+    std::fill(mean, mean + in_tensors_[3]->ElementsNum(), 0.f);
+    std::fill(var, var + in_tensors_[4]->ElementsNum(), 0.f);
+    FusedBatchNormFp32MeanVar(in, mean, var, param, static_cast<float *>(save_mean_),
+                              static_cast<float *>(save_variance_));
+    memcpy(out_tensors_[3]->MutableData(), save_mean_, out_tensors_[3]->Size());
+    memcpy(out_tensors_[4]->MutableData(), save_variance_, out_tensors_[3]->Size());
+    memcpy(mean_, mean, in_tensors_[3]->Size());
+    memcpy(variance_, var, in_tensors_[4]->Size());
+    memcpy(scale_, scale, in_tensors_[1]->Size());
+    memcpy(offset_, bias, in_tensors_[2]->Size());
+    trained_ = true;  // trained at least once
+  }
+  auto ret = ParallelLaunch(this->context_->thread_pool_, BatchNormRun, this, op_parameter_->thread_num_);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "BatchnormRun error error_code[" << ret << "]";
+  }
+  return ret;
+}
 
-  FusedBatchNorm(input_addr, scale_addr, offest_addr, mean_addr, variance_addr, input_shape_,
-                 fused_batchnorm_param_->epsilon_, output_addr);
+void FusedBatchnormCPUKernel::eval() {
+  LiteKernel::eval();
+  if (trained_) {
+    float *run_mean = static_cast<float *>(in_tensors_[3]->MutableData());
+    float *run_var = static_cast<float *>(in_tensors_[4]->MutableData());
+    float *scale = static_cast<float *>(in_tensors_[1]->MutableData());
+    float *bias = static_cast<float *>(in_tensors_[2]->MutableData());
+    // Copy to input tensors for Model export
+    memcpy(run_mean, save_mean_, in_tensors_[3]->Size());
+    memcpy(run_var, save_variance_, in_tensors_[4]->Size());
+    // Copy to local variables
+    memcpy(mean_, run_mean, in_tensors_[3]->Size());
+    memcpy(variance_, run_var, in_tensors_[4]->Size());
+    memcpy(scale_, scale, in_tensors_[1]->Size());
+    memcpy(offset_, bias, in_tensors_[2]->Size());
+  }
+}
+
+int FusedBatchnormCPUKernel::DoExecute(int task_id) {
+  auto param = reinterpret_cast<BatchNormParameter *>(op_parameter_);
+  FusedBatchNormFp32(in_tensors_.at(0)->MutableData(), scale_, offset_, mean_, variance_, param, task_id,
+                     out_tensors_.at(0)->MutableData());
   return RET_OK;
 }
 
-kernel::LiteKernel *CpuFusedBatchnormKernelCreator(const std::vector<lite::tensor::Tensor *> &inputs,
-                                                   const std::vector<lite::tensor::Tensor *> &outputs,
-                                                   OpParameter *opParameter, const lite::Context *ctx,
-                                                   const kernel::KernelKey &desc) {
-  MS_ASSERT(opParameter != nullptr);
-  MS_ASSERT(desc.type == schema::PrimitiveType_FusedBatchNorm);
-  auto *kernel = new (std::nothrow) FusedBatchnormCPUKernel(opParameter, inputs, outputs);
+kernel::LiteKernel *CpuFusedBatchnormKernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                                   const std::vector<lite::Tensor *> &outputs,
+                                                   OpParameter *op_parameter, const lite::InnerContext *ctx,
+                                                   const kernel::KernelKey &desc,
+                                                   const mindspore::lite::PrimitiveC *primitive) {
+  FusedBatchnormCPUKernel *kernel =
+    new (std::nothrow) FusedBatchnormCPUKernel(op_parameter, inputs, outputs, ctx, primitive);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "new FusedBatchnormCPUKernel fail!";
+    free(op_parameter);
     return nullptr;
   }
   auto ret = kernel->Init();
   if (ret != RET_OK) {
     delete kernel;
-    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
-                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
+    MS_LOG(ERROR) << "Init kernel failed, name: " << op_parameter->name_ << ", type: "
+                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(op_parameter->type_));
     return nullptr;
   }
   return kernel;

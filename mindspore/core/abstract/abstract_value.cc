@@ -66,9 +66,12 @@ ValuePtr AbstractBase::BuildValue() const {
   return value_;
 }
 
-AbstractBasePtr AbstractBase::Broaden() const {
+AbstractBasePtr AbstractBase::Broaden(uint8_t config) const {
   AbstractBasePtr clone = Clone();
-  clone->set_value(kAnyValue);
+  auto not_broaden = config & (kBroadenTensorOnly | kBroadenParameterOnly);
+  if (not_broaden == 0) {
+    clone->set_value(kAnyValue);
+  }
   return clone;
 }
 
@@ -85,7 +88,7 @@ std::string AbstractBase::ToString() const {
   return buffer.str();
 }
 
-AbstractBasePtr AbstractScalar::Broaden() const { return AbstractBase::Broaden(); }
+AbstractBasePtr AbstractScalar::Broaden(uint8_t config) const { return AbstractBase::Broaden(config); }
 
 AbstractBasePtr AbstractScalar::Join(const AbstractBasePtr &other) {
   MS_EXCEPTION_IF_NULL(other);
@@ -94,8 +97,12 @@ AbstractBasePtr AbstractScalar::Join(const AbstractBasePtr &other) {
   }
   auto value_self = GetValueTrack();
   MS_EXCEPTION_IF_NULL(value_self);
-  ValuePtr res_value = ValueJoin(value_self, other->GetValueTrack());
   TypePtr res_type = TypeJoin(GetTypeTrack(), other->GetTypeTrack());
+  if (res_type == kAnyType) {
+    MS_EXCEPTION(TypeError) << "Type join failed, type1 = " << GetTypeTrack()->ToString()
+                            << ", type2 = " << other->GetTypeTrack()->ToString();
+  }
+  ValuePtr res_value = ValueJoin(value_self, other->GetValueTrack());
   if (res_value == value_self) {
     return shared_from_base<AbstractBase>();
   }
@@ -224,11 +231,11 @@ AbstractBasePtrList AbstractSequeue::ElementsClone() const {
   return ele_list;
 }
 
-AbstractBasePtrList AbstractSequeue::ElementsBroaden() const {
+AbstractBasePtrList AbstractSequeue::ElementsBroaden(uint8_t config) const {
   AbstractBasePtrList ele_list;
   for (const auto &ele : elements_) {
     MS_EXCEPTION_IF_NULL(ele);
-    AbstractBasePtr broadend = ele->Broaden();
+    AbstractBasePtr broadend = ele->Broaden(config);
     ele_list.push_back(broadend);
   }
   return ele_list;
@@ -376,13 +383,13 @@ AbstractBasePtr AbstractSlice::Clone() const {
   return std::make_shared<AbstractSlice>(start, stop, step);
 }
 
-AbstractBasePtr AbstractSlice::Broaden() const {
+AbstractBasePtr AbstractSlice::Broaden(uint8_t config) const {
   MS_EXCEPTION_IF_NULL(start_);
   MS_EXCEPTION_IF_NULL(stop_);
   MS_EXCEPTION_IF_NULL(step_);
-  AbstractBasePtr start = start_->Broaden();
-  AbstractBasePtr stop = stop_->Broaden();
-  AbstractBasePtr step = step_->Broaden();
+  AbstractBasePtr start = start_->Broaden(config);
+  AbstractBasePtr stop = stop_->Broaden(config);
+  AbstractBasePtr step = step_->Broaden(config);
   return std::make_shared<AbstractSlice>(start, stop, step);
 }
 
@@ -462,7 +469,7 @@ AbstractBasePtr AbstractTensor::Join(const AbstractBasePtr &other) {
   return std::make_shared<AbstractTensor>(element, shape);
 }
 
-bool AbstractTensor::operator==(const AbstractTensor &other) const {
+bool AbstractTensor::equal_to(const AbstractTensor &other) const {
   if (&other == this) {
     return true;
   }
@@ -480,12 +487,14 @@ bool AbstractTensor::operator==(const AbstractTensor &other) const {
   return (*element_ == *other.element_) && (*shape() == *other.shape()) && is_value_equal;
 }
 
+bool AbstractTensor::operator==(const AbstractTensor &other) const { return equal_to(other); }
+
 bool AbstractTensor::operator==(const AbstractBase &other) const {
   if (&other == this) {
     return true;
   }
 
-  if (other.isa<AbstractTensor>()) {
+  if (other.tid() == tid()) {
     auto other_tensor = static_cast<const AbstractTensor *>(&other);
     return *this == *other_tensor;
   } else {
@@ -502,12 +511,15 @@ AbstractBasePtr AbstractTensor::Clone() const {
   return clone;
 }
 
-AbstractBasePtr AbstractTensor::Broaden() const {
+AbstractBasePtr AbstractTensor::Broaden(uint8_t config) const {
   MS_EXCEPTION_IF_NULL(element_);
   auto broaden = std::make_shared<AbstractTensor>(element_->Broaden());
   auto shp = shape();
   broaden->set_shape(shp->Clone());
-  broaden->set_value(kAnyValue);
+  auto not_broaden = config & kBroadenParameterOnly;
+  if (not_broaden == 0) {
+    broaden->set_value(kAnyValue);
+  }
   return broaden;
 }
 
@@ -581,12 +593,12 @@ AbstractBasePtr AbstractDictionary::Clone() const {
   return std::make_shared<AbstractDictionary>(kv);
 }
 
-AbstractBasePtr AbstractDictionary::Broaden() const {
+AbstractBasePtr AbstractDictionary::Broaden(uint8_t config) const {
   std::vector<AbstractAttribute> kv;
   (void)std::transform(key_values_.begin(), key_values_.end(), std::back_inserter(kv),
-                       [](const AbstractAttribute &item) {
+                       [config](const AbstractAttribute &item) {
                          MS_EXCEPTION_IF_NULL(item.second);
-                         return std::make_pair(item.first, item.second->Broaden());
+                         return std::make_pair(item.first, item.second->Broaden(config));
                        });
   return std::make_shared<AbstractDictionary>(kv);
 }
@@ -707,11 +719,11 @@ AbstractBasePtr AbstractClass::Clone() const {
   return std::make_shared<AbstractClass>(tag_, attributes_clone, methods_);
 }
 
-AbstractBasePtr AbstractClass::Broaden() const {
+AbstractBasePtr AbstractClass::Broaden(uint8_t config) const {
   std::vector<AbstractAttribute> attributes_clone;
   for (auto attr : attributes_) {
     MS_EXCEPTION_IF_NULL(attr.second);
-    AbstractBasePtr clone = attr.second->Broaden();
+    AbstractBasePtr clone = attr.second->Broaden(config);
     AbstractAttribute elem(attr.first, clone);
     attributes_clone.push_back(elem);
   }
@@ -808,14 +820,21 @@ std::string AbstractJTagged::ToString() const {
   return buffer.str();
 }
 
+AbstractRef::AbstractRef(const AbstractBasePtr &ref_key, const AbstractTensorPtr &ref_value)
+    : AbstractTensor(*ref_value), ref_key_(ref_key), ref_key_value_(nullptr) {
+  set_type(std::make_shared<RefType>());
+  if (ref_key && ref_key->isa<AbstractRefKey>()) {
+    ref_key_value_ = ref_key->cast<AbstractRefKeyPtr>()->ref_key_value();
+  }
+}
+
 TypePtr AbstractRef::BuildType() const {
-  TypePtr subtype = ref_->BuildType();
-  TypePtr subtype_origin = ref_origin_->BuildType();
-  return std::make_shared<RefType>(subtype, subtype_origin);
+  auto subtype = AbstractTensor::BuildType()->cast<TensorTypePtr>();
+  return std::make_shared<RefType>(subtype);
 }
 
 bool AbstractRef::operator==(const AbstractRef &other) const {
-  return (*ref_ == *other.ref_) && (*ref_key_ == *other.ref_key_) && (*ref_origin_ == *other.ref_origin_);
+  return AbstractTensor::equal_to(other) && (*ref_key_ == *other.ref_key_);
 }
 
 bool AbstractRef::operator==(const AbstractBase &other) const {
@@ -826,27 +845,41 @@ bool AbstractRef::operator==(const AbstractBase &other) const {
   return false;
 }
 
+AbstractBasePtr AbstractRefKey::Join(const AbstractBasePtr &other) {
+  MS_EXCEPTION_IF_NULL(other);
+  if (*this == *other) {
+    auto ret = shared_from_base<AbstractBase>();
+    return ret;
+  }
+  auto value_self = GetValueTrack();
+  MS_EXCEPTION_IF_NULL(value_self);
+  ValuePtr res_value = ValueJoin(value_self, other->GetValueTrack());
+  if (res_value == value_self) {
+    auto ret = shared_from_base<AbstractBase>();
+    return ret;
+  }
+  auto ret = std::make_shared<AbstractRefKey>();
+  ret->set_value(res_value);
+  return ret;
+}
+
 AbstractBasePtr AbstractRef::Join(const AbstractBasePtr &other) {
   auto other_ref = other->cast<AbstractRefPtr>();
   if (other_ref == nullptr) {
-    auto new_ref = ref_->Join(other);
-    return std::make_shared<AbstractRef>(ref_key_, new_ref, ref_origin_);
+    return AbstractTensor::Join(other)->cast<AbstractTensorPtr>();
   }
-  if (*this == *other) {
+  if ((*this == *other) && (*ref_key_ == *other_ref->ref_key_)) {
     return shared_from_base<AbstractBase>();
   }
   auto ref_key = ref_key_->Join(other_ref->ref_key_);
-  auto ref = ref_->Join(other_ref->ref());
-  auto ref_origin = ref_origin_->Join(other_ref->ref_origin_);
-
-  return std::make_shared<AbstractRef>(ref_key, ref, ref_origin);
+  auto ref = AbstractTensor::Join(other_ref->ref())->cast<AbstractTensorPtr>();
+  return std::make_shared<AbstractRef>(ref_key, ref);
 }
 
 std::string AbstractRef::ToString() const {
   std::ostringstream buffer;
   buffer << type_name() << "("
-         << "key: " << ref_key_->ToString() << " ref_value: " << ref_->ToString()
-         << " origin_value: " << ref_origin_->ToString();
+         << "key: " << ref_key_->ToString() << " ref_value: " << AbstractTensor::ToString();
   auto value = GetValueTrack();
   if (value) {
     buffer << ", value: " << value->ToString();
@@ -872,6 +905,15 @@ std::string AbstractNone::ToString() const {
 }
 
 ValuePtr AbstractNone::RealBuildValue() const { return kNone; }
+
+AbstractBasePtr AbstractRefKey::Broaden(uint8_t config) const {
+  auto refkey = std::make_shared<AbstractRefKey>();
+  auto not_broaden = config & (kBroadenTensorOnly | kBroadenParameterOnly);
+  if (not_broaden == 0) {
+    refkey->set_value(kAnyValue);
+  }
+  return refkey;
+}
 
 bool AbstractRefKey::operator==(const AbstractRefKey &other) const {
   ValuePtr value_self = GetValueTrack();
@@ -962,9 +1004,9 @@ AbstractBasePtr AbstractKeywordArg::Clone() const {
   return std::make_shared<AbstractKeywordArg>(arg_name_, arg_value_->Clone());
 }
 
-AbstractBasePtr AbstractKeywordArg::Broaden() const {
+AbstractBasePtr AbstractKeywordArg::Broaden(uint8_t config) const {
   MS_EXCEPTION_IF_NULL(arg_value_);
-  return std::make_shared<AbstractKeywordArg>(arg_name_, arg_value_->Broaden());
+  return std::make_shared<AbstractKeywordArg>(arg_name_, arg_value_->Broaden(config));
 }
 
 std::size_t AbstractKeywordArg::hash() const {
@@ -1069,7 +1111,7 @@ AbstractBasePtr AbstractRowTensor::Clone() const {
   return clone;
 }
 
-AbstractBasePtr AbstractRowTensor::Broaden() const {
+AbstractBasePtr AbstractRowTensor::Broaden(uint8_t config) const {
   MS_EXCEPTION_IF_NULL(element());
   auto broaden = std::make_shared<AbstractRowTensor>(element()->Broaden());
   auto shp = shape();
@@ -1128,7 +1170,7 @@ AbstractBasePtr AbstractSparseTensor::Clone() const {
   return clone;
 }
 
-AbstractBasePtr AbstractSparseTensor::Broaden() const {
+AbstractBasePtr AbstractSparseTensor::Broaden(uint8_t config) const {
   MS_EXCEPTION_IF_NULL(element());
   auto broaden = std::make_shared<AbstractSparseTensor>(element()->Broaden());
   auto shp = shape();

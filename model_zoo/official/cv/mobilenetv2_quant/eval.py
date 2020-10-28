@@ -21,37 +21,42 @@ from mindspore import context
 from mindspore import nn
 from mindspore.train.model import Model
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
-from mindspore.train.quant import quant
+from mindspore.compression.quant import QuantizationAwareTraining
 
 from src.mobilenetV2 import mobilenetV2
 from src.dataset import create_dataset
-from src.config import config_ascend
+from src.config import config_ascend_quant
+from src.config import config_gpu_quant
 
 parser = argparse.ArgumentParser(description='Image classification')
 parser.add_argument('--checkpoint_path', type=str, default=None, help='Checkpoint file path')
 parser.add_argument('--dataset_path', type=str, default=None, help='Dataset path')
 parser.add_argument('--device_target', type=str, default=None, help='Run device target')
-parser.add_argument('--quantization_aware', type=bool, default=False, help='Use quantization aware training')
 args_opt = parser.parse_args()
 
 if __name__ == '__main__':
     config_device_target = None
+    device_id = int(os.getenv('DEVICE_ID'))
     if args_opt.device_target == "Ascend":
-        config_device_target = config_ascend
-        device_id = int(os.getenv('DEVICE_ID'))
+        config_device_target = config_ascend_quant
         context.set_context(mode=context.GRAPH_MODE, device_target="Ascend",
                             device_id=device_id, save_graphs=False)
-
+    elif args_opt.device_target == "GPU":
+        config_device_target = config_gpu_quant
+        context.set_context(mode=context.GRAPH_MODE, device_target="GPU",
+                            device_id=device_id, save_graphs=False)
     else:
         raise ValueError("Unsupported device target: {}.".format(args_opt.device_target))
 
     # define fusion network
     network = mobilenetV2(num_classes=config_device_target.num_classes)
-    if args_opt.quantization_aware:
-        # convert fusion network to quantization aware network
-        network = quant.convert_quant_network(network, bn_fold=True, per_channel=[True, False], symmetric=[True, False])
+    # convert fusion network to quantization aware network
+    quantizer = QuantizationAwareTraining(bn_fold=True,
+                                          per_channel=[True, False],
+                                          symmetric=[True, False])
+    network = quantizer.quantize(network)
     # define network loss
-    loss = nn.SoftmaxCrossEntropyWithLogits(is_grad=False, sparse=True, reduction='mean')
+    loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True, reduction='mean')
 
     # define dataset
     dataset = create_dataset(dataset_path=args_opt.dataset_path,
@@ -64,7 +69,9 @@ if __name__ == '__main__':
     # load checkpoint
     if args_opt.checkpoint_path:
         param_dict = load_checkpoint(args_opt.checkpoint_path)
-        load_param_into_net(network, param_dict)
+        not_load_param = load_param_into_net(network, param_dict)
+        if not_load_param:
+            raise ValueError("Load param into net fail!")
     network.set_train(False)
 
     # define model

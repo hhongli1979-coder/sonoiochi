@@ -14,16 +14,18 @@
 # ============================================================================
 """math"""
 import math
+import numpy as np
 from mindspore.ops import operations as P
 from mindspore.ops.operations import _inner_ops as inner
 from mindspore.common.tensor import Tensor
+from mindspore.ops.primitive import constexpr
+from mindspore.ops import functional as F
 from ..cell import Cell
 from ...common import dtype as mstype
 from ..._checkparam import Validator as validator
-from ..._checkparam import Rel
 
 
-__all__ = ['ReduceLogSumExp', 'Range', 'LinSpace']
+__all__ = ['ReduceLogSumExp', 'Range', 'LinSpace', 'LGamma', 'MatMul', 'Moments']
 
 
 class ReduceLogSumExp(Cell):
@@ -35,28 +37,30 @@ class ReduceLogSumExp(Cell):
 
     Args:
         keep_dims (bool): If True, keep these reduced dimensions and the length is 1.
-                          If False, don't keep these dimensions.
-                          Default : False.
+            If False, don't keep these dimensions.
+            Default : False.
+        axis (Union[int, tuple(int), list(int)]) - The dimensions to reduce. Default: (), reduce all dimensions.
+            Only constant value is allowed.
 
     Inputs:
-        - **input_x** (Tensor[Number]) - The input tensor.
-        - **axis** (Union[int, tuple(int), list(int)]) - The dimensions to reduce. Default: (), reduce all dimensions.
-          Only constant value is allowed.
+        - **input_x** (Tensor[Number]) - The input tensor. With float16 or float32 data type.
 
     Outputs:
-        Tensor, has the same dtype as the 'input_x'.
+        Tensor, has the same dtype as the `input_x`.
 
-        - If axis is (), and keep_dims is false,
+        - If axis is (), and keep_dims is False,
           the output is a 0-D tensor representing the sum of all elements in the input tensor.
-        - If axis is int, set as 2, and keep_dims is false,
+        - If axis is int, set as 2, and keep_dims is False,
           the shape of output is :math:`(x_1, x_3, ..., x_R)`.
-        - If axis is tuple(int), set as (2, 3), and keep_dims is false,
+        - If axis is tuple(int), set as (2, 3), and keep_dims is False,
           the shape of output is :math:`(x_1, x_4, ..., x_R)`.
 
     Examples:
         >>> input_x = Tensor(np.random.randn(3, 4, 5, 6).astype(np.float32))
-        >>> op = nn.ReduceLogSumExp(keep_dims=True)
-        >>> output = op(input_x, 1)
+        >>> op = nn.ReduceLogSumExp(keep_dims=True, 1)
+        >>> output = op(input_x)
+        >>> output.shape
+        (3, 1, 5, 6)
     """
 
     def __init__(self, axis, keep_dims=False):
@@ -153,7 +157,7 @@ class LinSpace(Cell):
         validator.check_value_type("start", start, [int, float], self.cls_name)
         validator.check_value_type("stop", stop, [int, float], self.cls_name)
         validator.check_value_type("num", num, [int], self.cls_name)
-        validator.check_integer("num", num, 0, Rel.GT, self.cls_name)
+        validator.check_positive_int(num, "num", self.cls_name)
 
         self.is_single = bool(num == 1)
         self.lin_space = inner.LinSpace()
@@ -169,3 +173,343 @@ class LinSpace(Cell):
 
         lin_space_out = self.lin_space(self.assist, self.start, self.stop, self.num)
         return lin_space_out
+
+@constexpr
+def check_tensors_dtype_same(data_dtype, value_dtype, op_name):
+    """Check tensors data type same."""
+    if data_dtype in value_dtype:
+        return True
+    raise TypeError(f"For '{op_name}', the value data type '{value_dtype}' "
+                    f"is not consistent with assigned tensor data type {data_dtype}.")
+
+class LGamma(Cell):
+    r"""
+    Calculate LGamma using Lanczos' approximation refering to "A Precision Approximationof the Gamma Function".
+    The algorithm is:
+
+    .. math::
+        lgamma(z + 1) = \frac{(\log(2) + \log(pi))}{2} + (z + 1/2) * log(t(z)) - t(z) + A(z)
+
+        t(z) = z + kLanczosGamma + 1/2
+
+        A(z) = kBaseLanczosCoeff + \sum_{k=1}^n \frac{kLanczosCoefficients[i]}{z + k}
+
+    However, if the input is less than 0.5 use Euler's reflection formula:
+
+    .. math::
+
+        lgamma(x) = \log(pi) - lgamma(1-x) - \log(abs(sin(pi * x)))
+
+    And please note that
+
+    .. math::
+
+        lgamma(+/-inf) = +inf
+
+    Thus, the behaviour of LGamma follows:
+    when x > 0.5, return log(Gamma(x))
+    when x < 0.5 and is not an interger, return the real part of Log(Gamma(x)) where Log is the complex logarithm
+    when x is an integer less or equal to 0, return +inf
+    when x = +/- inf, return +inf
+
+    Inputs:
+        - **input_x** (Tensor[Number]) - The input tensor. Only float16, float32 are supported.
+
+    Outputs:
+        Tensor, has the same shape and dtype as the `input_x`.
+
+    Examples:
+        >>> input_x = Tensor(np.array([2, 3, 4]).astype(np.float32))
+        >>> op = nn.LGamma()
+        >>> output = op(input_x)
+        [3.5762787e-07 6.9314754e-01 1.7917603e+00]
+    """
+
+    def __init__(self):
+        super(LGamma, self).__init__()
+        # const numbers
+        self.k_lanczos_gamma = 7
+        self.k_base_lanczos_coeff = 0.99999999999980993227684700473478
+        self.k_lanczos_coefficients = [676.520368121885098567009190444019,
+                                       -1259.13921672240287047156078755283,
+                                       771.3234287776530788486528258894,
+                                       -176.61502916214059906584551354,
+                                       12.507343278686904814458936853,
+                                       -0.13857109526572011689554707,
+                                       9.984369578019570859563e-6,
+                                       1.50563273514931155834e-7]
+        self.one_half = 0.5
+        self.one = 1
+        self.two = 2
+        self.inf = np.inf
+        self.pi = np.pi
+        self.log_2 = np.log(self.two)
+        self.log_pi = np.log(np.pi)
+        self.log_sqrt_two_pi = (self.log_2 + self.log_pi) / self.two
+        self.lanczos_gamma_plus_one_half = self.k_lanczos_gamma + 0.5
+        self.log_lanczos_gamma_plus_one_half = np.log(self.lanczos_gamma_plus_one_half)
+
+        # operations
+        self.log = P.Log()
+        self.log1p = P.Log1p()
+        self.abs = P.Abs()
+        self.shape = P.Shape()
+        self.dtype = P.DType()
+        self.fill = P.Fill()
+        self.floor = P.Floor()
+        self.equal = P.Equal()
+        self.greater = P.Greater()
+        self.less = P.Less()
+        self.lessequal = P.LessEqual()
+        self.select = P.Select()
+        self.sin = P.Sin()
+        self.isfinite = P.IsFinite()
+
+    def construct(self, input_x):
+        input_dtype = self.dtype(input_x)
+        check_tensors_dtype_same(input_dtype, [mstype.float16, mstype.float32], "LGamma")
+        infinity = self.fill(input_dtype, self.shape(input_x), self.inf)
+
+        need_to_reflect = self.less(input_x, 0.5)
+        neg_input = -input_x
+        z = self.select(need_to_reflect, neg_input, input_x - 1)
+
+        @constexpr
+        def _calculate_x(z, k_base_lanczos_coeff, k_lanczos_coefficients):
+            x = k_base_lanczos_coeff
+            for i in range(8):
+                product_ = k_lanczos_coefficients[i] / (z + i + 1)
+                x = product_ + x
+            return  x
+        x = _calculate_x(z, self.k_base_lanczos_coeff, self.k_lanczos_coefficients)
+
+        t = z + self.lanczos_gamma_plus_one_half
+        log_t = self.log1p(z / self.lanczos_gamma_plus_one_half) + self.log_lanczos_gamma_plus_one_half
+
+        log_y = self.log(x) + (z + self.one_half - t / log_t) * log_t + self.log_sqrt_two_pi
+
+        abs_input = self.abs(input_x)
+        abs_frac_input = abs_input - self.floor(abs_input)
+        input_x = self.select(self.lessequal(input_x, 0.0),
+                              self.select(self.equal(abs_frac_input, 0.0),
+                                          infinity, input_x),
+                              input_x)
+        reduced_frac_input = self.select(self.greater(abs_frac_input, 0.5),
+                                         1 - abs_frac_input, abs_frac_input)
+        reflection_denom = self.log(self.sin(self.pi * reduced_frac_input))
+
+        reflection = self.select(self.isfinite(reflection_denom),
+                                 -reflection_denom - log_y + self.log_pi,
+                                 -reflection_denom)
+
+        result = self.select(need_to_reflect, reflection, log_y)
+
+        return self.select(self.isfinite(input_x), result, infinity)
+
+
+@constexpr
+def get_broadcast_matmul_shape(x_shape, y_shape):
+    """get broadcast_matmul shape"""
+    if (len(x_shape) < 2) or (len(y_shape) < 2):
+        raise ValueError('For matmul, rank of x1 and x2 should be equal to or greater than 2, '
+                         + f'but got {x_shape} and {y_shape}.')
+    x_shape_batch = x_shape[:-2]
+    y_shape_batch = y_shape[:-2]
+    if x_shape_batch == y_shape_batch:
+        return x_shape, y_shape
+    x_len = len(x_shape)
+    y_len = len(y_shape)
+    length = x_len if x_len < y_len else y_len
+    broadcast_shape_back = []
+    for i in range(-length, -2):
+        if x_shape[i] == 1:
+            broadcast_shape_back.append(y_shape[i])
+        elif y_shape[i] == 1:
+            broadcast_shape_back.append(x_shape[i])
+        elif x_shape[i] == y_shape[i]:
+            broadcast_shape_back.append(x_shape[i])
+        else:
+            raise ValueError(f"For MatMul, the x1_shape {x_shape} and x2_shape {y_shape} can not broadcast.")
+
+    broadcast_shape_front = y_shape[0: y_len - length] if length == x_len else x_shape[0: x_len - length]
+    x_broadcast_shape = broadcast_shape_front + tuple(broadcast_shape_back) + x_shape[-2:]
+    y_broadcast_shape = broadcast_shape_front + tuple(broadcast_shape_back) + y_shape[-2:]
+    return x_broadcast_shape, y_broadcast_shape
+
+
+@constexpr
+def check_col_row_equal(x1_shape, x2_shape, transpose_x1, transpose_x2):
+    """check col and row equal"""
+    if len(x1_shape) == 1:
+        transpose_x1 = False
+        x1_shape = (1,) + x1_shape
+    if len(x2_shape) == 1:
+        transpose_x2 = False
+        x2_shape = x2_shape + (1,)
+    x1_last = x1_shape[-2:]
+    x2_last = x2_shape[-2:]
+    x1_col = x1_last[not transpose_x1]  # x1_col = x1_last[1] if (not transpose_a) else x1_last[0]
+    x2_row = x2_last[transpose_x2]  # x2_row = x2_last[0] if (not transpose_b) else x2_last[1]
+    if x1_col != x2_row:
+        raise ValueError('The column of matrix dimensions of x1 should be equal to '
+                         + f'the row of matrix dimensions of x2, but got {x1_col} and {x2_row}.')
+
+
+def matmul_op_select(x1_shape, x2_shape, transpose_x1, transpose_x2):
+    """select matmul op"""
+    x1_dim, x2_dim = len(x1_shape), len(x2_shape)
+    if x1_dim == 1 and x2_dim == 1:
+        matmul_op = P.Mul()
+    elif x1_dim <= 2 and x2_dim <= 2:
+        transpose_x1 = False if x1_dim == 1 else transpose_x1
+        transpose_x2 = False if x2_dim == 1 else transpose_x2
+        matmul_op = P.MatMul(transpose_x1, transpose_x2)
+    elif x1_dim == 1 and x2_dim > 2:
+        matmul_op = P.BatchMatMul(False, transpose_x2)
+    elif x1_dim > 2 and x2_dim == 1:
+        matmul_op = P.BatchMatMul(transpose_x1, False)
+    else:
+        matmul_op = P.BatchMatMul(transpose_x1, transpose_x2)
+    return matmul_op
+
+
+class MatMul(Cell):
+    """
+    Multiplies matrix `x1` by matrix `x2`.
+
+    - If both x1 and x2 are 1-dimensional, the dot product is returned.
+    - If the dimensions of x1 and x2 are all not greater than 2,  the matrix-matrix product will be returned. Note if
+      one of 'x1' and 'x2' is 1-dimensional, the argument will first be expanded to 2 dimension. After the matrix
+      multiply, the expanded dimension will be removed.
+    - If at least one of x1 and x2 is N-dimensional (N>2), the none-matrix dimensions(batch) of inputs will be
+      broadcasted and must be broadcastable. Note if one of 'x1' and 'x2' is 1-dimensional, the argument will first be
+      expanded to 2 dimension and then the none-matrix dimensions will be broadcasted. After the matrix multiply, the
+      expanded dimension will be removed.
+
+    Args:
+        transpose_x1 (bool): If true, `a` is transposed before multiplication. Default: False.
+        transpose_x2 (bool): If true, `b` is transposed before multiplication. Default: False.
+
+    Inputs:
+        - **input_x1** (Tensor) - The first tensor to be multiplied.
+        - **input_x2** (Tensor) - The second tensor to be multiplied.
+
+    Outputs:
+        Tensor, the shape of the output tensor depends on the dimension of input tensors.
+
+    Examples:
+        >>> net = nn.MatMul()
+        >>> input_x1 = Tensor(np.ones(shape=[3, 2, 3]), mindspore.float32)
+        >>> input_x2 = Tensor(np.ones(shape=[3, 4]), mindspore.float32)
+        >>> output = net(input_x1, input_x2)
+        >>> print(output.shape)
+        (3, 2, 4)
+    """
+
+    def __init__(self, transpose_x1=False, transpose_x2=False):
+        super(MatMul, self).__init__()
+
+        validator.check_value_type('transpose_x1', transpose_x1, [bool], self.cls_name)
+        validator.check_value_type('transpose_x2', transpose_x2, [bool], self.cls_name)
+        self.transpose_x1 = transpose_x1
+        self.transpose_x2 = transpose_x2
+        self.shape_op = P.Shape()
+        self.expand_op = P.ExpandDims()
+        self.squeeze_left_op = P.Squeeze(-2)
+        self.squeeze_right_op = P.Squeeze(-1)
+        self.reduce_sum_op = P.ReduceSum(keep_dims=False)
+
+    def construct(self, x1, x2):
+        x1_shape = self.shape_op(x1)
+        x2_shape = self.shape_op(x2)
+        check_col_row_equal(x1_shape, x2_shape, self.transpose_x1, self.transpose_x2)
+        matmul_op = matmul_op_select(x1_shape, x2_shape, self.transpose_x1, self.transpose_x2)
+
+        x1_dim, x2_dim = len(x1_shape), len(x2_shape)
+        if x1_dim == x2_dim and x2_dim == 1:
+            return self.reduce_sum_op(matmul_op(x1, x2), -1)
+        if x1_dim == 1:
+            x1 = self.expand_op(x1, 0)
+            x1_shape = self.shape_op(x1)
+        if x2_dim == 1:
+            x2 = self.expand_op(x2, 1)
+            x2_shape = self.shape_op(x2)
+
+        x1_broadcast_shape, x2_broadcast_shape = get_broadcast_matmul_shape(x1_shape, x2_shape)
+        x1_broadcast_to = P.BroadcastTo(x1_broadcast_shape)
+        x2_broadcast_to = P.BroadcastTo(x2_broadcast_shape)
+        if x1_broadcast_shape != x1_shape:
+            x1 = x1_broadcast_to(x1)
+        if x2_broadcast_shape != x2_shape:
+            x2 = x2_broadcast_to(x2)
+
+        matmul_broadcast = matmul_op(x1, x2)
+
+        if x1_dim == 1:
+            matmul_broadcast = self.squeeze_left_op(matmul_broadcast)
+        if x2_dim == 1:
+            matmul_broadcast = self.squeeze_right_op(matmul_broadcast)
+
+        return matmul_broadcast
+
+
+@constexpr
+def _check_input_dtype(param_name, input_dtype, allow_dtypes, cls_name):
+    validator.check_type_name(param_name, input_dtype, allow_dtypes, cls_name)
+
+
+class Moments(Cell):
+    """
+    Calculate the mean and variance of `x`.
+
+    Args:
+        axis (Union[int, tuple(int)]): Calculates the mean and variance along the specified axis. Default: ().
+        keep_dims (bool): If true, The dimension of mean and variance are identical with input's.
+                          If false, don't keep these dimensions. Default: False.
+
+    Inputs:
+        - **input_x** (Tensor) - The tensor to be calculated. Only float16 and float32 are supported.
+
+    Outputs:
+        - **mean** (Tensor) - The mean of input x, with the same date type as input x.
+        - **variance** (Tensor) - The variance of input x, with the same date type as input x.
+
+    Examples:
+        >>> net = nn.Moments(axis=3, keep_dims=True)
+        >>> input_x = Tensor(np.array([[[[1, 2, 3, 4], [3, 4, 5, 6]]]]), mindspore.float32)
+        >>> mean, var = net(input_x)
+        mean: [[[[2.5], [4.5]]]]
+        var:  [[[[1.25], [1.25]]]]
+    """
+
+    def __init__(self, axis=None, keep_dims=None):
+        super(Moments, self).__init__()
+        if axis is None:
+            axis = ()
+        if isinstance(axis, tuple):
+            for idx, item in enumerate(axis):
+                validator.check_value_type("axis[%d]" % idx, item, [int], self.cls_name)
+        self.axis = validator.check_value_type('axis', axis, [int, tuple], self.cls_name)
+        if keep_dims is None:
+            keep_dims = False
+        self.keep_dims = validator.check_value_type('keep_dims', keep_dims, [bool], self.cls_name)
+        self.cast = P.Cast()
+        self.reduce_mean = P.ReduceMean(keep_dims=True)
+        self.square_diff = P.SquaredDifference()
+        self.squeeze = P.Squeeze(self.axis)
+
+    def construct(self, x):
+        tensor_dtype = x.dtype
+        _check_input_dtype("input x", tensor_dtype, [mstype.float16, mstype.float32], self.cls_name)
+        if tensor_dtype == mstype.float16:
+            x = self.cast(x, mstype.float32)
+        mean = self.reduce_mean(x, self.axis)
+        variance = self.reduce_mean(self.square_diff(x, F.stop_gradient(mean)), self.axis)
+        if not self.keep_dims:
+            mean = self.squeeze(mean)
+            variance = self.squeeze(variance)
+        if tensor_dtype == mstype.float16:
+            mean = self.cast(mean, mstype.float16)
+            variance = self.cast(variance, mstype.float16)
+            return mean, variance
+        return mean, variance

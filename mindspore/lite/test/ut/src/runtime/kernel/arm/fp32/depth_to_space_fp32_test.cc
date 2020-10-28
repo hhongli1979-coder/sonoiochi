@@ -13,14 +13,14 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "mindspore/core/utils/log_adapter.h"
+#include "src/common/log_adapter.h"
 #include "common/common_test.h"
-#include "mindspore/lite/src/runtime/kernel/arm/nnacl/depth_to_space.h"
-#include "mindspore/lite/src/runtime/kernel/arm/nnacl/arithmetic_common.h"
+#include "mindspore/lite/nnacl/depth_to_space.h"
+#include "mindspore/lite/nnacl/arithmetic_common.h"
 
 namespace mindspore {
 
-class DepthToSpaceTestFp32 : public mindspore::Common {
+class DepthToSpaceTestFp32 : public mindspore::CommonTest {
  public:
   DepthToSpaceTestFp32() = default;
 };

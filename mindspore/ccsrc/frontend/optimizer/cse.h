@@ -24,22 +24,15 @@
 #include <memory>
 #include "ir/anf.h"
 #include "ir/manager.h"
-#include "frontend/optimizer/optimizer.h"
 
 namespace mindspore {
 /* namespace to support opt */
 namespace opt {
-
 // Common subexpression elimination.
 class CSE {
  public:
-  explicit CSE(bool report_changes = true) : report_changes_(report_changes) {}
+  CSE() = default;
   virtual ~CSE() = default;
-
-  bool operator()(const FuncGraphPtr &root, const OptimizerPtr &optimizer) {
-    bool chg = Cse(root, optimizer->resource()->manager());
-    return chg && report_changes_;
-  }
 
   virtual bool CheckReplace(const AnfNodePtr &main, const AnfNodePtr &node, bool check_side_effect = true) const;
 
@@ -51,10 +44,9 @@ class CSE {
   bool BuildOrderGroupAndDoReplace(const FuncGraphManagerPtr manager) const;
   bool DoReplace(const FuncGraphManagerPtr manager, const std::vector<std::size_t> &order_group,
                  std::unordered_map<std::size_t, std::vector<AnfNodePtr>> *groups) const;
-  bool report_changes_;
 };
 
-BasePtr AbsOf(const AnfNodePtr &node);
+BasePtr AbsOf(const AnfNodePtr &node, bool ignore_fg_abs_tracking_id = false);
 }  // namespace opt
 }  // namespace mindspore
 

@@ -172,6 +172,8 @@ using TransposeCost = ActivationCost;
 using TransposeCostPtr = std::shared_ptr<TransposeCost>;
 using StridedSliceCost = ActivationCost;
 using StridedSliceCostPtr = std::shared_ptr<StridedSliceCost>;
+using SplitCost = ActivationCost;
+using SplitCostPtr = std::shared_ptr<SplitCost>;
 
 class SoftmaxCost : public OperatorCost {
  public:
@@ -199,6 +201,12 @@ class SoftmaxCost : public OperatorCost {
 using SoftmaxCostPtr = std::shared_ptr<SoftmaxCost>;
 using TileCost = SoftmaxCost;
 using TileCostPtr = std::shared_ptr<TileCost>;
+using PackCost = TileCost;
+using PackCostPtr = std::shared_ptr<PackCost>;
+using ConcatCost = TileCost;
+using ConcatCostPtr = std::shared_ptr<ConcatCost>;
+using BroadcastToCost = SoftmaxCost;
+using BroadcastToCostPtr = std::shared_ptr<BroadcastToCost>;
 
 class TmpIdentityCost : public OperatorCost {
  public:
@@ -597,6 +605,32 @@ class LayerNormCost : public OperatorCost {
 };
 
 using DropOutCostPtr = std::shared_ptr<DropOutCost>;
+
+class UniqueCost : public OperatorCost {
+ public:
+  explicit UniqueCost(bool is_inputs_related) : OperatorCost(is_inputs_related) {}
+  UniqueCost() : OperatorCost(true) {}
+  ~UniqueCost() override = default;
+
+  double GetCommCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &outputs,
+                     int32_t stage_id) const override {
+    return GetForwardCommCost(inputs, outputs, stage_id) + GetBackwardCommCost(inputs, outputs, stage_id);
+  }
+  double GetForwardCommCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &outputs,
+                            int32_t stage_id) const override;
+  double GetBackwardCommCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &outputs,
+                             int32_t stage_id) const override;
+  double GetComputationCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &outputs,
+                            int32_t stage_id) const override {
+    return GetForwardComputationCost(inputs, outputs, stage_id) + GetBackwardComputationCost(inputs, outputs, stage_id);
+  }
+  double GetForwardComputationCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &outputs,
+                                   int32_t stage_id) const override;
+  double GetBackwardComputationCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &outputs,
+                                    int32_t) const override;
+};
+
+using UniqueCostPtr = std::shared_ptr<UniqueCost>;
 
 class GatherV2Cost : public OperatorCost {
  public:

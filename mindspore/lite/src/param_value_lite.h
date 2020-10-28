@@ -21,29 +21,23 @@
 #include <algorithm>
 #include <vector>
 #include <utility>
-
-#include "ir/param_value.h"
-#include "ir/dtype/type_id.h"
+#include "src/tensor.h"
 
 namespace mindspore {
-struct AnfQuantParam {
-  double scale;
-  int32_t zeroPoint;
-  double min;
-  double max;
-  bool narrowRange;
-  bool inited;
-  int32_t numBits;
-  AnfQuantParam() : scale(1.0), zeroPoint(0), min(0.0), max(0.0), narrowRange(false), numBits(8), inited(false) {}
-};
 class ParamValueLite : public Value {
  public:
   ParamValueLite() : tensor_addr_(nullptr), tensor_size_(0) {}
-  virtual ~ParamValueLite() = default;
+  virtual ~ParamValueLite() {
+    if (tensor_addr_ != nullptr) {
+      auto tensor_mem = reinterpret_cast<char *>(tensor_addr_);
+      delete[](tensor_mem);
+      tensor_addr_ = nullptr;
+      tensor_size_ = 0;
+    }
+  }
 
   size_t tensor_size() const { return tensor_size_; }
   void set_tensor_size(size_t size) { tensor_size_ = size; }
-  // todo
   void *tensor_addr() const { return tensor_addr_; }
   void set_tensor_addr(void *addr) { tensor_addr_ = addr; }
 
@@ -60,24 +54,21 @@ class ParamValueLite : public Value {
     }
     return size;
   }
-  std::vector<std::unique_ptr<AnfQuantParam>> &quant_param() { return quant_params_; }
-  void set_quant_param(std::unique_ptr<AnfQuantParam> &quant_param) {
-    quant_params_.emplace_back(std::move(quant_param));
-  }
 
-  bool operator==(const Value &other) const override {
-    this == &other;
-  }
+  bool operator==(const Value &other) const override { return this == &other; }
+
+  int format() const { return this->format_; }
+
+  void set_format(int format) { this->format_ = format; }
 
  private:
-  void *tensor_addr_;
-  size_t tensor_size_;
-  std::vector<int> tensor_shape_;
-  TypeId type_id_;
-  std::vector<std::unique_ptr<AnfQuantParam>> quant_params_;
+  void *tensor_addr_ = nullptr;
+  size_t tensor_size_ = 0;
+  int format_ = schema::Format::Format_KCHW;
+  std::vector<int> tensor_shape_{};
+  TypeId type_id_ = TypeId::kNumberTypeFloat32;
 };
 
 using ParamValueLitePtr = std::shared_ptr<ParamValueLite>;
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_PARAM_VALUE_LITE_H_
-

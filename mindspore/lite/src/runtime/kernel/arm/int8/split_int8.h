@@ -23,20 +23,21 @@
 #include "src/runtime/kernel/arm/base/split_base.h"
 #include "src/runtime/runtime_api.h"
 
-using mindspore::lite::Context;
+using mindspore::lite::InnerContext;
 
 namespace mindspore::kernel {
 class SplitInt8CPUKernel : public SplitBaseCPUKernel {
  public:
-  SplitInt8CPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                     const std::vector<lite::tensor::Tensor *> &outputs, const Context *ctx)
-      : SplitBaseCPUKernel(parameter, inputs, outputs, ctx) {}
+  SplitInt8CPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                     const std::vector<lite::Tensor *> &outputs, const InnerContext *ctx,
+                     const mindspore::lite::PrimitiveC *primitive)
+      : SplitBaseCPUKernel(parameter, inputs, outputs, ctx, primitive) {}
   ~SplitInt8CPUKernel() = default;
 
   int Init() override;
   int ReSize() override;
   int Run() override;
-  int Split(int tId);
+  int Split(int task_id);
 
  private:
   int8_t *input_ptr_;

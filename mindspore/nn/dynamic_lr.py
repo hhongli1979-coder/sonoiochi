@@ -12,11 +12,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-"""dynamic learning rate"""
+"""Dynamic Learning Rate"""
 import math
 
 from mindspore._checkparam import Validator as validator
-from mindspore._checkparam import Rel
 
 
 def piecewise_constant_lr(milestone, learning_rates):
@@ -44,16 +43,16 @@ def piecewise_constant_lr(milestone, learning_rates):
         >>> piecewise_constant_lr(milestone, learning_rates)
         [0.1, 0.1, 0.05, 0.05, 0.05, 0.01, 0.01, 0.01, 0.01, 0.01]
     """
-    validator.check_value_type('milestone', milestone, (tuple, list), None)
-    validator.check_value_type('learning_rates', learning_rates, (tuple, list), None)
+    validator.check_value_type('milestone', milestone, (tuple, list))
+    validator.check_value_type('learning_rates', learning_rates, (tuple, list))
     if len(milestone) != len(learning_rates):
         raise ValueError('The size of `milestone` must be same with the size of `learning_rates`.')
 
     lr = []
     last_item = 0
     for i, item in enumerate(milestone):
-        validator.check_integer(f'milestone[{i}]', item, 0, Rel.GT, None)
-        validator.check_float_legal_value(f'learning_rates[{i}]', learning_rates[i], None)
+        validator.check_positive_int(item, f'milestone[{i}]')
+        validator.check_is_float(learning_rates[i], f'learning_rates[{i}]')
         if item < last_item:
             raise ValueError(f'The value of milestone[{i}] must be greater than milestone[{i - 1}]')
         lr += [learning_rates[i]] * (item - last_item)
@@ -63,14 +62,14 @@ def piecewise_constant_lr(milestone, learning_rates):
 
 
 def _check_inputs(learning_rate, decay_rate, total_step, step_per_epoch, decay_epoch, is_stair):
-    validator.check_integer('total_step', total_step, 0, Rel.GT, None)
-    validator.check_integer('step_per_epoch', step_per_epoch, 0, Rel.GT, None)
-    validator.check_integer('decay_epoch', decay_epoch, 0, Rel.GT, None)
-    validator.check_float_positive('learning_rate', learning_rate, None)
-    validator.check_float_legal_value('learning_rate', learning_rate, None)
-    validator.check_float_positive('decay_rate', decay_rate, None)
-    validator.check_float_legal_value('decay_rate', decay_rate, None)
-    validator.check_value_type('is_stair', is_stair, [bool], None)
+    validator.check_positive_int(total_step, 'total_step')
+    validator.check_positive_int(step_per_epoch, 'step_per_epoch')
+    validator.check_positive_int(decay_epoch, 'decay_epoch')
+    validator.check_positive_float(learning_rate, 'learning_rate')
+    validator.check_is_float(learning_rate, 'learning_rate')
+    validator.check_positive_float(decay_rate, 'decay_rate')
+    validator.check_is_float(decay_rate, 'decay_rate')
+    validator.check_value_type('is_stair', is_stair, [bool])
 
 
 def exponential_decay_lr(learning_rate, decay_rate, total_step, step_per_epoch, decay_epoch, is_stair=False):
@@ -90,7 +89,7 @@ def exponential_decay_lr(learning_rate, decay_rate, total_step, step_per_epoch, 
         total_step (int): The total number of steps.
         step_per_epoch (int): The number of steps in per epoch.
         decay_epoch (int): A value used to calculate decayed learning rate.
-        is_stair (bool): If true, learning rate decay once every `decay_epoch` times. Default: False.
+        is_stair (bool): If true, learning rate is decayed once every `decay_epoch` times. Default: False.
 
     Returns:
         list[float]. The size of list is `total_step`.
@@ -132,7 +131,7 @@ def natural_exp_decay_lr(learning_rate, decay_rate, total_step, step_per_epoch, 
         total_step (int): The total number of steps.
         step_per_epoch (int): The number of steps in per epoch.
         decay_epoch (int): A value used to calculate decayed learning rate.
-        is_stair (bool): If true, learning rate decay once every `decay_epoch` times. Default: False.
+        is_stair (bool): If true, learning rate is decayed once every `decay_epoch` times. Default: False.
 
     Returns:
         list[float]. The size of list is `total_step`.
@@ -175,7 +174,7 @@ def inverse_decay_lr(learning_rate, decay_rate, total_step, step_per_epoch, deca
         total_step (int): The total number of steps.
         step_per_epoch (int): The number of steps in per epoch.
         decay_epoch (int): A value used to calculate decayed learning rate.
-        is_stair (bool): If true, learning rate decay once every `decay_epoch` times. Default: False.
+        is_stair (bool): If true, learning rate is decayed once every `decay_epoch` times. Default: False.
 
     Returns:
         list[float]. The size of list is `total_step`.
@@ -233,12 +232,12 @@ def cosine_decay_lr(min_lr, max_lr, total_step, step_per_epoch, decay_epoch):
     """
     if not isinstance(min_lr, float):
         raise TypeError("min_lr must be float.")
-    validator.check_number_range("min_lr", min_lr, 0.0, float("inf"), Rel.INC_LEFT, None)
-    validator.check_float_positive('max_lr', max_lr, None)
-    validator.check_float_legal_value('max_lr', max_lr, None)
-    validator.check_integer('total_step', total_step, 0, Rel.GT, None)
-    validator.check_integer('step_per_epoch', step_per_epoch, 0, Rel.GT, None)
-    validator.check_integer('decay_epoch', decay_epoch, 0, Rel.GT, None)
+    validator.check_non_negative_float(min_lr, "min_lr", None)
+    validator.check_positive_float(max_lr, 'max_lr')
+    validator.check_is_float(max_lr, 'max_lr')
+    validator.check_positive_int(total_step, 'total_step')
+    validator.check_positive_int(step_per_epoch, 'step_per_epoch')
+    validator.check_positive_int(decay_epoch, 'decay_epoch')
     if min_lr >= max_lr:
         raise ValueError('`max_lr` should be greater than `min_lr`.')
 
@@ -261,9 +260,21 @@ def polynomial_decay_lr(learning_rate, end_learning_rate, total_step, step_per_e
         decayed\_learning\_rate[i] = (learning\_rate - end\_learning\_rate) *
         (1 - tmp\_epoch / tmp\_decay\_epoch)^{power} + end\_learning\_rate
 
-    Where :math:`tmp\_epoch=min(current\_epoch, decay\_epoch),\ current\_epoch=floor(\frac{i}{step\_per\_epoch})`, and
-    :math:`tmp\_decay\_epoch = decay\_epoch`. If `update_decay_epoch` is true, update the value of `tmp_decay_epoch`
-    every epoch. The formula is :math:`tmp\_decay\_epoch = decay\_epoch * ceil(current\_epoch / decay\_epoch)`
+    Where:
+
+    .. math::
+        tmp\_epoch = min(current\_epoch, decay\_epoch)
+
+    .. math::
+        current\_epoch=floor(\frac{i}{step\_per\_epoch})
+
+    .. math::
+        tmp\_decay\_epoch = decay\_epoch
+
+    If `update_decay_epoch` is true, update the value of `tmp_decay_epoch` every epoch. The formula is:
+
+    .. math::
+        tmp\_decay\_epoch = decay\_epoch * ceil(current\_epoch / decay\_epoch)
 
     Args:
         learning_rate (float): The initial value of learning rate.
@@ -271,7 +282,7 @@ def polynomial_decay_lr(learning_rate, end_learning_rate, total_step, step_per_e
         total_step (int): The total number of steps.
         step_per_epoch (int): The number of steps in per epoch.
         decay_epoch (int): A value used to calculate decayed learning rate.
-        power (float): A value used to calculate decayed learning rate. This parameter should be greater than 0.
+        power (float): A value used to calculate decayed learning rate. This parameter must be greater than 0.
         update_decay_epoch (bool): If true, update `decay_epoch`. Default: False.
 
     Returns:
@@ -287,17 +298,17 @@ def polynomial_decay_lr(learning_rate, end_learning_rate, total_step, step_per_e
         >>> polynomial_decay_lr(learning_rate, end_learning_rate, total_step, step_per_epoch, decay_epoch, power)
         [0.1, 0.1, 0.07363961030678928, 0.07363961030678928, 0.01, 0.01]
     """
-    validator.check_float_positive('learning_rate', learning_rate, None)
-    validator.check_float_legal_value('learning_rate', learning_rate, None)
+    validator.check_positive_float(learning_rate, 'learning_rate')
+    validator.check_is_float(learning_rate, 'learning_rate')
     if not isinstance(end_learning_rate, float):
         raise TypeError("end_learning_rate must be float.")
-    validator.check_number_range("end_learning_rate", end_learning_rate, 0.0, float("inf"), Rel.INC_LEFT, None)
-    validator.check_float_positive('power', power, None)
-    validator.check_float_legal_value('power', power, None)
-    validator.check_integer('total_step', total_step, 0, Rel.GT, None)
-    validator.check_integer('step_per_epoch', step_per_epoch, 0, Rel.GT, None)
-    validator.check_integer('decay_epoch', decay_epoch, 0, Rel.GT, None)
-    validator.check_value_type('update_decay_epoch', update_decay_epoch, [bool], None)
+    validator.check_non_negative_float(end_learning_rate, "end_learning_rate", None)
+    validator.check_positive_float(power, 'power')
+    validator.check_is_float(power, 'power')
+    validator.check_positive_int(total_step, 'total_step')
+    validator.check_positive_int(step_per_epoch, 'step_per_epoch')
+    validator.check_positive_int(decay_epoch, 'decay_epoch')
+    validator.check_value_type('update_decay_epoch', update_decay_epoch, [bool])
 
     origin_decay_epoch = decay_epoch
     function = lambda x, y: (x, min(x, y))
@@ -344,10 +355,10 @@ def warmup_lr(learning_rate, total_step, step_per_epoch, warmup_epoch):
     """
     if not isinstance(learning_rate, float):
         raise TypeError("learning_rate must be float.")
-    validator.check_number_range("learning_rate", learning_rate, 0.0, float("inf"), Rel.INC_LEFT, None)
-    validator.check_integer('warmup_epoch', warmup_epoch, 0, Rel.GT, None)
-    validator.check_integer('total_step', total_step, 0, Rel.GT, None)
-    validator.check_integer('step_per_epoch', step_per_epoch, 0, Rel.GT, None)
+    validator.check_non_negative_float(learning_rate, "learning_rate", None)
+    validator.check_positive_int(warmup_epoch, 'warmup_epoch')
+    validator.check_positive_int(total_step, 'total_step')
+    validator.check_positive_int(step_per_epoch, 'step_per_epoch')
 
     function = lambda x, y: (x, min(x, y))
 

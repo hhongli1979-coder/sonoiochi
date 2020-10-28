@@ -16,11 +16,11 @@
 
 #include <memory>
 #include "common/common_test.h"
-#include "mindspore/lite/src/runtime/kernel/arm/nnacl/strided_slice.h"
+#include "mindspore/lite/nnacl/strided_slice.h"
 #include "mindspore/lite/src/kernel_registry.h"
 
 namespace mindspore {
-class TestStridedSlice : public mindspore::Common {
+class TestStridedSlice : public mindspore::CommonTest {
  public:
   TestStridedSlice() {}
 };
@@ -45,14 +45,14 @@ void InitStridedSliceParam(StridedSliceParameter *strided_slice_param) {
 }
 
 TEST_F(TestStridedSlice, StridedSlice) {
-  lite::tensor::Tensor in_tensor(kNumberTypeFloat32, {1, 2, 4});
-  lite::tensor::Tensor out_tensor(kNumberTypeFloat32, {1, 1, 2});
+  lite::Tensor in_tensor(kNumberTypeFloat32, {1, 2, 4});
+  lite::Tensor out_tensor(kNumberTypeFloat32, {1, 1, 2});
   float input_data[] = {0.2390374, 0.92039955, 0.05051243, 0.49574447, 0.8355223, 0.02647042, 0.08811307, 0.4566604};
   float output_data[2] = {0};
-  in_tensor.SetData(input_data);
-  out_tensor.SetData(output_data);
-  std::vector<lite::tensor::Tensor *> inputs = {&in_tensor};
-  std::vector<lite::tensor::Tensor *> outputs = {&out_tensor};
+  in_tensor.set_data(input_data);
+  out_tensor.set_data(output_data);
+  std::vector<lite::Tensor *> inputs = {&in_tensor};
+  std::vector<lite::Tensor *> outputs = {&out_tensor};
 
   StridedSliceParameter parameter = {0};
   InitStridedSliceParam(&parameter);
@@ -62,8 +62,9 @@ TEST_F(TestStridedSlice, StridedSlice) {
   auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
   ASSERT_NE(creator, nullptr);
 
-  auto ctx = std::make_shared<lite::Context>();
-  auto kernel = creator(inputs, outputs, reinterpret_cast<OpParameter *>(&parameter), ctx.get(), desc);
+  auto ctx = std::make_shared<lite::InnerContext>();
+  ASSERT_EQ(lite::RET_OK, ctx->Init());
+  auto kernel = creator(inputs, outputs, reinterpret_cast<OpParameter *>(&parameter), ctx.get(), desc, nullptr);
   ASSERT_NE(kernel, nullptr);
 
   auto ret = kernel->Run();
@@ -72,20 +73,19 @@ TEST_F(TestStridedSlice, StridedSlice) {
   float expect[2] = {0.2390374, 0.05051243};
   CompareOutputData(output_data, expect, 2, 0.000001);
 
-  in_tensor.SetData(nullptr);
-  out_tensor.SetData(nullptr);
+  in_tensor.set_data(nullptr);
+  out_tensor.set_data(nullptr);
 }
 
 TEST_F(TestStridedSlice, StridedSliceInt8) {
-  lite::tensor::Tensor in_tensor(kNumberTypeInt8, {2, 3, 4});
-  lite::tensor::Tensor out_tensor(kNumberTypeInt8, {2, 3, 4});
-  int8_t input_data[] = {-12, -11, -10, -9,   -8, -7, -6, -5,   -4, -3, -2, -1,
-                          1,  2,  3, 4,       5, 6, 7, 8,       9, 10, 11, 12};
+  lite::Tensor in_tensor(kNumberTypeInt8, {2, 3, 4});
+  lite::Tensor out_tensor(kNumberTypeInt8, {2, 3, 4});
+  int8_t input_data[] = {-12, -11, -10, -9, -8, -7, -6, -5, -4, -3, -2, -1, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12};
   int8_t output_data[4] = {0};
-  in_tensor.SetData(input_data);
-  out_tensor.SetData(output_data);
-  std::vector<lite::tensor::Tensor *> inputs = {&in_tensor};
-  std::vector<lite::tensor::Tensor *> outputs = {&out_tensor};
+  in_tensor.set_data(input_data);
+  out_tensor.set_data(output_data);
+  std::vector<lite::Tensor *> inputs = {&in_tensor};
+  std::vector<lite::Tensor *> outputs = {&out_tensor};
 
   StridedSliceParameter parameter = {0};
   parameter.begins_[0] = 0;
@@ -108,19 +108,20 @@ TEST_F(TestStridedSlice, StridedSliceInt8) {
   auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
   ASSERT_NE(creator, nullptr);
 
-  auto ctx = std::make_shared<lite::Context>();
-  auto kernel = creator(inputs, outputs, reinterpret_cast<OpParameter *>(&parameter), ctx.get(), desc);
+  auto ctx = std::make_shared<lite::InnerContext>();
+  ASSERT_EQ(lite::RET_OK, ctx->Init());
+  auto kernel = creator(inputs, outputs, reinterpret_cast<OpParameter *>(&parameter), ctx.get(), desc, nullptr);
   ASSERT_NE(kernel, nullptr);
 
   auto ret = kernel->Run();
   EXPECT_EQ(0, ret);
 
   int8_t expect[4] = {-6, -5, 7, 8};
-  for (int i = 0; i < sizeof(expect); ++i) {
+  for (unsigned int i = 0; i < sizeof(expect); ++i) {
     EXPECT_EQ(output_data[i], expect[i]);
   }
 
-  in_tensor.SetData(nullptr);
-  out_tensor.SetData(nullptr);
+  in_tensor.set_data(nullptr);
+  out_tensor.set_data(nullptr);
 }
 }  // namespace mindspore

@@ -23,9 +23,10 @@ from setuptools import setup, find_packages
 from setuptools.command.egg_info import egg_info
 from setuptools.command.build_py import build_py
 
-version = '0.6.0'
+version = '1.0.0'
 
 backend_policy = os.getenv('BACKEND_POLICY')
+device_target = os.getenv('BACKEND_TARGET')
 commit_id = os.getenv('COMMIT_ID').replace("\n", "")
 package_name = os.getenv('MS_PACKAGE_NAME').replace("\n", "")
 
@@ -34,7 +35,7 @@ pkg_dir = os.path.join(pwd, 'build/package')
 
 
 def _read_file(filename):
-    with open(os.path.join(pwd, filename)) as f:
+    with open(os.path.join(pwd, filename), encoding='UTF-8') as f:
         return f.read()
 
 
@@ -54,6 +55,14 @@ def _write_commit_file(file):
     file.write("__commit_id__ = '{}'\n".format(commit_id))
 
 
+def _write_package_name(file):
+    file.write("__package_name__ = '{}'\n".format(package_name))
+
+
+def _write_device_target(file):
+    file.write("__device_target__ = '{}'\n".format(device_target))
+
+
 def build_dependencies():
     """generate python file"""
     version_file = os.path.join(pkg_dir, 'mindspore', 'version.py')
@@ -71,6 +80,22 @@ def build_dependencies():
     config_file = os.path.join(pwd, 'mindspore', 'default_config.py')
     with open(config_file, 'w') as f:
         _write_config(f)
+
+    target = os.path.join(pkg_dir, 'mindspore', 'default_config.py')
+    with open(target, 'a') as f:
+        _write_device_target(f)
+
+    target = os.path.join(pwd, 'mindspore', 'default_config.py')
+    with open(target, 'a') as f:
+        _write_device_target(f)
+
+    package_info = os.path.join(pkg_dir, 'mindspore', 'default_config.py')
+    with open(package_info, 'a') as f:
+        _write_package_name(f)
+
+    package_info = os.path.join(pwd, 'mindspore', 'default_config.py')
+    with open(package_info, 'a') as f:
+        _write_package_name(f)
 
     commit_file = os.path.join(pkg_dir, 'mindspore', '.commit_id')
     with open(commit_file, 'w') as f:
@@ -92,7 +117,9 @@ required_package = [
     'easydict >= 1.9',
     'sympy >= 1.4',
     'cffi >= 1.13.2',
-    'decorator >= 4.4.0'
+    'decorator >= 4.4.0',
+    'astunparse >= 1.6.3',
+    'packaging >= 20.0'
 ]
 
 package_data = {
@@ -128,6 +155,24 @@ def update_permissions(path):
             os.chmod(file_fullpath, stat.S_IREAD)
             if filename == "ms_serving":
                 os.chmod(file_fullpath, stat.S_IREAD | stat.S_IEXEC)
+
+def bin_files():
+    """
+    Gets the binary files to be installed.
+    """
+    data_files = []
+    binary_files = []
+
+    cache_server_bin = os.path.join('mindspore', 'bin', 'cache_server')
+    if not os.path.exists(cache_server_bin):
+        return data_files
+    binary_files.append(cache_server_bin)
+    cache_admin_bin = os.path.join('mindspore', 'bin', 'cache_admin')
+    if not os.path.exists(cache_admin_bin):
+        return data_files
+    binary_files.append(cache_admin_bin)
+    data_files.append(('bin', binary_files))
+    return data_files
 
 
 class EggInfo(egg_info):
@@ -165,6 +210,7 @@ setup(
     'framework that could be used for mobile, edge and cloud scenarios.',
     long_description="\n\n".join([readme, release]),
     long_description_content_type="text/markdown",
+    data_files=bin_files(),
     packages=find_packages(),
     package_data=package_data,
     include_package_data=True,

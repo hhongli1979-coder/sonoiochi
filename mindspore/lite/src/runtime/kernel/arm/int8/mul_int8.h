@@ -18,24 +18,29 @@
 
 #include <vector>
 #include "src/lite_kernel.h"
-#include "src/runtime/kernel/arm/nnacl/mul_parameter.h"
+#include "nnacl/mul_parameter.h"
+#include "nnacl/arithmetic_common.h"
 #include "src/runtime/runtime_api.h"
 
 namespace mindspore::kernel {
 class MulInt8CPUKernel : public LiteKernel {
  public:
-  explicit MulInt8CPUKernel(OpParameter *parameter, const std::vector<lite::tensor::Tensor *> &inputs,
-                            const std::vector<lite::tensor::Tensor *> &outputs, const lite::Context *ctx)
-    : LiteKernel(parameter, inputs, outputs), ctx_(ctx), thread_count_(ctx_->thread_num_) {}
-  ~MulInt8CPUKernel() override {};
+  explicit MulInt8CPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                            const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx,
+                            const mindspore::lite::PrimitiveC *primitive)
+      : LiteKernel(parameter, inputs, outputs, ctx, primitive), ctx_(ctx), thread_count_(ctx_->thread_num_) {
+    tile_para = reinterpret_cast<ArithmeticParameter *>(parameter);
+  }
+  ~MulInt8CPUKernel() override{};
 
   int Init() override;
   int ReSize() override;
   int Run() override;
-  int DoExecute(int tId);
+  int DoExecute(int task_id);
 
  private:
-  const lite::Context *ctx_;
+  const lite::InnerContext *ctx_;
+  ArithmeticParameter *tile_para;
   MulParameter para_;
   int thread_count_;
   int64_t elements_num_;
@@ -45,7 +50,7 @@ class MulInt8CPUKernel : public LiteKernel {
   int8_t *output_data_ = nullptr;
 };
 
-int MulInt8Run(int task_id, LiteParallelGroupEnv *penv, void *cdata);
+int MulInt8Run(void *cdata, int task_id);
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_INT8_MUL_INT8_H_

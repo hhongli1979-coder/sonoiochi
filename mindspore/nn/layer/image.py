@@ -13,14 +13,14 @@
 # limitations under the License.
 # ============================================================================
 """image"""
+import numbers
 import numpy as np
 import mindspore.common.dtype as mstype
 from mindspore.common.tensor import Tensor
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
 from mindspore.ops.primitive import constexpr
-from mindspore._checkparam import Validator as validator
-from mindspore._checkparam import Rel
+from mindspore._checkparam import Rel, Validator as validator
 from .conv import Conv2d
 from .container import CellList
 from .pooling import AvgPool2d
@@ -66,13 +66,19 @@ class ImageGradients(Cell):
         check = _check_input_4d(F.shape(images), "images", self.cls_name)
         images = F.depend(images, check)
         batch_size, depth, height, width = P.Shape()(images)
-        dy = images[:, :, 1:, :] - images[:, :, :height - 1, :]
-        dy_last = P.Fill()(P.DType()(images), (batch_size, depth, 1, width), 0)
-        dy = P.Concat(2)((dy, dy_last))
+        if height == 1:
+            dy = P.Fill()(P.DType()(images), (batch_size, depth, 1, width), 0)
+        else:
+            dy = images[:, :, 1:, :] - images[:, :, :height - 1, :]
+            dy_last = P.Fill()(P.DType()(images), (batch_size, depth, 1, width), 0)
+            dy = P.Concat(2)((dy, dy_last))
 
-        dx = images[:, :, :, 1:] - images[:, :, :, :width - 1]
-        dx_last = P.Fill()(P.DType()(images), (batch_size, depth, height, 1), 0)
-        dx = P.Concat(3)((dx, dx_last))
+        if width == 1:
+            dx = P.Fill()(P.DType()(images), (batch_size, depth, height, 1), 0)
+        else:
+            dx = images[:, :, :, 1:] - images[:, :, :, :width - 1]
+            dx_last = P.Fill()(P.DType()(images), (batch_size, depth, height, 1), 0)
+            dx = P.Concat(3)((dx, dx_last))
         return dy, dx
 
 
@@ -86,6 +92,16 @@ def _convert_img_dtype_to_float32(img, max_val):
         scale = 1. / max_val
         ret = ret * scale
     return ret
+
+@constexpr
+def _get_dtype_max(dtype):
+    """get max of the dtype"""
+    np_type = mstype.dtype_to_nptype(dtype)
+    if issubclass(np_type, numbers.Integral):
+        dtype_max = np.float64(np.iinfo(np_type).max)
+    else:
+        dtype_max = 1.0
+    return dtype_max
 
 @constexpr
 def _check_input_4d(input_shape, param_name, func_name):
@@ -181,31 +197,32 @@ class SSIM(Cell):
     Args:
         max_val (Union[int, float]): The dynamic range of the pixel values (255 for 8-bit grayscale images).
           Default: 1.0.
-        filter_size (int): The size of the Gaussian filter. Default: 11.
-        filter_sigma (float): The standard deviation of Gaussian kernel. Default: 1.5.
+        filter_size (int): The size of the Gaussian filter. Default: 11. The value must be greater than or equal to 1.
+        filter_sigma (float): The standard deviation of Gaussian kernel. Default: 1.5. The value must be greater than 0.
         k1 (float): The constant used to generate c1 in the luminance comparison function. Default: 0.01.
         k2 (float): The constant used to generate c2 in the contrast comparison function. Default: 0.03.
 
     Inputs:
-        - **img1** (Tensor) - The first image batch with format 'NCHW'. It should be the same shape and dtype as img2.
-        - **img2** (Tensor) - The second image batch with format 'NCHW'. It should be the same shape and dtype as img1.
+        - **img1** (Tensor) - The first image batch with format 'NCHW'. It must be the same shape and dtype as img2.
+        - **img2** (Tensor) - The second image batch with format 'NCHW'. It must be the same shape and dtype as img1.
 
     Outputs:
         Tensor, has the same dtype as img1. It is a 1-D tensor with shape N, where N is the batch num of img1.
 
     Examples:
         >>> net = nn.SSIM()
-        >>> img1 = Tensor(np.random.random((1,3,16,16)))
-        >>> img2 = Tensor(np.random.random((1,3,16,16)))
+        >>> img1 = Tensor(np.random.random((1,3,16,16)), mindspore.float32)
+        >>> img2 = Tensor(np.random.random((1,3,16,16)), mindspore.float32)
         >>> ssim = net(img1, img2)
+        [0.12174469]
     """
     def __init__(self, max_val=1.0, filter_size=11, filter_sigma=1.5, k1=0.01, k2=0.03):
         super(SSIM, self).__init__()
         validator.check_value_type('max_val', max_val, [int, float], self.cls_name)
         validator.check_number('max_val', max_val, 0.0, Rel.GT, self.cls_name)
         self.max_val = max_val
-        self.filter_size = validator.check_integer('filter_size', filter_size, 1, Rel.GE, self.cls_name)
-        self.filter_sigma = validator.check_float_positive('filter_sigma', filter_sigma, self.cls_name)
+        self.filter_size = validator.check_int(filter_size, 1, Rel.GE, 'filter_size', self.cls_name)
+        self.filter_sigma = validator.check_positive_float(filter_sigma, 'filter_sigma', self.cls_name)
         self.k1 = validator.check_value_type('k1', k1, [float], self.cls_name)
         self.k2 = validator.check_value_type('k2', k2, [float], self.cls_name)
         window = _create_window(filter_size, filter_sigma)
@@ -218,9 +235,11 @@ class SSIM(Cell):
         _check_input_dtype(F.dtype(img1), "img1", [mstype.float32, mstype.float16], self.cls_name)
         _check_input_filter_size(F.shape(img1), "img1", self.filter_size, self.cls_name)
         P.SameTypeShape()(img1, img2)
-        max_val = _convert_img_dtype_to_float32(self.max_val, self.max_val)
-        img1 = _convert_img_dtype_to_float32(img1, self.max_val)
-        img2 = _convert_img_dtype_to_float32(img2, self.max_val)
+        dtype_max_val = _get_dtype_max(F.dtype(img1))
+        max_val = F.scalar_cast(self.max_val, F.dtype(img1))
+        max_val = _convert_img_dtype_to_float32(max_val, dtype_max_val)
+        img1 = _convert_img_dtype_to_float32(img1, dtype_max_val)
+        img2 = _convert_img_dtype_to_float32(img2, dtype_max_val)
 
         c1 = (self.k1 * max_val) ** 2
         c2 = (self.k2 * max_val) ** 2
@@ -248,12 +267,12 @@ class MSSSIM(Cell):
         l(x,y)&=\frac{2\mu_x\mu_y+C_1}{\mu_x^2+\mu_y^2+C_1}, C_1=(K_1L)^2.\\
         c(x,y)&=\frac{2\sigma_x\sigma_y+C_2}{\sigma_x^2+\sigma_y^2+C_2}, C_2=(K_2L)^2.\\
         s(x,y)&=\frac{\sigma_{xy}+C_3}{\sigma_x\sigma_y+C_3}, C_3=C_2/2.\\
-        MSSSIM(x,y)&=l^alpha_M*{\prod_{1\leq j\leq M} (c^beta_j*s^gamma_j)}.
+        MSSSIM(x,y)&=l^\alpha_M*{\prod_{1\leq j\leq M} (c^\beta_j*s^\gamma_j)}.
 
     Args:
         max_val (Union[int, float]): The dynamic range of the pixel values (255 for 8-bit grayscale images).
           Default: 1.0.
-        power_factors (Union[tuple, list]): Iterable of weights for each of the scales.
+        power_factors (Union[tuple, list]): Iterable of weights for each scal e.
           Default: (0.0448, 0.2856, 0.3001, 0.2363, 0.1333). Default values obtained by Wang et al.
         filter_size (int): The size of the Gaussian filter. Default: 11.
         filter_sigma (float): The standard deviation of Gaussian kernel. Default: 1.5.
@@ -261,11 +280,11 @@ class MSSSIM(Cell):
         k2 (float): The constant used to generate c2 in the contrast comparison function. Default: 0.03.
 
     Inputs:
-        - **img1** (Tensor) - The first image batch with format 'NCHW'. It should be the same shape and dtype as img2.
-        - **img2** (Tensor) - The second image batch with format 'NCHW'. It should be the same shape and dtype as img1.
+        - **img1** (Tensor) - The first image batch with format 'NCHW'. It must be the same shape and dtype as img2.
+        - **img2** (Tensor) - The second image batch with format 'NCHW'. It must be the same shape and dtype as img1.
 
     Outputs:
-        Tensor, has the same dtype as img1. It is a 1-D tensor with shape N, where N is the batch num of img1.
+        Tensor, the value is in range [0, 1]. It is a 1-D tensor with shape N, where N is the batch num of img1.
 
     Examples:
         >>> net = nn.MSSSIM(power_factors=(0.033, 0.033, 0.033))
@@ -280,8 +299,8 @@ class MSSSIM(Cell):
         validator.check_number('max_val', max_val, 0.0, Rel.GT, self.cls_name)
         self.max_val = max_val
         validator.check_value_type('power_factors', power_factors, [tuple, list], self.cls_name)
-        self.filter_size = validator.check_integer('filter_size', filter_size, 1, Rel.GE, self.cls_name)
-        self.filter_sigma = validator.check_float_positive('filter_sigma', filter_sigma, self.cls_name)
+        self.filter_size = validator.check_int(filter_size, 1, Rel.GE, 'filter_size', self.cls_name)
+        self.filter_sigma = validator.check_positive_float(filter_sigma, 'filter_sigma', self.cls_name)
         self.k1 = validator.check_value_type('k1', k1, [float], self.cls_name)
         self.k2 = validator.check_value_type('k2', k2, [float], self.cls_name)
         window = _create_window(filter_size, filter_sigma)
@@ -303,10 +322,13 @@ class MSSSIM(Cell):
     def construct(self, img1, img2):
         _check_input_4d(F.shape(img1), "img1", self.cls_name)
         _check_input_4d(F.shape(img2), "img2", self.cls_name)
+        _check_input_dtype(F.dtype(img1), 'img1', mstype.number_type, self.cls_name)
         P.SameTypeShape()(img1, img2)
-        max_val = _convert_img_dtype_to_float32(self.max_val, self.max_val)
-        img1 = _convert_img_dtype_to_float32(img1, self.max_val)
-        img2 = _convert_img_dtype_to_float32(img2, self.max_val)
+        dtype_max_val = _get_dtype_max(F.dtype(img1))
+        max_val = F.scalar_cast(self.max_val, F.dtype(img1))
+        max_val = _convert_img_dtype_to_float32(max_val, dtype_max_val)
+        img1 = _convert_img_dtype_to_float32(img1, dtype_max_val)
+        img2 = _convert_img_dtype_to_float32(img2, dtype_max_val)
 
         c1 = (self.k1 * max_val) ** 2
         c2 = (self.k2 * max_val) ** 2
@@ -343,11 +365,11 @@ class PSNR(Cell):
 
     Args:
         max_val (Union[int, float]): The dynamic range of the pixel values (255 for 8-bit grayscale images).
-          Default: 1.0.
+          The value must be greater than 0. Default: 1.0.
 
     Inputs:
-        - **img1** (Tensor) - The first image batch with format 'NCHW'. It should be the same shape and dtype as img2.
-        - **img2** (Tensor) - The second image batch with format 'NCHW'. It should be the same shape and dtype as img1.
+        - **img1** (Tensor) - The first image batch with format 'NCHW'. It must be the same shape and dtype as img2.
+        - **img2** (Tensor) - The second image batch with format 'NCHW'. It must be the same shape and dtype as img1.
 
     Outputs:
         Tensor, with dtype mindspore.float32. It is a 1-D tensor with shape N, where N is the batch num of img1.
@@ -357,7 +379,7 @@ class PSNR(Cell):
         >>> img1 = Tensor(np.random.random((1,3,16,16)))
         >>> img2 = Tensor(np.random.random((1,3,16,16)))
         >>> psnr = net(img1, img2)
-
+        [7.8297315]
     """
     def __init__(self, max_val=1.0):
         super(PSNR, self).__init__()
@@ -369,12 +391,13 @@ class PSNR(Cell):
         _check_input_4d(F.shape(img1), "img1", self.cls_name)
         _check_input_4d(F.shape(img2), "img2", self.cls_name)
         P.SameTypeShape()(img1, img2)
-        max_val = _convert_img_dtype_to_float32(self.max_val, self.max_val)
-        img1 = _convert_img_dtype_to_float32(img1, self.max_val)
-        img2 = _convert_img_dtype_to_float32(img2, self.max_val)
+        dtype_max_val = _get_dtype_max(F.dtype(img1))
+        max_val = F.scalar_cast(self.max_val, F.dtype(img1))
+        max_val = _convert_img_dtype_to_float32(max_val, dtype_max_val)
+        img1 = _convert_img_dtype_to_float32(img1, dtype_max_val)
+        img2 = _convert_img_dtype_to_float32(img2, dtype_max_val)
 
         mse = P.ReduceMean()(F.square(img1 - img2), (-3, -2, -1))
-        # 10*log_10(max_val^2/MSE)
         psnr = 10 * P.Log()(F.square(max_val) / mse) / F.scalar_log(10.0)
 
         return psnr
@@ -386,15 +409,20 @@ def _raise_dims_rank_error(input_shape, param_name, func_name):
     raise ValueError(f"{func_name} {param_name} should be 3d or 4d, but got shape {input_shape}")
 
 @constexpr
-def _get_bbox(rank, shape, central_fraction):
+def _get_bbox(rank, shape, size_h, size_w):
     """get bbox start and size for slice"""
     if rank == 3:
         c, h, w = shape
     else:
         n, c, h, w = shape
 
+<<<<<<< HEAD
     bbox_h_start = int(np.round((float(h) - float(h) * central_fraction) / 2))
     bbox_w_start = int(np.round((float(w) - float(w) * central_fraction) / 2))
+=======
+    bbox_h_start = int((float(h) - size_h) / 2)
+    bbox_w_start = int((float(w) - size_w) / 2)
+>>>>>>> ma/master
     bbox_h_size = h - bbox_h_start * 2
     bbox_w_size = w - bbox_w_start * 2
 
@@ -429,19 +457,31 @@ class CentralCrop(Cell):
     def __init__(self, central_fraction):
         super(CentralCrop, self).__init__()
         validator.check_value_type("central_fraction", central_fraction, [float], self.cls_name)
+<<<<<<< HEAD
         self.central_fraction = validator.check_number_range('central_fraction', central_fraction,
                                                              0.0, 1.0, Rel.INC_RIGHT, self.cls_name)
+=======
+        self.central_fraction = validator.check_float_range(central_fraction, 0.0, 1.0, Rel.INC_RIGHT,
+                                                            'central_fraction', self.cls_name)
+>>>>>>> ma/master
         self.slice = P.Slice()
 
     def construct(self, image):
         image_shape = F.shape(image)
         rank = len(image_shape)
+        h, w = image_shape[-2], image_shape[-1]
         if not rank in (3, 4):
             return _raise_dims_rank_error(image_shape, "image", self.cls_name)
         if self.central_fraction == 1.0:
             return image
 
+<<<<<<< HEAD
         bbox_begin, bbox_size = _get_bbox(rank, image_shape, self.central_fraction)
+=======
+        size_h = self.central_fraction * h
+        size_w = self.central_fraction * w
+        bbox_begin, bbox_size = _get_bbox(rank, image_shape, size_h, size_w)
+>>>>>>> ma/master
         image = self.slice(image, bbox_begin, bbox_size)
 
         return image

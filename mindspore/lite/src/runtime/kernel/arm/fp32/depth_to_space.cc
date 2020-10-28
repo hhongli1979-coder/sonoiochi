@@ -17,15 +17,15 @@
 #include <vector>
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "src/runtime/kernel/arm/nnacl/arithmetic_common.h"
-#include "src/runtime/kernel/arm/nnacl/depth_to_space.h"
+#include "nnacl/arithmetic_common.h"
+#include "nnacl/depth_to_space.h"
 #include "include/errorcode.h"
 
 using mindspore::lite::KernelRegistrar;
-using mindspore::lite::RET_FORMAT_ERR;
 using mindspore::lite::RET_ERROR;
-using mindspore::lite::RET_PARAM_INVALID;
+using mindspore::lite::RET_FORMAT_ERR;
 using mindspore::lite::RET_OK;
+using mindspore::lite::RET_PARAM_INVALID;
 using mindspore::schema::PrimitiveType_DepthToSpace;
 
 namespace mindspore::kernel {
@@ -35,19 +35,25 @@ int DepthToSpaceCPUKernel::Init() {
   if (ret != RET_OK) {
     return ret;
   }
-  DepthToSpaceParameter *param = reinterpret_cast<DepthToSpaceParameter *>(opParameter);
+  DepthToSpaceParameter *param = reinterpret_cast<DepthToSpaceParameter *>(op_parameter_);
   param->data_type_size_ = sizeof(float);
-  return RET_OK;
+  if (!InferShapeDone()) {
+    return RET_OK;
+  }
+
+  return ReSize();
 }
 
+int DepthToSpaceCPUKernel::ReSize() { return DepthToSpaceBaseCPUKernel::ReSize(); }
+
 int DepthToSpaceCPUKernel::Run() {
-  auto input = inputs_[0];
-  auto output = outputs_[0];
-  const float *input_data = reinterpret_cast<const float *>(input->Data());
-  float *output_data = reinterpret_cast<float *>(output->Data());
+  auto input = in_tensors_[0];
+  auto output = out_tensors_[0];
+  const float *input_data = reinterpret_cast<const float *>(input->MutableData());
+  float *output_data = reinterpret_cast<float *>(output->MutableData());
   auto in_shape = input->shape();
-  DepthToSpaceParameter *param = reinterpret_cast<DepthToSpaceParameter *>(opParameter);
-  if (input->GetFormat() == schema::Format_NHWC) {
+  DepthToSpaceParameter *param = reinterpret_cast<DepthToSpaceParameter *>(op_parameter_);
+  if (input->GetFormat() == schema::Format::Format_NHWC) {
     DepthToSpaceForNHWC(input_data, output_data, in_shape.data(), param);
     return RET_OK;
   } else {
