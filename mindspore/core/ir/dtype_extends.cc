@@ -123,6 +123,10 @@ TypePtr TypeIdToType(TypeId id) {
       return kKeyword;
     case kObjectTypeTensorType:
       return kTensorType;
+    case kObjectTypeUMonad:
+      return kUMonadType;
+    case kObjectTypeIOMonad:
+      return kIOMonadType;
     case kTypeUnknown:
       return kTypeNone;
     default:
