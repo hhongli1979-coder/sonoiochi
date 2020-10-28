@@ -33,9 +33,22 @@ DeepFM consists of two components. The FM component is a factorization machine, 
 The FM and deep component share the same input raw feature vector, which enables DeepFM to learn low- and high-order feature interactions simultaneously from the input raw features.
 
 # [Dataset](#contents)
+Note that you can run the scripts based on the dataset mentioned in original paper or widely used in relevant domain/network architecture. 
+In the following sections, we will introduce how to run the scripts using the related dataset below.
 
 - [1] A dataset used in  Huifeng Guo, Ruiming Tang, Yunming Ye, Zhenguo Li, Xiuqiang He. DeepFM: A Factorization-Machine based Neural Network for CTR Prediction[J]. 2017.
-  
+
+-Dataset used:[criteo](https://s3-eu-west-1.amazonaws.com/kaggle-display-advertising-challenge-dataset/dac.tar.gz)
+ -Dataset size:4.6G
+ -Dataset format:tar.gz files
+-uncompress the files,run the following command:tar -zxvf {}dac.tar.gz
+ -Then you can get two files(train.txt and test.txt)
+  -train.txt:11.1G
+  -test.txt:1.5G
+-the dataset need to be processed used by process_data.py before uses it.
+ -run the following command:python process_data.py --base_path="./dac.tar.gz" --output_path="./h5dataset"
+  -you can get h5 file in the path of "./h5dataset" ,then you need change the value of data_format to 3 in config.py before use the dataset.
+
 
 # [Environment Requirements](#contents)
 
