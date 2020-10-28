@@ -21,6 +21,12 @@
 
 #define MAX_TASK_NUM (2)
 
+#ifdef _WIN32
+#define MS_API __declspec(dllexport)
+#else
+#define MS_API __attribute__((visibility("default")))
+#endif
+
 /// \brief BindMode defined for holding bind cpu strategy argument.
 typedef enum {
   NO_BIND_MODE = 0, /**< no bind */
@@ -54,7 +60,7 @@ int ConfigThreadPool(struct ThreadPool *thread_pool, int thread_num, int mode);
  * @param content
  * @param task_num
  */
-int ParallelLaunch(struct ThreadPool *thread_pool, int (*job)(void *, int), void *content, int task_num);
+int MS_API ParallelLaunch(struct ThreadPool *thread_pool, int (*job)(void *, int), void *content, int task_num);
 
 /**
  * bind each thread to specified cpu core

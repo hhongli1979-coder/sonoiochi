@@ -510,7 +510,7 @@ int AddTask(struct ThreadPool *thread_pool, int func(void *, int), void *content
   return DistributeTask(thread_pool, &task, task_num);
 }
 
-int ParallelLaunch(struct ThreadPool *thread_pool, int (*func)(void *, int), void *content, int task_num) {
+int MS_API ParallelLaunch(struct ThreadPool *thread_pool, int (*func)(void *, int), void *content, int task_num) {
   return AddTask(thread_pool, func, content, task_num);
 }
 
