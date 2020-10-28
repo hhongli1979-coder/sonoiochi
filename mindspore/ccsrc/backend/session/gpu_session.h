@@ -22,6 +22,7 @@
 #include "backend/session/session_basic.h"
 #include "backend/session/kernel_graph.h"
 #include "backend/session/session_factory.h"
+#include "runtime/device/gpu/cuda_driver.h"
 using KernelGraph = mindspore::session::KernelGraph;
 
 namespace mindspore {
@@ -31,7 +32,13 @@ class GPUSession : public SessionBasic {
  public:
   GPUSession() = default;
   ~GPUSession() override = default;
-  void Init(uint32_t device_id) override { InitDevice(kGPUDevice, device_id); }
+  void Init(uint32_t device_id) override {
+    InitDevice(kGPUDevice, device_id);
+    bool ret = device::gpu::CudaDriver::set_current_device(SizeToInt(device_id));
+    if (!ret) {
+      MS_LOG(EXCEPTION) << "Op Error: Failed to set current device id | Error Number: " << ret;
+    }
+  }
 
  protected:
   GraphId CompileGraphImpl(const AnfNodePtrList &lst, const AnfNodePtrList &outputs) override;
