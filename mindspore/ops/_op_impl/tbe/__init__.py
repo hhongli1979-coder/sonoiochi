@@ -145,6 +145,7 @@ from .sqrt_ds import _sqrt_ds_tbe
 from .sparse_apply_ftrl_d import _sparse_apply_ftrl_d
 from .sparse_apply_ftrl_d_ds import _sparse_apply_ftrl_d_ds
 from .sparse_apply_proximal_adagrad import _sparse_apply_proximal_adagrad
+from .sparse_apply_proximal_adagrad_ds import _sparse_apply_proximal_adagrad_ds
 from .apply_proximal_adagrad import _apply_proximal_adagrad
 from .transpose_d import _transpose_d_tbe
 from .truncate_div import _truncate_div_tbe
@@ -295,6 +296,7 @@ from .fused_mul_add_n_l2loss import _fused_mul_add_n_l2loss_tbe
 from .fused_mul_apply_momentum_extern import _fused_mul_apply_momentum_extern_tbe
 from .lamb_next_right import _lamb_next_right_tbe
 from .sparse_gather_v2 import _sparse_gather_v2_tbe
+from .sparse_gather_v2_ds import _sparse_gather_v2_ds_tbe
 from .data_format_dim_map import _data_format_dim_map_tbe
 from .histogram_fixed_width import _histogram_fixed_width_tbe
 from .tensor_scatter_update import _tensor_scatter_update_tbe
