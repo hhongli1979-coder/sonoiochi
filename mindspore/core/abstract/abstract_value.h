@@ -726,11 +726,11 @@ using AbstractMonadPtr = std::shared_ptr<AbstractMonad>;
 
 class AbstractUMonad : public AbstractMonad {
  public:
-  AbstractUMonad() : AbstractMonad(kUMonad, kUMonadType) {}
+  AbstractUMonad(const ValuePtr &value = kUMonad) : AbstractMonad(value, kUMonadType) {}
   ~AbstractUMonad() override = default;
   MS_DECLARE_PARENT(AbstractUMonad, AbstractMonad)
 
-  AbstractBasePtr Clone() const override { return std::make_shared<AbstractUMonad>(); }
+  AbstractBasePtr Clone() const override { return std::make_shared<AbstractUMonad>(GetValueTrack()); }
   AbstractBasePtr Join(const AbstractBasePtr &other) override;
   bool operator==(const AbstractUMonad &other) const;
   bool operator==(const AbstractBase &other) const override;
@@ -739,11 +739,11 @@ using AbstractUMonadPtr = std::shared_ptr<AbstractUMonad>;
 
 class AbstractIOMonad : public AbstractMonad {
  public:
-  AbstractIOMonad() : AbstractMonad(kIOMonad, kIOMonadType) {}
+  AbstractIOMonad(const ValuePtr &value = kIOMonad) : AbstractMonad(value, kIOMonadType) {}
   ~AbstractIOMonad() override = default;
   MS_DECLARE_PARENT(AbstractIOMonad, AbstractMonad)
 
-  AbstractBasePtr Clone() const override { return std::make_shared<AbstractIOMonad>(); }
+  AbstractBasePtr Clone() const override { return std::make_shared<AbstractIOMonad>(GetValueTrack()); }
   AbstractBasePtr Join(const AbstractBasePtr &other) override;
   bool operator==(const AbstractIOMonad &other) const;
   bool operator==(const AbstractBase &other) const override;
