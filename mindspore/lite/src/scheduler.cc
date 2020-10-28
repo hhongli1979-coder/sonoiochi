@@ -258,6 +258,11 @@ kernel::LiteKernel *Scheduler::ScheduleNode(const std::vector<Tensor *> &in_tens
                                             const mindspore::lite::PrimitiveC *primitive, const Model::Node *node) {
   MS_ASSERT(primitive != nullptr);
   TypeId data_type = GetFirstFp32Fp16OrInt8Type(in_tensors);
+  if (data_type == kNumberTypeInt32) {
+    MS_LOG(WARNING) << "22222222222222222";
+    MS_LOG(WARNING) << "data type is: " << data_type << "node name is: " << node->name_;
+    data_type = kNumberTypeFloat32;
+  }
   kernel::KernelKey desc{kCPU, data_type, static_cast<schema::PrimitiveType>(primitive->Type())};
 #if SUPPORT_GPU
   if (context_->IsGpuEnabled()) {
