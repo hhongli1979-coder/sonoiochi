@@ -146,11 +146,14 @@ class PynativeExecutor : public std::enable_shared_from_this<PynativeExecutor> {
 
  private:
   PynativeExecutor();
+  void CheckInputArgsOfTopCell(const py::args &args) const;
+  void InitResourceForBuildBpropGraph(const py::args &args);
   static std::shared_ptr<PynativeExecutor> executor_;
   static std::mutex instance_lock_;
   static ResourcePtr resource_;
   static int graph_id_;
   bool grad_flag_;
+  bool top_need_build_ = false;
   bool first_grad_step_;
   std::unordered_map<std::string, FuncGraphPtr> graph_map_;
   std::unordered_map<std::string, FuncGraphPtr> cell_graph_map_;
