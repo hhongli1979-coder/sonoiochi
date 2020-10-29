@@ -14,49 +14,48 @@
  * limitations under the License.
  */
 #include "pybind11/pybind11.h"
-#include "pybind11/stl.h"
-#include "pybind11/stl_bind.h"
-#include "pybind11/numpy.h"
 
 #include "minddata/dataset/api/python/pybind_register.h"
-#include "minddata/dataset/core/global_context.h"
-#include "minddata/dataset/core/constants.h"
-#include "minddata/dataset/api/python/pybind_conversion.h"
-#include "minddata/dataset/include/iterator.h"
-#include "minddata/dataset/engine/dataset_iterator.h"
+
+#include "minddata/dataset/engine/python_runtime_context.h"
+#include "minddata/dataset/engine/consumers/python_tree_consumer.h"
 
 namespace mindspore {
 namespace dataset {
-
-PYBIND_REGISTER(Iterator, 0, ([](const py::module *m) {
-                  (void)py::class_<api::Iterator, std::shared_ptr<api::Iterator>>(*m, "Iterator")
-                    .def("GetNextAsMap", [](api::Iterator &self) {
-                        TensorMap row;
-                        py::dict output;
-                        {
-                        py::gil_scoped_release gil_release;
-                        self.GetNextRow(&row);
-                        }
-                        // Generate Python dict as return
-                        for (auto el : row) {
-                        output[common::SafeCStr(el.first)] = el.second;
-                        }
-                        return output;
-                    })
-                    .def("GetNextAsList", [](api::Iterator &self) {
-                        TensorMap row;
-                        py::list output;
-                        {
-                        py::gil_scoped_release gil_release;
-                        self.GetNextRow(&row);
-                        }
-                        // Generate Python list as return
-                        for (auto el : row) {
-                        output.append(el.second);
-                        }
-                        return output;
+PYBIND_REGISTER(TreeConsumer, 0, ([](const py::module *m) {
+                  (void)py::class_<TreeConsumer, std::shared_ptr<TreeConsumer>>(*m, "TreeConsumer");
+                }));
+PYBIND_REGISTER(PythonIteratorConsumer, 1, ([](const py::module *m) {
+                  (void)py::class_<PythonIteratorConsumer, TreeConsumer, std::shared_ptr<PythonIteratorConsumer>>(
+                    *m, "PythonIteratorConsumer")
+                    .def(py::init<int32_t>())
+                    .def("Init", [](PythonIteratorConsumer &self,
+                                    std::shared_ptr<api::Dataset> d) { THROW_IF_ERROR(self.Init(d)); })
+                    .def("GetNextAsMap",
+                         [](PythonIteratorConsumer &self) {
+                           py::dict output;
+                           self.GetNextAsDict(&output);
+                           return output;
+                         })
+                    .def("GetNextAsList", [](PythonIteratorConsumer &self) {
+                      py::list output;
+                      self.GetNextAsList(&output);
+                      return output;
                     });
                 }));
+
+PYBIND_REGISTER(
+  PythonRuntimeContext, 2, ([](const py::module *m) {
+    (void)py::class_<PythonRuntimeContext, std::shared_ptr<PythonRuntimeContext>>(*m, "PythonRuntimeContext")
+      .def(py::init<>())
+      .def("Init", [](PythonRuntimeContext &self) { THROW_IF_ERROR(self.Init()); })
+      //                    .def("AssignConsumer",
+      //                         [](PythonRuntimeContext &self, std::unique_ptr<PythonIteratorConsumer> x) {
+      //                           self.AssignConsumer(std::move(x));
+      //                         })
+      .def("AssignConsumer", &PythonRuntimeContext::AssignConsumer)
+      .def("GetConsumer", &PythonRuntimeContext::GetPythonConsumer, py::return_value_policy::reference);
+  }));
 
 }  // namespace dataset
 }  // namespace mindspore

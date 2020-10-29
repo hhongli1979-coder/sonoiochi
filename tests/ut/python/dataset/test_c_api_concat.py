@@ -31,12 +31,12 @@ def test_concat_14():
     data1 = ds.ImageFolderDataset(DATA_DIR, num_samples=3)
     data2 = ds.ImageFolderDataset(DATA_DIR2, num_samples=2)
 
-    # transforms1 = F.Compose([F.Decode(),
-    #                            F.Resize((224, 224)),
-    #                            F.ToTensor()])
-    #
-    # data1 = data1.map(operations=transforms1, input_columns=["image"])
-    # data2 = data2.map(operations=transforms1, input_columns=["image"])
+    transforms1 = F.Compose([F.Decode(),
+                             F.Resize((224, 224)),
+                             F.ToTensor()])
+
+    data1 = data1.map(operations=transforms1, input_columns=["image"])
+    data2 = data2.map(operations=transforms1, input_columns=["image"])
     data3 = data1 + data2
 
     expected, output = [], []

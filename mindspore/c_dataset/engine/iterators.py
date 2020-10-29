@@ -18,17 +18,33 @@
 import mindspore._c_dataengine as cde
 from mindspore import log as logger
 
-class DictIterator():
+
+class Iterator:
     """
-    The Iterator with dict type.
-    """
+The Iterator with dict type.
+"""
+
     def __init__(self, input_dataset):
         if input_dataset.cpp_dataset is not None:
-            self._iterator =  input_dataset.cpp_dataset.CreateIterator()
+            self._runtime_context = cde.PythonRuntimeContext()
+            self._runtime_context.Init()
+            consumer = cde.PythonIteratorConsumer(-1)
+            consumer.Init(input_dataset.cpp_dataset)
+            self._runtime_context.AssignConsumer(consumer)
+            self._iterator = self._runtime_context.GetConsumer()
         self._index = 0
 
     def __iter__(self):
         return self
+
+    def __del__(self):
+        print("DEL")
+
+
+class DictIterator(Iterator):
+    """
+    The Iterator with dict type.
+    """
 
     def __next__(self):
         data = {k: v.as_array() for k, v in self._iterator.GetNextAsMap().items()}
@@ -40,17 +56,10 @@ class DictIterator():
         return data
 
 
-class TupleIterator():
+class TupleIterator(Iterator):
     """
     The Iterator with list type.
     """
-    def __init__(self, input_dataset):
-        if input_dataset.cpp_dataset is not None:
-            self._iterator =  input_dataset.cpp_dataset.CreateIterator()
-        self._index = 0
-
-    def __iter__(self):
-        return self
 
     def __next__(self):
         data = [t.as_array() for t in self._iterator.GetNextAsList()]
