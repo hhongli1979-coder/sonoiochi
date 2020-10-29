@@ -13,14 +13,24 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#ifndef MINDSPORE_LITE_NNACL_BINARY_CROSS_ENTROPY_H_
+#define MINDSPORE_LITE_NNACL_BINARY_CROSS_ENTROPY_H_
 
-#include "backend/kernel_compiler/gpu/math/erf_gpu_kernel.h"
+#include "nnacl/op_base.h"
 
-namespace mindspore {
-namespace kernel {
-MS_REG_GPU_KERNEL_ONE(Erf, KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-                      ErfGpuKernel, float)
-MS_REG_GPU_KERNEL_ONE(Erf, KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
-                      ErfGpuKernel, half)
-}  // namespace kernel
-}  // namespace mindspore
+typedef struct BinaryCrossEntropyParameter {
+  OpParameter op_parameter_;
+  int reduction;
+} BinaryCrossEntropyParameter;
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+void BinaryCrossEntropy(const int input_size, const int reduction, const float *input_x, const float *input_y,
+                        const float *weight, float *loss, float *tmp_loss);
+
+#ifdef __cplusplus
+}
+#endif
+#endif  // MINDSPORE_LITE_NNACL_BINARY_CROSS_ENTROPY_H_

@@ -119,6 +119,11 @@ Status SaveToDisk::ValidateParams() {
     MS_LOG(ERROR) << err;
     RETURN_STATUS_SYNTAX_ERROR(err);
   }
+  if (access(dir.ParentPath().c_str(), R_OK) == -1) {
+    std::string err_msg = "CreateSaver failed, no access to specified dataset path: " + dataset_path_;
+    MS_LOG(ERROR) << err_msg;
+    RETURN_STATUS_SYNTAX_ERROR(err_msg);
+  }
   if (num_files_ <= 0 || num_files_ > 1000) {
     std::string err = "CreateSaver failed, num_files must between 1 and 1000, but got " + std::to_string(num_files_);
     MS_LOG(ERROR) << err;
@@ -444,10 +449,18 @@ Status TreeGetters::GetBatchSize(int64_t *batch_size) {
   CHECK_FAIL_RETURN_UNEXPECTED(*batch_size != -1, "Error in finding the batch size.");
   return Status::OK();
 }
+
 Status TreeGetters::GetRepeatCount(int64_t *repeat_count) {
   std::shared_ptr<DatasetOp> root = std::shared_ptr<DatasetOp>(tree_adapter_->GetRoot());
   CHECK_FAIL_RETURN_UNEXPECTED(root != nullptr, "Root is a nullptr.");
   *repeat_count = root->GetTreeRepeatCount();
+  return Status::OK();
+}
+
+Status TreeGetters::GetNumClasses(int64_t *num_classes) {
+  std::shared_ptr<DatasetOp> root = std::shared_ptr<DatasetOp>(tree_adapter_->GetRoot());
+  CHECK_FAIL_RETURN_UNEXPECTED(root != nullptr, "Root is a nullptr.");
+  RETURN_IF_NOT_OK(root->GetNumClasses(num_classes));
   return Status::OK();
 }
 }  // namespace mindspore::dataset

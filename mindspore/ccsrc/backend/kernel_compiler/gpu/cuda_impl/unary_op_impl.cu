@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -40,6 +40,27 @@ template <>
 __global__ void LogarithmKernel(const half *input, half *output, const size_t count) {
   for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < (count); i += blockDim.x * gridDim.x) {
     output[i] = hlog(input[i]);
+  }
+  return;
+}
+template <typename T>
+__global__ void Log1pKernel(const T *input, T *output, const size_t count) {
+  for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < (count); i += blockDim.x * gridDim.x) {
+    output[i] = static_cast<T>(log1p(static_cast<double>(input[i])));
+  }
+  return;
+}
+template <typename T>
+__global__ void ErfKernel(const T *input, T *output, const size_t count) {
+  for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < (count); i += blockDim.x * gridDim.x) {
+    output[i] = static_cast<T>(erf(static_cast<float>(input[i])));
+  }
+  return;
+}
+template <typename T>
+__global__ void ErfcKernel(const T *input, T *output, const size_t count) {
+  for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < (count); i += blockDim.x * gridDim.x) {
+    output[i] = static_cast<T>(erfc(static_cast<float>(input[i])));
   }
   return;
 }
@@ -111,7 +132,9 @@ __global__ void SinKernel(const half *input, half *output, const size_t count) {
 template <typename T>
 __global__ void AsinKernel(const T *input, T *output, const size_t count) {
   for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < (count); i += blockDim.x * gridDim.x) {
-    output[i] = asinf(input[i]);
+    float inputf = static_cast<float>(input[i]);
+    T res = static_cast<T>(asinf(inputf));
+    output[i] = res;
   }
   return;
 }
@@ -132,7 +155,9 @@ __global__ void CosKernel(const half *input, half *output, const size_t count) {
 template <typename T>
 __global__ void ACosKernel(const T *input, T *output, const size_t count) {
   for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < (count); i += blockDim.x * gridDim.x) {
-    output[i] = acosf(input[i]);
+    float inputf = static_cast<float>(input[i]);
+    T res = static_cast<T>(acosf(inputf));
+    output[i] = res;
   }
   return;
 }
@@ -186,6 +211,21 @@ void Logarithm(const T *input, T *output, const size_t count, cudaStream_t cuda_
 template <typename T>
 void Negative(const T *input, T *output, const size_t count, cudaStream_t cuda_stream) {
   NegativeKernel<<<GET_BLOCKS(count), GET_THREADS, 0, cuda_stream>>>(input, output, count);
+  return;
+}
+template <typename T>
+void Log1p(const T *input, T *output, const size_t count, cudaStream_t cuda_stream) {
+  Log1pKernel<<<GET_BLOCKS(count), GET_THREADS, 0, cuda_stream>>>(input, output, count);
+  return;
+}
+template <typename T>
+void Erf(const T *input, T *output, const size_t count, cudaStream_t cuda_stream) {
+  ErfKernel<<<GET_BLOCKS(count), GET_THREADS, 0, cuda_stream>>>(input, output, count);
+  return;
+}
+template <typename T>
+void Erfc(const T *input, T *output, const size_t count, cudaStream_t cuda_stream) {
+  ErfcKernel<<<GET_BLOCKS(count), GET_THREADS, 0, cuda_stream>>>(input, output, count);
   return;
 }
 template <typename T>
@@ -252,6 +292,9 @@ void Floor(const T *input, T *output, const size_t count, cudaStream_t cuda_stre
 template void Exponential<float>(const float *input, float *output, const size_t count, cudaStream_t cuda_stream);
 template void Logarithm<float>(const float *input, float *output, const size_t count, cudaStream_t cuda_stream);
 template void Negative<float>(const float *input, float *output, const size_t count, cudaStream_t cuda_stream);
+template void Log1p<float>(const float *input, float *output, const size_t count, cudaStream_t cuda_stream);
+template void Erf<float>(const float *input, float *output, const size_t count, cudaStream_t cuda_stream);
+template void Erfc<float>(const float *input, float *output, const size_t count, cudaStream_t cuda_stream);
 template void Reciprocal<float>(const float *input, float *output, const size_t count, cudaStream_t cuda_stream);
 template void Square<float>(const float *input, float *output, const size_t count, cudaStream_t cuda_stream);
 template void Sqrt<float>(const float *input, float *output, const size_t count, cudaStream_t cuda_stream);
@@ -266,6 +309,9 @@ template void Floor<float>(const float *input, float *output, const size_t count
 template void Exponential<half>(const half *input, half *output, const size_t count, cudaStream_t cuda_stream);
 template void Logarithm<half>(const half *input, half *output, const size_t count, cudaStream_t cuda_stream);
 template void Negative<half>(const half *input, half *output, const size_t count, cudaStream_t cuda_stream);
+template void Log1p<half>(const half *input, half *output, const size_t count, cudaStream_t cuda_stream);
+template void Erf<half>(const half *input, half *output, const size_t count, cudaStream_t cuda_stream);
+template void Erfc<half>(const half *input, half *output, const size_t count, cudaStream_t cuda_stream);
 template void Reciprocal<half>(const half *input, half *output, const size_t count, cudaStream_t cuda_stream);
 template void Square<half>(const half *input, half *output, const size_t count, cudaStream_t cuda_stream);
 template void Sqrt<half>(const half *input, half *output, const size_t count, cudaStream_t cuda_stream);

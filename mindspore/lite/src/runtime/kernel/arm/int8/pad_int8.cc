@@ -44,6 +44,10 @@ void PadInt8CPUKernel::FreeQuantParam() {
     free(pad_param_->pad_quant_arg_.out_quanr_args_);
     pad_param_->pad_quant_arg_.out_quanr_args_ = nullptr;
   }
+  if (pad_param_->pad_quant_arg_.constant_value_ != nullptr) {
+    free(pad_param_->pad_quant_arg_.constant_value_);
+    pad_param_->pad_quant_arg_.constant_value_ = nullptr;
+  }
 }
 
 int PadInt8CPUKernel::SetQuantParam() {
@@ -200,7 +204,7 @@ int MirrorPadImplInt8(void *cdata, int task_id) {
   return RET_OK;
 }
 
-int PadInt8CPUKernel::CheckPaddings(int *paddings, int length, int *input_shape, int mode) {
+int PadInt8CPUKernel::CheckPaddings(const int *paddings, int length, int *input_shape, int mode) {
   if (paddings == nullptr || input_shape == nullptr) {
     return RET_NULL_PTR;
   }

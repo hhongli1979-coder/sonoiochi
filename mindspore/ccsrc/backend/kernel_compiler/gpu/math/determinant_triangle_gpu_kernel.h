@@ -14,23 +14,23 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_ERF_GPU_KERNEL_H_
-#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_ERF_GPU_KERNEL_H_
+#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_DETRMINANT_TRIANGLE_GPU_KERNEL_H_
+#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_DETRMINANT_TRIANGLE_GPU_KERNEL_H_
 
 #include <cuda_runtime_api.h>
 #include <vector>
 #include <string>
 #include "backend/kernel_compiler/gpu/gpu_kernel.h"
 #include "backend/kernel_compiler/gpu/gpu_kernel_factory.h"
-#include "backend/kernel_compiler/gpu/cuda_impl/erf_impl.cuh"
+#include "backend/kernel_compiler/gpu/cuda_impl/determinant_triangle_impl.cuh"
 
 namespace mindspore {
 namespace kernel {
 template <typename T>
-class ErfGpuKernel : public GpuKernel {
+class DetTriangleGpuKernel : public GpuKernel {
  public:
-  ErfGpuKernel() : input_size_(sizeof(T)), output_size_(sizeof(T)) {}
-  ~ErfGpuKernel() override = default;
+  DetTriangleGpuKernel() : input_size_(sizeof(T)), output_size_(sizeof(T)) {}
+  ~DetTriangleGpuKernel() override = default;
 
   const std::vector<size_t> &GetInputSizeList() const override { return input_size_list_; }
   const std::vector<size_t> &GetOutputSizeList() const override { return output_size_list_; }
@@ -42,33 +42,51 @@ class ErfGpuKernel : public GpuKernel {
     T *input_addr = GetDeviceAddress<T>(inputs, 0);
     T *output_addr = GetDeviceAddress<T>(outputs, 0);
 
-    Erf(input_addr, output_addr, outputs[0]->size / sizeof(T), reinterpret_cast<cudaStream_t>(stream_ptr));
+    if (!CheckTriangle(input_addr, fill_mode_, matrix_n_, outputs[0]->size / sizeof(T),
+                       reinterpret_cast<cudaStream_t>(stream_ptr))) {
+      if (fill_mode_ == 0) {
+        MS_LOG(ERROR) << "The elements in the upper half of the maxtices should be all 0.";
+      } else if (fill_mode_ == 1) {
+        MS_LOG(ERROR) << "The elements in the lower half of the maxtices should be all 0.";
+      } else {
+        MS_LOG(ERROR) << "The input matrix should be either upper filled or lower filled.";
+      }
+      return false;
+    }
+    DetTriangle(input_addr, output_addr, matrix_n_, outputs[0]->size / sizeof(T),
+                reinterpret_cast<cudaStream_t>(stream_ptr));
     return true;
   }
 
   bool Init(const CNodePtr &kernel_node) override {
     size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
     if (input_num != 1) {
-      MS_LOG(ERROR) << "Input number is " << input_num << ", but erf needs 3 inputs.";
+      MS_LOG(ERROR) << "Input number is " << input_num << ", but DetTriangle needs 1 inputs.";
       return false;
     }
     size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
     if (output_num != 1) {
-      MS_LOG(ERROR) << "Output number is " << output_num << ", but erf needs 1 output.";
+      MS_LOG(ERROR) << "Output number is " << output_num << ", but DetTriangle needs 1 output.";
       return false;
     }
     auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
     for (size_t i = 0; i < input_shape.size(); i++) {
       input_size_ *= input_shape[i];
     }
+    matrix_n_ = input_shape[input_shape.size() - 1];
     auto output_shape = AnfAlgo::GetOutputInferShape(kernel_node, 0);
     for (size_t i = 0; i < output_shape.size(); i++) {
       output_size_ *= output_shape[i];
     }
-    if (input_size_ != output_size_) {
-      MS_LOG(ERROR) << "Input size and output should be equal for Erf.";
+    if (output_size_ != input_size_ / matrix_n_ / matrix_n_) {
+      MS_LOG(ERROR) << "The output shape is wrong.";
       return false;
     }
+    if (input_shape[input_shape.size() - 2] != input_shape[input_shape.size() - 1]) {
+      MS_LOG(ERROR) << "The maxtices should be in shape of square.";
+      return false;
+    }
+    fill_mode_ = GetValue<int>(AnfAlgo::GetCNodePrimitive(kernel_node)->GetAttr("fill_mode"));
     InitSizeLists();
     return true;
   }
@@ -82,6 +100,8 @@ class ErfGpuKernel : public GpuKernel {
  private:
   size_t input_size_;
   size_t output_size_;
+  size_t matrix_n_;
+  int fill_mode_;
   std::vector<size_t> input_size_list_;
   std::vector<size_t> output_size_list_;
   std::vector<size_t> workspace_size_list_;
@@ -89,4 +109,4 @@ class ErfGpuKernel : public GpuKernel {
 }  // namespace kernel
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_ERF_GPU_KERNEL_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_DETRMINANT_TRIANGLE_GPU_KERNEL_H_

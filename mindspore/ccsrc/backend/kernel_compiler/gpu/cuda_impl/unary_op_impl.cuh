@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -22,6 +22,12 @@ template <typename T>
 void Exponential(const T *input, T *output, const size_t count, cudaStream_t cuda_stream);
 template <typename T>
 void Logarithm(const T *input, T *output, const size_t count, cudaStream_t cuda_stream);
+template <typename T>
+void Log1p(const T *input, T *output, const size_t count, cudaStream_t cuda_stream);
+template <typename T>
+void Erf(const T *input, T *output, const size_t count, cudaStream_t cuda_stream);
+template <typename T>
+void Erfc(const T *input, T *output, const size_t count, cudaStream_t cuda_stream);
 template <typename T>
 void Negative(const T *input, T *output, const size_t count, cudaStream_t cuda_stream);
 template <typename T>

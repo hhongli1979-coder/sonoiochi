@@ -31,7 +31,7 @@ class GPUSession : public SessionBasic {
  public:
   GPUSession() = default;
   ~GPUSession() override = default;
-  void Init(uint32_t device_id) override { InitDevice(kGPUDevice, device_id); }
+  void Init(uint32_t device_id) override;
 
  protected:
   GraphId CompileGraphImpl(const AnfNodePtrList &lst, const AnfNodePtrList &outputs) override;
@@ -49,6 +49,8 @@ class GPUSession : public SessionBasic {
   void Optimize(const std::shared_ptr<KernelGraph> &kernel_graph);
 
   void HardwareOptimize(const std::shared_ptr<KernelGraph> &kernel_graph);
+
+  void RunOpHardwareOptimize(const std::shared_ptr<KernelGraph> &kernel_graph);
 
   void GraphKernelOptimize(const std::shared_ptr<KernelGraph> &kernel_graph);
 

@@ -159,6 +159,16 @@ int ConvolutionCPUKernel::Run() {
   return RET_OK;
 }
 
+ConvParameter *CreateNewConvParameter(ConvParameter *parameter) {
+  auto conv_parameter = reinterpret_cast<ConvParameter *>(malloc(sizeof(ConvParameter)));
+  if (conv_parameter == nullptr) {
+    MS_LOG(ERROR) << "Malloc new conv parameter failed.";
+    return nullptr;
+  }
+  memcpy(conv_parameter, parameter, sizeof(ConvParameter));
+  return conv_parameter;
+}
+
 kernel::LiteKernel *CpuConvFp32KernelSelect(const std::vector<lite::Tensor *> &inputs,
                                             const std::vector<lite::Tensor *> &outputs, OpParameter *op_parameter,
                                             const InnerContext *ctx, const mindspore::lite::PrimitiveC *primitive,
@@ -188,7 +198,12 @@ kernel::LiteKernel *CpuGroupConvFp32KernelCreator(const std::vector<lite::Tensor
   auto conv_param = reinterpret_cast<ConvParameter *>(op_parameter);
   int out_channel = inputs.at(kWeightIndex)->Batch();
   int new_in_channel = inputs.at(kWeightIndex)->Channel();
-  int new_out_channel = out_channel / group;
+  int new_out_channel = 0;
+  if (group == 0) {
+    MS_LOG(ERROR) << "Divisor 'group' cannot be 0.";
+  } else {
+    new_out_channel = out_channel / group;
+  }
   int kernel_h = conv_param->kernel_h_;
   int kernel_w = conv_param->kernel_w_;
   int input_num = inputs.size();
@@ -215,6 +230,11 @@ kernel::LiteKernel *CpuGroupConvFp32KernelCreator(const std::vector<lite::Tensor
   for (int i = 0; i < group; ++i) {
     std::vector<lite::Tensor *> new_inputs;
     std::vector<lite::Tensor *> new_outputs;
+    auto new_conv_parameter = CreateNewConvParameter(conv_param);
+    if (new_conv_parameter == nullptr) {
+      MS_LOG(ERROR) << "Get new conv parameter failed.";
+      return nullptr;
+    }
     // get new input for each group
     auto in_tensor =
       new (std::nothrow) lite::Tensor(inputs.front()->data_type(), in_shape, Format_NHWC, lite::Tensor::Category::VAR);
@@ -253,10 +273,10 @@ kernel::LiteKernel *CpuGroupConvFp32KernelCreator(const std::vector<lite::Tensor
       new_outputs.emplace_back(tmp_out_tensor);
     }
 
-    group_convs.emplace_back(
-      CpuConvFp32KernelSelect(new_inputs, new_outputs, op_parameter, ctx, primitive, use_winograd, out_unit));
+    group_convs.emplace_back(CpuConvFp32KernelSelect(new_inputs, new_outputs,
+                                                     reinterpret_cast<OpParameter *>(new_conv_parameter), ctx,
+                                                     primitive, use_winograd, out_unit));
   }
-  // sub kernels and group conv kernel share the same op_parameter struct
   return new (std::nothrow)
     GroupConvolutionCPUKernel(op_parameter, inputs, outputs, ctx, primitive, group_convs, group);
 }

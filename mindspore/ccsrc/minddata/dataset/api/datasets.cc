@@ -67,6 +67,7 @@
 
 #ifndef ENABLE_ANDROID
 #include "minddata/dataset/engine/ir/datasetops/bucket_batch_by_length_node.h"
+#include "minddata/dataset/engine/ir/datasetops/build_sentence_piece_vocab_node.h"
 #include "minddata/dataset/engine/ir/datasetops/build_vocab_node.h"
 #endif
 
@@ -257,30 +258,77 @@ int64_t Dataset::GetDatasetSize() {
 
 std::vector<DataType> Dataset::GetOutputTypes() {
   std::vector<DataType> types;
-  Status s;
+  Status rc;
+  std::unique_ptr<RuntimeContext> runtime_context = std::make_unique<RuntimeContext>();
+  rc = runtime_context->Init();
+  if (rc.IsError()) {
+    MS_LOG(ERROR) << "GetOutputTypes: Initializing RuntimeContext failed.";
+    types.clear();
+    return types;
+  }
   if (!tree_getters_->isInitialized()) {
-    s = tree_getters_->Init(shared_from_this());
-    if (s.IsError()) {
-      MS_LOG(ERROR) << "GetDatasetSize: Initializing RuntimeContext failed.";
+    rc = tree_getters_->Init(shared_from_this());
+    if (rc.IsError()) {
+      MS_LOG(ERROR) << "GetOutputTypes: Initializing TreeGetters failed.";
+      types.clear();
       return types;
     }
   }
-  tree_getters_->GetOutputTypes(&types);
+  rc = tree_getters_->GetOutputTypes(&types);
+  if (rc.IsError()) {
+    MS_LOG(ERROR) << "GetOutputTypes: Get Output Types failed.";
+    types.clear();
+    return types;
+  }
   return types;
 }
 
 std::vector<TensorShape> Dataset::GetOutputShapes() {
   std::vector<TensorShape> shapes;
-  Status s;
+  Status rc;
+  std::unique_ptr<RuntimeContext> runtime_context = std::make_unique<RuntimeContext>();
+  rc = runtime_context->Init();
+  if (rc.IsError()) {
+    MS_LOG(ERROR) << "GetOutputShapes: Initializing RuntimeContext failed.";
+    shapes.clear();
+    return shapes;
+  }
   if (!tree_getters_->isInitialized()) {
-    s = tree_getters_->Init(shared_from_this());
-    if (s.IsError()) {
-      MS_LOG(ERROR) << "GetDatasetSize: Initializing RuntimeContext failed.";
+    rc = tree_getters_->Init(shared_from_this());
+    if (rc.IsError()) {
+      MS_LOG(ERROR) << "GetOutputShapes: Initializing TreeGetters failed.";
+      shapes.clear();
       return shapes;
     }
   }
-  tree_getters_->GetOutputShapes(&shapes);
+  rc = tree_getters_->GetOutputShapes(&shapes);
+  if (rc.IsError()) {
+    MS_LOG(ERROR) << "GetOutputShapes: Get Output Shapes failed.";
+    shapes.clear();
+    return shapes;
+  }
   return shapes;
+}
+
+int64_t Dataset::GetNumClasses() {
+  int64_t num_classes;
+  auto ds = shared_from_this();
+  Status rc;
+  std::unique_ptr<RuntimeContext> runtime_context = std::make_unique<RuntimeContext>();
+  rc = runtime_context->Init();
+  if (rc.IsError()) {
+    MS_LOG(ERROR) << "GetNumClasses: Initializing RuntimeContext failed.";
+    return -1;
+  }
+  if (!tree_getters_->isInitialized()) {
+    rc = tree_getters_->Init(ds);
+    if (rc.IsError()) {
+      MS_LOG(ERROR) << "GetNumClasses: Initializing TreeGetters failed.";
+      return -1;
+    }
+  }
+  rc = tree_getters_->GetNumClasses(&num_classes);
+  return rc.IsError() ? -1 : num_classes;
 }
 
 // Constructor to initialize the cache
@@ -506,6 +554,35 @@ std::shared_ptr<BucketBatchByLengthNode> Dataset::BucketBatchByLength(
   return ds;
 }
 
+// Function to create a SentencePieceVocab from dataset
+std::shared_ptr<SentencePieceVocab> Dataset::BuildSentencePieceVocab(
+  const std::vector<std::string> &col_names, uint32_t vocab_size, float character_coverage,
+  SentencePieceModel model_type, const std::unordered_map<std::string, std::string> &params) {
+  auto vocab = std::make_shared<SentencePieceVocab>();
+  auto ds = std::make_shared<BuildSentenceVocabNode>(shared_from_this(), vocab, col_names, vocab_size,
+                                                     character_coverage, model_type, params);
+
+  // Validate input params
+  if (!ds->ValidateParams()) {
+    return nullptr;
+  }
+
+  // Run tree here to start building vocab
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  if (iter == nullptr) {
+    MS_LOG(ERROR) << "Fail to run iterator in BuildSentencePieceVocab.";
+    return nullptr;
+  }
+
+  // Finish building vocab by triggering GetNextRow
+  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  if (!iter->GetNextRow(&row)) {
+    return nullptr;
+  }
+
+  return vocab;
+}
+
 // Function to create a Vocab from dataset
 std::shared_ptr<Vocab> Dataset::BuildVocab(const std::vector<std::string> &columns,
                                            const std::pair<int64_t, int64_t> &freq_range, int64_t top_k,
@@ -656,6 +733,7 @@ Status Dataset::AddCacheOp(std::vector<std::shared_ptr<DatasetOp>> *node_ops) {
   }
   return Status::OK();
 }
+
 int64_t Dataset::GetBatchSize() {
   int64_t batch_size;
   auto ds = shared_from_this();
@@ -666,14 +744,17 @@ int64_t Dataset::GetBatchSize() {
     MS_LOG(ERROR) << "GetBatchSize: Initializing RuntimeContext failed.";
     return -1;
   }
-  rc = tree_getters_->Init(ds);
-  if (rc.IsError()) {
-    MS_LOG(ERROR) << "GetBatchSize: Initializing TreeGetters failed.";
-    return -1;
+  if (!tree_getters_->isInitialized()) {
+    rc = tree_getters_->Init(ds);
+    if (rc.IsError()) {
+      MS_LOG(ERROR) << "GetBatchSize: Initializing TreeGetters failed.";
+      return -1;
+    }
   }
   rc = tree_getters_->GetBatchSize(&batch_size);
   return rc.IsError() ? -1 : batch_size;
 }
+
 int64_t Dataset::GetRepeatCount() {
   int64_t repeat_count;
   auto ds = shared_from_this();
@@ -684,10 +765,12 @@ int64_t Dataset::GetRepeatCount() {
     MS_LOG(ERROR) << "GetRepeatCount: Initializing RuntimeContext failed.";
     return -1;
   }
-  rc = tree_getters_->Init(ds);
-  if (rc.IsError()) {
-    MS_LOG(ERROR) << "GetRepeatCount: Initializing TreeGetters failed.";
-    return -1;
+  if (!tree_getters_->isInitialized()) {
+    rc = tree_getters_->Init(ds);
+    if (rc.IsError()) {
+      MS_LOG(ERROR) << "GetRepeatCount: Initializing TreeGetters failed.";
+      return -1;
+    }
   }
   rc = tree_getters_->GetRepeatCount(&repeat_count);
   return rc.IsError() ? 0 : repeat_count;

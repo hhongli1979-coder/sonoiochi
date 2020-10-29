@@ -14,13 +14,13 @@
  * limitations under the License.
  */
 
-#include "backend/kernel_compiler/gpu/math/erfc_gpu_kernel.h"
+#include "backend/kernel_compiler/gpu/math/determinant_triangle_gpu_kernel.h"
 
 namespace mindspore {
 namespace kernel {
-MS_REG_GPU_KERNEL_ONE(Erfc, KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-                      ErfcGpuKernel, float)
-MS_REG_GPU_KERNEL_ONE(Erfc, KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
-                      ErfcGpuKernel, half)
+MS_REG_GPU_KERNEL_ONE(DetTriangle, KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
+                      DetTriangleGpuKernel, float)
+MS_REG_GPU_KERNEL_ONE(DetTriangle, KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
+                      DetTriangleGpuKernel, half)
 }  // namespace kernel
 }  // namespace mindspore

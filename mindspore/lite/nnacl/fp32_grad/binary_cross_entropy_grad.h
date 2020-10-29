@@ -13,13 +13,24 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#ifndef MINDSPORE_LITE_NNACL_BINARY_CROSS_ENTROPY_GRAD_H_
+#define MINDSPORE_LITE_NNACL_BINARY_CROSS_ENTROPY_GRAD_H_
 
-#ifndef MINDSPORE_CCSRC_KERNEL_GPU_CUDA_IMPL_ERFIMPL_H_
-#define MINDSPORE_CCSRC_KERNEL_GPU_CUDA_IMPL_ERFIMPL_H_
+#include "nnacl/op_base.h"
 
-#include <curand_kernel.h>
-#include "runtime/device/gpu/cuda_common.h"
+typedef struct BinaryCrossEntropyGradParameter {
+  OpParameter op_parameter_;
+  int reduction;
+} BinaryCrossEntropyGradParameter;
 
-template <typename T>
-void Erf(T *input, T *output, size_t count, cudaStream_t cuda_stream);
-#endif  // MINDSPORE_CCSRC_KERNEL_GPU_CUDA_IMPL_ERFIMPL_H_
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+int BinaryCrossEntropyGrad(const int input_size, const int reduction, const float *input_x, const float *input_y,
+                           const float *weight, const float *dloss, float *dx);
+
+#ifdef __cplusplus
+}
+#endif
+#endif  // MINDSPORE_LITE_NNACL_BINARY_CROSS_ENTROPY_GRAD_H_
