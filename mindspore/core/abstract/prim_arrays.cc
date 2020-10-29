@@ -641,5 +641,116 @@ AbstractBasePtr InferImplReshape(const AnalysisEnginePtr &, const PrimitivePtr &
     std::make_shared<AbstractTensor>(x->element(), std::make_shared<Shape>(shape, min_shape, max_shape));
   return ret;
 }
+
+AbstractBasePtr InferImplSqueeze(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                 const AbstractBasePtrList &args_spec_list) {
+  const std::string &op_name = primitive->name();
+  CheckArgsSize(op_name, args_spec_list, 1);
+  AbstractTensorPtr input = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
+
+  auto in_shape = input->shape()->shape();
+  auto axis_ptr = primitive->GetAttr("axis");
+  std::vector<int> axis = GetValue<std::vector<int>>(axis_ptr);
+  auto len = in_shape.size();
+  ShapeVector infer_shape;
+
+  if (axis.empty()) {
+    std::copy_if(in_shape.begin(), in_shape.end(), std::back_inserter(infer_shape),
+                 [](int64_t value) { return value != 1; });
+  } else {
+    for (auto &item : axis) {
+      auto idx = item >= 0 ? item : len + item;
+      if (in_shape[idx] != 1) {
+        MS_EXCEPTION(ValueError) << "Cannot select an axis to squeeze out which has size not equal to one.";
+      }
+    }
+    for (size_t i = 0; i < len; i++) {
+      auto it = std::find(axis.begin(), axis.end(), i);
+      auto it2 = std::find(axis.begin(), axis.end(), i - len);
+      if (!(it != axis.end() || it2 != axis.end())) {
+        infer_shape.push_back(in_shape[i]);
+      }
+    }
+  }
+
+  AbstractBasePtr ret = input->Broaden();
+  ret->set_shape(std::make_shared<Shape>(infer_shape));
+  return ret;
+}
+
+AbstractBasePtr InferImplFill(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                              const AbstractBasePtrList &args_spec_list) {
+  const std::string &op_name = primitive->name();
+  CheckArgsSize(op_name, args_spec_list, 3);
+  AbstractTypePtr type = CheckArg<AbstractType>(op_name, args_spec_list, 0);
+  AbstractTuplePtr x_shape = CheckArg<AbstractTuple>(op_name, args_spec_list, 1);
+
+  auto x_shape_data = x_shape->elements();
+  ShapeVector out_shape;
+  for (std::size_t i = 0; i < x_shape->size(); ++i) {
+    auto value_track = x_shape_data[i]->BuildValue();
+    auto shp_value = GetValue<int64_t>(value_track);
+    out_shape.emplace_back(shp_value);
+  }
+
+  ValuePtr value_type = type->GetValueTrack();
+  MS_EXCEPTION_IF_NULL(value_type);
+  TypePtr x_type = value_type->cast<TypePtr>();
+
+  return std::make_shared<AbstractTensor>(x_type, out_shape);
+}
+
+AbstractBasePtr InferImplConcat(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                const AbstractBasePtrList &args_spec_list) {
+  const std::string &op_name = primitive->name();
+  CheckArgsSize(op_name, args_spec_list, 1);
+  auto x = CheckArg<AbstractTuple>(op_name, args_spec_list, 0);
+  if (x->elements().empty()) {
+    MS_LOG(EXCEPTION) << "Arg elements is empty.";
+  }
+
+  size_t tuple_len = x->elements().size();
+  AbstractTensorPtr tensor_base = CheckArg<AbstractTensor>(op_name, x->elements(), 0);
+  int64_t rank_base = SizeToLong(tensor_base->shape()->shape().size());
+  ValuePtr axis = primitive->GetAttr("axis");
+  int64_t axis_value = CheckAxis(op_name, axis, -(rank_base + 1), rank_base);
+  axis_value = GetPositiveAxis(axis_value, LongToSize(rank_base + 1));
+
+  primitive->set_attr("inputNums", MakeValue(SizeToLong(tuple_len)));
+  primitive->set_attr("T", tensor_base->element()->BuildType());
+
+  int64_t all_shape = 0;
+  int64_t all_shape_min = 0;
+  int64_t all_shape_max = 0;
+  for (size_t i = 0; i < tuple_len; ++i) {
+    AbstractTensorPtr tensor = CheckArg<AbstractTensor>(op_name, x->elements(), i);
+    auto shape_value = tensor->shape()->shape()[axis_value];
+    if (shape_value == Shape::SHP_ANY) {
+      all_shape = Shape::SHP_ANY;
+      all_shape_min += tensor->shape()->min_shape()[axis_value];
+      all_shape_max += tensor->shape()->max_shape()[axis_value];
+    } else {
+      if (all_shape != Shape::SHP_ANY) {
+        all_shape += shape_value;
+      }
+
+      all_shape_min += shape_value;
+      all_shape_max += shape_value;
+    }
+  }
+
+  auto shape = tensor_base->shape()->shape();
+  shape[axis_value] = all_shape;
+  if (all_shape != Shape::SHP_ANY) {
+    return std::make_shared<AbstractTensor>(tensor_base->element(), std::make_shared<Shape>(shape));
+  }
+
+  ShapeVector min_shape = shape;
+  ShapeVector max_shape = shape;
+  min_shape[axis_value] = all_shape_min;
+  max_shape[axis_value] = all_shape_max;
+  return std::make_shared<AbstractTensor>(tensor_base->element(), std::make_shared<Shape>(shape, min_shape, max_shape));
+}
+
 }  // namespace abstract
 }  // namespace mindspore

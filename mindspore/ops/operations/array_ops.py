@@ -584,7 +584,7 @@ class DynamicShape(Primitive):
         self.add_prim_attr("dynamic_shape_depends", [0])
 
 
-class Squeeze(PrimitiveWithInfer):
+class Squeeze(PrimitiveWithCheck):
     """
     Returns a tensor with the same type but dimensions of 1 are removed based on `axis`.
 
@@ -630,21 +630,18 @@ class Squeeze(PrimitiveWithInfer):
             self.axis = (axis,)
             self.add_prim_attr("axis", (axis,))
 
-    def infer_shape(self, x_shape):
-        axis = self.axis
+    def check_shape(self, x_shape):
+        if not self.axis:
+            return
+
         x_shape = list(x_shape)
         ndim = len(x_shape)
-        if not axis:
-            ret = [d for d in x_shape if d != 1]
-        else:
-            for a in axis:
-                validator.check_int_range(a, -ndim, ndim - 1, Rel.INC_BOTH, 'axis or its elements', self.name)
-                if x_shape[a] != 1:
-                    raise ValueError('Cannot select an axis to squeeze out which has size not equal to one.')
-            ret = [x_shape[i] for i in range(ndim) if not (i in axis or (i - ndim) in axis)]
-        return ret
+        for a in self.axis:
+            validator.check_int_range(a, -ndim, ndim - 1, Rel.INC_BOTH, 'axis or its elements', self.name)
+            if x_shape[a] != 1:
+                raise ValueError('Cannot select an axis to squeeze out which has size not equal to one.')
 
-    def infer_dtype(self, x_dtype):
+    def check_dtype(self, x_dtype):
         validator.check_subclass("x", x_dtype, mstype.tensor, self.name)
         return x_dtype
 
@@ -1072,7 +1069,7 @@ class Size(PrimitiveWithInfer):
         return out
 
 
-class Fill(PrimitiveWithInfer):
+class Fill(PrimitiveWithCheck):
     """
     Creates a tensor filled with a scalar value.
 
@@ -1101,23 +1098,23 @@ class Fill(PrimitiveWithInfer):
     def __init__(self):
         """Initialize Fill"""
 
-    def __infer__(self, dtype, dims, x):
+    def __check__(self, dtype, dims, x):
         validator.check_value_type("shape", dims['value'], [tuple], self.name)
         validator.check_value_type("value", x['value'], [numbers.Number, bool], self.name)
         for i, item in enumerate(dims['value']):
-            validator.check_positive_int(item, f'dims[{i}]', self.name)
+            if item != -1:
+                validator.check_positive_int(item, f'dims[{i}]', self.name)
         valid_dtypes = [mstype.bool_, mstype.int8, mstype.int16, mstype.int32, mstype.int64,
                         mstype.uint8, mstype.uint32, mstype.uint64,
                         mstype.float16, mstype.float32, mstype.float64]
         validator.check_types_same_and_valid({"value": dtype['value']}, valid_dtypes, self.name)
-        x_nptype = mstype.dtype_to_nptype(dtype['value'])
-        ret = np.full(dims['value'], x['value'], x_nptype)
-        out = {
-            'value': Tensor(ret),
-            'shape': dims['value'],
-            'dtype': x['dtype'],
-        }
-        return out
+
+    def infer_value(self, dtype, dims, x):
+        if dims is None or -1 in dims:
+            return None
+        x_nptype = mstype.dtype_to_nptype(dtype)
+        ret = np.full(dims, x, x_nptype)
+        return Tensor(ret)
 
 
 class Ones(PrimitiveWithInfer):
@@ -2045,7 +2042,7 @@ class UnsortedSegmentProd(PrimitiveWithInfer):
         return out
 
 
-class Concat(PrimitiveWithInfer):
+class Concat(PrimitiveWithCheck):
     r"""
     Connect tensor in the specified axis.
 
@@ -2086,16 +2083,14 @@ class Concat(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, axis=0):
-        """Initialize Tile"""
+        """Initialize Concat"""
         validator.check_value_type("axis", axis, [int], self.name)
 
-    def __infer__(self, input_x):
+    def __check__(self, input_x):
         axis = self.axis
         x_shp = input_x['shape']
         x_type = input_x['dtype']
         _, all_shp, _ = get_concat_offset(x_shp, x_type, axis, self.name)
-        self.add_prim_attr('T', x_type[0].element_type())
-        self.add_prim_attr('inputNums', len(x_shp))
         ret_shp = x_shp[0].copy()
         value = None
         if input_x['value'] is not None:
