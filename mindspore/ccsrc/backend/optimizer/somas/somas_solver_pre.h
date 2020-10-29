@@ -38,18 +38,22 @@ enum Status { FAILED, SUCCESS };
 enum AlgorithmType { kManyObjects = 0, kSingleObject, kNumAlgorithmTypes };
 enum SortingType {
   kGreaterSizeSmallerIndex = 0,
-  // kGreaterSizeGreaterIndex,
-  // kGreaterSizeSmallerConstraintsSmallerIndex,
-  // kGreaterSizeSmallerConstraintsGreaterIndex,
-  // kGreaterSizeGreaterConstraintsSmallerIndex,
-  // kGreaterSizeGreaterConstraintsGreaterIndex,
+#ifdef SOMAS_DEBUG
+  kGreaterSizeGreaterIndex,
+  kGreaterSizeSmallerConstraintsSmallerIndex,
+  kGreaterSizeSmallerConstraintsGreaterIndex,
+  kGreaterSizeGreaterConstraintsSmallerIndex,
+  kGreaterSizeGreaterConstraintsGreaterIndex,
+#endif
   kNumSortingTypes
 };
 enum FittingType {
   kBest = 0,
   kSmallest,
-  // kLargest,
-  // kWorst,
+#ifdef SOMAS_DEBUG
+  kLargest,
+  kWorst,
+#endif
   kNumFittingTypes
 };
 

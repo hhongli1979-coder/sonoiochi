@@ -264,7 +264,7 @@ void SomasSolverCore::SortTensors() {  // need to sort the tensors for Fast Heur
       });
       break;
     }
-    /*
+#ifdef SOMAS_DEBUG
     case kGreaterSizeGreaterIndex: {  // size(>), index(>)
       sort(block_tensors_.begin(), block_tensors_.end(), [](const BlockTensor &t1, const BlockTensor &t2) {
         return t1.m_size > t2.m_size ||
@@ -308,7 +308,7 @@ void SomasSolverCore::SortTensors() {  // need to sort the tensors for Fast Heur
       });
       break;
     }
-    */
+#endif
     case kNumSortingTypes: {  // no sorting case
       break;
     }
