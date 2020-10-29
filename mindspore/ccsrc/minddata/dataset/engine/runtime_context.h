@@ -40,14 +40,16 @@ class RuntimeContext {
 
   /// Set the tree consumer
   /// \param tree_consumer to be assigned
-  void AssignConsumer(std::unique_ptr<TreeConsumer> tree_consumer);
+  void AssignConsumer(std::shared_ptr<TreeConsumer> tree_consumer);
 
   /// Get the tree consumer
   /// \return Raw pointer to the tree consumer.
   TreeConsumer *GetConsumer() { return tree_consumer_.get(); }
 
- private:
-  std::unique_ptr<TreeConsumer> tree_consumer_;
+  ~RuntimeContext() { Terminate(); }
+
+ protected:
+  std::shared_ptr<TreeConsumer> tree_consumer_;
 };
 
 }  // namespace mindspore::dataset
