@@ -1061,3 +1061,9 @@ table FftImag {
 table DropoutGrad {
     ratio : float = 0.5;
 }
+
+table MaximumGrad {
+}
+
+table MinimumGrad {
+}
