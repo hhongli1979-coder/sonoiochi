@@ -13,13 +13,13 @@ class TrainStepWrap(nn.Cell):
         self.network.set_train()
         self.weights = ParameterTuple(network.trainable_params())
         if optimizer == None or optimizer == "Adam":
-          self.optimizer = nn.Adam(self.weights, learning_rate=1e-3, beta1=0.9, beta2=0.999, eps=1e-8, use_locking=False, use_nesterov=True, weight_decay=0.0, loss_scale=1.0)
+          self.optimizer = nn.Adam(self.weights, learning_rate=1e-3, beta1=0.9, beta2=0.999, eps=1e-8, use_locking=False, use_nesterov=False, weight_decay=0.0, loss_scale=1.0)
           if optimizer == None:
             print("Setting Optimizer to Default (Adam)")
         elif optimizer == "Momentum":
-          self.optimizer = nn.Momentum(self.weights, 0.01, 0.9, use_nesterov=True)
+          self.optimizer = nn.Momentum(self.weights, 0.01, 0.9, use_nesterov=False)
         elif optimizer == "SGD":
-          self.optimizer = nn.SGD(self.weights, learning_rate=0.01, momentum=0.9, dampening=0.01, weight_decay=0.01, nesterov=False, loss_scale=1.0)
+          self.optimizer = nn.SGD(self.weights, learning_rate=0.01, momentum=0.9, dampening=0.0, weight_decay=0.0, nesterov=False, loss_scale=1.0)
         #self.optimizer = nn.Momentum(self.weights, 0.01, 0.9)
         #self.optimizer = nn.Momentum(self.weights, 0.01, 0.9, use_nesterov=True)
         #self.optimizer = nn.Momentum(self.weights, 0.01, 0.9, weight_decay=0.01, loss_scale=0.01, use_nesterov=True)
@@ -47,4 +47,29 @@ class NetWithLossClass(nn.Cell):
         y = self.network(x)
         return self.loss(y, label)
 
+def saveT(t,file):
+    x = t.asnumpy()
+    x.tofile(file)
 
+
+def saveInOut(name, x, l, net, net_train):
+  x_name = name + "_input1.bin"  
+  saveT(x, x_name)
+
+  l_name = name + "_input2.bin"  
+  saveT(l, l_name)
+
+  net.set_train(False)
+  y=net(x)
+  y2_name = name + "_output2.bin"
+  saveT(y, y2_name)
+  
+  #train network
+  net.set_train(True)
+  net_train(x, l)
+  
+  #save Y after training
+  net.set_train(False)
+  y=net(x)
+  y_name = name + "_output1.bin"
+  saveT(y, y_name)
