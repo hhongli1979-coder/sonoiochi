@@ -38,13 +38,16 @@ The BERT network was proposed by Google in 2018. The network has made a breakthr
 [Paper](https://arxiv.org/abs/1909.00204):  Junqiu Wei, Xiaozhe Ren, Xiaoguang Li, Wenyong Huang, Yi Liao, Yasheng Wang, Jiashu Lin, Xin Jiang, Xiao Chen, Qun Liu. [NEZHA: Neural Contextualized Representation for Chinese Language Understanding](https://arxiv.org/abs/1909.00204). arXiv preprint arXiv:1909.00204.
 
 # [Model Architecture](#contents)
+
 The backbone structure of BERT is transformer. For BERT_base, the transformer contains 12 encoder modules, each module contains one self-attention module and each self-attention module contains one attention module. For BERT_NEZHA, the transformer contains 24 encoder modules, each module contains one self-attention module and each self-attention module contains one attention module. The difference between BERT_base and BERT_NEZHA is that BERT_base uses absolute position encoding to produce position embedding vector and BERT_NEZHA uses relative position encoding.  
 
 # [Dataset](#contents)
+
 - Download the zhwiki or enwiki dataset for pre-training. Extract and refine texts in the dataset with [WikiExtractor](https://github.com/attardi/wikiextractor). Convert the dataset to TFRecord format. Please refer to create_pretraining_data.py file in [BERT](https://github.com/google-research/bert) repository.
 - Download dataset for fine-tuning and evaluation such as CLUENER, TNEWS, SQuAD v1.1, etc. Convert dataset files from JSON format to TFRECORD format, please refer to run_classifier.py file in [BERT](https://github.com/google-research/bert) repository.
 
 # [Environment Requirements](#contents)
+
 - Hardware（Ascend）
   - Prepare hardware environment with Ascend processor. If you want to try Ascend, please send the [application form](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx) to ascend@huawei.com. Once approved, you can get access to the resources. 
 - Framework
@@ -138,7 +141,7 @@ For example, the schema file of cn-wiki-128 dataset for pretraining shows as fol
         }
     }
 }
-``` 
+```
 
 # [Script Description](#contents)
 
@@ -431,7 +434,7 @@ Precision 0.920507
 Recall 0.948683
 F1 0.920507
 ```
-    
+
 #### evaluation on squad v1.1 dataset when running on Ascend   
 ```
 bash scripts/squad.sh
@@ -482,22 +485,22 @@ The result will be as follows:
 | Speed                      | 360ms/step                                                 | 1.913                     |
 | Total time                 | 200h                                                       |                           |
 | Params (M)                 | 340M                                                       |                           |
-| Checkpoint for Fine tuning | 3.2G(.ckpt file)                                           |                           |             
+| Checkpoint for Fine tuning | 3.2G(.ckpt file)                                           |                           |
 
 #### Inference Performance
 
 | Parameters                 | Ascend                        | GPU                       |
-| -------------------------- | ----------------------------- | ------------------------- | 
-| Model Version              |                               |                           |                      
-| Resource                   | Ascend 910                    | NV SMX2 V100-32G          | 
-| uploaded Date              | 08/22/2020                    | 05/22/2020                |                      
-| MindSpore Version          | 0.6.0                         | 0.2.0                     | 
+| -------------------------- | ----------------------------- | ------------------------- |
+| Model Version              |                               |                           |
+| Resource                   | Ascend 910                    | NV SMX2 V100-32G          |
+| uploaded Date              | 08/22/2020                    | 05/22/2020                |
+| MindSpore Version          | 0.6.0                         | 0.2.0                     |
 | Dataset                    | cola, 1.2W                    | ImageNet, 1.2W            |
-| batch_size                 | 32(1P)                        | 130(8P)                   |                      
-| Accuracy                   | 0.588986                      | ACC1[72.07%] ACC5[90.90%] |                     
-| Speed                      | 59.25ms/step                  |                           |                     
-| Total time                 | 15min                         |                           |                     
-| Model for inference        | 1.2G(.ckpt file)              |                           |                     
+| batch_size                 | 32(1P)                        | 130(8P)                   |
+| Accuracy                   | 0.588986                      | ACC1[72.07%] ACC5[90.90%] |
+| Speed                      | 59.25ms/step                  |                           |
+| Total time                 | 15min                         |                           |
+| Model for inference        | 1.2G(.ckpt file)              |                           |
 
 # [Description of Random Situation](#contents)
 
@@ -510,5 +513,5 @@ In config.py, we set the hidden_dropout_prob and attention_pros_dropout_prob to 
 In run_pretrain.py, we set a random seed to make sure that each node has the same initial weight in distribute training.
 
 # [ModelZoo Homepage](#contents)
- 
+
 Please check the official [homepage](https://gitee.com/mindspore/mindspore/tree/master/model_zoo). 
