@@ -408,7 +408,8 @@ const std::set<std::string> kOptOperatorSet = {kMomentumOpName,
                                                kPullOpName,
                                                kCombineMomentumWeightOpName,
                                                kCombineMomentumOpName,
-                                               kSparseApplyProximalAdagradOpName};
+                                               kSparseApplyProximalAdagradOpName,
+                                               kSparseGatherV2};
 
 const std::set<std::string> kHWSpecialFormatSet = {
   kOpFormat_FRAC_Z,    kOpFormat_NC1KHKWHWC0, kOpFormat_NC1HWC0,       kOpFormat_FRAC_NZ,
