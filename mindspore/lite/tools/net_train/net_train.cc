@@ -32,13 +32,13 @@ static const char *DELIM_COLON = ":";
 static const char *DELIM_COMMA = ",";
 static const char *DELIM_SLASH = "/";
 
-void SaveFile(std::string path, void* buf, size_t size) {
+void SaveFile(std::string path, void *buf, size_t size) {
   std::ofstream ofs(path);
   assert(true == ofs.good());
   assert(true == ofs.is_open());
 
   ofs.seekp(0, std::ios::beg);
-  ofs.write((const char*)buf, size);
+  ofs.write((const char *)buf, size);
   ofs.close();
 }
 
@@ -199,7 +199,7 @@ int NetTrain::CompareOutput() {
     }
     MS_ASSERT(tensor->MutableData() != nullptr);
     float bias = CompareData<float>(node_or_tensor_name, tensor->shape(), static_cast<float *>(tensor->MutableData()));
-    
+
     if (bias >= 0) {
       total_bias += bias;
       total_size++;
@@ -313,7 +313,7 @@ int NetTrain::MarkAccuracy() {
     }
   }
   session_->Eval();
-  
+
   auto status = session_->RunGraph();
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Inference error " << status;
@@ -425,7 +425,7 @@ int NetTrain::RunNetTrain() {
     }
   }
   if (!flags_->export_file_.empty()) {
-    size_t size=0;
+    size_t size = 0;
     auto buf = session_->ExportToBuf(nullptr, &size);
     if (buf == nullptr) {
       MS_LOG(ERROR) << "Run ExportToBuf error";
@@ -576,7 +576,7 @@ int NetTrain::Init() {
 }
 
 int NetTrain::PrintResult(const std::vector<std::string> &title,
-                           const std::map<std::string, std::pair<int, float>> &result) {
+                          const std::map<std::string, std::pair<int, float>> &result) {
   std::vector<size_t> columnLenMax(5);
   std::vector<std::vector<std::string>> rows;
 
