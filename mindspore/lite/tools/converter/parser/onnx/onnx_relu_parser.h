@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_ONNX_RELU_PARSER_H
 #define MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_ONNX_RELU_PARSER_H
 
+#include <string>
 #include "tools/converter/parser/onnx/onnx_node_parser.h"
 #include "tools/converter/parser/onnx/onnx_node_parser_registry.h"
 
@@ -24,9 +25,13 @@ namespace mindspore {
 namespace lite {
 class OnnxReluParser : public OnnxNodeParser {
  public:
-  OnnxReluParser() : OnnxNodeParser("Relu") {}
+  OnnxReluParser() : OnnxNodeParser(op_name) {}
+  ~OnnxReluParser() override = default;
 
   STATUS Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) override;
+
+ private:
+  const std::string op_name = "Relu";
 };
 
 class OnnxLeakeyReluParser : public OnnxReluParser {
@@ -36,9 +41,13 @@ class OnnxLeakeyReluParser : public OnnxReluParser {
 
 class OnnxPReluParser : public OnnxNodeParser {
  public:
-  OnnxPReluParser() : OnnxNodeParser("Prelu") {}
+  OnnxPReluParser() : OnnxNodeParser(op_name) {}
+  ~OnnxPReluParser() override = default;
 
   STATUS Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) override;
+
+ private:
+  const std::string op_name = "Prelu";
 };
 }  // namespace lite
 }  // namespace mindspore
