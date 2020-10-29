@@ -279,6 +279,10 @@ EffectInfo DetectEffectInfo(const CNodePtr &cnode) {
   // For primitive, get effect info from its attributes and inputs.
   auto prim = GetPrimitive(cnode);
   if (prim) {
+    // Skip 'return' cnode.
+    if (prim->name() == prim::kPrimReturn->name()) {
+      return {EffectInfo::kDetected, false, false, false};
+    }
     auto info = GetEffectInfo(prim);
     if (!info.memory) {
       // For primitive calls, if no memory effects but
