@@ -91,6 +91,16 @@ class Somas {
   bool save_graphs_{false};
   std::string save_graphs_path_;
 
+  // statistic info
+  size_t upper_bound_{0};
+  size_t lower_bound_{0};
+  size_t workspace_total_size_{0};
+  size_t comm_input_total_size_{0};
+  size_t comm_output_total_size_{0};
+  size_t lifelong_all_total_size_{0};
+  size_t lifelong_start_total_size_{0};
+  size_t lifelong_end_total_size_{0};
+
   bool InitSomasTensors(const session::KernelGraph *graph);
   void InitBasicInfo(const session::KernelGraph *graph);
   void InitSomasStreamAndNode(const session::KernelGraph *graph);
@@ -113,6 +123,7 @@ class Somas {
   void DumpSomasMemoryPoolInfoIR(const string filename);
   std::string GetSplitName(const string &scope_name) const;
   size_t CalcLowerBound() const;
+  void GenStatisticInfo();
 };
 
 using SomasPtr = std::shared_ptr<Somas>;

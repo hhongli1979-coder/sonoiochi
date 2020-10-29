@@ -52,6 +52,8 @@ bool Somas::Allocate(const session::KernelGraph *graph) {
     MS_LOG(EXCEPTION) << "Somas Initialize Failed.";
   }
 
+  GenStatisticInfo();
+
   // Computing Conflict pairs
   MS_LOG(INFO) << "Start Computing Conflict Pairs";
   ComputeConflictPairs();
@@ -197,7 +199,7 @@ void Somas::InitSomasInputTensors(const session::KernelGraph *graph) {
       }
 
       if (!AnfAlgo::IsRealCNodeKernel(prenode_index.first)) {
-        MS_LOG(INFO) << "Input  [" << prenode_index.first->fullname_with_scope() << "] is not a real cnode kernel.";
+        MS_LOG(DEBUG) << "Input  [" << prenode_index.first->fullname_with_scope() << "] is not a real cnode kernel.";
         continue;
       }
 
@@ -302,7 +304,7 @@ void Somas::IndependentNodeOutputProcess(const session::KernelGraph *graph) {
     }
   }
 
-  MS_LOG(INFO) << "Independent node output total size: " << total_size;
+  MS_LOG(INFO) << "Special Tensor total size: Independent Node output " << total_size;
 
   if (save_graphs_ && total_size) {
     std::string file_path =
@@ -473,8 +475,10 @@ void Somas::GenContiguousList(const session::KernelGraph *graph) {
     gap_tensor_id++;
     inputs.push_back(input_before_gap->GetId());
 
-    std::transform(node->input_tensors.begin(), node->input_tensors.end(), std::back_inserter(inputs),
-                   [](auto input_tensor) { return input_tensor->GetId(); });
+    for (auto &input_tensor : node->input_tensors) {
+      comm_input_total_size_ += input_tensor->aligned_size_;
+      inputs.push_back(input_tensor->GetId());
+    }
 
     auto input_after_gap = CreateGapTensor(gap_tensor_id);
     gap_tensor_id++;
@@ -488,10 +492,9 @@ void Somas::GenContiguousList(const session::KernelGraph *graph) {
 
     for (auto &output_tensor : node->output_tensors) {
       output_tensor->lifelong_value_ = kLifeLongGraphStart;
+      comm_output_total_size_ += output_tensor->aligned_size_;
+      outputs.push_back(output_tensor->GetId());
     }
-
-    std::transform(node->output_tensors.begin(), node->output_tensors.end(), std::back_inserter(outputs),
-                   [](auto output_tensor) { return output_tensor->GetId(); });
 
     auto output_after_gap = CreateGapTensor(gap_tensor_id);
     gap_tensor_id++;
@@ -1195,36 +1198,15 @@ void Somas::DumpSomasMemoryPoolInfoIR(const string filename) {
     MS_LOG(ERROR) << "Open dump file '" << real_path << "' failed!";
     return;
   }
-  auto lower_bound = CalcLowerBound();
-  size_t upper_bound = 0;
-  size_t workspace_tensor_size = 0;
-  size_t lifelong_all_size = 0;
-  size_t lifelong_start_size = 0;
-  size_t lifelong_end_size = 0;
-  for (auto &tensor : tensors_list_) {
-    upper_bound += tensor->aligned_size_;
-    if (tensor->type_ == kWorkspace) {
-      workspace_tensor_size += tensor->aligned_size_;
-    }
-    if (tensor->lifelong_value_ == kLifeLongGraphAll) {
-      lifelong_all_size += tensor->aligned_size_;
-    } else if (tensor->lifelong_value_ == kLifeLongGraphStart) {
-      lifelong_start_size += tensor->aligned_size_;
-    } else if (tensor->lifelong_value_ == kLifeLongGraphEnd) {
-      lifelong_end_size += tensor->aligned_size_;
-    }
-  }
 
-  const double giga = 1024. * 1024. * 1024.;
-  MS_LOG(INFO) << "Lower Bound: " << lower_bound << " (" << lower_bound / giga << " GB), Upper Bound: " << upper_bound
-               << " (" << upper_bound / giga << " GB)";
-
-  ofs << "Total Dynamic Size (Upper Bound):\t" << upper_bound << "\n"
-      << "Theoretical Optimal Size (Lower Bound):\t" << lower_bound << "\n"
-      << "Total Workspace Size:\t" << workspace_tensor_size << "\n"
-      << "Total LifeLong All Tensor Size:\t" << lifelong_all_size << "\n"
-      << "Total LifeLong Start Tensor Size:\t" << lifelong_start_size << "\n"
-      << "Total LifeLong End Tensor Size:\t" << lifelong_end_size << "\n"
+  ofs << "Total Dynamic Size (Upper Bound):\t" << upper_bound_ << "\n"
+      << "Theoretical Optimal Size (Lower Bound):\t" << lower_bound_ << "\n"
+      << "Total Workspace Size:\t" << workspace_total_size_ << "\n"
+      << "Total Communication Input Tensor Size:\t" << comm_input_total_size_ << "\n"
+      << "Total Communication Output Tensor Size:\t" << comm_output_total_size_ << "\n"
+      << "Total LifeLong All Tensor Size:\t" << lifelong_all_total_size_ << "\n"
+      << "Total LifeLong Start Tensor Size:\t" << lifelong_start_total_size_ << "\n"
+      << "Total LifeLong End Tensor Size:\t" << lifelong_end_total_size_ << "\n"
       << "Reused Size(Allocate Size):\t" << GetTotalMemSize() << "\n\n\n";
 
   std::map<size_t, size_t> mem_map;
@@ -1303,6 +1285,37 @@ void Somas::DumpSomasMemoryPoolInfoIR(const string filename) {
         << "Current Total Tensor Size(Upper Bound):\t" << cur_total_tensor_size << "\n\n";
   }
   ofs.close();
+}
+
+void Somas::GenStatisticInfo() {
+  lower_bound_ = CalcLowerBound();
+  for (auto &tensor : tensors_list_) {
+    upper_bound_ += tensor->aligned_size_;
+    if (tensor->type_ == kWorkspace) {
+      workspace_total_size_ += tensor->aligned_size_;
+    }
+    if (tensor->lifelong_value_ == kLifeLongGraphAll) {
+      lifelong_all_total_size_ += tensor->aligned_size_;
+    } else if (tensor->lifelong_value_ == kLifeLongGraphStart) {
+      lifelong_start_total_size_ += tensor->aligned_size_;
+    } else if (tensor->lifelong_value_ == kLifeLongGraphEnd) {
+      lifelong_end_total_size_ += tensor->aligned_size_;
+    }
+  }
+
+  const double giga = 1024. * 1024. * 1024.;
+  MS_LOG(INFO) << "Lower Bound: " << lower_bound_ << " (" << lower_bound_ / giga
+               << " GB), Upper Bound: " << upper_bound_ << " (" << upper_bound_ / giga << " GB)";
+
+  MS_LOG(INFO) << "\nTotal Dynamic Size (Upper Bound):\t" << upper_bound_ << "\n"
+               << "Theoretical Optimal Size (Lower Bound):\t" << lower_bound_ << "\n"
+               << "Total Workspace Size:\t" << workspace_total_size_ << "\n"
+               << "Total Communication Input Tensor Size:\t" << comm_input_total_size_ << "\n"
+               << "Total Communication Output Tensor Size:\t" << comm_output_total_size_ << "\n"
+               << "Total LifeLong All Tensor Size:\t" << lifelong_all_total_size_ << "\n"
+               << "Total LifeLong Start Tensor Size:\t" << lifelong_start_total_size_ << "\n"
+               << "Total LifeLong End Tensor Size:\t" << lifelong_end_total_size_ << "\n"
+               << "Reused Size(Allocate Size):\t" << GetTotalMemSize() << "\n\n\n";
 }
 
 uint8_t *Somas::GetNodeOutputPtr(const AnfNodePtr &node, size_t index) const {
