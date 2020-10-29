@@ -119,7 +119,11 @@ PYBIND_REGISTER(
         "Project", [](api::Dataset &self, py::list columns) {return self.Project(toStringVector(columns)); },
         py::arg("columns"))
       .def(
-        "Skip", [](api::Dataset &self, int32_t count) {return self.Skip(count); },
+        "Skip", [](std::shared_ptr<api::Dataset> self, int32_t count) {
+          auto skip = std::make_shared<api::SkipNode>(self, count);
+          THROW_IF_ERROR(skip->ValidateParams());
+          return skip; 
+        },
         py::arg("count"))
       .def(
         "Take", [](api::Dataset &self, int32_t count) {return self.Take(count); },
@@ -136,7 +140,11 @@ PYBIND_REGISTER(
         "Manifest",
         [](std::string dataset_file, std::string usage, std::shared_ptr<api::SamplerObj> sampler,
            std::optional<py::dict> class_indexing,
-           bool decode) { return api::Manifest(dataset_file, usage, sampler, toStringMap(class_indexing), decode); },
+           bool decode) { 
+             auto manifest = std::make_shared<api::ManifestNode>(dataset_file, usage, sampler, toStringMap(class_indexing), decode, nullptr);
+             THROW_IF_ERROR(manifest->ValidateParams());
+             return manifest;
+        },
         py::arg("dataset_file"), py::arg("usage") = "train", py::arg("sampler") = py::none(),
         py::arg("class_indexing") = py::none(), py::arg("decode") = false)
       .def_static(
