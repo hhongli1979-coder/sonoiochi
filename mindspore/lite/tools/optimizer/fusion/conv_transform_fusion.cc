@@ -117,6 +117,7 @@ const AnfNodePtr ConvTransformFusion::Process(const FuncGraphPtr &func_graph, co
     MS_LOG(ERROR) << "Unsupported opType, " << type;
     return nullptr;
   }
+  primitive_c->InferBiasQuantParam();
   pre_node->set_abstract(abstr);
   return pre_node;
 }

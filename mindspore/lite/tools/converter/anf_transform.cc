@@ -57,7 +57,7 @@ FuncGraphPtr AnfTransform::Transform(const FuncGraphPtr &old_graph, const conver
   auto convert_pm = std::make_shared<opt::PassManager>("anf graph convert pass manager", true);
 
   // for now - trainning is not supporting fuse operations
-  if (config != nullptr && !config->trainModel) {
+  if (!config->trainModel) {
     // remove quantdtype when awaretraining
     if (config->fmk == lite::converter::FmkType_ONNX) {
       auto remove_identity_pass = std::make_shared<opt::RemoveIdentityOpPass>();

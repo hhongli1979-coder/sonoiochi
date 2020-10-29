@@ -19,6 +19,8 @@
 #include <memory>
 #include <map>
 #include "tools/converter/quantizer/quantize_util.h"
+#include "tools/common/node_util.h"
+#include "src/common/utils.h"
 #include "src/ops/space_to_batch.h"
 #include "src/ops/space_to_batch_nd.h"
 #include "src/ops/conv2d.h"
@@ -248,15 +250,6 @@ void PrimitiveC::PopulaterQuantParam(const Primitive &prim, const std::vector<An
     input_quant_param_.insert(input_quant_param_.end(), inputs.size() - input_quant_param_.size(), quants);
   }
 
-  if (input_quant_param_.size() == kDoubleNum) {
-    quants.clear();
-    quantParam.min = 0.0;
-    quantParam.max = 0.0;
-    quantParam.zeroPoint = 0;
-    quantParam.scale = input_quant_param_.at(0).at(0).scale * input_quant_param_.at(1).at(0).scale;
-    quants.emplace_back(quantParam);
-    input_quant_param_.emplace_back(quants);
-  }
 
   quants.clear();
   auto outputMin = prim.GetAttr("output_minq");
@@ -278,6 +271,31 @@ void PrimitiveC::PopulaterQuantParam(const Primitive &prim, const std::vector<An
     output_quant_param_.emplace_back(quants);
   }
 }
+
+void PrimitiveC::InferBiasQuantParam() {
+  if (!IsContain(GetHasBiasOpList(), this->GetPrimitiveT()->value.type)) {
+    MS_LOG(WARNING) << this->GetPrimitiveT()->value.type << "has no bias";
+    return;
+  }
+  std::vector<schema::QuantParamT> quants;
+  if (input_quant_param_.size() >= kDoubleNum) {
+    schema::QuantParamT quantParam;
+    if (input_quant_param_.at(0).at(0).inited && input_quant_param_.at(0).at(0).inited) {
+      quantParam.min = 0.0;
+      quantParam.max = 0.0;
+      quantParam.zeroPoint = 0;
+      quantParam.scale = input_quant_param_.at(0).at(0).scale * input_quant_param_.at(1).at(0).scale;
+      quantParam.inited = true;
+    }
+    quants.emplace_back(quantParam);
+    if (input_quant_param_.size() == kDoubleNum) {
+      input_quant_param_.emplace_back(quants);
+    } else {
+      input_quant_param_[kDoubleNum] = quants;
+    }
+  }
+}
+
 
 void PrimitiveC::GetAttrDataFromInput(const AnfNodePtr inputNode, std::vector<int> *data) {
   if (inputNode->isa<ValueNode>()) {

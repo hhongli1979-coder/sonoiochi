@@ -57,17 +57,6 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
       return status;
     }
   }
-  // topological sorting
-  {
-    Optimizer topologicalOptimizer;
-    topologicalOptimizer.AddPass(new (std::nothrow) TopologicalSortPass());
-    status = topologicalOptimizer.Run(graphDefT);
-    if (status != RET_OK && status != RET_NO_CHANGE) {
-      MS_LOG(ERROR) << "Run topologicalOptimizer graphPasses Failed";
-      return status;
-    }
-  }
-
   // generate and infer quant parameters
   {
     Optimizer inferQuantParamPass;
@@ -83,7 +72,7 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
   // postconvert pass
   {
     Optimizer fusionOptimizer;
-    if (ctx.trainModel == false) {
+    if (!ctx.trainModel) {
       fusionOptimizer.AddPass(new (std::nothrow) BatchNormConvertScalePass());
     }
     fusionOptimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());

@@ -141,6 +141,10 @@ static const std::vector<schema::PrimitiveType> needInsertOpList = {
   schema::PrimitiveType_Power,   schema::PrimitiveType_StridedSlice, schema::PrimitiveType_Add,
   schema::PrimitiveType_Split,   schema::PrimitiveType_Slice,        schema::PrimitiveType_Crop};
 
+static const std::vector<schema::PrimitiveType> hasBiasOpList = {
+  schema::PrimitiveType_Conv2D, schema::PrimitiveType_DepthwiseConv2D, schema::PrimitiveType_DeConv2D,
+  schema::PrimitiveType_DeDepthwiseConv2D};
+
 static const std::unordered_map<int, int> nc2NhAxisMap = {{0, 0}, {1, -1}, {2, 1}, {3, 2}};
 
 std::unordered_map<int, int> GetNc2NhAxisMap() { return nc2NhAxisMap; }
@@ -158,6 +162,8 @@ std::vector<schema::PrimitiveType> GetNhwcAllInputOpList() { return nhwcOpAllInp
 std::vector<schema::PrimitiveType> GetUint8NhwcOpList() { return int8NeedNhwcOpList; }
 
 std::vector<schema::PrimitiveType> GetInt8OpList() { return int8OpList; }
+
+std::vector<schema::PrimitiveType> GetHasBiasOpList() { return hasBiasOpList; };
 
 STATUS NodeUtils::ConvertDims(mindspore::schema::Format src_format, const std::vector<int32_t> &src_dims,
                               mindspore::schema::Format dst_format, std::vector<int32_t> *dst_dims) {
