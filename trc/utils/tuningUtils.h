@@ -17,11 +17,33 @@
 #ifndef TRC_UTILS_CREATE_TUNING_H_
 #define TRC_UTILS_CREATE_TUNING_H_
 
-namespace mindspore::lite {
-class TrainModel;
+#include <map>
+#include <vector>
+#include <string>
+#include <utility>
+
+namespace mindspore {
+namespace lite {
+  class TrainModel;
+}
+namespace session {
+  class TrainSession;
+}
 }
 
 mindspore::lite::TrainModel *CreateTuningModel(int feature_dim, int num_classes, int batch_size);
 mindspore::lite::TrainModel *TuningModelAddClasses(const char *original_model, int num_of_classes);
 
+int LoadTuningTrainData(mindspore::session::TrainSession* session, 
+             const std::vector<std::pair<float*, std::string>> &training_data,
+	     std::map<std::string, unsigned int>* label2id);
+
+int LoadTuningTestData(mindspore::session::TrainSession* session, 
+             const std::vector<float*> &testing_data);
+
+std::vector<std::string> GetTuningApproximatedLabels(mindspore::session::TrainSession* session, 
+		                                     std::map<std::string,
+						     unsigned int>* label2id);
+
+float GetTuningLoss(mindspore::session::TrainSession* session);
 #endif  // TRC_UTILS_CREATE_TUNING_H_
