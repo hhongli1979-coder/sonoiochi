@@ -104,7 +104,7 @@ static char *ReadFile(const char *file, size_t *size) {
   return buf.release();
 }
 
-static void ProvideData(float* new_data, const mindspore::schema::Tensor* orig_t, int num_of_classes) {
+static void ProvideData(float *new_data, const mindspore::schema::Tensor *orig_t, int num_of_classes) {
   const int ORIG_NUM_OF_CLASSES = orig_t->dims()->operator[](0);
   const int FEATURE_SIZE = (orig_t->dims()->size() > 1) ? orig_t->dims()->operator[](1) : 1;
 
@@ -113,88 +113,69 @@ static void ProvideData(float* new_data, const mindspore::schema::Tensor* orig_t
 
   int new_size = num_of_classes * FEATURE_SIZE * sizeof(float);
 
-  memcpy(new_data, data, orig_t->data()->size());     // copy original weights
-  for (int c = 0; c < classes_to_add; c++) {  // duplicate others to new classes
+  memcpy(new_data, data, orig_t->data()->size());  // copy original weights
+  for (int c = 0; c < classes_to_add; c++) {       // duplicate others to new classes
     int src_base = (ORIG_NUM_OF_CLASSES - 1) * FEATURE_SIZE;
     int dest_base = (ORIG_NUM_OF_CLASSES + c) * FEATURE_SIZE;
     memcpy(&(new_data[dest_base]), &(data[src_base]), FEATURE_SIZE * sizeof(float));
   }
 }
 
-static TrainModel *BuildTuningModel(int feature_dim, 
-		                    int num_classes, 
-				    int batch_size,  
-				    const mindspore::schema::MetaGraph* original_graph) {
+static TrainModel *BuildTuningModel(int feature_dim, int num_classes, int batch_size,
+                                    const mindspore::schema::MetaGraph *original_graph) {
   const int BATCH_SIZE = batch_size;
   const int NUM_CLASSES = num_classes;
   const int FEATURE_SIZE = feature_dim;
   flatbuffers::FlatBufferBuilder fbb(1024);
+  unsigned int seed = 733;
 
   // define nodes
   std::vector<flatbuffers::Offset<CNode>> nodes;
 
-  // ReLU 
+  // ReLU
   {
     const std::vector<uint32_t> input({0});
     const std::vector<uint32_t> output({1});
-    auto val_offset = mindspore::schema::CreateActivation(fbb,  mindspore::schema::ActivationType_RELU);
+    auto val_offset = mindspore::schema::CreateActivation(fbb, mindspore::schema::ActivationType_RELU);
     auto prim = mindspore::schema::CreatePrimitive(fbb, mindspore::schema::PrimitiveType_Activation, val_offset.o);
-    auto relu_node = CreateCNodeDirect(fbb,
-                                       "ReLU",
-                                       mindspore::schema::NodeType_CNode,
-				       prim,
-				       &input,
-				       &output);
+    auto relu_node = CreateCNodeDirect(fbb, "ReLU", mindspore::schema::NodeType_CNode, prim, &input, &output);
     nodes.push_back(relu_node);
   }
 
   // MatMul
   {
-    const std::vector<uint32_t> input({1,2});
+    const std::vector<uint32_t> input({1, 2});
     const std::vector<uint32_t> output({3});
-    auto val_offset = mindspore::schema::CreateMatMul(fbb,  
-		                                      false,  // broadcast
-						      false,  // transposeA
-						      true);  // transposeB
+    auto val_offset = mindspore::schema::CreateMatMul(fbb,
+                                                      false,  // broadcast
+                                                      false,  // transposeA
+                                                      true);  // transposeB
     auto prim = mindspore::schema::CreatePrimitive(fbb, mindspore::schema::PrimitiveType_MatMul, val_offset.o);
-    auto matmul_node = CreateCNodeDirect(fbb,
-                                       "MatMul1",
-                                       mindspore::schema::NodeType_CNode,
-				       prim,
-				       &input,
-				       &output);
+    auto matmul_node = CreateCNodeDirect(fbb, "MatMul1", mindspore::schema::NodeType_CNode, prim, &input, &output);
     nodes.push_back(matmul_node);
   }
 
   // BiasAdd
   {
-    const std::vector<uint32_t> input({3,4});
+    const std::vector<uint32_t> input({3, 4});
     const std::vector<uint32_t> output({5});
     const std::vector<int32_t> axis({0});
     auto val_offset = mindspore::schema::CreateBiasAddDirect(fbb, &axis);
     auto prim = mindspore::schema::CreatePrimitive(fbb, mindspore::schema::PrimitiveType_BiasAdd, val_offset.o);
-    auto bias_node = CreateCNodeDirect(fbb,
-                                       "BiasAdd",
-                                       mindspore::schema::NodeType_CNode,
-				       prim,
-				       &input,
-				       &output);
+    auto bias_node = CreateCNodeDirect(fbb, "BiasAdd", mindspore::schema::NodeType_CNode, prim, &input, &output);
     nodes.push_back(bias_node);
   }
 
   // SoftmaxCrossEntropy
   {
-    const std::vector<uint32_t> input({5,6});
-    const std::vector<uint32_t> output({14,7});
+    const std::vector<uint32_t> input({5, 6});
+    const std::vector<uint32_t> output({14, 7});
     const std::vector<int32_t> axis({0});
     auto val_offset = mindspore::schema::CreateSoftmaxCrossEntropyDirect(fbb, &axis);
-    auto prim = mindspore::schema::CreatePrimitive(fbb, mindspore::schema::PrimitiveType_SoftmaxCrossEntropy, val_offset.o);
-    auto sce_node = CreateCNodeDirect(fbb,
-                                       "SoftmaxCrossEntropy",
-                                       mindspore::schema::NodeType_CNode,
-				       prim,
-				       &input,
-				       &output);
+    auto prim =
+      mindspore::schema::CreatePrimitive(fbb, mindspore::schema::PrimitiveType_SoftmaxCrossEntropy, val_offset.o);
+    auto sce_node =
+      CreateCNodeDirect(fbb, "SoftmaxCrossEntropy", mindspore::schema::NodeType_CNode, prim, &input, &output);
     nodes.push_back(sce_node);
   }
 
@@ -205,30 +186,20 @@ static TrainModel *BuildTuningModel(int feature_dim,
     const std::vector<int32_t> axis({0});
     auto val_offset = mindspore::schema::CreateBiasGradDirect(fbb, &axis);
     auto prim = mindspore::schema::CreatePrimitive(fbb, mindspore::schema::PrimitiveType_BiasGrad, val_offset.o);
-    auto bias_grad = CreateCNodeDirect(fbb,
-                                       "BiasGrad",
-                                       mindspore::schema::NodeType_CNode,
-				       prim,
-				       &input,
-				       &output);
+    auto bias_grad = CreateCNodeDirect(fbb, "BiasGrad", mindspore::schema::NodeType_CNode, prim, &input, &output);
     nodes.push_back(bias_grad);
   }
 
   // MatMul Grad
   {
-    const std::vector<uint32_t> input({7,1});
+    const std::vector<uint32_t> input({7, 1});
     const std::vector<uint32_t> output({9});
-    auto val_offset = mindspore::schema::CreateMatMul(fbb,  
-		                                      false,  // broadcast
-						      true,   // transposeA
-						      false); // transposeB
+    auto val_offset = mindspore::schema::CreateMatMul(fbb,
+                                                      false,   // broadcast
+                                                      true,    // transposeA
+                                                      false);  // transposeB
     auto prim = mindspore::schema::CreatePrimitive(fbb, mindspore::schema::PrimitiveType_MatMul, val_offset.o);
-    auto matmul_node = CreateCNodeDirect(fbb,
-                                       "MatMul2",
-                                       mindspore::schema::NodeType_CNode,
-				       prim,
-				       &input,
-				       &output);
+    auto matmul_node = CreateCNodeDirect(fbb, "MatMul2", mindspore::schema::NodeType_CNode, prim, &input, &output);
     nodes.push_back(matmul_node);
   }
 
@@ -238,12 +209,8 @@ static TrainModel *BuildTuningModel(int feature_dim,
     const std::vector<uint32_t> output;
     auto val_offset = mindspore::schema::CreateApplyMomentum(fbb);
     auto prim = mindspore::schema::CreatePrimitive(fbb, mindspore::schema::PrimitiveType_ApplyMomentum, val_offset.o);
-    auto momentum_node = CreateCNodeDirect(fbb,
-                                       "Momentum_MatMul",
-                                       mindspore::schema::NodeType_CNode,
-				       prim,
-				       &input,
-				       &output);
+    auto momentum_node =
+      CreateCNodeDirect(fbb, "Momentum_MatMul", mindspore::schema::NodeType_CNode, prim, &input, &output);
     nodes.push_back(momentum_node);
   }
 
@@ -253,12 +220,8 @@ static TrainModel *BuildTuningModel(int feature_dim,
     const std::vector<uint32_t> output;
     auto val_offset = mindspore::schema::CreateApplyMomentum(fbb);
     auto prim = mindspore::schema::CreatePrimitive(fbb, mindspore::schema::PrimitiveType_ApplyMomentum, val_offset.o);
-    auto momentum_node = CreateCNodeDirect(fbb,
-                                       "Momentum_Bias",
-                                       mindspore::schema::NodeType_CNode,
-				       prim,
-				       &input,
-				       &output);
+    auto momentum_node =
+      CreateCNodeDirect(fbb, "Momentum_Bias", mindspore::schema::NodeType_CNode, prim, &input, &output);
     nodes.push_back(momentum_node);
   }
 
@@ -268,11 +231,9 @@ static TrainModel *BuildTuningModel(int feature_dim,
   // tensor 0 - inputs
   {
     const std::vector<int> input0_dims({BATCH_SIZE, FEATURE_SIZE});
-    auto input0 = CreateTensorDirect(fbb, 
-		         mindspore::schema::NodeType::NodeType_ValueNode, 
-			 mindspore::TypeId::kNumberTypeFloat32,
-                         &input0_dims, 
-			 mindspore::schema::Format_NHWC,
+    auto input0 =
+      CreateTensorDirect(fbb, mindspore::schema::NodeType::NodeType_ValueNode, mindspore::TypeId::kNumberTypeFloat32,
+                         &input0_dims, mindspore::schema::Format_NHWC,
                          0,         // refCount
                          0,         // offset
                          nullptr);  // data const std::vector<uint8_t> *data = nullptr,
@@ -282,11 +243,9 @@ static TrainModel *BuildTuningModel(int feature_dim,
   // tensor 1 - relu output
   {
     const std::vector<int> relu_out_dims({BATCH_SIZE, FEATURE_SIZE});
-    auto relu_out1 = CreateTensorDirect(fbb, 
-		         mindspore::schema::NodeType::NodeType_Parameter, 
-			 mindspore::TypeId::kNumberTypeFloat32,
-                         &relu_out_dims, 
-			 mindspore::schema::Format_NHWC,
+    auto relu_out1 =
+      CreateTensorDirect(fbb, mindspore::schema::NodeType::NodeType_Parameter, mindspore::TypeId::kNumberTypeFloat32,
+                         &relu_out_dims, mindspore::schema::Format_NHWC,
                          0,         // refCount
                          0,         // offset
                          nullptr);  // data const std::vector<uint8_t> *data = nullptr,
@@ -299,7 +258,7 @@ static TrainModel *BuildTuningModel(int feature_dim,
     float data[NUM_CLASSES * FEATURE_SIZE];
     if (original_graph == nullptr) {
       for (int i = 0; i < NUM_CLASSES * FEATURE_SIZE; i++) {
-        data[i] = (static_cast<float>(rand()) / RAND_MAX - 0.5) * 2.0;
+        data[i] = (static_cast<float>(rand_r(&seed)) / RAND_MAX - 0.5) * 2.0;
       }
     } else {
       ProvideData(data, original_graph->allTensors()->GetAs<mindspore::schema::Tensor>(2), NUM_CLASSES);
@@ -308,11 +267,9 @@ static TrainModel *BuildTuningModel(int feature_dim,
     for (int i = 0; i < NUM_CLASSES * FEATURE_SIZE * sizeof(float); i++) {
       tensor_data[i] = (reinterpret_cast<uint8_t *>(data))[i];
     }
-    auto matmul_weights2 = CreateTensorDirect(fbb, 
-		         mindspore::schema::NodeType::NodeType_ValueNode,
-			 mindspore::TypeId::kNumberTypeFloat32,
-                         &matmul_weights_dims, 
-			 mindspore::schema::Format_KHWC,
+    auto matmul_weights2 =
+      CreateTensorDirect(fbb, mindspore::schema::NodeType::NodeType_ValueNode, mindspore::TypeId::kNumberTypeFloat32,
+                         &matmul_weights_dims, mindspore::schema::Format_KHWC,
                          0,  // refCount
                          0,  // offset
                          &tensor_data);
@@ -322,11 +279,8 @@ static TrainModel *BuildTuningModel(int feature_dim,
   {
     const std::vector<int> matmul_out_dims({BATCH_SIZE, NUM_CLASSES});
     auto matmul_out3 =
-      CreateTensorDirect(fbb, 
-		         mindspore::schema::NodeType::NodeType_Parameter, 
-			 mindspore::TypeId::kNumberTypeFloat32,
-                         &matmul_out_dims, 
-			 mindspore::schema::Format_NHWC,
+      CreateTensorDirect(fbb, mindspore::schema::NodeType::NodeType_Parameter, mindspore::TypeId::kNumberTypeFloat32,
+                         &matmul_out_dims, mindspore::schema::Format_NHWC,
                          0,         // refCount
                          0,         // offset
                          nullptr);  // data const std::vector<uint8_t> *data = nullptr,
@@ -338,7 +292,7 @@ static TrainModel *BuildTuningModel(int feature_dim,
     float b_data[NUM_CLASSES];
     if (original_graph == nullptr) {
       for (int i = 0; i < NUM_CLASSES; i++) {
-        b_data[i] = (static_cast<float>(rand()) / RAND_MAX - 0.5) * 2.0;
+        b_data[i] = (static_cast<float>(rand_r(&seed)) / RAND_MAX - 0.5) * 2.0;
       }
     } else {
       ProvideData(b_data, original_graph->allTensors()->GetAs<mindspore::schema::Tensor>(4), NUM_CLASSES);
@@ -348,11 +302,9 @@ static TrainModel *BuildTuningModel(int feature_dim,
     for (int i = 0; i < NUM_CLASSES * sizeof(float); i++) {
       tensor_b_data[i] = (reinterpret_cast<uint8_t *>(b_data))[i];
     }
-    auto bias_weights4 = CreateTensorDirect(fbb, 
-		         mindspore::schema::NodeType::NodeType_ValueNode, 
-			 mindspore::TypeId::kNumberTypeFloat32,
-                         &bias_weights_dims, 
-			 mindspore::schema::Format_KHWC,
+    auto bias_weights4 =
+      CreateTensorDirect(fbb, mindspore::schema::NodeType::NodeType_ValueNode, mindspore::TypeId::kNumberTypeFloat32,
+                         &bias_weights_dims, mindspore::schema::Format_KHWC,
                          0,  // refCount
                          0,  // offset
                          &tensor_b_data);
@@ -362,11 +314,9 @@ static TrainModel *BuildTuningModel(int feature_dim,
   // tensor 5 - bias_out
   {
     const std::vector<int> bias_out_dims({BATCH_SIZE, NUM_CLASSES});
-    auto bias_out5 = CreateTensorDirect(fbb, 
-		         mindspore::schema::NodeType::NodeType_Parameter, 
-			 mindspore::TypeId::kNumberTypeFloat32,
-                         &bias_out_dims, 
-			 mindspore::schema::Format_NHWC,
+    auto bias_out5 =
+      CreateTensorDirect(fbb, mindspore::schema::NodeType::NodeType_Parameter, mindspore::TypeId::kNumberTypeFloat32,
+                         &bias_out_dims, mindspore::schema::Format_NHWC,
                          0,         // refCount
                          0,         // offset
                          nullptr);  // data const std::vector<uint8_t> *data = nullptr,
@@ -384,11 +334,9 @@ static TrainModel *BuildTuningModel(int feature_dim,
     for (int i = 0; i < NUM_CLASSES * sizeof(float); i++) {
       tensor_data[i] = (reinterpret_cast<uint8_t *>(data))[i];
     }
-    auto labels6 = CreateTensorDirect(fbb, 
-		         mindspore::schema::NodeType::NodeType_ValueNode, 
-			 mindspore::TypeId::kNumberTypeFloat32,
-                         &label_dims, 
-			 mindspore::schema::Format_NHWC,
+    auto labels6 =
+      CreateTensorDirect(fbb, mindspore::schema::NodeType::NodeType_ValueNode, mindspore::TypeId::kNumberTypeFloat32,
+                         &label_dims, mindspore::schema::Format_NHWC,
                          0,  // refCount
                          0,  // offset
                          &tensor_data);
@@ -398,11 +346,9 @@ static TrainModel *BuildTuningModel(int feature_dim,
   // tensor 7 - Softmaxentropy
   {
     const std::vector<int> sm_grads({BATCH_SIZE, NUM_CLASSES});
-    auto sm_grads7 = CreateTensorDirect(fbb, 
-		         mindspore::schema::NodeType::NodeType_Parameter, 
-			 mindspore::TypeId::kNumberTypeFloat32,
-                         &sm_grads, 
-			 mindspore::schema::Format_NHWC,
+    auto sm_grads7 =
+      CreateTensorDirect(fbb, mindspore::schema::NodeType::NodeType_Parameter, mindspore::TypeId::kNumberTypeFloat32,
+                         &sm_grads, mindspore::schema::Format_NHWC,
                          0,         // refCount
                          0,         // offset
                          nullptr);  // data const std::vector<uint8_t> *data = nullptr,
@@ -412,31 +358,27 @@ static TrainModel *BuildTuningModel(int feature_dim,
   // tensor 8 - biasGrad
   {
     const std::vector<int> bias_grads_dims({NUM_CLASSES});
-    auto bias_grads8 = CreateTensorDirect(fbb, 
-		         mindspore::schema::NodeType::NodeType_Parameter, 
-			 mindspore::TypeId::kNumberTypeFloat32,
-                         &bias_grads_dims, 
-			 mindspore::schema::Format_NHWC,
+    auto bias_grads8 =
+      CreateTensorDirect(fbb, mindspore::schema::NodeType::NodeType_Parameter, mindspore::TypeId::kNumberTypeFloat32,
+                         &bias_grads_dims, mindspore::schema::Format_NHWC,
                          0,         // refCount
                          0,         // offset
                          nullptr);  // data const std::vector<uint8_t> *data = nullptr,
     all_tensors.push_back(bias_grads8);
   }
-  
+
   // tensor 9 - matmul2
   {
     const std::vector<int> matmul_grad_dims({NUM_CLASSES, FEATURE_SIZE});
-    auto matmul_grad9 = CreateTensorDirect(fbb, 
-		         mindspore::schema::NodeType::NodeType_Parameter, 
-			 mindspore::TypeId::kNumberTypeFloat32,
-                         &matmul_grad_dims, 
-			 mindspore::schema::Format_NHWC,
+    auto matmul_grad9 =
+      CreateTensorDirect(fbb, mindspore::schema::NodeType::NodeType_Parameter, mindspore::TypeId::kNumberTypeFloat32,
+                         &matmul_grad_dims, mindspore::schema::Format_NHWC,
                          0,         // refCount
                          0,         // offset
                          nullptr);  // data const std::vector<uint8_t> *data = nullptr,
     all_tensors.push_back(matmul_grad9);
   }
-  
+
   // tensor 10 weights accumulate
   {
     const std::vector<int> weights_dims({NUM_CLASSES, FEATURE_SIZE});
@@ -453,11 +395,9 @@ static TrainModel *BuildTuningModel(int feature_dim,
     for (int i = 0; i < NUM_CLASSES * FEATURE_SIZE * sizeof(float); i++) {
       tensor_data[i] = (reinterpret_cast<uint8_t *>(data))[i];
     }
-    auto weights10 = CreateTensorDirect(fbb, 
-		         mindspore::schema::NodeType::NodeType_ValueNode, 
-			 mindspore::TypeId::kNumberTypeFloat32,
-                         &weights_dims, 
-			 mindspore::schema::Format_NHWC,
+    auto weights10 =
+      CreateTensorDirect(fbb, mindspore::schema::NodeType::NodeType_ValueNode, mindspore::TypeId::kNumberTypeFloat32,
+                         &weights_dims, mindspore::schema::Format_NHWC,
                          0,  // refCount
                          0,  // offset
                          &tensor_data);
@@ -473,17 +413,14 @@ static TrainModel *BuildTuningModel(int feature_dim,
     for (int i = 0; i < 1 * sizeof(float); i++) {
       tensor_data[i] = (reinterpret_cast<uint8_t *>(data))[i];
     }
-    auto lr11 = CreateTensorDirect(fbb, 
-		         mindspore::schema::NodeType::NodeType_ValueNode, 
-			 mindspore::TypeId::kNumberTypeFloat32,
-                         &lr_dims, 
-			 mindspore::schema::Format_NHWC,
-                         0,  // refCount
-                         0,  // offset
-                         &tensor_data);
+    auto lr11 = CreateTensorDirect(fbb, mindspore::schema::NodeType::NodeType_ValueNode,
+                                   mindspore::TypeId::kNumberTypeFloat32, &lr_dims, mindspore::schema::Format_NHWC,
+                                   0,  // refCount
+                                   0,  // offset
+                                   &tensor_data);
     all_tensors.push_back(lr11);
   }
-  
+
   // tensor 12  - momentum
   {
     const std::vector<int> momentum_dims({1});
@@ -493,17 +430,15 @@ static TrainModel *BuildTuningModel(int feature_dim,
     for (int i = 0; i < 1 * sizeof(float); i++) {
       tensor_data[i] = (reinterpret_cast<uint8_t *>(data))[i];
     }
-    auto momentum12 = CreateTensorDirect(fbb, 
-		         mindspore::schema::NodeType::NodeType_ValueNode, 
-			 mindspore::TypeId::kNumberTypeFloat32,
-                         &momentum_dims, 
-			 mindspore::schema::Format_NHWC,
+    auto momentum12 =
+      CreateTensorDirect(fbb, mindspore::schema::NodeType::NodeType_ValueNode, mindspore::TypeId::kNumberTypeFloat32,
+                         &momentum_dims, mindspore::schema::Format_NHWC,
                          0,  // refCount
                          0,  // offset
                          &tensor_data);
     all_tensors.push_back(momentum12);
   }
-  
+
   // tensor 13 - bias accumulate
   {
     const std::vector<int> bias_dims({NUM_CLASSES});
@@ -519,14 +454,11 @@ static TrainModel *BuildTuningModel(int feature_dim,
     for (int i = 0; i < NUM_CLASSES * sizeof(float); i++) {
       tensor_data[i] = (reinterpret_cast<uint8_t *>(data))[i];
     }
-    auto bias13 = CreateTensorDirect(fbb, 
-		         mindspore::schema::NodeType::NodeType_ValueNode, 
-			 mindspore::TypeId::kNumberTypeFloat32,
-                         &bias_dims, 
-			 mindspore::schema::Format_NHWC,
-                         0,  // refCount
-                         0,  // offset
-                         &tensor_data);
+    auto bias13 = CreateTensorDirect(fbb, mindspore::schema::NodeType::NodeType_ValueNode,
+                                     mindspore::TypeId::kNumberTypeFloat32, &bias_dims, mindspore::schema::Format_NHWC,
+                                     0,  // refCount
+                                     0,  // offset
+                                     &tensor_data);
     all_tensors.push_back(bias13);
   }
 
@@ -539,29 +471,22 @@ static TrainModel *BuildTuningModel(int feature_dim,
     for (int i = 0; i < 1 * sizeof(float); i++) {
       tensor_data[i] = (reinterpret_cast<uint8_t *>(data))[i];
     }
-    auto loss14 = CreateTensorDirect(fbb, 
-		         mindspore::schema::NodeType::NodeType_ValueNode, 
-			 mindspore::TypeId::kNumberTypeFloat32,
-                         &loss_dims, 
-			 mindspore::schema::Format_NHWC,
-                         0,  // refCount
-                         0,  // offset
-                         &tensor_data);
+    auto loss14 = CreateTensorDirect(fbb, mindspore::schema::NodeType::NodeType_ValueNode,
+                                     mindspore::TypeId::kNumberTypeFloat32, &loss_dims, mindspore::schema::Format_NHWC,
+                                     0,  // refCount
+                                     0,  // offset
+                                     &tensor_data);
     all_tensors.push_back(loss14);
   }
 
   const std::vector<unsigned int> model_inputs({0, 6});
   const std::vector<unsigned int> model_outputs({5, 14});
   const int NUM_OF_OUTPUTS = 2;
-  auto meta_graph = CreateMetaGraphDirect(fbb, 
-		                          "TuningModel",
-		                          "0.0",
-		                          0,  // fmkType
-					  &model_inputs,
-					  &model_outputs,
-					  0,  // mempoolSize
-                                          &nodes,
-                                          &all_tensors);
+  auto meta_graph = CreateMetaGraphDirect(fbb, "TuningModel", "0.0",
+                                          0,  // fmkType
+                                          &model_inputs, &model_outputs,
+                                          0,  // mempoolSize
+                                          &nodes, &all_tensors);
 
   fbb.Finish(meta_graph);
   size_t size = fbb.GetSize();
@@ -575,19 +500,18 @@ static TrainModel *BuildTuningModel(int feature_dim,
 }
 
 mindspore::tensor::MSTensor *SearchOutputsForSize(mindspore::session::TrainSession *session, size_t size) {
-  auto outputs = session->GetOutputs(); 
+  auto outputs = session->GetOutputs();
   for (auto it = outputs.begin(); it != outputs.end(); ++it) {
     if (it->second->ElementsNum() == size) return it->second;
   }
   return nullptr;
 }
 
-
 mindspore::lite::TrainModel *TuningModelAddClasses(const char *original_model, int num_of_classes) {
   size_t size;
   auto buf = ReadFile(original_model, &size);
   if (buf == nullptr) {
-    std::cout<< "the file buffer is nullptr";
+    std::cout << "the file buffer is nullptr";
     return nullptr;
   }
 
@@ -601,41 +525,41 @@ mindspore::lite::TrainModel *TuningModelAddClasses(const char *original_model, i
 
   const int FEATURE_SIZE = original_graph->allTensors()->GetAs<mindspore::schema::Tensor>(0)->dims()->operator[](1);
   const int BATCH_SIZE = original_graph->allTensors()->GetAs<mindspore::schema::Tensor>(0)->dims()->operator[](0);
-  return BuildTuningModel(FEATURE_SIZE, num_of_classes, BATCH_SIZE,  original_graph);
+  return BuildTuningModel(FEATURE_SIZE, num_of_classes, BATCH_SIZE, original_graph);
 }
-
 
 TrainModel *CreateTuningModel(int feature_dim, int num_classes, int batch_size) {
-  return BuildTuningModel(feature_dim, num_classes, batch_size,  nullptr);
+  return BuildTuningModel(feature_dim, num_classes, batch_size, nullptr);
 }
 
-
-int LoadTuningTrainData(mindspore::session::TrainSession* session,
-             const std::vector<std::pair<float*, std::string>> &training_data,
-             std::map<std::string, unsigned int>* label2id) {
+int LoadTuningTrainData(mindspore::session::TrainSession *session,
+                        const std::vector<std::pair<float *, std::string>> &training_data,
+                        std::map<std::string, unsigned int> *label2id) {
   // make sure all labels exist in label2id map
   for (auto it = training_data.begin(); it != training_data.end(); ++it) {
     if (label2id->find(it->second) == label2id->end()) {
-      label2id->insert(std::pair<std::string,unsigned int>(it->second,label2id->size()));
+      label2id->insert(std::pair<std::string, unsigned int>(it->second, label2id->size()));
     }
   }
 
   auto inputs = session->GetInputs();
-  float* data = reinterpret_cast<float *>(inputs.at(0)->MutableData());
+  float *data = reinterpret_cast<float *>(inputs.at(0)->MutableData());
   int data_size = inputs.at(0)->shape()[1];
   int batch_size = inputs.at(1)->shape()[0];
   int num_of_classes = inputs.at(1)->shape()[1];
-  float* labels = reinterpret_cast<float *>(inputs.at(1)->MutableData());
+  float *labels = reinterpret_cast<float *>(inputs.at(1)->MutableData());
 
   std::fill(labels, labels + inputs.at(1)->ElementsNum(), 0.0);
   if (batch_size != training_data.size()) {
-    std::cout << "Error -- size of training data (" << training_data.size() << ") does not match model batch size (" << batch_size << ")" << std::endl;
+    std::cout << "Error -- size of training data (" << training_data.size() << ") does not match model batch size ("
+              << batch_size << ")" << std::endl;
     return -1;
   }
   for (int i = 0; i < batch_size; i++) {
     unsigned int label_id = label2id->operator[]((training_data[i]).second);
     if (label_id >= num_of_classes) {
-      std::cout << "Error -- label_id (" << label_id << ") of class " << training_data[i].second << " is larger than number of classes in Model (" << num_of_classes << ")" << std::endl;
+      std::cout << "Error -- label_id (" << label_id << ") of class " << training_data[i].second
+                << " is larger than number of classes in Model (" << num_of_classes << ")" << std::endl;
       return -1;
     }
     labels[i * num_of_classes + label_id] = 1.0;
@@ -644,13 +568,14 @@ int LoadTuningTrainData(mindspore::session::TrainSession* session,
   return 0;
 }
 
-int LoadTuningTestData(mindspore::session::TrainSession* session, const std::vector<float*> &testing_data) {
+int LoadTuningTestData(mindspore::session::TrainSession *session, const std::vector<float *> &testing_data) {
   auto inputs = session->GetInputs();
-  float* data = reinterpret_cast<float *>(inputs.at(0)->MutableData());
+  float *data = reinterpret_cast<float *>(inputs.at(0)->MutableData());
   int batch_size = inputs.at(0)->shape()[0];
   int data_size = inputs.at(0)->shape()[1];
   if (batch_size != testing_data.size()) {
-    std::cout << "Error -- size of testing data (" << testing_data.size() << ") does not match model batch size (" << batch_size << ")" << std::endl;
+    std::cout << "Error -- size of testing data (" << testing_data.size() << ") does not match model batch size ("
+              << batch_size << ")" << std::endl;
     return -1;
   }
   for (int i = 0; i < batch_size; i++) {
@@ -659,20 +584,19 @@ int LoadTuningTestData(mindspore::session::TrainSession* session, const std::vec
   return 0;
 }
 
-
-float GetTuningLoss(mindspore::session::TrainSession* session) {
+float GetTuningLoss(mindspore::session::TrainSession *session) {
   auto outputs = session->GetOutputs();
-  assert (outputs.size() >= 1);
+  assert(outputs.size() >= 1);
   auto outputsv = outputs["14"];
   assert(outputsv != nullptr);
   auto losses = reinterpret_cast<float *>(outputsv->MutableData());
   return losses[0];
 }
 
-
-std::vector<std::string> GetTuningApproximatedLabels(mindspore::session::TrainSession* session, std::map<std::string,unsigned int>* label2id) {
+std::vector<std::string> GetTuningApproximatedLabels(mindspore::session::TrainSession *session,
+                                                     std::map<std::string, unsigned int> *label2id) {
   auto outputs = session->GetOutputs();
-  assert (outputs.size() > 1);
+  assert(outputs.size() > 1);
   auto outputsv = outputs["5"];
   assert(outputsv != nullptr);
   auto scores = reinterpret_cast<float *>(outputsv->MutableData());
@@ -692,7 +616,7 @@ std::vector<std::string> GetTuningApproximatedLabels(mindspore::session::TrainSe
     for (auto it = label2id->begin(); it != label2id->end(); ++it) {
       if (it->second == max_idx) {
         approximated_labels.push_back(it->first);
-	break;
+        break;
       }
     }
   }
@@ -703,4 +627,3 @@ std::vector<std::string> GetTuningApproximatedLabels(mindspore::session::TrainSe
 
   return approximated_labels;
 }
-
