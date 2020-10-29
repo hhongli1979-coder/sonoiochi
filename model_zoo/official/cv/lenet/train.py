@@ -13,9 +13,8 @@
 # limitations under the License.
 # ============================================================================
 """
-######################## train lenet example ########################
-train lenet and get network model files(.ckpt) :
-python train.py --data_path /YourDataPath
+train LeNet5 and get checkpoint file:
+>>>python train.py --data_path /YourDataPath
 """
 
 import os
@@ -28,38 +27,43 @@ from mindspore import context
 from mindspore.train.callback import ModelCheckpoint, CheckpointConfig, LossMonitor, TimeMonitor
 from mindspore.train import Model
 from mindspore.nn.metrics import Accuracy
-from mindspore.common import set_seed
 
 
 parser = argparse.ArgumentParser(description='MindSpore Lenet Example')
 parser.add_argument('--device_target', type=str, default="Ascend", choices=['Ascend', 'GPU', 'CPU'],
-                    help='device where the code will be implemented (default: Ascend)')
-parser.add_argument('--data_path', type=str, default="./Data",
-                    help='path where the dataset is saved')
-parser.add_argument('--ckpt_path', type=str, default="./ckpt", help='if is test, must provide\
-                    path where the trained ckpt file')
+                    help='Execution back end device.')
+parser.add_argument('--data_path', type=str, default="./Data", help='Path of dataset.')
+parser.add_argument('--ckpt_path', type=str, default="./ckpt", help='Path of checkpoint file save.')
 args = parser.parse_args()
-set_seed(1)
 
 
 if __name__ == "__main__":
+    # set context
     context.set_context(mode=context.GRAPH_MODE, device_target=args.device_target)
+
+    # set dataset
     ds_train = create_dataset(os.path.join(args.data_path, "train"), cfg.batch_size)
     if ds_train.get_dataset_size() == 0:
         raise ValueError("Please check dataset size > 0 and batch_size <= dataset size")
 
+    # define network
     network = LeNet5(cfg.num_classes)
+    # define loss
     net_loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True, reduction="mean")
+    # define optimization
     net_opt = nn.Momentum(network.trainable_params(), cfg.lr, cfg.momentum)
+    # define checkpoint and call back
     time_cb = TimeMonitor(data_size=ds_train.get_dataset_size())
     config_ck = CheckpointConfig(save_checkpoint_steps=cfg.save_checkpoint_steps,
                                  keep_checkpoint_max=cfg.keep_checkpoint_max)
     ckpoint_cb = ModelCheckpoint(prefix="checkpoint_lenet", directory=args.ckpt_path, config=config_ck)
 
+    # define model
     if args.device_target != "Ascend":
         model = Model(network, net_loss, net_opt, metrics={"Accuracy": Accuracy()})
     else:
         model = Model(network, net_loss, net_opt, metrics={"Accuracy": Accuracy()}, amp_level="O2")
 
+    # begin to train
     print("============== Starting Training ==============")
     model.train(cfg['epoch_size'], ds_train, callbacks=[time_cb, ckpoint_cb, LossMonitor()])
