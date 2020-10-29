@@ -375,7 +375,7 @@ OpParameter *PopulateBNGradParameter(const mindspore::lite::PrimitiveC *primitiv
   bnGrad_param->op_parameter_.type_ = primitive->Type();
   auto bngrad = reinterpret_cast<mindspore::lite::BNGrad *>(const_cast<mindspore::lite::PrimitiveC *>(primitive));
   bnGrad_param->epsilon_ = bngrad->GetEps();
-  bnGrad_param->momentum_ = 0.1;
+  bnGrad_param->momentum_ = bngrad->GetMomentum();
   return reinterpret_cast<OpParameter *>(bnGrad_param);
 }
 

@@ -71,8 +71,9 @@ int FusedBatchnormCPUKernel::InitConstTensor() {
   memcpy(offset_, offset->MutableData(), offset->Size());
   memcpy(mean_, mean->MutableData(), mean->Size());
   memcpy(variance_, variance->MutableData(), variance->Size());
-  memset(save_mean_, 0, mean->Size());
-  memset(save_variance_, 0, variance->Size());
+  memcpy(save_mean_, mean->MutableData(), mean->Size());
+  memcpy(save_variance_, variance->MutableData(), variance->Size());
+
   if (out_tensors_.size() > 4) {
     for (size_t i = 1; i < out_tensors_.size(); i++) {
       auto *data = static_cast<float *>(out_tensors_[i]->MutableData());
@@ -96,18 +97,26 @@ int FusedBatchnormCPUKernel::Run() {
     float *bias = static_cast<float *>(in_tensors_[2]->MutableData());
     float *mean = static_cast<float *>(in_tensors_[3]->MutableData());
     float *var = static_cast<float *>(in_tensors_[4]->MutableData());
+
+    
     std::fill(mean, mean + in_tensors_[3]->ElementsNum(), 0.f);
     std::fill(var, var + in_tensors_[4]->ElementsNum(), 0.f);
     FusedBatchNormFp32MeanVar(in, mean, var, param, static_cast<float *>(save_mean_),
                               static_cast<float *>(save_variance_));
+    
     memcpy(out_tensors_[3]->MutableData(), save_mean_, out_tensors_[3]->Size());
-    memcpy(out_tensors_[4]->MutableData(), save_variance_, out_tensors_[3]->Size());
+    memcpy(out_tensors_[4]->MutableData(), save_variance_, out_tensors_[4]->Size());
     memcpy(mean_, mean, in_tensors_[3]->Size());
     memcpy(variance_, var, in_tensors_[4]->Size());
     memcpy(scale_, scale, in_tensors_[1]->Size());
     memcpy(offset_, bias, in_tensors_[2]->Size());
+
+    memcpy(out_tensors_[1]->MutableData(), scale_, out_tensors_[1]->Size());
+    memcpy(out_tensors_[2]->MutableData(), offset_, out_tensors_[2]->Size());
+
     trained_ = true;  // trained at least once
   }
+
   ret = ParallelLaunch(this->context_->thread_pool_, BatchNormRun, this, op_parameter_->thread_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "BatchnormRun error error_code[" << ret << "]";
