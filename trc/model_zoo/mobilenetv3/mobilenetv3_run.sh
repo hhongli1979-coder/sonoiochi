@@ -17,4 +17,4 @@ echo "============Converting=========" &&
 $CONVERTER --fmk=MINDIR --trainModel=true --modelFile=$MODEL"_tod.pb" --outputFile=$MODEL"_tod" 
 
 echo "============Running============" &&
-$NET_RUNNER -f $MODEL"_tod.ms" -e 10000 -d "/opt/share/dataset/ZQ_dataset/"
+$NET_RUNNER -f $MODEL"_tod.ms" -e 1000 -d "/opt/share/dataset/ZQ_dataset/"

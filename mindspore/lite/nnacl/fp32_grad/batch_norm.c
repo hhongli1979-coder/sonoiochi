@@ -20,7 +20,7 @@
 void sumSpatialBatch(const float *in, int size, int ch, float *out) {
   memset(out, 0, ch * sizeof(float));
   for (int i = 0; i < size; i++) {
-    const float *ptr = in + i * ch;
+    const float *ptr = in + (i * ch);
     for (int c = 0; c < ch; c++) {
       out[c] += ptr[c];
     }
@@ -44,13 +44,14 @@ static void meanVar(const float *in, int size, int ch, float eps, float *mean, f
 }
 
 void backwardX(const float *in, const float *dout, const float *scale, const int size, int channels, float eps,
-               float *mean, float *invar, float *dxhathat_sum, float *dxhat_sum, float *out) {
-  meanVar(in, size, channels, eps, mean, invar);
+               double *mean, double *invar, double *dxhathat_sum, double *dxhat_sum, float *out) {
+  // meanVar(in, size, channels, eps, mean, invar);
+  const double N = (double)(size);
   for (int i = 0; i < size; i++) {
     for (int f = 0; f < channels; f++) {
       int ix = i * channels + f;
-      float x_hat = (in[ix] - mean[f]) * invar[f];
-      float dxhat = dout[ix] * scale[f];
+      double x_hat = ((double)in[ix] - mean[f]) * invar[f];
+      double dxhat = (double)dout[ix] * (double)scale[f];
       dxhat_sum[f] += dxhat;
       dxhathat_sum[f] += dxhat * x_hat;
     }
@@ -58,14 +59,14 @@ void backwardX(const float *in, const float *dout, const float *scale, const int
   for (int i = 0; i < size; i++) {
     for (int f = 0; f < channels; f++) {
       int ix = i * channels + f;
-      float x_hat = (in[ix] - mean[f]) * invar[f];
-      float dxhat = dout[ix] * scale[f];
-      out[ix] = 1.f / size * invar[f] * (size * dxhat - dxhat_sum[f] - x_hat * dxhathat_sum[f]);
+      double x_hat = (in[ix] - mean[f]) * invar[f];
+      double dxhat = dout[ix] * scale[f];
+      out[ix] = 1.d / N * invar[f] * (N * dxhat - dxhat_sum[f] - x_hat * dxhathat_sum[f]);
     }
   }
 }
 
-void backwardScale(const float *x, const float *mean, const float *invar, const float *delta, int batch,
+void backwardScale(const float *x, const double *mean, const double *invar, const float *delta, int batch,
                    int n, int size, float *scale_updates) {
   int i, b, f;
   memset(scale_updates, 0, n * sizeof(float));
@@ -73,10 +74,17 @@ void backwardScale(const float *x, const float *mean, const float *invar, const 
     for (i = 0; i < size; ++i) {
       for (f = 0; f < n; ++f) {
         int index = (b * size + i) * n + f;
-        float x_norm = (x[index] - mean[f]) * invar[f];
-        scale_updates[f] += delta[index] * x_norm;
+        double x_norm = ((double)x[index] - mean[f]) * invar[f];
+        scale_updates[f] += (float)((double)delta[index] * x_norm);
       }
     }
   }
 }
 
+void meanVar2Double(const float *save_mean, const float *save_var, size_t size, float eps, double *mean,
+                    double *invar) {
+  for (int i = 0; i < size; i++) {
+    invar[i] = 1.d / sqrt((double)save_var[i] + (double)eps);
+    mean[i] = save_mean[i];
+  }
+}

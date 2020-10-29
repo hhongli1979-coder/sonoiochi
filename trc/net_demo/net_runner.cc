@@ -9,6 +9,7 @@
 #include "include/train_model.h"
 #include "include/ms_tensor.h"
 #include "include/context.h"
+#include "math.h"
 
 using DataLabelTuple = std::tuple<char *, int>;
 using FileTuple = std::tuple<int, std::string>;
@@ -18,8 +19,10 @@ class NetRunner {
  public:
   int train();
   bool read_args(int argc, char *argv[]);
+  int train_ut();
 
  private:
+  float RelativeErr(int data_size, float *correct_data, float *output_data);
   void usage();
   char *ReadFile(const std::string &file, size_t *size) const;
   void InitializeDatabase(std::string dpath, std::vector<DataLabelTuple> &dataset);
@@ -32,7 +35,7 @@ class NetRunner {
   void FigureInputs(std::vector<mindspore::tensor::MSTensor *> inputs);
   std::vector<FileTuple> ReadFileList(std::string dpath);
   std::vector<FileTuple> ReadDir(const std::string dpath);
-
+  
   const std::string test_path = "testing";
   const std::string train_path = "training";
   int epochs = 100;
@@ -380,11 +383,147 @@ bool NetRunner::read_args(int argc, char *argv[]) {
   return true;
 }
 
+
+
+float NetRunner::RelativeErr(int data_size, float *correct_data, float *output_data) {
+  float diffSum = 0.0f;
+  float sum = 0.0f;
+  for (int i = 0; i < data_size; i++) {
+    sum += std::abs(correct_data[i]);
+  }
+  for (int i = 0; i < data_size; i++) {
+    float diff = std::abs(output_data[i] - correct_data[i]);
+    diffSum += diff;
+  }
+  float error = diffSum / sum;
+  return error;
+}
+
+int NetRunner::train_ut() {
+  size_t fb_size = 0;
+  auto fb = ReadFile(fb_name, &fb_size);
+  // auto fb = ReadFile("hcdemo_train.fb", &fb_size);
+  assert(fb_size != 0);
+  assert(fb != nullptr);
+
+  auto model = mindspore::lite::TrainModel::Import(fb, fb_size);
+  assert(model != nullptr);
+
+  auto context = new mindspore::lite::Context;
+  context->device_type_ = mindspore::lite::DT_CPU;
+  context->cpu_bind_mode_ = mindspore::lite::NO_BIND;
+  context->thread_num_ = 1;
+  auto session = mindspore::session::TrainSession::CreateSession(context);
+  assert(nullptr != session);
+  auto ret = session->CompileTrainGraph(model);
+  assert(ret == 0);
+  auto inputs = session->GetInputs();
+  
+  
+  num_of_classes=10;
+  
+
+#if 0
+  size_t size_in1;
+  char *in1 = ReadFile("/home/haim/git-proj/ut_ms/train_io/bn_input1.bin", &size_in1);
+  size_t size_in2;
+  char *in2 = ReadFile("/home/haim/git-proj/ut_ms/train_io/bn_input2.bin", &size_in2);
+  size_t size_in3;
+  char *in3 = ReadFile("/home/haim/git-proj/ut_ms/train_io/bn_input3.bin", &size_in3);
+  size_t size_in4;
+  char *in4 = ReadFile("/home/haim/git-proj/ut_ms/train_io/bn_input4.bin", &size_in4);
+  size_t size_in5;
+  char *in5 = ReadFile("/home/haim/git-proj/ut_ms/train_io/bn_input5.bin", &size_in5);
+
+  inputs = session->GetInputs();
+  session->Eval();
+  char *data1 = reinterpret_cast<char *>(inputs.at(0)->MutableData());
+  memcpy(data1, in1 , size_in1);
+
+  char *data2 = reinterpret_cast<char *>(inputs.at(1)->MutableData());
+  memcpy(data2, in2 , size_in2);
+
+  char *data3 = reinterpret_cast<char *>(inputs.at(2)->MutableData());
+  memcpy(data3, in3 , size_in3);
+
+  char *data4 = reinterpret_cast<char *>(inputs.at(3)->MutableData());
+  memcpy(data4, in4 , size_in4);
+
+  char *data5 = reinterpret_cast<char *>(inputs.at(4)->MutableData());
+  memcpy(data5, in5 , size_in5);
+
+  session->RunGraph();
+
+  
+
+#else
+FigureInputs(inputs);
+  size_t size_in1;
+  char *in1 = ReadFile("/home/haim/git-proj/ut_ms/train_io/resnet_input1.bin", &size_in1);
+  size_t size_in2;
+  char *in2 = ReadFile("/home/haim/git-proj/ut_ms/train_io/resnet_input2.bin", &size_in2);
+  size_t size_out1;
+  float *out1 = (float *)ReadFile("/home/haim/git-proj/ut_ms/train_io/resnet_output1.bin", &size_out1);
+  size_t size_out2;
+  float *out2 = (float *)ReadFile("/home/haim/git-proj/ut_ms/train_io/resnet_output2.bin", &size_out2);
+ 
+
+  session->Eval();
+  char *data = reinterpret_cast<char *>(inputs.at(data_index)->MutableData());
+  inputs = session->GetInputs();
+  data = reinterpret_cast<char *>(inputs.at(data_index)->MutableData());
+  memcpy(data, in1 , size_in1);
+  session->RunGraph();
+
+
+  auto outputsv = session->GetOutputByTensorName("177");
+  auto scores = reinterpret_cast<float *>(outputsv->MutableData());
+
+  float err_eval = RelativeErr(batch_size * num_of_classes, out2, scores);
+
+  session->Train();
+  inputs = session->GetInputs();
+  data = reinterpret_cast<char *>(inputs.at(data_index)->MutableData());
+  memcpy(data, in1 , size_in1);
+  char *data2 = reinterpret_cast<char *>(inputs.at(label_index)->MutableData());
+  memcpy(data2, in2 , size_in2);
+  session->RunGraph();
+
+  session->Eval();
+  inputs = session->GetInputs();
+  data = reinterpret_cast<char *>(inputs.at(data_index)->MutableData());
+  memcpy(data, in1 , size_in1);
+  session->RunGraph();
+
+
+  outputsv = session->GetOutputByTensorName("177");
+  scores = reinterpret_cast<float *>(outputsv->MutableData());
+
+  float err_train = RelativeErr(batch_size * num_of_classes, out1, scores);
+  printf("err_eval=%f err_train=%f\n", err_eval, err_train);
+
+   char *buf = new char[fb_size + 1];
+      assert(session->ExportToBuf(buf, &fb_size) != NULL);
+      std::string path = fb_name.substr(0, fb_name.find_last_of('.')) + "_device_" + std::to_string(epochs) + ".fb";
+
+      std::ofstream ofs(path);
+      assert(true == ofs.good());
+      assert(true == ofs.is_open());
+
+      ofs.seekp(0, std::ios::beg);
+      ofs.write(buf, fb_size);
+      ofs.close();
+#endif      
+  return 0;
+}
+
+
 int main(int argc, char **argv) {
   NetRunner nr;
 
   if (nr.read_args(argc, argv))
     nr.train();
+    //nr.train_ut();
   else
     return -1;
   return 0;

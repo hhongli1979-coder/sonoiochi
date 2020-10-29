@@ -438,7 +438,7 @@ int NetTrain::RunNetTrain() {
 }
 
 void NetTrainFlags::InitInputDataList() {
-  char *saveptr1, *saveptr2;
+  char *saveptr1;
   char *input_list = new char[this->in_data_file_.length() + 1];
   snprintf(input_list, this->in_data_file_.length() + 1, "%s", this->in_data_file_.c_str());
   char *cur_input;
