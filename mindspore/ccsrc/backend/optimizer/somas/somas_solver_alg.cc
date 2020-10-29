@@ -14,9 +14,6 @@
  * limitations under the License.
 */
 
-#ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_FAST_HEURISTIC_H
-#define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_FAST_HEURISTIC_H
-
 #include "backend/optimizer/somas/somas_solver_alg.h"
 
 #include <algorithm>
@@ -253,5 +250,3 @@ bool FastHeuristic::Eval(  // unordered_map<size_t, SomasSolverTensorDescPtr> &t
 }
 }  // namespace somas
 }  // namespace mindspore
-
-#endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_FAST_HEURISTIC_H
