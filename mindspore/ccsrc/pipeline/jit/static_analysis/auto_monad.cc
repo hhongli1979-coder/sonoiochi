@@ -372,14 +372,14 @@ class AutoMonadConverter {
     // Check all cnodes in order list.
     for (auto &cnode : func_graph_->order_list()) {
       auto info = GetEffectInfo(cnode);
-      // If no memory side effects, handle load if need.
-      if (!info.memory && info.load) {
-        HandleLoad(cnode, update_state);
-      }
       // Handle cnode with memory side effects.
       if (info.memory) {
         HandleMemoryEffects(cnode, update_state);
+      } else if (info.load) {
+        // If no memory side effects, handle load if need.
+        HandleLoad(cnode, update_state);
       }
+
       // Handle cnode with IO side effects.
       if (info.io) {
         HandleIoEffects(cnode, update_state);
@@ -444,14 +444,17 @@ class AutoMonadConverter {
   }
 
   void InsertLoads(const CNodePtr &cnode, bool update_state) {
-    // Search parameters to insert loads, skip repeated parameters.
-    std::set<ParameterPtr> para_set;
+    // Search parameters to insert loads, combine repeated parameters.
+    std::map<ParameterPtr, std::vector<size_t>> loads;
     for (size_t i = 1; i < cnode->size(); ++i) {
       auto para = GetRefParameter(cnode->input(i));
-      if (para && (para_set.find(para) == para_set.end())) {
-        para_set.insert(para);
-        InsertLoad(cnode, para, update_state);
+      if (para) {
+        loads[para].push_back(i);
       }
+    }
+    // Insert loads if required.
+    for (auto &load : loads) {
+      InsertLoad(cnode, load.first, load.second, update_state);
     }
   }
 
@@ -461,20 +464,24 @@ class AutoMonadConverter {
   //    output = Prim(input, self.para)
   // to:
   //    p = Load(self.para, u)
-  //    u = UpdateState(u, p) # if update_state is true
   //    output = Prim(input, p)
+  //    u = UpdateState(u, output) # if update_state is true
   //
-  void InsertLoad(const CNodePtr &cnode, const ParameterPtr &para, bool update_state) {
+  void InsertLoad(const CNodePtr &cnode, const ParameterPtr &para, const std::vector<size_t> &indexes,
+                  bool update_state) {
+    // Create Load cnode.
     auto u = GetUniverse();
     auto load = NewValueNode(prim::kPrimLoad);
     auto load_cnode = func_graph_->NewCNode({load, para, u});
     load_cnode->set_abstract(para->abstract());
+    // Replace inputs with the load cnode.
+    for (auto index : indexes) {
+      manager_->SetEdge(cnode, index, load_cnode);
+    }
     if (update_state) {
       // Update state if required.
-      u_ = UpdateState(u, load_cnode);
+      u_ = UpdateState(u, cnode);
     }
-    // Replace inputs with the load cnode.
-    manager_->Replace(para, load_cnode);
   }
 
   // Add or replace monad input.
@@ -489,7 +496,7 @@ class AutoMonadConverter {
       size_t index = static_cast<size_t>(i);
       auto input_abs = inputs[index]->abstract();
       if (input_abs && *input_abs == *monad_abs) {
-        manager_->Replace(inputs[index], monad);
+        manager_->SetEdge(cnode, i, monad);
         return;
       }
     }
