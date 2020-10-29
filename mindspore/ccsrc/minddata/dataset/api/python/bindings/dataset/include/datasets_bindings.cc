@@ -148,13 +148,17 @@ PYBIND_REGISTER(
       .def_static(
         "Cifar10",
         [](std::string dataset_dir, std::string usage, std::shared_ptr<api::SamplerObj> sampler) {
-          return api::Cifar10(dataset_dir, usage, sampler);
+          auto cifar10 = std::make_shared<api::Cifar10Node>(dataset_dir, usage, sampler, nullptr);
+          THROW_IF_ERROR(cifar10->ValidateParams());
+          return cifar10;
         },
         py::arg("dataset_dir"), py::arg("usage") = "all", py::arg("sampler") = py::none())
       .def_static(
         "Cifar100",
         [](std::string dataset_dir, std::string usage, std::shared_ptr<api::SamplerObj> sampler) {
-          return api::Cifar100(dataset_dir, usage, sampler);
+          auto cifar100 = std::make_shared<api::Cifar100Node>(dataset_dir, usage, sampler, nullptr);
+          THROW_IF_ERROR(cifar100->ValidateParams());
+          return cifar100;
         },
         py::arg("dataset_dir"), py::arg("usage") = "all", py::arg("sampler") = py::none())
       .def_static(
