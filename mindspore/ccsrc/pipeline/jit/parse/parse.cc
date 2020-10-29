@@ -1513,9 +1513,7 @@ void Parser::HandleAssignClassMember(const FunctionBlockPtr &block, const py::ob
   MS_EXCEPTION_IF_NULL(target_node);
 
   std::string attr_name = targ.attr("attr").cast<std::string>();
-  std::string var_name = "self.";
-  (void)var_name.append(attr_name);
-  MS_LOG(DEBUG) << "assign " << var_name;
+  std::string var_name = "self." + attr_name;
 
   // Now only support the self.xxx = yyy, where self.xxx must be a defined Parameter type
   if (!py::hasattr(ast()->obj(), common::SafeCStr(attr_name))) {
@@ -1530,9 +1528,8 @@ void Parser::HandleAssignClassMember(const FunctionBlockPtr &block, const py::ob
   }
 
   MS_EXCEPTION_IF_NULL(block);
-  block->WriteVariable(var_name, assigned_node);
   MS_LOG(DEBUG) << "SetState write " << var_name << " : " << target_node->ToString();
-  block->SetStateAssgin(target_node, var_name);
+  block->SetStateAssign(target_node, assigned_node);
 }
 
 void Parser::HandleAssignSubscript(const FunctionBlockPtr &block, const py::object &targ,
