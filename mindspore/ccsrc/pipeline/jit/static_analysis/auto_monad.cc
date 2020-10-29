@@ -365,14 +365,9 @@ class AutoMonadConverter {
   ~AutoMonadConverter() = default;
 
   void Run() {
-    auto &order_list = func_graph_->order_list();
-
-    // For simple functions, such as:
-    //   def small_func(args):
-    //     return func_with_effects(args)
+    // For functions that simply call another function,
     // UpdateState and Depend is not required.
-    constexpr size_t simple_func_cnodes = 2;
-    bool update_state = (order_list.size() > simple_func_cnodes);
+    bool update_state = !IsSimpleCall();
 
     // Check all cnodes in order list.
     for (auto &cnode : func_graph_->order_list()) {
@@ -504,6 +499,8 @@ class AutoMonadConverter {
 
   void InsertStateDepends() {
     if (u_) {
+      // Insert Depend node for UMonad,
+      // Gradient is required for memory side effects.
       InsertStateDepend(u_, true);
     }
     if (io_) {
@@ -574,6 +571,15 @@ class AutoMonadConverter {
     para->debug_info()->set_name(name);
     func_graph_->add_parameter(para);
     return para;
+  }
+
+  // Retrun true if this func graph simply call another function, such as:
+  //   def simple_func(args):
+  //       return another_func(args)
+  bool IsSimpleCall() {
+    constexpr size_t simple_call_size = 2;
+    auto &order_list = func_graph_->order_list();
+    return (order_list.size() == simple_call_size) && (func_graph_->output() == *order_list.begin());
   }
 
   // The func graph to be converted.
