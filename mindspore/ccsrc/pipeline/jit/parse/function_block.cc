@@ -312,15 +312,13 @@ void FunctionBlock::ConditionalJump(AnfNodePtr condNode, const FunctionBlockPtr 
   HandleReturn();
 }
 
-// Convert 'self.para = x' to 'P.Assign(self.para, x)' and then add it as isolate node.
-void FunctionBlock::SetStateAssgin(const AnfNodePtr &target, const std::string &readid) {
+// Create cnode for the assign statement like 'self.target = source'.
+// convert it to 'P.Assign(self.target, source)' and then add the cnode as isolate node.
+void FunctionBlock::SetStateAssign(const AnfNodePtr &target, const AnfNodePtr &source) {
   const std::string primitive_name("assign");
   const std::string module_name("mindspore.ops.functional");
   ValueNodePtr assign_op = NewValueNode(prim::GetPythonOps(primitive_name, module_name, true));
-  auto source = ReadVariable(readid);
-  auto assign = func_graph()->NewCNodeInOrder({assign_op, target, source});
-  WriteVariable(readid, assign);
-  MS_LOG(INFO) << "SetState read " << target->DebugString() << ", " << readid;
+  auto assign = func_graph_->NewCNodeInOrder({assign_op, target, source});
   func_graph_->AddIsolateNode(assign);
 }
 
