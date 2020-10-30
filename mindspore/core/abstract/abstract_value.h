@@ -615,6 +615,7 @@ class AbstractRef : public AbstractTensor {
     }
     return std::make_shared<AbstractRef>(ref_key_->Clone(), abs_tensor);
   }
+  AbstractBasePtr CloneAsTensor() const { return AbstractTensor::Clone(); }
   std::string ToString() const override;
   inline AbstractTensorPtr ref() { return shared_from_base<AbstractTensor>(); }
   inline AbstractBasePtr ref_key() const { return ref_key_; }
