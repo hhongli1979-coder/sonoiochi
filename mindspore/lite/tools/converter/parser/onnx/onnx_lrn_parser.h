@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_ONNX_LRN_PARSER_H
 #define MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_ONNX_LRN_PARSER_H
 
+#include <string>
 #include "tools/converter/parser/onnx/onnx_node_parser.h"
 #include "tools/converter/parser/onnx/onnx_node_parser_registry.h"
 
@@ -24,9 +25,13 @@ namespace mindspore {
 namespace lite {
 class OnnxLrnParser : public OnnxNodeParser {
  public:
-  OnnxLrnParser() : OnnxNodeParser("Lrn") {}
+  OnnxLrnParser() : OnnxNodeParser(op_name) {}
+  ~OnnxLrnParser() override = default;
 
   STATUS Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) override;
+
+ private:
+  const std::string op_name = "Lrn";
 };
 }  // namespace lite
 }  // namespace mindspore
